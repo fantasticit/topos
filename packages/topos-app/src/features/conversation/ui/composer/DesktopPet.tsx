@@ -28,6 +28,7 @@ const STATE_LABEL: Readonly<Record<DesktopPetStableState, string>> = {
   attention: '正在等您确认',
   error: '任务遇到问题',
   sitting: '任务完成，坐下来休息',
+  sleeping: '任务完成，安心睡着了',
 };
 
 const INTERACTION_LABEL = {
@@ -37,6 +38,8 @@ const INTERACTION_LABEL = {
   'face-poke': '脸颊被轻轻戳了一下',
   'hand-five': '和您击了个掌',
   'tail-chase': '追着尾巴转过身',
+  'belly-bounce': '开心地跳了起来',
+  dash: '嗖地飞扑过去',
   'foot-tickle': '脚底有点怕痒',
 } as const satisfies Readonly<Record<'curious' | DesktopPetInteractionState, string>>;
 
@@ -63,6 +66,7 @@ const TASK_PARTICLES = [
 
 const DRAG_THRESHOLD = 6;
 const VIEWPORT_GUTTER = 8;
+const SITTING_REST_DELAY = 4_800;
 
 interface PetOffset {
   readonly x: number;
@@ -119,13 +123,23 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
     dispatch({ type: 'phase-changed', phase: props.phase });
   }, [props.phase]);
 
+  useEffect(() => {
+    if (state.stable !== 'sitting' || state.hovering) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => dispatch({ type: 'settled' }), SITTING_REST_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [state.hovering, state.stable]);
+
   const label = STATE_LABEL[state.stable];
   const feedback =
     state.visual === 'curious' || isDesktopPetInteractionState(state.visual)
       ? INTERACTION_LABEL[state.visual]
       : label;
-  const image = state.stable === 'sitting' ? sittingPetImage : petImage;
-  const showWorkingLoop = state.visual === 'working';
+  const image =
+    state.stable === 'sitting' || state.stable === 'sleeping' ? sittingPetImage : petImage;
+  const showWorkingLoop =
+    state.visual === 'working' || state.visual === 'belly-bounce' || state.visual === 'dash';
   return (
     <Button
       className={styles.pet ?? ''}
@@ -223,6 +237,10 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
           hovering: event.detail !== 0,
         });
       }}
+      onDoubleClick={(event) => {
+        dispatch({ type: 'interacted', interaction: 'dash', hovering: true });
+        interactionAt(event.currentTarget, event.clientX, event.clientY);
+      }}
     >
       <span className={styles.taskFx} aria-hidden="true">
         <span className={styles.energyRing} />
@@ -243,8 +261,18 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
         ))}
       </span>
       <span className={styles.touchFx} aria-hidden="true" />
+      <span className={styles.reactionFx} aria-hidden="true" />
       {showWorkingLoop ? (
-        <span className={styles.workingSequence} aria-hidden="true">
+        <span
+          className={styles.workingSequence}
+          aria-hidden="true"
+          data-pet-motion={state.visual}
+          onAnimationEnd={() => {
+            if (isDesktopPetInteractionState(state.visual)) {
+              dispatch({ type: 'motion-finished' });
+            }
+          }}
+        >
           {WORKING_FRAMES.map((frame, index) => (
             <img
               className={styles.workingFrame}

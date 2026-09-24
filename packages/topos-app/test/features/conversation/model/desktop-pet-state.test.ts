@@ -15,6 +15,7 @@ describe('桌面宠物状态', () => {
     [0.5, 0.56, 'face-poke'],
     [0.14, 0.58, 'hand-five'],
     [0.86, 0.58, 'tail-chase'],
+    [0.5, 0.66, 'belly-bounce'],
     [0.5, 0.88, 'foot-tickle'],
   ] as const)('把命中点 (%s, %s) 映射为 %s', (x, y, expected) => {
     expect(desktopPetInteractionAt(x, y)).toBe(expected);
@@ -39,6 +40,21 @@ describe('桌面宠物状态', () => {
     expect(reduceDesktopPetState(sitting, { type: 'motion-finished' })).toEqual({
       stable: 'sitting',
       visual: 'sitting',
+      hovering: false,
+    });
+  });
+
+  it('完成后坐稳会进入睡眠，新的运行阶段会立即唤醒', () => {
+    const sitting = reduceDesktopPetState(initialDesktopPetState('running'), {
+      type: 'phase-changed',
+      phase: 'idle',
+    });
+    const sleeping = reduceDesktopPetState(sitting, { type: 'settled' });
+
+    expect(sleeping).toEqual({ stable: 'sleeping', visual: 'sleeping', hovering: false });
+    expect(reduceDesktopPetState(sleeping, { type: 'phase-changed', phase: 'running' })).toEqual({
+      stable: 'working',
+      visual: 'working',
       hovering: false,
     });
   });

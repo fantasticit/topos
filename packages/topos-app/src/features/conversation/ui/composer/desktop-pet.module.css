@@ -149,12 +149,25 @@
 }
 
 .workingSequence {
+  --working-cycle: 0.72s;
   position: relative;
   z-index: 2;
   display: block;
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+.workingSequence[data-pet-motion='belly-bounce'] {
+  --working-cycle: 0.54s;
+  transform-origin: 50% 86%;
+  animation: pet-belly-bounce 0.72s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.workingSequence[data-pet-motion='dash'] {
+  --working-cycle: 0.42s;
+  transform-origin: 50% 74%;
+  animation: pet-dash 0.78s cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .workingFrame {
@@ -166,7 +179,7 @@
   object-fit: contain;
   opacity: 0;
   user-select: none;
-  animation: pet-working-frame 0.72s steps(1, end) infinite;
+  animation: pet-working-frame var(--working-cycle) steps(1, end) infinite;
   animation-delay: var(--working-delay);
 }
 
@@ -191,6 +204,28 @@
   translate: -50% -50%;
 }
 
+.reactionFx {
+  position: absolute;
+  top: 2%;
+  right: 7%;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: hsl(var(--tone-cyan));
+  font-weight: 800;
+  font-size: var(--fs-2xl);
+  line-height: 1;
+  text-shadow: 0 2px 8px hsl(var(--tone-blue) / 0.3);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.reactionFx::before {
+  content: '';
+}
+
 .pet[data-desktop-pet='ear-rub'] {
   --pet-touch-tone: var(--tone-teal);
 }
@@ -208,6 +243,8 @@
   --pet-touch-tone: var(--tone-amber);
 }
 
+.pet[data-desktop-pet='belly-bounce'],
+.pet[data-desktop-pet='dash'],
 .pet[data-desktop-pet='foot-tickle'] {
   --pet-touch-tone: var(--tone-violet);
 }
@@ -217,8 +254,46 @@
 .pet[data-desktop-pet='face-poke'] .touchFx,
 .pet[data-desktop-pet='hand-five'] .touchFx,
 .pet[data-desktop-pet='tail-chase'] .touchFx,
+.pet[data-desktop-pet='belly-bounce'] .touchFx,
+.pet[data-desktop-pet='dash'] .touchFx,
 .pet[data-desktop-pet='foot-tickle'] .touchFx {
   animation: pet-touch-ripple 0.58s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.pet[data-desktop-pet='curious'] .reactionFx {
+  opacity: 1;
+  animation: pet-question 1.4s ease-in-out infinite;
+}
+
+.pet[data-desktop-pet='curious'] .reactionFx::before {
+  content: '?';
+}
+
+.pet[data-desktop-pet='head-pat'] .reactionFx {
+  top: 12%;
+  right: 12%;
+  color: hsl(var(--tone-rose));
+  opacity: 1;
+  animation: pet-heart-pop 0.58s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.pet[data-desktop-pet='head-pat'] .reactionFx::before {
+  content: '♥';
+}
+
+.pet[data-desktop-pet='sleeping'] .reactionFx {
+  top: 8%;
+  right: 2%;
+  width: 42px;
+  color: hsl(var(--tone-blue));
+  font-size: var(--fs-lg);
+  letter-spacing: 2px;
+  opacity: 1;
+  animation: pet-sleep-bubble 2.2s ease-in-out infinite;
+}
+
+.pet[data-desktop-pet='sleeping'] .reactionFx::before {
+  content: 'z z z';
 }
 
 .pet[data-desktop-pet='ear-rub'] .touchFx {
@@ -242,6 +317,11 @@
 
 .image[data-pet-motion='sitting'] {
   animation: pet-sit 0.48s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.image[data-pet-motion='sleeping'] {
+  transform-origin: 50% 86%;
+  animation: pet-sleep 2.8s ease-in-out infinite;
 }
 
 .image[data-pet-motion='curious'] {
@@ -345,6 +425,16 @@
   }
 }
 
+@keyframes pet-sleep {
+  0%,
+  100% {
+    transform: translateY(1px) rotate(-1.5deg) scale(1, 0.99);
+  }
+  50% {
+    transform: translateY(3px) rotate(-1.5deg) scale(1.018, 0.965);
+  }
+}
+
 @keyframes pet-curious {
   0%,
   100% {
@@ -407,6 +497,38 @@
   }
 }
 
+@keyframes pet-belly-bounce {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0) scale(1);
+  }
+  18% {
+    transform: translateY(3px) scale(1.06, 0.92);
+  }
+  52% {
+    transform: translateY(-16px) rotate(-5deg) scale(0.96, 1.06);
+  }
+  76% {
+    transform: translateY(-5px) rotate(3deg) scale(1.02, 0.98);
+  }
+}
+
+@keyframes pet-dash {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  22% {
+    transform: translate(-12px, -5px) rotate(-9deg) scale(0.95, 1.04);
+  }
+  58% {
+    transform: translate(22px, -11px) rotate(8deg) scale(1.06, 0.94);
+  }
+  82% {
+    transform: translate(5px, -3px) rotate(-2deg) scale(0.99, 1.01);
+  }
+}
+
 @keyframes pet-foot-tickle {
   0%,
   100% {
@@ -431,6 +553,45 @@
   100% {
     opacity: 0;
     scale: 1.65;
+  }
+}
+
+@keyframes pet-question {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(2px) rotate(-6deg) scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-4px) rotate(5deg) scale(1.08);
+  }
+}
+
+@keyframes pet-heart-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.3) rotate(-10deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.12) rotate(6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.82) rotate(-4deg);
+  }
+}
+
+@keyframes pet-sleep-bubble {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translate(1px, 4px) scale(0.92);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate(-2px, -5px) scale(1.04);
   }
 }
 
@@ -484,6 +645,7 @@
   }
 
   .image,
+  .workingSequence,
   .workingFrame,
   .pet:hover .image {
     animation: none;
@@ -493,7 +655,8 @@
   .taskFx::before,
   .energyRing,
   .particle,
-  .touchFx {
+  .touchFx,
+  .reactionFx {
     animation: none;
   }
 
@@ -506,7 +669,8 @@
   }
 
   .taskFx,
-  .touchFx {
+  .touchFx,
+  .reactionFx {
     display: none;
   }
 }

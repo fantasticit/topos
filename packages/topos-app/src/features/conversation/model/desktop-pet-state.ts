@@ -1,12 +1,20 @@
 import type { UiSession } from '@/features/conversation/model/session.js';
 
-export type DesktopPetStableState = 'idle' | 'working' | 'attention' | 'error' | 'sitting';
+export type DesktopPetStableState =
+  | 'idle'
+  | 'working'
+  | 'attention'
+  | 'error'
+  | 'sitting'
+  | 'sleeping';
 export type DesktopPetInteractionState =
   | 'ear-rub'
   | 'head-pat'
   | 'face-poke'
   | 'hand-five'
   | 'tail-chase'
+  | 'belly-bounce'
+  | 'dash'
   | 'foot-tickle';
 export type DesktopPetVisualState = DesktopPetStableState | 'curious' | DesktopPetInteractionState;
 
@@ -19,6 +27,7 @@ export interface DesktopPetState {
 export type DesktopPetAction =
   | { readonly type: 'phase-changed'; readonly phase: UiSession['phase'] | undefined }
   | { readonly type: 'hover-ended' }
+  | { readonly type: 'settled' }
   | {
       readonly type: 'interacted';
       readonly interaction: DesktopPetInteractionState;
@@ -43,6 +52,9 @@ export function desktopPetInteractionAt(x: number, y: number): DesktopPetInterac
   if (x <= 0.25 && y >= 0.38) {
     return 'hand-five';
   }
+  if (y >= 0.58) {
+    return 'belly-bounce';
+  }
   return 'face-poke';
 }
 
@@ -55,6 +67,8 @@ export function isDesktopPetInteractionState(
     visual === 'face-poke' ||
     visual === 'hand-five' ||
     visual === 'tail-chase' ||
+    visual === 'belly-bounce' ||
+    visual === 'dash' ||
     visual === 'foot-tickle'
   );
 }
@@ -93,6 +107,16 @@ export function reduceDesktopPetState(
     return {
       stable: state.stable,
       visual: state.hovering ? 'curious' : state.stable,
+      hovering: state.hovering,
+    };
+  }
+  if (action.type === 'settled') {
+    if (state.stable !== 'sitting') {
+      return state;
+    }
+    return {
+      stable: 'sleeping',
+      visual: state.hovering ? 'curious' : 'sleeping',
       hovering: state.hovering,
     };
   }

@@ -1,4 +1,4 @@
-import { cleanup, createEvent, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +46,10 @@ describe('输入框上的小搭桌宠', () => {
     ]) {
       expect(css).toContain(`.image[data-pet-motion='${interaction}']`);
     }
+    expect(css).toContain(".workingSequence[data-pet-motion='belly-bounce']");
+    expect(css).toContain(".workingSequence[data-pet-motion='dash']");
+    expect(css).toContain(".pet[data-desktop-pet='sleeping'] .reactionFx");
+    expect(css).toContain(".pet[data-desktop-pet='curious'] .reactionFx");
   });
 
   it('按触摸位置响应不同动作，并在任务完成后坐下', () => {
@@ -83,6 +87,18 @@ describe('输入框上的小搭桌宠', () => {
     fireEvent.click(pet, { clientX: 86, clientY: 56, detail: 1 });
     expect(pet.getAttribute('data-desktop-pet')).toBe('tail-chase');
 
+    fireEvent.click(pet, { clientX: 50, clientY: 66, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('belly-bounce');
+    expect(pet.querySelectorAll('img')).toHaveLength(6);
+    fireEvent.animationEnd(pet.querySelector('[data-pet-motion="belly-bounce"]')!);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+
+    fireEvent.doubleClick(pet, { clientX: 50, clientY: 50, detail: 2 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('dash');
+    expect(pet.querySelectorAll('img')).toHaveLength(6);
+    fireEvent.animationEnd(pet.querySelector('[data-pet-motion="dash"]')!);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+
     fireEvent.pointerLeave(pet);
     expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
 
@@ -109,6 +125,23 @@ describe('输入框上的小搭桌宠', () => {
     view.rerender(<DesktopPet phase="idle" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');
     expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-sitting');
+  });
+
+  it('任务完成后先坐下，再安静睡着', () => {
+    vi.useFakeTimers();
+    try {
+      const view = render(<DesktopPet phase="running" />);
+      const pet = view.getByRole('button');
+
+      view.rerender(<DesktopPet phase="idle" />);
+      expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');
+
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(pet.getAttribute('data-desktop-pet')).toBe('sleeping');
+      expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-sitting');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('超过移动阈值后进入拖拽，停在安全偏移且不再触发点击动作', () => {
