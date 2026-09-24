@@ -600,7 +600,7 @@ export function AppWorkspace(props: AppProps) {
                 models={models}
                 currentModelId={currentModelId}
                 current={current}
-                {...desktopPetPropsOf(state)}
+                {...desktopPetPropsOf(state, !canControlDesktopSystem(window))}
                 lastError={live.lastError}
                 onSend={handleSend}
                 onStop={handleStop}

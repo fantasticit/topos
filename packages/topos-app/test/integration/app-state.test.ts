@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { initialState, reduceApp } from '@/app/composition/app-state.js';
+import { desktopPetPropsOf, initialState, reduceApp } from '@/app/composition/app-state.js';
 import {
   listedExperts,
   listedSkills,
@@ -32,6 +32,10 @@ describe('外观状态', () => {
 
     const resized = reduceApp(initialState(), { type: 'pet-scale', scale: 0.8 });
     expect(resized.petScale).toBe(0.8);
+  });
+
+  it('独立桌宠窗口存在时不再向输入框里塞第二只', () => {
+    expect(desktopPetPropsOf(initialState(), false).petVisible).toBe(false);
   });
 
   it('补丁只改给的字段，其余保持缺省', () => {

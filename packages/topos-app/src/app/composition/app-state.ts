@@ -125,9 +125,9 @@ export function initialState(): AppState {
   };
 }
 
-export function desktopPetPropsOf(state: AppState) {
+export function desktopPetPropsOf(state: AppState, inlinePetVisible = true) {
   return {
-    petVisible: state.petVisible,
+    petVisible: state.petVisible && inlinePetVisible,
     petScale: state.petScale,
     pet: state.pets.find((pet) => pet.id === state.selectedPetId),
   };
