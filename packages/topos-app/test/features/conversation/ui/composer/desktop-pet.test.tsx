@@ -98,6 +98,7 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.getAttribute('data-desktop-pet')).toBe('belly-bounce');
     expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
     expect(pet.querySelector('[data-pet-poster="true"]')).not.toBeNull();
+    expect(pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frame-duration')).toBe('150');
     expect(pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready')).toBe('false');
     pet.querySelectorAll('[data-pet-frame="true"]').forEach((frame) => fireEvent.load(frame));
     expect(pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready')).toBe('true');
@@ -109,6 +110,7 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.getAttribute('data-desktop-pet')).toBe('dash');
     expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
     expect(pet.querySelector('[data-pet-poster="true"]')).toBeNull();
+    expect(pet.querySelector('[data-pet-motion="dash"]')?.getAttribute('data-pet-frame-duration')).toBe('120');
     expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
     fireEvent.animationEnd(pet.querySelector('[data-pet-motion="dash"]')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');

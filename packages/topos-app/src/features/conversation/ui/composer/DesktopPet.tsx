@@ -54,8 +54,8 @@ const WORKING_FRAMES = [
 
 const WORKING_FRAME_DURATION = {
   working: 200,
-  'belly-bounce': 90,
-  dash: 70,
+  'belly-bounce': 150,
+  dash: 120,
 } as const;
 
 const TASK_PARTICLES = [
