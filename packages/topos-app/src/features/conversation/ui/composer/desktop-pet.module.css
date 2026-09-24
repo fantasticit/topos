@@ -149,7 +149,7 @@
 }
 
 .workingSequence {
-  --working-cycle: 0.72s;
+  --working-cycle: 1.2s;
   position: relative;
   z-index: 2;
   display: block;
