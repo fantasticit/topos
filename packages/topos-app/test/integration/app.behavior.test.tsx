@@ -614,6 +614,9 @@ describe('转录呈现', () => {
     expect(document.querySelector('[data-role="user"] [data-copy-row]')).toBeNull();
     expect(document.querySelector('[data-assistant-head]')).not.toBeNull();
     expect(
+      document.querySelector('[data-assistant-avatar] [data-brand-avatar="true"]'),
+    ).not.toBeNull();
+    expect(
       document.querySelector('[data-role="assistant"] [data-row-actions] [data-copy-row]'),
     ).not.toBeNull();
     expect(document.querySelector('[data-assistant-card]')).toBeNull();

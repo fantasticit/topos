@@ -658,7 +658,15 @@ function TurnFace(props: {
   provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
 }) {
   if (props.speaker === undefined) {
-    return <img src={brandMark} alt="" draggable={false} />;
+    return (
+      <img
+        className={styles.brandAvatar}
+        src={brandMark}
+        alt=""
+        draggable={false}
+        data-brand-avatar="true"
+      />
+    );
   }
   if (props.provider === undefined) {
     return <Terminal size={18} aria-hidden="true" />;
