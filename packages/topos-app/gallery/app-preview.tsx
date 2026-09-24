@@ -22,6 +22,7 @@ import type { ServerFrame } from '@topos/core/protocol';
 import 'antd/dist/reset.css';
 import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
+import { PREVIEW_PETS } from './preview-pets.js';
 
 /**
  * **整壳预览**：用假数据把真实的 `App` 跑起来（侧栏、顶栏、转录、输入区、设置、
@@ -255,6 +256,7 @@ function previewBridge() {
     },
     // 引导页的第三步判的是「怎么称呼你」，答不上来它就还会拦在预览前面。
     'desktop.settings': { displayName: '赵旭', rememberedWorkspaceId: WORKSPACE },
+    'desktop.pet.list': PREVIEW_PETS,
     /*
      * **任务与产物也要答。** 连上之后界面用的是 live 那一份，答不上来它就是空表——
      * 侧栏写着「任务 (0)」、命令面板搜什么都搜不到，而这一页要看的恰恰是**有东西**
@@ -538,6 +540,7 @@ function stateOf(): AppState {
 
   return {
     ...initialState(),
+    pets: PREVIEW_PETS,
     route,
     workspaceId: WORKSPACE,
     currentSessionId: route === 'launchpad' ? null : 's1',

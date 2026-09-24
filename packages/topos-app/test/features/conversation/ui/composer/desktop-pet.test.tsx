@@ -6,6 +6,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 
+const INSTALLED_PET = {
+  id: 'test-v2-pet',
+  name: '测试宠物',
+  description: '测试 v2 动画图集',
+  origin: 'user',
+  spriteVersionNumber: 2,
+  columns: 8,
+  rows: 11,
+  cellWidth: 192,
+  cellHeight: 208,
+  spritesheet: 'data:image/webp;base64,UklGRg==',
+} as const;
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -28,6 +41,14 @@ describe('输入框上的小搭桌宠', () => {
     );
     expect(css).toMatch(/\[data-pet-task-state='working'\] \.particle\s*\{[^}]*pet-particle-rise/u);
     expect(css).toMatch(/\[data-pet-task-state='working'\] \.energyRing\s*\{[^}]*pet-energy-ring/u);
+    expect(css).toMatch(/\.energyRing::before\s*\{[^}]*border-right-color/u);
+    expect(css).toMatch(/\.energyRing::after\s*\{[^}]*border-top-color:\s*transparent/u);
+    expect(css).toMatch(/\.pet\s*\{[^}]*overflow:\s*visible/u);
+    expect(css).toMatch(/\.taskFx\s*\{[^}]*overflow:\s*visible/u);
+    expect(css).toMatch(
+      /\[data-pet-task-state='working'\] \.taskFx::after\s*\{[^}]*pet-core-flare/u,
+    );
+    expect(css).toContain('@keyframes pet-orbit-pulse');
     expect(css).toMatch(/\.workingPreload\s*\{[^}]*display:\s*none/u);
     expect(css).not.toContain('@keyframes pet-working-frame');
     expect(css).not.toContain('repeating-conic-gradient');
@@ -204,6 +225,41 @@ describe('输入框上的小搭桌宠', () => {
 
     fireEvent.animationEnd(secondMotion!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+  });
+
+  it('v2 宠物按每行动画的实际帧数循环，不会进入透明尾格', () => {
+    vi.useFakeTimers();
+    const view = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
+    const pet = view.getByRole('button');
+    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    const sprite = () => pet.querySelector('[data-pet-frame-index]') as HTMLElement;
+
+    expect(sprite().getAttribute('data-pet-frame-count')).toBe('6');
+    act(() => vi.advanceTimersByTime(260 * 5));
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('5');
+    expect(sprite().style.backgroundPosition.split(' ')[0]).toBe(`${String((5 / 7) * 100)}%`);
+
+    act(() => vi.advanceTimersByTime(260));
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
+
+    fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
+    expect(sprite().getAttribute('data-pet-frame-count')).toBe('4');
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
+    act(() => vi.advanceTimersByTime(260 * 3));
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('3');
+    act(() => vi.advanceTimersByTime(260));
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
   });
 
   it('任务完成后先坐下，再安静睡着', () => {

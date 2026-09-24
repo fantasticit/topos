@@ -58,6 +58,7 @@ describe('桌面宠物设置', () => {
       />,
     );
     fireEvent.click(document.querySelector('[data-settings-pane="pet"]') as Element);
+    expect(view.queryByText(/V1/)).toBeNull();
     fireEvent.click(view.getByText('云狐'));
     expect(actions).toContainEqual({ type: 'pet-selection', id: 'cloud-fox' });
     fireEvent.click(view.getByText('AI 创造宠物'));

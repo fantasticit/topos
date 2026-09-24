@@ -48,6 +48,9 @@ const WORKING_FRAME_DURATION = {
   dash: 200,
 } as const;
 
+/** v2 图集固定为 8 列，但标准动作行只占用各自约定的前若干格。 */
+const V2_SPRITE_FRAME_COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8] as const;
+
 const TASK_PARTICLES = [
   { x: 9, delay: -0.18, duration: 1.45, size: 4, drift: -8 },
   { x: 18, delay: -1.08, duration: 1.72, size: 3, drift: 6 },
@@ -231,20 +234,24 @@ export function DesktopPet(props: {
     state.visual === 'working' || state.visual === 'belly-bounce' || state.visual === 'dash';
   const workingFrameDuration = showWorkingLoop ? WORKING_FRAME_DURATION[state.visual] : 0;
   const spriteRow = spriteRowOf(state.visual, showWorkingLoop);
+  const spriteFrameCount = installed
+    ? Math.min(pet.columns, V2_SPRITE_FRAME_COUNTS[spriteRow] ?? pet.columns)
+    : WORKING_FRAMES.length;
+
+  useEffect(() => {
+    setWorkingFrameIndex(0);
+  }, [installed, pet.id, spriteRow]);
 
   useEffect(() => {
     if ((!showWorkingLoop && !installed) || (!installed && !workingFramesReady)) {
       return undefined;
     }
     const timer = window.setInterval(
-      () =>
-        setWorkingFrameIndex(
-          (index) => (index + 1) % (installed ? pet.columns : WORKING_FRAMES.length),
-        ),
+      () => setWorkingFrameIndex((index) => (index + 1) % spriteFrameCount),
       installed ? 260 : workingFrameDuration,
     );
     return () => window.clearInterval(timer);
-  }, [installed, pet, showWorkingLoop, workingFrameDuration, workingFramesReady]);
+  }, [installed, showWorkingLoop, spriteFrameCount, workingFrameDuration, workingFramesReady]);
 
   return (
     <Button
@@ -388,6 +395,8 @@ export function DesktopPet(props: {
               className={`${styles.image ?? ''} ${styles.sprite ?? ''}`}
               aria-hidden="true"
               data-pet-motion={state.visual}
+              data-pet-frame-index={workingFrameIndex}
+              data-pet-frame-count={spriteFrameCount}
               style={{
                 backgroundImage: `url(${pet.spritesheet})`,
                 backgroundSize: `${String(pet.columns * 100)}% ${String(pet.rows * 100)}%`,

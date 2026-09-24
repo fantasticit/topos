@@ -11,7 +11,7 @@ import { BRAND_NAME } from '@/shared/lib/brand.js';
 /** 桌宠可扩展，但绝不替换固定品牌 Logo 与 App Icon。 */
 export const DESKTOP_PET_V1 = {
   id: 'xiaoda-v1',
-  name: `${BRAND_NAME}桌宠 V1`,
+  name: `${BRAND_NAME}桌宠`,
   version: 1,
   assets: {
     idle: idleImage,

@@ -104,7 +104,7 @@ export function PetCenter(props: {
               </span>
               <span className={styles.cardCopy}>
                 <strong>{pet.name}</strong>
-                <small>{'description' in pet ? pet.description : '内置 · 第一版桌面宠物'}</small>
+                <small>{'description' in pet ? pet.description : '内置 · 默认桌面宠物'}</small>
               </span>
               {active ? <span className={styles.activeBadge}>使用中</span> : null}
             </Button>
