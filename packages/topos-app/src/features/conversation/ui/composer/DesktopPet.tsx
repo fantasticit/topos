@@ -122,9 +122,11 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
   const [offset, setOffset] = useState<PetOffset>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
+  const [workingFramesReady, setWorkingFramesReady] = useState(false);
   const dragRef = useRef<PetDrag | null>(null);
   const suppressClickRef = useRef(false);
   const hoverExitTimerRef = useRef<number | null>(null);
+  const loadedWorkingFramesRef = useRef(new Set<string>());
 
   const cancelHoverExit = () => {
     if (hoverExitTimerRef.current !== null) {
@@ -288,6 +290,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
           className={styles.workingSequence}
           aria-hidden="true"
           data-pet-motion={state.visual}
+          data-pet-frames-ready={workingFramesReady ? 'true' : 'false'}
           onAnimationEnd={() => {
             if (isDesktopPetInteractionState(state.visual)) {
               dispatch({ type: 'motion-finished' });
@@ -309,6 +312,12 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
               draggable={false}
               data-pet-frame="true"
               key={frame}
+              onLoad={() => {
+                loadedWorkingFramesRef.current.add(frame);
+                if (loadedWorkingFramesRef.current.size === WORKING_FRAMES.length) {
+                  setWorkingFramesReady(true);
+                }
+              }}
               style={
                 {
                   '--working-delay': `${-(((WORKING_FRAMES.length - index) % WORKING_FRAMES.length) * 0.12)}s`,

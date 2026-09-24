@@ -184,6 +184,10 @@
   animation-delay: var(--working-delay);
 }
 
+.workingSequence[data-pet-frames-ready='false'] .workingFrame {
+  visibility: hidden;
+}
+
 .workingPoster {
   position: absolute;
   inset: 0;
@@ -192,6 +196,10 @@
   height: 100%;
   object-fit: contain;
   user-select: none;
+}
+
+.workingSequence[data-pet-frames-ready='true'] .workingPoster {
+  display: none;
 }
 
 .touchFx {
@@ -390,12 +398,12 @@
 }
 
 @keyframes pet-working-frame {
-  /* 六等分边界保留约 10ms 交叠，避免第 6 帧回到第 1 帧时出现全透明闪帧。 */
+  /* 六帧严格互斥；加载阶段由 poster 兜底，播放阶段不再用叠帧掩盖空帧。 */
   0%,
-  18% {
+  16.666% {
     opacity: 1;
   }
-  18.01%,
+  16.667%,
   100% {
     opacity: 0;
   }

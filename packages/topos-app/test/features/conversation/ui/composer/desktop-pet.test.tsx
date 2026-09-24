@@ -33,8 +33,10 @@ describe('输入框上的小搭桌宠', () => {
       /@keyframes pet-working-frame\s*\{[\s\S]*?0%,\s*([\d.]+)%\s*\{\s*opacity:\s*1;\s*\}[\s\S]*?([\d.]+)%,\s*100%\s*\{\s*opacity:\s*0;/u,
     );
     expect(frameWindow).not.toBeNull();
-    expect(Number(frameWindow?.[1])).toBeGreaterThan(100 / 6);
-    expect(Number(frameWindow?.[2])).toBeGreaterThan(Number(frameWindow?.[1]));
+    expect(Number(frameWindow?.[1])).toBeCloseTo(100 / 6, 2);
+    expect(Number(frameWindow?.[2]) - Number(frameWindow?.[1])).toBeLessThan(0.01);
+    expect(css).toContain(".workingSequence[data-pet-frames-ready='false'] .workingFrame");
+    expect(css).toContain(".workingSequence[data-pet-frames-ready='true'] .workingPoster");
     expect(css).not.toContain('repeating-conic-gradient');
     expect(css).toMatch(
       /prefers-reduced-motion:\s*reduce[\s\S]*?\.particle,[\s\S]*?animation:\s*none/u,
@@ -103,6 +105,9 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.getAttribute('data-desktop-pet')).toBe('belly-bounce');
     expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
     expect(pet.querySelector('[data-pet-poster="true"]')).not.toBeNull();
+    expect(pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready')).toBe('false');
+    pet.querySelectorAll('[data-pet-frame="true"]').forEach((frame) => fireEvent.load(frame));
+    expect(pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready')).toBe('true');
     fireEvent.animationEnd(pet.querySelector('[data-pet-motion="belly-bounce"]')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
 
