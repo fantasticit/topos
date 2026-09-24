@@ -3,7 +3,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import petImage from '@/assets/xiaoda-pet.png';
-import workingPetImage from '@/assets/xiaoda-pet-working.png';
+import sittingPetImage from '@/assets/xiaoda-pet-sitting.png';
 import workingFrame01 from '@/assets/xiaoda-pet-working-01.png';
 import workingFrame02 from '@/assets/xiaoda-pet-working-02.png';
 import workingFrame03 from '@/assets/xiaoda-pet-working-03.png';
@@ -32,7 +32,7 @@ const STATE_LABEL: Readonly<Record<DesktopPetStableState, string>> = {
 
 const INTERACTION_LABEL = {
   curious: '正在看着您',
-  'star-tickle': '星星被点亮了',
+  'ear-rub': '耳朵被轻轻揉了一下',
   'head-pat': '舒服地低下了头',
   'face-poke': '脸颊被轻轻戳了一下',
   'hand-five': '和您击了个掌',
@@ -124,7 +124,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
     state.visual === 'curious' || isDesktopPetInteractionState(state.visual)
       ? INTERACTION_LABEL[state.visual]
       : label;
-  const image = state.stable === 'working' ? workingPetImage : petImage;
+  const image = state.stable === 'sitting' ? sittingPetImage : petImage;
   const showWorkingLoop = state.visual === 'working';
   return (
     <Button

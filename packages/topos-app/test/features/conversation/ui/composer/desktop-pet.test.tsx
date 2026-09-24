@@ -31,7 +31,7 @@ describe('输入框上的小搭桌宠', () => {
       /prefers-reduced-motion:\s*reduce[\s\S]*?\.particle,[\s\S]*?animation:\s*none/u,
     );
     for (const interaction of [
-      'star-tickle',
+      'ear-rub',
       'head-pat',
       'face-poke',
       'hand-five',
@@ -64,9 +64,9 @@ describe('输入框上的小搭桌宠', () => {
     fireEvent.pointerEnter(pet);
     expect(pet.getAttribute('data-desktop-pet')).toBe('face-poke');
 
-    fireEvent.click(pet, { clientX: 62, clientY: 16, detail: 1 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('star-tickle');
-    expect(pet.style.getPropertyValue('--pet-touch-x')).toBe('62%');
+    fireEvent.click(pet, { clientX: 16, clientY: 16, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('ear-rub');
+    expect(pet.style.getPropertyValue('--pet-touch-x')).toBe('16%');
 
     fireEvent.animationEnd(pet.querySelector('img')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
@@ -102,7 +102,7 @@ describe('输入框上的小搭桌宠', () => {
 
     view.rerender(<DesktopPet phase="idle" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');
-    expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet');
+    expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-sitting');
   });
 
   it('超过移动阈值后进入拖拽，停在安全偏移且不再触发点击动作', () => {

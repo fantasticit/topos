@@ -2,7 +2,7 @@ import type { UiSession } from '@/features/conversation/model/session.js';
 
 export type DesktopPetStableState = 'idle' | 'working' | 'attention' | 'error' | 'sitting';
 export type DesktopPetInteractionState =
-  | 'star-tickle'
+  | 'ear-rub'
   | 'head-pat'
   | 'face-poke'
   | 'hand-five'
@@ -28,8 +28,8 @@ export type DesktopPetAction =
 
 /** 把角色命中区归一化坐标映射为不同互动，边缘空白也有稳定的最近行为。 */
 export function desktopPetInteractionAt(x: number, y: number): DesktopPetInteractionState {
-  if (x >= 0.54 && y <= 0.3) {
-    return 'star-tickle';
+  if (y <= 0.32 && (x <= 0.34 || x >= 0.66)) {
+    return 'ear-rub';
   }
   if (x >= 0.22 && x < 0.72 && y <= 0.47) {
     return 'head-pat';
@@ -50,7 +50,7 @@ export function isDesktopPetInteractionState(
   visual: DesktopPetVisualState,
 ): visual is DesktopPetInteractionState {
   return (
-    visual === 'star-tickle' ||
+    visual === 'ear-rub' ||
     visual === 'head-pat' ||
     visual === 'face-poke' ||
     visual === 'hand-five' ||

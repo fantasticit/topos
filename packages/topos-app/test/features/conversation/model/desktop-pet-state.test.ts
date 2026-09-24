@@ -9,7 +9,8 @@ import {
 
 describe('桌面宠物状态', () => {
   it.each([
-    [0.62, 0.16, 'star-tickle'],
+    [0.16, 0.16, 'ear-rub'],
+    [0.84, 0.16, 'ear-rub'],
     [0.42, 0.3, 'head-pat'],
     [0.5, 0.56, 'face-poke'],
     [0.14, 0.58, 'hand-five'],

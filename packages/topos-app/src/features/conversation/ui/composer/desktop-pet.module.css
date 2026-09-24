@@ -5,7 +5,7 @@
   z-index: var(--z-overlay);
   width: clamp(96px, 18cqi, 124px);
   height: auto;
-  aspect-ratio: 512 / 442;
+  aspect-ratio: 1;
   border: 0;
   padding: 0;
   background: transparent;
@@ -191,7 +191,7 @@
   translate: -50% -50%;
 }
 
-.pet[data-desktop-pet='star-tickle'] {
+.pet[data-desktop-pet='ear-rub'] {
   --pet-touch-tone: var(--tone-teal);
 }
 
@@ -212,7 +212,7 @@
   --pet-touch-tone: var(--tone-violet);
 }
 
-.pet[data-desktop-pet='star-tickle'] .touchFx,
+.pet[data-desktop-pet='ear-rub'] .touchFx,
 .pet[data-desktop-pet='head-pat'] .touchFx,
 .pet[data-desktop-pet='face-poke'] .touchFx,
 .pet[data-desktop-pet='hand-five'] .touchFx,
@@ -221,7 +221,7 @@
   animation: pet-touch-ripple 0.58s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
-.pet[data-desktop-pet='star-tickle'] .touchFx {
+.pet[data-desktop-pet='ear-rub'] .touchFx {
   border: 0;
   border-radius: 0;
   background: hsl(var(--tone-teal) / 0.74);
@@ -258,9 +258,9 @@
   animation: pet-face-poke 0.38s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
-.image[data-pet-motion='star-tickle'] {
-  transform-origin: 60% 16%;
-  animation: pet-star-tickle 0.62s cubic-bezier(0.16, 1, 0.3, 1) 1;
+.image[data-pet-motion='ear-rub'] {
+  transform-origin: var(--pet-touch-x, 50%) 18%;
+  animation: pet-ear-rub 0.62s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .image[data-pet-motion='hand-five'] {
@@ -374,7 +374,7 @@
   }
 }
 
-@keyframes pet-star-tickle {
+@keyframes pet-ear-rub {
   0%,
   100% {
     filter: brightness(1);

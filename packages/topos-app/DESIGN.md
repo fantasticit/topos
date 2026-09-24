@@ -96,22 +96,22 @@ components:
 
 - **Logo + 名称**用于侧边栏展开态。界面直接使用透明底横版资产
   `src/assets/xiaoda-lockup.png`：左侧保留小搭标志，右侧“小搭”是图片内置的定制艺术字，
-  不叠加胶囊背景与副标题；36px 高度下按原始比例显示，图形与字标保持紧凑间距。
+  不叠加胶囊背景与副标题；双耳角色头像、青色数据方块与深蓝艺术字使用同一组品牌造型，
+  36px 高度下按原始比例显示，图形与字标保持紧凑间距。
 - **独立 Logo**用于侧边栏收起态及界面内的小型身份标记。收起态使用 38×38px 画布，几乎
   填满 40px 导航按钮，默认显示
   标志；指针悬停或键盘聚焦时在同一画布内淡换为“展开侧边栏”图标，不改变按钮尺寸。
   减少动态效果时直接切换两张图形，不做淡入淡出。
 - **App Icon**只用于系统窗口、安装包、任务栏与应用列表等操作系统表面，不代替界面内
-  的 Logo。`../topos-desktop/app-icon.png` 是 1024×1024 母版：完整保留独立 Logo 的轮廓、
-  比例与颜色，将浅色圆角底收为内部承托层，并让蓝色对话环、薄荷绿星星、橙色尾巴适度越出
-  承托层，以提高 Dock 与任务栏小尺寸下的主体占比。所有前景仍留在 1024px 画布安全区内；
+  的 Logo。`../topos-desktop/app-icon.png` 是 1024×1024 母版：双耳小搭使用近景头像构图，
+  挥手与橙色尾巴适度越出浅色圆角承托层，青色数据方块保留 AI 身份提示，以提高 Dock 与
+  任务栏小尺寸下的主体占比。所有前景仍留在 1024px 画布安全区内；
   `src-tauri/icons/` 下的 macOS、Windows 与通用 PNG 资源均由该母版统一生成。
 
-`src/assets/xiaoda-mark.png` 源自
-`openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-logo.png`，于 2026-09-23 等比缩放至
-256px 档；`../topos-desktop/app-icon.png` 与同一变更目录的 `xiaoda-app-icon.png` 完全一致。
-原始 Logo + 名称确认稿保存在该目录的 `xiaoda-logo-name.png`，紧凑艺术字重设计稿保存在
-`xiaoda-logo-name-v2.png`，并同步为运行时 `xiaoda-lockup.png`；图片通过 `alt="小搭"` 保持可访问。
+`src/assets/xiaoda-mark.png` 源自变更目录的 `xiaoda-two-ear-mark-master.png` 并缩放至 256px；
+横版 `xiaoda-lockup.png` 源自 `xiaoda-two-ear-lockup-master.png`；App Icon 源自
+`xiaoda-two-ear-app-icon-master.png`。三类资产共享双耳、白色面屏、橙色内耳/尾巴与青色数据
+方块，不再混用旧单角标志；横版图片通过 `alt="小搭"` 保持可访问。
 
 ### 输入框上沿 3D 桌宠
 
@@ -124,7 +124,7 @@ components:
 角色沿用资产自身的深海蓝、橙色与薄荷绿，不从主题语义色重新着色；
 按钮表面保持透明，只有焦点环使用现有主题 token。
 
-- **尺寸与响应式**：角色按钮保持 512:442 的占位比例，宽度随输入框容器在 96–124px 之间连续
+- **尺寸与响应式**：角色按钮保持 1:1 的占位比例，宽度随输入框容器在 96–124px 之间连续
   缩放，水平锚点在 18–42px 之间连续移动；输入框容器宽度不超过 520px 时完全隐藏。
   这是容器规则，不是窗口断点；隐藏后输入与发送路径均保持可用。
 - **命中与无障碍**：整张角色图是原生按钮，支持指针、Enter 与 Space；键盘焦点始终可见。
@@ -134,7 +134,7 @@ components:
 - **稳定状态**：无会话及其他静止阶段为 `idle`；`queued`、`running` 为 `working`；
   `needs-input` 为 `attention`；`error` 为 `error`；仅当 `working → idle` 时进入 `sitting`，
   并保持坐姿直到下一次任务阶段变化。映射只在状态纯函数中维护，组件不得自行推导第二套判据。
-- **分区互动**：命中星星、头顶、脸颊、左手、尾巴与脚部分别进入 `star-tickle`、
+- **分区互动**：命中左右耳、头顶、脸颊、左手、尾巴与脚部分别进入 `ear-rub`、
   `head-pat`、`face-poke`、`hand-five`、`tail-chase` 与 `foot-tickle`；每档使用独立动作、
   局部触点波纹与反馈文案。动作结束后在悬停期间保持 `curious`，离开后回到稳定状态；
   键盘激活缺少坐标时使用脸颊回应。瞬态不得写回会话阶段。
@@ -142,17 +142,17 @@ components:
   双脚原地交替抬落，身体随动作蓄力与回弹。角色后方的数据碎片与窄光柱自脚底持续向上飞升，
   脚下的透视能量环同步脉冲；特效固定于输入框边缘，不跟随角色帧位移，也不再使用放射刻度；`attention`
   以 0.9s 左右倾斜，`error` 以 0.42s 横向轻震两次；`sitting` 为 0.48s 落座，
-  六种分区互动分别使用点亮、低头、轻弹、击掌、转身与怕痒跳动；悬停关注使用低幅倾斜，
+  六种分区互动分别使用揉耳、低头、轻弹、击掌、转身与怕痒跳动；悬停关注使用低幅倾斜，
   所有动作只改变角色渲染，不产生布局位移。
   `prefers-reduced-motion: reduce` 下移除全部动画与变换，不以另一段位移或循环替代；状态仍由
   当前栅格、可访问名称与 `data-desktop-pet` 表达。
 
-运行时角色栅格各自保留可追溯来源：坐姿 `src/assets/xiaoda-pet.png`（512×442）源自
-`openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-pet-idle.png`（1326×1145），执行站姿
-`src/assets/xiaoda-pet-working.png`（512×512）源自同目录的 `xiaoda-pet-working.png`
-（1254×1254）；执行循环 `src/assets/xiaoda-pet-working-01.png` 至 `-06.png` 是以该执行站姿为
-身份基准生成、再经统一色键抽取和边缘去色的 192×208 透明帧。`xiaoda-pet-turnaround.png` 与
-`xiaoda-pet-motion.png` 分别保留角色造型和动作语言的已确认来源。
+运行时角色栅格各自保留可追溯来源：空闲站姿 `src/assets/xiaoda-pet.png`（512×512）源自
+`openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-two-ear-pet-idle.png`，完成坐姿
+`src/assets/xiaoda-pet-sitting.png`（512×512）源自同目录的 `xiaoda-two-ear-pet-sitting.png`；
+执行循环 `src/assets/xiaoda-pet-working-01.png` 至 `-06.png` 是六张独立生成并统一缩放的
+256×256 透明帧，保持双耳、双手、双脚与橙色尾巴身份一致。S5 确认稿
+`xiaoda-two-ear-brand-motion-v1.png` 保留品牌、状态与动作语言的总览来源。
 
 ## 这套规范里真正起作用的三条
 
