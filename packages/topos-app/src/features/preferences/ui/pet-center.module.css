@@ -17,8 +17,14 @@
   margin-top: 10px;
 }
 
-.libraryHeader h3 { margin: 0; font-size: var(--fs-md); }
-.libraryActions { align-items: center; gap: 8px; }
+.libraryHeader h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+.libraryActions {
+  align-items: center;
+  gap: 8px;
+}
 
 .library {
   display: grid;
@@ -47,14 +53,37 @@
 }
 
 .petCard:hover,
-.createCard:hover { background: hsl(var(--muted) / 0.5); }
+.createCard:hover {
+  background: hsl(var(--muted) / 0.5);
+}
 .petCard:focus-visible,
-.createCard:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-.petCard[data-selected='true'] { border-color: hsl(var(--accent)); box-shadow: 0 0 0 1px hsl(var(--accent)); }
+.createCard:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.petCard[data-selected='true'] {
+  border-color: hsl(var(--accent));
+  box-shadow: 0 0 0 1px hsl(var(--accent));
+}
 
-.cardVisual { display: grid; width: 96px; height: 96px; place-items: center; }
-.cardVisual img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.cardSprite { display: block; width: 96px; height: 104px; background-repeat: no-repeat; }
+.cardVisual {
+  display: grid;
+  width: 96px;
+  height: 96px;
+  place-items: center;
+}
+.cardVisual img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cardSprite {
+  display: block;
+  width: 96px;
+  height: 104px;
+  background-repeat: no-repeat;
+}
 .cardCopy {
   width: 100%;
   min-width: 0;
@@ -85,8 +114,18 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
-.activeBadge { position: absolute; top: 12px; right: 12px; color: hsl(var(--accent)); font-size: var(--fs-xs); font-weight: 600; }
-.createCard { align-content: center; border-style: dashed; }
+.activeBadge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: hsl(var(--accent));
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.createCard {
+  align-content: center;
+  border-style: dashed;
+}
 
 .intro {
   display: flex;
@@ -177,5 +216,7 @@
     min-height: 280px;
   }
 
-  .library { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

@@ -114,9 +114,15 @@ describe('侧栏收起时的那枚按钮', () => {
         ?.trim();
 
     const sidebar = read('sidebar.module.css');
-    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'width')).toBe('38px');
-    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'height')).toBe('38px');
-    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.togglePanel", 'width')).toBe('18px');
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'width')).toBe(
+      '38px',
+    );
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'height')).toBe(
+      '38px',
+    );
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.togglePanel", 'width')).toBe(
+      '18px',
+    );
   });
 
   /**
