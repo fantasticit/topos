@@ -13,6 +13,13 @@ export const DESKTOP_UX_TEST_TARGETS = [
     ['test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx'],
   ],
   [
+    'packages/topos-app/src/platform/desktop/standalone-pet-window.ts',
+    [
+      'test/platform/desktop/standalone-pet-window.test.ts',
+      'test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx',
+    ],
+  ],
+  [
     'packages/topos-app/src/shared/theme/native-chrome.css',
     [
       'test/integration/native-chrome-css.test.ts',
