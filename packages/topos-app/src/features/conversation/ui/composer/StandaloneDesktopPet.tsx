@@ -23,7 +23,7 @@ interface StandaloneDesktopPetProps {
   readonly channelName: string;
   readonly onShowMain: () => Promise<boolean>;
   readonly onWindowDrag: () => Promise<boolean>;
-  readonly onQuit: () => Promise<boolean>;
+  readonly onClose: () => Promise<boolean>;
   readonly onRestoreVisibility: (visible: boolean) => Promise<boolean>;
   readonly onWindowResize: (scale: number) => Promise<boolean>;
 }
@@ -34,6 +34,7 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
   const pendingSnapshot = useRef<StandaloneDesktopPetSnapshot | null>(null);
+  const channel = useRef<BroadcastChannel | null>(null);
   const resizing = useRef(false);
   const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
   const stageSize = standalonePetContentSize(snapshot.petScale);
@@ -84,11 +85,14 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     if (typeof BroadcastChannel === 'undefined') {
       return undefined;
     }
-    const channel = new BroadcastChannel(props.channelName);
-    channel.onmessage = (event: MessageEvent<StandaloneDesktopPetSnapshot>) => {
+    channel.current = new BroadcastChannel(props.channelName);
+    channel.current.onmessage = (event: MessageEvent<StandaloneDesktopPetSnapshot>) => {
       applySnapshot(event.data);
     };
-    return () => channel.close();
+    return () => {
+      channel.current?.close();
+      channel.current = null;
+    };
   }, [applySnapshot, props.channelName]);
 
   useEffect(() => {
@@ -176,12 +180,16 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
           <Button
             type="text"
             danger
-            aria-label={`退出${BRAND_NAME}`}
-            title={`退出${BRAND_NAME}`}
+            aria-label="关闭桌面宠物"
+            title="关闭桌面宠物"
             tabIndex={toolbarOpen ? 0 : -1}
             onClick={(event) => {
               event.stopPropagation();
-              void props.onQuit();
+              channel.current?.postMessage({
+                type: 'visibility-request',
+                visible: false,
+              });
+              void props.onClose();
             }}
           >
             <Power aria-hidden />

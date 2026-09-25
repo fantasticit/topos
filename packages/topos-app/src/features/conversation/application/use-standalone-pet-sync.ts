@@ -21,6 +21,11 @@ export interface StandalonePetSyncSnapshot {
   readonly pet?: AnimatedDesktopPet | undefined;
 }
 
+export interface StandalonePetVisibilityRequest {
+  readonly type: 'visibility-request';
+  readonly visible: boolean;
+}
+
 export function useStandalonePetSync(
   visible: boolean,
   selectedPetId: string,
@@ -28,6 +33,7 @@ export function useStandalonePetSync(
   pets: readonly InstalledDesktopPet[],
   phase?: UiSession['phase'],
   port?: StandalonePetSyncPort,
+  onVisibilityChange?: (visible: boolean) => void,
 ): void {
   const channel = useRef<BroadcastChannel | null>(null);
   const selectedPet = desktopPetById(selectedPetId, pets);
@@ -42,11 +48,17 @@ export function useStandalonePetSync(
       return undefined;
     }
     channel.current = new BroadcastChannel(port.channelName);
+    channel.current.onmessage = (event: MessageEvent<unknown>) => {
+      const message = event.data as Partial<StandalonePetVisibilityRequest> | null;
+      if (message?.type === 'visibility-request' && typeof message.visible === 'boolean') {
+        onVisibilityChange?.(message.visible);
+      }
+    };
     return () => {
       channel.current?.close();
       channel.current = null;
     };
-  }, [port]);
+  }, [onVisibilityChange, port]);
 
   useEffect(() => {
     if (port === undefined) {

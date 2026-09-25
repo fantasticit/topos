@@ -1,6 +1,6 @@
-import { Button, Slider, Switch } from 'antd';
+import { Alert, Button, Slider, Switch } from 'antd';
 import { Sparkle } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import type { PreferenceAction } from '@/features/preferences/model/preferences-state.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
@@ -12,12 +12,15 @@ import {
   type InstalledDesktopPet,
 } from '@/features/preferences/model/desktop-pet-catalog.js';
 import styles from './pet-center.module.css';
+import { messageOf } from '@/shared/lib/report-error.js';
 
 export function PetCenter(props: {
   readonly visible: boolean;
   readonly pets: readonly InstalledDesktopPet[];
   readonly selectedPetId: string;
   readonly scale: number;
+  readonly independent: boolean;
+  readonly onSaveIndependent?: ((enabled: boolean) => Promise<void>) | undefined;
   readonly renderPreview?: ((pet: DesktopPetChoice) => ReactNode) | undefined;
   readonly dispatch: (
     action:
@@ -27,6 +30,9 @@ export function PetCenter(props: {
       | { readonly type: 'close-settings' },
   ) => void;
 }) {
+  const savingIndependentRef = useRef(false);
+  const [savingIndependent, setSavingIndependent] = useState(false);
+  const [independentError, setIndependentError] = useState('');
   const choices = desktopPetChoices(props.pets);
   const selected = choices.find((pet) => pet.id === props.selectedPetId) ?? DESKTOP_PET_V1;
   const createPet = () => {
@@ -38,22 +44,57 @@ export function PetCenter(props: {
     });
     props.dispatch({ type: 'close-settings' });
   };
+  const saveIndependent = async (enabled: boolean) => {
+    if (props.onSaveIndependent === undefined || savingIndependentRef.current) {
+      return;
+    }
+    savingIndependentRef.current = true;
+    setSavingIndependent(true);
+    setIndependentError('');
+    try {
+      await props.onSaveIndependent(enabled);
+    } catch (error) {
+      setIndependentError(`独立运行设置未保存：${messageOf(error)}。请检查应用数据目录后重试。`);
+    } finally {
+      savingIndependentRef.current = false;
+      setSavingIndependent(false);
+    }
+  };
   return (
     <div className={styles.center} data-pet-center="true">
       <section className={styles.intro}>
         <div className={styles.copy}>
-          <h3>{BRAND_NAME}桌宠</h3>
-          <p>陪在输入框右侧，在任务执行、等待确认和完成时用动作回应您。</p>
+          <h3>启动桌面宠物</h3>
+          <p>在输入框旁和独立窗口中显示当前宠物。</p>
         </div>
         <Switch
           checked={props.visible}
           checkedChildren="显示"
           unCheckedChildren="隐藏"
-          aria-label={`显示${BRAND_NAME}桌宠`}
+          aria-label={`启动${BRAND_NAME}桌宠`}
           data-pet-visible=""
           onChange={(visible) => props.dispatch({ type: 'pet-visibility', visible })}
         />
       </section>
+      {props.onSaveIndependent === undefined ? null : (
+        <section className={styles.sizeControl} aria-label="桌宠独立运行设置">
+          <div className={styles.sizeCopy}>
+            <strong>独立运行桌面宠物</strong>
+            <span>关闭主窗口后继续运行后台服务和桌面宠物</span>
+          </div>
+          <Switch
+            checked={props.independent}
+            disabled={savingIndependent}
+            loading={savingIndependent}
+            data-pet-independent=""
+            aria-label="独立运行桌面宠物"
+            onChange={(enabled) => void saveIndependent(enabled)}
+          />
+        </section>
+      )}
+      {independentError === '' ? null : (
+        <Alert type="error" showIcon title={independentError} data-pet-independent-error="" />
+      )}
       <section className={styles.sizeControl} aria-label="桌宠大小设置">
         <div className={styles.sizeCopy}>
           <strong>桌宠大小</strong>

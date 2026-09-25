@@ -1,6 +1,13 @@
 import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 
 type Invoke = (command: string, args?: unknown) => Promise<unknown>;
+type Unlisten = () => void;
+
+interface NativeEvent {
+  readonly payload: unknown;
+}
+
+type Listen = (event: string, handler: (event: NativeEvent) => void) => Promise<Unlisten>;
 
 export type StandalonePetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
 
@@ -24,6 +31,7 @@ interface NativeWindow {
 export interface StandalonePetGlobals {
   readonly __TAURI__?: {
     readonly core?: { readonly invoke?: Invoke };
+    readonly event?: { readonly listen?: Listen };
     readonly window?: { readonly getCurrentWindow?: () => NativeWindow };
   };
   readonly __TAURI_INTERNALS__?: { readonly invoke?: Invoke };
@@ -47,6 +55,7 @@ export interface StandalonePetSnapshot {
 
 export const STANDALONE_PET_CHANNEL = 'topos.desktop-pet';
 export const STANDALONE_PET_STORAGE_KEY = 'topos.desktop-pet.snapshot.v1';
+export const STANDALONE_PET_VISIBILITY_REQUEST = 'desktop-pet-visibility-request';
 
 const FALLBACK_SNAPSHOT: StandalonePetSnapshot = {
   visible: true,
@@ -111,8 +120,61 @@ export async function showMainWindow(globals: StandalonePetGlobals): Promise<boo
   return invokeCommand(globals, 'show_main_window');
 }
 
-export async function quitApplication(globals: StandalonePetGlobals): Promise<boolean> {
-  return invokeCommand(globals, 'quit_application');
+export async function listenStandalonePetVisibilityRequests(
+  globals: StandalonePetGlobals,
+  onVisibilityChange: (visible: boolean) => void,
+): Promise<Unlisten> {
+  const listen = globals.__TAURI__?.event?.listen;
+  if (listen === undefined) {
+    return () => undefined;
+  }
+  return listen(STANDALONE_PET_VISIBILITY_REQUEST, (event) => {
+    if (typeof event.payload === 'boolean') {
+      onVisibilityChange(event.payload);
+    }
+  });
+}
+
+export async function connectStandalonePetVisibility(
+  globals: StandalonePetGlobals,
+  onVisibilityChange: (visible: boolean) => void,
+): Promise<Unlisten> {
+  let querying = true;
+  const pending: boolean[] = [];
+  const receive = (visible: boolean) => {
+    if (querying) {
+      pending.push(visible);
+      return;
+    }
+    onVisibilityChange(visible);
+  };
+  const flushPending = () => {
+    querying = false;
+    pending.forEach((visible) => onVisibilityChange(visible));
+  };
+  const unlisten = await listenStandalonePetVisibilityRequests(globals, receive);
+  try {
+    const invoke = invokeOf(globals);
+    if (invoke === undefined) {
+      flushPending();
+      return unlisten;
+    }
+    const value = await invoke('desktop_pet_visibility_state');
+    if (typeof value !== 'object' || value === null) {
+      flushPending();
+      return unlisten;
+    }
+    const state = value as { readonly initialized?: unknown; readonly visible?: unknown };
+    if (pending.length === 0 && state.initialized === true && typeof state.visible === 'boolean') {
+      onVisibilityChange(state.visible);
+    }
+    flushPending();
+    return unlisten;
+  } catch (error) {
+    flushPending();
+    unlisten();
+    throw error;
+  }
 }
 
 export async function startStandalonePetDrag(globals: StandalonePetGlobals): Promise<boolean> {

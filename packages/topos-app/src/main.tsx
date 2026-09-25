@@ -4,7 +4,6 @@ import 'antd/dist/reset.css';
 import { App } from './app/App.js';
 import { StandaloneDesktopPet } from './features/conversation/index.js';
 import {
-  quitApplication,
   readStandalonePetSnapshot,
   resizeStandalonePet,
   setStandalonePetVisible,
@@ -32,7 +31,7 @@ if (root !== null) {
         channelName={STANDALONE_PET_CHANNEL}
         onShowMain={() => showMainWindow(window)}
         onWindowDrag={() => startStandalonePetDrag(window)}
-        onQuit={() => quitApplication(window)}
+        onClose={() => setStandalonePetVisible(window, false)}
         onRestoreVisibility={(visible) => setStandalonePetVisible(window, visible)}
         onWindowResize={(scale) => resizeStandalonePet(window, scale)}
       />

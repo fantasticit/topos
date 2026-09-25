@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettings } from '@/app/composition/AppSettings.js';
 import { initialState, type AppAction } from '@/app/composition/app-state.js';
@@ -37,6 +37,61 @@ describe('桌面宠物设置', () => {
     expect(size.getAttribute('aria-valuemax')).toBe('400');
     fireEvent.keyDown(size, { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37 });
     expect(actions).toContainEqual({ type: 'pet-scale', scale: 0.9 });
+  });
+
+  it('实际桌宠放大时预览保持标准尺寸，并可设置独立运行', async () => {
+    const saveIndependent = vi.fn(async () => undefined);
+    render(
+      <AppSettings
+        scheme={initialState().scheme}
+        petVisible
+        petScale={3.3}
+        petIndependent={false}
+        onSavePetIndependent={saveIndependent}
+        dispatch={() => undefined}
+      />,
+    );
+
+    fireEvent.click(document.querySelector('[data-settings-pane="pet"]') as Element);
+
+    const preview = document.querySelector('[data-pet-preview-mode="true"]') as HTMLElement;
+    expect(preview.style.getPropertyValue('--pet-scale')).toBe('1');
+    const independent = document.querySelector('[data-pet-independent]') as HTMLElement;
+    expect(independent.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(independent);
+    expect(saveIndependent).toHaveBeenCalledWith(true);
+  });
+
+  it('独立运行设置保存期间阻止并发，失败时给出可操作提示', async () => {
+    let rejectSave: ((reason: Error) => void) | undefined;
+    const saveIndependent = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSave = reject;
+        }),
+    );
+    const view = render(
+      <AppSettings
+        scheme={initialState().scheme}
+        petVisible
+        petIndependent={false}
+        onSavePetIndependent={saveIndependent}
+        dispatch={() => undefined}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-settings-pane="pet"]') as Element);
+    const independent = document.querySelector('[data-pet-independent]') as HTMLButtonElement;
+
+    fireEvent.click(independent);
+    fireEvent.click(independent);
+    expect(saveIndependent).toHaveBeenCalledOnce();
+    expect(independent.disabled).toBe(true);
+
+    rejectSave?.(new Error('偏好文件不可写'));
+    await waitFor(() => expect(independent.disabled).toBe(false));
+    expect(view.getByRole('alert').textContent).toContain(
+      '独立运行设置未保存：偏好文件不可写。请检查应用数据目录后重试。',
+    );
   });
 
   it('用户目录为空时仍列出全部内置宠物并可切换', () => {

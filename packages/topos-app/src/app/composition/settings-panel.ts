@@ -18,6 +18,36 @@ import type { SecurityPort } from '@/features/security/model/index.js';
 import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AssistantProfile } from '@/features/connectors/index.js';
 
+function desktopPreferencePropsOf(shell: {
+  readonly keepAwake: boolean;
+  readonly petIndependent: boolean;
+  readonly clientNotifications: boolean;
+  readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
+  readonly onSavePetIndependent?: ((enabled: boolean) => Promise<void>) | undefined;
+  readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
+}): Pick<
+  ComponentProps<typeof AppSettings>,
+  | 'keepAwake'
+  | 'petIndependent'
+  | 'clientNotifications'
+  | 'onSaveKeepAwake'
+  | 'onSavePetIndependent'
+  | 'onSaveClientNotifications'
+> {
+  return {
+    keepAwake: shell.keepAwake,
+    petIndependent: shell.petIndependent,
+    clientNotifications: shell.clientNotifications,
+    ...(shell.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: shell.onSaveKeepAwake }),
+    ...(shell.onSavePetIndependent === undefined
+      ? {}
+      : { onSavePetIndependent: shell.onSavePetIndependent }),
+    ...(shell.onSaveClientNotifications === undefined
+      ? {}
+      : { onSaveClientNotifications: shell.onSaveClientNotifications }),
+  };
+}
+
 /**
  * 设置弹窗要的那一整包入参。
  *
@@ -38,10 +68,12 @@ export function settingsPanelPropsOf(
     readonly lastError: string;
     readonly userName: string;
     readonly keepAwake: boolean;
+    readonly petIndependent: boolean;
     readonly clientNotifications: boolean;
     readonly onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
     readonly onSaveName: (displayName: string) => void;
     readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
+    readonly onSavePetIndependent?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
@@ -90,12 +122,7 @@ export function settingsPanelPropsOf(
     onModelAction: shell.onModelAction,
     displayName: shell.userName,
     onSaveName: shell.onSaveName,
-    keepAwake: shell.keepAwake,
-    clientNotifications: shell.clientNotifications,
-    ...(shell.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: shell.onSaveKeepAwake }),
-    ...(shell.onSaveClientNotifications === undefined
-      ? {}
-      : { onSaveClientNotifications: shell.onSaveClientNotifications }),
+    ...desktopPreferencePropsOf(shell),
     ...(shell.onSaveComposerSendShortcut === undefined
       ? {}
       : {
