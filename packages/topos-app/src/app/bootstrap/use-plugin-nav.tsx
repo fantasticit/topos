@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
 
-import { firstPaintSurfaces, useFirstPaintHint } from '@/app/bootstrap/first-paint.js';
+import {
+  firstPaintSurfaces,
+  useFirstPaintHint,
+  type FirstPaintPetHint,
+} from '@/app/bootstrap/first-paint.js';
 import { activePluginSurfaces, hintedPluginSurfaces } from '@/app/routing/plugin-surfaces.js';
 import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
 import type { MainRoute } from '@/app/routing/nav.js';
@@ -12,6 +16,15 @@ export interface PluginNavItem {
   readonly id: MainRoute;
   readonly title: string;
   readonly icon: ReactNode;
+}
+
+interface PluginNavSource {
+  readonly capabilities: readonly CapabilityRow[];
+  readonly bootstrapped: boolean;
+}
+
+interface FirstPaintVisualHint extends FirstPaintPetHint {
+  readonly scheme: ColorScheme;
 }
 
 /**
@@ -33,20 +46,24 @@ export interface PluginNavItem {
  * 因此它不是第二个真相来源：它管的窗口以"真相到达"为终点。
  */
 export function usePluginNav(
-  capabilities: readonly CapabilityRow[],
-  bootstrapped: boolean,
-  scheme: ColorScheme,
+  source: PluginNavSource,
+  visual: FirstPaintVisualHint,
+  appearanceReady: boolean,
 ): readonly PluginNavItem[] {
   // 只在挂载时读一次盘：提示是上一次开机的产物，这一次运行期间不会变。
   const hinted = useMemo(() => firstPaintSurfaces(), []);
   const surfaces = useMemo(
-    () => (bootstrapped ? activePluginSurfaces(capabilities) : hintedPluginSurfaces(hinted)),
-    [bootstrapped, capabilities, hinted],
+    () =>
+      source.bootstrapped
+        ? activePluginSurfaces(source.capabilities)
+        : hintedPluginSurfaces(hinted),
+    [source.bootstrapped, source.capabilities, hinted],
   );
   useFirstPaintHint(
-    scheme,
+    visual.scheme,
     useMemo(() => surfaces.map((surface) => surface.id), [surfaces]),
-    bootstrapped,
+    visual,
+    source.bootstrapped && appearanceReady,
   );
   return useMemo(
     () =>
