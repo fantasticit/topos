@@ -16,6 +16,7 @@ import {
   type DesktopPetStableState,
 } from '@/features/conversation/model/desktop-pet-state.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
+import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
 
 const STATE_LABEL: Readonly<Record<DesktopPetStableState, string>> = {
@@ -151,6 +152,7 @@ export function DesktopPet(props: {
   readonly scale?: number | undefined;
 }) {
   const petScale = props.scale ?? 1;
+  const standaloneSize = props.standalone ? standalonePetContentSize(petScale) : undefined;
   const pet = props.pet ?? DEFAULT_DESKTOP_PET;
   const installed = isInstalledDesktopPet(pet);
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
@@ -274,6 +276,7 @@ export function DesktopPet(props: {
           '--pet-drag-y': `${offset.y}px`,
           '--pet-scale': petScale,
           '--pet-fx-counter-scale': props.standalone ? 1 / Math.max(petScale, 1) : 1,
+          ...(standaloneSize === undefined ? {} : { width: `${standaloneSize}px`, scale: '1' }),
         } as CSSProperties
       }
       aria-label={`${pet.name}：${feedback}。拖动可移动，移动鼠标抚摸，点击互动`}

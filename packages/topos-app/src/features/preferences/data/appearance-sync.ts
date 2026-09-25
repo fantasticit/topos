@@ -13,6 +13,7 @@ import {
 } from '../../../shared/theme/skin.js';
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
 import type { InstalledDesktopPet } from '@/features/preferences/model/desktop-pet-catalog.js';
+import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 
 let composerShortcutHydrationRequestId = 0;
 
@@ -144,9 +145,7 @@ export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapsh
 }
 
 function petScalePatch(value: unknown): Pick<StoredAppearance, 'petScale'> {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0.7 && value <= 1.4
-    ? { petScale: value }
-    : {};
+  return isDesktopPetScale(value) ? { petScale: value } : {};
 }
 
 function asSettings(value: unknown): StoredAppearance {

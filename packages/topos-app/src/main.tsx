@@ -6,6 +6,7 @@ import { StandaloneDesktopPet } from './features/conversation/index.js';
 import {
   quitApplication,
   readStandalonePetSnapshot,
+  resizeStandalonePet,
   setStandalonePetVisible,
   showMainWindow,
   startStandalonePetDrag,
@@ -33,6 +34,7 @@ if (root !== null) {
         onWindowDrag={() => startStandalonePetDrag(window)}
         onQuit={() => quitApplication(window)}
         onRestoreVisibility={(visible) => setStandalonePetVisible(window, visible)}
+        onWindowResize={(scale) => resizeStandalonePet(window, scale)}
       />
     ) : (
       <App />

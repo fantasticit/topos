@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   readStandalonePetSnapshot,
+  resizeStandalonePet,
   quitApplication,
   setStandalonePetVisible,
   showMainWindow,
@@ -13,7 +14,7 @@ import {
 const SNAPSHOT: StandalonePetSnapshot = {
   visible: true,
   selectedPetId: 'xiaoda-v1',
-  petScale: 0.8,
+  petScale: 4,
   phase: 'running',
 };
 
@@ -59,15 +60,25 @@ describe('独立桌宠窗口桥', () => {
     });
   });
 
+  it('超过 400% 的旧快照回落到默认尺寸', () => {
+    expect(
+      readStandalonePetSnapshot({
+        getItem: () => JSON.stringify({ ...SNAPSHOT, petScale: 4.1 }),
+      }).petScale,
+    ).toBe(1);
+  });
+
   it('桌宠显隐与唤起主窗口只走壳命令', async () => {
     const invoke = vi.fn(async () => undefined);
     const globals = { __TAURI__: { core: { invoke } } };
     await expect(setStandalonePetVisible(globals, false)).resolves.toBe(true);
+    await expect(resizeStandalonePet(globals, 4)).resolves.toBe(true);
     await expect(showMainWindow(globals)).resolves.toBe(true);
     await expect(quitApplication(globals)).resolves.toBe(true);
     expect(invoke).toHaveBeenNthCalledWith(1, 'set_desktop_pet_visible', { visible: false });
-    expect(invoke).toHaveBeenNthCalledWith(2, 'show_main_window');
-    expect(invoke).toHaveBeenNthCalledWith(3, 'quit_application');
+    expect(invoke).toHaveBeenNthCalledWith(2, 'set_desktop_pet_scale', { scale: 4 });
+    expect(invoke).toHaveBeenNthCalledWith(3, 'show_main_window');
+    expect(invoke).toHaveBeenNthCalledWith(4, 'quit_application');
   });
 
   it('超过阈值后把拖拽交给当前原生窗口', async () => {

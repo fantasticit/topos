@@ -78,13 +78,14 @@ describe('输入框上的小搭桌宠', () => {
     expect(css).toContain(".pet[data-desktop-pet='curious'] .reactionFx");
   });
 
-  it('独立桌宠放大时反向约束光效，避免光圈撞上透明窗口边界', () => {
-    const view = render(<DesktopPet phase="running" standalone scale={1.4} />);
+  it('独立桌宠放大时用实际盒尺寸承接缩放，并反向约束光效', () => {
+    const view = render(<DesktopPet phase="running" standalone scale={4} />);
     const pet = view.getByRole('button');
 
     expect(pet.getAttribute('data-pet-standalone')).toBe('true');
-    expect(pet.style.getPropertyValue('--pet-scale')).toBe('1.4');
-    expect(Number(pet.style.getPropertyValue('--pet-fx-counter-scale'))).toBeCloseTo(1 / 1.4);
+    expect(pet.style.width).toBe('768px');
+    expect(pet.style.scale).toBe('1');
+    expect(Number(pet.style.getPropertyValue('--pet-fx-counter-scale'))).toBeCloseTo(0.25);
   });
 
   it('按触摸位置响应不同动作，并在任务完成后坐下', () => {

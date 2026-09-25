@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DESKTOP_PET_V1, type AnimatedDesktopPet } from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
+import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
 import styles from './standalone-desktop-pet.module.css';
 
 const TOOLBAR_TIMEOUT_MS = 4_000;
@@ -24,14 +25,16 @@ interface StandaloneDesktopPetProps {
   readonly onWindowDrag: () => Promise<boolean>;
   readonly onQuit: () => Promise<boolean>;
   readonly onRestoreVisibility: (visible: boolean) => Promise<boolean>;
+  readonly onWindowResize: (scale: number) => Promise<boolean>;
 }
 
 export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
-  const { initialSnapshot, onRestoreVisibility } = props;
+  const { initialSnapshot, onRestoreVisibility, onWindowResize } = props;
   const [snapshot, setSnapshot] = useState(props.initialSnapshot);
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
   const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
+  const stageSize = standalonePetContentSize(snapshot.petScale);
 
   const scheduleToolbarClose = () => {
     if (closeTimer.current !== null) {
@@ -43,6 +46,10 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
   useEffect(() => {
     void onRestoreVisibility(initialSnapshot.visible);
   }, [initialSnapshot.visible, onRestoreVisibility]);
+
+  useEffect(() => {
+    void onWindowResize(snapshot.petScale);
+  }, [onWindowResize, snapshot.petScale]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {
@@ -90,6 +97,8 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
       >
         <div
           className={styles.petStage}
+          data-standalone-pet-stage="true"
+          style={{ width: stageSize, height: stageSize }}
           onClick={(event) => {
             if (event.defaultPrevented) {
               return;

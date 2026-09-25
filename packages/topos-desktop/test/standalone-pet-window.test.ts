@@ -10,6 +10,13 @@ const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'
     windows: readonly Record<string, unknown>[];
   };
 };
+const windowsConf = JSON.parse(
+  readFileSync(path.join(root, 'src-tauri/tauri.windows.conf.json'), 'utf8'),
+) as {
+  app: {
+    windows: readonly Record<string, unknown>[];
+  };
+};
 const capabilities = JSON.parse(
   readFileSync(path.join(root, 'src-tauri/capabilities/default.json'), 'utf8'),
 ) as { windows: readonly string[]; permissions: readonly string[] };
@@ -17,6 +24,7 @@ const capabilities = JSON.parse(
 describe('独立桌宠窗口', () => {
   const main = conf.app.windows.find((window) => window.label === 'main');
   const pet = conf.app.windows.find((window) => window.label === 'desktop-pet');
+  const windowsPet = windowsConf.app.windows.find((window) => window.label === 'desktop-pet');
 
   it('主窗口保持不透明，桌宠单独使用透明无边框窗口', () => {
     expect(main).toMatchObject({ transparent: false, decorations: true });
@@ -28,6 +36,19 @@ describe('独立桌宠窗口', () => {
       skipTaskbar: true,
       resizable: false,
       visible: false,
+      minWidth: 190,
+      minHeight: 234,
+      maxWidth: 824,
+      maxHeight: 868,
+    });
+  });
+
+  it('Windows 独立窗口使用同一组缩放边界', () => {
+    expect(windowsPet).toMatchObject({
+      minWidth: 190,
+      minHeight: 234,
+      maxWidth: 824,
+      maxHeight: 868,
     });
   });
 

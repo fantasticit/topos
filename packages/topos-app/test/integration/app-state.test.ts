@@ -39,6 +39,10 @@ describe('外观状态', () => {
 
     const resized = reduceApp(initialState(), { type: 'pet-scale', scale: 0.8 });
     expect(resized.petScale).toBe(0.8);
+
+    const enlarged = reduceApp(initialState(), { type: 'pet-scale', scale: 4 });
+    expect(enlarged.petScale).toBe(4);
+    expect(reduceApp(initialState(), { type: 'pet-scale', scale: 4.1 }).petScale).toBe(4);
   });
 
   it('独立桌宠窗口存在时不再向输入框里塞第二只', () => {
