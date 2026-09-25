@@ -136,6 +136,10 @@ export function DesktopPet(props: {
   const pet = props.pet ?? DEFAULT_DESKTOP_PET;
   const installed = isInstalledDesktopPet(pet);
   const reducedMotion = usePrefersReducedMotion();
+  /* 预览可能同屏多只，只解码常规图集；启用的桌宠才加载高清图集。 */
+  const sheet = installed
+    ? ((props.preview ? undefined : pet.hdSpritesheet) ?? pet.spritesheet)
+    : undefined;
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
   const [offset, setOffset] = useState<PetOffset>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -429,8 +433,9 @@ export function DesktopPet(props: {
               data-pet-frame-index={workingFrameIndex}
               data-pet-frame-count={spriteFrameCount}
               data-pet-frame-duration={frameDuration}
+              data-pet-sheet-src={sheet}
               style={{
-                backgroundImage: `url(${pet.spritesheet})`,
+                backgroundImage: `url(${sheet ?? pet.spritesheet})`,
                 /*
                  * 每格向图集内部多取 1px，裁掉 WebP 缩放时会混入的相邻透明格暗色 RGB。
                  * 百分比定位仍把首尾格钉在两端，因此不会改变动作帧的注册位置。

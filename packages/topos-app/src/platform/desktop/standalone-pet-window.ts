@@ -17,6 +17,8 @@ export interface StandalonePetAsset {
   readonly description: string;
   readonly origin: 'builtin' | 'user';
   readonly spritesheet: string;
+  /** 高清图集随快照一起带过去；独立窗口是启用中的桌宠，缺了它会退回常规图集。 */
+  readonly hdSpritesheet?: string | undefined;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
@@ -227,6 +229,7 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     typeof row.description === 'string' &&
     (row.origin === 'builtin' || row.origin === 'user') &&
     typeof row.spritesheet === 'string' &&
+    (row.hdSpritesheet === undefined || typeof row.hdSpritesheet === 'string') &&
     row.spriteVersionNumber === 2 &&
     row.columns === 8 &&
     row.rows === 11 &&

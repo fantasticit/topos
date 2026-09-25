@@ -30,6 +30,11 @@ function webpSize(bytes: Buffer): { width: number; height: number } {
   throw new Error(`未知的 WebP 块：${chunk}`);
 }
 
+const HD_PETS = BUILT_IN_ANIMATED_PETS.filter(
+  (pet): pet is (typeof BUILT_IN_ANIMATED_PETS)[number] & { readonly hdSpritesheet: string } =>
+    'hdSpritesheet' in pet,
+);
+
 describe('内置 v2 桌宠图集', () => {
   it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id] as const))(
     '%s 是完整的 8×11 图集，而不是 8×9 中间产物',
@@ -37,6 +42,37 @@ describe('内置 v2 桌宠图集', () => {
       const size = webpSize(readFileSync(path.join(PETS_DIR, `${id}.webp`)));
 
       expect(size).toEqual({ width: 8 * 192, height: 11 * 208 });
+    },
+  );
+
+  it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet.spritesheet] as const))(
+    '%s 的预览图集引用的正是以自身 id 命名的资产',
+    (id, spritesheet) => {
+      expect(spritesheet).toMatch(new RegExp(`/pets/${id}\\.webp(\\?|$)`, 'u'));
+    },
+  );
+
+  it('成熟系六只都随包提供高清图集', () => {
+    expect(HD_PETS.map((pet) => pet.id)).toEqual([
+      'azure-muse',
+      'crimson-reverie',
+      'rose-maid',
+      'neon-rose',
+      'blush-lady',
+      'astral-weaver',
+    ]);
+  });
+
+  it.each(HD_PETS.map((pet) => [pet.id, pet.hdSpritesheet] as const))(
+    '%s 的高清图集是同一 8×11 网格的整数倍像素密度',
+    (id, hdSpritesheet) => {
+      expect(hdSpritesheet).toMatch(new RegExp(`/pets/hd/${id}\\.webp(\\?|$)`, 'u'));
+      const size = webpSize(readFileSync(path.join(PETS_DIR, 'hd', `${id}.webp`)));
+      const density = size.width / (8 * 192);
+
+      expect(Number.isInteger(density)).toBe(true);
+      expect(density).toBeGreaterThanOrEqual(2);
+      expect(size.height).toBe(11 * 208 * density);
     },
   );
 });
