@@ -57,8 +57,15 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
           while (pendingSnapshot.current !== null) {
             const current = pendingSnapshot.current;
             pendingSnapshot.current = null;
-            if (await onWindowResize(current.petScale)) {
+            const resized = await onWindowResize(current.petScale);
+            if (pendingSnapshot.current !== null) {
+              continue;
+            }
+            if (resized) {
               setSnapshot(current);
+            }
+            if (resized || !current.visible) {
+              await onRestoreVisibility(current.visible);
             }
           }
         } finally {
@@ -66,20 +73,12 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
         }
       })();
     },
-    [onWindowResize],
+    [onRestoreVisibility, onWindowResize],
   );
 
   useEffect(() => {
-    let active = true;
-    void onWindowResize(initialSnapshot.petScale).finally(() => {
-      if (active) {
-        void onRestoreVisibility(initialSnapshot.visible);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [initialSnapshot.petScale, initialSnapshot.visible, onRestoreVisibility, onWindowResize]);
+    applySnapshot(initialSnapshot);
+  }, [applySnapshot, initialSnapshot]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {

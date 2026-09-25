@@ -61,13 +61,13 @@ describe('独立桌宠窗口', () => {
 
   it('连续缩放按原生窗口完成顺序应用，旧请求不能覆盖新尺寸', async () => {
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+    const initial = deferred();
     const first = deferred();
-    const second = deferred();
     const onWindowResize = vi
       .fn<(scale: number) => Promise<boolean>>()
-      .mockResolvedValueOnce(true)
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(second.promise);
+      .mockReturnValueOnce(initial.promise)
+      .mockReturnValueOnce(first.promise);
+    const onRestoreVisibility = vi.fn(async () => true);
     const view = render(
       <StandaloneDesktopPet
         initialSnapshot={{
@@ -80,7 +80,7 @@ describe('独立桌宠窗口', () => {
         onShowMain={async () => true}
         onWindowDrag={async () => true}
         onQuit={async () => true}
-        onRestoreVisibility={async () => true}
+        onRestoreVisibility={onRestoreVisibility}
         onWindowResize={onWindowResize}
       />,
     );
@@ -96,13 +96,19 @@ describe('独立桌宠窗口', () => {
         data: { visible: true, selectedPetId: 'xiaoda-v1', petScale: 4 },
       } as MessageEvent);
     });
+    expect(onWindowResize).toHaveBeenCalledTimes(1);
+    expect(onRestoreVisibility).not.toHaveBeenCalled();
+
+    await act(async () => initial.resolve(true));
+    await waitFor(() => expect(onWindowResize).toHaveBeenLastCalledWith(4));
     expect(onWindowResize).toHaveBeenCalledTimes(2);
+    expect(onRestoreVisibility).not.toHaveBeenCalled();
 
     await act(async () => first.resolve(true));
-    await waitFor(() => expect(onWindowResize).toHaveBeenLastCalledWith(4));
-    await act(async () => second.resolve(true));
     await waitFor(() =>
       expect(view.getByRole('button', { name: /拖动可移动/ }).style.width).toBe('768px'),
     );
+    expect(onRestoreVisibility).toHaveBeenCalledOnce();
+    expect(onRestoreVisibility).toHaveBeenCalledWith(true);
   });
 });

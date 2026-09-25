@@ -2,7 +2,6 @@ import type { AppState } from '@/app/composition/app-state.js';
 import { useStandalonePetSync } from '@/features/conversation/application/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import {
-  setStandalonePetVisible,
   STANDALONE_PET_CHANNEL,
   writeStandalonePetSnapshot,
   type StandalonePetSnapshot,
@@ -10,7 +9,6 @@ import {
 
 const standalonePetPort = {
   channelName: STANDALONE_PET_CHANNEL,
-  setVisible: (visible: boolean) => setStandalonePetVisible(window, visible),
   writeSnapshot: (snapshot: StandalonePetSnapshot) =>
     writeStandalonePetSnapshot(window.localStorage, snapshot),
 };
