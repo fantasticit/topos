@@ -1,4 +1,4 @@
-import { firstPaintScheme } from '@/app/bootstrap/first-paint.js';
+import { readFirstPaintHint } from '@/app/bootstrap/first-paint.js';
 import { withoutRequest, type UiSession } from '@/features/conversation/model/index.js';
 import { loadAppShortcuts } from '@/features/preferences/data/index.js';
 import type { PreferenceAction } from '@/features/preferences/model/index.js';
@@ -8,6 +8,7 @@ import {
   type AppShortcuts,
   type ComposerSendShortcut,
 } from '@/features/preferences/model/index.js';
+import { readStandalonePetSnapshot } from '@/platform/desktop/standalone-pet-window.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import { clampDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
@@ -76,6 +77,11 @@ export interface AppState {
 }
 
 export function initialState(): AppState {
+  const firstPaint = readFirstPaintHint();
+  const previousPet =
+    typeof localStorage === 'undefined' ? undefined : readStandalonePetSnapshot(localStorage);
+  const initialPets: readonly InstalledDesktopPet[] =
+    previousPet?.pet?.origin === 'user' ? [{ ...previousPet.pet, origin: 'user' }] : [];
   return {
     currentSessionId: null,
     overlay: 'none',
@@ -90,17 +96,17 @@ export function initialState(): AppState {
      *
      * 没记过 / 记坏了就是 `'light'`，逐字退回今天的行为。
      */
-    scheme: firstPaintScheme(),
+    scheme: firstPaint?.scheme ?? 'light',
     font: DEFAULT_APPEARANCE.font,
     typeSize: DEFAULT_APPEARANCE.typeSize,
     monoFont: DEFAULT_APPEARANCE.monoFont,
     codeSize: DEFAULT_APPEARANCE.codeSize,
     motion: DEFAULT_APPEARANCE.motion,
     fontSmoothing: DEFAULT_APPEARANCE.fontSmoothing,
-    petVisible: true,
-    selectedPetId: 'xiaoda-v1',
-    petScale: 1,
-    pets: [],
+    petVisible: firstPaint?.petVisible ?? previousPet?.visible ?? true,
+    selectedPetId: firstPaint?.selectedPetId ?? previousPet?.selectedPetId ?? 'xiaoda-v1',
+    petScale: firstPaint?.petScale ?? previousPet?.petScale ?? 1,
+    pets: initialPets,
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],

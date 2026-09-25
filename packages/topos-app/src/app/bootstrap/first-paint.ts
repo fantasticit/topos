@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
 
 /**
@@ -22,7 +23,8 @@ import type { ColorScheme } from '@/shared/theme/theme.js';
  *  - 拉取一到，无条件覆盖——不比较、不合并、不"以新的为准"这种需要判断的说法；
  *  - 两者不一致时以拉取为准，并当场把这一份改写成拉取说的那样；
  *  - **缺失、损坏、被清空、存储压根不让碰**，一律退回今天的行为（亮色 + 无插件入口），
- *    不报错、不白屏。半份提示比没有更危险，所以任何一格读不出来就整份作废。
+ *    不报错、不白屏。配色是整份提示的锚点，读不出来就整份作废；后加的宠物字段逐格降级，
+ *    让旧缓存继续可用，也不让一格损坏拖掉已经有效的配色与入口。
  *
  * 因此它永远不会让屏幕停在一个盘上没有的状态上：最坏的情况是第一帧画错一次，
  * 而那恰好就是不装它时每一次开机的样子。
@@ -34,6 +36,9 @@ import type { ColorScheme } from '@/shared/theme/theme.js';
  *
  * **不记任务与工作区**。那两样是真的要等数据——记住上一次的清单，等于在启动瞬间
  * 摆出一份可能已经过期的列表，而用户会去点它。该有的是加载态，不是旧答案。
+ *
+ * **会记桌宠选择、显隐和倍率**。它们与配色一样是稳定的绘制偏好；不预知的结果是先画
+ * 默认宠物，再在宿主回话后突然替换，正是这份提示要消除的启动闪烁。
  */
 export const FIRST_PAINT_KEY = 'topos.first-paint.v1';
 
@@ -41,6 +46,15 @@ export interface FirstPaintHint {
   readonly scheme: ColorScheme;
   /** 上一次亮着的插件入口（`PLUGIN_SURFACES` 的 `id`）。 */
   readonly surfaces: readonly string[];
+  readonly petVisible?: boolean;
+  readonly selectedPetId?: string;
+  readonly petScale?: number;
+}
+
+export interface FirstPaintPetHint {
+  readonly petVisible: boolean;
+  readonly selectedPetId: string;
+  readonly petScale: number;
 }
 
 /**
@@ -71,11 +85,25 @@ export function readFirstPaintHint(
     if (raw === null) {
       return undefined;
     }
-    const parsed = JSON.parse(raw) as { scheme?: unknown; surfaces?: unknown };
+    const parsed = JSON.parse(raw) as {
+      scheme?: unknown;
+      surfaces?: unknown;
+      petVisible?: unknown;
+      selectedPetId?: unknown;
+      petScale?: unknown;
+    };
     if (parsed.scheme !== 'light' && parsed.scheme !== 'dark') {
       return undefined;
     }
-    return { scheme: parsed.scheme, surfaces: stringsOf(parsed.surfaces) };
+    return {
+      scheme: parsed.scheme,
+      surfaces: stringsOf(parsed.surfaces),
+      ...(typeof parsed.petVisible === 'boolean' ? { petVisible: parsed.petVisible } : {}),
+      ...(typeof parsed.selectedPetId === 'string' && parsed.selectedPetId.length > 0
+        ? { selectedPetId: parsed.selectedPetId }
+        : {}),
+      ...(isDesktopPetScale(parsed.petScale) ? { petScale: parsed.petScale } : {}),
+    };
   } catch {
     // 损坏、被清空、存储不让碰——三者的处置相同：当作没记过。
     return undefined;
@@ -92,7 +120,13 @@ export function writeFirstPaintHint(
   try {
     storage.setItem(
       FIRST_PAINT_KEY,
-      JSON.stringify({ scheme: hint.scheme, surfaces: [...hint.surfaces] }),
+      JSON.stringify({
+        scheme: hint.scheme,
+        surfaces: [...hint.surfaces],
+        ...(hint.petVisible === undefined ? {} : { petVisible: hint.petVisible }),
+        ...(hint.selectedPetId === undefined ? {} : { selectedPetId: hint.selectedPetId }),
+        ...(hint.petScale === undefined ? {} : { petScale: hint.petScale }),
+      }),
     );
   } catch {
     // 记不下只影响下一次开机的第一帧，本次运行一切照常。
@@ -123,6 +157,7 @@ export function firstPaintSurfaces(
 export function useFirstPaintHint(
   scheme: ColorScheme,
   surfaces: readonly string[],
+  pet: FirstPaintPetHint,
   ready: boolean,
 ): void {
   // 依赖表拿拼好的串，不拿数组：入口表每次渲染都是新数组，而根组件每收一帧就渲染一次。
@@ -143,6 +178,12 @@ export function useFirstPaintHint(
     if (!ready) {
       return;
     }
-    writeFirstPaintHint({ scheme, surfaces: key === '' ? [] : key.split('\0') });
-  }, [scheme, key, ready]);
+    writeFirstPaintHint({
+      scheme,
+      surfaces: key === '' ? [] : key.split('\0'),
+      petVisible: pet.petVisible,
+      selectedPetId: pet.selectedPetId,
+      petScale: pet.petScale,
+    });
+  }, [scheme, key, pet.petScale, pet.petVisible, pet.selectedPetId, ready]);
 }

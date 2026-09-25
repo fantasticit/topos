@@ -43,12 +43,13 @@ export function useAppearanceSync(
   state: AppearanceSnapshot,
   dispatch: (action: PreferenceAction) => void,
   onError?: (error: unknown) => void,
-): void {
+): boolean {
   const hydrated = useRef(false);
   const listed = useRef<readonly string[]>([]);
   const skipEcho = useRef(false);
   const lastPushed = useRef<string | undefined>(undefined);
   const [ready, setReady] = useState(false);
+  const [authorityReady, setAuthorityReady] = useState(false);
   /*
    * **灌回那条 effect 不许把 `onError` 写进依赖表。**
    *
@@ -69,12 +70,14 @@ export function useAppearanceSync(
     lastPushed.current = undefined;
     listed.current = [];
     setReady(false);
+    setAuthorityReady(false);
     let cancelled = false;
     void service
       .pullAppearance(dispatch)
       .then((pulled) => {
         if (!cancelled) {
           listed.current = pulled.listed;
+          setAuthorityReady(true);
         }
       })
       /*
@@ -159,4 +162,5 @@ export function useAppearanceSync(
       onError?.(error);
     });
   }, [service, ready, state, onError]);
+  return authorityReady;
 }

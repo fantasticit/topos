@@ -14,7 +14,9 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { FIRST_PAINT_KEY } from '@/app/bootstrap/first-paint.js';
-import { initialState } from '@/app/composition/app-state.js';
+import { desktopPetPropsOf, initialState } from '@/app/composition/app-state.js';
+import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
+import { STANDALONE_PET_STORAGE_KEY } from '@/platform/desktop/standalone-pet-window.js';
 import { createFakeHost } from '../../fake-host.js';
 
 afterEach(() => {
@@ -27,8 +29,21 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-function remember(scheme: string, surfaces: readonly string[]): void {
-  localStorage.setItem(FIRST_PAINT_KEY, JSON.stringify({ scheme, surfaces }));
+function remember(
+  scheme: string,
+  surfaces: readonly string[],
+  pet?: { readonly visible: boolean; readonly id: string; readonly scale: number },
+): void {
+  localStorage.setItem(
+    FIRST_PAINT_KEY,
+    JSON.stringify({
+      scheme,
+      surfaces,
+      ...(pet === undefined
+        ? {}
+        : { petVisible: pet.visible, selectedPetId: pet.id, petScale: pet.scale }),
+    }),
+  );
 }
 
 /** 侧栏上那几个插件入口，按出现顺序。 */
@@ -45,6 +60,62 @@ it('没有缓存时初始配色仍是今天那一档', () => {
 it('上一次是暗色，初始配色就是暗色', () => {
   remember('dark', []);
   expect(initialState().scheme).toBe('dark');
+});
+
+it('上一次选择的桌宠直接进入初始状态，不先画默认宠物', () => {
+  remember('dark', [], { visible: true, id: 'mai-senpai', scale: 2 });
+  expect(initialState()).toMatchObject({
+    petVisible: true,
+    selectedPetId: 'mai-senpai',
+    petScale: 2,
+  });
+});
+
+it('旧版首帧缓存没有宠物字段时，从现有独立桌宠快照迁移', () => {
+  remember('dark', []);
+  localStorage.setItem(
+    STANDALONE_PET_STORAGE_KEY,
+    JSON.stringify({
+      visible: false,
+      selectedPetId: 'mai-senpai',
+      petScale: 2,
+      phase: 'idle',
+    }),
+  );
+  expect(initialState()).toMatchObject({
+    petVisible: false,
+    selectedPetId: 'mai-senpai',
+    petScale: 2,
+  });
+});
+
+it('用户安装的宠物从第一帧就使用快照里的图集', () => {
+  localStorage.setItem(
+    STANDALONE_PET_STORAGE_KEY,
+    JSON.stringify({
+      visible: true,
+      selectedPetId: 'custom-pet',
+      petScale: 2,
+      phase: 'idle',
+      pet: {
+        id: 'custom-pet',
+        name: '自定义宠物',
+        description: '用户安装的测试宠物',
+        origin: 'user',
+        spritesheet: 'data:image/webp;base64,UklGRg==',
+        spriteVersionNumber: 2,
+        columns: 8,
+        rows: 11,
+        cellWidth: 192,
+        cellHeight: 208,
+      },
+    }),
+  );
+  const props = desktopPetPropsOf(initialState());
+  render(<DesktopPet phase={undefined} pet={props.pet} scale={props.petScale} />);
+  expect(document.querySelector('[data-desktop-pet]')?.getAttribute('data-pet-id')).toBe(
+    'custom-pet',
+  );
 });
 
 it('缓存坏了退回今天那一档，不抛', () => {
@@ -108,6 +179,44 @@ it('首轮拉取回话之前，一个字都不往缓存里写', () => {
   expect(localStorage.getItem(FIRST_PAINT_KEY)).toBeNull();
 });
 
+it('能力清单先到、外观仍在读取时，不把默认宠物写进缓存', async () => {
+  const host = createFakeHost();
+  const original = host.call.bind(host);
+  let capabilitiesLoaded = false;
+  host.call = async (method, params) => {
+    if (method === 'capability.list') {
+      capabilitiesLoaded = true;
+      return [];
+    }
+    if (method === 'desktop.settings') {
+      return new Promise(() => undefined);
+    }
+    return original(method, params);
+  };
+
+  render(<App bridge={host} />);
+  await waitFor(() => expect(capabilitiesLoaded).toBe(true));
+  expect(localStorage.getItem(FIRST_PAINT_KEY)).toBeNull();
+});
+
+it('能力清单已到但权威外观读取失败时，不把当前画面写进缓存', async () => {
+  const host = createFakeHost();
+  const original = host.call.bind(host);
+  host.call = async (method, params) => {
+    if (method === 'capability.list') {
+      return [];
+    }
+    if (method === 'desktop.pet.list') {
+      throw new Error('宠物清单读取失败');
+    }
+    return original(method, params);
+  };
+
+  render(<App bridge={host} />);
+  await waitFor(() => expect(document.body.textContent).toContain('宠物清单读取失败'));
+  expect(localStorage.getItem(FIRST_PAINT_KEY)).toBeNull();
+});
+
 it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机用', async () => {
   const host = createFakeHost();
   const original = host.call.bind(host);
@@ -125,6 +234,9 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
     expect(JSON.parse(localStorage.getItem(FIRST_PAINT_KEY) ?? 'null')).toEqual({
       scheme: 'dark',
       surfaces: ['wiki'],
+      petVisible: true,
+      selectedPetId: 'xiaoda-v1',
+      petScale: 1,
     });
   });
 });

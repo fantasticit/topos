@@ -45,11 +45,47 @@ afterEach(() => {
 describe('读', () => {
   it('记下的那一份原样读回来', () => {
     const cell: Cell = { value: null };
-    writeFirstPaintHint({ scheme: 'dark', surfaces: ['wiki', 'automation'] }, storageOf(cell));
+    writeFirstPaintHint(
+      {
+        scheme: 'dark',
+        surfaces: ['wiki', 'automation'],
+        petVisible: true,
+        selectedPetId: 'mai-senpai',
+        petScale: 2,
+      },
+      storageOf(cell),
+    );
     expect(readFirstPaintHint(storageOf(cell))).toEqual({
       scheme: 'dark',
       surfaces: ['wiki', 'automation'],
+      petVisible: true,
+      selectedPetId: 'mai-senpai',
+      petScale: 2,
     });
+  });
+
+  it('旧缓存没有桌宠字段时保持兼容', () => {
+    expect(
+      readFirstPaintHint(
+        storageOf({ value: JSON.stringify({ scheme: 'dark', surfaces: ['wiki'] }) }),
+      ),
+    ).toEqual({ scheme: 'dark', surfaces: ['wiki'] });
+  });
+
+  it('损坏的桌宠字段逐项丢弃，不影响其余首帧提示', () => {
+    expect(
+      readFirstPaintHint(
+        storageOf({
+          value: JSON.stringify({
+            scheme: 'dark',
+            surfaces: ['wiki'],
+            petVisible: 'true',
+            selectedPetId: 7,
+            petScale: '2',
+          }),
+        }),
+      ),
+    ).toEqual({ scheme: 'dark', surfaces: ['wiki'] });
   });
 
   it('没记过就没有提示', () => {
@@ -93,10 +129,19 @@ describe('写', () => {
   });
 
   it('缺省走浏览器的 localStorage，键与引导脚本读的是同一个', () => {
-    writeFirstPaintHint({ scheme: 'dark', surfaces: ['wiki'] });
+    writeFirstPaintHint({
+      scheme: 'dark',
+      surfaces: ['wiki'],
+      petVisible: false,
+      selectedPetId: 'mai-senpai',
+      petScale: 4,
+    });
     expect(JSON.parse(localStorage.getItem(FIRST_PAINT_KEY) ?? 'null')).toEqual({
       scheme: 'dark',
       surfaces: ['wiki'],
+      petVisible: false,
+      selectedPetId: 'mai-senpai',
+      petScale: 4,
     });
   });
 });

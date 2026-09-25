@@ -9,6 +9,7 @@ export {
   type ComposerSendShortcut,
 } from '@/features/preferences/model/composer-shortcut.js';
 export { type PreferenceAction } from '@/features/preferences/model/preferences-state.js';
+export { type PreferenceService } from '@/features/preferences/model/preferences-service.js';
 export {
   BUILT_IN_ANIMATED_PETS,
   DEFAULT_DESKTOP_PET,

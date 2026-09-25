@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import type { AppState } from './app-state.js';
+import { useAppearanceSync } from '@/features/preferences/application/index.js';
+import type { PreferenceAction, PreferenceService } from '@/features/preferences/model/index.js';
 import { applyAppearance } from '@/shared/theme/appearance.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
 import { NATIVE_SKIN, surfaceFromSkin } from '@/shared/theme/skin.js';
@@ -34,6 +36,15 @@ export function appearanceSnapshotOf(state: AppState): Appearance & {
     selectedPetId: state.selectedPetId,
     petScale: state.petScale,
   };
+}
+
+export function useAppearanceReady(
+  service: PreferenceService | undefined,
+  state: AppState,
+  dispatch: (action: PreferenceAction) => void,
+  onError?: (error: unknown) => void,
+): boolean {
+  return useAppearanceSync(service, appearanceSnapshotOf(state), dispatch, onError);
 }
 
 export function useWorkspaceAppearance(state: AppState) {

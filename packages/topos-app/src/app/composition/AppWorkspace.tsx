@@ -3,7 +3,7 @@ import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
-import { appearanceSnapshotOf, useWorkspaceAppearance } from './use-workspace-appearance.js';
+import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
@@ -76,7 +76,6 @@ import {
 import { emptyTranscript, titledSessions } from '@/features/conversation/model/index.js';
 import { createMcpPort } from '@/features/mcp/data/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
-import { useAppearanceSync } from '@/features/preferences/application/index.js';
 import {
   useDormantSkills,
   useSummon,
@@ -187,9 +186,9 @@ export function AppWorkspace(props: AppProps) {
       message: `外观同步失败：${error instanceof Error ? error.message : String(error)}`,
     });
   }, []);
-  useAppearanceSync(preferenceService, appearanceSnapshotOf(state), dispatch, appearanceFailed);
+  const ready = useAppearanceReady(preferenceService, state, dispatch, appearanceFailed);
   const { wallpaper, surface } = useWorkspaceAppearance(state);
-  const pluginNav = usePluginNav(live.capabilities, live.bootstrapped, state.scheme);
+  const pluginNav = usePluginNav(live, state, ready);
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
     live.transcripts,
