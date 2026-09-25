@@ -10,6 +10,7 @@ import {
 } from '@/features/preferences/model/index.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
+import { clampDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 import type { SandboxChoice } from '../../shared/lib/slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from '../../shared/theme/skin.js';
 import type { MainRoute } from '../routing/nav.js';
@@ -283,8 +284,7 @@ function reducePetPreferences(state: AppState, action: AppAction): AppState | un
     return { ...state, selectedPetId: action.id };
   }
   if (action.type === 'pet-scale') {
-    const petScale = Number.isFinite(action.scale) ? Math.max(0.7, Math.min(1.4, action.scale)) : 1;
-    return { ...state, petScale };
+    return { ...state, petScale: clampDesktopPetScale(action.scale) };
   }
   return action.type === 'pets' ? { ...state, pets: action.pets } : undefined;
 }

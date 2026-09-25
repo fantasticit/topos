@@ -34,6 +34,7 @@ describe('桌面宠物设置', () => {
     expect(actions.at(-1)).toEqual({ type: 'pet-visibility', visible: false });
 
     const size = document.querySelector('[aria-label="桌宠大小"]') as HTMLElement;
+    expect(size.getAttribute('aria-valuemax')).toBe('400');
     fireEvent.keyDown(size, { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37 });
     expect(actions).toContainEqual({ type: 'pet-scale', scale: 0.9 });
   });

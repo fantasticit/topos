@@ -26,7 +26,7 @@ export function appearancePatchOf(params: Record<string, unknown>): DesktopAppea
     ...(typeof params.petScale === 'number' &&
     Number.isFinite(params.petScale) &&
     params.petScale >= 0.7 &&
-    params.petScale <= 1.4
+    params.petScale <= 4
       ? { petScale: params.petScale }
       : {}),
     ...(typeof params.fontSmoothing === 'boolean' ? { fontSmoothing: params.fontSmoothing } : {}),

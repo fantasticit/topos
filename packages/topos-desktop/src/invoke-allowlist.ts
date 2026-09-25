@@ -38,6 +38,7 @@ export const INVOKE_ALLOWLIST = [
   'set_window_shortcut',
   'toggle_fullscreen',
   'set_desktop_pet_visible',
+  'set_desktop_pet_scale',
   'show_main_window',
   'quit_application',
 ] as const;

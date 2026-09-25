@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import type { PreferenceAction } from '@/features/preferences/model/preferences-state.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
+import { DESKTOP_PET_SCALE_MAX, DESKTOP_PET_SCALE_MIN } from '@/shared/lib/desktop-pet-scale.js';
 import {
   desktopPetChoices,
   DESKTOP_PET_V1,
@@ -60,8 +61,8 @@ export function PetCenter(props: {
         </div>
         <div className={styles.sliderWrap} data-pet-scale="">
           <Slider
-            min={70}
-            max={140}
+            min={DESKTOP_PET_SCALE_MIN * 100}
+            max={DESKTOP_PET_SCALE_MAX * 100}
             step={10}
             value={Math.round(props.scale * 100)}
             ariaLabelForHandle="桌宠大小"

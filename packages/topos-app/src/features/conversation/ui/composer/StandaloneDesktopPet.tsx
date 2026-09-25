@@ -1,10 +1,11 @@
 import { Bell, ChatCircleText, IconContext, Power, Waveform } from '@phosphor-icons/react';
 import { Button } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { DESKTOP_PET_V1, type AnimatedDesktopPet } from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
+import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
 import styles from './standalone-desktop-pet.module.css';
 
 const TOOLBAR_TIMEOUT_MS = 4_000;
@@ -24,14 +25,18 @@ interface StandaloneDesktopPetProps {
   readonly onWindowDrag: () => Promise<boolean>;
   readonly onQuit: () => Promise<boolean>;
   readonly onRestoreVisibility: (visible: boolean) => Promise<boolean>;
+  readonly onWindowResize: (scale: number) => Promise<boolean>;
 }
 
 export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
-  const { initialSnapshot, onRestoreVisibility } = props;
+  const { initialSnapshot, onRestoreVisibility, onWindowResize } = props;
   const [snapshot, setSnapshot] = useState(props.initialSnapshot);
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
+  const pendingSnapshot = useRef<StandaloneDesktopPetSnapshot | null>(null);
+  const resizing = useRef(false);
   const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
+  const stageSize = standalonePetContentSize(snapshot.petScale);
 
   const scheduleToolbarClose = () => {
     if (closeTimer.current !== null) {
@@ -40,9 +45,40 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     closeTimer.current = window.setTimeout(() => setToolbarOpen(false), TOOLBAR_TIMEOUT_MS);
   };
 
+  const applySnapshot = useCallback(
+    (next: StandaloneDesktopPetSnapshot) => {
+      pendingSnapshot.current = next;
+      if (resizing.current) {
+        return;
+      }
+      resizing.current = true;
+      void (async () => {
+        try {
+          while (pendingSnapshot.current !== null) {
+            const current = pendingSnapshot.current;
+            pendingSnapshot.current = null;
+            const resized = await onWindowResize(current.petScale);
+            if (pendingSnapshot.current !== null) {
+              continue;
+            }
+            if (resized) {
+              setSnapshot(current);
+            }
+            if (resized || !current.visible) {
+              await onRestoreVisibility(current.visible);
+            }
+          }
+        } finally {
+          resizing.current = false;
+        }
+      })();
+    },
+    [onRestoreVisibility, onWindowResize],
+  );
+
   useEffect(() => {
-    void onRestoreVisibility(initialSnapshot.visible);
-  }, [initialSnapshot.visible, onRestoreVisibility]);
+    applySnapshot(initialSnapshot);
+  }, [applySnapshot, initialSnapshot]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {
@@ -50,10 +86,10 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     }
     const channel = new BroadcastChannel(props.channelName);
     channel.onmessage = (event: MessageEvent<StandaloneDesktopPetSnapshot>) => {
-      setSnapshot(event.data);
+      applySnapshot(event.data);
     };
     return () => channel.close();
-  }, [props.channelName]);
+  }, [applySnapshot, props.channelName]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -90,6 +126,8 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
       >
         <div
           className={styles.petStage}
+          data-standalone-pet-stage="true"
+          style={{ width: stageSize, height: stageSize }}
           onClick={(event) => {
             if (event.defaultPrevented) {
               return;

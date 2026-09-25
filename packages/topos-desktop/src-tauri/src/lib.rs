@@ -65,6 +65,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "set_window_shortcut",
   "toggle_fullscreen",
   "set_desktop_pet_visible",
+  "set_desktop_pet_scale",
   "show_main_window",
   "quit_application",
 ];
@@ -224,6 +225,34 @@ fn set_desktop_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> 
     window.hide().map_err(|error| error.to_string())?;
   }
   Ok(())
+}
+
+const DESKTOP_PET_SCALE_MIN: f64 = 0.7;
+const DESKTOP_PET_SCALE_MAX: f64 = 4.0;
+const DESKTOP_PET_BASE_SIZE: f64 = 192.0;
+const DESKTOP_PET_WINDOW_MIN_WIDTH: f64 = 248.0;
+const DESKTOP_PET_WINDOW_WIDTH_GUTTER: f64 = 56.0;
+const DESKTOP_PET_WINDOW_HEIGHT_GUTTER: f64 = 100.0;
+
+fn desktop_pet_window_size(scale: f64) -> Result<tauri::LogicalSize<f64>, String> {
+  if !scale.is_finite() || !(DESKTOP_PET_SCALE_MIN..=DESKTOP_PET_SCALE_MAX).contains(&scale) {
+    return Err("桌宠缩放比例超出 70%–400% 的有效范围。".to_owned());
+  }
+  Ok(tauri::LogicalSize::new(
+    (DESKTOP_PET_WINDOW_WIDTH_GUTTER + DESKTOP_PET_BASE_SIZE * scale)
+      .max(DESKTOP_PET_WINDOW_MIN_WIDTH),
+    DESKTOP_PET_WINDOW_HEIGHT_GUTTER + DESKTOP_PET_BASE_SIZE * scale,
+  ))
+}
+
+#[tauri::command]
+fn set_desktop_pet_scale(app: AppHandle, scale: f64) -> Result<(), String> {
+  let window = app
+    .get_webview_window("desktop-pet")
+    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
+  window
+    .set_size(desktop_pet_window_size(scale)?)
+    .map_err(|error| error.to_string())
 }
 
 fn background_activation_allowed(keep_awake_held: bool) -> Result<(), String> {
@@ -1418,6 +1447,7 @@ pub fn run() {
       set_window_shortcut,
       toggle_fullscreen,
       set_desktop_pet_visible,
+      set_desktop_pet_scale,
       show_main_window,
       quit_application
     ])
@@ -1547,6 +1577,22 @@ mod tests {
   use std::process::Command;
 
   use super::*;
+
+  #[test]
+  fn 独立桌宠窗口随缩放同步尺寸() {
+    let compact = desktop_pet_window_size(0.7).unwrap();
+    assert_eq!(compact.width, 248.0);
+    assert!((compact.height - 234.4).abs() < f64::EPSILON * 234.4);
+    assert_eq!(
+      desktop_pet_window_size(1.0).unwrap(),
+      tauri::LogicalSize::new(248.0, 292.0)
+    );
+    assert_eq!(
+      desktop_pet_window_size(4.0).unwrap(),
+      tauri::LogicalSize::new(824.0, 868.0)
+    );
+    assert!(desktop_pet_window_size(4.1).is_err());
+  }
 
   #[test]
   fn 日志到顶才轮转() {
