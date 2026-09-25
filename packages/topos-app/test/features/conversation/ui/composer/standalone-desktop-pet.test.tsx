@@ -146,7 +146,7 @@ describe('独立桌宠窗口的图集清晰度', () => {
         channelName="test.desktop-pet"
         onShowMain={async () => true}
         onWindowDrag={async () => true}
-        onQuit={async () => true}
+        onClose={async () => true}
         onRestoreVisibility={async () => true}
         onWindowResize={async () => true}
       />,
