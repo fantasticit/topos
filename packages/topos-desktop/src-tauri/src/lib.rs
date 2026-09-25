@@ -230,6 +230,7 @@ fn set_desktop_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> 
 const DESKTOP_PET_SCALE_MIN: f64 = 0.7;
 const DESKTOP_PET_SCALE_MAX: f64 = 4.0;
 const DESKTOP_PET_BASE_SIZE: f64 = 192.0;
+const DESKTOP_PET_WINDOW_MIN_WIDTH: f64 = 248.0;
 const DESKTOP_PET_WINDOW_WIDTH_GUTTER: f64 = 56.0;
 const DESKTOP_PET_WINDOW_HEIGHT_GUTTER: f64 = 100.0;
 
@@ -238,7 +239,8 @@ fn desktop_pet_window_size(scale: f64) -> Result<tauri::LogicalSize<f64>, String
     return Err("桌宠缩放比例超出 70%–400% 的有效范围。".to_owned());
   }
   Ok(tauri::LogicalSize::new(
-    DESKTOP_PET_WINDOW_WIDTH_GUTTER + DESKTOP_PET_BASE_SIZE * scale,
+    (DESKTOP_PET_WINDOW_WIDTH_GUTTER + DESKTOP_PET_BASE_SIZE * scale)
+      .max(DESKTOP_PET_WINDOW_MIN_WIDTH),
     DESKTOP_PET_WINDOW_HEIGHT_GUTTER + DESKTOP_PET_BASE_SIZE * scale,
   ))
 }
@@ -1578,6 +1580,9 @@ mod tests {
 
   #[test]
   fn 独立桌宠窗口随缩放同步尺寸() {
+    let compact = desktop_pet_window_size(0.7).unwrap();
+    assert_eq!(compact.width, 248.0);
+    assert!((compact.height - 234.4).abs() < f64::EPSILON * 234.4);
     assert_eq!(
       desktop_pet_window_size(1.0).unwrap(),
       tauri::LogicalSize::new(248.0, 292.0)

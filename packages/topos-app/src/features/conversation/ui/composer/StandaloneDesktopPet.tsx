@@ -1,6 +1,6 @@
 import { Bell, ChatCircleText, IconContext, Power, Waveform } from '@phosphor-icons/react';
 import { Button } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { DESKTOP_PET_V1, type AnimatedDesktopPet } from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
@@ -33,6 +33,8 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
   const [snapshot, setSnapshot] = useState(props.initialSnapshot);
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
+  const pendingSnapshot = useRef<StandaloneDesktopPetSnapshot | null>(null);
+  const resizing = useRef(false);
   const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
   const stageSize = standalonePetContentSize(snapshot.petScale);
 
@@ -43,13 +45,41 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     closeTimer.current = window.setTimeout(() => setToolbarOpen(false), TOOLBAR_TIMEOUT_MS);
   };
 
-  useEffect(() => {
-    void onRestoreVisibility(initialSnapshot.visible);
-  }, [initialSnapshot.visible, onRestoreVisibility]);
+  const applySnapshot = useCallback(
+    (next: StandaloneDesktopPetSnapshot) => {
+      pendingSnapshot.current = next;
+      if (resizing.current) {
+        return;
+      }
+      resizing.current = true;
+      void (async () => {
+        try {
+          while (pendingSnapshot.current !== null) {
+            const current = pendingSnapshot.current;
+            pendingSnapshot.current = null;
+            if (await onWindowResize(current.petScale)) {
+              setSnapshot(current);
+            }
+          }
+        } finally {
+          resizing.current = false;
+        }
+      })();
+    },
+    [onWindowResize],
+  );
 
   useEffect(() => {
-    void onWindowResize(snapshot.petScale);
-  }, [onWindowResize, snapshot.petScale]);
+    let active = true;
+    void onWindowResize(initialSnapshot.petScale).finally(() => {
+      if (active) {
+        void onRestoreVisibility(initialSnapshot.visible);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialSnapshot.petScale, initialSnapshot.visible, onRestoreVisibility, onWindowResize]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {
@@ -57,10 +87,10 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     }
     const channel = new BroadcastChannel(props.channelName);
     channel.onmessage = (event: MessageEvent<StandaloneDesktopPetSnapshot>) => {
-      setSnapshot(event.data);
+      applySnapshot(event.data);
     };
     return () => channel.close();
-  }, [props.channelName]);
+  }, [applySnapshot, props.channelName]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

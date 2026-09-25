@@ -36,7 +36,7 @@ describe('独立桌宠窗口', () => {
       skipTaskbar: true,
       resizable: false,
       visible: false,
-      minWidth: 190,
+      minWidth: 248,
       minHeight: 234,
       maxWidth: 824,
       maxHeight: 868,
@@ -45,7 +45,7 @@ describe('独立桌宠窗口', () => {
 
   it('Windows 独立窗口使用同一组缩放边界', () => {
     expect(windowsPet).toMatchObject({
-      minWidth: 190,
+      minWidth: 248,
       minHeight: 234,
       maxWidth: 824,
       maxHeight: 868,
