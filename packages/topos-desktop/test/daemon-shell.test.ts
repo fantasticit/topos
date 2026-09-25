@@ -150,6 +150,13 @@ describe('壳退出时怎么带走后台服务', () => {
     expect(lib).not.toContain('kill_sidecar');
   });
 
+  it('桌宠工具栏的明确退出先完整收场，再结束应用进程', () => {
+    const body = functionBody(lib, 'fn quit_application(');
+
+    expect(body).toContain('shutdown_from(&app)');
+    expect(body.indexOf('app.exit(0)')).toBeGreaterThan(body.indexOf('shutdown_from(&app)'));
+  });
+
   /**
    * **`kill` 在这个文件里只许出现在一个地方，而且只许是最后一手。**
    *

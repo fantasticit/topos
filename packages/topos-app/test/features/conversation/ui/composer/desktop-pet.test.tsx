@@ -46,6 +46,9 @@ describe('输入框上的小搭桌宠', () => {
     expect(css).toMatch(/\.pet\s*\{[^}]*overflow:\s*visible/u);
     expect(css).toMatch(/\.taskFx\s*\{[^}]*overflow:\s*visible/u);
     expect(css).toMatch(
+      /\.pet\[data-pet-standalone='true'\] \.taskFx\s*\{[^}]*right:\s*0;[^}]*left:\s*0;[^}]*scale:\s*var\(--pet-fx-counter-scale, 1\)/u,
+    );
+    expect(css).toMatch(
       /\[data-pet-task-state='working'\] \.taskFx::after\s*\{[^}]*pet-core-flare/u,
     );
     const dataStream = css.match(/@keyframes pet-data-stream\s*\{([\s\S]*?)\n\}/u)?.[1] ?? '';
@@ -73,6 +76,15 @@ describe('输入框上的小搭桌宠', () => {
     expect(css).toContain(".workingSequence[data-pet-motion='dash']");
     expect(css).toContain(".pet[data-desktop-pet='sleeping'] .reactionFx");
     expect(css).toContain(".pet[data-desktop-pet='curious'] .reactionFx");
+  });
+
+  it('独立桌宠放大时反向约束光效，避免光圈撞上透明窗口边界', () => {
+    const view = render(<DesktopPet phase="running" standalone scale={1.4} />);
+    const pet = view.getByRole('button');
+
+    expect(pet.getAttribute('data-pet-standalone')).toBe('true');
+    expect(pet.style.getPropertyValue('--pet-scale')).toBe('1.4');
+    expect(Number(pet.style.getPropertyValue('--pet-fx-counter-scale'))).toBeCloseTo(1 / 1.4);
   });
 
   it('按触摸位置响应不同动作，并在任务完成后坐下', () => {

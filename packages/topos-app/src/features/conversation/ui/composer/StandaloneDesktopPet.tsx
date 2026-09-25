@@ -1,4 +1,4 @@
-import { Bell, ChatCircleText, IconContext, Waveform } from '@phosphor-icons/react';
+import { Bell, ChatCircleText, IconContext, Power, Waveform } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 
@@ -22,9 +22,12 @@ interface StandaloneDesktopPetProps {
   readonly channelName: string;
   readonly onShowMain: () => Promise<boolean>;
   readonly onWindowDrag: () => Promise<boolean>;
+  readonly onQuit: () => Promise<boolean>;
+  readonly onRestoreVisibility: (visible: boolean) => Promise<boolean>;
 }
 
 export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
+  const { initialSnapshot, onRestoreVisibility } = props;
   const [snapshot, setSnapshot] = useState(props.initialSnapshot);
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
@@ -36,6 +39,10 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     }
     closeTimer.current = window.setTimeout(() => setToolbarOpen(false), TOOLBAR_TIMEOUT_MS);
   };
+
+  useEffect(() => {
+    void onRestoreVisibility(initialSnapshot.visible);
+  }, [initialSnapshot.visible, onRestoreVisibility]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {
@@ -126,6 +133,20 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
             }}
           >
             <Bell aria-hidden />
+          </Button>
+          <span className={styles.divider} aria-hidden />
+          <Button
+            type="text"
+            danger
+            aria-label={`退出${BRAND_NAME}`}
+            title={`退出${BRAND_NAME}`}
+            tabIndex={toolbarOpen ? 0 : -1}
+            onClick={(event) => {
+              event.stopPropagation();
+              void props.onQuit();
+            }}
+          >
+            <Power aria-hidden />
           </Button>
         </nav>
       </main>

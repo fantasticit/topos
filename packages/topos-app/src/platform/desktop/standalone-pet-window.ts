@@ -108,6 +108,10 @@ export async function showMainWindow(globals: StandalonePetGlobals): Promise<boo
   return invokeCommand(globals, 'show_main_window');
 }
 
+export async function quitApplication(globals: StandalonePetGlobals): Promise<boolean> {
+  return invokeCommand(globals, 'quit_application');
+}
+
 export async function startStandalonePetDrag(globals: StandalonePetGlobals): Promise<boolean> {
   try {
     const current = globals.__TAURI__?.window?.getCurrentWindow?.();

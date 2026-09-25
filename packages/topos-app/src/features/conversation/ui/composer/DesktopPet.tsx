@@ -150,6 +150,7 @@ export function DesktopPet(props: {
   readonly pet?: DesktopPetChoice | undefined;
   readonly scale?: number | undefined;
 }) {
+  const petScale = props.scale ?? 1;
   const pet = props.pet ?? DEFAULT_DESKTOP_PET;
   const installed = isInstalledDesktopPet(pet);
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
@@ -271,7 +272,8 @@ export function DesktopPet(props: {
         {
           '--pet-drag-x': `${offset.x}px`,
           '--pet-drag-y': `${offset.y}px`,
-          '--pet-scale': props.scale ?? 1,
+          '--pet-scale': petScale,
+          '--pet-fx-counter-scale': props.standalone ? 1 / Math.max(petScale, 1) : 1,
         } as CSSProperties
       }
       aria-label={`${pet.name}：${feedback}。拖动可移动，移动鼠标抚摸，点击互动`}

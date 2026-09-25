@@ -39,6 +39,7 @@ export const INVOKE_ALLOWLIST = [
   'toggle_fullscreen',
   'set_desktop_pet_visible',
   'show_main_window',
+  'quit_application',
 ] as const;
 
 export const PACKAGES = ['macos-arm64', 'macos-x64', 'windows-x64', 'linux-x64'] as const;
