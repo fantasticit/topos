@@ -10,7 +10,6 @@ import type { UiSession } from '@/features/conversation/model/session.js';
 
 export interface StandalonePetSyncPort {
   readonly channelName: string;
-  readonly setVisible: (visible: boolean) => Promise<boolean>;
   readonly writeSnapshot: (snapshot: StandalonePetSyncSnapshot) => void;
 }
 
@@ -67,10 +66,4 @@ export function useStandalonePetSync(
     }
     channel.current?.postMessage(snapshot);
   }, [pet, petScale, phase, port, selectedPetId, visible]);
-
-  useEffect(() => {
-    if (port !== undefined) {
-      void port.setVisible(visible);
-    }
-  }, [port, visible]);
 }
