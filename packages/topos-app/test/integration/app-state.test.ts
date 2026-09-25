@@ -16,6 +16,13 @@ const assets: readonly LaunchpadAsset[] = [
 ];
 
 describe('外观状态', () => {
+  it('内置动画宠物选中后进入主界面桌宠属性', () => {
+    const props = desktopPetPropsOf({ ...initialState(), selectedPetId: 'mai-senpai' });
+
+    expect(props.pet?.id).toBe('mai-senpai');
+    expect(props.pet).toHaveProperty('spritesheet');
+  });
+
   it('桌宠默认显示，可以关闭，并从宿主配置恢复', () => {
     expect(initialState().petVisible).toBe(true);
     expect(initialState().petScale).toBe(1);

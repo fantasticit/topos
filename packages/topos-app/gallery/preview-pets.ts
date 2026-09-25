@@ -1,11 +1,11 @@
 import type { InstalledDesktopPet } from '@/features/preferences/model/desktop-pet-catalog.js';
 
-import crimsonFoxAgent from './assets/pets/crimson-fox-agent.webp';
-import cyberSuccubus from './assets/pets/cyber-succubus.webp';
-import maiSenpai from './assets/pets/mai-senpai.webp';
-import nocturneCatgirl from './assets/pets/nocturne-catgirl.webp';
-import obsidianBunny from './assets/pets/obsidian-bunny.webp';
-import urbanWitch from './assets/pets/urban-witch.webp';
+import crimsonFoxAgent from '@/assets/pets/crimson-fox-agent.webp';
+import cyberSuccubus from '@/assets/pets/cyber-succubus.webp';
+import maiSenpai from '@/assets/pets/mai-senpai.webp';
+import nocturneCatgirl from '@/assets/pets/nocturne-catgirl.webp';
+import obsidianBunny from '@/assets/pets/obsidian-bunny.webp';
+import urbanWitch from '@/assets/pets/urban-witch.webp';
 
 function previewPet(
   id: string,

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { PreferenceAction } from '@/features/preferences/model/preferences-state.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import {
+  desktopPetChoices,
   DESKTOP_PET_V1,
   type DesktopPetChoice,
   type InstalledDesktopPet,
@@ -25,7 +26,7 @@ export function PetCenter(props: {
       | { readonly type: 'close-settings' },
   ) => void;
 }) {
-  const choices: readonly DesktopPetChoice[] = [DESKTOP_PET_V1, ...props.pets];
+  const choices = desktopPetChoices(props.pets);
   const selected = choices.find((pet) => pet.id === props.selectedPetId) ?? DESKTOP_PET_V1;
   const createPet = () => {
     props.dispatch({ type: 'compose-skill', skill: 'create-desktop-pet' });
@@ -96,13 +97,14 @@ export function PetCenter(props: {
           </Button>
         </div>
       </div>
-      <section className={styles.library} aria-label="我的宠物">
+      <section className={styles.library} aria-label="我的宠物" data-pet-library="true">
         {choices.map((pet) => {
           const active = pet.id === selected.id;
           return (
             <Button
               type="text"
               className={styles.petCard ?? ''}
+              data-pet-id={pet.id}
               data-selected={active ? 'true' : 'false'}
               key={pet.id}
               onClick={() => props.dispatch({ type: 'pet-selection', id: pet.id })}

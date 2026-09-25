@@ -6,7 +6,7 @@ export interface StandalonePetAsset {
   readonly id: string;
   readonly name: string;
   readonly description: string;
-  readonly origin: 'user';
+  readonly origin: 'builtin' | 'user';
   readonly spritesheet: string;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
@@ -160,7 +160,7 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     typeof row.id === 'string' &&
     typeof row.name === 'string' &&
     typeof row.description === 'string' &&
-    row.origin === 'user' &&
+    (row.origin === 'builtin' || row.origin === 'user') &&
     typeof row.spritesheet === 'string' &&
     row.spriteVersionNumber === 2 &&
     row.columns === 8 &&

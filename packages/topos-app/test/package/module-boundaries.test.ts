@@ -8,7 +8,7 @@ const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const sources = new Map(
   readdirSync(sourceRoot, { recursive: true, encoding: 'utf8' })
     .map((file) => file.split(path.sep).join('/'))
-    .filter((file) => /\.(tsx?|css|png)$/.test(file))
+    .filter((file) => /\.(tsx?|css|png|webp)$/.test(file))
     .map((file) => [file.replaceAll('\\', '/'), readFileSync(path.join(sourceRoot, file), 'utf8')]),
 );
 const edges = graphOf(sources);

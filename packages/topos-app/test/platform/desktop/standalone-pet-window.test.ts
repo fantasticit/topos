@@ -28,6 +28,28 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot(storage)).toEqual(SNAPSHOT);
   });
 
+  it('恢复随应用分发的动画宠物快照', () => {
+    const snapshot: StandalonePetSnapshot = {
+      ...SNAPSHOT,
+      selectedPetId: 'mai-senpai',
+      pet: {
+        id: 'mai-senpai',
+        name: '麻衣学姐',
+        description: '内置动画宠物',
+        origin: 'builtin',
+        spritesheet: '/assets/mai-senpai.webp',
+        spriteVersionNumber: 2,
+        columns: 8,
+        rows: 11,
+        cellWidth: 192,
+        cellHeight: 208,
+      },
+    };
+    const serialized = JSON.stringify(snapshot);
+
+    expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual(snapshot);
+  });
+
   it('坏快照明确回落，不把任意对象交给渲染器', () => {
     expect(readStandalonePetSnapshot({ getItem: () => '{"visible":"yes"}' })).toEqual({
       visible: true,

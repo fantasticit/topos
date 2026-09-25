@@ -2,7 +2,7 @@ import { Bell, ChatCircleText, IconContext, Power, Waveform } from '@phosphor-ic
 import { Button } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 
-import { DESKTOP_PET_V1, type InstalledDesktopPet } from '@/features/preferences/model/index.js';
+import { DESKTOP_PET_V1, type AnimatedDesktopPet } from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from './standalone-desktop-pet.module.css';
@@ -14,7 +14,7 @@ export interface StandaloneDesktopPetSnapshot {
   readonly selectedPetId: string;
   readonly petScale: number;
   readonly phase: 'idle' | 'queued' | 'running' | 'needs-input' | 'error' | undefined;
-  readonly pet?: InstalledDesktopPet | undefined;
+  readonly pet?: AnimatedDesktopPet | undefined;
 }
 
 interface StandaloneDesktopPetProps {

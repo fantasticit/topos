@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react';
 
-import type { InstalledDesktopPet } from '@/features/preferences/model/index.js';
+import {
+  desktopPetById,
+  isInstalledDesktopPet,
+  type AnimatedDesktopPet,
+  type InstalledDesktopPet,
+} from '@/features/preferences/model/index.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
 
 export interface StandalonePetSyncPort {
@@ -14,7 +19,7 @@ export interface StandalonePetSyncSnapshot {
   readonly selectedPetId: string;
   readonly petScale: number;
   readonly phase: UiSession['phase'] | undefined;
-  readonly pet?: InstalledDesktopPet | undefined;
+  readonly pet?: AnimatedDesktopPet | undefined;
 }
 
 export function useStandalonePetSync(
@@ -26,7 +31,9 @@ export function useStandalonePetSync(
   port?: StandalonePetSyncPort,
 ): void {
   const channel = useRef<BroadcastChannel | null>(null);
-  const pet = pets.find((entry) => entry.id === selectedPetId);
+  const selectedPet = desktopPetById(selectedPetId, pets);
+  const pet =
+    selectedPet !== undefined && isInstalledDesktopPet(selectedPet) ? selectedPet : undefined;
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {
