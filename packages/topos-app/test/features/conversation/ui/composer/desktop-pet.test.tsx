@@ -443,24 +443,25 @@ function pointer(
 
 describe('桌宠图集清晰度', () => {
   const HD_PET = { ...INSTALLED_PET, hdSpritesheet: '/assets/pets/hd/test-v2-pet.webp' };
-  const sheetOf = (view: ReturnType<typeof render>) =>
-    view
-      .getByRole('button')
-      .querySelector('[data-pet-frame-index]')
-      ?.getAttribute('data-pet-sheet-src');
+  /** 真正决定加载哪张图的是精灵的背景图，断言直接落在它上面。 */
+  const loadedSheet = (view: ReturnType<typeof render>) =>
+    (view.getByRole('button').querySelector('[data-pet-frame-index]') as HTMLElement).style
+      .backgroundImage;
 
   it('启用的桌宠加载高清图集', () => {
-    expect(sheetOf(render(<DesktopPet phase="idle" pet={HD_PET} />))).toBe(HD_PET.hdSpritesheet);
+    expect(loadedSheet(render(<DesktopPet phase="idle" pet={HD_PET} />))).toContain(
+      HD_PET.hdSpritesheet,
+    );
   });
 
   it('设置页预览仍用常规图集，避免多只宠物同时解码高清大图', () => {
-    expect(sheetOf(render(<DesktopPet phase="idle" preview pet={HD_PET} />))).toBe(
+    expect(loadedSheet(render(<DesktopPet phase="idle" preview pet={HD_PET} />))).toContain(
       INSTALLED_PET.spritesheet,
     );
   });
 
   it('没有高清图集的宠物回退到常规图集', () => {
-    expect(sheetOf(render(<DesktopPet phase="idle" pet={INSTALLED_PET} />))).toBe(
+    expect(loadedSheet(render(<DesktopPet phase="idle" pet={INSTALLED_PET} />))).toContain(
       INSTALLED_PET.spritesheet,
     );
   });
