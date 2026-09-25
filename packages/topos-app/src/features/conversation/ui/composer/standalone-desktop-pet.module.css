@@ -21,8 +21,6 @@
   position: relative;
   z-index: 2;
   display: grid;
-  width: 208px;
-  height: 208px;
   place-items: center;
 }
 

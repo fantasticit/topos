@@ -114,7 +114,7 @@ describe('桌面状态经控制面写下去', () => {
         font: 'Sans',
         skinId: 'skin-1',
         petVisible: false,
-        petScale: 0.8,
+        petScale: 4,
       });
       await call(host, 'desktop.remember-name', { displayName: '老赵' });
 
@@ -126,7 +126,7 @@ describe('桌面状态经控制面写下去', () => {
         font: 'Sans',
         skinId: 'skin-1',
         petVisible: false,
-        petScale: 0.8,
+        petScale: 4,
       });
     });
   });

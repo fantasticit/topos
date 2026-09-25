@@ -1,3 +1,5 @@
+import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
+
 type Invoke = (command: string, args?: unknown) => Promise<unknown>;
 
 export type StandalonePetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
@@ -72,13 +74,7 @@ export function readStandalonePetSnapshot(storage: SnapshotStorageReader): Stand
     return {
       visible: row.visible,
       selectedPetId: row.selectedPetId,
-      petScale:
-        typeof row.petScale === 'number' &&
-        Number.isFinite(row.petScale) &&
-        row.petScale >= 0.7 &&
-        row.petScale <= 1.4
-          ? row.petScale
-          : 1,
+      petScale: isDesktopPetScale(row.petScale) ? row.petScale : 1,
       phase:
         typeof row.phase === 'string' && PHASES.has(row.phase)
           ? (row.phase as StandalonePetPhase)
@@ -102,6 +98,13 @@ export async function setStandalonePetVisible(
   visible: boolean,
 ): Promise<boolean> {
   return invokeCommand(globals, 'set_desktop_pet_visible', { visible });
+}
+
+export async function resizeStandalonePet(
+  globals: StandalonePetGlobals,
+  scale: number,
+): Promise<boolean> {
+  return invokeCommand(globals, 'set_desktop_pet_scale', { scale });
 }
 
 export async function showMainWindow(globals: StandalonePetGlobals): Promise<boolean> {
