@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 0 1600 760">
+  <rect width="1600" height="760" fill="#0d0d10"/>
+  <text x="88" y="82" fill="#f4f4f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="34" font-weight="650">桌宠原生帧动画 · 三帧时序</text>
+  <text x="88" y="124" fill="#a1a1aa" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20">宠物本体只播放自身图集，不叠加统一旋转、倾斜或抖动</text>
+
+  <g transform="translate(70 174)">
+    <rect width="440" height="430" rx="26" fill="#18181c" stroke="#33343a"/>
+    <text x="32" y="48" fill="#f4f4f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="24" font-weight="620">1 · 点击前</text>
+    <text x="32" y="82" fill="#a1a1aa" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17">当前宠物自己的 idle 行缓慢循环</text>
+    <circle cx="220" cy="242" r="112" fill="#101b37" stroke="#3182f6" stroke-width="3"/>
+    <ellipse cx="220" cy="244" rx="72" ry="56" fill="#f4f4f5"/>
+    <circle cx="192" cy="232" r="12" fill="#101014"/>
+    <circle cx="248" cy="232" r="12" fill="#101014"/>
+    <path d="M152 153 L178 104 L206 159" fill="#1649b5" stroke="#3182f6" stroke-width="3"/>
+    <path d="M234 159 L264 104 L290 156" fill="#1649b5" stroke="#3182f6" stroke-width="3"/>
+    <ellipse cx="220" cy="362" rx="118" ry="23" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="2"/>
+    <text x="32" y="405" fill="#d4d4d8" font-family="ui-monospace, monospace" font-size="16">420–560 ms / frame · loop</text>
+  </g>
+
+  <path d="M532 386 H570" stroke="#71717a" stroke-width="3"/>
+  <path d="M568 378 L580 386 L568 394" fill="none" stroke="#71717a" stroke-width="3"/>
+
+  <g transform="translate(580 174)">
+    <rect width="440" height="430" rx="26" fill="#18181c" stroke="#33343a"/>
+    <text x="32" y="48" fill="#f4f4f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="24" font-weight="620">2 · 触摸后</text>
+    <text x="32" y="82" fill="#a1a1aa" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17">切到该宠物对应动作行；触点反馈独立</text>
+    <circle cx="220" cy="242" r="112" fill="#101b37" stroke="#3182f6" stroke-width="3"/>
+    <ellipse cx="220" cy="244" rx="72" ry="56" fill="#f4f4f5"/>
+    <circle cx="192" cy="232" r="12" fill="#101014"/>
+    <circle cx="248" cy="232" r="12" fill="#101014"/>
+    <path d="M152 153 L178 104 L206 159" fill="#1649b5" stroke="#3182f6" stroke-width="3"/>
+    <path d="M234 159 L264 104 L290 156" fill="#1649b5" stroke="#3182f6" stroke-width="3"/>
+    <circle cx="304" cy="210" r="38" fill="none" stroke="#22d3ee" stroke-width="3" stroke-opacity=".75"/>
+    <circle cx="304" cy="210" r="8" fill="#22d3ee"/>
+    <ellipse cx="220" cy="362" rx="118" ry="23" fill="none" stroke="#f59e0b" stroke-opacity=".65" stroke-width="2"/>
+    <text x="32" y="405" fill="#d4d4d8" font-family="ui-monospace, monospace" font-size="16">380 ms / frame · play once · locked</text>
+  </g>
+
+  <path d="M1042 386 H1080" stroke="#71717a" stroke-width="3"/>
+  <path d="M1078 378 L1090 386 L1078 394" fill="none" stroke="#71717a" stroke-width="3"/>
+
+  <g transform="translate(1090 174)">
+    <rect width="440" height="430" rx="26" fill="#18181c" stroke="#33343a"/>
+    <text x="32" y="48" fill="#f4f4f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="24" font-weight="620">3 · 动作完成</text>
+    <text x="32" y="82" fill="#a1a1aa" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17">播到最后一帧后，再消费下一次互动</text>
+    <circle cx="220" cy="242" r="112" fill="#101b37" stroke="#3182f6" stroke-width="3"/>
+    <ellipse cx="220" cy="244" rx="72" ry="56" fill="#f4f4f5"/>
+    <circle cx="192" cy="232" r="12" fill="#101014"/>
+    <circle cx="248" cy="232" r="12" fill="#101014"/>
+    <path d="M152 153 L178 104 L206 159" fill="#1649b5" stroke="#3182f6" stroke-width="3"/>
+    <path d="M234 159 L264 104 L290 156" fill="#1649b5" stroke="#3182f6" stroke-width="3"/>
+    <ellipse cx="220" cy="362" rx="118" ry="23" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="2"/>
+    <text x="32" y="405" fill="#d4d4d8" font-family="ui-monospace, monospace" font-size="16">queue → next motion / stable state</text>
+  </g>
+
+  <g transform="translate(86 650)">
+    <rect width="1428" height="64" rx="18" fill="#151519"/>
+    <circle cx="34" cy="32" r="7" fill="#22d3ee"/>
+    <text x="58" y="39" fill="#d4d4d8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18">减少动态效果：固定在当前动作首帧；仍保留触点波纹与状态文字，不产生位移、倾斜或抖动。</text>
+  </g>
+</svg>
