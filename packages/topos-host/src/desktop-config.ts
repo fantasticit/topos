@@ -93,6 +93,8 @@ export interface DesktopConfig {
   readonly memoryProposals?: boolean | undefined;
   /** 锁屏后阻止设备因空闲进入睡眠。缺省关闭，只有显式 true 才启用。 */
   readonly keepAwake?: boolean | undefined;
+  /** 关闭主窗口后是否保留后台服务与桌面宠物。 */
+  readonly petIndependent?: boolean | undefined;
   /** 是否发送任务状态的桌面通知。缺省开启，只有显式 false 才关闭。 */
   readonly clientNotifications?: boolean | undefined;
 }
@@ -107,7 +109,7 @@ export function clientNotificationsEnabled(config: DesktopConfig): boolean {
 
 export function writeDesktopBoolean(
   home: string,
-  key: 'keepAwake' | 'clientNotifications',
+  key: 'keepAwake' | 'clientNotifications' | 'petIndependent',
   enabled: boolean,
 ): Readonly<Record<string, boolean>> {
   writeDesktopConfig(home, { [key]: enabled });
@@ -156,6 +158,7 @@ export function readDesktopConfig(home: string): DesktopConfig {
       composerSendShortcut?: unknown;
       memoryProposals?: unknown;
       keepAwake?: unknown;
+      petIndependent?: unknown;
       clientNotifications?: unknown;
     };
     const appearance = appearanceOf(parsed.appearance);
@@ -180,6 +183,9 @@ export function readDesktopConfig(home: string): DesktopConfig {
         ? { memoryProposals: parsed.memoryProposals }
         : {}),
       ...(typeof parsed.keepAwake === 'boolean' ? { keepAwake: parsed.keepAwake } : {}),
+      ...(typeof parsed.petIndependent === 'boolean'
+        ? { petIndependent: parsed.petIndependent }
+        : {}),
       ...(typeof parsed.clientNotifications === 'boolean'
         ? { clientNotifications: parsed.clientNotifications }
         : {}),

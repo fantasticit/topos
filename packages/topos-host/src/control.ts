@@ -194,6 +194,8 @@ const METHODS: Record<string, MethodHandler> = {
   'desktop.remember-memory-proposals': (host, params) => rememberMemoryProposals(host, params),
   'desktop.remember-background': (host, params) =>
     writeBool(host.process.home, 'keepAwake', requiredBoolean(params, 'enabled')),
+  'desktop.remember-pet-independent': (host, params) =>
+    writeBool(host.process.home, 'petIndependent', requiredBoolean(params, 'enabled')),
   'desktop.remember-client-notifications': (host, params) =>
     writeBool(host.process.home, 'clientNotifications', requiredBoolean(params, 'enabled')),
   'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(host.process.home, params)),

@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  connectStandalonePetVisibility,
+  listenStandalonePetVisibilityRequests,
   readStandalonePetSnapshot,
   resizeStandalonePet,
-  quitApplication,
   setStandalonePetVisible,
   showMainWindow,
   startStandalonePetDrag,
@@ -74,11 +75,9 @@ describe('独立桌宠窗口桥', () => {
     await expect(setStandalonePetVisible(globals, false)).resolves.toBe(true);
     await expect(resizeStandalonePet(globals, 4)).resolves.toBe(true);
     await expect(showMainWindow(globals)).resolves.toBe(true);
-    await expect(quitApplication(globals)).resolves.toBe(true);
     expect(invoke).toHaveBeenNthCalledWith(1, 'set_desktop_pet_visible', { visible: false });
     expect(invoke).toHaveBeenNthCalledWith(2, 'set_desktop_pet_scale', { scale: 4 });
     expect(invoke).toHaveBeenNthCalledWith(3, 'show_main_window');
-    expect(invoke).toHaveBeenNthCalledWith(4, 'quit_application');
   });
 
   it('超过阈值后把拖拽交给当前原生窗口', async () => {
@@ -89,5 +88,76 @@ describe('独立桌宠窗口桥', () => {
       }),
     ).resolves.toBe(true);
     expect(startDragging).toHaveBeenCalledOnce();
+  });
+
+  it('接收壳层原生关闭事件，并在卸载时注销监听', async () => {
+    const unlisten = vi.fn();
+    const onVisibilityChange = vi.fn();
+    let handler: ((event: { readonly payload: unknown }) => void) | undefined;
+    const listen = vi.fn(
+      async (_event: string, next: (event: { readonly payload: unknown }) => void) => {
+        handler = next;
+        return unlisten;
+      },
+    );
+
+    const stop = await listenStandalonePetVisibilityRequests(
+      { __TAURI__: { event: { listen } } },
+      onVisibilityChange,
+    );
+    handler?.({ payload: false });
+    handler?.({ payload: 'false' });
+    stop();
+
+    expect(listen).toHaveBeenCalledWith('desktop-pet-visibility-request', expect.any(Function));
+    expect(onVisibilityChange).toHaveBeenCalledOnce();
+    expect(onVisibilityChange).toHaveBeenCalledWith(false);
+    expect(unlisten).toHaveBeenCalledOnce();
+  });
+
+  it('监听注册前已经原生关闭时，从壳层当前状态补回关闭事实', async () => {
+    const onVisibilityChange = vi.fn();
+    const listen = vi.fn(async () => vi.fn());
+    const invoke = vi.fn(async () => ({ initialized: true, visible: false }));
+
+    await connectStandalonePetVisibility(
+      { __TAURI__: { core: { invoke }, event: { listen } } },
+      onVisibilityChange,
+    );
+
+    expect(listen).toHaveBeenCalledOnce();
+    expect(invoke).toHaveBeenCalledWith('desktop_pet_visibility_state');
+    expect(onVisibilityChange).toHaveBeenCalledOnce();
+    expect(onVisibilityChange).toHaveBeenCalledWith(false);
+  });
+
+  it('查询旧状态尚未返回时收到关闭事件，不让旧结果覆盖新事件', async () => {
+    const onVisibilityChange = vi.fn();
+    let handler: ((event: { readonly payload: unknown }) => void) | undefined;
+    let resolveState:
+      ((state: { readonly initialized: true; readonly visible: true }) => void) | undefined;
+    const listen = vi.fn(
+      async (_event: string, next: (event: { readonly payload: unknown }) => void) => {
+        handler = next;
+        return vi.fn();
+      },
+    );
+    const invoke = vi.fn(
+      () =>
+        new Promise<{ readonly initialized: true; readonly visible: true }>((resolve) => {
+          resolveState = resolve;
+        }),
+    );
+
+    const connected = connectStandalonePetVisibility(
+      { __TAURI__: { core: { invoke }, event: { listen } } },
+      onVisibilityChange,
+    );
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce());
+    handler?.({ payload: false });
+    resolveState?.({ initialized: true, visible: true });
+    await connected;
+
+    expect(onVisibilityChange.mock.calls).toEqual([[false]]);
   });
 });

@@ -48,7 +48,7 @@ import { useHostRuntime } from '@/app/bootstrap/use-host.js';
 import { desktopPetPropsOf, initialState, reduceApp } from '@/app/composition/app-state.js';
 import {
   desktopPreferencePortsOf,
-  useDesktopBackgroundSynchronization,
+  useDesktopPreferenceSynchronization,
 } from '@/app/composition/desktop-preferences.js';
 import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
 import {
@@ -199,13 +199,14 @@ export function AppWorkspace(props: AppProps) {
    * 怎么发在 `notify.ts`；这里只负责让它看得见会话状态。
    */
   useSessionNotifications(sessions, live.clientNotifications && !canControlDesktopSystem(window));
-  useDesktopBackgroundSynchronization({
+  useDesktopPreferenceSynchronization({
     bridge,
     bootstrapped: live.bootstrapped,
-    enabled: live.keepAwake,
+    keepAwake: live.keepAwake,
+    petIndependent: live.petIndependent,
     dispatch: dispatchLive,
   });
-  const current = useCurrentSession(state, sessions);
+  const current = useCurrentSession(state, sessions, dispatch, appearanceFailed);
   /*
    * **这一份要记住，不能每次渲染现造。**
    *
@@ -514,9 +515,9 @@ export function AppWorkspace(props: AppProps) {
                     userName: live.userName,
                     onSaveName: handleSaveName,
                     keepAwake: live.keepAwake,
+                    petIndependent: live.petIndependent,
                     clientNotifications: live.clientNotifications,
-                    onSaveKeepAwake: desktopPreferences.onSaveKeepAwake,
-                    onSaveClientNotifications: desktopPreferences.onSaveClientNotifications,
+                    ...desktopPreferences,
                     onSaveComposerSendShortcut: composerShortcutSaver,
                     ...assistantSettingsOf(connectors, dispatch, handleSelectWorkspace),
                     // 设置那几格要的端口与名册当一个整体递过去，逐条列举会让这份

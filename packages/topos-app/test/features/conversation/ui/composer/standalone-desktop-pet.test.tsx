@@ -7,12 +7,17 @@ const channels: MockBroadcastChannel[] = [];
 
 class MockBroadcastChannel {
   onmessage: ((event: MessageEvent) => void) | null = null;
+  readonly posted: unknown[] = [];
 
   constructor(readonly name: string) {
     channels.push(this);
   }
 
   close() {}
+
+  postMessage(message: unknown) {
+    this.posted.push(message);
+  }
 }
 
 afterEach(() => {
@@ -30,11 +35,11 @@ function deferred() {
 }
 
 describe('独立桌宠窗口', () => {
-  it('启动时恢复保存的显隐状态，并从工具栏完整退出应用', async () => {
+  it('启动时恢复保存的显隐状态，并从工具栏只关闭桌宠', async () => {
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     const onRestoreVisibility = vi.fn(async () => true);
     const onWindowResize = vi.fn(async () => true);
-    const onQuit = vi.fn(async () => true);
+    const onClose = vi.fn(async () => true);
     const view = render(
       <StandaloneDesktopPet
         initialSnapshot={{
@@ -46,7 +51,7 @@ describe('独立桌宠窗口', () => {
         channelName="test.desktop-pet"
         onShowMain={async () => true}
         onWindowDrag={async () => true}
-        onQuit={onQuit}
+        onClose={onClose}
         onRestoreVisibility={onRestoreVisibility}
         onWindowResize={onWindowResize}
       />,
@@ -55,8 +60,9 @@ describe('独立桌宠窗口', () => {
     await waitFor(() => expect(onRestoreVisibility).toHaveBeenCalledWith(true));
     await waitFor(() => expect(onWindowResize).toHaveBeenCalledWith(4));
     fireEvent.click(view.getByRole('main'));
-    fireEvent.click(view.getByRole('button', { name: '退出小搭' }));
-    expect(onQuit).toHaveBeenCalledOnce();
+    fireEvent.click(view.getByRole('button', { name: '关闭桌面宠物' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(channels[0]?.posted).toContainEqual({ type: 'visibility-request', visible: false });
   });
 
   it('连续缩放按原生窗口完成顺序应用，旧请求不能覆盖新尺寸', async () => {
@@ -79,7 +85,7 @@ describe('独立桌宠窗口', () => {
         channelName="test.desktop-pet"
         onShowMain={async () => true}
         onWindowDrag={async () => true}
-        onQuit={async () => true}
+        onClose={async () => true}
         onRestoreVisibility={onRestoreVisibility}
         onWindowResize={onWindowResize}
       />,

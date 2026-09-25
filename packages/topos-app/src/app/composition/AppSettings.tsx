@@ -186,7 +186,9 @@ function petPane(
   visible: boolean | undefined,
   selectedPetId: string | undefined,
   petScale: number | undefined,
+  petIndependent: boolean | undefined,
   pets: readonly InstalledDesktopPet[] | undefined,
+  onSavePetIndependent: ((enabled: boolean) => Promise<void>) | undefined,
   dispatch: (action: AppAction) => void,
 ) {
   return (
@@ -194,8 +196,10 @@ function petPane(
       visible={visible ?? true}
       selectedPetId={selectedPetId ?? 'xiaoda-v1'}
       scale={petScale ?? 1}
+      independent={petIndependent ?? false}
       pets={pets ?? []}
-      renderPreview={(pet) => <DesktopPet phase="idle" preview pet={pet} scale={petScale ?? 1} />}
+      renderPreview={(pet) => <DesktopPet phase="idle" preview pet={pet} scale={1} />}
+      {...(onSavePetIndependent === undefined ? {} : { onSaveIndependent: onSavePetIndependent })}
       dispatch={dispatch}
     />
   );
@@ -216,6 +220,8 @@ export function AppSettings(props: {
   petVisible?: boolean;
   selectedPetId?: string;
   petScale?: number;
+  petIndependent?: boolean;
+  onSavePetIndependent?: ((enabled: boolean) => Promise<void>) | undefined;
   pets?: readonly InstalledDesktopPet[];
   skin?: SkinManifest;
   skins?: readonly SkinManifest[];
@@ -378,7 +384,9 @@ export function AppSettings(props: {
                   props.petVisible,
                   props.selectedPetId,
                   props.petScale,
+                  props.petIndependent,
                   props.pets,
+                  props.onSavePetIndependent,
                   props.dispatch,
                 )
               : null}

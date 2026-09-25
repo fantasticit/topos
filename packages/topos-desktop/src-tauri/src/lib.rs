@@ -39,7 +39,7 @@ use tauri::path::BaseDirectory;
 use tauri::{
   menu::{Menu, MenuItem},
   tray::TrayIconBuilder,
-  AppHandle, Manager, RunEvent, WindowEvent,
+  AppHandle, Emitter, Manager, RunEvent, WindowEvent,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_autostart::MacosLauncher;
@@ -61,14 +61,17 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "set_autostart",
   "set_keep_awake",
   "set_background_enabled",
+  "set_desktop_pet_independent",
   "request_notification_permission",
   "set_window_shortcut",
   "toggle_fullscreen",
   "set_desktop_pet_visible",
+  "desktop_pet_visibility_state",
   "set_desktop_pet_scale",
   "show_main_window",
-  "quit_application",
 ];
+
+const DESKTOP_PET_VISIBILITY_REQUEST: &str = "desktop-pet-visibility-request";
 
 #[tauri::command]
 fn set_window_shortcut(app: AppHandle, binding: String) -> Result<(), String> {
@@ -150,8 +153,12 @@ struct Daemon {
    * 缺省 `false` 是安全的那一侧：真装上了 `setup` 会把它置为 `true`。
    */
   tray_installed: AtomicBool,
-  /** 独立桌宠窗口是否正在承担应用入口；用于主窗口关闭策略。 */
+  /** 独立桌宠窗口当前是否可见；与独立运行偏好共同裁决主窗口关闭策略。 */
   desktop_pet_visible: AtomicBool,
+  /** 壳层是否已经收到过一次真实的桌宠显隐结果。 */
+  desktop_pet_visibility_initialized: AtomicBool,
+  /** 关闭主窗口后是否由桌宠继续承担应用入口。 */
+  desktop_pet_independent: AtomicBool,
 }
 
 #[derive(serde::Serialize)]
@@ -159,6 +166,13 @@ struct Daemon {
 struct DesktopSystemState {
   autostart: bool,
   notification_permission: &'static str,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopPetVisibilityState {
+  initialized: bool,
+  visible: bool,
 }
 
 #[tauri::command]
@@ -212,19 +226,37 @@ fn set_background_enabled(state: tauri::State<'_, Daemon>, enabled: bool) -> Res
 }
 
 #[tauri::command]
+fn set_desktop_pet_independent(state: tauri::State<'_, Daemon>, enabled: bool) {
+  state.desktop_pet_independent.store(enabled, Ordering::SeqCst);
+}
+
+#[tauri::command]
 fn set_desktop_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> {
   let window = app
     .get_webview_window("desktop-pet")
     .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
-  if let Some(state) = app.try_state::<Daemon>() {
-    state.desktop_pet_visible.store(visible, Ordering::SeqCst);
-  }
   if visible {
     window.show().map_err(|error| error.to_string())?;
   } else {
     window.hide().map_err(|error| error.to_string())?;
   }
+  if let Some(state) = app.try_state::<Daemon>() {
+    state.desktop_pet_visible.store(visible, Ordering::SeqCst);
+    state
+      .desktop_pet_visibility_initialized
+      .store(true, Ordering::SeqCst);
+  }
   Ok(())
+}
+
+#[tauri::command]
+fn desktop_pet_visibility_state(state: tauri::State<'_, Daemon>) -> DesktopPetVisibilityState {
+  DesktopPetVisibilityState {
+    initialized: state
+      .desktop_pet_visibility_initialized
+      .load(Ordering::SeqCst),
+    visible: state.desktop_pet_visible.load(Ordering::SeqCst),
+  }
 }
 
 const DESKTOP_PET_SCALE_MIN: f64 = 0.7;
@@ -1304,8 +1336,13 @@ enum CloseBehavior {
  * 这一档确实牺牲了"关掉窗口后任务继续跑"，但那是一个**装不上托盘的机器上本来就
  * 残缺的承诺**；相比之下"退不掉的应用"更坏。托盘装不上时壳会往 stderr 记一行。
  */
-fn close_behavior(background_enabled: bool, tray_installed: bool) -> CloseBehavior {
-  if background_enabled && tray_installed {
+fn close_behavior(
+  background_enabled: bool,
+  pet_independent: bool,
+  pet_visible: bool,
+  tray_installed: bool,
+) -> CloseBehavior {
+  if (background_enabled || (pet_independent && pet_visible)) && tray_installed {
     CloseBehavior::Hide
   } else {
     CloseBehavior::Exit
@@ -1319,12 +1356,6 @@ fn show_main_window(app: AppHandle) {
     let _ = window.show();
     let _ = window.set_focus();
   }
-}
-
-#[tauri::command]
-fn quit_application(app: AppHandle) {
-  shutdown_from(&app);
-  app.exit(0);
 }
 
 fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
@@ -1443,13 +1474,14 @@ pub fn run() {
       set_autostart,
       set_keep_awake,
       set_background_enabled,
+      set_desktop_pet_independent,
       request_notification_permission,
       set_window_shortcut,
       toggle_fullscreen,
       set_desktop_pet_visible,
+      desktop_pet_visibility_state,
       set_desktop_pet_scale,
-      show_main_window,
-      quit_application
+      show_main_window
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
@@ -1516,10 +1548,22 @@ pub fn run() {
       if let WindowEvent::CloseRequested { api, .. } = event {
         if window.label() == "desktop-pet" {
           api.prevent_close();
-          if let Some(state) = window.app_handle().try_state::<Daemon>() {
-            state.desktop_pet_visible.store(false, Ordering::SeqCst);
+          if window.hide().is_ok() {
+            let app = window.app_handle();
+            if let Some(state) = app.try_state::<Daemon>() {
+              state.desktop_pet_visible.store(false, Ordering::SeqCst);
+              state
+                .desktop_pet_visibility_initialized
+                .store(true, Ordering::SeqCst);
+            }
+            if app.emit_to("main", DESKTOP_PET_VISIBILITY_REQUEST, false).is_err() {
+              if window.show().is_ok() {
+                if let Some(state) = app.try_state::<Daemon>() {
+                  state.desktop_pet_visible.store(true, Ordering::SeqCst);
+                }
+              }
+            }
           }
-          let _ = window.hide();
           return;
         }
         /*
@@ -1538,10 +1582,18 @@ pub fn run() {
         let pet_visible = state
           .as_ref()
           .is_some_and(|one| one.desktop_pet_visible.load(Ordering::SeqCst));
+        let pet_independent = state
+          .as_ref()
+          .is_some_and(|one| one.desktop_pet_independent.load(Ordering::SeqCst));
         let tray_installed = state
           .as_ref()
           .is_some_and(|one| one.tray_installed.load(Ordering::SeqCst));
-        match close_behavior(background_enabled || pet_visible, tray_installed) {
+        match close_behavior(
+          background_enabled,
+          pet_independent,
+          pet_visible,
+          tray_installed,
+        ) {
           CloseBehavior::Hide => {
             api.prevent_close();
             let _ = window.hide();
@@ -1603,8 +1655,10 @@ mod tests {
 
   #[test]
   fn 启用后台运行后关窗隐藏_关闭时关窗退出() {
-    assert_eq!(close_behavior(true, true), CloseBehavior::Hide);
-    assert_eq!(close_behavior(false, true), CloseBehavior::Exit);
+    assert_eq!(close_behavior(true, false, false, true), CloseBehavior::Hide);
+    assert_eq!(close_behavior(false, false, true, true), CloseBehavior::Exit);
+    assert_eq!(close_behavior(false, true, true, true), CloseBehavior::Hide);
+    assert_eq!(close_behavior(false, true, false, true), CloseBehavior::Exit);
   }
 
   /**
@@ -1616,8 +1670,8 @@ mod tests {
    */
   #[test]
   fn 装不上托盘时关窗一律退出() {
-    assert_eq!(close_behavior(true, false), CloseBehavior::Exit);
-    assert_eq!(close_behavior(false, false), CloseBehavior::Exit);
+    assert_eq!(close_behavior(true, true, true, false), CloseBehavior::Exit);
+    assert_eq!(close_behavior(false, false, false, false), CloseBehavior::Exit);
   }
 
   #[test]

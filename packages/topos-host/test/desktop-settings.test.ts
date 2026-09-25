@@ -38,11 +38,15 @@ describe('桌面端设置', () => {
     });
   });
 
-  it('后台运行缺省关闭，客户端通知缺省开启', async () => {
+  it('后台运行与桌宠独立运行缺省关闭，客户端通知缺省开启', async () => {
     await withHost(async (host) => {
       const settings = await host.desktopSettings();
 
-      expect([settings.keepAwake, settings.clientNotifications]).toEqual([undefined, undefined]);
+      expect([settings.keepAwake, settings.petIndependent, settings.clientNotifications]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
     });
   });
 

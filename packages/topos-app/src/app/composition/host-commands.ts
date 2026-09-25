@@ -128,6 +128,7 @@ async function loadInitial(
     userName: displayNameOf(settings),
     nameSkipped: nameSkippedOf(settings),
     keepAwake: booleanSettingOf(settings, 'keepAwake', false),
+    petIndependent: booleanSettingOf(settings, 'petIndependent', false),
     clientNotifications: booleanSettingOf(settings, 'clientNotifications', true),
   });
   const remembered = rememberedWorkspaceOf(settings);

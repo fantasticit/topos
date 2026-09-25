@@ -4,6 +4,7 @@ import { rememberDesktopPreference } from '@/features/preferences/data/index.js'
 import {
   canControlDesktopSystem,
   setBackgroundEnabled,
+  setDesktopPetIndependent,
   setKeepAwake,
   type DesktopSystemGlobals,
 } from '@/platform/desktop/desktop-system.js';
@@ -14,6 +15,7 @@ type DesktopPreferenceAction =
       readonly type: 'hydrate';
       readonly keepAwake?: boolean;
       readonly clientNotifications?: boolean;
+      readonly petIndependent?: boolean;
     }
   | { readonly type: 'error'; readonly message: string };
 
@@ -25,6 +27,7 @@ export function desktopPreferencePortsOf(
 ): {
   readonly onSaveKeepAwake?: (enabled: boolean) => Promise<void>;
   readonly onSaveClientNotifications?: (enabled: boolean) => Promise<void>;
+  readonly onSavePetIndependent?: (enabled: boolean) => Promise<void>;
 } {
   if (bridge === undefined) {
     return {};
@@ -35,6 +38,20 @@ export function desktopPreferencePortsOf(
       await rememberDesktopPreference(bridge, 'client-notifications', enabled);
       dispatch({ type: 'hydrate', clientNotifications: enabled });
     },
+    ...(canControlDesktopSystem(window)
+      ? {
+          onSavePetIndependent: async (enabled: boolean) => {
+            await setDesktopPetIndependent(window, enabled);
+            try {
+              await rememberDesktopPreference(bridge, 'pet-independent', enabled);
+            } catch (error) {
+              await setDesktopPetIndependent(window, !enabled).catch(() => undefined);
+              throw error;
+            }
+            dispatch({ type: 'hydrate', petIndependent: enabled });
+          },
+        }
+      : {}),
   };
 }
 
@@ -117,6 +134,40 @@ export function useDesktopBackgroundSynchronization(input: {
       dispatch,
     }).catch(reportTo(dispatch));
   }, [bridge, bootstrapped, enabled, dispatch]);
+}
+
+export function useDesktopPetIndependentSynchronization(input: {
+  readonly bootstrapped: boolean;
+  readonly enabled: boolean;
+  readonly dispatch: Dispatch;
+}): void {
+  const { bootstrapped, dispatch, enabled } = input;
+  useEffect(() => {
+    if (!bootstrapped || !canControlDesktopSystem(window)) {
+      return;
+    }
+    void setDesktopPetIndependent(window, enabled).catch(reportTo(dispatch));
+  }, [bootstrapped, dispatch, enabled]);
+}
+
+export function useDesktopPreferenceSynchronization(input: {
+  readonly bridge: HostBridge | undefined;
+  readonly bootstrapped: boolean;
+  readonly keepAwake: boolean;
+  readonly petIndependent: boolean;
+  readonly dispatch: Dispatch;
+}): void {
+  useDesktopBackgroundSynchronization({
+    bridge: input.bridge,
+    bootstrapped: input.bootstrapped,
+    enabled: input.keepAwake,
+    dispatch: input.dispatch,
+  });
+  useDesktopPetIndependentSynchronization({
+    bootstrapped: input.bootstrapped,
+    enabled: input.petIndependent,
+    dispatch: input.dispatch,
+  });
 }
 
 export async function synchronizeDesktopBackground(input: {
