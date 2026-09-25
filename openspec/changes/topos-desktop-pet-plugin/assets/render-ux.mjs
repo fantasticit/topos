@@ -14,6 +14,11 @@ for (const [source, target, viewport] of [
     'ux-02-standalone-pet-scale-dark.png',
     { width: 1365, height: 1500 },
   ],
+  [
+    'ux-03-pet-lifecycle-settings.html',
+    'ux-03-pet-lifecycle-settings-dark.png',
+    { width: 1365, height: 930 },
+  ],
 ]) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   await page.goto(new URL(source, import.meta.url).href);
