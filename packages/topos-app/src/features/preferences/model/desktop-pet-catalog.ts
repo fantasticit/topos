@@ -6,11 +6,17 @@ import workingFrame03 from '@/assets/xiaoda-pet-working-03.png';
 import workingFrame04 from '@/assets/xiaoda-pet-working-04.png';
 import workingFrame05 from '@/assets/xiaoda-pet-working-05.png';
 import workingFrame06 from '@/assets/xiaoda-pet-working-06.png';
+import astralWeaver from '@/assets/pets/astral-weaver.webp';
+import azureMuse from '@/assets/pets/azure-muse.webp';
+import blushLady from '@/assets/pets/blush-lady.webp';
 import crimsonFoxAgent from '@/assets/pets/crimson-fox-agent.webp';
+import crimsonReverie from '@/assets/pets/crimson-reverie.webp';
 import cyberSuccubus from '@/assets/pets/cyber-succubus.webp';
 import maiSenpai from '@/assets/pets/mai-senpai.webp';
+import neonRose from '@/assets/pets/neon-rose.webp';
 import nocturneCatgirl from '@/assets/pets/nocturne-catgirl.webp';
 import obsidianBunny from '@/assets/pets/obsidian-bunny.webp';
+import roseMaid from '@/assets/pets/rose-maid.webp';
 import urbanWitch from '@/assets/pets/urban-witch.webp';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 
@@ -79,6 +85,12 @@ export const BUILT_IN_ANIMATED_PETS = [
   builtInPet('crimson-fox-agent', '红狐特工', '敏捷、优雅的成年红狐特工。', crimsonFoxAgent),
   builtInPet('nocturne-catgirl', '暗夜猫娘', '俏皮、敏捷的成年夜行猫娘。', nocturneCatgirl),
   builtInPet('urban-witch', '都市魔女', '知性、优雅的成年都市魔女。', urbanWitch),
+  builtInPet('azure-muse', '蓝霜缪斯', '温柔、知性的成年银蓝发贝雷帽女性。', azureMuse),
+  builtInPet('crimson-reverie', '绯梦姬', '安静、慵懒的成年红发黑缎女性。', crimsonReverie),
+  builtInPet('rose-maid', '蔷薇女仆', '甜美、端庄的成年黑粉女仆。', roseMaid),
+  builtInPet('neon-rose', '霓虹玫影', '轻奢、妩媚的成年粉发白缎女性。', neonRose),
+  builtInPet('blush-lady', '粉绫小姐', '端庄、温柔的成年东方粉裙女性。', blushLady),
+  builtInPet('astral-weaver', '星河织梦', '清冷、梦幻的成年银发星河女性。', astralWeaver),
 ] as const;
 
 export function isInstalledDesktopPet(pet: DesktopPetChoice): pet is AnimatedDesktopPet {

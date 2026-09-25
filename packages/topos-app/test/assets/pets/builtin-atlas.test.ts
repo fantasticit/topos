@@ -1,0 +1,42 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/desktop-pet-catalog.js';
+
+/** 生产资产目录；与 `@/assets/pets` 指向同一处。 */
+const PETS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../src/assets/pets',
+);
+
+/** 只读 WebP 容器头拿画布尺寸，覆盖 VP8X（扩展）、VP8L（无损）、VP8（有损）三种编码。 */
+function webpSize(bytes: Buffer): { width: number; height: number } {
+  expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+  expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
+  const chunk = bytes.toString('ascii', 12, 16);
+  if (chunk === 'VP8X') {
+    return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 };
+  }
+  if (chunk === 'VP8L') {
+    const bits = bytes.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === 'VP8 ') {
+    return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+  }
+  throw new Error(`未知的 WebP 块：${chunk}`);
+}
+
+describe('内置 v2 桌宠图集', () => {
+  it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id] as const))(
+    '%s 是完整的 8×11 图集，而不是 8×9 中间产物',
+    (id) => {
+      const size = webpSize(readFileSync(path.join(PETS_DIR, `${id}.webp`)));
+
+      expect(size).toEqual({ width: 8 * 192, height: 11 * 208 });
+    },
+  );
+});
