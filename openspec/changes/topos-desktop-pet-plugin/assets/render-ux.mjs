@@ -7,13 +7,20 @@ const playwrightModule = require.resolve('playwright', {
 });
 const { chromium } = require(playwrightModule);
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({
-  viewport: { width: 1365, height: 1040 },
-  deviceScaleFactor: 1,
-});
-await page.goto(new URL('ux-01-pet-library.html', import.meta.url).href);
-await page.screenshot({
-  path: fileURLToPath(new URL('ux-01-pet-library-dark.png', import.meta.url)),
-  fullPage: true,
-});
+for (const [source, target, viewport] of [
+  ['ux-01-pet-library.html', 'ux-01-pet-library-dark.png', { width: 1365, height: 1040 }],
+  [
+    'ux-02-standalone-pet-scale.html',
+    'ux-02-standalone-pet-scale-dark.png',
+    { width: 1365, height: 1500 },
+  ],
+]) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  await page.goto(new URL(source, import.meta.url).href);
+  await page.screenshot({
+    path: fileURLToPath(new URL(target, import.meta.url)),
+    fullPage: true,
+  });
+  await page.close();
+}
 await browser.close();
