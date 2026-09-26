@@ -83,6 +83,7 @@ export function PetCenter(props: {
             <span>关闭主窗口后继续运行后台服务和桌面宠物</span>
           </div>
           <Switch
+            className={styles.independentSwitch ?? ''}
             checked={props.independent}
             disabled={savingIndependent}
             loading={savingIndependent}
