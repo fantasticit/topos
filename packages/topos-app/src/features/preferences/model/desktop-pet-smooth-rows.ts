@@ -408,3 +408,18 @@ export const BUILT_IN_SMOOTH_ROWS: Readonly<Record<string, readonly string[]>> =
     lazyLandladyRow8,
   ],
 };
+
+/**
+ * RIFE 重影门槛拒绝的关键帧边。数值是 3 倍帧条带中必须保持硬切的起始帧索引；
+ * 例如 2 表示不要把第 2 帧继续混到第 3 帧。未列出的边可由 GPU 连续补间。
+ */
+export const BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES: Readonly<
+  Record<string, readonly (readonly number[])[]>
+> = {
+  'mai-senpai': [[], [11], [8, 11], [], [], [], [], [], []],
+  'obsidian-bunny': [[], [5, 8, 11, 17], [2, 8, 14, 17], [], [8, 11], [8, 14, 17], [], [], []],
+  'cyber-succubus': [[], [2, 14], [8, 17, 20], [], [5], [11], [], [], []],
+  'crimson-fox-agent': [[], [5, 8, 17, 20], [5, 8, 14, 17], [], [2, 5, 8, 11], [], [], [], []],
+  'nocturne-catgirl': [[], [2, 14, 17, 23], [2, 5, 8, 14, 20], [], [8, 11], [], [], [2, 11], []],
+  'urban-witch': [[], [], [2, 8, 23], [], [], [], [], [], []],
+};

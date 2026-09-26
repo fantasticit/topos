@@ -165,10 +165,38 @@ describe('独立桌宠窗口桥', () => {
   });
 
   it('独立桌宠快照带着补帧条带往返，独立窗口同样补帧播放', () => {
-    const snapshot = { ...SNAPSHOT, selectedPetId: 'azure-muse', pet: smoothPet(SMOOTH_ROWS) };
+    const snapshot = {
+      ...SNAPSHOT,
+      selectedPetId: 'azure-muse',
+      pet: {
+        ...smoothPet(SMOOTH_ROWS),
+        smoothFrameInterpolation: true as const,
+        smoothBlockedBlendFrames: [[], [2, 8]],
+      },
+    };
     const serialized = JSON.stringify(snapshot);
 
     expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual(snapshot);
+  });
+
+  it('独立窗口拒绝非法硬切帧索引', () => {
+    const serialized = JSON.stringify({
+      ...SNAPSHOT,
+      selectedPetId: 'azure-muse',
+      pet: { ...smoothPet(SMOOTH_ROWS), smoothBlockedBlendFrames: [[], [-1, 2.5]] },
+    });
+
+    expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
+  });
+
+  it('独立窗口拒绝伪造的补间模式，不把未知值交给 WebGL', () => {
+    const serialized = JSON.stringify({
+      ...SNAPSHOT,
+      selectedPetId: 'azure-muse',
+      pet: { ...smoothPet(SMOOTH_ROWS), smoothFrameInterpolation: 'yes' },
+    });
+
+    expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
   });
 
   it.each([

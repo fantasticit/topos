@@ -22,6 +22,8 @@ export interface StandalonePetAsset {
   /** 主题光效随快照一起带过去，独立窗口与输入框旁显示同一套光效。 */
   readonly aura?: { readonly halo: string; readonly particles: string } | undefined;
   readonly smoothRows?: readonly string[] | undefined;
+  readonly smoothFrameInterpolation?: true | undefined;
+  readonly smoothBlockedBlendFrames?: readonly (readonly number[])[] | undefined;
   readonly smoothTextureColumns?: number | undefined;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
@@ -230,6 +232,20 @@ function isAura(value: unknown): boolean {
   return typeof aura.halo === 'string' && typeof aura.particles === 'string';
 }
 
+function isSmoothFrameInterpolation(value: unknown): boolean {
+  return value === undefined || value === true;
+}
+
+function isSmoothBlockedBlendFrames(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.every(
+        (row) => Array.isArray(row) && row.every((frame) => Number.isInteger(frame) && frame >= 0),
+      ))
+  );
+}
+
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
@@ -237,6 +253,15 @@ function isPositiveInteger(value: unknown): value is number {
 function isOptionalStringArray(value: unknown): boolean {
   return (
     value === undefined || (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+  );
+}
+
+function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
+  return (
+    isOptionalStringArray(row.smoothRows) &&
+    isSmoothFrameInterpolation(row.smoothFrameInterpolation) &&
+    isSmoothBlockedBlendFrames(row.smoothBlockedBlendFrames) &&
+    (row.smoothTextureColumns === undefined || isPositiveInteger(row.smoothTextureColumns))
   );
 }
 
@@ -253,8 +278,7 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     typeof row.spritesheet === 'string' &&
     (row.hdSpritesheet === undefined || typeof row.hdSpritesheet === 'string') &&
     (row.aura === undefined || isAura(row.aura)) &&
-    isOptionalStringArray(row.smoothRows) &&
-    (row.smoothTextureColumns === undefined || isPositiveInteger(row.smoothTextureColumns)) &&
+    hasValidPetAnimationFields(row) &&
     row.spriteVersionNumber === 2 &&
     row.columns === 8 &&
     row.rows === 11 &&

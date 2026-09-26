@@ -39,6 +39,8 @@ export function InstalledPetVisual(props: {
       smoothKeyFrameCount: desktopPetRowFrameCount(plan.spriteRow),
       smoothTextureColumns: pet.smoothTextureColumns,
       smoothFactor: SMOOTH_FRAME_FACTOR,
+      smoothFrameInterpolation: pet.smoothFrameInterpolation === true,
+      smoothBlockedBlendFrames: pet.smoothBlockedBlendFrames?.[plan.spriteRow],
     });
     return (
       <PetWebglSprite

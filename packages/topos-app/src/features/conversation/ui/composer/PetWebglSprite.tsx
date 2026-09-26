@@ -126,6 +126,7 @@ export function PetWebglSprite(props: {
         data-pet-source={stableSources.primary.url}
         data-pet-frame-count={stableSources.primary.frameCount}
         data-pet-frame-duration={stableSources.primary.frameDuration}
+        data-pet-frame-interpolation={stableSources.primary.interpolate === true ? 'true' : 'false'}
         data-pet-error={error ?? undefined}
       />
     </span>

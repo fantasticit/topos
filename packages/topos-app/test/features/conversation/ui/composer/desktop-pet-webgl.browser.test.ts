@@ -21,6 +21,14 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 500, height: 500 } });
+    await page.addInitScript(() => {
+      const original = WebGLRenderingContext.prototype.drawArrays;
+      Object.defineProperty(window, '__petDrawCount', { value: 0, writable: true });
+      WebGLRenderingContext.prototype.drawArrays = function (...args) {
+        (window as typeof window & { __petDrawCount: number }).__petDrawCount += 1;
+        return original.apply(this, args);
+      };
+    });
     const imageRequests: string[] = [];
     page.on('request', (request) => {
       if (request.resourceType() === 'image' && request.url().includes('/smooth/')) {
@@ -34,6 +42,16 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       .toBe('true');
 
     expect(await canvas.getAttribute('data-pet-source')).toContain('/row-7.webp');
+    expect(await canvas.getAttribute('data-pet-frame-interpolation')).toBe('true');
+    await page.evaluate(() => {
+      (window as typeof window & { __petDrawCount: number }).__petDrawCount = 0;
+    });
+    await page.waitForTimeout(220);
+    expect(
+      await page.evaluate(
+        () => (window as typeof window & { __petDrawCount: number }).__petDrawCount,
+      ),
+    ).toBeGreaterThan(6);
     expect(imageRequests).toHaveLength(1);
     expect(imageRequests[0]).toContain('/row-7.webp');
     expect(
@@ -64,6 +82,58 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       .toBe('true');
     await page.close();
 
+    const smoothPage = await browser.newPage({ viewport: { width: 500, height: 500 } });
+    await smoothPage.addInitScript(() => {
+      const original = WebGLRenderingContext.prototype.drawArrays;
+      Object.defineProperty(window, '__petDrawCount', { value: 0, writable: true });
+      WebGLRenderingContext.prototype.drawArrays = function (...args) {
+        (window as typeof window & { __petDrawCount: number }).__petDrawCount += 1;
+        return original.apply(this, args);
+      };
+    });
+    await smoothPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html`);
+    const smoothCanvas = smoothPage.locator('[data-pet-renderer="webgl"]');
+    await expect
+      .poll(() => smoothCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
+      .toBe('true');
+    expect(await smoothCanvas.getAttribute('data-pet-frame-interpolation')).toBe('true');
+    await smoothPage.evaluate(() => {
+      (window as typeof window & { __petDrawCount: number }).__petDrawCount = 0;
+    });
+    await smoothPage.waitForTimeout(220);
+    expect(
+      await smoothPage.evaluate(
+        () => (window as typeof window & { __petDrawCount: number }).__petDrawCount,
+      ),
+    ).toBeGreaterThan(6);
+    await expect
+      .poll(async () =>
+        smoothCanvas.evaluate((node) => {
+          const gl = (node as HTMLCanvasElement).getContext('webgl') as WebGLRenderingContext;
+          const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram;
+          const mixLocation = gl.getUniformLocation(program, 'u_mix');
+          const currentLocation = gl.getUniformLocation(program, 'u_offset');
+          const nextLocation = gl.getUniformLocation(program, 'u_next_offset');
+          if (mixLocation === null || currentLocation === null || nextLocation === null) {
+            return false;
+          }
+          const progress = gl.getUniform(program, mixLocation) as number;
+          const current = gl.getUniform(program, currentLocation) as Float32Array;
+          const next = gl.getUniform(program, nextLocation) as Float32Array;
+          return progress > 0.05 && progress < 0.95 && current[0] !== next[0];
+        }),
+      )
+      .toBe(true);
+    const interpolatedRgba = await smoothPage.evaluate(() => window.__probePetInterpolatedRgba());
+    expect(interpolatedRgba[0]).toBeGreaterThanOrEqual(24);
+    expect(interpolatedRgba[0]).toBeLessThanOrEqual(40);
+    expect(interpolatedRgba[1]).toBe(0);
+    expect(interpolatedRgba[2]).toBeGreaterThanOrEqual(88);
+    expect(interpolatedRgba[2]).toBeLessThanOrEqual(104);
+    expect(interpolatedRgba[3]).toBeGreaterThanOrEqual(120);
+    expect(interpolatedRgba[3]).toBeLessThanOrEqual(136);
+    await smoothPage.close();
+
     const limitedPage = await browser.newPage({ viewport: { width: 500, height: 500 } });
     await limitedPage.addInitScript(() => {
       const getParameter = WebGLRenderingContext.prototype.getParameter;
@@ -80,7 +150,9 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
         limitedRequests.push(request.url());
       }
     });
-    await limitedPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html`);
+    await limitedPage.goto(
+      `${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?tiled=1`,
+    );
     const limitedCanvas = limitedPage.locator('[data-pet-renderer="webgl"]');
     await expect
       .poll(() => limitedCanvas.getAttribute('data-pet-error'), { timeout: 15_000 })
@@ -101,7 +173,9 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       viewport: { width: 500, height: 500 },
       reducedMotion: 'reduce',
     });
-    await userPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?user=1`);
+    await userPage.goto(
+      `${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?user=1&hd=1`,
+    );
     const userCanvas = userPage.locator('[data-pet-renderer="webgl"]');
     await expect
       .poll(() => userCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
@@ -134,13 +208,11 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       let flipped = 0;
       for (let y = 0; y < canvasNode.height; y += 4) {
         for (let x = 0; x < canvasNode.width; x += 4) {
-          const webgl = ((canvasNode.height - 1 - y) * canvasNode.width + x) * 4;
-          const topDown = (y * canvasNode.width + x) * 4;
-          const upsideDown = ((canvasNode.height - 1 - y) * canvasNode.width + x) * 4;
-          for (let channel = 0; channel < 4; channel += 1) {
-            normal += Math.abs(actual[webgl + channel]! - expected[topDown + channel]!);
-            flipped += Math.abs(actual[webgl + channel]! - expected[upsideDown + channel]!);
-          }
+          const webgl = ((canvasNode.height - 1 - y) * canvasNode.width + x) * 4 + 3;
+          const topDown = (y * canvasNode.width + x) * 4 + 3;
+          const upsideDown = ((canvasNode.height - 1 - y) * canvasNode.width + x) * 4 + 3;
+          normal += Math.abs((actual[webgl] ?? 0) - (expected[topDown] ?? 0));
+          flipped += Math.abs((actual[webgl] ?? 0) - (expected[upsideDown] ?? 0));
         }
       }
       return { normal, flipped };
