@@ -310,6 +310,16 @@
 渲染；内置高清宠物运行时不请求 `hdSpritesheet`；透明背景、独立窗口、拖拽、互动队列、主题光效
 与 DOM 降级路径全部保持原行为。完整场景见 `specs/pet-webgl-renderer/spec.md`。
 
+### S7 实现验收 · 2026-09-26
+
+- 活动中的十二只内置 v2 宠物使用当前 row 的 3 倍补帧条带；用户安装的 v2 宠物使用同一
+  WebGL 管道采样标准 8×11 图集，设置页预览不创建 WebGL 上下文。
+- `requestAnimationFrame` 只在画布层按绝对经过时间裁帧，React 只在动作边界更新；时间轴变异
+  检验能稳定检出循环帧数错误。
+- 真实 Chromium 中透明画布首帧成功、只产生当前 `row-7` 的条带图片请求；模拟上下文丢失后
+  DOM 图集立即接管，恢复后重新解码上传并切回画布。
+- 生产构建通过；活动渲染不再引用 `hdSpritesheet`，单个动作只保留新旧纹理过渡所需的显存。
+
 ## 插件边界
 
 - `@topos/plugin-desktop-pet` 定义 `spriteVersionNumber: 2` 的宠物包协议并负责盘上存储。

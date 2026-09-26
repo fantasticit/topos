@@ -7,7 +7,7 @@
 - 屏幕：S7「WebGL 动作条带」
 - 版本：v1
 - 日期：2026-09-26
-- 状态：初稿（用户已明确要求采用 WebGL＋动作条带，视觉对照仍待实现验收）
+- 状态：已实现并通过真实 Chromium 验收
 - 可编辑设计源：`../../assets/ux-07-pet-webgl-strips.py`
 
 ## Requirement: 启用中的 v2 桌宠由 WebGL 绘制

@@ -18,8 +18,7 @@ import {
 } from '@/features/conversation/model/desktop-pet-state.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
-import { petSpriteStyle } from '@/features/conversation/ui/composer/pet-sprite-style.js';
-import { useSmoothSprite } from '@/features/conversation/ui/composer/use-smooth-strip.js';
+import { InstalledPetVisual } from '@/features/conversation/ui/composer/InstalledPetVisual.js';
 import { PetThemeAura, themeAuraOf } from '@/features/conversation/ui/composer/PetThemeAura.js';
 import { usePrefersReducedMotion } from '@/shared/ui/use-prefers-reduced-motion.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
@@ -220,13 +219,7 @@ export function DesktopPet(props: {
       : DEFAULT_DESKTOP_PET.assets.idle;
   const showV1Sequence =
     state.visual === 'working' || state.visual === 'belly-bounce' || state.visual === 'dash';
-  const smooth = useSmoothSprite(pet, state.visual, {
-    preview: props.preview === true,
-    reducedMotion,
-  });
-  const motionPlan = installed
-    ? desktopPetMotionPlan(state.visual, pet.columns, smooth.factor)
-    : null;
+  const motionPlan = installed ? desktopPetMotionPlan(state.visual, pet.columns) : null;
   const spriteRow = motionPlan?.spriteRow ?? 0;
   const spriteFrameCount = motionPlan?.frameCount ?? WORKING_FRAMES.length;
   const frameDuration = motionPlan?.frameDuration ?? (showV1Sequence ? V1_FRAME_DURATION : 0);
@@ -239,11 +232,12 @@ export function DesktopPet(props: {
 
   useEffect(() => {
     setWorkingFrameIndex(0);
-  }, [installed, interactionSequence, pet.id, smooth.strip?.url, spriteRow, state.visual]);
+  }, [installed, interactionSequence, pet.id, spriteRow, state.visual]);
 
   useEffect(() => {
     if (
       reducedMotion ||
+      (installed && !props.preview) ||
       !frameSequenceActive ||
       (!installed && !workingFramesReady) ||
       frameDuration <= 0
@@ -271,6 +265,7 @@ export function DesktopPet(props: {
     installed,
     interactionSequence,
     pet.id,
+    props.preview,
     reducedMotion,
     spriteFrameCount,
     workingFramesReady,
@@ -433,27 +428,17 @@ export function DesktopPet(props: {
       <span className={styles.touchFx} aria-hidden="true" />
       <span className={styles.reactionFx} aria-hidden="true" />
       {(() => {
-        if (installed) {
-          /* 预览可能同屏多只，只解码常规图集；启用的桌宠才加载高清图集。 */
-          const sheet = (props.preview ? undefined : pet.hdSpritesheet) ?? pet.spritesheet;
+        if (installed && motionPlan !== null) {
           return (
-            <span
-              key={`${pet.id}-${state.visual}-${interactionSequence}`}
-              className={`${styles.image ?? ''} ${styles.sprite ?? ''}`}
-              aria-hidden="true"
-              data-pet-motion={state.visual}
-              data-pet-sprite-row={spriteRow}
-              data-pet-frame-index={workingFrameIndex}
-              data-pet-frame-count={spriteFrameCount}
-              data-pet-frame-duration={frameDuration}
-              style={petSpriteStyle({
-                sheet,
-                columns: pet.columns,
-                rows: pet.rows,
-                row: spriteRow,
-                frameIndex: workingFrameIndex,
-                strip: smooth.strip,
-              })}
+            <InstalledPetVisual
+              pet={pet}
+              preview={props.preview === true}
+              reducedMotion={reducedMotion}
+              visual={state.visual}
+              sequence={interactionSequence}
+              frameIndex={workingFrameIndex}
+              plan={motionPlan}
+              onComplete={finishInteraction}
             />
           );
         }

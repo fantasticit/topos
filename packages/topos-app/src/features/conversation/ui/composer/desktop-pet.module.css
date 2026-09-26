@@ -348,6 +348,38 @@
   image-rendering: auto;
 }
 
+.spriteStack {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.spriteFallback {
+  position: absolute;
+  inset: 0;
+}
+
+.spriteFallback[data-pet-hidden='true'] {
+  visibility: hidden;
+}
+
+.webglSprite {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.webglSprite[data-pet-ready='true'] {
+  opacity: 1;
+}
+
 .workingSequence {
   position: relative;
   z-index: 2;
@@ -651,6 +683,7 @@
   }
 
   .image,
+  .webglSprite,
   .workingSequence,
   .workingFrame,
   .pet:hover .image {
