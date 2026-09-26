@@ -18,6 +18,8 @@ import {
 } from '@/features/conversation/model/desktop-pet-state.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
+import { InstalledPetVisual } from '@/features/conversation/ui/composer/InstalledPetVisual.js';
+import { PetThemeAura, themeAuraOf } from '@/features/conversation/ui/composer/PetThemeAura.js';
 import { usePrefersReducedMotion } from '@/shared/ui/use-prefers-reduced-motion.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
 
@@ -136,6 +138,7 @@ export function DesktopPet(props: {
   const pet = props.pet ?? DEFAULT_DESKTOP_PET;
   const installed = isInstalledDesktopPet(pet);
   const reducedMotion = usePrefersReducedMotion();
+  const aura = themeAuraOf(pet, props.preview === true);
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
   const [offset, setOffset] = useState<PetOffset>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -234,6 +237,7 @@ export function DesktopPet(props: {
   useEffect(() => {
     if (
       reducedMotion ||
+      (installed && !props.preview) ||
       !frameSequenceActive ||
       (!installed && !workingFramesReady) ||
       frameDuration <= 0
@@ -261,6 +265,7 @@ export function DesktopPet(props: {
     installed,
     interactionSequence,
     pet.id,
+    props.preview,
     reducedMotion,
     spriteFrameCount,
     workingFramesReady,
@@ -290,6 +295,7 @@ export function DesktopPet(props: {
       data-pet-id={pet.id}
       data-pet-version={installed ? pet.spriteVersionNumber : pet.version}
       data-pet-task-state={state.stable}
+      data-pet-themed={aura === undefined ? undefined : 'true'}
       data-pet-placement="right"
       data-pet-preview-mode={props.preview ? 'true' : undefined}
       data-pet-standalone={props.standalone ? 'true' : undefined}
@@ -415,29 +421,24 @@ export function DesktopPet(props: {
           />
         ))}
       </span>
+      <PetThemeAura
+        aura={aura}
+        lit={state.stable === 'working' || isDesktopPetInteractionState(state.visual)}
+      />
       <span className={styles.touchFx} aria-hidden="true" />
       <span className={styles.reactionFx} aria-hidden="true" />
       {(() => {
-        if (installed) {
+        if (installed && motionPlan !== null) {
           return (
-            <span
-              key={`${pet.id}-${state.visual}-${interactionSequence}`}
-              className={`${styles.image ?? ''} ${styles.sprite ?? ''}`}
-              aria-hidden="true"
-              data-pet-motion={state.visual}
-              data-pet-sprite-row={spriteRow}
-              data-pet-frame-index={workingFrameIndex}
-              data-pet-frame-count={spriteFrameCount}
-              data-pet-frame-duration={frameDuration}
-              style={{
-                backgroundImage: `url(${pet.spritesheet})`,
-                /*
-                 * 每格向图集内部多取 1px，裁掉 WebP 缩放时会混入的相邻透明格暗色 RGB。
-                 * 百分比定位仍把首尾格钉在两端，因此不会改变动作帧的注册位置。
-                 */
-                backgroundSize: `calc(${String(pet.columns * 100)}% + ${String(pet.columns)}px) calc(${String(pet.rows * 100)}% + ${String(pet.rows)}px)`,
-                backgroundPosition: `${String((workingFrameIndex / (pet.columns - 1)) * 100)}% ${String((spriteRow / (pet.rows - 1)) * 100)}%`,
-              }}
+            <InstalledPetVisual
+              pet={pet}
+              preview={props.preview === true}
+              reducedMotion={reducedMotion}
+              visual={state.visual}
+              sequence={interactionSequence}
+              frameIndex={workingFrameIndex}
+              plan={motionPlan}
+              onComplete={finishInteraction}
             />
           );
         }

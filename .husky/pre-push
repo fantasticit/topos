@@ -1,4 +1,14 @@
 # 先检查最终 PR 差异的 lint 与格式，失败即停止；再执行下列行为验证。
 # 显式登记的文件运行精确用例；其余改动保留所属包脚本及覆盖率棘轮。
 # 产线改动还会补生产构建、运行时反向依赖与跨包源码审计。
-node tools/pre-push.mjs "$@"
+# husky 接管了 core.hooksPath，`git lfs install` 装的钩子不会生效，LFS 对象要在末尾由这里上传；
+# 漏掉这一步，远端只收到指针、收不到文件。缺 git-lfs 放在最前面检查，免得门禁跑完才失败。
+if ! command -v git-lfs >/dev/null 2>&1; then
+  echo "本仓库的桌宠图集由 Git LFS 管理，但未找到 git-lfs。请先安装 git-lfs 并执行 git lfs install，再推送。" >&2
+  exit 2
+fi
+
+# 标准输入里是本次要推送的引用，只能读一次：先存下来，门禁与 git-lfs 各拿一份原样的。
+refs=$(cat)
+printf '%s\n' "$refs" | node tools/pre-push.mjs "$@" || exit $?
+printf '%s\n' "$refs" | git lfs pre-push "$@"

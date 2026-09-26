@@ -1,0 +1,128 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { desktopPetRowFrameCount } from '@/features/conversation/model/desktop-pet-motion.js';
+import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/desktop-pet-catalog.js';
+
+/** 生产资产目录；与 `@/assets/pets` 指向同一处。 */
+const PETS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../src/assets/pets',
+);
+
+/** 只读 WebP 容器头拿画布尺寸，覆盖 VP8X（扩展）、VP8L（无损）、VP8（有损）三种编码。 */
+function webpSize(bytes: Buffer): { width: number; height: number } {
+  expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+  expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
+  const chunk = bytes.toString('ascii', 12, 16);
+  if (chunk === 'VP8X') {
+    return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 };
+  }
+  if (chunk === 'VP8L') {
+    const bits = bytes.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === 'VP8 ') {
+    return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+  }
+  throw new Error(`未知的 WebP 块：${chunk}`);
+}
+
+const HD_PETS = BUILT_IN_ANIMATED_PETS.filter(
+  (pet): pet is (typeof BUILT_IN_ANIMATED_PETS)[number] & { readonly hdSpritesheet: string } =>
+    'hdSpritesheet' in pet,
+);
+
+describe('内置 v2 桌宠图集', () => {
+  it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id] as const))(
+    '%s 是完整的 8×11 图集，而不是 8×9 中间产物',
+    (id) => {
+      const size = webpSize(readFileSync(path.join(PETS_DIR, `${id}.webp`)));
+
+      expect(size).toEqual({ width: 8 * 192, height: 11 * 208 });
+    },
+  );
+
+  it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet.spritesheet] as const))(
+    '%s 的预览图集引用的正是以自身 id 命名的资产',
+    (id, spritesheet) => {
+      expect(spritesheet).toMatch(new RegExp(`/pets/${id}\\.webp(\\?|$)`, 'u'));
+    },
+  );
+
+  it('成熟系六只都随包提供高清图集', () => {
+    expect(HD_PETS.map((pet) => pet.id)).toEqual([
+      'azure-muse',
+      'crimson-reverie',
+      'rose-maid',
+      'neon-rose',
+      'blush-lady',
+      'astral-weaver',
+    ]);
+  });
+
+  it.each(HD_PETS.map((pet) => [pet.id, pet.hdSpritesheet] as const))(
+    '%s 的高清图集是同一 8×11 网格的整数倍像素密度',
+    (id, hdSpritesheet) => {
+      expect(hdSpritesheet).toMatch(new RegExp(`/pets/hd/${id}\\.webp(\\?|$)`, 'u'));
+      const size = webpSize(readFileSync(path.join(PETS_DIR, 'hd', `${id}.webp`)));
+      const density = size.width / (8 * 192);
+
+      expect(Number.isInteger(density)).toBe(true);
+      expect(density).toBeGreaterThanOrEqual(2);
+      expect(size.height).toBe(11 * 208 * density);
+    },
+  );
+
+  const AURA_PETS = BUILT_IN_ANIMATED_PETS.filter(
+    (
+      pet,
+    ): pet is (typeof BUILT_IN_ANIMATED_PETS)[number] & {
+      readonly aura: { readonly halo: string; readonly particles: string };
+    } => 'aura' in pet,
+  );
+
+  it('成熟系六只都登记了主题光效', () => {
+    expect(AURA_PETS.map((pet) => pet.id)).toEqual([
+      'azure-muse',
+      'crimson-reverie',
+      'rose-maid',
+      'neon-rose',
+      'blush-lady',
+      'astral-weaver',
+    ]);
+  });
+
+  it.each(
+    AURA_PETS.flatMap((pet) =>
+      (['halo', 'particles'] as const).map((layer) => [pet.id, layer, pet.aura[layer]] as const),
+    ),
+  )('%s 的 %s 光效图层是以自身 id 命名、与高清单格同尺寸的 WebP', (id, layer, url) => {
+    expect(url).toMatch(new RegExp(`/pets/aura/${id}-${layer}\\.webp(\\?|$)`, 'u'));
+    const size = webpSize(readFileSync(path.join(PETS_DIR, 'aura', `${id}-${layer}.webp`)));
+
+    expect(size).toEqual({ width: 576, height: 624 });
+  });
+
+  it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet] as const))(
+    '%s 为会播放的 row 0–8 各带一条 3 倍帧补帧条带，单格与所用图集同密度',
+    (id, pet) => {
+      const rows = 'smoothRows' in pet ? pet.smoothRows : undefined;
+      expect(rows).toHaveLength(9);
+      const density = 'hdSpritesheet' in pet ? 3 : 1;
+      rows?.forEach((url, row) => {
+        expect(url).toMatch(new RegExp(`/pets/smooth/${id}/row-${String(row)}\\.webp(\\?|$)`, 'u'));
+        const size = webpSize(
+          readFileSync(path.join(PETS_DIR, 'smooth', id, `row-${String(row)}.webp`)),
+        );
+        expect(size).toEqual({
+          width: desktopPetRowFrameCount(row) * 3 * 192 * density,
+          height: 208 * density,
+        });
+      });
+    },
+  );
+});

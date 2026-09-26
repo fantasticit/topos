@@ -10,6 +10,7 @@ import { WORKSPACE_FILE_BROWSER_TEST_TARGETS } from './workspace-file-browser-te
 import { UPLOAD_TEST_TARGETS } from './affected-test-targets-upload.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
+import { PREFERENCES_TEST_TARGETS } from './preferences-test-targets.mjs';
 /**
  * **门禁登记表的数据面**：改了哪个文件该跑哪些用例，以及哪些文件明知要付整包的钱。
  *
@@ -154,7 +155,9 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ...APP_MODULE_TARGETS,
   ...DESKTOP_UX_TEST_TARGETS,
   ...WIKI_TEST_TARGETS,
+  ...PREFERENCES_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
+  ['tools/preferences-test-targets.mjs', ['affected-tests.test.ts']],
 
   /*
    * 后台进程 hook 的输出进入两种活动面板；新帧刷新、会话隔离与轮询由 hook 用例守住，
@@ -707,22 +710,6 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   [
     'packages/topos-app/src/features/skill-catalog/ui/TeamCatalog.tsx',
     ['test/integration/overlay-wrappers.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/features/preferences/ui/AppShortcutSettings.tsx',
-    [
-      'test/features/preferences/ui/app-shortcut-settings.test.tsx',
-      'test/integration/composer-shortcut-settings.test.tsx',
-      'test/integration/settings-frame.test.tsx',
-    ],
-  ],
-  [
-    'packages/topos-app/src/features/preferences/ui/ShortcutRecorder.tsx',
-    [
-      'test/features/preferences/ui/app-shortcut-settings.test.tsx',
-      'test/integration/composer-shortcut-settings.test.tsx',
-      'test/integration/settings-frame.test.tsx',
-    ],
   ],
   [
     'packages/topos-app/src/platform/desktop/native-shortcuts.ts',

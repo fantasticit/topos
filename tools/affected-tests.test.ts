@@ -6,6 +6,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -1317,13 +1318,88 @@ describe('pre-push 输入', () => {
     }
   });
 
-  test('Husky 生产入口把远端参数与 stdin 交给受影响测试脚本', () => {
-    const commands = readFileSync(path.join(repoRoot, '.husky/pre-push'), 'utf8')
-      .split(/\r?\n/u)
-      .map((line) => line.trim())
-      .filter((line) => line !== '' && !line.startsWith('#'));
+  /*
+   * 原生 Windows 上 husky 借 Git for Windows 自带的 sh 运行钩子，那套环境不在用例可控范围内；
+   * 钩子本身是 POSIX sh，逻辑在 macOS / Linux 上验证。
+   */
+  describe.skipIf(process.platform === 'win32')('Husky 生产入口', () => {
+    const REFS =
+      'refs/heads/feat 1111111111111111111111111111111111111111 refs/heads/feat 2222222222222222222222222222222222222222';
 
-    expect(commands).toEqual(['node tools/pre-push.mjs "$@"']);
+    /**
+     * 以假的 node / git / git-lfs 真正执行钩子，记录各自收到的参数与标准输入。PATH 只含临时
+     * 目录（外加钩子要用的 cat），机器上真实安装的 git-lfs（例如 apt 装在 /usr/bin）不会被看见。
+     */
+    function runHook(options: { readonly gateExit?: number; readonly withLfs?: boolean }) {
+      const dir = mkdtempSync(path.join(tmpdir(), 'topos-pre-push-hook-'));
+      try {
+        const bin = path.join(dir, 'bin');
+        mkdirSync(bin);
+        const recorder = (name: string, exit: number) =>
+          `#!/bin/sh\nprintf '%s\\n' "$*" > "${dir}/${name}.args"\ncat > "${dir}/${name}.stdin"\nexit ${exit}\n`;
+        const tools: Array<[string, string]> = [
+          ['node', recorder('node', options.gateExit ?? 0)],
+          ['git', recorder('git', 0)],
+        ];
+        if (options.withLfs !== false) {
+          tools.push(['git-lfs', '#!/bin/sh\nexit 0\n']);
+        }
+        for (const [name, body] of tools) {
+          writeFileSync(path.join(bin, name), body);
+          chmodSync(path.join(bin, name), 0o755);
+        }
+        const cat = execFileSync('/bin/sh', ['-c', 'command -v cat'], { encoding: 'utf8' }).trim();
+        symlinkSync(cat, path.join(bin, 'cat'));
+        const result = spawnSync(
+          '/bin/sh',
+          ['-e', path.join(repoRoot, '.husky/pre-push'), 'origin', 'https://127.0.0.1/topos.git'],
+          { input: `${REFS}\n`, env: { PATH: bin }, encoding: 'utf8' },
+        );
+        const read = (file: string) => {
+          try {
+            return readFileSync(path.join(dir, file), 'utf8');
+          } catch {
+            return undefined;
+          }
+        };
+        return {
+          status: result.status,
+          gate: { args: read('node.args'), stdin: read('node.stdin') },
+          lfs: { args: read('git.args'), stdin: read('git.stdin') },
+        };
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+
+    test('推送门禁与 git-lfs 依次拿到同一份远端参数与原样的待推 ref', () => {
+      const run = runHook({});
+
+      expect(run.status).toBe(0);
+      expect(run.gate).toEqual({
+        args: 'tools/pre-push.mjs origin https://127.0.0.1/topos.git\n',
+        stdin: `${REFS}\n`,
+      });
+      expect(run.lfs).toEqual({
+        args: 'lfs pre-push origin https://127.0.0.1/topos.git\n',
+        stdin: `${REFS}\n`,
+      });
+    });
+
+    test('推送门禁失败时原样返回失败码，且不上传 LFS 对象', () => {
+      const run = runHook({ gateExit: 3 });
+
+      expect(run.status).toBe(3);
+      expect(run.lfs.args).toBeUndefined();
+    });
+
+    test('未安装 git-lfs 时在门禁之前就阻止推送，而不是只推指针', () => {
+      const run = runHook({ withLfs: false });
+
+      expect(run.status).not.toBe(0);
+      expect(run.gate.args).toBeUndefined();
+      expect(run.lfs.args).toBeUndefined();
+    });
   });
 
   test('脚本入口接入完整选择流程', () => {
