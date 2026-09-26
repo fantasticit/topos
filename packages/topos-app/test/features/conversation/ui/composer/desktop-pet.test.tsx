@@ -2,7 +2,7 @@ import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/r
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 
@@ -18,6 +18,10 @@ const INSTALLED_PET = {
   cellHeight: 208,
   spritesheet: 'data:image/webp;base64,UklGRg==',
 } as const;
+
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
 
 afterEach(() => {
   cleanup();
@@ -514,10 +518,11 @@ describe('桌宠图集清晰度', () => {
     (view.getByRole('button').querySelector('[data-pet-frame-index]') as HTMLElement).style
       .backgroundImage;
 
-  it('启用的桌宠加载高清图集', () => {
-    expect(loadedSheet(render(<DesktopPet phase="idle" pet={HD_PET} />))).toContain(
-      HD_PET.hdSpritesheet,
-    );
+  it('启用的桌宠不再解码高清整图，WebGL 与 DOM 降级都使用常规图集', () => {
+    const view = render(<DesktopPet phase="idle" pet={HD_PET} />);
+    expect(loadedSheet(view)).toContain(INSTALLED_PET.spritesheet);
+    expect(view.getByRole('button').querySelector('[data-pet-renderer="webgl"]')).not.toBeNull();
+    expect(loadedSheet(view)).not.toContain(HD_PET.hdSpritesheet);
   });
 
   it('设置页预览仍用常规图集，避免多只宠物同时解码高清大图', () => {
@@ -653,5 +658,84 @@ describe('桌宠主题光效', () => {
 
   it('光效层不接收指针事件', () => {
     expect(petCss()).toMatch(/\.themeAura\s*\{[^}]*pointer-events:\s*none/u);
+  });
+});
+
+describe('桌宠补帧', () => {
+  let suite = 0;
+  const smoothPet = () => {
+    suite += 1;
+    return {
+      ...INSTALLED_PET,
+      origin: 'builtin' as const,
+      smoothRows: Array.from(
+        { length: 9 },
+        (_, row) => `/smooth/${String(suite)}/row-${String(row)}.webp`,
+      ),
+    };
+  };
+  const spriteOf = (view: ReturnType<typeof render>) =>
+    view.getByRole('button').querySelector('[data-pet-frame-index]') as HTMLElement;
+  const canvasOf = (view: ReturnType<typeof render>) =>
+    view.getByRole('button').querySelector('[data-pet-renderer="webgl"]') as HTMLCanvasElement;
+
+  it('WebGL 只选择当前动作条带，DOM 降级保持常规图集', () => {
+    const pet = smoothPet();
+    const view = render(<DesktopPet phase="running" pet={pet} />);
+
+    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.smoothRows[7]);
+    expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('18');
+    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('127');
+    expect(spriteOf(view).style.backgroundImage).toContain(pet.spritesheet);
+    expect(spriteOf(view).getAttribute('data-pet-frame-count')).toBe('6');
+  });
+
+  it('互动动作使用 3n−2 帧的当前行条带', () => {
+    const pet = smoothPet();
+    const view = render(<DesktopPet phase="idle" pet={pet} />);
+    const button = view.getByRole('button');
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    fireEvent.click(button, { clientX: 14, clientY: 58, detail: 1 });
+    expect(button.getAttribute('data-desktop-pet')).toBe('hand-five');
+    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.smoothRows[3]);
+    expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('10');
+    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('127');
+  });
+
+  it('设置页预览不创建 WebGL 上下文，减少动态效果不选择动作条带', () => {
+    const pet = smoothPet();
+    const preview = render(<DesktopPet phase="running" preview pet={pet} />);
+    expect(canvasOf(preview)).toBeNull();
+    preview.unmount();
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+      media: '(prefers-reduced-motion: reduce)',
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    });
+    const reduced = render(<DesktopPet phase="running" pet={pet} />);
+    expect(canvasOf(reduced).getAttribute('data-pet-source')).toBe(pet.spritesheet);
+  });
+
+  it('没有动作条带的用户宠物也接入 WebGL 标准图集路径', () => {
+    const view = render(<DesktopPet phase="running" pet={INSTALLED_PET} />);
+
+    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(INSTALLED_PET.spritesheet);
+    expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('6');
+    expect(spriteOf(view).getAttribute('data-pet-frame-count')).toBe('6');
   });
 });

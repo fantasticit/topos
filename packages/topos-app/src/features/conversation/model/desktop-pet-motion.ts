@@ -33,7 +33,8 @@ export interface DesktopPetMotionPlan {
   readonly loop: boolean;
 }
 
-function spriteRowOf(visual: DesktopPetVisualState): number {
+/** 状态对应的 v2 图集动作行。 */
+export function desktopPetSpriteRow(visual: DesktopPetVisualState): number {
   if (visual === 'dash') {
     return 1;
   }
@@ -66,17 +67,29 @@ function spriteRowOf(visual: DesktopPetVisualState): number {
   return 0;
 }
 
+/** v2 图集某一动作行的有效帧数。 */
+export function desktopPetRowFrameCount(row: number): number {
+  return V2_SPRITE_FRAME_COUNTS[row] ?? 0;
+}
+
+/**
+ * `smoothFactor` 为该行补帧条带的帧数倍数（S6）：循环行播放全部 n×f 帧，互动行播到最后一个
+ * 原帧为止（(n−1)×f+1 帧）；单帧时长取原值的 1/f，相邻原帧之间的时间不变。
+ */
 export function desktopPetMotionPlan(
   visual: DesktopPetVisualState,
   columns: number,
+  smoothFactor = 1,
 ): DesktopPetMotionPlan {
-  const spriteRow = spriteRowOf(visual);
+  const spriteRow = desktopPetSpriteRow(visual);
   if (isStillState(visual)) {
     return { spriteRow, frameCount: 1, frameDuration: 0, duration: null, loop: false };
   }
-  const frameCount = Math.min(columns, V2_SPRITE_FRAME_COUNTS[spriteRow] ?? columns);
+  const keyFrames = Math.min(columns, V2_SPRITE_FRAME_COUNTS[spriteRow] ?? columns);
   const interaction = isDesktopPetInteractionState(visual);
-  const frameDuration = interaction ? INTERACTION_FRAME_DURATION : V2_STABLE_FRAME_DURATION[visual];
+  const frameCount = interaction ? (keyFrames - 1) * smoothFactor + 1 : keyFrames * smoothFactor;
+  const baseDuration = interaction ? INTERACTION_FRAME_DURATION : V2_STABLE_FRAME_DURATION[visual];
+  const frameDuration = Math.round(baseDuration / smoothFactor);
   return {
     spriteRow,
     frameCount,

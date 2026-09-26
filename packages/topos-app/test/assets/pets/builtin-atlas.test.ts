@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { desktopPetRowFrameCount } from '@/features/conversation/model/desktop-pet-motion.js';
 import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/desktop-pet-catalog.js';
 
 /** 生产资产目录；与 `@/assets/pets` 指向同一处。 */
@@ -105,4 +106,23 @@ describe('内置 v2 桌宠图集', () => {
 
     expect(size).toEqual({ width: 576, height: 624 });
   });
+
+  it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet] as const))(
+    '%s 为会播放的 row 0–8 各带一条 3 倍帧补帧条带，单格与所用图集同密度',
+    (id, pet) => {
+      const rows = 'smoothRows' in pet ? pet.smoothRows : undefined;
+      expect(rows).toHaveLength(9);
+      const density = 'hdSpritesheet' in pet ? 3 : 1;
+      rows?.forEach((url, row) => {
+        expect(url).toMatch(new RegExp(`/pets/smooth/${id}/row-${String(row)}\\.webp(\\?|$)`, 'u'));
+        const size = webpSize(
+          readFileSync(path.join(PETS_DIR, 'smooth', id, `row-${String(row)}.webp`)),
+        );
+        expect(size).toEqual({
+          width: desktopPetRowFrameCount(row) * 3 * 192 * density,
+          height: 208 * density,
+        });
+      });
+    },
+  );
 });

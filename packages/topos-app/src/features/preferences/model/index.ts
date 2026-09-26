@@ -23,3 +23,4 @@ export {
   type DesktopPetChoice,
   type InstalledDesktopPet,
 } from '@/features/preferences/model/desktop-pet-catalog.js';
+export { SMOOTH_FRAME_FACTOR } from '@/features/preferences/model/desktop-pet-smooth-rows.js';

@@ -77,6 +77,46 @@ export const DESKTOP_UX_TEST_TARGETS = [
       `packages/topos-app/src/assets/pets/aura/${id}-particles.webp`,
     ])
     .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
+  /* 补帧条带（S6）：十二只内置宠物 row 0–8 各一条，尺寸契约由资产用例读取 WebP 头守住。 */
+  [
+    'packages/topos-app/src/features/preferences/model/desktop-pet-smooth-rows.ts',
+    [
+      'test/assets/pets/builtin-atlas.test.ts',
+      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+    ],
+  ],
+  ...[
+    'mai-senpai',
+    'obsidian-bunny',
+    'cyber-succubus',
+    'crimson-fox-agent',
+    'nocturne-catgirl',
+    'urban-witch',
+    'azure-muse',
+    'crimson-reverie',
+    'rose-maid',
+    'neon-rose',
+    'blush-lady',
+    'astral-weaver',
+  ]
+    .flatMap((id) =>
+      [0, 1, 2, 3, 4, 5, 6, 7, 8].map(
+        (row) => `packages/topos-app/src/assets/pets/smooth/${id}/row-${String(row)}.webp`,
+      ),
+    )
+    .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/pet-sprite-style.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-renderer.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/PetWebglSprite.tsx',
+    'packages/topos-app/src/features/conversation/ui/composer/InstalledPetVisual.tsx',
+  ].map((file) => [
+    file,
+    [
+      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+      'test/features/conversation/ui/composer/desktop-pet-webgl.browser.test.ts',
+    ],
+  ]),
   [
     'packages/topos-app/src/shared/theme/native-chrome.css',
     [
