@@ -94,7 +94,10 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.targets) }}
 
     steps:
+      # 桌宠图集走 Git LFS；不拉 LFS 对象，打进安装包的就是指针文本，桌宠加载失败。
       - uses: actions/checkout@v4
+        with:
+          lfs: true
 
       # Linux 的 WebView 是 webkit2gtk，不装就是链接期报一堆找不到符号。
       # README 里对用户声明的那条运行时依赖，在这里是构建期依赖。

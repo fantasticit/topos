@@ -48,7 +48,9 @@ import 走 `@/` 别名）。因此给一个包加内置资产时，「加进现�
 
 ## 快速开始
 
-需要 Node ≥ 22 与 pnpm。
+需要 Node ≥ 22、pnpm 与 [Git LFS](https://git-lfs.com)（桌宠图集走 LFS；没装的话检出的是指针文本，
+桌宠加载失败、资产用例变红）。clone 之前执行一次 `git lfs install`；若已经 clone，补一句
+`git lfs pull`。
 
 ```bash
 pnpm install

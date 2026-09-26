@@ -23,14 +23,7 @@
 *.ts diff
 *.tsx diff
 
-# 桌宠图集与光效图层走 Git LFS：高清图集单张 8–16 MB、无损编码（验证要求透明像素 RGB 归零），
+# 桌宠图集与光效图层（整个 pets 目录下的 WebP，含日后新增的宠物）走 Git LFS：高清图集单张 8–16 MB、无损编码（验证要求透明像素 RGB 归零），
 # 直接进 Git 会让每次 clone 都背上全部历史版本。检出前需先装 git-lfs 并执行一次
 # `git lfs install`，否则检出的是指针文本，资产用例读 WebP 文件头时会直接变红。
-packages/topos-app/src/assets/pets/hd/*.webp filter=lfs diff=lfs merge=lfs -text
-packages/topos-app/src/assets/pets/aura/*.webp filter=lfs diff=lfs merge=lfs -text
-packages/topos-app/src/assets/pets/azure-muse.webp filter=lfs diff=lfs merge=lfs -text
-packages/topos-app/src/assets/pets/crimson-reverie.webp filter=lfs diff=lfs merge=lfs -text
-packages/topos-app/src/assets/pets/rose-maid.webp filter=lfs diff=lfs merge=lfs -text
-packages/topos-app/src/assets/pets/neon-rose.webp filter=lfs diff=lfs merge=lfs -text
-packages/topos-app/src/assets/pets/blush-lady.webp filter=lfs diff=lfs merge=lfs -text
-packages/topos-app/src/assets/pets/astral-weaver.webp filter=lfs diff=lfs merge=lfs -text
+packages/topos-app/src/assets/pets/**/*.webp filter=lfs diff=lfs merge=lfs -text
