@@ -1,3 +1,5 @@
+import { createPetWebglProgram } from '@/features/conversation/ui/composer/pet-webgl-shaders.js';
+
 export interface PetTextureSource {
   readonly url: string;
   readonly columns: number;
@@ -5,6 +7,8 @@ export interface PetTextureSource {
   readonly row: number;
   readonly frameCount: number;
   readonly frameDuration: number;
+  /** 在同一条带内由 GPU 连续合成当前帧与下一帧。 */
+  readonly interpolate?: true;
 }
 
 export interface PetWebglSources {
@@ -26,6 +30,39 @@ export function petAnimationSample(
     return { frame: elapsedFrame % frameCount, complete: false };
   }
   return { frame: Math.min(elapsedFrame, frameCount - 1), complete: elapsedFrame >= frameCount };
+}
+
+export interface PetAnimationBlendSample {
+  readonly frame: number;
+  readonly nextFrame: number;
+  readonly progress: number;
+  readonly complete: boolean;
+}
+
+/** 按绝对时间取得相邻两帧与补间进度；循环末帧会自然衔接首帧。 */
+export function petAnimationBlendSample(
+  elapsed: number,
+  frameDuration: number,
+  frameCount: number,
+  loop: boolean,
+): PetAnimationBlendSample {
+  const sample = petAnimationSample(elapsed, frameDuration, frameCount, loop);
+  if (frameDuration <= 0 || frameCount <= 1 || sample.complete) {
+    return { ...sample, nextFrame: sample.frame, progress: 0 };
+  }
+  const progress = (Math.max(0, elapsed) % frameDuration) / frameDuration;
+  if (loop) {
+    return {
+      ...sample,
+      nextFrame: (sample.frame + 1) % frameCount,
+      progress,
+    };
+  }
+  return {
+    ...sample,
+    nextFrame: Math.min(sample.frame + 1, frameCount - 1),
+    progress: sample.frame === frameCount - 1 ? 0 : progress,
+  };
 }
 
 export function petTextureRegion(source: {
@@ -53,6 +90,7 @@ export function petWebglSource(input: {
   readonly smoothRow?: string | undefined;
   readonly smoothKeyFrameCount?: number;
   readonly smoothFactor: number;
+  readonly smoothFrameInterpolation?: boolean;
 }): PetWebglSources {
   const atlas = {
     url: input.spritesheet,
@@ -69,8 +107,7 @@ export function petWebglSource(input: {
   if (input.frameDuration <= 0) {
     smoothPlaybackFrameCount = input.frameCount;
   } else if (input.loop === false) {
-    smoothPlaybackFrameCount =
-      (input.frameCount - 1) * input.smoothFactor + 1;
+    smoothPlaybackFrameCount = (input.frameCount - 1) * input.smoothFactor + 1;
   }
   const smoothTextureFrameCount =
     (input.smoothKeyFrameCount ?? input.frameCount) * input.smoothFactor;
@@ -82,6 +119,7 @@ export function petWebglSource(input: {
       row: 0,
       frameCount: smoothPlaybackFrameCount,
       frameDuration: Math.round(input.frameDuration / input.smoothFactor),
+      ...(input.smoothFrameInterpolation === true ? { interpolate: true as const } : {}),
     },
     fallback: atlas,
   };
@@ -94,57 +132,6 @@ interface RendererOptions {
   readonly onReady: (source: PetTextureSource) => void;
   readonly onUnavailable: (reason?: unknown) => void;
   readonly onComplete: () => void;
-}
-
-const VERTEX_SHADER = `
-attribute vec2 a_position;
-attribute vec2 a_uv;
-varying vec2 v_uv;
-void main() {
-  gl_Position = vec4(a_position, 0.0, 1.0);
-  v_uv = a_uv;
-}`;
-
-const FRAGMENT_SHADER = `
-precision mediump float;
-uniform sampler2D u_texture;
-uniform vec2 u_offset;
-uniform vec2 u_scale;
-varying vec2 v_uv;
-void main() {
-  gl_FragColor = texture2D(u_texture, u_offset + v_uv * u_scale);
-}`;
-
-function compileShader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {
-  const shader = gl.createShader(type);
-  if (shader === null) {
-    throw new Error('WebGL shader creation failed');
-  }
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    throw new Error('WebGL shader compilation failed');
-  }
-  return shader;
-}
-
-function createProgram(gl: WebGLRenderingContext): WebGLProgram {
-  const program = gl.createProgram();
-  if (program === null) {
-    throw new Error('WebGL program creation failed');
-  }
-  const vertex = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-  const fragment = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-  gl.attachShader(program, vertex);
-  gl.attachShader(program, fragment);
-  gl.linkProgram(program);
-  gl.deleteShader(vertex);
-  gl.deleteShader(fragment);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    throw new Error('WebGL link failed');
-  }
-  return program;
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -165,6 +152,10 @@ export class PetWebglRenderer {
   private program: WebGLProgram | null = null;
   private buffer: WebGLBuffer | null = null;
   private texture: WebGLTexture | null = null;
+  private uniformOffset: WebGLUniformLocation | null = null;
+  private uniformNextOffset: WebGLUniformLocation | null = null;
+  private uniformScale: WebGLUniformLocation | null = null;
+  private uniformMix: WebGLUniformLocation | null = null;
   private textureSize = { width: 1, height: 1 };
   private source: PetTextureSource | null = null;
   private sources: PetWebglSources | null = null;
@@ -172,6 +163,8 @@ export class PetWebglRenderer {
   private animationFrame: number | null = null;
   private startedAt = 0;
   private lastFrame = -1;
+  private lastNextFrame = -1;
+  private lastProgress = -1;
   private loadVersion = 0;
   private completed = false;
   private readonly resizeObserver: ResizeObserver | null;
@@ -189,6 +182,8 @@ export class PetWebglRenderer {
     this.options = options;
     this.completed = false;
     this.lastFrame = -1;
+    this.lastNextFrame = -1;
+    this.lastProgress = -1;
     this.cancelFrame();
     const version = ++this.loadVersion;
     if (!this.ensureContext()) {
@@ -246,7 +241,7 @@ export class PetWebglRenderer {
     }
     try {
       this.gl = gl;
-      this.program = createProgram(gl);
+      this.program = createPetWebglProgram(gl);
       gl.useProgram(this.program);
       const buffer = gl.createBuffer();
       if (buffer === null) {
@@ -262,6 +257,18 @@ export class PetWebglRenderer {
       const stride = 4 * Float32Array.BYTES_PER_ELEMENT;
       const position = gl.getAttribLocation(this.program, 'a_position');
       const uv = gl.getAttribLocation(this.program, 'a_uv');
+      this.uniformOffset = gl.getUniformLocation(this.program, 'u_offset');
+      this.uniformNextOffset = gl.getUniformLocation(this.program, 'u_next_offset');
+      this.uniformScale = gl.getUniformLocation(this.program, 'u_scale');
+      this.uniformMix = gl.getUniformLocation(this.program, 'u_mix');
+      if (
+        this.uniformOffset === null ||
+        this.uniformNextOffset === null ||
+        this.uniformScale === null ||
+        this.uniformMix === null
+      ) {
+        throw new Error('WebGL uniform lookup failed');
+      }
       gl.enableVertexAttribArray(position);
       gl.vertexAttribPointer(position, 2, gl.FLOAT, false, stride, 0);
       gl.enableVertexAttribArray(uv);
@@ -273,6 +280,10 @@ export class PetWebglRenderer {
     } catch {
       this.gl = null;
       this.program = null;
+      this.uniformOffset = null;
+      this.uniformNextOffset = null;
+      this.uniformScale = null;
+      this.uniformMix = null;
       return false;
     }
   }
@@ -315,16 +326,13 @@ export class PetWebglRenderer {
   private play(source: PetTextureSource): void {
     this.source = source;
     this.lastFrame = -1;
+    this.lastNextFrame = -1;
+    this.lastProgress = -1;
     this.startedAt = this.options?.startedAt ?? performance.now();
-    const initial = this.options?.reducedMotion
-      ? { frame: 0, complete: false }
-      : petAnimationSample(
-          performance.now() - this.startedAt,
-          source.frameDuration,
-          source.frameCount,
-          this.options?.loop ?? false,
-        );
-    this.draw(initial.frame);
+    const initial = this.sample(
+      this.options?.reducedMotion ? 0 : performance.now() - this.startedAt,
+    );
+    this.draw(initial.frame, initial.nextFrame, initial.progress);
     this.options?.onReady(source);
     if (initial.complete) {
       this.completed = true;
@@ -340,13 +348,8 @@ export class PetWebglRenderer {
     if (this.source === null || this.options === null) {
       return;
     }
-    const sample = petAnimationSample(
-      now - this.startedAt,
-      this.source.frameDuration,
-      this.source.frameCount,
-      this.options.loop,
-    );
-    this.draw(sample.frame);
+    const sample = this.sample(now - this.startedAt);
+    this.draw(sample.frame, sample.nextFrame, sample.progress);
     if (sample.complete) {
       if (!this.completed) {
         this.completed = true;
@@ -357,12 +360,39 @@ export class PetWebglRenderer {
     this.animationFrame = requestAnimationFrame(this.tick);
   };
 
-  private draw(frame: number): void {
+  private sample(elapsed: number): PetAnimationBlendSample {
+    if (this.source === null || this.options === null) {
+      return { frame: 0, nextFrame: 0, progress: 0, complete: false };
+    }
+    if (this.source.interpolate === true) {
+      return petAnimationBlendSample(
+        elapsed,
+        this.source.frameDuration,
+        this.source.frameCount,
+        this.options.loop,
+      );
+    }
+    const sample = petAnimationSample(
+      elapsed,
+      this.source.frameDuration,
+      this.source.frameCount,
+      this.options.loop,
+    );
+    return { ...sample, nextFrame: sample.frame, progress: 0 };
+  }
+
+  private draw(frame: number, nextFrame: number, progress: number): void {
     if (
-      frame === this.lastFrame ||
+      (frame === this.lastFrame &&
+        nextFrame === this.lastNextFrame &&
+        progress === this.lastProgress) ||
       this.gl === null ||
       this.program === null ||
-      this.source === null
+      this.source === null ||
+      this.uniformOffset === null ||
+      this.uniformNextOffset === null ||
+      this.uniformScale === null ||
+      this.uniformMix === null
     ) {
       return;
     }
@@ -374,22 +404,33 @@ export class PetWebglRenderer {
       this.canvas.height = height;
     }
     const region = petTextureRegion({ ...this.source, frame });
+    const nextRegion = petTextureRegion({ ...this.source, frame: nextFrame });
     const insetX = 0.5 / this.textureSize.width;
     const insetY = 0.5 / this.textureSize.height;
     this.gl.viewport(0, 0, width, height);
     this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+    this.gl.uniform2f(this.uniformOffset, region.offsetX + insetX, region.offsetY + insetY);
     this.gl.uniform2f(
-      this.gl.getUniformLocation(this.program, 'u_offset'),
-      region.offsetX + insetX,
-      region.offsetY + insetY,
+      this.uniformNextOffset,
+      nextRegion.offsetX + insetX,
+      nextRegion.offsetY + insetY,
     );
-    this.gl.uniform2f(
-      this.gl.getUniformLocation(this.program, 'u_scale'),
-      region.scaleX - insetX * 2,
-      region.scaleY - insetY * 2,
-    );
+    this.gl.uniform2f(this.uniformScale, region.scaleX - insetX * 2, region.scaleY - insetY * 2);
+    this.gl.uniform1f(this.uniformMix, progress);
+    if (this.source.interpolate === true) {
+      this.gl.blendFuncSeparate(
+        this.gl.SRC_ALPHA,
+        this.gl.ONE_MINUS_SRC_ALPHA,
+        this.gl.ONE,
+        this.gl.ONE_MINUS_SRC_ALPHA,
+      );
+    } else {
+      this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
+    }
     this.gl.drawArrays(this.gl.TRIANGLE_STRIP, 0, 4);
     this.lastFrame = frame;
+    this.lastNextFrame = nextFrame;
+    this.lastProgress = progress;
   }
 
   private redraw(): void {
@@ -397,8 +438,12 @@ export class PetWebglRenderer {
       return;
     }
     const frame = this.lastFrame;
+    const nextFrame = this.lastNextFrame;
+    const progress = this.lastProgress;
     this.lastFrame = -1;
-    this.draw(frame);
+    this.lastNextFrame = -1;
+    this.lastProgress = -1;
+    this.draw(frame, nextFrame, progress);
   }
 
   private cancelFrame(): void {
@@ -415,6 +460,10 @@ export class PetWebglRenderer {
     this.program = null;
     this.buffer = null;
     this.texture = null;
+    this.uniformOffset = null;
+    this.uniformNextOffset = null;
+    this.uniformScale = null;
+    this.uniformMix = null;
     this.options?.onUnavailable();
   };
 
@@ -422,6 +471,10 @@ export class PetWebglRenderer {
     this.gl = null;
     this.program = null;
     this.buffer = null;
+    this.uniformOffset = null;
+    this.uniformNextOffset = null;
+    this.uniformScale = null;
+    this.uniformMix = null;
     if (this.sources !== null && this.options !== null) {
       this.start(this.sources, this.options);
     }

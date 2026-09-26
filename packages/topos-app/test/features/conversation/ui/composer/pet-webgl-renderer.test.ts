@@ -1,12 +1,49 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  petAnimationBlendSample,
   petAnimationSample,
   petTextureRegion,
   petWebglSource,
 } from '@/features/conversation/ui/composer/pet-webgl-renderer.js';
 
 describe('桌宠 WebGL 时间轴', () => {
+  it('循环动作在两个 RIFE 帧之间返回连续补间进度，并让末帧衔接首帧', () => {
+    expect(petAnimationBlendSample(63.5, 127, 18, true)).toEqual({
+      frame: 0,
+      nextFrame: 1,
+      progress: 0.5,
+      complete: false,
+    });
+    expect(petAnimationBlendSample(17 * 127 + 63.5, 127, 18, true)).toEqual({
+      frame: 17,
+      nextFrame: 0,
+      progress: 0.5,
+      complete: false,
+    });
+  });
+
+  it('一次性动作不越过末帧补间，并保留末帧停留时间', () => {
+    expect(petAnimationBlendSample(8.5 * 127, 127, 10, false)).toEqual({
+      frame: 8,
+      nextFrame: 9,
+      progress: 0.5,
+      complete: false,
+    });
+    expect(petAnimationBlendSample(9.5 * 127, 127, 10, false)).toEqual({
+      frame: 9,
+      nextFrame: 9,
+      progress: 0,
+      complete: false,
+    });
+    expect(petAnimationBlendSample(10 * 127, 127, 10, false)).toEqual({
+      frame: 9,
+      nextFrame: 9,
+      progress: 0,
+      complete: true,
+    });
+  });
+
   it('按绝对时间选帧，长任务后直接追到当前帧而不累计漂移', () => {
     expect(petAnimationSample(0, 127, 18, true)).toEqual({ frame: 0, complete: false });
     expect(petAnimationSample(1_143, 127, 18, true)).toEqual({ frame: 9, complete: false });
@@ -41,6 +78,22 @@ describe('桌宠 WebGL 纹理裁帧', () => {
 });
 
 describe('桌宠 WebGL 资源选择', () => {
+  it('只有明确登记的高清条带会启用刷新率补间', () => {
+    expect(
+      petWebglSource({
+        spritesheet: '/atlas.webp',
+        columns: 8,
+        rows: 11,
+        row: 7,
+        frameCount: 6,
+        frameDuration: 380,
+        smoothRow: '/row-7.webp',
+        smoothFactor: 3,
+        smoothFrameInterpolation: true,
+      }).primary,
+    ).toMatchObject({ interpolate: true });
+  });
+
   it('内置宠物只选择当前动作条带，并以标准图集降级', () => {
     expect(
       petWebglSource({

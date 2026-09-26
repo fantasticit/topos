@@ -79,6 +79,8 @@ export interface AnimatedDesktopPet {
   readonly aura?: DesktopPetAura | undefined;
   /** 补帧条带（S6）：row 0–8 各一条 3 倍帧的横向 WebP，仅启用中的内置宠物使用。 */
   readonly smoothRows?: readonly string[] | undefined;
+  /** 已具备高清动作设计的内置宠物，可在现有 RIFE 帧之间做 GPU 连续补间。 */
+  readonly smoothFrameInterpolation?: true | undefined;
 }
 
 export interface DesktopPetAura {
@@ -97,7 +99,7 @@ function builtInPet(
   name: string,
   description: string,
   spritesheet: string,
-  extras: Pick<AnimatedDesktopPet, 'hdSpritesheet' | 'aura'> = {},
+  extras: Pick<AnimatedDesktopPet, 'hdSpritesheet' | 'aura' | 'smoothFrameInterpolation'> = {},
 ): AnimatedDesktopPet {
   return {
     id,
@@ -106,6 +108,9 @@ function builtInPet(
     spritesheet,
     ...(extras.hdSpritesheet === undefined ? {} : { hdSpritesheet: extras.hdSpritesheet }),
     ...(extras.aura === undefined ? {} : { aura: extras.aura }),
+    ...(extras.smoothFrameInterpolation === undefined
+      ? {}
+      : { smoothFrameInterpolation: extras.smoothFrameInterpolation }),
     ...(BUILT_IN_SMOOTH_ROWS[id] === undefined ? {} : { smoothRows: BUILT_IN_SMOOTH_ROWS[id] }),
     origin: 'builtin',
     spriteVersionNumber: 2,
@@ -126,26 +131,32 @@ export const BUILT_IN_ANIMATED_PETS = [
   builtInPet('azure-muse', '蓝霜缪斯', '温柔、知性的成年银蓝发贝雷帽女性。', azureMuse, {
     hdSpritesheet: azureMuseHd,
     aura: { halo: azureMuseHalo, particles: azureMuseParticles },
+    smoothFrameInterpolation: true,
   }),
   builtInPet('crimson-reverie', '绯梦姬', '安静、慵懒的成年红发黑缎女性。', crimsonReverie, {
     hdSpritesheet: crimsonReverieHd,
     aura: { halo: crimsonReverieHalo, particles: crimsonReverieParticles },
+    smoothFrameInterpolation: true,
   }),
   builtInPet('rose-maid', '蔷薇女仆', '甜美、端庄的成年双马尾女仆。', roseMaid, {
     hdSpritesheet: roseMaidHd,
     aura: { halo: roseMaidHalo, particles: roseMaidParticles },
+    smoothFrameInterpolation: true,
   }),
   builtInPet('neon-rose', '霓虹玫影', '轻奢、妩媚的成年粉发白缎女性。', neonRose, {
     hdSpritesheet: neonRoseHd,
     aura: { halo: neonRoseHalo, particles: neonRoseParticles },
+    smoothFrameInterpolation: true,
   }),
   builtInPet('blush-lady', '粉绫小姐', '端庄、温柔的成年东方粉裙女性。', blushLady, {
     hdSpritesheet: blushLadyHd,
     aura: { halo: blushLadyHalo, particles: blushLadyParticles },
+    smoothFrameInterpolation: true,
   }),
   builtInPet('astral-weaver', '星河织梦', '清冷、梦幻的成年银发星河女性。', astralWeaver, {
     hdSpritesheet: astralWeaverHd,
     aura: { halo: astralWeaverHalo, particles: astralWeaverParticles },
+    smoothFrameInterpolation: true,
   }),
 ] as const;
 

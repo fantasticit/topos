@@ -96,6 +96,21 @@ describe('内置 v2 桌宠图集', () => {
     ]);
   });
 
+  it('只为已有高清设计的六只登记 GPU 连续补间，冻结名单保持原行为', () => {
+    expect(
+      BUILT_IN_ANIMATED_PETS.filter(
+        (pet) => 'smoothFrameInterpolation' in pet && pet.smoothFrameInterpolation === true,
+      ).map((pet) => pet.id),
+    ).toEqual([
+      'azure-muse',
+      'crimson-reverie',
+      'rose-maid',
+      'neon-rose',
+      'blush-lady',
+      'astral-weaver',
+    ]);
+  });
+
   it.each(
     AURA_PETS.flatMap((pet) =>
       (['halo', 'particles'] as const).map((layer) => [pet.id, layer, pet.aura[layer]] as const),

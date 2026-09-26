@@ -21,6 +21,14 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 500, height: 500 } });
+    await page.addInitScript(() => {
+      const original = WebGLRenderingContext.prototype.drawArrays;
+      Object.defineProperty(window, '__petDrawCount', { value: 0, writable: true });
+      WebGLRenderingContext.prototype.drawArrays = function (...args) {
+        (window as typeof window & { __petDrawCount: number }).__petDrawCount += 1;
+        return original.apply(this, args);
+      };
+    });
     const imageRequests: string[] = [];
     page.on('request', (request) => {
       if (request.resourceType() === 'image' && request.url().includes('/smooth/')) {
@@ -34,14 +42,29 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       .toBe('true');
 
     expect(await canvas.getAttribute('data-pet-source')).toContain('/row-7.webp');
+    expect(await canvas.getAttribute('data-pet-frame-interpolation')).toBe('false');
+    await page.evaluate(() => {
+      (window as typeof window & { __petDrawCount: number }).__petDrawCount = 0;
+    });
+    await page.waitForTimeout(220);
+    expect(
+      await page.evaluate(
+        () => (window as typeof window & { __petDrawCount: number }).__petDrawCount,
+      ),
+    ).toBeLessThanOrEqual(3);
     expect(imageRequests).toHaveLength(1);
     expect(imageRequests[0]).toContain('/row-7.webp');
-    expect(await canvas.evaluate((node) => node.getContext('webgl') !== null)).toBe(true);
-    const surface = await canvas.evaluate((node) => ({
-      width: node.width,
-      height: node.height,
-      background: getComputedStyle(node).backgroundColor,
-    }));
+    expect(
+      await canvas.evaluate((node) => (node as HTMLCanvasElement).getContext('webgl') !== null),
+    ).toBe(true);
+    const surface = await canvas.evaluate((node) => {
+      const canvasNode = node as HTMLCanvasElement;
+      return {
+        width: canvasNode.width,
+        height: canvasNode.height,
+        background: getComputedStyle(canvasNode).backgroundColor,
+      };
+    });
     expect(surface.width).toBeGreaterThanOrEqual(192);
     expect(surface.height).toBeGreaterThanOrEqual(192);
     expect(surface.background).toBe('rgba(0, 0, 0, 0)');
@@ -59,6 +82,53 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       .toBe('true');
     await page.close();
 
+    const smoothPage = await browser.newPage({ viewport: { width: 500, height: 500 } });
+    await smoothPage.addInitScript(() => {
+      const original = WebGLRenderingContext.prototype.drawArrays;
+      Object.defineProperty(window, '__petDrawCount', { value: 0, writable: true });
+      WebGLRenderingContext.prototype.drawArrays = function (...args) {
+        (window as typeof window & { __petDrawCount: number }).__petDrawCount += 1;
+        return original.apply(this, args);
+      };
+    });
+    await smoothPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?hd=1`);
+    const smoothCanvas = smoothPage.locator('[data-pet-renderer="webgl"]');
+    await expect
+      .poll(() => smoothCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
+      .toBe('true');
+    expect(await smoothCanvas.getAttribute('data-pet-frame-interpolation')).toBe('true');
+    await smoothPage.evaluate(() => {
+      (window as typeof window & { __petDrawCount: number }).__petDrawCount = 0;
+    });
+    await smoothPage.waitForTimeout(220);
+    expect(
+      await smoothPage.evaluate(
+        () => (window as typeof window & { __petDrawCount: number }).__petDrawCount,
+      ),
+    ).toBeGreaterThan(6);
+    await expect
+      .poll(async () =>
+        smoothCanvas.evaluate((node) => {
+          const gl = (node as HTMLCanvasElement).getContext('webgl') as WebGLRenderingContext;
+          const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram;
+          const mixLocation = gl.getUniformLocation(program, 'u_mix');
+          const currentLocation = gl.getUniformLocation(program, 'u_offset');
+          const nextLocation = gl.getUniformLocation(program, 'u_next_offset');
+          if (mixLocation === null || currentLocation === null || nextLocation === null) {
+            return false;
+          }
+          const progress = gl.getUniform(program, mixLocation) as number;
+          const current = gl.getUniform(program, currentLocation) as Float32Array;
+          const next = gl.getUniform(program, nextLocation) as Float32Array;
+          return progress > 0.05 && progress < 0.95 && current[0] !== next[0];
+        }),
+      )
+      .toBe(true);
+    const interpolatedAlpha = await smoothPage.evaluate(() => window.__probePetInterpolatedAlpha());
+    expect(interpolatedAlpha).toBeGreaterThanOrEqual(120);
+    expect(interpolatedAlpha).toBeLessThanOrEqual(136);
+    await smoothPage.close();
+
     const userPage = await browser.newPage({
       viewport: { width: 500, height: 500 },
       reducedMotion: 'reduce',
@@ -69,25 +139,26 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       .poll(() => userCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
       .toBe('true');
     const orientation = await userCanvas.evaluate(async (node) => {
-      const gl = node.getContext('webgl') as WebGLRenderingContext;
-      const actual = new Uint8Array(node.width * node.height * 4);
-      gl.readPixels(0, 0, node.width, node.height, gl.RGBA, gl.UNSIGNED_BYTE, actual);
+      const canvasNode = node as HTMLCanvasElement;
+      const gl = canvasNode.getContext('webgl') as WebGLRenderingContext;
+      const actual = new Uint8Array(canvasNode.width * canvasNode.height * 4);
+      gl.readPixels(0, 0, canvasNode.width, canvasNode.height, gl.RGBA, gl.UNSIGNED_BYTE, actual);
       const image = new Image();
-      image.src = node.dataset.petSource ?? '';
+      image.src = canvasNode.dataset.petSource ?? '';
       await image.decode();
-      const expectedCanvas = new OffscreenCanvas(node.width, node.height);
+      const expectedCanvas = new OffscreenCanvas(canvasNode.width, canvasNode.height);
       const context = expectedCanvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-      context.drawImage(image, 0, 7 * 208, 192, 208, 0, 0, node.width, node.height);
-      const expected = context.getImageData(0, 0, node.width, node.height).data;
+      context.drawImage(image, 0, 7 * 208, 192, 208, 0, 0, canvasNode.width, canvasNode.height);
+      const expected = context.getImageData(0, 0, canvasNode.width, canvasNode.height).data;
       let normal = 0;
       let flipped = 0;
-      for (let y = 0; y < node.height; y += 4) {
-        for (let x = 0; x < node.width; x += 4) {
-          const webgl = ((node.height - 1 - y) * node.width + x) * 4 + 3;
-          const topDown = (y * node.width + x) * 4 + 3;
-          const upsideDown = ((node.height - 1 - y) * node.width + x) * 4 + 3;
-          normal += Math.abs(actual[webgl] - expected[topDown]);
-          flipped += Math.abs(actual[webgl] - expected[upsideDown]);
+      for (let y = 0; y < canvasNode.height; y += 4) {
+        for (let x = 0; x < canvasNode.width; x += 4) {
+          const webgl = ((canvasNode.height - 1 - y) * canvasNode.width + x) * 4 + 3;
+          const topDown = (y * canvasNode.width + x) * 4 + 3;
+          const upsideDown = ((canvasNode.height - 1 - y) * canvasNode.width + x) * 4 + 3;
+          normal += Math.abs((actual[webgl] ?? 0) - (expected[topDown] ?? 0));
+          flipped += Math.abs((actual[webgl] ?? 0) - (expected[upsideDown] ?? 0));
         }
       }
       return { normal, flipped };

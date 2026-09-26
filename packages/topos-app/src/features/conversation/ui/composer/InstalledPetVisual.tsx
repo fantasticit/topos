@@ -35,6 +35,7 @@ export function InstalledPetVisual(props: {
       smoothRow: props.reducedMotion ? undefined : pet.smoothRows?.[plan.spriteRow],
       smoothKeyFrameCount: desktopPetRowFrameCount(plan.spriteRow),
       smoothFactor: SMOOTH_FRAME_FACTOR,
+      smoothFrameInterpolation: pet.smoothFrameInterpolation === true,
     });
     return (
       <PetWebglSprite
