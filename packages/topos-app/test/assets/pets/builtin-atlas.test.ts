@@ -75,4 +75,34 @@ describe('内置 v2 桌宠图集', () => {
       expect(size.height).toBe(11 * 208 * density);
     },
   );
+
+  const AURA_PETS = BUILT_IN_ANIMATED_PETS.filter(
+    (
+      pet,
+    ): pet is (typeof BUILT_IN_ANIMATED_PETS)[number] & {
+      readonly aura: { readonly halo: string; readonly particles: string };
+    } => 'aura' in pet,
+  );
+
+  it('成熟系六只都登记了主题光效', () => {
+    expect(AURA_PETS.map((pet) => pet.id)).toEqual([
+      'azure-muse',
+      'crimson-reverie',
+      'rose-maid',
+      'neon-rose',
+      'blush-lady',
+      'astral-weaver',
+    ]);
+  });
+
+  it.each(
+    AURA_PETS.flatMap((pet) =>
+      (['halo', 'particles'] as const).map((layer) => [pet.id, layer, pet.aura[layer]] as const),
+    ),
+  )('%s 的 %s 光效图层是以自身 id 命名、与高清单格同尺寸的 WebP', (id, layer, url) => {
+    expect(url).toMatch(new RegExp(`/pets/aura/${id}-${layer}\\.webp(\\?|$)`, 'u'));
+    const size = webpSize(readFileSync(path.join(PETS_DIR, 'aura', `${id}-${layer}.webp`)));
+
+    expect(size).toEqual({ width: 576, height: 624 });
+  });
 });

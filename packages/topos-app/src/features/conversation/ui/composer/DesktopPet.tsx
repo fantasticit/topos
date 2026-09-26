@@ -18,6 +18,7 @@ import {
 } from '@/features/conversation/model/desktop-pet-state.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
+import { PetThemeAura, themeAuraOf } from '@/features/conversation/ui/composer/PetThemeAura.js';
 import { usePrefersReducedMotion } from '@/shared/ui/use-prefers-reduced-motion.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
 
@@ -136,6 +137,7 @@ export function DesktopPet(props: {
   const pet = props.pet ?? DEFAULT_DESKTOP_PET;
   const installed = isInstalledDesktopPet(pet);
   const reducedMotion = usePrefersReducedMotion();
+  const aura = themeAuraOf(pet, props.preview === true);
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
   const [offset, setOffset] = useState<PetOffset>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -290,6 +292,7 @@ export function DesktopPet(props: {
       data-pet-id={pet.id}
       data-pet-version={installed ? pet.spriteVersionNumber : pet.version}
       data-pet-task-state={state.stable}
+      data-pet-themed={aura === undefined ? undefined : 'true'}
       data-pet-placement="right"
       data-pet-preview-mode={props.preview ? 'true' : undefined}
       data-pet-standalone={props.standalone ? 'true' : undefined}
@@ -415,6 +418,10 @@ export function DesktopPet(props: {
           />
         ))}
       </span>
+      <PetThemeAura
+        aura={aura}
+        lit={state.stable === 'working' || isDesktopPetInteractionState(state.visual)}
+      />
       <span className={styles.touchFx} aria-hidden="true" />
       <span className={styles.reactionFx} aria-hidden="true" />
       {(() => {

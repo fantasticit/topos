@@ -24,6 +24,7 @@ export const DESKTOP_UX_TEST_TARGETS = [
    */
   ...[
     'packages/topos-app/src/features/conversation/ui/composer/DesktopPet.tsx',
+    'packages/topos-app/src/features/conversation/ui/composer/PetThemeAura.tsx',
     'packages/topos-app/src/features/conversation/ui/composer/desktop-pet.module.css',
   ].map((file) => [file, ['test/features/conversation/ui/composer/desktop-pet.test.tsx']]),
   [
@@ -53,6 +54,8 @@ export const DESKTOP_UX_TEST_TARGETS = [
     .flatMap((id) => [
       `packages/topos-app/src/assets/pets/${id}.webp`,
       `packages/topos-app/src/assets/pets/hd/${id}.webp`,
+      `packages/topos-app/src/assets/pets/aura/${id}-halo.webp`,
+      `packages/topos-app/src/assets/pets/aura/${id}-particles.webp`,
     ])
     .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
   [
