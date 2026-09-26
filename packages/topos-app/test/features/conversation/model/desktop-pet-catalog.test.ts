@@ -18,6 +18,12 @@ describe('桌宠版本目录', () => {
       'crimson-fox-agent',
       'nocturne-catgirl',
       'urban-witch',
+      'azure-muse',
+      'crimson-reverie',
+      'rose-maid',
+      'neon-rose',
+      'blush-lady',
+      'astral-weaver',
     ]);
     expect(DESKTOP_PET_V1.id).toBe('xiaoda-v1');
     expect(DESKTOP_PET_V1.version).toBe(1);

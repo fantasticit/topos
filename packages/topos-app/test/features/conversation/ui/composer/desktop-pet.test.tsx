@@ -440,3 +440,152 @@ function pointer(
   });
   fireEvent(target, event);
 }
+
+describe('桌宠图集清晰度', () => {
+  const HD_PET = { ...INSTALLED_PET, hdSpritesheet: '/assets/pets/hd/test-v2-pet.webp' };
+  /** 真正决定加载哪张图的是精灵的背景图，断言直接落在它上面。 */
+  const loadedSheet = (view: ReturnType<typeof render>) =>
+    (view.getByRole('button').querySelector('[data-pet-frame-index]') as HTMLElement).style
+      .backgroundImage;
+
+  it('启用的桌宠加载高清图集', () => {
+    expect(loadedSheet(render(<DesktopPet phase="idle" pet={HD_PET} />))).toContain(
+      HD_PET.hdSpritesheet,
+    );
+  });
+
+  it('设置页预览仍用常规图集，避免多只宠物同时解码高清大图', () => {
+    expect(loadedSheet(render(<DesktopPet phase="idle" preview pet={HD_PET} />))).toContain(
+      INSTALLED_PET.spritesheet,
+    );
+  });
+
+  it('没有高清图集的宠物回退到常规图集', () => {
+    expect(loadedSheet(render(<DesktopPet phase="idle" pet={INSTALLED_PET} />))).toContain(
+      INSTALLED_PET.spritesheet,
+    );
+  });
+});
+
+describe('桌宠主题光效', () => {
+  const AURA_PET = {
+    ...INSTALLED_PET,
+    origin: 'builtin' as const,
+    aura: {
+      halo: '/assets/pets/aura/test-v2-pet-halo.webp',
+      particles: '/assets/pets/aura/test-v2-pet-particles.webp',
+    },
+  };
+  const auraOf = (view: ReturnType<typeof render>) =>
+    view.getByRole('button').querySelector('[data-pet-aura]') as HTMLElement | null;
+  const petCss = () =>
+    readFileSync(
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../../../../../src/features/conversation/ui/composer/desktop-pet.module.css',
+      ),
+      'utf8',
+    );
+
+  it.each([
+    ['idle', 'off'],
+    ['running', 'on'],
+    ['queued', 'on'],
+    ['needs-input', 'off'],
+    ['error', 'off'],
+  ] as const)('会话阶段为 %s 时光效为 %s', (phase, expected) => {
+    expect(
+      auraOf(render(<DesktopPet phase={phase} pet={AURA_PET} />))?.getAttribute('data-pet-aura'),
+    ).toBe(expected);
+  });
+
+  it('任务结束回到空闲时熄灭', () => {
+    const view = render(<DesktopPet phase="running" pet={AURA_PET} />);
+    view.rerender(<DesktopPet phase="idle" pet={AURA_PET} />);
+    expect(auraOf(view)?.getAttribute('data-pet-aura')).toBe('off');
+  });
+
+  it('熄灭时动画冻结在当前帧淡出，而不是被撤掉', () => {
+    const css = petCss();
+    const onRules = css.match(/\.themeAura\[data-pet-aura='on'\][^{]*\{[^}]*\}/gu) ?? [];
+
+    expect(css).toMatch(/\n\.auraHalo\s*\{[^}]*animation:[^;]*\bpaused;/u);
+    expect(css).toMatch(/\n\.auraParticles\s*\{[^}]*animation:[^;]*\bpaused;/u);
+    expect(onRules.join('\n')).toMatch(/animation-play-state:\s*running/u);
+    onRules.forEach((rule) => expect(rule).not.toMatch(/\banimation(-name)?:/u));
+  });
+
+  it('光晕与两份错开的粒子都使用该宠物自己的主题素材', () => {
+    const aura = auraOf(render(<DesktopPet phase="running" pet={AURA_PET} />));
+    const halo = aura?.querySelector('[data-pet-aura-layer="halo"]') as HTMLElement;
+    const particles = Array.from(
+      aura?.querySelectorAll('[data-pet-aura-layer="particles"]') ?? [],
+    ) as HTMLElement[];
+
+    expect(halo.style.backgroundImage).toContain(AURA_PET.aura.halo);
+    expect(particles).toHaveLength(2);
+    particles.forEach((layer) =>
+      expect(layer.style.backgroundImage).toContain(AURA_PET.aura.particles),
+    );
+  });
+
+  it('互动动作播放期间点亮，播完后熄灭', () => {
+    vi.useFakeTimers();
+    const view = render(<DesktopPet phase="idle" pet={AURA_PET} />);
+    const pet = view.getByRole('button');
+    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.click(pet, { clientX: 16, clientY: 16, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('ear-rub');
+    expect(auraOf(view)?.getAttribute('data-pet-aura')).toBe('on');
+
+    act(() => vi.advanceTimersByTime(10_000));
+    // 指针仍停在宠物上，播完回到悬停；悬停不是互动，光效熄灭。
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+    expect(auraOf(view)?.getAttribute('data-pet-aura')).toBe('off');
+  });
+
+  it('设置页预览不显示主题光效', () => {
+    expect(auraOf(render(<DesktopPet phase="running" preview pet={AURA_PET} />))).toBeNull();
+  });
+
+  it('没有主题光效的宠物不渲染光效层，也不隐藏通用任务光效', () => {
+    const view = render(<DesktopPet phase="running" pet={INSTALLED_PET} />);
+
+    expect(auraOf(view)).toBeNull();
+    expect(view.getByRole('button').getAttribute('data-pet-themed')).toBeNull();
+  });
+
+  it('有主题光效的宠物隐藏通用任务光效，二者不同时出现', () => {
+    const view = render(<DesktopPet phase="running" pet={AURA_PET} />);
+
+    expect(view.getByRole('button').getAttribute('data-pet-themed')).toBe('true');
+    expect(petCss()).toMatch(/\.pet\[data-pet-themed='true'\] \.taskFx\s*\{[^}]*display:\s*none/u);
+  });
+
+  it('减少动态效果时只保留静态光晕，不播放呼吸、上浮与过渡', () => {
+    const reduced =
+      petCss().match(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/u)?.[1] ?? '';
+
+    expect(reduced).toMatch(/\.auraParticles\s*\{[^}]*display:\s*none/u);
+    const halo = reduced.match(/\.auraHalo\s*\{([^}]*)\}/gu) ?? [];
+    expect(halo).toHaveLength(1);
+    expect(halo[0]).toMatch(/animation:\s*none/u);
+    expect(halo[0]).toMatch(/opacity:\s*0\.8;/u);
+    expect(reduced).toMatch(/\.themeAura\s*\{[^}]*transition:\s*none/u);
+  });
+
+  it('光效层不接收指针事件', () => {
+    expect(petCss()).toMatch(/\.themeAura\s*\{[^}]*pointer-events:\s*none/u);
+  });
+});

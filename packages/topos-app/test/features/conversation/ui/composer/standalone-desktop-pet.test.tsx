@@ -118,3 +118,47 @@ describe('独立桌宠窗口', () => {
     expect(onRestoreVisibility).toHaveBeenCalledWith(true);
   });
 });
+
+describe('独立桌宠窗口的图集清晰度与主题光效', () => {
+  it('从快照启用的内置宠物加载高清图集与主题光效', () => {
+    vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+    const view = render(
+      <StandaloneDesktopPet
+        initialSnapshot={{
+          visible: true,
+          selectedPetId: 'azure-muse',
+          petScale: 1,
+          phase: 'idle',
+          pet: {
+            id: 'azure-muse',
+            name: '蓝霜缪斯',
+            description: '内置动画宠物',
+            origin: 'builtin',
+            spritesheet: '/assets/pets/azure-muse.webp',
+            hdSpritesheet: '/assets/pets/hd/azure-muse.webp',
+            aura: {
+              halo: '/assets/pets/aura/azure-muse-halo.webp',
+              particles: '/assets/pets/aura/azure-muse-particles.webp',
+            },
+            spriteVersionNumber: 2,
+            columns: 8,
+            rows: 11,
+            cellWidth: 192,
+            cellHeight: 208,
+          },
+        }}
+        channelName="test.desktop-pet"
+        onShowMain={async () => true}
+        onWindowDrag={async () => true}
+        onClose={async () => true}
+        onRestoreVisibility={async () => true}
+        onWindowResize={async () => true}
+      />,
+    );
+    const sprite = view.container.querySelector('[data-pet-frame-index]') as HTMLElement;
+
+    expect(sprite.style.backgroundImage).toContain('/assets/pets/hd/azure-muse.webp');
+    const halo = view.container.querySelector('[data-pet-aura-layer="halo"]') as HTMLElement;
+    expect(halo.style.backgroundImage).toContain('/assets/pets/aura/azure-muse-halo.webp');
+  });
+});

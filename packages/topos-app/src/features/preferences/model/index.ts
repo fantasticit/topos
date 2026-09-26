@@ -19,6 +19,7 @@ export {
   desktopPetChoices,
   isInstalledDesktopPet,
   type AnimatedDesktopPet,
+  type DesktopPetAura,
   type DesktopPetChoice,
   type InstalledDesktopPet,
 } from '@/features/preferences/model/desktop-pet-catalog.js';

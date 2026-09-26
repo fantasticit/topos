@@ -250,6 +250,88 @@
   outline-offset: var(--focus-offset);
 }
 
+/*
+ * 主题光效（S5）：宠物身后的光晕与粒子两层生成素材，与精灵同一逻辑格；只在任务运行与互动时
+ * 点亮。它代替通用任务光效表达「正在运行」，因此有主题光效的宠物隐藏 .taskFx。
+ */
+.pet[data-pet-themed='true'] .taskFx {
+  display: none;
+}
+
+.themeAura {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 360ms ease;
+}
+
+.themeAura[data-pet-aura='on'] {
+  opacity: 1;
+  transition-duration: 240ms;
+}
+
+.auraHalo,
+.auraParticles {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+
+/*
+ * 动画常驻、熄灭时暂停：撤掉动画会让光晕与粒子在淡出的第一帧跳回静止态（两份粒子叠成
+ * 双倍亮度），先闪一下再消失；暂停则冻结在当前帧淡出。点亮只切换播放状态。
+ */
+.auraHalo {
+  animation: pet-aura-breathe 2.4s ease-in-out infinite paused;
+}
+
+.auraParticles {
+  animation: pet-aura-rise 6s linear infinite paused;
+}
+
+.auraParticlesLate {
+  animation-delay: -3s;
+}
+
+.themeAura[data-pet-aura='on'] .auraHalo,
+.themeAura[data-pet-aura='on'] .auraParticles {
+  animation-play-state: running;
+}
+
+@keyframes pet-aura-breathe {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(0.97);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes pet-aura-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(4%);
+  }
+
+  20%,
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-4%);
+  }
+}
+
 .image {
   position: relative;
   z-index: 2;
@@ -590,6 +672,21 @@
   .taskFx,
   .touchFx,
   .reactionFx {
+    display: none;
+  }
+
+  /* 减少动态效果：主题光效只保留静态光晕，不呼吸、不上浮、不做淡入淡出。 */
+  .themeAura {
+    transition: none;
+  }
+
+  .auraHalo {
+    animation: none;
+    opacity: 0.8;
+    transform: none;
+  }
+
+  .auraParticles {
     display: none;
   }
 }

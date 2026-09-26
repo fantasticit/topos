@@ -19,6 +19,20 @@ pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test
 
 撞上了就重跑一次：多半是抓到了另一个 agent 的中间态，几分钟后自己就好。
 
+## 打包前确认桌宠图集不是 LFS 指针
+
+`packages/topos-app/src/assets/pets/**/*.webp` 由 Git LFS 管理。没装 git-lfs、或者装之前就
+`git worktree add` 出来的工作树，检出的是 132 字节的指针文本——vite 照样打进包里，**安装包装得上、
+桌宠加载不出来**，而本技能其余的 `file -b` 只查二进制，看不见它。
+
+```bash
+git lfs ls-files | grep -v ' \* '        # 必须没有输出：`-` 表示该文件只是指针
+file -b packages/topos-app/src/assets/pets/*.webp packages/topos-app/src/assets/pets/*/*.webp | sort -u
+                                          # 必须只有一种：RIFF (little-endian) data, Web/P image…
+```
+
+有输出或出现 `ASCII text`：`git lfs install && git lfs pull` 后重来。
+
 ## 一、macOS（原生，最省事）
 
 ```bash
