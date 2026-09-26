@@ -73,7 +73,7 @@ function builtInPet(
 }
 
 export const BUILT_IN_ANIMATED_PETS = [
-  builtInPet('mai-senpai', '麻衣学姐', '冷静温柔、会陪伴任务节奏的 Q 版像素桌宠。', maiSenpai),
+  builtInPet('mai-senpai', '麻衣学姐', '冷静温柔、会陪伴任务节奏的高清桌宠。', maiSenpai),
   builtInPet('obsidian-bunny', '黑曜兔姬', '冷艳、从容的成年黑曜舞台兔姬。', obsidianBunny),
   builtInPet('cyber-succubus', '赛博魅魔', '神秘、自信的成年未来系魅魔。', cyberSuccubus),
   builtInPet('crimson-fox-agent', '红狐特工', '敏捷、优雅的成年红狐特工。', crimsonFoxAgent),
