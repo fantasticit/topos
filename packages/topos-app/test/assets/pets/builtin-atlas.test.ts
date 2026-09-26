@@ -96,12 +96,18 @@ describe('内置 v2 桌宠图集', () => {
     ]);
   });
 
-  it('只为已有高清设计的六只登记 GPU 连续补间，冻结名单保持原行为', () => {
+  it('为全部十二只内置宠物登记 GPU 连续补间', () => {
     expect(
       BUILT_IN_ANIMATED_PETS.filter(
         (pet) => 'smoothFrameInterpolation' in pet && pet.smoothFrameInterpolation === true,
       ).map((pet) => pet.id),
     ).toEqual([
+      'mai-senpai',
+      'obsidian-bunny',
+      'cyber-succubus',
+      'crimson-fox-agent',
+      'nocturne-catgirl',
+      'urban-witch',
       'azure-muse',
       'crimson-reverie',
       'rose-maid',

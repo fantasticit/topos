@@ -42,7 +42,7 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       .toBe('true');
 
     expect(await canvas.getAttribute('data-pet-source')).toContain('/row-7.webp');
-    expect(await canvas.getAttribute('data-pet-frame-interpolation')).toBe('false');
+    expect(await canvas.getAttribute('data-pet-frame-interpolation')).toBe('true');
     await page.evaluate(() => {
       (window as typeof window & { __petDrawCount: number }).__petDrawCount = 0;
     });
@@ -51,7 +51,7 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       await page.evaluate(
         () => (window as typeof window & { __petDrawCount: number }).__petDrawCount,
       ),
-    ).toBeLessThanOrEqual(3);
+    ).toBeGreaterThan(6);
     expect(imageRequests).toHaveLength(1);
     expect(imageRequests[0]).toContain('/row-7.webp');
     expect(
@@ -133,7 +133,9 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       viewport: { width: 500, height: 500 },
       reducedMotion: 'reduce',
     });
-    await userPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?user=1`);
+    await userPage.goto(
+      `${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?user=1&hd=1`,
+    );
     const userCanvas = userPage.locator('[data-pet-renderer="webgl"]');
     await expect
       .poll(() => userCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })

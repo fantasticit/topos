@@ -79,7 +79,7 @@ export interface AnimatedDesktopPet {
   readonly aura?: DesktopPetAura | undefined;
   /** 补帧条带（S6）：row 0–8 各一条 3 倍帧的横向 WebP，仅启用中的内置宠物使用。 */
   readonly smoothRows?: readonly string[] | undefined;
-  /** 已具备高清动作设计的内置宠物，可在现有 RIFE 帧之间做 GPU 连续补间。 */
+  /** 已具备同源动作条带的内置宠物，可在现有 RIFE 帧之间做 GPU 连续补间。 */
   readonly smoothFrameInterpolation?: true | undefined;
 }
 
@@ -122,12 +122,24 @@ function builtInPet(
 }
 
 export const BUILT_IN_ANIMATED_PETS = [
-  builtInPet('mai-senpai', '麻衣学姐', '冷静温柔、会陪伴任务节奏的高清桌宠。', maiSenpai),
-  builtInPet('obsidian-bunny', '黑曜兔姬', '冷艳、从容的成年黑曜舞台兔姬。', obsidianBunny),
-  builtInPet('cyber-succubus', '赛博魅魔', '神秘、自信的成年未来系魅魔。', cyberSuccubus),
-  builtInPet('crimson-fox-agent', '红狐特工', '敏捷、优雅的成年红狐特工。', crimsonFoxAgent),
-  builtInPet('nocturne-catgirl', '暗夜猫娘', '俏皮、敏捷的成年夜行猫娘。', nocturneCatgirl),
-  builtInPet('urban-witch', '都市魔女', '知性、优雅的成年都市魔女。', urbanWitch),
+  builtInPet('mai-senpai', '麻衣学姐', '冷静温柔、会陪伴任务节奏的高清桌宠。', maiSenpai, {
+    smoothFrameInterpolation: true,
+  }),
+  builtInPet('obsidian-bunny', '黑曜兔姬', '冷艳、从容的成年黑曜舞台兔姬。', obsidianBunny, {
+    smoothFrameInterpolation: true,
+  }),
+  builtInPet('cyber-succubus', '赛博魅魔', '神秘、自信的成年未来系魅魔。', cyberSuccubus, {
+    smoothFrameInterpolation: true,
+  }),
+  builtInPet('crimson-fox-agent', '红狐特工', '敏捷、优雅的成年红狐特工。', crimsonFoxAgent, {
+    smoothFrameInterpolation: true,
+  }),
+  builtInPet('nocturne-catgirl', '暗夜猫娘', '俏皮、敏捷的成年夜行猫娘。', nocturneCatgirl, {
+    smoothFrameInterpolation: true,
+  }),
+  builtInPet('urban-witch', '都市魔女', '知性、优雅的成年都市魔女。', urbanWitch, {
+    smoothFrameInterpolation: true,
+  }),
   builtInPet('azure-muse', '蓝霜缪斯', '温柔、知性的成年银蓝发贝雷帽女性。', azureMuse, {
     hdSpritesheet: azureMuseHd,
     aura: { halo: azureMuseHalo, particles: azureMuseParticles },
