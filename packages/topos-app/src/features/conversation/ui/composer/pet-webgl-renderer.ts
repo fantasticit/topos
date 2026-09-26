@@ -1,5 +1,19 @@
 import { createPetWebglProgram } from '@/features/conversation/ui/composer/pet-webgl-shaders.js';
+import {
+  petAnimationBlendSample,
+  petAnimationSample,
+  petTextureFitsLimit,
+  petTextureRegion,
+  type PetAnimationBlendSample,
+} from '@/features/conversation/ui/composer/pet-webgl-sampling.js';
 import type { DesktopPetMotionAction } from '@/shared/lib/desktop-pet-motion.js';
+
+export {
+  petAnimationBlendSample,
+  petAnimationSample,
+  petTextureFitsLimit,
+  petTextureRegion,
+} from '@/features/conversation/ui/composer/pet-webgl-sampling.js';
 
 export interface PetTextureSource {
   readonly url: string;
@@ -12,78 +26,13 @@ export interface PetTextureSource {
   readonly interpolate?: true;
   /** 这些帧到下一帧的边被重影门槛拒绝，必须保持硬切。 */
   readonly blockedBlendFrames?: readonly number[];
+  /** 帧按行优先铺入二维纹理，帧号超过列数时继续读取下一行。 */
+  readonly linearFrames?: boolean | undefined;
 }
 
 export interface PetWebglSources {
   readonly primary: PetTextureSource;
   readonly fallback?: PetTextureSource;
-}
-
-export function petAnimationSample(
-  elapsed: number,
-  frameDuration: number,
-  frameCount: number,
-  loop: boolean,
-): { readonly frame: number; readonly complete: boolean } {
-  if (frameDuration <= 0 || frameCount <= 1) {
-    return { frame: 0, complete: false };
-  }
-  const elapsedFrame = Math.floor(Math.max(0, elapsed) / frameDuration);
-  if (loop) {
-    return { frame: elapsedFrame % frameCount, complete: false };
-  }
-  return { frame: Math.min(elapsedFrame, frameCount - 1), complete: elapsedFrame >= frameCount };
-}
-
-export interface PetAnimationBlendSample {
-  readonly frame: number;
-  readonly nextFrame: number;
-  readonly progress: number;
-  readonly complete: boolean;
-}
-
-/** 按绝对时间取得相邻两帧与补间进度；循环末帧会自然衔接首帧。 */
-export function petAnimationBlendSample(
-  elapsed: number,
-  frameDuration: number,
-  frameCount: number,
-  loop: boolean,
-  blockedBlendFrames: readonly number[] = [],
-): PetAnimationBlendSample {
-  const sample = petAnimationSample(elapsed, frameDuration, frameCount, loop);
-  if (frameDuration <= 0 || frameCount <= 1 || sample.complete) {
-    return { ...sample, nextFrame: sample.frame, progress: 0 };
-  }
-  if (blockedBlendFrames.includes(sample.frame)) {
-    return { ...sample, nextFrame: sample.frame, progress: 0 };
-  }
-  const progress = (Math.max(0, elapsed) % frameDuration) / frameDuration;
-  if (loop) {
-    return {
-      ...sample,
-      nextFrame: (sample.frame + 1) % frameCount,
-      progress,
-    };
-  }
-  return {
-    ...sample,
-    nextFrame: Math.min(sample.frame + 1, frameCount - 1),
-    progress: sample.frame === frameCount - 1 ? 0 : progress,
-  };
-}
-
-export function petTextureRegion(source: {
-  readonly columns: number;
-  readonly rows: number;
-  readonly row: number;
-  readonly frame: number;
-}) {
-  return {
-    offsetX: source.frame / source.columns,
-    offsetY: source.row / source.rows,
-    scaleX: 1 / source.columns,
-    scaleY: 1 / source.rows,
-  };
 }
 
 export function petWebglSource(input: {
@@ -108,6 +57,8 @@ export function petWebglSource(input: {
     return { primary: atlas };
   }
   const action = input.action;
+  const textureColumns = action.textureColumns ?? action.textureFrameCount;
+  const textureRows = Math.ceil(action.textureFrameCount / textureColumns);
   const fallbackFrameRatio = action.textureFrameCount / action.keyFrameCount;
   const fallbackBlockedBlendFrames = [
     ...new Set(
@@ -119,11 +70,12 @@ export function petWebglSource(input: {
   return {
     primary: {
       url: action.strip,
-      columns: action.textureFrameCount,
-      rows: 1,
+      columns: textureColumns,
+      rows: textureRows,
       row: 0,
       frameCount: input.frameCount,
       frameDuration: input.frameDuration,
+      ...(textureRows > 1 ? { linearFrames: true } : {}),
       ...(action.interpolate ? { interpolate: true as const } : {}),
       ...(action.blockedBlendFrames.length === 0
         ? {}
@@ -315,7 +267,12 @@ export class PetWebglRenderer {
       return;
     }
     const maxTextureSize = Number(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE));
-    if (image.naturalWidth > maxTextureSize || image.naturalHeight > maxTextureSize) {
+    if (
+      !petTextureFitsLimit(
+        { width: image.naturalWidth, height: image.naturalHeight },
+        maxTextureSize,
+      )
+    ) {
       throw new Error(
         `Pet texture ${String(image.naturalWidth)}×${String(image.naturalHeight)} exceeds WebGL MAX_TEXTURE_SIZE ${String(maxTextureSize)}`,
       );

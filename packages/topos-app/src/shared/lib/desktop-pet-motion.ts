@@ -4,6 +4,8 @@ export interface DesktopPetMotionAction {
   readonly strip: string;
   readonly keyFrameCount: number;
   readonly textureFrameCount: number;
+  /** 二维动作纹理每行的帧数；缺省时保持单行条带。 */
+  readonly textureColumns?: number | undefined;
   readonly loopFrameCount: number;
   readonly onceFrameCount: number;
   readonly fps: number;
@@ -48,6 +50,28 @@ function validBlockedBlendFrames(value: unknown, textureFrameCount: unknown): va
   );
 }
 
+function validTextureColumns(
+  value: unknown,
+  textureFrameCount: unknown,
+): value is number | undefined {
+  return (
+    value === undefined || (positiveInteger(value) && Number(value) <= Number(textureFrameCount))
+  );
+}
+
+function validFrameCounts(action: Record<string, unknown>): boolean {
+  const textureFrameCount = action.textureFrameCount;
+  return (
+    positiveInteger(action.keyFrameCount) &&
+    positiveInteger(textureFrameCount) &&
+    positiveInteger(action.loopFrameCount) &&
+    positiveInteger(action.onceFrameCount) &&
+    Number(action.keyFrameCount) <= Number(textureFrameCount) &&
+    Number(action.loopFrameCount) <= Number(textureFrameCount) &&
+    Number(action.onceFrameCount) <= Number(textureFrameCount)
+  );
+}
+
 function actionOf(value: unknown, row: number): DesktopPetMotionAction | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
@@ -59,13 +83,8 @@ function actionOf(value: unknown, row: number): DesktopPetMotionAction | undefin
     action.row !== row ||
     typeof action.strip !== 'string' ||
     action.strip.length === 0 ||
-    !positiveInteger(action.keyFrameCount) ||
-    !positiveInteger(action.textureFrameCount) ||
-    !positiveInteger(action.loopFrameCount) ||
-    !positiveInteger(action.onceFrameCount) ||
-    Number(action.keyFrameCount) > Number(action.textureFrameCount) ||
-    Number(action.loopFrameCount) > Number(action.textureFrameCount) ||
-    Number(action.onceFrameCount) > Number(action.textureFrameCount) ||
+    !validFrameCounts(action) ||
+    !validTextureColumns(action.textureColumns, action.textureFrameCount) ||
     typeof action.fps !== 'number' ||
     action.fps < 10 ||
     action.fps > 30 ||
@@ -78,10 +97,11 @@ function actionOf(value: unknown, row: number): DesktopPetMotionAction | undefin
     id: ACTION_IDS[row] ?? 'idle',
     row,
     strip: action.strip,
-    keyFrameCount: action.keyFrameCount,
-    textureFrameCount: action.textureFrameCount,
-    loopFrameCount: action.loopFrameCount,
-    onceFrameCount: action.onceFrameCount,
+    keyFrameCount: Number(action.keyFrameCount),
+    textureFrameCount: Number(action.textureFrameCount),
+    ...(action.textureColumns === undefined ? {} : { textureColumns: action.textureColumns }),
+    loopFrameCount: Number(action.loopFrameCount),
+    onceFrameCount: Number(action.onceFrameCount),
     fps: action.fps,
     interpolate: action.interpolate,
     blockedBlendFrames: blocked,

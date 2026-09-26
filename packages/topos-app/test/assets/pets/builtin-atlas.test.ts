@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { desktopPetRowFrameCount } from '@/features/conversation/model/desktop-pet-motion.js';
 import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/desktop-pet-catalog.js';
 
 /** 生产资产目录；与 `@/assets/pets` 指向同一处。 */
@@ -52,7 +53,7 @@ describe('内置 v2 桌宠图集', () => {
     },
   );
 
-  it('成熟系六只都随包提供高清图集', () => {
+  it('成熟系十四只都随包提供高清图集', () => {
     expect(HD_PETS.map((pet) => pet.id)).toEqual([
       'azure-muse',
       'crimson-reverie',
@@ -60,6 +61,14 @@ describe('内置 v2 桌宠图集', () => {
       'neon-rose',
       'blush-lady',
       'astral-weaver',
+      'obsidian-secretary',
+      'midnight-diva',
+      'neon-agent',
+      'crimson-hostess',
+      'rain-detective',
+      'starship-medic',
+      'demon-manager',
+      'lazy-landlady',
     ]);
   });
 
@@ -95,7 +104,7 @@ describe('内置 v2 桌宠图集', () => {
     ]);
   });
 
-  it('为全部十二只内置宠物登记 Topos WebGL 动作清单', () => {
+  it('为全部二十只内置宠物登记 Topos WebGL 动作清单', () => {
     expect(
       BUILT_IN_ANIMATED_PETS.filter((pet) => pet.motion?.renderer === 'topos-webgl-v1').map(
         (pet) => pet.id,
@@ -113,6 +122,14 @@ describe('内置 v2 桌宠图集', () => {
       'neon-rose',
       'blush-lady',
       'astral-weaver',
+      'obsidian-secretary',
+      'midnight-diva',
+      'neon-agent',
+      'crimson-hostess',
+      'rain-detective',
+      'starship-medic',
+      'demon-manager',
+      'lazy-landlady',
     ]);
   });
 
@@ -167,9 +184,11 @@ describe('内置 v2 桌宠图集', () => {
         const size = webpSize(
           readFileSync(path.join(PETS_DIR, 'smooth', id, `row-${String(row)}.webp`)),
         );
+        const frameCount = desktopPetRowFrameCount(row) * 3;
+        const textureColumns = action.textureColumns ?? frameCount;
         expect(size).toEqual({
-          width: action.textureFrameCount * 192 * density,
-          height: 208 * density,
+          width: textureColumns * 192 * density,
+          height: Math.ceil(frameCount / textureColumns) * 208 * density,
         });
       });
     },

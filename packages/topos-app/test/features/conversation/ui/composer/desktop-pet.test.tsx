@@ -518,11 +518,10 @@ describe('桌宠图集清晰度', () => {
     (view.getByRole('button').querySelector('[data-pet-frame-index]') as HTMLElement).style
       .backgroundImage;
 
-  it('启用的桌宠不再解码高清整图，WebGL 与 DOM 降级都使用常规图集', () => {
+  it('没有补帧条带的启用桌宠使用高清图集', () => {
     const view = render(<DesktopPet phase="idle" pet={HD_PET} />);
-    expect(loadedSheet(view)).toContain(INSTALLED_PET.spritesheet);
+    expect(loadedSheet(view)).toContain(HD_PET.hdSpritesheet);
     expect(view.getByRole('button').querySelector('[data-pet-renderer="webgl"]')).not.toBeNull();
-    expect(loadedSheet(view)).not.toContain(HD_PET.hdSpritesheet);
   });
 
   it('设置页预览仍用常规图集，避免多只宠物同时解码高清大图', () => {

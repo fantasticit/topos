@@ -271,6 +271,25 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
   });
 
+  it.each([
+    ['非整数', 1.5],
+    ['零', 0],
+    ['字符串', '12'],
+  ])('动作纹理列数%s时整只宠物作废', (_label, textureColumns) => {
+    const serialized = JSON.stringify({
+      ...SNAPSHOT,
+      selectedPetId: 'azure-muse',
+      pet: nativePet({
+        ...MOTION,
+        actions: MOTION.actions.map((action, row) =>
+          row === 1 ? { ...action, textureColumns } : action,
+        ),
+      }),
+    });
+
+    expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
+  });
+
   it('坏快照明确回落，不把任意对象交给渲染器', () => {
     expect(readStandalonePetSnapshot({ getItem: () => '{"visible":"yes"}' })).toEqual({
       visible: true,

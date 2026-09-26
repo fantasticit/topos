@@ -33,6 +33,7 @@ export interface StoredPetMotionAction {
   readonly strip: string;
   readonly keyFrameCount: number;
   readonly textureFrameCount: number;
+  readonly textureColumns?: number | undefined;
   readonly loopFrameCount: number;
   readonly onceFrameCount: number;
   readonly fps: number;
@@ -47,6 +48,17 @@ export interface StoredPetMotion {
   readonly cellHeight: number;
   readonly pixelRatio: number;
   readonly actions: readonly StoredPetMotionAction[];
+}
+
+function motionTextureSize(
+  action: Pick<StoredPetMotionAction, 'textureColumns' | 'textureFrameCount'>,
+  pixelRatio: number,
+): { readonly width: number; readonly height: number } {
+  const columns = action.textureColumns ?? action.textureFrameCount;
+  return {
+    width: columns * PET_CELL_WIDTH * pixelRatio,
+    height: Math.ceil(action.textureFrameCount / columns) * PET_CELL_HEIGHT * pixelRatio,
+  };
 }
 
 export interface StoredDesktopPet {
@@ -114,6 +126,12 @@ function positiveInteger(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) > 0;
 }
 
+function validTextureColumns(value: unknown, textureFrameCount: unknown): boolean {
+  return (
+    value === undefined || (positiveInteger(value) && Number(value) <= Number(textureFrameCount))
+  );
+}
+
 function motionActionProblem(value: unknown, rowIndex: number): string | undefined {
   if (typeof value !== 'object' || value === null) {
     return `动作 ${String(rowIndex)} 必须是对象。`;
@@ -139,6 +157,9 @@ function motionActionProblem(value: unknown, rowIndex: number): string | undefin
     Number(action.onceFrameCount) > Number(action.textureFrameCount)
   ) {
     return `动作 ${String(rowIndex)} 的播放帧数不能超过纹理帧数。`;
+  }
+  if (!validTextureColumns(action.textureColumns, action.textureFrameCount)) {
+    return `动作 ${String(rowIndex)} 的 textureColumns 必须是不超过纹理帧数的正整数。`;
   }
   if (typeof action.fps !== 'number' || action.fps < 10 || action.fps > 30) {
     return `动作 ${String(rowIndex)} 必须使用 10–30 FPS。`;
@@ -182,12 +203,10 @@ export function motionManifestProblem(value: unknown): string | undefined {
     if (problem !== undefined) {
       return problem;
     }
-    const action = row.actions[index] as Record<string, unknown>;
-    if (
-      Number(action.textureFrameCount) * PET_CELL_WIDTH * Number(row.pixelRatio) >
-      PET_MAX_TEXTURE_SIZE
-    ) {
-      return `动作 ${String(index)} 的纹理宽度超过 ${String(PET_MAX_TEXTURE_SIZE)} 像素。`;
+    const action = row.actions[index] as StoredPetMotionAction;
+    const size = motionTextureSize(action, Number(row.pixelRatio));
+    if (size.width > PET_MAX_TEXTURE_SIZE || size.height > PET_MAX_TEXTURE_SIZE) {
+      return `动作 ${String(index)} 的纹理尺寸超过 ${String(PET_MAX_TEXTURE_SIZE)} 像素。`;
     }
   }
   return undefined;
@@ -226,12 +245,8 @@ function motionOf(value: unknown, strips: Readonly<Record<string, Uint8Array>>):
       if (bytes === undefined || bytes.byteLength === 0) {
         throw new Error(`动作条带 ${action.strip} 不存在或为空。`);
       }
-      expectWebpSize(
-        bytes,
-        action.textureFrameCount * PET_CELL_WIDTH * motion.pixelRatio,
-        PET_CELL_HEIGHT * motion.pixelRatio,
-        `动作条带 ${action.strip}`,
-      );
+      const size = motionTextureSize(action, motion.pixelRatio);
+      expectWebpSize(bytes, size.width, size.height, `动作条带 ${action.strip}`);
       return { ...action, strip: dataUrlOf(bytes) };
     }),
   };
@@ -280,12 +295,8 @@ export async function installUserPet(
       if (bytes === undefined) {
         throw new Error(`动作条带 ${action.strip} 不存在。`);
       }
-      await expectDecodableWebp(
-        bytes,
-        action.textureFrameCount * PET_CELL_WIDTH * source.pixelRatio,
-        PET_CELL_HEIGHT * source.pixelRatio,
-        `动作条带 ${action.strip}`,
-      );
+      const size = motionTextureSize(action, source.pixelRatio);
+      await expectDecodableWebp(bytes, size.width, size.height, `动作条带 ${action.strip}`);
     }
   }
   const root = petsRoot(home);

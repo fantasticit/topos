@@ -18,15 +18,16 @@ export function InstalledPetVisual(props: {
 }) {
   const { pet, plan } = props;
   if (!props.preview) {
+    const action = props.reducedMotion ? undefined : pet.motion?.actions[plan.spriteRow];
     const sources = petWebglSource({
-      spritesheet: pet.spritesheet,
+      spritesheet: action === undefined ? (pet.hdSpritesheet ?? pet.spritesheet) : pet.spritesheet,
       columns: pet.columns,
       rows: pet.rows,
       row: plan.spriteRow,
       frameCount: plan.frameCount,
       frameDuration: plan.frameDuration,
       loop: plan.loop,
-      action: props.reducedMotion ? undefined : pet.motion?.actions[plan.spriteRow],
+      action,
     });
     return (
       <PetWebglSprite

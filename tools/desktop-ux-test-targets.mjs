@@ -77,7 +77,7 @@ export const DESKTOP_UX_TEST_TARGETS = [
       `packages/topos-app/src/assets/pets/aura/${id}-particles.webp`,
     ])
     .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
-  /* 补帧条带（S6）：十二只内置宠物 row 0–8 各一条，尺寸契约由资产用例读取 WebP 头守住。 */
+  /* 补帧条带（S6/S8）：二十只内置宠物 row 0–8 各一条，尺寸契约由资产用例读取 WebP 头守住。 */
   [
     'packages/topos-app/src/features/preferences/model/desktop-pet-smooth-rows.ts',
     [
@@ -98,6 +98,14 @@ export const DESKTOP_UX_TEST_TARGETS = [
     'neon-rose',
     'blush-lady',
     'astral-weaver',
+    'obsidian-secretary',
+    'midnight-diva',
+    'neon-agent',
+    'crimson-hostess',
+    'rain-detective',
+    'starship-medic',
+    'demon-manager',
+    'lazy-landlady',
   ]
     .flatMap((id) =>
       [0, 1, 2, 3, 4, 5, 6, 7, 8].map(
@@ -107,6 +115,7 @@ export const DESKTOP_UX_TEST_TARGETS = [
     .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
   ...[
     'packages/topos-app/src/features/conversation/ui/composer/pet-sprite-style.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-sampling.ts',
     'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-renderer.ts',
     'packages/topos-app/src/features/conversation/ui/composer/PetWebglSprite.tsx',
     'packages/topos-app/src/features/conversation/ui/composer/InstalledPetVisual.tsx',
@@ -117,6 +126,33 @@ export const DESKTOP_UX_TEST_TARGETS = [
       'test/features/conversation/ui/composer/desktop-pet-webgl.browser.test.ts',
     ],
   ]),
+  [
+    'packages/topos-app/src/shared/lib/desktop-pet-motion.ts',
+    [
+      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+      'test/features/conversation/ui/composer/pet-webgl-renderer.test.ts',
+      'test/platform/desktop/standalone-pet-window.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/test/desktop-pet-webgl.fixture.tsx',
+    ['test/features/conversation/ui/composer/desktop-pet-webgl.browser.test.ts'],
+  ],
+  ...[
+    'obsidian-secretary',
+    'midnight-diva',
+    'neon-agent',
+    'crimson-hostess',
+    'rain-detective',
+    'starship-medic',
+    'demon-manager',
+    'lazy-landlady',
+  ]
+    .flatMap((id) => [
+      `packages/topos-app/src/assets/pets/${id}.webp`,
+      `packages/topos-app/src/assets/pets/hd/${id}.webp`,
+    ])
+    .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
   [
     'packages/topos-app/src/shared/theme/native-chrome.css',
     [

@@ -17,6 +17,17 @@ const ACTION_IDS = [
 ];
 const BUILTIN_TEXTURE_FRAMES = [18, 24, 24, 12, 15, 24, 18, 18, 18];
 const MAX_TEXTURE_SIZE = 16_384;
+const BUILTIN_PET_COUNT = 20;
+const TILED_HD_PET_IDS = new Set([
+  'obsidian-secretary',
+  'midnight-diva',
+  'neon-agent',
+  'crimson-hostess',
+  'rain-detective',
+  'starship-medic',
+  'demon-manager',
+  'lazy-landlady',
+]);
 
 function fail(message) {
   throw new Error(message);
@@ -104,6 +115,66 @@ async function expectSize(file, width, height) {
   }
 }
 
+function validateTextureLayout(action, row, pixelRatio) {
+  const textureColumns = action.textureColumns ?? action.textureFrameCount;
+  if (
+    !Number.isInteger(textureColumns) ||
+    textureColumns < 1 ||
+    textureColumns > action.textureFrameCount
+  ) {
+    fail(`第 ${row} 行 textureColumns 无效。`);
+  }
+  const textureRows = Math.ceil(action.textureFrameCount / textureColumns);
+  if (
+    textureColumns * 192 * pixelRatio > MAX_TEXTURE_SIZE ||
+    textureRows * 208 * pixelRatio > MAX_TEXTURE_SIZE
+  ) {
+    fail(`第 ${row} 行纹理尺寸超过 ${MAX_TEXTURE_SIZE} 像素。`);
+  }
+}
+
+function validatePlayback(action, row) {
+  if (typeof action.fps !== 'number' || action.fps < 10 || action.fps > 30) {
+    fail(`第 ${row} 行必须使用数值型 10–30 FPS。`);
+  }
+  if (typeof action.interpolate !== 'boolean' || !Array.isArray(action.blockedBlendFrames)) {
+    fail(`第 ${row} 行混合配置无效。`);
+  }
+  if (
+    action.blockedBlendFrames.some(
+      (frame) => !Number.isInteger(frame) || frame < 0 || frame >= action.textureFrameCount - 1,
+    )
+  ) {
+    fail(`第 ${row} 行 blockedBlendFrames 无效。`);
+  }
+}
+
+function validateMotionAction(action, row, pixelRatio) {
+  if (action.id !== ACTION_IDS[row] || action.row !== row) {
+    fail(`第 ${row} 行动作定义无效。`);
+  }
+  if (action.strip !== `motion/row-${row}.webp`) {
+    fail(`第 ${row} 行条带路径无效。`);
+  }
+  for (const field of ['keyFrameCount', 'textureFrameCount', 'loopFrameCount', 'onceFrameCount']) {
+    if (!Number.isInteger(action[field]) || action[field] < 1) {
+      fail(`第 ${row} 行 ${field} 无效。`);
+    }
+  }
+  if (action.keyFrameCount > 8) {
+    fail(`第 ${row} 行 keyFrameCount 不能超过降级图集的 8 列。`);
+  }
+  if (
+    action.keyFrameCount > action.textureFrameCount ||
+    action.loopFrameCount > action.textureFrameCount ||
+    action.onceFrameCount > action.textureFrameCount
+  ) {
+    fail(`第 ${row} 行播放帧数超过纹理帧数。`);
+  }
+  validateTextureLayout(action, row, pixelRatio);
+  validatePlayback(action, row);
+}
+
 function validateMotion(motion) {
   if (motion?.schemaVersion !== 1 || motion?.renderer !== 'topos-webgl-v1') {
     fail('motion.json 必须使用 topos-webgl-v1。');
@@ -121,48 +192,7 @@ function validateMotion(motion) {
     fail('motion.json 必须包含 9 个标准动作。');
   }
   motion.actions.forEach((action, row) => {
-    if (action.id !== ACTION_IDS[row] || action.row !== row) {
-      fail(`第 ${row} 行动作定义无效。`);
-    }
-    if (action.strip !== `motion/row-${row}.webp`) {
-      fail(`第 ${row} 行条带路径无效。`);
-    }
-    for (const field of [
-      'keyFrameCount',
-      'textureFrameCount',
-      'loopFrameCount',
-      'onceFrameCount',
-    ]) {
-      if (!Number.isInteger(action[field]) || action[field] < 1) {
-        fail(`第 ${row} 行 ${field} 无效。`);
-      }
-    }
-    if (action.keyFrameCount > 8) {
-      fail(`第 ${row} 行 keyFrameCount 不能超过降级图集的 8 列。`);
-    }
-    if (
-      action.keyFrameCount > action.textureFrameCount ||
-      action.loopFrameCount > action.textureFrameCount ||
-      action.onceFrameCount > action.textureFrameCount
-    ) {
-      fail(`第 ${row} 行播放帧数超过纹理帧数。`);
-    }
-    if (action.textureFrameCount * 192 * motion.pixelRatio > MAX_TEXTURE_SIZE) {
-      fail(`第 ${row} 行纹理宽度超过 ${MAX_TEXTURE_SIZE} 像素。`);
-    }
-    if (typeof action.fps !== 'number' || action.fps < 10 || action.fps > 30) {
-      fail(`第 ${row} 行必须使用数值型 10–30 FPS。`);
-    }
-    if (typeof action.interpolate !== 'boolean' || !Array.isArray(action.blockedBlendFrames)) {
-      fail(`第 ${row} 行混合配置无效。`);
-    }
-    if (
-      action.blockedBlendFrames.some(
-        (frame) => !Number.isInteger(frame) || frame < 0 || frame >= action.textureFrameCount - 1,
-      )
-    ) {
-      fail(`第 ${row} 行 blockedBlendFrames 无效。`);
-    }
+    validateMotionAction(action, row, motion.pixelRatio);
   });
 }
 
@@ -195,10 +225,11 @@ async function validatePackage(directory) {
   const motion = readJson(path.join(directory, 'motion.json'));
   validateMotion(motion);
   for (const action of motion.actions) {
+    const textureColumns = action.textureColumns ?? action.textureFrameCount;
     await expectSize(
       path.join(directory, action.strip),
-      action.textureFrameCount * 192 * motion.pixelRatio,
-      208 * motion.pixelRatio,
+      textureColumns * 192 * motion.pixelRatio,
+      Math.ceil(action.textureFrameCount / textureColumns) * 208 * motion.pixelRatio,
     );
   }
   return { manifest, motion };
@@ -212,8 +243,8 @@ async function checkBuiltins(root) {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
-  if (ids.length !== 12) {
-    fail(`内置 Topos v2 宠物应为 12 只，实际为 ${ids.length} 只。`);
+  if (ids.length !== BUILTIN_PET_COUNT) {
+    fail(`内置 Topos v2 宠物应为 ${BUILTIN_PET_COUNT} 只，实际为 ${ids.length} 只。`);
   }
   const catalog = fs.readFileSync(
     path.join(root, 'packages/topos-app/src/features/preferences/model/desktop-pet-catalog.ts'),
@@ -244,11 +275,18 @@ async function checkBuiltins(root) {
     for (let row = 0; row < 9; row += 1) {
       const file = path.join(smoothRoot, id, `row-${row}.webp`);
       const size = webpSize(file);
-      const pixelRatio = size.height / 208;
-      if (!Number.isInteger(pixelRatio) || pixelRatio < 1 || pixelRatio > 4) {
+      const textureFrameCount = BUILTIN_TEXTURE_FRAMES[row];
+      const textureColumns = TILED_HD_PET_IDS.has(id) ? 12 : textureFrameCount;
+      const textureRows = Math.ceil(textureFrameCount / textureColumns);
+      const rowPixelRatio = size.height / (208 * textureRows);
+      if (!Number.isInteger(rowPixelRatio) || rowPixelRatio < 1 || rowPixelRatio > 4) {
         fail(`${file} 的 pixelRatio 无效。`);
       }
-      await expectSize(file, BUILTIN_TEXTURE_FRAMES[row] * 192 * pixelRatio, 208 * pixelRatio);
+      await expectSize(
+        file,
+        textureColumns * 192 * rowPixelRatio,
+        textureRows * 208 * rowPixelRatio,
+      );
     }
   }
   console.log(`已校验 ${ids.length} 只内置宠物、${ids.length * 9} 条 Topos 动作条带。`);

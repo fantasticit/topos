@@ -124,6 +124,21 @@ describe('桌面宠物包', () => {
         ),
       }),
     ).toContain('不能超过');
+    expect(
+      motionManifestProblem({
+        ...motion,
+        pixelRatio: 3,
+        actions: motion.actions.map((action) => ({ ...action, textureColumns: 12 })),
+      }),
+    ).toBeUndefined();
+    expect(
+      motionManifestProblem({
+        ...motion,
+        actions: motion.actions.map((action, index) =>
+          index === 1 ? { ...action, textureColumns: 25 } : action,
+        ),
+      }),
+    ).toContain('textureColumns');
   });
 
   it('安装 schemaVersion 2 包后保留动作条带，供 WebGL 自动使用', async () => {
@@ -150,6 +165,36 @@ describe('桌面宠物包', () => {
     expect(installed?.motion?.actions).toHaveLength(9);
     expect(installed?.motion?.actions[1]).toMatchObject({ fps: 15, textureFrameCount: 24 });
     expect(installed?.motion?.actions[1]?.strip).toMatch(/^data:image\/webp;base64,/);
+  });
+
+  it('安装按 12 列换行的高清动作纹理，并保留二维布局元数据', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-tiled-'));
+    roots.push(home);
+    const tiledMotion = {
+      ...motion,
+      pixelRatio: 3,
+      actions: motion.actions.map((action) => ({ ...action, textureColumns: 12 })),
+    };
+    const strips = Object.fromEntries(
+      tiledMotion.actions.map((action) => [
+        action.strip,
+        fs.readFileSync(
+          path.join(appPetAssets, 'smooth/obsidian-secretary', `row-${String(action.row)}.webp`),
+        ),
+      ]),
+    );
+
+    await installUserPet(home, {
+      manifest: { ...nativeManifest, id: 'tiled-secretary' },
+      spritesheet: fs.readFileSync(path.join(appPetAssets, 'obsidian-secretary.webp')),
+      motion: tiledMotion,
+      strips,
+    });
+
+    expect(readUserPets(home)[0]?.motion?.actions[1]).toMatchObject({
+      textureFrameCount: 24,
+      textureColumns: 12,
+    });
   });
 
   it('拒绝伪造 WebP，失败更新不会破坏旧安装', async () => {

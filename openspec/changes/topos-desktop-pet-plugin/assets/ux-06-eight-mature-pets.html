@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>S6 八只成年女性桌宠随包发布</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+      }
+      body {
+        padding: 40px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+      }
+      button {
+        font: inherit;
+      }
+      .artifact {
+        width: min(1120px, 100%);
+        margin: 0 auto;
+      }
+      .artifact-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 18px;
+      }
+      .artifact-head h1,
+      .artifact-head p,
+      .library-head h2,
+      .card-copy strong,
+      .card-copy small {
+        margin: 0;
+      }
+      .artifact-head h1 {
+        font-size: 22px;
+        font-weight: 640;
+        letter-spacing: -0.022em;
+      }
+      .artifact-head p,
+      .meta,
+      .card-copy small,
+      .note {
+        color: hsl(var(--foreground) / 0.58);
+      }
+      .artifact-head p {
+        margin-top: 6px;
+        font-size: 13px;
+      }
+      .meta {
+        flex: 0 0 auto;
+        font-size: 12px;
+      }
+      .window {
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+      }
+      .toolbar {
+        display: flex;
+        min-height: 58px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 0 22px;
+        background: hsl(var(--muted) / 0.42);
+      }
+      .toolbar strong {
+        font-size: 15px;
+      }
+      .toolbar span {
+        color: hsl(var(--foreground) / 0.58);
+        font-size: 12px;
+      }
+      .content {
+        padding: 24px;
+      }
+      .library-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 14px;
+      }
+      .library-head h2 {
+        font-size: 16px;
+      }
+      .primary {
+        min-height: 32px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: var(--radius-control);
+        background: hsl(var(--accent));
+        color: hsl(var(--accent-foreground));
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .pet-card {
+        position: relative;
+        display: grid;
+        min-height: 350px;
+        place-items: center;
+        align-content: center;
+        gap: 10px;
+        padding: 18px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+      }
+      .pet-card.selected {
+        border-color: hsl(var(--accent));
+        box-shadow: 0 0 0 1px hsl(var(--accent));
+      }
+      .pet-card:focus-visible,
+      .primary:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: var(--focus-offset);
+      }
+      .badge {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        color: hsl(var(--accent));
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .portrait {
+        width: 80px;
+        height: 240px;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+      }
+      .p1 {
+        background-image: url('./ux-06-obsidian-secretary-transparent.png');
+      }
+      .p2 {
+        background-image: url('./ux-06-midnight-diva-transparent.png');
+      }
+      .p3 {
+        background-image: url('./ux-06-neon-agent-transparent.png');
+      }
+      .p4 {
+        background-image: url('./ux-06-crimson-hostess-transparent.png');
+      }
+      .p5 {
+        background-image: url('./ux-06-rain-detective-transparent.png');
+      }
+      .p6 {
+        background-image: url('./ux-06-starship-medic-transparent.png');
+      }
+      .p7 {
+        background-image: url('./ux-06-demon-manager-transparent.png');
+      }
+      .p8 {
+        background-image: url('./ux-06-lazy-landlady-transparent.png');
+      }
+      .card-copy {
+        display: flex;
+        width: 100%;
+        min-width: 0;
+        align-items: center;
+        flex-direction: column;
+        gap: 4px;
+        text-align: center;
+      }
+      .card-copy strong {
+        font-size: 14px;
+      }
+      .card-copy small {
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .note {
+        margin: 18px 0 0;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      @media (max-width: 760px) {
+        body {
+          padding: 20px;
+        }
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="artifact">
+      <header class="artifact-head">
+        <div>
+          <h1>S6 · 八只成年女性桌宠随包发布</h1>
+          <p>UX 初稿 v1 · 2026-09-25 · 待实现</p>
+        </div>
+        <span class="meta">沿用现有桌面宠物库，不增加新入口或筛选</span>
+      </header>
+      <section class="window" aria-label="桌面宠物库初稿">
+        <header class="toolbar">
+          <strong>桌面宠物</strong>
+          <span>启动、独立运行与尺寸设置保持现状</span>
+        </header>
+        <div class="content">
+          <div class="library-head">
+            <h2>我的宠物</h2>
+            <button class="primary" type="button">AI 创造宠物</button>
+          </div>
+          <section class="grid" aria-label="新增八只内置桌宠">
+            <button class="pet-card selected" type="button">
+              <span class="badge">使用中</span><span class="portrait p1" aria-hidden="true"></span>
+              <span class="card-copy"><strong>黑曜石秘书</strong><small>冷静、严谨的成年行政秘书。</small></span>
+            </button>
+            <button class="pet-card" type="button">
+              <span class="portrait p2" aria-hidden="true"></span>
+              <span class="card-copy"><strong>午夜歌姬</strong><small>自信、慵懒的成年爵士歌者。</small></span>
+            </button>
+            <button class="pet-card" type="button">
+              <span class="portrait p3" aria-hidden="true"></span>
+              <span class="card-copy"><strong>霓虹特工</strong><small>理性、可靠的成年未来特工。</small></span>
+            </button>
+            <button class="pet-card" type="button">
+              <span class="portrait p4" aria-hidden="true"></span>
+              <span class="card-copy"><strong>红狐老板娘</strong><small>从容、机敏的成年东方掌柜。</small></span>
+            </button>
+            <button class="pet-card" type="button">
+              <span class="portrait p5" aria-hidden="true"></span>
+              <span class="card-copy"><strong>雨夜侦探</strong><small>沉着、敏锐的成年都市侦探。</small></span>
+            </button>
+            <button class="pet-card" type="button">
+              <span class="portrait p6" aria-hidden="true"></span>
+              <span class="card-copy"><strong>星舰医官</strong><small>知性、温和的成年星舰医官。</small></span>
+            </button>
+            <button class="pet-card" type="button">
+              <span class="portrait p7" aria-hidden="true"></span>
+              <span class="card-copy"><strong>契约主管</strong><small>强势、可靠的成年恶魔主管。</small></span>
+            </button>
+            <button class="pet-card" type="button">
+              <span class="portrait p8" aria-hidden="true"></span>
+              <span class="card-copy"><strong>慵懒房东</strong><small>亲切、随性的成年居家女性。</small></span>
+            </button>
+          </section>
+          <p class="note">
+            新角色作为内置 v2 动画宠物追加到现有列表末尾；选择、键盘焦点、预览、长列表滚动和减少动态效果均沿用既有行为。
+          </p>
+        </div>
+      </section>
+    </main>
+    <script>
+      const scheme = new URLSearchParams(window.location.search).get('scheme');
+      document.documentElement.dataset.scheme = scheme === 'light' ? 'light' : 'dark';
+    </script>
+  </body>
+</html>

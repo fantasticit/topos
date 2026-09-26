@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-26",
+  "scope": "S8 eight mature built-in desktop pets",
+  "pets": [
+    {
+      "id": "obsidian-secretary",
+      "atlas": "pass",
+      "hdAtlas": "pass",
+      "directionBlindReview": "pass",
+      "finalVisualReview": "pass"
+    },
+    {
+      "id": "midnight-diva",
+      "atlas": "pass",
+      "hdAtlas": "pass",
+      "directionBlindReview": "pass",
+      "finalVisualReview": "pass"
+    },
+    {
+      "id": "neon-agent",
+      "atlas": "pass",
+      "hdAtlas": "pass",
+      "directionBlindReview": "pass-with-ambiguous-horizontal-pair",
+      "finalVisualReview": "pass"
+    },
+    {
+      "id": "crimson-hostess",
+      "atlas": "pass",
+      "hdAtlas": "pass",
+      "directionBlindReview": "pass-with-horizontal-pair-warnings",
+      "finalVisualReview": "pass"
+    },
+    {
+      "id": "rain-detective",
+      "atlas": "pass",
+      "hdAtlas": "pass",
+      "directionBlindReview": "pass",
+      "finalVisualReview": "pass"
+    },
+    {
+      "id": "starship-medic",
+      "atlas": "pass",
+      "hdAtlas": "pass",
+      "directionBlindReview": "pass-with-horizontal-pair-warnings",
+      "finalVisualReview": "pass"
+    },
+    {
+      "id": "demon-manager",
+      "atlas": "pass",
+      "hdAtlas": "pass",
+      "directionBlindReview": "pass-with-horizontal-pair-warnings",
+      "finalVisualReview": "pass"
+    },
+    {
+      "id": "lazy-landlady",
+      "atlas": "pass",
+      "hdAtlas": "pass",
+      "directionBlindReview": "pass",
+      "finalVisualReview": "pass"
+    }
+  ],
+  "smoothRows": {
+    "validator": "RIFE v4.6 RGB/alpha reconstruction audit",
+    "rowsChecked": 72,
+    "rowsPassed": 72,
+    "cellSize": [576, 624],
+    "layout": "up to 12 columns, then a second row",
+    "maxTextureSize": [6912, 1248],
+    "transparentRgbResiduePixels": 0,
+    "emptyFrames": 0,
+    "allOriginalKeyframesPixelEqual": true,
+    "errors": []
+  },
+  "notes": [
+    "All eight standard atlases passed deterministic v2 1536x2288 validation.",
+    "All eight HD atlases passed deterministic 4608x6864 validation.",
+    "Direction warnings were reviewed as non-blocking pose ambiguity; all validators returned ok=true.",
+    "Large working renders and contact sheets remain outside the product repository; this file preserves the review outcome and reproducible acceptance counts."
+  ]
+}
