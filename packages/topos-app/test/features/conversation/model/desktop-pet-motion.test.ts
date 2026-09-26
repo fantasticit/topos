@@ -9,12 +9,12 @@ import type { DesktopPetVisualState } from '@/features/conversation/model/deskto
 const EXPECTED_V2_MOTIONS: Readonly<
   Record<DesktopPetVisualState, Pick<DesktopPetMotionPlan, 'spriteRow' | 'frameDuration' | 'loop'>>
 > = {
-  idle: { spriteRow: 0, frameDuration: 520, loop: true },
+  idle: { spriteRow: 0, frameDuration: 0, loop: false },
   working: { spriteRow: 7, frameDuration: 380, loop: true },
   attention: { spriteRow: 6, frameDuration: 460, loop: true },
   error: { spriteRow: 5, frameDuration: 400, loop: true },
-  sitting: { spriteRow: 0, frameDuration: 520, loop: true },
-  sleeping: { spriteRow: 0, frameDuration: 560, loop: true },
+  sitting: { spriteRow: 0, frameDuration: 0, loop: false },
+  sleeping: { spriteRow: 0, frameDuration: 0, loop: false },
   curious: { spriteRow: 8, frameDuration: 480, loop: true },
   'ear-rub': { spriteRow: 8, frameDuration: 380, loop: false },
   'head-pat': { spriteRow: 8, frameDuration: 380, loop: false },
@@ -30,6 +30,18 @@ describe('桌宠原生帧动作计划', () => {
   it('为每个状态选择宠物自身图集动作，并放慢瞬态动作', () => {
     for (const [visual, expected] of Object.entries(EXPECTED_V2_MOTIONS)) {
       expect(desktopPetMotionPlan(visual as DesktopPetVisualState, 8)).toMatchObject(expected);
+    }
+  });
+
+  it('空闲、坐下与睡眠停在待机首帧，不需要帧计时器', () => {
+    for (const visual of ['idle', 'sitting', 'sleeping'] as const) {
+      expect(desktopPetMotionPlan(visual, 8)).toEqual({
+        spriteRow: 0,
+        frameCount: 1,
+        frameDuration: 0,
+        duration: null,
+        loop: false,
+      });
     }
   });
 

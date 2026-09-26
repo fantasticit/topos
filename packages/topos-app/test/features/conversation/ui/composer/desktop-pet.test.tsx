@@ -326,17 +326,20 @@ describe('输入框上的小搭桌宠', () => {
     });
     const sprite = () => pet.querySelector('[data-pet-frame-index]') as HTMLElement;
 
-    expect(sprite().getAttribute('data-pet-frame-count')).toBe('6');
     expect(pet.getAttribute('title')).toBe('测试宠物 · 随时待命');
     expect(pet.getAttribute('aria-label')).toContain('测试宠物：随时待命');
     expect(sprite().style.backgroundSize).toBe('calc(800% + 8px) calc(1100% + 11px)');
-    expect(sprite().getAttribute('data-pet-frame-duration')).toBe('520');
     expect(sprite().getAttribute('data-pet-sprite-row')).toBe('0');
-    act(() => vi.advanceTimersByTime(520 * 5));
+
+    view.rerender(<DesktopPet phase="running" pet={INSTALLED_PET} />);
+    expect(sprite().getAttribute('data-pet-sprite-row')).toBe('7');
+    expect(sprite().getAttribute('data-pet-frame-count')).toBe('6');
+    expect(sprite().getAttribute('data-pet-frame-duration')).toBe('380');
+    act(() => vi.advanceTimersByTime(380 * 5));
     expect(sprite().getAttribute('data-pet-frame-index')).toBe('5');
     expect(sprite().style.backgroundPosition.split(' ')[0]).toBe(`${String((5 / 7) * 100)}%`);
 
-    act(() => vi.advanceTimersByTime(520));
+    act(() => vi.advanceTimersByTime(380));
     expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
 
     fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
@@ -357,6 +360,33 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
     expect(sprite().getAttribute('data-pet-sprite-row')).toBe('8');
     expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
+  });
+
+  it('没有任务也没有互动时停在待机首帧，任务结束后坐下、睡着也保持静止', () => {
+    vi.useFakeTimers();
+    const view = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
+    const pet = view.getByRole('button');
+    const frame = () =>
+      pet.querySelector('[data-pet-frame-index]')?.getAttribute('data-pet-frame-index');
+    const row = () =>
+      pet.querySelector('[data-pet-frame-index]')?.getAttribute('data-pet-sprite-row');
+
+    act(() => vi.advanceTimersByTime(10_000));
+    expect([row(), frame()]).toEqual(['0', '0']);
+
+    view.rerender(<DesktopPet phase="running" pet={INSTALLED_PET} />);
+    act(() => vi.advanceTimersByTime(380 * 2));
+    expect([row(), frame()]).toEqual(['7', '2']);
+
+    view.rerender(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
+    expect(pet.getAttribute('data-pet-task-state')).toBe('sitting');
+    expect([row(), frame()]).toEqual(['0', '0']);
+    act(() => vi.advanceTimersByTime(3_000));
+    expect([row(), frame()]).toEqual(['0', '0']);
+
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(pet.getAttribute('data-pet-task-state')).toBe('sleeping');
+    expect([row(), frame()]).toEqual(['0', '0']);
   });
 
   it('系统减少动态效果时固定在宠物自身动作的第一帧', () => {

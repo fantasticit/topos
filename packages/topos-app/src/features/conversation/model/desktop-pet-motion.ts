@@ -7,15 +7,19 @@ import {
 /** v2 图集固定为 8 列，各标准动作行只播放自己的有效帧。 */
 const V2_SPRITE_FRAME_COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8] as const;
 
+type StillState = 'idle' | 'sitting' | 'sleeping';
+
+/** 没有任务也没有互动时桌宠停在待机首帧：写实全身像的待机帧之间姿态差异在桌面上清晰可见。 */
+function isStillState(visual: DesktopPetVisualState): visual is StillState {
+  return visual === 'idle' || visual === 'sitting' || visual === 'sleeping';
+}
+
 const V2_STABLE_FRAME_DURATION: Readonly<
-  Record<Exclude<DesktopPetVisualState, DesktopPetInteractionState>, number>
+  Record<Exclude<DesktopPetVisualState, DesktopPetInteractionState | StillState>, number>
 > = {
-  idle: 520,
   working: 380,
   attention: 460,
   error: 400,
-  sitting: 520,
-  sleeping: 560,
   curious: 480,
 };
 
@@ -67,6 +71,9 @@ export function desktopPetMotionPlan(
   columns: number,
 ): DesktopPetMotionPlan {
   const spriteRow = spriteRowOf(visual);
+  if (isStillState(visual)) {
+    return { spriteRow, frameCount: 1, frameDuration: 0, duration: null, loop: false };
+  }
   const frameCount = Math.min(columns, V2_SPRITE_FRAME_COUNTS[spriteRow] ?? columns);
   const interaction = isDesktopPetInteractionState(visual);
   const frameDuration = interaction ? INTERACTION_FRAME_DURATION : V2_STABLE_FRAME_DURATION[visual];
