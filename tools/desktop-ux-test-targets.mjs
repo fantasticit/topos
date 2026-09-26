@@ -22,17 +22,30 @@ export const DESKTOP_UX_TEST_TARGETS = [
    * 桌宠组件用例既逐项驱动动画与缩放行为，也直接读取 CSS 守住独立窗口的光效安全区。
    * 两个文件必须共用这份精确范围，否则纯样式边界回归会被误判为只能跑界面整包。
    */
-  ...[
+  [
     'packages/topos-app/src/features/conversation/ui/composer/DesktopPet.tsx',
+    ['test/features/conversation/ui/composer/desktop-pet.test.tsx'],
+  ],
+  /* 主题光效是否真的可见、是否在本体之后、是否在播放，只有真实浏览器的计算样式说得清。 */
+  [
     'packages/topos-app/src/features/conversation/ui/composer/desktop-pet.module.css',
-  ].map((file) => [file, ['test/features/conversation/ui/composer/desktop-pet.test.tsx']]),
+    [
+      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+      'test/integration/pet-theme-aura.browser.test.ts',
+    ],
+  ],
   [
     'packages/topos-app/src/features/conversation/ui/composer/PetThemeAura.tsx',
     [
       'test/features/conversation/ui/composer/pet-theme-aura.test.tsx',
       'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+      'test/integration/pet-theme-aura.browser.test.ts',
     ],
   ],
+  ...[
+    'packages/topos-app/test/pet-theme-aura-preview.html',
+    'packages/topos-app/test/pet-theme-aura-preview.tsx',
+  ].map((file) => [file, ['test/integration/pet-theme-aura.browser.test.ts']]),
   [
     'packages/topos-app/src/features/conversation/ui/composer/StandaloneDesktopPet.tsx',
     ['test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx'],
