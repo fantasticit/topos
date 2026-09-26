@@ -167,6 +167,10 @@
   font-size: var(--fs-xs);
 }
 
+.independentSwitch {
+  justify-self: end;
+}
+
 .sliderWrap {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 48px;
@@ -260,6 +264,10 @@
   .sizeControl {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+
+  .independentSwitch {
+    justify-self: start;
   }
 
   .preview {
