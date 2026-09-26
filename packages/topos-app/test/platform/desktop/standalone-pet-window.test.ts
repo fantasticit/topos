@@ -156,6 +156,7 @@ describe('独立桌宠窗口桥', () => {
     origin: 'builtin',
     spritesheet: '/assets/azure-muse.webp',
     smoothRows,
+    smoothTextureColumns: 12,
     spriteVersionNumber: 2,
     columns: 8,
     rows: 11,
@@ -178,6 +179,20 @@ describe('独立桌宠窗口桥', () => {
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
       pet: smoothPet(smoothRows),
+    });
+
+    expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
+  });
+
+  it.each([
+    ['非整数', 1.5],
+    ['零', 0],
+    ['字符串', '12'],
+  ])('补帧纹理列数%s时整只宠物作废', (_label, smoothTextureColumns) => {
+    const serialized = JSON.stringify({
+      ...SNAPSHOT,
+      selectedPetId: 'azure-muse',
+      pet: { ...smoothPet(SMOOTH_ROWS), smoothTextureColumns },
     });
 
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();

@@ -119,8 +119,8 @@ describe('独立桌宠窗口', () => {
   });
 });
 
-describe('独立桌宠窗口的图集清晰度与主题光效', () => {
-  it('从快照启用的内置宠物加载高清图集与主题光效', () => {
+describe('独立桌宠窗口的 WebGL 图源与主题光效', () => {
+  it('从快照启用的内置宠物在无补帧条带时使用高清图集与主题光效', () => {
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     const view = render(
       <StandaloneDesktopPet
@@ -155,9 +155,13 @@ describe('独立桌宠窗口的图集清晰度与主题光效', () => {
         onWindowResize={async () => true}
       />,
     );
-    const sprite = view.container.querySelector('[data-pet-frame-index]') as HTMLElement;
+    const canvas = view.container.querySelector('[data-pet-renderer="webgl"]') as HTMLElement;
+    const fallback = view.container.querySelector(
+      '[data-pet-renderer="dom-fallback"]',
+    ) as HTMLElement;
 
-    expect(sprite.style.backgroundImage).toContain('/assets/pets/hd/azure-muse.webp');
+    expect(canvas.dataset.petSource).toContain('/assets/pets/hd/azure-muse.webp');
+    expect(fallback.style.backgroundImage).toContain('/assets/pets/hd/azure-muse.webp');
     const halo = view.container.querySelector('[data-pet-aura-layer="halo"]') as HTMLElement;
     expect(halo.style.backgroundImage).toContain('/assets/pets/aura/azure-muse-halo.webp');
   });
