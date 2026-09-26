@@ -107,12 +107,9 @@ import astralWeaverRow6 from '@/assets/pets/smooth/astral-weaver/row-6.webp';
 import astralWeaverRow7 from '@/assets/pets/smooth/astral-weaver/row-7.webp';
 import astralWeaverRow8 from '@/assets/pets/smooth/astral-weaver/row-8.webp';
 
-/**
- * 内置桌宠的补帧条带（S6）：每只宠物 row 0–8 各一条横向 WebP，帧数为该行有效帧数的
- * {@link SMOOTH_FRAME_FACTOR} 倍，首尾帧之间也补帧。由 RIFE 插帧确定性生成，单格与该宠物启用时
- * 所用图集同密度（成熟系六只为高清 576×624，其余为 192×208）。
- */
-export const SMOOTH_FRAME_FACTOR = 3;
+import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js';
+
+const TEXTURE_FRAME_FACTOR = 3;
 
 export const BUILT_IN_SMOOTH_ROWS: Readonly<Record<string, readonly string[]>> = {
   'mai-senpai': [
@@ -263,3 +260,55 @@ export const BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES: Readonly<
   'nocturne-catgirl': [[], [2, 14, 17, 23], [2, 5, 8, 14, 20], [], [8, 11], [], [], [2, 11], []],
   'urban-witch': [[], [], [2, 8, 23], [], [], [], [], [], []],
 };
+
+const ACTION_IDS = [
+  'idle',
+  'run-right',
+  'run-left',
+  'wave',
+  'jump',
+  'failed',
+  'waiting',
+  'working',
+  'review',
+] as const;
+const KEY_FRAME_COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6] as const;
+const CONTENT_FPS = [10, 15, 15, 12, 15, 10, 10, 12, 12] as const;
+
+/** Topos 内置宠物发布产物：每个动作自带纹理帧数、内容 FPS 与安全混合边。 */
+export const BUILT_IN_PET_MOTIONS: Readonly<Record<string, DesktopPetMotionProfile>> =
+  Object.fromEntries(
+    Object.entries(BUILT_IN_SMOOTH_ROWS).map(([id, rows]) => [
+      id,
+      {
+        renderer: 'topos-webgl-v1',
+        cellWidth: 192,
+        cellHeight: 208,
+        pixelRatio:
+          id === 'azure-muse' ||
+          id === 'crimson-reverie' ||
+          id === 'rose-maid' ||
+          id === 'neon-rose' ||
+          id === 'blush-lady' ||
+          id === 'astral-weaver'
+            ? 3
+            : 1,
+        actions: rows.map((strip, row) => {
+          const keyFrameCount = KEY_FRAME_COUNTS[row] ?? 1;
+          const textureFrameCount = keyFrameCount * TEXTURE_FRAME_FACTOR;
+          return {
+            id: ACTION_IDS[row] ?? 'idle',
+            row,
+            strip,
+            keyFrameCount,
+            textureFrameCount,
+            loopFrameCount: textureFrameCount,
+            onceFrameCount: (keyFrameCount - 1) * TEXTURE_FRAME_FACTOR + 1,
+            fps: CONTENT_FPS[row] ?? 12,
+            interpolate: true,
+            blockedBlendFrames: BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES[id]?.[row] ?? [],
+          };
+        }),
+      } satisfies DesktopPetMotionProfile,
+    ]),
+  );

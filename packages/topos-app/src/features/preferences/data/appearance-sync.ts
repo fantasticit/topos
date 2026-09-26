@@ -13,6 +13,7 @@ import {
 } from '../../../shared/theme/skin.js';
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
 import type { InstalledDesktopPet } from '@/features/preferences/model/desktop-pet-catalog.js';
+import { desktopPetMotionProfileOf } from '@/shared/lib/desktop-pet-motion.js';
 import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 
 let composerShortcutHydrationRequestId = 0;
@@ -187,6 +188,7 @@ function asPets(value: unknown): InstalledDesktopPet[] {
     ) {
       return [];
     }
+    const motion = desktopPetMotionProfileOf(row.motion);
     return [
       {
         id: row.id,
@@ -199,6 +201,7 @@ function asPets(value: unknown): InstalledDesktopPet[] {
         rows: 11 as const,
         cellWidth: 192 as const,
         cellHeight: 208 as const,
+        ...(motion === undefined ? {} : { motion }),
       },
     ];
   });

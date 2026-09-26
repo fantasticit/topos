@@ -1,0 +1,117 @@
+export interface DesktopPetMotionAction {
+  readonly id: string;
+  readonly row: number;
+  readonly strip: string;
+  readonly keyFrameCount: number;
+  readonly textureFrameCount: number;
+  readonly loopFrameCount: number;
+  readonly onceFrameCount: number;
+  readonly fps: number;
+  readonly interpolate: boolean;
+  readonly blockedBlendFrames: readonly number[];
+}
+
+export interface DesktopPetMotionProfile {
+  readonly renderer: 'topos-webgl-v1';
+  readonly cellWidth: number;
+  readonly cellHeight: number;
+  readonly pixelRatio: number;
+  readonly actions: readonly DesktopPetMotionAction[];
+}
+
+const ACTION_IDS = [
+  'idle',
+  'run-right',
+  'run-left',
+  'wave',
+  'jump',
+  'failed',
+  'waiting',
+  'working',
+  'review',
+] as const;
+
+function positiveInteger(value: unknown): value is number {
+  return Number.isInteger(value) && Number(value) > 0;
+}
+
+function validBlockedBlendFrames(value: unknown, textureFrameCount: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (frame) =>
+        Number.isInteger(frame) &&
+        Number(frame) >= 0 &&
+        Number(frame) < Number(textureFrameCount) - 1,
+    )
+  );
+}
+
+function actionOf(value: unknown, row: number): DesktopPetMotionAction | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const action = value as Record<string, unknown>;
+  const blocked = action.blockedBlendFrames;
+  if (
+    action.id !== ACTION_IDS[row] ||
+    action.row !== row ||
+    typeof action.strip !== 'string' ||
+    action.strip.length === 0 ||
+    !positiveInteger(action.keyFrameCount) ||
+    !positiveInteger(action.textureFrameCount) ||
+    !positiveInteger(action.loopFrameCount) ||
+    !positiveInteger(action.onceFrameCount) ||
+    Number(action.keyFrameCount) > Number(action.textureFrameCount) ||
+    Number(action.loopFrameCount) > Number(action.textureFrameCount) ||
+    Number(action.onceFrameCount) > Number(action.textureFrameCount) ||
+    typeof action.fps !== 'number' ||
+    action.fps < 10 ||
+    action.fps > 30 ||
+    typeof action.interpolate !== 'boolean' ||
+    !validBlockedBlendFrames(blocked, action.textureFrameCount)
+  ) {
+    return undefined;
+  }
+  return {
+    id: ACTION_IDS[row] ?? 'idle',
+    row,
+    strip: action.strip,
+    keyFrameCount: action.keyFrameCount,
+    textureFrameCount: action.textureFrameCount,
+    loopFrameCount: action.loopFrameCount,
+    onceFrameCount: action.onceFrameCount,
+    fps: action.fps,
+    interpolate: action.interpolate,
+    blockedBlendFrames: blocked,
+  };
+}
+
+export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfile | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  if (
+    row.renderer !== 'topos-webgl-v1' ||
+    row.cellWidth !== 192 ||
+    row.cellHeight !== 208 ||
+    !positiveInteger(row.pixelRatio) ||
+    Number(row.pixelRatio) > 4 ||
+    !Array.isArray(row.actions) ||
+    row.actions.length !== ACTION_IDS.length
+  ) {
+    return undefined;
+  }
+  const actions = row.actions.map(actionOf);
+  if (actions.some((action) => action === undefined)) {
+    return undefined;
+  }
+  return {
+    renderer: 'topos-webgl-v1',
+    cellWidth: 192,
+    cellHeight: 208,
+    pixelRatio: row.pixelRatio,
+    actions: actions as DesktopPetMotionAction[],
+  };
+}

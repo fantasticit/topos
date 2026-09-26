@@ -7,6 +7,19 @@ import {
   petWebglSource,
 } from '@/features/conversation/ui/composer/pet-webgl-renderer.js';
 
+const action = {
+  id: 'working',
+  row: 7,
+  strip: '/row-7.webp',
+  keyFrameCount: 6,
+  textureFrameCount: 18,
+  loopFrameCount: 18,
+  onceFrameCount: 16,
+  fps: 12,
+  interpolate: true,
+  blockedBlendFrames: [2, 8],
+} as const;
+
 describe('桌宠 WebGL 时间轴', () => {
   it('循环动作在两个 RIFE 帧之间返回连续补间进度，并让末帧衔接首帧', () => {
     expect(petAnimationBlendSample(63.5, 127, 18, true)).toEqual({
@@ -100,12 +113,9 @@ describe('桌宠 WebGL 资源选择', () => {
         columns: 8,
         rows: 11,
         row: 7,
-        frameCount: 6,
-        frameDuration: 380,
-        smoothRow: '/row-7.webp',
-        smoothFactor: 3,
-        smoothFrameInterpolation: true,
-        smoothBlockedBlendFrames: [2, 8],
+        frameCount: 18,
+        frameDuration: 83,
+        action,
       }).primary,
     ).toMatchObject({ interpolate: true, blockedBlendFrames: [2, 8] });
   });
@@ -117,10 +127,9 @@ describe('桌宠 WebGL 资源选择', () => {
         columns: 8,
         rows: 11,
         row: 7,
-        frameCount: 6,
-        frameDuration: 380,
-        smoothRow: '/row-7.webp',
-        smoothFactor: 3,
+        frameCount: 18,
+        frameDuration: 83,
+        action: { ...action, interpolate: false, blockedBlendFrames: [] },
       }),
     ).toEqual({
       primary: {
@@ -129,7 +138,7 @@ describe('桌宠 WebGL 资源选择', () => {
         rows: 1,
         row: 0,
         frameCount: 18,
-        frameDuration: 127,
+        frameDuration: 83,
       },
       fallback: {
         url: '/atlas.webp',
@@ -137,7 +146,7 @@ describe('桌宠 WebGL 资源选择', () => {
         rows: 11,
         row: 7,
         frameCount: 6,
-        frameDuration: 380,
+        frameDuration: 249,
       },
     });
   });
@@ -151,7 +160,6 @@ describe('桌宠 WebGL 资源选择', () => {
         row: 3,
         frameCount: 4,
         frameDuration: 380,
-        smoothFactor: 3,
       }),
     ).toEqual({
       primary: {
@@ -174,9 +182,7 @@ describe('桌宠 WebGL 资源选择', () => {
         row: 0,
         frameCount: 1,
         frameDuration: 0,
-        smoothRow: '/row-0.webp',
-        smoothKeyFrameCount: 6,
-        smoothFactor: 3,
+        action: { ...action, id: 'idle', row: 0, strip: '/row-0.webp' },
       }).primary,
     ).toMatchObject({ columns: 18, frameCount: 1, frameDuration: 0 });
   });
@@ -188,13 +194,20 @@ describe('桌宠 WebGL 资源选择', () => {
         columns: 8,
         rows: 11,
         row: 3,
-        frameCount: 4,
-        frameDuration: 380,
+        frameCount: 10,
+        frameDuration: 83,
         loop: false,
-        smoothRow: '/row-3.webp',
-        smoothKeyFrameCount: 4,
-        smoothFactor: 3,
+        action: {
+          ...action,
+          id: 'wave',
+          row: 3,
+          strip: '/row-3.webp',
+          keyFrameCount: 4,
+          textureFrameCount: 12,
+          loopFrameCount: 12,
+          onceFrameCount: 10,
+        },
       }).primary,
-    ).toMatchObject({ columns: 12, frameCount: 10, frameDuration: 127 });
+    ).toMatchObject({ columns: 12, frameCount: 10, frameDuration: 83 });
   });
 });

@@ -1,4 +1,8 @@
 import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
+import {
+  desktopPetMotionProfileOf,
+  type DesktopPetMotionProfile,
+} from '@/shared/lib/desktop-pet-motion.js';
 
 type Invoke = (command: string, args?: unknown) => Promise<unknown>;
 type Unlisten = () => void;
@@ -21,9 +25,7 @@ export interface StandalonePetAsset {
   readonly hdSpritesheet?: string | undefined;
   /** 主题光效随快照一起带过去，独立窗口与输入框旁显示同一套光效。 */
   readonly aura?: { readonly halo: string; readonly particles: string } | undefined;
-  readonly smoothRows?: readonly string[] | undefined;
-  readonly smoothFrameInterpolation?: true | undefined;
-  readonly smoothBlockedBlendFrames?: readonly (readonly number[])[] | undefined;
+  readonly motion?: DesktopPetMotionProfile | undefined;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
@@ -231,30 +233,8 @@ function isAura(value: unknown): boolean {
   return typeof aura.halo === 'string' && typeof aura.particles === 'string';
 }
 
-function isSmoothRows(value: unknown): boolean {
-  return Array.isArray(value) && value.every((url) => typeof url === 'string');
-}
-
-function isSmoothFrameInterpolation(value: unknown): boolean {
-  return value === undefined || value === true;
-}
-
-function isSmoothBlockedBlendFrames(value: unknown): boolean {
-  return (
-    value === undefined ||
-    (Array.isArray(value) &&
-      value.every(
-        (row) => Array.isArray(row) && row.every((frame) => Number.isInteger(frame) && frame >= 0),
-      ))
-  );
-}
-
 function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
-  return (
-    (row.smoothRows === undefined || isSmoothRows(row.smoothRows)) &&
-    isSmoothFrameInterpolation(row.smoothFrameInterpolation) &&
-    isSmoothBlockedBlendFrames(row.smoothBlockedBlendFrames)
-  );
+  return row.motion === undefined || desktopPetMotionProfileOf(row.motion) !== undefined;
 }
 
 function isInstalledPet(value: unknown): value is StandalonePetAsset {

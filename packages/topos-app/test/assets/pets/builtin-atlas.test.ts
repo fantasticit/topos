@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { desktopPetRowFrameCount } from '@/features/conversation/model/desktop-pet-motion.js';
 import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/desktop-pet-catalog.js';
 
 /** 生产资产目录；与 `@/assets/pets` 指向同一处。 */
@@ -96,11 +95,11 @@ describe('内置 v2 桌宠图集', () => {
     ]);
   });
 
-  it('为全部十二只内置宠物登记 GPU 连续补间', () => {
+  it('为全部十二只内置宠物登记 Topos WebGL 动作清单', () => {
     expect(
-      BUILT_IN_ANIMATED_PETS.filter(
-        (pet) => 'smoothFrameInterpolation' in pet && pet.smoothFrameInterpolation === true,
-      ).map((pet) => pet.id),
+      BUILT_IN_ANIMATED_PETS.filter((pet) => pet.motion?.renderer === 'topos-webgl-v1').map(
+        (pet) => pet.id,
+      ),
     ).toEqual([
       'mai-senpai',
       'obsidian-bunny',
@@ -119,7 +118,10 @@ describe('内置 v2 桌宠图集', () => {
 
   it('为被重影门槛拒绝的条带边登记硬切帧，高清六只无需硬切', () => {
     const blocked = Object.fromEntries(
-      BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet.smoothBlockedBlendFrames ?? []]),
+      BUILT_IN_ANIMATED_PETS.map((pet) => [
+        pet.id,
+        pet.motion?.actions.map((action) => action.blockedBlendFrames) ?? [],
+      ]),
     );
     expect(blocked['crimson-fox-agent']?.[4]).toEqual([2, 5, 8, 11]);
     expect(blocked['nocturne-catgirl']?.[2]).toEqual([2, 5, 8, 14, 20]);
@@ -149,18 +151,21 @@ describe('内置 v2 桌宠图集', () => {
   });
 
   it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet] as const))(
-    '%s 为会播放的 row 0–8 各带一条 3 倍帧补帧条带，单格与所用图集同密度',
+    '%s 为 row 0–8 各带一条 Topos 动作条带，单格与所用图集同密度',
     (id, pet) => {
-      const rows = 'smoothRows' in pet ? pet.smoothRows : undefined;
-      expect(rows).toHaveLength(9);
+      const actions = pet.motion?.actions;
+      expect(actions).toHaveLength(9);
       const density = 'hdSpritesheet' in pet ? 3 : 1;
-      rows?.forEach((url, row) => {
-        expect(url).toMatch(new RegExp(`/pets/smooth/${id}/row-${String(row)}\\.webp(\\?|$)`, 'u'));
+      actions?.forEach((action, row) => {
+        expect(action.strip).toMatch(
+          new RegExp(`/pets/smooth/${id}/row-${String(row)}\\.webp(\\?|$)`, 'u'),
+        );
+        expect(action.fps).toBe([10, 15, 15, 12, 15, 10, 10, 12, 12][row]);
         const size = webpSize(
           readFileSync(path.join(PETS_DIR, 'smooth', id, `row-${String(row)}.webp`)),
         );
         expect(size).toEqual({
-          width: desktopPetRowFrameCount(row) * 3 * 192 * density,
+          width: action.textureFrameCount * 192 * density,
           height: 208 * density,
         });
       });

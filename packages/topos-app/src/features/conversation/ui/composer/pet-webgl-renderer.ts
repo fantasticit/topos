@@ -1,4 +1,5 @@
 import { createPetWebglProgram } from '@/features/conversation/ui/composer/pet-webgl-shaders.js';
+import type { DesktopPetMotionAction } from '@/shared/lib/desktop-pet-motion.js';
 
 export interface PetTextureSource {
   readonly url: string;
@@ -93,11 +94,7 @@ export function petWebglSource(input: {
   readonly frameCount: number;
   readonly frameDuration: number;
   readonly loop?: boolean;
-  readonly smoothRow?: string | undefined;
-  readonly smoothKeyFrameCount?: number;
-  readonly smoothFactor: number;
-  readonly smoothFrameInterpolation?: boolean;
-  readonly smoothBlockedBlendFrames?: readonly number[] | undefined;
+  readonly action?: DesktopPetMotionAction | undefined;
 }): PetWebglSources {
   const atlas = {
     url: input.spritesheet,
@@ -107,32 +104,31 @@ export function petWebglSource(input: {
     frameCount: input.frameCount,
     frameDuration: input.frameDuration,
   };
-  if (input.smoothRow === undefined) {
+  if (input.action === undefined) {
     return { primary: atlas };
   }
-  let smoothPlaybackFrameCount = input.frameCount * input.smoothFactor;
-  if (input.frameDuration <= 0) {
-    smoothPlaybackFrameCount = input.frameCount;
-  } else if (input.loop === false) {
-    smoothPlaybackFrameCount = (input.frameCount - 1) * input.smoothFactor + 1;
-  }
-  const smoothTextureFrameCount =
-    (input.smoothKeyFrameCount ?? input.frameCount) * input.smoothFactor;
+  const action = input.action;
   return {
     primary: {
-      url: input.smoothRow,
-      columns: smoothTextureFrameCount,
+      url: action.strip,
+      columns: action.textureFrameCount,
       rows: 1,
       row: 0,
-      frameCount: smoothPlaybackFrameCount,
-      frameDuration: Math.round(input.frameDuration / input.smoothFactor),
-      ...(input.smoothFrameInterpolation === true ? { interpolate: true as const } : {}),
-      ...(input.smoothBlockedBlendFrames === undefined ||
-      input.smoothBlockedBlendFrames.length === 0
+      frameCount: input.frameCount,
+      frameDuration: input.frameDuration,
+      ...(action.interpolate ? { interpolate: true as const } : {}),
+      ...(action.blockedBlendFrames.length === 0
         ? {}
-        : { blockedBlendFrames: input.smoothBlockedBlendFrames }),
+        : { blockedBlendFrames: action.blockedBlendFrames }),
     },
-    fallback: atlas,
+    fallback: {
+      ...atlas,
+      frameCount: input.frameDuration <= 0 ? 1 : action.keyFrameCount,
+      frameDuration:
+        input.frameDuration <= 0
+          ? 0
+          : Math.round(input.frameDuration * (action.textureFrameCount / action.keyFrameCount)),
+    },
   };
 }
 

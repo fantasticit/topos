@@ -3,6 +3,7 @@ import {
   type DesktopPetInteractionState,
   type DesktopPetVisualState,
 } from '@/features/conversation/model/desktop-pet-state.js';
+import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js';
 
 /** v2 图集固定为 8 列，各标准动作行只播放自己的有效帧。 */
 const V2_SPRITE_FRAME_COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8] as const;
@@ -24,6 +25,16 @@ const V2_STABLE_FRAME_DURATION: Readonly<
 };
 
 const INTERACTION_FRAME_DURATION = 380;
+
+function legacyFrameDuration(visual: DesktopPetVisualState): number {
+  if (isDesktopPetInteractionState(visual)) {
+    return INTERACTION_FRAME_DURATION;
+  }
+  if (isStillState(visual)) {
+    return 0;
+  }
+  return V2_STABLE_FRAME_DURATION[visual];
+}
 
 export interface DesktopPetMotionPlan {
   readonly spriteRow: number;
@@ -73,23 +84,26 @@ export function desktopPetRowFrameCount(row: number): number {
 }
 
 /**
- * `smoothFactor` 为该行补帧条带的帧数倍数（S6）：循环行播放全部 n×f 帧，互动行播到最后一个
- * 原帧为止（(n−1)×f+1 帧）；单帧时长取原值的 1/f，相邻原帧之间的时间不变。
+ * Topos 原生动作清单存在时，播放帧数和内容 FPS 均由包声明；旧包继续使用 8×11 图集节奏。
  */
 export function desktopPetMotionPlan(
   visual: DesktopPetVisualState,
   columns: number,
-  smoothFactor = 1,
+  motion?: DesktopPetMotionProfile,
 ): DesktopPetMotionPlan {
   const spriteRow = desktopPetSpriteRow(visual);
-  if (isStillState(visual)) {
+  const action = motion?.actions[spriteRow];
+  if (isStillState(visual) && (visual !== 'idle' || action === undefined)) {
     return { spriteRow, frameCount: 1, frameDuration: 0, duration: null, loop: false };
   }
   const keyFrames = Math.min(columns, V2_SPRITE_FRAME_COUNTS[spriteRow] ?? columns);
   const interaction = isDesktopPetInteractionState(visual);
-  const frameCount = interaction ? (keyFrames - 1) * smoothFactor + 1 : keyFrames * smoothFactor;
-  const baseDuration = interaction ? INTERACTION_FRAME_DURATION : V2_STABLE_FRAME_DURATION[visual];
-  const frameDuration = Math.round(baseDuration / smoothFactor);
+  let frameCount = keyFrames;
+  if (action !== undefined) {
+    frameCount = interaction ? action.onceFrameCount : action.loopFrameCount;
+  }
+  const baseDuration = legacyFrameDuration(visual);
+  const frameDuration = action === undefined ? baseDuration : Math.round(1_000 / action.fps);
   return {
     spriteRow,
     frameCount,

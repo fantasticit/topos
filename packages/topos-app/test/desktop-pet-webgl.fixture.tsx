@@ -70,7 +70,7 @@ if (builtInPet === undefined) {
   throw new Error('桌宠 WebGL 验收素材缺失');
 }
 const pet = params.has('user')
-  ? { ...builtInPet, id: 'browser-user-pet', origin: 'user' as const, smoothRows: undefined }
+  ? { ...builtInPet, id: 'browser-user-pet', origin: 'user' as const, motion: undefined }
   : builtInPet;
 
 createRoot(document.getElementById('root') as HTMLElement).render(

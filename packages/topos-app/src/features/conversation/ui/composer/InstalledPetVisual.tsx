@@ -1,15 +1,9 @@
 import { petSpriteStyle } from '@/features/conversation/ui/composer/pet-sprite-style.js';
 import { PetWebglSprite } from '@/features/conversation/ui/composer/PetWebglSprite.js';
 import { petWebglSource } from '@/features/conversation/ui/composer/pet-webgl-renderer.js';
-import {
-  desktopPetRowFrameCount,
-  type DesktopPetMotionPlan,
-} from '@/features/conversation/model/desktop-pet-motion.js';
+import { type DesktopPetMotionPlan } from '@/features/conversation/model/desktop-pet-motion.js';
 import type { DesktopPetVisualState } from '@/features/conversation/model/desktop-pet-state.js';
-import {
-  SMOOTH_FRAME_FACTOR,
-  type AnimatedDesktopPet,
-} from '@/features/preferences/model/index.js';
+import { type AnimatedDesktopPet } from '@/features/preferences/model/index.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
 
 export function InstalledPetVisual(props: {
@@ -32,11 +26,7 @@ export function InstalledPetVisual(props: {
       frameCount: plan.frameCount,
       frameDuration: plan.frameDuration,
       loop: plan.loop,
-      smoothRow: props.reducedMotion ? undefined : pet.smoothRows?.[plan.spriteRow],
-      smoothKeyFrameCount: desktopPetRowFrameCount(plan.spriteRow),
-      smoothFactor: SMOOTH_FRAME_FACTOR,
-      smoothFrameInterpolation: pet.smoothFrameInterpolation === true,
-      smoothBlockedBlendFrames: pet.smoothBlockedBlendFrames?.[plan.spriteRow],
+      action: props.reducedMotion ? undefined : pet.motion?.actions[plan.spriteRow],
     });
     return (
       <PetWebglSprite

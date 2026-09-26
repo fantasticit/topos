@@ -219,7 +219,9 @@ export function DesktopPet(props: {
       : DEFAULT_DESKTOP_PET.assets.idle;
   const showV1Sequence =
     state.visual === 'working' || state.visual === 'belly-bounce' || state.visual === 'dash';
-  const motionPlan = installed ? desktopPetMotionPlan(state.visual, pet.columns) : null;
+  const motionPlan = installed
+    ? desktopPetMotionPlan(state.visual, pet.columns, props.preview ? undefined : pet.motion)
+    : null;
   const spriteRow = motionPlan?.spriteRow ?? 0;
   const spriteFrameCount = motionPlan?.frameCount ?? WORKING_FRAMES.length;
   const frameDuration = motionPlan?.frameDuration ?? (showV1Sequence ? V1_FRAME_DURATION : 0);
