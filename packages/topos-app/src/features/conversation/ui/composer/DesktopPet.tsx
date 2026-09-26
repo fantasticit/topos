@@ -240,31 +240,45 @@ export function DesktopPet(props: {
     ) {
       return undefined;
     }
-    const timer = window.setInterval(
-      () =>
-        setWorkingFrameIndex((index) =>
-          frameLoop ? (index + 1) % spriteFrameCount : Math.min(index + 1, spriteFrameCount - 1),
-        ),
-      frameDuration,
-    );
+    let currentFrame = 0;
+    const timer = window.setInterval(() => {
+      if (!frameLoop && currentFrame >= spriteFrameCount - 1) {
+        window.clearInterval(timer);
+        finishInteraction();
+        return;
+      }
+      currentFrame = frameLoop
+        ? (currentFrame + 1) % spriteFrameCount
+        : Math.min(currentFrame + 1, spriteFrameCount - 1);
+      setWorkingFrameIndex(currentFrame);
+    }, frameDuration);
     return () => window.clearInterval(timer);
   }, [
+    finishInteraction,
     frameDuration,
     frameLoop,
     frameSequenceActive,
     installed,
+    interactionSequence,
+    pet.id,
     reducedMotion,
     spriteFrameCount,
     workingFramesReady,
   ]);
 
   useEffect(() => {
-    if (interactionDuration === null) {
+    if (interactionDuration === null || (frameSequenceActive && !reducedMotion)) {
       return undefined;
     }
     const timer = window.setTimeout(finishInteraction, interactionDuration);
     return () => window.clearTimeout(timer);
-  }, [finishInteraction, interactionDuration, interactionSequence]);
+  }, [
+    finishInteraction,
+    frameSequenceActive,
+    interactionDuration,
+    interactionSequence,
+    reducedMotion,
+  ]);
 
   return (
     <Button
