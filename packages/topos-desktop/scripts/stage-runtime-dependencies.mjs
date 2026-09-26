@@ -14,8 +14,16 @@ async function dependenciesOf(packageRoot, workspace = false) {
   const manifestPath = path.join(packageRoot, 'package.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const dependencies = manifest.dependencies ?? {};
+  const optionalDependencies = manifest.optionalDependencies ?? {};
   if (typeof dependencies !== 'object' || dependencies === null || Array.isArray(dependencies)) {
     throw new TypeError(`${manifestPath} 的 dependencies 不是对象。`);
+  }
+  if (
+    typeof optionalDependencies !== 'object' ||
+    optionalDependencies === null ||
+    Array.isArray(optionalDependencies)
+  ) {
+    throw new TypeError(`${manifestPath} 的 optionalDependencies 不是对象。`);
   }
   const selected = workspace ? manifest.topos?.runtimeDependencies : undefined;
   if (selected !== undefined) {
@@ -25,9 +33,14 @@ async function dependenciesOf(packageRoot, workspace = false) {
     ) {
       throw new TypeError(`${manifestPath} 的 topos.runtimeDependencies 必须只包含已声明的依赖。`);
     }
-    return [...new Set(selected)].sort().map((name) => [name, dependencies[name]]);
+    return [...new Set(selected)].sort().map((name) => [name, dependencies[name], false]);
   }
-  return Object.entries(dependencies).sort(([left], [right]) => left.localeCompare(right));
+  return [
+    ...Object.entries(dependencies).map(([name, range]) => [name, range, false]),
+    ...Object.entries(optionalDependencies)
+      .filter(([name]) => !Object.hasOwn(dependencies, name))
+      .map(([name, range]) => [name, range, true]),
+  ].sort(([left], [right]) => left.localeCompare(right));
 }
 
 async function packageRootOf(name, from) {
@@ -71,8 +84,26 @@ async function packageRootOf(name, from) {
   return path.join(entry.slice(0, at), ...name.split('/'));
 }
 
+function platformFieldAllows(field, value) {
+  if (!Array.isArray(field) || field.length === 0) {
+    return true;
+  }
+  if (field.includes(`!${value}`)) {
+    return false;
+  }
+  const allowed = field.filter((one) => typeof one === 'string' && !one.startsWith('!'));
+  return allowed.length === 0 || allowed.includes(value);
+}
+
+async function supportsTarget(packageRoot, target) {
+  const manifest = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8'));
+  return (
+    platformFieldAllows(manifest.os, target.os) && platformFieldAllows(manifest.cpu, target.cpu)
+  );
+}
+
 /** 先建立真实依赖图，再安排落点，避免按引用路径指数展开。 */
-async function dependencyGraph(roots) {
+async function dependencyGraph(roots, target) {
   const graph = new Map();
   const canonical = new Map();
   for (const root of roots) {
@@ -88,8 +119,19 @@ async function dependencyGraph(roots) {
     }
     const dependencies = [];
     graph.set(source, dependencies);
-    for (const [name] of await dependenciesOf(source)) {
-      const child = await packageRootOf(name, path.join(source, 'package.json'));
+    for (const [name, , optional] of await dependenciesOf(source)) {
+      let child;
+      try {
+        child = await packageRootOf(name, path.join(source, 'package.json'));
+      } catch (error) {
+        if (optional) {
+          continue;
+        }
+        throw error;
+      }
+      if (optional && !(await supportsTarget(child, target))) {
+        continue;
+      }
       dependencies.push({ name, source: child });
       if (!canonical.has(name)) {
         canonical.set(name, child);
@@ -118,7 +160,7 @@ function visiblePackage(layout, consumer, name) {
 
 /** 顶层共享同一来源；版本或解析环境冲突时，只在真实消费者下保留局部副本。 */
 async function stageGraph(options, roots) {
-  const { graph, canonical } = await dependencyGraph(roots);
+  const { graph, canonical } = await dependencyGraph(roots, options.target);
   const layout = new Map();
   const pending = [];
   const place = (source, into) => {
@@ -152,6 +194,7 @@ async function stageGraph(options, roots) {
 }
 
 export async function stageExternalRuntimeDependencies(options) {
+  options.target ??= { os: process.platform, cpu: process.arch };
   const roots = [];
   for (const workspacePackage of options.packages) {
     const source = path.join(options.repoRoot, 'packages', workspacePackage.dir);

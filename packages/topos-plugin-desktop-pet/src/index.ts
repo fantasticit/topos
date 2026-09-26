@@ -5,14 +5,18 @@ export {
   PET_ATLAS_WIDTH,
   PET_CELL_HEIGHT,
   PET_CELL_WIDTH,
+  PET_MAX_TEXTURE_SIZE,
   PET_SPRITE_VERSION,
   installUserPet,
+  motionManifestProblem,
   petManifestProblem,
   petsRoot,
   readUserPet,
   readUserPets,
   type PetPackageInput,
   type StoredDesktopPet,
+  type StoredPetMotion,
+  type StoredPetMotionAction,
 } from './store.js';
 
 export const DESKTOP_PET_PLUGIN_ID = '@topos/plugin-desktop-pet';

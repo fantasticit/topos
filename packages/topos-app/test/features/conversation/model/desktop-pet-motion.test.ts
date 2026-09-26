@@ -7,6 +7,32 @@ import {
   type DesktopPetMotionPlan,
 } from '@/features/conversation/model/desktop-pet-motion.js';
 import type { DesktopPetVisualState } from '@/features/conversation/model/desktop-pet-state.js';
+import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js';
+
+const CONTENT_FPS = [10, 15, 15, 12, 15, 10, 10, 12, 12] as const;
+
+const motion: DesktopPetMotionProfile = {
+  schemaVersion: 1,
+  renderer: 'topos-webgl-v1',
+  cellWidth: 192,
+  cellHeight: 208,
+  pixelRatio: 1,
+  actions: Array.from({ length: 9 }, (_, row) => ({
+    id:
+      ['idle', 'run-right', 'run-left', 'wave', 'jump', 'failed', 'waiting', 'working', 'review'][
+        row
+      ] ?? 'idle',
+    row,
+    strip: `/row-${String(row)}.webp`,
+    keyFrameCount: desktopPetRowFrameCount(row),
+    textureFrameCount: desktopPetRowFrameCount(row) * 3,
+    loopFrameCount: desktopPetRowFrameCount(row) * 3,
+    onceFrameCount: (desktopPetRowFrameCount(row) - 1) * 3 + 1,
+    fps: CONTENT_FPS[row] ?? 12,
+    interpolate: true,
+    blockedBlendFrames: [],
+  })),
+};
 
 const EXPECTED_V2_MOTIONS: Readonly<
   Record<DesktopPetVisualState, Pick<DesktopPetMotionPlan, 'spriteRow' | 'frameDuration' | 'loop'>>
@@ -64,32 +90,41 @@ describe('桌宠原生帧动作计划', () => {
     });
   });
 
-  it('补帧条带就绪时，循环行播放全部 3n 帧、单帧时长取三分之一', () => {
-    expect(desktopPetMotionPlan('working', 8, 3)).toEqual({
+  it('Topos 动作清单直接决定循环动作的内容帧率', () => {
+    expect(desktopPetMotionPlan('working', 8, motion)).toEqual({
       spriteRow: 7,
       frameCount: 18,
-      frameDuration: 127,
+      frameDuration: 83,
       duration: null,
       loop: true,
     });
-    expect(desktopPetMotionPlan('curious', 8, 3)).toMatchObject({
+    expect(desktopPetMotionPlan('curious', 8, motion)).toMatchObject({
       frameCount: 18,
-      frameDuration: 160,
+      frameDuration: 83,
     });
   });
 
-  it('补帧后的互动动作播到最后一个原帧为止，共 3n−2 帧', () => {
-    expect(desktopPetMotionPlan('hand-five', 8, 3)).toEqual({
+  it('Topos 动作清单为一次性动作声明独立播放帧数', () => {
+    expect(desktopPetMotionPlan('hand-five', 8, motion)).toEqual({
       spriteRow: 3,
       frameCount: 10,
-      frameDuration: 127,
-      duration: 1_270,
+      frameDuration: 83,
+      duration: 830,
       loop: false,
     });
   });
 
-  it('补帧不改变静止状态', () => {
-    expect(desktopPetMotionPlan('idle', 8, 3)).toEqual(desktopPetMotionPlan('idle', 8));
+  it('Topos 原生待机按动作清单持续播放，坐下与睡眠仍保持静止', () => {
+    expect(desktopPetMotionPlan('idle', 8, motion)).toEqual({
+      spriteRow: 0,
+      frameCount: 18,
+      frameDuration: 100,
+      duration: null,
+      loop: true,
+    });
+    for (const visual of ['sitting', 'sleeping'] as const) {
+      expect(desktopPetMotionPlan(visual, 8, motion)).toEqual(desktopPetMotionPlan(visual, 8));
+    }
   });
 
   it('动作行与每行有效帧数可单独取得，供按行加载补帧条带', () => {

@@ -1,4 +1,19 @@
 import { createPetWebglProgram } from '@/features/conversation/ui/composer/pet-webgl-shaders.js';
+import {
+  petAnimationBlendSample,
+  petAnimationSample,
+  petTextureFitsLimit,
+  petTextureRegion,
+  type PetAnimationBlendSample,
+} from '@/features/conversation/ui/composer/pet-webgl-sampling.js';
+import type { DesktopPetMotionAction } from '@/shared/lib/desktop-pet-motion.js';
+
+export {
+  petAnimationBlendSample,
+  petAnimationSample,
+  petTextureFitsLimit,
+  petTextureRegion,
+} from '@/features/conversation/ui/composer/pet-webgl-sampling.js';
 
 export interface PetTextureSource {
   readonly url: string;
@@ -11,92 +26,13 @@ export interface PetTextureSource {
   readonly interpolate?: true;
   /** 这些帧到下一帧的边被重影门槛拒绝，必须保持硬切。 */
   readonly blockedBlendFrames?: readonly number[];
+  /** 帧按行优先铺入二维纹理，帧号超过列数时继续读取下一行。 */
   readonly linearFrames?: boolean | undefined;
 }
 
 export interface PetWebglSources {
   readonly primary: PetTextureSource;
   readonly fallback?: PetTextureSource;
-}
-
-export function petAnimationSample(
-  elapsed: number,
-  frameDuration: number,
-  frameCount: number,
-  loop: boolean,
-): { readonly frame: number; readonly complete: boolean } {
-  if (frameDuration <= 0 || frameCount <= 1) {
-    return { frame: 0, complete: false };
-  }
-  const elapsedFrame = Math.floor(Math.max(0, elapsed) / frameDuration);
-  if (loop) {
-    return { frame: elapsedFrame % frameCount, complete: false };
-  }
-  return { frame: Math.min(elapsedFrame, frameCount - 1), complete: elapsedFrame >= frameCount };
-}
-
-export interface PetAnimationBlendSample {
-  readonly frame: number;
-  readonly nextFrame: number;
-  readonly progress: number;
-  readonly complete: boolean;
-}
-
-/** 按绝对时间取得相邻两帧与补间进度；循环末帧会自然衔接首帧。 */
-export function petAnimationBlendSample(
-  elapsed: number,
-  frameDuration: number,
-  frameCount: number,
-  loop: boolean,
-  blockedBlendFrames: readonly number[] = [],
-): PetAnimationBlendSample {
-  const sample = petAnimationSample(elapsed, frameDuration, frameCount, loop);
-  if (frameDuration <= 0 || frameCount <= 1 || sample.complete) {
-    return { ...sample, nextFrame: sample.frame, progress: 0 };
-  }
-  if (blockedBlendFrames.includes(sample.frame)) {
-    return { ...sample, nextFrame: sample.frame, progress: 0 };
-  }
-  const progress = (Math.max(0, elapsed) % frameDuration) / frameDuration;
-  if (loop) {
-    return {
-      ...sample,
-      nextFrame: (sample.frame + 1) % frameCount,
-      progress,
-    };
-  }
-  return {
-    ...sample,
-    nextFrame: Math.min(sample.frame + 1, frameCount - 1),
-    progress: sample.frame === frameCount - 1 ? 0 : progress,
-  };
-}
-
-export function petTextureRegion(source: {
-  readonly columns: number;
-  readonly rows: number;
-  readonly row: number;
-  readonly frame: number;
-  readonly linearFrames?: boolean | undefined;
-}) {
-  const column = source.linearFrames === true ? source.frame % source.columns : source.frame;
-  const row =
-    source.linearFrames === true
-      ? source.row + Math.floor(source.frame / source.columns)
-      : source.row;
-  return {
-    offsetX: column / source.columns,
-    offsetY: row / source.rows,
-    scaleX: 1 / source.columns,
-    scaleY: 1 / source.rows,
-  };
-}
-
-export function petTextureFitsLimit(
-  size: { readonly width: number; readonly height: number },
-  maxTextureSize: number,
-): boolean {
-  return size.width <= maxTextureSize && size.height <= maxTextureSize;
 }
 
 export function petWebglSource(input: {
@@ -107,12 +43,7 @@ export function petWebglSource(input: {
   readonly frameCount: number;
   readonly frameDuration: number;
   readonly loop?: boolean;
-  readonly smoothRow?: string | undefined;
-  readonly smoothKeyFrameCount?: number;
-  readonly smoothTextureColumns?: number | undefined;
-  readonly smoothFactor: number;
-  readonly smoothFrameInterpolation?: boolean;
-  readonly smoothBlockedBlendFrames?: readonly number[] | undefined;
+  readonly action?: DesktopPetMotionAction | undefined;
 }): PetWebglSources {
   const atlas = {
     url: input.spritesheet,
@@ -122,38 +53,48 @@ export function petWebglSource(input: {
     frameCount: input.frameCount,
     frameDuration: input.frameDuration,
   };
-  if (input.smoothRow === undefined) {
+  if (input.action === undefined) {
     return { primary: atlas };
   }
-  let smoothPlaybackFrameCount = input.frameCount * input.smoothFactor;
-  if (input.frameDuration <= 0) {
-    smoothPlaybackFrameCount = input.frameCount;
-  } else if (input.loop === false) {
-    smoothPlaybackFrameCount = (input.frameCount - 1) * input.smoothFactor + 1;
-  }
-  const smoothTextureFrameCount =
-    (input.smoothKeyFrameCount ?? input.frameCount) * input.smoothFactor;
-  const smoothColumns = Math.min(
-    input.smoothTextureColumns ?? smoothTextureFrameCount,
-    smoothTextureFrameCount,
-  );
-  const smoothRows = Math.ceil(smoothTextureFrameCount / smoothColumns);
+  const action = input.action;
+  const textureColumns = action.textureColumns ?? action.textureFrameCount;
+  const textureRows = Math.ceil(action.textureFrameCount / textureColumns);
+  const fallbackFrameRatio = action.textureFrameCount / action.keyFrameCount;
+  const fallbackBlockedBlendFrames = [
+    ...new Set(
+      action.blockedBlendFrames.map((frame) =>
+        Math.min(action.keyFrameCount - 1, Math.floor(frame / fallbackFrameRatio)),
+      ),
+    ),
+  ];
   return {
     primary: {
-      url: input.smoothRow,
-      columns: smoothColumns,
-      rows: smoothRows,
+      url: action.strip,
+      columns: textureColumns,
+      rows: textureRows,
       row: 0,
-      frameCount: smoothPlaybackFrameCount,
-      frameDuration: Math.round(input.frameDuration / input.smoothFactor),
-      ...(input.smoothFrameInterpolation === true ? { interpolate: true as const } : {}),
-      ...(input.smoothBlockedBlendFrames === undefined ||
-      input.smoothBlockedBlendFrames.length === 0
+      frameCount: input.frameCount,
+      frameDuration: input.frameDuration,
+      ...(textureRows > 1 ? { linearFrames: true } : {}),
+      ...(action.interpolate ? { interpolate: true as const } : {}),
+      ...(action.blockedBlendFrames.length === 0
         ? {}
-        : { blockedBlendFrames: input.smoothBlockedBlendFrames }),
-      ...(smoothRows > 1 ? { linearFrames: true } : {}),
+        : { blockedBlendFrames: action.blockedBlendFrames }),
     },
-    fallback: atlas,
+    fallback: {
+      ...atlas,
+      frameCount: input.frameDuration <= 0 ? 1 : action.keyFrameCount,
+      frameDuration:
+        input.frameDuration <= 0 ? 0 : Math.round(input.frameDuration * fallbackFrameRatio),
+      ...(input.frameDuration > 0 && action.interpolate
+        ? {
+            interpolate: true as const,
+            ...(fallbackBlockedBlendFrames.length === 0
+              ? {}
+              : { blockedBlendFrames: fallbackBlockedBlendFrames }),
+          }
+        : {}),
+    },
   };
 }
 
@@ -231,6 +172,14 @@ export class PetWebglRenderer {
         return;
       }
       options.onUnavailable(primaryError);
+      if (sources.fallback === undefined) {
+        return;
+      }
+      void this.load(sources.fallback, version).catch((fallbackError: unknown) => {
+        if (version === this.loadVersion) {
+          options.onUnavailable(fallbackError);
+        }
+      });
     });
   }
 
@@ -317,7 +266,7 @@ export class PetWebglRenderer {
     if (version !== this.loadVersion || this.gl === null) {
       return;
     }
-    const maxTextureSize = this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number;
+    const maxTextureSize = Number(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE));
     if (
       !petTextureFitsLimit(
         { width: image.naturalWidth, height: image.naturalHeight },
@@ -325,7 +274,7 @@ export class PetWebglRenderer {
       )
     ) {
       throw new Error(
-        `WebGL texture ${String(image.naturalWidth)}×${String(image.naturalHeight)} exceeds ${String(maxTextureSize)}`,
+        `Pet texture ${String(image.naturalWidth)}×${String(image.naturalHeight)} exceeds WebGL MAX_TEXTURE_SIZE ${String(maxTextureSize)}`,
       );
     }
     const texture = this.gl.createTexture();
@@ -348,7 +297,7 @@ export class PetWebglRenderer {
       );
       const uploadError = this.gl.getError();
       if (uploadError !== this.gl.NO_ERROR) {
-        throw new Error(`WebGL texture upload failed (${String(uploadError)})`);
+        throw new Error(`WebGL pet texture upload failed with error ${String(uploadError)}`);
       }
     } catch (error) {
       this.gl.deleteTexture(texture);

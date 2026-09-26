@@ -115,6 +115,7 @@ export const DESKTOP_UX_TEST_TARGETS = [
     .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
   ...[
     'packages/topos-app/src/features/conversation/ui/composer/pet-sprite-style.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-sampling.ts',
     'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-renderer.ts',
     'packages/topos-app/src/features/conversation/ui/composer/PetWebglSprite.tsx',
     'packages/topos-app/src/features/conversation/ui/composer/InstalledPetVisual.tsx',
@@ -125,6 +126,14 @@ export const DESKTOP_UX_TEST_TARGETS = [
       'test/features/conversation/ui/composer/desktop-pet-webgl.browser.test.ts',
     ],
   ]),
+  [
+    'packages/topos-app/src/shared/lib/desktop-pet-motion.ts',
+    [
+      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+      'test/features/conversation/ui/composer/pet-webgl-renderer.test.ts',
+      'test/platform/desktop/standalone-pet-window.test.ts',
+    ],
+  ],
   [
     'packages/topos-app/test/desktop-pet-webgl.fixture.tsx',
     ['test/features/conversation/ui/composer/desktop-pet-webgl.browser.test.ts'],

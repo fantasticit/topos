@@ -1,4 +1,8 @@
 import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
+import {
+  desktopPetMotionProfileOf,
+  type DesktopPetMotionProfile,
+} from '@/shared/lib/desktop-pet-motion.js';
 
 type Invoke = (command: string, args?: unknown) => Promise<unknown>;
 type Unlisten = () => void;
@@ -12,6 +16,7 @@ type Listen = (event: string, handler: (event: NativeEvent) => void) => Promise<
 export type StandalonePetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
 
 export interface StandalonePetAsset {
+  readonly schemaVersion?: 1 | 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -21,10 +26,7 @@ export interface StandalonePetAsset {
   readonly hdSpritesheet?: string | undefined;
   /** 主题光效随快照一起带过去，独立窗口与输入框旁显示同一套光效。 */
   readonly aura?: { readonly halo: string; readonly particles: string } | undefined;
-  readonly smoothRows?: readonly string[] | undefined;
-  readonly smoothFrameInterpolation?: true | undefined;
-  readonly smoothBlockedBlendFrames?: readonly (readonly number[])[] | undefined;
-  readonly smoothTextureColumns?: number | undefined;
+  readonly motion?: DesktopPetMotionProfile | undefined;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
@@ -107,7 +109,10 @@ export function writeStandalonePetSnapshot(
   storage: SnapshotStorage,
   snapshot: StandalonePetSnapshot,
 ): void {
-  storage.setItem(STANDALONE_PET_STORAGE_KEY, JSON.stringify(snapshot));
+  // 用户宠物的动作条带是 data URL，整包可达数十 MB，不能写进 WebView 的 localStorage。
+  // 独立窗口启动时先恢复轻量状态，完整资源随后由 BroadcastChannel 实时送达。
+  const persistent = snapshot.pet?.origin === 'user' ? { ...snapshot, pet: undefined } : snapshot;
+  storage.setItem(STANDALONE_PET_STORAGE_KEY, JSON.stringify(persistent));
 }
 
 export async function setStandalonePetVisible(
@@ -232,37 +237,12 @@ function isAura(value: unknown): boolean {
   return typeof aura.halo === 'string' && typeof aura.particles === 'string';
 }
 
-function isSmoothFrameInterpolation(value: unknown): boolean {
-  return value === undefined || value === true;
-}
-
-function isSmoothBlockedBlendFrames(value: unknown): boolean {
-  return (
-    value === undefined ||
-    (Array.isArray(value) &&
-      value.every(
-        (row) => Array.isArray(row) && row.every((frame) => Number.isInteger(frame) && frame >= 0),
-      ))
-  );
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0;
-}
-
-function isOptionalStringArray(value: unknown): boolean {
-  return (
-    value === undefined || (Array.isArray(value) && value.every((item) => typeof item === 'string'))
-  );
-}
-
 function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
-  return (
-    isOptionalStringArray(row.smoothRows) &&
-    isSmoothFrameInterpolation(row.smoothFrameInterpolation) &&
-    isSmoothBlockedBlendFrames(row.smoothBlockedBlendFrames) &&
-    (row.smoothTextureColumns === undefined || isPositiveInteger(row.smoothTextureColumns))
-  );
+  return row.motion === undefined || desktopPetMotionProfileOf(row.motion) !== undefined;
+}
+
+function hasSupportedPetSchemaVersion(row: Record<string, unknown>): boolean {
+  return row.schemaVersion === undefined || row.schemaVersion === 1 || row.schemaVersion === 2;
 }
 
 function isInstalledPet(value: unknown): value is StandalonePetAsset {
@@ -272,6 +252,7 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
   const row = value as Record<string, unknown>;
   return (
     typeof row.id === 'string' &&
+    hasSupportedPetSchemaVersion(row) &&
     typeof row.name === 'string' &&
     typeof row.description === 'string' &&
     (row.origin === 'builtin' || row.origin === 'user') &&

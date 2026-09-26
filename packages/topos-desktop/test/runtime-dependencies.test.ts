@@ -1,9 +1,13 @@
 import { mkdtemp, mkdir, writeFile, rm, readFile, cp, rename } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
 import { stageExternalRuntimeDependencies } from '../scripts/stage-runtime-dependencies.mjs';
+
+const execFileAsync = promisify(execFile);
 
 it.each([
   ['import-only', { type: 'module', exports: { '.': { import: './index.js' } } }],
@@ -83,6 +87,85 @@ it('共享依赖只复制一次，两个消费者都能在隔离产物中运行'
     const require_ = createRequire(path.join(output, 'entry.cjs'));
     expect([require_('first'), require_('second')]).toEqual([42, 42]);
     expect(copied.filter((name) => name === 'shared')).toHaveLength(1);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('把 sharp 的平台可选原生链铺进隔离 sidecar，并能真实解码 WebP', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-sharp-sidecar-'));
+  try {
+    const repoRoot = path.resolve(import.meta.dirname, '../../..');
+    const output = path.join(root, 'output');
+    await stageExternalRuntimeDependencies({
+      repoRoot,
+      packages: [{ dir: 'topos-plugin-desktop-pet', name: '@topos/plugin-desktop-pet' }],
+      copy: async (source: string, target: string) => {
+        await cp(source, path.join(output, target), {
+          recursive: true,
+          filter: (entry) => entry === source || path.basename(entry) !== 'node_modules',
+        });
+      },
+    });
+    const fixture = path.join(repoRoot, 'packages/topos-app/src/assets/pets/mai-senpai.webp');
+    const script = `
+      const { createRequire } = require('node:module');
+      const requireFromOutput = createRequire(process.cwd() + '/entry.cjs');
+      const sharp = requireFromOutput('sharp');
+      sharp(${JSON.stringify(fixture)}).raw().toBuffer({ resolveWithObject: true })
+        .then(({ info }) => {
+          if (info.width !== 1536 || info.height !== 2288) process.exit(2);
+        })
+        .catch((error) => { console.error(error); process.exit(1); });
+    `;
+    await execFileAsync(process.execPath, ['-e', script], { cwd: output });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('递归可选原生依赖只铺目标平台，避免把其他架构装进 sidecar', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-target-dependency-'));
+  try {
+    const host = path.join(root, 'packages', 'topos-host');
+    const parent = path.join(host, 'node_modules', 'parent');
+    await mkdir(parent, { recursive: true });
+    await writeFile(
+      path.join(host, 'package.json'),
+      JSON.stringify({ dependencies: { parent: '1' } }),
+    );
+    await writeFile(
+      path.join(parent, 'package.json'),
+      JSON.stringify({
+        name: 'parent',
+        main: 'index.js',
+        optionalDependencies: { nativeArm: '1', nativeX64: '1', nativeWindows: '1' },
+      }),
+    );
+    await writeFile(path.join(parent, 'index.js'), 'module.exports = 1;');
+    for (const [name, os, cpu] of [
+      ['nativeArm', 'darwin', 'arm64'],
+      ['nativeX64', 'darwin', 'x64'],
+      ['nativeWindows', 'win32', 'arm64'],
+    ]) {
+      const dependency = path.join(parent, 'node_modules', name);
+      await mkdir(dependency, { recursive: true });
+      await writeFile(
+        path.join(dependency, 'package.json'),
+        JSON.stringify({ name, main: 'index.js', os: [os], cpu: [cpu] }),
+      );
+      await writeFile(path.join(dependency, 'index.js'), 'module.exports = 1;');
+    }
+    const copied: string[] = [];
+    await stageExternalRuntimeDependencies({
+      repoRoot: root,
+      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      target: { os: 'darwin', cpu: 'arm64' },
+      copy: async (_source: string, target: string) => copied.push(target),
+    });
+    expect(copied).toContain(path.join('node_modules', 'nativeArm'));
+    expect(copied).not.toContain(path.join('node_modules', 'nativeX64'));
+    expect(copied).not.toContain(path.join('node_modules', 'nativeWindows'));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -8,6 +8,19 @@ import {
   petWebglSource,
 } from '@/features/conversation/ui/composer/pet-webgl-renderer.js';
 
+const action = {
+  id: 'working',
+  row: 7,
+  strip: '/row-7.webp',
+  keyFrameCount: 6,
+  textureFrameCount: 18,
+  loopFrameCount: 18,
+  onceFrameCount: 16,
+  fps: 12,
+  interpolate: true,
+  blockedBlendFrames: [2, 8],
+} as const;
+
 describe('桌宠 WebGL 时间轴', () => {
   it('循环动作在两个 RIFE 帧之间返回连续补间进度，并让末帧衔接首帧', () => {
     expect(petAnimationBlendSample(63.5, 127, 18, true)).toEqual({
@@ -113,12 +126,9 @@ describe('桌宠 WebGL 资源选择', () => {
         columns: 8,
         rows: 11,
         row: 7,
-        frameCount: 6,
-        frameDuration: 380,
-        smoothRow: '/row-7.webp',
-        smoothFactor: 3,
-        smoothFrameInterpolation: true,
-        smoothBlockedBlendFrames: [2, 8],
+        frameCount: 18,
+        frameDuration: 83,
+        action,
       }).primary,
     ).toMatchObject({ interpolate: true, blockedBlendFrames: [2, 8] });
   });
@@ -130,10 +140,9 @@ describe('桌宠 WebGL 资源选择', () => {
         columns: 8,
         rows: 11,
         row: 7,
-        frameCount: 6,
-        frameDuration: 380,
-        smoothRow: '/row-7.webp',
-        smoothFactor: 3,
+        frameCount: 18,
+        frameDuration: 83,
+        action: { ...action, interpolate: false, blockedBlendFrames: [] },
       }),
     ).toEqual({
       primary: {
@@ -142,7 +151,7 @@ describe('桌宠 WebGL 资源选择', () => {
         rows: 1,
         row: 0,
         frameCount: 18,
-        frameDuration: 127,
+        frameDuration: 83,
       },
       fallback: {
         url: '/atlas.webp',
@@ -150,8 +159,31 @@ describe('桌宠 WebGL 资源选择', () => {
         rows: 11,
         row: 7,
         frameCount: 6,
-        frameDuration: 380,
+        frameDuration: 249,
       },
+    });
+  });
+
+  it('高清条带超出 GPU 上限时，标准图集降级仍连续补间并映射安全边界', () => {
+    expect(
+      petWebglSource({
+        spritesheet: '/atlas.webp',
+        columns: 8,
+        rows: 11,
+        row: 7,
+        frameCount: 18,
+        frameDuration: 83,
+        action,
+      }).fallback,
+    ).toEqual({
+      url: '/atlas.webp',
+      columns: 8,
+      rows: 11,
+      row: 7,
+      frameCount: 6,
+      frameDuration: 249,
+      interpolate: true,
+      blockedBlendFrames: [0, 2],
     });
   });
 
@@ -164,7 +196,6 @@ describe('桌宠 WebGL 资源选择', () => {
         row: 3,
         frameCount: 4,
         frameDuration: 380,
-        smoothFactor: 3,
       }),
     ).toEqual({
       primary: {
@@ -187,9 +218,7 @@ describe('桌宠 WebGL 资源选择', () => {
         row: 0,
         frameCount: 1,
         frameDuration: 0,
-        smoothRow: '/row-0.webp',
-        smoothKeyFrameCount: 6,
-        smoothFactor: 3,
+        action: { ...action, id: 'idle', row: 0, strip: '/row-0.webp' },
       }).primary,
     ).toMatchObject({ columns: 18, frameCount: 1, frameDuration: 0 });
   });
@@ -201,14 +230,21 @@ describe('桌宠 WebGL 资源选择', () => {
         columns: 8,
         rows: 11,
         row: 3,
-        frameCount: 4,
-        frameDuration: 380,
+        frameCount: 10,
+        frameDuration: 83,
         loop: false,
-        smoothRow: '/row-3.webp',
-        smoothKeyFrameCount: 4,
-        smoothFactor: 3,
+        action: {
+          ...action,
+          id: 'wave',
+          row: 3,
+          strip: '/row-3.webp',
+          keyFrameCount: 4,
+          textureFrameCount: 12,
+          loopFrameCount: 12,
+          onceFrameCount: 10,
+        },
       }).primary,
-    ).toMatchObject({ columns: 12, frameCount: 10, frameDuration: 127 });
+    ).toMatchObject({ columns: 12, frameCount: 10, frameDuration: 83 });
   });
 
   it('新高清纹理最多 12 列，24 帧分两行避免超过 8192px 上限', () => {
@@ -218,13 +254,26 @@ describe('桌宠 WebGL 资源选择', () => {
         columns: 8,
         rows: 11,
         row: 1,
-        frameCount: 8,
-        frameDuration: 380,
-        smoothRow: '/row-1.webp',
-        smoothKeyFrameCount: 8,
-        smoothTextureColumns: 12,
-        smoothFactor: 3,
+        frameCount: 24,
+        frameDuration: 67,
+        action: {
+          ...action,
+          id: 'run-right',
+          row: 1,
+          strip: '/row-1.webp',
+          keyFrameCount: 8,
+          textureFrameCount: 24,
+          textureColumns: 12,
+          loopFrameCount: 24,
+          onceFrameCount: 22,
+        },
       }).primary,
-    ).toMatchObject({ columns: 12, rows: 2, linearFrames: true, frameCount: 24 });
+    ).toMatchObject({
+      columns: 12,
+      rows: 2,
+      linearFrames: true,
+      frameCount: 24,
+      interpolate: true,
+    });
   });
 });

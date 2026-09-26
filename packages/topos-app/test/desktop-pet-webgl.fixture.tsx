@@ -63,19 +63,18 @@ window.__probePetInterpolatedRgba = async () => {
 };
 
 const params = new URLSearchParams(window.location.search);
-let petId = 'crimson-fox-agent';
-if (params.has('hd')) {
-  petId = 'azure-muse';
+function fixturePetId(): string {
+  if (params.has('tiled')) {
+    return 'obsidian-secretary';
+  }
+  return params.has('hd') ? 'azure-muse' : 'crimson-fox-agent';
 }
-if (params.has('tiled')) {
-  petId = 'obsidian-secretary';
-}
-const builtInPet = BUILT_IN_ANIMATED_PETS.find((candidate) => candidate.id === petId);
+const builtInPet = BUILT_IN_ANIMATED_PETS.find((candidate) => candidate.id === fixturePetId());
 if (builtInPet === undefined) {
   throw new Error('桌宠 WebGL 验收素材缺失');
 }
 const pet = params.has('user')
-  ? { ...builtInPet, id: 'browser-user-pet', origin: 'user' as const, smoothRows: undefined }
+  ? { ...builtInPet, id: 'browser-user-pet', origin: 'user' as const, motion: undefined }
   : builtInPet;
 
 createRoot(document.getElementById('root') as HTMLElement).render(

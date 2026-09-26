@@ -35,7 +35,7 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
         imageRequests.push(request.url());
       }
     });
-    await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html`);
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?tiled=1`);
     const canvas = page.locator('[data-pet-renderer="webgl"]');
     await expect
       .poll(() => canvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
@@ -91,7 +91,7 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
         return original.apply(this, args);
       };
     });
-    await smoothPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html`);
+    await smoothPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?hd=1`);
     const smoothCanvas = smoothPage.locator('[data-pet-renderer="webgl"]');
     await expect
       .poll(() => smoothCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
@@ -155,8 +155,9 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
     );
     const limitedCanvas = limitedPage.locator('[data-pet-renderer="webgl"]');
     await expect
-      .poll(() => limitedCanvas.getAttribute('data-pet-error'), { timeout: 15_000 })
-      .toContain('exceeds 4096');
+      .poll(() => limitedCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
+      .toBe('true');
+    expect(await limitedCanvas.getAttribute('data-pet-error')).toBeNull();
     expect(
       await limitedCanvas.evaluate((node) => {
         const gl = (node as HTMLCanvasElement).getContext('webgl') as WebGLRenderingContext;
@@ -164,8 +165,13 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       }),
     ).toBe(4_096);
     expect(limitedRequests.some((url) => url.includes('/smooth/'))).toBe(true);
+    expect(
+      limitedRequests.some(
+        (url) => url.includes('/pets/obsidian-secretary.webp') && !url.includes('/smooth/'),
+      ),
+    ).toBe(true);
     const limitedFallback = limitedPage.locator('[data-pet-renderer="dom-fallback"]');
-    expect(await limitedFallback.getAttribute('data-pet-hidden')).toBeNull();
+    expect(await limitedFallback.getAttribute('data-pet-hidden')).toBe('true');
     expect(await limitedFallback.getAttribute('style')).toContain('obsidian-secretary');
     await limitedPage.close();
 

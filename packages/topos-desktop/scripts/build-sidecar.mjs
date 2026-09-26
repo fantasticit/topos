@@ -344,7 +344,15 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
       }
     }
   }
-  await stageExternalRuntimeDependencies({ copy, repoRoot, packages: SIDECAR_PACKAGES });
+  await stageExternalRuntimeDependencies({
+    copy,
+    repoRoot,
+    packages: SIDECAR_PACKAGES,
+    target: {
+      os: platformOfTriple(triple),
+      cpu: triple.startsWith('aarch64') ? 'arm64' : 'x64',
+    },
+  });
   await stageWindowsLauncher(copy, triple);
   return target;
 }

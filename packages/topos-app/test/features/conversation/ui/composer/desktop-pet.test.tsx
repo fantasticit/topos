@@ -664,13 +664,46 @@ describe('桌宠补帧', () => {
   let suite = 0;
   const smoothPet = () => {
     suite += 1;
+    const rows = Array.from(
+      { length: 9 },
+      (_, row) => `/smooth/${String(suite)}/row-${String(row)}.webp`,
+    );
     return {
       ...INSTALLED_PET,
       origin: 'builtin' as const,
-      smoothRows: Array.from(
-        { length: 9 },
-        (_, row) => `/smooth/${String(suite)}/row-${String(row)}.webp`,
-      ),
+      motion: {
+        schemaVersion: 1 as const,
+        renderer: 'topos-webgl-v1' as const,
+        cellWidth: 192,
+        cellHeight: 208,
+        pixelRatio: 1,
+        actions: rows.map((strip, row) => {
+          const keyFrameCount = [6, 8, 8, 4, 5, 8, 6, 6, 6][row] ?? 1;
+          return {
+            id:
+              [
+                'idle',
+                'run-right',
+                'run-left',
+                'wave',
+                'jump',
+                'failed',
+                'waiting',
+                'working',
+                'review',
+              ][row] ?? 'idle',
+            row,
+            strip,
+            keyFrameCount,
+            textureFrameCount: keyFrameCount * 3,
+            loopFrameCount: keyFrameCount * 3,
+            onceFrameCount: (keyFrameCount - 1) * 3 + 1,
+            fps: row === 1 || row === 2 || row === 4 ? 15 : 12,
+            interpolate: true,
+            blockedBlendFrames: [],
+          };
+        }),
+      },
     };
   };
   const spriteOf = (view: ReturnType<typeof render>) =>
@@ -682,9 +715,9 @@ describe('桌宠补帧', () => {
     const pet = smoothPet();
     const view = render(<DesktopPet phase="running" pet={pet} />);
 
-    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.smoothRows[7]);
+    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.motion.actions[7]?.strip);
     expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('18');
-    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('127');
+    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('83');
     expect(spriteOf(view).style.backgroundImage).toContain(pet.spritesheet);
     expect(spriteOf(view).getAttribute('data-pet-frame-count')).toBe('6');
   });
@@ -706,9 +739,9 @@ describe('桌宠补帧', () => {
     });
     fireEvent.click(button, { clientX: 14, clientY: 58, detail: 1 });
     expect(button.getAttribute('data-desktop-pet')).toBe('hand-five');
-    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.smoothRows[3]);
+    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.motion.actions[3]?.strip);
     expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('10');
-    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('127');
+    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('83');
   });
 
   it('设置页预览不创建 WebGL 上下文，减少动态效果不选择动作条带', () => {

@@ -1,10 +1,16 @@
+import crypto from 'node:crypto';
 import path from 'node:path';
 
 import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
 import { guardReadPath, guardWriteMode } from '@topos/core/tool-guard';
 
-import { installUserPet, type StoredDesktopPet } from './store.js';
+import {
+  installUserPet,
+  motionManifestProblem,
+  type StoredDesktopPet,
+  type StoredPetMotion,
+} from './store.js';
 
 export const DESKTOP_PET_INSTALL_TOOL_NAME = 'desktop_pet_install';
 
@@ -13,7 +19,7 @@ const SCHEMA: ToolInputSchema = {
   properties: {
     directory: {
       type: 'string',
-      description: '工作区内已经完成校验的宠物包目录，里面必须有 pet.json 和 spritesheet.webp。',
+      description: '工作区内已经完成校验的 Topos 宠物包目录。',
     },
   },
   required: ['directory'],
@@ -26,7 +32,7 @@ export function createDesktopPetInstallTool(
   return {
     name: DESKTOP_PET_INSTALL_TOOL_NAME,
     description:
-      '把工作区内已完成视觉确认和 v2 图集校验的桌面宠物包安装到用户宠物库。' +
+      '把工作区内已完成视觉确认和 Topos 协议校验的桌面宠物包安装到用户宠物库。' +
       '不要用它绕过确认或质量检查；安装后宠物会出现在设置的“我的宠物”列表中。',
     inputSchema: SCHEMA,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
@@ -49,7 +55,9 @@ export function createDesktopPetInstallTool(
       try {
         const manifest = JSON.parse(await context.fs.readFile(manifestPath.path)) as unknown;
         const spritesheet = await context.fs.readBytes(sheetPath.path);
-        const pet = installUserPet(home, { manifest, spritesheet });
+        const native = await readNativeMotionPackage(context, directory, manifest);
+        await verifyReleasePackage(context, directory, manifest, native);
+        const pet = await installUserPet(home, { manifest, spritesheet, ...native });
         onInstalled?.(pet);
         return { ok: true, output: `已安装桌面宠物“${pet.name}”（${pet.id}）。` };
       } catch (error) {
@@ -60,4 +68,95 @@ export function createDesktopPetInstallTool(
       }
     },
   };
+}
+
+async function verifyReleasePackage(
+  context: ToolContext,
+  directory: string,
+  manifest: unknown,
+  native: { readonly motion?: unknown },
+): Promise<void> {
+  if ((manifest as Record<string, unknown>).schemaVersion !== 2) {
+    return;
+  }
+  const releasePath = guardReadPath(context, path.join(directory, 'release.json'));
+  if (releasePath.kind === 'rejected') {
+    throw new Error('无权校验 release.json。');
+  }
+  let release: unknown;
+  try {
+    release = JSON.parse(await context.fs.readFile(releasePath.path)) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new Error('release.json 不是有效 JSON。');
+    }
+    throw new Error('Topos schemaVersion 2 宠物包必须包含 release.json。');
+  }
+  if (typeof release !== 'object' || release === null) {
+    throw new Error('release.json 必须是对象。');
+  }
+  const row = release as Record<string, unknown>;
+  const manifestRow = manifest as Record<string, unknown>;
+  const actions = (native.motion as StoredPetMotion | undefined)?.actions ?? [];
+  const files = [
+    'pet.json',
+    'spritesheet.webp',
+    'motion.json',
+    ...actions.map((item) => item.strip),
+  ];
+  const hashes = row.files;
+  if (
+    row.schemaVersion !== 1 ||
+    row.petId !== manifestRow.id ||
+    row.renderer !== 'topos-webgl-v1' ||
+    typeof hashes !== 'object' ||
+    hashes === null ||
+    Object.keys(hashes).sort().join('\n') !== [...files].sort().join('\n')
+  ) {
+    throw new Error('release.json 与宠物包文件集合不一致。');
+  }
+  for (const relative of files) {
+    const guarded = guardReadPath(context, path.join(directory, relative));
+    if (guarded.kind === 'rejected') {
+      throw new Error(`无权校验 ${relative}。`);
+    }
+    const bytes = await context.fs.readBytes(guarded.path);
+    const actual = crypto.createHash('sha256').update(bytes).digest('hex');
+    if ((hashes as Record<string, unknown>)[relative] !== actual) {
+      throw new Error(`release.json 的 ${relative} SHA-256 不匹配。`);
+    }
+  }
+}
+
+async function readNativeMotionPackage(
+  context: ToolContext,
+  directory: string,
+  manifest: unknown,
+): Promise<{ readonly motion?: unknown; readonly strips?: Readonly<Record<string, Uint8Array>> }> {
+  if (
+    typeof manifest !== 'object' ||
+    manifest === null ||
+    (manifest as Record<string, unknown>).schemaVersion !== 2
+  ) {
+    return {};
+  }
+  const motionPath = guardReadPath(context, path.join(directory, 'motion.json'));
+  if (motionPath.kind === 'rejected') {
+    throw new Error('无权读取 motion.json。');
+  }
+  const motion = JSON.parse(await context.fs.readFile(motionPath.path)) as unknown;
+  const problem = motionManifestProblem(motion);
+  if (problem !== undefined) {
+    throw new Error(problem);
+  }
+  const actions = (motion as StoredPetMotion).actions;
+  const entries: [string, Uint8Array][] = [];
+  for (const action of actions) {
+    const stripPath = guardReadPath(context, path.join(directory, action.strip));
+    if (stripPath.kind === 'rejected') {
+      throw new Error(`无权读取 ${action.strip}。`);
+    }
+    entries.push([action.strip, await context.fs.readBytes(stripPath.path)]);
+  }
+  return { motion, strips: Object.fromEntries(entries) };
 }

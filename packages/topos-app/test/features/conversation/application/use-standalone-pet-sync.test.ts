@@ -1,4 +1,4 @@
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -28,6 +28,38 @@ describe('独立桌宠窗口同步', () => {
         origin: 'builtin',
       });
     });
+  });
+
+  it('阶段变化只广播轻量快照，不重复克隆大型宠物资源', async () => {
+    const messages: StandalonePetSyncSnapshot[] = [];
+    const channels: Array<{ onmessage: ((event: MessageEvent) => void) | null }> = [];
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        onmessage: ((event: MessageEvent) => void) | null = null;
+        constructor() {
+          channels.push(this);
+        }
+        close() {}
+        postMessage(value: StandalonePetSyncSnapshot) {
+          messages.push(value);
+        }
+      },
+    );
+    const { rerender } = renderHook(
+      ({ phase }: { phase: 'running' | 'error' }) =>
+        useStandalonePetSync(true, 'mai-senpai', 1, [], phase, {
+          channelName: 'topos-pet-test',
+          writeSnapshot: () => undefined,
+        }),
+      { initialProps: { phase: 'running' as 'running' | 'error' } },
+    );
+    await waitFor(() => expect(messages.at(-1)?.pet?.id).toBe('mai-senpai'));
+    act(() => rerender({ phase: 'error' }));
+    await waitFor(() => expect(messages.at(-1)?.phase).toBe('error'));
+    expect(messages.at(-1)?.pet).toBeUndefined();
+    channels[0]?.onmessage?.({ data: { type: 'asset-request' } } as MessageEvent);
+    expect(messages.at(-1)?.pet?.id).toBe('mai-senpai');
   });
 
   it('独立窗口关闭请求会灌回主应用显隐状态', async () => {

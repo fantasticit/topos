@@ -52,11 +52,9 @@ import rainDetective from '@/assets/pets/rain-detective.webp';
 import roseMaid from '@/assets/pets/rose-maid.webp';
 import starshipMedic from '@/assets/pets/starship-medic.webp';
 import urbanWitch from '@/assets/pets/urban-witch.webp';
-import {
-  BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES,
-  BUILT_IN_SMOOTH_ROWS,
-} from '@/features/preferences/model/desktop-pet-smooth-rows.js';
+import { BUILT_IN_PET_MOTIONS } from '@/features/preferences/model/desktop-pet-smooth-rows.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
+import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js';
 
 /** 桌宠可扩展，但绝不替换固定品牌 Logo 与 App Icon。 */
 export const DESKTOP_PET_V1 = {
@@ -78,6 +76,8 @@ export const DESKTOP_PET_V1 = {
 } as const;
 
 export interface AnimatedDesktopPet {
+  /** 内置与新安装包明确登记协议版本；缺省只用于恢复旧快照。 */
+  readonly schemaVersion?: 1 | 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -96,14 +96,8 @@ export interface AnimatedDesktopPet {
   readonly hdSpritesheet?: string | undefined;
   /** 主题光效：宠物身后的光晕与粒子两层素材，任务运行与互动时点亮；缺省时使用通用任务光效。 */
   readonly aura?: DesktopPetAura | undefined;
-  /** 补帧条带（S6）：row 0–8 各一条 3 倍帧的横向 WebP，仅启用中的内置宠物使用。 */
-  readonly smoothRows?: readonly string[] | undefined;
-  /** 已具备同源动作条带的内置宠物，可在现有 RIFE 帧之间做 GPU 连续补间。 */
-  readonly smoothFrameInterpolation?: true | undefined;
-  /** 各动作行中被 RIFE 重影门槛拒绝、必须保持硬切的条带帧索引。 */
-  readonly smoothBlockedBlendFrames?: readonly (readonly number[])[] | undefined;
-  /** 补帧纹理的每行最大帧数；缺省为旧版单行条带。 */
-  readonly smoothTextureColumns?: number | undefined;
+  /** Topos 原生动作清单。缺省时兼容旧 8×11 图集。 */
+  readonly motion?: DesktopPetMotionProfile | undefined;
 }
 
 export interface DesktopPetAura {
@@ -122,28 +116,17 @@ function builtInPet(
   name: string,
   description: string,
   spritesheet: string,
-  extras: Pick<
-    AnimatedDesktopPet,
-    'hdSpritesheet' | 'aura' | 'smoothFrameInterpolation' | 'smoothTextureColumns'
-  > = {},
+  extras: Pick<AnimatedDesktopPet, 'hdSpritesheet' | 'aura'> = {},
 ): AnimatedDesktopPet {
   return {
+    schemaVersion: 2,
     id,
     name,
     description,
     spritesheet,
     ...(extras.hdSpritesheet === undefined ? {} : { hdSpritesheet: extras.hdSpritesheet }),
     ...(extras.aura === undefined ? {} : { aura: extras.aura }),
-    ...(extras.smoothFrameInterpolation === undefined
-      ? {}
-      : { smoothFrameInterpolation: extras.smoothFrameInterpolation }),
-    ...(extras.smoothTextureColumns === undefined
-      ? {}
-      : { smoothTextureColumns: extras.smoothTextureColumns }),
-    ...(BUILT_IN_SMOOTH_ROWS[id] === undefined ? {} : { smoothRows: BUILT_IN_SMOOTH_ROWS[id] }),
-    ...(BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES[id] === undefined
-      ? {}
-      : { smoothBlockedBlendFrames: BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES[id] }),
+    ...(BUILT_IN_PET_MOTIONS[id] === undefined ? {} : { motion: BUILT_IN_PET_MOTIONS[id] }),
     origin: 'builtin',
     spriteVersionNumber: 2,
     columns: 8,
@@ -154,93 +137,59 @@ function builtInPet(
 }
 
 export const BUILT_IN_ANIMATED_PETS = [
-  builtInPet('mai-senpai', '麻衣学姐', '冷静温柔、会陪伴任务节奏的高清桌宠。', maiSenpai, {
-    smoothFrameInterpolation: true,
-  }),
-  builtInPet('obsidian-bunny', '黑曜兔姬', '冷艳、从容的成年黑曜舞台兔姬。', obsidianBunny, {
-    smoothFrameInterpolation: true,
-  }),
-  builtInPet('cyber-succubus', '赛博魅魔', '神秘、自信的成年未来系魅魔。', cyberSuccubus, {
-    smoothFrameInterpolation: true,
-  }),
-  builtInPet('crimson-fox-agent', '红狐特工', '敏捷、优雅的成年红狐特工。', crimsonFoxAgent, {
-    smoothFrameInterpolation: true,
-  }),
-  builtInPet('nocturne-catgirl', '暗夜猫娘', '俏皮、敏捷的成年夜行猫娘。', nocturneCatgirl, {
-    smoothFrameInterpolation: true,
-  }),
-  builtInPet('urban-witch', '都市魔女', '知性、优雅的成年都市魔女。', urbanWitch, {
-    smoothFrameInterpolation: true,
-  }),
+  builtInPet('mai-senpai', '麻衣学姐', '冷静温柔、会陪伴任务节奏的高清桌宠。', maiSenpai, {}),
+  builtInPet('obsidian-bunny', '黑曜兔姬', '冷艳、从容的成年黑曜舞台兔姬。', obsidianBunny, {}),
+  builtInPet('cyber-succubus', '赛博魅魔', '神秘、自信的成年未来系魅魔。', cyberSuccubus, {}),
+  builtInPet('crimson-fox-agent', '红狐特工', '敏捷、优雅的成年红狐特工。', crimsonFoxAgent, {}),
+  builtInPet('nocturne-catgirl', '暗夜猫娘', '俏皮、敏捷的成年夜行猫娘。', nocturneCatgirl, {}),
+  builtInPet('urban-witch', '都市魔女', '知性、优雅的成年都市魔女。', urbanWitch, {}),
   builtInPet('azure-muse', '蓝霜缪斯', '温柔、知性的成年银蓝发贝雷帽女性。', azureMuse, {
     hdSpritesheet: azureMuseHd,
     aura: { halo: azureMuseHalo, particles: azureMuseParticles },
-    smoothFrameInterpolation: true,
   }),
   builtInPet('crimson-reverie', '绯梦姬', '安静、慵懒的成年红发黑缎女性。', crimsonReverie, {
     hdSpritesheet: crimsonReverieHd,
     aura: { halo: crimsonReverieHalo, particles: crimsonReverieParticles },
-    smoothFrameInterpolation: true,
   }),
   builtInPet('rose-maid', '蔷薇女仆', '甜美、端庄的成年双马尾女仆。', roseMaid, {
     hdSpritesheet: roseMaidHd,
     aura: { halo: roseMaidHalo, particles: roseMaidParticles },
-    smoothFrameInterpolation: true,
   }),
   builtInPet('neon-rose', '霓虹玫影', '轻奢、妩媚的成年粉发白缎女性。', neonRose, {
     hdSpritesheet: neonRoseHd,
     aura: { halo: neonRoseHalo, particles: neonRoseParticles },
-    smoothFrameInterpolation: true,
   }),
   builtInPet('blush-lady', '粉绫小姐', '端庄、温柔的成年东方粉裙女性。', blushLady, {
     hdSpritesheet: blushLadyHd,
     aura: { halo: blushLadyHalo, particles: blushLadyParticles },
-    smoothFrameInterpolation: true,
   }),
   builtInPet('astral-weaver', '星河织梦', '清冷、梦幻的成年银发星河女性。', astralWeaver, {
     hdSpritesheet: astralWeaverHd,
     aura: { halo: astralWeaverHalo, particles: astralWeaverParticles },
-    smoothFrameInterpolation: true,
   }),
   builtInPet('obsidian-secretary', '黑曜石秘书', '冷静严谨的成年行政秘书。', obsidianSecretary, {
     hdSpritesheet: obsidianSecretaryHd,
-    smoothFrameInterpolation: true,
-    smoothTextureColumns: 12,
   }),
   builtInPet('midnight-diva', '午夜歌姬', '华丽自信的成年午夜舞台歌姬。', midnightDiva, {
     hdSpritesheet: midnightDivaHd,
-    smoothFrameInterpolation: true,
-    smoothTextureColumns: 12,
   }),
   builtInPet('neon-agent', '霓虹特工', '利落敏锐的成年未来都市特工。', neonAgent, {
     hdSpritesheet: neonAgentHd,
-    smoothFrameInterpolation: true,
-    smoothTextureColumns: 12,
   }),
   builtInPet('crimson-hostess', '红狐老板娘', '热情从容的成年红狐酒馆老板娘。', crimsonHostess, {
     hdSpritesheet: crimsonHostessHd,
-    smoothFrameInterpolation: true,
-    smoothTextureColumns: 12,
   }),
   builtInPet('rain-detective', '雨夜侦探', '沉着神秘的成年雨夜侦探。', rainDetective, {
     hdSpritesheet: rainDetectiveHd,
-    smoothFrameInterpolation: true,
-    smoothTextureColumns: 12,
   }),
   builtInPet('starship-medic', '星舰医官', '温柔可靠的成年星舰医官。', starshipMedic, {
     hdSpritesheet: starshipMedicHd,
-    smoothFrameInterpolation: true,
-    smoothTextureColumns: 12,
   }),
   builtInPet('demon-manager', '契约主管', '强势干练的成年恶魔系主管。', demonManager, {
     hdSpritesheet: demonManagerHd,
-    smoothFrameInterpolation: true,
-    smoothTextureColumns: 12,
   }),
   builtInPet('lazy-landlady', '慵懒房东', '优雅松弛的成年都市房东。', lazyLandlady, {
     hdSpritesheet: lazyLandladyHd,
-    smoothFrameInterpolation: true,
-    smoothTextureColumns: 12,
   }),
 ] as const;
 

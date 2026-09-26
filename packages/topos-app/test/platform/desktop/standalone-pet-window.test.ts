@@ -30,6 +30,36 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot(storage)).toEqual(SNAPSHOT);
   });
 
+  it('用户动作条带不写入 localStorage，避免超过 WebView 配额', () => {
+    let serialized = '';
+    writeStandalonePetSnapshot(
+      {
+        getItem: () => null,
+        setItem: (_key, value) => {
+          serialized = value;
+        },
+      },
+      {
+        ...SNAPSHOT,
+        selectedPetId: 'user-pet',
+        pet: {
+          id: 'user-pet',
+          name: '用户宠物',
+          description: '原生动作宠物',
+          origin: 'user',
+          spritesheet: `data:image/webp;base64,${'A'.repeat(1_000)}`,
+          spriteVersionNumber: 2,
+          columns: 8,
+          rows: 11,
+          cellWidth: 192,
+          cellHeight: 208,
+        },
+      },
+    );
+    expect(serialized).not.toContain('data:image');
+    expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
+  });
+
   it('恢复随应用分发的动画宠物快照', () => {
     const snapshot: StandalonePetSnapshot = {
       ...SNAPSHOT,
@@ -145,18 +175,42 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
   });
 
-  const SMOOTH_ROWS = Array.from(
-    { length: 9 },
-    (_, row) => `/assets/pets/smooth/azure-muse/row-${String(row)}.webp`,
-  );
-  const smoothPet = (smoothRows: unknown) => ({
+  const MOTION = {
+    schemaVersion: 1,
+    renderer: 'topos-webgl-v1',
+    cellWidth: 192,
+    cellHeight: 208,
+    pixelRatio: 3,
+    actions: Array.from({ length: 9 }, (_, row) => ({
+      id: [
+        'idle',
+        'run-right',
+        'run-left',
+        'wave',
+        'jump',
+        'failed',
+        'waiting',
+        'working',
+        'review',
+      ][row],
+      row,
+      strip: `/assets/pets/smooth/azure-muse/row-${String(row)}.webp`,
+      keyFrameCount: 6,
+      textureFrameCount: 18,
+      loopFrameCount: 18,
+      onceFrameCount: 16,
+      fps: 12,
+      interpolate: true,
+      blockedBlendFrames: [],
+    })),
+  };
+  const nativePet = (motion: unknown) => ({
     id: 'azure-muse',
     name: '蓝霜缪斯',
     description: '内置动画宠物',
     origin: 'builtin',
     spritesheet: '/assets/azure-muse.webp',
-    smoothRows,
-    smoothTextureColumns: 12,
+    motion,
     spriteVersionNumber: 2,
     columns: 8,
     rows: 11,
@@ -164,14 +218,12 @@ describe('独立桌宠窗口桥', () => {
     cellHeight: 208,
   });
 
-  it('独立桌宠快照带着补帧条带往返，独立窗口同样补帧播放', () => {
+  it('独立桌宠快照带着 Topos 动作清单往返', () => {
     const snapshot = {
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
       pet: {
-        ...smoothPet(SMOOTH_ROWS),
-        smoothFrameInterpolation: true as const,
-        smoothBlockedBlendFrames: [[], [2, 8]],
+        ...nativePet(MOTION),
       },
     };
     const serialized = JSON.stringify(snapshot);
@@ -179,21 +231,28 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual(snapshot);
   });
 
-  it('独立窗口拒绝非法硬切帧索引', () => {
+  it('独立窗口拒绝非法内容帧率', () => {
     const serialized = JSON.stringify({
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
-      pet: { ...smoothPet(SMOOTH_ROWS), smoothBlockedBlendFrames: [[], [-1, 2.5]] },
+      pet: {
+        ...nativePet({
+          ...MOTION,
+          actions: MOTION.actions.map((action, row) =>
+            row === 1 ? { ...action, fps: 8 } : action,
+          ),
+        }),
+      },
     });
 
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
   });
 
-  it('独立窗口拒绝伪造的补间模式，不把未知值交给 WebGL', () => {
+  it('独立窗口拒绝伪造的渲染器，不把未知值交给 WebGL', () => {
     const serialized = JSON.stringify({
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
-      pet: { ...smoothPet(SMOOTH_ROWS), smoothFrameInterpolation: 'yes' },
+      pet: nativePet({ ...MOTION, renderer: 'foreign-renderer' }),
     });
 
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
@@ -201,12 +260,12 @@ describe('独立桌宠窗口桥', () => {
 
   it.each([
     ['不是数组', '/assets/pets/smooth/azure-muse/row-0.webp'],
-    ['含非字符串', [...SMOOTH_ROWS.slice(0, 8), 7]],
-  ])('补帧条带字段%s时整只宠物作废', (_label, smoothRows) => {
+    ['缺少动作', MOTION.actions.slice(0, 8)],
+  ])('动作清单%s时整只宠物作废', (_label, actions) => {
     const serialized = JSON.stringify({
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
-      pet: smoothPet(smoothRows),
+      pet: nativePet({ ...MOTION, actions }),
     });
 
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
@@ -216,11 +275,16 @@ describe('独立桌宠窗口桥', () => {
     ['非整数', 1.5],
     ['零', 0],
     ['字符串', '12'],
-  ])('补帧纹理列数%s时整只宠物作废', (_label, smoothTextureColumns) => {
+  ])('动作纹理列数%s时整只宠物作废', (_label, textureColumns) => {
     const serialized = JSON.stringify({
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
-      pet: { ...smoothPet(SMOOTH_ROWS), smoothTextureColumns },
+      pet: nativePet({
+        ...MOTION,
+        actions: MOTION.actions.map((action, row) =>
+          row === 1 ? { ...action, textureColumns } : action,
+        ),
+      }),
     });
 
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();

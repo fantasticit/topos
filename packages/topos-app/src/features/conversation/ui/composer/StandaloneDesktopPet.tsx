@@ -34,6 +34,7 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
   const pendingSnapshot = useRef<StandaloneDesktopPetSnapshot | null>(null);
+  const petAsset = useRef<AnimatedDesktopPet | undefined>(props.initialSnapshot.pet);
   const channel = useRef<BroadcastChannel | null>(null);
   const resizing = useRef(false);
   const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
@@ -48,7 +49,15 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
 
   const applySnapshot = useCallback(
     (next: StandaloneDesktopPetSnapshot) => {
-      pendingSnapshot.current = next;
+      if (next.pet !== undefined) {
+        petAsset.current = next.pet;
+      } else if (petAsset.current?.id !== next.selectedPetId) {
+        petAsset.current = undefined;
+      }
+      pendingSnapshot.current = {
+        ...next,
+        ...(petAsset.current === undefined ? {} : { pet: petAsset.current }),
+      };
       if (resizing.current) {
         return;
       }
@@ -89,6 +98,7 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     channel.current.onmessage = (event: MessageEvent<StandaloneDesktopPetSnapshot>) => {
       applySnapshot(event.data);
     };
+    channel.current.postMessage({ type: 'asset-request' });
     return () => {
       channel.current?.close();
       channel.current = null;
