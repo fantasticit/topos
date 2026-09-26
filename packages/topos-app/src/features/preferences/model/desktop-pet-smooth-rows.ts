@@ -1,0 +1,250 @@
+import maiSenpaiRow0 from '@/assets/pets/smooth/mai-senpai/row-0.webp';
+import maiSenpaiRow1 from '@/assets/pets/smooth/mai-senpai/row-1.webp';
+import maiSenpaiRow2 from '@/assets/pets/smooth/mai-senpai/row-2.webp';
+import maiSenpaiRow3 from '@/assets/pets/smooth/mai-senpai/row-3.webp';
+import maiSenpaiRow4 from '@/assets/pets/smooth/mai-senpai/row-4.webp';
+import maiSenpaiRow5 from '@/assets/pets/smooth/mai-senpai/row-5.webp';
+import maiSenpaiRow6 from '@/assets/pets/smooth/mai-senpai/row-6.webp';
+import maiSenpaiRow7 from '@/assets/pets/smooth/mai-senpai/row-7.webp';
+import maiSenpaiRow8 from '@/assets/pets/smooth/mai-senpai/row-8.webp';
+import obsidianBunnyRow0 from '@/assets/pets/smooth/obsidian-bunny/row-0.webp';
+import obsidianBunnyRow1 from '@/assets/pets/smooth/obsidian-bunny/row-1.webp';
+import obsidianBunnyRow2 from '@/assets/pets/smooth/obsidian-bunny/row-2.webp';
+import obsidianBunnyRow3 from '@/assets/pets/smooth/obsidian-bunny/row-3.webp';
+import obsidianBunnyRow4 from '@/assets/pets/smooth/obsidian-bunny/row-4.webp';
+import obsidianBunnyRow5 from '@/assets/pets/smooth/obsidian-bunny/row-5.webp';
+import obsidianBunnyRow6 from '@/assets/pets/smooth/obsidian-bunny/row-6.webp';
+import obsidianBunnyRow7 from '@/assets/pets/smooth/obsidian-bunny/row-7.webp';
+import obsidianBunnyRow8 from '@/assets/pets/smooth/obsidian-bunny/row-8.webp';
+import cyberSuccubusRow0 from '@/assets/pets/smooth/cyber-succubus/row-0.webp';
+import cyberSuccubusRow1 from '@/assets/pets/smooth/cyber-succubus/row-1.webp';
+import cyberSuccubusRow2 from '@/assets/pets/smooth/cyber-succubus/row-2.webp';
+import cyberSuccubusRow3 from '@/assets/pets/smooth/cyber-succubus/row-3.webp';
+import cyberSuccubusRow4 from '@/assets/pets/smooth/cyber-succubus/row-4.webp';
+import cyberSuccubusRow5 from '@/assets/pets/smooth/cyber-succubus/row-5.webp';
+import cyberSuccubusRow6 from '@/assets/pets/smooth/cyber-succubus/row-6.webp';
+import cyberSuccubusRow7 from '@/assets/pets/smooth/cyber-succubus/row-7.webp';
+import cyberSuccubusRow8 from '@/assets/pets/smooth/cyber-succubus/row-8.webp';
+import crimsonFoxAgentRow0 from '@/assets/pets/smooth/crimson-fox-agent/row-0.webp';
+import crimsonFoxAgentRow1 from '@/assets/pets/smooth/crimson-fox-agent/row-1.webp';
+import crimsonFoxAgentRow2 from '@/assets/pets/smooth/crimson-fox-agent/row-2.webp';
+import crimsonFoxAgentRow3 from '@/assets/pets/smooth/crimson-fox-agent/row-3.webp';
+import crimsonFoxAgentRow4 from '@/assets/pets/smooth/crimson-fox-agent/row-4.webp';
+import crimsonFoxAgentRow5 from '@/assets/pets/smooth/crimson-fox-agent/row-5.webp';
+import crimsonFoxAgentRow6 from '@/assets/pets/smooth/crimson-fox-agent/row-6.webp';
+import crimsonFoxAgentRow7 from '@/assets/pets/smooth/crimson-fox-agent/row-7.webp';
+import crimsonFoxAgentRow8 from '@/assets/pets/smooth/crimson-fox-agent/row-8.webp';
+import nocturneCatgirlRow0 from '@/assets/pets/smooth/nocturne-catgirl/row-0.webp';
+import nocturneCatgirlRow1 from '@/assets/pets/smooth/nocturne-catgirl/row-1.webp';
+import nocturneCatgirlRow2 from '@/assets/pets/smooth/nocturne-catgirl/row-2.webp';
+import nocturneCatgirlRow3 from '@/assets/pets/smooth/nocturne-catgirl/row-3.webp';
+import nocturneCatgirlRow4 from '@/assets/pets/smooth/nocturne-catgirl/row-4.webp';
+import nocturneCatgirlRow5 from '@/assets/pets/smooth/nocturne-catgirl/row-5.webp';
+import nocturneCatgirlRow6 from '@/assets/pets/smooth/nocturne-catgirl/row-6.webp';
+import nocturneCatgirlRow7 from '@/assets/pets/smooth/nocturne-catgirl/row-7.webp';
+import nocturneCatgirlRow8 from '@/assets/pets/smooth/nocturne-catgirl/row-8.webp';
+import urbanWitchRow0 from '@/assets/pets/smooth/urban-witch/row-0.webp';
+import urbanWitchRow1 from '@/assets/pets/smooth/urban-witch/row-1.webp';
+import urbanWitchRow2 from '@/assets/pets/smooth/urban-witch/row-2.webp';
+import urbanWitchRow3 from '@/assets/pets/smooth/urban-witch/row-3.webp';
+import urbanWitchRow4 from '@/assets/pets/smooth/urban-witch/row-4.webp';
+import urbanWitchRow5 from '@/assets/pets/smooth/urban-witch/row-5.webp';
+import urbanWitchRow6 from '@/assets/pets/smooth/urban-witch/row-6.webp';
+import urbanWitchRow7 from '@/assets/pets/smooth/urban-witch/row-7.webp';
+import urbanWitchRow8 from '@/assets/pets/smooth/urban-witch/row-8.webp';
+import azureMuseRow0 from '@/assets/pets/smooth/azure-muse/row-0.webp';
+import azureMuseRow1 from '@/assets/pets/smooth/azure-muse/row-1.webp';
+import azureMuseRow2 from '@/assets/pets/smooth/azure-muse/row-2.webp';
+import azureMuseRow3 from '@/assets/pets/smooth/azure-muse/row-3.webp';
+import azureMuseRow4 from '@/assets/pets/smooth/azure-muse/row-4.webp';
+import azureMuseRow5 from '@/assets/pets/smooth/azure-muse/row-5.webp';
+import azureMuseRow6 from '@/assets/pets/smooth/azure-muse/row-6.webp';
+import azureMuseRow7 from '@/assets/pets/smooth/azure-muse/row-7.webp';
+import azureMuseRow8 from '@/assets/pets/smooth/azure-muse/row-8.webp';
+import crimsonReverieRow0 from '@/assets/pets/smooth/crimson-reverie/row-0.webp';
+import crimsonReverieRow1 from '@/assets/pets/smooth/crimson-reverie/row-1.webp';
+import crimsonReverieRow2 from '@/assets/pets/smooth/crimson-reverie/row-2.webp';
+import crimsonReverieRow3 from '@/assets/pets/smooth/crimson-reverie/row-3.webp';
+import crimsonReverieRow4 from '@/assets/pets/smooth/crimson-reverie/row-4.webp';
+import crimsonReverieRow5 from '@/assets/pets/smooth/crimson-reverie/row-5.webp';
+import crimsonReverieRow6 from '@/assets/pets/smooth/crimson-reverie/row-6.webp';
+import crimsonReverieRow7 from '@/assets/pets/smooth/crimson-reverie/row-7.webp';
+import crimsonReverieRow8 from '@/assets/pets/smooth/crimson-reverie/row-8.webp';
+import roseMaidRow0 from '@/assets/pets/smooth/rose-maid/row-0.webp';
+import roseMaidRow1 from '@/assets/pets/smooth/rose-maid/row-1.webp';
+import roseMaidRow2 from '@/assets/pets/smooth/rose-maid/row-2.webp';
+import roseMaidRow3 from '@/assets/pets/smooth/rose-maid/row-3.webp';
+import roseMaidRow4 from '@/assets/pets/smooth/rose-maid/row-4.webp';
+import roseMaidRow5 from '@/assets/pets/smooth/rose-maid/row-5.webp';
+import roseMaidRow6 from '@/assets/pets/smooth/rose-maid/row-6.webp';
+import roseMaidRow7 from '@/assets/pets/smooth/rose-maid/row-7.webp';
+import roseMaidRow8 from '@/assets/pets/smooth/rose-maid/row-8.webp';
+import neonRoseRow0 from '@/assets/pets/smooth/neon-rose/row-0.webp';
+import neonRoseRow1 from '@/assets/pets/smooth/neon-rose/row-1.webp';
+import neonRoseRow2 from '@/assets/pets/smooth/neon-rose/row-2.webp';
+import neonRoseRow3 from '@/assets/pets/smooth/neon-rose/row-3.webp';
+import neonRoseRow4 from '@/assets/pets/smooth/neon-rose/row-4.webp';
+import neonRoseRow5 from '@/assets/pets/smooth/neon-rose/row-5.webp';
+import neonRoseRow6 from '@/assets/pets/smooth/neon-rose/row-6.webp';
+import neonRoseRow7 from '@/assets/pets/smooth/neon-rose/row-7.webp';
+import neonRoseRow8 from '@/assets/pets/smooth/neon-rose/row-8.webp';
+import blushLadyRow0 from '@/assets/pets/smooth/blush-lady/row-0.webp';
+import blushLadyRow1 from '@/assets/pets/smooth/blush-lady/row-1.webp';
+import blushLadyRow2 from '@/assets/pets/smooth/blush-lady/row-2.webp';
+import blushLadyRow3 from '@/assets/pets/smooth/blush-lady/row-3.webp';
+import blushLadyRow4 from '@/assets/pets/smooth/blush-lady/row-4.webp';
+import blushLadyRow5 from '@/assets/pets/smooth/blush-lady/row-5.webp';
+import blushLadyRow6 from '@/assets/pets/smooth/blush-lady/row-6.webp';
+import blushLadyRow7 from '@/assets/pets/smooth/blush-lady/row-7.webp';
+import blushLadyRow8 from '@/assets/pets/smooth/blush-lady/row-8.webp';
+import astralWeaverRow0 from '@/assets/pets/smooth/astral-weaver/row-0.webp';
+import astralWeaverRow1 from '@/assets/pets/smooth/astral-weaver/row-1.webp';
+import astralWeaverRow2 from '@/assets/pets/smooth/astral-weaver/row-2.webp';
+import astralWeaverRow3 from '@/assets/pets/smooth/astral-weaver/row-3.webp';
+import astralWeaverRow4 from '@/assets/pets/smooth/astral-weaver/row-4.webp';
+import astralWeaverRow5 from '@/assets/pets/smooth/astral-weaver/row-5.webp';
+import astralWeaverRow6 from '@/assets/pets/smooth/astral-weaver/row-6.webp';
+import astralWeaverRow7 from '@/assets/pets/smooth/astral-weaver/row-7.webp';
+import astralWeaverRow8 from '@/assets/pets/smooth/astral-weaver/row-8.webp';
+
+/**
+ * 内置桌宠的补帧条带（S6）：每只宠物 row 0–8 各一条横向 WebP，帧数为该行有效帧数的
+ * {@link SMOOTH_FRAME_FACTOR} 倍，首尾帧之间也补帧。由 RIFE 插帧确定性生成，单格与该宠物启用时
+ * 所用图集同密度（成熟系六只为高清 576×624，其余为 192×208）。
+ */
+export const SMOOTH_FRAME_FACTOR = 3;
+
+export const BUILT_IN_SMOOTH_ROWS: Readonly<Record<string, readonly string[]>> = {
+  'mai-senpai': [
+    maiSenpaiRow0,
+    maiSenpaiRow1,
+    maiSenpaiRow2,
+    maiSenpaiRow3,
+    maiSenpaiRow4,
+    maiSenpaiRow5,
+    maiSenpaiRow6,
+    maiSenpaiRow7,
+    maiSenpaiRow8,
+  ],
+  'obsidian-bunny': [
+    obsidianBunnyRow0,
+    obsidianBunnyRow1,
+    obsidianBunnyRow2,
+    obsidianBunnyRow3,
+    obsidianBunnyRow4,
+    obsidianBunnyRow5,
+    obsidianBunnyRow6,
+    obsidianBunnyRow7,
+    obsidianBunnyRow8,
+  ],
+  'cyber-succubus': [
+    cyberSuccubusRow0,
+    cyberSuccubusRow1,
+    cyberSuccubusRow2,
+    cyberSuccubusRow3,
+    cyberSuccubusRow4,
+    cyberSuccubusRow5,
+    cyberSuccubusRow6,
+    cyberSuccubusRow7,
+    cyberSuccubusRow8,
+  ],
+  'crimson-fox-agent': [
+    crimsonFoxAgentRow0,
+    crimsonFoxAgentRow1,
+    crimsonFoxAgentRow2,
+    crimsonFoxAgentRow3,
+    crimsonFoxAgentRow4,
+    crimsonFoxAgentRow5,
+    crimsonFoxAgentRow6,
+    crimsonFoxAgentRow7,
+    crimsonFoxAgentRow8,
+  ],
+  'nocturne-catgirl': [
+    nocturneCatgirlRow0,
+    nocturneCatgirlRow1,
+    nocturneCatgirlRow2,
+    nocturneCatgirlRow3,
+    nocturneCatgirlRow4,
+    nocturneCatgirlRow5,
+    nocturneCatgirlRow6,
+    nocturneCatgirlRow7,
+    nocturneCatgirlRow8,
+  ],
+  'urban-witch': [
+    urbanWitchRow0,
+    urbanWitchRow1,
+    urbanWitchRow2,
+    urbanWitchRow3,
+    urbanWitchRow4,
+    urbanWitchRow5,
+    urbanWitchRow6,
+    urbanWitchRow7,
+    urbanWitchRow8,
+  ],
+  'azure-muse': [
+    azureMuseRow0,
+    azureMuseRow1,
+    azureMuseRow2,
+    azureMuseRow3,
+    azureMuseRow4,
+    azureMuseRow5,
+    azureMuseRow6,
+    azureMuseRow7,
+    azureMuseRow8,
+  ],
+  'crimson-reverie': [
+    crimsonReverieRow0,
+    crimsonReverieRow1,
+    crimsonReverieRow2,
+    crimsonReverieRow3,
+    crimsonReverieRow4,
+    crimsonReverieRow5,
+    crimsonReverieRow6,
+    crimsonReverieRow7,
+    crimsonReverieRow8,
+  ],
+  'rose-maid': [
+    roseMaidRow0,
+    roseMaidRow1,
+    roseMaidRow2,
+    roseMaidRow3,
+    roseMaidRow4,
+    roseMaidRow5,
+    roseMaidRow6,
+    roseMaidRow7,
+    roseMaidRow8,
+  ],
+  'neon-rose': [
+    neonRoseRow0,
+    neonRoseRow1,
+    neonRoseRow2,
+    neonRoseRow3,
+    neonRoseRow4,
+    neonRoseRow5,
+    neonRoseRow6,
+    neonRoseRow7,
+    neonRoseRow8,
+  ],
+  'blush-lady': [
+    blushLadyRow0,
+    blushLadyRow1,
+    blushLadyRow2,
+    blushLadyRow3,
+    blushLadyRow4,
+    blushLadyRow5,
+    blushLadyRow6,
+    blushLadyRow7,
+    blushLadyRow8,
+  ],
+  'astral-weaver': [
+    astralWeaverRow0,
+    astralWeaverRow1,
+    astralWeaverRow2,
+    astralWeaverRow3,
+    astralWeaverRow4,
+    astralWeaverRow5,
+    astralWeaverRow6,
+    astralWeaverRow7,
+    astralWeaverRow8,
+  ],
+};

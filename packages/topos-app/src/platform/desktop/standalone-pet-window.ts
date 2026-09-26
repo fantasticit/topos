@@ -21,6 +21,7 @@ export interface StandalonePetAsset {
   readonly hdSpritesheet?: string | undefined;
   /** 主题光效随快照一起带过去，独立窗口与输入框旁显示同一套光效。 */
   readonly aura?: { readonly halo: string; readonly particles: string } | undefined;
+  readonly smoothRows?: readonly string[] | undefined;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
@@ -241,6 +242,8 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     typeof row.spritesheet === 'string' &&
     (row.hdSpritesheet === undefined || typeof row.hdSpritesheet === 'string') &&
     (row.aura === undefined || isAura(row.aura)) &&
+    (row.smoothRows === undefined ||
+      (Array.isArray(row.smoothRows) && row.smoothRows.every((url) => typeof url === 'string'))) &&
     row.spriteVersionNumber === 2 &&
     row.columns === 8 &&
     row.rows === 11 &&

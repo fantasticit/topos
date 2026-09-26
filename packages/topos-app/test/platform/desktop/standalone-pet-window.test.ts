@@ -145,6 +145,44 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
   });
 
+  const SMOOTH_ROWS = Array.from(
+    { length: 9 },
+    (_, row) => `/assets/pets/smooth/azure-muse/row-${String(row)}.webp`,
+  );
+  const smoothPet = (smoothRows: unknown) => ({
+    id: 'azure-muse',
+    name: '蓝霜缪斯',
+    description: '内置动画宠物',
+    origin: 'builtin',
+    spritesheet: '/assets/azure-muse.webp',
+    smoothRows,
+    spriteVersionNumber: 2,
+    columns: 8,
+    rows: 11,
+    cellWidth: 192,
+    cellHeight: 208,
+  });
+
+  it('独立桌宠快照带着补帧条带往返，独立窗口同样补帧播放', () => {
+    const snapshot = { ...SNAPSHOT, selectedPetId: 'azure-muse', pet: smoothPet(SMOOTH_ROWS) };
+    const serialized = JSON.stringify(snapshot);
+
+    expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual(snapshot);
+  });
+
+  it.each([
+    ['不是数组', '/assets/pets/smooth/azure-muse/row-0.webp'],
+    ['含非字符串', [...SMOOTH_ROWS.slice(0, 8), 7]],
+  ])('补帧条带字段%s时整只宠物作废', (_label, smoothRows) => {
+    const serialized = JSON.stringify({
+      ...SNAPSHOT,
+      selectedPetId: 'azure-muse',
+      pet: smoothPet(smoothRows),
+    });
+
+    expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
+  });
+
   it('坏快照明确回落，不把任意对象交给渲染器', () => {
     expect(readStandalonePetSnapshot({ getItem: () => '{"visible":"yes"}' })).toEqual({
       visible: true,

@@ -36,6 +36,7 @@ import nocturneCatgirl from '@/assets/pets/nocturne-catgirl.webp';
 import obsidianBunny from '@/assets/pets/obsidian-bunny.webp';
 import roseMaid from '@/assets/pets/rose-maid.webp';
 import urbanWitch from '@/assets/pets/urban-witch.webp';
+import { BUILT_IN_SMOOTH_ROWS } from '@/features/preferences/model/desktop-pet-smooth-rows.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 
 /** 桌宠可扩展，但绝不替换固定品牌 Logo 与 App Icon。 */
@@ -76,6 +77,8 @@ export interface AnimatedDesktopPet {
   readonly hdSpritesheet?: string | undefined;
   /** 主题光效：宠物身后的光晕与粒子两层素材，任务运行与互动时点亮；缺省时使用通用任务光效。 */
   readonly aura?: DesktopPetAura | undefined;
+  /** 补帧条带（S6）：row 0–8 各一条 3 倍帧的横向 WebP，仅启用中的内置宠物使用。 */
+  readonly smoothRows?: readonly string[] | undefined;
 }
 
 export interface DesktopPetAura {
@@ -103,6 +106,7 @@ function builtInPet(
     spritesheet,
     ...(extras.hdSpritesheet === undefined ? {} : { hdSpritesheet: extras.hdSpritesheet }),
     ...(extras.aura === undefined ? {} : { aura: extras.aura }),
+    ...(BUILT_IN_SMOOTH_ROWS[id] === undefined ? {} : { smoothRows: BUILT_IN_SMOOTH_ROWS[id] }),
     origin: 'builtin',
     spriteVersionNumber: 2,
     columns: 8,

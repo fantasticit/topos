@@ -18,6 +18,8 @@ import {
 } from '@/features/conversation/model/desktop-pet-state.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
+import { petSpriteStyle } from '@/features/conversation/ui/composer/pet-sprite-style.js';
+import { useSmoothSprite } from '@/features/conversation/ui/composer/use-smooth-strip.js';
 import { PetThemeAura, themeAuraOf } from '@/features/conversation/ui/composer/PetThemeAura.js';
 import { usePrefersReducedMotion } from '@/shared/ui/use-prefers-reduced-motion.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
@@ -218,7 +220,13 @@ export function DesktopPet(props: {
       : DEFAULT_DESKTOP_PET.assets.idle;
   const showV1Sequence =
     state.visual === 'working' || state.visual === 'belly-bounce' || state.visual === 'dash';
-  const motionPlan = installed ? desktopPetMotionPlan(state.visual, pet.columns) : null;
+  const smooth = useSmoothSprite(pet, state.visual, {
+    preview: props.preview === true,
+    reducedMotion,
+  });
+  const motionPlan = installed
+    ? desktopPetMotionPlan(state.visual, pet.columns, smooth.factor)
+    : null;
   const spriteRow = motionPlan?.spriteRow ?? 0;
   const spriteFrameCount = motionPlan?.frameCount ?? WORKING_FRAMES.length;
   const frameDuration = motionPlan?.frameDuration ?? (showV1Sequence ? V1_FRAME_DURATION : 0);
@@ -231,7 +239,7 @@ export function DesktopPet(props: {
 
   useEffect(() => {
     setWorkingFrameIndex(0);
-  }, [installed, interactionSequence, pet.id, spriteRow, state.visual]);
+  }, [installed, interactionSequence, pet.id, smooth.strip?.url, spriteRow, state.visual]);
 
   useEffect(() => {
     if (
@@ -438,15 +446,14 @@ export function DesktopPet(props: {
               data-pet-frame-index={workingFrameIndex}
               data-pet-frame-count={spriteFrameCount}
               data-pet-frame-duration={frameDuration}
-              style={{
-                backgroundImage: `url(${sheet})`,
-                /*
-                 * 每格向图集内部多取 1px，裁掉 WebP 缩放时会混入的相邻透明格暗色 RGB。
-                 * 百分比定位仍把首尾格钉在两端，因此不会改变动作帧的注册位置。
-                 */
-                backgroundSize: `calc(${String(pet.columns * 100)}% + ${String(pet.columns)}px) calc(${String(pet.rows * 100)}% + ${String(pet.rows)}px)`,
-                backgroundPosition: `${String((workingFrameIndex / (pet.columns - 1)) * 100)}% ${String((spriteRow / (pet.rows - 1)) * 100)}%`,
-              }}
+              style={petSpriteStyle({
+                sheet,
+                columns: pet.columns,
+                rows: pet.rows,
+                row: spriteRow,
+                frameIndex: workingFrameIndex,
+                strip: smooth.strip,
+              })}
             />
           );
         }
