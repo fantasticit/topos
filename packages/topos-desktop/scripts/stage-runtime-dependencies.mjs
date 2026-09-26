@@ -84,8 +84,26 @@ async function packageRootOf(name, from) {
   return path.join(entry.slice(0, at), ...name.split('/'));
 }
 
+function platformFieldAllows(field, value) {
+  if (!Array.isArray(field) || field.length === 0) {
+    return true;
+  }
+  if (field.includes(`!${value}`)) {
+    return false;
+  }
+  const allowed = field.filter((one) => typeof one === 'string' && !one.startsWith('!'));
+  return allowed.length === 0 || allowed.includes(value);
+}
+
+async function supportsTarget(packageRoot, target) {
+  const manifest = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8'));
+  return (
+    platformFieldAllows(manifest.os, target.os) && platformFieldAllows(manifest.cpu, target.cpu)
+  );
+}
+
 /** 先建立真实依赖图，再安排落点，避免按引用路径指数展开。 */
-async function dependencyGraph(roots) {
+async function dependencyGraph(roots, target) {
   const graph = new Map();
   const canonical = new Map();
   for (const root of roots) {
@@ -110,6 +128,9 @@ async function dependencyGraph(roots) {
           continue;
         }
         throw error;
+      }
+      if (optional && !(await supportsTarget(child, target))) {
+        continue;
       }
       dependencies.push({ name, source: child });
       if (!canonical.has(name)) {
@@ -139,7 +160,7 @@ function visiblePackage(layout, consumer, name) {
 
 /** 顶层共享同一来源；版本或解析环境冲突时，只在真实消费者下保留局部副本。 */
 async function stageGraph(options, roots) {
-  const { graph, canonical } = await dependencyGraph(roots);
+  const { graph, canonical } = await dependencyGraph(roots, options.target);
   const layout = new Map();
   const pending = [];
   const place = (source, into) => {
@@ -173,6 +194,7 @@ async function stageGraph(options, roots) {
 }
 
 export async function stageExternalRuntimeDependencies(options) {
+  options.target ??= { os: process.platform, cpu: process.arch };
   const roots = [];
   for (const workspacePackage of options.packages) {
     const source = path.join(options.repoRoot, 'packages', workspacePackage.dir);
