@@ -5,6 +5,7 @@ export interface PetTextureSource {
   readonly row: number;
   readonly frameCount: number;
   readonly frameDuration: number;
+  readonly linearFrames?: boolean | undefined;
 }
 
 export interface PetWebglSources {
@@ -33,13 +34,26 @@ export function petTextureRegion(source: {
   readonly rows: number;
   readonly row: number;
   readonly frame: number;
+  readonly linearFrames?: boolean | undefined;
 }) {
+  const column = source.linearFrames === true ? source.frame % source.columns : source.frame;
+  const row =
+    source.linearFrames === true
+      ? source.row + Math.floor(source.frame / source.columns)
+      : source.row;
   return {
-    offsetX: source.frame / source.columns,
-    offsetY: source.row / source.rows,
+    offsetX: column / source.columns,
+    offsetY: row / source.rows,
     scaleX: 1 / source.columns,
     scaleY: 1 / source.rows,
   };
+}
+
+export function petTextureFitsLimit(
+  size: { readonly width: number; readonly height: number },
+  maxTextureSize: number,
+): boolean {
+  return size.width <= maxTextureSize && size.height <= maxTextureSize;
 }
 
 export function petWebglSource(input: {
@@ -52,6 +66,7 @@ export function petWebglSource(input: {
   readonly loop?: boolean;
   readonly smoothRow?: string | undefined;
   readonly smoothKeyFrameCount?: number;
+  readonly smoothTextureColumns?: number | undefined;
   readonly smoothFactor: number;
 }): PetWebglSources {
   const atlas = {
@@ -69,19 +84,24 @@ export function petWebglSource(input: {
   if (input.frameDuration <= 0) {
     smoothPlaybackFrameCount = input.frameCount;
   } else if (input.loop === false) {
-    smoothPlaybackFrameCount =
-      (input.frameCount - 1) * input.smoothFactor + 1;
+    smoothPlaybackFrameCount = (input.frameCount - 1) * input.smoothFactor + 1;
   }
   const smoothTextureFrameCount =
     (input.smoothKeyFrameCount ?? input.frameCount) * input.smoothFactor;
+  const smoothColumns = Math.min(
+    input.smoothTextureColumns ?? smoothTextureFrameCount,
+    smoothTextureFrameCount,
+  );
+  const smoothRows = Math.ceil(smoothTextureFrameCount / smoothColumns);
   return {
     primary: {
       url: input.smoothRow,
-      columns: smoothTextureFrameCount,
-      rows: 1,
+      columns: smoothColumns,
+      rows: smoothRows,
       row: 0,
       frameCount: smoothPlaybackFrameCount,
       frameDuration: Math.round(input.frameDuration / input.smoothFactor),
+      ...(smoothRows > 1 ? { linearFrames: true } : {}),
     },
     fallback: atlas,
   };
@@ -204,14 +224,6 @@ export class PetWebglRenderer {
         return;
       }
       options.onUnavailable(primaryError);
-      if (sources.fallback === undefined) {
-        return;
-      }
-      void this.load(sources.fallback, version).catch((fallbackError: unknown) => {
-        if (version === this.loadVersion) {
-          options.onUnavailable(fallbackError);
-        }
-      });
     });
   }
 
@@ -282,6 +294,17 @@ export class PetWebglRenderer {
     if (version !== this.loadVersion || this.gl === null) {
       return;
     }
+    const maxTextureSize = this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number;
+    if (
+      !petTextureFitsLimit(
+        { width: image.naturalWidth, height: image.naturalHeight },
+        maxTextureSize,
+      )
+    ) {
+      throw new Error(
+        `WebGL texture ${String(image.naturalWidth)}×${String(image.naturalHeight)} exceeds ${String(maxTextureSize)}`,
+      );
+    }
     const texture = this.gl.createTexture();
     if (texture === null) {
       throw new Error('WebGL texture creation failed');
@@ -300,6 +323,10 @@ export class PetWebglRenderer {
         this.gl.UNSIGNED_BYTE,
         image,
       );
+      const uploadError = this.gl.getError();
+      if (uploadError !== this.gl.NO_ERROR) {
+        throw new Error(`WebGL texture upload failed (${String(uploadError)})`);
+      }
     } catch (error) {
       this.gl.deleteTexture(texture);
       throw error;

@@ -27,14 +27,30 @@ import cyberSuccubus from '@/assets/pets/cyber-succubus.webp';
 import astralWeaverHd from '@/assets/pets/hd/astral-weaver.webp';
 import azureMuseHd from '@/assets/pets/hd/azure-muse.webp';
 import blushLadyHd from '@/assets/pets/hd/blush-lady.webp';
+import crimsonHostessHd from '@/assets/pets/hd/crimson-hostess.webp';
 import crimsonReverieHd from '@/assets/pets/hd/crimson-reverie.webp';
+import demonManagerHd from '@/assets/pets/hd/demon-manager.webp';
+import lazyLandladyHd from '@/assets/pets/hd/lazy-landlady.webp';
+import midnightDivaHd from '@/assets/pets/hd/midnight-diva.webp';
+import neonAgentHd from '@/assets/pets/hd/neon-agent.webp';
 import neonRoseHd from '@/assets/pets/hd/neon-rose.webp';
+import obsidianSecretaryHd from '@/assets/pets/hd/obsidian-secretary.webp';
+import rainDetectiveHd from '@/assets/pets/hd/rain-detective.webp';
 import roseMaidHd from '@/assets/pets/hd/rose-maid.webp';
+import starshipMedicHd from '@/assets/pets/hd/starship-medic.webp';
 import maiSenpai from '@/assets/pets/mai-senpai.webp';
 import neonRose from '@/assets/pets/neon-rose.webp';
+import neonAgent from '@/assets/pets/neon-agent.webp';
 import nocturneCatgirl from '@/assets/pets/nocturne-catgirl.webp';
+import obsidianSecretary from '@/assets/pets/obsidian-secretary.webp';
 import obsidianBunny from '@/assets/pets/obsidian-bunny.webp';
+import crimsonHostess from '@/assets/pets/crimson-hostess.webp';
+import demonManager from '@/assets/pets/demon-manager.webp';
+import lazyLandlady from '@/assets/pets/lazy-landlady.webp';
+import midnightDiva from '@/assets/pets/midnight-diva.webp';
+import rainDetective from '@/assets/pets/rain-detective.webp';
 import roseMaid from '@/assets/pets/rose-maid.webp';
+import starshipMedic from '@/assets/pets/starship-medic.webp';
 import urbanWitch from '@/assets/pets/urban-witch.webp';
 import { BUILT_IN_SMOOTH_ROWS } from '@/features/preferences/model/desktop-pet-smooth-rows.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
@@ -79,6 +95,8 @@ export interface AnimatedDesktopPet {
   readonly aura?: DesktopPetAura | undefined;
   /** 补帧条带（S6）：row 0–8 各一条 3 倍帧的横向 WebP，仅启用中的内置宠物使用。 */
   readonly smoothRows?: readonly string[] | undefined;
+  /** 补帧纹理的每行最大帧数；缺省为旧版单行条带。 */
+  readonly smoothTextureColumns?: number | undefined;
 }
 
 export interface DesktopPetAura {
@@ -97,7 +115,7 @@ function builtInPet(
   name: string,
   description: string,
   spritesheet: string,
-  extras: Pick<AnimatedDesktopPet, 'hdSpritesheet' | 'aura'> = {},
+  extras: Pick<AnimatedDesktopPet, 'hdSpritesheet' | 'aura' | 'smoothTextureColumns'> = {},
 ): AnimatedDesktopPet {
   return {
     id,
@@ -106,6 +124,9 @@ function builtInPet(
     spritesheet,
     ...(extras.hdSpritesheet === undefined ? {} : { hdSpritesheet: extras.hdSpritesheet }),
     ...(extras.aura === undefined ? {} : { aura: extras.aura }),
+    ...(extras.smoothTextureColumns === undefined
+      ? {}
+      : { smoothTextureColumns: extras.smoothTextureColumns }),
     ...(BUILT_IN_SMOOTH_ROWS[id] === undefined ? {} : { smoothRows: BUILT_IN_SMOOTH_ROWS[id] }),
     origin: 'builtin',
     spriteVersionNumber: 2,
@@ -146,6 +167,38 @@ export const BUILT_IN_ANIMATED_PETS = [
   builtInPet('astral-weaver', '星河织梦', '清冷、梦幻的成年银发星河女性。', astralWeaver, {
     hdSpritesheet: astralWeaverHd,
     aura: { halo: astralWeaverHalo, particles: astralWeaverParticles },
+  }),
+  builtInPet('obsidian-secretary', '黑曜石秘书', '冷静严谨的成年行政秘书。', obsidianSecretary, {
+    hdSpritesheet: obsidianSecretaryHd,
+    smoothTextureColumns: 12,
+  }),
+  builtInPet('midnight-diva', '午夜歌姬', '华丽自信的成年午夜舞台歌姬。', midnightDiva, {
+    hdSpritesheet: midnightDivaHd,
+    smoothTextureColumns: 12,
+  }),
+  builtInPet('neon-agent', '霓虹特工', '利落敏锐的成年未来都市特工。', neonAgent, {
+    hdSpritesheet: neonAgentHd,
+    smoothTextureColumns: 12,
+  }),
+  builtInPet('crimson-hostess', '红狐老板娘', '热情从容的成年红狐酒馆老板娘。', crimsonHostess, {
+    hdSpritesheet: crimsonHostessHd,
+    smoothTextureColumns: 12,
+  }),
+  builtInPet('rain-detective', '雨夜侦探', '沉着神秘的成年雨夜侦探。', rainDetective, {
+    hdSpritesheet: rainDetectiveHd,
+    smoothTextureColumns: 12,
+  }),
+  builtInPet('starship-medic', '星舰医官', '温柔可靠的成年星舰医官。', starshipMedic, {
+    hdSpritesheet: starshipMedicHd,
+    smoothTextureColumns: 12,
+  }),
+  builtInPet('demon-manager', '契约主管', '强势干练的成年恶魔系主管。', demonManager, {
+    hdSpritesheet: demonManagerHd,
+    smoothTextureColumns: 12,
+  }),
+  builtInPet('lazy-landlady', '慵懒房东', '优雅松弛的成年都市房东。', lazyLandlady, {
+    hdSpritesheet: lazyLandladyHd,
+    smoothTextureColumns: 12,
   }),
 ] as const;
 

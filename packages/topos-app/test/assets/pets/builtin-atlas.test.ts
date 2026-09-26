@@ -53,7 +53,7 @@ describe('内置 v2 桌宠图集', () => {
     },
   );
 
-  it('成熟系六只都随包提供高清图集', () => {
+  it('成熟系十四只都随包提供高清图集', () => {
     expect(HD_PETS.map((pet) => pet.id)).toEqual([
       'azure-muse',
       'crimson-reverie',
@@ -61,6 +61,14 @@ describe('内置 v2 桌宠图集', () => {
       'neon-rose',
       'blush-lady',
       'astral-weaver',
+      'obsidian-secretary',
+      'midnight-diva',
+      'neon-agent',
+      'crimson-hostess',
+      'rain-detective',
+      'starship-medic',
+      'demon-manager',
+      'lazy-landlady',
     ]);
   });
 
@@ -118,9 +126,14 @@ describe('内置 v2 桌宠图集', () => {
         const size = webpSize(
           readFileSync(path.join(PETS_DIR, 'smooth', id, `row-${String(row)}.webp`)),
         );
+        const frameCount = desktopPetRowFrameCount(row) * 3;
+        const textureColumns = Math.min(
+          ('smoothTextureColumns' in pet ? pet.smoothTextureColumns : undefined) ?? frameCount,
+          frameCount,
+        );
         expect(size).toEqual({
-          width: desktopPetRowFrameCount(row) * 3 * 192 * density,
-          height: 208 * density,
+          width: textureColumns * 192 * density,
+          height: Math.ceil(frameCount / textureColumns) * 208 * density,
         });
       });
     },
