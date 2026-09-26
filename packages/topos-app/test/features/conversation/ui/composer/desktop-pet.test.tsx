@@ -389,6 +389,42 @@ describe('输入框上的小搭桌宠', () => {
     expect([row(), frame()]).toEqual(['0', '0']);
   });
 
+  it('空闲时触摸，动作播完后回到待机首帧并保持静止', () => {
+    vi.useFakeTimers();
+    const view = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
+    const pet = view.getByRole('button');
+    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    const sprite = () => pet.querySelector('[data-pet-frame-index]') as HTMLElement;
+    const at = () => [
+      sprite().getAttribute('data-pet-sprite-row'),
+      sprite().getAttribute('data-pet-frame-index'),
+    ];
+
+    fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
+    fireEvent.pointerLeave(pet);
+    act(() => vi.advanceTimersByTime(380 * 2));
+    expect(at()).toEqual(['3', '2']);
+
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
+    // 以半帧为步长连续采样：任何循环都会在一帧时长内换帧。
+    const samples = Array.from({ length: 12 }, () => {
+      act(() => vi.advanceTimersByTime(260));
+      return at().join(':');
+    });
+    expect(new Set(samples)).toEqual(new Set(['0:0']));
+  });
+
   it('系统减少动态效果时固定在宠物自身动作的第一帧', () => {
     vi.useFakeTimers();
     vi.spyOn(window, 'matchMedia').mockReturnValue({
