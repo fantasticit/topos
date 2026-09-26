@@ -14,8 +14,16 @@ async function dependenciesOf(packageRoot, workspace = false) {
   const manifestPath = path.join(packageRoot, 'package.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const dependencies = manifest.dependencies ?? {};
+  const optionalDependencies = manifest.optionalDependencies ?? {};
   if (typeof dependencies !== 'object' || dependencies === null || Array.isArray(dependencies)) {
     throw new TypeError(`${manifestPath} 的 dependencies 不是对象。`);
+  }
+  if (
+    typeof optionalDependencies !== 'object' ||
+    optionalDependencies === null ||
+    Array.isArray(optionalDependencies)
+  ) {
+    throw new TypeError(`${manifestPath} 的 optionalDependencies 不是对象。`);
   }
   const selected = workspace ? manifest.topos?.runtimeDependencies : undefined;
   if (selected !== undefined) {
@@ -25,9 +33,14 @@ async function dependenciesOf(packageRoot, workspace = false) {
     ) {
       throw new TypeError(`${manifestPath} 的 topos.runtimeDependencies 必须只包含已声明的依赖。`);
     }
-    return [...new Set(selected)].sort().map((name) => [name, dependencies[name]]);
+    return [...new Set(selected)].sort().map((name) => [name, dependencies[name], false]);
   }
-  return Object.entries(dependencies).sort(([left], [right]) => left.localeCompare(right));
+  return [
+    ...Object.entries(dependencies).map(([name, range]) => [name, range, false]),
+    ...Object.entries(optionalDependencies)
+      .filter(([name]) => !Object.hasOwn(dependencies, name))
+      .map(([name, range]) => [name, range, true]),
+  ].sort(([left], [right]) => left.localeCompare(right));
 }
 
 async function packageRootOf(name, from) {
@@ -88,8 +101,16 @@ async function dependencyGraph(roots) {
     }
     const dependencies = [];
     graph.set(source, dependencies);
-    for (const [name] of await dependenciesOf(source)) {
-      const child = await packageRootOf(name, path.join(source, 'package.json'));
+    for (const [name, , optional] of await dependenciesOf(source)) {
+      let child;
+      try {
+        child = await packageRootOf(name, path.join(source, 'package.json'));
+      } catch (error) {
+        if (optional) {
+          continue;
+        }
+        throw error;
+      }
       dependencies.push({ name, source: child });
       if (!canonical.has(name)) {
         canonical.set(name, child);

@@ -81,6 +81,6 @@ pnpm pet:publish check ./path/to/my-pet
 pnpm pet:publish publish ./path/to/my-pet ./dist/pets
 ```
 
-第一条检查仓库内所有内置宠物及 108 条动作纹理；第二条检查单个新包的协议和真实 WebP 尺寸；第三条生成不可覆盖的发布目录及带 SHA-256 的 `release.json`。发布失败时不得安装或随包分发。
+第一条检查仓库内所有内置宠物及 108 条动作纹理；第二条检查单个新包的协议和真实 WebP 尺寸；第三条原子生成不可覆盖的发布目录及带 SHA-256 的 `release.json`。schemaVersion 2 安装器要求该清单存在并逐文件核对，发布失败或清单不匹配时不得安装或随包分发。
 
 schemaVersion 1 仍可安装并使用旧图集渲染，但不会自动获得缺失的动作细节。所有新宠物必须按 schemaVersion 2 设计足够的动作帧。

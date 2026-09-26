@@ -2,3 +2,5 @@ packages:
   - packages/*
   - tools
   - tools/eslint-plugin-topos
+allowBuilds:
+  sharp: true

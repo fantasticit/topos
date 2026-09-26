@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import path from 'node:path';
 
 import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
@@ -55,7 +56,8 @@ export function createDesktopPetInstallTool(
         const manifest = JSON.parse(await context.fs.readFile(manifestPath.path)) as unknown;
         const spritesheet = await context.fs.readBytes(sheetPath.path);
         const native = await readNativeMotionPackage(context, directory, manifest);
-        const pet = installUserPet(home, { manifest, spritesheet, ...native });
+        await verifyReleasePackage(context, directory, manifest, native);
+        const pet = await installUserPet(home, { manifest, spritesheet, ...native });
         onInstalled?.(pet);
         return { ok: true, output: `已安装桌面宠物“${pet.name}”（${pet.id}）。` };
       } catch (error) {
@@ -66,6 +68,64 @@ export function createDesktopPetInstallTool(
       }
     },
   };
+}
+
+async function verifyReleasePackage(
+  context: ToolContext,
+  directory: string,
+  manifest: unknown,
+  native: { readonly motion?: unknown },
+): Promise<void> {
+  if ((manifest as Record<string, unknown>).schemaVersion !== 2) {
+    return;
+  }
+  const releasePath = guardReadPath(context, path.join(directory, 'release.json'));
+  if (releasePath.kind === 'rejected') {
+    throw new Error('无权校验 release.json。');
+  }
+  let release: unknown;
+  try {
+    release = JSON.parse(await context.fs.readFile(releasePath.path)) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new Error('release.json 不是有效 JSON。');
+    }
+    throw new Error('Topos schemaVersion 2 宠物包必须包含 release.json。');
+  }
+  if (typeof release !== 'object' || release === null) {
+    throw new Error('release.json 必须是对象。');
+  }
+  const row = release as Record<string, unknown>;
+  const manifestRow = manifest as Record<string, unknown>;
+  const actions = (native.motion as StoredPetMotion | undefined)?.actions ?? [];
+  const files = [
+    'pet.json',
+    'spritesheet.webp',
+    'motion.json',
+    ...actions.map((item) => item.strip),
+  ];
+  const hashes = row.files;
+  if (
+    row.schemaVersion !== 1 ||
+    row.petId !== manifestRow.id ||
+    row.renderer !== 'topos-webgl-v1' ||
+    typeof hashes !== 'object' ||
+    hashes === null ||
+    Object.keys(hashes).sort().join('\n') !== [...files].sort().join('\n')
+  ) {
+    throw new Error('release.json 与宠物包文件集合不一致。');
+  }
+  for (const relative of files) {
+    const guarded = guardReadPath(context, path.join(directory, relative));
+    if (guarded.kind === 'rejected') {
+      throw new Error(`无权校验 ${relative}。`);
+    }
+    const bytes = await context.fs.readBytes(guarded.path);
+    const actual = crypto.createHash('sha256').update(bytes).digest('hex');
+    if ((hashes as Record<string, unknown>)[relative] !== actual) {
+      throw new Error(`release.json 的 ${relative} SHA-256 不匹配。`);
+    }
+  }
 }
 
 async function readNativeMotionPackage(

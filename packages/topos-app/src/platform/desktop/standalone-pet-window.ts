@@ -109,7 +109,10 @@ export function writeStandalonePetSnapshot(
   storage: SnapshotStorage,
   snapshot: StandalonePetSnapshot,
 ): void {
-  storage.setItem(STANDALONE_PET_STORAGE_KEY, JSON.stringify(snapshot));
+  // 用户宠物的动作条带是 data URL，整包可达数十 MB，不能写进 WebView 的 localStorage。
+  // 独立窗口启动时先恢复轻量状态，完整资源随后由 BroadcastChannel 实时送达。
+  const persistent = snapshot.pet?.origin === 'user' ? { ...snapshot, pet: undefined } : snapshot;
+  storage.setItem(STANDALONE_PET_STORAGE_KEY, JSON.stringify(persistent));
 }
 
 export async function setStandalonePetVisible(

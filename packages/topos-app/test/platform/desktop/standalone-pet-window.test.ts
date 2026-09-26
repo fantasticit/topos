@@ -30,6 +30,36 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot(storage)).toEqual(SNAPSHOT);
   });
 
+  it('用户动作条带不写入 localStorage，避免超过 WebView 配额', () => {
+    let serialized = '';
+    writeStandalonePetSnapshot(
+      {
+        getItem: () => null,
+        setItem: (_key, value) => {
+          serialized = value;
+        },
+      },
+      {
+        ...SNAPSHOT,
+        selectedPetId: 'user-pet',
+        pet: {
+          id: 'user-pet',
+          name: '用户宠物',
+          description: '原生动作宠物',
+          origin: 'user',
+          spritesheet: `data:image/webp;base64,${'A'.repeat(1_000)}`,
+          spriteVersionNumber: 2,
+          columns: 8,
+          rows: 11,
+          cellWidth: 192,
+          cellHeight: 208,
+        },
+      },
+    );
+    expect(serialized).not.toContain('data:image');
+    expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
+  });
+
   it('恢复随应用分发的动画宠物快照', () => {
     const snapshot: StandalonePetSnapshot = {
       ...SNAPSHOT,

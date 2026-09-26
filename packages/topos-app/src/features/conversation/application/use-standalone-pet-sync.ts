@@ -22,8 +22,8 @@ export interface StandalonePetSyncSnapshot {
 }
 
 export interface StandalonePetVisibilityRequest {
-  readonly type: 'visibility-request';
-  readonly visible: boolean;
+  readonly type: 'visibility-request' | 'asset-request';
+  readonly visible?: boolean;
 }
 
 export function useStandalonePetSync(
@@ -36,9 +36,24 @@ export function useStandalonePetSync(
   onVisibilityChange?: (visible: boolean) => void,
 ): void {
   const channel = useRef<BroadcastChannel | null>(null);
+  const lastBroadcastPet = useRef<AnimatedDesktopPet | undefined>(undefined);
   const selectedPet = desktopPetById(selectedPetId, pets);
   const pet =
     selectedPet !== undefined && isInstalledDesktopPet(selectedPet) ? selectedPet : undefined;
+  const latestSnapshot = useRef<StandalonePetSyncSnapshot>({
+    visible,
+    selectedPetId,
+    petScale,
+    phase,
+    ...(pet === undefined ? {} : { pet }),
+  });
+  latestSnapshot.current = {
+    visible,
+    selectedPetId,
+    petScale,
+    phase,
+    ...(pet === undefined ? {} : { pet }),
+  };
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {
@@ -52,6 +67,8 @@ export function useStandalonePetSync(
       const message = event.data as Partial<StandalonePetVisibilityRequest> | null;
       if (message?.type === 'visibility-request' && typeof message.visible === 'boolean') {
         onVisibilityChange?.(message.visible);
+      } else if (message?.type === 'asset-request') {
+        channel.current?.postMessage(latestSnapshot.current);
       }
     };
     return () => {
@@ -64,18 +81,15 @@ export function useStandalonePetSync(
     if (port === undefined) {
       return;
     }
-    const snapshot: StandalonePetSyncSnapshot = {
-      visible,
-      selectedPetId,
-      petScale,
-      phase,
-      ...(pet === undefined ? {} : { pet }),
-    };
+    const snapshot = latestSnapshot.current;
     try {
       port.writeSnapshot(snapshot);
     } catch {
       // 无存储权限时仍用 BroadcastChannel 完成这一轮实时同步。
     }
-    channel.current?.postMessage(snapshot);
+    // 大型用户宠物只在资产对象变化时跨 WebView 克隆一次；阶段变化只发送轻量状态。
+    const includePet = pet !== undefined && lastBroadcastPet.current !== pet;
+    channel.current?.postMessage(includePet ? snapshot : { ...snapshot, pet: undefined });
+    lastBroadcastPet.current = pet;
   }, [pet, petScale, phase, port, selectedPetId, visible]);
 }

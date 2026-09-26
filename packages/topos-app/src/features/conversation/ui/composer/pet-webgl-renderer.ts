@@ -300,6 +300,12 @@ export class PetWebglRenderer {
     if (version !== this.loadVersion || this.gl === null) {
       return;
     }
+    const maxTextureSize = Number(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE));
+    if (image.naturalWidth > maxTextureSize || image.naturalHeight > maxTextureSize) {
+      throw new Error(
+        `Pet texture ${String(image.naturalWidth)}×${String(image.naturalHeight)} exceeds WebGL MAX_TEXTURE_SIZE ${String(maxTextureSize)}`,
+      );
+    }
     const texture = this.gl.createTexture();
     if (texture === null) {
       throw new Error('WebGL texture creation failed');
@@ -318,6 +324,10 @@ export class PetWebglRenderer {
         this.gl.UNSIGNED_BYTE,
         image,
       );
+      const uploadError = this.gl.getError();
+      if (uploadError !== this.gl.NO_ERROR) {
+        throw new Error(`WebGL pet texture upload failed with error ${String(uploadError)}`);
+      }
     } catch (error) {
       this.gl.deleteTexture(texture);
       throw error;
