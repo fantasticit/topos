@@ -24,9 +24,15 @@ export const DESKTOP_UX_TEST_TARGETS = [
    */
   ...[
     'packages/topos-app/src/features/conversation/ui/composer/DesktopPet.tsx',
-    'packages/topos-app/src/features/conversation/ui/composer/PetThemeAura.tsx',
     'packages/topos-app/src/features/conversation/ui/composer/desktop-pet.module.css',
   ].map((file) => [file, ['test/features/conversation/ui/composer/desktop-pet.test.tsx']]),
+  [
+    'packages/topos-app/src/features/conversation/ui/composer/PetThemeAura.tsx',
+    [
+      'test/features/conversation/ui/composer/pet-theme-aura.test.tsx',
+      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+    ],
+  ],
   [
     'packages/topos-app/src/features/conversation/ui/composer/StandaloneDesktopPet.tsx',
     ['test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx'],

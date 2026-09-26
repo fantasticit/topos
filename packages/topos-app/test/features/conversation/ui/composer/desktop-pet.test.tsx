@@ -470,6 +470,7 @@ describe('桌宠图集清晰度', () => {
 describe('桌宠主题光效', () => {
   const AURA_PET = {
     ...INSTALLED_PET,
+    origin: 'builtin' as const,
     aura: {
       halo: '/assets/pets/aura/test-v2-pet-halo.webp',
       particles: '/assets/pets/aura/test-v2-pet-particles.webp',
@@ -486,15 +487,32 @@ describe('桌宠主题光效', () => {
       'utf8',
     );
 
-  it('空闲时熄灭，任务运行时点亮', () => {
-    const view = render(<DesktopPet phase="idle" pet={AURA_PET} />);
-    expect(auraOf(view)?.getAttribute('data-pet-aura')).toBe('off');
+  it.each([
+    ['idle', 'off'],
+    ['running', 'on'],
+    ['queued', 'on'],
+    ['needs-input', 'off'],
+    ['error', 'off'],
+  ] as const)('会话阶段为 %s 时光效为 %s', (phase, expected) => {
+    expect(
+      auraOf(render(<DesktopPet phase={phase} pet={AURA_PET} />))?.getAttribute('data-pet-aura'),
+    ).toBe(expected);
+  });
 
-    view.rerender(<DesktopPet phase="running" pet={AURA_PET} />);
-    expect(auraOf(view)?.getAttribute('data-pet-aura')).toBe('on');
-
+  it('任务结束回到空闲时熄灭', () => {
+    const view = render(<DesktopPet phase="running" pet={AURA_PET} />);
     view.rerender(<DesktopPet phase="idle" pet={AURA_PET} />);
     expect(auraOf(view)?.getAttribute('data-pet-aura')).toBe('off');
+  });
+
+  it('熄灭时动画冻结在当前帧淡出，而不是被撤掉', () => {
+    const css = petCss();
+    const onRules = css.match(/\.themeAura\[data-pet-aura='on'\][^{]*\{[^}]*\}/gu) ?? [];
+
+    expect(css).toMatch(/\n\.auraHalo\s*\{[^}]*animation:[^;]*\bpaused;/u);
+    expect(css).toMatch(/\n\.auraParticles\s*\{[^}]*animation:[^;]*\bpaused;/u);
+    expect(onRules.join('\n')).toMatch(/animation-play-state:\s*running/u);
+    onRules.forEach((rule) => expect(rule).not.toMatch(/\banimation(-name)?:/u));
   });
 
   it('光晕与两份错开的粒子都使用该宠物自己的主题素材', () => {
@@ -560,7 +578,10 @@ describe('桌宠主题光效', () => {
       petCss().match(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/u)?.[1] ?? '';
 
     expect(reduced).toMatch(/\.auraParticles\s*\{[^}]*display:\s*none/u);
-    expect(reduced).toMatch(/\.auraHalo\s*\{[^}]*animation:\s*none/u);
+    const halo = reduced.match(/\.auraHalo\s*\{([^}]*)\}/gu) ?? [];
+    expect(halo).toHaveLength(1);
+    expect(halo[0]).toMatch(/animation:\s*none/u);
+    expect(halo[0]).toMatch(/opacity:\s*0\.8;/u);
     expect(reduced).toMatch(/\.themeAura\s*\{[^}]*transition:\s*none/u);
   });
 

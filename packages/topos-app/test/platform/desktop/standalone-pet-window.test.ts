@@ -97,7 +97,7 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
   });
 
-  it('独立桌宠快照带着主题光效往返，独立窗口也显示该宠物的光效', () => {
+  it('独立桌宠快照带着主题光效素材往返', () => {
     const snapshot: StandalonePetSnapshot = {
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',

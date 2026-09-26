@@ -119,8 +119,8 @@ describe('独立桌宠窗口', () => {
   });
 });
 
-describe('独立桌宠窗口的图集清晰度', () => {
-  it('从快照启用的内置宠物加载高清图集', () => {
+describe('独立桌宠窗口的图集清晰度与主题光效', () => {
+  it('从快照启用的内置宠物加载高清图集与主题光效', () => {
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     const view = render(
       <StandaloneDesktopPet
@@ -136,6 +136,10 @@ describe('独立桌宠窗口的图集清晰度', () => {
             origin: 'builtin',
             spritesheet: '/assets/pets/azure-muse.webp',
             hdSpritesheet: '/assets/pets/hd/azure-muse.webp',
+            aura: {
+              halo: '/assets/pets/aura/azure-muse-halo.webp',
+              particles: '/assets/pets/aura/azure-muse-particles.webp',
+            },
             spriteVersionNumber: 2,
             columns: 8,
             rows: 11,
@@ -154,5 +158,7 @@ describe('独立桌宠窗口的图集清晰度', () => {
     const sprite = view.container.querySelector('[data-pet-frame-index]') as HTMLElement;
 
     expect(sprite.style.backgroundImage).toContain('/assets/pets/hd/azure-muse.webp');
+    const halo = view.container.querySelector('[data-pet-aura-layer="halo"]') as HTMLElement;
+    expect(halo.style.backgroundImage).toContain('/assets/pets/aura/azure-muse-halo.webp');
   });
 });

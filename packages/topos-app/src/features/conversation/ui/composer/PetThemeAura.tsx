@@ -2,12 +2,15 @@ import {
   isInstalledDesktopPet,
   type DesktopPetChoice,
   type DesktopPetAura,
-} from '@/features/preferences/model/desktop-pet-catalog.js';
+} from '@/features/preferences/model/index.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
 
-/** 主题光效只属于启用中的桌宠；预览不响应互动，也不叠加动画层。 */
+/**
+ * 主题光效只属于启用中的内置桌宠：预览不响应互动，也不叠加动画层；用户安装的宠物即使
+ * 带着 aura 字段回流（例如被改动过的快照），也保持通用任务光效。
+ */
 export function themeAuraOf(pet: DesktopPetChoice, preview: boolean): DesktopPetAura | undefined {
-  return isInstalledDesktopPet(pet) && !preview ? pet.aura : undefined;
+  return isInstalledDesktopPet(pet) && pet.origin === 'builtin' && !preview ? pet.aura : undefined;
 }
 
 /** 主题光效层：光晕 + 两份错开半周期的粒子，位于宠物本体之后，只由 `lit` 决定点亮与否。 */
@@ -27,12 +30,14 @@ export function PetThemeAura(props: {
         style={{ backgroundImage: `url(${aura.halo})` }}
       />
       {/* 两份粒子错开半周期叠放，一份淡出时另一份正在升起，形成连续上浮。 */}
-      {[
-        styles.auraParticles,
-        `${styles.auraParticles ?? ''} ${styles.auraParticlesLate ?? ''}`,
-      ].map((className) => (
+      {(
+        [
+          ['early', styles.auraParticles],
+          ['late', `${styles.auraParticles ?? ''} ${styles.auraParticlesLate ?? ''}`],
+        ] as const
+      ).map(([key, className]) => (
         <span
-          key={className}
+          key={key}
           className={className}
           data-pet-aura-layer="particles"
           style={{ backgroundImage: `url(${aura.particles})` }}

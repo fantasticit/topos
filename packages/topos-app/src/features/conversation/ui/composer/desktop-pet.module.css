@@ -281,16 +281,25 @@
   background-size: 100% 100%;
 }
 
-.themeAura[data-pet-aura='on'] .auraHalo {
-  animation: pet-aura-breathe 2.4s ease-in-out infinite;
+/*
+ * 动画常驻、熄灭时暂停：撤掉动画会让光晕与粒子在淡出的第一帧跳回静止态（两份粒子叠成
+ * 双倍亮度），先闪一下再消失；暂停则冻结在当前帧淡出。点亮只切换播放状态。
+ */
+.auraHalo {
+  animation: pet-aura-breathe 2.4s ease-in-out infinite paused;
 }
 
-.themeAura[data-pet-aura='on'] .auraParticles {
-  animation: pet-aura-rise 6s linear infinite;
+.auraParticles {
+  animation: pet-aura-rise 6s linear infinite paused;
 }
 
-.themeAura[data-pet-aura='on'] .auraParticlesLate {
+.auraParticlesLate {
   animation-delay: -3s;
+}
+
+.themeAura[data-pet-aura='on'] .auraHalo,
+.themeAura[data-pet-aura='on'] .auraParticles {
+  animation-play-state: running;
 }
 
 @keyframes pet-aura-breathe {
@@ -675,10 +684,6 @@
     animation: none;
     opacity: 0.8;
     transform: none;
-  }
-
-  .themeAura[data-pet-aura='on'] .auraHalo {
-    animation: none;
   }
 
   .auraParticles {
