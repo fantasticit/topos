@@ -12,6 +12,7 @@ import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js
 const CONTENT_FPS = [10, 15, 15, 12, 15, 10, 10, 12, 12] as const;
 
 const motion: DesktopPetMotionProfile = {
+  schemaVersion: 1,
   renderer: 'topos-webgl-v1',
   cellWidth: 192,
   cellHeight: 208,

@@ -109,8 +109,6 @@ import astralWeaverRow8 from '@/assets/pets/smooth/astral-weaver/row-8.webp';
 
 import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js';
 
-const TEXTURE_FRAME_FACTOR = 3;
-
 export const BUILT_IN_SMOOTH_ROWS: Readonly<Record<string, readonly string[]>> = {
   'mai-senpai': [
     maiSenpaiRow0,
@@ -273,6 +271,8 @@ const ACTION_IDS = [
   'review',
 ] as const;
 const KEY_FRAME_COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6] as const;
+const TEXTURE_FRAME_COUNTS = [18, 24, 24, 12, 15, 24, 18, 18, 18] as const;
+const ONCE_FRAME_COUNTS = [16, 22, 22, 10, 13, 22, 16, 16, 16] as const;
 const CONTENT_FPS = [10, 15, 15, 12, 15, 10, 10, 12, 12] as const;
 
 /** Topos 内置宠物发布产物：每个动作自带纹理帧数、内容 FPS 与安全混合边。 */
@@ -281,6 +281,7 @@ export const BUILT_IN_PET_MOTIONS: Readonly<Record<string, DesktopPetMotionProfi
     Object.entries(BUILT_IN_SMOOTH_ROWS).map(([id, rows]) => [
       id,
       {
+        schemaVersion: 1,
         renderer: 'topos-webgl-v1',
         cellWidth: 192,
         cellHeight: 208,
@@ -295,7 +296,7 @@ export const BUILT_IN_PET_MOTIONS: Readonly<Record<string, DesktopPetMotionProfi
             : 1,
         actions: rows.map((strip, row) => {
           const keyFrameCount = KEY_FRAME_COUNTS[row] ?? 1;
-          const textureFrameCount = keyFrameCount * TEXTURE_FRAME_FACTOR;
+          const textureFrameCount = TEXTURE_FRAME_COUNTS[row] ?? keyFrameCount;
           return {
             id: ACTION_IDS[row] ?? 'idle',
             row,
@@ -303,7 +304,7 @@ export const BUILT_IN_PET_MOTIONS: Readonly<Record<string, DesktopPetMotionProfi
             keyFrameCount,
             textureFrameCount,
             loopFrameCount: textureFrameCount,
-            onceFrameCount: (keyFrameCount - 1) * TEXTURE_FRAME_FACTOR + 1,
+            onceFrameCount: ONCE_FRAME_COUNTS[row] ?? textureFrameCount,
             fps: CONTENT_FPS[row] ?? 12,
             interpolate: true,
             blockedBlendFrames: BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES[id]?.[row] ?? [],

@@ -60,6 +60,8 @@ export const DESKTOP_PET_V1 = {
 } as const;
 
 export interface AnimatedDesktopPet {
+  /** 内置与新安装包明确登记协议版本；缺省只用于恢复旧快照。 */
+  readonly schemaVersion?: 1 | 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -101,6 +103,7 @@ function builtInPet(
   extras: Pick<AnimatedDesktopPet, 'hdSpritesheet' | 'aura'> = {},
 ): AnimatedDesktopPet {
   return {
+    schemaVersion: 2,
     id,
     name,
     description,

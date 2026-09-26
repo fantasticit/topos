@@ -12,6 +12,7 @@ export interface DesktopPetMotionAction {
 }
 
 export interface DesktopPetMotionProfile {
+  readonly schemaVersion: 1;
   readonly renderer: 'topos-webgl-v1';
   readonly cellWidth: number;
   readonly cellHeight: number;
@@ -93,6 +94,7 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
   }
   const row = value as Record<string, unknown>;
   if (
+    (row.schemaVersion !== undefined && row.schemaVersion !== 1) ||
     row.renderer !== 'topos-webgl-v1' ||
     row.cellWidth !== 192 ||
     row.cellHeight !== 208 ||
@@ -108,6 +110,7 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
     return undefined;
   }
   return {
+    schemaVersion: 1,
     renderer: 'topos-webgl-v1',
     cellWidth: 192,
     cellHeight: 208,

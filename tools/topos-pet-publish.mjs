@@ -14,29 +14,7 @@ const ACTION_IDS = [
   'working',
   'review',
 ];
-const KEY_FRAMES = [6, 8, 8, 4, 5, 8, 6, 6, 6];
-const BUILTIN_IDS = [
-  'mai-senpai',
-  'obsidian-bunny',
-  'cyber-succubus',
-  'crimson-fox-agent',
-  'nocturne-catgirl',
-  'urban-witch',
-  'azure-muse',
-  'crimson-reverie',
-  'rose-maid',
-  'neon-rose',
-  'blush-lady',
-  'astral-weaver',
-];
-const HD_IDS = new Set([
-  'azure-muse',
-  'crimson-reverie',
-  'rose-maid',
-  'neon-rose',
-  'blush-lady',
-  'astral-weaver',
-]);
+const BUILTIN_TEXTURE_FRAMES = [18, 24, 24, 12, 15, 24, 18, 18, 18];
 
 function fail(message) {
   throw new Error(message);
@@ -144,20 +122,25 @@ function validatePackage(directory) {
 
 function checkBuiltins(root) {
   const pets = path.join(root, 'packages/topos-app/src/assets/pets');
-  for (const id of BUILTIN_IDS) {
+  const smoothRoot = path.join(pets, 'smooth');
+  const ids = fs
+    .readdirSync(smoothRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+  if (ids.length !== 12) fail(`内置 Topos v2 宠物应为 12 只，实际为 ${ids.length} 只。`);
+  for (const id of ids) {
     expectSize(path.join(pets, `${id}.webp`), 1536, 2288);
-    const density = HD_IDS.has(id) ? 3 : 1;
     for (let row = 0; row < 9; row += 1) {
-      expectSize(
-        path.join(pets, 'smooth', id, `row-${row}.webp`),
-        KEY_FRAMES[row] * 3 * 192 * density,
-        208 * density,
-      );
+      const file = path.join(smoothRoot, id, `row-${row}.webp`);
+      const size = webpSize(file);
+      const pixelRatio = size.height / 208;
+      if (!Number.isInteger(pixelRatio) || pixelRatio < 1 || pixelRatio > 4)
+        fail(`${file} 的 pixelRatio 无效。`);
+      expectSize(file, BUILTIN_TEXTURE_FRAMES[row] * 192 * pixelRatio, 208 * pixelRatio);
     }
   }
-  console.log(
-    `已校验 ${BUILTIN_IDS.length} 只内置宠物、${BUILTIN_IDS.length * 9} 条 Topos 动作条带。`,
-  );
+  console.log(`已校验 ${ids.length} 只内置宠物、${ids.length * 9} 条 Topos 动作条带。`);
 }
 
 function hashFile(file) {

@@ -153,6 +153,9 @@ describe('内置 v2 桌宠图集', () => {
   it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet] as const))(
     '%s 为 row 0–8 各带一条 Topos 动作条带，单格与所用图集同密度',
     (id, pet) => {
+      expect(pet.schemaVersion).toBe(2);
+      expect(pet.motion?.schemaVersion).toBe(1);
+      expect(pet.motion?.renderer).toBe('topos-webgl-v1');
       const actions = pet.motion?.actions;
       expect(actions).toHaveLength(9);
       const density = 'hdSpritesheet' in pet ? 3 : 1;

@@ -146,6 +146,7 @@ describe('独立桌宠窗口桥', () => {
   });
 
   const MOTION = {
+    schemaVersion: 1,
     renderer: 'topos-webgl-v1',
     cellWidth: 192,
     cellHeight: 208,

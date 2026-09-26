@@ -673,6 +673,7 @@ describe('桌宠补帧', () => {
       ...INSTALLED_PET,
       origin: 'builtin' as const,
       motion: {
+        schemaVersion: 1 as const,
         renderer: 'topos-webgl-v1' as const,
         cellWidth: 192,
         cellHeight: 208,

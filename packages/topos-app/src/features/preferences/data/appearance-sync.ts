@@ -184,6 +184,7 @@ function asPets(value: unknown): InstalledDesktopPet[] {
       typeof row.name !== 'string' ||
       typeof row.description !== 'string' ||
       typeof row.spritesheet !== 'string' ||
+      (row.schemaVersion !== undefined && row.schemaVersion !== 1 && row.schemaVersion !== 2) ||
       row.spriteVersionNumber !== 2
     ) {
       return [];
@@ -191,6 +192,7 @@ function asPets(value: unknown): InstalledDesktopPet[] {
     const motion = desktopPetMotionProfileOf(row.motion);
     return [
       {
+        schemaVersion: row.schemaVersion === 2 ? 2 : 1,
         id: row.id,
         name: row.name,
         description: row.description,

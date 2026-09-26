@@ -137,6 +137,7 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
             spritesheet: '/assets/pets/azure-muse.webp',
             hdSpritesheet: '/assets/pets/hd/azure-muse.webp',
             motion: {
+              schemaVersion: 1,
               renderer: 'topos-webgl-v1',
               cellWidth: 192,
               cellHeight: 208,

@@ -26,6 +26,7 @@
 
 - **WHEN** 运行 `pnpm pet:check`
 - **THEN** 十二只内置宠物的预览图集和 108 条动作纹理全部通过尺寸校验
+- **AND** 每只内置宠物声明 schemaVersion 2，动作清单声明 schemaVersion 1
 
 ### Scenario: 非法包不能发布
 

@@ -16,6 +16,7 @@ type Listen = (event: string, handler: (event: NativeEvent) => void) => Promise<
 export type StandalonePetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
 
 export interface StandalonePetAsset {
+  readonly schemaVersion?: 1 | 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -237,6 +238,10 @@ function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
   return row.motion === undefined || desktopPetMotionProfileOf(row.motion) !== undefined;
 }
 
+function hasSupportedPetSchemaVersion(row: Record<string, unknown>): boolean {
+  return row.schemaVersion === undefined || row.schemaVersion === 1 || row.schemaVersion === 2;
+}
+
 function isInstalledPet(value: unknown): value is StandalonePetAsset {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -244,6 +249,7 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
   const row = value as Record<string, unknown>;
   return (
     typeof row.id === 'string' &&
+    hasSupportedPetSchemaVersion(row) &&
     typeof row.name === 'string' &&
     typeof row.description === 'string' &&
     (row.origin === 'builtin' || row.origin === 'user') &&
