@@ -151,6 +151,29 @@ describe('桌宠 WebGL 资源选择', () => {
     });
   });
 
+  it('高清条带超出 GPU 上限时，标准图集降级仍连续补间并映射安全边界', () => {
+    expect(
+      petWebglSource({
+        spritesheet: '/atlas.webp',
+        columns: 8,
+        rows: 11,
+        row: 7,
+        frameCount: 18,
+        frameDuration: 83,
+        action,
+      }).fallback,
+    ).toEqual({
+      url: '/atlas.webp',
+      columns: 8,
+      rows: 11,
+      row: 7,
+      frameCount: 6,
+      frameDuration: 249,
+      interpolate: true,
+      blockedBlendFrames: [0, 2],
+    });
+  });
+
   it('没有条带的用户宠物直接使用标准图集', () => {
     expect(
       petWebglSource({

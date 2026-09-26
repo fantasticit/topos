@@ -108,6 +108,14 @@ export function petWebglSource(input: {
     return { primary: atlas };
   }
   const action = input.action;
+  const fallbackFrameRatio = action.textureFrameCount / action.keyFrameCount;
+  const fallbackBlockedBlendFrames = [
+    ...new Set(
+      action.blockedBlendFrames.map((frame) =>
+        Math.min(action.keyFrameCount - 1, Math.floor(frame / fallbackFrameRatio)),
+      ),
+    ),
+  ];
   return {
     primary: {
       url: action.strip,
@@ -125,9 +133,15 @@ export function petWebglSource(input: {
       ...atlas,
       frameCount: input.frameDuration <= 0 ? 1 : action.keyFrameCount,
       frameDuration:
-        input.frameDuration <= 0
-          ? 0
-          : Math.round(input.frameDuration * (action.textureFrameCount / action.keyFrameCount)),
+        input.frameDuration <= 0 ? 0 : Math.round(input.frameDuration * fallbackFrameRatio),
+      ...(input.frameDuration > 0 && action.interpolate
+        ? {
+            interpolate: true as const,
+            ...(fallbackBlockedBlendFrames.length === 0
+              ? {}
+              : { blockedBlendFrames: fallbackBlockedBlendFrames }),
+          }
+        : {}),
     },
   };
 }
