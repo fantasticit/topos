@@ -9,6 +9,8 @@ export interface PetTextureSource {
   readonly frameDuration: number;
   /** 在同一条带内由 GPU 连续合成当前帧与下一帧。 */
   readonly interpolate?: true;
+  /** 这些帧到下一帧的边被重影门槛拒绝，必须保持硬切。 */
+  readonly blockedBlendFrames?: readonly number[];
 }
 
 export interface PetWebglSources {
@@ -45,9 +47,13 @@ export function petAnimationBlendSample(
   frameDuration: number,
   frameCount: number,
   loop: boolean,
+  blockedBlendFrames: readonly number[] = [],
 ): PetAnimationBlendSample {
   const sample = petAnimationSample(elapsed, frameDuration, frameCount, loop);
   if (frameDuration <= 0 || frameCount <= 1 || sample.complete) {
+    return { ...sample, nextFrame: sample.frame, progress: 0 };
+  }
+  if (blockedBlendFrames.includes(sample.frame)) {
     return { ...sample, nextFrame: sample.frame, progress: 0 };
   }
   const progress = (Math.max(0, elapsed) % frameDuration) / frameDuration;
@@ -91,6 +97,7 @@ export function petWebglSource(input: {
   readonly smoothKeyFrameCount?: number;
   readonly smoothFactor: number;
   readonly smoothFrameInterpolation?: boolean;
+  readonly smoothBlockedBlendFrames?: readonly number[] | undefined;
 }): PetWebglSources {
   const atlas = {
     url: input.spritesheet,
@@ -120,6 +127,10 @@ export function petWebglSource(input: {
       frameCount: smoothPlaybackFrameCount,
       frameDuration: Math.round(input.frameDuration / input.smoothFactor),
       ...(input.smoothFrameInterpolation === true ? { interpolate: true as const } : {}),
+      ...(input.smoothBlockedBlendFrames === undefined ||
+      input.smoothBlockedBlendFrames.length === 0
+        ? {}
+        : { blockedBlendFrames: input.smoothBlockedBlendFrames }),
     },
     fallback: atlas,
   };
@@ -370,6 +381,7 @@ export class PetWebglRenderer {
         this.source.frameDuration,
         this.source.frameCount,
         this.options.loop,
+        this.source.blockedBlendFrames,
       );
     }
     const sample = petAnimationSample(

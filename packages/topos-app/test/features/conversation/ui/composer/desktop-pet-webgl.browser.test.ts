@@ -124,9 +124,14 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
         }),
       )
       .toBe(true);
-    const interpolatedAlpha = await smoothPage.evaluate(() => window.__probePetInterpolatedAlpha());
-    expect(interpolatedAlpha).toBeGreaterThanOrEqual(120);
-    expect(interpolatedAlpha).toBeLessThanOrEqual(136);
+    const interpolatedRgba = await smoothPage.evaluate(() => window.__probePetInterpolatedRgba());
+    expect(interpolatedRgba[0]).toBeGreaterThanOrEqual(24);
+    expect(interpolatedRgba[0]).toBeLessThanOrEqual(40);
+    expect(interpolatedRgba[1]).toBe(0);
+    expect(interpolatedRgba[2]).toBeGreaterThanOrEqual(88);
+    expect(interpolatedRgba[2]).toBeLessThanOrEqual(104);
+    expect(interpolatedRgba[3]).toBeGreaterThanOrEqual(120);
+    expect(interpolatedRgba[3]).toBeLessThanOrEqual(136);
     await smoothPage.close();
 
     const userPage = await browser.newPage({

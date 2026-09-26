@@ -6,11 +6,11 @@ import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/index.js';
 
 declare global {
   interface Window {
-    __probePetInterpolatedAlpha: () => Promise<number>;
+    __probePetInterpolatedRgba: () => Promise<readonly number[]>;
   }
 }
 
-window.__probePetInterpolatedAlpha = async () => {
+window.__probePetInterpolatedRgba = async () => {
   const texture = document.createElement('canvas');
   texture.width = 2;
   texture.height = 1;
@@ -18,8 +18,10 @@ window.__probePetInterpolatedAlpha = async () => {
   if (textureContext === null) {
     throw new Error('透明度探针无法创建 2D 纹理');
   }
-  textureContext.fillStyle = 'rgba(255, 0, 0, 0.5)';
-  textureContext.fillRect(0, 0, 2, 1);
+  textureContext.fillStyle = 'rgba(255, 0, 0, 0.25)';
+  textureContext.fillRect(0, 0, 1, 1);
+  textureContext.fillStyle = 'rgba(0, 0, 255, 0.75)';
+  textureContext.fillRect(1, 0, 1, 1);
 
   const canvas = document.createElement('canvas');
   canvas.style.width = '16px';
@@ -35,14 +37,14 @@ window.__probePetInterpolatedAlpha = async () => {
           rows: 1,
           row: 0,
           frameCount: 2,
-          frameDuration: 100,
+          frameDuration: 10_000,
           interpolate: true,
         },
       },
       {
         loop: true,
         reducedMotion: false,
-        startedAt: performance.now(),
+        startedAt: performance.now() - 5_000,
         onReady: () => resolve(),
         onUnavailable: (reason) => reject(reason),
         onComplete: () => undefined,
@@ -57,7 +59,7 @@ window.__probePetInterpolatedAlpha = async () => {
   gl.readPixels(8, 8, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
   renderer.dispose();
   canvas.remove();
-  return pixel[3] ?? 0;
+  return Array.from(pixel);
 };
 
 const params = new URLSearchParams(window.location.search);

@@ -36,7 +36,10 @@ import nocturneCatgirl from '@/assets/pets/nocturne-catgirl.webp';
 import obsidianBunny from '@/assets/pets/obsidian-bunny.webp';
 import roseMaid from '@/assets/pets/rose-maid.webp';
 import urbanWitch from '@/assets/pets/urban-witch.webp';
-import { BUILT_IN_SMOOTH_ROWS } from '@/features/preferences/model/desktop-pet-smooth-rows.js';
+import {
+  BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES,
+  BUILT_IN_SMOOTH_ROWS,
+} from '@/features/preferences/model/desktop-pet-smooth-rows.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 
 /** 桌宠可扩展，但绝不替换固定品牌 Logo 与 App Icon。 */
@@ -81,6 +84,8 @@ export interface AnimatedDesktopPet {
   readonly smoothRows?: readonly string[] | undefined;
   /** 已具备同源动作条带的内置宠物，可在现有 RIFE 帧之间做 GPU 连续补间。 */
   readonly smoothFrameInterpolation?: true | undefined;
+  /** 各动作行中被 RIFE 重影门槛拒绝、必须保持硬切的条带帧索引。 */
+  readonly smoothBlockedBlendFrames?: readonly (readonly number[])[] | undefined;
 }
 
 export interface DesktopPetAura {
@@ -112,6 +117,9 @@ function builtInPet(
       ? {}
       : { smoothFrameInterpolation: extras.smoothFrameInterpolation }),
     ...(BUILT_IN_SMOOTH_ROWS[id] === undefined ? {} : { smoothRows: BUILT_IN_SMOOTH_ROWS[id] }),
+    ...(BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES[id] === undefined
+      ? {}
+      : { smoothBlockedBlendFrames: BUILT_IN_SMOOTH_BLOCKED_BLEND_FRAMES[id] }),
     origin: 'builtin',
     spriteVersionNumber: 2,
     columns: 8,

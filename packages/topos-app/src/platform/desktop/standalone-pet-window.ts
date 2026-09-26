@@ -23,6 +23,7 @@ export interface StandalonePetAsset {
   readonly aura?: { readonly halo: string; readonly particles: string } | undefined;
   readonly smoothRows?: readonly string[] | undefined;
   readonly smoothFrameInterpolation?: true | undefined;
+  readonly smoothBlockedBlendFrames?: readonly (readonly number[])[] | undefined;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
@@ -238,6 +239,24 @@ function isSmoothFrameInterpolation(value: unknown): boolean {
   return value === undefined || value === true;
 }
 
+function isSmoothBlockedBlendFrames(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.every(
+        (row) => Array.isArray(row) && row.every((frame) => Number.isInteger(frame) && frame >= 0),
+      ))
+  );
+}
+
+function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
+  return (
+    (row.smoothRows === undefined || isSmoothRows(row.smoothRows)) &&
+    isSmoothFrameInterpolation(row.smoothFrameInterpolation) &&
+    isSmoothBlockedBlendFrames(row.smoothBlockedBlendFrames)
+  );
+}
+
 function isInstalledPet(value: unknown): value is StandalonePetAsset {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -251,8 +270,7 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     typeof row.spritesheet === 'string' &&
     (row.hdSpritesheet === undefined || typeof row.hdSpritesheet === 'string') &&
     (row.aura === undefined || isAura(row.aura)) &&
-    (row.smoothRows === undefined || isSmoothRows(row.smoothRows)) &&
-    isSmoothFrameInterpolation(row.smoothFrameInterpolation) &&
+    hasValidPetAnimationFields(row) &&
     row.spriteVersionNumber === 2 &&
     row.columns === 8 &&
     row.rows === 11 &&

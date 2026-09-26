@@ -117,6 +117,26 @@ describe('内置 v2 桌宠图集', () => {
     ]);
   });
 
+  it('为被重影门槛拒绝的条带边登记硬切帧，高清六只无需硬切', () => {
+    const blocked = Object.fromEntries(
+      BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet.smoothBlockedBlendFrames ?? []]),
+    );
+    expect(blocked['crimson-fox-agent']?.[4]).toEqual([2, 5, 8, 11]);
+    expect(blocked['nocturne-catgirl']?.[2]).toEqual([2, 5, 8, 14, 20]);
+    expect(
+      Object.entries(blocked)
+        .filter(([, rows]) => rows.some((row) => row.length > 0))
+        .map(([id]) => id),
+    ).toEqual([
+      'mai-senpai',
+      'obsidian-bunny',
+      'cyber-succubus',
+      'crimson-fox-agent',
+      'nocturne-catgirl',
+      'urban-witch',
+    ]);
+  });
+
   it.each(
     AURA_PETS.flatMap((pet) =>
       (['halo', 'particles'] as const).map((layer) => [pet.id, layer, pet.aura[layer]] as const),

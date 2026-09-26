@@ -23,6 +23,21 @@ describe('桌宠 WebGL 时间轴', () => {
     });
   });
 
+  it('重影门槛拒绝的边保持硬切，不再由 GPU 重新淡化', () => {
+    expect(petAnimationBlendSample(2.5 * 127, 127, 18, true, [2, 8])).toEqual({
+      frame: 2,
+      nextFrame: 2,
+      progress: 0,
+      complete: false,
+    });
+    expect(petAnimationBlendSample(3.5 * 127, 127, 18, true, [2, 8])).toEqual({
+      frame: 3,
+      nextFrame: 4,
+      progress: 0.5,
+      complete: false,
+    });
+  });
+
   it('一次性动作不越过末帧补间，并保留末帧停留时间', () => {
     expect(petAnimationBlendSample(8.5 * 127, 127, 10, false)).toEqual({
       frame: 8,
@@ -90,8 +105,9 @@ describe('桌宠 WebGL 资源选择', () => {
         smoothRow: '/row-7.webp',
         smoothFactor: 3,
         smoothFrameInterpolation: true,
+        smoothBlockedBlendFrames: [2, 8],
       }).primary,
-    ).toMatchObject({ interpolate: true });
+    ).toMatchObject({ interpolate: true, blockedBlendFrames: [2, 8] });
   });
 
   it('内置宠物只选择当前动作条带，并以标准图集降级', () => {
