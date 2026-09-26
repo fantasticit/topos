@@ -91,7 +91,7 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
         return original.apply(this, args);
       };
     });
-    await smoothPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?hd=1`);
+    await smoothPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html`);
     const smoothCanvas = smoothPage.locator('[data-pet-renderer="webgl"]');
     await expect
       .poll(() => smoothCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
@@ -134,6 +134,41 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
     expect(interpolatedRgba[3]).toBeLessThanOrEqual(136);
     await smoothPage.close();
 
+    const limitedPage = await browser.newPage({ viewport: { width: 500, height: 500 } });
+    await limitedPage.addInitScript(() => {
+      const getParameter = WebGLRenderingContext.prototype.getParameter;
+      WebGLRenderingContext.prototype.getParameter = function getLimitedParameter(pname) {
+        if (pname === this.MAX_TEXTURE_SIZE) {
+          return 4_096;
+        }
+        return getParameter.call(this, pname) as unknown;
+      };
+    });
+    const limitedRequests: string[] = [];
+    limitedPage.on('request', (request) => {
+      if (request.resourceType() === 'image') {
+        limitedRequests.push(request.url());
+      }
+    });
+    await limitedPage.goto(
+      `${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?tiled=1`,
+    );
+    const limitedCanvas = limitedPage.locator('[data-pet-renderer="webgl"]');
+    await expect
+      .poll(() => limitedCanvas.getAttribute('data-pet-error'), { timeout: 15_000 })
+      .toContain('exceeds 4096');
+    expect(
+      await limitedCanvas.evaluate((node) => {
+        const gl = (node as HTMLCanvasElement).getContext('webgl') as WebGLRenderingContext;
+        return gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+      }),
+    ).toBe(4_096);
+    expect(limitedRequests.some((url) => url.includes('/smooth/'))).toBe(true);
+    const limitedFallback = limitedPage.locator('[data-pet-renderer="dom-fallback"]');
+    expect(await limitedFallback.getAttribute('data-pet-hidden')).toBeNull();
+    expect(await limitedFallback.getAttribute('style')).toContain('obsidian-secretary');
+    await limitedPage.close();
+
     const userPage = await browser.newPage({
       viewport: { width: 500, height: 500 },
       reducedMotion: 'reduce',
@@ -155,7 +190,19 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
       await image.decode();
       const expectedCanvas = new OffscreenCanvas(canvasNode.width, canvasNode.height);
       const context = expectedCanvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-      context.drawImage(image, 0, 7 * 208, 192, 208, 0, 0, canvasNode.width, canvasNode.height);
+      const cellWidth = image.naturalWidth / 8;
+      const cellHeight = image.naturalHeight / 11;
+      context.drawImage(
+        image,
+        0,
+        7 * cellHeight,
+        cellWidth,
+        cellHeight,
+        0,
+        0,
+        canvasNode.width,
+        canvasNode.height,
+      );
       const expected = context.getImageData(0, 0, canvasNode.width, canvasNode.height).data;
       let normal = 0;
       let flipped = 0;

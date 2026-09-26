@@ -24,16 +24,20 @@ export function InstalledPetVisual(props: {
 }) {
   const { pet, plan } = props;
   if (!props.preview) {
+    const smoothRow = props.reducedMotion ? undefined : pet.smoothRows?.[plan.spriteRow];
     const sources = petWebglSource({
-      spritesheet: pet.spritesheet,
+      // 补帧条带已是 3 倍密度，动画时仅解码当前行；没有条带时才加载高清整图。
+      spritesheet:
+        smoothRow === undefined ? (pet.hdSpritesheet ?? pet.spritesheet) : pet.spritesheet,
       columns: pet.columns,
       rows: pet.rows,
       row: plan.spriteRow,
       frameCount: plan.frameCount,
       frameDuration: plan.frameDuration,
       loop: plan.loop,
-      smoothRow: props.reducedMotion ? undefined : pet.smoothRows?.[plan.spriteRow],
+      smoothRow,
       smoothKeyFrameCount: desktopPetRowFrameCount(plan.spriteRow),
+      smoothTextureColumns: pet.smoothTextureColumns,
       smoothFactor: SMOOTH_FRAME_FACTOR,
       smoothFrameInterpolation: pet.smoothFrameInterpolation === true,
       smoothBlockedBlendFrames: pet.smoothBlockedBlendFrames?.[plan.spriteRow],

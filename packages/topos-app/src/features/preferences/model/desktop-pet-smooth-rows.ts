@@ -106,11 +106,83 @@ import astralWeaverRow5 from '@/assets/pets/smooth/astral-weaver/row-5.webp';
 import astralWeaverRow6 from '@/assets/pets/smooth/astral-weaver/row-6.webp';
 import astralWeaverRow7 from '@/assets/pets/smooth/astral-weaver/row-7.webp';
 import astralWeaverRow8 from '@/assets/pets/smooth/astral-weaver/row-8.webp';
+import obsidianSecretaryRow0 from '@/assets/pets/smooth/obsidian-secretary/row-0.webp';
+import obsidianSecretaryRow1 from '@/assets/pets/smooth/obsidian-secretary/row-1.webp';
+import obsidianSecretaryRow2 from '@/assets/pets/smooth/obsidian-secretary/row-2.webp';
+import obsidianSecretaryRow3 from '@/assets/pets/smooth/obsidian-secretary/row-3.webp';
+import obsidianSecretaryRow4 from '@/assets/pets/smooth/obsidian-secretary/row-4.webp';
+import obsidianSecretaryRow5 from '@/assets/pets/smooth/obsidian-secretary/row-5.webp';
+import obsidianSecretaryRow6 from '@/assets/pets/smooth/obsidian-secretary/row-6.webp';
+import obsidianSecretaryRow7 from '@/assets/pets/smooth/obsidian-secretary/row-7.webp';
+import obsidianSecretaryRow8 from '@/assets/pets/smooth/obsidian-secretary/row-8.webp';
+import midnightDivaRow0 from '@/assets/pets/smooth/midnight-diva/row-0.webp';
+import midnightDivaRow1 from '@/assets/pets/smooth/midnight-diva/row-1.webp';
+import midnightDivaRow2 from '@/assets/pets/smooth/midnight-diva/row-2.webp';
+import midnightDivaRow3 from '@/assets/pets/smooth/midnight-diva/row-3.webp';
+import midnightDivaRow4 from '@/assets/pets/smooth/midnight-diva/row-4.webp';
+import midnightDivaRow5 from '@/assets/pets/smooth/midnight-diva/row-5.webp';
+import midnightDivaRow6 from '@/assets/pets/smooth/midnight-diva/row-6.webp';
+import midnightDivaRow7 from '@/assets/pets/smooth/midnight-diva/row-7.webp';
+import midnightDivaRow8 from '@/assets/pets/smooth/midnight-diva/row-8.webp';
+import neonAgentRow0 from '@/assets/pets/smooth/neon-agent/row-0.webp';
+import neonAgentRow1 from '@/assets/pets/smooth/neon-agent/row-1.webp';
+import neonAgentRow2 from '@/assets/pets/smooth/neon-agent/row-2.webp';
+import neonAgentRow3 from '@/assets/pets/smooth/neon-agent/row-3.webp';
+import neonAgentRow4 from '@/assets/pets/smooth/neon-agent/row-4.webp';
+import neonAgentRow5 from '@/assets/pets/smooth/neon-agent/row-5.webp';
+import neonAgentRow6 from '@/assets/pets/smooth/neon-agent/row-6.webp';
+import neonAgentRow7 from '@/assets/pets/smooth/neon-agent/row-7.webp';
+import neonAgentRow8 from '@/assets/pets/smooth/neon-agent/row-8.webp';
+import crimsonHostessRow0 from '@/assets/pets/smooth/crimson-hostess/row-0.webp';
+import crimsonHostessRow1 from '@/assets/pets/smooth/crimson-hostess/row-1.webp';
+import crimsonHostessRow2 from '@/assets/pets/smooth/crimson-hostess/row-2.webp';
+import crimsonHostessRow3 from '@/assets/pets/smooth/crimson-hostess/row-3.webp';
+import crimsonHostessRow4 from '@/assets/pets/smooth/crimson-hostess/row-4.webp';
+import crimsonHostessRow5 from '@/assets/pets/smooth/crimson-hostess/row-5.webp';
+import crimsonHostessRow6 from '@/assets/pets/smooth/crimson-hostess/row-6.webp';
+import crimsonHostessRow7 from '@/assets/pets/smooth/crimson-hostess/row-7.webp';
+import crimsonHostessRow8 from '@/assets/pets/smooth/crimson-hostess/row-8.webp';
+import rainDetectiveRow0 from '@/assets/pets/smooth/rain-detective/row-0.webp';
+import rainDetectiveRow1 from '@/assets/pets/smooth/rain-detective/row-1.webp';
+import rainDetectiveRow2 from '@/assets/pets/smooth/rain-detective/row-2.webp';
+import rainDetectiveRow3 from '@/assets/pets/smooth/rain-detective/row-3.webp';
+import rainDetectiveRow4 from '@/assets/pets/smooth/rain-detective/row-4.webp';
+import rainDetectiveRow5 from '@/assets/pets/smooth/rain-detective/row-5.webp';
+import rainDetectiveRow6 from '@/assets/pets/smooth/rain-detective/row-6.webp';
+import rainDetectiveRow7 from '@/assets/pets/smooth/rain-detective/row-7.webp';
+import rainDetectiveRow8 from '@/assets/pets/smooth/rain-detective/row-8.webp';
+import starshipMedicRow0 from '@/assets/pets/smooth/starship-medic/row-0.webp';
+import starshipMedicRow1 from '@/assets/pets/smooth/starship-medic/row-1.webp';
+import starshipMedicRow2 from '@/assets/pets/smooth/starship-medic/row-2.webp';
+import starshipMedicRow3 from '@/assets/pets/smooth/starship-medic/row-3.webp';
+import starshipMedicRow4 from '@/assets/pets/smooth/starship-medic/row-4.webp';
+import starshipMedicRow5 from '@/assets/pets/smooth/starship-medic/row-5.webp';
+import starshipMedicRow6 from '@/assets/pets/smooth/starship-medic/row-6.webp';
+import starshipMedicRow7 from '@/assets/pets/smooth/starship-medic/row-7.webp';
+import starshipMedicRow8 from '@/assets/pets/smooth/starship-medic/row-8.webp';
+import demonManagerRow0 from '@/assets/pets/smooth/demon-manager/row-0.webp';
+import demonManagerRow1 from '@/assets/pets/smooth/demon-manager/row-1.webp';
+import demonManagerRow2 from '@/assets/pets/smooth/demon-manager/row-2.webp';
+import demonManagerRow3 from '@/assets/pets/smooth/demon-manager/row-3.webp';
+import demonManagerRow4 from '@/assets/pets/smooth/demon-manager/row-4.webp';
+import demonManagerRow5 from '@/assets/pets/smooth/demon-manager/row-5.webp';
+import demonManagerRow6 from '@/assets/pets/smooth/demon-manager/row-6.webp';
+import demonManagerRow7 from '@/assets/pets/smooth/demon-manager/row-7.webp';
+import demonManagerRow8 from '@/assets/pets/smooth/demon-manager/row-8.webp';
+import lazyLandladyRow0 from '@/assets/pets/smooth/lazy-landlady/row-0.webp';
+import lazyLandladyRow1 from '@/assets/pets/smooth/lazy-landlady/row-1.webp';
+import lazyLandladyRow2 from '@/assets/pets/smooth/lazy-landlady/row-2.webp';
+import lazyLandladyRow3 from '@/assets/pets/smooth/lazy-landlady/row-3.webp';
+import lazyLandladyRow4 from '@/assets/pets/smooth/lazy-landlady/row-4.webp';
+import lazyLandladyRow5 from '@/assets/pets/smooth/lazy-landlady/row-5.webp';
+import lazyLandladyRow6 from '@/assets/pets/smooth/lazy-landlady/row-6.webp';
+import lazyLandladyRow7 from '@/assets/pets/smooth/lazy-landlady/row-7.webp';
+import lazyLandladyRow8 from '@/assets/pets/smooth/lazy-landlady/row-8.webp';
 
 /**
  * 内置桌宠的补帧条带（S6）：每只宠物 row 0–8 各一条横向 WebP，帧数为该行有效帧数的
  * {@link SMOOTH_FRAME_FACTOR} 倍，首尾帧之间也补帧。由 RIFE 插帧确定性生成，单格与该宠物启用时
- * 所用图集同密度（成熟系六只为高清 576×624，其余为 192×208）。
+ * 所用图集同密度（成熟系十四只为高清 576×624，其余为 192×208）。
  */
 export const SMOOTH_FRAME_FACTOR = 3;
 
@@ -246,6 +318,94 @@ export const BUILT_IN_SMOOTH_ROWS: Readonly<Record<string, readonly string[]>> =
     astralWeaverRow6,
     astralWeaverRow7,
     astralWeaverRow8,
+  ],
+  'obsidian-secretary': [
+    obsidianSecretaryRow0,
+    obsidianSecretaryRow1,
+    obsidianSecretaryRow2,
+    obsidianSecretaryRow3,
+    obsidianSecretaryRow4,
+    obsidianSecretaryRow5,
+    obsidianSecretaryRow6,
+    obsidianSecretaryRow7,
+    obsidianSecretaryRow8,
+  ],
+  'midnight-diva': [
+    midnightDivaRow0,
+    midnightDivaRow1,
+    midnightDivaRow2,
+    midnightDivaRow3,
+    midnightDivaRow4,
+    midnightDivaRow5,
+    midnightDivaRow6,
+    midnightDivaRow7,
+    midnightDivaRow8,
+  ],
+  'neon-agent': [
+    neonAgentRow0,
+    neonAgentRow1,
+    neonAgentRow2,
+    neonAgentRow3,
+    neonAgentRow4,
+    neonAgentRow5,
+    neonAgentRow6,
+    neonAgentRow7,
+    neonAgentRow8,
+  ],
+  'crimson-hostess': [
+    crimsonHostessRow0,
+    crimsonHostessRow1,
+    crimsonHostessRow2,
+    crimsonHostessRow3,
+    crimsonHostessRow4,
+    crimsonHostessRow5,
+    crimsonHostessRow6,
+    crimsonHostessRow7,
+    crimsonHostessRow8,
+  ],
+  'rain-detective': [
+    rainDetectiveRow0,
+    rainDetectiveRow1,
+    rainDetectiveRow2,
+    rainDetectiveRow3,
+    rainDetectiveRow4,
+    rainDetectiveRow5,
+    rainDetectiveRow6,
+    rainDetectiveRow7,
+    rainDetectiveRow8,
+  ],
+  'starship-medic': [
+    starshipMedicRow0,
+    starshipMedicRow1,
+    starshipMedicRow2,
+    starshipMedicRow3,
+    starshipMedicRow4,
+    starshipMedicRow5,
+    starshipMedicRow6,
+    starshipMedicRow7,
+    starshipMedicRow8,
+  ],
+  'demon-manager': [
+    demonManagerRow0,
+    demonManagerRow1,
+    demonManagerRow2,
+    demonManagerRow3,
+    demonManagerRow4,
+    demonManagerRow5,
+    demonManagerRow6,
+    demonManagerRow7,
+    demonManagerRow8,
+  ],
+  'lazy-landlady': [
+    lazyLandladyRow0,
+    lazyLandladyRow1,
+    lazyLandladyRow2,
+    lazyLandladyRow3,
+    lazyLandladyRow4,
+    lazyLandladyRow5,
+    lazyLandladyRow6,
+    lazyLandladyRow7,
+    lazyLandladyRow8,
   ],
 };
 

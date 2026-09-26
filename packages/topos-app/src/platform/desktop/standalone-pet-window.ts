@@ -24,6 +24,7 @@ export interface StandalonePetAsset {
   readonly smoothRows?: readonly string[] | undefined;
   readonly smoothFrameInterpolation?: true | undefined;
   readonly smoothBlockedBlendFrames?: readonly (readonly number[])[] | undefined;
+  readonly smoothTextureColumns?: number | undefined;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
@@ -231,10 +232,6 @@ function isAura(value: unknown): boolean {
   return typeof aura.halo === 'string' && typeof aura.particles === 'string';
 }
 
-function isSmoothRows(value: unknown): boolean {
-  return Array.isArray(value) && value.every((url) => typeof url === 'string');
-}
-
 function isSmoothFrameInterpolation(value: unknown): boolean {
   return value === undefined || value === true;
 }
@@ -249,11 +246,22 @@ function isSmoothBlockedBlendFrames(value: unknown): boolean {
   );
 }
 
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+function isOptionalStringArray(value: unknown): boolean {
+  return (
+    value === undefined || (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+  );
+}
+
 function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
   return (
-    (row.smoothRows === undefined || isSmoothRows(row.smoothRows)) &&
+    isOptionalStringArray(row.smoothRows) &&
     isSmoothFrameInterpolation(row.smoothFrameInterpolation) &&
-    isSmoothBlockedBlendFrames(row.smoothBlockedBlendFrames)
+    isSmoothBlockedBlendFrames(row.smoothBlockedBlendFrames) &&
+    (row.smoothTextureColumns === undefined || isPositiveInteger(row.smoothTextureColumns))
   );
 }
 

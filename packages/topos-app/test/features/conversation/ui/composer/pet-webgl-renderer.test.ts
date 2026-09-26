@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   petAnimationBlendSample,
   petAnimationSample,
+  petTextureFitsLimit,
   petTextureRegion,
   petWebglSource,
 } from '@/features/conversation/ui/composer/pet-webgl-renderer.js';
@@ -73,6 +74,12 @@ describe('桌宠 WebGL 时间轴', () => {
 });
 
 describe('桌宠 WebGL 纹理裁帧', () => {
+  it('超出设备纹理上限的高清条带必须降级，不能隐藏 DOM 后留空白', () => {
+    expect(petTextureFitsLimit({ width: 13_824, height: 624 }, 8_192)).toBe(false);
+    expect(petTextureFitsLimit({ width: 6_912, height: 1_248 }, 8_192)).toBe(true);
+    expect(petTextureFitsLimit({ width: 13_824, height: 624 }, 16_384)).toBe(true);
+  });
+
   it('动作条带按单行帧数裁出 UV 区域', () => {
     expect(petTextureRegion({ columns: 18, rows: 1, row: 0, frame: 9 })).toEqual({
       offsetX: 0.5,
@@ -89,6 +96,12 @@ describe('桌宠 WebGL 纹理裁帧', () => {
       scaleX: 1 / 8,
       scaleY: 1 / 11,
     });
+  });
+
+  it('多行高清动作纹理按线性帧号换行裁切', () => {
+    expect(
+      petTextureRegion({ columns: 12, rows: 2, row: 0, frame: 17, linearFrames: true }),
+    ).toEqual({ offsetX: 5 / 12, offsetY: 1 / 2, scaleX: 1 / 12, scaleY: 1 / 2 });
   });
 });
 
@@ -196,5 +209,22 @@ describe('桌宠 WebGL 资源选择', () => {
         smoothFactor: 3,
       }).primary,
     ).toMatchObject({ columns: 12, frameCount: 10, frameDuration: 127 });
+  });
+
+  it('新高清纹理最多 12 列，24 帧分两行避免超过 8192px 上限', () => {
+    expect(
+      petWebglSource({
+        spritesheet: '/atlas.webp',
+        columns: 8,
+        rows: 11,
+        row: 1,
+        frameCount: 8,
+        frameDuration: 380,
+        smoothRow: '/row-1.webp',
+        smoothKeyFrameCount: 8,
+        smoothTextureColumns: 12,
+        smoothFactor: 3,
+      }).primary,
+    ).toMatchObject({ columns: 12, rows: 2, linearFrames: true, frameCount: 24 });
   });
 });
