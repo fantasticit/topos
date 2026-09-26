@@ -132,9 +132,15 @@ export function reduceDesktopPetState(
   }
   const nextStable = stableDesktopPetState(action.phase);
   const stable = state.stable === 'working' && nextStable === 'idle' ? 'sitting' : nextStable;
+  let visual: DesktopPetVisualState = stable;
+  if (isDesktopPetInteractionState(state.visual)) {
+    visual = state.visual;
+  } else if (state.hovering) {
+    visual = 'curious';
+  }
   return {
     stable,
-    visual: state.hovering ? 'curious' : stable,
+    visual,
     hovering: state.hovering,
   };
 }

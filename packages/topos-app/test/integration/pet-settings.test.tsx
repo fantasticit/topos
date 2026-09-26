@@ -1,14 +1,18 @@
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettings } from '@/app/composition/AppSettings.js';
 import { initialState, type AppAction } from '@/app/composition/app-state.js';
 import { DESKTOP_PETS } from '@/features/preferences/model/desktop-pet-catalog.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('桌面宠物设置', () => {
   it('独立设置页展示小搭预览，并能关闭桌宠', () => {
+    vi.useFakeTimers();
     const actions: AppAction[] = [];
     render(
       <AppSettings
@@ -25,7 +29,7 @@ describe('桌面宠物设置', () => {
     expect(previewPet).not.toBeNull();
     fireEvent.click(previewPet, { detail: 0 });
     expect(previewPet.getAttribute('data-desktop-pet')).toBe('face-poke');
-    fireEvent.animationEnd(previewPet.querySelector('img') as HTMLImageElement);
+    act(() => vi.advanceTimersByTime(2_280));
     expect(previewPet.getAttribute('data-desktop-pet')).toBe('idle');
     const control = document.querySelector('[data-pet-visible]') as HTMLElement;
     expect(control.getAttribute('aria-checked')).toBe('true');

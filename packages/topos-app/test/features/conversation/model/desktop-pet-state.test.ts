@@ -97,6 +97,22 @@ describe('桌面宠物状态', () => {
     });
   });
 
+  it('阶段变化只更新稳定状态，不会中断正在播放的互动', () => {
+    const interacting = reduceDesktopPetState(initialDesktopPetState('idle'), {
+      type: 'interacted',
+      interaction: 'hand-five',
+      hovering: true,
+    });
+
+    expect(reduceDesktopPetState(interacting, { type: 'phase-changed', phase: 'running' })).toEqual(
+      {
+        stable: 'working',
+        visual: 'hand-five',
+        hovering: true,
+      },
+    );
+  });
+
   it('悬停只进入一次关注态，移动鼠标不会切换分区动作', () => {
     const idle = initialDesktopPetState('idle');
     const hovering = reduceDesktopPetState(idle, { type: 'hover-started' });
