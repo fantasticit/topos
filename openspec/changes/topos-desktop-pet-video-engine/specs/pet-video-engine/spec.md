@@ -11,6 +11,14 @@
 - 可编辑设计源：`../../assets/ux-01-transparent-video-engine.py`
 - 参考实现：[PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)
 
+![Retina 动作时间线初稿](../../assets/ux-02-retina-motion-timeline.png)
+
+- 屏幕：V2「Retina 动作时间线」
+- 版本：v2
+- 日期：2026-09-27
+- 状态：初稿
+- 可编辑设计源：`../../assets/ux-02-retina-motion-timeline.py`
+
 ## Requirement: 正式动作使用透明视频媒体
 
 系统 MUST 将每个动作作为独立透明视频媒体播放，不得以 React state、`setInterval` 或 WebGL
@@ -47,3 +55,22 @@ MUST 在 180ms 内切换为唯一前台，并立即暂停旧槽、移除旧槽�
 空闲阶段 MUST 保持海报帧或暂停后的首帧，不得自动建立随机动作链。页面隐藏、宠物关闭或减少
 动态效果时 MUST 暂停两个视频槽；减少动态效果仍 MUST 通过海报帧和可访问状态表达任务变化与
 输入反馈。
+
+## Requirement: 正式素材使用独立姿态时间线与 Retina 画布
+
+全部二十只内置宠物的九类动作 MUST 使用自身图集中的独立姿态，不得通过光流、帧融合、动作内
+交叉淡化或角色叠层制造中间帧。视频与海报画布 MUST 为 384×416；具备高清图集时 MUST 优先从
+高清源生成。播放器以 0.5 倍播放 12 fps 的原生姿态时间线；需要回到起势的动作 MUST 使用不重复
+端点的往返序列，方向移动 MUST 保持原步态的正向时间顺序。
+
+### Scenario: 挥手动作播放到片尾
+
+- **WHEN** 四姿态挥手动作播放一次
+- **THEN** 时间线按 `1→2→3→4→3→2→1` 回到起势
+- **AND** 不会在片尾硬跳、叠出两个人体或产生半透明残影
+
+### Scenario: Retina 屏幕显示内置宠物
+
+- **WHEN** 桌宠以不超过 192×208 CSS 像素显示
+- **THEN** 视频与海报提供 2× 像素画布
+- **AND** 透明角落、人物边缘和动作槽切换仍保持透明
