@@ -46,18 +46,18 @@ draw.text(
 )
 
 rounded(draw, (72, 176, 1728, 490), CARD)
-draw.text((104, 204), "一次挥手：4 个独立姿势，7 个连续时间点，约 2.33 秒", font=font(27, True), fill=INK)
-sequence = [1, 2, 3, 4, 3, 2, 1]
+draw.text((104, 204), "一次挥手：4 个独立姿势，6 个连续时间点，约 2 秒", font=font(27, True), fill=INK)
+sequence = [1, 2, 3, 4, 3, 2]
 for index, pose in enumerate(sequence):
-    left = 126 + index * 224
+    left = 190 + index * 248
     color = BLUE if pose % 2 else PURPLE
     rounded(draw, (left, 276, left + 174, 414), "#F8F9FB", color, 16)
     draw.ellipse((left + 60, 296, left + 114, 350), fill=color)
     draw.line((left + 87, 347, left + 87, 382), fill=color, width=8)
     draw.text((left + 53, 382), f"姿势 {pose}", font=font(16, True), fill=INK)
     if index < len(sequence) - 1:
-        draw.line((left + 182, 344, left + 214, 344), fill=LINE, width=4)
-draw.text((126, 438), "3 个独立姿势/秒：比现状慢一倍；macOS 图集与 Chromium 视频使用完全相同的往返序列。", font=font(18), fill=MUTED)
+        draw.line((left + 182, 344, left + 238, 344), fill=LINE, width=4)
+draw.text((190, 438), "3 个独立姿势/秒：比现状慢一倍；片段结束后由静态首帧接管，不重复端点。", font=font(18), fill=MUTED)
 
 rounded(draw, (72, 526, 1120, 1008), CARD)
 draw.text((104, 556), "状态与动作", font=font(27, True), fill=INK)
