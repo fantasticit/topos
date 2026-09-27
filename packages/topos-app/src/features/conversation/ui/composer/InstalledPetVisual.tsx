@@ -13,7 +13,7 @@ const VIDEO_FALLBACK_FRAME_DURATION = 1_000 / 6;
  * Chromium/WebView2 能合成 VP9 WebM alpha；macOS WKWebView 会把透明像素画成黑色。
  * AppleWebKit 加 Chromium 标识的是 Chromium 壳，只有纯 WebKit/Safari 走图集降级。
  */
-export function transparentWebmPlaybackSupported(userAgent: string): boolean {
+function transparentWebmPlaybackSupported(userAgent: string): boolean {
   return !/AppleWebKit/u.test(userAgent) || /Chrom(?:e|ium)|Edg/u.test(userAgent);
 }
 
