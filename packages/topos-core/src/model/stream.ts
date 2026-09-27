@@ -12,6 +12,7 @@
 import type { MessageChannel, MessageDeltaEvent } from '../protocol/events.js';
 import type { ToolCallRecord } from '../session/types.js';
 
+import { createRepetitionGuard, type RepetitionLoop } from './degenerate.js';
 import { finalizeResult } from './result.js';
 import {
   ModelError,
@@ -206,6 +207,22 @@ function reportPending(
 }
 
 /**
+ * 认出循环时抛的错。**抛在 `for await` 里面**是关键：迭代器随之被 `return()`，
+ * 传输层的 SDK 借此中止那条 HTTP 请求——否则端点会在后台接着把循环吐完，
+ * 白占一个连接、白算一份输出用量。
+ */
+function degenerateOutput(channel: MessageChannel, loop: RepetitionLoop): ModelError {
+  const where = channel === 'reasoning' ? '思考过程' : '回复正文';
+  return new ModelError(
+    'MODEL_DEGENERATE_OUTPUT',
+    `模型的${where}陷入重复：同一段 ${String(loop.period)} 个字符的内容连续出现了 ` +
+      `${String(loop.repeats)} 次，本次生成已中止。这是模型在当前对话上的输出退化，` +
+      '与所做的操作无关。可以重新发送这条消息；若反复出现，请在「设置 → 模型」中换用其他模型。',
+    { category: 'degenerate-output', retryable: true },
+  );
+}
+
+/**
  * 消费一条分块流，返回校验过的调用结果。
  *
  * 传输层抛出的错误**原样向上传播**，不在这里分类——分级是 `retry.ts` 的职责，
@@ -227,7 +244,12 @@ export async function readModelStream(
     toolCalls: [],
   };
 
+  const guard = createRepetitionGuard();
   const deliver = (channel: MessageChannel, cumulative: string): void => {
+    const loop = guard.check(channel, cumulative);
+    if (loop !== undefined) {
+      throw degenerateOutput(channel, loop);
+    }
     const part = tracker.undelivered(channel, cumulative);
     if (part !== '' && options.events !== undefined) {
       options.events(deltaEvent(channel, part, options.messageId ?? state.messageId));

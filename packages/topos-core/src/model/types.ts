@@ -82,6 +82,8 @@ export const FAILURE_CATEGORIES = [
   'auth',
   'not-found',
   'sandbox-unavailable',
+  /** 模型输出陷入逐字节的周期重复（判据在 `degenerate.ts`）。 */
+  'degenerate-output',
   'fatal',
 ] as const;
 export type FailureCategory = (typeof FAILURE_CATEGORIES)[number];
@@ -197,6 +199,8 @@ export const MODEL_ERROR_CODES = [
   'MODEL_USAGE_INCONSISTENT',
   'MODEL_STOP_REASON_MISSING',
   'MODEL_MALFORMED_STREAM',
+  /** 模型输出陷入周期重复，本次生成被中止（`degenerate.ts`）。 */
+  'MODEL_DEGENERATE_OUTPUT',
   /**
    * 工具入参不是合法 JSON。
    *

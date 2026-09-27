@@ -34,14 +34,23 @@
   color: hsl(var(--foreground));
 }
 
-/* Streamdown 的正文位于包装层内，段首段尾不能再额外占据行间距。 */
+/*
+ * Streamdown 的正文位于包装层内，段首段尾不能再额外占据行间距。
+ *
+ * 流式中的长正文会分成几段各自交给 Streamdown（`MarkdownBody` 上写着为什么），
+ * 分段处不是正文的首尾，边距照常保留——两个修饰类就是为此存在的。
+ *
+ * **判据包在 `:where()` 里**：它不计特异度，这两条仍是 (0,2,0)，与后面代码块、表格
+ * 外框那几条打平、按先后让它们胜出——写成裸 `:not()` 会抬到 (0,3,0)，所有正文首尾的
+ * 代码块与表格都会丢掉自己的外边距。
+ */
 [data-md] > *:first-child,
-.markdown-flow > :first-child {
+.markdown-flow:where(:not(.markdown-flow-after)) > :first-child {
   margin-top: 0;
 }
 
 [data-md] > *:last-child,
-.markdown-flow > :last-child {
+.markdown-flow:where(:not(.markdown-flow-before)) > :last-child {
   margin-bottom: 0;
 }
 

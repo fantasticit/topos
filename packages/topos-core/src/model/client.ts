@@ -184,7 +184,8 @@ interface CallState {
   attempts: number;
   /** 本次调用在闸前一共排了多久（含各次重试的排队）。 */
   rateLimitWaitMs: number;
-  readonly delivery: DeliveryTracker;
+  /** 退化重试时整个换掉（见 {@link abandonSegments}），其余重试一律复用。 */
+  delivery: DeliveryTracker;
   readonly retries: RetryAttemptInfo[];
   /** 过闸。**一个客户端一份**，因此判重状态跨得过同一次运行里的多次调用。 */
   readonly gate: QueueGate;
@@ -485,7 +486,46 @@ function createAdapters(
   };
 }
 
+/**
+ * 退化重试前，**把已经交付出去的那几段收尾，并换一份新水位**。
+ *
+ * 断流重试复用水位，是因为新流是同一段话重说一遍；退化重试恰恰相反——被中止的是一段
+ * 打转的废话，重试要的就是一段**不同**的内容。沿用旧水位的话，新内容与已交付的前缀
+ * 对不上，要么被吞掉（比旧的短），要么只露出错位的后半截（比旧的长）。
+ *
+ * 收尾用现成的 `message.end`：界面据它冻结那一段，重试的增量于是另起一段，而不是
+ * 接在循环后面。消息标识一并清掉，重试那一段挂在端点新给的标识上。
+ *
+ * 被中止的内容**不进会话日志**：这次调用没有结果，循环层只落重试成功的那一次，
+ * 模型下一步看到的历史里也就没有它。
+ */
+function abandonSegments(state: CallState, events: ModelEventSink | undefined): void {
+  for (const channel of ['answer', 'reasoning'] as const) {
+    if (state.delivery.deliveredLength(channel) === 0) {
+      continue;
+    }
+    events?.(
+      state.messageId === undefined
+        ? { type: 'message.end', channel }
+        : { type: 'message.end', channel, messageId: state.messageId },
+    );
+  }
+  state.delivery = createDeliveryTracker();
+  state.messageId = undefined;
+}
+
 function retryNotice(client: ModelClientOptions, info: RetryAttemptInfo): void {
+  if (info.category === 'degenerate-output') {
+    client.events?.({
+      type: 'notice',
+      level: 'warn',
+      code: info.code,
+      message:
+        '模型输出陷入重复，本次生成已中止，正在自动重新生成一次。' +
+        '上方被中止的那一段只在此处显示，不会写入对话记录，也不会发给模型。',
+    });
+    return;
+  }
   client.events?.({
     type: 'notice',
     level: 'warn',
@@ -536,6 +576,9 @@ export function createModelClient(client: ModelClientOptions): ModelClient {
           adapt: createAdapters(state, client, call),
           onRetry: (info) => {
             state.retries.push(info);
+            if (info.category === 'degenerate-output') {
+              abandonSegments(state, client.events);
+            }
             retryNotice(client, info);
             client.retry?.onRetry?.(info);
           },
