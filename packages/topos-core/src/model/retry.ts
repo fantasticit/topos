@@ -9,6 +9,7 @@
  * | 请求超限 | 400 且文本指向上下文超长 | **不盲目重试**：先裁剪历史再重试一次 |
  * | 鉴权 / 配置错误 | 401 / 403 / 404 | **不重试**，立即以可读原因终止 |
  * | 沙箱不可用 | `SANDBOX_UNAVAILABLE` | **fail-closed**，终止，绝不降级为不受限执行 |
+ * | 输出退化 | 流上认出周期重复（`degenerate.ts`） | 中止本次生成，**只重试一次** |
  *
  * 两条铁律落在代码里的位置：
  *
@@ -59,6 +60,9 @@ export const RETRY_POLICIES: Readonly<Record<FailureCategory, CategoryPolicy>> =
   auth: { strategy: 'none', maxRetries: 0 },
   'not-found': { strategy: 'none', maxRetries: 0 },
   'sandbox-unavailable': { strategy: 'fail-closed', maxRetries: 0 },
+  // 只试一次：同一个请求再退化一次，说明是这个模型在这段上下文上的稳定行为，
+  // 再试只是把"一直没结果"拖得更长。
+  'degenerate-output': { strategy: 'backoff', maxRetries: 1 },
   fatal: { strategy: 'none', maxRetries: 0 },
 };
 
@@ -83,6 +87,7 @@ const CODE_CATEGORIES: Readonly<Record<string, FailureCategory>> = {
   MODEL_STREAMING_UNSUPPORTED: 'streaming-unsupported',
   MODEL_CACHE_UNSUPPORTED: 'cache-unsupported',
   SANDBOX_UNAVAILABLE: 'sandbox-unavailable',
+  MODEL_DEGENERATE_OUTPUT: 'degenerate-output',
   ECONNRESET: 'network',
   ECONNREFUSED: 'network',
   ECONNABORTED: 'network',
@@ -112,6 +117,7 @@ const CATEGORY_CODES: Readonly<Record<FailureCategory, string>> = {
   auth: 'MODEL_UNAUTHORIZED',
   'not-found': 'MODEL_NOT_FOUND',
   'sandbox-unavailable': 'SANDBOX_UNAVAILABLE',
+  'degenerate-output': 'MODEL_DEGENERATE_OUTPUT',
   fatal: 'MODEL_UNKNOWN',
 };
 

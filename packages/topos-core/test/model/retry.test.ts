@@ -124,6 +124,11 @@ describe('model/retry 错误分级', () => {
     });
   });
 
+  it('输出退化只重试一次：再退化一次就是这段上下文上的稳定行为', () => {
+    expect(RETRY_POLICIES['degenerate-output']).toEqual({ strategy: 'backoff', maxRetries: 1 });
+    expect(classifyFailure({ code: 'MODEL_DEGENERATE_OUTPUT' }).category).toBe('degenerate-output');
+  });
+
   it('分级表覆盖全部类别——新增一类却忘了定策略，这条会红', () => {
     const categories = Object.keys(RETRY_POLICIES).sort();
 
@@ -132,6 +137,7 @@ describe('model/retry 错误分级', () => {
         'auth',
         'cache-unsupported',
         'context-overflow',
+        'degenerate-output',
         'fatal',
         'network',
         'not-found',
