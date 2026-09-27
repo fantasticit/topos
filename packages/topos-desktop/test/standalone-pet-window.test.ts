@@ -46,7 +46,9 @@ describe('独立桌宠窗口', () => {
     expect(shellSource).toContain('.with_webview');
     expect(shellSource).toContain('setOpaque(false)');
     expect(shellSource).toContain('setHasShadow(false)');
-    expect(shellSource).toContain('_setDrawsBackground: false');
+    expect(shellSource).toContain('setValue_forKey');
+    expect(shellSource).toContain('ns_string!("drawsBackground")');
+    expect(shellSource).not.toContain('_setDrawsBackground: false');
     expect(shellSource).toContain('setUnderPageBackgroundColor');
   });
 

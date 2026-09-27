@@ -4,6 +4,7 @@ import {
   petAnimationSample,
   petTextureFitsLimit,
   petTextureRegion,
+  petTimelineFrame,
   petWebglSource,
 } from '@/features/conversation/ui/composer/pet-webgl-renderer.js';
 
@@ -35,6 +36,12 @@ describe('桌宠 WebGL 时间轴', () => {
 });
 
 describe('桌宠 WebGL 纹理裁帧', () => {
+  it('把时间线位置映射回动作行的真实姿势', () => {
+    const sequence = [0, 1, 2, 3, 2, 1] as const;
+    expect(sequence.map((_pose, frame) => petTimelineFrame(frame, sequence))).toEqual(sequence);
+    expect(petTimelineFrame(4)).toBe(4);
+  });
+
   it('超出设备纹理上限的高清条带必须降级，不能隐藏 DOM 后留空白', () => {
     expect(petTextureFitsLimit({ width: 6_912, height: 3_744 }, 4_096)).toBe(false);
     expect(petTextureFitsLimit({ width: 6_912, height: 3_744 }, 8_192)).toBe(true);

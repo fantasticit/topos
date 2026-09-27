@@ -306,6 +306,7 @@ fn enforce_native_desktop_pet_transparency(window: &tauri::WebviewWindow) -> Res
   window
     .with_webview(|webview| unsafe {
       use objc2_app_kit::{NSColor, NSWindow};
+      use objc2_foundation::{ns_string, NSNumber, NSObjectNSKeyValueCoding};
       use objc2_web_kit::WKWebView;
 
       let view: &WKWebView = &*webview.inner().cast();
@@ -315,7 +316,8 @@ fn enforce_native_desktop_pet_transparency(window: &tauri::WebviewWindow) -> Res
       native_window.setOpaque(false);
       native_window.setHasShadow(false);
       native_window.setBackgroundColor(Some(&clear));
-      let _: () = objc2::msg_send![view, _setDrawsBackground: false];
+      let no = NSNumber::numberWithBool(false);
+      view.setValue_forKey(Some(&no), ns_string!("drawsBackground"));
       view.setUnderPageBackgroundColor(Some(&clear));
     })
     .map_err(|error| error.to_string())

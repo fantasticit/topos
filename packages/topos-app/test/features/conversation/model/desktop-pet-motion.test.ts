@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DESKTOP_PET_KEY_POSE_FRAME_DURATION,
   desktopPetFrameSequenceActive,
+  desktopPetFrameSequence,
   desktopPetMotionPlan,
   desktopPetRowFrameCount,
   desktopPetStageMotionDelay,
@@ -46,16 +48,16 @@ const EXPECTED_V2_MOTIONS: Readonly<
   sitting: { spriteRow: 0, frameDuration: 0, loop: false },
   sleeping: { spriteRow: 0, frameDuration: 0, loop: false },
   curious: { spriteRow: 8, frameDuration: 0, loop: false },
-  'ear-rub': { spriteRow: 8, frameDuration: 760, loop: false },
-  'head-pat': { spriteRow: 8, frameDuration: 760, loop: false },
-  'face-poke': { spriteRow: 8, frameDuration: 760, loop: false },
-  'hand-five': { spriteRow: 3, frameDuration: 760, loop: false },
-  'tail-chase': { spriteRow: 2, frameDuration: 760, loop: false },
-  'belly-bounce': { spriteRow: 4, frameDuration: 760, loop: false },
-  dash: { spriteRow: 1, frameDuration: 760, loop: false },
-  'foot-tickle': { spriteRow: 4, frameDuration: 760, loop: false },
-  'run-left': { spriteRow: 2, frameDuration: 760, loop: false },
-  'run-right': { spriteRow: 1, frameDuration: 760, loop: false },
+  'ear-rub': { spriteRow: 8, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
+  'head-pat': { spriteRow: 8, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
+  'face-poke': { spriteRow: 8, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
+  'hand-five': { spriteRow: 3, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
+  'tail-chase': { spriteRow: 2, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
+  'belly-bounce': { spriteRow: 4, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
+  dash: { spriteRow: 1, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
+  'foot-tickle': { spriteRow: 4, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
+  'run-left': { spriteRow: 2, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
+  'run-right': { spriteRow: 1, frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION, loop: false },
 };
 
 describe('桌宠原生帧动作计划', () => {
@@ -95,6 +97,7 @@ describe('桌宠原生帧动作计划', () => {
         frameDuration: 0,
         duration: null,
         loop: false,
+        sequence: [0],
       });
     }
   });
@@ -102,27 +105,37 @@ describe('桌宠原生帧动作计划', () => {
   it('按动作行的有效帧数计算完整播放时长，不进入透明尾格', () => {
     expect(desktopPetMotionPlan('hand-five', 8)).toEqual({
       spriteRow: 3,
-      frameCount: 4,
-      frameDuration: 760,
-      duration: 3_040,
+      frameCount: 6,
+      frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION,
+      duration: 6 * DESKTOP_PET_KEY_POSE_FRAME_DURATION,
       loop: false,
+      sequence: [0, 1, 2, 3, 2, 1],
     });
     expect(desktopPetMotionPlan('head-pat', 8)).toEqual({
       spriteRow: 8,
-      frameCount: 6,
-      frameDuration: 760,
-      duration: 4_560,
+      frameCount: 10,
+      frameDuration: DESKTOP_PET_KEY_POSE_FRAME_DURATION,
+      duration: 10 * DESKTOP_PET_KEY_POSE_FRAME_DURATION,
       loop: false,
+      sequence: [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
     });
+  });
+
+  it('方向步态保持正向，其他动作首尾不重复地往返', () => {
+    expect(desktopPetFrameSequence(1)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(desktopPetFrameSequence(2)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(desktopPetFrameSequence(3)).toEqual([0, 1, 2, 3, 2, 1]);
+    expect(desktopPetFrameSequence(4)).toEqual([0, 1, 2, 3, 4, 3, 2, 1]);
   });
 
   it('稳定阶段只在调度器点亮时播放一次完整动作，随后回到该阶段静帧', () => {
     expect(desktopPetMotionPlan('working', 8, motion, true, false, 'running')).toEqual({
       spriteRow: 1,
       frameCount: 22,
-      frameDuration: 250,
-      duration: 5_500,
+      frameDuration: 500,
+      duration: 11_000,
       loop: false,
+      sequence: Array.from({ length: 22 }, (_value, index) => index),
     });
     expect(desktopPetMotionPlan('working', 8, motion, false, false, 'running')).toEqual({
       spriteRow: 1,
@@ -130,6 +143,7 @@ describe('桌宠原生帧动作计划', () => {
       frameDuration: 0,
       duration: null,
       loop: false,
+      sequence: [0],
     });
     expect(desktopPetMotionPlan('working', 8, motion, true, false, 'queued')).toMatchObject({
       spriteRow: 6,
@@ -143,9 +157,10 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('hand-five', 8, motion)).toEqual({
       spriteRow: 3,
       frameCount: 10,
-      frameDuration: 250,
-      duration: 2_500,
+      frameDuration: 500,
+      duration: 5_000,
       loop: false,
+      sequence: Array.from({ length: 10 }, (_value, index) => index),
     });
   });
 
@@ -153,16 +168,18 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('run-right', 8, motion, false, true)).toEqual({
       spriteRow: 1,
       frameCount: 24,
-      frameDuration: 250,
+      frameDuration: 500,
       duration: null,
       loop: true,
+      sequence: Array.from({ length: 24 }, (_value, index) => index),
     });
     expect(desktopPetMotionPlan('run-right', 8, motion)).toEqual({
       spriteRow: 1,
       frameCount: 22,
-      frameDuration: 250,
-      duration: 5_500,
+      frameDuration: 500,
+      duration: 11_000,
       loop: false,
+      sequence: Array.from({ length: 22 }, (_value, index) => index),
     });
   });
 
@@ -170,9 +187,10 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('idle', 8, motion, true)).toEqual({
       spriteRow: 0,
       frameCount: 16,
-      frameDuration: 250,
-      duration: 4_000,
+      frameDuration: 500,
+      duration: 8_000,
       loop: false,
+      sequence: Array.from({ length: 16 }, (_value, index) => index),
     });
     for (const visual of ['idle', 'sitting', 'sleeping'] as const) {
       expect(desktopPetMotionPlan(visual, 8, motion)).toEqual(desktopPetMotionPlan(visual, 8));

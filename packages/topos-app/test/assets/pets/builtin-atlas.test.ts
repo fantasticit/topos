@@ -151,13 +151,19 @@ describe('内置 v2 桌宠图集', () => {
       pets: Array<{
         id: string;
         source: 'hd' | 'standard-upscaled';
-        actions: Array<{ row: number; independentPoses: number; sequence: number[] }>;
+        actions: Array<{
+          row: number;
+          independentPoses: number;
+          sequence: number[];
+          mediaDurationSeconds: number;
+          playbackDurationSeconds: number;
+        }>;
       }>;
     };
 
     expect(manifest.canvas).toEqual({ width: 384, height: 416 });
     expect(manifest.mediaFps).toBe(12);
-    expect(manifest.playbackRate).toBe(0.5);
+    expect(manifest.playbackRate).toBe(0.25);
     expect(manifest.pets).toHaveLength(BUILT_IN_ANIMATED_PETS.length);
     for (const pet of manifest.pets) {
       expect(pet.actions).toHaveLength(9);
@@ -165,6 +171,9 @@ describe('内置 v2 桌宠图集', () => {
         expect(action.independentPoses).toBeGreaterThanOrEqual(4);
         expect(new Set(action.sequence).size).toBe(action.independentPoses);
         expect(action.sequence.every((frame) => frame < action.independentPoses)).toBe(true);
+        expect(action.playbackDurationSeconds).toBeCloseTo(
+          action.mediaDurationSeconds / manifest.playbackRate,
+        );
       }
     }
   });

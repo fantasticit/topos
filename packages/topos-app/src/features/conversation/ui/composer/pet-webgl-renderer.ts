@@ -12,6 +12,10 @@ export {
   petTextureRegion,
 } from '@/features/conversation/ui/composer/pet-webgl-sampling.js';
 
+export function petTimelineFrame(frame: number, sequence?: readonly number[]): number {
+  return sequence?.[frame] ?? frame;
+}
+
 export interface PetTextureSource {
   readonly url: string;
   readonly columns: number;
@@ -19,6 +23,7 @@ export interface PetTextureSource {
   readonly row: number;
   readonly frameCount: number;
   readonly frameDuration: number;
+  readonly frameSequence?: readonly number[] | undefined;
   /** 帧按行优先铺入二维纹理，帧号超过列数时继续读取下一行。 */
   readonly linearFrames?: boolean | undefined;
 }
@@ -36,6 +41,7 @@ export function petWebglSource(input: {
   readonly row: number;
   readonly frameCount: number;
   readonly frameDuration: number;
+  readonly frameSequence?: readonly number[] | undefined;
   readonly loop?: boolean;
   readonly action?: DesktopPetMotionAction | undefined;
 }): PetWebglSources {
@@ -46,6 +52,7 @@ export function petWebglSource(input: {
     row: input.row,
     frameCount: input.frameCount,
     frameDuration: input.frameDuration,
+    ...(input.frameSequence === undefined ? {} : { frameSequence: input.frameSequence }),
   };
   if (input.action === undefined) {
     if (
@@ -346,7 +353,8 @@ export class PetWebglRenderer {
       this.canvas.width = width;
       this.canvas.height = height;
     }
-    const region = petTextureRegion({ ...this.source, frame });
+    const sampledFrame = petTimelineFrame(frame, this.source.frameSequence);
+    const region = petTextureRegion({ ...this.source, frame: sampledFrame });
     const insetX = 0.5 / this.textureSize.width;
     const insetY = 0.5 / this.textureSize.height;
     this.gl.viewport(0, 0, width, height);

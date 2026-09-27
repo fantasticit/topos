@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { petSpriteStyle } from '@/features/conversation/ui/composer/pet-sprite-style.js';
 import {
   petAnimationSample,
+  petTimelineFrame,
   PetWebglRenderer,
   type PetWebglSources,
 } from '@/features/conversation/ui/composer/pet-webgl-renderer.js';
@@ -53,6 +54,7 @@ export function PetWebglSprite(props: {
   }
   const stableSources = sourceCache.current.sources;
   const fallback = stableSources.fallback ?? stableSources.primary;
+  const fallbackPose = petTimelineFrame(fallbackFrame, fallback.frameSequence);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -114,7 +116,7 @@ export function PetWebglSprite(props: {
         data-pet-renderer="dom-fallback"
         data-pet-motion={motion}
         data-pet-sprite-row={fallback.row}
-        data-pet-frame-index={fallbackFrame}
+        data-pet-frame-index={fallbackPose}
         data-pet-frame-count={fallback.frameCount}
         data-pet-frame-duration={fallback.frameDuration}
         data-pet-hidden={ready ? 'true' : undefined}
@@ -123,7 +125,7 @@ export function PetWebglSprite(props: {
           columns: fallback.columns,
           rows: fallback.rows,
           row: fallback.row,
-          frameIndex: fallbackFrame,
+          frameIndex: fallbackPose,
         })}
       />
       <canvas

@@ -45,6 +45,9 @@ it('透明视频槽预解码后切换，旧槽结束事件不会抢回状态', a
     await videos.nth(1).dispatchEvent('loadeddata');
     expect(await videos.nth(0).getAttribute('data-pet-video-front')).toBeNull();
     expect(await videos.nth(1).getAttribute('data-pet-video-front')).toBe('true');
+    expect(await videos.nth(0).evaluate((node) => getComputedStyle(node).transitionDuration)).toBe(
+      '0s',
+    );
     await videos.nth(0).dispatchEvent('ended');
     expect(await pet.getAttribute('data-desktop-pet')).toBe('run-left');
     await videos.nth(1).dispatchEvent('ended');
@@ -63,7 +66,7 @@ it('透明视频槽预解码后切换，旧槽结束事件不会抢回状态', a
   }
 }, 30_000);
 
-it('内置宠物使用真实透明 WebM 播放，速度为旧动作的一半', async () => {
+it('内置宠物使用真实透明 WebM 播放，速度在上一版基础上再慢一倍', async () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
   const server = await createServer({
     root,
@@ -93,7 +96,7 @@ it('内置宠物使用真实透明 WebM 播放，速度为旧动作的一半', a
       .toBe(true);
     const front = deck.locator('video[data-pet-video-front="true"]');
     await expect.poll(() => front.count()).toBe(1);
-    expect(await front.evaluate((node) => (node as HTMLVideoElement).playbackRate)).toBe(0.5);
+    expect(await front.evaluate((node) => (node as HTMLVideoElement).playbackRate)).toBe(0.25);
     expect(
       await front.evaluate((node) => ({
         width: (node as HTMLVideoElement).videoWidth,
@@ -146,7 +149,7 @@ it('内置宠物使用真实透明 WebM 播放，速度为旧动作的一半', a
           height: (node as HTMLVideoElement).videoHeight,
           playbackRate: (node as HTMLVideoElement).playbackRate,
         })),
-      ).toEqual({ width: 384, height: 416, playbackRate: 0.5 });
+      ).toEqual({ width: 384, height: 416, playbackRate: 0.25 });
 
       for (const action of pet.videoMotion?.actions ?? []) {
         const decoded = await page.evaluate(

@@ -1,6 +1,5 @@
 import {
   isDesktopPetInteractionState,
-  type DesktopPetInteractionState,
   type DesktopPetStableState,
   type DesktopPetVisualState,
 } from '@/features/conversation/model/desktop-pet-state.js';
@@ -10,8 +9,11 @@ import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js
 /** v2 图集固定为 8 列，各标准动作行只播放自己的有效帧。 */
 const V2_SPRITE_FRAME_COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8] as const;
 
-/** 所有桌宠动作统一以素材声明速度的二分之一播放。 */
-export const DESKTOP_PET_PLAYBACK_SLOWDOWN = 2;
+/** 所有桌宠动作统一以素材声明速度的四分之一播放。 */
+export const DESKTOP_PET_PLAYBACK_SLOWDOWN = 4;
+
+/** 原始图集每秒展示三个独立姿势，与 12 fps 视频的 0.25 倍速一致。 */
+export const DESKTOP_PET_KEY_POSE_FRAME_DURATION = 1_000 / 3;
 
 type StillState = 'idle' | 'sitting' | 'sleeping';
 
@@ -20,33 +22,13 @@ function isStillState(visual: DesktopPetVisualState): visual is StillState {
   return visual === 'idle' || visual === 'sitting' || visual === 'sleeping';
 }
 
-const V2_STABLE_FRAME_DURATION: Readonly<
-  Record<Exclude<DesktopPetVisualState, DesktopPetInteractionState | StillState>, number>
-> = {
-  working: 380,
-  attention: 460,
-  error: 400,
-  curious: 480,
-};
-
-const INTERACTION_FRAME_DURATION = 380;
-
-function legacyFrameDuration(visual: DesktopPetVisualState): number {
-  if (isDesktopPetInteractionState(visual)) {
-    return INTERACTION_FRAME_DURATION;
-  }
-  if (isStillState(visual)) {
-    return 0;
-  }
-  return V2_STABLE_FRAME_DURATION[visual];
-}
-
 export interface DesktopPetMotionPlan {
   readonly spriteRow: number;
   readonly frameCount: number;
   readonly frameDuration: number;
   readonly duration: number | null;
   readonly loop: boolean;
+  readonly sequence: readonly number[];
 }
 
 /** 只有实际具备逐帧素材的状态才占用帧计时器；旧版静态互动仍由结束计时器收尾。 */
@@ -130,6 +112,16 @@ export function desktopPetRowFrameCount(row: number): number {
   return V2_SPRITE_FRAME_COUNTS[row] ?? 0;
 }
 
+/** 方向步态只正向推进；其余动作首尾不重复地往返，结束后由静态首帧接管。 */
+export function desktopPetFrameSequence(row: number): readonly number[] {
+  const count = desktopPetRowFrameCount(row);
+  const forward = Array.from({ length: count }, (_value, index) => index);
+  if (row === 1 || row === 2 || count < 2) {
+    return forward;
+  }
+  return [...forward, ...Array.from({ length: count - 2 }, (_value, index) => count - 2 - index)];
+}
+
 /**
  * Topos 原生动作清单存在时，播放帧数和内容 FPS 均由包声明；旧包继续使用 8×11 图集节奏。
  */
@@ -148,22 +140,34 @@ export function desktopPetMotionPlan(
     (isStillState(visual) && (visual !== 'idle' || action === undefined)) ||
     (!interaction && !stageMotionActive)
   ) {
-    return { spriteRow, frameCount: 1, frameDuration: 0, duration: null, loop: false };
+    return {
+      spriteRow,
+      frameCount: 1,
+      frameDuration: 0,
+      duration: null,
+      loop: false,
+      sequence: [0],
+    };
   }
-  const keyFrames = Math.min(columns, V2_SPRITE_FRAME_COUNTS[spriteRow] ?? columns);
   const loop = continuousInteraction && (visual === 'run-left' || visual === 'run-right');
-  let frameCount = keyFrames;
-  if (action !== undefined) {
-    frameCount = loop ? action.loopFrameCount : action.onceFrameCount;
-  }
-  const baseDuration = legacyFrameDuration(visual);
+  const sequence =
+    action === undefined
+      ? desktopPetFrameSequence(spriteRow).filter((frame) => frame < columns)
+      : Array.from(
+          { length: loop ? action.loopFrameCount : action.onceFrameCount },
+          (_value, index) => index,
+        );
+  const frameCount = sequence.length;
   const frameDuration =
-    (action === undefined ? baseDuration : 1_000 / action.fps) * DESKTOP_PET_PLAYBACK_SLOWDOWN;
+    action === undefined
+      ? DESKTOP_PET_KEY_POSE_FRAME_DURATION
+      : (1_000 / action.fps) * DESKTOP_PET_PLAYBACK_SLOWDOWN;
   return {
     spriteRow,
     frameCount,
     frameDuration,
     duration: loop ? null : frameCount * frameDuration,
     loop,
+    sequence,
   };
 }

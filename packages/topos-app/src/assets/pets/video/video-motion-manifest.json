@@ -5,7 +5,7 @@
     "height": 416
   },
   "mediaFps": 12,
-  "playbackRate": 0.5,
+  "playbackRate": 0.25,
   "interpolation": "none",
   "pets": [
     {
@@ -17,63 +17,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -86,63 +86,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -155,63 +155,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -224,63 +224,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -293,63 +293,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -362,63 +362,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -431,63 +431,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -500,63 +500,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -569,63 +569,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -638,63 +638,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -707,63 +707,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -776,63 +776,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -845,63 +845,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -914,63 +914,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -983,63 +983,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -1052,63 +1052,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -1121,63 +1121,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -1190,63 +1190,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -1259,63 +1259,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     },
@@ -1328,63 +1328,63 @@
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 1,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 2,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 3,
           "independentPoses": 4,
           "sequence": [0, 1, 2, 3, 2, 1],
           "mediaDurationSeconds": 0.5,
-          "playbackDurationSeconds": 1
+          "playbackDurationSeconds": 2
         },
         {
           "row": 4,
           "independentPoses": 5,
           "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.6666666666666666,
-          "playbackDurationSeconds": 1.3333333333333333
+          "playbackDurationSeconds": 2.6666666666666665
         },
         {
           "row": 5,
           "independentPoses": 8,
           "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 1.1666666666666667,
-          "playbackDurationSeconds": 2.3333333333333335
+          "playbackDurationSeconds": 4.666666666666667
         },
         {
           "row": 6,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 7,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         },
         {
           "row": 8,
           "independentPoses": 6,
           "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
           "mediaDurationSeconds": 0.8333333333333334,
-          "playbackDurationSeconds": 1.6666666666666667
+          "playbackDurationSeconds": 3.3333333333333335
         }
       ]
     }
