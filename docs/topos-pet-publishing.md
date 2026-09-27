@@ -1,6 +1,6 @@
 # Topos 桌面宠物发布规范
 
-Topos 宠物是面向 `topos-webgl-v1` 的独立资产包。运行时以动作条带的内容 FPS 选帧，再由 WebGL 在显示刷新周期内混合相邻帧；资源加载失败时回退到预览图集。
+Topos 宠物是面向 `topos-webgl-v2` 的独立高帧资产包。运行时以动作条带的内容 FPS 选帧，每帧独立绘制，不做相邻帧混合；资源加载失败时只回退到同一 v2 包内的预览图集。v1 不再是安装或运行时兼容格式。
 
 ## 目录
 
@@ -40,8 +40,8 @@ my-pet/
 
 ```json
 {
-  "schemaVersion": 1,
-  "renderer": "topos-webgl-v1",
+  "schemaVersion": 2,
+  "renderer": "topos-webgl-v2",
   "cellWidth": 192,
   "cellHeight": 208,
   "pixelRatio": 3,
@@ -51,12 +51,12 @@ my-pet/
       "row": 0,
       "strip": "motion/row-0.webp",
       "keyFrameCount": 6,
-      "textureFrameCount": 18,
+      "textureFrameCount": 54,
       "textureColumns": 12,
-      "loopFrameCount": 18,
-      "onceFrameCount": 16,
-      "fps": 10,
-      "interpolate": true,
+      "loopFrameCount": 54,
+      "onceFrameCount": 54,
+      "fps": 24,
+      "interpolate": false,
       "blockedBlendFrames": []
     }
   ]
@@ -72,9 +72,9 @@ my-pet/
 高 = 行数 × 208 × pixelRatio
 ```
 
-`fps` 是资源的内容帧率，不是显示器刷新率。建议 idle/failed/waiting 为 10 FPS，wave/working/review 为 12 FPS，移动和 jump 为 15 FPS。WebGL 会按 `requestAnimationFrame` 渲染并混合，因此显示输出可跟随 60/120 Hz 屏幕，但不会伪造新的姿势。
+`fps` 是资源的内容帧率，不是显示器刷新率。所有动作必须为 24–30 FPS，且 `textureFrameCount >= fps`，保证每类动作至少一秒真实纹理帧。WebGL 按 `requestAnimationFrame` 驱动显示，但只选择素材中已存在的独立帧，不用混合伪造中间姿势。
 
-`blockedBlendFrames` 中的数字表示“该帧到下一帧”必须硬切。只有肉眼确认连续混合产生双影时才登记。
+`interpolate` 必须为 `false`，`blockedBlendFrames` 必须为空数组。每一帧都必须是独立姿势，不能靠混合遮掩缺帧，也不能产生肢体粘连和重影。
 
 ## 发布命令
 
@@ -86,4 +86,4 @@ pnpm pet:publish publish ./path/to/my-pet ./dist/pets
 
 第一条检查仓库内所有 20 只内置宠物及 180 条动作纹理；第二条检查单个新包的协议和真实 WebP 尺寸；第三条原子生成不可覆盖的发布目录及带 SHA-256 的 `release.json`。schemaVersion 2 安装器要求该清单存在并逐文件核对，发布失败或清单不匹配时不得安装或随包分发。
 
-schemaVersion 1 仍可安装并使用旧图集渲染，但不会自动获得缺失的动作细节。所有新宠物必须按 schemaVersion 2 设计足够的动作帧。
+schemaVersion 1 与任何 v1 renderer 都会被校验器和安装器拒绝。所有宠物必须按 schemaVersion 2 制作足量高帧动作。

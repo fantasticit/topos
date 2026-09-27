@@ -22,6 +22,7 @@ export function useCurrentSession(
   sessions: readonly UiSession[],
   dispatch: (action: AppAction) => void,
   onPetSyncError: (error: unknown) => void,
+  desktopPetEnabled = true,
 ): UiSession | undefined {
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
   const setPetVisibility = useCallback(
@@ -29,6 +30,10 @@ export function useCurrentSession(
     [dispatch],
   );
   useEffect(() => {
+    if (!desktopPetEnabled) {
+      void setStandalonePetVisible(window, false).catch(onPetSyncError);
+      return undefined;
+    }
     let active = true;
     let stop: () => void = () => undefined;
     void connectStandalonePetVisibility(window, setPetVisibility)
@@ -44,9 +49,9 @@ export function useCurrentSession(
       active = false;
       stop();
     };
-  }, [onPetSyncError, setPetVisibility]);
+  }, [desktopPetEnabled, onPetSyncError, setPetVisibility]);
   useStandalonePetSync(
-    state.petVisible,
+    desktopPetEnabled && state.petVisible,
     state.selectedPetId,
     state.petScale,
     state.pets,

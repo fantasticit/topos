@@ -10,15 +10,23 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "engines": {
     "node": ">=22"
   },
   "sideEffects": false,
+  "topos": {
+    "sidecarAssets": false
+  },
   "dependencies": {
     "@topos/core": "workspace:*",
     "sharp": "0.34.4"

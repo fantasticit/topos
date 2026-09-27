@@ -97,7 +97,7 @@ describe('独立桌宠窗口同步', () => {
     renderHook(() =>
       useStandalonePetSync(
         true,
-        'xiaoda-v1',
+        'mai-senpai',
         1,
         [],
         undefined,

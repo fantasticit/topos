@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 
 import {
   connectStandalonePetVisibility,
@@ -14,7 +15,7 @@ import {
 
 const SNAPSHOT: StandalonePetSnapshot = {
   visible: true,
-  selectedPetId: 'xiaoda-v1',
+  selectedPetId: 'mai-senpai',
   petScale: 4,
   phase: 'running',
 };
@@ -43,6 +44,7 @@ describe('独立桌宠窗口桥', () => {
         ...SNAPSHOT,
         selectedPetId: 'user-pet',
         pet: {
+          ...DEFAULT_DESKTOP_PET,
           id: 'user-pet',
           name: '用户宠物',
           description: '原生动作宠物',
@@ -65,6 +67,7 @@ describe('独立桌宠窗口桥', () => {
       ...SNAPSHOT,
       selectedPetId: 'mai-senpai',
       pet: {
+        ...DEFAULT_DESKTOP_PET,
         id: 'mai-senpai',
         name: '麻衣学姐',
         description: '内置动画宠物',
@@ -87,6 +90,7 @@ describe('独立桌宠窗口桥', () => {
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
       pet: {
+        ...DEFAULT_DESKTOP_PET,
         id: 'azure-muse',
         name: '蓝霜缪斯',
         description: '内置动画宠物',
@@ -110,6 +114,7 @@ describe('独立桌宠窗口桥', () => {
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
       pet: {
+        ...DEFAULT_DESKTOP_PET,
         id: 'azure-muse',
         name: '蓝霜缪斯',
         description: '内置动画宠物',
@@ -132,6 +137,7 @@ describe('独立桌宠窗口桥', () => {
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
       pet: {
+        ...DEFAULT_DESKTOP_PET,
         id: 'azure-muse',
         name: '蓝霜缪斯',
         description: '内置动画宠物',
@@ -176,8 +182,8 @@ describe('独立桌宠窗口桥', () => {
   });
 
   const MOTION = {
-    schemaVersion: 1,
-    renderer: 'topos-webgl-v1',
+    schemaVersion: 2,
+    renderer: 'topos-webgl-v2',
     cellWidth: 192,
     cellHeight: 208,
     pixelRatio: 3,
@@ -196,15 +202,16 @@ describe('独立桌宠窗口桥', () => {
       row,
       strip: `/assets/pets/actions/azure-muse/row-${String(row)}.webp`,
       keyFrameCount: 6,
-      textureFrameCount: 18,
-      loopFrameCount: 18,
-      onceFrameCount: 16,
-      fps: 12,
+      textureFrameCount: 24,
+      loopFrameCount: 24,
+      onceFrameCount: 24,
+      fps: 24,
       interpolate: true,
       blockedBlendFrames: [],
     })),
   };
   const nativePet = (motion: unknown) => ({
+    schemaVersion: 2,
     id: 'azure-muse',
     name: '蓝霜缪斯',
     description: '内置动画宠物',
@@ -229,39 +236,6 @@ describe('独立桌宠窗口桥', () => {
     const serialized = JSON.stringify(snapshot);
 
     expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual(snapshot);
-  });
-
-  it('独立桌宠快照带着透明视频动作清单往返', () => {
-    const ids = [
-      'idle',
-      'run-right',
-      'run-left',
-      'wave',
-      'jump',
-      'failed',
-      'waiting',
-      'working',
-      'review',
-    ] as const;
-    const videoMotion = {
-      schemaVersion: 1 as const,
-      renderer: 'topos-video-v1' as const,
-      actions: ids.map((id, row) => ({
-        id,
-        row,
-        src: `/assets/pets/video/azure-muse/${id}.webm`,
-        poster: `/assets/pets/video/azure-muse/${id}.webp`,
-      })),
-    };
-    const snapshot = {
-      ...SNAPSHOT,
-      selectedPetId: 'azure-muse',
-      pet: { ...nativePet(MOTION), videoMotion },
-    };
-
-    expect(readStandalonePetSnapshot({ getItem: () => JSON.stringify(snapshot) })).toEqual(
-      snapshot,
-    );
   });
 
   it('独立窗口拒绝非法内容帧率', () => {
@@ -326,7 +300,7 @@ describe('独立桌宠窗口桥', () => {
   it('坏快照明确回落，不把任意对象交给渲染器', () => {
     expect(readStandalonePetSnapshot({ getItem: () => '{"visible":"yes"}' })).toEqual({
       visible: true,
-      selectedPetId: 'xiaoda-v1',
+      selectedPetId: 'mai-senpai',
       petScale: 1,
       phase: 'idle',
     });

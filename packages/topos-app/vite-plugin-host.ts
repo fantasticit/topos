@@ -98,7 +98,14 @@ export function toposHostPlugin(deps: HostPluginDeps = {}): Plugin {
     name: 'topos-host',
     apply: 'serve',
     async configureServer(server) {
-      if (process.env.TAURI_ENV !== undefined) {
+      /*
+       * Tauri 2 在 `beforeDevCommand` 里暴露的是 `TAURI_ENV_PLATFORM`，不是
+       * `TAURI_ENV`。写错名字会让 Vite 与 Tauri 壳同时去兑换同一枚一次性
+       * 引导凭据：一方连上，另一方就收到“已有一个客户端在连接”，
+       * 真机表现就是主窗口长期卡在启动页。桌面开发模式由壳统一管理
+       * sidecar；单独跑 `@topos/app dev` 时才由这个插件提供宿主。
+       */
+      if (process.env.TAURI_ENV_PLATFORM !== undefined) {
         return;
       }
       /*

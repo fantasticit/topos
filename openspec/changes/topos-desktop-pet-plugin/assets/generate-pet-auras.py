@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 
 ROOT = Path(__file__).resolve().parents[4]
-OUT = ROOT / "packages/topos-app/src/assets/pets/aura"
+OUT = ROOT / "packages/topos-plugin-desktop-pet/assets/pets/aura"
 SIZE = (576, 624)
 
 THEMES = {

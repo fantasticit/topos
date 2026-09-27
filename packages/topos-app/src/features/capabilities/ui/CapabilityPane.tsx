@@ -222,13 +222,19 @@ function CapabilityReason(props: { block: CapabilityRow }) {
     );
   }
   if (capabilityEffectOf(block.id) === 'immediate') {
-    return <p className={styles.summary}>更改立即生效；停用时保留已有连接与投递记录。</p>;
+    return (
+      <p className={styles.summary}>
+        {block.id === 'desktop-pet'
+          ? '更改立即生效；停用后关闭全部桌面宠物窗口，并移除宠物入口与设置。'
+          : '更改立即生效；停用时保留已有连接与投递记录。'}
+      </p>
+    );
   }
   return null;
 }
 
 function capabilityEffectOf(id: string): 'immediate' | 'next-run' {
-  return id === 'connectors' ? 'immediate' : 'next-run';
+  return id === 'connectors' || id === 'desktop-pet' ? 'immediate' : 'next-run';
 }
 
 /**

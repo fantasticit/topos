@@ -9,6 +9,7 @@ import {
   ListChecks,
   Package,
   Palette,
+  PawPrint,
   Plug,
   Robot,
   Sparkle,
@@ -33,6 +34,7 @@ const ICONS: Readonly<Record<string, Icon>> = {
   'image-generation': ImageSquare,
   wiki: BookOpen,
   automation: ClockCountdown,
+  'desktop-pet': PawPrint,
 };
 
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
@@ -51,6 +53,7 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
   'image-generation': '根据任务要求生成和编辑图片。',
   wiki: '维护工作区知识库及其结构化索引。',
   automation: '按计划自动启动任务并投递结果。',
+  'desktop-pet': '提供宠物目录、高清动作、互动与独立桌面窗口。',
 };
 
 export function CapabilityGlyph({ id, size = 18 }: { id: string; size?: number }) {

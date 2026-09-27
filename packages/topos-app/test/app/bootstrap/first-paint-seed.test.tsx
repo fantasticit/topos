@@ -89,7 +89,7 @@ it('旧版首帧缓存没有宠物字段时，从现有独立桌宠快照迁移'
   });
 });
 
-it('用户安装的宠物从第一帧就使用快照里的图集', () => {
+it('旧版宠物快照不会绕过新版协议进入首帧', () => {
   localStorage.setItem(
     STANDALONE_PET_STORAGE_KEY,
     JSON.stringify({
@@ -114,7 +114,7 @@ it('用户安装的宠物从第一帧就使用快照里的图集', () => {
   const props = desktopPetPropsOf(initialState());
   render(<DesktopPet phase={undefined} pet={props.pet} scale={props.petScale} />);
   expect(document.querySelector('[data-desktop-pet]')?.getAttribute('data-pet-id')).toBe(
-    'custom-pet',
+    'mai-senpai',
   );
 });
 
@@ -235,7 +235,7 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
       scheme: 'dark',
       surfaces: ['wiki'],
       petVisible: true,
-      selectedPetId: 'xiaoda-v1',
+      selectedPetId: 'mai-senpai',
       petScale: 1,
     });
   });

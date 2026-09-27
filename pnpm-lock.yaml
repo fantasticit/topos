@@ -76,6 +76,9 @@ importers:
       '@topos/plugin-automation':
         specifier: workspace:*
         version: link:../topos-plugin-automation
+      '@topos/plugin-desktop-pet':
+        specifier: workspace:*
+        version: link:../topos-plugin-desktop-pet
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp

@@ -180,7 +180,7 @@ describe('能力块列表', () => {
     ).toBe('next-run');
   });
 
-  it('连接器标明即时启停，其余能力仍按下一次运行切换', () => {
+  it('连接器与桌面宠物标明即时启停，其余能力仍按下一次运行切换', () => {
     render(
       <CapabilityPane
         capabilities={capabilityRowsOf([
@@ -192,11 +192,19 @@ describe('能力块列表', () => {
             selfEnabled: true,
             requires: [],
           },
+          {
+            id: 'desktop-pet',
+            packageName: '@topos/plugin-desktop-pet',
+            enabled: true,
+            selfEnabled: true,
+            requires: [],
+          },
         ])}
       />,
     );
 
     expect(rowOf('connectors')?.getAttribute('data-capability-effect')).toBe('immediate');
+    expect(rowOf('desktop-pet')?.getAttribute('data-capability-effect')).toBe('immediate');
     expect(rowOf('work')?.getAttribute('data-capability-effect')).toBe('next-run');
   });
 

@@ -18,47 +18,10 @@ const builtInPet = BUILT_IN_ANIMATED_PETS.find((candidate) => candidate.id === f
 if (builtInPet === undefined) {
   throw new Error('桌宠 WebGL 验收素材缺失');
 }
-const selectedPet = params.has('nativevideo')
-  ? builtInPet
-  : { ...builtInPet, videoMotion: undefined };
 const basePet = params.has('user')
-  ? { ...selectedPet, id: 'browser-user-pet', origin: 'user' as const, motion: undefined }
-  : selectedPet;
-const pet = params.has('video')
-  ? {
-      ...basePet,
-      videoMotion: {
-        schemaVersion: 1 as const,
-        renderer: 'topos-video-v1' as const,
-        actions: [
-          'idle',
-          'run-right',
-          'run-left',
-          'wave',
-          'jump',
-          'failed',
-          'waiting',
-          'working',
-          'review',
-        ].map((id, row) => ({
-          id: id as
-            | 'idle'
-            | 'run-right'
-            | 'run-left'
-            | 'wave'
-            | 'jump'
-            | 'failed'
-            | 'waiting'
-            | 'working'
-            | 'review',
-          row,
-          src: `/test-media/${id}.webm`,
-          poster: basePet.spritesheet,
-        })),
-      },
-    }
-  : basePet;
+  ? { ...builtInPet, id: 'browser-user-pet', origin: 'user' as const }
+  : builtInPet;
 
 createRoot(document.getElementById('root') as HTMLElement).render(
-  <DesktopPet phase={params.has('idle') ? 'idle' : 'running'} standalone pet={pet} />,
+  <DesktopPet phase={params.has('idle') ? 'idle' : 'running'} standalone pet={basePet} />,
 );

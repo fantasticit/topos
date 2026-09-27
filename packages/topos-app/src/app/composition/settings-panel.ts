@@ -69,6 +69,7 @@ export function settingsPanelPropsOf(
     readonly userName: string;
     readonly keepAwake: boolean;
     readonly petIndependent: boolean;
+    readonly desktopPetEnabled: boolean;
     readonly clientNotifications: boolean;
     readonly onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
     readonly onSaveName: (displayName: string) => void;
@@ -100,6 +101,7 @@ export function settingsPanelPropsOf(
     motion: state.motion,
     fontSmoothing: state.fontSmoothing,
     petVisible: state.petVisible,
+    desktopPetEnabled: shell.desktopPetEnabled,
     ...{ selectedPetId: state.selectedPetId, petScale: state.petScale, pets: state.pets },
     skin: state.skin,
     skins: state.skins,

@@ -540,7 +540,6 @@ function stateOf(): AppState {
 
   return {
     ...initialState(),
-    pets: PREVIEW_PETS,
     route,
     workspaceId: WORKSPACE,
     currentSessionId: route === 'launchpad' ? null : 's1',

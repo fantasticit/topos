@@ -35,7 +35,12 @@ function label(id) {
 
 const tiles = await Promise.all(
   ADULT_PETS.map(async (id) => {
-    const source = path.join(ROOT, 'packages/topos-app/src/assets/pets/motion', id, 'row-1.webp');
+    const source = path.join(
+      ROOT,
+      'packages/topos-plugin-desktop-pet/assets/pets/smooth',
+      id,
+      'row-1.webp',
+    );
     const motion = await sharp(source)
       .resize(TILE_WIDTH, TILE_HEIGHT - LABEL_HEIGHT, { fit: 'fill' })
       .png()

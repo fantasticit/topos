@@ -12,11 +12,10 @@ import {
   type SkinManifest,
 } from '../../../shared/theme/skin.js';
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
-import type { InstalledDesktopPet } from '@/features/preferences/model/desktop-pet-catalog.js';
 import {
   desktopPetMotionProfileOf,
-  desktopPetVideoProfileOf,
-} from '@/shared/lib/desktop-pet-motion.js';
+  type InstalledDesktopPet,
+} from '@topos/plugin-desktop-pet/browser';
 import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 
 let composerShortcutHydrationRequestId = 0;
@@ -187,16 +186,18 @@ function asPets(value: unknown): InstalledDesktopPet[] {
       typeof row.name !== 'string' ||
       typeof row.description !== 'string' ||
       typeof row.spritesheet !== 'string' ||
-      (row.schemaVersion !== undefined && row.schemaVersion !== 1 && row.schemaVersion !== 2) ||
+      row.schemaVersion !== 2 ||
       row.spriteVersionNumber !== 2
     ) {
       return [];
     }
     const motion = desktopPetMotionProfileOf(row.motion);
-    const videoMotion = desktopPetVideoProfileOf(row.videoMotion ?? row.motion);
+    if (motion === undefined) {
+      return [];
+    }
     return [
       {
-        schemaVersion: row.schemaVersion === 2 ? 2 : 1,
+        schemaVersion: 2,
         id: row.id,
         name: row.name,
         description: row.description,
@@ -207,8 +208,7 @@ function asPets(value: unknown): InstalledDesktopPet[] {
         rows: 11 as const,
         cellWidth: 192 as const,
         cellHeight: 208 as const,
-        ...(motion === undefined ? {} : { motion }),
-        ...(videoMotion === undefined ? {} : { videoMotion }),
+        motion,
       },
     ];
   });

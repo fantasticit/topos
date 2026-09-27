@@ -1,13 +1,8 @@
 import { Button } from 'antd';
 import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
 
+import { DEFAULT_DESKTOP_PET, type DesktopPetChoice } from '@/features/preferences/model/index.js';
 import {
-  DEFAULT_DESKTOP_PET,
-  isInstalledDesktopPet,
-  type DesktopPetChoice,
-} from '@/features/preferences/model/index.js';
-import {
-  DESKTOP_PET_PLAYBACK_SLOWDOWN,
   desktopPetFrameSequenceActive,
   desktopPetMotionPlan,
 } from '@/features/conversation/model/desktop-pet-motion.js';
@@ -40,10 +35,6 @@ import {
 import { useDesktopPetStageMotion } from '@/features/conversation/ui/composer/use-desktop-pet-stage-motion.js';
 import { usePrefersReducedMotion } from '@/shared/ui/use-prefers-reduced-motion.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
-
-const WORKING_FRAMES = DEFAULT_DESKTOP_PET.assets.working;
-
-const V1_FRAME_DURATION = 380 * DESKTOP_PET_PLAYBACK_SLOWDOWN;
 
 const DRAG_THRESHOLD = 6;
 const VIEWPORT_GUTTER = 8;
@@ -95,13 +86,11 @@ export function DesktopPet(props: {
   const petScale = props.scale ?? 1;
   const standaloneSize = props.standalone ? standalonePetContentSize(petScale) : undefined;
   const pet = props.pet ?? DEFAULT_DESKTOP_PET;
-  const installed = isInstalledDesktopPet(pet);
   const reducedMotion = usePrefersReducedMotion();
   const aura = themeAuraOf(pet, props.preview === true);
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
   const [offset, setOffset] = useState<PetOffset>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
-  const [workingFramesReady, setWorkingFramesReady] = useState(false);
   const [workingFrameIndex, setWorkingFrameIndex] = useState(0);
   const { advance, complete, sequence } = useDesktopPetMotionGeneration();
   const dragRef = useRef<PetDrag | null>(null);
@@ -112,7 +101,6 @@ export function DesktopPet(props: {
   const dragDirectionRef = useRef<'run-left' | 'run-right' | null>(null);
   const bodyInteractionRef = useRef<DesktopPetInteractionState | null>(null);
   const hoverExitTimerRef = useRef<number | null>(null);
-  const loadedWorkingFramesRef = useRef(new Set<string>());
   const petRef = useRef<HTMLButtonElement | null>(null);
   const { active: stageMotionActive, stop: stopStageMotion } = useDesktopPetStageMotion({
     phase: props.phase,
@@ -194,51 +182,33 @@ export function DesktopPet(props: {
     state.visual === 'curious' || isDesktopPetInteractionState(state.visual)
       ? INTERACTION_LABEL[state.visual]
       : label;
-  const image =
-    state.stable === 'sitting' || state.stable === 'sleeping'
-      ? DEFAULT_DESKTOP_PET.assets.sitting
-      : DEFAULT_DESKTOP_PET.assets.idle;
-  const showV1Sequence =
-    state.visual === 'working' ||
-    state.visual === 'belly-bounce' ||
-    state.visual === 'dash' ||
-    state.visual === 'run-left' ||
-    state.visual === 'run-right';
-  const motionPlan = installed
-    ? desktopPetMotionPlan(
-        state.visual,
-        pet.columns,
-        props.preview ? undefined : pet.motion,
-        stageMotionActive,
-        directionalInteractionActive(dragging, state.visual),
-        props.phase,
-      )
-    : null;
+  const motionPlan = desktopPetMotionPlan(
+    state.visual,
+    pet.columns,
+    props.preview ? undefined : pet.motion,
+    stageMotionActive,
+    directionalInteractionActive(dragging, state.visual),
+    props.phase,
+  );
   const spriteRow = motionPlan?.spriteRow ?? 0;
-  const spriteFrameCount = motionPlan?.frameCount ?? WORKING_FRAMES.length;
-  const frameDuration = motionPlan?.frameDuration ?? (showV1Sequence ? V1_FRAME_DURATION : 0);
+  const spriteFrameCount = motionPlan.frameCount;
+  const frameDuration = motionPlan.frameDuration;
   const frameSequenceActive = desktopPetFrameSequenceActive(
-    installed,
-    showV1Sequence,
+    true,
+    false,
     stageMotionActive,
     state.visual,
   );
   const interactionDuration = isDesktopPetInteractionState(state.visual)
-    ? (motionPlan?.duration ?? WORKING_FRAMES.length * V1_FRAME_DURATION)
+    ? motionPlan.duration
     : null;
 
   useEffect(() => {
     setWorkingFrameIndex(0);
-  }, [installed, pet.id, sequence, spriteRow, state.visual]);
+  }, [pet.id, sequence, spriteRow, state.visual]);
 
   useEffect(() => {
-    if (
-      reducedMotion ||
-      (installed && !props.preview) ||
-      !frameSequenceActive ||
-      (!installed && !workingFramesReady) ||
-      frameDuration <= 0
-    ) {
+    if (reducedMotion || !props.preview || !frameSequenceActive || frameDuration <= 0) {
       return undefined;
     }
     let currentFrame = 0;
@@ -256,13 +226,11 @@ export function DesktopPet(props: {
     finishInteraction,
     frameDuration,
     frameSequenceActive,
-    installed,
     sequence,
     pet.id,
     props.preview,
     reducedMotion,
     spriteFrameCount,
-    workingFramesReady,
   ]);
 
   useEffect(() => {
@@ -281,7 +249,7 @@ export function DesktopPet(props: {
       htmlType="button"
       data-desktop-pet={state.visual}
       data-pet-id={pet.id}
-      data-pet-version={installed ? pet.spriteVersionNumber : pet.version}
+      data-pet-version={pet.spriteVersionNumber}
       data-pet-task-state={state.stable}
       data-pet-themed={aura === undefined ? undefined : 'true'}
       data-pet-placement="right"
@@ -443,78 +411,16 @@ export function DesktopPet(props: {
       />
       <span className={styles.touchFx} aria-hidden="true" />
       <span className={styles.reactionFx} aria-hidden="true" />
-      {(() => {
-        if (installed && motionPlan !== null) {
-          return (
-            <InstalledPetVisual
-              pet={pet}
-              preview={props.preview === true}
-              reducedMotion={reducedMotion}
-              visual={state.visual}
-              sequence={sequence}
-              frameIndex={workingFrameIndex}
-              plan={motionPlan}
-              onComplete={onMotionComplete}
-            />
-          );
-        }
-        if (showV1Sequence) {
-          return (
-            <span
-              key={`${state.visual}-${sequence}`}
-              className={styles.workingSequence}
-              aria-hidden="true"
-              data-pet-motion={state.visual}
-              data-pet-frames-ready={workingFramesReady ? 'true' : 'false'}
-              data-pet-frame-duration={frameDuration}
-            >
-              {workingFramesReady ? (
-                <img
-                  className={styles.workingFrame}
-                  src={WORKING_FRAMES[workingFrameIndex]}
-                  alt=""
-                  draggable={false}
-                  data-pet-active-frame={workingFrameIndex}
-                />
-              ) : (
-                <img
-                  className={styles.workingPoster}
-                  src={WORKING_FRAMES[0]}
-                  alt=""
-                  draggable={false}
-                  data-pet-poster="true"
-                />
-              )}
-              {WORKING_FRAMES.map((frame) => (
-                <img
-                  className={styles.workingPreload}
-                  src={frame}
-                  alt=""
-                  draggable={false}
-                  data-pet-frame="true"
-                  key={frame}
-                  onLoad={() => {
-                    loadedWorkingFramesRef.current.add(frame);
-                    if (loadedWorkingFramesRef.current.size === WORKING_FRAMES.length) {
-                      setWorkingFramesReady(true);
-                    }
-                  }}
-                />
-              ))}
-            </span>
-          );
-        }
-        return (
-          <img
-            key={`${state.visual}-${sequence}`}
-            className={styles.image}
-            src={image}
-            alt=""
-            draggable={false}
-            data-pet-motion={state.visual}
-          />
-        );
-      })()}
+      <InstalledPetVisual
+        pet={pet}
+        preview={props.preview === true}
+        reducedMotion={reducedMotion}
+        visual={state.visual}
+        sequence={sequence}
+        frameIndex={workingFrameIndex}
+        plan={motionPlan}
+        onComplete={onMotionComplete}
+      />
       <span className={styles.status} aria-live="polite">
         {feedback}
       </span>

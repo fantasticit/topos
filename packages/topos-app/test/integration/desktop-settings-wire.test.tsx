@@ -42,6 +42,16 @@ function renderApp(calls: Call[], desktopSettings = READY['desktop.settings']) {
       if (method === 'desktop.settings') {
         return desktopSettings;
       }
+      if (method === 'capability.list') {
+        return [
+          {
+            id: 'desktop-pet',
+            packageName: '@topos/plugin-desktop-pet',
+            enabled: true,
+            selfEnabled: true,
+          },
+        ];
+      }
       return method in READY ? READY[method as keyof typeof READY] : inner(method, params);
     },
   } as unknown as HostBridge;

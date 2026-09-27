@@ -1,0 +1,18 @@
+export {
+  BUILT_IN_ANIMATED_PETS,
+  DEFAULT_DESKTOP_PET,
+  DESKTOP_PETS,
+  desktopPetById,
+  desktopPetChoices,
+  isInstalledDesktopPet,
+  type AnimatedDesktopPet,
+  type DesktopPetAura,
+  type DesktopPetChoice,
+  type InstalledDesktopPet,
+} from './browser/catalog.js';
+export {
+  DESKTOP_PET_ACTION_IDS,
+  desktopPetMotionProfileOf,
+  type DesktopPetMotionAction,
+  type DesktopPetMotionProfile,
+} from './browser/motion.js';

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettings } from '@/app/composition/AppSettings.js';
 import { initialState, type AppAction } from '@/app/composition/app-state.js';
-import { DESKTOP_PETS } from '@/features/preferences/model/desktop-pet-catalog.js';
+import { DEFAULT_DESKTOP_PET, DESKTOP_PETS } from '@topos/plugin-desktop-pet/browser';
 
 afterEach(() => {
   cleanup();
@@ -11,6 +11,29 @@ afterEach(() => {
 });
 
 describe('桌面宠物设置', () => {
+  it('桌面宠物插件停用时设置入口与面板都不挂载', () => {
+    const view = render(
+      <AppSettings
+        scheme={initialState().scheme}
+        desktopPetEnabled
+        initialPane="pet"
+        dispatch={() => undefined}
+      />,
+    );
+
+    expect(document.querySelector('[data-pet-library]')).not.toBeNull();
+    view.rerender(
+      <AppSettings
+        scheme={initialState().scheme}
+        desktopPetEnabled={false}
+        initialPane="pet"
+        dispatch={() => undefined}
+      />,
+    );
+    expect(document.querySelector('[data-settings-pane="pet"]')).toBeNull();
+    expect(document.querySelector('[data-pet-library]')).toBeNull();
+  });
+
   it('独立设置页展示小搭预览，并能关闭桌宠', () => {
     vi.useFakeTimers();
     const actions: AppAction[] = [];
@@ -118,7 +141,9 @@ describe('桌面宠物设置', () => {
       ),
     ).toEqual(DESKTOP_PETS.map((pet) => pet.id));
 
-    fireEvent.click(document.querySelector('[data-pet-id="mai-senpai"]') as Element);
+    fireEvent.click(
+      document.querySelector('[data-pet-library] [data-pet-id="mai-senpai"]') as Element,
+    );
     expect(actions).toContainEqual({ type: 'pet-selection', id: 'mai-senpai' });
   });
 
@@ -131,15 +156,11 @@ describe('桌面宠物设置', () => {
         selectedPetId="cloud-fox"
         pets={[
           {
+            ...DEFAULT_DESKTOP_PET,
             id: 'cloud-fox',
             name: '云狐',
             description: '安静陪伴任务的云朵小狐。',
             origin: 'user',
-            spriteVersionNumber: 2,
-            columns: 8,
-            rows: 11,
-            cellWidth: 192,
-            cellHeight: 208,
             spritesheet: 'data:image/webp;base64,UklGRg==',
           },
         ]}

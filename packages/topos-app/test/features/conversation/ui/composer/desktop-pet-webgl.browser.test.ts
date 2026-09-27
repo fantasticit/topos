@@ -43,11 +43,11 @@ it('活动桌宠在透明 WebGL 画布中绘制独立关键帧并在纹理受限
       .toBe('true');
 
     expect(await canvas.getAttribute('data-pet-source')).toContain(
-      '/pets/hd/obsidian-secretary.webp',
+      '/pets/smooth/obsidian-secretary/row-1.webp',
     );
     expect(await canvas.getAttribute('data-pet-frame-interpolation')).toBe('false');
-    expect(await canvas.getAttribute('data-pet-frame-count')).toBe('8');
-    expect(await canvas.getAttribute('data-pet-frame-duration')).toBe('760');
+    expect(await canvas.getAttribute('data-pet-frame-count')).toBe('72');
+    expect(Number(await canvas.getAttribute('data-pet-frame-duration'))).toBeCloseTo(1_000 / 24);
     await page.evaluate(() => {
       (window as typeof window & { __petDrawCount: number }).__petDrawCount = 0;
     });
@@ -55,12 +55,12 @@ it('活动桌宠在透明 WebGL 画布中绘制独立关键帧并在纹理受限
     const directDraws = await page.evaluate(
       () => (window as typeof window & { __petDrawCount: number }).__petDrawCount,
     );
-    expect(directDraws).toBeGreaterThanOrEqual(1);
-    expect(directDraws).toBeLessThanOrEqual(2);
-    expect(imageRequests.some((url) => url.includes('/pets/hd/obsidian-secretary.webp'))).toBe(
-      true,
-    );
-    expect(imageRequests.some((url) => url.includes('/pets/smooth/'))).toBe(false);
+    expect(directDraws).toBeGreaterThanOrEqual(18);
+    expect(directDraws).toBeLessThanOrEqual(24);
+    expect(
+      imageRequests.some((url) => url.includes('/pets/smooth/obsidian-secretary/row-1.webp')),
+    ).toBe(true);
+    expect(imageRequests.some((url) => url.includes('/pets/hd/'))).toBe(false);
     expect(
       await canvas.evaluate((node) => (node as HTMLCanvasElement).getContext('webgl') !== null),
     ).toBe(true);
@@ -116,8 +116,8 @@ it('活动桌宠在透明 WebGL 画布中绘制独立关键帧并在纹理受限
     const hdDirectDraws = await smoothPage.evaluate(
       () => (window as typeof window & { __petDrawCount: number }).__petDrawCount,
     );
-    expect(hdDirectDraws).toBeGreaterThanOrEqual(1);
-    expect(hdDirectDraws).toBeLessThanOrEqual(2);
+    expect(hdDirectDraws).toBeGreaterThanOrEqual(18);
+    expect(hdDirectDraws).toBeLessThanOrEqual(24);
     expect(
       await smoothCanvas.evaluate((node) => {
         const gl = (node as HTMLCanvasElement).getContext('webgl') as WebGLRenderingContext;
@@ -196,9 +196,9 @@ it('活动桌宠在透明 WebGL 画布中绘制独立关键帧并在纹理受限
         return gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
       }),
     ).toBe(4_096);
-    expect(limitedRequests.some((url) => url.includes('/pets/hd/obsidian-secretary.webp'))).toBe(
-      true,
-    );
+    expect(
+      limitedRequests.some((url) => url.includes('/pets/smooth/obsidian-secretary/row-1.webp')),
+    ).toBe(true);
     expect(
       limitedRequests.some(
         (url) => url.includes('/pets/obsidian-secretary.webp') && !url.includes('/smooth/'),
@@ -258,9 +258,11 @@ it('活动桌宠在透明 WebGL 画布中绘制独立关键帧并在纹理受限
       return { normal, flipped };
     });
     expect(orientation.normal).toBeLessThan(orientation.flipped);
-    const jumpingGeometry = await userPage.evaluate(async () => {
+    const nocturne = BUILT_IN_ANIMATED_PETS.find((pet) => pet.id === 'nocturne-catgirl');
+    expect(nocturne).toBeDefined();
+    const jumpingGeometry = await userPage.evaluate(async (spritesheet) => {
       const image = new Image();
-      image.src = new URL('/src/assets/pets/nocturne-catgirl.webp', window.location.href).href;
+      image.src = spritesheet;
       await image.decode();
       const canvas = new OffscreenCanvas(192, 208);
       const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
@@ -284,7 +286,7 @@ it('活动桌宠在透明 WebGL 画布中绘制独立关键帧并在纹理受限
         frames.push({ area, top, bottom });
       }
       return frames;
-    });
+    }, nocturne?.spritesheet ?? '');
     const jumpingAreas = jumpingGeometry.map(({ area }) => area);
     expect(Math.max(...jumpingAreas) / Math.min(...jumpingAreas)).toBeLessThan(1.15);
     expect(jumpingGeometry[2]?.top).toBeLessThanOrEqual((jumpingGeometry[0]?.top ?? 0) - 30);

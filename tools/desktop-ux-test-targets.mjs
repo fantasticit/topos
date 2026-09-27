@@ -62,21 +62,13 @@ export const DESKTOP_UX_TEST_TARGETS = [
    * （常规图集 8×11，高清图集为同一网格的整数倍密度）由资产用例逐字节读取 WebP 头守住。
    */
   [
-    'packages/topos-app/src/features/preferences/model/desktop-pet-catalog.ts',
+    'packages/topos-app/src/features/preferences/model/index.ts',
     [
       'test/features/conversation/model/desktop-pet-catalog.test.ts',
       'test/assets/pets/builtin-atlas.test.ts',
       'test/integration/pet-settings.test.tsx',
     ],
   ],
-  ...['azure-muse', 'crimson-reverie', 'rose-maid', 'neon-rose', 'blush-lady', 'astral-weaver']
-    .flatMap((id) => [
-      `packages/topos-app/src/assets/pets/${id}.webp`,
-      `packages/topos-app/src/assets/pets/hd/${id}.webp`,
-      `packages/topos-app/src/assets/pets/aura/${id}-halo.webp`,
-      `packages/topos-app/src/assets/pets/aura/${id}-particles.webp`,
-    ])
-    .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
   ...[
     'packages/topos-app/src/features/conversation/ui/composer/pet-sprite-style.ts',
     'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-sampling.ts',
@@ -91,32 +83,9 @@ export const DESKTOP_UX_TEST_TARGETS = [
     ],
   ]),
   [
-    'packages/topos-app/src/shared/lib/desktop-pet-motion.ts',
-    [
-      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
-      'test/features/conversation/ui/composer/pet-webgl-renderer.test.ts',
-      'test/platform/desktop/standalone-pet-window.test.ts',
-    ],
-  ],
-  [
     'packages/topos-app/test/desktop-pet-webgl.fixture.tsx',
     ['test/features/conversation/ui/composer/desktop-pet-webgl.browser.test.ts'],
   ],
-  ...[
-    'obsidian-secretary',
-    'midnight-diva',
-    'neon-agent',
-    'crimson-hostess',
-    'rain-detective',
-    'starship-medic',
-    'demon-manager',
-    'lazy-landlady',
-  ]
-    .flatMap((id) => [
-      `packages/topos-app/src/assets/pets/${id}.webp`,
-      `packages/topos-app/src/assets/pets/hd/${id}.webp`,
-    ])
-    .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
   [
     'packages/topos-app/src/shared/theme/native-chrome.css',
     [

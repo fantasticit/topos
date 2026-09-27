@@ -1,10 +1,8 @@
 import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 import {
   desktopPetMotionProfileOf,
-  desktopPetVideoProfileOf,
   type DesktopPetMotionProfile,
-  type DesktopPetVideoProfile,
-} from '@/shared/lib/desktop-pet-motion.js';
+} from '@topos/plugin-desktop-pet/browser';
 
 type Invoke = (command: string, args?: unknown) => Promise<unknown>;
 type Unlisten = () => void;
@@ -18,7 +16,7 @@ type Listen = (event: string, handler: (event: NativeEvent) => void) => Promise<
 export type StandalonePetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
 
 export interface StandalonePetAsset {
-  readonly schemaVersion?: 1 | 2;
+  readonly schemaVersion: 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -28,8 +26,7 @@ export interface StandalonePetAsset {
   readonly hdSpritesheet?: string | undefined;
   /** 主题光效随快照一起带过去，独立窗口与输入框旁显示同一套光效。 */
   readonly aura?: { readonly halo: string; readonly particles: string } | undefined;
-  readonly motion?: DesktopPetMotionProfile | undefined;
-  readonly videoMotion?: DesktopPetVideoProfile | undefined;
+  readonly motion: DesktopPetMotionProfile;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
@@ -67,12 +64,12 @@ export interface StandalonePetSnapshot {
 }
 
 export const STANDALONE_PET_CHANNEL = 'topos.desktop-pet';
-export const STANDALONE_PET_STORAGE_KEY = 'topos.desktop-pet.snapshot.v1';
+export const STANDALONE_PET_STORAGE_KEY = 'topos.desktop-pet.snapshot';
 export const STANDALONE_PET_VISIBILITY_REQUEST = 'desktop-pet-visibility-request';
 
 const FALLBACK_SNAPSHOT: StandalonePetSnapshot = {
   visible: true,
-  selectedPetId: 'xiaoda-v1',
+  selectedPetId: 'mai-senpai',
   petScale: 1,
   phase: 'idle',
 };
@@ -241,14 +238,7 @@ function isAura(value: unknown): boolean {
 }
 
 function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
-  return (
-    (row.motion === undefined || desktopPetMotionProfileOf(row.motion) !== undefined) &&
-    (row.videoMotion === undefined || desktopPetVideoProfileOf(row.videoMotion) !== undefined)
-  );
-}
-
-function hasSupportedPetSchemaVersion(row: Record<string, unknown>): boolean {
-  return row.schemaVersion === undefined || row.schemaVersion === 1 || row.schemaVersion === 2;
+  return desktopPetMotionProfileOf(row.motion) !== undefined;
 }
 
 function isInstalledPet(value: unknown): value is StandalonePetAsset {
@@ -258,7 +248,7 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
   const row = value as Record<string, unknown>;
   return (
     typeof row.id === 'string' &&
-    hasSupportedPetSchemaVersion(row) &&
+    row.schemaVersion === 2 &&
     typeof row.name === 'string' &&
     typeof row.description === 'string' &&
     (row.origin === 'builtin' || row.origin === 'user') &&

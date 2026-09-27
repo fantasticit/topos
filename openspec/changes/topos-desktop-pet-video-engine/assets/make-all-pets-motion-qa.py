@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 
-ASSETS = Path(__file__).resolve().parents[4] / "packages/topos-app/src/assets/pets"
+ASSETS = Path(__file__).resolve().parents[4] / "packages/topos-plugin-desktop-pet/assets/pets"
 OUT = Path(__file__).resolve().parent / "qa-01-all-pets-motion.png"
 IDS = [
     "mai-senpai",

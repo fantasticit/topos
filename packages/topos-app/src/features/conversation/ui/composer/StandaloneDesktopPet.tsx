@@ -2,7 +2,10 @@ import { Bell, ChatCircleText, IconContext, Power, Waveform } from '@phosphor-ic
 import { Button } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { DESKTOP_PET_V1, type AnimatedDesktopPet } from '@/features/preferences/model/index.js';
+import {
+  DEFAULT_DESKTOP_PET,
+  type AnimatedDesktopPet,
+} from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
@@ -37,7 +40,7 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
   const petAsset = useRef<AnimatedDesktopPet | undefined>(props.initialSnapshot.pet);
   const channel = useRef<BroadcastChannel | null>(null);
   const resizing = useRef(false);
-  const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
+  const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DEFAULT_DESKTOP_PET;
   const stageSize = standalonePetContentSize(snapshot.petScale);
 
   const scheduleToolbarClose = () => {

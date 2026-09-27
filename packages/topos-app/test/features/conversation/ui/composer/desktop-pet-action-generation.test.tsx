@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
+import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 
 const { completions } = vi.hoisted(() => ({ completions: [] as Array<() => void> }));
 
@@ -13,6 +14,7 @@ vi.mock('@/features/conversation/ui/composer/PetWebglSprite.js', () => ({
 }));
 
 const PET = {
+  ...DEFAULT_DESKTOP_PET,
   id: 'generation-pet',
   name: '动作代际宠物',
   description: '验证动作切换时的过期完成隔离。',

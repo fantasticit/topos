@@ -14,7 +14,6 @@ export {
   BUILT_IN_ANIMATED_PETS,
   DEFAULT_DESKTOP_PET,
   DESKTOP_PETS,
-  DESKTOP_PET_V1,
   desktopPetById,
   desktopPetChoices,
   isInstalledDesktopPet,
@@ -22,8 +21,8 @@ export {
   type DesktopPetAura,
   type DesktopPetChoice,
   type InstalledDesktopPet,
-} from '@/features/preferences/model/desktop-pet-catalog.js';
+} from '@topos/plugin-desktop-pet/browser';
 export type {
   DesktopPetMotionAction,
   DesktopPetMotionProfile,
-} from '@/shared/lib/desktop-pet-motion.js';
+} from '@topos/plugin-desktop-pet/browser';

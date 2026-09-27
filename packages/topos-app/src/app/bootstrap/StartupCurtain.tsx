@@ -1,6 +1,11 @@
 import { Spin } from 'antd';
 
 import styles from './startup-curtain.module.css';
+import { useStartupCurtain } from '@/shared/lib/use-delayed-flag.js';
+
+export function StartupCurtainGate(props: { readonly ready: boolean }) {
+  return useStartupCurtain(props.ready, 200) ? <StartupCurtain /> : null;
+}
 
 /**
  * 启动过渡页。

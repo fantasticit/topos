@@ -17,6 +17,7 @@ const ACTION_IDS = [
 ];
 const MAX_TEXTURE_SIZE = 16_384;
 const BUILTIN_PET_COUNT = 20;
+const TEXTURE_FRAME_COUNTS = [54, 72, 72, 36, 45, 72, 54, 54, 54];
 
 function fail(message) {
   throw new Error(message);
@@ -123,14 +124,17 @@ function validateTextureLayout(action, row, pixelRatio) {
 }
 
 function validatePlayback(action, row) {
-  if (typeof action.fps !== 'number' || action.fps < 3 || action.fps > 30) {
-    fail(`第 ${row} 行必须使用数值型 3–30 FPS。`);
+  if (typeof action.fps !== 'number' || action.fps < 24 || action.fps > 30) {
+    fail(`第 ${row} 行必须使用数值型 24–30 FPS。`);
   }
   if (typeof action.interpolate !== 'boolean' || !Array.isArray(action.blockedBlendFrames)) {
     fail(`第 ${row} 行混合配置无效。`);
   }
   if (action.interpolate || action.blockedBlendFrames.length > 0) {
     fail(`第 ${row} 行必须使用独立关键帧，不得启用整帧混合。`);
+  }
+  if (action.textureFrameCount < action.fps) {
+    fail(`第 ${row} 行至少要有一秒真实纹理帧。`);
   }
   if (
     action.blockedBlendFrames.some(
@@ -167,33 +171,12 @@ function validateMotionAction(action, row, pixelRatio) {
   validatePlayback(action, row);
 }
 
-function validateVideoMotion(motion) {
-  if (!Array.isArray(motion.actions) || motion.actions.length !== 9) {
-    fail('motion.json 必须包含 9 个标准动作。');
-  }
-  motion.actions.forEach((action, row) => {
-    if (action.id !== ACTION_IDS[row] || action.row !== row) {
-      fail(`第 ${row} 个视频动作必须是 ${ACTION_IDS[row]}。`);
-    }
-    if (action.src !== `motion/row-${row}.webm`) {
-      fail(`第 ${row} 个视频动作必须使用独立 WebM 文件。`);
-    }
-    if (action.poster !== `motion/poster-${row}.webp`) {
-      fail(`第 ${row} 个视频动作的 poster 路径无效。`);
-    }
-  });
-}
-
 function validateMotion(motion) {
-  if (motion?.schemaVersion !== 1) {
-    fail('motion.json 的 schemaVersion 必须为 1。');
+  if (motion?.schemaVersion !== 2) {
+    fail('motion.json 的 schemaVersion 必须为 2。');
   }
-  if (motion.renderer === 'topos-video-v1') {
-    validateVideoMotion(motion);
-    return;
-  }
-  if (motion.renderer !== 'topos-webgl-v1') {
-    fail('motion.json 必须使用 topos-video-v1 或 topos-webgl-v1。');
+  if (motion.renderer !== 'topos-webgl-v2') {
+    fail('motion.json 必须使用 topos-webgl-v2。');
   }
   if (
     motion.cellWidth !== 192 ||
@@ -210,19 +193,6 @@ function validateMotion(motion) {
   motion.actions.forEach((action, row) => {
     validateMotionAction(action, row, motion.pixelRatio);
   });
-}
-
-function expectWebm(file) {
-  const bytes = fs.readFileSync(file);
-  if (
-    bytes.length < 4 ||
-    bytes[0] !== 0x1a ||
-    bytes[1] !== 0x45 ||
-    bytes[2] !== 0xdf ||
-    bytes[3] !== 0xa3
-  ) {
-    fail(`${file} 不是有效的 WebM 容器。`);
-  }
 }
 
 async function validatePackage(directory) {
@@ -253,26 +223,19 @@ async function validatePackage(directory) {
   await expectSize(path.join(directory, 'spritesheet.webp'), 1536, 2288);
   const motion = readJson(path.join(directory, 'motion.json'));
   validateMotion(motion);
-  if (motion.renderer === 'topos-video-v1') {
-    for (const action of motion.actions) {
-      expectWebm(path.join(directory, action.src));
-      await expectSize(path.join(directory, action.poster), 192, 208);
-    }
-  } else {
-    for (const action of motion.actions) {
-      const textureColumns = action.textureColumns ?? action.textureFrameCount;
-      await expectSize(
-        path.join(directory, action.strip),
-        textureColumns * 192 * motion.pixelRatio,
-        Math.ceil(action.textureFrameCount / textureColumns) * 208 * motion.pixelRatio,
-      );
-    }
+  for (const action of motion.actions) {
+    const textureColumns = action.textureColumns ?? action.textureFrameCount;
+    await expectSize(
+      path.join(directory, action.strip),
+      textureColumns * 192 * motion.pixelRatio,
+      Math.ceil(action.textureFrameCount / textureColumns) * 208 * motion.pixelRatio,
+    );
   }
   return { manifest, motion };
 }
 
 async function checkBuiltins(root) {
-  const pets = path.join(root, 'packages/topos-app/src/assets/pets');
+  const pets = path.join(root, 'packages/topos-plugin-desktop-pet/assets/pets');
   const ids = fs
     .readdirSync(pets, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.webp'))
@@ -282,17 +245,27 @@ async function checkBuiltins(root) {
     fail(`内置 Topos v2 宠物应为 ${BUILTIN_PET_COUNT} 只，实际为 ${ids.length} 只。`);
   }
   const catalog = fs.readFileSync(
-    path.join(root, 'packages/topos-app/src/features/preferences/model/desktop-pet-catalog.ts'),
+    path.join(root, 'packages/topos-plugin-desktop-pet/src/browser/catalog.ts'),
     'utf8',
   );
   if (!/function builtInPet[\s\S]*?schemaVersion:\s*2,/u.test(catalog)) {
     fail('内置宠物目录必须声明 schemaVersion 2。');
   }
   for (const id of ids) {
-    if (!catalog.includes(`builtInPet('${id}'`)) {
+    if (!catalog.includes(`id: '${id}'`)) {
       fail(`内置目录未登记 ${id}。`);
     }
     await expectSize(path.join(pets, `${id}.webp`), 1536, 2288);
+    const pixelRatio = fs.existsSync(path.join(pets, 'hd', `${id}.webp`)) ? 3 : 1;
+    for (let row = 0; row < ACTION_IDS.length; row += 1) {
+      const frameCount = TEXTURE_FRAME_COUNTS[row];
+      const columns = 12;
+      await expectSize(
+        path.join(pets, 'smooth', id, `row-${String(row)}.webp`),
+        columns * 192 * pixelRatio,
+        Math.ceil(frameCount / columns) * 208 * pixelRatio,
+      );
+    }
   }
   console.log(`已校验 ${ids.length} 只内置宠物的独立关键帧图集。`);
 }
@@ -314,16 +287,14 @@ async function publish(source, output) {
     'pet.json',
     'spritesheet.webp',
     'motion.json',
-    ...(motion.renderer === 'topos-video-v1'
-      ? motion.actions.flatMap((action) => [action.src, action.poster])
-      : motion.actions.map((action) => action.strip)),
+    ...motion.actions.map((action) => action.strip),
   ];
   try {
     for (const relative of files) {
       fs.copyFileSync(path.join(source, relative), path.join(staging, relative));
     }
     const release = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       petId: manifest.id,
       renderer: motion.renderer,
       files: Object.fromEntries(

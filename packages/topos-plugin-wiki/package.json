@@ -19,6 +19,7 @@
       "types": "./dist/surface/*.d.ts",
       "import": "./dist/surface/*.js"
     },
+    "./surface/ui/wiki-pane.module.css": "./dist/surface/ui/wiki-pane.module.css",
     "./control": {
       "types": "./dist/control.d.ts",
       "import": "./dist/control.js"

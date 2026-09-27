@@ -23,6 +23,7 @@
       "types": "./dist/surface/*.d.ts",
       "import": "./dist/surface/*.js"
     },
+    "./surface/ui/automation-pane.module.css": "./dist/surface/ui/automation-pane.module.css",
     "./node/control": {
       "types": "./dist/node/control.d.ts",
       "import": "./dist/node/control.js"

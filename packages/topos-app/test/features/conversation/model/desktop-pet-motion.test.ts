@@ -11,21 +11,21 @@ import {
   type DesktopPetMotionPlan,
 } from '@/features/conversation/model/desktop-pet-motion.js';
 import type { DesktopPetVisualState } from '@/features/conversation/model/desktop-pet-state.js';
-import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js';
+import {
+  DESKTOP_PET_ACTION_IDS,
+  type DesktopPetMotionProfile,
+} from '@topos/plugin-desktop-pet/browser';
 
 const CONTENT_FPS = [8, 8, 8, 8, 8, 8, 8, 8, 8] as const;
 
 const motion: DesktopPetMotionProfile = {
-  schemaVersion: 1,
-  renderer: 'topos-webgl-v1',
+  schemaVersion: 2,
+  renderer: 'topos-webgl-v2',
   cellWidth: 192,
   cellHeight: 208,
   pixelRatio: 1,
   actions: Array.from({ length: 9 }, (_, row) => ({
-    id:
-      ['idle', 'run-right', 'run-left', 'wave', 'jump', 'failed', 'waiting', 'working', 'review'][
-        row
-      ] ?? 'idle',
+    id: DESKTOP_PET_ACTION_IDS[row] ?? 'idle',
     row,
     strip: `/row-${String(row)}.webp`,
     keyFrameCount: desktopPetRowFrameCount(row),

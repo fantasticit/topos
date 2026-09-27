@@ -146,7 +146,7 @@ def rebuild_row(pet_id: str, row: int, pets_root: Path, rife_root: Path,
 
 def main() -> None:
     args = parse_args()
-    pets_root = args.root / 'packages/topos-app/src/assets/pets'
+    pets_root = args.root / 'packages/topos-plugin-desktop-pet/assets/pets'
     available = sorted(path.name for path in (pets_root / 'smooth').iterdir() if path.is_dir())
     pet_ids = args.pet or available
     rows = args.row or list(range(9))

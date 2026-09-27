@@ -1,19 +1,10 @@
 import { petSpriteStyle } from '@/features/conversation/ui/composer/pet-sprite-style.js';
 import { PetWebglSprite } from '@/features/conversation/ui/composer/PetWebglSprite.js';
-import { PetVideoSprite } from '@/features/conversation/ui/composer/PetVideoSprite.js';
 import { petWebglSource } from '@/features/conversation/ui/composer/pet-webgl-renderer.js';
 import { type DesktopPetMotionPlan } from '@/features/conversation/model/desktop-pet-motion.js';
 import type { DesktopPetVisualState } from '@/features/conversation/model/desktop-pet-state.js';
 import { type AnimatedDesktopPet } from '@/features/preferences/model/index.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
-
-/**
- * Chromium/WebView2 能合成 VP9 WebM alpha；macOS WKWebView 会把透明像素画成黑色。
- * AppleWebKit 加 Chromium 标识的是 Chromium 壳，只有纯 WebKit/Safari 走图集降级。
- */
-function transparentWebmPlaybackSupported(userAgent: string): boolean {
-  return !/AppleWebKit/u.test(userAgent) || /Chrom(?:e|ium)|Edg/u.test(userAgent);
-}
 
 export function InstalledPetVisual(props: {
   readonly pet: AnimatedDesktopPet;
@@ -27,24 +18,7 @@ export function InstalledPetVisual(props: {
 }) {
   const { pet, plan } = props;
   if (!props.preview) {
-    const action = props.reducedMotion ? undefined : pet.motion?.actions[plan.spriteRow];
-    const supportsVideoAlpha = transparentWebmPlaybackSupported(navigator.userAgent);
-    const videoAction =
-      supportsVideoAlpha && action === undefined
-        ? pet.videoMotion?.actions[plan.spriteRow]
-        : undefined;
-    if (videoAction !== undefined) {
-      return (
-        <PetVideoSprite
-          action={videoAction}
-          generation={props.sequence}
-          loop={plan.loop}
-          reducedMotion={props.reducedMotion}
-          motion={props.visual}
-          onComplete={props.onComplete}
-        />
-      );
-    }
+    const action = props.reducedMotion ? undefined : pet.motion.actions[plan.spriteRow];
     const sources = petWebglSource({
       spritesheet: action === undefined ? (pet.hdSpritesheet ?? pet.spritesheet) : pet.spritesheet,
       fallbackSpritesheet:

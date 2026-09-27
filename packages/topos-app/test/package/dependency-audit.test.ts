@@ -78,6 +78,9 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  *
  * `@topos/plugin-assistant-channels`：界面只消费连接器控制面的共享数据形状。入口导出的实现虽包含
  * Node 侧引擎，但 App 中全部是 `import type`，构建产物不会把实现带进 webview。
+ *
+ * `@topos/plugin-desktop-pet`：界面只消费 `./browser` 窄入口中的内置目录与新版动作协议。
+ * 该入口不加载 Node 存储或安装工具；宠物身份和媒体资产由插件唯一持有，App 只负责呈现。
  */
 // 知识库只消费 /browser：界面声明、文件形状及链接索引均为无运行时 import 的纯函数。
 const ALLOW = [
@@ -94,6 +97,7 @@ const ALLOW = [
   '@topos/plugin-assistant-channels',
   '@topos/doctor',
   '@topos/plugin-automation',
+  '@topos/plugin-desktop-pet',
   '@topos/plugin-mcp', // 仅共享连接器目录与授权状态类型，不加载提供方或 Node 运行时。
   '@topos/plugin-subagent',
   '@topos/plugin-team',
@@ -234,6 +238,7 @@ describe('依赖与层边界', () => {
       '@topos/core/thinking',
       '@topos/doctor',
       '@topos/plugin-automation',
+      '@topos/plugin-desktop-pet/browser',
       '@topos/plugin-mcp/connectors',
       /*
        * **两个插件包在这张表上都只有子路径，裸包名一个都不在。** 理由同源：那两份

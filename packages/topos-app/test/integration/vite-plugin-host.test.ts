@@ -505,6 +505,33 @@ function connectionOf(child: FakeChild): SidecarConnection {
  * 开发服务器就连着一具尸体，且复用那条路上没有任何一处会把它重新拉起来。
  */
 describe('开发服务器重启', () => {
+  it('Tauri 桌面开发模式由壳统一管理后台服务，Vite 不再重复兑换凭据', async () => {
+    const previous = process.env.TAURI_ENV_PLATFORM;
+    process.env.TAURI_ENV_PLATFORM = 'darwin';
+    let opened = 0;
+    const plugin = toposHostPlugin({
+      keep: memoryKeeper(),
+      open: async () => {
+        opened += 1;
+        return connectionOf(new FakeChild());
+      },
+    });
+    const { middlewares, server } = fakeServer();
+
+    try {
+      await configure(plugin, server);
+    } finally {
+      if (previous === undefined) {
+        delete process.env.TAURI_ENV_PLATFORM;
+      } else {
+        process.env.TAURI_ENV_PLATFORM = previous;
+      }
+    }
+
+    expect(opened).toBe(0);
+    expect(middlewares).toEqual([]);
+  });
+
   it('关掉 httpServer：后台服务一个信号都不该收到', async () => {
     const child = new FakeChild();
     const plugin = toposHostPlugin({ keep: memoryKeeper(), open: async () => connectionOf(child) });

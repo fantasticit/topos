@@ -6,11 +6,11 @@ import type { PreferenceAction } from '@/features/preferences/model/preferences-
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { DESKTOP_PET_SCALE_MAX, DESKTOP_PET_SCALE_MIN } from '@/shared/lib/desktop-pet-scale.js';
 import {
+  DEFAULT_DESKTOP_PET,
   desktopPetChoices,
-  DESKTOP_PET_V1,
   type DesktopPetChoice,
   type InstalledDesktopPet,
-} from '@/features/preferences/model/desktop-pet-catalog.js';
+} from '@topos/plugin-desktop-pet/browser';
 import styles from './pet-center.module.css';
 import { messageOf } from '@/shared/lib/report-error.js';
 
@@ -34,7 +34,7 @@ export function PetCenter(props: {
   const [savingIndependent, setSavingIndependent] = useState(false);
   const [independentError, setIndependentError] = useState('');
   const choices = desktopPetChoices(props.pets);
-  const selected = choices.find((pet) => pet.id === props.selectedPetId) ?? DESKTOP_PET_V1;
+  const selected = choices.find((pet) => pet.id === props.selectedPetId) ?? DEFAULT_DESKTOP_PET;
   const createPet = () => {
     props.dispatch({ type: 'compose-skill', skill: 'create-desktop-pet' });
     props.dispatch({
@@ -153,22 +153,18 @@ export function PetCenter(props: {
               onClick={() => props.dispatch({ type: 'pet-selection', id: pet.id })}
             >
               <span className={styles.cardVisual} aria-hidden="true">
-                {'spritesheet' in pet ? (
-                  <span
-                    className={styles.cardSprite}
-                    style={{
-                      backgroundImage: `url(${pet.spritesheet})`,
-                      backgroundSize: '800% 1100%',
-                      backgroundPosition: '0% 0%',
-                    }}
-                  />
-                ) : (
-                  <img src={pet.assets.idle} alt="" draggable={false} />
-                )}
+                <span
+                  className={styles.cardSprite}
+                  style={{
+                    backgroundImage: `url(${pet.spritesheet})`,
+                    backgroundSize: '800% 1100%',
+                    backgroundPosition: '0% 0%',
+                  }}
+                />
               </span>
               <span className={styles.cardCopy}>
                 <strong>{pet.name}</strong>
-                <small>{'description' in pet ? pet.description : '内置 · 默认桌面宠物'}</small>
+                <small>{pet.description}</small>
               </span>
               {active ? <span className={styles.activeBadge}>使用中</span> : null}
             </Button>

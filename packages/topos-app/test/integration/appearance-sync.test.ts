@@ -13,7 +13,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { createFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
-  it('把宿主返回的视频 motion 接到宠物视频引擎', async () => {
+  it('不把宿主返回的 v1 视频宠物接入新引擎', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
     const actions = [
@@ -59,8 +59,7 @@ describe('从宿主灌回外观', () => {
       state = reduceApp(state, action);
     });
 
-    expect(state.pets[0]?.videoMotion?.renderer).toBe('topos-video-v1');
-    expect(state.pets[0]?.motion).toBeUndefined();
+    expect(state.pets).toEqual([]);
   });
 
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
@@ -418,7 +417,7 @@ describe('把外观推回宿主', () => {
         ...DEFAULT_APPEARANCE,
         scheme: 'dark',
         petVisible: true,
-        selectedPetId: 'xiaoda-v1',
+        selectedPetId: 'mai-senpai',
         petScale: 1,
         font: 'system-ui',
         typeSize: 15,

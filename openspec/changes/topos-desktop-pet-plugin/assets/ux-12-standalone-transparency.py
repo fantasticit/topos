@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[3]
-ATLAS = REPO / "packages/topos-app/src/assets/pets/obsidian-bunny.webp"
+ATLAS = REPO / "packages/topos-plugin-desktop-pet/assets/pets/obsidian-bunny.webp"
 OUT = ROOT / "ux-12-standalone-transparency.png"
 WIDTH, HEIGHT = 1600, 960
 

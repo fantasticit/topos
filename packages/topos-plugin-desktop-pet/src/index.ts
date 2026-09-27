@@ -17,8 +17,6 @@ export {
   type StoredDesktopPet,
   type StoredPetMotion,
   type StoredPetMotionAction,
-  type StoredPetVideoAction,
-  type StoredPetVideoMotion,
   type StoredPetWebglMotion,
 } from './store.js';
 

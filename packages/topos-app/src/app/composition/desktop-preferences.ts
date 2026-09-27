@@ -9,6 +9,7 @@ import {
   type DesktopSystemGlobals,
 } from '@/platform/desktop/desktop-system.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 type DesktopPreferenceAction =
   | {
@@ -24,15 +25,21 @@ type Dispatch = (action: DesktopPreferenceAction) => void;
 export function desktopPreferencePortsOf(
   bridge: HostBridge | undefined,
   dispatch: Dispatch,
+  capabilities: readonly CapabilityRow[],
 ): {
+  readonly desktopPetEnabled: boolean;
   readonly onSaveKeepAwake?: (enabled: boolean) => Promise<void>;
   readonly onSaveClientNotifications?: (enabled: boolean) => Promise<void>;
   readonly onSavePetIndependent?: (enabled: boolean) => Promise<void>;
 } {
+  const desktopPetEnabled = capabilities.some(
+    (capability) => capability.id === 'desktop-pet' && capability.enabled,
+  );
   if (bridge === undefined) {
-    return {};
+    return { desktopPetEnabled };
   }
   return {
+    desktopPetEnabled,
     onSaveKeepAwake: async (enabled) => saveKeepAwake(bridge, dispatch, enabled),
     onSaveClientNotifications: async (enabled) => {
       await rememberDesktopPreference(bridge, 'client-notifications', enabled);

@@ -107,7 +107,10 @@ it('把 sharp 的平台可选原生链铺进隔离 sidecar，并能真实解码 
         });
       },
     });
-    const fixture = path.join(repoRoot, 'packages/topos-app/src/assets/pets/mai-senpai.webp');
+    const fixture = path.join(
+      repoRoot,
+      'packages/topos-plugin-desktop-pet/assets/pets/mai-senpai.webp',
+    );
     const script = `
       const { createRequire } = require('node:module');
       const requireFromOutput = createRequire(process.cwd() + '/entry.cjs');
@@ -166,6 +169,28 @@ it('递归可选原生依赖只铺目标平台，避免把其他架构装进 sid
     expect(copied).toContain(path.join('node_modules', 'nativeArm'));
     expect(copied).not.toContain(path.join('node_modules', 'nativeX64'));
     expect(copied).not.toContain(path.join('node_modules', 'nativeWindows'));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('工作区包缺少当前平台未安装的可选依赖时仍能装配 sidecar', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-optional-root-'));
+  try {
+    const core = path.join(root, 'packages', 'topos-core');
+    await mkdir(core, { recursive: true });
+    await writeFile(
+      path.join(core, 'package.json'),
+      JSON.stringify({ optionalDependencies: { 'windows-only': '1' } }),
+    );
+    await expect(
+      stageExternalRuntimeDependencies({
+        repoRoot: root,
+        packages: [{ dir: 'topos-core', name: '@topos/core' }],
+        target: { os: 'darwin', cpu: 'arm64' },
+        copy: async () => undefined,
+      }),
+    ).resolves.toBeUndefined();
   } finally {
     await rm(root, { recursive: true, force: true });
   }

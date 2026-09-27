@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 
 ROOT = Path(__file__).resolve().parents[4]
-PETS = ROOT / 'packages/topos-app/src/assets/pets'
+PETS = ROOT / 'packages/topos-plugin-desktop-pet/assets/pets'
 OUTPUT = Path(__file__).parent
 FRAME_COUNTS = (54, 72, 72, 36, 45, 72, 54, 54, 54)
 HD_IDS = {

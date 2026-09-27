@@ -4,7 +4,7 @@ import {
   petTextureFitsLimit,
   petTextureRegion,
 } from '@/features/conversation/ui/composer/pet-webgl-sampling.js';
-import type { DesktopPetMotionAction } from '@/shared/lib/desktop-pet-motion.js';
+import type { DesktopPetMotionAction } from '@topos/plugin-desktop-pet/browser';
 
 export {
   petAnimationSample,

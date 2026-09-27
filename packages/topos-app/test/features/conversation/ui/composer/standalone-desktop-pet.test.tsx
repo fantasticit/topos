@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StandaloneDesktopPet } from '@/features/conversation/ui/composer/StandaloneDesktopPet.js';
+import { DESKTOP_PET_ACTION_IDS } from '@topos/plugin-desktop-pet/browser';
 
 const channels: MockBroadcastChannel[] = [];
 
@@ -20,10 +21,15 @@ class MockBroadcastChannel {
   }
 }
 
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
+
 afterEach(() => {
   cleanup();
   channels.length = 0;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function deferred() {
@@ -44,7 +50,7 @@ describe('独立桌宠窗口', () => {
       <StandaloneDesktopPet
         initialSnapshot={{
           visible: true,
-          selectedPetId: 'xiaoda-v1',
+          selectedPetId: 'mai-senpai',
           petScale: 4,
           phase: 'idle',
         }}
@@ -78,7 +84,7 @@ describe('独立桌宠窗口', () => {
       <StandaloneDesktopPet
         initialSnapshot={{
           visible: true,
-          selectedPetId: 'xiaoda-v1',
+          selectedPetId: 'mai-senpai',
           petScale: 1,
           phase: 'idle',
         }}
@@ -96,10 +102,10 @@ describe('独立桌宠窗口', () => {
 
     await act(async () => {
       channel?.onmessage?.({
-        data: { visible: true, selectedPetId: 'xiaoda-v1', petScale: 0.7 },
+        data: { visible: true, selectedPetId: 'mai-senpai', petScale: 0.7 },
       } as MessageEvent);
       channel?.onmessage?.({
-        data: { visible: true, selectedPetId: 'xiaoda-v1', petScale: 4 },
+        data: { visible: true, selectedPetId: 'mai-senpai', petScale: 4 },
       } as MessageEvent);
     });
     expect(onWindowResize).toHaveBeenCalledTimes(1);
@@ -130,6 +136,7 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
           petScale: 1,
           phase: 'idle',
           pet: {
+            schemaVersion: 2,
             id: 'azure-muse',
             name: '蓝霜缪斯',
             description: '内置动画宠物',
@@ -137,31 +144,20 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
             spritesheet: '/assets/pets/azure-muse.webp',
             hdSpritesheet: '/assets/pets/hd/azure-muse.webp',
             motion: {
-              schemaVersion: 1,
-              renderer: 'topos-webgl-v1',
+              schemaVersion: 2,
+              renderer: 'topos-webgl-v2',
               cellWidth: 192,
               cellHeight: 208,
               pixelRatio: 3,
               actions: Array.from({ length: 9 }, (_, row) => ({
-                id:
-                  [
-                    'idle',
-                    'run-right',
-                    'run-left',
-                    'wave',
-                    'jump',
-                    'failed',
-                    'waiting',
-                    'working',
-                    'review',
-                  ][row] ?? 'idle',
+                id: DESKTOP_PET_ACTION_IDS[row] ?? 'idle',
                 row,
                 strip: `/assets/pets/actions/azure-muse/row-${String(row)}.webp`,
                 keyFrameCount: 6,
-                textureFrameCount: 18,
-                loopFrameCount: 18,
-                onceFrameCount: 16,
-                fps: 8,
+                textureFrameCount: 24,
+                loopFrameCount: 24,
+                onceFrameCount: 24,
+                fps: 24,
                 interpolate: false,
                 blockedBlendFrames: [],
               })),

@@ -318,6 +318,13 @@ describe('铺出来的包树', () => {
     },
   );
 
+  it('桌宠插件的运行时代码进 sidecar，高帧浏览器素材不重复进后台包', () => {
+    const plugin = path.join(staged, 'node_modules', '@topos', 'plugin-desktop-pet');
+
+    expect(existsSync(path.join(plugin, 'dist', 'index.js'))).toBe(true);
+    expect(existsSync(path.join(plugin, 'assets'))).toBe(false);
+  });
+
   /**
    * **`@topos/doctor` 的两个子路径都要在包里。**
    *
@@ -400,7 +407,7 @@ describe('铺出来的包树', () => {
    * 判据落在**解析得到那个 runner** 上，不是"目录存在"——目录在而入口不在，
    * 表现是同一种失败。
    */
-  it('Windows 受限令牌启动器与它的 FFI 依赖都铺进去了', () => {
+  it('非 Windows sidecar 不携带 Windows ACL 启动器', () => {
     const acl = path.join(staged, 'node_modules', '@deepseek-ai', 'dsh-sandbox-windows-acl');
 
     expect([
@@ -409,7 +416,7 @@ describe('铺出来的包树', () => {
       ),
       existsSync(path.join(acl, 'lib', 'runner.js')),
       existsSync(path.join(staged, 'node_modules', 'koffi', 'index.cjs')),
-    ]).toEqual([true, true, true]);
+    ]).toEqual([true, false, true]);
   });
 
   /**
@@ -609,7 +616,7 @@ describe('铺出来的包树', () => {
    * 与 `TOPOS_NODE_BINARY` 那条同一个规矩：交叉打包必须是一件说得清对错的事。
    */
   it('目标平台的原生包不在时当场报错，不铺一棵跑不起来的树', async () => {
-    const target = 'x86_64-unknown-linux-gnu';
+    const target = 'x86_64-pc-windows-msvc';
     const nativeName = koffiNativePackage(target);
     const resolve = (name: string) =>
       name === nativeName
