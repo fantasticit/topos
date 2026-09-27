@@ -13,6 +13,56 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { createFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
+  it('把宿主返回的视频 motion 接到宠物视频引擎', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    const actions = [
+      'idle',
+      'run-right',
+      'run-left',
+      'wave',
+      'jump',
+      'failed',
+      'waiting',
+      'working',
+      'review',
+    ].map((id, row) => ({
+      id,
+      row,
+      src: `data:video/webm;base64,${String(row)}`,
+      poster: 'data:image/webp;base64,AA==',
+    }));
+    host.call = async (method, params) => {
+      if (method === 'desktop.pet.list') {
+        return [
+          {
+            schemaVersion: 2,
+            id: 'video-pet',
+            name: '视频宠物',
+            description: '使用独立视频动作。',
+            spritesheet: 'data:image/webp;base64,AA==',
+            origin: 'user',
+            spriteVersionNumber: 2,
+            columns: 8,
+            rows: 11,
+            cellWidth: 192,
+            cellHeight: 208,
+            motion: { schemaVersion: 1, renderer: 'topos-video-v1', actions },
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.pets[0]?.videoMotion?.renderer).toBe('topos-video-v1');
+    expect(state.pets[0]?.motion).toBeUndefined();
+  });
+
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);

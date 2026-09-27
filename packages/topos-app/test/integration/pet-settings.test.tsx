@@ -28,8 +28,8 @@ describe('桌面宠物设置', () => {
     const previewPet = document.querySelector('[data-pet-preview-mode="true"]') as HTMLElement;
     expect(previewPet).not.toBeNull();
     fireEvent.click(previewPet, { detail: 0 });
-    expect(previewPet.getAttribute('data-desktop-pet')).toBe('face-poke');
-    act(() => vi.advanceTimersByTime(2_280));
+    expect(previewPet.getAttribute('data-desktop-pet')).toBe('hand-five');
+    act(() => vi.advanceTimersByTime(4_560));
     expect(previewPet.getAttribute('data-desktop-pet')).toBe('idle');
     const control = document.querySelector('[data-pet-visible]') as HTMLElement;
     expect(control.getAttribute('aria-checked')).toBe('true');

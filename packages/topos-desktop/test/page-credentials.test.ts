@@ -64,6 +64,11 @@ describe('页面上读不到长期凭证', () => {
     expect(code(lib)).toContain('async fn mint_ticket');
     expect(code(lib)).toContain('"/ticket"');
   });
+
+  it('页面重载后可从壳重新读取当前端口', () => {
+    expect(code(lib)).toContain('fn host_port');
+    expect(code(lib)).toContain('session_of(&app)');
+  });
 });
 
 describe('内容安全策略', () => {

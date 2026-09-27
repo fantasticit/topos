@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { openHostBridge, type SocketLike } from '@/platform/host/host-bridge.js';
 import {
+  HOST_PORT_COMMAND,
   MINT_TICKET_COMMAND,
   agentUrl,
   controlUrl,
@@ -132,6 +133,27 @@ describe('页面拿的是一次性票据，不是长期令牌', () => {
     expect(endpoint?.port).toBe(7);
     expect(await endpoint?.mintTicket()).toBe('dev-ticket');
     expect(seen).toEqual(['/__topos-host', '/__topos-ticket']);
+  });
+
+  it('开发页重载丢掉注入端口后，从桌面壳重新读取当前端口', async () => {
+    const invoke = vi.fn(async (command: string) => {
+      if (command === HOST_PORT_COMMAND) {
+        return 19;
+      }
+      if (command === MINT_TICKET_COMMAND) {
+        return 'reloaded-ticket';
+      }
+      throw new Error(`未知命令：${command}`);
+    });
+    const fetchImpl = vi.fn(
+      async () => new Response(JSON.stringify({}), { status: 200 }),
+    ) as unknown as typeof fetch;
+
+    const endpoint = await discoverHostEndpoint({ __TAURI_INTERNALS__: { invoke } }, fetchImpl);
+
+    expect(endpoint?.port).toBe(19);
+    expect(await endpoint?.mintTicket()).toBe('reloaded-ticket');
+    expect(invoke.mock.calls).toEqual([[HOST_PORT_COMMAND], [MINT_TICKET_COMMAND]]);
   });
 
   it('发现接口就算把令牌吐回来，也没有任何地方接得住它', async () => {

@@ -1,5 +1,6 @@
 import { petSpriteStyle } from '@/features/conversation/ui/composer/pet-sprite-style.js';
 import { PetWebglSprite } from '@/features/conversation/ui/composer/PetWebglSprite.js';
+import { PetVideoSprite } from '@/features/conversation/ui/composer/PetVideoSprite.js';
 import { petWebglSource } from '@/features/conversation/ui/composer/pet-webgl-renderer.js';
 import { type DesktopPetMotionPlan } from '@/features/conversation/model/desktop-pet-motion.js';
 import type { DesktopPetVisualState } from '@/features/conversation/model/desktop-pet-state.js';
@@ -18,9 +19,24 @@ export function InstalledPetVisual(props: {
 }) {
   const { pet, plan } = props;
   if (!props.preview) {
+    const videoAction = pet.videoMotion?.actions[plan.spriteRow];
+    if (videoAction !== undefined) {
+      return (
+        <PetVideoSprite
+          action={videoAction}
+          generation={props.sequence}
+          loop={plan.loop}
+          reducedMotion={props.reducedMotion}
+          motion={props.visual}
+          onComplete={props.onComplete}
+        />
+      );
+    }
     const action = props.reducedMotion ? undefined : pet.motion?.actions[plan.spriteRow];
     const sources = petWebglSource({
       spritesheet: action === undefined ? (pet.hdSpritesheet ?? pet.spritesheet) : pet.spritesheet,
+      fallbackSpritesheet:
+        action === undefined && pet.hdSpritesheet !== undefined ? pet.spritesheet : undefined,
       columns: pet.columns,
       rows: pet.rows,
       row: plan.spriteRow,

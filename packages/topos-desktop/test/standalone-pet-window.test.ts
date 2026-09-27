@@ -20,6 +20,7 @@ const windowsConf = JSON.parse(
 const capabilities = JSON.parse(
   readFileSync(path.join(root, 'src-tauri/capabilities/default.json'), 'utf8'),
 ) as { windows: readonly string[]; permissions: readonly string[] };
+const shellSource = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
 
 describe('独立桌宠窗口', () => {
   const main = conf.app.windows.find((window) => window.label === 'main');
@@ -41,6 +42,21 @@ describe('独立桌宠窗口', () => {
       maxWidth: 824,
       maxHeight: 868,
     });
+    expect(shellSource).toContain('enforce_desktop_pet_transparency(app.handle())?');
+    expect(shellSource).toContain('.with_webview');
+    expect(shellSource).toContain('setOpaque(false)');
+    expect(shellSource).toContain('setHasShadow(false)');
+    expect(shellSource).toContain('_setDrawsBackground: false');
+    expect(shellSource).toContain('setUnderPageBackgroundColor');
+  });
+
+  it('桌宠重新显示和缩放后再次校准原生透明层', () => {
+    expect(shellSource).toMatch(
+      /fn set_desktop_pet_visible[\s\S]*?enforce_desktop_pet_transparency\(&app\)[\s\S]*?window\.show\(\)/,
+    );
+    expect(shellSource).toMatch(
+      /fn set_desktop_pet_scale[\s\S]*?set_size[\s\S]*?enforce_desktop_pet_transparency\(&app\)/,
+    );
   });
 
   it('Windows 独立窗口使用同一组缩放边界', () => {

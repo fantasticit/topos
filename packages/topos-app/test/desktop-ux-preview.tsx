@@ -5,6 +5,7 @@ import { ConnectorManagement } from '@/features/connectors/ui/ConnectorCenter.js
 import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js';
 import type { McpPort } from '@/features/mcp/model/mcp-port.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
+import { BrandLockup } from '@/shared/ui/BrandLockup.js';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/antd-button.css';
 import '@/shared/theme/antd-modal.css';
@@ -54,6 +55,22 @@ const connection = {
   health: 'ready' as const,
 };
 function Preview() {
+  if (query.get('view') === 'brand') {
+    return (
+      <main
+        data-brand-preview="true"
+        style={{
+          width: 236,
+          margin: 36,
+          padding: 32,
+          borderRadius: 28,
+          background: 'hsl(var(--card))',
+        }}
+      >
+        <BrandLockup />
+      </main>
+    );
+  }
   if (query.get('view') === 'request') {
     return (
       <main

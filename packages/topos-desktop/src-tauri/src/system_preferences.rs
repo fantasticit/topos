@@ -81,7 +81,7 @@ fn enable_autostart_transaction(
   Ok(())
 }
 
-/// 这个进程有没有 bundle identifier。
+/// 这个进程是不是从正规的 `.app/Contents/MacOS` 目录启动，且有 bundle identifier。
 ///
 /// `UNUserNotificationCenter` 要求调用方跑在正规的 `.app` 里：没有 bundle identifier 时，
 /// `currentNotificationCenter` 抛 `NSException`——而 Rust **不捕获 ObjC 异常**，
@@ -94,7 +94,27 @@ fn enable_autostart_transaction(
 fn has_bundle_identifier() -> bool {
   use objc2_foundation::NSBundle;
 
-  NSBundle::mainBundle().bundleIdentifier().is_some()
+  std::env::current_exe()
+    .is_ok_and(|path| is_packaged_macos_executable(&path))
+    && NSBundle::mainBundle().bundleIdentifier().is_some()
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn is_packaged_macos_executable(path: &std::path::Path) -> bool {
+  let Some(macos_directory) = path.parent() else {
+    return false;
+  };
+  let Some(contents_directory) = macos_directory.parent() else {
+    return false;
+  };
+  let Some(app_directory) = contents_directory.parent() else {
+    return false;
+  };
+  macos_directory.file_name().is_some_and(|name| name == "MacOS")
+    && contents_directory
+      .file_name()
+      .is_some_and(|name| name == "Contents")
+    && app_directory.extension().is_some_and(|extension| extension == "app")
 }
 
 #[cfg(target_os = "macos")]
@@ -309,6 +329,16 @@ mod tests {
     assert_eq!(NotificationPermission::Denied.key(), "denied");
     assert_eq!(NotificationPermission::Default.key(), "default");
     assert_eq!(NotificationPermission::Unavailable.key(), "unavailable");
+  }
+
+  #[test]
+  fn 只有_app_包内的可执行文件才能调用系统通知中心() {
+    assert!(!is_packaged_macos_executable(std::path::Path::new(
+      "/workspace/target/debug/topos-desktop",
+    )));
+    assert!(is_packaged_macos_executable(std::path::Path::new(
+      "/Applications/小搭.app/Contents/MacOS/topos-desktop",
+    )));
   }
 
   /**

@@ -10,7 +10,9 @@ export type DesktopPetInteractionState =
   | 'tail-chase'
   | 'belly-bounce'
   | 'dash'
-  | 'foot-tickle';
+  | 'foot-tickle'
+  | 'run-left'
+  | 'run-right';
 export type DesktopPetVisualState = DesktopPetStableState | 'curious' | DesktopPetInteractionState;
 
 export interface DesktopPetState {
@@ -31,27 +33,23 @@ export type DesktopPetAction =
     }
   | { readonly type: 'motion-finished' };
 
-/** 把角色命中区归一化坐标映射为不同互动，边缘空白也有稳定的最近行为。 */
+/** 左右点击直接表达移动方向；中心点击保留角色本体互动。 */
 export function desktopPetInteractionAt(x: number, y: number): DesktopPetInteractionState {
-  if (y <= 0.32 && (x <= 0.34 || x >= 0.66)) {
-    return 'ear-rub';
+  void y;
+  if (x < 1 / 3) {
+    return 'run-left';
   }
-  if (x >= 0.22 && x < 0.72 && y <= 0.47) {
-    return 'head-pat';
-  }
-  if (x >= 0.72 && y < 0.78) {
-    return 'tail-chase';
-  }
-  if (y >= 0.72) {
-    return 'foot-tickle';
-  }
-  if (x <= 0.25 && y >= 0.38) {
-    return 'hand-five';
-  }
-  if (y >= 0.58) {
-    return 'belly-bounce';
+  if (x > 2 / 3) {
+    return 'run-right';
   }
   return 'face-poke';
+}
+
+/** 本体点击沿用 Petdex 的挥手 / 跳跃交替反馈，连续点击也能明确看到两次不同回应。 */
+export function nextDesktopPetBodyInteraction(
+  previous: DesktopPetInteractionState | null,
+): DesktopPetInteractionState {
+  return previous === 'hand-five' ? 'belly-bounce' : 'hand-five';
 }
 
 export function isDesktopPetInteractionState(
@@ -65,8 +63,17 @@ export function isDesktopPetInteractionState(
     visual === 'tail-chase' ||
     visual === 'belly-bounce' ||
     visual === 'dash' ||
-    visual === 'foot-tickle'
+    visual === 'foot-tickle' ||
+    visual === 'run-left' ||
+    visual === 'run-right'
   );
+}
+
+/** 方向互动由指针按住周期控制，不进入普通一次性动作队列。 */
+export function isDirectionalDesktopPetInteraction(
+  visual: DesktopPetVisualState,
+): visual is 'run-left' | 'run-right' {
+  return visual === 'run-left' || visual === 'run-right';
 }
 
 export function stableDesktopPetState(

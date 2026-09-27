@@ -1,0 +1,1392 @@
+{
+  "schemaVersion": 1,
+  "canvas": {
+    "width": 384,
+    "height": 416
+  },
+  "mediaFps": 12,
+  "playbackRate": 0.5,
+  "interpolation": "none",
+  "pets": [
+    {
+      "id": "astral-weaver",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "azure-muse",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "blush-lady",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "crimson-fox-agent",
+      "source": "standard-upscaled",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "crimson-hostess",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "crimson-reverie",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "cyber-succubus",
+      "source": "standard-upscaled",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "demon-manager",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "lazy-landlady",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "mai-senpai",
+      "source": "standard-upscaled",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "midnight-diva",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "neon-agent",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "neon-rose",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "nocturne-catgirl",
+      "source": "standard-upscaled",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "obsidian-bunny",
+      "source": "standard-upscaled",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "obsidian-secretary",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "rain-detective",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "rose-maid",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "starship-medic",
+      "source": "hd",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    },
+    {
+      "id": "urban-witch",
+      "source": "standard-upscaled",
+      "actions": [
+        {
+          "row": 0,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 1,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 2,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 3,
+          "independentPoses": 4,
+          "sequence": [0, 1, 2, 3, 2, 1],
+          "mediaDurationSeconds": 0.5,
+          "playbackDurationSeconds": 1
+        },
+        {
+          "row": 4,
+          "independentPoses": 5,
+          "sequence": [0, 1, 2, 3, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.6666666666666666,
+          "playbackDurationSeconds": 1.3333333333333333
+        },
+        {
+          "row": 5,
+          "independentPoses": 8,
+          "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 1.1666666666666667,
+          "playbackDurationSeconds": 2.3333333333333335
+        },
+        {
+          "row": 6,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 7,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        },
+        {
+          "row": 8,
+          "independentPoses": 6,
+          "sequence": [0, 1, 2, 3, 4, 5, 4, 3, 2, 1],
+          "mediaDurationSeconds": 0.8333333333333334,
+          "playbackDurationSeconds": 1.6666666666666667
+        }
+      ]
+    }
+  ]
+}

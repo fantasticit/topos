@@ -11,24 +11,10 @@ const FRAGMENT_SHADER = `
 precision mediump float;
 uniform sampler2D u_texture;
 uniform vec2 u_offset;
-uniform vec2 u_next_offset;
 uniform vec2 u_scale;
-uniform float u_mix;
 varying vec2 v_uv;
 void main() {
-  vec4 current = texture2D(u_texture, u_offset + v_uv * u_scale);
-  if (u_mix <= 0.0) {
-    gl_FragColor = current;
-    return;
-  }
-  vec4 next = texture2D(u_texture, u_next_offset + v_uv * u_scale);
-  current.rgb *= current.a;
-  next.rgb *= next.a;
-  vec4 mixed = mix(current, next, u_mix);
-  if (mixed.a > 0.0) {
-    mixed.rgb /= mixed.a;
-  }
-  gl_FragColor = mixed;
+  gl_FragColor = texture2D(u_texture, u_offset + v_uv * u_scale);
 }`;
 
 function compileShader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {

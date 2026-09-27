@@ -9,6 +9,34 @@ import workingFrame06 from '@/assets/xiaoda-pet-working-06.png';
 import astralWeaver from '@/assets/pets/astral-weaver.webp';
 import astralWeaverHalo from '@/assets/pets/aura/astral-weaver-halo.webp';
 import astralWeaverParticles from '@/assets/pets/aura/astral-weaver-particles.webp';
+import crimsonFoxAgentHalo from '@/assets/pets/aura/crimson-fox-agent-halo.webp';
+import crimsonFoxAgentParticles from '@/assets/pets/aura/crimson-fox-agent-particles.webp';
+import crimsonHostessHalo from '@/assets/pets/aura/crimson-hostess-halo.webp';
+import crimsonHostessParticles from '@/assets/pets/aura/crimson-hostess-particles.webp';
+import cyberSuccubusHalo from '@/assets/pets/aura/cyber-succubus-halo.webp';
+import cyberSuccubusParticles from '@/assets/pets/aura/cyber-succubus-particles.webp';
+import demonManagerHalo from '@/assets/pets/aura/demon-manager-halo.webp';
+import demonManagerParticles from '@/assets/pets/aura/demon-manager-particles.webp';
+import lazyLandladyHalo from '@/assets/pets/aura/lazy-landlady-halo.webp';
+import lazyLandladyParticles from '@/assets/pets/aura/lazy-landlady-particles.webp';
+import maiSenpaiHalo from '@/assets/pets/aura/mai-senpai-halo.webp';
+import maiSenpaiParticles from '@/assets/pets/aura/mai-senpai-particles.webp';
+import midnightDivaHalo from '@/assets/pets/aura/midnight-diva-halo.webp';
+import midnightDivaParticles from '@/assets/pets/aura/midnight-diva-particles.webp';
+import neonAgentHalo from '@/assets/pets/aura/neon-agent-halo.webp';
+import neonAgentParticles from '@/assets/pets/aura/neon-agent-particles.webp';
+import nocturneCatgirlHalo from '@/assets/pets/aura/nocturne-catgirl-halo.webp';
+import nocturneCatgirlParticles from '@/assets/pets/aura/nocturne-catgirl-particles.webp';
+import obsidianBunnyHalo from '@/assets/pets/aura/obsidian-bunny-halo.webp';
+import obsidianBunnyParticles from '@/assets/pets/aura/obsidian-bunny-particles.webp';
+import obsidianSecretaryHalo from '@/assets/pets/aura/obsidian-secretary-halo.webp';
+import obsidianSecretaryParticles from '@/assets/pets/aura/obsidian-secretary-particles.webp';
+import rainDetectiveHalo from '@/assets/pets/aura/rain-detective-halo.webp';
+import rainDetectiveParticles from '@/assets/pets/aura/rain-detective-particles.webp';
+import starshipMedicHalo from '@/assets/pets/aura/starship-medic-halo.webp';
+import starshipMedicParticles from '@/assets/pets/aura/starship-medic-particles.webp';
+import urbanWitchHalo from '@/assets/pets/aura/urban-witch-halo.webp';
+import urbanWitchParticles from '@/assets/pets/aura/urban-witch-particles.webp';
 import azureMuseHalo from '@/assets/pets/aura/azure-muse-halo.webp';
 import azureMuseParticles from '@/assets/pets/aura/azure-muse-particles.webp';
 import blushLadyHalo from '@/assets/pets/aura/blush-lady-halo.webp';
@@ -52,9 +80,50 @@ import rainDetective from '@/assets/pets/rain-detective.webp';
 import roseMaid from '@/assets/pets/rose-maid.webp';
 import starshipMedic from '@/assets/pets/starship-medic.webp';
 import urbanWitch from '@/assets/pets/urban-witch.webp';
-import { BUILT_IN_PET_MOTIONS } from '@/features/preferences/model/desktop-pet-smooth-rows.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
-import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js';
+import type {
+  DesktopPetMotionProfile,
+  DesktopPetVideoProfile,
+} from '@/shared/lib/desktop-pet-motion.js';
+
+const PET_VIDEO_ASSETS = import.meta.glob('../../../assets/pets/video/*/*.{webm,webp}', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+}) as Readonly<Record<string, string>>;
+const PET_VIDEO_ACTION_IDS = [
+  'idle',
+  'run-right',
+  'run-left',
+  'wave',
+  'jump',
+  'failed',
+  'waiting',
+  'working',
+  'review',
+] as const;
+
+function petVideoAsset(id: string, file: string): string {
+  const suffix = `/video/${id}/${file}`;
+  const asset = Object.entries(PET_VIDEO_ASSETS).find(([key]) => key.endsWith(suffix))?.[1];
+  if (asset === undefined) {
+    throw new Error(`内置桌宠缺少视频动作资源：${id}/${file}`);
+  }
+  return asset;
+}
+
+function builtInVideoMotion(id: string): DesktopPetVideoProfile {
+  return {
+    schemaVersion: 1,
+    renderer: 'topos-video-v1',
+    actions: PET_VIDEO_ACTION_IDS.map((actionId, row) => ({
+      id: actionId,
+      row,
+      src: petVideoAsset(id, `row-${String(row)}.webm`),
+      poster: petVideoAsset(id, `poster-${String(row)}.webp`),
+    })),
+  };
+}
 
 /** 桌宠可扩展，但绝不替换固定品牌 Logo 与 App Icon。 */
 export const DESKTOP_PET_V1 = {
@@ -98,6 +167,8 @@ export interface AnimatedDesktopPet {
   readonly aura?: DesktopPetAura | undefined;
   /** Topos 原生动作清单。缺省时兼容旧 8×11 图集。 */
   readonly motion?: DesktopPetMotionProfile | undefined;
+  /** 透明视频动作引擎；具备该字段时不再创建 WebGL 精灵播放器。 */
+  readonly videoMotion?: DesktopPetVideoProfile | undefined;
 }
 
 export interface DesktopPetAura {
@@ -126,7 +197,7 @@ function builtInPet(
     spritesheet,
     ...(extras.hdSpritesheet === undefined ? {} : { hdSpritesheet: extras.hdSpritesheet }),
     ...(extras.aura === undefined ? {} : { aura: extras.aura }),
-    ...(BUILT_IN_PET_MOTIONS[id] === undefined ? {} : { motion: BUILT_IN_PET_MOTIONS[id] }),
+    videoMotion: builtInVideoMotion(id),
     origin: 'builtin',
     spriteVersionNumber: 2,
     columns: 8,
@@ -137,12 +208,24 @@ function builtInPet(
 }
 
 export const BUILT_IN_ANIMATED_PETS = [
-  builtInPet('mai-senpai', '麻衣学姐', '冷静温柔、会陪伴任务节奏的高清桌宠。', maiSenpai, {}),
-  builtInPet('obsidian-bunny', '黑曜兔姬', '冷艳、从容的成年黑曜舞台兔姬。', obsidianBunny, {}),
-  builtInPet('cyber-succubus', '赛博魅魔', '神秘、自信的成年未来系魅魔。', cyberSuccubus, {}),
-  builtInPet('crimson-fox-agent', '红狐特工', '敏捷、优雅的成年红狐特工。', crimsonFoxAgent, {}),
-  builtInPet('nocturne-catgirl', '暗夜猫娘', '俏皮、敏捷的成年夜行猫娘。', nocturneCatgirl, {}),
-  builtInPet('urban-witch', '都市魔女', '知性、优雅的成年都市魔女。', urbanWitch, {}),
+  builtInPet('mai-senpai', '麻衣学姐', '冷静温柔、会陪伴任务节奏的高清桌宠。', maiSenpai, {
+    aura: { halo: maiSenpaiHalo, particles: maiSenpaiParticles },
+  }),
+  builtInPet('obsidian-bunny', '黑曜兔姬', '冷艳、从容的成年黑曜舞台兔姬。', obsidianBunny, {
+    aura: { halo: obsidianBunnyHalo, particles: obsidianBunnyParticles },
+  }),
+  builtInPet('cyber-succubus', '赛博魅魔', '神秘、自信的成年未来系魅魔。', cyberSuccubus, {
+    aura: { halo: cyberSuccubusHalo, particles: cyberSuccubusParticles },
+  }),
+  builtInPet('crimson-fox-agent', '红狐特工', '敏捷、优雅的成年红狐特工。', crimsonFoxAgent, {
+    aura: { halo: crimsonFoxAgentHalo, particles: crimsonFoxAgentParticles },
+  }),
+  builtInPet('nocturne-catgirl', '暗夜猫娘', '俏皮、敏捷的成年夜行猫娘。', nocturneCatgirl, {
+    aura: { halo: nocturneCatgirlHalo, particles: nocturneCatgirlParticles },
+  }),
+  builtInPet('urban-witch', '都市魔女', '知性、优雅的成年都市魔女。', urbanWitch, {
+    aura: { halo: urbanWitchHalo, particles: urbanWitchParticles },
+  }),
   builtInPet('azure-muse', '蓝霜缪斯', '温柔、知性的成年银蓝发贝雷帽女性。', azureMuse, {
     hdSpritesheet: azureMuseHd,
     aura: { halo: azureMuseHalo, particles: azureMuseParticles },
@@ -169,27 +252,35 @@ export const BUILT_IN_ANIMATED_PETS = [
   }),
   builtInPet('obsidian-secretary', '黑曜石秘书', '冷静严谨的成年行政秘书。', obsidianSecretary, {
     hdSpritesheet: obsidianSecretaryHd,
+    aura: { halo: obsidianSecretaryHalo, particles: obsidianSecretaryParticles },
   }),
   builtInPet('midnight-diva', '午夜歌姬', '华丽自信的成年午夜舞台歌姬。', midnightDiva, {
     hdSpritesheet: midnightDivaHd,
+    aura: { halo: midnightDivaHalo, particles: midnightDivaParticles },
   }),
   builtInPet('neon-agent', '霓虹特工', '利落敏锐的成年未来都市特工。', neonAgent, {
     hdSpritesheet: neonAgentHd,
+    aura: { halo: neonAgentHalo, particles: neonAgentParticles },
   }),
   builtInPet('crimson-hostess', '红狐老板娘', '热情从容的成年红狐酒馆老板娘。', crimsonHostess, {
     hdSpritesheet: crimsonHostessHd,
+    aura: { halo: crimsonHostessHalo, particles: crimsonHostessParticles },
   }),
   builtInPet('rain-detective', '雨夜侦探', '沉着神秘的成年雨夜侦探。', rainDetective, {
     hdSpritesheet: rainDetectiveHd,
+    aura: { halo: rainDetectiveHalo, particles: rainDetectiveParticles },
   }),
   builtInPet('starship-medic', '星舰医官', '温柔可靠的成年星舰医官。', starshipMedic, {
     hdSpritesheet: starshipMedicHd,
+    aura: { halo: starshipMedicHalo, particles: starshipMedicParticles },
   }),
   builtInPet('demon-manager', '契约主管', '强势干练的成年恶魔系主管。', demonManager, {
     hdSpritesheet: demonManagerHd,
+    aura: { halo: demonManagerHalo, particles: demonManagerParticles },
   }),
   builtInPet('lazy-landlady', '慵懒房东', '优雅松弛的成年都市房东。', lazyLandlady, {
     hdSpritesheet: lazyLandladyHd,
+    aura: { halo: lazyLandladyHalo, particles: lazyLandladyParticles },
   }),
 ] as const;
 

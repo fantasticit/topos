@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -37,8 +38,8 @@ const actionIds = [
   'working',
   'review',
 ] as const;
-const textureFrameCounts = [18, 24, 24, 12, 15, 24, 18, 18, 18] as const;
-const onceFrameCounts = [16, 22, 22, 10, 13, 22, 16, 16, 16] as const;
+const textureFrameCounts = [6, 8, 8, 4, 5, 8, 6, 6, 6] as const;
+const onceFrameCounts = [5, 7, 7, 4, 5, 7, 5, 5, 5] as const;
 
 const motion = {
   schemaVersion: 1,
@@ -50,15 +51,40 @@ const motion = {
     id,
     row,
     strip: `motion/row-${String(row)}.webp`,
-    keyFrameCount: row === 3 ? 4 : 6,
-    textureFrameCount: textureFrameCounts[row],
-    loopFrameCount: textureFrameCounts[row],
-    onceFrameCount: onceFrameCounts[row],
-    fps: row === 1 || row === 2 || row === 4 ? 15 : 12,
-    interpolate: true,
+    keyFrameCount: Math.min(row === 3 ? 4 : 6, textureFrameCounts[row]!),
+    textureFrameCount: textureFrameCounts[row]!,
+    textureColumns: 4,
+    loopFrameCount: textureFrameCounts[row]!,
+    onceFrameCount: onceFrameCounts[row]!,
+    fps: 24,
+    interpolate: false,
     blockedBlendFrames: [],
   })),
 };
+
+async function stripsOf(profile: {
+  readonly pixelRatio: number;
+  readonly actions: readonly {
+    readonly strip: string;
+    readonly textureColumns: number;
+    readonly textureFrameCount: number;
+  }[];
+}): Promise<Record<string, Uint8Array>> {
+  const entries = await Promise.all(
+    profile.actions.map(async (action) => {
+      const columns = action.textureColumns;
+      const width = columns * 192 * profile.pixelRatio;
+      const height = Math.ceil(action.textureFrameCount / columns) * 208 * profile.pixelRatio;
+      const bytes = await sharp({
+        create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+      })
+        .webp()
+        .toBuffer();
+      return [action.strip, bytes] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
 
 const nativeManifest = {
   schemaVersion: 2,
@@ -71,6 +97,17 @@ const nativeManifest = {
   cellWidth: 192,
   cellHeight: 208,
   motion: 'motion.json',
+};
+
+const videoMotion = {
+  schemaVersion: 1,
+  renderer: 'topos-video-v1',
+  actions: actionIds.map((id, row) => ({
+    id,
+    row,
+    src: `motion/row-${String(row)}.webm`,
+    poster: `motion/poster-${String(row)}.webp`,
+  })),
 };
 
 afterEach(() => {
@@ -104,10 +141,10 @@ describe('桌面宠物包', () => {
       motionManifestProblem({
         ...motion,
         actions: motion.actions.map((action, index) =>
-          index === 1 ? { ...action, fps: 8 } : action,
+          index === 1 ? { ...action, fps: 7 } : action,
         ),
       }),
-    ).toContain('10–30 FPS');
+    ).toContain('8–30 FPS');
     expect(
       motionManifestProblem({
         ...motion,
@@ -128,30 +165,74 @@ describe('桌面宠物包', () => {
       motionManifestProblem({
         ...motion,
         pixelRatio: 3,
-        actions: motion.actions.map((action) => ({ ...action, textureColumns: 12 })),
+        actions: motion.actions.map((action) => ({ ...action, textureColumns: 4 })),
       }),
     ).toBeUndefined();
     expect(
       motionManifestProblem({
         ...motion,
         actions: motion.actions.map((action, index) =>
-          index === 1 ? { ...action, textureColumns: 25 } : action,
+          index === 1 ? { ...action, textureColumns: 73 } : action,
         ),
       }),
     ).toContain('textureColumns');
   });
 
+  it('接受透明视频九动作清单，并拒绝错序或非 WebM 动作', () => {
+    expect(motionManifestProblem(videoMotion)).toBeUndefined();
+    expect(
+      motionManifestProblem({
+        ...videoMotion,
+        actions: videoMotion.actions.map((action, index) =>
+          index === 1 ? { ...action, id: 'run-left' } : action,
+        ),
+      }),
+    ).toContain('run-right');
+    expect(
+      motionManifestProblem({
+        ...videoMotion,
+        actions: videoMotion.actions.map((action, index) =>
+          index === 1 ? { ...action, src: 'motion/row-1.mp4' } : action,
+        ),
+      }),
+    ).toContain('WebM');
+  });
+
+  it('安装视频动作包后返回可直接播放的媒体 URL', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-video-'));
+    roots.push(home);
+    const poster = await sharp(spritesheet)
+      .extract({ left: 0, top: 0, width: 192, height: 208 })
+      .webp()
+      .toBuffer();
+    const webm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x00, 0x00, 0x00]);
+    const media = Object.fromEntries(
+      videoMotion.actions.flatMap((action) => [
+        [action.src, webm],
+        [action.poster, poster],
+      ]),
+    );
+
+    await installUserPet(home, {
+      manifest: { ...nativeManifest, id: 'video-cloud-fox' },
+      spritesheet,
+      motion: videoMotion,
+      media,
+    });
+
+    const installed = readUserPets(home)[0];
+    expect(installed?.motion?.renderer).toBe('topos-video-v1');
+    expect(installed?.motion?.actions[0]).toMatchObject({ id: 'idle', row: 0 });
+    expect(installed?.motion?.actions[0]).toMatchObject({
+      src: expect.stringMatching(/^data:video\/webm;base64,/u),
+      poster: expect.stringMatching(/^data:image\/webp;base64,/u),
+    });
+  });
+
   it('安装 schemaVersion 2 包后保留动作条带，供 WebGL 自动使用', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-native-'));
     roots.push(home);
-    const strips = Object.fromEntries(
-      motion.actions.map((action) => [
-        action.strip,
-        fs.readFileSync(
-          path.join(appPetAssets, 'smooth/mai-senpai', `row-${String(action.row)}.webp`),
-        ),
-      ]),
-    );
+    const strips = await stripsOf(motion);
     await installUserPet(home, {
       manifest: nativeManifest,
       spritesheet,
@@ -163,8 +244,11 @@ describe('桌面宠物包', () => {
     expect(installed).toMatchObject({ id: 'cloud-fox-hd', schemaVersion: 2 });
     expect(installed?.motion?.renderer).toBe('topos-webgl-v1');
     expect(installed?.motion?.actions).toHaveLength(9);
-    expect(installed?.motion?.actions[1]).toMatchObject({ fps: 15, textureFrameCount: 24 });
-    expect(installed?.motion?.actions[1]?.strip).toMatch(/^data:image\/webp;base64,/);
+    if (installed?.motion?.renderer !== 'topos-webgl-v1') {
+      throw new Error('测试宠物没有保留 WebGL 动作。');
+    }
+    expect(installed.motion.actions[1]).toMatchObject({ fps: 24, textureFrameCount: 8 });
+    expect(installed.motion.actions[1]?.strip).toMatch(/^data:image\/webp;base64,/);
   });
 
   it('安装按 12 列换行的高清动作纹理，并保留二维布局元数据', async () => {
@@ -172,17 +256,10 @@ describe('桌面宠物包', () => {
     roots.push(home);
     const tiledMotion = {
       ...motion,
-      pixelRatio: 3,
-      actions: motion.actions.map((action) => ({ ...action, textureColumns: 12 })),
+      pixelRatio: 2,
+      actions: motion.actions.map((action) => ({ ...action, textureColumns: 4 })),
     };
-    const strips = Object.fromEntries(
-      tiledMotion.actions.map((action) => [
-        action.strip,
-        fs.readFileSync(
-          path.join(appPetAssets, 'smooth/obsidian-secretary', `row-${String(action.row)}.webp`),
-        ),
-      ]),
-    );
+    const strips = await stripsOf(tiledMotion);
 
     await installUserPet(home, {
       manifest: { ...nativeManifest, id: 'tiled-secretary' },
@@ -192,8 +269,8 @@ describe('桌面宠物包', () => {
     });
 
     expect(readUserPets(home)[0]?.motion?.actions[1]).toMatchObject({
-      textureFrameCount: 24,
-      textureColumns: 12,
+      textureFrameCount: 8,
+      textureColumns: 4,
     });
   });
 

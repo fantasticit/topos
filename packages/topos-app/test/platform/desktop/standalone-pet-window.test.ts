@@ -194,7 +194,7 @@ describe('独立桌宠窗口桥', () => {
         'review',
       ][row],
       row,
-      strip: `/assets/pets/smooth/azure-muse/row-${String(row)}.webp`,
+      strip: `/assets/pets/actions/azure-muse/row-${String(row)}.webp`,
       keyFrameCount: 6,
       textureFrameCount: 18,
       loopFrameCount: 18,
@@ -231,6 +231,39 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual(snapshot);
   });
 
+  it('独立桌宠快照带着透明视频动作清单往返', () => {
+    const ids = [
+      'idle',
+      'run-right',
+      'run-left',
+      'wave',
+      'jump',
+      'failed',
+      'waiting',
+      'working',
+      'review',
+    ] as const;
+    const videoMotion = {
+      schemaVersion: 1 as const,
+      renderer: 'topos-video-v1' as const,
+      actions: ids.map((id, row) => ({
+        id,
+        row,
+        src: `/assets/pets/video/azure-muse/${id}.webm`,
+        poster: `/assets/pets/video/azure-muse/${id}.webp`,
+      })),
+    };
+    const snapshot = {
+      ...SNAPSHOT,
+      selectedPetId: 'azure-muse',
+      pet: { ...nativePet(MOTION), videoMotion },
+    };
+
+    expect(readStandalonePetSnapshot({ getItem: () => JSON.stringify(snapshot) })).toEqual(
+      snapshot,
+    );
+  });
+
   it('独立窗口拒绝非法内容帧率', () => {
     const serialized = JSON.stringify({
       ...SNAPSHOT,
@@ -239,7 +272,7 @@ describe('独立桌宠窗口桥', () => {
         ...nativePet({
           ...MOTION,
           actions: MOTION.actions.map((action, row) =>
-            row === 1 ? { ...action, fps: 8 } : action,
+            row === 1 ? { ...action, fps: 7 } : action,
           ),
         }),
       },
@@ -259,7 +292,7 @@ describe('独立桌宠窗口桥', () => {
   });
 
   it.each([
-    ['不是数组', '/assets/pets/smooth/azure-muse/row-0.webp'],
+    ['不是数组', '/assets/pets/actions/azure-muse/row-0.webp'],
     ['缺少动作', MOTION.actions.slice(0, 8)],
   ])('动作清单%s时整只宠物作废', (_label, actions) => {
     const serialized = JSON.stringify({

@@ -120,7 +120,7 @@ describe('独立桌宠窗口', () => {
 });
 
 describe('独立桌宠窗口的动作条带与主题光效', () => {
-  it('从快照启用的内置宠物加载高清动作条带、连续补间与主题光效', () => {
+  it('从快照启用的内置宠物加载高清动作条带、清晰逐帧与主题光效', () => {
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     const view = render(
       <StandaloneDesktopPet
@@ -156,13 +156,13 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
                     'review',
                   ][row] ?? 'idle',
                 row,
-                strip: `/assets/pets/smooth/azure-muse/row-${String(row)}.webp`,
+                strip: `/assets/pets/actions/azure-muse/row-${String(row)}.webp`,
                 keyFrameCount: 6,
                 textureFrameCount: 18,
                 loopFrameCount: 18,
                 onceFrameCount: 16,
-                fps: 12,
-                interpolate: true,
+                fps: 8,
+                interpolate: false,
                 blockedBlendFrames: [],
               })),
             },
@@ -188,8 +188,8 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
     const sprite = view.container.querySelector('[data-pet-frame-index]') as HTMLElement;
     const canvas = view.container.querySelector('[data-pet-renderer="webgl"]') as HTMLElement;
 
-    expect(canvas.dataset.petSource).toContain('/assets/pets/smooth/azure-muse/row-0.webp');
-    expect(canvas.dataset.petFrameInterpolation).toBe('true');
+    expect(canvas.dataset.petSource).toContain('/assets/pets/actions/azure-muse/row-0.webp');
+    expect(canvas.dataset.petFrameInterpolation).toBe('false');
     expect(sprite.style.backgroundImage).toContain('/assets/pets/azure-muse.webp');
     const halo = view.container.querySelector('[data-pet-aura-layer="halo"]') as HTMLElement;
     expect(halo.style.backgroundImage).toContain('/assets/pets/aura/azure-muse-halo.webp');

@@ -55,6 +55,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "pick_file",
   "pick_upload_files",
   "check_update",
+  "host_port",
   "mint_ticket",
   "open_external",
   "desktop_system_state",
@@ -236,7 +237,9 @@ fn set_desktop_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> 
     .get_webview_window("desktop-pet")
     .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
   if visible {
+    enforce_desktop_pet_transparency(&app)?;
     window.show().map_err(|error| error.to_string())?;
+    enforce_desktop_pet_transparency(&app)?;
   } else {
     window.hide().map_err(|error| error.to_string())?;
   }
@@ -284,7 +287,43 @@ fn set_desktop_pet_scale(app: AppHandle, scale: f64) -> Result<(), String> {
     .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
   window
     .set_size(desktop_pet_window_size(scale)?)
+    .map_err(|error| error.to_string())?;
+  enforce_desktop_pet_transparency(&app)
+}
+
+fn enforce_desktop_pet_transparency(app: &AppHandle) -> Result<(), String> {
+  let window = app
+    .get_webview_window("desktop-pet")
+    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
+  window
+    .set_background_color(Some(tauri::utils::config::Color(0, 0, 0, 0)))
+    .map_err(|error| error.to_string())?;
+  enforce_native_desktop_pet_transparency(&window)
+}
+
+#[cfg(target_os = "macos")]
+fn enforce_native_desktop_pet_transparency(window: &tauri::WebviewWindow) -> Result<(), String> {
+  window
+    .with_webview(|webview| unsafe {
+      use objc2_app_kit::{NSColor, NSWindow};
+      use objc2_web_kit::WKWebView;
+
+      let view: &WKWebView = &*webview.inner().cast();
+      let native_window: &NSWindow = &*webview.ns_window().cast();
+      let clear = NSColor::clearColor();
+
+      native_window.setOpaque(false);
+      native_window.setHasShadow(false);
+      native_window.setBackgroundColor(Some(&clear));
+      let _: () = objc2::msg_send![view, _setDrawsBackground: false];
+      view.setUnderPageBackgroundColor(Some(&clear));
+    })
     .map_err(|error| error.to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn enforce_native_desktop_pet_transparency(_window: &tauri::WebviewWindow) -> Result<(), String> {
+  Ok(())
 }
 
 fn background_activation_allowed(keep_awake_held: bool) -> Result<(), String> {
@@ -308,6 +347,16 @@ fn session_of(app: &AppHandle) -> Option<Session> {
   app
     .try_state::<Daemon>()
     .and_then(|state| state.session.lock().ok().and_then(|slot| slot.clone()))
+}
+
+/// 页面重载后，`window.eval` 注入的端口会随 JavaScript 上下文一起消失。
+///
+/// 端口不是凭证，可以按需重新读取；长期会话凭证仍只留在 Rust 进程里。
+#[tauri::command]
+fn host_port(app: AppHandle) -> Result<u16, String> {
+  session_of(&app)
+    .map(|session| session.port)
+    .ok_or_else(|| "尚未连接到后台服务。".to_owned())
 }
 
 /// 向后台服务发一条带会话凭证的 GET。**凭证走请求头，不走 URL**：
@@ -1468,6 +1517,7 @@ pub fn run() {
       pick_file,
       pick_upload_files,
       check_update,
+      host_port,
       mint_ticket,
       open_external,
       desktop_system_state,
@@ -1486,6 +1536,7 @@ pub fn run() {
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
       shortcuts::initialize(app.handle());
+      enforce_desktop_pet_transparency(app.handle())?;
       let handle = app.handle().clone();
       /*
        * **连一次，不是守着它。**

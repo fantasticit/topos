@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  desktopPetFrameSequenceActive,
   desktopPetMotionPlan,
   desktopPetRowFrameCount,
+  desktopPetStageMotionDelay,
   desktopPetSpriteRow,
   type DesktopPetMotionPlan,
 } from '@/features/conversation/model/desktop-pet-motion.js';
 import type { DesktopPetVisualState } from '@/features/conversation/model/desktop-pet-state.js';
 import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js';
 
-const CONTENT_FPS = [10, 15, 15, 12, 15, 10, 10, 12, 12] as const;
+const CONTENT_FPS = [8, 8, 8, 8, 8, 8, 8, 8, 8] as const;
 
 const motion: DesktopPetMotionProfile = {
   schemaVersion: 1,
@@ -29,7 +31,7 @@ const motion: DesktopPetMotionProfile = {
     loopFrameCount: desktopPetRowFrameCount(row) * 3,
     onceFrameCount: (desktopPetRowFrameCount(row) - 1) * 3 + 1,
     fps: CONTENT_FPS[row] ?? 12,
-    interpolate: true,
+    interpolate: false,
     blockedBlendFrames: [],
   })),
 };
@@ -38,23 +40,47 @@ const EXPECTED_V2_MOTIONS: Readonly<
   Record<DesktopPetVisualState, Pick<DesktopPetMotionPlan, 'spriteRow' | 'frameDuration' | 'loop'>>
 > = {
   idle: { spriteRow: 0, frameDuration: 0, loop: false },
-  working: { spriteRow: 7, frameDuration: 380, loop: true },
-  attention: { spriteRow: 6, frameDuration: 460, loop: true },
-  error: { spriteRow: 5, frameDuration: 400, loop: true },
+  working: { spriteRow: 7, frameDuration: 0, loop: false },
+  attention: { spriteRow: 8, frameDuration: 0, loop: false },
+  error: { spriteRow: 5, frameDuration: 0, loop: false },
   sitting: { spriteRow: 0, frameDuration: 0, loop: false },
   sleeping: { spriteRow: 0, frameDuration: 0, loop: false },
-  curious: { spriteRow: 8, frameDuration: 480, loop: true },
-  'ear-rub': { spriteRow: 8, frameDuration: 380, loop: false },
-  'head-pat': { spriteRow: 8, frameDuration: 380, loop: false },
-  'face-poke': { spriteRow: 8, frameDuration: 380, loop: false },
-  'hand-five': { spriteRow: 3, frameDuration: 380, loop: false },
-  'tail-chase': { spriteRow: 2, frameDuration: 380, loop: false },
-  'belly-bounce': { spriteRow: 4, frameDuration: 380, loop: false },
-  dash: { spriteRow: 1, frameDuration: 380, loop: false },
-  'foot-tickle': { spriteRow: 4, frameDuration: 380, loop: false },
+  curious: { spriteRow: 8, frameDuration: 0, loop: false },
+  'ear-rub': { spriteRow: 8, frameDuration: 760, loop: false },
+  'head-pat': { spriteRow: 8, frameDuration: 760, loop: false },
+  'face-poke': { spriteRow: 8, frameDuration: 760, loop: false },
+  'hand-five': { spriteRow: 3, frameDuration: 760, loop: false },
+  'tail-chase': { spriteRow: 2, frameDuration: 760, loop: false },
+  'belly-bounce': { spriteRow: 4, frameDuration: 760, loop: false },
+  dash: { spriteRow: 1, frameDuration: 760, loop: false },
+  'foot-tickle': { spriteRow: 4, frameDuration: 760, loop: false },
+  'run-left': { spriteRow: 2, frameDuration: 760, loop: false },
+  'run-right': { spriteRow: 1, frameDuration: 760, loop: false },
 };
 
 describe('桌宠原生帧动作计划', () => {
+  it.each([
+    ['run-right', 1],
+    ['run-left', 2],
+    ['hand-five', 3],
+    ['belly-bounce', 4],
+    ['curious', 8],
+  ] as const)('把指针互动 %s 映射为独立动作行 %s', (visual, row) => {
+    expect(desktopPetSpriteRow(visual)).toBe(row);
+  });
+
+  it('把任务运行、排队和待确认阶段映射到行走、等待和审阅动作', () => {
+    expect(desktopPetSpriteRow('working', 'running')).toBe(1);
+    expect(desktopPetSpriteRow('working', 'queued')).toBe(6);
+    expect(desktopPetSpriteRow('attention', 'needs-input')).toBe(8);
+  });
+
+  it('只为实际有逐帧素材的状态启用帧计时器', () => {
+    expect(desktopPetFrameSequenceActive(false, false, true, 'ear-rub')).toBe(false);
+    expect(desktopPetFrameSequenceActive(false, true, false, 'belly-bounce')).toBe(true);
+    expect(desktopPetFrameSequenceActive(true, false, false, 'face-poke')).toBe(true);
+  });
+
   it('为每个状态选择宠物自身图集动作，并放慢瞬态动作', () => {
     for (const [visual, expected] of Object.entries(EXPECTED_V2_MOTIONS)) {
       expect(desktopPetMotionPlan(visual as DesktopPetVisualState, 8)).toMatchObject(expected);
@@ -77,30 +103,39 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('hand-five', 8)).toEqual({
       spriteRow: 3,
       frameCount: 4,
-      frameDuration: 380,
-      duration: 1_520,
+      frameDuration: 760,
+      duration: 3_040,
       loop: false,
     });
     expect(desktopPetMotionPlan('head-pat', 8)).toEqual({
       spriteRow: 8,
       frameCount: 6,
-      frameDuration: 380,
-      duration: 2_280,
+      frameDuration: 760,
+      duration: 4_560,
       loop: false,
     });
   });
 
-  it('Topos 动作清单直接决定循环动作的内容帧率', () => {
-    expect(desktopPetMotionPlan('working', 8, motion)).toEqual({
-      spriteRow: 7,
-      frameCount: 18,
-      frameDuration: 83,
-      duration: null,
-      loop: true,
+  it('稳定阶段只在调度器点亮时播放一次完整动作，随后回到该阶段静帧', () => {
+    expect(desktopPetMotionPlan('working', 8, motion, true, false, 'running')).toEqual({
+      spriteRow: 1,
+      frameCount: 22,
+      frameDuration: 250,
+      duration: 5_500,
+      loop: false,
     });
-    expect(desktopPetMotionPlan('curious', 8, motion)).toMatchObject({
-      frameCount: 18,
-      frameDuration: 83,
+    expect(desktopPetMotionPlan('working', 8, motion, false, false, 'running')).toEqual({
+      spriteRow: 1,
+      frameCount: 1,
+      frameDuration: 0,
+      duration: null,
+      loop: false,
+    });
+    expect(desktopPetMotionPlan('working', 8, motion, true, false, 'queued')).toMatchObject({
+      spriteRow: 6,
+    });
+    expect(desktopPetMotionPlan('attention', 8, motion, true, false, 'needs-input')).toMatchObject({
+      spriteRow: 8,
     });
   });
 
@@ -108,23 +143,50 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('hand-five', 8, motion)).toEqual({
       spriteRow: 3,
       frameCount: 10,
-      frameDuration: 83,
-      duration: 830,
+      frameDuration: 250,
+      duration: 2_500,
       loop: false,
     });
   });
 
-  it('Topos 原生待机按动作清单持续播放，坐下与睡眠仍保持静止', () => {
-    expect(desktopPetMotionPlan('idle', 8, motion)).toEqual({
-      spriteRow: 0,
-      frameCount: 18,
-      frameDuration: 100,
+  it('只有用户持续拖动时才循环完整方向步态，松手后的计划仍为一次性', () => {
+    expect(desktopPetMotionPlan('run-right', 8, motion, false, true)).toEqual({
+      spriteRow: 1,
+      frameCount: 24,
+      frameDuration: 250,
       duration: null,
       loop: true,
     });
-    for (const visual of ['sitting', 'sleeping'] as const) {
+    expect(desktopPetMotionPlan('run-right', 8, motion)).toEqual({
+      spriteRow: 1,
+      frameCount: 22,
+      frameDuration: 250,
+      duration: 5_500,
+      loop: false,
+    });
+  });
+
+  it('Topos 原生待机只在稀疏调度时播放一次，默认保持静止', () => {
+    expect(desktopPetMotionPlan('idle', 8, motion, true)).toEqual({
+      spriteRow: 0,
+      frameCount: 16,
+      frameDuration: 250,
+      duration: 4_000,
+      loop: false,
+    });
+    for (const visual of ['idle', 'sitting', 'sleeping'] as const) {
       expect(desktopPetMotionPlan(visual, 8, motion)).toEqual(desktopPetMotionPlan(visual, 8));
     }
+  });
+
+  it('阶段动作使用有界稀疏间隔，坐下与睡眠不再自行启动', () => {
+    expect(desktopPetStageMotionDelay('idle', 0)).toBe(18_000);
+    expect(desktopPetStageMotionDelay('idle', 1)).toBe(30_000);
+    expect(desktopPetStageMotionDelay('working', 0.5)).toBe(9_000);
+    expect(desktopPetStageMotionDelay('attention', 0.5)).toBe(11_000);
+    expect(desktopPetStageMotionDelay('error', 0.5)).toBe(13_000);
+    expect(desktopPetStageMotionDelay('sitting', 0.5)).toBeNull();
+    expect(desktopPetStageMotionDelay('sleeping', 0.5)).toBeNull();
   });
 
   it('动作行与每行有效帧数可单独取得，供按行加载补帧条带', () => {

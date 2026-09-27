@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  petAnimationBlendSample,
   petAnimationSample,
   petTextureFitsLimit,
   petTextureRegion,
@@ -22,57 +21,6 @@ const action = {
 } as const;
 
 describe('桌宠 WebGL 时间轴', () => {
-  it('循环动作在两个 RIFE 帧之间返回连续补间进度，并让末帧衔接首帧', () => {
-    expect(petAnimationBlendSample(63.5, 127, 18, true)).toEqual({
-      frame: 0,
-      nextFrame: 1,
-      progress: 0.5,
-      complete: false,
-    });
-    expect(petAnimationBlendSample(17 * 127 + 63.5, 127, 18, true)).toEqual({
-      frame: 17,
-      nextFrame: 0,
-      progress: 0.5,
-      complete: false,
-    });
-  });
-
-  it('重影门槛拒绝的边保持硬切，不再由 GPU 重新淡化', () => {
-    expect(petAnimationBlendSample(2.5 * 127, 127, 18, true, [2, 8])).toEqual({
-      frame: 2,
-      nextFrame: 2,
-      progress: 0,
-      complete: false,
-    });
-    expect(petAnimationBlendSample(3.5 * 127, 127, 18, true, [2, 8])).toEqual({
-      frame: 3,
-      nextFrame: 4,
-      progress: 0.5,
-      complete: false,
-    });
-  });
-
-  it('一次性动作不越过末帧补间，并保留末帧停留时间', () => {
-    expect(petAnimationBlendSample(8.5 * 127, 127, 10, false)).toEqual({
-      frame: 8,
-      nextFrame: 9,
-      progress: 0.5,
-      complete: false,
-    });
-    expect(petAnimationBlendSample(9.5 * 127, 127, 10, false)).toEqual({
-      frame: 9,
-      nextFrame: 9,
-      progress: 0,
-      complete: false,
-    });
-    expect(petAnimationBlendSample(10 * 127, 127, 10, false)).toEqual({
-      frame: 9,
-      nextFrame: 9,
-      progress: 0,
-      complete: true,
-    });
-  });
-
   it('按绝对时间选帧，长任务后直接追到当前帧而不累计漂移', () => {
     expect(petAnimationSample(0, 127, 18, true)).toEqual({ frame: 0, complete: false });
     expect(petAnimationSample(1_143, 127, 18, true)).toEqual({ frame: 9, complete: false });
@@ -88,9 +36,9 @@ describe('桌宠 WebGL 时间轴', () => {
 
 describe('桌宠 WebGL 纹理裁帧', () => {
   it('超出设备纹理上限的高清条带必须降级，不能隐藏 DOM 后留空白', () => {
-    expect(petTextureFitsLimit({ width: 13_824, height: 624 }, 8_192)).toBe(false);
-    expect(petTextureFitsLimit({ width: 6_912, height: 1_248 }, 8_192)).toBe(true);
-    expect(petTextureFitsLimit({ width: 13_824, height: 624 }, 16_384)).toBe(true);
+    expect(petTextureFitsLimit({ width: 6_912, height: 3_744 }, 4_096)).toBe(false);
+    expect(petTextureFitsLimit({ width: 6_912, height: 3_744 }, 8_192)).toBe(true);
+    expect(petTextureFitsLimit({ width: 2_304, height: 1_248 }, 4_096)).toBe(true);
   });
 
   it('动作条带按单行帧数裁出 UV 区域', () => {
@@ -119,18 +67,19 @@ describe('桌宠 WebGL 纹理裁帧', () => {
 });
 
 describe('桌宠 WebGL 资源选择', () => {
-  it('只有明确登记的高清条带会启用刷新率补间', () => {
-    expect(
-      petWebglSource({
-        spritesheet: '/atlas.webp',
-        columns: 8,
-        rows: 11,
-        row: 7,
-        frameCount: 18,
-        frameDuration: 83,
-        action,
-      }).primary,
-    ).toMatchObject({ interpolate: true, blockedBlendFrames: [2, 8] });
+  it('独立动作片段拒绝 GPU 双帧混合，即使旧清单仍携带补间字段', () => {
+    const primary = petWebglSource({
+      spritesheet: '/atlas.webp',
+      columns: 8,
+      rows: 11,
+      row: 7,
+      frameCount: 18,
+      frameDuration: 83,
+      action,
+    }).primary;
+
+    expect('interpolate' in primary).toBe(false);
+    expect('blockedBlendFrames' in primary).toBe(false);
   });
 
   it('内置宠物只选择当前动作条带，并以标准图集降级', () => {
@@ -164,7 +113,7 @@ describe('桌宠 WebGL 资源选择', () => {
     });
   });
 
-  it('高清条带超出 GPU 上限时，标准图集降级仍连续补间并映射安全边界', () => {
+  it('动作片段超出 GPU 上限时，标准图集降级仍保持单帧单轮廓', () => {
     expect(
       petWebglSource({
         spritesheet: '/atlas.webp',
@@ -182,8 +131,6 @@ describe('桌宠 WebGL 资源选择', () => {
       row: 7,
       frameCount: 6,
       frameDuration: 249,
-      interpolate: true,
-      blockedBlendFrames: [0, 2],
     });
   });
 
@@ -200,6 +147,37 @@ describe('桌宠 WebGL 资源选择', () => {
     ).toEqual({
       primary: {
         url: '/user-atlas.webp',
+        columns: 8,
+        rows: 11,
+        row: 3,
+        frameCount: 4,
+        frameDuration: 380,
+      },
+    });
+  });
+
+  it('独立关键帧优先使用高清图集，设备纹理不足时降级到标准图集', () => {
+    expect(
+      petWebglSource({
+        spritesheet: '/atlas-hd.webp',
+        fallbackSpritesheet: '/atlas.webp',
+        columns: 8,
+        rows: 11,
+        row: 3,
+        frameCount: 4,
+        frameDuration: 380,
+      }),
+    ).toEqual({
+      primary: {
+        url: '/atlas-hd.webp',
+        columns: 8,
+        rows: 11,
+        row: 3,
+        frameCount: 4,
+        frameDuration: 380,
+      },
+      fallback: {
+        url: '/atlas.webp',
         columns: 8,
         rows: 11,
         row: 3,
@@ -247,33 +225,34 @@ describe('桌宠 WebGL 资源选择', () => {
     ).toMatchObject({ columns: 12, frameCount: 10, frameDuration: 83 });
   });
 
-  it('新高清纹理最多 12 列，24 帧分两行避免超过 8192px 上限', () => {
-    expect(
-      petWebglSource({
-        spritesheet: '/atlas.webp',
-        columns: 8,
-        rows: 11,
+  it('九倍高清纹理最多 12 列，72 帧分六行避免超过 8192px 上限', () => {
+    const primary = petWebglSource({
+      spritesheet: '/atlas.webp',
+      columns: 8,
+      rows: 11,
+      row: 1,
+      frameCount: 72,
+      frameDuration: 1000 / 24,
+      action: {
+        ...action,
+        id: 'run-right',
         row: 1,
-        frameCount: 24,
-        frameDuration: 67,
-        action: {
-          ...action,
-          id: 'run-right',
-          row: 1,
-          strip: '/row-1.webp',
-          keyFrameCount: 8,
-          textureFrameCount: 24,
-          textureColumns: 12,
-          loopFrameCount: 24,
-          onceFrameCount: 22,
-        },
-      }).primary,
-    ).toMatchObject({
+        strip: '/row-1.webp',
+        keyFrameCount: 8,
+        textureFrameCount: 72,
+        textureColumns: 12,
+        loopFrameCount: 72,
+        onceFrameCount: 64,
+        fps: 24,
+        interpolate: false,
+        blockedBlendFrames: [],
+      },
+    }).primary;
+    expect(primary).toMatchObject({
       columns: 12,
-      rows: 2,
+      rows: 6,
       linearFrames: true,
-      frameCount: 24,
-      interpolate: true,
+      frameCount: 72,
     });
   });
 });

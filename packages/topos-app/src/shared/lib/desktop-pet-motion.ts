@@ -22,6 +22,20 @@ export interface DesktopPetMotionProfile {
   readonly actions: readonly DesktopPetMotionAction[];
 }
 
+export interface DesktopPetVideoAction {
+  readonly id: (typeof ACTION_IDS)[number];
+  readonly row: number;
+  readonly src: string;
+  readonly poster: string;
+}
+
+/** 新引擎动作媒体；视频承担帧时钟，poster 只用于无媒体与减少动态效果降级。 */
+export interface DesktopPetVideoProfile {
+  readonly schemaVersion: 1;
+  readonly renderer: 'topos-video-v1';
+  readonly actions: readonly DesktopPetVideoAction[];
+}
+
 const ACTION_IDS = [
   'idle',
   'run-right',
@@ -86,7 +100,7 @@ function actionOf(value: unknown, row: number): DesktopPetMotionAction | undefin
     !validFrameCounts(action) ||
     !validTextureColumns(action.textureColumns, action.textureFrameCount) ||
     typeof action.fps !== 'number' ||
-    action.fps < 10 ||
+    action.fps < 8 ||
     action.fps > 30 ||
     typeof action.interpolate !== 'boolean' ||
     !validBlockedBlendFrames(blocked, action.textureFrameCount)
@@ -136,5 +150,52 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
     cellHeight: 208,
     pixelRatio: row.pixelRatio,
     actions: actions as DesktopPetMotionAction[],
+  };
+}
+
+function videoActionOf(value: unknown, row: number): DesktopPetVideoAction | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const action = value as Record<string, unknown>;
+  if (
+    action.id !== ACTION_IDS[row] ||
+    action.row !== row ||
+    typeof action.src !== 'string' ||
+    action.src.length === 0 ||
+    typeof action.poster !== 'string' ||
+    action.poster.length === 0
+  ) {
+    return undefined;
+  }
+  return {
+    id: ACTION_IDS[row] ?? 'idle',
+    row,
+    src: action.src,
+    poster: action.poster,
+  };
+}
+
+export function desktopPetVideoProfileOf(value: unknown): DesktopPetVideoProfile | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const profile = value as Record<string, unknown>;
+  if (
+    profile.schemaVersion !== 1 ||
+    profile.renderer !== 'topos-video-v1' ||
+    !Array.isArray(profile.actions) ||
+    profile.actions.length !== ACTION_IDS.length
+  ) {
+    return undefined;
+  }
+  const actions = profile.actions.map(videoActionOf);
+  if (actions.some((action) => action === undefined)) {
+    return undefined;
+  }
+  return {
+    schemaVersion: 1,
+    renderer: 'topos-video-v1',
+    actions: actions as DesktopPetVideoAction[],
   };
 }

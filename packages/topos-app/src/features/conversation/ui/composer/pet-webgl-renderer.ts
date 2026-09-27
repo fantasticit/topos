@@ -1,15 +1,12 @@
 import { createPetWebglProgram } from '@/features/conversation/ui/composer/pet-webgl-shaders.js';
 import {
-  petAnimationBlendSample,
   petAnimationSample,
   petTextureFitsLimit,
   petTextureRegion,
-  type PetAnimationBlendSample,
 } from '@/features/conversation/ui/composer/pet-webgl-sampling.js';
 import type { DesktopPetMotionAction } from '@/shared/lib/desktop-pet-motion.js';
 
 export {
-  petAnimationBlendSample,
   petAnimationSample,
   petTextureFitsLimit,
   petTextureRegion,
@@ -22,10 +19,6 @@ export interface PetTextureSource {
   readonly row: number;
   readonly frameCount: number;
   readonly frameDuration: number;
-  /** 在同一条带内由 GPU 连续合成当前帧与下一帧。 */
-  readonly interpolate?: true;
-  /** 这些帧到下一帧的边被重影门槛拒绝，必须保持硬切。 */
-  readonly blockedBlendFrames?: readonly number[];
   /** 帧按行优先铺入二维纹理，帧号超过列数时继续读取下一行。 */
   readonly linearFrames?: boolean | undefined;
 }
@@ -37,6 +30,7 @@ export interface PetWebglSources {
 
 export function petWebglSource(input: {
   readonly spritesheet: string;
+  readonly fallbackSpritesheet?: string | undefined;
   readonly columns: number;
   readonly rows: number;
   readonly row: number;
@@ -54,19 +48,21 @@ export function petWebglSource(input: {
     frameDuration: input.frameDuration,
   };
   if (input.action === undefined) {
-    return { primary: atlas };
+    if (
+      input.fallbackSpritesheet === undefined ||
+      input.fallbackSpritesheet === input.spritesheet
+    ) {
+      return { primary: atlas };
+    }
+    return {
+      primary: atlas,
+      fallback: { ...atlas, url: input.fallbackSpritesheet },
+    };
   }
   const action = input.action;
   const textureColumns = action.textureColumns ?? action.textureFrameCount;
   const textureRows = Math.ceil(action.textureFrameCount / textureColumns);
   const fallbackFrameRatio = action.textureFrameCount / action.keyFrameCount;
-  const fallbackBlockedBlendFrames = [
-    ...new Set(
-      action.blockedBlendFrames.map((frame) =>
-        Math.min(action.keyFrameCount - 1, Math.floor(frame / fallbackFrameRatio)),
-      ),
-    ),
-  ];
   return {
     primary: {
       url: action.strip,
@@ -76,24 +72,12 @@ export function petWebglSource(input: {
       frameCount: input.frameCount,
       frameDuration: input.frameDuration,
       ...(textureRows > 1 ? { linearFrames: true } : {}),
-      ...(action.interpolate ? { interpolate: true as const } : {}),
-      ...(action.blockedBlendFrames.length === 0
-        ? {}
-        : { blockedBlendFrames: action.blockedBlendFrames }),
     },
     fallback: {
       ...atlas,
       frameCount: input.frameDuration <= 0 ? 1 : action.keyFrameCount,
       frameDuration:
         input.frameDuration <= 0 ? 0 : Math.round(input.frameDuration * fallbackFrameRatio),
-      ...(input.frameDuration > 0 && action.interpolate
-        ? {
-            interpolate: true as const,
-            ...(fallbackBlockedBlendFrames.length === 0
-              ? {}
-              : { blockedBlendFrames: fallbackBlockedBlendFrames }),
-          }
-        : {}),
     },
   };
 }
@@ -126,9 +110,7 @@ export class PetWebglRenderer {
   private buffer: WebGLBuffer | null = null;
   private texture: WebGLTexture | null = null;
   private uniformOffset: WebGLUniformLocation | null = null;
-  private uniformNextOffset: WebGLUniformLocation | null = null;
   private uniformScale: WebGLUniformLocation | null = null;
-  private uniformMix: WebGLUniformLocation | null = null;
   private textureSize = { width: 1, height: 1 };
   private source: PetTextureSource | null = null;
   private sources: PetWebglSources | null = null;
@@ -136,8 +118,6 @@ export class PetWebglRenderer {
   private animationFrame: number | null = null;
   private startedAt = 0;
   private lastFrame = -1;
-  private lastNextFrame = -1;
-  private lastProgress = -1;
   private loadVersion = 0;
   private completed = false;
   private readonly resizeObserver: ResizeObserver | null;
@@ -155,8 +135,6 @@ export class PetWebglRenderer {
     this.options = options;
     this.completed = false;
     this.lastFrame = -1;
-    this.lastNextFrame = -1;
-    this.lastProgress = -1;
     this.cancelFrame();
     const version = ++this.loadVersion;
     if (!this.ensureContext()) {
@@ -231,15 +209,8 @@ export class PetWebglRenderer {
       const position = gl.getAttribLocation(this.program, 'a_position');
       const uv = gl.getAttribLocation(this.program, 'a_uv');
       this.uniformOffset = gl.getUniformLocation(this.program, 'u_offset');
-      this.uniformNextOffset = gl.getUniformLocation(this.program, 'u_next_offset');
       this.uniformScale = gl.getUniformLocation(this.program, 'u_scale');
-      this.uniformMix = gl.getUniformLocation(this.program, 'u_mix');
-      if (
-        this.uniformOffset === null ||
-        this.uniformNextOffset === null ||
-        this.uniformScale === null ||
-        this.uniformMix === null
-      ) {
+      if (this.uniformOffset === null || this.uniformScale === null) {
         throw new Error('WebGL uniform lookup failed');
       }
       gl.enableVertexAttribArray(position);
@@ -247,16 +218,14 @@ export class PetWebglRenderer {
       gl.enableVertexAttribArray(uv);
       gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, stride, 2 * Float32Array.BYTES_PER_ELEMENT);
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.clearColor(0, 0, 0, 0);
       return true;
     } catch {
       this.gl = null;
       this.program = null;
       this.uniformOffset = null;
-      this.uniformNextOffset = null;
       this.uniformScale = null;
-      this.uniformMix = null;
       return false;
     }
   }
@@ -287,6 +256,7 @@ export class PetWebglRenderer {
       this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_T, this.gl.CLAMP_TO_EDGE);
       this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MIN_FILTER, this.gl.LINEAR);
       this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MAG_FILTER, this.gl.LINEAR);
+      this.gl.pixelStorei(this.gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       this.gl.texImage2D(
         this.gl.TEXTURE_2D,
         0,
@@ -314,13 +284,11 @@ export class PetWebglRenderer {
   private play(source: PetTextureSource): void {
     this.source = source;
     this.lastFrame = -1;
-    this.lastNextFrame = -1;
-    this.lastProgress = -1;
     this.startedAt = this.options?.startedAt ?? performance.now();
     const initial = this.sample(
       this.options?.reducedMotion ? 0 : performance.now() - this.startedAt,
     );
-    this.draw(initial.frame, initial.nextFrame, initial.progress);
+    this.draw(initial.frame);
     this.options?.onReady(source);
     if (initial.complete) {
       this.completed = true;
@@ -337,7 +305,7 @@ export class PetWebglRenderer {
       return;
     }
     const sample = this.sample(now - this.startedAt);
-    this.draw(sample.frame, sample.nextFrame, sample.progress);
+    this.draw(sample.frame);
     if (sample.complete) {
       if (!this.completed) {
         this.completed = true;
@@ -348,40 +316,26 @@ export class PetWebglRenderer {
     this.animationFrame = requestAnimationFrame(this.tick);
   };
 
-  private sample(elapsed: number): PetAnimationBlendSample {
+  private sample(elapsed: number): { readonly frame: number; readonly complete: boolean } {
     if (this.source === null || this.options === null) {
-      return { frame: 0, nextFrame: 0, progress: 0, complete: false };
+      return { frame: 0, complete: false };
     }
-    if (this.source.interpolate === true) {
-      return petAnimationBlendSample(
-        elapsed,
-        this.source.frameDuration,
-        this.source.frameCount,
-        this.options.loop,
-        this.source.blockedBlendFrames,
-      );
-    }
-    const sample = petAnimationSample(
+    return petAnimationSample(
       elapsed,
       this.source.frameDuration,
       this.source.frameCount,
       this.options.loop,
     );
-    return { ...sample, nextFrame: sample.frame, progress: 0 };
   }
 
-  private draw(frame: number, nextFrame: number, progress: number): void {
+  private draw(frame: number): void {
     if (
-      (frame === this.lastFrame &&
-        nextFrame === this.lastNextFrame &&
-        progress === this.lastProgress) ||
+      frame === this.lastFrame ||
       this.gl === null ||
       this.program === null ||
       this.source === null ||
       this.uniformOffset === null ||
-      this.uniformNextOffset === null ||
-      this.uniformScale === null ||
-      this.uniformMix === null
+      this.uniformScale === null
     ) {
       return;
     }
@@ -393,33 +347,15 @@ export class PetWebglRenderer {
       this.canvas.height = height;
     }
     const region = petTextureRegion({ ...this.source, frame });
-    const nextRegion = petTextureRegion({ ...this.source, frame: nextFrame });
     const insetX = 0.5 / this.textureSize.width;
     const insetY = 0.5 / this.textureSize.height;
     this.gl.viewport(0, 0, width, height);
     this.gl.clear(this.gl.COLOR_BUFFER_BIT);
     this.gl.uniform2f(this.uniformOffset, region.offsetX + insetX, region.offsetY + insetY);
-    this.gl.uniform2f(
-      this.uniformNextOffset,
-      nextRegion.offsetX + insetX,
-      nextRegion.offsetY + insetY,
-    );
     this.gl.uniform2f(this.uniformScale, region.scaleX - insetX * 2, region.scaleY - insetY * 2);
-    this.gl.uniform1f(this.uniformMix, progress);
-    if (this.source.interpolate === true) {
-      this.gl.blendFuncSeparate(
-        this.gl.SRC_ALPHA,
-        this.gl.ONE_MINUS_SRC_ALPHA,
-        this.gl.ONE,
-        this.gl.ONE_MINUS_SRC_ALPHA,
-      );
-    } else {
-      this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
-    }
+    this.gl.blendFunc(this.gl.ONE, this.gl.ONE_MINUS_SRC_ALPHA);
     this.gl.drawArrays(this.gl.TRIANGLE_STRIP, 0, 4);
     this.lastFrame = frame;
-    this.lastNextFrame = nextFrame;
-    this.lastProgress = progress;
   }
 
   private redraw(): void {
@@ -427,12 +363,8 @@ export class PetWebglRenderer {
       return;
     }
     const frame = this.lastFrame;
-    const nextFrame = this.lastNextFrame;
-    const progress = this.lastProgress;
     this.lastFrame = -1;
-    this.lastNextFrame = -1;
-    this.lastProgress = -1;
-    this.draw(frame, nextFrame, progress);
+    this.draw(frame);
   }
 
   private cancelFrame(): void {
@@ -450,9 +382,7 @@ export class PetWebglRenderer {
     this.buffer = null;
     this.texture = null;
     this.uniformOffset = null;
-    this.uniformNextOffset = null;
     this.uniformScale = null;
-    this.uniformMix = null;
     this.options?.onUnavailable();
   };
 
@@ -461,9 +391,7 @@ export class PetWebglRenderer {
     this.program = null;
     this.buffer = null;
     this.uniformOffset = null;
-    this.uniformNextOffset = null;
     this.uniformScale = null;
-    this.uniformMix = null;
     if (this.sources !== null && this.options !== null) {
       this.start(this.sources, this.options);
     }

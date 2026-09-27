@@ -97,18 +97,17 @@ async function verifyReleasePackage(
   }
   const row = release as Record<string, unknown>;
   const manifestRow = manifest as Record<string, unknown>;
-  const actions = (native.motion as StoredPetMotion | undefined)?.actions ?? [];
-  const files = [
-    'pet.json',
-    'spritesheet.webp',
-    'motion.json',
-    ...actions.map((item) => item.strip),
-  ];
+  const motion = native.motion as StoredPetMotion | undefined;
+  const actionFiles =
+    motion?.renderer === 'topos-video-v1'
+      ? motion.actions.flatMap((item) => [item.src, item.poster])
+      : (motion?.actions.map((item) => item.strip) ?? []);
+  const files = ['pet.json', 'spritesheet.webp', 'motion.json', ...actionFiles];
   const hashes = row.files;
   if (
     row.schemaVersion !== 1 ||
     row.petId !== manifestRow.id ||
-    row.renderer !== 'topos-webgl-v1' ||
+    row.renderer !== motion?.renderer ||
     typeof hashes !== 'object' ||
     hashes === null ||
     Object.keys(hashes).sort().join('\n') !== [...files].sort().join('\n')
@@ -132,7 +131,10 @@ async function readNativeMotionPackage(
   context: ToolContext,
   directory: string,
   manifest: unknown,
-): Promise<{ readonly motion?: unknown; readonly strips?: Readonly<Record<string, Uint8Array>> }> {
+): Promise<{
+  readonly motion?: unknown;
+  readonly media?: Readonly<Record<string, Uint8Array>>;
+}> {
   if (
     typeof manifest !== 'object' ||
     manifest === null ||
@@ -149,14 +151,18 @@ async function readNativeMotionPackage(
   if (problem !== undefined) {
     throw new Error(problem);
   }
-  const actions = (motion as StoredPetMotion).actions;
+  const stored = motion as StoredPetMotion;
+  const files =
+    stored.renderer === 'topos-video-v1'
+      ? stored.actions.flatMap((action) => [action.src, action.poster])
+      : stored.actions.map((action) => action.strip);
   const entries: [string, Uint8Array][] = [];
-  for (const action of actions) {
-    const stripPath = guardReadPath(context, path.join(directory, action.strip));
-    if (stripPath.kind === 'rejected') {
-      throw new Error(`无权读取 ${action.strip}。`);
+  for (const relative of files) {
+    const mediaPath = guardReadPath(context, path.join(directory, relative));
+    if (mediaPath.kind === 'rejected') {
+      throw new Error(`无权读取 ${relative}。`);
     }
-    entries.push([action.strip, await context.fs.readBytes(stripPath.path)]);
+    entries.push([relative, await context.fs.readBytes(mediaPath.path)]);
   }
-  return { motion, strips: Object.fromEntries(entries) };
+  return { motion, media: Object.fromEntries(entries) };
 }

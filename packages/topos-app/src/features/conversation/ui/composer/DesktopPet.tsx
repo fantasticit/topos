@@ -1,69 +1,52 @@
 import { Button } from 'antd';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
 
 import {
   DEFAULT_DESKTOP_PET,
   isInstalledDesktopPet,
   type DesktopPetChoice,
 } from '@/features/preferences/model/index.js';
-import { desktopPetMotionPlan } from '@/features/conversation/model/desktop-pet-motion.js';
 import {
-  desktopPetInteractionAt,
+  DESKTOP_PET_PLAYBACK_SLOWDOWN,
+  desktopPetFrameSequenceActive,
+  desktopPetMotionPlan,
+} from '@/features/conversation/model/desktop-pet-motion.js';
+import {
   initialDesktopPetState,
   isDesktopPetInteractionState,
+  nextDesktopPetBodyInteraction,
   reduceDesktopPetState,
   type DesktopPetInteractionState,
-  type DesktopPetStableState,
 } from '@/features/conversation/model/desktop-pet-state.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
 import { InstalledPetVisual } from '@/features/conversation/ui/composer/InstalledPetVisual.js';
+import {
+  applyTouchPoint,
+  directionalInteractionActive,
+  interactionAt,
+  INTERACTION_LABEL,
+  STATE_LABEL,
+  touchPointAt,
+} from '@/features/conversation/ui/composer/desktop-pet-interaction.js';
+import { TASK_PARTICLES } from '@/features/conversation/ui/composer/desktop-pet-particles.js';
 import { PetThemeAura, themeAuraOf } from '@/features/conversation/ui/composer/PetThemeAura.js';
+import {
+  useDesktopPetInteractions,
+  useDesktopPetMotionGeneration,
+  useGuardedMotionCompletion,
+  useSyntheticClickGuard,
+} from '@/features/conversation/ui/composer/use-desktop-pet-interactions.js';
+import { useDesktopPetStageMotion } from '@/features/conversation/ui/composer/use-desktop-pet-stage-motion.js';
 import { usePrefersReducedMotion } from '@/shared/ui/use-prefers-reduced-motion.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
 
-const STATE_LABEL: Readonly<Record<DesktopPetStableState, string>> = {
-  idle: '随时待命',
-  working: '正在处理任务',
-  attention: '正在等您确认',
-  error: '任务遇到问题',
-  sitting: '任务完成，坐下来休息',
-  sleeping: '任务完成，安心睡着了',
-};
-
-const INTERACTION_LABEL = {
-  curious: '正在看着您',
-  'ear-rub': '耳朵被轻轻揉了一下',
-  'head-pat': '舒服地低下了头',
-  'face-poke': '脸颊被轻轻戳了一下',
-  'hand-five': '和您击了个掌',
-  'tail-chase': '追着尾巴转过身',
-  'belly-bounce': '开心地跳了起来',
-  dash: '嗖地飞扑过去',
-  'foot-tickle': '脚底有点怕痒',
-} as const satisfies Readonly<Record<'curious' | DesktopPetInteractionState, string>>;
-
 const WORKING_FRAMES = DEFAULT_DESKTOP_PET.assets.working;
 
-const V1_FRAME_DURATION = 380;
-const V1_STATIC_INTERACTION_DURATION = 2_280;
-
-const TASK_PARTICLES = [
-  { x: 9, delay: -0.18, duration: 1.45, size: 4, drift: -8 },
-  { x: 18, delay: -1.08, duration: 1.72, size: 3, drift: 6 },
-  { x: 28, delay: -0.62, duration: 1.34, size: 6, drift: -4 },
-  { x: 39, delay: -1.46, duration: 1.9, size: 3, drift: 9 },
-  { x: 51, delay: -0.94, duration: 1.58, size: 5, drift: -7 },
-  { x: 61, delay: -0.34, duration: 1.42, size: 3, drift: 5 },
-  { x: 72, delay: -1.25, duration: 1.82, size: 6, drift: 8 },
-  { x: 82, delay: -0.76, duration: 1.52, size: 4, drift: -6 },
-  { x: 91, delay: -1.62, duration: 2.04, size: 3, drift: 4 },
-] as const;
+const V1_FRAME_DURATION = 380 * DESKTOP_PET_PLAYBACK_SLOWDOWN;
 
 const DRAG_THRESHOLD = 6;
 const VIEWPORT_GUTTER = 8;
-const HOVER_EXIT_DELAY = 600;
 const SITTING_REST_DELAY = 4_800;
 
 interface PetOffset {
@@ -78,12 +61,6 @@ interface PetDrag {
   readonly startOffset: PetOffset;
   readonly base: Pick<DOMRect, 'left' | 'right' | 'top'>;
   dragging: boolean;
-}
-
-interface QueuedPetInteraction {
-  readonly interaction: DesktopPetInteractionState;
-  readonly hovering: boolean;
-  readonly touch: { readonly x: number; readonly y: number } | null;
 }
 
 function clamp(value: number, minimum: number, maximum: number): number {
@@ -107,24 +84,6 @@ function draggedOffset(drag: PetDrag, clientX: number, clientY: number): PetOffs
   };
 }
 
-function touchPointAt(button: HTMLElement, clientX: number, clientY: number) {
-  const rect = button.getBoundingClientRect();
-  const x = rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0.5;
-  const y = rect.height > 0 ? Math.min(1, Math.max(0, (clientY - rect.top) / rect.height)) : 0.55;
-  return { x, y };
-}
-
-function applyTouchPoint(button: HTMLElement, touch: { readonly x: number; readonly y: number }) {
-  const { x, y } = touch;
-  button.style.setProperty('--pet-touch-x', `${Math.round(x * 100)}%`);
-  button.style.setProperty('--pet-touch-y', `${Math.round(y * 100)}%`);
-}
-
-function interactionAt(button: HTMLElement, clientX: number, clientY: number) {
-  const { x, y } = touchPointAt(button, clientX, clientY);
-  return { interaction: desktopPetInteractionAt(x, y), touch: { x, y } };
-}
-
 export function DesktopPet(props: {
   readonly phase: UiSession['phase'] | undefined;
   readonly preview?: boolean;
@@ -144,41 +103,63 @@ export function DesktopPet(props: {
   const [dragging, setDragging] = useState(false);
   const [workingFramesReady, setWorkingFramesReady] = useState(false);
   const [workingFrameIndex, setWorkingFrameIndex] = useState(0);
-  const [interactionSequence, setInteractionSequence] = useState(0);
+  const { advance, complete, sequence } = useDesktopPetMotionGeneration();
   const dragRef = useRef<PetDrag | null>(null);
-  const suppressClickRef = useRef(false);
+  const offsetRef = useRef(offset);
+  offsetRef.current = offset;
+  const { suppressedRef: suppressClickRef, suppress: suppressSyntheticClick } =
+    useSyntheticClickGuard();
+  const dragDirectionRef = useRef<'run-left' | 'run-right' | null>(null);
+  const bodyInteractionRef = useRef<DesktopPetInteractionState | null>(null);
   const hoverExitTimerRef = useRef<number | null>(null);
   const loadedWorkingFramesRef = useRef(new Set<string>());
   const petRef = useRef<HTMLButtonElement | null>(null);
-  const interactionActiveRef = useRef(false);
-  const interactionQueueRef = useRef<QueuedPetInteraction[]>([]);
+  const { active: stageMotionActive, stop: stopStageMotion } = useDesktopPetStageMotion({
+    phase: props.phase,
+    visual: state.visual,
+    stable: state.stable,
+    preview: props.preview === true,
+    reducedMotion,
+    onStart: advance,
+  });
+  const {
+    finish: finishInteraction,
+    finishDirectional: finishQueuedDirections,
+    play: playInteraction,
+    playDirectional: playDirectionalInteraction,
+  } = useDesktopPetInteractions({
+    advanceSequence: advance,
+    dispatch,
+    petRef,
+    stopStageMotion,
+  });
+  const finishDirectionalInteraction = useCallback(() => {
+    dragDirectionRef.current = null;
+    setDragging(false);
+    finishQueuedDirections();
+  }, [finishQueuedDirections]);
+  const onMotionComplete = useGuardedMotionCompletion({
+    complete,
+    finishInteraction,
+    sequence,
+    stopStageMotion,
+    visual: state.visual,
+  });
 
-  const playInteraction = useCallback((request: QueuedPetInteraction) => {
-    if (interactionActiveRef.current) {
-      interactionQueueRef.current.push(request);
-      return;
-    }
-    interactionActiveRef.current = true;
-    setInteractionSequence((value) => value + 1);
-    if (request.touch && petRef.current) {
-      applyTouchPoint(petRef.current, request.touch);
-    }
-    dispatch({ type: 'interacted', interaction: request.interaction, hovering: request.hovering });
-  }, []);
-
-  const finishInteraction = useCallback(() => {
-    const next = interactionQueueRef.current.shift();
-    if (next) {
-      setInteractionSequence((value) => value + 1);
-      if (next.touch && petRef.current) {
-        applyTouchPoint(petRef.current, next.touch);
+  const submitInteraction = useCallback(
+    (button: HTMLElement, clientX: number, clientY: number, hovering: boolean) => {
+      const hit = interactionAt(button, clientX, clientY);
+      const interaction =
+        hit.interaction === 'face-poke'
+          ? nextDesktopPetBodyInteraction(bodyInteractionRef.current)
+          : hit.interaction;
+      if (hit.interaction === 'face-poke') {
+        bodyInteractionRef.current = interaction;
       }
-      dispatch({ type: 'interacted', interaction: next.interaction, hovering: next.hovering });
-      return;
-    }
-    interactionActiveRef.current = false;
-    dispatch({ type: 'motion-finished' });
-  }, []);
+      playInteraction({ interaction, hovering, touch: hit.touch });
+    },
+    [playInteraction],
+  );
 
   const cancelHoverExit = () => {
     if (hoverExitTimerRef.current !== null) {
@@ -201,12 +182,12 @@ export function DesktopPet(props: {
   );
 
   useEffect(() => {
-    if (state.stable !== 'sitting' || state.hovering) {
+    if (state.stable !== 'sitting' || state.visual !== 'sitting' || state.hovering) {
       return undefined;
     }
     const timer = window.setTimeout(() => dispatch({ type: 'settled' }), SITTING_REST_DELAY);
     return () => window.clearTimeout(timer);
-  }, [state.hovering, state.stable]);
+  }, [state.hovering, state.stable, state.visual]);
 
   const label = STATE_LABEL[state.stable];
   const feedback =
@@ -218,23 +199,37 @@ export function DesktopPet(props: {
       ? DEFAULT_DESKTOP_PET.assets.sitting
       : DEFAULT_DESKTOP_PET.assets.idle;
   const showV1Sequence =
-    state.visual === 'working' || state.visual === 'belly-bounce' || state.visual === 'dash';
+    state.visual === 'working' ||
+    state.visual === 'belly-bounce' ||
+    state.visual === 'dash' ||
+    state.visual === 'run-left' ||
+    state.visual === 'run-right';
   const motionPlan = installed
-    ? desktopPetMotionPlan(state.visual, pet.columns, props.preview ? undefined : pet.motion)
+    ? desktopPetMotionPlan(
+        state.visual,
+        pet.columns,
+        props.preview ? undefined : pet.motion,
+        stageMotionActive,
+        directionalInteractionActive(dragging, state.visual),
+        props.phase,
+      )
     : null;
   const spriteRow = motionPlan?.spriteRow ?? 0;
   const spriteFrameCount = motionPlan?.frameCount ?? WORKING_FRAMES.length;
   const frameDuration = motionPlan?.frameDuration ?? (showV1Sequence ? V1_FRAME_DURATION : 0);
-  const frameSequenceActive = installed || showV1Sequence;
-  const frameLoop = motionPlan?.loop ?? state.visual === 'working';
+  const frameSequenceActive = desktopPetFrameSequenceActive(
+    installed,
+    showV1Sequence,
+    stageMotionActive,
+    state.visual,
+  );
   const interactionDuration = isDesktopPetInteractionState(state.visual)
-    ? (motionPlan?.duration ??
-      (showV1Sequence ? WORKING_FRAMES.length * V1_FRAME_DURATION : V1_STATIC_INTERACTION_DURATION))
+    ? (motionPlan?.duration ?? WORKING_FRAMES.length * V1_FRAME_DURATION)
     : null;
 
   useEffect(() => {
     setWorkingFrameIndex(0);
-  }, [installed, interactionSequence, pet.id, spriteRow, state.visual]);
+  }, [installed, pet.id, sequence, spriteRow, state.visual]);
 
   useEffect(() => {
     if (
@@ -248,24 +243,21 @@ export function DesktopPet(props: {
     }
     let currentFrame = 0;
     const timer = window.setInterval(() => {
-      if (!frameLoop && currentFrame >= spriteFrameCount - 1) {
+      if (currentFrame >= spriteFrameCount - 1) {
         window.clearInterval(timer);
         finishInteraction();
         return;
       }
-      currentFrame = frameLoop
-        ? (currentFrame + 1) % spriteFrameCount
-        : Math.min(currentFrame + 1, spriteFrameCount - 1);
+      currentFrame = Math.min(currentFrame + 1, spriteFrameCount - 1);
       setWorkingFrameIndex(currentFrame);
     }, frameDuration);
     return () => window.clearInterval(timer);
   }, [
     finishInteraction,
     frameDuration,
-    frameLoop,
     frameSequenceActive,
     installed,
-    interactionSequence,
+    sequence,
     pet.id,
     props.preview,
     reducedMotion,
@@ -279,13 +271,7 @@ export function DesktopPet(props: {
     }
     const timer = window.setTimeout(finishInteraction, interactionDuration);
     return () => window.clearTimeout(timer);
-  }, [
-    finishInteraction,
-    frameSequenceActive,
-    interactionDuration,
-    interactionSequence,
-    reducedMotion,
-  ]);
+  }, [finishInteraction, frameSequenceActive, interactionDuration, sequence, reducedMotion]);
 
   return (
     <Button
@@ -322,14 +308,15 @@ export function DesktopPet(props: {
           pointerId: event.pointerId,
           startX: event.clientX,
           startY: event.clientY,
-          startOffset: offset,
+          startOffset: offsetRef.current,
           base: {
-            left: rect.left - offset.x,
-            right: rect.right - offset.x,
-            top: rect.top - offset.y,
+            left: rect.left - offsetRef.current.x,
+            right: rect.right - offsetRef.current.x,
+            top: rect.top - offsetRef.current.y,
           },
           dragging: false,
         };
+        dragDirectionRef.current = null;
         event.currentTarget.setPointerCapture?.(event.pointerId);
       }}
       onPointerEnter={(event) => {
@@ -352,14 +339,26 @@ export function DesktopPet(props: {
         }
         drag.dragging = true;
         setDragging(true);
+        const direction = deltaX < 0 ? 'run-left' : 'run-right';
+        if (dragDirectionRef.current !== direction) {
+          dragDirectionRef.current = direction;
+          playDirectionalInteraction({
+            interaction: direction,
+            hovering: true,
+            touch: touchPointAt(event.currentTarget, event.clientX, event.clientY),
+          });
+        }
         if (props.onWindowDrag !== undefined) {
-          suppressClickRef.current = true;
+          suppressSyntheticClick();
           dragRef.current = null;
-          void props.onWindowDrag().finally(() => setDragging(false));
+          void props.onWindowDrag().finally(finishDirectionalInteraction);
           event.preventDefault();
           return;
         }
-        setOffset(draggedOffset(drag, event.clientX, event.clientY));
+        const nextOffset = draggedOffset(drag, event.clientX, event.clientY);
+        offsetRef.current = nextOffset;
+        event.currentTarget.style.setProperty('--pet-drag-x', `${nextOffset.x}px`);
+        event.currentTarget.style.setProperty('--pet-drag-y', `${nextOffset.y}px`);
         event.preventDefault();
       }}
       onPointerUp={(event) => {
@@ -367,14 +366,27 @@ export function DesktopPet(props: {
         if (drag === null || drag.pointerId !== event.pointerId) {
           return;
         }
-        suppressClickRef.current = drag.dragging;
+        suppressSyntheticClick();
+        dragDirectionRef.current = null;
         dragRef.current = null;
-        setDragging(false);
+        if (drag.dragging) {
+          setOffset(offsetRef.current);
+          finishDirectionalInteraction();
+        } else {
+          setDragging(false);
+          submitInteraction(event.currentTarget, event.clientX, event.clientY, true);
+        }
         event.currentTarget.releasePointerCapture?.(event.pointerId);
       }}
       onPointerCancel={() => {
+        const wasDragging = dragRef.current?.dragging === true;
         dragRef.current = null;
-        setDragging(false);
+        dragDirectionRef.current = null;
+        if (wasDragging) {
+          finishDirectionalInteraction();
+        } else {
+          setDragging(false);
+        }
       }}
       onPointerLeave={() => {
         if (dragRef.current === null) {
@@ -382,7 +394,7 @@ export function DesktopPet(props: {
           hoverExitTimerRef.current = window.setTimeout(() => {
             hoverExitTimerRef.current = null;
             dispatch({ type: 'hover-ended' });
-          }, HOVER_EXIT_DELAY);
+          }, 600);
         }
       }}
       onClick={(event) => {
@@ -391,11 +403,13 @@ export function DesktopPet(props: {
           event.preventDefault();
           return;
         }
-        const request =
-          event.detail === 0
-            ? { interaction: 'face-poke' as const, touch: null }
-            : interactionAt(event.currentTarget, event.clientX, event.clientY);
-        playInteraction({ ...request, hovering: event.detail !== 0 });
+        if (event.detail === 0) {
+          const interaction = nextDesktopPetBodyInteraction(bodyInteractionRef.current);
+          bodyInteractionRef.current = interaction;
+          playInteraction({ interaction, hovering: false, touch: null });
+          return;
+        }
+        submitInteraction(event.currentTarget, event.clientX, event.clientY, true);
       }}
       onDoubleClick={(event) => {
         playInteraction({
@@ -425,7 +439,7 @@ export function DesktopPet(props: {
       </span>
       <PetThemeAura
         aura={aura}
-        lit={state.stable === 'working' || isDesktopPetInteractionState(state.visual)}
+        lit={stageMotionActive || isDesktopPetInteractionState(state.visual)}
       />
       <span className={styles.touchFx} aria-hidden="true" />
       <span className={styles.reactionFx} aria-hidden="true" />
@@ -437,17 +451,17 @@ export function DesktopPet(props: {
               preview={props.preview === true}
               reducedMotion={reducedMotion}
               visual={state.visual}
-              sequence={interactionSequence}
+              sequence={sequence}
               frameIndex={workingFrameIndex}
               plan={motionPlan}
-              onComplete={finishInteraction}
+              onComplete={onMotionComplete}
             />
           );
         }
         if (showV1Sequence) {
           return (
             <span
-              key={`${state.visual}-${interactionSequence}`}
+              key={`${state.visual}-${sequence}`}
               className={styles.workingSequence}
               aria-hidden="true"
               data-pet-motion={state.visual}
@@ -492,7 +506,7 @@ export function DesktopPet(props: {
         }
         return (
           <img
-            key={`${state.visual}-${interactionSequence}`}
+            key={`${state.visual}-${sequence}`}
             className={styles.image}
             src={image}
             alt=""

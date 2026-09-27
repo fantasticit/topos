@@ -17,6 +17,9 @@ export {
   type StoredDesktopPet,
   type StoredPetMotion,
   type StoredPetMotionAction,
+  type StoredPetVideoAction,
+  type StoredPetVideoMotion,
+  type StoredPetWebglMotion,
 } from './store.js';
 
 export const DESKTOP_PET_PLUGIN_ID = '@topos/plugin-desktop-pet';

@@ -22,7 +22,15 @@ export function PetWebglSprite(props: {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fallbackFrame, setFallbackFrame] = useState(0);
-  const sourceKey = `${sources.primary.url}:${motion}:${String(sequence)}`;
+  const sourceKey = [
+    sources.primary.url,
+    motion,
+    sequence,
+    sources.primary.row,
+    sources.primary.frameCount,
+    sources.primary.frameDuration,
+    loop,
+  ].join(':');
   const timelineRef = useRef({ key: sourceKey, startedAt: performance.now() });
   if (timelineRef.current.key !== sourceKey) {
     timelineRef.current = { key: sourceKey, startedAt: performance.now() };
@@ -126,7 +134,8 @@ export function PetWebglSprite(props: {
         data-pet-source={stableSources.primary.url}
         data-pet-frame-count={stableSources.primary.frameCount}
         data-pet-frame-duration={stableSources.primary.frameDuration}
-        data-pet-frame-interpolation={stableSources.primary.interpolate === true ? 'true' : 'false'}
+        data-pet-loop={loop ? 'true' : 'false'}
+        data-pet-frame-interpolation="false"
         data-pet-error={error ?? undefined}
       />
     </span>

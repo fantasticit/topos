@@ -3,21 +3,39 @@ import { describe, expect, it } from 'vitest';
 import {
   desktopPetInteractionAt,
   initialDesktopPetState,
+  nextDesktopPetBodyInteraction,
   reduceDesktopPetState,
   stableDesktopPetState,
 } from '@/features/conversation/model/desktop-pet-state.js';
 
 describe('桌面宠物状态', () => {
+  it('把左右拖动与本体点击映射为互不相同的动作', () => {
+    expect(
+      reduceDesktopPetState(initialDesktopPetState('idle'), {
+        type: 'interacted',
+        interaction: 'run-left',
+        hovering: true,
+      }).visual,
+    ).toBe('run-left');
+    expect(
+      reduceDesktopPetState(initialDesktopPetState('idle'), {
+        type: 'interacted',
+        interaction: 'run-right',
+        hovering: true,
+      }).visual,
+    ).toBe('run-right');
+    expect(nextDesktopPetBodyInteraction(null)).toBe('hand-five');
+    expect(nextDesktopPetBodyInteraction('hand-five')).toBe('belly-bounce');
+    expect(nextDesktopPetBodyInteraction('belly-bounce')).toBe('hand-five');
+  });
+
   it.each([
-    [0.16, 0.16, 'ear-rub'],
-    [0.84, 0.16, 'ear-rub'],
-    [0.42, 0.3, 'head-pat'],
+    [0.16, 0.16, 'run-left'],
+    [0.32, 0.88, 'run-left'],
     [0.5, 0.56, 'face-poke'],
-    [0.14, 0.58, 'hand-five'],
-    [0.86, 0.58, 'tail-chase'],
-    [0.5, 0.66, 'belly-bounce'],
-    [0.5, 0.88, 'foot-tickle'],
-  ] as const)('把命中点 (%s, %s) 映射为 %s', (x, y, expected) => {
+    [0.68, 0.3, 'run-right'],
+    [0.86, 0.88, 'run-right'],
+  ] as const)('把左右点击和中心点击 (%s, %s) 映射为 %s', (x, y, expected) => {
     expect(desktopPetInteractionAt(x, y)).toBe(expected);
   });
 
