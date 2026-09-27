@@ -7,6 +7,7 @@ import { MarkdownImage } from './MarkdownImage.js';
 import { createLazyCodePlugin } from './lazy-code-plugin.js';
 import { createLazyMermaidPlugin } from './lazy-mermaid-plugin.js';
 import { isFigureParagraph } from './markdown-figure.js';
+import { liveSegmentsOf } from './markdown-live-segments.js';
 import {
   remarkAgentLineBreaks,
   remarkDropEmptyCode,
@@ -107,17 +108,59 @@ const COMPONENTS = {
 };
 const PLAIN_EMAIL_COMPONENTS = { ...COMPONENTS, a: PlainEmailLink };
 
-export function MarkdownBody(props: {
+interface MarkdownBodyProps {
   text: string;
   live: boolean;
   animating?: boolean;
   plainEmailLinks?: boolean;
-}): ReactNode {
+}
+
+/**
+ * **流式中的长正文分段交给 Streamdown**，定稿之后仍是一整份。
+ *
+ * 每来一个增量，整段都要重新切块、重新协调：40k 字符时一个增量 66ms，思考流陷入循环
+ * 时页面就此卡死。分段之后前面各段文本不变，被 Streamdown 的 memo 整段跳过，每个增量
+ * 只重新解析尾段（`markdown-live-segments.ts`，用例 `markdown-live-cost.test.tsx`）。
+ *
+ * 段与段之间的边距由两个修饰类接上（`markdown.css`）：各段根节点的首尾子元素原本被
+ * 清零边距，分段处不清，排出来与整段一样。
+ */
+export function MarkdownBody(props: MarkdownBodyProps): ReactNode {
+  const segments = props.live ? liveSegmentsOf(props.text) : [props.text];
+  if (segments.length === 1) {
+    return <MarkdownFlow {...props} className="markdown-flow" />;
+  }
+  const last = segments.length - 1;
+  return (
+    <div>
+      {segments.map((segment, index) => (
+        <MarkdownFlow
+          // 边界稳定（`liveSegmentsOf`），第几段就是这一段的身份。
+          key={index}
+          {...props}
+          text={segment}
+          animating={index === last && props.animating === true}
+          className={segmentClassOf(index, last)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function segmentClassOf(index: number, last: number): string {
+  return [
+    'markdown-flow',
+    ...(index > 0 ? ['markdown-flow-after'] : []),
+    ...(index < last ? ['markdown-flow-before'] : []),
+  ].join(' ');
+}
+
+function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNode {
   const dark = useColorScheme() === 'dark';
   const staticPlugins = dark ? STATIC_PLUGINS_DARK : STATIC_PLUGINS_LIGHT;
   return (
     <Streamdown
-      className="markdown-flow"
+      className={props.className}
       mode={props.live ? 'streaming' : 'static'}
       parseIncompleteMarkdown={props.live}
       isAnimating={props.animating === true}

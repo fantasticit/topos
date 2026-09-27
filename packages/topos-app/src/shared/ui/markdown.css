@@ -34,14 +34,19 @@
   color: hsl(var(--foreground));
 }
 
-/* Streamdown 的正文位于包装层内，段首段尾不能再额外占据行间距。 */
+/*
+ * Streamdown 的正文位于包装层内，段首段尾不能再额外占据行间距。
+ *
+ * 流式中的长正文会分成几段各自交给 Streamdown（`MarkdownBody` 上写着为什么），
+ * 分段处不是正文的首尾，边距照常保留——两个修饰类就是为此存在的。
+ */
 [data-md] > *:first-child,
-.markdown-flow > :first-child {
+.markdown-flow:not(.markdown-flow-after) > :first-child {
   margin-top: 0;
 }
 
 [data-md] > *:last-child,
-.markdown-flow > :last-child {
+.markdown-flow:not(.markdown-flow-before) > :last-child {
   margin-bottom: 0;
 }
 
