@@ -9,7 +9,7 @@ import type { DesktopPetMotionProfile } from '@/shared/lib/desktop-pet-motion.js
 /** v2 图集固定为 8 列，各标准动作行只播放自己的有效帧。 */
 const V2_SPRITE_FRAME_COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8] as const;
 
-/** 所有桌宠动作统一以素材声明速度的四分之一播放。 */
+/** 兼容旧视频资产：媒体仍以四分之一速度播放。 */
 export const DESKTOP_PET_PLAYBACK_SLOWDOWN = 4;
 
 /** 原始图集每秒展示三个独立姿势，与 12 fps 视频的 0.25 倍速一致。 */
@@ -159,9 +159,7 @@ export function desktopPetMotionPlan(
         );
   const frameCount = sequence.length;
   const frameDuration =
-    action === undefined
-      ? DESKTOP_PET_KEY_POSE_FRAME_DURATION
-      : (1_000 / action.fps) * DESKTOP_PET_PLAYBACK_SLOWDOWN;
+    action === undefined ? DESKTOP_PET_KEY_POSE_FRAME_DURATION : 1_000 / action.fps;
   return {
     spriteRow,
     frameCount,

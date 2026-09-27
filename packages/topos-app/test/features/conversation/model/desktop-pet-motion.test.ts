@@ -132,8 +132,8 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('working', 8, motion, true, false, 'running')).toEqual({
       spriteRow: 1,
       frameCount: 22,
-      frameDuration: 500,
-      duration: 11_000,
+      frameDuration: 125,
+      duration: 2_750,
       loop: false,
       sequence: Array.from({ length: 22 }, (_value, index) => index),
     });
@@ -157,8 +157,8 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('hand-five', 8, motion)).toEqual({
       spriteRow: 3,
       frameCount: 10,
-      frameDuration: 500,
-      duration: 5_000,
+      frameDuration: 125,
+      duration: 1_250,
       loop: false,
       sequence: Array.from({ length: 10 }, (_value, index) => index),
     });
@@ -168,7 +168,7 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('run-right', 8, motion, false, true)).toEqual({
       spriteRow: 1,
       frameCount: 24,
-      frameDuration: 500,
+      frameDuration: 125,
       duration: null,
       loop: true,
       sequence: Array.from({ length: 24 }, (_value, index) => index),
@@ -176,8 +176,8 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('run-right', 8, motion)).toEqual({
       spriteRow: 1,
       frameCount: 22,
-      frameDuration: 500,
-      duration: 11_000,
+      frameDuration: 125,
+      duration: 2_750,
       loop: false,
       sequence: Array.from({ length: 22 }, (_value, index) => index),
     });
@@ -187,8 +187,8 @@ describe('桌宠原生帧动作计划', () => {
     expect(desktopPetMotionPlan('idle', 8, motion, true)).toEqual({
       spriteRow: 0,
       frameCount: 16,
-      frameDuration: 500,
-      duration: 8_000,
+      frameDuration: 125,
+      duration: 2_000,
       loop: false,
       sequence: Array.from({ length: 16 }, (_value, index) => index),
     });

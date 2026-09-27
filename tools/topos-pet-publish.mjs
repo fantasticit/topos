@@ -123,8 +123,8 @@ function validateTextureLayout(action, row, pixelRatio) {
 }
 
 function validatePlayback(action, row) {
-  if (typeof action.fps !== 'number' || action.fps < 8 || action.fps > 30) {
-    fail(`第 ${row} 行必须使用数值型 8–30 FPS。`);
+  if (typeof action.fps !== 'number' || action.fps < 3 || action.fps > 30) {
+    fail(`第 ${row} 行必须使用数值型 3–30 FPS。`);
   }
   if (typeof action.interpolate !== 'boolean' || !Array.isArray(action.blockedBlendFrames)) {
     fail(`第 ${row} 行混合配置无效。`);

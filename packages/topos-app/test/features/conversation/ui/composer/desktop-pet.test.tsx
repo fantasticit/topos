@@ -1001,7 +1001,7 @@ describe('桌宠补帧', () => {
 
     expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.motion.actions[1]?.strip);
     expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('22');
-    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('500');
+    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('125');
     expect(spriteOf(view).style.backgroundImage).toContain(pet.spritesheet);
     expect(spriteOf(view).getAttribute('data-pet-frame-count')).toBe('8');
   });
@@ -1025,7 +1025,7 @@ describe('桌宠补帧', () => {
     expect(button.getAttribute('data-desktop-pet')).toBe('hand-five');
     expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.motion.actions[3]?.strip);
     expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('10');
-    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('500');
+    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('125');
   });
 
   it('设置页预览不创建 WebGL 上下文，减少动态效果不选择动作条带', () => {

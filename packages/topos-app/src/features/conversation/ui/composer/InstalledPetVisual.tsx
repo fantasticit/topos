@@ -27,8 +27,12 @@ export function InstalledPetVisual(props: {
 }) {
   const { pet, plan } = props;
   if (!props.preview) {
+    const action = props.reducedMotion ? undefined : pet.motion?.actions[plan.spriteRow];
     const supportsVideoAlpha = transparentWebmPlaybackSupported(navigator.userAgent);
-    const videoAction = supportsVideoAlpha ? pet.videoMotion?.actions[plan.spriteRow] : undefined;
+    const videoAction =
+      supportsVideoAlpha && action === undefined
+        ? pet.videoMotion?.actions[plan.spriteRow]
+        : undefined;
     if (videoAction !== undefined) {
       return (
         <PetVideoSprite
@@ -41,7 +45,6 @@ export function InstalledPetVisual(props: {
         />
       );
     }
-    const action = props.reducedMotion ? undefined : pet.motion?.actions[plan.spriteRow];
     const sources = petWebglSource({
       spritesheet: action === undefined ? (pet.hdSpritesheet ?? pet.spritesheet) : pet.spritesheet,
       fallbackSpritesheet:

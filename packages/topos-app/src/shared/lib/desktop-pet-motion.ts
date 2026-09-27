@@ -100,7 +100,7 @@ function actionOf(value: unknown, row: number): DesktopPetMotionAction | undefin
     !validFrameCounts(action) ||
     !validTextureColumns(action.textureColumns, action.textureFrameCount) ||
     typeof action.fps !== 'number' ||
-    action.fps < 8 ||
+    action.fps < 3 ||
     action.fps > 30 ||
     typeof action.interpolate !== 'boolean' ||
     !validBlockedBlendFrames(blocked, action.textureFrameCount)

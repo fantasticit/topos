@@ -91,6 +91,11 @@ const PET_VIDEO_ASSETS = import.meta.glob('../../../assets/pets/video/*/*.{webm,
   import: 'default',
   query: '?url',
 }) as Readonly<Record<string, string>>;
+const PET_MOTION_ASSETS = import.meta.glob('../../../assets/pets/motion/*/*.webp', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+}) as Readonly<Record<string, string>>;
 const PET_VIDEO_ACTION_IDS = [
   'idle',
   'run-right',
@@ -102,6 +107,42 @@ const PET_VIDEO_ACTION_IDS = [
   'working',
   'review',
 ] as const;
+const PET_MOTION_FRAME_COUNTS = [6, 12, 12, 4, 5, 8, 6, 6, 6] as const;
+
+function petMotionAsset(id: string, row: number): string {
+  const suffix = `/motion/${id}/row-${String(row)}.webp`;
+  const asset = Object.entries(PET_MOTION_ASSETS).find(([key]) => key.endsWith(suffix))?.[1];
+  if (asset === undefined) {
+    throw new Error(`内置桌宠缺少独立动作纹理：${id}/row-${String(row)}.webp`);
+  }
+  return asset;
+}
+
+function builtInMotion(id: string): DesktopPetMotionProfile {
+  return {
+    schemaVersion: 1,
+    renderer: 'topos-webgl-v1',
+    cellWidth: 192,
+    cellHeight: 208,
+    pixelRatio: 2,
+    actions: PET_VIDEO_ACTION_IDS.map((actionId, row) => {
+      const frameCount = PET_MOTION_FRAME_COUNTS[row] ?? 1;
+      return {
+        id: actionId,
+        row,
+        strip: petMotionAsset(id, row),
+        keyFrameCount: Math.min(frameCount, 8),
+        textureFrameCount: frameCount,
+        textureColumns: 4,
+        loopFrameCount: frameCount,
+        onceFrameCount: frameCount,
+        fps: row === 1 || row === 2 ? 6 : 3,
+        interpolate: false,
+        blockedBlendFrames: [],
+      };
+    }),
+  };
+}
 
 function petVideoAsset(id: string, file: string): string {
   const suffix = `/video/${id}/${file}`;
@@ -197,6 +238,7 @@ function builtInPet(
     spritesheet,
     ...(extras.hdSpritesheet === undefined ? {} : { hdSpritesheet: extras.hdSpritesheet }),
     ...(extras.aura === undefined ? {} : { aura: extras.aura }),
+    motion: builtInMotion(id),
     videoMotion: builtInVideoMotion(id),
     origin: 'builtin',
     spriteVersionNumber: 2,

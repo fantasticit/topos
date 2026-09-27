@@ -117,13 +117,43 @@ describe('内置 v2 桌宠图集', () => {
     ]);
   });
 
-  it('全部二十只隔离有形变缺陷的光流条带，正式播放只走透明视频', () => {
+  it('全部二十只登记九类独立动作，方向步态至少十二姿势', () => {
     for (const pet of BUILT_IN_ANIMATED_PETS) {
-      expect(pet.motion).toBeUndefined();
+      expect(pet.motion?.renderer).toBe('topos-webgl-v1');
+      expect(pet.motion?.actions).toHaveLength(9);
+      for (const action of pet.motion?.actions ?? []) {
+        expect(action.strip).toMatch(
+          new RegExp(`/pets/motion/${pet.id}/row-${String(action.row)}\\.webp(\\?|$)`, 'u'),
+        );
+        expect(action.textureFrameCount).toBeGreaterThanOrEqual(
+          action.row === 1 || action.row === 2 ? 12 : 4,
+        );
+        expect(action.onceFrameCount).toBe(action.textureFrameCount);
+        expect(action.fps).toBe(action.row === 1 || action.row === 2 ? 6 : 3);
+        expect(action.interpolate).toBe(false);
+        expect(action.blockedBlendFrames).toEqual([]);
+      }
       expect(pet.videoMotion?.renderer).toBe('topos-video-v1');
       expect(pet.videoMotion?.actions).toHaveLength(9);
     }
   });
+
+  it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet] as const))(
+    '%s 的高密度动作纹理都能解码且尺寸匹配二维帧布局',
+    (id, pet) => {
+      for (const action of pet.motion?.actions ?? []) {
+        const columns = action.textureColumns ?? action.textureFrameCount;
+        const rows = Math.ceil(action.textureFrameCount / columns);
+        const size = webpSize(
+          readFileSync(path.join(PETS_DIR, 'motion', id, `row-${String(action.row)}.webp`)),
+        );
+        expect(size).toEqual({
+          width: columns * 192 * pet.motion!.pixelRatio,
+          height: rows * 208 * pet.motion!.pixelRatio,
+        });
+      }
+    },
+  );
 
   it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet] as const))(
     '%s 的九个动作都有独立 WebM 与 2× Retina 海报',
