@@ -11,6 +11,11 @@ import type { UiSession } from '@/features/conversation/model/session.js';
 export interface StandalonePetSyncPort {
   readonly channelName: string;
   readonly writeSnapshot: (snapshot: StandalonePetSyncSnapshot) => void;
+  /**
+   * 主窗口直接驱动原生窗口显隐。不能让初始为隐藏的独立 WebView 负责显示自己：
+   * macOS 可能暂停隐藏 WebView 的脚本，届时广播与恢复逻辑都没有机会运行。
+   */
+  readonly setVisible?: ((visible: boolean) => void | Promise<unknown>) | undefined;
 }
 
 export interface StandalonePetSyncSnapshot {
@@ -92,4 +97,8 @@ export function useStandalonePetSync(
     channel.current?.postMessage(includePet ? snapshot : { ...snapshot, pet: undefined });
     lastBroadcastPet.current = pet;
   }, [pet, petScale, phase, port, selectedPetId, visible]);
+
+  useEffect(() => {
+    void port?.setVisible?.(visible);
+  }, [port, visible]);
 }

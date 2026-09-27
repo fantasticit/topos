@@ -7,6 +7,16 @@ import type { DesktopPetVisualState } from '@/features/conversation/model/deskto
 import { type AnimatedDesktopPet } from '@/features/preferences/model/index.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
 
+const VIDEO_FALLBACK_FRAME_DURATION = 1_000 / 6;
+
+/**
+ * Chromium/WebView2 能合成 VP9 WebM alpha；macOS WKWebView 会把透明像素画成黑色。
+ * AppleWebKit 加 Chromium 标识的是 Chromium 壳，只有纯 WebKit/Safari 走图集降级。
+ */
+export function transparentWebmPlaybackSupported(userAgent: string): boolean {
+  return !/AppleWebKit/u.test(userAgent) || /Chrom(?:e|ium)|Edg/u.test(userAgent);
+}
+
 export function InstalledPetVisual(props: {
   readonly pet: AnimatedDesktopPet;
   readonly preview: boolean;
@@ -19,7 +29,8 @@ export function InstalledPetVisual(props: {
 }) {
   const { pet, plan } = props;
   if (!props.preview) {
-    const videoAction = pet.videoMotion?.actions[plan.spriteRow];
+    const supportsVideoAlpha = transparentWebmPlaybackSupported(navigator.userAgent);
+    const videoAction = supportsVideoAlpha ? pet.videoMotion?.actions[plan.spriteRow] : undefined;
     if (videoAction !== undefined) {
       return (
         <PetVideoSprite
@@ -33,6 +44,7 @@ export function InstalledPetVisual(props: {
       );
     }
     const action = props.reducedMotion ? undefined : pet.motion?.actions[plan.spriteRow];
+    const videoFallback = pet.videoMotion !== undefined && !supportsVideoAlpha;
     const sources = petWebglSource({
       spritesheet: action === undefined ? (pet.hdSpritesheet ?? pet.spritesheet) : pet.spritesheet,
       fallbackSpritesheet:
@@ -41,7 +53,10 @@ export function InstalledPetVisual(props: {
       rows: pet.rows,
       row: plan.spriteRow,
       frameCount: plan.frameCount,
-      frameDuration: plan.frameDuration,
+      frameDuration:
+        videoFallback && plan.frameDuration > 0
+          ? VIDEO_FALLBACK_FRAME_DURATION
+          : plan.frameDuration,
       loop: plan.loop,
       action,
     });

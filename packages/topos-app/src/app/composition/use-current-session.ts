@@ -4,6 +4,7 @@ import type { UiSession } from '@/features/conversation/model/index.js';
 import { useCallback, useEffect } from 'react';
 import {
   connectStandalonePetVisibility,
+  setStandalonePetVisible,
   STANDALONE_PET_CHANNEL,
   writeStandalonePetSnapshot,
   type StandalonePetSnapshot,
@@ -13,6 +14,7 @@ const standalonePetPort = {
   channelName: STANDALONE_PET_CHANNEL,
   writeSnapshot: (snapshot: StandalonePetSnapshot) =>
     writeStandalonePetSnapshot(window.localStorage, snapshot),
+  setVisible: (visible: boolean) => setStandalonePetVisible(window, visible),
 };
 
 export function useCurrentSession(

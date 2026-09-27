@@ -92,6 +92,9 @@ describe('输入框上的小搭桌宠', () => {
   });
 
   it('具备透明视频动作时只创建双视频槽，不再创建 WebGL 逐帧播放器', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 AppleWebKit/537.36 Chrome/140.0 Safari/537.36',
+    );
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
@@ -108,6 +111,19 @@ describe('输入框上的小搭桌宠', () => {
 
     fireEvent.loadedData(videos[0] as HTMLVideoElement);
     expect(videos[0]?.getAttribute('data-pet-video-front')).toBe('true');
+  });
+
+  it('WKWebView 不支持 WebM alpha 时改用透明图集，不渲染黑色视频画布', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh) AppleWebKit/620.1 Safari/620.1',
+    );
+
+    const view = render(<DesktopPet phase="running" pet={VIDEO_PET} />);
+    const pet = view.getByRole('button');
+
+    expect(pet.querySelector('[data-pet-renderer="video-deck"]')).toBeNull();
+    expect(pet.querySelector('[data-pet-renderer="webgl"]')).not.toBeNull();
+    expect(pet.querySelector('[data-pet-renderer="dom-fallback"]')).not.toBeNull();
   });
 
   it('hover、active 与键盘焦点都保持透明背景', () => {
