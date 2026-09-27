@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createModelClient } from '@/model/client';
-import { REPETITION_MIN_SPAN } from '@/model/degenerate';
+import { REPETITION_ANSWER_MIN_SPAN } from '@/model/degenerate';
 import { isModelError, type ModelStreamChunk, type ModelTransport } from '@/model/types';
 import type { AgentEvent } from '@/protocol/events';
 import type { SessionEvent } from '@/session/types';
@@ -127,7 +127,7 @@ describe('model/client 退化循环', () => {
     expect(ids).toEqual(new Set(['m2']));
   });
 
-  it('通知是告警级、带专用码，且点明被中止的内容不进对话记录', async () => {
+  it('只发一条通知：告警级、带专用码，不与通用的重试通知重复', async () => {
     const collector = collectEvents();
     const { transport } = scripted(['loop', 'ok']);
 
@@ -160,7 +160,7 @@ describe('model/client 退化循环', () => {
   });
 
   it('循环出在正文通道同样被认出', async () => {
-    const loop = OBSERVED.repeat(Math.ceil((REPETITION_MIN_SPAN * 2) / OBSERVED.length));
+    const loop = OBSERVED.repeat(Math.ceil((REPETITION_ANSWER_MIN_SPAN * 2) / OBSERVED.length));
     const transport = createFakeTransport({
       attempts: [
         {

@@ -217,8 +217,7 @@ function degenerateOutput(channel: MessageChannel, loop: RepetitionLoop): ModelE
     'MODEL_DEGENERATE_OUTPUT',
     `模型的${where}陷入重复：同一段 ${String(loop.period)} 个字符的内容连续出现了 ` +
       `${String(loop.repeats)} 次，本次生成已中止。这是模型在当前对话上的输出退化，` +
-      '与所做的操作无关。可以重新发送这条消息；若反复出现，请在「设置 → 模型」中为该模型' +
-      '填写「最大输出长度」，或换用其他模型。',
+      '与所做的操作无关。可以重新发送这条消息；若反复出现，请在「设置 → 模型」中换用其他模型。',
     { category: 'degenerate-output', retryable: true },
   );
 }

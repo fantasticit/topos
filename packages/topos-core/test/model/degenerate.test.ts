@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  REPETITION_ANSWER_MIN_SPAN,
   REPETITION_CHECK_STRIDE,
   REPETITION_MIN_REPEATS,
   REPETITION_MIN_SPAN,
@@ -54,6 +55,29 @@ describe('model/degenerate 周期重复的判定', () => {
 });
 
 describe('model/degenerate 流上的守卫', () => {
+  it('回复正文里用户要的重复不判：罚抄一百遍、全零矩阵、长表格、分隔线', () => {
+    const wanted = [
+      'I will not talk in class.\n'.repeat(100),
+      `${'0 '.repeat(40).trim()}\n`.repeat(30),
+      `| 序号 | 值 |\n| --- | --- |\n${'| 0 | 0 |\n'.repeat(250)}`,
+      '-'.repeat(2_100),
+      `\`\`\`js\nconst table = [${'0, '.repeat(1_000)}];\n\`\`\`\n`,
+    ];
+    for (const text of wanted) {
+      expect(createRepetitionGuard().check('answer', text)).toBeUndefined();
+    }
+  });
+
+  it('同样的重复出在思考过程里就判：思考不会应用户要求去罚抄', () => {
+    const text = 'I will not talk in class.\n'.repeat(100);
+    expect(createRepetitionGuard().check('reasoning', text)?.period).toBe(26);
+  });
+
+  it('回复正文真的打转、打得够久时照样判', () => {
+    const text = OBSERVED.repeat(Math.ceil(REPETITION_ANSWER_MIN_SPAN / OBSERVED.length) + 1);
+    expect(createRepetitionGuard().check('answer', text)?.period).toBe(OBSERVED.length);
+  });
+
   it('两个通道各算各的：正文的重复不会借思考的长度凑数', () => {
     const guard = createRepetitionGuard();
     const half = OBSERVED.repeat(Math.ceil(REPETITION_MIN_SPAN / OBSERVED.length / 2));

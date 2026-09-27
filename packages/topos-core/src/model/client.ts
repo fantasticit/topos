@@ -522,7 +522,7 @@ function retryNotice(client: ModelClientOptions, info: RetryAttemptInfo): void {
       code: info.code,
       message:
         '模型输出陷入重复，本次生成已中止，正在自动重新生成一次。' +
-        '被中止的内容不会写入对话记录，也不会发给模型。',
+        '上方被中止的那一段只在此处显示，不会写入对话记录，也不会发给模型。',
     });
     return;
   }
