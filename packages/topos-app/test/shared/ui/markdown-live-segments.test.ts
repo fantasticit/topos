@@ -40,6 +40,18 @@ describe('shared/ui/markdown-live-segments 流式正文的分段', () => {
     }
   });
 
+  it('边界稳定：下一行写到一半时不抢先下结论（列表项的编号正在到达）', () => {
+    const item = (i: number): string =>
+      `${'说明文字。'.repeat(45)}\n\n${String(i)}. **第 ${String(i)} 条**\n\n`;
+    const text = Array.from({ length: 30 }, (_, i) => item(i + 1)).join('');
+    let previous = liveSegmentsOf('');
+    for (let end = 0; end <= text.length; end += 1) {
+      const current = liveSegmentsOf(text.slice(0, end));
+      expect(current.slice(0, previous.length - 1)).toEqual(previous.slice(0, -1));
+      previous = current;
+    }
+  });
+
   it('不在围栏代码块里切：代码里的空行不是段落边界', () => {
     const code = `\`\`\`ts\n${Array.from({ length: 400 }, (_, i) => `const v${String(i)} = ${String(i)};\n`).join('\n')}\`\`\`\n\n`;
     const text = `${paragraphs(10)}${code}收尾一段。`;
@@ -56,6 +68,20 @@ describe('shared/ui/markdown-live-segments 流式正文的分段', () => {
       const text = `${'铺'.repeat(pad)}\n\n${item.repeat(40)}`;
       for (const segment of liveSegmentsOf(text).slice(1)) {
         expect(segment.startsWith(' ')).toBe(false);
+      }
+    }
+  });
+
+  it('不切在列表项与定义前面：松散列表、脚注与引用式链接切开会渲染成两样', () => {
+    const loose = (i: number): string =>
+      `${String(i)}. **第 ${String(i)} 条**\n\n   ${'说明文字。'.repeat(30)}\n\n`;
+    const bullets = `- ${'要点。'.repeat(60)}\n\n`;
+    const defs = `[^${'n'}]: ${'脚注正文。'.repeat(40)}\n\n[r]: http://127.0.0.1:8080/${'x'.repeat(200)}\n\n`;
+    for (let pad = 0; pad < 240; pad += 17) {
+      const text = `${'铺'.repeat(pad)}\n\n${Array.from({ length: 40 }, (_, i) => loose(i + 1)).join('')}${bullets.repeat(20)}${defs.repeat(20)}收尾。`;
+      for (const segment of liveSegmentsOf(text).slice(1)) {
+        expect(segment).not.toMatch(/^(?:[*+-]|\d{1,9}[.)])(?:\s|$)/);
+        expect(segment).not.toMatch(/^\[[^\]]+\]:/);
       }
     }
   });
