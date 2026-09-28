@@ -104,7 +104,8 @@ describe.each(ENGINES)('桌宠编排（真实浏览器 · %s）', (name, engine)
   });
 
   it('点击回应、拖拽跟手，快甩后落回地面', { timeout: 40_000 }, async () => {
-    const page = await open('random=0.1');
+    // 蔷薇女仆的跳跃素材真的离地，拎起时停在腾空帧。
+    const page = await open('pet=rose-maid&random=0.1');
     const center = await petCenter(page);
     await page.mouse.click(center.x, center.y);
     expect(await clipOf(page)).toBe('wave');
@@ -159,6 +160,34 @@ describe.each(ENGINES)('桌宠编排（真实浏览器 · %s）', (name, engine)
     expect(await clipOf(page)).toBe('run-right');
     await expect.poll(() => clipOf(page), { timeout: 8_000 }).toBe('idle');
     expect(await offsetOf(page)).toEqual({ x: 0, y: 0 });
+    await page.close();
+  });
+
+  it('跳跃素材不离地的宠物点腿脚时真的腾空，不播被放大的跳跃帧', async () => {
+    const page = await open('pet=mai-senpai&random=0.1');
+    const box = await page.locator('[data-desktop-pet]').boundingBox();
+    const lifts: number[] = [];
+    await page.evaluate(() => {
+      const visual = document.querySelector('[data-pet-renderer="webgl"]')?.parentElement;
+      const seen: number[] = [];
+      Object.defineProperty(window, '__petLift', { value: seen });
+      const sample = () => {
+        seen.push(Number.parseFloat(visual?.style.translate.split(' ')[1] ?? '0') || 0);
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    await page.mouse.click(
+      (box?.x ?? 0) + (box?.width ?? 0) * 0.5,
+      (box?.y ?? 0) + (box?.height ?? 0) * 0.9,
+    );
+    await page.waitForTimeout(800);
+    lifts.push(
+      ...(await page.evaluate(() => (window as typeof window & { __petLift: number[] }).__petLift)),
+    );
+    expect(Math.min(...lifts)).toBeLessThan(-10);
+    expect(lifts[lifts.length - 1]).toBe(0);
+    expect(await clipOf(page)).not.toBe('jump');
     await page.close();
   });
 

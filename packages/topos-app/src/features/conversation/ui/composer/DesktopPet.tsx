@@ -2,6 +2,7 @@ import { Button } from 'antd';
 import { useMemo, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 
 import { DEFAULT_DESKTOP_PET, type DesktopPetChoice } from '@/features/preferences/model/index.js';
+import { BUILTIN_KEYFRAME_FIXES } from '@topos/plugin-desktop-pet/browser';
 import type { UiSession } from '@/features/conversation/model/session.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
 import { TASK_PARTICLES } from '@/features/conversation/ui/composer/desktop-pet-particles.js';
@@ -95,6 +96,8 @@ function LivePet(props: DesktopPetProps & { readonly pet: DesktopPetChoice }) {
     petId: pet.id,
     motion: pet.motion,
     atlas,
+    // 修正表只按内置素材量出来；用户安装的同名宠物素材不同，不能套用。
+    fixes: pet.origin === 'builtin' ? BUILTIN_KEYFRAME_FIXES[pet.id] : undefined,
     phase: props.phase,
     reducedMotion,
     windowPort: props.windowPort,

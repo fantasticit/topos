@@ -11,13 +11,16 @@ export const DESKTOP_UX_TEST_TARGETS = [
       'test/features/conversation/ui/composer/desktop-pet.test.tsx',
     ],
   ]),
-  [
+  ...[
     'packages/topos-app/src/features/conversation/ui/composer/pet-director.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-director-ports.ts',
+  ].map((file) => [
+    file,
     [
       'test/features/conversation/ui/composer/pet-director.test.ts',
       'test/features/conversation/ui/composer/desktop-pet.test.tsx',
     ],
-  ],
+  ]),
   [
     'packages/topos-app/src/features/conversation/ui/composer/pet-stage.ts',
     [

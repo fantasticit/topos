@@ -37,13 +37,28 @@ export const PET_CLIPS: Readonly<Record<PetClipId, PetClipSpec>> = {
   review: { id: 'review', row: 8, fps: 6, pingPong: true },
 };
 
+/** 一只宠物的关键帧修正（内置宠物由审计脚本生成，用户宠物没有）。 */
+export interface PetKeyframeFixes {
+  /** 跳跃素材不离地、人物被放大：运行时改用程序化跳跃，拖拽拎起停在待机姿势。 */
+  readonly fakeJump: boolean;
+  /** 各动作要剔除的关键帧序号（镜头推近、人物突然变大的帧）。 */
+  readonly drop: Readonly<Partial<Record<PetClipId, readonly number[]>>>;
+}
+
 /**
  * 片段播放顺序（关键帧序号）。正放再倒放时：一次片段回到首帧结束；循环片段不重复首尾帧，
- * 否则循环衔接处会在同一帧上停两拍。
+ * 否则循环衔接处会在同一帧上停两拍。`drop` 里的坏帧先剔除，至少保留一帧。
  */
-export function petKeyframeSequence(count: number, pingPong: boolean, loop: boolean): number[] {
-  const forward = Array.from({ length: Math.max(1, count) }, (_value, index) => index);
-  if (!pingPong || count < 2) {
+export function petKeyframeSequence(
+  count: number,
+  pingPong: boolean,
+  loop: boolean,
+  drop: readonly number[] = [],
+): number[] {
+  const all = Array.from({ length: Math.max(1, count) }, (_value, index) => index);
+  const kept = all.filter((index) => !drop.includes(index));
+  const forward = kept.length > 0 ? kept : [0];
+  if (!pingPong || forward.length < 2) {
     return forward;
   }
   const backward = forward.slice(0, -1).reverse();

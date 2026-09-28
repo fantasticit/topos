@@ -57,6 +57,8 @@ function setup(
     x?: number;
     y?: number;
     atlas?: boolean;
+    fakeJump?: boolean;
+    drop?: Partial<Record<PetClipId, number[]>>;
   } = {},
 ) {
   const clock = new FakePetClock();
@@ -64,6 +66,7 @@ function setup(
   const stage = new FakePetStage({ x: options.x ?? 500, y: options.y ?? 0 }, BOUNDS);
   const onSquash = vi.fn();
   const onInputBusy = vi.fn();
+  const onHop = vi.fn();
   const director = new PetDirector({
     motion: DEFAULT_DESKTOP_PET.motion,
     player,
@@ -74,8 +77,13 @@ function setup(
     atlas: options.atlas === false ? undefined : { url: 'atlas', columns: 8, rows: 11 },
     onSquash,
     onInputBusy,
+    onHop,
+    fixes:
+      options.fakeJump === undefined && options.drop === undefined
+        ? undefined
+        : { fakeJump: options.fakeJump ?? false, drop: options.drop ?? {} },
   });
-  return { clock, player, stage, onSquash, onInputBusy, director };
+  return { clock, player, stage, onSquash, onInputBusy, onHop, director };
 }
 
 describe('自主动作链', () => {
@@ -322,6 +330,37 @@ describe('点击与拖拽', () => {
     director.pointerDown({ x: 0, y: 0 });
     director.pointerMove({ x: 30, y: 0 });
     expect(player.requests.length).toBe(plays);
+  });
+});
+
+describe('坏帧修正', () => {
+  it('剔除镜头推近的坏帧，剩下的帧照常正放再倒放', () => {
+    const { player, director } = setup({ random: [0.1], drop: { failed: [2, 3, 4, 5] } });
+    director.start('error');
+    expect(player.last?.clip).toBe('failed');
+    expect(player.last?.source.sequence).toEqual([0, 1, 6, 7, 6, 1, 0]);
+  });
+
+  it('假跳的宠物点腿脚改为程序化跳跃，不播被放大的跳跃帧', () => {
+    const { clock, player, onHop, onSquash, director } = setup({ random: [0.1], fakeJump: true });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerUp({ x: 0.5, y: 0.9 });
+    expect(onHop).toHaveBeenCalledOnce();
+    expect(onSquash).not.toHaveBeenCalled();
+    expect(player.clips).not.toContain('jump');
+    clock.advance(600);
+    expect(player.last?.clip).toBe('idle');
+  });
+
+  it('假跳的宠物拖拽拎起时停在待机姿势，松手接着播完', () => {
+    const { player, director } = setup({ random: [0.1], fakeJump: true });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerMove({ x: 30, y: -30 });
+    expect(player.last).toMatchObject({ clip: 'idle', holdAt: 0 });
+    director.pointerUp();
+    expect(player.released).toBe(1);
   });
 });
 

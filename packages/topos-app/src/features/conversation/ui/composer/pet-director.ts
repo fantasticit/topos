@@ -7,10 +7,8 @@ import {
   petTouchRegion,
   type PetTouchRegion,
   PET_AMBIENT_ACTIONS,
-  PET_CLIPS,
   PET_DRAG_THRESHOLD,
   PET_SQUASH_DEPTH,
-  petKeyframeSequence,
   petJumpApexFrame,
   petLandingSquash,
   petPhaseFinaleClip,
@@ -22,9 +20,9 @@ import {
   stepPetThrow,
   trimPetTrail,
   type DesktopPetMotionProfile,
-  type PetBounds,
   type PetClipId,
   type PetDragSample,
+  type PetKeyframeFixes,
   type PetPhase,
   type PetStatusClip,
 } from '@topos/plugin-desktop-pet/browser';
@@ -34,55 +32,21 @@ import type {
   PetClipSource,
   PetClock,
 } from '@/features/conversation/ui/composer/pet-clip-player.js';
+import {
+  petClipSource,
+  type PetAtlas,
+  type PetPlayerPort,
+  type PetPoint,
+  type PetStage,
+} from '@/features/conversation/ui/composer/pet-director-ports.js';
 
-export interface PetPoint {
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * 编排器眼里的舞台：桌宠盒左上角的位置、可活动范围与移动。
- * 输入框旁是相对锚点的偏移，独立窗口是窗口在屏幕上的位置。
- */
-export interface PetStage {
-  position(): PetPoint;
-  bounds(): PetBounds;
-  moveTo(x: number, y: number): void;
-  /** 一次移动落定（松手、落地、漫游到达）。 */
-  settle(): void;
-  /**
-   * 视口坐标到舞台坐标的原点。指针只用 `clientX/Y`：macOS 的 WebKit（桌面端的 WKWebView）
-   * 里 `screenY` 是翻转的，指针上移时它反而增大。
-   */
-  pointerOrigin(): PetPoint;
-  /**
-   * 舞台自己量到的指针位置（舞台坐标）。独立窗口拖拽时窗口本身在动，视口坐标的原点跟着动，
-   * 推算出的位置会随窗口位置的滞后来回跳；原生侧直接读全局光标才稳定。没有时返回 `null`。
-   */
-  livePointer?(): PetPoint | null;
-  trackPointer?(active: boolean): void;
-  /**
-   * 拖拽是否带弹簧跟手与松手甩抛。独立窗口关掉：整个窗口被甩出去在桌面上撞墙、下落、反弹，
-   * 实机验收看到的就是「窗口跳来跳去」；那里拖拽 1:1 跟手，松手原地放下。缺省为开。
-   */
-  readonly physics?: boolean;
-}
-
-/** 8×11 图集：跑步等片段直接取其中的真实关键帧。 */
-export interface PetAtlas {
-  readonly url: string;
-  readonly columns: number;
-  readonly rows: number;
-}
-
-export interface PetPlayerPort {
-  readonly clip: PetClipId | null;
-  /** 当前片段停在保持帧（拖拽拎起、飞行中）。 */
-  readonly held: boolean;
-  play(request: PetClipRequest): void;
-  preload(source: PetClipSource): void;
-  release(): void;
-}
+export {
+  petClipSource,
+  type PetAtlas,
+  type PetPlayerPort,
+  type PetPoint,
+  type PetStage,
+} from '@/features/conversation/ui/composer/pet-director-ports.js';
 
 export interface PetDirectorOptions {
   readonly motion: DesktopPetMotionProfile;
@@ -92,7 +56,14 @@ export interface PetDirectorOptions {
   readonly random: () => number;
   readonly reducedMotion: boolean;
   readonly atlas?: PetAtlas | undefined;
+  /** 内置宠物的坏帧修正（审计脚本生成）；用户宠物没有。 */
+  readonly fixes?: PetKeyframeFixes | undefined;
   readonly onSquash: (depth: number) => void;
+  /**
+   * 程序化跳跃：整个人物做一次上下抛物线（起跳压一下、落地压一下），时长 `PET_HOP_MS`。
+   * 用于跳跃素材不离地、人物被放大的宠物。
+   */
+  readonly onHop?: (() => void) | undefined;
   /** 「正在使用输入」变化：独立窗口据此保持整窗可交互。 */
   readonly onInputBusy?: ((busy: boolean) => void) | undefined;
 }
@@ -111,41 +82,10 @@ interface Press {
 }
 
 const MAX_FOLLOW_DT = 1 / 30;
+/** 程序化跳跃的时长（ms），与 `onHop` 的视觉动画一致。 */
+export const PET_HOP_MS = 560;
 /** 轻放落地的挤压深度：比点击（0.55）轻得多，只是「放下了」的触感。 */
 const PET_GENTLE_LANDING = 0.88;
-
-export function petClipSource(
-  motion: DesktopPetMotionProfile,
-  clip: PetClipId,
-  atlas?: PetAtlas,
-  loop = false,
-): PetClipSource {
-  const spec = PET_CLIPS[clip];
-  const action = motion.actions[spec.row] ?? motion.actions[0];
-  if (action === undefined) {
-    throw new Error('桌宠动作清单为空');
-  }
-  if (atlas !== undefined) {
-    const frameCount = Math.min(action.keyFrameCount, atlas.columns);
-    return {
-      url: atlas.url,
-      columns: atlas.columns,
-      rows: atlas.rows,
-      offset: spec.row * atlas.columns,
-      sequence: petKeyframeSequence(frameCount, spec.pingPong, loop),
-      frameCount,
-      fps: spec.fps,
-    };
-  }
-  const columns = action.textureColumns ?? action.textureFrameCount;
-  return {
-    url: action.strip,
-    columns,
-    rows: Math.ceil(action.textureFrameCount / columns),
-    frameCount: action.textureFrameCount,
-    fps: action.fps,
-  };
-}
 
 /**
  * 桌宠编排器：参照 dsh-pet 的 `PetSprite`——片段首尾相接的自主动作链、
@@ -337,7 +277,7 @@ export class PetDirector {
     this.strokeTrail = null;
     this.cancelLoop();
     this.mode = 'reaction';
-    this.play(petStrokeClip(region), { onEnded: () => this.resume() });
+    this.perform(petStrokeClip(region));
   }
 
   /** 键盘或辅助技术触发的点击。 */
@@ -370,19 +310,21 @@ export class PetDirector {
           )
         : petStrokeClip(region);
     this.lastReaction = reaction;
-    if (!this.options.reducedMotion) {
+    // 程序化跳跃自带起跳与落地的挤压，不再叠一次点击挤压。
+    const hops = reaction === 'jump' && this.options.fixes?.fakeJump === true;
+    if (!this.options.reducedMotion && !hops) {
       this.options.onSquash(PET_SQUASH_DEPTH);
     }
-    this.play(reaction, { onEnded: () => this.resume() });
+    this.perform(reaction);
   }
 
   private beginDrag(): void {
     this.mode = 'drag';
     // 空中接住时已经停在拎起帧，重播会从下蹲帧开始，看起来像被重新拎了一次。
-    if (!(this.options.player.clip === 'jump' && this.options.player.held)) {
-      const jump = this.source('jump');
-      this.play('jump', {
-        holdAt: petJumpApexFrame(jump.frameCount),
+    const hold = this.holdClip();
+    if (!(this.options.player.clip === hold && this.options.player.held)) {
+      this.play(hold, {
+        holdAt: hold === 'jump' ? petJumpApexFrame(this.source('jump').frameCount) : 0,
         onEnded: () => this.resume(),
       });
     }
@@ -444,7 +386,7 @@ export class PetDirector {
   private land(): void {
     this.options.stage.settle();
     this.mode = 'reaction';
-    if (this.options.player.clip === 'jump' && !this.options.reducedMotion) {
+    if (this.options.player.clip === this.holdClip() && !this.options.reducedMotion) {
       this.options.player.release();
       return;
     }
@@ -490,7 +432,7 @@ export class PetDirector {
     }
     const action = pickWeightedClip(PET_AMBIENT_ACTIONS, this.options.random(), this.lastAction);
     this.lastAction = action;
-    this.play(action, { onEnded: () => this.resume() });
+    this.perform(action);
   }
 
   /** 原地跑步：朝向随机或由点击区域指定，播 3–5 个完整步态周期后回待机或当时的状态。 */
@@ -515,12 +457,49 @@ export class PetDirector {
     });
   }
 
+  /** 播一段一次性回应；假跳的宠物把「跳」换成程序化跳跃。 */
+  private perform(clip: PetClipId): void {
+    if (clip === 'jump' && this.options.fixes?.fakeJump === true) {
+      this.hop();
+      return;
+    }
+    this.play(clip, { onEnded: () => this.resume() });
+  }
+
+  /** 程序化跳跃：画面停在当前片段，整个人物按抛物线起落，结束后回到动作链或当时的状态。 */
+  private hop(): void {
+    if (this.options.reducedMotion || this.options.onHop === undefined) {
+      this.resume();
+      return;
+    }
+    this.options.onHop();
+    const startedAt = this.options.clock.now();
+    this.runLoop((now) => {
+      if (now - startedAt < PET_HOP_MS) {
+        return true;
+      }
+      this.resume();
+      return false;
+    });
+  }
+
+  /** 拖拽拎起时停住的片段：真跳停在腾空帧，假跳停在待机姿势（它的跳跃帧是被放大的）。 */
+  private holdClip(): PetClipId {
+    return this.options.fixes?.fakeJump === true ? 'idle' : 'jump';
+  }
+
   private physical(): boolean {
     return this.options.stage.physics !== false;
   }
 
   private source(clip: PetClipId, loop = false): PetClipSource {
-    return petClipSource(this.options.motion, clip, this.options.atlas, loop);
+    return petClipSource(
+      this.options.motion,
+      clip,
+      this.options.atlas,
+      loop,
+      this.options.fixes?.drop[clip],
+    );
   }
 
   private play(

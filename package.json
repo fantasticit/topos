@@ -26,7 +26,8 @@
     "eval:report": "node eval/report.mjs",
     "eval:test": "node --test eval/checks.test.mjs eval/cases.test.mjs eval/frames.test.mjs",
     "check:no-placeholder": "node tools/check-no-placeholder.mjs",
-    "pet:check": "node tools/topos-pet-publish.mjs check-builtins",
+    "pet:check": "node tools/topos-pet-publish.mjs check-builtins && node tools/audit-pet-keyframes.mjs --check",
+    "pet:audit": "node tools/audit-pet-keyframes.mjs",
     "pet:publish": "node tools/topos-pet-publish.mjs",
     "verify": "node tools/verify-files.mjs",
     "prepare": "husky"

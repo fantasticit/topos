@@ -33,6 +33,11 @@ describe('片段表', () => {
     expect(petKeyframeSequence(8, false, true)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(petKeyframeSequence(1, true, false)).toEqual([0]);
   });
+
+  it('剔除坏帧后再排顺序，全被剔除时至少保留首帧', () => {
+    expect(petKeyframeSequence(8, true, false, [2, 3, 4, 5])).toEqual([0, 1, 6, 7, 6, 1, 0]);
+    expect(petKeyframeSequence(2, false, false, [0, 1])).toEqual([0]);
+  });
 });
 
 describe('任务状态', () => {

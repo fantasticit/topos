@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   PET_SQUASH_MS,
   petSquashScale,
+  type PetKeyframeFixes,
   type DesktopPetMotionProfile,
   type PetPhase,
 } from '@topos/plugin-desktop-pet/browser';
@@ -13,6 +14,7 @@ import {
   type PetSurface,
 } from '@/features/conversation/ui/composer/pet-clip-player.js';
 import {
+  PET_HOP_MS,
   PetDirector,
   type PetAtlas,
   type PetPoint,
@@ -38,6 +40,7 @@ export interface PetDirectorConfig {
   readonly motion: DesktopPetMotionProfile;
   /** 8×11 图集（有高清版用高清版）：跑步取其中的真实关键帧。 */
   readonly atlas?: PetAtlas | undefined;
+  readonly fixes?: PetKeyframeFixes | undefined;
   readonly phase: PetPhase | undefined;
   readonly reducedMotion: boolean;
   readonly windowPort?: PetWindowPort | undefined;
@@ -91,6 +94,54 @@ function squashOf(visual: RefObject<HTMLSpanElement | null>) {
   return { run, stop };
 }
 
+/** 起跳前与落地后各压一下的时长占比，中间是腾空抛物线。 */
+const HOP_CROUCH = 0.16;
+/** 腾空高度：盒高的比例。 */
+const HOP_HEIGHT = 0.2;
+
+/**
+ * 程序化跳跃：起跳前压一下 → 抛物线腾空（略微拉长）→ 落地压一下再回弹。
+ * 只动整体的位移与纵向缩放，画面仍是当前片段的真实关键帧。
+ */
+function hopOf(visual: RefObject<HTMLSpanElement | null>) {
+  let frame: number | null = null;
+  const run = () => {
+    const element = visual.current;
+    if (element === null) {
+      return;
+    }
+    if (frame !== null) {
+      cancelAnimationFrame(frame);
+    }
+    const height = element.getBoundingClientRect().height * HOP_HEIGHT;
+    const startedAt = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startedAt) / PET_HOP_MS);
+      let lift = 0;
+      let scale = 1;
+      if (t < HOP_CROUCH) {
+        scale = 1 - 0.12 * Math.sin((t / HOP_CROUCH) * Math.PI);
+      } else if (t < 1 - HOP_CROUCH) {
+        const air = (t - HOP_CROUCH) / (1 - HOP_CROUCH * 2);
+        lift = 4 * air * (1 - air) * height;
+        scale = 1 + 0.04 * Math.sin(air * Math.PI);
+      } else {
+        scale = 1 - 0.1 * Math.sin(((t - (1 - HOP_CROUCH)) / HOP_CROUCH) * Math.PI);
+      }
+      element.style.translate = t >= 1 ? '' : `0 ${(-lift).toFixed(2)}px`;
+      element.style.scale = t >= 1 ? '' : `1 ${scale.toFixed(4)}`;
+      frame = t >= 1 ? null : requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  };
+  const stop = () => {
+    if (frame !== null) {
+      cancelAnimationFrame(frame);
+    }
+  };
+  return { run, stop };
+}
+
 /** 把编排器、播放器、画面与舞台装配到一只桌宠上，返回编排器引用给指针事件使用。 */
 export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig) {
   const directorRef = useRef<PetDirector | null>(null);
@@ -99,7 +150,7 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
   phaseRef.current = config.phase;
   const busyRef = useRef(config.onInputBusy);
   busyRef.current = config.onInputBusy;
-  const { atlas, motion, petId, reducedMotion, windowPort } = config;
+  const { atlas, fixes, motion, petId, reducedMotion, windowPort } = config;
   // WebGL 上下文丢失后改用 DOM 画面接着播，编排状态从头开始但动作不中断。
   const [webgl, setWebgl] = useState(true);
 
@@ -136,6 +187,7 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
       void stage.refresh();
     }
     const squash = squashOf(refs.visual);
+    const hop = hopOf(refs.visual);
     const director = new PetDirector({
       motion,
       player: port,
@@ -144,7 +196,9 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
       random: Math.random,
       reducedMotion,
       atlas,
+      fixes,
       onSquash: squash.run,
+      onHop: hop.run,
       onInputBusy: (busy) => busyRef.current?.(busy),
     });
     directorRef.current = director;
@@ -152,10 +206,11 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
     return () => {
       director.dispose();
       squash.stop();
+      hop.stop();
       clipPlayer.dispose();
       directorRef.current = null;
     };
-  }, [atlas, motion, petId, reducedMotion, refs, webgl, windowPort]);
+  }, [atlas, fixes, motion, petId, reducedMotion, refs, webgl, windowPort]);
 
   useEffect(() => {
     directorRef.current?.setPhase(config.phase);
