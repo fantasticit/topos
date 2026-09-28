@@ -223,6 +223,17 @@ export function standalonePetWindowPort(globals: StandalonePetGlobals) {
     moveTo(x: number, y: number): Promise<boolean> {
       return invokeCommand(globals, 'set_desktop_pet_position', { x, y });
     },
+    async cursor(): Promise<{ x: number; y: number } | null> {
+      try {
+        const value = (await invokeOf(globals)?.('desktop_pet_cursor')) as
+          { readonly x?: unknown; readonly y?: unknown } | undefined;
+        return typeof value?.x === 'number' && typeof value.y === 'number'
+          ? { x: value.x, y: value.y }
+          : null;
+      } catch {
+        return null;
+      }
+    },
   };
 }
 

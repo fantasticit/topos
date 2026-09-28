@@ -22,14 +22,19 @@ export interface PetClipSpec {
   readonly id: PetClipId;
   readonly row: number;
   readonly stance: PetStance;
-  /** 相对素材 FPS 的播放倍率。run 行一个步态周期约 1.5 秒，原速看上去是慢动作。 */
+  /** 相对素材 FPS 的播放倍率。 */
   readonly playbackRate: number;
+  /**
+   * 用图集里的真实关键帧而不是平滑条带。run 行的平滑条带是 8 张关键帧插值出的 72 帧：
+   * 换腿处两条腿互相融合成重影，一个步态周期被拉到 3 秒，看上去一直是同一个动作。
+   */
+  readonly keyframeFps?: number;
 }
 
 export const PET_CLIPS: Readonly<Record<PetClipId, PetClipSpec>> = {
   idle: { id: 'idle', row: 0, stance: 'front', playbackRate: 1 },
-  'run-right': { id: 'run-right', row: 1, stance: 'side', playbackRate: 2 },
-  'run-left': { id: 'run-left', row: 2, stance: 'side', playbackRate: 2 },
+  'run-right': { id: 'run-right', row: 1, stance: 'side', playbackRate: 1, keyframeFps: 10 },
+  'run-left': { id: 'run-left', row: 2, stance: 'side', playbackRate: 1, keyframeFps: 10 },
   wave: { id: 'wave', row: 3, stance: 'front', playbackRate: 1 },
   jump: { id: 'jump', row: 4, stance: 'air', playbackRate: 1 },
   failed: { id: 'failed', row: 5, stance: 'front', playbackRate: 1 },
@@ -83,7 +88,7 @@ export interface PetAmbientWeights {
   readonly action: number;
 }
 
-export const PET_AMBIENT_WEIGHTS: PetAmbientWeights = { idle: 55, move: 20, action: 25 };
+export const PET_AMBIENT_WEIGHTS: PetAmbientWeights = { idle: 40, move: 25, action: 35 };
 
 export type PetAmbientKind = 'idle' | 'move' | 'action';
 
@@ -127,9 +132,21 @@ export function pickWeightedClip(
   return eligible[eligible.length - 1]?.clip ?? 'idle';
 }
 
-/** 点击回应轮换：连续点击看得到两种不同回应。 */
-export function nextPetClickReaction(previous: PetClipId | null): PetClipId {
-  return previous === 'wave' ? 'jump' : 'wave';
+/** 点击身体中间时的回应池：随机抽一段，避开刚播过的那段。 */
+export const PET_CLICK_REACTIONS: readonly WeightedClip[] = [
+  { clip: 'wave', weight: 2 },
+  { clip: 'jump', weight: 2 },
+  { clip: 'review', weight: 1 },
+];
+
+export type PetClickZone = 'left' | 'center' | 'right';
+
+/** 点击位置（相对桌宠盒宽的比例）→ 区域：左右三分之一原地往那边跑，中间给回应动作。 */
+export function petClickZone(ratioX: number): PetClickZone {
+  if (ratioX < 1 / 3) {
+    return 'left';
+  }
+  return ratioX > 2 / 3 ? 'right' : 'center';
 }
 
 /** 拖拽时停住的顶点帧：jump 片段的中点。 */

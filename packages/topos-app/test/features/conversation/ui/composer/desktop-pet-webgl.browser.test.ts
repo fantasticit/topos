@@ -142,16 +142,21 @@ describe.each(ENGINES)('桌宠编排（真实浏览器 · %s）', (name, engine)
     await page.close();
   });
 
-  it('漫游真实位移：跑步片段期间桌宠持续向左移动', async () => {
-    // 朝向左、漫游、距离取最长
-    const page = await open('random=0.1,0.6,1,0.1');
+  it('跑步是原地动画：点两侧往那边跑，桌宠不移动、逐帧换腿', async () => {
+    const page = await open('random=0.1');
+    const box = await page.locator('[data-desktop-pet]').boundingBox();
+    const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) * 0.1, y);
     expect(await clipOf(page)).toBe('run-left');
-    const start = await offsetOf(page);
-    await page.waitForTimeout(800);
-    const mid = await offsetOf(page);
-    expect(mid.x).toBeLessThan(start.x - 20);
+    const canvas = page.locator('[data-pet-renderer="webgl"]');
+    const first = await canvas.screenshot();
+    await page.waitForTimeout(250);
+    expect(first.equals(await canvas.screenshot())).toBe(false);
+    expect(await offsetOf(page)).toEqual({ x: 0, y: 0 });
+    await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) * 0.9, y);
+    expect(await clipOf(page)).toBe('run-right');
     await expect.poll(() => clipOf(page), { timeout: 8_000 }).toBe('idle');
-    expect((await offsetOf(page)).x).toBeLessThan(mid.x);
+    expect(await offsetOf(page)).toEqual({ x: 0, y: 0 });
     await page.close();
   });
 

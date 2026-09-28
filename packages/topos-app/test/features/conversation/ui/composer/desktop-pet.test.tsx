@@ -81,7 +81,7 @@ const stripOf = (clip: number) => INSTALLED_PET.motion.actions[clip]?.strip;
 
 describe('输入框上的桌宠', () => {
   it('没有任务时片段始终在播，播完按动作链接下一段', () => {
-    vi.mocked(Math.random).mockReturnValueOnce(0.1).mockReturnValueOnce(0.1).mockReturnValue(0.9);
+    vi.mocked(Math.random).mockReturnValueOnce(0.1).mockReturnValue(0.9);
     const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
     expect(pet.dataset.petClip).toBe('idle');
     act(() => vi.advanceTimersByTime(500));
@@ -105,14 +105,27 @@ describe('输入框上的桌宠', () => {
   it('点击：按下不响应，松开后挤压并播放回应片段', () => {
     const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
     const visual = pet.querySelector('[aria-hidden="true"]:has(canvas)') as HTMLElement;
-    pointer(pet, 'pointerDown', { x: 10, y: 10 });
+    // 桌宠盒横跨 400–500：点在中间三分之一是回应区。
+    pointer(pet, 'pointerDown', { x: 450, y: 350 });
     expect(pet.dataset.petClip).toBe('idle');
-    pointer(pet, 'pointerUp', { x: 11, y: 10 });
+    pointer(pet, 'pointerUp', { x: 451, y: 350 });
     expect(pet.dataset.petClip).toBe('wave');
     act(() => vi.advanceTimersByTime(100));
     expect(visual.style.scale).toMatch(/^1 0\./u);
     act(() => vi.advanceTimersByTime(200));
     expect(visual.style.scale).toBe('');
+  });
+
+  it('点左右两侧原地往那边跑，桌宠不移动', () => {
+    const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
+    pointer(pet, 'pointerDown', { x: 410, y: 350 });
+    pointer(pet, 'pointerUp', { x: 410, y: 350 });
+    expect(pet.dataset.petClip).toBe('run-left');
+    pointer(pet, 'pointerDown', { x: 490, y: 350 });
+    pointer(pet, 'pointerUp', { x: 490, y: 350 });
+    expect(pet.dataset.petClip).toBe('run-right');
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(pet.style.getPropertyValue('--pet-drag-x')).toMatch(/^0(\.00)?px$|^$/u);
   });
 
   it('键盘确认等同点击', () => {

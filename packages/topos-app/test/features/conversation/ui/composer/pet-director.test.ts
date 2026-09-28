@@ -51,7 +51,13 @@ class FakePlayer implements PetPlayerPort {
 const BOUNDS = { minX: 0, maxX: 1000, minY: -400, maxY: 0 };
 
 function setup(
-  options: { random?: readonly number[]; reducedMotion?: boolean; x?: number; y?: number } = {},
+  options: {
+    random?: readonly number[];
+    reducedMotion?: boolean;
+    x?: number;
+    y?: number;
+    atlas?: boolean;
+  } = {},
 ) {
   const clock = new FakePetClock();
   const player = new FakePlayer();
@@ -65,7 +71,7 @@ function setup(
     clock,
     random: scriptedRandom(options.random ?? [0.1]),
     reducedMotion: options.reducedMotion ?? false,
-    width: () => 100,
+    atlas: options.atlas === false ? undefined : { url: 'atlas', columns: 8, rows: 11 },
     onSquash,
     onInputBusy,
   });
@@ -74,8 +80,8 @@ function setup(
 
 describe('自主动作链', () => {
   it('片段播完才抽下一段，首尾相接不停顿', () => {
-    // 首个随机数定朝向，其后依次：待机、小动作（挥手）、待机
-    const { player, director } = setup({ random: [0.1, 0.1, 0.9, 0.1, 0.1] });
+    // 依次：待机、小动作（挥手）、待机
+    const { player, director } = setup({ random: [0.1, 0.9, 0.1, 0.1] });
     director.start('idle');
     expect(player.clips).toEqual(['idle']);
     player.finish();
@@ -85,28 +91,25 @@ describe('自主动作链', () => {
     expect(player.clips).toEqual(['idle', 'wave', 'idle']);
   });
 
-  it('漫游是真实位移：跑步片段只在位移期间出现，到达后回待机', () => {
-    const { clock, player, stage, director } = setup({ random: [0.9, 0.6, 0] });
+  it('跑步是原地动画：取图集真实关键帧，播完整数个步态周期后回待机，桌宠不移动', () => {
+    // 漫游档 → 朝右、3 个周期
+    const { clock, player, stage, director } = setup({ random: [0.6, 0.2, 0.1] });
     director.start('idle');
-    expect(player.clips).toEqual(['run-right']);
-    expect(player.last?.loop).toBe(true);
-    expect(player.last?.crossfade).toBe(false);
-    clock.advance(3000);
-    expect(stage.point.x).toBeCloseTo(620, 5);
-    expect(stage.moves.length).toBeGreaterThan(10);
-    expect(stage.settled).toBe(1);
-    expect(player.clips).toEqual(['run-right', 'idle']);
+    expect(player.last).toMatchObject({ clip: 'run-right', loop: true, crossfade: false });
+    expect(player.last?.source).toMatchObject({ url: 'atlas', offset: 8, frameCount: 8, fps: 10 });
+    clock.advance(2300);
+    expect(player.last?.clip).toBe('run-right');
+    clock.advance(200);
+    expect(player.last?.clip).toBe('idle');
+    expect(stage.moves).toEqual([]);
   });
 
-  it('前方放不下时掉头，两边都放不下改播小动作', () => {
-    const turned = setup({ random: [0.9, 0.6, 0], x: 950 });
-    turned.director.start('idle');
-    expect(turned.player.clips).toEqual(['run-left']);
-
-    const cramped = setup({ random: [0.9, 0.6, 0, 0.1] });
-    cramped.stage.bounds = () => ({ minX: 490, maxX: 510, minY: 0, maxY: 0 });
-    cramped.director.start('idle');
-    expect(cramped.player.clips).toEqual(['wave']);
+  it('没有图集时退回该动作自己的平滑条带', () => {
+    const { player, director } = setup({ random: [0.6, 0], atlas: false });
+    director.start('idle');
+    expect(player.last?.clip).toBe('run-left');
+    expect(player.last?.source.url).toBe(DEFAULT_DESKTOP_PET.motion.actions[2]?.strip);
+    expect(player.last?.source.offset).toBeUndefined();
   });
 });
 
@@ -161,14 +164,33 @@ describe('点击与拖拽', () => {
     expect(player.last?.clip).toBe('jump');
   });
 
+  it('点左右三分之一原地往那边跑，跑完回到当时的状态；中间随机抽回应', () => {
+    const { clock, player, stage, onSquash, director } = setup({ random: [0.1] });
+    director.start('running');
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerUp(0.1);
+    expect(player.last).toMatchObject({ clip: 'run-left', loop: true });
+    expect(onSquash).not.toHaveBeenCalled();
+    clock.advance(3000);
+    expect(player.last).toMatchObject({ clip: 'working', loop: true });
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerUp(0.9);
+    expect(player.last?.clip).toBe('run-right');
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerUp(0.5);
+    expect(['wave', 'jump', 'review']).toContain(player.last?.clip);
+    expect(stage.moves).toEqual([]);
+  });
+
   it('按住期间片段播完不推进动作链，松开后才回应', () => {
-    const { player, director } = setup({ random: [0.1, 0.1, 0.9, 0.1] });
+    const { player, director } = setup({ random: [0.1, 0.9, 0.1] });
     director.start('idle');
     director.pointerDown({ x: 0, y: 0 });
     player.finish();
     expect(player.clips).toEqual(['idle']);
     director.pointerUp();
-    expect(player.clips).toEqual(['idle', 'wave']);
+    expect(player.clips).toHaveLength(2);
+    expect(['wave', 'jump', 'review']).toContain(player.last?.clip);
   });
 
   it('拖拽停在拎起帧并以弹簧追指针，轻放后播完落地再回动作链', () => {
@@ -188,6 +210,24 @@ describe('点击与拖拽', () => {
     expect(stage.settled).toBe(1);
     player.finish();
     expect(player.last?.clip).toBe('idle');
+  });
+
+  it('舞台量得到原生光标时以它为准，窗口移动不会让指针位置来回跳', () => {
+    const { clock, stage, director } = setup({ random: [0.1] });
+    director.start('idle');
+    // 视口坐标被窗口移动污染：原生光标在 (1000, 800) 附近平稳移动。
+    director.pointerDown({ x: 50, y: 50 });
+    stage.live = { x: 1000, y: 800 };
+    director.pointerMove({ x: 50, y: 50 });
+    stage.live = { x: 1040, y: 770 };
+    director.pointerMove({ x: 9999, y: -9999 });
+    clock.advance(1000);
+    director.pointerMove({ x: -9999, y: 9999 });
+    clock.advance(1000);
+    expect(stage.point.x).toBeCloseTo(540, 0);
+    expect(stage.point.y).toBeCloseTo(-30, 0);
+    director.pointerUp();
+    expect(stage.tracking).toBe(false);
   });
 
   it('快甩按抛物线飞行、撞边反弹，每次落地挤压，最终落定', () => {
@@ -233,7 +273,7 @@ describe('点击与拖拽', () => {
 describe('减少动态效果', () => {
   it('只停在待机首帧，不漫游、不挤压、不抛掷', () => {
     const { clock, player, stage, onSquash, director } = setup({
-      random: [0.9, 0.6],
+      random: [0.6, 0.2],
       reducedMotion: true,
     });
     director.start('idle');

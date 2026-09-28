@@ -7,6 +7,8 @@ export interface PetClipSource {
   readonly url: string;
   readonly columns: number;
   readonly rows: number;
+  /** 片段首帧在网格里的线性序号（图集里的某一行从 `行号 × 列数` 开始）。 */
+  readonly offset?: number | undefined;
   readonly frameCount: number;
   readonly fps: number;
 }
@@ -66,8 +68,8 @@ interface FadingLayer {
 const LOAD_FAILURE_BACKOFF_MS = 1_000;
 
 function layerOf(request: PetClipRequest, frame: number, alpha: number): PetSurfaceLayer {
-  const { url, columns, rows } = request.source;
-  return { url, columns, rows, frame, alpha };
+  const { url, columns, rows, offset = 0 } = request.source;
+  return { url, columns, rows, frame: frame + offset, alpha };
 }
 
 /**

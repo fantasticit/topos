@@ -1,8 +1,9 @@
 /*
- * 漫游规划：参考 dsh-pet `src/shared/motion.ts` 的 `planMove`。
- * 坐标是舞台坐标里桌宠盒左上角的 x；边界由舞台给出，已经扣掉了身体两侧的透明余量。
+ * 原地跑步：参考 dsh-pet 的漫游被改成原地动画——跑步片段只在原地播，不移动桌宠。
+ * 用户验收时明确要求「左右跑步应是原地动画」：移动整个独立窗口会让桌宠在桌面上乱窜。
  */
 
+/** 桌宠盒左上角在舞台坐标里的可活动范围（甩抛与拖拽的边界）。 */
 export interface PetBounds {
   readonly minX: number;
   readonly maxX: number;
@@ -12,79 +13,13 @@ export interface PetBounds {
 
 export type PetFacing = 'left' | 'right';
 
-export interface PetRoamPlan {
-  readonly fromX: number;
-  readonly toX: number;
-  readonly facing: PetFacing;
-  readonly durationMs: number;
-}
+/** 一次原地跑步播几个完整步态周期。 */
+export const PET_RUN_CYCLES: readonly [number, number] = [3, 5];
 
-/** 漫游距离，单位是身宽。 */
-export const PET_ROAM_DISTANCE: readonly [number, number] = [1.2, 2.4];
-/** 漫游速度（身宽/秒），与 2 倍速的跑步片段大致对上步幅。 */
-export const PET_ROAM_SPEED = 0.9;
-/** 起步与收步的缓入缓出时长。 */
-export const PET_ROAM_RAMP_MS = 180;
-
-function planToward(
-  x: number,
-  bounds: PetBounds,
-  facing: PetFacing,
-  distance: number,
-  width: number,
-): PetRoamPlan | null {
-  const toX = facing === 'right' ? x + distance : x - distance;
-  if (toX < bounds.minX || toX > bounds.maxX) {
-    return null;
-  }
-  return {
-    fromX: x,
-    toX,
-    facing,
-    durationMs: Math.round((distance / (PET_ROAM_SPEED * width)) * 1000),
-  };
-}
-
-/** 朝当前方向放不下就掉头；两边都放不下返回 `null`，调用方改播小动作。 */
-export function planPetRoam(input: {
-  readonly x: number;
-  readonly bounds: PetBounds;
-  readonly width: number;
-  readonly facing: PetFacing;
-  readonly roll: number;
-}): PetRoamPlan | null {
-  if (input.width <= 0) {
-    return null;
-  }
-  const [minimum, maximum] = PET_ROAM_DISTANCE;
-  const distance = input.width * (minimum + (maximum - minimum) * input.roll);
-  const opposite: PetFacing = input.facing === 'right' ? 'left' : 'right';
-  return (
-    planToward(input.x, input.bounds, input.facing, distance, input.width) ??
-    planToward(input.x, input.bounds, opposite, distance, input.width)
-  );
-}
-
-/** 梯形速度曲线下 `elapsed` 时刻的位置；`done` 表示已到达。 */
-export function petRoamPosition(
-  plan: PetRoamPlan,
-  elapsedMs: number,
-): { readonly x: number; readonly done: boolean } {
-  const duration = Math.max(1, plan.durationMs);
-  const t = Math.max(0, Math.min(duration, elapsedMs));
-  const ramp = Math.min(PET_ROAM_RAMP_MS, duration / 2);
-  const cruise = 1 / (duration - ramp);
-  let progress: number;
-  if (t < ramp) {
-    progress = (0.5 * cruise * t * t) / ramp;
-  } else if (t <= duration - ramp) {
-    progress = 0.5 * cruise * ramp + cruise * (t - ramp);
-  } else {
-    const left = duration - t;
-    progress = 1 - (0.5 * cruise * left * left) / ramp;
-  }
-  return {
-    x: plan.fromX + (plan.toX - plan.fromX) * progress,
-    done: elapsedMs >= duration,
-  };
+/** `roll ∈ [0,1)` → 朝向与周期数。 */
+export function planPetRun(roll: number): { readonly facing: PetFacing; readonly cycles: number } {
+  const [minimum, maximum] = PET_RUN_CYCLES;
+  const span = maximum - minimum + 1;
+  const bucket = Math.min(span * 2 - 1, Math.floor(Math.max(0, roll) * span * 2));
+  return { facing: bucket % 2 === 0 ? 'left' : 'right', cycles: minimum + Math.floor(bucket / 2) };
 }

@@ -93,6 +93,9 @@ export function fakeSource(url: string, frameCount = 12, fps = 24): PetClipSourc
 export class FakePetStage implements PetStage {
   point: PetPoint;
   settled = 0;
+  /** 模拟原生光标；`null` 表示舞台量不到，编排器退回视口坐标。 */
+  live: PetPoint | null = null;
+  tracking = false;
   readonly moves: PetPoint[] = [];
 
   constructor(
@@ -121,6 +124,14 @@ export class FakePetStage implements PetStage {
 
   pointerOrigin(): PetPoint {
     return { x: 0, y: 0 };
+  }
+
+  livePointer(): PetPoint | null {
+    return this.tracking ? this.live : null;
+  }
+
+  trackPointer(active: boolean): void {
+    this.tracking = active;
   }
 }
 

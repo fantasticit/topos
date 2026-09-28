@@ -86,9 +86,15 @@ function LivePet(props: DesktopPetProps & { readonly pet: DesktopPetChoice }) {
   const back = useRef<HTMLSpanElement | null>(null);
   const front = useRef<HTMLSpanElement | null>(null);
   const refs = useMemo(() => ({ button, visual, canvas, back, front }), []);
+  const atlasUrl = pet.hdSpritesheet ?? pet.spritesheet;
+  const atlas = useMemo(
+    () => ({ url: atlasUrl, columns: pet.columns, rows: pet.rows }),
+    [atlasUrl, pet.columns, pet.rows],
+  );
   const director = usePetDirector(refs, {
     petId: pet.id,
     motion: pet.motion,
+    atlas,
     phase: props.phase,
     reducedMotion,
     windowPort: props.windowPort,
@@ -135,7 +141,10 @@ function LivePet(props: DesktopPetProps & { readonly pet: DesktopPetChoice }) {
         }
         delete event.currentTarget.dataset.petDragging;
         event.currentTarget.releasePointerCapture?.(event.pointerId);
-        director.current?.pointerUp();
+        const rect = event.currentTarget.getBoundingClientRect();
+        director.current?.pointerUp(
+          rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5,
+        );
       }}
       onPointerCancel={(event) => {
         delete event.currentTarget.dataset.petDragging;

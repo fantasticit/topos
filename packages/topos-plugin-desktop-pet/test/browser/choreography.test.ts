@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  nextPetClickReaction,
+  petClickZone,
+  PET_CLICK_REACTIONS,
   PET_AMBIENT_ACTIONS,
   PET_CLIPS,
   petClipCrossfades,
@@ -27,10 +28,10 @@ describe('片段表', () => {
     expect(petClipCrossfades(null, 'idle')).toBe(false);
   });
 
-  it('跑步片段倍速播放，其余原速', () => {
-    expect(PET_CLIPS['run-left'].playbackRate).toBeGreaterThan(1);
-    expect(PET_CLIPS['run-right'].playbackRate).toBeGreaterThan(1);
-    expect(PET_CLIPS.idle.playbackRate).toBe(1);
+  it('跑步片段用图集真实关键帧，其余用平滑条带', () => {
+    expect(PET_CLIPS['run-left'].keyframeFps).toBe(10);
+    expect(PET_CLIPS['run-right'].keyframeFps).toBe(10);
+    expect(PET_CLIPS.idle.keyframeFps).toBeUndefined();
   });
 });
 
@@ -54,12 +55,12 @@ describe('任务状态', () => {
 });
 
 describe('动作链抽取', () => {
-  it('按待机 55 / 漫游 20 / 小动作 25 的边界分档', () => {
+  it('按待机 40 / 跑步 25 / 小动作 35 的边界分档', () => {
     expect(rollPetAmbient(0)).toBe('idle');
-    expect(rollPetAmbient(0.549)).toBe('idle');
-    expect(rollPetAmbient(0.55)).toBe('move');
-    expect(rollPetAmbient(0.749)).toBe('move');
-    expect(rollPetAmbient(0.75)).toBe('action');
+    expect(rollPetAmbient(0.399)).toBe('idle');
+    expect(rollPetAmbient(0.4)).toBe('move');
+    expect(rollPetAmbient(0.649)).toBe('move');
+    expect(rollPetAmbient(0.65)).toBe('action');
     expect(rollPetAmbient(0.999)).toBe('action');
   });
 
@@ -75,10 +76,18 @@ describe('动作链抽取', () => {
     expect(pickWeightedClip([{ clip: 'wave', weight: 1 }], 0.3, 'wave')).toBe('wave');
   });
 
-  it('点击回应在挥手与跳跃之间轮换', () => {
-    expect(nextPetClickReaction(null)).toBe('wave');
-    expect(nextPetClickReaction('wave')).toBe('jump');
-    expect(nextPetClickReaction('jump')).toBe('wave');
+  it('点击左右三分之一是跑步区，中间是回应区', () => {
+    expect(petClickZone(0.1)).toBe('left');
+    expect(petClickZone(0.5)).toBe('center');
+    expect(petClickZone(0.9)).toBe('right');
+  });
+
+  it('回应池不止两种动作，并避开刚播过的那段', () => {
+    const picked = new Set(
+      [0, 0.3, 0.5, 0.7, 0.95].map((roll) => pickWeightedClip(PET_CLICK_REACTIONS, roll)),
+    );
+    expect(picked.size).toBeGreaterThanOrEqual(3);
+    expect(pickWeightedClip(PET_CLICK_REACTIONS, 0, 'wave')).not.toBe('wave');
   });
 
   it('跳跃顶点取片段中点', () => {

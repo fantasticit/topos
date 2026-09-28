@@ -1,6 +1,7 @@
 import {
   estimatePetReleaseVelocity,
-  nextPetClickReaction,
+  PET_CLICK_REACTIONS,
+  petClickZone,
   PET_AMBIENT_ACTIONS,
   PET_CLIPS,
   PET_DRAG_THRESHOLD,
@@ -9,11 +10,10 @@ import {
   petJumpApexFrame,
   petLandingSquash,
   petPhaseFinaleClip,
-  petRoamPosition,
   petSpringStep,
   petStatusClip,
   pickWeightedClip,
-  planPetRoam,
+  planPetRun,
   rollPetAmbient,
   stepPetThrow,
   trimPetTrail,
@@ -21,9 +21,7 @@ import {
   type PetBounds,
   type PetClipId,
   type PetDragSample,
-  type PetFacing,
   type PetPhase,
-  type PetRoamPlan,
   type PetStatusClip,
 } from '@topos/plugin-desktop-pet/browser';
 
@@ -50,9 +48,22 @@ export interface PetStage {
   settle(): void;
   /**
    * 视口坐标到舞台坐标的原点。指针只用 `clientX/Y`：macOS 的 WebKit（桌面端的 WKWebView）
-   * 里 `screenY` 是翻转的，指针上移时它反而增大。独立窗口随拖拽移动，视口原点就是窗口位置。
+   * 里 `screenY` 是翻转的，指针上移时它反而增大。
    */
   pointerOrigin(): PetPoint;
+  /**
+   * 舞台自己量到的指针位置（舞台坐标）。独立窗口拖拽时窗口本身在动，视口坐标的原点跟着动，
+   * 推算出的位置会随窗口位置的滞后来回跳；原生侧直接读全局光标才稳定。没有时返回 `null`。
+   */
+  livePointer?(): PetPoint | null;
+  trackPointer?(active: boolean): void;
+}
+
+/** 8×11 图集：跑步等片段直接取其中的真实关键帧。 */
+export interface PetAtlas {
+  readonly url: string;
+  readonly columns: number;
+  readonly rows: number;
 }
 
 export interface PetPlayerPort {
@@ -71,17 +82,19 @@ export interface PetDirectorOptions {
   readonly clock: PetClock;
   readonly random: () => number;
   readonly reducedMotion: boolean;
-  /** 桌宠盒宽（px），漫游距离与速度以它为单位。 */
-  readonly width: () => number;
+  readonly atlas?: PetAtlas | undefined;
   readonly onSquash: (depth: number) => void;
   /** 「正在使用输入」变化：独立窗口据此保持整窗可交互。 */
   readonly onInputBusy?: ((busy: boolean) => void) | undefined;
 }
 
-type Mode = 'ambient' | 'status' | 'reaction' | 'drag' | 'throw' | 'roam';
+type Mode = 'ambient' | 'status' | 'reaction' | 'drag' | 'throw';
 
 interface Press {
   readonly start: PetPoint;
+  /** 第一次拿到原生光标时的位置；之后的位移都以它为起点，两种坐标来源不混用。 */
+  liveStart: PetPoint | null;
+  delta: PetPoint;
   readonly box: PetPoint;
   dragging: boolean;
   trail: PetDragSample[];
@@ -90,10 +103,25 @@ interface Press {
 
 const MAX_FOLLOW_DT = 1 / 30;
 
-export function petClipSource(motion: DesktopPetMotionProfile, clip: PetClipId): PetClipSource {
-  const action = motion.actions[PET_CLIPS[clip].row] ?? motion.actions[0];
+export function petClipSource(
+  motion: DesktopPetMotionProfile,
+  clip: PetClipId,
+  atlas?: PetAtlas,
+): PetClipSource {
+  const spec = PET_CLIPS[clip];
+  const action = motion.actions[spec.row] ?? motion.actions[0];
   if (action === undefined) {
     throw new Error('桌宠动作清单为空');
+  }
+  if (spec.keyframeFps !== undefined && atlas !== undefined) {
+    return {
+      url: atlas.url,
+      columns: atlas.columns,
+      rows: atlas.rows,
+      offset: spec.row * atlas.columns,
+      frameCount: Math.min(action.keyFrameCount, atlas.columns),
+      fps: spec.keyframeFps,
+    };
   }
   const columns = action.textureColumns ?? action.textureFrameCount;
   return {
@@ -106,15 +134,15 @@ export function petClipSource(motion: DesktopPetMotionProfile, clip: PetClipId):
 }
 
 /**
- * 桌宠编排器：严格参照 dsh-pet 的 `PetSprite`——片段首尾相接的自主动作链、
- * 点击挤压、拖拽弹簧跟手、甩抛物理、真实位移的漫游，以及任务状态对动作链的接管。
+ * 桌宠编排器：参照 dsh-pet 的 `PetSprite`——片段首尾相接的自主动作链、
+ * 点击挤压、拖拽弹簧跟手、甩抛物理，以及任务状态对动作链的接管。
+ * 与参考的差异：跑步是原地动画，不移动桌宠（用户验收时的要求）。
  */
 export class PetDirector {
   private mode: Mode = 'ambient';
   private phase: PetPhase | undefined;
   private status: PetStatusClip | null = null;
   private statusSpent = false;
-  private facing: PetFacing;
   private lastAction: PetClipId | undefined;
   private lastReaction: PetClipId | null = null;
   private press: Press | null = null;
@@ -123,15 +151,13 @@ export class PetDirector {
   private busy = false;
   private disposed = false;
 
-  constructor(private readonly options: PetDirectorOptions) {
-    this.facing = options.random() < 0.5 ? 'left' : 'right';
-  }
+  constructor(private readonly options: PetDirectorOptions) {}
 
   start(phase: PetPhase | undefined): void {
     this.phase = phase;
     this.status = petStatusClip(phase);
     (['idle', 'wave', 'jump'] as const).forEach((clip) =>
-      this.options.player.preload(petClipSource(this.options.motion, clip)),
+      this.options.player.preload(this.source(clip)),
     );
     this.resume();
   }
@@ -163,46 +189,41 @@ export class PetDirector {
   pointerDown(client: PetPoint): void {
     const point = this.toStage(client);
     this.cancelLoop();
-    if (this.mode === 'roam' || this.mode === 'throw') {
+    if (this.mode === 'throw') {
       this.options.stage.settle();
     }
     const box = this.options.stage.position();
-    this.press = { start: point, box, dragging: false, trail: [], target: box };
+    this.press = {
+      start: point,
+      liveStart: null,
+      delta: { x: 0, y: 0 },
+      box,
+      dragging: false,
+      trail: [],
+      target: box,
+    };
+    this.options.stage.trackPointer?.(true);
     this.setBusy(true);
   }
 
   pointerMove(client: PetPoint): void {
     const press = this.press;
-    if (press === null) {
-      return;
-    }
-    const point = this.toStage(client);
-    const dx = point.x - press.start.x;
-    const dy = point.y - press.start.y;
-    if (!press.dragging) {
-      if (Math.hypot(dx, dy) < PET_DRAG_THRESHOLD) {
-        return;
-      }
-      press.dragging = true;
-      this.beginDrag();
-    }
-    const now = this.options.clock.now();
-    press.trail = trimPetTrail([...press.trail, { t: now, x: point.x, y: point.y }], now);
-    press.target = { x: press.box.x + dx, y: press.box.y + dy };
-    if (this.options.reducedMotion) {
-      this.options.stage.moveTo(press.target.x, press.target.y);
+    if (press !== null) {
+      this.advance(press, client);
     }
   }
 
-  pointerUp(): void {
+  /** `ratioX` 是松开时指针在桌宠盒内的横向比例：左右三分之一原地往那边跑。 */
+  pointerUp(ratioX = 0.5): void {
     const press = this.press;
     this.press = null;
+    this.options.stage.trackPointer?.(false);
     this.setBusy(false);
     if (press === null) {
       return;
     }
     if (!press.dragging) {
-      this.react();
+      this.react(ratioX);
       return;
     }
     this.cancelLoop();
@@ -219,12 +240,45 @@ export class PetDirector {
   pointerCancel(): void {
     const press = this.press;
     this.press = null;
+    this.options.stage.trackPointer?.(false);
     this.setBusy(false);
     if (press?.dragging === true) {
       this.cancelLoop();
       this.land();
     } else if (press !== null) {
       this.resume();
+    }
+  }
+
+  /**
+   * 推进一次按压：优先用舞台量到的原生指针，没有时用视口坐标推算。第一次拿到原生指针时，
+   * 以「当前原生位置 − 已有位移」为起点接上，避免两种来源切换时位置跳一下。
+   */
+  private advance(press: Press, client: PetPoint | null): void {
+    const live = this.options.stage.livePointer?.() ?? null;
+    let point: PetPoint;
+    if (live !== null) {
+      press.liveStart ??= { x: live.x - press.delta.x, y: live.y - press.delta.y };
+      point = live;
+      press.delta = { x: live.x - press.liveStart.x, y: live.y - press.liveStart.y };
+    } else if (client !== null) {
+      point = this.toStage(client);
+      press.delta = { x: point.x - press.start.x, y: point.y - press.start.y };
+    } else {
+      return;
+    }
+    if (!press.dragging) {
+      if (Math.hypot(press.delta.x, press.delta.y) < PET_DRAG_THRESHOLD) {
+        return;
+      }
+      press.dragging = true;
+      this.beginDrag();
+    }
+    const now = this.options.clock.now();
+    press.trail = trimPetTrail([...press.trail, { t: now, x: point.x, y: point.y }], now);
+    press.target = { x: press.box.x + press.delta.x, y: press.box.y + press.delta.y };
+    if (this.options.reducedMotion) {
+      this.options.stage.moveTo(press.target.x, press.target.y);
     }
   }
 
@@ -239,10 +293,19 @@ export class PetDirector {
     this.cancelLoop();
   }
 
-  private react(): void {
-    const reaction = nextPetClickReaction(this.lastReaction);
-    this.lastReaction = reaction;
+  private react(ratioX = 0.5): void {
     this.mode = 'reaction';
+    const zone = petClickZone(ratioX);
+    if (zone !== 'center' && !this.options.reducedMotion) {
+      this.run(zone === 'right' ? 'run-right' : 'run-left');
+      return;
+    }
+    const reaction = pickWeightedClip(
+      PET_CLICK_REACTIONS,
+      this.options.random(),
+      this.lastReaction ?? undefined,
+    );
+    this.lastReaction = reaction;
     if (!this.options.reducedMotion) {
       this.options.onSquash(PET_SQUASH_DEPTH);
     }
@@ -253,7 +316,7 @@ export class PetDirector {
     this.mode = 'drag';
     // 空中接住时已经停在拎起帧，重播会从下蹲帧开始，看起来像被重新拎了一次。
     if (!(this.options.player.clip === 'jump' && this.options.player.held)) {
-      const jump = petClipSource(this.options.motion, 'jump');
+      const jump = this.source('jump');
       this.play('jump', {
         holdAt: petJumpApexFrame(jump.frameCount),
         onEnded: () => this.resume(),
@@ -275,6 +338,8 @@ export class PetDirector {
       }
       const dt = Math.min((now - last) / 1000, MAX_FOLLOW_DT);
       last = now;
+      // 窗口在光标下移动时浏览器不一定再派发 pointermove，逐帧读一次原生指针。
+      this.advance(press, null);
       const current = this.options.stage.position();
       velocity.x = petSpringStep(velocity.x, current.x, press.target.x, dt);
       velocity.y = petSpringStep(velocity.y, current.y, press.target.y, dt);
@@ -325,9 +390,6 @@ export class PetDirector {
       return;
     }
     this.cancelLoop();
-    if (this.mode === 'roam') {
-      this.options.stage.settle();
-    }
     const status = this.status;
     if (status !== null && !(this.statusSpent && !status.loop)) {
       this.mode = 'status';
@@ -351,7 +413,8 @@ export class PetDirector {
       return;
     }
     const kind = rollPetAmbient(this.options.random());
-    if (kind === 'move' && this.roam()) {
+    if (kind === 'move') {
+      this.run();
       return;
     }
     if (kind === 'idle') {
@@ -363,39 +426,29 @@ export class PetDirector {
     this.play(action, { onEnded: () => this.resume() });
   }
 
-  /** 真实位移的漫游（参考 `tryMove` / `startMoveDrive`）；放不下返回 false。 */
-  private roam(): boolean {
-    const origin = this.options.stage.position();
-    const plan = planPetRoam({
-      x: origin.x,
-      bounds: this.options.stage.bounds(),
-      width: this.options.width(),
-      facing: this.facing,
-      roll: this.options.random(),
-    });
-    if (plan === null) {
-      return false;
-    }
-    this.mode = 'roam';
-    this.facing = plan.facing;
-    this.play(plan.facing === 'right' ? 'run-right' : 'run-left', { loop: true });
-    this.drive(plan, origin.y);
-    return true;
-  }
-
-  private drive(plan: PetRoamPlan, y: number): void {
+  /** 原地跑步：朝向随机或由点击区域指定，播 3–5 个完整步态周期后回待机或当时的状态。 */
+  private run(forced?: 'run-left' | 'run-right'): void {
+    const plan = planPetRun(this.options.random());
+    const clip = forced ?? (plan.facing === 'right' ? 'run-right' : 'run-left');
+    const source = this.source(clip);
+    const duration = (plan.cycles * source.frameCount * 1000) / source.fps;
+    this.play(clip, { loop: true });
     const startedAt = this.options.clock.now();
     this.runLoop((now) => {
-      const step = petRoamPosition(plan, now - startedAt);
-      this.options.stage.moveTo(step.x, y);
-      if (!step.done) {
+      if (now - startedAt < duration) {
         return true;
       }
-      this.options.stage.settle();
-      this.mode = 'ambient';
-      this.play('idle', { onEnded: () => this.resume() });
+      if (forced === undefined) {
+        this.play('idle', { onEnded: () => this.resume() });
+      } else {
+        this.resume();
+      }
       return false;
     });
+  }
+
+  private source(clip: PetClipId): PetClipSource {
+    return petClipSource(this.options.motion, clip, this.options.atlas);
   }
 
   private play(
@@ -406,7 +459,7 @@ export class PetDirector {
     const onEnded = request.onEnded;
     this.options.player.play({
       clip,
-      source: petClipSource(this.options.motion, clip),
+      source: this.source(clip),
       loop: request.loop ?? false,
       rate: PET_CLIPS[clip].playbackRate,
       crossfade: petClipCrossfades(this.options.player.clip, clip),

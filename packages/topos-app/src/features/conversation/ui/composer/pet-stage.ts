@@ -79,6 +79,8 @@ export interface PetWindowGeometry {
 export interface PetWindowPort {
   geometry(): Promise<PetWindowGeometry | null>;
   moveTo(x: number, y: number): Promise<boolean>;
+  /** 全局光标位置（与窗口位置同一坐标系）；取不到返回 `null`。 */
+  cursor?(): Promise<PetPoint | null>;
 }
 
 /**
@@ -93,6 +95,8 @@ export class WindowPetStage implements PetStage {
   private workArea: PetScreenRect | null = null;
   private inFlight = false;
   private queued: PetPoint | null = null;
+  private tracking = false;
+  private cursor: PetPoint | null = null;
 
   constructor(
     private readonly port: PetWindowPort,
@@ -148,6 +152,37 @@ export class WindowPetStage implements PetStage {
 
   pointerOrigin(): PetPoint {
     return this.confirmed;
+  }
+
+  livePointer(): PetPoint | null {
+    return this.tracking ? this.cursor : null;
+  }
+
+  /** 按压期间逐次读取原生光标：上一次返回后才发下一次，不堆积调用。 */
+  trackPointer(active: boolean): void {
+    this.cursor = null;
+    if (this.tracking === active) {
+      return;
+    }
+    this.tracking = active;
+    const read = this.port.cursor?.bind(this.port);
+    if (!active || read === undefined) {
+      return;
+    }
+    const poll = () => {
+      if (!this.tracking) {
+        return;
+      }
+      void read().then((point) => {
+        if (this.tracking && point !== null) {
+          this.cursor = point;
+        }
+        if (this.tracking) {
+          requestAnimationFrame(poll);
+        }
+      });
+    };
+    poll();
   }
 
   private flush(): void {

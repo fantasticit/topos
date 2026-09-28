@@ -72,6 +72,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "set_desktop_pet_scale",
   "desktop_pet_geometry",
   "set_desktop_pet_position",
+  "desktop_pet_cursor",
   "set_desktop_pet_hit_region",
   "set_desktop_pet_input_busy",
   "show_main_window",
@@ -360,6 +361,27 @@ fn set_desktop_pet_position(app: AppHandle, x: f64, y: f64) -> Result<(), String
     .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?
     .set_position(tauri::LogicalPosition::new(x, y))
     .map_err(|error| error.to_string())
+}
+
+#[derive(serde::Serialize)]
+struct DesktopPetCursor {
+  x: f64,
+  y: f64,
+}
+
+/**
+ * 全局光标位置（逻辑坐标，与 `desktop_pet_geometry` 的窗口位置同一坐标系）。
+ * 拖拽独立窗口时以它为准：指针事件的视口坐标以正在移动的窗口为原点，
+ * 用「视口坐标 + 窗口位置」推算会因为窗口位置滞后而来回跳。
+ */
+#[tauri::command]
+fn desktop_pet_cursor(app: AppHandle) -> Result<DesktopPetCursor, String> {
+  let window = app
+    .get_webview_window("desktop-pet")
+    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
+  let scale = window.scale_factor().map_err(|error| error.to_string())?;
+  let cursor = app.cursor_position().map_err(|error| error.to_string())?;
+  Ok(DesktopPetCursor { x: cursor.x / scale, y: cursor.y / scale })
 }
 
 #[tauri::command]
@@ -1625,6 +1647,7 @@ pub fn run() {
       set_desktop_pet_scale,
       desktop_pet_geometry,
       set_desktop_pet_position,
+      desktop_pet_cursor,
       set_desktop_pet_hit_region,
       set_desktop_pet_input_busy,
       show_main_window

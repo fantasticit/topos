@@ -12,7 +12,11 @@ import {
   type PetClipRequest,
   type PetSurface,
 } from '@/features/conversation/ui/composer/pet-clip-player.js';
-import { PetDirector, type PetPoint } from '@/features/conversation/ui/composer/pet-director.js';
+import {
+  PetDirector,
+  type PetAtlas,
+  type PetPoint,
+} from '@/features/conversation/ui/composer/pet-director.js';
 import { PetDomSurface } from '@/features/conversation/ui/composer/pet-dom-surface.js';
 import {
   InlinePetStage,
@@ -32,6 +36,8 @@ export interface PetDirectorRefs {
 export interface PetDirectorConfig {
   readonly petId: string;
   readonly motion: DesktopPetMotionProfile;
+  /** 8×11 图集（有高清版用高清版）：跑步取其中的真实关键帧。 */
+  readonly atlas?: PetAtlas | undefined;
   readonly phase: PetPhase | undefined;
   readonly reducedMotion: boolean;
   readonly windowPort?: PetWindowPort | undefined;
@@ -93,7 +99,7 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
   phaseRef.current = config.phase;
   const busyRef = useRef(config.onInputBusy);
   busyRef.current = config.onInputBusy;
-  const { motion, petId, reducedMotion, windowPort } = config;
+  const { atlas, motion, petId, reducedMotion, windowPort } = config;
   // WebGL 上下文丢失后改用 DOM 画面接着播，编排状态从头开始但动作不中断。
   const [webgl, setWebgl] = useState(true);
 
@@ -137,7 +143,7 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
       clock: browserPetClock,
       random: Math.random,
       reducedMotion,
-      width: () => button.getBoundingClientRect().width,
+      atlas,
       onSquash: squash.run,
       onInputBusy: (busy) => busyRef.current?.(busy),
     });
@@ -149,7 +155,7 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
       clipPlayer.dispose();
       directorRef.current = null;
     };
-  }, [motion, petId, reducedMotion, refs, webgl, windowPort]);
+  }, [atlas, motion, petId, reducedMotion, refs, webgl, windowPort]);
 
   useEffect(() => {
     directorRef.current?.setPhase(config.phase);

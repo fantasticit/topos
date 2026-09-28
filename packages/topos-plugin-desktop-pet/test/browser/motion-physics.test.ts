@@ -10,38 +10,18 @@ import {
   trimPetTrail,
   type PetDragSample,
 } from '@/browser/physics.js';
-import { planPetRoam, petRoamPosition } from '@/browser/roam.js';
+import { planPetRun } from '@/browser/roam.js';
 
 const BOUNDS = { minX: 0, maxX: 1000, minY: 0, maxY: 500 };
 
-describe('漫游规划', () => {
-  it('朝当前方向走，距离在 1.2–2.4 倍身宽之间', () => {
-    const plan = planPetRoam({ x: 400, bounds: BOUNDS, width: 100, facing: 'right', roll: 0 });
-    expect(plan).toMatchObject({ fromX: 400, toX: 520, facing: 'right' });
-    const far = planPetRoam({ x: 400, bounds: BOUNDS, width: 100, facing: 'left', roll: 1 });
-    expect(far).toMatchObject({ toX: 160, facing: 'left' });
-  });
-
-  it('前方放不下就掉头', () => {
-    const plan = planPetRoam({ x: 950, bounds: BOUNDS, width: 100, facing: 'right', roll: 0 });
-    expect(plan).toMatchObject({ toX: 830, facing: 'left' });
-  });
-
-  it('两边都放不下返回空', () => {
-    const narrow = { ...BOUNDS, maxX: 150 };
-    expect(planPetRoam({ x: 75, bounds: narrow, width: 100, facing: 'right', roll: 0 })).toBeNull();
-    expect(planPetRoam({ x: 0, bounds: BOUNDS, width: 0, facing: 'right', roll: 0 })).toBeNull();
-  });
-
-  it('位置从起点单调走到终点，首尾缓入缓出', () => {
-    const plan = { fromX: 0, toX: 200, facing: 'right' as const, durationMs: 2000 };
-    const samples = [0, 90, 180, 1000, 1820, 1910, 2000].map((t) => petRoamPosition(plan, t).x);
-    expect(samples[0]).toBe(0);
-    expect(samples[6]).toBeCloseTo(200, 6);
-    samples.slice(1).forEach((x, index) => expect(x).toBeGreaterThan(samples[index] ?? 0));
-    expect(samples[1] ?? 0).toBeLessThan((200 * 90) / 2000);
-    expect(petRoamPosition(plan, 1999).done).toBe(false);
-    expect(petRoamPosition(plan, 2000).done).toBe(true);
+describe('原地跑步', () => {
+  it('随机数均匀覆盖左右两个方向与 3–5 个周期', () => {
+    const plans = [0, 0.17, 0.34, 0.5, 0.67, 0.84, 0.999].map(planPetRun);
+    expect(plans[0]).toEqual({ facing: 'left', cycles: 3 });
+    expect(plans[1]).toEqual({ facing: 'right', cycles: 3 });
+    expect(plans[6]).toEqual({ facing: 'right', cycles: 5 });
+    expect(new Set(plans.map((plan) => plan.facing))).toEqual(new Set(['left', 'right']));
+    expect(plans.every((plan) => plan.cycles >= 3 && plan.cycles <= 5)).toBe(true);
   });
 });
 
