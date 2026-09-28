@@ -83,12 +83,12 @@ describe('输入框上的桌宠', () => {
     vi.mocked(Math.random).mockReturnValueOnce(0.1).mockReturnValue(0.9);
     const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
     expect(pet.dataset.petClip).toBe('idle');
-    act(() => vi.advanceTimersByTime(500));
-    // 图集第 0 行的真实关键帧，5 FPS 正放再倒放：半秒走到第 2 帧。
+    act(() => vi.advanceTimersByTime(600));
+    // 图集第 0 行的真实关键帧，4 FPS 正放再倒放：0.6 秒走到第 2 帧。
     expect(Number(visibleLayer(pet)?.dataset.petFrame)).toBe(2);
     expect(visibleLayer(pet)?.dataset.petSource).toBe(INSTALLED_PET.spritesheet);
-    // 待机 6 张关键帧正放再倒放共 11 帧 ≈ 2.2 秒，播完才切到小动作。
-    act(() => vi.advanceTimersByTime(1_500));
+    // 待机 6 张关键帧正放再倒放共 11 帧 ≈ 2.75 秒，播完才切到小动作。
+    act(() => vi.advanceTimersByTime(1_900));
     expect(pet.dataset.petClip).toBe('idle');
     act(() => vi.advanceTimersByTime(1_000));
     expect(pet.dataset.petClip).not.toBe('idle');

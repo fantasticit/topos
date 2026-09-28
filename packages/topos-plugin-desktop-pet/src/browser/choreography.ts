@@ -26,15 +26,16 @@ export interface PetClipSpec {
 }
 
 export const PET_CLIPS: Readonly<Record<PetClipId, PetClipSpec>> = {
-  idle: { id: 'idle', row: 0, fps: 5, pingPong: true },
+  // 实机验收：点击回应偏快，整体放慢约 1.5 倍（挥手全程约 2 秒）；跑步保持 10 FPS，再慢就像慢动作。
+  idle: { id: 'idle', row: 0, fps: 4, pingPong: true },
   'run-right': { id: 'run-right', row: 1, fps: 10, pingPong: false },
   'run-left': { id: 'run-left', row: 2, fps: 10, pingPong: false },
-  wave: { id: 'wave', row: 3, fps: 6, pingPong: true },
-  jump: { id: 'jump', row: 4, fps: 8, pingPong: false },
-  failed: { id: 'failed', row: 5, fps: 6, pingPong: true },
-  waiting: { id: 'waiting', row: 6, fps: 6, pingPong: true },
-  working: { id: 'working', row: 7, fps: 6, pingPong: true },
-  review: { id: 'review', row: 8, fps: 6, pingPong: true },
+  wave: { id: 'wave', row: 3, fps: 3.5, pingPong: true },
+  jump: { id: 'jump', row: 4, fps: 5, pingPong: false },
+  failed: { id: 'failed', row: 5, fps: 4, pingPong: true },
+  waiting: { id: 'waiting', row: 6, fps: 4, pingPong: true },
+  working: { id: 'working', row: 7, fps: 5, pingPong: true },
+  review: { id: 'review', row: 8, fps: 4, pingPong: true },
 };
 
 /** 一只宠物的关键帧修正（内置宠物由审计脚本生成，用户宠物没有）。 */

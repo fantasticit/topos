@@ -102,7 +102,7 @@ export function petClipSource(
 }
 
 /** 程序化跳跃的时长（ms），与 `onHop` 的视觉动画一致。 */
-export const PET_HOP_MS = 560;
+export const PET_HOP_MS = 800;
 /** 减少动态效果时一次性片段的首帧停留多久再收尾。 */
 export const PET_REDUCED_MOTION_HOLD_MS = 1_200;
 
