@@ -1,28 +1,18 @@
 import {
-  estimatePetReleaseVelocity,
-  PET_CLICK_REACTIONS,
-  PET_STROKE_DISTANCE,
-  PET_STROKE_GAP_MS,
-  petStrokeClip,
-  petTouchRegion,
-  type PetTouchRegion,
   PET_AMBIENT_ACTIONS,
-  PET_DRAG_THRESHOLD,
+  PET_CLICK_REACTIONS,
   PET_SQUASH_DEPTH,
   petJumpApexFrame,
-  petLandingSquash,
   petPhaseFinaleClip,
-  petSpringStep,
   petStatusClip,
+  petStrokeClip,
   pickWeightedClip,
   planPetRun,
   rollPetAmbient,
-  stepPetThrow,
-  trimPetTrail,
   type PetClipId,
-  type PetDragSample,
   type PetPhase,
   type PetStatusClip,
+  type PetTouchRegion,
 } from '@topos/plugin-desktop-pet/browser';
 
 import type {
@@ -36,6 +26,10 @@ import {
   type PetDirectorOptions,
   type PetPoint,
 } from '@/features/conversation/ui/composer/pet-director-ports.js';
+import {
+  PetGestures,
+  type PetGestureHost,
+} from '@/features/conversation/ui/composer/pet-gestures.js';
 
 export {
   PET_HOP_MS,
@@ -49,46 +43,26 @@ export {
 
 type Mode = 'ambient' | 'status' | 'reaction' | 'drag' | 'throw';
 
-interface Press {
-  readonly start: PetPoint;
-  /** 第一次拿到原生光标时的位置；之后的位移都以它为起点，两种坐标来源不混用。 */
-  liveStart: PetPoint | null;
-  delta: PetPoint;
-  readonly box: PetPoint;
-  dragging: boolean;
-  trail: PetDragSample[];
-  target: PetPoint;
-}
-
-const MAX_FOLLOW_DT = 1 / 30;
-/** 轻放落地的挤压深度：比点击（0.55）轻得多，只是「放下了」的触感。 */
-const PET_GENTLE_LANDING = 0.88;
-
 /**
  * 桌宠编排器：参照 dsh-pet 的 `PetSprite`——片段首尾相接的自主动作链、
  * 点击挤压、拖拽弹簧跟手、甩抛物理，以及任务状态对动作链的接管。
  * 与参考的差异：跑步是原地动画，不移动桌宠（用户验收时的要求）。
  */
-export class PetDirector {
+export class PetDirector implements PetGestureHost {
   private mode: Mode = 'ambient';
   private phase: PetPhase | undefined;
   private status: PetStatusClip | null = null;
   private statusSpent = false;
   private lastAction: PetClipId | undefined;
   private lastReaction: PetClipId | null = null;
-  private press: Press | null = null;
-  private strokeTrail: {
-    readonly region: PetTouchRegion;
-    point: PetPoint;
-    distance: number;
-    at: number;
-  } | null = null;
   private loop: number | null = null;
   private generation = 0;
-  private busy = false;
   private disposed = false;
+  private readonly gestures: PetGestures;
 
-  constructor(private readonly options: PetDirectorOptions) {}
+  constructor(private readonly options: PetDirectorOptions) {
+    this.gestures = new PetGestures(options, this);
+  }
 
   start(phase: PetPhase | undefined): void {
     this.phase = phase;
@@ -124,138 +98,25 @@ export class PetDirector {
 
   /** `client` 是视口坐标（`clientX/Y`）。 */
   pointerDown(client: PetPoint): void {
-    const point = this.toStage(client);
-    this.cancelLoop();
-    this.options.onInterrupt?.();
-    if (this.mode === 'throw') {
-      this.options.stage.settle();
-    }
-    const box = this.options.stage.position();
-    this.press = {
-      start: point,
-      liveStart: null,
-      delta: { x: 0, y: 0 },
-      box,
-      dragging: false,
-      trail: [],
-      target: box,
-    };
-    this.options.stage.trackPointer?.(true);
-    this.setBusy(true);
+    this.gestures.pointerDown(client);
   }
 
   pointerMove(client: PetPoint): void {
-    const press = this.press;
-    if (press !== null) {
-      this.advance(press, client);
-    }
+    this.gestures.pointerMove(client);
   }
 
   /** `ratio` 是松开时指针在桌宠盒内的相对位置，决定点中了人物的哪个部位。 */
-  pointerUp(ratio: PetPoint = { x: 0.5, y: 0.5 }): void {
-    const press = this.press;
-    this.press = null;
-    this.options.stage.trackPointer?.(false);
-    this.setBusy(false);
-    if (press === null) {
-      return;
-    }
-    if (!press.dragging) {
-      this.react(petTouchRegion(ratio.x, ratio.y));
-      return;
-    }
-    this.cancelLoop();
-    const velocity =
-      this.options.reducedMotion || !this.physical()
-        ? null
-        : estimatePetReleaseVelocity(press.trail, this.options.clock.now());
-    if (velocity === null) {
-      // 轻放：原地落下，给一下轻微的落地挤压。
-      if (!this.options.reducedMotion) {
-        this.options.onSquash(PET_GENTLE_LANDING);
-      }
-      this.land();
-      return;
-    }
-    this.throwFrom(this.options.stage.position(), velocity.vx, velocity.vy);
+  pointerUp(ratio?: PetPoint): void {
+    this.gestures.pointerUp(ratio);
   }
 
   pointerCancel(): void {
-    const press = this.press;
-    this.press = null;
-    this.options.stage.trackPointer?.(false);
-    this.setBusy(false);
-    if (press?.dragging === true) {
-      this.cancelLoop();
-      this.land();
-    } else if (press !== null) {
-      this.resume();
-    }
+    this.gestures.pointerCancel();
   }
 
-  /**
-   * 推进一次按压：优先用舞台量到的原生指针，没有时用视口坐标推算。第一次拿到原生指针时，
-   * 以「当前原生位置 − 已有位移」为起点接上，避免两种来源切换时位置跳一下。
-   */
-  private advance(press: Press, client: PetPoint | null): void {
-    const live = this.options.stage.livePointer?.() ?? null;
-    let point: PetPoint;
-    if (live !== null) {
-      press.liveStart ??= { x: live.x - press.delta.x, y: live.y - press.delta.y };
-      point = live;
-      press.delta = { x: live.x - press.liveStart.x, y: live.y - press.liveStart.y };
-    } else if (client !== null) {
-      point = this.toStage(client);
-      press.delta = { x: point.x - press.start.x, y: point.y - press.start.y };
-    } else {
-      return;
-    }
-    if (!press.dragging) {
-      if (Math.hypot(press.delta.x, press.delta.y) < PET_DRAG_THRESHOLD) {
-        return;
-      }
-      press.dragging = true;
-      this.beginDrag();
-    }
-    const now = this.options.clock.now();
-    press.trail = trimPetTrail([...press.trail, { t: now, x: point.x, y: point.y }], now);
-    press.target = this.clamp({ x: press.box.x + press.delta.x, y: press.box.y + press.delta.y });
-    if (this.options.reducedMotion || (press.dragging && !this.physical())) {
-      this.options.stage.moveTo(press.target.x, press.target.y);
-    }
-  }
-
-  /**
-   * 抚摸：指针没有按下、在人物身上划动。同一部位累计划动够一段距离才回应，鼠标路过不算；
-   * 正在播互动片段或被拖拽时不打断。`point` 是视口坐标，`ratio` 是在桌宠盒内的相对位置。
-   */
+  /** 抚摸：指针没有按下、在人物身上划动。 */
   stroke(point: PetPoint, ratio: PetPoint): void {
-    if (
-      this.press !== null ||
-      this.mode === 'reaction' ||
-      this.mode === 'drag' ||
-      this.mode === 'throw'
-    ) {
-      this.strokeTrail = null;
-      return;
-    }
-    const region = petTouchRegion(ratio.x, ratio.y);
-    const now = this.options.clock.now();
-    const trail = this.strokeTrail;
-    if (trail === null || trail.region !== region || now - trail.at > PET_STROKE_GAP_MS) {
-      this.strokeTrail = { region, point, distance: 0, at: now };
-      return;
-    }
-    trail.distance += Math.hypot(point.x - trail.point.x, point.y - trail.point.y);
-    trail.point = point;
-    trail.at = now;
-    if (trail.distance < PET_STROKE_DISTANCE) {
-      return;
-    }
-    this.strokeTrail = null;
-    this.cancelLoop();
-    this.mode = 'reaction';
-    this.perform(petStrokeClip(region));
+    this.gestures.stroke(point, ratio);
   }
 
   /** 键盘或辅助技术触发的点击。 */
@@ -264,15 +125,61 @@ export class PetDirector {
     this.react();
   }
 
-  /** 按压中被销毁（切换宠物、上下文丢失）时也要交还输入占用，否则独立窗口会一直不穿透。 */
   dispose(): void {
     this.disposed = true;
     this.cancelLoop();
-    if (this.press !== null) {
-      this.press = null;
-      this.options.stage.trackPointer?.(false);
+    this.gestures.dispose();
+  }
+
+  // ---- 手势回调 ----
+
+  onPress(): void {
+    this.cancelLoop();
+    this.options.onInterrupt?.();
+  }
+
+  onTap(region: PetTouchRegion): void {
+    this.react(region);
+  }
+
+  /** 拎起：空中接住时已经停在拎起帧，重播会从下蹲帧开始，看起来像被重新拎了一次。 */
+  onDragStart(): void {
+    this.mode = 'drag';
+    const hold = this.holdClip();
+    if (!(this.options.player.clip === hold && this.options.player.held)) {
+      this.play(hold, {
+        holdAt: hold === 'jump' ? petJumpApexFrame(this.source('jump').frameCount) : 0,
+        onEnded: () => this.resume(),
+      });
     }
-    this.setBusy(false);
+  }
+
+  onThrow(): void {
+    this.mode = 'throw';
+  }
+
+  /** 落定：播完拿起片段的后半段再回动作链。 */
+  onLanded(): void {
+    this.mode = 'reaction';
+    if (this.options.player.clip === this.holdClip() && !this.options.reducedMotion) {
+      this.options.player.release();
+      return;
+    }
+    this.resume();
+  }
+
+  onCancelled(): void {
+    this.resume();
+  }
+
+  onStroke(region: PetTouchRegion): void {
+    this.cancelLoop();
+    this.mode = 'reaction';
+    this.perform(petStrokeClip(region));
+  }
+
+  canStroke(): boolean {
+    return this.mode !== 'reaction' && this.mode !== 'drag' && this.mode !== 'throw';
   }
 
   /**
@@ -302,89 +209,9 @@ export class PetDirector {
     this.perform(reaction);
   }
 
-  private beginDrag(): void {
-    this.mode = 'drag';
-    // 空中接住时已经停在拎起帧，重播会从下蹲帧开始，看起来像被重新拎了一次。
-    const hold = this.holdClip();
-    if (!(this.options.player.clip === hold && this.options.player.held)) {
-      this.play(hold, {
-        holdAt: hold === 'jump' ? petJumpApexFrame(this.source('jump').frameCount) : 0,
-        onEnded: () => this.resume(),
-      });
-    }
-    if (!this.options.reducedMotion) {
-      this.follow();
-    }
-  }
-
-  /** 过阻尼弹簧追指针（参考 `startDragFollow`）。 */
-  private follow(): void {
-    const velocity = { x: 0, y: 0 };
-    let last = this.options.clock.now();
-    this.runLoop((now) => {
-      const press = this.press;
-      if (press === null) {
-        return false;
-      }
-      const dt = Math.min((now - last) / 1000, MAX_FOLLOW_DT);
-      last = now;
-      // 窗口在光标下移动时浏览器不一定再派发 pointermove，逐帧读一次原生指针。
-      this.advance(press, null);
-      if (!this.physical()) {
-        return true;
-      }
-      const current = this.options.stage.position();
-      velocity.x = petSpringStep(velocity.x, current.x, press.target.x, dt);
-      velocity.y = petSpringStep(velocity.y, current.y, press.target.y, dt);
-      this.options.stage.moveTo(current.x + velocity.x * dt, current.y + velocity.y * dt);
-      return true;
-    });
-  }
-
-  /** 重力、撞边反弹、落地摩擦（参考 `startThrow`）。 */
-  private throwFrom(start: PetPoint, vx: number, vy: number): void {
-    this.mode = 'throw';
-    let state = { x: start.x, y: start.y, vx, vy };
-    let last = this.options.clock.now();
-    let wasGrounded = false;
-    this.runLoop((now) => {
-      const dt = (now - last) / 1000;
-      last = now;
-      const impact = state.vy;
-      const next = stepPetThrow(state, dt, this.options.stage.bounds());
-      state = next;
-      this.options.stage.moveTo(next.x, next.y);
-      if (next.bounced && next.grounded && !wasGrounded) {
-        this.options.onSquash(petLandingSquash(impact));
-      }
-      wasGrounded = next.grounded;
-      if (next.atRest) {
-        this.land();
-        return false;
-      }
-      return true;
-    });
-  }
-
-  /** 松手、落定：播完拿起片段的后半段再回动作链。 */
-  private land(): void {
-    const at = this.options.stage.position();
-    const kept = this.clamp(at);
-    if (kept.x !== at.x || kept.y !== at.y) {
-      this.options.stage.moveTo(kept.x, kept.y);
-    }
-    this.options.stage.settle();
-    this.mode = 'reaction';
-    if (this.options.player.clip === this.holdClip() && !this.options.reducedMotion) {
-      this.options.player.release();
-      return;
-    }
-    this.resume();
-  }
-
   /** 互动与状态片段结束后：有状态片段就回状态，否则进自主动作链。 */
   private resume(): void {
-    if (this.disposed || this.press !== null) {
+    if (this.disposed || this.gestures.pressing) {
       return;
     }
     this.cancelLoop();
@@ -477,25 +304,6 @@ export class PetDirector {
     return this.options.fixes?.fakeJump === true ? 'idle' : 'jump';
   }
 
-  /**
-   * 输入框旁的桌宠拖拽与轻放都夹在可活动范围内：不压住输入区，也不留在视口外找不回来。
-   * 独立窗口不夹——它的范围是窗口所在那块屏的工作区，夹住就拖不到另一块屏上去。
-   */
-  private clamp(point: PetPoint): PetPoint {
-    if (!this.physical()) {
-      return point;
-    }
-    const bounds = this.options.stage.bounds();
-    return {
-      x: Math.min(bounds.maxX, Math.max(bounds.minX, point.x)),
-      y: Math.min(bounds.maxY, Math.max(bounds.minY, point.y)),
-    };
-  }
-
-  private physical(): boolean {
-    return this.options.stage.physics !== false;
-  }
-
   private source(clip: PetClipId, loop = false): PetClipSource {
     return petClipSource(
       this.options.motion,
@@ -516,7 +324,7 @@ export class PetDirector {
     // 否则编排器会永远停在「互动」里，再也不响应任务状态。
     if (this.options.reducedMotion && onEnded !== undefined && request.loop !== true) {
       this.options.clock.setTimeout(() => {
-        if (generation === this.generation && !this.disposed && this.press === null) {
+        if (generation === this.generation && !this.disposed && !this.gestures.pressing) {
           onEnded();
         }
       }, PET_REDUCED_MOTION_HOLD_MS);
@@ -552,18 +360,6 @@ export class PetDirector {
     if (this.loop !== null) {
       this.options.clock.cancelFrame(this.loop);
       this.loop = null;
-    }
-  }
-
-  private toStage(client: PetPoint): PetPoint {
-    const origin = this.options.stage.pointerOrigin();
-    return { x: client.x + origin.x, y: client.y + origin.y };
-  }
-
-  private setBusy(busy: boolean): void {
-    if (this.busy !== busy) {
-      this.busy = busy;
-      this.options.onInputBusy?.(busy);
     }
   }
 }
