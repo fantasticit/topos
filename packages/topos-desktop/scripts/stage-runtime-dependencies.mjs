@@ -218,6 +218,10 @@ export async function stageExternalRuntimeDependencies(options) {
       if (optional && !(await supportsTarget(dependency, options.target))) {
         continue;
       }
+      // 调用方按目标平台显式排除的包（例如 Windows 专用、却没在清单里声明 `os` 的受限令牌启动器）。
+      if (options.exclude?.includes(name)) {
+        continue;
+      }
       roots.push({
         name,
         consumer,

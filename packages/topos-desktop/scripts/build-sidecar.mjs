@@ -367,6 +367,9 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
       os: platformOfTriple(triple),
       cpu: triple.startsWith('aarch64') ? 'arm64' : 'x64',
     },
+    // 受限令牌启动器只服务 Windows，而它的清单没有声明 `os`，按可选依赖的平台判定挡不住它；
+    // 它和它的原生链一律由 `stageWindowsLauncher` 按目标平台铺设。
+    exclude: [WINDOWS_ACL_PACKAGE],
   });
   await stageWindowsLauncher(copy, triple);
   return target;
