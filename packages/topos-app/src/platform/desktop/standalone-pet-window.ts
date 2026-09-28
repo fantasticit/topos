@@ -2,7 +2,7 @@ import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 import {
   desktopPetMotionProfileOf,
   type DesktopPetMotionProfile,
-} from '@/shared/lib/desktop-pet-motion.js';
+} from '@topos/plugin-desktop-pet/browser';
 
 type Invoke = (command: string, args?: unknown) => Promise<unknown>;
 type Unlisten = () => void;
@@ -16,7 +16,7 @@ type Listen = (event: string, handler: (event: NativeEvent) => void) => Promise<
 export type StandalonePetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
 
 export interface StandalonePetAsset {
-  readonly schemaVersion?: 1 | 2;
+  readonly schemaVersion: 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -26,7 +26,7 @@ export interface StandalonePetAsset {
   readonly hdSpritesheet?: string | undefined;
   /** 主题光效随快照一起带过去，独立窗口与输入框旁显示同一套光效。 */
   readonly aura?: { readonly halo: string; readonly particles: string } | undefined;
-  readonly motion?: DesktopPetMotionProfile | undefined;
+  readonly motion: DesktopPetMotionProfile;
   readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
@@ -34,15 +34,10 @@ export interface StandalonePetAsset {
   readonly cellHeight: 208;
 }
 
-interface NativeWindow {
-  startDragging?: () => Promise<void>;
-}
-
 export interface StandalonePetGlobals {
   readonly __TAURI__?: {
     readonly core?: { readonly invoke?: Invoke };
     readonly event?: { readonly listen?: Listen };
-    readonly window?: { readonly getCurrentWindow?: () => NativeWindow };
   };
   readonly __TAURI_INTERNALS__?: { readonly invoke?: Invoke };
 }
@@ -64,12 +59,12 @@ export interface StandalonePetSnapshot {
 }
 
 export const STANDALONE_PET_CHANNEL = 'topos.desktop-pet';
-export const STANDALONE_PET_STORAGE_KEY = 'topos.desktop-pet.snapshot.v1';
+export const STANDALONE_PET_STORAGE_KEY = 'topos.desktop-pet.snapshot';
 export const STANDALONE_PET_VISIBILITY_REQUEST = 'desktop-pet-visibility-request';
 
 const FALLBACK_SNAPSHOT: StandalonePetSnapshot = {
   visible: true,
-  selectedPetId: 'xiaoda-v1',
+  selectedPetId: 'mai-senpai',
   petScale: 1,
   phase: 'idle',
 };
@@ -190,22 +185,72 @@ export async function connectStandalonePetVisibility(
   }
 }
 
-export async function startStandalonePetDrag(globals: StandalonePetGlobals): Promise<boolean> {
-  try {
-    const current = globals.__TAURI__?.window?.getCurrentWindow?.();
-    if (current?.startDragging !== undefined) {
-      await current.startDragging();
-      return true;
-    }
-    const invoke = invokeOf(globals);
-    if (invoke === undefined) {
-      return false;
-    }
-    await invoke('plugin:window|start_dragging', { label: 'desktop-pet' });
-    return true;
-  } catch {
-    return false;
+interface ScreenRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+function screenRectOf(value: unknown): ScreenRect | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
   }
+  const rect = value as Record<string, unknown>;
+  const numbers = [rect.x, rect.y, rect.width, rect.height];
+  return numbers.every((one) => typeof one === 'number' && Number.isFinite(one))
+    ? (rect as unknown as ScreenRect)
+    : null;
+}
+
+/**
+ * 独立桌宠窗口的原生移动口：拖拽时逐帧移动整个窗口，并读取全局光标位置；
+ * 几何取窗口所在显示器的工作区。取不到时返回 `null`，舞台原地不动。
+ */
+export function standalonePetWindowPort(globals: StandalonePetGlobals) {
+  return {
+    async geometry(): Promise<{ window: ScreenRect; workArea: ScreenRect } | null> {
+      try {
+        const value = (await invokeOf(globals)?.('desktop_pet_geometry')) as
+          { readonly window?: unknown; readonly workArea?: unknown } | undefined;
+        const window = screenRectOf(value?.window);
+        const workArea = screenRectOf(value?.workArea);
+        return window === null || workArea === null ? null : { window, workArea };
+      } catch {
+        return null;
+      }
+    },
+    moveTo(x: number, y: number): Promise<boolean> {
+      return invokeCommand(globals, 'set_desktop_pet_position', { x, y });
+    },
+    async cursor(): Promise<{ x: number; y: number } | null> {
+      try {
+        const value = (await invokeOf(globals)?.('desktop_pet_cursor')) as
+          { readonly x?: unknown; readonly y?: unknown } | undefined;
+        return typeof value?.x === 'number' && typeof value.y === 'number'
+          ? { x: value.x, y: value.y }
+          : null;
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+/** 上报身体区（窗口内逻辑坐标）：原生侧据此让其余透明区域点击穿透。 */
+export function setStandalonePetHitRegion(
+  globals: StandalonePetGlobals,
+  rect: ScreenRect,
+): Promise<boolean> {
+  return invokeCommand(globals, 'set_desktop_pet_hit_region', { ...rect });
+}
+
+/** 拖拽中或快捷栏打开时整窗保持可交互，否则按身体区判定（参考 dsh-pet 的 inputBusy）。 */
+export function setStandalonePetInputBusy(
+  globals: StandalonePetGlobals,
+  busy: boolean,
+): Promise<boolean> {
+  return invokeCommand(globals, 'set_desktop_pet_input_busy', { busy });
 }
 
 async function invokeCommand(
@@ -238,11 +283,7 @@ function isAura(value: unknown): boolean {
 }
 
 function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
-  return row.motion === undefined || desktopPetMotionProfileOf(row.motion) !== undefined;
-}
-
-function hasSupportedPetSchemaVersion(row: Record<string, unknown>): boolean {
-  return row.schemaVersion === undefined || row.schemaVersion === 1 || row.schemaVersion === 2;
+  return desktopPetMotionProfileOf(row.motion) !== undefined;
 }
 
 function isInstalledPet(value: unknown): value is StandalonePetAsset {
@@ -252,7 +293,7 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
   const row = value as Record<string, unknown>;
   return (
     typeof row.id === 'string' &&
-    hasSupportedPetSchemaVersion(row) &&
+    row.schemaVersion === 2 &&
     typeof row.name === 'string' &&
     typeof row.description === 'string' &&
     (row.origin === 'builtin' || row.origin === 'user') &&

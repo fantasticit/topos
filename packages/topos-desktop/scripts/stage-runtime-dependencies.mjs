@@ -202,14 +202,30 @@ export async function stageExternalRuntimeDependencies(options) {
       workspacePackage.name === '@topos/host'
         ? ''
         : path.join('node_modules', ...workspacePackage.name.split('/'));
-    for (const [name, range] of await dependenciesOf(source, true)) {
+    for (const [name, range, optional] of await dependenciesOf(source, true)) {
       if (typeof range === 'string' && range.startsWith('workspace:')) {
+        continue;
+      }
+      let dependency;
+      try {
+        dependency = await packageRootOf(name, path.join(source, 'package.json'));
+      } catch (error) {
+        if (optional) {
+          continue;
+        }
+        throw error;
+      }
+      if (optional && !(await supportsTarget(dependency, options.target))) {
+        continue;
+      }
+      // 调用方按目标平台显式排除的包（例如 Windows 专用、却没在清单里声明 `os` 的受限令牌启动器）。
+      if (options.exclude?.includes(name)) {
         continue;
       }
       roots.push({
         name,
         consumer,
-        source: await packageRootOf(name, path.join(source, 'package.json')),
+        source: dependency,
       });
     }
   }

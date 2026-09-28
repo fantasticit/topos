@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 
 import {
   connectStandalonePetVisibility,
@@ -7,14 +8,16 @@ import {
   resizeStandalonePet,
   setStandalonePetVisible,
   showMainWindow,
-  startStandalonePetDrag,
+  setStandalonePetHitRegion,
+  setStandalonePetInputBusy,
+  standalonePetWindowPort,
   writeStandalonePetSnapshot,
   type StandalonePetSnapshot,
 } from '@/platform/desktop/standalone-pet-window.js';
 
 const SNAPSHOT: StandalonePetSnapshot = {
   visible: true,
-  selectedPetId: 'xiaoda-v1',
+  selectedPetId: 'mai-senpai',
   petScale: 4,
   phase: 'running',
 };
@@ -43,6 +46,7 @@ describe('独立桌宠窗口桥', () => {
         ...SNAPSHOT,
         selectedPetId: 'user-pet',
         pet: {
+          ...DEFAULT_DESKTOP_PET,
           id: 'user-pet',
           name: '用户宠物',
           description: '原生动作宠物',
@@ -65,6 +69,7 @@ describe('独立桌宠窗口桥', () => {
       ...SNAPSHOT,
       selectedPetId: 'mai-senpai',
       pet: {
+        ...DEFAULT_DESKTOP_PET,
         id: 'mai-senpai',
         name: '麻衣学姐',
         description: '内置动画宠物',
@@ -87,6 +92,7 @@ describe('独立桌宠窗口桥', () => {
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
       pet: {
+        ...DEFAULT_DESKTOP_PET,
         id: 'azure-muse',
         name: '蓝霜缪斯',
         description: '内置动画宠物',
@@ -110,6 +116,7 @@ describe('独立桌宠窗口桥', () => {
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
       pet: {
+        ...DEFAULT_DESKTOP_PET,
         id: 'azure-muse',
         name: '蓝霜缪斯',
         description: '内置动画宠物',
@@ -132,6 +139,7 @@ describe('独立桌宠窗口桥', () => {
       ...SNAPSHOT,
       selectedPetId: 'azure-muse',
       pet: {
+        ...DEFAULT_DESKTOP_PET,
         id: 'azure-muse',
         name: '蓝霜缪斯',
         description: '内置动画宠物',
@@ -176,8 +184,8 @@ describe('独立桌宠窗口桥', () => {
   });
 
   const MOTION = {
-    schemaVersion: 1,
-    renderer: 'topos-webgl-v1',
+    schemaVersion: 2,
+    renderer: 'topos-webgl-v2',
     cellWidth: 192,
     cellHeight: 208,
     pixelRatio: 3,
@@ -194,17 +202,18 @@ describe('独立桌宠窗口桥', () => {
         'review',
       ][row],
       row,
-      strip: `/assets/pets/smooth/azure-muse/row-${String(row)}.webp`,
+      strip: `/assets/pets/actions/azure-muse/row-${String(row)}.webp`,
       keyFrameCount: 6,
-      textureFrameCount: 18,
-      loopFrameCount: 18,
-      onceFrameCount: 16,
-      fps: 12,
+      textureFrameCount: 24,
+      loopFrameCount: 24,
+      onceFrameCount: 24,
+      fps: 24,
       interpolate: true,
       blockedBlendFrames: [],
     })),
   };
   const nativePet = (motion: unknown) => ({
+    schemaVersion: 2,
     id: 'azure-muse',
     name: '蓝霜缪斯',
     description: '内置动画宠物',
@@ -239,7 +248,7 @@ describe('独立桌宠窗口桥', () => {
         ...nativePet({
           ...MOTION,
           actions: MOTION.actions.map((action, row) =>
-            row === 1 ? { ...action, fps: 8 } : action,
+            row === 1 ? { ...action, fps: 7 } : action,
           ),
         }),
       },
@@ -259,7 +268,7 @@ describe('独立桌宠窗口桥', () => {
   });
 
   it.each([
-    ['不是数组', '/assets/pets/smooth/azure-muse/row-0.webp'],
+    ['不是数组', '/assets/pets/actions/azure-muse/row-0.webp'],
     ['缺少动作', MOTION.actions.slice(0, 8)],
   ])('动作清单%s时整只宠物作废', (_label, actions) => {
     const serialized = JSON.stringify({
@@ -293,7 +302,7 @@ describe('独立桌宠窗口桥', () => {
   it('坏快照明确回落，不把任意对象交给渲染器', () => {
     expect(readStandalonePetSnapshot({ getItem: () => '{"visible":"yes"}' })).toEqual({
       visible: true,
-      selectedPetId: 'xiaoda-v1',
+      selectedPetId: 'mai-senpai',
       petScale: 1,
       phase: 'idle',
     });
@@ -318,14 +327,44 @@ describe('独立桌宠窗口桥', () => {
     expect(invoke).toHaveBeenNthCalledWith(3, 'show_main_window');
   });
 
-  it('超过阈值后把拖拽交给当前原生窗口', async () => {
-    const startDragging = vi.fn(async () => undefined);
-    await expect(
-      startStandalonePetDrag({
-        __TAURI__: { window: { getCurrentWindow: () => ({ startDragging }) } },
-      }),
-    ).resolves.toBe(true);
-    expect(startDragging).toHaveBeenCalledOnce();
+  it('窗口移动口读取窗口与工作区几何，逐帧移动整个窗口', async () => {
+    const invoke = vi.fn(async (command: string) =>
+      command === 'desktop_pet_geometry'
+        ? {
+            window: { x: 100, y: 200, width: 248, height: 292 },
+            workArea: { x: 0, y: 25, width: 1440, height: 875 },
+          }
+        : undefined,
+    );
+    const port = standalonePetWindowPort({ __TAURI__: { core: { invoke } } });
+    await expect(port.geometry()).resolves.toEqual({
+      window: { x: 100, y: 200, width: 248, height: 292 },
+      workArea: { x: 0, y: 25, width: 1440, height: 875 },
+    });
+    await expect(port.moveTo(120, 210)).resolves.toBe(true);
+    expect(invoke).toHaveBeenLastCalledWith('set_desktop_pet_position', { x: 120, y: 210 });
+  });
+
+  it('几何缺字段或原生侧不可用时返回空，舞台原地不动', async () => {
+    const broken = standalonePetWindowPort({
+      __TAURI__: { core: { invoke: async () => ({ window: { x: 1 } }) } },
+    });
+    await expect(broken.geometry()).resolves.toBeNull();
+    await expect(standalonePetWindowPort({}).geometry()).resolves.toBeNull();
+  });
+
+  it('上报身体区与输入占用，供原生侧决定点击穿透', async () => {
+    const invoke = vi.fn(async () => undefined);
+    const globals = { __TAURI__: { core: { invoke } } };
+    await setStandalonePetHitRegion(globals, { x: 40, y: 18, width: 116, height: 192 });
+    expect(invoke).toHaveBeenLastCalledWith('set_desktop_pet_hit_region', {
+      x: 40,
+      y: 18,
+      width: 116,
+      height: 192,
+    });
+    await setStandalonePetInputBusy(globals, true);
+    expect(invoke).toHaveBeenLastCalledWith('set_desktop_pet_input_busy', { busy: true });
   });
 
   it('接收壳层原生关闭事件，并在卸载时注销监听', async () => {

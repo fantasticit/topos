@@ -2,7 +2,15 @@ import { Bell, ChatCircleText, IconContext, Power, Waveform } from '@phosphor-ic
 import { Button } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { DESKTOP_PET_V1, type AnimatedDesktopPet } from '@/features/preferences/model/index.js';
+import {
+  PET_SIDE_ALLOWANCE,
+  type PetWindowPort,
+} from '@/features/conversation/ui/composer/pet-stage.js';
+
+import {
+  DEFAULT_DESKTOP_PET,
+  type AnimatedDesktopPet,
+} from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
@@ -22,14 +30,26 @@ interface StandaloneDesktopPetProps {
   readonly initialSnapshot: StandaloneDesktopPetSnapshot;
   readonly channelName: string;
   readonly onShowMain: () => Promise<boolean>;
-  readonly onWindowDrag: () => Promise<boolean>;
+  /** 拖拽时移动整个窗口。 */
+  readonly windowPort: PetWindowPort;
+  /** 身体区（窗口内坐标）：其余透明区域点击穿透。 */
+  readonly onHitRegion: (rect: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }) => Promise<boolean>;
+  /** 拖拽中或快捷栏打开时整窗可交互。 */
+  readonly onInputBusy: (busy: boolean) => Promise<boolean>;
   readonly onClose: () => Promise<boolean>;
   readonly onRestoreVisibility: (visible: boolean) => Promise<boolean>;
   readonly onWindowResize: (scale: number) => Promise<boolean>;
 }
 
 export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
-  const { initialSnapshot, onRestoreVisibility, onWindowResize } = props;
+  const { initialSnapshot, onHitRegion, onInputBusy, onRestoreVisibility, onWindowResize } = props;
+  const [petBusy, setPetBusy] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [snapshot, setSnapshot] = useState(props.initialSnapshot);
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
@@ -37,7 +57,7 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
   const petAsset = useRef<AnimatedDesktopPet | undefined>(props.initialSnapshot.pet);
   const channel = useRef<BroadcastChannel | null>(null);
   const resizing = useRef(false);
-  const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
+  const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DEFAULT_DESKTOP_PET;
   const stageSize = standalonePetContentSize(snapshot.petScale);
 
   const scheduleToolbarClose = () => {
@@ -45,6 +65,12 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
       window.clearTimeout(closeTimer.current);
     }
     closeTimer.current = window.setTimeout(() => setToolbarOpen(false), TOOLBAR_TIMEOUT_MS);
+  };
+
+  /** 双击与右键都开关快捷菜单；打开后照旧按时自动收起。 */
+  const toggleToolbar = () => {
+    setToolbarOpen((open) => !open);
+    scheduleToolbarClose();
   };
 
   const applySnapshot = useCallback(
@@ -124,38 +150,61 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     [],
   );
 
+  useEffect(() => {
+    void onInputBusy(petBusy || toolbarOpen);
+  }, [onInputBusy, petBusy, toolbarOpen]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (stage === null) {
+      return undefined;
+    }
+    const report = () => {
+      const rect = stage.getBoundingClientRect();
+      const side = rect.width * PET_SIDE_ALLOWANCE;
+      void onHitRegion({
+        x: rect.left + side,
+        y: rect.top,
+        width: Math.max(0, rect.width - side * 2),
+        height: rect.height,
+      });
+    };
+    report();
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(report);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [onHitRegion, stageSize]);
+
   return (
     <IconContext.Provider value={{ weight: 'regular', size: 20 }}>
       <main
         className={styles.surface}
         data-standalone-pet="true"
         data-toolbar-open={toolbarOpen ? 'true' : 'false'}
-        onClick={(event) => {
-          if (event.defaultPrevented || event.target !== event.currentTarget) {
-            return;
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) {
+            setToolbarOpen(false);
           }
-          setToolbarOpen((open) => !open);
-          scheduleToolbarClose();
         }}
       >
         <div
+          ref={stageRef}
           className={styles.petStage}
           data-standalone-pet-stage="true"
           style={{ width: stageSize, height: stageSize }}
-          onClick={(event) => {
-            if (event.defaultPrevented) {
-              return;
-            }
-            setToolbarOpen((open) => !open);
-            scheduleToolbarClose();
-          }}
         >
           <DesktopPet
             phase={snapshot.phase}
             pet={pet}
             scale={snapshot.petScale}
             standalone
-            onWindowDrag={props.onWindowDrag}
+            windowPort={props.windowPort}
+            onInputBusy={setPetBusy}
+            onDoubleTap={toggleToolbar}
+            onContextMenu={toggleToolbar}
           />
         </div>
         <nav className={styles.toolbar} aria-label="桌宠快捷操作" aria-hidden={!toolbarOpen}>

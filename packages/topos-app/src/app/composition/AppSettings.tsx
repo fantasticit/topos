@@ -4,7 +4,7 @@ import {
   type ExternalAgentPort,
 } from '@/features/external-agent/index.js';
 import { X } from '@phosphor-icons/react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
 import { AppModal } from '../../shared/ui/AppOverlay.js';
@@ -91,13 +91,14 @@ function availablePanes(props: {
     ((query: { sessionId: string; runId: string }) => Promise<RunDetail>) | undefined;
   readonly memory?: MemoryPort | undefined;
   readonly security?: SecurityPort | undefined;
+  readonly desktopPetEnabled?: boolean | undefined;
 }): readonly SettingsPane[] {
   return [
     ...(props.externalAgents ? (['agent-conversation'] as const) : []),
     ...(props.assistants?.assistants === undefined ? [] : (['assistants'] as const)),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     'appearance',
-    'pet',
+    ...(props.desktopPetEnabled === false ? [] : (['pet'] as const)),
     'shortcuts',
     'model',
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
@@ -194,7 +195,7 @@ function petPane(
   return (
     <PetCenter
       visible={visible ?? true}
-      selectedPetId={selectedPetId ?? 'xiaoda-v1'}
+      selectedPetId={selectedPetId ?? 'mai-senpai'}
       scale={petScale ?? 1}
       independent={petIndependent ?? false}
       pets={pets ?? []}
@@ -218,6 +219,8 @@ export function AppSettings(props: {
   motion?: Appearance['motion'];
   fontSmoothing?: Appearance['fontSmoothing'];
   petVisible?: boolean;
+  /** 桌宠插件停用时不贡献设置入口或面板。 */
+  desktopPetEnabled?: boolean;
   selectedPetId?: string;
   petScale?: number;
   petIndependent?: boolean;
@@ -278,7 +281,9 @@ export function AppSettings(props: {
   const models = props.models ?? [];
   const [pane, setPane] = useState<SettingsPane>(
     () =>
-      props.initialPane ??
+      (props.initialPane === 'pet' && props.desktopPetEnabled === false
+        ? 'appearance'
+        : props.initialPane) ??
       (props.assistants?.assistants === undefined ? 'appearance' : 'assistants'),
   );
   /*
@@ -286,6 +291,11 @@ export function AppSettings(props: {
    * 而判歪的那一次形态是：按钮在、点进去一片空白。
    */
   const panes = availablePanes(props);
+  useEffect(() => {
+    if (props.desktopPetEnabled === false && pane === 'pet') {
+      setPane('appearance');
+    }
+  }, [pane, props.desktopPetEnabled]);
   return (
     <AppModal
       open
@@ -379,7 +389,7 @@ export function AppSettings(props: {
                 dispatch={props.dispatch}
               />
             ) : null}
-            {pane === 'pet'
+            {pane === 'pet' && props.desktopPetEnabled !== false
               ? petPane(
                   props.petVisible,
                   props.selectedPetId,

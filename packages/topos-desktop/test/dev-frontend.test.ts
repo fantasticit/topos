@@ -1,5 +1,7 @@
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import net from 'node:net';
+import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -108,6 +110,15 @@ describe('构建之后把 sidecar 重铺一遍', () => {
     expect(ran[0]).toContain('build');
     expect(ran[1]).toBe('stage');
     expect(ran[2]).toBe('frontend');
+  });
+
+  it('开发准备调用完整 sidecar 构建，而不是只铺包树遗漏 Tauri externalBin', async () => {
+    const source = await readFile(
+      path.resolve(import.meta.dirname, '../scripts/ensure-app-dev.mjs'),
+      'utf8',
+    );
+    expect(source).toContain("import { buildSidecar } from './build-sidecar.mjs'");
+    expect(source).toContain('options.stage ?? buildSidecar');
   });
 
   it('铺包失败就不起前端——起了的话跑的是上一次那份拷贝', async () => {

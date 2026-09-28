@@ -29,4 +29,5 @@ const LABELS: Readonly<Record<string, string>> = {
   mcp: 'MCP',
   'external-agent': 'Agent 运行时',
   connectors: '助理通道',
+  'desktop-pet': '桌面宠物',
 };

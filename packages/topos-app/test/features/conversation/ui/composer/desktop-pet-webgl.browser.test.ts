@@ -2,15 +2,34 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import react from '@vitejs/plugin-react';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { chromium, webkit, type Browser, type BrowserType, type Page } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_ALIAS } from '@/../vitest.alias.js';
+import { PET_HOP_MS } from '@/features/conversation/ui/composer/pet-director.js';
+import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/index.js';
 
-it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () => {
+/*
+ * 真实 Chromium + WebGL：动作链是否真的首尾相接、拖拽是否真的跟手、甩出去是否真的落地，
+ * 只有在真实的帧循环里才看得到。
+ */
+let server: ViteDevServer;
+let browser: Browser;
+let baseUrl: string;
+
+/*
+ * 两种内核都跑：桌面端是 WKWebView。macOS 的 WebKit 里 `screenY` 是翻转的，
+ * 只跑 Chromium 时按 screenY 算拖拽位移的实现全绿，到了桌面端却上下颠倒。
+ */
+const ENGINES: readonly (readonly [string, BrowserType])[] = [
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+];
+
+beforeAll(async () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
-  const server = await createServer({
+  server = await createServer({
     root,
     configFile: false,
     plugins: [react()],
@@ -18,215 +37,214 @@ it('活动桌宠在透明 WebGL 画布中只加载当前动作条带', async () 
     server: { host: '127.0.0.1', port: 0 },
   });
   await server.listen();
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage({ viewport: { width: 500, height: 500 } });
-    await page.addInitScript(() => {
-      const original = WebGLRenderingContext.prototype.drawArrays;
-      Object.defineProperty(window, '__petDrawCount', { value: 0, writable: true });
-      WebGLRenderingContext.prototype.drawArrays = function (...args) {
-        (window as typeof window & { __petDrawCount: number }).__petDrawCount += 1;
-        return original.apply(this, args);
-      };
-    });
-    const imageRequests: string[] = [];
-    page.on('request', (request) => {
-      if (request.resourceType() === 'image' && request.url().includes('/smooth/')) {
-        imageRequests.push(request.url());
-      }
-    });
-    await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?tiled=1`);
+  baseUrl = server.resolvedUrls?.local[0] ?? '';
+}, 60_000);
+
+afterAll(async () => {
+  await server?.close();
+});
+
+async function open(query: string, reducedMotion: 'reduce' | 'no-preference' = 'no-preference') {
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 }, reducedMotion });
+  await page.addInitScript(() => {
+    const original = WebGLRenderingContext.prototype.drawArrays;
+    Object.defineProperty(window, '__petDraws', { value: 0, writable: true });
+    WebGLRenderingContext.prototype.drawArrays = function (...args) {
+      (window as typeof window & { __petDraws: number }).__petDraws += 1;
+      return original.apply(this, args);
+    };
+  });
+  await page.goto(`${baseUrl}test/desktop-pet-webgl.html?${query}`);
+  await expect
+    .poll(() => page.locator('[data-pet-renderer="webgl"]').getAttribute('data-pet-ready'), {
+      timeout: 15_000,
+    })
+    .toBe('true');
+  return page;
+}
+
+const clipOf = (page: Page) => page.locator('[data-desktop-pet]').getAttribute('data-pet-clip');
+const draws = (page: Page) =>
+  page.evaluate(() => (window as typeof window & { __petDraws: number }).__petDraws);
+const offsetOf = (page: Page) =>
+  page.locator('[data-desktop-pet]').evaluate((node) => ({
+    x: Number.parseFloat((node as HTMLElement).style.getPropertyValue('--pet-drag-x') || '0'),
+    y: Number.parseFloat((node as HTMLElement).style.getPropertyValue('--pet-drag-y') || '0'),
+  }));
+
+async function petCenter(page: Page) {
+  const box = await page.locator('[data-desktop-pet]').boundingBox();
+  return { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 };
+}
+
+describe.each(ENGINES)('桌宠编排（真实浏览器 · %s）', (name, engine) => {
+  beforeAll(async () => {
+    browser = await engine.launch();
+  }, 60_000);
+
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  it('透明画布持续绘制待机片段，播完按动作链换下一段', async () => {
+    // 朝向、待机、小动作（挥手）
+    const page = await open('random=0.1,0.1,0.9,0.1');
+    expect(await clipOf(page)).toBe('idle');
     const canvas = page.locator('[data-pet-renderer="webgl"]');
-    await expect
-      .poll(() => canvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
-      .toBe('true');
-
-    expect(await canvas.getAttribute('data-pet-source')).toContain('/row-7.webp');
-    expect(await canvas.getAttribute('data-pet-frame-interpolation')).toBe('true');
-    await page.evaluate(() => {
-      (window as typeof window & { __petDrawCount: number }).__petDrawCount = 0;
-    });
-    await page.waitForTimeout(220);
     expect(
-      await page.evaluate(
-        () => (window as typeof window & { __petDrawCount: number }).__petDrawCount,
-      ),
-    ).toBeGreaterThan(6);
-    expect(imageRequests).toHaveLength(1);
-    expect(imageRequests[0]).toContain('/row-7.webp');
-    expect(
-      await canvas.evaluate((node) => (node as HTMLCanvasElement).getContext('webgl') !== null),
-    ).toBe(true);
-    const surface = await canvas.evaluate((node) => {
-      const canvasNode = node as HTMLCanvasElement;
-      return {
-        width: canvasNode.width,
-        height: canvasNode.height,
-        background: getComputedStyle(canvasNode).backgroundColor,
-      };
-    });
-    expect(surface.width).toBeGreaterThanOrEqual(192);
-    expect(surface.height).toBeGreaterThanOrEqual(192);
-    expect(surface.background).toBe('rgba(0, 0, 0, 0)');
-
-    const fallback = page.locator('[data-pet-renderer="dom-fallback"]');
-    expect(await fallback.getAttribute('data-pet-hidden')).toBe('true');
-    await canvas.evaluate((node) =>
-      node.dispatchEvent(new Event('webglcontextlost', { cancelable: true })),
-    );
-    await expect.poll(() => canvas.getAttribute('data-pet-ready')).toBe('false');
-    expect(await fallback.getAttribute('data-pet-hidden')).toBeNull();
-    await canvas.evaluate((node) => node.dispatchEvent(new Event('webglcontextrestored')));
-    await expect
-      .poll(() => canvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
-      .toBe('true');
+      await canvas.evaluate((node) => getComputedStyle(node as HTMLElement).backgroundColor),
+    ).toBe('rgba(0, 0, 0, 0)');
+    const before = await draws(page);
+    await page.waitForTimeout(1_000);
+    // 待机按真实关键帧 4 FPS 换帧，而不是冻结在首帧；一帧只画一个角色，不做淡入叠画。
+    const drawn = (await draws(page)) - before;
+    expect(drawn).toBeGreaterThanOrEqual(3);
+    expect(drawn).toBeLessThanOrEqual(6);
+    await expect.poll(() => clipOf(page), { timeout: 5_000 }).toBe('wave');
     await page.close();
+  });
 
-    const smoothPage = await browser.newPage({ viewport: { width: 500, height: 500 } });
-    await smoothPage.addInitScript(() => {
-      const original = WebGLRenderingContext.prototype.drawArrays;
-      Object.defineProperty(window, '__petDrawCount', { value: 0, writable: true });
-      WebGLRenderingContext.prototype.drawArrays = function (...args) {
-        (window as typeof window & { __petDrawCount: number }).__petDrawCount += 1;
-        return original.apply(this, args);
+  it('点击回应、拖拽跟手，快甩后落回地面', { timeout: 40_000 }, async () => {
+    // 蔷薇女仆的跳跃素材真的离地，拎起时停在腾空帧。
+    const page = await open('pet=rose-maid&random=0.1');
+    const center = await petCenter(page);
+    await page.mouse.click(center.x, center.y);
+    expect(await clipOf(page)).toBe('wave');
+
+    await page.mouse.move(center.x, center.y);
+    await page.mouse.down();
+    await page.mouse.move(center.x - 60, center.y - 120, { steps: 8 });
+    expect(await clipOf(page)).toBe('jump');
+    await page.waitForTimeout(600);
+    const held = await offsetOf(page);
+    expect(held.x).toBeLessThan(-40);
+    expect(held.y).toBeLessThan(-90);
+    // 记录飞行轨迹：落点可能在撞墙反弹之后，只看终点说明不了甩出方向。
+    await page.evaluate(() => {
+      const pet = document.querySelector('[data-desktop-pet]') as HTMLElement;
+      const path: number[] = [];
+      Object.defineProperty(window, '__petPath', { value: path });
+      const sample = () => {
+        path.push(Number.parseFloat(pet.style.getPropertyValue('--pet-drag-x') || '0'));
+        requestAnimationFrame(sample);
       };
+      requestAnimationFrame(sample);
     });
-    await smoothPage.goto(`${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?hd=1`);
-    const smoothCanvas = smoothPage.locator('[data-pet-renderer="webgl"]');
-    await expect
-      .poll(() => smoothCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
-      .toBe('true');
-    expect(await smoothCanvas.getAttribute('data-pet-frame-interpolation')).toBe('true');
-    await smoothPage.evaluate(() => {
-      (window as typeof window & { __petDrawCount: number }).__petDrawCount = 0;
-    });
-    await smoothPage.waitForTimeout(220);
-    expect(
-      await smoothPage.evaluate(
-        () => (window as typeof window & { __petDrawCount: number }).__petDrawCount,
-      ),
-    ).toBeGreaterThan(6);
-    await expect
-      .poll(async () =>
-        smoothCanvas.evaluate((node) => {
-          const gl = (node as HTMLCanvasElement).getContext('webgl') as WebGLRenderingContext;
-          const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram;
-          const mixLocation = gl.getUniformLocation(program, 'u_mix');
-          const currentLocation = gl.getUniformLocation(program, 'u_offset');
-          const nextLocation = gl.getUniformLocation(program, 'u_next_offset');
-          if (mixLocation === null || currentLocation === null || nextLocation === null) {
-            return false;
-          }
-          const progress = gl.getUniform(program, mixLocation) as number;
-          const current = gl.getUniform(program, currentLocation) as Float32Array;
-          const next = gl.getUniform(program, nextLocation) as Float32Array;
-          return progress > 0.05 && progress < 0.95 && current[0] !== next[0];
-        }),
-      )
-      .toBe(true);
-    const interpolatedRgba = await smoothPage.evaluate(() => window.__probePetInterpolatedRgba());
-    expect(interpolatedRgba[0]).toBeGreaterThanOrEqual(24);
-    expect(interpolatedRgba[0]).toBeLessThanOrEqual(40);
-    expect(interpolatedRgba[1]).toBe(0);
-    expect(interpolatedRgba[2]).toBeGreaterThanOrEqual(88);
-    expect(interpolatedRgba[2]).toBeLessThanOrEqual(104);
-    expect(interpolatedRgba[3]).toBeGreaterThanOrEqual(120);
-    expect(interpolatedRgba[3]).toBeLessThanOrEqual(136);
-    await smoothPage.close();
+    // 约 80ms 内向左上快速甩出（真实手势有时间跨度，不是同一毫秒里的几次移动）
+    for (let step = 1; step <= 8; step += 1) {
+      await page.mouse.move(center.x - 60 - step * 30, center.y - 120 - step * 10);
+      await page.waitForTimeout(10);
+    }
+    await page.mouse.up();
+    // 落定后才播完拎起片段的后半段；落地瞬间的 y=0 可能只是一次弹跳。
+    await expect.poll(() => clipOf(page), { timeout: 20_000 }).not.toBe('jump');
+    expect((await offsetOf(page)).y).toBe(0);
+    const flight = await page.evaluate(
+      () => (window as typeof window & { __petPath: number[] }).__petPath,
+    );
+    expect(Math.min(...flight)).toBeLessThan(held.x - 150);
+    await page.close();
+  });
 
-    const limitedPage = await browser.newPage({ viewport: { width: 500, height: 500 } });
-    await limitedPage.addInitScript(() => {
-      const getParameter = WebGLRenderingContext.prototype.getParameter;
-      WebGLRenderingContext.prototype.getParameter = function getLimitedParameter(pname) {
-        if (pname === this.MAX_TEXTURE_SIZE) {
-          return 4_096;
-        }
-        return getParameter.call(this, pname) as unknown;
+  it('跑步是原地动画：点两侧往那边跑，桌宠不移动、逐帧换腿', async () => {
+    const page = await open('random=0.1');
+    const box = await page.locator('[data-desktop-pet]').boundingBox();
+    const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) * 0.1, y);
+    expect(await clipOf(page)).toBe('run-left');
+    const canvas = page.locator('[data-pet-renderer="webgl"]');
+    const first = await canvas.screenshot();
+    await page.waitForTimeout(250);
+    expect(first.equals(await canvas.screenshot())).toBe(false);
+    expect(await offsetOf(page)).toEqual({ x: 0, y: 0 });
+    await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) * 0.9, y);
+    expect(await clipOf(page)).toBe('run-right');
+    await expect.poll(() => clipOf(page), { timeout: 8_000 }).toBe('idle');
+    expect(await offsetOf(page)).toEqual({ x: 0, y: 0 });
+    await page.close();
+  });
+
+  it('跳跃素材不离地的宠物点腿脚时真的腾空，不播被放大的跳跃帧', async () => {
+    const page = await open('pet=mai-senpai&random=0.1');
+    const box = await page.locator('[data-desktop-pet]').boundingBox();
+    const lifts: number[] = [];
+    await page.evaluate(() => {
+      const visual = document.querySelector('[data-pet-renderer="webgl"]')?.parentElement;
+      const seen: number[] = [];
+      Object.defineProperty(window, '__petLift', { value: seen });
+      const sample = () => {
+        seen.push(Number.parseFloat(visual?.style.translate.split(' ')[1] ?? '0') || 0);
+        requestAnimationFrame(sample);
       };
+      requestAnimationFrame(sample);
     });
-    const limitedRequests: string[] = [];
-    limitedPage.on('request', (request) => {
-      if (request.resourceType() === 'image') {
-        limitedRequests.push(request.url());
-      }
-    });
-    await limitedPage.goto(
-      `${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?tiled=1`,
+    await page.mouse.click(
+      (box?.x ?? 0) + (box?.width ?? 0) * 0.5,
+      (box?.y ?? 0) + (box?.height ?? 0) * 0.9,
     );
-    const limitedCanvas = limitedPage.locator('[data-pet-renderer="webgl"]');
-    await expect
-      .poll(() => limitedCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
-      .toBe('true');
-    expect(await limitedCanvas.getAttribute('data-pet-error')).toBeNull();
-    expect(
-      await limitedCanvas.evaluate((node) => {
-        const gl = (node as HTMLCanvasElement).getContext('webgl') as WebGLRenderingContext;
-        return gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
-      }),
-    ).toBe(4_096);
-    expect(limitedRequests.some((url) => url.includes('/smooth/'))).toBe(true);
-    expect(
-      limitedRequests.some(
-        (url) => url.includes('/pets/obsidian-secretary.webp') && !url.includes('/smooth/'),
-      ),
-    ).toBe(true);
-    const limitedFallback = limitedPage.locator('[data-pet-renderer="dom-fallback"]');
-    expect(await limitedFallback.getAttribute('data-pet-hidden')).toBe('true');
-    expect(await limitedFallback.getAttribute('style')).toContain('obsidian-secretary');
-    await limitedPage.close();
+    // 跳跃时长加一段余量再读，别与跳跃时长写成同一个字面量。
+    await page.waitForTimeout(PET_HOP_MS + 250);
+    lifts.push(
+      ...(await page.evaluate(() => (window as typeof window & { __petLift: number[] }).__petLift)),
+    );
+    expect(Math.min(...lifts)).toBeLessThan(-10);
+    expect(lifts[lifts.length - 1]).toBe(0);
+    expect(await clipOf(page)).not.toBe('jump');
+    await page.close();
+  });
 
-    const userPage = await browser.newPage({
-      viewport: { width: 500, height: 500 },
-      reducedMotion: 'reduce',
-    });
-    await userPage.goto(
-      `${server.resolvedUrls?.local[0] ?? ''}test/desktop-pet-webgl.html?user=1&hd=1`,
-    );
-    const userCanvas = userPage.locator('[data-pet-renderer="webgl"]');
-    await expect
-      .poll(() => userCanvas.getAttribute('data-pet-ready'), { timeout: 15_000 })
-      .toBe('true');
-    const orientation = await userCanvas.evaluate(async (node) => {
-      const canvasNode = node as HTMLCanvasElement;
-      const gl = canvasNode.getContext('webgl') as WebGLRenderingContext;
-      const actual = new Uint8Array(canvasNode.width * canvasNode.height * 4);
-      gl.readPixels(0, 0, canvasNode.width, canvasNode.height, gl.RGBA, gl.UNSIGNED_BYTE, actual);
-      const image = new Image();
-      image.src = canvasNode.dataset.petSource ?? '';
-      await image.decode();
-      const expectedCanvas = new OffscreenCanvas(canvasNode.width, canvasNode.height);
-      const context = expectedCanvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-      const cellWidth = image.naturalWidth / 8;
-      const cellHeight = image.naturalHeight / 11;
-      context.drawImage(
-        image,
-        0,
-        7 * cellHeight,
-        cellWidth,
-        cellHeight,
-        0,
-        0,
-        canvasNode.width,
-        canvasNode.height,
-      );
-      const expected = context.getImageData(0, 0, canvasNode.width, canvasNode.height).data;
-      let normal = 0;
-      let flipped = 0;
-      for (let y = 0; y < canvasNode.height; y += 4) {
-        for (let x = 0; x < canvasNode.width; x += 4) {
-          const webgl = ((canvasNode.height - 1 - y) * canvasNode.width + x) * 4 + 3;
-          const topDown = (y * canvasNode.width + x) * 4 + 3;
-          const upsideDown = ((canvasNode.height - 1 - y) * canvasNode.width + x) * 4 + 3;
-          normal += Math.abs((actual[webgl] ?? 0) - (expected[topDown] ?? 0));
-          flipped += Math.abs((actual[webgl] ?? 0) - (expected[upsideDown] ?? 0));
-        }
+  it('任务运行中循环播放工作片段', async () => {
+    const page = await open('phase=running&random=0.1');
+    expect(await clipOf(page)).toBe('working');
+    await page.waitForTimeout(3_000);
+    expect(await clipOf(page)).toBe('working');
+    await page.close();
+  });
+
+  it('减少动态效果时画面静止', async () => {
+    const page = await open('random=0.1', 'reduce');
+    const canvas = page.locator('[data-pet-renderer="webgl"]');
+    const first = await canvas.screenshot();
+    await page.waitForTimeout(800);
+    expect(first.equals(await canvas.screenshot())).toBe(true);
+    await page.close();
+  });
+
+  // 逐只遍历只在一种内核里跑：它守的是素材与纹理，不是内核差异。
+  it.skipIf(name !== 'Chromium')(
+    '全部内置宠物的待机片段都在 WebGL 中逐帧播放',
+    async () => {
+      for (const pet of BUILT_IN_ANIMATED_PETS) {
+        const page = await open(`pet=${pet.id}&random=0.1`);
+        const canvas = page.locator('[data-pet-renderer="webgl"]');
+        const first = await canvas.screenshot();
+        await page.waitForTimeout(700);
+        expect(first.equals(await canvas.screenshot()), pet.id).toBe(false);
+        await page.close();
       }
-      return { normal, flipped };
-    });
-    expect(orientation.normal).toBeLessThan(orientation.flipped);
-    await userPage.close();
-  } finally {
-    await browser.close();
-    await server.close();
-  }
-}, 180_000);
+    },
+    180_000,
+  );
+
+  it('独立窗口所有层都透明', async () => {
+    const page = await browser.newPage({ viewport: { width: 248, height: 292 } });
+    await page.goto(`${baseUrl}?surface=desktop-pet`);
+    await expect.poll(() => page.locator('[data-standalone-pet]').count()).toBe(1);
+    const surfaces = await page.evaluate(() =>
+      ['html', 'body', '#root', '[data-standalone-pet]', '[data-pet-standalone]'].map(
+        (selector) => {
+          const style = getComputedStyle(document.querySelector(selector) as HTMLElement);
+          return { selector, background: style.backgroundColor, shadow: style.boxShadow };
+        },
+      ),
+    );
+    expect(surfaces).toEqual(
+      surfaces.map(({ selector }) => ({
+        selector,
+        background: 'rgba(0, 0, 0, 0)',
+        shadow: 'none',
+      })),
+    );
+    await page.close();
+  });
+});

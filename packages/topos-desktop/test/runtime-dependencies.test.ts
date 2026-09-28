@@ -107,7 +107,10 @@ it('把 sharp 的平台可选原生链铺进隔离 sidecar，并能真实解码 
         });
       },
     });
-    const fixture = path.join(repoRoot, 'packages/topos-app/src/assets/pets/mai-senpai.webp');
+    const fixture = path.join(
+      repoRoot,
+      'packages/topos-plugin-desktop-pet/assets/pets/mai-senpai.webp',
+    );
     const script = `
       const { createRequire } = require('node:module');
       const requireFromOutput = createRequire(process.cwd() + '/entry.cjs');
@@ -166,6 +169,28 @@ it('递归可选原生依赖只铺目标平台，避免把其他架构装进 sid
     expect(copied).toContain(path.join('node_modules', 'nativeArm'));
     expect(copied).not.toContain(path.join('node_modules', 'nativeX64'));
     expect(copied).not.toContain(path.join('node_modules', 'nativeWindows'));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('工作区包缺少当前平台未安装的可选依赖时仍能装配 sidecar', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-optional-root-'));
+  try {
+    const core = path.join(root, 'packages', 'topos-core');
+    await mkdir(core, { recursive: true });
+    await writeFile(
+      path.join(core, 'package.json'),
+      JSON.stringify({ optionalDependencies: { 'windows-only': '1' } }),
+    );
+    await expect(
+      stageExternalRuntimeDependencies({
+        repoRoot: root,
+        packages: [{ dir: 'topos-core', name: '@topos/core' }],
+        target: { os: 'darwin', cpu: 'arm64' },
+        copy: async () => undefined,
+      }),
+    ).resolves.toBeUndefined();
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -287,6 +312,44 @@ it('循环依赖与局部版本共存时，复制完成后仍能按 Node 规则�
     const require_ = createRequire(path.join(output, 'entry.cjs'));
     expect(require_('shared')).toBe(1);
     expect(require_('first')).toEqual({ value: 1, other: 2, version: 2 });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('调用方显式排除的根依赖不铺进产物，其余依赖照常铺设', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-excluded-dependency-'));
+  try {
+    const host = path.join(root, 'packages', 'topos-host');
+    await mkdir(host, { recursive: true });
+    await writeFile(
+      path.join(host, 'package.json'),
+      JSON.stringify({
+        dependencies: { kept: '1' },
+        optionalDependencies: { 'windows-only': '1' },
+      }),
+    );
+    for (const name of ['kept', 'windows-only']) {
+      const dir = path.join(root, 'node_modules', name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0' }));
+      await writeFile(path.join(dir, 'index.js'), 'module.exports = 1;');
+    }
+    const staged: string[] = [];
+    const options = {
+      repoRoot: root,
+      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      copy: async (_source: string, target: string) => {
+        staged.push(target);
+      },
+    };
+    await stageExternalRuntimeDependencies({ ...options, exclude: ['windows-only'] });
+    expect(staged).toEqual([path.join('node_modules', 'kept')]);
+    staged.length = 0;
+    await stageExternalRuntimeDependencies(options);
+    expect(staged.sort()).toEqual(
+      [path.join('node_modules', 'kept'), path.join('node_modules', 'windows-only')].sort(),
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

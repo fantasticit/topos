@@ -8,6 +8,7 @@ import type { ModelBindingSlot } from '@topos/core';
 import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from '@topos/plugin-memory';
+import { DESKTOP_PET_PLUGIN_ID } from '@topos/plugin-desktop-pet';
 
 /**
  * 可选能力的开关：**缺省全开**，显式关掉才关。
@@ -83,7 +84,7 @@ function isOff(raw: string): boolean {
   return normalized === '0' || normalized === 'false' || normalized === 'off' || normalized === '';
 }
 
-// ── 十五个能力块 ──────────────────────────────────────────────────────────
+// ── 十七个能力块 ──────────────────────────────────────────────────────────
 
 /**
  * 一个能力块。**与运行时装进来的内核级插件是两种东西**，别混着看：
@@ -195,6 +196,16 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
   Object.freeze({
     id: 'connectors',
     packageName: '@topos/plugin-assistant-channels',
+    requires: Object.freeze([]),
+  }),
+  /*
+   * **桌面宠物。** 它的开关管的是一整块可见能力：目录、设置入口、输入框挂件与独立窗口。
+   * 不钉死、没有环境变量；桌面客户端里的用户偏好是唯一判据。与多数只改变下一次 agent
+   * 装配的能力不同，页面收到停用回执后必须立即卸载插件贡献并隐藏原生桌宠窗口。
+   */
+  Object.freeze({
+    id: 'desktop-pet',
+    packageName: DESKTOP_PET_PLUGIN_ID,
     requires: Object.freeze([]),
   }),
   /*

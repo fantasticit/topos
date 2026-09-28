@@ -15,19 +15,9 @@ const ACTION_IDS = [
   'working',
   'review',
 ];
-const BUILTIN_TEXTURE_FRAMES = [18, 24, 24, 12, 15, 24, 18, 18, 18];
 const MAX_TEXTURE_SIZE = 16_384;
 const BUILTIN_PET_COUNT = 20;
-const TILED_HD_PET_IDS = new Set([
-  'obsidian-secretary',
-  'midnight-diva',
-  'neon-agent',
-  'crimson-hostess',
-  'rain-detective',
-  'starship-medic',
-  'demon-manager',
-  'lazy-landlady',
-]);
+const TEXTURE_FRAME_COUNTS = [54, 72, 72, 36, 45, 72, 54, 54, 54];
 
 function fail(message) {
   throw new Error(message);
@@ -134,11 +124,17 @@ function validateTextureLayout(action, row, pixelRatio) {
 }
 
 function validatePlayback(action, row) {
-  if (typeof action.fps !== 'number' || action.fps < 10 || action.fps > 30) {
-    fail(`第 ${row} 行必须使用数值型 10–30 FPS。`);
+  if (typeof action.fps !== 'number' || action.fps < 24 || action.fps > 30) {
+    fail(`第 ${row} 行必须使用数值型 24–30 FPS。`);
   }
   if (typeof action.interpolate !== 'boolean' || !Array.isArray(action.blockedBlendFrames)) {
     fail(`第 ${row} 行混合配置无效。`);
+  }
+  if (action.interpolate || action.blockedBlendFrames.length > 0) {
+    fail(`第 ${row} 行必须使用独立关键帧，不得启用整帧混合。`);
+  }
+  if (action.textureFrameCount < action.fps) {
+    fail(`第 ${row} 行至少要有一秒真实纹理帧。`);
   }
   if (
     action.blockedBlendFrames.some(
@@ -176,8 +172,11 @@ function validateMotionAction(action, row, pixelRatio) {
 }
 
 function validateMotion(motion) {
-  if (motion?.schemaVersion !== 1 || motion?.renderer !== 'topos-webgl-v1') {
-    fail('motion.json 必须使用 topos-webgl-v1。');
+  if (motion?.schemaVersion !== 2) {
+    fail('motion.json 的 schemaVersion 必须为 2。');
+  }
+  if (motion.renderer !== 'topos-webgl-v2') {
+    fail('motion.json 必须使用 topos-webgl-v2。');
   }
   if (
     motion.cellWidth !== 192 ||
@@ -236,60 +235,39 @@ async function validatePackage(directory) {
 }
 
 async function checkBuiltins(root) {
-  const pets = path.join(root, 'packages/topos-app/src/assets/pets');
-  const smoothRoot = path.join(pets, 'smooth');
+  const pets = path.join(root, 'packages/topos-plugin-desktop-pet/assets/pets');
   const ids = fs
-    .readdirSync(smoothRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
+    .readdirSync(pets, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.webp'))
+    .map((entry) => entry.name.slice(0, -'.webp'.length))
     .sort();
   if (ids.length !== BUILTIN_PET_COUNT) {
     fail(`内置 Topos v2 宠物应为 ${BUILTIN_PET_COUNT} 只，实际为 ${ids.length} 只。`);
   }
   const catalog = fs.readFileSync(
-    path.join(root, 'packages/topos-app/src/features/preferences/model/desktop-pet-catalog.ts'),
-    'utf8',
-  );
-  const motions = fs.readFileSync(
-    path.join(root, 'packages/topos-app/src/features/preferences/model/desktop-pet-smooth-rows.ts'),
+    path.join(root, 'packages/topos-plugin-desktop-pet/src/browser/catalog.ts'),
     'utf8',
   );
   if (!/function builtInPet[\s\S]*?schemaVersion:\s*2,/u.test(catalog)) {
     fail('内置宠物目录必须声明 schemaVersion 2。');
   }
-  if (
-    !/BUILT_IN_PET_MOTIONS[\s\S]*?schemaVersion:\s*1,[\s\S]*?renderer:\s*'topos-webgl-v1'/u.test(
-      motions,
-    )
-  ) {
-    fail('内置动作清单必须声明 schemaVersion 1 与 topos-webgl-v1。');
-  }
   for (const id of ids) {
-    if (!catalog.includes(`builtInPet('${id}'`)) {
+    if (!catalog.includes(`id: '${id}'`)) {
       fail(`内置目录未登记 ${id}。`);
     }
-    if (!motions.includes(`'${id}': [`)) {
-      fail(`内置动作清单未登记 ${id}。`);
-    }
     await expectSize(path.join(pets, `${id}.webp`), 1536, 2288);
-    for (let row = 0; row < 9; row += 1) {
-      const file = path.join(smoothRoot, id, `row-${row}.webp`);
-      const size = webpSize(file);
-      const textureFrameCount = BUILTIN_TEXTURE_FRAMES[row];
-      const textureColumns = TILED_HD_PET_IDS.has(id) ? 12 : textureFrameCount;
-      const textureRows = Math.ceil(textureFrameCount / textureColumns);
-      const rowPixelRatio = size.height / (208 * textureRows);
-      if (!Number.isInteger(rowPixelRatio) || rowPixelRatio < 1 || rowPixelRatio > 4) {
-        fail(`${file} 的 pixelRatio 无效。`);
-      }
+    const pixelRatio = fs.existsSync(path.join(pets, 'hd', `${id}.webp`)) ? 3 : 1;
+    for (let row = 0; row < ACTION_IDS.length; row += 1) {
+      const frameCount = TEXTURE_FRAME_COUNTS[row];
+      const columns = 12;
       await expectSize(
-        file,
-        textureColumns * 192 * rowPixelRatio,
-        textureRows * 208 * rowPixelRatio,
+        path.join(pets, 'smooth', id, `row-${String(row)}.webp`),
+        columns * 192 * pixelRatio,
+        Math.ceil(frameCount / columns) * 208 * pixelRatio,
       );
     }
   }
-  console.log(`已校验 ${ids.length} 只内置宠物、${ids.length * 9} 条 Topos 动作条带。`);
+  console.log(`已校验 ${ids.length} 只内置宠物的独立关键帧图集。`);
 }
 
 function hashFile(file) {
@@ -316,7 +294,7 @@ async function publish(source, output) {
       fs.copyFileSync(path.join(source, relative), path.join(staging, relative));
     }
     const release = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       petId: manifest.id,
       renderer: motion.renderer,
       files: Object.fromEntries(

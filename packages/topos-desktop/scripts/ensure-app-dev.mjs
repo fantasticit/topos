@@ -30,7 +30,7 @@
  * 顶上去了。宁可什么都不起，让那行错误留在最后一屏。
  */
 import { spawn } from 'node:child_process';
-import { stageSidecar } from './build-sidecar.mjs';
+import { buildSidecar } from './build-sidecar.mjs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,7 +80,7 @@ function startFrontend() {
  */
 export async function prepareDevRuntime(options = {}) {
   const exec = options.run ?? run;
-  const stage = options.stage ?? stageSidecar;
+  const stage = options.stage ?? buildSidecar;
   const front = options.startFrontend ?? startFrontend;
   await exec('pnpm', [...SIDECAR_PACKAGES.flatMap((name) => ['--filter', name]), 'build']);
   // 铺包排在构建之后：反过来铺的是上一次那份 `dist`，与不铺没有区别。

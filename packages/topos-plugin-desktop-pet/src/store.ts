@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import sharp from 'sharp';
+import { expectDecodableWebp, expectWebpSize } from './pet-media-validation.js';
 
 export const PET_SPRITE_VERSION = 2;
 export const PET_ATLAS_COLUMNS = 8;
@@ -41,14 +41,16 @@ export interface StoredPetMotionAction {
   readonly blockedBlendFrames: readonly number[];
 }
 
-export interface StoredPetMotion {
-  readonly schemaVersion: 1;
-  readonly renderer: 'topos-webgl-v1';
+export interface StoredPetWebglMotion {
+  readonly schemaVersion: 2;
+  readonly renderer: 'topos-webgl-v2';
   readonly cellWidth: number;
   readonly cellHeight: number;
   readonly pixelRatio: number;
   readonly actions: readonly StoredPetMotionAction[];
 }
+
+export type StoredPetMotion = StoredPetWebglMotion;
 
 function motionTextureSize(
   action: Pick<StoredPetMotionAction, 'textureColumns' | 'textureFrameCount'>,
@@ -62,7 +64,7 @@ function motionTextureSize(
 }
 
 export interface StoredDesktopPet {
-  readonly schemaVersion: 1 | 2;
+  readonly schemaVersion: 2;
   readonly spriteVersionNumber: 2;
   readonly id: string;
   readonly name: string;
@@ -73,13 +75,13 @@ export interface StoredDesktopPet {
   readonly cellWidth: 192;
   readonly cellHeight: 208;
   readonly spritesheet: string;
-  readonly motion?: StoredPetMotion;
+  readonly motion: StoredPetMotion;
 }
 
 export interface PetPackageInput {
   readonly manifest: unknown;
   readonly spritesheet: Uint8Array;
-  readonly motion?: unknown;
+  readonly motion: unknown;
   readonly strips?: Readonly<Record<string, Uint8Array>>;
 }
 
@@ -92,13 +94,10 @@ export function petManifestProblem(value: unknown): string | undefined {
     return 'pet.json 必须是对象。';
   }
   const row = value as Record<string, unknown>;
-  if (row.schemaVersion !== 1 && row.schemaVersion !== 2) {
-    return 'schemaVersion 必须为 1 或 2。';
+  if (row.schemaVersion !== 2) {
+    return 'schemaVersion 必须为 2。';
   }
-  if (row.schemaVersion === 1 && row.spriteVersionNumber !== PET_SPRITE_VERSION) {
-    return 'spriteVersionNumber 必须为 2。';
-  }
-  if (row.schemaVersion === 2 && row.motion !== 'motion.json') {
+  if (row.motion !== 'motion.json') {
     return 'Topos 原生包的 motion 必须指向 motion.json。';
   }
   if (typeof row.id !== 'string' || !PET_ID.test(row.id)) {
@@ -161,8 +160,11 @@ function motionActionProblem(value: unknown, rowIndex: number): string | undefin
   if (!validTextureColumns(action.textureColumns, action.textureFrameCount)) {
     return `动作 ${String(rowIndex)} 的 textureColumns 必须是不超过纹理帧数的正整数。`;
   }
-  if (typeof action.fps !== 'number' || action.fps < 10 || action.fps > 30) {
-    return `动作 ${String(rowIndex)} 必须使用 10–30 FPS。`;
+  if (typeof action.fps !== 'number' || action.fps < 24 || action.fps > 30) {
+    return `动作 ${String(rowIndex)} 必须使用 24–30 FPS。`;
+  }
+  if (Number(action.textureFrameCount) < Number(action.fps)) {
+    return `动作 ${String(rowIndex)} 至少需要 1 秒的独立高帧画面。`;
   }
   if (typeof action.interpolate !== 'boolean') {
     return `动作 ${String(rowIndex)} 的 interpolate 必须是布尔值。`;
@@ -186,8 +188,11 @@ export function motionManifestProblem(value: unknown): string | undefined {
     return 'motion.json 必须是对象。';
   }
   const row = value as Record<string, unknown>;
-  if (row.schemaVersion !== 1 || row.renderer !== 'topos-webgl-v1') {
-    return 'motion.json 必须使用 topos-webgl-v1。';
+  if (row.schemaVersion !== 2) {
+    return 'motion.json 的 schemaVersion 必须为 2。';
+  }
+  if (row.renderer !== 'topos-webgl-v2') {
+    return 'motion.json 必须使用 topos-webgl-v2。';
   }
   if (row.cellWidth !== PET_CELL_WIDTH || row.cellHeight !== PET_CELL_HEIGHT) {
     return '动作逻辑格必须为 192×208。';
@@ -219,7 +224,7 @@ function manifestOf(value: unknown, id?: string): Omit<StoredDesktopPet, 'sprite
   }
   const row = value as Record<string, unknown>;
   return {
-    schemaVersion: row.schemaVersion as 1 | 2,
+    schemaVersion: 2,
     spriteVersionNumber: 2,
     id: id ?? (row.id as string),
     name: (row.name as string).trim(),
@@ -232,12 +237,15 @@ function manifestOf(value: unknown, id?: string): Omit<StoredDesktopPet, 'sprite
   };
 }
 
-function motionOf(value: unknown, strips: Readonly<Record<string, Uint8Array>>): StoredPetMotion {
+function webglMotionOf(
+  value: unknown,
+  strips: Readonly<Record<string, Uint8Array>>,
+): StoredPetWebglMotion {
   const problem = motionManifestProblem(value);
   if (problem !== undefined) {
     throw new Error(problem);
   }
-  const motion = value as StoredPetMotion;
+  const motion = value as StoredPetWebglMotion;
   return {
     ...motion,
     actions: motion.actions.map((action) => {
@@ -252,6 +260,10 @@ function motionOf(value: unknown, strips: Readonly<Record<string, Uint8Array>>):
   };
 }
 
+function motionOf(value: unknown, files: Readonly<Record<string, Uint8Array>>): StoredPetMotion {
+  return webglMotionOf(value, files);
+}
+
 function writeNativeMotion(
   dir: string,
   value: unknown,
@@ -260,12 +272,13 @@ function writeNativeMotion(
   const motion = motionOf(value, strips);
   const source = value as StoredPetMotion;
   fs.mkdirSync(path.join(dir, 'motion'), { recursive: true });
-  for (const action of source.actions) {
-    const bytes = strips[action.strip];
+  const paths = source.actions.map((action) => action.strip);
+  for (const relative of paths) {
+    const bytes = strips[relative];
     if (bytes === undefined) {
-      throw new Error(`动作条带 ${action.strip} 不存在。`);
+      throw new Error(`动作媒体 ${relative} 不存在。`);
     }
-    fs.writeFileSync(path.join(dir, action.strip), bytes, { mode: OWNER_ONLY });
+    fs.writeFileSync(path.join(dir, relative), bytes, { mode: OWNER_ONLY });
   }
   fs.writeFileSync(path.join(dir, 'motion.json'), `${JSON.stringify(value, null, 2)}\n`, {
     encoding: 'utf8',
@@ -286,18 +299,16 @@ export async function installUserPet(
     PET_ATLAS_HEIGHT,
     'spritesheet.webp',
   );
-  const motion =
-    manifest.schemaVersion === 2 ? motionOf(input.motion, input.strips ?? {}) : undefined;
-  if (manifest.schemaVersion === 2) {
-    const source = input.motion as StoredPetMotion;
-    for (const action of source.actions) {
-      const bytes = input.strips?.[action.strip];
-      if (bytes === undefined) {
-        throw new Error(`动作条带 ${action.strip} 不存在。`);
-      }
-      const size = motionTextureSize(action, source.pixelRatio);
-      await expectDecodableWebp(bytes, size.width, size.height, `动作条带 ${action.strip}`);
+  const files = input.strips ?? {};
+  const motion = motionOf(input.motion, files);
+  const source = input.motion as StoredPetMotion;
+  for (const action of source.actions) {
+    const bytes = files[action.strip];
+    if (bytes === undefined) {
+      throw new Error(`动作条带 ${action.strip} 不存在。`);
     }
+    const size = motionTextureSize(action, source.pixelRatio);
+    await expectDecodableWebp(bytes, size.width, size.height, `动作条带 ${action.strip}`);
   }
   const root = petsRoot(home);
   fs.mkdirSync(root, { recursive: true });
@@ -307,16 +318,14 @@ export async function installUserPet(
   const body = {
     ...manifest,
     spritesheet: 'spritesheet.webp',
-    ...(manifest.schemaVersion === 2 ? { motion: 'motion.json' } : {}),
+    motion: 'motion.json',
   };
   let movedOld = false;
   try {
     fs.writeFileSync(path.join(staging, 'spritesheet.webp'), input.spritesheet, {
       mode: OWNER_ONLY,
     });
-    if (manifest.schemaVersion === 2) {
-      writeNativeMotion(staging, input.motion, input.strips ?? {});
-    }
+    writeNativeMotion(staging, input.motion, files);
     fs.writeFileSync(path.join(staging, 'pet.json'), `${JSON.stringify(body, null, 2)}\n`, {
       encoding: 'utf8',
       mode: OWNER_ONLY,
@@ -339,29 +348,8 @@ export async function installUserPet(
   return {
     ...manifest,
     spritesheet: dataUrlOf(input.spritesheet),
-    ...(motion === undefined ? {} : { motion }),
+    motion,
   };
-}
-
-async function expectDecodableWebp(
-  bytes: Uint8Array,
-  expectedWidth: number,
-  expectedHeight: number,
-  label: string,
-): Promise<void> {
-  try {
-    const decoded = await sharp(Buffer.from(bytes)).raw().toBuffer({ resolveWithObject: true });
-    if (decoded.info.width !== expectedWidth || decoded.info.height !== expectedHeight) {
-      throw new Error(
-        `${label} 解码尺寸应为 ${String(expectedWidth)}×${String(expectedHeight)}，实际为 ${String(decoded.info.width)}×${String(decoded.info.height)}。`,
-      );
-    }
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith(`${label} 解码尺寸`)) {
-      throw error;
-    }
-    throw new Error(`${label} 无法解码为 WebP。`, { cause: error });
-  }
 }
 
 function readMotion(dir: string): StoredPetMotion {
@@ -371,10 +359,11 @@ function readMotion(dir: string): StoredPetMotion {
     throw new Error(problem);
   }
   const source = parsed as StoredPetMotion;
-  const strips = Object.fromEntries(
-    source.actions.map((action) => [action.strip, fs.readFileSync(path.join(dir, action.strip))]),
+  const paths = source.actions.map((action) => action.strip);
+  const files = Object.fromEntries(
+    paths.map((relative) => [relative, fs.readFileSync(path.join(dir, relative))]),
   );
-  return motionOf(parsed, strips);
+  return motionOf(parsed, files);
 }
 
 export function readUserPet(home: string, id: string): StoredDesktopPet | undefined {
@@ -390,11 +379,11 @@ export function readUserPet(home: string, id: string): StoredDesktopPet | undefi
     );
     const bytes = fs.readFileSync(path.join(dir, 'spritesheet.webp'));
     expectWebpSize(bytes, PET_ATLAS_WIDTH, PET_ATLAS_HEIGHT, 'spritesheet.webp');
-    const motion = manifest.schemaVersion === 2 ? readMotion(dir) : undefined;
+    const motion = readMotion(dir);
     return {
       ...manifest,
       spritesheet: dataUrlOf(bytes),
-      ...(motion === undefined ? {} : { motion }),
+      motion,
     };
   } catch {
     return undefined;
@@ -414,83 +403,4 @@ export function readUserPets(home: string): readonly StoredDesktopPet[] {
 
 function dataUrlOf(bytes: Uint8Array): string {
   return `data:image/webp;base64,${Buffer.from(bytes).toString('base64')}`;
-}
-
-function assertCompleteWebpChunks(bytes: Buffer, label: string): void {
-  let offset = 12;
-  let hasImagePayload = false;
-  while (offset + 8 <= bytes.length) {
-    const type = bytes.toString('ascii', offset, offset + 4);
-    const size = bytes.readUInt32LE(offset + 4);
-    const end = offset + 8 + size;
-    if (end > bytes.length) {
-      throw new Error(`${label} 包含截断的 WebP 数据块。`);
-    }
-    if (type === 'VP8 ') {
-      const frame = offset + 8;
-      const partitionSize =
-        (bytes[frame]! >> 5) | (bytes[frame + 1]! << 3) | (bytes[frame + 2]! << 11);
-      hasImagePayload ||=
-        size >= 10 &&
-        (bytes[frame]! & 1) === 0 &&
-        bytes[frame + 3] === 0x9d &&
-        bytes[frame + 4] === 0x01 &&
-        bytes[frame + 5] === 0x2a &&
-        partitionSize > 0 &&
-        10 + partitionSize < size;
-    } else if (type === 'VP8L') {
-      const frame = offset + 8;
-      hasImagePayload ||=
-        size > 10 && bytes[frame] === 0x2f && ((bytes.readUInt32LE(frame + 1) >>> 29) & 0x7) === 0;
-    }
-    offset = end + (size % 2);
-  }
-  if (offset !== bytes.length || !hasImagePayload) {
-    throw new Error(`${label} 缺少完整的 WebP 图像数据。`);
-  }
-}
-
-function expectWebpSize(
-  input: Uint8Array,
-  expectedWidth: number,
-  expectedHeight: number,
-  label: string,
-): void {
-  const bytes = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
-  if (
-    bytes.length < 30 ||
-    bytes.toString('ascii', 0, 4) !== 'RIFF' ||
-    bytes.toString('ascii', 8, 12) !== 'WEBP' ||
-    bytes.readUInt32LE(4) + 8 !== bytes.length
-  ) {
-    throw new Error(`${label} 不是完整的 WebP 文件。`);
-  }
-  assertCompleteWebpChunks(bytes, label);
-  const chunk = bytes.toString('ascii', 12, 16);
-  let width: number;
-  let height: number;
-  if (chunk === 'VP8X') {
-    width = bytes.readUIntLE(24, 3) + 1;
-    height = bytes.readUIntLE(27, 3) + 1;
-  } else if (chunk === 'VP8L' && bytes.length >= 25 && bytes[20] === 0x2f) {
-    const bits = bytes.readUInt32LE(21);
-    width = (bits & 0x3fff) + 1;
-    height = ((bits >>> 14) & 0x3fff) + 1;
-  } else if (
-    chunk === 'VP8 ' &&
-    bytes.length >= 30 &&
-    bytes[23] === 0x9d &&
-    bytes[24] === 0x01 &&
-    bytes[25] === 0x2a
-  ) {
-    width = bytes.readUInt16LE(26) & 0x3fff;
-    height = bytes.readUInt16LE(28) & 0x3fff;
-  } else {
-    throw new Error(`${label} 使用了无效的 WebP 位流。`);
-  }
-  if (width !== expectedWidth || height !== expectedHeight) {
-    throw new Error(
-      `${label} 尺寸应为 ${String(expectedWidth)}×${String(expectedHeight)}，实际为 ${String(width)}×${String(height)}。`,
-    );
-  }
 }

@@ -57,7 +57,12 @@ export function createDesktopPetInstallTool(
         const spritesheet = await context.fs.readBytes(sheetPath.path);
         const native = await readNativeMotionPackage(context, directory, manifest);
         await verifyReleasePackage(context, directory, manifest, native);
-        const pet = await installUserPet(home, { manifest, spritesheet, ...native });
+        const pet = await installUserPet(home, {
+          manifest,
+          spritesheet,
+          motion: native.motion,
+          strips: native.strips,
+        });
         onInstalled?.(pet);
         return { ok: true, output: `已安装桌面宠物“${pet.name}”（${pet.id}）。` };
       } catch (error) {
@@ -74,7 +79,7 @@ async function verifyReleasePackage(
   context: ToolContext,
   directory: string,
   manifest: unknown,
-  native: { readonly motion?: unknown },
+  native: { readonly motion: unknown },
 ): Promise<void> {
   if ((manifest as Record<string, unknown>).schemaVersion !== 2) {
     return;
@@ -97,18 +102,14 @@ async function verifyReleasePackage(
   }
   const row = release as Record<string, unknown>;
   const manifestRow = manifest as Record<string, unknown>;
-  const actions = (native.motion as StoredPetMotion | undefined)?.actions ?? [];
-  const files = [
-    'pet.json',
-    'spritesheet.webp',
-    'motion.json',
-    ...actions.map((item) => item.strip),
-  ];
+  const motion = native.motion as StoredPetMotion;
+  const actionFiles = motion.actions.map((item) => item.strip);
+  const files = ['pet.json', 'spritesheet.webp', 'motion.json', ...actionFiles];
   const hashes = row.files;
   if (
-    row.schemaVersion !== 1 ||
+    row.schemaVersion !== 2 ||
     row.petId !== manifestRow.id ||
-    row.renderer !== 'topos-webgl-v1' ||
+    row.renderer !== motion?.renderer ||
     typeof hashes !== 'object' ||
     hashes === null ||
     Object.keys(hashes).sort().join('\n') !== [...files].sort().join('\n')
@@ -132,13 +133,16 @@ async function readNativeMotionPackage(
   context: ToolContext,
   directory: string,
   manifest: unknown,
-): Promise<{ readonly motion?: unknown; readonly strips?: Readonly<Record<string, Uint8Array>> }> {
+): Promise<{
+  readonly motion: unknown;
+  readonly strips: Readonly<Record<string, Uint8Array>>;
+}> {
   if (
     typeof manifest !== 'object' ||
     manifest === null ||
     (manifest as Record<string, unknown>).schemaVersion !== 2
   ) {
-    return {};
+    throw new Error('pet.json 的 schemaVersion 必须为 2。');
   }
   const motionPath = guardReadPath(context, path.join(directory, 'motion.json'));
   if (motionPath.kind === 'rejected') {
@@ -149,14 +153,15 @@ async function readNativeMotionPackage(
   if (problem !== undefined) {
     throw new Error(problem);
   }
-  const actions = (motion as StoredPetMotion).actions;
+  const stored = motion as StoredPetMotion;
+  const files = stored.actions.map((action) => action.strip);
   const entries: [string, Uint8Array][] = [];
-  for (const action of actions) {
-    const stripPath = guardReadPath(context, path.join(directory, action.strip));
-    if (stripPath.kind === 'rejected') {
-      throw new Error(`无权读取 ${action.strip}。`);
+  for (const relative of files) {
+    const mediaPath = guardReadPath(context, path.join(directory, relative));
+    if (mediaPath.kind === 'rejected') {
+      throw new Error(`无权读取 ${relative}。`);
     }
-    entries.push([action.strip, await context.fs.readBytes(stripPath.path)]);
+    entries.push([relative, await context.fs.readBytes(mediaPath.path)]);
   }
   return { motion, strips: Object.fromEntries(entries) };
 }

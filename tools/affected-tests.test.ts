@@ -574,11 +574,11 @@ describe('推送涉及的测试范围', () => {
     expect(longCoverageScopeProblem(files, actual)).toBeNull();
   });
 
-  test('桌宠动作模型、状态机和减少动态偏好运行精确行为回归', () => {
+  test('桌宠编排器、片段播放器和减少动态偏好运行精确行为回归', () => {
     const actual = repositoryWorkspaces();
     const files = [
-      'packages/topos-app/src/features/conversation/model/desktop-pet-motion.ts',
-      'packages/topos-app/src/features/conversation/model/desktop-pet-state.ts',
+      'packages/topos-app/src/features/conversation/ui/composer/pet-director.ts',
+      'packages/topos-app/src/features/conversation/ui/composer/pet-clip-player.ts',
       'packages/topos-app/src/shared/ui/use-prefers-reduced-motion.ts',
     ];
     const affected = affectedWorkspaceNames(files, actual);
@@ -588,9 +588,9 @@ describe('推送涉及的测试范围', () => {
       script: 'test:files',
       packages: ['@topos/app'],
       tests: [
-        'test/features/conversation/model/desktop-pet-motion.test.ts',
-        'test/features/conversation/model/desktop-pet-state.test.ts',
         'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+        'test/features/conversation/ui/composer/pet-clip-player.test.ts',
+        'test/features/conversation/ui/composer/pet-director.test.ts',
         'test/package/module-boundaries.test.ts',
       ],
     });

@@ -28,6 +28,7 @@ export const INVOKE_ALLOWLIST = [
   'pick_file',
   'pick_upload_files',
   'check_update',
+  'host_port',
   'mint_ticket',
   'open_external',
   'desktop_system_state',
@@ -41,6 +42,11 @@ export const INVOKE_ALLOWLIST = [
   'set_desktop_pet_visible',
   'desktop_pet_visibility_state',
   'set_desktop_pet_scale',
+  'desktop_pet_geometry',
+  'set_desktop_pet_position',
+  'desktop_pet_cursor',
+  'set_desktop_pet_hit_region',
+  'set_desktop_pet_input_busy',
   'show_main_window',
 ] as const;
 

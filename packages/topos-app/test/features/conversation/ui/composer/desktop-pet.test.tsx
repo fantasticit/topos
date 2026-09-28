@@ -1,12 +1,17 @@
 import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { Profiler } from 'react';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
+import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 
 const INSTALLED_PET = {
+  ...DEFAULT_DESKTOP_PET,
+  // 默认宠物带视频档案（协议 v3）；这里测的是图集引擎，不能继承它。
+  video: undefined,
   id: 'test-v2-pet',
   name: '测试宠物',
   description: '测试 v2 动画图集',
@@ -19,8 +24,32 @@ const INSTALLED_PET = {
   spritesheet: 'data:image/webp;base64,UklGRg==',
 } as const;
 
+const RECT = {
+  left: 400,
+  top: 300,
+  right: 500,
+  bottom: 400,
+  width: 100,
+  height: 100,
+  x: 400,
+  y: 300,
+  toJSON: () => ({}),
+};
+
 beforeEach(() => {
+  // 缺省随机数落在「待机」档；需要其它分支的用例各自覆写。
+  vi.spyOn(Math, 'random').mockReturnValue(0.1);
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(RECT);
+  vi.useFakeTimers({
+    toFake: [
+      'setTimeout',
+      'clearTimeout',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'performance',
+    ],
+  });
 });
 
 afterEach(() => {
@@ -29,7 +58,137 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('输入框上的小搭桌宠', () => {
+function pointer(
+  target: HTMLElement,
+  type: 'pointerDown' | 'pointerMove' | 'pointerUp',
+  point: { readonly x: number; readonly y: number },
+): void {
+  const event = createEvent[type](target);
+  Object.defineProperties(event, {
+    button: { value: 0 },
+    clientX: { value: point.x },
+    clientY: { value: point.y },
+    pointerId: { value: 1 },
+  });
+  fireEvent(target, event);
+}
+
+const frontLayer = (pet: HTMLElement) =>
+  pet.querySelectorAll('[data-pet-source]')[0] as HTMLElement | undefined;
+const visibleLayer = (pet: HTMLElement) =>
+  Array.from(pet.querySelectorAll<HTMLElement>('[data-pet-source]')).find(
+    (layer) => layer.style.opacity === '1',
+  );
+
+describe('输入框上的桌宠', () => {
+  it('没有任务时片段始终在播，播完按动作链接下一段', () => {
+    vi.mocked(Math.random).mockReturnValueOnce(0.1).mockReturnValue(0.9);
+    const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
+    expect(pet.dataset.petClip).toBe('idle');
+    act(() => vi.advanceTimersByTime(600));
+    // 图集第 0 行的真实关键帧，4 FPS 正放再倒放：0.6 秒走到第 2 帧。
+    expect(Number(visibleLayer(pet)?.dataset.petFrame)).toBe(2);
+    expect(visibleLayer(pet)?.dataset.petSource).toBe(INSTALLED_PET.spritesheet);
+    // 待机 6 张关键帧正放再倒放共 11 帧 ≈ 2.75 秒，播完才切到小动作。
+    act(() => vi.advanceTimersByTime(1_900));
+    expect(pet.dataset.petClip).toBe('idle');
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(pet.dataset.petClip).not.toBe('idle');
+  });
+
+  it('悬停不改变片段', () => {
+    const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
+    fireEvent.pointerEnter(pet);
+    fireEvent.pointerOver(pet);
+    act(() => vi.advanceTimersByTime(300));
+    expect(pet.dataset.petClip).toBe('idle');
+  });
+
+  it('点击：按下不响应，松开后挤压并播放回应片段', () => {
+    const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
+    const visual = pet.querySelector('[aria-hidden="true"]:has(canvas)') as HTMLElement;
+    // 桌宠盒横跨 400–500：点在中间三分之一是回应区。
+    pointer(pet, 'pointerDown', { x: 450, y: 350 });
+    expect(pet.dataset.petClip).toBe('idle');
+    pointer(pet, 'pointerUp', { x: 451, y: 350 });
+    expect(pet.dataset.petClip).toBe('wave');
+    act(() => vi.advanceTimersByTime(100));
+    expect(visual.style.scale).toMatch(/^1 0\./u);
+    act(() => vi.advanceTimersByTime(200));
+    expect(visual.style.scale).toBe('');
+  });
+
+  it('点左右两侧原地往那边跑，桌宠不移动', () => {
+    const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
+    pointer(pet, 'pointerDown', { x: 410, y: 350 });
+    pointer(pet, 'pointerUp', { x: 410, y: 350 });
+    expect(pet.dataset.petClip).toBe('run-left');
+    pointer(pet, 'pointerDown', { x: 490, y: 350 });
+    pointer(pet, 'pointerUp', { x: 490, y: 350 });
+    expect(pet.dataset.petClip).toBe('run-right');
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(pet.style.getPropertyValue('--pet-drag-x')).toMatch(/^0(\.00)?px$|^$/u);
+  });
+
+  it('键盘确认等同点击', () => {
+    const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
+    fireEvent.click(pet, { detail: 0 });
+    expect(pet.dataset.petClip).toBe('wave');
+  });
+
+  it('拖拽拎起、弹簧跟手，拖动过程不触发 React 提交', () => {
+    const commits: string[] = [];
+    const pet = render(
+      <Profiler id="pet" onRender={(_id, phase) => commits.push(phase)}>
+        <DesktopPet phase="idle" pet={INSTALLED_PET} />
+      </Profiler>,
+    ).getByRole('button');
+    pointer(pet, 'pointerDown', { x: 0, y: 0 });
+    pointer(pet, 'pointerMove', { x: -40, y: -30 });
+    expect(pet.dataset.petClip).toBe('jump');
+    const settledCommits = commits.length;
+    act(() => vi.advanceTimersByTime(1_000));
+    pointer(pet, 'pointerMove', { x: -40, y: -30 });
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(Number.parseFloat(pet.style.getPropertyValue('--pet-drag-x'))).toBeCloseTo(-40, 0);
+    expect(Number.parseFloat(pet.style.getPropertyValue('--pet-drag-y'))).toBeCloseTo(-30, 0);
+    expect(commits).toHaveLength(settledCommits);
+    pointer(pet, 'pointerUp', { x: -40, y: -30 });
+    expect(pet.dataset.petClip).toBe('jump');
+  });
+
+  it('任务状态接管动作链，互动后回到最新状态', () => {
+    const view = render(<DesktopPet phase="running" pet={INSTALLED_PET} />);
+    const pet = view.getByRole('button');
+    expect(pet.dataset.petClip).toBe('working');
+    expect(pet.dataset.petTaskState).toBe('working');
+    view.rerender(<DesktopPet phase="needs-input" pet={INSTALLED_PET} />);
+    expect(pet.dataset.petClip).toBe('review');
+    view.rerender(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
+    expect(pet.dataset.petClip).toBe('idle');
+  });
+
+  it('系统减少动态效果时停在首帧，不挤压', () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+      media: '(prefers-reduced-motion: reduce)',
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    });
+    const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
+    const visual = pet.querySelector('[aria-hidden="true"]:has(canvas)') as HTMLElement;
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(pet.dataset.petClip).toBe('idle');
+    expect(frontLayer(pet)?.dataset.petFrame ?? visibleLayer(pet)?.dataset.petFrame).toBe('0');
+    fireEvent.click(pet, { detail: 0 });
+    act(() => vi.advanceTimersByTime(100));
+    expect(visual.style.scale).toBe('');
+  });
+
   it('hover、active 与键盘焦点都保持透明背景', () => {
     const css = readFileSync(
       path.resolve(
@@ -61,18 +220,19 @@ describe('输入框上的小搭桌宠', () => {
     expect(dataStream).toContain('0 -22px');
     expect(dataStream).not.toContain('translateY');
     expect(css).toContain('@keyframes pet-orbit-pulse');
-    expect(css).toMatch(/\.workingPreload\s*\{[^}]*display:\s*none/u);
     expect(css).not.toContain('@keyframes pet-working-frame');
     expect(css).not.toContain('repeating-conic-gradient');
     expect(css).toMatch(
-      /prefers-reduced-motion:\s*reduce[\s\S]*?\.particle,[\s\S]*?animation:\s*none/u,
+      /prefers-reduced-motion:\s*reduce[\s\S]*?\.particle\s*\{[\s\S]*?animation:\s*none/u,
     );
     expect(css).not.toContain('.image[data-pet-motion=');
     expect(css).not.toContain('.workingSequence[data-pet-motion=');
     expect(css).not.toContain('@keyframes pet-error');
     expect(css).not.toContain('@keyframes pet-head-pat');
-    expect(css).toContain(".pet[data-desktop-pet='sleeping'] .reactionFx");
-    expect(css).toContain(".pet[data-desktop-pet='curious'] .reactionFx");
+    // 悬停与分区点击的旧反馈层已随编排重写撤掉；挤压从脚底锚定。
+    expect(css).not.toContain('.reactionFx');
+    expect(css).not.toContain('.touchFx');
+    expect(css).toMatch(/\.spriteStack\s*\{[^}]*transform-origin:\s*50% 100%/u);
   });
 
   it('独立桌宠放大时用实际盒尺寸承接缩放，并反向约束光效', () => {
@@ -83,457 +243,6 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.style.width).toBe('768px');
     expect(pet.style.scale).toBe('1');
     expect(Number(pet.style.getPropertyValue('--pet-fx-counter-scale'))).toBeCloseTo(0.25);
-  });
-
-  it('按触摸位置响应不同动作，并在任务完成后坐下', () => {
-    vi.useFakeTimers();
-    const view = render(<DesktopPet phase="idle" />);
-    const pet = view.getByRole('button');
-    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-
-    expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
-    expect(pet.getAttribute('data-pet-id')).toBe('xiaoda-v1');
-    expect(pet.getAttribute('data-pet-version')).toBe('1');
-    expect(pet.getAttribute('data-pet-task-state')).toBe('idle');
-    expect(pet.getAttribute('data-pet-placement')).toBe('right');
-
-    fireEvent.pointerEnter(pet, { clientX: 50, clientY: 50 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-
-    fireEvent.pointerMove(pet, { clientX: 16, clientY: 16 });
-    fireEvent.pointerMove(pet, { clientX: 86, clientY: 56 });
-    fireEvent.pointerMove(pet, { clientX: 50, clientY: 88 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-
-    fireEvent.click(pet, { clientX: 16, clientY: 16, detail: 1 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('ear-rub');
-    expect(pet.style.getPropertyValue('--pet-touch-x')).toBe('16%');
-    fireEvent.pointerMove(pet, { clientX: 86, clientY: 56 });
-    fireEvent.pointerMove(pet, { clientX: 50, clientY: 88 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('ear-rub');
-
-    act(() => vi.advanceTimersByTime(2_280));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-
-    fireEvent.click(pet, { clientX: 42, clientY: 3, detail: 1 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('head-pat');
-
-    fireEvent.click(pet, { clientX: 86, clientY: 56, detail: 1 });
-    fireEvent.click(pet, { clientX: 50, clientY: 66, detail: 1 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('head-pat');
-
-    act(() => vi.advanceTimersByTime(2_280));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('tail-chase');
-    act(() => vi.advanceTimersByTime(2_280));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('belly-bounce');
-    expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
-    expect(pet.querySelector('[data-pet-poster="true"]')).not.toBeNull();
-    expect(
-      pet
-        .querySelector('[data-pet-motion="belly-bounce"]')
-        ?.getAttribute('data-pet-frame-duration'),
-    ).toBe('380');
-    expect(
-      pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready'),
-    ).toBe('false');
-    pet.querySelectorAll('[data-pet-frame="true"]').forEach((frame) => fireEvent.load(frame));
-    expect(
-      pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready'),
-    ).toBe('true');
-    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
-    act(() => vi.advanceTimersByTime(2_280));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-
-    fireEvent.doubleClick(pet, { clientX: 50, clientY: 50, detail: 2 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('dash');
-    expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
-    expect(pet.querySelector('[data-pet-poster="true"]')).toBeNull();
-    expect(
-      pet.querySelector('[data-pet-motion="dash"]')?.getAttribute('data-pet-frame-duration'),
-    ).toBe('380');
-    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
-    act(() => vi.advanceTimersByTime(2_280));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-
-    fireEvent.pointerLeave(pet);
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-    act(() => vi.advanceTimersByTime(500));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-    fireEvent.pointerEnter(pet, { clientX: 50, clientY: 50 });
-    act(() => vi.advanceTimersByTime(700));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-    fireEvent.pointerLeave(pet);
-    act(() => vi.advanceTimersByTime(700));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
-
-    fireEvent.click(pet, { clientX: 50, clientY: 88, detail: 1 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('foot-tickle');
-    act(() => vi.advanceTimersByTime(2_280));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-    fireEvent.pointerLeave(pet);
-    act(() => vi.advanceTimersByTime(700));
-
-    view.rerender(<DesktopPet phase="running" />);
-    expect(pet.getAttribute('data-desktop-pet')).toBe('working');
-    expect(pet.getAttribute('data-pet-task-state')).toBe('working');
-    expect(
-      pet.querySelector('[data-pet-motion="working"]')?.getAttribute('data-pet-frame-duration'),
-    ).toBe('380');
-    const workingFrames = Array.from(pet.querySelectorAll('[data-pet-frame="true"]'));
-    expect(workingFrames).toHaveLength(6);
-    expect(
-      workingFrames.every((frame) => frame.getAttribute('src')?.includes('xiaoda-pet-working-')),
-    ).toBe(true);
-    expect(pet.querySelector('[data-pet-poster="true"]')).toBeNull();
-    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
-    const activeFrame = pet.querySelector('[data-pet-active-frame]')?.getAttribute('src');
-    act(() => vi.advanceTimersByTime(380));
-    expect(pet.querySelector('[data-pet-active-frame]')?.getAttribute('src')).not.toBe(activeFrame);
-    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
-
-    fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
-    expect(pet.getAttribute('data-pet-task-state')).toBe('working');
-    fireEvent.pointerLeave(pet);
-    act(() => vi.advanceTimersByTime(700));
-
-    view.rerender(<DesktopPet phase="idle" />);
-    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
-    act(() => vi.advanceTimersByTime(2_280));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');
-    expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-sitting');
-  });
-
-  it('连续点击不会中断当前动作，相同动作也会逐个完整播放', () => {
-    vi.useFakeTimers();
-    const view = render(<DesktopPet phase="idle" />);
-    const pet = view.getByRole('button');
-    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-
-    fireEvent.click(pet, { clientX: 50, clientY: 52, detail: 1 });
-    const firstMotion = pet.querySelector('img');
-    fireEvent.click(pet, { clientX: 50, clientY: 52, detail: 1 });
-
-    expect(pet.getAttribute('data-desktop-pet')).toBe('face-poke');
-    act(() => vi.advanceTimersByTime(2_280));
-    const secondMotion = pet.querySelector('img');
-    expect(pet.getAttribute('data-desktop-pet')).toBe('face-poke');
-    expect(secondMotion).not.toBe(firstMotion);
-
-    act(() => vi.advanceTimersByTime(2_280));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-  });
-
-  it('阶段更新不会打断当前动作，相同动作也会逐帧完整排队播放', () => {
-    vi.useFakeTimers();
-    const view = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
-    const pet = view.getByRole('button');
-    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-
-    fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
-    fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
-    view.rerender(<DesktopPet phase="running" pet={INSTALLED_PET} />);
-
-    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
-    expect(pet.getAttribute('data-pet-task-state')).toBe('working');
-    act(() => vi.advanceTimersByTime(380 * 3));
-    expect(pet.querySelector('[data-pet-frame-index]')?.getAttribute('data-pet-frame-index')).toBe(
-      '3',
-    );
-    act(() => vi.advanceTimersByTime(380));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
-    expect(pet.querySelector('[data-pet-frame-index]')?.getAttribute('data-pet-frame-index')).toBe(
-      '0',
-    );
-    act(() => vi.advanceTimersByTime(380 * 3));
-    expect(pet.querySelector('[data-pet-frame-index]')?.getAttribute('data-pet-frame-index')).toBe(
-      '3',
-    );
-    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
-    act(() => vi.advanceTimersByTime(380));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-    expect(pet.getAttribute('data-pet-task-state')).toBe('working');
-  });
-
-  it('旧版动作会等待帧图就绪，并在末帧完整停留后结束', () => {
-    vi.useFakeTimers();
-    const view = render(<DesktopPet phase="idle" />);
-    const pet = view.getByRole('button');
-    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-
-    fireEvent.click(pet, { clientX: 50, clientY: 66, detail: 1 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('belly-bounce');
-    act(() => vi.advanceTimersByTime(10_000));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('belly-bounce');
-
-    pet.querySelectorAll('[data-pet-frame="true"]').forEach((frame) => fireEvent.load(frame));
-    act(() => vi.advanceTimersByTime(380 * 5));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('belly-bounce');
-    act(() => vi.advanceTimersByTime(380));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-  });
-
-  it('v2 宠物按每行动画的实际帧数循环，不会进入透明尾格', () => {
-    vi.useFakeTimers();
-    const view = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
-    const pet = view.getByRole('button');
-    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    const sprite = () => pet.querySelector('[data-pet-frame-index]') as HTMLElement;
-
-    expect(pet.getAttribute('title')).toBe('测试宠物 · 随时待命');
-    expect(pet.getAttribute('aria-label')).toContain('测试宠物：随时待命');
-    expect(sprite().style.backgroundSize).toBe('calc(800% + 8px) calc(1100% + 11px)');
-    expect(sprite().getAttribute('data-pet-sprite-row')).toBe('0');
-
-    view.rerender(<DesktopPet phase="running" pet={INSTALLED_PET} />);
-    expect(sprite().getAttribute('data-pet-sprite-row')).toBe('7');
-    expect(sprite().getAttribute('data-pet-frame-count')).toBe('6');
-    expect(sprite().getAttribute('data-pet-frame-duration')).toBe('380');
-    act(() => vi.advanceTimersByTime(380 * 5));
-    expect(sprite().getAttribute('data-pet-frame-index')).toBe('5');
-    expect(sprite().style.backgroundPosition.split(' ')[0]).toBe(`${String((5 / 7) * 100)}%`);
-
-    act(() => vi.advanceTimersByTime(380));
-    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
-
-    fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
-    expect(sprite().getAttribute('data-pet-sprite-row')).toBe('3');
-    expect(sprite().getAttribute('data-pet-frame-duration')).toBe('380');
-    expect(sprite().getAttribute('data-pet-frame-count')).toBe('4');
-    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
-    fireEvent.click(pet, { clientX: 42, clientY: 3, detail: 1 });
-    act(() => vi.advanceTimersByTime(380 * 3));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
-    expect(sprite().getAttribute('data-pet-frame-index')).toBe('3');
-    act(() => vi.advanceTimersByTime(380));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('head-pat');
-    expect(sprite().getAttribute('data-pet-sprite-row')).toBe('8');
-    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
-    act(() => vi.advanceTimersByTime(380 * 6));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-    expect(sprite().getAttribute('data-pet-sprite-row')).toBe('8');
-    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
-  });
-
-  it('没有任务也没有互动时停在待机首帧，任务结束后坐下、睡着也保持静止', () => {
-    vi.useFakeTimers();
-    const view = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
-    const pet = view.getByRole('button');
-    const frame = () =>
-      pet.querySelector('[data-pet-frame-index]')?.getAttribute('data-pet-frame-index');
-    const row = () =>
-      pet.querySelector('[data-pet-frame-index]')?.getAttribute('data-pet-sprite-row');
-
-    act(() => vi.advanceTimersByTime(10_000));
-    expect([row(), frame()]).toEqual(['0', '0']);
-
-    view.rerender(<DesktopPet phase="running" pet={INSTALLED_PET} />);
-    act(() => vi.advanceTimersByTime(380 * 2));
-    expect([row(), frame()]).toEqual(['7', '2']);
-
-    view.rerender(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
-    expect(pet.getAttribute('data-pet-task-state')).toBe('sitting');
-    expect([row(), frame()]).toEqual(['0', '0']);
-    act(() => vi.advanceTimersByTime(3_000));
-    expect([row(), frame()]).toEqual(['0', '0']);
-
-    act(() => vi.advanceTimersByTime(10_000));
-    expect(pet.getAttribute('data-pet-task-state')).toBe('sleeping');
-    expect([row(), frame()]).toEqual(['0', '0']);
-  });
-
-  it('空闲时触摸，动作播完后回到待机首帧并保持静止', () => {
-    vi.useFakeTimers();
-    const view = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
-    const pet = view.getByRole('button');
-    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    const sprite = () => pet.querySelector('[data-pet-frame-index]') as HTMLElement;
-    const at = () => [
-      sprite().getAttribute('data-pet-sprite-row'),
-      sprite().getAttribute('data-pet-frame-index'),
-    ];
-
-    fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
-    fireEvent.pointerLeave(pet);
-    act(() => vi.advanceTimersByTime(380 * 2));
-    expect(at()).toEqual(['3', '2']);
-
-    act(() => vi.advanceTimersByTime(10_000));
-    expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
-    // 以半帧为步长连续采样：任何循环都会在一帧时长内换帧。
-    const samples = Array.from({ length: 12 }, () => {
-      act(() => vi.advanceTimersByTime(260));
-      return at().join(':');
-    });
-    expect(new Set(samples)).toEqual(new Set(['0:0']));
-  });
-
-  it('系统减少动态效果时固定在宠物自身动作的第一帧', () => {
-    vi.useFakeTimers();
-    vi.spyOn(window, 'matchMedia').mockReturnValue({
-      matches: true,
-      media: '(prefers-reduced-motion: reduce)',
-      onchange: null,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      dispatchEvent: () => false,
-    });
-    const view = render(<DesktopPet phase="running" pet={INSTALLED_PET} />);
-    const sprite = view.getByRole('button').querySelector('[data-pet-frame-index]');
-
-    expect(sprite?.getAttribute('data-pet-sprite-row')).toBe('7');
-    act(() => vi.advanceTimersByTime(380 * 8));
-    expect(sprite?.getAttribute('data-pet-frame-index')).toBe('0');
-  });
-
-  it('任务完成后先坐下，再安静睡着', () => {
-    vi.useFakeTimers();
-    try {
-      const view = render(<DesktopPet phase="running" />);
-      const pet = view.getByRole('button');
-
-      view.rerender(<DesktopPet phase="idle" />);
-      expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');
-
-      act(() => vi.advanceTimersByTime(5_000));
-      expect(pet.getAttribute('data-desktop-pet')).toBe('sleeping');
-      expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-sitting');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('超过移动阈值后进入拖拽，停在安全偏移且不再触发点击动作', () => {
-    const view = render(<DesktopPet phase="idle" />);
-    const pet = view.getByRole('button');
-    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
-      left: 500,
-      top: 120,
-      right: 620,
-      bottom: 224,
-      width: 120,
-      height: 104,
-      x: 500,
-      y: 120,
-      toJSON: () => ({}),
-    });
-
-    pointer(pet, 'pointerDown', { x: 560, y: 170 });
-    pointer(pet, 'pointerMove', { x: 480, y: 90 });
-
-    expect(pet.getAttribute('data-pet-dragging')).toBe('true');
-    expect(pet.style.getPropertyValue('--pet-drag-x')).toBe('-80px');
-    expect(pet.style.getPropertyValue('--pet-drag-y')).toBe('-80px');
-
-    pointer(pet, 'pointerUp', { x: 480, y: 90 });
-    fireEvent.click(pet, { clientX: 50, clientY: 50, detail: 1 });
-
-    expect(pet.getAttribute('data-pet-dragging')).toBeNull();
-    expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
-  });
-});
-
-function pointer(
-  target: HTMLElement,
-  type: 'pointerDown' | 'pointerMove' | 'pointerUp',
-  point: { readonly x: number; readonly y: number },
-): void {
-  const event = createEvent[type](target);
-  Object.defineProperties(event, {
-    button: { value: 0 },
-    clientX: { value: point.x },
-    clientY: { value: point.y },
-    pointerId: { value: 1 },
-  });
-  fireEvent(target, event);
-}
-
-describe('桌宠图集清晰度', () => {
-  const HD_PET = { ...INSTALLED_PET, hdSpritesheet: '/assets/pets/hd/test-v2-pet.webp' };
-  /** 真正决定加载哪张图的是精灵的背景图，断言直接落在它上面。 */
-  const loadedSheet = (view: ReturnType<typeof render>) =>
-    (view.getByRole('button').querySelector('[data-pet-frame-index]') as HTMLElement).style
-      .backgroundImage;
-
-  it('没有补帧条带的启用桌宠使用高清图集', () => {
-    const view = render(<DesktopPet phase="idle" pet={HD_PET} />);
-    expect(loadedSheet(view)).toContain(HD_PET.hdSpritesheet);
-    expect(view.getByRole('button').querySelector('[data-pet-renderer="webgl"]')).not.toBeNull();
-  });
-
-  it('设置页预览仍用常规图集，避免多只宠物同时解码高清大图', () => {
-    expect(loadedSheet(render(<DesktopPet phase="idle" preview pet={HD_PET} />))).toContain(
-      INSTALLED_PET.spritesheet,
-    );
-  });
-
-  it('没有高清图集的宠物回退到常规图集', () => {
-    expect(loadedSheet(render(<DesktopPet phase="idle" pet={INSTALLED_PET} />))).toContain(
-      INSTALLED_PET.spritesheet,
-    );
   });
 });
 
@@ -561,8 +270,8 @@ describe('桌宠主题光效', () => {
     ['idle', 'off'],
     ['running', 'on'],
     ['queued', 'on'],
-    ['needs-input', 'off'],
-    ['error', 'off'],
+    ['needs-input', 'on'],
+    ['error', 'on'],
   ] as const)('会话阶段为 %s 时光效为 %s', (phase, expected) => {
     expect(
       auraOf(render(<DesktopPet phase={phase} pet={AURA_PET} />))?.getAttribute('data-pet-aura'),
@@ -599,32 +308,6 @@ describe('桌宠主题光效', () => {
     );
   });
 
-  it('互动动作播放期间点亮，播完后熄灭', () => {
-    vi.useFakeTimers();
-    const view = render(<DesktopPet phase="idle" pet={AURA_PET} />);
-    const pet = view.getByRole('button');
-    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-
-    fireEvent.click(pet, { clientX: 16, clientY: 16, detail: 1 });
-    expect(pet.getAttribute('data-desktop-pet')).toBe('ear-rub');
-    expect(auraOf(view)?.getAttribute('data-pet-aura')).toBe('on');
-
-    act(() => vi.advanceTimersByTime(10_000));
-    // 指针仍停在宠物上，播完回到悬停；悬停不是互动，光效熄灭。
-    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
-    expect(auraOf(view)?.getAttribute('data-pet-aura')).toBe('off');
-  });
-
   it('设置页预览不显示主题光效', () => {
     expect(auraOf(render(<DesktopPet phase="running" preview pet={AURA_PET} />))).toBeNull();
   });
@@ -657,117 +340,5 @@ describe('桌宠主题光效', () => {
 
   it('光效层不接收指针事件', () => {
     expect(petCss()).toMatch(/\.themeAura\s*\{[^}]*pointer-events:\s*none/u);
-  });
-});
-
-describe('桌宠补帧', () => {
-  let suite = 0;
-  const smoothPet = () => {
-    suite += 1;
-    const rows = Array.from(
-      { length: 9 },
-      (_, row) => `/smooth/${String(suite)}/row-${String(row)}.webp`,
-    );
-    return {
-      ...INSTALLED_PET,
-      origin: 'builtin' as const,
-      motion: {
-        schemaVersion: 1 as const,
-        renderer: 'topos-webgl-v1' as const,
-        cellWidth: 192,
-        cellHeight: 208,
-        pixelRatio: 1,
-        actions: rows.map((strip, row) => {
-          const keyFrameCount = [6, 8, 8, 4, 5, 8, 6, 6, 6][row] ?? 1;
-          return {
-            id:
-              [
-                'idle',
-                'run-right',
-                'run-left',
-                'wave',
-                'jump',
-                'failed',
-                'waiting',
-                'working',
-                'review',
-              ][row] ?? 'idle',
-            row,
-            strip,
-            keyFrameCount,
-            textureFrameCount: keyFrameCount * 3,
-            loopFrameCount: keyFrameCount * 3,
-            onceFrameCount: (keyFrameCount - 1) * 3 + 1,
-            fps: row === 1 || row === 2 || row === 4 ? 15 : 12,
-            interpolate: true,
-            blockedBlendFrames: [],
-          };
-        }),
-      },
-    };
-  };
-  const spriteOf = (view: ReturnType<typeof render>) =>
-    view.getByRole('button').querySelector('[data-pet-frame-index]') as HTMLElement;
-  const canvasOf = (view: ReturnType<typeof render>) =>
-    view.getByRole('button').querySelector('[data-pet-renderer="webgl"]') as HTMLCanvasElement;
-
-  it('WebGL 只选择当前动作条带，DOM 降级保持常规图集', () => {
-    const pet = smoothPet();
-    const view = render(<DesktopPet phase="running" pet={pet} />);
-
-    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.motion.actions[7]?.strip);
-    expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('18');
-    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('83');
-    expect(spriteOf(view).style.backgroundImage).toContain(pet.spritesheet);
-    expect(spriteOf(view).getAttribute('data-pet-frame-count')).toBe('6');
-  });
-
-  it('互动动作使用 3n−2 帧的当前行条带', () => {
-    const pet = smoothPet();
-    const view = render(<DesktopPet phase="idle" pet={pet} />);
-    const button = view.getByRole('button');
-    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      right: 100,
-      bottom: 100,
-      width: 100,
-      height: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    fireEvent.click(button, { clientX: 14, clientY: 58, detail: 1 });
-    expect(button.getAttribute('data-desktop-pet')).toBe('hand-five');
-    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(pet.motion.actions[3]?.strip);
-    expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('10');
-    expect(canvasOf(view).getAttribute('data-pet-frame-duration')).toBe('83');
-  });
-
-  it('设置页预览不创建 WebGL 上下文，减少动态效果不选择动作条带', () => {
-    const pet = smoothPet();
-    const preview = render(<DesktopPet phase="running" preview pet={pet} />);
-    expect(canvasOf(preview)).toBeNull();
-    preview.unmount();
-    vi.spyOn(window, 'matchMedia').mockReturnValue({
-      matches: true,
-      media: '(prefers-reduced-motion: reduce)',
-      onchange: null,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      dispatchEvent: () => false,
-    });
-    const reduced = render(<DesktopPet phase="running" pet={pet} />);
-    expect(canvasOf(reduced).getAttribute('data-pet-source')).toBe(pet.spritesheet);
-  });
-
-  it('没有动作条带的用户宠物也接入 WebGL 标准图集路径', () => {
-    const view = render(<DesktopPet phase="running" pet={INSTALLED_PET} />);
-
-    expect(canvasOf(view).getAttribute('data-pet-source')).toBe(INSTALLED_PET.spritesheet);
-    expect(canvasOf(view).getAttribute('data-pet-frame-count')).toBe('6');
-    expect(spriteOf(view).getAttribute('data-pet-frame-count')).toBe('6');
   });
 });

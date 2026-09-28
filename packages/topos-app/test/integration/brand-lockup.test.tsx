@@ -47,10 +47,11 @@ describe('字标呈现统一的小搭品牌', () => {
     render(<BrandLockup />);
     const lockup = document.querySelector('[data-brand-lockup]');
     const artwork = lockup?.querySelector('img');
+    const lockupRule = CSS.match(/\.lockup\s*\{[^}]*\}/u)?.[0] ?? '';
 
     expect(artwork?.getAttribute('src')).toContain('xiaoda-lockup.png');
     expect(CSS).toMatch(/\.artwork\s*\{[\s\S]*?height:\s*36px/);
-    expect(CSS).not.toMatch(/background:|border:|box-shadow:/);
+    expect(lockupRule).not.toMatch(/background:|border:|box-shadow:/);
     expect(SIDEBAR_CSS).toMatch(/\.brandHeader\s*>\s*:first-child\s*\{[\s\S]*?flex:\s*0 1 auto/);
   });
 
@@ -62,6 +63,16 @@ describe('字标呈现统一的小搭品牌', () => {
     expect(artwork?.getAttribute('alt')).toBe(BRAND_NAME);
     expect(artwork?.getAttribute('src')).toContain('xiaoda-lockup.png');
     expect(lockup?.querySelector('svg')).toBeNull();
+  });
+
+  it('为暗色主题提供独立的艺术字前景层，不重复暴露品牌名称', () => {
+    render(<BrandLockup />);
+    const lockup = document.querySelector('[data-brand-lockup]');
+    const contrastLayer = lockup?.querySelector('[data-brand-wordmark-contrast]');
+
+    expect(contrastLayer).not.toBeNull();
+    expect(contrastLayer?.getAttribute('aria-hidden')).toBe('true');
+    expect(lockup?.querySelectorAll('img')).toHaveLength(1);
   });
 
   it('产品头像使用固定头像资产，不复用桌宠图像', () => {

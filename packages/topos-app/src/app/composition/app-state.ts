@@ -104,7 +104,7 @@ export function initialState(): AppState {
     motion: DEFAULT_APPEARANCE.motion,
     fontSmoothing: DEFAULT_APPEARANCE.fontSmoothing,
     petVisible: firstPaint?.petVisible ?? previousPet?.visible ?? true,
-    selectedPetId: firstPaint?.selectedPetId ?? previousPet?.selectedPetId ?? 'xiaoda-v1',
+    selectedPetId: firstPaint?.selectedPetId ?? previousPet?.selectedPetId ?? 'mai-senpai',
     petScale: firstPaint?.petScale ?? previousPet?.petScale ?? 1,
     pets: initialPets,
     skin: NATIVE_SKIN,
@@ -132,9 +132,13 @@ export function initialState(): AppState {
   };
 }
 
-export function desktopPetPropsOf(state: AppState, inlinePetVisible = true) {
+export function desktopPetPropsOf(
+  state: AppState,
+  inlinePetVisible = true,
+  desktopPetEnabled = true,
+) {
   return {
-    petVisible: state.petVisible && inlinePetVisible,
+    petVisible: desktopPetEnabled && state.petVisible && inlinePetVisible,
     petScale: state.petScale,
     pet: desktopPetById(state.selectedPetId, state.pets),
   };

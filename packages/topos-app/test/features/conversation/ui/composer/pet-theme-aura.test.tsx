@@ -19,7 +19,7 @@ describe('主题光效的归属', () => {
     expect(themeAuraOf({ ...BUILTIN, origin: 'user' }, false)).toBeUndefined();
   });
 
-  it('第一代静态宠物没有主题光效', () => {
-    expect(themeAuraOf(DEFAULT_DESKTOP_PET, false)).toBeUndefined();
+  it('默认宠物也是插件提供的新版宠物，使用自己的主题光效', () => {
+    expect(themeAuraOf(DEFAULT_DESKTOP_PET, false)).toEqual(DEFAULT_DESKTOP_PET.aura);
   });
 });

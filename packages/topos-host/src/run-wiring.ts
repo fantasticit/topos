@@ -267,6 +267,8 @@ interface WiringFacts {
    * 正是为这种「部署方拨过就锁死、没拨过用户说了算」设计的，界面上还说得出 `lockedBy`。
    */
   readonly appTheme: boolean;
+  /** 桌面宠物工具与配置口袋同进同出；停用时模型侧也没有宠物能力。 */
+  readonly desktopPet: boolean;
   /**
    * 知识库这一块的装配配置。**这一块关着就是 `undefined`，整块不装。**
    *
@@ -496,6 +498,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      */
     ...models,
     appTheme: enabled.has('app-theme'),
+    desktopPet: enabled.has('desktop-pet'),
     /*
      * **知识库**。这一块关着即 `undefined`，整块不装（配置、工具、标志三样一起没）。
      *
@@ -685,7 +688,7 @@ function extensionsOf(
      * 「召唤了他，清单里有他的技能，`Skill` 说没有这个技能」。
      */
     [SKILL_CONFIG_KEY]: { skills: facts.skills },
-    [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home },
+    ...(facts.desktopPet ? { [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home } } : {}),
     /*
      * **图像那两块：给了外发才装**，而且**各给各的**。只配了图像理解的机器上就只有
      * `image_describe`。**不拿识图那个档案去顶生图**——那得到的是一件问了必然失败的

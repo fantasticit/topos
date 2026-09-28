@@ -66,6 +66,11 @@ const ASSET_AUDIT_TESTS = new Map([
     [['@topos/cli', ['test/commands/skill.test.ts']]],
   ],
   [
+    // 桌宠高帧资产由插件持有，应用的字节级图集用例跨包审计它们。
+    'packages/topos-plugin-desktop-pet/assets/pets/',
+    [['@topos/app', ['test/assets/pets/builtin-atlas.test.ts']]],
+  ],
+  [
     // 预制专家的正文要走完六段才到模型，宿主那条用例咬着正文里的一句。
     'packages/topos-experts/assets/',
     [['@topos/host', ['test/prebuilt-expert-persona.test.ts']]],

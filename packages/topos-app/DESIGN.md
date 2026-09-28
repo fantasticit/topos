@@ -98,6 +98,8 @@ components:
   `src/assets/xiaoda-lockup.png`：左侧保留小搭标志，右侧“小搭”是图片内置的定制艺术字，
   不叠加胶囊背景与副标题；几何对话标志、薄荷绿星形、橙色指针与深蓝艺术字使用同一组品牌造型，
   36px 高度下按原始比例显示，图形与字标保持紧凑间距。
+  暗色主题仍复用同一透明资产，但只把右侧定制艺术字映射到 `--tone-blue`；左侧几何标志
+  保留深海蓝、薄荷绿与橙色身份。不得通过整图过曝、白色描边或额外底板换取对比度。
 - **独立 Logo**用于侧边栏收起态及界面内的小型身份标记。收起态使用 38×38px 画布，几乎
   填满 40px 导航按钮，默认显示
   标志；指针悬停或键盘聚焦时在同一画布内淡换为“展开侧边栏”图标，不改变按钮尺寸。
@@ -150,13 +152,8 @@ components:
   `prefers-reduced-motion: reduce` 下移除全部动画与变换，不以另一段位移或循环替代；状态仍由
   当前栅格、可访问名称与 `data-desktop-pet` 表达。
 
-桌宠拥有独立版本目录。当前所有运行时画面登记为 `xiaoda-v1`（桌宠 V1）并作为默认版本；
-后续新桌宠必须新增目录条目与素材，不得覆盖 V1，也不得改变固定品牌资产。V1 栅格各自保留可追溯来源：空闲站姿 `src/assets/xiaoda-pet.png`（512×512）源自
-`openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-two-ear-pet-idle.png`，完成坐姿
-`src/assets/xiaoda-pet-sitting.png`（512×512）源自同目录的 `xiaoda-two-ear-pet-sitting.png`；
-执行循环 `src/assets/xiaoda-pet-working-01.png` 至 `-06.png` 是六张独立生成并统一缩放的
-256×256 透明帧，保持双耳、双手、双脚与橙色尾巴身份一致。S5 确认稿
-`xiaoda-two-ear-brand-motion-v1.png` 保留品牌、状态与动作语言的总览来源。
+桌面宠物由 `@topos/plugin-desktop-pet` 独立提供：应用不内嵌宠物目录或资产。
+内置宠物统一使用新版 24 FPS 独立动作纹理，不保留旧版清单、渲染器或静态品牌宠物降级路径。
 
 ## 这套规范里真正起作用的三条
 

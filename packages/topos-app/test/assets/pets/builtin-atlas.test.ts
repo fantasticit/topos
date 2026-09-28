@@ -4,13 +4,12 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { desktopPetRowFrameCount } from '@/features/conversation/model/desktop-pet-motion.js';
-import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/desktop-pet-catalog.js';
+import { BUILT_IN_ANIMATED_PETS } from '@topos/plugin-desktop-pet/browser';
 
-/** 生产资产目录；与 `@/assets/pets` 指向同一处。 */
+/** 生产资产目录归桌面宠物插件所有。 */
 const PETS_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../../src/assets/pets',
+  '../../../../topos-plugin-desktop-pet/assets/pets',
 );
 
 /** 只读 WebP 容器头拿画布尺寸，覆盖 VP8X（扩展）、VP8L（无损）、VP8（有损）三种编码。 */
@@ -93,23 +92,8 @@ describe('内置 v2 桌宠图集', () => {
     } => 'aura' in pet,
   );
 
-  it('成熟系六只都登记了主题光效', () => {
+  it('全部二十只内置宠物都登记了自身主题光效', () => {
     expect(AURA_PETS.map((pet) => pet.id)).toEqual([
-      'azure-muse',
-      'crimson-reverie',
-      'rose-maid',
-      'neon-rose',
-      'blush-lady',
-      'astral-weaver',
-    ]);
-  });
-
-  it('为全部二十只内置宠物登记 Topos WebGL 动作清单', () => {
-    expect(
-      BUILT_IN_ANIMATED_PETS.filter((pet) => pet.motion?.renderer === 'topos-webgl-v1').map(
-        (pet) => pet.id,
-      ),
-    ).toEqual([
       'mai-senpai',
       'obsidian-bunny',
       'cyber-succubus',
@@ -133,28 +117,39 @@ describe('内置 v2 桌宠图集', () => {
     ]);
   });
 
-  it('为被重影门槛拒绝的条带边登记硬切帧，高清六只无需硬切', () => {
-    const blocked = Object.fromEntries(
-      BUILT_IN_ANIMATED_PETS.map((pet) => [
-        pet.id,
-        pet.motion?.actions.map((action) => action.blockedBlendFrames) ?? [],
-      ]),
-    );
-    expect(blocked['crimson-fox-agent']?.[4]).toEqual([2, 5, 8, 11]);
-    expect(blocked['nocturne-catgirl']?.[2]).toEqual([2, 5, 8, 14, 20]);
-    expect(
-      Object.entries(blocked)
-        .filter(([, rows]) => rows.some((row) => row.length > 0))
-        .map(([id]) => id),
-    ).toEqual([
-      'mai-senpai',
-      'obsidian-bunny',
-      'cyber-succubus',
-      'crimson-fox-agent',
-      'nocturne-catgirl',
-      'urban-witch',
-    ]);
+  it('全部二十只登记九类独立动作，方向步态至少十二姿势', () => {
+    for (const pet of BUILT_IN_ANIMATED_PETS) {
+      expect(pet.motion.renderer).toBe('topos-webgl-v2');
+      expect(pet.motion.actions).toHaveLength(9);
+      for (const action of pet.motion.actions) {
+        expect(action.strip).toMatch(
+          new RegExp(`/pets/smooth/${pet.id}/row-${String(action.row)}\\.webp(\\?|$)`, 'u'),
+        );
+        expect(action.textureFrameCount).toBeGreaterThanOrEqual(24);
+        expect(action.onceFrameCount).toBe(action.textureFrameCount);
+        expect(action.fps).toBe(24);
+        expect(action.interpolate).toBe(false);
+        expect(action.blockedBlendFrames).toEqual([]);
+      }
+    }
   });
+
+  it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet] as const))(
+    '%s 的高密度动作纹理都能解码且尺寸匹配二维帧布局',
+    (id, pet) => {
+      for (const action of pet.motion.actions) {
+        const columns = action.textureColumns ?? action.textureFrameCount;
+        const rows = Math.ceil(action.textureFrameCount / columns);
+        const size = webpSize(
+          readFileSync(path.join(PETS_DIR, 'smooth', id, `row-${String(action.row)}.webp`)),
+        );
+        expect(size).toEqual({
+          width: columns * 192 * pet.motion.pixelRatio,
+          height: rows * 208 * pet.motion.pixelRatio,
+        });
+      }
+    },
+  );
 
   it.each(
     AURA_PETS.flatMap((pet) =>
@@ -168,29 +163,12 @@ describe('内置 v2 桌宠图集', () => {
   });
 
   it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet] as const))(
-    '%s 为 row 0–8 各带一条 Topos 动作条带，单格与所用图集同密度',
-    (id, pet) => {
+    '%s 仍保持 v2 图集协议，动作隔离不改变安装格式',
+    (_id, pet) => {
       expect(pet.schemaVersion).toBe(2);
-      expect(pet.motion?.schemaVersion).toBe(1);
-      expect(pet.motion?.renderer).toBe('topos-webgl-v1');
-      const actions = pet.motion?.actions;
-      expect(actions).toHaveLength(9);
-      const density = 'hdSpritesheet' in pet ? 3 : 1;
-      actions?.forEach((action, row) => {
-        expect(action.strip).toMatch(
-          new RegExp(`/pets/smooth/${id}/row-${String(row)}\\.webp(\\?|$)`, 'u'),
-        );
-        expect(action.fps).toBe([10, 15, 15, 12, 15, 10, 10, 12, 12][row]);
-        const size = webpSize(
-          readFileSync(path.join(PETS_DIR, 'smooth', id, `row-${String(row)}.webp`)),
-        );
-        const frameCount = desktopPetRowFrameCount(row) * 3;
-        const textureColumns = action.textureColumns ?? frameCount;
-        expect(size).toEqual({
-          width: textureColumns * 192 * density,
-          height: Math.ceil(frameCount / textureColumns) * 208 * density,
-        });
-      });
+      expect(pet.spriteVersionNumber).toBe(2);
+      expect(pet.columns).toBe(8);
+      expect(pet.rows).toBe(11);
     },
   );
 });

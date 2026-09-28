@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S1 桌面宠物插件生命周期</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: var(--font-ui);
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+      }
+      :root[data-scheme='dark'] {
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 42px; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+      header { margin-bottom: 28px; }
+      h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.02em; }
+      header p, .note, .summary { margin: 0; color: hsl(var(--subtle)); }
+      .timeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+      .frame { min-height: 650px; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 16px; background: hsl(var(--card)); }
+      .frame-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid hsl(var(--border)); }
+      .frame-head strong { font-size: 15px; }
+      .time { font-variant-numeric: tabular-nums; color: hsl(var(--subtle)); font-size: 12px; }
+      .app { display: grid; grid-template-columns: 116px 1fr; min-height: 590px; }
+      nav { padding: 18px 10px; background: hsl(var(--muted)); border-right: 1px solid hsl(var(--border)); }
+      nav span { display: block; padding: 9px 10px; border-radius: 9px; font-size: 12px; color: hsl(var(--subtle)); }
+      nav .active { background: hsl(var(--accent)); color: hsl(var(--card)); font-weight: 650; }
+      main { padding: 22px; }
+      h2 { margin: 0 0 6px; font-size: 20px; letter-spacing: -0.02em; }
+      .summary { font-size: 13px; line-height: 1.5; }
+      .card { margin-top: 20px; padding: 18px; border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); }
+      .card-top { display: flex; align-items: center; gap: 12px; }
+      .icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: hsl(var(--muted)); color: hsl(var(--foreground)); font-size: 18px; }
+      .identity { min-width: 0; flex: 1; }
+      .identity strong, .identity small { display: block; }
+      .identity small { margin-top: 3px; color: hsl(var(--subtle)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .badge { padding: 4px 8px; border-radius: 999px; background: hsl(var(--muted)); font-size: 11px; font-weight: 650; }
+      .badge.on { color: hsl(var(--brand)); }
+      .description { min-height: 42px; margin: 16px 0 18px; color: hsl(var(--subtle)); font-size: 13px; line-height: 1.55; }
+      .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid hsl(var(--border)); padding-top: 14px; }
+      .effect { font-size: 12px; color: hsl(var(--subtle)); }
+      button { border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--background)); color: hsl(var(--foreground)); padding: 7px 12px; font: inherit; font-size: 12px; }
+      button[disabled] { opacity: 0.55; }
+      .spinner { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid hsl(var(--border)); border-top-color: hsl(var(--foreground)); border-radius: 50%; }
+      .settings { margin-top: 22px; display: grid; grid-template-columns: 96px 1fr; min-height: 245px; border: 1px solid hsl(var(--border)); border-radius: 14px; overflow: hidden; }
+      .settings-menu { padding: 12px 8px; background: hsl(var(--muted)); }
+      .settings-menu span { display: block; padding: 7px 8px; border-radius: 7px; font-size: 11px; color: hsl(var(--subtle)); }
+      .settings-menu .selected { background: hsl(var(--accent)); color: hsl(var(--card)); font-weight: 650; }
+      .settings-body { position: relative; padding: 17px; }
+      .pet { display: grid; place-items: center; width: 86px; height: 112px; margin: 18px auto 0; border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--muted)); font-size: 34px; }
+      .closing { position: absolute; inset: 0; display: grid; place-items: center; background: hsl(var(--card)); opacity: 0.86; font-size: 12px; color: hsl(var(--subtle)); }
+      .empty { margin-top: 24px; padding: 24px 16px; border: 1px dashed hsl(var(--border)); border-radius: 12px; text-align: center; color: hsl(var(--subtle)); font-size: 12px; line-height: 1.55; }
+      footer { margin-top: 22px; display: flex; gap: 22px; color: hsl(var(--subtle)); font-size: 12px; }
+      @media (max-width: 980px) { .timeline { grid-template-columns: 1fr; } }
+      @media (prefers-reduced-motion: reduce) { .spinner { display: none; } }
+    </style>
+    <script>
+      const theme = new URLSearchParams(location.search).get('theme');
+      if (theme === 'dark') document.documentElement.dataset.scheme = 'dark';
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1>S1 · 桌面宠物插件生命周期</h1>
+      <p>UX 初稿 v1 · 2026-09-27 · 待实现 · 复用现有「插件」卡片和「设置」导航</p>
+    </header>
+    <section class="timeline" aria-label="停用桌面宠物插件的三帧流程">
+      <article class="frame">
+        <div class="frame-head"><strong>1 · 启用中</strong><span class="time">操作前</span></div>
+        <div class="app">
+          <nav><span>技能</span><span class="active">插件</span><span>连接器</span></nav>
+          <main>
+            <h2>内置插件</h2><p class="summary">随 Topos 一同发布，可随时启用或停用。</p>
+            <div class="card">
+              <div class="card-top"><span class="icon">◇</span><span class="identity"><strong>桌面宠物</strong><small>@topos/plugin-desktop-pet</small></span><span class="badge on">已启用</span></div>
+              <p class="description">提供宠物目录、高清动作、互动与独立桌面窗口。</p>
+              <div class="actions"><span class="effect">更改立即生效</span><button>停用</button></div>
+            </div>
+            <div class="settings">
+              <div class="settings-menu"><span>通用</span><span>外观</span><span class="selected">桌面宠物</span><span>快捷键</span></div>
+              <div class="settings-body"><strong>桌面宠物</strong><div class="pet" aria-label="正在显示的桌面宠物">♢</div></div>
+            </div>
+          </main>
+        </div>
+      </article>
+      <article class="frame">
+        <div class="frame-head"><strong>2 · 正在停用</strong><span class="time">请求往返 ≤ 200 ms</span></div>
+        <div class="app">
+          <nav><span>技能</span><span class="active">插件</span><span>连接器</span></nav>
+          <main>
+            <h2>内置插件</h2><p class="summary">保留当前真实状态，收到宿主回执后再撤场。</p>
+            <div class="card">
+              <div class="card-top"><span class="icon">◇</span><span class="identity"><strong>桌面宠物</strong><small>@topos/plugin-desktop-pet</small></span><span class="badge on">已启用</span></div>
+              <p class="description">提供宠物目录、高清动作、互动与独立桌面窗口。</p>
+              <div class="actions"><span class="effect">正在关闭桌宠窗口…</span><button disabled><span class="spinner"></span>停用中</button></div>
+            </div>
+            <div class="settings">
+              <div class="settings-menu"><span>通用</span><span>外观</span><span class="selected">桌面宠物</span><span>快捷键</span></div>
+              <div class="settings-body"><strong>桌面宠物</strong><div class="pet">♢</div><div class="closing">等待宿主确认，避免界面与窗口状态分裂</div></div>
+            </div>
+          </main>
+        </div>
+      </article>
+      <article class="frame">
+        <div class="frame-head"><strong>3 · 已停用</strong><span class="time">回执到达</span></div>
+        <div class="app">
+          <nav><span>技能</span><span class="active">插件</span><span>连接器</span></nav>
+          <main>
+            <h2>内置插件</h2><p class="summary">设置入口、输入框宠物和独立窗口已同时退出。</p>
+            <div class="card">
+              <div class="card-top"><span class="icon">◇</span><span class="identity"><strong>桌面宠物</strong><small>@topos/plugin-desktop-pet</small></span><span class="badge">已停用</span></div>
+              <p class="description">提供宠物目录、高清动作、互动与独立桌面窗口。</p>
+              <div class="actions"><span class="effect">再次启用后恢复宠物设置</span><button>启用</button></div>
+            </div>
+            <div class="settings">
+              <div class="settings-menu"><span class="selected">通用</span><span>外观</span><span>快捷键</span></div>
+              <div class="settings-body"><strong>通用</strong><div class="empty">桌面宠物插件已停用。<br />设置导航中不保留空入口。</div></div>
+            </div>
+          </main>
+        </div>
+      </article>
+    </section>
+    <footer><span>默认动效：只在请求处理中显示进度，回执后直接切换结构。</span><span>减少动态效果：移除旋转进度，状态文字与禁用按钮保持可辨。</span></footer>
+  </body>
+</html>

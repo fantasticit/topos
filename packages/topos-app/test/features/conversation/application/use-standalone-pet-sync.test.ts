@@ -12,6 +12,23 @@ afterEach(() => {
 });
 
 describe('独立桌宠窗口同步', () => {
+  it('主窗口直接驱动原生窗口显隐，不依赖隐藏 WebView 自己唤醒', async () => {
+    const setVisible = vi.fn(async () => true);
+    const { rerender } = renderHook(
+      ({ visible }: { visible: boolean }) =>
+        useStandalonePetSync(visible, 'mai-senpai', 1, [], undefined, {
+          channelName: 'topos-pet-test',
+          writeSnapshot: () => undefined,
+          setVisible,
+        }),
+      { initialProps: { visible: false } },
+    );
+
+    await waitFor(() => expect(setVisible).toHaveBeenLastCalledWith(false));
+    act(() => rerender({ visible: true }));
+    await waitFor(() => expect(setVisible).toHaveBeenLastCalledWith(true));
+  });
+
   it('用户目录为空时仍把选中的内置动画宠物写入快照', async () => {
     const snapshots: StandalonePetSyncSnapshot[] = [];
 
@@ -80,7 +97,7 @@ describe('独立桌宠窗口同步', () => {
     renderHook(() =>
       useStandalonePetSync(
         true,
-        'xiaoda-v1',
+        'mai-senpai',
         1,
         [],
         undefined,

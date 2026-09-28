@@ -55,7 +55,7 @@ describe('capability.list / capability.set', () => {
       );
     });
   });
-  it('十六块全列出来，缺省全开', async () => {
+  it('十七块全列出来，缺省全开', async () => {
     await withHost(async (host) => {
       const rows = await list(host);
 
@@ -65,6 +65,7 @@ describe('capability.list / capability.set', () => {
         'automation',
         'connectors',
         'context',
+        'desktop-pet',
         'external-agent',
         'image-generation',
         'image-understanding',
@@ -90,7 +91,7 @@ describe('capability.list / capability.set', () => {
         params: { id: 'subagent', enabled: false },
       });
 
-      expect('result' in reply && (reply.result as CapabilityRowShape[]).length).toBe(16);
+      expect('result' in reply && (reply.result as CapabilityRowShape[]).length).toBe(17);
       expect([...(await readDisabledCapabilities(host.process.docs))]).toEqual(['subagent']);
       expect(rowOf(await list(host), 'subagent').enabled).toBe(false);
     });

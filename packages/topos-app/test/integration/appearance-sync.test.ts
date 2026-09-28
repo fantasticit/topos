@@ -13,6 +13,55 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { createFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
+  it('不把宿主返回的 v1 视频宠物接入新引擎', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    const actions = [
+      'idle',
+      'run-right',
+      'run-left',
+      'wave',
+      'jump',
+      'failed',
+      'waiting',
+      'working',
+      'review',
+    ].map((id, row) => ({
+      id,
+      row,
+      src: `data:video/webm;base64,${String(row)}`,
+      poster: 'data:image/webp;base64,AA==',
+    }));
+    host.call = async (method, params) => {
+      if (method === 'desktop.pet.list') {
+        return [
+          {
+            schemaVersion: 2,
+            id: 'video-pet',
+            name: '视频宠物',
+            description: '使用独立视频动作。',
+            spritesheet: 'data:image/webp;base64,AA==',
+            origin: 'user',
+            spriteVersionNumber: 2,
+            columns: 8,
+            rows: 11,
+            cellWidth: 192,
+            cellHeight: 208,
+            motion: { schemaVersion: 1, renderer: 'topos-video-v1', actions },
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.pets).toEqual([]);
+  });
+
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
@@ -368,7 +417,7 @@ describe('把外观推回宿主', () => {
         ...DEFAULT_APPEARANCE,
         scheme: 'dark',
         petVisible: true,
-        selectedPetId: 'xiaoda-v1',
+        selectedPetId: 'mai-senpai',
         petScale: 1,
         font: 'system-ui',
         typeSize: 15,

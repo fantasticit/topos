@@ -55,8 +55,14 @@ export interface HostGlobals {
 export const HOST_DISCOVERY_PATH = '/__topos-host';
 /** 开发服上的换票口。Tauri 里没有这条路，那边走 `invoke`。 */
 export const HOST_TICKET_PATH = '/__topos-ticket';
+/** 页面重载丢掉注入值时，从桌面壳读取当前会话端口。 */
+export const HOST_PORT_COMMAND = 'host_port';
 /** Rust 侧那条换票 invoke 的名字。白名单里对得上的就是它。 */
 export const MINT_TICKET_COMMAND = 'mint_ticket';
+
+function invokeOf(globals: HostGlobals): InvokeFn | undefined {
+  return globals.__TAURI__?.core?.invoke ?? globals.__TAURI_INTERNALS__?.invoke;
+}
 
 export function readHostEndpoint(
   globals: HostGlobals,
@@ -76,7 +82,7 @@ export function readHostEndpoint(
  * 是"连接被拒绝"——真正的原因（这台机器上根本没有换票的路）在任何一层都看不见。
  */
 async function mintTicket(globals: HostGlobals, fetchImpl: typeof fetch): Promise<string> {
-  const invoke = globals.__TAURI__?.core?.invoke ?? globals.__TAURI_INTERNALS__?.invoke;
+  const invoke = invokeOf(globals);
   if (invoke !== undefined) {
     const ticket = await invoke(MINT_TICKET_COMMAND);
     if (typeof ticket === 'string' && ticket !== '') {
@@ -121,7 +127,24 @@ export async function discoverHostEndpoint(
   } catch {
     // Tauri 与无开发服时没有发现接口。
   }
-  return readHostEndpoint(globals, fetchImpl);
+  const injected = readHostEndpoint(globals, fetchImpl);
+  if (injected !== undefined) {
+    return injected;
+  }
+  const invoke = invokeOf(globals);
+  if (invoke === undefined) {
+    return undefined;
+  }
+  try {
+    const port = await invoke(HOST_PORT_COMMAND);
+    return readHostEndpoint(
+      { ...globals, __TOPOS_PORT: typeof port === 'number' ? port : undefined },
+      fetchImpl,
+    );
+  } catch {
+    // 壳还没连上时由 watchHostBridge 的既有退避循环再试。
+    return undefined;
+  }
 }
 
 export function controlUrl(endpoint: HostEndpoint, ticket: string): string {

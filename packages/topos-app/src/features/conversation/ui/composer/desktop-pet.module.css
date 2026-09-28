@@ -355,15 +355,63 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+  /* 挤压贴地锚定：从脚底往上压（参考 dsh-pet 的 transform-origin: bottom）。 */
+  transform-origin: 50% 100%;
 }
 
-.spriteFallback {
+/*
+ * 视频桌宠（协议 v3）：画布 640×360、人物居中，站姿高 267px（74%）、脚底线 y=330（91.7%）。
+ * 换算成与图集桌宠同样的人物大小与脚底线：视频宽为按钮的 228%（高 128%），水平居中，
+ * 底边下探 8.3%，让脚底线落在按钮 97.6% 高处（图集的脚底线）。透明部分越出按钮，不接收指针。
+ */
+.videoStack {
+  position: absolute;
+  bottom: -8.3%;
+  left: 50%;
+  z-index: 2;
+  display: block;
+  width: 228%;
+  aspect-ratio: 16 / 9;
+  pointer-events: none;
+  translate: -50% 0;
+  /* 挤压从脚底锚定。 */
+  transform-origin: 50% 91.7%;
+}
+
+.videoLayer {
   position: absolute;
   inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  opacity: 0;
+  /* 参考 dsh-pet：新片段就绪后前台 180ms 透明度过渡；首尾同一站姿，所以读作过渡而不是重影。 */
+  transition: opacity 180ms ease;
 }
 
-.spriteFallback[data-pet-hidden='true'] {
-  visibility: hidden;
+.videoLayer[data-pet-front='true'] {
+  z-index: 1;
+  opacity: 1;
+}
+
+/* 淡入期间垫在新前台下面的旧层：保持不透明，避免两层同时反向过渡时人物中途变半透明。 */
+.videoLayer[data-pet-front='leaving'] {
+  z-index: 0;
+  opacity: 1;
+}
+
+/* 中途打断的切换硬切：两个差异很大的姿势淡入会叠出重影。 */
+.videoLayer[data-pet-cut='true'] {
+  transition: none;
+}
+
+.spriteLayer {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  opacity: 0;
 }
 
 .webglSprite {
@@ -380,160 +428,6 @@
   opacity: 1;
 }
 
-.workingSequence {
-  position: relative;
-  z-index: 2;
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.workingFrame {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  user-select: none;
-}
-
-.workingPreload {
-  display: none;
-}
-
-.workingPoster {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  user-select: none;
-}
-
-.touchFx {
-  position: absolute;
-  left: var(--pet-touch-x, 50%);
-  top: var(--pet-touch-y, 52%);
-  z-index: 3;
-  width: 28px;
-  aspect-ratio: 1;
-  border: 2px solid hsl(var(--pet-touch-tone, var(--tone-cyan)) / 0.68);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    hsl(var(--pet-touch-tone, var(--tone-cyan)) / 0.58) 0 9%,
-    transparent 11% 36%,
-    hsl(var(--pet-touch-tone, var(--tone-cyan)) / 0.26) 38% 43%,
-    transparent 45%
-  );
-  pointer-events: none;
-  opacity: 0;
-  translate: -50% -50%;
-}
-
-.reactionFx {
-  position: absolute;
-  top: 2%;
-  right: 7%;
-  z-index: 4;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  color: hsl(var(--tone-cyan));
-  font-weight: 800;
-  font-size: var(--fs-2xl);
-  line-height: 1;
-  text-shadow: 0 2px 8px hsl(var(--tone-blue) / 0.3);
-  pointer-events: none;
-  opacity: 0;
-}
-
-.reactionFx::before {
-  content: '';
-}
-
-.pet[data-desktop-pet='ear-rub'] {
-  --pet-touch-tone: var(--tone-teal);
-}
-
-.pet[data-desktop-pet='head-pat'],
-.pet[data-desktop-pet='face-poke'] {
-  --pet-touch-tone: var(--tone-cyan);
-}
-
-.pet[data-desktop-pet='hand-five'] {
-  --pet-touch-tone: var(--tone-blue);
-}
-
-.pet[data-desktop-pet='tail-chase'] {
-  --pet-touch-tone: var(--tone-amber);
-}
-
-.pet[data-desktop-pet='belly-bounce'],
-.pet[data-desktop-pet='dash'],
-.pet[data-desktop-pet='foot-tickle'] {
-  --pet-touch-tone: var(--tone-violet);
-}
-
-.pet[data-desktop-pet='ear-rub'] .touchFx,
-.pet[data-desktop-pet='head-pat'] .touchFx,
-.pet[data-desktop-pet='face-poke'] .touchFx,
-.pet[data-desktop-pet='hand-five'] .touchFx,
-.pet[data-desktop-pet='tail-chase'] .touchFx,
-.pet[data-desktop-pet='belly-bounce'] .touchFx,
-.pet[data-desktop-pet='dash'] .touchFx,
-.pet[data-desktop-pet='foot-tickle'] .touchFx {
-  animation: pet-touch-ripple 1.05s cubic-bezier(0.16, 1, 0.3, 1) 1;
-}
-
-.pet[data-desktop-pet='curious'] .reactionFx {
-  opacity: 1;
-  animation: pet-question 1.4s ease-in-out infinite;
-}
-
-.pet[data-desktop-pet='curious'] .reactionFx::before {
-  content: '?';
-}
-
-.pet[data-desktop-pet='head-pat'] .reactionFx {
-  top: 12%;
-  right: 12%;
-  color: hsl(var(--tone-rose));
-  opacity: 1;
-  animation: pet-heart-pop 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1;
-}
-
-.pet[data-desktop-pet='head-pat'] .reactionFx::before {
-  content: '♥';
-}
-
-.pet[data-desktop-pet='sleeping'] .reactionFx {
-  top: 8%;
-  right: 2%;
-  width: 42px;
-  color: hsl(var(--tone-blue));
-  font-size: var(--fs-lg);
-  letter-spacing: 2px;
-  opacity: 1;
-  animation: pet-sleep-bubble 2.2s ease-in-out infinite;
-}
-
-.pet[data-desktop-pet='sleeping'] .reactionFx::before {
-  content: 'z z z';
-}
-
-.pet[data-desktop-pet='ear-rub'] .touchFx {
-  border: 0;
-  border-radius: 0;
-  background: hsl(var(--tone-teal) / 0.74);
-  clip-path: polygon(50% 0, 61% 37%, 100% 50%, 61% 63%, 50% 100%, 39% 63%, 0 50%, 39% 37%);
-}
-
 .status {
   position: absolute;
   width: 1px;
@@ -542,59 +436,6 @@
   clip: rect(0 0 0 0);
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-@keyframes pet-touch-ripple {
-  0% {
-    opacity: 0;
-    scale: 0.3;
-  }
-  30% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    scale: 1.65;
-  }
-}
-
-@keyframes pet-question {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: translateY(2px) rotate(-6deg) scale(0.9);
-  }
-  50% {
-    opacity: 1;
-    transform: translateY(-4px) rotate(5deg) scale(1.08);
-  }
-}
-
-@keyframes pet-heart-pop {
-  0% {
-    opacity: 0;
-    transform: translateY(6px) scale(0.3) rotate(-10deg);
-  }
-  42% {
-    opacity: 1;
-    transform: translateY(-2px) scale(1.12) rotate(6deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-12px) scale(0.82) rotate(-4deg);
-  }
-}
-
-@keyframes pet-sleep-bubble {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: translate(1px, 4px) scale(0.92);
-  }
-  50% {
-    opacity: 0.92;
-    transform: translate(-2px, -5px) scale(1.04);
-  }
 }
 
 @keyframes pet-data-stream {
@@ -682,10 +523,12 @@
     transition: none;
   }
 
+  .videoLayer {
+    transition: none;
+  }
+
   .image,
   .webglSprite,
-  .workingSequence,
-  .workingFrame,
   .pet:hover .image {
     animation: none;
     transform: none;
@@ -696,15 +539,11 @@
   .energyRing,
   .energyRing::before,
   .energyRing::after,
-  .particle,
-  .touchFx,
-  .reactionFx {
+  .particle {
     animation: none;
   }
 
-  .taskFx,
-  .touchFx,
-  .reactionFx {
+  .taskFx {
     display: none;
   }
 

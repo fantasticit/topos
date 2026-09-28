@@ -4,3 +4,5 @@ packages:
   - tools/eslint-plugin-topos
 allowBuilds:
   sharp: true
+  # 桌宠视频素材管线（tools/pet-video）用它下载对应平台的 ffmpeg 二进制。
+  ffmpeg-static: true

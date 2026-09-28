@@ -1,19 +1,69 @@
 /** 桌面入口与弹窗的真实浏览器回归。 */
 export const DESKTOP_UX_TEST_TARGETS = [
-  [
-    'packages/topos-app/src/features/conversation/model/desktop-pet-motion.ts',
+  /* 桌宠编排：片段播放器与编排器各有纯逻辑用例，组件用例把它们装配起来走一遍。 */
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/pet-clip-timeline.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-clip-player.ts',
+  ].map((file) => [
+    file,
     [
-      'test/features/conversation/model/desktop-pet-motion.test.ts',
+      'test/features/conversation/ui/composer/pet-clip-player.test.ts',
       'test/features/conversation/ui/composer/desktop-pet.test.tsx',
     ],
-  ],
-  [
-    'packages/topos-app/src/features/conversation/model/desktop-pet-state.ts',
+  ]),
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/pet-director.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-director-ports.ts',
+  ].map((file) => [
+    file,
     [
-      'test/features/conversation/model/desktop-pet-state.test.ts',
+      'test/features/conversation/ui/composer/pet-director.test.ts',
       'test/features/conversation/ui/composer/desktop-pet.test.tsx',
     ],
+  ]),
+  [
+    'packages/topos-app/src/features/conversation/ui/composer/pet-stage.ts',
+    [
+      'test/features/conversation/ui/composer/pet-stage.test.ts',
+      'test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx',
+    ],
   ],
+  /* 视频桌宠（协议 v3）：播放器、编排器与装配钩子；真实内核里的编码选择与透明只有浏览器用例看得见。 */
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/pet-video-player.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-video-director.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/use-pet-video-director.ts',
+  ].map((file) => [
+    file,
+    [
+      'test/features/conversation/ui/composer/pet-video-player.test.ts',
+      'test/features/conversation/ui/composer/pet-video-director.test.ts',
+      'test/features/conversation/ui/composer/desktop-pet-video.browser.test.ts',
+    ],
+  ]),
+  ...[
+    'packages/topos-app/test/desktop-pet-video.html',
+    'packages/topos-app/test/desktop-pet-video.fixture.tsx',
+  ].map((file) => [
+    file,
+    ['test/features/conversation/ui/composer/desktop-pet-video.browser.test.ts'],
+  ]),
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/PetShell.tsx',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-effects.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-gestures.ts',
+  ].map((file) => [
+    file,
+    [
+      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+      'test/features/conversation/ui/composer/pet-director.test.ts',
+      'test/features/conversation/ui/composer/pet-video-director.test.ts',
+    ],
+  ]),
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/use-pet-director.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-dom-surface.ts',
+  ].map((file) => [file, ['test/features/conversation/ui/composer/desktop-pet.test.tsx']]),
   [
     'packages/topos-app/src/shared/ui/use-prefers-reduced-motion.ts',
     ['test/features/conversation/ui/composer/desktop-pet.test.tsx'],
@@ -62,63 +112,18 @@ export const DESKTOP_UX_TEST_TARGETS = [
    * （常规图集 8×11，高清图集为同一网格的整数倍密度）由资产用例逐字节读取 WebP 头守住。
    */
   [
-    'packages/topos-app/src/features/preferences/model/desktop-pet-catalog.ts',
+    'packages/topos-app/src/features/preferences/model/index.ts',
     [
       'test/features/conversation/model/desktop-pet-catalog.test.ts',
       'test/assets/pets/builtin-atlas.test.ts',
       'test/integration/pet-settings.test.tsx',
     ],
   ],
-  ...['azure-muse', 'crimson-reverie', 'rose-maid', 'neon-rose', 'blush-lady', 'astral-weaver']
-    .flatMap((id) => [
-      `packages/topos-app/src/assets/pets/${id}.webp`,
-      `packages/topos-app/src/assets/pets/hd/${id}.webp`,
-      `packages/topos-app/src/assets/pets/aura/${id}-halo.webp`,
-      `packages/topos-app/src/assets/pets/aura/${id}-particles.webp`,
-    ])
-    .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
-  /* 补帧条带（S6/S8）：二十只内置宠物 row 0–8 各一条，尺寸契约由资产用例读取 WebP 头守住。 */
-  [
-    'packages/topos-app/src/features/preferences/model/desktop-pet-smooth-rows.ts',
-    [
-      'test/assets/pets/builtin-atlas.test.ts',
-      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
-    ],
-  ],
-  ...[
-    'mai-senpai',
-    'obsidian-bunny',
-    'cyber-succubus',
-    'crimson-fox-agent',
-    'nocturne-catgirl',
-    'urban-witch',
-    'azure-muse',
-    'crimson-reverie',
-    'rose-maid',
-    'neon-rose',
-    'blush-lady',
-    'astral-weaver',
-    'obsidian-secretary',
-    'midnight-diva',
-    'neon-agent',
-    'crimson-hostess',
-    'rain-detective',
-    'starship-medic',
-    'demon-manager',
-    'lazy-landlady',
-  ]
-    .flatMap((id) =>
-      [0, 1, 2, 3, 4, 5, 6, 7, 8].map(
-        (row) => `packages/topos-app/src/assets/pets/smooth/${id}/row-${String(row)}.webp`,
-      ),
-    )
-    .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
   ...[
     'packages/topos-app/src/features/conversation/ui/composer/pet-sprite-style.ts',
     'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-sampling.ts',
-    'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-renderer.ts',
-    'packages/topos-app/src/features/conversation/ui/composer/PetWebglSprite.tsx',
-    'packages/topos-app/src/features/conversation/ui/composer/InstalledPetVisual.tsx',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-surface.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-shaders.ts',
   ].map((file) => [
     file,
     [
@@ -127,32 +132,9 @@ export const DESKTOP_UX_TEST_TARGETS = [
     ],
   ]),
   [
-    'packages/topos-app/src/shared/lib/desktop-pet-motion.ts',
-    [
-      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
-      'test/features/conversation/ui/composer/pet-webgl-renderer.test.ts',
-      'test/platform/desktop/standalone-pet-window.test.ts',
-    ],
-  ],
-  [
     'packages/topos-app/test/desktop-pet-webgl.fixture.tsx',
     ['test/features/conversation/ui/composer/desktop-pet-webgl.browser.test.ts'],
   ],
-  ...[
-    'obsidian-secretary',
-    'midnight-diva',
-    'neon-agent',
-    'crimson-hostess',
-    'rain-detective',
-    'starship-medic',
-    'demon-manager',
-    'lazy-landlady',
-  ]
-    .flatMap((id) => [
-      `packages/topos-app/src/assets/pets/${id}.webp`,
-      `packages/topos-app/src/assets/pets/hd/${id}.webp`,
-    ])
-    .map((file) => [file, ['test/assets/pets/builtin-atlas.test.ts']]),
   [
     'packages/topos-app/src/shared/theme/native-chrome.css',
     [

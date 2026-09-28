@@ -169,11 +169,11 @@ export function requireWindowsAclPackage(triple, acl) {
  * 因此在 macOS 上打 Windows 包时它必然缺——那正是最该响的一刻。
  */
 export async function stageWindowsLauncher(copy, triple, resolve = optionalPackageDir) {
-  const acl = requireWindowsAclPackage(triple, resolve(WINDOWS_ACL_PACKAGE));
-  if (acl === undefined) {
-    // 非 Windows 部署不需要 Windows ACL 启动器。
+  if (platformOfTriple(triple) !== 'win32') {
     return;
   }
+  const acl = requireWindowsAclPackage(triple, resolve(WINDOWS_ACL_PACKAGE));
+  // Windows 目标下 `requireWindowsAclPackage` 要么返回真实包，要么已经抛错。
   await copy(acl.dir, path.join('node_modules', ...WINDOWS_ACL_PACKAGE.split('/')));
 
   const koffi = resolve('koffi', acl.entry);
@@ -291,6 +291,21 @@ function runtimeWorkspacePackages() {
  */
 const PACKAGE_PARTS = Object.freeze(['package.json', 'dist', 'prompts', 'assets']);
 
+/**
+ * 每个工作区包在 sidecar 里需要的部分。
+ *
+ * 大多数插件的 `assets/` 是 Node 运行时资产（内置技能、团队等），
+ * 必须跟着 sidecar。桌宠高帧素材则只由 `./browser` 入口在 Vite 构建时消费；
+ * 再拷进 sidecar 会把同一批 458 MB 图像重复分发，后台进程却一张都不读。
+ * 因此由包清单显式声明 `topos.sidecarAssets: false`；默认仍然保守地携带。
+ */
+function packagePartsOf(packageRoot) {
+  const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
+  return manifest.topos?.sidecarAssets === false
+    ? PACKAGE_PARTS.filter((part) => part !== 'assets')
+    : PACKAGE_PARTS;
+}
+
 export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) {
   const host = path.join(repoRoot, 'packages', 'topos-host');
   for (const one of SIDECAR_PACKAGES) {
@@ -338,7 +353,7 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
     }
     const from = path.join(repoRoot, 'packages', one.dir);
     const into = path.join('node_modules', ...one.name.split('/'));
-    for (const part of PACKAGE_PARTS) {
+    for (const part of packagePartsOf(from)) {
       if (await exists(path.join(from, part))) {
         await copy(path.join(from, part), path.join(into, part));
       }
@@ -352,6 +367,10 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
       os: platformOfTriple(triple),
       cpu: triple.startsWith('aarch64') ? 'arm64' : 'x64',
     },
+    // 受限令牌启动器只服务 Windows，而它的清单没有声明 `os`，按可选依赖的平台判定挡不住它。
+    // 只在非 Windows 目标上排除：Windows 目标仍由图遍历补齐它的依赖闭包，
+    // `stageWindowsLauncher` 再逐环断言并补铺目标平台的原生包。
+    exclude: platformOfTriple(triple) === 'win32' ? [] : [WINDOWS_ACL_PACKAGE],
   });
   await stageWindowsLauncher(copy, triple);
   return target;

@@ -3,7 +3,7 @@
 ## Requirement: 原生包自描述动作播放
 
 系统 SHALL 接受 schemaVersion 2 的 Topos 宠物包。包 SHALL 同时提供预览图集、九动作清单与九条
-动作纹理；每个动作 SHALL 声明纹理帧数、循环与单次播放帧数、10–30 FPS 内容帧率及混合安全边。
+动作纹理；每个动作 SHALL 声明纹理帧数、循环与单次播放帧数、8–30 FPS 内容帧率及混合安全边。
 动作 MAY 以 `textureColumns` 声明行优先二维布局，以避免高清条带超过 GPU 纹理上限。
 
 ### Scenario: 新宠物安装后自动获得流畅播放

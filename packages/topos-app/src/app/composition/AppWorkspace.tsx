@@ -43,7 +43,7 @@ import { createSkillCatalogService } from '@/features/skill-catalog/data/index.j
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
 import { useCallback, useMemo, useReducer, useRef } from 'react';
 
-import { StartupCurtain } from '@/app/bootstrap/StartupCurtain.js';
+import { StartupCurtainGate } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
 import { desktopPetPropsOf, initialState, reduceApp } from '@/app/composition/app-state.js';
 import {
@@ -85,7 +85,6 @@ import { avatarsByAgentOf } from '@/features/skill-catalog/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
 import { reportTo } from '@/shared/lib/report-error.js';
-import { useStartupCurtain } from '@/shared/lib/use-delayed-flag.js';
 
 /**
  * 等多久才画那张启动过渡页。
@@ -157,7 +156,6 @@ export function AppWorkspace(props: AppProps) {
    * 阈值 200 毫秒：短于它的等待当作没发生过，否则快的机器上它只闪一下，比不画更糟
    * （完整论证在 `use-delayed-flag.ts`）。
    */
-  const starting = useStartupCurtain(bridge !== undefined, 200);
   /*
    * **订这一条，就订这一条。** 开场把工作区里每条会话都订上，等于让宿主把整个工作区的
    * 历史投影过来（理由与实测数字写在 `use-session-attach.ts`）。
@@ -169,7 +167,8 @@ export function AppWorkspace(props: AppProps) {
    */
   useSessionLibrary(bridge, state.currentSessionId, dispatchLive);
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
-  const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive);
+  const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive, live.capabilities);
+  const petEnabled = desktopPreferences.desktopPetEnabled;
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   /*
    * 外观存不下去时**说出来**。走已有的 `SubmitError` 出口，不新造一处提示。
@@ -206,7 +205,7 @@ export function AppWorkspace(props: AppProps) {
     petIndependent: live.petIndependent,
     dispatch: dispatchLive,
   });
-  const current = useCurrentSession(state, sessions, dispatch, appearanceFailed);
+  const current = useCurrentSession(state, sessions, dispatch, appearanceFailed, petEnabled);
   /*
    * **这一份要记住，不能每次渲染现造。**
    *
@@ -453,7 +452,7 @@ export function AppWorkspace(props: AppProps) {
         onOpenLocalPage={onOpenLocalPage}
       >
         <NativeWindowControls />
-        {starting ? <StartupCurtain /> : null}
+        <StartupCurtainGate ready={bridge !== undefined} />
         <AppOnboarding
           externalEntry={external.externalEntry}
           onExternalAgent={external.chooseExternal}
@@ -600,7 +599,7 @@ export function AppWorkspace(props: AppProps) {
                 models={models}
                 currentModelId={currentModelId}
                 current={current}
-                {...desktopPetPropsOf(state, !canControlDesktopSystem(window))}
+                {...desktopPetPropsOf(state, !canControlDesktopSystem(window), petEnabled)}
                 lastError={live.lastError}
                 onSend={handleSend}
                 onStop={handleStop}

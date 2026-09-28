@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -11,11 +12,10 @@ import {
 } from '../src/index.js';
 
 const roots: string[] = [];
-const appPetAssets = path.resolve(import.meta.dirname, '../../topos-app/src/assets/pets');
-const spritesheet = fs.readFileSync(path.join(appPetAssets, 'mai-senpai.webp'));
+const pluginPetAssets = path.resolve(import.meta.dirname, '../assets/pets');
+const spritesheet = fs.readFileSync(path.join(pluginPetAssets, 'mai-senpai.webp'));
 const manifest = {
-  schemaVersion: 1,
-  spriteVersionNumber: 2,
+  schemaVersion: 2,
   id: 'cloud-fox',
   name: '云狐',
   description: '安静陪伴任务的云朵小狐。',
@@ -24,7 +24,9 @@ const manifest = {
   rows: 11,
   cellWidth: 192,
   cellHeight: 208,
+  motion: 'motion.json',
 };
+const legacyManifest = { ...manifest, schemaVersion: 1 };
 
 const actionIds = [
   'idle',
@@ -37,12 +39,11 @@ const actionIds = [
   'working',
   'review',
 ] as const;
-const textureFrameCounts = [18, 24, 24, 12, 15, 24, 18, 18, 18] as const;
-const onceFrameCounts = [16, 22, 22, 10, 13, 22, 16, 16, 16] as const;
+const textureFrameCounts = [24, 48, 48, 24, 24, 24, 24, 24, 24] as const;
 
 const motion = {
-  schemaVersion: 1,
-  renderer: 'topos-webgl-v1',
+  schemaVersion: 2,
+  renderer: 'topos-webgl-v2',
   cellWidth: 192,
   cellHeight: 208,
   pixelRatio: 1,
@@ -50,15 +51,40 @@ const motion = {
     id,
     row,
     strip: `motion/row-${String(row)}.webp`,
-    keyFrameCount: row === 3 ? 4 : 6,
-    textureFrameCount: textureFrameCounts[row],
-    loopFrameCount: textureFrameCounts[row],
-    onceFrameCount: onceFrameCounts[row],
-    fps: row === 1 || row === 2 || row === 4 ? 15 : 12,
-    interpolate: true,
+    keyFrameCount: Math.min(row === 3 ? 4 : 6, textureFrameCounts[row]!),
+    textureFrameCount: textureFrameCounts[row]!,
+    textureColumns: 4,
+    loopFrameCount: textureFrameCounts[row]!,
+    onceFrameCount: textureFrameCounts[row]!,
+    fps: 24,
+    interpolate: false,
     blockedBlendFrames: [],
   })),
 };
+
+async function stripsOf(profile: {
+  readonly pixelRatio: number;
+  readonly actions: readonly {
+    readonly strip: string;
+    readonly textureColumns: number;
+    readonly textureFrameCount: number;
+  }[];
+}): Promise<Record<string, Uint8Array>> {
+  const entries = await Promise.all(
+    profile.actions.map(async (action) => {
+      const columns = action.textureColumns;
+      const width = columns * 192 * profile.pixelRatio;
+      const height = Math.ceil(action.textureFrameCount / columns) * 208 * profile.pixelRatio;
+      const bytes = await sharp({
+        create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+      })
+        .webp()
+        .toBuffer();
+      return [action.strip, bytes] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
 
 const nativeManifest = {
   schemaVersion: 2,
@@ -80,15 +106,27 @@ afterEach(() => {
 });
 
 describe('桌面宠物包', () => {
+  it('拒绝 v1 清单与低帧动作', () => {
+    expect(petManifestProblem(legacyManifest)).toContain('schemaVersion 必须为 2');
+    expect(
+      motionManifestProblem({
+        ...motion,
+        actions: motion.actions.map((action, index) =>
+          index === 0 ? { ...action, fps: 12 } : action,
+        ),
+      }),
+    ).toContain('24–30 FPS');
+  });
+
   it('拒绝不是 v2 8×11 的清单', () => {
-    expect(petManifestProblem({ ...manifest, spriteVersionNumber: 1 })).toContain('必须为 2');
+    expect(petManifestProblem(legacyManifest)).toContain('必须为 2');
     expect(petManifestProblem({ ...manifest, rows: 8 })).toContain('8 列 × 11 行');
   });
 
   it('安装后能从用户宠物目录重新列出', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-'));
     roots.push(home);
-    await installUserPet(home, { manifest, spritesheet });
+    await installUserPet(home, { manifest, spritesheet, motion, strips: await stripsOf(motion) });
     expect(readUserPets(home)).toMatchObject([
       { id: 'cloud-fox', name: '云狐', origin: 'user', spriteVersionNumber: 2 },
     ]);
@@ -104,10 +142,10 @@ describe('桌面宠物包', () => {
       motionManifestProblem({
         ...motion,
         actions: motion.actions.map((action, index) =>
-          index === 1 ? { ...action, fps: 8 } : action,
+          index === 1 ? { ...action, fps: 7 } : action,
         ),
       }),
-    ).toContain('10–30 FPS');
+    ).toContain('24–30 FPS');
     expect(
       motionManifestProblem({
         ...motion,
@@ -128,14 +166,14 @@ describe('桌面宠物包', () => {
       motionManifestProblem({
         ...motion,
         pixelRatio: 3,
-        actions: motion.actions.map((action) => ({ ...action, textureColumns: 12 })),
+        actions: motion.actions.map((action) => ({ ...action, textureColumns: 4 })),
       }),
     ).toBeUndefined();
     expect(
       motionManifestProblem({
         ...motion,
         actions: motion.actions.map((action, index) =>
-          index === 1 ? { ...action, textureColumns: 25 } : action,
+          index === 1 ? { ...action, textureColumns: 73 } : action,
         ),
       }),
     ).toContain('textureColumns');
@@ -144,14 +182,7 @@ describe('桌面宠物包', () => {
   it('安装 schemaVersion 2 包后保留动作条带，供 WebGL 自动使用', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-native-'));
     roots.push(home);
-    const strips = Object.fromEntries(
-      motion.actions.map((action) => [
-        action.strip,
-        fs.readFileSync(
-          path.join(appPetAssets, 'smooth/mai-senpai', `row-${String(action.row)}.webp`),
-        ),
-      ]),
-    );
+    const strips = await stripsOf(motion);
     await installUserPet(home, {
       manifest: nativeManifest,
       spritesheet,
@@ -161,10 +192,13 @@ describe('桌面宠物包', () => {
 
     const installed = readUserPets(home)[0];
     expect(installed).toMatchObject({ id: 'cloud-fox-hd', schemaVersion: 2 });
-    expect(installed?.motion?.renderer).toBe('topos-webgl-v1');
+    expect(installed?.motion?.renderer).toBe('topos-webgl-v2');
     expect(installed?.motion?.actions).toHaveLength(9);
-    expect(installed?.motion?.actions[1]).toMatchObject({ fps: 15, textureFrameCount: 24 });
-    expect(installed?.motion?.actions[1]?.strip).toMatch(/^data:image\/webp;base64,/);
+    if (installed?.motion?.renderer !== 'topos-webgl-v2') {
+      throw new Error('测试宠物没有保留 WebGL 动作。');
+    }
+    expect(installed.motion.actions[1]).toMatchObject({ fps: 24, textureFrameCount: 48 });
+    expect(installed.motion.actions[1]?.strip).toMatch(/^data:image\/webp;base64,/);
   });
 
   it('安装按 12 列换行的高清动作纹理，并保留二维布局元数据', async () => {
@@ -172,39 +206,35 @@ describe('桌面宠物包', () => {
     roots.push(home);
     const tiledMotion = {
       ...motion,
-      pixelRatio: 3,
-      actions: motion.actions.map((action) => ({ ...action, textureColumns: 12 })),
+      pixelRatio: 2,
+      actions: motion.actions.map((action) => ({ ...action, textureColumns: 4 })),
     };
-    const strips = Object.fromEntries(
-      tiledMotion.actions.map((action) => [
-        action.strip,
-        fs.readFileSync(
-          path.join(appPetAssets, 'smooth/obsidian-secretary', `row-${String(action.row)}.webp`),
-        ),
-      ]),
-    );
+    const strips = await stripsOf(tiledMotion);
 
     await installUserPet(home, {
       manifest: { ...nativeManifest, id: 'tiled-secretary' },
-      spritesheet: fs.readFileSync(path.join(appPetAssets, 'obsidian-secretary.webp')),
+      spritesheet: fs.readFileSync(path.join(pluginPetAssets, 'obsidian-secretary.webp')),
       motion: tiledMotion,
       strips,
     });
 
     expect(readUserPets(home)[0]?.motion?.actions[1]).toMatchObject({
-      textureFrameCount: 24,
-      textureColumns: 12,
+      textureFrameCount: 48,
+      textureColumns: 4,
     });
   });
 
   it('拒绝伪造 WebP，失败更新不会破坏旧安装', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-atomic-'));
     roots.push(home);
-    await installUserPet(home, { manifest, spritesheet });
+    const strips = await stripsOf(motion);
+    await installUserPet(home, { manifest, spritesheet, motion, strips });
     await expect(
       installUserPet(home, {
         manifest: { ...manifest, name: '损坏更新' },
         spritesheet: new Uint8Array([82, 73, 70, 70]),
+        motion,
+        strips,
       }),
     ).rejects.toThrow(/完整的 WebP/u);
     expect(readUserPets(home)[0]?.name).toBe('云狐');
@@ -220,7 +250,7 @@ describe('桌面宠物包', () => {
     fake.writeUIntLE(2287, 27, 3);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-fake-webp-'));
     roots.push(home);
-    await expect(installUserPet(home, { manifest, spritesheet: fake })).rejects.toThrow(
+    await expect(installUserPet(home, { manifest, spritesheet: fake, motion })).rejects.toThrow(
       /图像数据/u,
     );
   });
@@ -237,7 +267,7 @@ describe('桌面宠物包', () => {
     fake.writeUInt32LE(5, 34);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-fake-vp8-'));
     roots.push(home);
-    await expect(installUserPet(home, { manifest, spritesheet: fake })).rejects.toThrow(
+    await expect(installUserPet(home, { manifest, spritesheet: fake, motion })).rejects.toThrow(
       /图像数据/u,
     );
   });
@@ -257,7 +287,7 @@ describe('桌面宠物包', () => {
     fake.writeUInt16LE(2288, 46);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-empty-vp8-'));
     roots.push(home);
-    await expect(installUserPet(home, { manifest, spritesheet: fake })).rejects.toThrow(
+    await expect(installUserPet(home, { manifest, spritesheet: fake, motion })).rejects.toThrow(
       /图像数据/u,
     );
   });
@@ -269,7 +299,7 @@ describe('桌面宠物包', () => {
     );
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-corrupt-stream-'));
     roots.push(home);
-    await expect(installUserPet(home, { manifest, spritesheet: fake })).rejects.toThrow(
+    await expect(installUserPet(home, { manifest, spritesheet: fake, motion })).rejects.toThrow(
       /无法解码/u,
     );
   });
