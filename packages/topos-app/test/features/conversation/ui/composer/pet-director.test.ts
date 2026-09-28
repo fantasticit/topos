@@ -64,6 +64,7 @@ function setup(
     atlas?: boolean;
     fakeJump?: boolean;
     drop?: Partial<Record<PetClipId, number[]>>;
+    onDoubleTap?: () => void;
   } = {},
 ) {
   const clock = new FakePetClock();
@@ -83,6 +84,7 @@ function setup(
     onSquash,
     onInputBusy,
     onHop,
+    onDoubleTap: options.onDoubleTap,
     fixes:
       options.fakeJump === undefined && options.drop === undefined
         ? undefined
@@ -175,6 +177,34 @@ describe('点击与拖拽', () => {
     director.pointerDown({ x: 10, y: 10 });
     director.pointerUp();
     expect(player.last?.clip).toBe('jump');
+  });
+
+  it('配了双击：时限内、离得近的第二下开关菜单而不再回应；超时或第三下仍是点击', () => {
+    const onDoubleTap = vi.fn();
+    const { clock, player, director } = setup({ random: [0.1], onDoubleTap });
+    director.start('idle');
+    director.pointerDown({ x: 10, y: 10 });
+    director.pointerUp();
+    expect(player.last?.clip).toBe('wave');
+    clock.advance(200);
+    director.pointerDown({ x: 14, y: 12 });
+    director.pointerUp();
+    expect(onDoubleTap).toHaveBeenCalledOnce();
+    expect(player.clips).not.toContain('jump');
+    // 紧接着的第三下不和第二下凑成双击，是一次普通点击
+    clock.advance(200);
+    director.pointerDown({ x: 10, y: 10 });
+    director.pointerUp();
+    expect(onDoubleTap).toHaveBeenCalledOnce();
+    expect(player.last?.clip).toBe('jump');
+    // 间隔超过时限：两次普通点击
+    clock.advance(2_000);
+    director.pointerDown({ x: 10, y: 10 });
+    director.pointerUp();
+    clock.advance(600);
+    director.pointerDown({ x: 10, y: 10 });
+    director.pointerUp();
+    expect(onDoubleTap).toHaveBeenCalledOnce();
   });
 
   it('点左右三分之一原地往那边跑，跑完回到当时的状态；中间随机抽回应', () => {

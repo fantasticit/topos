@@ -29,6 +29,7 @@ export interface PetVideoConfig {
   readonly reducedMotion: boolean;
   readonly windowPort?: PetWindowPort | undefined;
   readonly onInputBusy?: ((busy: boolean) => void) | undefined;
+  readonly onDoubleTap?: (() => void) | undefined;
 }
 
 /** 把视频编排器、视频播放器、舞台与特效装配到一只桌宠上。 */
@@ -39,6 +40,9 @@ export function usePetVideoDirector(refs: PetVideoRefs, config: PetVideoConfig) 
   phaseRef.current = config.phase;
   const busyRef = useRef(config.onInputBusy);
   busyRef.current = config.onInputBusy;
+  const doubleTapRef = useRef(config.onDoubleTap);
+  doubleTapRef.current = config.onDoubleTap;
+  const doubleTap = config.onDoubleTap !== undefined;
   const { petId, profile, reducedMotion, windowPort } = config;
 
   useEffect(() => {
@@ -76,6 +80,8 @@ export function usePetVideoDirector(refs: PetVideoRefs, config: PetVideoConfig) 
       onSquash: effects.squash,
       onInterrupt: effects.stop,
       onInputBusy: (busy) => busyRef.current?.(busy),
+      // 只有配了双击才识别：输入框旁的桌宠连点两下仍是两次点击。
+      ...(doubleTap ? { onDoubleTap: () => doubleTapRef.current?.() } : {}),
     });
     directorRef.current = director;
     director.start(phaseRef.current);
@@ -85,7 +91,7 @@ export function usePetVideoDirector(refs: PetVideoRefs, config: PetVideoConfig) 
       player.dispose();
       directorRef.current = null;
     };
-  }, [petId, profile, reducedMotion, refs, windowPort]);
+  }, [doubleTap, petId, profile, reducedMotion, refs, windowPort]);
 
   useEffect(() => {
     directorRef.current?.setPhase(config.phase);

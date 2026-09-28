@@ -27,6 +27,8 @@ interface DesktopPetProps {
   /** 独立窗口：拖拽移动的是整个窗口（1:1 跟手、松手原地放下）。 */
   readonly windowPort?: PetWindowPort | undefined;
   readonly onInputBusy?: ((busy: boolean) => void) | undefined;
+  /** 双击桌宠：独立窗口开关快捷菜单。 */
+  readonly onDoubleTap?: (() => void) | undefined;
   readonly onContextMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
 }
 
@@ -91,6 +93,7 @@ function AtlasPet(props: DesktopPetProps & { readonly pet: DesktopPetChoice }) {
     reducedMotion,
     windowPort: props.windowPort,
     onInputBusy: props.onInputBusy,
+    onDoubleTap: props.onDoubleTap,
   });
   return (
     <PetShell {...props} engine="atlas" buttonRef={button} controller={director}>
@@ -124,6 +127,7 @@ function VideoPet(
     reducedMotion,
     windowPort: props.windowPort,
     onInputBusy: props.onInputBusy,
+    onDoubleTap: props.onDoubleTap,
   });
   const poster = profile.clips[profile.animations.idle[0] ?? '']?.poster;
   return (

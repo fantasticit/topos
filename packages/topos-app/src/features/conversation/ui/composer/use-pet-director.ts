@@ -42,6 +42,7 @@ export interface PetDirectorConfig {
   readonly reducedMotion: boolean;
   readonly windowPort?: PetWindowPort | undefined;
   readonly onInputBusy?: ((busy: boolean) => void) | undefined;
+  readonly onDoubleTap?: (() => void) | undefined;
 }
 
 function createSurface(refs: PetDirectorRefs, webgl: boolean, onLost: () => void): PetSurface {
@@ -72,6 +73,9 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
   phaseRef.current = config.phase;
   const busyRef = useRef(config.onInputBusy);
   busyRef.current = config.onInputBusy;
+  const doubleTapRef = useRef(config.onDoubleTap);
+  doubleTapRef.current = config.onDoubleTap;
+  const doubleTap = config.onDoubleTap !== undefined;
   const { atlas, fixes, motion, petId, reducedMotion, windowPort } = config;
   // WebGL 上下文丢失后改用 DOM 画面接着播，编排状态从头开始但动作不中断。
   const [webgl, setWebgl] = useState(true);
@@ -112,6 +116,8 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
       onHop: effects.hop,
       onInterrupt: effects.stop,
       onInputBusy: (busy) => busyRef.current?.(busy),
+      // 只有配了双击才识别：输入框旁的桌宠连点两下仍是两次点击。
+      ...(doubleTap ? { onDoubleTap: () => doubleTapRef.current?.() } : {}),
     });
     directorRef.current = director;
     director.start(phaseRef.current);
@@ -121,7 +127,7 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
       clipPlayer.dispose();
       directorRef.current = null;
     };
-  }, [atlas, fixes, motion, petId, reducedMotion, refs, webgl, windowPort]);
+  }, [atlas, doubleTap, fixes, motion, petId, reducedMotion, refs, webgl, windowPort]);
 
   useEffect(() => {
     directorRef.current?.setPhase(config.phase);

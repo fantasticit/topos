@@ -67,6 +67,12 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     closeTimer.current = window.setTimeout(() => setToolbarOpen(false), TOOLBAR_TIMEOUT_MS);
   };
 
+  /** 双击与右键都开关快捷菜单；打开后照旧按时自动收起。 */
+  const toggleToolbar = () => {
+    setToolbarOpen((open) => !open);
+    scheduleToolbarClose();
+  };
+
   const applySnapshot = useCallback(
     (next: StandaloneDesktopPetSnapshot) => {
       if (next.pet !== undefined) {
@@ -197,10 +203,8 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
             standalone
             windowPort={props.windowPort}
             onInputBusy={setPetBusy}
-            onContextMenu={() => {
-              setToolbarOpen((open) => !open);
-              scheduleToolbarClose();
-            }}
+            onDoubleTap={toggleToolbar}
+            onContextMenu={toggleToolbar}
           />
         </div>
         <nav className={styles.toolbar} aria-label="桌宠快捷操作" aria-hidden={!toolbarOpen}>

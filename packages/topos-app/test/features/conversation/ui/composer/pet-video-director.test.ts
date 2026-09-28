@@ -95,6 +95,7 @@ function setup(
     reducedMotion?: boolean;
     inPlace?: boolean;
     x?: number;
+    onDoubleTap?: () => void;
   } = {},
 ) {
   const clock = new FakePetClock();
@@ -113,6 +114,7 @@ function setup(
     reducedMotion: options.reducedMotion ?? false,
     width: () => 231,
     onSquash,
+    onDoubleTap: options.onDoubleTap,
   });
   return { clock, player, stage, onSquash, director };
 }
@@ -254,6 +256,36 @@ describe('点击、触摸与拖拽', () => {
     walk?.onReady?.({ currentTime: 5, duration: 10 } as HTMLVideoElement);
     clock.advance(100);
     expect(stage.moves).toEqual([]);
+  });
+
+  it('配了双击：第二下开关菜单并回到动作链，不再播第二个回应', () => {
+    const onDoubleTap = vi.fn();
+    const { clock, player, director } = setup({ random: [0.1], onDoubleTap });
+    director.start('idle');
+    director.pointerDown({ x: 10, y: 10 });
+    director.pointerUp({ x: 0.5, y: 0.5 });
+    const reactions = player.clips.filter((one) => one.startsWith('click-')).length;
+    clock.advance(200);
+    director.pointerDown({ x: 12, y: 11 });
+    director.pointerUp({ x: 0.5, y: 0.5 });
+    expect(onDoubleTap).toHaveBeenCalledOnce();
+    expect(player.clips.filter((one) => one.startsWith('click-'))).toHaveLength(reactions);
+    expect(player.last?.clip).toBe('idle');
+    // 回到动作链后照常衔接
+    player.finish();
+    expect(player.requests.length).toBeGreaterThan(3);
+  });
+
+  it('双击的两下离得远就是两次点击', () => {
+    const onDoubleTap = vi.fn();
+    const { clock, director } = setup({ random: [0.1], onDoubleTap });
+    director.start('idle');
+    director.pointerDown({ x: 10, y: 10 });
+    director.pointerUp({ x: 0.5, y: 0.5 });
+    clock.advance(200);
+    director.pointerDown({ x: 80, y: 10 });
+    director.pointerUp({ x: 0.5, y: 0.5 });
+    expect(onDoubleTap).not.toHaveBeenCalled();
   });
 
   it('拖拽播拎起片段，落定后回动作链', () => {

@@ -44,6 +44,8 @@ export interface PetVideoDirectorOptions {
   readonly onSquash: (depth: number) => void;
   readonly onInterrupt?: (() => void) | undefined;
   readonly onInputBusy?: ((busy: boolean) => void) | undefined;
+  /** 双击：独立窗口开关快捷菜单。 */
+  readonly onDoubleTap?: (() => void) | undefined;
 }
 
 type Mode = 'ambient' | 'status' | 'reaction' | 'drag' | 'throw' | 'move';

@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StandaloneDesktopPet } from '@/features/conversation/ui/composer/StandaloneDesktopPet.js';
-import { DESKTOP_PET_ACTION_IDS } from '@topos/plugin-desktop-pet/browser';
+import { BUILT_IN_ANIMATED_PETS, DESKTOP_PET_ACTION_IDS } from '@topos/plugin-desktop-pet/browser';
 
 const channels: MockBroadcastChannel[] = [];
 
@@ -38,6 +38,23 @@ const WINDOW_PROPS = {
   windowPort: { geometry: async () => null, moveTo: async () => true },
   onHitRegion: async () => true,
   onInputBusy: async () => true,
+};
+
+/** jsdom 没有 PointerEvent：手动补上外壳要读的字段，事件才会真的走进手势。 */
+function pointer(target: HTMLElement, type: 'pointerDown' | 'pointerUp'): void {
+  const event = createEvent[type](target);
+  Object.defineProperties(event, {
+    button: { value: 0 },
+    clientX: { value: 50 },
+    clientY: { value: 50 },
+    pointerId: { value: 1 },
+  });
+  fireEvent(target, event);
+}
+
+const tap = (target: HTMLElement) => {
+  pointer(target, 'pointerDown');
+  pointer(target, 'pointerUp');
 };
 
 function deferred() {
@@ -222,8 +239,7 @@ describe('独立桌宠窗口的点击穿透与快捷栏', () => {
     const pet = view.getByRole('button', { name: /拖动可移动/ });
     const surface = view.getByRole('main');
 
-    fireEvent.pointerDown(pet, { button: 0, pointerId: 1 });
-    fireEvent.pointerUp(pet, { button: 0, pointerId: 1 });
+    tap(pet);
     expect(surface.dataset.toolbarOpen).toBe('false');
 
     fireEvent.contextMenu(pet);
@@ -233,5 +249,42 @@ describe('独立桌宠窗口的点击穿透与快捷栏', () => {
     fireEvent.pointerDown(surface);
     expect(surface.dataset.toolbarOpen).toBe('false');
     await waitFor(() => expect(onInputBusy).toHaveBeenLastCalledWith(false));
+  });
+
+  // 麻衣学姐带视频档案（视频引擎），蔷薇女仆只有图集（图集引擎）：两套装配都要接上双击。
+  it.each([
+    ['mai-senpai', 'video'],
+    ['rose-maid', 'atlas'],
+  ])('双击桌宠打开快捷操作，再双击收起（%s）', (petId, engine) => {
+    const asset = BUILT_IN_ANIMATED_PETS.find((one) => one.id === petId);
+    const view = render(
+      <StandaloneDesktopPet
+        initialSnapshot={{
+          visible: true,
+          selectedPetId: petId,
+          petScale: 1,
+          phase: 'idle',
+          ...(asset === undefined ? {} : { pet: asset }),
+        }}
+        channelName="test.desktop-pet"
+        onShowMain={async () => true}
+        {...WINDOW_PROPS}
+        onHitRegion={async () => true}
+        onInputBusy={async () => true}
+        onClose={async () => true}
+        onRestoreVisibility={async () => true}
+        onWindowResize={async () => true}
+      />,
+    );
+    const pet = view.getByRole('button', { name: /双击打开快捷操作/ });
+    expect(pet.dataset.petEngine).toBe(engine);
+    const surface = view.getByRole('main');
+    tap(pet);
+    expect(surface.dataset.toolbarOpen).toBe('false');
+    tap(pet);
+    expect(surface.dataset.toolbarOpen).toBe('true');
+    tap(pet);
+    tap(pet);
+    expect(surface.dataset.toolbarOpen).toBe('false');
   });
 });

@@ -65,6 +65,8 @@ export function PetShell(props: {
   readonly buttonRef: RefObject<HTMLButtonElement | null>;
   readonly controller: RefObject<PetController | null>;
   readonly onContextMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
+  /** 配了双击（独立窗口）：读屏文字里说明双击打开快捷操作。 */
+  readonly onDoubleTap?: (() => void) | undefined;
   readonly children: ReactNode;
 }) {
   const { pet, controller } = props;
@@ -95,7 +97,7 @@ export function PetShell(props: {
           ...(standaloneSize === undefined ? {} : { width: `${standaloneSize}px`, scale: '1' }),
         } as CSSProperties
       }
-      aria-label={`${pet.name}：${label}。拖动可移动，点击互动`}
+      aria-label={`${pet.name}：${label}。拖动可移动，点击互动${props.onDoubleTap === undefined ? '' : '，双击打开快捷操作'}`}
       title={`${pet.name} · ${label}`}
       onPointerDown={(event) => {
         if (event.button !== 0) {

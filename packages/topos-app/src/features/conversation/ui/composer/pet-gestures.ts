@@ -44,7 +44,16 @@ export interface PetGestureOptions {
   readonly reducedMotion: boolean;
   readonly onSquash: (depth: number) => void;
   readonly onInputBusy?: ((busy: boolean) => void) | undefined;
+  /**
+   * 双击：配了才识别（独立窗口据此开关快捷菜单）。第二下不再当点击回应，而是交还动作链再回调；
+   * 没配时连点两下就是两次点击。
+   */
+  readonly onDoubleTap?: (() => void) | undefined;
 }
+
+/** 两次点击算作双击的最大间隔与最大距离（px）。 */
+export const PET_DOUBLE_TAP_MS = 350;
+export const PET_DOUBLE_TAP_SLOP = 16;
 
 interface Press {
   readonly start: PetPoint;
@@ -79,6 +88,8 @@ export class PetGestures {
   private flying = false;
   private busy = false;
   private disposed = false;
+  /** 上一次点击（未拖动的松开）：用于识别双击。 */
+  private lastTap: { readonly at: number; readonly point: PetPoint } | null = null;
 
   constructor(
     private readonly options: PetGestureOptions,
@@ -126,7 +137,7 @@ export class PetGestures {
       return;
     }
     if (!press.dragging) {
-      this.host.onTap(petTouchRegion(ratio.x, ratio.y));
+      this.tap(press.start, ratio);
       return;
     }
     this.cancelLoop();
@@ -185,6 +196,25 @@ export class PetGestures {
     this.disposed = true;
     this.cancelLoop();
     this.release();
+  }
+
+  /** 第二下落在时限与距离内就是双击：不播第二个回应，交还动作链，再开关菜单。 */
+  private tap(point: PetPoint, ratio: PetPoint): void {
+    const now = this.options.clock.now();
+    const last = this.lastTap;
+    const double =
+      this.options.onDoubleTap !== undefined &&
+      last !== null &&
+      now - last.at <= PET_DOUBLE_TAP_MS &&
+      Math.hypot(point.x - last.point.x, point.y - last.point.y) <= PET_DOUBLE_TAP_SLOP;
+    if (double) {
+      this.lastTap = null;
+      this.host.onCancelled();
+      this.options.onDoubleTap?.();
+      return;
+    }
+    this.lastTap = { at: now, point };
+    this.host.onTap(petTouchRegion(ratio.x, ratio.y));
   }
 
   private release(): Press | null {

@@ -126,4 +126,6 @@ export interface PetDirectorOptions {
   readonly onInterrupt?: (() => void) | undefined;
   /** 「正在使用输入」变化：独立窗口据此保持整窗可交互。 */
   readonly onInputBusy?: ((busy: boolean) => void) | undefined;
+  /** 双击：独立窗口开关快捷菜单。 */
+  readonly onDoubleTap?: (() => void) | undefined;
 }
