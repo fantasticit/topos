@@ -107,7 +107,9 @@ clips/<clip-id>.png    首帧海报（设置页预览、加载前占位）
    提示词前缀与 dsh-pet 同款约束：以参考立绘为首帧、末秒回到首帧站姿；人物大小位置在所有片段一致；道具「无→有→无」；
    原地动作不许平移。
 2. **构建**：`pnpm pet:video build <素材目录> --id <id> --name <名称>`
-   - 抠绿（ffmpeg chromakey + despill）；已自行抠好的 alpha 片段（`.mov` / `.webm`）直接使用。
+   - 抠绿：按「绿色比红、蓝高出多少」取 alpha（ffmpeg geq，优势 ≤ 30 为人物、≥ 130 为背景，中间线性过渡）+ despill。
+     不用固定色值 chromakey：视频模型会在动作中途把背景漂成偏暗偏灰的绿（实测 (47,204,41)）。代价是偏绿的服饰会被抠透，
+     由 check 的「人物内部半透明占比」兜底（> 5% 提示）。已自行抠好的 alpha 片段（`.mov` / `.webm`）直接使用。
    - 归一化：用 `idle` 首帧的站姿高度与脚底定标，所有片段同一缩放、脚底对齐 y=330、水平居中，输出 640×360。
    - 编码：VP9 alpha webm（`libvpx-vp9`，任何平台可编）+ HEVC alpha mov（`hevc_videotoolbox`，**仅 macOS**）+ 首帧 png。
    - 生成 `pet.json`：按片段 id 自动填入各池，已有 `pet.json` 时只更新 `clips` 与时长，保留手调的权重与参数。

@@ -6,6 +6,7 @@ import {
   CANVAS,
   frameDifference,
   hasRealAlpha,
+  interiorTranslucency,
   mirrorFrame,
   normalization,
   safetyOverflow,
@@ -89,6 +90,26 @@ describe('帧度量', () => {
       side: 20,
     });
     expect(safetyOverflow(null)).toEqual({ top: 0, side: 0 });
+  });
+
+  test('人物内部的半透明像素：边缘的抗锯齿不算，身上被抠出的洞才算', () => {
+    const solid = frameWith({ left: 10, right: 40, top: 5, bottom: 30 });
+    expect(interiorTranslucency(solid, 64, 36)).toBe(0);
+    // 边缘一圈半透明（发丝、抗锯齿）：紧挨着透明区，不计入
+    const edged = frameWith({ left: 10, right: 40, top: 5, bottom: 30 });
+    for (let y = 5; y <= 30; y += 1) {
+      edged[(y * 64 + 10) * 4 + 3] = 120;
+    }
+    expect(interiorTranslucency(edged, 64, 36)).toBe(0);
+    // 身体中间一块 5×5 半透明：偏绿的衣物被抠透
+    const holed = frameWith({ left: 10, right: 40, top: 5, bottom: 30 });
+    for (let y = 15; y < 20; y += 1) {
+      for (let x = 22; x < 27; x += 1) {
+        holed[(y * 64 + x) * 4 + 3] = 120;
+      }
+    }
+    expect(interiorTranslucency(holed, 64, 36)).toBeCloseTo(25 / (31 * 26), 5);
+    expect(interiorTranslucency(frameWith(null), 64, 36)).toBe(0);
   });
 
   test('镜像：左右翻转后再翻回来等于原帧', () => {

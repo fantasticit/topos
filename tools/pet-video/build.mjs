@@ -6,7 +6,7 @@
  *
  * 素材目录里每个文件就是一个片段，文件名即片段 id（kebab-case）：
  *   idle.mp4 look-around.mp4 walk.mp4 dragged.mp4 click-joy.mp4 status-working.mp4 …
- * - `.mp4`：纯绿幕（#00FF00）视频，自动抠像；
+ * - `.mp4`：绿幕视频（以 #00FF00 生成；中途偏暗偏灰也能抠），按绿色优势自动抠像；
  * - `.mov`（ProRes 4444）/ `.webm`（VP9 alpha）：已自行抠好的透明片段，直接使用。
  *
  * 归一化：以 idle 首帧的站姿高度定全局缩放（站姿 280px），每段用自己首帧的脚底与水平中心对齐到 (320, 330)。
@@ -187,7 +187,9 @@ export function build(options) {
     const idleFirst = firstFrame(intermediates.get('idle'));
     const reference = alphaBox(idleFirst.rgba, idleFirst.width, idleFirst.height);
     if (reference === null) {
-      throw new Error('idle 首帧抠像后是空的：检查绿幕颜色是否为纯 #00FF00。');
+      throw new Error(
+        'idle 首帧抠像后是空的：检查背景是否为绿幕，以及人物是否被绿色背景完全覆盖。',
+      );
     }
     const durations = {};
     for (const [id, input] of intermediates) {

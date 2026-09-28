@@ -271,9 +271,11 @@ describe('点击、触摸与拖拽', () => {
     expect(onDoubleTap).toHaveBeenCalledOnce();
     expect(player.clips.filter((one) => one.startsWith('click-'))).toHaveLength(reactions);
     expect(player.last?.clip).toBe('idle');
-    // 回到动作链后照常衔接
+    // 回到动作链后照常衔接：播完再抽下一段（随机数 0.1 落在待机档）
+    const before = player.requests.length;
     player.finish();
-    expect(player.requests.length).toBeGreaterThan(3);
+    expect(player.requests).toHaveLength(before + 1);
+    expect(player.last).toMatchObject({ clip: 'idle', crossfade: true });
   });
 
   it('双击的两下离得远就是两次点击', () => {

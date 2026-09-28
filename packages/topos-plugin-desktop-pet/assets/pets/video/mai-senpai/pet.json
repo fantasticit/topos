@@ -14,7 +14,13 @@
     "click-joy": {
       "duration": 5.04
     },
+    "click-pout": {
+      "duration": 5.04
+    },
     "click-shy": {
+      "duration": 5.04
+    },
+    "click-tickle": {
       "duration": 5.04
     },
     "dragged": {
@@ -29,6 +35,9 @@
     "status-success": {
       "duration": 6.04
     },
+    "status-thinking": {
+      "duration": 8.04
+    },
     "status-working": {
       "duration": 8.04
     },
@@ -40,9 +49,10 @@
     "idle": ["idle"],
     "turn": ["look-around"],
     "drag": ["dragged"],
-    "clicks": ["click-joy", "click-shy"],
+    "clicks": ["click-joy", "click-pout", "click-shy", "click-tickle"],
     "touch": {
-      "head": ["click-shy"]
+      "head": ["click-shy"],
+      "feet": ["click-tickle"]
     },
     "moves": [
       {
@@ -55,6 +65,7 @@
     ],
     "categories": [],
     "workStatus": {
+      "thinking": ["status-thinking"],
       "working": ["status-working"],
       "success": ["status-success"]
     }

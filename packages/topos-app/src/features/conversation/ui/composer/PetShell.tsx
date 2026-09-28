@@ -65,7 +65,7 @@ export function PetShell(props: {
   readonly buttonRef: RefObject<HTMLButtonElement | null>;
   readonly controller: RefObject<PetController | null>;
   readonly onContextMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
-  /** 配了双击（独立窗口）：读屏文字里说明双击打开快捷操作。 */
+  /** 配了双击（独立窗口）：读屏文字与悬停提示里说明如何打开快捷操作。 */
   readonly onDoubleTap?: (() => void) | undefined;
   readonly children: ReactNode;
 }) {
@@ -75,6 +75,8 @@ export function PetShell(props: {
   const aura = themeAuraOf(pet, false);
   const taskState = taskStateOf(props.phase);
   const label = PHASE_LABEL[props.phase ?? 'none'];
+  // 键盘与读屏用户做不了双击，能用的是右键菜单（读屏里的「显示菜单」）；两种入口一起说明。
+  const menuHint = props.onDoubleTap === undefined ? '' : '双击或右键打开快捷操作';
 
   return (
     <Button
@@ -97,8 +99,8 @@ export function PetShell(props: {
           ...(standaloneSize === undefined ? {} : { width: `${standaloneSize}px`, scale: '1' }),
         } as CSSProperties
       }
-      aria-label={`${pet.name}：${label}。拖动可移动，点击互动${props.onDoubleTap === undefined ? '' : '，双击打开快捷操作'}`}
-      title={`${pet.name} · ${label}`}
+      aria-label={`${pet.name}：${label}。拖动可移动，点击互动${menuHint === '' ? '' : `，${menuHint}`}`}
+      title={`${pet.name} · ${label}${menuHint === '' ? '' : ` · ${menuHint}`}`}
       onPointerDown={(event) => {
         if (event.button !== 0) {
           return;

@@ -157,6 +157,7 @@ export class PetGestures {
   }
 
   pointerCancel(): void {
+    this.lastTap = null;
     const press = this.release();
     if (press?.dragging === true) {
       this.cancelLoop();
@@ -249,6 +250,8 @@ export class PetGestures {
         return;
       }
       press.dragging = true;
+      // 拖过就不再是「连点」：否则点一下、小拖一下、再点一下，第三下会和第一下凑成双击。
+      this.lastTap = null;
       this.host.onDragStart();
       if (!this.options.reducedMotion) {
         this.follow();

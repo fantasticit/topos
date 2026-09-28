@@ -207,6 +207,20 @@ describe('点击与拖拽', () => {
     expect(onDoubleTap).toHaveBeenCalledOnce();
   });
 
+  it('第一下点在一侧开跑、第二下凑成双击：跑步停下，回到动作链', () => {
+    const onDoubleTap = vi.fn();
+    const { clock, player, director } = setup({ random: [0.1], onDoubleTap });
+    director.start('idle');
+    director.pointerDown({ x: 10, y: 10 });
+    director.pointerUp({ x: 0.9, y: 0.5 });
+    expect(player.last?.clip).toBe('run-right');
+    clock.advance(150);
+    director.pointerDown({ x: 10, y: 10 });
+    director.pointerUp({ x: 0.9, y: 0.5 });
+    expect(onDoubleTap).toHaveBeenCalledOnce();
+    expect(player.last?.clip).toBe('idle');
+  });
+
   it('点左右三分之一原地往那边跑，跑完回到当时的状态；中间随机抽回应', () => {
     const { clock, player, stage, onSquash, director } = setup({ random: [0.1] });
     director.start('running');

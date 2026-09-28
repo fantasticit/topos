@@ -20,6 +20,54 @@ export const STANDING_HEIGHT = 267;
 /** 视为不透明的 alpha 阈值。 */
 export const ALPHA_THRESHOLD = 40;
 
+/**
+ * 人物内部半透明像素的占比上限：超过就提示「身上可能被抠出了洞」。
+ * 校准：麻衣学姐 idle 首帧 1.17%，全是头发缝隙、两腿之间这些本该透出背景的窄缝；dsh-pet 参考 0%。
+ * 大片偏绿的衣物被抠透会远超 5%；绿色眼睛这类小面积配饰低于门槛，只能靠总览图人工看。
+ */
+export const INTERIOR_TRANSLUCENCY_LIMIT = 0.05;
+const VISIBLE_ALPHA = 16;
+const SOLID_ALPHA = 230;
+const EDGE_RADIUS = 2;
+
+function surroundedByVisible(rgba, width, height, x, y) {
+  for (let dy = -EDGE_RADIUS; dy <= EDGE_RADIUS; dy += 1) {
+    for (let dx = -EDGE_RADIUS; dx <= EDGE_RADIUS; dx += 1) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+        return false;
+      }
+      if ((rgba[(ny * width + nx) * 4 + 3] ?? 0) < VISIBLE_ALPHA) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * 人物内部的半透明像素占全部可见像素的比例。周围 2px 内有透明像素的算边缘（发丝、抗锯齿），不计入；
+ * 四周都可见、自己却半透明的，是偏绿的服饰被按绿色优势抠透了。
+ */
+export function interiorTranslucency(rgba, width, height) {
+  let visible = 0;
+  let holes = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const alpha = rgba[(y * width + x) * 4 + 3] ?? 0;
+      if (alpha < VISIBLE_ALPHA) {
+        continue;
+      }
+      visible += 1;
+      if (alpha < SOLID_ALPHA && surroundedByVisible(rgba, width, height, x, y)) {
+        holes += 1;
+      }
+    }
+  }
+  return visible === 0 ? 0 : holes / visible;
+}
+
 /** 不透明像素的包围盒；整帧透明返回 `null`。 */
 export function alphaBox(rgba, width, height, threshold = ALPHA_THRESHOLD) {
   let left = width;

@@ -276,7 +276,7 @@ describe('独立桌宠窗口的点击穿透与快捷栏', () => {
         onWindowResize={async () => true}
       />,
     );
-    const pet = view.getByRole('button', { name: /双击打开快捷操作/ });
+    const pet = view.getByRole('button', { name: /双击或右键打开快捷操作/ });
     expect(pet.dataset.petEngine).toBe(engine);
     const surface = view.getByRole('main');
     tap(pet);

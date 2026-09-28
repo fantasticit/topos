@@ -20,6 +20,8 @@ import {
   CANVAS,
   frameDifference,
   hasRealAlpha,
+  interiorTranslucency,
+  INTERIOR_TRANSLUCENCY_LIMIT,
   JOINT_FAIL,
   JOINT_LIMIT,
   mirrorFrame,
@@ -145,6 +147,15 @@ export function checkPet(id) {
       ? motionFindings(`${file}.webm`, idleFirst, (pet.animations.turn ?? []).includes(clip))
       : { fails: [], warns: [] };
     report.set(clip, { fails: [...formatProblems(file, pet), ...found.fails], warns: found.warns });
+  }
+  // 抠像按绿色优势取 alpha：偏绿的服饰会被抠成半透明，包围盒与衔接都查不出来，只能看人物内部。
+  const holes = interiorTranslucency(idleFirst, SIZE.width, SIZE.height);
+  if (holes > INTERIOR_TRANSLUCENCY_LIMIT) {
+    report
+      .get('idle')
+      ?.warns.push(
+        `人物内部有 ${(holes * 100).toFixed(2)}% 的像素半透明：服饰或配饰颜色偏绿，可能被抠出了洞，逐帧看一下`,
+      );
   }
   const referenced = referencedClips(pet.animations);
   for (const clip of referenced) {
