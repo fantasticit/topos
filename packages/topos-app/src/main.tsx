@@ -7,8 +7,10 @@ import {
   readStandalonePetSnapshot,
   resizeStandalonePet,
   setStandalonePetVisible,
+  setStandalonePetHitRegion,
+  setStandalonePetInputBusy,
   showMainWindow,
-  startStandalonePetDrag,
+  standalonePetWindowPort,
   STANDALONE_PET_CHANNEL,
 } from './platform/desktop/standalone-pet-window.js';
 import './shared/theme/tokens.css';
@@ -30,7 +32,9 @@ if (root !== null) {
         initialSnapshot={readStandalonePetSnapshot(window.localStorage)}
         channelName={STANDALONE_PET_CHANNEL}
         onShowMain={() => showMainWindow(window)}
-        onWindowDrag={() => startStandalonePetDrag(window)}
+        windowPort={standalonePetWindowPort(window)}
+        onHitRegion={(rect) => setStandalonePetHitRegion(window, rect)}
+        onInputBusy={(busy) => setStandalonePetInputBusy(window, busy)}
         onClose={() => setStandalonePetVisible(window, false)}
         onRestoreVisibility={(visible) => setStandalonePetVisible(window, visible)}
         onWindowResize={(scale) => resizeStandalonePet(window, scale)}

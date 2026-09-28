@@ -1,19 +1,34 @@
 /** 桌面入口与弹窗的真实浏览器回归。 */
 export const DESKTOP_UX_TEST_TARGETS = [
-  [
-    'packages/topos-app/src/features/conversation/model/desktop-pet-motion.ts',
+  /* 桌宠编排：片段播放器与编排器各有纯逻辑用例，组件用例把它们装配起来走一遍。 */
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/pet-clip-timeline.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-clip-player.ts',
+  ].map((file) => [
+    file,
     [
-      'test/features/conversation/model/desktop-pet-motion.test.ts',
+      'test/features/conversation/ui/composer/pet-clip-player.test.ts',
+      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+    ],
+  ]),
+  [
+    'packages/topos-app/src/features/conversation/ui/composer/pet-director.ts',
+    [
+      'test/features/conversation/ui/composer/pet-director.test.ts',
       'test/features/conversation/ui/composer/desktop-pet.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/features/conversation/model/desktop-pet-state.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-stage.ts',
     [
-      'test/features/conversation/model/desktop-pet-state.test.ts',
-      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+      'test/features/conversation/ui/composer/pet-stage.test.ts',
+      'test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx',
     ],
   ],
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/use-pet-director.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-dom-surface.ts',
+  ].map((file) => [file, ['test/features/conversation/ui/composer/desktop-pet.test.tsx']]),
   [
     'packages/topos-app/src/shared/ui/use-prefers-reduced-motion.ts',
     ['test/features/conversation/ui/composer/desktop-pet.test.tsx'],
@@ -72,9 +87,8 @@ export const DESKTOP_UX_TEST_TARGETS = [
   ...[
     'packages/topos-app/src/features/conversation/ui/composer/pet-sprite-style.ts',
     'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-sampling.ts',
-    'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-renderer.ts',
-    'packages/topos-app/src/features/conversation/ui/composer/PetWebglSprite.tsx',
-    'packages/topos-app/src/features/conversation/ui/composer/InstalledPetVisual.tsx',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-surface.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-webgl-shaders.ts',
   ].map((file) => [
     file,
     [

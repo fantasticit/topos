@@ -8,7 +8,9 @@ import {
   resizeStandalonePet,
   setStandalonePetVisible,
   showMainWindow,
-  startStandalonePetDrag,
+  setStandalonePetHitRegion,
+  setStandalonePetInputBusy,
+  standalonePetWindowPort,
   writeStandalonePetSnapshot,
   type StandalonePetSnapshot,
 } from '@/platform/desktop/standalone-pet-window.js';
@@ -325,14 +327,44 @@ describe('独立桌宠窗口桥', () => {
     expect(invoke).toHaveBeenNthCalledWith(3, 'show_main_window');
   });
 
-  it('超过阈值后把拖拽交给当前原生窗口', async () => {
-    const startDragging = vi.fn(async () => undefined);
-    await expect(
-      startStandalonePetDrag({
-        __TAURI__: { window: { getCurrentWindow: () => ({ startDragging }) } },
-      }),
-    ).resolves.toBe(true);
-    expect(startDragging).toHaveBeenCalledOnce();
+  it('窗口移动口读取窗口与工作区几何，逐帧移动整个窗口', async () => {
+    const invoke = vi.fn(async (command: string) =>
+      command === 'desktop_pet_geometry'
+        ? {
+            window: { x: 100, y: 200, width: 248, height: 292 },
+            workArea: { x: 0, y: 25, width: 1440, height: 875 },
+          }
+        : undefined,
+    );
+    const port = standalonePetWindowPort({ __TAURI__: { core: { invoke } } });
+    await expect(port.geometry()).resolves.toEqual({
+      window: { x: 100, y: 200, width: 248, height: 292 },
+      workArea: { x: 0, y: 25, width: 1440, height: 875 },
+    });
+    await expect(port.moveTo(120, 210)).resolves.toBe(true);
+    expect(invoke).toHaveBeenLastCalledWith('set_desktop_pet_position', { x: 120, y: 210 });
+  });
+
+  it('几何缺字段或原生侧不可用时返回空，舞台原地不动', async () => {
+    const broken = standalonePetWindowPort({
+      __TAURI__: { core: { invoke: async () => ({ window: { x: 1 } }) } },
+    });
+    await expect(broken.geometry()).resolves.toBeNull();
+    await expect(standalonePetWindowPort({}).geometry()).resolves.toBeNull();
+  });
+
+  it('上报身体区与输入占用，供原生侧决定点击穿透', async () => {
+    const invoke = vi.fn(async () => undefined);
+    const globals = { __TAURI__: { core: { invoke } } };
+    await setStandalonePetHitRegion(globals, { x: 40, y: 18, width: 116, height: 192 });
+    expect(invoke).toHaveBeenLastCalledWith('set_desktop_pet_hit_region', {
+      x: 40,
+      y: 18,
+      width: 116,
+      height: 192,
+    });
+    await setStandalonePetInputBusy(globals, true);
+    expect(invoke).toHaveBeenLastCalledWith('set_desktop_pet_input_busy', { busy: true });
   });
 
   it('接收壳层原生关闭事件，并在卸载时注销监听', async () => {

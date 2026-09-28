@@ -49,7 +49,8 @@ const auraStyle = (page: Page) =>
     const aura = document.querySelector('[data-pet-aura]') as HTMLElement;
     const halo = aura.querySelector('[data-pet-aura-layer="halo"]') as HTMLElement;
     const particles = Array.from(aura.querySelectorAll('[data-pet-aura-layer="particles"]'));
-    const sprite = document.querySelector('[data-pet-sprite-row]') as HTMLElement;
+    const sprite = (document.querySelector('[data-pet-renderer="webgl"]') as HTMLElement)
+      .parentElement as HTMLElement;
     return {
       state: aura.getAttribute('data-pet-aura'),
       opacity: Number(getComputedStyle(aura).opacity),

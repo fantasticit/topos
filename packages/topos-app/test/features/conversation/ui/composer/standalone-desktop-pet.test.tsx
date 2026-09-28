@@ -22,6 +22,8 @@ class MockBroadcastChannel {
 }
 
 beforeEach(() => {
+  // 缺省随机数落在「待机」档，首段片段确定。
+  vi.spyOn(Math, 'random').mockReturnValue(0.1);
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
 
@@ -31,6 +33,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+const WINDOW_PROPS = {
+  windowPort: { geometry: async () => null, moveTo: async () => true },
+  onHitRegion: async () => true,
+  onInputBusy: async () => true,
+};
 
 function deferred() {
   let resolve!: (value: boolean) => void;
@@ -56,7 +64,7 @@ describe('独立桌宠窗口', () => {
         }}
         channelName="test.desktop-pet"
         onShowMain={async () => true}
-        onWindowDrag={async () => true}
+        {...WINDOW_PROPS}
         onClose={onClose}
         onRestoreVisibility={onRestoreVisibility}
         onWindowResize={onWindowResize}
@@ -65,7 +73,7 @@ describe('独立桌宠窗口', () => {
 
     await waitFor(() => expect(onRestoreVisibility).toHaveBeenCalledWith(true));
     await waitFor(() => expect(onWindowResize).toHaveBeenCalledWith(4));
-    fireEvent.click(view.getByRole('main'));
+    fireEvent.contextMenu(view.getByRole('button', { name: /拖动可移动/ }));
     fireEvent.click(view.getByRole('button', { name: '关闭桌面宠物' }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(channels[0]?.posted).toContainEqual({ type: 'visibility-request', visible: false });
@@ -90,7 +98,7 @@ describe('独立桌宠窗口', () => {
         }}
         channelName="test.desktop-pet"
         onShowMain={async () => true}
-        onWindowDrag={async () => true}
+        {...WINDOW_PROPS}
         onClose={async () => true}
         onRestoreVisibility={onRestoreVisibility}
         onWindowResize={onWindowResize}
@@ -126,7 +134,7 @@ describe('独立桌宠窗口', () => {
 });
 
 describe('独立桌宠窗口的动作条带与主题光效', () => {
-  it('从快照启用的内置宠物加载高清动作条带、清晰逐帧与主题光效', () => {
+  it('从快照启用的内置宠物加载动作条带与主题光效', () => {
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     const view = render(
       <StandaloneDesktopPet
@@ -175,19 +183,54 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
         }}
         channelName="test.desktop-pet"
         onShowMain={async () => true}
-        onWindowDrag={async () => true}
+        {...WINDOW_PROPS}
         onClose={async () => true}
         onRestoreVisibility={async () => true}
         onWindowResize={async () => true}
       />,
     );
-    const sprite = view.container.querySelector('[data-pet-frame-index]') as HTMLElement;
-    const canvas = view.container.querySelector('[data-pet-renderer="webgl"]') as HTMLElement;
+    const layer = view.container.querySelector('[data-pet-source]') as HTMLElement;
 
-    expect(canvas.dataset.petSource).toContain('/assets/pets/actions/azure-muse/row-0.webp');
-    expect(canvas.dataset.petFrameInterpolation).toBe('false');
-    expect(sprite.style.backgroundImage).toContain('/assets/pets/azure-muse.webp');
+    expect(layer.dataset.petSource).toBe('/assets/pets/actions/azure-muse/row-0.webp');
+    expect(layer.style.backgroundImage).toContain('/assets/pets/actions/azure-muse/row-0.webp');
     const halo = view.container.querySelector('[data-pet-aura-layer="halo"]') as HTMLElement;
     expect(halo.style.backgroundImage).toContain('/assets/pets/aura/azure-muse-halo.webp');
+  });
+});
+
+describe('独立桌宠窗口的点击穿透与快捷栏', () => {
+  it('上报身体区；右键打开快捷栏期间整窗可交互，左键不打开快捷栏', async () => {
+    vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+    const onHitRegion = vi.fn(async () => true);
+    const onInputBusy = vi.fn(async () => true);
+    const view = render(
+      <StandaloneDesktopPet
+        initialSnapshot={{ visible: true, selectedPetId: 'mai-senpai', petScale: 1, phase: 'idle' }}
+        channelName="test.desktop-pet"
+        onShowMain={async () => true}
+        {...WINDOW_PROPS}
+        onHitRegion={onHitRegion}
+        onInputBusy={onInputBusy}
+        onClose={async () => true}
+        onRestoreVisibility={async () => true}
+        onWindowResize={async () => true}
+      />,
+    );
+    expect(onHitRegion).toHaveBeenCalled();
+    expect(onInputBusy).toHaveBeenLastCalledWith(false);
+    const pet = view.getByRole('button', { name: /拖动可移动/ });
+    const surface = view.getByRole('main');
+
+    fireEvent.pointerDown(pet, { button: 0, pointerId: 1 });
+    fireEvent.pointerUp(pet, { button: 0, pointerId: 1 });
+    expect(surface.dataset.toolbarOpen).toBe('false');
+
+    fireEvent.contextMenu(pet);
+    expect(surface.dataset.toolbarOpen).toBe('true');
+    await waitFor(() => expect(onInputBusy).toHaveBeenLastCalledWith(true));
+
+    fireEvent.pointerDown(surface);
+    expect(surface.dataset.toolbarOpen).toBe('false');
+    await waitFor(() => expect(onInputBusy).toHaveBeenLastCalledWith(false));
   });
 });

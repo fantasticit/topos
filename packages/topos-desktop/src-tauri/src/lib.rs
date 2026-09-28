@@ -26,6 +26,7 @@
 
 mod background_notifications;
 mod daemon;
+mod desktop_pet_pointer;
 mod system_preferences;
 mod window_rescue;
 mod shortcuts;
@@ -69,6 +70,10 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "set_desktop_pet_visible",
   "desktop_pet_visibility_state",
   "set_desktop_pet_scale",
+  "desktop_pet_geometry",
+  "set_desktop_pet_position",
+  "set_desktop_pet_hit_region",
+  "set_desktop_pet_input_busy",
   "show_main_window",
 ];
 
@@ -289,6 +294,90 @@ fn set_desktop_pet_scale(app: AppHandle, scale: f64) -> Result<(), String> {
     .set_size(desktop_pet_window_size(scale)?)
     .map_err(|error| error.to_string())?;
   enforce_desktop_pet_transparency(&app)
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopPetRect {
+  x: f64,
+  y: f64,
+  width: f64,
+  height: f64,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopPetGeometry {
+  window: DesktopPetRect,
+  work_area: DesktopPetRect,
+}
+
+/**
+ * 桌宠窗口的位置与所在显示器的工作区（逻辑坐标）。漫游与甩抛以工作区为边界，
+ * 所以取窗口**当前**所在的那块屏，而不是主屏。
+ */
+#[tauri::command]
+fn desktop_pet_geometry(app: AppHandle) -> Result<DesktopPetGeometry, String> {
+  let window = app
+    .get_webview_window("desktop-pet")
+    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
+  let scale = window.scale_factor().map_err(|error| error.to_string())?;
+  let position = window
+    .outer_position()
+    .map_err(|error| error.to_string())?
+    .to_logical::<f64>(scale);
+  let size = window
+    .outer_size()
+    .map_err(|error| error.to_string())?
+    .to_logical::<f64>(scale);
+  let monitor = window
+    .current_monitor()
+    .map_err(|error| error.to_string())?
+    .or(window.primary_monitor().map_err(|error| error.to_string())?)
+    .ok_or_else(|| "找不到桌宠所在的显示器。".to_owned())?;
+  let monitor_scale = monitor.scale_factor();
+  let area = monitor.work_area();
+  let area_position = area.position.to_logical::<f64>(monitor_scale);
+  let area_size = area.size.to_logical::<f64>(monitor_scale);
+  Ok(DesktopPetGeometry {
+    window: DesktopPetRect { x: position.x, y: position.y, width: size.width, height: size.height },
+    work_area: DesktopPetRect {
+      x: area_position.x,
+      y: area_position.y,
+      width: area_size.width,
+      height: area_size.height,
+    },
+  })
+}
+
+#[tauri::command]
+fn set_desktop_pet_position(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
+  if !x.is_finite() || !y.is_finite() {
+    return Err("桌宠位置无效。".to_owned());
+  }
+  app
+    .get_webview_window("desktop-pet")
+    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?
+    .set_position(tauri::LogicalPosition::new(x, y))
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn set_desktop_pet_hit_region(
+  state: tauri::State<'_, desktop_pet_pointer::PointerState>,
+  x: f64,
+  y: f64,
+  width: f64,
+  height: f64,
+) {
+  let valid = [x, y, width, height].iter().all(|value| value.is_finite()) && width > 0.0 && height > 0.0;
+  let mut hit = state.hit.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+  *hit = valid.then_some(desktop_pet_pointer::Rect { x, y, width, height });
+}
+
+#[tauri::command]
+fn set_desktop_pet_input_busy(state: tauri::State<'_, desktop_pet_pointer::PointerState>, busy: bool) {
+  state.busy.store(busy, Ordering::SeqCst);
 }
 
 fn enforce_desktop_pet_transparency(app: &AppHandle) -> Result<(), String> {
@@ -1493,6 +1582,7 @@ pub fn run() {
     .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .manage(Daemon::default())
+    .manage(desktop_pet_pointer::PointerState::default())
     /*
      * **插件前端资源的自定义协议。**
      *
@@ -1533,12 +1623,17 @@ pub fn run() {
       set_desktop_pet_visible,
       desktop_pet_visibility_state,
       set_desktop_pet_scale,
+      desktop_pet_geometry,
+      set_desktop_pet_position,
+      set_desktop_pet_hit_region,
+      set_desktop_pet_input_busy,
       show_main_window
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
       shortcuts::initialize(app.handle());
       enforce_desktop_pet_transparency(app.handle())?;
+      desktop_pet_pointer::start(app.handle());
       let handle = app.handle().clone();
       /*
        * **连一次，不是守着它。**

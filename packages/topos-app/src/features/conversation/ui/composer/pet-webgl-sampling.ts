@@ -1,19 +1,3 @@
-export function petAnimationSample(
-  elapsed: number,
-  frameDuration: number,
-  frameCount: number,
-  loop: boolean,
-): { readonly frame: number; readonly complete: boolean } {
-  if (frameDuration <= 0 || frameCount <= 1) {
-    return { frame: 0, complete: false };
-  }
-  const elapsedFrame = Math.floor(Math.max(0, elapsed) / frameDuration);
-  if (loop) {
-    return { frame: elapsedFrame % frameCount, complete: false };
-  }
-  return { frame: Math.min(elapsedFrame, frameCount - 1), complete: elapsedFrame >= frameCount };
-}
-
 export function petTextureRegion(source: {
   readonly columns: number;
   readonly rows: number;
@@ -32,11 +16,4 @@ export function petTextureRegion(source: {
     scaleX: 1 / source.columns,
     scaleY: 1 / source.rows,
   };
-}
-
-export function petTextureFitsLimit(
-  size: { readonly width: number; readonly height: number },
-  maxTextureSize: number,
-): boolean {
-  return size.width <= maxTextureSize && size.height <= maxTextureSize;
 }

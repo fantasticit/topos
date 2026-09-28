@@ -1,0 +1,250 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { PetClipId } from '@topos/plugin-desktop-pet/browser';
+
+import type { PetClipRequest } from '@/features/conversation/ui/composer/pet-clip-player.js';
+import {
+  PetDirector,
+  type PetPlayerPort,
+} from '@/features/conversation/ui/composer/pet-director.js';
+import { DEFAULT_DESKTOP_PET } from '@/features/preferences/model/index.js';
+import {
+  FakePetClock,
+  FakePetStage,
+  scriptedRandom,
+} from '@/../test/features/conversation/ui/composer/pet-test-doubles.js';
+
+class FakePlayer implements PetPlayerPort {
+  readonly requests: PetClipRequest[] = [];
+  held = false;
+  released = 0;
+
+  get clip(): PetClipId | null {
+    return this.requests[this.requests.length - 1]?.clip ?? null;
+  }
+
+  get clips(): PetClipId[] {
+    return this.requests.map((request) => request.clip);
+  }
+
+  get last(): PetClipRequest | undefined {
+    return this.requests[this.requests.length - 1];
+  }
+
+  play(request: PetClipRequest): void {
+    this.requests.push(request);
+    this.held = request.holdAt !== undefined;
+  }
+
+  preload(): void {}
+
+  release(): void {
+    this.released += 1;
+    this.held = false;
+  }
+
+  /** 让当前片段「播完」。 */
+  finish(): void {
+    this.last?.onEnded?.();
+  }
+}
+
+const BOUNDS = { minX: 0, maxX: 1000, minY: -400, maxY: 0 };
+
+function setup(
+  options: { random?: readonly number[]; reducedMotion?: boolean; x?: number; y?: number } = {},
+) {
+  const clock = new FakePetClock();
+  const player = new FakePlayer();
+  const stage = new FakePetStage({ x: options.x ?? 500, y: options.y ?? 0 }, BOUNDS);
+  const onSquash = vi.fn();
+  const onInputBusy = vi.fn();
+  const director = new PetDirector({
+    motion: DEFAULT_DESKTOP_PET.motion,
+    player,
+    stage,
+    clock,
+    random: scriptedRandom(options.random ?? [0.1]),
+    reducedMotion: options.reducedMotion ?? false,
+    width: () => 100,
+    onSquash,
+    onInputBusy,
+  });
+  return { clock, player, stage, onSquash, onInputBusy, director };
+}
+
+describe('自主动作链', () => {
+  it('片段播完才抽下一段，首尾相接不停顿', () => {
+    // 首个随机数定朝向，其后依次：待机、小动作（挥手）、待机
+    const { player, director } = setup({ random: [0.1, 0.1, 0.9, 0.1, 0.1] });
+    director.start('idle');
+    expect(player.clips).toEqual(['idle']);
+    player.finish();
+    expect(player.clips).toEqual(['idle', 'wave']);
+    expect(player.last?.crossfade).toBe(true);
+    player.finish();
+    expect(player.clips).toEqual(['idle', 'wave', 'idle']);
+  });
+
+  it('漫游是真实位移：跑步片段只在位移期间出现，到达后回待机', () => {
+    const { clock, player, stage, director } = setup({ random: [0.9, 0.6, 0] });
+    director.start('idle');
+    expect(player.clips).toEqual(['run-right']);
+    expect(player.last?.loop).toBe(true);
+    expect(player.last?.crossfade).toBe(false);
+    clock.advance(3000);
+    expect(stage.point.x).toBeCloseTo(620, 5);
+    expect(stage.moves.length).toBeGreaterThan(10);
+    expect(stage.settled).toBe(1);
+    expect(player.clips).toEqual(['run-right', 'idle']);
+  });
+
+  it('前方放不下时掉头，两边都放不下改播小动作', () => {
+    const turned = setup({ random: [0.9, 0.6, 0], x: 950 });
+    turned.director.start('idle');
+    expect(turned.player.clips).toEqual(['run-left']);
+
+    const cramped = setup({ random: [0.9, 0.6, 0, 0.1] });
+    cramped.stage.bounds = () => ({ minX: 490, maxX: 510, minY: 0, maxY: 0 });
+    cramped.director.start('idle');
+    expect(cramped.player.clips).toEqual(['wave']);
+  });
+});
+
+describe('任务状态', () => {
+  it('运行中循环工作片段，结束时挥手收尾后回动作链', () => {
+    const { player, director } = setup({ random: [0.1] });
+    director.start('running');
+    expect(player.last).toMatchObject({ clip: 'working', loop: true });
+    director.setPhase('idle');
+    expect(player.last?.clip).toBe('wave');
+    player.finish();
+    expect(player.last?.clip).toBe('idle');
+  });
+
+  it('出错只播一次，互动之后不再重播', () => {
+    const { player, director } = setup({ random: [0.1] });
+    director.start('idle');
+    director.setPhase('error');
+    expect(player.last).toMatchObject({ clip: 'failed', loop: false });
+    player.finish();
+    expect(player.last?.clip).toBe('idle');
+    director.activate();
+    player.finish();
+    expect(player.last?.clip).toBe('idle');
+  });
+
+  it('互动结束后回到当时最新的状态片段', () => {
+    const { player, director } = setup({ random: [0.1] });
+    director.start('running');
+    director.activate();
+    director.setPhase('needs-input');
+    expect(player.last?.clip).toBe('wave');
+    player.finish();
+    expect(player.last).toMatchObject({ clip: 'review', loop: true });
+  });
+});
+
+describe('点击与拖拽', () => {
+  it('按下不改片段；未过阈值松开是点击：挤压并轮换回应', () => {
+    const { player, onSquash, onInputBusy, director } = setup({ random: [0.1] });
+    director.start('idle');
+    director.pointerDown({ x: 10, y: 10 });
+    expect(player.clips).toEqual(['idle']);
+    expect(onInputBusy).toHaveBeenLastCalledWith(true);
+    director.pointerMove({ x: 13, y: 12 });
+    director.pointerUp();
+    expect(onInputBusy).toHaveBeenLastCalledWith(false);
+    expect(onSquash).toHaveBeenCalledWith(0.55);
+    expect(player.last?.clip).toBe('wave');
+    director.pointerDown({ x: 10, y: 10 });
+    director.pointerUp();
+    expect(player.last?.clip).toBe('jump');
+  });
+
+  it('按住期间片段播完不推进动作链，松开后才回应', () => {
+    const { player, director } = setup({ random: [0.1, 0.1, 0.9, 0.1] });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    player.finish();
+    expect(player.clips).toEqual(['idle']);
+    director.pointerUp();
+    expect(player.clips).toEqual(['idle', 'wave']);
+  });
+
+  it('拖拽停在拎起帧并以弹簧追指针，轻放后播完落地再回动作链', () => {
+    const { clock, player, stage, director } = setup({ random: [0.1] });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerMove({ x: 20, y: -20 });
+    expect(player.last?.clip).toBe('jump');
+    expect(player.last?.holdAt).toBeGreaterThan(0);
+    clock.advance(1000);
+    director.pointerMove({ x: 20, y: -20 });
+    clock.advance(1000);
+    expect(stage.point.x).toBeCloseTo(520, 0);
+    expect(stage.point.y).toBeCloseTo(-20, 0);
+    director.pointerUp();
+    expect(player.released).toBe(1);
+    expect(stage.settled).toBe(1);
+    player.finish();
+    expect(player.last?.clip).toBe('idle');
+  });
+
+  it('快甩按抛物线飞行、撞边反弹，每次落地挤压，最终落定', () => {
+    const { clock, stage, onSquash, director } = setup({ random: [0.1], y: -200 });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    for (let step = 1; step <= 10; step += 1) {
+      clock.advance(10, 10);
+      director.pointerMove({ x: step * 25, y: -step * 10 });
+    }
+    director.pointerUp();
+    const released = stage.moves.length;
+    clock.advance(15_000);
+    const flight = stage.moves.slice(released);
+    // 先向右上飞：抛出方向与甩动方向一致
+    expect((flight[5]?.x ?? 0) - (flight[0]?.x ?? 0)).toBeGreaterThan(0);
+    expect((flight[5]?.y ?? 0) - (flight[0]?.y ?? 0)).toBeLessThan(0);
+    // 始终在可活动范围内，最终停在地面
+    expect(flight.every((point) => point.x >= 0 && point.x <= 1000 && point.y >= -400)).toBe(true);
+    expect(stage.point.y).toBe(0);
+    expect(stage.settled).toBeGreaterThanOrEqual(1);
+    expect(onSquash).toHaveBeenCalled();
+    expect(onSquash.mock.calls.every(([depth]) => depth >= 0.55 && depth <= 0.8)).toBe(true);
+  });
+
+  it('空中接住不会从下蹲帧重播拎起片段', () => {
+    const { clock, player, director } = setup({ random: [0.1], y: -300 });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    for (let step = 1; step <= 10; step += 1) {
+      clock.advance(10, 10);
+      director.pointerMove({ x: step * 25, y: 0 });
+    }
+    director.pointerUp();
+    clock.advance(100);
+    const plays = player.requests.length;
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerMove({ x: 30, y: 0 });
+    expect(player.requests.length).toBe(plays);
+  });
+});
+
+describe('减少动态效果', () => {
+  it('只停在待机首帧，不漫游、不挤压、不抛掷', () => {
+    const { clock, player, stage, onSquash, director } = setup({
+      random: [0.9, 0.6],
+      reducedMotion: true,
+    });
+    director.start('idle');
+    expect(player.clips).toEqual(['idle']);
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerMove({ x: 40, y: -30 });
+    expect(stage.point).toEqual({ x: 540, y: -30 });
+    director.pointerUp();
+    clock.advance(2000);
+    expect(stage.point).toEqual({ x: 540, y: -30 });
+    director.activate();
+    expect(onSquash).not.toHaveBeenCalled();
+  });
+});

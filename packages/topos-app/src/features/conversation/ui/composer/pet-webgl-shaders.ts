@@ -12,9 +12,10 @@ precision mediump float;
 uniform sampler2D u_texture;
 uniform vec2 u_offset;
 uniform vec2 u_scale;
+uniform float u_alpha;
 varying vec2 v_uv;
 void main() {
-  gl_FragColor = texture2D(u_texture, u_offset + v_uv * u_scale);
+  gl_FragColor = texture2D(u_texture, u_offset + v_uv * u_scale) * u_alpha;
 }`;
 
 function compileShader(gl: WebGLRenderingContext, type: number, source: string): WebGLShader {

@@ -16,3 +16,6 @@ export {
   type DesktopPetMotionAction,
   type DesktopPetMotionProfile,
 } from './browser/motion.js';
+export * from './browser/choreography.js';
+export * from './browser/physics.js';
+export * from './browser/roam.js';

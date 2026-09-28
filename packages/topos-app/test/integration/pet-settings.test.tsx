@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettings } from '@/app/composition/AppSettings.js';
@@ -50,10 +50,9 @@ describe('桌面宠物设置', () => {
     expect(document.querySelector('[data-pet-preview]')).not.toBeNull();
     const previewPet = document.querySelector('[data-pet-preview-mode="true"]') as HTMLElement;
     expect(previewPet).not.toBeNull();
+    // 预览固定在待机首帧：不装配编排器，点击不产生动作。
     fireEvent.click(previewPet, { detail: 0 });
-    expect(previewPet.getAttribute('data-desktop-pet')).toBe('hand-five');
-    act(() => vi.advanceTimersByTime(4_560));
-    expect(previewPet.getAttribute('data-desktop-pet')).toBe('idle');
+    expect(previewPet.getAttribute('data-desktop-pet')).toBeNull();
     const control = document.querySelector('[data-pet-visible]') as HTMLElement;
     expect(control.getAttribute('aria-checked')).toBe('true');
 
