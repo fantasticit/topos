@@ -39,7 +39,7 @@ export interface PetVideoDirectorOptions {
   readonly clock: PetClock;
   readonly random: () => number;
   readonly reducedMotion: boolean;
-  /** 桌宠盒宽（px）：行走距离按它缩放。 */
+  /** 视频舞台宽（px，整张 16:9 画布显示出来的宽，参考的 `--dsh-pet-size`）：行走距离按它缩放。 */
   readonly width: () => number;
   readonly onSquash: (depth: number) => void;
   readonly onInterrupt?: (() => void) | undefined;
@@ -54,8 +54,6 @@ interface Play {
   readonly crossfade?: boolean;
   readonly onEnded?: () => void;
   readonly onReady?: (video: HTMLVideoElement) => void;
-  /** 含文字等不能镜像的片段：朝右也按原样播。 */
-  readonly noMirror?: boolean;
 }
 
 /**
@@ -77,6 +75,8 @@ export class PetVideoDirector implements PetGestureHost {
   private disposed = false;
   /** 正在执行某段的播完回调：此时发起的下一段是自然衔接，可以淡入。 */
   private chaining = false;
+  /** 行走在输入框旁平移中：被打断时要把走到的位置落定，否则下次重建会跳回起点。 */
+  private walking = false;
   private readonly gestures: PetGestures;
 
   constructor(private readonly options: PetVideoDirectorOptions) {
@@ -102,7 +102,7 @@ export class PetVideoDirector implements PetGestureHost {
     }
     const success = this.pool('success');
     if (this.status === null && petPhaseFinaleClip(previous, next) !== null && success.length > 0) {
-      this.cancelLoop();
+      this.stopLoop();
       this.mode = 'reaction';
       this.playOnce(success);
       return;
@@ -134,20 +134,23 @@ export class PetVideoDirector implements PetGestureHost {
 
   /** 键盘或辅助技术触发的点击。 */
   activate(): void {
-    this.cancelLoop();
+    this.stopLoop();
     this.onTap('body');
   }
 
   dispose(): void {
+    this.stopLoop();
     this.disposed = true;
-    this.cancelLoop();
     this.gestures.dispose();
   }
 
   // ---- 手势回调 ----
 
   onPress(): void {
-    this.cancelLoop();
+    // 按下即作废进行中片段的回调：拖拽池为空时不会有新片段替它们作废，
+    // 迟到的播完或行走就绪回调会在拖拽、甩抛途中启动动作链，和手势抢同一个舞台。
+    this.generation += 1;
+    this.stopLoop();
     this.options.onInterrupt?.();
   }
 
@@ -158,7 +161,7 @@ export class PetVideoDirector implements PetGestureHost {
       return;
     }
     // 参考 pendingSquash：等回应片段真正成为前台再压，不和切换叠在一起。
-    this.playOnce(this.touchPool(region), undefined, false, () => {
+    this.playOnce(this.touchPool(region), undefined, () => {
       if (!this.options.reducedMotion) {
         this.options.onSquash(PET_SQUASH_DEPTH);
       }
@@ -190,7 +193,7 @@ export class PetVideoDirector implements PetGestureHost {
   }
 
   onStroke(region: PetTouchRegion): void {
-    this.cancelLoop();
+    this.stopLoop();
     this.mode = 'reaction';
     this.playOnce(this.touchPool(region === 'left' || region === 'right' ? 'body' : region));
   }
@@ -206,7 +209,7 @@ export class PetVideoDirector implements PetGestureHost {
     if (this.disposed || this.gestures.pressing) {
       return;
     }
-    this.cancelLoop();
+    this.stopLoop();
     const status = this.status;
     const pool = status === null ? [] : this.pool(status.slot);
     if (status !== null && pool.length > 0 && !(this.statusSpent && !status.loop)) {
@@ -251,7 +254,7 @@ export class PetVideoDirector implements PetGestureHost {
       return;
     }
     if (next.kind === 'action') {
-      this.playOnce(next.category.actions, undefined, next.category.noMirror === true);
+      this.playOnce(next.category.actions);
       return;
     }
     this.playOnce(animations.idle);
@@ -283,10 +286,15 @@ export class PetVideoDirector implements PetGestureHost {
     if (!inPlace && plan === null) {
       return false;
     }
+    const turned = plan !== null && plan.facing !== this.facing;
     this.facing = plan?.facing ?? facing;
     this.mode = 'move';
+    this.walking = plan !== null;
     this.play(move.clip, {
+      // 靠边掉头：新片段是反向镜像，淡入会把左右两个站姿叠在一起。
+      ...(turned ? { crossfade: false } : {}),
       onEnded: () => {
+        this.walking = false;
         this.options.stage.settle();
         this.resume();
       },
@@ -325,19 +333,18 @@ export class PetVideoDirector implements PetGestureHost {
   }
 
   /** 从池里抽一段播一次，播完回动作链；池空时直接回动作链。 */
-  private playOnce(
-    pool: readonly string[],
-    afterEnd?: () => void,
-    noMirror = false,
-    onFront?: () => void,
-  ): void {
+  private playOnce(pool: readonly string[], afterEnd?: () => void, onFront?: () => void): void {
     const clip = pickPetVideoClip(pool, this.options.random(), this.lastClip);
     if (clip === undefined) {
-      this.options.clock.setTimeout(() => this.resume(), 0);
+      const generation = this.generation;
+      this.options.clock.setTimeout(() => {
+        if (generation === this.generation) {
+          this.resume();
+        }
+      }, 0);
       return;
     }
     this.play(clip, {
-      noMirror,
       onEnded: () => {
         afterEnd?.();
         this.resume();
@@ -374,7 +381,7 @@ export class PetVideoDirector implements PetGestureHost {
     this.options.player.play({
       clip,
       loop: request.loop ?? false,
-      mirror: this.facing === 'right' && request.noMirror !== true,
+      mirror: this.facing === 'right',
       crossfade: request.crossfade ?? this.chaining,
       onEnded: guard(request.onEnded),
       onReady:
@@ -397,6 +404,15 @@ export class PetVideoDirector implements PetGestureHost {
       }
     };
     this.loop = this.options.clock.requestFrame(tick);
+  }
+
+  /** 打断：停掉帧循环；若打断的是行走，把走到的位置落定。 */
+  private stopLoop(): void {
+    this.cancelLoop();
+    if (this.walking) {
+      this.walking = false;
+      this.options.stage.settle();
+    }
   }
 
   private cancelLoop(): void {

@@ -50,7 +50,8 @@ export function defaultAnimations(ids) {
 }
 
 /**
- * 新清单：片段表按本次构建刷新；已有清单时保留手调过的动画池与权重。
+ * 新清单：本次构建的片段覆盖同名旧条目，没重建的旧片段保留（只重做几段时其余照常可用）；
+ * 已有清单时保留手调过的动画池与权重。
  * 新加的片段若没被任何池引用，由 `check` 报出，不会被悄悄塞进某个池。
  */
 export function mergePetManifest(existing, next) {
@@ -80,6 +81,6 @@ export function mergePetManifest(existing, next) {
     ...base,
     animations: existing.animations ?? base.animations,
     weights: existing.weights ?? base.weights,
-    clips: { ...clips },
+    clips: { ...existing.clips, ...clips },
   };
 }

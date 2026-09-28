@@ -65,12 +65,6 @@ const frontVideo = (page: Page) =>
       src: front?.currentSrc ?? '',
     };
   });
-const offsetX = (page: Page) =>
-  page
-    .locator('[data-desktop-pet]')
-    .evaluate((node) =>
-      Number.parseFloat((node as HTMLElement).style.getPropertyValue('--pet-drag-x') || '0'),
-    );
 
 /** 按钮中心一行像素：中间是身体，两侧应透出洋红背景。截图交回页面解码，不引入 PNG 解码依赖。 */
 async function centerRow(page: Page) {
@@ -113,17 +107,13 @@ describe.each(ENGINES)('视频桌宠（真实浏览器 · %s）', (name, engine)
     const page = await open();
     const first = await frontVideo(page);
     expect(first.src).toMatch(name === 'WebKit' ? /\.mov$/u : /\.webm$/u);
-    await page.waitForTimeout(500);
-    expect((await frontVideo(page)).time).toBeGreaterThan(first.time);
+    await expect.poll(async () => (await frontVideo(page)).time).toBeGreaterThan(first.time);
     expect(await centerRow(page)).toEqual({ edge: true, center: false });
     await page.close();
   });
 
   it('片段播完双缓冲切到下一段，前台层交替', async () => {
     const page = await open();
-    const before = await page.evaluate(() =>
-      document.querySelector('video[data-pet-front="true"]')?.getAttribute('class'),
-    );
     const layer = page.locator('video[data-pet-front="true"]');
     const firstHandle = await layer.elementHandle();
     await expect
@@ -132,8 +122,7 @@ describe.each(ENGINES)('视频桌宠（真实浏览器 · %s）', (name, engine)
           page.evaluate((node) => node?.getAttribute('data-pet-front') ?? null, firstHandle),
         { timeout: 6_000 },
       )
-      .toBeNull();
-    expect(before).toBeTruthy();
+      .not.toBe('true');
     expect(await clipOf(page)).toBe('idle');
     await page.close();
   });
@@ -154,19 +143,50 @@ describe.each(ENGINES)('视频桌宠（真实浏览器 · %s）', (name, engine)
     await page.close();
   });
 
-  it('输入框旁行走：首尾静止段原地，中段随播放时间平移', async () => {
+  it('输入框旁行走：首尾静止段原地，中段随播放时间平移，距离按视频舞台宽缩放', async () => {
     const page = await open('chain=move');
     expect(await clipOf(page)).toBe('walk');
-    await expect.poll(() => offsetX(page), { timeout: 5_000 }).not.toBe(0);
-    await expect.poll(async () => (await frontVideo(page)).clip, { timeout: 6_000 }).toBe('walk');
+    // 页面里逐帧记下（播放时间, 位移），首段行走播完为止。
+    const samples = await page.evaluate(
+      () =>
+        new Promise<{ time: number; x: number }[]>((resolve) => {
+          const button = document.querySelector<HTMLElement>('[data-desktop-pet]');
+          const video = document.querySelector<HTMLVideoElement>('video[data-pet-front="true"]');
+          const out: { time: number; x: number }[] = [];
+          const tick = () => {
+            const x = Number.parseFloat(button?.style.getPropertyValue('--pet-drag-x') || '0');
+            out.push({ time: video?.currentTime ?? 0, x });
+            if (video?.ended === true || out.length > 600) {
+              resolve(out);
+              return;
+            }
+            requestAnimationFrame(tick);
+          };
+          tick();
+        }),
+    );
+    const stageWidth = await page
+      .locator('[data-desktop-pet] > span[aria-hidden] video')
+      .first()
+      .evaluate((node) => (node.parentElement as HTMLElement).getBoundingClientRect().width);
+    const final = samples[samples.length - 1]?.x ?? 0;
+    // 夹具：leadSec = tailSec = 0.5，片长 3 秒，距离 200–300（基准舞台宽 462）。
+    expect(samples.filter((one) => one.time < 0.4).every((one) => one.x === 0)).toBe(true);
+    expect(samples.filter((one) => one.time > 2.6).every((one) => one.x === final)).toBe(true);
+    expect(Math.abs(final)).toBeGreaterThanOrEqual((200 * stageWidth) / 462 - 1);
+    expect(Math.abs(final)).toBeLessThanOrEqual((300 * stageWidth) / 462 + 1);
     await page.close();
   });
 
   it('任务运行中循环播放工作片段', async () => {
     const page = await open('phase=running');
     expect(await clipOf(page)).toBe('status-working');
-    await page.waitForTimeout(2_500);
-    expect(await clipOf(page)).toBe('status-working');
+    // 循环片段：前台元素自带 loop，播过片尾会绕回开头而不是切到别的片段。
+    await expect.poll(async () => (await frontVideo(page)).clip).toBe('status-working');
+    const looping = await page.evaluate(
+      () => document.querySelector<HTMLVideoElement>('video[data-pet-front="true"]')?.loop,
+    );
+    expect(looping).toBe(true);
     await page.close();
   });
 });

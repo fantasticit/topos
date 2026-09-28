@@ -50,7 +50,7 @@ export function usePetVideoDirector(refs: PetVideoRefs, config: PetVideoConfig) 
     }
     const player = new PetVideoPlayer([first, second], profile, {
       reducedMotion,
-      canPlayHevc: canPlayHevcAlpha(first),
+      canPlayHevc: canPlayHevcAlpha(first, navigator.userAgent),
     });
     const port = {
       get clip() {
@@ -63,6 +63,7 @@ export function usePetVideoDirector(refs: PetVideoRefs, config: PetVideoConfig) 
     };
     const stage = createPetStage(button, windowPort, offsetRef);
     const effects = petEffectsOf(refs.visual);
+    const visual = refs.visual.current;
     const director = new PetVideoDirector({
       profile,
       player: port,
@@ -70,7 +71,8 @@ export function usePetVideoDirector(refs: PetVideoRefs, config: PetVideoConfig) 
       clock: browserPetClock,
       random: Math.random,
       reducedMotion,
-      width: () => button.getBoundingClientRect().width,
+      // 行走距离按视频舞台（整张画布）宽缩放，不是按钮宽：参考的基准 462px 就是舞台宽。
+      width: () => (visual ?? button).getBoundingClientRect().width,
       onSquash: effects.squash,
       onInterrupt: effects.stop,
       onInputBusy: (busy) => busyRef.current?.(busy),

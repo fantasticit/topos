@@ -37,6 +37,14 @@ describe('视频动作链抽取', () => {
     expect(picks.some((one) => one.kind === 'action' && one.category.id === 'text')).toBe(false);
   });
 
+  it('朝右且只剩不能镜像的分类时不抽分类动作，也不回退成原样播放', () => {
+    const textOnly = [CATEGORIES[1] as (typeof CATEGORIES)[number]];
+    const picks = [0, 0.3, 0.6, 0.9, 0.99].map((roll) =>
+      rollPetVideoAmbient(roll, WEIGHTS, { turn: true, move: true }, textOnly, 'right'),
+    );
+    expect(picks.some((one) => one.kind === 'action')).toBe(false);
+  });
+
   it('等概率抽片段并避开刚播过的，候选全被排除时宁可重复', () => {
     expect(pickPetVideoClip(['a', 'b', 'c'], 0, 'a')).toBe('b');
     expect(pickPetVideoClip(['a', 'b', 'c'], 0.99, 'a')).toBe('c');

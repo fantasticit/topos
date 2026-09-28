@@ -4,7 +4,7 @@ import { petVideoProfileOf, type DesktopPetVideoProfile } from './video.js';
 declare global {
   interface ImportMeta {
     glob(
-      pattern: string,
+      pattern: string | readonly string[],
       options: { readonly eager: true; readonly import: 'default'; readonly query?: '?url' },
     ): Record<string, unknown>;
   }
@@ -20,16 +20,19 @@ const PET_ASSETS = import.meta.glob('../../assets/pets/**/*.webp', {
  * 视频片段宠物（协议 v3，`tools/pet-video/build.mjs` 产出）：assets/pets/video/<目录>/{pet.json, clips/*}。
  * 按 pet.json 里的 id 挂到同 id 的内置宠物上：有视频档案的宠物走视频引擎，没有的继续用 v2 图集。
  */
-const VIDEO_MANIFESTS = import.meta.glob('../../assets/pets/video/*/pet.json', {
-  eager: true,
-  import: 'default',
-}) as Readonly<Record<string, unknown>>;
+/* demo-* 是开发机上验证管线的本地素材（gitignore），排除在外，免得随构建产物分发。 */
+const VIDEO_MANIFESTS = import.meta.glob(
+  ['../../assets/pets/video/*/pet.json', '!../../assets/pets/video/demo-*/**'],
+  {
+    eager: true,
+    import: 'default',
+  },
+) as Readonly<Record<string, unknown>>;
 
-const VIDEO_FILES = import.meta.glob('../../assets/pets/video/*/clips/*.{webm,mov,png}', {
-  eager: true,
-  import: 'default',
-  query: '?url',
-}) as Readonly<Record<string, string>>;
+const VIDEO_FILES = import.meta.glob(
+  ['../../assets/pets/video/*/clips/*.{webm,mov,png}', '!../../assets/pets/video/demo-*/**'],
+  { eager: true, import: 'default', query: '?url' },
+) as Readonly<Record<string, string>>;
 
 function videoProfiles(): ReadonlyMap<string, DesktopPetVideoProfile> {
   const profiles = new Map<string, DesktopPetVideoProfile>();

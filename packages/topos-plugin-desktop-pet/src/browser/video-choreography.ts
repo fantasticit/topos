@@ -10,14 +10,14 @@ export type PetVideoAmbient =
   | { readonly kind: 'idle' | 'turn' | 'move' }
   | { readonly kind: 'action'; readonly category: PetVideoCategory };
 
-/** 朝右时镜像播放，含文字的 `noMirror` 分类跳过（参考 pickWeightedCategory）。 */
+/** 朝右时镜像播放，含文字的 `noMirror` 分类跳过（参考 pickWeightedCategory），不回退。 */
 function eligibleCategories(
   categories: readonly PetVideoCategory[],
   facing: PetFacing,
 ): readonly PetVideoCategory[] {
   const withActions = categories.filter((one) => one.actions.length > 0 && one.weight > 0);
-  const mirrored = withActions.filter((one) => !(one.noMirror === true && facing === 'right'));
-  return mirrored.length > 0 ? mirrored : withActions;
+  // 朝右时一个都不剩就不播分类动作：原样播会让人物瞬间转身，镜像播会把文字反过来。
+  return withActions.filter((one) => !(one.noMirror === true && facing === 'right'));
 }
 
 /**

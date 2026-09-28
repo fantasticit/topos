@@ -392,6 +392,13 @@
 }
 
 .videoLayer[data-pet-front='true'] {
+  z-index: 1;
+  opacity: 1;
+}
+
+/* 淡入期间垫在新前台下面的旧层：保持不透明，避免两层同时反向过渡时人物中途变半透明。 */
+.videoLayer[data-pet-front='leaving'] {
+  z-index: 0;
   opacity: 1;
 }
 

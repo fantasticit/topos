@@ -126,6 +126,13 @@ export function checkPet(id) {
     ...new Set(fs.readdirSync(clipDir).map((file) => file.replace(/\.(webm|mov|png)$/u, ''))),
   ].sort();
   const report = new Map();
+  // 运行时按 pet.json 的 id 挂载：目录名与 id 不一致，两个目录就可能撞同一个 id、后者静默覆盖前者。
+  if (pet.id !== id) {
+    report.set('pet.json', {
+      fails: [`id 是「${String(pet.id)}」，应与目录名「${id}」一致`],
+      warns: [],
+    });
+  }
   const idleWebm = path.join(clipDir, 'idle.webm');
   if (!fs.existsSync(idleWebm)) {
     report.set('idle', { fails: ['缺少 idle 片段：它的首帧是全库的标准站姿'], warns: [] });
@@ -170,9 +177,10 @@ function main(ids) {
   for (const id of targets) {
     const report = checkPet(id);
     let passed = 0;
+    let broken = 0;
     for (const [clip, { fails, warns }] of report) {
       if (fails.length > 0) {
-        failed += 1;
+        broken += 1;
         console.log(`✗ ${id}/${clip}`);
       } else if (warns.length > 0) {
         console.log(`△ ${id}/${clip}`);
@@ -183,8 +191,9 @@ function main(ids) {
       warns.forEach((one) => console.log(`  △ ${one}`));
     }
     console.log(
-      `${id}：${String(report.size)} 段，${String(passed)} 段无问题，${String(failed)} 段不合格`,
+      `${id}：${String(report.size)} 段，${String(passed)} 段无问题，${String(broken)} 段不合格`,
     );
+    failed += broken;
   }
   if (targets.length === 0) {
     console.log('还没有视频宠物（packages/topos-plugin-desktop-pet/assets/pets/video/）。');

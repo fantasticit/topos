@@ -169,6 +169,25 @@ describe('视频动作链', () => {
     expect(player.last?.clip).toBe('idle');
   });
 
+  it('靠边掉头的行走硬切：反向镜像的站姿不和上一段叠在一起淡入', () => {
+    // 从播完回调里接行走（自然衔接），但朝左已放不下，只能掉头向右。
+    const { player, director } = setup({ random: [0.1, 0, 0.55, 0.5], x: 20 });
+    director.start('idle');
+    player.finish();
+    expect(player.last).toMatchObject({ clip: 'walk', mirror: true, crossfade: false });
+  });
+
+  it('行走中被点击打断：把走到的位置落定', () => {
+    const { clock, player, stage, director } = setup({ random: [0.55, 0, 0.1] });
+    director.start('idle');
+    const video = { currentTime: 4, duration: 10 } as HTMLVideoElement;
+    player.last?.onReady?.(video);
+    clock.advance(16);
+    expect(stage.settled).toBe(0);
+    director.pointerDown({ x: 0, y: 0 });
+    expect(stage.settled).toBe(1);
+  });
+
   it('独立窗口原地行走，不移动窗口', () => {
     const { clock, player, stage, director } = setup({ random: [0.55, 0, 0.1], inPlace: true });
     director.start('idle');
@@ -199,6 +218,42 @@ describe('点击、触摸与拖拽', () => {
     director.pointerDown({ x: 0, y: 0 });
     director.pointerUp({ x: 0.9, y: 0.5 });
     expect(player.last).toMatchObject({ clip: 'walk', mirror: true });
+  });
+
+  it('没有拖拽片段时，甩出飞行途中旧片段播完也不会接管舞台', () => {
+    const { clock, player, stage, director } = setup({
+      random: [0.1],
+      profile: profileWith({ drag: [] }),
+      x: 200,
+    });
+    director.start('idle');
+    const stale = player.last;
+    director.pointerDown({ x: 0, y: 0 });
+    for (let step = 1; step <= 10; step += 1) {
+      clock.advance(10, 10);
+      director.pointerMove({ x: step * 25, y: -step * 10 });
+    }
+    director.pointerUp();
+    const played = player.requests.length;
+    stale?.onEnded?.();
+    expect(player.requests).toHaveLength(played);
+    clock.advance(15_000);
+    expect(stage.point.y).toBe(0);
+    expect(player.last?.clip).toBe('idle');
+    // 落定后迟到的旧回调同样作废，不会让动作链多走一步。
+    const settled = player.requests.length;
+    stale?.onEnded?.();
+    expect(player.requests).toHaveLength(settled);
+  });
+
+  it('行走片段就绪前被按住：迟到的就绪回调不再启动平移，舞台只听手势', () => {
+    const { clock, player, stage, director } = setup({ random: [0.55, 0, 0.1] });
+    director.start('idle');
+    const walk = player.last;
+    director.pointerDown({ x: 0, y: 0 });
+    walk?.onReady?.({ currentTime: 5, duration: 10 } as HTMLVideoElement);
+    clock.advance(100);
+    expect(stage.moves).toEqual([]);
   });
 
   it('拖拽播拎起片段，落定后回动作链', () => {
