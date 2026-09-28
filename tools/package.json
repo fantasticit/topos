@@ -7,12 +7,13 @@
   "scripts": {
     "skills:check": "node project-skills.mjs --check",
     "skills:sync": "node project-skills.mjs --write",
-    "test": "vitest run guard-git-branch.test.ts guard-push-review.test.ts verify-hook.test.ts lint-scope.test.ts check-no-placeholder.test.ts affected-tests.test.ts push-basic-checks.test.ts project-skills.test.ts",
+    "test": "vitest run guard-git-branch.test.ts guard-push-review.test.ts verify-hook.test.ts lint-scope.test.ts check-no-placeholder.test.ts affected-tests.test.ts push-basic-checks.test.ts project-skills.test.ts pet-video/metrics.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
+    "ffmpeg-static": "5.2.0",
     "sharp": "0.34.4",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2",
