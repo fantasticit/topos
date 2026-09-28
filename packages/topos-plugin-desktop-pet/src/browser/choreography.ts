@@ -139,15 +139,37 @@ export const PET_CLICK_REACTIONS: readonly WeightedClip[] = [
   { clip: 'review', weight: 1 },
 ];
 
-export type PetClickZone = 'left' | 'center' | 'right';
+/**
+ * 人物部位：按点在桌宠盒里的位置划分。头部在上 1/3，腿脚在下 30%，其余是身体；
+ * 身体与腿脚高度上再分左右两侧（点击那里是原地往那边跑）。
+ */
+export type PetTouchRegion = 'head' | 'body' | 'feet' | 'left' | 'right';
 
-/** 点击位置（相对桌宠盒宽的比例）→ 区域：左右三分之一原地往那边跑，中间给回应动作。 */
-export function petClickZone(ratioX: number): PetClickZone {
+export function petTouchRegion(ratioX: number, ratioY: number): PetTouchRegion {
+  if (ratioY < 1 / 3) {
+    return 'head';
+  }
   if (ratioX < 1 / 3) {
     return 'left';
   }
-  return ratioX > 2 / 3 ? 'right' : 'center';
+  if (ratioX > 2 / 3) {
+    return 'right';
+  }
+  return ratioY > 0.7 ? 'feet' : 'body';
 }
+
+/** 抚摸某个部位的回应：摸头害羞、摸身体挥手、碰腿脚怕痒跳起来。两侧按身体算。 */
+export function petStrokeClip(region: PetTouchRegion): PetClipId {
+  if (region === 'head') {
+    return 'waiting';
+  }
+  return region === 'feet' ? 'jump' : 'wave';
+}
+
+/** 抚摸需要在同一部位累计划动的距离（px），鼠标路过不算。 */
+export const PET_STROKE_DISTANCE = 80;
+/** 两次划动间隔超过它就重新累计。 */
+export const PET_STROKE_GAP_MS = 400;
 
 /** 拖拽时停住的顶点帧：jump 片段的中点。 */
 export function petJumpApexFrame(frameCount: number): number {

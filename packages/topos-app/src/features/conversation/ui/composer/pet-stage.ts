@@ -89,6 +89,8 @@ export interface PetWindowPort {
  * 原生调用在路上，永远发送最新的目标（参考 dsh-pet 每帧 `setContentBounds`）。
  */
 export class WindowPetStage implements PetStage {
+  /** 独立窗口不做弹簧与甩抛：拖拽 1:1 跟手，松手原地放下（见 `PetStage.physics`）。 */
+  readonly physics = false;
   private current: PetPoint = { x: 0, y: 0 };
   /** 原生侧已经确认到位的窗口位置：指针事件的视口坐标以它为原点。 */
   private confirmed: PetPoint = { x: 0, y: 0 };

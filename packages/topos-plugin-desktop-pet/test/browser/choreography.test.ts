@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  petClickZone,
+  petStrokeClip,
+  petTouchRegion,
   PET_CLICK_REACTIONS,
   PET_AMBIENT_ACTIONS,
   PET_CLIPS,
@@ -76,10 +77,18 @@ describe('动作链抽取', () => {
     expect(pickWeightedClip([{ clip: 'wave', weight: 1 }], 0.3, 'wave')).toBe('wave');
   });
 
-  it('点击左右三分之一是跑步区，中间是回应区', () => {
-    expect(petClickZone(0.1)).toBe('left');
-    expect(petClickZone(0.5)).toBe('center');
-    expect(petClickZone(0.9)).toBe('right');
+  it('按人物部位划分：头、身体、腿脚与左右两侧', () => {
+    expect(petTouchRegion(0.5, 0.1)).toBe('head');
+    expect(petTouchRegion(0.1, 0.1)).toBe('head');
+    expect(petTouchRegion(0.5, 0.5)).toBe('body');
+    expect(petTouchRegion(0.5, 0.9)).toBe('feet');
+    expect(petTouchRegion(0.1, 0.5)).toBe('left');
+    expect(petTouchRegion(0.9, 0.9)).toBe('right');
+  });
+
+  it('抚摸不同部位触发不同动作', () => {
+    expect(new Set((['head', 'body', 'feet'] as const).map(petStrokeClip)).size).toBe(3);
+    expect(petStrokeClip('left')).toBe(petStrokeClip('body'));
   });
 
   it('回应池不止两种动作，并避开刚播过的那段', () => {

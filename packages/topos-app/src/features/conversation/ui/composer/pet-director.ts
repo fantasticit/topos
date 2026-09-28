@@ -1,7 +1,11 @@
 import {
   estimatePetReleaseVelocity,
   PET_CLICK_REACTIONS,
-  petClickZone,
+  PET_STROKE_DISTANCE,
+  PET_STROKE_GAP_MS,
+  petStrokeClip,
+  petTouchRegion,
+  type PetTouchRegion,
   PET_AMBIENT_ACTIONS,
   PET_CLIPS,
   PET_DRAG_THRESHOLD,
@@ -57,6 +61,11 @@ export interface PetStage {
    */
   livePointer?(): PetPoint | null;
   trackPointer?(active: boolean): void;
+  /**
+   * 拖拽是否带弹簧跟手与松手甩抛。独立窗口关掉：整个窗口被甩出去在桌面上撞墙、下落、反弹，
+   * 实机验收看到的就是「窗口跳来跳去」；那里拖拽 1:1 跟手，松手原地放下。缺省为开。
+   */
+  readonly physics?: boolean;
 }
 
 /** 8×11 图集：跑步等片段直接取其中的真实关键帧。 */
@@ -102,6 +111,8 @@ interface Press {
 }
 
 const MAX_FOLLOW_DT = 1 / 30;
+/** 轻放落地的挤压深度：比点击（0.55）轻得多，只是「放下了」的触感。 */
+const PET_GENTLE_LANDING = 0.88;
 
 export function petClipSource(
   motion: DesktopPetMotionProfile,
@@ -146,6 +157,12 @@ export class PetDirector {
   private lastAction: PetClipId | undefined;
   private lastReaction: PetClipId | null = null;
   private press: Press | null = null;
+  private strokeTrail: {
+    readonly region: PetTouchRegion;
+    point: PetPoint;
+    distance: number;
+    at: number;
+  } | null = null;
   private loop: number | null = null;
   private generation = 0;
   private busy = false;
@@ -213,8 +230,8 @@ export class PetDirector {
     }
   }
 
-  /** `ratioX` 是松开时指针在桌宠盒内的横向比例：左右三分之一原地往那边跑。 */
-  pointerUp(ratioX = 0.5): void {
+  /** `ratio` 是松开时指针在桌宠盒内的相对位置，决定点中了人物的哪个部位。 */
+  pointerUp(ratio: PetPoint = { x: 0.5, y: 0.5 }): void {
     const press = this.press;
     this.press = null;
     this.options.stage.trackPointer?.(false);
@@ -223,14 +240,19 @@ export class PetDirector {
       return;
     }
     if (!press.dragging) {
-      this.react(ratioX);
+      this.react(petTouchRegion(ratio.x, ratio.y));
       return;
     }
     this.cancelLoop();
-    const velocity = this.options.reducedMotion
-      ? null
-      : estimatePetReleaseVelocity(press.trail, this.options.clock.now());
+    const velocity =
+      this.options.reducedMotion || !this.physical()
+        ? null
+        : estimatePetReleaseVelocity(press.trail, this.options.clock.now());
     if (velocity === null) {
+      // 轻放：原地落下，给一下轻微的落地挤压。
+      if (!this.options.reducedMotion) {
+        this.options.onSquash(PET_GENTLE_LANDING);
+      }
       this.land();
       return;
     }
@@ -277,9 +299,42 @@ export class PetDirector {
     const now = this.options.clock.now();
     press.trail = trimPetTrail([...press.trail, { t: now, x: point.x, y: point.y }], now);
     press.target = { x: press.box.x + press.delta.x, y: press.box.y + press.delta.y };
-    if (this.options.reducedMotion) {
+    if (this.options.reducedMotion || (press.dragging && !this.physical())) {
       this.options.stage.moveTo(press.target.x, press.target.y);
     }
+  }
+
+  /**
+   * 抚摸：指针没有按下、在人物身上划动。同一部位累计划动够一段距离才回应，鼠标路过不算；
+   * 正在播互动片段或被拖拽时不打断。`point` 是视口坐标，`ratio` 是在桌宠盒内的相对位置。
+   */
+  stroke(point: PetPoint, ratio: PetPoint): void {
+    if (
+      this.press !== null ||
+      this.mode === 'reaction' ||
+      this.mode === 'drag' ||
+      this.mode === 'throw'
+    ) {
+      this.strokeTrail = null;
+      return;
+    }
+    const region = petTouchRegion(ratio.x, ratio.y);
+    const now = this.options.clock.now();
+    const trail = this.strokeTrail;
+    if (trail === null || trail.region !== region || now - trail.at > PET_STROKE_GAP_MS) {
+      this.strokeTrail = { region, point, distance: 0, at: now };
+      return;
+    }
+    trail.distance += Math.hypot(point.x - trail.point.x, point.y - trail.point.y);
+    trail.point = point;
+    trail.at = now;
+    if (trail.distance < PET_STROKE_DISTANCE) {
+      return;
+    }
+    this.strokeTrail = null;
+    this.cancelLoop();
+    this.mode = 'reaction';
+    this.play(petStrokeClip(region), { onEnded: () => this.resume() });
   }
 
   /** 键盘或辅助技术触发的点击。 */
@@ -293,18 +348,24 @@ export class PetDirector {
     this.cancelLoop();
   }
 
-  private react(ratioX = 0.5): void {
+  /**
+   * 点中人物某个部位：两侧原地往那边跑；头和腿脚各有固定回应；身体从回应池里随机抽，
+   * 避开刚播过的那段。
+   */
+  private react(region: PetTouchRegion = 'body'): void {
     this.mode = 'reaction';
-    const zone = petClickZone(ratioX);
-    if (zone !== 'center' && !this.options.reducedMotion) {
-      this.run(zone === 'right' ? 'run-right' : 'run-left');
+    if ((region === 'left' || region === 'right') && !this.options.reducedMotion) {
+      this.run(region === 'right' ? 'run-right' : 'run-left');
       return;
     }
-    const reaction = pickWeightedClip(
-      PET_CLICK_REACTIONS,
-      this.options.random(),
-      this.lastReaction ?? undefined,
-    );
+    const reaction =
+      region === 'body' || region === 'left' || region === 'right'
+        ? pickWeightedClip(
+            PET_CLICK_REACTIONS,
+            this.options.random(),
+            this.lastReaction ?? undefined,
+          )
+        : petStrokeClip(region);
     this.lastReaction = reaction;
     if (!this.options.reducedMotion) {
       this.options.onSquash(PET_SQUASH_DEPTH);
@@ -340,6 +401,9 @@ export class PetDirector {
       last = now;
       // 窗口在光标下移动时浏览器不一定再派发 pointermove，逐帧读一次原生指针。
       this.advance(press, null);
+      if (!this.physical()) {
+        return true;
+      }
       const current = this.options.stage.position();
       velocity.x = petSpringStep(velocity.x, current.x, press.target.x, dt);
       velocity.y = petSpringStep(velocity.y, current.y, press.target.y, dt);
@@ -445,6 +509,10 @@ export class PetDirector {
       }
       return false;
     });
+  }
+
+  private physical(): boolean {
+    return this.options.stage.physics !== false;
   }
 
   private source(clip: PetClipId): PetClipSource {

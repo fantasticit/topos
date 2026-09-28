@@ -168,18 +168,73 @@ describe('点击与拖拽', () => {
     const { clock, player, stage, onSquash, director } = setup({ random: [0.1] });
     director.start('running');
     director.pointerDown({ x: 0, y: 0 });
-    director.pointerUp(0.1);
+    director.pointerUp({ x: 0.1, y: 0.5 });
     expect(player.last).toMatchObject({ clip: 'run-left', loop: true });
     expect(onSquash).not.toHaveBeenCalled();
     clock.advance(3000);
     expect(player.last).toMatchObject({ clip: 'working', loop: true });
     director.pointerDown({ x: 0, y: 0 });
-    director.pointerUp(0.9);
+    director.pointerUp({ x: 0.9, y: 0.5 });
     expect(player.last?.clip).toBe('run-right');
     director.pointerDown({ x: 0, y: 0 });
-    director.pointerUp(0.5);
+    director.pointerUp({ x: 0.5, y: 0.5 });
     expect(['wave', 'jump', 'review']).toContain(player.last?.clip);
     expect(stage.moves).toEqual([]);
+  });
+
+  it('点头与点腿脚各有固定回应', () => {
+    const { player, director } = setup({ random: [0.1] });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerUp({ x: 0.5, y: 0.1 });
+    expect(player.last?.clip).toBe('waiting');
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerUp({ x: 0.5, y: 0.9 });
+    expect(player.last?.clip).toBe('jump');
+  });
+
+  it('抚摸不同部位触发不同动作；路过不算，互动片段播放中不打断', () => {
+    const { clock, player, director } = setup({ random: [0.1] });
+    director.start('idle');
+    const strokeAt = (ratio: { x: number; y: number }) => {
+      for (let step = 0; step <= 6; step += 1) {
+        clock.advance(16);
+        director.stroke({ x: step * 20, y: 0 }, ratio);
+      }
+    };
+    // 只划了 40px：路过，不回应
+    director.stroke({ x: 0, y: 0 }, { x: 0.5, y: 0.1 });
+    director.stroke({ x: 40, y: 0 }, { x: 0.5, y: 0.1 });
+    expect(player.last?.clip).toBe('idle');
+
+    strokeAt({ x: 0.5, y: 0.1 });
+    expect(player.last?.clip).toBe('waiting');
+    // 回应播放中再摸身体不打断
+    strokeAt({ x: 0.5, y: 0.5 });
+    expect(player.last?.clip).toBe('waiting');
+    player.finish();
+    strokeAt({ x: 0.5, y: 0.5 });
+    expect(player.last?.clip).toBe('wave');
+    player.finish();
+    strokeAt({ x: 0.5, y: 0.9 });
+    expect(player.last?.clip).toBe('jump');
+  });
+
+  it('舞台关闭物理时拖拽 1:1 跟手，松手原地放下不甩出', () => {
+    const { clock, stage, onSquash, director } = setup({ random: [0.1] });
+    Object.defineProperty(stage, 'physics', { value: false });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    for (let step = 1; step <= 10; step += 1) {
+      clock.advance(10, 10);
+      director.pointerMove({ x: step * 25, y: -step * 10 });
+    }
+    expect(stage.point).toEqual({ x: 750, y: -100 });
+    director.pointerUp();
+    const released = stage.moves.length;
+    clock.advance(3000);
+    expect(stage.moves).toHaveLength(released);
+    expect(onSquash).toHaveBeenCalledWith(0.88);
   });
 
   it('按住期间片段播完不推进动作链，松开后才回应', () => {

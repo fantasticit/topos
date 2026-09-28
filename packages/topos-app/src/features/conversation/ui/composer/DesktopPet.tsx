@@ -103,6 +103,14 @@ function LivePet(props: DesktopPetProps & { readonly pet: DesktopPetChoice }) {
   const taskState = taskStateOf(props.phase);
   const label = PHASE_LABEL[props.phase ?? 'none'];
   const point = (event: PointerEvent<HTMLElement>) => ({ x: event.clientX, y: event.clientY });
+  /** 指针在桌宠盒内的相对位置（0–1），用来判断碰到了人物的哪个部位。 */
+  const ratio = (event: PointerEvent<HTMLElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return {
+      x: rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5,
+      y: rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5,
+    };
+  };
 
   return (
     <Button
@@ -134,17 +142,20 @@ function LivePet(props: DesktopPetProps & { readonly pet: DesktopPetChoice }) {
         event.currentTarget.dataset.petDragging = 'true';
         director.current?.pointerDown(point(event));
       }}
-      onPointerMove={(event) => director.current?.pointerMove(point(event))}
+      onPointerMove={(event) => {
+        if (event.buttons === 0) {
+          director.current?.stroke(point(event), ratio(event));
+          return;
+        }
+        director.current?.pointerMove(point(event));
+      }}
       onPointerUp={(event) => {
         if (event.button !== 0) {
           return;
         }
         delete event.currentTarget.dataset.petDragging;
         event.currentTarget.releasePointerCapture?.(event.pointerId);
-        const rect = event.currentTarget.getBoundingClientRect();
-        director.current?.pointerUp(
-          rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5,
-        );
+        director.current?.pointerUp(ratio(event));
       }}
       onPointerCancel={(event) => {
         delete event.currentTarget.dataset.petDragging;
