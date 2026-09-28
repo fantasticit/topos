@@ -52,8 +52,6 @@ describe('片段播放器', () => {
       clip: 'idle',
       source: fakeSource('idle', 12),
       loop: false,
-      rate: 1,
-      crossfade: false,
       onEnded,
     });
     clock.advance(FRAME * 12 + 100);
@@ -73,16 +71,12 @@ describe('片段播放器', () => {
       clip: 'idle',
       source: fakeSource('idle', 12),
       loop: false,
-      rate: 1,
-      crossfade: false,
       onEnded: oldEnded,
     });
     player.play({
       clip: 'wave',
       source: fakeSource('wave'),
       loop: false,
-      rate: 1,
-      crossfade: false,
     });
     clock.advance(FRAME * 3);
     expect(surface.last.map((layer) => layer.url)).toEqual(['idle']);
@@ -96,56 +90,42 @@ describe('片段播放器', () => {
     expect(oldEnded).not.toHaveBeenCalled();
   });
 
-  it('同族切换交叉淡入 140ms，跨族硬切', () => {
+  it('片段之间硬切：任何时刻只画一个角色', () => {
     const { clock, surface, player } = setup();
-    surface.ready.add('wave').add('run');
-    player.play({
-      clip: 'idle',
-      source: fakeSource('idle'),
-      loop: true,
-      rate: 1,
-      crossfade: false,
-    });
+    surface.ready.add('wave');
+    player.play({ clip: 'idle', source: fakeSource('idle'), loop: true });
     clock.advance(100);
-    player.play({
-      clip: 'wave',
-      source: fakeSource('wave'),
-      loop: false,
-      rate: 1,
-      crossfade: true,
-    });
-    expect(surface.last.map((layer) => [layer.url, layer.alpha])).toEqual([
-      ['idle', 1],
-      ['wave', 0],
-    ]);
-    clock.advance(64);
-    const [fadingOut, fadingIn] = surface.last;
-    expect(fadingOut?.alpha).toBeGreaterThan(0);
-    expect(fadingIn?.alpha).toBeGreaterThan(0);
-    clock.advance(100);
+    player.play({ clip: 'wave', source: fakeSource('wave'), loop: false });
+    clock.advance(200);
+    expect(surface.draws.every((layers) => layers.length === 1)).toBe(true);
     expect(surface.last.map((layer) => layer.url)).toEqual(['wave']);
-    player.play({
-      clip: 'run-left',
-      source: fakeSource('run'),
-      loop: true,
-      rate: 2,
-      crossfade: false,
-    });
-    expect(surface.last.map((layer) => layer.url)).toEqual(['run']);
   });
 
-  it('倍速按比例缩短帧时长', () => {
+  it('按帧序列与偏移取帧：正放再倒放回到首帧结束', () => {
     const { clock, surface, player } = setup();
-    surface.ready.add('run');
+    surface.ready.add('atlas');
+    const onEnded = vi.fn();
     player.play({
-      clip: 'run-right',
-      source: fakeSource('run', 24),
-      loop: true,
-      rate: 2,
-      crossfade: false,
+      clip: 'wave',
+      source: {
+        url: 'atlas',
+        columns: 8,
+        rows: 11,
+        offset: 24,
+        sequence: [0, 1, 2, 1, 0],
+        frameCount: 3,
+        fps: 10,
+      },
+      loop: false,
+      onEnded,
     });
-    clock.advance(FRAME * 4);
-    expect(surface.last[0]?.frame).toBeGreaterThanOrEqual(7);
+    const seen: number[] = [];
+    for (let step = 0; step < 6; step += 1) {
+      seen.push(surface.last[0]?.frame ?? -1);
+      clock.advance(100, 100);
+    }
+    expect(seen).toEqual([24, 25, 26, 25, 24, 24]);
+    expect(onEnded).toHaveBeenCalledOnce();
   });
 
   it('加载失败时延迟交还给编排器', async () => {
@@ -155,8 +135,6 @@ describe('片段播放器', () => {
       clip: 'jump',
       source: fakeSource('jump'),
       loop: false,
-      rate: 1,
-      crossfade: false,
       onEnded,
     });
     surface.waiting.get('jump')?.reject(new Error('404'));
@@ -175,8 +153,6 @@ describe('片段播放器', () => {
       clip: 'idle',
       source: fakeSource('idle'),
       loop: false,
-      rate: 1,
-      crossfade: true,
       onEnded,
     });
     clock.advance(2000);

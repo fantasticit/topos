@@ -10,7 +10,7 @@ import {
   PET_CLIPS,
   PET_DRAG_THRESHOLD,
   PET_SQUASH_DEPTH,
-  petClipCrossfades,
+  petKeyframeSequence,
   petJumpApexFrame,
   petLandingSquash,
   petPhaseFinaleClip,
@@ -118,20 +118,23 @@ export function petClipSource(
   motion: DesktopPetMotionProfile,
   clip: PetClipId,
   atlas?: PetAtlas,
+  loop = false,
 ): PetClipSource {
   const spec = PET_CLIPS[clip];
   const action = motion.actions[spec.row] ?? motion.actions[0];
   if (action === undefined) {
     throw new Error('桌宠动作清单为空');
   }
-  if (spec.keyframeFps !== undefined && atlas !== undefined) {
+  if (atlas !== undefined) {
+    const frameCount = Math.min(action.keyFrameCount, atlas.columns);
     return {
       url: atlas.url,
       columns: atlas.columns,
       rows: atlas.rows,
       offset: spec.row * atlas.columns,
-      frameCount: Math.min(action.keyFrameCount, atlas.columns),
-      fps: spec.keyframeFps,
+      sequence: petKeyframeSequence(frameCount, spec.pingPong, loop),
+      frameCount,
+      fps: spec.fps,
     };
   }
   const columns = action.textureColumns ?? action.textureFrameCount;
@@ -494,8 +497,9 @@ export class PetDirector {
   private run(forced?: 'run-left' | 'run-right'): void {
     const plan = planPetRun(this.options.random());
     const clip = forced ?? (plan.facing === 'right' ? 'run-right' : 'run-left');
-    const source = this.source(clip);
-    const duration = (plan.cycles * source.frameCount * 1000) / source.fps;
+    const source = this.source(clip, true);
+    const frames = source.sequence?.length ?? source.frameCount;
+    const duration = (plan.cycles * frames * 1000) / source.fps;
     this.play(clip, { loop: true });
     const startedAt = this.options.clock.now();
     this.runLoop((now) => {
@@ -515,8 +519,8 @@ export class PetDirector {
     return this.options.stage.physics !== false;
   }
 
-  private source(clip: PetClipId): PetClipSource {
-    return petClipSource(this.options.motion, clip, this.options.atlas);
+  private source(clip: PetClipId, loop = false): PetClipSource {
+    return petClipSource(this.options.motion, clip, this.options.atlas, loop);
   }
 
   private play(
@@ -527,10 +531,8 @@ export class PetDirector {
     const onEnded = request.onEnded;
     this.options.player.play({
       clip,
-      source: this.source(clip),
+      source: this.source(clip, request.loop ?? false),
       loop: request.loop ?? false,
-      rate: PET_CLIPS[clip].playbackRate,
-      crossfade: petClipCrossfades(this.options.player.clip, clip),
       holdAt: request.holdAt,
       onEnded:
         onEnded === undefined

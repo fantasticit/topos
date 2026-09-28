@@ -134,7 +134,7 @@ describe('独立桌宠窗口', () => {
 });
 
 describe('独立桌宠窗口的动作条带与主题光效', () => {
-  it('从快照启用的内置宠物加载动作条带与主题光效', () => {
+  it('从快照启用的内置宠物加载高清图集与主题光效', () => {
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     const view = render(
       <StandaloneDesktopPet
@@ -191,8 +191,9 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
     );
     const layer = view.container.querySelector('[data-pet-source]') as HTMLElement;
 
-    expect(layer.dataset.petSource).toBe('/assets/pets/actions/azure-muse/row-0.webp');
-    expect(layer.style.backgroundImage).toContain('/assets/pets/actions/azure-muse/row-0.webp');
+    // 动作一律取高清图集里的真实关键帧，不再用插值出来的动作条带。
+    expect(layer.dataset.petSource).toBe('/assets/pets/hd/azure-muse.webp');
+    expect(layer.style.backgroundImage).toContain('/assets/pets/hd/azure-muse.webp');
     const halo = view.container.querySelector('[data-pet-aura-layer="halo"]') as HTMLElement;
     expect(halo.style.backgroundImage).toContain('/assets/pets/aura/azure-muse-halo.webp');
   });

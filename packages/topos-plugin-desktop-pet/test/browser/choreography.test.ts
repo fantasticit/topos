@@ -6,7 +6,7 @@ import {
   PET_CLICK_REACTIONS,
   PET_AMBIENT_ACTIONS,
   PET_CLIPS,
-  petClipCrossfades,
+  petKeyframeSequence,
   petJumpApexFrame,
   petPhaseFinaleClip,
   petStatusClip,
@@ -20,19 +20,18 @@ describe('片段表', () => {
     DESKTOP_PET_ACTION_IDS.forEach((id, row) => expect(PET_CLIPS[id].row).toBe(row));
   });
 
-  it('只在同姿态族之间交叉淡入', () => {
-    expect(petClipCrossfades('idle', 'wave')).toBe(true);
-    expect(petClipCrossfades('working', 'review')).toBe(true);
-    expect(petClipCrossfades('idle', 'run-left')).toBe(false);
-    expect(petClipCrossfades('jump', 'idle')).toBe(false);
-    expect(petClipCrossfades('idle', 'idle')).toBe(false);
-    expect(petClipCrossfades(null, 'idle')).toBe(false);
+  it('跑步与跳跃只正放，其余正放再倒放回到起始站姿', () => {
+    expect(PET_CLIPS['run-left'].pingPong).toBe(false);
+    expect(PET_CLIPS.jump.pingPong).toBe(false);
+    expect(PET_CLIPS.wave.pingPong).toBe(true);
+    expect(PET_CLIPS['run-right'].fps).toBeGreaterThan(PET_CLIPS.idle.fps);
   });
 
-  it('跑步片段用图集真实关键帧，其余用平滑条带', () => {
-    expect(PET_CLIPS['run-left'].keyframeFps).toBe(10);
-    expect(PET_CLIPS['run-right'].keyframeFps).toBe(10);
-    expect(PET_CLIPS.idle.keyframeFps).toBeUndefined();
+  it('一次片段回到首帧结束，循环片段不重复首尾帧', () => {
+    expect(petKeyframeSequence(4, true, false)).toEqual([0, 1, 2, 3, 2, 1, 0]);
+    expect(petKeyframeSequence(4, true, true)).toEqual([0, 1, 2, 3, 2, 1]);
+    expect(petKeyframeSequence(8, false, true)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(petKeyframeSequence(1, true, false)).toEqual([0]);
   });
 });
 
@@ -100,7 +99,7 @@ describe('动作链抽取', () => {
   });
 
   it('跳跃顶点取片段中点', () => {
-    expect(petJumpApexFrame(45)).toBe(21);
+    expect(petJumpApexFrame(5)).toBe(2);
     expect(petJumpApexFrame(1)).toBe(0);
   });
 });

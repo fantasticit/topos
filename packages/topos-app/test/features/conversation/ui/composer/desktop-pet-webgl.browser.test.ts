@@ -95,8 +95,10 @@ describe.each(ENGINES)('桌宠编排（真实浏览器 · %s）', (name, engine)
     ).toBe('rgba(0, 0, 0, 0)');
     const before = await draws(page);
     await page.waitForTimeout(1_000);
-    // 待机 24 FPS：一秒内约 24 次换帧，而不是冻结在首帧。
-    expect((await draws(page)) - before).toBeGreaterThanOrEqual(15);
+    // 待机按真实关键帧 5 FPS 换帧，而不是冻结在首帧；一帧只画一个角色，不做淡入叠画。
+    const drawn = (await draws(page)) - before;
+    expect(drawn).toBeGreaterThanOrEqual(4);
+    expect(drawn).toBeLessThanOrEqual(7);
     await expect.poll(() => clipOf(page), { timeout: 5_000 }).toBe('wave');
     await page.close();
   });

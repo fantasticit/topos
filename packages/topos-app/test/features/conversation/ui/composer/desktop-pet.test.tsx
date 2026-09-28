@@ -77,7 +77,6 @@ const visibleLayer = (pet: HTMLElement) =>
   Array.from(pet.querySelectorAll<HTMLElement>('[data-pet-source]')).find(
     (layer) => layer.style.opacity === '1',
   );
-const stripOf = (clip: number) => INSTALLED_PET.motion.actions[clip]?.strip;
 
 describe('输入框上的桌宠', () => {
   it('没有任务时片段始终在播，播完按动作链接下一段', () => {
@@ -85,9 +84,10 @@ describe('输入框上的桌宠', () => {
     const pet = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />).getByRole('button');
     expect(pet.dataset.petClip).toBe('idle');
     act(() => vi.advanceTimersByTime(500));
-    expect(Number(visibleLayer(pet)?.dataset.petFrame)).toBeGreaterThan(5);
-    expect(visibleLayer(pet)?.dataset.petSource).toBe(stripOf(0));
-    // 待机 54 帧 ≈ 2.25 秒，播完才切到小动作。
+    // 图集第 0 行的真实关键帧，5 FPS 正放再倒放：半秒走到第 2 帧。
+    expect(Number(visibleLayer(pet)?.dataset.petFrame)).toBe(2);
+    expect(visibleLayer(pet)?.dataset.petSource).toBe(INSTALLED_PET.spritesheet);
+    // 待机 6 张关键帧正放再倒放共 11 帧 ≈ 2.2 秒，播完才切到小动作。
     act(() => vi.advanceTimersByTime(1_500));
     expect(pet.dataset.petClip).toBe('idle');
     act(() => vi.advanceTimersByTime(1_000));

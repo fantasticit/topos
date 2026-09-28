@@ -1,4 +1,4 @@
-import { PET_CROSSFADE_MS, type PetClipId } from '@topos/plugin-desktop-pet/browser';
+import type { PetClipId } from '@topos/plugin-desktop-pet/browser';
 
 import { PetClipTimeline } from '@/features/conversation/ui/composer/pet-clip-timeline.js';
 
@@ -9,6 +9,8 @@ export interface PetClipSource {
   readonly rows: number;
   /** 片段首帧在网格里的线性序号（图集里的某一行从 `行号 × 列数` 开始）。 */
   readonly offset?: number | undefined;
+  /** 播放顺序（相对 `offset` 的帧序号）；缺省按 0…frameCount−1 顺序播。 */
+  readonly sequence?: readonly number[] | undefined;
   readonly frameCount: number;
   readonly fps: number;
 }
@@ -17,8 +19,6 @@ export interface PetClipRequest {
   readonly clip: PetClipId;
   readonly source: PetClipSource;
   readonly loop: boolean;
-  readonly rate: number;
-  readonly crossfade: boolean;
   readonly holdAt?: number | undefined;
   readonly onEnded?: (() => void) | undefined;
 }
@@ -59,28 +59,22 @@ interface ActiveClip {
   endedFired: boolean;
 }
 
-interface FadingLayer {
-  readonly layer: PetSurfaceLayer;
-  readonly startedAt: number;
-}
-
 /** 素材加载失败时延迟多久再交还给编排器，避免失败的片段被立刻反复请求。 */
 const LOAD_FAILURE_BACKOFF_MS = 1_000;
 
 function layerOf(request: PetClipRequest, frame: number, alpha: number): PetSurfaceLayer {
-  const { url, columns, rows, offset = 0 } = request.source;
-  return { url, columns, rows, frame: frame + offset, alpha };
+  const { url, columns, rows, offset = 0, sequence } = request.source;
+  return { url, columns, rows, frame: offset + (sequence?.[frame] ?? frame), alpha };
 }
 
 /**
  * 双缓冲片段播放器（参考 dsh-pet `switchTo`）：
  * - 新片段纹理就绪前，旧片段继续播；就绪后一次性换前台，旧片段的结束回调随之作废；
- * - 同姿态族时旧前台冻结在最后一帧并在 140ms 内淡出，否则直接硬切；
+ * - 片段之间一律硬切，不做交叉淡入；
  * - 片段播完只通知一次。
  */
 export class PetClipPlayer {
   private active: ActiveClip | null = null;
-  private fading: FadingLayer | null = null;
   private pending: PetClipRequest | null = null;
   private frameHandle: number | null = null;
   private disposed = false;
@@ -152,22 +146,15 @@ export class PetClipPlayer {
 
   private activate(request: PetClipRequest): void {
     const now = this.clock.now();
-    const previous = this.active;
     this.pending = null;
-    this.fading =
-      previous !== null && request.crossfade && !this.reducedMotion
-        ? {
-            layer: layerOf(previous.request, previous.timeline.sample(now).frame, 1),
-            startedAt: now,
-          }
-        : null;
-    const { frameCount, fps } = request.source;
+    const { fps, sequence } = request.source;
+    const frameCount = sequence?.length ?? request.source.frameCount;
     this.active = {
       request,
       timeline: new PetClipTimeline(
         {
           frameCount,
-          frameDuration: this.reducedMotion ? 0 : 1_000 / (fps * Math.max(request.rate, 0.01)),
+          frameDuration: this.reducedMotion ? 0 : 1_000 / Math.max(fps, 0.01),
           loop: request.loop,
           holdAt: request.holdAt,
         },
@@ -193,19 +180,8 @@ export class PetClipPlayer {
       return;
     }
     const sample = active.timeline.sample(now);
-    const layers: PetSurfaceLayer[] = [];
-    let fadeIn = 1;
-    if (this.fading !== null) {
-      const progress = (now - this.fading.startedAt) / PET_CROSSFADE_MS;
-      if (progress >= 1) {
-        this.fading = null;
-      } else {
-        fadeIn = Math.max(0, progress);
-        layers.push({ ...this.fading.layer, alpha: 1 - fadeIn });
-      }
-    }
-    layers.push(layerOf(active.request, sample.frame, fadeIn));
-    this.surface.draw(layers);
+    // 任何时刻只画一个角色：不做交叉淡入，两个姿势叠在一起就是重影。
+    this.surface.draw([layerOf(active.request, sample.frame, 1)]);
     if (this.reducedMotion) {
       return;
     }
@@ -213,8 +189,7 @@ export class PetClipPlayer {
       active.endedFired = true;
       active.request.onEnded?.();
     }
-    const settled = sample.ended && this.fading === null;
-    if (!settled || this.active !== active) {
+    if (!sample.ended || this.active !== active) {
       this.schedule();
     }
   }

@@ -10,44 +10,44 @@ import type { DESKTOP_PET_ACTION_IDS } from './motion.js';
 export type PetClipId = (typeof DESKTOP_PET_ACTION_IDS)[number];
 
 /**
- * 姿态族：正面站立、侧身、腾空。
+ * 片段规格：一律用 8×11 图集里的真实关键帧。
  *
- * 参考素材每段首尾都是同一个标准正面站立，所以任意两段交叉淡入都不会出现双影；我们的素材
- * 不满足这条（首尾与待机首帧差 8–30，见 change `topos-desktop-pet-choreography`），
- * 只有同族之间淡入才读作动作过渡，跨族淡入会合成出两个不同朝向的角色。
+ * 平滑条带是把 4–8 张关键帧插值成 36–72 帧：肢体在插值帧里互相融合成重影（实机验收看到的「粘连」），
+ * 各动作被拉成 1.5–3 秒且按同一个 24 FPS 播放，快慢不一。片段之间也不做交叉淡入——两个不同姿势
+ * 叠在一起同样是重影。
  */
-export type PetStance = 'front' | 'side' | 'air';
-
 export interface PetClipSpec {
   readonly id: PetClipId;
   readonly row: number;
-  readonly stance: PetStance;
-  /** 相对素材 FPS 的播放倍率。 */
-  readonly playbackRate: number;
-  /**
-   * 用图集里的真实关键帧而不是平滑条带。run 行的平滑条带是 8 张关键帧插值出的 72 帧：
-   * 换腿处两条腿互相融合成重影，一个步态周期被拉到 3 秒，看上去一直是同一个动作。
-   */
-  readonly keyframeFps?: number;
+  /** 关键帧的播放速度。 */
+  readonly fps: number;
+  /** 正放再倒放：动作结束时回到起始站姿，衔接下一段不跳；跑步、跳跃只正放。 */
+  readonly pingPong: boolean;
 }
 
 export const PET_CLIPS: Readonly<Record<PetClipId, PetClipSpec>> = {
-  idle: { id: 'idle', row: 0, stance: 'front', playbackRate: 1 },
-  'run-right': { id: 'run-right', row: 1, stance: 'side', playbackRate: 1, keyframeFps: 10 },
-  'run-left': { id: 'run-left', row: 2, stance: 'side', playbackRate: 1, keyframeFps: 10 },
-  wave: { id: 'wave', row: 3, stance: 'front', playbackRate: 1 },
-  jump: { id: 'jump', row: 4, stance: 'air', playbackRate: 1 },
-  failed: { id: 'failed', row: 5, stance: 'front', playbackRate: 1 },
-  waiting: { id: 'waiting', row: 6, stance: 'front', playbackRate: 1 },
-  working: { id: 'working', row: 7, stance: 'front', playbackRate: 1 },
-  review: { id: 'review', row: 8, stance: 'front', playbackRate: 1 },
+  idle: { id: 'idle', row: 0, fps: 5, pingPong: true },
+  'run-right': { id: 'run-right', row: 1, fps: 10, pingPong: false },
+  'run-left': { id: 'run-left', row: 2, fps: 10, pingPong: false },
+  wave: { id: 'wave', row: 3, fps: 6, pingPong: true },
+  jump: { id: 'jump', row: 4, fps: 8, pingPong: false },
+  failed: { id: 'failed', row: 5, fps: 6, pingPong: true },
+  waiting: { id: 'waiting', row: 6, fps: 6, pingPong: true },
+  working: { id: 'working', row: 7, fps: 6, pingPong: true },
+  review: { id: 'review', row: 8, fps: 6, pingPong: true },
 };
 
-/** 同族之间交叉淡入的时长（ms）。 */
-export const PET_CROSSFADE_MS = 140;
-
-export function petClipCrossfades(from: PetClipId | null, to: PetClipId): boolean {
-  return from !== null && from !== to && PET_CLIPS[from].stance === PET_CLIPS[to].stance;
+/**
+ * 片段播放顺序（关键帧序号）。正放再倒放时：一次片段回到首帧结束；循环片段不重复首尾帧，
+ * 否则循环衔接处会在同一帧上停两拍。
+ */
+export function petKeyframeSequence(count: number, pingPong: boolean, loop: boolean): number[] {
+  const forward = Array.from({ length: Math.max(1, count) }, (_value, index) => index);
+  if (!pingPong || count < 2) {
+    return forward;
+  }
+  const backward = forward.slice(0, -1).reverse();
+  return loop ? [...forward, ...backward.slice(0, -1)] : [...forward, ...backward];
 }
 
 export type PetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
@@ -173,5 +173,5 @@ export const PET_STROKE_GAP_MS = 400;
 
 /** 拖拽时停住的顶点帧：jump 片段的中点。 */
 export function petJumpApexFrame(frameCount: number): number {
-  return Math.max(0, Math.floor(frameCount / 2) - 1);
+  return Math.max(0, Math.floor((frameCount - 1) / 2));
 }

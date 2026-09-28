@@ -86,7 +86,6 @@ describe('自主动作链', () => {
     expect(player.clips).toEqual(['idle']);
     player.finish();
     expect(player.clips).toEqual(['idle', 'wave']);
-    expect(player.last?.crossfade).toBe(true);
     player.finish();
     expect(player.clips).toEqual(['idle', 'wave', 'idle']);
   });
@@ -95,8 +94,9 @@ describe('自主动作链', () => {
     // 漫游档 → 朝右、3 个周期
     const { clock, player, stage, director } = setup({ random: [0.6, 0.2, 0.1] });
     director.start('idle');
-    expect(player.last).toMatchObject({ clip: 'run-right', loop: true, crossfade: false });
+    expect(player.last).toMatchObject({ clip: 'run-right', loop: true });
     expect(player.last?.source).toMatchObject({ url: 'atlas', offset: 8, frameCount: 8, fps: 10 });
+    expect(player.last?.source.sequence).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     clock.advance(2300);
     expect(player.last?.clip).toBe('run-right');
     clock.advance(200);
