@@ -211,3 +211,23 @@ export class WindowPetStage implements PetStage {
       });
   }
 }
+
+/**
+ * 按宿主选舞台：给了窗口移动口就是独立窗口（位置取原生侧），否则是输入框旁（从上次落定的偏移接着来）。
+ */
+export function createPetStage(
+  button: HTMLElement,
+  windowPort: PetWindowPort | undefined,
+  offset: { current: PetPoint },
+): InlinePetStage | WindowPetStage {
+  if (windowPort !== undefined) {
+    const stage = new WindowPetStage(windowPort, () => button.getBoundingClientRect());
+    void stage.refresh();
+    return stage;
+  }
+  const stage = new InlinePetStage(button, offset.current, (next) => {
+    offset.current = next;
+  });
+  stage.moveTo(offset.current.x, offset.current.y);
+  return stage;
+}

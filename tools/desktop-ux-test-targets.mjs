@@ -28,6 +28,38 @@ export const DESKTOP_UX_TEST_TARGETS = [
       'test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx',
     ],
   ],
+  /* 视频桌宠（协议 v3）：播放器、编排器与装配钩子；真实内核里的编码选择与透明只有浏览器用例看得见。 */
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/pet-video-player.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-video-director.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/use-pet-video-director.ts',
+  ].map((file) => [
+    file,
+    [
+      'test/features/conversation/ui/composer/pet-video-player.test.ts',
+      'test/features/conversation/ui/composer/pet-video-director.test.ts',
+      'test/features/conversation/ui/composer/desktop-pet-video.browser.test.ts',
+    ],
+  ]),
+  ...[
+    'packages/topos-app/test/desktop-pet-video.html',
+    'packages/topos-app/test/desktop-pet-video.fixture.tsx',
+  ].map((file) => [
+    file,
+    ['test/features/conversation/ui/composer/desktop-pet-video.browser.test.ts'],
+  ]),
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/PetShell.tsx',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-effects.ts',
+    'packages/topos-app/src/features/conversation/ui/composer/pet-gestures.ts',
+  ].map((file) => [
+    file,
+    [
+      'test/features/conversation/ui/composer/desktop-pet.test.tsx',
+      'test/features/conversation/ui/composer/pet-director.test.ts',
+      'test/features/conversation/ui/composer/pet-video-director.test.ts',
+    ],
+  ]),
   ...[
     'packages/topos-app/src/features/conversation/ui/composer/use-pet-director.ts',
     'packages/topos-app/src/features/conversation/ui/composer/pet-dom-surface.ts',

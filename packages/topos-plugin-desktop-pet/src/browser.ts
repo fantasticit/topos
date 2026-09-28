@@ -21,3 +21,4 @@ export * from './browser/physics.js';
 export * from './browser/roam.js';
 export { BUILTIN_KEYFRAME_FIXES } from './browser/builtin-keyframe-fixes.js';
 export * from './browser/video.js';
+export * from './browser/video-choreography.js';

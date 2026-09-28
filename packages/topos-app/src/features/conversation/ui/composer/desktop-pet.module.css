@@ -359,6 +359,47 @@
   transform-origin: 50% 100%;
 }
 
+/*
+ * 视频桌宠（协议 v3）：画布 640×360、人物居中，站姿高 267px（74%）、脚底线 y=330（91.7%）。
+ * 换算成与图集桌宠同样的人物大小与脚底线：视频宽为按钮的 228%（高 128%），水平居中，
+ * 底边下探 8.3%，让脚底线落在按钮 97.6% 高处（图集的脚底线）。透明部分越出按钮，不接收指针。
+ */
+.videoStack {
+  position: absolute;
+  bottom: -8.3%;
+  left: 50%;
+  z-index: 2;
+  display: block;
+  width: 228%;
+  aspect-ratio: 16 / 9;
+  pointer-events: none;
+  translate: -50% 0;
+  /* 挤压从脚底锚定。 */
+  transform-origin: 50% 91.7%;
+}
+
+.videoLayer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  opacity: 0;
+  /* 参考 dsh-pet：新片段就绪后前台 180ms 透明度过渡；首尾同一站姿，所以读作过渡而不是重影。 */
+  transition: opacity 180ms ease;
+}
+
+.videoLayer[data-pet-front='true'] {
+  opacity: 1;
+}
+
+/* 中途打断的切换硬切：两个差异很大的姿势淡入会叠出重影。 */
+.videoLayer[data-pet-cut='true'] {
+  transition: none;
+}
+
 .spriteLayer {
   position: absolute;
   inset: 0;
@@ -472,6 +513,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pet {
+    transition: none;
+  }
+
+  .videoLayer {
     transition: none;
   }
 

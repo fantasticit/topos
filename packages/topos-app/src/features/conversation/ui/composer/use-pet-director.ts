@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
-  PET_SQUASH_MS,
-  petSquashScale,
   type PetKeyframeFixes,
   type DesktopPetMotionProfile,
   type PetPhase,
@@ -14,15 +12,14 @@ import {
   type PetSurface,
 } from '@/features/conversation/ui/composer/pet-clip-player.js';
 import {
-  PET_HOP_MS,
   PetDirector,
   type PetAtlas,
   type PetPoint,
 } from '@/features/conversation/ui/composer/pet-director.js';
+import { petEffectsOf } from '@/features/conversation/ui/composer/pet-effects.js';
 import { PetDomSurface } from '@/features/conversation/ui/composer/pet-dom-surface.js';
 import {
-  InlinePetStage,
-  WindowPetStage,
+  createPetStage,
   type PetWindowPort,
 } from '@/features/conversation/ui/composer/pet-stage.js';
 import { PetWebglSurface } from '@/features/conversation/ui/composer/pet-webgl-surface.js';
@@ -67,81 +64,6 @@ function createSurface(refs: PetDirectorRefs, webgl: boolean, onLost: () => void
   return new PetDomSurface([back, front]);
 }
 
-/** Q 弹挤压：贴地锚定的纵向压扁再回弹（参考 `startSquash`）。 */
-function squashOf(visual: RefObject<HTMLSpanElement | null>) {
-  let frame: number | null = null;
-  const run = (depth: number) => {
-    const element = visual.current;
-    if (element === null) {
-      return;
-    }
-    if (frame !== null) {
-      cancelAnimationFrame(frame);
-    }
-    const startedAt = performance.now();
-    const step = (now: number) => {
-      const progress = Math.min(1, (now - startedAt) / PET_SQUASH_MS);
-      element.style.scale = progress >= 1 ? '' : `1 ${petSquashScale(progress, depth).toFixed(4)}`;
-      frame = progress >= 1 ? null : requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-  };
-  const stop = () => {
-    if (frame !== null) {
-      cancelAnimationFrame(frame);
-    }
-  };
-  return { run, stop };
-}
-
-/** 起跳前与落地后各压一下的时长占比，中间是腾空抛物线。 */
-const HOP_CROUCH = 0.16;
-/** 腾空高度：盒高的比例。 */
-const HOP_HEIGHT = 0.2;
-
-/**
- * 程序化跳跃：起跳前压一下 → 抛物线腾空（略微拉长）→ 落地压一下再回弹。
- * 只动整体的位移与纵向缩放，画面仍是当前片段的真实关键帧。
- */
-function hopOf(visual: RefObject<HTMLSpanElement | null>) {
-  let frame: number | null = null;
-  const run = () => {
-    const element = visual.current;
-    if (element === null) {
-      return;
-    }
-    if (frame !== null) {
-      cancelAnimationFrame(frame);
-    }
-    const height = element.getBoundingClientRect().height * HOP_HEIGHT;
-    const startedAt = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - startedAt) / PET_HOP_MS);
-      let lift = 0;
-      let scale = 1;
-      if (t < HOP_CROUCH) {
-        scale = 1 - 0.12 * Math.sin((t / HOP_CROUCH) * Math.PI);
-      } else if (t < 1 - HOP_CROUCH) {
-        const air = (t - HOP_CROUCH) / (1 - HOP_CROUCH * 2);
-        lift = 4 * air * (1 - air) * height;
-        scale = 1 + 0.04 * Math.sin(air * Math.PI);
-      } else {
-        scale = 1 - 0.1 * Math.sin(((t - (1 - HOP_CROUCH)) / HOP_CROUCH) * Math.PI);
-      }
-      element.style.translate = t >= 1 ? '' : `0 ${(-lift).toFixed(2)}px`;
-      element.style.scale = t >= 1 ? '' : `1 ${scale.toFixed(4)}`;
-      frame = t >= 1 ? null : requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-  };
-  const stop = () => {
-    if (frame !== null) {
-      cancelAnimationFrame(frame);
-    }
-  };
-  return { run, stop };
-}
-
 /** 把编排器、播放器、画面与舞台装配到一只桌宠上，返回编排器引用给指针事件使用。 */
 export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig) {
   const directorRef = useRef<PetDirector | null>(null);
@@ -175,41 +97,8 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
       preload: clipPlayer.preload.bind(clipPlayer),
       release: clipPlayer.release.bind(clipPlayer),
     };
-    const stage =
-      windowPort === undefined
-        ? new InlinePetStage(button, offsetRef.current, (offset) => {
-            offsetRef.current = offset;
-          })
-        : new WindowPetStage(windowPort, () => button.getBoundingClientRect());
-    if (stage instanceof InlinePetStage) {
-      stage.moveTo(offsetRef.current.x, offsetRef.current.y);
-    } else {
-      void stage.refresh();
-    }
-    const squashEffect = squashOf(refs.visual);
-    const hopEffect = hopOf(refs.visual);
-    // 挤压与程序化跳跃写的是同一个元素的缩放，同一时刻只留一个。
-    const stopEffects = () => {
-      squashEffect.stop();
-      hopEffect.stop();
-      const element = refs.visual.current;
-      if (element !== null) {
-        element.style.scale = '';
-        element.style.translate = '';
-      }
-    };
-    const squash = {
-      run: (depth: number) => {
-        hopEffect.stop();
-        squashEffect.run(depth);
-      },
-    };
-    const hop = {
-      run: () => {
-        squashEffect.stop();
-        hopEffect.run();
-      },
-    };
+    const stage = createPetStage(button, windowPort, offsetRef);
+    const effects = petEffectsOf(refs.visual);
     const director = new PetDirector({
       motion,
       player: port,
@@ -219,16 +108,16 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
       reducedMotion,
       atlas,
       fixes,
-      onSquash: squash.run,
-      onHop: hop.run,
-      onInterrupt: stopEffects,
+      onSquash: effects.squash,
+      onHop: effects.hop,
+      onInterrupt: effects.stop,
       onInputBusy: (busy) => busyRef.current?.(busy),
     });
     directorRef.current = director;
     director.start(phaseRef.current);
     return () => {
       director.dispose();
-      stopEffects();
+      effects.stop();
       clipPlayer.dispose();
       directorRef.current = null;
     };
