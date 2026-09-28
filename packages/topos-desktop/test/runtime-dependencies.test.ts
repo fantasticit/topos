@@ -316,3 +316,41 @@ it('循环依赖与局部版本共存时，复制完成后仍能按 Node 规则�
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it('调用方显式排除的根依赖不铺进产物，其余依赖照常铺设', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-excluded-dependency-'));
+  try {
+    const host = path.join(root, 'packages', 'topos-host');
+    await mkdir(host, { recursive: true });
+    await writeFile(
+      path.join(host, 'package.json'),
+      JSON.stringify({
+        dependencies: { kept: '1' },
+        optionalDependencies: { 'windows-only': '1' },
+      }),
+    );
+    for (const name of ['kept', 'windows-only']) {
+      const dir = path.join(root, 'node_modules', name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0' }));
+      await writeFile(path.join(dir, 'index.js'), 'module.exports = 1;');
+    }
+    const staged: string[] = [];
+    const options = {
+      repoRoot: root,
+      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      copy: async (_source: string, target: string) => {
+        staged.push(target);
+      },
+    };
+    await stageExternalRuntimeDependencies({ ...options, exclude: ['windows-only'] });
+    expect(staged).toEqual([path.join('node_modules', 'kept')]);
+    staged.length = 0;
+    await stageExternalRuntimeDependencies(options);
+    expect(staged.sort()).toEqual(
+      [path.join('node_modules', 'kept'), path.join('node_modules', 'windows-only')].sort(),
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
