@@ -7,6 +7,7 @@ import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_ALIAS } from '@/../vitest.alias.js';
+import { PET_HOP_MS } from '@/features/conversation/ui/composer/pet-director.js';
 import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/index.js';
 
 /*
@@ -181,7 +182,8 @@ describe.each(ENGINES)('桌宠编排（真实浏览器 · %s）', (name, engine)
       (box?.x ?? 0) + (box?.width ?? 0) * 0.5,
       (box?.y ?? 0) + (box?.height ?? 0) * 0.9,
     );
-    await page.waitForTimeout(800);
+    // 跳跃时长加一段余量再读，别与跳跃时长写成同一个字面量。
+    await page.waitForTimeout(PET_HOP_MS + 250);
     lifts.push(
       ...(await page.evaluate(() => (window as typeof window & { __petLift: number[] }).__petLift)),
     );

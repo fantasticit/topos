@@ -6,6 +6,7 @@ import {
   type PetClipRequest,
 } from '@/features/conversation/ui/composer/pet-clip-player.js';
 import {
+  PET_HOP_MS,
   PetDirector,
   type PetPlayerPort,
 } from '@/features/conversation/ui/composer/pet-director.js';
@@ -381,6 +382,18 @@ describe('坏帧修正', () => {
     expect(player.clips).not.toContain('jump');
     clock.advance(600);
     expect(player.last?.clip).toBe('idle');
+  });
+
+  it('程序化跳跃按 PET_HOP_MS 收尾：不早于、也不晚于这个时长', () => {
+    const { clock, player, director } = setup({ random: [0.1], fakeJump: true });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerUp({ x: 0.5, y: 0.9 });
+    const before = player.requests.length;
+    clock.advance(PET_HOP_MS - 16);
+    expect(player.requests).toHaveLength(before);
+    clock.advance(32);
+    expect(player.requests.length).toBeGreaterThan(before);
   });
 
   it('假跳的宠物拖拽拎起时停在待机姿势，松手接着播完', () => {
