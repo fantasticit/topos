@@ -46,7 +46,9 @@ export class PetClipTimeline {
 
   sample(now: number): PetClipSample {
     const { frameCount, frameDuration, loop, holdAt } = this.timing;
-    if (frameCount <= 1 || frameDuration <= 0) {
+    // 时长为 0（减少动态效果）时停在首帧；单帧片段照样占一个帧时长，否则会在播放的同一刻
+    // 同步「播完」，编排器立刻接下一段，单帧的待机片段就成了无限同步递归。
+    if (frameDuration <= 0) {
       return { frame: 0, ended: !loop && !this.holding };
     }
     const advanced = this.offsetFrame + Math.floor(Math.max(0, now - this.origin) / frameDuration);

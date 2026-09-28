@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PetClipId } from '@topos/plugin-desktop-pet/browser';
 
-import type { PetClipRequest } from '@/features/conversation/ui/composer/pet-clip-player.js';
+import {
+  PetClipPlayer,
+  type PetClipRequest,
+} from '@/features/conversation/ui/composer/pet-clip-player.js';
 import {
   PetDirector,
   type PetPlayerPort,
@@ -10,6 +13,7 @@ import { DEFAULT_DESKTOP_PET } from '@/features/preferences/model/index.js';
 import {
   FakePetClock,
   FakePetStage,
+  FakePetSurface,
   scriptedRandom,
 } from '@/../test/features/conversation/ui/composer/pet-test-doubles.js';
 
@@ -228,6 +232,32 @@ describe('点击与拖拽', () => {
     expect(player.last?.clip).toBe('jump');
   });
 
+  it('输入框旁的拖拽与轻放夹在可活动范围内，拖到输入区下方或视口外也找得回来', () => {
+    const { clock, stage, director } = setup({ random: [0.1] });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    director.pointerMove({ x: 900, y: 600 });
+    clock.advance(1_000);
+    director.pointerMove({ x: 900, y: 600 });
+    clock.advance(1_000);
+    expect(stage.point.x).toBeLessThanOrEqual(1000);
+    expect(stage.point.y).toBeLessThanOrEqual(0);
+    clock.advance(300);
+    director.pointerUp();
+    expect(stage.point.x).toBeLessThanOrEqual(1000);
+    expect(stage.point.y).toBe(0);
+  });
+
+  it('按住时被销毁也交还输入占用并停止读取光标', () => {
+    const { stage, onInputBusy, director } = setup({ random: [0.1] });
+    director.start('idle');
+    director.pointerDown({ x: 0, y: 0 });
+    expect(stage.tracking).toBe(true);
+    director.dispose();
+    expect(stage.tracking).toBe(false);
+    expect(onInputBusy).toHaveBeenLastCalledWith(false);
+  });
+
   it('舞台关闭物理时拖拽 1:1 跟手，松手原地放下不甩出', () => {
     const { clock, stage, onSquash, director } = setup({ random: [0.1] });
     Object.defineProperty(stage, 'physics', { value: false });
@@ -365,6 +395,44 @@ describe('坏帧修正', () => {
 });
 
 describe('减少动态效果', () => {
+  it('用真实播放器：点击或任务收尾之后仍然回到最新的任务状态，不会卡在回应里', () => {
+    const clock = new FakePetClock();
+    const surface = new FakePetSurface();
+    surface.ready.add('atlas');
+    const player = new PetClipPlayer(surface, clock, true);
+    const played: string[] = [];
+    const director = new PetDirector({
+      motion: DEFAULT_DESKTOP_PET.motion,
+      player: {
+        get clip() {
+          return player.clip;
+        },
+        get held() {
+          return player.held;
+        },
+        play: (request) => {
+          played.push(request.clip);
+          player.play(request);
+        },
+        preload: () => undefined,
+        release: () => player.release(),
+      },
+      stage: new FakePetStage({ x: 0, y: 0 }, BOUNDS),
+      clock,
+      random: () => 0.1,
+      reducedMotion: true,
+      atlas: { url: 'atlas', columns: 8, rows: 11 },
+      onSquash: () => undefined,
+    });
+    director.start('running');
+    director.setPhase('idle');
+    expect(played.at(-1)).toBe('wave');
+    director.activate();
+    clock.advance(2_000);
+    director.setPhase('running');
+    expect(played.at(-1)).toBe('working');
+  });
+
   it('只停在待机首帧，不漫游、不挤压、不抛掷', () => {
     const { clock, player, stage, onSquash, director } = setup({
       random: [0.6, 0.2],

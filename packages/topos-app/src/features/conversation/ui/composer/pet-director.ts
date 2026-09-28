@@ -19,10 +19,8 @@ import {
   rollPetAmbient,
   stepPetThrow,
   trimPetTrail,
-  type DesktopPetMotionProfile,
   type PetClipId,
   type PetDragSample,
-  type PetKeyframeFixes,
   type PetPhase,
   type PetStatusClip,
 } from '@topos/plugin-desktop-pet/browser';
@@ -30,43 +28,24 @@ import {
 import type {
   PetClipRequest,
   PetClipSource,
-  PetClock,
 } from '@/features/conversation/ui/composer/pet-clip-player.js';
 import {
+  PET_HOP_MS,
+  PET_REDUCED_MOTION_HOLD_MS,
   petClipSource,
-  type PetAtlas,
-  type PetPlayerPort,
+  type PetDirectorOptions,
   type PetPoint,
-  type PetStage,
 } from '@/features/conversation/ui/composer/pet-director-ports.js';
 
 export {
+  PET_HOP_MS,
   petClipSource,
+  type PetDirectorOptions,
   type PetAtlas,
   type PetPlayerPort,
   type PetPoint,
   type PetStage,
 } from '@/features/conversation/ui/composer/pet-director-ports.js';
-
-export interface PetDirectorOptions {
-  readonly motion: DesktopPetMotionProfile;
-  readonly player: PetPlayerPort;
-  readonly stage: PetStage;
-  readonly clock: PetClock;
-  readonly random: () => number;
-  readonly reducedMotion: boolean;
-  readonly atlas?: PetAtlas | undefined;
-  /** 内置宠物的坏帧修正（审计脚本生成）；用户宠物没有。 */
-  readonly fixes?: PetKeyframeFixes | undefined;
-  readonly onSquash: (depth: number) => void;
-  /**
-   * 程序化跳跃：整个人物做一次上下抛物线（起跳压一下、落地压一下），时长 `PET_HOP_MS`。
-   * 用于跳跃素材不离地、人物被放大的宠物。
-   */
-  readonly onHop?: (() => void) | undefined;
-  /** 「正在使用输入」变化：独立窗口据此保持整窗可交互。 */
-  readonly onInputBusy?: ((busy: boolean) => void) | undefined;
-}
 
 type Mode = 'ambient' | 'status' | 'reaction' | 'drag' | 'throw';
 
@@ -82,8 +61,6 @@ interface Press {
 }
 
 const MAX_FOLLOW_DT = 1 / 30;
-/** 程序化跳跃的时长（ms），与 `onHop` 的视觉动画一致。 */
-export const PET_HOP_MS = 560;
 /** 轻放落地的挤压深度：比点击（0.55）轻得多，只是「放下了」的触感。 */
 const PET_GENTLE_LANDING = 0.88;
 
@@ -136,8 +113,8 @@ export class PetDirector {
     const finale = petPhaseFinaleClip(previous, next);
     if (this.status === null && finale !== null) {
       this.cancelLoop();
-      this.play(finale, { onEnded: () => this.resume() });
       this.mode = 'reaction';
+      this.play(finale, { onEnded: () => this.resume() });
       return;
     }
     if (this.status !== null || this.mode === 'status') {
@@ -149,6 +126,7 @@ export class PetDirector {
   pointerDown(client: PetPoint): void {
     const point = this.toStage(client);
     this.cancelLoop();
+    this.options.onInterrupt?.();
     if (this.mode === 'throw') {
       this.options.stage.settle();
     }
@@ -241,7 +219,7 @@ export class PetDirector {
     }
     const now = this.options.clock.now();
     press.trail = trimPetTrail([...press.trail, { t: now, x: point.x, y: point.y }], now);
-    press.target = { x: press.box.x + press.delta.x, y: press.box.y + press.delta.y };
+    press.target = this.clamp({ x: press.box.x + press.delta.x, y: press.box.y + press.delta.y });
     if (this.options.reducedMotion || (press.dragging && !this.physical())) {
       this.options.stage.moveTo(press.target.x, press.target.y);
     }
@@ -286,9 +264,15 @@ export class PetDirector {
     this.react();
   }
 
+  /** 按压中被销毁（切换宠物、上下文丢失）时也要交还输入占用，否则独立窗口会一直不穿透。 */
   dispose(): void {
     this.disposed = true;
     this.cancelLoop();
+    if (this.press !== null) {
+      this.press = null;
+      this.options.stage.trackPointer?.(false);
+    }
+    this.setBusy(false);
   }
 
   /**
@@ -384,6 +368,11 @@ export class PetDirector {
 
   /** 松手、落定：播完拿起片段的后半段再回动作链。 */
   private land(): void {
+    const at = this.options.stage.position();
+    const kept = this.clamp(at);
+    if (kept.x !== at.x || kept.y !== at.y) {
+      this.options.stage.moveTo(kept.x, kept.y);
+    }
     this.options.stage.settle();
     this.mode = 'reaction';
     if (this.options.player.clip === this.holdClip() && !this.options.reducedMotion) {
@@ -488,6 +477,21 @@ export class PetDirector {
     return this.options.fixes?.fakeJump === true ? 'idle' : 'jump';
   }
 
+  /**
+   * 输入框旁的桌宠拖拽与轻放都夹在可活动范围内：不压住输入区，也不留在视口外找不回来。
+   * 独立窗口不夹——它的范围是窗口所在那块屏的工作区，夹住就拖不到另一块屏上去。
+   */
+  private clamp(point: PetPoint): PetPoint {
+    if (!this.physical()) {
+      return point;
+    }
+    const bounds = this.options.stage.bounds();
+    return {
+      x: Math.min(bounds.maxX, Math.max(bounds.minX, point.x)),
+      y: Math.min(bounds.maxY, Math.max(bounds.minY, point.y)),
+    };
+  }
+
   private physical(): boolean {
     return this.options.stage.physics !== false;
   }
@@ -508,6 +512,15 @@ export class PetDirector {
   ): void {
     const generation = ++this.generation;
     const onEnded = request.onEnded;
+    // 减少动态效果时播放器停在首帧、从不通知播完；一次性片段由这里计时收尾，
+    // 否则编排器会永远停在「互动」里，再也不响应任务状态。
+    if (this.options.reducedMotion && onEnded !== undefined && request.loop !== true) {
+      this.options.clock.setTimeout(() => {
+        if (generation === this.generation && !this.disposed && this.press === null) {
+          onEnded();
+        }
+      }, PET_REDUCED_MOTION_HOLD_MS);
+    }
     this.options.player.play({
       clip,
       source: this.source(clip, request.loop ?? false),

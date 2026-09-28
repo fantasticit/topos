@@ -186,8 +186,30 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
     } else {
       void stage.refresh();
     }
-    const squash = squashOf(refs.visual);
-    const hop = hopOf(refs.visual);
+    const squashEffect = squashOf(refs.visual);
+    const hopEffect = hopOf(refs.visual);
+    // 挤压与程序化跳跃写的是同一个元素的缩放，同一时刻只留一个。
+    const stopEffects = () => {
+      squashEffect.stop();
+      hopEffect.stop();
+      const element = refs.visual.current;
+      if (element !== null) {
+        element.style.scale = '';
+        element.style.translate = '';
+      }
+    };
+    const squash = {
+      run: (depth: number) => {
+        hopEffect.stop();
+        squashEffect.run(depth);
+      },
+    };
+    const hop = {
+      run: () => {
+        squashEffect.stop();
+        hopEffect.run();
+      },
+    };
     const director = new PetDirector({
       motion,
       player: port,
@@ -199,14 +221,14 @@ export function usePetDirector(refs: PetDirectorRefs, config: PetDirectorConfig)
       fixes,
       onSquash: squash.run,
       onHop: hop.run,
+      onInterrupt: stopEffects,
       onInputBusy: (busy) => busyRef.current?.(busy),
     });
     directorRef.current = director;
     director.start(phaseRef.current);
     return () => {
       director.dispose();
-      squash.stop();
-      hop.stop();
+      stopEffects();
       clipPlayer.dispose();
       directorRef.current = null;
     };

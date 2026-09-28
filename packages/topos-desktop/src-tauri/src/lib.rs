@@ -376,11 +376,15 @@ struct DesktopPetCursor {
  */
 #[tauri::command]
 fn desktop_pet_cursor(app: AppHandle) -> Result<DesktopPetCursor, String> {
-  let window = app
-    .get_webview_window("desktop-pet")
-    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
-  let scale = window.scale_factor().map_err(|error| error.to_string())?;
   let cursor = app.cursor_position().map_err(|error| error.to_string())?;
+  // tao 在 macOS 上用**主屏**的缩放把全局点坐标换成物理像素（`util::cursor_position`），
+  // 所以要除以主屏缩放才回到与窗口位置同一套的全局点坐标。除以窗口当前的缩放，
+  // 窗口一越过缩放不同的两块屏，换算系数突变，拖拽中的光标位置整段跳。
+  let scale = app
+    .primary_monitor()
+    .ok()
+    .flatten()
+    .map_or(1.0, |monitor| monitor.scale_factor());
   Ok(DesktopPetCursor { x: cursor.x / scale, y: cursor.y / scale })
 }
 

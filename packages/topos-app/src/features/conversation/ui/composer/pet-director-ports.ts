@@ -9,7 +9,9 @@ import {
 import type {
   PetClipRequest,
   PetClipSource,
+  PetClock,
 } from '@/features/conversation/ui/composer/pet-clip-player.js';
+import type { PetKeyframeFixes } from '@topos/plugin-desktop-pet/browser';
 
 /*
  * 编排器与外界的接口：舞台、播放器端口、图集，以及片段来源的计算。
@@ -29,7 +31,7 @@ export interface PetStage {
   position(): PetPoint;
   bounds(): PetBounds;
   moveTo(x: number, y: number): void;
-  /** 一次移动落定（松手、落地、漫游到达）。 */
+  /** 一次移动落定（松手、甩抛落地）。 */
   settle(): void;
   /**
    * 视口坐标到舞台坐标的原点。指针只用 `clientX/Y`：macOS 的 WebKit（桌面端的 WKWebView）
@@ -97,4 +99,31 @@ export function petClipSource(
     frameCount: action.textureFrameCount,
     fps: action.fps,
   };
+}
+
+/** 程序化跳跃的时长（ms），与 `onHop` 的视觉动画一致。 */
+export const PET_HOP_MS = 560;
+/** 减少动态效果时一次性片段的首帧停留多久再收尾。 */
+export const PET_REDUCED_MOTION_HOLD_MS = 1_200;
+
+export interface PetDirectorOptions {
+  readonly motion: DesktopPetMotionProfile;
+  readonly player: PetPlayerPort;
+  readonly stage: PetStage;
+  readonly clock: PetClock;
+  readonly random: () => number;
+  readonly reducedMotion: boolean;
+  readonly atlas?: PetAtlas | undefined;
+  /** 内置宠物的坏帧修正（审计脚本生成）；用户宠物没有。 */
+  readonly fixes?: PetKeyframeFixes | undefined;
+  readonly onSquash: (depth: number) => void;
+  /**
+   * 程序化跳跃：整个人物做一次上下抛物线（起跳压一下、落地压一下），时长 `PET_HOP_MS`。
+   * 用于跳跃素材不离地、人物被放大的宠物。
+   */
+  readonly onHop?: (() => void) | undefined;
+  /** 按下桌宠时打断正在进行的挤压与程序化跳跃。 */
+  readonly onInterrupt?: (() => void) | undefined;
+  /** 「正在使用输入」变化：独立窗口据此保持整窗可交互。 */
+  readonly onInputBusy?: ((busy: boolean) => void) | undefined;
 }

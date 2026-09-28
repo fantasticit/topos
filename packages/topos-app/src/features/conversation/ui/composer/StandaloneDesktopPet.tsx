@@ -30,7 +30,7 @@ interface StandaloneDesktopPetProps {
   readonly initialSnapshot: StandaloneDesktopPetSnapshot;
   readonly channelName: string;
   readonly onShowMain: () => Promise<boolean>;
-  /** 漫游与甩抛移动整个窗口。 */
+  /** 拖拽时移动整个窗口。 */
   readonly windowPort: PetWindowPort;
   /** 身体区（窗口内坐标）：其余透明区域点击穿透。 */
   readonly onHitRegion: (rect: {

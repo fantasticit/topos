@@ -133,6 +133,11 @@ PR #208 的桌宠在交互和动作衔接上效果差。逐项对照参考实现
 
 ## S1 v2 · 实机验收后的修订 · 2026-09-27
 
+![桌宠编排 v2（亮）](assets/ux-02-pet-choreography-v2-light.png)
+![桌宠编排 v2（暗）](assets/ux-02-pet-choreography-v2-dark.png)
+
+- 设计源：`assets/ux-02-pet-choreography-v2.py`；状态：初稿；替代上方 S1 v1 的对应部分。
+
 实机验收（桌面端 WKWebView）暴露的问题与裁决，均由用户直接提出：
 
 - **跑步改为原地动画**，不再移动桌宠（参考的「漫游 = 真实位移」在独立窗口里表现为整个窗口在桌面上乱窜）。

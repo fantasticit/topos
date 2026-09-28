@@ -40,7 +40,7 @@ interface DesktopPetProps {
   readonly standalone?: boolean;
   readonly pet?: DesktopPetChoice | undefined;
   readonly scale?: number | undefined;
-  /** 独立窗口：漫游与甩抛移动的是整个窗口。 */
+  /** 独立窗口：拖拽移动的是整个窗口（1:1 跟手、松手原地放下）。 */
   readonly windowPort?: PetWindowPort | undefined;
   readonly onInputBusy?: ((busy: boolean) => void) | undefined;
   readonly onContextMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;

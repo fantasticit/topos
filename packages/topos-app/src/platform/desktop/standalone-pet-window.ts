@@ -204,8 +204,8 @@ function screenRectOf(value: unknown): ScreenRect | null {
 }
 
 /**
- * 独立桌宠窗口的原生移动口：漫游与甩抛逐帧移动整个窗口（参考 dsh-pet 的
- * `setContentBounds`），边界取窗口所在显示器的工作区。取不到时返回 `null`，舞台原地不动。
+ * 独立桌宠窗口的原生移动口：拖拽时逐帧移动整个窗口，并读取全局光标位置；
+ * 几何取窗口所在显示器的工作区。取不到时返回 `null`，舞台原地不动。
  */
 export function standalonePetWindowPort(globals: StandalonePetGlobals) {
   return {

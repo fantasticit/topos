@@ -23,13 +23,24 @@ const TEXTURE_CACHE_LIMIT = 4;
  * 原尺寸上传会让一张纹理占到数十 MB 显存。用 2D 画布缩放而不是 `createImageBitmap`
  * 的 resize 选项——后者在 Chromium 里实测上传后整张透明。
  */
-async function decodeStrip(url: string, source: PetClipSource, cellHeight: number) {
+async function decodeStrip(
+  url: string,
+  source: PetClipSource,
+  cellHeight: number,
+  maxTextureSize: number,
+) {
   const image = new Image();
   image.decoding = 'async';
   image.src = url;
   await image.decode();
   const naturalCell = image.naturalHeight / source.rows;
-  const ratio = cellHeight > 0 ? Math.min(1, cellHeight / naturalCell) : 1;
+  // 同时受显卡纹理上限约束：高清图集 4608×6864 超过常见的 4096 上限，原样上传必然失败。
+  const ratio = Math.min(
+    1,
+    cellHeight / naturalCell,
+    maxTextureSize / image.naturalWidth,
+    maxTextureSize / image.naturalHeight,
+  );
   if (ratio > 0.9) {
     return image;
   }
@@ -46,7 +57,13 @@ async function decodeStrip(url: string, source: PetClipSource, cellHeight: numbe
   return canvas;
 }
 
-/** 以 WebGL 画片段帧；纹理按显示尺寸降采样后上传，并在同一画布里完成交叉淡入。 */
+/**
+ * 画布尚未布局（尺寸为 0，例如输入区过窄时桌宠被隐藏）时的保底单格高度（CSS px）。
+ * 不能退回原尺寸：那会把整张高清图集按原尺寸解码上传，显存占到上百 MB。
+ */
+const FALLBACK_CELL_CSS = 320;
+
+/** 以 WebGL 画片段帧；纹理按显示尺寸降采样后上传。 */
 export class PetWebglSurface implements PetSurface {
   private readonly gl: WebGLRenderingContext;
   private readonly program: WebGLProgram;
@@ -60,6 +77,8 @@ export class PetWebglSurface implements PetSurface {
   private readonly loading = new Map<string, Promise<void>>();
   private lastDraw = '';
   private lost = false;
+  /** 销毁后在途的解码结果不再上传，否则那张纹理没人删。 */
+  private disposed = false;
 
   /** 取不到 WebGL 时抛错，调用方改用 DOM 降级。 */
   constructor(
@@ -119,8 +138,10 @@ export class PetWebglSurface implements PetSurface {
     if (existing !== undefined) {
       return existing;
     }
-    const cellHeight = this.canvas.clientHeight * (window.devicePixelRatio || 1);
-    const task = decodeStrip(url, source, cellHeight)
+    const css = this.canvas.clientHeight > 0 ? this.canvas.clientHeight : FALLBACK_CELL_CSS;
+    const cellHeight = css * (window.devicePixelRatio || 1);
+    const maximum = Number(this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE));
+    const task = decodeStrip(url, source, cellHeight, maximum)
       .then((image) => this.upload(url, image))
       .finally(() => this.loading.delete(url));
     this.loading.set(url, task);
@@ -164,6 +185,7 @@ export class PetWebglSurface implements PetSurface {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.canvas.removeEventListener('webglcontextlost', this.handleLost);
     if (!this.lost) {
       this.textures.forEach((cached) => this.gl.deleteTexture(cached.texture));
@@ -174,8 +196,8 @@ export class PetWebglSurface implements PetSurface {
   }
 
   private upload(url: string, image: TexImageSource & { width: number; height: number }): void {
-    if (this.lost) {
-      throw new Error('WebGL context lost');
+    if (this.lost || this.disposed) {
+      throw new Error('WebGL surface no longer available');
     }
     const gl = this.gl;
     const maximum = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE));

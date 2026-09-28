@@ -98,6 +98,7 @@ export class WindowPetStage implements PetStage {
   private inFlight = false;
   private queued: PetPoint | null = null;
   private tracking = false;
+  private trackSession = 0;
   private cursor: PetPoint | null = null;
 
   constructor(
@@ -167,19 +168,22 @@ export class WindowPetStage implements PetStage {
       return;
     }
     this.tracking = active;
+    // 每次开始按压换一个代号：上一轮尚未返回的读取回来后发现代号变了就停，不会并行出两条轮询。
+    const session = ++this.trackSession;
     const read = this.port.cursor?.bind(this.port);
     if (!active || read === undefined) {
       return;
     }
+    const live = () => this.tracking && this.trackSession === session;
     const poll = () => {
-      if (!this.tracking) {
+      if (!live()) {
         return;
       }
       void read().then((point) => {
-        if (this.tracking && point !== null) {
+        if (live() && point !== null) {
           this.cursor = point;
         }
-        if (this.tracking) {
+        if (live()) {
           requestAnimationFrame(poll);
         }
       });

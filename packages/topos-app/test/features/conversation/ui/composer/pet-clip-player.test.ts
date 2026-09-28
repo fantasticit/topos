@@ -18,6 +18,12 @@ describe('片段时间轴', () => {
     expect(timeline.sample(30)).toEqual({ frame: 2, ended: true });
   });
 
+  it('单帧片段也要占一个帧时长才结束，不会在播放的同一刻同步播完', () => {
+    const timeline = new PetClipTimeline({ frameCount: 1, frameDuration: 100, loop: false }, 0);
+    expect(timeline.sample(0).ended).toBe(false);
+    expect(timeline.sample(100).ended).toBe(true);
+  });
+
   it('循环片段回到首帧且永不结束', () => {
     const timeline = new PetClipTimeline({ frameCount: 3, frameDuration: 10, loop: true }, 0);
     expect(timeline.sample(35)).toEqual({ frame: 0, ended: false });
