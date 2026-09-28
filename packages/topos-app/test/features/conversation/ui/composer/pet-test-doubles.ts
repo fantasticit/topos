@@ -118,6 +118,10 @@ export class FakePetStage implements PetStage {
   settle(): void {
     this.settled += 1;
   }
+
+  pointerOrigin(): PetPoint {
+    return { x: 0, y: 0 };
+  }
 }
 
 /** 按顺序吐出预设值的随机数源，用完后恒为最后一个。 */

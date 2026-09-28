@@ -48,6 +48,11 @@ export interface PetStage {
   moveTo(x: number, y: number): void;
   /** 一次移动落定（松手、落地、漫游到达）。 */
   settle(): void;
+  /**
+   * 视口坐标到舞台坐标的原点。指针只用 `clientX/Y`：macOS 的 WebKit（桌面端的 WKWebView）
+   * 里 `screenY` 是翻转的，指针上移时它反而增大。独立窗口随拖拽移动，视口原点就是窗口位置。
+   */
+  pointerOrigin(): PetPoint;
 }
 
 export interface PetPlayerPort {
@@ -154,7 +159,9 @@ export class PetDirector {
     }
   }
 
-  pointerDown(point: PetPoint): void {
+  /** `client` 是视口坐标（`clientX/Y`）。 */
+  pointerDown(client: PetPoint): void {
+    const point = this.toStage(client);
     this.cancelLoop();
     if (this.mode === 'roam' || this.mode === 'throw') {
       this.options.stage.settle();
@@ -164,11 +171,12 @@ export class PetDirector {
     this.setBusy(true);
   }
 
-  pointerMove(point: PetPoint): void {
+  pointerMove(client: PetPoint): void {
     const press = this.press;
     if (press === null) {
       return;
     }
+    const point = this.toStage(client);
     const dx = point.x - press.start.x;
     const dy = point.y - press.start.y;
     if (!press.dragging) {
@@ -430,6 +438,11 @@ export class PetDirector {
       this.options.clock.cancelFrame(this.loop);
       this.loop = null;
     }
+  }
+
+  private toStage(client: PetPoint): PetPoint {
+    const origin = this.options.stage.pointerOrigin();
+    return { x: client.x + origin.x, y: client.y + origin.y };
   }
 
   private setBusy(busy: boolean): void {

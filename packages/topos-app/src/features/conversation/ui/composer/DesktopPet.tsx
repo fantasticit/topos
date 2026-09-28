@@ -96,7 +96,7 @@ function LivePet(props: DesktopPetProps & { readonly pet: DesktopPetChoice }) {
   });
   const taskState = taskStateOf(props.phase);
   const label = PHASE_LABEL[props.phase ?? 'none'];
-  const point = (event: PointerEvent<HTMLElement>) => ({ x: event.screenX, y: event.screenY });
+  const point = (event: PointerEvent<HTMLElement>) => ({ x: event.clientX, y: event.clientY });
 
   return (
     <Button

@@ -57,6 +57,11 @@ export class InlinePetStage implements PetStage {
   settle(): void {
     this.onSettle(this.offset);
   }
+
+  /** 视口不随桌宠移动，视口坐标本身就是稳定的参照系。 */
+  pointerOrigin(): PetPoint {
+    return { x: 0, y: 0 };
+  }
 }
 
 export interface PetScreenRect {
@@ -83,6 +88,8 @@ export interface PetWindowPort {
  */
 export class WindowPetStage implements PetStage {
   private current: PetPoint = { x: 0, y: 0 };
+  /** 原生侧已经确认到位的窗口位置：指针事件的视口坐标以它为原点。 */
+  private confirmed: PetPoint = { x: 0, y: 0 };
   private workArea: PetScreenRect | null = null;
   private inFlight = false;
   private queued: PetPoint | null = null;
@@ -101,6 +108,7 @@ export class WindowPetStage implements PetStage {
     this.workArea = geometry.workArea;
     if (!this.inFlight && this.queued === null) {
       this.current = { x: geometry.window.x, y: geometry.window.y };
+      this.confirmed = this.current;
     }
   }
 
@@ -138,6 +146,10 @@ export class WindowPetStage implements PetStage {
     void this.refresh();
   }
 
+  pointerOrigin(): PetPoint {
+    return this.confirmed;
+  }
+
   private flush(): void {
     if (this.inFlight || this.queued === null) {
       return;
@@ -145,9 +157,16 @@ export class WindowPetStage implements PetStage {
     const target = this.queued;
     this.queued = null;
     this.inFlight = true;
-    void this.port.moveTo(target.x, target.y).finally(() => {
-      this.inFlight = false;
-      this.flush();
-    });
+    void this.port
+      .moveTo(target.x, target.y)
+      .then((moved) => {
+        if (moved) {
+          this.confirmed = target;
+        }
+      })
+      .finally(() => {
+        this.inFlight = false;
+        this.flush();
+      });
   }
 }

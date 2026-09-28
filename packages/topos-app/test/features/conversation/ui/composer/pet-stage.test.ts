@@ -98,4 +98,24 @@ describe('独立窗口的舞台', () => {
     await vi.waitFor(() => expect(moveTo).toHaveBeenCalledTimes(2));
     expect(moveTo).toHaveBeenLastCalledWith(3, 4);
   });
+
+  it('指针原点是原生侧已确认的窗口位置，未确认的目标不算', async () => {
+    let finish: (moved: boolean) => void = () => undefined;
+    const stage = new WindowPetStage(
+      {
+        geometry: async () => GEOMETRY,
+        moveTo: () =>
+          new Promise<boolean>((resolve) => {
+            finish = resolve;
+          }),
+      },
+      () => null,
+    );
+    await stage.refresh();
+    expect(stage.pointerOrigin()).toEqual({ x: 300, y: 200 });
+    stage.moveTo(320, 180);
+    expect(stage.pointerOrigin()).toEqual({ x: 300, y: 200 });
+    finish(true);
+    await vi.waitFor(() => expect(stage.pointerOrigin()).toEqual({ x: 320, y: 180 }));
+  });
 });

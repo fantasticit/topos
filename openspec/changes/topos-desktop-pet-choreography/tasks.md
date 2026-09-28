@@ -16,6 +16,14 @@
   补「按住期间片段播完不推进动作链」「播完后再被唤醒也不重复通知」两条后各红 1 条，已逐字节还原。
 - 实现中发现：`createImageBitmap` 的 resize 选项在 Chromium 里上传后整张纹理透明（真实浏览器用例抓到），
   改用 2D 画布降采样。
+- 实现中发现：macOS 的 WebKit（桌面端 WKWebView）里指针事件的 `screenY` 是翻转的，按 screenX/Y 算拖拽位移
+  在 Chromium 里全绿、到桌面端上下颠倒。改为 `clientX/Y` + 舞台原点（独立窗口取原生侧已确认的窗口位置）；
+  真实浏览器用例改为 Chromium 与 WebKit 双内核，改回 screenX/Y 时 WebKit 组红 1 条、Chromium 组仍绿。
+- 验证：app 全量 612 文件 / 4288 条通过；真实浏览器 Chromium 7 条、WebKit 6 条通过；桌面端 Vitest 135 条、
+  Rust 91 条通过；插件包 35 条通过；tools 受影响用例映射 120 条通过；app 生产构建通过。
+- **未完成**：原生独立窗口的人工视觉验收（漫游移动窗口、点击穿透、右键快捷栏）。本机屏幕无法采集
+  （`screencapture` 报 could not create image from display），界面自动化工具未完成授权；原生侧只有
+  `decide_ignore` 纯函数的 4 条 Rust 用例，窗口移动与穿透轮询没有在真机上跑过。
 
 ## 已知口子
 

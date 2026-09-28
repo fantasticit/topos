@@ -64,8 +64,8 @@ function pointer(
   const event = createEvent[type](target);
   Object.defineProperties(event, {
     button: { value: 0 },
-    screenX: { value: point.x },
-    screenY: { value: point.y },
+    clientX: { value: point.x },
+    clientY: { value: point.y },
     pointerId: { value: 1 },
   });
   fireEvent(target, event);

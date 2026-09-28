@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import react from '@vitejs/plugin-react';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, webkit, type Browser, type BrowserType, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -17,6 +17,15 @@ let server: ViteDevServer;
 let browser: Browser;
 let baseUrl: string;
 
+/*
+ * 两种内核都跑：桌面端是 WKWebView。macOS 的 WebKit 里 `screenY` 是翻转的，
+ * 只跑 Chromium 时按 screenY 算拖拽位移的实现全绿，到了桌面端却上下颠倒。
+ */
+const ENGINES: readonly (readonly [string, BrowserType])[] = [
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+];
+
 beforeAll(async () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
   server = await createServer({
@@ -28,11 +37,9 @@ beforeAll(async () => {
   });
   await server.listen();
   baseUrl = server.resolvedUrls?.local[0] ?? '';
-  browser = await chromium.launch();
 }, 60_000);
 
 afterAll(async () => {
-  await browser?.close();
   await server?.close();
 });
 
@@ -69,7 +76,15 @@ async function petCenter(page: Page) {
   return { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 };
 }
 
-describe('桌宠编排（真实浏览器）', () => {
+describe.each(ENGINES)('桌宠编排（真实浏览器 · %s）', (name, engine) => {
+  beforeAll(async () => {
+    browser = await engine.launch();
+  }, 60_000);
+
+  afterAll(async () => {
+    await browser?.close();
+  });
+
   it('透明画布持续绘制待机片段，播完按动作链换下一段', async () => {
     // 朝向、待机、小动作（挥手）
     const page = await open('random=0.1,0.1,0.9,0.1');
@@ -157,16 +172,21 @@ describe('桌宠编排（真实浏览器）', () => {
     await page.close();
   });
 
-  it('全部内置宠物的待机片段都在 WebGL 中逐帧播放', async () => {
-    for (const pet of BUILT_IN_ANIMATED_PETS) {
-      const page = await open(`pet=${pet.id}&random=0.1`);
-      const canvas = page.locator('[data-pet-renderer="webgl"]');
-      const first = await canvas.screenshot();
-      await page.waitForTimeout(700);
-      expect(first.equals(await canvas.screenshot()), pet.id).toBe(false);
-      await page.close();
-    }
-  }, 180_000);
+  // 逐只遍历只在一种内核里跑：它守的是素材与纹理，不是内核差异。
+  it.skipIf(name !== 'Chromium')(
+    '全部内置宠物的待机片段都在 WebGL 中逐帧播放',
+    async () => {
+      for (const pet of BUILT_IN_ANIMATED_PETS) {
+        const page = await open(`pet=${pet.id}&random=0.1`);
+        const canvas = page.locator('[data-pet-renderer="webgl"]');
+        const first = await canvas.screenshot();
+        await page.waitForTimeout(700);
+        expect(first.equals(await canvas.screenshot()), pet.id).toBe(false);
+        await page.close();
+      }
+    },
+    180_000,
+  );
 
   it('独立窗口所有层都透明', async () => {
     const page = await browser.newPage({ viewport: { width: 248, height: 292 } });
