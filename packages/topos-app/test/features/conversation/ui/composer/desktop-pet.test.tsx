@@ -10,6 +10,8 @@ import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 
 const INSTALLED_PET = {
   ...DEFAULT_DESKTOP_PET,
+  // 默认宠物带视频档案（协议 v3）；这里测的是图集引擎，不能继承它。
+  video: undefined,
   id: 'test-v2-pet',
   name: '测试宠物',
   description: '测试 v2 动画图集',

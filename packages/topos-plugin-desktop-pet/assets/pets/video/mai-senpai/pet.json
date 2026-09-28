@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 3,
+  "renderer": "topos-video-v3",
+  "id": "mai-senpai",
+  "name": "麻衣学姐",
+  "description": "冷静温柔、会陪伴任务节奏的高清桌宠。",
+  "canvas": {
+    "width": 640,
+    "height": 360,
+    "feetY": 330,
+    "hitBox": [200, 50, 440, 335]
+  },
+  "clips": {
+    "click-joy": {
+      "duration": 5.04
+    },
+    "click-shy": {
+      "duration": 5.04
+    },
+    "dragged": {
+      "duration": 6.04
+    },
+    "idle": {
+      "duration": 8.04
+    },
+    "look-around": {
+      "duration": 8.04
+    },
+    "status-success": {
+      "duration": 6.04
+    },
+    "status-working": {
+      "duration": 8.04
+    },
+    "walk": {
+      "duration": 8.04
+    }
+  },
+  "animations": {
+    "idle": ["idle"],
+    "turn": ["look-around"],
+    "drag": ["dragged"],
+    "clicks": ["click-joy", "click-shy"],
+    "touch": {
+      "head": ["click-shy"]
+    },
+    "moves": [
+      {
+        "clip": "walk",
+        "leadSec": 1.5,
+        "tailSec": 2,
+        "minDist": 120,
+        "maxDist": 320
+      }
+    ],
+    "categories": [],
+    "workStatus": {
+      "working": ["status-working"],
+      "success": ["status-success"]
+    }
+  },
+  "weights": {
+    "idle": 40,
+    "turn": 10,
+    "move": 10
+  }
+}

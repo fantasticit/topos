@@ -21,5 +21,6 @@ if (scripted.length > 0) {
 const phase = (params.get('phase') ?? 'idle') as 'idle' | 'running' | 'needs-input';
 
 createRoot(document.getElementById('root') as HTMLElement).render(
-  <DesktopPet phase={phase} pet={pet} />,
+  // 这页验的是图集（v2）引擎：有视频档案的宠物会改走视频引擎，这里去掉它。
+  <DesktopPet phase={phase} pet={{ ...pet, video: undefined }} />,
 );

@@ -28,8 +28,18 @@ export const VIDEO_PETS_DIR = path.join(
 );
 const CLIP_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const SOURCE_EXT = ['.mp4', '.mov', '.webm'];
-/** 绿幕抠像：YUV 空间取色、边缘半透明过渡，再去掉发丝边缘的绿色溢色。 */
-const CHROMA = 'chromakey=color=0x00FF00:similarity=0.13:blend=0.07,despill=type=green:mix=0.6';
+/**
+ * 绿幕抠像按「绿色比红、蓝高出多少」取 alpha，而不是按离 #00FF00 的距离：视频模型在动作中途常把背景漂成偏暗、
+ * 偏灰的绿（实测从 (0,253,1) 漂到 (47,204,41)），固定色值加小容差会把整片背景留下来。
+ * 绿色优势 ≤ KEY_SOLID 视为人物、≥ KEY_CLEAR 视为背景，中间线性过渡给发丝边缘；随后去掉边缘的绿色溢色。
+ */
+const KEY_SOLID = 30;
+const KEY_CLEAR = 130;
+const GREEN_LEAD = 'g(X,Y)-max(r(X,Y),b(X,Y))';
+const CHROMA =
+  `format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':` +
+  `a='255-clip((${GREEN_LEAD}-${String(KEY_SOLID)})*255/${String(KEY_CLEAR - KEY_SOLID)},0,255)',` +
+  'despill=type=green:mix=0.6';
 
 function parseArgs(argv) {
   const [source, ...rest] = argv;
