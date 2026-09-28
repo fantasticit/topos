@@ -1,10 +1,11 @@
 import { DESKTOP_PET_ACTION_IDS, type DesktopPetMotionProfile } from './motion.js';
+import { petVideoProfileOf, type DesktopPetVideoProfile } from './video.js';
 
 declare global {
   interface ImportMeta {
     glob(
       pattern: string,
-      options: { readonly eager: true; readonly import: 'default'; readonly query: '?url' },
+      options: { readonly eager: true; readonly import: 'default'; readonly query?: '?url' },
     ): Record<string, unknown>;
   }
 }
@@ -14,6 +15,39 @@ const PET_ASSETS = import.meta.glob('../../assets/pets/**/*.webp', {
   import: 'default',
   query: '?url',
 }) as Readonly<Record<string, string>>;
+
+/*
+ * 视频片段宠物（协议 v3，`tools/pet-video/build.mjs` 产出）：assets/pets/video/<目录>/{pet.json, clips/*}。
+ * 按 pet.json 里的 id 挂到同 id 的内置宠物上：有视频档案的宠物走视频引擎，没有的继续用 v2 图集。
+ */
+const VIDEO_MANIFESTS = import.meta.glob('../../assets/pets/video/*/pet.json', {
+  eager: true,
+  import: 'default',
+}) as Readonly<Record<string, unknown>>;
+
+const VIDEO_FILES = import.meta.glob('../../assets/pets/video/*/clips/*.{webm,mov,png}', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+}) as Readonly<Record<string, string>>;
+
+function videoProfiles(): ReadonlyMap<string, DesktopPetVideoProfile> {
+  const profiles = new Map<string, DesktopPetVideoProfile>();
+  for (const [file, manifest] of Object.entries(VIDEO_MANIFESTS)) {
+    const dir = file.slice(0, -'pet.json'.length);
+    const profile = petVideoProfileOf(
+      manifest,
+      (clip, ext) => VIDEO_FILES[`${dir}clips/${clip}.${ext}`],
+    );
+    const id = (manifest as { readonly id?: unknown }).id;
+    if (profile !== undefined && typeof id === 'string') {
+      profiles.set(id, profile);
+    }
+  }
+  return profiles;
+}
+
+const VIDEO_PROFILES = videoProfiles();
 
 const KEY_FRAME_COUNTS = [6, 8, 8, 4, 5, 8, 6, 6, 6] as const;
 const TEXTURE_FRAME_COUNTS = [54, 72, 72, 36, 45, 72, 54, 54, 54] as const;
@@ -102,6 +136,8 @@ export interface AnimatedDesktopPet {
   readonly hdSpritesheet?: string | undefined;
   readonly aura?: DesktopPetAura | undefined;
   readonly motion: DesktopPetMotionProfile;
+  /** 视频片段档案（协议 v3）：存在时以它为准，走视频引擎。 */
+  readonly video?: DesktopPetVideoProfile | undefined;
 }
 
 export interface InstalledDesktopPet extends AnimatedDesktopPet {
@@ -127,6 +163,7 @@ function builtInPet(definition: BuiltInPetDefinition): AnimatedDesktopPet {
     ...(hdSpritesheet === undefined ? {} : { hdSpritesheet }),
     ...(halo === undefined || particles === undefined ? {} : { aura: { halo, particles } }),
     motion: builtInMotion(definition.id, hdSpritesheet === undefined ? 1 : 3),
+    ...(VIDEO_PROFILES.has(definition.id) ? { video: VIDEO_PROFILES.get(definition.id) } : {}),
   };
 }
 
