@@ -76,26 +76,34 @@ function invokeOf(globals: StandalonePetGlobals): Invoke | undefined {
 export function readStandalonePetSnapshot(storage: SnapshotStorageReader): StandalonePetSnapshot {
   try {
     const parsed = JSON.parse(storage.getItem(STANDALONE_PET_STORAGE_KEY) ?? 'null') as unknown;
-    if (typeof parsed !== 'object' || parsed === null) {
-      return FALLBACK_SNAPSHOT;
-    }
-    const row = parsed as Record<string, unknown>;
-    if (typeof row.visible !== 'boolean' || typeof row.selectedPetId !== 'string') {
-      return FALLBACK_SNAPSHOT;
-    }
-    return {
-      visible: row.visible,
-      selectedPetId: row.selectedPetId,
-      petScale: isDesktopPetScale(row.petScale) ? row.petScale : 1,
-      phase:
-        typeof row.phase === 'string' && PHASES.has(row.phase)
-          ? (row.phase as StandalonePetPhase)
-          : undefined,
-      ...(isInstalledPet(row.pet) ? { pet: row.pet } : {}),
-    };
+    return standalonePetSnapshotOf(parsed) ?? FALLBACK_SNAPSHOT;
   } catch {
     return FALLBACK_SNAPSHOT;
   }
+}
+
+/** 本地恢复与 BroadcastChannel 共用的唯一输入边界。非法快照不进入独立窗口运行时。 */
+export function standalonePetSnapshotOf(value: unknown): StandalonePetSnapshot | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  if (typeof row.visible !== 'boolean' || typeof row.selectedPetId !== 'string') {
+    return undefined;
+  }
+  if (row.pet !== undefined && !isInstalledPet(row.pet)) {
+    return undefined;
+  }
+  return {
+    visible: row.visible,
+    selectedPetId: row.selectedPetId,
+    petScale: isDesktopPetScale(row.petScale) ? row.petScale : 1,
+    phase:
+      typeof row.phase === 'string' && PHASES.has(row.phase)
+        ? (row.phase as StandalonePetPhase)
+        : undefined,
+    ...(row.pet === undefined ? {} : { pet: row.pet }),
+  };
 }
 
 export function writeStandalonePetSnapshot(
@@ -280,30 +288,24 @@ function isAura(value: unknown): boolean {
   return typeof aura.halo === 'string' && typeof aura.particles === 'string';
 }
 
-function hasPetVersionField(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null) {
+function hasPetVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
     return false;
   }
-  const row = value as Record<string, unknown>;
-  return (
-    Object.hasOwn(row, 'version') ||
-    Object.hasOwn(row, 'schemaVersion') ||
-    Object.hasOwn(row, 'spriteVersionNumber')
-  );
+  seen.add(value);
+  if (
+    !Array.isArray(value) &&
+    (Object.hasOwn(value, 'version') ||
+      Object.hasOwn(value, 'schemaVersion') ||
+      Object.hasOwn(value, 'spriteVersionNumber'))
+  ) {
+    return true;
+  }
+  return Object.values(value).some((one) => hasPetVersionField(one, seen));
 }
 
 function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
   if (typeof row.motion !== 'object' || row.motion === null) {
-    return false;
-  }
-  const motion = row.motion as Record<string, unknown>;
-  if (hasPetVersionField(motion)) {
-    return false;
-  }
-  if (
-    Array.isArray(motion.actions) &&
-    motion.actions.some((action) => hasPetVersionField(action))
-  ) {
     return false;
   }
   return desktopPetMotionProfileOf(row.motion) !== undefined;

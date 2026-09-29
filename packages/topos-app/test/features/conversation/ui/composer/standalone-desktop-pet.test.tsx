@@ -148,6 +148,58 @@ describe('独立桌宠窗口', () => {
     expect(onRestoreVisibility).toHaveBeenCalledOnce();
     expect(onRestoreVisibility).toHaveBeenCalledWith(true);
   });
+
+  it('忽略视频片段中夹带版本字段的广播快照', async () => {
+    vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+    const onWindowResize = vi.fn(async () => true);
+    const videoPet = BUILT_IN_ANIMATED_PETS.find((pet) => pet.video !== undefined);
+    const video = videoPet?.video;
+    expect(video).toBeDefined();
+    if (videoPet === undefined || video === undefined) {
+      return;
+    }
+    const idle = video.clips.idle;
+    expect(idle).toBeDefined();
+    if (idle === undefined) {
+      return;
+    }
+    const view = render(
+      <StandaloneDesktopPet
+        initialSnapshot={{ visible: true, selectedPetId: 'mai-senpai', petScale: 1, phase: 'idle' }}
+        channelName="test.desktop-pet"
+        onShowMain={async () => true}
+        {...WINDOW_PROPS}
+        onClose={async () => true}
+        onRestoreVisibility={async () => true}
+        onWindowResize={onWindowResize}
+      />,
+    );
+    await waitFor(() => expect(onWindowResize).toHaveBeenCalledWith(1));
+
+    await act(async () => {
+      channels[0]?.onmessage?.({
+        data: {
+          visible: true,
+          selectedPetId: videoPet.id,
+          petScale: 4,
+          phase: 'running',
+          pet: {
+            ...videoPet,
+            video: {
+              ...video,
+              clips: {
+                ...video.clips,
+                idle: { ...idle, schemaVersion: 2 },
+              },
+            },
+          },
+        },
+      } as MessageEvent);
+    });
+
+    expect(onWindowResize).not.toHaveBeenCalledWith(4);
+    expect(view.getByRole('button', { name: /拖动可移动/ }).style.width).toBe('192px');
+  });
 });
 
 describe('独立桌宠窗口的动作条带与主题光效', () => {

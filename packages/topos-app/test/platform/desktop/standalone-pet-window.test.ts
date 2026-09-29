@@ -245,6 +245,24 @@ describe('独立桌宠窗口桥', () => {
         },
       },
     ],
+    [
+      '视频片段',
+      {
+        video: {
+          clips: { idle: { duration: 3, schemaVersion: 2 } },
+          animations: { idle: ['idle'] },
+        },
+      },
+    ],
+    [
+      '视频移动项',
+      {
+        video: {
+          clips: { idle: { duration: 3 } },
+          animations: { idle: ['idle'], moves: [{ clip: 'idle', version: 2 }] },
+        },
+      },
+    ],
   ])('独立窗口拒绝带版本字段的%s快照', (_label, legacyFields) => {
     const serialized = JSON.stringify({
       ...SNAPSHOT,

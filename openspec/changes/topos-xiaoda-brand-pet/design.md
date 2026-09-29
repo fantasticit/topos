@@ -51,12 +51,12 @@ PNG 小搭桌宠接入对话输入区上沿。运行时包名、安装标识、�
 
 ![小搭双耳品牌与动作系统](assets/xiaoda-two-ear-brand-motion-v1.png)
 
-### S6 · 固定品牌资产与桌宠版本边界 · v3 · 2026-09-23 · 已确认
+### S6 · 固定品牌资产与桌宠边界 · v3 · 2026-09-23 · 已确认
 
 App Icon、横版 Logo 与产品头像固定使用本轮确认的几何对话标志，不再随角色造型变化；
 对应原始母版分别为 `xiaoda-brand-app-icon-master.png`、`xiaoda-brand-lockup-master.png` 与
-`xiaoda-brand-mark-master.png`。双耳 PNG 角色从品牌身份中解耦，登记为桌宠 `xiaoda-v1`；
-后续桌宠允许新增 V2、V3 并存，但不得覆盖 V1 或替换上述固定品牌资产。
+`xiaoda-brand-mark-master.png`。双耳 PNG 角色从品牌身份中解耦，作为独立桌宠资产保留；
+后续桌宠使用各自的稳定标识与显示名称并存，不得覆盖既有宠物或替换上述固定品牌资产。
 
 ### S7 · 暗色字标对比度 · v1 · 2026-09-27 · 待实现
 

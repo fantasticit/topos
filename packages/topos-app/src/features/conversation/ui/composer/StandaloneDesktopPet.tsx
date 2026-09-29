@@ -14,17 +14,15 @@ import {
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
+import {
+  standalonePetSnapshotOf,
+  type StandalonePetSnapshot,
+} from '@/platform/desktop/standalone-pet-window.js';
 import styles from './standalone-desktop-pet.module.css';
 
 const TOOLBAR_TIMEOUT_MS = 4_000;
 
-export interface StandaloneDesktopPetSnapshot {
-  readonly visible: boolean;
-  readonly selectedPetId: string;
-  readonly petScale: number;
-  readonly phase: 'idle' | 'queued' | 'running' | 'needs-input' | 'error' | undefined;
-  readonly pet?: AnimatedDesktopPet | undefined;
-}
+export type StandaloneDesktopPetSnapshot = StandalonePetSnapshot;
 
 interface StandaloneDesktopPetProps {
   readonly initialSnapshot: StandaloneDesktopPetSnapshot;
@@ -121,8 +119,11 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
       return undefined;
     }
     channel.current = new BroadcastChannel(props.channelName);
-    channel.current.onmessage = (event: MessageEvent<StandaloneDesktopPetSnapshot>) => {
-      applySnapshot(event.data);
+    channel.current.onmessage = (event: MessageEvent<unknown>) => {
+      const next = standalonePetSnapshotOf(event.data);
+      if (next !== undefined) {
+        applySnapshot(next);
+      }
     };
     channel.current.postMessage({ type: 'asset-request' });
     return () => {

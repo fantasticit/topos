@@ -4,8 +4,8 @@
 
 ![透明视频桌宠引擎初稿](../../assets/ux-01-transparent-video-engine.png)
 
-- 屏幕：V1「透明视频桌宠引擎」
-- 版本：v1
+- 屏幕：「透明视频桌宠引擎」
+- 稿次：第 1 稿
 - 日期：2026-09-26
 - 状态：初稿
 - 可编辑设计源：`../../assets/ux-01-transparent-video-engine.py`
@@ -13,24 +13,24 @@
 
 ![Retina 动作时间线初稿](../../assets/ux-02-retina-motion-timeline.png)
 
-- 屏幕：V2「Retina 动作时间线」
-- 版本：v2
+- 屏幕：「Retina 动作时间线」
+- 稿次：第 2 稿
 - 日期：2026-09-27
 - 状态：初稿
 - 可编辑设计源：`../../assets/ux-02-retina-motion-timeline.py`
 
 ![完整慢动作时间线初稿](../../assets/ux-03-slow-complete-motion.png)
 
-- 屏幕：V3「完整慢动作时间线」
-- 版本：v3
+- 屏幕：「完整慢动作时间线」
+- 稿次：第 3 稿
 - 日期：2026-09-27
 - 状态：初稿
 - 可编辑设计源：`../../assets/ux-03-slow-complete-motion.py`
 
 ![高密度真实动作资产初稿](../../assets/ux-04-high-density-motion.png)
 
-- 屏幕：V4「高密度真实动作资产」
-- 版本：v4
+- 屏幕：「高密度真实动作资产」
+- 稿次：第 4 稿
 - 日期：2026-09-27
 - 状态：初稿
 - 可编辑设计源：`../../assets/ux-04-high-density-motion.py`
