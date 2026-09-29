@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>Windows 任务栏图标对照稿</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        display: grid;
+        place-items: center;
+        padding: var(--space-page-block) var(--space-page-inline);
+        color: hsl(var(--foreground));
+        background: hsl(var(--background));
+        font-family: var(--font-sans);
+      }
+
+      main {
+        width: min(960px, 100%);
+        display: grid;
+        gap: var(--space-panel);
+      }
+
+      h1,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 28px;
+        letter-spacing: -0.02em;
+      }
+
+      .intro {
+        color: hsl(var(--muted-foreground));
+        line-height: 1.6;
+      }
+
+      .comparison {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-card);
+      }
+
+      .sample {
+        display: grid;
+        gap: var(--card-section-gap);
+        padding: var(--space-card);
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+      }
+
+      .sample h2 {
+        margin: 0;
+        font-size: 16px;
+      }
+
+      .taskbar {
+        min-height: 72px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        border-radius: var(--radius-control);
+        background: hsl(var(--muted));
+      }
+
+      .slot {
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+      }
+
+      .slot::before {
+        content: '';
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        background: hsl(var(--muted-foreground) / 0.24);
+      }
+
+      .slot.active {
+        border-bottom: 2px solid hsl(var(--tone-blue));
+      }
+
+      .slot.active::before {
+        display: none;
+      }
+
+      .current,
+      .proposed {
+        width: 32px;
+        height: 32px;
+        object-fit: contain;
+      }
+
+      .proposed-frame {
+        width: 32px;
+        height: 32px;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+      }
+
+      .proposed {
+        width: 38px;
+        height: 38px;
+        max-width: none;
+      }
+
+      .measure {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--card-content-gap);
+        color: hsl(var(--muted-foreground));
+        font-size: 13px;
+      }
+
+      .magnified {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--space-card);
+        align-items: center;
+      }
+
+      .pixel-preview {
+        min-height: 240px;
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-sm);
+      }
+
+      .pixel-preview > img,
+      .pixel-preview .proposed-frame {
+        transform: scale(5);
+        image-rendering: pixelated;
+      }
+
+      @media (max-width: 700px) {
+        .comparison,
+        .magnified {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Windows 任务栏图标尺寸</h1>
+        <p class="intro">保留安装包 App Icon，只把运行中主窗口切换为适合 32px 槽位的透明品牌标志。</p>
+      </header>
+      <section class="comparison" aria-label="任务栏实际尺寸对照">
+        <article class="sample">
+          <h2>当前 · App Icon 二次内缩</h2>
+          <div class="taskbar">
+            <span class="slot"></span>
+            <span class="slot active"><img class="current" src="../../../../packages/topos-desktop/app-icon.png" alt="" /></span>
+            <span class="slot"></span>
+          </div>
+          <div class="measure"><span>32px 槽位</span><span>标志被底板再次缩小</span></div>
+        </article>
+        <article class="sample">
+          <h2>修改后 · 专用透明标志</h2>
+          <div class="taskbar">
+            <span class="slot"></span>
+            <span class="slot active"><span class="proposed-frame"><img class="proposed" src="../../../../packages/topos-app/src/assets/xiaoda-mark.png" alt="" /></span></span>
+            <span class="slot"></span>
+          </div>
+          <div class="measure"><span>32px 槽位</span><span>有效墨迹约 29×26px</span></div>
+        </article>
+      </section>
+      <section class="magnified" aria-label="五倍像素对照">
+        <div class="pixel-preview"><img class="current" src="../../../../packages/topos-desktop/app-icon.png" alt="当前图标五倍预览" /></div>
+        <div class="pixel-preview"><span class="proposed-frame"><img class="proposed" src="../../../../packages/topos-app/src/assets/xiaoda-mark.png" alt="修改后图标五倍预览" /></span></div>
+      </section>
+    </main>
+    <script>
+      const theme = new URLSearchParams(location.search).get('theme');
+      if (theme === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+        for (const image of document.querySelectorAll('.proposed')) {
+          image.src = '../../../../packages/topos-app/src/assets/xiaoda-mark-dark.png';
+        }
+      }
+    </script>
+  </body>
+</html>
