@@ -104,6 +104,19 @@ describe('跨平台桌面框架', () => {
     await page.close();
   });
 
+  it.each(['macos', 'windows'] as const)('%s 文件预览入口贴近任务标题行右缘', async (platform) => {
+    const page = await open(platform);
+    const workbar = await page.locator('[data-workbar]').boundingBox();
+    const toggle = await page.locator('[data-inspector-toggle]').boundingBox();
+
+    expect(toggle?.width).toBe(32);
+    expect(toggle?.height).toBe(32);
+    expect(
+      (workbar?.x ?? 0) + (workbar?.width ?? 0) - ((toggle?.x ?? 0) + (toggle?.width ?? 0)),
+    ).toBe(16);
+    await page.close();
+  });
+
   it('Windows 左置全局入口、右置窗控，文件预览贴在最右轨', async () => {
     const page = await open('windows');
     const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();

@@ -7,7 +7,7 @@
 
 ![S9 文件预览入口右对齐](assets/shell-layout-v7-preview-toggle-right.png)
 
-版本 v7 · 2026-09-29 · 状态：**初稿／待实现验收** · 设计源：
+版本 v7 · 2026-09-29 · 状态：**已实现并完成组件视觉验收** · 设计源：
 `assets/shell-layout-v7-preview-toggle-right.svg`
 
 ### v7 布局裁决
@@ -18,6 +18,13 @@
    推出可视区或挤压热区。
 3. **平台结构不变。** macOS 继续使用 48px 单层标题栏，Windows 继续使用双层标题栏；本次
    只统一任务标题行的右侧几何，不改窗口控制、预览列或窄窗口覆盖逻辑。
+
+### v7 实现验收
+
+![S9 文件预览入口实现验收](assets/shell-layout-implemented-v7-preview-toggle-right.png)
+
+真实 `AppShell`、任务工作栏与最右文件预览列的 macOS 组件夹具确认：入口热区保持
+32×32px，右缘距任务列右缘实测 16px；预览标题与预览正文仍固定在最右列。
 
 ## UX macOS 收起态控制区修正版 v6
 
@@ -108,11 +115,11 @@
 
 ### v4 实现验收
 
-| 状态 | 实现截图 |
-| --- | --- |
-| macOS · 侧栏展开 · 亮色 | ![macOS 单层标题栏实现](assets/shell-layout-implemented-v4-macos-light.png) |
-| macOS · 侧栏关闭 · 暗色 | ![macOS 单层标题栏关闭态](assets/shell-layout-implemented-v4-macos-dark-collapsed.png) |
-| Windows · 侧栏展开 · 亮色 | ![Windows 双层标题栏回归验收](assets/shell-layout-implemented-v4-windows-light.png) |
+| 状态                      | 实现截图                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| macOS · 侧栏展开 · 亮色   | ![macOS 单层标题栏实现](assets/shell-layout-implemented-v4-macos-light.png)            |
+| macOS · 侧栏关闭 · 暗色   | ![macOS 单层标题栏关闭态](assets/shell-layout-implemented-v4-macos-dark-collapsed.png) |
+| Windows · 侧栏展开 · 亮色 | ![Windows 双层标题栏回归验收](assets/shell-layout-implemented-v4-windows-light.png)    |
 
 实际组件截图确认：macOS 主列任务标题与最右预览标题均位于窗口顶部 48px 水平带，侧栏
 品牌和任务正文紧接其下；Windows 仍保留独立窗控行与第二层任务标题行。浏览器夹具不伪造
@@ -178,21 +185,21 @@ AppKit 绘制的交通灯，但继续验证首个应用按钮位于 69px 系统�
 
 ### v2 与平台差异
 
-| 项目 | macOS | Windows |
-| --- | --- | --- |
-| 第一层左端 | 交通灯 → 应用按钮 | 应用按钮 |
-| 第一层右端 | 应用级右侧操作 | 应用级右侧操作 → 最小化、最大化、关闭 |
-| 第二层 | 任务标题／最右文件预览标题 | 与 macOS 相同 |
-| 侧栏关闭 | 导航列宽度为 0 | 导航列宽度为 0 |
+| 项目       | macOS                      | Windows                               |
+| ---------- | -------------------------- | ------------------------------------- |
+| 第一层左端 | 交通灯 → 应用按钮          | 应用按钮                              |
+| 第一层右端 | 应用级右侧操作             | 应用级右侧操作 → 最小化、最大化、关闭 |
+| 第二层     | 任务标题／最右文件预览标题 | 与 macOS 相同                         |
+| 侧栏关闭   | 导航列宽度为 0             | 导航列宽度为 0                        |
 
 ### v2 实现验收
 
-| 状态 | 实现截图 |
-| --- | --- |
-| Windows · 侧栏展开 · 亮色 | ![Windows 展开实现](assets/shell-layout-implemented-v2-windows-expanded-light.png) |
+| 状态                      | 实现截图                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| Windows · 侧栏展开 · 亮色 | ![Windows 展开实现](assets/shell-layout-implemented-v2-windows-expanded-light.png)  |
 | Windows · 侧栏关闭 · 亮色 | ![Windows 关闭实现](assets/shell-layout-implemented-v2-windows-collapsed-light.png) |
-| macOS · 侧栏展开 · 亮色 | ![macOS 展开实现](assets/shell-layout-implemented-v2-macos-expanded-light.png) |
-| macOS · 侧栏关闭 · 暗色 | ![macOS 关闭暗色实现](assets/shell-layout-implemented-v2-macos-collapsed-dark.png) |
+| macOS · 侧栏展开 · 亮色   | ![macOS 展开实现](assets/shell-layout-implemented-v2-macos-expanded-light.png)      |
+| macOS · 侧栏关闭 · 暗色   | ![macOS 关闭暗色实现](assets/shell-layout-implemented-v2-macos-collapsed-dark.png)  |
 
 实现以真实 `AppShell`、`AppWorkbar`、顶部应用按钮和预览列组件渲染。浏览器夹具不伪造
 macOS 原生交通灯，只验证应用按钮位于交通灯安全区之后；Windows 自绘窗口控制参与截图。
@@ -245,21 +252,21 @@ macOS 原生交通灯，只验证应用按钮位于交通灯安全区之后；Wi
 
 ## 平台差异
 
-| 项目 | macOS | Windows |
-| --- | --- | --- |
-| 系统按钮 | 保留系统交通灯，内容让出其真实安全区 | 使用既有自绘最小化、最大化、关闭 |
-| 标题栏 | 覆盖进 WebView，与窗口顶部融合 | 48px 整窗标题栏，窗口控制固定右端 |
-| 左侧工具顺序 | 交通灯 → 折栏 → 搜索 | 折栏 → 搜索；可扩展操作进入更多菜单 |
-| 拖拽区 | 按钮之外的标题栏空白 | 左右控制组之间的标题栏空白 |
-| 收起侧栏 | 不再为交通灯加宽；交通灯已归标题栏安全区 | 使用既有 64px 收起宽度 |
+| 项目         | macOS                                    | Windows                             |
+| ------------ | ---------------------------------------- | ----------------------------------- |
+| 系统按钮     | 保留系统交通灯，内容让出其真实安全区     | 使用既有自绘最小化、最大化、关闭    |
+| 标题栏       | 覆盖进 WebView，与窗口顶部融合           | 48px 整窗标题栏，窗口控制固定右端   |
+| 左侧工具顺序 | 交通灯 → 折栏 → 搜索                     | 折栏 → 搜索；可扩展操作进入更多菜单 |
+| 拖拽区       | 按钮之外的标题栏空白                     | 左右控制组之间的标题栏空白          |
+| 收起侧栏     | 不再为交通灯加宽；交通灯已归标题栏安全区 | 使用既有 64px 收起宽度              |
 
 ## 验收映射
 
-| 屏幕 | 行为场景 | 主题与边界 |
-| --- | --- | --- |
-| S1 | macOS 展开/收起侧栏、搜索、打开/关闭文件、拖拽预览宽度 | 亮/暗；1440px；长标题；键盘焦点；减少动态效果 |
-| S2 | Windows 展开/收起侧栏、搜索、窗口控制、打开/关闭文件 | 亮/暗；1440px；最大化；长标题；键盘焦点 |
-| S1/S2 降级 | ≤760px 打开文件预览 | 覆盖式面板；关闭路径常驻；正文不横向滚动 |
+| 屏幕       | 行为场景                                               | 主题与边界                                    |
+| ---------- | ------------------------------------------------------ | --------------------------------------------- |
+| S1         | macOS 展开/收起侧栏、搜索、打开/关闭文件、拖拽预览宽度 | 亮/暗；1440px；长标题；键盘焦点；减少动态效果 |
+| S2         | Windows 展开/收起侧栏、搜索、窗口控制、打开/关闭文件   | 亮/暗；1440px；最大化；长标题；键盘焦点       |
+| S1/S2 降级 | ≤760px 打开文件预览                                    | 覆盖式面板；关闭路径常驻；正文不横向滚动      |
 
 ## 实现验收
 

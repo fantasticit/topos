@@ -7,7 +7,7 @@
   min-width: 0;
   height: var(--shell-titlebar-height, 54px);
   min-height: var(--shell-titlebar-height, 54px);
-  padding: 0 20px 0 var(--shell-workbar-left-safe, 20px);
+  padding: 0 0 0 var(--shell-workbar-left-safe, 20px);
   background: transparent;
   cursor: default;
   -webkit-user-select: none;

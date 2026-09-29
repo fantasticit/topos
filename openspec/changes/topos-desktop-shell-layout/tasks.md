@@ -3,90 +3,94 @@
 ## v7 文件预览入口右对齐
 
 - [x] 根因调查：标题栏外层 20px 与内容层 16px 的右内边距叠加，文件预览入口实测距任务列
-  右缘 36px。
+      右缘 36px。
 - [x] 归档 S9 前后对照初稿，明确只保留 16px 内容内边距，按钮热区与平台结构不变。
-- [ ] Red：增加任务标题行右侧几何断言，确认旧实现因 36px 间距失败。
-- [ ] Green：移除标题栏外层重复右内边距，使文件预览入口距任务列右缘 16px。
-- [ ] 完成真实 macOS 开发窗口视觉验收、手工变异与最终验证。
+- [x] Red：增加任务标题行右侧几何断言；旧实现 macOS、Windows 各红 1 条，均实测 36px。
+- [x] Green：移除标题栏外层重复右内边距，使文件预览入口距任务列右缘 16px。
+- [x] 使用真实 `AppShell` 组件夹具完成 macOS 视觉验收，确认按钮热区与最右预览列不变。
+- [x] 手工变异：恢复外层 20px 右内边距后 8 条浏览器场景红 2 条，均由 16px 回归为
+      36px；随后逐字节还原实现。
+- [x] 最终验证：8 条跨平台浏览器场景、35 条应用框架单元用例、TypeScript、ESLint 与
+  `git diff --check` 通过；`impeccable detect --scope layout` 返回空数组。
 
 ## v6 macOS 收起态控制区
 
 - [x] 根因调查：收起态工作栏从 `x=0` 开始且层级为 4，顶部按钮层级为 3；四个按钮中心
-  实际命中任务标题或工作栏容器，导致标题重叠且按钮失效。
+      实际命中任务标题或工作栏容器，导致标题重叠且按钮失效。
 - [x] 核对 Tauri 2.11 本地源码，确认 `trafficLightPosition` 可移动 AppKit 原生交通灯，
-  无需自绘系统按钮。
+      无需自绘系统按钮。
 - [x] 归档 S8 初稿，明确原生交通灯居中、236px 顶栏安全区与独立按钮命中层。
 - [x] Red：旧实现的任务标题从 `x=52` 开始，按钮中心命中任务工作栏；桌面配置没有原生
-  交通灯位置。6 条浏览器场景红 2 条，4 条桌面配置用例红 1 条。
+      交通灯位置。6 条浏览器场景红 2 条，4 条桌面配置用例红 1 条。
 - [x] Green：移动原生交通灯、恢复应用按钮居中、为收起态工作栏让位并修正堆叠顺序。
 - [x] 真实 macOS 任务窗口确认长标题不重叠；辅助功能接口实际点击折栏与搜索，搜索面板
-  成功打开。
+      成功打开。
 - [x] 手工变异：把 macOS 工具层降回 3 后浏览器用例红 1 条；把交通灯 `y` 改回 17 后
-  桌面配置用例红 1 条；均还原到实现值。
+      桌面配置用例红 1 条；均还原到实现值。
 - [x] 最终验证：6 条跨平台浏览器场景、23 条应用框架单元用例、4 条桌面配置用例、
-  TypeScript、ESLint、Rust `cargo check` 与 `git diff --check` 通过；设计扫描返回空数组。
+      TypeScript、ESLint、Rust `cargo check` 与 `git diff --check` 通过；设计扫描返回空数组。
 
 ## v5 macOS 原生控制中心线
 
 - [x] 根因调查：AppKit 标准交通灯中心约为 `16px`，WebView 工具按 48px 标题栏居中于
-  `24px`，两套坐标相差约 8px；下边框来自未被 macOS 覆盖规则清除的通用样式。
+      `24px`，两套坐标相差约 8px；下边框来自未被 macOS 覆盖规则清除的通用样式。
 - [x] 归档 S7 初稿，明确应用图标服从系统中心线、macOS 不画标题栏下边框且 Windows 不变。
 - [x] Red：补充 macOS 工具中心线几何场景；旧实现红 1 条，按钮中心实测 `23.5px`。
 - [x] Green：只校准 macOS 标题栏工具组并清除其下边框，不改变按钮命中区与任务区几何。
 - [x] 在真实 macOS 开发壳中截图确认图标与交通灯对齐，且横向下边框消失。
 - [x] 手工变异：把工具组高度改回 100% 后，按钮中心回到 `24px`，5 条浏览器场景红 1 条；
-  随后逐字节还原实现。
+      随后逐字节还原实现。
 - [x] 最终验证：5 条跨平台浏览器场景、14 条桌面框架单元用例、TypeScript、ESLint 与
-  `git diff --check` 通过；`impeccable detect --scope layout` 返回空数组。
+      `git diff --check` 通过；`impeccable detect --scope layout` 返回空数组。
 
 ## v4 macOS 单层标题栏
 
 - [x] 对照用户提供的 macOS 参考图，确认当前过高来自把 Windows 的第二层任务标题栏照搬到
-  macOS，而不是第一层 48px 本身。
+      macOS，而不是第一层 48px 本身。
 - [x] 归档 S6 前后对照初稿与可编辑 SVG，明确 macOS 单层、Windows 双层的平台差异。
 - [x] 更新 spec：macOS 任务标题／预览标题进入系统标题栏并垂直居中，正文顶到其下沿。
 - [x] Red：补充 macOS 单层与 Windows 双层的浏览器几何场景；旧实现红 1 条，任务标题实测
-  位于 `y=48` 而不是标题栏的 `y=0`。
+      位于 `y=48` 而不是标题栏的 `y=0`。
 - [x] Green：仅在 macOS 覆盖式标题栏下取消第二层垂直占位，保留原组件与交互接线。
 - [x] 对照 S6 完成 macOS 亮／暗、侧栏展开／关闭及预览开／关验收，并确认 Windows 无回归。
 - [x] 手工变异：把 macOS 工作区移回第二栅格行后，5 条浏览器场景红 1 条；任务标题偏移
-  到 `y=543`，证明单层几何断言具有区分力，随后逐字节还原实现。
+      到 `y=543`，证明单层几何断言具有区分力，随后逐字节还原实现。
 - [x] 最终验证：5 条跨平台浏览器场景、14 条桌面框架单元用例、TypeScript、ESLint 与
-  `git diff --check` 通过；`impeccable detect --scope layout` 返回空数组。
+      `git diff --check` 通过；`impeccable detect --scope layout` 返回空数组。
 
 ## v3 标题栏密度
 
 - [x] 对照用户提供的参考图与真实 macOS 开发窗口，确认过高来源是 macOS 第一层标题栏
-  单独使用 56px，而非顶部按钮或第二层标题行的内部间距。
+      单独使用 56px，而非顶部按钮或第二层标题行的内部间距。
 - [x] 归档 S5 前后对照初稿与可编辑 SVG，明确只把 macOS 第一层收至 48px。
 - [x] 更新 spec：两平台共享 48px 紧凑操作带，同时保留各自原生窗口控制几何。
 - [x] Red：将 macOS 框架几何期望改为 48px，旧实现红 1 条并实测返回 56px。
 - [x] Green：统一 macOS / Windows 第一层标题栏高度，不改变按钮命中区与两层结构。
 - [x] 对照参考图完成 macOS 亮色实现截图验收；5 条浏览器场景同时覆盖 Windows、暗色、
-  侧栏关闭和窄窗口。
+      侧栏关闭和窄窗口。
 - [x] 手工变异：把 macOS 高度改回 56px 后浏览器用例红 1 条；还原后
-  `window-chrome.ts` SHA-1 为 `392ac04433a3fa359c85fb27207a59f4a3c214ac`，与变异前一致。
+      `window-chrome.ts` SHA-1 为 `392ac04433a3fa359c85fb27207a59f4a3c214ac`，与变异前一致。
 - [x] 最终验证：12 条窗口几何单元用例、5 条跨平台浏览器用例、TypeScript、ESLint 通过；
-  `impeccable detect --scope layout` 返回空数组。
+      `impeccable detect --scope layout` 返回空数组。
 
 ## v2 结构纠正
 
 - [x] 根因调查：确认绝对定位的第一层与从 `y=0` 开始的 `AppWorkbar` 重叠，且
-  `collapsedWidth=64` 与用户确认的零宽关闭态冲突。
+      `collapsedWidth=64` 与用户确认的零宽关闭态冲突。
 - [x] 归档 S3/S4 修正版初稿与 HTML 设计源，标明 v1 被替代的结构裁决。
 - [x] Red：7 条定向单元用例红 3 条；浏览器量到任务标题 `y=0`、关闭侧栏仍为 64px。
 - [x] Green：实现两层顶部结构、零宽关闭态与完整顶部应用按钮。
 - [x] Refactor：第一层占据根栅格首行，第二层与预览列共享其下方工作区；`AppWorkbar`
-  不再重复为 Windows 窗口控制制造平衡占位。
+      不再重复为 Windows 窗口控制制造平衡占位。
 - [x] Wire：折栏、搜索、新建与更多菜单接回既有动作；预览沿用既有打开、关闭和调宽接线。
 - [x] 关闭侧栏时卸载导航内容，避免零宽按钮残留在键盘顺序中。
 - [x] 对照 S3/S4 完成 Windows、macOS、亮暗与窄窗口视觉验收。
 - [x] 手工变异：将根栅格第一行改为 `0` 后浏览器用例红 1 条；还原后
-  `layout.module.css` SHA-1 为 `aaf34b5b747e9cf647189d4a1a7460397a51b31b`，与变异前一致。
+      `layout.module.css` SHA-1 为 `aaf34b5b747e9cf647189d4a1a7460397a51b31b`，与变异前一致。
 - [x] 最终验证：63 条桌面框架单元／集成用例、5 条隔离浏览器用例、TypeScript 与 lint
-  通过；`impeccable detect --scope layout` 返回空数组。
+      通过；`impeccable detect --scope layout` 返回空数组。
 - [ ] 仓库原有 `chrome-alignment.browser.test.ts` 仍因 `@nslide/sdk` 及其可选 peer 缺失
-  无法启动；本 change 的隔离夹具不引入该 SDK，已独立全绿。
+      无法启动；本 change 的隔离夹具不引入该 SDK，已独立全绿。
 
 ## UX 初稿与 spec
 
@@ -107,10 +111,10 @@
 ## 验证
 
 - [x] 手工变异检验：将标题栏工具移回标题栏外，2 条定向用例红 1 条；还原后 SHA-1
-  `2b72fcedf6ded5cac4df3d74ced629c28e28fa1d` 与变异前一致。
+      `2b72fcedf6ded5cac4df3d74ced629c28e28fa1d` 与变异前一致。
 - [x] 运行 35 条定向用例、4 条跨平台浏览器用例、`@topos/app` 类型检查与 lint。
 - [ ] 生产构建：TypeScript 构建通过；Vite 在仓库现有 `@nslide/sdk` 可选依赖缺失处停止，
-  与本 change 无关，未伪报通过。
+      与本 change 无关，未伪报通过。
 - [x] 在 macOS / Windows 两档、亮 / 暗主题、1440px / 760px 窗口完成批量几何与视觉检查。
 - [x] 将实现验收截图写入本 change，对照 S1 / S2 记录偏差与原因。
 - [x] 运行 `impeccable detect` 检查所有改动的界面目标。
