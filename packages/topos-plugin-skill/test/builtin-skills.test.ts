@@ -29,6 +29,12 @@ const DOMAIN_WORDS = [
   '版式',
 ];
 
+function sourceReadingViolations(body: string): string[] {
+  const statements =
+    body.match(/[^，；。\n]*(?:读取|阅读|调查|查看).{0,20}(?:源码|实现)[^，；。\n]*/gu) ?? [];
+  return statements.filter((statement) => !/不要|不得|禁止|不转而/u.test(statement));
+}
+
 describe('包自带的技能', () => {
   it('运行时保留领域无关的插件与桌宠制作技能', async () => {
     expect(await createBuiltinSkills().list()).toEqual([
@@ -56,7 +62,13 @@ describe('包自带的技能', () => {
     const body = (await createBuiltinSkills().load('create-desktop-pet')) as string;
 
     expect(body).not.toContain('packages/topos-plugin-desktop-pet/src');
-    expect(body).not.toMatch(/读取.{0,12}(?:源码|实现)|源码.{0,12}(?:读取|调查)/u);
+    expect(body).toContain('不要要求用户提供 Topos 仓库，也不要通过阅读 Topos 源码来猜格式。');
+    expect(sourceReadingViolations(body)).toEqual([]);
+    const positiveMutation = body.replace(
+      '也不要通过阅读 Topos 源码来猜格式',
+      '应通过阅读 Topos 源码来猜格式',
+    );
+    expect(sourceReadingViolations(positiveMutation)).toEqual(['应通过阅读 Topos 源码来猜格式']);
     expect(body).toContain('spritesheet.webp');
     expect(body).toContain('renderer: "topos-webgl"');
     expect(body).toContain('image_generate');
