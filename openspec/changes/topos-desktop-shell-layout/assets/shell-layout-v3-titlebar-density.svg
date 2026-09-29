@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="330" viewBox="0 0 1440 330">
+  <rect width="1440" height="330" fill="#101114"/>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; fill: #202124; }
+    .label { fill: #d9dce2; font-size: 16px; font-weight: 600; }
+    .note { fill: #aeb4bf; font-size: 13px; }
+    .title { font-size: 15px; font-weight: 600; }
+    .muted { fill: #6f747d; font-size: 14px; }
+    .icon { fill: none; stroke: #666b73; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .measure { fill: none; stroke: #4f8cff; stroke-width: 1.5; }
+    .measure-text { fill: #7dabff; font-size: 13px; font-weight: 600; }
+  </style>
+
+  <text class="label" x="28" y="29" fill="#d9dce2">当前 · 56px</text>
+  <text class="note" x="132" y="29" fill="#aeb4bf">窗口操作带偏厚，压低了任务工作区的起点</text>
+  <g transform="translate(28 43)">
+    <rect width="1384" height="112" rx="16" fill="#f7f7f8"/>
+    <path d="M0 56H1384" stroke="#dedfe3"/>
+    <rect y="56" width="236" height="56" fill="#f3f3f5"/>
+    <circle cx="22" cy="28" r="7" fill="#ff5f57"/><circle cx="44" cy="28" r="7" fill="#ffbd2e"/><circle cx="66" cy="28" r="7" fill="#28c840"/>
+    <rect class="icon" x="86" y="20" width="16" height="16" rx="3"/><path class="icon" d="M94 20v16"/>
+    <circle class="icon" cx="127" cy="27" r="7"/><path class="icon" d="m132 32 5 5"/>
+    <circle cx="166" cy="27" r="2" fill="#666b73"/><circle cx="174" cy="27" r="2" fill="#666b73"/><circle cx="182" cy="27" r="2" fill="#666b73"/>
+    <text class="title" x="268" y="90">华为云国庆海报设计</text>
+    <path class="icon" d="M1328 77h18v18h-18zM1337 77v18"/>
+    <text class="muted" x="1188" y="90">文件预览</text>
+    <path class="measure" d="M1404 0h-10m10 56h-10m5-56v56"/>
+    <text class="measure-text" x="1348" y="34">56px</text>
+  </g>
+
+  <text class="label" x="28" y="196" fill="#d9dce2">调整 · 48px</text>
+  <text class="note" x="132" y="196" fill="#aeb4bf">与 Windows 紧凑档一致；34px 控件保留 7px 上下间距</text>
+  <g transform="translate(28 210)">
+    <rect width="1384" height="104" rx="16" fill="#f7f7f8"/>
+    <path d="M0 48H1384" stroke="#dedfe3"/>
+    <rect y="48" width="236" height="56" fill="#f3f3f5"/>
+    <circle cx="22" cy="24" r="7" fill="#ff5f57"/><circle cx="44" cy="24" r="7" fill="#ffbd2e"/><circle cx="66" cy="24" r="7" fill="#28c840"/>
+    <rect class="icon" x="86" y="16" width="16" height="16" rx="3"/><path class="icon" d="M94 16v16"/>
+    <circle class="icon" cx="127" cy="23" r="7"/><path class="icon" d="m132 28 5 5"/>
+    <circle cx="166" cy="23" r="2" fill="#666b73"/><circle cx="174" cy="23" r="2" fill="#666b73"/><circle cx="182" cy="23" r="2" fill="#666b73"/>
+    <text class="title" x="268" y="82">华为云国庆海报设计</text>
+    <path class="icon" d="M1328 69h18v18h-18zM1337 69v18"/>
+    <text class="muted" x="1188" y="82">文件预览</text>
+    <path class="measure" d="M1404 0h-10m10 48h-10m5-48v48"/>
+    <text class="measure-text" x="1348" y="30">48px</text>
+  </g>
+</svg>
