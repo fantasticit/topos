@@ -145,6 +145,27 @@ describe('跨平台桌面框架', () => {
     await page.close();
   });
 
+  it.each(['macos', 'windows'] as const)(
+    '%s 所有可见按钮聚焦时都不绘制外扩轮廓',
+    async (platform) => {
+      const page = await open(platform);
+      const buttons = page.locator('button:visible');
+
+      for (const button of await buttons.all()) {
+        await button.focus();
+        const focusStyle = await button.evaluate((control) => {
+          const style = getComputedStyle(control);
+          return {
+            outlineStyle: style.outlineStyle,
+            outlineWidth: style.outlineWidth,
+          };
+        });
+        expect(focusStyle).toEqual({ outlineStyle: 'none', outlineWidth: '0px' });
+      }
+      await page.close();
+    },
+  );
+
   it('Windows 左置全局入口、右置窗控，文件预览贴在最右轨', async () => {
     const page = await open('windows');
     const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();
