@@ -14,6 +14,7 @@ import type { ToolCallRecord } from '../session/types.js';
 
 import { createRepetitionGuard, type RepetitionLoop } from './degenerate.js';
 import { finalizeResult } from './result.js';
+import { parseToolInput } from './tool-input.js';
 import {
   ModelError,
   type ModelCallResult,
@@ -138,13 +139,10 @@ function closeToolCall(state: ReaderState, callId: string): void {
     state.toolCalls.push({ callId, name: pending.name });
     return;
   }
-  try {
-    state.toolCalls.push({
-      callId,
-      name: pending.name,
-      input: JSON.parse(pending.json) as unknown,
-    });
-  } catch {
+  const parsed = parseToolInput(pending.json);
+  if (parsed.ok) {
+    state.toolCalls.push({ callId, name: pending.name, input: parsed.value });
+  } else {
     // 半截入参**绝不交给工具执行**，但也绝不因此终止整次运行。
     //
     // 流式截断导致入参残缺是常见情形，而工具执行失败本来就有一整套回灌机制：

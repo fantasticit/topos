@@ -36,6 +36,7 @@ import {
   type OnceNoticeGate,
   type UsageField,
 } from '../usage.js';
+import { argumentsText, parseToolInput } from '../tool-input.js';
 
 import { createChunkTranslator, type ChunkTranslatorOptions } from './chunks.js';
 import { toEndpointError } from './errors.js';
@@ -187,18 +188,17 @@ function requestOptionsOf(context: TransportContext): { signal?: AbortSignal } {
 function toolCallsOf(raw: unknown): readonly ToolCallRecord[] {
   const calls = Array.isArray(raw) ? raw : [];
   return calls.map((entry) => {
-    const call = entry as { id?: string; function?: { name?: string; arguments?: string } };
+    const call = entry as { id?: string; function?: { name?: string; arguments?: unknown } };
     const callId = call.id ?? '';
     const name = call.function?.name ?? '';
-    const args = call.function?.arguments ?? '';
+    const args = argumentsText(call.function?.arguments);
     if (args.trim() === '') {
       return { callId, name };
     }
-    try {
-      return { callId, name, input: JSON.parse(args) as unknown };
-    } catch {
-      return { callId, name, malformedInput: args };
-    }
+    const parsed = parseToolInput(args);
+    return parsed.ok
+      ? { callId, name, input: parsed.value }
+      : { callId, name, malformedInput: args };
   });
 }
 

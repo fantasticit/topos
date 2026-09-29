@@ -705,3 +705,31 @@ describe('归一后的分块序列本身', () => {
     expect(typesOf(chunks)).toEqual(['message_start', 'stop', 'usage']);
   });
 });
+
+/**
+ * **`arguments` 给的是对象而不是字符串**。协议说它是字符串，但有的兼容端点直接给对象。
+ * 此前按"不是字符串就当空"处理，整份入参被静默丢掉，工具报"缺少必填参数"，
+ * 模型以为自己漏了什么，反复重发一份同样会被丢掉的入参。
+ */
+describe('入参是对象时照样交出去', () => {
+  it('序列化成 JSON 原文，而不是丢掉', () => {
+    const chunks = collect([
+      chunkOf({
+        tool_calls: [
+          {
+            index: 0,
+            id: 'call_obj',
+            type: 'function',
+            function: { name: 'ask_user', arguments: { prompt: ['选哪个？'] } },
+          },
+        ],
+      }),
+      chunkOf({}, { finishReason: 'tool_calls' }),
+      usageChunkOf(wireUsage({ cached: 0, cacheWrite: 0 })),
+    ]);
+
+    expect(chunks.filter((chunk) => chunk.type === 'tool_call_input_delta')).toEqual([
+      { type: 'tool_call_input_delta', callId: 'call_obj', partialJson: '{"prompt":["选哪个？"]}' },
+    ]);
+  });
+});

@@ -19,6 +19,7 @@
  */
 import type { ToolKind } from '../protocol/events.js';
 import type { ApprovalMatcher } from '../protocol/requests.js';
+import { parseToolInput } from '../model/index.js';
 import type { EventBus } from '../registry/events.js';
 import { applyPreapproval } from '../security/approval.js';
 import { matchesApprovalTarget } from '../security/approval-policy.js';
@@ -208,19 +209,46 @@ function malformedInput(call: ToolCallRecord, raw: string): Attempt {
     raw.length > MALFORMED_INPUT_EXCERPT
       ? `${raw.slice(0, MALFORMED_INPUT_EXCERPT)}…（已截断）`
       : raw;
+  const parsed = parseToolInput(raw);
   return {
     result: toolFailure(
       'invalid-input',
-      `工具 ${call.name} 的入参不是合法 JSON，本次调用未执行。` +
-        `多半是这段 JSON 太长、还没写完就撞上输出上限被截断了；` +
-        `若是如此，原样重发同一份入参会在同一个位置再断一次。` +
-        `请把这次调用改小再发：大段正文用 Write 落成文件（一次写不完就分几次追加），` +
-        `不要塞进命令或入参；步骤多的长命令拆成几次调用。` +
-        `收到的原文是：${excerpt}`,
+      parsed.ok || parsed.incomplete
+        ? `工具 ${call.name} 的入参不是合法 JSON，本次调用未执行。` +
+            `这段 JSON 没有写完（字符串或括号没有闭合），多半是太长、撞上输出上限被截断了；` +
+            `原样重发同一份入参会在同一个位置再断一次。` +
+            `请把这次调用改小再发：大段正文用 Write 落成文件（一次写不完就分几次追加），` +
+            `不要塞进命令或入参；步骤多的长命令拆成几次调用。` +
+            `收到的原文是：${excerpt}`
+        : syntaxErrorMessage(call.name, parsed.reason, raw),
     ),
     status: 'error',
     approval: undefined,
   };
+}
+
+/**
+ * **写完了但写错了**：括号与字符串都闭合了，JSON 本身有语法错误。
+ *
+ * 与截断**必须分开说**。第一版不分，一律说"多半太长被截断，请改小"——一个几百字节的
+ * `ask_user` 因为正文里一个没转义的双引号解析失败，模型照这句话一遍遍删减问题再发，
+ * 每次都因为同一个引号失败，删到最后也发不出去。这里删减毫无用处，要做的是修正那一处。
+ *
+ * 摘录**围绕出错位置**取，而不是从头取：错误可能在几 KB 之后，从头摘两百个字符
+ * 模型根本看不到错在哪。
+ */
+function syntaxErrorMessage(name: string, reason: string, raw: string): string {
+  const position = /position (\d+)/u.exec(reason)?.[1];
+  const at = position === undefined ? 0 : Number(position);
+  const from = Math.max(0, at - MALFORMED_INPUT_EXCERPT / 2);
+  const around = raw.slice(from, from + MALFORMED_INPUT_EXCERPT);
+  return (
+    `工具 ${name} 的入参 JSON 有语法错误，本次调用未执行。解析器的原话是：${reason}。` +
+    '这不是长度问题，**不要删减内容**，照原样修正语法后重发即可。' +
+    '最常见的原因是字符串正文里出现了没有转义的英文双引号（要写成 \\"，或改用中文引号「」）' +
+    '或反斜杠（要写成 \\\\）。' +
+    `出错位置附近的原文是：${from > 0 ? '…' : ''}${around}${from + around.length < raw.length ? '…' : ''}`
+  );
 }
 
 async function decidePre(

@@ -11,6 +11,7 @@
  *  3. **工具失败按三类分流。** 三类的处置必须不同，否则 fail-closed 会退化成
  *     模型收到错误后原地重试（见 `failure.ts` 的说明）。
  */
+import type { ModelCallOutcome } from '../model/client.js';
 import { isModelError, type ModelCallResult, type ModelDegradation } from '../model/types.js';
 import type { ModelRequest, SessionEvent, ToolCallRecord } from '../session/types.js';
 
@@ -24,6 +25,10 @@ import {
 import {
   DEFAULT_MAX_RUN_FIXED_FAILURES,
   DEFAULT_MAX_TRUNCATED_TOOL_STEPS,
+  ESCALATED_OUTPUT_CEILING,
+  ESCALATED_OUTPUT_FLOOR,
+  OUTPUT_BUDGET_RAISED_CODE,
+  OUTPUT_BUDGET_REJECTED_CODE,
   countsAgainstBudget,
   countsAgainstRetryBudget,
   isFatalFailure,
@@ -112,8 +117,14 @@ function deadEnd(state: RunState, outcomes: readonly ToolCallOutcome[]): string 
  * **排在分流之后**：残缺的那几次调用照常以 `invalid-input` 结果落进日志，撞满时
  * 最后那一步也在历史里——排障时要看的正是它被截在哪。
  */
-function truncatedTooOften(state: RunState, toolCalls: readonly ToolCallRecord[]): boolean {
-  const allTruncated = toolCalls.every((call) => call.malformedInput !== undefined);
+function truncatedTooOften(
+  state: RunState,
+  result: ModelCallResult,
+  toolCalls: readonly ToolCallRecord[],
+): boolean {
+  const allTruncated =
+    result.stopReason === 'max_output_tokens' &&
+    toolCalls.every((call) => call.malformedInput !== undefined);
   state.truncatedToolSteps = allTruncated ? state.truncatedToolSteps + 1 : 0;
   if (state.truncatedToolSteps < DEFAULT_MAX_TRUNCATED_TOOL_STEPS) {
     return false;
@@ -122,7 +133,7 @@ function truncatedTooOften(state: RunState, toolCalls: readonly ToolCallRecord[]
     code: 'TOOL_INPUT_TRUNCATED',
     message:
       `本次运行已中断：模型连续 ${state.truncatedToolSteps} 次发出的工具调用都没写完就被截断了，` +
-      '每次都在同一个位置断开，继续重试只会重复同样的内容。' +
+      '每一次都已自动放大过输出上限，仍然装不下，继续重试只会重复同样的内容。' +
       '通常是单次输出上限太小，装不下它要写的那段内容。' +
       '请在「设置 → 模型」里调大这个模型档案的「最大输出长度」，或者让它分几次、每次写一部分，然后重新发起。',
     retryable: false,
@@ -474,33 +485,140 @@ function requestInputTokens(result: ModelCallResult): number {
   return usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
 }
 
+function callModel(
+  state: RunState,
+  request: ModelRequest,
+  maxOutputTokens: number | undefined,
+): Promise<ModelCallOutcome> {
+  return state.options.model.call(
+    {
+      model: state.options.modelName,
+      messages: request.messages,
+      ...(state.toolSchemas.length === 0 ? {} : { tools: state.toolSchemas }),
+      ...(state.options.metadata === undefined ? {} : { metadata: state.options.metadata }),
+      ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+      ...(state.options.temperature === undefined
+        ? {}
+        : { temperature: state.options.temperature }),
+      ...(state.options.topP === undefined ? {} : { topP: state.options.topP }),
+      ...(state.options.thinking === undefined ? {} : { thinking: state.options.thinking }),
+    },
+    {
+      signal: state.options.signal,
+      usage: state.usage,
+      trimHistory,
+    },
+  );
+}
+
+/** 这一步的输出是不是"工具调用写到一半被输出上限截断"。 */
+function truncatedToolCall(result: ModelCallResult): boolean {
+  return (
+    result.stopReason === 'max_output_tokens' &&
+    result.toolCalls.some((call) => call.malformedInput !== undefined)
+  );
+}
+
+/**
+ * 截断之后重来一次用多大的输出上限。**`undefined` 即没有更大的可给**。
+ *
+ * 以"这次实际写到了多少"为底：截断发生在端点的上限处，因此实测输出量就是那个上限
+ * （没配时是端点的缺省值，而那个值本端无从得知——这是唯一可靠的读数）。翻倍，
+ * 至少给到 `ESCALATED_OUTPUT_FLOOR`，封顶 `ESCALATED_OUTPUT_CEILING`。
+ *
+ * **端点没报输出量时不放大**：不知道上一次停在哪，给一个固定值可能比端点的缺省还小，
+ * 那是把一次截断变成一次更早的截断。
+ */
+function escalatedOutputBudget(
+  configured: number | undefined,
+  result: ModelCallResult,
+): number | undefined {
+  const reached = Math.max(result.usage.outputTokens, configured ?? 0);
+  if (reached === 0) {
+    return undefined;
+  }
+  const target = Math.min(Math.max(reached * 2, ESCALATED_OUTPUT_FLOOR), ESCALATED_OUTPUT_CEILING);
+  return target > reached ? target : undefined;
+}
+
+function emitNotice(state: RunState, code: string, message: string): void {
+  try {
+    state.options.events?.({ type: 'notice', level: 'warn', code, message });
+  } catch {
+    // 观察性事件的出口抛错，不该把一次本来跑得好好的运行判成失败。
+  }
+}
+
+/**
+ * **截断的根治在这里**：工具调用写到一半撞了输出上限，就放大上限把这一步重新生成一次。
+ *
+ * ## 为什么不是把半截调用交给模型、让它"改小"
+ *
+ * 那是第一版的做法，而它把一个**配置问题**甩给了模型：模型的输出上限没变，它能做的
+ * 只有删减内容或拆分调用。拆分做得到时还好，做不到时（要写的文件本来就这么大）它就
+ * 先说一句"现在写入完整文件："、发出同样长的调用、在同一个位置再断一次——用户看到的
+ * 是模型反复说同一句话。放大上限是端点这一侧的事，本来就该由运行时来做。
+ *
+ * ## 被截断的那一次不进会话日志
+ *
+ * 重来的那一次是同一个请求的另一份回答，模型下一步看到的历史里只有成功的那一份。
+ * 半截调用若留在历史里，模型会读到自己"说过"一段没写完的话。两次的用量都记账——
+ * token 真的烧了两次。界面上被截断的那段文字先冻结，再发一条通知说明为什么又说了一遍。
+ *
+ * ## 端点不认这个上限
+ *
+ * 放大后的值可能超过模型本身的最大输出，端点会直接拒绝。此时**退回原来那一次的结果**，
+ * 照旧走"入参没写完"那条回话——这一步不能因为一次尝试性的放大而失败。
+ */
+async function escalateTruncation(
+  state: RunState,
+  request: ModelRequest,
+  first: ModelCallOutcome,
+): Promise<{ readonly outcome: ModelCallOutcome; readonly frozen: boolean }> {
+  const budget = truncatedToolCall(first.result)
+    ? escalatedOutputBudget(state.options.maxOutputTokens, first.result)
+    : undefined;
+  if (budget === undefined) {
+    return { outcome: first, frozen: false };
+  }
+  endTextSegments(state, first.result);
+  emitNotice(
+    state,
+    OUTPUT_BUDGET_RAISED_CODE,
+    `模型写工具调用时撞上了输出上限（本次写到 ${first.result.usage.outputTokens} token），` +
+      `调用没写完。已把这一步的输出上限放大到 ${budget} token 重新生成；上面没写完的那一段不会写入对话记录。`,
+  );
+  await note(
+    state,
+    OUTPUT_BUDGET_RAISED_CODE,
+    `工具调用被输出上限截断（${first.result.usage.outputTokens} token），本步以 ${budget} token 的上限重新生成。`,
+  );
+  try {
+    return { outcome: await callModel(state, request, budget), frozen: false };
+  } catch (error: unknown) {
+    if (isModelError(error, 'MODEL_ABORTED') || isAborted(state)) {
+      throw error;
+    }
+    emitNotice(
+      state,
+      OUTPUT_BUDGET_REJECTED_CODE,
+      `端点没有接受 ${budget} token 的输出上限（${error instanceof Error ? error.message : String(error)}），` +
+        '这一步按原来被截断的结果继续，模型会被告知把调用改小。',
+    );
+    // 那几段在放大之前已经冻结过了，告诉调用方不要冻第二次。
+    return { outcome: first, frozen: true };
+  }
+}
+
 export async function runStep(state: RunState): Promise<StepResult> {
   const request = await state.assembler.assemble();
   await announceRequest(state, request);
 
   let outcome;
+  let frozen = false;
   try {
-    outcome = await state.options.model.call(
-      {
-        model: state.options.modelName,
-        messages: request.messages,
-        ...(state.toolSchemas.length === 0 ? {} : { tools: state.toolSchemas }),
-        ...(state.options.metadata === undefined ? {} : { metadata: state.options.metadata }),
-        ...(state.options.maxOutputTokens === undefined
-          ? {}
-          : { maxOutputTokens: state.options.maxOutputTokens }),
-        ...(state.options.temperature === undefined
-          ? {}
-          : { temperature: state.options.temperature }),
-        ...(state.options.topP === undefined ? {} : { topP: state.options.topP }),
-        ...(state.options.thinking === undefined ? {} : { thinking: state.options.thinking }),
-      },
-      {
-        signal: state.options.signal,
-        usage: state.usage,
-        trimHistory,
-      },
-    );
+    const first = await callModel(state, request, state.options.maxOutputTokens);
+    ({ outcome, frozen } = await escalateTruncation(state, request, first));
   } catch (error: unknown) {
     // 中止不是失败：它有自己的终态，混进 error 会让宿主对一次用户主动停止的运行报警。
     if (isModelError(error, 'MODEL_ABORTED') || isAborted(state)) {
@@ -516,7 +634,9 @@ export async function runStep(state: RunState): Promise<StepResult> {
   state.stopReason = outcome.result.stopReason;
   state.rawStopReason = outcome.result.rawStopReason;
   // 紧挨着请求返回发：中间插任何 await，界面就会多等一个事件循环才敢冻结。
-  endTextSegments(state, outcome.result);
+  if (!frozen) {
+    endTextSegments(state, outcome.result);
+  }
   await noteDegradations(state, outcome.degradations);
   await noteUnknownStopReason(state, outcome.result);
 
@@ -546,6 +666,7 @@ export async function runStep(state: RunState): Promise<StepResult> {
     now: state.options.now,
   });
 
-  const halted = (await triage(state, executed)) || truncatedTooOften(state, toolCalls);
+  const halted =
+    (await triage(state, executed)) || truncatedTooOften(state, outcome.result, toolCalls);
   return { owesTools: !halted, halted };
 }
