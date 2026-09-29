@@ -35,7 +35,7 @@
  * 失败**的实录；随后走真正的投影（`applyFrame`）再渲染真正的卡片。
  * **不手搓 `GuiRow` 直接喂组件**——那只证明"给了原因就会显示"，证明不了原因走得到那里。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -103,8 +103,14 @@ describe('失败的子代理：原因走得到屏幕上', () => {
     expect(failedRun().reason).toBe(REASON);
   });
 
-  it('那句原因真的在卡片上，不必点开折叠', () => {
-    const card = paint(failedRun());
+  it('失败卡默认收起，主动展开后仍能读到完整原因', () => {
+    const row = failedRun();
+    const card = paint(row);
+
+    expect(card.getAttribute('data-process-open')).toBe('false');
+    expect(card.querySelector('[data-process-detail="reason"]')).toBeNull();
+
+    fireEvent.click(card.querySelector('[data-process-toggle]') as HTMLElement);
     const said = card.querySelector('[data-process-detail="reason"]');
 
     /*
@@ -112,8 +118,15 @@ describe('失败的子代理：原因走得到屏幕上', () => {
      * 版式归 CSS。两者都不该被冻进用例。
      */
     expect(said?.textContent).toBe(REASON);
-    // 收场原因是这张卡上唯一必须被读到的一句话——藏在收起的折叠里等于没说。
     expect(card.getAttribute('data-process-open')).toBe('true');
+
+    fireEvent.click(card.querySelector('[data-process-toggle]') as HTMLElement);
+    expect(card.getAttribute('data-process-open')).toBe('false');
+
+    cleanup();
+    const remounted = paint(row);
+    expect(remounted.getAttribute('data-process-open')).toBe('false');
+    expect(remounted.querySelector('[data-process-detail="reason"]')).toBeNull();
   });
 
   it('空结论不许把任务正文抹掉——那是它在干什么唯一的痕迹', () => {

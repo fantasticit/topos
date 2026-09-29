@@ -332,22 +332,15 @@ export function processState(status: string): string {
  *
  * **运行中的展开、已完成的收起**：干完的东西不该继续占屏幕，而正在跑的要看得见。
  *
- * **带着收场原因的那一张是例外，一律展开。** 非正常收尾的原因是这张卡上唯一必须被
- * 读到的一句话（协议给 `subagent.status` 加这个字段的理由原话：不给原因，界面只能
- * 显示"失败了"，而"为什么"恰恰是用户唯一想知道的）。它同时又必然落在
- * `frozen === true` 那一侧——收场了才有原因——于是不单开这一条，它每次都被那条
- * "干完的收起"规则藏进折叠里，用户看到的仍旧是一张写着「失败」的空卡。
- *
- * 空串不算："上游明确无可奉告"没有任何东西可展开，为它默认展开只会摆出一个空框。
+ * **失败原因不覆盖终态。** 失败标题已经给出状态，原因留在可按需展开的详情里。若因为
+ * 带原因就强制展开，长对话虚拟化重新挂载卡片时会反复推翻用户的收起动作，让一大段调用
+ * 入参和错误正文重新占满页面。终态统一收起后，重新挂载也得到稳定结果；原因仍完整保留。
  */
 export function defaultOpenOf(row: {
   readonly frozen: boolean;
   readonly status?: string | undefined;
   readonly reason?: string | undefined;
 }): boolean {
-  if (row.reason !== undefined && row.reason !== '') {
-    return true;
-  }
   return !(row.frozen || isDoneStatus(row.status));
 }
 
