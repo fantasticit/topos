@@ -1,3 +1,5 @@
+import { APP_BRAND_TARGETS } from './app-module-brand-test-targets.mjs';
+
 /** 新模块的门禁映射：按实际引用图登记；超过 40 份回归或涉及根装配、公开转出时明确跑全量。 */
 export const APP_MODULE_FULL_COVERAGE = [
   'packages/topos-app/src/main.tsx',
@@ -395,55 +397,7 @@ const SKILL_CATALOG_TESTS = [
   'test/integration/wire-host-actions.test.tsx',
 ];
 export const APP_MODULE_TARGETS = [
-  [
-    'packages/topos-app/src/assets/xiaoda-lockup-dark.png',
-    [
-      'test/integration/brand-lockup.test.tsx',
-      'test/integration/brand-theme-visibility.browser.test.ts',
-    ],
-  ],
-  [
-    'packages/topos-app/src/shared/ui/brand-lockup.module.css',
-    ['test/integration/brand-theme-visibility.browser.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/assets/xiaoda-mark-dark.png',
-    [
-      'test/app/shell/sidebar-collapsed-brand.test.tsx',
-      'test/integration/brand-theme-visibility.browser.test.ts',
-    ],
-  ],
-  [
-    'packages/topos-app/src/shared/ui/sidebar.module.css',
-    ['test/integration/brand-theme-visibility.browser.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/app/shell/SidebarToggleFace.tsx',
-    [
-      'test/app/shell/sidebar-collapsed-brand.test.tsx',
-      'test/integration/brand-theme-visibility.browser.test.ts',
-    ],
-  ],
-  [
-    'packages/topos-app/src/assets/xiaoda-product-avatar-dark.png',
-    [
-      'test/integration/app.behavior.test.tsx',
-      'test/features/conversation/ui/composer/recipient-options.test.tsx',
-      'test/integration/brand-theme-visibility.browser.test.ts',
-    ],
-  ],
-  ...['ProductAvatar.tsx', 'product-avatar.module.css'].map((file) => [
-    `packages/topos-app/src/shared/ui/${file}`,
-    [
-      'test/integration/app.behavior.test.tsx',
-      'test/features/conversation/ui/composer/recipient-options.test.tsx',
-      'test/integration/brand-theme-visibility.browser.test.ts',
-    ],
-  ]),
-  ...['brand-theme-visibility-preview.tsx', 'brand-theme-visibility-preview.html'].map((file) => [
-    `packages/topos-app/test/${file}`,
-    ['test/integration/brand-theme-visibility.browser.test.ts'],
-  ]),
+  ...APP_BRAND_TARGETS,
   ...['inspector-surface.fixture.tsx', 'inspector-surface.html'].map((file) => [
     `packages/topos-app/test/${file}`,
     ['test/shared/theme/chrome-alignment.browser.test.ts'],
