@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="26" flood-color="#111827" flood-opacity="0.18"/>
+    </filter>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #202124; }
+      .muted { fill: #74777d; }
+      .small { font-size: 12px; }
+      .body { font-size: 14px; }
+      .label { font-size: 13px; font-weight: 600; }
+      .title { font-size: 15px; font-weight: 700; }
+      .h2 { font-size: 17px; font-weight: 700; }
+    </style>
+  </defs>
+  <rect width="1440" height="900" fill="#d9dadd"/>
+  <g filter="url(#shadow)">
+    <rect x="20" y="20" width="1400" height="860" rx="16" fill="#ffffff"/>
+    <path d="M20 76H1420" stroke="#e3e4e8"/>
+    <rect x="20" y="76" width="236" height="804" fill="#f4f4f6"/>
+    <path d="M256 76V880" stroke="#e3e4e8"/>
+    <rect x="1022" y="76" width="398" height="804" fill="#fafafb"/>
+    <path d="M1022 76V880" stroke="#e3e4e8"/>
+  </g>
+
+  <g fill="none" stroke="#60636a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="128" y="38" width="20" height="19" rx="4"/><path d="M136 38v19"/>
+    <circle cx="177" cy="46" r="7"/><path d="m182 51 6 6"/>
+  </g>
+  <text x="282" y="53" class="title">完善 Topos 桌面框架与文件预览布局</text>
+  <text id="platform-label" x="1050" y="52" class="small muted">Windows · 窗口控制固定在右侧</text>
+  <g id="inspector-toggle" fill="none" stroke="#60636a" stroke-width="1.7"><rect x="1232" y="38" width="19" height="19" rx="4"/><path d="M1244 38v19"/></g>
+  <g id="windows-controls">
+    <g fill="none" stroke="#60636a" stroke-width="1.7"><rect x="1232" y="38" width="19" height="19" rx="4"/><path d="M1244 38v19"/></g>
+    <text x="1290" y="53" font-size="16">—</text><text x="1340" y="53" font-size="16">□</text><text x="1390" y="53" font-size="16">×</text>
+  </g>
+
+  <g>
+    <rect x="45" y="103" width="27" height="27" rx="8" fill="none" stroke="#153b6b" stroke-width="3" transform="rotate(-5 58.5 116.5)"/>
+    <path d="M66 126l9 1-7 7z" fill="#ff9847"/>
+    <text x="84" y="126" font-size="22" font-weight="760">小搭</text>
+    <rect x="38" y="152" width="200" height="42" rx="10" fill="#e7e8eb"/>
+    <text x="56" y="178" class="label">＋　新建任务</text>
+    <text x="56" y="226" class="body">▣　工作区</text>
+    <text x="56" y="268" class="body">◇　资料库</text>
+    <text x="56" y="310" class="body">⌁　插件</text>
+    <text x="56" y="352" class="body">◷　定时任务</text>
+    <text x="56" y="397" class="small muted">最近任务</text>
+    <rect x="38" y="411" width="200" height="56" rx="9" fill="#e4e5e8"/>
+    <text x="51" y="434" class="label">完善 Topos 桌面框架与</text><text x="51" y="454" class="label">文件预览布局</text>
+    <text x="51" y="497" class="body">梳理插件模型绑定配置</text>
+    <text x="51" y="535" class="body">整理工作区文件与产物</text>
+    <path d="M38 828H238" stroke="#dedfe3"/>
+    <text x="52" y="854" class="body muted">设置</text>
+  </g>
+
+  <g>
+    <rect x="338" y="124" width="604" height="66" rx="16" fill="#f7f7f8"/>
+    <text x="360" y="151" class="body">参考原生桌面应用的框架，统一标题栏，</text>
+    <text x="360" y="175" class="body">并把任务中的文件预览固定到最右侧。</text>
+    <circle cx="340" cy="247" r="8" fill="none" stroke="#7d8086" stroke-width="1.5"/>
+    <text x="358" y="252" class="body muted">已完成 4 项 · 用时 2 分 18 秒</text>
+    <text x="332" y="299" class="h2">框架调整已完成</text>
+    <circle cx="339" cy="334" r="3" fill="#202124"/><text x="352" y="339" class="body">折栏与搜索成为窗口级入口，始终位于顶部标题栏。</text>
+    <circle cx="339" cy="370" r="3" fill="#202124"/><text x="352" y="375" class="body">任务正文保持在中间工作列，不再被文件内容替换。</text>
+    <circle cx="339" cy="406" r="3" fill="#202124"/><text x="352" y="411" class="body">文件预览在最右侧独立呈现，并保持任务上下文。</text>
+    <rect x="332" y="444" width="468" height="78" rx="13" fill="#fff" stroke="#dadce1"/>
+    <rect x="350" y="462" width="42" height="42" rx="9" fill="#eef4ff"/>
+    <text x="359" y="488" font-size="14" font-weight="700" fill="#246bfe">PDF</text>
+    <text x="406" y="478" class="label">桌面框架设计说明.pdf</text><text x="406" y="499" class="small muted">1.8 MB · 点击后在右侧预览</text>
+    <rect x="306" y="720" width="650" height="126" rx="22" fill="#fff" stroke="#d8d9dd"/>
+    <text x="329" y="750" class="body muted">描述任务，输入 / 调用技能</text>
+    <rect x="327" y="792" width="34" height="34" rx="10" fill="#f2f3f5"/><text x="338" y="814" class="body muted">＋</text>
+    <rect x="369" y="792" width="50" height="34" rx="10" fill="#f2f3f5"/><text x="382" y="814" class="small muted">权限</text>
+    <rect x="427" y="792" width="50" height="34" rx="10" fill="#f2f3f5"/><text x="440" y="814" class="small muted">模型</text>
+    <circle cx="927" cy="809" r="18" fill="#202124"/><text x="921" y="815" font-size="16" fill="#fff">↑</text>
+  </g>
+
+  <g>
+    <text x="1042" y="108" class="title">桌面框架设计说明.pdf</text><text x="1390" y="108" font-size="18" class="muted">×</text>
+    <path d="M1022 124H1420" stroke="#e3e4e8"/>
+    <text x="1042" y="151" class="small muted">文件预览 · 第 1 页 / 共 6 页</text>
+    <rect x="1042" y="168" width="358" height="682" fill="#fff" stroke="#e0e1e4"/>
+    <text x="1070" y="210" class="small" fill="#335d90">TOPOS · DESIGN REVIEW</text>
+    <text x="1070" y="278" font-size="26" font-weight="750">跨平台桌面框架</text>
+    <text x="1070" y="310" class="small muted">统一工作区结构，同时尊重 macOS 与</text><text x="1070" y="330" class="small muted">Windows 的窗口控制习惯。</text>
+    <rect x="1070" y="386" width="302" height="190" rx="12" fill="#f5f7fb"/>
+    <rect x="1100" y="488" width="42" height="64" rx="5" fill="#6c91c7"/>
+    <rect x="1160" y="446" width="42" height="106" rx="5" fill="#6c91c7"/>
+    <rect x="1220" y="416" width="42" height="136" rx="5" fill="#6c91c7"/>
+    <rect x="1280" y="464" width="42" height="88" rx="5" fill="#6c91c7"/>
+  </g>
+
+  <g>
+    <rect x="126" y="82" width="152" height="30" rx="9" fill="#202124"/><text x="140" y="102" class="small" fill="#fff">窗口级操作：折栏 + 搜索</text>
+    <rect x="1188" y="82" width="196" height="30" rx="9" fill="#202124"/><text x="1202" y="102" class="small" fill="#fff">任务文件固定在最右侧预览</text>
+  </g>
+</svg>
