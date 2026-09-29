@@ -19,6 +19,7 @@ import 'antd/dist/reset.css';
 const params = new URLSearchParams(location.search);
 const platform = params.get('platform') ?? 'macos';
 const scheme = params.get('theme') === 'dark' ? 'dark' : 'light';
+const contentMode = params.get('content') === 'pane' ? 'pane' : 'conversation';
 const compactViewport = window.innerWidth <= 760;
 const sidebarCollapsed = compactViewport || params.get('sidebar') === 'collapsed';
 const userAgent = platform === 'windows' ? 'Windows NT 10.0' : 'Macintosh; Mac OS X';
@@ -37,9 +38,15 @@ function Sidebar() {
         <BrandLockup />
       </div>
       <div className={sidebar.nav}>
-        <Button type="text" block icon={<NotePencil size={16} />}>新建任务</Button>
-        <Button type="text" block icon={<Files size={16} />}>我的文件</Button>
-        <Button type="text" block icon={<Plug size={16} />}>插件</Button>
+        <Button type="text" block icon={<NotePencil size={16} />}>
+          新建任务
+        </Button>
+        <Button type="text" block icon={<Files size={16} />}>
+          我的文件
+        </Button>
+        <Button type="text" block icon={<Plug size={16} />}>
+          插件
+        </Button>
       </div>
       <section style={{ padding: '12px 8px' }}>
         <strong>任务</strong>
@@ -76,34 +83,54 @@ function Preview() {
         sidebar={sidebarCollapsed ? null : <Sidebar />}
         overlays={null}
       >
-        <main className={layout.main} data-main="transcript">
-          <div className={layout.workArea} data-inspector-open="true" data-work-area="true">
+        <main className={layout.main} data-main={contentMode}>
+          <div
+            className={layout.workArea}
+            data-inspector-open={String(contentMode === 'conversation')}
+            data-work-area="true"
+          >
             <section className={layout.conversationColumn}>
-              <AppWorkbar
-                route="transcript"
-                connected
-                threadId="preview"
-                threadTitle="桌面框架设计"
-                inspectorOpen
-                onToggleInspector={() => undefined}
-              />
-              <div style={{ maxWidth: 720, margin: '56px auto', padding: '0 42px' }}>
-                <div style={{ opacity: 0.55, marginBottom: 22 }}>今天</div>
-                <h2>统一窗口框架</h2>
-                <p>折叠与搜索固定在顶部，任务内容保持宽阔、安静的阅读区域。</p>
-                <p style={{ marginTop: 32 }}>生成的文件会在最右侧独立预览，不覆盖对话内容。</p>
-              </div>
+              {contentMode === 'pane' ? (
+                <>
+                  <AppWorkbar route="library" connected />
+                  <div data-pane-body style={{ padding: '20px var(--space-page-inline)' }}>
+                    <div
+                      data-pane-first-control
+                      style={{ height: 42, border: '1px solid currentColor', opacity: 0.35 }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <AppWorkbar
+                    route="transcript"
+                    connected
+                    threadId="preview"
+                    threadTitle="桌面框架设计"
+                    inspectorOpen
+                    onToggleInspector={() => undefined}
+                  />
+                  <div style={{ maxWidth: 720, margin: '56px auto', padding: '0 42px' }}>
+                    <div style={{ opacity: 0.55, marginBottom: 22 }}>今天</div>
+                    <h2>统一窗口框架</h2>
+                    <p>折叠与搜索固定在顶部，任务内容保持宽阔、安静的阅读区域。</p>
+                    <p style={{ marginTop: 32 }}>生成的文件会在最右侧独立预览，不覆盖对话内容。</p>
+                  </div>
+                </>
+              )}
             </section>
-            <aside className={layout.previewColumn} data-preview-column="true">
-              <header className={layout.inspectorHeader} data-inspector-header="true">
-                <ChatCircleDots size={17} />
-                <strong>文件预览</strong>
-              </header>
-              <div style={{ padding: 20 }}>
-                <strong>desktop-shell-design.md</strong>
-                <p style={{ opacity: 0.6 }}>预览固定在窗口最右侧</p>
-              </div>
-            </aside>
+            {contentMode === 'conversation' ? (
+              <aside className={layout.previewColumn} data-preview-column="true">
+                <header className={layout.inspectorHeader} data-inspector-header="true">
+                  <ChatCircleDots size={17} />
+                  <strong>文件预览</strong>
+                </header>
+                <div style={{ padding: 20 }}>
+                  <strong>desktop-shell-design.md</strong>
+                  <p style={{ opacity: 0.6 }}>预览固定在窗口最右侧</p>
+                </div>
+              </aside>
+            ) : null}
           </div>
         </main>
       </AppShell>

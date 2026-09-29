@@ -62,8 +62,21 @@
  * 收起侧栏时导航列仍是零宽，但任务标题必须让出左侧窗口控制组。
  * 使用现有侧栏宽度 token：展开态由真实侧栏让位，收起态只让标题栏，不制造正文窄轨。
  */
-:global(html[data-platform='macos'][data-titlebar='overlay']) .root[data-sidebar-collapsed='true'] {
+:global(html[data-platform='macos'][data-titlebar='overlay'])
+  .root[data-sidebar-collapsed='true'][data-compact-viewport='false'] {
   --shell-workbar-left-safe: var(--sidebar-w);
+}
+
+/*
+ * 宽屏收起侧栏后，独立页面不是只把标题推到控制组右侧：正文也从同一条轴开始。
+ * 整列让位能让所有 pane 路由自动一致；任务对话与起始页不吃这条，紧凑窗口也不保留
+ * 236px 空轨。标题栏自身随后清掉重复的左侧安全内边距，避免两次让位。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay'])
+  .root[data-sidebar-collapsed='true'][data-compact-viewport='false']
+  .main:not([data-main='transcript']):not([data-main='launchpad'])
+  .conversationColumn {
+  padding-left: var(--sidebar-w);
 }
 
 :global(html[data-platform='macos'][data-titlebar='overlay']) .frame {

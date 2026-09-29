@@ -39,18 +39,45 @@ async function open(
     width?: number;
     height?: number;
     sidebar?: 'expanded' | 'collapsed';
+    content?: 'conversation' | 'pane';
   } = {},
 ): Promise<Page> {
-  const { theme = 'light', width = 1440, height = 900, sidebar = 'expanded' } = options;
+  const {
+    theme = 'light',
+    width = 1440,
+    height = 900,
+    sidebar = 'expanded',
+    content = 'conversation',
+  } = options;
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(
-    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}`,
+    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}`,
   );
   await page.locator('[data-shell-titlebar]').waitFor();
   return page;
 }
 
 describe('跨平台桌面框架', () => {
+  it.each(['expanded', 'collapsed'] as const)(
+    'macOS 独立页面在侧栏 %s 时都从窗口控制带下方开始',
+    async (sidebar) => {
+      const page = await open('macos', { sidebar, content: 'pane' });
+      const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();
+      const title = await page.locator('[data-testid="workbar-title"]').boundingBox();
+      const workbar = await page.locator('[data-workbar]').boundingBox();
+      const body = await page.locator('[data-pane-body]').boundingBox();
+      const firstControl = await page.locator('[data-pane-first-control]').boundingBox();
+
+      expect(title?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));
+      expect(body?.y).toBeGreaterThanOrEqual((workbar?.y ?? 0) + (workbar?.height ?? 0));
+      expect(Math.abs((firstControl?.x ?? 0) - (title?.x ?? 0))).toBeLessThanOrEqual(1);
+      if (sidebar === 'collapsed') {
+        expect(title?.x).toBeGreaterThanOrEqual(236);
+      }
+      await page.close();
+    },
+  );
+
   it('macOS 为系统红绿灯留出顶部左侧区域', async () => {
     const page = await open('macos');
     const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();

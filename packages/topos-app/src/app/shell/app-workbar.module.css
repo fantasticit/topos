@@ -20,6 +20,21 @@
   padding-inline: var(--shell-workbar-left-safe, 0px) 0;
 }
 
+/*
+ * macOS 的单层标题栏只属于任务对话，不属于独立页面。
+ *
+ * 对话标题要与交通灯、应用按钮共用 48px 控制带；独立页面则必须从控制带下方建立
+ * 自己的阅读起点。这里让 pane 工作栏恢复唯一的页面顶部 token，并把固定标题栏高度
+ * 改回内容高度：这样标题和后续正文会一起顺排下移，不会出现只移动文字、正文仍贴顶的
+ * 假修复。Windows 继续走上面的 48px 第二层标题栏，不读取这一支。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .bar[data-workbar-layout='pane'] {
+  height: auto;
+  min-height: 0;
+  padding-block: var(--space-page-title-block) 0;
+  padding-inline: 0;
+}
+
 .content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);

@@ -45,6 +45,7 @@ export function AppShell(props: AppShellProps) {
       data-scheme={props.scheme}
       data-host={props.connected ? 'up' : 'down'}
       data-sidebar-collapsed={String(props.sidebarCollapsed)}
+      data-compact-viewport={String(props.compactViewport)}
     >
       <div className={styles.shellTitlebar} data-shell-titlebar="true" data-tauri-drag-region>
         {props.titlebarTools}

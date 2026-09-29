@@ -27,8 +27,10 @@ describe('独立页面的标题带', () => {
     expect(declaration('\\.bar', 'min-height')).toBe('var(--shell-titlebar-height, 54px)');
   });
 
-  it('页面标题不再叠加独立的上下内边距和槽高', () => {
+  it('页面标题只在 macOS 覆盖式标题栏下恢复独立起始区', () => {
     expect(declaration(PANE_BAR, 'padding-block')).toBe('0');
+    expect(WORKBAR).toContain("html[data-platform='macos'][data-titlebar='overlay']");
+    expect(WORKBAR).toContain('padding-block: var(--space-page-title-block) 0');
     expect(declaration(PANE_CONTENT, 'min-height')).toBe('0');
     expect(declaration('\\.content', 'min-height')).toBe('42px');
   });
