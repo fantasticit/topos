@@ -98,11 +98,13 @@ components:
   `src/assets/xiaoda-lockup.png`：左侧保留小搭标志，右侧“小搭”是图片内置的定制艺术字，
   不叠加胶囊背景与副标题；几何对话标志、薄荷绿星形、橙色指针与深蓝艺术字使用同一组品牌造型，
   36px 高度下按原始比例显示，图形与字标保持紧凑间距。
-  暗色主题仍复用同一透明资产，但只把右侧定制艺术字映射到 `--tone-blue`；左侧几何标志
-  保留深海蓝、薄荷绿与橙色身份。不得通过整图过曝、白色描边或额外底板换取对比度。
+  暗色主题使用独立派生资产 `src/assets/xiaoda-lockup-dark.png`：几何标志主轮廓与艺术字统一为
+  高对比蓝，薄荷绿星形与橙色指针保留品牌辅色。不得通过整图过曝、发光、描边、投影或额外底板
+  换取对比度。
 - **独立 Logo**用于侧边栏收起态及界面内的小型身份标记。收起态使用 38×38px 画布，几乎
-  填满 40px 导航按钮，默认显示
-  标志；指针悬停或键盘聚焦时在同一画布内淡换为“展开侧边栏”图标，不改变按钮尺寸。
+  填满 40px 导航按钮；亮色主题使用 `src/assets/xiaoda-mark.png`，暗色主题使用
+  `src/assets/xiaoda-mark-dark.png`，并遵循横版资产相同的主色与辅色规则。指针悬停或键盘聚焦时
+  在同一画布内淡换为“展开侧边栏”图标，不改变按钮尺寸。
   减少动态效果时直接切换两张图形，不做淡入淡出。
 - **产品头像**用于转录消息与内置 Agent 选择项，使用独立运行时资产
   `src/assets/xiaoda-product-avatar.png`。它与独立 Logo 来自同一固定母版，但以独立文件表达
@@ -114,7 +116,8 @@ components:
 
 固定母版保存在变更目录：`xiaoda-brand-mark-master.png`、`xiaoda-brand-lockup-master.png`
 与 `xiaoda-brand-app-icon-master.png`。运行时 `xiaoda-mark.png` 与
-`xiaoda-product-avatar.png` 由标志母版缩放至 256px，横版与 App Icon 分别由对应母版生成。
+`xiaoda-product-avatar.png` 由标志母版缩放至 256px，横版与 App Icon 分别由对应母版生成；
+`xiaoda-lockup-dark.png` 与 `xiaoda-mark-dark.png` 是不改动母版几何与透明度的暗色主题派生资产。
 这组 App Icon、Logo、产品头像自本版起锁定，不随桌宠造型迭代；横版图片通过
 `alt="小搭"` 保持可访问。
 

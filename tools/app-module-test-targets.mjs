@@ -395,6 +395,18 @@ const SKILL_CATALOG_TESTS = [
   'test/integration/wire-host-actions.test.tsx',
 ];
 export const APP_MODULE_TARGETS = [
+  [
+    'packages/topos-app/src/assets/xiaoda-lockup-dark.png',
+    ['test/integration/brand-lockup.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/assets/xiaoda-mark-dark.png',
+    ['test/app/shell/sidebar-collapsed-brand.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/app/shell/SidebarToggleFace.tsx',
+    ['test/app/shell/sidebar-collapsed-brand.test.tsx'],
+  ],
   ...['inspector-surface.fixture.tsx', 'inspector-surface.html'].map((file) => [
     `packages/topos-app/test/${file}`,
     ['test/shared/theme/chrome-alignment.browser.test.ts'],

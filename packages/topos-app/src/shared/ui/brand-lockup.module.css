@@ -14,22 +14,16 @@
   object-fit: contain;
 }
 
-.wordmarkContrast {
+.darkArtwork {
+  position: absolute;
+  inset: 2px auto auto 0;
   display: none;
 }
 
-/* 暗色档保留图形的品牌色，只让内置艺术字获得独立的高对比前景。 */
-:global([data-scheme='dark']) .artwork {
-  filter: brightness(1.35) saturate(1.08);
+:global([data-scheme='dark']) .lightArtwork {
+  opacity: 0;
 }
 
-:global([data-scheme='dark']) .wordmarkContrast {
-  position: absolute;
-  inset: 2px 0;
+:global([data-scheme='dark']) .darkArtwork {
   display: block;
-  pointer-events: none;
-  background: hsl(var(--tone-blue));
-  clip-path: inset(0 0 0 40%);
-  -webkit-mask: url('../../assets/xiaoda-lockup.png') center / contain no-repeat;
-  mask: url('../../assets/xiaoda-lockup.png') center / contain no-repeat;
 }
