@@ -3,7 +3,6 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { expectDecodableWebp, expectWebpSize } from './pet-media-validation.js';
 
-export const PET_SPRITE_VERSION = 2;
 export const PET_ATLAS_COLUMNS = 8;
 export const PET_ATLAS_ROWS = 11;
 export const PET_CELL_WIDTH = 192;
@@ -42,8 +41,7 @@ export interface StoredPetMotionAction {
 }
 
 export interface StoredPetWebglMotion {
-  readonly schemaVersion: 2;
-  readonly renderer: 'topos-webgl-v2';
+  readonly renderer: 'topos-webgl';
   readonly cellWidth: number;
   readonly cellHeight: number;
   readonly pixelRatio: number;
@@ -64,8 +62,6 @@ function motionTextureSize(
 }
 
 export interface StoredDesktopPet {
-  readonly schemaVersion: 2;
-  readonly spriteVersionNumber: 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -94,9 +90,6 @@ export function petManifestProblem(value: unknown): string | undefined {
     return 'pet.json 必须是对象。';
   }
   const row = value as Record<string, unknown>;
-  if (row.schemaVersion !== 2) {
-    return 'schemaVersion 必须为 2。';
-  }
   if (row.motion !== 'motion.json') {
     return 'Topos 原生包的 motion 必须指向 motion.json。';
   }
@@ -188,11 +181,8 @@ export function motionManifestProblem(value: unknown): string | undefined {
     return 'motion.json 必须是对象。';
   }
   const row = value as Record<string, unknown>;
-  if (row.schemaVersion !== 2) {
-    return 'motion.json 的 schemaVersion 必须为 2。';
-  }
-  if (row.renderer !== 'topos-webgl-v2') {
-    return 'motion.json 必须使用 topos-webgl-v2。';
+  if (row.renderer !== 'topos-webgl') {
+    return 'motion.json 必须使用 topos-webgl。';
   }
   if (row.cellWidth !== PET_CELL_WIDTH || row.cellHeight !== PET_CELL_HEIGHT) {
     return '动作逻辑格必须为 192×208。';
@@ -224,8 +214,6 @@ function manifestOf(value: unknown, id?: string): Omit<StoredDesktopPet, 'sprite
   }
   const row = value as Record<string, unknown>;
   return {
-    schemaVersion: 2,
-    spriteVersionNumber: 2,
     id: id ?? (row.id as string),
     name: (row.name as string).trim(),
     description: (row.description as string).trim(),

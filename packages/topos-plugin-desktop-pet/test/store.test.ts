@@ -15,7 +15,6 @@ const roots: string[] = [];
 const pluginPetAssets = path.resolve(import.meta.dirname, '../assets/pets');
 const spritesheet = fs.readFileSync(path.join(pluginPetAssets, 'mai-senpai.webp'));
 const manifest = {
-  schemaVersion: 2,
   id: 'cloud-fox',
   name: '云狐',
   description: '安静陪伴任务的云朵小狐。',
@@ -26,7 +25,6 @@ const manifest = {
   cellHeight: 208,
   motion: 'motion.json',
 };
-const legacyManifest = { ...manifest, schemaVersion: 1 };
 
 const actionIds = [
   'idle',
@@ -42,8 +40,7 @@ const actionIds = [
 const textureFrameCounts = [24, 48, 48, 24, 24, 24, 24, 24, 24] as const;
 
 const motion = {
-  schemaVersion: 2,
-  renderer: 'topos-webgl-v2',
+  renderer: 'topos-webgl',
   cellWidth: 192,
   cellHeight: 208,
   pixelRatio: 1,
@@ -87,7 +84,6 @@ async function stripsOf(profile: {
 }
 
 const nativeManifest = {
-  schemaVersion: 2,
   id: 'cloud-fox-hd',
   name: '高清云狐',
   description: '使用 Topos 原生动作条带的云狐。',
@@ -106,8 +102,15 @@ afterEach(() => {
 });
 
 describe('桌面宠物包', () => {
-  it('拒绝 v1 清单与低帧动作', () => {
-    expect(petManifestProblem(legacyManifest)).toContain('schemaVersion 必须为 2');
+  it('当前宠物清单不需要虚构的协议版本', () => {
+    expect(petManifestProblem(manifest)).toBeUndefined();
+  });
+
+  it('动作清单以素材类型区分渲染器，不携带版本字段', () => {
+    expect(motionManifestProblem(motion)).toBeUndefined();
+  });
+
+  it('拒绝低帧动作', () => {
     expect(
       motionManifestProblem({
         ...motion,
@@ -118,8 +121,7 @@ describe('桌面宠物包', () => {
     ).toContain('24–30 FPS');
   });
 
-  it('拒绝不是 v2 8×11 的清单', () => {
-    expect(petManifestProblem(legacyManifest)).toContain('必须为 2');
+  it('拒绝不是 8×11 的清单', () => {
     expect(petManifestProblem({ ...manifest, rows: 8 })).toContain('8 列 × 11 行');
   });
 
@@ -127,9 +129,10 @@ describe('桌面宠物包', () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-'));
     roots.push(home);
     await installUserPet(home, { manifest, spritesheet, motion, strips: await stripsOf(motion) });
-    expect(readUserPets(home)).toMatchObject([
-      { id: 'cloud-fox', name: '云狐', origin: 'user', spriteVersionNumber: 2 },
-    ]);
+    const installed = readUserPets(home)[0];
+    expect(installed).toMatchObject({ id: 'cloud-fox', name: '云狐', origin: 'user' });
+    expect(installed).not.toHaveProperty('schemaVersion');
+    expect(installed).not.toHaveProperty('spriteVersionNumber');
     expect(readUserPets(home)[0]?.spritesheet).toMatch(/^data:image\/webp;base64,/);
   });
 
@@ -179,7 +182,7 @@ describe('桌面宠物包', () => {
     ).toContain('textureColumns');
   });
 
-  it('安装 schemaVersion 2 包后保留动作条带，供 WebGL 自动使用', async () => {
+  it('安装后保留动作条带，供 WebGL 自动使用', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-native-'));
     roots.push(home);
     const strips = await stripsOf(motion);
@@ -191,10 +194,10 @@ describe('桌面宠物包', () => {
     });
 
     const installed = readUserPets(home)[0];
-    expect(installed).toMatchObject({ id: 'cloud-fox-hd', schemaVersion: 2 });
-    expect(installed?.motion?.renderer).toBe('topos-webgl-v2');
+    expect(installed).toMatchObject({ id: 'cloud-fox-hd' });
+    expect(installed?.motion?.renderer).toBe('topos-webgl');
     expect(installed?.motion?.actions).toHaveLength(9);
-    if (installed?.motion?.renderer !== 'topos-webgl-v2') {
+    if (installed?.motion?.renderer !== 'topos-webgl') {
       throw new Error('测试宠物没有保留 WebGL 动作。');
     }
     expect(installed.motion.actions[1]).toMatchObject({ fps: 24, textureFrameCount: 48 });

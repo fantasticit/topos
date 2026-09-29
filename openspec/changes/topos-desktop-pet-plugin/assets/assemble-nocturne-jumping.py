@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把审定的暗夜猫娘五帧跳跃条带装回 v2 图集。"""
+"""把审定的暗夜猫娘五帧跳跃条带装回图集。"""
 
 from __future__ import annotations
 

@@ -25,8 +25,7 @@ export interface DesktopPetMotionAction {
 }
 
 export interface DesktopPetMotionProfile {
-  readonly schemaVersion: 2;
-  readonly renderer: 'topos-webgl-v2';
+  readonly renderer: 'topos-webgl';
   readonly cellWidth: 192;
   readonly cellHeight: 208;
   readonly pixelRatio: number;
@@ -120,8 +119,7 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
   }
   const profile = value as Record<string, unknown>;
   if (
-    profile.schemaVersion !== 2 ||
-    profile.renderer !== 'topos-webgl-v2' ||
+    profile.renderer !== 'topos-webgl' ||
     profile.cellWidth !== 192 ||
     profile.cellHeight !== 208 ||
     !positiveInteger(profile.pixelRatio) ||
@@ -136,8 +134,7 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
     return undefined;
   }
   return {
-    schemaVersion: 2,
-    renderer: 'topos-webgl-v2',
+    renderer: 'topos-webgl',
     cellWidth: 192,
     cellHeight: 208,
     pixelRatio: Number(profile.pixelRatio),

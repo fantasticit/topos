@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { petVideoProfileOf } from '@/browser/video.js';
 
 const MANIFEST = {
-  schemaVersion: 3,
-  renderer: 'topos-video-v3',
+  renderer: 'topos-video',
   id: 'demo',
   canvas: { width: 640, height: 360, feetY: 330, hitBox: [200, 50, 440, 335] },
   clips: {
@@ -61,11 +60,11 @@ describe('视频宠物清单', () => {
     expect(animations?.workStatus).toEqual({ working: ['status-working'] });
   });
 
-  it('没有 idle 片段或协议不对时不产出档案', () => {
+  it('没有 idle 片段或素材类型不对时不产出档案', () => {
     expect(
       petVideoProfileOf(MANIFEST, (clip, ext) => (clip === 'idle' ? undefined : urlOf(clip, ext))),
     ).toBeUndefined();
-    expect(petVideoProfileOf({ ...MANIFEST, schemaVersion: 2 }, urlOf)).toBeUndefined();
+    expect(petVideoProfileOf({ ...MANIFEST, renderer: 'other' }, urlOf)).toBeUndefined();
     expect(petVideoProfileOf(null, urlOf)).toBeUndefined();
   });
 });

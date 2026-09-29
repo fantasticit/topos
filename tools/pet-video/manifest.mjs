@@ -59,8 +59,7 @@ export function mergePetManifest(existing, next) {
     Object.entries(next.durations).map(([id, duration]) => [id, { duration }]),
   );
   const base = {
-    schemaVersion: 3,
-    renderer: 'topos-video-v3',
+    renderer: 'topos-video',
     id: next.id,
     name: next.name,
     description: next.description,

@@ -161,7 +161,6 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
           petScale: 1,
           phase: 'idle',
           pet: {
-            schemaVersion: 2,
             id: 'azure-muse',
             name: '蓝霜缪斯',
             description: '内置动画宠物',
@@ -169,8 +168,7 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
             spritesheet: '/assets/pets/azure-muse.webp',
             hdSpritesheet: '/assets/pets/hd/azure-muse.webp',
             motion: {
-              schemaVersion: 2,
-              renderer: 'topos-webgl-v2',
+              renderer: 'topos-webgl',
               cellWidth: 192,
               cellHeight: 208,
               pixelRatio: 3,
@@ -191,7 +189,6 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
               halo: '/assets/pets/aura/azure-muse-halo.webp',
               particles: '/assets/pets/aura/azure-muse-particles.webp',
             },
-            spriteVersionNumber: 2,
             columns: 8,
             rows: 11,
             cellWidth: 192,

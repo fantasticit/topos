@@ -6,7 +6,6 @@ export {
   PET_CELL_HEIGHT,
   PET_CELL_WIDTH,
   PET_MAX_TEXTURE_SIZE,
-  PET_SPRITE_VERSION,
   installUserPet,
   motionManifestProblem,
   petManifestProblem,

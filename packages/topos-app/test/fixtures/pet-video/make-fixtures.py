@@ -39,7 +39,7 @@ for clip, (seconds, draw) in CLIPS.items():
     draw(0).save(HERE / 'clips' / f'{clip}.png')
 
 manifest = {
-    'schemaVersion': 3, 'renderer': 'topos-video-v3', 'id': 'fixture-pet',
+    'renderer': 'topos-video', 'id': 'fixture-pet',
     'canvas': {'width': 640, 'height': 360, 'feetY': 330, 'hitBox': [200, 50, 440, 335]},
     'clips': {clip: {'duration': seconds} for clip, (seconds, _) in CLIPS.items()},
     'animations': {

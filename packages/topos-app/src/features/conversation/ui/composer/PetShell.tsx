@@ -87,7 +87,6 @@ export function PetShell(props: {
       data-desktop-pet="live"
       data-pet-engine={props.engine}
       data-pet-id={pet.id}
-      data-pet-version={props.engine === 'video' ? 3 : pet.spriteVersionNumber}
       data-pet-task-state={taskState}
       data-pet-themed={aura === undefined ? undefined : 'true'}
       data-pet-placement="right"

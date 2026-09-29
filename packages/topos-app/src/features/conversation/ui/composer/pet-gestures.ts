@@ -17,7 +17,7 @@ import type { PetPoint, PetStage } from '@/features/conversation/ui/composer/pet
 
 /**
  * 手势对编排器的回调：手势只管「手在做什么、桌宠被移到哪」，播什么片段由编排器决定。
- * 两套引擎（v2 图集、v3 视频）共用同一份手势。
+ * 图集与视频两套引擎共用同一份手势。
  */
 export interface PetGestureHost {
   /** 按下：编排器停掉自己的帧循环与特效。 */

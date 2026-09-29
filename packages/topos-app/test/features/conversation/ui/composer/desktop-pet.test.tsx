@@ -10,13 +10,12 @@ import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 
 const INSTALLED_PET = {
   ...DEFAULT_DESKTOP_PET,
-  // 默认宠物带视频档案（协议 v3）；这里测的是图集引擎，不能继承它。
+  // 默认宠物带视频档案；这里测的是图集引擎，不能继承它。
   video: undefined,
-  id: 'test-v2-pet',
+  id: 'test-atlas-pet',
   name: '测试宠物',
-  description: '测试 v2 动画图集',
+  description: '测试动画图集',
   origin: 'user',
-  spriteVersionNumber: 2,
   columns: 8,
   rows: 11,
   cellWidth: 192,
@@ -251,8 +250,8 @@ describe('桌宠主题光效', () => {
     ...INSTALLED_PET,
     origin: 'builtin' as const,
     aura: {
-      halo: '/assets/pets/aura/test-v2-pet-halo.webp',
-      particles: '/assets/pets/aura/test-v2-pet-particles.webp',
+      halo: '/assets/pets/aura/test-atlas-pet-halo.webp',
+      particles: '/assets/pets/aura/test-atlas-pet-particles.webp',
     },
   };
   const auraOf = (view: ReturnType<typeof render>) =>

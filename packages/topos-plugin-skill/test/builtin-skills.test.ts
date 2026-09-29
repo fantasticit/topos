@@ -52,6 +52,42 @@ describe('包自带的技能', () => {
     }
   });
 
+  it('桌宠技能自足地给出可安装宠物合同，不把源码考古转嫁给模型', async () => {
+    const body = (await createBuiltinSkills().load('create-desktop-pet')) as string;
+
+    expect(body).not.toContain('packages/topos-plugin-desktop-pet/src');
+    expect(body).not.toMatch(/读取.{0,12}(?:源码|实现)|源码.{0,12}(?:读取|调查)/u);
+    expect(body).toContain('spritesheet.webp');
+    expect(body).toContain('renderer: "topos-webgl"');
+    expect(body).toContain('image_generate');
+    expect(body).toContain('完整动作帧按行优先排入');
+    expect(body).toContain('其余格子保持透明');
+    for (const action of [
+      'idle',
+      'run-right',
+      'run-left',
+      'wave',
+      'jump',
+      'failed',
+      'waiting',
+      'working',
+      'review',
+    ]) {
+      expect(body).toContain(`\`${action}\``);
+    }
+    expect(body).toContain('scripts/publish-pet.mjs');
+    expect(body).toContain('desktop_pet_install');
+    expect(body).toContain('用户安装入口只接受图集动作宠物');
+    expect(body).not.toMatch(/schemaVersion|topos-(?:webgl|video)-v\d|\bv\d\s*包/iu);
+
+    const publisher = await readFile(
+      path.join(BUILTIN_SKILLS_DIR, 'create-desktop-pet/scripts/publish-pet.mjs'),
+      'utf8',
+    );
+    expect(publisher).toContain("renderer !== 'topos-webgl'");
+    expect(publisher).toContain("'release.json'");
+  });
+
   it('领域无关：不出现任何宿主业务的词汇', async () => {
     const offenders: string[] = [];
     const walk = async (dir: string): Promise<void> => {

@@ -16,7 +16,6 @@ type Listen = (event: string, handler: (event: NativeEvent) => void) => Promise<
 export type StandalonePetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
 
 export interface StandalonePetAsset {
-  readonly schemaVersion: 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -27,7 +26,6 @@ export interface StandalonePetAsset {
   /** 主题光效随快照一起带过去，独立窗口与输入框旁显示同一套光效。 */
   readonly aura?: { readonly halo: string; readonly particles: string } | undefined;
   readonly motion: DesktopPetMotionProfile;
-  readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
   readonly cellWidth: 192;
@@ -293,7 +291,6 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
   const row = value as Record<string, unknown>;
   return (
     typeof row.id === 'string' &&
-    row.schemaVersion === 2 &&
     typeof row.name === 'string' &&
     typeof row.description === 'string' &&
     (row.origin === 'builtin' || row.origin === 'user') &&
@@ -301,7 +298,6 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     (row.hdSpritesheet === undefined || typeof row.hdSpritesheet === 'string') &&
     (row.aura === undefined || isAura(row.aura)) &&
     hasValidPetAnimationFields(row) &&
-    row.spriteVersionNumber === 2 &&
     row.columns === 8 &&
     row.rows === 11 &&
     row.cellWidth === 192 &&

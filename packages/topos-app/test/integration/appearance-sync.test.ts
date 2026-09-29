@@ -13,7 +13,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { createFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
-  it('不把宿主返回的 v1 视频宠物接入新引擎', async () => {
+  it('不把宿主返回的视频动作包误接成图集宠物', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
     const actions = [
@@ -36,18 +36,16 @@ describe('从宿主灌回外观', () => {
       if (method === 'desktop.pet.list') {
         return [
           {
-            schemaVersion: 2,
             id: 'video-pet',
             name: '视频宠物',
             description: '使用独立视频动作。',
             spritesheet: 'data:image/webp;base64,AA==',
             origin: 'user',
-            spriteVersionNumber: 2,
             columns: 8,
             rows: 11,
             cellWidth: 192,
             cellHeight: 208,
-            motion: { schemaVersion: 1, renderer: 'topos-video-v1', actions },
+            motion: { renderer: 'topos-video', actions },
           },
         ];
       }

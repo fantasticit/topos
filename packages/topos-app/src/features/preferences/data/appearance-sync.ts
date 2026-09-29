@@ -185,9 +185,7 @@ function asPets(value: unknown): InstalledDesktopPet[] {
       typeof row.id !== 'string' ||
       typeof row.name !== 'string' ||
       typeof row.description !== 'string' ||
-      typeof row.spritesheet !== 'string' ||
-      row.schemaVersion !== 2 ||
-      row.spriteVersionNumber !== 2
+      typeof row.spritesheet !== 'string'
     ) {
       return [];
     }
@@ -197,13 +195,11 @@ function asPets(value: unknown): InstalledDesktopPet[] {
     }
     return [
       {
-        schemaVersion: 2,
         id: row.id,
         name: row.name,
         description: row.description,
         spritesheet: row.spritesheet,
         origin: 'user' as const,
-        spriteVersionNumber: 2 as const,
         columns: 8 as const,
         rows: 11 as const,
         cellWidth: 192 as const,

@@ -8,6 +8,7 @@ import { guardReadPath, guardWriteMode } from '@topos/core/tool-guard';
 import {
   installUserPet,
   motionManifestProblem,
+  petManifestProblem,
   type StoredDesktopPet,
   type StoredPetMotion,
 } from './store.js';
@@ -81,9 +82,6 @@ async function verifyReleasePackage(
   manifest: unknown,
   native: { readonly motion: unknown },
 ): Promise<void> {
-  if ((manifest as Record<string, unknown>).schemaVersion !== 2) {
-    return;
-  }
   const releasePath = guardReadPath(context, path.join(directory, 'release.json'));
   if (releasePath.kind === 'rejected') {
     throw new Error('无权校验 release.json。');
@@ -95,7 +93,7 @@ async function verifyReleasePackage(
     if (error instanceof SyntaxError) {
       throw new Error('release.json 不是有效 JSON。');
     }
-    throw new Error('Topos schemaVersion 2 宠物包必须包含 release.json。');
+    throw new Error('Topos 宠物包必须包含 release.json。');
   }
   if (typeof release !== 'object' || release === null) {
     throw new Error('release.json 必须是对象。');
@@ -107,7 +105,6 @@ async function verifyReleasePackage(
   const files = ['pet.json', 'spritesheet.webp', 'motion.json', ...actionFiles];
   const hashes = row.files;
   if (
-    row.schemaVersion !== 2 ||
     row.petId !== manifestRow.id ||
     row.renderer !== motion?.renderer ||
     typeof hashes !== 'object' ||
@@ -137,12 +134,9 @@ async function readNativeMotionPackage(
   readonly motion: unknown;
   readonly strips: Readonly<Record<string, Uint8Array>>;
 }> {
-  if (
-    typeof manifest !== 'object' ||
-    manifest === null ||
-    (manifest as Record<string, unknown>).schemaVersion !== 2
-  ) {
-    throw new Error('pet.json 的 schemaVersion 必须为 2。');
+  const manifestProblem = petManifestProblem(manifest);
+  if (manifestProblem !== undefined) {
+    throw new Error(manifestProblem);
   }
   const motionPath = guardReadPath(context, path.join(directory, 'motion.json'));
   if (motionPath.kind === 'rejected') {

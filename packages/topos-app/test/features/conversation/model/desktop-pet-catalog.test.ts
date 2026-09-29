@@ -7,10 +7,9 @@ import {
 } from '@topos/plugin-desktop-pet/browser';
 
 describe('桌面宠物插件目录', () => {
-  it('不暴露 v1 桌面宠物，默认选择首只高帧宠物', () => {
+  it('默认选择首只高帧宠物', () => {
     expect(DEFAULT_DESKTOP_PET.id).toBe('mai-senpai');
     expect(DESKTOP_PETS).toHaveLength(20);
-    expect(DESKTOP_PETS.some((pet) => pet.id.includes('v1'))).toBe(false);
     expect(
       DESKTOP_PETS.every((pet) => pet.motion.actions.every((action) => action.fps === 24)),
     ).toBe(true);

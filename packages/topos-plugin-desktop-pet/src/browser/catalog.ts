@@ -17,8 +17,8 @@ const PET_ASSETS = import.meta.glob('../../assets/pets/**/*.webp', {
 }) as Readonly<Record<string, string>>;
 
 /*
- * 视频片段宠物（协议 v3，`tools/pet-video/build.mjs` 产出）：assets/pets/video/<目录>/{pet.json, clips/*}。
- * 按 pet.json 里的 id 挂到同 id 的内置宠物上：有视频档案的宠物走视频引擎，没有的继续用 v2 图集。
+ * 视频片段宠物（`tools/pet-video/build.mjs` 产出）：assets/pets/video/<目录>/{pet.json, clips/*}。
+ * 按 pet.json 里的 id 挂到同 id 的内置宠物上：有视频档案的宠物走视频引擎，没有的继续用图集。
  */
 /* demo-* 是开发机上验证管线的本地素材（gitignore），排除在外，免得随构建产物分发。 */
 const VIDEO_MANIFESTS = import.meta.glob(
@@ -98,8 +98,7 @@ function optionalPetAsset(suffix: string): string | undefined {
 
 function builtInMotion(id: string, pixelRatio: number): DesktopPetMotionProfile {
   return {
-    schemaVersion: 2,
-    renderer: 'topos-webgl-v2',
+    renderer: 'topos-webgl',
     cellWidth: 192,
     cellHeight: 208,
     pixelRatio,
@@ -125,12 +124,10 @@ export interface DesktopPetAura {
 }
 
 export interface AnimatedDesktopPet {
-  readonly schemaVersion: 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
   readonly origin: 'builtin' | 'user';
-  readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
   readonly cellWidth: 192;
@@ -139,7 +136,7 @@ export interface AnimatedDesktopPet {
   readonly hdSpritesheet?: string | undefined;
   readonly aura?: DesktopPetAura | undefined;
   readonly motion: DesktopPetMotionProfile;
-  /** 视频片段档案（协议 v3）：存在时以它为准，走视频引擎。 */
+  /** 视频片段档案：存在时以它为准，走视频引擎。 */
   readonly video?: DesktopPetVideoProfile | undefined;
 }
 
@@ -154,10 +151,8 @@ function builtInPet(definition: BuiltInPetDefinition): AnimatedDesktopPet {
   const halo = optionalPetAsset(`aura/${definition.id}-halo.webp`);
   const particles = optionalPetAsset(`aura/${definition.id}-particles.webp`);
   return {
-    schemaVersion: 2,
     ...definition,
     origin: 'builtin',
-    spriteVersionNumber: 2,
     columns: 8,
     rows: 11,
     cellWidth: 192,
@@ -175,7 +170,7 @@ export const DESKTOP_PETS: readonly DesktopPetChoice[] = BUILT_IN_ANIMATED_PETS;
 export const DEFAULT_DESKTOP_PET = BUILT_IN_ANIMATED_PETS[0]!;
 
 export function isInstalledDesktopPet(pet: DesktopPetChoice): pet is AnimatedDesktopPet {
-  return pet.schemaVersion === 2;
+  return pet.motion.renderer === 'topos-webgl';
 }
 
 export function desktopPetChoices(

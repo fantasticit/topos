@@ -12,7 +12,7 @@ interface SpriteSource {
 }
 
 /**
- * v2 精灵的背景定位。每格向内多取 1px，裁掉 WebP 缩放时会混入的相邻透明格暗色 RGB；百分比
+ * 精灵图集的背景定位。每格向内多取 1px，裁掉 WebP 缩放时会混入的相邻透明格暗色 RGB；百分比
  * 定位仍把首尾格钉在两端，不改变帧注册位置。补帧条带只有一行，纵向居中即可。
  */
 export function petSpriteStyle(source: SpriteSource): CSSProperties {

@@ -172,11 +172,8 @@ function validateMotionAction(action, row, pixelRatio) {
 }
 
 function validateMotion(motion) {
-  if (motion?.schemaVersion !== 2) {
-    fail('motion.json 的 schemaVersion 必须为 2。');
-  }
-  if (motion.renderer !== 'topos-webgl-v2') {
-    fail('motion.json 必须使用 topos-webgl-v2。');
+  if (motion?.renderer !== 'topos-webgl') {
+    fail('motion.json 必须使用 topos-webgl。');
   }
   if (
     motion.cellWidth !== 192 ||
@@ -197,8 +194,8 @@ function validateMotion(motion) {
 
 async function validatePackage(directory) {
   const manifest = readJson(path.join(directory, 'pet.json'));
-  if (manifest.schemaVersion !== 2 || manifest.motion !== 'motion.json') {
-    fail('新发布包必须使用 Topos schemaVersion 2。');
+  if (manifest.motion !== 'motion.json') {
+    fail('Topos 宠物包的 motion 必须指向 motion.json。');
   }
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manifest.id)) {
     fail('pet id 无效。');
@@ -242,14 +239,14 @@ async function checkBuiltins(root) {
     .map((entry) => entry.name.slice(0, -'.webp'.length))
     .sort();
   if (ids.length !== BUILTIN_PET_COUNT) {
-    fail(`内置 Topos v2 宠物应为 ${BUILTIN_PET_COUNT} 只，实际为 ${ids.length} 只。`);
+    fail(`内置 Topos 宠物应为 ${BUILTIN_PET_COUNT} 只，实际为 ${ids.length} 只。`);
   }
   const catalog = fs.readFileSync(
     path.join(root, 'packages/topos-plugin-desktop-pet/src/browser/catalog.ts'),
     'utf8',
   );
-  if (!/function builtInPet[\s\S]*?schemaVersion:\s*2,/u.test(catalog)) {
-    fail('内置宠物目录必须声明 schemaVersion 2。');
+  if (!/function builtInMotion[\s\S]*?renderer:\s*'topos-webgl',/u.test(catalog)) {
+    fail('内置宠物目录必须声明 topos-webgl 动作素材。');
   }
   for (const id of ids) {
     if (!catalog.includes(`id: '${id}'`)) {
@@ -294,7 +291,6 @@ async function publish(source, output) {
       fs.copyFileSync(path.join(source, relative), path.join(staging, relative));
     }
     const release = {
-      schemaVersion: 2,
       petId: manifest.id,
       renderer: motion.renderer,
       files: Object.fromEntries(
