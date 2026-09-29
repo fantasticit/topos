@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="400" viewBox="0 0 1440 400">
+  <rect width="1440" height="400" fill="#0b0b0c"/>
+  <text x="48" y="52" fill="#fff" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="650">S8 · macOS 收起态控制区</text>
+  <text x="48" y="82" fill="#a3a3a8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">原生交通灯下移到 48px 顶栏中心；按钮拥有独立命中层；任务标题从控制区之后开始</text>
+
+  <rect x="48" y="116" width="1344" height="228" rx="18" fill="#fafafa"/>
+  <path d="M48 134a18 18 0 0 1 18-18h218v48H48z" fill="#f1f1f3"/>
+
+  <circle cx="66" cy="140" r="7" fill="#ff5f57" stroke="#e0443e"/>
+  <circle cx="90" cy="140" r="7" fill="#febc2e" stroke="#d89e24"/>
+  <circle cx="114" cy="140" r="7" fill="#28c840" stroke="#1eaa34"/>
+
+  <g fill="none" stroke="#55565a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="143" y="132" width="16" height="16" rx="3"/>
+    <path d="M150 133v14"/>
+    <circle cx="187" cy="140" r="7"/>
+    <path d="M192 145l5 5"/>
+    <path d="M219 133h14v14h-14zM222 136h8M222 140h8M222 144h5"/>
+    <circle cx="254" cy="140" r="1" fill="#55565a" stroke="none"/>
+    <circle cx="261" cy="140" r="1" fill="#55565a" stroke="none"/>
+    <circle cx="268" cy="140" r="1" fill="#55565a" stroke="none"/>
+  </g>
+
+  <g fill="none" stroke="#2f80ed" stroke-width="1.5">
+    <rect x="134" y="123" width="34" height="34" rx="7"/>
+    <rect x="172" y="123" width="34" height="34" rx="7"/>
+    <rect x="210" y="123" width="34" height="34" rx="7"/>
+    <rect x="248" y="123" width="34" height="34" rx="7"/>
+    <path d="M54 140H282" stroke-dasharray="5 5"/>
+  </g>
+
+  <path d="M284 116V164" stroke="#2f80ed" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <text x="304" y="146" fill="#202024" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="650">interactive-visualizer · index.json</text>
+  <text x="304" y="176" fill="#707077" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">任务标题从 236px 控制安全区之后开始，不与四个按钮重叠</text>
+
+  <text x="74" y="220" fill="#202024" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="650">任务正文</text>
+  <text x="74" y="250" fill="#707077" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">侧栏布局宽度为 0；顶栏安全区不向正文延伸</text>
+  <text x="74" y="286" fill="#707077" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">顶栏工具的命中层位于工作栏之上；其余空白仍可拖动窗口</text>
+
+  <text x="48" y="378" fill="#a3a3a8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">v6 · 2026-09-29 · macOS native traffic lights · collapsed sidebar</text>
+</svg>
