@@ -6,9 +6,14 @@
   单独使用 56px，而非顶部按钮或第二层标题行的内部间距。
 - [x] 归档 S5 前后对照初稿与可编辑 SVG，明确只把 macOS 第一层收至 48px。
 - [x] 更新 spec：两平台共享 48px 紧凑操作带，同时保留各自原生窗口控制几何。
-- [ ] Red：将 macOS 框架几何期望改为 48px，确认旧实现失败。
-- [ ] Green：统一 macOS / Windows 第一层标题栏高度，不改变按钮命中区与两层结构。
-- [ ] 对照参考图完成 macOS 亮色真实窗口验收，并确认 Windows、暗色和窄窗口无回归。
+- [x] Red：将 macOS 框架几何期望改为 48px，旧实现红 1 条并实测返回 56px。
+- [x] Green：统一 macOS / Windows 第一层标题栏高度，不改变按钮命中区与两层结构。
+- [x] 对照参考图完成 macOS 亮色实现截图验收；5 条浏览器场景同时覆盖 Windows、暗色、
+  侧栏关闭和窄窗口。
+- [x] 手工变异：把 macOS 高度改回 56px 后浏览器用例红 1 条；还原后
+  `window-chrome.ts` SHA-1 为 `392ac04433a3fa359c85fb27207a59f4a3c214ac`，与变异前一致。
+- [x] 最终验证：12 条窗口几何单元用例、5 条跨平台浏览器用例、TypeScript、ESLint 通过；
+  `impeccable detect --scope layout` 返回空数组。
 
 ## v2 结构纠正
 

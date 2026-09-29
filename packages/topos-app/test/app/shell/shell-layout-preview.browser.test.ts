@@ -59,7 +59,7 @@ describe('跨平台桌面框架', () => {
       .first()
       .boundingBox();
 
-    expect(titlebar?.height).toBe(56);
+    expect(titlebar?.height).toBe(48);
     expect(firstTool?.x).toBeGreaterThan(69);
     expect(await page.locator('[data-native-window-controls]').count()).toBe(0);
     await page.close();

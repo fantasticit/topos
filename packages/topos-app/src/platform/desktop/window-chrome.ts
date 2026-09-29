@@ -50,8 +50,8 @@ export const TRAFFIC_LIGHT_GROUP_RIGHT_PX = 69;
 export const COLLAPSED_SIDEBAR_PX = 0;
 /** 普通页面和系统标题栏平台使用的应用标题栏高度。 */
 export const TITLEBAR_HEIGHT_PX = 54;
-/** macOS 覆盖式标题栏需要容纳系统交通灯。 */
-export const TITLEBAR_HEIGHT_MACOS_PX = 56;
+/** macOS 覆盖式标题栏与 Windows 共用紧凑高度；48px 仍完整容纳系统交通灯。 */
+export const TITLEBAR_HEIGHT_MACOS_PX = 48;
 /** Windows 自绘标题栏沿用紧凑的系统工具栏节奏。 */
 export const TITLEBAR_HEIGHT_WINDOWS_PX = 48;
 /** 普通平台的首个标题栏工具起点。 */
