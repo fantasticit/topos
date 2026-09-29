@@ -47,6 +47,8 @@ export interface PetManifest {
 }
 
 export function defaultAnimations(ids: readonly string[]): PetAnimations;
+export function petVersionFieldPath(value: unknown, path?: string): string | undefined;
+export function assertNoPetVersionFields(value: unknown): void;
 export function mergePetManifest(
   existing: Pick<PetManifest, 'animations' | 'weights' | 'clips'> | undefined,
   next: {

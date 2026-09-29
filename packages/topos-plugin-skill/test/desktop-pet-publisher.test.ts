@@ -178,6 +178,22 @@ describe('桌宠技能发布工具', () => {
     },
   );
 
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝把版本字段 %s 带进动作清单',
+    (field) => {
+      const source = fixture();
+      const motionPath = path.join(source, 'motion.json');
+      const motion = JSON.parse(fs.readFileSync(motionPath, 'utf8')) as Record<string, unknown>;
+      fs.writeFileSync(motionPath, JSON.stringify({ ...motion, [field]: 2 }));
+      const script = path.join(BUILTIN_SKILLS_DIR, 'create-desktop-pet/scripts/publish-pet.mjs');
+
+      const checked = spawnSync(process.execPath, [script, 'check', source], { encoding: 'utf8' });
+
+      expect(checked.status).not.toBe(0);
+      expect(checked.stderr).toContain('宠物包没有格式版本');
+    },
+  );
+
   it('拒绝只有尺寸头、没有可解码图像载荷的 WebP', () => {
     const source = fixture();
     fs.writeFileSync(path.join(source, 'spritesheet.webp'), emptyWebp(1536, 2288));

@@ -76,6 +76,23 @@ function isRow(value: unknown): value is Row {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function hasVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return false;
+  }
+  seen.add(value);
+  if (!Array.isArray(value)) {
+    if (
+      Object.hasOwn(value, 'version') ||
+      Object.hasOwn(value, 'schemaVersion') ||
+      Object.hasOwn(value, 'spriteVersionNumber')
+    ) {
+      return true;
+    }
+  }
+  return Object.values(value).some((one) => hasVersionField(one, seen));
+}
+
 function ids(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
 }
@@ -164,9 +181,7 @@ export function petVideoProfileOf(
 ): DesktopPetVideoProfile | undefined {
   if (
     !isRow(manifest) ||
-    Object.hasOwn(manifest, 'version') ||
-    Object.hasOwn(manifest, 'schemaVersion') ||
-    Object.hasOwn(manifest, 'spriteVersionNumber') ||
+    hasVersionField(manifest) ||
     manifest.renderer !== 'topos-video' ||
     !isRow(manifest.clips) ||
     !isRow(manifest.animations)

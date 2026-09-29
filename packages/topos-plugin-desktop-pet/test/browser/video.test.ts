@@ -70,5 +70,26 @@ describe('视频宠物清单', () => {
 
   it.each(['version', 'schemaVersion', 'spriteVersionNumber'])('拒绝遗留版本字段 %s', (field) => {
     expect(petVideoProfileOf({ ...MANIFEST, [field]: 3 }, urlOf)).toBeUndefined();
+    expect(
+      petVideoProfileOf(
+        {
+          ...MANIFEST,
+          clips: { ...MANIFEST.clips, idle: { ...MANIFEST.clips.idle, [field]: 3 } },
+        },
+        urlOf,
+      ),
+    ).toBeUndefined();
+    expect(
+      petVideoProfileOf(
+        {
+          ...MANIFEST,
+          animations: {
+            ...MANIFEST.animations,
+            moves: [{ ...MANIFEST.animations.moves[0], [field]: 3 }],
+          },
+        },
+        urlOf,
+      ),
+    ).toBeUndefined();
   });
 });

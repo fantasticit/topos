@@ -28,6 +28,7 @@ import {
   safetyOverflow,
 } from './metrics.mjs';
 import { referencedClips } from './references.mjs';
+import { petVersionFieldPath } from './manifest.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const VIDEO_PETS_DIR = path.join(repoRoot, 'packages/topos-plugin-desktop-pet/assets/pets/video');
@@ -128,12 +129,18 @@ export function checkPet(id) {
     ...new Set(fs.readdirSync(clipDir).map((file) => file.replace(/\.(webm|mov|png)$/u, ''))),
   ].sort();
   const report = new Map();
-  // 运行时按 pet.json 的 id 挂载：目录名与 id 不一致，两个目录就可能撞同一个 id、后者静默覆盖前者。
-  if (pet.id !== id) {
+  const versionField = petVersionFieldPath(pet);
+  if (versionField !== undefined) {
     report.set('pet.json', {
-      fails: [`id 是「${String(pet.id)}」，应与目录名「${id}」一致`],
+      fails: [`宠物包没有格式版本；请删除 ${versionField}`],
       warns: [],
     });
+  }
+  // 运行时按 pet.json 的 id 挂载：目录名与 id 不一致，两个目录就可能撞同一个 id、后者静默覆盖前者。
+  if (pet.id !== id) {
+    const previous = report.get('pet.json') ?? { fails: [], warns: [] };
+    previous.fails.push(`id 是「${String(pet.id)}」，应与目录名「${id}」一致`);
+    report.set('pet.json', previous);
   }
   const idleWebm = path.join(clipDir, 'idle.webm');
   if (!fs.existsSync(idleWebm)) {

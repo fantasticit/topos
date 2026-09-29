@@ -6,6 +6,32 @@ import { CANVAS } from './metrics.mjs';
 
 export const WORK_STATUS = ['thinking', 'working', 'waiting', 'success', 'error'];
 const HIT_BOX = [200, 50, 440, 335];
+const VERSION_FIELDS = new Set(['version', 'schemaVersion', 'spriteVersionNumber']);
+
+export function petVersionFieldPath(value, path = 'pet.json', seen = new Set()) {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return undefined;
+  }
+  seen.add(value);
+  for (const [key, child] of Object.entries(value)) {
+    const childPath = Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`;
+    if (VERSION_FIELDS.has(key)) {
+      return childPath;
+    }
+    const found = petVersionFieldPath(child, childPath, seen);
+    if (found !== undefined) {
+      return found;
+    }
+  }
+  return undefined;
+}
+
+export function assertNoPetVersionFields(value) {
+  const field = petVersionFieldPath(value);
+  if (field !== undefined) {
+    throw new Error(`宠物包没有格式版本；请删除 ${field}。`);
+  }
+}
 
 /** 按命名约定归池：idle*、look-around*、walk*、dragged*、click-*、status-<档>，其余进「小动作」分类。 */
 export function defaultAnimations(ids) {
@@ -55,6 +81,7 @@ export function defaultAnimations(ids) {
  * 新加的片段若没被任何池引用，由 `check` 报出，不会被悄悄塞进某个池。
  */
 export function mergePetManifest(existing, next) {
+  assertNoPetVersionFields(existing);
   const clips = Object.fromEntries(
     Object.entries(next.durations).map(([id, duration]) => [id, { duration }]),
   );
