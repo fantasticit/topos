@@ -13,6 +13,14 @@
 该提供方登记在 LibreOffice 提供方之前，因此 PPTX 返回原件；DOC/DOCX/XLS/XLSX/PPT
 仍沿用 LibreOffice → PDF。没有任何提供方时仍走既有降级形态。
 
+真实入库链路还有一层容器识别：PPTX 属于 OOXML，本身是 ZIP 容器。收录侧此前没有登记
+`.pptx`，因此文件名推断落空后会被 ZIP 魔数登记为 `application/zip`；界面随后按“明确的
+二进制类型不由文件名翻案”降级，阅读器根本没有挂载。修复分为同一根因的两道边界：
+
+1. `@topos/plugin-artifact` 从文件名直接登记标准 PPTX MIME，并归为文档；
+2. 对已经落库的旧数据，仅当 `application/zip` 与 `.pptx` 同时成立时进入 PPTX 预览，
+   并在建立 Blob 时校正为标准 PPTX MIME。普通 ZIP 和其它错配后缀仍然降级。
+
 ### D2 · SDK 是固定制品，不是跨仓源码依赖
 
 从 `/Users/custw/Documents/code/nslide` 的当前提交构建 `@nslide/sdk` 与
@@ -103,3 +111,5 @@ SDK 是重依赖，PPTX 组件与包均按需动态导入；打开其它格式�
 - 把官方 PPTX MIME 映射改回降级模式，模型测试出现 1 条失败（其余 11 条通过），还原后转绿。
 - 把直通提供方移到 LibreOffice 之后，宿主接线测试 2/2 失败，还原后转绿。
 - 删除 SDK 的 `./style.css` 导出，制品契约测试 1/18 失败；恢复 `topos.2` 导出后 18/18 通过。
+- 删除 `.pptx` 的媒体类型登记后，收录侧用例准确失败；删除 ZIP 容器兼容后，预览模式用例
+  准确失败。两处还原后，真实 Chromium 以 `application/zip` 导入同一份 PPTX 并画出页面。
