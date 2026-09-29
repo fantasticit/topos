@@ -107,20 +107,6 @@
         object-fit: contain;
       }
 
-      .proposed-frame {
-        width: 32px;
-        height: 32px;
-        overflow: hidden;
-        display: grid;
-        place-items: center;
-      }
-
-      .proposed {
-        width: 38px;
-        height: 38px;
-        max-width: none;
-      }
-
       .measure {
         display: flex;
         justify-content: space-between;
@@ -146,7 +132,7 @@
       }
 
       .pixel-preview > img,
-      .pixel-preview .proposed-frame {
+      .pixel-preview > .proposed {
         transform: scale(5);
         image-rendering: pixelated;
       }
@@ -176,18 +162,18 @@
           <div class="measure"><span>32px 槽位</span><span>标志被底板再次缩小</span></div>
         </article>
         <article class="sample">
-          <h2>修改后 · 专用透明标志</h2>
+          <h2>修订后 · 完整透明标志</h2>
           <div class="taskbar">
             <span class="slot"></span>
-            <span class="slot active"><span class="proposed-frame"><img class="proposed" src="../../../../packages/topos-app/src/assets/xiaoda-mark.png" alt="" /></span></span>
+            <span class="slot active"><img class="proposed" src="../../../../packages/topos-app/src/assets/xiaoda-mark.png" alt="" /></span>
             <span class="slot"></span>
           </div>
-          <div class="measure"><span>32px 槽位</span><span>有效墨迹约 29×26px</span></div>
+          <div class="measure"><span>32px 槽位</span><span>有效墨迹约 24×22px</span></div>
         </article>
       </section>
       <section class="magnified" aria-label="五倍像素对照">
         <div class="pixel-preview"><img class="current" src="../../../../packages/topos-desktop/app-icon.png" alt="当前图标五倍预览" /></div>
-        <div class="pixel-preview"><span class="proposed-frame"><img class="proposed" src="../../../../packages/topos-app/src/assets/xiaoda-mark.png" alt="修改后图标五倍预览" /></span></div>
+        <div class="pixel-preview"><img class="proposed" src="../../../../packages/topos-app/src/assets/xiaoda-mark.png" alt="修订后图标五倍预览" /></div>
       </section>
     </main>
     <script>

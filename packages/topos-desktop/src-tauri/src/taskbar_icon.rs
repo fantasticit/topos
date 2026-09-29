@@ -251,31 +251,31 @@ mod tests {
   }
 
   #[test]
-  fn windows任务栏图标按系统主题选择且填满小尺寸槽位() {
+  fn windows任务栏图标按系统主题选择并保留安全区() {
     let light = image_for_theme(Theme::Light);
     let dark = image_for_theme(Theme::Dark);
 
     assert_eq!((light.width(), light.height()), (64, 64));
     assert_eq!((dark.width(), dark.height()), (64, 64));
-    let light_opaque = bounds(&light, 240);
-    let dark_opaque = bounds(&dark, 240);
-    assert!(
-      light_opaque.1 - light_opaque.0 + 1 >= 56,
-      "亮色图标的有效墨迹仍然过窄"
-    );
-    assert!(
-      dark_opaque.1 - dark_opaque.0 + 1 >= 56,
-      "暗色图标的有效墨迹仍然过窄"
-    );
+    let light_ink = bounds(&light, 1);
+    let dark_ink = bounds(&dark, 1);
+    for (theme, ink) in [("亮色", light_ink), ("暗色", dark_ink)] {
+      let ink_width = ink.1 - ink.0 + 1;
+      assert!(
+        (44..=48).contains(&ink_width),
+        "{theme}图标折算到 32px 槽位后的完整有效墨迹宽度应为 22–24px，实际为 {}px",
+        ink_width / 2
+      );
+    }
     for image in [&light, &dark] {
       let (left, right, top, bottom) = bounds(image, 1);
       assert!(
-        left > 0 && right + 1 < image.width(),
-        "图标左右抗锯齿像素碰到画布边缘"
+        left >= 4 && image.width() - 1 - right >= 4,
+        "图标左右最外层抗锯齿像素没有保留至少 4px 安全区"
       );
       assert!(
-        top > 0 && bottom + 1 < image.height(),
-        "图标上下抗锯齿像素碰到画布边缘"
+        top >= 4 && image.height() - 1 - bottom >= 4,
+        "图标上下最外层抗锯齿像素没有保留至少 4px 安全区"
       );
     }
     assert_ne!(light.rgba(), dark.rgba(), "亮暗主题不应继续共用低对比图标");
