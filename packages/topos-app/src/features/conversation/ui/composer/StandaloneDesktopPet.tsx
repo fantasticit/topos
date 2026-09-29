@@ -14,18 +14,22 @@ import {
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
-import {
-  standalonePetSnapshotOf,
-  type StandalonePetSnapshot,
-} from '@/platform/desktop/standalone-pet-window.js';
 import styles from './standalone-desktop-pet.module.css';
 
 const TOOLBAR_TIMEOUT_MS = 4_000;
 
-export type StandaloneDesktopPetSnapshot = StandalonePetSnapshot;
+export interface StandaloneDesktopPetSnapshot {
+  readonly visible: boolean;
+  readonly selectedPetId: string;
+  readonly petScale: number;
+  readonly phase: 'idle' | 'queued' | 'running' | 'needs-input' | 'error' | undefined;
+  readonly pet?: AnimatedDesktopPet | undefined;
+}
 
 interface StandaloneDesktopPetProps {
   readonly initialSnapshot: StandaloneDesktopPetSnapshot;
+  /** 组合根注入的跨窗口消息边界；UI 不直接依赖桌面平台实现。 */
+  readonly snapshotOf: (value: unknown) => StandaloneDesktopPetSnapshot | undefined;
   readonly channelName: string;
   readonly onShowMain: () => Promise<boolean>;
   /** 拖拽时移动整个窗口。 */
@@ -45,7 +49,15 @@ interface StandaloneDesktopPetProps {
 }
 
 export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
-  const { initialSnapshot, onHitRegion, onInputBusy, onRestoreVisibility, onWindowResize } = props;
+  const {
+    channelName,
+    initialSnapshot,
+    onHitRegion,
+    onInputBusy,
+    onRestoreVisibility,
+    onWindowResize,
+    snapshotOf,
+  } = props;
   const [petBusy, setPetBusy] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [snapshot, setSnapshot] = useState(props.initialSnapshot);
@@ -118,9 +130,9 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     if (typeof BroadcastChannel === 'undefined') {
       return undefined;
     }
-    channel.current = new BroadcastChannel(props.channelName);
+    channel.current = new BroadcastChannel(channelName);
     channel.current.onmessage = (event: MessageEvent<unknown>) => {
-      const next = standalonePetSnapshotOf(event.data);
+      const next = snapshotOf(event.data);
       if (next !== undefined) {
         applySnapshot(next);
       }
@@ -130,7 +142,7 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
       channel.current?.close();
       channel.current = null;
     };
-  }, [applySnapshot, props.channelName]);
+  }, [applySnapshot, channelName, snapshotOf]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

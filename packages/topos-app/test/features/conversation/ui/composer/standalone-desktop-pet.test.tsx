@@ -2,6 +2,7 @@ import { act, cleanup, createEvent, fireEvent, render, waitFor } from '@testing-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StandaloneDesktopPet } from '@/features/conversation/ui/composer/StandaloneDesktopPet.js';
+import { standalonePetSnapshotOf } from '@/platform/desktop/standalone-pet-window.js';
 import { BUILT_IN_ANIMATED_PETS, DESKTOP_PET_ACTION_IDS } from '@topos/plugin-desktop-pet/browser';
 
 const channels: MockBroadcastChannel[] = [];
@@ -35,6 +36,7 @@ afterEach(() => {
 });
 
 const WINDOW_PROPS = {
+  snapshotOf: standalonePetSnapshotOf,
   windowPort: { geometry: async () => null, moveTo: async () => true },
   onHitRegion: async () => true,
   onInputBusy: async () => true,
