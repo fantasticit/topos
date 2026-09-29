@@ -13,6 +13,13 @@
  *
  * 本模块是纯函数，不认识环境变量：口径与窗口由命令层从配置读出来传进来
  * （见 `commands/config.ts`）。
+ *
+ * ## 比例的分子是"最近一次请求装了多少"，不是"一共烧了多少"
+ *
+ * 第一版拿会话累计的输入量去除窗口。工具循环每一步都把整段历史重发一遍，累计量
+ * 因此是"步数 × 历史长度"——十几步之后比例就过了百分之百，而窗口其实还空着一大半。
+ * 现在比例只由 `peakInputTokens`（最近一次运行里单次请求的最大输入量，core 逐次
+ * 取大、缓存命中与写入都已算进那一次）给出；累计量照旧报，但不再冒充占用。
  */
 import type { RunSummary } from './types.js';
 
@@ -34,7 +41,9 @@ export interface ContextUsage {
   readonly cacheReadTokens: number;
   /** 窗口大小，原样带回：状态栏要把分母也写出来，不然分子没有参照。 */
   readonly window: number | undefined;
-  /** 占窗口的百分比。**窗口或合计任一缺省时它就缺省**。 */
+  /** 最近一次运行里单次请求的最大输入量。**比例的分子是它**，不是 `used`。 */
+  readonly occupied: number | undefined;
+  /** 占窗口的百分比。**口径、窗口、单次输入量任一缺省时它就缺省**。 */
   readonly percent: number | undefined;
 }
 
@@ -55,12 +64,18 @@ function usedTokensOf(usage: RunSummary, scope: UsageScope | undefined): number 
 export function contextUsage(usage: RunSummary, settings: UsageSettings): ContextUsage {
   const used = usedTokensOf(usage, settings.scope);
   const window = settings.window;
+  const occupied = usage.peakInputTokens;
   return {
     used,
     inputTokens: usage.inputTokens,
     cacheReadTokens: usage.cacheReadTokens,
     window,
-    percent: used === undefined || window === undefined ? undefined : (used / window) * 100,
+    occupied,
+    // 口径没声明时连累计都不给，比例同样不给——同一条纪律，不因分子换了就放松。
+    percent:
+      used === undefined || occupied === undefined || window === undefined
+        ? undefined
+        : (occupied / window) * 100,
   };
 }
 
@@ -72,8 +87,8 @@ export function groupDigits(value: number): string {
 /**
  * 状态栏上的那一段。三种形态各自对应一种"我们知道多少"：
  *
- *  - 口径与窗口都有 → `12,345/200,000 token（6.2%）`
- *  - 只有口径 → `12,345 token`（**没有百分比**）
+ *  - 口径与窗口都有 → `上下文 12,345/200,000 token（6.2%）· 累计 98,765`
+ *  - 只有口径 → `12,345 token`（累计，**没有百分比**）
  *  - 连口径都没有 → `入 12,345 · 缓存读 98,765（口径未声明）`
  */
 export function formatContextUsage(usage: ContextUsage): string {
@@ -83,11 +98,11 @@ export function formatContextUsage(usage: ContextUsage): string {
       '（口径未声明）'
     );
   }
-  if (usage.percent === undefined || usage.window === undefined) {
+  if (usage.percent === undefined || usage.window === undefined || usage.occupied === undefined) {
     return `${groupDigits(usage.used)} token`;
   }
   return (
-    `${groupDigits(usage.used)}/${groupDigits(usage.window)} token` +
-    `（${usage.percent.toFixed(1)}%）`
+    `上下文 ${groupDigits(usage.occupied)}/${groupDigits(usage.window)} token` +
+    `（${usage.percent.toFixed(1)}%）· 累计 ${groupDigits(usage.used)}`
   );
 }

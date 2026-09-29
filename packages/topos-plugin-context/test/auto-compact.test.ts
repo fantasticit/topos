@@ -370,3 +370,54 @@ describe('自动压缩与提醒可以同时挂', () => {
     expect(await typesOf(session)).toContain('compaction.summary');
   });
 });
+
+/**
+ * **第二次压缩不许留下两份摘要。**
+ *
+ * 上一份摘要站在最前面，序号却比它后面的幸存者都大。第二次压缩的保留窗口若伸进那些
+ * 幸存者里，按"窗口前那一条"取切点就会小于上一份摘要的序号：上一份摘要在投影里活下来，
+ * 新摘要却是从原始早期历史重新写的——模型手里两份内容重叠的摘要，各带一节「下一步待办」。
+ */
+describe('连续两次自动压缩', () => {
+  it('第二次把上一份摘要一并遮蔽，历史里只剩一份摘要，且新摘要读到了旧摘要', async () => {
+    session = await openTempSession();
+    await session.log.append([
+      { type: 'user.message', text: '很长的需求。'.repeat(700) },
+      { type: 'assistant.message', text: '很长的分析。'.repeat(700), toolCalls: [] },
+      { type: 'user.message', text: '继续一' },
+      { type: 'assistant.message', text: '好的一', toolCalls: [] },
+      { type: 'user.message', text: '继续二' },
+      { type: 'assistant.message', text: '好的二', toolCalls: [] },
+    ]);
+    const registry = createRegistry();
+    const llm = createFakeModelClient({ texts: ['第一层摘要', '第二层摘要'] });
+    attachAutoCompaction({
+      bus: registry.events,
+      log: session.log,
+      llm,
+      model: 'summarizer',
+      lifecycleId: 'life-1',
+      limitTokens: 2_000,
+      keepRecentEvents: 4,
+    });
+
+    expect(await runPreStep(registry)).toBe('proceed');
+    expect(llm.calls).toHaveLength(1);
+
+    // 又灌进一大段，再次越阈。保留窗口（4 条）会伸进第一次压缩留下的幸存者里。
+    await bloat(session.log, 8_000);
+    expect(await runPreStep(registry)).toBe('proceed');
+    expect(llm.calls).toHaveLength(2);
+
+    const texts = deriveMessages('sess-1', await session.log.records()).messages.map((message) =>
+      message.content.map((block) => (block.kind === 'text' ? block.text : '')).join(''),
+    );
+    expect(texts.filter((text) => text.includes(COMPACTION_SUMMARY_PREFIX))).toHaveLength(1);
+    expect(texts.some((text) => text.includes('第二层摘要'))).toBe(true);
+    expect(texts.some((text) => text.includes('第一层摘要'))).toBe(false);
+
+    // 第二份摘要的输入里有第一份——否则第一次压缩之前的内容就丢了。
+    const secondPrompt = JSON.stringify(llm.calls[1]?.request.messages);
+    expect(secondPrompt).toContain('第一层摘要');
+  });
+});

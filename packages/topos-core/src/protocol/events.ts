@@ -122,6 +122,12 @@ export interface RunFinishedEvent {
   readonly type: 'run.finished';
   readonly status: RunStatus;
   readonly usage: Usage;
+  /**
+   * 本次运行里**单次**模型请求的最大输入量（含缓存命中与写入）。`usage` 是各步之和，
+   * 拿它去比上下文窗口比的是"烧了多少"而不是"装了多少"。一次请求都没成功时缺省。
+   * 与会话日志里 `run.settled.peakInputTokens` 是同一个值（协议 33）。
+   */
+  readonly peakInputTokens?: number;
   /** 仅 `status === 'error'` 时有意义。 */
   readonly error?: ToposError;
   /**

@@ -342,6 +342,17 @@ export interface RunSettledEvent extends SessionEventBase {
   /** 本次运行发起过几次模型请求。 */
   readonly steps: number;
   /**
+   * 本次运行里**单次**模型请求的最大输入量：`inputTokens + cacheReadTokens +
+   * cacheWriteTokens` 逐次取大。
+   *
+   * **`usage.inputTokens` 回答不了"一次请求有多大"**：它是全部 `steps` 次请求的总和，
+   * 而每一步都把整段历史重发一遍——二十步、每步十万，总和就是两百万。拿总和去跟上下文
+   * 窗口比，比的是"烧了多少"而不是"装了多少"，两者差一个步数的量级。
+   *
+   * 可选：协议 33 之前落盘的日志没有它，消费者**不许**拿总和冒充它。
+   */
+  readonly peakInputTokens?: number;
+  /**
    * 失败的错误码，**不是文案**。归因据它分流。
    *
    * 仅 `status` 非 `ok` 时有意义，且**中止不算失败**——那一路由 `interruptedBy` 回答。

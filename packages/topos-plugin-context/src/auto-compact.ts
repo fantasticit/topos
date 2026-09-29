@@ -162,6 +162,21 @@ function validate(options: AutoCompactionOptions): CompactionLimits {
  * 那不是省上下文，是把当前任务的现场也一并抹掉。哪怕这一条自己就超预算也留着——
  * 那时压缩帮不上忙，但那是**下一步就要撞上限**的事实，不该由这里伪装成已解决。
  *
+ * ## 候选序号取窗口之前的**最大**序号，不是窗口前那一条的序号
+ *
+ * 消息的位置顺序与序号顺序**不一致**：上一次压缩的摘要站在最前面，序号却比它后面
+ * 那些幸存者都大（`derive.ts` 的 `replace` 分支写着为什么）。第一版取的是窗口前那一条
+ * 的序号，当它落在幸存者里时，切点 T2 小于上一份摘要的序号 S1，于是：
+ *
+ *  - 投影按 `seq > T2` 留幸存者，上一份摘要（S1 > T2）**活了下来**；
+ *  - 生成新摘要时按 `seq ≤ T2` 取记录，上一份摘要的事件被排除在外，新摘要是从
+ *    **原始的早期历史**重新写的。
+ *
+ * 模型手里于是有两份内容重叠、顺序颠倒的摘要，各带一节「下一步待办」——长任务里
+ * 它会反复复述同一个下一步。取最大序号后切点至少是 S1：两份摘要合成一份，新摘要的
+ * 输入正是「旧摘要 + 被遮蔽的幸存者」。代价是窗口里那几条序号小于 S1 的幸存者也一并
+ * 进了摘要，保留的原文比 `keepRecent` 少几条——比两份摘要互相打架便宜得多。
+ *
  * @returns 候选序号；`0` 表示没有可遮蔽的东西。
  */
 function candidateSeqOf(
@@ -186,7 +201,13 @@ function candidateSeqOf(
     tokens += cost;
   }
   // 走到头即整段都在保留窗口里——没有任何东西可以遮蔽。
-  return index < 0 ? 0 : (body[index]?.origin.seq ?? 0);
+  if (index < 0) {
+    return 0;
+  }
+  const masked = body.slice(0, index + 1);
+  const cut = Math.max(...masked.map((message) => message.origin.seq));
+  // 切到最大序号后什么都不剩（窗口里全是比上一份摘要还早的幸存者）：遮了等于全抹掉。
+  return body.some((message) => message.origin.seq > cut) ? cut : 0;
 }
 
 function notice(

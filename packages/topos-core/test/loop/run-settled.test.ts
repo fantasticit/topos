@@ -69,6 +69,55 @@ describe('会话日志里的运行收场记录', () => {
     expect(settled[0]).not.toHaveProperty('interruptedBy');
   });
 
+  /**
+   * **总和不是单次**：`usage.inputTokens` 是每一步的累加，工具循环每一步重发整段历史，
+   * 二十步就是二十倍。上下文插件曾拿总和当"一次请求吃下了多少"去证伪窗口配置
+   * （`topos-plugin-context` 的 `limit-sanity.ts`），`peakInputTokens` 是给它的正确那个数。
+   */
+  it('多步运行记下单次请求的最大输入量，含缓存，且不等于各步之和', async () => {
+    fixture = await makeLoopFixture([
+      toolStep([{ callId: 'c1', name: 'Probe' }]),
+      toolStep([{ callId: 'c2', name: 'Probe' }]),
+      textStep('好'),
+    ]);
+
+    const result = await runAgentLoop({
+      runId: 'run-settled-peak',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      tools: [fakeTool({ name: 'Probe' })],
+      toolContext: fixture.toolContext,
+      events: fixture.sink,
+      input: userInput('干活'),
+    });
+
+    const settled = settledOf(await fixture.records());
+    const perCall =
+      result.usage.inputTokens / result.steps +
+      result.usage.cacheReadTokens / result.steps +
+      result.usage.cacheWriteTokens / result.steps;
+    // 假传输层每步回同一份用量，于是单次最大 = 总和 / 步数。
+    expect(result.steps).toBe(3);
+    expect(settled[0]?.peakInputTokens).toBe(perCall);
+    expect(settled[0]?.peakInputTokens).toBeLessThan(result.usage.inputTokens);
+  });
+
+  it('一次模型请求都没成功时不写 peakInputTokens', async () => {
+    fixture = await makeLoopFixture([{ throws: { status: 401, message: '密钥无效' } }]);
+
+    await runAgentLoop({
+      runId: 'run-settled-no-peak',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      events: fixture.sink,
+      input: userInput('你好'),
+    });
+
+    expect(settledOf(await fixture.records())[0]).not.toHaveProperty('peakInputTokens');
+  });
+
   it('失败的运行也落，且带得走结构化错误码与那次真实烧掉的用量', async () => {
     // 「命令从未执行」那一类：模型请求已经成功发过一次（token 已经烧了），
     // 随后工具根本没能启动，整轮就此终止。失败那次的用量恰恰最要紧。

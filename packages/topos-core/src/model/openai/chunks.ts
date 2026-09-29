@@ -100,11 +100,15 @@ function textDeltasOf(delta: Record<string, unknown>): readonly ModelStreamChunk
   if (content !== '') {
     chunks.push({ type: 'text_delta', text: content });
   }
-  for (const key of REASONING_KEYS) {
-    const reasoning = textOf(delta, key);
-    if (reasoning !== '') {
-      chunks.push({ type: 'reasoning_delta', text: reasoning });
-    }
+  /*
+   * **两个字段名是同一段推理的两种叫法，一个分片只取一个**——与非流式那一路
+   * （`transport.ts` 的 `find`）同一条规则。有的网关两个都填、内容相同，逐个追加
+   * 会让每一段推理变成两份（"先先看看"），这份重复还会作为 `reasoning_content`
+   * 回放给模型，等于在教它复读。
+   */
+  const reasoning = REASONING_KEYS.map((key) => textOf(delta, key)).find((text) => text !== '');
+  if (reasoning !== undefined) {
+    chunks.push({ type: 'reasoning_delta', text: reasoning });
   }
   // 拒答文本是模型说给用户听的话，走答案频道；吞掉它，宿主就只看到一次空回复。
   const refusal = textOf(delta, 'refusal');

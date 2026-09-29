@@ -22,7 +22,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import '@/index';
 
 import { attachAutoCompaction } from '@/auto-compact';
-import { LIMIT_CONTRADICTED_CODE, limitContradictionOf } from '@/limit-sanity';
+import {
+  LIMIT_CONTRADICTED_CODE,
+  limitContradictionMessage,
+  limitContradictionOf,
+} from '@/limit-sanity';
 import { AGENT_PRE_STEP, type PreStepPayload } from '@core/loop/events';
 import type { AgentEvent } from '@core/protocol/events';
 import { createRegistry } from '@core/registry/index';
@@ -93,6 +97,76 @@ describe('端点已经吃下去过的量证伪了配置的上限', () => {
    */
   it('失败的运行不作为证据', () => {
     expect(limitContradictionOf([settled(1, 99_999, 'error')], 10_000)).toBeUndefined();
+  });
+});
+
+/** 一次多步运行的收场记录：`usage` 是各步之和，`peakInputTokens` 才是单次最大。 */
+function multiStep(
+  seq: number,
+  totalInput: number,
+  steps: number,
+  peakInputTokens?: number,
+): StoredRecord<SessionEvent> {
+  return {
+    seq,
+    value: {
+      type: 'run.settled',
+      runId: 'r1',
+      status: 'ok',
+      steps,
+      usage: { inputTokens: totalInput, outputTokens: 10, wallMs: 1 },
+      ...(peakInputTokens === undefined ? {} : { peakInputTokens }),
+    },
+  } as unknown as StoredRecord<SessionEvent>;
+}
+
+/**
+ * **总和不是单次**：工具循环每一步重发整段历史，二十步、每步十万，`usage.inputTokens`
+ * 就是两百万。实测现场是缺省假定的 1,000,000 窗口被这个总和"证伪"，提示说"一次请求
+ * 吃下了两百万"，随后提醒与自动压缩一起静音。
+ */
+describe('只拿单次请求的量作证据，不拿一次运行的总和', () => {
+  it('多步运行的总和超过上限、单次没超过：不报', () => {
+    expect(limitContradictionOf([multiStep(1, 2_000_000, 20, 120_000)], 1_000_000)).toBeUndefined();
+  });
+
+  it('单次最大值超过上限：照报，报的是单次那个数', () => {
+    expect(limitContradictionOf([multiStep(1, 2_000_000, 20, 1_200_000)], 1_000_000)).toEqual({
+      configured: 1_000_000,
+      observed: 1_200_000,
+    });
+  });
+
+  it('没有 peakInputTokens 的多步老记录说明不了单次多大：跳过', () => {
+    expect(limitContradictionOf([multiStep(1, 2_000_000, 20)], 1_000_000)).toBeUndefined();
+  });
+
+  it('单步老记录的总和就是单次，缓存命中也算进那一次的输入', () => {
+    const record = {
+      seq: 1,
+      value: {
+        type: 'run.settled',
+        runId: 'r1',
+        status: 'ok',
+        steps: 1,
+        usage: { inputTokens: 3_000, cacheReadTokens: 9_000, outputTokens: 10, wallMs: 1 },
+      },
+    } as unknown as StoredRecord<SessionEvent>;
+    expect(limitContradictionOf([record], 10_000)?.observed).toBe(12_000);
+  });
+});
+
+describe('矛盾提示分清"填的"与"猜的"', () => {
+  const found = { configured: 1_000_000, observed: 1_200_000 };
+
+  it('假定值不说成用户填的', () => {
+    const message = limitContradictionMessage(found, true);
+    expect(message).toContain('没有填上下文窗口');
+    expect(message).not.toContain('填的是');
+  });
+
+  it('配置值照旧说"填的是"', () => {
+    expect(limitContradictionMessage(found)).toContain('填的是 1,000,000');
   });
 });
 

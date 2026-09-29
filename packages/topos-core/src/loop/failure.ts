@@ -244,6 +244,26 @@ export type RunFixedFailureCode = (typeof RUN_FIXED_FAILURE_CODES)[number];
  */
 export const DEFAULT_MAX_RUN_FIXED_FAILURES = 3;
 
+/**
+ * 截断刹车：**连续几步**模型发出的工具调用**全都**入参残缺，就终止运行。
+ *
+ * ## 为什么需要它
+ *
+ * 入参残缺归 `invalid-call`（不计失败预算），理由是"模型读了结果换个更小的调用就能
+ * 改对"——一两次确实如此。但它最常见的成因是入参太长、撞了本轮输出上限，而**下一步
+ * 的输出上限一个字都没变**：模型照旧先说一句"现在写入完整文件："，再把同一份长入参
+ * 发出来，在同一个位置被截第二次、第三次……不计预算的一类于是没有任何刹车，直到撞上
+ * 几千步的轮数上限。用户看到的是模型一遍遍重复同一句话，像模型退化，根子在这里。
+ *
+ * ## 判据
+ *
+ * - **"全都"残缺才计一步**：同一步里有一个调用解析成功，说明模型已经在拆分，是进展；
+ * - **连续**才算：中间任何一步没有残缺调用就清零——隔很久撞一次是正常的学习轨迹；
+ * - 取 3，与死路刹车同一个理由：前两次是"被告知、改小"的正常轨迹，第三次还一模一样
+ *   就不是在改了。
+ */
+export const DEFAULT_MAX_TRUNCATED_TOOL_STEPS = 3;
+
 /** 这个失败码是不是「同一次运行里答案恒定」的那一类。没带码的一律不是。 */
 export function isRunFixedFailure(code: ToolErrorCode | undefined): boolean {
   return code !== undefined && (RUN_FIXED_FAILURE_CODES as readonly string[]).includes(code);
@@ -264,6 +284,13 @@ export const LOOP_ERROR_CODES = [
    * 合成一个码，用户读到的建议对其中一半的情形是错的。
    */
   'TOOL_FAILURE_DEAD_END',
+  /**
+   * 工具入参**连续几步**都没写完就被截断（`DEFAULT_MAX_TRUNCATED_TOOL_STEPS`）。
+   *
+   * 不并进 `TOOL_FAILURE_DEAD_END`：那一档的下一步是"改运行配置或换一件事做"，
+   * 这一档的下一步是"把单次输出放大，或让任务分段写"——同一句建议对另一半是错的。
+   */
+  'TOOL_INPUT_TRUNCATED',
   /** 模型调用最终失败（重试与降级都用尽）。 */
   'MODEL_CALL_FAILED',
   /** 运行被中止。 */

@@ -26,6 +26,8 @@ const USAGE = {
   cacheWriteTokens: 0,
   turns: 4,
   wallMs: 900,
+  // 最近一次运行里单次请求最大装了多少——比例的分子是它，不是上面的累计。
+  peakInputTokens: 1_000,
 };
 
 function facts(overrides: Partial<StatusFacts> = {}): StatusFacts {
@@ -61,8 +63,8 @@ describe('上下文用量', () => {
       <StatusBar facts={facts({ settings: { scope: 'cache-included', window: 10_000 } })} />,
     );
 
-    expect(frame).toContain('1,500/10,000');
-    expect(frame).toContain('15.0%');
+    expect(frame).toContain('1,000/10,000');
+    expect(frame).toContain('10.0%');
   });
 
   it('口径未声明时不给合计，只把两项摆出来', () => {
