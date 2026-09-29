@@ -4,7 +4,7 @@
  * 桌面壳把 macOS 的标题栏铺进了内容（`tauri.conf.json` 的 `titleBarStyle: "Overlay"`
  * + `hiddenTitle`），于是红绿灯直接浮在界面左上角。界面这边要做两件事：
  *
- *  1. **给红绿灯让出一块**，否则侧栏顶上那枚折栏按钮正好被三颗灯盖住；
+ *  1. **给红绿灯让出一块**，让标题栏左侧工具排在系统按钮之后；
  *  2. **画出可拖拽区**（`data-tauri-drag-region`），否则窗口没有任何地方能拖——
  *     标题栏一透明，系统那条拖拽带就没了。
  *
@@ -46,20 +46,18 @@ export const TRAFFIC_LIGHT_INSET_PX = 28;
  */
 export const TRAFFIC_LIGHT_GROUP_RIGHT_PX = 69;
 
-/** 侧栏收起后有多宽。没有红绿灯要让的平台用这一档。 */
+/** 侧栏收起后有多宽；窗口控制已经归标题栏，不再影响侧栏几何。 */
 export const COLLAPSED_SIDEBAR_PX = 64;
-
-/**
- * macOS 把标题栏铺进内容之后，收起态侧栏有多宽。
- *
- * 用户原话：「收起后宽度比红绿灯还窄或差不多，三颗按钮几乎顶满，很挤。」
- * 64 确实比 `TRAFFIC_LIGHT_GROUP_RIGHT_PX` 小——最后那颗按钮有 5px 露在侧栏外面。
- *
- * 取 78：第一颗灯左边留了 9px，把同样的 9px 补到整组右边（69 + 9），三颗灯于是
- * 居中落在这条栏里，而不是抵着它的右沿。`window-chrome.test.ts` 钉着它必须大于
- * 那个右沿——以后 macOS 改了按钮尺寸，改右沿那一个常量就够了。
- */
-export const COLLAPSED_SIDEBAR_MACOS_PX = 78;
+/** 普通页面和系统标题栏平台使用的应用标题栏高度。 */
+export const TITLEBAR_HEIGHT_PX = 54;
+/** macOS 覆盖式标题栏需要容纳系统交通灯。 */
+export const TITLEBAR_HEIGHT_MACOS_PX = 56;
+/** Windows 自绘标题栏沿用紧凑的系统工具栏节奏。 */
+export const TITLEBAR_HEIGHT_WINDOWS_PX = 48;
+/** 普通平台的首个标题栏工具起点。 */
+export const TITLEBAR_TOOLS_START_PX = 10;
+/** macOS 首个工具位于交通灯右沿之后，并保留 13px 间距。 */
+export const TITLEBAR_TOOLS_START_MACOS_PX = TRAFFIC_LIGHT_GROUP_RIGHT_PX + 13;
 
 export interface WindowChrome {
   readonly platform: WindowPlatform;
@@ -69,8 +67,12 @@ export interface WindowChrome {
   readonly customWindowControls: boolean;
   /** 顶部安全区高度；不接管标题栏时是 0。 */
   readonly insetPx: number;
-  /** 侧栏收起后的宽度；只有 macOS 那一档要盖住红绿灯，因此比别处宽。 */
+  /** 侧栏收起后的宽度；窗口控制已经归标题栏，因此各平台一致。 */
   readonly collapsedSidebarPx: number;
+  /** 应用标题栏高度。 */
+  readonly titlebarHeightPx: number;
+  /** 标题栏左侧第一个应用工具的起点。 */
+  readonly titlebarToolsStartPx: number;
   /** 滚动条交还给系统画。 */
   readonly nativeScrollbar: boolean;
 }
@@ -107,12 +109,20 @@ export function resolveWindowChrome(env: WindowChromeEnv): WindowChrome {
   const platform = detectPlatform(env.userAgent);
   const macOverlay = env.inTauri && platform === 'macos';
   const customWindowControls = env.inTauri && platform === 'windows';
+  let titlebarHeightPx = TITLEBAR_HEIGHT_PX;
+  if (macOverlay) {
+    titlebarHeightPx = TITLEBAR_HEIGHT_MACOS_PX;
+  } else if (customWindowControls) {
+    titlebarHeightPx = TITLEBAR_HEIGHT_WINDOWS_PX;
+  }
   return {
     platform,
     overlayTitlebar: macOverlay || customWindowControls,
     customWindowControls,
     insetPx: macOverlay ? TRAFFIC_LIGHT_INSET_PX : 0,
-    collapsedSidebarPx: macOverlay ? COLLAPSED_SIDEBAR_MACOS_PX : COLLAPSED_SIDEBAR_PX,
+    collapsedSidebarPx: COLLAPSED_SIDEBAR_PX,
+    titlebarHeightPx,
+    titlebarToolsStartPx: macOverlay ? TITLEBAR_TOOLS_START_MACOS_PX : TITLEBAR_TOOLS_START_PX,
     nativeScrollbar: platform === 'macos',
   };
 }
@@ -134,6 +144,8 @@ export function applyWindowChrome(root: HTMLElement, chrome: WindowChrome): void
    * 两处各写一个字面量的话，改宽之后内容区仍按旧宽度让位，屏幕上没有任何一处报错。
    */
   root.style.setProperty('--sidebar-collapsed-w', `${chrome.collapsedSidebarPx}px`);
+  root.style.setProperty('--shell-titlebar-height', `${chrome.titlebarHeightPx}px`);
+  root.style.setProperty('--shell-titlebar-tools-start', `${chrome.titlebarToolsStartPx}px`);
 }
 
 /** 从真实窗口读一遍环境并落到它的根节点上。产线接线走这一个入口。 */

@@ -1,0 +1,93 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import react from '@vitejs/plugin-react';
+import { chromium, type Browser, type Page } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { TEST_ALIAS } from '@/../vitest.alias.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+let server: ViteDevServer;
+let browser: Browser;
+let baseUrl: string;
+
+beforeAll(async () => {
+  server = await createServer({
+    root,
+    configFile: false,
+    plugins: [react()],
+    resolve: { alias: { ...TEST_ALIAS } },
+    optimizeDeps: { entries: ['test/shell-layout-preview.html'] },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await server.listen();
+  baseUrl = server.resolvedUrls?.local[0] ?? '';
+  browser = await chromium.launch();
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+async function open(
+  platform: 'macos' | 'windows',
+  options: { theme?: 'light' | 'dark'; width?: number; height?: number } = {},
+): Promise<Page> {
+  const { theme = 'light', width = 1440, height = 900 } = options;
+  const page = await browser.newPage({ viewport: { width, height } });
+  await page.goto(
+    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}`,
+  );
+  await page.locator('[data-shell-titlebar]').waitFor();
+  return page;
+}
+
+describe('跨平台桌面框架', () => {
+  it('macOS 为系统红绿灯留出顶部左侧区域', async () => {
+    const page = await open('macos');
+    const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();
+    const firstTool = await page
+      .locator('[data-shell-titlebar-tools] button')
+      .first()
+      .boundingBox();
+
+    expect(titlebar?.height).toBe(56);
+    expect(firstTool?.x).toBeGreaterThan(69);
+    expect(await page.locator('[data-native-window-controls]').count()).toBe(0);
+    await page.close();
+  });
+
+  it('Windows 左置全局入口、右置窗控，文件预览贴在最右轨', async () => {
+    const page = await open('windows');
+    const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();
+    const tools = await page.locator('[data-shell-titlebar-tools]').boundingBox();
+    const controls = page.locator('[data-native-window-controls]');
+    const preview = await page.locator('[data-preview-column]').boundingBox();
+
+    expect(titlebar?.height).toBe(48);
+    expect(tools?.x).toBeLessThanOrEqual(12);
+    expect(await controls.isVisible()).toBe(true);
+    expect(preview?.y).toBeGreaterThanOrEqual(48);
+    expect(Math.abs((preview?.x ?? 0) + (preview?.width ?? 0) - 1440)).toBeLessThanOrEqual(1);
+    await page.close();
+  });
+
+  it.each(['macos', 'windows'] as const)(
+    '%s 暗色紧凑窗口让文件预览覆盖工作区且不横向溢出',
+    async (platform) => {
+      const page = await open(platform, { theme: 'dark', width: 760, height: 720 });
+      const workArea = await page.locator('[data-work-area]').boundingBox();
+      const preview = await page.locator('[data-preview-column]').boundingBox();
+
+      expect(await page.locator('[data-shell]').getAttribute('data-scheme')).toBe('dark');
+      expect(preview?.x).toBe(workArea?.x);
+      expect(preview?.width).toBe(workArea?.width);
+      expect(Math.abs((preview?.x ?? 0) + (preview?.width ?? 0) - 760)).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(760);
+      await page.close();
+    },
+  );
+});

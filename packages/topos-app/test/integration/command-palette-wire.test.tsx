@@ -285,13 +285,18 @@ it('别处工作区的文件，定位时把出处一起交出去', async () => {
   );
 });
 
-it('侧边栏那枚放大镜就是面板的入口，侧栏里不再单独摆一个搜索框', () => {
+it('标题栏的放大镜就是面板入口，侧栏里不再单独摆搜索框', () => {
   const bridge = fakeBridge();
   render(
     <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
   );
 
   expect(document.querySelector('[data-session-search]')).toBeNull();
+  expect(
+    document.querySelector('[data-shell-titlebar]')?.contains(
+      document.querySelector('[data-session-search-toggle]'),
+    ),
+  ).toBe(true);
   fireEvent.click(document.querySelector('[data-session-search-toggle]') as Element);
   expect(document.querySelector('[data-palette]')).not.toBeNull();
 });

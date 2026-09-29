@@ -2,14 +2,15 @@
   --window-controls-width: 106px;
 
   position: relative;
-  z-index: 2;
+  z-index: 4;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
   flex-shrink: 0;
   min-width: 0;
-  padding: 10px 20px 6px;
+  min-height: var(--shell-titlebar-height, 54px);
+  padding: 0 20px;
   background: transparent;
   cursor: default;
   -webkit-user-select: none;
@@ -30,32 +31,9 @@
  * 页面标题与正文共用同一条左边界。`.bar` 与 `.content` 从前各加一层水平内边距，
  * 标题因此比工作区、资料库、插件和定时任务的正文统一向右缩进一截。
  */
-/*
- * **标题带的高度只由一处决定，中间不再叠第三段留白。**
- *
- * 实测（1440×900、亮色、知识库）：标题下沿在 54，而这一屏第一个控件的上沿在 87
- * ——中间 33px 是三段各不相干的留白叠出来的：`.content` 的 `min-height: 42px`
- * 比标题本身（22.4px × 1.25 = 28px）高出的 7px、`.bar` 的 6px 下内边距、
- * 再加 `layout.module.css` 里 `.body` 的 20px 上内边距。三段谁都不大，叠起来就是
- * 用户报的「标题上下留白太多，整块顶部很松」。
- *
- * 对照智能体页曾经自带的 `.topbar`：它一共 52px，内容紧跟其后，中间没有第二段
- * 留白。这里照同一条办：
- * **标题带只有「上内边距 + 标题本身」两段，下内边距归零、槽高不再高出标题**，
- * 于是标题与内容之间只剩 `layout.module.css` 里 `.body` 的那 20px——判据只有一处。
- * 改后实测：标题带 54px（原 67），首个控件上沿 74（原 87），净空 20（原 33）。
- *
- * **上内边距取 `--space-page-title-block`，这里不写数。** 那一格钉的是侧栏品牌
- * 那一行：实测折栏按钮上沿在 26（`sidebar.module.css` 的
- * `calc(22px + var(--titlebar-inset, 0px))` 加上按钮在品牌行里那一格的让位），
- * 页面标题与它共用同一条上边界。先试过收到 14px，结果标题比侧栏那一行高出 10px
- * ——一屏之内两条本该对齐的上边界错开，比原来那点多余留白更显眼。
- *
- * 智能体页从前自己画标题并另读一次这格，写成 24px，于是两页的标题上边界差 2px，
- * 而且那一屏没给 macOS 红绿灯让位。现在它已经回到这条统一工作栏。
- */
+/* 页面标题在统一标题栏内垂直居中，不再自行叠加上内边距。 */
 .bar[data-workbar-layout='pane'] {
-  padding-block: var(--space-page-title-block) 0;
+  padding-block: 0;
   padding-inline: 0;
 }
 

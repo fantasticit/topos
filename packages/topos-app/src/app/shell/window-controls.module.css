@@ -17,9 +17,8 @@
   pointer-events: none;
 }
 
-/* 图片放大层或右侧工作区在场时，右上角由各自的关闭按钮接管。 */
-:global(html:has([data-image-lightbox]) [data-native-window-controls]),
-:global(html:has([data-preview-column]) [data-native-window-controls]) {
+/* 图片放大层覆盖整窗时由它的关闭按钮接管；普通右侧栏始终位于标题栏下方。 */
+:global(html:has([data-image-lightbox]) [data-native-window-controls]) {
   visibility: hidden;
   pointer-events: none;
 }

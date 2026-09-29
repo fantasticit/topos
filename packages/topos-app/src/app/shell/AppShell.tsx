@@ -2,6 +2,8 @@ import styles from '@/shared/ui/layout.module.css';
 import { Button, Layout } from 'antd';
 import type { ReactNode } from 'react';
 
+export { ShellTitlebarTools } from '@/app/shell/ShellTitlebarTools.js';
+
 import {
   isTauriRuntime,
   resolveWindowChrome,
@@ -25,19 +27,13 @@ export interface AppShellProps {
   readonly compactViewport: boolean;
   readonly compactSidebarOpen: boolean;
   readonly onDismissSidebar: () => void;
+  readonly titlebarTools?: ReactNode;
   readonly sidebar: ReactNode;
   readonly children: ReactNode;
   readonly overlays: ReactNode;
 }
 export function AppShell(props: AppShellProps) {
-  /*
-   * **收起态宽度按平台走**：macOS 把标题栏铺进了内容，红绿灯就浮在这条栏上，
-   * 收起后必须盖得住整组按钮；Windows / Linux 的窗控不在左上角，没有要盖的东西。
-   *
-   * 在这里就地解析，与 `AppWorkbar` / `WindowControls` 同一个做法——平台在一个进程
-   * 的生命周期内不会变，而 `Sider` 收的是一个数，`--titlebar-inset` 那种 CSS 变量的
-   * 路子在这儿走不通。
-   */
+  /* Sider 收的是数值 prop，不能直接读取根节点上的同名 CSS 变量。 */
   const chrome = resolveWindowChrome({
     userAgent: window.navigator.userAgent,
     inTauri: isTauriRuntime(window as unknown as TauriGlobals),
@@ -49,6 +45,9 @@ export function AppShell(props: AppShellProps) {
       data-scheme={props.scheme}
       data-host={props.connected ? 'up' : 'down'}
     >
+      <div className={styles.shellTitlebar} data-shell-titlebar="true" data-tauri-drag-region>
+        {props.titlebarTools}
+      </div>
       <Layout hasSider className={styles.frame}>
         <Layout.Sider
           className={styles.responsiveSider}

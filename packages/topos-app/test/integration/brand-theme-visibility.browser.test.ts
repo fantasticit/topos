@@ -59,7 +59,6 @@ async function expectTheme(theme: Theme) {
     theme,
   );
   await expect.poll(() => visibleThemes('lockup')).toEqual([theme]);
-  await expect.poll(() => visibleThemes('sidebar-mark')).toEqual([theme]);
   await expect.poll(() => visibleThemes('product-avatar-recipient')).toEqual([theme]);
   await expect.poll(() => visibleThemes('product-avatar-transcript')).toEqual([theme]);
 }

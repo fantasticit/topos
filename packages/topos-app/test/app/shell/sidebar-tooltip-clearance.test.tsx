@@ -18,10 +18,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  COLLAPSED_SIDEBAR_MACOS_PX,
-  COLLAPSED_SIDEBAR_PX,
-} from '@/platform/desktop/window-chrome.js';
+import { COLLAPSED_SIDEBAR_PX } from '@/platform/desktop/window-chrome.js';
 
 /** antd 的 `Tooltip` 不把 `align` 落到 DOM 上，只能在这一层把它接下来看。 */
 const seen: { align?: unknown; placement?: unknown } = {};
@@ -103,18 +100,11 @@ describe('收起态侧栏的名字提示', () => {
   });
 });
 
-/*
- * **收起宽度按平台走之后，这一段让位也得跟着算。**
- *
- * macOS 那一档要盖住红绿灯，收起宽从 64 抬到 78。写死 20 的话缝只剩 1px——用户报过的
- * 「右边框和按钮交叉」贴着就回来了。判据落在**缝**上而不是那个数上：数会随宽度变，
- * 缝不变。
- */
-describe('让位量随收起宽度走', () => {
+describe('让位量与标准收起宽度对齐', () => {
   it('macOS 的壳里仍留得出看得见的缝', () => {
     asPlatform(MAC_UA, true);
 
-    expect(clearancePx(offsetOf(), COLLAPSED_SIDEBAR_MACOS_PX)).toBeGreaterThanOrEqual(8);
+    expect(clearancePx(offsetOf(), COLLAPSED_SIDEBAR_PX)).toBeGreaterThanOrEqual(8);
   });
 
   it('非 macOS 那一档逐字不变，仍是那个实测出来的 20', () => {

@@ -179,7 +179,7 @@ describe('浮层与分栏的几何', () => {
     await page.close();
   }, 180_000);
 
-  it('Windows 右侧工作区打开时接管窗控区域，退出后恢复窗口按钮', async () => {
+  it('Windows 右侧工作区位于标题栏下方，不隐藏窗口按钮', async () => {
     const page = await openShell();
     await page.locator('[data-inspector-toggle]').click();
     await page.locator('[data-preview-column]').waitFor();
@@ -194,7 +194,7 @@ describe('浮层与分栏的几何', () => {
       document.body.append(controls);
     });
 
-    expect(await page.locator('[data-native-window-controls]').isVisible()).toBe(false);
+    expect(await page.locator('[data-native-window-controls]').isVisible()).toBe(true);
     await page.locator('[data-inspector-close]').click();
     await page.locator('[data-preview-column]').waitFor({ state: 'detached', timeout: 3_000 });
     expect(await page.locator('body').getAttribute('data-window-close-clicks')).toBeNull();
@@ -349,6 +349,7 @@ describe('浮层与分栏的几何', () => {
     const preview = await frameOf(page, '[data-preview-column]');
     expect(Math.abs(dock.width - column.width)).toBeLessThanOrEqual(1);
     expect(dock.right).toBeLessThanOrEqual(preview.left + 1);
+    expect(Math.abs(preview.right - 1440)).toBeLessThanOrEqual(1);
 
     const handle = await page.locator('[data-pane-resize]').boundingBox();
     if (handle !== null) {

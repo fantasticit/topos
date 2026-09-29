@@ -11,7 +11,6 @@ import {
   FunnelSimple,
   GearSix,
   ListChecks,
-  MagnifyingGlass,
   NotePencil,
   Plus,
   SquaresFour,
@@ -37,7 +36,6 @@ import {
 } from '../routing/nav.js';
 import nav from './nav-item.module.css';
 import { TaskCountsLabel, TaskListEmpty } from './SidebarTaskLabel.js';
-import { SidebarToggleFace } from './SidebarToggleFace.js';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
 
@@ -84,7 +82,6 @@ export function AppSidebar(props: {
    * 放着什么时，那两件事都得做得到。
    */
   readonly onRevealWorkspace?: (workspaceId: string) => void;
-  readonly onToggleCollapsed?: () => void;
 }) {
   const { state, dispatch } = props;
   const [showAllSessions, setShowAllSessions] = useState(false);
@@ -94,9 +91,7 @@ export function AppSidebar(props: {
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const collapsed = state.sidebarCollapsed;
   const loading = props.loading === true;
-  const sidebarShortcut = shortcutLabel(state.appShortcuts.toggleSidebar);
   const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
-  const paletteShortcut = shortcutLabel(state.appShortcuts.openCommandPalette);
   /*
    * **侧栏只按状态筛，按名字找去命令面板。**
    *
@@ -134,53 +129,6 @@ export function AppSidebar(props: {
         >
           <div className={styles.brandHeader} data-sidebar-brand-header="true">
             {collapsed ? null : <BrandLockup />}
-            <div className={styles.tools} data-sidebar-tools="true">
-              <SidebarTooltip
-                active={collapsed}
-                title={`展开侧边栏${sidebarShortcut === '' ? '' : `（${sidebarShortcut}）`}`}
-              >
-                <Button
-                  type="text"
-                  data-collapse-sidebar="true"
-                  aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
-                  aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.toggleSidebar)}
-                  /*
-                   * **收起时这一格先是产品标志，指上去才变成展开图标。**
-                   *
-                   * 侧栏一收，整条栏上就只剩这一枚按钮——它此刻同时是这个产品在屏幕上
-                   * 唯一的脸。默认摆展开图标等于把品牌那一格让给了一个功能图标，而
-                   * "这里能展开"只有在用户**已经想展开**时才需要说，那一刻他的指针正
-                   * 停在上面。
-                   *
-                   * 两层都渲染、由样式表决定谁可见（`sidebar.module.css` 的
-                   * `.toggleFace`）：**不做成 React 的 hover 状态**——那要给每一次
-                   * 指针进出都重渲一次按钮，而这件事 CSS 天生就会。
-                   *
-                   * 展开态一格未动：那时品牌标志在左边的 `BrandLockup` 上，这里只需要
-                   * 是个收起按钮。
-                   */
-                  icon={<SidebarToggleFace />}
-                  onClick={() => {
-                    if (props.onToggleCollapsed !== undefined) {
-                      props.onToggleCollapsed();
-                      return;
-                    }
-                    dispatch({ type: 'sidebar', collapsed: !collapsed });
-                  }}
-                />
-              </SidebarTooltip>
-              {collapsed ? null : (
-                <Button
-                  type="text"
-                  data-session-search-toggle="true"
-                  aria-label="搜索任务、文件与命令"
-                  aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.openCommandPalette)}
-                  title={`搜索任务、文件与命令${paletteShortcut === '' ? '' : `（${paletteShortcut}）`}`}
-                  icon={<MagnifyingGlass size={16} />}
-                  onClick={() => dispatch({ type: 'open-palette' })}
-                />
-              )}
-            </div>
           </div>
           <div className={styles.nav}>
             <SidebarTooltip

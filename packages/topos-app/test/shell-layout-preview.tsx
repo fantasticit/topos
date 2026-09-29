@@ -1,0 +1,105 @@
+import { ChatCircleDots, Files, NotePencil, Plug } from '@phosphor-icons/react';
+import { Button, ConfigProvider } from 'antd';
+import { createRoot } from 'react-dom/client';
+
+import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
+import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
+import { NativeWindowControls } from '@/app/shell/WindowControls.js';
+import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
+import { applyWindowChromeFromEnv } from '@/platform/desktop/window-chrome.js';
+import { BrandLockup } from '@/shared/ui/BrandLockup.js';
+import { antdTheme } from '@/shared/theme/antd-theme.js';
+import layout from '@/shared/ui/layout.module.css';
+import sidebar from '@/shared/ui/sidebar.module.css';
+import '@/shared/theme/antd-button.css';
+import '@/shared/theme/native-chrome.css';
+import '@/shared/theme/tokens.css';
+import 'antd/dist/reset.css';
+
+const params = new URLSearchParams(location.search);
+const platform = params.get('platform') ?? 'macos';
+const scheme = params.get('theme') === 'dark' ? 'dark' : 'light';
+const compactViewport = window.innerWidth <= 760;
+const userAgent = platform === 'windows' ? 'Windows NT 10.0' : 'Macintosh; Mac OS X';
+Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: userAgent });
+Object.assign(window, { __TAURI_INTERNALS__: {} });
+applyWindowChromeFromEnv(window);
+
+function Sidebar() {
+  return (
+    <nav className={sidebar.sider} data-sidebar="true" data-collapsed="false">
+      <div className={sidebar.brandHeader}>
+        <BrandLockup />
+      </div>
+      <div className={sidebar.nav}>
+        <Button type="text" block icon={<NotePencil size={16} />}>新建任务</Button>
+        <Button type="text" block icon={<Files size={16} />}>我的文件</Button>
+        <Button type="text" block icon={<Plug size={16} />}>插件</Button>
+      </div>
+      <section style={{ padding: '12px 8px' }}>
+        <strong>任务</strong>
+        <p>桌面框架设计</p>
+        <p style={{ opacity: 0.56 }}>跨平台标题栏</p>
+      </section>
+    </nav>
+  );
+}
+
+function Preview() {
+  return (
+    <ConfigProvider theme={antdTheme(scheme)}>
+      <NativeWindowControls />
+      <AppShell
+        scheme={scheme}
+        connected
+        sidebarCollapsed={compactViewport}
+        compactViewport={compactViewport}
+        compactSidebarOpen={false}
+        onDismissSidebar={() => undefined}
+        titlebarTools={
+          <ShellTitlebarTools
+            collapsed={false}
+            shortcuts={DEFAULT_APP_SHORTCUTS}
+            onToggleSidebar={() => undefined}
+            onSearch={() => undefined}
+          />
+        }
+        sidebar={compactViewport ? null : <Sidebar />}
+        overlays={null}
+      >
+        <main className={layout.main} data-main="transcript">
+          <AppWorkbar
+            route="transcript"
+            connected
+            threadId="preview"
+            threadTitle="桌面框架设计"
+            inspectorOpen
+            onToggleInspector={() => undefined}
+          />
+          <div className={layout.workArea} data-inspector-open="true" data-work-area="true">
+            <section className={layout.conversationColumn}>
+              <div style={{ maxWidth: 720, margin: '56px auto', padding: '0 42px' }}>
+                <div style={{ opacity: 0.55, marginBottom: 22 }}>今天</div>
+                <h2>统一窗口框架</h2>
+                <p>折叠与搜索固定在顶部，任务内容保持宽阔、安静的阅读区域。</p>
+                <p style={{ marginTop: 32 }}>生成的文件会在最右侧独立预览，不覆盖对话内容。</p>
+              </div>
+            </section>
+            <aside className={layout.previewColumn} data-preview-column="true">
+              <header className={layout.inspectorHeader}>
+                <ChatCircleDots size={17} />
+                <strong>文件预览</strong>
+              </header>
+              <div style={{ padding: 20 }}>
+                <strong>desktop-shell-design.md</strong>
+                <p style={{ opacity: 0.6 }}>预览固定在窗口最右侧</p>
+              </div>
+            </aside>
+          </div>
+        </main>
+      </AppShell>
+    </ConfigProvider>
+  );
+}
+
+createRoot(document.getElementById('root') as HTMLElement).render(<Preview />);
