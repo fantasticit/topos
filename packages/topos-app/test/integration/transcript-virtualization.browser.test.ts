@@ -163,6 +163,11 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
   try {
     await page.goto(`${baseUrl}test/transcript-virtualization.html`, { timeout: 15_000 });
+    await page.locator('html').evaluate((root) => {
+      root.dataset.platform = 'macos';
+      root.dataset.titlebar = 'overlay';
+      root.style.setProperty('--shell-titlebar-height', '48px');
+    });
     const outline = page.locator('[data-conversation-outline]');
     await outline.waitFor();
     const anchors = page.locator('[data-outline-anchor]');
@@ -186,7 +191,10 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
       }),
     ]);
     expect(outlineBox?.height).toBe(200);
-    expect((outlineBox?.x ?? 0) - (paneBox?.x ?? 0)).toBeLessThanOrEqual(4);
+    expect((outlineBox?.x ?? 0) - (paneBox?.x ?? 0)).toBe(8);
+    expect((outlineBox?.y ?? 0) + (outlineBox?.height ?? 0) / 2).toBe(
+      (paneBox?.y ?? 0) + ((paneBox?.height ?? 0) + 48) / 2,
+    );
     expect(trackBackground).toBe('rgba(0, 0, 0, 0)');
     expect(visibleCount).toBeGreaterThanOrEqual(8);
     expect(visibleCount).toBeLessThanOrEqual(10);

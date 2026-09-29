@@ -1,7 +1,7 @@
 .outline {
   position: absolute;
   top: 50%;
-  left: 2px;
+  left: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -11,6 +11,15 @@
   max-height: calc(100% - 60px);
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+/*
+ * macOS 的 48px 标题栏覆盖在工作区上方、不参与正文布局。目录若只按容器 50% 定位，
+ * 相对标题栏下方真正可见的正文区会向上偏 24px；补回半个标题栏高度后才是视觉中心。
+ * Windows 的标题栏按正常流占位，不进入这条分支。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .outline {
+  top: calc(50% + 24px);
 }
 
 .track {
