@@ -84,6 +84,7 @@ function Preview() {
         overlays={null}
       >
         <main className={layout.main} data-main={contentMode}>
+          {contentMode === 'pane' ? <AppWorkbar route="library" connected /> : null}
           <div
             className={layout.workArea}
             data-inspector-open={String(contentMode === 'conversation')}
@@ -91,15 +92,12 @@ function Preview() {
           >
             <section className={layout.conversationColumn}>
               {contentMode === 'pane' ? (
-                <>
-                  <AppWorkbar route="library" connected />
-                  <div data-pane-body style={{ padding: '20px var(--space-page-inline)' }}>
-                    <div
-                      data-pane-first-control
-                      style={{ height: 42, border: '1px solid currentColor', opacity: 0.35 }}
-                    />
-                  </div>
-                </>
+                <div data-pane-body style={{ padding: '20px var(--space-page-inline)' }}>
+                  <div
+                    data-pane-first-control
+                    style={{ height: 42, border: '1px solid currentColor', opacity: 0.35 }}
+                  />
+                </div>
               ) : (
                 <>
                   <AppWorkbar

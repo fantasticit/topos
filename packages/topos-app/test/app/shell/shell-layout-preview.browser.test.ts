@@ -72,7 +72,7 @@ describe('跨平台桌面框架', () => {
       expect(body?.y).toBeGreaterThanOrEqual((workbar?.y ?? 0) + (workbar?.height ?? 0));
       expect(Math.abs((firstControl?.x ?? 0) - (title?.x ?? 0))).toBeLessThanOrEqual(1);
       if (sidebar === 'collapsed') {
-        expect(title?.x).toBeGreaterThanOrEqual(236);
+        expect(title?.x).toBeLessThanOrEqual(64);
       }
       await page.close();
     },

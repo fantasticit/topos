@@ -67,18 +67,6 @@
   --shell-workbar-left-safe: var(--sidebar-w);
 }
 
-/*
- * 宽屏收起侧栏后，独立页面不是只把标题推到控制组右侧：正文也从同一条轴开始。
- * 整列让位能让所有 pane 路由自动一致；任务对话与起始页不吃这条，紧凑窗口也不保留
- * 236px 空轨。标题栏自身随后清掉重复的左侧安全内边距，避免两次让位。
- */
-:global(html[data-platform='macos'][data-titlebar='overlay'])
-  .root[data-sidebar-collapsed='true'][data-compact-viewport='false']
-  .main:not([data-main='transcript']):not([data-main='launchpad'])
-  .conversationColumn {
-  padding-left: var(--sidebar-w);
-}
-
 :global(html[data-platform='macos'][data-titlebar='overlay']) .frame {
   grid-row: 1;
 }
