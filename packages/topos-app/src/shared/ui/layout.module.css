@@ -40,6 +40,36 @@
   color: hsl(var(--foreground) / 0.72);
 }
 
+/*
+ * macOS 的 Overlay 标题栏是窗口内容的一部分，不是 Windows 那种独立窗控行。
+ * 因此让工作区从窗口顶沿开始：AppWorkbar 与预览标题栏自然占据同一个 48px 水平带，
+ * 第一层只负责在其上叠放交通灯后的应用按钮与整窗拖拽区域。Windows 不吃这组三条，
+ * 仍由根栅格第一行保留独立窗控带。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .root {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+:global(html[data-platform='macos'][data-titlebar='overlay']) .shellTitlebar {
+  position: absolute;
+  inset: 0 0 auto;
+  background: transparent;
+}
+
+:global(html[data-platform='macos'][data-titlebar='overlay']) .frame {
+  grid-row: 1;
+}
+
+/*
+ * 侧栏的表面要延伸到系统标题栏背后，但品牌与导航不能钻进交通灯命中区。
+ * 内层导航保留原来的 16px 呼吸，再加唯一的标题栏高度变量；紧凑侧栏也走同一规则。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay'])
+  .root
+  :global([data-sidebar='true']) {
+  padding-top: calc(var(--shell-titlebar-height) + 16px);
+}
+
 .root :global(.ant-layout) {
   height: 100%;
   min-height: 0;
@@ -379,6 +409,12 @@
   padding: 7px 9px 7px 12px;
   border-bottom: 1px solid hsl(var(--border));
   background: var(--surface-content);
+}
+
+/* macOS 单层标题栏中，右栏标题需要与主列工作栏一起浮在透明拖拽层之上。 */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .inspectorHeader {
+  position: relative;
+  z-index: 4;
 }
 
 .inspectorTabs {

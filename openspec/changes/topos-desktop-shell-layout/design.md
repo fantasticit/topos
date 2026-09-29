@@ -7,7 +7,7 @@
 
 ![S6 macOS 单层标题栏修正版](assets/shell-layout-v4-macos-single-band.png)
 
-版本 v4 · 2026-09-29 · 状态：**用户已确认方向／待实现验收** · 设计源：
+版本 v4 · 2026-09-29 · 状态：**已实现并完成视觉验收** · 设计源：
 `assets/shell-layout-v4-macos-single-band.svg`
 
 ### v4 平台裁决
@@ -20,6 +20,18 @@
    标题与预览标题，不把 macOS 的覆盖式系统结构硬套给 Windows。
 4. **内容只有一个主人。** `AppWorkbar` 与预览标题栏仍是原组件、原交互、原焦点顺序；macOS
    只改变它们所在的垂直带，不复制标题或另造一套按钮。
+
+### v4 实现验收
+
+| 状态 | 实现截图 |
+| --- | --- |
+| macOS · 侧栏展开 · 亮色 | ![macOS 单层标题栏实现](assets/shell-layout-implemented-v4-macos-light.png) |
+| macOS · 侧栏关闭 · 暗色 | ![macOS 单层标题栏关闭态](assets/shell-layout-implemented-v4-macos-dark-collapsed.png) |
+| Windows · 侧栏展开 · 亮色 | ![Windows 双层标题栏回归验收](assets/shell-layout-implemented-v4-windows-light.png) |
+
+实际组件截图确认：macOS 主列任务标题与最右预览标题均位于窗口顶部 48px 水平带，侧栏
+品牌和任务正文紧接其下；Windows 仍保留独立窗控行与第二层任务标题行。浏览器夹具不伪造
+AppKit 绘制的交通灯，但继续验证首个应用按钮位于 69px 系统安全区之后。
 
 ## UX 密度修正版 v3
 

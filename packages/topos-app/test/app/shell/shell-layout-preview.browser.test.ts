@@ -58,9 +58,15 @@ describe('跨平台桌面框架', () => {
       .locator('[data-shell-titlebar-tools] button')
       .first()
       .boundingBox();
+    const workbar = await page.locator('[data-workbar]').boundingBox();
+    const previewHeader = await page.locator('[data-inspector-header]').boundingBox();
+    const brand = await page.locator('[data-brand-lockup]').boundingBox();
 
     expect(titlebar?.height).toBe(48);
     expect(firstTool?.x).toBeGreaterThan(69);
+    expect(workbar?.y).toBe(titlebar?.y);
+    expect(previewHeader?.y).toBe(titlebar?.y);
+    expect(brand?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));
     expect(await page.locator('[data-native-window-controls]').count()).toBe(0);
     await page.close();
   });
