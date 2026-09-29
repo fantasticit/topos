@@ -29,9 +29,11 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  buildSidecar,
   hostTriple,
   koffiNativePackage,
   nodeBinarySource,
+  nodeVersionForStamp,
   requireWindowsAclPackage,
   sidecarBinaryName,
   stageNodeBinary,
@@ -889,6 +891,32 @@ describe('打包用哪一份 Node', () => {
   it('空串与没给一样，退回当前进程那个——半个配置不许当配置用', () => {
     expect(nodeBinarySource({ TOPOS_NODE_BINARY: '   ' })).toBe(process.execPath);
     expect(nodeBinarySource({})).toBe(process.execPath);
+  });
+
+  it('目标 Node 的二进制与版本必须成对提供', () => {
+    expect(() => nodeVersionForStamp('/tmp/node.exe', {})).toThrow(/TOPOS_NODE_VERSION/u);
+    expect(() => nodeVersionForStamp(process.execPath, { TOPOS_NODE_VERSION: 'v22.17.0' })).toThrow(
+      /TOPOS_NODE_BINARY/u,
+    );
+  });
+
+  it('buildSidecar 把目标 Node 版本接到构建信息', async () => {
+    const target = await mkdtemp(path.join(tmpdir(), 'topos-sidecar-stamp-'));
+    try {
+      await buildSidecar('x86_64-pc-windows-msvc', '/tmp/node.exe', {
+        binariesDir: target,
+        env: { TOPOS_NODE_VERSION: 'v22.17.0' },
+        sidecarDir: target,
+        stageNodeBinary: async () => path.join(target, 'topos-host.exe'),
+        stageSidecar: async () => target,
+      });
+      const stamp = JSON.parse(await readFile(path.join(target, 'sidecar.json'), 'utf8')) as {
+        node: string;
+      };
+      expect(stamp.node).toBe('v22.17.0');
+    } finally {
+      await rm(target, { recursive: true, force: true });
+    }
   });
 });
 
