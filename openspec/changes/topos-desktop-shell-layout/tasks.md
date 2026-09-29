@@ -5,9 +5,11 @@
 - [x] 根因调查：Tooltip DOM 已常驻，但锚点级 `onMouseLeave` 仍在每个 `4px` 间隔把
       `hoveredIndex` 清空，导致 `aria-hidden` 与可见属性频繁翻转。
 - [x] 归档 S18 初稿，明确单实例 Tooltip 由轨道而非锚点控制显隐。
-- [ ] Red：记录鼠标跨越相邻锚点时的 `aria-hidden` 变化，证明旧实现产生隐藏帧。
-- [ ] Green：把关闭事件提升到轨道级，锚点只更新当前提示。
-- [ ] 完成组件截图、变异检验和定向回归。
+- [x] Red：指针分 16 步跨过相邻锚点，旧实现记录到 `aria-hidden` 序列 `true,false`。
+- [x] Green：把关闭事件提升到轨道级，锚点只更新当前提示。
+- [x] 完成组件截图；手工恢复锚点级关闭事件后，无闪烁用例重新记录到 `true,false` 并红 1 条。
+- [x] 完成 Prettier、ESLint、Impeccable 与 6 条浏览器回归；应用级 TypeScript 检查仍被
+      既有缺失依赖 `@nslide/sdk-react` 阻断，本次改动没有新增类型错误。
 
 ## v15 短目录安全居中与间距微调
 

@@ -276,13 +276,28 @@ it('目录提示在相邻锚点之间保持同一个 DOM 节点', async () => {
     await tooltip.waitFor({ state: 'visible' });
     await tooltip.evaluate((node) => {
       node.dataset['retainedProbe'] = 'same-node';
+      node.dataset['hiddenHistory'] = '';
+      new MutationObserver(() => {
+        node.dataset['hiddenHistory'] += `${node.getAttribute('aria-hidden') ?? ''},`;
+      }).observe(node, { attributes: true, attributeFilter: ['aria-hidden'] });
     });
+
+    const nextAnchor = anchors.nth(236);
+    const nextBox = await nextAnchor.boundingBox();
+    const nextLabel = await nextAnchor.getAttribute('aria-label');
+    await page.mouse.move(
+      (nextBox?.x ?? 0) + (nextBox?.width ?? 0) / 2,
+      (nextBox?.y ?? 0) + (nextBox?.height ?? 0) / 2,
+      { steps: 16 },
+    );
+    await expect.poll(() => tooltip.textContent()).toBe(nextLabel);
+    expect(await tooltip.getAttribute('data-hidden-history')).not.toContain('true');
 
     await page.mouse.move(400, 40);
     expect(await tooltip.count()).toBe(1);
     expect(await tooltip.getAttribute('aria-hidden')).toBe('true');
 
-    await anchors.nth(236).hover();
+    await nextAnchor.hover();
     await tooltip.waitFor({ state: 'visible' });
     expect(await tooltip.getAttribute('data-retained-probe')).toBe('same-node');
     expect(await tooltip.getAttribute('aria-hidden')).toBe('false');

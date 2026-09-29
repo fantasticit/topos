@@ -61,7 +61,13 @@ export function ConversationOutline(props: {
       data-conversation-outline="true"
       data-outline-interacting={interactionIndex === null ? undefined : 'true'}
     >
-      <div className={styles.track} ref={trackRef}>
+      <div
+        className={styles.track}
+        ref={trackRef}
+        onMouseLeave={() => {
+          setHoveredIndex(null);
+        }}
+      >
         {props.blocks.map((block, index) => {
           const id = targetOf(block);
           if (id === undefined) {
@@ -92,9 +98,6 @@ export function ConversationOutline(props: {
                   left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
                   top: frame.top - 10,
                 });
-              }}
-              onMouseLeave={() => {
-                setHoveredIndex(null);
               }}
               onFocus={(event) => {
                 setFocusedIndex(index);

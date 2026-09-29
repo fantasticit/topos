@@ -20,6 +20,14 @@ Tooltip 已常驻 DOM，但每个锚点仍在 `mouseleave` 时立即隐藏。鼠
 4. **键盘不退化。** 焦点进入与移出继续独立控制提示；鼠标离开轨道时，若锚点仍持有焦点，
    Tooltip 保持显示。
 
+### v16 实现验收
+
+![轨道级单实例 Tooltip 实现](assets/shell-layout-implemented-v16-outline-hover-corridor.png)
+
+真实长对话夹具以 16 个指针步进跨越相邻锚点和中间间隔。MutationObserver 记录确认，
+Tooltip 在轨道内移动期间没有出现任何 `aria-hidden=true`，摘要与位置更新后仍是同一 DOM
+节点；指针离开整个轨道后才隐藏。
+
 ## UX 短目录安全居中修正版 v15
 
 v14 收紧间距后，锚点数少于轨道容量时仍按 Flex 默认行为从顶部排列；外层轨道虽然居中，
