@@ -469,10 +469,10 @@ export async function stageNodeBinary(
 }
 
 /** 记一份构建现场：出问题时"这个包里装的是哪个 Node"要答得出来。 */
-export async function writeStamp(triple, target = SIDECAR_DIR) {
+export async function writeStamp(triple, target = SIDECAR_DIR, nodeVersion = process.version) {
   await writeFile(
     path.join(target, 'sidecar.json'),
-    `${JSON.stringify({ triple, node: process.version, entry: 'bin/topos-host.mjs' }, null, 2)}\n`,
+    `${JSON.stringify({ triple, node: nodeVersion, entry: 'bin/topos-host.mjs' }, null, 2)}\n`,
   );
 }
 
@@ -491,10 +491,18 @@ export function nodeBinarySource(env = process.env) {
 }
 
 export async function buildSidecar(triple = hostTriple(), source = nodeBinarySource()) {
+  const customNode = path.resolve(source) !== path.resolve(process.execPath);
+  const configuredVersion = process.env.TOPOS_NODE_VERSION?.trim();
+  if (customNode && !configuredVersion) {
+    throw new Error(
+      'TOPOS_NODE_BINARY 指向自定义 Node 时必须同时设置 TOPOS_NODE_VERSION，' +
+        '否则 sidecar.json 无法如实记录包内运行时版本。',
+    );
+  }
   // 三元组要传下去：铺哪一份原生二进制由**目标**决定，不由这台机器决定。
   await stageSidecar(SIDECAR_DIR, triple);
   await stageNodeBinary(triple, source);
-  await writeStamp(triple);
+  await writeStamp(triple, SIDECAR_DIR, configuredVersion || process.version);
   return { sidecar: SIDECAR_DIR, binary: path.join(BINARIES_DIR, sidecarBinaryName(triple)) };
 }
 

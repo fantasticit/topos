@@ -38,6 +38,7 @@ import {
   stageSidecar,
   stageWindowsLauncher,
   SIDECAR_PACKAGES,
+  writeStamp,
 } from '../scripts/build-sidecar.mjs';
 import { prepareBundle } from '../scripts/prepare-bundle.mjs';
 
@@ -889,6 +890,19 @@ describe('打包用哪一份 Node', () => {
   it('空串与没给一样，退回当前进程那个——半个配置不许当配置用', () => {
     expect(nodeBinarySource({ TOPOS_NODE_BINARY: '   ' })).toBe(process.execPath);
     expect(nodeBinarySource({})).toBe(process.execPath);
+  });
+
+  it('交叉打包时，构建信息记录目标 Node 的版本而不是打包机版本', async () => {
+    const target = await mkdtemp(path.join(tmpdir(), 'topos-sidecar-stamp-'));
+    try {
+      await writeStamp('x86_64-pc-windows-msvc', target, 'v22.17.0');
+      const stamp = JSON.parse(await readFile(path.join(target, 'sidecar.json'), 'utf8')) as {
+        node: string;
+      };
+      expect(stamp.node).toBe('v22.17.0');
+    } finally {
+      await rm(target, { recursive: true, force: true });
+    }
   });
 });
 
