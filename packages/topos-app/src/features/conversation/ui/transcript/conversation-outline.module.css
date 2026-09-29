@@ -1,38 +1,54 @@
 .outline {
   position: absolute;
-  top: 36px;
+  top: 50%;
   left: 10px;
-  bottom: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: var(--z-raised);
-  width: 25px;
+  width: 40px;
+  height: 200px;
+  max-height: calc(100% - 60px);
+  transform: translateY(-50%);
   pointer-events: none;
 }
 
 .track {
   display: flex;
-  max-height: 100%;
+  width: 40px;
+  height: 100%;
   flex-direction: column;
   align-items: center;
-  gap: 11px;
+  gap: 4px;
   overflow-y: auto;
-  padding: 4px 0;
+  padding: 10px 0;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.055);
+  scrollbar-width: none;
   pointer-events: auto;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
 }
 
 .anchor {
   position: relative;
   display: flex;
-  width: 25px;
-  height: 15px;
+  width: 40px;
+  height: 16px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
   padding: 0;
   background: transparent;
   cursor: pointer;
+}
+
+:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover).anchor,
+:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):active).anchor {
+  background: transparent;
+  box-shadow: none;
 }
 
 .mark {
@@ -45,15 +61,27 @@
     background-color var(--motion);
 }
 
-.anchor[aria-current='location'] .mark {
-  width: 14px;
+.outline:not([data-outline-interacting='true']) .anchor[aria-current='location'] .mark {
   background: hsl(var(--foreground) / 0.56);
 }
 
-.anchor:hover .mark,
-.anchor:focus-visible .mark {
-  width: 20px;
+.anchor[data-outline-proximity='0'] .mark {
+  width: 28px;
   background: hsl(var(--foreground));
+}
+
+.anchor[data-outline-proximity='1'] .mark {
+  width: 18px;
+  background: hsl(var(--foreground) / 0.68);
+}
+
+.anchor[data-outline-proximity='2'] .mark {
+  width: 12px;
+  background: hsl(var(--foreground) / 0.44);
+}
+
+.anchor[data-outline-proximity='3'] .mark {
+  background: hsl(var(--foreground) / 0.28);
 }
 
 .anchor:focus-visible {

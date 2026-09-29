@@ -153,6 +153,70 @@ it('从中部跳回首轮时停止在列表上边界，不会反复重渲染成�
   }
 }, 7_000);
 
+it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/transcript-virtualization.html`, { timeout: 15_000 });
+    const outline = page.locator('[data-conversation-outline]');
+    await outline.waitFor();
+    const anchors = page.locator('[data-outline-anchor]');
+    await expect.poll(() => anchors.count()).toBe(240);
+
+    const [outlineBox, visibleCount] = await Promise.all([
+      outline.boundingBox(),
+      anchors.evaluateAll((nodes) => {
+        const frame = document
+          .querySelector<HTMLElement>('[data-conversation-outline]')
+          ?.getBoundingClientRect();
+        if (frame === undefined) {
+          return 0;
+        }
+        return nodes.filter((node) => {
+          const box = node.getBoundingClientRect();
+          return box.bottom > frame.top && box.top < frame.bottom;
+        }).length;
+      }),
+    ]);
+    expect(outlineBox?.height).toBe(200);
+    expect(visibleCount).toBeGreaterThanOrEqual(8);
+    expect(visibleCount).toBeLessThanOrEqual(10);
+
+    const hovered = anchors.nth(235);
+    const hoveredBoxBefore = await hovered.boundingBox();
+    await hovered.hover();
+    await expect
+      .poll(() =>
+        Promise.all(
+          [233, 234, 235, 236, 237].map((index) =>
+            anchors
+              .nth(index)
+              .locator('span')
+              .evaluate((node) => node.getBoundingClientRect().width),
+          ),
+        ),
+      )
+      .toEqual([12, 18, 28, 18, 12]);
+    expect(await hovered.boundingBox()).toEqual(hoveredBoxBefore);
+
+    await page.mouse.move(400, 40);
+    await hovered.focus();
+    await expect
+      .poll(() =>
+        Promise.all(
+          [233, 234, 235, 236, 237].map((index) =>
+            anchors
+              .nth(index)
+              .locator('span')
+              .evaluate((node) => node.getBoundingClientRect().width),
+          ),
+        ),
+      )
+      .toEqual([12, 18, 28, 18, 12]);
+  } finally {
+    await page.close();
+  }
+});
+
 it('窄窗口仍把目录留在正文左侧并维持唯一滚动激活项', async () => {
   const page = await browser.newPage({ viewport: { width: 700, height: 760 } });
   try {
