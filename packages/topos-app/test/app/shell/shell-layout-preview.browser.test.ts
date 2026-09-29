@@ -64,11 +64,43 @@ describe('跨平台桌面框架', () => {
 
     expect(titlebar?.height).toBe(48);
     expect(firstTool?.x).toBeGreaterThan(69);
-    expect((firstTool?.y ?? 0) + (firstTool?.height ?? 0) / 2).toBe(17);
+    expect((firstTool?.y ?? 0) + (firstTool?.height ?? 0) / 2).toBe(24);
     expect(workbar?.y).toBe(titlebar?.y);
     expect(previewHeader?.y).toBe(titlebar?.y);
     expect(brand?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));
     expect(await page.locator('[data-native-window-controls]').count()).toBe(0);
+    await page.close();
+  });
+
+  it('macOS 收起侧栏后任务标题让出控制区且四个顶部入口保持可用', async () => {
+    const page = await open('macos', { sidebar: 'collapsed' });
+    const thread = await page.locator('[data-workbar-thread]').boundingBox();
+    const buttons = page.locator('[data-shell-titlebar-tools] button');
+
+    expect(thread?.x).toBeGreaterThanOrEqual(236);
+    expect(await buttons.count()).toBe(4);
+    for (const button of await buttons.all()) {
+      expect(
+        await button.evaluate((control) => {
+          const bounds = control.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            bounds.x + bounds.width / 2,
+            bounds.y + bounds.height / 2,
+          );
+          return control === hit || control.contains(hit);
+        }),
+      ).toBe(true);
+    }
+
+    await buttons.nth(0).click();
+    expect(await page.locator('html').getAttribute('data-shell-action')).toBe('toggle-sidebar');
+    await buttons.nth(1).click();
+    expect(await page.locator('html').getAttribute('data-shell-action')).toBe('search');
+    await buttons.nth(2).click();
+    expect(await page.locator('html').getAttribute('data-shell-action')).toBe('new-task');
+    await buttons.nth(3).click();
+    await page.getByText('设置', { exact: true }).click();
+    expect(await page.locator('html').getAttribute('data-shell-action')).toBe('settings');
     await page.close();
   });
 

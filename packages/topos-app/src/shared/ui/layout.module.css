@@ -53,13 +53,18 @@
 :global(html[data-platform='macos'][data-titlebar='overlay']) .shellTitlebar {
   position: absolute;
   inset: 0 0 auto;
+  z-index: 5;
   border-bottom: 0;
   background: transparent;
 }
 
-/* AppKit 标准交通灯中心约在窗口顶部 16px；34px 工具组从 y=0 起，与其光学对齐。 */
-:global(html[data-platform='macos'][data-titlebar='overlay']) .shellTitlebarTools {
-  height: 34px;
+/*
+ * 收起侧栏时导航列仍是零宽，但任务标题必须让出左侧窗口控制组。
+ * 使用现有侧栏宽度 token：展开态由真实侧栏让位，收起态只让标题栏，不制造正文窄轨。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay'])
+  .root[data-sidebar-collapsed='true'] {
+  --shell-workbar-left-safe: var(--sidebar-w);
 }
 
 :global(html[data-platform='macos'][data-titlebar='overlay']) .frame {

@@ -26,6 +26,10 @@ Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value
 Object.assign(window, { __TAURI_INTERNALS__: {} });
 applyWindowChromeFromEnv(window);
 
+function recordShellAction(action: string): void {
+  document.documentElement.dataset.shellAction = action;
+}
+
 function Sidebar() {
   return (
     <nav className={sidebar.sider} data-sidebar="true" data-collapsed="false">
@@ -61,11 +65,11 @@ function Preview() {
           <ShellTitlebarTools
             collapsed={sidebarCollapsed}
             shortcuts={DEFAULT_APP_SHORTCUTS}
-            onSearch={() => undefined}
+            onSearch={() => recordShellAction('search')}
             actions={{
-              toggleSidebar: () => undefined,
-              onNew: () => undefined,
-              onOpenSettings: () => undefined,
+              toggleSidebar: () => recordShellAction('toggle-sidebar'),
+              onNew: () => recordShellAction('new-task'),
+              onOpenSettings: () => recordShellAction('settings'),
             }}
           />
         }

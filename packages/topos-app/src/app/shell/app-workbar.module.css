@@ -7,7 +7,7 @@
   min-width: 0;
   height: var(--shell-titlebar-height, 54px);
   min-height: var(--shell-titlebar-height, 54px);
-  padding: 0 20px;
+  padding: 0 20px 0 var(--shell-workbar-left-safe, 20px);
   background: transparent;
   cursor: default;
   -webkit-user-select: none;
@@ -17,7 +17,7 @@
 /* 页面标题在第二层内容标题行中垂直居中。 */
 .bar[data-workbar-layout='pane'] {
   padding-block: 0;
-  padding-inline: 0;
+  padding-inline: var(--shell-workbar-left-safe, 0px) 0;
 }
 
 .content {

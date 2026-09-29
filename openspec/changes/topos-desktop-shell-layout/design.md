@@ -8,7 +8,7 @@
 
 ![S8 macOS 收起态控制区](assets/shell-layout-v6-macos-collapsed-controls.png)
 
-版本 v6 · 2026-09-29 · 状态：**用户已确认问题／待实现验收** · 设计源：
+版本 v6 · 2026-09-29 · 状态：**已实现并完成真实窗口验收** · 设计源：
 `assets/shell-layout-v6-macos-collapsed-controls.svg`
 
 ### v6 平台裁决
@@ -28,6 +28,14 @@
 - 紧密组：三颗交通灯、折栏、搜索、新建、更多共同构成窗口左侧控制组。
 - 分隔：任务标题必须从控制安全区之后开始；预览标题仍固定在最右列。
 - 极端状态：长标题在剩余宽度中省略，不得回流到控制区；窄窗口继续使用既有预览覆盖模式。
+
+### v6 实现验收
+
+![S8 macOS 收起态真实窗口](assets/shell-layout-implemented-v6-macos-collapsed-native.png)
+
+真实 Tauri / AppKit 任务窗口确认：`trafficLightPosition.y = 27` 时三颗原生交通灯与折栏、搜索、
+新建、更多位于同一视觉中心线；长任务标题从 236px 顶栏控制安全区之后开始。辅助功能接口
+实际命中折栏与搜索按钮，搜索面板成功打开；浏览器几何夹具同时逐一点击四个顶部入口。
 
 ## UX macOS 原生中心线修正版 v5
 
