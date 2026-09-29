@@ -64,6 +64,7 @@ describe('跨平台桌面框架', () => {
 
     expect(titlebar?.height).toBe(48);
     expect(firstTool?.x).toBeGreaterThan(69);
+    expect((firstTool?.y ?? 0) + (firstTool?.height ?? 0) / 2).toBe(17);
     expect(workbar?.y).toBe(titlebar?.y);
     expect(previewHeader?.y).toBe(titlebar?.y);
     expect(brand?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));

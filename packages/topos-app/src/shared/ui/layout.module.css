@@ -53,7 +53,13 @@
 :global(html[data-platform='macos'][data-titlebar='overlay']) .shellTitlebar {
   position: absolute;
   inset: 0 0 auto;
+  border-bottom: 0;
   background: transparent;
+}
+
+/* AppKit 标准交通灯中心约在窗口顶部 16px；34px 工具组从 y=0 起，与其光学对齐。 */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .shellTitlebarTools {
+  height: 34px;
 }
 
 :global(html[data-platform='macos'][data-titlebar='overlay']) .frame {

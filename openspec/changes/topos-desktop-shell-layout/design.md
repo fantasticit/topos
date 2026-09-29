@@ -8,7 +8,7 @@
 
 ![S7 macOS 原生控制中心线](assets/shell-layout-v5-macos-control-line.png)
 
-版本 v5 · 2026-09-29 · 状态：**用户已确认问题／待实现验收** · 设计源：
+版本 v5 · 2026-09-29 · 状态：**已实现并完成真实窗口验收** · 设计源：
 `assets/shell-layout-v5-macos-control-line.svg`
 
 ### v5 平台裁决
@@ -20,6 +20,14 @@
 3. **任务标题保持 48px 带内居中。** 本次只校准左侧窗口控制组，不挪动任务标题、预览
    标题或正文起点。
 4. **Windows 不变。** Windows 的自绘窗控、48px 第一层和第二层任务标题继续沿用现状。
+
+### v5 实现验收
+
+![S7 macOS 原生窗口实现验收](assets/shell-layout-implemented-v5-macos-native.png)
+
+真实 Tauri / AppKit 窗口截图确认：交通灯与折栏、搜索、更多三枚应用图标共享同一视觉中心线；
+34px 按钮命中区保持不变。标题栏与主内容之间不再绘制横向分隔线，侧栏与主内容的表面差异
+以及最右预览列的纵向边界不受影响。
 
 ## UX macOS 单层修正版 v4
 
