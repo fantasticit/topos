@@ -490,20 +490,43 @@ export function nodeBinarySource(env = process.env) {
     : process.execPath;
 }
 
-export async function buildSidecar(triple = hostTriple(), source = nodeBinarySource()) {
-  const customNode = path.resolve(source) !== path.resolve(process.execPath);
-  const configuredVersion = process.env.TOPOS_NODE_VERSION?.trim();
+/** 自定义 Node 的二进制与版本必须成对提供，避免构建信息与包内文件互相矛盾。 */
+export function nodeVersionForStamp(source = nodeBinarySource(), env = process.env) {
+  const configuredBinary = env.TOPOS_NODE_BINARY?.trim();
+  const customNode =
+    Boolean(configuredBinary) || path.resolve(source) !== path.resolve(process.execPath);
+  const configuredVersion = env.TOPOS_NODE_VERSION?.trim();
   if (customNode && !configuredVersion) {
     throw new Error(
       'TOPOS_NODE_BINARY 指向自定义 Node 时必须同时设置 TOPOS_NODE_VERSION，' +
         '否则 sidecar.json 无法如实记录包内运行时版本。',
     );
   }
+  if (!customNode && configuredVersion) {
+    throw new Error(
+      'TOPOS_NODE_VERSION 只能与 TOPOS_NODE_BINARY 成对设置，' +
+        '否则 sidecar.json 会与实际复制的 Node 二进制不一致。',
+    );
+  }
+  return configuredVersion || process.version;
+}
+
+export async function buildSidecar(
+  triple = hostTriple(),
+  source = nodeBinarySource(),
+  options = {},
+) {
+  const env = options.env ?? process.env;
+  const sidecarDir = options.sidecarDir ?? SIDECAR_DIR;
+  const binariesDir = options.binariesDir ?? BINARIES_DIR;
+  const stage = options.stageSidecar ?? stageSidecar;
+  const stageNode = options.stageNodeBinary ?? stageNodeBinary;
+  const nodeVersion = nodeVersionForStamp(source, env);
   // 三元组要传下去：铺哪一份原生二进制由**目标**决定，不由这台机器决定。
-  await stageSidecar(SIDECAR_DIR, triple);
-  await stageNodeBinary(triple, source);
-  await writeStamp(triple, SIDECAR_DIR, configuredVersion || process.version);
-  return { sidecar: SIDECAR_DIR, binary: path.join(BINARIES_DIR, sidecarBinaryName(triple)) };
+  await stage(sidecarDir, triple);
+  const binary = await stageNode(triple, source, binariesDir);
+  await writeStamp(triple, sidecarDir, nodeVersion);
+  return { sidecar: sidecarDir, binary };
 }
 
 const launched =

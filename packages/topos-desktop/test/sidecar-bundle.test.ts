@@ -29,16 +29,17 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  buildSidecar,
   hostTriple,
   koffiNativePackage,
   nodeBinarySource,
+  nodeVersionForStamp,
   requireWindowsAclPackage,
   sidecarBinaryName,
   stageNodeBinary,
   stageSidecar,
   stageWindowsLauncher,
   SIDECAR_PACKAGES,
-  writeStamp,
 } from '../scripts/build-sidecar.mjs';
 import { prepareBundle } from '../scripts/prepare-bundle.mjs';
 
@@ -892,10 +893,23 @@ describe('打包用哪一份 Node', () => {
     expect(nodeBinarySource({})).toBe(process.execPath);
   });
 
-  it('交叉打包时，构建信息记录目标 Node 的版本而不是打包机版本', async () => {
+  it('目标 Node 的二进制与版本必须成对提供', () => {
+    expect(() => nodeVersionForStamp('/tmp/node.exe', {})).toThrow(/TOPOS_NODE_VERSION/u);
+    expect(() => nodeVersionForStamp(process.execPath, { TOPOS_NODE_VERSION: 'v22.17.0' })).toThrow(
+      /TOPOS_NODE_BINARY/u,
+    );
+  });
+
+  it('buildSidecar 把目标 Node 版本接到构建信息', async () => {
     const target = await mkdtemp(path.join(tmpdir(), 'topos-sidecar-stamp-'));
     try {
-      await writeStamp('x86_64-pc-windows-msvc', target, 'v22.17.0');
+      await buildSidecar('x86_64-pc-windows-msvc', '/tmp/node.exe', {
+        binariesDir: target,
+        env: { TOPOS_NODE_VERSION: 'v22.17.0' },
+        sidecarDir: target,
+        stageNodeBinary: async () => path.join(target, 'topos-host.exe'),
+        stageSidecar: async () => target,
+      });
       const stamp = JSON.parse(await readFile(path.join(target, 'sidecar.json'), 'utf8')) as {
         node: string;
       };

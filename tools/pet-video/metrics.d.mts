@@ -20,11 +20,7 @@ export const STANDING_HEIGHT: number;
 export const ALPHA_THRESHOLD: number;
 export const INTERIOR_TRANSLUCENCY_LIMIT: number;
 
-export function interiorTranslucency(
-  rgba: Uint8Array,
-  width: number,
-  height: number,
-): number;
+export function interiorTranslucency(rgba: Uint8Array, width: number, height: number): number;
 export function alphaBox(
   rgba: Uint8Array,
   width: number,
@@ -39,5 +35,8 @@ export function normalization(
   standingHeight?: number,
 ): { readonly scale: number; readonly x: number; readonly y: number };
 export function anchorProblems(box: AlphaBox | null, expected?: AlphaBox | null): string[];
-export function safetyOverflow(box: AlphaBox | null): { readonly top: number; readonly side: number };
+export function safetyOverflow(box: AlphaBox | null): {
+  readonly top: number;
+  readonly side: number;
+};
 export function mirrorFrame(rgba: Uint8Array, width: number, height: number): Uint8Array;
