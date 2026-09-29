@@ -27,12 +27,36 @@ const PET_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const OWNER_ONLY = 0o600;
 const PET_VERSION_FIELDS = ['version', 'schemaVersion', 'spriteVersionNumber'] as const;
 
-export function petVersionFieldProblem(
-  value: Record<string, unknown>,
-  file: string,
-): string | undefined {
-  const field = PET_VERSION_FIELDS.find((candidate) => Object.hasOwn(value, candidate));
+export function petVersionFieldProblem(value: unknown, file: string): string | undefined {
+  const field = nestedPetVersionField(value);
   return field === undefined ? undefined : `宠物包没有格式版本；请从 ${file} 删除 ${field}。`;
+}
+
+function nestedPetVersionField(
+  value: unknown,
+  path = '',
+  seen: Set<object> = new Set(),
+): string | undefined {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return undefined;
+  }
+  seen.add(value);
+  for (const [key, child] of Object.entries(value)) {
+    let childPath = `${path}.${key}`;
+    if (Array.isArray(value)) {
+      childPath = `${path}[${key}]`;
+    } else if (path === '') {
+      childPath = key;
+    }
+    if (PET_VERSION_FIELDS.includes(key as (typeof PET_VERSION_FIELDS)[number])) {
+      return childPath;
+    }
+    const nested = nestedPetVersionField(child, childPath, seen);
+    if (nested !== undefined) {
+      return nested;
+    }
+  }
+  return undefined;
 }
 
 export interface StoredPetMotionAction {
@@ -189,15 +213,6 @@ function motionActionProblem(value: unknown, rowIndex: number): string | undefin
   return undefined;
 }
 
-function motionActionVersionProblem(value: unknown, rowIndex: number): string | undefined {
-  return typeof value === 'object' && value !== null
-    ? petVersionFieldProblem(
-        value as Record<string, unknown>,
-        `motion.json 动作 ${String(rowIndex)}`,
-      )
-    : undefined;
-}
-
 export function motionManifestProblem(value: unknown): string | undefined {
   if (typeof value !== 'object' || value === null) {
     return 'motion.json 必须是对象。';
@@ -220,9 +235,7 @@ export function motionManifestProblem(value: unknown): string | undefined {
     return 'motion.json 必须包含 9 个标准动作。';
   }
   for (let index = 0; index < row.actions.length; index += 1) {
-    const problem =
-      motionActionVersionProblem(row.actions[index], index) ??
-      motionActionProblem(row.actions[index], index);
+    const problem = motionActionProblem(row.actions[index], index);
     if (problem !== undefined) {
       return problem;
     }

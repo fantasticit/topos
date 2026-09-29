@@ -88,7 +88,11 @@ export function standalonePetSnapshotOf(value: unknown): StandalonePetSnapshot |
     return undefined;
   }
   const row = value as Record<string, unknown>;
-  if (typeof row.visible !== 'boolean' || typeof row.selectedPetId !== 'string') {
+  if (
+    hasPetVersionField(row) ||
+    typeof row.visible !== 'boolean' ||
+    typeof row.selectedPetId !== 'string'
+  ) {
     return undefined;
   }
   if (row.pet !== undefined && !isInstalledPet(row.pet)) {

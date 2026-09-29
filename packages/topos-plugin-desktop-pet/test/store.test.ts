@@ -114,6 +114,9 @@ describe('桌面宠物包', () => {
     '拒绝宠物清单里的遗留版本字段 %s',
     (field) => {
       expect(petManifestProblem({ ...manifest, [field]: 2 })).toContain('没有格式版本');
+      expect(petManifestProblem({ ...manifest, metadata: { [field]: 2 } })).toContain(
+        '没有格式版本',
+      );
     },
   );
 
@@ -132,6 +135,14 @@ describe('桌面宠物包', () => {
           ...motion,
           actions: motion.actions.map((action, index) =>
             index === 0 ? { ...action, [field]: 2 } : action,
+          ),
+        }),
+      ).toContain('没有格式版本');
+      expect(
+        motionManifestProblem({
+          ...motion,
+          actions: motion.actions.map((action, index) =>
+            index === 0 ? { ...action, metadata: { [field]: 2 } } : action,
           ),
         }),
       ).toContain('没有格式版本');

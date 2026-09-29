@@ -160,6 +160,22 @@ describe('桌宠技能发布工具', () => {
   );
 
   it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝把版本字段 %s 藏进宠物元数据',
+    (field) => {
+      const source = fixture();
+      const manifestPath = path.join(source, 'pet.json');
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+      fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, metadata: { [field]: 2 } }));
+      const script = path.join(BUILTIN_SKILLS_DIR, 'create-desktop-pet/scripts/publish-pet.mjs');
+
+      const checked = spawnSync(process.execPath, [script, 'check', source], { encoding: 'utf8' });
+
+      expect(checked.status).not.toBe(0);
+      expect(checked.stderr).toContain('宠物包没有格式版本');
+    },
+  );
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
     '拒绝把版本字段 %s 带进动作项',
     (field) => {
       const source = fixture();
@@ -168,6 +184,25 @@ describe('桌宠技能发布工具', () => {
         actions: Record<string, unknown>[];
       };
       motion.actions[0] = { ...motion.actions[0], [field]: 2 };
+      fs.writeFileSync(motionPath, JSON.stringify(motion));
+      const script = path.join(BUILTIN_SKILLS_DIR, 'create-desktop-pet/scripts/publish-pet.mjs');
+
+      const checked = spawnSync(process.execPath, [script, 'check', source], { encoding: 'utf8' });
+
+      expect(checked.status).not.toBe(0);
+      expect(checked.stderr).toContain('宠物包没有格式版本');
+    },
+  );
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝把版本字段 %s 藏进动作项元数据',
+    (field) => {
+      const source = fixture();
+      const motionPath = path.join(source, 'motion.json');
+      const motion = JSON.parse(fs.readFileSync(motionPath, 'utf8')) as {
+        actions: Record<string, unknown>[];
+      };
+      motion.actions[0] = { ...motion.actions[0], metadata: { [field]: 2 } };
       fs.writeFileSync(motionPath, JSON.stringify(motion));
       const script = path.join(BUILTIN_SKILLS_DIR, 'create-desktop-pet/scripts/publish-pet.mjs');
 

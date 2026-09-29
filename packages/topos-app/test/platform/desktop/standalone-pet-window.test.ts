@@ -273,6 +273,20 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
   });
 
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '独立窗口拒绝快照根部的遗留版本字段 %s',
+    (field) => {
+      const serialized = JSON.stringify({ ...SNAPSHOT, [field]: 2 });
+
+      expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual({
+        visible: true,
+        selectedPetId: 'mai-senpai',
+        petScale: 1,
+        phase: 'idle',
+      });
+    },
+  );
+
   it('独立窗口拒绝非法内容帧率', () => {
     const serialized = JSON.stringify({
       ...SNAPSHOT,

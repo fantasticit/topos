@@ -235,13 +235,32 @@ async function validatePackage(directory) {
 }
 
 function rejectVersionFields(value, file) {
-  if (typeof value !== 'object' || value === null) {
-    return;
-  }
-  for (const field of ['version', 'schemaVersion', 'spriteVersionNumber']) {
-    if (Object.hasOwn(value, field)) {
-      fail(`宠物包没有格式版本；请从 ${file} 删除 ${field}。`);
+  const fields = new Set(['version', 'schemaVersion', 'spriteVersionNumber']);
+  const visit = (current, path = '', seen = new Set()) => {
+    if (typeof current !== 'object' || current === null || seen.has(current)) {
+      return undefined;
     }
+    seen.add(current);
+    for (const [key, child] of Object.entries(current)) {
+      let childPath = `${path}.${key}`;
+      if (Array.isArray(current)) {
+        childPath = `${path}[${key}]`;
+      } else if (path === '') {
+        childPath = key;
+      }
+      if (fields.has(key)) {
+        return childPath;
+      }
+      const nested = visit(child, childPath, seen);
+      if (nested !== undefined) {
+        return nested;
+      }
+    }
+    return undefined;
+  };
+  const field = visit(value);
+  if (field !== undefined) {
+    fail(`宠物包没有格式版本；请从 ${file} 删除 ${field}。`);
   }
 }
 
