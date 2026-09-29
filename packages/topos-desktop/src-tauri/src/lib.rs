@@ -28,6 +28,8 @@ mod background_notifications;
 mod daemon;
 mod desktop_pet_pointer;
 mod system_preferences;
+#[cfg(any(target_os = "windows", test))]
+mod taskbar_icon;
 mod window_rescue;
 mod shortcuts;
 
@@ -1660,6 +1662,11 @@ pub fn run() {
       let _ = INVOKE_ALLOWLIST;
       shortcuts::initialize(app.handle());
       enforce_desktop_pet_transparency(app.handle())?;
+      #[cfg(target_os = "windows")]
+      if let Some(window) = app.get_webview_window("main") {
+        let theme = window.theme().unwrap_or(tauri::Theme::Light);
+        taskbar_icon::install(&window, theme)?;
+      }
       desktop_pet_pointer::start(app.handle());
       let handle = app.handle().clone();
       /*
@@ -1713,6 +1720,8 @@ pub fn run() {
       Ok(())
     })
     .on_window_event(|window, event| {
+      #[cfg(target_os = "windows")]
+      taskbar_icon::handle_window_event(window, event);
       if matches!(event, WindowEvent::Moved(_)) {
         /*
          * **只在完全看不见时才管**（阈值就是这么定的）：用户自己把窗口拖到只剩一条边
