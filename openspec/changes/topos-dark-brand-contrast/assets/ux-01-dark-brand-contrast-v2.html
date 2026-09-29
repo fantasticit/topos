@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小搭暗色品牌标志对比度初稿 v2</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        padding: 56px 64px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      }
+
+      main {
+        width: 100%;
+        max-width: 1312px;
+        margin: 0 auto;
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 34px;
+        font-weight: 680;
+        letter-spacing: -0.022em;
+      }
+
+      .lead {
+        max-width: 70ch;
+        margin-top: 12px;
+        color: hsl(var(--foreground) / 0.72);
+        font-size: 16px;
+        line-height: 1.6;
+      }
+
+      .comparison {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+        margin-top: 40px;
+      }
+
+      .panel {
+        min-width: 0;
+        padding: 28px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 18px;
+        background: hsl(var(--card));
+      }
+
+      .panel h2 {
+        font-size: 19px;
+        font-weight: 640;
+        letter-spacing: -0.016em;
+      }
+
+      .panel p {
+        margin-top: 8px;
+        color: hsl(var(--foreground) / 0.65);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+
+      .stage {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 116px;
+        align-items: center;
+        gap: 24px;
+        min-height: 220px;
+        margin-top: 24px;
+        padding: 32px;
+        border-radius: 14px;
+        background: hsl(var(--workspace-surface));
+      }
+
+      .lockup,
+      .mark {
+        position: relative;
+        display: block;
+        overflow: hidden;
+      }
+
+      .lockup {
+        width: 240px;
+        aspect-ratio: 1024 / 403;
+      }
+
+      .mark-shell {
+        display: grid;
+        width: 72px;
+        height: 72px;
+        place-items: center;
+        border-radius: 22px;
+        background: hsl(var(--card));
+      }
+
+      .mark {
+        width: 48px;
+        height: 48px;
+      }
+
+      .layer,
+      .mask {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
+      .current-lockup .layer {
+        filter: brightness(1.35) saturate(1.08);
+      }
+
+      .current-lockup .wordmark {
+        clip-path: inset(0 0 0 40%);
+        filter: brightness(4) saturate(1.18);
+      }
+
+      .current-mark .layer {
+        object-fit: contain;
+      }
+
+      .proposed-lockup canvas,
+      .proposed-mark canvas {
+        display: block;
+      }
+
+      .principles {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 24px;
+      }
+
+      .principle {
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: hsl(var(--muted));
+      }
+
+      .principle strong {
+        display: block;
+        font-size: 14px;
+        font-weight: 640;
+      }
+
+      .principle span {
+        display: block;
+        margin-top: 4px;
+        color: hsl(var(--foreground) / 0.62);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .footnote {
+        margin-top: 24px;
+        color: hsl(var(--foreground) / 0.58);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>S1 · 暗色品牌标志对比度 · v2 · 待确认</h1>
+      <p class="lead">
+        保留既有几何标志、薄荷星与橙色指针，只重做暗色主题的主蓝层。展开与收起状态使用同一套色彩逻辑，避免字标明亮而标志轮廓沉入背景。
+      </p>
+
+      <section class="comparison" aria-label="当前实现与推荐方案对比">
+        <article class="panel">
+          <h2>当前实现</h2>
+          <p>横版只加强文字，独立标志没有暗色处理；两个尺寸的品牌重心不一致。</p>
+          <div class="stage">
+            <div class="lockup current-lockup" aria-label="当前展开态品牌标志">
+              <img class="layer" src="../../../../packages/topos-app/src/assets/xiaoda-lockup.png" alt="" />
+              <img class="layer wordmark" src="../../../../packages/topos-app/src/assets/xiaoda-lockup.png" alt="" />
+            </div>
+            <div class="mark-shell">
+              <div class="mark current-mark" aria-label="当前收起态品牌标志">
+                <img class="layer" src="../../../../packages/topos-app/src/assets/xiaoda-mark.png" alt="" />
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <h2>推荐方案 · 统一高对比蓝</h2>
+          <p>主轮廓和艺术字统一使用暗色语义蓝；薄荷星与橙色指针保留原品牌色。</p>
+          <div class="stage">
+            <div class="lockup proposed-lockup" aria-label="推荐展开态品牌标志">
+              <canvas
+                class="layer"
+                data-dark-brand-source="../../../../packages/topos-app/src/assets/xiaoda-lockup.png"
+                aria-hidden="true"
+              ></canvas>
+            </div>
+            <div class="mark-shell">
+              <div class="mark proposed-mark" aria-label="推荐收起态品牌标志">
+                <canvas
+                  class="layer"
+                  data-dark-brand-source="../../../../packages/topos-app/src/assets/xiaoda-mark.png"
+                  aria-hidden="true"
+                ></canvas>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="principles" aria-label="方案约束">
+        <div class="principle"><strong>同一品牌重心</strong><span>展开与收起态不再出现两套明度。</span></div>
+        <div class="principle"><strong>辅色保持克制</strong><span>薄荷星与橙色指针继续承担记忆点。</span></div>
+        <div class="principle"><strong>不新增装饰</strong><span>不增加发光、描边、投影或额外底板。</span></div>
+      </section>
+
+      <p class="footnote">设计源：仓库内 HTML；真实暗色 token；目标尺寸覆盖 36px 横版与 38px 独立标志。</p>
+    </main>
+    <script>
+      function themeBlue() {
+        const probe = document.createElement('canvas');
+        probe.width = 1;
+        probe.height = 1;
+        const context = probe.getContext('2d');
+        const channels = getComputedStyle(document.documentElement)
+          .getPropertyValue('--tone-blue')
+          .trim();
+        context.fillStyle = `hsl(${channels.split(/\s+/u).join(', ')})`;
+        context.fillRect(0, 0, 1, 1);
+        return context.getImageData(0, 0, 1, 1).data;
+      }
+
+      function isMint(red, green, blue) {
+        return green > red * 1.35 && green > blue * 1.08;
+      }
+
+      function isOrange(red, green, blue) {
+        return red > green * 1.35 && green > blue * 1.5;
+      }
+
+      async function renderDarkBrand(canvas, target) {
+        const source = new Image();
+        source.src = canvas.dataset.darkBrandSource;
+        await source.decode();
+
+        canvas.width = source.naturalWidth;
+        canvas.height = source.naturalHeight;
+        const context = canvas.getContext('2d');
+        context.drawImage(source, 0, 0);
+
+        const image = context.getImageData(0, 0, canvas.width, canvas.height);
+        for (let offset = 0; offset < image.data.length; offset += 4) {
+          const alpha = image.data[offset + 3];
+          if (alpha === 0) continue;
+
+          const red = image.data[offset];
+          const green = image.data[offset + 1];
+          const blue = image.data[offset + 2];
+          if (isMint(red, green, blue) || isOrange(red, green, blue)) continue;
+
+          image.data[offset] = target[0];
+          image.data[offset + 1] = target[1];
+          image.data[offset + 2] = target[2];
+        }
+        context.putImageData(image, 0, 0);
+      }
+
+      const target = themeBlue();
+      Promise.all(
+        [...document.querySelectorAll('[data-dark-brand-source]')].map((canvas) =>
+          renderDarkBrand(canvas, target),
+        ),
+      ).then(() => {
+        document.documentElement.dataset.brandDraftReady = 'true';
+      });
+    </script>
+  </body>
+</html>

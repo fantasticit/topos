@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小搭暗色消息头像补齐 v3</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; min-height: 100%; margin: 0; }
+      body {
+        padding: 52px 60px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      }
+      main { width: 100%; max-width: 1180px; margin: 0 auto; }
+      h1, h2, p { margin: 0; }
+      h1 { font-size: 32px; font-weight: 680; letter-spacing: -0.022em; }
+      .lead {
+        max-width: 72ch;
+        margin-top: 12px;
+        color: hsl(var(--foreground) / 0.7);
+        font-size: 16px;
+        line-height: 1.6;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+        margin-top: 36px;
+      }
+      .panel {
+        min-width: 0;
+        padding: 26px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 18px;
+        background: hsl(var(--card));
+      }
+      .panel h2 { font-size: 19px; font-weight: 640; letter-spacing: -0.016em; }
+      .panel > p {
+        margin-top: 8px;
+        color: hsl(var(--foreground) / 0.62);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      .message {
+        margin-top: 24px;
+        padding: 24px;
+        border-radius: 16px;
+        background: hsl(var(--workspace-surface));
+      }
+      .head { display: flex; align-items: flex-start; gap: 10px; }
+      .avatar {
+        display: grid;
+        flex: 0 0 auto;
+        width: 36px;
+        height: 36px;
+        place-items: center;
+        overflow: hidden;
+        border: 1px solid hsl(var(--foreground) / 0.12);
+        border-radius: 999px;
+        background: hsl(var(--card));
+      }
+      .avatar img { width: 100%; height: 100%; object-fit: cover; transform: translate(-1.5px, -1px); }
+      .name { padding-top: 5px; font-size: 16px; font-weight: 640; }
+      .copy { margin: 18px 0 0 46px; font-size: 16px; line-height: 1.65; }
+      .surfaces {
+        display: grid;
+        grid-template-columns: 1fr 76px 76px;
+        align-items: center;
+        gap: 16px;
+        margin-top: 24px;
+        padding: 20px;
+        border-radius: 14px;
+        background: hsl(var(--workspace-surface));
+      }
+      .lockup { width: 190px; height: auto; }
+      .surface-mark {
+        display: grid;
+        width: 58px;
+        height: 58px;
+        place-items: center;
+        border-radius: 18px;
+        background: hsl(var(--card));
+      }
+      .surface-mark img { width: 42px; height: 42px; object-fit: contain; }
+      .labels {
+        display: grid;
+        grid-template-columns: 1fr 76px 76px;
+        gap: 16px;
+        margin-top: 10px;
+        color: hsl(var(--foreground) / 0.54);
+        font-size: 12px;
+        text-align: center;
+      }
+      .labels span:first-child { text-align: left; }
+      .rule {
+        margin-top: 24px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: hsl(var(--muted));
+        color: hsl(var(--foreground) / 0.68);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>S2 · 暗色消息头像补齐 · v3 · 已确认</h1>
+      <p class="lead">
+        将用户指出的消息段头头像纳入同一套暗色品牌规则：主体统一为高对比蓝，薄荷星与橙色指针保留；亮色头像、尺寸、圆槽和文本布局均不改变。
+      </p>
+
+      <section class="grid" aria-label="消息头像修改前后对比">
+        <article class="panel">
+          <h2>当前遗漏</h2>
+          <p>消息头像仍固定读取亮色资产，深蓝主体在暗色圆槽中下沉。</p>
+          <div class="message">
+            <div class="head">
+              <span class="avatar"><img src="../../../../packages/topos-app/src/assets/xiaoda-product-avatar.png" alt="" /></span>
+              <span class="name">小搭</span>
+            </div>
+            <p class="copy">你好，需要我帮你推进什么？</p>
+          </div>
+        </article>
+
+        <article class="panel">
+          <h2>修正后</h2>
+          <p>消息头像与侧栏标志共享色彩规则，但继续使用独立语义资产。</p>
+          <div class="message">
+            <div class="head">
+              <span class="avatar"><img src="../../../../packages/topos-app/src/assets/xiaoda-product-avatar-dark.png" alt="" /></span>
+              <span class="name">小搭</span>
+            </div>
+            <p class="copy">你好，需要我帮你推进什么？</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel" style="margin-top: 24px" aria-label="三处品牌表面一致性">
+        <h2>三处表面使用同一暗色配色</h2>
+        <p>展开态、收起态和消息段头只改变载体尺寸与语义文件，不再改变主体明度。</p>
+        <div class="surfaces">
+          <img class="lockup" src="../../../../packages/topos-app/src/assets/xiaoda-lockup-dark.png" alt="" />
+          <span class="surface-mark"><img src="../../../../packages/topos-app/src/assets/xiaoda-mark-dark.png" alt="" /></span>
+          <span class="surface-mark"><img src="../../../../packages/topos-app/src/assets/xiaoda-product-avatar-dark.png" alt="" /></span>
+        </div>
+        <div class="labels"><span>侧栏展开</span><span>侧栏收起</span><span>消息头像</span></div>
+        <p class="rule">不新增发光、描边、投影或底板；不改头像圆槽、28px 运行时尺寸及无障碍语义。</p>
+      </section>
+    </main>
+  </body>
+</html>

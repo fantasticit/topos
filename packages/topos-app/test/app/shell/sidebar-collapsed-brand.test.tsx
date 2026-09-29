@@ -49,6 +49,18 @@ describe('侧栏收起时的那枚按钮', () => {
     expect(face?.querySelector('[data-toggle-layer="panel"]')).not.toBeNull();
   });
 
+  it('收起态为独立标志挂载亮暗两份完整资产', () => {
+    draw(true);
+    const face = toggleOf()?.querySelector('[data-sidebar-toggle-face]');
+    const light = face?.querySelector('img[data-brand-theme="light"]');
+    const dark = face?.querySelector('img[data-brand-theme="dark"]');
+
+    expect(light?.getAttribute('src')).toContain('xiaoda-mark.png');
+    expect(dark?.getAttribute('src')).toContain('xiaoda-mark-dark.png');
+    expect(light?.getAttribute('aria-hidden')).toBe('true');
+    expect(dark?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   /**
    * **切换规则落在样式表里，判据也得落在那儿。**
    *

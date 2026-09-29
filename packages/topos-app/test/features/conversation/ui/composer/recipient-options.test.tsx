@@ -33,6 +33,29 @@ function portOf(overrides: Partial<ComposerRecipients> = {}): ComposerRecipients
 }
 
 describe('执行 Agent 列表', () => {
+  it('内置 Agent 挂载亮暗两份产品头像，外部 Agent 保持自己的品牌图', () => {
+    render(
+      <RecipientOptions
+        options={options}
+        active={0}
+        onHover={vi.fn()}
+        onPick={vi.fn()}
+        port={portOf()}
+      />,
+    );
+    const builtIn = screen.getByRole('option', { name: /小搭/u });
+    const external = screen.getByRole('option', { name: /Claude Code/u });
+
+    expect(builtIn.querySelectorAll('img[data-product-avatar-theme]')).toHaveLength(2);
+    expect(
+      builtIn.querySelector('img[data-product-avatar-theme="light"]')?.getAttribute('src'),
+    ).toContain('xiaoda-product-avatar.png');
+    expect(
+      builtIn.querySelector('img[data-product-avatar-theme="dark"]')?.getAttribute('src'),
+    ).toContain('xiaoda-product-avatar-dark.png');
+    expect(external.querySelector('[data-product-avatar-theme]')).toBeNull();
+  });
+
   it('鼠标移到「配置 Agent 运行时」上时，列表里不再留着一条亮着的行', async () => {
     const onHover = vi.fn();
     render(

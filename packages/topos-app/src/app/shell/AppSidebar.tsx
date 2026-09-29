@@ -14,7 +14,6 @@ import {
   MagnifyingGlass,
   NotePencil,
   Plus,
-  SidebarSimple,
   SquaresFour,
   WarningCircle,
 } from '@phosphor-icons/react';
@@ -27,7 +26,6 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import { byRecency } from '@/shared/lib/recency.js';
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import { APP_VERSION } from '../../shared/lib/version.js';
-import brandMark from '../../assets/xiaoda-mark.png';
 import { BrandLockup } from '../../shared/ui/BrandLockup.js';
 import styles from '../../shared/ui/sidebar.module.css';
 import {
@@ -39,6 +37,7 @@ import {
 } from '../routing/nav.js';
 import nav from './nav-item.module.css';
 import { TaskCountsLabel, TaskListEmpty } from './SidebarTaskLabel.js';
+import { SidebarToggleFace } from './SidebarToggleFace.js';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
 
@@ -160,27 +159,7 @@ export function AppSidebar(props: {
                    * 展开态一格未动：那时品牌标志在左边的 `BrandLockup` 上，这里只需要
                    * 是个收起按钮。
                    */
-                  icon={
-                    <span className={styles.toggleFace} data-sidebar-toggle-face="">
-                      {/*
-                       * 两层各挂一个自己的把手：CSS 模块的类名是哈希，用例拿它断不出
-                       * "谁是谁"（实测变异：两层换成同一个类，断类名的用例照样全绿）。
-                       */}
-                      <img
-                        className={styles.toggleMark}
-                        data-toggle-layer="mark"
-                        src={brandMark}
-                        alt=""
-                        aria-hidden="true"
-                        draggable={false}
-                      />
-                      <SidebarSimple
-                        className={styles.togglePanel}
-                        data-toggle-layer="panel"
-                        size={16}
-                      />
-                    </span>
-                  }
+                  icon={<SidebarToggleFace />}
                   onClick={() => {
                     if (props.onToggleCollapsed !== undefined) {
                       props.onToggleCollapsed();

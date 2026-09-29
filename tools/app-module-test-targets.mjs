@@ -1,3 +1,5 @@
+import { APP_BRAND_TARGETS } from './app-module-brand-test-targets.mjs';
+
 /** 新模块的门禁映射：按实际引用图登记；超过 40 份回归或涉及根装配、公开转出时明确跑全量。 */
 export const APP_MODULE_FULL_COVERAGE = [
   'packages/topos-app/src/main.tsx',
@@ -395,6 +397,7 @@ const SKILL_CATALOG_TESTS = [
   'test/integration/wire-host-actions.test.tsx',
 ];
 export const APP_MODULE_TARGETS = [
+  ...APP_BRAND_TARGETS,
   ...['inspector-surface.fixture.tsx', 'inspector-surface.html'].map((file) => [
     `packages/topos-app/test/${file}`,
     ['test/shared/theme/chrome-alignment.browser.test.ts'],

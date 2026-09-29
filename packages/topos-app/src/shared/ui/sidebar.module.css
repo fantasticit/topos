@@ -797,6 +797,18 @@
   opacity: 0;
 }
 
+.toggleMarkDark {
+  display: none;
+}
+
+:global([data-scheme='dark']) .toggleMarkLight {
+  display: none;
+}
+
+:global([data-scheme='dark']) .toggleMarkDark {
+  display: block;
+}
+
 .sider[data-collapsed='true'] .toggleMark {
   opacity: 1;
 }
