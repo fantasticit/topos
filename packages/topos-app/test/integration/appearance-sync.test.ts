@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import type { SkinManifest } from '@/shared/theme/skin.js';
 import { applyThemeTokens } from '@/shared/theme/theme-tokens.js';
@@ -59,6 +60,25 @@ describe('从宿主灌回外观', () => {
 
     expect(state.pets).toEqual([]);
   });
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝宿主返回的遗留宠物版本字段 %s',
+    async (field) => {
+      const host = createFakeHost();
+      const original = host.call.bind(host);
+      host.call = async (method, params) =>
+        method === 'desktop.pet.list'
+          ? [{ ...DEFAULT_DESKTOP_PET, origin: 'user', [field]: 2 }]
+          : original(method, params);
+      let state = initialState();
+
+      await pullAppearance(host, (action) => {
+        state = reduceApp(state, action);
+      });
+
+      expect(state.pets).toEqual([]);
+    },
+  );
 
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
     const host = createFakeHost();

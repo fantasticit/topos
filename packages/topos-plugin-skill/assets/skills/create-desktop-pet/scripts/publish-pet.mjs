@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 
 const ACTION_IDS = [
   'idle',
@@ -86,13 +87,23 @@ function webpSize(file) {
   return size;
 }
 
-function expectSize(file, width, height) {
+async function expectSize(file, width, height) {
   if (!fs.existsSync(file)) {
     fail(`缺少文件：${file}`);
   }
   const actual = webpSize(file);
   if (actual.width !== width || actual.height !== height) {
     fail(`${file} 尺寸应为 ${width}×${height}，实际为 ${actual.width}×${actual.height}。`);
+  }
+  try {
+    const decoded = await sharp(file).raw().toBuffer({ resolveWithObject: true });
+    if (decoded.info.width !== width || decoded.info.height !== height) {
+      fail(
+        `${file} 解码尺寸应为 ${width}×${height}，实际为 ${decoded.info.width}×${decoded.info.height}。`,
+      );
+    }
+  } catch (error) {
+    fail(`${file} 无法解码为 WebP：${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -139,6 +150,7 @@ function validateAction(action, row, pixelRatio) {
   if (typeof action !== 'object' || action === null || Array.isArray(action)) {
     fail(`动作 ${row} 必须是对象。`);
   }
+  rejectVersionFields(action, `motion.json 动作 ${row}`);
   if (action.id !== ACTION_IDS[row] || action.row !== row) {
     fail(`动作 ${row} 必须是 ${ACTION_IDS[row]}。`);
   }
@@ -207,14 +219,14 @@ function validateMotion(motion) {
   return motion.actions.map((action, row) => validateAction(action, row, motion.pixelRatio));
 }
 
-function validatePackage(directory) {
+async function validatePackage(directory) {
   const manifest = readJson(path.join(directory, 'pet.json'));
   validateManifest(manifest);
-  expectSize(path.join(directory, 'spritesheet.webp'), 1536, 2288);
+  await expectSize(path.join(directory, 'spritesheet.webp'), 1536, 2288);
   const motion = readJson(path.join(directory, 'motion.json'));
   const textures = validateMotion(motion);
   for (const texture of textures) {
-    expectSize(path.join(directory, texture.file), texture.width, texture.height);
+    await expectSize(path.join(directory, texture.file), texture.width, texture.height);
   }
   return { manifest, motion };
 }
@@ -223,8 +235,8 @@ function hashFile(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
-function publish(source, output) {
-  const { manifest, motion } = validatePackage(source);
+async function publish(source, output) {
+  const { manifest, motion } = await validatePackage(source);
   const destination = path.join(output, manifest.id);
   if (fs.existsSync(destination)) {
     fail(`发布目录已存在：${destination}`);
@@ -258,25 +270,25 @@ function publish(source, output) {
   return destination;
 }
 
-function main() {
+async function main() {
   const [command, sourceArg, outputArg] = process.argv.slice(2);
   if ((command !== 'check' && command !== 'publish') || sourceArg === undefined) {
     fail('用法：publish-pet.mjs check <宠物目录> | publish-pet.mjs publish <宠物目录> <输出目录>');
   }
   const source = path.resolve(sourceArg);
   if (command === 'check') {
-    validatePackage(source);
+    await validatePackage(source);
     console.log(`宠物包校验通过：${source}`);
     return;
   }
   if (outputArg === undefined) {
     fail('publish 命令缺少输出目录。');
   }
-  console.log(`宠物包已发布：${publish(source, path.resolve(outputArg))}`);
+  console.log(`宠物包已发布：${await publish(source, path.resolve(outputArg))}`);
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

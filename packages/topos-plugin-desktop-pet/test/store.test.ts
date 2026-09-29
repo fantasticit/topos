@@ -124,6 +124,20 @@ describe('桌面宠物包', () => {
     },
   );
 
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝动作项里的遗留版本字段 %s',
+    (field) => {
+      expect(
+        motionManifestProblem({
+          ...motion,
+          actions: motion.actions.map((action, index) =>
+            index === 0 ? { ...action, [field]: 2 } : action,
+          ),
+        }),
+      ).toContain('没有格式版本');
+    },
+  );
+
   it('拒绝低帧动作', () => {
     expect(
       motionManifestProblem({

@@ -84,7 +84,7 @@ my-pet/
 }
 ```
 
-`id` 只能使用小写字母、数字和连字符。名称与说明不能为空；所有路径都是上面列出的固定相对路径。`pet.json` 和 `motion.json` 都不得出现版本字段。
+`id` 只能使用小写字母、数字和连字符。名称与说明不能为空；所有路径都是上面列出的固定相对路径。`pet.json`、`motion.json` 及其中每个动作对象都不得出现版本字段。
 
 ## 动作纹理与 motion.json
 
@@ -149,7 +149,7 @@ my-pet/
 
 ## 校验、发布与安装
 
-本技能附带确定性发布脚本；它校验目录、字段、WebP 结构和尺寸，并生成安装器要求的 SHA-256 清单。不要手写 `release.json`。
+本技能附带确定性发布脚本；它校验目录、字段、WebP 结构、真实解码结果和尺寸，并生成安装器要求的 SHA-256 清单。不要手写 `release.json`。
 
 ```bash
 node "$SKILL_ROOT/scripts/publish-pet.mjs" check ./path/to/my-pet

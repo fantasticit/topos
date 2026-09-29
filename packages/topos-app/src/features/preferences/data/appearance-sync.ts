@@ -182,6 +182,9 @@ function asPets(value: unknown): InstalledDesktopPet[] {
     }
     const row = entry as Record<string, unknown>;
     if (
+      Object.hasOwn(row, 'version') ||
+      Object.hasOwn(row, 'schemaVersion') ||
+      Object.hasOwn(row, 'spriteVersionNumber') ||
       typeof row.id !== 'string' ||
       typeof row.name !== 'string' ||
       typeof row.description !== 'string' ||

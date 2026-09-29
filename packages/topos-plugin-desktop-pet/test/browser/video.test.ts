@@ -67,4 +67,8 @@ describe('视频宠物清单', () => {
     expect(petVideoProfileOf({ ...MANIFEST, renderer: 'other' }, urlOf)).toBeUndefined();
     expect(petVideoProfileOf(null, urlOf)).toBeUndefined();
   });
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])('拒绝遗留版本字段 %s', (field) => {
+    expect(petVideoProfileOf({ ...MANIFEST, [field]: 3 }, urlOf)).toBeUndefined();
+  });
 });

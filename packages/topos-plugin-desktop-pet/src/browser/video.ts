@@ -164,6 +164,9 @@ export function petVideoProfileOf(
 ): DesktopPetVideoProfile | undefined {
   if (
     !isRow(manifest) ||
+    Object.hasOwn(manifest, 'version') ||
+    Object.hasOwn(manifest, 'schemaVersion') ||
+    Object.hasOwn(manifest, 'spriteVersionNumber') ||
     manifest.renderer !== 'topos-video' ||
     !isRow(manifest.clips) ||
     !isRow(manifest.animations)

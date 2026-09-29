@@ -46,6 +46,22 @@ function emptyWebp(width: number, height: number): Buffer {
   return Buffer.concat([riff, body]);
 }
 
+function forgedWebp(width: number, height: number): Buffer {
+  const extended = Buffer.alloc(10);
+  extended.writeUIntLE(width - 1, 4, 3);
+  extended.writeUIntLE(height - 1, 7, 3);
+  const image = Buffer.alloc(12);
+  image[0] = 0x20;
+  image.set([0x9d, 0x01, 0x2a], 3);
+  image.writeUInt16LE(width, 6);
+  image.writeUInt16LE(height, 8);
+  const body = Buffer.concat([Buffer.from('WEBP'), chunk('VP8X', extended), chunk('VP8 ', image)]);
+  const riff = Buffer.alloc(8);
+  riff.write('RIFF', 0, 'ascii');
+  riff.writeUInt32LE(body.length, 4);
+  return Buffer.concat([riff, body]);
+}
+
 const petAssets = path.resolve(import.meta.dirname, '../../topos-plugin-desktop-pet/assets/pets');
 const textureFrameCounts = [54, 72, 72, 36, 45, 72, 54, 54, 54] as const;
 
@@ -140,6 +156,22 @@ describe('桌宠技能发布工具', () => {
     expect(checked.stderr).toContain('宠物包没有格式版本');
   });
 
+  it('拒绝把版本字段带进动作项', () => {
+    const source = fixture();
+    const motionPath = path.join(source, 'motion.json');
+    const motion = JSON.parse(fs.readFileSync(motionPath, 'utf8')) as {
+      actions: Record<string, unknown>[];
+    };
+    motion.actions[0] = { ...motion.actions[0], schemaVersion: 2 };
+    fs.writeFileSync(motionPath, JSON.stringify(motion));
+    const script = path.join(BUILTIN_SKILLS_DIR, 'create-desktop-pet/scripts/publish-pet.mjs');
+
+    const checked = spawnSync(process.execPath, [script, 'check', source], { encoding: 'utf8' });
+
+    expect(checked.status).not.toBe(0);
+    expect(checked.stderr).toContain('宠物包没有格式版本');
+  });
+
   it('拒绝只有尺寸头、没有可解码图像载荷的 WebP', () => {
     const source = fixture();
     fs.writeFileSync(path.join(source, 'spritesheet.webp'), emptyWebp(1536, 2288));
@@ -149,5 +181,16 @@ describe('桌宠技能发布工具', () => {
 
     expect(checked.status).not.toBe(0);
     expect(checked.stderr).toContain('缺少完整的 WebP 图像数据');
+  });
+
+  it('拒绝结构看似完整但实际无法解码的伪造 WebP', () => {
+    const source = fixture();
+    fs.writeFileSync(path.join(source, 'spritesheet.webp'), forgedWebp(1536, 2288));
+    const script = path.join(BUILTIN_SKILLS_DIR, 'create-desktop-pet/scripts/publish-pet.mjs');
+
+    const checked = spawnSync(process.execPath, [script, 'check', source], { encoding: 'utf8' });
+
+    expect(checked.status).not.toBe(0);
+    expect(checked.stderr).toContain('无法解码为 WebP');
   });
 });

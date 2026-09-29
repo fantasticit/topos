@@ -90,4 +90,24 @@ describe('正式桌面宠物发布工具', () => {
     expect(checked.status).not.toBe(0);
     expect(checked.stderr).toContain('宠物包没有格式版本');
   });
+
+  it('拒绝动作项里的遗留版本字段', () => {
+    const source = fixture();
+    const manifestPath = path.join(source, 'pet.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+    delete manifest.schemaVersion;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    const motionPath = path.join(source, 'motion.json');
+    const motion = JSON.parse(fs.readFileSync(motionPath, 'utf8')) as {
+      actions: Record<string, unknown>[];
+    };
+    motion.actions[0] = { ...motion.actions[0], schemaVersion: 2 };
+    fs.writeFileSync(motionPath, JSON.stringify(motion));
+    const script = path.resolve(import.meta.dirname, 'topos-pet-publish.mjs');
+
+    const checked = spawnSync(process.execPath, [script, 'check', source], { encoding: 'utf8' });
+
+    expect(checked.status).not.toBe(0);
+    expect(checked.stderr).toContain('宠物包没有格式版本');
+  });
 });

@@ -146,6 +146,7 @@ function validatePlayback(action, row) {
 }
 
 function validateMotionAction(action, row, pixelRatio) {
+  rejectVersionFields(action, `motion.json 动作 ${row}`);
   if (action.id !== ACTION_IDS[row] || action.row !== row) {
     fail(`第 ${row} 行动作定义无效。`);
   }

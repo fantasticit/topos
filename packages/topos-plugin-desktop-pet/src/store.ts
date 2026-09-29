@@ -189,6 +189,15 @@ function motionActionProblem(value: unknown, rowIndex: number): string | undefin
   return undefined;
 }
 
+function motionActionVersionProblem(value: unknown, rowIndex: number): string | undefined {
+  return typeof value === 'object' && value !== null
+    ? petVersionFieldProblem(
+        value as Record<string, unknown>,
+        `motion.json 动作 ${String(rowIndex)}`,
+      )
+    : undefined;
+}
+
 export function motionManifestProblem(value: unknown): string | undefined {
   if (typeof value !== 'object' || value === null) {
     return 'motion.json 必须是对象。';
@@ -211,7 +220,9 @@ export function motionManifestProblem(value: unknown): string | undefined {
     return 'motion.json 必须包含 9 个标准动作。';
   }
   for (let index = 0; index < row.actions.length; index += 1) {
-    const problem = motionActionProblem(row.actions[index], index);
+    const problem =
+      motionActionVersionProblem(row.actions[index], index) ??
+      motionActionProblem(row.actions[index], index);
     if (problem !== undefined) {
       return problem;
     }
@@ -246,11 +257,7 @@ function webglMotionOf(
   value: unknown,
   strips: Readonly<Record<string, Uint8Array>>,
 ): StoredPetWebglMotion {
-  const problem = motionManifestProblem(value);
-  if (problem !== undefined) {
-    throw new Error(problem);
-  }
-  const motion = value as StoredPetWebglMotion;
+  const motion = cleanMotionOf(value);
   return {
     ...motion,
     actions: motion.actions.map((action) => {
@@ -265,6 +272,33 @@ function webglMotionOf(
   };
 }
 
+function cleanMotionOf(value: unknown): StoredPetWebglMotion {
+  const problem = motionManifestProblem(value);
+  if (problem !== undefined) {
+    throw new Error(problem);
+  }
+  const source = value as StoredPetWebglMotion;
+  return {
+    renderer: 'topos-webgl',
+    cellWidth: PET_CELL_WIDTH,
+    cellHeight: PET_CELL_HEIGHT,
+    pixelRatio: source.pixelRatio,
+    actions: source.actions.map((action) => ({
+      id: action.id,
+      row: action.row,
+      strip: action.strip,
+      keyFrameCount: action.keyFrameCount,
+      textureFrameCount: action.textureFrameCount,
+      ...(action.textureColumns === undefined ? {} : { textureColumns: action.textureColumns }),
+      loopFrameCount: action.loopFrameCount,
+      onceFrameCount: action.onceFrameCount,
+      fps: action.fps,
+      interpolate: action.interpolate,
+      blockedBlendFrames: [...action.blockedBlendFrames],
+    })),
+  };
+}
+
 function motionOf(value: unknown, files: Readonly<Record<string, Uint8Array>>): StoredPetMotion {
   return webglMotionOf(value, files);
 }
@@ -274,8 +308,7 @@ function writeNativeMotion(
   value: unknown,
   strips: Readonly<Record<string, Uint8Array>>,
 ): StoredPetMotion {
-  const motion = motionOf(value, strips);
-  const source = value as StoredPetMotion;
+  const source = cleanMotionOf(value);
   fs.mkdirSync(path.join(dir, 'motion'), { recursive: true });
   const paths = source.actions.map((action) => action.strip);
   for (const relative of paths) {
@@ -285,11 +318,11 @@ function writeNativeMotion(
     }
     fs.writeFileSync(path.join(dir, relative), bytes, { mode: OWNER_ONLY });
   }
-  fs.writeFileSync(path.join(dir, 'motion.json'), `${JSON.stringify(value, null, 2)}\n`, {
+  fs.writeFileSync(path.join(dir, 'motion.json'), `${JSON.stringify(source, null, 2)}\n`, {
     encoding: 'utf8',
     mode: OWNER_ONLY,
   });
-  return motion;
+  return motionOf(value, strips);
 }
 
 export async function installUserPet(

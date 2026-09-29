@@ -1223,6 +1223,9 @@ importers:
       '@topos/skills':
         specifier: workspace:*
         version: link:../topos-skills
+      sharp:
+        specifier: 0.34.4
+        version: 0.34.4
     devDependencies:
       '@types/node':
         specifier: ^22.7.4
