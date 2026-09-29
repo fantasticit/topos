@@ -31,7 +31,7 @@
 :global(html[data-platform='macos'][data-titlebar='overlay']) .bar[data-workbar-layout='pane'] {
   height: auto;
   min-height: 0;
-  padding-block: var(--space-page-title-block) 0;
+  padding-block: calc(var(--space-page-title-block) + var(--shell-pane-top-offset, 0px)) 0;
   padding-inline: 0;
 }
 

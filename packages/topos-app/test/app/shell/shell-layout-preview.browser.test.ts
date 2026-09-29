@@ -78,6 +78,21 @@ describe('跨平台桌面框架', () => {
     },
   );
 
+  it('macOS 侧栏收起后为独立页面额外保留顶部呼吸', async () => {
+    const expanded = await open('macos', { sidebar: 'expanded', content: 'pane' });
+    const collapsed = await open('macos', { sidebar: 'collapsed', content: 'pane' });
+    const expandedTitle = await expanded.locator('[data-testid="workbar-title"]').boundingBox();
+    const collapsedTitle = await collapsed.locator('[data-testid="workbar-title"]').boundingBox();
+    const expandedBody = await expanded.locator('[data-pane-body]').boundingBox();
+    const collapsedBody = await collapsed.locator('[data-pane-body]').boundingBox();
+
+    expect((collapsedTitle?.y ?? 0) - (expandedTitle?.y ?? 0)).toBe(12);
+    expect((collapsedBody?.y ?? 0) - (expandedBody?.y ?? 0)).toBe(12);
+
+    await expanded.close();
+    await collapsed.close();
+  });
+
   it('macOS 为系统红绿灯留出顶部左侧区域', async () => {
     const page = await open('macos');
     const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();

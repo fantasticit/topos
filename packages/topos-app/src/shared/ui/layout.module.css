@@ -65,6 +65,8 @@
 :global(html[data-platform='macos'][data-titlebar='overlay'])
   .root[data-sidebar-collapsed='true'][data-compact-viewport='false'] {
   --shell-workbar-left-safe: var(--sidebar-w);
+  /* 侧栏品牌消失后，独立页面与顶部控制带之间补一档轻量呼吸。 */
+  --shell-pane-top-offset: 12px;
 }
 
 :global(html[data-platform='macos'][data-titlebar='overlay']) .frame {
