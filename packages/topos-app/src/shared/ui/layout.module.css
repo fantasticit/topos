@@ -62,8 +62,7 @@
  * 收起侧栏时导航列仍是零宽，但任务标题必须让出左侧窗口控制组。
  * 使用现有侧栏宽度 token：展开态由真实侧栏让位，收起态只让标题栏，不制造正文窄轨。
  */
-:global(html[data-platform='macos'][data-titlebar='overlay'])
-  .root[data-sidebar-collapsed='true'] {
+:global(html[data-platform='macos'][data-titlebar='overlay']) .root[data-sidebar-collapsed='true'] {
   --shell-workbar-left-safe: var(--sidebar-w);
 }
 
@@ -73,12 +72,10 @@
 
 /*
  * 侧栏的表面要延伸到系统标题栏背后，但品牌与导航不能钻进交通灯命中区。
- * 内层导航保留原来的 16px 呼吸，再加唯一的标题栏高度变量；紧凑侧栏也走同一规则。
+ * 内层导航保留 8px 呼吸，再加唯一的标题栏高度变量；紧凑侧栏也走同一规则。
  */
-:global(html[data-platform='macos'][data-titlebar='overlay'])
-  .root
-  :global([data-sidebar='true']) {
-  padding-top: calc(var(--shell-titlebar-height) + 16px);
+:global(html[data-platform='macos'][data-titlebar='overlay']) .root :global([data-sidebar='true']) {
+  padding-top: calc(var(--shell-titlebar-height) + 8px);
 }
 
 .root :global(.ant-layout) {

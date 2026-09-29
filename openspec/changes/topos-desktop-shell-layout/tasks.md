@@ -3,11 +3,15 @@
 ## v8 macOS 侧栏品牌上移
 
 - [x] 根因调查：48px 标题栏下沿之后又叠加 16px macOS 侧栏顶部呼吸，品牌容器实测位于
-  `y=64`。
+      `y=64`。
 - [x] 归档 S10 前后对照初稿，明确品牌与导航整体上移 8px，Windows 与窗口控制不变。
-- [ ] Red：增加 macOS 品牌相对标题栏下沿的几何断言，确认旧实现返回 16px。
-- [ ] Green：将 macOS 展开侧栏的标题栏后呼吸从 16px 收至 8px。
-- [ ] 完成视觉验收、手工变异与最终质量门禁。
+- [x] Red：增加 macOS 品牌相对标题栏下沿的几何断言；旧实现返回 16px，新增场景红 1 条，
+      Windows 的 16px 回归保持通过。
+- [x] Green：将 macOS 展开侧栏的标题栏后呼吸从 16px 收至 8px。
+- [x] 使用真实 `AppShell` 组件夹具完成亮色视觉验收，确认品牌与导航作为一组上移。
+- [x] 手工变异：把 8px 恢复为 16px 后目标场景红 1 条；随后逐字节还原。
+- [x] 最终质量门禁：8 条跨平台浏览器场景、35 条应用框架单元用例、TypeScript、ESLint、
+      Prettier 与 `git diff --check` 通过；`impeccable detect --scope layout` 返回空数组。
 
 ## v7 文件预览入口右对齐
 
@@ -20,7 +24,7 @@
 - [x] 手工变异：恢复外层 20px 右内边距后 8 条浏览器场景红 2 条，均由 16px 回归为
       36px；随后逐字节还原实现。
 - [x] 最终验证：8 条跨平台浏览器场景、35 条应用框架单元用例、TypeScript、ESLint 与
-  `git diff --check` 通过；`impeccable detect --scope layout` 返回空数组。
+      `git diff --check` 通过；`impeccable detect --scope layout` 返回空数组。
 
 ## v6 macOS 收起态控制区
 

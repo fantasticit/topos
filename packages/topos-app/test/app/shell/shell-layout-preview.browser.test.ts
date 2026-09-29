@@ -68,6 +68,7 @@ describe('跨平台桌面框架', () => {
     expect(workbar?.y).toBe(titlebar?.y);
     expect(previewHeader?.y).toBe(titlebar?.y);
     expect(brand?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));
+    expect((brand?.y ?? 0) - ((titlebar?.y ?? 0) + (titlebar?.height ?? 0))).toBe(8);
     expect(await page.locator('[data-native-window-controls]').count()).toBe(0);
     await page.close();
   });
@@ -125,6 +126,7 @@ describe('跨平台桌面框架', () => {
     const preview = await page.locator('[data-preview-column]').boundingBox();
     const workbar = await page.locator('[data-workbar]').boundingBox();
     const previewHeader = await page.locator('[data-inspector-header]').boundingBox();
+    const brand = await page.locator('[data-brand-lockup]').boundingBox();
 
     expect(titlebar?.height).toBe(48);
     expect(tools?.x).toBeLessThanOrEqual(12);
@@ -132,6 +134,7 @@ describe('跨平台桌面框架', () => {
     expect(workbar?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));
     expect(previewHeader?.y).toBe(workbar?.y);
     expect(preview?.y).toBe(workbar?.y);
+    expect((brand?.y ?? 0) - ((titlebar?.y ?? 0) + (titlebar?.height ?? 0))).toBe(16);
     expect(Math.abs((preview?.x ?? 0) + (preview?.width ?? 0) - 1440)).toBeLessThanOrEqual(1);
     await page.close();
   });

@@ -7,7 +7,7 @@
 
 ![S10 macOS 侧栏品牌上移](assets/shell-layout-v8-macos-brand-offset.png)
 
-版本 v8 · 2026-09-29 · 状态：**初稿／待实现验收** · 设计源：
+版本 v8 · 2026-09-29 · 状态：**已实现并完成组件视觉验收** · 设计源：
 `assets/shell-layout-v8-macos-brand-offset.svg`
 
 ### v8 布局裁决
@@ -17,6 +17,14 @@
    不单独使用负外边距移动图片。
 3. **平台范围不扩散。** Windows 继续使用既有侧栏内边距；macOS 收起态没有品牌字标，
    不读取本裁决。原生交通灯、顶部应用按钮和任务标题几何不变。
+
+### v8 实现验收
+
+![S10 macOS 侧栏品牌上移实现](assets/shell-layout-implemented-v8-macos-brand-offset.png)
+
+真实 `AppShell`、macOS overlay 标题栏与侧栏组件夹具确认：标题栏下沿为 `y=48`，品牌容器
+上沿由 `y=64` 上移到 `y=56`；品牌与首条导航的内部间距保持不变。Windows 几何继续为
+16px，收起态和窗口控制不受影响。
 
 ## UX 文件预览入口右对齐修正版 v7
 
