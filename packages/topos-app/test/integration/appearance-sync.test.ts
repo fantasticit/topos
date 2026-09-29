@@ -80,6 +80,33 @@ describe('从宿主灌回外观', () => {
     },
   );
 
+  it('拒绝宿主返回的动作项版本字段', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) =>
+      method === 'desktop.pet.list'
+        ? [
+            {
+              ...DEFAULT_DESKTOP_PET,
+              origin: 'user',
+              motion: {
+                ...DEFAULT_DESKTOP_PET.motion,
+                actions: DEFAULT_DESKTOP_PET.motion.actions.map((action, index) =>
+                  index === 0 ? { ...action, schemaVersion: 2 } : action,
+                ),
+              },
+            },
+          ]
+        : original(method, params);
+    let state = initialState();
+
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.pets).toEqual([]);
+  });
+
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);

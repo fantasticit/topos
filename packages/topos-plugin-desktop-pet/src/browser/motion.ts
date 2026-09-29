@@ -81,11 +81,22 @@ function blockedFramesValid(value: unknown, textureFrameCount: number): value is
   );
 }
 
+function hasVersionField(value: Record<string, unknown>): boolean {
+  return (
+    Object.hasOwn(value, 'version') ||
+    Object.hasOwn(value, 'schemaVersion') ||
+    Object.hasOwn(value, 'spriteVersionNumber')
+  );
+}
+
 function actionOf(value: unknown, row: number): DesktopPetMotionAction | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }
   const action = value as Record<string, unknown>;
+  if (hasVersionField(action)) {
+    return undefined;
+  }
   const textureFrameCount = Number(action.textureFrameCount);
   const blocked = action.blockedBlendFrames;
   if (
@@ -119,9 +130,7 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
   }
   const profile = value as Record<string, unknown>;
   if (
-    Object.hasOwn(profile, 'version') ||
-    Object.hasOwn(profile, 'schemaVersion') ||
-    Object.hasOwn(profile, 'spriteVersionNumber') ||
+    hasVersionField(profile) ||
     profile.renderer !== 'topos-webgl' ||
     profile.cellWidth !== 192 ||
     profile.cellHeight !== 208 ||

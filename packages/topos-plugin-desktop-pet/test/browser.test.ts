@@ -40,4 +40,19 @@ describe('桌面宠物插件内置目录', () => {
       expect(desktopPetMotionProfileOf({ ...motion, [field]: 2 })).toBeUndefined();
     },
   );
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '动作解析器拒绝动作项里的遗留版本字段 %s',
+    (field) => {
+      const motion = BUILT_IN_ANIMATED_PETS[0]?.motion;
+      expect(
+        desktopPetMotionProfileOf({
+          ...motion,
+          actions: motion?.actions.map((action, index) =>
+            index === 0 ? { ...action, [field]: 2 } : action,
+          ),
+        }),
+      ).toBeUndefined();
+    },
+  );
 });

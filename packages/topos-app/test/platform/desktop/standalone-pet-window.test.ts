@@ -234,6 +234,17 @@ describe('独立桌宠窗口桥', () => {
   it.each([
     ['宠物', { schemaVersion: 2 }],
     ['动作', { motion: { ...MOTION, spriteVersionNumber: 2 } }],
+    [
+      '动作项',
+      {
+        motion: {
+          ...MOTION,
+          actions: MOTION.actions.map((action, index) =>
+            index === 0 ? { ...action, version: 2 } : action,
+          ),
+        },
+      },
+    ],
   ])('独立窗口拒绝带版本字段的%s快照', (_label, legacyFields) => {
     const serialized = JSON.stringify({
       ...SNAPSHOT,

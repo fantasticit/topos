@@ -280,15 +280,29 @@ function isAura(value: unknown): boolean {
   return typeof aura.halo === 'string' && typeof aura.particles === 'string';
 }
 
+function hasPetVersionField(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const row = value as Record<string, unknown>;
+  return (
+    Object.hasOwn(row, 'version') ||
+    Object.hasOwn(row, 'schemaVersion') ||
+    Object.hasOwn(row, 'spriteVersionNumber')
+  );
+}
+
 function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
   if (typeof row.motion !== 'object' || row.motion === null) {
     return false;
   }
   const motion = row.motion as Record<string, unknown>;
+  if (hasPetVersionField(motion)) {
+    return false;
+  }
   if (
-    Object.hasOwn(motion, 'version') ||
-    Object.hasOwn(motion, 'schemaVersion') ||
-    Object.hasOwn(motion, 'spriteVersionNumber')
+    Array.isArray(motion.actions) &&
+    motion.actions.some((action) => hasPetVersionField(action))
   ) {
     return false;
   }
@@ -300,11 +314,7 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     return false;
   }
   const row = value as Record<string, unknown>;
-  if (
-    Object.hasOwn(row, 'version') ||
-    Object.hasOwn(row, 'schemaVersion') ||
-    Object.hasOwn(row, 'spriteVersionNumber')
-  ) {
+  if (hasPetVersionField(row)) {
     return false;
   }
   return (

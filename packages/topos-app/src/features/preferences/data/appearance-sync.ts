@@ -175,6 +175,29 @@ function asSettings(value: unknown): StoredAppearance {
   };
 }
 
+function hasPetVersionField(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const row = value as Record<string, unknown>;
+  return (
+    Object.hasOwn(row, 'version') ||
+    Object.hasOwn(row, 'schemaVersion') ||
+    Object.hasOwn(row, 'spriteVersionNumber')
+  );
+}
+
+function hasVersionedMotion(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const motion = value as Record<string, unknown>;
+  return (
+    hasPetVersionField(motion) ||
+    (Array.isArray(motion.actions) && motion.actions.some((action) => hasPetVersionField(action)))
+  );
+}
+
 function asPets(value: unknown): InstalledDesktopPet[] {
   return (Array.isArray(value) ? value : []).flatMap((entry) => {
     if (typeof entry !== 'object' || entry === null) {
@@ -182,9 +205,8 @@ function asPets(value: unknown): InstalledDesktopPet[] {
     }
     const row = entry as Record<string, unknown>;
     if (
-      Object.hasOwn(row, 'version') ||
-      Object.hasOwn(row, 'schemaVersion') ||
-      Object.hasOwn(row, 'spriteVersionNumber') ||
+      hasPetVersionField(row) ||
+      hasVersionedMotion(row.motion) ||
       typeof row.id !== 'string' ||
       typeof row.name !== 'string' ||
       typeof row.description !== 'string' ||
