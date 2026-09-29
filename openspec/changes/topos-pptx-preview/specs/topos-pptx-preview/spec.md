@@ -9,6 +9,20 @@
 - **AND** 界面按需加载 PPTX 阅读器并显示演示文稿
 - **AND** 用户可以翻页与开始放映，但不能修改文件
 
+### Scenario: 打开曾被识别成 ZIP 的 PPTX 产物
+
+- **GIVEN** 一份既有 PPTX 因 OOXML 容器魔数被登记为 `application/zip`
+- **WHEN** 用户在资料库或会话中打开该文件
+- **THEN** 界面仅在文件名后缀同时为 `.pptx` 时进入演示文稿预览
+- **AND** 交给阅读器的 Blob 使用标准 PPTX MIME
+- **AND** 普通 ZIP 文件仍保持既有降级行为
+
+### Scenario: 收录新生成的 PPTX
+
+- **WHEN** 产物文件名带有 `.pptx` 后缀
+- **THEN** 收录侧将其登记为标准 PPTX MIME 并归类为文档
+- **AND** 不以 ZIP 容器魔数覆盖文件名已经声明的格式
+
 ### Scenario: 打开其它 Office 产物
 
 - **WHEN** 用户打开 DOC、DOCX、XLS、XLSX 或旧版 PPT

@@ -38,17 +38,16 @@ describe('PPTX 预览生命周期', () => {
     });
 
     const view = render(
-      <PptxPreview
-        name="deck.pptx"
-        bytes={btoa('pptx')}
-        mediaType="application/vnd.openxmlformats-officedocument.presentationml.presentation"
-      />,
+      <PptxPreview name="deck.pptx" bytes={btoa('pptx')} mediaType="application/zip" />,
     );
 
     await waitFor(() => {
       expect(view.container.querySelector('[data-preview-pptx-state="ready"]')).not.toBeNull();
     });
     expect(createSlidePreview).toHaveBeenCalledOnce();
+    expect((vi.mocked(URL.createObjectURL).mock.calls[0]?.[0] as Blob).type).toBe(
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    );
     view.unmount();
     expect(destroy).toHaveBeenCalledOnce();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:pptx-preview');

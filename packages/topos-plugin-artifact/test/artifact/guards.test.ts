@@ -97,6 +97,7 @@ describe('媒体类型与粗分类的推断', () => {
 
   it('常见后缀各归各类', () => {
     expect(kindOf(mediaTypeOf('a.pdf'))).toBe('document');
+    expect(kindOf(mediaTypeOf('a.pptx'))).toBe('document');
     expect(kindOf(mediaTypeOf('a.csv'))).toBe('data');
     expect(kindOf(mediaTypeOf('a.zip'))).toBe('archive');
     expect(kindOf(mediaTypeOf('a.py'))).toBe('code');

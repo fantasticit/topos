@@ -41,7 +41,8 @@ export function PptxPreview(props: {
     const controller = new AbortController();
     const content = bytesFromBase64(props.bytes);
     const blob = new Blob([content.slice().buffer], {
-      type: props.mediaType === '' ? PPTX_MEDIA_TYPE : props.mediaType,
+      // 进入本组件时格式已经判定为 PPTX；旧产物可能仍带着 ZIP 容器类型，统一校正后交给 SDK。
+      type: PPTX_MEDIA_TYPE,
     });
     const url = URL.createObjectURL(blob);
     let disposed = false;

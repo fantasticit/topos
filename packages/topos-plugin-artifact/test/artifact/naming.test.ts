@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { completeArtifactName, hasPlausibleExtension, inferMediaType } from '@/artifact';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+const ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]);
 const TEXT = new TextEncoder().encode('这是一段正文，没有任何魔数。');
 
 describe('媒体类型：名字优先，内容兜底', () => {
@@ -29,6 +30,9 @@ describe('媒体类型：名字优先，内容兜底', () => {
    */
   it('名字认得出：按名字，不看内容', () => {
     expect(inferMediaType('图.svg', PNG)).toBe('image/svg+xml');
+    expect(inferMediaType('汇报.pptx', ZIP)).toBe(
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    );
   });
 
   /** 事故那一格：名字答不出来的时候，字节答得出来。 */

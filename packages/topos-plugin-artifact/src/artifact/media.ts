@@ -23,6 +23,7 @@ const MEDIA_TYPES: Readonly<Record<string, string>> = {
   html: 'text/html',
   htm: 'text/html',
   pdf: 'application/pdf',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
@@ -45,6 +46,7 @@ export const DEFAULT_MEDIA_TYPE = 'application/octet-stream';
 /** 媒体类型 → 粗分类。按前缀与整型两级匹配，前缀在后（更泛）。 */
 const KINDS_BY_TYPE: Readonly<Record<string, ArtifactKind>> = {
   'application/pdf': 'document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'document',
   'text/markdown': 'document',
   'text/html': 'document',
   'text/csv': 'data',
