@@ -1,5 +1,15 @@
 # 任务
 
+## v17 macOS 收起态页面顶部留边
+
+- [x] 根因调查：macOS 宽屏收起态只覆盖了 `--shell-workbar-left-safe`，pane 工作栏顶部仍
+      逐字复用展开态 `--space-page-title-block`；侧栏品牌消失后缺少独立的视觉分隔。
+- [x] 归档 S19 局部初稿，明确只在 macOS 宽屏收起态增加 `12px` 顶部呼吸。
+- [ ] Red：补充展开／收起 pane 页标题与正文共同下移的浏览器几何用例。
+- [ ] Green：在壳层发布收起态顶部偏移，由共享 pane 工作栏消费。
+- [ ] 完成组件截图；手工移除偏移后，收起态几何用例应稳定变红。
+- [ ] 完成 Prettier、ESLint、Impeccable、桌面壳浏览器回归与类型检查。
+
 ## v16 目录统一悬停区
 
 - [x] 根因调查：Tooltip DOM 已常驻，但锚点级 `onMouseLeave` 仍在每个 `4px` 间隔把
