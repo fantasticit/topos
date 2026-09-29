@@ -9,18 +9,12 @@ afterEach(() => {
   Object.defineProperty(process, 'platform', { value: platform, configurable: true });
 });
 
-/**
- * **只换掉平台判断这一格，不伪造一台 Windows。**
- *
- * 这个模块除了 `process.platform` 之外只做两件事：拼路径、`readdir`。因此把那一格换成
- * `win32` 之后跑到的是**真实的分支逻辑**，读的也是真实建出来的目录。
- *
- * 如实记：`path.join` / `path.isAbsolute` 在本机仍按 POSIX 语义工作，所以这里用的是
- * POSIX 绝对路径。真实 Windows 上「`C:\…` 算不算绝对路径」这一问只有在 Windows 上才
- * 答得出，本份守不到。
- */
 function pretendWindows() {
   Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+}
+
+function pretendMacos() {
+  Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
 }
 
 async function versionTree(root: string, names: readonly string[], ...suffix: string[]) {
@@ -30,7 +24,7 @@ async function versionTree(root: string, names: readonly string[], ...suffix: st
 }
 
 describe('外部 CLI 安装目录探测', () => {
-  it('只为三家已知的 CLI 找安装目录，别的命令一个目录都不猜', async () => {
+  it('只为四家已知的 CLI 找安装目录，别的命令一个目录都不猜', async () => {
     expect(await cliInstallDirectories('rm', { HOME: '/home/topos' })).toEqual([]);
     expect(await cliInstallDirectories('/usr/bin/curl', { HOME: '/home/topos' })).toEqual([]);
     // 认的是命令名而不是完整路径，大小写与扩展名都不影响。
@@ -39,7 +33,7 @@ describe('外部 CLI 安装目录探测', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('按各家包管理器的安装位置铺开候选目录，且不重复', async () => {
+  it('按包管理器与 ChatGPT 当前随包位置铺开候选目录，且不重复', async () => {
     const dirs = await cliInstallDirectories('codex', {
       home: '/home/topos',
       npm_config_prefix: '/opt/npm',
@@ -51,14 +45,19 @@ describe('外部 CLI 安装目录探测', () => {
 
     expect(dirs).toEqual([
       '/home/topos/.local/bin',
-      '/opt/npm',
+      '/opt/npm/bin',
       '/opt/pnpm',
       '/opt/nvm-current',
       '/home/topos/.volta/bin',
       '/home/topos/.bun/bin',
       '/usr/local/bin',
       '/opt/homebrew/bin',
-      ...(process.platform === 'darwin' ? ['/Applications/ChatGPT.app/Contents/Resources'] : []),
+      ...(process.platform === 'darwin'
+        ? [
+            '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin',
+            '/Applications/ChatGPT.app/Contents/Resources',
+          ]
+        : []),
     ]);
   });
 
@@ -71,6 +70,37 @@ describe('外部 CLI 安装目录探测', () => {
     });
 
     expect(dirs).toEqual(['/opt/bun/bin', '/usr/local/bin', '/opt/homebrew/bin']);
+  });
+
+  it('POSIX 上为四家 CLI 按 npm 与 Homebrew 的真实 bin 目录找命令', async () => {
+    for (const command of ['codex', 'claude', 'gemini', 'agy']) {
+      const dirs = await cliInstallDirectories(command, {
+        HOME: '/home/topos',
+        npm_config_prefix: '/mnt/tools/npm',
+        HOMEBREW_PREFIX: '/mnt/tools/homebrew',
+      });
+
+      expect(dirs).toContain('/mnt/tools/npm/bin');
+      expect(dirs).toContain('/mnt/tools/homebrew/bin');
+      expect(dirs).not.toContain('/mnt/tools/npm');
+    }
+  });
+
+  it('Gemini CLI 包含官方 MacPorts 安装目录', async () => {
+    pretendMacos();
+
+    expect(await cliInstallDirectories('gemini', { HOME: '/Users/operator' })).toContain(
+      '/opt/local/bin',
+    );
+  });
+
+  it('POSIX 上包含 Codex 官方安装器的自定义目录', async () => {
+    expect(
+      await cliInstallDirectories('codex', {
+        HOME: '/home/topos',
+        CODEX_INSTALL_DIR: '/mnt/agents/codex',
+      }),
+    ).toContain('/mnt/agents/codex');
   });
 
   it('nvm 与 fnm 的版本目录按版本从新到旧排，非版本目录不进表', async () => {
@@ -96,6 +126,7 @@ describe('外部 CLI 安装目录探测', () => {
         path.join(fnm, 'v20.1.0', 'installation', 'bin'),
         '/usr/local/bin',
         '/opt/homebrew/bin',
+        ...(process.platform === 'darwin' ? ['/opt/local/bin'] : []),
       ]);
     } finally {
       await rm(home, { recursive: true, force: true });
@@ -118,38 +149,57 @@ describe('外部 CLI 安装目录探测', () => {
     }
   });
 
-  it('Windows 上认 USERPROFILE，并补上 npm、pnpm、Volta 三家的安装位置', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-win-'));
-    try {
-      pretendWindows();
-      const roaming = path.join(root, 'AppData', 'Roaming');
-      const local = path.join(root, 'AppData', 'Local');
-      await versionTree(path.join(roaming, 'fnm', 'node-versions'), ['v20.1.0'], 'installation');
-      await versionTree(path.join(local, 'nvm'), ['v18.3.0', 'v22.0.0']);
+  it('Windows 候选目录跟随环境变量的盘符，不把安装位置锁在 C 盘', async () => {
+    pretendWindows();
 
-      const dirs = await cliInstallDirectories('codex.exe', {
-        USERPROFILE: root,
-        // POSIX 上的 HOME 在这一档不该被读到。
-        HOME: '/should-not-be-used',
-        APPDATA: roaming,
-        LOCALAPPDATA: local,
-      });
+    const dirs = await cliInstallDirectories('codex.exe', {
+      USERPROFILE: 'D:\\Users\\operator',
+      HOME: 'C:\\should-not-be-used',
+      APPDATA: 'D:\\Users\\operator\\AppData\\Roaming',
+      LOCALAPPDATA: 'E:\\Profiles\\operator\\AppData\\Local',
+      npm_config_prefix: 'F:\\Tools\\npm',
+      PNPM_HOME: 'G:\\Tools\\pnpm',
+      NVM_SYMLINK: 'H:\\Node\\current',
+      VOLTA_HOME: 'D:\\Users\\operator\\.volta',
+      BUN_INSTALL: 'E:\\Tools\\bun',
+      CODEX_INSTALL_DIR: 'I:\\Agents\\Codex',
+    });
 
-      expect(dirs).toEqual([
-        path.join(root, '.local', 'bin'),
-        path.join(root, '.volta', 'bin'),
-        path.join(root, '.bun', 'bin'),
-        path.join(roaming, 'npm'),
-        path.join(local, 'pnpm'),
-        path.join(local, 'Volta', 'bin'),
-        path.join(roaming, 'fnm', 'node-versions', 'v20.1.0', 'installation'),
-        path.join(local, 'nvm', 'v22.0.0'),
-        path.join(local, 'nvm', 'v18.3.0'),
-      ]);
-      // POSIX 专有的那两个固定目录在这一档不该出现。
-      expect(dirs).not.toContain('/opt/homebrew/bin');
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    expect(dirs).toEqual([
+      'I:\\Agents\\Codex',
+      'D:\\Users\\operator\\.local\\bin',
+      'F:\\Tools\\npm',
+      'G:\\Tools\\pnpm',
+      'H:\\Node\\current',
+      'D:\\Users\\operator\\.volta\\bin',
+      'E:\\Tools\\bun\\bin',
+      'D:\\Users\\operator\\.bun\\bin',
+      'E:\\Profiles\\operator\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin',
+      'D:\\Users\\operator\\AppData\\Roaming\\npm',
+      'E:\\Profiles\\operator\\AppData\\Local\\pnpm',
+      'E:\\Profiles\\operator\\AppData\\Local\\Volta\\bin',
+      'E:\\Profiles\\operator\\AppData\\Local\\Microsoft\\WinGet\\Links',
+    ]);
+  });
+
+  it('Windows 能发现 Claude Code 的 WinGet 链接与 Antigravity 的原生安装目录', async () => {
+    pretendWindows();
+    const env = {
+      USERPROFILE: 'D:\\Users\\operator',
+      LOCALAPPDATA: 'E:\\Profiles\\operator\\AppData\\Local',
+      ProgramFiles: 'F:\\Programs',
+      'ProgramFiles(x86)': 'G:\\Programs32',
+    };
+
+    expect(await cliInstallDirectories('claude.exe', env)).toEqual(
+      expect.arrayContaining([
+        'E:\\Profiles\\operator\\AppData\\Local\\Microsoft\\WinGet\\Links',
+        'F:\\Programs\\WinGet\\Links',
+        'G:\\Programs32\\WinGet\\Links',
+      ]),
+    );
+    expect(await cliInstallDirectories('agy.exe', env)).toContain(
+      'E:\\Profiles\\operator\\AppData\\Local\\agy\\bin',
+    );
   });
 });
