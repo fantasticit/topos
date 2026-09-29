@@ -15,7 +15,13 @@ beforeAll(async () => {
     root,
     configFile: false,
     plugins: [react()],
-    resolve: { alias: { '@': path.join(root, 'src') } },
+    resolve: {
+      alias: {
+        '@nslide/sdk-react/style.css': path.join(root, 'test/nslide-sdk-react.stub.css'),
+        '@nslide/sdk-react': path.join(root, 'test/nslide-sdk-react.stub.ts'),
+        '@': path.join(root, 'src'),
+      },
+    },
     server: { host: '127.0.0.1', port: 0 },
   });
   await server.listen();
@@ -162,8 +168,10 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
     const anchors = page.locator('[data-outline-anchor]');
     await expect.poll(() => anchors.count()).toBe(240);
 
-    const [outlineBox, visibleCount] = await Promise.all([
+    const [paneBox, outlineBox, trackBackground, visibleCount] = await Promise.all([
+      page.locator('[data-scroll-pane]').boundingBox(),
       outline.boundingBox(),
+      outline.locator(':scope > div').evaluate((node) => getComputedStyle(node).backgroundColor),
       anchors.evaluateAll((nodes) => {
         const frame = document
           .querySelector<HTMLElement>('[data-conversation-outline]')
@@ -178,24 +186,30 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
       }),
     ]);
     expect(outlineBox?.height).toBe(200);
+    expect((outlineBox?.x ?? 0) - (paneBox?.x ?? 0)).toBeLessThanOrEqual(4);
+    expect(trackBackground).toBe('rgba(0, 0, 0, 0)');
     expect(visibleCount).toBeGreaterThanOrEqual(8);
     expect(visibleCount).toBeLessThanOrEqual(10);
 
     const hovered = anchors.nth(235);
     const hoveredBoxBefore = await hovered.boundingBox();
     await hovered.hover();
-    await expect
-      .poll(() =>
-        Promise.all(
-          [233, 234, 235, 236, 237].map((index) =>
-            anchors
-              .nth(index)
-              .locator('span')
-              .evaluate((node) => node.getBoundingClientRect().width),
-          ),
+    const markGeometry = async () =>
+      Promise.all(
+        [233, 234, 235, 236, 237].map((index) =>
+          anchors
+            .nth(index)
+            .locator('span')
+            .evaluate((node) => ({
+              left: node.getBoundingClientRect().left,
+              width: node.getBoundingClientRect().width,
+            })),
         ),
-      )
+      );
+    await expect
+      .poll(async () => (await markGeometry()).map(({ width }) => width))
       .toEqual([12, 18, 28, 18, 12]);
+    expect(new Set((await markGeometry()).map(({ left }) => left)).size).toBe(1);
     expect(await hovered.boundingBox()).toEqual(hoveredBoxBefore);
 
     await page.mouse.move(400, 40);
