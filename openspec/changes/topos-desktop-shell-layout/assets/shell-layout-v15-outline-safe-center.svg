@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="560" viewBox="0 0 640 560">
+  <rect width="640" height="560" rx="24" fill="#f7f7f8"/>
+  <text x="36" y="48" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="21" font-weight="650" fill="#171719">短目录安全居中</text>
+  <rect x="48" y="82" width="58" height="410" rx="29" fill="#fff" stroke="#e3e3e6"/>
+  <path d="M38 287h78" stroke="#4c8bf5" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <g stroke="#77777c" stroke-width="3" stroke-linecap="round">
+    <path d="M62 215h8"/><path d="M62 227h8"/><path d="M62 239h8"/><path d="M62 251h8"/>
+    <path d="M62 263h8"/><path d="M62 275h8"/><path d="M62 287h8"/><path d="M62 299h8"/>
+    <path d="M62 311h8"/><path d="M62 323h8"/><path d="M62 335h8"/><path d="M62 347h8"/>
+  </g>
+  <path d="M116 215v132" stroke="#4c8bf5" stroke-width="1.5"/>
+  <path d="M110 215h12M110 347h12" stroke="#4c8bf5" stroke-width="1.5"/>
+  <text x="146" y="277" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" fill="#303034">锚点组围绕轨道中心线排列</text>
+  <text x="146" y="305" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#66666b">8px 锚点 + 4px 间隔 = 12px 中心距</text>
+  <text x="36" y="528" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#4c8bf5">短目录居中；长目录溢出时安全退回顶部并保持滚动</text>
+</svg>
