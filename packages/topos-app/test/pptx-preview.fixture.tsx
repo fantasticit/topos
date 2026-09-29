@@ -6,8 +6,6 @@ import { PptxPreview } from '@/features/library/ui/PptxPreview.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import '@/shared/theme/tokens.css';
 
-const PPTX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-
 function base64Of(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes));
 }
@@ -23,7 +21,7 @@ async function main(): Promise<void> {
   createRoot(document.getElementById('root')!).render(
     <ConfigProvider theme={antdTheme(scheme, 16)}>
       <main style={{ height: '100vh', minHeight: 0 }}>
-        <PptxPreview name="pptx-preview.pptx" bytes={base64Of(bytes)} mediaType={PPTX_MEDIA_TYPE} />
+        <PptxPreview name="pptx-preview.pptx" bytes={base64Of(bytes)} mediaType="application/zip" />
       </main>
     </ConfigProvider>,
   );

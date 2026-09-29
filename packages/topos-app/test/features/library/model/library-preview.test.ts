@@ -39,10 +39,11 @@ describe('产物预览形态', () => {
     expect(previewModeOf('application/zip')).toBe('degraded');
   });
 
-  it('媒体类型缺席时只按 pptx 后缀进入演示文稿预览', () => {
+  it('媒体类型缺席或为 ZIP 容器时按 pptx 后缀进入演示文稿预览', () => {
     expect(previewModeOf('application/octet-stream', 'reports/deck.PPTX')).toBe('pptx');
     expect(previewModeOf('', 'deck.pptx')).toBe('pptx');
-    expect(previewModeOf('application/zip', 'deck.pptx')).toBe('degraded');
+    expect(previewModeOf('application/zip', 'deck.pptx')).toBe('pptx');
+    expect(previewModeOf('application/zip', 'archive.zip')).toBe('degraded');
     expect(previewModeOf('application/octet-stream', 'deck.ppt')).toBe('degraded');
   });
 

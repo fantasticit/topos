@@ -236,6 +236,13 @@ export function previewModeOf(mediaType: string, name: string = '', bytes?: stri
   if (normalized === PPTX_MEDIA_TYPE) {
     return 'pptx';
   }
+  /*
+   * 已落库的 PPTX 可能被 ZIP 魔数登记为 `application/zip`。OOXML 本来就是 ZIP 容器，
+   * 因此只有容器类型与 `.pptx` 名字同时成立时才兼容；普通 ZIP 与其它伪装后缀仍降级。
+   */
+  if (normalized === 'application/zip' && filenameModeOf(name) === 'pptx') {
+    return 'pptx';
+  }
   if (normalized === 'text/markdown' || normalized === 'text/x-markdown') {
     return 'markdown';
   }
