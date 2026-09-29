@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="420" viewBox="0 0 1440 420">
+  <rect width="1440" height="420" rx="28" fill="#f7f7f8"/>
+  <rect x="28" y="24" width="1384" height="372" rx="22" fill="#ffffff" stroke="#dedee2"/>
+  <circle cx="56" cy="50" r="7" fill="#ff5f57"/>
+  <circle cx="78" cy="50" r="7" fill="#febc2e"/>
+  <circle cx="100" cy="50" r="7" fill="#28c840"/>
+  <path d="M126 44h12v12h-12zM130 44v12" fill="none" stroke="#5d5d63" stroke-width="1.5"/>
+  <path d="M157 46a7 7 0 1 1-2 5m7 5 5 5" fill="none" stroke="#5d5d63" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="192" cy="50" r="1.5" fill="#5d5d63"/><circle cx="199" cy="50" r="1.5" fill="#5d5d63"/><circle cx="206" cy="50" r="1.5" fill="#5d5d63"/>
+  <text x="68" y="128" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="30" font-weight="700" fill="#17171a">智能体</text>
+  <rect x="68" y="148" width="1304" height="16" fill="#ffffff"/>
+  <line x1="68" y1="164" x2="1372" y2="164" stroke="#efeff1"/>
+  <g transform="translate(68 184)">
+    <rect width="402" height="178" rx="16" fill="#ffffff" stroke="#d9d9de"/>
+    <circle cx="42" cy="42" r="25" fill="#edf3ff"/>
+    <rect x="82" y="25" width="112" height="18" rx="4" fill="#28282c"/>
+    <rect x="82" y="55" width="184" height="12" rx="4" fill="#a4a4aa"/>
+    <rect x="28" y="96" width="88" height="26" rx="13" fill="#f9eee6"/>
+    <rect x="126" y="96" width="72" height="26" rx="13" fill="#f2eafb"/>
+  </g>
+  <g transform="translate(494 184)">
+    <rect width="402" height="178" rx="16" fill="#ffffff" stroke="#d9d9de"/>
+    <circle cx="42" cy="42" r="25" fill="#e9f7f0"/>
+    <rect x="82" y="25" width="96" height="18" rx="4" fill="#28282c"/>
+    <rect x="82" y="55" width="210" height="12" rx="4" fill="#a4a4aa"/>
+    <rect x="28" y="96" width="104" height="26" rx="13" fill="#f9eee6"/>
+    <rect x="142" y="96" width="84" height="26" rx="13" fill="#f2eafb"/>
+  </g>
+  <g transform="translate(920 184)">
+    <rect width="402" height="178" rx="16" fill="#ffffff" stroke="#d9d9de"/>
+    <circle cx="42" cy="42" r="25" fill="#f6edf9"/>
+    <rect x="82" y="25" width="128" height="18" rx="4" fill="#28282c"/>
+    <rect x="82" y="55" width="168" height="12" rx="4" fill="#a4a4aa"/>
+    <rect x="28" y="96" width="78" height="26" rx="13" fill="#f9eee6"/>
+    <rect x="116" y="96" width="92" height="26" rx="13" fill="#f2eafb"/>
+  </g>
+  <path d="M1364 182v162" stroke="#c8c8ce" stroke-width="4" stroke-linecap="round"/>
+  <path d="M1340 132h32" stroke="#2383e2" stroke-width="2"/>
+  <text x="1172" y="127" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#2383e2">标题底部固定留白 16px</text>
+</svg>
