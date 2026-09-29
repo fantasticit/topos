@@ -154,6 +154,7 @@ cd packages/topos-desktop
 RC=/路径/llvm/bin/llvm-rc \
 TOPOS_TARGET_TRIPLE=x86_64-pc-windows-msvc \
 TOPOS_NODE_BINARY=/路径/node-v22.17.0-win-x64/node.exe \
+TOPOS_NODE_VERSION=v22.17.0 \
   pnpm exec tauri build --target x86_64-pc-windows-msvc --runner cargo-xwin
 ```
 
@@ -324,16 +325,15 @@ z.testzip()
 file -b <包内>/topos-desktop.exe                     # 要 PE32+ (GUI) x86-64
 file -b src-tauri/binaries/topos-host-<triple>.exe    # 要 PE32+ (console) x86-64
 file -b src-tauri/sidecar/node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node
-cat src-tauri/sidecar/sidecar.json                    # 只看 triple，别看 node（见下）
+cat src-tauri/sidecar/sidecar.json                    # triple 与 node 都必须和目标输入一致
 ```
 
 **一件 Mach-O 都不许有。** 绿色版还要多验一步：按上面那两条路径规则确认 `topos-host.exe` 与 `sidecar/bin/topos-host.mjs` 真的落在该在的位置。
 
-**`sidecar.json` 里的 `node` 不是包里那份的版本。** `writeStamp` 写的是 `process.version`——
-跑 `prepare-bundle.mjs` 的**构建机**那个 Node，与 `TOPOS_NODE_BINARY` 指的目标平台 node.exe
-毫无关系（`buildSidecar` 压根没把 `source` 传给它）。本机 Node 恰好同版本时它会给出一次
-**虚假的通过**，不同版本时又给出虚假的失败。**包里那份是什么，只有上面 `file -b` 的魔数说了算。**
-`triple` 那半是有效的（它就是这次请求的 triple）。
+**交叉打包时 `TOPOS_NODE_BINARY` 与 `TOPOS_NODE_VERSION` 必须成对提供。** 前者决定实际复制
+进包的目标平台 Node，后者写入 `sidecar.json`；自定义 Node 却不提供版本时，`buildSidecar`
+会当场拒绝，避免把构建机的 `process.version` 冒充成包内版本。`sidecar.json` 负责证明版本与
+三元组，`file -b` 负责证明二进制格式；两道都要过，不能互相替代。
 
 ## 五、发版走 CI，不用本机产物
 
