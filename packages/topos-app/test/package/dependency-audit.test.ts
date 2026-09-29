@@ -81,9 +81,14 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  *
  * `@topos/plugin-desktop-pet`：界面只消费 `./browser` 窄入口中的内置目录与新版动作协议。
  * 该入口不加载 Node 存储或安装工具；宠物身份和媒体资产由插件唯一持有，App 只负责呈现。
+ *
+ * `@nslide/sdk-react`：只在打开 PPTX 原件时动态加载的浏览器只读阅读器。SDK 与它的
+ * `@nslide/sdk` 依赖都以固定 tarball 随仓归档，生产构建不读取开发机上的 nslide 工作树；
+ * 入口不在首屏图中，真实 Chromium 用例约束 React 19 宿主下的导入和画布渲染。
  */
 // 知识库只消费 /browser：界面声明、文件形状及链接索引均为无运行时 import 的纯函数。
 const ALLOW = [
+  '@nslide/sdk-react',
   '@topos/plugin-wiki',
   '@streamdown/code',
   '@streamdown/mermaid',

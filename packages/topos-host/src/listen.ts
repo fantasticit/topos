@@ -13,6 +13,7 @@ import {
   type BootstrapHttpResponse,
 } from './bootstrap-credential.js';
 import { dispatchControl } from './control.js';
+import { serveHtmlPreview } from './html-preview.js';
 import { parseEnvelope } from './envelope.js';
 import type { ToposHost } from './host.js';
 import { desktopSnapshotOf, serveHttp } from './http-face.js';
@@ -133,6 +134,9 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
      * 是兑不过去的）。
      */
     if (serveBootstrap(options.bootstrap?.(), liveClients, request, response, url)) {
+      return;
+    }
+    if (serveHtmlPreview(options.host, request, response, url)) {
       return;
     }
     /*

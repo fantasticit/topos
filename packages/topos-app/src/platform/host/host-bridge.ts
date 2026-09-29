@@ -40,6 +40,8 @@ export class HostBridgeError extends Error {
 }
 
 export interface HostBridge {
+  /** 回环 HTTP 面的公开来源；这里只含端口，不含任何控制面凭据。 */
+  readonly previewOrigin?: string | undefined;
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
   attach(sessionId: string, fromSeq?: number): void;
   subscribe(listener: (envelope: AgentEnvelope) => void): () => void;
@@ -91,6 +93,7 @@ export async function openHostBridge(
         }
       });
       return {
+        previewOrigin: `http://127.0.0.1:${String(endpoint.port)}`,
         call: rpc.call.bind(rpc),
         attach(sessionId, fromSeq) {
           const body =

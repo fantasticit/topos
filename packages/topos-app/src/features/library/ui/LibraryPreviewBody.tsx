@@ -12,6 +12,7 @@ import {
 } from '../model/library-preview.js';
 import type { RetrievedPayload } from '../model/library-preview.js';
 import styles from './app-library.module.css';
+import { PptxPreview } from './PptxPreview.js';
 
 /**
  * **`memo` 过**：它挂在右侧预览栏与转录里展开的文件卡上，两处都随根组件每帧重渲，
@@ -41,7 +42,12 @@ export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
     return <ZoomableImage alt={name} src={`data:${mediaType};base64,${props.item.bytes}`} />;
   }
   if (props.mode === 'html') {
-    return <HtmlPreview content={decodePreviewText(bytesFromBase64(props.item.bytes))} />;
+    return (
+      <HtmlPreview
+        content={decodePreviewText(bytesFromBase64(props.item.bytes))}
+        src={props.item.htmlPreviewUrl}
+      />
+    );
   }
   if (props.mode === 'pdf') {
     return (
@@ -49,6 +55,15 @@ export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
         data-preview-pdf="true"
         title="pdf"
         src={`data:application/pdf;base64,${props.item.bytes}`}
+      />
+    );
+  }
+  if (props.mode === 'pptx') {
+    return (
+      <PptxPreview
+        name={props.name ?? props.item.name ?? ''}
+        bytes={props.item.bytes}
+        mediaType={props.item.mediaType}
       />
     );
   }

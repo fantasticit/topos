@@ -33,7 +33,17 @@ describe('产物预览形态', () => {
     expect(previewModeOf('text/markdown')).toBe('markdown');
     expect(previewModeOf('application/json')).toBe('text');
     expect(previewModeOf('application/pdf')).toBe('pdf');
+    expect(
+      previewModeOf('application/vnd.openxmlformats-officedocument.presentationml.presentation'),
+    ).toBe('pptx');
     expect(previewModeOf('application/zip')).toBe('degraded');
+  });
+
+  it('媒体类型缺席时只按 pptx 后缀进入演示文稿预览', () => {
+    expect(previewModeOf('application/octet-stream', 'reports/deck.PPTX')).toBe('pptx');
+    expect(previewModeOf('', 'deck.pptx')).toBe('pptx');
+    expect(previewModeOf('application/zip', 'deck.pptx')).toBe('degraded');
+    expect(previewModeOf('application/octet-stream', 'deck.ppt')).toBe('degraded');
   });
 
   it('媒体类型不可靠时按文件名识别 Markdown 与常规代码文件', () => {

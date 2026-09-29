@@ -87,11 +87,17 @@ function searchAllParamsOf(
 
 export function retrievePayloadOf(
   value: unknown,
-): { mediaType: string; bytes: string; name?: string } | undefined {
+  previewOrigin?: string | undefined,
+): { mediaType: string; bytes: string; name?: string; htmlPreviewUrl?: string } | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }
-  const item = value as { mediaType?: unknown; bytes?: unknown; name?: unknown };
+  const item = value as {
+    mediaType?: unknown;
+    bytes?: unknown;
+    name?: unknown;
+    htmlPreviewToken?: unknown;
+  };
   if (typeof item.mediaType !== 'string' || typeof item.bytes !== 'string') {
     return undefined;
   }
@@ -99,6 +105,11 @@ export function retrievePayloadOf(
     mediaType: item.mediaType,
     bytes: item.bytes,
     ...(typeof item.name === 'string' ? { name: item.name } : {}),
+    ...(typeof item.htmlPreviewToken === 'string' && previewOrigin !== undefined
+      ? {
+          htmlPreviewUrl: `${previewOrigin}/html-preview/${encodeURIComponent(item.htmlPreviewToken)}`,
+        }
+      : {}),
   };
 }
 

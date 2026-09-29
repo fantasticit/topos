@@ -82,3 +82,23 @@ it('正常文本不摆任何降级标记', () => {
   expect(node?.getAttribute('data-preview-omitted-bytes')).toBeNull();
   expect(node?.querySelector('[data-preview-truncated="true"]')).toBeNull();
 });
+
+it('HTML短期预览地址接入隔离iframe且不再内嵌原文', () => {
+  const view = render(
+    <LibraryPreviewBody
+      item={{
+        mediaType: 'text/html',
+        bytes: btoa('<script>document.body.dataset.ran="yes"</script>'),
+        name: 'report.html',
+        htmlPreviewUrl: 'http://127.0.0.1:4321/html-preview/token',
+      }}
+      mode="html"
+    />,
+  );
+  const frame = view.container.querySelector('iframe');
+  expect([
+    frame?.getAttribute('src'),
+    frame?.hasAttribute('srcdoc'),
+    frame?.getAttribute('sandbox'),
+  ]).toEqual(['http://127.0.0.1:4321/html-preview/token', false, 'allow-scripts']);
+});

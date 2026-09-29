@@ -533,7 +533,7 @@ export async function retrieveArtifact(
     return undefined;
   }
   const params = workspaceId === undefined ? { id } : { id, workspaceId };
-  return retrievePayloadOf(await bridge.call('library.retrieve', params));
+  return retrievePayloadOf(await bridge.call('library.retrieve', params), bridge.previewOrigin);
 }
 
 /**

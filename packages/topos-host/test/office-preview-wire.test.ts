@@ -8,7 +8,7 @@ import { waitForAuditCleanup } from '@/../test/setup-audit-cleanup.js';
 import { disposeTestHost, tempHome } from '@/../test/support.js';
 
 describe('桌面宿主的 Office 预览装配', () => {
-  it('只有显式注入受限转换器时才把 Office 预览接进生产组合根', async () => {
+  it('PPTX 在 LibreOffice 之前走原件，其他 Office 文件仍显式使用受限转换器', async () => {
     const home = await tempHome();
     const converted: string[] = [];
     const daemon = await startDaemon({
@@ -32,8 +32,22 @@ describe('桌面宿主的 Office 预览装配', () => {
         locator: stored.locator,
       });
 
+      expect(converted).toEqual([]);
+      expect(outcome.preview?.resource).toEqual({
+        locator: stored.locator,
+        mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      });
+
+      const document = await host.process.preview.preview({
+        kind: 'document',
+        mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        name: 'report.docx',
+        bytes: stored.bytes,
+        digest: 'e'.repeat(64),
+        locator: stored.locator,
+      });
       expect(converted).toEqual(['office']);
-      expect(outcome.preview?.resource?.mediaType).toBe('application/pdf');
+      expect(document.preview?.resource?.mediaType).toBe('application/pdf');
     } finally {
       await daemon.stop();
       try {
@@ -44,7 +58,7 @@ describe('桌面宿主的 Office 预览装配', () => {
     }
   });
 
-  it('未注入转换器时不注册 Office 提供方', async () => {
+  it('未注入转换器时仍注册无进程的 PPTX 直通提供方', async () => {
     const home = await tempHome();
     const host = createDesktopHost({ home, userId: 'local' });
     try {
@@ -57,9 +71,15 @@ describe('桌面宿主的 Office 预览装配', () => {
         locator: 'source-office',
       });
 
-      expect(outcome.degraded).toBe('no-provider');
+      expect(outcome.preview?.resource?.mediaType).toBe(
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      );
       // 图片那一档**无条件装上**（不起进程、不碰本机可执行文件），所以它在这张表上。
-      expect(host.process.preview.providers).toEqual(['pdf-direct@1', 'image-thumbnail@1']);
+      expect(host.process.preview.providers).toEqual([
+        'pdf-direct@1',
+        'pptx-direct@1',
+        'image-thumbnail@1',
+      ]);
     } finally {
       await disposeTestHost(host, home);
     }
