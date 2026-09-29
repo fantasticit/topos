@@ -257,12 +257,32 @@ export const DEFAULT_MAX_RUN_FIXED_FAILURES = 3;
  *
  * ## 判据
  *
+ * - **只数截断**：端点报了 `max_output_tokens` 且调用残缺才算。写完了但语法错的调用
+ *   不是这一类——模型读了解析器的原话就改得对（`pipeline.ts` 的 `syntaxErrorMessage`）；
+ * - **先放大、后刹车**：每一步截断都已由 `escalateTruncation` 放大上限重来过一次，
+ *   这里数到的是"放大之后仍然装不下"的步数，不是第一次截断；
  * - **"全都"残缺才计一步**：同一步里有一个调用解析成功，说明模型已经在拆分，是进展；
  * - **连续**才算：中间任何一步没有残缺调用就清零——隔很久撞一次是正常的学习轨迹；
  * - 取 3，与死路刹车同一个理由：前两次是"被告知、改小"的正常轨迹，第三次还一模一样
  *   就不是在改了。
  */
 export const DEFAULT_MAX_TRUNCATED_TOOL_STEPS = 3;
+
+/**
+ * 工具调用被输出上限截断时，放大重来的上限区间（`loop/step.ts` 的 `escalateTruncation`）。
+ *
+ * 下限：截断时实测输出量很小（端点缺省值只有几千）也至少给到这么多——翻倍到八千
+ * 往往仍然不够写一个中等文件，而每多截断一次就多烧一整次请求。
+ * 上限：再大的值多数端点直接拒绝（超过模型本身的最大输出），拒绝之后也只是退回原结果，
+ * 给一个注定被拒的数只是白发一次请求。
+ */
+export const ESCALATED_OUTPUT_FLOOR = 16_384;
+export const ESCALATED_OUTPUT_CEILING = 65_536;
+
+/** 放大重来时发给宿主的通知码。 */
+export const OUTPUT_BUDGET_RAISED_CODE = 'MODEL_OUTPUT_BUDGET_RAISED';
+/** 端点拒绝了放大后的上限、退回原结果时的通知码。 */
+export const OUTPUT_BUDGET_REJECTED_CODE = 'MODEL_OUTPUT_BUDGET_REJECTED';
 
 /** 这个失败码是不是「同一次运行里答案恒定」的那一类。没带码的一律不是。 */
 export function isRunFixedFailure(code: ToolErrorCode | undefined): boolean {

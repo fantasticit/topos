@@ -66,6 +66,7 @@ export type { RedactOptions, RedactionRule } from './redact.js';
 export { REDACTION_PLACEHOLDER, REDACTION_RULES, redactSecrets } from './redact.js';
 
 export type { ResultDraft, RunStop, RunStopInput, RunStopReason } from './result.js';
+export { argumentsText, parseToolInput, type ToolInputParse } from './tool-input.js';
 export {
   RUN_STOP_REASONS,
   accumulateUsage,

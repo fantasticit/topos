@@ -25,6 +25,7 @@ import {
   type OnceNoticeGate,
   type UsageField,
 } from '../usage.js';
+import { argumentsText } from '../tool-input.js';
 
 import { createUsageMerger, type UsageMergerOptions, type UsageObservation } from './usage.js';
 
@@ -165,7 +166,7 @@ function onToolCall(calls: Map<number, PendingCall>, raw: unknown): readonly Mod
   if (!pending.started && pending.name !== '') {
     chunks.push(...beginCall(pending, index));
   }
-  const args = textOf(fn, 'arguments');
+  const args = argumentsText(fn.arguments);
   if (args === '') {
     return chunks;
   }
