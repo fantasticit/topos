@@ -196,11 +196,11 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
       (paneBox?.y ?? 0) + ((paneBox?.height ?? 0) + 48) / 2,
     );
     expect(trackBackground).toBe('rgba(0, 0, 0, 0)');
-    expect(visibleCount).toBeGreaterThanOrEqual(18);
-    expect(visibleCount).toBeLessThanOrEqual(20);
+    expect(visibleCount).toBeGreaterThanOrEqual(15);
+    expect(visibleCount).toBeLessThanOrEqual(17);
 
     const firstTwo = await Promise.all([0, 1].map((index) => anchors.nth(index).boundingBox()));
-    expect((firstTwo[1]?.y ?? 0) - (firstTwo[0]?.y ?? 0)).toBe(10);
+    expect((firstTwo[1]?.y ?? 0) - (firstTwo[0]?.y ?? 0)).toBe(12);
 
     const hovered = anchors.nth(235);
     const hoveredBoxBefore = await hovered.boundingBox();
@@ -237,6 +237,28 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
         ),
       )
       .toEqual([12, 18, 28, 18, 12]);
+  } finally {
+    await page.close();
+  }
+});
+
+it('短目录锚点组在轨道内垂直居中', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/transcript-virtualization.html?rounds=6`, { timeout: 15_000 });
+    const outline = page.locator('[data-conversation-outline]');
+    const anchors = page.locator('[data-outline-anchor]');
+    await outline.waitFor();
+    await expect.poll(() => anchors.count()).toBe(12);
+
+    const [trackBox, firstBox, lastBox] = await Promise.all([
+      outline.locator(':scope > div').boundingBox(),
+      anchors.first().boundingBox(),
+      anchors.last().boundingBox(),
+    ]);
+    const trackCenter = (trackBox?.y ?? 0) + (trackBox?.height ?? 0) / 2;
+    const groupCenter = ((firstBox?.y ?? 0) + (lastBox?.y ?? 0) + (lastBox?.height ?? 0)) / 2;
+    expect(Math.abs(groupCenter - trackCenter)).toBeLessThanOrEqual(1);
   } finally {
     await page.close();
   }
