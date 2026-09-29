@@ -25,12 +25,13 @@ export function ConversationOutline(props: {
   onNavigate?: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [tooltip, setTooltip] = useState<{ text: string; left: number; top: number } | null>(null);
+  const [tooltip, setTooltip] = useState({ text: '', left: 0, top: 0 });
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const activeId = props.activeId ?? selected;
   const interactionIndex = hoveredIndex ?? focusedIndex;
+  const tooltipVisible = interactionIndex !== null;
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (track === null || activeId === null) {
@@ -94,7 +95,6 @@ export function ConversationOutline(props: {
               }}
               onMouseLeave={() => {
                 setHoveredIndex(null);
-                setTooltip(null);
               }}
               onFocus={(event) => {
                 setFocusedIndex(index);
@@ -107,7 +107,6 @@ export function ConversationOutline(props: {
               }}
               onBlur={() => {
                 setFocusedIndex(null);
-                setTooltip(null);
               }}
               onClick={() => {
                 if (props.onNavigate !== undefined) {
@@ -130,18 +129,19 @@ export function ConversationOutline(props: {
           );
         })}
       </div>
-      {tooltip === null
-        ? null
-        : createPortal(
-            <span
-              className={styles.tooltip}
-              role="tooltip"
-              style={{ left: tooltip.left, top: tooltip.top }}
-            >
-              {tooltip.text}
-            </span>,
-            document.body,
-          )}
+      {createPortal(
+        <span
+          className={styles.tooltip}
+          role="tooltip"
+          aria-hidden={!tooltipVisible}
+          data-conversation-outline-tooltip="true"
+          data-visible={tooltipVisible ? 'true' : undefined}
+          style={{ left: tooltip.left, top: tooltip.top }}
+        >
+          {tooltip.text}
+        </span>,
+        document.body,
+      )}
     </nav>
   );
 }

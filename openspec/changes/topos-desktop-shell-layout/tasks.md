@@ -5,9 +5,11 @@
 - [x] 根因调查：锚点 `16px` 高并带 `4px` 间隔，中心距为 `20px`；自定义 Tooltip 以
       `tooltip === null` 条件挂载，离开锚点即卸载 Portal 子树。
 - [x] 归档 S16 初稿，明确中心距减半且 Tooltip DOM 常驻。
-- [ ] Red：增加锚点中心距与 Tooltip 节点身份回归，证明旧实现间距过大且反复卸载。
-- [ ] Green：收紧锚点节奏，并把 Tooltip 改为常驻显隐。
-- [ ] 完成组件截图、变异检验和定向回归。
+- [x] Red：旧实现 200px 轨道只显示 10 个锚点，常驻 Tooltip 选择器始终不存在，两条用例均红。
+- [x] Green：锚点中心距收为 `10px`，Tooltip Portal 改为常驻并只切换可见状态。
+- [x] 完成组件截图；手工恢复旧间距后密度用例红 1 条，改回条件挂载后常驻节点用例红 1 条。
+- [x] 完成 Prettier、ESLint、Impeccable、5 条浏览器回归与 1 条组件用例；应用级 TypeScript
+      检查仍被既有缺失依赖 `@nslide/sdk-react` 阻断，本次改动没有新增类型错误。
 
 ## v13 macOS 收起态独立页面单列
 

@@ -196,8 +196,11 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
       (paneBox?.y ?? 0) + ((paneBox?.height ?? 0) + 48) / 2,
     );
     expect(trackBackground).toBe('rgba(0, 0, 0, 0)');
-    expect(visibleCount).toBeGreaterThanOrEqual(8);
-    expect(visibleCount).toBeLessThanOrEqual(10);
+    expect(visibleCount).toBeGreaterThanOrEqual(18);
+    expect(visibleCount).toBeLessThanOrEqual(20);
+
+    const firstTwo = await Promise.all([0, 1].map((index) => anchors.nth(index).boundingBox()));
+    expect((firstTwo[1]?.y ?? 0) - (firstTwo[0]?.y ?? 0)).toBe(10);
 
     const hovered = anchors.nth(235);
     const hoveredBoxBefore = await hovered.boundingBox();
@@ -234,6 +237,33 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
         ),
       )
       .toEqual([12, 18, 28, 18, 12]);
+  } finally {
+    await page.close();
+  }
+});
+
+it('目录提示在相邻锚点之间保持同一个 DOM 节点', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/transcript-virtualization.html`, { timeout: 15_000 });
+    const anchors = page.locator('[data-outline-anchor]');
+    await expect.poll(() => anchors.count()).toBe(240);
+
+    await anchors.nth(235).hover();
+    const tooltip = page.locator('[data-conversation-outline-tooltip]');
+    await tooltip.waitFor({ state: 'visible' });
+    await tooltip.evaluate((node) => {
+      node.dataset['retainedProbe'] = 'same-node';
+    });
+
+    await page.mouse.move(400, 40);
+    expect(await tooltip.count()).toBe(1);
+    expect(await tooltip.getAttribute('aria-hidden')).toBe('true');
+
+    await anchors.nth(236).hover();
+    await tooltip.waitFor({ state: 'visible' });
+    expect(await tooltip.getAttribute('data-retained-probe')).toBe('same-node');
+    expect(await tooltip.getAttribute('aria-hidden')).toBe('false');
   } finally {
     await page.close();
   }
