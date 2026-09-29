@@ -41,6 +41,15 @@
 }
 
 /*
+ * Windows 关闭了系统装饰，标题栏空白区本身必须留在命中链里，Tauri 才能把
+ * `data-tauri-drag-region` 转成窗口拖动。macOS 仍保持穿透：它的单层标题栏覆盖在任务
+ * 工作栏之上，空白处需要把点击交给下方任务标题与预览入口。
+ */
+:global(html[data-platform='windows'][data-titlebar='overlay']) .shellTitlebar {
+  pointer-events: auto;
+}
+
+/*
  * macOS 的 Overlay 标题栏是窗口内容的一部分，不是 Windows 那种独立窗控行。
  * 因此让工作区从窗口顶沿开始：AppWorkbar 与预览标题栏自然占据同一个 48px 水平带，
  * 第一层只负责在其上叠放交通灯后的应用按钮与整窗拖拽区域。Windows 不吃这组三条，

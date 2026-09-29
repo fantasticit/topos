@@ -114,6 +114,9 @@ function Preview() {
                     <h2>统一窗口框架</h2>
                     <p>折叠与搜索固定在顶部，任务内容保持宽阔、安静的阅读区域。</p>
                     <p style={{ marginTop: 32 }}>生成的文件会在最右侧独立预览，不覆盖对话内容。</p>
+                    <Button type="primary" data-primary-focus-sample="true">
+                      主要操作
+                    </Button>
                   </div>
                 </>
               )}

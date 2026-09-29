@@ -222,6 +222,38 @@ describe('跨平台桌面框架', () => {
     await page.close();
   });
 
+  it('Windows 标题栏空白区域保持可拖拽命中', async () => {
+    const page = await open('windows');
+    const hit = await page.evaluate(() => {
+      const titlebar = document.querySelector<HTMLElement>('[data-shell-titlebar]');
+      const bounds = titlebar?.getBoundingClientRect();
+      if (titlebar === null || titlebar === undefined || bounds === undefined) {
+        return false;
+      }
+      const target = document.elementFromPoint(
+        bounds.x + bounds.width / 2,
+        bounds.y + bounds.height / 2,
+      );
+      return target === titlebar || titlebar.contains(target);
+    });
+
+    expect(hit).toBe(true);
+    await page.close();
+  });
+
+  it.each(['macos', 'windows'] as const)('%s 主按钮以内部反馈标明键盘焦点', async (platform) => {
+    const page = await open(platform);
+    const button = page.locator('[data-primary-focus-sample]');
+    const restingShadow = await button.evaluate((control) => getComputedStyle(control).boxShadow);
+
+    await button.focus();
+
+    const focusedShadow = await button.evaluate((control) => getComputedStyle(control).boxShadow);
+    expect(focusedShadow).not.toBe(restingShadow);
+    expect(focusedShadow).not.toBe('none');
+    await page.close();
+  });
+
   it('侧栏关闭后不保留窄轨，任务标题随主内容移到窗口左侧', async () => {
     const page = await open('windows', { sidebar: 'collapsed' });
     const sider = await page.locator('.ant-layout-sider').boundingBox();
