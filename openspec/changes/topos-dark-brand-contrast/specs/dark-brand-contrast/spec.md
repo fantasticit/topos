@@ -16,4 +16,4 @@
 
 ## 设计证据
 
-- S1 暗色对比：[暗色品牌标志对比度初稿](../../assets/ux-01-dark-brand-contrast-v1.png)
+- S1 暗色对比：[暗色品牌标志对比度初稿](../../assets/ux-01-dark-brand-contrast-v2.png)
