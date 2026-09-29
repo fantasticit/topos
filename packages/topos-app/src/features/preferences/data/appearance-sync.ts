@@ -175,27 +175,20 @@ function asSettings(value: unknown): StoredAppearance {
   };
 }
 
-function hasPetVersionField(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null) {
+function hasPetVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
     return false;
   }
-  const row = value as Record<string, unknown>;
-  return (
-    Object.hasOwn(row, 'version') ||
-    Object.hasOwn(row, 'schemaVersion') ||
-    Object.hasOwn(row, 'spriteVersionNumber')
-  );
-}
-
-function hasVersionedMotion(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null) {
-    return false;
+  seen.add(value);
+  if (
+    !Array.isArray(value) &&
+    (Object.hasOwn(value, 'version') ||
+      Object.hasOwn(value, 'schemaVersion') ||
+      Object.hasOwn(value, 'spriteVersionNumber'))
+  ) {
+    return true;
   }
-  const motion = value as Record<string, unknown>;
-  return (
-    hasPetVersionField(motion) ||
-    (Array.isArray(motion.actions) && motion.actions.some((action) => hasPetVersionField(action)))
-  );
+  return Object.values(value).some((one) => hasPetVersionField(one, seen));
 }
 
 function asPets(value: unknown): InstalledDesktopPet[] {
@@ -206,7 +199,6 @@ function asPets(value: unknown): InstalledDesktopPet[] {
     const row = entry as Record<string, unknown>;
     if (
       hasPetVersionField(row) ||
-      hasVersionedMotion(row.motion) ||
       typeof row.id !== 'string' ||
       typeof row.name !== 'string' ||
       typeof row.description !== 'string' ||

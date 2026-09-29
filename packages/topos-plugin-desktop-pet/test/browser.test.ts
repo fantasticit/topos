@@ -38,6 +38,7 @@ describe('桌面宠物插件内置目录', () => {
     (field) => {
       const motion = BUILT_IN_ANIMATED_PETS[0]?.motion;
       expect(desktopPetMotionProfileOf({ ...motion, [field]: 2 })).toBeUndefined();
+      expect(desktopPetMotionProfileOf({ ...motion, metadata: { [field]: 2 } })).toBeUndefined();
     },
   );
 
@@ -50,6 +51,14 @@ describe('桌面宠物插件内置目录', () => {
           ...motion,
           actions: motion?.actions.map((action, index) =>
             index === 0 ? { ...action, [field]: 2 } : action,
+          ),
+        }),
+      ).toBeUndefined();
+      expect(
+        desktopPetMotionProfileOf({
+          ...motion,
+          actions: motion?.actions.map((action, index) =>
+            index === 0 ? { ...action, metadata: { [field]: 2 } } : action,
           ),
         }),
       ).toBeUndefined();

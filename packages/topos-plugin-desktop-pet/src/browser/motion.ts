@@ -81,12 +81,20 @@ function blockedFramesValid(value: unknown, textureFrameCount: number): value is
   );
 }
 
-function hasVersionField(value: Record<string, unknown>): boolean {
-  return (
-    Object.hasOwn(value, 'version') ||
-    Object.hasOwn(value, 'schemaVersion') ||
-    Object.hasOwn(value, 'spriteVersionNumber')
-  );
+function hasVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return false;
+  }
+  seen.add(value);
+  if (
+    !Array.isArray(value) &&
+    (Object.hasOwn(value, 'version') ||
+      Object.hasOwn(value, 'schemaVersion') ||
+      Object.hasOwn(value, 'spriteVersionNumber'))
+  ) {
+    return true;
+  }
+  return Object.values(value).some((one) => hasVersionField(one, seen));
 }
 
 function actionOf(value: unknown, row: number): DesktopPetMotionAction | undefined {

@@ -107,6 +107,38 @@ describe('从宿主灌回外观', () => {
     expect(state.pets).toEqual([]);
   });
 
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝宿主把版本字段 %s 藏进宠物、动作清单或动作项元数据',
+    async (field) => {
+      const host = createFakeHost();
+      const original = host.call.bind(host);
+      const pet = { ...DEFAULT_DESKTOP_PET, origin: 'user' as const };
+      host.call = async (method, params) =>
+        method === 'desktop.pet.list'
+          ? [
+              { ...pet, metadata: { [field]: 2 } },
+              { ...pet, motion: { ...pet.motion, metadata: { [field]: 2 } } },
+              {
+                ...pet,
+                motion: {
+                  ...pet.motion,
+                  actions: pet.motion.actions.map((action, index) =>
+                    index === 0 ? { ...action, metadata: { [field]: 2 } } : action,
+                  ),
+                },
+              },
+            ]
+          : original(method, params);
+      let state = initialState();
+
+      await pullAppearance(host, (action) => {
+        state = reduceApp(state, action);
+      });
+
+      expect(state.pets).toEqual([]);
+    },
+  );
+
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
