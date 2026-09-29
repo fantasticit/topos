@@ -389,7 +389,14 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *   持久到工作区要先开高风险长期授权。
  *   旧端不认识这个 kind：它只会少一个候选，既有候选一字未动。
  */
-export const PROTOCOL_MINOR_VERSION = 32;
+/**
+ * - **33**：`run.settled` 与 `run.finished` 可选携带 `peakInputTokens`——本次运行里单次
+ *   请求的最大输入量。
+ *   `usage.inputTokens` 是全部步数的总和，此前被上下文插件当成"一次请求吃下了多少"去
+ *   证伪配置的窗口，一次二十步的工具循环就能把一个正确的窗口判成"填小了"，并顺手关掉
+ *   提醒与自动压缩。老端忽略这个字段；新端读老日志时**不拿总和补它**。
+ */
+export const PROTOCOL_MINOR_VERSION = 33;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

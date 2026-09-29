@@ -72,6 +72,11 @@ export function ExternalTurnInfo(props: {
     <section className={styles.center}>
       <h3>本轮 Token 用量</h3>
       {usage ? (
+        <p className={styles.usagePending}>
+          本轮全部模型请求的累计值，每次请求重新读取的缓存都计入在内，不代表单次请求大小或当前上下文占用。
+        </p>
+      ) : null}
+      {usage ? (
         <dl className={styles.details}>
           <dt>输入</dt>
           <dd>{usage.inputTokens.toLocaleString()}</dd>

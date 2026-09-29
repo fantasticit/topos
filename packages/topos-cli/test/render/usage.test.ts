@@ -18,6 +18,7 @@ const USAGE: RunSummary = {
   cacheWriteTokens: 500,
   turns: 3,
   wallMs: 1_000,
+  peakInputTokens: 40_000,
 };
 
 describe('口径按配置声明去算（tasks 3.6）', () => {
@@ -56,20 +57,54 @@ describe('窗口未配置就不显示百分比（tasks 3.5）', () => {
     expect(text).not.toContain('%');
   });
 
-  it('两者都有才给比例，且比例真的是"用了多少除以窗口"', () => {
+  it('两者都有才给比例，且比例是"最近一次请求装了多少除以窗口"', () => {
     const usage = contextUsage(USAGE, { scope: 'cache-excluded', window: 200_000 });
 
-    expect(usage.percent).toBeCloseTo(49.6, 5);
-    expect(formatContextUsage(usage)).toContain('49.6%');
+    expect(usage.percent).toBeCloseTo(20, 5);
+    expect(formatContextUsage(usage)).toContain('20.0%');
   });
 
   it('分母也写在界面上：只有分子的比例没法被人核对', () => {
     const text = formatContextUsage(
-      contextUsage(USAGE, { scope: 'cache-included', window: 8_000 }),
+      contextUsage(USAGE, { scope: 'cache-included', window: 80_000 }),
     );
 
-    expect(text).toContain(groupDigits(8_000));
-    expect(text).toContain('15.0%');
+    expect(text).toContain(groupDigits(80_000));
+    expect(text).toContain('50.0%');
+  });
+});
+
+/**
+ * **累计不是占用**：工具循环每一步重发整段历史，一场对话的累计输入量是"步数 × 历史
+ * 长度"。第一版拿它去除窗口，十几步之后比例就过百，而窗口其实还空着一大半。
+ */
+describe('比例的分子是单次请求，不是累计', () => {
+  /** 一次二十步的工具循环：累计两百万，还没带上单次最大值。 */
+  const NO_PEAK: RunSummary = {
+    inputTokens: 2_000_000,
+    outputTokens: 5_000,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    turns: 20,
+    wallMs: 1_000,
+  };
+  const LONG_LOOP: RunSummary = { ...NO_PEAK, peakInputTokens: 120_000 };
+
+  it('累计两百万、单次十二万、窗口一百万：报 12%，不报 200%', () => {
+    const usage = contextUsage(LONG_LOOP, { scope: 'cache-excluded', window: 1_000_000 });
+
+    expect(usage.percent).toBeCloseTo(12, 5);
+    const text = formatContextUsage(usage);
+    expect(text).toContain('12.0%');
+    // 累计照旧报，但标明是累计。
+    expect(text).toContain(`累计 ${groupDigits(2_000_000)}`);
+  });
+
+  it('还不知道单次多大（一次都没跑过）：不给比例，也不拿累计顶上', () => {
+    const usage = contextUsage(NO_PEAK, { scope: 'cache-excluded', window: 1_000_000 });
+
+    expect(usage.percent).toBeUndefined();
+    expect(formatContextUsage(usage)).not.toContain('%');
   });
 });
 

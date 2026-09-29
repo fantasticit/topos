@@ -203,7 +203,9 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 「外部输入持久回执」——`UserMessageEvent.inputId`，推到 25。
     // 「成员进度」——`member.progress`，推到 31。
     // 「按工具授权」——`ApprovalMatcher` 的 `tool`，推到 32。
-    expect(PROTOCOL_MINOR_VERSION).toBe(32);
+    // 「单次请求有多大」——`run.settled.peakInputTokens`，推到 33
+    // （真跑一次多步运行看它是不是单次最大而不是总和在 test/loop/run-settled.test.ts）。
+    expect(PROTOCOL_MINOR_VERSION).toBe(33);
     // v1.26：输入请求携带外部服务配置入口。
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);

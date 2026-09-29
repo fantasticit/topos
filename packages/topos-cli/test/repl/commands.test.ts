@@ -366,6 +366,7 @@ describe('`/context`（tasks 2.6）', () => {
       cacheWriteTokens: 0,
       turns: 1,
       wallMs: 5,
+      peakInputTokens: 1_000,
     });
 
     await commandNamed('context').run('', {
@@ -374,12 +375,30 @@ describe('`/context`（tasks 2.6）', () => {
     });
     const printed = rig.out.join('\n');
 
-    // 口径是"已扣除缓存命中"，因此合计是 100 + 900 = 1,000，占一万的 10%。
+    // 只跑了一步，单次请求就是 100 + 900 = 1,000，占一万的 10%。
     expect(printed).toContain('1,000/10,000');
     expect(printed).toContain('10.0%');
     // 两处提示都不该再出现：它们说的是"没配"。
     expect(printed).not.toContain('未配置');
     expect(printed).not.toContain('未声明');
+  });
+
+  /** 累计量逐轮相加，单次请求的量取最近一轮——它说的是"现在装了多少"。 */
+  it('跨轮次：累计照加，比例只看最近一轮的单次请求', async () => {
+    const rig = harness();
+    const run = { outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, turns: 5, wallMs: 5 };
+    rig.context.state.record({ ...run, inputTokens: 30_000, peakInputTokens: 8_000 });
+    rig.context.state.record({ ...run, inputTokens: 50_000, peakInputTokens: 4_000 });
+
+    await commandNamed('context').run('', {
+      ...rig.context,
+      settings: { scope: 'cache-excluded', window: 10_000 },
+    });
+    const printed = rig.out.join('\n');
+
+    expect(printed).toContain('4,000/10,000');
+    expect(printed).toContain('40.0%');
+    expect(printed).toContain('累计 80,000');
   });
 
   it('只配了窗口没声明口径时仍然不给比例——分子都算不出来', async () => {

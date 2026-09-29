@@ -182,6 +182,7 @@ async function recordSettled(
     readonly status: RunStatus;
     readonly usage: Usage;
     readonly steps: number;
+    readonly peakInputTokens: number;
     readonly error: ToposError | undefined;
     readonly interruptedBy: { interruptedBy?: string };
   },
@@ -193,6 +194,8 @@ async function recordSettled(
     status: settled.status,
     usage: settled.usage,
     steps: settled.steps,
+    // 一次请求都没成功发出去时没有"最大的那一次"，**不写这个键**而不是写 0。
+    ...(settled.steps === 0 ? {} : { peakInputTokens: settled.peakInputTokens }),
     // 码，不是文案：归因据它分流。没有失败就**不写这个键**。
     ...(settled.error === undefined ? {} : { errorCode: settled.error.code }),
     ...settled.interruptedBy,
@@ -262,6 +265,7 @@ export async function runAgentLoop(options: LoopRunOptions): Promise<LoopRunResu
     status,
     usage: state.usage,
     steps: state.steps,
+    peakInputTokens: state.peakInputTokens,
     error,
     interruptedBy,
   });
@@ -269,6 +273,7 @@ export async function runAgentLoop(options: LoopRunOptions): Promise<LoopRunResu
     type: 'run.finished',
     status,
     usage: state.usage,
+    ...(state.steps === 0 ? {} : { peakInputTokens: state.peakInputTokens }),
     ...(error === undefined ? {} : { error }),
     ...interruptedBy,
   });

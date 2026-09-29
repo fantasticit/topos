@@ -33,7 +33,9 @@ export function RunDetailCard(props: { view: RunInspectView }) {
         <Metric name="tool-calls" label="工具调用" value={view.toolCalls.length} />
         <Metric name="children" label="派生会话" value={view.childCount} />
         {view.ownTotal === undefined ? null : (
-          <Metric name="own-tokens" label="本次消耗 token" value={view.ownTotal} />
+          // 「累计」写在标签里：它是全部模型请求之和，每次请求都重发整段历史，
+          // 读成"一次请求有多大"会比真实的上下文占用大出一个步数的量级。
+          <Metric name="own-tokens" label="本次运行累计 token" value={view.ownTotal} />
         )}
         {view.grandTotal === undefined ? null : (
           <Metric name="total-tokens" label="含派生会话的 token" value={view.grandTotal} />

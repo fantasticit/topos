@@ -221,7 +221,10 @@ function runFinishedView(event: Extract<AgentEvent, { type: 'run.finished' }>): 
   return {
     kind: 'run-finished',
     outcome: runOutcomeOf(event.status),
-    summary: summaryOf(event.usage),
+    summary: {
+      ...summaryOf(event.usage),
+      ...(event.peakInputTokens === undefined ? {} : { peakInputTokens: event.peakInputTokens }),
+    },
     detail: event.error === undefined ? undefined : event.error.message,
     code: event.error === undefined ? undefined : event.error.code,
   };

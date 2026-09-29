@@ -133,6 +133,7 @@ describe('按根因分类', () => {
      * 由人把这次运行的配置改掉。合成一档，用户读到的建议对其中一半的情形是错的。
      */
     ['TOOL_FAILURE_DEAD_END', 'tool-dead-end'],
+    ['TOOL_INPUT_TRUNCATED', 'tool-input-truncated'],
     ['RUN_ABORTED', 'interrupted'],
   ])('运行错误码 %s 归到根因 %s', (errorCode, cause) => {
     expect(attributeRunFailure({ runId: 'run-1', status: 'error', errorCode })?.cause).toBe(cause);

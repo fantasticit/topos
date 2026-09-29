@@ -214,7 +214,7 @@ export function attachContextPressure(options: ContextPressureOptions): Disposer
           type: 'notice',
           level: 'warn',
           code: LIMIT_CONTRADICTED_CODE,
-          message: limitContradictionMessage(contradiction),
+          message: limitContradictionMessage(contradiction, options.limitSource === 'assumed'),
         });
       }
       return;

@@ -23,6 +23,7 @@ import {
 
 import {
   DEFAULT_MAX_RUN_FIXED_FAILURES,
+  DEFAULT_MAX_TRUNCATED_TOOL_STEPS,
   countsAgainstBudget,
   countsAgainstRetryBudget,
   isFatalFailure,
@@ -103,6 +104,30 @@ function deadEnd(state: RunState, outcomes: readonly ToolCallOutcome[]): string 
     }
   }
   return undefined;
+}
+
+/**
+ * 截断刹车（`failure.ts` 的 `DEFAULT_MAX_TRUNCATED_TOOL_STEPS` 写着判据为什么这么定）。
+ *
+ * **排在分流之后**：残缺的那几次调用照常以 `invalid-input` 结果落进日志，撞满时
+ * 最后那一步也在历史里——排障时要看的正是它被截在哪。
+ */
+function truncatedTooOften(state: RunState, toolCalls: readonly ToolCallRecord[]): boolean {
+  const allTruncated = toolCalls.every((call) => call.malformedInput !== undefined);
+  state.truncatedToolSteps = allTruncated ? state.truncatedToolSteps + 1 : 0;
+  if (state.truncatedToolSteps < DEFAULT_MAX_TRUNCATED_TOOL_STEPS) {
+    return false;
+  }
+  state.failure = {
+    code: 'TOOL_INPUT_TRUNCATED',
+    message:
+      `本次运行已中断：模型连续 ${state.truncatedToolSteps} 次发出的工具调用都没写完就被截断了，` +
+      '每次都在同一个位置断开，继续重试只会重复同样的内容。' +
+      '通常是单次输出上限太小，装不下它要写的那段内容。' +
+      '请在「设置 → 模型」里调大这个模型档案的「最大输出长度」，或者让它分几次、每次写一部分，然后重新发起。',
+    retryable: false,
+  };
+  return true;
 }
 
 /**
@@ -439,6 +464,16 @@ async function announceRequest(state: RunState, request: ModelRequest): Promise<
   }
 }
 
+/**
+ * 这一次请求端点实际吃下的输入量。**缓存命中与写入都算**：它们是同一份提示词里被
+ * 另行计价的那几段，不是提示词之外的东西——只数 `inputTokens` 会把一个缓存命中率
+ * 九成的百万级请求报成十万。
+ */
+function requestInputTokens(result: ModelCallResult): number {
+  const { usage } = result;
+  return usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
+}
+
 export async function runStep(state: RunState): Promise<StepResult> {
   const request = await state.assembler.assemble();
   await announceRequest(state, request);
@@ -477,6 +512,7 @@ export async function runStep(state: RunState): Promise<StepResult> {
   }
 
   state.steps += 1;
+  state.peakInputTokens = Math.max(state.peakInputTokens, requestInputTokens(outcome.result));
   state.stopReason = outcome.result.stopReason;
   state.rawStopReason = outcome.result.rawStopReason;
   // 紧挨着请求返回发：中间插任何 await，界面就会多等一个事件循环才敢冻结。
@@ -510,6 +546,6 @@ export async function runStep(state: RunState): Promise<StepResult> {
     now: state.options.now,
   });
 
-  const halted = await triage(state, executed);
+  const halted = (await triage(state, executed)) || truncatedTooOften(state, toolCalls);
   return { owesTools: !halted, halted };
 }

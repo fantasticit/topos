@@ -188,6 +188,14 @@ export interface RunSummary {
   readonly cacheWriteTokens: number;
   readonly turns: number;
   readonly wallMs: number;
+  /**
+   * **最近一次**运行里单次请求的最大输入量（`run.finished.peakInputTokens`）。
+   *
+   * 其余各项是累加的账，这一项不是：跨轮次合并时取新的那个，不求和。上下文占了窗口
+   * 多少，问的是"最近一次请求装了多少"，而不是"这场对话一共烧了多少"——拿后者去除
+   * 窗口，工具循环跑几步比例就过百。
+   */
+  readonly peakInputTokens?: number;
 }
 
 // ── 视图事件：渲染层唯一的输入 ────────────────────────────────────────────

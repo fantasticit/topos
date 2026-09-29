@@ -206,6 +206,24 @@ describe('差异二：推理内容是独立字段，必须归入推理频道', (
     ]);
   });
 
+  /**
+   * 有的网关把同一段推理**同时**填进两个字段。逐个追加会让推理翻倍，而翻倍的推理
+   * 会被回放给模型——长任务里模型开始复读，根子在这里。非流式那一路一直只取一个。
+   */
+  it('两个字段同时出现时只取一个，推理不翻倍', () => {
+    const chunks = collect([
+      chunkOf({ reasoning_content: '先看看', reasoning: '先看看' }),
+      chunkOf({ reasoning_content: '文件', reasoning: '文件' }),
+      chunkOf({}, { finishReason: 'stop' }),
+      usageChunkOf(wireUsage({ cached: 0, cacheWrite: 0 })),
+    ]);
+
+    expect(chunks.filter((chunk) => chunk.type === 'reasoning_delta')).toEqual([
+      { type: 'reasoning_delta', text: '先看看' },
+      { type: 'reasoning_delta', text: '文件' },
+    ]);
+  });
+
   it('另一种字段名 reasoning 同样归入推理频道——各网关叫法不一致', () => {
     const chunks = collect([
       chunkOf({ reasoning: '想一下' }),

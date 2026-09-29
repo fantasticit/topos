@@ -44,7 +44,14 @@ function plus(left: RunSummary, right: RunSummary): RunSummary {
     // 前者是账单的分母，后者是人对这场对话长度的感觉。
     turns: left.turns + right.turns,
     wallMs: left.wallMs + right.wallMs,
+    // 不求和：它说的是"最近一次请求有多大"，取新的那个（`RunSummary` 上写着为什么）。
+    ...latestPeakOf(left, right),
   };
+}
+
+function latestPeakOf(left: RunSummary, right: RunSummary): { peakInputTokens?: number } {
+  const peak = right.peakInputTokens ?? left.peakInputTokens;
+  return peak === undefined ? {} : { peakInputTokens: peak };
 }
 
 export function createReplState(): ReplStateStore {

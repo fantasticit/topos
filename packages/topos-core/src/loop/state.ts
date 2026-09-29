@@ -39,6 +39,13 @@ export interface RunState {
   readonly toolOutcomes: ToolCallOutcome[];
   /** 已发起的模型请求次数。它就是 `resolveRunStop` 的 `turnsUsed`。 */
   steps: number;
+  /**
+   * 单次模型请求的最大输入量（含缓存命中与写入），落进 `run.settled.peakInputTokens`。
+   * `usage` 是逐次累加的总和，说不出任何一次请求有多大。
+   */
+  peakInputTokens: number;
+  /** 连续几步模型发出的工具调用全都入参残缺（`DEFAULT_MAX_TRUNCATED_TOOL_STEPS`）。 */
+  truncatedToolSteps: number;
   /** 已累计的 `ran-and-failed` 次数。另外三类**不进这个数**。 */
   toolFailures: number;
   /** 已累计的 `ran-but-retryable` 次数（超时）。它有自己更宽的一份预算。 */
@@ -111,6 +118,8 @@ export function createRunState(options: LoopRunOptions): RunState {
     turns: [],
     toolOutcomes: [],
     steps: 0,
+    peakInputTokens: 0,
+    truncatedToolSteps: 0,
     toolFailures: 0,
     retryableFailures: 0,
     guidanceLevels: { tool: 0, retryable: 0 },
