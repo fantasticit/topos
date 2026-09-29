@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480">
+  <rect width="720" height="480" rx="28" fill="#f7f7f8"/>
+  <rect x="54" y="40" width="612" height="400" rx="22" fill="#fff" stroke="#dedee2"/>
+  <rect x="54" y="40" width="612" height="48" rx="22" fill="#f1f1f3"/>
+  <path d="M54 88h612" stroke="#dedee2"/>
+  <text x="82" y="70" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#68686f">48px macOS 标题栏</text>
+  <path d="M62 88v352" stroke="#d8d8dc"/>
+  <g transform="translate(70 206)" fill="#9b9ba2">
+    <rect y="0" width="8" height="3" rx="1.5"/><rect y="20" width="8" height="3" rx="1.5"/>
+    <rect y="40" width="12" height="3" rx="1.5"/><rect y="60" width="18" height="3" rx="1.5"/>
+    <rect y="80" width="28" height="3" rx="1.5" fill="#222227"/>
+    <rect y="100" width="18" height="3" rx="1.5"/><rect y="120" width="12" height="3" rx="1.5"/>
+    <rect y="140" width="8" height="3" rx="1.5"/><rect y="160" width="8" height="3" rx="1.5"/>
+  </g>
+  <path d="M112 264h182" stroke="#b6b6bd" stroke-dasharray="5 5"/>
+  <text x="306" y="269" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#68686f">标题栏下方可见正文区的垂直中心</text>
+  <text x="54" y="24" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" font-weight="600" fill="#1b1b1f">8px 左侧安全间距 · 可见区垂直居中</text>
+</svg>
