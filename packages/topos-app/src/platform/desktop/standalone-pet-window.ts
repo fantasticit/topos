@@ -16,7 +16,6 @@ type Listen = (event: string, handler: (event: NativeEvent) => void) => Promise<
 export type StandalonePetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
 
 export interface StandalonePetAsset {
-  readonly schemaVersion: 2;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -27,7 +26,6 @@ export interface StandalonePetAsset {
   /** 主题光效随快照一起带过去，独立窗口与输入框旁显示同一套光效。 */
   readonly aura?: { readonly halo: string; readonly particles: string } | undefined;
   readonly motion: DesktopPetMotionProfile;
-  readonly spriteVersionNumber: 2;
   readonly columns: 8;
   readonly rows: 11;
   readonly cellWidth: 192;
@@ -78,26 +76,38 @@ function invokeOf(globals: StandalonePetGlobals): Invoke | undefined {
 export function readStandalonePetSnapshot(storage: SnapshotStorageReader): StandalonePetSnapshot {
   try {
     const parsed = JSON.parse(storage.getItem(STANDALONE_PET_STORAGE_KEY) ?? 'null') as unknown;
-    if (typeof parsed !== 'object' || parsed === null) {
-      return FALLBACK_SNAPSHOT;
-    }
-    const row = parsed as Record<string, unknown>;
-    if (typeof row.visible !== 'boolean' || typeof row.selectedPetId !== 'string') {
-      return FALLBACK_SNAPSHOT;
-    }
-    return {
-      visible: row.visible,
-      selectedPetId: row.selectedPetId,
-      petScale: isDesktopPetScale(row.petScale) ? row.petScale : 1,
-      phase:
-        typeof row.phase === 'string' && PHASES.has(row.phase)
-          ? (row.phase as StandalonePetPhase)
-          : undefined,
-      ...(isInstalledPet(row.pet) ? { pet: row.pet } : {}),
-    };
+    return standalonePetSnapshotOf(parsed) ?? FALLBACK_SNAPSHOT;
   } catch {
     return FALLBACK_SNAPSHOT;
   }
+}
+
+/** 本地恢复与 BroadcastChannel 共用的唯一输入边界。非法快照不进入独立窗口运行时。 */
+export function standalonePetSnapshotOf(value: unknown): StandalonePetSnapshot | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  if (
+    hasPetVersionField(row) ||
+    typeof row.visible !== 'boolean' ||
+    typeof row.selectedPetId !== 'string'
+  ) {
+    return undefined;
+  }
+  if (row.pet !== undefined && !isInstalledPet(row.pet)) {
+    return undefined;
+  }
+  return {
+    visible: row.visible,
+    selectedPetId: row.selectedPetId,
+    petScale: isDesktopPetScale(row.petScale) ? row.petScale : 1,
+    phase:
+      typeof row.phase === 'string' && PHASES.has(row.phase)
+        ? (row.phase as StandalonePetPhase)
+        : undefined,
+    ...(row.pet === undefined ? {} : { pet: row.pet }),
+  };
 }
 
 export function writeStandalonePetSnapshot(
@@ -282,7 +292,26 @@ function isAura(value: unknown): boolean {
   return typeof aura.halo === 'string' && typeof aura.particles === 'string';
 }
 
+function hasPetVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return false;
+  }
+  seen.add(value);
+  if (
+    !Array.isArray(value) &&
+    (Object.hasOwn(value, 'version') ||
+      Object.hasOwn(value, 'schemaVersion') ||
+      Object.hasOwn(value, 'spriteVersionNumber'))
+  ) {
+    return true;
+  }
+  return Object.values(value).some((one) => hasPetVersionField(one, seen));
+}
+
 function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
+  if (typeof row.motion !== 'object' || row.motion === null) {
+    return false;
+  }
   return desktopPetMotionProfileOf(row.motion) !== undefined;
 }
 
@@ -291,9 +320,11 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     return false;
   }
   const row = value as Record<string, unknown>;
+  if (hasPetVersionField(row)) {
+    return false;
+  }
   return (
     typeof row.id === 'string' &&
-    row.schemaVersion === 2 &&
     typeof row.name === 'string' &&
     typeof row.description === 'string' &&
     (row.origin === 'builtin' || row.origin === 'user') &&
@@ -301,7 +332,6 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     (row.hdSpritesheet === undefined || typeof row.hdSpritesheet === 'string') &&
     (row.aura === undefined || isAura(row.aura)) &&
     hasValidPetAnimationFields(row) &&
-    row.spriteVersionNumber === 2 &&
     row.columns === 8 &&
     row.rows === 11 &&
     row.cellWidth === 192 &&

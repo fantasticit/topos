@@ -35,7 +35,7 @@ const HD_PETS = BUILT_IN_ANIMATED_PETS.filter(
     'hdSpritesheet' in pet,
 );
 
-describe('内置 v2 桌宠图集', () => {
+describe('内置桌宠图集', () => {
   it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id] as const))(
     '%s 是完整的 8×11 图集，而不是 8×9 中间产物',
     (id) => {
@@ -119,7 +119,7 @@ describe('内置 v2 桌宠图集', () => {
 
   it('全部二十只登记九类独立动作，方向步态至少十二姿势', () => {
     for (const pet of BUILT_IN_ANIMATED_PETS) {
-      expect(pet.motion.renderer).toBe('topos-webgl-v2');
+      expect(pet.motion.renderer).toBe('topos-webgl');
       expect(pet.motion.actions).toHaveLength(9);
       for (const action of pet.motion.actions) {
         expect(action.strip).toMatch(
@@ -163,10 +163,8 @@ describe('内置 v2 桌宠图集', () => {
   });
 
   it.each(BUILT_IN_ANIMATED_PETS.map((pet) => [pet.id, pet] as const))(
-    '%s 仍保持 v2 图集协议，动作隔离不改变安装格式',
+    '%s 保持图集几何，动作隔离不改变安装格式',
     (_id, pet) => {
-      expect(pet.schemaVersion).toBe(2);
-      expect(pet.spriteVersionNumber).toBe(2);
       expect(pet.columns).toBe(8);
       expect(pet.rows).toBe(11);
     },

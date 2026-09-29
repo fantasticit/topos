@@ -179,7 +179,6 @@ def main() -> None:
     reports.sort(key=lambda item: (str(item['pet']), int(item['row'])))
     output.write_text(
         json.dumps({
-            'schemaVersion': 1,
             'method': 'rife-v4.6-black-premultiplied-rgb-plus-alpha',
             'multiplier': MULTIPLIER,
             'fps': 24,

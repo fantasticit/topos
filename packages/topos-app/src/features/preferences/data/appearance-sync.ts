@@ -175,6 +175,22 @@ function asSettings(value: unknown): StoredAppearance {
   };
 }
 
+function hasPetVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return false;
+  }
+  seen.add(value);
+  if (
+    !Array.isArray(value) &&
+    (Object.hasOwn(value, 'version') ||
+      Object.hasOwn(value, 'schemaVersion') ||
+      Object.hasOwn(value, 'spriteVersionNumber'))
+  ) {
+    return true;
+  }
+  return Object.values(value).some((one) => hasPetVersionField(one, seen));
+}
+
 function asPets(value: unknown): InstalledDesktopPet[] {
   return (Array.isArray(value) ? value : []).flatMap((entry) => {
     if (typeof entry !== 'object' || entry === null) {
@@ -182,12 +198,11 @@ function asPets(value: unknown): InstalledDesktopPet[] {
     }
     const row = entry as Record<string, unknown>;
     if (
+      hasPetVersionField(row) ||
       typeof row.id !== 'string' ||
       typeof row.name !== 'string' ||
       typeof row.description !== 'string' ||
-      typeof row.spritesheet !== 'string' ||
-      row.schemaVersion !== 2 ||
-      row.spriteVersionNumber !== 2
+      typeof row.spritesheet !== 'string'
     ) {
       return [];
     }
@@ -197,13 +212,11 @@ function asPets(value: unknown): InstalledDesktopPet[] {
     }
     return [
       {
-        schemaVersion: 2,
         id: row.id,
         name: row.name,
         description: row.description,
         spritesheet: row.spritesheet,
         origin: 'user' as const,
-        spriteVersionNumber: 2 as const,
         columns: 8 as const,
         rows: 11 as const,
         cellWidth: 192 as const,

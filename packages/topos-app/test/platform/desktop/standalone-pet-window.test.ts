@@ -52,7 +52,6 @@ describe('独立桌宠窗口桥', () => {
           description: '原生动作宠物',
           origin: 'user',
           spritesheet: `data:image/webp;base64,${'A'.repeat(1_000)}`,
-          spriteVersionNumber: 2,
           columns: 8,
           rows: 11,
           cellWidth: 192,
@@ -75,7 +74,6 @@ describe('独立桌宠窗口桥', () => {
         description: '内置动画宠物',
         origin: 'builtin',
         spritesheet: '/assets/mai-senpai.webp',
-        spriteVersionNumber: 2,
         columns: 8,
         rows: 11,
         cellWidth: 192,
@@ -99,7 +97,6 @@ describe('独立桌宠窗口桥', () => {
         origin: 'builtin',
         spritesheet: '/assets/azure-muse.webp',
         hdSpritesheet: '/assets/hd/azure-muse.webp',
-        spriteVersionNumber: 2,
         columns: 8,
         rows: 11,
         cellWidth: 192,
@@ -123,7 +120,6 @@ describe('独立桌宠窗口桥', () => {
         origin: 'builtin',
         spritesheet: '/assets/azure-muse.webp',
         hdSpritesheet: 42,
-        spriteVersionNumber: 2,
         columns: 8,
         rows: 11,
         cellWidth: 192,
@@ -149,7 +145,6 @@ describe('独立桌宠窗口桥', () => {
           halo: '/assets/aura/azure-muse-halo.webp',
           particles: '/assets/aura/azure-muse-particles.webp',
         },
-        spriteVersionNumber: 2,
         columns: 8,
         rows: 11,
         cellWidth: 192,
@@ -172,7 +167,6 @@ describe('独立桌宠窗口桥', () => {
         origin: 'builtin',
         spritesheet: '/assets/azure-muse.webp',
         aura: { halo: '/assets/aura/azure-muse-halo.webp', particles: 7 },
-        spriteVersionNumber: 2,
         columns: 8,
         rows: 11,
         cellWidth: 192,
@@ -184,8 +178,7 @@ describe('独立桌宠窗口桥', () => {
   });
 
   const MOTION = {
-    schemaVersion: 2,
-    renderer: 'topos-webgl-v2',
+    renderer: 'topos-webgl',
     cellWidth: 192,
     cellHeight: 208,
     pixelRatio: 3,
@@ -213,14 +206,12 @@ describe('独立桌宠窗口桥', () => {
     })),
   };
   const nativePet = (motion: unknown) => ({
-    schemaVersion: 2,
     id: 'azure-muse',
     name: '蓝霜缪斯',
     description: '内置动画宠物',
     origin: 'builtin',
     spritesheet: '/assets/azure-muse.webp',
     motion,
-    spriteVersionNumber: 2,
     columns: 8,
     rows: 11,
     cellWidth: 192,
@@ -239,6 +230,62 @@ describe('独立桌宠窗口桥', () => {
 
     expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual(snapshot);
   });
+
+  it.each([
+    ['宠物', { schemaVersion: 2 }],
+    ['动作', { motion: { ...MOTION, spriteVersionNumber: 2 } }],
+    [
+      '动作项',
+      {
+        motion: {
+          ...MOTION,
+          actions: MOTION.actions.map((action, index) =>
+            index === 0 ? { ...action, version: 2 } : action,
+          ),
+        },
+      },
+    ],
+    [
+      '视频片段',
+      {
+        video: {
+          clips: { idle: { duration: 3, schemaVersion: 2 } },
+          animations: { idle: ['idle'] },
+        },
+      },
+    ],
+    [
+      '视频移动项',
+      {
+        video: {
+          clips: { idle: { duration: 3 } },
+          animations: { idle: ['idle'], moves: [{ clip: 'idle', version: 2 }] },
+        },
+      },
+    ],
+  ])('独立窗口拒绝带版本字段的%s快照', (_label, legacyFields) => {
+    const serialized = JSON.stringify({
+      ...SNAPSHOT,
+      selectedPetId: 'azure-muse',
+      pet: { ...nativePet(MOTION), ...legacyFields },
+    });
+
+    expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
+  });
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '独立窗口拒绝快照根部的遗留版本字段 %s',
+    (field) => {
+      const serialized = JSON.stringify({ ...SNAPSHOT, [field]: 2 });
+
+      expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual({
+        visible: true,
+        selectedPetId: 'mai-senpai',
+        petScale: 1,
+        phase: 'idle',
+      });
+    },
+  );
 
   it('独立窗口拒绝非法内容帧率', () => {
     const serialized = JSON.stringify({

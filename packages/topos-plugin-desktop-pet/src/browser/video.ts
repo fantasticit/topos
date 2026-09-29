@@ -1,5 +1,5 @@
 /*
- * 视频片段桌宠协议 v3（change `topos-desktop-pet-video-clips`）：每个动作一段首尾同站姿的透明视频。
+ * 视频片段桌宠：每个动作一段首尾同站姿的透明视频。
  * 清单由 `tools/pet-video/build.mjs` 生成；这里负责把 pet.json 与片段地址校验成运行时档案。
  */
 
@@ -57,8 +57,7 @@ export interface PetVideoWeights {
 }
 
 export interface DesktopPetVideoProfile {
-  readonly schemaVersion: 3;
-  readonly renderer: 'topos-video-v3';
+  readonly renderer: 'topos-video';
   readonly canvas: {
     readonly width: 640;
     readonly height: 360;
@@ -75,6 +74,23 @@ type Row = Record<string, unknown>;
 
 function isRow(value: unknown): value is Row {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return false;
+  }
+  seen.add(value);
+  if (!Array.isArray(value)) {
+    if (
+      Object.hasOwn(value, 'version') ||
+      Object.hasOwn(value, 'schemaVersion') ||
+      Object.hasOwn(value, 'spriteVersionNumber')
+    ) {
+      return true;
+    }
+  }
+  return Object.values(value).some((one) => hasVersionField(one, seen));
 }
 
 function ids(value: unknown): string[] {
@@ -165,8 +181,8 @@ export function petVideoProfileOf(
 ): DesktopPetVideoProfile | undefined {
   if (
     !isRow(manifest) ||
-    manifest.schemaVersion !== 3 ||
-    manifest.renderer !== 'topos-video-v3' ||
+    hasVersionField(manifest) ||
+    manifest.renderer !== 'topos-video' ||
     !isRow(manifest.clips) ||
     !isRow(manifest.animations)
   ) {
@@ -194,8 +210,7 @@ export function petVideoProfileOf(
   const canvas = isRow(manifest.canvas) ? manifest.canvas : {};
   const weights = isRow(manifest.weights) ? manifest.weights : {};
   return {
-    schemaVersion: 3,
-    renderer: 'topos-video-v3',
+    renderer: 'topos-video',
     canvas: {
       width: 640,
       height: 360,

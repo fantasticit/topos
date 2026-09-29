@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import type { SkinManifest } from '@/shared/theme/skin.js';
 import { applyThemeTokens } from '@/shared/theme/theme-tokens.js';
@@ -13,7 +14,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { createFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
-  it('不把宿主返回的 v1 视频宠物接入新引擎', async () => {
+  it('不把宿主返回的视频动作包误接成图集宠物', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
     const actions = [
@@ -36,18 +37,16 @@ describe('从宿主灌回外观', () => {
       if (method === 'desktop.pet.list') {
         return [
           {
-            schemaVersion: 2,
             id: 'video-pet',
             name: '视频宠物',
             description: '使用独立视频动作。',
             spritesheet: 'data:image/webp;base64,AA==',
             origin: 'user',
-            spriteVersionNumber: 2,
             columns: 8,
             rows: 11,
             cellWidth: 192,
             cellHeight: 208,
-            motion: { schemaVersion: 1, renderer: 'topos-video-v1', actions },
+            motion: { renderer: 'topos-video', actions },
           },
         ];
       }
@@ -61,6 +60,84 @@ describe('从宿主灌回外观', () => {
 
     expect(state.pets).toEqual([]);
   });
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝宿主返回的遗留宠物版本字段 %s',
+    async (field) => {
+      const host = createFakeHost();
+      const original = host.call.bind(host);
+      host.call = async (method, params) =>
+        method === 'desktop.pet.list'
+          ? [{ ...DEFAULT_DESKTOP_PET, origin: 'user', [field]: 2 }]
+          : original(method, params);
+      let state = initialState();
+
+      await pullAppearance(host, (action) => {
+        state = reduceApp(state, action);
+      });
+
+      expect(state.pets).toEqual([]);
+    },
+  );
+
+  it('拒绝宿主返回的动作项版本字段', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) =>
+      method === 'desktop.pet.list'
+        ? [
+            {
+              ...DEFAULT_DESKTOP_PET,
+              origin: 'user',
+              motion: {
+                ...DEFAULT_DESKTOP_PET.motion,
+                actions: DEFAULT_DESKTOP_PET.motion.actions.map((action, index) =>
+                  index === 0 ? { ...action, schemaVersion: 2 } : action,
+                ),
+              },
+            },
+          ]
+        : original(method, params);
+    let state = initialState();
+
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.pets).toEqual([]);
+  });
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝宿主把版本字段 %s 藏进宠物、动作清单或动作项元数据',
+    async (field) => {
+      const host = createFakeHost();
+      const original = host.call.bind(host);
+      const pet = { ...DEFAULT_DESKTOP_PET, origin: 'user' as const };
+      host.call = async (method, params) =>
+        method === 'desktop.pet.list'
+          ? [
+              { ...pet, metadata: { [field]: 2 } },
+              { ...pet, motion: { ...pet.motion, metadata: { [field]: 2 } } },
+              {
+                ...pet,
+                motion: {
+                  ...pet.motion,
+                  actions: pet.motion.actions.map((action, index) =>
+                    index === 0 ? { ...action, metadata: { [field]: 2 } } : action,
+                  ),
+                },
+              },
+            ]
+          : original(method, params);
+      let state = initialState();
+
+      await pullAppearance(host, (action) => {
+        state = reduceApp(state, action);
+      });
+
+      expect(state.pets).toEqual([]);
+    },
+  );
 
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
     const host = createFakeHost();

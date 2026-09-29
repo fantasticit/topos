@@ -31,8 +31,7 @@ export interface PetClip {
 }
 
 export interface PetManifest {
-  readonly schemaVersion: 3;
-  readonly renderer: 'topos-video-v3';
+  readonly renderer: 'topos-video';
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -48,6 +47,8 @@ export interface PetManifest {
 }
 
 export function defaultAnimations(ids: readonly string[]): PetAnimations;
+export function petVersionFieldPath(value: unknown, path?: string): string | undefined;
+export function assertNoPetVersionFields(value: unknown): void;
 export function mergePetManifest(
   existing: Pick<PetManifest, 'animations' | 'weights' | 'clips'> | undefined,
   next: {

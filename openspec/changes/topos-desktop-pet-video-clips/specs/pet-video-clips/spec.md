@@ -10,7 +10,7 @@
 
 ## Requirement: 每个动作是一段首尾同站姿的透明视频
 
-v3 宠物的每个片段 MUST 同时提供 VP9-alpha webm、HEVC-alpha mov 与首帧 png，640×360、24 FPS、3–10 秒。首帧与末帧
+视频宠物的每个片段 MUST 同时提供 VP9-alpha webm、HEVC-alpha mov 与首帧 png，640×360、24 FPS、3–10 秒。首帧与末帧
 MUST 与 `idle` 首帧相差 ≤ 8，脚底线 MUST 在 y=330 ± 3。`pnpm pet:video check` MUST 对不合格片段报出片段、帧与差值。
 
 ## Requirement: 双缓冲切换
@@ -51,6 +51,6 @@ success。互动结束后 MUST 回到当时最新的状态。
 
 MUST 停在片段首帧，不淡入、不挤压、不甩抛、不行走位移；一次性片段 MUST 在首帧停留约 1.2 秒后收尾。
 
-## Requirement: 与 v2 图集宠物并存
+## Requirement: 与图集宠物并存
 
-某只宠物存在 v3 目录时 MUST 以 v3 为准；没有时 MUST 继续使用 v2 图集与原引擎。
+某只宠物存在视频目录时 MUST 以视频素材为准；没有时 MUST 继续使用图集与原引擎。

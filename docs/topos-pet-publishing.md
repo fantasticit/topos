@@ -1,6 +1,6 @@
 # Topos 桌面宠物发布规范
 
-Topos 宠物是面向 `topos-webgl-v2` 的独立高帧资产包。运行时以动作条带的内容 FPS 选帧，每帧独立绘制，不做相邻帧混合；资源加载失败时只回退到同一 v2 包内的预览图集。v1 不再是安装或运行时兼容格式。
+Topos 可安装宠物使用 `topos-webgl` 动作素材。运行时以动作条带的内容 FPS 选帧，每帧独立绘制，不做相邻帧混合；资源加载失败时回退到同一宠物包内的预览图集。
 
 ## 目录
 
@@ -21,7 +21,6 @@ my-pet/
 
 ```json
 {
-  "schemaVersion": 2,
   "id": "cloud-fox",
   "name": "云狐",
   "description": "使用 Topos 原生动作条带的云狐。",
@@ -40,8 +39,7 @@ my-pet/
 
 ```json
 {
-  "schemaVersion": 2,
-  "renderer": "topos-webgl-v2",
+  "renderer": "topos-webgl",
   "cellWidth": 192,
   "cellHeight": 208,
   "pixelRatio": 3,
@@ -84,6 +82,6 @@ pnpm pet:publish check ./path/to/my-pet
 pnpm pet:publish publish ./path/to/my-pet ./dist/pets
 ```
 
-第一条检查仓库内所有 20 只内置宠物及 180 条动作纹理；第二条检查单个新包的协议和真实 WebP 尺寸；第三条原子生成不可覆盖的发布目录及带 SHA-256 的 `release.json`。schemaVersion 2 安装器要求该清单存在并逐文件核对，发布失败或清单不匹配时不得安装或随包分发。
+第一条检查仓库内所有 20 只内置宠物及 180 条动作纹理；第二条检查单个新包的清单和真实 WebP 尺寸；第三条原子生成不可覆盖的发布目录及带 SHA-256 的 `release.json`。安装器要求该清单存在并逐文件核对，发布失败或清单不匹配时不得安装或随包分发。
 
-schemaVersion 1 与任何 v1 renderer 都会被校验器和安装器拒绝。所有宠物必须按 schemaVersion 2 制作足量高帧动作。
+宠物包不声明格式版本。校验器按当前文件结构、素材类型、字段关系与媒体内容直接判定是否可安装；不要添加代际字段或带数字后缀的 renderer 名称。

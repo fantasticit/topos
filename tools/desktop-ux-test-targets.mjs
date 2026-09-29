@@ -28,7 +28,7 @@ export const DESKTOP_UX_TEST_TARGETS = [
       'test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx',
     ],
   ],
-  /* 视频桌宠（协议 v3）：播放器、编排器与装配钩子；真实内核里的编码选择与透明只有浏览器用例看得见。 */
+  /* 视频桌宠：播放器、编排器与装配钩子；真实内核里的编码选择与透明只有浏览器用例看得见。 */
   ...[
     'packages/topos-app/src/features/conversation/ui/composer/pet-video-player.ts',
     'packages/topos-app/src/features/conversation/ui/composer/pet-video-director.ts',

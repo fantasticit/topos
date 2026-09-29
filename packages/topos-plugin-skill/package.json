@@ -31,7 +31,8 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
-    "@topos/skills": "workspace:*"
+    "@topos/skills": "workspace:*",
+    "sharp": "0.34.4"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

@@ -79,7 +79,7 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * `@topos/plugin-assistant-channels`：界面只消费连接器控制面的共享数据形状。入口导出的实现虽包含
  * Node 侧引擎，但 App 中全部是 `import type`，构建产物不会把实现带进 webview。
  *
- * `@topos/plugin-desktop-pet`：界面只消费 `./browser` 窄入口中的内置目录与新版动作协议。
+ * `@topos/plugin-desktop-pet`：界面只消费 `./browser` 窄入口中的内置目录与当前动作结构。
  * 该入口不加载 Node 存储或安装工具；宠物身份和媒体资产由插件唯一持有，App 只负责呈现。
  */
 // 知识库只消费 /browser：界面声明、文件形状及链接索引均为无运行时 import 的纯函数。

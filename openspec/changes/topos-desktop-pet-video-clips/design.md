@@ -5,7 +5,7 @@
 `topos-desktop-pet-choreography` 在代码侧照搬了 dsh-pet 的编排（动作链、双缓冲、点击挤压、拖拽物理），但实机效果
 仍然「顿、跳、粘连」。逐帧对照后结论是：**参考实现流畅的根源是素材规格，不是代码。**
 
-|                    | dsh-pet                                    | 现有桌宠（v2 图集）                     |
+|                    | dsh-pet                                    | 现有图集桌宠                            |
 | ------------------ | ------------------------------------------ | --------------------------------------- |
 | 单个动作           | 一段约 10 秒、24 FPS 的透明视频（≈240 帧） | 4–8 张关键帧                            |
 | 首尾姿态           | 硬约束：首帧、末帧都是同一个标准正面站姿   | 各行首尾姿态互不相同                    |
@@ -29,7 +29,7 @@
 - 对 `topos-desktop-pet-choreography`：动作链、点击挤压、拖拽弹簧、甩抛物理、任务状态接管、独立窗口 1:1 拖拽与
   点击穿透保持不变；素材协议、播放器与衔接规则由本 change 替代。
 
-## 素材协议 v3（`schemaVersion: 3`，`renderer: 'topos-video-v3'`）
+## 视频素材清单（`renderer: 'topos-video'`）
 
 一只视频宠物是一个目录：`packages/topos-plugin-desktop-pet/assets/pets/video/<id>/`
 
@@ -44,8 +44,7 @@ clips/<clip-id>.png    首帧海报（设置页预览、加载前占位）
 
 ```json
 {
-  "schemaVersion": 3,
-  "renderer": "topos-video-v3",
+  "renderer": "topos-video",
   "id": "mai-senpai",
   "name": "麻衣学姐",
   "description": "……",
@@ -90,7 +89,7 @@ clips/<clip-id>.png    首帧海报（设置页预览、加载前占位）
 任务状态映射：排队 → thinking，运行中 → working，待确认 → waiting，出错 → error（播一次），从进行中回到空闲 → success
 （播一次）。参考的第三档 result（工具完成回整理）依赖逐次工具事件，我们的会话阶段不提供，不收录。
 
-触摸部位（沿用 choreography v2 的交互）：头部、腿脚按 `touch` 映射回应，未配置时与身体一样从 `clicks` 随机抽；左右两侧点击
+触摸部位（沿用既有编排交互）：头部、腿脚按 `touch` 映射回应，未配置时与身体一样从 `clicks` 随机抽；左右两侧点击
 在输入框旁触发行走，在独立窗口原地播放行走片段。
 
 ### 片段契约（素材验收门槛，`pnpm pet:video check` 机检）
@@ -125,11 +124,11 @@ webm → mov 的透明像素 192160 / 192159，一致。
 - **编排器**（参考 `playIdle` / `handleEnded` / `tryMove` / `startMoveDrive` / `resumeWorkStatusAnim`）：按权重抽
   idle / turn / move / 分类动作；turn 播完翻转朝向；行走在输入框旁按 `currentTime` 平移（前 lead、后 tail 静止），独立窗口原地；
   点击挤压 + 回应；拖拽播 drag 片段并弹簧跟手（独立窗口 1:1、不甩抛）；任务状态循环播放对应档位。
-- **v2 图集宠物**：在素材重做完成前继续走现有 v2 引擎，互不影响；某只宠物的 v3 目录就绪后，同 id 以 v3 为准。全部替换后删除 v2 引擎。
+- **图集宠物**：在素材重做完成前继续走现有图集引擎，互不影响；某只宠物的视频目录就绪后，同 id 以视频素材为准。全部替换后再删除图集引擎。
 
 ## 已知口子
 
-- 用户自行安装的 v3 宠物包（`create-desktop-pet` 工具与用户宠物目录）本 change 不做，先覆盖内置宠物。
+- 用户自行安装的视频宠物包（`create-desktop-pet` 工具与用户宠物目录）本 change 不做，先覆盖内置宠物。
 - HEVC alpha 只能在 macOS 上编码；在 Windows 上做素材只能产出 webm，mov 需要在 Mac 上补一步 `pnpm pet:video build --mov-only`。
 - 独立窗口原地行走时，行走片段里的画面本身是原地踏步，不会产生位移错觉问题；输入框旁的位移速度由 minDist/maxDist 与片段时长决定，
   脚步与位移是否贴合要在素材到位后实机调参。

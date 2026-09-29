@@ -2,6 +2,7 @@ import { act, cleanup, createEvent, fireEvent, render, waitFor } from '@testing-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { StandaloneDesktopPet } from '@/features/conversation/ui/composer/StandaloneDesktopPet.js';
+import { standalonePetSnapshotOf } from '@/platform/desktop/standalone-pet-window.js';
 import { BUILT_IN_ANIMATED_PETS, DESKTOP_PET_ACTION_IDS } from '@topos/plugin-desktop-pet/browser';
 
 const channels: MockBroadcastChannel[] = [];
@@ -35,6 +36,7 @@ afterEach(() => {
 });
 
 const WINDOW_PROPS = {
+  snapshotOf: standalonePetSnapshotOf,
   windowPort: { geometry: async () => null, moveTo: async () => true },
   onHitRegion: async () => true,
   onInputBusy: async () => true,
@@ -148,6 +150,58 @@ describe('独立桌宠窗口', () => {
     expect(onRestoreVisibility).toHaveBeenCalledOnce();
     expect(onRestoreVisibility).toHaveBeenCalledWith(true);
   });
+
+  it('忽略视频片段中夹带版本字段的广播快照', async () => {
+    vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+    const onWindowResize = vi.fn(async () => true);
+    const videoPet = BUILT_IN_ANIMATED_PETS.find((pet) => pet.video !== undefined);
+    const video = videoPet?.video;
+    expect(video).toBeDefined();
+    if (videoPet === undefined || video === undefined) {
+      return;
+    }
+    const idle = video.clips.idle;
+    expect(idle).toBeDefined();
+    if (idle === undefined) {
+      return;
+    }
+    const view = render(
+      <StandaloneDesktopPet
+        initialSnapshot={{ visible: true, selectedPetId: 'mai-senpai', petScale: 1, phase: 'idle' }}
+        channelName="test.desktop-pet"
+        onShowMain={async () => true}
+        {...WINDOW_PROPS}
+        onClose={async () => true}
+        onRestoreVisibility={async () => true}
+        onWindowResize={onWindowResize}
+      />,
+    );
+    await waitFor(() => expect(onWindowResize).toHaveBeenCalledWith(1));
+
+    await act(async () => {
+      channels[0]?.onmessage?.({
+        data: {
+          visible: true,
+          selectedPetId: videoPet.id,
+          petScale: 4,
+          phase: 'running',
+          pet: {
+            ...videoPet,
+            video: {
+              ...video,
+              clips: {
+                ...video.clips,
+                idle: { ...idle, schemaVersion: 2 },
+              },
+            },
+          },
+        },
+      } as MessageEvent);
+    });
+
+    expect(onWindowResize).not.toHaveBeenCalledWith(4);
+    expect(view.getByRole('button', { name: /拖动可移动/ }).style.width).toBe('192px');
+  });
 });
 
 describe('独立桌宠窗口的动作条带与主题光效', () => {
@@ -161,7 +215,6 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
           petScale: 1,
           phase: 'idle',
           pet: {
-            schemaVersion: 2,
             id: 'azure-muse',
             name: '蓝霜缪斯',
             description: '内置动画宠物',
@@ -169,8 +222,7 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
             spritesheet: '/assets/pets/azure-muse.webp',
             hdSpritesheet: '/assets/pets/hd/azure-muse.webp',
             motion: {
-              schemaVersion: 2,
-              renderer: 'topos-webgl-v2',
+              renderer: 'topos-webgl',
               cellWidth: 192,
               cellHeight: 208,
               pixelRatio: 3,
@@ -191,7 +243,6 @@ describe('独立桌宠窗口的动作条带与主题光效', () => {
               halo: '/assets/pets/aura/azure-muse-halo.webp',
               particles: '/assets/pets/aura/azure-muse-particles.webp',
             },
-            spriteVersionNumber: 2,
             columns: 8,
             rows: 11,
             cellWidth: 192,

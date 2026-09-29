@@ -35,8 +35,7 @@ function profileWith(
     'sign',
   ];
   return {
-    schemaVersion: 3,
-    renderer: 'topos-video-v3',
+    renderer: 'topos-video',
     canvas: { width: 640, height: 360, feetY: 330, hitBox: [200, 50, 440, 335] },
     clips: Object.fromEntries(ids.map((id) => [id, clip(id)])),
     animations: {

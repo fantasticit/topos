@@ -89,7 +89,7 @@ it('旧版首帧缓存没有宠物字段时，从现有独立桌宠快照迁移'
   });
 });
 
-it('旧版宠物快照不会绕过新版协议进入首帧', () => {
+it('缺少动作资料的宠物快照不会绕过结构校验进入首帧', () => {
   localStorage.setItem(
     STANDALONE_PET_STORAGE_KEY,
     JSON.stringify({
@@ -103,7 +103,6 @@ it('旧版宠物快照不会绕过新版协议进入首帧', () => {
         description: '用户安装的测试宠物',
         origin: 'user',
         spritesheet: 'data:image/webp;base64,UklGRg==',
-        spriteVersionNumber: 2,
         columns: 8,
         rows: 11,
         cellWidth: 192,

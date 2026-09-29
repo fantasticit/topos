@@ -10,6 +10,7 @@ import {
   setStandalonePetHitRegion,
   setStandalonePetInputBusy,
   showMainWindow,
+  standalonePetSnapshotOf,
   standalonePetWindowPort,
   STANDALONE_PET_CHANNEL,
 } from './platform/desktop/standalone-pet-window.js';
@@ -30,6 +31,7 @@ if (root !== null) {
     standalonePet ? (
       <StandaloneDesktopPet
         initialSnapshot={readStandalonePetSnapshot(window.localStorage)}
+        snapshotOf={standalonePetSnapshotOf}
         channelName={STANDALONE_PET_CHANNEL}
         onShowMain={() => showMainWindow(window)}
         windowPort={standalonePetWindowPort(window)}

@@ -10,9 +10,9 @@
 - 状态：已实现并通过真实 Chromium 验收
 - 可编辑设计源：`../../assets/ux-07-pet-webgl-strips.py`
 
-## Requirement: 启用中的 v2 桌宠由 WebGL 绘制
+## Requirement: 启用中的图集桌宠由 WebGL 绘制
 
-系统 MUST 将启用中的 v2 桌宠交给独立 WebGL 渲染层，React 只传递宠物、动作计划、是否减少
+系统 MUST 将启用中的图集桌宠交给独立 WebGL 渲染层，React 只传递宠物、动作计划、是否减少
 动态效果和互动结束回调。逐帧播放 MUST 使用 `requestAnimationFrame` 与单调时间计算当前帧，
 MUST NOT 通过逐帧 React state 更新驱动绘制。
 
@@ -31,7 +31,7 @@ MUST NOT 通过逐帧 React state 更新驱动绘制。
 
 ## Requirement: 内置宠物按动作行加载条带
 
-系统 MUST 为全部二十只内置 v2 宠物登记 row 0–8 的补帧动作条带。启用中的内置宠物 MUST
+系统 MUST 为全部二十只内置图集宠物登记 row 0–8 的补帧动作条带。启用中的内置宠物 MUST
 只解码并上传当前动作行，不得为播放一个动作而解码 8×11 整张高清图集。切换动作时 MUST 在新纹理
 完成前保留当前有效画面，成功上传后释放旧动作纹理。
 
@@ -50,7 +50,7 @@ MUST NOT 通过逐帧 React state 更新驱动绘制。
 
 ## Requirement: 兼容用户宠物与图形能力降级
 
-用户安装的 v2 宠物没有内置动作条带时，系统 MUST 仍通过 WebGL 从其 8×11 图集裁帧。WebGL
+用户安装的图集宠物没有内置动作条带时，系统 MUST 仍通过 WebGL 从其 8×11 图集裁帧。WebGL
 不可用、上下文创建失败、纹理解码失败或上下文丢失时，系统 MUST 保留现有 DOM 图集渲染作为降级，
 且交互、状态反馈和可访问名称 MUST 继续可用。
 
@@ -60,7 +60,7 @@ MUST NOT 通过逐帧 React state 更新驱动绘制。
 - **THEN** 桌宠使用常规图集的 DOM 精灵渲染
 - **AND** 不出现空白画布或阻断交互的错误
 
-### Scenario: 用户安装的 v2 宠物
+### Scenario: 用户安装的图集宠物
 
 - **WHEN** 当前宠物没有内置动作条带
 - **THEN** WebGL 使用宠物包内的 8×11 图集及现有行列元数据绘制

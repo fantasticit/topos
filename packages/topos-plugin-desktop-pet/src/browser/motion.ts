@@ -25,8 +25,7 @@ export interface DesktopPetMotionAction {
 }
 
 export interface DesktopPetMotionProfile {
-  readonly schemaVersion: 2;
-  readonly renderer: 'topos-webgl-v2';
+  readonly renderer: 'topos-webgl';
   readonly cellWidth: 192;
   readonly cellHeight: 208;
   readonly pixelRatio: number;
@@ -82,11 +81,30 @@ function blockedFramesValid(value: unknown, textureFrameCount: number): value is
   );
 }
 
+function hasVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return false;
+  }
+  seen.add(value);
+  if (
+    !Array.isArray(value) &&
+    (Object.hasOwn(value, 'version') ||
+      Object.hasOwn(value, 'schemaVersion') ||
+      Object.hasOwn(value, 'spriteVersionNumber'))
+  ) {
+    return true;
+  }
+  return Object.values(value).some((one) => hasVersionField(one, seen));
+}
+
 function actionOf(value: unknown, row: number): DesktopPetMotionAction | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }
   const action = value as Record<string, unknown>;
+  if (hasVersionField(action)) {
+    return undefined;
+  }
   const textureFrameCount = Number(action.textureFrameCount);
   const blocked = action.blockedBlendFrames;
   if (
@@ -120,8 +138,8 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
   }
   const profile = value as Record<string, unknown>;
   if (
-    profile.schemaVersion !== 2 ||
-    profile.renderer !== 'topos-webgl-v2' ||
+    hasVersionField(profile) ||
+    profile.renderer !== 'topos-webgl' ||
     profile.cellWidth !== 192 ||
     profile.cellHeight !== 208 ||
     !positiveInteger(profile.pixelRatio) ||
@@ -136,8 +154,7 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
     return undefined;
   }
   return {
-    schemaVersion: 2,
-    renderer: 'topos-webgl-v2',
+    renderer: 'topos-webgl',
     cellWidth: 192,
     cellHeight: 208,
     pixelRatio: Number(profile.pixelRatio),

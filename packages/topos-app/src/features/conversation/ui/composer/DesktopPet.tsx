@@ -68,7 +68,7 @@ function PreviewPet(props: { readonly pet: DesktopPetChoice }) {
   );
 }
 
-/** v2 图集引擎：关键帧纹理，素材重做完成前的宠物走这里。 */
+/** 图集引擎：关键帧纹理；没有视频档案的宠物走这里。 */
 function AtlasPet(props: DesktopPetProps & { readonly pet: DesktopPetChoice }) {
   const { pet } = props;
   const reducedMotion = usePrefersReducedMotion();
@@ -106,7 +106,7 @@ function AtlasPet(props: DesktopPetProps & { readonly pet: DesktopPetChoice }) {
   );
 }
 
-/** v3 视频引擎：每个动作一段首尾同站姿的透明视频（严格参照 dsh-pet）。 */
+/** 视频引擎：每个动作一段首尾同站姿的透明视频（严格参照 dsh-pet）。 */
 function VideoPet(
   props: DesktopPetProps & {
     readonly pet: DesktopPetChoice;
