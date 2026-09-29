@@ -616,6 +616,20 @@ describe('转录呈现', () => {
     expect(
       document.querySelector('[data-assistant-avatar] [data-brand-avatar="true"]'),
     ).not.toBeNull();
+    const productAvatars = document.querySelectorAll(
+      '[data-assistant-avatar] img[data-product-avatar-theme]',
+    );
+    expect(productAvatars).toHaveLength(2);
+    expect(
+      document
+        .querySelector('[data-assistant-avatar] img[data-product-avatar-theme="light"]')
+        ?.getAttribute('src'),
+    ).toContain('xiaoda-product-avatar.png');
+    expect(
+      document
+        .querySelector('[data-assistant-avatar] img[data-product-avatar-theme="dark"]')
+        ?.getAttribute('src'),
+    ).toContain('xiaoda-product-avatar-dark.png');
     expect(
       document.querySelector('[data-role="assistant"] [data-row-actions] [data-copy-row]'),
     ).not.toBeNull();

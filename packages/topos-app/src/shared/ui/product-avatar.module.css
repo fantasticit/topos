@@ -1,0 +1,11 @@
+.dark.dark {
+  display: none;
+}
+
+:global([data-scheme='dark']) .light.light {
+  display: none;
+}
+
+:global([data-scheme='dark']) .dark.dark {
+  display: block;
+}

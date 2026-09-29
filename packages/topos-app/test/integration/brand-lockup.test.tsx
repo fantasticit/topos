@@ -80,8 +80,8 @@ describe('字标呈现统一的小搭品牌', () => {
   });
 
   it('产品头像使用固定头像资产，不复用桌宠图像', () => {
-    expect(TRANSCRIPT_TSX).toContain('xiaoda-product-avatar.png');
-    expect(RECIPIENT_TSX).toContain('xiaoda-product-avatar.png');
+    expect(TRANSCRIPT_TSX).toContain('ProductAvatar');
+    expect(RECIPIENT_TSX).toContain('ProductAvatar');
     expect(TRANSCRIPT_TSX).not.toContain('xiaoda-pet.png');
     expect(RECIPIENT_TSX).not.toContain('xiaoda-pet.png');
   });

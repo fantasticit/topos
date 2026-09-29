@@ -106,9 +106,12 @@ components:
   `src/assets/xiaoda-mark-dark.png`，并遵循横版资产相同的主色与辅色规则。指针悬停或键盘聚焦时
   在同一画布内淡换为“展开侧边栏”图标，不改变按钮尺寸。
   减少动态效果时直接切换两张图形，不做淡入淡出。
-- **产品头像**用于转录消息与内置 Agent 选择项，使用独立运行时资产
-  `src/assets/xiaoda-product-avatar.png`。它与独立 Logo 来自同一固定母版，但以独立文件表达
-  语义，避免未来把桌宠头像误接到产品身份位置。
+- **产品头像**用于转录消息与内置 Agent 选择项，亮色主题使用独立运行时资产
+  `src/assets/xiaoda-product-avatar.png`，暗色主题使用
+  `src/assets/xiaoda-product-avatar-dark.png`。两处必须共享同一主题切换组件，暗色资产遵循
+  独立 Logo 的高对比蓝、薄荷绿星形与橙色指针配色；外部 Agent 的品牌图不参与切换。
+  产品头像与独立 Logo 来自同一固定母版，但以独立文件表达语义，避免未来把桌宠头像误接到
+  产品身份位置。
 - **App Icon**只用于系统窗口、安装包、任务栏与应用列表等操作系统表面，不代替界面内
   的 Logo。`../topos-desktop/app-icon.png` 是 1024×1024 运行时母版：浅色圆角承托层内使用
   同一几何对话标志、薄荷绿星形与橙色指针；
@@ -117,7 +120,8 @@ components:
 固定母版保存在变更目录：`xiaoda-brand-mark-master.png`、`xiaoda-brand-lockup-master.png`
 与 `xiaoda-brand-app-icon-master.png`。运行时 `xiaoda-mark.png` 与
 `xiaoda-product-avatar.png` 由标志母版缩放至 256px，横版与 App Icon 分别由对应母版生成；
-`xiaoda-lockup-dark.png` 与 `xiaoda-mark-dark.png` 是不改动母版几何与透明度的暗色主题派生资产。
+`xiaoda-lockup-dark.png`、`xiaoda-mark-dark.png` 与 `xiaoda-product-avatar-dark.png` 是不改动母版
+几何与透明度的暗色主题派生资产。
 这组 App Icon、Logo、产品头像自本版起锁定，不随桌宠造型迭代；横版图片通过
 `alt="小搭"` 保持可访问。
 
