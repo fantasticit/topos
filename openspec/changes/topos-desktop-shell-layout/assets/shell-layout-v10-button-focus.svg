@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360">
+  <rect width="960" height="360" rx="28" fill="#f5f5f7"/>
+  <text x="56" y="58" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="600" fill="#1b1b1f">按钮聚焦样式</text>
+  <text x="56" y="92" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" fill="#68686f">保留键盘可达性，以控件内部背景态替代外扩轮廓</text>
+  <g transform="translate(92 138)">
+    <text x="44" y="-18" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" fill="#68686f">修改前</text>
+    <rect x="42" y="22" width="72" height="72" rx="18" fill="#fff" stroke="#6ea3ef" stroke-width="4"/>
+    <path d="M70 49v18m16-18v18M70 49h16M70 67h16" fill="none" stroke="#66666d" stroke-width="2.4" stroke-linecap="round"/>
+    <text x="0" y="130" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#888890">外扩 outline 抢占视觉层级</text>
+  </g>
+  <path d="M438 190h84" stroke="#b7b7bd" stroke-width="2" stroke-linecap="round"/>
+  <path d="m512 182 10 8-10 8" fill="none" stroke="#b7b7bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(626 138)">
+    <text x="44" y="-18" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" fill="#68686f">修改后</text>
+    <rect x="42" y="22" width="72" height="72" rx="18" fill="#e8e8eb"/>
+    <path d="M70 49v18m16-18v18M70 49h16M70 67h16" fill="none" stroke="#3d3d43" stroke-width="2.4" stroke-linecap="round"/>
+    <text x="0" y="130" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#68686f">无 outline，内部背景反馈焦点</text>
+  </g>
+</svg>
