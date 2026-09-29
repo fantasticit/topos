@@ -124,7 +124,7 @@ describe('只呈现有真实能力的信息', () => {
     expect(screen.getByTestId('workbar').querySelectorAll('button')).toHaveLength(0);
   });
 
-  it('窗口控制区不进入聊天主题所在的工作栏', () => {
+  it('第二层聊天标题行不再为第一层窗口控制保留平衡占位', () => {
     Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
     window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
 
@@ -133,29 +133,27 @@ describe('只呈现有真实能力的信息', () => {
     const workbar = screen.getByTestId('workbar');
     expect(workbar.querySelector('[data-window-controls]')).toBeNull();
     expect(workbar.querySelectorAll('button')).toHaveLength(0);
-    expect(workbar.getAttribute('data-window-controls-layout')).toBe('balanced');
-    expect(workbar.querySelectorAll('[data-window-controls-balance]')).toHaveLength(2);
+    expect(workbar.getAttribute('data-window-controls-layout')).toBe('content');
+    expect(workbar.querySelectorAll('[data-window-controls-balance]')).toHaveLength(0);
   });
 
-  it('Windows 的普通页面只在右侧给窗口按钮留位，标题从内容起点开始', () => {
+  it('Windows 的普通页面标题行也从内容起点开始，不重复处理第一层窗控', () => {
     Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
     window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
 
     render(<AppWorkbar route="launchpad" connected={true} />);
-    expect(screen.getByTestId('workbar').getAttribute('data-window-controls-layout')).toBe(
-      'balanced',
-    );
+    expect(screen.getByTestId('workbar').getAttribute('data-window-controls-layout')).toBe('content');
     expect(
       screen.getByTestId('workbar').querySelectorAll('[data-window-controls-balance]'),
-    ).toHaveLength(2);
+    ).toHaveLength(0);
 
     for (const route of ['library', 'connectors', 'workflows', 'automation'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
 
       const workbar = screen.getByTestId('workbar');
-      expect(workbar.getAttribute('data-window-controls-layout')).toBe('end-safe');
-      expect(workbar.querySelectorAll('[data-window-controls-balance]')).toHaveLength(1);
+      expect(workbar.getAttribute('data-window-controls-layout')).toBe('content');
+      expect(workbar.querySelectorAll('[data-window-controls-balance]')).toHaveLength(0);
     }
   });
 });

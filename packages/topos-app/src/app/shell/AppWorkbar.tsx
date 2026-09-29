@@ -3,11 +3,6 @@ import type { ReactNode } from 'react';
 import { SidebarSimple, WifiSlash } from '@phosphor-icons/react';
 import { Button } from 'antd';
 
-import {
-  isTauriRuntime,
-  resolveWindowChrome,
-  type TauriGlobals,
-} from '../../platform/desktop/window-chrome.js';
 import { MentionText } from '../../shared/ui/MentionText.js';
 import type { MainRoute } from '../routing/nav.js';
 import styles from './app-workbar.module.css';
@@ -24,10 +19,7 @@ const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   workflows: '插件',
 };
 
-/**
- * 悬浮在内容之上的沉浸式工作栏，同时承担无边框窗口的拖拽区域。
- * 外层保留呼吸空间，信息集中在半透明表面中，不再形成横贯窗口的实体工具条。
- */
+/** 工作区第二层标题行：任务标题留在主列，右侧预览拥有自己的同级标题。 */
 export function AppWorkbar(props: {
   readonly route: MainRoute;
   readonly connected: boolean;
@@ -55,32 +47,16 @@ export function AppWorkbar(props: {
     ROUTE_TITLES[props.route] ??
     PLUGIN_SURFACES.find((surface) => surface.id === props.route)?.title;
   const hasRouteTitle = title !== undefined || props.leading !== undefined;
-  const chrome = resolveWindowChrome({
-    userAgent: window.navigator.userAgent,
-    inTauri: isTauriRuntime(window as unknown as TauriGlobals),
-  });
-  let windowControlsLayout: 'balanced' | 'end-safe' | 'system' = 'system';
-  if (chrome.customWindowControls) {
-    windowControlsLayout = hasRouteTitle ? 'end-safe' : 'balanced';
-  }
   return (
     <header
       data-testid="workbar"
       data-workbar="immersive"
       data-workbar-layout={hasRouteTitle ? 'pane' : 'conversation'}
       data-connected={String(props.connected)}
-      data-window-controls-layout={windowControlsLayout}
+      data-window-controls-layout="content"
       data-tauri-drag-region
       className={styles.bar}
     >
-      {chrome.customWindowControls && !hasRouteTitle ? (
-        <span
-          aria-hidden="true"
-          className={styles.windowControlsBalance}
-          data-window-controls-balance="true"
-          data-tauri-drag-region
-        />
-      ) : null}
       <div
         className={styles.content}
         data-workbar-content
@@ -142,14 +118,6 @@ export function AppWorkbar(props: {
           </Button>
         )}
       </div>
-      {chrome.customWindowControls ? (
-        <span
-          aria-hidden="true"
-          className={styles.windowControlsBalance}
-          data-window-controls-balance="true"
-          data-tauri-drag-region
-        />
-      ) : null}
     </header>
   );
 }

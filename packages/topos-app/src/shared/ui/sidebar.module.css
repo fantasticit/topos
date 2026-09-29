@@ -1,4 +1,4 @@
-/* 导航内容从统一标题栏下沿开始，窗口控制不再占用侧栏内部空间。 */
+/* 外层框架已让出第一层标题栏，这里只保留导航自己的内边距。 */
 .sider {
   display: flex;
   flex-direction: column;
@@ -10,7 +10,7 @@
    * ——那几样是导航，滚走等于用户要先滚回去才能换个地方。
    */
   overflow: hidden;
-  padding: calc(var(--shell-titlebar-height, 54px) + 16px) 10px 10px;
+  padding: 16px 10px 10px;
   /* 材质由外层 ant-layout-sider 唯一承载，内部不能再铺实底遮挡。 */
   background: transparent;
 }
@@ -38,11 +38,11 @@
   border-radius: inherit;
 }
 
-/* 收起态仍从统一标题栏下沿开始，只缩窄导航内容。 */
+/* 关闭态由外层 Sider 压到零宽；内部不再承担图标窄轨。 */
 .sider[data-collapsed='true'] {
   align-items: center;
   gap: 8px;
-  padding: calc(var(--shell-titlebar-height, 54px) + 12px) 0 10px;
+  padding: 12px 0 10px;
 }
 
 .brandHeader {

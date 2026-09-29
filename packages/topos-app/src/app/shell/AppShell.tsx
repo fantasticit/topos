@@ -33,7 +33,7 @@ export interface AppShellProps {
   readonly overlays: ReactNode;
 }
 export function AppShell(props: AppShellProps) {
-  /* Sider 收的是数值 prop，不能直接读取根节点上的同名 CSS 变量。 */
+  /* Sider 收的是数值 prop；关闭态由 WindowChrome 统一给出零宽。 */
   const chrome = resolveWindowChrome({
     userAgent: window.navigator.userAgent,
     inTauri: isTauriRuntime(window as unknown as TauriGlobals),
@@ -67,7 +67,7 @@ export function AppShell(props: AppShellProps) {
           collapsed={props.sidebarCollapsed}
           trigger={null}
         >
-          {props.sidebar}
+          {props.sidebarCollapsed ? null : props.sidebar}
         </Layout.Sider>
         {props.compactViewport && props.compactSidebarOpen ? (
           <Button

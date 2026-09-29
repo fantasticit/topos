@@ -31,12 +31,12 @@ describe('侧栏与读区之间的分隔线', () => {
     expect(borders).toHaveLength(0);
   });
 
-  it('唯一的伪元素从统一标题栏下沿开始', () => {
+  it('侧栏外壳已在第二层，唯一的伪元素从自身顶端开始', () => {
     const after = onSider((one) => one.selector.endsWith('::after'));
     const tops = after.filter((one) => one.property === 'top');
 
     expect(tops).toHaveLength(1);
-    expect(tops[0]?.value.trim()).toBe('var(--shell-titlebar-height)');
+    expect(tops[0]?.value.trim()).toBe('0');
     expect(after.every((one) => one.selector === '.root .ant-layout-sider::after')).toBe(true);
   });
 });

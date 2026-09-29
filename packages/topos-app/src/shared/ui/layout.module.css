@@ -1,13 +1,15 @@
 .root {
   position: relative;
+  display: grid;
+  grid-template-rows: var(--shell-titlebar-height) minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
 }
 
-/* 标题栏是整窗唯一的顶层基线；内容工作栏只在它上面补当前页面信息。 */
+/* 第一层只放窗口级操作；任务标题与预览标题从它下方的工作区第二层开始。 */
 .shellTitlebar {
-  position: absolute;
-  inset: 0 0 auto;
+  position: relative;
+  grid-row: 1;
   z-index: 3;
   height: var(--shell-titlebar-height);
   border-bottom: 1px solid hsl(var(--border));
@@ -122,10 +124,10 @@
   box-shadow: var(--sidebar-edge-shadow);
 }
 
-/* 侧栏属于标题栏下方的导航层，因此两种宽度都从标题栏下沿开始画分隔线。 */
+/* 侧栏本身已从第一层标题栏下沿开始，分隔线覆盖完整导航高度。 */
 .root :global(.ant-layout-sider)::after {
   position: absolute;
-  top: var(--shell-titlebar-height);
+  top: 0;
   right: 0;
   bottom: 0;
   z-index: 1;
@@ -231,6 +233,7 @@
 
 .frame {
   position: relative;
+  grid-row: 2;
   height: 100%;
   overflow: hidden;
 }
@@ -371,7 +374,8 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  min-height: 48px;
+  height: var(--shell-titlebar-height, 54px);
+  min-height: var(--shell-titlebar-height, 54px);
   padding: 7px 9px 7px 12px;
   border-bottom: 1px solid hsl(var(--border));
   background: var(--surface-content);

@@ -34,12 +34,17 @@ afterAll(async () => {
 
 async function open(
   platform: 'macos' | 'windows',
-  options: { theme?: 'light' | 'dark'; width?: number; height?: number } = {},
+  options: {
+    theme?: 'light' | 'dark';
+    width?: number;
+    height?: number;
+    sidebar?: 'expanded' | 'collapsed';
+  } = {},
 ): Promise<Page> {
-  const { theme = 'light', width = 1440, height = 900 } = options;
+  const { theme = 'light', width = 1440, height = 900, sidebar = 'expanded' } = options;
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(
-    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}`,
+    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}`,
   );
   await page.locator('[data-shell-titlebar]').waitFor();
   return page;
@@ -66,12 +71,26 @@ describe('跨平台桌面框架', () => {
     const tools = await page.locator('[data-shell-titlebar-tools]').boundingBox();
     const controls = page.locator('[data-native-window-controls]');
     const preview = await page.locator('[data-preview-column]').boundingBox();
+    const workbar = await page.locator('[data-workbar]').boundingBox();
+    const previewHeader = await page.locator('[data-inspector-header]').boundingBox();
 
     expect(titlebar?.height).toBe(48);
     expect(tools?.x).toBeLessThanOrEqual(12);
     expect(await controls.isVisible()).toBe(true);
-    expect(preview?.y).toBeGreaterThanOrEqual(48);
+    expect(workbar?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));
+    expect(previewHeader?.y).toBe(workbar?.y);
+    expect(preview?.y).toBe(workbar?.y);
     expect(Math.abs((preview?.x ?? 0) + (preview?.width ?? 0) - 1440)).toBeLessThanOrEqual(1);
+    await page.close();
+  });
+
+  it('侧栏关闭后不保留窄轨，任务标题随主内容移到窗口左侧', async () => {
+    const page = await open('windows', { sidebar: 'collapsed' });
+    const sider = await page.locator('.ant-layout-sider').boundingBox();
+    const workbar = await page.locator('[data-workbar]').boundingBox();
+
+    expect(sider?.width).toBe(0);
+    expect(workbar?.x).toBe(0);
     await page.close();
   });
 

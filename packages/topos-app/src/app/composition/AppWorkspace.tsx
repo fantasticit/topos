@@ -478,8 +478,8 @@ export function AppWorkspace(props: AppProps) {
             <ShellTitlebarTools
               collapsed={navigation.sidebarCollapsed}
               shortcuts={state.appShortcuts}
-              onToggleSidebar={navigation.commands.toggleSidebar}
               onSearch={() => dispatch({ type: 'open-palette' })}
+              actions={{ ...navigation.commands, onOpenSettings: () => dispatch({ type: 'open-settings' }) }}
             />
           }
           sidebar={

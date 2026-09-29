@@ -1,14 +1,11 @@
 .bar {
-  --window-controls-width: 106px;
-
   position: relative;
   z-index: 4;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  column-gap: 8px;
   flex-shrink: 0;
   min-width: 0;
+  height: var(--shell-titlebar-height, 54px);
   min-height: var(--shell-titlebar-height, 54px);
   padding: 0 20px;
   background: transparent;
@@ -17,29 +14,10 @@
   user-select: none;
 }
 
-.bar[data-window-controls-layout='balanced'] {
-  grid-template-columns:
-    var(--window-controls-width) minmax(0, 1fr)
-    var(--window-controls-width);
-}
-
-.bar[data-window-controls-layout='end-safe'] {
-  grid-template-columns: minmax(0, 1fr) var(--window-controls-width);
-}
-
-/*
- * 页面标题与正文共用同一条左边界。`.bar` 与 `.content` 从前各加一层水平内边距，
- * 标题因此比工作区、资料库、插件和定时任务的正文统一向右缩进一截。
- */
-/* 页面标题在统一标题栏内垂直居中，不再自行叠加上内边距。 */
+/* 页面标题在第二层内容标题行中垂直居中。 */
 .bar[data-workbar-layout='pane'] {
   padding-block: 0;
   padding-inline: 0;
-}
-
-.windowControlsBalance {
-  width: var(--window-controls-width);
-  height: 100%;
 }
 
 .content {
@@ -49,6 +27,12 @@
   min-height: 42px;
   padding: 0 16px;
   column-gap: 16px;
+  width: 100%;
+}
+
+.content[data-workbar-content-layout='conversation'] {
+  display: flex;
+  align-items: center;
 }
 
 .content[data-workbar-content-layout='pane'] {
@@ -88,12 +72,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  justify-self: center;
+  margin-right: auto;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
   color: hsl(var(--foreground) / 0.72);
-  text-align: center;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

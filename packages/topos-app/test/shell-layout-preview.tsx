@@ -20,6 +20,7 @@ const params = new URLSearchParams(location.search);
 const platform = params.get('platform') ?? 'macos';
 const scheme = params.get('theme') === 'dark' ? 'dark' : 'light';
 const compactViewport = window.innerWidth <= 760;
+const sidebarCollapsed = compactViewport || params.get('sidebar') === 'collapsed';
 const userAgent = platform === 'windows' ? 'Windows NT 10.0' : 'Macintosh; Mac OS X';
 Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: userAgent });
 Object.assign(window, { __TAURI_INTERNALS__: {} });
@@ -52,32 +53,36 @@ function Preview() {
       <AppShell
         scheme={scheme}
         connected
-        sidebarCollapsed={compactViewport}
+        sidebarCollapsed={sidebarCollapsed}
         compactViewport={compactViewport}
         compactSidebarOpen={false}
         onDismissSidebar={() => undefined}
         titlebarTools={
           <ShellTitlebarTools
-            collapsed={false}
+            collapsed={sidebarCollapsed}
             shortcuts={DEFAULT_APP_SHORTCUTS}
-            onToggleSidebar={() => undefined}
             onSearch={() => undefined}
+            actions={{
+              toggleSidebar: () => undefined,
+              onNew: () => undefined,
+              onOpenSettings: () => undefined,
+            }}
           />
         }
-        sidebar={compactViewport ? null : <Sidebar />}
+        sidebar={sidebarCollapsed ? null : <Sidebar />}
         overlays={null}
       >
         <main className={layout.main} data-main="transcript">
-          <AppWorkbar
-            route="transcript"
-            connected
-            threadId="preview"
-            threadTitle="桌面框架设计"
-            inspectorOpen
-            onToggleInspector={() => undefined}
-          />
           <div className={layout.workArea} data-inspector-open="true" data-work-area="true">
             <section className={layout.conversationColumn}>
+              <AppWorkbar
+                route="transcript"
+                connected
+                threadId="preview"
+                threadTitle="桌面框架设计"
+                inspectorOpen
+                onToggleInspector={() => undefined}
+              />
               <div style={{ maxWidth: 720, margin: '56px auto', padding: '0 42px' }}>
                 <div style={{ opacity: 0.55, marginBottom: 22 }}>今天</div>
                 <h2>统一窗口框架</h2>
@@ -86,7 +91,7 @@ function Preview() {
               </div>
             </section>
             <aside className={layout.previewColumn} data-preview-column="true">
-              <header className={layout.inspectorHeader}>
+              <header className={layout.inspectorHeader} data-inspector-header="true">
                 <ChatCircleDots size={17} />
                 <strong>文件预览</strong>
               </header>

@@ -46,8 +46,8 @@ export const TRAFFIC_LIGHT_INSET_PX = 28;
  */
 export const TRAFFIC_LIGHT_GROUP_RIGHT_PX = 69;
 
-/** 侧栏收起后有多宽；窗口控制已经归标题栏，不再影响侧栏几何。 */
-export const COLLAPSED_SIDEBAR_PX = 64;
+/** 侧栏关闭后的宽度；关闭就是不占布局，不保留图标窄轨。 */
+export const COLLAPSED_SIDEBAR_PX = 0;
 /** 普通页面和系统标题栏平台使用的应用标题栏高度。 */
 export const TITLEBAR_HEIGHT_PX = 54;
 /** macOS 覆盖式标题栏需要容纳系统交通灯。 */
@@ -67,7 +67,7 @@ export interface WindowChrome {
   readonly customWindowControls: boolean;
   /** 顶部安全区高度；不接管标题栏时是 0。 */
   readonly insetPx: number;
-  /** 侧栏收起后的宽度；窗口控制已经归标题栏，因此各平台一致。 */
+  /** 侧栏关闭后的宽度；各平台都是零。 */
   readonly collapsedSidebarPx: number;
   /** 应用标题栏高度。 */
   readonly titlebarHeightPx: number;

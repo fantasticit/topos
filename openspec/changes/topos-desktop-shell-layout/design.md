@@ -40,6 +40,20 @@
 | 第二层 | 任务标题／最右文件预览标题 | 与 macOS 相同 |
 | 侧栏关闭 | 导航列宽度为 0 | 导航列宽度为 0 |
 
+### v2 实现验收
+
+| 状态 | 实现截图 |
+| --- | --- |
+| Windows · 侧栏展开 · 亮色 | ![Windows 展开实现](assets/shell-layout-implemented-v2-windows-expanded-light.png) |
+| Windows · 侧栏关闭 · 亮色 | ![Windows 关闭实现](assets/shell-layout-implemented-v2-windows-collapsed-light.png) |
+| macOS · 侧栏展开 · 亮色 | ![macOS 展开实现](assets/shell-layout-implemented-v2-macos-expanded-light.png) |
+| macOS · 侧栏关闭 · 暗色 | ![macOS 关闭暗色实现](assets/shell-layout-implemented-v2-macos-collapsed-dark.png) |
+
+实现以真实 `AppShell`、`AppWorkbar`、顶部应用按钮和预览列组件渲染。浏览器夹具不伪造
+macOS 原生交通灯，只验证应用按钮位于交通灯安全区之后；Windows 自绘窗口控制参与截图。
+任务标题与预览标题处于第二层同一基线，侧栏关闭后主内容从窗口左侧开始，且侧栏内部按钮
+从 DOM 卸载，不会以零宽形态残留在键盘顺序中。
+
 ## UX 初稿
 
 ### S1 macOS · 展开侧栏 + 最右文件预览
