@@ -1,6 +1,7 @@
 import type { ArtifactPreview, PreviewInput, PreviewProvider } from '@topos/core';
 const DEFAULT_MAX_INPUT_BYTES = 100 * 1024 * 1024;
 const DEFAULT_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
+const PPTX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 const OFFICE_MEDIA_TYPES = new Set([
   'application/msword',
@@ -40,6 +41,25 @@ export function createPdfPreviewProvider(): PreviewProvider {
       resource: { locator: input.locator, mediaType: 'application/pdf' },
     }),
   };
+}
+
+/** PPTX 由 webview 内的只读阅读器消费；宿主只复用原件，不读取也不复制。 */
+export function createPptxPreviewProvider(): PreviewProvider {
+  return {
+    name: 'pptx-direct@1',
+    supports: (mediaType, name) =>
+      mediaType === PPTX_MEDIA_TYPE ||
+      ((mediaType === '' || mediaType === 'application/octet-stream') &&
+        extensionOf(name) === '.pptx'),
+    generate: async (input) => ({
+      resource: { locator: input.locator, mediaType: PPTX_MEDIA_TYPE },
+    }),
+  };
+}
+
+/** 宿主组合根只装配“内置直通提供方”，具体格式仍由本适配器拥有。 */
+export function createBuiltInDirectPreviewProviders(): readonly PreviewProvider[] {
+  return [createPdfPreviewProvider(), createPptxPreviewProvider()];
 }
 
 /** Office 格式统一派生成 PDF；转换进程的边界由宿主实现注入。 */
@@ -83,16 +103,20 @@ export function createLibreOfficePreviewProvider(
 }
 
 function isOfficeFilename(name: string | undefined): boolean {
-  const extension = name
+  const extension = extensionOf(name);
+  return (
+    extension !== undefined &&
+    ['.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx'].includes(extension)
+  );
+}
+
+function extensionOf(name: string | undefined): string | undefined {
+  return name
     ?.replaceAll('\\', '/')
     .split('/')
     .pop()
     ?.toLowerCase()
     .match(/\.[^.]+$/u)?.[0];
-  return (
-    extension !== undefined &&
-    ['.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx'].includes(extension)
-  );
 }
 
 async function generateOfficePreview(

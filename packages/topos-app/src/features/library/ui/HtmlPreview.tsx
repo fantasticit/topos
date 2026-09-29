@@ -1,5 +1,5 @@
 import { Radio } from 'antd';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './html-preview.module.css';
 
 function previewContent(content: string): string {
@@ -30,9 +30,56 @@ function previewContent(content: string): string {
     'html,body,*{scrollbar-width:none!important;scrollbar-gutter:auto!important;}' +
     ':is(#topos-preview-scrollbar-guard,*)::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;}' +
     '</style>';
+  const runtime = `<script data-topos-preview="true">
+(() => {
+  const measured = (node) => typeof node?.offsetLeft === 'number';
+  const leftOf = (element) => {
+    let left = 0;
+    let current = element;
+    while (measured(current)) {
+      left += current.offsetLeft;
+      current = current.offsetParent;
+    }
+    return left;
+  };
+  const widthOf = () => {
+    let width = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0);
+    for (const element of document.body?.querySelectorAll('*') ?? []) {
+      if (measured(element)) {
+        width = Math.max(width, leftOf(element) + element.offsetWidth, element.scrollWidth);
+      }
+    }
+    return Math.ceil(width);
+  };
+  let pending = 0;
+  const report = () => {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => {
+      for (const element of document.querySelectorAll('*')) {
+        element.style.setProperty('scrollbar-width', 'none', 'important');
+        element.style.setProperty('scrollbar-gutter', 'auto', 'important');
+      }
+      parent.postMessage({ type: 'topos.html-preview.layout.v1', width: widthOf() }, '*');
+    });
+  };
+  const ready = () => {
+    report();
+    new ResizeObserver(report).observe(document.documentElement);
+    if (document.body) {
+      new MutationObserver(report).observe(document.body, { childList: true, subtree: true });
+    }
+  };
+  document.readyState === 'loading'
+    ? document.addEventListener('DOMContentLoaded', ready, { once: true })
+    : ready();
+  addEventListener('load', report, { once: true });
+  addEventListener('resize', report);
+})();
+</script>`;
+  const additions = `${style}${runtime}`;
   return dimensions.includes('</head>')
-    ? dimensions.replace('</head>', `${style}</head>`)
-    : `${style}${dimensions}`;
+    ? dimensions.replace('</head>', `${additions}</head>`)
+    : `${additions}${dimensions}`;
 }
 
 /**
@@ -76,34 +123,34 @@ export function intrinsicDocumentWidth(document: Document): number {
   return Math.ceil(width);
 }
 
-function hidePreviewScrollbars(document: Document): void {
-  // 文件自带的 ID 规则和内联 !important 都可能盖过预览样式，加载后逐个覆盖。
-  for (const element of document.querySelectorAll<HTMLElement>('*')) {
-    element.style.setProperty('scrollbar-width', 'none', 'important');
-    element.style.setProperty('scrollbar-gutter', 'auto', 'important');
+const MAX_DOCUMENT_WIDTH = 32_768;
+
+export function htmlPreviewWidthOf(
+  event: Pick<MessageEvent, 'data' | 'source'>,
+  source: Window | null,
+): number | undefined {
+  if (event.source !== source || typeof event.data !== 'object' || event.data === null) {
+    return undefined;
   }
+  const message = event.data as { type?: unknown; width?: unknown };
+  if (
+    message.type !== 'topos.html-preview.layout.v1' ||
+    typeof message.width !== 'number' ||
+    !Number.isFinite(message.width) ||
+    message.width <= 0
+  ) {
+    return undefined;
+  }
+  return Math.min(MAX_DOCUMENT_WIDTH, Math.ceil(message.width));
 }
 
-/** 脚本始终禁用；同源权限只用于宿主测量静态文档的布局宽度。 */
-export function HtmlPreview({ content }: { content: string }) {
+/** 文档脚本在不透明来源沙箱内运行；父页面只接收有限的布局宽度。 */
+export function HtmlPreview({ content, src }: { content: string; src?: string | undefined }) {
   const viewport = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [fit, setFit] = useState(true);
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [documentWidth, setDocumentWidth] = useState(0);
-  const measure = useCallback(() => {
-    const document = frame.current?.contentDocument;
-    if (document?.body) {
-      setDocumentWidth(intrinsicDocumentWidth(document));
-    }
-  }, []);
-  const handleLoad = useCallback(() => {
-    const document = frame.current?.contentDocument;
-    if (document) {
-      hidePreviewScrollbars(document);
-    }
-    measure();
-  }, [measure]);
   useEffect(() => {
     const element = viewport.current;
     if (!element) {
@@ -119,13 +166,19 @@ export function HtmlPreview({ content }: { content: string }) {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    const request = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(request);
-  }, [size.width, size.height, content, measure]);
+    const receive = (event: MessageEvent): void => {
+      const next = htmlPreviewWidthOf(event, frame.current?.contentWindow ?? null);
+      if (next !== undefined) {
+        setDocumentWidth(next);
+      }
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, []);
   useEffect(() => {
     setDocumentWidth(0);
     setFit(true);
-  }, [content]);
+  }, [content, src]);
   const width = Math.max(size.width, documentWidth);
   const scale = fit ? Math.min(1, size.width / width) : 1;
   return (
@@ -150,9 +203,8 @@ export function HtmlPreview({ content }: { content: string }) {
           <iframe
             ref={frame}
             title="HTML 预览"
-            sandbox="allow-same-origin"
-            srcDoc={previewContent(content)}
-            onLoad={handleLoad}
+            sandbox="allow-scripts"
+            {...(src === undefined ? { srcDoc: previewContent(content) } : { src })}
             style={{ width, height: size.height / scale, transform: `scale(${scale})` }}
           />
         </div>

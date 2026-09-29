@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>PPTX 预览初稿</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; }
+      body {
+        padding: 30px;
+        color: hsl(var(--foreground));
+        background: hsl(var(--background));
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      }
+      button { color: inherit; font: inherit; }
+      .frame {
+        display: grid;
+        height: calc(100vh - 60px);
+        min-height: 700px;
+        grid-template-columns: 236px minmax(0, 1fr);
+        overflow: hidden;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-lg);
+      }
+      .sidebar { padding: 22px 14px; background: hsl(var(--background)); }
+      .brand { margin: 0 10px 26px; font-size: var(--fs-xl); font-weight: 680; }
+      .nav { display: grid; gap: 6px; }
+      .nav div { padding: 9px 12px; border-radius: var(--radius-control); color: var(--sidebar-text-dim); }
+      .nav .active { color: hsl(var(--foreground)); background: var(--active-bg); font-weight: 620; }
+      main { min-width: 0; padding: 26px 32px 28px; overflow: hidden; }
+      .page-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: 18px; }
+      h1 { margin: 0; font-size: var(--fs-2xl); letter-spacing: -0.022em; }
+      .caption { color: hsl(var(--foreground) / 0.65); font-size: var(--fs-xs); }
+      .toolbar { display: flex; gap: 10px; margin-bottom: 16px; }
+      .search { flex: 1; padding: 9px 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); color: hsl(var(--foreground) / 0.58); }
+      .filter { padding: 9px 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: hsl(var(--card)); }
+      .workbench { display: grid; height: calc(100% - 106px); grid-template-columns: minmax(280px, 0.72fr) 8px minmax(560px, 1.28fr); }
+      .files { overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card) 0 0 var(--radius-card); }
+      .row { display: grid; grid-template-columns: 1fr 80px 90px; gap: 12px; padding: 13px 15px; border-bottom: 1px solid hsl(var(--border)); font-size: var(--fs-sm); }
+      .row.head { color: hsl(var(--foreground) / 0.62); background: hsl(var(--muted)); font-size: var(--fs-xs); font-weight: 620; }
+      .row.selected { background: var(--active-bg); }
+      .row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .divider { position: relative; }
+      .divider::after { position: absolute; inset: 0 3px; content: ""; background: hsl(var(--border)); }
+      .preview { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 0 var(--radius-panel) var(--radius-panel) 0; background: var(--surface-content); }
+      .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-bottom: 1px solid hsl(var(--border)); }
+      .identity { min-width: 0; }
+      .identity strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .meta { margin-top: 5px; color: hsl(var(--foreground) / 0.64); font-size: var(--fs-xs); }
+      .actions { display: flex; gap: 6px; }
+      .actions button, .controls button { min-height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-control); background: transparent; }
+      .actions button:hover, .controls button:hover { background: var(--hover-bg); }
+      .preview-body { display: grid; min-height: 0; flex: 1; place-items: center; padding: 24px; background: hsl(var(--muted)); }
+      .reader { width: min(100%, 760px); }
+      .slide { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-card); color: hsl(var(--image-viewer-background)); background: hsl(var(--image-viewer-foreground)); box-shadow: var(--shadow-md); }
+      .slide::before { position: absolute; width: 34%; height: 100%; right: 0; content: ""; background: hsl(var(--tone-blue) / 0.12); }
+      .slide-content { position: absolute; inset: 13% 11%; max-width: 62%; }
+      .slide-kicker { color: hsl(var(--tone-blue)); font-size: clamp(10px, 1.15vw, 15px); font-weight: 660; }
+      .slide-title { margin: 5% 0 4%; font-size: clamp(24px, 3.6vw, 48px); line-height: 1.08; letter-spacing: -0.03em; }
+      .slide-copy { max-width: 31em; color: hsl(var(--image-viewer-background) / 0.7); font-size: clamp(11px, 1.2vw, 16px); line-height: 1.6; }
+      .metric { position: absolute; right: 8%; bottom: 12%; padding: 10px 13px; border-radius: var(--radius-control); color: hsl(var(--tone-green)); background: hsl(var(--image-viewer-foreground)); font-size: var(--fs-sm); font-weight: 640; box-shadow: var(--shadow-sm); }
+      .controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+      .page-number { min-width: 74px; color: hsl(var(--foreground) / 0.68); text-align: center; font-variant-numeric: tabular-nums; }
+      .play { color: hsl(var(--card)) !important; background: hsl(var(--accent)) !important; }
+      .stamp { position: fixed; right: 42px; bottom: 10px; color: hsl(var(--foreground) / 0.58); font-size: var(--fs-2xs); }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <aside class="sidebar">
+        <div class="brand">小搭</div>
+        <div class="nav">
+          <div>开始工作</div><div>工作区</div><div class="active">资料库</div><div>智能体</div><div>插件</div><div>定时任务</div>
+        </div>
+      </aside>
+      <main>
+        <div class="page-head"><div><h1>资料库</h1><div class="caption">集中查看任务交付的文件</div></div><div class="caption">共 128 项</div></div>
+        <div class="toolbar"><div class="search">搜索文件名称</div><button class="filter">全部类型</button></div>
+        <div class="workbench">
+          <section class="files">
+            <div class="row head"><span>名称</span><span>类型</span><span>更新时间</span></div>
+            <div class="row selected"><span>2026 年度经营规划.pptx</span><span>演示文稿</span><span>刚刚</span></div>
+            <div class="row"><span>市场分析数据.xlsx</span><span>表格</span><span>8 分钟前</span></div>
+            <div class="row"><span>项目复盘纪要.docx</span><span>文档</span><span>昨天</span></div>
+          </section>
+          <div class="divider" aria-hidden="true"></div>
+          <aside class="preview">
+            <header class="preview-head">
+              <div class="identity"><strong>2026 年度经营规划.pptx</strong><div class="meta">可用　演示文稿　8.6 MB　刚刚</div></div>
+              <div class="actions"><button>下载</button><button>打开位置</button><button>关闭</button></div>
+            </header>
+            <div class="preview-body">
+              <div class="reader">
+                <div class="slide">
+                  <div class="slide-content"><div class="slide-kicker">年度经营规划</div><div class="slide-title">从目标到执行<br />建立一致的增长节奏</div><div class="slide-copy">围绕重点市场、产品组合与组织能力，形成可衡量、可复盘的年度行动框架。</div></div>
+                  <div class="metric">目标完成率　86%</div>
+                </div>
+                <div class="controls"><button>上一页</button><span class="page-number">1 / 18</span><button>下一页</button><button class="play">开始放映</button></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+    <div class="stamp" id="stamp">PPTX 预览初稿 · v1 · 就绪态 · 亮色</div>
+    <script>
+      const dark = new URLSearchParams(location.search).get('theme') === 'dark';
+      document.documentElement.dataset.scheme = dark ? 'dark' : 'light';
+      document.getElementById('stamp').textContent = `PPTX 预览初稿 · v1 · 就绪态 · ${dark ? '暗色' : '亮色'}`;
+    </script>
+  </body>
+</html>

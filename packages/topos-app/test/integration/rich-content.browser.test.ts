@@ -14,7 +14,24 @@ beforeAll(async () => {
   server = await createServer({
     root,
     configFile: false,
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        name: 'html-preview-fixture',
+        configureServer(current) {
+          current.middlewares.use('/html-preview/browser-token', (_request, response) => {
+            response.setHeader('Content-Type', 'text/html; charset=utf-8');
+            response.setHeader(
+              'Content-Security-Policy',
+              "default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'",
+            );
+            response.end(
+              '<p data-hosted-script="pending">hosted</p><script>document.querySelector("[data-hosted-script]").dataset.hostedScript="executed";parent.document.body.dataset.escaped="hosted"</script>',
+            );
+          });
+        },
+      },
+    ],
     resolve: { alias: { '@': path.join(root, 'src') } },
     server: { host: '127.0.0.1', port: 0 },
   });
@@ -46,17 +63,19 @@ async function resizeHtmlPreviewHeight(page: Page): Promise<void> {
 }
 
 async function htmlPreviewFits(page: Page): Promise<boolean> {
-  return page.locator('iframe[title="HTML 预览"]').evaluate((element) => {
+  const fixedWidth = await page
+    .frameLocator('iframe[title="HTML 预览"]')
+    .locator('[data-fixed-canvas], article')
+    .evaluate((element) => (element as HTMLElement).offsetWidth);
+  return page.locator('iframe[title="HTML 预览"]').evaluate((element, width) => {
     const frame = element as HTMLIFrameElement;
-    const fixed = frame.contentDocument?.querySelector<HTMLElement>('[data-fixed-canvas], article');
     const viewport = frame.parentElement?.parentElement;
-    if (!fixed || !viewport) {
+    if (!viewport) {
       return false;
     }
-    const visualWidth =
-      (fixed.offsetWidth * frame.getBoundingClientRect().width) / frame.clientWidth;
+    const visualWidth = (width * frame.getBoundingClientRect().width) / frame.clientWidth;
     return visualWidth <= viewport.clientWidth + 1;
-  });
+  }, fixedWidth);
 }
 
 it('富内容在宽窄屏中单独滚动，图片实际加载并支持点击预览', async () => {
@@ -275,17 +294,11 @@ it('HTML 固定宽页面适应侧栏宽度，并能切回原始尺寸', async ()
     await page.locator('[data-library-id="1"]').click();
     const frame = page.locator('iframe[title="HTML 预览"]');
     await frame.waitFor();
-    await page.waitForFunction(() => {
-      const frame = document.querySelector('iframe');
-      const article = frame?.contentDocument?.querySelector('article');
-      if (!frame || !article) {
-        return false;
-      }
-      return (
-        (article.scrollWidth * frame.getBoundingClientRect().width) / frame.clientWidth <=
-        frame.parentElement!.parentElement!.clientWidth + 1
-      );
-    });
+    await expect.poll(() => htmlPreviewFits(page)).toBe(true);
+    await page
+      .frameLocator('iframe[title="HTML 预览"]')
+      .locator('[data-script-state="executed"]')
+      .waitFor();
     await resizeHtmlPreviewHeight(page);
     expect(await htmlPreviewFits(page)).toBe(true);
     await page.getByText('原始尺寸', { exact: true }).click();
@@ -293,6 +306,27 @@ it('HTML 固定宽页面适应侧栏宽度，并能切回原始尺寸', async ()
       1280,
     );
     expect(await page.locator('body').getAttribute('data-escaped')).toBeNull();
+  } finally {
+    await page.close();
+  }
+});
+
+it('宿主短期地址中的HTML脚本可执行但不能访问父页面', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${baseUrl}test/rich-content.html?surface=library-hosted`, { timeout: 15000 });
+    await page.locator('[data-library-id="1"]').click();
+    const frame = page.locator('iframe[title="HTML 预览"]');
+    await page
+      .frameLocator('iframe[title="HTML 预览"]')
+      .locator('[data-hosted-script="executed"]')
+      .waitFor();
+    expect([
+      await frame.getAttribute('src'),
+      await frame.getAttribute('srcdoc'),
+      await page.locator('body').getAttribute('data-escaped'),
+    ]).toEqual([`${baseUrl}html-preview/browser-token`, null, null]);
   } finally {
     await page.close();
   }
@@ -311,17 +345,7 @@ it('对话信息流里的 HTML 展开后有可见视口，不会只剩预览控�
       .frameLocator('iframe[title="HTML 预览"]')
       .locator('[data-fixed-canvas]');
     await fixedCanvas.waitFor();
-    await page.waitForFunction(() => {
-      const frame = document.querySelector<HTMLIFrameElement>('iframe[title="HTML 预览"]');
-      const canvas = frame?.contentDocument?.querySelector<HTMLElement>('[data-fixed-canvas]');
-      const viewport = frame?.parentElement?.parentElement;
-      if (!frame || !canvas || !viewport) {
-        return false;
-      }
-      const visualWidth =
-        (canvas.offsetWidth * frame.getBoundingClientRect().width) / frame.clientWidth;
-      return visualWidth <= viewport.clientWidth + 1;
-    });
+    await expect.poll(() => htmlPreviewFits(page)).toBe(true);
     await resizeHtmlPreviewHeight(page);
     expect(await htmlPreviewFits(page)).toBe(true);
   } finally {

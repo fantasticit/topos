@@ -1,6 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { HtmlPreview, intrinsicDocumentWidth } from '@/features/library/ui/HtmlPreview.js';
+import {
+  HtmlPreview,
+  htmlPreviewWidthOf,
+  intrinsicDocumentWidth,
+} from '@/features/library/ui/HtmlPreview.js';
 
 const REAL_RESIZE_OBSERVER = globalThis.ResizeObserver;
 
@@ -46,10 +50,11 @@ it('HTML预览为带固有宽高的canvas注入预览尺寸，并保留适应宽
   expect(frame.getAttribute('srcdoc')).toContain('width:480px;height:480px');
   expect(frame.getAttribute('srcdoc')).toContain('width:max-content');
   expect(frame.getAttribute('srcdoc')).not.toContain('overflow-x:hidden');
+  expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
   expect(screen.getByRole('radio', { name: '适应宽度' })).toBeDefined();
 });
 
-it('HTML适宽后只有容器高度变化时继续保留固有宽度与缩放比例', () => {
+it('HTML适宽后只有容器高度变化时继续保留沙箱报告的固有宽度与缩放比例', () => {
   const observer = recordingResizeObserver();
   const { container } = render(
     <HtmlPreview content="<html><body><article>report</article></body></html>" />,
@@ -62,17 +67,14 @@ it('HTML适宽后只有容器高度变化时继续保留固有宽度与缩放比
   });
   act(observer.fire);
 
-  const document = frame.contentDocument!;
-  document.body.innerHTML = '<article>report</article>';
-  const article = document.querySelector<HTMLElement>('article')!;
-  for (const element of [document.documentElement, document.body]) {
-    Object.defineProperty(element, 'scrollWidth', { configurable: true, value: 600 });
-  }
-  Object.defineProperties(article, {
-    offsetWidth: { configurable: true, value: 1200 },
-    scrollWidth: { configurable: true, value: 1200 },
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'topos.html-preview.layout.v1', width: 1200 },
+        source: frame.contentWindow,
+      }),
+    );
   });
-  fireEvent.load(frame);
   expect(frame.style.width).toBe('1200px');
   expect(frame.style.transform).toBe('scale(0.5)');
 
@@ -81,6 +83,25 @@ it('HTML适宽后只有容器高度变化时继续保留固有宽度与缩放比
 
   expect(frame.style.width).toBe('1200px');
   expect(frame.style.transform).toBe('scale(0.5)');
+});
+
+it('HTML布局消息只接受当前沙箱窗口的有限正数', () => {
+  const source = window;
+  expect([
+    htmlPreviewWidthOf(
+      { data: { type: 'topos.html-preview.layout.v1', width: 1400.2 }, source },
+      source,
+    ),
+    htmlPreviewWidthOf(
+      { data: { type: 'topos.html-preview.layout.v1', width: 999_999 }, source },
+      source,
+    ),
+    htmlPreviewWidthOf(
+      { data: { type: 'topos.html-preview.layout.v1', width: 100 }, source: null },
+      source,
+    ),
+    htmlPreviewWidthOf({ data: { type: 'other', width: 100 }, source }, source),
+  ]).toEqual([1401, 32_768, undefined, undefined]);
 });
 
 it('HTML适宽测量遇到没有盒模型读数的元素时照常给出固定画布宽度', () => {

@@ -2,7 +2,10 @@ import { createProcessContext } from '@topos/core';
 
 import type { HostOptions } from './host-options.js';
 import { createImageThumbnailProvider } from './image-preview.js';
-import { createLibreOfficePreviewProvider, createPdfPreviewProvider } from './office-preview.js';
+import {
+  createBuiltInDirectPreviewProviders,
+  createLibreOfficePreviewProvider,
+} from './office-preview.js';
 
 export function createHostProcessContext(options: HostOptions) {
   return createProcessContext({
@@ -10,7 +13,7 @@ export function createHostProcessContext(options: HostOptions) {
     ...(options.homedir === undefined ? {} : { homedir: options.homedir }),
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     previewProviders: [
-      createPdfPreviewProvider(),
+      ...createBuiltInDirectPreviewProviders(),
       /*
        * **图片这一档不要求部署方注入任何东西**，与 Office 那一档刻意不同：它不起进程、
        * 不碰本机可执行文件，只用 `node:zlib`。所以它无条件装上，缺省就是能用的。

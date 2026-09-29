@@ -106,7 +106,7 @@ describe('打开宿主桥', () => {
     });
     bridge.attach('s1');
     bridge.close();
-    expect(seen).toEqual([]);
+    expect([seen, bridge.previewOrigin]).toEqual([[], 'http://127.0.0.1:9']);
   });
 
   /**

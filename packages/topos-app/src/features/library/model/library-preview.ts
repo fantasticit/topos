@@ -4,9 +4,13 @@ export interface RetrievedPayload {
   readonly name?: string;
   readonly mediaType: string;
   readonly bytes: string;
+  /** 客户端根据宿主端口与短期预览凭据组装；宿主 RPC 不直接返回 URL。 */
+  readonly htmlPreviewUrl?: string;
 }
 
-export type PreviewMode = 'html' | 'image' | 'markdown' | 'text' | 'pdf' | 'degraded';
+export type PreviewMode = 'html' | 'image' | 'markdown' | 'text' | 'pdf' | 'pptx' | 'degraded';
+
+const PPTX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 const TEXTUAL = new Set([
   'application/json',
@@ -174,6 +178,9 @@ function filenameModeOf(name: string): PreviewMode | undefined {
   if (IMAGE_EXTENSIONS.has(extension)) {
     return 'image';
   }
+  if (extension === 'pptx') {
+    return 'pptx';
+  }
   return TEXT_EXTENSIONS.has(extension) || TEXT_FILENAMES.has(leaf) ? 'text' : undefined;
 }
 
@@ -225,6 +232,9 @@ export function previewModeOf(mediaType: string, name: string = '', bytes?: stri
   }
   if (normalized === 'application/pdf') {
     return 'pdf';
+  }
+  if (normalized === PPTX_MEDIA_TYPE) {
+    return 'pptx';
   }
   if (normalized === 'text/markdown' || normalized === 'text/x-markdown') {
     return 'markdown';

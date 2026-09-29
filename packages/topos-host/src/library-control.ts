@@ -4,6 +4,7 @@ import { deleteArtifactFile } from './library-rpc.js';
 import { thumbnailArtifact } from './library-thumbnail.js';
 import { optionalString, requiredString } from './json-rpc.js';
 import { failWorkspace, HostError } from './errors.js';
+import { grantHtmlPreview } from './html-preview.js';
 import type { ToposHost } from './host.js';
 import {
   artifactQueryOf,
@@ -114,5 +115,15 @@ export async function handleLibrary(
   if (retrieveHasUrlField(payload)) {
     throw new HostError('CONTRACT', '取回契约不得含 URL 字段。');
   }
-  return payload;
+  const mediaType = payload.mediaType.split(';', 1)[0]?.trim().toLowerCase();
+  const html = mediaType === 'text/html' || /\.html?$/iu.test(payload.name ?? '');
+  return html
+    ? {
+        ...payload,
+        htmlPreviewToken: grantHtmlPreview(
+          host,
+          Buffer.from(payload.bytes, 'base64').toString('utf8'),
+        ),
+      }
+    : payload;
 }

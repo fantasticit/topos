@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { createLibreOfficePreviewProvider, createPdfPreviewProvider } from '@/office-preview.js';
+import {
+  createLibreOfficePreviewProvider,
+  createPdfPreviewProvider,
+  createPptxPreviewProvider,
+} from '@/office-preview.js';
 
 describe('PDF 预览提供方', () => {
   it('直接复用原始对象，不复制字节也不制造地址', async () => {
@@ -24,6 +28,34 @@ describe('PDF 预览提供方', () => {
     expect(preview.resource).toEqual({
       locator: 'original-pdf',
       mediaType: 'application/pdf',
+    });
+  });
+});
+
+describe('PPTX 预览提供方', () => {
+  it('复用原始 PPTX 对象，既不转码也不复制字节', async () => {
+    let reads = 0;
+    const provider = createPptxPreviewProvider();
+    const preview = await provider.generate({
+      locator: 'original-pptx',
+      digest: 'p'.repeat(64),
+      mediaType: 'application/octet-stream',
+      bytes: 1024,
+      name: 'deck.PPTX',
+      read: async () => {
+        reads += 1;
+        return new Uint8Array();
+      },
+      write: async () => 'unexpected',
+    });
+
+    expect(provider.supports('application/octet-stream', 'deck.PPTX')).toBe(true);
+    expect(provider.supports('', 'deck.pptx')).toBe(true);
+    expect(provider.supports('application/vnd.ms-powerpoint', 'deck.ppt')).toBe(false);
+    expect(reads).toBe(0);
+    expect(preview.resource).toEqual({
+      locator: 'original-pptx',
+      mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     });
   });
 });
