@@ -93,6 +93,26 @@ describe('跨平台桌面框架', () => {
     await collapsed.close();
   });
 
+  it.each(['macos', 'windows'] as const)(
+    '%s 独立页面滚动后仍在标题底部保留固定留白',
+    async (platform) => {
+      const page = await open(platform, { content: 'pane' });
+      const pane = page.locator('[data-pane-body]');
+
+      await pane.evaluate((node) => {
+        node.scrollTop = 320;
+      });
+
+      const title = await page.locator('[data-testid="workbar-title"]').boundingBox();
+      const paneBox = await pane.boundingBox();
+      const gap = (paneBox?.y ?? 0) - ((title?.y ?? 0) + (title?.height ?? 0));
+
+      expect(await pane.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+      expect(gap).toBe(16);
+      await page.close();
+    },
+  );
+
   it('macOS 为系统红绿灯留出顶部左侧区域', async () => {
     const page = await open('macos');
     const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();

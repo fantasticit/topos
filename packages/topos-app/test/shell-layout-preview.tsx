@@ -92,11 +92,12 @@ function Preview() {
           >
             <section className={layout.conversationColumn}>
               {contentMode === 'pane' ? (
-                <div data-pane-body style={{ padding: '20px var(--space-page-inline)' }}>
+                <div data-pane-body data-scroll-pane className={layout.body}>
                   <div
                     data-pane-first-control
                     style={{ height: 42, border: '1px solid currentColor', opacity: 0.35 }}
                   />
+                  <div style={{ height: 1400 }} aria-hidden="true" />
                 </div>
               ) : (
                 <>

@@ -28,9 +28,9 @@ describe('独立页面的标题带', () => {
   });
 
   it('页面标题只在 macOS 覆盖式标题栏下恢复独立起始区', () => {
-    expect(declaration(PANE_BAR, 'padding-block')).toBe('0');
+    expect(declaration(PANE_BAR, 'padding-block')).toBe('10px var(--space-title-scroll-gap)');
     expect(WORKBAR).toContain("html[data-platform='macos'][data-titlebar='overlay']");
-    expect(WORKBAR).toContain('padding-block: var(--space-page-title-block) 0');
+    expect(WORKBAR).toContain('var(--space-title-scroll-gap)');
     expect(declaration(PANE_CONTENT, 'min-height')).toBe('0');
     expect(declaration('\\.content', 'min-height')).toBe('42px');
   });

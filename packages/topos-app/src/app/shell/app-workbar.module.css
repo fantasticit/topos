@@ -16,7 +16,13 @@
 
 /* 页面标题在第二层内容标题行中垂直居中。 */
 .bar[data-workbar-layout='pane'] {
-  padding-block: 0;
+  /*
+   * Windows 原先在 48px 槽里把 28px 标题垂直居中，上沿自然得到 10px。把这笔显式保留，
+   * 再由工作栏自己持有底部安全带：正文滚动后，留白不会像 `.body` 的上内边距一样离场。
+   */
+  height: auto;
+  min-height: 0;
+  padding-block: 10px var(--space-title-scroll-gap);
   padding-inline: var(--shell-workbar-left-safe, 0px) 0;
 }
 
@@ -29,9 +35,8 @@
  * 假修复。Windows 继续走上面的 48px 第二层标题栏，不读取这一支。
  */
 :global(html[data-platform='macos'][data-titlebar='overlay']) .bar[data-workbar-layout='pane'] {
-  height: auto;
-  min-height: 0;
-  padding-block: calc(var(--space-page-title-block) + var(--shell-pane-top-offset, 0px)) 0;
+  padding-block: calc(var(--space-page-title-block) + var(--shell-pane-top-offset, 0px))
+    var(--space-title-scroll-gap);
   padding-inline: 0;
 }
 
