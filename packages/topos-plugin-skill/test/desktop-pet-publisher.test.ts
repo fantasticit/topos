@@ -31,7 +31,7 @@ function chunk(type: string, payload: Buffer): Buffer {
   ]);
 }
 
-function webp(width: number, height: number): Buffer {
+function emptyWebp(width: number, height: number): Buffer {
   const extended = Buffer.alloc(10);
   extended.writeUIntLE(width - 1, 4, 3);
   extended.writeUIntLE(height - 1, 7, 3);
@@ -45,6 +45,9 @@ function webp(width: number, height: number): Buffer {
   riff.writeUInt32LE(body.length, 4);
   return Buffer.concat([riff, body]);
 }
+
+const petAssets = path.resolve(import.meta.dirname, '../../topos-plugin-desktop-pet/assets/pets');
+const textureFrameCounts = [54, 72, 72, 36, 45, 72, 54, 54, 54] as const;
 
 function fixture(): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-pet-skill-'));
@@ -64,7 +67,7 @@ function fixture(): string {
       motion: 'motion.json',
     }),
   );
-  fs.writeFileSync(path.join(root, 'spritesheet.webp'), webp(1536, 2288));
+  fs.copyFileSync(path.join(petAssets, 'mai-senpai.webp'), path.join(root, 'spritesheet.webp'));
   fs.writeFileSync(
     path.join(root, 'motion.json'),
     JSON.stringify({
@@ -76,11 +79,11 @@ function fixture(): string {
         id,
         row,
         strip: `motion/row-${String(row)}.webp`,
-        keyFrameCount: 1,
-        textureFrameCount: 24,
+        keyFrameCount: 6,
+        textureFrameCount: textureFrameCounts[row],
         textureColumns: 12,
-        loopFrameCount: 24,
-        onceFrameCount: 24,
+        loopFrameCount: textureFrameCounts[row],
+        onceFrameCount: textureFrameCounts[row],
         fps: 24,
         interpolate: false,
         blockedBlendFrames: [],
@@ -88,7 +91,10 @@ function fixture(): string {
     }),
   );
   for (let row = 0; row < actions.length; row += 1) {
-    fs.writeFileSync(path.join(root, `motion/row-${String(row)}.webp`), webp(2304, 416));
+    fs.copyFileSync(
+      path.join(petAssets, `smooth/mai-senpai/row-${String(row)}.webp`),
+      path.join(root, `motion/row-${String(row)}.webp`),
+    );
   }
   return root;
 }
@@ -132,5 +138,16 @@ describe('桌宠技能发布工具', () => {
 
     expect(checked.status).not.toBe(0);
     expect(checked.stderr).toContain('宠物包没有格式版本');
+  });
+
+  it('拒绝只有尺寸头、没有可解码图像载荷的 WebP', () => {
+    const source = fixture();
+    fs.writeFileSync(path.join(source, 'spritesheet.webp'), emptyWebp(1536, 2288));
+    const script = path.join(BUILTIN_SKILLS_DIR, 'create-desktop-pet/scripts/publish-pet.mjs');
+
+    const checked = spawnSync(process.execPath, [script, 'check', source], { encoding: 'utf8' });
+
+    expect(checked.status).not.toBe(0);
+    expect(checked.stderr).toContain('缺少完整的 WebP 图像数据');
   });
 });

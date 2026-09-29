@@ -172,6 +172,7 @@ function validateMotionAction(action, row, pixelRatio) {
 }
 
 function validateMotion(motion) {
+  rejectVersionFields(motion, 'motion.json');
   if (motion?.renderer !== 'topos-webgl') {
     fail('motion.json 必须使用 topos-webgl。');
   }
@@ -194,6 +195,7 @@ function validateMotion(motion) {
 
 async function validatePackage(directory) {
   const manifest = readJson(path.join(directory, 'pet.json'));
+  rejectVersionFields(manifest, 'pet.json');
   if (manifest.motion !== 'motion.json') {
     fail('Topos 宠物包的 motion 必须指向 motion.json。');
   }
@@ -229,6 +231,17 @@ async function validatePackage(directory) {
     );
   }
   return { manifest, motion };
+}
+
+function rejectVersionFields(value, file) {
+  if (typeof value !== 'object' || value === null) {
+    return;
+  }
+  for (const field of ['version', 'schemaVersion', 'spriteVersionNumber']) {
+    if (Object.hasOwn(value, field)) {
+      fail(`宠物包没有格式版本；请从 ${file} 删除 ${field}。`);
+    }
+  }
 }
 
 async function checkBuiltins(root) {

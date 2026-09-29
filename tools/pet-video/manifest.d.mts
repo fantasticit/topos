@@ -31,8 +31,7 @@ export interface PetClip {
 }
 
 export interface PetManifest {
-  readonly schemaVersion: 3;
-  readonly renderer: 'topos-video-v3';
+  readonly renderer: 'topos-video';
   readonly id: string;
   readonly name: string;
   readonly description: string;

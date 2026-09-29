@@ -281,6 +281,17 @@ function isAura(value: unknown): boolean {
 }
 
 function hasValidPetAnimationFields(row: Record<string, unknown>): boolean {
+  if (typeof row.motion !== 'object' || row.motion === null) {
+    return false;
+  }
+  const motion = row.motion as Record<string, unknown>;
+  if (
+    Object.hasOwn(motion, 'version') ||
+    Object.hasOwn(motion, 'schemaVersion') ||
+    Object.hasOwn(motion, 'spriteVersionNumber')
+  ) {
+    return false;
+  }
   return desktopPetMotionProfileOf(row.motion) !== undefined;
 }
 
@@ -289,6 +300,13 @@ function isInstalledPet(value: unknown): value is StandalonePetAsset {
     return false;
   }
   const row = value as Record<string, unknown>;
+  if (
+    Object.hasOwn(row, 'version') ||
+    Object.hasOwn(row, 'schemaVersion') ||
+    Object.hasOwn(row, 'spriteVersionNumber')
+  ) {
+    return false;
+  }
   return (
     typeof row.id === 'string' &&
     typeof row.name === 'string' &&

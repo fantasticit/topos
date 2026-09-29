@@ -119,6 +119,9 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
   }
   const profile = value as Record<string, unknown>;
   if (
+    Object.hasOwn(profile, 'version') ||
+    Object.hasOwn(profile, 'schemaVersion') ||
+    Object.hasOwn(profile, 'spriteVersionNumber') ||
     profile.renderer !== 'topos-webgl' ||
     profile.cellWidth !== 192 ||
     profile.cellHeight !== 208 ||

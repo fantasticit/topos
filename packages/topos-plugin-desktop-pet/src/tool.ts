@@ -9,11 +9,19 @@ import {
   installUserPet,
   motionManifestProblem,
   petManifestProblem,
+  petVersionFieldProblem,
   type StoredDesktopPet,
   type StoredPetMotion,
 } from './store.js';
 
 export const DESKTOP_PET_INSTALL_TOOL_NAME = 'desktop_pet_install';
+
+export function releaseManifestProblem(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return 'release.json 必须是对象。';
+  }
+  return petVersionFieldProblem(value as Record<string, unknown>, 'release.json');
+}
 
 const SCHEMA: ToolInputSchema = {
   type: 'object',
@@ -95,8 +103,9 @@ async function verifyReleasePackage(
     }
     throw new Error('Topos 宠物包必须包含 release.json。');
   }
-  if (typeof release !== 'object' || release === null) {
-    throw new Error('release.json 必须是对象。');
+  const releaseProblem = releaseManifestProblem(release);
+  if (releaseProblem !== undefined) {
+    throw new Error(releaseProblem);
   }
   const row = release as Record<string, unknown>;
   const manifestRow = manifest as Record<string, unknown>;

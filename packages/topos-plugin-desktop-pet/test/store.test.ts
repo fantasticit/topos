@@ -110,6 +110,20 @@ describe('桌面宠物包', () => {
     expect(motionManifestProblem(motion)).toBeUndefined();
   });
 
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝宠物清单里的遗留版本字段 %s',
+    (field) => {
+      expect(petManifestProblem({ ...manifest, [field]: 2 })).toContain('没有格式版本');
+    },
+  );
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '拒绝动作清单里的遗留版本字段 %s',
+    (field) => {
+      expect(motionManifestProblem({ ...motion, [field]: 2 })).toContain('没有格式版本');
+    },
+  );
+
   it('拒绝低帧动作', () => {
     expect(
       motionManifestProblem({

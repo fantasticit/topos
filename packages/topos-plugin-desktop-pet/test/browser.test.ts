@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { BUILT_IN_ANIMATED_PETS, DEFAULT_DESKTOP_PET, DESKTOP_PETS } from '../src/browser.js';
+import {
+  BUILT_IN_ANIMATED_PETS,
+  DEFAULT_DESKTOP_PET,
+  DESKTOP_PETS,
+  desktopPetMotionProfileOf,
+} from '../src/browser.js';
 
 describe('桌面宠物插件内置目录', () => {
   it('由插件提供全部 20 只高帧宠物，不向运行时泄漏资产版本', () => {
@@ -27,4 +32,12 @@ describe('桌面宠物插件内置目录', () => {
       ),
     ).toBe(true);
   });
+
+  it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
+    '动作解析器拒绝遗留版本字段 %s',
+    (field) => {
+      const motion = BUILT_IN_ANIMATED_PETS[0]?.motion;
+      expect(desktopPetMotionProfileOf({ ...motion, [field]: 2 })).toBeUndefined();
+    },
+  );
 });

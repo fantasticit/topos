@@ -61,7 +61,7 @@ function webpSize(file) {
     } else if (type === 'VP8L' && chunkSize >= 5 && bytes[payload] === 0x2f) {
       const bits = bytes.readUInt32LE(payload + 1);
       size ??= { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
-      hasImagePayload = true;
+      hasImagePayload ||= chunkSize > 10 && ((bits >>> 29) & 0x7) === 0;
     } else if (
       type === 'VP8 ' &&
       chunkSize >= 10 &&
@@ -73,7 +73,10 @@ function webpSize(file) {
         width: bytes.readUInt16LE(payload + 6) & 0x3fff,
         height: bytes.readUInt16LE(payload + 8) & 0x3fff,
       };
-      hasImagePayload = true;
+      const partitionSize =
+        (bytes[payload] >> 5) | (bytes[payload + 1] << 3) | (bytes[payload + 2] << 11);
+      hasImagePayload ||=
+        (bytes[payload] & 1) === 0 && partitionSize > 0 && 10 + partitionSize < chunkSize;
     }
     offset = end + (chunkSize % 2);
   }

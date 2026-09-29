@@ -19,6 +19,8 @@ describe('清单合并', () => {
     expect(merged.clips).toEqual({ idle: { duration: 9.5 }, wave: { duration: 6 } });
     expect(merged.animations).toEqual(existing.animations);
     expect(merged.weights).toEqual(existing.weights);
+    const renderer: 'topos-video' = merged.renderer;
+    expect(renderer).toBe('topos-video');
     expect(merged.renderer).toBe('topos-video');
     expect(merged).not.toHaveProperty('schemaVersion');
   });

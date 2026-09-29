@@ -25,6 +25,15 @@ export const TOPOS_PET_ACTION_IDS = [
 
 const PET_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const OWNER_ONLY = 0o600;
+const PET_VERSION_FIELDS = ['version', 'schemaVersion', 'spriteVersionNumber'] as const;
+
+export function petVersionFieldProblem(
+  value: Record<string, unknown>,
+  file: string,
+): string | undefined {
+  const field = PET_VERSION_FIELDS.find((candidate) => Object.hasOwn(value, candidate));
+  return field === undefined ? undefined : `宠物包没有格式版本；请从 ${file} 删除 ${field}。`;
+}
 
 export interface StoredPetMotionAction {
   readonly id: (typeof TOPOS_PET_ACTION_IDS)[number];
@@ -90,6 +99,10 @@ export function petManifestProblem(value: unknown): string | undefined {
     return 'pet.json 必须是对象。';
   }
   const row = value as Record<string, unknown>;
+  const versionProblem = petVersionFieldProblem(row, 'pet.json');
+  if (versionProblem !== undefined) {
+    return versionProblem;
+  }
   if (row.motion !== 'motion.json') {
     return 'Topos 原生包的 motion 必须指向 motion.json。';
   }
@@ -181,6 +194,10 @@ export function motionManifestProblem(value: unknown): string | undefined {
     return 'motion.json 必须是对象。';
   }
   const row = value as Record<string, unknown>;
+  const versionProblem = petVersionFieldProblem(row, 'motion.json');
+  if (versionProblem !== undefined) {
+    return versionProblem;
+  }
   if (row.renderer !== 'topos-webgl') {
     return 'motion.json 必须使用 topos-webgl。';
   }

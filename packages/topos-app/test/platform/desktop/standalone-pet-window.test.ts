@@ -231,6 +231,19 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot({ getItem: () => serialized })).toEqual(snapshot);
   });
 
+  it.each([
+    ['宠物', { schemaVersion: 2 }],
+    ['动作', { motion: { ...MOTION, spriteVersionNumber: 2 } }],
+  ])('独立窗口拒绝带版本字段的%s快照', (_label, legacyFields) => {
+    const serialized = JSON.stringify({
+      ...SNAPSHOT,
+      selectedPetId: 'azure-muse',
+      pet: { ...nativePet(MOTION), ...legacyFields },
+    });
+
+    expect(readStandalonePetSnapshot({ getItem: () => serialized }).pet).toBeUndefined();
+  });
+
   it('独立窗口拒绝非法内容帧率', () => {
     const serialized = JSON.stringify({
       ...SNAPSHOT,
