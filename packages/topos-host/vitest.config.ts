@@ -175,24 +175,6 @@ export default defineConfig({
         '../topos-connector-feishu/src/client.ts',
       ),
       '@topos/connector-feishu': path.resolve(__dirname, '../topos-connector-feishu/src/index.ts'),
-      '@topos/connector-notion/install': path.resolve(
-        __dirname,
-        '../topos-connector-notion/src/install.ts',
-      ),
-      '@topos/connector-notion/process': path.resolve(
-        __dirname,
-        '../topos-connector-notion/src/process.ts',
-      ),
-      '@topos/connector-notion': path.resolve(__dirname, '../topos-connector-notion/src/index.ts'),
-      '@topos/connector-canva/install': path.resolve(
-        __dirname,
-        '../topos-connector-canva/src/install.ts',
-      ),
-      '@topos/connector-canva/process': path.resolve(
-        __dirname,
-        '../topos-connector-canva/src/process.ts',
-      ),
-      '@topos/connector-canva': path.resolve(__dirname, '../topos-connector-canva/src/index.ts'),
       '@topos/connector-tencent-meeting/install': path.resolve(
         __dirname,
         '../topos-connector-tencent-meeting/src/install.ts',

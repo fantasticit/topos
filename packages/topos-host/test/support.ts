@@ -119,6 +119,8 @@ export async function withHost<T>(
     pluginTrust?: HostOptions['pluginTrust'];
     /** 插件加载留痕的去处。不给即写 `stderr`。 */
     onPluginNotice?: HostOptions['onPluginNotice'];
+    /** 只供连接器宿主行为用例显式注入；生产装配走 catalog 扩展槽。 */
+    mcpConnectors?: HostOptions['mcpConnectors'];
   } = {},
 ): Promise<T> {
   const home = await tempHome();
@@ -142,6 +144,7 @@ export async function withHost<T>(
     ...(options.maxSubprocesses === undefined ? {} : { maxSubprocesses: options.maxSubprocesses }),
     ...(options.pluginTrust === undefined ? {} : { pluginTrust: options.pluginTrust }),
     ...(options.onPluginNotice === undefined ? {} : { onPluginNotice: options.onPluginNotice }),
+    ...(options.mcpConnectors === undefined ? {} : { mcpConnectors: options.mcpConnectors }),
   });
   try {
     return await run(host, home);

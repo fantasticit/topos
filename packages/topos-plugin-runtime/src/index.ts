@@ -77,3 +77,9 @@ export {
   materializeAgentContributions,
   type MaterializedAgentContributions,
 } from './agent-contributions.js';
+export {
+  materializePluginSlots,
+  type MaterializedPluginSlot,
+  type PluginSlotConsumer,
+  type PluginSlotDescriptor,
+} from './extension-slots.js';

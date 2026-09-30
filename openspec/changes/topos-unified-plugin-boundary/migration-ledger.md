@@ -1,0 +1,87 @@
+# 统一插件边界迁移台账
+
+> 本文件是 `tasks.md` 0.1/0.6/0.9 的逐项关闭账本，不是完成声明。计数基线取自
+> `2026-09-30` 的整树扫描，包含源码、测试、gallery、fixture、构建配置、类型声明和
+> `package.json`；`dist`、`node_modules`、Rust `target` 不计。任何一行只有在平台五包的
+> 静态引用归零、对应行为已迁入所有者包、catalog 路径有 Wire 用例且旧文件已删除后才能
+> 改成“关闭”。
+
+## 扫描口径
+
+保护集合为 `topos-core`、`topos-host`、`topos-app`、`topos-cli`、`topos-desktop`。基线扫描
+命令使用具体 manifest 包名的闭合集合执行 `rg -n`；基线共命中 **1142** 行，当前为
+**1125** 行。表中 `C/H/A/L/D`
+依次表示 core/host/app/cli/desktop 的命中行数。数字不是工作量估算，只是防止引用在迁移中
+被漏掉或改名藏匿；最终验收值必须全部为 `0/0/0/0/0`。
+
+状态含义：
+
+- `入口已统一`：已有 `toposPlugin`、统一 runtime entry，贡献可进入通用 registry；
+- `运行装配单轨`：非空 catalog 下不再同时追加旧工具/Agent 扩展；
+- `待迁出`：平台包仍拥有配置解释、RPC、UI、后台作业、事件 codec 或测试夹具；
+- `关闭`：静态引用、影子实现和旧调用点全部删除，并有删包/空 catalog/行为回归证据。
+
+## 17 个业务插件
+
+| 所有者                              | Manifest 贡献摘要                                                              |     C/H/A/L/D | 当前已迁原语                                                | 尚未关闭的旧所有权与删除证据                                                                                          | 状态   |
+| ----------------------------------- | ------------------------------------------------------------------------------ | ------------: | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------ |
+| `@topos/plugin-work`                | 4 tools · 2 prompts · event · 2 interceptors · executor slot                   | 24/29/17/21/0 | 通用 tool/agent/interceptor descriptor                      | core 工作事件/codec；host executor/RPC；app 转录与活动；CLI/host 配置拼装；对应平台测试迁回插件                       | 待迁出 |
+| `@topos/plugin-subagent`            | 3 tools · prompt · event · agent interceptor · consumes work slot              | 14/18/18/10/0 | 通用 agent descriptor                                       | core 事件与派生运行类型；host/CLI 专家配置；app 卡片/reducer；平台测试                                                | 待迁出 |
+| `@topos/plugin-team`                | 5 tools · 3 prompts · surface · event · agent interceptor · consumes work slot | 17/50/66/11/0 | 通用 tool/agent descriptor                                  | core member codec；host team/session/RPC/executor；app 页面/store/DTO；CLI/host 配置与提示词；gallery/alias           | 待迁出 |
+| `@topos/plugin-workflow`            | 3 tools · prompt · consumes work slot                                          |   4/10/4/13/0 | tool descriptor 已统一；source 从 `topos.workflow` 配置读取 | core 遗留类型/测试；host/CLI source 与 prompt 静态装配；app 展示；测试/alias                                          | 待迁出 |
+| `@topos/plugin-memory`              | 4 tools · prompt · event · 2 interceptors                                      |  14/19/7/11/1 | tool/interceptor descriptor；配置自读                       | core event/projector/scope path；host 模型端口/RPC/后台整理；app 页面/store；CLI/host prompt/config；desktop 产物引用 | 待迁出 |
+| `@topos/plugin-context`             | tool · prompt · event · 3 interceptors                                         |   25/12/1/6/0 | tool/interceptor descriptor                                 | core compaction/spill/event；host/CLI 策略与窗口配置；app 用量接口；平台测试                                          | 待迁出 |
+| `@topos/plugin-artifact`            | 4 tools · prompt · interceptor                                                 |  16/30/5/11/0 | tool/interceptor descriptor                                 | core artifact/library 类型与 scope path；host library/RPC；app 卡片/页面；CLI/host 配置；平台测试                     | 待迁出 |
+| `@topos/plugin-skill`               | tool · prompt                                                                  |  27/28/4/17/1 | tool descriptor                                             | core skill/expert 默认行为与 path；host skill RPC/来源；app 页面；CLI 命令/来源；desktop 打包；测试/alias             | 待迁出 |
+| `@topos/plugin-app-theme`           | 4 tools                                                                        |    0/24/7/0/0 | tool descriptor                                             | host 主题配置/监听/RPC；app 设置与 surface；测试/alias                                                                | 待迁出 |
+| `@topos/plugin-image-understanding` | tool                                                                           |    4/12/3/6/1 | tool descriptor                                             | core 具名端口；host/CLI 模型绑定；app 配置文案；desktop 产物；测试                                                    | 待迁出 |
+| `@topos/plugin-image-generation`    | tool                                                                           |    2/11/0/6/1 | tool descriptor                                             | core 具名端口/事件；host/CLI 模型绑定；desktop 产物；测试                                                             | 待迁出 |
+| `@topos/plugin-mcp`                 | provider slot                                                                  |   0/40/10/8/1 | manifest、通用 slot 物化与 provider 形状校验                | host MCP runtime/RPC/connector registry；app 页面/store；CLI 命令；desktop 产物；测试/alias                           | 待迁出 |
+| `@topos/plugin-wiki`                | 4 tools · prompt · 4 controls · surface                                        |   1/15/29/8/0 | tool descriptor；配置自读                                   | core path 字段；host/CLI prompt/config/commands；app 页面/store/gallery；平台测试/alias                               | 待迁出 |
+| `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service                   |  4/97/57/29/0 | tool descriptor；配置自读                                   | core automation policy/health；host 调度/RPC/诊断；app 页面/store；CLI 命令/探针；大量平台测试/alias                  | 待迁出 |
+| `@topos/plugin-assistant-channels`  | provider slot                                                                  |    0/29/9/0/0 | manifest 与 slot 声明                                       | host assistants/connectors 生命周期与 RPC；app 页面/store；测试/alias                                                 | 待迁出 |
+| `@topos/plugin-desktop-pet`         | tool                                                                           |    0/6/38/0/1 | tool descriptor                                             | host config；app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                              | 待迁出 |
+| `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor                                |   0/73/8/30/1 | 通用 agent descriptor                                       | host supervisor/队列/RPC/事件；app DTO/页面；CLI 命令/runtime；desktop 产物；测试/alias                               | 待迁出 |
+
+## 8 个 provider
+
+| 所有者                             | Manifest 贡献摘要               |  C/H/A/L/D | 目标槽                                                        | 尚未关闭的旧所有权与删除证据                                                | 状态               |
+| ---------------------------------- | ------------------------------- | ---------: | ------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
+| `@topos/connector-canva`           | consumes MCP connector slot     |  0/0/0/0/0 | catalog 槽进入 Host 通用 registry；端点行为留在所有者包       | Host builtin 清单/依赖/alias/具体行为测试已删除；槽 ID 变异可杀死 Wire 用例 | 关闭               |
+| `@topos/connector-feishu`          | consumes MCP connector slot     | 0/18/0/0/1 | MCP catalog 槽已接线；测试改显式注入                          | host `connectors/feishu-*` 认证/接收/队列/投递迁入；desktop 产物引用归零    | 入口已统一，待迁出 |
+| `@topos/connector-github`          | consumes MCP connector slot     |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖已删除        | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出 |
+| `@topos/connector-netease-mail`    | consumes MCP connector slot     |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖已删除        | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出 |
+| `@topos/connector-notion`          | consumes MCP connector slot     |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖/alias 已删除 | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出 |
+| `@topos/connector-tencent-meeting` | consumes MCP connector slot     | 0/11/0/0/2 | MCP catalog 槽已接线；测试改显式注入                          | host 专用 RPC/wrapper 与测试迁回所有者包；desktop 产物引用归零              | 入口已统一，待迁出 |
+| `@topos/assistant-channel-wecom`   | consumes assistant-channel slot |  0/4/0/0/0 | `@topos/plugin-assistant-channels.connectors`                 | host provider registry、metadata 与测试引用归零                             | 入口已统一，待迁出 |
+| `@topos/assistant-channel-weixin`  | consumes assistant-channel slot |  0/6/0/0/0 | `@topos/plugin-assistant-channels.connectors`                 | host provider registry、metadata 与测试引用归零                             | 入口已统一，待迁出 |
+
+## 横切旧轨
+
+| 旧轨                                              | 当前位置        | 目标原语                                   | 关闭判据                                                           |
+| ------------------------------------------------- | --------------- | ------------------------------------------ | ------------------------------------------------------------------ |
+| `toposKernel` loader/trust/commands               | core、host、CLI | 唯一 `toposPlugin` discovery/trust/control | 旧 manifest 拒收，loader 与 wrapper 物理删除，历史迁移有独立 proof |
+| `CAPABILITY_BLOCKS`/`host-capabilities`           | host/app        | manifest capability + 通用状态控制面       | 平台无具体 id、依赖表、文案与开关分支                              |
+| 静态 prompt 目录与 flags                          | core/host/CLI   | owned prompt contribution                  | 空 catalog 不加载任何插件 prompt；禁用立即影响后续 workspace/run   |
+| `run-wiring`/`runtime-plugin-wiring` 具体 imports | host/CLI        | registry materializer + 插件配置/slot      | 两个文件不 import 具体插件；删任一插件包仍构建                     |
+| 专用 RPC 与 DTO                                   | host/app        | generic control/subscription/presentation  | 平台 wire schema 不含插件名、领域类型或错误码                      |
+| app `PLUGIN_SURFACES`、lazy route、tool 文案表    | app/ui          | manifest surface/action/presentation       | synthetic fixture 无 app 改动即可出现；官方 gallery 回插件包       |
+| Tauri pet/connector commands                      | desktop         | native capability proxy / signed companion | desktop 无插件 command、事件、窗口初始化分支                       |
+| Vitest alias/package dependencies/build staging   | 五个平台包      | catalog root + 独立架构 fixture            | 平台 metadata 不解析具体插件；产物仅 catalog root 含插件字节       |
+
+## 行为证据索引
+
+- catalog/discovery/digest：`@topos/plugin-runtime` 的 `workspace-catalog`、`bundled-catalog`、
+  `installed-discovery`、`host-runtime` 用例。
+- 通用贡献进入模型：CLI `test/plugin-runtime-wire.test.ts`；切断 tool materializer 会红，令
+  `catalogActive=false` 回退双轨同样会红。
+- provider 槽进入宿主：Host `test/mcp-connectors/catalog-wire.test.ts`；把 MCP 槽 ID 改错后
+  用例在 registry 查询处变红，逐字节恢复后通过。原 `mcp-connectors/builtin.ts` 已物理删除。
+- 组合根生命周期：CLI `runCli` 与 host `daemon-lifecycle` 验证激活及逆序撤销。
+- 旧行为基线：各插件包行为测试，以及 CLI/host 现存 wiring 测试。平台 wiring 测试将在
+  对应实现迁出时迁回所有者包或独立架构验收包，未迁之前不得删掉以伪造零引用。
+
+## 下一次更新规则
+
+每次迁移一个所有者，必须同时更新：扫描计数、已迁原语、旧调用点、行为用例位置、配置迁移、
+删除证据与状态。只改状态、不附归零扫描和行为证据，视为未关闭。

@@ -736,24 +736,6 @@ importers:
       '@topos/assistant-channel-weixin':
         specifier: workspace:*
         version: link:../topos-assistant-channel-weixin
-      '@topos/connector-canva':
-        specifier: workspace:*
-        version: link:../topos-connector-canva
-      '@topos/connector-feishu':
-        specifier: workspace:*
-        version: link:../topos-connector-feishu
-      '@topos/connector-github':
-        specifier: workspace:*
-        version: link:../topos-connector-github
-      '@topos/connector-netease-mail':
-        specifier: workspace:*
-        version: link:../topos-connector-netease-mail
-      '@topos/connector-notion':
-        specifier: workspace:*
-        version: link:../topos-connector-notion
-      '@topos/connector-tencent-meeting':
-        specifier: workspace:*
-        version: link:../topos-connector-tencent-meeting
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
@@ -821,6 +803,12 @@ importers:
         specifier: workspace:*
         version: link:../topos-plugin-workflow
     devDependencies:
+      '@topos/connector-feishu':
+        specifier: workspace:*
+        version: link:../topos-connector-feishu
+      '@topos/connector-tencent-meeting':
+        specifier: workspace:*
+        version: link:../topos-connector-tencent-meeting
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1

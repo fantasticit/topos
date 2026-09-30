@@ -2,6 +2,7 @@ import { connectorState } from '@/mcp-connectors/state.js';
 import { withHost } from '@/../test/support.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runLark } from '@topos/connector-feishu/process';
+import { connector } from '@topos/connector-feishu';
 import { upsertMcpServer, openMcpRuntime, updateMcpConfig } from '@topos/plugin-mcp';
 import { managedMcpClientFactory } from '@/connectors/managed-tools.js';
 vi.mock('@topos/connector-feishu/process', () => ({ runLark: vi.fn() }));
@@ -43,25 +44,28 @@ it('两个普通对话通过同一用户配置建立各自可关闭的工具会�
     args[0] === 'auth' ? status() : JSON.stringify([method]),
   );
   const config = { version: 1 as const, servers: [{ ...server, enabled: true }] };
-  await withHost(async (host) => {
-    await updateMcpConfig(host.process.docs, () => config);
-    const factory = managedMcpClientFactory(
-      connectorState(host).registry,
-      '/tmp/topos-lark',
-      host.process.docs,
-    );
-    const runtimes = await Promise.all(
-      ['/tmp/work-a', '/tmp/work-b'].map((workspaceRoot) =>
-        openMcpRuntime(config, { workspaceRoot, clientFactory: factory }),
-      ),
-    );
-    try {
-      expect(runtimes.map((runtime) => runtime.servers.length)).toEqual([1, 1]);
-      expect(runtimes.map((runtime) => runtime.tools.length)).toEqual([2, 2]);
-      await runtimes[0]!.close();
-      expect(runtimes[1]!.tools.length).toBe(2);
-    } finally {
-      await Promise.all(runtimes.map((runtime) => runtime.close()));
-    }
-  });
+  await withHost(
+    async (host) => {
+      await updateMcpConfig(host.process.docs, () => config);
+      const factory = managedMcpClientFactory(
+        connectorState(host).registry,
+        '/tmp/topos-lark',
+        host.process.docs,
+      );
+      const runtimes = await Promise.all(
+        ['/tmp/work-a', '/tmp/work-b'].map((workspaceRoot) =>
+          openMcpRuntime(config, { workspaceRoot, clientFactory: factory }),
+        ),
+      );
+      try {
+        expect(runtimes.map((runtime) => runtime.servers.length)).toEqual([1, 1]);
+        expect(runtimes.map((runtime) => runtime.tools.length)).toEqual([2, 2]);
+        await runtimes[0]!.close();
+        expect(runtimes[1]!.tools.length).toBe(2);
+      } finally {
+        await Promise.all(runtimes.map((runtime) => runtime.close()));
+      }
+    },
+    { mcpConnectors: [connector] },
+  );
 });
