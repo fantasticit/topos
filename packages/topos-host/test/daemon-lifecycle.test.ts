@@ -119,10 +119,12 @@ async function syntheticPluginCatalog(): Promise<string> {
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
     capability: {
+      key: 'host-wiring-fixture',
       title: '宿主接线夹具',
       description: '验证组合根只消费通用目录。',
       defaultEnabled: true,
       dependencies: [],
+      requires: [],
       modelSlots: [],
     },
     declares: {

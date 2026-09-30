@@ -20,12 +20,16 @@ const DECLARATION_KEYS = [
   'extensions',
 ] as const;
 const CAPABILITY_KEYS = [
+  'key',
   'title',
   'description',
   'icon',
   'defaultEnabled',
   'dependencies',
+  'requires',
   'modelSlots',
+  'environmentKey',
+  'pinnedReason',
 ] as const;
 const CONTRIBUTION_KEYS = [
   'tools',
@@ -171,18 +175,32 @@ function surfacesOf(value: unknown): readonly PluginSurfaceDeclaration[] {
   return Object.freeze(arrayOf(value, 'toposPlugin.declares.surfaces').map(surfaceOf));
 }
 
-function capabilityOf(value: unknown): PluginCapabilityDeclaration {
+function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclaration {
   const raw = objectOf(value, 'toposPlugin.capability');
   rejectUnknown(raw, CAPABILITY_KEYS, 'toposPlugin.capability');
   if (typeof raw.defaultEnabled !== 'boolean') {
     return fail('toposPlugin.capability.defaultEnabled 必须是布尔值。');
   }
   const capability: PluginCapabilityDeclaration = {
+    // 1.0 清单没有这两格；缺省保持可读，随仓插件全部显式声明。
+    key: raw.key === undefined ? pluginId : stringOf(raw.key, 'toposPlugin.capability.key'),
     title: stringOf(raw.title, 'toposPlugin.capability.title'),
     description: stringOf(raw.description, 'toposPlugin.capability.description'),
     defaultEnabled: raw.defaultEnabled,
     dependencies: dependenciesOf(raw.dependencies),
+    requires:
+      raw.requires === undefined
+        ? Object.freeze([])
+        : stringArrayOf(raw.requires, 'toposPlugin.capability.requires'),
     modelSlots: arrayOf(raw.modelSlots, 'toposPlugin.capability.modelSlots'),
+    ...(raw.environmentKey === undefined
+      ? {}
+      : {
+          environmentKey: stringOf(raw.environmentKey, 'toposPlugin.capability.environmentKey'),
+        }),
+    ...(raw.pinnedReason === undefined
+      ? {}
+      : { pinnedReason: stringOf(raw.pinnedReason, 'toposPlugin.capability.pinnedReason') }),
     ...(raw.icon === undefined ? {} : { icon: objectOf(raw.icon, 'toposPlugin.capability.icon') }),
   };
   return Object.freeze(capability);
@@ -236,7 +254,7 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
     version: stringOf(pkg.version, 'version'),
     protocol: protocolOf(raw.protocol),
     runtime: Object.freeze({ entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry') }),
-    capability: capabilityOf(raw.capability),
+    capability: capabilityOf(raw.capability, stringOf(pkg.name, 'name')),
     declares: contributionsOf(raw.declares),
     ...(annotations === undefined ? {} : { annotations }),
     ...(extensions === undefined

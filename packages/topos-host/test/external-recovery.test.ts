@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { externalWireFixture } from '@test/external-wire-fixture.js';
 import type { ServerFrame } from '@topos/core/protocol';

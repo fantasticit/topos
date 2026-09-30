@@ -9,7 +9,7 @@ import {
 import type { McpConnectorProvider } from '@topos/plugin-mcp/connectors';
 import type { ToposHost } from '../host.js';
 import { readDisabledCapabilities } from '../capability-state.js';
-import { capabilityEnabledSet } from '../host-capabilities.js';
+import { capabilityBlocksOf, capabilityEnabledSet } from '../host-capabilities.js';
 import { managedControl } from '../connectors/managed-control.js';
 import {
   closeManagedSessions,
@@ -50,6 +50,7 @@ async function assertEnabled(host: ToposHost, provider: McpConnectorProvider): P
   }
   if (
     !capabilityEnabledSet({
+      blocks: capabilityBlocksOf(host),
       env: host.env,
       disabled: await readDisabledCapabilities(host.process.docs),
     }).has('mcp')

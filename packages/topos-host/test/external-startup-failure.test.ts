@@ -4,7 +4,7 @@ import os from 'node:os';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import { pollExternal } from '@test/external-poll.js';

@@ -28,10 +28,12 @@ async function catalogOf(state: PluginRuntimeCatalogEntry['state']) {
       protocol: { major: 1, minor: 0 },
       runtime: { entry: 'dist/plugin.js' },
       capability: {
+        key: 'surface-host',
         title: '界面夹具',
         description: '验证隔离资源会话。',
         defaultEnabled: true,
         dependencies: [],
+        requires: [],
         modelSlots: [],
       },
       declares: {

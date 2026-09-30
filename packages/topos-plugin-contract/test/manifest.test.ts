@@ -10,10 +10,12 @@ function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
       protocol: '1.0',
       runtime: { entry: 'dist/plugin.js' },
       capability: {
+        key: 'example',
         title: '示例能力',
         description: '用于验证统一插件契约。',
         defaultEnabled: true,
         dependencies: [],
+        requires: [],
         modelSlots: [],
       },
       declares: {
@@ -74,6 +76,7 @@ describe('统一插件清单', () => {
     const parsed = parseToposPluginManifest(
       manifest({
         capability: {
+          key: 'example',
           title: '示例能力',
           description: '用于验证统一插件契约。',
           defaultEnabled: true,
@@ -81,6 +84,7 @@ describe('统一插件清单', () => {
             { id: '@scope/required', range: '^1.2.0', required: true },
             { id: '@scope/optional', range: '>=2.0.0 <3.0.0', required: false },
           ],
+          requires: ['@scope/required'],
           modelSlots: [],
         },
       }),

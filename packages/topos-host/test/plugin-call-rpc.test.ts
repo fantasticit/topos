@@ -19,10 +19,12 @@ function catalogOf(
         protocol: { major: 1, minor: 0 },
         runtime: { entry: 'dist/plugin.js' },
         capability: {
+          key: 'control-owner',
           title: '控制夹具',
           description: '验证通用插件控制路由。',
           defaultEnabled: true,
           dependencies: [],
+          requires: [],
           modelSlots: [],
         },
         declares: {

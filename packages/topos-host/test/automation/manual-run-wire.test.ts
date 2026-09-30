@@ -8,11 +8,13 @@ import { dispatchControl } from '@/control.js';
 import { startDaemon } from '@/main.js';
 
 import { provisionModel, tempHome } from '../support.js';
+import { TEST_PLUGIN_CATALOG } from '../capability-fixture.js';
 
 it('后台服务把手动请求接到真运行，并保留独立运行记录', async () => {
   const home = await tempHome();
   const daemon = await startDaemon({
     target: { home, userId: 'local' },
+    pluginCatalog: TEST_PLUGIN_CATALOG,
     argv: [],
     stderr: { write: () => true },
     scheduleTimer: () => () => undefined,

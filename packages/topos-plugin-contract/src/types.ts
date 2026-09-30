@@ -14,11 +14,19 @@ export interface PluginDependencyDeclaration {
 }
 
 export interface PluginCapabilityDeclaration {
+  /** 跨进程能力开关使用的稳定键；与 npm 包名分离。 */
+  readonly key: string;
   readonly title: string;
   readonly description: string;
   readonly defaultEnabled: boolean;
   readonly dependencies: readonly PluginDependencyDeclaration[];
+  /** 运行期启用依赖，使用被依赖插件的包 id；不同于安装/加载依赖。 */
+  readonly requires: readonly string[];
   readonly modelSlots: readonly unknown[];
+  /** 部署方环境变量；声明后显式设置会锁定界面开关。 */
+  readonly environmentKey?: string | undefined;
+  /** 有值即能力不可停用，并向用户展示原因。 */
+  readonly pinnedReason?: string | undefined;
   readonly icon?: Readonly<Record<string, unknown>>;
 }
 

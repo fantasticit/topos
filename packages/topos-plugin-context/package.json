@@ -8,6 +8,7 @@
       "entry": "dist/plugin.js"
     },
     "capability": {
+      "key": "context",
       "title": "上下文管理",
       "description": "管理工具结果溢出、对话压缩与上下文容量提醒。",
       "defaultEnabled": true,
@@ -18,6 +19,8 @@
           "required": true
         }
       ],
+      "requires": [],
+      "pinnedReason": "超长内容的转存与回读依赖此项，而转存默认启用。停用后，一次较大的工具输出即可占满上下文并导致会话中断。是否自动压缩上下文是另一项独立设置，不由此项控制。",
       "modelSlots": []
     },
     "declares": {

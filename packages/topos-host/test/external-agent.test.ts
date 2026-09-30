@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { describe, expect, it } from 'vitest';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { dispatchControl } from '@/control.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';

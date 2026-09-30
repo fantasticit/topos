@@ -15,7 +15,9 @@ const roots: string[] = [];
 
 afterEach(async () => {
   const { rm } = await import('node:fs/promises');
-  await Promise.all(roots.splice(0).map(async (root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(
+    roots.splice(0).map(async (root) => rm(root, { recursive: true, force: true })),
+  );
 });
 
 function manifest(): ToposPluginManifest {
@@ -25,10 +27,12 @@ function manifest(): ToposPluginManifest {
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
     capability: {
+      key: 'catalog-fixture',
       title: '目录夹具',
       description: '验证 bundled 入口。',
       defaultEnabled: true,
       dependencies: [],
+      requires: [],
       modelSlots: [],
     },
     declares: {

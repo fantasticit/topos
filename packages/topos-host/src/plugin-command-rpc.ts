@@ -51,7 +51,7 @@ import { createPresetSkills, createUserSkills } from '@topos/plugin-skill';
 // 而本包是仓内的编译期能力块，由本组合根直接装配（理由写在 `plugin-wiki/src/commands.ts`）。
 import { wikiCommandSource } from '@topos/plugin-wiki';
 
-import { capabilityEnabledSet } from './host-capabilities.js';
+import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { kernelPluginCommandsOf } from './kernel-plugins.js';
 import type { ToposHost } from './host.js';
@@ -118,7 +118,11 @@ export async function listPluginCommands(host: ToposHost): Promise<PluginCommand
     processSkillNames(host),
     readDisabledCapabilities(host.process.docs),
   ]);
-  const enabled = capabilityEnabledSet({ env: host.env, disabled });
+  const enabled = capabilityEnabledSet({
+    blocks: capabilityBlocksOf(host),
+    env: host.env,
+    disabled,
+  });
   return resolvePluginCommands({
     builtins: DESKTOP_BUILTIN_COMMANDS,
     skills,

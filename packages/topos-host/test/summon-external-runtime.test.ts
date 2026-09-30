@@ -43,7 +43,7 @@ import { describe, expect, it } from 'vitest';
 import { dispatchControl } from '@/control.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { isHostError } from '@/errors.js';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { summonOf } from '@/run-wiring-team.js';
 import type { WiringInput } from '@/run-wiring-types.js';
 import { writeSessionSummon, readSessionSummon } from '@/session-team.js';

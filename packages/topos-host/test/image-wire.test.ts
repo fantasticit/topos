@@ -334,8 +334,9 @@ async function drawOnce(): Promise<DrawnRun> {
          * 「⚠ $unknown $unknown」。这条用例当时把那个形态一起钉住了，于是它既证明
          * 不了卡片发得对，还会在真正修好的那天变红。
          */
-        if (frame.kind === 'event' && frame.event?.type === IMAGE_GENERATED_EVENT_TYPE) {
-          cards.push(frame.event);
+        const event = frame.event;
+        if (frame.kind === 'event' && event?.type === IMAGE_GENERATED_EVENT_TYPE) {
+          cards.push(event);
         }
       };
       host.onEnvelope(listener);

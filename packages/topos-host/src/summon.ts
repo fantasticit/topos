@@ -62,7 +62,7 @@ import {
 } from '@topos/plugin-team';
 import { createNodeAgentProfileSource, createNodeTeamSource } from '@topos/plugin-team/node';
 
-import { capabilityEnabledSet } from './host-capabilities.js';
+import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -635,6 +635,7 @@ export async function assertSummonCapable(
     return;
   }
   const enabled = capabilityEnabledSet({
+    blocks: capabilityBlocksOf(host),
     env: host.env,
     disabled: await readDisabledCapabilities(host.process.docs),
   });

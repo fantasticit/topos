@@ -19,13 +19,17 @@ import { describe, expect, it } from 'vitest';
 import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 
-import { CAPABILITY_BLOCKS, capabilityStatesOf } from '@/host-capabilities.js';
+import { capabilityStatesOf, type CapabilityResolution } from '@/host-capabilities.js';
+
+import { CAPABILITY_BLOCKS } from './capability-fixture.js';
 
 const SEEING = IMAGE_UNDERSTANDING_MODEL_SLOT.key;
 const DRAWING = IMAGE_GENERATION_MODEL_SLOT.key;
 
-function stateOf(input: Parameters<typeof capabilityStatesOf>[0], id: string) {
-  const found = capabilityStatesOf(input).find((one) => one.id === id);
+function stateOf(input: Omit<CapabilityResolution, 'blocks'>, id: string) {
+  const found = capabilityStatesOf({ blocks: CAPABILITY_BLOCKS, ...input }).find(
+    (one) => one.id === id,
+  );
   if (found === undefined) {
     throw new Error(`能力块 ${id} 不在解析结果里`);
   }

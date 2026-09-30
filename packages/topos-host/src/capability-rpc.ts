@@ -26,7 +26,7 @@ import { managedControl } from './connectors/managed-control.js';
 import { boundModelProfile, selectModelBinding } from '@topos/core';
 
 import {
-  CAPABILITY_BLOCKS,
+  capabilityBlocksOf,
   capabilityStatesOf,
   type CapabilityBlock,
   type CapabilityState,
@@ -46,6 +46,7 @@ async function statesOf(host: ToposHost): Promise<readonly CapabilityState[]> {
     Object.entries(doc.bindings).filter(([key]) => boundModelProfile(doc, key) !== undefined),
   );
   return capabilityStatesOf({
+    blocks: capabilityBlocksOf(host),
     env: host.env,
     disabled: await readDisabledCapabilities(host.process.docs),
     /*
@@ -108,7 +109,7 @@ export async function handleCapability(
     return statesOf(host);
   }
   const id = typeof params.id === 'string' ? params.id : '';
-  const block = CAPABILITY_BLOCKS.find((one) => one.id === id);
+  const block = capabilityBlocksOf(host).find((one) => one.id === id);
   if (block === undefined) {
     throw new HostError(
       'CAPABILITY_NOT_FOUND',

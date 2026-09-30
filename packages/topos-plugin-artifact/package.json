@@ -8,10 +8,13 @@
       "entry": "dist/plugin.js"
     },
     "capability": {
+      "key": "artifact",
       "title": "产物",
       "description": "起草、发布、检索并持久保留工作产物。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
+      "pinnedReason": "对话中的产物卡片与「资料库」页均依赖此项，停用后这两处将没有任何内容可显示。",
       "modelSlots": []
     },
     "declares": {

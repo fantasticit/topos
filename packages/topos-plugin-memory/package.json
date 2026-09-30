@@ -8,20 +8,45 @@
       "entry": "dist/plugin.js"
     },
     "capability": {
+      "key": "memory",
       "title": "记忆",
       "description": "在四级作用域中保存、检索并审计可持续记忆。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
+      "pinnedReason": "桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。",
       "modelSlots": [
         {
           "key": "topos.memory:embedding",
           "title": "记忆语义检索模型",
-          "optional": true
+          "hint": "用于理解不同措辞表达的相同意图；未配置时继续使用本地词法检索。",
+          "optional": true,
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "embedding",
+                "inputModalities": [
+                  "text"
+                ]
+              }
+            ]
+          }
         },
         {
           "key": "topos.memory:organizer",
           "title": "记忆整理模型",
-          "optional": true
+          "hint": "用于从成功轮次生成待审核候选；不会直接修改正式记忆。",
+          "optional": true,
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "chat",
+                "outputModalities": [
+                  "text"
+                ]
+              }
+            ]
+          }
         }
       ]
     },

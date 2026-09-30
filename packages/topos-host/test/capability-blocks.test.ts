@@ -1,5 +1,5 @@
 /**
- * **十八个能力块的开关：唯一一份真相。**
+ * **十七个能力块的开关：唯一一份真相。**
  *
  * 它们与运行时装进来的内核级插件是两种东西——编译期链接、由组合根装配、缺省全开，
  * 而且拨掉了随时拨得回来。因此
@@ -12,12 +12,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  CAPABILITY_BLOCKS,
-  HOST_ENV_KEYS,
   capabilityEnabledSet,
   capabilityStatesOf,
   type CapabilityState,
 } from '@/host-capabilities.js';
+
+import { CAPABILITY_BLOCKS } from './capability-fixture.js';
 
 function stateOf(states: readonly CapabilityState[], id: string): CapabilityState {
   const found = states.find((one) => one.id === id);
@@ -31,11 +31,11 @@ function resolve(
   disabled: readonly string[] = [],
   env: Readonly<Record<string, string | undefined>> = {},
 ): readonly CapabilityState[] {
-  return capabilityStatesOf({ env, disabled: new Set(disabled) });
+  return capabilityStatesOf({ blocks: CAPABILITY_BLOCKS, env, disabled: new Set(disabled) });
 }
 
 describe('能力块清单', () => {
-  it('十八块一个不少，且每块都指得出自己是哪个包——界面上要能把它与内核插件分开', () => {
+  it('十七块一个不少，且每块都指得出自己是哪个包——界面上要能把它与内核插件分开', () => {
     expect(CAPABILITY_BLOCKS.map((one) => one.id).sort()).toEqual([
       'app-theme',
       'artifact',
@@ -58,7 +58,6 @@ describe('能力块清单', () => {
       'skill',
       'subagent',
       'team',
-      'trajectory',
       /*
        * 知识库（`@topos/plugin-wiki`）。**没有环境键、也不钉死**：它长在沙箱根下的
        * `wiki/`，关掉之后界面一点都不空——那几件工具只是从模型手里消失，用户自己
@@ -78,21 +77,20 @@ describe('能力块清单', () => {
   });
 
   /**
-   * **每一个 `envKey` 都必须出自 `HOST_ENV_KEYS`。**
+   * **每一个 `envKey` 都必须由插件 manifest 自己声明。**
    *
-   * 这条抓的是一类真出现过的错：`HOST_ENV_KEYS` 里躺过一条 `team: 'TOPOS_TEAM'`，
+   * 这条抓的是一类真出现过的错：宿主表里躺过一条 `team: 'TOPOS_TEAM'`，
    * 而 `TOPOS_TEAM` 在这个宿主里根本不是布尔开关——`session-team.ts` 把它当**团队名**
    * 读。照那张表去写「关掉团队」，写出来的是 `TOPOS_TEAM=0`，于是宿主去找一个名叫
-   * `0` 的团队并抛 `TEAM_NOT_FOUND`。把两张表绑在一起，随手在这里编一个环境键
-   * 就编不出来了。
+   * `0` 的团队并抛 `TEAM_NOT_FOUND`。现在键跟插件能力声明走，投影层只守命名空间与唯一性。
    */
-  it('声明的环境键都出自 HOST_ENV_KEYS，不是随手编的字面量', () => {
-    const known = new Set<string>(Object.values(HOST_ENV_KEYS));
+  it('声明的环境键遵循宿主环境命名空间，且没有重复控制两块', () => {
     const declared = CAPABILITY_BLOCKS.flatMap((one) =>
       one.envKey === undefined ? [] : [one.envKey],
     );
 
-    expect(declared.filter((key) => !known.has(key))).toEqual([]);
+    expect(declared.filter((key) => !key.startsWith('TOPOS_'))).toEqual([]);
+    expect(new Set(declared).size).toBe(declared.length);
     // 反过来也要有内容：闭集塌成空表时上面那条会恒真。
     expect(declared.length).toBeGreaterThan(0);
   });
@@ -113,10 +111,10 @@ describe('能力块清单', () => {
 });
 
 describe('能力块的开关解析', () => {
-  it('什么都没拨时十八块全开——升级不该让任何一块凭空消失', () => {
-    expect([...capabilityEnabledSet({ env: {}, disabled: new Set() })].sort()).toEqual(
-      CAPABILITY_BLOCKS.map((one) => one.id).sort(),
-    );
+  it('什么都没拨时十七块全开——升级不该让任何一块凭空消失', () => {
+    expect(
+      [...capabilityEnabledSet({ blocks: CAPABILITY_BLOCKS, env: {}, disabled: new Set() })].sort(),
+    ).toEqual(CAPABILITY_BLOCKS.map((one) => one.id).sort());
   });
 
   /**
@@ -174,7 +172,7 @@ describe('能力块的开关解析', () => {
     }
     expect(
       CAPABILITY_BLOCKS.filter((one) => one.pinned !== undefined).map((one) => one.id),
-    ).toEqual(['memory', 'context', 'artifact', 'skill']);
+    ).toEqual(['artifact', 'context', 'memory', 'skill']);
   });
 
   /**

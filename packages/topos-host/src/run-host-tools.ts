@@ -13,7 +13,7 @@ import { EMPTY_MCP_CONFIG, readMcpConfig, type McpConfigDoc } from '@topos/plugi
 
 import { readDisabledCapabilities } from './capability-state.js';
 import { connectorTools } from './connectors/tools.js';
-import { capabilityEnabledSet } from './host-capabilities.js';
+import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { capabilityEnabled, HOST_ENV_KEYS, type ToposHost } from './host.js';
 
 /**
@@ -24,6 +24,7 @@ import { capabilityEnabled, HOST_ENV_KEYS, type ToposHost } from './host.js';
  */
 export async function enabledCapabilitiesOf(host: ToposHost): Promise<ReadonlySet<string>> {
   return capabilityEnabledSet({
+    blocks: capabilityBlocksOf(host),
     env: host.env,
     disabled: await readDisabledCapabilities(host.process.docs),
   });

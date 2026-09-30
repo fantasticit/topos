@@ -104,6 +104,7 @@ import {
   type McpWorkspaceApprovalPool,
 } from './mcp-workspace-approval.js';
 import { createHostSecurity, type HostSecurity } from './host-security.js';
+import { capabilityBlocksOf } from './host-capabilities.js';
 
 /*
  * `HostOptions` 搬到了 `host-options.ts`（本文件已到有效行上限）。**从这里转出一次**：
@@ -869,7 +870,7 @@ export class ToposHost {
    * 档案面那四件事的实体在 `model-doc.ts`（那份文件本来就是这一摊，而这份顶到了
    * `max-lines` 的 500 行上限）。这里只留转发，公开面一个字没变。
    */
-  readonly listModels = () => listModelsFor(this.process.docs);
+  readonly listModels = () => listModelsFor(this.process.docs, capabilityBlocksOf(this));
 
   async upsertModel(profile: ModelProfile | LegacyHostModelProfile, apiKey: string | undefined) {
     return upsertModelFor(this.process.docs, profile, apiKey);

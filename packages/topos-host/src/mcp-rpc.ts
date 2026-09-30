@@ -25,7 +25,7 @@ import {
 } from '@topos/plugin-mcp';
 
 import { HostError } from './errors.js';
-import { capabilityEnabledSet } from './host-capabilities.js';
+import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import type { ToposHost } from './host.js';
 import { readDisabledCapabilities } from './capability-state.js';
 
@@ -143,6 +143,7 @@ async function dispatchMcp(
 
 async function assertMcpEnabled(host: ToposHost): Promise<void> {
   const enabled = capabilityEnabledSet({
+    blocks: capabilityBlocksOf(host),
     env: host.env,
     disabled: await readDisabledCapabilities(host.process.docs),
   });

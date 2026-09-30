@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { mixedSupervisor } from '@test/external-conversation-fixture.js';
 import { pollExternal } from '@test/external-poll.js';

@@ -7,10 +7,12 @@
       "entry": "dist/plugin.js"
     },
     "capability": {
+      "key": "connectors",
       "title": "助理消息通道",
       "description": "管理外部消息通道的收发、路由和投递状态。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
       "modelSlots": []
     },
     "declares": {

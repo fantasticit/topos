@@ -3,20 +3,33 @@
   "version": "0.0.1",
   "toposPlugin": {
     "protocol": "1.0",
-    "runtime": { "entry": "dist/plugin.js" },
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
     "capability": {
+      "key": "app-theme",
       "title": "应用主题",
       "description": "管理主题包、主视觉和排版设置。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
+      "environmentKey": "TOPOS_DESKTOP_THEME",
       "modelSlots": []
     },
     "declares": {
       "tools": [
-        { "id": "theme_list" },
-        { "id": "theme_save" },
-        { "id": "theme_apply" },
-        { "id": "theme_typography" }
+        {
+          "id": "theme_list"
+        },
+        {
+          "id": "theme_save"
+        },
+        {
+          "id": "theme_apply"
+        },
+        {
+          "id": "theme_typography"
+        }
       ],
       "prompts": [],
       "controls": [],

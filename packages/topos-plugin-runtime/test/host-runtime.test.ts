@@ -41,10 +41,12 @@ async function bundledFixture(): Promise<{
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
     capability: {
+      key: 'runtime-host',
       title: '运行时夹具',
       description: '验证通用 host。',
       defaultEnabled: true,
       dependencies: [],
+      requires: [],
       modelSlots: [],
     },
     declares: {

@@ -3,16 +3,24 @@
   "version": "0.0.1",
   "toposPlugin": {
     "protocol": "1.0",
-    "runtime": { "entry": "dist/plugin.js" },
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
     "capability": {
+      "key": "desktop-pet",
       "title": "桌面宠物",
       "description": "安装和管理桌面宠物资源。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
       "modelSlots": []
     },
     "declares": {
-      "tools": [{ "id": "desktop_pet_install" }],
+      "tools": [
+        {
+          "id": "desktop_pet_install"
+        }
+      ],
       "prompts": [],
       "controls": [],
       "surfaces": [],

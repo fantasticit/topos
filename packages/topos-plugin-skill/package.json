@@ -3,17 +3,30 @@
   "version": "0.0.1",
   "toposPlugin": {
     "protocol": "1.0",
-    "runtime": { "entry": "dist/plugin.js" },
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
     "capability": {
+      "key": "skill",
       "title": "技能",
       "description": "按需发现、加载和安装可复用技能。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
+      "pinnedReason": "「插件 → 技能」、技能安装与模型对技能的装载依赖此项，停用后这几处将同时失效。",
       "modelSlots": []
     },
     "declares": {
-      "tools": [{ "id": "Skill" }],
-      "prompts": [{ "id": "skills" }],
+      "tools": [
+        {
+          "id": "Skill"
+        }
+      ],
+      "prompts": [
+        {
+          "id": "skills"
+        }
+      ],
       "controls": [],
       "surfaces": [],
       "appActions": [],

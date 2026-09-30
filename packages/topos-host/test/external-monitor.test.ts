@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { handleExternalAgent } from '@/external-agent-rpc.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import type { AgentEnvelope } from '@/types.js';

@@ -3,26 +3,60 @@
   "version": "0.0.1",
   "toposPlugin": {
     "protocol": "1.0",
-    "runtime": { "entry": "dist/plugin.js" },
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
     "capability": {
+      "key": "team",
       "title": "智能体协作",
       "description": "管理团队成员、共享黑板与协作执行。",
       "defaultEnabled": true,
       "dependencies": [
-        { "id": "@topos/plugin-work", "range": "^0.0.1", "required": true },
-        { "id": "@topos/plugin-subagent", "range": "^0.0.1", "required": false }
+        {
+          "id": "@topos/plugin-work",
+          "range": "^0.0.1",
+          "required": true
+        },
+        {
+          "id": "@topos/plugin-subagent",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
+      "requires": [
+        "@topos/plugin-work"
       ],
       "modelSlots": []
     },
     "declares": {
       "tools": [
-        { "id": "blackboard_write" },
-        { "id": "blackboard_read" },
-        { "id": "team_start" },
-        { "id": "team_create" },
-        { "id": "expert_create" }
+        {
+          "id": "blackboard_write"
+        },
+        {
+          "id": "blackboard_read"
+        },
+        {
+          "id": "team_start"
+        },
+        {
+          "id": "team_create"
+        },
+        {
+          "id": "expert_create"
+        }
       ],
-      "prompts": [{ "id": "teamLeader" }, { "id": "teamMember" }, { "id": "teamAdmin" }],
+      "prompts": [
+        {
+          "id": "teamLeader"
+        },
+        {
+          "id": "teamMember"
+        },
+        {
+          "id": "teamAdmin"
+        }
+      ],
       "controls": [],
       "surfaces": [
         {
@@ -36,11 +70,23 @@
         }
       ],
       "appActions": [],
-      "events": [{ "id": "member.wakeup" }],
-      "interceptors": [{ "id": "team-agent-extension" }],
+      "events": [
+        {
+          "id": "member.wakeup"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "team-agent-extension"
+        }
+      ],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": [{ "id": "@topos/plugin-work.executors" }]
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ]
     }
   },
   "description": "Topos 专家团：编排权、黑板、成员执行体与在飞名册，含团队两套工具",

@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from '@topos/plugin-memory';
 
-import { CAPABILITY_BLOCKS, capabilityStatesOf } from '@/host-capabilities.js';
+import { capabilityStatesOf } from '@/host-capabilities.js';
+
+import { CAPABILITY_BLOCKS } from './capability-fixture.js';
 
 function memoryState(bindings: Readonly<Record<string, string>> = {}) {
   const state = capabilityStatesOf({
+    blocks: CAPABILITY_BLOCKS,
     env: {},
     disabled: new Set(),
     modelBindings: bindings,

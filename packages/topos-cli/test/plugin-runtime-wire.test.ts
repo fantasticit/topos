@@ -48,10 +48,12 @@ async function syntheticCatalog(): Promise<{
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
     capability: {
+      key: 'cli-wire-fixture',
       title: '命令行接线夹具',
       description: '验证命令行组合根只消费通用目录。',
       defaultEnabled: true,
       dependencies: [],
+      requires: [],
       modelSlots: [],
     },
     declares: {

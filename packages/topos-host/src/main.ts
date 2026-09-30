@@ -27,7 +27,7 @@ import {
   provideAutomationScheduler,
 } from '@topos/plugin-automation/node/host-state';
 import { createCapabilityStateTrace, readDisabledCapabilities } from './capability-state.js';
-import { capabilityEnabledSet } from './host-capabilities.js';
+import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
 import { launcherIdentityOf } from './launcher-identity.js';
 import { removeDaemonEndpoint } from './daemon-endpoint.js';
@@ -317,6 +317,8 @@ export interface DaemonOptions {
   readonly officePreview?: HostOptions['officePreview'];
   /** 独立的 bundled plugin-catalog 根；不给即只发现用户安装目录。 */
   readonly pluginCatalogRoot?: string | undefined;
+  /** 已由嵌入方验证的目录快照；测试与嵌入宿主可替代文件系统发现结果。 */
+  readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
 }
 
 export interface DaemonHandle {
@@ -432,7 +434,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     const host = createDesktopHost(target, {
       ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
       pluginContributions: plugins.registry,
-      pluginCatalog: plugins.catalog,
+      pluginCatalog: options.pluginCatalog ?? plugins.catalog,
     });
     hostRef.current = host;
     return await wireDaemon({
@@ -501,7 +503,11 @@ function automationEnabledProbe(host: ToposHost, stderr: StderrLike): () => Prom
       failure = line;
     });
     trace(failure);
-    return capabilityEnabledSet({ env: host.env, disabled }).has('automation');
+    return capabilityEnabledSet({
+      blocks: capabilityBlocksOf(host),
+      env: host.env,
+      disabled,
+    }).has('automation');
   };
 }
 
@@ -509,7 +515,11 @@ async function connectorsEnabledAtStart(host: ToposHost, stderr: StderrLike): Pr
   const disabled = await readDisabledCapabilities(host.process.docs, (line) => {
     stderr.write(line);
   });
-  return capabilityEnabledSet({ env: host.env, disabled }).has('connectors');
+  return capabilityEnabledSet({
+    blocks: capabilityBlocksOf(host),
+    env: host.env,
+    disabled,
+  }).has('connectors');
 }
 
 async function startConnectors(

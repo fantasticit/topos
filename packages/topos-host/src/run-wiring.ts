@@ -133,7 +133,7 @@ import {
   kernelPluginToolsOf,
 } from './kernel-plugins.js';
 import { expertSkillContributionsOf } from './expert-package-skills.js';
-import { capabilityEnabledSet, enabledModelBindingKeys } from './host.js';
+import { capabilityBlocksOf, capabilityEnabledSet, enabledModelBindingKeys } from './host.js';
 import { summonOf, teamRuntimeOf } from './run-wiring-team.js';
 import { writeSessionSummon } from './session-team.js';
 import { assertSummonCapable } from './summon.js';
@@ -364,7 +364,9 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * 落地的那一行**——每次装配读一次，本轮的工具表在 `createAgent` 那一刻定死，
    * 中途改盘上的偏好影响不到已经在跑的这一轮。
    */
+  const blocks = capabilityBlocksOf(input.host);
   const enabled = capabilityEnabledSet({
+    blocks,
     env: input.host.env,
     disabled: await readDisabledCapabilities(input.host.process.docs),
   });
@@ -402,7 +404,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * **模型文档只读一次**：识图与记忆仍由平台通用端口消费，插件模型槽共用一份只读
    * 绑定资源。分开读取会让同一轮装配落在不同快照上。
    */
-  const models = await modelResourcesOf(input, enabled);
+  const models = await modelResourcesOf(input, blocks, enabled);
   /*
    * **同一次装配算一次**，子代理与团队成员共用这一份：各算各的那天，两种派生运行会拿到
    * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
@@ -511,6 +513,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
  */
 async function modelResourcesOf(
   input: WiringInput,
+  blocks: readonly import('./host-capabilities.js').CapabilityBlock[],
   enabled: ReadonlySet<string>,
 ): Promise<{
   readonly imageUnderstandingBound: boolean;
@@ -523,7 +526,10 @@ async function modelResourcesOf(
   const complete = enabled.has('memory')
     ? promptCompletionFor(doc, MEMORY_ORGANIZER_MODEL_SLOT.key, auxiliaryModelTransport)
     : undefined;
-  const modelBindings = createPluginModelBindingAccess(doc, enabledModelBindingKeys(enabled));
+  const modelBindings = createPluginModelBindingAccess(
+    doc,
+    enabledModelBindingKeys(blocks, enabled),
+  );
   return {
     imageUnderstandingBound:
       modelBindings.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key) !== undefined,

@@ -10,10 +10,12 @@ const manifest: ToposPluginManifest = {
   protocol: { major: 1, minor: 0 },
   runtime: { entry: 'dist/plugin.js' },
   capability: {
+    key: 'example',
     title: '示例插件',
     description: '验证激活事务。',
     defaultEnabled: true,
     dependencies: [],
+    requires: [],
     modelSlots: [],
   },
   declares: {

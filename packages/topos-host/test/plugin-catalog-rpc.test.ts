@@ -13,10 +13,12 @@ const catalog: readonly PluginRuntimeCatalogEntry[] = [
       protocol: { major: 1, minor: 0 },
       runtime: { entry: 'dist/plugin.js' },
       capability: {
+        key: 'catalog-surface',
         title: '目录夹具',
         description: '证明宿主只投影公共插件契约。',
         defaultEnabled: true,
         dependencies: [],
+        requires: [],
         modelSlots: [],
       },
       declares: {
@@ -95,13 +97,16 @@ describe('plugin.list', () => {
   });
 
   it('未装配目录时返回空表', async () => {
-    await withHost(async (host) => {
-      const reply = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 2,
-        method: 'plugin.list',
-      });
-      expect(reply).toEqual({ jsonrpc: '2.0', id: 2, result: [] });
-    });
+    await withHost(
+      async (host) => {
+        const reply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'plugin.list',
+        });
+        expect(reply).toEqual({ jsonrpc: '2.0', id: 2, result: [] });
+      },
+      { pluginCatalog: [] },
+    );
   });
 });

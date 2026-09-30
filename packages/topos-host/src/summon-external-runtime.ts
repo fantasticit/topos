@@ -53,7 +53,7 @@ import { HostError } from './errors.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
 import { externalScopeFor } from './external-agent-scope.js';
 import type { ToposHost } from './host.js';
-import { capabilityEnabledSet } from './host-capabilities.js';
+import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { kernelExpertPackagesOf } from './kernel-plugins.js';
 
 /** 「Agent 运行时」那一块在能力清单上的键。界面上它叫「Agent 运行时」。 */
@@ -221,6 +221,7 @@ async function resolveRuntime(
     );
   }
   const enabled = capabilityEnabledSet({
+    blocks: capabilityBlocksOf(host),
     env: host.env,
     disabled: await readDisabledCapabilities(host.process.docs),
   });

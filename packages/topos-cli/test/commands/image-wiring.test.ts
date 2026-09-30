@@ -30,9 +30,17 @@
  * 反过来那一半同样要守：**没指派模型档案就整块不装**，而且是"明确的可用状态"而不是崩。
  * 这是绝大多数机器上的常态——装一条问了必然失败的路，模型会反复重试直到把步数耗光。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { SYSTEM_CONFIG_KEY, openSessionLog } from '@topos/core';
+import {
+  stageWorkspaceBundledPluginCatalog,
+  startFilesystemPluginRuntimeHost,
+  type PluginRuntimeHost,
+} from '@topos/plugin-runtime';
 
 import { runCli } from '@/cli.js';
 import { ENV_KEYS } from '@/commands/config.js';
@@ -44,8 +52,41 @@ import type { FakeModel, TempHome } from '../fixtures/agent-home.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SESSION_ID = 'sess-image';
-const SILENT = { out: () => undefined, err: () => undefined };
 const homes: TempHome[] = [];
+let catalogRoot = '';
+let pluginHost: PluginRuntimeHost;
+
+beforeAll(async () => {
+  catalogRoot = await mkdtemp(path.join(process.cwd(), '.image-plugin-catalog-'));
+  const workspaceRoot = path.resolve(process.cwd(), '../..');
+  const selected = ['@topos/plugin-image-understanding', '@topos/plugin-image-generation'];
+  const policy = JSON.stringify({
+    version: 1,
+    profiles: {
+      cli: {
+        plugins: selected.map((packageName) => ({
+          package: packageName,
+          trusted: true,
+          removable: false,
+          nativeCapabilities: [],
+        })),
+      },
+    },
+  });
+  const catalog = await stageWorkspaceBundledPluginCatalog(
+    workspaceRoot,
+    policy,
+    'cli',
+    catalogRoot,
+  );
+  await writeFile(path.join(catalogRoot, 'plugin-catalog.json'), `${JSON.stringify(catalog)}\n`);
+  pluginHost = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
+});
+
+afterAll(async () => {
+  await pluginHost.revoke();
+  await rm(catalogRoot, { recursive: true, force: true });
+});
 
 function home(): TempHome {
   const made = makeHome();
@@ -112,11 +153,40 @@ async function runOnce(
 ): Promise<{ model: FakeModel; env: Readonly<Record<string, string>> }> {
   const env = temp.env({});
   const model = fakeModel([saysTurn('好')]);
-  await runCli(['run', '看看这张图', '--session', SESSION_ID], SILENT, {
-    env,
-    now: () => FIXED_TS,
-    connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
-  });
+  const errors: string[] = [];
+  const code = await runCli(
+    ['run', '看看这张图', '--session', SESSION_ID],
+    {
+      out: () => undefined,
+      err: (message) => errors.push(message),
+    },
+    {
+      env,
+      now: () => FIXED_TS,
+      connect: createInProcessConnector({
+        modelTransport: model,
+        now: () => FIXED_TS,
+        pluginContributions: pluginHost.registry,
+      }),
+    },
+  );
+  if (code !== 0) {
+    const runtime = openProcess({ home: temp.home, env });
+    const workspace = await openWorkspace(runtime, {
+      userId: 'local',
+      workspaceId: 'default',
+      createIfMissing: false,
+    });
+    const records = await openSessionLog({
+      store: workspace.events,
+      sessionId: SESSION_ID,
+    }).records();
+    workspace.dispose();
+    runtime.dispose();
+    throw new Error(
+      `命令行运行失败（${String(code)}）：${errors.join('\n')}\n${JSON.stringify(records)}`,
+    );
+  }
   return { model, env };
 }
 

@@ -14,10 +14,12 @@ function plugin(
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
     capability: {
+      key: id,
       title: id,
       description: id,
       defaultEnabled: true,
       dependencies,
+      requires: [],
       modelSlots: [],
     },
     declares: {
@@ -38,9 +40,7 @@ function plugin(
 describe('插件依赖图', () => {
   it('按依赖优先且同层按 id 排序，输入顺序不影响结果', () => {
     const work = plugin('@topos/plugin-work');
-    const team = plugin('@topos/plugin-team', [
-      { id: work.id, range: '^1.0.0', required: true },
-    ]);
+    const team = plugin('@topos/plugin-team', [{ id: work.id, range: '^1.0.0', required: true }]);
     const wiki = plugin('@topos/plugin-wiki');
 
     expect(resolvePluginGraph([team, wiki, work]).ordered.map((one) => one.id)).toEqual([
@@ -86,12 +86,8 @@ describe('插件依赖图', () => {
     const incompatible = plugin('@scope/new-consumer', [
       { id: old.id, range: '^2.0.0', required: true },
     ]);
-    const left = plugin('@scope/left', [
-      { id: '@scope/right', range: '*', required: true },
-    ]);
-    const right = plugin('@scope/right', [
-      { id: '@scope/left', range: '*', required: true },
-    ]);
+    const left = plugin('@scope/left', [{ id: '@scope/right', range: '*', required: true }]);
+    const right = plugin('@scope/right', [{ id: '@scope/left', range: '*', required: true }]);
 
     const result = resolvePluginGraph([right, incompatible, old, left]);
 
@@ -116,12 +112,8 @@ describe('插件依赖图', () => {
   });
 
   it('required 依赖被阻止时沿反向依赖链传播，不影响独立插件', () => {
-    const broken = plugin('@scope/broken', [
-      { id: '@scope/absent', range: '*', required: true },
-    ]);
-    const consumer = plugin('@scope/consumer', [
-      { id: broken.id, range: '*', required: true },
-    ]);
+    const broken = plugin('@scope/broken', [{ id: '@scope/absent', range: '*', required: true }]);
+    const consumer = plugin('@scope/consumer', [{ id: broken.id, range: '*', required: true }]);
     const independent = plugin('@scope/independent');
 
     const result = resolvePluginGraph([consumer, independent, broken]);

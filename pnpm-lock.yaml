@@ -763,15 +763,15 @@ importers:
       '@topos/plugin-context':
         specifier: workspace:*
         version: link:../topos-plugin-context
+      '@topos/plugin-contract':
+        specifier: workspace:*
+        version: link:../topos-plugin-contract
       '@topos/plugin-desktop-pet':
         specifier: workspace:*
         version: link:../topos-plugin-desktop-pet
       '@topos/plugin-external-agent':
         specifier: workspace:*
         version: link:../topos-plugin-external-agent
-      '@topos/plugin-image-generation':
-        specifier: workspace:*
-        version: link:../topos-plugin-image-generation
       '@topos/plugin-image-understanding':
         specifier: workspace:*
         version: link:../topos-plugin-image-understanding
@@ -809,6 +809,9 @@ importers:
         specifier: workspace:*
         version: link:../topos-plugin-workflow
     devDependencies:
+      '@topos/plugin-image-generation':
+        specifier: workspace:*
+        version: link:../topos-plugin-image-generation
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1

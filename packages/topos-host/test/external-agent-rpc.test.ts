@@ -15,7 +15,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { AgentProfile, ExternalAgentConfig } from '@topos/plugin-external-agent';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { dispatchControl } from '@/control.js';
 import { externalSelectionOf, handleExternalAgent } from '@/external-agent-rpc.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';

@@ -26,6 +26,7 @@ import { daemonHeartbeatPath, startDaemon, type DaemonHandle } from '@/main.js';
 import { readHealth } from '@/health/index.js';
 
 import { provisionModel, tempHome } from '../support.js';
+import { TEST_PLUGIN_CATALOG } from '../capability-fixture.js';
 
 const running: DaemonHandle[] = [];
 const dirs: string[] = [];
@@ -93,6 +94,7 @@ async function start(options: { readonly now: () => number }) {
   const ticks: Array<() => void> = [];
   const daemon = await startDaemon({
     target: { home, userId: 'local' },
+    pluginCatalog: TEST_PLUGIN_CATALOG,
     argv: [],
     stderr: err.stream,
     now: options.now,

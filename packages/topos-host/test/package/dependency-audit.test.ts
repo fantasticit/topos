@@ -113,6 +113,8 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-automation',
   '@topos/plugin-skill',
   '@topos/plugin-context',
+  // 组合根只读取清单契约，不读取具体插件实现。
+  '@topos/plugin-contract',
   '@topos/plugin-memory',
   // 组合根读取统一目录与贡献表，不从这里感知具体插件清单。
   '@topos/plugin-runtime',
@@ -124,7 +126,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-team',
   '@topos/plugin-trajectory',
   '@topos/plugin-image-understanding',
-  '@topos/plugin-image-generation',
   '@topos/plugin-wiki',
   '@topos/plugin-work',
   '@topos/plugin-workflow',

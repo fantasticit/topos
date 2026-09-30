@@ -8,6 +8,7 @@
       "entry": "dist/plugin.js"
     },
     "capability": {
+      "key": "external-agent",
       "title": "外部 Agent",
       "description": "将任务委派给本机外部 Agent，并管理持续会话与隔离开发。",
       "defaultEnabled": true,
@@ -18,6 +19,10 @@
           "required": true
         }
       ],
+      "requires": [
+        "@topos/plugin-work"
+      ],
+      "environmentKey": "TOPOS_EXTERNAL_AGENT",
       "modelSlots": []
     },
     "declares": {

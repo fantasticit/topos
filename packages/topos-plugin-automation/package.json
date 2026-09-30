@@ -8,10 +8,12 @@
       "entry": "dist/plugin.js"
     },
     "capability": {
+      "key": "automation",
       "title": "定时任务",
       "description": "创建、管理并由本机后台服务执行定时任务。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
       "modelSlots": []
     },
     "declares": {

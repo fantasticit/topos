@@ -15,6 +15,8 @@ import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { drainAfterRun } from '@/run-queue.js';
 import { singleInstancePort } from '@/single-instance.js';
 
+import { TEST_PLUGIN_CATALOG } from './capability-fixture.js';
+
 /**
  * 换几次临时目录名就放弃。**必须有上限**：端口被占是一个可能持续存在的外部事实
  * （另一个程序常驻在那个端口上），无上限的循环会把"这台机器上有东西占着"变成一次
@@ -155,9 +157,7 @@ export async function withHost<T>(
       ? {}
       : { pluginContributions: options.pluginContributions }),
   });
-  if (options.pluginCatalog !== undefined) {
-    installPluginCatalog(host, options.pluginCatalog);
-  }
+  installPluginCatalog(host, options.pluginCatalog ?? TEST_PLUGIN_CATALOG);
   try {
     return await run(host, home);
   } finally {

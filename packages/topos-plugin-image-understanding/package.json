@@ -8,20 +8,27 @@
       "entry": "dist/plugin.js"
     },
     "capability": {
+      "key": "image-understanding",
       "title": "图像理解",
       "description": "读取图片内容，并把问题交给已指派的图像模型。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
       "modelSlots": [
         {
           "key": "topos.image-understanding",
           "title": "图像理解模型",
+          "hint": "被查看的图片会发送到该模型档案配置的端点。",
           "requirements": {
             "anyOf": [
               {
                 "purpose": "chat",
-                "inputModalities": ["image"],
-                "outputModalities": ["text"]
+                "inputModalities": [
+                  "image"
+                ],
+                "outputModalities": [
+                  "text"
+                ]
               }
             ]
           }
@@ -33,8 +40,14 @@
         {
           "id": "image_describe",
           "title": "理解图片",
-          "icon": { "kind": "symbol", "name": "image" },
-          "presentation": { "kind": "descriptor", "version": 1 }
+          "icon": {
+            "kind": "symbol",
+            "name": "image"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1
+          }
         }
       ],
       "prompts": [],

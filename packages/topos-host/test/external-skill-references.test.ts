@@ -24,7 +24,7 @@ import { bindExternalSession } from '@topos/plugin-external-agent';
 
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { prepareConversationInput } from '@/external-conversation-input.js';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 
 let cleanup: (() => Promise<void>) | undefined;
 /** 这次 fixture 的家目录。两份技能要种在同一层，否则测不出"两处各换各的"。 */

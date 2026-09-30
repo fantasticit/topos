@@ -8,7 +8,7 @@ import type { ServerFrame } from '@topos/core/protocol';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ExternalTask } from '@topos/plugin-external-agent';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import { publishExternalFile } from '@/external-output-files.js';

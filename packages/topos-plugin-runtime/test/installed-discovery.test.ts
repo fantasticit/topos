@@ -22,10 +22,12 @@ function pluginPackage(id: string): Record<string, unknown> {
       protocol: '1.0',
       runtime: { entry: 'index.mjs' },
       capability: {
+        key: id,
         title: id,
         description: id,
         defaultEnabled: false,
         dependencies: [],
+        requires: [],
         modelSlots: [],
       },
       declares: {

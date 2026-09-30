@@ -3,29 +3,64 @@
   "version": "0.0.1",
   "toposPlugin": {
     "protocol": "1.0",
-    "runtime": { "entry": "dist/plugin.js" },
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
     "capability": {
+      "key": "work",
       "title": "工作项",
       "description": "管理可恢复的工作项树、后台执行与依赖约束。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
+      "environmentKey": "TOPOS_WORK",
       "modelSlots": []
     },
     "declares": {
       "tools": [
-        { "id": "work_create" },
-        { "id": "work_update" },
-        { "id": "work_query" },
-        { "id": "work_waive" }
+        {
+          "id": "work_create"
+        },
+        {
+          "id": "work_update"
+        },
+        {
+          "id": "work_query"
+        },
+        {
+          "id": "work_waive"
+        }
       ],
-      "prompts": [{ "id": "work" }, { "id": "approval" }],
+      "prompts": [
+        {
+          "id": "work"
+        },
+        {
+          "id": "approval"
+        }
+      ],
       "controls": [],
       "surfaces": [],
       "appActions": [],
-      "events": [{ "id": "work.injected" }],
-      "interceptors": [{ "id": "work-injection" }, { "id": "work-agent-extension" }],
+      "events": [
+        {
+          "id": "work.injected"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "work-injection"
+        },
+        {
+          "id": "work-agent-extension"
+        }
+      ],
       "backgroundServices": [],
-      "providedSlots": [{ "id": "@topos/plugin-work.executors" }],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ],
       "consumedSlots": []
     }
   },

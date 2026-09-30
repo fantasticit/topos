@@ -18,10 +18,12 @@ function manifest(
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
     capability: {
+      key: id,
       title: id,
       description: id,
       defaultEnabled: true,
       dependencies,
+      requires: [],
       modelSlots: [],
     },
     declares: {

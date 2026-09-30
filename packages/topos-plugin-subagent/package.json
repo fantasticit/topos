@@ -3,29 +3,64 @@
   "version": "0.0.1",
   "toposPlugin": {
     "protocol": "1.0",
-    "runtime": { "entry": "dist/plugin.js" },
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
     "capability": {
+      "key": "subagent",
       "title": "子代理",
       "description": "启动隔离的子会话并汇总执行结果。",
       "defaultEnabled": true,
-      "dependencies": [{ "id": "@topos/plugin-work", "range": "^0.0.1", "required": true }],
+      "dependencies": [
+        {
+          "id": "@topos/plugin-work",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "requires": [
+        "@topos/plugin-work"
+      ],
+      "environmentKey": "TOPOS_SUBAGENT",
       "modelSlots": []
     },
     "declares": {
       "tools": [
-        { "id": "subagent_start" },
-        { "id": "subagent_wait" },
-        { "id": "subagent_experts" }
+        {
+          "id": "subagent_start"
+        },
+        {
+          "id": "subagent_wait"
+        },
+        {
+          "id": "subagent_experts"
+        }
       ],
-      "prompts": [{ "id": "subagent" }],
+      "prompts": [
+        {
+          "id": "subagent"
+        }
+      ],
       "controls": [],
       "surfaces": [],
       "appActions": [],
-      "events": [{ "id": "subagent.report" }],
-      "interceptors": [{ "id": "subagent-agent-extension" }],
+      "events": [
+        {
+          "id": "subagent.report"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "subagent-agent-extension"
+        }
+      ],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": [{ "id": "@topos/plugin-work.executors" }]
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ]
     }
   },
   "description": "Topos 子代理：上下文防火墙——账本、投递、子会话驱动与三件套工具",

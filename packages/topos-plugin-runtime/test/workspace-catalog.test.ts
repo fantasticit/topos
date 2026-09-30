@@ -34,10 +34,12 @@ async function plugin(root: string, directory: string, name: string): Promise<vo
         protocol: '1.0',
         runtime: { entry: 'dist/plugin.js' },
         capability: {
+          key: name,
           title: name,
           description: name,
           defaultEnabled: true,
           dependencies: [],
+          requires: [],
           modelSlots: [],
         },
         declares: {

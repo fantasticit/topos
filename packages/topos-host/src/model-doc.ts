@@ -17,7 +17,7 @@ import {
 } from '@topos/core';
 
 import { HostError } from './errors.js';
-import { CAPABILITY_BLOCKS } from './host-capabilities.js';
+import type { CapabilityBlock } from './host-capabilities.js';
 
 export { listModelProfiles as listProfiles } from '@topos/core';
 
@@ -43,12 +43,16 @@ export function hasSecret(listed: readonly (ListedModelChannel | ListedModelProf
   return listed.some((entry) => typeof (entry as { apiKey?: unknown }).apiKey === 'string');
 }
 
-function referencesOf(doc: ModelProfileDoc, profileId: string): readonly string[] {
+function referencesOf(
+  doc: ModelProfileDoc,
+  profileId: string,
+  blocks: readonly CapabilityBlock[],
+): readonly string[] {
   const references: string[] = [];
   if (doc.currentId === profileId) {
     references.push('默认对话模型');
   }
-  for (const block of CAPABILITY_BLOCKS) {
+  for (const block of blocks) {
     for (const slot of block.models ?? []) {
       if (doc.bindings[slot.key] === profileId) {
         references.push(slot.label);
@@ -59,14 +63,14 @@ function referencesOf(doc: ModelProfileDoc, profileId: string): readonly string[
 }
 
 /** 列表响应只暴露渠道密钥状态，并为每个模型附上用户可读的引用位置。 */
-export async function listModelsFor(docs: DocStore) {
+export async function listModelsFor(docs: DocStore, blocks: readonly CapabilityBlock[]) {
   const doc = await readModelDoc(docs);
   return {
     currentId: currentModelProfile(doc)?.profile.id ?? null,
     channels: listModelChannels(doc),
     profiles: listModelProfiles(doc).map((profile) => ({
       ...profile,
-      references: referencesOf(doc, profile.id),
+      references: referencesOf(doc, profile.id, blocks),
     })),
   };
 }

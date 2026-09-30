@@ -8,10 +8,12 @@
       "entry": "dist/plugin.js"
     },
     "capability": {
+      "key": "mcp",
       "title": "MCP 工具",
       "description": "连接用户配置的 MCP 服务器并提供外部工具。",
       "defaultEnabled": true,
       "dependencies": [],
+      "requires": [],
       "modelSlots": []
     },
     "declares": {

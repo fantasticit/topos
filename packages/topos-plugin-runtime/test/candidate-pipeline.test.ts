@@ -14,10 +14,12 @@ const manifest: ToposPluginManifest = {
   protocol: { major: 1, minor: 0 },
   runtime: { entry: 'dist/plugin.js' },
   capability: {
+    key: 'candidate-fixture',
     title: '夹具插件',
     description: '验证统一候选激活管线。',
     defaultEnabled: true,
     dependencies: [],
+    requires: [],
     modelSlots: [],
   },
   declares: {
