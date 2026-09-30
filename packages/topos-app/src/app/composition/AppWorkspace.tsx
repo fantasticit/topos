@@ -97,11 +97,14 @@ import { reportTo } from '@/shared/lib/report-error.js';
  * 记忆几个端口——那会让端口的身份跟着每一次渲染变。
  */
 const NO_WORKSPACES = [] as const;
-const initialStateOr = (initial: AppProps['initial']) => initial ?? initialState();
 
 export function AppWorkspace(props: AppProps) {
   // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
-  const [state, dispatch] = useReducer(reduceApp, props.initial, initialStateOr);
+  const [state, dispatch] = useReducer(
+    reduceApp,
+    props.initial,
+    (value) => value ?? initialState(),
+  );
   const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
   const currentRef = useRef(state.currentSessionId);
   currentRef.current = state.currentSessionId;
@@ -177,7 +180,7 @@ export function AppWorkspace(props: AppProps) {
    * 真正坏的是宿主进程。
    */
   const appearanceFailed = useAppearanceFailure(dispatchLive);
-  const { wallpaper, surface, pluginNav, sessions } = useRootVisuals(
+  const { wallpaper, surface, pluginNav, pluginRoute, sessions } = useRootVisuals(
     preferenceService,
     state,
     dispatch,
@@ -535,6 +538,7 @@ export function AppWorkspace(props: AppProps) {
           }
         >
           <ConversationWorkspace
+            {...(pluginRoute.layout === undefined ? {} : { routeLayout: pluginRoute.layout })}
             queuedItems={queue?.items ?? []}
             onAnswer={handleAnswer}
             sendShortcut={state.composerSendShortcut}
@@ -564,7 +568,9 @@ export function AppWorkspace(props: AppProps) {
             onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
             header={({ inspectorOpen, onToggleInspector, trajectoryOpen, onToggleTrajectory }) => (
               <WorkspaceHeader
-                {...{ connected: live.connected, current }}
+                connected={live.connected}
+                {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
+                current={current}
                 port={connectors}
                 navigation={{ state, dispatch, models }}
                 onWorkspace={handleSelectWorkspace}

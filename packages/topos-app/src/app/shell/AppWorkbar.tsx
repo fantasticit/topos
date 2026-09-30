@@ -1,4 +1,3 @@
-import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
 import { FlowArrow, SidebarSimple, WifiSlash } from '@phosphor-icons/react';
 import { Button, Tooltip } from 'antd';
@@ -29,6 +28,7 @@ const PLUGIN_PAGE_ROUTES: ReadonlySet<MainRoute> = new Set([
 /** 工作区第二层标题行：任务标题留在主列，右侧预览拥有自己的同级标题。 */
 export function AppWorkbar(props: {
   readonly route: MainRoute;
+  readonly routeTitle?: string | undefined;
   readonly connected: boolean;
   readonly threadId?: string;
   readonly threadTitle?: string;
@@ -52,9 +52,7 @@ export function AppWorkbar(props: {
    * 真正需要固定内层框架的插件使用；智能体页已经回到普通页面布局，与插件页共用正文
    * 页边距和滚动范围。无论正文采用哪种布局，**标题都只由这里负责**。
    */
-  const title =
-    ROUTE_TITLES[props.route] ??
-    PLUGIN_SURFACES.find((surface) => surface.id === props.route)?.title;
+  const title = ROUTE_TITLES[props.route] ?? props.routeTitle;
   const hasRouteTitle = title !== undefined || props.leading !== undefined;
   const workbarSurface = PLUGIN_PAGE_ROUTES.has(props.route) ? 'plugins' : undefined;
   const trajectoryLabel = props.trajectoryOpen ? '关闭轨迹' : '打开轨迹';

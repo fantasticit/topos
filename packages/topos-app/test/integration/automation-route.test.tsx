@@ -152,6 +152,9 @@ describe('主区：这条路由真有正文', () => {
       const frame = document.querySelector('iframe[data-plugin-surface="automation"]');
       expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
       expect(frame?.getAttribute('src')).toContain('/dist/surface-app/index.html');
+      expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(
+        'automation',
+      );
     });
   });
 

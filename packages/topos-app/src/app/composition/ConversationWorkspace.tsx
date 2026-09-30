@@ -8,7 +8,6 @@ import { Launchpad } from '@/app/composition/Launchpad.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
-import { pluginSurfaceLayout } from '@/app/routing/plugin-surfaces.js';
 import {
   ScrollToLatest,
   TranscriptPane,
@@ -62,6 +61,7 @@ export interface ConversationWorkspaceProps {
   summon?: SummonPort | undefined;
   actions?: HostActions | undefined;
   readonly route: MainRoute;
+  readonly routeLayout?: 'page' | 'workspace' | 'panel' | 'inline' | undefined;
   readonly sessionId: string | null;
   readonly management: ReactNode;
   readonly header: (controls: {
@@ -235,9 +235,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                   className={cx(
                     styles.body,
                     props.route === 'transcript' ? styles.bodyTranscript : undefined,
-                    pluginSurfaceLayout(props.route) === 'workbench'
-                      ? styles.bodyWorkbench
-                      : undefined,
+                    props.routeLayout === 'workspace' ? styles.bodyWorkbench : undefined,
                   )}
                   {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
                   ref={props.route === 'transcript' ? undefined : view.setPane}

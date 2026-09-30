@@ -49,6 +49,7 @@ export function WorkspaceHeader(props: {
     models: readonly ListedModel[];
   };
   onWorkspace: (id: string) => void;
+  routeTitle?: string | undefined;
   inspectorOpen: boolean;
   onToggleInspector: () => void;
   trajectoryOpen?: boolean | undefined;
@@ -71,6 +72,7 @@ export function WorkspaceHeader(props: {
     <>
       <AppWorkbar
         route={state.route}
+        {...(props.routeTitle === undefined ? {} : { routeTitle: props.routeTitle })}
         connected={props.connected}
         {...workbarThreadOf(state.route, props.current)}
         {...(assistant ? { leading: controls } : {})}

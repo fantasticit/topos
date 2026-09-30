@@ -44,11 +44,20 @@ export function useRootVisuals(
   const ready = useAppearanceReady(preferenceService, state, dispatch, onError);
   const { wallpaper, surface } = useWorkspaceAppearance(state);
   const pluginNav = usePluginNav(live, state, ready);
+  const pluginRoute = useMemo(
+    () => ({
+      title: pluginNav.find((item) => item.id === state.route)?.title,
+      layout: live.pluginCatalog
+        .flatMap((plugin) => plugin.surfaces)
+        .find((surface) => surface.id === state.route)?.layout,
+    }),
+    [live.pluginCatalog, pluginNav, state.route],
+  );
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
     live.transcripts,
   );
-  return { wallpaper, surface, pluginNav, sessions };
+  return { wallpaper, surface, pluginNav, pluginRoute, sessions };
 }
 
 /**
