@@ -1,14 +1,34 @@
 import path from 'node:path';
 
-import { defineConfig, mergeConfig } from 'vitest/config';
+import { defineConfig, type UserConfig } from 'vitest/config';
 
 import hostConfig from '../topos-host/vitest.config.js';
 
-export default mergeConfig(
-  hostConfig,
-  defineConfig({
-    resolve: {
-      alias: {
+const inherited = hostConfig as UserConfig;
+const inheritedAliases = inherited.resolve?.alias as Readonly<Record<string, string>>;
+
+export default defineConfig({
+  ...inherited,
+  resolve: {
+    ...inherited.resolve,
+    alias: Object.fromEntries(
+      Object.entries({
+        '@topos/core/plugin-control': path.resolve(
+          __dirname,
+          '../topos-core/src/plugin/control.ts',
+        ),
+        '@topos/plugin-automation/node/cli-command': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/cli-command.ts',
+        ),
+        '@topos/plugin-automation/node/cli-format': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/cli-format.ts',
+        ),
+        '@topos/plugin-automation/node/cli-hints': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/cli-hints.ts',
+        ),
         '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
         '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
         '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
@@ -27,11 +47,15 @@ export default mergeConfig(
           '../topos-plugin-image-generation/src/index.ts',
         ),
         '@host-test': path.resolve(__dirname, '../topos-host/test'),
-      },
-    },
-    test: {
-      include: ['test/**/*.test.ts'],
-      coverage: { enabled: false },
-    },
-  }),
-);
+        '@cli': path.resolve(__dirname, '../topos-cli/src'),
+        '@cli-test': path.resolve(__dirname, '../topos-cli/test'),
+        ...inheritedAliases,
+      }).sort(([left], [right]) => right.length - left.length),
+    ),
+  },
+  test: {
+    ...inherited.test,
+    include: ['test/**/*.test.ts'],
+    coverage: { enabled: false },
+  },
+});

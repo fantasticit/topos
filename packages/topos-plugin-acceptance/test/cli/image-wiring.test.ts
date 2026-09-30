@@ -42,13 +42,13 @@ import {
   type PluginRuntimeHost,
 } from '@topos/plugin-runtime';
 
-import { runCli } from '@/cli.js';
-import { ENV_KEYS } from '@/commands/config.js';
-import { createInProcessConnector } from '@/commands/connect.js';
-import { openProcess, openWorkspace } from '@/commands/runtime.js';
+import { runCli } from '@cli/cli.js';
+import { ENV_KEYS } from '@cli/commands/config.js';
+import { createInProcessConnector } from '@cli/commands/connect.js';
+import { openProcess, openWorkspace } from '@cli/commands/runtime.js';
 
-import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
-import type { FakeModel, TempHome } from '../fixtures/agent-home.js';
+import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
+import type { FakeModel, TempHome } from '@cli-test/fixtures/agent-home.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SESSION_ID = 'sess-image';

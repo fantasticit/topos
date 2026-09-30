@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "@topos/core": "workspace:*",
+    "@topos/cli": "workspace:*",
     "@topos/host": "workspace:*",
     "@topos/plugin-app-theme": "workspace:*",
     "@topos/plugin-contract": "workspace:*",

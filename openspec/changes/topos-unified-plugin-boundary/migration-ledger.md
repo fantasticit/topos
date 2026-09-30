@@ -111,6 +111,11 @@
   全包回归通过。验收包显式把所有相关工作区包指向源码；把生成插件读取的模型槽键改错后 8 条中
   3 条精确变红，恢复后 8/8 通过。Host 仍有与通用模型用途同名的 `image-generation` 协议词汇，core/CLI/desktop 也仍有
   旧配置迁移与发行引用，因此本行尚不能关闭。
+- 图像插件 CLI 纵切：7 条 catalog → 模型工具表 → 会话日志验收已迁入
+  `@topos/plugin-acceptance/test/cli/image-wiring.test.ts`，CLI 删除图像生成包的运行依赖、Vitest alias
+  与依赖审计白名单项；CLI 全包 124 个文件、1206 条用例通过。图像理解包暂不能同批删除：
+  `runtime-plugin-wiring.ts` 仍把它的模型槽解释成 wiki 配置，须先改为插件间声明槽，不能用删依赖
+  掩盖这条真实横向耦合。
 - wiki route surface：manifest 指向插件自构建的 `dist/surface-app/index.html`，浏览器入口仅依赖
   `@topos/plugin-ui-api`，app 生产源码不再 import wiki；`standalone-surface.test.ts` 钉住 HTML
   入口与依赖方向，app `wiki-wire.test.tsx` 钉住 catalog → sandbox iframe。把 manifest 改回旧

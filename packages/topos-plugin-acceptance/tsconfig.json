@@ -12,9 +12,12 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2022"],
     "types": ["node"],
+    "jsx": "react-jsx",
     "paths": {
       "@/*": ["../topos-host/src/*"],
-      "@host-test/*": ["../topos-host/test/*"]
+      "@host-test/*": ["../topos-host/test/*"],
+      "@cli/*": ["../topos-cli/src/*"],
+      "@cli-test/*": ["../topos-cli/test/*"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

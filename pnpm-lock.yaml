@@ -281,9 +281,6 @@ importers:
       '@topos/plugin-external-agent':
         specifier: workspace:*
         version: link:../topos-plugin-external-agent
-      '@topos/plugin-image-generation':
-        specifier: workspace:*
-        version: link:../topos-plugin-image-generation
       '@topos/plugin-image-understanding':
         specifier: workspace:*
         version: link:../topos-plugin-image-understanding
@@ -836,6 +833,9 @@ importers:
 
   packages/topos-plugin-acceptance:
     devDependencies:
+      '@topos/cli':
+        specifier: workspace:*
+        version: link:../topos-cli
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core

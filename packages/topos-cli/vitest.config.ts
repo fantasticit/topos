@@ -32,6 +32,7 @@ export default defineConfig({
       ),
 
       '@test': path.resolve(__dirname, './test'),
+      '@cli': path.resolve(__dirname, './src'),
       '@topos/plugin-external-agent/node': path.resolve(
         __dirname,
         '../topos-plugin-external-agent/src/node/index.ts',
@@ -103,10 +104,6 @@ export default defineConfig({
       '@topos/plugin-image-understanding': path.resolve(
         __dirname,
         '../topos-plugin-image-understanding/src/index.ts',
-      ),
-      '@topos/plugin-image-generation': path.resolve(
-        __dirname,
-        '../topos-plugin-image-generation/src/index.ts',
       ),
       '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
       '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
