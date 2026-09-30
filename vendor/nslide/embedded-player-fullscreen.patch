@@ -123,10 +123,7 @@ diff --git a/packages/sdk-react/src/player/test/PlayerView.test.tsx b/packages/s
 index 960be5ec..5b70c399 100644
 --- a/packages/sdk-react/src/player/test/PlayerView.test.tsx
 +++ b/packages/sdk-react/src/player/test/PlayerView.test.tsx
-@@ -39,6 +39,38 @@ describe('PlayerView', () => {
-     delete (HTMLElement.prototype as { requestFullscreen?: unknown }).requestFullscreen;
-   });
- 
+@@ -42,3 +42,35 @@ describe('PlayerView', () => {
 +  it('嵌入模式允许用户从放映层进入和退出全屏', () => {
 +    let fullscreenElement: Element | null = null;
 +    const requestFullscreen = vi.fn().mockResolvedValue(undefined);
