@@ -13,6 +13,9 @@ export default defineConfig({
      */
     alias: {
       '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
+      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+      '@topos/plugin-automation/node': path.resolve(__dirname, './src/node/index.ts'),
+      '@topos/plugin-automation': path.resolve(__dirname, './src/index.ts'),
       '@topos/plugin-automation/browser': path.resolve(__dirname, './src/browser.ts'),
       '@topos/plugin-automation/surface': path.resolve(__dirname, './src/surface'),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),

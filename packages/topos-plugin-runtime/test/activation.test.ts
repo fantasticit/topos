@@ -38,6 +38,8 @@ describe('插件激活事务', () => {
         ...manifest.declares,
         tools: [],
         prompts: [],
+        surfaces: [{ id: 'surface-one' }],
+        appActions: [{ id: 'action-one' }],
         providedSlots: [{ id: 'provider-slot' }],
         consumedSlots: [{ id: 'consumer-slot' }],
       },
@@ -48,6 +50,8 @@ describe('插件激活事务', () => {
       activate(registrar) {
         registrar.register('provided-slot', 'provider-slot', {});
         registrar.register('consumed-slot', 'consumer-slot', {});
+        registrar.register('surface', 'surface-one', {});
+        registrar.register('app-action', 'action-one', {});
       },
     });
 

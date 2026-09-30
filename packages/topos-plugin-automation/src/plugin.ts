@@ -1,0 +1,38 @@
+import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+
+import { AUTOMATION_SURFACE } from './browser.js';
+import { AUTOMATION_METHODS, automationControl } from './node/control.js';
+import { automationPromptDir } from './node/prompts.js';
+import { AUTOMATION_TOOL_NAMES, automationToolExtension } from './node/tools/index.js';
+
+const plugin: ToposPluginModule = Object.freeze({
+  activate(registrar: PluginRegistrar) {
+    for (const toolId of AUTOMATION_TOOL_NAMES) {
+      registrar.register(
+        'tool',
+        toolId,
+        Object.freeze({ factory: automationToolExtension, toolId }),
+      );
+    }
+    registrar.register('prompt', 'automation', automationPromptDir());
+    for (const method of AUTOMATION_METHODS) {
+      registrar.register('control', method, automationControl);
+    }
+    registrar.register(
+      'surface',
+      AUTOMATION_SURFACE.id,
+      Object.freeze({
+        definition: AUTOMATION_SURFACE,
+        entry: './surface/entry.js',
+        export: 'automationSurface',
+      }),
+    );
+    registrar.register(
+      'background-service',
+      'automation-scheduler',
+      Object.freeze({ entry: './node/index.js', export: 'startScheduleLoop' }),
+    );
+  },
+});
+
+export default plugin;

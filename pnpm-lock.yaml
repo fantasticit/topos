@@ -944,6 +944,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       '@topos/ui':
         specifier: workspace:*
         version: link:../topos-ui
@@ -1616,6 +1619,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       '@topos/ui':
         specifier: workspace:*
         version: link:../topos-ui

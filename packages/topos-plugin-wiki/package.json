@@ -2,6 +2,61 @@
   "name": "@topos/plugin-wiki",
   "version": "0.0.1",
   "description": "Topos 知识库插件：工作区里由模型维护、由人阅读的 wiki（含四件工具与它那一节提示词）",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "知识库",
+      "description": "在工作区中建立由模型维护、可持续阅读的知识库。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "wiki_init"
+        },
+        {
+          "id": "wiki_ingest"
+        },
+        {
+          "id": "wiki_organize"
+        },
+        {
+          "id": "wiki_status"
+        }
+      ],
+      "prompts": [
+        {
+          "id": "wiki"
+        }
+      ],
+      "controls": [
+        "wiki.snapshot",
+        "wiki.delete",
+        "wiki.image",
+        "wiki.rename"
+      ],
+      "surfaces": [
+        {
+          "id": "wiki"
+        }
+      ],
+      "appActions": [
+        {
+          "id": "wiki"
+        }
+      ],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -53,6 +108,7 @@
     "@phosphor-icons/react": "^2.1.10",
     "@streamdown/code": "^1.1.1",
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "react": "19.2.8",

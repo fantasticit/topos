@@ -2,6 +2,63 @@
   "name": "@topos/plugin-automation",
   "version": "0.0.1",
   "description": "Topos 定时任务插件：触发形态判定、任务文档、调度循环与模型可用的四件工具",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "定时任务",
+      "description": "创建、管理并由本机后台服务执行定时任务。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "automation_create"
+        },
+        {
+          "id": "automation_list"
+        },
+        {
+          "id": "automation_update"
+        },
+        {
+          "id": "automation_delete"
+        }
+      ],
+      "prompts": [
+        {
+          "id": "automation"
+        }
+      ],
+      "controls": [
+        "automation.list",
+        "automation.read",
+        "automation.save",
+        "automation.delete",
+        "automation.runs",
+        "automation.run"
+      ],
+      "surfaces": [
+        {
+          "id": "automation"
+        }
+      ],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [
+        {
+          "id": "automation-scheduler"
+        }
+      ],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -96,6 +153,7 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "dayjs": "^1.11.11",
