@@ -97,6 +97,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const pickFolder = provided ?? folderPickerOf(window, undefined);
   const shared = useSurfaceShared(props);
   const catalogRoutes = activeCatalogSurfaces(props.pluginCatalog ?? [], 'route');
+  const currentWorkspace = props.workspaces.find((workspace) => workspace.id === state.workspaceId);
   const compatibilitySurfaceIds = new Set(PLUGIN_SURFACES.map((surface) => surface.id));
   /*
    * **「外部 Agent」那块配置面由这一层渲染、由「智能体」页摆位置。**
@@ -344,7 +345,11 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             key={`${surface.pluginId}:${surface.id}`}
             active={state.route === surface.id}
             bridge={props.bridge}
+            onCompose={props.onCompose}
             surface={surface}
+            {...(currentWorkspace === undefined
+              ? {}
+              : { workspace: { id: currentWorkspace.id, name: currentWorkspace.name } })}
           />
         ))}
     </>

@@ -29,3 +29,9 @@ export interface PluginSurfaceResponse {
     | { readonly ok: true; readonly value: unknown }
     | { readonly ok: false; readonly code: string; readonly message: string };
 }
+
+export {
+  connectPluginSurface,
+  type PluginSurfaceClient,
+  type PluginSurfaceEnvironment,
+} from './client.js';

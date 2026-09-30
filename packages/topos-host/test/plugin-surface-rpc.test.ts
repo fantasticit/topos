@@ -107,7 +107,9 @@ describe('plugin.surface.open', () => {
         });
         expect('result' in reply).toBe(true);
         const result = 'result' in reply ? (reply.result as { path: string; nonce: string }) : null;
-        expect(result?.path).toMatch(/^\/plugin-surface\/[A-Za-z0-9_-]+\/dist\/surface\.html$/u);
+        expect(result?.path).toMatch(
+          /^\/plugin-surface\/[A-Za-z0-9_-]+\/dist\/surface\.html\?nonce=.+&generation=1$/u,
+        );
         expect(result?.path).not.toContain('fixture');
         expect(result?.nonce.length).toBeGreaterThan(20);
 

@@ -14,7 +14,9 @@ interface SurfaceSession {
 interface PluginSurfaceHostProps {
   readonly active: boolean;
   readonly bridge?: PluginSurfaceBridge | undefined;
+  readonly onCompose?: ((text: string) => void) | undefined;
   readonly surface: PluginCatalogSurface;
+  readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
 }
 
 interface PluginSurfaceBridge {
@@ -91,6 +93,7 @@ function bindPort(
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
   sessionToken: string,
+  platform: Pick<PluginSurfaceHostProps, 'onCompose' | 'workspace'>,
 ): () => void {
   const inFlight = new Set<string>();
   let closed = false;
@@ -109,13 +112,7 @@ function bindPort(
       return;
     }
     inFlight.add(request.requestId);
-    void bridge
-      .call('plugin.call', {
-        pluginId: surface.pluginId,
-        method: request.capability,
-        params: request.input,
-        surfaceSession: sessionToken,
-      })
+    void performRequest(bridge, surface, sessionToken, platform, request)
       .then(
         (value) => {
           if (!closed) {
@@ -148,6 +145,34 @@ function bindPort(
     port.onmessage = null;
     port.close();
   };
+}
+
+function performRequest(
+  bridge: PluginSurfaceBridge,
+  surface: PluginCatalogSurface,
+  sessionToken: string,
+  platform: Pick<PluginSurfaceHostProps, 'onCompose' | 'workspace'>,
+  request: { readonly capability: string; readonly input: Record<string, unknown> },
+): Promise<unknown> {
+  if (surface.lifecycle === 'runtime' && request.capability === 'workspace.current') {
+    return platform.workspace === undefined
+      ? Promise.reject(new Error('当前没有可用的工作区。'))
+      : Promise.resolve({ workspace: platform.workspace });
+  }
+  if (surface.lifecycle === 'runtime' && request.capability === 'app.compose') {
+    const text = request.input.text;
+    if (typeof text !== 'string' || text.trim() === '' || platform.onCompose === undefined) {
+      return Promise.reject(new Error('编写请求不可用。'));
+    }
+    platform.onCompose(text);
+    return Promise.resolve({ accepted: true });
+  }
+  return bridge.call('plugin.call', {
+    pluginId: surface.pluginId,
+    method: request.capability,
+    params: request.input,
+    surfaceSession: sessionToken,
+  });
 }
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
@@ -197,11 +222,20 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     }
     let disposePort: (() => void) | undefined;
     const connect = (event: MessageEvent) => {
-      const data = event.data as { kind?: unknown; nonce?: unknown } | null;
+      const data = event.data as {
+        kind?: unknown;
+        nonce?: unknown;
+        protocol?: { major?: unknown; minor?: unknown };
+        surfaceId?: unknown;
+        generation?: unknown;
+      } | null;
       if (
         event.source !== frame.current?.contentWindow ||
         data?.kind !== 'topos.surface.connect' ||
-        data.nonce !== session.nonce
+        data.nonce !== session.nonce ||
+        data.protocol?.major !== 1 ||
+        data.surfaceId !== props.surface.id ||
+        data.generation !== session.generation
       ) {
         return;
       }
@@ -212,6 +246,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         props.bridge as PluginSurfaceBridge,
         props.surface,
         session.sessionToken,
+        { onCompose: props.onCompose, workspace: props.workspace },
       );
       frame.current?.contentWindow?.postMessage(
         {
@@ -229,7 +264,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       window.removeEventListener('message', connect);
       disposePort?.();
     };
-  }, [props.bridge, props.surface, session]);
+  }, [props.bridge, props.onCompose, props.surface, props.workspace, session]);
 
   if (!props.active) {
     return null;

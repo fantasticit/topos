@@ -102,8 +102,12 @@ export function openPluginSurface(
     expiresAt: Date.now() + SESSION_TTL_MS,
   });
   sessionsOf(host).set(token, session);
+  const query = new URLSearchParams({
+    nonce: session.nonce,
+    generation: '1',
+  });
   return Object.freeze({
-    path: `${PREFIX}${token}/${surface.entry}`,
+    path: `${PREFIX}${token}/${surface.entry}?${query.toString()}`,
     nonce: session.nonce,
     sessionToken: token,
     generation: 1,

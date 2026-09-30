@@ -129,7 +129,13 @@ describe('通用插件界面容器', () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         source: frame.contentWindow,
-        data: { kind: 'topos.surface.connect', nonce: 'surface-nonce' },
+        data: {
+          kind: 'topos.surface.connect',
+          nonce: 'surface-nonce',
+          protocol: { major: 1, minor: 0 },
+          surfaceId: 'fixture-route',
+          generation: 1,
+        },
       }),
     );
     expect(post).toHaveBeenCalledTimes(1);
