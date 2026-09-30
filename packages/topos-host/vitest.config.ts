@@ -154,18 +154,6 @@ export default defineConfig({
         __dirname,
         '../topos-plugin-mcp/src/connectors/index.ts',
       ),
-      '@topos/connector-tencent-meeting/install': path.resolve(
-        __dirname,
-        '../topos-connector-tencent-meeting/src/install.ts',
-      ),
-      '@topos/connector-tencent-meeting/process': path.resolve(
-        __dirname,
-        '../topos-connector-tencent-meeting/src/process.ts',
-      ),
-      '@topos/connector-tencent-meeting': path.resolve(
-        __dirname,
-        '../topos-connector-tencent-meeting/src/index.ts',
-      ),
       '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
       '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
       '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),

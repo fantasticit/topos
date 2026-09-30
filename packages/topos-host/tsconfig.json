@@ -15,12 +15,6 @@
     "paths": {
       "@topos/plugin-trajectory": ["../topos-plugin-trajectory/src/index.ts"],
       "@/*": ["./src/*"],
-      "@topos/connector-tencent-meeting/install": [
-        "../topos-connector-tencent-meeting/src/install.ts"
-      ],
-      "@topos/connector-tencent-meeting/process": [
-        "../topos-connector-tencent-meeting/src/process.ts"
-      ],
       "@test/*": ["./test/*"]
     },
     "esModuleInterop": true,

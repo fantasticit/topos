@@ -138,3 +138,62 @@ it('关闭能力与正在登记的授权串行，随后仍可查询取消状态'
     { mcpConnectors: [connector] },
   );
 });
+
+it('重新授权提交后清理旧配置失败也不回滚新配置', async () => {
+  let round = 0;
+  const cleanup = vi.fn(async () => {
+    throw new Error('cleanup failed');
+  });
+  const replacement: McpConnectorProvider = {
+    definition: {
+      id: 'replacement-fixture',
+      name: 'Replacement Fixture',
+      description: '测试重新授权替换。',
+      serverIds: ['managed-replacement-fixture'],
+      setup: { kind: 'flow', introduction: '测试重新授权。', steps: [] },
+    },
+    commands: ['topos-managed:replacement-fixture'],
+    cleanup,
+    createSetup: (_root, save) => {
+      const id = `replacement-${String(++round)}`;
+      let state: McpConnectorSetupState = { id, phase: 'installing' };
+      return {
+        start: async () => {
+          await save(
+            {
+              id: 'managed-replacement-fixture',
+              name: 'Replacement Fixture',
+              transport: 'stdio',
+              command: 'topos-managed:replacement-fixture',
+              args: [id],
+              toolApproval: 'ask',
+            },
+            new AbortController().signal,
+            () => undefined,
+          );
+          state = { id, phase: 'ready' };
+          return state;
+        },
+        status: () => state,
+        cancel: async () => undefined,
+        stop: () => undefined,
+      };
+    },
+  };
+  await withHost(
+    async (host) => {
+      await handleMcp(host, 'mcp.connector-connect', { provider: 'replacement-fixture' });
+      await handleMcp(host, 'mcp.connector-connect', { provider: 'replacement-fixture' });
+      const saved = (await readMcpConfig(host.process.docs)).servers[0];
+
+      expect(saved?.transport).toBe('stdio');
+      if (saved?.transport !== 'stdio') {
+        throw new Error('测试连接器应保存为标准输入输出传输。');
+      }
+      expect(saved?.args).toEqual(['replacement-2']);
+      expect(saved?.enabled).toBe(true);
+      expect(cleanup).toHaveBeenCalledOnce();
+    },
+    { mcpConnectors: [replacement] },
+  );
+});
