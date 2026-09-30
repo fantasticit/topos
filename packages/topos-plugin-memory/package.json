@@ -2,6 +2,70 @@
   "name": "@topos/plugin-memory",
   "version": "0.0.1",
   "description": "Topos 记忆插件：四级作用域、结构化修订、可审计召回与上下文快照",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "记忆",
+      "description": "在四级作用域中保存、检索并审计可持续记忆。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": [
+        {
+          "key": "topos.memory:embedding",
+          "title": "记忆语义检索模型",
+          "optional": true
+        },
+        {
+          "key": "topos.memory:organizer",
+          "title": "记忆整理模型",
+          "optional": true
+        }
+      ]
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "memory_write"
+        },
+        {
+          "id": "memory_search"
+        },
+        {
+          "id": "memory_update"
+        },
+        {
+          "id": "memory_remove"
+        }
+      ],
+      "prompts": [
+        {
+          "id": "memory"
+        }
+      ],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [
+        {
+          "id": "topos.memory.context"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "memory-injection"
+        },
+        {
+          "id": "memory-organizer"
+        }
+      ],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -39,6 +103,7 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "proper-lockfile": "4.1.2"
   },
   "devDependencies": {

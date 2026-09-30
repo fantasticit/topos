@@ -2,6 +2,52 @@
   "name": "@topos/plugin-artifact",
   "version": "0.0.1",
   "description": "Topos 交付面：产物的快照与版本链、工作区级资料库，含产物三件套与约定输出目录的收录",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "产物",
+      "description": "起草、发布、检索并持久保留工作产物。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "artifact_draft"
+        },
+        {
+          "id": "artifact_publish"
+        },
+        {
+          "id": "artifact_search"
+        },
+        {
+          "id": "artifact_read"
+        }
+      ],
+      "prompts": [
+        {
+          "id": "artifacts"
+        }
+      ],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [
+        {
+          "id": "output-collector"
+        }
+      ],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -33,7 +79,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

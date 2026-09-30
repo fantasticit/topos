@@ -2,6 +2,59 @@
   "name": "@topos/plugin-context",
   "version": "0.0.1",
   "description": "Topos 上下文插件：溢出、压缩、临近提醒（含 blob_read 与它那一节提示词）",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "上下文管理",
+      "description": "管理工具结果溢出、对话压缩与上下文容量提醒。",
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-work",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "blob_read"
+        }
+      ],
+      "prompts": [
+        {
+          "id": "context"
+        }
+      ],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [
+        {
+          "id": "compaction.summary"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "spill"
+        },
+        {
+          "id": "context-compaction"
+        },
+        {
+          "id": "context-pressure"
+        }
+      ],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -34,6 +87,7 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-work": "workspace:*"
   },
   "devDependencies": {

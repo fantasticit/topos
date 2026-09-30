@@ -39,7 +39,7 @@ describe('产线代码的 import 面', () => {
     expect(files.filter((text) => text.includes("from '@core"))).toEqual([]);
   });
 
-  it('非相对 import 只有 core 的三个入口——不悄悄长出第三方依赖', async () => {
+  it('非相对 import 只有 core 公开入口与插件公共协议——不悄悄长出第三方依赖', async () => {
     const specifiers = (await sources()).flatMap((text) =>
       [...text.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1] ?? ''),
     );
@@ -50,6 +50,7 @@ describe('产线代码的 import 面', () => {
       '@topos/core/extension',
       '@topos/core/protocol',
       '@topos/core/tool-guard',
+      '@topos/plugin-node-api',
       'node:path',
       'node:url',
     ]);

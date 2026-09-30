@@ -39,6 +39,7 @@ describe('产线代码的 import 面', () => {
       '@topos/core/extension',
       '@topos/core/thinking',
       '@topos/core/tool-guard',
+      '@topos/plugin-node-api',
       'node:path',
       'node:url',
     ]);

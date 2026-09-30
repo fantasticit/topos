@@ -94,26 +94,25 @@ function attachOrganizer({ run, config }: RunInterceptorContext): Disposer | und
   });
 }
 
+export const MEMORY_RUN_INTERCEPTORS = Object.freeze([
+  Object.freeze({
+    id: 'memory-injection',
+    order: RUN_INTERCEPTOR_ORDERS['memory-injection'],
+    attach: attachMemoryInject,
+  }),
+  Object.freeze({
+    id: 'memory-organizer',
+    order: RUN_INTERCEPTOR_ORDERS['memory-organizer'],
+    attach: attachOrganizer,
+  }),
+]);
+
 const disposers: Disposer[] = [
   registerModelVisibleEvent<MemoryContextEvent>(MEMORY_CONTEXT_EVENT, projectMemoryContext),
   registerExtensionReplayPayload(MEMORY_CONTEXT_EVENT, (event) =>
     memoryContextReplayPayload((event as MemoryContextEvent).payload),
   ),
-  registerRunInterceptor({
-    id: 'memory-injection',
-    /*
-     * **座次由 core 的公示表给**（`RUN_INTERCEPTOR_ORDERS`），本包不自带一个数字。
-     * 这条的位置是一条**跨包**约束：必须排在压缩（25）之后、估算（60）之前，
-     * 而那两条住在 `@topos/plugin-context`。自带数字等于让一条跨包约束有两个出处。
-     */
-    order: RUN_INTERCEPTOR_ORDERS['memory-injection'],
-    attach: attachMemoryInject,
-  }),
-  registerRunInterceptor({
-    id: 'memory-organizer',
-    order: RUN_INTERCEPTOR_ORDERS['memory-organizer'],
-    attach: attachOrganizer,
-  }),
+  ...MEMORY_RUN_INTERCEPTORS.map((interceptor) => registerRunInterceptor(interceptor)),
 ];
 
 /** 把本包注册进运行时的东西全部摘掉。**幂等**，给用例用。 */

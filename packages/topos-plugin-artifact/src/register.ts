@@ -68,7 +68,10 @@ export function collectFailedMessageOf(dirname: string, error: unknown): string 
  * 收录失败**不让轮次失败**：一次扫描出问题（目录权限、磁盘满）不该把一次
  * 本来干完了的运行拖下水。失败经通知事件如实说出来，而不是静默吞掉。
  */
-function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer | undefined {
+export function attachOutputCollector({
+  run,
+  config,
+}: RunInterceptorContext): Disposer | undefined {
   const artifacts = artifactConfigOf(config);
   if (artifacts === undefined || artifacts.outputDir === false) {
     return undefined;
@@ -149,17 +152,17 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
   });
 }
 
-const disposers: Disposer[] = [
-  registerRunInterceptor({
-    id: 'output-collector',
-    /*
-     * 座位仍取自 core 那张**公示表**。相对次序不是本包一家的事：收录器排在最外层
-     * （`await next()` 之后才扫），看到的必须是这一轮**所有**拦截器跑完之后的目录状态。
-     */
-    order: RUN_INTERCEPTOR_ORDERS['output-collector'],
-    attach: attachOutputCollector,
-  }),
-];
+export const ARTIFACT_RUN_INTERCEPTOR = Object.freeze({
+  id: 'output-collector',
+  /*
+   * 座位仍取自 core 那张**公示表**。相对次序不是本包一家的事：收录器排在最外层
+   * （`await next()` 之后才扫），看到的必须是这一轮**所有**拦截器跑完之后的目录状态。
+   */
+  order: RUN_INTERCEPTOR_ORDERS['output-collector'],
+  attach: attachOutputCollector,
+});
+
+const disposers: Disposer[] = [registerRunInterceptor(ARTIFACT_RUN_INTERCEPTOR)];
 
 /** 把本包注册进运行时的东西全部摘掉。**幂等**，给用例用。 */
 export function uninstallArtifact(): void {

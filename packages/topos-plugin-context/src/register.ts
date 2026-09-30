@@ -162,23 +162,23 @@ function attachContextPressureHook({ run, config }: RunInterceptorContext): Disp
   });
 }
 
-const disposers: Disposer[] = [
-  registerModelVisibleEvent(COMPACTION_SUMMARY_EVENT, projectCompactionSummary),
-  registerRunInterceptor({
-    id: 'spill',
-    order: RUN_INTERCEPTOR_ORDERS.spill,
-    attach: attachSpill,
-  }),
-  registerRunInterceptor({
+export const CONTEXT_RUN_INTERCEPTORS = Object.freeze([
+  Object.freeze({ id: 'spill', order: RUN_INTERCEPTOR_ORDERS.spill, attach: attachSpill }),
+  Object.freeze({
     id: 'context-compaction',
     order: RUN_INTERCEPTOR_ORDERS['context-compaction'],
     attach: attachContextCompaction,
   }),
-  registerRunInterceptor({
+  Object.freeze({
     id: 'context-pressure',
     order: RUN_INTERCEPTOR_ORDERS['context-pressure'],
     attach: attachContextPressureHook,
   }),
+]);
+
+const disposers: Disposer[] = [
+  registerModelVisibleEvent(COMPACTION_SUMMARY_EVENT, projectCompactionSummary),
+  ...CONTEXT_RUN_INTERCEPTORS.map((interceptor) => registerRunInterceptor(interceptor)),
 ];
 
 /** 把本包注册进运行时的东西全部摘掉。**幂等**，给用例用。 */
