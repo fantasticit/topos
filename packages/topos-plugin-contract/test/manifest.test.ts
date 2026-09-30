@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  PluginManifestError,
+  parseToposPluginManifest,
+  pluginIdOf,
+  pluginKeyOf,
+} from '@/index.js';
+
+function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
+  return JSON.stringify({
+    name: '@scope/example-plugin',
+    version: '1.2.3',
+    toposPlugin: {
+      protocol: '1.0',
+      runtime: { entry: 'dist/plugin.js' },
+      capability: {
+        title: '示例能力',
+        description: '用于验证统一插件契约。',
+        defaultEnabled: true,
+        dependencies: [],
+        modelSlots: [],
+      },
+      declares: {
+        tools: [],
+        prompts: [],
+        controls: [],
+        surfaces: [],
+        appActions: [],
+        events: [],
+        interceptors: [],
+        backgroundServices: [],
+        providedSlots: [],
+        consumedSlots: [],
+      },
+      ...overrides,
+    },
+  });
+}
+
+describe('统一插件清单', () => {
+  it('只接受 toposPlugin，并从 npm 字段取得唯一身份', () => {
+    const parsed = parseToposPluginManifest(manifest());
+
+    expect(parsed.id).toBe('@scope/example-plugin');
+    expect(parsed.version).toBe('1.2.3');
+    expect(parsed.protocol).toEqual({ major: 1, minor: 0 });
+    expect(parsed.runtime).toEqual({ entry: 'dist/plugin.js' });
+  });
+
+  it('拒绝旧 toposKernel 身份', () => {
+    const legacy = JSON.stringify({
+      name: '@scope/legacy-plugin',
+      version: '1.0.0',
+      toposKernel: { entry: 'dist/index.js', registers: { tools: ['legacy_tool'] } },
+    });
+
+    expect(() => parseToposPluginManifest(legacy)).toThrowError(PluginManifestError);
+  });
+
+  it('拒绝语义字段中的未知键，但保留 annotations 开放区', () => {
+    expect(() =>
+      parseToposPluginManifest(manifest({ unexpectedBehavior: true })),
+    ).toThrowError(/unexpectedBehavior/u);
+
+    const parsed = parseToposPluginManifest(
+      manifest({ annotations: { vendor: { release: 'stable' } } }),
+    );
+    expect(parsed.annotations).toEqual({ vendor: { release: 'stable' } });
+  });
+
+  it('拒绝越出包根的入口', () => {
+    expect(() =>
+      parseToposPluginManifest(manifest({ runtime: { entry: '../outside.js' } })),
+    ).toThrowError(/包根/u);
+  });
+});
+
+describe('插件键编码', () => {
+  it('编码可逆，且不会把不同 npm 名称压成同一个路径键', () => {
+    expect(pluginKeyOf('@scope/a-b')).toBe('p_QHNjb3BlL2EtYg');
+    expect(pluginKeyOf('@scope/a_b')).toBe('p_QHNjb3BlL2FfYg');
+    expect(pluginKeyOf('@scope/a-b')).not.toBe(pluginKeyOf('@scope/a_b'));
+    expect(pluginIdOf(pluginKeyOf('@scope/a-b'))).toBe('@scope/a-b');
+  });
+});

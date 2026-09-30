@@ -1,0 +1,50 @@
+export interface PluginProtocolVersion {
+  readonly major: number;
+  readonly minor: number;
+}
+
+export interface PluginRuntimeDeclaration {
+  readonly entry: string;
+}
+
+export interface PluginCapabilityDeclaration {
+  readonly title: string;
+  readonly description: string;
+  readonly defaultEnabled: boolean;
+  readonly dependencies: readonly string[];
+  readonly modelSlots: readonly unknown[];
+  readonly icon?: Readonly<Record<string, unknown>>;
+}
+
+export interface PluginContributionDeclarations {
+  readonly tools: readonly unknown[];
+  readonly prompts: readonly unknown[];
+  readonly controls: readonly string[];
+  readonly surfaces: readonly unknown[];
+  readonly appActions: readonly unknown[];
+  readonly events: readonly unknown[];
+  readonly interceptors: readonly unknown[];
+  readonly backgroundServices: readonly unknown[];
+  readonly providedSlots: readonly unknown[];
+  readonly consumedSlots: readonly unknown[];
+}
+
+export interface ToposPluginManifest {
+  readonly id: string;
+  readonly version: string;
+  readonly protocol: PluginProtocolVersion;
+  readonly runtime: PluginRuntimeDeclaration;
+  readonly capability: PluginCapabilityDeclaration;
+  readonly declares: PluginContributionDeclarations;
+  readonly annotations?: Readonly<Record<string, unknown>>;
+  readonly extensions?: Readonly<{ metadata?: Readonly<Record<string, unknown>> }>;
+}
+
+export class PluginManifestError extends Error {
+  readonly code = 'PLUGIN_MANIFEST_INVALID';
+
+  constructor(message: string, options?: { readonly cause?: unknown }) {
+    super(message, options);
+    this.name = 'PluginManifestError';
+  }
+}

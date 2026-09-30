@@ -16,7 +16,7 @@
 
 ## 1. 统一插件协议
 
-- [ ] 1.0 新建 `@topos/plugin-contract`、`@topos/plugin-runtime`、`@topos/plugin-node-api`、`@topos/plugin-ui-api`，用包边界测试钉死 design §3.1 的依赖方向。
+- [x] 1.0 新建 `@topos/plugin-contract`、`@topos/plugin-runtime`、`@topos/plugin-node-api`、`@topos/plugin-ui-api`，用包边界测试钉死 design §3.1 的依赖方向。
 - [ ] 1.1 先写 manifest 解析、版本协商、来源标记、依赖图和贡献声明的失败用例。
 - [ ] 1.2 实现唯一的 `toposPlugin` manifest schema；废止无 manifest 的编译期 capability block 身份与 `toposKernel` 身份。
 - [ ] 1.3 实现 `PluginRegistrar` 与带所有权的 registration handle；每次注册必须返回可撤销句柄。
