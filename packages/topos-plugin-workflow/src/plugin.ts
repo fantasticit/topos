@@ -30,7 +30,11 @@
  * 而那比"这次部署没有流程"难查得多。
  */
 import type { Tool, ToolExtension } from '@topos/core';
-import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+import {
+  toolExtensionContribution,
+  type PluginRegistrar,
+  type ToposPluginModule,
+} from '@topos/plugin-node-api';
 import { workStoreFor, type WorkId } from '@topos/plugin-work';
 
 import { createWorkflowTools, WORKFLOW_TOOL_NAMES } from './tools.js';
@@ -48,6 +52,7 @@ export const WORKFLOW_PLUGIN_ID = 'workflow';
  * 会让整份系统提示词装不出来。所以名字从这里出去，宿主不必抄字面量。
  */
 export const WORKFLOW_PROMPT_FLAG = 'workflow';
+export const WORKFLOW_CONFIG_KEY = 'topos.workflow';
 
 export interface WorkflowToolExtensionOptions {
   readonly source: WorkflowSource;
@@ -73,9 +78,16 @@ function sequentialIds(runId: string): () => WorkId {
  *
  * 没有工作项存储即返回空表——降级，不是错误（见文件头）。
  */
-export function workflowToolExtension(options: WorkflowToolExtensionOptions): ToolExtension {
-  const mint = options.newId ?? sequentialIds;
+export function workflowToolExtension(options?: WorkflowToolExtensionOptions): ToolExtension {
   return (context): readonly Tool[] => {
+    const own =
+      options ??
+      (context.config.extensions?.[WORKFLOW_CONFIG_KEY] as
+        WorkflowToolExtensionOptions | undefined);
+    if (own === undefined) {
+      return [];
+    }
+    const mint = own.newId ?? sequentialIds;
     /*
      * **本次运行那一份工作项存储**，由 `@topos/plugin-work` 按运行记忆一份交出来。
      * 它此前是 core 递过来的 `context.workStore`；工作项外置之后 core 不再持有它，
@@ -85,18 +97,15 @@ export function workflowToolExtension(options: WorkflowToolExtensionOptions): To
     if (work === undefined) {
       return [];
     }
-    return createWorkflowTools({ newId: mint(context.run.runId), source: options.source, work });
+    return createWorkflowTools({ newId: mint(context.run.runId), source: own.source, work });
   };
 }
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const tools = toolExtensionContribution(workflowToolExtension());
     for (const toolId of WORKFLOW_TOOL_NAMES) {
-      registrar.register(
-        'tool',
-        toolId,
-        Object.freeze({ factory: workflowToolExtension, toolId }),
-      );
+      registrar.register('tool', toolId, tools);
     }
     registrar.register(
       'prompt',

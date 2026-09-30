@@ -9,6 +9,7 @@ import type {
 import type { PluginContributionRegistry } from './contribution-registry.js';
 
 export interface MaterializedAgentContributions {
+  readonly catalogActive: boolean;
   readonly toolExtensions: readonly ToolExtension[];
   readonly agentExtensions: readonly AgentExtension[];
   readonly runInterceptors: readonly RunInterceptor[];
@@ -28,10 +29,17 @@ export function materializeAgentContributions(
   registry: PluginContributionRegistry | undefined,
 ): MaterializedAgentContributions {
   if (registry === undefined) {
-    return Object.freeze({ toolExtensions: [], agentExtensions: [], runInterceptors: [] });
+    return Object.freeze({
+      catalogActive: false,
+      toolExtensions: [],
+      agentExtensions: [],
+      runInterceptors: [],
+    });
   }
-  const values = registry.list().map((record) => objectOf(record.value));
+  const records = registry.list();
+  const values = records.map((record) => objectOf(record.value));
   return Object.freeze({
+    catalogActive: records.length > 0,
     toolExtensions: unique(
       values.flatMap((value) => {
         const extension = value?.toolExtension as ToolExtensionContribution['toolExtension'];

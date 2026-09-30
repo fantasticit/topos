@@ -33,6 +33,7 @@ import { MEMORY_CONTEXT_EVENT, projectMemoryContext, type MemoryContextEvent } f
 import {
   attachMemoryContext,
   createMemoryRepositoryFor,
+  MEMORY_CONFIG_KEY,
   memoryConfigOf,
   type MemoryConfig,
 } from './runtime.js';
@@ -134,14 +135,18 @@ export function uninstallMemory(): void {
  * 只装工具面不开注入是合法配置（`inject: false`）：那时模型写得进、查得到，
  * 但不会有东西被主动塞进上下文——适合"记忆由用户维护、模型按需查"的部署。
  */
-export function memoryToolExtension(memory: MemoryConfig = {}): ToolExtension {
-  return ({ run }): readonly Tool[] => {
-    const repository = repositoryFor(run, memory);
+export function memoryToolExtension(memory?: MemoryConfig): ToolExtension {
+  return ({ run, config }): readonly Tool[] => {
+    const own = memory ?? (config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig | undefined);
+    if (own === undefined) {
+      return [];
+    }
+    const repository = repositoryFor(run, own);
     const proposals = createMemoryProposalRepository({
       docs: run.session.workspace.process.docs,
       repository,
       dir: `${run.session.workspace.scope.paths.memory}/proposals`,
-      ...(memory.coordinator === undefined ? {} : { coordinator: memory.coordinator }),
+      ...(own.coordinator === undefined ? {} : { coordinator: own.coordinator }),
     });
     return createMemoryRepositoryTools({
       repository,

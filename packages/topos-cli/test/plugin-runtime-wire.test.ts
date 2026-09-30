@@ -139,6 +139,8 @@ describe('CLI 插件 runtime Wire', () => {
     );
 
     expect(code).toBe(0);
-    expect(model.requests[0]?.tools?.map((tool) => tool.name)).toContain('catalog_ping');
+    const names = model.requests[0]?.tools?.map((tool) => tool.name) ?? [];
+    expect(names).toContain('catalog_ping');
+    expect(names).not.toContain('wiki_init');
   });
 });

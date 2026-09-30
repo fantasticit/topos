@@ -22,6 +22,7 @@ describe('agent contributions', () => {
     registry.register(plugin, 'interceptor', 'run', runInterceptorContribution(interceptor));
 
     expect(materializeAgentContributions(registry)).toEqual({
+      catalogActive: true,
       toolExtensions: [tool],
       agentExtensions: [agent],
       runInterceptors: [interceptor],

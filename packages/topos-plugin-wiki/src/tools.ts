@@ -64,6 +64,7 @@ import {
   WIKI_LOG_FILE,
   WIKI_RAW_DIR,
   WIKI_SCHEMA_FILE,
+  WIKI_NAMESPACE,
   WikiError,
   type WikiConfig,
   type WikiErrorCode,
@@ -637,6 +638,9 @@ export function createWikiTools(options: WikiToolsOptions = {}): readonly Tool[]
  * 工具贡献。组合根把 `extensions['topos.wiki']` 里那份配置取出来递进来
  * ——**不给即整块不装**，那是组合根的判断，本函数不替它做。
  */
-export function wikiToolExtension(config: WikiConfig = {}): ToolExtension {
-  return (): readonly Tool[] => createWikiTools({ config });
+export function wikiToolExtension(config?: WikiConfig): ToolExtension {
+  return ({ config: host }): readonly Tool[] => {
+    const own = config ?? (host.extensions?.[WIKI_NAMESPACE] as WikiConfig | undefined);
+    return own === undefined ? [] : createWikiTools({ config: own });
+  };
 }

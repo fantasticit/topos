@@ -20,6 +20,7 @@ export {
 export { createFileAutomationMutationCoordinator } from './task-mutation-coordinator.js';
 export { automationHealthDetail, automationSchedulerStatusOf } from './health.js';
 export {
+  AUTOMATION_CONFIG_KEY,
   AUTOMATION_TOOL_NAMES,
   automationToolExtension,
   createAutomationTools,

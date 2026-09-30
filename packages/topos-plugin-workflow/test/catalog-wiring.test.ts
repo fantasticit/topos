@@ -31,7 +31,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { WORK_CONFIG_KEY, workToolExtension } from '@topos/plugin-work';
 
 import { WORKFLOW_LIST_TOOL_NAME } from '@/tools';
-import { workflowToolExtension } from '@/plugin';
+import { WORKFLOW_CONFIG_KEY, workflowToolExtension } from '@/plugin';
 import type { WorkflowSource } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './fixture/agent-fixture';
@@ -69,8 +69,8 @@ function historyOf(one: AgentFixture, index: number): string {
 async function runWithWorkflows(attempts: Parameters<typeof makeAgentFixture>[0]['attempts']) {
   const one = await makeAgentFixture({ attempts });
   const agent = one.agent({
-    extensions: { [WORK_CONFIG_KEY]: {} },
-    toolExtensions: [workToolExtension(), workflowToolExtension({ source: SOURCE })],
+    extensions: { [WORK_CONFIG_KEY]: {}, [WORKFLOW_CONFIG_KEY]: { source: SOURCE } },
+    toolExtensions: [workToolExtension(), workflowToolExtension()],
   });
   await agent.start({ input: [{ type: 'user.message', text: '帮我把这个改动发出去' }] });
   return one;

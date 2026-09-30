@@ -54,6 +54,7 @@ export {
 
 export {
   WORKFLOW_PLUGIN_ID,
+  WORKFLOW_CONFIG_KEY,
   WORKFLOW_PROMPT_FLAG,
   workflowToolExtension,
   type WorkflowToolExtensionOptions,

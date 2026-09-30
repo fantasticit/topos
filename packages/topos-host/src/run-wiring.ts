@@ -42,6 +42,7 @@ import {
   artifactToolExtension,
 } from '@topos/plugin-artifact';
 import {
+  AUTOMATION_CONFIG_KEY,
   AUTOMATION_PROMPT_FLAG,
   automationToolExtension,
   resolveSchedulerStatus,
@@ -115,7 +116,11 @@ import {
 } from '@topos/plugin-image-understanding';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { withExternalAgent, withExternalWorkRuntime } from './external-agent-wiring.js';
-import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
+import {
+  WORKFLOW_CONFIG_KEY,
+  WORKFLOW_PROMPT_FLAG,
+  workflowToolExtension,
+} from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
 import {
@@ -592,6 +597,24 @@ function extensionsOf(
   };
   return {
     ...(facts.work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
+    ...(facts.workflow
+      ? {
+          [WORKFLOW_CONFIG_KEY]: {
+            source: createNodeWorkflowSource({ dir: workspace.scope.paths.workflows }),
+          },
+        }
+      : {}),
+    ...(facts.automation
+      ? {
+          [AUTOMATION_CONFIG_KEY]: {
+            scheduler: () =>
+              resolveSchedulerStatus(
+                automationSchedulerProbeFor(input.host),
+                reportSchedulerProbeFailure,
+              ),
+          },
+        }
+      : {}),
     ...(facts.subagent
       ? {
           [SUBAGENT_CONFIG_KEY]: {
@@ -861,10 +884,7 @@ async function pluginWiringOf(
 ): Promise<Partial<AgentConfig>> {
   const facts = suppliedFacts ?? (await wiringFactsOf(input));
   const extensions = extensionsOf(input, facts, memory);
-  const catalog =
-    input.host.pluginContributions === undefined
-      ? { toolExtensions: [], agentExtensions: [], runInterceptors: [] }
-      : materializeAgentContributions(input.host.pluginContributions);
+  const catalog = materializeAgentContributions(input.host.pluginContributions);
   /*
    * **专家递数量，技能递有上限的名称索引。**
    *
@@ -900,86 +920,92 @@ async function pluginWiringOf(
      */
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     toolExtensions: [
-      ...(facts.work ? [workToolExtension()] : []),
-      ...(facts.workflow
-        ? [
-            workflowToolExtension({
-              source: createNodeWorkflowSource({ dir: input.workspace.scope.paths.workflows }),
-            }),
-          ]
-        : []),
-      /*
-       * **不按 `facts.teamAdmin` 再判一次**：这一支本来就是配置驱动的
-       * （`teamConfigOf` / `teamAdminConfigOf` 读不到键就一个工具都不交），
-       * 而两处判定必然漂移。开关只在 `extensionsOf` 那一处兑现。
-       */
-      teamToolExtension(),
-      memoryToolExtension(memory),
-      /*
-       * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
-       * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
-       */
-      artifactToolExtension(),
-      /*
-       * `Skill`。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
-       * "先看清单、再用 `Skill` 取正文"却没有那个工具的提示词，而且**不响**。
-       */
-      skillToolExtension(),
-      desktopPetToolExtension(),
-      /*
-       * 溢出内容的回读（`blob_read`）。跟着溢出策略走，而溢出**默认装上**——
-       * 不装的话一次 `yes` 就能把上下文撑爆。本宿主不给 `SPILL_CONFIG_KEY`，
-       * 也就是要那个默认。
-       */
-      blobReadToolExtension(),
-      /*
-       * 图像那两块，**各一条**。必须与上面那两个配置键同进同出：只给键不给贡献，
-       * 模型手里就少一件工具，而**一处都不报错**。
-       *
-       * 这里不再判一次"配没配"：插件那一侧拿不到配置就返回空表，两处判定必然漂移。
-       */
-      imageUnderstandingToolExtension(),
-      imageGenerationToolExtension(),
-      /*
-       * 外观四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
-       * 教它用 `theme_apply` 却没有那个工具的提示词，而且**不响**。
-       *
-       * 这里不再判一次「这一块开没开」：插件那一侧拿不到配置就返回空表，
-       * 两处判定必然漂移。开关只在 `extensionsOf` 那一处兑现。
-       */
-      appThemeToolExtension(),
-      /*
-       * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
-       * 三样里少任何一样都不响，而少的是哪一样决定了症状——
-       * 少工具，模型读着一段教它维护知识库的说明却一件都调不了；
-       * 少标志，`assemblePrompt` 对 `when: …` 抛 `UNKNOWN_FLAG`，整份提示词装不出来。
-       *
-       * **配置显式递进去**（不像别的块那样让插件自己去配置口袋里取）：那个包的
-       * 导出面就是这么定的（`wikiToolExtension(config)`），而这一份配置正是
-       * `facts.wiki` 那个对象——与上面那个键同一个引用，不可能分岔。
-       */
-      ...(facts.wiki === undefined ? [] : [wikiToolExtension(facts.wiki)]),
-      /*
-       * 定时任务四件。**与上面那格标志同进同出**（`facts.automation` 只此一处判定）：
-       * 少工具，模型读着一段教它建定时任务的说明却一件都调不了；少标志，
-       * `assemblePrompt` 对 `when: automation` 抛 `UNKNOWN_FLAG`，整份提示词装不出来。
-       *
-       * **探针递的是一个每次现问的函数**，不是当场取到的那一个：探针在后台服务起来的
-       * 那一刻才装上（`main.ts` 的 `provideAutomationScheduler`），而工具贡献在每一轮
-       * 装配时求值。当场取的话，一个先开会话、后起服务的进程里那一格会一直停在
-       * "本进程没装探针"上——一句每次都说得出口、而且是假的坏消息。
-       */
-      ...(facts.automation
-        ? [
-            automationToolExtension({
-              scheduler: () =>
-                resolveSchedulerStatus(
-                  automationSchedulerProbeFor(input.host),
-                  reportSchedulerProbeFailure,
-                ),
-            }),
-          ]
-        : []),
+      ...(catalog.catalogActive
+        ? []
+        : [
+            ...(facts.work ? [workToolExtension()] : []),
+            ...(facts.workflow
+              ? [
+                  workflowToolExtension({
+                    source: createNodeWorkflowSource({
+                      dir: input.workspace.scope.paths.workflows,
+                    }),
+                  }),
+                ]
+              : []),
+            /*
+             * **不按 `facts.teamAdmin` 再判一次**：这一支本来就是配置驱动的
+             * （`teamConfigOf` / `teamAdminConfigOf` 读不到键就一个工具都不交），
+             * 而两处判定必然漂移。开关只在 `extensionsOf` 那一处兑现。
+             */
+            teamToolExtension(),
+            memoryToolExtension(memory),
+            /*
+             * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
+             * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
+             */
+            artifactToolExtension(),
+            /*
+             * `Skill`。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
+             * "先看清单、再用 `Skill` 取正文"却没有那个工具的提示词，而且**不响**。
+             */
+            skillToolExtension(),
+            desktopPetToolExtension(),
+            /*
+             * 溢出内容的回读（`blob_read`）。跟着溢出策略走，而溢出**默认装上**——
+             * 不装的话一次 `yes` 就能把上下文撑爆。本宿主不给 `SPILL_CONFIG_KEY`，
+             * 也就是要那个默认。
+             */
+            blobReadToolExtension(),
+            /*
+             * 图像那两块，**各一条**。必须与上面那两个配置键同进同出：只给键不给贡献，
+             * 模型手里就少一件工具，而**一处都不报错**。
+             *
+             * 这里不再判一次"配没配"：插件那一侧拿不到配置就返回空表，两处判定必然漂移。
+             */
+            imageUnderstandingToolExtension(),
+            imageGenerationToolExtension(),
+            /*
+             * 外观四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
+             * 教它用 `theme_apply` 却没有那个工具的提示词，而且**不响**。
+             *
+             * 这里不再判一次「这一块开没开」：插件那一侧拿不到配置就返回空表，
+             * 两处判定必然漂移。开关只在 `extensionsOf` 那一处兑现。
+             */
+            appThemeToolExtension(),
+            /*
+             * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
+             * 三样里少任何一样都不响，而少的是哪一样决定了症状——
+             * 少工具，模型读着一段教它维护知识库的说明却一件都调不了；
+             * 少标志，`assemblePrompt` 对 `when: …` 抛 `UNKNOWN_FLAG`，整份提示词装不出来。
+             *
+             * **配置显式递进去**（不像别的块那样让插件自己去配置口袋里取）：那个包的
+             * 导出面就是这么定的（`wikiToolExtension(config)`），而这一份配置正是
+             * `facts.wiki` 那个对象——与上面那个键同一个引用，不可能分岔。
+             */
+            ...(facts.wiki === undefined ? [] : [wikiToolExtension(facts.wiki)]),
+            /*
+             * 定时任务四件。**与上面那格标志同进同出**（`facts.automation` 只此一处判定）：
+             * 少工具，模型读着一段教它建定时任务的说明却一件都调不了；少标志，
+             * `assemblePrompt` 对 `when: automation` 抛 `UNKNOWN_FLAG`，整份提示词装不出来。
+             *
+             * **探针递的是一个每次现问的函数**，不是当场取到的那一个：探针在后台服务起来的
+             * 那一刻才装上（`main.ts` 的 `provideAutomationScheduler`），而工具贡献在每一轮
+             * 装配时求值。当场取的话，一个先开会话、后起服务的进程里那一格会一直停在
+             * "本进程没装探针"上——一句每次都说得出口、而且是假的坏消息。
+             */
+            ...(facts.automation
+              ? [
+                  automationToolExtension({
+                    scheduler: () =>
+                      resolveSchedulerStatus(
+                        automationSchedulerProbeFor(input.host),
+                        reportSchedulerProbeFailure,
+                      ),
+                  }),
+                ]
+              : []),
+          ]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
        * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
@@ -997,7 +1023,7 @@ async function pluginWiringOf(
      * 顺序逐字照搬（收孤儿 → 子代理面 → 成员名册）：三条今天在工具表上不重叠、
      * 在收场上都只是 `await`，但把顺序写下来比让它随 import 漂移强。
      */
-    agentExtensions: [...runAgentExtensionsFor(), ...catalog.agentExtensions],
+    agentExtensions: catalog.catalogActive ? catalog.agentExtensions : runAgentExtensionsFor(),
     runInterceptors: catalog.runInterceptors,
     extensions,
     promptContext: {

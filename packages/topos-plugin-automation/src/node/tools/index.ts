@@ -620,19 +620,25 @@ export interface AutomationToolExtensionOptions {
   readonly scheduler?: AutomationSchedulerProbe | undefined;
 }
 
+export const AUTOMATION_CONFIG_KEY = 'topos.automation';
+
 /**
  * 工具贡献。**两个组合根各装一次**。
  *
  * store 从 `automationStoreFor(process, userId)` 取——与调度主循环、与 RPC 那一侧
  * 是同一个实例（理由见文件头）。
  */
-export function automationToolExtension(
-  options: AutomationToolExtensionOptions = {},
-): ToolExtension {
-  return ({ run }): readonly Tool[] => {
+export function automationToolExtension(options?: AutomationToolExtensionOptions): ToolExtension {
+  return ({ run, config }): readonly Tool[] => {
+    const own =
+      options ??
+      (config.extensions?.[AUTOMATION_CONFIG_KEY] as AutomationToolExtensionOptions | undefined);
+    if (own === undefined) {
+      return [];
+    }
     const workspace = run.session.workspace;
     return createAutomationTools({
-      ...options,
+      ...own,
       store: automationStoreFor(workspace.process, workspace.userId),
       workspaceId: workspace.workspaceId,
       knownWorkspaces: async () =>

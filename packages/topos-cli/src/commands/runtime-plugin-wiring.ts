@@ -25,7 +25,12 @@ import {
   type ArtifactRuntimeConfig,
 } from '@topos/plugin-artifact';
 import { isUsableAutomationUserId } from '@topos/plugin-automation';
-import { AUTOMATION_PROMPT_FLAG, automationToolExtension } from '@topos/plugin-automation/node';
+import {
+  AUTOMATION_CONFIG_KEY,
+  AUTOMATION_PROMPT_FLAG,
+  automationToolExtension,
+  type AutomationToolExtensionOptions,
+} from '@topos/plugin-automation/node';
 import {
   CONTEXT_CONFIG_KEY,
   CONTEXT_PROMPT_FLAG,
@@ -83,7 +88,11 @@ import {
   workToolExtension,
   type WorkConfig,
 } from '@topos/plugin-work';
-import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
+import {
+  WORKFLOW_CONFIG_KEY,
+  WORKFLOW_PROMPT_FLAG,
+  workflowToolExtension,
+} from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 import {
   materializeAgentContributions,
@@ -113,12 +122,9 @@ export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
 function agentExtensionsWithCatalog(
   catalog: ReturnType<typeof materializeAgentContributions>,
 ): NonNullable<AgentConfig['agentExtensions']> {
-  return [
-    workAgentExtension(),
-    subagentAgentExtension(),
-    teamAgentExtension(),
-    ...catalog.agentExtensions,
-  ];
+  return catalog.catalogActive
+    ? catalog.agentExtensions
+    : [workAgentExtension(), subagentAgentExtension(), teamAgentExtension()];
 }
 
 function capabilitySwitches(env: EnvTable): {
@@ -138,6 +144,30 @@ function memoryFactsOf(
 ): { readonly contextWindow: number | undefined; readonly memory: MemoryConfig } {
   const contextWindow = contextWindowOf(env);
   return { contextWindow, memory: memoryConfigOf(workspace, contextWindow, embedding) };
+}
+
+function workflowExtensionConfig(
+  enabled: boolean,
+  workspace: WorkspaceContext,
+): Readonly<Record<string, unknown>> {
+  return enabled
+    ? {
+        [WORKFLOW_CONFIG_KEY]: {
+          source: createNodeWorkflowSource({ dir: workspace.scope.paths.workflows }),
+        },
+      }
+    : {};
+}
+
+function modelExtensionConfig(modelPorts: CapabilityModelPorts): Readonly<Record<string, unknown>> {
+  return {
+    ...(modelPorts.describe === undefined
+      ? {}
+      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: modelPorts.describe } } }),
+    ...(modelPorts.generate === undefined
+      ? {}
+      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: modelPorts.generate } } }),
+  };
 }
 
 /**
@@ -199,11 +229,20 @@ function memoryFactsOf(
 function automationWiringOf(workspace: WorkspaceContext): {
   readonly tools: readonly ToolExtension[];
   readonly promptFlag: boolean;
+  readonly config?: AutomationToolExtensionOptions;
 } {
-  const tools: readonly ToolExtension[] = isUsableAutomationUserId(workspace.userId)
-    ? [automationToolExtension({ scheduler: automationSchedulerProbeFor(workspace.process.home) })]
-    : [];
-  return { tools, promptFlag: tools.length > 0 };
+  if (!isUsableAutomationUserId(workspace.userId)) {
+    return { tools: [], promptFlag: false };
+  }
+  const config = { scheduler: automationSchedulerProbeFor(workspace.process.home) };
+  return { tools: [automationToolExtension(config)], promptFlag: true, config };
+}
+
+function capabilityFactsOf(workspace: WorkspaceContext, modelPorts: CapabilityModelPorts) {
+  return {
+    wiki: { imageUnderstanding: modelPorts.describe !== undefined } satisfies WikiConfig,
+    automation: automationWiringOf(workspace),
+  };
 }
 
 interface PromptFlagInput {
@@ -442,13 +481,14 @@ export function pluginWiringOf(
    * 判据就是这一格（指派过模型档案才有）。知识库要如实回答「这张图读得了吗」，
    * 而不是「那一块的开关拨到了哪」。
    */
-  const wiki: WikiConfig = { imageUnderstanding: modelPorts.describe !== undefined };
+  const { wiki, automation } = capabilityFactsOf(workspace, modelPorts);
   /*
    * 定时任务那一块：**工具与标志一处产出**，理由与失败形态见 `automationWiringOf`。
    */
-  const automation = automationWiringOf(workspace);
   const extensions = {
     ...(work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
+    ...workflowExtensionConfig(workflow, workspace),
+    ...(automation.config === undefined ? {} : { [AUTOMATION_CONFIG_KEY]: automation.config }),
     ...(subagent
       ? {
           [SUBAGENT_CONFIG_KEY]: {
@@ -533,12 +573,7 @@ export function pluginWiringOf(
      * 都能让 `image_describe` 消失的地方，而命令行里没有任何一处说得出这次是哪一个在
      * 起作用。要临时关掉，取消那一块的指派即可。
      */
-    ...(modelPorts.describe === undefined
-      ? {}
-      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: modelPorts.describe } } }),
-    ...(modelPorts.generate === undefined
-      ? {}
-      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: modelPorts.generate } } }),
+    ...modelExtensionConfig(modelPorts),
     /*
      * **上下文管理：配了窗口就装，没配就整块不装。**
      *
@@ -568,67 +603,71 @@ export function pluginWiringOf(
   };
   return {
     toolExtensions: [
-      ...(work ? [workToolExtension()] : []),
-      teamToolExtension(),
-      /*
-       * "没有工作项就整块不装"这条判定**在插件那一侧**（拿不到存储即返回空表），
-       * 因此这里只判部署开关，不再重复一遍 `work &&`。
-       */
-      ...(workflow
-        ? [
-            workflowToolExtension({
-              source: createNodeWorkflowSource({ dir: workspace.scope.paths.workflows }),
-            }),
-          ]
-        : []),
-      /*
-       * **记忆没有开关**，与从前那行 `memory: {}` 逐字同义。落点与寿命一并交给
-       * 标准布局（`<ws>/memory`、`<home>/users/<uid>/memory`）：宿主另给一份目录，
-       * 两份配置必然漂移。
-       *
-       * 不拨的后果**没有任何现象**：工具表里少三条，模型不报错，它会转头用 `Write`
-       * 把「用户叫小明」写进 `files/notes/user-profile.md`，看上去还挺像回事。
-       */
-      memoryToolExtension(memory),
-      /*
-       * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
-       * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
-       */
-      artifactToolExtension(),
-      /*
-       * `Skill`。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
-       * "先看清单、再用 `Skill` 取正文"却没有那个工具的提示词，而且**不响**。
-       *
-       * 走 `toolExtensions` 而不是 `extraTools`：来源缺省要从 `run` 上的工作区推
-       * （三层叠加的第一层是 `<ws>/skills`），而造 `extraTools` 的时候 `run` 还不存在。
-       */
-      skillToolExtension(),
-      /*
-       * 溢出内容的回读（`blob_read`）。**跟着溢出策略走**，而溢出**默认装上**——
-       * 不装的话一次 `yes` 就能把上下文撑爆。本包不给 `SPILL_CONFIG_KEY`，
-       * 也就是要那个默认。
-       */
-      blobReadToolExtension(),
-      /*
-       * 图像那两块，**各一条**。必须与上面那两个配置键同进同出：只给键不给贡献，
-       * 模型手里就少一件工具，而**一处都不报错**。
-       *
-       * 这里不再判一次"配没配"：插件那一侧拿不到配置就返回空表，两处判定必然漂移。
-       */
-      imageUnderstandingToolExtension(),
-      imageGenerationToolExtension(),
-      /*
-       * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
-       * 少工具，模型读着一段教它维护知识库的说明却一件都调不了，而且不响；
-       * 少标志，`assemblePrompt` 对 `when: …` 抛 `UNKNOWN_FLAG`——那一节的目录在
-       * `openWorkspace` 那一刻是无条件加进 `promptDirs` 的。
-       */
-      wikiToolExtension(wiki),
-      /*
-       * 定时任务四件。**与下面那格标志同进同出，且那一格就是从这一行推出来的**
-       * （`automationWiringOf`）——两样各写一遍的失败形态写在那个函数上。
-       */
-      ...automation.tools,
+      ...(catalog.catalogActive
+        ? []
+        : [
+            ...(work ? [workToolExtension()] : []),
+            teamToolExtension(),
+            /*
+             * "没有工作项就整块不装"这条判定**在插件那一侧**（拿不到存储即返回空表），
+             * 因此这里只判部署开关，不再重复一遍 `work &&`。
+             */
+            ...(workflow
+              ? [
+                  workflowToolExtension({
+                    source: createNodeWorkflowSource({ dir: workspace.scope.paths.workflows }),
+                  }),
+                ]
+              : []),
+            /*
+             * **记忆没有开关**，与从前那行 `memory: {}` 逐字同义。落点与寿命一并交给
+             * 标准布局（`<ws>/memory`、`<home>/users/<uid>/memory`）：宿主另给一份目录，
+             * 两份配置必然漂移。
+             *
+             * 不拨的后果**没有任何现象**：工具表里少三条，模型不报错，它会转头用 `Write`
+             * 把「用户叫小明」写进 `files/notes/user-profile.md`，看上去还挺像回事。
+             */
+            memoryToolExtension(memory),
+            /*
+             * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
+             * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
+             */
+            artifactToolExtension(),
+            /*
+             * `Skill`。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
+             * "先看清单、再用 `Skill` 取正文"却没有那个工具的提示词，而且**不响**。
+             *
+             * 走 `toolExtensions` 而不是 `extraTools`：来源缺省要从 `run` 上的工作区推
+             * （三层叠加的第一层是 `<ws>/skills`），而造 `extraTools` 的时候 `run` 还不存在。
+             */
+            skillToolExtension(),
+            /*
+             * 溢出内容的回读（`blob_read`）。**跟着溢出策略走**，而溢出**默认装上**——
+             * 不装的话一次 `yes` 就能把上下文撑爆。本包不给 `SPILL_CONFIG_KEY`，
+             * 也就是要那个默认。
+             */
+            blobReadToolExtension(),
+            /*
+             * 图像那两块，**各一条**。必须与上面那两个配置键同进同出：只给键不给贡献，
+             * 模型手里就少一件工具，而**一处都不报错**。
+             *
+             * 这里不再判一次"配没配"：插件那一侧拿不到配置就返回空表，两处判定必然漂移。
+             */
+            imageUnderstandingToolExtension(),
+            imageGenerationToolExtension(),
+            /*
+             * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
+             * 少工具，模型读着一段教它维护知识库的说明却一件都调不了，而且不响；
+             * 少标志，`assemblePrompt` 对 `when: …` 抛 `UNKNOWN_FLAG`——那一节的目录在
+             * `openWorkspace` 那一刻是无条件加进 `promptDirs` 的。
+             */
+            wikiToolExtension(wiki),
+            /*
+             * 定时任务四件。**与下面那格标志同进同出，且那一格就是从这一行推出来的**
+             * （`automationWiringOf`）——两样各写一遍的失败形态写在那个函数上。
+             */
+            ...automation.tools,
+          ]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
        * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
