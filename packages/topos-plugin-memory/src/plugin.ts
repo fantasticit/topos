@@ -1,4 +1,9 @@
-import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+import {
+  runInterceptorContribution,
+  toolExtensionContribution,
+  type PluginRegistrar,
+  type ToposPluginModule,
+} from '@topos/plugin-node-api';
 
 import { memoryContextReplayPayload } from './display.js';
 import { MEMORY_CONTEXT_EVENT, projectMemoryContext } from './events.js';
@@ -8,8 +13,9 @@ import { MEMORY_TOOL_NAMES } from './repository-tools.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const tools = toolExtensionContribution(memoryToolExtension());
     for (const toolId of MEMORY_TOOL_NAMES) {
-      registrar.register('tool', toolId, Object.freeze({ factory: memoryToolExtension, toolId }));
+      registrar.register('tool', toolId, tools);
     }
     registrar.register('prompt', 'memory', memoryPromptDir());
     registrar.register(
@@ -18,7 +24,7 @@ const plugin: ToposPluginModule = Object.freeze({
       Object.freeze({ project: projectMemoryContext, replayPayload: memoryContextReplayPayload }),
     );
     for (const interceptor of MEMORY_RUN_INTERCEPTORS) {
-      registrar.register('interceptor', interceptor.id, interceptor);
+      registrar.register('interceptor', interceptor.id, runInterceptorContribution(interceptor));
     }
   },
 });

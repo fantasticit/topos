@@ -232,7 +232,7 @@ export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () =
  *
  * 抽成转出的函数是为了让"这条线真的接上了"测得出来——`startFromArgv` 会真的去开端口。
  */
-export type DesktopHostOptions = Pick<HostOptions, 'officePreview'>;
+export type DesktopHostOptions = Pick<HostOptions, 'officePreview' | 'pluginContributions'>;
 
 export function createDesktopHost(
   target: StartupTarget,
@@ -242,6 +242,9 @@ export function createDesktopHost(
     home: target.home,
     userId: target.userId,
     ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
+    ...(options.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: options.pluginContributions }),
     // 闭包里取 `host`：它在这个箭头被调用时早已赋值（装配是惰性的，见 `kernel-plugins.ts`）。
     pluginTrust: (request) => confirmKernelPlugin(host, request),
   });
@@ -405,19 +408,22 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
      */
     const restoreRoot = outliveParent(argv);
     unwind.push(restoreRoot);
-    const host = createDesktopHost(target, {
-      ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
-    });
-    unwind.push(() => {
-      host.dispose();
-    });
     const catalogRoot =
       options.pluginCatalogRoot ?? nonBlank(options.env?.TOPOS_PLUGIN_CATALOG_ROOT);
     const plugins = await startFilesystemPluginRuntimeHost({
       ...(catalogRoot === undefined ? {} : { bundledRoot: catalogRoot }),
       installedRoot: path.join(target.home, 'plugins'),
     });
-    unwind.push(() => plugins.revoke());
+    const hostRef: { current?: ToposHost } = {};
+    unwind.push(async () => {
+      await plugins.revoke();
+      hostRef.current?.dispose();
+    });
+    const host = createDesktopHost(target, {
+      ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
+      pluginContributions: plugins.registry,
+    });
+    hostRef.current = host;
     return await wireDaemon({
       options,
       target,

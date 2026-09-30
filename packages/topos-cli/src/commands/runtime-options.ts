@@ -20,6 +20,7 @@ import type {
   SessionContext,
   ToolExtension,
 } from '@topos/core';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { EnvTable } from './config.js';
 
@@ -66,6 +67,8 @@ export interface TurnRunOptions extends Omit<ChatModelDefaults, 'purpose'> {
   readonly env?: EnvTable | undefined;
   /** 运行时实例标识。**测试注入的就是它**，生产用本进程那一个。 */
   readonly lifecycleId?: string | undefined;
+  /** 统一插件运行时的通用贡献表。 */
+  readonly pluginContributions?: PluginContributionRegistry | undefined;
   /**
    * 这个进程装起来的**内核级插件**贡献的工具（`bootCliKernelPlugins` 的返回值）。
    *

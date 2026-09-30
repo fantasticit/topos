@@ -73,3 +73,7 @@ export {
   startFilesystemPluginRuntimeHost,
   type FilesystemPluginRuntimeHostOptions,
 } from './filesystem-host.js';
+export {
+  materializeAgentContributions,
+  type MaterializedAgentContributions,
+} from './agent-contributions.js';

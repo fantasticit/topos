@@ -5,6 +5,7 @@ import type { McpConnectorProvider } from '@topos/plugin-mcp/connectors';
  */
 import type { ModelTransport, PluginTrustPrompt, SandboxSelector } from '@topos/core';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 /*
  * `RunDriver` 定义在 `host.ts`（它的签名里有 `ToposHost`）。**类型循环是安全的**：
@@ -14,6 +15,7 @@ import type { RunDriver } from './host.js';
 import type { ConfiguredOfficePreviewOptions } from './office-preview.js';
 
 export interface HostOptions {
+  readonly pluginContributions?: PluginContributionRegistry;
   readonly mcpConnectors?: readonly McpConnectorProvider[];
   readonly externalSupervisor?: ProcessSupervisor;
   readonly home: string;

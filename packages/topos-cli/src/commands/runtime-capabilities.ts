@@ -241,6 +241,7 @@ export async function capabilitiesOf(
        * 不是被否决。
        */
       ask,
+      options.pluginContributions,
     ),
     /*
      * **壳由宿主解析**（`topos-windows-runnable` D-W1）。

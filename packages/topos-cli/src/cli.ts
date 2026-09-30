@@ -48,6 +48,7 @@ export async function runCli(
       return await dispatch(parseArgs(argv), {
         io,
         env: resolvedEnv,
+        pluginContributions: plugins.registry,
         ...rest,
       });
     } finally {

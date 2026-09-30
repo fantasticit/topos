@@ -7,6 +7,7 @@
  */
 import { EXIT_CODES } from '../exit-codes.js';
 import { CLI_VERSION } from '../version.js';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { AUTOMATION_CREATE_HINT_LINES, type ParsedCommand } from './args.js';
 import { artifactCommand, libraryCommand } from './artifact.js';
@@ -178,6 +179,8 @@ export interface DispatchDeps {
   readonly mount?: MountTui;
   readonly probeEndpoint?: EndpointProbe;
   readonly now?: () => number;
+  /** 已激活插件的通用贡献表；只由进程组合根注入。 */
+  readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** 持续会话的宿主接线（会话工厂与进程输入输出）。缺省全接真的。 */
   readonly repl?: ReplHostDeps;
   /**
@@ -420,6 +423,9 @@ function runRun(command: ParsedCommand & { kind: 'run' }, deps: DispatchDeps): P
       createInProcessConnector({
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+        ...(deps.pluginContributions === undefined
+          ? {}
+          : { pluginContributions: deps.pluginContributions }),
       }),
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),

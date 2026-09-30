@@ -110,6 +110,8 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-automation',
   '@topos/plugin-context',
   '@topos/plugin-memory',
+  // 组合根只依赖统一插件运行时，不读取任何具体插件实现。
+  '@topos/plugin-runtime',
   '@topos/plugin-skill',
   '@topos/plugin-subagent',
   '@topos/plugin-team',

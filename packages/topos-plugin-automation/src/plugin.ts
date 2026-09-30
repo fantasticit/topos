@@ -1,4 +1,8 @@
-import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+import {
+  toolExtensionContribution,
+  type PluginRegistrar,
+  type ToposPluginModule,
+} from '@topos/plugin-node-api';
 
 import { AUTOMATION_SURFACE } from './browser.js';
 import { AUTOMATION_METHODS, automationControl } from './node/control.js';
@@ -7,12 +11,9 @@ import { AUTOMATION_TOOL_NAMES, automationToolExtension } from './node/tools/ind
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const tools = toolExtensionContribution(automationToolExtension());
     for (const toolId of AUTOMATION_TOOL_NAMES) {
-      registrar.register(
-        'tool',
-        toolId,
-        Object.freeze({ factory: automationToolExtension, toolId }),
-      );
+      registrar.register('tool', toolId, tools);
     }
     registrar.register('prompt', 'automation', automationPromptDir());
     for (const method of AUTOMATION_METHODS) {

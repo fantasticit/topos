@@ -1,4 +1,6 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
+import type { ToolExtension } from '@topos/core';
+import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 
 export type PluginScopeKind = 'process' | 'workspace' | 'session' | 'run';
 
@@ -35,4 +37,32 @@ export interface PluginRegistrar {
 
 export interface ToposPluginModule {
   activate(registrar: PluginRegistrar): void | Promise<void>;
+}
+
+export interface ToolExtensionContribution {
+  readonly toolExtension: ToolExtension;
+}
+
+export interface AgentExtensionContribution {
+  readonly agentExtension: AgentExtension;
+}
+
+export interface RunInterceptorContribution {
+  readonly runInterceptor: RunInterceptor;
+}
+
+export function toolExtensionContribution(toolExtension: ToolExtension): ToolExtensionContribution {
+  return Object.freeze({ toolExtension });
+}
+
+export function agentExtensionContribution(
+  agentExtension: AgentExtension,
+): AgentExtensionContribution {
+  return Object.freeze({ agentExtension });
+}
+
+export function runInterceptorContribution(
+  runInterceptor: RunInterceptor,
+): RunInterceptorContribution {
+  return Object.freeze({ runInterceptor });
 }

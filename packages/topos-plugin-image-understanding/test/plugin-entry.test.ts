@@ -6,21 +6,23 @@ import { IMAGE_UNDERSTANDING_TOOL_NAME } from '@/types.js';
 
 describe('统一插件入口', () => {
   it('只注册清单声明的图像理解工具贡献', async () => {
-    const register = vi.fn<PluginRegistrar['register']>(() => ({
-      plugin: { id: 'fixture', version: '1.0.0', generation: 1 },
-      scope: { kind: 'process', id: 'fixture', epoch: 0 },
-      contributionKind: 'tool',
-      contributionId: IMAGE_UNDERSTANDING_TOOL_NAME,
-      revoke: vi.fn(),
-    }) satisfies RegistrationHandle);
+    const register = vi.fn<PluginRegistrar['register']>(
+      () =>
+        ({
+          plugin: { id: 'fixture', version: '1.0.0', generation: 1 },
+          scope: { kind: 'process', id: 'fixture', epoch: 0 },
+          contributionKind: 'tool',
+          contributionId: IMAGE_UNDERSTANDING_TOOL_NAME,
+          revoke: vi.fn(),
+        }) satisfies RegistrationHandle,
+    );
 
     await plugin.activate({ register } as unknown as PluginRegistrar);
 
     expect(register).toHaveBeenCalledTimes(1);
-    expect(register.mock.calls[0]?.slice(0, 2)).toEqual([
-      'tool',
-      IMAGE_UNDERSTANDING_TOOL_NAME,
-    ]);
-    expect(typeof register.mock.calls[0]?.[2]).toBe('function');
+    expect(register.mock.calls[0]?.slice(0, 2)).toEqual(['tool', IMAGE_UNDERSTANDING_TOOL_NAME]);
+    expect(register.mock.calls[0]?.[2]).toEqual({
+      toolExtension: expect.any(Function),
+    });
   });
 });

@@ -1,4 +1,8 @@
-import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+import {
+  toolExtensionContribution,
+  type PluginRegistrar,
+  type ToposPluginModule,
+} from '@topos/plugin-node-api';
 
 import { WIKI_SURFACE } from './browser.js';
 import { wikiCommandSource } from './commands.js';
@@ -8,8 +12,9 @@ import { WIKI_TOOL_NAMES, wikiToolExtension } from './tools.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const tools = toolExtensionContribution(wikiToolExtension());
     for (const toolId of WIKI_TOOL_NAMES) {
-      registrar.register('tool', toolId, Object.freeze({ factory: wikiToolExtension, toolId }));
+      registrar.register('tool', toolId, tools);
     }
     registrar.register('prompt', 'wiki', wikiPromptDir());
     for (const method of WIKI_METHODS) {

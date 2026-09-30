@@ -85,6 +85,10 @@ import {
 } from '@topos/plugin-work';
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
+import {
+  materializeAgentContributions,
+  type PluginContributionRegistry,
+} from '@topos/plugin-runtime';
 
 import { automationSchedulerProbeFor } from './automation-scheduler.js';
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
@@ -105,6 +109,36 @@ import {
  * 同时一个谁也不用的目录被开成可写根。桌面宿主那边是同一个常量、同一个理由。
  */
 export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
+
+function agentExtensionsWithCatalog(
+  catalog: ReturnType<typeof materializeAgentContributions>,
+): NonNullable<AgentConfig['agentExtensions']> {
+  return [
+    workAgentExtension(),
+    subagentAgentExtension(),
+    teamAgentExtension(),
+    ...catalog.agentExtensions,
+  ];
+}
+
+function capabilitySwitches(env: EnvTable): {
+  readonly workflow: boolean;
+  readonly subagent: boolean;
+} {
+  return {
+    workflow: capabilityEnabled(env, ENV_KEYS.workflow),
+    subagent: capabilityEnabled(env, ENV_KEYS.subagent),
+  };
+}
+
+function memoryFactsOf(
+  workspace: WorkspaceContext,
+  env: EnvTable,
+  embedding: EmbeddingProvider | undefined,
+): { readonly contextWindow: number | undefined; readonly memory: MemoryConfig } {
+  const contextWindow = contextWindowOf(env);
+  return { contextWindow, memory: memoryConfigOf(workspace, contextWindow, embedding) };
+}
 
 /**
  * 定时任务这一块往这次运行里挂的两样：**工具贡献，与那一节提示词的标志**。
@@ -371,16 +405,16 @@ export function pluginWiringOf(
    * `dispatchRefusal` 上）。在这里改成条件递，等于把同一件事判两遍。
    */
   ask: InputResponder,
+  pluginContributions?: PluginContributionRegistry,
 ): Partial<AgentConfig> {
-  const workflow = capabilityEnabled(env, ENV_KEYS.workflow);
-  const subagent = capabilityEnabled(env, ENV_KEYS.subagent);
+  const catalog = materializeAgentContributions(pluginContributions);
+  const { workflow, subagent } = capabilitySwitches(env);
   /*
    * 上下文窗口。**与状态栏、`/context` 读同一句解析**（`contextWindowOf`）：
    * 各写一份的话，"什么算配了"会有两个答案，而分岔的现象是百分比显示得好好的、
    * 上下文管理却整块没装。
    */
-  const contextWindow = contextWindowOf(env);
-  const memory = memoryConfigOf(workspace, contextWindow, modelPorts.embedding);
+  const { contextWindow, memory } = memoryFactsOf(workspace, env, modelPorts.embedding);
   /*
    * **团队要往工作项面加两样**（那一支执行者 + 那一道闸），而它们必须写在工作项那个
    * 键里。两样一起给、由 `teamWorkContribution` 一处产出：只配了其中一样的部署会得到
@@ -604,6 +638,7 @@ export function pluginWiringOf(
        * core 自己，于是放进 `<home>/plugins/` 的包没有任何宿主会加载它。
        */
       ...pluginTools,
+      ...catalog.toolExtensions,
     ],
     /*
      * **派生运行那一层的三条**。顺序逐字照搬 core 从前那份 `BUILTIN_AGENT_EXTENSIONS`
@@ -612,7 +647,8 @@ export function pluginWiringOf(
      * 命令行不给成员名册的池子（`TEAM_CONFIG_KEY` 里没有 `members`），因此第三条这次
      * 整块不装——与搬家之前一字不差：本包从来没有过 `members`。
      */
-    agentExtensions: [workAgentExtension(), subagentAgentExtension(), teamAgentExtension()],
+    agentExtensions: agentExtensionsWithCatalog(catalog),
+    runInterceptors: catalog.runInterceptors,
     /*
      * 能力块自己的装配配置。core 一个键都不认识，只负责原样带到它该到的地方。
      *

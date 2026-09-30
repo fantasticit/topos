@@ -1,4 +1,8 @@
-import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+import {
+  toolExtensionContribution,
+  type PluginRegistrar,
+  type ToposPluginModule,
+} from '@topos/plugin-node-api';
 
 import { imageUnderstandingToolExtension } from './runtime.js';
 import { IMAGE_UNDERSTANDING_TOOL_NAME } from './types.js';
@@ -8,7 +12,7 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register(
       'tool',
       IMAGE_UNDERSTANDING_TOOL_NAME,
-      imageUnderstandingToolExtension(),
+      toolExtensionContribution(imageUnderstandingToolExtension()),
     );
   },
 });

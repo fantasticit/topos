@@ -1,4 +1,8 @@
-import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+import {
+  agentExtensionContribution,
+  type PluginRegistrar,
+  type ToposPluginModule,
+} from '@topos/plugin-node-api';
 
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { EXTERNAL_MESSAGE_EVENT } from './conversation-message.js';
@@ -24,17 +28,14 @@ const TOOL_NAMES = [
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const agent = agentExtensionContribution(externalAgentExtension());
     for (const toolId of TOOL_NAMES) {
-      registrar.register(
-        'tool',
-        toolId,
-        Object.freeze({ factory: externalAgentExtension, toolId }),
-      );
+      registrar.register('tool', toolId, agent);
     }
     registrar.register('prompt', 'external-agent', externalPromptDir());
     registrar.register('event', EXTERNAL_MESSAGE_EVENT, projectExternalResult);
     registrar.register('event', EXTERNAL_RESULT_EVENT, projectExternalResult);
-    registrar.register('interceptor', EXTERNAL_AGENT_NAMESPACE, externalAgentExtension());
+    registrar.register('interceptor', EXTERNAL_AGENT_NAMESPACE, agent);
   },
 });
 

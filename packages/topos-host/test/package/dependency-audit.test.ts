@@ -123,6 +123,8 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-skill',
   '@topos/plugin-context',
   '@topos/plugin-memory',
+  // 组合根读取统一目录与贡献表，不从这里感知具体插件清单。
+  '@topos/plugin-runtime',
   '@topos/plugin-mcp',
   '@topos/plugin-external-agent',
   '@topos/plugin-subagent',

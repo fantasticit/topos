@@ -7,6 +7,7 @@
  * 这几件事只有解码器说了算，而直传函数调用一件都碰不到。
  */
 import type { BoundaryGuard, ModelTransport, PluginTrustPrompt } from '@topos/core';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 
@@ -50,6 +51,8 @@ export interface InProcessConnectorDeps {
   readonly pluginTrust?: PluginTrustPrompt | undefined;
   /** 插件加载留痕的去处。缺省写标准错误；**测试注入的就是它**。 */
   readonly onPluginNotice?: ((line: string) => void) | undefined;
+  /** 统一插件运行时已经激活并登记的贡献。 */
+  readonly pluginContributions?: PluginContributionRegistry | undefined;
 }
 
 export function createInProcessConnector(deps: InProcessConnectorDeps = {}): RunConnector {
@@ -117,6 +120,9 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
          */
         pluginPromptFlags: plugins.promptFlags,
         pluginPromptDirs: plugins.promptDirectories,
+        ...(deps.pluginContributions === undefined
+          ? {}
+          : { pluginContributions: deps.pluginContributions }),
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
       }),

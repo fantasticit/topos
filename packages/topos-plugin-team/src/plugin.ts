@@ -1,4 +1,9 @@
-import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+import {
+  agentExtensionContribution,
+  toolExtensionContribution,
+  type PluginRegistrar,
+  type ToposPluginModule,
+} from '@topos/plugin-node-api';
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
 import { MEMBER_WAKEUP_EVENT, projectMemberWakeup } from './events.js';
@@ -14,18 +19,19 @@ import { TEAM_TOOL_NAMES } from './tools.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const tools = toolExtensionContribution(teamToolExtension());
     for (const toolId of [...TEAM_TOOL_NAMES, ...TEAM_ADMIN_TOOL_NAMES]) {
-      registrar.register('tool', toolId, Object.freeze({ factory: teamToolExtension, toolId }));
+      registrar.register('tool', toolId, tools);
     }
-    for (const promptId of [
-      TEAM_PROMPT_FLAG,
-      TEAM_MEMBER_PROMPT_FLAG,
-      TEAM_ADMIN_PROMPT_FLAG,
-    ]) {
+    for (const promptId of [TEAM_PROMPT_FLAG, TEAM_MEMBER_PROMPT_FLAG, TEAM_ADMIN_PROMPT_FLAG]) {
       registrar.register('prompt', promptId, Object.freeze({ directory: teamPromptDir }));
     }
     registrar.register('event', MEMBER_WAKEUP_EVENT, projectMemberWakeup);
-    registrar.register('interceptor', 'team-agent-extension', teamAgentExtension);
+    registrar.register(
+      'interceptor',
+      'team-agent-extension',
+      agentExtensionContribution(teamAgentExtension()),
+    );
   },
 });
 

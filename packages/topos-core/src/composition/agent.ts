@@ -41,7 +41,7 @@ import type { InvariantOptions } from '../session/index.js';
 import type { ModelVisibleEvent } from '../session/index.js';
 
 import { installAgentExtensions, type AgentExtension } from './agent-extensions.js';
-import { attachRunInterceptors } from './interceptors.js';
+import { attachRunInterceptors, type RunInterceptor } from './interceptors.js';
 import { modelClientOf } from './model-client.js';
 import { assertActive } from './lifecycle.js';
 import type { RunContext } from './run.js';
@@ -173,6 +173,8 @@ export interface AgentConfig extends ToolSuiteConfig {
    * 靠"别继承"来关一块能力是第二处判定，而两处判定必然漂移。
    */
   readonly agentExtensions?: readonly AgentExtension[] | undefined;
+  /** 由统一插件目录按本次 AgentConfig 显式递入的运行拦截器。 */
+  readonly runInterceptors?: readonly RunInterceptor[] | undefined;
 }
 
 export type ToolFinalizer = (tools: readonly Tool[]) => readonly Tool[];
@@ -414,10 +416,10 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
        * 递的是 `model.cache`（只有 `rebase` 那一个动作），不是整个客户端——
        * 拦截器没有理由拿本次运行的客户端去发调用，那只会再污染一次同一个基线。
        */
-      const detach = attachRunInterceptors(
-        { run, config, cache: model.cache },
-        installed.interceptors,
-      );
+      const detach = attachRunInterceptors({ run, config, cache: model.cache }, [
+        ...installed.interceptors,
+        ...(config.runInterceptors ?? []),
+      ]);
       try {
         /*
          * **认领源在这里合成，不在宿主那边。**

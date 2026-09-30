@@ -122,6 +122,7 @@ import {
   automationSchedulerProbeFor,
   reportSchedulerProbeFailure,
 } from '@topos/plugin-automation/node/host-state';
+import { materializeAgentContributions } from '@topos/plugin-runtime';
 import { appThemeConfig } from './app-theme-config.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -860,6 +861,10 @@ async function pluginWiringOf(
 ): Promise<Partial<AgentConfig>> {
   const facts = suppliedFacts ?? (await wiringFactsOf(input));
   const extensions = extensionsOf(input, facts, memory);
+  const catalog =
+    input.host.pluginContributions === undefined
+      ? { toolExtensions: [], agentExtensions: [], runInterceptors: [] }
+      : materializeAgentContributions(input.host.pluginContributions);
   /*
    * **专家递数量，技能递有上限的名称索引。**
    *
@@ -985,13 +990,15 @@ async function pluginWiringOf(
        * 它——于是放进 `<home>/plugins/` 的包没有任何宿主会加载它。
        */
       ...(await kernelPluginToolsOf(input.host)),
+      ...catalog.toolExtensions,
     ],
     /*
      * **派生运行那一层的三条**。它们此前是 core 的 `BUILTIN_AGENT_EXTENSIONS`，
      * 顺序逐字照搬（收孤儿 → 子代理面 → 成员名册）：三条今天在工具表上不重叠、
      * 在收场上都只是 `await`，但把顺序写下来比让它随 import 漂移强。
      */
-    agentExtensions: runAgentExtensionsFor(),
+    agentExtensions: [...runAgentExtensionsFor(), ...catalog.agentExtensions],
+    runInterceptors: catalog.runInterceptors,
     extensions,
     promptContext: {
       flags: promptFlagsOf(facts, extensions, pluginFlags),

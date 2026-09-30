@@ -188,6 +188,7 @@ export class ToposHost {
   readonly pluginTrust: HostOptions['pluginTrust'];
   /** 见 `HostOptions.onPluginNotice`：不给即写 `stderr`。 */
   readonly onPluginNotice: HostOptions['onPluginNotice'];
+  readonly pluginContributions: HostOptions['pluginContributions'];
   /**
    * 本进程的运行时实例标识。孤儿作业回收靠它分辨「别的实例正握着这条作业」与
    * 「上一个实例死了没来得及收场」，而猜错的代价是杀掉正在干的活。
@@ -225,6 +226,7 @@ export class ToposHost {
     this.env = options.env ?? process.env;
     this.pluginTrust = options.pluginTrust;
     this.onPluginNotice = options.onPluginNotice;
+    this.pluginContributions = options.pluginContributions;
     this.heldLocks = new HeldLocks(this.process.docs, this.pid, this.lifecycleId);
     /*
      * **腾出一格就去看还有谁在排队。**
@@ -867,9 +869,7 @@ export class ToposHost {
    * 档案面那四件事的实体在 `model-doc.ts`（那份文件本来就是这一摊，而这份顶到了
    * `max-lines` 的 500 行上限）。这里只留转发，公开面一个字没变。
    */
-  async listModels() {
-    return listModelsFor(this.process.docs);
-  }
+  readonly listModels = () => listModelsFor(this.process.docs);
 
   async upsertModel(profile: ModelProfile | LegacyHostModelProfile, apiKey: string | undefined) {
     return upsertModelFor(this.process.docs, profile, apiKey);

@@ -4,9 +4,12 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { pluginPackageDigest } from '@topos/plugin-runtime';
+import { createPluginContributionRegistry, pluginPackageDigest } from '@topos/plugin-runtime';
 
 import { runCli } from '@/cli.js';
+import { createInProcessConnector } from '@/commands/connect.js';
+
+import { fakeModel, makeHome, saysTurn } from './fixtures/agent-home.js';
 
 const roots: string[] = [];
 
@@ -102,5 +105,40 @@ describe('CLI 插件 runtime Wire', () => {
     expect(code).toBe(0);
     expect(await readFile(catalog.activated, 'utf8')).toBe('yes');
     expect(await readFile(catalog.revoked, 'utf8')).toBe('yes');
+  });
+
+  it('通用贡献表里的工具扩展进入模型工具表', async () => {
+    const temp = makeHome();
+    roots.push(temp.home);
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/catalog-tool', version: '1.0.0', generation: 1 },
+      'tool',
+      'catalog_ping',
+      {
+        toolExtension: () => [
+          {
+            name: 'catalog_ping',
+            description: '目录贡献工具',
+            inputSchema: { type: 'object', properties: {}, required: [] },
+            execute: async () => ({ ok: true, output: '' }),
+          },
+        ],
+      },
+    );
+    const model = fakeModel([saysTurn('好')]);
+
+    const code = await runCli(
+      ['run', '验证目录工具'],
+      { out: () => {}, err: () => {} },
+      {
+        env: temp.env(),
+        homedir: temp.home,
+        connect: createInProcessConnector({ modelTransport: model, pluginContributions: registry }),
+      },
+    );
+
+    expect(code).toBe(0);
+    expect(model.requests[0]?.tools?.map((tool) => tool.name)).toContain('catalog_ping');
   });
 });
