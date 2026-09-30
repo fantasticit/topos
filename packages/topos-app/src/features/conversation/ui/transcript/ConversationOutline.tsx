@@ -19,6 +19,31 @@ function targetOf(block: TranscriptBlock): string | undefined {
   return block.kind === 'user' ? block.row.id : block.rows[0]?.id;
 }
 
+function nearestPointerAnchor(
+  track: HTMLElement,
+  clientY: number,
+): { index: number; node: HTMLElement } | undefined {
+  const anchors = track.querySelectorAll<HTMLElement>('[data-outline-anchor]');
+  const first = anchors.item(0);
+  const second = anchors.item(1);
+  if (first === null) {
+    return undefined;
+  }
+  const pitch = second === null ? first.offsetHeight : second.offsetTop - first.offsetTop;
+  const firstCenter = first.offsetTop + first.offsetHeight / 2;
+  const pointerOffset = clientY - track.getBoundingClientRect().top + track.scrollTop;
+  const index = Math.max(
+    0,
+    Math.min(anchors.length - 1, Math.round((pointerOffset - firstCenter) / pitch)),
+  );
+  const node = anchors.item(index);
+  if (node === null) {
+    return undefined;
+  }
+  const frame = node.getBoundingClientRect();
+  return Math.abs(clientY - (frame.top + frame.height / 2)) <= 16 ? { index, node } : undefined;
+}
+
 export function ConversationOutline(props: {
   activeId?: string | undefined;
   blocks: readonly TranscriptBlock[];
@@ -32,6 +57,21 @@ export function ConversationOutline(props: {
   const activeId = props.activeId ?? selected;
   const interactionIndex = hoveredIndex ?? focusedIndex;
   const tooltipVisible = interactionIndex !== null;
+  const navigateTo = (id: string) => {
+    if (props.onNavigate !== undefined) {
+      props.onNavigate(id);
+      setSelected(id);
+      return;
+    }
+    const anchors = document.querySelectorAll('[data-outline-target]');
+    for (const anchor of anchors) {
+      if (anchor.getAttribute('data-outline-target') === id) {
+        anchor.scrollIntoView({ block: 'center' });
+        setSelected(id);
+        break;
+      }
+    }
+  };
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (track === null || activeId === null) {
@@ -66,6 +106,33 @@ export function ConversationOutline(props: {
         ref={trackRef}
         onMouseLeave={() => {
           setHoveredIndex(null);
+        }}
+        onMouseMove={(event) => {
+          const nearest = nearestPointerAnchor(event.currentTarget, event.clientY);
+          if (nearest === undefined) {
+            setHoveredIndex(null);
+            return;
+          }
+          if (nearest.index === hoveredIndex) {
+            return;
+          }
+          const frame = nearest.node.getBoundingClientRect();
+          setHoveredIndex(nearest.index);
+          setTooltip({
+            text: nearest.node.getAttribute('aria-label') ?? '',
+            left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
+            top: frame.top - 10,
+          });
+        }}
+        onClick={(event) => {
+          if (event.target !== event.currentTarget) {
+            return;
+          }
+          const nearest = nearestPointerAnchor(event.currentTarget, event.clientY);
+          const id = nearest?.node.dataset.outlineAnchor;
+          if (id !== undefined) {
+            navigateTo(id);
+          }
         }}
       >
         {props.blocks.map((block, index) => {
@@ -112,19 +179,7 @@ export function ConversationOutline(props: {
                 setFocusedIndex(null);
               }}
               onClick={() => {
-                if (props.onNavigate !== undefined) {
-                  props.onNavigate(id);
-                  setSelected(id);
-                  return;
-                }
-                const anchors = document.querySelectorAll('[data-outline-target]');
-                for (const anchor of anchors) {
-                  if (anchor.getAttribute('data-outline-target') === id) {
-                    anchor.scrollIntoView({ block: 'center' });
-                    setSelected(id);
-                    break;
-                  }
-                }
+                navigateTo(id);
               }}
             >
               <span className={styles.mark} aria-hidden="true" />

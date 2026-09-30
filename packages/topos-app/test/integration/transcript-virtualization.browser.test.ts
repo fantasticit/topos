@@ -196,12 +196,11 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
       (paneBox?.y ?? 0) + ((paneBox?.height ?? 0) + 48) / 2,
     );
     expect(trackBackground).toBe('rgba(0, 0, 0, 0)');
-    expect(visibleCount).toBeGreaterThanOrEqual(6);
-    expect(visibleCount).toBeLessThanOrEqual(7);
+    expect(visibleCount).toBeGreaterThanOrEqual(15);
+    expect(visibleCount).toBeLessThanOrEqual(17);
 
     const firstTwo = await Promise.all([0, 1].map((index) => anchors.nth(index).boundingBox()));
-    expect(firstTwo[0]?.height).toBeGreaterThanOrEqual(32);
-    expect((firstTwo[1]?.y ?? 0) - (firstTwo[0]?.y ?? 0)).toBeGreaterThanOrEqual(32);
+    expect((firstTwo[1]?.y ?? 0) - (firstTwo[0]?.y ?? 0)).toBe(12);
 
     const hovered = anchors.nth(235);
     const hoveredBoxBefore = await hovered.boundingBox();
@@ -243,7 +242,7 @@ it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', asyn
   }
 });
 
-it('短目录锚点组在轨道内垂直居中', async () => {
+it('短目录锚点保持固定紧凑节距并在轨道内垂直居中', async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
   try {
     await page.goto(`${baseUrl}test/transcript-virtualization.html?rounds=2`, { timeout: 15_000 });
@@ -252,14 +251,33 @@ it('短目录锚点组在轨道内垂直居中', async () => {
     await outline.waitFor();
     await expect.poll(() => anchors.count()).toBe(4);
 
-    const [trackBox, firstBox, lastBox] = await Promise.all([
+    const [trackBox, anchorBoxes] = await Promise.all([
       outline.locator(':scope > div').boundingBox(),
-      anchors.first().boundingBox(),
-      anchors.last().boundingBox(),
+      anchors.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON())),
     ]);
+    const firstBox = anchorBoxes[0];
+    const lastBox = anchorBoxes.at(-1);
     const trackCenter = (trackBox?.y ?? 0) + (trackBox?.height ?? 0) / 2;
     const groupCenter = ((firstBox?.y ?? 0) + (lastBox?.y ?? 0) + (lastBox?.height ?? 0)) / 2;
+    const centerIntervals = anchorBoxes.slice(1).map((box, index) => {
+      const previous = anchorBoxes[index];
+      return box.y + box.height / 2 - ((previous?.y ?? 0) + (previous?.height ?? 0) / 2);
+    });
+    expect(centerIntervals).toEqual([12, 12, 12]);
     expect(Math.abs(groupCenter - trackCenter)).toBeLessThanOrEqual(1);
+
+    const second = anchors.nth(1);
+    const secondLabel = await second.getAttribute('aria-label');
+    await page.mouse.move(
+      (anchorBoxes[1]?.x ?? 0) + (anchorBoxes[1]?.width ?? 0) / 2,
+      (anchorBoxes[1]?.y ?? 0) - 1,
+    );
+    await expect
+      .poll(() => page.locator('[data-conversation-outline-tooltip]').textContent())
+      .toBe(secondLabel);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(() => second.getAttribute('aria-current')).toBe('location');
   } finally {
     await page.close();
   }

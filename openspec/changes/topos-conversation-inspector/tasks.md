@@ -4,11 +4,15 @@
       间距改为 34px；`justify-content: safe center` 只负责整组居中，并非拉伸来源。
 - [x] v18 UX 初稿及 spec 已就绪：锚点视觉中心固定为 12px，短目录紧凑成组后垂直居中；
       指针命中由轨道按距离映射到最近锚点。
-- [ ] v18 Red：真浏览器锁定四个锚点的固定节距、组中心与锚点间隙命中。
-- [ ] v18 Green / Refactor：解耦锚点视觉排版和指针命中，保留滚动、键盘、提示与鱼眼反馈。
-- [ ] v18 Wire / 变异检验：覆盖长短目录、窄窗口与最近锚点定位；改回 34px 后目标用例必须转红。
-- [ ] v18 对照验收与质量门禁：归档真实实现截图，运行 `impeccable detect`、目标回归、类型、
-      lint、格式与构建检查，并完成独立复审。
+- [x] v18 Red：真浏览器锁定四个锚点的固定节距、组中心与锚点间隙命中；旧实现稳定读到
+      `[34, 34, 34]`，新增场景转红。
+- [x] v18 Green / Refactor：解耦锚点视觉排版和指针命中；轨道用固定节距直接计算最近锚点，
+      不在每次指针移动时测量全部 240 个按钮；滚动、键盘、提示与鱼眼反馈保持不变。
+- [x] v18 Wire / 变异检验：同一浏览器文件覆盖长短目录、窄窗口与最近锚点定位；改回
+      `32px + 2px` 后新增场景稳定读到 `[34, 34, 34]` 并转红，逐字节还原后恢复通过。
+- [x] v18 对照验收与目标质量门禁：归档真实实现截图；`impeccable detect` 返回空数组；目标
+      真浏览器回归、ESLint、Prettier、SVG 与差异检查通过。完整类型检查已执行，但被工作树
+      环境缺少桌宠浏览器入口构建产物与私有演示文稿 SDK 阻断，未把该失败记作通过。
 
 - [x] v17 可访问命中修正：与桌面框架 S21 对账，把目录按钮热区由 `40×8px` 扩大为
       `40×32px`，保留 `2px` 间距、200px 内部滚动、右向邻近反馈与稳定 Tooltip。
@@ -107,6 +111,14 @@
 - [x] 对照 S1 验收：宽屏、窄屏实装截图见 `assets/conversation-inspector-implemented-desktop.png` 与 `assets/conversation-inspector-implemented-compact.png`。截图使用仓库内虚构会话。初稿的活动示例与实装数据不同；三区结构、独立标题及目录位置一致。
 
 ## 验证记录
+
+- v18 实现验收截图：`assets/conversation-inspector-implemented-v18-fixed-anchor-rhythm.png`。
+- v18 目标真浏览器回归 6/6 通过；四个锚点相邻中心间距实测为
+  `[12, 12, 12]`，组中心误差不超过 1px，锚点间隙移动、提示与点击定位通过。
+- v18 ESLint、Prettier、SVG XML、`git diff --check` 通过；`impeccable detect --scope layout`
+  返回 `[]`。`@topos/app` 完整类型检查未进入本次代码判定：当前工作树缺少
+  `@topos/plugin-desktop-pet/browser` 构建产物和私有 `@nslide/sdk-react`，错误全部来自这些
+  既有依赖入口；本次改动文件的 ESLint 与浏览器编译均通过。
 
 - v16 实现验收截图：`assets/conversation-inspector-implemented-v16-outline-fisheye.png`。
 - v16 真浏览器回归覆盖 200px 紧凑窗口；v17 加固后约 6–7 个锚点可见，并继续覆盖指针与
