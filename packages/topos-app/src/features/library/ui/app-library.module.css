@@ -291,6 +291,13 @@
   overflow: hidden;
 }
 
+/* 富预览自带完整工作面；宿主再缩进一层会浪费阅读面积，也把 SDK 的边界切成双层。 */
+.previewPane[data-preview-mode='html'] .previewBody,
+.previewPane[data-preview-mode='pptx'] .previewBody {
+  padding: 0;
+  overflow: hidden;
+}
+
 .previewPane[data-preview-mode='text'] .previewBody :global([data-preview-text]),
 .previewPane[data-preview-mode='text'] .previewBody :global([data-preview-variant='code']) {
   height: 100%;

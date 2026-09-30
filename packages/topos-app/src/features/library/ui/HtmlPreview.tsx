@@ -204,6 +204,7 @@ export function HtmlPreview({ content, src }: { content: string; src?: string | 
             ref={frame}
             title="HTML 预览"
             sandbox="allow-scripts"
+            allow="fullscreen"
             {...(src === undefined ? { srcDoc: previewContent(content) } : { src })}
             style={{ width, height: size.height / scale, transform: `scale(${scale})` }}
           />

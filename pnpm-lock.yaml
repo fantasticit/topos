@@ -44,8 +44,8 @@ importers:
   packages/topos-app:
     dependencies:
       '@nslide/sdk-react':
-        specifier: file:../../vendor/nslide/nslide-sdk-react-0.1.0-topos.2.tgz
-        version: file:vendor/nslide/nslide-sdk-react-0.1.0-topos.2.tgz(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: file:../../vendor/nslide/nslide-sdk-react-0.1.0-topos.7.tgz
+        version: file:vendor/nslide/nslide-sdk-react-0.1.0-topos.7.tgz(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -3275,13 +3275,13 @@ packages:
       }
     engines: { node: '>= 8' }
 
-  '@nslide/sdk-react@file:vendor/nslide/nslide-sdk-react-0.1.0-topos.2.tgz':
+  '@nslide/sdk-react@file:vendor/nslide/nslide-sdk-react-0.1.0-topos.7.tgz':
     resolution:
       {
-        integrity: sha512-c9J4yeAkF7BGtYfgfb+IfePhI+blRoh+wONCeRVLLkp0UFYT+67PRxqEoEHQFAdyB9VNrhQJMtfKXyTXBm7ywg==,
-        tarball: file:vendor/nslide/nslide-sdk-react-0.1.0-topos.2.tgz,
+        integrity: sha512-zXJFhYVjqPEOXBrdQgqpVVXK81hdiiJjPrsT3ypnBcg/nS0n0aOpXA4kylsUrSJDG3LlqVK7OAnQtGVzPq7flQ==,
+        tarball: file:vendor/nslide/nslide-sdk-react-0.1.0-topos.7.tgz,
       }
-    version: 0.1.0-topos.2
+    version: 0.1.0-topos.7
     peerDependencies:
       react: ^18.0.0
       react-dom: ^18.0.0
@@ -12349,7 +12349,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.1
 
-  '@nslide/sdk-react@file:vendor/nslide/nslide-sdk-react-0.1.0-topos.2.tgz(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@nslide/sdk-react@file:vendor/nslide/nslide-sdk-react-0.1.0-topos.7.tgz(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       '@ant-design/cssinjs': 1.24.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@nslide/sdk': file:vendor/nslide/nslide-sdk-0.1.0.tgz(@types/react@18.3.31)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

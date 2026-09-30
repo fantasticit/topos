@@ -209,6 +209,24 @@
   opacity: 1;
 }
 
+/*
+ * HTML 与 PPTX 都会监听自己的容器尺寸。让它们跟着 240ms 的高度补间逐帧重排，外层任务流
+ * 的虚拟列表又会逐帧重测并校正滚动位置，结果不是平滑展开，而是整页来回抖动。富预览
+ * 因此直接落到固定阅读视口；普通文本、Markdown 与图片仍保留原来的展开动效。
+ */
+.card:is([data-inline-file-mode='html'], [data-inline-file-mode='pptx']) .body {
+  transition: none;
+}
+
+.card:is([data-inline-file-mode='html'], [data-inline-file-mode='pptx']) .bodyContent {
+  height: 420px;
+  max-height: 420px;
+  overflow: hidden;
+  padding: 0;
+  opacity: 1;
+  transition: none;
+}
+
 .skeleton {
   grid-column: 1 / -1;
   display: grid;

@@ -12,6 +12,42 @@ let server: ViteDevServer;
 let browser: Browser;
 let baseUrl: string;
 
+async function waitForDrawnSlide(page: import('playwright').Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.locator('[data-testid="slide-canvas-wrap"] canvas').evaluateAll((canvases) =>
+          canvases.some((canvas) => {
+            const context = (canvas as HTMLCanvasElement).getContext('2d');
+            if (!context || context.canvas.width === 0 || context.canvas.height === 0) {
+              return false;
+            }
+            const pixels = context.getImageData(
+              0,
+              0,
+              context.canvas.width,
+              context.canvas.height,
+            ).data;
+            const pixelCount = context.canvas.width * context.canvas.height;
+            const step = Math.max(1, Math.floor(pixelCount / 4096));
+            for (let pixel = 0; pixel < pixelCount; pixel += step) {
+              const offset = pixel * 4;
+              const red = pixels[offset] ?? 0;
+              const green = pixels[offset + 1] ?? 0;
+              const blue = pixels[offset + 2] ?? 0;
+              const alpha = pixels[offset + 3] ?? 0;
+              if (alpha > 0 && Math.max(red, green, blue) - Math.min(red, green, blue) > 40) {
+                return true;
+              }
+            }
+            return false;
+          }),
+        ),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+}
+
 beforeAll(async () => {
   server = await createServer({
     root,
@@ -38,12 +74,35 @@ it.each(['light', 'dark'] as const)(
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     try {
+      await page.addInitScript(() => {
+        const testDocument = document as Document & { testFullscreenElement?: Element | null };
+        Object.defineProperty(document, 'fullscreenElement', {
+          configurable: true,
+          get: () => testDocument.testFullscreenElement ?? null,
+        });
+        Element.prototype.requestFullscreen = function requestFullscreen() {
+          testDocument.testFullscreenElement = this;
+          const marker = window.top?.document.documentElement ?? document.documentElement;
+          marker.dataset.fullscreenRequest = 'true';
+          marker.dataset.fullscreenTarget = this.getAttribute('data-testid') ?? '';
+          document.dispatchEvent(new Event('fullscreenchange'));
+          return Promise.resolve();
+        };
+        document.exitFullscreen = function exitFullscreen() {
+          testDocument.testFullscreenElement = null;
+          const marker = window.top?.document.documentElement ?? document.documentElement;
+          marker.dataset.fullscreenExit = 'true';
+          document.dispatchEvent(new Event('fullscreenchange'));
+          return Promise.resolve();
+        };
+      });
       await page.goto(`${baseUrl}test/pptx-preview.html?scheme=${scheme}`);
       await page.locator('[data-preview-pptx-state="ready"]').waitFor({ timeout: 60_000 });
       expect(await page.locator('[data-testid="slide-canvas-wrap"]').count()).toBe(1);
       expect(await page.locator('[data-preview-pptx-mount="true"] canvas').count()).toBeGreaterThan(
         0,
       );
+      await waitForDrawnSlide(page);
       expect(pageErrors).toEqual([]);
       if (process.env.TOPOS_CAPTURE_PPTX === '1') {
         await page.screenshot({
@@ -54,9 +113,99 @@ it.each(['light', 'dark'] as const)(
           fullPage: true,
         });
       }
+      await page.getByRole('button', { name: '放映' }).first().click();
+      await page.getByText('从头演示 (F5)', { exact: true }).click();
+      await page.locator('[data-testid="player-view"]').waitFor();
+      await page.locator('[data-testid="player-view"] canvas').waitFor();
+      const enterFullscreen = page.getByRole('button', { name: '进入全屏' });
+      const buttonRect = await enterFullscreen.boundingBox();
+      expect(buttonRect?.width).toBeGreaterThanOrEqual(32);
+      expect(buttonRect?.height).toBeGreaterThanOrEqual(32);
+      await enterFullscreen.focus();
+      expect(await enterFullscreen.evaluate((button) => document.activeElement === button)).toBe(
+        true,
+      );
+      const focusOutline = await enterFullscreen.evaluate((button) => {
+        const style = getComputedStyle(button);
+        return { style: style.outlineStyle, width: style.outlineWidth };
+      });
+      expect(focusOutline.style).not.toBe('none');
+      expect(Number.parseFloat(focusOutline.width)).toBeGreaterThan(0);
+      await page.keyboard.press('Enter');
+      expect(await page.locator('html').getAttribute('data-fullscreen-request')).toBe('true');
+      expect(await page.locator('html').getAttribute('data-fullscreen-target')).toBe('player-view');
+      await page.getByRole('button', { name: '退出全屏' }).click();
+      expect(await page.locator('html').getAttribute('data-fullscreen-exit')).toBe('true');
     } finally {
       await page.close();
     }
   },
   90_000,
 );
+
+it('PPTX 在侧栏和任务对话区占满正文边界，内嵌视口展开后保持稳定', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  try {
+    await page.goto(`${baseUrl}test/pptx-preview.html?surface=library`);
+    await page.locator('[data-library-id="pptx"]').click();
+    const libraryPreview = page.locator('[data-preview-pptx-state="ready"]');
+    await libraryPreview.waitFor({ timeout: 60_000 });
+    const [libraryRect, libraryBodyRect] = await Promise.all([
+      libraryPreview.boundingBox(),
+      page.locator('[data-preview-mode="pptx"] > :last-child').boundingBox(),
+    ]);
+    expect(libraryRect).toEqual(libraryBodyRect);
+
+    await page.goto(`${baseUrl}test/pptx-preview.html?surface=inline`);
+    await page.locator('[data-inline-file="pptx"]').evaluate((element) => {
+      const frameHeights: number[] = [];
+      const root = globalThis as typeof globalThis & {
+        previewHeightSamples?: Promise<number[]>;
+      };
+      root.previewHeightSamples = new Promise((resolve) => {
+        const sample = (): void => {
+          frameHeights.push(element.getBoundingClientRect().height);
+          if (frameHeights.length === 30) {
+            resolve(frameHeights);
+          } else {
+            requestAnimationFrame(sample);
+          }
+        };
+        sample();
+      });
+    });
+    await page.locator('[data-artifact-card="pptx"]').click();
+    const expansionHeights = await page.evaluate(() => {
+      const root = globalThis as typeof globalThis & {
+        previewHeightSamples?: Promise<number[]>;
+      };
+      return root.previewHeightSamples;
+    });
+    expect(expansionHeights).toBeDefined();
+    expect(
+      new Set(expansionHeights!.map((height) => Math.round(height * 2) / 2)).size,
+    ).toBeLessThanOrEqual(2);
+    const inlinePreview = page.locator('[data-preview-pptx-state="ready"]');
+    await inlinePreview.waitFor({ timeout: 60_000 });
+    const [inlineRect, inlineBodyRect] = await Promise.all([
+      inlinePreview.boundingBox(),
+      page.locator('[data-inline-file-body="true"]').boundingBox(),
+    ]);
+    expect(inlineRect?.x).toBe(inlineBodyRect?.x);
+    expect(inlineRect?.width).toBe(inlineBodyRect?.width);
+    expect(Math.abs((inlineRect?.height ?? 0) - (inlineBodyRect?.height ?? 0))).toBeLessThanOrEqual(
+      1,
+    );
+    const heights = await page.locator('[data-inline-file="pptx"]').evaluate(async (element) => {
+      const samples: number[] = [];
+      for (let frame = 0; frame < 30; frame += 1) {
+        await new Promise(requestAnimationFrame);
+        samples.push(element.getBoundingClientRect().height);
+      }
+      return samples;
+    });
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(0.5);
+  } finally {
+    await page.close();
+  }
+}, 120_000);

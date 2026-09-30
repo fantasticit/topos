@@ -55,6 +55,13 @@ export const WIKI_TEST_TARGETS = [
       'test/features/library/ui/library-task.test.tsx',
     ],
   ],
+  [
+    'packages/topos-app/src/features/conversation/ui/transcript/inline-file-preview.module.css',
+    [
+      'test/integration/rich-content.browser.test.ts',
+      'test/integration/pptx-preview.browser.test.ts',
+    ],
+  ],
   ...[
     'features/wiki/ui/WikiImage.tsx',
     'features/wiki/ui/wiki-media.module.css',
