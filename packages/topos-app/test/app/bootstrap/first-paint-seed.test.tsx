@@ -31,7 +31,7 @@ beforeEach(() => {
 
 function remember(
   scheme: string,
-  surfaces: readonly string[],
+  surfaces: readonly { readonly id: string; readonly title: string; readonly icon: string }[],
   pet?: { readonly visible: boolean; readonly id: string; readonly scale: number },
 ): void {
   localStorage.setItem(
@@ -123,7 +123,10 @@ it('缓存坏了退回今天那一档，不抛', () => {
 });
 
 it('上一次亮着的插件入口，首轮拉取回话之前就在侧栏上', () => {
-  remember('dark', ['wiki', 'automation']);
+  remember('dark', [
+    { id: 'wiki', title: '知识库', icon: 'book-open' },
+    { id: 'automation', title: '定时任务', icon: 'calendar-clock' },
+  ]);
   const host = createFakeHost();
   host.call = () => new Promise(() => undefined); // 永远不回话：这就是"灌回之前"
   render(<App bridge={host} />);
@@ -138,7 +141,10 @@ it('没有缓存时首轮拉取之前一个插件入口都不画——不凭空�
 });
 
 it('宿主说这几块关着，缓存里那几个入口当场消失', async () => {
-  remember('dark', ['wiki', 'automation']);
+  remember('dark', [
+    { id: 'wiki', title: '知识库', icon: 'book-open' },
+    { id: 'automation', title: '定时任务', icon: 'calendar-clock' },
+  ]);
   const host = createFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
@@ -152,6 +158,9 @@ it('宿主说这几块关着，缓存里那几个入口当场消失', async () =
           selfEnabled: false,
         },
       ];
+    }
+    if (method === 'plugin.list') {
+      return [];
     }
     return original(method, params);
   };
@@ -186,6 +195,28 @@ it('能力清单先到、外观仍在读取时，不把默认宠物写进缓存'
     if (method === 'capability.list') {
       capabilitiesLoaded = true;
       return [];
+    }
+    if (method === 'plugin.list') {
+      return [
+        {
+          id: '@topos/plugin-wiki',
+          version: '0.0.1',
+          digest: 'sha256:wiki',
+          source: 'bundled',
+          state: 'active',
+          capability: { title: '知识库', description: '知识库', icon: null },
+          surfaces: [
+            {
+              id: 'wiki',
+              title: '知识库',
+              icon: 'book-open',
+              slot: 'route',
+              layout: 'page',
+              lifecycle: 'runtime',
+            },
+          ],
+        },
+      ];
     }
     if (method === 'desktop.settings') {
       return new Promise(() => undefined);
@@ -223,6 +254,28 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
     if (method === 'capability.list') {
       return [{ id: 'wiki', packageName: '@topos/plugin-wiki', enabled: true, selfEnabled: true }];
     }
+    if (method === 'plugin.list') {
+      return [
+        {
+          id: '@topos/plugin-wiki',
+          version: '0.0.1',
+          digest: 'sha256:wiki',
+          source: 'bundled',
+          state: 'active',
+          capability: { title: '知识库', description: '知识库', icon: null },
+          surfaces: [
+            {
+              id: 'wiki',
+              title: '知识库',
+              icon: 'book-open',
+              slot: 'route',
+              layout: 'page',
+              lifecycle: 'runtime',
+            },
+          ],
+        },
+      ];
+    }
     if (method === 'desktop.settings') {
       return { appearance: { scheme: 'dark' } };
     }
@@ -232,7 +285,7 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
   await waitFor(() => {
     expect(JSON.parse(localStorage.getItem(FIRST_PAINT_KEY) ?? 'null')).toEqual({
       scheme: 'dark',
-      surfaces: ['wiki'],
+      surfaces: [{ id: 'wiki', title: '知识库', icon: 'book-open' }],
       petVisible: true,
       selectedPetId: 'mai-senpai',
       petScale: 1,

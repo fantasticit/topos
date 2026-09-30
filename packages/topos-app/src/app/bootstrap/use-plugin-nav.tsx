@@ -5,11 +5,11 @@ import {
   useFirstPaintHint,
   type FirstPaintPetHint,
 } from '@/app/bootstrap/first-paint.js';
-import { activePluginSurfaces, hintedPluginSurfaces } from '@/app/routing/plugin-surfaces.js';
+import { activeCatalogSurfaces } from '@/features/capabilities/data/plugin-catalog.js';
 import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
-import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/plugin-catalog.js';
 import type { ReactNode } from 'react';
 
 export interface PluginNavItem {
@@ -19,7 +19,7 @@ export interface PluginNavItem {
 }
 
 interface PluginNavSource {
-  readonly capabilities: readonly CapabilityRow[];
+  readonly pluginCatalog: readonly PluginCatalogRow[];
   readonly bootstrapped: boolean;
 }
 
@@ -50,18 +50,14 @@ export function usePluginNav(
   visual: FirstPaintVisualHint,
   appearanceReady: boolean,
 ): readonly PluginNavItem[] {
-  // 只在挂载时读一次盘：提示是上一次开机的产物，这一次运行期间不会变。
   const hinted = useMemo(() => firstPaintSurfaces(), []);
   const surfaces = useMemo(
-    () =>
-      source.bootstrapped
-        ? activePluginSurfaces(source.capabilities)
-        : hintedPluginSurfaces(hinted),
-    [source.bootstrapped, source.capabilities, hinted],
+    () => (source.bootstrapped ? activeCatalogSurfaces(source.pluginCatalog, 'route') : hinted),
+    [source.bootstrapped, source.pluginCatalog, hinted],
   );
   useFirstPaintHint(
     visual.scheme,
-    useMemo(() => surfaces.map((surface) => surface.id), [surfaces]),
+    useMemo(() => surfaces.map(({ id, title, icon }) => ({ id, title, icon })), [surfaces]),
     visual,
     source.bootstrapped && appearanceReady,
   );

@@ -40,15 +40,21 @@ import type { ColorScheme } from '@/shared/theme/theme.js';
  * **会记桌宠选择、显隐和倍率**。它们与配色一样是稳定的绘制偏好；不预知的结果是先画
  * 默认宠物，再在宿主回话后突然替换，正是这份提示要消除的启动闪烁。
  */
-export const FIRST_PAINT_KEY = 'topos.first-paint.v1';
+export const FIRST_PAINT_KEY = 'topos.first-paint.v2';
 
 export interface FirstPaintHint {
   readonly scheme: ColorScheme;
-  /** 上一次亮着的插件入口（`PLUGIN_SURFACES` 的 `id`）。 */
-  readonly surfaces: readonly string[];
+  /** 上一次亮着的通用插件入口；只用于权威目录到达前的首帧。 */
+  readonly surfaces: readonly FirstPaintSurfaceHint[];
   readonly petVisible?: boolean;
   readonly selectedPetId?: string;
   readonly petScale?: number;
+}
+
+export interface FirstPaintSurfaceHint {
+  readonly id: string;
+  readonly title: string;
+  readonly icon: string;
 }
 
 export interface FirstPaintPetHint {
@@ -70,8 +76,18 @@ function browserStorage(): FirstPaintStorage | undefined {
   return typeof localStorage === 'undefined' ? undefined : localStorage;
 }
 
-function stringsOf(value: unknown): readonly string[] {
-  return Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
+function surfacesOf(value: unknown): readonly FirstPaintSurfaceHint[] {
+  return (Array.isArray(value) ? value : []).flatMap((one) => {
+    if (typeof one !== 'object' || one === null) {
+      return [];
+    }
+    const row = one as Record<string, unknown>;
+    return typeof row.id === 'string' &&
+      typeof row.title === 'string' &&
+      typeof row.icon === 'string'
+      ? [{ id: row.id, title: row.title, icon: row.icon }]
+      : [];
+  });
 }
 
 export function readFirstPaintHint(
@@ -97,7 +113,7 @@ export function readFirstPaintHint(
     }
     return {
       scheme: parsed.scheme,
-      surfaces: stringsOf(parsed.surfaces),
+      surfaces: surfacesOf(parsed.surfaces),
       ...(typeof parsed.petVisible === 'boolean' ? { petVisible: parsed.petVisible } : {}),
       ...(typeof parsed.selectedPetId === 'string' && parsed.selectedPetId.length > 0
         ? { selectedPetId: parsed.selectedPetId }
@@ -143,7 +159,7 @@ export function firstPaintScheme(
 /** 首帧要画的插件入口。没有提示就一个都不画——不凭空造一个出来。 */
 export function firstPaintSurfaces(
   storage: FirstPaintStorage | undefined = browserStorage(),
-): readonly string[] {
+): readonly FirstPaintSurfaceHint[] {
   return readFirstPaintHint(storage)?.surfaces ?? [];
 }
 
@@ -156,7 +172,7 @@ export function firstPaintSurfaces(
  */
 export function useFirstPaintHint(
   scheme: ColorScheme,
-  surfaces: readonly string[],
+  surfaces: readonly FirstPaintSurfaceHint[],
   pet: FirstPaintPetHint,
   ready: boolean,
 ): void {
@@ -173,14 +189,14 @@ export function useFirstPaintHint(
    * 「binary file matches」、不吐行，`grep -c` 直接回 0。**这个文件会自带隐身。**
    * prettier / tsc / eslint 三道都不拦它——这一条是评审挖出来的。
    */
-  const key = surfaces.join('\0');
+  const key = JSON.stringify(surfaces);
   useEffect(() => {
     if (!ready) {
       return;
     }
     writeFirstPaintHint({
       scheme,
-      surfaces: key === '' ? [] : key.split('\0'),
+      surfaces: surfacesOf(JSON.parse(key)),
       petVisible: pet.petVisible,
       selectedPetId: pet.selectedPetId,
       petScale: pet.petScale,

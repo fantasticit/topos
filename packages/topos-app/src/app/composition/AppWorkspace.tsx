@@ -1,9 +1,7 @@
 import { libraryTaskHandler } from '@/app/composition/compose-library-task.js';
 import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
-import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
-import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
@@ -57,6 +55,7 @@ import {
   useLaunchpadAssets,
   useLocalPagePreview,
   useRetrievalPorts,
+  useRootVisuals,
   useSubagentLogPort,
   useWorkspaceDiagnostics,
 } from '@/app/composition/use-root-derivations.js';
@@ -72,7 +71,7 @@ import {
   useSessionQueue,
   useTeamBoardRefresh,
 } from '@/features/conversation/application/index.js';
-import { emptyTranscript, titledSessions } from '@/features/conversation/model/index.js';
+import { emptyTranscript } from '@/features/conversation/model/index.js';
 import { createMcpPort } from '@/features/mcp/data/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
 import {
@@ -184,12 +183,12 @@ export function AppWorkspace(props: AppProps) {
       message: `外观同步失败：${error instanceof Error ? error.message : String(error)}`,
     });
   }, []);
-  const ready = useAppearanceReady(preferenceService, state, dispatch, appearanceFailed);
-  const { wallpaper, surface } = useWorkspaceAppearance(state);
-  const pluginNav = usePluginNav(live, state, ready);
-  const sessions = titledSessions(
-    live.connected ? live.sessions : state.sessions,
-    live.transcripts,
+  const { wallpaper, surface, pluginNav, sessions } = useRootVisuals(
+    preferenceService,
+    state,
+    dispatch,
+    live,
+    appearanceFailed,
   );
   /*
    * **窗口在后台时把要紧的事告诉用户。** 一次运行停在 `needs-input` 等批准，而用户
@@ -648,6 +647,7 @@ export function AppWorkspace(props: AppProps) {
                 skills={live.skills}
                 experts={live.experts}
                 capabilities={live.capabilities}
+                pluginCatalog={live.pluginCatalog}
                 models={models}
                 kernelPlugins={live.kernelPlugins}
                 pluginCommands={live.pluginCommands}

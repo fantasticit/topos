@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
+import { PluginSurfaceHost } from '../routing/PluginSurfaceHost.js';
 import { AGENT_COLLABORATION_SURFACE } from '@topos/plugin-team/browser';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { AssistantWorkbar } from './AssistantWorkbar.js';
@@ -26,6 +27,10 @@ import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+import {
+  activeCatalogSurfaces,
+  type PluginCatalogRow,
+} from '@/features/capabilities/data/plugin-catalog.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
@@ -63,6 +68,7 @@ interface WorkspaceRoutesProps {
   skills: readonly ListedAsset[];
   experts: readonly ListedAsset[];
   capabilities: readonly CapabilityRow[];
+  pluginCatalog?: readonly PluginCatalogRow[] | undefined;
   models: readonly ListedModel[];
   kernelPlugins: KernelPluginListing;
   pluginCommands: PluginCommandListing;
@@ -90,6 +96,8 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const provided = useFolderPicker();
   const pickFolder = provided ?? folderPickerOf(window, undefined);
   const shared = useSurfaceShared(props);
+  const catalogRoutes = activeCatalogSurfaces(props.pluginCatalog ?? [], 'route');
+  const compatibilitySurfaceIds = new Set(PLUGIN_SURFACES.map((surface) => surface.id));
   /*
    * **「外部 Agent」那块配置面由这一层渲染、由「智能体」页摆位置。**
    *
@@ -327,6 +335,16 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           }}
         />
       ))}
+      {catalogRoutes
+        .filter((surface) => !compatibilitySurfaceIds.has(surface.id))
+        .map((surface) => (
+          <PluginSurfaceHost
+            key={`${surface.pluginId}:${surface.id}`}
+            active={state.route === surface.id}
+            bridge={props.bridge}
+            surface={surface}
+          />
+        ))}
     </>
   );
 }

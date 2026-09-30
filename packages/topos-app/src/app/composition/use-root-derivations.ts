@@ -14,6 +14,30 @@ import { useStableArray } from '@/shared/lib/use-stable-array.js';
 import type { ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
+import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appearance.js';
+import { titledSessions } from '@/features/conversation/model/index.js';
+
+export function useRootVisuals(
+  preferenceService: Parameters<typeof useAppearanceReady>[0],
+  state: Parameters<typeof useAppearanceReady>[1],
+  dispatch: Parameters<typeof useAppearanceReady>[2],
+  live: Parameters<typeof usePluginNav>[0] & {
+    readonly connected: boolean;
+    readonly sessions: Parameters<typeof titledSessions>[0];
+    readonly transcripts: Parameters<typeof titledSessions>[1];
+  },
+  onError: Parameters<typeof useAppearanceReady>[3],
+) {
+  const ready = useAppearanceReady(preferenceService, state, dispatch, onError);
+  const { wallpaper, surface } = useWorkspaceAppearance(state);
+  const pluginNav = usePluginNav(live, state, ready);
+  const sessions = titledSessions(
+    live.connected ? live.sessions : state.sessions,
+    live.transcripts,
+  );
+  return { wallpaper, surface, pluginNav, sessions };
+}
 
 /**
  * 根组件往下交的那几样派生值，**身份只随它们真正依赖的输入变**。

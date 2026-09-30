@@ -1,0 +1,24 @@
+.frame,
+.state {
+  width: 100%;
+  min-height: 100%;
+  border: 0;
+}
+
+.frame {
+  display: block;
+  background: transparent;
+}
+
+.state {
+  display: grid;
+  place-items: center;
+  padding: var(--space-page-inline);
+  color: var(--text-secondary);
+}
+
+.state p {
+  max-width: 42rem;
+  margin: 0;
+  text-align: center;
+}

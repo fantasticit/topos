@@ -20,6 +20,7 @@ import { publishedLibraryRowOf, withPublishedArtifact } from '@/features/library
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/plugin-catalog.js';
 import {
   type ListedModel,
   type ListedModelChannel,
@@ -149,6 +150,8 @@ export interface LiveState {
   readonly workflows: readonly string[];
   /** 各个能力块这一轮的处境。见 `CapabilityRow`。 */
   readonly capabilities: readonly CapabilityRow[];
+  /** Host 已校验的通用插件目录；界面入口只从这里生成。 */
+  readonly pluginCatalog: readonly PluginCatalogRow[];
   /**
    * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开的字段，
    * 因为它们的"开关"是两种动作：能力块是可来回拨的偏好，这一档是一次**不可逆**的
@@ -231,6 +234,7 @@ export type LiveAction =
       readonly board?: TeamBoardData;
       readonly workflows?: readonly string[];
       readonly capabilities?: readonly CapabilityRow[];
+      readonly pluginCatalog?: readonly PluginCatalogRow[];
       readonly kernelPlugins?: KernelPluginListing;
       readonly pluginCommands?: PluginCommandListing;
     }
@@ -307,6 +311,7 @@ export function emptyLive(): LiveState {
     kernelPlugins: { plugins: [], rejected: [] },
     pluginCommands: NO_PLUGIN_COMMANDS,
     capabilities: [],
+    pluginCatalog: [],
     openedWorkspaceId: null,
     userName: '',
     nameSkipped: false,

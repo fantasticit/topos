@@ -21,6 +21,7 @@ import { createTicketBook, type TicketBook } from './ticket.js';
 import { TOKEN_HEADER, TOKEN_QUERY } from './types.js';
 import { tokensEqual } from './token.js';
 import { attachWs, completeHandshake, type WsSocket } from './ws.js';
+import { servePluginSurface } from './plugin-surface.js';
 
 export interface ListenOptions {
   readonly host: ToposHost;
@@ -133,10 +134,7 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
      * `bootstrap-credential.ts`，判据在内存里（盘上那份只是副本，自己往文件里塞一份
      * 是兑不过去的）。
      */
-    if (serveBootstrap(options.bootstrap?.(), liveClients, request, response, url)) {
-      return;
-    }
-    if (serveHtmlPreview(options.host, request, response, url)) {
+    if (servePublicHttp(options, liveClients, request, response, url)) {
       return;
     }
     /*
@@ -294,6 +292,26 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
       reject(error instanceof Error ? error : new Error(String(error)));
     });
   });
+}
+
+function servePublicHttp(
+  options: ListenOptions,
+  liveClients: () => number,
+  request: IncomingMessage,
+  response: ServerResponse,
+  url: URL,
+): boolean {
+  if (serveBootstrap(options.bootstrap?.(), liveClients, request, response, url)) {
+    return true;
+  }
+  if (serveHtmlPreview(options.host, request, response, url)) {
+    return true;
+  }
+  if (!url.pathname.startsWith('/plugin-surface/')) {
+    return false;
+  }
+  void servePluginSurface(options.host, request, response, url);
+  return true;
 }
 
 /**

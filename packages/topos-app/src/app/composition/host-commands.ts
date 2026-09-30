@@ -6,6 +6,7 @@ import {
   loadCapabilities,
   loadKernelPlugins,
   loadPluginCommands,
+  loadPluginCatalog,
   loadPluginSurfaces,
 } from '@/features/capabilities/data/index.js';
 import { type KernelPluginRow } from '@/features/capabilities/model/index.js';
@@ -76,6 +77,7 @@ async function loadInitial(
    * 不该因为多问了一句而整个失败——那会让一台正常的机器弹出建工作区的引导。
    */
   const capabilities = await loadCapabilities(bridge);
+  const pluginCatalog = await loadPluginCatalog(bridge);
   /*
    * 内核级插件同样是进程级的，也**另走一条方法**：它与能力块的极性相反——能力块
    * 缺省全开、随时拨得回来，这一档缺省不加载，唯一的闸是用户在插件页上的一次点头，
@@ -105,6 +107,7 @@ async function loadInitial(
     modelChannels: modelDoc.channels,
     currentModelId: modelDoc.currentId,
     capabilities,
+    pluginCatalog,
     kernelPlugins,
     pluginCommands,
   });

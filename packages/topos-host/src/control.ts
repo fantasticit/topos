@@ -52,6 +52,7 @@ import {
 } from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { listPluginCatalog } from './plugin-catalog-rpc.js';
+import { openPluginSurface } from './plugin-surface.js';
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { uploadStreamMethods } from './upload-stream.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
@@ -100,6 +101,12 @@ type MethodHandler = (
 
 const METHODS: Record<string, MethodHandler> = {
   'plugin.list': (host) => listPluginCatalog(host),
+  'plugin.surface.open': (host, params) =>
+    openPluginSurface(
+      host,
+      requiredString(params, 'pluginId'),
+      requiredString(params, 'surfaceId'),
+    ),
   'workspace.list': (host) => host.listWorkspaces(),
   /*
    * 在文件管理器里打开一个工作区的文件夹。

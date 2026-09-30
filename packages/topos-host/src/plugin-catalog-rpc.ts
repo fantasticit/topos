@@ -4,6 +4,10 @@ import type { ToposHost } from './host.js';
 
 const catalogs = new WeakMap<ToposHost, readonly PluginRuntimeCatalogEntry[]>();
 
+export function pluginCatalogOf(host: ToposHost): readonly PluginRuntimeCatalogEntry[] {
+  return catalogs.get(host) ?? [];
+}
+
 /** 由组合根在构造 Host 后安装；目录不进入领域宿主自身的状态模型。 */
 export function installPluginCatalog(
   host: ToposHost,
@@ -38,7 +42,7 @@ export interface PluginCatalogRow {
 /** 只投影跨进程所需的静态元数据；包路径与可执行入口永不发给 App。 */
 export function listPluginCatalog(host: ToposHost): readonly PluginCatalogRow[] {
   return Object.freeze(
-    (catalogs.get(host) ?? []).map((entry) =>
+    pluginCatalogOf(host).map((entry) =>
       Object.freeze({
         id: entry.manifest.id,
         version: entry.manifest.version,
