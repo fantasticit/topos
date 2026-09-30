@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { parseSurfacePlatformRequest } from '@topos/plugin-contract';
 
-import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
+import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 
 import styles from './plugin-surface-host.module.css';
 

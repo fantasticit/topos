@@ -20,7 +20,7 @@ import { publishedLibraryRowOf, withPublishedArtifact } from '@/features/library
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
-import type { PluginCatalogRow } from '@/features/capabilities/data/plugin-catalog.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import {
   type ListedModel,
   type ListedModelChannel,

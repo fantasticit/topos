@@ -30,7 +30,7 @@ import { type CapabilityRow } from '@/platform/host/contracts/capability-listing
 import {
   activeCatalogSurfaces,
   type PluginCatalogRow,
-} from '@/features/capabilities/data/plugin-catalog.js';
+} from '@/features/capabilities/data/index.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';

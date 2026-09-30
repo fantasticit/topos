@@ -5,11 +5,11 @@ import {
   useFirstPaintHint,
   type FirstPaintPetHint,
 } from '@/app/bootstrap/first-paint.js';
-import { activeCatalogSurfaces } from '@/features/capabilities/data/plugin-catalog.js';
+import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
 import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
-import type { PluginCatalogRow } from '@/features/capabilities/data/plugin-catalog.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import type { ReactNode } from 'react';
 
 export interface PluginNavItem {

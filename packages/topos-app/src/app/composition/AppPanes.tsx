@@ -27,7 +27,7 @@ import { type AssetKind } from '@/features/skill-catalog/model/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
-import type { PluginCatalogRow } from '@/features/capabilities/data/plugin-catalog.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import styles from '../../shared/ui/panes.module.css';
 import { PluginCatalogPane, type CatalogSurfaceBridge } from './PluginCatalogPane.js';
 

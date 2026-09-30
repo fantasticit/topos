@@ -1,12 +1,10 @@
-import { Button, Card, Modal } from 'antd';
+import { Button, Card } from 'antd';
 import { PuzzlePiece, Sliders } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
 import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
-import type {
-  PluginCatalogRow,
-  PluginCatalogSurface,
-} from '@/features/capabilities/data/plugin-catalog.js';
+import type { PluginCatalogRow, PluginCatalogSurface } from '@/features/capabilities/data/index.js';
+import { AppModal } from '@/shared/ui/AppOverlay.js';
 import styles from './plugin-catalog-pane.module.css';
 
 export interface CatalogSurfaceBridge {
@@ -82,7 +80,7 @@ export function PluginCatalogPane(props: {
           );
         })}
       </div>
-      <Modal
+      <AppModal
         open={selected !== null}
         footer={null}
         width="min(920px, calc(100vw - 48px))"
@@ -93,7 +91,7 @@ export function PluginCatalogPane(props: {
         {selected === null ? null : (
           <PluginSurfaceHost active bridge={props.bridge} surface={selected.surface} />
         )}
-      </Modal>
+      </AppModal>
     </section>
   );
 }
