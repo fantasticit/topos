@@ -25,3 +25,22 @@ export {
   type PluginCandidateSource,
   type PluginPipelineResult,
 } from './candidate-pipeline.js';
+export {
+  discoverInstalledPlugins,
+  pluginPackageDigest,
+  type InstalledPluginDiscovery,
+  type InstalledPluginDiscoveryOptions,
+  type PluginDiscoveryErrorCode,
+  type RejectedPluginCandidate,
+} from './installed-discovery.js';
+export {
+  generateBundledPluginCatalog,
+  parsePluginDistributionPolicy,
+  PluginCatalogError,
+  type BundledPluginCatalog,
+  type BundledPluginCatalogEntry,
+  type BundledPluginPackage,
+  type PluginDistributionPolicy,
+  type PluginDistributionProfile,
+  type PluginDistributionSelection,
+} from './bundled-catalog.js';

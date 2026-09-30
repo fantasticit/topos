@@ -1,0 +1,218 @@
+import { pluginKeyOf, type ToposPluginManifest } from '@topos/plugin-contract';
+
+import { resolvePluginGraph } from './dependency-graph.js';
+
+const POLICY_KEYS = ['version', 'profiles'] as const;
+const PROFILE_KEYS = ['plugins'] as const;
+const SELECTION_KEYS = ['package', 'trusted', 'removable', 'nativeCapabilities'] as const;
+
+export interface PluginDistributionSelection {
+  readonly package: string;
+  readonly trusted: boolean;
+  readonly removable: boolean;
+  readonly nativeCapabilities: readonly string[];
+}
+
+export interface PluginDistributionProfile {
+  readonly plugins: readonly PluginDistributionSelection[];
+}
+
+export interface PluginDistributionPolicy {
+  readonly version: 1;
+  readonly profiles: Readonly<Record<string, PluginDistributionProfile>>;
+}
+
+export interface BundledPluginPackage {
+  readonly manifest: ToposPluginManifest;
+  readonly packageRoot: string;
+  readonly digest: string;
+}
+
+export interface BundledPluginCatalogEntry extends BundledPluginPackage {
+  readonly pluginKey: string;
+  readonly policy: Omit<PluginDistributionSelection, 'package'>;
+  readonly dependencyClosure: readonly string[];
+}
+
+export interface BundledPluginCatalog {
+  readonly version: 1;
+  readonly profile: string;
+  readonly entries: readonly BundledPluginCatalogEntry[];
+}
+
+export class PluginCatalogError extends Error {
+  readonly code = 'PLUGIN_CATALOG_INVALID';
+
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'PluginCatalogError';
+  }
+}
+
+function fail(message: string, cause?: unknown): never {
+  throw new PluginCatalogError(message, cause === undefined ? undefined : { cause });
+}
+
+function objectOf(value: unknown, name: string): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return fail(`${name} 必须是对象。`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function rejectUnknown(
+  value: Readonly<Record<string, unknown>>,
+  allowed: readonly string[],
+  name: string,
+): void {
+  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
+  if (unknown.length > 0) {
+    fail(`${name} 含未知字段：${unknown.join('、')}。`);
+  }
+}
+
+function stringOf(value: unknown, name: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return fail(`${name} 必须是非空字符串。`);
+  }
+  return value;
+}
+
+function booleanOf(value: unknown, name: string): boolean {
+  if (typeof value !== 'boolean') {
+    return fail(`${name} 必须是布尔值。`);
+  }
+  return value;
+}
+
+function stringArrayOf(value: unknown, name: string): readonly string[] {
+  if (!Array.isArray(value)) {
+    return fail(`${name} 必须是数组。`);
+  }
+  return Object.freeze(value.map((item, index) => stringOf(item, `${name}[${index}]`)));
+}
+
+function selectionOf(value: unknown, name: string): PluginDistributionSelection {
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, SELECTION_KEYS, name);
+  return Object.freeze({
+    package: stringOf(raw.package, `${name}.package`),
+    trusted: booleanOf(raw.trusted, `${name}.trusted`),
+    removable: booleanOf(raw.removable, `${name}.removable`),
+    nativeCapabilities: stringArrayOf(raw.nativeCapabilities, `${name}.nativeCapabilities`),
+  });
+}
+
+function profileOf(value: unknown, name: string): PluginDistributionProfile {
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, PROFILE_KEYS, name);
+  if (!Array.isArray(raw.plugins)) {
+    return fail(`${name}.plugins 必须是数组。`);
+  }
+  return Object.freeze({
+    plugins: Object.freeze(
+      raw.plugins.map((selection, index) =>
+        selectionOf(selection, `${name}.plugins[${index}]`),
+      ),
+    ),
+  });
+}
+
+export function parsePluginDistributionPolicy(text: string): PluginDistributionPolicy {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    return fail('插件发行策略不是合法 JSON。', error);
+  }
+  const raw = objectOf(parsed, '插件发行策略');
+  rejectUnknown(raw, POLICY_KEYS, '插件发行策略');
+  if (raw.version !== 1) {
+    return fail('插件发行策略 version 必须是 1。');
+  }
+  const profilesRaw = objectOf(raw.profiles, '插件发行策略.profiles');
+  const profiles = Object.fromEntries(
+    Object.entries(profilesRaw).map(([name, profile]) => [
+      stringOf(name, '插件发行策略 profile 名称'),
+      profileOf(profile, `插件发行策略.profiles.${name}`),
+    ]),
+  );
+  return Object.freeze({ version: 1, profiles: Object.freeze(profiles) });
+}
+
+function dependencyClosureOf(
+  manifest: ToposPluginManifest,
+  manifests: ReadonlyMap<string, ToposPluginManifest>,
+): readonly string[] {
+  const found = new Set<string>();
+  const pending = [...manifest.capability.dependencies.map((dependency) => dependency.id)];
+  while (pending.length > 0) {
+    const id = pending.pop();
+    if (id === undefined || found.has(id) || !manifests.has(id)) {
+      continue;
+    }
+    found.add(id);
+    pending.push(
+      ...(manifests.get(id)?.capability.dependencies.map((dependency) => dependency.id) ?? []),
+    );
+  }
+  return Object.freeze([...found].sort());
+}
+
+export function generateBundledPluginCatalog(
+  policy: PluginDistributionPolicy,
+  profileName: string,
+  packages: readonly BundledPluginPackage[],
+): BundledPluginCatalog {
+  const profile = policy.profiles[profileName];
+  if (profile === undefined) {
+    return fail(`插件发行策略不存在 profile：${profileName}。`);
+  }
+  const selectionById = new Map<string, PluginDistributionSelection>();
+  for (const selection of profile.plugins) {
+    if (selectionById.has(selection.package)) {
+      fail(`插件发行策略重复选择：${selection.package}。`);
+    }
+    selectionById.set(selection.package, selection);
+  }
+  const packageById = new Map<string, BundledPluginPackage>();
+  for (const onePackage of packages) {
+    if (packageById.has(onePackage.manifest.id)) {
+      fail(`候选插件包 id 重复：${onePackage.manifest.id}。`);
+    }
+    packageById.set(onePackage.manifest.id, onePackage);
+  }
+  const selected = [...selectionById].map(([id]) => {
+    const onePackage = packageById.get(id);
+    if (onePackage === undefined) {
+      return fail(`发行策略选择的插件包不存在：${id}。`);
+    }
+    return onePackage;
+  });
+  const resolution = resolvePluginGraph(selected.map((one) => one.manifest));
+  if (resolution.blocked.length > 0) {
+    const first = resolution.blocked[0];
+    return fail(
+      `插件 ${first?.pluginId ?? 'unknown'} 的依赖 ${first?.dependencyId ?? 'unknown'} 无法满足。`,
+    );
+  }
+  const manifests = new Map(selected.map((one) => [one.manifest.id, one.manifest]));
+  const entries = resolution.ordered.map((manifest) => {
+    const onePackage = packageById.get(manifest.id);
+    const selection = selectionById.get(manifest.id);
+    if (onePackage === undefined || selection === undefined) {
+      return fail(`目录生成时丢失插件：${manifest.id}。`);
+    }
+    return Object.freeze({
+      ...onePackage,
+      pluginKey: pluginKeyOf(manifest.id),
+      policy: Object.freeze({
+        trusted: selection.trusted,
+        removable: selection.removable,
+        nativeCapabilities: selection.nativeCapabilities,
+      }),
+      dependencyClosure: dependencyClosureOf(manifest, manifests),
+    });
+  });
+  return Object.freeze({ version: 1, profile: profileName, entries: Object.freeze(entries) });
+}
