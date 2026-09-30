@@ -15,11 +15,15 @@ export async function readTeamBoard(
   query: { team: string; workspaceId?: string; topic?: string; sinceSeq?: number },
 ): Promise<TeamBoardData> {
   return asBoard(
-    await bridge.call('team.blackboard.read', {
-      team: query.team,
-      ...(query.workspaceId === undefined ? {} : { workspaceId: query.workspaceId }),
-      ...(query.topic === undefined ? {} : { topic: query.topic }),
-      ...(query.sinceSeq === undefined ? {} : { sinceSeq: query.sinceSeq }),
+    await bridge.call('plugin.call', {
+      pluginId: '@topos/plugin-team',
+      method: 'team.blackboard.read',
+      params: {
+        team: query.team,
+        ...(query.workspaceId === undefined ? {} : { workspaceId: query.workspaceId }),
+        ...(query.topic === undefined ? {} : { topic: query.topic }),
+        ...(query.sinceSeq === undefined ? {} : { sinceSeq: query.sinceSeq }),
+      },
     }),
   );
 }

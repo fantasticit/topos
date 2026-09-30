@@ -1,9 +1,5 @@
-import {
-  asAssets,
-  asBuiltinTeamNames,
-  asTeamDisplays,
-  asTeamNames,
-} from '@/features/skill-catalog/data/assets-parse.js';
+import { asAssets } from '@/features/skill-catalog/data/assets-parse.js';
+import { asSummonCatalog } from '@/features/skill-catalog/model/summon-catalog.js';
 import { type TeamOption } from '@/features/skill-catalog/model/catalog-types.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
@@ -56,24 +52,16 @@ export async function listTeamOptions(
    * 恰恰是这个 `catch` 让它们全都看不见。调用方（`use-team-picker.ts`）接了
    * `onError`，让它说出去。
    */
-  const reply = await bridge.call('team.list', scope);
-  const own = asTeamNames(reply);
-  const builtin = asBuiltinTeamNames(reply);
-  /*
-   * 展示面按名字查（`displays`）：两份名单是分开报的，而团队叫什么对两份都适用。
-   * 查不到就是没有——团章坏掉的那一个照样列出来，只是写的是标识。
-   */
-  const displays = asTeamDisplays(reply);
-  const choiceOf = (id: string, isBuiltin: boolean): TeamOption => {
-    const shown = displays.get(id);
+  const catalog = asSummonCatalog(await bridge.call('summon.list', scope));
+  return catalog.teams.map((team): TeamOption => {
+    const description = team.displayDescription ?? team.description;
     return {
-      id,
-      builtin: isBuiltin,
-      ...(shown?.displayName === undefined ? {} : { displayName: shown.displayName }),
-      ...(shown?.description === undefined ? {} : { description: shown.description }),
+      id: team.id,
+      builtin: team.removable !== true,
+      ...(team.displayName === undefined ? {} : { displayName: team.displayName }),
+      ...(description === undefined ? {} : { description }),
     };
-  };
-  return [...own.map((id) => choiceOf(id, false)), ...builtin.map((id) => choiceOf(id, true))];
+  });
 }
 
 /**

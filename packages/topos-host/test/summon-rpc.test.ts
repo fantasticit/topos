@@ -228,7 +228,12 @@ describe('控制面：召唤', () => {
    */
   it('选专家自动清团队，选团队自动清专家', async () => {
     await withSession(async (host) => {
-      await call(host, 'team.select', { workspaceId: 'w1', sessionId: 's1', name: 'review' });
+      await call(host, 'summon.select', {
+        workspaceId: 'w1',
+        sessionId: 's1',
+        kind: 'team',
+        id: 'review',
+      });
       await call(host, 'summon.select', {
         workspaceId: 'w1',
         sessionId: 's1',
@@ -236,7 +241,7 @@ describe('控制面：召唤', () => {
         id: 'ui-designer',
       });
       const teamGone = resultOf(
-        await call(host, 'team.current', {
+        await call(host, 'summon.current', {
           workspaceId: 'w1',
           sessionId: 's1',
         }),
@@ -255,23 +260,8 @@ describe('控制面：召唤', () => {
         }),
       );
 
-      expect(teamGone.name).toBeNull();
+      expect(teamGone.summoned).toEqual({ kind: 'expert', id: 'ui-designer' });
       expect(nowTeam.summoned).toEqual({ kind: 'team', id: 'review' });
-    });
-  });
-
-  it('旧的 team.select 仍然可用，读回来是一个团队——界面那一侧不必同时改', async () => {
-    await withSession(async (host) => {
-      await call(host, 'team.select', { workspaceId: 'w1', sessionId: 's1', name: 'review' });
-
-      const current = resultOf(
-        await call(host, 'summon.current', {
-          workspaceId: 'w1',
-          sessionId: 's1',
-        }),
-      );
-
-      expect(current.summoned).toEqual({ kind: 'team', id: 'review' });
     });
   });
 

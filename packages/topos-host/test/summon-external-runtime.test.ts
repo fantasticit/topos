@@ -506,7 +506,7 @@ describe('召唤：外部运行方式的自建 Agent', () => {
       await writeProfile(rig.workspace, EXTERNAL_PROFILE);
       await rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id));
 
-      await rig.call('team.select', { workspaceId: 'w1', sessionId: 's1', name: null });
+      await rig.call('summon.clear', { workspaceId: 'w1', sessionId: 's1' });
       const after = await readExternalBinding(rig.host.process.docs, 's1', {
         userId: rig.host.userId,
         workspaceId: 'w1',

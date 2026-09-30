@@ -39,9 +39,7 @@ const DESIGNER = { kind: 'expert', id: 'ui-designer', lead: 'UI', members: [], s
 /**
  * 一台既召唤得动专家与专家团、也答得出黑板的机器。
  *
- * **`summon.current` 与 `team.current` 都跟着落盘那一份走**——真宿主上它们读的就是
- * 同一个字段（`session-team.ts`），造一个两者说法不一的假宿主等于替被测代码
- * 圆掉那个 bug。
+ * `summon.current` 是唯一会话召唤状态；看板读取走团队插件控制面。
  */
 function machine() {
   const host = createFakeHost();
@@ -66,13 +64,7 @@ function machine() {
       summoned = null;
       return { summoned: null };
     }
-    if (method === 'team.list') {
-      return { names: ['review'], builtin: [] };
-    }
-    if (method === 'team.current') {
-      return { name: summoned?.kind === 'team' ? summoned.id : null };
-    }
-    if (method === 'team.blackboard.read') {
+    if (method === 'plugin.call' && params?.method === 'team.blackboard.read') {
       return { topics: [], entries: [] };
     }
     return inner(method, params);
@@ -119,8 +111,8 @@ async function pick(user: ReturnType<typeof userEvent.setup>, selector: string):
 
 function boardReads(host: ReturnType<typeof machine>): readonly unknown[] {
   return host.calls
-    .filter((one) => one.method === 'team.blackboard.read')
-    .map((one) => (one.params as { team?: unknown }).team);
+    .filter((one) => one.method === 'plugin.call' && one.params?.method === 'team.blackboard.read')
+    .map((one) => (one.params?.params as { team?: unknown } | undefined)?.team);
 }
 
 describe('看板跟着召唤那一份走', () => {
@@ -206,7 +198,7 @@ describe('芯片与 / 说的是同一件事', () => {
     );
 
     await openSlash(user);
-    await pick(user, '[data-slash-menu] [data-asset-kind="team"][data-asset-id="review"]');
+    await pick(user, '[data-slash-menu] [data-asset-kind="summon-team"][data-asset-id="review"]');
 
     await waitFor(
       () => {

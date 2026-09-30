@@ -17,6 +17,12 @@ import {
 } from '@topos/core/plugin-control';
 
 import { teamDisplayOf } from '../display.js';
+import {
+  blackboardReaderOf,
+  openBlackboardCursors,
+  type BlackboardCursor,
+} from '../blackboard-cursor.js';
+import { openBlackboard } from '../blackboard.js';
 import { parseTeamConfig } from '../parse.js';
 import { serializeTeamConfig } from '../serialize.js';
 import type { TeamConfig } from '../types.js';
@@ -24,7 +30,12 @@ import type { TeamControlHost } from './agent-control-host.js';
 import { saveTeamAvatar } from './avatar-storage.js';
 import { createNodeTeamSource } from './source.js';
 
-export const TEAM_CONTROL_METHODS = ['team.save', 'team.read', 'team.remove'] as const;
+export const TEAM_CONTROL_METHODS = [
+  'team.save',
+  'team.read',
+  'team.remove',
+  'team.blackboard.read',
+] as const;
 
 function optionalString(params: Record<string, unknown>, field: string): string | undefined {
   const value = params[field];
@@ -140,6 +151,62 @@ async function removeTeam(
   return { id, removed: true };
 }
 
+function optionalNumber(params: Record<string, unknown>, field: string): number | undefined {
+  const value = params[field];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new ControlError('INVALID_PARAMS', `${field} 必须是数字。`, { rpcCode: -32602 });
+  }
+  return value;
+}
+
+async function readBlackboard(
+  workspace: WorkspaceContext,
+  params: Record<string, unknown>,
+): Promise<{
+  topics: string[];
+  entries: { seq: number; by: string; topic: string; content: string; at: number }[];
+  cursor: BlackboardCursor;
+}> {
+  const team = requiredString(params, 'team');
+  const store = workspace.process.storage.createEventStore(workspace.scope.paths.work, {
+    recoverDuplicateSequences: ['blackboard'],
+  });
+  const blackboard = openBlackboard({ team, store });
+  const cursors = openBlackboardCursors({
+    docs: workspace.process.docs,
+    root: workspace.scope.paths.work,
+    team,
+  });
+  const topic = optionalString(params, 'topic');
+  const by = optionalString(params, 'by');
+  const sinceSeq = optionalNumber(params, 'sinceSeq');
+  const limit = optionalNumber(params, 'limit');
+  const [topics, posted, cursor] = await Promise.all([
+    blackboard.topics(),
+    blackboard.read({
+      ...(topic === undefined ? {} : { topic }),
+      ...(by === undefined ? {} : { by }),
+      ...(sinceSeq === undefined ? {} : { sinceSeq }),
+      ...(limit === undefined ? {} : { limit }),
+    }),
+    cursors.read(blackboardReaderOf({ team, role: 'leader' })),
+  ]);
+  return {
+    topics: [...topics],
+    entries: posted.map((entry) => ({
+      seq: entry.seq,
+      by: entry.by,
+      topic: entry.topic,
+      content: entry.content,
+      at: entry.at,
+    })),
+    cursor,
+  };
+}
+
 export async function handleTeamControl(
   host: TeamControlHost,
   method: string,
@@ -154,6 +221,9 @@ export async function handleTeamControl(
   }
   if (method === 'team.remove') {
     return removeTeam(workspace, params);
+  }
+  if (method === 'team.blackboard.read') {
+    return readBlackboard(workspace, params);
   }
   throw new ControlError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
 }

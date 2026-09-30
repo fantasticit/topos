@@ -32,14 +32,18 @@ function hostOnlyKnowing(id: string): ReturnType<typeof createFakeHost> {
       if (method === 'workspace.list') {
         return [{ id, name: id }];
       }
-      if (method.startsWith('team.')) {
+      if (method === 'summon.list') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
         if (params?.workspaceId !== id) {
           throw new Error('workspaceId 必须是非空字符串。');
         }
-        return method === 'team.list'
-          ? { names: [], builtin: ['research-brief', 'bug-hunt'] }
-          : { name: null };
+        return {
+          experts: [],
+          teams: [
+            { id: 'research-brief', source: 'package' },
+            { id: 'bug-hunt', source: 'package' },
+          ],
+        };
       }
       return inner(method, params);
     },
@@ -47,7 +51,7 @@ function hostOnlyKnowing(id: string): ReturnType<typeof createFakeHost> {
 }
 
 /**
- * 触发一次 `team.list`。
+ * 触发一次 `summon.list`。
  *
  * **走斜杠命令那条路**：`+` 号里那一档与页脚那一格已经撤了（用户裁决，见
  * `composer-team-removed.test.tsx`），而这条护栏守的不是入口、是**发出去的
@@ -75,8 +79,8 @@ describe('还没点过工作区时也要选得到团队', () => {
     await askTeams(user);
 
     await waitFor(() => {
-      const asked = host.calls.filter((one) => one.method === 'team.list');
-      expect(asked.length, '压根没问过 team.list').toBeGreaterThan(0);
+      const asked = host.calls.filter((one) => one.method === 'summon.list');
+      expect(asked.length, '压根没问过 summon.list').toBeGreaterThan(0);
       for (const one of asked) {
         expect((one.params as { workspaceId?: unknown }).workspaceId).toBe('w-real');
       }
@@ -93,9 +97,9 @@ describe('还没点过工作区时也要选得到团队', () => {
     // 判据挪到斜杠菜单：`+` 号那一档已撤，而"包自带的团队选得到"这条约束仍在。
     await waitFor(() => {
       const menu = document.querySelector('[data-slash-menu]');
-      expect(menu?.querySelector('[data-asset-kind="team"][data-asset-id="research-brief"]')) //
+      expect(menu?.querySelector('[data-asset-kind="summon-team"][data-asset-id="research-brief"]')) //
         .not.toBeNull();
-      expect(menu?.querySelector('[data-asset-kind="team"][data-asset-id="bug-hunt"]')) //
+      expect(menu?.querySelector('[data-asset-kind="summon-team"][data-asset-id="bug-hunt"]')) //
         .not.toBeNull();
     });
   });
@@ -104,7 +108,7 @@ describe('还没点过工作区时也要选得到团队', () => {
 /**
  * **后台报上来的团名与介绍要一路走到清单上。**
  *
- * 这是典型的 Wire 断点：`team.list` 早就带着 `displays` 了，而解析层只要漏掉这一栏，
+ * 这是典型的 Wire 断点：`summon.list` 带着团队展示字段，而解析层只要漏掉这一栏，
  * 屏幕上就退回一排目录名——`personLabelOf` 会老老实实退到标识，任何一处都不会报错。
  * 因此判据落在**从原始回包到 `TeamChoice`** 这一跳上。
  */
@@ -113,11 +117,16 @@ describe('团队的展示面一路带到清单', () => {
     const { listTeamOptions } = await import('@/features/skill-catalog/data/catalog-commands.js');
     const bridge = {
       call: async () => ({
-        names: ['review'],
-        builtin: ['gpt-researcher-team'],
-        displays: [
-          { name: 'review', displayName: '评审团', description: '把变更评审到可以合并' },
-          { name: 'gpt-researcher-team', displayName: '深度研究团队' },
+        experts: [],
+        teams: [
+          {
+            id: 'review',
+            source: 'team-md',
+            removable: true,
+            displayName: '评审团',
+            displayDescription: '把变更评审到可以合并',
+          },
+          { id: 'gpt-researcher-team', source: 'package', displayName: '深度研究团队' },
         ],
       }),
       attach: () => undefined,
@@ -141,7 +150,10 @@ describe('团队的展示面一路带到清单', () => {
   it('后台不报 displays 时仍列得出团队', async () => {
     const { listTeamOptions } = await import('@/features/skill-catalog/data/catalog-commands.js');
     const bridge = {
-      call: async () => ({ names: ['review'], builtin: [] }),
+      call: async () => ({
+        experts: [],
+        teams: [{ id: 'review', source: 'team-md', removable: true }],
+      }),
       attach: () => undefined,
       detach: () => undefined,
     } as never;

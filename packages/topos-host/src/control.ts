@@ -65,7 +65,6 @@ import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { listDesktopPetsWhenEnabled } from './desktop-pet-rpc.js';
 import { contextUsage } from './context-usage-rpc.js';
-import { handleTeam } from './team-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
 import { handleMcp, MCP_METHODS } from './mcp-rpc.js';
@@ -441,7 +440,6 @@ const METHODS: Record<string, MethodHandler> = {
       sessionId: requiredString(params, 'sessionId'),
       workspaceId: requiredString(params, 'workspaceId'),
     }),
-  ...bindMethods(['team.list', 'team.current', 'team.select', 'team.blackboard.read'], handleTeam),
   /*
    * **召唤四条**（`topos-expert-market` 第 8 步）：列出可召唤的 / 召唤一个 /
    * 取消召唤 / 读当前带着谁。

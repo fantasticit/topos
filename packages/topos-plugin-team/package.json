@@ -68,7 +68,8 @@
         "agent.remote.probe",
         "team.save",
         "team.read",
-        "team.remove"
+        "team.remove",
+        "team.blackboard.read"
       ],
       "surfaces": [
         {

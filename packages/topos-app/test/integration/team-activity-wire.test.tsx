@@ -80,7 +80,7 @@ function teamHost(): ReturnType<typeof createFakeHost> {
      * 黑板那一路：两条记录、游标空着（一条都没读过）——未读因此是 2。
      * `useTeamBoardRefresh` 在会话 + 团队定下来之后自己会来读这一下。
      */
-    if (method === 'team.blackboard.read') {
+    if (method === 'plugin.call' && params?.method === 'team.blackboard.read') {
       return {
         topics: ['w-1'],
         cursor: {},

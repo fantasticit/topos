@@ -39,23 +39,25 @@ afterEach(() => {
   cleanup();
 });
 
-/** 只认团队相关的三个方法，其余照常交给假宿主。 */
+/** 只认召唤目录与当前状态，其余照常交给假宿主。 */
 function teamBridge(current: string | null = null): ReturnType<typeof createFakeHost> {
   const host = createFakeHost();
   const inner = host.call.bind(host);
   return Object.assign(host, {
     async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
-      if (method === 'team.list') {
+      if (method === 'summon.list') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { names: ['review'], builtin: ['research-brief'] };
+        return {
+          experts: [],
+          teams: [
+            { id: 'review', source: 'team-md', removable: true },
+            { id: 'research-brief', source: 'package' },
+          ],
+        };
       }
-      if (method === 'team.current') {
+      if (method === 'summon.current') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { name: current };
-      }
-      if (method === 'team.select') {
-        host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { name: params?.name ?? null };
+        return { summoned: current === null ? null : { kind: 'team', id: current } };
       }
       return inner(method, params);
     },
@@ -63,7 +65,7 @@ function teamBridge(current: string | null = null): ReturnType<typeof createFake
 }
 
 /**
- * 一个**会中途长出新团队**的宿主：第一次 `team.list` 只有 `review`，之后多一个
+ * 一个**会中途长出新团队**的宿主：第一次 `summon.list` 只有 `review`，之后多一个
  * `fresh`。模型可以在会话中途 `team_create` 出一个新团队，而一份开场缓存里没有它
  * ——用户刚让它建完，选择器里却找不到。
  */
@@ -73,14 +75,21 @@ function growingTeamBridge(): ReturnType<typeof createFakeHost> {
   let listed = 0;
   return Object.assign(host, {
     async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
-      if (method === 'team.list') {
+      if (method === 'summon.list') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
         listed += 1;
-        return { names: listed <= 1 ? ['review'] : ['review', 'fresh'], builtin: [] };
+        return {
+          experts: [],
+          teams: (listed <= 1 ? ['review'] : ['review', 'fresh']).map((id) => ({
+            id,
+            source: 'team-md',
+            removable: true,
+          })),
+        };
       }
-      if (method === 'team.current') {
+      if (method === 'summon.current') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { name: null };
+        return { summoned: null };
       }
       return inner(method, params);
     },

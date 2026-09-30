@@ -41,6 +41,19 @@ afterEach(() => {
   resetAvatarCache();
 });
 
+function boardParams(
+  method: string,
+  params: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (method !== 'plugin.call' || params?.method !== 'team.blackboard.read') {
+    return undefined;
+  }
+  const input = params.params;
+  return typeof input === 'object' && input !== null
+    ? (input as Record<string, unknown>)
+    : undefined;
+}
+
 describe('黑板名册的专家身份', () => {
   it('成员名称与专家标识相同时，仍展示专家头像与专家名称', async () => {
     const call = vi.fn(async () => ({ mediaType: 'image/png', bytes: 'iVBORw0KGgo=' }));
@@ -90,7 +103,7 @@ function hydrateOf(host: ReturnType<typeof createFakeHost>) {
 
 describe('黑板读的是这条会话选中的团队', () => {
   it('工作区登记了两个团队，会话选的是后一个——读的就是后一个', async () => {
-    const host = hostWithTeams(['alpha', 'beta'], 'beta');
+    const host = hostWithTeam('beta');
 
     render(
       <App
@@ -290,9 +303,10 @@ describe('什么时候再读一次', () => {
     const inner = host.call.bind(host);
     let failures = 0;
     host.call = async (method, params) => {
-      if (method === 'team.blackboard.read') {
+      const board = boardParams(method, params);
+      if (board !== undefined) {
         await inner(method, params);
-        if (params?.sinceSeq === undefined) {
+        if (board.sinceSeq === undefined) {
           // 开场那次整块读：那时这位成员还没收场，板上还没有它的话。
           return { topics: ['scope'], entries: [] };
         }
@@ -343,9 +357,10 @@ describe('什么时候再读一次', () => {
     const host = createFakeHost();
     const inner = host.call.bind(host);
     host.call = async (method, params) => {
-      if (method === 'team.blackboard.read') {
+      const board = boardParams(method, params);
+      if (board !== undefined) {
         await inner(method, params);
-        if (params?.sinceSeq !== undefined) {
+        if (board.sinceSeq !== undefined) {
           // 一直不回话——这一段正是"用户还在看着模型往下写"的那一段。
           return new Promise<never>(() => undefined);
         }
@@ -382,7 +397,7 @@ describe('什么时候再读一次', () => {
     let release = (): void => undefined;
     const inner = host.call.bind(host);
     host.call = async (method, params) => {
-      if (method === 'team.blackboard.read') {
+      if (boardParams(method, params) !== undefined) {
         await inner(method, params);
         await new Promise<void>((resolve) => {
           release = resolve;
@@ -454,7 +469,7 @@ describe('什么时候再读一次', () => {
     let release = (): void => undefined;
     const inner = host.call.bind(host);
     host.call = async (method, params) => {
-      if (method === 'team.blackboard.read') {
+      if (boardParams(method, params) !== undefined) {
         await inner(method, params);
         await new Promise<void>((resolve) => {
           release = resolve;
@@ -520,14 +535,13 @@ describe('工作区打开时不再拉团队清单', () => {
 
     expect(host.calls.some((call) => call.method === 'team.list')).toBe(false);
     // 板不在这里读：这一层还说不出这条会话选的是谁，猜一个就是读错人。
-    expect(host.calls.some((call) => call.method === 'team.blackboard.read')).toBe(false);
+    expect(host.calls.some((call) => boardParams(call.method, call.params) !== undefined)).toBe(
+      false,
+    );
   });
 });
 
-function hostWithTeams(
-  names: readonly string[],
-  current: string,
-): ReturnType<typeof createFakeHost> {
+function hostWithTeam(current: string): ReturnType<typeof createFakeHost> {
   const host = createFakeHost();
   const inner = host.call.bind(host);
   host.call = async (method, params) => {
@@ -538,22 +552,11 @@ function hostWithTeams(
     if (method === 'session.list') {
       return [{ sessionId: 's1', workspaceId: 'w1', phase: 'idle' }];
     }
-    if (method === 'team.list') {
-      return { names: [...names] };
-    }
-    if (method === 'team.current') {
-      return { name: current };
-    }
-    /*
-     * **`summon.current` 与 `team.current` 说的是同一件事。** 真宿主上它们读的就是
-     * 同一个字段（`session-team.ts` 那份判别联合，`team.current` 只是它在旧界面上的
-     * 投影），而看板现在收的是前者——界面上「这一段带着谁」只剩一份缓存了。
-     * 只答后者的假宿主等于造一个真宿主上不存在的状态。
-     */
+    /* 看板只认统一召唤状态，不再维持第二份团队状态。 */
     if (method === 'summon.current') {
       return { summoned: { kind: 'team', id: current } };
     }
-    if (method === 'team.blackboard.read') {
+    if (boardParams(method, params) !== undefined) {
       return { topics: [], entries: [] };
     }
     return inner(method, params);
@@ -620,7 +623,10 @@ function lastBoard(actions: readonly LiveAction[]): TeamBoardData | undefined {
 }
 
 function readsOf(host: ReturnType<typeof createFakeHost>) {
-  return host.calls.filter((call) => call.method === 'team.blackboard.read');
+  return host.calls.flatMap((call) => {
+    const params = boardParams(call.method, call.params);
+    return params === undefined ? [] : [{ ...call, params }];
+  });
 }
 
 async function waitUntil(predicate: () => boolean): Promise<void> {
