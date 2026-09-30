@@ -457,6 +457,42 @@ describe('页标题那一带', () => {
   it('两页那一枚动作都摆在页签栏里', () => {
     expect([titles.plugins.actionInTabBar, titles.agents.actionInTabBar]).toEqual([true, true]);
   });
+
+  it('Windows 只为插件页标题补回压缩标题栏时减少的顶部留白', async () => {
+    const readPadding = async (): Promise<readonly [number, number]> =>
+      page.evaluate(() => {
+        const plugin = document.querySelector<HTMLElement>(
+          '[data-pane="plugins"] [data-workbar-layout="pane"]',
+        );
+        const agent = document.querySelector<HTMLElement>(
+          '[data-pane="agents"] [data-workbar-layout="pane"]',
+        );
+        if (plugin === null || agent === null) {
+          throw new Error('插件页或智能体页标题带缺失');
+        }
+        return [
+          Number.parseFloat(getComputedStyle(plugin).paddingTop),
+          Number.parseFloat(getComputedStyle(agent).paddingTop),
+        ] as const;
+      });
+
+    await page.evaluate(() => {
+      document.documentElement.dataset.platform = 'windows';
+      document.documentElement.dataset.titlebar = 'overlay';
+    });
+    expect(await readPadding()).toEqual([16, 10]);
+
+    await page.evaluate(() => {
+      document.documentElement.dataset.platform = 'macos';
+    });
+    const macos = await readPadding();
+    expect(macos[0]).toBe(macos[1]);
+
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.platform;
+      delete document.documentElement.dataset.titlebar;
+    });
+  });
 });
 
 describe('页面滚动范围', () => {

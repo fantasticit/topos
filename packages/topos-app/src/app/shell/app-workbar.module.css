@@ -27,6 +27,15 @@
 }
 
 /*
+ * v21 将 Windows 第一层标题栏收紧 6px；插件页是用户点名需要恢复绝对标题位置的一屏。
+ * 只覆盖插件页语义，不把这笔留白扩散到其他独立页面，也不改变 macOS 的页面顶部 token。
+ */
+:global(html[data-platform='windows'][data-titlebar='overlay'])
+  .bar[data-workbar-layout='pane'][data-workbar-surface='plugins'] {
+  padding-top: 16px;
+}
+
+/*
  * macOS 的单层标题栏只属于任务对话，不属于独立页面。
  *
  * 对话标题要与交通灯、应用按钮共用 48px 控制带；独立页面则必须从控制带下方建立

@@ -4,7 +4,7 @@
 
 ![屏幕 S24：Windows 插件页标题顶部留白对照，v22，2026-09-30，初稿](assets/shell-layout-v22-windows-plugin-title-spacing.png)
 
-版本 v22 · 2026-09-30 · 状态：**初稿／待实现验收** · 设计源：
+版本 v22 · 2026-09-30 · 状态：**已实现／已验收** · 设计源：
 `assets/shell-layout-v22-windows-plugin-title-spacing.svg`
 
 v21 将 Windows 第一层标题栏从 `42px` 收紧到 `36px`，但独立页面工作栏仍沿用 `10px`
@@ -23,6 +23,14 @@ v22 仅让 Windows 插件页标题带使用 `16px` 顶部内边距，补回被�
 | S24  | 插件兼容路由      | `connectors`、`skills`、`expert-skills`、`workflows` 读取同一档留白 |
 | S24  | 其他 Windows 页面 | 我的文件、智能体等独立页面继续使用既有 `10px`                       |
 | S24  | macOS 插件页      | 保持现有页面顶部 token，不读取 Windows 局部覆盖                     |
+
+### v22 实现对照
+
+![屏幕 S24：Windows 插件页标题留白真实 Chromium 实现，v22，2026-09-30](assets/shell-layout-implemented-v22-windows-plugin-title-spacing.png)
+
+真实夹具中 Windows 插件页标题带顶部留白为 `16px`，同屏智能体页保持 `10px`；切换为
+macOS 后两页继续读取同一套既有页面顶部规则。工作栏通过稳定的插件页语义覆盖四条兼容
+路由，不读取标题文案，也不依赖正文页签的 DOM 层级。
 
 ## UX Windows 壳层比例精修 v21
 

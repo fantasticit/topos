@@ -6,10 +6,12 @@
       顶部内边距；插件正文的 `-12px` 只移动页签，不影响标题。
 - [x] 归档 S24 初稿与可编辑 SVG：仅 Windows 插件页及兼容路由将标题顶部留白增至
       `16px`，其他 Windows 页面与 macOS 不变。
-- [ ] Red：真实浏览器锁定插件页 `16px`、其他页面 `10px` 与 macOS 平台隔离。
-- [ ] Green / Wire：为共享工作栏发布稳定的插件页语义并做 Windows 局部覆盖。
-- [ ] 变异与对照验收：恢复 `10px` 后目标用例必须转红；归档真实实现截图。
-- [ ] 最终质量门禁：浏览器、单元、typecheck、lint、格式、Impeccable 与独立复审。
+- [x] Red：真实浏览器锁定插件页 `16px`、其他页面 `10px` 与 macOS 平台隔离。
+- [x] Green / Wire：为共享工作栏发布稳定的插件页语义并做 Windows 局部覆盖。
+- [x] 变异与对照验收：恢复 `10px` 后目标用例转红；归档真实 Chromium 实现截图。
+- [x] 最终质量门禁：工作栏单元 `12/12`、真实 Chromium 节奏 `18/18`、壳层回归
+      `21/21`、typecheck、lint、Prettier、XML 与差异检查通过；Impeccable 无发现；独立
+      复审无阻塞项。
 
 ## v21 Windows 壳层比例精修
 
