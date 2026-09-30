@@ -3278,7 +3278,7 @@ packages:
   '@nslide/sdk-react@file:vendor/nslide/nslide-sdk-react-0.1.0-topos.2.tgz':
     resolution:
       {
-        integrity: sha512-3Ij9VeVEn5gJdtZAdskmJ/6jREEpJJdO36eoHe9q98TJwP/pHyZJAHslJSdvPyDCqJc9VwLJrBDqmOq5J51i/g==,
+        integrity: sha512-c9J4yeAkF7BGtYfgfb+IfePhI+blRoh+wONCeRVLLkp0UFYT+67PRxqEoEHQFAdyB9VNrhQJMtfKXyTXBm7ywg==,
         tarball: file:vendor/nslide/nslide-sdk-react-0.1.0-topos.2.tgz,
       }
     version: 0.1.0-topos.2

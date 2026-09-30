@@ -1090,29 +1090,36 @@ describe('壳布局', () => {
       />,
     );
     await user.click(document.querySelector('[data-collapse-sidebar]')!);
-    expect(document.querySelector('[data-sidebar]')?.getAttribute('data-collapsed')).toBe('true');
+    expect(document.querySelector('[data-shell]')?.getAttribute('data-sidebar-collapsed')).toBe(
+      'true',
+    );
+    expect(document.querySelector('[data-sidebar]')).toBeNull();
     expect(document.querySelector('[data-session]')).toBeNull();
     expect(document.querySelector('[data-space]')).toBeNull();
   });
 
   /*
-   * 折栏是图标轨：品牌字、用户字再留着会把 72px 挤爆，图标贴左边。
-   * 入口还在，只是不再跟文字抢行。
+   * 零宽关闭态会卸载整棵侧栏；新建任务迁到窗口标题栏，其余导航随侧栏一并关闭。
+   * 这里钉的是用户仍有明确的恢复路径和核心入口，不依赖 Ant Design 的内部类名。
    */
-  it('折栏后品牌字撤掉，导航仍是可点的图标', async () => {
+  it('折栏后侧栏卸载，标题栏保留恢复与新建入口', async () => {
     const user = userEvent.setup();
     render(<App />);
     expect(document.querySelector('[data-brand-lockup]')).not.toBeNull();
     expect(document.querySelector('[data-local-user]')).toBeNull();
     await user.click(document.querySelector('[data-collapse-sidebar]')!);
-    expect(document.querySelector('[data-sidebar]')?.getAttribute('data-collapsed')).toBe('true');
+    expect(document.querySelector('[data-shell]')?.getAttribute('data-sidebar-collapsed')).toBe(
+      'true',
+    );
+    expect(document.querySelector('[data-sidebar]')).toBeNull();
     expect(document.querySelector('[data-brand-lockup]')).toBeNull();
     expect(document.querySelector('[data-local-user]')).toBeNull();
-    expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
-    expect(document.querySelector('[data-nav="new"]')?.getAttribute('aria-label')).toBe('新建任务');
-    expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
-    expect(document.querySelector('[data-open-settings]')).not.toBeNull();
-    expect(document.querySelector('[data-open-settings]')?.getAttribute('aria-label')).toBe('设置');
+    expect(document.querySelector('[data-titlebar-new-task]')?.getAttribute('aria-label')).toBe(
+      '新建任务',
+    );
+    expect(document.querySelector('[data-collapse-sidebar]')?.getAttribute('aria-label')).toBe(
+      '展开侧边栏',
+    );
   });
 
   it('资料库是一级导航，点开进资料库', async () => {
