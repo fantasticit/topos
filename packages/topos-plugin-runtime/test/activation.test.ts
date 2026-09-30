@@ -31,6 +31,29 @@ const manifest: ToposPluginManifest = {
 };
 
 describe('插件激活事务', () => {
+  it('将声明的消费插槽与提供插槽纳入贡献对账', async () => {
+    const slotManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        providedSlots: [{ id: 'provider-slot' }],
+        consumedSlots: [{ id: 'consumer-slot' }],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: slotManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('provided-slot', 'provider-slot', {});
+        registrar.register('consumed-slot', 'consumer-slot', {});
+      },
+    });
+
+    expect(activation.missingDeclarations).toEqual([]);
+  });
+
   it('后续注册失败时按逆序撤销本次已登记的贡献', async () => {
     const order: string[] = [];
 

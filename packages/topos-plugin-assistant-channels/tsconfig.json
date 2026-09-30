@@ -13,7 +13,8 @@
     "lib": ["ES2022"],
     "types": ["node"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

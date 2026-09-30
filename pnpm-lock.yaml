@@ -189,6 +189,9 @@ importers:
       '@topos/plugin-assistant-channels':
         specifier: workspace:*
         version: link:../topos-plugin-assistant-channels
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       '@wecom/aibot-node-sdk':
         specifier: 1.0.7
         version: 1.0.7
@@ -223,6 +226,9 @@ importers:
       '@topos/plugin-assistant-channels':
         specifier: workspace:*
         version: link:../topos-plugin-assistant-channels
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
     devDependencies:
       '@types/node':
         specifier: ^22.7.4
@@ -882,6 +888,10 @@ importers:
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
 
   packages/topos-plugin-assistant-channels:
+    dependencies:
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
     devDependencies:
       '@types/node':
         specifier: ^22.7.4

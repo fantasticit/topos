@@ -1,6 +1,35 @@
 {
   "name": "@topos/plugin-assistant-channels",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "助理消息通道",
+      "description": "管理外部消息通道的收发、路由和投递状态。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-assistant-channels.connectors"
+        }
+      ],
+      "consumedSlots": []
+    }
+  },
   "description": "助理消息通道运行时：消息收发、任务路由与投递状态，不提供业务工具连接器",
   "type": "module",
   "main": "./dist/index.js",
@@ -27,7 +56,9 @@
     "lint": "eslint src test --ext .ts --max-warnings=0",
     "format": "prettier --write src test"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@topos/plugin-node-api": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",

@@ -13,7 +13,9 @@
     "lib": ["ES2022"],
     "types": ["node"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@topos/plugin-assistant-channels": ["../topos-plugin-assistant-channels/src/index.ts"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

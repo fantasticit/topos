@@ -57,6 +57,7 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
     ...idsOf(declarations.interceptors).map((id) => `interceptor:${id}`),
     ...idsOf(declarations.backgroundServices).map((id) => `background-service:${id}`),
     ...idsOf(declarations.providedSlots).map((id) => `provided-slot:${id}`),
+    ...idsOf(declarations.consumedSlots).map((id) => `consumed-slot:${id}`),
   ]);
 }
 
@@ -121,12 +122,7 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
           `插件 ${plugin.id} 重复注册贡献 ${key}。`,
         );
       }
-      const handle = registration(
-        plugin,
-        contributionKind,
-        contributionId,
-        revokeContribution,
-      );
+      const handle = registration(plugin, contributionKind, contributionId, revokeContribution);
       handles.push(handle);
       contributions.push(Object.freeze({ kind: contributionKind, id: contributionId, value }));
       return handle;
