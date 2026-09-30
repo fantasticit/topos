@@ -83,6 +83,9 @@ importers:
       '@topos/plugin-automation':
         specifier: workspace:*
         version: link:../topos-plugin-automation
+      '@topos/plugin-contract':
+        specifier: workspace:*
+        version: link:../topos-plugin-contract
       '@topos/plugin-desktop-pet':
         specifier: workspace:*
         version: link:../topos-plugin-desktop-pet

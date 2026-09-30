@@ -98,6 +98,7 @@ const ALLOW = [
   '@tiptap/react',
   '@tiptap/starter-kit',
   '@topos/core',
+  '@topos/plugin-contract',
   '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
   '@topos/plugin-assistant-channels',
   '@topos/doctor',
@@ -242,6 +243,7 @@ describe('依赖与层边界', () => {
       '@topos/core/plugin-commands',
       '@topos/plugin-assistant-channels',
       '@topos/core/thinking',
+      '@topos/plugin-contract',
       '@topos/doctor',
       '@topos/plugin-automation',
       '@topos/plugin-desktop-pet/browser',

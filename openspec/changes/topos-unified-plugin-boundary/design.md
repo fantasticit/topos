@@ -682,7 +682,7 @@ broker，不由 iframe 直连。父 app CSP 只放行当前 host 协商得到的
 | 能力族        | 首版操作                                                                                                                            | 约束                                                              |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | navigation    | `openRoute`、`openConversation`、`openResource`                                                                                     | 只接受 host 签发的不透明目标句柄                                  |
-| workspace     | `current`、`pickFile`、`pickDirectory`                                                                                              | 不把真实路径泄给无文件权限 surface                                |
+| workspace     | `current`、`list`、`select`、`pickFile`、`pickDirectory`                                                                            | 列举与切换只使用工作区标识和名称；不把真实路径泄给 surface        |
 | conversation  | `create`、`select`、`subscribeSummary`                                                                                              | 不暴露 app store；结果走 schema 化 DTO                            |
 | composer      | `insertText`、`attachHandle`、`requestSubmit`                                                                                       | submit 必须有用户手势或既有审批                                   |
 | appearance    | `tokens`、`installThemePack`、`applyTheme`                                                                                          | 主题包只含验证后的令牌/资产，不执行 CSS/JS                        |

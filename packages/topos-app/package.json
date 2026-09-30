@@ -46,6 +46,7 @@
     "@topos/doctor": "workspace:*",
     "@topos/plugin-assistant-channels": "workspace:*",
     "@topos/plugin-automation": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-desktop-pet": "workspace:*",
     "@topos/plugin-mcp": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",

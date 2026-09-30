@@ -19,6 +19,7 @@ export interface PluginSurfaceEnvironment {
 
 export interface PluginSurfaceClient {
   call(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
+  callControl(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
   close(): void;
 }
 
@@ -93,6 +94,9 @@ function clientOf(port: MessagePort, randomId: () => string): PluginSurfaceClien
         };
         port.postMessage(request);
       });
+    },
+    callControl(method: string, params: Readonly<Record<string, unknown>> = {}) {
+      return this.call('control.call', { method, params });
     },
     close() {
       if (closed) {

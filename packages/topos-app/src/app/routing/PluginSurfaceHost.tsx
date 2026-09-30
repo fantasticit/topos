@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { parseSurfacePlatformRequest } from '@topos/plugin-contract';
 
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 
@@ -158,19 +159,23 @@ function performRequest(
   platform: Pick<PluginSurfaceHostProps, 'onCompose' | 'onWorkspace' | 'workspace' | 'workspaces'>,
   request: { readonly capability: string; readonly input: Record<string, unknown> },
 ): Promise<unknown> {
-  if (surface.lifecycle === 'runtime' && request.capability === 'workspace.current') {
+  const parsed = parseSurfacePlatformRequest(request.capability, request.input);
+  if (parsed === null || surface.lifecycle !== 'runtime') {
+    return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
+  }
+  if (parsed.capability === 'workspace.current') {
     return platform.workspace === undefined
       ? Promise.reject(new Error('当前没有可用的工作区。'))
       : Promise.resolve({ workspace: platform.workspace });
   }
-  if (surface.lifecycle === 'runtime' && request.capability === 'workspace.list') {
+  if (parsed.capability === 'workspace.list') {
     return Promise.resolve({
       currentWorkspaceId: platform.workspace?.id ?? null,
       workspaces: platform.workspaces ?? [],
     });
   }
-  if (surface.lifecycle === 'runtime' && request.capability === 'workspace.select') {
-    const workspaceId = request.input.workspaceId;
+  if (parsed.capability === 'workspace.select') {
+    const workspaceId = parsed.input.workspaceId;
     if (
       typeof workspaceId !== 'string' ||
       !platform.workspaces?.some((workspace) => workspace.id === workspaceId) ||
@@ -181,9 +186,9 @@ function performRequest(
     platform.onWorkspace(workspaceId);
     return Promise.resolve({ accepted: true });
   }
-  if (surface.lifecycle === 'runtime' && request.capability === 'app.compose') {
-    const text = request.input.text;
-    if (typeof text !== 'string' || text.trim() === '' || platform.onCompose === undefined) {
+  if (parsed.capability === 'composer.insertText') {
+    const text = parsed.input.text;
+    if (platform.onCompose === undefined) {
       return Promise.reject(new Error('编写请求不可用。'));
     }
     platform.onCompose(text);
@@ -191,8 +196,8 @@ function performRequest(
   }
   return bridge.call('plugin.call', {
     pluginId: surface.pluginId,
-    method: request.capability,
-    params: request.input,
+    method: parsed.input.method,
+    params: parsed.input.params,
     surfaceSession: sessionToken,
   });
 }

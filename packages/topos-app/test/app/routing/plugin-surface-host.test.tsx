@@ -165,8 +165,8 @@ describe('通用插件界面容器', () => {
     clientPort.postMessage({
       kind: 'topos.surface.request',
       requestId: 'request-1',
-      capability: 'fixture.read',
-      input: { value: 9 },
+      capability: 'control.call',
+      input: { method: 'fixture.read', params: { value: 9 } },
     });
 
     await waitFor(() =>

@@ -38,7 +38,7 @@ function WikiSurfaceApp(props: {
   const service = useMemo(
     () =>
       createWikiService({
-        call: (method, params) => props.client.call(method, params),
+        call: (method, params) => props.client.callControl(method, params),
       }),
     [props.client],
   );
@@ -53,7 +53,7 @@ function WikiSurfaceApp(props: {
         });
       }}
       onCompose={(text) => {
-        void props.client.call('app.compose', { text });
+        void props.client.call('composer.insertText', { text });
       }}
     />
   );

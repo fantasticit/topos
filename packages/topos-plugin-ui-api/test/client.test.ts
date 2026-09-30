@@ -46,7 +46,9 @@ describe('surface client', () => {
   it('从短期 URL 取身份握手，并只经独占 MessagePort 调用 control', async () => {
     const channel = new MessageChannel();
     const { environment, posted } = environmentOf(channel);
+    const requests: unknown[] = [];
     channel.port2.onmessage = (event) => {
+      requests.push(event.data);
       const request = event.data as { requestId: string };
       channel.port2.postMessage({
         kind: 'topos.surface.response',
@@ -64,7 +66,17 @@ describe('surface client', () => {
         generation: 3,
       },
     ]);
-    await expect(client.call('fixture.read', { value: 1 })).resolves.toEqual({ found: true });
+    await expect(client.callControl('fixture.read', { value: 1 })).resolves.toEqual({
+      found: true,
+    });
+    expect(requests).toEqual([
+      {
+        kind: 'topos.surface.request',
+        requestId: 'request-1',
+        capability: 'control.call',
+        input: { method: 'fixture.read', params: { value: 1 } },
+      },
+    ]);
     client.close();
     channel.port2.close();
   });

@@ -1,6 +1,12 @@
 export { pluginIdOf, pluginKeyOf } from './identity.js';
 export { parseToposPluginManifest } from './manifest.js';
 export {
+  parseSurfacePlatformRequest,
+  SURFACE_PLATFORM_CAPABILITIES,
+  type SurfacePlatformCapability,
+  type SurfacePlatformRequest,
+} from './surface-bridge.js';
+export {
   PLUGIN_STATES,
   PluginManifestError,
   negotiatePluginProtocol,
