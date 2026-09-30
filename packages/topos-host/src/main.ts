@@ -3,6 +3,7 @@ import { startConnectorServices } from './connectors/wiring.js';
 import path, { resolve } from 'node:path';
 
 import { readBootstrap, type BootstrapDeps } from '@topos/core';
+import { startFilesystemPluginRuntimeHost, type PluginRuntimeHost } from '@topos/plugin-runtime';
 import { readDesktopConfig } from './desktop-config.js';
 
 import {
@@ -301,10 +302,13 @@ export interface DaemonOptions {
   readonly stderr?: StderrLike | undefined;
   /** 显式受限的 Office 预览转换器；不给即不启用 Office 派生预览。 */
   readonly officePreview?: HostOptions['officePreview'];
+  /** 独立的 bundled plugin-catalog 根；不给即只发现用户安装目录。 */
+  readonly pluginCatalogRoot?: string | undefined;
 }
 
 export interface DaemonHandle {
   readonly host: ToposHost;
+  readonly plugins: PluginRuntimeHost;
   readonly listening: ListeningHost;
   readonly heartbeat: HeartbeatController;
   /*
@@ -407,11 +411,19 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     unwind.push(() => {
       host.dispose();
     });
+    const catalogRoot =
+      options.pluginCatalogRoot ?? nonBlank(options.env?.TOPOS_PLUGIN_CATALOG_ROOT);
+    const plugins = await startFilesystemPluginRuntimeHost({
+      ...(catalogRoot === undefined ? {} : { bundledRoot: catalogRoot }),
+      installedRoot: path.join(target.home, 'plugins'),
+    });
+    unwind.push(() => plugins.revoke());
     return await wireDaemon({
       options,
       target,
       argv,
       host,
+      plugins,
       lock,
       restoreRoot,
       stderr,
@@ -528,6 +540,7 @@ interface WiringParts {
   readonly target: StartupTarget;
   readonly argv: readonly string[];
   readonly host: ToposHost;
+  readonly plugins: PluginRuntimeHost;
   readonly lock: SingleInstanceHeld;
   readonly restoreRoot: () => void;
   readonly stderr: StderrLike;
@@ -558,7 +571,7 @@ function wireManualRun(
  * 最后一行（否则"可以来连了"这句话在四件东西还没装上时就发出去了）。
  */
 async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
-  const { options, target, argv, host, lock, restoreRoot, stderr, unwind } = parts;
+  const { options, target, argv, host, plugins, lock, restoreRoot, stderr, unwind } = parts;
   const now = options.now ?? Date.now;
   /*
    * **探针排在开端口之前，第一件事就是它。**
@@ -772,6 +785,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   stderr.write(daemonReadyLine(listening));
   return {
     host,
+    plugins,
     listening,
     heartbeat,
     stop: async () => {
@@ -790,6 +804,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
       loop.stop();
       await loop.quiesce();
       await stopConnectors();
+      await plugins.revoke();
       /*
        * **封账排在关监听之前。**
        *

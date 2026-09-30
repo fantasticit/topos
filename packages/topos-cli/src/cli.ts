@@ -8,8 +8,14 @@
  * 被完整单测；分派才碰环境、文件与网络。参数错误在第一步就落定，
  * 于是「码 2 表示未发起任何模型调用」这句话是**结构性**成立的，不靠自觉。
  */
+import os from 'node:os';
+import path from 'node:path';
+
+import { startFilesystemPluginRuntimeHost } from '@topos/plugin-runtime';
+
 import { dispatch, type DispatchDeps } from './commands/dispatch.js';
 import { parseArgs } from './commands/args.js';
+import { resolveHome } from './commands/settings.js';
 import { EXIT_CODES } from './exit-codes.js';
 
 export interface CliIo {
@@ -28,12 +34,25 @@ export async function runCli(
   deps: CliDeps = {},
 ): Promise<number> {
   const { env, ...rest } = deps;
+  const resolvedEnv = env ?? process.env;
   try {
-    return await dispatch(parseArgs(argv), {
-      io,
-      env: env ?? process.env,
-      ...rest,
+    const bootstrapDeps = rest.homedir === undefined ? undefined : { homedir: rest.homedir };
+    const home =
+      resolveHome(resolvedEnv, bootstrapDeps) ?? path.join(rest.homedir ?? os.homedir(), '.topos');
+    const catalogRoot = resolvedEnv.TOPOS_PLUGIN_CATALOG_ROOT?.trim();
+    const plugins = await startFilesystemPluginRuntimeHost({
+      ...(catalogRoot === undefined || catalogRoot === '' ? {} : { bundledRoot: catalogRoot }),
+      installedRoot: path.join(home, 'plugins'),
     });
+    try {
+      return await dispatch(parseArgs(argv), {
+        io,
+        env: resolvedEnv,
+        ...rest,
+      });
+    } finally {
+      await plugins.revoke();
+    }
   } catch (error: unknown) {
     // 谁都没接住的异常：如实报一次运行错误，**绝不报 0**。
     io.err(error instanceof Error ? error.message : String(error));

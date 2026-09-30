@@ -9,13 +9,14 @@
  *
  * 逐条对应 §6 与 §4 交回来的两份接线清单，外加 §2 自己那几件。
  */
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { resolveSchedulerStatus } from '@topos/plugin-automation/node';
+import { pluginPackageDigest } from '@topos/plugin-runtime';
 
 import { automationSchedulerProbeFor } from '@topos/plugin-automation/node/host-state';
 import { readDaemonEndpoint } from '@/daemon-endpoint.js';
@@ -77,6 +78,7 @@ async function start(
     readonly argv?: readonly string[];
     /** 已经铺好东西的那个数据根。不给就现开一个。 */
     readonly home?: string;
+    readonly pluginCatalogRoot?: string;
   } = {},
 ) {
   const home = options.home ?? (await tempHome());
@@ -88,6 +90,9 @@ async function start(
     target: { home, userId: 'local' },
     argv: options.argv ?? [],
     stderr: err.stream,
+    ...(options.pluginCatalogRoot === undefined
+      ? {}
+      : { pluginCatalogRoot: options.pluginCatalogRoot }),
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
     ...(options.scheduleIntervalMs === undefined
@@ -98,7 +103,75 @@ async function start(
   return { daemon, home, err };
 }
 
+async function syntheticPluginCatalog(): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-host-plugin-catalog-'));
+  dirs.push(root);
+  const packageRoot = path.join(root, 'packages', 'fixture');
+  await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
+  await writeFile(
+    path.join(packageRoot, 'dist', 'plugin.js'),
+    "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); }\n",
+  );
+  const id = '@fixture/host-wire';
+  const manifest = {
+    id,
+    version: '1.0.0',
+    protocol: { major: 1, minor: 0 },
+    runtime: { entry: 'dist/plugin.js' },
+    capability: {
+      title: '宿主接线夹具',
+      description: '验证组合根只消费通用目录。',
+      defaultEnabled: true,
+      dependencies: [],
+      modelSlots: [],
+    },
+    declares: {
+      tools: [],
+      prompts: [],
+      controls: ['ping'],
+      surfaces: [],
+      appActions: [],
+      events: [],
+      interceptors: [],
+      backgroundServices: [],
+      providedSlots: [],
+      consumedSlots: [],
+    },
+  };
+  await writeFile(
+    path.join(root, 'plugin-catalog.json'),
+    JSON.stringify({
+      version: 1,
+      profile: 'fixture',
+      entries: [
+        {
+          manifest,
+          packageRoot: 'packages/fixture',
+          digest: await pluginPackageDigest(packageRoot),
+          pluginKey: `p_${Buffer.from(id).toString('base64url')}`,
+          policy: { trusted: true, removable: false, nativeCapabilities: [] },
+          dependencyClosure: [],
+        },
+      ],
+    }),
+  );
+  return root;
+}
+
 describe('起来之后盘上留下的那几样', () => {
+  it('组合根只给 catalog 根即可激活贡献，并在停止时全部回收', async () => {
+    const pluginCatalogRoot = await syntheticPluginCatalog();
+    const { daemon } = await start({ pluginCatalogRoot });
+
+    expect(daemon.plugins.registry.list('control')).toEqual([
+      expect.objectContaining({ id: 'ping', value: { ok: true } }),
+    ]);
+
+    await daemon.stop();
+
+    expect(daemon.plugins.registry.list()).toEqual([]);
+  });
+
   it('心跳落在约定的落点上，写的是本进程', async () => {
     const { home } = await start();
 
