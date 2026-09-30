@@ -65,6 +65,7 @@
         "font-src": ["'self'", "data:", "topos-plugin:", "http://topos-plugin.localhost"],
         "connect-src": [
           "'self'",
+          "blob:",
           "ipc:",
           "http://ipc.localhost",
           "ws://127.0.0.1:*",

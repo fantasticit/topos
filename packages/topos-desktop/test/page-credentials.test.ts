@@ -105,6 +105,10 @@ describe('内容安全策略', () => {
     expect(csp?.['connect-src']).toContain('http://ipc.localhost');
   });
 
+  it('PPTX 预览可通过 blob URL 读取待解析的演示文稿', () => {
+    expect(csp?.['connect-src']).toContain('blob:');
+  });
+
   it('把该关的关上', () => {
     expect(csp?.['object-src']).toEqual(["'none'"]);
     expect(csp?.['frame-ancestors']).toEqual(["'none'"]);
