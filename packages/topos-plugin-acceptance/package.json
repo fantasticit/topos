@@ -1,0 +1,24 @@
+{
+  "name": "@topos/plugin-acceptance",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Topos 官方插件跨平台接线验收；平台包自身只使用合成插件夹具",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint test --ext .ts --max-warnings=0"
+  },
+  "devDependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/host": "workspace:*",
+    "@topos/plugin-app-theme": "workspace:*",
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  }
+}

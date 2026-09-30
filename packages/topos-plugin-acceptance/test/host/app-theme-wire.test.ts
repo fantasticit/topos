@@ -23,7 +23,7 @@ import { APP_THEME_CHOICES, writeUserSkin, type StoredSkin } from '@topos/plugin
 import { ToposHost } from '@/host.js';
 import type { AgentEnvelope } from '@/types.js';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
