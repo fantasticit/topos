@@ -4,7 +4,7 @@
 
 ![屏幕 S25：文件预览与设置弹窗层级对照，v23，2026-09-30，初稿](assets/shell-layout-v23-preview-modal-layer.png)
 
-版本 v23 · 2026-09-30 · 状态：**初稿／待实现验收** · 设计源：
+版本 v23 · 2026-09-30 · 状态：**已实现／已验收** · 设计源：
 `assets/shell-layout-v23-preview-modal-layer.svg`
 
 PPTX 预览 SDK 的放映／阅读层使用 `position: fixed; z-index: 9999`。文件预览宿主此前没有
@@ -23,6 +23,14 @@ v23 在文件预览面板自身建立隔离层叠上下文：预览内部工具�
 | 文件预览 + 设置弹窗 | 设置遮罩和弹窗命中层均高于预览 SDK 的 `9999` 子层     |
 | 关闭设置            | 文件预览保持原位置、尺寸与交互状态                    |
 | 紧凑窗口            | 覆盖式预览仍低于应用级 Modal，不因 `--z-overlay` 失效 |
+
+### v23 实现验收
+
+![屏幕 S25：文件预览模态层级真实 Chromium 实现，v23，2026-09-30](assets/shell-layout-implemented-v23-preview-modal-layer.png)
+
+实现夹具在共用文件预览宿主内放入与 PPTX SDK 同级的固定定位 `z-index: 9999` 子层，并打开
+真实 `AppModal`。遮罩覆盖整窗，设置内容完整覆盖右侧预览；命中测试在二者重叠点确认事件归
+设置内容，而不是预览子层。移除宿主的 `isolation` 后，同一命中点立即回到预览子层。
 
 ## UX Windows 插件页标题留白 v22
 

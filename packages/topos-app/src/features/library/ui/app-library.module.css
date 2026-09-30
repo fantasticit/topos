@@ -221,6 +221,15 @@
 }
 
 .previewPane {
+  /*
+   * **第三方预览的层级止于这一栏。**
+   *
+   * PPTX 阅读器内部有固定定位的放映层（`z-index: 9999`）。没有独立层叠上下文时，
+   * 那个数会直接拿来和挂在 `body` 上的应用 Modal（默认 1000）比较，结果是文件预览
+   * 盖住设置弹窗。`isolation` 只封住后代的层级竞争，不改变预览栏自己的排版、裁切或
+   * 内部工具顺序；设置关闭后，阅读器仍可在这一栏里使用自己的完整层级体系。
+   */
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   height: 100%;

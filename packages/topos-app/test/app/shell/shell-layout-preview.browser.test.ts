@@ -40,6 +40,7 @@ async function open(
     height?: number;
     sidebar?: 'expanded' | 'collapsed';
     content?: 'conversation' | 'pane';
+    modal?: 'open' | 'closed';
   } = {},
 ): Promise<Page> {
   const {
@@ -48,10 +49,11 @@ async function open(
     height = 900,
     sidebar = 'expanded',
     content = 'conversation',
+    modal = 'closed',
   } = options;
   const page = await browser.newPage({ viewport: { width, height } });
   await page.goto(
-    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}`,
+    `${baseUrl}test/shell-layout-preview.html?platform=${platform}&theme=${theme}&sidebar=${sidebar}&content=${content}&modal=${modal}`,
   );
   await page.locator('[data-shell-titlebar]').waitFor();
   return page;
@@ -276,6 +278,51 @@ describe('跨平台桌面框架', () => {
     expect(
       (workbar?.x ?? 0) + (workbar?.width ?? 0) - ((toggle?.x ?? 0) + (toggle?.width ?? 0)),
     ).toBe(16);
+    await page.close();
+  });
+
+  it('设置弹窗的命中层高于文件预览渲染器的固定高层', async () => {
+    const page = await open('macos', { modal: 'open' });
+    const result = await page.locator('[data-preview-layer-modal]').evaluate((modal) => {
+      const bounds = modal.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        bounds.x + bounds.width * 0.75,
+        bounds.y + bounds.height / 2,
+      );
+      const preview = document.querySelector<HTMLElement>('[data-preview-sdk-layer]');
+      if (preview === null) {
+        throw new Error('桌面框架夹具缺少文件预览高层');
+      }
+      const previewBounds = preview.getBoundingClientRect();
+      const sampleX = bounds.x + bounds.width * 0.75;
+      const sampleY = bounds.y + bounds.height / 2;
+      return {
+        previewCoversPoint:
+          sampleX >= previewBounds.left &&
+          sampleX <= previewBounds.right &&
+          sampleY >= previewBounds.top &&
+          sampleY <= previewBounds.bottom,
+        modalOwnsPoint: hit === modal || modal.contains(hit),
+        previewOwnsPoint: hit === preview || preview.contains(hit),
+      };
+    });
+
+    expect(result).toEqual({
+      previewCoversPoint: true,
+      modalOwnsPoint: true,
+      previewOwnsPoint: false,
+    });
+    if (process.env.CAPTURE_MODAL_LAYER === '1') {
+      await page.waitForFunction(() =>
+        document.getAnimations().every((animation) => animation.playState === 'finished'),
+      );
+      await page.screenshot({
+        path: path.resolve(
+          root,
+          '../../openspec/changes/topos-desktop-shell-layout/assets/shell-layout-implemented-v23-preview-modal-layer.png',
+        ),
+      });
+    }
     await page.close();
   });
 
