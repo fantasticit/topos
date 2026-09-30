@@ -42,6 +42,8 @@ pub const ENDPOINT_FILENAME: &str = "daemon.json";
 /// （`AGENT_HOME_ENV_VAR` / `AGENT_HOME_DIRNAME`）。
 pub const HOME_ENV: &str = "TOPOS_HOME";
 pub const HOME_DIRNAME: &str = ".topos";
+/// 独立插件目录的位置。宿主只消费这个通用目录，不知道任何具体提供方。
+pub const PLUGIN_CATALOG_ENV: &str = "TOPOS_PLUGIN_CATALOG_ROOT";
 
 /// 兑换引导凭据那条路，以及出示它的请求头。
 ///
@@ -480,6 +482,11 @@ pub fn daemon_command(launcher: &Launcher, home: &Path) -> Command {
   }
   command.env(HOME_ENV, home);
   command
+}
+
+/// 把发行包内的独立插件目录交给后台服务。
+pub fn attach_plugin_catalog(command: &mut Command, catalog: &Path) {
+  command.env(PLUGIN_CATALOG_ENV, catalog);
 }
 
 /// 停一次最多等多久，以及每隔多久看一眼。
@@ -1080,6 +1087,20 @@ mod tests {
       .map(|value| value.to_string_lossy().into_owned());
 
     assert_eq!(handed, Some("/tmp/topos-home".to_string()));
+  }
+
+  /// 插件字节不在 sidecar 依赖闭包里；目录环境变量是壳与宿主之间唯一的通用接头。
+  #[test]
+  fn 把独立插件目录传给后台服务() {
+    let mut command = daemon_command(&Launcher::on_path(), Path::new("/tmp/topos-home"));
+    attach_plugin_catalog(&mut command, Path::new("/opt/topos/plugin-catalog"));
+    let handed = command
+      .get_envs()
+      .find(|(key, _)| *key == std::ffi::OsStr::new(PLUGIN_CATALOG_ENV))
+      .and_then(|(_, value)| value)
+      .map(|value| value.to_string_lossy().into_owned());
+
+    assert_eq!(handed, Some("/opt/topos/plugin-catalog".to_string()));
   }
 
   /**

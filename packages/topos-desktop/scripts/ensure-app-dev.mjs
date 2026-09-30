@@ -1,5 +1,5 @@
 /**
- * `tauri dev` 开跑之前要做的两件事：**把 sidecar 那两个包重建一遍**，再起前端。
+ * `tauri dev` 开跑之前要做的两件事：**重建 sidecar 依赖闭包与插件目录输入**，再起前端。
  *
  * ## 为什么必须重建
  *
@@ -30,15 +30,12 @@
  * 顶上去了。宁可什么都不起，让那行错误留在最后一屏。
  */
 import { spawn } from 'node:child_process';
-import { buildSidecar } from './build-sidecar.mjs';
+import { buildSidecar, DESKTOP_RUNTIME_PACKAGES } from './build-sidecar.mjs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DEV_PORT = 5173;
-
-/** sidecar 真正跑的那两个包。界面不在这里——它走 vite，本来就是热的。 */
-const SIDECAR_PACKAGES = ['@topos/core', '@topos/host'];
 
 export function portListening(port, connect = net.connect) {
   return new Promise((resolve) => {
@@ -82,7 +79,12 @@ export async function prepareDevRuntime(options = {}) {
   const exec = options.run ?? run;
   const stage = options.stage ?? buildSidecar;
   const front = options.startFrontend ?? startFrontend;
-  await exec('pnpm', [...SIDECAR_PACKAGES.flatMap((name) => ['--filter', name]), 'build']);
+  await exec('pnpm', [
+    '--recursive',
+    ...DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', name]),
+    'run',
+    'build',
+  ]);
   // 铺包排在构建之后：反过来铺的是上一次那份 `dist`，与不铺没有区别。
   await stage();
   await front();

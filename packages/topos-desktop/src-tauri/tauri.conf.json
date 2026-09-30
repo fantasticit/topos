@@ -92,7 +92,7 @@
     "active": true,
     "targets": ["app", "dmg", "nsis", "appimage"],
     "externalBin": ["binaries/topos-host"],
-    "resources": ["sidecar/**/*"],
+    "resources": ["sidecar/**/*", "plugin-catalog/**/*"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

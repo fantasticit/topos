@@ -13,6 +13,7 @@ target/
 # 尤其 binaries/ 里躺着一份 100 MB 的 Node 本体——那是构建产物，不是源码。
 packages/topos-desktop/src-tauri/sidecar/
 packages/topos-desktop/src-tauri/binaries/
+packages/topos-desktop/src-tauri/plugin-catalog/
 
 # Tauri 按 target 生成的 ACL / schema。**是生成物，不是源码**：
 # 在 Windows runner 上生成的是 `windows-schema.json`、在 mac 上是 `macOS-schema.json`，

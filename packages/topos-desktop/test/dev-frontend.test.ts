@@ -117,7 +117,6 @@ describe('构建之后把 sidecar 重铺一遍', () => {
       path.resolve(import.meta.dirname, '../scripts/ensure-app-dev.mjs'),
       'utf8',
     );
-    expect(source).toContain("import { buildSidecar } from './build-sidecar.mjs'");
     expect(source).toContain('options.stage ?? buildSidecar');
   });
 

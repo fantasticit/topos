@@ -48,7 +48,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_autostart::MacosLauncher;
 
 use daemon::{
-  bootstrap_request, classify_endpoint, daemon_command, detach, endpoint_launcher,
+  attach_plugin_catalog, bootstrap_request, classify_endpoint, daemon_command, detach, endpoint_launcher,
   failure_from_reason, hide_console, offers_restart, poll_until_gone, process_alive,
   read_side_message, reason_key, same_launcher, terminate, EndpointRead, Failure, Launcher,
 };
@@ -759,6 +759,15 @@ fn bundled_host_entry(app: &AppHandle) -> Option<PathBuf> {
     .filter(|path| path.is_file())
 }
 
+/// 独立插件目录根。目录文件与插件包都由同一份发行策略在构建期生成。
+fn bundled_plugin_catalog(app: &AppHandle) -> Option<PathBuf> {
+  app
+    .path()
+    .resolve("plugin-catalog", BaseDirectory::Resource)
+    .ok()
+    .filter(|path| path.join("plugin-catalog.json").is_file())
+}
+
 /// 起后台服务用哪个可执行文件。**优先用包里那一份**，PATH 那条是开发期兜底。
 ///
 /// 顺序本身在 {@link Launcher::pick} 里，那是一个纯函数——这一头要 `AppHandle`，
@@ -854,6 +863,9 @@ const STOP_TIMEOUT_MS: u128 = 30_000;
  */
 fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<(), String> {
   let mut command = daemon_command(&launcher_of(app), root);
+  if let Some(catalog) = bundled_plugin_catalog(app) {
+    attach_plugin_catalog(&mut command, &catalog);
+  }
   detach(&mut command);
   hide_console(&mut command);
   /*

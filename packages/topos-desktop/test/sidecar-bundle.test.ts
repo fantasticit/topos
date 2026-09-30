@@ -30,10 +30,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   buildSidecar,
+  DESKTOP_CATALOG_PACKAGES,
+  DESKTOP_RUNTIME_PACKAGES,
   hostTriple,
   koffiNativePackage,
   nodeBinarySource,
   nodeVersionForStamp,
+  PLUGIN_CATALOG_DIR,
   requireWindowsAclPackage,
   sidecarBinaryName,
   stageNodeBinary,
@@ -147,7 +150,7 @@ describe('sidecar 真的进了包', () => {
   it('外部可执行文件与资源都在 tauri 配置里声明过', () => {
     expect(conf.bundle.externalBin).toEqual(['binaries/topos-host']);
     // 资源保留层级：`@topos/core` 的 prompts/assets 靠相对层级定位。
-    expect(conf.bundle.resources).toEqual(['sidecar/**/*']);
+    expect(conf.bundle.resources).toEqual(['sidecar/**/*', 'plugin-catalog/**/*']);
   });
 
   it('构建前置会去铺 sidecar，而不只是构建界面', () => {
@@ -271,25 +274,6 @@ describe('铺出来的包树', () => {
     );
     expect(files.length).toBeLessThan(30_000);
     expect(bytes).toBeLessThan(300 * 1024 * 1024);
-  });
-
-  it('腾讯会议组件从铺包产物解析且包含对应归档', async () => {
-    const result = await new Promise<string>((resolve, reject) => {
-      execFile(
-        process.execPath,
-        [
-          '--input-type=module',
-          '-e',
-          `import {existsSync} from 'node:fs';
-         const m = await import(${JSON.stringify(pathToFileURL(path.join(staged, 'node_modules/@topos/connector-tencent-meeting/dist/release.js')).href)});
-         console.log(JSON.stringify({binary:m.meetingRelease().binary, archive:existsSync(m.meetingArchive())}));`,
-        ],
-        (error, stdout) => (error ? reject(error) : resolve(stdout)),
-      );
-    });
-    const manifest = JSON.parse(result);
-    expect(manifest.archive).toBe(true);
-    expect(manifest.binary).toMatch(/^tmeet-/u);
   });
 
   it('宿主自带的人格节铺进去了', () => {
@@ -737,19 +721,35 @@ describe('交叉打包时的 Node', () => {
  * 一处定义之后，新增一个要铺的包时，忘了构建它这件事在结构上就不可能发生。
  */
 describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
-  it('自动发行清单包含连接器插件，并遵守包声明的后台运行依赖边界', () => {
-    const names = SIDECAR_PACKAGES.map((one) => one.name);
-    expect(names).toEqual(
-      expect.arrayContaining([
-        '@topos/connector-feishu',
-        '@topos/connector-github',
-        '@topos/connector-netease-mail',
-        '@topos/connector-notion',
-        '@topos/connector-tencent-meeting',
-      ]),
+  it('catalog 包名只从 desktop 发行策略读取，平台不复制提供方名单', () => {
+    const policy = JSON.parse(
+      readFileSync(
+        path.join(root, '..', '..', 'distribution', 'topos-plugin-bundles.json'),
+        'utf8',
+      ),
+    ) as { profiles: { desktop: { plugins: readonly { package: string }[] } } };
+    expect(DESKTOP_CATALOG_PACKAGES).toEqual(
+      policy.profiles.desktop.plugins.map((selection) => selection.package),
     );
-    expect(names).not.toContain('@topos/ui');
-    expect(names).not.toContain('@topos/app');
+  });
+
+  it('独立 catalog 根包含策略选择的每个插件及其运行入口', () => {
+    const catalog = JSON.parse(
+      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
+    ) as {
+      entries: readonly {
+        manifest: { id: string; runtime: { entry: string } };
+        packageRoot: string;
+      }[];
+    };
+    expect(catalog.entries.map((entry) => entry.manifest.id).sort()).toEqual(
+      [...DESKTOP_CATALOG_PACKAGES].sort(),
+    );
+    for (const entry of catalog.entries) {
+      const packageRoot = path.join(PLUGIN_CATALOG_DIR, entry.packageRoot);
+      expect(existsSync(path.join(packageRoot, 'package.json'))).toBe(true);
+      expect(existsSync(path.join(packageRoot, entry.manifest.runtime.entry))).toBe(true);
+    }
   });
 
   it('清单里有 doctor——它是新加的包，最容易被漏掉的那个', () => {
@@ -767,8 +767,8 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
       }
     });
 
-    for (const one of SIDECAR_PACKAGES) {
-      expect(built).toContain(one.name);
+    for (const name of DESKTOP_RUNTIME_PACKAGES) {
+      expect(built).toContain(name);
     }
   });
 
@@ -908,6 +908,7 @@ describe('打包用哪一份 Node', () => {
         env: { TOPOS_NODE_VERSION: 'v22.17.0' },
         sidecarDir: target,
         stageNodeBinary: async () => path.join(target, 'topos-host.exe'),
+        stagePluginCatalog: async () => target,
         stageSidecar: async () => target,
       });
       const stamp = JSON.parse(await readFile(path.join(target, 'sidecar.json'), 'utf8')) as {

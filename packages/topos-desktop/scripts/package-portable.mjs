@@ -280,6 +280,7 @@ function packagingPaths(paths, release) {
     ...paths,
     hostExecutable: release.hostExecutable,
     mainExecutable: release.mainExecutable,
+    pluginCatalog: release.pluginCatalog,
     sidecar: release.sidecar,
     tauriRoot: release.tauriRoot,
   };
@@ -292,6 +293,7 @@ function requiredArchiveEntries(folderName) {
     `${root}/topos-host.exe`,
     `${root}/sidecar/bin/topos-host.mjs`,
     `${root}/sidecar/sidecar.json`,
+    `${root}/plugin-catalog/plugin-catalog.json`,
     `${root}/${KOFFI_RELATIVE_PATH.replaceAll('\\', '/')}`,
     `${root}/使用说明.txt`,
   ];
@@ -300,11 +302,13 @@ function requiredArchiveEntries(folderName) {
 async function expectedArchiveEntries(paths) {
   const root = paths.folderName.replaceAll('\\', '/');
   const sidecarFiles = await relativeFilePaths(paths.sidecar);
+  const pluginFiles = await relativeFilePaths(paths.pluginCatalog);
   return [
     `${root}/小搭.exe`,
     `${root}/topos-host.exe`,
     `${root}/使用说明.txt`,
     ...sidecarFiles.map((relative) => `${root}/sidecar/${relative}`),
+    ...pluginFiles.map((relative) => `${root}/plugin-catalog/${relative}`),
   ].sort((left, right) => left.localeCompare(right));
 }
 
@@ -422,6 +426,7 @@ async function makeArchive(paths, version) {
       folderName: paths.folderName,
       hostExecutable: paths.hostExecutable,
       mainExecutable: paths.mainExecutable,
+      pluginCatalog: paths.pluginCatalog,
       sidecar: paths.sidecar,
       stagingRoot,
       version,
@@ -433,6 +438,7 @@ async function makeArchive(paths, version) {
   } finally {
     if (staged !== undefined) {
       await unlink(path.join(staged, 'sidecar')).catch(() => undefined);
+      await unlink(path.join(staged, 'plugin-catalog')).catch(() => undefined);
     }
     await rm(stagingRoot, { recursive: true, force: true });
     await rm(temporaryArchive, { force: true });

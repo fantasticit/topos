@@ -34,7 +34,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
  * 这样不引入 SEA / postject / 打包器三条工具链，代价是包大一些——那是这个项目
  * 早就写在 README 里的取舍（安装包目标 40–70 MB）。
  */
-import { chmod, copyFile, cp, mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, cp, mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -48,6 +48,8 @@ export const repoRoot = path.resolve(desktopRoot, '..', '..');
 /** 产物落点。两处都在 `src-tauri/` 下，因为 `tauri.conf.json` 的路径以它为基准。 */
 export const SIDECAR_DIR = path.join(desktopRoot, 'src-tauri', 'sidecar');
 export const BINARIES_DIR = path.join(desktopRoot, 'src-tauri', 'binaries');
+export const PLUGIN_CATALOG_DIR = path.join(desktopRoot, 'src-tauri', 'plugin-catalog');
+const PLUGIN_POLICY_FILE = path.join(repoRoot, 'distribution', 'topos-plugin-bundles.json');
 
 /**
  * Tauri 认的目标三元组。**必须带**：`externalBin` 在构建时找的是
@@ -239,6 +241,45 @@ export async function stageWindowsLauncher(copy, triple, resolve = optionalPacka
 
 /** 发布包集合来自宿主实际运行依赖，不按提供方名称维护第二份白名单。 */
 export const SIDECAR_PACKAGES = runtimeWorkspacePackages();
+
+/** 桌面发行策略选择的插件包。具体名称只存在于唯一策略文件，不在平台代码里复制。 */
+export const DESKTOP_CATALOG_PACKAGES = desktopCatalogPackageNames();
+
+/** 构建输入是 sidecar 依赖闭包与 catalog 插件的并集。 */
+export const DESKTOP_RUNTIME_PACKAGES = Object.freeze([
+  ...new Set([...SIDECAR_PACKAGES.map((one) => one.name), ...DESKTOP_CATALOG_PACKAGES]),
+]);
+
+function desktopCatalogPackageNames() {
+  const policy = JSON.parse(readFileSync(PLUGIN_POLICY_FILE, 'utf8'));
+  const plugins = policy?.profiles?.desktop?.plugins;
+  if (!Array.isArray(plugins)) {
+    throw new Error('插件发行策略缺少 desktop profile。');
+  }
+  return Object.freeze(
+    plugins.map((selection) => {
+      if (typeof selection?.package !== 'string' || selection.package.trim() === '') {
+        throw new Error('desktop 插件发行策略含无效包名。');
+      }
+      return selection.package;
+    }),
+  );
+}
+
+/** 生成独立 catalog 物理根；插件字节不再靠 Host 依赖闭包进入 sidecar。 */
+export async function stagePluginCatalog(target = PLUGIN_CATALOG_DIR) {
+  // `prepare-bundle` 会先加载本模块、再构建运行时包。这里必须延迟加载产物，
+  // 否则干净检出尚无 `dist/` 时，连构建步骤本身都进不去。
+  const { stageWorkspaceBundledPluginCatalog } =
+    await import('../../topos-plugin-runtime/dist/index.js');
+  const policyText = await readFile(PLUGIN_POLICY_FILE, 'utf8');
+  const catalog = await stageWorkspaceBundledPluginCatalog(repoRoot, policyText, 'desktop', target);
+  await writeFile(
+    path.join(target, 'plugin-catalog.json'),
+    `${JSON.stringify(catalog, undefined, 2)}\n`,
+  );
+  return target;
+}
 function runtimeWorkspacePackages() {
   const packagesRoot = path.join(repoRoot, 'packages');
   const packages = new Map();
@@ -518,15 +559,18 @@ export async function buildSidecar(
 ) {
   const env = options.env ?? process.env;
   const sidecarDir = options.sidecarDir ?? SIDECAR_DIR;
+  const pluginCatalogDir = options.pluginCatalogDir ?? PLUGIN_CATALOG_DIR;
   const binariesDir = options.binariesDir ?? BINARIES_DIR;
   const stage = options.stageSidecar ?? stageSidecar;
   const stageNode = options.stageNodeBinary ?? stageNodeBinary;
+  const stageCatalog = options.stagePluginCatalog ?? stagePluginCatalog;
   const nodeVersion = nodeVersionForStamp(source, env);
   // 三元组要传下去：铺哪一份原生二进制由**目标**决定，不由这台机器决定。
   await stage(sidecarDir, triple);
+  await stageCatalog(pluginCatalogDir);
   const binary = await stageNode(triple, source, binariesDir);
   await writeStamp(triple, sidecarDir, nodeVersion);
-  return { sidecar: sidecarDir, binary };
+  return { sidecar: sidecarDir, pluginCatalog: pluginCatalogDir, binary };
 }
 
 const launched =

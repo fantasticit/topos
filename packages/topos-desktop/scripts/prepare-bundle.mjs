@@ -1,12 +1,13 @@
 /**
  * `tauri build` 的前置：**把要装进包里的东西全部准备好**。
  *
- * 三样，缺一样都是"能打出包、装上去用不了"：
+ * 四样，缺一样都是"能打出包、装上去用不了"：
  *
  *  1. 界面产物（`@topos/app` 的 `dist`）——`frontendDist` 指着它；
  *  2. sidecar 的包树与 Node 本体（`build-sidecar.mjs`）——`externalBin` 与
  *     `resources` 指着它们，而 Tauri 找不到时**不报错，只是不打进去**；
- *  3. host 与 core 的 `dist`——上一步要拷的就是它们。
+ *  3. 独立插件目录——发行策略选中的插件字节不在 sidecar 的依赖闭包里；
+ *  4. host、core 与插件运行时的 `dist`——上两步要拷的就是它们。
  *
  * 写成一个脚本而不是一串 `&&`：`beforeBuildCommand` 是一条字符串，串起来之后
  * 哪一步失败了只能从一堆输出里猜；而这里每一步都有名字。
@@ -15,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildSidecar, hostTriple, repoRoot, SIDECAR_PACKAGES } from './build-sidecar.mjs';
+import { buildSidecar, DESKTOP_RUNTIME_PACKAGES, hostTriple, repoRoot } from './build-sidecar.mjs';
 
 /** 一步。失败即整条中止——半个包比没有包更糟，它看起来是成功的。 */
 export function step(name, command, args, cwd = repoRoot) {
@@ -33,8 +34,9 @@ export function step(name, command, args, cwd = repoRoot) {
 /**
  * 构建要进包的每一份产物。
  *
- * **要构建谁不在这里列**，而是读 `SIDECAR_PACKAGES`——那是「哪些包要铺进 sidecar」
- * 的唯一定义处。此前这里手写了三行，而 `@topos/doctor` 只加进了铺包那一侧：
+ * **要构建谁不在这里列**，而是读 `DESKTOP_RUNTIME_PACKAGES`——它合并 sidecar
+ * 依赖闭包与桌面发行策略选中的插件。此前这里手写了三行，而 `@topos/doctor` 只加进
+ * 了铺包那一侧：
  * 于是包里装的是上一次手工构建留下的旧 `dist`，**且不报错**（铺包只检查 `dist`
  * 存不存在，不看新不新）。
  *
@@ -48,7 +50,7 @@ export function prepareBundle(
   triple = process.env.TOPOS_TARGET_TRIPLE ?? hostTriple(),
   run = step,
 ) {
-  const filters = SIDECAR_PACKAGES.flatMap((one) => ['--filter', one.name]);
+  const filters = DESKTOP_RUNTIME_PACKAGES.flatMap((name) => ['--filter', name]);
   /*
    * 必须由 pnpm 按 workspace 依赖拓扑统一调度，不能按铺包清单的排列逐个构建。
    * 铺包顺序本来没有语义；若碰巧把 host 排在插件前面，全新克隆里没有旧 dist
