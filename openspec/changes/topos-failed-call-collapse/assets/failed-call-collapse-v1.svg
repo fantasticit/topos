@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="0 0 1440 560">
+  <rect width="1440" height="560" fill="#f4f5f7"/>
+  <text x="56" y="58" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="24" font-weight="650" fill="#1f2329">F1 · 失败调用保持收起</text>
+  <text x="56" y="94" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" fill="#646a73">失败状态常驻标题行；详情只在用户明确操作后展开。</text>
+
+  <rect x="56" y="132" width="620" height="164" rx="20" fill="#ffffff" stroke="#d9dce1"/>
+  <text x="84" y="168" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#646a73">默认 / 重新挂载后</text>
+  <g transform="translate(84 206)">
+    <path d="M2 0h14v14H2z M5 3h8M5 7h8M5 11h5" fill="none" stroke="#a66a2c" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="30" y="14" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" fill="#4e535b">写入文件</text>
+    <text x="132" y="14" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" fill="#7a8088">slide-01.xml</text>
+    <text x="458" y="14" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" fill="#d4384f">失败</text>
+    <path d="M530 4l7 7 7-7" fill="none" stroke="#7a8088" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <line x1="84" y1="250" x2="648" y2="250" stroke="#eef0f2"/>
+  <text x="84" y="278" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#8b9098">失败原因不自动占据转录空间</text>
+
+  <rect x="720" y="132" width="664" height="372" rx="20" fill="#ffffff" stroke="#d9dce1"/>
+  <text x="748" y="168" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#646a73">用户主动展开</text>
+  <g transform="translate(748 206)">
+    <path d="M2 0h14v14H2z M5 3h8M5 7h8M5 11h5" fill="none" stroke="#a66a2c" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="30" y="14" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" fill="#4e535b">写入文件</text>
+    <text x="132" y="14" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" fill="#7a8088">slide-01.xml</text>
+    <text x="498" y="14" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" fill="#d4384f">失败</text>
+    <path d="M570 11l7-7 7 7" fill="none" stroke="#7a8088" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <line x1="748" y1="246" x2="1356" y2="246" stroke="#eef0f2"/>
+  <line x1="758" y1="274" x2="758" y2="464" stroke="#d9dce1" stroke-width="2"/>
+  <rect x="782" y="274" width="546" height="84" rx="12" fill="#fff3f4" stroke="#efb8c0"/>
+  <text x="806" y="307" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" fill="#4e535b">目标文件在本次运行中尚未读取。</text>
+  <text x="806" y="335" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" fill="#4e535b">请先读取文件，再决定要写入的内容。</text>
+  <rect x="782" y="376" width="546" height="64" rx="12" fill="#f2f3f5"/>
+  <text x="806" y="414" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" fill="#646a73">{ "contents": "…" }</text>
+  <text x="782" y="474" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#8b9098">再次激活标题行即可收起</text>
+</svg>

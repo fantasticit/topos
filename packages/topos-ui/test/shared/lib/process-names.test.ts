@@ -8,7 +8,11 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { BACKGROUND_STATUS_LABELS, backgroundStatusLabelOf } from '@/shared/lib/process-names.js';
+import {
+  BACKGROUND_STATUS_LABELS,
+  backgroundStatusLabelOf,
+  defaultOpenOf,
+} from '@/shared/lib/process-names.js';
 
 /** 注册表给得出的全集（`@topos/core` 的 `BackgroundStatus`）。少一档就是屏幕上一个英文词。 */
 const REGISTRY_STATUSES = ['running', 'exited', 'killed', 'failed'] as const;
@@ -35,5 +39,15 @@ describe('后台进程状态的措辞', () => {
   it('不从原型链上捡东西——键来自协议，按定义是不透明字符串', () => {
     expect(backgroundStatusLabelOf('toString')).toBe('toString');
     expect(backgroundStatusLabelOf('constructor')).toBe('constructor');
+  });
+});
+
+describe('过程卡的默认展开规则', () => {
+  it('运行中的展开，所有终态都收起，失败原因不能覆盖终态', () => {
+    expect(defaultOpenOf({ frozen: false, status: 'running' })).toBe(true);
+    expect(defaultOpenOf({ frozen: true, status: 'completed' })).toBe(false);
+    expect(defaultOpenOf({ frozen: true, status: 'failed', reason: '目标文件尚未读取' })).toBe(
+      false,
+    );
   });
 });
