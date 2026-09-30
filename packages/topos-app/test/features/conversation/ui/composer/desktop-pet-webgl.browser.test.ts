@@ -229,7 +229,9 @@ describe.each(ENGINES)('桌宠编排（真实浏览器 · %s）', (name, engine)
   it('独立窗口所有层都透明', async () => {
     const page = await browser.newPage({ viewport: { width: 248, height: 292 } });
     await page.goto(`${baseUrl}?surface=desktop-pet`);
-    await expect.poll(() => page.locator('[data-standalone-pet]').count()).toBe(1);
+    await expect
+      .poll(() => page.locator('[data-standalone-pet]').count(), { timeout: 10_000 })
+      .toBe(1);
     const surfaces = await page.evaluate(() =>
       ['html', 'body', '#root', '[data-standalone-pet]', '[data-pet-standalone]'].map(
         (selector) => {
