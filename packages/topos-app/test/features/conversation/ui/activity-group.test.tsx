@@ -82,6 +82,9 @@ describe('连续活动逐条呈现', () => {
       ),
     ).toEqual(['first', 'running', 'failed', 'last']);
     expect(document.querySelector('[data-call-id="first"] [data-process-content]')).not.toBeNull();
+    await user.click(
+      document.querySelector('[data-call-id="failed"] [data-process-toggle]') as HTMLElement,
+    );
     expect(
       document.querySelector('[data-call-id="failed"] [data-process-detail="reason"]'),
     ).not.toBeNull();
