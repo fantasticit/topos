@@ -66,7 +66,7 @@ import { useHostActions } from '@/app/composition/use-host-actions.js';
 import { useCurrentSession } from '@/app/composition/use-current-session.js';
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useSessionLibrary } from '@/app/composition/use-session-library.js';
-import { AppShell } from '@/app/shell/AppShell.js';
+import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
 import {
   useSessionAttach,
@@ -474,6 +474,14 @@ export function AppWorkspace(props: AppProps) {
           compactViewport={navigation.compactViewport}
           compactSidebarOpen={navigation.compactSidebarOpen}
           onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
+          titlebarTools={
+            <ShellTitlebarTools
+              collapsed={navigation.sidebarCollapsed}
+              shortcuts={state.appShortcuts}
+              onSearch={() => dispatch({ type: 'open-palette' })}
+              actions={{ ...navigation.commands, onOpenSettings: () => dispatch({ type: 'open-settings' }) }}
+            />
+          }
           sidebar={
             <AppSidebar
               additionalNav={pluginNav}
@@ -485,13 +493,6 @@ export function AppWorkspace(props: AppProps) {
               {...workspaceManagement}
               onSelectWorkspace={handleSelectWorkspace}
               onCreateWorkspace={handleCreateWorkspace}
-              onToggleCollapsed={() => {
-                if (navigation.compactViewport) {
-                  navigation.setCompactSidebarOpen((open) => !open);
-                  return;
-                }
-                dispatch({ type: 'sidebar', collapsed: !state.sidebarCollapsed });
-              }}
               {...sidebarHandlers(actions, (sessions) => {
                 dispatch({ type: 'sessions', sessions });
               })}

@@ -15,7 +15,13 @@ beforeAll(async () => {
     root,
     configFile: false,
     plugins: [react()],
-    resolve: { alias: { '@': path.join(root, 'src') } },
+    resolve: {
+      alias: {
+        '@nslide/sdk-react/style.css': path.join(root, 'test/nslide-sdk-react.stub.css'),
+        '@nslide/sdk-react': path.join(root, 'test/nslide-sdk-react.stub.ts'),
+        '@': path.join(root, 'src'),
+      },
+    },
     server: { host: '127.0.0.1', port: 0 },
   });
   await server.listen();
@@ -152,6 +158,154 @@ it('从中部跳回首轮时停止在列表上边界，不会反复重渲染成�
     await page.close();
   }
 }, 7_000);
+
+it('长目录收为紧凑窗口，悬停项与邻项按距离逐级展开', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/transcript-virtualization.html`, { timeout: 15_000 });
+    await page.locator('html').evaluate((root) => {
+      root.dataset.platform = 'macos';
+      root.dataset.titlebar = 'overlay';
+      root.style.setProperty('--shell-titlebar-height', '48px');
+    });
+    const outline = page.locator('[data-conversation-outline]');
+    await outline.waitFor();
+    const anchors = page.locator('[data-outline-anchor]');
+    await expect.poll(() => anchors.count()).toBe(240);
+
+    const [paneBox, outlineBox, trackBackground, visibleCount] = await Promise.all([
+      page.locator('[data-scroll-pane]').boundingBox(),
+      outline.boundingBox(),
+      outline.locator(':scope > div').evaluate((node) => getComputedStyle(node).backgroundColor),
+      anchors.evaluateAll((nodes) => {
+        const frame = document
+          .querySelector<HTMLElement>('[data-conversation-outline]')
+          ?.getBoundingClientRect();
+        if (frame === undefined) {
+          return 0;
+        }
+        return nodes.filter((node) => {
+          const box = node.getBoundingClientRect();
+          return box.bottom > frame.top && box.top < frame.bottom;
+        }).length;
+      }),
+    ]);
+    expect(outlineBox?.height).toBe(200);
+    expect((outlineBox?.x ?? 0) - (paneBox?.x ?? 0)).toBe(8);
+    expect((outlineBox?.y ?? 0) + (outlineBox?.height ?? 0) / 2).toBe(
+      (paneBox?.y ?? 0) + ((paneBox?.height ?? 0) + 48) / 2,
+    );
+    expect(trackBackground).toBe('rgba(0, 0, 0, 0)');
+    expect(visibleCount).toBeGreaterThanOrEqual(6);
+    expect(visibleCount).toBeLessThanOrEqual(7);
+
+    const firstTwo = await Promise.all([0, 1].map((index) => anchors.nth(index).boundingBox()));
+    expect(firstTwo[0]?.height).toBeGreaterThanOrEqual(32);
+    expect((firstTwo[1]?.y ?? 0) - (firstTwo[0]?.y ?? 0)).toBeGreaterThanOrEqual(32);
+
+    const hovered = anchors.nth(235);
+    const hoveredBoxBefore = await hovered.boundingBox();
+    await hovered.hover();
+    const markGeometry = async () =>
+      Promise.all(
+        [233, 234, 235, 236, 237].map((index) =>
+          anchors
+            .nth(index)
+            .locator('span')
+            .evaluate((node) => ({
+              left: node.getBoundingClientRect().left,
+              width: node.getBoundingClientRect().width,
+            })),
+        ),
+      );
+    await expect
+      .poll(async () => (await markGeometry()).map(({ width }) => width))
+      .toEqual([12, 18, 28, 18, 12]);
+    expect(new Set((await markGeometry()).map(({ left }) => left)).size).toBe(1);
+    expect(await hovered.boundingBox()).toEqual(hoveredBoxBefore);
+
+    await page.mouse.move(400, 40);
+    await hovered.focus();
+    await expect
+      .poll(() =>
+        Promise.all(
+          [233, 234, 235, 236, 237].map((index) =>
+            anchors
+              .nth(index)
+              .locator('span')
+              .evaluate((node) => node.getBoundingClientRect().width),
+          ),
+        ),
+      )
+      .toEqual([12, 18, 28, 18, 12]);
+  } finally {
+    await page.close();
+  }
+});
+
+it('短目录锚点组在轨道内垂直居中', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/transcript-virtualization.html?rounds=2`, { timeout: 15_000 });
+    const outline = page.locator('[data-conversation-outline]');
+    const anchors = page.locator('[data-outline-anchor]');
+    await outline.waitFor();
+    await expect.poll(() => anchors.count()).toBe(4);
+
+    const [trackBox, firstBox, lastBox] = await Promise.all([
+      outline.locator(':scope > div').boundingBox(),
+      anchors.first().boundingBox(),
+      anchors.last().boundingBox(),
+    ]);
+    const trackCenter = (trackBox?.y ?? 0) + (trackBox?.height ?? 0) / 2;
+    const groupCenter = ((firstBox?.y ?? 0) + (lastBox?.y ?? 0) + (lastBox?.height ?? 0)) / 2;
+    expect(Math.abs(groupCenter - trackCenter)).toBeLessThanOrEqual(1);
+  } finally {
+    await page.close();
+  }
+});
+
+it('目录提示在相邻锚点之间保持同一个 DOM 节点', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/transcript-virtualization.html`, { timeout: 15_000 });
+    const anchors = page.locator('[data-outline-anchor]');
+    await expect.poll(() => anchors.count()).toBe(240);
+
+    await anchors.nth(235).hover();
+    const tooltip = page.locator('[data-conversation-outline-tooltip]');
+    await tooltip.waitFor({ state: 'visible' });
+    await tooltip.evaluate((node) => {
+      node.dataset['retainedProbe'] = 'same-node';
+      node.dataset['hiddenHistory'] = '';
+      new MutationObserver(() => {
+        node.dataset['hiddenHistory'] += `${node.getAttribute('aria-hidden') ?? ''},`;
+      }).observe(node, { attributes: true, attributeFilter: ['aria-hidden'] });
+    });
+
+    const nextAnchor = anchors.nth(236);
+    const nextBox = await nextAnchor.boundingBox();
+    const nextLabel = await nextAnchor.getAttribute('aria-label');
+    await page.mouse.move(
+      (nextBox?.x ?? 0) + (nextBox?.width ?? 0) / 2,
+      (nextBox?.y ?? 0) + (nextBox?.height ?? 0) / 2,
+      { steps: 16 },
+    );
+    await expect.poll(() => tooltip.textContent()).toBe(nextLabel);
+    expect(await tooltip.getAttribute('data-hidden-history')).not.toContain('true');
+
+    await page.mouse.move(400, 40);
+    expect(await tooltip.count()).toBe(1);
+    expect(await tooltip.getAttribute('aria-hidden')).toBe('true');
+
+    await nextAnchor.hover();
+    await tooltip.waitFor({ state: 'visible' });
+    expect(await tooltip.getAttribute('data-retained-probe')).toBe('same-node');
+    expect(await tooltip.getAttribute('aria-hidden')).toBe('false');
+  } finally {
+    await page.close();
+  }
+});
 
 it('窄窗口仍把目录留在正文左侧并维持唯一滚动激活项', async () => {
   const page = await browser.newPage({ viewport: { width: 700, height: 760 } });

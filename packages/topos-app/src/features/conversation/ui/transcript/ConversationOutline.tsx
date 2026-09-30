@@ -25,9 +25,13 @@ export function ConversationOutline(props: {
   onNavigate?: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [tooltip, setTooltip] = useState<{ text: string; left: number; top: number } | null>(null);
+  const [tooltip, setTooltip] = useState({ text: '', left: 0, top: 0 });
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const activeId = props.activeId ?? selected;
+  const interactionIndex = hoveredIndex ?? focusedIndex;
+  const tooltipVisible = interactionIndex !== null;
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (track === null || activeId === null) {
@@ -51,9 +55,20 @@ export function ConversationOutline(props: {
     return null;
   }
   return (
-    <nav className={styles.outline} aria-label="对话目录" data-conversation-outline="true">
-      <div className={styles.track} ref={trackRef}>
-        {props.blocks.map((block) => {
+    <nav
+      className={styles.outline}
+      aria-label="对话目录"
+      data-conversation-outline="true"
+      data-outline-interacting={interactionIndex === null ? undefined : 'true'}
+    >
+      <div
+        className={styles.track}
+        ref={trackRef}
+        onMouseLeave={() => {
+          setHoveredIndex(null);
+        }}
+      >
+        {props.blocks.map((block, index) => {
           const id = targetOf(block);
           if (id === undefined) {
             return null;
@@ -68,9 +83,15 @@ export function ConversationOutline(props: {
               className={styles.anchor ?? ''}
               data-outline-kind={kind}
               data-outline-anchor={id}
+              data-outline-proximity={
+                interactionIndex === null
+                  ? undefined
+                  : Math.min(Math.abs(index - interactionIndex), 3)
+              }
               aria-label={description}
               aria-current={activeId === id ? 'location' : undefined}
               onMouseEnter={(event) => {
+                setHoveredIndex(index);
                 const frame = event.currentTarget.getBoundingClientRect();
                 setTooltip({
                   text: description,
@@ -78,8 +99,8 @@ export function ConversationOutline(props: {
                   top: frame.top - 10,
                 });
               }}
-              onMouseLeave={() => setTooltip(null)}
               onFocus={(event) => {
+                setFocusedIndex(index);
                 const frame = event.currentTarget.getBoundingClientRect();
                 setTooltip({
                   text: description,
@@ -87,7 +108,9 @@ export function ConversationOutline(props: {
                   top: frame.top - 10,
                 });
               }}
-              onBlur={() => setTooltip(null)}
+              onBlur={() => {
+                setFocusedIndex(null);
+              }}
               onClick={() => {
                 if (props.onNavigate !== undefined) {
                   props.onNavigate(id);
@@ -109,18 +132,19 @@ export function ConversationOutline(props: {
           );
         })}
       </div>
-      {tooltip === null
-        ? null
-        : createPortal(
-            <span
-              className={styles.tooltip}
-              role="tooltip"
-              style={{ left: tooltip.left, top: tooltip.top }}
-            >
-              {tooltip.text}
-            </span>,
-            document.body,
-          )}
+      {createPortal(
+        <span
+          className={styles.tooltip}
+          role="tooltip"
+          aria-hidden={!tooltipVisible}
+          data-conversation-outline-tooltip="true"
+          data-visible={tooltipVisible ? 'true' : undefined}
+          style={{ left: tooltip.left, top: tooltip.top }}
+        >
+          {tooltip.text}
+        </span>,
+        document.body,
+      )}
     </nav>
   );
 }

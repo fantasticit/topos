@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="480" viewBox="0 0 760 480">
+  <rect width="760" height="480" rx="24" fill="#f7f7f8"/>
+  <text x="36" y="48" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="21" font-weight="650" fill="#171719">目录轨道统一悬停区</text>
+  <rect x="48" y="82" width="58" height="318" rx="29" fill="#fff" stroke="#e3e3e6"/>
+  <rect x="50" y="100" width="40" height="282" rx="20" fill="#4c8bf5" fill-opacity="0.08" stroke="#4c8bf5" stroke-dasharray="5 5"/>
+  <g stroke="#747479" stroke-width="3" stroke-linecap="round">
+    <path d="M60 134h8"/><path d="M60 146h8"/><path d="M60 158h8"/><path d="M60 170h8"/>
+    <path d="M60 182h12"/><path d="M60 194h18"/><path d="M60 206h28" stroke="#171719"/>
+    <path d="M60 218h18"/><path d="M60 230h12"/><path d="M60 242h8"/><path d="M60 254h8"/>
+    <path d="M60 266h8"/><path d="M60 278h8"/><path d="M60 290h8"/><path d="M60 302h8"/>
+    <path d="M60 314h8"/><path d="M60 326h8"/><path d="M60 338h8"/>
+  </g>
+  <path d="M110 206h54" stroke="#4c8bf5" stroke-width="2"/>
+  <rect x="164" y="164" width="540" height="84" rx="12" fill="#171719"/>
+  <text x="186" y="198" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" fill="#fff">单实例 Tooltip 始终保持显示</text>
+  <text x="186" y="224" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#b9b9be">跨过锚点间隔时不隐藏；离开整条轨道后才关闭</text>
+  <path d="M64 360C76 340 54 322 70 302S56 262 72 242S58 202 74 182" fill="none" stroke="#e87524" stroke-width="2" stroke-dasharray="6 5"/>
+  <circle cx="64" cy="360" r="4" fill="#e87524"/><path d="m70 177 6 4-7 3" fill="#e87524"/>
+  <text x="36" y="444" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#4c8bf5">轨道内移动：只更新内容与位置，显隐状态不变</text>
+</svg>

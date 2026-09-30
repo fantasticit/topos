@@ -23,6 +23,7 @@ const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'
       readonly hiddenTitle?: boolean;
       readonly decorations?: boolean;
       readonly title?: string;
+      readonly trafficLightPosition?: { readonly x: number; readonly y: number };
     }[];
   };
 };
@@ -38,7 +39,11 @@ const windowsPlatform = windowsConf.app.windows;
 
 describe('沉浸式标题栏', () => {
   it('主窗口把 macOS 标题栏铺进内容，并且不再画标题文字', () => {
-    expect(windows[0]).toMatchObject({ titleBarStyle: 'Overlay', hiddenTitle: true });
+    expect(windows[0]).toMatchObject({
+      titleBarStyle: 'Overlay',
+      hiddenTitle: true,
+      trafficLightPosition: { x: 9, y: 27 },
+    });
   });
 
   it('主窗口保留系统边框，独立桌宠窗口明确移除边框', () => {
@@ -47,10 +52,13 @@ describe('沉浸式标题栏', () => {
 
   it('Windows 平台配置完整复写窗口并只关闭主窗口系统标题栏', () => {
     expect(windowsPlatform).toEqual(
-      windows.map((one) => ({
-        ...one,
-        decorations: false,
-      })),
+      windows.map((one) =>
+        Object.fromEntries(
+          Object.entries({ ...one, decorations: false }).filter(
+            ([key]) => key !== 'trafficLightPosition',
+          ),
+        ),
+      ),
     );
   });
 });

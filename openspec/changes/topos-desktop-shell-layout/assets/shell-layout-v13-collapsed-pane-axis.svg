@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <rect width="1440" height="900" rx="24" fill="#f7f7f8"/>
+  <rect x="0" y="0" width="1440" height="48" fill="#f7f7f8"/>
+  <circle cx="24" cy="24" r="6" fill="#ff5f57"/>
+  <circle cx="44" cy="24" r="6" fill="#febc2e"/>
+  <circle cx="64" cy="24" r="6" fill="#28c840"/>
+  <g fill="none" stroke="#6d6d72" stroke-width="2">
+    <rect x="92" y="17" width="14" height="14" rx="2"/>
+    <circle cx="132" cy="23" r="6"/><path d="m137 28 5 5"/>
+    <circle cx="172" cy="24" r="1"/><circle cx="180" cy="24" r="1"/><circle cx="188" cy="24" r="1"/>
+  </g>
+  <text x="48" y="92" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="26" font-weight="650" fill="#171719">插件</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" fill="#3f3f43">
+    <text x="48" y="142">插件</text><text x="116" y="142">技能</text><text x="184" y="142">连接器</text><text x="270" y="142">MCP</text>
+  </g>
+  <path d="M48 158h44" stroke="#171719" stroke-width="2"/>
+  <path d="M48 160h1344" stroke="#dedee2"/>
+  <text x="48" y="205" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="600" fill="#303034">内置插件</text>
+  <g fill="#fff" stroke="#dedee2">
+    <rect x="48" y="238" width="421" height="230" rx="18"/><rect x="486" y="238" width="421" height="230" rx="18"/><rect x="924" y="238" width="421" height="230" rx="18"/>
+    <rect x="48" y="486" width="421" height="230" rx="18"/><rect x="486" y="486" width="421" height="230" rx="18"/><rect x="924" y="486" width="421" height="230" rx="18"/>
+  </g>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="600" fill="#303034">
+    <text x="76" y="286">工作项</text><text x="514" y="286">子代理</text><text x="952" y="286">Agent 运行时</text>
+    <text x="76" y="534">智能体</text><text x="514" y="534">流程</text><text x="952" y="534">记忆</text>
+  </g>
+  <path d="M48 76v670" stroke="#4c8bf5" stroke-width="2" stroke-dasharray="6 6"/>
+  <text x="58" y="774" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" fill="#4c8bf5">标题、标签与正文共用 48px 页面左轴；收起态不保留侧栏宽度</text>
+</svg>

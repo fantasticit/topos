@@ -9,3 +9,26 @@
   border-width: var(--ant-btn-border-width) !important;
   border-style: var(--ant-btn-border-style) !important;
 }
+
+/*
+ * 按钮统一不绘制外扩焦点轮廓。
+ *
+ * 这里必须同时覆盖原生 button 与 antd Button，并使用 `!important` 压过 CSS Module 中
+ * 分散存在的 `:focus-visible` 声明；否则文件预览入口这类局部按钮仍会露出蓝色外圈。
+ * 只移除绘制层，不改变焦点、Tab 顺序、键盘激活、尺寸或命中区域。
+ */
+:where(button, .ant-btn):focus,
+:where(button, .ant-btn):focus-visible {
+  outline: none !important;
+  outline-width: 0 !important;
+  box-shadow: none !important;
+}
+
+button:not(.ant-btn-primary):focus-visible:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+/* 主按钮已经有实色表面，用内描边表达键盘焦点，既不外扩也不改变盒模型。 */
+:where(button, .ant-btn).ant-btn-primary:focus-visible:not(:disabled) {
+  box-shadow: inset 0 0 0 2px hsl(var(--background) / 0.82) !important;
+}

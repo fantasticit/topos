@@ -10,7 +10,12 @@ import '@/shared/theme/tokens.css';
 import '@/shared/theme/antd-button.css';
 import '@/shared/ui/markdown.css';
 
-const rows = Array.from({ length: 120 }, (_, index) => {
+const requestedRounds = Number.parseInt(
+  new URLSearchParams(location.search).get('rounds') ?? '',
+  10,
+);
+const roundCount = Number.isFinite(requestedRounds) ? Math.max(1, requestedRounds) : 120;
+const rows = Array.from({ length: roundCount }, (_, index) => {
   const detail = '任务状态已经核对，当前轮次包含正文、执行摘要和必要的验证记录。';
   const paragraphs = index % 9 === 0 ? 18 : (index % 5) + 1;
   return [

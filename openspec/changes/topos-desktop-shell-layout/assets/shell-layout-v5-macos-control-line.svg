@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="360" viewBox="0 0 1440 360">
+  <rect width="1440" height="360" fill="#0b0b0c"/>
+  <text x="48" y="54" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="600">S7 · macOS 原生控制中心线</text>
+  <text x="48" y="84" fill="#a3a3a8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">应用图标服从 AppKit 交通灯的原生中心线；单层标题栏不绘制横向分隔线</text>
+
+  <rect x="48" y="118" width="1344" height="194" rx="18" fill="#f7f7f8"/>
+  <circle cx="70" cy="134" r="7" fill="#ff5f57" stroke="#e0443e"/>
+  <circle cx="94" cy="134" r="7" fill="#febc2e" stroke="#d89e24"/>
+  <circle cx="118" cy="134" r="7" fill="#28c840" stroke="#1eaa34"/>
+
+  <g fill="none" stroke="#55565a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="150" y="126" width="16" height="16" rx="3"/>
+    <path d="M157 127v14"/>
+    <circle cx="202" cy="134" r="7"/>
+    <path d="M207 139l5 5"/>
+    <circle cx="250" cy="134" r="1" fill="#55565a" stroke="none"/>
+    <circle cx="258" cy="134" r="1" fill="#55565a" stroke="none"/>
+    <circle cx="266" cy="134" r="1" fill="#55565a" stroke="none"/>
+  </g>
+
+  <path d="M54 134H292" stroke="#2f80ed" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <text x="304" y="140" fill="#242428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="600">任务标题</text>
+  <text x="1130" y="140" fill="#242428" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="600">文件预览</text>
+
+  <rect x="48" y="166" width="254" height="146" fill="#f1f1f3"/>
+  <text x="68" y="214" fill="#222226" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20" font-weight="700">小搭</text>
+  <text x="326" y="216" fill="#68686d" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">任务正文从标题栏下沿开始</text>
+  <path d="M1088 166V312" stroke="#dedee2"/>
+  <text x="1112" y="216" fill="#68686d" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">预览正文</text>
+
+  <text x="48" y="342" fill="#a3a3a8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">v5 · 2026-09-29 · macOS only · Windows 双层标题栏不变</text>
+</svg>

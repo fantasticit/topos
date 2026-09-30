@@ -1,67 +1,43 @@
 .bar {
-  --window-controls-width: 106px;
-
   position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  z-index: 4;
+  display: flex;
   align-items: center;
-  column-gap: 8px;
   flex-shrink: 0;
   min-width: 0;
-  padding: 10px 20px 6px;
+  height: var(--shell-titlebar-height, 54px);
+  min-height: var(--shell-titlebar-height, 54px);
+  padding: 0 0 0 var(--shell-workbar-left-safe, 20px);
   background: transparent;
   cursor: default;
   -webkit-user-select: none;
   user-select: none;
 }
 
-.bar[data-window-controls-layout='balanced'] {
-  grid-template-columns:
-    var(--window-controls-width) minmax(0, 1fr)
-    var(--window-controls-width);
-}
-
-.bar[data-window-controls-layout='end-safe'] {
-  grid-template-columns: minmax(0, 1fr) var(--window-controls-width);
-}
-
-/*
- * 页面标题与正文共用同一条左边界。`.bar` 与 `.content` 从前各加一层水平内边距，
- * 标题因此比工作区、资料库、插件和定时任务的正文统一向右缩进一截。
- */
-/*
- * **标题带的高度只由一处决定，中间不再叠第三段留白。**
- *
- * 实测（1440×900、亮色、知识库）：标题下沿在 54，而这一屏第一个控件的上沿在 87
- * ——中间 33px 是三段各不相干的留白叠出来的：`.content` 的 `min-height: 42px`
- * 比标题本身（22.4px × 1.25 = 28px）高出的 7px、`.bar` 的 6px 下内边距、
- * 再加 `layout.module.css` 里 `.body` 的 20px 上内边距。三段谁都不大，叠起来就是
- * 用户报的「标题上下留白太多，整块顶部很松」。
- *
- * 对照智能体页曾经自带的 `.topbar`：它一共 52px，内容紧跟其后，中间没有第二段
- * 留白。这里照同一条办：
- * **标题带只有「上内边距 + 标题本身」两段，下内边距归零、槽高不再高出标题**，
- * 于是标题与内容之间只剩 `layout.module.css` 里 `.body` 的那 20px——判据只有一处。
- * 改后实测：标题带 54px（原 67），首个控件上沿 74（原 87），净空 20（原 33）。
- *
- * **上内边距取 `--space-page-title-block`，这里不写数。** 那一格钉的是侧栏品牌
- * 那一行：实测折栏按钮上沿在 26（`sidebar.module.css` 的
- * `calc(22px + var(--titlebar-inset, 0px))` 加上按钮在品牌行里那一格的让位），
- * 页面标题与它共用同一条上边界。先试过收到 14px，结果标题比侧栏那一行高出 10px
- * ——一屏之内两条本该对齐的上边界错开，比原来那点多余留白更显眼。
- *
- * 智能体页从前自己画标题并另读一次这格，写成 24px，于是两页的标题上边界差 2px，
- * 而且那一屏没给 macOS 红绿灯让位。现在它已经回到这条统一工作栏。
- */
+/* 页面标题在第二层内容标题行中垂直居中。 */
 .bar[data-workbar-layout='pane'] {
-  padding-block: var(--space-page-title-block) 0;
-  padding-inline: 0;
+  /*
+   * Windows 原先在 48px 槽里把 28px 标题垂直居中，上沿自然得到 10px。把这笔显式保留，
+   * 再由工作栏自己持有底部安全带：正文滚动后，留白不会像 `.body` 的上内边距一样离场。
+   */
+  height: auto;
+  min-height: 0;
+  padding-block: 10px var(--space-title-scroll-gap);
+  padding-inline: var(--shell-workbar-left-safe, 0px) 0;
 }
 
-.windowControlsBalance {
-  width: var(--window-controls-width);
-  height: 100%;
+/*
+ * macOS 的单层标题栏只属于任务对话，不属于独立页面。
+ *
+ * 对话标题要与交通灯、应用按钮共用 48px 控制带；独立页面则必须从控制带下方建立
+ * 自己的阅读起点。这里让 pane 工作栏恢复唯一的页面顶部 token，并把固定标题栏高度
+ * 改回内容高度：这样标题和后续正文会一起顺排下移，不会出现只移动文字、正文仍贴顶的
+ * 假修复。Windows 继续走上面的 48px 第二层标题栏，不读取这一支。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .bar[data-workbar-layout='pane'] {
+  padding-block: calc(var(--space-page-title-block) + var(--shell-pane-top-offset, 0px))
+    var(--space-title-scroll-gap);
+  padding-inline: 0;
 }
 
 .content {
@@ -71,6 +47,12 @@
   min-height: 42px;
   padding: 0 16px;
   column-gap: 16px;
+  width: 100%;
+}
+
+.content[data-workbar-content-layout='conversation'] {
+  display: flex;
+  align-items: center;
 }
 
 .content[data-workbar-content-layout='pane'] {
@@ -110,12 +92,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  justify-self: center;
+  margin-right: auto;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
   color: hsl(var(--foreground) / 0.72);
-  text-align: center;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

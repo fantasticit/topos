@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#111214"/>
+  <text x="64" y="64" fill="#f5f5f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="28" font-weight="700">S11 · macOS 独立页面统一下移</text>
+  <text x="64" y="98" fill="#a6a7aa" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">48px 窗口控制带保持不变；页面标题与正文从控制带下方建立自己的垂直节奏</text>
+
+  <g transform="translate(64 138)">
+    <text x="0" y="0" fill="#d8d8da" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="600">A · 侧栏展开</text>
+    <rect x="0" y="24" width="704" height="650" rx="24" fill="#f7f7f8"/>
+    <rect x="0" y="24" width="190" height="650" rx="24" fill="#f0f0f2"/>
+    <rect x="166" y="24" width="24" height="650" fill="#f0f0f2"/>
+    <line x1="190" y1="24" x2="190" y2="674" stroke="#d9dadd"/>
+    <circle cx="28" cy="48" r="7" fill="#ff5f57"/>
+    <circle cx="52" cy="48" r="7" fill="#febc2e"/>
+    <circle cx="76" cy="48" r="7" fill="#28c840"/>
+    <g fill="none" stroke="#64666b" stroke-width="2">
+      <rect x="106" y="40" width="15" height="16" rx="3"/>
+      <circle cx="146" cy="47" r="7"/>
+      <line x1="151" y1="52" x2="157" y2="58"/>
+      <circle cx="178" cy="47" r="1" fill="#64666b"/>
+    </g>
+    <text x="28" y="112" fill="#121316" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="25" font-weight="800">小搭</text>
+    <rect x="20" y="148" width="150" height="42" rx="12" fill="#dadaDe"/>
+    <text x="42" y="176" fill="#191a1d" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">我的文件</text>
+
+    <line x1="190" y1="72" x2="704" y2="72" stroke="#ececee"/>
+    <text x="232" y="124" fill="#111214" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="27" font-weight="700">我的文件</text>
+    <text x="232" y="157" fill="#85878c" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">标题上沿统一读取页面起始 token</text>
+    <rect x="232" y="198" width="430" height="42" rx="10" fill="#ffffff" stroke="#d9dadd"/>
+    <text x="252" y="225" fill="#8a8c91" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">搜索文件名称</text>
+    <line x1="232" y1="274" x2="662" y2="274" stroke="#d9dadd"/>
+    <line x1="232" y1="326" x2="662" y2="326" stroke="#e4e4e7"/>
+    <line x1="232" y1="378" x2="662" y2="378" stroke="#e4e4e7"/>
+    <line x1="232" y1="430" x2="662" y2="430" stroke="#e4e4e7"/>
+    <path d="M205 72h10M210 72v52h10" fill="none" stroke="#2f80ed" stroke-width="2"/>
+    <text x="226" y="87" fill="#2f80ed" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">页面起始区</text>
+  </g>
+
+  <g transform="translate(832 138)">
+    <text x="0" y="0" fill="#d8d8da" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="600">B · 侧栏收起</text>
+    <rect x="0" y="24" width="704" height="650" rx="24" fill="#f7f7f8"/>
+    <circle cx="28" cy="48" r="7" fill="#ff5f57"/>
+    <circle cx="52" cy="48" r="7" fill="#febc2e"/>
+    <circle cx="76" cy="48" r="7" fill="#28c840"/>
+    <g fill="none" stroke="#64666b" stroke-width="2">
+      <rect x="106" y="40" width="15" height="16" rx="3"/>
+      <circle cx="146" cy="47" r="7"/>
+      <line x1="151" y1="52" x2="157" y2="58"/>
+      <rect x="174" y="40" width="15" height="16" rx="3"/>
+      <circle cx="210" cy="47" r="1" fill="#64666b"/>
+    </g>
+    <line x1="0" y1="72" x2="704" y2="72" stroke="#ececee"/>
+    <text x="236" y="124" fill="#111214" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="27" font-weight="700">定时任务</text>
+    <text x="236" y="157" fill="#85878c" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">控制组之后开始，不贴左、不钻到按钮下方</text>
+    <rect x="236" y="198" width="410" height="54" rx="12" fill="#ffffff" stroke="#d9dadd"/>
+    <text x="258" y="230" fill="#25262a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="600">按计划自动执行任务</text>
+    <rect x="236" y="276" width="194" height="118" rx="14" fill="#ffffff" stroke="#d9dadd"/>
+    <rect x="450" y="276" width="196" height="118" rx="14" fill="#ffffff" stroke="#d9dadd"/>
+    <text x="258" y="310" fill="#25262a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="600">推荐案例</text>
+    <text x="472" y="310" fill="#25262a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="600">我的定时任务</text>
+    <path d="M210 72h10M215 72v52h10" fill="none" stroke="#2f80ed" stroke-width="2"/>
+    <text x="231" y="87" fill="#2f80ed" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">同一垂直起点</text>
+  </g>
+
+  <g transform="translate(64 846)" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">
+    <text fill="#7fd59c">✓</text><text x="20" fill="#c9cacc">所有 pane 页面统一</text>
+    <text x="220" fill="#7fd59c">✓</text><text x="240" fill="#c9cacc">收起态保留控制安全区</text>
+    <text x="500" fill="#7fd59c">✓</text><text x="520" fill="#c9cacc">对话页单层标题栏不变</text>
+    <text x="790" fill="#7fd59c">✓</text><text x="810" fill="#c9cacc">Windows 双层结构不变</text>
+  </g>
+</svg>

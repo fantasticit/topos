@@ -1,6 +1,93 @@
 .root {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--shell-titlebar-height) minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
+}
+
+/* 第一层只放窗口级操作；任务标题与预览标题从它下方的工作区第二层开始。 */
+.shellTitlebar {
+  position: relative;
+  grid-row: 1;
+  z-index: 3;
+  height: var(--shell-titlebar-height);
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--background) / 0.94);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.shellTitlebarTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  height: 100%;
+  padding-inline-start: var(--shell-titlebar-tools-start, 10px);
+  pointer-events: auto;
+}
+
+.shellTitlebarTools :global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+/*
+ * Windows 关闭了系统装饰，标题栏空白区本身必须留在命中链里，Tauri 才能把
+ * `data-tauri-drag-region` 转成窗口拖动。macOS 仍保持穿透：它的单层标题栏覆盖在任务
+ * 工作栏之上，空白处需要把点击交给下方任务标题与预览入口。
+ */
+:global(html[data-platform='windows'][data-titlebar='overlay']) .shellTitlebar {
+  pointer-events: auto;
+}
+
+/*
+ * macOS 的 Overlay 标题栏是窗口内容的一部分，不是 Windows 那种独立窗控行。
+ * 因此让工作区从窗口顶沿开始：AppWorkbar 与预览标题栏自然占据同一个 48px 水平带，
+ * 第一层只负责在其上叠放交通灯后的应用按钮与整窗拖拽区域。Windows 不吃这组三条，
+ * 仍由根栅格第一行保留独立窗控带。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .root {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+:global(html[data-platform='macos'][data-titlebar='overlay']) .shellTitlebar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 5;
+  border-bottom: 0;
+  background: transparent;
+}
+
+/*
+ * 收起侧栏时导航列仍是零宽，但任务标题必须让出左侧窗口控制组。
+ * 使用现有侧栏宽度 token：展开态由真实侧栏让位，收起态只让标题栏，不制造正文窄轨。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay'])
+  .root[data-sidebar-collapsed='true'][data-compact-viewport='false'] {
+  --shell-workbar-left-safe: var(--sidebar-w);
+  /* 侧栏品牌消失后，独立页面与顶部控制带之间补一档轻量呼吸。 */
+  --shell-pane-top-offset: 12px;
+}
+
+:global(html[data-platform='macos'][data-titlebar='overlay']) .frame {
+  grid-row: 1;
+}
+
+/*
+ * 侧栏的表面要延伸到系统标题栏背后，但品牌与导航不能钻进交通灯命中区。
+ * 内层导航保留 8px 呼吸，再加唯一的标题栏高度变量；紧凑侧栏也走同一规则。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .root :global([data-sidebar='true']) {
+  padding-top: calc(var(--shell-titlebar-height) + 8px);
 }
 
 .root :global(.ant-layout) {
@@ -73,9 +160,7 @@
  * 「Sidebars expand to the edges on Mac and iPad, providing clearer structure
  * while still refracting content from your app and the wallpaper.」
  *
- * 照着 26 系列给外边距的代价是实测出来的：侧栏整体被推下去，而红绿灯仍在窗口角上，
- * 两者之间空出一大块——屏幕上就是「三个按钮位置不对」。贴边之后红绿灯落回侧栏顶部
- * 那条安全区里（`--titlebar-inset`），与品牌区重新对上。
+ * 侧栏背景仍延展到窗口边缘；统一标题栏覆盖在上方，品牌与导航从标题栏下沿开始。
  *
  * 底色由 `--sidebar-surface` 给：亮色档比正文暗一档（浅灰对白），暗色档与正文同色。
  * **全仓只有这一处消费者**，而它就是层叠里赢的那一条——上一版那个 token 挂在一条
@@ -89,39 +174,7 @@
   box-shadow: var(--sidebar-edge-shadow);
 }
 
-/*
- * **分隔线从标题栏下沿起画，不穿过窗口控件那一行。**
- *
- * 用户原话：「侧边栏收起时，它的右边框从窗口最顶上一路画下来，横穿红绿灯按钮。」
- *
- * 实测（Chrome 1280×800，把 `--titlebar-inset` 置成桌面端那一档的 28px）：
- *
- *   - 收起态侧栏 x ∈ [0, 64]，`border-right` 占 x ∈ [63, 64]
- *   - 展开态侧栏 x ∈ [0, 236]，`border-right` 占 x ∈ [235, 236]
- *   - 两态的边框都从 y=0 画到 y=800（整高）
- *
- * 当时据以判定的三颗灯几何是「圆心 x = 20 / 40 / 60、半径 6」，于是绿灯占
- * x ∈ [54, 66]，收起态那条边框正落在它右半边上。**那组数是错的**：问 AppKit 自己
- * 要一遍，三颗按钮的 `frame` 是 (9,9,14,14) / (32,9,14,14) / (55,9,14,14)，
- * 整组右沿在 69（见 `window-chrome.ts` 的 `TRAFFIC_LIGHT_GROUP_RIGHT_PX`）。
- * 相交这个结论仍然成立，只是相交得更厉害——64 宽的收起态侧栏整个被按钮顶满。
- *
- * **收起态宽度后来改成按平台走**（macOS 78，别处仍 64），于是那条边框不再与按钮
- * 相交。这条规则因此不再靠几何站着，而是靠下面那条惯例站着——两者当初就都成立，
- * 只是几何那一半现在没了。
- *
- * 治法不是「收起时不画」：访达、邮件、系统设置的侧栏分隔线**一律从工具栏下沿起画**，
- * 窗口控件那一行上没有任何竖线。所以两态共用同一条规矩，判据只有一处
- *（`rules/ux-design-principles.md` §2.1）。
- *
- * **换成伪元素是因为 `border` 画不了一段**：它要么整条边都在、要么整条边都不在，
- * 没有「从 y=28 开始」这种形态。伪元素从 `--titlebar-inset` 起算，于是同一条声明在
- * macOS 壳里让开 28px、在 Windows / Linux / 浏览器里（那里它是 0）仍然满高——
- * 那几处的窗口控件不在这个位置，没有要让的东西。
- *
- * 线宽写 1px 而不是 `--hairline` 一类：这一条与改动前逐字同宽同色，
- * **这次改的只有它从哪儿起画**，不顺手动别的。
- */
+/* 侧栏本身已从第一层标题栏下沿开始，分隔线覆盖完整导航高度。 */
 .root :global(.ant-layout-sider)::after {
   position: absolute;
   top: 0;
@@ -132,30 +185,6 @@
   background: hsl(var(--border));
   content: '';
   pointer-events: none;
-}
-
-/*
- * **只有收起时才让开窗口控件那一行。**
- *
- * 上面那条当初是为了治「侧栏收起时右边框横穿红绿灯」，做法是整条从 `--titlebar-inset`
- * 起画。**那一刀切多了**：让开的理由只在收起态成立——收起态侧栏右沿就在红绿灯那一带，
- * 展开态右沿在 x≈236，离红绿灯一百多像素，没有任何要让的东西。于是展开态白白在顶上
- * 缺了 28px，用户报的「展开的时候右边框没有到顶」就是它。
- *
- * 那时判据里的「收起态右沿 x≈64、绿灯占 x ∈ [54,66]」两个数都已作废：收起态宽度
- * 现在按平台走（macOS 78），红绿灯整组右沿实测在 69。区分收起 / 展开这件事不受影响
- * ——两者差着一百多像素，不是靠几个像素分的。
- *
- * **判据用我们自己的 `data-collapsed`（`AppShell.tsx` 透传给 `Layout.Sider`），
- * 不读 antd 的 `.ant-layout-sider-collapsed`**：后者是它在 `Sider.js` 里拼的内部类名，
- * 换一次前缀就静默失效，而读样式表文本的用例察觉不到。
- *
- * 带上 `.responsiveSider` 之后这一条是 (0,3,1)，**压得过上面那条 (0,2,1)，不再依赖源序**
- * （伪元素算一个 type selector，所以第三位是 1 不是 0；两边都带 `::after`，差的仍是类那一位）
- * ——这一支里同权重后者胜的坑已经踩过五次，能不靠源序就不靠。
- */
-.root .responsiveSider[data-collapsed='true']::after {
-  top: var(--titlebar-inset, 0px);
 }
 
 /*
@@ -254,6 +283,7 @@
 
 .frame {
   position: relative;
+  grid-row: 2;
   height: 100%;
   overflow: hidden;
 }
@@ -394,10 +424,17 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  min-height: 48px;
+  height: var(--shell-titlebar-height, 54px);
+  min-height: var(--shell-titlebar-height, 54px);
   padding: 7px 9px 7px 12px;
   border-bottom: 1px solid hsl(var(--border));
   background: var(--surface-content);
+}
+
+/* macOS 单层标题栏中，右栏标题需要与主列工作栏一起浮在透明拖拽层之上。 */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .inspectorHeader {
+  position: relative;
+  z-index: 4;
 }
 
 .inspectorTabs {
@@ -501,8 +538,7 @@
   /*
    * 让出收起态那条栏的宽度。**读的是 `--sidebar-collapsed-w`**（由
    * `window-chrome.ts` 的 `applyWindowChrome` 按平台写在根节点上），与 `AppShell`
-   * 交给 `Sider` 的 `collapsedWidth` 是同一个数——macOS 那一档要盖住红绿灯所以更宽，
-   * 这里跟着走。兜底值是没有红绿灯要让的那一档。
+   * 交给 `Sider` 的 `collapsedWidth` 是同一个数。窗口控制已归标题栏，各平台共用一档。
    */
   .frame {
     padding-left: var(--sidebar-collapsed-w, 64px);

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="520" viewBox="0 0 760 520">
+  <rect width="760" height="520" rx="24" fill="#f7f7f8"/>
+  <text x="42" y="52" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="650" fill="#171719">目录锚点密度与稳定提示</text>
+  <rect x="48" y="86" width="58" height="350" rx="29" fill="#fff"/>
+  <g stroke="#77777c" stroke-width="3" stroke-linecap="round">
+    <path d="M60 118h8"/><path d="M60 128h8"/><path d="M60 138h8"/><path d="M60 148h8"/>
+    <path d="M60 158h8"/><path d="M60 168h8"/><path d="M60 178h8"/><path d="M60 188h8"/>
+    <path d="M60 198h8"/><path d="M60 208h8"/><path d="M60 218h8"/><path d="M60 228h8"/>
+    <path d="M60 238h12" stroke="#57575c"/><path d="M60 248h18" stroke="#3c3c40"/>
+    <path d="M60 258h28" stroke="#171719"/><path d="M60 268h18" stroke="#3c3c40"/>
+    <path d="M60 278h12" stroke="#57575c"/><path d="M60 288h8"/><path d="M60 298h8"/>
+    <path d="M60 308h8"/><path d="M60 318h8"/><path d="M60 328h8"/><path d="M60 338h8"/>
+    <path d="M60 348h8"/><path d="M60 358h8"/><path d="M60 368h8"/><path d="M60 378h8"/>
+  </g>
+  <path d="M112 258h44" stroke="#4c8bf5" stroke-width="2" stroke-dasharray="5 5"/>
+  <rect x="156" y="218" width="530" height="80" rx="12" fill="#171719"/>
+  <text x="178" y="251" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" fill="#fff">助手回复：目录提示保持同一个 DOM 节点</text>
+  <text x="178" y="276" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#b9b9be">移动到相邻锚点时仅更新内容与位置，不重复挂载</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" fill="#4c4c51">
+    <text x="48" y="474">中心距：20px → 10px</text>
+    <text x="282" y="474">Tooltip：常驻 DOM，显隐切换</text>
+  </g>
+</svg>

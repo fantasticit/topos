@@ -1,5 +1,5 @@
 /**
- * **收起态侧栏在 macOS 上必须盖得住整组红绿灯，别的平台一个像素都不跟着变。**
+ * **关闭侧栏就是零宽，不保留一条只剩图标的窄轨。**
  *
  * 用户报「macOS 上把侧边栏收起后，三颗按钮几乎顶满」。判据落在**真渲染出来的那条
  * 侧栏的宽度**上，不落在常量上——`Layout.Sider` 的宽度是 antd 写成行内样式的，
@@ -10,11 +10,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppShell } from '@/app/shell/AppShell.js';
-import {
-  COLLAPSED_SIDEBAR_MACOS_PX,
-  COLLAPSED_SIDEBAR_PX,
-  TRAFFIC_LIGHT_GROUP_RIGHT_PX,
-} from '@/platform/desktop/window-chrome.js';
+import { COLLAPSED_SIDEBAR_PX } from '@/platform/desktop/window-chrome.js';
 
 const DEFAULT_UA = window.navigator.userAgent;
 const MAC_UA =
@@ -51,7 +47,7 @@ function renderCollapsed(): void {
       compactViewport={false}
       compactSidebarOpen={false}
       onDismissSidebar={() => undefined}
-      sidebar={<div data-test-sidebar="true" />}
+      sidebar={<button data-test-sidebar="true">侧栏入口</button>}
       overlays={null}
     >
       <div />
@@ -65,25 +61,34 @@ afterEach(() => {
 });
 
 describe('收起态侧栏的宽度', () => {
-  it('macOS 的壳里比整组红绿灯更宽', () => {
+  it('零宽常量明确表达关闭，不把 64px 窄轨当成收起态', () => {
+    expect(COLLAPSED_SIDEBAR_PX).toBe(0);
+  });
+
+  it('macOS 的壳里关闭后宽度为零——红绿灯归标题栏', () => {
     asPlatform(MAC_UA, true);
     renderCollapsed();
 
-    expect(collapsedWidthPx()).toBe(COLLAPSED_SIDEBAR_MACOS_PX);
-    expect(collapsedWidthPx()).toBeGreaterThan(TRAFFIC_LIGHT_GROUP_RIGHT_PX);
+    expect(collapsedWidthPx()).toBe(COLLAPSED_SIDEBAR_PX);
   });
 
-  it('Windows 的壳不跟着变——那里的窗控不在左上角，没有要盖的东西', () => {
+  it('Windows 的壳关闭后同样不保留窄轨', () => {
     asPlatform(WIN_UA, true);
     renderCollapsed();
 
     expect(collapsedWidthPx()).toBe(COLLAPSED_SIDEBAR_PX);
   });
 
-  it('浏览器里开发不跟着变，哪怕跑在 macOS 上', () => {
+  it('浏览器里与桌面壳使用同一关闭语义', () => {
     asPlatform(MAC_UA, false);
     renderCollapsed();
 
     expect(collapsedWidthPx()).toBe(COLLAPSED_SIDEBAR_PX);
+  });
+
+  it('关闭后卸载侧栏内容，不把零宽按钮留在键盘顺序中', () => {
+    renderCollapsed();
+
+    expect(document.querySelector('[data-test-sidebar]')).toBeNull();
   });
 });

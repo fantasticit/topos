@@ -1,38 +1,63 @@
 .outline {
   position: absolute;
-  top: 36px;
-  left: 10px;
-  bottom: 24px;
+  top: 50%;
+  left: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: var(--z-raised);
-  width: 25px;
+  width: 40px;
+  height: 200px;
+  max-height: calc(100% - 60px);
+  transform: translateY(-50%);
   pointer-events: none;
+}
+
+/*
+ * macOS 的 48px 标题栏覆盖在工作区上方、不参与正文布局。目录若只按容器 50% 定位，
+ * 相对标题栏下方真正可见的正文区会向上偏 24px；补回半个标题栏高度后才是视觉中心。
+ * Windows 的标题栏按正常流占位，不进入这条分支。
+ */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .outline {
+  top: calc(50% + 24px);
 }
 
 .track {
   display: flex;
-  max-height: 100%;
+  width: 40px;
+  height: 100%;
   flex-direction: column;
   align-items: center;
-  gap: 11px;
+  justify-content: safe center;
+  gap: 2px;
   overflow-y: auto;
-  padding: 4px 0;
+  padding: 10px 0;
+  background: transparent;
+  scrollbar-width: none;
   pointer-events: auto;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
 }
 
 .anchor {
   position: relative;
   display: flex;
-  width: 25px;
-  height: 15px;
+  width: 40px;
+  height: 32px;
   flex-shrink: 0;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   padding: 0;
   background: transparent;
   cursor: pointer;
+}
+
+:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover).anchor,
+:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):active).anchor {
+  background: transparent;
+  box-shadow: none;
 }
 
 .mark {
@@ -45,20 +70,31 @@
     background-color var(--motion);
 }
 
-.anchor[aria-current='location'] .mark {
-  width: 14px;
+.outline:not([data-outline-interacting='true']) .anchor[aria-current='location'] .mark {
   background: hsl(var(--foreground) / 0.56);
 }
 
-.anchor:hover .mark,
-.anchor:focus-visible .mark {
-  width: 20px;
+.anchor[data-outline-proximity='0'] .mark {
+  width: 28px;
   background: hsl(var(--foreground));
 }
 
-.anchor:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 1px;
+.anchor[data-outline-proximity='1'] .mark {
+  width: 18px;
+  background: hsl(var(--foreground) / 0.68);
+}
+
+.anchor[data-outline-proximity='2'] .mark {
+  width: 12px;
+  background: hsl(var(--foreground) / 0.44);
+}
+
+.anchor[data-outline-proximity='3'] .mark {
+  background: hsl(var(--foreground) / 0.28);
+}
+
+:global(:root) .anchor:focus-visible {
+  background: transparent;
 }
 
 .tooltip {
@@ -75,5 +111,12 @@
   line-height: 1.4;
   text-align: left;
   white-space: normal;
+  visibility: hidden;
+  opacity: 0;
   pointer-events: none;
+}
+
+.tooltip[data-visible='true'] {
+  visibility: visible;
+  opacity: 1;
 }
