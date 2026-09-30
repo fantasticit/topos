@@ -7,7 +7,7 @@
  * 此后 core 那边连挪一个文件都是破坏性变更，而且**发布出去根本跑不起来**：
  * `@core` 只存在于测试解析器里，产物里没有这条别名。
  *
- * 顺带钉住第二件事：本包发布时只依赖 `@topos/core` 一个包。
+ * 顺带钉住第二件事：本包发布时只依赖 core、技能资产包与统一插件注册 API。
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -51,6 +51,7 @@ describe('产线代码的 import 面', () => {
       '@topos/core/extension',
       '@topos/core/protocol',
       '@topos/core/tool-guard',
+      '@topos/plugin-node-api',
       'node:child_process',
       'node:fs',
       'node:fs/promises',

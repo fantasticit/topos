@@ -1,0 +1,15 @@
+import type { PluginRegistrar } from '@topos/plugin-node-api';
+import { describe, expect, it, vi } from 'vitest';
+
+import plugin from '@/plugin.js';
+
+describe('技能插件入口', () => {
+  it('注册技能工具与提示词来源', async () => {
+    const register = vi.fn();
+    await plugin.activate({ register } as unknown as PluginRegistrar);
+    expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['tool', 'Skill'],
+      ['prompt', 'skills'],
+    ]);
+  });
+});
