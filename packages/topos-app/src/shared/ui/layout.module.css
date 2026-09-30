@@ -46,7 +46,29 @@
  * 工作栏之上，空白处需要把点击交给下方任务标题与预览入口。
  */
 :global(html[data-platform='windows'][data-titlebar='overlay']) .shellTitlebar {
+  border-bottom: 0;
+  box-shadow: none;
   pointer-events: auto;
+}
+
+/*
+ * Windows 的标题栏与侧栏属于同一层无边界窗口底，唯一框架线迁到正文工作面。
+ * 三条必须成组：只关掉伪元素却保留阴影仍会看到竖缝；只给正文加线则会形成双边界。
+ */
+:global(html[data-platform='windows'][data-titlebar='overlay']) .root :global(.ant-layout-sider) {
+  box-shadow: none;
+}
+
+:global(html[data-platform='windows'][data-titlebar='overlay'])
+  .root
+  :global(.ant-layout-sider)::after {
+  content: none;
+}
+
+:global(html[data-platform='windows'][data-titlebar='overlay']) .main {
+  border-top: 1px solid hsl(var(--border));
+  border-left: 1px solid hsl(var(--border));
+  border-top-left-radius: var(--radius-panel);
 }
 
 /*

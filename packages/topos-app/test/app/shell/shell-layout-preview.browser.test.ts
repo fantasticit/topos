@@ -135,6 +135,98 @@ describe('跨平台桌面框架', () => {
     await page.close();
   });
 
+  it.each(['expanded', 'collapsed'] as const)(
+    'Windows 侧栏 %s 时由主体独占框架边界',
+    async (sidebar) => {
+      const page = await open('windows', { sidebar });
+      const styles = await page.evaluate(() => {
+        const titlebar = document.querySelector<HTMLElement>('[data-shell-titlebar]');
+        const sider = document.querySelector<HTMLElement>('.ant-layout-sider');
+        const main = document.querySelector<HTMLElement>('main');
+        if (titlebar === null || sider === null || main === null) {
+          throw new Error('桌面框架夹具缺少标题栏、侧栏或主体');
+        }
+        const titlebarStyle = getComputedStyle(titlebar);
+        const siderStyle = getComputedStyle(sider);
+        const siderEdgeStyle = getComputedStyle(sider, '::after');
+        const mainStyle = getComputedStyle(main);
+        const titlebarRect = titlebar.getBoundingClientRect();
+        const siderRect = sider.getBoundingClientRect();
+        const mainRect = main.getBoundingClientRect();
+        return {
+          titlebar: {
+            height: titlebarRect.height,
+            borderBottomWidth: titlebarStyle.borderBottomWidth,
+            boxShadow: titlebarStyle.boxShadow,
+          },
+          sider: {
+            right: siderRect.right,
+            boxShadow: siderStyle.boxShadow,
+            edgeContent: siderEdgeStyle.content,
+          },
+          main: {
+            x: mainRect.x,
+            y: mainRect.y,
+            borderTopWidth: mainStyle.borderTopWidth,
+            borderLeftWidth: mainStyle.borderLeftWidth,
+            borderRightWidth: mainStyle.borderRightWidth,
+            borderBottomWidth: mainStyle.borderBottomWidth,
+            borderTopLeftRadius: mainStyle.borderTopLeftRadius,
+          },
+        };
+      });
+
+      expect(styles.titlebar).toEqual({
+        height: 42,
+        borderBottomWidth: '0px',
+        boxShadow: 'none',
+      });
+      expect(styles.sider.boxShadow).toBe('none');
+      expect(styles.sider.edgeContent).toBe('none');
+      expect(styles.main).toMatchObject({
+        y: 42,
+        borderTopWidth: '1px',
+        borderLeftWidth: '1px',
+        borderRightWidth: '0px',
+        borderBottomWidth: '0px',
+        borderTopLeftRadius: '18px',
+      });
+      expect(styles.main.x).toBe(styles.sider.right);
+
+      const cornerHit = await page.locator('main').evaluate((main) => {
+        const bounds = main.getBoundingClientRect();
+        const probe = main.querySelector<HTMLElement>('[data-main-corner-probe]');
+        const outside = document.elementFromPoint(bounds.x + 2, bounds.y + 2);
+        const inside = document.elementFromPoint(bounds.x + 12, bounds.y + 12);
+        return {
+          outsideHitsProbe: outside === probe || probe?.contains(outside) === true,
+          insideHitsProbe: inside === probe || probe?.contains(inside) === true,
+        };
+      });
+      expect(cornerHit).toEqual({ outsideHitsProbe: false, insideHitsProbe: true });
+      await page.close();
+    },
+  );
+
+  it('Windows 主体边界不泄漏到 macOS 单层框架', async () => {
+    const page = await open('macos');
+    const styles = await page.locator('main').evaluate((main) => {
+      const style = getComputedStyle(main);
+      return {
+        borderTopWidth: style.borderTopWidth,
+        borderLeftWidth: style.borderLeftWidth,
+        borderTopLeftRadius: style.borderTopLeftRadius,
+      };
+    });
+
+    expect(styles).toEqual({
+      borderTopWidth: '0px',
+      borderLeftWidth: '0px',
+      borderTopLeftRadius: '0px',
+    });
+    await page.close();
+  });
+
   it('macOS 收起侧栏后任务标题让出控制区且四个顶部入口保持可用', async () => {
     const page = await open('macos', { sidebar: 'collapsed' });
     const thread = await page.locator('[data-workbar-thread]').boundingBox();
@@ -205,15 +297,27 @@ describe('跨平台桌面框架', () => {
     const page = await open('windows');
     const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();
     const tools = await page.locator('[data-shell-titlebar-tools]').boundingBox();
+    const firstTool = await page
+      .locator('[data-shell-titlebar-tools] button')
+      .first()
+      .boundingBox();
     const controls = page.locator('[data-native-window-controls]');
+    const controlsBox = await page.locator('[data-window-controls]').boundingBox();
     const preview = await page.locator('[data-preview-column]').boundingBox();
     const workbar = await page.locator('[data-workbar]').boundingBox();
     const previewHeader = await page.locator('[data-inspector-header]').boundingBox();
     const brand = await page.locator('[data-brand-lockup]').boundingBox();
 
-    expect(titlebar?.height).toBe(48);
+    expect(titlebar?.height).toBe(42);
     expect(tools?.x).toBeLessThanOrEqual(12);
     expect(await controls.isVisible()).toBe(true);
+    const titlebarCenter = (titlebar?.y ?? 0) + (titlebar?.height ?? 0) / 2;
+    expect(
+      Math.abs((firstTool?.y ?? 0) + (firstTool?.height ?? 0) / 2 - titlebarCenter),
+    ).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs((controlsBox?.y ?? 0) + (controlsBox?.height ?? 0) / 2 - titlebarCenter),
+    ).toBeLessThanOrEqual(0.5);
     expect(workbar?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));
     expect(previewHeader?.y).toBe(workbar?.y);
     expect(preview?.y).toBe(workbar?.y);
@@ -257,10 +361,12 @@ describe('跨平台桌面框架', () => {
   it('侧栏关闭后不保留窄轨，任务标题随主内容移到窗口左侧', async () => {
     const page = await open('windows', { sidebar: 'collapsed' });
     const sider = await page.locator('.ant-layout-sider').boundingBox();
+    const main = await page.locator('main').boundingBox();
     const workbar = await page.locator('[data-workbar]').boundingBox();
 
     expect(sider?.width).toBe(0);
-    expect(workbar?.x).toBe(0);
+    expect(main?.x).toBe(0);
+    expect(workbar?.x).toBe((main?.x ?? 0) + 1);
     await page.close();
   });
 

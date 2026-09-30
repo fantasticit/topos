@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   COLLAPSED_SIDEBAR_PX,
+  TITLEBAR_HEIGHT_PX,
   TITLEBAR_HEIGHT_MACOS_PX,
   TITLEBAR_HEIGHT_WINDOWS_PX,
   TITLEBAR_TOOLS_START_MACOS_PX,
@@ -148,6 +149,9 @@ describe('标题栏与收起态侧栏的几何', () => {
       TITLEBAR_HEIGHT_WINDOWS_PX,
       TITLEBAR_TOOLS_START_PX,
     ]);
+    expect(TITLEBAR_HEIGHT_WINDOWS_PX).toBe(42);
+    expect(TITLEBAR_HEIGHT_PX).toBe(54);
+    expect(linux.titlebarHeightPx).toBe(54);
     expect([mac.collapsedSidebarPx, win.collapsedSidebarPx, linux.collapsedSidebarPx]).toEqual([
       COLLAPSED_SIDEBAR_PX,
       COLLAPSED_SIDEBAR_PX,
@@ -166,9 +170,7 @@ describe('标题栏与收起态侧栏的几何', () => {
 
     applyWindowChrome(root, resolveWindowChrome({ userAgent: MAC_UA, inTauri: true }));
 
-    expect(root.style.getPropertyValue('--sidebar-collapsed-w')).toBe(
-      `${COLLAPSED_SIDEBAR_PX}px`,
-    );
+    expect(root.style.getPropertyValue('--sidebar-collapsed-w')).toBe(`${COLLAPSED_SIDEBAR_PX}px`);
     expect(root.style.getPropertyValue('--shell-titlebar-height')).toBe(
       `${TITLEBAR_HEIGHT_MACOS_PX}px`,
     );
