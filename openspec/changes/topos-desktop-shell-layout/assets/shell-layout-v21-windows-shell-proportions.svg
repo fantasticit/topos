@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <rect width="1200" height="720" fill="#f4f4f5"/>
+  <g font-family="Arial, sans-serif">
+    <text x="72" y="64" fill="#18181b" font-size="30" font-weight="700">Windows 壳层比例精修 · v21</text>
+    <text x="72" y="100" fill="#71717a" font-size="16">标题栏 42 → 36px · 主体左上圆角 18 → 10px · 边界所有权保持不变</text>
+
+    <g transform="translate(72 142)">
+      <rect width="480" height="420" rx="18" fill="#eaeaed" stroke="#d4d4d8"/>
+      <text x="24" y="34" fill="#71717a" font-size="14">S1 · 当前比例</text>
+      <g transform="translate(24 56)">
+        <rect width="432" height="318" rx="16" fill="#ececef"/>
+        <path d="M18 21h14m24-7a7 7 0 1 0 0 14m6 5 6 6" fill="none" stroke="#52525b" stroke-width="2" stroke-linecap="round"/>
+        <path d="M368 21h12m24-5 10 10m0-10-10 10" fill="none" stroke="#71717a" stroke-width="1.5"/>
+        <g transform="translate(0 42)">
+          <rect width="116" height="276" fill="#ececef"/>
+          <path d="M116 276V18Q116 0 134 0H432V276Z" fill="#fff" stroke="#d4d4d8"/>
+          <path d="M116 18Q116 0 134 0" fill="none" stroke="#a1a1aa" stroke-width="2"/>
+          <text x="146" y="34" fill="#18181b" font-size="14" font-weight="700">工作区</text>
+        </g>
+        <path d="M8 4V38M4 4h8M4 38h8" fill="none" stroke="#0ea5e9"/>
+        <text x="18" y="16" fill="#0369a1" font-size="12">42px</text>
+        <path d="M116 60h18v18" fill="none" stroke="#8b5cf6" stroke-width="2"/>
+        <text x="84" y="96" fill="#7c3aed" font-size="12">18px</text>
+      </g>
+      <text x="24" y="402" fill="#71717a" font-size="13">工具带偏松，内容转角像浮层面板</text>
+    </g>
+
+    <g transform="translate(648 142)">
+      <rect width="480" height="420" rx="18" fill="#eaeaed" stroke="#d4d4d8"/>
+      <text x="24" y="34" fill="#71717a" font-size="14">S2 · 目标比例</text>
+      <g transform="translate(24 56)">
+        <rect width="432" height="318" rx="16" fill="#ececef"/>
+        <path d="M18 18h14m24-7a7 7 0 1 0 0 14m6 5 6 6" fill="none" stroke="#52525b" stroke-width="2" stroke-linecap="round"/>
+        <path d="M368 18h12m24-5 10 10m0-10-10 10" fill="none" stroke="#71717a" stroke-width="1.5"/>
+        <g transform="translate(0 36)">
+          <rect width="116" height="282" fill="#ececef"/>
+          <path d="M116 282V10Q116 0 126 0H432V282Z" fill="#fff" stroke="#d4d4d8"/>
+          <path d="M116 10Q116 0 126 0" fill="none" stroke="#a1a1aa" stroke-width="2"/>
+          <text x="138" y="34" fill="#18181b" font-size="14" font-weight="700">工作区</text>
+        </g>
+        <path d="M8 4V32M4 4h8M4 32h8" fill="none" stroke="#0ea5e9"/>
+        <text x="18" y="15" fill="#0369a1" font-size="12">36px</text>
+        <path d="M116 46h10v10" fill="none" stroke="#8b5cf6" stroke-width="2"/>
+        <text x="86" y="76" fill="#7c3aed" font-size="12">10px</text>
+      </g>
+      <text x="24" y="402" fill="#18181b" font-size="13" font-weight="700">34px 应用按钮仍完整容纳，主体转角更接近窗口骨架</text>
+    </g>
+
+    <g transform="translate(72 600)">
+      <rect width="1056" height="70" rx="14" fill="#fff" stroke="#d4d4d8"/>
+      <text x="24" y="28" fill="#18181b" font-size="15" font-weight="700">空间裁决</text>
+      <text x="24" y="52" fill="#71717a" font-size="14">顶部工具与 30px 窗控继续共用中心线；标题栏、侧栏仍无线；主体继续独占 1px 顶／左边界。macOS 与 Linux 不变。</text>
+    </g>
+  </g>
+</svg>
