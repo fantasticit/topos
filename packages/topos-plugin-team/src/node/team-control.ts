@@ -1,7 +1,14 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import { isSafePathSegment, type WorkspaceContext } from '@topos/core';
+import {
+  expertDisplayOf,
+  isSafePathSegment,
+  parseExpertConfig,
+  type ExpertDisplay,
+  type ExpertName,
+  type WorkspaceContext,
+} from '@topos/core';
 import {
   asRecord,
   ControlError,
@@ -81,7 +88,37 @@ async function readTeam(
   const config = await createNodeTeamSource({ dir: workspace.scope.paths.teams }).load(name);
   return config === null
     ? { body: null }
-    : { body: config.charter, config, display: teamDisplayOf(config) };
+    : {
+        body: config.charter,
+        config,
+        display: teamDisplayOf(config, await expertDisplaysOf(workspace, config)),
+      };
+}
+
+async function expertDisplaysOf(
+  workspace: WorkspaceContext,
+  config: TeamConfig,
+): Promise<ReadonlyMap<ExpertName, ExpertDisplay>> {
+  const names = new Set<ExpertName>([
+    config.leader,
+    ...config.members.map((member) => member.expert),
+  ]);
+  const entries = await Promise.all(
+    [...names].map(async (name) => {
+      const body = await workspace.experts.load(name).catch(() => null);
+      if (body === null) {
+        return undefined;
+      }
+      try {
+        return [name, expertDisplayOf(parseExpertConfig(body, name))] as const;
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  return new Map(
+    entries.filter((entry): entry is readonly [ExpertName, ExpertDisplay] => entry !== undefined),
+  );
 }
 
 async function removeTeam(

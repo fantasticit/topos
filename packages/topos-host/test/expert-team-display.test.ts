@@ -4,13 +4,13 @@
  * schema 扩容 + 纯函数全绿 **≠ 功能在产线生效**：本仓库真出现过「有实现、有用例、
  * 有导出，全仓零调用者」。这份用例钉的是产线那条 RPC——界面唯一的入口。
  *
- * 两条线，两个判据：
+ * 这一条线钉住 `expert.list` 的展示字段：
  *
  *  1. `expert.list` 那一栏描述**是用户面的那句话**（`displayDescription`），
  *     没写才逐字回退到 `description`。D1 的整条裁决在这里兑现：给模型的那句
  *     「只读，不改动任何文件」不该原样印在卡片上。**预制的那几份两句话都写了**，
  *     因此这条走的是正路而不是回退路；回退那一半由用户自己写的那份守着（上一条）。
- *  2. `team.read` 除了团章原文，还给得出**一份列得出人名与职业的名单**。
+ * 团队读取与成员展示属于 `@topos/plugin-team`，其行为用例随实现迁入插件包。
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -138,71 +138,6 @@ describe('expert.list 给的是用户面那句话', () => {
 
       expect(listed.some((item) => item.name === '坏的')).toBe(true);
       expect(entryOf(listed, 'researcher')?.description ?? '').not.toBe('');
-    } finally {
-      host.dispose();
-    }
-  });
-});
-
-describe('team.read 给得出一份列得出人的名单', () => {
-  it('内置团队的名单里，主理人在第一位，每一位都有人名与职业', async () => {
-    // 随仓预制的团队搬进了专家包（口子 ⑭ 的了结）：`research-team` 那份 `TEAM.md`
-    // 退役，同一个团队现在是 `gpt-researcher-team`，团章是主理人的正文。
-    const host = await openHost();
-    try {
-      const read = (await rpc(host, 'team.read', { name: 'gpt-researcher-team' })) as {
-        body: string | null;
-        display?: {
-          members?: readonly { displayName: string; profession: string; role: string }[];
-        };
-      };
-      const members = read.display?.members ?? [];
-
-      expect(typeof read.body).toBe('string');
-      expect(members.length).toBeGreaterThan(1);
-      expect(members[0]?.role).toBe('leader');
-      expect(members.filter((one) => one.displayName === '' || one.profession === '')).toEqual([]);
-    } finally {
-      host.dispose();
-    }
-  });
-
-  /**
-   * 主理人那一行的人名与职业**来自清单的 `members[]`**。
-   *
-   * 换过一次来源，而性质没变：从前它只能来自专家资产的 `profession`（`TEAM.md` 里
-   * 团长只有一个专家名），现在专家团包的清单自己就写着「顾全之 · 研究主编」，经
-   * `teamFromExpertPackage` 落到 `TeamConfig` 上。判据仍然是**不许露出英文标识**——
-   * 那正是团队详情最上面那一行会写着 `research-chief-editor` 的那种失败。
-   */
-  it('主理人显示的是清单里的中文人名与职业，不是英文标识', async () => {
-    const host = await openHost();
-    try {
-      const read = (await rpc(host, 'team.read', { name: 'gpt-researcher-team' })) as {
-        display?: {
-          members?: readonly { expert: string; displayName: string; profession: string }[];
-        };
-      };
-      const leader = read.display?.members?.[0];
-
-      expect(leader?.expert).toBe('research-chief-editor');
-      expect(leader?.profession).toBe('研究主编');
-      expect(leader?.displayName).toBe('顾全之');
-    } finally {
-      host.dispose();
-    }
-  });
-
-  it('查无此团时没有名单，也不冒充一份空名单', async () => {
-    const host = await openHost();
-    try {
-      const read = (await rpc(host, 'team.read', { name: '查无此团' })) as {
-        body: string | null;
-        display?: unknown;
-      };
-
-      expect(read.body).toBeNull();
-      expect(read.display ?? null).toBeNull();
     } finally {
       host.dispose();
     }

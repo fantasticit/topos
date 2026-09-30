@@ -1,23 +1,18 @@
-import type { ExpertDisplay, ExpertName, WorkspaceContext } from '@topos/core';
-import { expertDisplayOf, parseExpertConfig } from '@topos/core';
+import type { WorkspaceContext } from '@topos/core';
 import {
   blackboardReaderOf,
   openBlackboard,
   openBlackboardCursors,
   teamDisplayOf,
-  parseTeamConfig,
-  serializeTeamConfig,
   type BlackboardCursor,
   type TeamConfig,
-  type TeamDisplay,
 } from '@topos/plugin-team';
 import { TEAM_FILE_NAME } from '@topos/plugin-team/node';
 
 import { listNamedDirs } from './assets.js';
-import { saveTeamAvatar } from './avatar-upload.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
-import { asRecord, optionalString, requiredString } from './json-rpc.js';
+import { optionalString, requiredString } from './json-rpc.js';
 import { readSessionSummon } from './session-team.js';
 import { applySummon } from './summon.js';
 import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
@@ -55,49 +50,7 @@ export async function handleTeam(
   if (method === 'team.select') {
     return selectTeam(host, workspace, params);
   }
-  if (method === 'team.save') {
-    return saveTeam(workspace, params);
-  }
-  if (method === 'team.read') {
-    return readTeam(workspace, params);
-  }
   return readBlackboard(workspace, params);
-}
-
-async function saveTeam(
-  workspace: WorkspaceContext,
-  params: Record<string, unknown>,
-): Promise<{ name: string }> {
-  const raw = asRecord(params.config, 'Agent 小队配置');
-  const name = requiredString(raw, 'name');
-  const pending = params.avatar;
-  const upload = pending === undefined ? undefined : asRecord(pending, '头像数据');
-  const savedAvatar =
-    upload === undefined
-      ? optionalString(raw, 'avatar')
-      : (
-          await saveTeamAvatar(
-            workspace,
-            name,
-            requiredString(upload, 'mediaType'),
-            requiredString(upload, 'bytes'),
-          )
-        ).avatar;
-  const prepared = { ...raw };
-  delete prepared.avatar;
-  if (savedAvatar !== undefined) {
-    prepared.avatar = savedAvatar;
-  }
-  const config = parseTeamConfig(serializeTeamConfig(prepared as unknown as TeamConfig), name);
-  const source = teamSourceOf(workspace);
-  if (source.save === undefined) {
-    throw new HostError(
-      'TEAM_READ_ONLY',
-      '当前工作空间不能保存 Agent 小队。请切换到可写工作空间后重试。',
-    );
-  }
-  await source.save(name, config);
-  return { name };
 }
 
 /**
@@ -201,88 +154,6 @@ async function selectTeam(
     name === undefined ? undefined : { kind: 'team', id: name },
   );
   return { name: name ?? null };
-}
-
-/**
- * 一个团队的团章原文。
- *
- * 走 `teamSourceOf(workspace)`（**叠加过内置那一层**）而不是直接读工作区目录：只认工作区
- * 目录的话，一个新工作区里包自带的那几个团队每一张卡都点不开，而它们恰恰是用户
- * 唯一召集得起来的。
- *
- * **读不到给 `null`，不给空串**：空串会被上游当成"这个团队的团章是空的"，
- * 而那与"根本没有这个团队"是两件事，界面的下一步也不同。
- */
-async function readTeam(
-  workspace: WorkspaceContext,
-  params: Record<string, unknown>,
-): Promise<{ body: string | null; config?: TeamConfig; display?: TeamDisplay }> {
-  const name = requiredString(params, 'name');
-  /*
-   * **来源现在吐 `TeamConfig`，不吐原文**（`plugin-team` 的 `TeamSource`）：随仓预制的
-   * 团队住在专家包里，它没有、也不该有一份 `TEAM.md` 形态的原文（口子 ⑭）。
-   *
-   * `body` 因此改成**团章**——这个字段本来就叫「一个团队的团章原文」，界面拿它当
-   * markdown 渲染，而团章正是那份要给人读的东西。代价如实说：`<ws>/teams/` 里那份
-   * `TEAM.md` 的 frontmatter 与成员行不再原样出现在卡片上，它们现在只经 `display`
-   * 那一份结构化名单露出来；而一份**读不出来**的 `TEAM.md` 从「原文照给、名单缺席」
-   * 变成整张卡打不开（`load` 会抛）。这一条记进报告。
-   */
-  const config = await teamSourceOf(workspace).load(name);
-  if (config === null) {
-    return { body: null };
-  }
-  const display = await teamDisplayFor(workspace, config);
-  return { body: config.charter, config, display };
-}
-
-/**
- * 一份团队的**展示面**（`topos-expert-market` 第 7 步）：一张列得出人名与职业的名单。
- *
- * **解析那一步搬进来源了**（`TeamSource.load` 现在吐 `TeamConfig`），因此这里拿到的
- * 一定是一份读得懂的配置，不再有"解析不过就把名单省掉"这一档——读不出来的那一份
- * 在 `load` 那里就抛了，`readTeam` 上的注释记着这个代价。
- *
- * 专家展示面**只取这个团点到的那几位**，不是整份目录：主理人那一行的职业只能来自
- * 他用的那个专家（`TEAM.md` 那一路他只有一个专家名），而为了一行字去把整个专家目录
- * 读一遍，会让每次点开一张团队卡都变成一次全量扫描。
- *
- * **专家团包那一路查不到东西，那是对的**：包里的主理人与成员都不是
- * `<ws>/experts/*.json`，他们的人名与职业已经由清单的 `members[]` 直接落在
- * `TeamConfig` 上了（`teamFromExpertPackage`），`teamDisplayOf` 的回退链原样接住。
- */
-export async function teamDisplayFor(
-  workspace: WorkspaceContext,
-  config: TeamConfig,
-): Promise<TeamDisplay> {
-  const referenced = [...new Set([config.leader, ...config.members.map((one) => one.expert)])];
-  const entries = await Promise.all(
-    referenced.map(async (expert) => expertDisplayFor(workspace, expert)),
-  );
-  return teamDisplayOf(
-    config,
-    new Map(entries.filter((entry): entry is [ExpertName, ExpertDisplay] => entry !== undefined)),
-  );
-}
-
-/**
- * 一位专家的展示面。**取不到就没有**——名单里那一行退回显示专家标识，
- * 而不是让整张团队卡打不开。团队引用了一个不存在的专家是一种真实状态
- * （`assertTeamExpertsExist` 在召集那一刻才报它），界面在那之前照样要画得出来。
- */
-async function expertDisplayFor(
-  workspace: WorkspaceContext,
-  expert: ExpertName,
-): Promise<[ExpertName, ExpertDisplay] | undefined> {
-  const text = await workspace.experts.load(expert).catch(() => null);
-  if (text === null) {
-    return undefined;
-  }
-  try {
-    return [expert, expertDisplayOf(parseExpertConfig(text, expert))];
-  } catch {
-    return undefined;
-  }
 }
 
 /**
