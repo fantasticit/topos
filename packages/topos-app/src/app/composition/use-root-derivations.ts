@@ -17,11 +17,23 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
 import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { titledSessions } from '@/features/conversation/model/index.js';
+import { createConversationService } from '@/features/conversation/data/index.js';
+import { createPreferenceService } from '@/features/preferences/data/index.js';
+import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
+import { createWorkspaceService } from '@/features/workspaces/data/index.js';
 
 export function useLatestRef<T>(value: T) {
   const ref = useRef(value);
   ref.current = value;
   return ref;
+}
+
+export function useAppServices(bridge: HostBridge | undefined) {
+  const workspaceService = useMemo(() => createWorkspaceService(bridge), [bridge]);
+  const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);
+  const catalogService = useMemo(() => createSkillCatalogService(bridge), [bridge]);
+  const conversationService = useMemo(() => createConversationService(bridge), [bridge]);
+  return { workspaceService, preferenceService, catalogService, conversationService };
 }
 
 export function useAppearanceFailure(dispatch: (action: LiveAction) => void) {

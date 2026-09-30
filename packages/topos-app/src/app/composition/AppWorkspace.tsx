@@ -30,14 +30,8 @@ import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigati
 import { useWorkspaceFileColumn } from '@/app/composition/use-workspace-file-column.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
-import {
-  contextUsageLoader,
-  createConversationService,
-} from '@/features/conversation/data/index.js';
+import { contextUsageLoader } from '@/features/conversation/data/index.js';
 import { SubmitError } from '@/features/conversation/index.js';
-import { createPreferenceService } from '@/features/preferences/data/index.js';
-import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
-import { createWorkspaceService } from '@/features/workspaces/data/index.js';
 import { useCallback, useMemo, useReducer } from 'react';
 
 import { StartupCurtainGate } from '@/app/bootstrap/StartupCurtain.js';
@@ -50,6 +44,7 @@ import {
 import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
 import {
   useAppearanceFailure,
+  useAppServices,
   useComposeHandlers,
   useHistoricalColumns,
   useInputHistory,
@@ -139,10 +134,8 @@ export function AppWorkspace(props: AppProps) {
     [currentRef, routeRef],
   );
   const bridge = useHostRuntime(props.bridge, liveDispatch);
-  const workspaceService = useMemo(() => createWorkspaceService(bridge), [bridge]);
-  const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);
-  const catalogService = useMemo(() => createSkillCatalogService(bridge), [bridge]);
-  const conversationService = useMemo(() => createConversationService(bridge), [bridge]);
+  const { workspaceService, preferenceService, catalogService, conversationService } =
+    useAppServices(bridge);
   useAppAssetCatalogRefresh(catalogService, live.openedWorkspaceId, live.skills, dispatchLive);
   /*
    * **启动过渡页：只认"还没连上过第一次"。**

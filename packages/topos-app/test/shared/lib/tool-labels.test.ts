@@ -27,8 +27,9 @@ const PACKAGES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
  * 实测：`Skill` 搬走之后 core 那棵树只剩 5 个名字，而 `skill_install` 这边根本
  * 没有中文名，用例照样绿到只剩那条"清单不是空的"。
  *
- * 插件目录**按前缀枚举**而不是抄一份包名清单：抄下来的那份漏掉下一个搬出去的块时
- * 同样不报错，与上面是同一个毛病。
+ * 插件目录按前缀枚举，再以各包 manifest 的 `declares.tools` 决定是否进入审计。这样既不
+ * 抄包名清单，也不会把 contract/runtime/UI API 这类公共基础包误判成“扫空的业务插件”。
+ * MCP 的远端动态工具与不声明模型工具的消息通道自然不入表，无需 App 再维护例外名单。
  */
 function scanRoots(): readonly { readonly label: string; readonly dir: string }[] {
   const plugins = readdirSync(PACKAGES_DIR, { withFileTypes: true })
@@ -36,14 +37,7 @@ function scanRoots(): readonly { readonly label: string; readonly dir: string }[
       (entry) =>
         entry.isDirectory() &&
         entry.name.startsWith('topos-plugin-') &&
-        // MCP 工具名来自每次运行开始时的远端发现，不存在可供源码审计枚举的静态清单。
-        // 动态命名契约由本文件下方的专门用例覆盖，不能用一份伪造的本地工具表代替。
-        entry.name !== 'topos-plugin-mcp' &&
-        // 助理通道运行时只维护消息与任务队列，不定义模型工具。
-        // connector_send 由宿主提供，下面单独扫描其实际定义。
-        entry.name !== 'topos-plugin-assistant-channels' &&
-        // 轨迹插件只把已持久化的会话事实投影成诊断界面，不向模型注册工具。
-        entry.name !== 'topos-plugin-trajectory',
+        pluginDeclaresTools(path.join(PACKAGES_DIR, entry.name, 'package.json')),
     )
     .map((entry) => ({ label: entry.name, dir: path.join(PACKAGES_DIR, entry.name, 'src') }));
   return [
@@ -53,6 +47,13 @@ function scanRoots(): readonly { readonly label: string; readonly dir: string }[
     { label: 'host/connectors', dir: path.join(PACKAGES_DIR, 'topos-host', 'src', 'connectors') },
     ...plugins,
   ];
+}
+
+function pluginDeclaresTools(packageJson: string): boolean {
+  const manifest = JSON.parse(readFileSync(packageJson, 'utf8')) as {
+    readonly toposPlugin?: { readonly declares?: { readonly tools?: readonly unknown[] } };
+  };
+  return (manifest.toposPlugin?.declares?.tools?.length ?? 0) > 0;
 }
 
 /** 一棵源码树里的全部 `.ts`（含子目录：插件把工具分散在 `src/tools/`、`src/artifact/` 等）。 */
