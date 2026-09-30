@@ -1,0 +1,24 @@
+import type { PluginRegistrar } from '@topos/plugin-node-api';
+import { describe, expect, it, vi } from 'vitest';
+
+import plugin from '@/plugin.js';
+
+describe('外部 Agent 插件入口', () => {
+  it('注册工具、提示词、事件与运行拦截器', async () => {
+    const register = vi.fn();
+    await plugin.activate({ register } as unknown as PluginRegistrar);
+
+    expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['tool', 'external_agent_list'],
+      ['tool', 'external_agent_dispatch'],
+      ['tool', 'external_agent_send'],
+      ['tool', 'external_agent_inspect'],
+      ['tool', 'external_agent_wait'],
+      ['tool', 'external_agent_cancel'],
+      ['prompt', 'external-agent'],
+      ['event', 'topos.external-agent.message'],
+      ['event', 'topos.external-agent.result'],
+      ['interceptor', 'topos.external-agent'],
+    ]);
+  });
+});

@@ -1112,6 +1112,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work

@@ -2,6 +2,71 @@
   "name": "@topos/plugin-external-agent",
   "version": "0.0.1",
   "description": "Topos 外部 Agent：委派执行、持续会话与隔离开发",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "外部 Agent",
+      "description": "将任务委派给本机外部 Agent，并管理持续会话与隔离开发。",
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-work",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "external_agent_list"
+        },
+        {
+          "id": "external_agent_dispatch"
+        },
+        {
+          "id": "external_agent_send"
+        },
+        {
+          "id": "external_agent_inspect"
+        },
+        {
+          "id": "external_agent_wait"
+        },
+        {
+          "id": "external_agent_cancel"
+        }
+      ],
+      "prompts": [
+        {
+          "id": "external-agent"
+        }
+      ],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [
+        {
+          "id": "topos.external-agent.message"
+        },
+        {
+          "id": "topos.external-agent.result"
+        }
+      ],
+      "interceptors": [
+        {
+          "id": "topos.external-agent"
+        }
+      ],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -36,6 +101,7 @@
   "dependencies": {
     "@topos/plugin-work": "workspace:*",
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "koffi": "3.1.5",
     "cross-spawn": "7.0.6"
   },
