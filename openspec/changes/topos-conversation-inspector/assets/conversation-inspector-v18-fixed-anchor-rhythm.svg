@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520">
+  <rect width="960" height="520" fill="#111216"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <text x="48" y="52" fill="#f4f4f5" font-size="24" font-weight="650">少量目录锚点 · 固定节距</text>
+    <text x="48" y="82" fill="#a1a1aa" font-size="14">S1 修复前：32px 热区直接参与排版；S2 修复后：12px 视觉节距，整组保持垂直居中</text>
+
+    <g transform="translate(96 116)">
+      <rect width="304" height="340" rx="28" fill="#ffffff"/>
+      <text x="28" y="38" fill="#71717a" font-size="14">S1 · 过度发散</text>
+      <rect x="42" y="66" width="56" height="236" rx="28" fill="#f4f4f5"/>
+      <g transform="translate(58 116)" fill="#b9bbc0">
+        <rect width="8" height="2" rx="1"/>
+        <rect y="34" width="8" height="2" rx="1"/>
+        <rect y="68" width="8" height="2" rx="1"/>
+        <rect y="102" width="14" height="2" rx="1" fill="#6f7176"/>
+      </g>
+      <path d="M128 116H260M128 150H260M128 184H260M128 218H260" stroke="#d4d4d8" stroke-dasharray="4 5"/>
+      <text x="128" y="270" fill="#71717a" font-size="13">中心间距 34px</text>
+      <text x="128" y="292" fill="#a1a1aa" font-size="12">少量项目被读成四散的刻度</text>
+    </g>
+
+    <g transform="translate(560 116)">
+      <rect width="304" height="340" rx="28" fill="#ffffff"/>
+      <text x="28" y="38" fill="#71717a" font-size="14">S2 · 固定紧凑节距</text>
+      <rect x="42" y="66" width="56" height="236" rx="28" fill="#f4f4f5"/>
+      <g transform="translate(58 165)" fill="#b9bbc0">
+        <rect width="8" height="2" rx="1"/>
+        <rect y="12" width="8" height="2" rx="1"/>
+        <rect y="24" width="8" height="2" rx="1"/>
+        <rect y="36" width="14" height="2" rx="1" fill="#6f7176"/>
+      </g>
+      <path d="M128 165H260M128 177H260M128 189H260M128 201H260" stroke="#d4d4d8" stroke-dasharray="4 5"/>
+      <text x="128" y="253" fill="#71717a" font-size="13">中心间距固定为 12px</text>
+      <text x="128" y="275" fill="#a1a1aa" font-size="12">数量不改变节奏，只改变组高</text>
+      <text x="128" y="297" fill="#a1a1aa" font-size="12">整组在 200px 轨道中垂直居中</text>
+    </g>
+  </g>
+</svg>
