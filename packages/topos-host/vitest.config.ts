@@ -56,14 +56,6 @@ export default defineConfig({
         __dirname,
         '../topos-plugin-assistant-channels/src/index.ts',
       ),
-      '@topos/assistant-channel-weixin': path.resolve(
-        __dirname,
-        '../topos-assistant-channel-weixin/src/index.ts',
-      ),
-      '@topos/assistant-channel-wecom': path.resolve(
-        __dirname,
-        '../topos-assistant-channel-wecom/src/index.ts',
-      ),
       '@test': path.resolve(__dirname, './test'),
       '@topos/plugin-external-agent/node': path.resolve(
         __dirname,

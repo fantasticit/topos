@@ -1,5 +1,4 @@
 import { startAutomationDeliveries } from '@topos/plugin-automation/node/delivery';
-import { createFeishuAdapter, FEISHU_CHANNEL_DEFINITION } from './feishu-adapter.js';
 import { assistantRoutingStore, assistantStore } from '../assistants/store.js';
 import {
   ConnectorEngine,
@@ -10,7 +9,6 @@ import {
   type ConnectorAdapter,
   type ConnectorProvider,
 } from '@topos/plugin-assistant-channels';
-import { weixinProvider } from '@topos/assistant-channel-weixin';
 import type { ToposHost } from '../host.js';
 import {
   kernelPluginConnectorProvidersOf,
@@ -18,6 +16,7 @@ import {
 } from '../kernel-plugins.js';
 import { createConnectorDispatch, type ConnectorNotice } from './dispatch.js';
 import type { ConnectorProviderContribution } from './plugin-providers.js';
+import { installedConnectorProviders } from './catalog-providers.js';
 
 interface WiringState {
   readonly manager: ConnectorManager;
@@ -37,27 +36,14 @@ interface ConnectorServiceState {
 }
 
 const wiring = new WeakMap<ToposHost, WiringState>();
-const feishuProviders = new WeakMap<ToposHost, ConnectorProvider>();
-function builtinProvidersFor(host: ToposHost): readonly ConnectorProvider[] {
-  let provider = feishuProviders.get(host);
-  if (provider === undefined) {
-    provider = {
-      version: '1.0.0',
-      definition: FEISHU_CHANNEL_DEFINITION,
-      createAdapter: () => createFeishuAdapter(host.process.docs, host.userId),
-    };
-    feishuProviders.set(host, provider);
-  }
-  return [weixinProvider, provider];
-}
-
 /** 仅桌面组合根具体化提供方；监听生命周期由 daemon 单例锁管理。 */
 export function connectorManagerFor(host: ToposHost): ConnectorManager {
   let state = wiring.get(host);
   if (state === undefined) {
     const adapters = new Map<string, { provider: ConnectorProvider; adapter: ConnectorAdapter }>();
-    for (const provider of builtinProvidersFor(host)) {
-      adapters.set(`builtin:${provider.definition.id}`, {
+    for (const contribution of installedConnectorProviders(host)) {
+      const provider = contribution.provider;
+      adapters.set(`${contribution.pluginId}:${provider.definition.id}`, {
         provider,
         adapter: createProviderAdapter(provider, { media: host.process.blobs }),
       });
@@ -186,8 +172,12 @@ async function syncPluginProviders(
     string,
     { readonly key: string; readonly provider: ConnectorProvider }
   >();
-  for (const provider of builtinProvidersFor(host)) {
-    selected.set(provider.definition.id, { key: `builtin:${provider.definition.id}`, provider });
+  for (const contribution of installedConnectorProviders(host)) {
+    const provider = contribution.provider;
+    selected.set(provider.definition.id, {
+      key: `${contribution.pluginId}:${provider.definition.id}`,
+      provider,
+    });
   }
   for (const contribution of contributions) {
     const id = contribution.provider.definition.id;

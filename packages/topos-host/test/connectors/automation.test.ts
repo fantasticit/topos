@@ -47,7 +47,7 @@ async function prepareSettledResult(host: ToposHost) {
   await manager.engine.store.update((state) => {
     state.connections.push({
       id: 'c1',
-      provider: 'weixin',
+      provider: 'feishu',
       name: '微信',
       revision: 1,
       workspaceId: 'w1',
@@ -157,7 +157,7 @@ it('某条结果的收件目标不再允许时，不影响同一轮其余结果�
       state.connections[0]!.allowedSenders = [];
       state.connections.push({
         id: 'c2',
-        provider: 'weixin',
+        provider: 'feishu',
         name: '微信二号',
         revision: 1,
         workspaceId: 'w1',

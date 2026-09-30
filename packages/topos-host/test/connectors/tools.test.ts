@@ -2,7 +2,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { InputResponder } from '@topos/core';
-import { createConnectorStore, type ConnectorAttachment } from '@topos/plugin-assistant-channels';
+import {
+  createConnectorStore,
+  type ConnectorAttachment,
+  type ConnectorProvider,
+} from '@topos/plugin-assistant-channels';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { expect, it, vi } from 'vitest';
 
 import { connectorTools } from '@/connectors/tools.js';
@@ -10,13 +15,16 @@ import { connectorManagerFor } from '@/connectors/wiring.js';
 
 import { openWorkspace, withHost } from '../support.js';
 
-async function seedBinding(host: Parameters<Parameters<typeof withHost>[0]>[0]) {
+async function seedBinding(
+  host: Parameters<Parameters<typeof withHost>[0]>[0],
+  provider = 'feishu',
+) {
   await openWorkspace(host);
   const store = createConnectorStore(host.process.docs, host.userId);
   await store.update((state) => {
     state.connections.push({
       id: 'c1',
-      provider: 'weixin',
+      provider,
       name: '微信',
       revision: 1,
       workspaceId: 'w1',
@@ -97,37 +105,80 @@ it('连接器来源会话发送到其他绑定仍需桌面确认', async () => {
 });
 
 it('连接器发送工具能把工作区图片交给媒体发送链路', async () => {
-  await withHost(async (host) => {
-    await seedBinding(host);
-    const workspace = await host.workspaceOf('w1');
-    const outputDir = path.join(workspace.scope.root, 'out');
-    await mkdir(outputDir, { recursive: true });
-    const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
-    await writeFile(path.join(outputDir, '架构图.png'), image);
-    const manager = connectorManagerFor(host);
-    const queue = vi.spyOn(manager.engine, 'queueDelivery').mockResolvedValue('d1');
-    vi.spyOn(manager.engine, 'flush').mockResolvedValue(undefined);
-    const ask = vi.fn(async () => ({ outcome: 'cancelled' })) as InputResponder;
-    const [send] = await connectorTools(
-      host,
-      'w1',
-      ask,
-      new AbortController().signal,
-      'connector-b1',
-    );
+  const registry = createPluginContributionRegistry();
+  const provider: ConnectorProvider = {
+    version: '1.0.0',
+    definition: {
+      id: 'fixture-media',
+      name: 'Fixture Media',
+      description: '测试媒体消息通道',
+      auth: 'credentials',
+      capabilities: {
+        receiveTasks: true,
+        reply: true,
+        sendProactive: 'supported',
+        groups: false,
+        media: { inbound: ['image'], outbound: ['image'] },
+      },
+    },
+    createAdapter: () => ({
+      definition: provider.definition,
+      textLimit: 1000,
+      authorize: async (id) => ({
+        state: { id, provider: 'fixture-media', status: 'waiting', expiresAt: Date.now() + 1000 },
+        poll: async () => ({ status: 'waiting' }),
+        close: () => undefined,
+      }),
+      receive: async (_credential, cursor) => ({ messages: [], cursor }),
+      send: async () => undefined,
+    }),
+  };
+  registry.register(
+    { id: '@fixture/channels', version: '1.0.0', generation: 1 },
+    'provided-slot',
+    '@topos/plugin-assistant-channels.connectors',
+    { cardinality: 'many', scope: 'process' },
+  );
+  registry.register(
+    { id: '@fixture/media', version: '1.0.0', generation: 1 },
+    'consumed-slot',
+    '@topos/plugin-assistant-channels.connectors',
+    provider,
+  );
+  await withHost(
+    async (host) => {
+      await seedBinding(host, 'fixture-media');
+      const workspace = await host.workspaceOf('w1');
+      const outputDir = path.join(workspace.scope.root, 'out');
+      await mkdir(outputDir, { recursive: true });
+      const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+      await writeFile(path.join(outputDir, '架构图.png'), image);
+      const manager = connectorManagerFor(host);
+      const queue = vi.spyOn(manager.engine, 'queueDelivery').mockResolvedValue('d1');
+      vi.spyOn(manager.engine, 'flush').mockResolvedValue(undefined);
+      const ask = vi.fn(async () => ({ outcome: 'cancelled' })) as InputResponder;
+      const [send] = await connectorTools(
+        host,
+        'w1',
+        ask,
+        new AbortController().signal,
+        'connector-b1',
+      );
 
-    await expect(
-      send?.execute({ target: 'b1', files: ['out/架构图.png'] }, undefined as never),
-    ).resolves.toMatchObject({ ok: true });
-    expect(ask).not.toHaveBeenCalled();
-    const attachments = queue.mock.calls[0]?.[3] as readonly ConnectorAttachment[];
-    expect(attachments).toMatchObject([
-      { name: '架构图.png', mediaType: 'image/png', bytes: image.byteLength },
-    ]);
-    await expect(host.process.blobs.get(attachments[0]!.locator)).resolves.toEqual(
-      Uint8Array.from(image),
-    );
-  });
+      await expect(
+        send?.execute({ target: 'b1', files: ['out/架构图.png'] }, undefined as never),
+      ).resolves.toMatchObject({ ok: true });
+      expect(ask).not.toHaveBeenCalled();
+      const attachments = queue.mock.calls[0]?.[3] as readonly ConnectorAttachment[];
+      expect(attachments).toMatchObject([
+        { name: '架构图.png', mediaType: 'image/png', bytes: image.byteLength },
+      ]);
+      await expect(host.process.blobs.get(attachments[0]!.locator)).resolves.toEqual(
+        Uint8Array.from(image),
+      );
+    },
+    { pluginContributions: registry },
+  );
 });
 
 it('同一微信目标的历史绑定不被误判成跨会话发送', async () => {

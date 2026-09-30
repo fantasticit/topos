@@ -55,8 +55,6 @@
     "@topos/plugin-desktop-pet": "workspace:*",
     "@topos/plugin-wiki": "workspace:*",
     "@topos/plugin-assistant-channels": "workspace:*",
-    "@topos/assistant-channel-weixin": "workspace:*",
-    "@topos/assistant-channel-wecom": "workspace:*",
     "@larksuiteoapi/node-sdk": "1.67.0",
     "@topos/plugin-external-agent": "workspace:*"
   },

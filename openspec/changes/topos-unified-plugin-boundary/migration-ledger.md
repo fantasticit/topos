@@ -39,7 +39,7 @@
 | `@topos/plugin-mcp`                 | provider slot                                                                  |   0/40/10/8/1 | manifest、通用 slot 物化与 provider 形状校验                | host MCP runtime/RPC/connector registry；app 页面/store；CLI 命令；desktop 产物；测试/alias                           | 待迁出 |
 | `@topos/plugin-wiki`                | 4 tools · prompt · 4 controls · surface                                        |   1/15/29/8/0 | tool descriptor；配置自读                                   | core path 字段；host/CLI prompt/config/commands；app 页面/store/gallery；平台测试/alias                               | 待迁出 |
 | `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service                   |  4/97/57/29/0 | tool descriptor；配置自读                                   | core automation policy/health；host 调度/RPC/诊断；app 页面/store；CLI 命令/探针；大量平台测试/alias                  | 待迁出 |
-| `@topos/plugin-assistant-channels`  | provider slot                                                                  |    0/29/9/0/0 | manifest 与 slot 声明                                       | host assistants/connectors 生命周期与 RPC；app 页面/store；测试/alias                                                 | 待迁出 |
+| `@topos/plugin-assistant-channels`  | provider slot                                                                  |    0/38/9/0/0 | manifest、通用 slot 物化与 provider 形状校验                | host assistants/connectors 生命周期与 RPC；app 页面/store；测试/alias                                                 | 待迁出 |
 | `@topos/plugin-desktop-pet`         | tool                                                                           |    0/6/38/0/1 | tool descriptor                                             | host config；app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                              | 待迁出 |
 | `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor                                |   0/73/8/30/1 | 通用 agent descriptor                                       | host supervisor/队列/RPC/事件；app DTO/页面；CLI 命令/runtime；desktop 产物；测试/alias                               | 待迁出 |
 
@@ -48,13 +48,13 @@
 | 所有者                             | Manifest 贡献摘要               |  C/H/A/L/D | 目标槽                                                        | 尚未关闭的旧所有权与删除证据                                                | 状态               |
 | ---------------------------------- | ------------------------------- | ---------: | ------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
 | `@topos/connector-canva`           | consumes MCP connector slot     |  0/0/0/0/0 | catalog 槽进入 Host 通用 registry；端点行为留在所有者包       | Host builtin 清单/依赖/alias/具体行为测试已删除；槽 ID 变异可杀死 Wire 用例 | 关闭               |
-| `@topos/connector-feishu`          | consumes MCP connector slot     | 0/18/0/0/1 | MCP catalog 槽已接线；测试改显式注入                          | host `connectors/feishu-*` 认证/接收/队列/投递迁入；desktop 产物引用归零    | 入口已统一，待迁出 |
+| `@topos/connector-feishu`          | consumes MCP connector slot     | 0/19/0/0/1 | MCP catalog 槽已接线；助理通道仍走明确标记的兼容 provider     | host `connectors/feishu-*` 认证/接收/队列/投递迁入；desktop 产物引用归零    | 入口已统一，待迁出 |
 | `@topos/connector-github`          | consumes MCP connector slot     |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖已删除        | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出 |
 | `@topos/connector-netease-mail`    | consumes MCP connector slot     |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖已删除        | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出 |
 | `@topos/connector-notion`          | consumes MCP connector slot     |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖/alias 已删除 | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出 |
 | `@topos/connector-tencent-meeting` | consumes MCP connector slot     | 0/11/0/0/2 | MCP catalog 槽已接线；测试改显式注入                          | host 专用 RPC/wrapper 与测试迁回所有者包；desktop 产物引用归零              | 入口已统一，待迁出 |
-| `@topos/assistant-channel-wecom`   | consumes assistant-channel slot |  0/4/0/0/0 | `@topos/plugin-assistant-channels.connectors`                 | host provider registry、metadata 与测试引用归零                             | 入口已统一，待迁出 |
-| `@topos/assistant-channel-weixin`  | consumes assistant-channel slot |  0/6/0/0/0 | `@topos/plugin-assistant-channels.connectors`                 | host provider registry、metadata 与测试引用归零                             | 入口已统一，待迁出 |
+| `@topos/assistant-channel-wecom`   | consumes assistant-channel slot |  0/0/0/0/0 | catalog 槽进入 Host 通用 provider registry                    | Host 运行依赖/alias/图标分支已删除；槽 ID 变异可杀死 Wire 用例              | 关闭               |
+| `@topos/assistant-channel-weixin`  | consumes assistant-channel slot |  0/0/0/0/0 | catalog 槽进入 Host 通用 provider registry                    | Host 运行依赖/alias/图标分支已删除；媒体能力由合成 provider 验证            | 关闭               |
 
 ## 横切旧轨
 
@@ -77,6 +77,8 @@
   `catalogActive=false` 回退双轨同样会红。
 - provider 槽进入宿主：Host `test/mcp-connectors/catalog-wire.test.ts`；把 MCP 槽 ID 改错后
   用例在 registry 查询处变红，逐字节恢复后通过。原 `mcp-connectors/builtin.ts` 已物理删除。
+- 消息通道 provider 槽：Host `test/connectors/catalog-provider-wire.test.ts`；把通道槽 ID
+  改错后目录只剩兼容飞书提供方、Wire 用例变红。微信与企业微信不再出现在 Host 依赖中。
 - 组合根生命周期：CLI `runCli` 与 host `daemon-lifecycle` 验证激活及逆序撤销。
 - 旧行为基线：各插件包行为测试，以及 CLI/host 现存 wiring 测试。平台 wiring 测试将在
   对应实现迁出时迁回所有者包或独立架构验收包，未迁之前不得删掉以伪造零引用。

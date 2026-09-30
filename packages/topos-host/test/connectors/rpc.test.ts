@@ -77,13 +77,13 @@ it('连接器控制面把授权、状态、更新、重试、测试发送与删�
     const manager = connectorManagerFor(host);
     const begin = vi.spyOn(manager, 'begin').mockResolvedValue({
       id: 'auth-1',
-      provider: 'weixin',
+      provider: 'feishu',
       status: 'waiting',
       expiresAt: Date.now() + 60_000,
     });
     const poll = vi.spyOn(manager, 'poll').mockResolvedValue({
       id: 'auth-1',
-      provider: 'weixin',
+      provider: 'feishu',
       status: 'confirmed',
       expiresAt: Date.now() + 60_000,
     });
@@ -97,11 +97,11 @@ it('连接器控制面把授权、状态、更新、重试、测试发送与删�
       const listed = await handleConnector(host, 'connector.list', {});
       expect(listed).toMatchObject({ catalog: expect.any(Array), workspaces: expect.any(Array) });
       await handleConnector(host, 'connector.auth.begin', {
-        provider: 'weixin',
+        provider: 'feishu',
         credential: { ignored: 'secret' },
         connectionId: 'c1',
       });
-      expect(begin).toHaveBeenCalledWith('weixin', {}, 'c1');
+      expect(begin).toHaveBeenCalledWith('feishu', {}, 'c1');
       await handleConnector(host, 'connector.auth.status', { id: 'auth-1', code: '123456' });
       expect(poll).toHaveBeenCalledWith('auth-1', '123456');
       await handleConnector(host, 'connector.auth.cancel', { id: 'auth-1' });

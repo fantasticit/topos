@@ -121,6 +121,8 @@ export async function withHost<T>(
     onPluginNotice?: HostOptions['onPluginNotice'];
     /** 只供连接器宿主行为用例显式注入；生产装配走 catalog 扩展槽。 */
     mcpConnectors?: HostOptions['mcpConnectors'];
+    /** 组合根 catalog 的通用贡献表；Wire 用例用它证明宿主不依赖具体插件包。 */
+    pluginContributions?: HostOptions['pluginContributions'];
   } = {},
 ): Promise<T> {
   const home = await tempHome();
@@ -145,6 +147,9 @@ export async function withHost<T>(
     ...(options.pluginTrust === undefined ? {} : { pluginTrust: options.pluginTrust }),
     ...(options.onPluginNotice === undefined ? {} : { onPluginNotice: options.onPluginNotice }),
     ...(options.mcpConnectors === undefined ? {} : { mcpConnectors: options.mcpConnectors }),
+    ...(options.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: options.pluginContributions }),
   });
   try {
     return await run(host, home);

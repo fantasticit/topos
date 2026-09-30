@@ -730,12 +730,6 @@ importers:
       '@larksuiteoapi/node-sdk':
         specifier: 1.67.0
         version: 1.67.0
-      '@topos/assistant-channel-wecom':
-        specifier: workspace:*
-        version: link:../topos-assistant-channel-wecom
-      '@topos/assistant-channel-weixin':
-        specifier: workspace:*
-        version: link:../topos-assistant-channel-weixin
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
