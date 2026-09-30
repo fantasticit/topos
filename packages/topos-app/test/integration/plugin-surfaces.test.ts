@@ -1,14 +1,13 @@
 import { expect, it } from 'vitest';
 import { activePluginSurfaces } from '@/app/routing/plugin-surfaces';
-it('插件启停决定注册入口', () => {
-  expect(activePluginSurfaces([])).toEqual([]);
+it('知识库不再进入 app 的编译期兼容注册表', () => {
   const capability = {
     id: 'wiki',
     packageName: '@topos/plugin-wiki',
     enabled: true,
     selfEnabled: true,
   };
-  expect(activePluginSurfaces([capability]).map((surface) => surface.id)).toEqual(['wiki']);
+  expect(activePluginSurfaces([capability])).toEqual([]);
   expect(activePluginSurfaces([{ ...capability, enabled: false }])).toEqual([]);
 });
 it('定时任务入口同样由插件启停决定', () => {

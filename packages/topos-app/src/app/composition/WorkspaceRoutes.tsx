@@ -346,7 +346,12 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             active={state.route === surface.id}
             bridge={props.bridge}
             onCompose={props.onCompose}
+            onWorkspace={props.onSelectWorkspace}
             surface={surface}
+            workspaces={props.workspaces.map((workspace) => ({
+              id: workspace.id,
+              name: workspace.name,
+            }))}
             {...(currentWorkspace === undefined
               ? {}
               : { workspace: { id: currentWorkspace.id, name: currentWorkspace.name } })}

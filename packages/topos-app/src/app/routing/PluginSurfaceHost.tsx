@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 
@@ -15,8 +15,10 @@ interface PluginSurfaceHostProps {
   readonly active: boolean;
   readonly bridge?: PluginSurfaceBridge | undefined;
   readonly onCompose?: ((text: string) => void) | undefined;
+  readonly onWorkspace?: ((workspaceId: string) => void) | undefined;
   readonly surface: PluginCatalogSurface;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
+  readonly workspaces?: readonly Readonly<{ id: string; name: string }>[] | undefined;
 }
 
 interface PluginSurfaceBridge {
@@ -93,7 +95,9 @@ function bindPort(
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
   sessionToken: string,
-  platform: Pick<PluginSurfaceHostProps, 'onCompose' | 'workspace'>,
+  platform: RefObject<
+    Pick<PluginSurfaceHostProps, 'onCompose' | 'onWorkspace' | 'workspace' | 'workspaces'>
+  >,
 ): () => void {
   const inFlight = new Set<string>();
   let closed = false;
@@ -112,7 +116,7 @@ function bindPort(
       return;
     }
     inFlight.add(request.requestId);
-    void performRequest(bridge, surface, sessionToken, platform, request)
+    void performRequest(bridge, surface, sessionToken, platform.current, request)
       .then(
         (value) => {
           if (!closed) {
@@ -151,13 +155,31 @@ function performRequest(
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
   sessionToken: string,
-  platform: Pick<PluginSurfaceHostProps, 'onCompose' | 'workspace'>,
+  platform: Pick<PluginSurfaceHostProps, 'onCompose' | 'onWorkspace' | 'workspace' | 'workspaces'>,
   request: { readonly capability: string; readonly input: Record<string, unknown> },
 ): Promise<unknown> {
   if (surface.lifecycle === 'runtime' && request.capability === 'workspace.current') {
     return platform.workspace === undefined
       ? Promise.reject(new Error('当前没有可用的工作区。'))
       : Promise.resolve({ workspace: platform.workspace });
+  }
+  if (surface.lifecycle === 'runtime' && request.capability === 'workspace.list') {
+    return Promise.resolve({
+      currentWorkspaceId: platform.workspace?.id ?? null,
+      workspaces: platform.workspaces ?? [],
+    });
+  }
+  if (surface.lifecycle === 'runtime' && request.capability === 'workspace.select') {
+    const workspaceId = request.input.workspaceId;
+    if (
+      typeof workspaceId !== 'string' ||
+      !platform.workspaces?.some((workspace) => workspace.id === workspaceId) ||
+      platform.onWorkspace === undefined
+    ) {
+      return Promise.reject(new Error('目标工作区不可用。'));
+    }
+    platform.onWorkspace(workspaceId);
+    return Promise.resolve({ accepted: true });
   }
   if (surface.lifecycle === 'runtime' && request.capability === 'app.compose') {
     const text = request.input.text;
@@ -177,6 +199,15 @@ function performRequest(
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const platform = useRef<
+    Pick<PluginSurfaceHostProps, 'onCompose' | 'onWorkspace' | 'workspace' | 'workspaces'>
+  >({});
+  platform.current = {
+    ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
+    ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
+    ...(props.workspace === undefined ? {} : { workspace: props.workspace }),
+    ...(props.workspaces === undefined ? {} : { workspaces: props.workspaces }),
+  };
   const [session, setSession] = useState<SurfaceSession | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -246,7 +277,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         props.bridge as PluginSurfaceBridge,
         props.surface,
         session.sessionToken,
-        { onCompose: props.onCompose, workspace: props.workspace },
+        platform,
       );
       frame.current?.contentWindow?.postMessage(
         {
@@ -264,7 +295,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       window.removeEventListener('message', connect);
       disposePort?.();
     };
-  }, [props.bridge, props.onCompose, props.surface, props.workspace, session]);
+  }, [props.bridge, props.surface, session]);
 
   if (!props.active) {
     return null;

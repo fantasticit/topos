@@ -1,0 +1,90 @@
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import { useMemo, useState } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { createWikiService } from './data/wiki-service.js';
+import { WikiRoute } from './ui/WikiPane.js';
+import './standalone.css';
+
+interface WorkspaceListing {
+  readonly currentWorkspaceId: string;
+  readonly workspaces: readonly { readonly id: string; readonly name: string }[];
+}
+
+function isWorkspaceListing(value: unknown): value is WorkspaceListing {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.currentWorkspaceId === 'string' &&
+    Array.isArray(row.workspaces) &&
+    row.workspaces.every(
+      (workspace) =>
+        typeof workspace === 'object' &&
+        workspace !== null &&
+        typeof (workspace as Record<string, unknown>).id === 'string' &&
+        typeof (workspace as Record<string, unknown>).name === 'string',
+    )
+  );
+}
+
+function WikiSurfaceApp(props: {
+  readonly client: PluginSurfaceClient;
+  readonly listing: WorkspaceListing;
+}) {
+  const [workspaceId, setWorkspaceId] = useState(props.listing.currentWorkspaceId);
+  const service = useMemo(
+    () =>
+      createWikiService({
+        call: (method, params) => props.client.call(method, params),
+      }),
+    [props.client],
+  );
+  return (
+    <WikiRoute
+      service={service}
+      workspaceId={workspaceId}
+      workspaces={props.listing.workspaces}
+      onWorkspace={(nextId) => {
+        void props.client.call('workspace.select', { workspaceId: nextId }).then(() => {
+          setWorkspaceId(nextId);
+        });
+      }}
+      onCompose={(text) => {
+        void props.client.call('app.compose', { text });
+      }}
+    />
+  );
+}
+
+async function renderWiki(root: Root, client: PluginSurfaceClient): Promise<void> {
+  const listing = await client.call('workspace.list');
+  if (!isWorkspaceListing(listing)) {
+    throw new Error('当前工作区信息不可用。');
+  }
+  root.render(
+    <ConfigProvider locale={zhCN}>
+      <WikiSurfaceApp client={client} listing={listing} />
+    </ConfigProvider>,
+  );
+}
+
+export async function mountWikiSurface(element: HTMLElement): Promise<() => void> {
+  const root = createRoot(element);
+  const client = await connectPluginSurface('wiki');
+  await renderWiki(root, client);
+  return () => {
+    root.unmount();
+    client.close();
+  };
+}
+
+const element = document.querySelector<HTMLElement>('#root');
+if (element !== null) {
+  void mountWikiSurface(element).catch(() => {
+    element.dataset.surfaceState = 'failed';
+    element.textContent = '知识库暂时无法打开。请检查插件状态后重试。';
+  });
+}

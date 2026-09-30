@@ -1,7 +1,6 @@
 import { registerCapabilityLabels } from '@/features/capabilities/model/index.js';
 import { AUTOMATION_SURFACE } from '@topos/plugin-automation/browser';
 import { AGENT_COLLABORATION_SURFACE } from '@topos/plugin-team/browser';
-import { WIKI_SURFACE } from '@topos/plugin-wiki/browser';
 import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { lazySurface } from './lazy-surface.js';
 
@@ -15,10 +14,6 @@ export const PLUGIN_SURFACES = [
   lazySurface(AGENT_COLLABORATION_SURFACE, async () => {
     const entry = await import('@topos/plugin-team/surface/entry.js');
     return entry.agentCollaborationSurface.Component;
-  }),
-  lazySurface(WIKI_SURFACE, async () => {
-    const entry = await import('@topos/plugin-wiki/surface/entry.js');
-    return entry.wikiSurface.Component;
   }),
   lazySurface(AUTOMATION_SURFACE, async () => {
     const entry = await import('@topos/plugin-automation/surface/entry.js');

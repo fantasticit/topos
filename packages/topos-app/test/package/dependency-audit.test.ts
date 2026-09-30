@@ -256,14 +256,12 @@ describe('依赖与层边界', () => {
       '@topos/plugin-team/cursor',
       // 协作页入口的模块图只有 React、UI 组件与宿主 RPC 契约，不引入 `./node`。
       '@topos/plugin-team/surface/entry.js',
-      '@topos/plugin-wiki/browser',
       /*
        * 插件页的**元数据**（名字、图标、布局）取这两个 `browser` 出口：文件里一个 import
        * 都没有，是纯常量。页面组件本身按需加载（`app/routing/plugin-surfaces.ts`）。
        */
       '@topos/plugin-team/browser',
       '@topos/plugin-automation/browser',
-      '@topos/plugin-wiki/surface/entry.js',
       '@topos/plugin-trajectory/surface/entry.js',
       '@topos/plugin-automation/surface/entry.js',
       '@topos/plugin-automation/surface/diagnostics/entry.js',

@@ -114,7 +114,22 @@ describe('通用插件界面容器', () => {
           }
         : { value: 9 },
     );
-    render(<PluginSurfaceHost active bridge={bridgeOf(call)} surface={surface} />);
+    const onWorkspace = vi.fn();
+    const bridge = bridgeOf(call);
+    const workspaces = [
+      { id: 'one', name: '一号工作区' },
+      { id: 'two', name: '二号工作区' },
+    ];
+    const view = render(
+      <PluginSurfaceHost
+        active
+        bridge={bridge}
+        onWorkspace={onWorkspace}
+        surface={surface}
+        workspace={workspaces[0]}
+        workspaces={workspaces}
+      />,
+    );
     const frame = (await screen.findByTitle('夹具页面')) as HTMLIFrameElement;
     const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
 
@@ -163,5 +178,35 @@ describe('通用插件界面容器', () => {
       }),
     );
     await waitFor(() => expect(response).toHaveBeenCalledTimes(1));
+
+    view.rerender(
+      <PluginSurfaceHost
+        active
+        bridge={bridge}
+        onWorkspace={onWorkspace}
+        surface={surface}
+        workspace={workspaces[1]}
+        workspaces={workspaces}
+      />,
+    );
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-2',
+      capability: 'workspace.current',
+      input: {},
+    });
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(2));
+    expect(response.mock.calls[1]?.[0].data.outcome.value).toEqual({
+      workspace: workspaces[1],
+    });
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-3',
+      capability: 'workspace.select',
+      input: { workspaceId: 'one' },
+    });
+    await waitFor(() => expect(onWorkspace).toHaveBeenCalledWith('one'));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(3));
   });
 });
