@@ -17,18 +17,53 @@
 import { describe, expect, it } from 'vitest';
 
 import { EMPTY_MODEL_DOC, upsertModelChannel, upsertModelProfile } from '@topos/core';
-import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
-import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 
 import { dispatchControl } from '@/control.js';
 import { mutateModelDoc, readModelDoc } from '@/model-doc.js';
 
 import { withHost } from './support.js';
+import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
 
 type Host = Parameters<typeof dispatchControl>[0];
 
-const SEEING = IMAGE_UNDERSTANDING_MODEL_SLOT.key;
-const DRAWING = IMAGE_GENERATION_MODEL_SLOT.key;
+const READER = 'fixture.reader-model';
+const WRITER = 'fixture.writer-model';
+const PLUGIN_CATALOG = syntheticPluginCatalog([
+  syntheticPluginManifest({
+    id: '@fixture/model-reader',
+    key: 'model-reader',
+    modelSlots: [
+      {
+        key: READER,
+        title: '读取模型',
+        hint: '用于读取。',
+        requirements: {
+          anyOf: [{ purpose: 'chat', inputModalities: ['text'], outputModalities: ['text'] }],
+        },
+      },
+    ],
+  }),
+  syntheticPluginManifest({
+    id: '@fixture/model-writer',
+    key: 'model-writer',
+    modelSlots: [
+      {
+        key: WRITER,
+        title: '写入模型',
+        hint: '用于写入。',
+        requirements: {
+          anyOf: [
+            {
+              purpose: 'image-generation',
+              inputModalities: ['text'],
+              outputModalities: ['image'],
+            },
+          ],
+        },
+      },
+    ],
+  }),
+]);
 
 const PROFILE = {
   id: 'v1',
@@ -93,23 +128,26 @@ async function bindingsOf(host: Host): Promise<Readonly<Record<string, string>>>
 
 describe('capability.set-model', () => {
   it('指派之后落在绑定表里，而回执是整张能力表', async () => {
-    await withHost(async (host) => {
-      await plantProfiles(host);
+    await withHost(
+      async (host) => {
+        await plantProfiles(host);
 
-      const { ok, rows } = await setModel(host, {
-        id: 'image-understanding',
-        key: SEEING,
-        profileId: 'v1',
-      });
+        const { ok, rows } = await setModel(host, {
+          id: 'model-reader',
+          key: READER,
+          profileId: 'v1',
+        });
 
-      expect(ok).toBe(true);
-      expect(await bindingsOf(host)).toEqual({ [SEEING]: 'v1' });
-      /*
-       * **回执给整张表**，与 `capability.set` 同一条理由：这一下会改变某一行的
-       * 「还差一件配置」，只回被点的那一行的话，界面上别的行要等下次刷新才跟上。
-       */
-      expect(rows.find((one) => one.id === 'image-understanding')?.needsConfig).toBeUndefined();
-    });
+        expect(ok).toBe(true);
+        expect(await bindingsOf(host)).toEqual({ [READER]: 'v1' });
+        /*
+         * **回执给整张表**，与 `capability.set` 同一条理由：这一下会改变某一行的
+         * 「还差一件配置」，只回被点的那一行的话，界面上别的行要等下次刷新才跟上。
+         */
+        expect(rows.find((one) => one.id === 'model-reader')?.needsConfig).toBeUndefined();
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
   });
 
   /**
@@ -117,26 +155,32 @@ describe('capability.set-model', () => {
    * 图像理解那一格被顺手改掉，而界面上看不出任何区别，直到下一次用图。
    */
   it('指派一块不会动到另一块', async () => {
-    await withHost(async (host) => {
-      await plantProfiles(host);
-      await setModel(host, { id: 'image-understanding', key: SEEING, profileId: 'v1' });
+    await withHost(
+      async (host) => {
+        await plantProfiles(host);
+        await setModel(host, { id: 'model-reader', key: READER, profileId: 'v1' });
 
-      await setModel(host, { id: 'image-generation', key: DRAWING, profileId: 'd1' });
+        await setModel(host, { id: 'model-writer', key: WRITER, profileId: 'd1' });
 
-      expect(await bindingsOf(host)).toEqual({ [SEEING]: 'v1', [DRAWING]: 'd1' });
-    });
+        expect(await bindingsOf(host)).toEqual({ [READER]: 'v1', [WRITER]: 'd1' });
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
   });
 
   it('不给档案即取消指派，且只取消那一格', async () => {
-    await withHost(async (host) => {
-      await plantProfiles(host);
-      await setModel(host, { id: 'image-understanding', key: SEEING, profileId: 'v1' });
-      await setModel(host, { id: 'image-generation', key: DRAWING, profileId: 'd1' });
+    await withHost(
+      async (host) => {
+        await plantProfiles(host);
+        await setModel(host, { id: 'model-reader', key: READER, profileId: 'v1' });
+        await setModel(host, { id: 'model-writer', key: WRITER, profileId: 'd1' });
 
-      await setModel(host, { id: 'image-understanding', key: SEEING });
+        await setModel(host, { id: 'model-reader', key: READER });
 
-      expect(await bindingsOf(host)).toEqual({ [DRAWING]: 'd1' });
-    });
+        expect(await bindingsOf(host)).toEqual({ [WRITER]: 'd1' });
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
   });
 
   /**
@@ -144,77 +188,89 @@ describe('capability.set-model', () => {
    * 而第一次用它才报「没有这个档案」——那时用户早忘了自己删过一个档案。
    */
   it('指向不存在的档案报错，绑定表一个字节都不动', async () => {
-    await withHost(async (host) => {
-      await plantProfiles(host);
+    await withHost(
+      async (host) => {
+        await plantProfiles(host);
 
-      const { ok } = await setModel(host, {
-        id: 'image-understanding',
-        key: SEEING,
-        profileId: '没有这个',
-      });
+        const { ok } = await setModel(host, {
+          id: 'model-reader',
+          key: READER,
+          profileId: '没有这个',
+        });
 
-      expect(ok).toBe(false);
-      expect(await bindingsOf(host)).toEqual({});
-    });
+        expect(ok).toBe(false);
+        expect(await bindingsOf(host)).toEqual({});
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
   });
 
   it('宿主拒绝把用途或模态不兼容的配置写进能力绑定', async () => {
-    await withHost(async (host) => {
-      await plantProfiles(host);
+    await withHost(
+      async (host) => {
+        await plantProfiles(host);
 
-      const { ok } = await setModel(host, {
-        id: 'image-understanding',
-        key: SEEING,
-        profileId: 'd1',
-      });
+        const { ok } = await setModel(host, {
+          id: 'model-reader',
+          key: READER,
+          profileId: 'd1',
+        });
 
-      expect(ok).toBe(false);
-      expect(await bindingsOf(host)).toEqual({});
-    });
+        expect(ok).toBe(false);
+        expect(await bindingsOf(host)).toEqual({});
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
   });
 
   it('宿主拒绝把缺少 Bearer 密钥的配置写进能力绑定', async () => {
-    await withHost(async (host) => {
-      await plantProfiles(host, null);
+    await withHost(
+      async (host) => {
+        await plantProfiles(host, null);
 
-      const { ok } = await setModel(host, {
-        id: 'image-understanding',
-        key: SEEING,
-        profileId: 'v1',
-      });
+        const { ok } = await setModel(host, {
+          id: 'model-reader',
+          key: READER,
+          profileId: 'v1',
+        });
 
-      expect(ok).toBe(false);
-      expect(await bindingsOf(host)).toEqual({});
-    });
+        expect(ok).toBe(false);
+        expect(await bindingsOf(host)).toEqual({});
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
   });
 
   it('能力列表不把落盘但已缺少凭据的绑定显示为可用配置', async () => {
-    await withHost(async (host) => {
-      await plantProfiles(host, null);
-      await mutateModelDoc(host.process.docs, (doc) => ({
-        doc: { ...doc, bindings: { [SEEING]: 'v1' } },
-        result: undefined,
-      }));
+    await withHost(
+      async (host) => {
+        await plantProfiles(host, null);
+        await mutateModelDoc(host.process.docs, (doc) => ({
+          doc: { ...doc, bindings: { [READER]: 'v1' } },
+          result: undefined,
+        }));
 
-      const reply = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'capability.list',
-        params: {},
-      });
-      const rows =
-        'result' in reply
-          ? (reply.result as readonly {
-              id: string;
-              needsConfig?: string;
-              models?: readonly { profileId: string | null }[];
-            }[])
-          : [];
-      const state = rows.find((row) => row.id === 'image-understanding');
+        const reply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'capability.list',
+          params: {},
+        });
+        const rows =
+          'result' in reply
+            ? (reply.result as readonly {
+                id: string;
+                needsConfig?: string;
+                models?: readonly { profileId: string | null }[];
+              }[])
+            : [];
+        const state = rows.find((row) => row.id === 'model-reader');
 
-      expect(state?.needsConfig).toBeDefined();
-      expect(state?.models?.[0]?.profileId).toBeNull();
-    });
+        expect(state?.needsConfig).toBeDefined();
+        expect(state?.models?.[0]?.profileId).toBeNull();
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
   });
 
   /**
@@ -222,29 +278,35 @@ describe('capability.set-model', () => {
    * 用户 `config.json` 的一部分——脏键会一直留在那儿，没有任何一处会清它。
    */
   it('往一块能力里写它没声明过的槽，拒掉', async () => {
-    await withHost(async (host) => {
-      await plantProfiles(host);
+    await withHost(
+      async (host) => {
+        await plantProfiles(host);
 
-      const { ok } = await setModel(host, {
-        id: 'image-understanding',
-        key: DRAWING,
-        profileId: 'v1',
-      });
+        const { ok } = await setModel(host, {
+          id: 'model-reader',
+          key: WRITER,
+          profileId: 'v1',
+        });
 
-      expect(ok).toBe(false);
-      expect(await bindingsOf(host)).toEqual({});
-    });
+        expect(ok).toBe(false);
+        expect(await bindingsOf(host)).toEqual({});
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
   });
 
   /** 不认识的能力标识同样拒掉，而不是造一格出来。 */
   it('不认识的能力标识拒掉', async () => {
-    await withHost(async (host) => {
-      await plantProfiles(host);
+    await withHost(
+      async (host) => {
+        await plantProfiles(host);
 
-      const { ok } = await setModel(host, { id: '没有这一块', key: SEEING, profileId: 'v1' });
+        const { ok } = await setModel(host, { id: '没有这一块', key: READER, profileId: 'v1' });
 
-      expect(ok).toBe(false);
-      expect(await bindingsOf(host)).toEqual({});
-    });
+        expect(ok).toBe(false);
+        expect(await bindingsOf(host)).toEqual({});
+      },
+      { pluginCatalog: PLUGIN_CATALOG },
+    );
   });
 });

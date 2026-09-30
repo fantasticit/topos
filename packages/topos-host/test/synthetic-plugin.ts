@@ -1,0 +1,68 @@
+import path from 'node:path';
+
+import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugin-contract';
+import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+
+interface SyntheticPluginOptions {
+  readonly id: string;
+  readonly key: string;
+  readonly title?: string;
+  readonly description?: string;
+  readonly defaultEnabled?: boolean;
+  readonly requires?: readonly string[];
+  readonly modelSlots?: readonly Record<string, unknown>[];
+  readonly environmentKey?: string;
+  readonly pinnedReason?: string;
+}
+
+/** 构造不携带任何官方插件语义的平台测试清单。 */
+export function syntheticPluginManifest(options: SyntheticPluginOptions): ToposPluginManifest {
+  return parseToposPluginManifest(
+    JSON.stringify({
+      name: options.id,
+      version: '0.0.1',
+      toposPlugin: {
+        protocol: '1.0',
+        runtime: { entry: 'dist/plugin.js' },
+        capability: {
+          key: options.key,
+          title: options.title ?? options.key,
+          description: options.description ?? `${options.key} fixture`,
+          defaultEnabled: options.defaultEnabled ?? true,
+          dependencies: [],
+          requires: options.requires ?? [],
+          modelSlots: options.modelSlots ?? [],
+          ...(options.environmentKey === undefined
+            ? {}
+            : { environmentKey: options.environmentKey }),
+          ...(options.pinnedReason === undefined ? {} : { pinnedReason: options.pinnedReason }),
+        },
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [],
+          appActions: [],
+          events: [],
+          interceptors: [],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      },
+    }),
+  );
+}
+
+/** 把合成清单放进宿主通用 catalog，不读取任何业务插件目录。 */
+export function syntheticPluginCatalog(
+  manifests: readonly ToposPluginManifest[],
+): readonly PluginRuntimeCatalogEntry[] {
+  return manifests.map((manifest) => ({
+    manifest,
+    source: 'bundled',
+    packageRoot: path.join(process.cwd(), '.synthetic-plugins', manifest.id),
+    digest: `fixture:${manifest.id}`,
+    state: 'active',
+  }));
+}
