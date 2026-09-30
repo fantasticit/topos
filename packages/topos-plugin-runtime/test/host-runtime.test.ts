@@ -1,0 +1,124 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  pluginPackageDigest,
+  startFilesystemPluginRuntimeHost,
+  startPluginRuntimeHost,
+  type BundledPluginCatalog,
+} from '@/index.js';
+
+const roots: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    roots.splice(0).map(async (root) => rm(root, { recursive: true, force: true })),
+  );
+});
+
+function emptyCatalog(): BundledPluginCatalog {
+  return { version: 1, profile: 'fixture', entries: [] };
+}
+
+async function bundledFixture(): Promise<{
+  readonly root: string;
+  readonly catalog: BundledPluginCatalog;
+}> {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-runtime-host-'));
+  roots.push(root);
+  const packageRoot = path.join(root, 'packages', 'fixture');
+  await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
+  await writeFile(
+    path.join(packageRoot, 'dist', 'plugin.js'),
+    "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); }\n",
+  );
+  const manifest = {
+    id: '@fixture/runtime-host',
+    version: '1.0.0',
+    protocol: { major: 1, minor: 0 },
+    runtime: { entry: 'dist/plugin.js' },
+    capability: {
+      title: '运行时夹具',
+      description: '验证通用 host。',
+      defaultEnabled: true,
+      dependencies: [],
+      modelSlots: [],
+    },
+    declares: {
+      tools: [],
+      prompts: [],
+      controls: ['ping'],
+      surfaces: [],
+      appActions: [],
+      events: [],
+      interceptors: [],
+      backgroundServices: [],
+      providedSlots: [],
+      consumedSlots: [],
+    },
+  } as const;
+  return {
+    root,
+    catalog: {
+      version: 1,
+      profile: 'fixture',
+      entries: [
+        {
+          manifest,
+          packageRoot: 'packages/fixture',
+          digest: await pluginPackageDigest(packageRoot),
+          pluginKey: 'fixture',
+          policy: { trusted: true, removable: false, nativeCapabilities: [] },
+          dependencyClosure: [],
+        },
+      ],
+    },
+  };
+}
+
+describe('通用插件 host runtime', () => {
+  it('空 catalog 无需解析任何具体插件即可启动和停止', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-empty-catalog-'));
+    roots.push(root);
+
+    const runtime = await startPluginRuntimeHost({ bundled: { catalog: emptyCatalog(), root } });
+
+    expect(runtime.outcomes).toEqual([]);
+    expect(runtime.registry.list()).toEqual([]);
+    expect(runtime.diagnostics).toEqual([]);
+    await runtime.revoke();
+  });
+
+  it('文件系统入口只读取 catalog 根即可启动空运行时', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-filesystem-host-'));
+    roots.push(root);
+    await writeFile(path.join(root, 'plugin-catalog.json'), JSON.stringify(emptyCatalog()));
+
+    const runtime = await startFilesystemPluginRuntimeHost({ bundledRoot: root });
+
+    expect(runtime.outcomes).toEqual([]);
+    await runtime.revoke();
+  });
+
+  it('从 catalog 激活 synthetic 插件并在停止时回收贡献', async () => {
+    const fixture = await bundledFixture();
+
+    const runtime = await startPluginRuntimeHost({ bundled: fixture });
+
+    expect(runtime.outcomes).toEqual([
+      {
+        pluginId: '@fixture/runtime-host',
+        state: 'active',
+        contributionKeys: ['control:ping'],
+      },
+    ]);
+    expect(runtime.registry.list('control')).toEqual([
+      expect.objectContaining({ id: 'ping', value: { ok: true } }),
+    ]);
+    await runtime.revoke();
+    expect(runtime.registry.list()).toEqual([]);
+  });
+});

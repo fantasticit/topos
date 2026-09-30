@@ -4,6 +4,7 @@ export {
   type PluginActivation,
   type PluginActivationRequest,
   type PluginContribution,
+  type PluginContributionSink,
 } from './activation.js';
 export {
   ScopeExpiredError,
@@ -24,7 +25,13 @@ export {
   type PluginCandidate,
   type PluginCandidateSource,
   type PluginPipelineResult,
+  type PluginPipelineOptions,
 } from './candidate-pipeline.js';
+export {
+  createPluginContributionRegistry,
+  type OwnedPluginContribution,
+  type PluginContributionRegistry,
+} from './contribution-registry.js';
 export {
   discoverInstalledPlugins,
   pluginPackageDigest,
@@ -35,6 +42,7 @@ export {
 } from './installed-discovery.js';
 export {
   generateBundledPluginCatalog,
+  parseBundledPluginCatalog,
   parsePluginDistributionPolicy,
   PluginCatalogError,
   type BundledPluginCatalog,
@@ -55,3 +63,13 @@ export {
   generateWorkspaceBundledPluginCatalog,
   stageWorkspaceBundledPluginCatalog,
 } from './workspace-catalog.js';
+export {
+  startPluginRuntimeHost,
+  type PluginRuntimeDiagnostic,
+  type PluginRuntimeHost,
+  type PluginRuntimeHostOptions,
+} from './host-runtime.js';
+export {
+  startFilesystemPluginRuntimeHost,
+  type FilesystemPluginRuntimeHostOptions,
+} from './filesystem-host.js';

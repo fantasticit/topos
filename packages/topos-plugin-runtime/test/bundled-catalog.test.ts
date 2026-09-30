@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PluginCatalogError,
   generateBundledPluginCatalog,
+  parseBundledPluginCatalog,
   parsePluginDistributionPolicy,
 } from '@/index.js';
 
@@ -93,7 +94,12 @@ describe('bundled plugin catalog', () => {
         profiles: {
           desktop: {
             plugins: [
-              { package: '@scope/missing', trusted: true, removable: false, nativeCapabilities: [] },
+              {
+                package: '@scope/missing',
+                trusted: true,
+                removable: false,
+                nativeCapabilities: [],
+              },
             ],
           },
         },
@@ -107,7 +113,12 @@ describe('bundled plugin catalog', () => {
         profiles: {
           desktop: {
             plugins: [
-              { package: '@scope/consumer', trusted: true, removable: false, nativeCapabilities: [] },
+              {
+                package: '@scope/consumer',
+                trusted: true,
+                removable: false,
+                nativeCapabilities: [],
+              },
             ],
           },
         },
@@ -128,6 +139,34 @@ describe('bundled plugin catalog', () => {
         parsePluginDistributionPolicy(JSON.stringify(policy)),
         'desktop',
         packages,
+      ),
+    ).toThrowError(PluginCatalogError);
+  });
+
+  it('严格解析生成物并拒绝逃离 catalog 根的包路径', () => {
+    const one = manifest('@scope/base');
+    const catalog = {
+      version: 1,
+      profile: 'desktop',
+      entries: [
+        {
+          manifest: one,
+          packageRoot: 'packages/base/digest',
+          digest: `sha256:${'a'.repeat(64)}`,
+          pluginKey: 'p_QHNjb3BlL2Jhc2U',
+          policy: { trusted: true, removable: false, nativeCapabilities: [] },
+          dependencyClosure: [],
+        },
+      ],
+    };
+
+    expect(parseBundledPluginCatalog(JSON.stringify(catalog))).toEqual(catalog);
+    expect(() =>
+      parseBundledPluginCatalog(
+        JSON.stringify({
+          ...catalog,
+          entries: [{ ...catalog.entries[0], packageRoot: '../outside' }],
+        }),
       ),
     ).toThrowError(PluginCatalogError);
   });

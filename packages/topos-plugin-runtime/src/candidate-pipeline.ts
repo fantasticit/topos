@@ -1,7 +1,11 @@
 import type { PluginState, ToposPluginManifest } from '@topos/plugin-contract';
 import type { ToposPluginModule } from '@topos/plugin-node-api';
 
-import { activatePlugin, type PluginActivation } from './activation.js';
+import {
+  activatePlugin,
+  type PluginActivation,
+  type PluginContributionSink,
+} from './activation.js';
 import { resolvePluginGraph } from './dependency-graph.js';
 
 export type PluginCandidateSource = 'bundled' | 'installed';
@@ -28,15 +32,15 @@ export interface PluginPipelineResult {
   revoke(): Promise<void>;
 }
 
+export interface PluginPipelineOptions {
+  readonly contributionSink?: PluginContributionSink;
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function unavailable(
-  pluginId: string,
-  code: string,
-  reason: string,
-): PluginActivationOutcome {
+function unavailable(pluginId: string, code: string, reason: string): PluginActivationOutcome {
   return Object.freeze({ pluginId, state: 'unavailable', code, reason, contributionKeys: [] });
 }
 
@@ -52,9 +56,7 @@ function failed(pluginId: string, error: unknown): PluginActivationOutcome {
 
 function active(activation: PluginActivation): PluginActivationOutcome {
   const contributionKeys = Object.freeze(
-    activation.registrations
-      .map((one) => `${one.contributionKind}:${one.contributionId}`)
-      .sort(),
+    activation.registrations.map((one) => `${one.contributionKind}:${one.contributionId}`).sort(),
   );
   if (activation.missingDeclarations.length > 0) {
     return Object.freeze({
@@ -79,6 +81,7 @@ function activated(outcome: PluginActivationOutcome | undefined): boolean {
 
 export async function activateCandidates(
   candidates: readonly PluginCandidate[],
+  options: PluginPipelineOptions = {},
 ): Promise<PluginPipelineResult> {
   const graph = resolvePluginGraph(candidates.map((one) => one.manifest));
   const candidatesById = new Map(candidates.map((one) => [one.manifest.id, one]));
@@ -120,6 +123,9 @@ export async function activateCandidates(
         manifest,
         generation: 1,
         activate: module.activate.bind(module),
+        ...(options.contributionSink === undefined
+          ? {}
+          : { contributionSink: options.contributionSink }),
       });
       activations.push(activation);
       outcomes.set(manifest.id, active(activation));

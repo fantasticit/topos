@@ -8,9 +8,14 @@ import type {
 
 import { createScopeEpoch } from './scope.js';
 
+export interface PluginContributionSink {
+  register(plugin: PluginIdentity, kind: string, id: string, value: unknown): () => void;
+}
+
 export interface PluginActivationRequest extends ToposPluginModule {
   readonly manifest: ToposPluginManifest;
   readonly generation: number;
+  readonly contributionSink?: PluginContributionSink;
 }
 
 export interface PluginActivation {
@@ -124,7 +129,16 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
           `插件 ${plugin.id} 重复注册贡献 ${key}。`,
         );
       }
-      const handle = registration(plugin, contributionKind, contributionId, revokeContribution);
+      const revokeFromSink = request.contributionSink?.register(
+        plugin,
+        contributionKind,
+        contributionId,
+        value,
+      );
+      const handle = registration(plugin, contributionKind, contributionId, async () => {
+        revokeFromSink?.();
+        await revokeContribution();
+      });
       handles.push(handle);
       contributions.push(Object.freeze({ kind: contributionKind, id: contributionId, value }));
       return handle;

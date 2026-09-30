@@ -1,10 +1,35 @@
-import { pluginKeyOf, type ToposPluginManifest } from '@topos/plugin-contract';
+import path from 'node:path';
+
+import {
+  parseToposPluginManifest,
+  pluginKeyOf,
+  type ToposPluginManifest,
+} from '@topos/plugin-contract';
 
 import { resolvePluginGraph } from './dependency-graph.js';
 
 const POLICY_KEYS = ['version', 'profiles'] as const;
 const PROFILE_KEYS = ['plugins'] as const;
 const SELECTION_KEYS = ['package', 'trusted', 'removable', 'nativeCapabilities'] as const;
+const CATALOG_KEYS = ['version', 'profile', 'entries'] as const;
+const CATALOG_ENTRY_KEYS = [
+  'manifest',
+  'packageRoot',
+  'digest',
+  'pluginKey',
+  'policy',
+  'dependencyClosure',
+] as const;
+const MANIFEST_KEYS = [
+  'id',
+  'version',
+  'protocol',
+  'runtime',
+  'capability',
+  'declares',
+  'annotations',
+  'extensions',
+] as const;
 
 export interface PluginDistributionSelection {
   readonly package: string;
@@ -92,6 +117,19 @@ function stringArrayOf(value: unknown, name: string): readonly string[] {
   return Object.freeze(value.map((item, index) => stringOf(item, `${name}[${index}]`)));
 }
 
+function packagePathOf(value: unknown, name: string): string {
+  const candidate = stringOf(value, name);
+  const segments = candidate.split('/');
+  if (
+    path.isAbsolute(candidate) ||
+    candidate.includes('\\') ||
+    segments.some((segment) => segment === '' || segment === '.' || segment === '..')
+  ) {
+    return fail(`${name} 必须是 catalog 根内的相对路径。`);
+  }
+  return candidate;
+}
+
 function selectionOf(value: unknown, name: string): PluginDistributionSelection {
   const raw = objectOf(value, name);
   rejectUnknown(raw, SELECTION_KEYS, name);
@@ -111,9 +149,7 @@ function profileOf(value: unknown, name: string): PluginDistributionProfile {
   }
   return Object.freeze({
     plugins: Object.freeze(
-      raw.plugins.map((selection, index) =>
-        selectionOf(selection, `${name}.plugins[${index}]`),
-      ),
+      raw.plugins.map((selection, index) => selectionOf(selection, `${name}.plugins[${index}]`)),
     ),
   });
 }
@@ -215,4 +251,88 @@ export function generateBundledPluginCatalog(
     });
   });
   return Object.freeze({ version: 1, profile: profileName, entries: Object.freeze(entries) });
+}
+
+function manifestOf(value: unknown, name: string): ToposPluginManifest {
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, MANIFEST_KEYS, name);
+  const protocol = objectOf(raw.protocol, `${name}.protocol`);
+  rejectUnknown(protocol, ['major', 'minor'], `${name}.protocol`);
+  if (!Number.isSafeInteger(protocol.major) || !Number.isSafeInteger(protocol.minor)) {
+    return fail(`${name}.protocol 必须是非负整数版本。`);
+  }
+  return parseToposPluginManifest(
+    JSON.stringify({
+      name: stringOf(raw.id, `${name}.id`),
+      version: stringOf(raw.version, `${name}.version`),
+      toposPlugin: {
+        protocol: `${String(protocol.major)}.${String(protocol.minor)}`,
+        runtime: raw.runtime,
+        capability: raw.capability,
+        declares: raw.declares,
+        ...(raw.annotations === undefined ? {} : { annotations: raw.annotations }),
+        ...(raw.extensions === undefined ? {} : { extensions: raw.extensions }),
+      },
+    }),
+  );
+}
+
+function catalogPolicyOf(value: unknown, name: string): BundledPluginCatalogEntry['policy'] {
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, ['trusted', 'removable', 'nativeCapabilities'], name);
+  return Object.freeze({
+    trusted: booleanOf(raw.trusted, `${name}.trusted`),
+    removable: booleanOf(raw.removable, `${name}.removable`),
+    nativeCapabilities: stringArrayOf(raw.nativeCapabilities, `${name}.nativeCapabilities`),
+  });
+}
+
+function catalogEntryOf(value: unknown, index: number): BundledPluginCatalogEntry {
+  const name = `plugin catalog.entries[${index}]`;
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, CATALOG_ENTRY_KEYS, name);
+  const manifest = manifestOf(raw.manifest, `${name}.manifest`);
+  const pluginKey = stringOf(raw.pluginKey, `${name}.pluginKey`);
+  if (pluginKey !== pluginKeyOf(manifest.id)) {
+    return fail(`${name}.pluginKey 与插件 id 不匹配。`);
+  }
+  const digest = stringOf(raw.digest, `${name}.digest`);
+  if (!/^sha256:[a-f0-9]{64}$/u.test(digest)) {
+    return fail(`${name}.digest 必须是 sha256 摘要。`);
+  }
+  return Object.freeze({
+    manifest,
+    packageRoot: packagePathOf(raw.packageRoot, `${name}.packageRoot`),
+    digest,
+    pluginKey,
+    policy: catalogPolicyOf(raw.policy, `${name}.policy`),
+    dependencyClosure: stringArrayOf(raw.dependencyClosure, `${name}.dependencyClosure`),
+  });
+}
+
+export function parseBundledPluginCatalog(text: string): BundledPluginCatalog {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    return fail('plugin catalog 不是合法 JSON。', error);
+  }
+  const raw = objectOf(parsed, 'plugin catalog');
+  rejectUnknown(raw, CATALOG_KEYS, 'plugin catalog');
+  if (raw.version !== 1) {
+    return fail('plugin catalog version 必须是 1。');
+  }
+  if (!Array.isArray(raw.entries)) {
+    return fail('plugin catalog.entries 必须是数组。');
+  }
+  const entries = Object.freeze(raw.entries.map(catalogEntryOf));
+  const ids = entries.map((entry) => entry.manifest.id);
+  if (new Set(ids).size !== ids.length) {
+    return fail('plugin catalog 含重复插件 id。');
+  }
+  return Object.freeze({
+    version: 1,
+    profile: stringOf(raw.profile, 'plugin catalog.profile'),
+    entries,
+  });
 }

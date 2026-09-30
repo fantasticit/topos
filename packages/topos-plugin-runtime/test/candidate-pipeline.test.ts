@@ -2,7 +2,11 @@ import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { ToposPluginModule } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
-import { activateCandidates, type PluginCandidate } from '@/index.js';
+import {
+  activateCandidates,
+  createPluginContributionRegistry,
+  type PluginCandidate,
+} from '@/index.js';
 
 const manifest: ToposPluginManifest = {
   id: '@scope/fixture-plugin',
@@ -30,10 +34,7 @@ const manifest: ToposPluginManifest = {
   },
 };
 
-function candidate(
-  source: PluginCandidate['source'],
-  dispose: () => void,
-): PluginCandidate {
+function candidate(source: PluginCandidate['source'], dispose: () => void): PluginCandidate {
   const module: ToposPluginModule = {
     activate(registrar) {
       registrar.register('control', 'status', { handle: 'status' }, dispose);
@@ -120,5 +121,32 @@ describe('统一插件候选管线', () => {
         missingDeclarations: ['prompt:missing-prompt'],
       },
     ]);
+  });
+
+  it('通用注册表按 owner 暴露贡献，并在停用后先移除再执行插件清理', async () => {
+    const observed: number[] = [];
+    const registry = createPluginContributionRegistry();
+    const result = await activateCandidates(
+      [
+        candidate('bundled', () => {
+          observed.push(registry.list().length);
+        }),
+      ],
+      { contributionSink: registry },
+    );
+
+    expect(registry.list('control')).toEqual([
+      expect.objectContaining({
+        plugin: expect.objectContaining({ id: manifest.id }),
+        kind: 'control',
+        id: 'status',
+        value: { handle: 'status' },
+      }),
+    ]);
+
+    await result.revoke();
+
+    expect(registry.list()).toEqual([]);
+    expect(observed).toEqual([0]);
   });
 });
