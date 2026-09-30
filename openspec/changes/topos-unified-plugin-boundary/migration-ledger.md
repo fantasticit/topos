@@ -10,7 +10,7 @@
 
 保护集合为 `topos-core`、`topos-host`、`topos-app`、`topos-cli`、`topos-desktop`。基线扫描
 命令使用具体 manifest 包名的闭合集合执行 `rg -n`；基线共命中 **1142** 行，当前为
-**1084** 行。表中 `C/H/A/L/D`
+**1077** 行。表中 `C/H/A/L/D`
 依次表示 core/host/app/cli/desktop 的命中行数。数字不是工作量估算，只是防止引用在迁移中
 被漏掉或改名藏匿；最终验收值必须全部为 `0/0/0/0/0`。
 
@@ -38,7 +38,7 @@
 | `@topos/plugin-image-generation`    | tool                                                                           |    2/11/0/6/1 | tool descriptor                                                          | core 具名端口/事件；host/CLI 模型绑定；desktop 产物；测试                                                                 | 待迁出 |
 | `@topos/plugin-mcp`                 | provider slot                                                                  |   0/40/10/8/1 | manifest、通用 slot 物化与 provider 形状校验                             | host MCP runtime/RPC/connector registry；app 页面/store；CLI 命令；desktop 产物；测试/alias                               | 待迁出 |
 | `@topos/plugin-wiki`                | 4 tools · prompt · 4 controls · surface                                        |   1/15/24/8/0 | tool descriptor；配置自读；route 已由插件自构建 HTML 经隔离 surface 加载 | core path 字段；host/CLI prompt/config/commands；app gallery/夹具/平台测试/alias 与包依赖；旧页面入口仅待随测试迁回后删除 | 待迁出 |
-| `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service                   |  4/97/57/29/0 | tool descriptor；配置自读                                                | core automation policy/health；host 调度/RPC/诊断；app 页面/store；CLI 命令/探针；大量平台测试/alias                      | 待迁出 |
+| `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service                   |  4/97/50/29/0 | tool descriptor；配置自读；route 已由插件自构建 HTML 经隔离 surface 加载 | core automation policy/health；host 调度/RPC/诊断；app 诊断面/store/gallery/平台测试/alias 与包依赖；CLI 命令/探针        | 待迁出 |
 | `@topos/plugin-assistant-channels`  | provider slot                                                                  |    0/38/9/0/0 | manifest、通用 slot 物化与 provider 形状校验                             | host assistants/connectors 生命周期与 RPC；app 页面/store；测试/alias                                                     | 待迁出 |
 | `@topos/plugin-desktop-pet`         | tool                                                                           |    0/6/38/0/1 | tool descriptor                                                          | host config；app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                                  | 待迁出 |
 | `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor                                |   0/73/8/30/1 | 通用 agent descriptor                                                    | host supervisor/队列/RPC/事件；app DTO/页面；CLI 命令/runtime；desktop 产物；测试/alias                                   | 待迁出 |
@@ -82,6 +82,9 @@
   消息通道槽 ID 改错后该用例变红，逐字节恢复后通过。飞书、微信与企业微信均不再出现在
   Host 依赖、alias 或具体行为测试中。
 - 组合根生命周期：CLI `runCli` 与 host `daemon-lifecycle` 验证激活及逆序撤销。
+- automation route：插件包 `standalone-surface` 契约钉住 HTML 入口与 UI API 单轨；app
+  `automation-route` 只靠 `plugin.list` 和 `plugin.surface.open` 进入隔离 iframe。把 manifest
+  入口改回旧 JS 后契约用例 1 条变红，恢复后全包 554 条通过。
 - 桌面发行目录：`topos-desktop/test/sidecar-bundle.test.ts` 从唯一发行策略生成独立 catalog，
   校验所选插件入口完整；Tauri 资源与 Windows 免安装包均携带同一目录，Rust 壳只通过
   `TOPOS_PLUGIN_CATALOG_ROOT` 通用环境变量交给 Host。破坏免安装包的 catalog 清单文件名后

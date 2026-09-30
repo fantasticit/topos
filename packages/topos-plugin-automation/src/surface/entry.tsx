@@ -6,8 +6,7 @@ import { createAutomationService } from './data/automation-service.js';
 import { useAutomation } from './application/use-automation.js';
 import { emptyAutomation } from './model/automation-view.js';
 import { AutomationPane } from './ui/AutomationPane.js';
-const CHAT_CREATE_PROMPT =
-  '请通过对话帮我创建一个定时任务。先通过问答逐项确认任务名称、任务内容、运行周期、工作区和权限，再调用定时任务工具保存；不要在信息不完整时自行猜测。';
+import { AUTOMATION_CHAT_CREATE_PROMPT } from './chat-create-prompt.js';
 function AutomationSurface({ active, context }: SurfaceProps) {
   const service = useMemo(() => createAutomationService(context.bridge), [context.bridge]);
   const [snapshot, setSnapshot] = useState(emptyAutomation);
@@ -29,7 +28,7 @@ function AutomationSurface({ active, context }: SurfaceProps) {
       editor={{
         ...context,
         skills: listedSkills(context.assets),
-        onChatCreate: () => context.onCompose(CHAT_CREATE_PROMPT),
+        onChatCreate: () => context.onCompose(AUTOMATION_CHAT_CREATE_PROMPT),
       }}
     />
   );

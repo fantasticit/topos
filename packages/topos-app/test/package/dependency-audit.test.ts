@@ -245,7 +245,6 @@ describe('依赖与层边界', () => {
       '@topos/core/thinking',
       '@topos/plugin-contract',
       '@topos/doctor',
-      '@topos/plugin-automation',
       '@topos/plugin-desktop-pet/browser',
       '@topos/plugin-mcp/connectors',
       /*
@@ -259,13 +258,11 @@ describe('依赖与层边界', () => {
       // 协作页入口的模块图只有 React、UI 组件与宿主 RPC 契约，不引入 `./node`。
       '@topos/plugin-team/surface/entry.js',
       /*
-       * 插件页的**元数据**（名字、图标、布局）取这两个 `browser` 出口：文件里一个 import
+       * 协作页的**元数据**（名字、图标、布局）取 `browser` 出口：文件里一个 import
        * 都没有，是纯常量。页面组件本身按需加载（`app/routing/plugin-surfaces.ts`）。
        */
       '@topos/plugin-team/browser',
-      '@topos/plugin-automation/browser',
       '@topos/plugin-trajectory/surface/entry.js',
-      '@topos/plugin-automation/surface/entry.js',
       '@topos/plugin-automation/surface/diagnostics/entry.js',
       /*
        * 第二个窄子入口。**同样只有子路径在表上**：成员 `ref` 的格式（造 + 解）住在那一个

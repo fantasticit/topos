@@ -24,8 +24,8 @@ import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 afterEach(cleanup);
 
 describe('路由表认得这条路由', () => {
-  it('「定时任务」在主路由表里', () => {
-    expect(PLUGIN_SURFACES.some((surface) => surface.id === 'automation')).toBe(true);
+  it('「定时任务」不在 app 的编译期插件注册表里', () => {
+    expect(PLUGIN_SURFACES.some((surface) => surface.id === 'automation')).toBe(false);
   });
 });
 
@@ -110,23 +110,49 @@ describe('侧栏：有一个够得着的去处', () => {
 });
 
 describe('主区：这条路由真有正文', () => {
-  it('停在已注册插件的路由时挂载插件页面', async () => {
+  it('停在目录声明的插件路由时挂载隔离页面', async () => {
     const bridge = createFakeHost();
-    const call = bridge.call.bind(bridge);
-    bridge.call = async (method, params) =>
-      method === 'capability.list'
-        ? [
-            {
-              id: 'automation',
-              enabled: true,
-              selfEnabled: true,
-              requires: [],
-              packageName: '@topos/plugin-automation',
-            },
-          ]
-        : call(method, params);
+    Object.defineProperty(bridge, 'previewOrigin', { value: 'http://127.0.0.1:43110' });
+    const inner = bridge.call.bind(bridge);
+    bridge.call = async (method, params) => {
+      if (method === 'plugin.list') {
+        return [
+          {
+            id: '@topos/plugin-automation',
+            version: '0.0.1',
+            digest: 'sha256:automation',
+            source: 'bundled',
+            state: 'active',
+            capability: { title: '定时任务', description: '按计划执行任务。', icon: null },
+            surfaces: [
+              {
+                id: 'automation',
+                title: '定时任务',
+                icon: 'calendar-clock',
+                slot: 'route',
+                layout: 'page',
+                lifecycle: 'runtime',
+              },
+            ],
+          },
+        ];
+      }
+      if (method === 'plugin.surface.open') {
+        return {
+          path: '/plugin-surface/opaque/dist/surface-app/index.html',
+          nonce: 'automation-nonce',
+          sessionToken: 'automation-session',
+          generation: 1,
+        };
+      }
+      return inner(method, params);
+    };
     render(<App bridge={bridge} initial={{ ...initialState(), route: 'automation' }} />);
-    await waitFor(() => expect(document.querySelector('[data-view="automation"]')).not.toBeNull());
+    await waitFor(() => {
+      const frame = document.querySelector('iframe[data-plugin-surface="automation"]');
+      expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
+      expect(frame?.getAttribute('src')).toContain('/dist/surface-app/index.html');
+    });
   });
 
   /** 这一页没有输入框——它不是一段对话（`composerPlacementOf` 的兜底就是这条）。 */

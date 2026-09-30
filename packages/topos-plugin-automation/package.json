@@ -49,7 +49,7 @@
           "icon": "calendar-clock",
           "slot": "route",
           "layout": "page",
-          "entry": "dist/surface/entry.js",
+          "entry": "dist/surface-app/index.html",
           "lifecycle": "runtime"
         }
       ],
@@ -148,7 +148,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -160,11 +160,13 @@
     "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "dayjs": "^1.11.11",
     "proper-lockfile": "4.1.2",
-    "react": "19.2.8"
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -175,6 +177,7 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

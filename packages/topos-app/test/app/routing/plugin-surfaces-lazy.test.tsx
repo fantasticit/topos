@@ -38,15 +38,10 @@ function metadataOf(surface: SurfaceDefinition): Record<string, unknown> {
 
 describe('插件页', () => {
   it('元数据与各插件入口里的定义逐项一致', async () => {
-    const entries = await Promise.all([
-      vi.importActual<typeof import('@topos/plugin-team/surface/entry.js')>(
-        '@topos/plugin-team/surface/entry.js',
-      ),
-      vi.importActual<typeof import('@topos/plugin-automation/surface/entry.js')>(
-        '@topos/plugin-automation/surface/entry.js',
-      ),
-    ]);
-    const expected = [entries[0].agentCollaborationSurface, entries[1].automationSurface];
+    const entry = await vi.importActual<typeof import('@topos/plugin-team/surface/entry.js')>(
+      '@topos/plugin-team/surface/entry.js',
+    );
+    const expected = [entry.agentCollaborationSurface];
     expect(PLUGIN_SURFACES.map((surface) => metadataOf(surface))).toEqual(
       expected.map((surface) => metadataOf(surface)),
     );
