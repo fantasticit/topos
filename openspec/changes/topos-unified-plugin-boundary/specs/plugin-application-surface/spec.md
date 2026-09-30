@@ -1,0 +1,229 @@
+# 插件应用界面规范
+
+## ADDED Requirements
+
+### Requirement: 通用界面槽
+
+app SHALL 依据 manifest、management 与运行时句柄渲染通用界面槽，支持 `route`、`settings`、
+`transcript-card` 与 `composer-addon`。app SHALL NOT 为具体插件维护页面、图标、描述、
+排序映射或独立原生窗口状态。
+
+#### Scenario: 插件贡献路由与设置
+
+- **GIVEN** 一个新插件声明路由页和设置页
+- **WHEN** 插件启用且界面入口加载成功
+- **THEN** app SHALL 在声明位置展示导航入口与设置内容
+- **AND** SHALL NOT 要求修改 app 路由表或插件 surface 常量
+
+#### Scenario: 插件禁用
+
+- **GIVEN** 插件正在显示 runtime 工作台面板
+- **WHEN** 插件进入 draining 或 disabled 状态
+- **THEN** app SHALL 停止创建新界面实例
+- **AND** SHALL 关闭或替换现有实例为一致的状态页
+- **AND** SHALL 清除该插件的订阅和临时句柄
+
+#### Scenario: disabled 插件修复配置
+
+- **GIVEN** 插件已受信且协议兼容，但行为状态为 disabled、migration-pending 或 unavailable
+- **WHEN** 用户打开该插件声明的 management settings surface
+- **THEN** app MAY 启动该隔离 surface，而 SHALL NOT 调用 runtime `activate()`
+- **AND** surface SHALL 只取得 schema 配置、模型绑定与迁移状态桥
+- **AND** route、transcript-card 与 composer-addon SHALL 保持不可启动
+
+#### Scenario: management surface 不可用
+
+- **GIVEN** management surface 崩溃或资源损坏
+- **WHEN** 用户需要修复插件配置
+- **THEN** app SHALL 提供身份无关的 JSON Schema 配置恢复编辑器
+- **AND** 编辑器 SHALL NOT 包含任何官方插件字段、缺省值或条件分支
+
+#### Scenario: disabled 插件首次录入凭据
+
+- **GIVEN** 插件已受信但因缺少 secret slot 而 disabled 或 unavailable
+- **WHEN** management surface 调用通用 `secretSet(slotId, value)`
+- **THEN** host SHALL 只接受 manifest/schema 已声明的 slot 并把明文写入通用凭据 vault
+- **AND** app、配置文档、日志、receipt 与后续 surface read SHALL NOT 得到该明文
+- **AND** 操作 SHALL NOT 依赖 runtime control 或激活插件
+
+#### Scenario: redacted 配置更新不删除凭据
+
+- **GIVEN** 插件已有 secret 且 `config.read` 只返回普通字段与 secret status
+- **WHEN** management surface patch 一个非 secret 配置路径
+- **THEN** host SHALL 保留原 secret
+- **AND** 普通 patch 触及 secret path SHALL 被拒绝
+- **WHEN** 用户显式调用 `secretClear`
+- **THEN** 对应 secret SHALL 删除且 status 更新为 absent
+
+#### Scenario: 插件贡献命令面板入口
+
+- **GIVEN** 插件 manifest 声明一个 `command-palette` app action 指向自己的 surface
+- **WHEN** 插件启用
+- **THEN** app SHALL 从 catalog 展示该入口并用通用 action executor 打开 surface
+- **AND** app SHALL NOT import 插件 callback、复制插件文案或增加 plugin id 分支
+
+#### Scenario: 自定义转录呈现
+
+- **GIVEN** 插件需要平台闭合 presentation atoms 无法表达的交互卡片
+- **WHEN** 插件声明转录呈现
+- **THEN** 它 SHALL 提供隔离的 `transcript-card` surface
+- **AND** app SHALL NOT import、注册或实现该插件的 renderer
+
+#### Scenario: 通用 transcript surface instance
+
+- **GIVEN** 已记录事件封存了 `surface-instance`、payload 引用和闭合 fallback descriptor
+- **WHEN** host 重放该事件且对应 runtime transcript surface active
+- **THEN** host SHALL 签发绑定 plugin、surface、session、event seq、payload digest、generation 与连接 epoch 的只读 instance handle
+- **AND** app SHALL 只按 descriptor/surface-instance/none 分派，不检查事件名
+- **AND** surface SHALL 只能用通用 `presentation.read` 读取该 handle 所属 payload
+
+#### Scenario: transcript 插件不可用
+
+- **GIVEN** 历史事件的 transcript surface 已停用、未安装、崩溃或版本不兼容
+- **WHEN** app 呈现该事件
+- **THEN** app SHALL 使用事件中封存的闭合 fallback descriptor
+- **AND** SHALL NOT 恢复 work/team/subagent/artifact 等事件 switch
+
+### Requirement: 隔离界面执行域
+
+插件界面 SHALL 运行在与 app 主 JavaScript realm 隔离的执行域中。插件 SHALL NOT 直接 import app 内部模块、访问 host transport、读取凭据或遍历主界面 DOM。
+
+#### Scenario: 界面入口执行
+
+- **GIVEN** app 准备加载插件界面入口
+- **WHEN** 隔离容器启动
+- **THEN** iframe SHALL 只带 `sandbox="allow-scripts"`
+- **AND** 插件 SHALL 只获得版本化的 UI bridge、主题令牌、国际化消息和获授权贡献句柄
+- **AND** SHALL NOT 获得 app store、React root、原始 sidecar transport 或文件系统对象
+
+#### Scenario: 插件界面崩溃
+
+- **GIVEN** 一个插件界面抛出未处理错误
+- **WHEN** 隔离容器检测到崩溃
+- **THEN** app SHALL 只替换该插件所属 surface 为失败态
+- **AND** app 主界面及其他插件 surface SHALL 继续工作
+
+### Requirement: 受控消息 broker
+
+插件界面与 host 的通信 SHALL 经 app broker 转发。broker SHALL 校验插件身份、surface 实例、操作、schema、权限、速率、取消和生命周期。
+
+#### Scenario: 越权调用
+
+- **GIVEN** 插件界面请求一个未授权贡献句柄
+- **WHEN** broker 收到消息
+- **THEN** broker SHALL 拒绝转发
+- **AND** SHALL 返回不包含敏感细节的结构化错误
+- **AND** SHALL 记录可诊断的安全事件
+
+#### Scenario: surface 被销毁后的消息
+
+- **GIVEN** 一个 surface 实例已关闭
+- **WHEN** 旧实例发送迟到消息
+- **THEN** broker SHALL 拒绝该消息
+- **AND** SHALL NOT 重建订阅或重新激活插件
+
+#### Scenario: opaque origin 首帧握手
+
+- **GIVEN** sandboxed iframe 没有 `allow-same-origin`
+- **WHEN** surface 发送首帧握手
+- **THEN** app SHALL 用 `event.source` 与一次性 session nonce 验证发送方
+- **AND** 验证后 SHALL 转交独占 `MessagePort`
+- **AND** app SHALL 关闭该 surface 的全局 `message` 监听
+
+### Requirement: surface 资源隔离交付
+
+host SHALL 从已验证 catalog 为 surface 提供按插件摘要和 surface session 绑定的只读资源。远程部署
+SHALL 使用独立 HTTPS origin；本地部署 SHALL 使用具有相同安全语义的 loopback 或已审计自定义协议。
+
+#### Scenario: 网页加载远程插件界面
+
+- **GIVEN** 网页 app 已连接 remote-host 且插件 surface 获准显示
+- **WHEN** app 创建隔离容器
+- **THEN** app SHALL 只取得不可猜的短期 surface URL
+- **AND** 插件资源 SHALL 匹配 catalog 摘要并带严格 CSP
+- **AND** CSP SHALL 禁止 iframe 直连网络、表单、顶层导航、子 frame 与 object
+- **AND** 响应 SHALL 使用精确 MIME、`no-referrer` 与 `nosniff`
+- **AND** 该 origin SHALL 与 app、控制 API 和用户内容隔离
+
+#### Scenario: 插件升级
+
+- **GIVEN** 插件内容摘要发生变化
+- **WHEN** 新版本获信并激活
+- **THEN** 旧 surface URL、缓存键和消息端口 SHALL 全部失效
+- **AND** app SHALL 重新建立 surface session
+
+### Requirement: 界面元数据归属插件
+
+插件名称、说明、图标、分组、排序建议、surface 声明和用户可见能力摘要 SHALL 来自插件自身的可本地化元数据。app MAY 应用统一排序和产品措辞规则，但 SHALL NOT 保存具体插件副本。
+
+#### Scenario: 元数据更新
+
+- **GIVEN** 插件升级并修改自己的名称、图标或说明
+- **WHEN** 新 manifest 生效
+- **THEN** app SHALL 展示新元数据
+- **AND** SHALL NOT 需要同步修改 app 源码
+
+### Requirement: app 不保留插件影子实现
+
+app SHALL NOT 保存具体插件的 DTO、reducer、store、hook、组件、文案、命令、路由或 lazy wrapper。
+插件 surface 停用或未安装时，其实现字节 SHALL 不出现在 app 自身 bundle 中。
+
+#### Scenario: 空 catalog 的 app 构建
+
+- **GIVEN** app 构建时具体插件包不可解析且运行时 catalog 为空
+- **WHEN** app 启动
+- **THEN** app SHALL 只加载平台 shell、通用 slot host 与 broker
+- **AND** SHALL NOT 包含 memory、MCP、team、desktop-pet 或其他官方插件的页面与状态代码
+
+### Requirement: 一致的状态与降级
+
+app SHALL 通用呈现 discovering、approval-required、disabled、migration-pending、activating、active、
+draining、failed 与 incompatible 状态。状态判据 SHALL 有唯一来源且不得只靠颜色表达。
+
+权威枚举还 SHALL 包含 `unavailable`、`degraded` 与 `disabled-with-leaks`；app 不得另造同义状态。
+
+#### Scenario: sidecar 断连
+
+- **GIVEN** 插件 surface 正在显示
+- **WHEN** app 与 sidecar 连接中断
+- **THEN** surface SHALL 进入不可操作但可解释的降级态
+- **AND** SHALL 保留用户可安全保留的本地输入
+- **AND** 重连后 SHALL 重新取得有效句柄而不是复用失效句柄
+
+#### Scenario: 减少动态效果
+
+- **GIVEN** 用户启用了减少动态效果
+- **WHEN** 插件状态或 surface 切换
+- **THEN** app 与插件 UI bridge SHALL 使用无位移动画或即时切换
+- **AND** 信息层级与状态可辨识度 SHALL 保持不变
+
+### Requirement: 界面实现前置设计门禁
+
+任何影响插件管理页、设置页或插件 surface 容器的实现 SHALL 在编码前提交本 change 下的 UX 初稿与状态说明，并按仓库 UX 规则验收。
+
+#### Scenario: 尚无 UX 初稿
+
+- **GIVEN** 界面实现任务准备开始
+- **WHEN** 对应初稿、窄窗、亮暗主题、失败态或减少动态效果说明缺失
+- **THEN** 界面实现 SHALL 保持阻塞
+- **AND** 缺失项 SHALL 先补入本 change 的 design/spec 资产
+
+### Requirement: app effect 不依赖 surface
+
+app SHALL 在 host 连接层处理版本化通用 app effects，不要求对应插件 surface 已打开。处理器 SHALL
+依据 effect kind 与 capability schema 分派，不得依据 plugin id 编写分支。
+
+#### Scenario: 重连后恢复声明式状态
+
+- **GIVEN** app 断连前收到过外观 desired state
+- **WHEN** app 重连并取得新 connection epoch
+- **THEN** app SHALL 丢弃旧句柄与旧 ack
+- **AND** SHALL 只应用 host 为新 epoch 重放的最新 desired state
+
+#### Scenario: catalog generation 变化但 tombstone 丢失
+
+- **GIVEN** app 已应用某插件 generation 的 desired state
+- **AND** app 在断线期间漏收了该 generation 的 tombstone
+- **WHEN** 重连后的 catalog 表明该 generation 已失效
+- **THEN** app SHALL 依据本地已应用所有权表执行该 effect kind 的 reset
+- **AND** SHALL NOT 等待旧插件再次发送消息

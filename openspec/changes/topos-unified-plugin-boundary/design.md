@@ -1,0 +1,1173 @@
+# 设计：统一插件协议与零侵入边界
+
+## 1. 不变量
+
+本设计先钉边界，再谈 API。以下七条同时成立，少一条都不算完成。
+
+1. **依赖方向**：core、host、app 不依赖任何具体插件包；插件可以依赖公开平台 API，插件之间只
+   通过声明过的依赖与扩展槽相连。
+2. **组合根唯一**：具体主机接缝仍只由 CLI 与 host 两个组合根提供。插件只能请求能力，不能自己
+   `new` 存储、沙箱、进程执行器或模型传输实现。
+3. **模型可见即已记录**：插件事件与投影继续受现有来源印章和 fabricated string 守卫约束。
+4. **平台句柄按作用域失效**：用户 → 工作区 → 会话 → 运行；平台注册表不向上层保存下层对象，
+   所有签发句柄绑定 scope epoch，作用域结束后 fail-closed。同进程 installed 插件仍能把普通 JS
+   对象存入模块全局，平台不虚假承诺能检查其闭包；bundled 插件另以 lint、扫描和生命周期测试守纪律。
+5. **来源不改变能力语义**：bundled 与 installed 插件拿到同一注册面；来源只影响授信与更新。
+6. **部署位置不改变协议语义**：app 连接本地 sidecar 或远程 host 时使用同一控制与 surface 协议。
+7. **按贡献者可撤销**：注册的每一样东西都有 plugin id、作用域和 disposer；不能回答“谁注册的”
+   贡献不允许进入生产注册表。
+
+## 2. 术语
+
+| 名称 | 含义 |
+|---|---|
+| 插件包 | 带 `package.json#toposPlugin` 的可分发单元 |
+| 插件描述符 | 加载代码前解析出的静态、可审计事实 |
+| 插件模块 | 描述符 `runtime.entry` 指向、导出 `activate()` 的模块 |
+| bundled 来源 | 构建期收入发行目录、摘要随发行物固定的插件 |
+| installed 来源 | 用户数据根下、需要摘要授信的插件 |
+| 平台贡献 | 公共插件 API 定义、由 core/host/app/cli/desktop 通用消费的贡献原语 |
+| 扩展槽 | 某个插件拥有、供其他插件贡献实现的命名端口 |
+| surface | 运行在隔离 realm 中、挂入 app 某个通用位置的插件 UI |
+| local-host | 桌面壳在用户主机启动、只接受短期本地票据连接的 sidecar |
+| remote-host | 网页 app 通过 TLS 连接、在服务器或用户自管主机运行的 agent 服务 |
+| browser profile | 只提供浏览器安全能力的受限 profile，不等价于完整 Topos |
+
+“能力块”作为一种独立运行机制退役。迁移后它只可出现在历史文档中，不再出现在类型、控制面或
+用户界面中。
+
+## 3. 总体结构
+
+```text
+                build-time bundled catalog
+                           │
+<TOPOS_HOME>/plugins ──────┼──────► PluginDiscovery
+                           │              │
+                           │        parse + digest
+                           │              │
+                           └──────► trust policy
+                                          │
+                                   dependency graph
+                                          │
+                                   activate(registrar)
+                                          │
+         ┌────────────────────────────────┼─────────────────────────────────┐
+         │                                │                                 │
+   process/workspace                 session/run                      app surfaces
+   lifecycle registry             contribution registry             isolated realms
+         │                                │                                 │
+  background/control            tools/events/interceptors         message capability proxy
+```
+
+host 与 CLI 只提供 `PluginRuntimeHost`：发现源、作用域事实、平台接缝和日志出口。插件目录如何解释、
+依赖如何排序、贡献如何归属和撤销全部由共享插件运行时完成。
+
+app 只认一个版本化 host endpoint。桌面壳负责启动 local-host 并把一次性连接信息交给 app；网页部署
+从部署配置取得 remote-host endpoint。二者在 app 内必须经过同一个 client adapter，不能形成
+“Tauri 插件 API / Web 插件 API”两套界面路径。
+
+### 3.1 公共包与依赖方向
+
+统一协议不继续塞进 core，也不让 app 与 Node runtime 共用影子类型。新增四个领域无关公共包：
+
+| 包 | 内容 | 允许依赖 |
+|---|---|---|
+| `@topos/plugin-contract` | manifest schema、id 编码、状态、控制与 surface wire 信封 | 无 Node、React、core 依赖 |
+| `@topos/plugin-node-api` | Node runtime 插件使用的 registrar 与平台能力纯类型 | contract、core 公共类型；不得依赖 runtime |
+| `@topos/plugin-runtime` | discovery、依赖图、activation transaction、scope/epoch、registrar 实现 | contract、node-api、core 的通用 extension API |
+| `@topos/plugin-ui-api` | 浏览器 surface bridge、MessagePort client、主题与 i18n token | contract；无 React、Node、app 私有依赖 |
+
+依赖图固定为：
+
+```text
+app ───────────────► plugin-contract + plugin-ui-api
+host / cli ────────► core + plugin-contract + plugin-runtime
+runtime plugin ────► plugin-node-api (+ owning plugin public API)
+surface bundle ────► plugin-ui-api
+plugin-runtime ────► plugin-node-api + core public extension API
+core ──────────────► no concrete plugin, no plugin-runtime
+```
+
+`topos-desktop` 只实现通用 host 启动与 native capability transport。禁止 app 依赖 runtime/node-api，
+禁止 plugin-ui-api 依赖 app，禁止 core 依赖任何具体插件或 Node loader。
+
+### 3.2 物理所有权门禁
+
+“不依赖具体插件”不是只删 import。迁移后的平台三包必须同时满足：
+
+- **整包不可达**：任何带 `toposPlugin` manifest 的包从模块解析中移除后，core/host/app 的源码、测试、
+  gallery、构建配置与类型检查仍可独立完成；Vitest alias 和 package metadata 也不得指向官方插件；
+- **空目录可启动**：host 用空 catalog 启动，app 接收空 catalog 后只显示平台 shell，不出现插件路由、
+  设置、命令、转录卡、后台 RPC 或占位代码；
+- **产物不含领域字节**：平台构建产物不含由 manifest/迁移台账汇总出的插件 id、事件名、工具名、
+  配置键、surface id 与领域错误码；通用 envelope 中的运行时数据不计入静态产物；
+- **没有影子代码**：type-only import、re-export、wrapper、adapter、复制的 codec/type/reducer/renderer
+  与只服务单一插件的中性命名 helper 都视为残留；
+- **测试同样不反向固化**：平台包的行为测试只使用位于平台五包之外、无业务语义的 synthetic fixture
+  plugin，不用官方插件 id 重新建立静态清单；官方插件契约测试住在各插件包，跨包验收与全能力夹具
+  住在独立架构验收包。app gallery 只演示通用容器，具体 wiki/team/pet 等 gallery 随插件迁走。
+
+四个公共 API 包不带 `toposPlugin` manifest，只定义身份无关的协议；它们不得包含官方插件 id、
+领域类型或官方插件的默认行为。门禁保护集合不止五个顶层包，还包括这四个 API 包，以及从保护集合
+生产代码、类型、构建脚本、package metadata 或发行 staging 可达/复制的全部 manifest-free workspace
+代码与资产依赖；否则把插件 reducer 搬进 shared、把提示词/schema/文案搬进 shared-assets 就能绕过
+检查。只有与平台运行时、构建和插件装配均不可达的纯素材包才豁免；`@topos/experts` 仍按仓库裁决是
+第三方素材而非插件，但若未来被平台装配路径用作插件实现，同样失去豁免。
+
+三包最终边界按下表验收，任何“为了内置插件方便”都不是例外：
+
+| 平台包 | 唯一允许保留 | 必须迁出 |
+|---|---|---|
+| core | agent loop、通用事件/闭合投影操作信封、作用域、存储与 extension/slot 路由原语 | 任一插件事件 payload、codec、闭合领域 kind、目录字段、projector、默认提示词/工具与兼容 switch |
+| host | catalog/loader、授信、作用域激活、通用 registrar/control/surface 资源服务、平台接缝与迁移 saga 编排 | 任一插件配置解释、业务 RPC、后台作业、队列、provider wrapper、工具/提示词组装、兼容 projector 与领域迁移函数 |
+| app | host client、shell、通用 slot/iframe/broker、闭合 presentation atoms、通用 capability/effect handler | 任一插件页面、DTO/store/reducer/hook、路由/命令/设置条目、renderer、文案、localStorage 解释与插件窗口状态 |
+
+“允许保留”一栏的实现如果读取某个官方 plugin id、事件名、配置键或只为一个插件存在，自动落入
+“必须迁出”，不能靠放进 `platform/` 目录或改成中性文件名翻转所有权。
+
+## 4. 静态清单
+
+### 4.1 字段
+
+所有插件统一使用 `toposPlugin`，旧的 `toposKernel` 在迁移结束后拒收。
+
+```json
+{
+  "name": "@topos/plugin-wiki",
+  "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": { "entry": "dist/plugin.js" },
+    "compat": {
+      "entry": "dist/compat.js",
+      "legacyEventVersions": ["1.x"],
+      "ownedLegacyEventTypes": ["wiki.indexed", "wiki.updated"]
+    },
+    "migration": {
+      "entry": "dist/migrate.js",
+      "legacySources": [{
+        "id": "legacy-wiki-config",
+        "locator": "doc:config.json",
+        "selectors": ["/topos/wiki"]
+      }, {
+        "id": "legacy-wiki-preferences",
+        "locator": "app-local:wiki.preferences",
+        "selectors": [""]
+      }]
+    },
+    "config": { "schema": "config.schema.json", "schemaDigest": "sha256-...", "version": 1 },
+    "capability": {
+      "title": "知识库",
+      "description": "维护工作区知识库及其结构化索引。",
+      "icon": { "kind": "asset", "path": "assets/icon.svg" },
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [{
+        "id": "wiki_init",
+        "title": "初始化知识库",
+        "icon": { "kind": "asset", "path": "assets/icon.svg" },
+        "presentation": { "kind": "descriptor", "version": 1 }
+      }],
+      "prompts": [{ "id": "wiki.guide", "order": 58 }],
+      "controls": ["status", "list", "read"],
+      "surfaces": [{
+        "id": "wiki",
+        "title": "知识库",
+        "icon": { "kind": "asset", "path": "assets/icon.svg" },
+        "slot": "route",
+        "lifecycle": "runtime",
+        "layout": "page",
+        "entry": "ui/index.html"
+      }],
+      "appActions": [{
+        "id": "wiki.open",
+        "placement": "command-palette",
+        "title": "打开知识库",
+        "action": { "kind": "open-surface", "surfaceId": "wiki" }
+      }],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  }
+}
+```
+
+清单规则：
+
+- 插件公开 id 仍取 npm `name`，不得再造第二个身份。需要进入路径或事件名时使用可逆、无碰撞的
+  `pluginKey = "p_" + base64url(UTF8(packageName))`；禁止用字符替换式 sanitize。
+- 只有 `annotations` 与 `extensions.metadata` 是明确的语义惰性开放区，其中未知键可原样保留并
+  忽略，且不得影响发现、权限、依赖、入口、贡献或运行行为。其他位置的未知字段无论 minor 高低
+  一律标记 incompatible，且不得执行入口代码；主版本不同同样拒绝。minor 兼容只允许新增可选的
+  开放区 metadata 或宿主已经认识的字段组合，不让旧宿主猜未知字段是否安全。
+- 所有入口与资产路径必须位于包根内，不得有空段、`.`、`..`、反斜杠或绝对路径。
+- `title`、`description` 用于目录展示，不用于授信说服；授信卡片以机器声明为主。
+- installed 插件不得把自己声明为不可停用。`defaultEnabled` 对 installed 来源强制按 `false`
+  解释；用户批准与用户启用是两次不同动作。
+- bundled 插件的 `defaultEnabled` 与不可停用策略由构建目录签入，不接受运行时目录自报。
+- 模型槽由插件声明完整的 `ModelBindingSlot` 数据；host 不再 import 插件常量。
+- 每个 tool 声明带可本地化 title/icon 与 presentation mode，不再只是字符串。runtime 注册同 id 的执行器
+  和纯 presentation materializer；新 extension 工具事件写入前内联封存通用 `uiPresentation`，冻结
+  tool call/result 事件则保持 value bytes 不变并按 §15 两阶段追加 presentation receipt。app 的进行中
+  状态从 catalog 的 owner/tool display descriptor 取名，历史行从事件快照取名，均不维护 tool-name map。
+  core 自带的 read/write/exec/search 等平台工具通过同一 catalog 形状发布 platform-owned descriptor，
+  不要求 app 另留第二张表；这不把插件 id 带回 core。
+- 配置 JSON Schema 是清单指向的静态资产，加载代码前读取并校验摘要；`migration.entry` 是与
+  `runtime.entry` 分离的受限纯迁移入口，`compat.entry` 是受限历史投影入口。二者可在行为插件 disabled
+  时由授信策略独立执行，但不得动态替换 schema，也拿不到工具、网络、后台任务或 AppEffect。
+- `compat.ownedLegacyEventTypes` 只能列精确事件名，不接受 glob/regex。catalog 在执行代码前验证同一
+  legacy type 只有一个受信 owner，且不能占用 core 平台事件；冲突插件 incompatible。
+
+### 4.2 声明不是实现
+
+清单回答“准备注册什么”，`activate()` 回答“实际注册了什么”。运行时在激活前后对账：
+
+- 实际多于声明：该项拒绝接纳，留下 `PLUGIN_UNDECLARED`；
+- 声明多于实际：插件可加载，但状态为 degraded，并逐项说明缺失；
+- 名称或形状冲突：冲突的贡献全部不接纳，不按目录顺序挑赢家；
+- 安全关键项（拦截器、后台服务、原生能力）对账失败时，整个插件激活回滚。
+
+## 5. 运行时入口与注册面
+
+```ts
+export interface ToposPluginModule {
+  activate(registrar: PluginRegistrar): void | Promise<void>;
+}
+
+export interface PluginRegistrar {
+  readonly plugin: PluginIdentity;
+  readonly capability: CapabilityRegistration;
+  readonly tools: ToolContributionRegistry;
+  readonly prompts: PromptContributionRegistry;
+  readonly events: PluginEventRegistry;
+  readonly interceptors: RunInterceptorRegistry;
+  readonly agents: AgentExtensionRegistry;
+  readonly controls: PluginControlRegistry;
+  readonly lifecycle: PluginLifecycleRegistry;
+  readonly services: PluginServiceRegistry;
+  readonly presentations: EventPresentationMaterializerRegistry;
+  readonly appEffects: AppEffectRegistry;
+  readonly diagnostics: DiagnosticContributionRegistry;
+}
+```
+
+注册面只收**工厂和声明**，不直接交下层活对象。需要工作区、会话或运行事实的贡献必须注册到对应
+生命周期：
+
+```ts
+registrar.lifecycle.onWorkspace((workspace) => Disposable | Promise<Disposable>);
+registrar.lifecycle.onSession((session) => Disposable | Promise<Disposable>);
+registrar.lifecycle.onRun((run) => RunContribution | Promise<RunContribution>);
+```
+
+`PluginRegistrar` 由 loader 按 plugin id 绑定。插件不能自报归属，也拿不到未绑定注册面。
+
+### 5.1 为什么不交任意 service locator
+
+任意 `resolve(string)` 会让插件绕过静态声明，重新把依赖变成运行时猜测。本设计只允许：
+
+- 平台定义的、带类型与作用域的固定主机能力；
+- 清单 `consumedSlots` 声明过的插件间扩展槽；
+- 插件自己的命名空间存储与配置。
+
+没声明、没提供或作用域向下引用都在激活前失败，不能返回 `undefined` 让插件自己兜底。
+
+## 6. 作用域与生命周期
+
+### 6.1 进程层
+
+持有静态描述符、激活记录、插件依赖图、控制方法工厂、后台服务工厂、插件间服务定义和 UI 目录。
+进程层不得持有具体工作区、会话或运行对象。
+
+### 6.2 工作区层
+
+打开工作区时，运行时按拓扑序建立每个已启用插件的 `WorkspacePluginContext`：
+
+- 工作区级事件流只以受限端口暴露；
+- `workspaceFs` 仍受同一沙箱策略；
+- 插件配置落自己的命名空间；
+- 提示词目录在这里求值，因此新启用插件对已开工作区的处理必须是“安全重建工作区上下文”或明确
+  要求重开，不得静默漏装。
+
+### 6.3 会话层与运行层
+
+会话层注册会话投影、会话状态和需要恢复的插件事实；运行层注册工具、拦截器、AgentExtension、
+模型端口和中止处理。每次运行的工具表仍由 `AgentConfig` 明确给出，禁止退化为进程级全局工具表。
+
+平台给 context 和 capability handle 都附加 `{scopeId, epoch}`。调用方每次使用句柄时由宿主验证
+epoch；作用域关闭先递增 epoch，再运行 disposer，因此迟到回调只能得到稳定的 `SCOPE_EXPIRED`。
+这保证的是**失效引用不能继续行使平台能力**，不是同进程 JS 内存隔离。bundled 插件不得把下层
+context 存入模块全局，由 ESLint 规则、源码扫描和“关闭作用域后触发迟到回调”的契约用例守住。
+
+### 6.4 停用与撤销
+
+停用按以下顺序执行，并以一份状态机记录：
+
+1. 标记 `draining`，拒绝新运行取得插件贡献；
+2. 从 app 目录撤下 surface，阻止新控制调用；
+3. 停止未开始的后台作业，向可中止工作传播运行级中止；
+4. 等待已登记 disposer 收场；无法判断结果的外部副作用记为 `outcome-unknown`；
+5. 按 run → session → workspace → process 逆序释放；
+6. 摘除注册表项并标记 `disabled`；
+7. 撤销授信时再删除信任记录，但不删除插件数据。
+
+ESM 顶层模块无法从进程模块表卸载，这一事实不伪装解决；可撤销的是它注册的所有能力与活资源。
+需要彻底清除顶层副作用时，状态明确提示重启。
+
+draining 有部署策略给出的硬 deadline。开始 draining 时，host 先递增插件 generation，使所有旧工具、
+控制、surface 与 native 句柄立即失效；注册表的可见性切换在 host 内原子完成。app iframe 的卸载是
+最终一致的，网络断开时可能短暂显示旧画面，但任何迟到调用都会被 host 拒绝。deadline 到期仍有：
+
+- 未退出子进程：强制终止并记录退出结果；
+- 未完成后台作业：标记 `outcome-unknown`，不得伪装取消成功；
+- 未返回 disposer：状态转为 `disabled-with-leaks`，提示需要重启；
+- 无法安全终止的外部副作用：保留诊断与恢复指引。
+
+## 7. 平台贡献原语
+
+平台提供下列稳定原语。契约与注册面放在 §3.1 的公共插件 API 包中，core/host/app/cli/desktop 按
+职责消费，但不得含具体插件 id。
+
+| 原语 | 声明所有者 | 运行消费者 | 撤销要求 |
+|---|---|---|---|
+| tool extension | 插件 | run 装配 | 下一运行消失，在途调用按运行收场 |
+| prompt directory | 插件 | workspace 装配 | 重建工作区上下文后消失 |
+| model-visible event | 插件 | core generic replay | 每个事件写入时携带已封存 projection operation/none；历史不依赖插件在线 |
+| run interceptor | 插件 | run interceptor chain | 下一请求前消失，不拆正在执行的链 |
+| agent extension | 插件 | run lifecycle | dispose 必须结清插件资源 |
+| control method | 插件 | 通用 `plugin.call` 路由 | 停用后返回稳定 unavailable 码 |
+| background service | 插件 | process/workspace lifecycle | 必须提供 stop，且健康状态可观察 |
+| model slot | 静态清单 | host model binding | 未绑定时插件 degraded，不装对应贡献 |
+| presentation materializer | 插件 runtime/compat | 事件写入或追加 receipt | app 只渲染闭合 descriptor 或通用 surface-instance；未知版本降级 |
+| runtime surface | 静态清单 | app surface host | 停用立即卸载 iframe 与消息端口 |
+| management surface | 静态清单 | app surface host | trusted + compatible 时可用，不依赖行为 activation；只拿配置恢复桥 |
+| app action descriptor | 静态清单 | app 通用 action registry | 只允许打开 surface 或调用声明过的 control |
+| app effect | host 侧插件 | 连接作用域 AppEffectPort | generation 失效后拒绝；持久状态可重放 |
+| diagnostic target | 插件 | 通用诊断导出 | 失败只影响本目标并留原因 |
+| plugin service/slot | 提供方插件 | 消费方插件 | 提供方先启后停，按依赖逆序释放 |
+| process supervisor capability | host 组合根 | MCP/external-agent/pet companion | scope 结束按句柄终止；stdio、信号、健康与取消身份无关；不复用 exec.runner |
+
+平台原语集合可以演进，但**新增插件不得通过扩大原语集合落地**。评审必须先回答“为什么现有原语
+表达不了”，不能因为组合根里写一条 import 更快就开新旁路。
+
+新增原语还必须通过“非插件性”审查：零插件时仍是完整平台职责，或已有两个独立真实生产消费者；
+测试 fixture 不算消费者。`appearance` 属于 app 自身的用户主题引擎，notification 属于浏览器/操作
+系统能力；宠物窗口、宠物动作、团队状态、MCP 配置等领域概念不满足，必须留在插件
+surface/runtime/companion executable 内。桌宠原生窗口不作为 desktop/app 平台原语；app 与 AppEffect
+contract 不得出现“辅助窗口/宠物窗口”effect kind 或状态机，具体迁移见 §13。
+
+这条不是只审新增 API。迁移收口时对所有保留的 platform/shared 导出重新做同一证明；已有代码、
+历史命名或“以后可能有第二个消费者”都不构成豁免。当前只有一个真实消费者的 `externalAgentsSlot`
+一类出口必须迁入 owning manifest package，不能原样留在 `@topos/ui`。
+
+## 8. 插件间扩展槽
+
+core 不应重新认识 `WorkExecutor`、`ConnectorProvider`、`McpConnectorProvider` 等插件领域类型。
+这些类型由拥有概念的插件导出，并通过通用槽协议注册：
+
+```ts
+// @topos/plugin-work/api
+export const WORK_EXECUTOR_SLOT = definePluginSlot<WorkExecutorContribution>({
+  id: '@topos/plugin-work.executors',
+  scope: 'workspace',
+  cardinality: 'many',
+});
+```
+
+`@topos/plugin-work` 在清单声明 `providedSlots`；team、subagent、workflow、external-agent 在清单声明
+依赖与 `consumedSlots`，激活时向该槽贡献。通用运行时负责：
+
+- 依赖拓扑；
+- 槽是否存在与版本是否兼容；
+- 贡献归属；
+- 冲突和基数；
+- 作用域一致；
+- 提供方停用前先停消费方；
+- disposer 逆序执行。
+
+host 不再用 wrapper 临时给 `KernelPluginRegistry` 增加 connector 方法。
+
+## 9. 发现、目录与授信
+
+### 9.1 bundled 目录
+
+构建工具扫描工作区包的 `toposPlugin` 字段，解析依赖闭包，生成不可手改的
+`plugin-catalog.json`，并复制插件包、浏览器产物、提示词、资产及运行时依赖。目录至少记录：
+
+- 包名、版本、内容摘要；
+- runtime 与 surface 入口；
+- 部署目标（CLI、desktop 或二者）；
+- bundled 信任标记；
+- 原生能力允许表；
+- 依赖闭包摘要。
+
+构建工具只按清单与依赖图工作，不维护插件包名数组。生成目录是发行产物，不是第三份人工真相。
+
+“随哪一个产品分发”不允许由插件自报，也不能从 host 的 `dependencies` 偶然推导。仓库新增唯一的
+发布策略输入 `distribution/topos-plugin-bundles.json`，只记录：
+
+- 产品 profile（CLI、desktop）选择的插件包；
+- bundled trust、是否可停用、native capability allowlist；
+- 每个 profile 的必要插件依赖闭包约束。
+
+这是发行物选择与安全政策，不复制工具、提示词、surface、模型槽或运行依赖事实；这些仍只来自插件
+manifest。新增 installed 插件不改此文件；把一个插件加入官方发行物只改这一份策略输入。catalog
+生成器从策略列出的 workspace package 起步，读取 manifest 计算闭包；`@topos/host` 删除插件依赖后，
+桌面打包也不得再从 host 的 `package.json` 依赖闭包猜 bundled 集合。
+
+发行生成器还从迁移 ledger 与受信既有插件 manifest 生成签名
+`legacy-ownership-catalog.json`，覆盖全部冻结 v1 event type、裸 legacy tool id、owner package、compat/
+presentation digest/version 与 platform tool owner。它位于 `plugin-catalog/compat/`，不是 core/host/app
+源码表，也不是人工第二白名单；生成输入缺行或签名不匹配即构建失败。fresh profile 在发现任何
+installed 插件前先验证并导入这些 claims。
+
+### 9.2 发行物物理边界
+
+每个产品产物必须切成两个可枚举、不可重叠的根：
+
+```text
+product/
+  platform/          # app/core/host/cli/desktop 代码、sidecar binary、d.ts、map、metadata
+  plugin-catalog/    # catalog.json + packages/<pluginKey>/<digest>/**
+```
+
+macOS/Windows 实际安装包 MAY 改外层路径，但 catalog payload 必须是 platform root 的独立兄弟资源根，
+路径由打包规范固定。唯一领域字节扫描例外是这个**精确 plugin-catalog root**；不能按“catalog 数据”内容
+标签或某个任意目录豁免。`src-tauri/sidecar/` 只准放平台 sidecar binary，不得放插件 JS/资产。
+
+bundler 必须把所有 manifest-bearing 包及其插件私有依赖标为 external，host/CLI 只从 catalog root 的
+文件入口动态加载；不得把插件吸进 host chunk、app assets、platform `node_modules`、source map、d.ts
+或 desktop 壳资源。最终包验证按 catalog 摘要枚举每个插件字节，断言它只存在于 plugin-catalog root；
+platform root 和各平台包 build artifact 全量扫描不得含插件实现。loader 也拒绝 catalog root 之外的
+bundled 入口。
+
+### 9.3 installed 目录
+
+继续从 `<TOPOS_HOME>/plugins/` 发现。与 bundled 同 id 时：
+
+- 缺省拒绝 installed 覆盖 bundled；
+- 开发模式显式允许覆盖时必须显示来源与摘要，且仍走授信；
+- 不能靠目录枚举顺序决定赢家。
+
+### 9.4 授信与启用分离
+
+- 授信：允许代码被加载；installed 插件内容摘要变化即失效。
+- 启用：允许其贡献进入运行与界面；可以反复切换。
+- bundled 插件随发行物受信，但仍可按 capability 策略停用。
+- installed 插件批准后仍保持 disabled，必须由用户明确启用。
+
+现有“能力块缺省全开 / 内核插件批准即加载”的两套产品语义在这里合并。
+
+## 10. host 的通用装配
+
+host 最终只保留一条按插件无关的流水线：
+
+```text
+discover → parse → digest → trust → resolve dependencies → activate process scope
+        → open workspace scope → open session scope → compose run contributions
+```
+
+以下中央表与具名分支退役：
+
+- `CAPABILITY_BLOCKS`；
+- `HOST_PROMPT_DIRS` 中逐插件条目；
+- `runAgentExtensionsFor()` 的插件数组；
+- `builtinControls`；
+- `run-wiring.ts` 中插件专属 facts、extensions、flags 与 tool 列表；
+- host 对具体 connector/provider 包的 wrapper；
+- `control.ts` 中插件专属 RPC 方法。
+
+能力清单、模型槽和依赖状态由插件目录投影。提示词启用标志由运行时按 plugin id 统一生成，插件
+无需让 host 手工调用 `xxxPromptFlags()`。
+
+## 11. 通用控制面
+
+插件控制面使用固定方法族，不把每个插件方法加入 host 路由：
+
+```text
+plugin.list
+plugin.enable
+plugin.disable
+plugin.approve
+plugin.revoke
+plugin.remove
+plugin.call        { pluginId, method, params }
+plugin.subscribe   { pluginId, topic, cursor? }
+```
+
+`plugin.call` 的服务端路由由按插件绑定的 `PluginControlRegistry` 提供。规则：
+
+- 方法名必须在静态清单声明；
+- 参数与结果必须经过插件注册的 schema 校验；
+- 调用身份从已鉴权连接取得，不接受客户端自报 plugin id 归属；
+- 插件只能访问自己的配置与声明过的能力；
+- 停用、draining、依赖缺失分别返回稳定错误码；
+- 订阅带有界游标、背压与取消，不允许插件持有裸 WebSocket。
+
+app 不再为 wiki、automation、team、MCP 等各建一套 host command 文件。
+
+## 12. app surface
+
+### 12.1 为什么不用主 realm 动态 import
+
+当前运行时 UI 只是把插件 JS `import()` 到 app 同一个 realm。它既没有正式 surface 注册协议，也让
+插件拿到 `window`、`document` 和应用全部内存。继续沿用这条路，会在“零侵入”与“权限边界”之间
+二选一。本设计不接受伪隔离，因此改用真正独立 realm。
+
+### 12.2 surface 清单
+
+稳定 slot 首期覆盖现有插件所需位置：
+
+- `route`：一级或二级页面；
+- `settings`：设置页分区；
+- `transcript-card`：插件事件的专用呈现；
+- `composer-addon`：输入区附属交互；
+
+需要占主工作区的页面仍是 `route`，使用 app 自身会话页也在使用的 `layout: workspace`，不另造
+单消费者 workbench slot。desktop-pet 的应用内形态使用 `composer-addon`；不保留只服务它的 overlay
+slot。首版 slot 的真实消费者至少为：route（team/wiki/automation/external-agent）、settings
+（memory/MCP/theme/pet 等）、transcript-card（work/team/subagent/artifact 等）、composer-addon
+（skill picker 与 desktop-pet）。
+
+每个 surface 静态声明 `id/title/icon/slot/layout/entry/lifecycle`。`lifecycle` 只有：
+
+- `runtime`：要求插件 active；停用时撤销，适用于 route/transcript-card/composer-addon；
+- `management`：要求包已受信、协议兼容且 surface 摘要有效，但不要求行为 `activate()`；仅允许
+  `settings` slot，用于 disabled、migration-pending、配置不完整或 runtime unavailable 时修复配置。
+
+app 根据目录渲染通用导航和容器，不认识插件 id。新增 slot/lifecycle 是平台变化，新增使用现有
+slot 的 surface 不是。approval-required、摘要失信、协议 incompatible 或 revoked 状态不得执行任何
+surface JS，只显示 app 根据静态 manifest 生成的通用状态页。即使 management surface 崩溃，app 仍
+提供只读 schema 说明和通用 JSON Schema 配置恢复编辑器；它只能按 schema CRUD，不解释插件字段。
+
+命令面板、输入区斜杠入口和插件设置入口不再由 app 写死。manifest 可声明 `appActions`，placement
+首期只允许 `command-palette`、`composer-slash`、`settings-index`；action 只允许打开已声明 surface、
+导航到不透明句柄或调用本插件已声明 control。app 只排序和执行 descriptor，不加载插件回调。需要
+搜索、表单或预览等复杂交互时，action 打开对应 surface；例如技能选择器由 skill 插件的
+`composer-addon` surface 完成，而不是把 slash-picker reducer 留在 app。
+
+### 12.3 隔离与消息能力
+
+- 每个 surface 在 `<iframe sandbox="allow-scripts">` 中运行；首期不得加入 `allow-same-origin`、
+  `allow-forms`、`allow-popups`、`allow-top-navigation` 或 `allow-downloads`；
+- 因 sandbox 后 origin 为 opaque，首帧只用 `event.source + session nonce` 验证，并立即转交独占
+  `MessagePort`；握手完成后关闭全局 `message` 监听，不能用 `event.origin` 冒充身份；
+- 插件浏览器产物自行打包依赖，不共享主页面 React 实例；
+- app 与 surface 只通过版本化 `postMessage` 信封通信；
+- app 生成一次性 surface session，绑定 plugin id、surface id 与允许的能力；
+- runtime surface 只能调用 `plugin.call`、订阅自己的 topic、请求声明过的 app/native 能力；management
+  surface 只取得 `config.read/validate/patch`、`secret.set/clear/status`、`modelBinding.read/write`、
+  `migration.status`、主题令牌与
+  自身错误上报，不能调用 runtime control、topic、工具、网络、AppEffect 或 native capability；
+- 所有消息有大小上限、并发上限、超时、取消和 schema 校验；
+- surface 崩溃只卸载自己，显示通用失败态，不影响主应用。
+
+### 12.4 通用呈现
+
+每个需要进入 transcript 的新命名空间 extension 事件在**写入时**内联封存 `uiPresentation`；冻结 v1
+事件不改 payload，按 §15 的两阶段管线追加同等 presentation materialization receipt。两条路径产出
+同一个闭合判定：
+
+- `{kind:'descriptor', descriptor}`：只含平台固有原子 text、status、code、table、image/blob handle、
+  diff、timestamp、action handle；
+- `{kind:'surface-instance', surfaceId, schemaVersion, payloadRef, fallback}`：`surfaceId` 必须指向同一
+  插件声明的 runtime `transcript-card`；`payloadRef` 是已落盘的内联数据摘要或 BlobStore 内容引用，
+  `fallback` 必须是闭合 descriptor；
+- `{kind:'none'}`：明确不进入 transcript。
+
+不得携带 React component、HTML、脚本、CSS 或插件 renderer。host 重放 surface-instance 时校验事件
+所有者、surface 声明、payload digest 与当前插件 generation，签发不可伪造、只读、绑定
+`{pluginId,surfaceId,sessionId,eventSeq,payloadDigest,generation,connectionEpoch}` 的
+`PresentationInstanceHandle`。app 只把 handle 交给对应 iframe；surface 通过通用
+`presentation.read(handle)` 读取自己的 payload/blob handles，不能请求别的事件或插件。app transcript
+只分派 descriptor/surface-instance/none 三种，不按事件名分支。
+
+插件 disabled、unavailable、未安装、surface 崩溃或版本不兼容时，app 渲染事件中封存的 fallback，
+不执行插件代码。旧事件由插件 `compat.entry` 追加 `presentation.materialized` receipt，身份与冲突规则
+同 §15.1；完成迁移前可显示通用原始事件行，但行为等价验收要求所有既有 transcript 分支均已物化，
+不得把旧 app switch 留作永久兼容层。
+
+### 12.5 UX 前置门禁
+
+本 change 只裁架构，不在本轮实现 UI。进入 surface host 实现前，必须按
+`rules/ux-design-workflow.md` 先产出以下初稿并归档到本 change：
+
+- route（含 workspace layout）surface 的加载、正常、失败、停用四态；
+- 插件请求额外 app/native 能力的确认态；
+- surface 崩溃与重载；
+- 减少动态效果版本；
+- 窄窗与三档信息密度。
+
+迁移后的插件页面内容与现有产品信息架构保持行为等价；架构迁移不得顺手重做业务页面。
+
+### 12.6 surface 资源交付
+
+host 依据目录与 surface lifecycle 提供不可被目录遍历的资源端点：runtime surface 要求 active，management
+surface 要求 trusted + compatible 且资源摘要有效。每个 surface 文档获得独立、不可猜的
+session URL，响应附带严格 CSP，入口及子资源必须匹配 catalog 摘要：
+
+- remote-host 通过 HTTPS 的隔离 origin 提供；不得与 app、控制 API 或用户内容共用 origin；
+- local-host 通过 loopback 随机端口或 Tauri 已审计的只读自定义协议提供，语义与远程端一致；
+- app 只把 session URL 放入 sandboxed iframe，不读取或改写插件 HTML；
+- 禁止 surface 直接携带长期 bearer token；首帧握手后取得绑定当前窗口与 surface 的短期端口；
+- 缓存键包含插件摘要，升级后旧资源与旧消息端口全部失效。
+
+HTML 响应至少设置 `default-src 'none'`、摘要绑定的 `script-src`/`style-src`、受控 `img-src` 与
+`font-src`、`connect-src 'none'`、`form-action 'none'`、`frame-src 'none'`、
+`base-uri 'none'`、`object-src 'none'`、`Referrer-Policy: no-referrer` 和 `nosniff`。网络访问一律经
+broker，不由 iframe 直连。父 app CSP 只放行当前 host 协商得到的 surface 文档 origin。资源端点
+必须支持 `text/html` 入口及 catalog 允许的精确 MIME；URL fragment 承载 nonce，查询串与路径不得
+携带长期票据，避免日志与 referrer 泄漏。
+
+### 12.7 首版 app bridge 能力
+
+首版能力名与参数 schema 固定在 `@topos/plugin-contract`，不允许迁移页面时临时加私有消息：
+
+| 能力族 | 首版操作 | 约束 |
+|---|---|---|
+| navigation | `openRoute`、`openConversation`、`openResource` | 只接受 host 签发的不透明目标句柄 |
+| workspace | `current`、`pickFile`、`pickDirectory` | 不把真实路径泄给无文件权限 surface |
+| conversation | `create`、`select`、`subscribeSummary` | 不暴露 app store；结果走 schema 化 DTO |
+| composer | `insertText`、`attachHandle`、`requestSubmit` | submit 必须有用户手势或既有审批 |
+| appearance | `tokens`、`installThemePack`、`applyTheme` | 主题包只含验证后的令牌/资产，不执行 CSS/JS |
+| assets | `resolveBlob`、`resolvePluginAsset` | 返回短期只读 URL，不返回宿主路径 |
+| control | `call`、`subscribe` | 只能访问当前插件声明的方法与 topic |
+| configuration | `read`、`validate`、`patch`、`secretSet`、`secretClear`、`secretStatus`、`readModelBinding`、`writeModelBinding`、`migrationStatus` | management surface 专用；secret 永不 read，不能激活 runtime |
+| presentation | `read`、`resolveResource` | 只接受绑定当前 plugin/surface/event/generation 的 instance handle |
+| diagnostics | `reportSurfaceError` | 限流、去敏，不接受任意日志文件上传 |
+
+迁移台账必须证明 team/wiki/automation/MCP/external-agent/desktop-pet/app-theme 的每个现有 app 依赖
+落入上述能力或一个经单独平台评审的新通用能力。external-agent 使用
+conversation/composer/navigation/resource 句柄；设置页凭据只能经 configuration 的 write-only secret
+操作发往 host，不能复用要求 runtime active 的 `control.call`，app 与后续 iframe 均不回读明文。
+desktop-pet 的独立窗口不经过 app bridge，见 §13。
+
+### 12.8 host 插件到 app 的 AppEffectPort
+
+后台插件不能依赖某个 surface 恰好打开。`@topos/plugin-node-api` 因此提供通用、连接作用域的
+`AppEffectPort`，其信封与 effect schema 位于 `@topos/plugin-contract`。host 插件只能发布 manifest
+声明且已授权的 effect，不能取得 app store、窗口对象或裸 transport。
+
+effect 分两类：
+
+- **desired state**：如 `appearance.apply-theme`。host 保存每个
+  `{pluginId, effectKind, target}` 的最新值；客户端连接或重连后重放，后值覆盖前值；
+- **command**：如 `notification.show`、`navigation.request`。信封带 effect id、幂等键、TTL 与明确
+  target policy；只有收到 app ack 才算已执行，断线可在 TTL 内按幂等键重投。
+
+通用规则：
+
+- app 握手声明它支持的 effect kinds 与版本；不支持的 optional effect 令相关 contribution degraded，
+  required effect 令其 unavailable，不执行插件专用回退；
+- target policy 只能是 `all-windows`、`active-window` 或宿主已持有的 opaque window handle；多窗口时
+  不允许按连接顺序猜目标；
+- 没有合格客户端时，desired state 留待重放；command 返回 `no-client`，除非清单声明可在 TTL 内排队；
+- 每个 effect 绑定 plugin generation 与 host connection epoch；插件停用、撤权或连接重建后旧 effect
+  与 ack 全部失效；
+- 每种 desired-state effect 在 contract 中必须定义 `reset` 语义与清理 deadline，缺省
+  `revert-on-generation-end`。generation 失效时 host 发布带新权威 epoch 的 tombstone；app 即使漏收
+  tombstone，也必须在 catalog generation 变化时按本地已应用所有权表主动 reset，并回 ack；
+- tombstone deadline 到期未 ack 时，host 标记 `cleanup-pending`；本地 native 资源由 desktop 通用代理
+  强制回收，远程 app 在下次握手前先执行 reset。不得仅靠拒绝旧消息来冒充已撤销；
+- effect 只有经用户明确操作转存为 `user-owned` 状态才可脱离插件 generation。所有权转移必须产生
+  独立用户偏好记录与 ack；插件不得自行声明保留。比如模型调用主题插件只产生 plugin-owned 状态，
+  停用后恢复此前 user-owned 主题；用户明确“保存为我的主题”后才可保留已验证的主题包；
+- 需要用户手势或确认的 navigation/composer/native effect 只能由 app 在满足条件后 ack，host 不得把
+  “已发送”记成“已执行”；
+- app 处理器只按 effect kind 分派通用平台动作，不按 plugin id 分支；local-host 与 remote-host 使用
+  同一信封。
+
+app-theme 的工具调用发布 `appearance.apply-theme` desired state；automation 发布 notification
+command。停用 app-theme 会恢复此前用户主题。AppEffect 不承载 desktop-pet 或其他单插件状态。
+
+这样网页 app 不需要安装插件 JS，也不需要知道插件位于本机还是远程主机。
+
+## 13. app 与原生壳能力
+
+插件不得让 app 新增具名 Tauri invoke。desktop 壳只保留零插件本身也成立、或已有两个独立生产
+消费者的原生能力代理，例如：
+
+- 文件/目录选择；
+- 系统通知；
+- 外部链接打开；
+- 唤醒锁与自动启动；
+- 主题与系统外观读取。
+
+插件清单声明所需能力，bundled 目录决定是否允许，surface/native session 再裁成最小集合。路径、
+文件句柄和外链协议都在壳侧校验。当前仓库的 `ProcessSupervisor` 类型/实现属于 external-agent，**不是**
+可直接复用的平台原语。本 change 把身份无关的长进程/双向 stdio supervisor 类型迁入
+`@topos/plugin-node-api`，由 host 组合根用 identity-neutral Node process backend 具体化，只暴露按
+scope 归属的 spawn/stdin/stdout/stderr/signal/health/cancel handle；host 不 import 任一消费插件类型。
+它**不复用也不修改** core 的 `exec.runner`：后者是一次性 `run(): ProcessRunResult` 且穿 agent sandbox，
+没有可持有 child/stdin/signal 语义。process capability 按 manifest 原生能力声明、bundled/installed
+授信与 deployment policy 单独裁决 executable digest、参数、环境、cwd、网络/GUI 与终止权限；这不是
+新增第十一个 core seam，而是 host 组合根提供的 Node 平台能力。MCP、
+external-agent 与 pet companion 分别通过同一 capability handle 接入，三条 wiring 用例是它成为平台
+原语的证据。
+
+桌宠的 composer UI 位于插件 surface；现有独立透明窗口、命中区、
+cursor channel 与 input-busy 原生实现整体迁入 desktop-pet 包自带的按平台签名 companion executable，
+由上述通用进程监督能力按 manifest 资产摘要启动和回收。desktop/app 不提供 window/pet API，
+不加载 companion 代码；网页/remote-host profile 缺少桌面 companion 能力时，该独立窗口 contribution
+明确 unavailable，不能回退到 app 专用实现。迁移完成后的 MCP、external-agent 与 companion 是三类
+真实生产消费者，不是为桌宠新造的单消费者接缝。
+
+主题插件需要改变主应用外观，走 app 提供的通用 `appearance.installThemePack/applyTheme` 能力；
+主题包只含经 schema 与资源摘要验证的数据，不能带 CSS/JS。插件不能直接操作主页面 DOM 或导入
+app store。
+
+### 13.1 两种完整部署 profile
+
+| profile | app 所在位置 | agent runtime | 完整能力 |
+|---|---|---|---|
+| desktop local-host | Tauri webview | 本机 sidecar | 是，受本机接缝与权限限制 |
+| web remote-host | 普通浏览器 | 远程 host 服务 | 是，受远程工作区与服务器策略限制 |
+
+两者都是 `@topos/host` 的部署方式，不新增组合根。至少下列能力必须由 local-host 或 remote-host
+提供：任意工作区文件访问、子进程、`exec.runner`、`exec.searchRunner`、双向 stdio、长驻进程监督、
+持久后台调度、服务端模型凭据和可信内容摘要校验。平台能力不得命名为 MCP 或 external-agent。
+
+浏览器可提供的 IndexedDB、File System Access API、Web Worker 或用户粘贴的 API key 都不得冒充
+上述接缝的等价实现。browser-only agent runtime 明确不在本 change 的实现、任务和验收范围；未来若
+需要，必须另立 change，并承认它是第三个组合根，而不是把它伪装成部署 profile。
+
+### 13.2 host 连接与鉴权
+
+- app 启动时先进行 host protocol 版本协商，再取得 plugin catalog 与用户授权状态；
+- local-host 只监听 loopback 随机端口，票据单次使用、短期有效并绑定桌面实例；
+- remote-host 必须使用 TLS、正常用户身份与 origin 校验，不接受 URL 中的长期凭据；
+- 重连后所有 control/surface/native 句柄重新签发，旧连接句柄不可复用；
+- 插件不知道 app 连接的是 local-host 还是 remote-host，也不能自行打开旁路连接；
+- host 能力协商结果进入依赖解析，缺失能力表现为 unavailable/degraded，不表现为空列表。
+
+## 14. 配置与模型绑定
+
+### 14.1 插件配置
+
+每个插件获得自己的配置命名空间：
+
+```text
+plugins/<pluginKey>/config.json
+```
+
+`pluginKey` 是 package name 的可逆 base64url 编码，不使用可能碰撞的字符替换。配置 schema 是
+manifest 指向的静态 JSON Schema 资产；host 在执行插件代码前校验其摘要。纯版本迁移函数必须位于
+独立 `migration.entry`，不能由 runtime `activate()` 注册，也不能要求插件 enabled。
+host 负责版本、备份、逐数据源原子写入与恢复编排，不解释字段；失败时保留旧数据并把插件置为
+`migration-pending` 或 degraded。
+
+JSON Schema 可用受控注解声明 `x-topos-secretSlot`，slot id 在 manifest 静态对账。secret 明文不进入
+配置文档、app store、surface 回读结果、日志或 migration receipt，而进入 host 的通用凭据 vault，键为
+`{pluginId,slotId}`。这个 vault/handle 同时服务 MCP、connector、assistant-channel 与模型凭据，是多
+消费者平台设施，不含具体插件字段。
+
+management bridge 对普通配置只提供带文档版本的 path patch；secret path 在普通 patch 中一律拒绝，
+因此 redacted config 更新不会把既有密钥抹掉。secret 只有 `set`、`clear`、`status(has/invalid/lastChanged)`，
+永远没有 read；轮换是新的 set，clear 明确删除。插件 runtime active 后只按声明 slot 获得受限 credential
+handle，不从 host 取得任意 vault。首次录入、轮换和清除都可在 trusted-but-disabled/unavailable 状态
+完成，不依赖 plugin control。
+
+### 14.2 旧数据迁移
+
+每个插件 manifest 可声明 `legacyIds`、`legacySources` 与独立 `migration.entry`。授信允许迁移代码被
+加载，enabled 只控制行为贡献：bundled 插件随发行物受信；installed 插件在摘要被批准前不得运行
+迁移入口。迁移入口取得的 `MigrationContext` 只能读取 manifest 声明的旧数据源、返回确定性的目标
+文档、`secretWrites[{declaredSlotId,value}]` 与清理计划，不提供工具、模型、网络、后台任务、AppEffect
+或任意 DocStore/vault 访问。secretWrites 只能命中 manifest/schema 已声明 slot；host 不解释旧字段，
+只把插件转换结果写入通用 vault。
+
+`legacySources` 必须把共享文档声明到稳定 locator + 精确 selector（JSON Pointer 或规范化数组成员键），
+不能只说“整个 config.json”。发行 legacy catalog 汇总所有产品 profile 的 selector claims；installed
+插件只能使用其可验证 ownership proof 中的 claims。迁移 entry 只能读自己 selectors，cleanup plan 也
+只能删/改这些 selectors，不能返回整文档替换。
+
+跨 `DocStore`、用户 `config.json`、模型绑定与浏览器 localStorage 不存在真实的全局原子事务，因此
+不得伪称“一次原子迁移”。通用迁移器实现**可恢复、幂等的 saga**：
+
+1. 枚举并读取声明过的旧数据源，记录摘要与恢复备份；
+2. 必需 source（含 app-local）未齐全时不提交任何目标写；齐全后调用插件 migration entry 计算完整
+   migration plan，先做 schema、所有权与全局目标冲突校验。普通文档按 `{targetDoc,path}`、secret 按
+   `{pluginId,slotId}` 归并；同一 target 的多源写只允许 canonical bytes/keyed fingerprint 相同并合成
+   一次，不同则 `MIGRATION_TARGET_CONFLICT`、保持 pending 且所有旧源原样保留；
+3. 每个 host 数据源各自执行“临时文档 → 原子替换 → source receipt”，已经提交的 source 不回滚成
+   未知状态；崩溃后按 receipt 和输入摘要续跑；
+   归并后的 secretWrites 用 `{migrationId,pluginId,slotId,planDigest}` 作为 vault 幂等键逐 slot 原子 set，
+   receipt 只记录 slot、vault version 与 host 内部 keyed fingerprint，不含明文；若在 set 后、receipt 前
+   崩溃，重跑命中同一幂等键，不产生第二份 secret 或要求 host 识别插件字段；
+4. app localStorage 通过通用 app→host legacy-import 协议上送 `{sourceId, digest, value}`，host 返回
+   receipt；app 只在 receipt 持久化后标记已导入，不让 host 假装能直接事务化浏览器存储；
+5. 所有必需 source receipt 齐全后写总 receipt，再按保留策略清理旧数据。任一步失败都保留原数据、
+   已提交 source 的 receipt 与可重跑诊断，不覆盖成半份目标。
+
+共享旧源的清理另有全局 barrier，不能由单插件总 receipt 触发：coordinator 在任何目标/清理写之前归并
+发行 ownership catalog、portable proof 与当前 catalog 的全部 source selector claims，拒绝重叠但非字节
+等价的 claim。每个插件只对自己的 selector 做带 source digest/version CAS 的 field-level patch；CAS
+失败必须重读、重算、重验冲突，禁止用旧 snapshot last-write-wins。CLI/desktop/多 host 并发通过
+DocStore cross-process exclusive lock 或等价部署级 migration coordinator 串行化；后端不能提供安全
+互斥/CAS 时迁移保持 pending，不能冒险写。
+
+未迁移、未安装、属于另一 product profile 或无法证明 owner 的 selector 永不清除。只有该 source 的
+全部已证明 consumer selectors 都有总 receipt，且保留期与目标可读性条件都满足，才允许删整个旧源；
+否则最多删除当前插件已完成且互不重叠的 selector，并保留其他字段/数组成员。`disabled.json`、
+`ModelProfileDoc.bindings` 与用户 `config.json` 必须用这条规则，保证 CLI 先迁 A 不会清掉桌面稍后才迁的 B。
+
+若 app 未连接而插件存在必需的 app-local source，迁移保持 pending，插件行为 activation 被阻断；不能
+用缺省值跳过。disabled 但已授信的插件仍可完成迁移；撤权、卸载或删除 migration entry 前必须先完成
+或显式导出恢复包。
+
+迁移基线至少覆盖：
+
+- `capabilities/disabled.json` 的短 id → npm package id；曾停用的插件升级后仍停用；
+- `config.json` 的 `topos.*` 配置口袋 → 对应 `plugins/<pluginKey>/config.json`；
+- `ModelProfileDoc.bindings` 的旧槽 key → manifest 声明的新槽，绑定不丢失；
+- host/CLI 的环境变量锁定与 bundled pinned 策略 → deployment policy，优先级保持不变；
+- assistant channel、MCP、automation、desktop-pet、theme 等专用 DocStore/localStorage 文档；
+- 最近路由与 surface 偏好中的旧 capability/surface id。
+
+降级时旧版本只读旧文档；新版本 migration receipt 不删除旧文档，至少保留一个发行周期。若双写会
+破坏单一事实来源，则明确不支持降级，并在升级前展示不可逆提示；不得悄悄猜测。清理旧数据前必须
+同时满足总 receipt、保留期与目标版本可读性检查。
+
+含旧明文凭据的数据源在总 receipt 前保持原样以便失败恢复；总 receipt 后按保留策略转入受限加密备份
+或清理。不得为了“安全迁移”在 vault receipt 尚未持久化时先删旧 secret。降级若需要还原旧明文，必须
+从该受限备份显式恢复并审计，不能把 secret 写进普通 migration receipt。
+
+### 14.3 模型槽
+
+模型槽是静态描述符的一部分。通用能力页按槽定义展示绑定，不维护图像、记忆等具名分支。运行时
+通过作用域 context 取得已绑定端口：
+
+- 必需槽未绑定：对应贡献不装，插件状态说明原因；
+- 可选槽未绑定：插件自己声明的降级路径生效；
+- 插件不能读取其他插件的绑定或主模型密钥；
+- transport 仍由组合根具体化，凭证不交给插件。
+
+## 15. 事件、协议与历史兼容
+
+- 新插件事件统一使用 `plugin.<pluginKey>.<local-event>` 命名空间，通过协议未知事件逃生舱传输；
+  `pluginKey` 可逆且无碰撞，不为单个插件抬协议次版本。
+- **每一个新命名空间的 extension 事件**在写入时必须携带闭合、版本化的 `modelProjection` 判定：要么
+  `{ kind: 'operation', operation: ProjectionOperationV1 }`，要么 `{ kind: 'none' }`。
+  `ProjectionOperationV1` 完整覆盖 `system | message | replace | slot`，以及 role、content、
+  `replacesThroughSeq`、slot 与 audience；它不是只装文字 frame 的缩水结构。插件 SDK 在事件进入
+  EventStore 前生成完整 operation 或明确声明不进入模型；core 只校验通用 schema、盖来源印章并运行
+  fabricated string 守卫。通用 apply 必须继续保持 replace/maskBoundary、slot 替换/清空、audience 与
+  tool_use/tool_result 延迟释放语义。回放只读事件中已封存判定，不调用插件 projector，不因插件停用
+  而变化。
+- 冻结 v1 插件事件继续写出**完全相同的 event value bytes**，不得内联新字段。写入管线先追加原事件并
+  取得 store seq，再追加指向 `{targetSeq,targetEventDigest}` 的通用 materialization receipt；receipt
+  持久成功前该事件不得进入模型请求。第二次追加失败时，原事实保留、会话进入
+  `projection-pending`，禁止继续 run；受限 compat/materializer 幂等补写 receipt 后恢复。这里明确不是
+  跨两次 append 的原子事务，但不会出现“模型已经看见、投影尚未记录”。插件拿不到裸 EventStore，
+  只能经这条受控写入管线产生冻结事件。
+- “已持久化”与“可向外发布”分开：当前 `SessionLog.append()` 首次 store append 后立即发
+  `SESSION_EVENT_APPENDED` 的行为必须改造。冻结事件的原 value 与 model/UI receipts 都成功持久化后，
+  publication gate 才把它们作为一个连续 batch 发布给 app/live subscribers，并把订阅 cursor 推进到
+  receipt 末尾；app 不会先看到一条无法区分 none/pending 的裸事件。第二次 append 失败时不发布最终
+  transcript row，只发布通用 conversation-level `materialization-pending` 状态，且阻塞该会话后续事实
+  publication。恢复补齐 receipt 后再发布原 batch。重连读取也以同一“连续 receipt 齐全”判据确定
+  published-through seq，不靠内存标记。
+- app 专用事件由 surface 自己订阅其命名空间；主 app 只认通用 envelope 与 presentation descriptor。
+- 已冻结进 v1 的**全部插件领域事件**不能删除、改名或改义，包括但不限于
+  work/subagent/team/context、`memory.injected` 与 `artifact.*`。其 codec、TypeScript 领域类型与投影
+  实现迁回所属插件；core 的事件读取器只保留通用信封与未知事件逃生舱。迁移插件注册 legacy codec
+  后继续生产和重放完全相同的 wire bytes，直到下一协议主版本。
+- 历史重放在插件缺席时必须保留未知事件并通用降级，不能丢弃会话事实。
+
+### 15.1 旧事件投影物化
+
+现有 v1 插件事件有一部分只存领域 payload，模型投影仍靠 core 内的 switch。不能把 switch 删掉后直接
+“未知事件降级”，否则旧 work/subagent/member 文本会从模型上下文消失，遮蔽历史的 summary 也可能
+失效。迁移采用追加式物化：
+
+1. 对应插件提供独立 `compat.entry`，包含旧 codec/projector；它属于插件包，不进入 core/host；
+2. compat migrator 读取属于该插件的**每一个**旧事件，生成通用 `projection.materialized` 事件，记录
+   target seq、原事件摘要、projector 版本，以及完整 `operation | none`；不重写 EventStore，不能只为
+   “有文字”的事件出 receipt；
+3. core 的通用 replay 先按 target seq 建物化索引，再在原事件位置应用完整 operation 或确认 none；物化事件
+   自身不在尾部重复进入模型；任何 core 不认识的旧事件若没有逐事件 materialization，统一 fail-closed，
+   因为 core 已无权猜它过去是否模型可见；
+4. compat entry 在包已信任后可运行，**不受 enabled 开关控制**，但拿不到工具、后台服务、网络或
+   AppEffect 注册面；运行完成后写逐会话 receipt；
+5. 未完成物化时可停用行为贡献，但不得卸载/撤销所需 compat 包。若包已不可用，受影响会话必须
+   fail-closed 并提示恢复插件或导入 compat capsule，禁止悄悄继续并改变模型历史；
+6. 新协议事件天然携带 operation/none 判定；旧日志中每个未知插件事件都已有逐事件判定后才算物化完成，
+   此后可以删除插件，历史仍可字节等价重建。
+
+host 不靠代码表识别 legacy owner。只有验证通过的发行 ownership catalog 或 portable ownership proof
+可以把精确 `eventType → {pluginId, compatDigest, compatVersion}` claim 追加到平台 EventStore registry
+stream，并从该流派生通用索引；DocStore 若存在只可作可重建缓存，不是事实来源。随后发现的 manifest
+只与既有 claim 做 owner+digest/version 对账并提供 capsule，绝不创建 claim。对账冲突拒绝，不按发现
+顺序覆盖。索引项是 append-only 的协议历史 tombstone：不能按当前 session
+refcount 删除或让出事件名；至少保留到未来协议主版本明确终止整个 v1 日志导入兼容窗口。卸载插件后
+仍保留 owner package id、compat digest/version 绑定，新候选永远与历史 tombstone 冲突。纯 capsule
+二进制 MAY 在本机已知日志均物化后移出热目录，但日后导入旧日志时只能请求原 tombstone 指定的受信
+digest（或经显式字节等价认证追加到该 owner 的 digest），不得让另一插件重解释。插件包缺席时，host
+用该索引指出所需 package/capsule digest；导入了从未见过且不在索引中的旧类型时，只报告 unknown
+event type 和需要受信 compat capsule，不猜 package。core 与 host 源码均不得含官方
+event-type→plugin 映射。
+
+claim 的权威来源不是“本机先发现谁”。官方 v1 所有权只能来自发行签名的
+`legacy-ownership-catalog`；会话/备份导出必须携带其引用到的 ownership proof 与签名链，fresh import
+在解析事件或 discovered installed manifest 前先验证/合并 proof。installed manifest 即使获用户批准，
+也不能单凭自报 `ownedLegacyEventTypes`/tool ids 创建或覆盖历史 claim；它只能提供与既有 proof
+owner+digest 匹配的 capsule。没有可验证 proof 的第三方旧日志保持 unknown/fail-closed，不能以本机
+插件安装顺序猜 owner。由于新插件只能写新 namespaced extension，它也不能合法地产生新的裸 v1
+legacy 类型来制造既成事实。
+
+同一规则覆盖冻结通用 tool call/result 中只有裸 tool id、没有 owner/display snapshot 的旧记录。迁移
+经验证的发行 catalog/portable proof 把 `toolId → {ownerPluginId, presentationCompatDigest}` claim 写入同一
+append-only registry stream；manifest 仍只对账。core 自带工具记为 platform owner。A 卸载后 B 仍不能复用 A 的 legacy tool id，
+否则晚导入日志会被重解释。新 extension 事件或已带 owner/display/uiPresentation receipt 的记录不依赖
+这个索引，但索引仍为历史导入保留到 v1 窗口结束。未知且从未登记的 tool id 只做通用 unknown-tool
+降级，不猜 owner。
+
+迁移后仍继续产生的冻结事件也走上述两阶段受控写入，不得以“这是新写入”改 event value。若一次业务
+操作产生多条冻结事件，先追加原事件批次并取得连续 seq 区间，再按 offset 生成 receipts；任一 receipt
+未持久化，整次 run 对模型侧都保持 pending，恢复器按 seq+digest 补齐后才能继续。
+
+materialization receipt 的身份是 `{receiptKind, sessionId, targetSeq, targetEventDigest}`，其中
+`receiptKind` 区分 model projection 与 UI presentation。同一身份重复追加只允许 canonical bytes
+完全相同；若 operation/none、projector 版本或 canonical digest 任一不同，通用 replay 必须报告
+`PROJECTION_MATERIALIZATION_CONFLICT` 并 fail-closed，绝不按“最后一条赢”选择历史。target digest 与
+实际事件不符的 receipt 同样无效并触发诊断。
+
+会话 fork/导入若改变 seq，不能原样复制旧 receipt：通用会话层先为所有复制记录建立完整
+`parent seq → child seq` 映射，再执行两类身份无关转换：
+
+- generic receipt 重绑定 sessionId/targetSeq；operation 中所有 seq-bearing 字段也按映射重基准化，首版
+  至少覆盖 `replace.replacesThroughSeq`。role/content/slot/audience/none、presentation 与 compat digest 保持；
+- 新 extension 事件内联的 generic modelProjection 若含 replace，同样只重写
+  `replacesThroughSeq` 并重算 event digest/引用它的 generic receipt；插件 payload 不解释也不改。
+
+冻结插件事件 value bytes 一个字不改；它们的 replace 边界只存在于可重写的 generic materialization
+receipt。映射缺口、重复 target、无法映射的 boundary 或 digest 不符时 fork fail-closed，不产生半个
+子会话。保序导入可保留 seq，但仍重新校验所有 receipt identity。compaction replace 的 fork 对照必须
+证明父/子模型历史内容与遮蔽边界行为等价，而不是只验证 receipt 能解析。
+
+compat capsule 只含插件拥有的纯 codec/projector 与摘要，不含 host wrapper。禁用与“历史读兼容”是
+两条生命周期：前者控制新行为，后者只负责把已经记录的事实重建出来。
+
+## 16. 依赖、启用与失败传播
+
+插件依赖图来自清单，不从 `package.json` 依赖照抄。每条依赖声明语义版本范围与 required/optional：
+
+- 环或缺少 required 依赖：相关强连通分量全部拒绝激活，并逐项说明；
+- optional 缺失：插件按声明的降级状态激活；
+- 依赖停用：消费方先 draining，再按逆拓扑停用；
+- 依赖重启：不得自动恢复消费方，除非其激活事务完整重跑成功；
+- 两个插件贡献同名全局资源：冲突双方都不接纳，不按加载顺序覆盖。
+
+能力状态只有一个计算源：插件目录 + 部署策略 + 用户偏好 + 依赖结果 + 配置完整度。app、工具装配、
+提示词和后台服务都读这同一个结果，不得各算一次。
+
+## 17. 激活事务与错误语义
+
+一次插件激活先写入隔离的 staging registrar；`activate()` 完成、声明对账、依赖与配置校验全部通过
+后才原子发布。失败时逆序 dispose staging 内容，不允许“工具进了、控制面没进”的半激活状态。
+
+插件权威状态枚举只在 `@topos/plugin-contract` 定义：
+
+```text
+discovered → approval-required → disabled → activating → active
+            incompatible          ├→ migration-pending
+            unavailable           │          └→ degraded
+                                  └→ failed
+active/degraded ─→ draining ─→ disabled | disabled-with-leaks
+```
+
+`incompatible` 表示协议或安全关键声明不支持；`unavailable` 表示平台能力或硬依赖不满足。app 只投影
+这份枚举，不另造同义状态。`migration-pending` 表示必需旧源或 receipt 尚未齐全，此时不得执行行为
+activation；它不改变用户保存的 enabled/disabled 偏好。每个非 active 状态都有机器码、原因与下一步，
+不用空数组伪装成功。
+
+## 18. 全部现有插件的迁移归属
+
+实施前必须生成并签入 `migration-ledger.md`。它不是概览表，而是由源码扫描起草、人工核对的逐引用
+验收账：每一行包含旧文件与符号、当前所有者、目标插件、目标公共原语/extension slot、行为对照
+用例、旧调用点删除证据、配置迁移与目标平台。任何插件只有在属于它的所有 ledger 行都关闭后才算
+迁移完成；“已有 manifest/activate”不能作为完成判据。external-agent、assistant-channels、desktop-pet
+等宿主逻辑较多的插件同样逐行拆账，禁止用一项总任务吞掉。
+
+### 18.1 当前平台三包的物理搬迁面
+
+下面是必须搬走的已知代码族，不是完整清单；`migration-ledger.md` 用 AST/import/领域字节扫描补齐每一
+个符号。目标不是保留薄 wrapper，而是把实现文件、测试和所有权一起迁入对应插件。
+
+| 当前位置 | 已知插件代码 | 目标 |
+|---|---|---|
+| core `plugin/**`、`composition/kernel-plugin-contrib.ts` | 旧 manifest/trust/control 与 generic plugin contribution 实现 | `plugin-contract` / `plugin-runtime`；core 不承载 loader/runtime |
+| core `protocol/work.ts`、`subagent.ts`、`member.ts` | work/subagent/team 的 wire codec 与类型 | 对应插件的 legacy codec；core 只留 envelope |
+| core `protocol/events.ts`、`session/types.ts` 中全部插件分支 | work/subagent/team/context、`memory.injected`、`artifact.*` 等事件联合与投影输入 | 各所属插件的 codec/compat；core 只留 envelope 与封存 operation/none |
+| core MCP requirement/configuration、tool/summon/model-purpose 闭合枚举 | `mcp`、`skill`、`team`、`image-generation` 等插件领域成员 | 插件 manifest/slot 自描述；core 使用开放、不透明 extension key |
+| core scope/home 里的 memory/work/skills/workflows/teams/library 目录字段 | 插件专属目录布局与路径语义 | 各插件通过通用 path/doc/blob seam 管理自己的命名空间 |
+| core `image-describe-port.ts`、`image-gen-port.ts` 等具名模型端口 | 图像理解/生成插件的模型用途与调用形状 | 通用模型端口 + 插件自有请求/响应 adapter；core 不保留具名 image slot |
+| host `run-wiring*`、`run-agent-extensions.ts`、`host-capabilities.ts` | 具体工具、提示词、扩展、模型槽与开关 | manifest + 插件 activation |
+| host `external-*`、`team-*`、`work-*`、`memory-*` | 外部 agent、团队、工作项、记忆领域服务 | 各插件 runtime；跨插件协作用 extension slot |
+| external-agent `ProcessSupervisor` 类型/实现 + host 反向 import | 被单插件拥有的伪平台长进程能力 | identity-neutral 类型进 node-api、host Node backend 具体化；MCP/external-agent/pet 三方消费，exec.runner 不变 |
+| host `mcp-*`、`connectors/**`、`assistants/**` | MCP、连接器、渠道配置、飞书消息接收/发送、队列、投递与 provider wrapper | mcp/assistant-channels/provider 插件 runtime；飞书消息实现归 `connector-feishu` |
+| host `library-*`、`skill-*`、`app-theme-*`、`plugin-diagnostics.ts` | 资料库、技能、主题、自动化诊断 RPC | 对应插件 control/background/diagnostic contribution |
+| app `features/memory`、`mcp`、`connectors`、`external-agent` | 具体插件页面、store、port、文案 | 对应插件隔离 surface bundle |
+| app `features/library`、`skill-catalog` | artifact/skill 的页面、命令与模型 | 对应插件 surface；app 只留通用 slot |
+| app `conversation/**/activity` 与 `transcript-{work,subagent,member,artifacts}.ts` | work/team/subagent/artifact 的 reducer、视图与转录解析 | 通用 descriptor projector 或插件 transcript-card surface |
+| app `composer/DesktopPet.tsx`、`pet-*`、preferences 中宠物代码 | desktop-pet 动画、状态、设置和交互 | desktop-pet composer/settings surface + companion executable |
+| app `plugin-surfaces.ts`、插件 lazy overlay 与插件专属路由/命令 | 静态 surface 表与页面装配 | catalog 驱动的通用 surface host |
+| app command palette、slash picker、settings index 中插件条目 | 插件专属入口与 action handler | manifest `appActions` + 插件 surface/control |
+| app capability/connector command maps、tool label/icon maps、host DTO 中的插件字段 | 插件名称、图标、工具参数与控制方法解释 | manifest metadata、闭合 presentation atoms 与不透明 control handle |
+| `@topos/ui/process-names.ts`、`surface.ts` 等 manifest-free shared 代码 | tool 名称/文案表、team/external-agent 等插件 DTO 与 slot | tool display/presentation descriptor 回插件；领域 surface API 回所属插件 |
+
+文件名改变不等于完成。若搬迁后 app/core/host 中仍保存相同领域状态机、字段解释或用户文案，ledger
+行不得关闭。反过来，工作区、会话、通用 composer、主题引擎、窗口管理等平台本身的容器继续留在
+平台包，但它们只能处理 capability schema 与不透明句柄，不能理解是谁在调用。
+
+| 插件 | 主要迁移内容 | 插件间依赖/平台能力 |
+|---|---|---|
+| work | 工具、提示词、AgentExtension、工作账本、executor 槽 | 提供 work executor 槽 |
+| subagent | 工具、事件、AgentExtension、子运行生命周期 | 消费 work executor 槽 |
+| team | 工具、事件、AgentExtension、控制面、route surface | 消费 work；复用 subagent 契约但不强制运行依赖 |
+| workflow | 工具、提示词、来源、执行体 | 消费 work executor 槽 |
+| memory | 工具、拦截器、存储协调、两个模型槽 | 平台模型端口 |
+| context | spill/read 工具、压力拦截器、压缩策略 | BlobStore 与模型上下文事实 |
+| artifact | 工具、输出收录拦截器、资料库控制面与 presentation | preview、工作区写根 |
+| skill | Skill 工具、安装控制面、来源与提示词 | 文件选择/上传平台能力 |
+| app-theme | 外观工具与设置 surface | app `appearance.read/write` |
+| image-understanding | 工具与识图模型槽 | 受限附件读取、模型端口 |
+| image-generation | 工具与生图模型槽 | BlobStore、模型端口、写入审批 |
+| mcp | 工具聚合、用户级服务、控制面与 settings surface | 进程监督、网络策略 |
+| wiki | 工具、提示词、控制面与 route surface | 可选图像理解服务槽 |
+| automation | 调度后台服务、工具、控制面、route/diagnostic surface | 运行调度与通知能力 |
+| assistant-channels | 用户级监听、投递、控制面与 settings surface | 提供 channel provider 槽 |
+| desktop-pet | composer surface、独立按平台 companion executable、宠物目录与工具 | 通用进程监督；不经过 app/desktop 插件 API |
+| external-agent | 进程监督、工作区管理、委派执行体与 route surface | 消费 work executor 槽 |
+
+现有八个 provider 包全部迁移 `toposKernel` → `toposPlugin`：
+
+- connector：canva、feishu、github、netease-mail、notion、tencent-meeting；
+- assistant channel：wecom、weixin。
+
+`@topos/connector-feishu` 是一个 manifest-bearing 垂直插件，可同时向 MCP connector 槽和
+assistant-channels 的 channel provider 槽贡献实现；当前 host `connectors/feishu-*` 的消息认证、队列、
+接收与投递代码全部迁入该包，不因它已有 connector 身份而留在 host，也不另造第九个中央 wrapper。
+
+这些 provider 改为向对应插件拥有的扩展槽贡献实现；host 不再给 core 注册面叠 wrapper。随
+`@topos/plugin-skill` 分发的 `create-topos-plugin` 技能也必须同步改写，否则产品会继续生成旧协议。
+
+## 19. 迁移顺序
+
+### 第 0 阶段：先立门禁与夹具
+
+建立依赖扫描、插件 id 扫描和“新增夹具插件不改平台五包”的黑盒基线。门禁先红，避免迁移过程中
+继续扩大旧路。
+
+### 第 1 阶段：统一描述符、目录和激活事务
+
+让 bundled/installed 两个来源都能进入同一 loader，先迁移一个无 UI、无后台服务的简单插件验证。
+
+### 第 2 阶段：host 原语与插件间扩展槽
+
+补齐控制、生命周期、AgentExtension、后台服务、模型槽和扩展槽；迁移 work 作为依赖地基，再迁移
+无专属页面的能力。
+
+### 第 3 阶段：app surface 与原生能力代理
+
+完成 UX 前置稿后实现隔离 surface、消息能力和壳能力代理；迁移 wiki/team/automation/MCP/theme/
+desktop-pet/external-agent 等有界面的插件。
+
+### 第 4 阶段：切流与删旧路
+
+所有插件通过新路后，一次删除旧能力表、静态 surface 表、具名控制路由和运行时 UI 主 realm 导入。
+不得长期保留“旧插件还能跑”的双轨。
+
+### 第 5 阶段：分发与真实产物验收
+
+生成 bundled catalog，校验依赖闭包与目标平台原生资产；在 CLI、macOS 桌面和 Windows 产物上各用
+至少一个 bundled 插件和一个 installed 夹具插件端到端验证。
+
+同一 app 产物还必须分别连接 local-host 与 remote-host 测试服务器跑同一组插件目录、控制面、
+surface 和重连契约。browser-only 不在本 change 的实现或验收范围。
+
+## 20. 门禁与验证
+
+### 20.1 静态门禁
+
+- core/host/app/cli/desktop 的**整棵包目录**禁止依赖任何带 `toposPlugin` manifest 的具体业务插件或
+  connector/channel provider，覆盖源码、测试、gallery/story、fixture、构建脚本、Vitest alias、类型
+  声明与 package metadata；允许依赖四个不带 manifest 的稳定平台 API 包；具体 bundled 选择只允许
+  出现在 `distribution/topos-plugin-bundles.json`；
+- `@topos/plugin-{contract,runtime,node-api,ui-api}` 与上述五包生产代码静态加载的 manifest-free
+  workspace 代码/类型依赖闭包，以及构建脚本、metadata、发行 staging 可达的 manifest-free 资产闭包，
+  同样执行 AST、领域字节、单消费者和删插件构建门禁；不得作为 shared/shared-assets 洗码层；
+- 对保护集合中**所有保留和新增**的导出逐项证明零插件固有职责或至少两个独立真实生产消费者；
+  “现存 API”“可能复用”与测试 fixture 都不算证明；
+- core/host/app/cli/desktop 禁止出现官方插件 id 枚举；平台单元测试只用仓外 synthetic fixture，官方
+  插件 gallery 与契约测试位于插件包或独立架构验收包；
+- 禁止 `CAPABILITY_BLOCKS`、`PLUGIN_SURFACES`、`builtinControls` 兼容别名复活；
+- 插件包必须有合法 `toposPlugin`；
+- 插件运行时代码只能从批准的插件 API 入口 import 主机能力；
+- surface 产物禁止 bare import 主 app 私有模块；
+- core 禁止重新出现 manifest ledger 中**任一插件**的领域 codec、联合类型、闭合枚举、配置 schema、
+  路径字段与投影分支；门禁字典至少覆盖 work/subagent/team/context、memory/artifact/MCP/skill/
+  image-generation 及 scope/home 中的插件目录；
+- bundled 插件禁止把 Workspace/Session/Run context 保存到模块全局，且作用域失效测试必须通过。
+- 最终产品只允许精确 `plugin-catalog` payload root 含插件字节；platform root、host/CLI bundle、app
+  assets、desktop sidecar 目录、platform node_modules、d.ts 与 source map 均不得含插件实现。
+
+### 20.2 契约夹具
+
+在平台五包之外的独立架构验收包建立测试专用“全能力 synthetic 插件”，覆盖：工具、提示词、事件、
+拦截器、AgentExtension、控制调用、后台服务、模型槽、插件间服务、presentation、route surface 和
+停用。测试把它放进临时目录，不改任何宿主清单，然后断言全链路可用；夹具 id 不得复用官方插件。
+
+### 20.3 对照与变异检验
+
+- 每个现有插件在迁移前冻结行为契约，迁移后跑同一组外部行为断言；
+- 逐个删掉描述符中的声明，确认未声明贡献被拒；
+- 改坏 disposer，确认停用测试红；
+- 让 app surface 尝试读 parent DOM/控制凭证，确认失败；
+- 从 catalog 漏复制一份依赖，确认打包验证红而不是运行时静默缺能力；
+- 给 core/host/app/cli/desktop 加一个具体插件 import，确认架构门禁红；
+- 让同一 app 在 local-host 与 remote-host 间切换，确认没有插件专属分支且旧句柄失效；
+- 变异完成后逐字节还原实现。
+
+## 21. 被否决的方案
+
+### 只生成现有中央表
+
+生成 `CAPABILITY_BLOCKS`/`PLUGIN_SURFACES` 能减少手工编辑，但保留了多张事实表与两套生命周期，
+只是把侵入藏进生成器。否决。
+
+### 继续区分“官方能力块”和“第三方插件”
+
+两者同进程、同信任级，能力差异来自装配路径而非真实安全边界。继续分流会永久保留本次问题。
+否决。
+
+### 把任意 React 模块 import 到 app 主 realm
+
+零侵入能做到，但插件获得主页面全部权限，且无法可靠卸载。闭包、CSP 与一次性票据都不是 realm
+隔离。否决。
+
+### 让 core 认识每一种插件领域接口
+
+把 WorkExecutor、ConnectorProvider 等重新搬进 core 会造成反向依赖或影子类型。改用插件拥有的
+扩展槽。否决。
+
+### 让 host 暴露任意 service locator
+
+会绕过清单、作用域与最小能力原则，最终重新形成隐式耦合。否决。
+
+## 22. 已知代价
+
+- 所有现有插件都要重写入口与装配，短期 diff 很大。
+- 隔离 surface 需要消息协议，复杂页面的开发体验不如直接 import React 组件。
+- 插件间槽把一部分编译期错误移到激活期，必须靠清单校验与契约测试补回。
+- ESM 顶层副作用不能真正卸载，彻底卸载仍可能需要重启。
+- 冻结协议中的旧事件名与 wire bytes 兼容义务仍会保留；其领域 codec、TypeScript 类型与投影实现
+  全部迁回所属插件，不留在 core。
+
+这些代价都比“每加一个插件就修改平台五包并维护多张中央表”更可控，并且能被明确测试。

@@ -1,0 +1,162 @@
+# 任务清单
+
+> 本 change 是一次架构迁移，不允许把「新协议已存在」当作完成。只有全部既有插件迁移、旧静态装配路径删除、零侵入门禁落地后，任务才算结束。
+
+## 0. 基线与证伪用例
+
+- [ ] 0.1 用 AST/import 与领域字节扫描当前 17 个插件、8 个 provider 在 core、host、app、cli、desktop 的每个引用和影子实现，生成并签入 `migration-ledger.md`；逐行记录目标所有者、目标原语、行为用例、配置迁移和删除证据。
+- [ ] 0.2 新增架构红测：平台五包整棵目录（源码、测试、gallery/story、fixture、构建脚本、Vitest alias、类型声明、package metadata）、四个公共插件 API 包及平台生产代码加载的 manifest-free workspace 代码依赖闭包，不得 direct/type-only/dynamic import、re-export、wrap 任一具体插件包，也不得静态包含官方插件 id、事件名、工具名、配置键、surface id、错误码或领域类型。
+- [ ] 0.3 新增夹具插件红测：仅增加一个插件包和发行策略输入，不改 core、host、app、cli、desktop，即可完成发现、启用、运行、禁用和卸载。
+- [ ] 0.4 新增双来源一致性红测：同一夹具分别作为 bundled 与 installed 来源时，激活后贡献集合一致。
+- [ ] 0.5 新增所有权红测：插件禁用或工作区关闭后，工具、提示词、事件监听、后台任务和界面面板均被回收。
+- [ ] 0.6 在 migration ledger 中逐个插件列出工具、提示词、事件、配置、模型绑定、界面、后台作业、原生能力和旧调用点；未逐行关闭不得宣告该插件迁移完成。
+- [ ] 0.7 建立零插件基线：让全部 manifest-bearing 业务插件包不可解析，core/host/app 仍分别构建，host 以空 catalog 启动，app 只显示空插件 shell。
+- [ ] 0.8 建立平台产物扫描：从所有 manifest 与 ledger 生成领域字典，断言五个平台包、四 API 包及其代码/类型/构建/metadata/发行 staging 可达的 manifest-free 资产闭包不含对应静态字节；唯一例外是打包规范固定的精确 `plugin-catalog` payload root，不接受内容标签豁免。
+- [ ] 0.9 把平台包内引用官方插件的测试、Vitest alias 与 wiki/team/pet 等 gallery 逐项记入 ledger；通用 synthetic fixture 迁到独立架构验收包，官方 gallery/契约测试迁回各插件包。
+
+## 1. 统一插件协议
+
+- [ ] 1.0 新建 `@topos/plugin-contract`、`@topos/plugin-runtime`、`@topos/plugin-node-api`、`@topos/plugin-ui-api`，用包边界测试钉死 design §3.1 的依赖方向。
+- [ ] 1.1 先写 manifest 解析、版本协商、来源标记、依赖图和贡献声明的失败用例。
+- [ ] 1.2 实现唯一的 `toposPlugin` manifest schema；废止无 manifest 的编译期 capability block 身份与 `toposKernel` 身份。
+- [ ] 1.3 实现 `PluginRegistrar` 与带所有权的 registration handle；每次注册必须返回可撤销句柄。
+- [ ] 1.4 实现进程、工作区、会话、运行四层 activation scope 与 epoch 句柄；作用域失效后所有平台调用 fail-closed。
+- [ ] 1.5 实现激活事务：任何一步失败都按逆序撤销本次已注册贡献，且不污染其他插件。
+- [ ] 1.6 实现插件协议主次版本协商：只允许 `annotations`/`extensions.metadata` 保留未知键；其他未知字段一律 incompatible 且不执行入口。
+- [ ] 1.7 为 bundled 插件增加禁止缓存下层 context 的 lint/扫描规则与迟到回调测试；对 installed 插件只承诺过期句柄不可继续用。
+- [ ] 1.8 Refactor：删除协议实现中的具体插件条件分支，并把共享类型收敛到 design §3.1 的公共入口。
+- [ ] 1.8a 物理迁出 core `src/plugin/**` 与 `composition/kernel-plugin-contrib.ts` 到 contract/runtime 公共包；core 只保留通用 extension/event/storage 原语，不 re-export loader。
+- [ ] 1.9 Wire：让 bundled 与 installed 两类加载器都只产出同一种 `PluginCandidate`，进入同一激活管线。
+- [ ] 1.10 给所有保留和新增的平台/shared 导出加非插件性门禁：逐项证明是零插件平台固有职责或有两个独立真实生产消费者；现存 API、未来假设与测试 fixture 不算消费者，当前单消费者出口迁入 owning manifest package。
+- [ ] 1.11 给四个公共 API 包与 manifest-free 平台代码依赖闭包执行同等级所有权扫描；增加“把官方 reducer 搬入 shared/API 包”变异并确认门禁变红。
+- [ ] 1.11a 把构建脚本、package metadata 与发行 staging 可达/复制的 manifest-free 资产闭包纳入门禁；增加“把插件 prompt/schema/文案搬入 shared-assets 再复制”的变异。
+- [ ] 1.12 把 manifest `declares.tools` 升级为带本地化 title/icon/presentation mode 的 tool descriptor，并定义 owned tool presentation materializer；新 extension 事件内联封存 UI 判定，冻结 tool call/result 通过两阶段 receipt 封存，不依赖 app tool-name map。
+
+## 2. 目录、发现与打包
+
+- [ ] 2.1 先写生成目录确定性、重复 id、循环依赖、缺失依赖和版本不匹配的失败用例。
+- [ ] 2.2 新增唯一发行策略 `distribution/topos-plugin-bundles.json`，只选择 CLI/desktop 的 bundled 集合、信任与 native allowlist，不复制插件贡献事实。
+- [ ] 2.3 从发行策略与插件 manifest 生成 bundled plugin catalog；不再从 host 的 `package.json` 依赖闭包猜插件集合。
+- [ ] 2.3a 从 migration ledger/既有受信 manifest 生成并签名 `plugin-catalog/compat/legacy-ownership-catalog.json`，覆盖 frozen v1 event/tool owner 与 compat digest；fresh profile 在 installed discovery 前验证导入，备份/会话导出携带所需 proof。
+- [ ] 2.4 实现 installed plugin discovery、完整性校验、信任状态和禁用态加载。
+- [ ] 2.5 统一 bundled/installed 的排序、依赖解析、权限裁决和激活顺序。
+- [ ] 2.6 打包阶段校验各平台插件入口及静态资源均进入产物；缺失时构建失败。
+- [ ] 2.6a 生成独立 platform/plugin-catalog 物理根；bundler externalize 全部 manifest-bearing 包，最终包验证每个插件字节只存在于 catalog root，不在 app assets、host/CLI chunk、platform node_modules、d.ts/map 或 desktop sidecar 目录。
+- [ ] 2.7 Wire：CLI 与桌面 host 从同一发行策略选择 catalog 来源，不得在各自源码维护具体插件名单。
+
+## 2A. 网页部署与 host 端点
+
+- [ ] 2A.1 先写同一 app client 连接 local-host 与 remote-host 的协议协商、鉴权、重连和句柄失效用例。
+- [ ] 2A.2 抽出与 Tauri 无关的 host client；app 生产代码不得直接从 Tauri 取得领域能力。
+- [ ] 2A.3 实现 local-host 的 loopback 随机端口、单次短期票据与桌面实例绑定。
+- [ ] 2A.4 实现 remote-host 的 TLS 入口、用户身份、origin 校验与远程工作区选择。
+- [ ] 2A.5 实现 host platform capability 协商；插件在入口执行前完成 profile 兼容性裁决。
+- [ ] 2A.6 实现 surface HTML/子资源端点：隔离 origin、精确 MIME、严格 CSP、no-referrer、摘要校验、不可猜 session URL 与缓存失效。
+- [ ] 2A.7 Wire：同一 app 构建分别对 local-host 与 remote-host 跑插件发现、控制、surface 与重连契约。
+
+## 3. Host 通用运行时
+
+- [ ] 3.1 先为通用 host pipeline 写红测，覆盖 register、activate、drain、dispose 与重启恢复。
+- [ ] 3.2 用统一注册器替换 `CAPABILITY_BLOCKS`、`run-wiring` 和各类 host 专用插件表。
+- [ ] 3.3 把工具、提示词节、模型/UI 投影、拦截器、执行体、后台任务、配置命名空间、模型绑定槽统一为带所有权贡献；tool 注册必须与 manifest display descriptor/presentation materializer 对账。
+- [ ] 3.3a 把 external-agent 当前拥有的 `ProcessSupervisor` 抽成 node-api 身份无关 process capability，host 组合根用 generic Node process backend 具体化并按 manifest/trust/deployment policy 裁 executable、env、cwd、network/GUI/signal；不修改/复用单次且穿沙箱的 `exec.runner`，删除 host 对 plugin-external-agent 类型 import，并用 MCP、external-agent、pet companion 三条真实 wiring/生命周期用例证明多消费者。
+- [ ] 3.4 实现插件到插件的 extension slot；槽由定义它的插件拥有，core 只负责类型无关的路由与生命周期。
+- [ ] 3.5 实现通用控制面：列出、启用、禁用、授权、撤权、移除、调用、订阅；不得增加插件专用 RPC。
+- [ ] 3.6 实现禁用排空语义：先递增 generation/epoch 让旧句柄失效，再按 deadline 等待或取消；超时进入 `disabled-with-leaks`/`outcome-unknown`，不得无限等待。
+- [ ] 3.7 实现插件错误隔离和结构化诊断，单个插件失败不得阻止无依赖插件启动。
+- [ ] 3.8 保证进入模型的插件内容先写会话事实再投影；不得由 host 临时拼接不可重建文本。
+- [ ] 3.8a 扩展通用 extension 事件信封：每个新命名空间事件写入时封存完整 `modelProjection = operation(system|message|replace|slot) | none`；验证 replace/maskBoundary、slot 清除、audience 与 tool-call deferral 行为，回放不得调用已启用插件 registry，也不得靠事件名猜是否模型可见。
+- [ ] 3.8b 实现冻结 v1 事件的两阶段受控写入与 publication gate：event value bytes 原样 append，取得 seq 后再 append model/UI receipts；全部成功后才一次发布给 live subscribers/推进 cursor，失败只发布 materialization-pending 状态并阻断后续事实与模型请求；改造当前 SessionLog 首次 append 即 emit 的路径，插件不得取得裸 EventStore 绕过。
+- [ ] 3.9 Refactor：删除 host 中的具体插件 import、id 分支、描述字典、模型槽白名单和手写依赖表。
+- [ ] 3.9a 物理迁出 host 的 `external-*`、`team-*`、`work-*`、`memory-*`、`mcp-*`、`connectors/**`、`assistants/**`、`library-*`、`skill-*`、`app-theme-*` 及自动化诊断实现；不保留 thin wrapper/re-export。
+- [ ] 3.10 Wire：CLI 与桌面组合根只注入平台接缝、策略和来源，不再组装具体插件内部贡献。
+- [ ] 3.11 把 core 中所有 manifest 插件领域 codec、类型、联合成员、闭合枚举、路径字段、具名模型端口与投影分支迁回所属插件；ledger 至少覆盖 work/subagent/team/context、`memory.injected`、`artifact.*`、MCP requirement/configuration、skill/team/image-generation kind、image describe/generate port 与 scope/home 的 memory/work/skills/workflows/teams/library 字段；冻结 v1 事件名和 wire bytes 不变。
+- [ ] 3.11a 为缺少内嵌判定的每个旧插件事件实现插件自有 `compat.entry` 与追加式 `projection.materialized(operation|none)` receipt；任一未知旧事件缺 receipt 时 fail-closed，不能只物化有文本的事件；同 target identity 非字节相同 receipt 冲突必须 fail-closed。
+- [ ] 3.11b 给 compat manifest 增加无 glob 的 `ownedLegacyEventTypes`；先验证/导入发行 catalog 或 portable proof 的 append-only event-type→plugin/capsule digest claim，随后 manifest 只能对账并提供 capsule、不能创建 claim；当前引用清零或卸载都不得删除/让出，至少保留到未来主版本终止 v1 导入；源码不保留官方映射。
+- [ ] 3.11e 禁止 installed manifest 单凭自报创建 legacy claim；只接受发行签名 catalog 或会话/备份携带的可验证 ownership proof，fresh import 先合并 proof 再解析事件/发现插件，未知无 proof 类型 fail-closed。
+- [ ] 3.11d 为冻结 tool call/result 的裸 legacy tool id 持久化 append-only toolId→owner/presentation-compat digest tombstone（core 工具记 platform owner）；卸载后不得由另一插件复用，晚导入只接受原 owner capsule。
+- [ ] 3.11c 改造 session fork/import：建立完整 parent→child seq mapping，重绑定 receipt identity，并重基准化 receipt/内联 generic projection 中所有 seq-bearing 字段（至少 replace.replacesThroughSeq）；必要时重算新 extension digest，冻结插件 event value bytes 不改；用 compaction replace 对照验证模型历史与 mask boundary 等价。
+- [ ] 3.12 实现与 `activate()` 分离的受限 `migration.entry` 和可恢复迁移 saga：授信/启用分离、必需源齐全后再规划、逐源原子替换、输入摘要、source/总 receipt、失败保留、崩溃续跑、幂等重试与降级策略；migration result 可含仅命中 declared slot 的 secretWrites，完整 plan 对同 doc/path 或 secret slot 多源写做 canonical 冲突检查，vault 以 migration/plugin/slot/plan digest 幂等写且 receipt 不含明文。
+- [ ] 3.12a 把 legacy source 声明细化为 locator + JSON Pointer/数组成员 selector；全局归并跨 profile/proof claims，共享源清理只做带 digest/version CAS 的字段级 patch并经跨进程 coordinator 串行化，未知/未迁 consumer 永不删除，整源删除等待所有 consumer 总 receipt + retention barrier。
+- [ ] 3.13 迁移 `capabilities/disabled.json`、`topos.*` 配置、模型绑定、环境锁定、专用 DocStore/localStorage 与路由偏好；app-local 数据经通用 app→host digest/receipt 协议导入，app 离线时保持 migration-pending 并阻断 activation；验证曾停用插件不会重新启用。
+- [ ] 3.14 实现 generation/connection-epoch 绑定的 `AppEffectPort`：desired state 重放与 tombstone/reset、用户所有权转移、command 幂等/TTL/ack、无客户端和多窗口语义。
+
+## 4. App 通用界面容器
+
+- [ ] 4.1 按 `rules/ux-design-workflow.md` 先制作插件列表、插件设置、工作台面板、路由页、失败态和权限态的 UX 初稿图片，并归档到本 change；未完成不得写界面实现。
+- [ ] 4.2 在 design/spec 中补齐三档信息密度、键盘路径、窄窗、亮暗主题、减少动态效果和断连降级的验收图与状态表。
+- [ ] 4.3 先写界面协议红测：新增夹具插件后无需修改 app 即可出现入口、设置与面板。
+- [ ] 4.4 实现通用 app surface slots：`route`、`settings`、`transcript-card`、`composer-addon`；主工作区页面用 route 的平台 `workspace` layout，不保留单消费者 workbench/overlay slot；独立原生窗口不得经 app slot 或 AppEffect 实现。
+- [ ] 4.4a 实现 manifest `appActions` 的通用 registry，覆盖 command palette、composer slash 与 settings index；app 不接收插件回调，复杂动作只打开 surface 或调用声明过的 control。
+- [ ] 4.5 实现 `<iframe sandbox="allow-scripts">` 与 MessagePort broker；用 `event.source + nonce` 完成一次握手后关闭全局 message 监听。
+- [ ] 4.6 实现 design §12.7 的首版 app bridge 能力和 schema；迁移页面不得临时新增插件私有 broker 方法。
+- [ ] 4.6a 实现闭合 `PresentationDescriptor` renderer；app 不注册插件 presentation kind，自定义转录 UI 一律走隔离 `transcript-card` surface。
+- [ ] 4.6b 实现持久 `uiPresentation = descriptor | surface-instance | none`、只读 `PresentationInstanceHandle` 与通用 `presentation.read`；旧事件由 compat 追加 `presentation.materialized`，禁用/卸载时用封存 fallback。
+- [ ] 4.7 实现 manifest 驱动的名称、图标、说明、排序和可见性，删除 app 的 `PLUGIN_SURFACES` 及同类映射。
+- [ ] 4.8 实现通用权限提示及唯一状态枚举的全部失败、断连、停用与泄漏状态。
+- [ ] 4.9 实现主题、国际化、可访问性与尺寸令牌的受控桥接，不暴露 app 内部组件树。
+- [ ] 4.10 Refactor：删除 app 对具体插件包、插件 id 和插件专用 store/hook/component 的直接引用。
+- [ ] 4.10a 物理迁出 app 的 memory/MCP/connectors/external-agent/library/skill 页面，work/team/subagent/artifact 转录与活动代码，desktop-pet composer/preferences，以及 capability/connector command、tool label/icon 与 host DTO 中的插件字段；同步迁出 `@topos/ui/process-names.ts`、`surface.ts` 的 tool 文案表与 team/external-agent 插件 DTO/slot，不保留 lazy wrapper、领域 DTO 或复制的 reducer。
+- [ ] 4.10b 实现 trusted-but-disabled 的 management settings surface 生命周期与极窄 configuration bridge；approval-required/incompatible/revoked 不执行插件 JS，management surface 失败时用无插件字段逻辑的通用 JSON Schema 恢复编辑器。
+- [ ] 4.10c 实现 schema 声明的 write-only secret slot：普通配置只做版本化 path patch且拒绝 secret path，secret 独立 set/clear/status、永不 read；覆盖 disabled/unavailable 首次录入、轮换、清除及 redacted patch 不抹密钥。
+- [ ] 4.11 Wire：真实桌面 sidecar 与 app 完成端到端调用、订阅、禁用和恢复验证。
+- [ ] 4.12 实现 app effect 通用处理器、已应用所有权表与能力握手；验证断线、多窗口、无客户端、旧 generation 拒绝、tombstone deadline 与主动 reset。
+
+## 5. 原生能力代理
+
+- [ ] 5.1 先写原生能力权限、参数校验、取消、超时和插件卸载后的拒绝用例。
+- [ ] 5.2 实现通用 native capability proxy；Tauri command 只表达稳定平台能力，不表达插件业务。
+- [ ] 5.3 把通知、剪贴板、文件/目录选择、外链等零插件平台能力做成最小权限句柄；不得提供插件窗口创建、透明 overlay、命中区、cursor channel 或独立 surface window capability，插件独立原生 UI 一律由自有 companion 实现。
+- [ ] 5.4 删除 desktop 中具体插件 command、事件名和初始化分支。
+- [ ] 5.4a 把当前 app/desktop 的宠物窗口 channel、cursor、hit-region、input-busy 与原生窗口实现整体迁入 desktop-pet 按平台签名 companion executable，经 3.3a 抽出的通用进程监督启动；旧 app localStorage 持久设置经 3.13 migration saga 迁入插件配置，临时动画状态只留插件 surface/companion；删除 desktop 的全部 pet/window 专用 command 与 app 窗口代码。
+- [ ] 5.5 Wire：macOS 与 Windows 打包产物均验证代理入口和资源完整性。
+
+## 6. 基础插件迁移
+
+- [ ] 6.1 迁移 `@topos/plugin-work`；其执行者槽、账本扩展点与界面由插件自有。
+- [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
+- [ ] 6.3 迁移 `@topos/plugin-team`；团队约束、提示词、工具和界面全部回收到插件。
+- [ ] 6.4 迁移 `@topos/plugin-workflow`；流程实例化与指派依赖通过插件槽解析。
+- [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
+- [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
+- [ ] 6.7 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性与禁用回收验证。
+
+## 7. 其余内置插件迁移
+
+- [ ] 7.1 迁移 `@topos/plugin-artifact`。
+- [ ] 7.2 迁移 `@topos/plugin-skill`。
+- [ ] 7.3 迁移 `@topos/plugin-app-theme`。
+- [ ] 7.4 迁移 `@topos/plugin-image-understanding`。
+- [ ] 7.5 迁移 `@topos/plugin-image-generation`。
+- [ ] 7.6 迁移 `@topos/plugin-mcp`。
+- [ ] 7.7 迁移 `@topos/plugin-wiki`。
+- [ ] 7.8 迁移 `@topos/plugin-automation`。
+- [ ] 7.9 迁移 `@topos/plugin-assistant-channels`。
+- [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
+- [ ] 7.11 迁移 `@topos/plugin-external-agent`。
+- [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
+
+## 8. 提供方迁移与旧轨删除
+
+- [ ] 8.1 迁移 `@topos/connector-canva`、`@topos/connector-feishu`、`@topos/connector-github`；把 host `connectors/feishu-*` 的消息认证、接收、队列与投递物理迁入 `connector-feishu`，由它同时贡献 MCP connector 与 assistant-channel provider 槽。
+- [ ] 8.2 迁移 `@topos/connector-netease-mail`、`@topos/connector-notion`、`@topos/connector-tencent-meeting`。
+- [ ] 8.3 迁移 `@topos/assistant-channel-wecom` 与 `@topos/assistant-channel-weixin`。
+- [ ] 8.4 为每个 provider 验证统一 manifest、activation、依赖槽、权限、故障隔离和回收语义。
+- [ ] 8.5 删除旧 `toposKernel` provider 协议、host wrapper registry 与兼容适配器。
+- [ ] 8.6 删除 `CAPABILITY_BLOCKS`、静态 prompt 目录拼装和 app surface 表。
+- [ ] 8.7 删除迁移期 feature flag 和双写；最终产物只保留一条插件路径。
+- [ ] 8.8 更新 `create-topos-plugin` 内置技能、开发者文档与夹具：创建插件只需插件包内部文件、manifest 和测试；随发行物预装只改发行策略，不要求修改平台五包。
+
+## 9. 门禁、变异与验收
+
+- [ ] 9.1 增加整包目录边界测试：core/host/app/cli/desktop 的源码、测试、gallery/story、fixture、构建脚本、Vitest alias、类型声明与 package metadata 禁止具体插件 import、具体 id 分支与静态插件清单；发行策略文件是唯一选择入口。
+- [ ] 9.1a 增加“删包仍构建 + 空 catalog 启动 + 平台产物无领域字节”三重门禁，防止插件代码改名或复制后继续留在平台包。
+- [ ] 9.1b 把四个公共 API 包及平台静态加载的 manifest-free workspace 代码依赖闭包纳入三重门禁，防止经 shared/API 间接侵入 core、host、app。
+- [ ] 9.2 增加反向门禁：每个内置插件必须有 manifest、activation 入口、生命周期测试和贡献所有权测试。
+- [ ] 9.3 增加可安装夹具端到端测试，证明零平台文件变更即可贡献工具、提示词、设置和界面。
+- [ ] 9.4 逐项执行变异检验：破坏发现、依赖、激活回滚、权限、禁用回收、界面隔离和目录生成，记录被杀死的用例。
+- [ ] 9.4a 变异检验：分别向 core/host/app 塞入 type-only import、re-export、官方事件名和复制的领域 reducer，确认边界/产物门禁变红后逐字节还原。
+- [ ] 9.5 运行全仓 typecheck、lint、test、build 与 package 边界检查。
+- [ ] 9.6 运行 CLI 与桌面真实 smoke test；桌面原生编译按仓库已知 SDK 绕法验证。
+- [ ] 9.7 运行同一 app 对 local-host 与 remote-host 的协议一致性、断线重连、surface 隔离与权限 smoke test。
+- [ ] 9.8 按独立评审流程审阅 proposal/design/specs/实现，处理所有 blocker 后再合并。
