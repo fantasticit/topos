@@ -19,19 +19,19 @@
 
 ## 2. 术语
 
-| 名称 | 含义 |
-|---|---|
-| 插件包 | 带 `package.json#toposPlugin` 的可分发单元 |
-| 插件描述符 | 加载代码前解析出的静态、可审计事实 |
-| 插件模块 | 描述符 `runtime.entry` 指向、导出 `activate()` 的模块 |
-| bundled 来源 | 构建期收入发行目录、摘要随发行物固定的插件 |
-| installed 来源 | 用户数据根下、需要摘要授信的插件 |
-| 平台贡献 | 公共插件 API 定义、由 core/host/app/cli/desktop 通用消费的贡献原语 |
-| 扩展槽 | 某个插件拥有、供其他插件贡献实现的命名端口 |
-| surface | 运行在隔离 realm 中、挂入 app 某个通用位置的插件 UI |
-| local-host | 桌面壳在用户主机启动、只接受短期本地票据连接的 sidecar |
-| remote-host | 网页 app 通过 TLS 连接、在服务器或用户自管主机运行的 agent 服务 |
-| browser profile | 只提供浏览器安全能力的受限 profile，不等价于完整 Topos |
+| 名称            | 含义                                                               |
+| --------------- | ------------------------------------------------------------------ |
+| 插件包          | 带 `package.json#toposPlugin` 的可分发单元                         |
+| 插件描述符      | 加载代码前解析出的静态、可审计事实                                 |
+| 插件模块        | 描述符 `runtime.entry` 指向、导出 `activate()` 的模块              |
+| bundled 来源    | 构建期收入发行目录、摘要随发行物固定的插件                         |
+| installed 来源  | 用户数据根下、需要摘要授信的插件                                   |
+| 平台贡献        | 公共插件 API 定义、由 core/host/app/cli/desktop 通用消费的贡献原语 |
+| 扩展槽          | 某个插件拥有、供其他插件贡献实现的命名端口                         |
+| surface         | 运行在隔离 realm 中、挂入 app 某个通用位置的插件 UI                |
+| local-host      | 桌面壳在用户主机启动、只接受短期本地票据连接的 sidecar             |
+| remote-host     | 网页 app 通过 TLS 连接、在服务器或用户自管主机运行的 agent 服务    |
+| browser profile | 只提供浏览器安全能力的受限 profile，不等价于完整 Topos             |
 
 “能力块”作为一种独立运行机制退役。迁移后它只可出现在历史文档中，不再出现在类型、控制面或
 用户界面中。
@@ -70,12 +70,12 @@ app 只认一个版本化 host endpoint。桌面壳负责启动 local-host 并�
 
 统一协议不继续塞进 core，也不让 app 与 Node runtime 共用影子类型。新增四个领域无关公共包：
 
-| 包 | 内容 | 允许依赖 |
-|---|---|---|
-| `@topos/plugin-contract` | manifest schema、id 编码、状态、控制与 surface wire 信封 | 无 Node、React、core 依赖 |
-| `@topos/plugin-node-api` | Node runtime 插件使用的 registrar 与平台能力纯类型 | contract、core 公共类型；不得依赖 runtime |
-| `@topos/plugin-runtime` | discovery、依赖图、activation transaction、scope/epoch、registrar 实现 | contract、node-api、core 的通用 extension API |
-| `@topos/plugin-ui-api` | 浏览器 surface bridge、MessagePort client、主题与 i18n token | contract；无 React、Node、app 私有依赖 |
+| 包                       | 内容                                                                   | 允许依赖                                      |
+| ------------------------ | ---------------------------------------------------------------------- | --------------------------------------------- |
+| `@topos/plugin-contract` | manifest schema、id 编码、状态、控制与 surface wire 信封               | 无 Node、React、core 依赖                     |
+| `@topos/plugin-node-api` | Node runtime 插件使用的 registrar 与平台能力纯类型                     | contract、core 公共类型；不得依赖 runtime     |
+| `@topos/plugin-runtime`  | discovery、依赖图、activation transaction、scope/epoch、registrar 实现 | contract、node-api、core 的通用 extension API |
+| `@topos/plugin-ui-api`   | 浏览器 surface bridge、MessagePort client、主题与 i18n token           | contract；无 React、Node、app 私有依赖        |
 
 依赖图固定为：
 
@@ -116,11 +116,11 @@ core ──────────────► no concrete plugin, no plugin
 
 三包最终边界按下表验收，任何“为了内置插件方便”都不是例外：
 
-| 平台包 | 唯一允许保留 | 必须迁出 |
-|---|---|---|
-| core | agent loop、通用事件/闭合投影操作信封、作用域、存储与 extension/slot 路由原语 | 任一插件事件 payload、codec、闭合领域 kind、目录字段、projector、默认提示词/工具与兼容 switch |
-| host | catalog/loader、授信、作用域激活、通用 registrar/control/surface 资源服务、平台接缝与迁移 saga 编排 | 任一插件配置解释、业务 RPC、后台作业、队列、provider wrapper、工具/提示词组装、兼容 projector 与领域迁移函数 |
-| app | host client、shell、通用 slot/iframe/broker、闭合 presentation atoms、通用 capability/effect handler | 任一插件页面、DTO/store/reducer/hook、路由/命令/设置条目、renderer、文案、localStorage 解释与插件窗口状态 |
+| 平台包 | 唯一允许保留                                                                                         | 必须迁出                                                                                                     |
+| ------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| core   | agent loop、通用事件/闭合投影操作信封、作用域、存储与 extension/slot 路由原语                        | 任一插件事件 payload、codec、闭合领域 kind、目录字段、projector、默认提示词/工具与兼容 switch                |
+| host   | catalog/loader、授信、作用域激活、通用 registrar/control/surface 资源服务、平台接缝与迁移 saga 编排  | 任一插件配置解释、业务 RPC、后台作业、队列、provider wrapper、工具/提示词组装、兼容 projector 与领域迁移函数 |
+| app    | host client、shell、通用 slot/iframe/broker、闭合 presentation atoms、通用 capability/effect handler | 任一插件页面、DTO/store/reducer/hook、路由/命令/设置条目、renderer、文案、localStorage 解释与插件窗口状态    |
 
 “允许保留”一栏的实现如果读取某个官方 plugin id、事件名、配置键或只为一个插件存在，自动落入
 “必须迁出”，不能靠放进 `platform/` 目录或改成中性文件名翻转所有权。
@@ -145,15 +145,18 @@ core ──────────────► no concrete plugin, no plugin
     },
     "migration": {
       "entry": "dist/migrate.js",
-      "legacySources": [{
-        "id": "legacy-wiki-config",
-        "locator": "doc:config.json",
-        "selectors": ["/topos/wiki"]
-      }, {
-        "id": "legacy-wiki-preferences",
-        "locator": "app-local:wiki.preferences",
-        "selectors": [""]
-      }]
+      "legacySources": [
+        {
+          "id": "legacy-wiki-config",
+          "locator": "doc:config.json",
+          "selectors": ["/topos/wiki"]
+        },
+        {
+          "id": "legacy-wiki-preferences",
+          "locator": "app-local:wiki.preferences",
+          "selectors": [""]
+        }
+      ]
     },
     "config": { "schema": "config.schema.json", "schemaDigest": "sha256-...", "version": 1 },
     "capability": {
@@ -165,29 +168,35 @@ core ──────────────► no concrete plugin, no plugin
       "modelSlots": []
     },
     "declares": {
-      "tools": [{
-        "id": "wiki_init",
-        "title": "初始化知识库",
-        "icon": { "kind": "asset", "path": "assets/icon.svg" },
-        "presentation": { "kind": "descriptor", "version": 1 }
-      }],
+      "tools": [
+        {
+          "id": "wiki_init",
+          "title": "初始化知识库",
+          "icon": { "kind": "asset", "path": "assets/icon.svg" },
+          "presentation": { "kind": "descriptor", "version": 1 }
+        }
+      ],
       "prompts": [{ "id": "wiki.guide", "order": 58 }],
       "controls": ["status", "list", "read"],
-      "surfaces": [{
-        "id": "wiki",
-        "title": "知识库",
-        "icon": { "kind": "asset", "path": "assets/icon.svg" },
-        "slot": "route",
-        "lifecycle": "runtime",
-        "layout": "page",
-        "entry": "ui/index.html"
-      }],
-      "appActions": [{
-        "id": "wiki.open",
-        "placement": "command-palette",
-        "title": "打开知识库",
-        "action": { "kind": "open-surface", "surfaceId": "wiki" }
-      }],
+      "surfaces": [
+        {
+          "id": "wiki",
+          "title": "知识库",
+          "icon": { "kind": "asset", "path": "assets/icon.svg" },
+          "slot": "route",
+          "lifecycle": "runtime",
+          "layout": "page",
+          "entry": "ui/index.html"
+        }
+      ],
+      "appActions": [
+        {
+          "id": "wiki.open",
+          "placement": "command-palette",
+          "title": "打开知识库",
+          "action": { "kind": "open-surface", "surfaceId": "wiki" }
+        }
+      ],
       "events": [],
       "interceptors": [],
       "backgroundServices": [],
@@ -334,24 +343,24 @@ draining 有部署策略给出的硬 deadline。开始 draining 时，host 先�
 平台提供下列稳定原语。契约与注册面放在 §3.1 的公共插件 API 包中，core/host/app/cli/desktop 按
 职责消费，但不得含具体插件 id。
 
-| 原语 | 声明所有者 | 运行消费者 | 撤销要求 |
-|---|---|---|---|
-| tool extension | 插件 | run 装配 | 下一运行消失，在途调用按运行收场 |
-| prompt directory | 插件 | workspace 装配 | 重建工作区上下文后消失 |
-| model-visible event | 插件 | core generic replay | 每个事件写入时携带已封存 projection operation/none；历史不依赖插件在线 |
-| run interceptor | 插件 | run interceptor chain | 下一请求前消失，不拆正在执行的链 |
-| agent extension | 插件 | run lifecycle | dispose 必须结清插件资源 |
-| control method | 插件 | 通用 `plugin.call` 路由 | 停用后返回稳定 unavailable 码 |
-| background service | 插件 | process/workspace lifecycle | 必须提供 stop，且健康状态可观察 |
-| model slot | 静态清单 | host model binding | 未绑定时插件 degraded，不装对应贡献 |
-| presentation materializer | 插件 runtime/compat | 事件写入或追加 receipt | app 只渲染闭合 descriptor 或通用 surface-instance；未知版本降级 |
-| runtime surface | 静态清单 | app surface host | 停用立即卸载 iframe 与消息端口 |
-| management surface | 静态清单 | app surface host | trusted + compatible 时可用，不依赖行为 activation；只拿配置恢复桥 |
-| app action descriptor | 静态清单 | app 通用 action registry | 只允许打开 surface 或调用声明过的 control |
-| app effect | host 侧插件 | 连接作用域 AppEffectPort | generation 失效后拒绝；持久状态可重放 |
-| diagnostic target | 插件 | 通用诊断导出 | 失败只影响本目标并留原因 |
-| plugin service/slot | 提供方插件 | 消费方插件 | 提供方先启后停，按依赖逆序释放 |
-| process supervisor capability | host 组合根 | MCP/external-agent/pet companion | scope 结束按句柄终止；stdio、信号、健康与取消身份无关；不复用 exec.runner |
+| 原语                          | 声明所有者          | 运行消费者                       | 撤销要求                                                                  |
+| ----------------------------- | ------------------- | -------------------------------- | ------------------------------------------------------------------------- |
+| tool extension                | 插件                | run 装配                         | 下一运行消失，在途调用按运行收场                                          |
+| prompt directory              | 插件                | workspace 装配                   | 重建工作区上下文后消失                                                    |
+| model-visible event           | 插件                | core generic replay              | 每个事件写入时携带已封存 projection operation/none；历史不依赖插件在线    |
+| run interceptor               | 插件                | run interceptor chain            | 下一请求前消失，不拆正在执行的链                                          |
+| agent extension               | 插件                | run lifecycle                    | dispose 必须结清插件资源                                                  |
+| control method                | 插件                | 通用 `plugin.call` 路由          | 停用后返回稳定 unavailable 码                                             |
+| background service            | 插件                | process/workspace lifecycle      | 必须提供 stop，且健康状态可观察                                           |
+| model slot                    | 静态清单            | host model binding               | 未绑定时插件 degraded，不装对应贡献                                       |
+| presentation materializer     | 插件 runtime/compat | 事件写入或追加 receipt           | app 只渲染闭合 descriptor 或通用 surface-instance；未知版本降级           |
+| runtime surface               | 静态清单            | app surface host                 | 停用立即卸载 iframe 与消息端口                                            |
+| management surface            | 静态清单            | app surface host                 | trusted + compatible 时可用，不依赖行为 activation；只拿配置恢复桥        |
+| app action descriptor         | 静态清单            | app 通用 action registry         | 只允许打开 surface 或调用声明过的 control                                 |
+| app effect                    | host 侧插件         | 连接作用域 AppEffectPort         | generation 失效后拒绝；持久状态可重放                                     |
+| diagnostic target             | 插件                | 通用诊断导出                     | 失败只影响本目标并留原因                                                  |
+| plugin service/slot           | 提供方插件          | 消费方插件                       | 提供方先启后停，按依赖逆序释放                                            |
+| process supervisor capability | host 组合根         | MCP/external-agent/pet companion | scope 结束按句柄终止；stdio、信号、健康与取消身份无关；不复用 exec.runner |
 
 平台原语集合可以演进，但**新增插件不得通过扩大原语集合落地**。评审必须先回答“为什么现有原语
 表达不了”，不能因为组合根里写一条 import 更快就开新旁路。
@@ -595,8 +604,48 @@ surface JS，只显示 app 根据静态 manifest 生成的通用状态页。即�
 
 ### 12.5 UX 前置门禁
 
-本 change 只裁架构，不在本轮实现 UI。进入 surface host 实现前，必须按
-`rules/ux-design-workflow.md` 先产出以下初稿并归档到本 change：
+surface host 实现采用以下事前初稿。两张图均为 **UX 初稿 v1、2026-09-30、待实现对照**；
+用户没有要求逐图确认，因此不得标成“用户已确认”。可编辑源是同目录同名 HTML，PNG 为
+Playwright 在标注尺寸下的确定性渲染，不包含真实插件数据、凭据或私人路径。
+
+![S-APP-01 插件通用界面容器](assets/plugin-surface-host-v1.png)
+
+![S-APP-02 route、转录与输入区界面槽](assets/plugin-surface-slots-v1.png)
+
+屏幕职责：
+
+- `S-APP-01`：插件列表、management settings、批准态、surface 崩溃、暗色与窄窗口；
+- `S-APP-02`：`route` 的 workspace layout 正常态，以及加载、停用、历史降级
+  `transcript-card` 与 `composer-addon`；
+- `settings` 在详情区内打开，不以弹窗打断；窄窗口先显示单列插件列表，选择后进入详情，标题栏
+  保留“返回插件”；`route` 从通用导航/action 进入，标题栏同样保留返回路径；
+- 插件失败只替换自己的 surface。主导航、其他插件和用户尚未提交的本地输入保持可用；“重新加载”
+  获取新 session/MessagePort，不复用旧句柄；停用页只允许重新启用或返回，不执行 runtime surface；
+- approval-required 先显示静态 manifest 权限，再允许“确认并启用”或“暂不启用”；确认前不执行插件 JS；
+- 正常/启用是缺省，不重复摆成功胶囊。只有需要配置、失败、停用等偏离缺省的状态显示文字和形状，
+  颜色仅作第三重提示；状态判据只读 host 权威枚举；
+- 转录维持三档密度：结果正文是结论层，插件动作是低对比动作层，原始证据按需读取；surface 不可用
+  时显示事件已封存 fallback，不把证据层冒充结果；同一份内容同一时刻只出现一次；
+- surface 切换三帧：`0` 保持旧容器与导航，`1` 内容区换为结构化占位或不可操作状态，`2` 新 surface
+  在 180ms 内淡入；不改变容器尺寸、不做位移。`prefers-reduced-motion` 下直接从 `0` 切到 `2`，
+  skeleton 不闪动；
+- 键盘顺序为导航入口 → 列表行 → 启停/状态动作 → surface；iframe 获焦后 `Escape` 不劫持插件输入，
+  app 提供的显式“返回插件”始终在 iframe 外；焦点环不得被 surface 容器裁切；
+- 断连时 surface 变为不可操作但可解释的 degraded 状态，保留本地输入；重连后重新取 catalog generation、
+  session URL 与句柄，旧端口一律拒绝。
+
+验收映射：
+
+| 场景                       | 屏幕            | 亮/暗 | 宽/窄 | 键盘与长文本                                         |
+| -------------------------- | --------------- | ----- | ----- | ---------------------------------------------------- |
+| 插件发现、列表、设置与启停 | S-APP-01 主屏   | 亮    | 宽    | 列表行可聚焦；说明最多两行，超出省略并保留可访问名称 |
+| 批准与权限范围             | S-APP-01 右下   | 亮    | 窄卡  | 主操作在权限清单后；取消不改变启用状态               |
+| surface 崩溃与重载         | S-APP-01 左下   | 暗    | 宽卡  | 问题、影响、恢复动作均可聚焦读取                     |
+| route 正常与返回           | S-APP-02 主屏   | 亮    | 宽    | 返回控件位于 iframe 外，长标题换行但不挤掉动作       |
+| 加载、停用与减少动态效果   | S-APP-02 左二卡 | 亮    | 窄卡  | 无旋转器；减少动态效果即时切换                       |
+| 历史 fallback 与输入保留   | S-APP-02 右二卡 | 亮    | 窄卡  | fallback 可读；断连不清空 composer 文本              |
+
+初稿覆盖原门禁要求：
 
 - route（含 workspace layout）surface 的加载、正常、失败、停用四态；
 - 插件请求额外 app/native 能力的确认态；
@@ -604,7 +653,8 @@ surface JS，只显示 app 根据静态 manifest 生成的通用状态页。即�
 - 减少动态效果版本；
 - 窄窗与三档信息密度。
 
-迁移后的插件页面内容与现有产品信息架构保持行为等价；架构迁移不得顺手重做业务页面。
+迁移后的插件页面内容与现有产品信息架构保持行为等价；这两张图定义的是通用容器与降级，不授权
+顺手重做各插件业务页面。实现完成后还需在亮/暗主题、1440px 与 390px 窗口各做一次对照验收。
 
 ### 12.6 surface 资源交付
 
@@ -629,18 +679,18 @@ broker，不由 iframe 直连。父 app CSP 只放行当前 host 协商得到的
 
 首版能力名与参数 schema 固定在 `@topos/plugin-contract`，不允许迁移页面时临时加私有消息：
 
-| 能力族 | 首版操作 | 约束 |
-|---|---|---|
-| navigation | `openRoute`、`openConversation`、`openResource` | 只接受 host 签发的不透明目标句柄 |
-| workspace | `current`、`pickFile`、`pickDirectory` | 不把真实路径泄给无文件权限 surface |
-| conversation | `create`、`select`、`subscribeSummary` | 不暴露 app store；结果走 schema 化 DTO |
-| composer | `insertText`、`attachHandle`、`requestSubmit` | submit 必须有用户手势或既有审批 |
-| appearance | `tokens`、`installThemePack`、`applyTheme` | 主题包只含验证后的令牌/资产，不执行 CSS/JS |
-| assets | `resolveBlob`、`resolvePluginAsset` | 返回短期只读 URL，不返回宿主路径 |
-| control | `call`、`subscribe` | 只能访问当前插件声明的方法与 topic |
-| configuration | `read`、`validate`、`patch`、`secretSet`、`secretClear`、`secretStatus`、`readModelBinding`、`writeModelBinding`、`migrationStatus` | management surface 专用；secret 永不 read，不能激活 runtime |
-| presentation | `read`、`resolveResource` | 只接受绑定当前 plugin/surface/event/generation 的 instance handle |
-| diagnostics | `reportSurfaceError` | 限流、去敏，不接受任意日志文件上传 |
+| 能力族        | 首版操作                                                                                                                            | 约束                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| navigation    | `openRoute`、`openConversation`、`openResource`                                                                                     | 只接受 host 签发的不透明目标句柄                                  |
+| workspace     | `current`、`pickFile`、`pickDirectory`                                                                                              | 不把真实路径泄给无文件权限 surface                                |
+| conversation  | `create`、`select`、`subscribeSummary`                                                                                              | 不暴露 app store；结果走 schema 化 DTO                            |
+| composer      | `insertText`、`attachHandle`、`requestSubmit`                                                                                       | submit 必须有用户手势或既有审批                                   |
+| appearance    | `tokens`、`installThemePack`、`applyTheme`                                                                                          | 主题包只含验证后的令牌/资产，不执行 CSS/JS                        |
+| assets        | `resolveBlob`、`resolvePluginAsset`                                                                                                 | 返回短期只读 URL，不返回宿主路径                                  |
+| control       | `call`、`subscribe`                                                                                                                 | 只能访问当前插件声明的方法与 topic                                |
+| configuration | `read`、`validate`、`patch`、`secretSet`、`secretClear`、`secretStatus`、`readModelBinding`、`writeModelBinding`、`migrationStatus` | management surface 专用；secret 永不 read，不能激活 runtime       |
+| presentation  | `read`、`resolveResource`                                                                                                           | 只接受绑定当前 plugin/surface/event/generation 的 instance handle |
+| diagnostics   | `reportSurfaceError`                                                                                                                | 限流、去敏，不接受任意日志文件上传                                |
 
 迁移台账必须证明 team/wiki/automation/MCP/external-agent/desktop-pet/app-theme 的每个现有 app 依赖
 落入上述能力或一个经单独平台评审的新通用能力。external-agent 使用
@@ -724,10 +774,10 @@ app store。
 
 ### 13.1 两种完整部署 profile
 
-| profile | app 所在位置 | agent runtime | 完整能力 |
-|---|---|---|---|
-| desktop local-host | Tauri webview | 本机 sidecar | 是，受本机接缝与权限限制 |
-| web remote-host | 普通浏览器 | 远程 host 服务 | 是，受远程工作区与服务器策略限制 |
+| profile            | app 所在位置  | agent runtime  | 完整能力                         |
+| ------------------ | ------------- | -------------- | -------------------------------- |
+| desktop local-host | Tauri webview | 本机 sidecar   | 是，受本机接缝与权限限制         |
+| web remote-host    | 普通浏览器    | 远程 host 服务 | 是，受远程工作区与服务器策略限制 |
 
 两者都是 `@topos/host` 的部署方式，不新增组合根。至少下列能力必须由 local-host 或 remote-host
 提供：任意工作区文件访问、子进程、`exec.runner`、`exec.searchRunner`、双向 stdio、长驻进程监督、
@@ -1000,51 +1050,51 @@ activation；它不改变用户保存的 enabled/disabled 偏好。每个非 act
 下面是必须搬走的已知代码族，不是完整清单；`migration-ledger.md` 用 AST/import/领域字节扫描补齐每一
 个符号。目标不是保留薄 wrapper，而是把实现文件、测试和所有权一起迁入对应插件。
 
-| 当前位置 | 已知插件代码 | 目标 |
-|---|---|---|
-| core `plugin/**`、`composition/kernel-plugin-contrib.ts` | 旧 manifest/trust/control 与 generic plugin contribution 实现 | `plugin-contract` / `plugin-runtime`；core 不承载 loader/runtime |
-| core `protocol/work.ts`、`subagent.ts`、`member.ts` | work/subagent/team 的 wire codec 与类型 | 对应插件的 legacy codec；core 只留 envelope |
-| core `protocol/events.ts`、`session/types.ts` 中全部插件分支 | work/subagent/team/context、`memory.injected`、`artifact.*` 等事件联合与投影输入 | 各所属插件的 codec/compat；core 只留 envelope 与封存 operation/none |
-| core MCP requirement/configuration、tool/summon/model-purpose 闭合枚举 | `mcp`、`skill`、`team`、`image-generation` 等插件领域成员 | 插件 manifest/slot 自描述；core 使用开放、不透明 extension key |
-| core scope/home 里的 memory/work/skills/workflows/teams/library 目录字段 | 插件专属目录布局与路径语义 | 各插件通过通用 path/doc/blob seam 管理自己的命名空间 |
-| core `image-describe-port.ts`、`image-gen-port.ts` 等具名模型端口 | 图像理解/生成插件的模型用途与调用形状 | 通用模型端口 + 插件自有请求/响应 adapter；core 不保留具名 image slot |
-| host `run-wiring*`、`run-agent-extensions.ts`、`host-capabilities.ts` | 具体工具、提示词、扩展、模型槽与开关 | manifest + 插件 activation |
-| host `external-*`、`team-*`、`work-*`、`memory-*` | 外部 agent、团队、工作项、记忆领域服务 | 各插件 runtime；跨插件协作用 extension slot |
-| external-agent `ProcessSupervisor` 类型/实现 + host 反向 import | 被单插件拥有的伪平台长进程能力 | identity-neutral 类型进 node-api、host Node backend 具体化；MCP/external-agent/pet 三方消费，exec.runner 不变 |
-| host `mcp-*`、`connectors/**`、`assistants/**` | MCP、连接器、渠道配置、飞书消息接收/发送、队列、投递与 provider wrapper | mcp/assistant-channels/provider 插件 runtime；飞书消息实现归 `connector-feishu` |
-| host `library-*`、`skill-*`、`app-theme-*`、`plugin-diagnostics.ts` | 资料库、技能、主题、自动化诊断 RPC | 对应插件 control/background/diagnostic contribution |
-| app `features/memory`、`mcp`、`connectors`、`external-agent` | 具体插件页面、store、port、文案 | 对应插件隔离 surface bundle |
-| app `features/library`、`skill-catalog` | artifact/skill 的页面、命令与模型 | 对应插件 surface；app 只留通用 slot |
-| app `conversation/**/activity` 与 `transcript-{work,subagent,member,artifacts}.ts` | work/team/subagent/artifact 的 reducer、视图与转录解析 | 通用 descriptor projector 或插件 transcript-card surface |
-| app `composer/DesktopPet.tsx`、`pet-*`、preferences 中宠物代码 | desktop-pet 动画、状态、设置和交互 | desktop-pet composer/settings surface + companion executable |
-| app `plugin-surfaces.ts`、插件 lazy overlay 与插件专属路由/命令 | 静态 surface 表与页面装配 | catalog 驱动的通用 surface host |
-| app command palette、slash picker、settings index 中插件条目 | 插件专属入口与 action handler | manifest `appActions` + 插件 surface/control |
-| app capability/connector command maps、tool label/icon maps、host DTO 中的插件字段 | 插件名称、图标、工具参数与控制方法解释 | manifest metadata、闭合 presentation atoms 与不透明 control handle |
-| `@topos/ui/process-names.ts`、`surface.ts` 等 manifest-free shared 代码 | tool 名称/文案表、team/external-agent 等插件 DTO 与 slot | tool display/presentation descriptor 回插件；领域 surface API 回所属插件 |
+| 当前位置                                                                           | 已知插件代码                                                                     | 目标                                                                                                          |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| core `plugin/**`、`composition/kernel-plugin-contrib.ts`                           | 旧 manifest/trust/control 与 generic plugin contribution 实现                    | `plugin-contract` / `plugin-runtime`；core 不承载 loader/runtime                                              |
+| core `protocol/work.ts`、`subagent.ts`、`member.ts`                                | work/subagent/team 的 wire codec 与类型                                          | 对应插件的 legacy codec；core 只留 envelope                                                                   |
+| core `protocol/events.ts`、`session/types.ts` 中全部插件分支                       | work/subagent/team/context、`memory.injected`、`artifact.*` 等事件联合与投影输入 | 各所属插件的 codec/compat；core 只留 envelope 与封存 operation/none                                           |
+| core MCP requirement/configuration、tool/summon/model-purpose 闭合枚举             | `mcp`、`skill`、`team`、`image-generation` 等插件领域成员                        | 插件 manifest/slot 自描述；core 使用开放、不透明 extension key                                                |
+| core scope/home 里的 memory/work/skills/workflows/teams/library 目录字段           | 插件专属目录布局与路径语义                                                       | 各插件通过通用 path/doc/blob seam 管理自己的命名空间                                                          |
+| core `image-describe-port.ts`、`image-gen-port.ts` 等具名模型端口                  | 图像理解/生成插件的模型用途与调用形状                                            | 通用模型端口 + 插件自有请求/响应 adapter；core 不保留具名 image slot                                          |
+| host `run-wiring*`、`run-agent-extensions.ts`、`host-capabilities.ts`              | 具体工具、提示词、扩展、模型槽与开关                                             | manifest + 插件 activation                                                                                    |
+| host `external-*`、`team-*`、`work-*`、`memory-*`                                  | 外部 agent、团队、工作项、记忆领域服务                                           | 各插件 runtime；跨插件协作用 extension slot                                                                   |
+| external-agent `ProcessSupervisor` 类型/实现 + host 反向 import                    | 被单插件拥有的伪平台长进程能力                                                   | identity-neutral 类型进 node-api、host Node backend 具体化；MCP/external-agent/pet 三方消费，exec.runner 不变 |
+| host `mcp-*`、`connectors/**`、`assistants/**`                                     | MCP、连接器、渠道配置、飞书消息接收/发送、队列、投递与 provider wrapper          | mcp/assistant-channels/provider 插件 runtime；飞书消息实现归 `connector-feishu`                               |
+| host `library-*`、`skill-*`、`app-theme-*`、`plugin-diagnostics.ts`                | 资料库、技能、主题、自动化诊断 RPC                                               | 对应插件 control/background/diagnostic contribution                                                           |
+| app `features/memory`、`mcp`、`connectors`、`external-agent`                       | 具体插件页面、store、port、文案                                                  | 对应插件隔离 surface bundle                                                                                   |
+| app `features/library`、`skill-catalog`                                            | artifact/skill 的页面、命令与模型                                                | 对应插件 surface；app 只留通用 slot                                                                           |
+| app `conversation/**/activity` 与 `transcript-{work,subagent,member,artifacts}.ts` | work/team/subagent/artifact 的 reducer、视图与转录解析                           | 通用 descriptor projector 或插件 transcript-card surface                                                      |
+| app `composer/DesktopPet.tsx`、`pet-*`、preferences 中宠物代码                     | desktop-pet 动画、状态、设置和交互                                               | desktop-pet composer/settings surface + companion executable                                                  |
+| app `plugin-surfaces.ts`、插件 lazy overlay 与插件专属路由/命令                    | 静态 surface 表与页面装配                                                        | catalog 驱动的通用 surface host                                                                               |
+| app command palette、slash picker、settings index 中插件条目                       | 插件专属入口与 action handler                                                    | manifest `appActions` + 插件 surface/control                                                                  |
+| app capability/connector command maps、tool label/icon maps、host DTO 中的插件字段 | 插件名称、图标、工具参数与控制方法解释                                           | manifest metadata、闭合 presentation atoms 与不透明 control handle                                            |
+| `@topos/ui/process-names.ts`、`surface.ts` 等 manifest-free shared 代码            | tool 名称/文案表、team/external-agent 等插件 DTO 与 slot                         | tool display/presentation descriptor 回插件；领域 surface API 回所属插件                                      |
 
 文件名改变不等于完成。若搬迁后 app/core/host 中仍保存相同领域状态机、字段解释或用户文案，ledger
 行不得关闭。反过来，工作区、会话、通用 composer、主题引擎、窗口管理等平台本身的容器继续留在
 平台包，但它们只能处理 capability schema 与不透明句柄，不能理解是谁在调用。
 
-| 插件 | 主要迁移内容 | 插件间依赖/平台能力 |
-|---|---|---|
-| work | 工具、提示词、AgentExtension、工作账本、executor 槽 | 提供 work executor 槽 |
-| subagent | 工具、事件、AgentExtension、子运行生命周期 | 消费 work executor 槽 |
-| team | 工具、事件、AgentExtension、控制面、route surface | 消费 work；复用 subagent 契约但不强制运行依赖 |
-| workflow | 工具、提示词、来源、执行体 | 消费 work executor 槽 |
-| memory | 工具、拦截器、存储协调、两个模型槽 | 平台模型端口 |
-| context | spill/read 工具、压力拦截器、压缩策略 | BlobStore 与模型上下文事实 |
-| artifact | 工具、输出收录拦截器、资料库控制面与 presentation | preview、工作区写根 |
-| skill | Skill 工具、安装控制面、来源与提示词 | 文件选择/上传平台能力 |
-| app-theme | 外观工具与设置 surface | app `appearance.read/write` |
-| image-understanding | 工具与识图模型槽 | 受限附件读取、模型端口 |
-| image-generation | 工具与生图模型槽 | BlobStore、模型端口、写入审批 |
-| mcp | 工具聚合、用户级服务、控制面与 settings surface | 进程监督、网络策略 |
-| wiki | 工具、提示词、控制面与 route surface | 可选图像理解服务槽 |
-| automation | 调度后台服务、工具、控制面、route/diagnostic surface | 运行调度与通知能力 |
-| assistant-channels | 用户级监听、投递、控制面与 settings surface | 提供 channel provider 槽 |
-| desktop-pet | composer surface、独立按平台 companion executable、宠物目录与工具 | 通用进程监督；不经过 app/desktop 插件 API |
-| external-agent | 进程监督、工作区管理、委派执行体与 route surface | 消费 work executor 槽 |
+| 插件                | 主要迁移内容                                                      | 插件间依赖/平台能力                           |
+| ------------------- | ----------------------------------------------------------------- | --------------------------------------------- |
+| work                | 工具、提示词、AgentExtension、工作账本、executor 槽               | 提供 work executor 槽                         |
+| subagent            | 工具、事件、AgentExtension、子运行生命周期                        | 消费 work executor 槽                         |
+| team                | 工具、事件、AgentExtension、控制面、route surface                 | 消费 work；复用 subagent 契约但不强制运行依赖 |
+| workflow            | 工具、提示词、来源、执行体                                        | 消费 work executor 槽                         |
+| memory              | 工具、拦截器、存储协调、两个模型槽                                | 平台模型端口                                  |
+| context             | spill/read 工具、压力拦截器、压缩策略                             | BlobStore 与模型上下文事实                    |
+| artifact            | 工具、输出收录拦截器、资料库控制面与 presentation                 | preview、工作区写根                           |
+| skill               | Skill 工具、安装控制面、来源与提示词                              | 文件选择/上传平台能力                         |
+| app-theme           | 外观工具与设置 surface                                            | app `appearance.read/write`                   |
+| image-understanding | 工具与识图模型槽                                                  | 受限附件读取、模型端口                        |
+| image-generation    | 工具与生图模型槽                                                  | BlobStore、模型端口、写入审批                 |
+| mcp                 | 工具聚合、用户级服务、控制面与 settings surface                   | 进程监督、网络策略                            |
+| wiki                | 工具、提示词、控制面与 route surface                              | 可选图像理解服务槽                            |
+| automation          | 调度后台服务、工具、控制面、route/diagnostic surface              | 运行调度与通知能力                            |
+| assistant-channels  | 用户级监听、投递、控制面与 settings surface                       | 提供 channel provider 槽                      |
+| desktop-pet         | composer surface、独立按平台 companion executable、宠物目录与工具 | 通用进程监督；不经过 app/desktop 插件 API     |
+| external-agent      | 进程监督、工作区管理、委派执行体与 route surface                  | 消费 work executor 槽                         |
 
 现有八个 provider 包全部迁移 `toposKernel` → `toposPlugin`：
 

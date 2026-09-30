@@ -201,12 +201,26 @@ draining、failed 与 incompatible 状态。状态判据 SHALL 有唯一来源�
 
 任何影响插件管理页、设置页或插件 surface 容器的实现 SHALL 在编码前提交本 change 下的 UX 初稿与状态说明，并按仓库 UX 规则验收。
 
+当前基线为 `S-APP-01`（`assets/plugin-surface-host-v1.png`）与 `S-APP-02`
+（`assets/plugin-surface-slots-v1.png`），状态均为“UX 初稿 v1 / 2026-09-30 / 待实现对照”，
+可编辑源为同名 HTML。它们 SHALL 约束通用容器的信息层级、返回路径、状态与降级；插件内部业务
+页面只要求行为等价，不得借本次架构迁移重设计。
+
 #### Scenario: 尚无 UX 初稿
 
 - **GIVEN** 界面实现任务准备开始
 - **WHEN** 对应初稿、窄窗、亮暗主题、失败态或减少动态效果说明缺失
 - **THEN** 界面实现 SHALL 保持阻塞
 - **AND** 缺失项 SHALL 先补入本 change 的 design/spec 资产
+
+#### Scenario: 初稿到实现的验收映射
+
+- **GIVEN** `S-APP-01` 与 `S-APP-02` 已先于界面代码提交
+- **WHEN** app 通用 surface host 完成实现
+- **THEN** SHALL 对照验证亮色、暗色、1440px 宽窗口与 390px 窄窗口
+- **AND** SHALL 覆盖正常、加载、approval-required、disabled、failed、degraded 与断连输入保留
+- **AND** 键盘 SHALL 能从 app 导航进入 surface，并始终经 iframe 外的显式返回控件离开
+- **AND** `prefers-reduced-motion` 下 SHALL 取消位移、淡入与 skeleton 闪动但保留相同状态信息
 
 ### Requirement: app effect 不依赖 surface
 
