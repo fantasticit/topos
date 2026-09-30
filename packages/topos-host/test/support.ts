@@ -7,9 +7,11 @@ import path from 'node:path';
 import { DEFAULT_OUTPUT_DIRNAME, selectModelBinding } from '@topos/core';
 import type { ModelTransport, SandboxSelector } from '@topos/core';
 import { artifactLibraryFor, type ArtifactVia } from '@topos/plugin-artifact';
+import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';
 import { mutateModelDoc } from '@/model-doc.js';
+import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { drainAfterRun } from '@/run-queue.js';
 import { singleInstancePort } from '@/single-instance.js';
 
@@ -123,6 +125,8 @@ export async function withHost<T>(
     mcpConnectors?: HostOptions['mcpConnectors'];
     /** 组合根 catalog 的通用贡献表；Wire 用例用它证明宿主不依赖具体插件包。 */
     pluginContributions?: HostOptions['pluginContributions'];
+    /** 组合根已经校验过的通用插件目录。 */
+    pluginCatalog?: readonly PluginRuntimeCatalogEntry[];
   } = {},
 ): Promise<T> {
   const home = await tempHome();
@@ -151,6 +155,9 @@ export async function withHost<T>(
       ? {}
       : { pluginContributions: options.pluginContributions }),
   });
+  if (options.pluginCatalog !== undefined) {
+    installPluginCatalog(host, options.pluginCatalog);
+  }
   try {
     return await run(host, home);
   } finally {

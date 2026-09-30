@@ -1,0 +1,107 @@
+import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import { describe, expect, it } from 'vitest';
+
+import { dispatchControl } from '@/control.js';
+
+import { withHost } from './support.js';
+
+const catalog: readonly PluginRuntimeCatalogEntry[] = [
+  {
+    manifest: {
+      id: '@fixture/catalog-surface',
+      version: '1.2.3',
+      protocol: { major: 1, minor: 0 },
+      runtime: { entry: 'dist/plugin.js' },
+      capability: {
+        title: '目录夹具',
+        description: '证明宿主只投影公共插件契约。',
+        defaultEnabled: true,
+        dependencies: [],
+        modelSlots: [],
+      },
+      declares: {
+        tools: [],
+        prompts: [],
+        controls: [],
+        surfaces: [
+          {
+            id: 'fixture-workspace',
+            title: '夹具工作台',
+            icon: 'puzzle',
+            slot: 'route',
+            layout: 'workspace',
+            entry: 'dist/surfaces/workspace.html',
+            lifecycle: 'runtime',
+          },
+        ],
+        appActions: [],
+        events: [],
+        interceptors: [],
+        backgroundServices: [],
+        providedSlots: [],
+        consumedSlots: [],
+      },
+    },
+    source: 'bundled',
+    packageRoot: '/private/catalog/packages/fixture',
+    digest: 'sha256:fixture',
+    state: 'active',
+  },
+];
+
+describe('plugin.list', () => {
+  it('从 runtime catalog 投影插件和界面声明，不暴露宿主文件路径与入口', async () => {
+    await withHost(
+      async (host) => {
+        const reply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'plugin.list',
+        });
+
+        expect(reply).toEqual({
+          jsonrpc: '2.0',
+          id: 1,
+          result: [
+            {
+              id: '@fixture/catalog-surface',
+              version: '1.2.3',
+              digest: 'sha256:fixture',
+              source: 'bundled',
+              state: 'active',
+              capability: {
+                title: '目录夹具',
+                description: '证明宿主只投影公共插件契约。',
+                icon: null,
+              },
+              surfaces: [
+                {
+                  id: 'fixture-workspace',
+                  title: '夹具工作台',
+                  icon: 'puzzle',
+                  slot: 'route',
+                  layout: 'workspace',
+                  lifecycle: 'runtime',
+                },
+              ],
+            },
+          ],
+        });
+        expect(JSON.stringify(reply)).not.toContain('packageRoot');
+        expect(JSON.stringify(reply)).not.toContain('entry');
+      },
+      { pluginCatalog: catalog },
+    );
+  });
+
+  it('未装配目录时返回空表', async () => {
+    await withHost(async (host) => {
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'plugin.list',
+      });
+      expect(reply).toEqual({ jsonrpc: '2.0', id: 2, result: [] });
+    });
+  });
+});

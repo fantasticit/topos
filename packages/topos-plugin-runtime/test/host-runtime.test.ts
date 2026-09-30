@@ -33,7 +33,7 @@ async function bundledFixture(): Promise<{
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(
     path.join(packageRoot, 'dist', 'plugin.js'),
-    "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); }\n",
+    "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); registrar.register('surface', 'fixture-route', {}); }\n",
   );
   const manifest = {
     id: '@fixture/runtime-host',
@@ -51,7 +51,17 @@ async function bundledFixture(): Promise<{
       tools: [],
       prompts: [],
       controls: ['ping'],
-      surfaces: [],
+      surfaces: [
+        {
+          id: 'fixture-route',
+          title: '夹具页面',
+          icon: 'puzzle',
+          slot: 'route',
+          layout: 'workspace',
+          entry: 'dist/surface.html',
+          lifecycle: 'runtime',
+        },
+      ],
       appActions: [],
       events: [],
       interceptors: [],
@@ -112,13 +122,41 @@ describe('通用插件 host runtime', () => {
       {
         pluginId: '@fixture/runtime-host',
         state: 'active',
-        contributionKeys: ['control:ping'],
+        contributionKeys: ['control:ping', 'surface:fixture-route'],
       },
+    ]);
+    expect(runtime.catalog).toEqual([
+      expect.objectContaining({
+        manifest: fixture.catalog.entries[0]?.manifest,
+        source: 'bundled',
+        digest: fixture.catalog.entries[0]?.digest,
+        state: 'active',
+      }),
     ]);
     expect(runtime.registry.list('control')).toEqual([
       expect.objectContaining({ id: 'ping', value: { ok: true } }),
     ]);
     await runtime.revoke();
     expect(runtime.registry.list()).toEqual([]);
+  });
+
+  it('目录保留未启用插件的 manifest，但不执行它的入口', async () => {
+    const fixture = await bundledFixture();
+
+    const runtime = await startPluginRuntimeHost({
+      bundled: fixture,
+      enabled: () => false,
+    });
+
+    expect(runtime.outcomes).toEqual([]);
+    expect(runtime.catalog).toEqual([
+      expect.objectContaining({
+        manifest: fixture.catalog.entries[0]?.manifest,
+        source: 'bundled',
+        state: 'disabled',
+      }),
+    ]);
+    expect(runtime.registry.list()).toEqual([]);
+    await runtime.revoke();
   });
 });

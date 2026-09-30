@@ -66,6 +66,7 @@ export {
 export {
   startPluginRuntimeHost,
   type PluginRuntimeDiagnostic,
+  type PluginRuntimeCatalogEntry,
   type PluginRuntimeHost,
   type PluginRuntimeHostOptions,
 } from './host-runtime.js';

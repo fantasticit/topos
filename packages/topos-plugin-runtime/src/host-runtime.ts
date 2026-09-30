@@ -34,10 +34,47 @@ export interface PluginRuntimeHostOptions {
 
 export interface PluginRuntimeHost {
   readonly registry: PluginContributionRegistry;
+  /** 已通过发现与摘要校验的权威目录；禁用项仍保留，供 management surface 使用。 */
+  readonly catalog: readonly PluginRuntimeCatalogEntry[];
   readonly outcomes: readonly PluginActivationOutcome[];
   readonly diagnostics: readonly PluginRuntimeDiagnostic[];
   readonly disabledPluginIds: readonly string[];
   revoke(): Promise<void>;
+}
+
+export interface PluginRuntimeCatalogEntry {
+  readonly manifest: ToposPluginManifest;
+  readonly source: PluginCandidateSource;
+  readonly packageRoot: string;
+  readonly digest: string;
+  readonly state: PluginActivationOutcome['state'] | 'disabled';
+  readonly code?: string;
+  readonly reason?: string;
+}
+
+function catalogOf(
+  candidates: readonly PluginCandidate[],
+  active: readonly PluginCandidate[],
+  outcomes: readonly PluginActivationOutcome[],
+): readonly PluginRuntimeCatalogEntry[] {
+  const outcomesById = new Map(outcomes.map((outcome) => [outcome.pluginId, outcome]));
+  const activeIds = new Set(active.map((candidate) => candidate.manifest.id));
+  return Object.freeze(
+    candidates
+      .map((candidate) => {
+        const outcome = outcomesById.get(candidate.manifest.id);
+        return Object.freeze({
+          manifest: candidate.manifest,
+          source: candidate.source,
+          packageRoot: candidate.packageRoot,
+          digest: candidate.digest,
+          state: activeIds.has(candidate.manifest.id) ? (outcome?.state ?? 'failed') : 'disabled',
+          ...(outcome?.code === undefined ? {} : { code: outcome.code }),
+          ...(outcome?.reason === undefined ? {} : { reason: outcome.reason }),
+        });
+      })
+      .sort((left, right) => left.manifest.id.localeCompare(right.manifest.id)),
+  );
 }
 
 function selectCandidates(
@@ -106,6 +143,7 @@ export async function startPluginRuntimeHost(
   ];
   return Object.freeze({
     registry,
+    catalog: catalogOf(selection.candidates, active, pipeline.outcomes),
     outcomes: pipeline.outcomes,
     diagnostics: Object.freeze(diagnostics),
     disabledPluginIds: Object.freeze(disabledPluginIds),

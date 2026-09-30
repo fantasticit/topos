@@ -3,8 +3,13 @@ import { startConnectorServices } from './connectors/wiring.js';
 import path, { resolve } from 'node:path';
 
 import { readBootstrap, type BootstrapDeps } from '@topos/core';
-import { startFilesystemPluginRuntimeHost, type PluginRuntimeHost } from '@topos/plugin-runtime';
+import {
+  startFilesystemPluginRuntimeHost,
+  type PluginRuntimeCatalogEntry,
+  type PluginRuntimeHost,
+} from '@topos/plugin-runtime';
 import { readDesktopConfig } from './desktop-config.js';
+import { installPluginCatalog } from './plugin-catalog-rpc.js';
 
 import {
   captureAutomationDowntime,
@@ -232,7 +237,9 @@ export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () =
  *
  * 抽成转出的函数是为了让"这条线真的接上了"测得出来——`startFromArgv` 会真的去开端口。
  */
-export type DesktopHostOptions = Pick<HostOptions, 'officePreview' | 'pluginContributions'>;
+export type DesktopHostOptions = Pick<HostOptions, 'officePreview' | 'pluginContributions'> & {
+  readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[];
+};
 
 export function createDesktopHost(
   target: StartupTarget,
@@ -248,6 +255,9 @@ export function createDesktopHost(
     // 闭包里取 `host`：它在这个箭头被调用时早已赋值（装配是惰性的，见 `kernel-plugins.ts`）。
     pluginTrust: (request) => confirmKernelPlugin(host, request),
   });
+  if (options.pluginCatalog !== undefined) {
+    installPluginCatalog(host, options.pluginCatalog);
+  }
   return host;
 }
 
@@ -422,6 +432,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     const host = createDesktopHost(target, {
       ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
       pluginContributions: plugins.registry,
+      pluginCatalog: plugins.catalog,
     });
     hostRef.current = host;
     return await wireDaemon({

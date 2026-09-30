@@ -38,7 +38,17 @@ describe('插件激活事务', () => {
         ...manifest.declares,
         tools: [],
         prompts: [],
-        surfaces: [{ id: 'surface-one' }],
+        surfaces: [
+          {
+            id: 'surface-one',
+            title: '示例页面',
+            icon: 'puzzle',
+            slot: 'route',
+            layout: 'page',
+            entry: 'dist/surface.html',
+            lifecycle: 'runtime',
+          },
+        ],
         appActions: [{ id: 'action-one' }],
         providedSlots: [{ id: 'provider-slot' }],
         consumedSlots: [{ id: 'consumer-slot' }],

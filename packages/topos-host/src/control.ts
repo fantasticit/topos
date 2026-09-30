@@ -51,6 +51,7 @@ import {
   revokeKernelPlugin,
 } from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
+import { listPluginCatalog } from './plugin-catalog-rpc.js';
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { uploadStreamMethods } from './upload-stream.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
@@ -98,6 +99,7 @@ type MethodHandler = (
 ) => Promise<unknown> | unknown;
 
 const METHODS: Record<string, MethodHandler> = {
+  'plugin.list': (host) => listPluginCatalog(host),
   'workspace.list': (host) => host.listWorkspaces(),
   /*
    * 在文件管理器里打开一个工作区的文件夹。
