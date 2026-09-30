@@ -1,5 +1,29 @@
 # 设计：跨平台桌面标题栏与任务文件预览
 
+## UX Windows 插件页标题留白 v22
+
+![屏幕 S24：Windows 插件页标题顶部留白对照，v22，2026-09-30，初稿](assets/shell-layout-v22-windows-plugin-title-spacing.png)
+
+版本 v22 · 2026-09-30 · 状态：**初稿／待实现验收** · 设计源：
+`assets/shell-layout-v22-windows-plugin-title-spacing.svg`
+
+v21 将 Windows 第一层标题栏从 `42px` 收紧到 `36px`，但独立页面工作栏仍沿用 `10px`
+顶部内边距，插件页标题相对整窗顶沿因此同步上移 `6px`。插件页自身的 `-12px` 只作用于
+正文页签，不是标题贴顶的来源。
+
+v22 仅让 Windows 插件页标题带使用 `16px` 顶部内边距，补回被压缩的 `6px`；插件、技能、
+专家技能与流程兼容路由共用同一个页面语义。其他独立页面继续使用 `10px`，macOS 继续读取
+既有页面顶部 token，Windows 的 `36px` 第一层标题栏、`10px` 主体圆角和正文页签节奏不变。
+
+### v22 状态与验收映射
+
+| 屏幕 | 状态              | 验收点                                                              |
+| ---- | ----------------- | ------------------------------------------------------------------- |
+| S24  | Windows 插件页    | 主体顶沿到标题工作栏内容的顶部留白由 `10px` 增为 `16px`             |
+| S24  | 插件兼容路由      | `connectors`、`skills`、`expert-skills`、`workflows` 读取同一档留白 |
+| S24  | 其他 Windows 页面 | 我的文件、智能体等独立页面继续使用既有 `10px`                       |
+| S24  | macOS 插件页      | 保持现有页面顶部 token，不读取 Windows 局部覆盖                     |
+
 ## UX Windows 壳层比例精修 v21
 
 ![屏幕 S23：Windows 标题栏与主体左上圆角比例对照，v21，2026-09-30，初稿](assets/shell-layout-v21-windows-shell-proportions.png)

@@ -1,5 +1,16 @@
 # 桌面框架规范
 
+## UX 初稿：Windows 插件页标题留白 v22
+
+![屏幕 S24：Windows 插件页标题顶部留白对照，v22，2026-09-30，初稿](../../assets/shell-layout-v22-windows-plugin-title-spacing.png)
+
+版本 v22 · 2026-09-30 · 状态：**初稿／待实现验收** · 设计源：
+`../../assets/shell-layout-v22-windows-plugin-title-spacing.svg`
+
+S24 将 Windows 插件页标题带顶部内边距从 `10px` 增至 `16px`，补回 v21 压缩第一层标题栏
+后上移的 `6px`。覆盖插件页及其兼容路由，不改变其他 Windows 页面、macOS 页面顶部 token、
+第一层标题栏、主体圆角或页签正文节奏。
+
 ## UX 初稿：Windows 壳层比例精修 v21
 
 ![屏幕 S23：Windows 标题栏与主体左上圆角比例对照，v21，2026-09-30，初稿](../../assets/shell-layout-v21-windows-shell-proportions.png)
@@ -90,6 +101,14 @@ macOS 必须保留左侧系统交通灯及其安全区；Windows 必须在标题
 - **When** 用户展开或收起侧栏，或者切换对话、起始页与管理页
 - **Then** 同一主体边界随可用工作区重排，不得由各页面重复声明
 - **And** macOS 覆盖式标题栏、交通灯安全区与单层工作栏不得改变
+
+### Scenario: Windows 插件页标题留白
+
+- **Given** 应用运行在 Windows Tauri 壳中，且用户进入插件页或其兼容路由
+- **Then** 插件页标题带顶部内边距必须为 `16px`
+- **And** 插件、技能、专家技能与流程兼容路由必须读取同一档留白
+- **And** 其他 Windows 独立页面继续使用 `10px`，不得被插件页局部覆盖
+- **And** macOS 插件页、Windows 第一层标题栏、主体圆角与正文页签节奏不得改变
 
 ### Scenario: 按钮获得键盘焦点
 
