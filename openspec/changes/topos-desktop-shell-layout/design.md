@@ -30,6 +30,18 @@ v20 将边界所有权收回主体工作面：Windows 标题栏使用 `42px` 紧
 关闭路径全部沿用现有接线；边界只在 Windows Tauri 判据下迁移，浏览器开发页、Linux 与
 macOS 不读取该平台样式。
 
+### v20 实现验收
+
+![Windows 主体边界实现](assets/shell-layout-implemented-v20-windows-content-frame.png)
+
+真实 `AppShell`、`AppWorkbar`、侧栏和文件预览组件夹具确认：展开态标题栏实测 `42px`，
+标题栏下边框、侧栏伪元素与侧栏阴影均不再参与 Windows 框架；主体从 `y=42px` 开始，
+由自身绘制 `1px` 顶／左边框与 `18px` 左上圆角。收起侧栏后主体移动到 `x=0`，圆角与边框
+保持连续，任务标题位于边框内侧 `1px`；macOS 对照用例仍保持无主体外框的既有单层结构。
+
+批量视觉检查同时覆盖 Windows 展开／收起与亮／暗主题。实现与 S22 无偏差；窄窗口文件
+预览覆盖、标题栏空白拖动、按钮焦点和窗口控制沿用既有浏览器回归。
+
 ## UX 交互命中与键盘焦点修正版 v19
 
 ![屏幕 S21：Windows 拖动区、主按钮内部焦点与目录命中区，v19，2026-09-29，初稿](assets/shell-layout-v19-review-hardening.png)

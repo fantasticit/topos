@@ -3,7 +3,7 @@
 
   position: fixed;
   z-index: var(--z-window-controls);
-  top: 10px;
+  top: calc((var(--shell-titlebar-height, 42px) - 30px) / 2);
   right: 20px;
 }
 

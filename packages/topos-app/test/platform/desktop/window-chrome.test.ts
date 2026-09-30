@@ -148,6 +148,7 @@ describe('标题栏与收起态侧栏的几何', () => {
       TITLEBAR_HEIGHT_WINDOWS_PX,
       TITLEBAR_TOOLS_START_PX,
     ]);
+    expect(TITLEBAR_HEIGHT_WINDOWS_PX).toBe(42);
     expect([mac.collapsedSidebarPx, win.collapsedSidebarPx, linux.collapsedSidebarPx]).toEqual([
       COLLAPSED_SIDEBAR_PX,
       COLLAPSED_SIDEBAR_PX,
@@ -166,9 +167,7 @@ describe('标题栏与收起态侧栏的几何', () => {
 
     applyWindowChrome(root, resolveWindowChrome({ userAgent: MAC_UA, inTauri: true }));
 
-    expect(root.style.getPropertyValue('--sidebar-collapsed-w')).toBe(
-      `${COLLAPSED_SIDEBAR_PX}px`,
-    );
+    expect(root.style.getPropertyValue('--sidebar-collapsed-w')).toBe(`${COLLAPSED_SIDEBAR_PX}px`);
     expect(root.style.getPropertyValue('--shell-titlebar-height')).toBe(
       `${TITLEBAR_HEIGHT_MACOS_PX}px`,
     );
