@@ -9,6 +9,11 @@ describe('插件界面平台能力契约', () => {
       'workspace.list',
       'workspace.select',
       'composer.insertText',
+      'catalog.read',
+      'preference.read',
+      'preference.write',
+      'navigation.targets',
+      'navigation.open',
       'control.call',
     ]);
     expect(parseSurfacePlatformRequest('workspace.current', {})).toEqual({
@@ -28,6 +33,19 @@ describe('插件界面平台能力契约', () => {
       capability: 'control.call',
       input: { method: 'fixture.read', params: { value: 9 } },
     });
+    expect(parseSurfacePlatformRequest('catalog.read', { kind: 'models' })).toEqual({
+      capability: 'catalog.read',
+      input: { kind: 'models' },
+    });
+    expect(
+      parseSurfacePlatformRequest('preference.write', {
+        key: 'keepAwake',
+        value: true,
+      }),
+    ).toEqual({
+      capability: 'preference.write',
+      input: { key: 'keepAwake', value: true },
+    });
   });
 
   it('拒绝未知能力、空字段、数组参数与多余字段', () => {
@@ -36,6 +54,10 @@ describe('插件界面平台能力契约', () => {
     expect(parseSurfacePlatformRequest('workspace.current', { extra: true })).toBeNull();
     expect(
       parseSurfacePlatformRequest('control.call', { method: 'fixture.read', params: [] }),
+    ).toBeNull();
+    expect(parseSurfacePlatformRequest('catalog.read', { kind: 'private-store' })).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('preference.write', { key: 'unknown', value: true }),
     ).toBeNull();
   });
 });

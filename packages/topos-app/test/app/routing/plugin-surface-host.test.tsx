@@ -115,6 +115,9 @@ describe('通用插件界面容器', () => {
         : { value: 9 },
     );
     const onWorkspace = vi.fn();
+    const onSaveKeepAwake = vi.fn(async () => undefined);
+    const openNavigation = vi.fn();
+    const connectors = { load: vi.fn(async () => ({ connections: [{ id: 'one' }] })) };
     const bridge = bridgeOf(call);
     const workspaces = [
       { id: 'one', name: '一号工作区' },
@@ -123,9 +126,19 @@ describe('通用插件界面容器', () => {
     const view = render(
       <PluginSurfaceHost
         active
+        assets={[{ id: 'skill-one' }]}
         bridge={bridge}
+        connectors={connectors}
+        keepAwake
+        models={[{ id: 'model-one' }]}
+        navigation={{
+          targets: { configureModel: 'opaque:model' },
+          open: openNavigation,
+        }}
+        onSaveKeepAwake={onSaveKeepAwake}
         onWorkspace={onWorkspace}
         surface={surface}
+        summons={[{ id: 'summon-one' }]}
         workspace={workspaces[0]}
         workspaces={workspaces}
       />,
@@ -182,9 +195,19 @@ describe('通用插件界面容器', () => {
     view.rerender(
       <PluginSurfaceHost
         active
+        assets={[{ id: 'skill-one' }]}
         bridge={bridge}
+        connectors={connectors}
+        keepAwake
+        models={[{ id: 'model-one' }]}
+        navigation={{
+          targets: { configureModel: 'opaque:model' },
+          open: openNavigation,
+        }}
+        onSaveKeepAwake={onSaveKeepAwake}
         onWorkspace={onWorkspace}
         surface={surface}
+        summons={[{ id: 'summon-one' }]}
         workspace={workspaces[1]}
         workspaces={workspaces}
       />,
@@ -208,5 +231,46 @@ describe('通用插件界面容器', () => {
     });
     await waitFor(() => expect(onWorkspace).toHaveBeenCalledWith('one'));
     await waitFor(() => expect(response).toHaveBeenCalledTimes(3));
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-4',
+      capability: 'catalog.read',
+      input: { kind: 'models' },
+    });
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(4));
+    expect(response.mock.calls[3]?.[0].data.outcome.value).toEqual({
+      items: [{ id: 'model-one' }],
+    });
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-5',
+      capability: 'preference.write',
+      input: { key: 'keepAwake', value: false },
+    });
+    await waitFor(() => expect(onSaveKeepAwake).toHaveBeenCalledWith(false));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(5));
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-6',
+      capability: 'navigation.open',
+      input: { handle: 'opaque:model' },
+    });
+    await waitFor(() => expect(openNavigation).toHaveBeenCalledWith('opaque:model'));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(6));
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-7',
+      capability: 'catalog.read',
+      input: { kind: 'connectors' },
+    });
+    await waitFor(() => expect(connectors.load).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(7));
+    expect(response.mock.calls[6]?.[0].data.outcome.value).toEqual({
+      connections: [{ id: 'one' }],
+    });
   });
 });

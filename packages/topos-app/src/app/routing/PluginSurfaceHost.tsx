@@ -14,13 +14,40 @@ interface SurfaceSession {
 
 interface PluginSurfaceHostProps {
   readonly active: boolean;
+  readonly assets?: readonly unknown[] | undefined;
   readonly bridge?: PluginSurfaceBridge | undefined;
+  readonly connectors?: { load(): Promise<unknown> } | undefined;
+  readonly keepAwake?: boolean | undefined;
+  readonly models?: readonly unknown[] | undefined;
+  readonly navigation?:
+    | {
+        readonly targets: Readonly<Record<string, string>>;
+        open(handle: string): void;
+      }
+    | undefined;
   readonly onCompose?: ((text: string) => void) | undefined;
+  readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
   readonly onWorkspace?: ((workspaceId: string) => void) | undefined;
   readonly surface: PluginCatalogSurface;
+  readonly summons?: readonly unknown[] | undefined;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
   readonly workspaces?: readonly Readonly<{ id: string; name: string }>[] | undefined;
 }
+
+type SurfacePlatform = Pick<
+  PluginSurfaceHostProps,
+  | 'assets'
+  | 'connectors'
+  | 'keepAwake'
+  | 'models'
+  | 'navigation'
+  | 'onCompose'
+  | 'onSaveKeepAwake'
+  | 'onWorkspace'
+  | 'summons'
+  | 'workspace'
+  | 'workspaces'
+>;
 
 interface PluginSurfaceBridge {
   readonly previewOrigin?: string | undefined;
@@ -96,9 +123,7 @@ function bindPort(
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
   sessionToken: string,
-  platform: RefObject<
-    Pick<PluginSurfaceHostProps, 'onCompose' | 'onWorkspace' | 'workspace' | 'workspaces'>
-  >,
+  platform: RefObject<SurfacePlatform>,
 ): () => void {
   const inFlight = new Set<string>();
   let closed = false;
@@ -156,7 +181,7 @@ function performRequest(
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
   sessionToken: string,
-  platform: Pick<PluginSurfaceHostProps, 'onCompose' | 'onWorkspace' | 'workspace' | 'workspaces'>,
+  platform: SurfacePlatform,
   request: { readonly capability: string; readonly input: Record<string, unknown> },
 ): Promise<unknown> {
   const parsed = parseSurfacePlatformRequest(request.capability, request.input);
@@ -194,6 +219,33 @@ function performRequest(
     platform.onCompose(text);
     return Promise.resolve({ accepted: true });
   }
+  if (parsed.capability === 'catalog.read') {
+    if (parsed.input.kind === 'connectors') {
+      return platform.connectors?.load() ?? Promise.resolve({ bindings: [], connections: [] });
+    }
+    return Promise.resolve({ items: platform[parsed.input.kind] ?? [] });
+  }
+  if (parsed.capability === 'preference.read') {
+    return Promise.resolve({ key: parsed.input.key, value: platform.keepAwake ?? false });
+  }
+  if (parsed.capability === 'preference.write') {
+    return platform.onSaveKeepAwake === undefined
+      ? Promise.reject(new Error('该偏好设置当前不可修改。'))
+      : platform.onSaveKeepAwake(parsed.input.value).then(() => ({ accepted: true }));
+  }
+  if (parsed.capability === 'navigation.targets') {
+    return Promise.resolve({ targets: platform.navigation?.targets ?? {} });
+  }
+  if (parsed.capability === 'navigation.open') {
+    if (
+      platform.navigation === undefined ||
+      !Object.values(platform.navigation.targets).includes(parsed.input.handle)
+    ) {
+      return Promise.reject(new Error('目标位置不可用。'));
+    }
+    platform.navigation.open(parsed.input.handle);
+    return Promise.resolve({ accepted: true });
+  }
   return bridge.call('plugin.call', {
     pluginId: surface.pluginId,
     method: parsed.input.method,
@@ -204,12 +256,17 @@ function performRequest(
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const platform = useRef<
-    Pick<PluginSurfaceHostProps, 'onCompose' | 'onWorkspace' | 'workspace' | 'workspaces'>
-  >({});
+  const platform = useRef<SurfacePlatform>({});
   platform.current = {
+    ...(props.assets === undefined ? {} : { assets: props.assets }),
+    ...(props.connectors === undefined ? {} : { connectors: props.connectors }),
+    ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
+    ...(props.models === undefined ? {} : { models: props.models }),
+    ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
     ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
+    ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
     ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
+    ...(props.summons === undefined ? {} : { summons: props.summons }),
     ...(props.workspace === undefined ? {} : { workspace: props.workspace }),
     ...(props.workspaces === undefined ? {} : { workspaces: props.workspaces }),
   };

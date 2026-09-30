@@ -679,18 +679,20 @@ broker，不由 iframe 直连。父 app CSP 只放行当前 host 协商得到的
 
 首版能力名与参数 schema 固定在 `@topos/plugin-contract`，不允许迁移页面时临时加私有消息：
 
-| 能力族        | 首版操作                                                                                                                            | 约束                                                              |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| navigation    | `openRoute`、`openConversation`、`openResource`                                                                                     | 只接受 host 签发的不透明目标句柄                                  |
-| workspace     | `current`、`list`、`select`、`pickFile`、`pickDirectory`                                                                            | 列举与切换只使用工作区标识和名称；不把真实路径泄给 surface        |
-| conversation  | `create`、`select`、`subscribeSummary`                                                                                              | 不暴露 app store；结果走 schema 化 DTO                            |
-| composer      | `insertText`、`attachHandle`、`requestSubmit`                                                                                       | submit 必须有用户手势或既有审批                                   |
-| appearance    | `tokens`、`installThemePack`、`applyTheme`                                                                                          | 主题包只含验证后的令牌/资产，不执行 CSS/JS                        |
-| assets        | `resolveBlob`、`resolvePluginAsset`                                                                                                 | 返回短期只读 URL，不返回宿主路径                                  |
-| control       | `call`、`subscribe`                                                                                                                 | 只能访问当前插件声明的方法与 topic                                |
-| configuration | `read`、`validate`、`patch`、`secretSet`、`secretClear`、`secretStatus`、`readModelBinding`、`writeModelBinding`、`migrationStatus` | management surface 专用；secret 永不 read，不能激活 runtime       |
-| presentation  | `read`、`resolveResource`                                                                                                           | 只接受绑定当前 plugin/surface/event/generation 的 instance handle |
-| diagnostics   | `reportSurfaceError`                                                                                                                | 限流、去敏，不接受任意日志文件上传                                |
+| 能力族        | 首版操作                                                                                                                            | 约束                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| navigation    | `targets`、`open`；后续可扩 `openConversation`、`openResource`                                                                      | 先发现平台签发的不透明目标句柄，再以句柄打开；surface 不提交路由名 |
+| workspace     | `current`、`list`、`select`、`pickFile`、`pickDirectory`                                                                            | 列举与切换只使用工作区标识和名称；不把真实路径泄给 surface         |
+| conversation  | `create`、`select`、`subscribeSummary`                                                                                              | 不暴露 app store；结果走 schema 化 DTO                             |
+| composer      | `insertText`、`attachHandle`、`requestSubmit`                                                                                       | submit 必须有用户手势或既有审批                                    |
+| catalog       | `read`                                                                                                                              | 只读平台目录 DTO；首版限模型、资产、召唤项与连接器                 |
+| preference    | `read`、`write`                                                                                                                     | 闭合键空间与逐键 schema；首版只含 `keepAwake`                      |
+| appearance    | `tokens`、`installThemePack`、`applyTheme`                                                                                          | 主题包只含验证后的令牌/资产，不执行 CSS/JS                         |
+| assets        | `resolveBlob`、`resolvePluginAsset`                                                                                                 | 返回短期只读 URL，不返回宿主路径                                   |
+| control       | `call`、`subscribe`                                                                                                                 | 只能访问当前插件声明的方法与 topic                                 |
+| configuration | `read`、`validate`、`patch`、`secretSet`、`secretClear`、`secretStatus`、`readModelBinding`、`writeModelBinding`、`migrationStatus` | management surface 专用；secret 永不 read，不能激活 runtime        |
+| presentation  | `read`、`resolveResource`                                                                                                           | 只接受绑定当前 plugin/surface/event/generation 的 instance handle  |
+| diagnostics   | `reportSurfaceError`                                                                                                                | 限流、去敏，不接受任意日志文件上传                                 |
 
 迁移台账必须证明 team/wiki/automation/MCP/external-agent/desktop-pet/app-theme 的每个现有 app 依赖
 落入上述能力或一个经单独平台评审的新通用能力。external-agent 使用

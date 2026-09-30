@@ -344,10 +344,29 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           <PluginSurfaceHost
             key={`${surface.pluginId}:${surface.id}`}
             active={state.route === surface.id}
+            assets={props.assets}
             bridge={props.bridge}
+            connectors={props.connectors}
+            keepAwake={props.keepAwake ?? false}
+            models={props.models}
+            navigation={{
+              targets: {
+                configureModel: 'platform-route:model-settings',
+                manageSkills: 'platform-route:skills',
+              },
+              open(handle) {
+                if (handle === 'platform-route:model-settings') {
+                  dispatch({ type: 'open-settings', pane: 'model' });
+                  return;
+                }
+                dispatch({ type: 'route', route: 'skills' });
+              },
+            }}
             onCompose={props.onCompose}
+            onSaveKeepAwake={props.onSaveKeepAwake}
             onWorkspace={props.onSelectWorkspace}
             surface={surface}
+            summons={shared.summons}
             workspaces={props.workspaces.map((workspace) => ({
               id: workspace.id,
               name: workspace.name,

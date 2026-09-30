@@ -3,6 +3,11 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'workspace.list',
   'workspace.select',
   'composer.insertText',
+  'catalog.read',
+  'preference.read',
+  'preference.write',
+  'navigation.targets',
+  'navigation.open',
   'control.call',
 ] as const;
 
@@ -13,6 +18,17 @@ export type SurfacePlatformRequest =
   | { readonly capability: 'workspace.list'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'workspace.select'; readonly input: { readonly workspaceId: string } }
   | { readonly capability: 'composer.insertText'; readonly input: { readonly text: string } }
+  | {
+      readonly capability: 'catalog.read';
+      readonly input: { readonly kind: 'models' | 'assets' | 'summons' | 'connectors' };
+    }
+  | { readonly capability: 'preference.read'; readonly input: { readonly key: 'keepAwake' } }
+  | {
+      readonly capability: 'preference.write';
+      readonly input: { readonly key: 'keepAwake'; readonly value: boolean };
+    }
+  | { readonly capability: 'navigation.targets'; readonly input: Readonly<Record<never, never>> }
+  | { readonly capability: 'navigation.open'; readonly input: { readonly handle: string } }
   | {
       readonly capability: 'control.call';
       readonly input: {
@@ -36,14 +52,10 @@ function nonEmptyText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
-export function parseSurfacePlatformRequest(
+function parseWorkspaceRequest(
   capability: string,
-  value: unknown,
+  input: Readonly<Record<string, unknown>>,
 ): SurfacePlatformRequest | null {
-  const input = recordOf(value);
-  if (input === null) {
-    return null;
-  }
   if (capability === 'workspace.current' || capability === 'workspace.list') {
     return exactKeys(input, []) ? { capability, input: {} } : null;
   }
@@ -57,6 +69,53 @@ export function parseSurfacePlatformRequest(
       ? { capability, input: { text: input.text } }
       : null;
   }
+  return null;
+}
+
+function parseCatalogRequest(
+  capability: string,
+  input: Readonly<Record<string, unknown>>,
+): SurfacePlatformRequest | null {
+  if (capability === 'catalog.read') {
+    const kinds = ['models', 'assets', 'summons', 'connectors'];
+    return exactKeys(input, ['kind']) &&
+      typeof input.kind === 'string' &&
+      kinds.includes(input.kind)
+      ? {
+          capability,
+          input: {
+            kind: input.kind as 'models' | 'assets' | 'summons' | 'connectors',
+          },
+        }
+      : null;
+  }
+  if (capability === 'preference.read') {
+    return exactKeys(input, ['key']) && input.key === 'keepAwake'
+      ? { capability, input: { key: 'keepAwake' } }
+      : null;
+  }
+  if (capability === 'preference.write') {
+    return exactKeys(input, ['key', 'value']) &&
+      input.key === 'keepAwake' &&
+      typeof input.value === 'boolean'
+      ? { capability, input: { key: 'keepAwake', value: input.value } }
+      : null;
+  }
+  return null;
+}
+
+function parseNavigationRequest(
+  capability: string,
+  input: Readonly<Record<string, unknown>>,
+): SurfacePlatformRequest | null {
+  if (capability === 'navigation.targets') {
+    return exactKeys(input, []) ? { capability, input: {} } : null;
+  }
+  if (capability === 'navigation.open') {
+    return exactKeys(input, ['handle']) && nonEmptyText(input.handle)
+      ? { capability, input: { handle: input.handle } }
+      : null;
+  }
   if (capability === 'control.call') {
     const params = recordOf(input.params);
     return exactKeys(input, ['method', 'params']) && nonEmptyText(input.method) && params !== null
@@ -64,4 +123,19 @@ export function parseSurfacePlatformRequest(
       : null;
   }
   return null;
+}
+
+export function parseSurfacePlatformRequest(
+  capability: string,
+  value: unknown,
+): SurfacePlatformRequest | null {
+  const input = recordOf(value);
+  if (input === null) {
+    return null;
+  }
+  return (
+    parseWorkspaceRequest(capability, input) ??
+    parseCatalogRequest(capability, input) ??
+    parseNavigationRequest(capability, input)
+  );
 }
