@@ -400,6 +400,12 @@ importers:
       '@larksuiteoapi/lark-mcp':
         specifier: 0.5.1
         version: 0.5.1(zod@4.4.3)
+      '@larksuiteoapi/node-sdk':
+        specifier: 1.67.0
+        version: 1.67.0
+      '@topos/plugin-assistant-channels':
+        specifier: workspace:*
+        version: link:../topos-plugin-assistant-channels
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
@@ -727,9 +733,6 @@ importers:
 
   packages/topos-host:
     dependencies:
-      '@larksuiteoapi/node-sdk':
-        specifier: 1.67.0
-        version: 1.67.0
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
@@ -797,9 +800,6 @@ importers:
         specifier: workspace:*
         version: link:../topos-plugin-workflow
     devDependencies:
-      '@topos/connector-feishu':
-        specifier: workspace:*
-        version: link:../topos-connector-feishu
       '@topos/connector-tencent-meeting':
         specifier: workspace:*
         version: link:../topos-connector-tencent-meeting

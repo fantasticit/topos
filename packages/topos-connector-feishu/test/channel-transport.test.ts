@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createFeishuTransport } from '@/connectors/feishu-transport.js';
+import { createFeishuTransport } from '@/channel-transport.js';
 
 const sdk = vi.hoisted(() => ({
   request: vi.fn(),

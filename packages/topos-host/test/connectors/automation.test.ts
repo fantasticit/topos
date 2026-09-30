@@ -12,7 +12,8 @@ import {
 } from '@topos/plugin-automation/node/delivery';
 import { connectorManagerFor } from '@/connectors/wiring.js';
 
-import { openWorkspace, withHost } from '../support.js';
+import { openWorkspace } from '../support.js';
+import { withFixtureConnectorHost } from './provider-fixture.js';
 
 const result = {
   sessionId: 's1',
@@ -47,7 +48,7 @@ async function prepareSettledResult(host: ToposHost) {
   await manager.engine.store.update((state) => {
     state.connections.push({
       id: 'c1',
-      provider: 'feishu',
+      provider: 'fixture',
       name: '微信',
       revision: 1,
       workspaceId: 'w1',
@@ -72,7 +73,7 @@ async function prepareSettledResult(host: ToposHost) {
 }
 
 it('定时任务结束后把结果投递到原连接器会话并清理待发送记录', async () => {
-  await withHost(async (host) => {
+  await withFixtureConnectorHost(async (host) => {
     const manager = await prepareSettledResult(host);
     const queue = vi.spyOn(manager.engine, 'queueDelivery').mockResolvedValue('delivery-1');
     const flush = vi.spyOn(manager.engine, 'flush').mockResolvedValue(undefined);
@@ -87,7 +88,7 @@ it('定时任务结束后把结果投递到原连接器会话并清理待发送�
 });
 
 it('通知目标不可用时保留结果并标记原因，取消时删除记录', async () => {
-  await withHost(async (host) => {
+  await withFixtureConnectorHost(async (host) => {
     await prepareSettledResult(host);
     const manager = connectorManagerFor(host);
     await manager.engine.store.update((state) => {
@@ -110,7 +111,7 @@ it('通知目标不可用时保留结果并标记原因，取消时删除记录'
 });
 
 it('轮询器立即检查一次，停止时等待本轮结束', async () => {
-  await withHost(async (host) => {
+  await withFixtureConnectorHost(async (host) => {
     const flush = vi.spyOn(connectorManagerFor(host).engine, 'flush').mockResolvedValue(undefined);
     const stop = startAutomationDeliveries(host);
     await stop();
@@ -130,7 +131,7 @@ it('轮询器立即检查一次，停止时等待本轮结束', async () => {
  * 看运气的用例。
  */
 it('某条结果的收件目标不再允许时，不影响同一轮其余结果的投递', async () => {
-  await withHost(async (host) => {
+  await withFixtureConnectorHost(async (host) => {
     const manager = await prepareSettledResult(host);
     const session = openSessionContext(await host.workspaceOf('w1'), { sessionId: 's1' });
     await session.log.append([
@@ -157,7 +158,7 @@ it('某条结果的收件目标不再允许时，不影响同一轮其余结果�
       state.connections[0]!.allowedSenders = [];
       state.connections.push({
         id: 'c2',
-        provider: 'feishu',
+        provider: 'fixture',
         name: '微信二号',
         revision: 1,
         workspaceId: 'w1',
@@ -203,7 +204,7 @@ it('某条结果的收件目标不再允许时，不影响同一轮其余结果�
  * 收件目标被删/不获准才是终态；提供方不在，下一轮再试。
  */
 it('提供方暂时不在时保留待投递记录，等它回来再投', async () => {
-  await withHost(async (host) => {
+  await withFixtureConnectorHost(async (host) => {
     const manager = await prepareSettledResult(host);
     await manager.engine.store.update((state) => {
       // 注册表里没有这个提供方：插件被停用或正在重载时就是这个形态。

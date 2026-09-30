@@ -4,7 +4,7 @@ function record(raw: unknown): Record<string, unknown> {
   return typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
 }
 
-/** 只接收用户文字消息；群聊必须明确提及当前机器人。 */
+/** 飞书插件只接收用户文字消息；群聊必须明确提及当前机器人。 */
 export function feishuMessageOf(raw: unknown, botId: string): InboundMessage | undefined {
   const event = record(raw);
   const sender = record(event.sender);

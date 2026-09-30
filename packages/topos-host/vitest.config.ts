@@ -154,19 +154,6 @@ export default defineConfig({
         __dirname,
         '../topos-plugin-mcp/src/connectors/index.ts',
       ),
-      '@topos/connector-feishu/install': path.resolve(
-        __dirname,
-        '../topos-connector-feishu/src/install.ts',
-      ),
-      '@topos/connector-feishu/process': path.resolve(
-        __dirname,
-        '../topos-connector-feishu/src/process.ts',
-      ),
-      '@topos/connector-feishu/client': path.resolve(
-        __dirname,
-        '../topos-connector-feishu/src/client.ts',
-      ),
-      '@topos/connector-feishu': path.resolve(__dirname, '../topos-connector-feishu/src/index.ts'),
       '@topos/connector-tencent-meeting/install': path.resolve(
         __dirname,
         '../topos-connector-tencent-meeting/src/install.ts',

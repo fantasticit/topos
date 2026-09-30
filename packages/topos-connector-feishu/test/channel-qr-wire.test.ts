@@ -4,7 +4,7 @@ import {
   ConnectorManager,
   createConnectorStore,
 } from '@topos/plugin-assistant-channels';
-import { createFeishuAdapter } from '@/connectors/feishu-adapter.js';
+import { createFeishuAdapter } from '@/channel-adapter.js';
 
 it('飞书扫码通过实际适配器与管理器保存独立通道，禁止界面扩大允许成员', async () => {
   vi.useFakeTimers();
@@ -28,7 +28,12 @@ it('飞书扫码通过实际适配器与管理器保存独立通道，禁止界�
     ];
     const fetcher = vi.fn(async () => new Response(JSON.stringify(results.shift())));
     const store = createConnectorStore(docs, 'local');
-    const adapter = createFeishuAdapter(docs, 'local', undefined, fetcher as typeof fetch);
+    const adapter = createFeishuAdapter(
+      docs,
+      'users/local/channels',
+      undefined,
+      fetcher as typeof fetch,
+    );
     const manager = new ConnectorManager(new ConnectorEngine(store, [adapter], vi.fn()));
     const auth = await manager.begin('feishu', {});
     expect(auth.status).toBe('waiting');

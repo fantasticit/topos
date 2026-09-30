@@ -103,7 +103,6 @@ const DESKTOP_BLACKLIST = [
  *   catalog 扩展槽交付，不能再列为 Host 的依赖。
  */
 const RUNTIME_ALLOWLIST = [
-  '@larksuiteoapi/node-sdk',
   '@topos/plugin-assistant-channels',
   '@topos/core',
   '@topos/doctor',

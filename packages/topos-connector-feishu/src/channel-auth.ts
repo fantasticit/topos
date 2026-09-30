@@ -3,7 +3,7 @@ import type { AuthSession } from '@topos/plugin-assistant-channels';
 const ENDPOINT = 'https://accounts.feishu.cn/oauth/v1/app/registration';
 type Reply = Record<string, unknown>;
 
-/** 官方机器人注册设备流程；与业务连接器的用户授权相互独立。 */
+/** 飞书插件持有的官方机器人注册设备流程；与业务工具授权相互独立。 */
 export async function authorizeFeishu(
   fetcher: typeof fetch,
   id: string,

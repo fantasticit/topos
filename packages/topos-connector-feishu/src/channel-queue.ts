@@ -13,7 +13,7 @@ interface QueueState {
 
 const locks = new WeakMap<ChannelDocuments, Map<string, Promise<unknown>>>();
 
-/** 平台 ACK 前落盘；引擎推进游标后才移除已交付批次。 */
+/** 飞书平台 ACK 前落盘；引擎推进游标后才移除已交付批次。 */
 export function feishuQueue(docs: ChannelDocuments, key: string) {
   const tails = locks.get(docs) ?? new Map<string, Promise<unknown>>();
   locks.set(docs, tails);

@@ -9,6 +9,7 @@ describe('飞书连接器插件入口', () => {
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['consumed-slot', '@topos/plugin-mcp.connectors'],
+      ['consumed-slot', '@topos/plugin-assistant-channels.connectors'],
     ]);
   });
 });

@@ -1,55 +1,59 @@
 import { connectorState } from '@/mcp-connectors/state.js';
 import { withHost } from '@/../test/support.js';
-import { afterEach, expect, it, vi } from 'vitest';
-import { runLark } from '@topos/connector-feishu/process';
-import { connector } from '@topos/connector-feishu';
+import { expect, it, vi } from 'vitest';
 import { upsertMcpServer, openMcpRuntime, updateMcpConfig } from '@topos/plugin-mcp';
+import type { McpConnectorProvider } from '@topos/plugin-mcp/connectors';
 import { managedMcpClientFactory } from '@/connectors/managed-tools.js';
-vi.mock('@topos/connector-feishu/process', () => ({ runLark: vi.fn() }));
-afterEach(() => vi.resetAllMocks());
+
+const close = vi.fn(async () => undefined);
+const connector: McpConnectorProvider = {
+  definition: {
+    id: 'fixture',
+    name: 'Fixture',
+    description: '测试连接器',
+    serverIds: ['managed-fixture'],
+    setup: { kind: 'oauth', introduction: '测试接入。' },
+  },
+  commands: ['topos-managed:fixture'],
+  createDraft: () => ({
+    id: 'managed-fixture',
+    name: 'Fixture',
+    transport: 'stdio',
+    command: 'topos-managed:fixture',
+    toolApproval: 'ask',
+  }),
+  openClient: async () => ({
+    instructions: undefined,
+    protocolVersion: undefined,
+    listTools: async () => [method, { ...method, name: 'drive files get' }],
+    callTool: vi.fn(),
+    close,
+  }),
+};
 const server = upsertMcpServer(
   { version: 1, servers: [] },
   {
-    id: 'managed-feishu-cli',
-    name: '飞书',
+    id: 'managed-fixture',
+    name: 'Fixture',
     transport: 'stdio',
-    command: 'topos-managed:feishu-cli',
+    command: 'topos-managed:fixture',
     toolApproval: 'ask',
-    env: {
-      TOPOS_LARK_PROFILE: {
-        operation: 'replace',
-        value: { source: 'literal', value: '00000000-0000-0000-0000-000000000001' },
-      },
-      TOPOS_LARK_IDENTITY: {
-        operation: 'replace',
-        value: { source: 'literal', value: 'app/user' },
-      },
-    },
   },
 ).servers[0]!;
 const method = {
   name: 'drive files list',
   description: '读取目录',
-  inputSchema: { type: 'object', properties: { params: { type: 'object' } } },
+  inputSchema: { type: 'object' as const, properties: { params: { type: 'object' } } },
   _meta: { access_tokens: ['user'], scopes: ['drive:read'], risk: 'read' },
 };
-const status = (id = 'user') =>
-  JSON.stringify({
-    appId: 'app',
-    identity: 'user',
-    identities: { user: { available: true, verified: true, openId: id, scope: 'drive:read' } },
-  });
 it('两个普通对话通过同一用户配置建立各自可关闭的工具会话', async () => {
-  vi.mocked(runLark).mockImplementation(async (args) =>
-    args[0] === 'auth' ? status() : JSON.stringify([method]),
-  );
   const config = { version: 1 as const, servers: [{ ...server, enabled: true }] };
   await withHost(
     async (host) => {
       await updateMcpConfig(host.process.docs, () => config);
       const factory = managedMcpClientFactory(
         connectorState(host).registry,
-        '/tmp/topos-lark',
+        '/tmp/topos-managed-fixture',
         host.process.docs,
       );
       const runtimes = await Promise.all(

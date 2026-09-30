@@ -15,10 +15,6 @@
     "paths": {
       "@topos/plugin-trajectory": ["../topos-plugin-trajectory/src/index.ts"],
       "@/*": ["./src/*"],
-      "@topos/connector-feishu/process": ["../topos-connector-feishu/src/process.ts"],
-      "@topos/connector-feishu/install": ["../topos-connector-feishu/src/install.ts"],
-      "@topos/connector-feishu/client": ["../topos-connector-feishu/src/client.ts"],
-
       "@topos/connector-tencent-meeting/install": [
         "../topos-connector-tencent-meeting/src/install.ts"
       ],

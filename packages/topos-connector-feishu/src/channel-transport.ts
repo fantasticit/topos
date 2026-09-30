@@ -9,7 +9,7 @@ export interface FeishuTransport {
   close(): void;
 }
 
-// SDK 调试输出包含事件正文；只通过宿主去敏诊断报告连接失败。
+// SDK 调试输出包含事件正文；只通过运行时去敏诊断报告连接失败。
 const logger = {
   error: () => undefined,
   warn: () => undefined,

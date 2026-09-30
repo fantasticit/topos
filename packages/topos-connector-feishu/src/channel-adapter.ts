@@ -2,14 +2,16 @@ import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type {
   ConnectorAdapter,
+  ConnectorAdapterContext,
   ConnectorDefinition,
+  ConnectorProvider,
   Credential,
 } from '@topos/plugin-assistant-channels';
-import { FEISHU_ICON } from './feishu-icon.js';
-import { authorizeFeishu } from './feishu-auth.js';
-import { feishuMessageOf } from './feishu-message.js';
-import { feishuQueue, type ChannelDocuments } from './feishu-queue.js';
-import { createFeishuTransport, type FeishuTransport } from './feishu-transport.js';
+import { FEISHU_ICON } from './channel-icon.js';
+import { authorizeFeishu } from './channel-auth.js';
+import { feishuMessageOf } from './channel-message.js';
+import { feishuQueue, type ChannelDocuments } from './channel-queue.js';
+import { createFeishuTransport, type FeishuTransport } from './channel-transport.js';
 
 export const FEISHU_CHANNEL_DEFINITION: ConnectorDefinition = {
   id: 'feishu',
@@ -27,9 +29,20 @@ export const FEISHU_CHANNEL_DEFINITION: ConnectorDefinition = {
   capabilities: { receiveTasks: true, reply: true, sendProactive: 'supported', groups: true },
 };
 
+export const feishuChannelProvider: ConnectorProvider = Object.freeze({
+  version: '1.0.0',
+  definition: FEISHU_CHANNEL_DEFINITION,
+  createAdapter(context: ConnectorAdapterContext) {
+    if (context.documents === undefined || context.documentNamespace === undefined) {
+      throw new Error('飞书消息通道缺少文档存储上下文。');
+    }
+    return createFeishuAdapter(context.documents, context.documentNamespace);
+  },
+});
+
 export function createFeishuAdapter(
   docs: ChannelDocuments,
-  userId: string,
+  documentNamespace: string,
   factory: (credential: Credential) => FeishuTransport = createFeishuTransport,
   fetcher: typeof fetch = fetch,
 ): ConnectorAdapter {
@@ -51,7 +64,7 @@ export function createFeishuAdapter(
     if (channel === undefined) {
       channel = {
         transport: factory(credential),
-        queue: feishuQueue(docs, `users/${userId}/channels/feishu/${key}.json`),
+        queue: feishuQueue(docs, `${documentNamespace}/feishu/${key}.json`),
       };
       channels.set(key, channel);
     }

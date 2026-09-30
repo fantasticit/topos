@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feishuQueue } from '@/connectors/feishu-queue.js';
+import { feishuQueue } from '@/channel-queue.js';
 
 describe('飞书持久接收队列', () => {
   it('重启保留未确认批次，游标确认只移除旧批次', async () => {

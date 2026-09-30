@@ -93,6 +93,12 @@ export function activate(registry: McpConnectorRegistry): void {
   registry.addMcpConnector(connector);
 }
 
+export {
+  createFeishuAdapter,
+  FEISHU_CHANNEL_DEFINITION,
+  feishuChannelProvider,
+} from './channel-adapter.js';
+
 function resolveLegacy(server: McpServerConfig, root: string): McpServerConfig {
   return {
     ...server,

@@ -55,11 +55,9 @@
     "@topos/plugin-desktop-pet": "workspace:*",
     "@topos/plugin-wiki": "workspace:*",
     "@topos/plugin-assistant-channels": "workspace:*",
-    "@larksuiteoapi/node-sdk": "1.67.0",
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {
-    "@topos/connector-feishu": "workspace:*",
     "@topos/connector-tencent-meeting": "workspace:*",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",

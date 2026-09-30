@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createFeishuAdapter } from '@/connectors/feishu-adapter.js';
-import type { FeishuTransport } from '@/connectors/feishu-transport.js';
+import { createFeishuAdapter } from '@/channel-adapter.js';
+import type { FeishuTransport } from '@/channel-transport.js';
 
 const event = {
   sender: { sender_type: 'user', sender_id: { open_id: 'member' } },
@@ -33,11 +33,11 @@ describe('飞书机器人接收链路', () => {
         expect(memory.size).toBe(1);
       },
     };
-    const adapter = createFeishuAdapter(docs, 'local', () => transport);
+    const adapter = createFeishuAdapter(docs, 'users/local/channels', () => transport);
     const batch = await adapter.receive(credential, '', new AbortController().signal);
     expect(batch.messages).toHaveLength(1);
     adapter.close?.(credential);
-    const reopened = createFeishuAdapter(docs, 'local', () => transport);
+    const reopened = createFeishuAdapter(docs, 'users/local/channels', () => transport);
     expect(await reopened.receive(credential, '', new AbortController().signal)).toEqual(batch);
   });
   it('连接轮询取消后关闭长连接，同凭据重启建立新连接', async () => {
@@ -49,7 +49,7 @@ describe('飞书机器人接收链路', () => {
       },
     };
     const closes: ReturnType<typeof vi.fn>[] = [];
-    const adapter = createFeishuAdapter(docs, 'local', () => {
+    const adapter = createFeishuAdapter(docs, 'users/local/channels', () => {
       const close = vi.fn();
       closes.push(close);
       return {
@@ -79,7 +79,7 @@ describe('飞书机器人接收链路', () => {
           throw new Error('disk');
         },
       },
-      'local',
+      'users/local/channels',
       () => ({
         identity: async () => 'bot',
         check: () => undefined,

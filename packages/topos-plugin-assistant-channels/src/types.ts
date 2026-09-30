@@ -44,8 +44,16 @@ export interface ConnectorMediaStore {
   put(content: Uint8Array): Promise<{ locator: string; bytes: number }>;
   get(locator: string): Promise<Uint8Array>;
 }
+export interface ConnectorDocumentStore {
+  read(key: string): Promise<string | null>;
+  write(key: string, value: string): Promise<void>;
+}
 export interface ConnectorAdapterContext {
   media: ConnectorMediaStore;
+  /** 需要可靠收件队列的 provider 可使用；旧 provider 不依赖时可以忽略。 */
+  documents?: ConnectorDocumentStore;
+  /** provider 文档必须写入此命名空间之下，不得自行解释用户目录结构。 */
+  documentNamespace?: string;
 }
 export interface Connection {
   /** 宿主指定的共享任务会话；不指定时保持外部聊天隔离。 */

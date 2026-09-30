@@ -10,7 +10,7 @@
 
 保护集合为 `topos-core`、`topos-host`、`topos-app`、`topos-cli`、`topos-desktop`。基线扫描
 命令使用具体 manifest 包名的闭合集合执行 `rg -n`；基线共命中 **1142** 行，当前为
-**1125** 行。表中 `C/H/A/L/D`
+**1106** 行。表中 `C/H/A/L/D`
 依次表示 core/host/app/cli/desktop 的命中行数。数字不是工作量估算，只是防止引用在迁移中
 被漏掉或改名藏匿；最终验收值必须全部为 `0/0/0/0/0`。
 
@@ -45,16 +45,16 @@
 
 ## 8 个 provider
 
-| 所有者                             | Manifest 贡献摘要               |  C/H/A/L/D | 目标槽                                                        | 尚未关闭的旧所有权与删除证据                                                | 状态               |
-| ---------------------------------- | ------------------------------- | ---------: | ------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ |
-| `@topos/connector-canva`           | consumes MCP connector slot     |  0/0/0/0/0 | catalog 槽进入 Host 通用 registry；端点行为留在所有者包       | Host builtin 清单/依赖/alias/具体行为测试已删除；槽 ID 变异可杀死 Wire 用例 | 关闭               |
-| `@topos/connector-feishu`          | consumes MCP connector slot     | 0/19/0/0/1 | MCP catalog 槽已接线；助理通道仍走明确标记的兼容 provider     | host `connectors/feishu-*` 认证/接收/队列/投递迁入；desktop 产物引用归零    | 入口已统一，待迁出 |
-| `@topos/connector-github`          | consumes MCP connector slot     |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖已删除        | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出 |
-| `@topos/connector-netease-mail`    | consumes MCP connector slot     |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖已删除        | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出 |
-| `@topos/connector-notion`          | consumes MCP connector slot     |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖/alias 已删除 | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出 |
-| `@topos/connector-tencent-meeting` | consumes MCP connector slot     | 0/11/0/0/2 | MCP catalog 槽已接线；测试改显式注入                          | host 专用 RPC/wrapper 与测试迁回所有者包；desktop 产物引用归零              | 入口已统一，待迁出 |
-| `@topos/assistant-channel-wecom`   | consumes assistant-channel slot |  0/0/0/0/0 | catalog 槽进入 Host 通用 provider registry                    | Host 运行依赖/alias/图标分支已删除；槽 ID 变异可杀死 Wire 用例              | 关闭               |
-| `@topos/assistant-channel-weixin`  | consumes assistant-channel slot |  0/0/0/0/0 | catalog 槽进入 Host 通用 provider registry                    | Host 运行依赖/alias/图标分支已删除；媒体能力由合成 provider 验证            | 关闭               |
+| 所有者                             | Manifest 贡献摘要                       |  C/H/A/L/D | 目标槽                                                                         | 尚未关闭的旧所有权与删除证据                                                | 状态                     |
+| ---------------------------------- | --------------------------------------- | ---------: | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------ |
+| `@topos/connector-canva`           | consumes MCP connector slot             |  0/0/0/0/0 | catalog 槽进入 Host 通用 registry；端点行为留在所有者包                        | Host builtin 清单/依赖/alias/具体行为测试已删除；槽 ID 变异可杀死 Wire 用例 | 关闭                     |
+| `@topos/connector-feishu`          | consumes MCP 与 assistant-channel slots |  0/0/0/0/1 | MCP 与消息通道均由插件入口注册；认证、接收、队列、投递及行为测试已迁回所有者包 | desktop 产物引用改由 catalog staging 后归零                                 | 运行装配单轨，待打包迁出 |
+| `@topos/connector-github`          | consumes MCP connector slot             |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖已删除                         | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出       |
+| `@topos/connector-netease-mail`    | consumes MCP connector slot             |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖已删除                         | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出       |
+| `@topos/connector-notion`          | consumes MCP connector slot             |  0/0/0/0/1 | catalog 槽进入 Host 通用 registry；Host 运行依赖/alias 已删除                  | desktop 产物引用改由 catalog staging 后归零                                 | 入口已统一，待迁出       |
+| `@topos/connector-tencent-meeting` | consumes MCP connector slot             | 0/11/0/0/2 | MCP catalog 槽已接线；测试改显式注入                                           | host 专用 RPC/wrapper 与测试迁回所有者包；desktop 产物引用归零              | 入口已统一，待迁出       |
+| `@topos/assistant-channel-wecom`   | consumes assistant-channel slot         |  0/0/0/0/0 | catalog 槽进入 Host 通用 provider registry                                     | Host 运行依赖/alias/图标分支已删除；槽 ID 变异可杀死 Wire 用例              | 关闭                     |
+| `@topos/assistant-channel-weixin`  | consumes assistant-channel slot         |  0/0/0/0/0 | catalog 槽进入 Host 通用 provider registry                                     | Host 运行依赖/alias/图标分支已删除；媒体能力由合成 provider 验证            | 关闭                     |
 
 ## 横切旧轨
 
@@ -77,8 +77,10 @@
   `catalogActive=false` 回退双轨同样会红。
 - provider 槽进入宿主：Host `test/mcp-connectors/catalog-wire.test.ts`；把 MCP 槽 ID 改错后
   用例在 registry 查询处变红，逐字节恢复后通过。原 `mcp-connectors/builtin.ts` 已物理删除。
-- 消息通道 provider 槽：Host `test/connectors/catalog-provider-wire.test.ts`；把通道槽 ID
-  改错后目录只剩兼容飞书提供方、Wire 用例变红。微信与企业微信不再出现在 Host 依赖中。
+- 消息通道 provider 槽：Host `test/connectors/catalog-provider-wire.test.ts` 以合成提供方验证
+  通用 registry；飞书入口 `test/plugin-entry.test.ts` 同时钉住 MCP 与消息通道两个槽。把飞书
+  消息通道槽 ID 改错后该用例变红，逐字节恢复后通过。飞书、微信与企业微信均不再出现在
+  Host 依赖、alias 或具体行为测试中。
 - 组合根生命周期：CLI `runCli` 与 host `daemon-lifecycle` 验证激活及逆序撤销。
 - 旧行为基线：各插件包行为测试，以及 CLI/host 现存 wiring 测试。平台 wiring 测试将在
   对应实现迁出时迁回所有者包或独立架构验收包，未迁之前不得删掉以伪造零引用。

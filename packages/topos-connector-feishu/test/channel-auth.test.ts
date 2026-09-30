@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { authorizeFeishu } from '@/connectors/feishu-auth.js';
+import { authorizeFeishu } from '@/channel-auth.js';
 
 const begin = {
   device_code: 'private-device',

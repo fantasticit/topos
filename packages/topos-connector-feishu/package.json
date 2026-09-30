@@ -16,6 +16,11 @@
           "id": "@topos/plugin-mcp",
           "range": "^0.0.1",
           "required": true
+        },
+        {
+          "id": "@topos/plugin-assistant-channels",
+          "range": "^0.0.1",
+          "required": false
         }
       ],
       "modelSlots": []
@@ -33,6 +38,9 @@
       "consumedSlots": [
         {
           "id": "@topos/plugin-mcp.connectors"
+        },
+        {
+          "id": "@topos/plugin-assistant-channels.connectors"
         }
       ]
     }
@@ -65,6 +73,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@larksuiteoapi/node-sdk": "1.67.0",
+    "@topos/plugin-assistant-channels": "workspace:*",
     "@topos/plugin-mcp": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
     "@larksuiteoapi/lark-mcp": "0.5.1",

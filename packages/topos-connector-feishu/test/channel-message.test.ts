@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feishuMessageOf } from '@/connectors/feishu-message.js';
+import { feishuMessageOf } from '@/channel-message.js';
 
 const event = (chatType = 'p2p', mentions: unknown[] = []) => ({
   sender: { sender_type: 'user', sender_id: { open_id: 'sender-1' } },

@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { Connection, ConnectorState, ConnectorStore } from '@topos/plugin-assistant-channels';
-import type { ChannelDocuments } from '../connectors/feishu-queue.js';
+import type {
+  Connection,
+  ConnectorDocumentStore,
+  ConnectorState,
+  ConnectorStore,
+} from '@topos/plugin-assistant-channels';
 
 export interface AssistantProfile {
   id: string;
@@ -17,10 +21,10 @@ interface AssistantDocument {
   activeId?: string;
   assistants: AssistantProfile[];
 }
-const queues = new WeakMap<ChannelDocuments, Promise<unknown>>();
+const queues = new WeakMap<ConnectorDocumentStore, Promise<unknown>>();
 export const legacyAssistantId = (connectionId: string): string => `channel-${connectionId}`;
 
-export function assistantStore(docs: ChannelDocuments, userId: string) {
+export function assistantStore(docs: ConnectorDocumentStore, userId: string) {
   const key = `users/${userId}/assistants/state.json`;
   const read = async (): Promise<AssistantDocument> => {
     const raw = await docs.read(key);

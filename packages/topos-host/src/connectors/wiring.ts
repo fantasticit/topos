@@ -45,7 +45,11 @@ export function connectorManagerFor(host: ToposHost): ConnectorManager {
       const provider = contribution.provider;
       adapters.set(`${contribution.pluginId}:${provider.definition.id}`, {
         provider,
-        adapter: createProviderAdapter(provider, { media: host.process.blobs }),
+        adapter: createProviderAdapter(provider, {
+          media: host.process.blobs,
+          documents: host.process.docs,
+          documentNamespace: `users/${host.userId}/channels`,
+        }),
       });
     }
     state = {
@@ -199,7 +203,11 @@ async function syncPluginProviders(
     const adapter =
       current !== undefined && current.provider === provider
         ? current.adapter
-        : createProviderAdapter(provider, { media: host.process.blobs });
+        : createProviderAdapter(provider, {
+            media: host.process.blobs,
+            documents: host.process.docs,
+            documentNamespace: `users/${host.userId}/channels`,
+          });
     state.adapters.set(key, { provider, adapter });
     retained.add(key);
     next.push(adapter);
