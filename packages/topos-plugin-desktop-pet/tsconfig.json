@@ -16,7 +16,10 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "noEmit": true,
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"]
+    }
   },
   "include": ["src", "test"],
   "exclude": ["node_modules", "dist"]

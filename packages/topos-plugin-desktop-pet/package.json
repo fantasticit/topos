@@ -1,6 +1,29 @@
 {
   "name": "@topos/plugin-desktop-pet",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": { "entry": "dist/plugin.js" },
+    "capability": {
+      "title": "桌面宠物",
+      "description": "安装和管理桌面宠物资源。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [{ "id": "desktop_pet_install" }],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "description": "Topos 桌面宠物包协议、校验与用户宠物目录",
   "type": "module",
   "main": "./dist/index.js",
@@ -29,6 +52,7 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "sharp": "0.34.4"
   },
   "scripts": {

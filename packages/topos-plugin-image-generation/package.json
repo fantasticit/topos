@@ -1,6 +1,40 @@
 {
   "name": "@topos/plugin-image-generation",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": { "entry": "dist/plugin.js" },
+    "capability": {
+      "title": "图像生成",
+      "description": "使用独立指派的图像模型生成并保存图片。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": [
+        {
+          "key": "topos.image-generation",
+          "title": "图像生成模型",
+          "requirements": {
+            "anyOf": [
+              { "purpose": "image-generation", "inputModalities": ["text"], "outputModalities": ["image"] },
+              { "purpose": "chat", "inputModalities": ["text"], "outputModalities": ["image"] }
+            ]
+          }
+        }
+      ]
+    },
+    "declares": {
+      "tools": [{ "id": "image_generate" }],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "description": "Topos 图像生成插件：让用户为这一块指派的模型画一张图，落回工作区（image_generate）",
   "type": "module",
   "main": "./dist/index.js",
@@ -29,7 +63,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
