@@ -192,6 +192,18 @@ describe('跨平台桌面框架', () => {
         borderTopLeftRadius: '18px',
       });
       expect(styles.main.x).toBe(styles.sider.right);
+
+      const cornerHit = await page.locator('main').evaluate((main) => {
+        const bounds = main.getBoundingClientRect();
+        const probe = main.querySelector<HTMLElement>('[data-main-corner-probe]');
+        const outside = document.elementFromPoint(bounds.x + 2, bounds.y + 2);
+        const inside = document.elementFromPoint(bounds.x + 12, bounds.y + 12);
+        return {
+          outsideHitsProbe: outside === probe || probe?.contains(outside) === true,
+          insideHitsProbe: inside === probe || probe?.contains(inside) === true,
+        };
+      });
+      expect(cornerHit).toEqual({ outsideHitsProbe: false, insideHitsProbe: true });
       await page.close();
     },
   );
@@ -285,7 +297,12 @@ describe('跨平台桌面框架', () => {
     const page = await open('windows');
     const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();
     const tools = await page.locator('[data-shell-titlebar-tools]').boundingBox();
+    const firstTool = await page
+      .locator('[data-shell-titlebar-tools] button')
+      .first()
+      .boundingBox();
     const controls = page.locator('[data-native-window-controls]');
+    const controlsBox = await page.locator('[data-window-controls]').boundingBox();
     const preview = await page.locator('[data-preview-column]').boundingBox();
     const workbar = await page.locator('[data-workbar]').boundingBox();
     const previewHeader = await page.locator('[data-inspector-header]').boundingBox();
@@ -294,6 +311,13 @@ describe('跨平台桌面框架', () => {
     expect(titlebar?.height).toBe(42);
     expect(tools?.x).toBeLessThanOrEqual(12);
     expect(await controls.isVisible()).toBe(true);
+    const titlebarCenter = (titlebar?.y ?? 0) + (titlebar?.height ?? 0) / 2;
+    expect(
+      Math.abs((firstTool?.y ?? 0) + (firstTool?.height ?? 0) / 2 - titlebarCenter),
+    ).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs((controlsBox?.y ?? 0) + (controlsBox?.height ?? 0) / 2 - titlebarCenter),
+    ).toBeLessThanOrEqual(0.5);
     expect(workbar?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));
     expect(previewHeader?.y).toBe(workbar?.y);
     expect(preview?.y).toBe(workbar?.y);

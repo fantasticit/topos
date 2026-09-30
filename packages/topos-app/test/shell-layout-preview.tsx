@@ -84,6 +84,19 @@ function Preview() {
         overlays={null}
       >
         <main className={layout.main} data-main={contentMode}>
+          <span
+            data-main-corner-probe="true"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              zIndex: 10,
+              width: 18,
+              height: 18,
+              opacity: 0,
+            }}
+          />
           {contentMode === 'pane' ? <AppWorkbar route="library" connected /> : null}
           <div
             className={layout.workArea}
