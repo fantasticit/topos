@@ -6,13 +6,15 @@
  * 每一轮都发，工具描述也是——同一句话写两遍，付两遍钱。判据与守它的用例在
  * `test/no-prompt-section.test.ts`。
  *
- * **本模块拿到的一律是装配好的东西**，自己造不出任何接缝——与 core 里那两道闸的要求
- * 一字不差，只是位置换了。具体到这个包：它连 `fetch` 都不认识。
+ * 本模块只从平台通用资源取得已经解析好的模型绑定；不读配置存储，也不要求宿主认识
+ * 图像理解协议。协议适配器与工具都由本包自己装配。
  */
 import type { ModelBindingSlot, Tool, ToolExtension } from '@topos/core';
+import { pluginModelBindingAccessOf, type PluginPlatformHostConfig } from '@topos/plugin-node-api';
 
 import { createDescribeTool } from './describe.js';
-import { IMAGE_UNDERSTANDING_NAMESPACE, type ImageUnderstandingPort } from './types.js';
+import { createImageDescriber } from './model-adapter.js';
+import { IMAGE_UNDERSTANDING_NAMESPACE } from './types.js';
 
 /**
  * 本包装配在 `AgentConfig.extensions` / `ToolSuiteConfig.extensions` 里的键。
@@ -40,42 +42,37 @@ export const IMAGE_UNDERSTANDING_MODEL_SLOT: ModelBindingSlot = {
   },
 };
 
-/** 本包装配的开关。**给一份即装上那件工具，不给即整块不装。** */
-export interface ImageUnderstandingConfig {
-  readonly port: ImageUnderstandingPort;
-}
-
 /** 带 `extensions` 口袋的配置。core 一个键都不解释，能力块自己来取。 */
-export interface ImageUnderstandingHostConfig {
-  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
-}
-
-/** 取本包那一份配置。没给即整块不装。 */
-export function imageUnderstandingConfigOf(
-  config: ImageUnderstandingHostConfig,
-): ImageUnderstandingConfig | undefined {
-  return config.extensions?.[IMAGE_UNDERSTANDING_CONFIG_KEY] as
-    ImageUnderstandingConfig | undefined;
-}
+export type ImageUnderstandingHostConfig = PluginPlatformHostConfig;
 
 /**
  * 交给 `ToolSuiteConfig.toolExtensions` 的那一条。
  *
- * **走 `toolExtensions` 而不是 `extraTools`**：后者是入参，组合根得在 `createToolSuite`
- * 之前把工具造出来；而这一条要读的 `extensions[IMAGE_UNDERSTANDING_CONFIG_KEY]` 正是那份
- * 配置本身，它只有到求值时才拿得到（`ToolExtensionContext.config`）。
+ * **走 `toolExtensions` 而不是 `extraTools`**：后者会迫使组合根在 `createToolSuite` 前认识
+ * 这件工具；这里在求值时读取平台统一注入的模型绑定资源，插件自行完成协议装配。
  *
  * **本包没有 `register.ts`，因为它没有一处进程级注册**：不投影任何会话事件（识图的结果
  * 以工具返回值进历史，「模型可见即已记录」由那条路保证）、不挂任何运行拦截器。别的插件包
  * 有那份文件是因为它们真的要往全局表里挂东西；这里造一个空的只会让下一个人以为
  * 「插件都得有个 register」，然后照着抄一个同样空的出来。
  *
- * **一件都装不上是合法状态**：用户没为这一块指派模型时，组合根就不给配置，这里返回空表。
+ * **一件都装不上是合法状态**：用户没为这一块指派模型时，这里返回空表。
  * 装一条问了必然失败的路比没有更糟——模型会反复重试直到把步数耗光。
  */
 export function imageUnderstandingToolExtension(): ToolExtension {
-  return ({ config }): readonly Tool[] => {
-    const own = imageUnderstandingConfigOf(config as ImageUnderstandingHostConfig);
-    return own === undefined ? [] : [createDescribeTool(own.port.describe)];
+  return ({ config, run }): readonly Tool[] => {
+    const bindings = pluginModelBindingAccessOf(config as ImageUnderstandingHostConfig);
+    const bound = bindings?.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key);
+    if (bound === undefined) {
+      return [];
+    }
+    return [
+      createDescribeTool(
+        createImageDescriber(bound.profile, bound.apiKey, {
+          fetchImpl: fetch,
+          signal: run.signal,
+        }),
+      ),
+    ];
   };
 }

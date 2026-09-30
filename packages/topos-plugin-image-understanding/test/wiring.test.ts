@@ -12,41 +12,62 @@
  * 没给就没有——以及那个键**必须来自常量**：抄错一个字的后果同样是整块安静地不装。
  */
 import { describe, expect, it } from 'vitest';
+import {
+  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  type PluginModelBindingAccess,
+} from '@topos/plugin-node-api';
 
 import {
   IMAGE_UNDERSTANDING_CONFIG_KEY,
   IMAGE_UNDERSTANDING_MODEL_SLOT,
-  imageUnderstandingConfigOf,
   imageUnderstandingToolExtension,
 } from '@/runtime.js';
-import { IMAGE_UNDERSTANDING_TOOL_NAME, type ImageUnderstandingPort } from '@/types.js';
-
-const PORT: ImageUnderstandingPort = { describe: async () => '一段描述' };
+import { IMAGE_UNDERSTANDING_TOOL_NAME } from '@/types.js';
 
 function namesOf(config: unknown): readonly string[] {
-  return imageUnderstandingToolExtension()({ config } as never).map((tool) => tool.name);
+  return imageUnderstandingToolExtension()({
+    config,
+    run: { signal: new AbortController().signal },
+  } as never).map((tool) => tool.name);
 }
 
+const BINDING_ACCESS: PluginModelBindingAccess = {
+  resolve: (key) =>
+    key === IMAGE_UNDERSTANDING_CONFIG_KEY
+      ? {
+          profile: {
+            id: 'vision-model',
+            channelId: 'channel-1',
+            displayName: 'Vision model',
+            baseUrl: 'http://127.0.0.1:4010/v1',
+            remoteModelId: 'vision-model',
+            auth: 'bearer',
+            purpose: 'chat',
+            fillUsage: [],
+            inputModalities: ['text', 'image'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'chat' },
+          },
+          apiKey: 'secret',
+        }
+      : undefined,
+};
+
 describe('装不装那件工具', () => {
-  it('给了本包那份配置就装 image_describe', () => {
-    expect(namesOf({ extensions: { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: PORT } } })).toEqual([
-      IMAGE_UNDERSTANDING_TOOL_NAME,
-    ]);
+  it('只凭平台通用模型绑定资源自行装配，不要求宿主注入本插件端口', () => {
+    expect(namesOf({ extensions: { [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: BINDING_ACCESS } })).toEqual(
+      [IMAGE_UNDERSTANDING_TOOL_NAME],
+    );
   });
 
-  it('没给即一件都不装——装一条问了必然失败的路比没有更糟', () => {
+  it('平台资源里没有本插件声明的绑定时不装工具', () => {
+    const access: PluginModelBindingAccess = { resolve: () => undefined };
+    expect(namesOf({ extensions: { [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: access } })).toEqual([]);
+  });
+
+  it('没给平台资源即一件都不装——装一条问了必然失败的路比没有更糟', () => {
     expect(namesOf({})).toEqual([]);
     expect(namesOf({ extensions: {} })).toEqual([]);
-  });
-
-  it('取配置：没给即 undefined', () => {
-    expect(imageUnderstandingConfigOf({})).toBeUndefined();
-    expect(imageUnderstandingConfigOf({ extensions: {} })).toBeUndefined();
-  });
-
-  it('配置键抄错一个字的后果是整块安静不装——所以它必须是常量', () => {
-    expect(namesOf({ extensions: { 'topos.image-understandingg': { port: PORT } } })).toEqual([]);
-    expect(IMAGE_UNDERSTANDING_CONFIG_KEY).toBe('topos.image-understanding');
   });
 });
 

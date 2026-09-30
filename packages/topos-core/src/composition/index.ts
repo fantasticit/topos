@@ -126,12 +126,6 @@ export {
  * `@topos/plugin-image-understanding`、`@topos/plugin-image-generation` 与使用辅助模型的
  * 能力包都只接收端口，一个字节都不出网——core 交出去的就是它们要的那样东西。
  */
-export {
-  createImageDescriber,
-  imageDescriberFor,
-  type ImageDescribeCall,
-  type ImageDescribeOptions,
-} from './image-describe-port.js';
 export { SUPPORTED_IMAGE_LABEL, imageMediaTypeOf } from './image-media.js';
 export {
   createEmbeddingProvider,

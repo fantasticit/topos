@@ -8,13 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import type {
-  AgentConfig,
-  ImageDescribeCall,
-  InputResponder,
-  ToolExtension,
-  WorkspaceContext,
-} from '@topos/core';
+import type { AgentConfig, InputResponder, ToolExtension, WorkspaceContext } from '@topos/core';
 import {
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
   type PluginModelBindingAccess,
@@ -38,10 +32,7 @@ import {
   CONTEXT_PROMPT_FLAG,
   blobReadToolExtension,
 } from '@topos/plugin-context';
-import {
-  IMAGE_UNDERSTANDING_CONFIG_KEY,
-  imageUnderstandingToolExtension,
-} from '@topos/plugin-image-understanding';
+import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 import {
   MEMORY_CONFIG_KEY,
   MEMORY_PROMPT_FLAG,
@@ -160,9 +151,6 @@ function workflowExtensionConfig(
 function modelExtensionConfig(modelPorts: CapabilityModelPorts): Readonly<Record<string, unknown>> {
   return {
     [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: modelPorts.modelBindings,
-    ...(modelPorts.describe === undefined
-      ? {}
-      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: modelPorts.describe } } }),
   };
 }
 
@@ -236,7 +224,10 @@ function automationWiringOf(workspace: WorkspaceContext): {
 
 function capabilityFactsOf(workspace: WorkspaceContext, modelPorts: CapabilityModelPorts) {
   return {
-    wiki: { imageUnderstanding: modelPorts.describe !== undefined } satisfies WikiConfig,
+    wiki: {
+      imageUnderstanding:
+        modelPorts.modelBindings.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key) !== undefined,
+    } satisfies WikiConfig,
     automation: automationWiringOf(workspace),
   };
 }
@@ -322,9 +313,8 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
   };
 }
 
-/** 本轮模型资源：旧端口与插件通用只读绑定访问面共存。 */
+/** 本轮模型资源：插件通用只读绑定访问面，以及仍待迁移的记忆向量端口。 */
 export interface CapabilityModelPorts {
-  readonly describe: ((input: ImageDescribeCall) => Promise<string>) | undefined;
   readonly modelBindings: PluginModelBindingAccess;
   readonly embedding?: EmbeddingProvider | undefined;
 }
@@ -636,10 +626,6 @@ export function pluginWiringOf(
              * 也就是要那个默认。
              */
             blobReadToolExtension(),
-            /*
-             * 图像理解尚走旧 fallback；图像生成只经 catalog 注册，不再由 CLI 点名追加。
-             */
-            imageUnderstandingToolExtension(),
             /*
              * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
              * 少工具，模型读着一段教它维护知识库的说明却一件都调不了，而且不响；

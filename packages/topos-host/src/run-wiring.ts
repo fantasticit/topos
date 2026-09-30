@@ -23,12 +23,10 @@ import {
   expertDefinitionsOf,
   expertsWithPlugins,
   embeddingProviderFor,
-  imageDescriberFor,
   promptCompletionFor,
   type AgentConfig,
   type AgentDefinition,
   type ExpertSource,
-  type ImageDescribeCall,
   type InputResponder,
 } from '@topos/core';
 import {
@@ -106,11 +104,7 @@ import {
   workToolExtension,
   type WorkConfig,
 } from '@topos/plugin-work';
-import {
-  IMAGE_UNDERSTANDING_CONFIG_KEY,
-  IMAGE_UNDERSTANDING_MODEL_SLOT,
-  imageUnderstandingToolExtension,
-} from '@topos/plugin-image-understanding';
+import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { withExternalAgent, withExternalWorkRuntime } from './external-agent-wiring.js';
 import {
@@ -254,7 +248,7 @@ interface WiringFacts {
    * 而且识图只读、生图会写盘。它们从前同住一个 `vision` 字段，于是插件页上只有一行
    * 「图像理解与生成」，一个只配了看图的用户看到「已启用」而生图工具不在模型手里。
    */
-  readonly imageUnderstanding: ((input: ImageDescribeCall) => Promise<string>) | undefined;
+  readonly imageUnderstandingBound: boolean;
   /** 所有模型型插件共用的只读绑定资源；组合根不解释各插件的端点协议。 */
   readonly modelBindings: PluginModelBindingAccess;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
@@ -501,9 +495,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * 而那个问题的答案就是这一格。写成 `enabled.has('image-understanding')` 会让
      * `wiki_ingest` 在只拨了开关、没配模型的机器上说一句假话。
      */
-    wiki: enabled.has('wiki')
-      ? { imageUnderstanding: models.imageUnderstanding !== undefined }
-      : undefined,
+    wiki: enabled.has('wiki') ? { imageUnderstanding: models.imageUnderstandingBound } : undefined,
     automation: enabled.has('automation'),
   };
 }
@@ -515,13 +507,13 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
  * 四块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
  * 通用绑定访问面不替插件判定：catalog 决定插件是否 active，插件自己的槽解析决定对应工具
- * 是否出现。识图与记忆仍保留现有端口，待后续迁移。
+ * 是否出现。宿主只保留知识库兼容所需的“识图槽是否已绑定”事实，不再组装识图协议端口。
  */
 async function modelResourcesOf(
   input: WiringInput,
   enabled: ReadonlySet<string>,
 ): Promise<{
-  readonly imageUnderstanding: ((input: ImageDescribeCall) => Promise<string>) | undefined;
+  readonly imageUnderstandingBound: boolean;
   readonly modelBindings: PluginModelBindingAccess;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
   readonly memoryOrganizer: MemoryOrganizer | undefined;
@@ -531,11 +523,11 @@ async function modelResourcesOf(
   const complete = enabled.has('memory')
     ? promptCompletionFor(doc, MEMORY_ORGANIZER_MODEL_SLOT.key, auxiliaryModelTransport)
     : undefined;
+  const modelBindings = createPluginModelBindingAccess(doc, enabledModelBindingKeys(enabled));
   return {
-    imageUnderstanding: enabled.has('image-understanding')
-      ? imageDescriberFor(doc, IMAGE_UNDERSTANDING_MODEL_SLOT.key, transport)
-      : undefined,
-    modelBindings: createPluginModelBindingAccess(doc, enabledModelBindingKeys(enabled)),
+    imageUnderstandingBound:
+      modelBindings.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key) !== undefined,
+    modelBindings,
     memoryEmbedding: enabled.has('memory')
       ? embeddingProviderFor(
           doc,
@@ -692,12 +684,6 @@ function extensionsOf(
      */
     [SKILL_CONFIG_KEY]: { skills: facts.skills },
     ...(facts.desktopPet ? { [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home } } : {}),
-    /*
-     * 图像理解仍在旧端口路径；图像生成已只读取上面的通用模型绑定资源，不再有宿主专用键。
-     */
-    ...(facts.imageUnderstanding === undefined
-      ? {}
-      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: facts.imageUnderstanding } } }),
     /*
      * **桌面外观：这一块开着才装**。它此前是宿主的 `extraTools` 里两个互斥分支中的
      * 一个——而 `extraTools` 是一个字段，后写的把前一个整个盖掉，本文件真的为它栽过
@@ -931,10 +917,6 @@ async function pluginWiringOf(
              * 也就是要那个默认。
              */
             blobReadToolExtension(),
-            /*
-             * 图像理解尚走旧 fallback；图像生成只经 catalog 注册，不再由 host 点名追加。
-             */
-            imageUnderstandingToolExtension(),
             /*
              * 外观四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
              * 教它用 `theme_apply` 却没有那个工具的提示词，而且**不响**。

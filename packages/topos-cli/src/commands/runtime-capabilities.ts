@@ -15,7 +15,6 @@ import path from 'node:path';
 import {
   createOpenAITransport,
   embeddingProviderFor,
-  imageDescriberFor,
   isSandboxError,
   readSystemConfig,
   USER_SKILLS_DIRNAME,
@@ -41,7 +40,6 @@ import { draftsDirnameOf, outputDirnameOf } from '@topos/plugin-artifact';
 import type { TeamRuntimeConfig } from '@topos/plugin-team';
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
-import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
 import { createSkillInstallTool, workspaceSkillSource } from '@topos/plugin-skill';
 
@@ -86,7 +84,6 @@ async function modelPortsOf(
       fillUsage: profile.fillUsage as readonly UsageField[],
     });
   return {
-    describe: imageDescriberFor(models, IMAGE_UNDERSTANDING_MODEL_SLOT.key, { signal }),
     modelBindings: createPluginModelBindingAccess(models),
     embedding: embeddingProviderFor(models, MEMORY_EMBEDDING_MODEL_SLOT.key, transportFor, {
       signal,

@@ -95,7 +95,7 @@ describe('知识库在命令行宿主上真的装上了', () => {
    * **没配图像模型档案的机器上，图像理解那一块是关的。**
    *
    * 这条守的是组合根递下去的那格事实（`WikiConfig.imageUnderstanding`）：本包的
-   * `CapabilityModelPorts.describe` 是 `undefined`（没人指派过模型档案），因此 `image_describe`
+   * 通用模型绑定资源解析不到识图槽（没人指派过模型档案），因此 `image_describe`
    * 不在工具表里，而知识库那边收到的那格必须与它同一个答案。
    *
    * 判据只能落在**可观察的那一侧**：两件工具的在场与否是同一个事实的两个面，

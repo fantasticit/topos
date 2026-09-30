@@ -1,5 +1,5 @@
 /**
- * 识图这一次外发：把一张图发给**这块能力指派的那个模型档案**。
+ * 插件自有的识图协议适配器：把一张图发给**这块能力指派的那个模型档案**。
  *
  * 它此前叫 `visionSeamOf`，住在 `@topos/host`，而且**全仓零产线调用者**——有实现、
  * 有用例、有导出，没有人调（真正在跑的是那条已经退役的子进程插件，凭据靠环境变量
@@ -20,12 +20,26 @@ import { describe, expect, it } from 'vitest';
 
 import {
   EMPTY_MODEL_DOC,
+  boundModelProfile,
   selectModelBinding,
   upsertModelChannel,
   upsertModelProfile,
-} from '@/composition/model-profiles';
-import type { ModelProfileDoc } from '@/composition/model-profiles';
-import { imageDescriberFor, type ImageDescribeOptions } from '@/composition/image-describe-port';
+  type ModelProfileDoc,
+} from '@topos/core';
+
+import { createImageDescriber, type ImageDescribeOptions } from '@/model-adapter.js';
+import type { ImageDescribeInput } from '@/types.js';
+
+function imageDescriberFor(
+  doc: ModelProfileDoc,
+  key: string,
+  options: ImageDescribeOptions,
+): ((input: ImageDescribeInput) => Promise<string>) | undefined {
+  const bound = boundModelProfile(doc, key);
+  return bound === undefined
+    ? undefined
+    : createImageDescriber(bound.profile, bound.apiKey, options);
+}
 
 /** 这块能力的绑定键。**用例自己给一个**：core 不认识任何插件的名字。 */
 const SEEING = 'topos.image-understanding';
