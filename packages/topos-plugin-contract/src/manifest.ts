@@ -4,6 +4,10 @@ import {
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
   type PluginProtocolVersion,
+  type PluginSurfaceDeclaration,
+  type PluginSurfaceLayout,
+  type PluginSurfaceLifecycle,
+  type PluginSurfaceSlot,
   type ToposPluginManifest,
 } from './types.js';
 
@@ -35,12 +39,13 @@ const CONTRIBUTION_KEYS = [
   'providedSlots',
   'consumedSlots',
 ] as const;
+const SURFACE_KEYS = ['id', 'title', 'icon', 'slot', 'layout', 'entry', 'lifecycle'] as const;
+const SURFACE_SLOTS = ['route', 'settings', 'transcript-card', 'composer-addon'] as const;
+const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
+const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 
 function fail(message: string, cause?: unknown): never {
-  throw new PluginManifestError(
-    message,
-    cause === undefined ? undefined : { cause },
-  );
+  throw new PluginManifestError(message, cause === undefined ? undefined : { cause });
 }
 
 function objectOf(value: unknown, name: string): Record<string, unknown> {
@@ -56,16 +61,22 @@ function rejectUnknown(
   name: string,
 ): void {
   const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
-  if (unknown.length > 0) {fail(`${name} 含未知字段：${unknown.join('、')}。`);}
+  if (unknown.length > 0) {
+    fail(`${name} 含未知字段：${unknown.join('、')}。`);
+  }
 }
 
 function stringOf(value: unknown, name: string): string {
-  if (typeof value !== 'string' || value.trim() === '') {return fail(`${name} 必须是非空字符串。`);}
+  if (typeof value !== 'string' || value.trim() === '') {
+    return fail(`${name} 必须是非空字符串。`);
+  }
   return value;
 }
 
 function arrayOf(value: unknown, name: string): readonly unknown[] {
-  if (!Array.isArray(value)) {return fail(`${name} 必须是数组。`);}
+  if (!Array.isArray(value)) {
+    return fail(`${name} 必须是数组。`);
+  }
   return Object.freeze([...value]);
 }
 
@@ -92,15 +103,15 @@ function dependencyOf(value: unknown, index: number): PluginDependencyDeclaratio
 }
 
 function dependenciesOf(value: unknown): readonly PluginDependencyDeclaration[] {
-  return Object.freeze(
-    arrayOf(value, 'toposPlugin.capability.dependencies').map(dependencyOf),
-  );
+  return Object.freeze(arrayOf(value, 'toposPlugin.capability.dependencies').map(dependencyOf));
 }
 
 function protocolOf(value: unknown): PluginProtocolVersion {
   const text = stringOf(value, 'toposPlugin.protocol');
   const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/u.exec(text);
-  if (match === null) {return fail('toposPlugin.protocol 必须是 major.minor。');}
+  if (match === null) {
+    return fail('toposPlugin.protocol 必须是 major.minor。');
+  }
   return Object.freeze({ major: Number(match[1]), minor: Number(match[2]) });
 }
 
@@ -117,6 +128,47 @@ function packagePathOf(value: unknown, name: string): string {
     return fail(`${name} 必须位于插件包根内。`);
   }
   return path;
+}
+
+function memberOf<const T extends readonly string[]>(
+  value: unknown,
+  values: T,
+  name: string,
+): T[number] {
+  const text = stringOf(value, name);
+  if (!values.includes(text)) {
+    return fail(`${name} 必须是 ${values.join('、')} 之一。`);
+  }
+  return text as T[number];
+}
+
+function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
+  const name = `toposPlugin.declares.surfaces[${index}]`;
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, SURFACE_KEYS, name);
+  const slot = memberOf(raw.slot, SURFACE_SLOTS, `${name}.slot`) as PluginSurfaceSlot;
+  const layout = memberOf(raw.layout, SURFACE_LAYOUTS, `${name}.layout`) as PluginSurfaceLayout;
+  const lifecycle = memberOf(
+    raw.lifecycle,
+    SURFACE_LIFECYCLES,
+    `${name}.lifecycle`,
+  ) as PluginSurfaceLifecycle;
+  if (lifecycle === 'management' && slot !== 'settings') {
+    return fail(`${name} 的 management 生命周期只允许用于 settings 槽。`);
+  }
+  return Object.freeze({
+    id: stringOf(raw.id, `${name}.id`),
+    title: stringOf(raw.title, `${name}.title`),
+    icon: stringOf(raw.icon, `${name}.icon`),
+    slot,
+    layout,
+    entry: packagePathOf(raw.entry, `${name}.entry`),
+    lifecycle,
+  });
+}
+
+function surfacesOf(value: unknown): readonly PluginSurfaceDeclaration[] {
+  return Object.freeze(arrayOf(value, 'toposPlugin.declares.surfaces').map(surfaceOf));
 }
 
 function capabilityOf(value: unknown): PluginCapabilityDeclaration {
@@ -143,14 +195,11 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     tools: arrayOf(raw.tools, 'toposPlugin.declares.tools'),
     prompts: arrayOf(raw.prompts, 'toposPlugin.declares.prompts'),
     controls: stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
-    surfaces: arrayOf(raw.surfaces, 'toposPlugin.declares.surfaces'),
+    surfaces: surfacesOf(raw.surfaces),
     appActions: arrayOf(raw.appActions, 'toposPlugin.declares.appActions'),
     events: arrayOf(raw.events, 'toposPlugin.declares.events'),
     interceptors: arrayOf(raw.interceptors, 'toposPlugin.declares.interceptors'),
-    backgroundServices: arrayOf(
-      raw.backgroundServices,
-      'toposPlugin.declares.backgroundServices',
-    ),
+    backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),
   });
@@ -169,14 +218,18 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
     return fail('插件包描述不是合法 JSON。', error);
   }
   const pkg = objectOf(parsed, '插件包描述');
-  if ('toposKernel' in pkg) {return fail('旧字段 toposKernel 已不再接受，请迁移到 toposPlugin。');}
+  if ('toposKernel' in pkg) {
+    return fail('旧字段 toposKernel 已不再接受，请迁移到 toposPlugin。');
+  }
   const raw = objectOf(pkg.toposPlugin, 'toposPlugin');
   rejectUnknown(raw, DECLARATION_KEYS, 'toposPlugin');
   const runtime = objectOf(raw.runtime, 'toposPlugin.runtime');
   rejectUnknown(runtime, ['entry'], 'toposPlugin.runtime');
   const annotations = openObject(raw.annotations, 'toposPlugin.annotations');
   const extensions = openObject(raw.extensions, 'toposPlugin.extensions');
-  if (extensions !== undefined) {rejectUnknown(extensions, ['metadata'], 'toposPlugin.extensions');}
+  if (extensions !== undefined) {
+    rejectUnknown(extensions, ['metadata'], 'toposPlugin.extensions');
+  }
   const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
   return Object.freeze({
     id: stringOf(pkg.name, 'name'),

@@ -42,7 +42,13 @@
       ],
       "surfaces": [
         {
-          "id": "wiki"
+          "id": "wiki",
+          "title": "知识库",
+          "icon": "book-open",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface/entry.js",
+          "lifecycle": "runtime"
         }
       ],
       "appActions": [

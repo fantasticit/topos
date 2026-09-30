@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  PluginManifestError,
-  parseToposPluginManifest,
-  pluginIdOf,
-  pluginKeyOf,
-} from '@/index.js';
+import { PluginManifestError, parseToposPluginManifest, pluginIdOf, pluginKeyOf } from '@/index.js';
 
 function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
   return JSON.stringify({
@@ -59,9 +54,9 @@ describe('统一插件清单', () => {
   });
 
   it('拒绝语义字段中的未知键，但保留 annotations 开放区', () => {
-    expect(() =>
-      parseToposPluginManifest(manifest({ unexpectedBehavior: true })),
-    ).toThrowError(/unexpectedBehavior/u);
+    expect(() => parseToposPluginManifest(manifest({ unexpectedBehavior: true }))).toThrowError(
+      /unexpectedBehavior/u,
+    );
 
     const parsed = parseToposPluginManifest(
       manifest({ annotations: { vendor: { release: 'stable' } } }),
@@ -95,6 +90,124 @@ describe('统一插件清单', () => {
       { id: '@scope/required', range: '^1.2.0', required: true },
       { id: '@scope/optional', range: '>=2.0.0 <3.0.0', required: false },
     ]);
+  });
+
+  it('解析闭合的界面声明并保留插件包内入口', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [
+            {
+              id: 'fixture-workspace',
+              title: '夹具工作台',
+              icon: 'puzzle',
+              slot: 'route',
+              layout: 'workspace',
+              entry: 'dist/surfaces/workspace.html',
+              lifecycle: 'runtime',
+            },
+            {
+              id: 'fixture-settings',
+              title: '夹具设置',
+              icon: 'settings',
+              slot: 'settings',
+              layout: 'panel',
+              entry: 'dist/surfaces/settings.html',
+              lifecycle: 'management',
+            },
+          ],
+          appActions: [],
+          events: [],
+          interceptors: [],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      }),
+    );
+
+    expect(parsed.declares.surfaces).toEqual([
+      {
+        id: 'fixture-workspace',
+        title: '夹具工作台',
+        icon: 'puzzle',
+        slot: 'route',
+        layout: 'workspace',
+        entry: 'dist/surfaces/workspace.html',
+        lifecycle: 'runtime',
+      },
+      {
+        id: 'fixture-settings',
+        title: '夹具设置',
+        icon: 'settings',
+        slot: 'settings',
+        layout: 'panel',
+        entry: 'dist/surfaces/settings.html',
+        lifecycle: 'management',
+      },
+    ]);
+  });
+
+  it.each([
+    { id: 'missing-fields' },
+    {
+      id: 'bad-slot',
+      title: '错误槽位',
+      icon: 'puzzle',
+      slot: 'overlay',
+      layout: 'panel',
+      entry: 'dist/surface.html',
+      lifecycle: 'runtime',
+    },
+    {
+      id: 'bad-lifecycle',
+      title: '错误生命周期',
+      icon: 'puzzle',
+      slot: 'route',
+      layout: 'page',
+      entry: 'dist/surface.html',
+      lifecycle: 'trusted',
+    },
+    {
+      id: 'management-route',
+      title: '错误管理页',
+      icon: 'puzzle',
+      slot: 'route',
+      layout: 'page',
+      entry: 'dist/surface.html',
+      lifecycle: 'management',
+    },
+    {
+      id: 'outside-package',
+      title: '越界入口',
+      icon: 'puzzle',
+      slot: 'route',
+      layout: 'page',
+      entry: '../outside.html',
+      lifecycle: 'runtime',
+    },
+  ])('拒绝不完整、越界或违反生命周期约束的界面声明 %#', (surface) => {
+    expect(() =>
+      parseToposPluginManifest(
+        manifest({
+          declares: {
+            tools: [],
+            prompts: [],
+            controls: [],
+            surfaces: [surface],
+            appActions: [],
+            events: [],
+            interceptors: [],
+            backgroundServices: [],
+            providedSlots: [],
+            consumedSlots: [],
+          },
+        }),
+      ),
+    ).toThrowError(PluginManifestError);
   });
 });
 

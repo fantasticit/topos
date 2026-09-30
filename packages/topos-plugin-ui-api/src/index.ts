@@ -1,6 +1,11 @@
 export const PLUGIN_SURFACE_PROTOCOL = Object.freeze({ major: 1, minor: 0 });
 
-export type PluginSurfaceSlot = 'route' | 'settings' | 'transcript-card' | 'composer-addon';
+export type {
+  PluginSurfaceDeclaration,
+  PluginSurfaceLayout,
+  PluginSurfaceLifecycle,
+  PluginSurfaceSlot,
+} from '@topos/plugin-contract';
 
 export interface PluginSurfaceHandshake {
   readonly kind: 'topos.surface.connect';

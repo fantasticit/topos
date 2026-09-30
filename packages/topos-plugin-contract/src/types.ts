@@ -22,11 +22,26 @@ export interface PluginCapabilityDeclaration {
   readonly icon?: Readonly<Record<string, unknown>>;
 }
 
+export type PluginSurfaceSlot = 'route' | 'settings' | 'transcript-card' | 'composer-addon';
+export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline';
+export type PluginSurfaceLifecycle = 'runtime' | 'management';
+
+/** 插件自有的静态界面声明；实现入口始终相对插件包根。 */
+export interface PluginSurfaceDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly icon: string;
+  readonly slot: PluginSurfaceSlot;
+  readonly layout: PluginSurfaceLayout;
+  readonly entry: string;
+  readonly lifecycle: PluginSurfaceLifecycle;
+}
+
 export interface PluginContributionDeclarations {
   readonly tools: readonly unknown[];
   readonly prompts: readonly unknown[];
   readonly controls: readonly string[];
-  readonly surfaces: readonly unknown[];
+  readonly surfaces: readonly PluginSurfaceDeclaration[];
   readonly appActions: readonly unknown[];
   readonly events: readonly unknown[];
   readonly interceptors: readonly unknown[];

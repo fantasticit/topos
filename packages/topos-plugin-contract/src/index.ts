@@ -10,6 +10,10 @@ export {
   type PluginProtocolNegotiation,
   type PluginProtocolVersion,
   type PluginRuntimeDeclaration,
+  type PluginSurfaceDeclaration,
+  type PluginSurfaceLayout,
+  type PluginSurfaceLifecycle,
+  type PluginSurfaceSlot,
   type PluginState,
   type ToposPluginManifest,
 } from './types.js';

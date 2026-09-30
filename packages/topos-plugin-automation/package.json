@@ -44,7 +44,13 @@
       ],
       "surfaces": [
         {
-          "id": "automation"
+          "id": "automation",
+          "title": "定时任务",
+          "icon": "calendar-clock",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface/entry.js",
+          "lifecycle": "runtime"
         }
       ],
       "appActions": [],
