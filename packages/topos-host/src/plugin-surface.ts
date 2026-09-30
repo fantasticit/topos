@@ -43,6 +43,7 @@ interface SurfaceSession {
   readonly packageRoot: string;
   readonly digest: string;
   readonly entry: string;
+  readonly lifecycle: 'runtime' | 'management';
   readonly expiresAt: number;
 }
 
@@ -75,7 +76,7 @@ export function openPluginSurface(
   host: ToposHost,
   pluginId: string,
   surfaceId: string,
-): Readonly<{ path: string; nonce: string; generation: number }> {
+): Readonly<{ path: string; nonce: string; sessionToken: string; generation: number }> {
   const plugin = pluginCatalogOf(host).find((entry) => entry.manifest.id === pluginId);
   const surface = plugin?.manifest.declares.surfaces.find((entry) => entry.id === surfaceId);
   if (
@@ -97,14 +98,40 @@ export function openPluginSurface(
     packageRoot: plugin.packageRoot,
     digest: plugin.digest,
     entry: surface.entry,
+    lifecycle: surface.lifecycle,
     expiresAt: Date.now() + SESSION_TTL_MS,
   });
   sessionsOf(host).set(token, session);
   return Object.freeze({
     path: `${PREFIX}${token}/${surface.entry}`,
     nonce: session.nonce,
+    sessionToken: token,
     generation: 1,
   });
+}
+
+function liveSession(host: ToposHost, token: string): SurfaceSession | null {
+  const session = sessionsOf(host).get(token);
+  if (session === undefined || session.expiresAt <= Date.now()) {
+    sessionsOf(host).delete(token);
+    return null;
+  }
+  return session;
+}
+
+/** 把 surface 发来的 control 调用锁回签发时的插件身份与 runtime 生命周期。 */
+export function assertPluginSurfaceControlSession(
+  host: ToposHost,
+  token: string,
+  pluginId: string,
+): void {
+  const session = liveSession(host, token);
+  if (session === null || session.pluginId !== pluginId || session.lifecycle !== 'runtime') {
+    throw new HostError(
+      'PLUGIN_SURFACE_CONTROL_FORBIDDEN',
+      '此插件界面无权执行该操作。请关闭界面后重新打开。',
+    );
+  }
 }
 
 function sessionRequestOf(
@@ -123,9 +150,8 @@ function sessionRequestOf(
     return null;
   }
   const token = remainder.slice(0, slash);
-  const session = sessionsOf(host).get(token);
-  if (session === undefined || session.expiresAt <= Date.now()) {
-    sessionsOf(host).delete(token);
+  const session = liveSession(host, token);
+  if (session === null) {
     return null;
   }
   let relativePath: string;

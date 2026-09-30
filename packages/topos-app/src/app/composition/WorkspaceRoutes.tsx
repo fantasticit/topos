@@ -256,6 +256,8 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           skills={props.skills}
           experts={props.experts}
           capabilities={props.capabilities}
+          {...(props.pluginCatalog === undefined ? {} : { pluginCatalog: props.pluginCatalog })}
+          {...(props.bridge === undefined ? {} : { bridge: props.bridge })}
           /*
            * **模型档案摆到这一页上来**：能力卡片上那个「这一块用哪个
            * 模型」的下拉要它。那条指派从前在「设置 → 模型」的档案卡上，

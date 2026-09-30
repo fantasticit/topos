@@ -7,6 +7,7 @@ import styles from './plugin-surface-host.module.css';
 interface SurfaceSession {
   readonly path: string;
   readonly nonce: string;
+  readonly sessionToken: string;
   readonly generation: number;
 }
 
@@ -21,6 +22,8 @@ interface PluginSurfaceBridge {
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
 }
 
+const MAX_IN_FLIGHT = 8;
+
 function sessionOf(value: unknown): SurfaceSession | null {
   if (typeof value !== 'object' || value === null) {
     return null;
@@ -28,8 +31,14 @@ function sessionOf(value: unknown): SurfaceSession | null {
   const row = value as Record<string, unknown>;
   return typeof row.path === 'string' &&
     typeof row.nonce === 'string' &&
+    typeof row.sessionToken === 'string' &&
     typeof row.generation === 'number'
-    ? { path: row.path, nonce: row.nonce, generation: row.generation }
+    ? {
+        path: row.path,
+        nonce: row.nonce,
+        sessionToken: row.sessionToken,
+        generation: row.generation,
+      }
     : null;
 }
 
@@ -44,56 +53,101 @@ function surfaceUrl(bridge: PluginSurfaceBridge, path: string): string | null {
   }
 }
 
-function requestOf(
-  value: unknown,
-): { readonly requestId: string; readonly capability: string; readonly input: unknown } | null {
+function requestOf(value: unknown): {
+  readonly requestId: string;
+  readonly capability: string;
+  readonly input: Record<string, unknown>;
+} | null {
   if (typeof value !== 'object' || value === null) {
     return null;
   }
   const row = value as Record<string, unknown>;
   return row.kind === 'topos.surface.request' &&
     typeof row.requestId === 'string' &&
-    typeof row.capability === 'string'
-    ? { requestId: row.requestId, capability: row.capability, input: row.input }
+    row.requestId.trim() !== '' &&
+    typeof row.capability === 'string' &&
+    row.capability.trim() !== '' &&
+    typeof row.input === 'object' &&
+    row.input !== null &&
+    !Array.isArray(row.input)
+    ? {
+        requestId: row.requestId,
+        capability: row.capability,
+        input: row.input as Record<string, unknown>,
+      }
     : null;
+}
+
+function failure(port: MessagePort, requestId: string, code: string, message: string): void {
+  port.postMessage({
+    kind: 'topos.surface.response',
+    requestId,
+    outcome: { ok: false, code, message },
+  });
 }
 
 function bindPort(
   port: MessagePort,
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
-): void {
+  sessionToken: string,
+): () => void {
+  const inFlight = new Set<string>();
+  let closed = false;
   port.onmessage = (event) => {
     const request = requestOf(event.data);
     if (request === null) {
       return;
     }
+    if (inFlight.has(request.requestId) || inFlight.size >= MAX_IN_FLIGHT) {
+      failure(
+        port,
+        request.requestId,
+        'PLUGIN_SURFACE_RATE_LIMITED',
+        '请求过于频繁。请等待当前操作完成后重试。',
+      );
+      return;
+    }
+    inFlight.add(request.requestId);
     void bridge
       .call('plugin.call', {
         pluginId: surface.pluginId,
         method: request.capability,
         params: request.input,
+        surfaceSession: sessionToken,
       })
       .then(
-        (value) =>
-          port.postMessage({
-            kind: 'topos.surface.response',
-            requestId: request.requestId,
-            outcome: { ok: true, value },
-          }),
-        () =>
-          port.postMessage({
-            kind: 'topos.surface.response',
-            requestId: request.requestId,
-            outcome: {
-              ok: false,
-              code: 'PLUGIN_SURFACE_REQUEST_FAILED',
-              message: '该操作未能完成。请检查插件状态后重试。',
-            },
-          }),
-      );
+        (value) => {
+          if (!closed) {
+            port.postMessage({
+              kind: 'topos.surface.response',
+              requestId: request.requestId,
+              outcome: { ok: true, value },
+            });
+          }
+        },
+        () => {
+          if (!closed) {
+            failure(
+              port,
+              request.requestId,
+              'PLUGIN_SURFACE_REQUEST_FAILED',
+              '该操作未能完成。请检查插件状态后重试。',
+            );
+          }
+        },
+      )
+      .finally(() => {
+        inFlight.delete(request.requestId);
+      });
   };
   port.start();
+  return () => {
+    closed = true;
+    inFlight.clear();
+    port.onmessage = null;
+    port.close();
+  };
 }
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
@@ -141,7 +195,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     if (session === null || props.bridge === undefined) {
       return;
     }
-    let port: MessagePort | undefined;
+    let disposePort: (() => void) | undefined;
     const connect = (event: MessageEvent) => {
       const data = event.data as { kind?: unknown; nonce?: unknown } | null;
       if (
@@ -153,8 +207,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       }
       window.removeEventListener('message', connect);
       const channel = new MessageChannel();
-      port = channel.port1;
-      bindPort(port, props.bridge as PluginSurfaceBridge, props.surface);
+      disposePort = bindPort(
+        channel.port1,
+        props.bridge as PluginSurfaceBridge,
+        props.surface,
+        session.sessionToken,
+      );
       frame.current?.contentWindow?.postMessage(
         {
           kind: 'topos.surface.connected',
@@ -169,7 +227,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     window.addEventListener('message', connect);
     return () => {
       window.removeEventListener('message', connect);
-      port?.close();
+      disposePort?.();
     };
   }, [props.bridge, props.surface, session]);
 

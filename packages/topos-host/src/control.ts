@@ -52,6 +52,7 @@ import {
 } from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { listPluginCatalog } from './plugin-catalog-rpc.js';
+import { callPluginControl } from './plugin-call-rpc.js';
 import { openPluginSurface } from './plugin-surface.js';
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { uploadStreamMethods } from './upload-stream.js';
@@ -101,6 +102,7 @@ type MethodHandler = (
 
 const METHODS: Record<string, MethodHandler> = {
   'plugin.list': (host) => listPluginCatalog(host),
+  'plugin.call': callPluginControl,
   'plugin.surface.open': (host, params) =>
     openPluginSurface(
       host,

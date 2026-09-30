@@ -27,7 +27,9 @@ import { type AssetKind } from '@/features/skill-catalog/model/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/plugin-catalog.js';
 import styles from '../../shared/ui/panes.module.css';
+import { PluginCatalogPane, type CatalogSurfaceBridge } from './PluginCatalogPane.js';
 
 const NO_ASSETS: readonly ListedAsset[] = [];
 
@@ -77,6 +79,8 @@ export function ConnectorsPane(props: {
    * 各个能力块。**与内核级插件分开的字段**，不是同一张表的两半——见 `CapabilityPane`。
    */
   capabilities?: readonly CapabilityRow[];
+  pluginCatalog?: readonly PluginCatalogRow[];
+  bridge?: CatalogSurfaceBridge | undefined;
   /**
    * 可选的模型档案。能力卡片的模型摘要与配置弹窗使用这份清单；指派仍跟着插件走，
    * 不让用户去「设置 → 模型」寻找另一处入口。
@@ -294,6 +298,13 @@ export function ConnectorsPane(props: {
                           {...(removeKernelPlugin === undefined
                             ? {}
                             : { onRemove: removeKernelPlugin })}
+                        />
+                        <PluginCatalogPane
+                          bridge={props.bridge}
+                          catalog={props.pluginCatalog ?? []}
+                          knownPackageNames={(props.capabilities ?? []).map(
+                            (capability) => capability.packageName,
+                          )}
                         />
                         <CapabilityPane
                           capabilities={props.capabilities ?? []}

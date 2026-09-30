@@ -1,0 +1,63 @@
+.group {
+  display: grid;
+  gap: var(--space-tab-body);
+}
+
+.groupHead {
+  display: flex;
+  min-height: calc(var(--space-tab-body) * 2);
+  align-items: center;
+  gap: 8px;
+  color: hsl(var(--foreground));
+}
+
+.groupHead strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.groupHead span {
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-2xs);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.card :global(.ant-card-body) {
+  display: grid;
+  gap: var(--card-section-gap);
+}
+
+.card p {
+  min-height: 40px;
+  margin: 0;
+  color: hsl(var(--foreground) / 0.64);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.card button {
+  justify-self: end;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.heading span {
+  flex-shrink: 0;
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-2xs);
+}

@@ -31,6 +31,14 @@ it('未知夹具插件只靠 plugin.list 即可出现入口并进入隔离面板
               layout: 'workspace',
               lifecycle: 'runtime',
             },
+            {
+              id: 'fixture-settings',
+              title: '夹具设置',
+              icon: 'settings',
+              slot: 'settings',
+              layout: 'panel',
+              lifecycle: 'management',
+            },
           ],
         },
       ];
@@ -39,6 +47,7 @@ it('未知夹具插件只靠 plugin.list 即可出现入口并进入隔离面板
       return {
         path: '/plugin-surface/opaque/dist/surface.html',
         nonce: 'surface-nonce',
+        sessionToken: 'surface-session',
         generation: 1,
       };
     }
@@ -60,5 +69,21 @@ it('未知夹具插件只靠 plugin.list 即可出现入口并进入隔离面板
     const frame = container.querySelector('iframe[data-plugin-surface="fixture-route"]');
     expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
     expect(frame?.getAttribute('src')).toContain('/plugin-surface/opaque/dist/surface.html');
+  });
+
+  const plugins = await waitFor(() => {
+    const node = container.querySelector('[data-nav="catalog"]');
+    expect(node).not.toBeNull();
+    return node!;
+  });
+  fireEvent.click(plugins);
+  const settings = await waitFor(() => {
+    const node = container.querySelector('[data-plugin-settings-open="@fixture/unseen-plugin"]');
+    expect(node).not.toBeNull();
+    return node!;
+  });
+  fireEvent.click(settings);
+  await waitFor(() => {
+    expect(document.querySelector('iframe[data-plugin-surface="fixture-settings"]')).not.toBeNull();
   });
 });

@@ -18,6 +18,18 @@ import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
 import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { titledSessions } from '@/features/conversation/model/index.js';
 
+export function useAppearanceFailure(dispatch: (action: LiveAction) => void) {
+  return useCallback(
+    (error: unknown) => {
+      dispatch({
+        type: 'error',
+        message: `外观同步失败：${error instanceof Error ? error.message : String(error)}`,
+      });
+    },
+    [dispatch],
+  );
+}
+
 export function useRootVisuals(
   preferenceService: Parameters<typeof useAppearanceReady>[0],
   state: Parameters<typeof useAppearanceReady>[1],

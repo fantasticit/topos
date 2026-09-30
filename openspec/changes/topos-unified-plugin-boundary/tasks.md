@@ -85,10 +85,10 @@
 
 - [x] 4.1 按 `rules/ux-design-workflow.md` 先制作插件列表、插件设置、工作台面板、路由页、失败态和权限态的 UX 初稿图片，并归档到本 change；`S-APP-01/02` 为 2026-09-30 UX 初稿 v1，待实现对照，未宣称用户确认。
 - [x] 4.2 在 design/spec 中补齐三档信息密度、键盘路径、窄窗、亮暗主题、减少动态效果和断连降级的验收图与状态表；未决项为实现后 1440px/390px、亮/暗主题对照截图。
-- [ ] 4.3 先写界面协议红测：新增夹具插件后无需修改 app 即可出现入口、设置与面板。
+- [x] 4.3 先写界面协议红测：新增夹具插件后无需修改 app 即可出现入口、设置与面板。
 - [ ] 4.4 实现通用 app surface slots：`route`、`settings`、`transcript-card`、`composer-addon`；主工作区页面用 route 的平台 `workspace` layout，不保留单消费者 workbench/overlay slot；独立原生窗口不得经 app slot 或 AppEffect 实现。
 - [ ] 4.4a 实现 manifest `appActions` 的通用 registry，覆盖 command palette、composer slash 与 settings index；app 不接收插件回调，复杂动作只打开 surface 或调用声明过的 control。
-- [ ] 4.5 实现 `<iframe sandbox="allow-scripts">` 与 MessagePort broker；用 `event.source + nonce` 完成一次握手后关闭全局 message 监听。
+- [x] 4.5 实现 `<iframe sandbox="allow-scripts">` 与 MessagePort broker；用 `event.source + nonce` 完成一次握手后关闭全局 message 监听。
 - [ ] 4.6 实现 design §12.7 的首版 app bridge 能力和 schema；迁移页面不得临时新增插件私有 broker 方法。
 - [ ] 4.6a 实现闭合 `PresentationDescriptor` renderer；app 不注册插件 presentation kind，自定义转录 UI 一律走隔离 `transcript-card` surface。
 - [ ] 4.6b 实现持久 `uiPresentation = descriptor | surface-instance | none`、只读 `PresentationInstanceHandle` 与通用 `presentation.read`；旧事件由 compat 追加 `presentation.materialized`，禁用/卸载时用封存 fallback。

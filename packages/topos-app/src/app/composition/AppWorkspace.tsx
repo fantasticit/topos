@@ -49,6 +49,7 @@ import {
 } from '@/app/composition/desktop-preferences.js';
 import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
 import {
+  useAppearanceFailure,
   useComposeHandlers,
   useHistoricalColumns,
   useInputHistory,
@@ -175,14 +176,7 @@ export function AppWorkspace(props: AppProps) {
    * 全没了，而界面、控制台、日志三处一句错都没有。用户会以为是主题功能坏了，
    * 真正坏的是宿主进程。
    */
-  const appearanceFailed = useCallback((error: unknown) => {
-    dispatchLive({
-      type: 'error',
-      // 这个出口现在同时接读（灌回、主题清单）与写（save / remember）两侧的失败，
-      // 措辞不能再只说"保存"——读不出来时那句话会把人往错的方向引。
-      message: `外观同步失败：${error instanceof Error ? error.message : String(error)}`,
-    });
-  }, []);
+  const appearanceFailed = useAppearanceFailure(dispatchLive);
   const { wallpaper, surface, pluginNav, sessions } = useRootVisuals(
     preferenceService,
     state,

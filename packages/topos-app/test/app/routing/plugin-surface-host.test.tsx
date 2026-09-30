@@ -5,7 +5,37 @@ import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
-afterEach(cleanup);
+const NativeMessageChannel = globalThis.MessageChannel;
+
+class TestPort {
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  peer?: TestPort;
+
+  postMessage(data: unknown): void {
+    queueMicrotask(() => this.peer?.onmessage?.({ data } as MessageEvent));
+  }
+
+  start(): void {}
+
+  close(): void {
+    this.onmessage = null;
+  }
+}
+
+class TestMessageChannel {
+  readonly port1 = new TestPort();
+  readonly port2 = new TestPort();
+
+  constructor() {
+    this.port1.peer = this.port2;
+    this.port2.peer = this.port1;
+  }
+}
+
+afterEach(() => {
+  cleanup();
+  globalThis.MessageChannel = NativeMessageChannel;
+});
 
 const surface: PluginCatalogSurface = {
   pluginId: '@fixture/unseen-plugin',
@@ -34,6 +64,7 @@ describe('通用插件界面容器', () => {
     const call = vi.fn(async () => ({
       path: '/plugin-surface/opaque/dist/surface.html',
       nonce: 'surface-nonce',
+      sessionToken: 'surface-session',
       generation: 1,
     }));
 
@@ -69,5 +100,62 @@ describe('通用插件界面容器', () => {
     render(<PluginSurfaceHost active={false} bridge={bridgeOf(call)} surface={surface} />);
     expect(call).not.toHaveBeenCalled();
     expect(screen.queryByTitle('夹具页面')).toBeNull();
+  });
+
+  it('用 source 与 nonce 建立独占端口，并把调用锁定到 surface session', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/surface.html',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+          }
+        : { value: 9 },
+    );
+    render(<PluginSurfaceHost active bridge={bridgeOf(call)} surface={surface} />);
+    const frame = (await screen.findByTitle('夹具页面')) as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { kind: 'topos.surface.connect', nonce: 'wrong-nonce' },
+      }),
+    );
+    expect(post).not.toHaveBeenCalled();
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { kind: 'topos.surface.connect', nonce: 'surface-nonce' },
+      }),
+    );
+    expect(post).toHaveBeenCalledTimes(1);
+    const calls = post.mock.calls as unknown as readonly [unknown, unknown, TestPort[]][];
+    const transferred = calls[0]?.[2] ?? [];
+    const clientPort = transferred[0];
+    if (clientPort === undefined) {
+      throw new Error('握手没有转交 MessagePort。');
+    }
+    const response = vi.fn();
+    clientPort.onmessage = response;
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-1',
+      capability: 'fixture.read',
+      input: { value: 9 },
+    });
+
+    await waitFor(() =>
+      expect(call).toHaveBeenLastCalledWith('plugin.call', {
+        pluginId: '@fixture/unseen-plugin',
+        method: 'fixture.read',
+        params: { value: 9 },
+        surfaceSession: 'surface-session',
+      }),
+    );
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(1));
   });
 });
