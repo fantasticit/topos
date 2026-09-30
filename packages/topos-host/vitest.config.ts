@@ -162,10 +162,6 @@ export default defineConfig({
         __dirname,
         '../topos-plugin-image-understanding/src/index.ts',
       ),
-      '@topos/plugin-image-generation': path.resolve(
-        __dirname,
-        '../topos-plugin-image-generation/src/index.ts',
-      ),
       '@topos/plugin-app-theme': path.resolve(__dirname, '../topos-plugin-app-theme/src/index.ts'),
       '@topos/plugin-desktop-pet': path.resolve(
         __dirname,

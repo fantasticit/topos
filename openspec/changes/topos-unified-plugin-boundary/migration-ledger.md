@@ -105,6 +105,12 @@
   `test/host/app-theme-wire.test.ts`；平台包不再持有这份官方插件接线用例。切断 Host 注入的
   插件配置后 7 条中 6 条精确变红，恢复后 7/7 通过。Host 仍有外观配置解释、目录监听与
   静态装配，故该插件仍是“待迁出”，不能据此标记关闭。
+- 图像插件 Host 纵切：图像理解/生成的 8 条真实运行接线与两条旧模型键一致性用例已迁至
+  `@topos/plugin-acceptance`。验收测试显式读取两个插件自己的 manifest 并传入 catalog，不再借用
+  Host 的默认“全插件夹具”；Host 已删除图像生成包的 devDependency、Vitest alias 与默认清单项，
+  全包回归通过。验收包显式把所有相关工作区包指向源码；把生成插件读取的模型槽键改错后 8 条中
+  3 条精确变红，恢复后 8/8 通过。Host 仍有与通用模型用途同名的 `image-generation` 协议词汇，core/CLI/desktop 也仍有
+  旧配置迁移与发行引用，因此本行尚不能关闭。
 - wiki route surface：manifest 指向插件自构建的 `dist/surface-app/index.html`，浏览器入口仅依赖
   `@topos/plugin-ui-api`，app 生产源码不再 import wiki；`standalone-surface.test.ts` 钉住 HTML
   入口与依赖方向，app `wiki-wire.test.tsx` 钉住 catalog → sandbox iframe。把 manifest 改回旧

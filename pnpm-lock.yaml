@@ -809,9 +809,6 @@ importers:
         specifier: workspace:*
         version: link:../topos-plugin-workflow
     devDependencies:
-      '@topos/plugin-image-generation':
-        specifier: workspace:*
-        version: link:../topos-plugin-image-generation
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1
@@ -848,6 +845,21 @@ importers:
       '@topos/plugin-app-theme':
         specifier: workspace:*
         version: link:../topos-plugin-app-theme
+      '@topos/plugin-contract':
+        specifier: workspace:*
+        version: link:../topos-plugin-contract
+      '@topos/plugin-image-generation':
+        specifier: workspace:*
+        version: link:../topos-plugin-image-generation
+      '@topos/plugin-image-understanding':
+        specifier: workspace:*
+        version: link:../topos-plugin-image-understanding
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
+      '@topos/plugin-runtime':
+        specifier: workspace:*
+        version: link:../topos-plugin-runtime
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1

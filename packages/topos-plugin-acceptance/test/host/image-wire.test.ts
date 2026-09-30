@@ -31,6 +31,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PRESENTATION_FIELD } from '@topos/core/extension';
+import { parseToposPluginManifest } from '@topos/plugin-contract';
 import {
   IMAGE_GENERATED_EVENT_TYPE,
   IMAGE_GENERATION_MODEL_SLOT,
@@ -42,19 +43,38 @@ import {
 } from '@topos/plugin-image-understanding';
 import { toolExtensionContribution } from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import { ToposHost } from '@/host.js';
 import { writeDisabledCapabilities } from '@/capability-state.js';
-import { assignModel } from './support.js';
-
-import { openWorkspace, provisionModel, withHost } from './support.js';
+import { assignModel, openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 /** 两件工具的名字。**系统提示词里一个都不该出现**——它们只活在工具表上。 */
 const VISION_TOOL = 'image_describe';
 const IMAGE_GEN_TOOL = 'image_generate';
+
+const IMAGE_PACKAGE_DIRS = [
+  'topos-plugin-image-understanding',
+  'topos-plugin-image-generation',
+] as const;
+const IMAGE_PLUGIN_CATALOG: readonly PluginRuntimeCatalogEntry[] = IMAGE_PACKAGE_DIRS.map(
+  (directory) => {
+    const packageRoot = path.resolve(process.cwd(), '..', directory);
+    const manifest = parseToposPluginManifest(
+      fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'),
+    );
+    return {
+      manifest,
+      source: 'bundled',
+      packageRoot,
+      digest: `fixture:${manifest.id}`,
+      state: 'active',
+    };
+  },
+);
 
 /** 用户在「插件」页上为哪几块指派了模型。**两块互不蕴含**，所以是两个布尔。 */
 interface Configured {
@@ -135,7 +155,11 @@ async function requestSeenByModel(configured: Configured): Promise<TransportRequ
       await host.submit('s-vision', '看看这张图', 'workspace-write');
       await untilIdle(host, 's-vision');
     },
-    { transport, pluginContributions: imagePluginContributions() },
+    {
+      transport,
+      pluginContributions: imagePluginContributions(),
+      pluginCatalog: IMAGE_PLUGIN_CATALOG,
+    },
   );
   return transport.requests[0];
 }
@@ -352,7 +376,11 @@ async function drawOnce(): Promise<DrawnRun> {
         }
       }
     },
-    { transport: drawsThenStops(), pluginContributions: imagePluginContributions() },
+    {
+      transport: drawsThenStops(),
+      pluginContributions: imagePluginContributions(),
+      pluginCatalog: IMAGE_PLUGIN_CATALOG,
+    },
   );
   return { cards, onDisk, urls: endpoint.urls };
 }

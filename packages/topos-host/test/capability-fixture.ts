@@ -21,7 +21,6 @@ const PACKAGE_DIRS = [
   'topos-plugin-desktop-pet',
   'topos-plugin-app-theme',
   'topos-plugin-image-understanding',
-  'topos-plugin-image-generation',
   'topos-plugin-wiki',
   'topos-plugin-automation',
 ] as const;
