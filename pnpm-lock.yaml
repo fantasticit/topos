@@ -360,6 +360,9 @@ importers:
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       mcp-remote:
         specifier: 0.8.3
         version: 0.8.3
@@ -397,6 +400,9 @@ importers:
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -434,6 +440,9 @@ importers:
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
     devDependencies:
       '@types/node':
         specifier: ^22.7.4
@@ -465,6 +474,9 @@ importers:
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       imapflow:
         specifier: 2.0.0
         version: 2.0.0
@@ -511,6 +523,9 @@ importers:
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       mcp-remote:
         specifier: 0.8.3
         version: 0.8.3
@@ -545,6 +560,9 @@ importers:
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       tar:
         specifier: 7.5.22
         version: 7.5.22
@@ -1208,6 +1226,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
     devDependencies:
       '@modelcontextprotocol/server':
         specifier: ^2.0.0

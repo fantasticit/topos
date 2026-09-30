@@ -1,0 +1,15 @@
+import type { PluginRegistrar } from '@topos/plugin-node-api';
+import { describe, expect, it, vi } from 'vitest';
+
+import plugin, { MCP_CONNECTOR_SLOT } from '@/plugin.js';
+
+describe('MCP 插件入口', () => {
+  it('注册连接器提供方插槽', async () => {
+    const register = vi.fn();
+    await plugin.activate({ register } as unknown as PluginRegistrar);
+
+    expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['provided-slot', MCP_CONNECTOR_SLOT],
+    ]);
+  });
+});

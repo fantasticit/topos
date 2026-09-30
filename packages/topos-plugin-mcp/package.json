@@ -2,6 +2,35 @@
   "name": "@topos/plugin-mcp",
   "version": "0.0.1",
   "description": "Topos MCP 客户端插件：发现并调用用户配置的外部工具",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "MCP 工具",
+      "description": "连接用户配置的 MCP 服务器并提供外部工具。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-mcp.connectors"
+        }
+      ],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -34,7 +63,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.0.0",
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/server": "^2.0.0",

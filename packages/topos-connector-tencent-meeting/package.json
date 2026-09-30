@@ -2,6 +2,41 @@
   "name": "@topos/connector-tencent-meeting",
   "version": "0.0.1",
   "description": "Topos tencent-meeting 外部工具连接器插件",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "腾讯会议",
+      "description": "连接腾讯会议并提供会议管理工具。",
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-mcp",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-mcp.connectors"
+        }
+      ]
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -31,6 +66,7 @@
   },
   "dependencies": {
     "@topos/plugin-mcp": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "tar": "7.5.22"
   },
   "devDependencies": {
@@ -42,13 +78,5 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
-  },
-  "toposKernel": {
-    "entry": "dist/index.js",
-    "registers": {
-      "mcpConnectors": [
-        "tencent-meeting"
-      ]
-    }
   }
 }
