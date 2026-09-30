@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { AGENT_COLLABORATION_SURFACE } from '@topos/plugin-team/browser';
 import {
   createExternalAgentPort,
   useExternalTasks,
@@ -69,7 +68,7 @@ export function useExternalWorkflow(input: {
     sessionId: input.state.currentSessionId,
     tasks: details.tasks,
     lastInput: input.lastInput,
-    onConfigure: () => input.dispatch({ type: 'route', route: AGENT_COLLABORATION_SURFACE.id }),
+    onConfigure: () => input.dispatch({ type: 'route', route: 'connectors' }),
   });
   /*
    * **下面三样是渲染期要调的，身份只随任务表变。** 它们一路交给转录（`TranscriptPane`

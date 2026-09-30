@@ -66,7 +66,10 @@ function resolve(fromFile: string, specifier: string): string | undefined {
 
 /** 从 `src/surface` 那棵子树出发，把包内相对引用一路走到底。 */
 function violations(): readonly string[] {
-  const entries = [path.join(SRC, 'surface', 'entry.tsx'), path.join(SRC, 'surface', 'index.ts')];
+  const entries = [
+    path.join(SRC, 'surface', 'entry.tsx'),
+    path.join(SRC, 'surface', 'standalone.tsx'),
+  ];
   const queue = entries.filter((file) => {
     try {
       readFileSync(file, 'utf8');

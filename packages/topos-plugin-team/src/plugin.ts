@@ -16,6 +16,8 @@ import {
   teamToolExtension,
 } from './runtime.js';
 import { TEAM_TOOL_NAMES } from './tools.js';
+import { AGENT_CONTROL_METHODS, agentControl } from './node/agent-control.js';
+import { TEAM_CONTROL_METHODS, teamControl } from './node/team-control.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -32,6 +34,12 @@ const plugin: ToposPluginModule = Object.freeze({
       'team-agent-extension',
       agentExtensionContribution(teamAgentExtension()),
     );
+    for (const method of AGENT_CONTROL_METHODS) {
+      registrar.register('control', method, agentControl);
+    }
+    for (const method of TEAM_CONTROL_METHODS) {
+      registrar.register('control', method, teamControl);
+    }
   },
 });
 

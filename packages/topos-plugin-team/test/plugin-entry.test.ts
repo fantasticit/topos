@@ -16,6 +16,13 @@ describe('团队插件入口', () => {
     await plugin.activate(registrar);
 
     expect(registered.sort()).toEqual([
+      'control:agent.list',
+      'control:agent.remote.probe',
+      'control:agent.remove',
+      'control:agent.save',
+      'control:team.read',
+      'control:team.remove',
+      'control:team.save',
       'event:member.wakeup',
       'interceptor:team-agent-extension',
       'prompt:teamAdmin',

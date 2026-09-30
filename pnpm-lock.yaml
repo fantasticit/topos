@@ -1475,6 +1475,9 @@ importers:
       '@topos/plugin-subagent':
         specifier: workspace:*
         version: link:../topos-plugin-subagent
+      '@topos/plugin-ui-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-ui-api
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
@@ -1487,6 +1490,9 @@ importers:
       react:
         specifier: 19.2.8
         version: 19.2.8
+      react-dom:
+        specifier: 19.2.8
+        version: 19.2.8(react@19.2.8)
     devDependencies:
       '@testing-library/react':
         specifier: ^16.2.0
@@ -1530,6 +1536,9 @@ importers:
       typescript:
         specifier: ^5.6.2
         version: 5.9.3
+      vite:
+        specifier: ^6.0.3
+        version: 6.4.3(@types/node@22.20.1)(tsx@4.23.12)(yaml@2.9.0)
       vitest:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)

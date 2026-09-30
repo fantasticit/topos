@@ -1,15 +1,8 @@
 import { useMemo } from 'react';
-import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import { PluginSurfaceHost } from '../routing/PluginSurfaceHost.js';
-import { AGENT_COLLABORATION_SURFACE } from '@topos/plugin-team/browser';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { AssistantWorkbar } from './AssistantWorkbar.js';
-import {
-  ExternalAgentCenter,
-  useAgentRuntimes,
-  type ExternalAgentPort,
-} from '@/features/external-agent/index.js';
-import { AgentCatalogSlot, TeamCatalogSlot } from '@/features/skill-catalog/index.js';
+import { type ExternalAgentPort } from '@/features/external-agent/index.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
@@ -34,10 +27,6 @@ import {
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
-import type { AgentCatalogSlotProps, TeamCatalogSlotProps } from '@topos/ui/surface.js';
-
-import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
-import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
 interface WorkspaceRoutesProps {
   bridge?: HostBridge | undefined;
   onCompose: (text: string) => void;
@@ -84,128 +73,9 @@ interface WorkspaceRoutesProps {
 }
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const { state, dispatch } = props;
-  /*
-   * **挑目录这件事由装配点交下来**（`AppWorkspace` 的 `folderPicker`：原生优先、
-   * 浏览器里退回问宿主要目录的那条降级路）。
-   *
-   * `?? folderPickerOf(window, undefined)` 那一半是给**单独渲染这棵子树的场合**留的：没有
-   * provider 时仍然认桌面壳里的原生选择器，行为与从前逐字相同。**两处都给不出时是
-   * `undefined`**，界面据"给没给"决定摆不摆那个按钮——交一个必然失败的实现，
-   * 等于让它摆一个填出错路径的按钮。
-   */
-  const provided = useFolderPicker();
-  const pickFolder = provided ?? folderPickerOf(window, undefined);
   const shared = useSurfaceShared(props);
   const catalogRoutes = activeCatalogSurfaces(props.pluginCatalog ?? [], 'route');
   const currentWorkspace = props.workspaces.find((workspace) => workspace.id === state.workspaceId);
-  const compatibilitySurfaceIds = new Set(PLUGIN_SURFACES.map((surface) => surface.id));
-  /*
-   * **「外部 Agent」那块配置面由这一层渲染、由「智能体」页摆位置。**
-   *
-   * 它认得 `external.*` 那套端口，而那套端口住在宿主这一侧；「智能体」整屏是
-   * `@topos/plugin-team` 的，插件不许反向引用宿主。于是走 `SurfaceContext` 上那个
-   * 位置（`externalAgentsSlot`，样板取自 `preview.seam`）：**没有端口就不给这一格**，
-   * 页面据此降级成只剩「接入远程 Agent」，不是摆一句「暂无」。
-   *
-   * 记住它：这棵子树挂在根组件下，模型流式输出时每一帧都会重渲，而这一块与那些帧无关。
-   */
-  /*
-   * **Agent 那一档的整片目录也由这一层渲染。**
-   *
-   * 「Agent 与技能」那一页撤了之后，这份目录的去处是「智能体 → Agent」
-   * （`topos-agent-ia` 第 4 步）：它读的是 `summon.list`，而那套端口在宿主这一侧。
-   *
-   * **它现在是渲染函数**（`topos-agent-modal-builders` D2）：自建 Agent 那张表撤了，
-   * 改、删、以及「这一位是运行时的影子，不列」三件只有那一屏知道的事要递回去
-   * （整段理由在 `AgentCatalogSlot` 与 `@topos/ui` 的同名类型上）。
-   *
-   * **装不到 `summon` 端口时整格不给**，那一档因此没有目录——命令行宿主本来就没有
-   * 这套端口。这里**不按「一位都没有」再收一道**：收了的话，用户建出第一位 Agent 时
-   * 那一档还停在空白上，此后才长出网格，同一个位置前后两种样子。
-   */
-  const agentCatalogSlot = useMemo(() => {
-    const summon = props.summon;
-    if (summon === undefined) {
-      return undefined;
-    }
-    const onSummon = props.onSummonTask;
-    const onRemove = props.actions?.removeSummon;
-    // 函数声明会被提升，TS 不肯把上面那次收窄带进去；先把要用的几样取出来。
-    const experts = summon.experts;
-    const onRefresh = summon.onOpen;
-    /* 与小队那一格同形：这是一个**渲染函数**，不是一个组件。 */
-    function renderAgentCatalog(slot: AgentCatalogSlotProps) {
-      return (
-        <AgentCatalogSlot
-          cards={experts}
-          revision={slot.revision}
-          {...(onRefresh === undefined ? {} : { onRefresh })}
-          {...(slot.omits === undefined ? {} : { omits: slot.omits })}
-          {...(slot.editActionOf === undefined ? {} : { editActionOf: slot.editActionOf })}
-          {...(slot.removeActionOf === undefined ? {} : { removeActionOf: slot.removeActionOf })}
-          {...(onSummon === undefined ? {} : { onSummon })}
-          {...(onRemove === undefined ? {} : { onRemove })}
-        />
-      );
-    }
-    return renderAgentCatalog;
-  }, [props.summon, props.onSummonTask, props.actions]);
-  /*
-   * **小队那一档的目录也由这一层渲染**（`topos-agent-squad-ux` UX-01）。
-   *
-   * 与上面那一格的区别只有一处：**这一格是渲染函数**。编辑动作住在那一屏里
-   * （读回原配置 → 组建表单），「目录该刷新了」也只有那一屏知道，而 `ReactNode`
-   * 是一次求值的结果，递不回这两样（整段理由在 `@topos/ui` 的 `TeamCatalogSlot`）。
-   *
-   * **装不到 `summon` 端口时整格不给**，那一屏退回一行一条的列表——不是一片空白。
-   * 这里**不按「一支都没有」再收一道**：收了的话，用户建出第一支小队时那一屏还停在
-   * 列表形态，此后才换成卡片，同一个位置前后两种样子。
-   */
-  const teamCatalogSlot = useMemo(() => {
-    const summon = props.summon;
-    if (summon === undefined) {
-      return undefined;
-    }
-    const onSummon = props.onSummonTask;
-    const onRemove = props.actions?.removeSummon;
-    // 函数声明会被提升，TS 不肯把上面那次收窄带进去；先把要用的两样取出来。
-    const teams = summon.teams;
-    const onRefresh = summon.onOpen;
-    /*
-     * 这是一个**渲染函数**，不是一个组件：它由那一屏在自己的渲染里调用一次，
-     * 拿回一段界面。写成具名函数好让 lint 不把它误当成组件。
-     */
-    function renderTeamCatalog(slot: TeamCatalogSlotProps) {
-      return (
-        <TeamCatalogSlot
-          cards={teams}
-          revision={slot.revision}
-          {...(onRefresh === undefined ? {} : { onRefresh })}
-          {...(slot.editActionOf === undefined ? {} : { editActionOf: slot.editActionOf })}
-          {...(onSummon === undefined ? {} : { onSummon })}
-          {...(onRemove === undefined ? {} : { onRemove })}
-        />
-      );
-    }
-    return renderTeamCatalog;
-  }, [props.summon, props.onSummonTask, props.actions]);
-  /*
-   * **「哪些运行时可用」也由这一层读，然后交给那一屏**（`topos-agent-runtime` D3）。
-   *
-   * 唯一真相是「Agent 运行时」那一档的配置（`external-agent.list`），而那套端口住在
-   * 宿主这一侧；那一屏是 `@topos/plugin-team` 的，插件不许引 `plugin-external-agent`
-   * （CLAUDE.md 只认三条横向依赖，`team → external-agent` 不在其中）。
-   * **两个插件的组合就发生在这一行**，不发生在插件之间。
-   */
-  const externalEnabled = props.capabilities.some(
-    (item) => item.id === 'external-agent' && item.enabled,
-  );
-  const externalPort = externalEnabled ? props.externalAgents : undefined;
-  const agentRuntimes = useAgentRuntimes(externalPort);
-  const externalAgentsSlot = useMemo(
-    () => (externalPort === undefined ? undefined : <ExternalAgentCenter port={externalPort} />),
-    [externalPort],
-  );
   /*
    * **「插件」页现在只有一个真路由，另外两个是旧的。**
    *
@@ -291,91 +161,45 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             props.dispatch({ type: 'compose-skill', skill });
           }}
           onUseSkill={props.onUseSkill}
-          /* 「查看 Agent」跳「智能体」页：那一档已经不在这一页上了。 */
-          onOpenAgents={() => dispatch({ type: 'route', route: AGENT_COLLABORATION_SURFACE.id })}
           {...connectorHandlers(props.actions)}
         />
       ) : null}
-      {PLUGIN_SURFACES.map(({ id, Component }) => (
-        <Component
-          key={id}
-          active={state.route === id}
-          context={{
-            bridge: props.bridge,
-            workspaceId: state.workspaceId,
-            workspaces: props.workspaces,
-            models: props.models,
-            assets: props.assets,
-            summons: shared.summons,
-            connectors: props.connectors,
-            capabilities: props.capabilities,
-            sessions: shared.sessions,
-            ...(externalAgentsSlot === undefined ? {} : { externalAgentsSlot }),
-            ...(agentCatalogSlot === undefined ? {} : { agentCatalogSlot }),
-            ...(teamCatalogSlot === undefined ? {} : { teamCatalogSlot }),
-            ...(agentRuntimes === undefined ? {} : { agentRuntimes }),
-            ...(state.currentSessionId === null
-              ? {}
-              : { currentSessionId: state.currentSessionId }),
-            keepAwake: props.keepAwake ?? false,
-            ...(props.onSaveKeepAwake === undefined
-              ? {}
-              : { onSaveKeepAwake: props.onSaveKeepAwake }),
-            onWorkspace: (workspaceId) => {
-              props.onSelectWorkspace(workspaceId);
-              dispatch({ type: 'route', route: id });
+      {catalogRoutes.map((surface) => (
+        <PluginSurfaceHost
+          key={`${surface.pluginId}:${surface.id}`}
+          active={state.route === surface.id}
+          assets={props.assets}
+          bridge={props.bridge}
+          connectors={props.connectors}
+          keepAwake={props.keepAwake ?? false}
+          models={props.models}
+          navigation={{
+            targets: {
+              configureModel: 'platform-route:model-settings',
+              manageSkills: 'platform-route:skills',
             },
-            onCompose: props.onCompose,
-            /* 「配置自定义模型」要落在模型那一页上，不是设置的缺省页。 */
-            onConfigureModel: () => dispatch({ type: 'open-settings', pane: 'model' }),
-            onManageSkills: () => dispatch({ type: 'route', route: 'skills' }),
-            ...(pickFolder === undefined ? {} : { onPickFolder: pickFolder }),
-            onOpenSession: (sessionId) => dispatch({ type: 'select-session', sessionId }),
-            ...(props.onSummonTask === undefined ? {} : { onSummonTask: props.onSummonTask }),
-            ...(props.onSubmitCollaboration === undefined
-              ? {}
-              : { onSubmitCollaboration: props.onSubmitCollaboration }),
+            open(handle) {
+              if (handle === 'platform-route:model-settings') {
+                dispatch({ type: 'open-settings', pane: 'model' });
+                return;
+              }
+              dispatch({ type: 'route', route: 'skills' });
+            },
           }}
+          onCompose={props.onCompose}
+          onSaveKeepAwake={props.onSaveKeepAwake}
+          onWorkspace={props.onSelectWorkspace}
+          surface={surface}
+          summons={shared.summons}
+          workspaces={props.workspaces.map((workspace) => ({
+            id: workspace.id,
+            name: workspace.name,
+          }))}
+          {...(currentWorkspace === undefined
+            ? {}
+            : { workspace: { id: currentWorkspace.id, name: currentWorkspace.name } })}
         />
       ))}
-      {catalogRoutes
-        .filter((surface) => !compatibilitySurfaceIds.has(surface.id))
-        .map((surface) => (
-          <PluginSurfaceHost
-            key={`${surface.pluginId}:${surface.id}`}
-            active={state.route === surface.id}
-            assets={props.assets}
-            bridge={props.bridge}
-            connectors={props.connectors}
-            keepAwake={props.keepAwake ?? false}
-            models={props.models}
-            navigation={{
-              targets: {
-                configureModel: 'platform-route:model-settings',
-                manageSkills: 'platform-route:skills',
-              },
-              open(handle) {
-                if (handle === 'platform-route:model-settings') {
-                  dispatch({ type: 'open-settings', pane: 'model' });
-                  return;
-                }
-                dispatch({ type: 'route', route: 'skills' });
-              },
-            }}
-            onCompose={props.onCompose}
-            onSaveKeepAwake={props.onSaveKeepAwake}
-            onWorkspace={props.onSelectWorkspace}
-            surface={surface}
-            summons={shared.summons}
-            workspaces={props.workspaces.map((workspace) => ({
-              id: workspace.id,
-              name: workspace.name,
-            }))}
-            {...(currentWorkspace === undefined
-              ? {}
-              : { workspace: { id: currentWorkspace.id, name: currentWorkspace.name } })}
-          />
-        ))}
     </>
   );
 }

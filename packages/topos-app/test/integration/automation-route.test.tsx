@@ -16,18 +16,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState, type AppState } from '@/app/composition/app-state.js';
-import { PLUGIN_SURFACES } from '@/app/routing/plugin-surfaces.js';
 import { createFakeHost } from '../fake-host.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 
 afterEach(cleanup);
-
-describe('路由表认得这条路由', () => {
-  it('「定时任务」不在 app 的编译期插件注册表里', () => {
-    expect(PLUGIN_SURFACES.some((surface) => surface.id === 'automation')).toBe(false);
-  });
-});
 
 describe('工作栏：每一页都说得出自己是哪一页', () => {
   /**

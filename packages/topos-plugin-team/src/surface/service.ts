@@ -1,8 +1,10 @@
 import { forgetWorkspaceAvatars } from '@topos/ui/features/skill-catalog/model/summon-catalog.js';
-import type { HostBridge } from '@topos/ui/rpc.js';
-
 import type { AgentProfile } from '../agent-profile.js';
 import type { CollaborationService, TeamDraft } from './model.js';
+
+interface ControlPort {
+  call(method: string, params: Record<string, unknown>): Promise<unknown>;
+}
 
 function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -13,7 +15,7 @@ function profilesOf(value: unknown): readonly AgentProfile[] {
   return Array.isArray(profiles) ? (profiles as AgentProfile[]) : [];
 }
 
-export function createCollaborationService(bridge: HostBridge | undefined): CollaborationService {
+export function createCollaborationService(bridge: ControlPort | undefined): CollaborationService {
   const call = async (method: string, params: Record<string, unknown>): Promise<unknown> => {
     if (bridge === undefined) {
       throw new Error('尚未连接到后台服务，暂时无法管理 Agent。');
@@ -60,7 +62,7 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
       return config as TeamDraft;
     },
     async removeTeam(workspaceId, name) {
-      await call('summon.remove', { workspaceId, kind: 'team', id: name });
+      await call('team.remove', { workspaceId, id: name });
     },
   };
 }
