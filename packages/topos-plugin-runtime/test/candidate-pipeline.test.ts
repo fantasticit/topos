@@ -94,4 +94,31 @@ describe('统一插件候选管线', () => {
       },
     ]);
   });
+
+  it('声明未全部注册时报告 degraded 和精确缺项', async () => {
+    const partialManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        prompts: [{ id: 'missing-prompt' }],
+      },
+    };
+    const partial: PluginCandidate = {
+      ...candidate('bundled', vi.fn()),
+      manifest: partialManifest,
+    };
+
+    const result = await activateCandidates([partial]);
+
+    expect(result.outcomes).toEqual([
+      {
+        pluginId: manifest.id,
+        state: 'degraded',
+        code: 'PLUGIN_DECLARATION_MISSING',
+        reason: '插件声明的贡献未注册：prompt:missing-prompt。',
+        contributionKeys: ['control:status'],
+        missingDeclarations: ['prompt:missing-prompt'],
+      },
+    ]);
+  });
 });

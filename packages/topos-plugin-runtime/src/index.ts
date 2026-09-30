@@ -44,3 +44,10 @@ export {
   type PluginDistributionProfile,
   type PluginDistributionSelection,
 } from './bundled-catalog.js';
+export {
+  loadBundledPluginCandidates,
+  type BundledPluginLoadErrorCode,
+  type BundledPluginLoadOptions,
+  type BundledPluginLoadResult,
+  type RejectedBundledPlugin,
+} from './bundled-loader.js';

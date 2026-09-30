@@ -16,10 +16,11 @@ export interface PluginCandidate {
 
 export interface PluginActivationOutcome {
   readonly pluginId: string;
-  readonly state: Extract<PluginState, 'active' | 'failed' | 'unavailable'>;
+  readonly state: Extract<PluginState, 'active' | 'degraded' | 'failed' | 'unavailable'>;
   readonly contributionKeys: readonly string[];
   readonly code?: string;
   readonly reason?: string;
+  readonly missingDeclarations?: readonly string[];
 }
 
 export interface PluginPipelineResult {
@@ -50,15 +51,30 @@ function failed(pluginId: string, error: unknown): PluginActivationOutcome {
 }
 
 function active(activation: PluginActivation): PluginActivationOutcome {
+  const contributionKeys = Object.freeze(
+    activation.registrations
+      .map((one) => `${one.contributionKind}:${one.contributionId}`)
+      .sort(),
+  );
+  if (activation.missingDeclarations.length > 0) {
+    return Object.freeze({
+      pluginId: activation.plugin.id,
+      state: 'degraded',
+      code: 'PLUGIN_DECLARATION_MISSING',
+      reason: `插件声明的贡献未注册：${activation.missingDeclarations.join('、')}。`,
+      contributionKeys,
+      missingDeclarations: activation.missingDeclarations,
+    });
+  }
   return Object.freeze({
     pluginId: activation.plugin.id,
     state: 'active',
-    contributionKeys: Object.freeze(
-      activation.registrations
-        .map((one) => `${one.contributionKind}:${one.contributionId}`)
-        .sort(),
-    ),
+    contributionKeys,
   });
+}
+
+function activated(outcome: PluginActivationOutcome | undefined): boolean {
+  return outcome?.state === 'active' || outcome?.state === 'degraded';
 }
 
 export async function activateCandidates(
@@ -77,7 +93,7 @@ export async function activateCandidates(
   const activations: PluginActivation[] = [];
   for (const manifest of graph.ordered) {
     const dependencyFailure = manifest.capability.dependencies.find(
-      (one) => one.required && outcomes.get(one.id)?.state !== 'active',
+      (one) => one.required && !activated(outcomes.get(one.id)),
     );
     if (dependencyFailure !== undefined) {
       outcomes.set(

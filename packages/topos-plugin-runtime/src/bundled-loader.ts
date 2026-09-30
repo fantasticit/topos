@@ -1,0 +1,100 @@
+import path from 'node:path';
+
+import type { ToposPluginModule } from '@topos/plugin-node-api';
+
+import type { BundledPluginCatalog, BundledPluginCatalogEntry } from './bundled-catalog.js';
+import type { PluginCandidate } from './candidate-pipeline.js';
+import { pluginPackageDigest } from './installed-discovery.js';
+import { importPluginModule, pluginModuleOf } from './module-loader.js';
+
+export type BundledPluginLoadErrorCode =
+  | 'PLUGIN_CATALOG_ROOT_VIOLATION'
+  | 'PLUGIN_DIGEST_MISMATCH'
+  | 'PLUGIN_DIGEST_FAILED'
+  | 'PLUGIN_ENTRY_INVALID';
+
+export interface RejectedBundledPlugin {
+  readonly pluginId: string;
+  readonly packageRoot: string;
+  readonly code: BundledPluginLoadErrorCode;
+  readonly reason: string;
+}
+
+export interface BundledPluginLoadResult {
+  readonly candidates: readonly PluginCandidate[];
+  readonly rejected: readonly RejectedBundledPlugin[];
+}
+
+export interface BundledPluginLoadOptions {
+  readonly importModule?: ((entryPath: string) => Promise<unknown>) | undefined;
+}
+
+function within(root: string, candidate: string): boolean {
+  const relative = path.relative(path.resolve(root), path.resolve(candidate));
+  return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function rejected(
+  entry: BundledPluginCatalogEntry,
+  code: BundledPluginLoadErrorCode,
+  reason: string,
+): RejectedBundledPlugin {
+  return Object.freeze({ pluginId: entry.manifest.id, packageRoot: entry.packageRoot, code, reason });
+}
+
+async function candidateOf(
+  entry: BundledPluginCatalogEntry,
+  catalogRoot: string,
+  importModule: (entryPath: string) => Promise<unknown>,
+): Promise<PluginCandidate | RejectedBundledPlugin> {
+  if (!within(catalogRoot, entry.packageRoot)) {
+    return rejected(entry, 'PLUGIN_CATALOG_ROOT_VIOLATION', '插件包不在发行目录根内。');
+  }
+  const entryPath = path.resolve(entry.packageRoot, entry.manifest.runtime.entry);
+  if (!within(entry.packageRoot, entryPath)) {
+    return rejected(entry, 'PLUGIN_ENTRY_INVALID', '插件入口不在插件包根内。');
+  }
+  let actualDigest: string;
+  try {
+    actualDigest = await pluginPackageDigest(entry.packageRoot);
+  } catch (error) {
+    return rejected(entry, 'PLUGIN_DIGEST_FAILED', messageOf(error));
+  }
+  if (actualDigest !== entry.digest) {
+    return rejected(entry, 'PLUGIN_DIGEST_MISMATCH', '插件包内容摘要与发行目录不一致。');
+  }
+  return Object.freeze({
+    manifest: entry.manifest,
+    source: 'bundled' as const,
+    packageRoot: entry.packageRoot,
+    digest: entry.digest,
+    async load(): Promise<ToposPluginModule> {
+      return pluginModuleOf(await importModule(entryPath));
+    },
+  });
+}
+
+function isCandidate(value: PluginCandidate | RejectedBundledPlugin): value is PluginCandidate {
+  return 'manifest' in value;
+}
+
+export async function loadBundledPluginCandidates(
+  catalog: BundledPluginCatalog,
+  catalogRoot: string,
+  options: BundledPluginLoadOptions = {},
+): Promise<BundledPluginLoadResult> {
+  const importModule = options.importModule ?? importPluginModule;
+  const loaded = await Promise.all(
+    catalog.entries.map(async (entry) => candidateOf(entry, catalogRoot, importModule)),
+  );
+  return Object.freeze({
+    candidates: Object.freeze(loaded.filter(isCandidate)),
+    rejected: Object.freeze(
+      loaded.filter((one): one is RejectedBundledPlugin => !isCandidate(one)),
+    ),
+  });
+}

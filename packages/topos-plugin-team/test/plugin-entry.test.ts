@@ -1,0 +1,31 @@
+import type { PluginRegistrar } from '@topos/plugin-node-api';
+import { describe, expect, it, vi } from 'vitest';
+
+import plugin from '@/plugin.js';
+
+describe('团队插件入口', () => {
+  it('注册团队运行贡献，界面描述由 manifest 静态提供', async () => {
+    const registered: string[] = [];
+    const registrar = {
+      register: vi.fn((kind: string, id: string) => {
+        registered.push(`${kind}:${id}`);
+        return { revoke: vi.fn() };
+      }),
+    } as unknown as PluginRegistrar;
+
+    await plugin.activate(registrar);
+
+    expect(registered.sort()).toEqual([
+      'event:member.wakeup',
+      'interceptor:team-agent-extension',
+      'prompt:teamAdmin',
+      'prompt:teamLeader',
+      'prompt:teamMember',
+      'tool:blackboard_read',
+      'tool:blackboard_write',
+      'tool:expert_create',
+      'tool:team_create',
+      'tool:team_start',
+    ]);
+  });
+});

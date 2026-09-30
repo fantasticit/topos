@@ -1,6 +1,36 @@
 {
   "name": "@topos/plugin-workflow",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": { "entry": "dist/plugin.js" },
+    "capability": {
+      "title": "流程",
+      "description": "把可复用流程模板实例化为工作项树。",
+      "defaultEnabled": true,
+      "dependencies": [
+        { "id": "@topos/plugin-work", "range": "^0.0.1", "required": true },
+        { "id": "@topos/plugin-subagent", "range": "^0.0.1", "required": false }
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        { "id": "workflow_load" },
+        { "id": "workflow_start" },
+        { "id": "workflow_list" }
+      ],
+      "prompts": [{ "id": "workflow" }],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [{ "id": "@topos/plugin-work.executors" }]
+    }
+  },
   "description": "Topos 流程插件：工作项树的模板来源（解析 / 实例化 / 诊断 / 两件套工具）",
   "type": "module",
   "main": "./dist/index.js",
@@ -35,6 +65,7 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-work": "workspace:*",
     "@topos/plugin-subagent": "workspace:*"
   },

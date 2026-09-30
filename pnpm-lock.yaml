@@ -1365,6 +1365,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
@@ -1402,6 +1405,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       '@topos/plugin-subagent':
         specifier: workspace:*
         version: link:../topos-plugin-subagent
@@ -1628,6 +1634,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
     devDependencies:
       '@types/node':
         specifier: ^22.7.4
@@ -1659,6 +1668,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       '@topos/plugin-subagent':
         specifier: workspace:*
         version: link:../topos-plugin-subagent

@@ -1,6 +1,48 @@
 {
   "name": "@topos/plugin-team",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": { "entry": "dist/plugin.js" },
+    "capability": {
+      "title": "智能体协作",
+      "description": "管理团队成员、共享黑板与协作执行。",
+      "defaultEnabled": true,
+      "dependencies": [
+        { "id": "@topos/plugin-work", "range": "^0.0.1", "required": true },
+        { "id": "@topos/plugin-subagent", "range": "^0.0.1", "required": false }
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        { "id": "blackboard_write" },
+        { "id": "blackboard_read" },
+        { "id": "team_start" },
+        { "id": "team_create" },
+        { "id": "expert_create" }
+      ],
+      "prompts": [{ "id": "teamLeader" }, { "id": "teamMember" }, { "id": "teamAdmin" }],
+      "controls": [],
+      "surfaces": [
+        {
+          "id": "agent-collaboration",
+          "title": "智能体",
+          "icon": "users-round",
+          "slot": "route",
+          "layout": "page",
+          "lifecycle": "runtime",
+          "entry": "dist/surface/entry.js"
+        }
+      ],
+      "appActions": [],
+      "events": [{ "id": "member.wakeup" }],
+      "interceptors": [{ "id": "team-agent-extension" }],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [{ "id": "@topos/plugin-work.executors" }]
+    }
+  },
   "description": "Topos 专家团：编排权、黑板、成员执行体与在飞名册，含团队两套工具",
   "type": "module",
   "main": "./dist/index.js",
@@ -56,6 +98,7 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-work": "workspace:*",
     "@topos/ui": "workspace:*",

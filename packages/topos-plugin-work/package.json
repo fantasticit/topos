@@ -1,6 +1,34 @@
 {
   "name": "@topos/plugin-work",
   "version": "0.0.1",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": { "entry": "dist/plugin.js" },
+    "capability": {
+      "title": "工作项",
+      "description": "管理可恢复的工作项树、后台执行与依赖约束。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": []
+    },
+    "declares": {
+      "tools": [
+        { "id": "work_create" },
+        { "id": "work_update" },
+        { "id": "work_query" },
+        { "id": "work_waive" }
+      ],
+      "prompts": [{ "id": "work" }, { "id": "approval" }],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [{ "id": "work.injected" }],
+      "interceptors": [{ "id": "work-injection" }, { "id": "work-agent-extension" }],
+      "backgroundServices": [],
+      "providedSlots": [{ "id": "@topos/plugin-work.executors" }],
+      "consumedSlots": []
+    }
+  },
   "description": "Topos 工作项树：一棵树（不是三套机制）——不变量、两条流的持久化、视图注入、后台作业、执行体注册表与四件套工具",
   "type": "module",
   "main": "./dist/index.js",
@@ -37,7 +65,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

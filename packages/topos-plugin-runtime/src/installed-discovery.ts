@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { PluginManifestError, parseToposPluginManifest } from '@topos/plugin-contract';
-import type { ToposPluginModule } from '@topos/plugin-node-api';
 
 import type { PluginCandidate } from './candidate-pipeline.js';
+import { importPluginModule, pluginModuleOf } from './module-loader.js';
 
 export type PluginDiscoveryErrorCode =
   | 'PLUGIN_MANIFEST_INVALID'
@@ -73,23 +72,6 @@ function codeOf(error: unknown): PluginDiscoveryErrorCode {
     : 'PLUGIN_ENTRY_INVALID';
 }
 
-function pluginModuleOf(value: unknown): ToposPluginModule {
-  const raw = value as { readonly default?: unknown; readonly activate?: unknown };
-  const candidate = raw?.default ?? value;
-  if (
-    typeof candidate !== 'object' ||
-    candidate === null ||
-    typeof (candidate as { readonly activate?: unknown }).activate !== 'function'
-  ) {
-    throw new TypeError('插件入口必须导出带 activate() 的模块。');
-  }
-  return candidate as ToposPluginModule;
-}
-
-async function defaultImportModule(entryPath: string): Promise<unknown> {
-  return import(pathToFileURL(entryPath).href);
-}
-
 async function readCandidate(
   parent: string,
   directory: string,
@@ -149,7 +131,7 @@ export async function discoverInstalledPlugins(
     .filter((entry) => entry.isDirectory() && safeDirectory(entry.name))
     .map((entry) => entry.name)
     .sort();
-  const importModule = options.importModule ?? defaultImportModule;
+  const importModule = options.importModule ?? importPluginModule;
   const discovered = await Promise.all(
     directories.map(async (directory) => readCandidate(parent, directory, importModule)),
   );

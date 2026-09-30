@@ -30,9 +30,10 @@
  * 而那比"这次部署没有流程"难查得多。
  */
 import type { Tool, ToolExtension } from '@topos/core';
+import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
 import { workStoreFor, type WorkId } from '@topos/plugin-work';
 
-import { createWorkflowTools } from './tools.js';
+import { createWorkflowTools, WORKFLOW_TOOL_NAMES } from './tools.js';
 import type { WorkflowSource } from './types.js';
 
 /** 插件标识。提示词目录的 `origin` 与将来的清单都用它，字面量只此一份。 */
@@ -87,3 +88,22 @@ export function workflowToolExtension(options: WorkflowToolExtensionOptions): To
     return createWorkflowTools({ newId: mint(context.run.runId), source: options.source, work });
   };
 }
+
+const plugin: ToposPluginModule = Object.freeze({
+  activate(registrar: PluginRegistrar) {
+    for (const toolId of WORKFLOW_TOOL_NAMES) {
+      registrar.register(
+        'tool',
+        toolId,
+        Object.freeze({ factory: workflowToolExtension, toolId }),
+      );
+    }
+    registrar.register(
+      'prompt',
+      WORKFLOW_PROMPT_FLAG,
+      Object.freeze({ directoryExport: '@topos/plugin-workflow/node' }),
+    );
+  },
+});
+
+export default plugin;

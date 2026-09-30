@@ -1,0 +1,35 @@
+import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+
+import { WORK_INJECTED_EVENT, projectWorkInjected } from './events.js';
+import {
+  APPROVAL_PROMPT_FLAG,
+  WORK_PROMPT_FLAG,
+  workAgentExtension,
+  workInjectionInterceptor,
+  workPromptDir,
+  workToolExtension,
+} from './runtime.js';
+import { WORK_TOOL_NAMES } from './tools.js';
+
+export const WORK_EXECUTOR_SLOT = '@topos/plugin-work.executors';
+
+const plugin: ToposPluginModule = Object.freeze({
+  activate(registrar: PluginRegistrar) {
+    for (const toolId of WORK_TOOL_NAMES) {
+      registrar.register('tool', toolId, Object.freeze({ factory: workToolExtension, toolId }));
+    }
+    for (const promptId of [WORK_PROMPT_FLAG, APPROVAL_PROMPT_FLAG]) {
+      registrar.register('prompt', promptId, Object.freeze({ directory: workPromptDir }));
+    }
+    registrar.register('event', WORK_INJECTED_EVENT, projectWorkInjected);
+    registrar.register('interceptor', workInjectionInterceptor.id, workInjectionInterceptor);
+    registrar.register('interceptor', 'work-agent-extension', workAgentExtension);
+    registrar.register(
+      'provided-slot',
+      WORK_EXECUTOR_SLOT,
+      Object.freeze({ cardinality: 'many', scope: 'workspace' }),
+    );
+  },
+});
+
+export default plugin;
