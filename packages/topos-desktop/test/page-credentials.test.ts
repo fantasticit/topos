@@ -24,12 +24,17 @@ const lib = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8').split(
 )[0] as string;
 const vitePlugin = readFileSync(path.join(appRoot, 'vite-plugin-host.ts'), 'utf8');
 const hostEndpoint = readFileSync(path.join(appRoot, 'src/platform/host/host-endpoint.ts'), 'utf8');
+const cargoManifest = readFileSync(path.join(root, 'src-tauri/Cargo.toml'), 'utf8');
 
-const csp = (
-  JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')) as {
-    app: { security: { csp: Record<string, string[]> | null } };
-  }
-).app.security.csp;
+const tauriConfig = JSON.parse(
+  readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'),
+) as {
+  app: {
+    macOSPrivateApi?: boolean;
+    security: { csp: Record<string, string[]> | null };
+  };
+};
+const csp = tauriConfig.app.security.csp;
 
 /** 只看**可执行的那部分**：注释里讲"从前注的是什么"是必要的，不该被扫成违规。 */
 function code(source: string): string {
@@ -105,6 +110,10 @@ describe('内容安全策略', () => {
     expect(csp?.['connect-src']).toContain('http://ipc.localhost');
   });
 
+  it('PPTX 预览可通过 blob URL 读取待解析的演示文稿', () => {
+    expect(csp?.['connect-src']).toContain('blob:');
+  });
+
   it('把该关的关上', () => {
     expect(csp?.['object-src']).toEqual(["'none'"]);
     expect(csp?.['frame-ancestors']).toEqual(["'none'"]);
@@ -115,4 +124,9 @@ describe('内容安全策略', () => {
 it('资料图片可从网页来源加载，脚本权限仍限于应用与插件', () => {
   expect(csp?.['img-src']).toEqual(expect.arrayContaining(['https:', 'http:']));
   expect(csp?.['script-src']).not.toEqual(expect.arrayContaining(['https:', 'http:', '*']));
+});
+
+it('macOS WebView 开启 HTML5 全屏所需的私有 API 开关', () => {
+  expect(cargoManifest).toContain('"macos-private-api"');
+  expect(tauriConfig.app.macOSPrivateApi).toBe(true);
 });

@@ -1561,9 +1561,9 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
  * 就是这个结果），透明区域直接露出黑色——一个纯装饰的特性换来一条"起来是黑屏"的
  * 失败路径。
  *
- * 一并撤掉的还有 `tauri.conf.json` 里的 `windowEffects` 与 `transparent`、
- * `Cargo.toml` 的 `window-vibrancy` 依赖，以及 tauri 的 `macos-private-api` feature
- * 与配置里的 `macOSPrivateApi`。
+ * 一并撤掉的还有 `tauri.conf.json` 里的 `windowEffects` 与 `transparent`，以及
+ * `Cargo.toml` 的 `window-vibrancy` 依赖。`macos-private-api` 与 `macOSPrivateApi` 后来因
+ * HTML5 全屏重新启用，原因见下文。
  *
  * ## `macos-private-api` 管的不止透明窗口——**它还管 HTML5 全屏**
  *
@@ -1579,8 +1579,10 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
  * 而本仓界面里没有 `<video>` / `<audio>`，三处 `<iframe>` 也都没有 `allow="fullscreen"`。
  * **今天零影响。**
  *
- * **将来要加一块带全屏按钮的预览（视频、PDF、白板）时，先把这个 feature 加回来**，
- * 否则 macOS 上那颗按钮会安静地什么都不做，而仓里没有第二处说得出为什么。
+ * PPTX 与 HTML 预览已经需要浏览器侧全屏，因此 `Cargo.toml` 的 `macos-private-api` feature
+ * 和配置里的 `macOSPrivateApi` 已经重新启用。**不能再把它们当作透明窗口的遗留项删除**：
+ * 删除后 macOS 上预览里的全屏按钮会安静地什么都不做。对应配置门禁在
+ * `test/page-credentials.test.ts`。
  */
 
 pub fn run() {

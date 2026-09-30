@@ -78,6 +78,37 @@ async function htmlPreviewFits(page: Page): Promise<boolean> {
   }, fixedWidth);
 }
 
+async function verticalSizesAcrossFrames(page: Page, selector: string): Promise<number[]> {
+  return page.locator(selector).evaluate(async (element) => {
+    const heights: number[] = [];
+    for (let frame = 0; frame < 30; frame += 1) {
+      await new Promise(requestAnimationFrame);
+      heights.push(element.getBoundingClientRect().height);
+    }
+    return heights;
+  });
+}
+
+async function expectPreviewFillsContainer(
+  page: Page,
+  preview: string,
+  container: string,
+): Promise<void> {
+  const [inner, outer] = await Promise.all([
+    page.locator(preview).boundingBox(),
+    page.locator(container).boundingBox(),
+  ]);
+  expect(inner).not.toBeNull();
+  expect(outer).not.toBeNull();
+  const insets = [
+    inner!.x - outer!.x,
+    inner!.y - outer!.y,
+    outer!.x + outer!.width - (inner!.x + inner!.width),
+    outer!.y + outer!.height - (inner!.y + inner!.height),
+  ];
+  expect(Math.max(...insets.map(Math.abs))).toBeLessThanOrEqual(1);
+}
+
 it('富内容在宽窄屏中单独滚动，图片实际加载并支持点击预览', async () => {
   for (const width of [1440, 640]) {
     const page = await browser.newPage({ viewport: { width, height: 950 } });
@@ -294,6 +325,11 @@ it('HTML 固定宽页面适应侧栏宽度，并能切回原始尺寸', async ()
     await page.locator('[data-library-id="1"]').click();
     const frame = page.locator('iframe[title="HTML 预览"]');
     await frame.waitFor();
+    await expectPreviewFillsContainer(
+      page,
+      '[data-html-preview]',
+      '[data-preview-mode="html"] > :last-child',
+    );
     await expect.poll(() => htmlPreviewFits(page)).toBe(true);
     await page
       .frameLocator('iframe[title="HTML 预览"]')
@@ -337,9 +373,49 @@ it('对话信息流里的 HTML 展开后有可见视口，不会只剩预览控�
   page.setDefaultTimeout(5000);
   try {
     await page.goto(`${baseUrl}test/rich-content.html?surface=inline-html`, { timeout: 15000 });
+    await page.locator('[data-inline-file="inline-html"]').evaluate((element) => {
+      const frameHeights: number[] = [];
+      const root = globalThis as typeof globalThis & {
+        previewHeightSamples?: Promise<number[]>;
+      };
+      root.previewHeightSamples = new Promise((resolve) => {
+        const sample = (): void => {
+          frameHeights.push(element.getBoundingClientRect().height);
+          if (frameHeights.length === 30) {
+            resolve(frameHeights);
+          } else {
+            requestAnimationFrame(sample);
+          }
+        };
+        sample();
+      });
+    });
     await page.locator('[data-artifact-card="inline-html"]').click();
+    const expansionHeights = await page.evaluate(() => {
+      const root = globalThis as typeof globalThis & {
+        previewHeightSamples?: Promise<number[]>;
+      };
+      return root.previewHeightSamples;
+    });
+    expect(expansionHeights).toBeDefined();
+    expect(
+      new Set(expansionHeights!.map((height) => Math.round(height * 2) / 2)).size,
+    ).toBeLessThanOrEqual(2);
     const frame = page.locator('iframe[title="HTML 预览"]');
     await frame.waitFor();
+    expect(
+      await page
+        .frameLocator('iframe[title="HTML 预览"]')
+        .locator('html')
+        .evaluate(() => document.fullscreenEnabled),
+    ).toBe(true);
+    await expectPreviewFillsContainer(
+      page,
+      '[data-html-preview]',
+      '[data-inline-file-body="true"]',
+    );
+    const heights = await verticalSizesAcrossFrames(page, '[data-inline-file="inline-html"]');
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(0.5);
     expect((await frame.boundingBox())?.height).toBeGreaterThanOrEqual(280);
     const fixedCanvas = page
       .frameLocator('iframe[title="HTML 预览"]')
