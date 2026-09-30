@@ -33,12 +33,7 @@
   overflow-y: auto;
   padding: 10px 0;
   background: transparent;
-  scrollbar-width: none;
   pointer-events: auto;
-}
-
-.track::-webkit-scrollbar {
-  display: none;
 }
 
 .anchor {
