@@ -5,7 +5,7 @@
  *
  * 它有**两个消费者**，而且是同一件事的两个方向：
  *
- *  - `image-gen-port.ts`：生图端点回来的字节是什么格式。同一个 `gpt-image-1` 在不同参数下
+ *  - `@topos/plugin-image-generation`：生图端点回来的字节是什么格式。同一个模型在不同参数下
  *    回 PNG 或 WebP，而它自报的 `mime` 与实际字节对不上是常态；照它说的写下去，盘上
  *    就有一个**名字在撒谎**的文件，此后任何按扩展名分派的东西都会踩它，且没有一处报错。
  *  - `@topos/plugin-image-understanding` 的 `media.ts`：用户递给 `image_describe` 的那张图是什么格式。

@@ -293,6 +293,9 @@ importers:
       '@topos/plugin-memory':
         specifier: workspace:*
         version: link:../topos-plugin-memory
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       '@topos/plugin-runtime':
         specifier: workspace:*
         version: link:../topos-plugin-runtime
@@ -778,6 +781,9 @@ importers:
       '@topos/plugin-memory':
         specifier: workspace:*
         version: link:../topos-plugin-memory
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
       '@topos/plugin-runtime':
         specifier: workspace:*
         version: link:../topos-plugin-runtime

@@ -21,7 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { decodeFrame, encodeFrame } from '@core/protocol/codec';
 import { isUnknownAgentEvent } from '@core/protocol/events';
@@ -30,6 +30,7 @@ import type { AgentEvent } from '@core/protocol/events';
 import type { EventFrame } from '@core/protocol/frames';
 
 import { PRESENTATION_FIELD } from '@topos/core/extension';
+import { PLUGIN_MODEL_BINDINGS_CONFIG_KEY } from '@topos/plugin-node-api';
 
 import { IMAGE_GENERATED_EVENT_TYPE } from '@/events.js';
 import { IMAGE_GENERATION_CONFIG_KEY, imageGenerationToolExtension } from '@/runtime.js';
@@ -48,6 +49,7 @@ let fixture: AgentFixture | undefined;
 afterEach(async () => {
   await fixture?.cleanup();
   fixture = undefined;
+  vi.unstubAllGlobals();
 });
 
 /** WebP：前 4 字节 `RIFF`，偏移 8 处是 `WEBP`。**刻意与模型给的扩展名不一致。** */
@@ -92,11 +94,40 @@ function overTheWire(event: AgentEvent): Record<string, unknown> {
 
 /** 跑一次真运行，交出宿主收到的全部事件。`port` 缺省即端口给得出图。 */
 async function runOnce(options: { readonly wireEvents?: boolean } = {}): Promise<AgentFixture> {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ data: [{ b64_json: Buffer.from(WEBP.bytes).toString('base64') }] }),
+        ),
+    ),
+  );
   const made = await makeAgentFixture(SCRIPT);
   fixture = made;
   const agent = made.agent({
     extensions: {
-      [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: async (): Promise<ImageBytes> => WEBP } },
+      [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: {
+        resolve: (key: string) =>
+          key === IMAGE_GENERATION_CONFIG_KEY
+            ? {
+                profile: {
+                  id: 'image-model',
+                  channelId: 'image-channel',
+                  displayName: 'Image model',
+                  baseUrl: 'http://127.0.0.1:4010/v1',
+                  remoteModelId: 'image-model',
+                  auth: 'bearer',
+                  purpose: 'image-generation',
+                  inputModalities: ['text'],
+                  outputModalities: ['image'],
+                  defaults: { purpose: 'image-generation' },
+                  fillUsage: [],
+                },
+                apiKey: 'secret',
+              }
+            : undefined,
+      },
     },
     toolExtensions: [imageGenerationToolExtension()],
     // 事件出口断掉那一条要的正是"组合根没给"，因此只有它显式抹掉 `events`。

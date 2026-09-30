@@ -34,11 +34,18 @@ import { PRESENTATION_FIELD } from '@topos/core/extension';
 import {
   IMAGE_GENERATED_EVENT_TYPE,
   IMAGE_GENERATION_MODEL_SLOT,
+  imageGenerationToolExtension,
 } from '@topos/plugin-image-generation';
-import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
+import {
+  IMAGE_UNDERSTANDING_MODEL_SLOT,
+  imageUnderstandingToolExtension,
+} from '@topos/plugin-image-understanding';
+import { toolExtensionContribution } from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import { ToposHost } from '@/host.js';
+import { writeDisabledCapabilities } from '@/capability-state.js';
 import { assignModel } from './support.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
@@ -53,6 +60,25 @@ const IMAGE_GEN_TOOL = 'image_generate';
 interface Configured {
   readonly vision?: boolean;
   readonly imageGen?: boolean;
+  readonly disabled?: readonly string[];
+}
+
+/** 这条纵切只装两块图像插件；宿主只看统一贡献表。 */
+function imagePluginContributions() {
+  const registry = createPluginContributionRegistry();
+  registry.register(
+    { id: '@topos/plugin-image-generation', version: '0.0.1', generation: 1 },
+    'tool',
+    IMAGE_GEN_TOOL,
+    toolExtensionContribution(imageGenerationToolExtension()),
+  );
+  registry.register(
+    { id: '@topos/plugin-image-understanding', version: '0.0.1', generation: 1 },
+    'tool',
+    VISION_TOOL,
+    toolExtensionContribution(imageUnderstandingToolExtension()),
+  );
+  return registry;
 }
 
 /** 一个不联网的端点：说一句话就收工，并把收到的请求留下来。 */
@@ -101,12 +127,15 @@ async function requestSeenByModel(configured: Configured): Promise<TransportRequ
       if (configured.imageGen === true) {
         await assignModel(host, IMAGE_GENERATION_MODEL_SLOT.key, 'p1');
       }
+      if (configured.disabled !== undefined) {
+        await writeDisabledCapabilities(host.process.docs, new Set(configured.disabled));
+      }
       await openWorkspace(host);
       await host.createSession('s-vision', 'w1');
       await host.submit('s-vision', '看看这张图', 'workspace-write');
       await untilIdle(host, 's-vision');
     },
-    { transport },
+    { transport, pluginContributions: imagePluginContributions() },
   );
   return transport.requests[0];
 }
@@ -157,6 +186,15 @@ describe('指定了生图档案的机器', () => {
     expect(systemText(request)).not.toContain(IMAGE_GEN_TOOL);
   });
 
+  it('能力块停用后即使绑定仍在，插件也解析不到该槽', async () => {
+    const request = await requestSeenByModel({
+      imageGen: true,
+      disabled: ['image-generation'],
+    });
+
+    expect(toolNames(request)).not.toContain(IMAGE_GEN_TOOL);
+  });
+
   /**
    * 反过来那一半同样要守：**只配生图不会顺手把看图也装上**。两格是两次不同的授权，
    * 而"把哪张截图发给谁"是用户要点头的事。
@@ -192,7 +230,7 @@ describe('两格都没指定的机器', () => {
  * 都没有，且没有任何一处报错。
  *
  *  1. 用户指定的那格档案（`config.json` 的 `models.imageGenId`）；
- *  2. 组合根据它造那次外发（core 的 `imageGeneratorFor`，带出网与端点形状）；
+ *  2. 平台注入通用模型绑定资源，插件自己的协议适配器据此造出外发；
  *  3. 端口有 `generate` → 插件装出 `image_generate` 并声明那节提示词；
  *  4. 工具过完写入闸，把**按字节认出来的格式**写进工作区；
  *  5. 那条扩展事件经宿主的帧管道走到界面。
@@ -313,7 +351,7 @@ async function drawOnce(): Promise<DrawnRun> {
         }
       }
     },
-    { transport: drawsThenStops() },
+    { transport: drawsThenStops(), pluginContributions: imagePluginContributions() },
   );
   return { cards, onDisk, urls: endpoint.urls };
 }

@@ -2,7 +2,7 @@
  * **这一次运行到底能做什么**——把「这台机器 / 这个工作区此刻的事实」变成 `AgentConfig`。
  *
  * 与 `runtime-plugin-wiring.ts` 的分工是一条硬线：**本文件负责探测与读取**
- * （壳在哪、沙箱包不包得动、有哪些专家、有几份技能、三个可选模型端口有没有绑定），
+ * （壳在哪、沙箱包不包得动、有哪些专家、有几份技能、模型资源有没有绑定），
  * 拼装留给那边。因此本文件里有 `await`、有 `process.platform`、有文件系统的间接读取，
  * 而那边一个都没有。
  *
@@ -16,11 +16,11 @@ import {
   createOpenAITransport,
   embeddingProviderFor,
   imageDescriberFor,
-  imageGeneratorFor,
   isSandboxError,
   readSystemConfig,
   USER_SKILLS_DIRNAME,
 } from '@topos/core';
+import { createPluginModelBindingAccess } from '@topos/plugin-node-api';
 import type {
   AgentConfig,
   AgentEventSink,
@@ -41,7 +41,6 @@ import { draftsDirnameOf, outputDirnameOf } from '@topos/plugin-artifact';
 import type { TeamRuntimeConfig } from '@topos/plugin-team';
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
-import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
 import { createSkillInstallTool, workspaceSkillSource } from '@topos/plugin-skill';
@@ -65,7 +64,7 @@ import {
 const LIFECYCLE_ID = randomUUID();
 
 /**
- * 三个可选模型端口。**读一次模型档案，答三个独立的问题。**
+ * 本轮模型资源。**读一次模型档案，答多个独立问题。**
  *
  * 抽成一个函数而不是在调用点写三行，是因为**那份文档只该读一次**：读多次的话，
  * 三块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
@@ -88,7 +87,7 @@ async function modelPortsOf(
     });
   return {
     describe: imageDescriberFor(models, IMAGE_UNDERSTANDING_MODEL_SLOT.key, { signal }),
-    generate: imageGeneratorFor(models, IMAGE_GENERATION_MODEL_SLOT.key, { signal }),
+    modelBindings: createPluginModelBindingAccess(models),
     embedding: embeddingProviderFor(models, MEMORY_EMBEDDING_MODEL_SLOT.key, transportFor, {
       signal,
     }),
@@ -210,13 +209,8 @@ export async function capabilitiesOf(
        * 各存一份的下场是同一台机器上要配两遍，而配出来的东西结构还不一样。
        * **绑定键从插件包引，不抄字面量**：抄错一个字的后果是那一块安静地不装。
        *
-       * **生图这一半命令行照装**：写盘在这个宿主上受的是同一道 `guardWriteMode` /
-       * `guardWritePath`——`--read-only` 跑起来的那一轮一次外发都不会发。差别只有一处，
-       * 且是明确的降级：命令行今天对扩展事件是静默丢弃的，所以画完那张卡没人看，
-       * 工具返回的落点照样印在转录里。
-       *
-       * 端点与密钥闭在这三次外发里，三个插件包一个字节都不出网。**中止信号也闭在
-       * 里面**：工具面拿不到它，不给就等于 Ctrl-C 之后那次外发还在跑。
+       * 生图插件从通用只读绑定资源解析自己的槽，并从 ToolExtensionContext 取得中止信号；
+       * 命令行不再构造专用生图端口。识图与记忆端口仍待后续迁移。
        */
       await modelPortsOf(workspace, run.signal),
       /*

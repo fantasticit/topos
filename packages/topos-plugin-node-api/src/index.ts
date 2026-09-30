@@ -1,4 +1,5 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
+import { boundModelProfile, type ModelProfileDoc, type ResolvedModelProfile } from '@topos/core';
 import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 
@@ -49,6 +50,54 @@ export interface AgentExtensionContribution {
 
 export interface RunInterceptorContribution {
   readonly runInterceptor: RunInterceptor;
+}
+
+/**
+ * 同进程插件读取模型绑定的唯一平台资源键。
+ *
+ * 它不是某个插件的配置键：组合根每次运行只注入一份，所有声明了模型槽的受信插件按
+ * 自己的槽键解析。这样新增模型型插件不需要再改 host / cli 的装配代码。
+ */
+export const PLUGIN_MODEL_BINDINGS_CONFIG_KEY = 'topos.platform.model-bindings';
+
+export interface PluginResolvedModelBinding {
+  readonly profile: ResolvedModelProfile;
+  readonly apiKey: string;
+}
+
+/**
+ * 受信 Node 插件的模型绑定读取面。
+ *
+ * 内核插件与宿主同进程、同信任级；这里不声称提供进程内安全边界。外部插件若要降到
+ * 更低信任级，必须另行引入进程隔离与授权，不能把一个 JavaScript 包装器冒充沙箱。
+ */
+export interface PluginModelBindingAccess {
+  resolve(key: string): PluginResolvedModelBinding | undefined;
+}
+
+export interface PluginPlatformHostConfig {
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+}
+
+/** 一份模型文档只闭包一次；插件拿不到文档本身，也不能改写绑定。 */
+export function createPluginModelBindingAccess(
+  doc: ModelProfileDoc,
+  allowedKeys?: ReadonlySet<string>,
+): PluginModelBindingAccess {
+  return Object.freeze({
+    resolve(key: string): PluginResolvedModelBinding | undefined {
+      return allowedKeys === undefined || allowedKeys.has(key)
+        ? boundModelProfile(doc, key)
+        : undefined;
+    },
+  });
+}
+
+export function pluginModelBindingAccessOf(
+  config: PluginPlatformHostConfig,
+): PluginModelBindingAccess | undefined {
+  return config.extensions?.[PLUGIN_MODEL_BINDINGS_CONFIG_KEY] as
+    PluginModelBindingAccess | undefined;
 }
 
 export function toolExtensionContribution(toolExtension: ToolExtension): ToolExtensionContribution {

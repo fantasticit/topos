@@ -1,5 +1,5 @@
 /**
- * **生图端口**：拿「用户指定给生图用的那个档案」真的画一张。
+ * **插件自有的生图协议适配器**：拿「用户指定给生图用的那个档案」真的画一张。
  *
  * 它与识图那一次外发**读的是另一个绑定键**，且两块能力各配各的——装配层按「这一块指派
  * 了没有」决定装不装那件工具。这条纪律的反面本轮真实发生过：装上一条问了必然失败的路，
@@ -19,13 +19,31 @@ import { describe, expect, it } from 'vitest';
 
 import {
   EMPTY_MODEL_DOC,
+  boundModelProfile,
+  imageDescriberFor,
   selectModelBinding,
   upsertModelChannel,
   upsertModelProfile,
-} from '@/composition/model-profiles';
-import type { ModelProfile, ModelProfileDoc } from '@/composition/model-profiles';
-import { imageGeneratorFor } from '@/composition/image-gen-port';
-import { imageDescriberFor } from '@/composition/image-describe-port';
+  type ModelProfile,
+  type ModelProfileDoc,
+} from '@topos/core';
+
+import { createImageGenerator, type ImageGenTransport } from '@/model-adapter.js';
+import type { ImageGenerateInput, ImageBytes } from '@/types.js';
+
+function imageGeneratorFor(
+  doc: ModelProfileDoc,
+  key: string,
+  transport: Omit<ImageGenTransport, 'fetchImpl'> & { readonly fetchImpl?: typeof fetch },
+): ((input: ImageGenerateInput) => Promise<ImageBytes>) | undefined {
+  const bound = boundModelProfile(doc, key);
+  return bound === undefined
+    ? undefined
+    : createImageGenerator(bound.profile, bound.apiKey, {
+        ...transport,
+        fetchImpl: transport.fetchImpl ?? fetch,
+      });
+}
 
 /** 两块能力各自的绑定键。**用例自己给**：core 不认识任何插件的名字。 */
 const SEEING = 'topos.image-understanding';
@@ -176,6 +194,32 @@ describe('装不装生图这一半', () => {
 });
 
 describe('端点形状由用户配的那个模型定，不做探测', () => {
+  it('旧配置迁移出的未分类 Gemini 档案仍按显式兼容路由走 chat', async () => {
+    const stub = endpoint({
+      [CHAT_URL]: {
+        choices: [
+          { message: { images: [{ image_url: { url: `data:image/png;base64,${PNG_B64}` } }] } },
+        ],
+      },
+    });
+    await createImageGenerator(
+      {
+        ...CHATTY,
+        baseUrl: BASE,
+        auth: 'bearer',
+        purpose: 'unclassified',
+        defaults: { purpose: 'unclassified' },
+        legacyImageGenerationRoute: 'chat',
+      },
+      'sk-image',
+      { fetchImpl: stub.impl },
+    )({
+      prompt: '迁移后的请求',
+    });
+
+    expect(stub.calls.map((call) => call.url)).toEqual([CHAT_URL]);
+  });
+
   it('生图专用模型走 /images/generations，请求体里带模型名与那段描述', async () => {
     const stub = endpoint({ [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] } });
     const port = visionPortOf(drawingOnly(), { fetchImpl: stub.impl });

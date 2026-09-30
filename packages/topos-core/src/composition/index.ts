@@ -134,12 +134,6 @@ export {
 } from './image-describe-port.js';
 export { SUPPORTED_IMAGE_LABEL, imageMediaTypeOf } from './image-media.js';
 export {
-  imageGeneratorFor,
-  type GeneratedImageBytes,
-  type ImageGenerateCall,
-  type ImageGenTransport,
-} from './image-gen-port.js';
-export {
   createEmbeddingProvider,
   createPromptCompletion,
   embeddingProviderFor,

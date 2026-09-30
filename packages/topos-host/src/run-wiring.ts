@@ -24,16 +24,18 @@ import {
   expertsWithPlugins,
   embeddingProviderFor,
   imageDescriberFor,
-  imageGeneratorFor,
   promptCompletionFor,
   type AgentConfig,
   type AgentDefinition,
   type ExpertSource,
-  type GeneratedImageBytes,
   type ImageDescribeCall,
-  type ImageGenerateCall,
   type InputResponder,
 } from '@topos/core';
+import {
+  createPluginModelBindingAccess,
+  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  type PluginModelBindingAccess,
+} from '@topos/plugin-node-api';
 import { APP_THEME_CONFIG_KEY, appThemeToolExtension } from '@topos/plugin-app-theme';
 import { DESKTOP_PET_CONFIG_KEY, desktopPetToolExtension } from '@topos/plugin-desktop-pet';
 import {
@@ -105,11 +107,6 @@ import {
   type WorkConfig,
 } from '@topos/plugin-work';
 import {
-  IMAGE_GENERATION_CONFIG_KEY,
-  IMAGE_GENERATION_MODEL_SLOT,
-  imageGenerationToolExtension,
-} from '@topos/plugin-image-generation';
-import {
   IMAGE_UNDERSTANDING_CONFIG_KEY,
   IMAGE_UNDERSTANDING_MODEL_SLOT,
   imageUnderstandingToolExtension,
@@ -142,7 +139,7 @@ import {
   kernelPluginToolsOf,
 } from './kernel-plugins.js';
 import { expertSkillContributionsOf } from './expert-package-skills.js';
-import { capabilityEnabledSet } from './host.js';
+import { capabilityEnabledSet, enabledModelBindingKeys } from './host.js';
 import { summonOf, teamRuntimeOf } from './run-wiring-team.js';
 import { writeSessionSummon } from './session-team.js';
 import { assertSummonCapable } from './summon.js';
@@ -258,9 +255,8 @@ interface WiringFacts {
    * 「图像理解与生成」，一个只配了看图的用户看到「已启用」而生图工具不在模型手里。
    */
   readonly imageUnderstanding: ((input: ImageDescribeCall) => Promise<string>) | undefined;
-  /** 生图那一次外发。判据与上面那格逐条同构，读的是**另一个绑定键**。 */
-  readonly imageGeneration:
-    ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  /** 所有模型型插件共用的只读绑定资源；组合根不解释各插件的端点协议。 */
+  readonly modelBindings: PluginModelBindingAccess;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
   readonly memoryOrganizer: MemoryOrganizer | undefined;
   /**
@@ -409,11 +405,10 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    */
   await assertSummonCapable(input.host, summon.ref);
   /*
-   * **图像那两块的外发算在这里，一次**，而不是在下面的对象字面量里展开一句
-   * `...(await imagePortsOf(...))`。理由是知识库那一块要读其中一格：那两处若各问
-   * 一遍，同一轮装配里会出现两份可能不一致的答案，而不一致没有任何一处会报错。
+   * **模型文档只读一次**：识图与记忆仍由平台通用端口消费，插件模型槽共用一份只读
+   * 绑定资源。分开读取会让同一轮装配落在不同快照上。
    */
-  const models = await modelPortsOf(input, enabled);
+  const models = await modelResourcesOf(input, enabled);
   /*
    * **同一次装配算一次**，子代理与团队成员共用这一份：各算各的那天，两种派生运行会拿到
    * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
@@ -485,16 +480,8 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     team,
     teamAdmin: enabled.has('team'),
     /*
-     * 两块图像能力的凭据与端点来自**用户在「插件」页上为各自指派的那个模型档案**
-     * （`config.json` 的 `models.bindings`，两个宿主共读同一份）。外发由 core 造，
-     * 因为命令行那边要的是逐字相同的一份——同一件事两份实现然后漂移，是本仓反复吃亏
-     * 的形态。**两块各配各的**：能识图的模型一般也能生图不成立，指派了哪一块就装
-     * 哪一件工具。
-     *
-     * **绑定键从插件包引，不抄字面量**：抄错一个字的后果是那一块安静地不装。
-     *
-     * **中止信号在这里闭进去**：工具面拿不到它（`ToolContext` 上没有），不给的后果是
-     * 用户按下停止之后，一次生图仍要跑完几十秒。
+     * 模型文档的一次快照：通用绑定访问面交给 catalog 中的模型型插件，识图与记忆的旧
+     * 平台端口仍在下方字段中，等待各自迁回所有者包。生图协议已经不在宿主/core。
      *
      * **每次装配读一次**，与能力块那份盘上偏好同一条纪律：本轮的工具表在
      * `createAgent` 那一刻定死，用户中途换档案影响的是下一轮。
@@ -522,27 +509,20 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
 }
 
 /**
- * 四个可选模型端口。**读一次模型档案，答四个独立的问题。**
+ * 本轮模型资源。**读一次模型档案，答多个独立问题。**
  *
  * 抽成一个函数而不是在 `factsOf` 里写两行，是因为**那份文档只该读一次**：读两次的话，
  * 四块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
- * 图像两块要过两道判定，缺一不可：
- *
- *  1. **能力块开着吗**（用户在「插件」页拨的那一下）；
- *  2. **指派过模型档案吗**（同一张卡片上那个下拉）。
- *
- * 两道都过才有那件工具。它们在界面上分得开：前者答"许不许用"，后者答"用哪个模型"，
- * 后者没过时能力卡片上明写「还差哪一步」（`needsConfig`）。记忆向量化只看可选绑定，
- * 缺席时退回本地词法检索；候选整理还必须同时打开桌面候选开关，且后台工作项能力可用。
+ * 通用绑定访问面不替插件判定：catalog 决定插件是否 active，插件自己的槽解析决定对应工具
+ * 是否出现。识图与记忆仍保留现有端口，待后续迁移。
  */
-async function modelPortsOf(
+async function modelResourcesOf(
   input: WiringInput,
   enabled: ReadonlySet<string>,
 ): Promise<{
   readonly imageUnderstanding: ((input: ImageDescribeCall) => Promise<string>) | undefined;
-  readonly imageGeneration:
-    ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  readonly modelBindings: PluginModelBindingAccess;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
   readonly memoryOrganizer: MemoryOrganizer | undefined;
 }> {
@@ -555,9 +535,7 @@ async function modelPortsOf(
     imageUnderstanding: enabled.has('image-understanding')
       ? imageDescriberFor(doc, IMAGE_UNDERSTANDING_MODEL_SLOT.key, transport)
       : undefined,
-    imageGeneration: enabled.has('image-generation')
-      ? imageGeneratorFor(doc, IMAGE_GENERATION_MODEL_SLOT.key, transport)
-      : undefined,
+    modelBindings: createPluginModelBindingAccess(doc, enabledModelBindingKeys(enabled)),
     memoryEmbedding: enabled.has('memory')
       ? embeddingProviderFor(
           doc,
@@ -596,6 +574,7 @@ function extensionsOf(
     ...(facts.team === undefined ? {} : teamWorkContribution(facts.team)),
   };
   return {
+    [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: facts.modelBindings,
     ...(facts.work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     ...(facts.workflow
       ? {
@@ -714,16 +693,11 @@ function extensionsOf(
     [SKILL_CONFIG_KEY]: { skills: facts.skills },
     ...(facts.desktopPet ? { [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home } } : {}),
     /*
-     * **图像那两块：给了外发才装**，而且**各给各的**。只配了图像理解的机器上就只有
-     * `image_describe`。**不拿识图那个档案去顶生图**——那得到的是一件问了必然失败的
-     * `image_generate`，而模型会反复重试直到把步数耗光（用户实测「十四次调用」那一回）。
+     * 图像理解仍在旧端口路径；图像生成已只读取上面的通用模型绑定资源，不再有宿主专用键。
      */
     ...(facts.imageUnderstanding === undefined
       ? {}
       : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: facts.imageUnderstanding } } }),
-    ...(facts.imageGeneration === undefined
-      ? {}
-      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: facts.imageGeneration } } }),
     /*
      * **桌面外观：这一块开着才装**。它此前是宿主的 `extraTools` 里两个互斥分支中的
      * 一个——而 `extraTools` 是一个字段，后写的把前一个整个盖掉，本文件真的为它栽过
@@ -958,13 +932,9 @@ async function pluginWiringOf(
              */
             blobReadToolExtension(),
             /*
-             * 图像那两块，**各一条**。必须与上面那两个配置键同进同出：只给键不给贡献，
-             * 模型手里就少一件工具，而**一处都不报错**。
-             *
-             * 这里不再判一次"配没配"：插件那一侧拿不到配置就返回空表，两处判定必然漂移。
+             * 图像理解尚走旧 fallback；图像生成只经 catalog 注册，不再由 host 点名追加。
              */
             imageUnderstandingToolExtension(),
-            imageGenerationToolExtension(),
             /*
              * 外观四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
              * 教它用 `theme_apply` 却没有那个工具的提示词，而且**不响**。

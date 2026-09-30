@@ -800,6 +800,27 @@ app store。
 
 ## 14. 配置与模型绑定
 
+### 14.0 运行期模型绑定资源
+
+模型槽是插件声明，绑定文档仍是平台统一保管的用户配置；两者之间不得再由组合根逐插件造
+`ImageGenerationPort` 一类专用端口。Node 插件统一从 `@topos/plugin-node-api` 取得
+`topos.platform.model-bindings` 只读资源，按 manifest 中自己声明的槽键解析
+`ResolvedModelProfile + apiKey`。组合根每轮只读取一次模型文档、只注入一次通用资源；新增模型型
+插件不修改 core、host 或 CLI 的运行装配。
+
+这不是第十一个 core seam。它不替换 `model.transport`，也不由 core 解释某个插件要调用的协议：
+
+- `model.transport` 继续只负责主模型以及它已经声明的通用文本/向量能力；
+- 图像生成的 `/images/generations` / chat-image 请求体、回包与格式判断归
+  `@topos/plugin-image-generation`；
+- 图像理解、重排序等插件同样各自拥有协议适配器，不把领域端点重新塞回 core；
+- 没有绑定时插件贡献返回空表，不能装一件调用必败的工具；
+- `AbortSignal` 从通用 `ToolExtensionContext.run` 取得，不为每个插件另加组合根参数。
+
+当前 Node 内核插件与 host 同进程、同信任级；只读访问面减少耦合，不冒充进程内安全边界。未来若
+安装插件降到低信任级，必须用进程隔离、manifest 槽授权和受限 broker 另行实现，不能靠 JavaScript
+对象包装宣称密钥隔离。
+
 ### 14.1 插件配置
 
 每个插件获得自己的配置命名空间：
@@ -1090,7 +1111,7 @@ activation；它不改变用户保存的 enabled/disabled 偏好。每个非 act
 | skill               | Skill 工具、安装控制面、来源与提示词                              | 文件选择/上传平台能力                         |
 | app-theme           | 外观工具与设置 surface                                            | app `appearance.read/write`                   |
 | image-understanding | 工具与识图模型槽                                                  | 受限附件读取、模型端口                        |
-| image-generation    | 工具与生图模型槽                                                  | BlobStore、模型端口、写入审批                 |
+| image-generation    | 工具、生图模型槽与生图协议适配器                                  | 通用模型绑定资源、BlobStore、写入审批         |
 | mcp                 | 工具聚合、用户级服务、控制面与 settings surface                   | 进程监督、网络策略                            |
 | wiki                | 工具、提示词、控制面与 route surface                              | 可选图像理解服务槽                            |
 | automation          | 调度后台服务、工具、控制面、route/diagnostic surface              | 运行调度与通知能力                            |

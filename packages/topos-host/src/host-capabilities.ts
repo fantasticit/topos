@@ -489,3 +489,15 @@ export function capabilityEnabledSet(input: CapabilityResolution): ReadonlySet<s
       .map((one) => one.id),
   );
 }
+
+/**
+ * 本轮 active 能力声明的全部模型槽。运行装配只把这些键开放给通用插件绑定资源，
+ * 因此停用插件不会因为绑定仍留在用户配置里而重新获得工具。
+ */
+export function enabledModelBindingKeys(enabled: ReadonlySet<string>): ReadonlySet<string> {
+  return new Set(
+    CAPABILITY_BLOCKS.filter((block) => enabled.has(block.id)).flatMap(
+      (block) => block.models?.map((model) => model.key) ?? [],
+    ),
+  );
+}

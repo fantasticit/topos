@@ -89,7 +89,7 @@ async function wiringOf(
     { source: { list: async () => [] }, count: 0, definitions: new Map() } as never,
     [],
     [],
-    { describe: undefined, generate: undefined },
+    { describe: undefined, modelBindings: { resolve: () => undefined } },
     {},
     derivedWritableRoots,
     // 本条只关心可写根那几格；派发确认的通道给一个「没人可问」的常量应答即可。

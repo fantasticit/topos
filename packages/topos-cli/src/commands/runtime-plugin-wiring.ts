@@ -10,13 +10,15 @@ import { randomUUID } from 'node:crypto';
 
 import type {
   AgentConfig,
-  GeneratedImageBytes,
   ImageDescribeCall,
-  ImageGenerateCall,
   InputResponder,
   ToolExtension,
   WorkspaceContext,
 } from '@topos/core';
+import {
+  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  type PluginModelBindingAccess,
+} from '@topos/plugin-node-api';
 
 import {
   ARTIFACT_CONFIG_KEY,
@@ -36,10 +38,6 @@ import {
   CONTEXT_PROMPT_FLAG,
   blobReadToolExtension,
 } from '@topos/plugin-context';
-import {
-  IMAGE_GENERATION_CONFIG_KEY,
-  imageGenerationToolExtension,
-} from '@topos/plugin-image-generation';
 import {
   IMAGE_UNDERSTANDING_CONFIG_KEY,
   imageUnderstandingToolExtension,
@@ -161,12 +159,10 @@ function workflowExtensionConfig(
 
 function modelExtensionConfig(modelPorts: CapabilityModelPorts): Readonly<Record<string, unknown>> {
   return {
+    [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: modelPorts.modelBindings,
     ...(modelPorts.describe === undefined
       ? {}
       : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: modelPorts.describe } } }),
-    ...(modelPorts.generate === undefined
-      ? {}
-      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: modelPorts.generate } } }),
   };
 }
 
@@ -326,10 +322,10 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
   };
 }
 
-/** 三个可选模型端口；每一项都只在对应能力已绑定模型档案时存在。 */
+/** 本轮模型资源：旧端口与插件通用只读绑定访问面共存。 */
 export interface CapabilityModelPorts {
   readonly describe: ((input: ImageDescribeCall) => Promise<string>) | undefined;
-  readonly generate: ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  readonly modelBindings: PluginModelBindingAccess;
   readonly embedding?: EmbeddingProvider | undefined;
 }
 
@@ -398,15 +394,8 @@ export function pluginWiringOf(
    */
   pluginTools: readonly ToolExtension[],
   /**
-   * 图像与记忆检索各自的模型端口。**由调用方从共用的那份模型档案算好递进来**
-   * （`readSystemConfig` 是异步的，而本函数是同步的），哪一块没被指派模型档案，
-   * 哪一块就是 `undefined`、整块不装。
-   *
-   * 三项分开递：它们是三次不同的指派与账单，而且识图只读、生图会写盘、向量化只增强
-   * 召回质量。没有向量端口时记忆仍保持本地词法基线。
-   *
-   * 端点与密钥**不进能力包的任何一处**：它们闭在这三次外发里，由 core 造；各插件
-   * 一个字节都不出网，并由包内审计守住边界。
+   * 调用方从同一份模型文档快照算好：生图插件拿通用绑定访问面，识图与记忆暂时仍拿旧端口。
+   * 本函数保持同步，只负责把这些资源放进 AgentConfig。
    */
   modelPorts: CapabilityModelPorts,
   /**
@@ -566,8 +555,8 @@ export function pluginWiringOf(
      */
     [SKILL_CONFIG_KEY]: {},
     /*
-     * **图像那两块：给了外发才装，而且各给各的。** 指派本身就是那个开关——用户在桌面端
-     * 「插件」页上为某一块指派了模型档案才有它，而那份档案与桌面端共用同一个文件。
+     * 模型资源：通用绑定访问面无条件存在，具体插件按自己的槽键决定是否贡献工具；识图旧端口
+     * 仍只在对应绑定存在时注入。
      *
      * 本包**不给第二个开关**（没有 `ENV_KEYS.image*` 这种东西）：那样一台机器上就有两个
      * 都能让 `image_describe` 消失的地方，而命令行里没有任何一处说得出这次是哪一个在
@@ -648,13 +637,9 @@ export function pluginWiringOf(
              */
             blobReadToolExtension(),
             /*
-             * 图像那两块，**各一条**。必须与上面那两个配置键同进同出：只给键不给贡献，
-             * 模型手里就少一件工具，而**一处都不报错**。
-             *
-             * 这里不再判一次"配没配"：插件那一侧拿不到配置就返回空表，两处判定必然漂移。
+             * 图像理解尚走旧 fallback；图像生成只经 catalog 注册，不再由 CLI 点名追加。
              */
             imageUnderstandingToolExtension(),
-            imageGenerationToolExtension(),
             /*
              * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
              * 少工具，模型读着一段教它维护知识库的说明却一件都调不了，而且不响；

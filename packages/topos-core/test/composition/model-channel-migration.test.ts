@@ -11,7 +11,6 @@ import {
   currentModelProfile,
   readSystemConfig,
 } from '@/composition';
-import { imageGeneratorFor } from '@/composition/image-gen-port';
 
 const homes: string[] = [];
 
@@ -144,33 +143,9 @@ describe('模型配置 v1 → v2', () => {
       profiles: [legacyProfile('gemini', 'http://127.0.0.1:9002/v1', 'gemini-2.5-flash-image')],
       secrets: { gemini: 'key' },
     });
-    const urls: string[] = [];
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    const generate = imageGeneratorFor(config.models, 'topos.image-generation', {
-      fetchImpl: (async (url: string | URL | Request) => {
-        urls.push(String(url));
-        return new Response(
-          JSON.stringify({
-            choices: [
-              {
-                message: {
-                  images: [
-                    { image_url: { url: `data:image/png;base64,${png.toString('base64')}` } },
-                  ],
-                },
-              },
-            ],
-          }),
-        );
-      }) as typeof fetch,
-    });
-
-    await generate?.({ prompt: '迁移后的请求' });
-
     expect(config.models.profiles[0]).toMatchObject({
       purpose: 'unclassified',
       legacyImageGenerationRoute: 'chat',
     });
-    expect(urls).toEqual(['http://127.0.0.1:9002/v1/chat/completions']);
   });
 });

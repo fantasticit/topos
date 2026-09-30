@@ -42,6 +42,7 @@
     "@topos/plugin-memory": "workspace:*",
     "@topos/plugin-mcp": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-workflow": "workspace:*",
     "@topos/plugin-work": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
