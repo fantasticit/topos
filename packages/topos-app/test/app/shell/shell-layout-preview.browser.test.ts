@@ -57,6 +57,13 @@ async function open(
   return page;
 }
 
+function requireValue<T>(value: T | null, label: string): T {
+  if (value === null) {
+    throw new Error(`桌面框架夹具缺少${label}几何`);
+  }
+  return value;
+}
+
 describe('跨平台桌面框架', () => {
   it.each(['expanded', 'collapsed'] as const)(
     'macOS 独立页面在侧栏 %s 时都从窗口控制带下方开始',
@@ -177,19 +184,19 @@ describe('跨平台桌面框架', () => {
       });
 
       expect(styles.titlebar).toEqual({
-        height: 42,
+        height: 36,
         borderBottomWidth: '0px',
         boxShadow: 'none',
       });
       expect(styles.sider.boxShadow).toBe('none');
       expect(styles.sider.edgeContent).toBe('none');
       expect(styles.main).toMatchObject({
-        y: 42,
+        y: 36,
         borderTopWidth: '1px',
         borderLeftWidth: '1px',
         borderRightWidth: '0px',
         borderBottomWidth: '0px',
-        borderTopLeftRadius: '18px',
+        borderTopLeftRadius: '10px',
       });
       expect(styles.main.x).toBe(styles.sider.right);
 
@@ -295,34 +302,57 @@ describe('跨平台桌面框架', () => {
 
   it('Windows 左置全局入口、右置窗控，文件预览贴在最右轨', async () => {
     const page = await open('windows');
-    const titlebar = await page.locator('[data-shell-titlebar]').boundingBox();
-    const tools = await page.locator('[data-shell-titlebar-tools]').boundingBox();
-    const firstTool = await page
-      .locator('[data-shell-titlebar-tools] button')
-      .first()
-      .boundingBox();
+    const titlebar = requireValue(
+      await page.locator('[data-shell-titlebar]').boundingBox(),
+      '标题栏',
+    );
+    const tools = requireValue(
+      await page.locator('[data-shell-titlebar-tools]').boundingBox(),
+      '标题栏工具组',
+    );
+    const firstTool = requireValue(
+      await page.locator('[data-shell-titlebar-tools] button').first().boundingBox(),
+      '首个标题栏工具',
+    );
     const controls = page.locator('[data-native-window-controls]');
-    const controlsBox = await page.locator('[data-window-controls]').boundingBox();
-    const preview = await page.locator('[data-preview-column]').boundingBox();
-    const workbar = await page.locator('[data-workbar]').boundingBox();
-    const previewHeader = await page.locator('[data-inspector-header]').boundingBox();
-    const brand = await page.locator('[data-brand-lockup]').boundingBox();
+    const controlsBox = requireValue(
+      await page.locator('[data-window-controls]').boundingBox(),
+      '窗口控制组',
+    );
+    const preview = requireValue(
+      await page.locator('[data-preview-column]').boundingBox(),
+      '文件预览栏',
+    );
+    const workbar = requireValue(await page.locator('[data-workbar]').boundingBox(), '任务工作栏');
+    const previewHeader = requireValue(
+      await page.locator('[data-inspector-header]').boundingBox(),
+      '文件预览标题栏',
+    );
+    const brand = requireValue(
+      await page.locator('[data-brand-lockup]').boundingBox(),
+      '侧栏品牌区',
+    );
 
-    expect(titlebar?.height).toBe(42);
-    expect(tools?.x).toBeLessThanOrEqual(12);
+    expect(titlebar.height).toBe(36);
+    expect(firstTool.height).toBe(34);
+    expect(controlsBox.height).toBe(30);
+    expect(tools.x).toBeLessThanOrEqual(12);
     expect(await controls.isVisible()).toBe(true);
-    const titlebarCenter = (titlebar?.y ?? 0) + (titlebar?.height ?? 0) / 2;
-    expect(
-      Math.abs((firstTool?.y ?? 0) + (firstTool?.height ?? 0) / 2 - titlebarCenter),
-    ).toBeLessThanOrEqual(0.5);
-    expect(
-      Math.abs((controlsBox?.y ?? 0) + (controlsBox?.height ?? 0) / 2 - titlebarCenter),
-    ).toBeLessThanOrEqual(0.5);
-    expect(workbar?.y).toBeGreaterThanOrEqual((titlebar?.y ?? 0) + (titlebar?.height ?? 0));
-    expect(previewHeader?.y).toBe(workbar?.y);
-    expect(preview?.y).toBe(workbar?.y);
-    expect((brand?.y ?? 0) - ((titlebar?.y ?? 0) + (titlebar?.height ?? 0))).toBe(16);
-    expect(Math.abs((preview?.x ?? 0) + (preview?.width ?? 0) - 1440)).toBeLessThanOrEqual(1);
+    const titlebarBottom = titlebar.y + titlebar.height;
+    const titlebarCenter = titlebar.y + titlebar.height / 2;
+    expect(firstTool.y).toBeGreaterThanOrEqual(titlebar.y);
+    expect(firstTool.y + firstTool.height).toBeLessThanOrEqual(titlebarBottom);
+    expect(controlsBox.y).toBeGreaterThanOrEqual(titlebar.y);
+    expect(controlsBox.y + controlsBox.height).toBeLessThanOrEqual(titlebarBottom);
+    expect(Math.abs(firstTool.y + firstTool.height / 2 - titlebarCenter)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(controlsBox.y + controlsBox.height / 2 - titlebarCenter)).toBeLessThanOrEqual(
+      0.5,
+    );
+    expect(workbar.y).toBeGreaterThanOrEqual(titlebarBottom);
+    expect(previewHeader.y).toBe(workbar.y);
+    expect(preview.y).toBe(workbar.y);
+    expect(brand.y - titlebarBottom).toBe(16);
+    expect(Math.abs(preview.x + preview.width - 1440)).toBeLessThanOrEqual(1);
     await page.close();
   });
 

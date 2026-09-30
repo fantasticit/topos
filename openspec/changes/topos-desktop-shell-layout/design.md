@@ -4,7 +4,7 @@
 
 ![屏幕 S23：Windows 标题栏与主体左上圆角比例对照，v21，2026-09-30，初稿](assets/shell-layout-v21-windows-shell-proportions.png)
 
-版本 v21 · 2026-09-30 · 状态：**初稿／待实现验收** · 设计源：
+版本 v21 · 2026-09-30 · 状态：**已实现／已验收** · 设计源：
 `assets/shell-layout-v21-windows-shell-proportions.svg`
 
 v20 已把 Windows 框架边界集中到主体工作面，但两档比例仍偏松：第一层标题栏高 `42px`，
@@ -28,6 +28,14 @@ v21 只收紧这两档几何：Windows 标题栏降为 `36px`，为 `34px` 应�
 
 本次不改变工具按钮尺寸、任务第二层工作栏、窗口拖动、窗控操作、焦点、主题或窄窗口降级。
 减少动态效果不涉及；长标题仍在既有剩余空间内省略。
+
+### v21 实现对照
+
+![屏幕 S23：Windows 壳层比例真实 Chromium 实现，v21，2026-09-30](assets/shell-layout-implemented-v21-windows-shell-proportions.png)
+
+真实夹具中第一层标题栏为 `36px`，34px 应用按钮和 30px 窗控共享中心线；主体从
+`y=36px` 开始，继续独占 `1px` 顶／左边界并使用 `10px` 左上圆角。文件预览、任务工作栏、
+侧栏展开／收起与 macOS 平台隔离行为均由同一组浏览器回归用例覆盖。
 
 ## UX Windows 主体边界重排 v20
 

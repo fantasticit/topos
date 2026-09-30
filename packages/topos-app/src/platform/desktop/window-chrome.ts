@@ -52,8 +52,8 @@ export const COLLAPSED_SIDEBAR_PX = 0;
 export const TITLEBAR_HEIGHT_PX = 54;
 /** macOS 覆盖式标题栏保持 48px，以完整容纳系统交通灯。 */
 export const TITLEBAR_HEIGHT_MACOS_PX = 48;
-/** Windows 自绘标题栏使用 42px 紧凑轨，完整容纳 34px 应用按钮与 30px 窗控。 */
-export const TITLEBAR_HEIGHT_WINDOWS_PX = 42;
+/** Windows 自绘标题栏使用 36px 紧凑轨，完整容纳 34px 应用按钮与 30px 窗控。 */
+export const TITLEBAR_HEIGHT_WINDOWS_PX = 36;
 /** 普通平台的首个标题栏工具起点。 */
 export const TITLEBAR_TOOLS_START_PX = 10;
 /** macOS 首个工具位于交通灯右沿之后，并保留 13px 间距。 */
