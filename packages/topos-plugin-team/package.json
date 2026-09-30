@@ -10,6 +10,10 @@
       "key": "team",
       "title": "智能体协作",
       "description": "管理团队成员、共享黑板与协作执行。",
+      "icon": {
+        "kind": "symbol",
+        "name": "users-three"
+      },
       "defaultEnabled": true,
       "dependencies": [
         {

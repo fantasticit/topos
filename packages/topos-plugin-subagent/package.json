@@ -10,6 +10,10 @@
       "key": "subagent",
       "title": "子代理",
       "description": "启动隔离的子会话并汇总执行结果。",
+      "icon": {
+        "kind": "symbol",
+        "name": "robot"
+      },
       "defaultEnabled": true,
       "dependencies": [
         {

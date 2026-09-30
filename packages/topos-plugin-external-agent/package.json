@@ -11,6 +11,10 @@
       "key": "external-agent",
       "title": "外部 Agent",
       "description": "将任务委派给本机外部 Agent，并管理持续会话与隔离开发。",
+      "icon": {
+        "kind": "symbol",
+        "name": "robot"
+      },
       "defaultEnabled": true,
       "dependencies": [
         {

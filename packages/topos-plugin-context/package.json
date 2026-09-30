@@ -11,6 +11,10 @@
       "key": "context",
       "title": "上下文管理",
       "description": "管理工具结果溢出、对话压缩与上下文容量提醒。",
+      "icon": {
+        "kind": "symbol",
+        "name": "stack-simple"
+      },
       "defaultEnabled": true,
       "dependencies": [
         {

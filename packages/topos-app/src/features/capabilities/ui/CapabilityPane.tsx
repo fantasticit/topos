@@ -2,14 +2,13 @@ import { Button, Card, Tooltip } from 'antd';
 import { Lock, PuzzlePiece, Sliders } from '@phosphor-icons/react';
 import { useRef, useState, type RefObject } from 'react';
 
-import { capabilityBlockLabelOf } from '@/features/capabilities/model/capability-label.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import grid from '@/shared/ui/panes.module.css';
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
 import { CapabilityModelDialog } from './CapabilityModelDialog.js';
-import { CapabilityGlyph, capabilityDescriptionOf } from './capability-identity.js';
+import { CapabilityGlyph } from './capability-identity.js';
 import styles from './capability-pane.module.css';
 
 /**
@@ -73,6 +72,7 @@ export function CapabilityPane(props: {
           <CapabilityCard
             key={block.id}
             block={block}
+            capabilities={props.capabilities}
             models={props.models ?? []}
             {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
             {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
@@ -85,6 +85,7 @@ export function CapabilityPane(props: {
 
 function CapabilityCard(props: {
   block: CapabilityRow;
+  capabilities: readonly CapabilityRow[];
   models: readonly ListedModel[];
   onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
   onSetModel?:
@@ -107,7 +108,7 @@ function CapabilityCard(props: {
       data-capability={block.id}
       data-capability-package={block.packageName}
       data-capability-enabled={String(block.enabled)}
-      data-capability-effect={capabilityEffectOf(block.id)}
+      data-capability-effect={block.activation ?? 'next-run'}
       {...(block.pinned === undefined ? {} : { 'data-capability-pinned': 'true' })}
       {...(block.lockedBy === undefined ? {} : { 'data-capability-locked-by': block.lockedBy })}
       {...(block.blockedBy === undefined ? {} : { 'data-capability-blocked-by': block.blockedBy })}
@@ -115,16 +116,16 @@ function CapabilityCard(props: {
       <div className={styles.card}>
         <header className={styles.head}>
           <span className={styles.icon} data-tone={toneOfName(block.id)} aria-hidden="true">
-            <CapabilityGlyph id={block.id} />
+            <CapabilityGlyph icon={block.icon} />
           </span>
           <span className={styles.title}>
-            <span className={styles.name}>{capabilityBlockLabelOf(block.id)}</span>
+            <span className={styles.name}>{block.title ?? block.packageName}</span>
             <span className={styles.id}>{block.packageName}</span>
           </span>
           <CapabilityBadge block={block} />
         </header>
-        <p className={styles.description}>{capabilityDescriptionOf(block.id)}</p>
-        <CapabilityReason block={block} />
+        <p className={styles.description}>{block.description ?? '扩展当前任务可以使用的能力。'}</p>
+        <CapabilityReason block={block} capabilities={props.capabilities} />
         {(block.models?.length ?? 0) > 0 || showActions ? (
           <div className={styles.footer} data-capability-footer="true">
             <CapabilityModelSummary
@@ -193,7 +194,7 @@ function CapabilityBadge(props: { block: CapabilityRow }) {
  * 配置入口决定，因此它排在最前——一行写着"已启用"、模型手里却一件工具都没有，是这一页上
  * 最容易让人以为坏掉的状态。
  */
-function CapabilityReason(props: { block: CapabilityRow }) {
+function CapabilityReason(props: { block: CapabilityRow; capabilities: readonly CapabilityRow[] }) {
   const { block } = props;
   if (block.needsConfig !== undefined) {
     return (
@@ -213,28 +214,20 @@ function CapabilityReason(props: { block: CapabilityRow }) {
     );
   }
   if (block.blockedBy !== undefined) {
+    const dependency = props.capabilities.find((candidate) => candidate.id === block.blockedBy);
+    const dependencyTitle = dependency?.title ?? dependency?.packageName ?? '所依赖的插件';
     return (
       <p className={styles.summary}>
-        此项依赖「<code>{capabilityBlockLabelOf(block.blockedBy)}</code>
+        此项依赖「<code>{dependencyTitle}</code>
         」，而后者当前未启用，因此本轮不会装载。在本页启用「
-        {capabilityBlockLabelOf(block.blockedBy)}」后，此项将随之恢复。
+        {dependencyTitle}」后，此项将随之恢复。
       </p>
     );
   }
-  if (capabilityEffectOf(block.id) === 'immediate') {
-    return (
-      <p className={styles.summary}>
-        {block.id === 'desktop-pet'
-          ? '更改立即生效；停用后关闭全部桌面宠物窗口，并移除宠物入口与设置。'
-          : '更改立即生效；停用时保留已有连接与投递记录。'}
-      </p>
-    );
+  if (block.activation === 'immediate' && block.activationDescription !== undefined) {
+    return <p className={styles.summary}>{block.activationDescription}</p>;
   }
   return null;
-}
-
-function capabilityEffectOf(id: string): 'immediate' | 'next-run' {
-  return id === 'connectors' || id === 'desktop-pet' ? 'immediate' : 'next-run';
 }
 
 /**

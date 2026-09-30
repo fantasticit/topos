@@ -10,6 +10,10 @@
       "key": "image-generation",
       "title": "图像生成",
       "description": "使用独立指派的图像模型生成并保存图片。",
+      "icon": {
+        "kind": "symbol",
+        "name": "image-square"
+      },
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

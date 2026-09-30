@@ -10,6 +10,10 @@
       "key": "app-theme",
       "title": "应用主题",
       "description": "管理主题包、主视觉和排版设置。",
+      "icon": {
+        "kind": "symbol",
+        "name": "palette"
+      },
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

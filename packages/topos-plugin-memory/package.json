@@ -11,6 +11,10 @@
       "key": "memory",
       "title": "记忆",
       "description": "在四级作用域中保存、检索并审计可持续记忆。",
+      "icon": {
+        "kind": "symbol",
+        "name": "brain"
+      },
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

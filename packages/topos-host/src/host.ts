@@ -940,8 +940,7 @@ export class ToposHost {
     }
     this.sessions.setActiveInput(sessionId, input.inputId);
     try {
-      const running = this.driver(this, { ...input, sessionId, budgetLease });
-      await running;
+      await this.driver(this, { ...input, sessionId, budgetLease });
     } catch (error: unknown) {
       /*
        * **这一轮没起来，队里压着的那句不许跟着沉掉。**

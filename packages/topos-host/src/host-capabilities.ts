@@ -13,6 +13,11 @@ export const HOST_ENV_KEYS = {
 export interface CapabilityBlock {
   readonly id: string;
   readonly packageName: string;
+  readonly title: string;
+  readonly description: string;
+  readonly icon?: Readonly<Record<string, unknown>> | undefined;
+  readonly activation: 'immediate' | 'next-run';
+  readonly activationDescription?: string | undefined;
   readonly envKey?: string | undefined;
   readonly requires: readonly string[];
   readonly pinned?: string | undefined;
@@ -22,6 +27,11 @@ export interface CapabilityBlock {
 export interface CapabilityState {
   readonly id: string;
   readonly packageName: string;
+  readonly title: string;
+  readonly description: string;
+  readonly icon?: Readonly<Record<string, unknown>> | undefined;
+  readonly activation: 'immediate' | 'next-run';
+  readonly activationDescription?: string | undefined;
   readonly enabled: boolean;
   readonly selfEnabled: boolean;
   readonly requires: readonly string[];
@@ -90,7 +100,14 @@ function blockOf(
   return Object.freeze({
     id: capability.key,
     packageName: manifest.id,
+    title: capability.title,
+    description: capability.description,
+    activation: capability.activation ?? 'next-run',
     requires: Object.freeze(requires),
+    ...(capability.icon === undefined ? {} : { icon: capability.icon }),
+    ...(capability.activationDescription === undefined
+      ? {}
+      : { activationDescription: capability.activationDescription }),
     ...(capability.environmentKey === undefined ? {} : { envKey: capability.environmentKey }),
     ...(capability.pinnedReason === undefined ? {} : { pinned: capability.pinnedReason }),
     ...(models.length === 0 ? {} : { models: Object.freeze(models) }),
@@ -201,9 +218,16 @@ export function capabilityStatesOf(input: CapabilityResolution): readonly Capabi
       Object.freeze({
         id: block.id,
         packageName: block.packageName,
+        title: block.title,
+        description: block.description,
+        activation: block.activation,
         enabled: on,
         selfEnabled,
         requires: block.requires,
+        ...(block.icon === undefined ? {} : { icon: block.icon }),
+        ...(block.activationDescription === undefined
+          ? {}
+          : { activationDescription: block.activationDescription }),
         ...(block.pinned === undefined ? {} : { pinned: block.pinned }),
         ...(locked === undefined || block.envKey === undefined ? {} : { lockedBy: block.envKey }),
         ...(blockedBy === undefined || !selfEnabled ? {} : { blockedBy }),

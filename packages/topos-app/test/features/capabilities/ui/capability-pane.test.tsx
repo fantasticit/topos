@@ -63,6 +63,31 @@ function rowOf(id: string): Element | null {
 }
 
 describe('宿主发来的能力块清单', () => {
+  it('保留插件声明的身份与生效语义，不要求 App 认识插件标识', () => {
+    const [row] = capabilityRowsOf([
+      {
+        id: 'third-party-fixture',
+        packageName: '@fixture/plugin',
+        title: '第三方能力',
+        description: '由插件清单提供的说明。',
+        icon: { kind: 'symbol', name: 'brain' },
+        activation: 'immediate',
+        activationDescription: '更改立即应用到当前运行。',
+        enabled: true,
+        selfEnabled: true,
+        requires: [],
+      },
+    ]);
+
+    expect(row).toMatchObject({
+      title: '第三方能力',
+      description: '由插件清单提供的说明。',
+      icon: { kind: 'symbol', name: 'brain' },
+      activation: 'immediate',
+      activationDescription: '更改立即应用到当前运行。',
+    });
+  });
+
   it('认得出每一行，缺字段的那些不至于把整张表拖垮', () => {
     const rows = capabilityRowsOf([
       ...WIRE,
@@ -94,6 +119,36 @@ describe('宿主发来的能力块清单', () => {
 });
 
 describe('能力块列表', () => {
+  it('直接渲染陌生插件声明的标题、说明、图标与生效语义', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          {
+            id: 'third-party-fixture',
+            packageName: '@fixture/plugin',
+            title: '第三方能力',
+            description: '由插件清单提供的说明。',
+            icon: { kind: 'symbol', name: 'brain' },
+            activation: 'immediate',
+            activationDescription: '更改立即应用到当前运行。',
+            enabled: true,
+            selfEnabled: true,
+            requires: [],
+          },
+        ])}
+      />,
+    );
+
+    expect(rowOf('third-party-fixture')?.textContent).toContain('第三方能力');
+    expect(rowOf('third-party-fixture')?.textContent).toContain('由插件清单提供的说明。');
+    expect(rowOf('third-party-fixture')?.textContent).toContain('更改立即应用到当前运行。');
+    expect(
+      rowOf('third-party-fixture')
+        ?.querySelector('[data-capability-glyph]')
+        ?.getAttribute('data-capability-glyph'),
+    ).toBe('brain');
+  });
+
   it('每一块画一行，且都标着自己是哪个包——用户要拿这个词去搜、去写配置', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} />);
 
@@ -180,7 +235,7 @@ describe('能力块列表', () => {
     ).toBe('next-run');
   });
 
-  it('连接器与桌面宠物标明即时启停，其余能力仍按下一次运行切换', () => {
+  it('按宿主声明标明即时启停，其余能力仍按下一次运行切换', () => {
     render(
       <CapabilityPane
         capabilities={capabilityRowsOf([
@@ -191,6 +246,8 @@ describe('能力块列表', () => {
             enabled: true,
             selfEnabled: true,
             requires: [],
+            activation: 'immediate',
+            activationDescription: '更改立即生效。',
           },
           {
             id: 'desktop-pet',
@@ -198,6 +255,8 @@ describe('能力块列表', () => {
             enabled: true,
             selfEnabled: true,
             requires: [],
+            activation: 'immediate',
+            activationDescription: '更改立即生效。',
           },
         ])}
       />,

@@ -11,6 +11,10 @@
       "key": "automation",
       "title": "定时任务",
       "description": "创建、管理并由本机后台服务执行定时任务。",
+      "icon": {
+        "kind": "symbol",
+        "name": "clock-countdown"
+      },
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

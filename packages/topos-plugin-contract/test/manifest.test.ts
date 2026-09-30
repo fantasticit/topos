@@ -13,6 +13,9 @@ function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
         key: 'example',
         title: '示例能力',
         description: '用于验证统一插件契约。',
+        icon: { kind: 'symbol', name: 'puzzle-piece' },
+        activation: 'immediate',
+        activationDescription: '更改立即生效。',
         defaultEnabled: true,
         dependencies: [],
         requires: [],
@@ -43,6 +46,11 @@ describe('统一插件清单', () => {
     expect(parsed.version).toBe('1.2.3');
     expect(parsed.protocol).toEqual({ major: 1, minor: 0 });
     expect(parsed.runtime).toEqual({ entry: 'dist/plugin.js' });
+    expect(parsed.capability).toMatchObject({
+      icon: { kind: 'symbol', name: 'puzzle-piece' },
+      activation: 'immediate',
+      activationDescription: '更改立即生效。',
+    });
   });
 
   it('拒绝旧 toposKernel 身份', () => {

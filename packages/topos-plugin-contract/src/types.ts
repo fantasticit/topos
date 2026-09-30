@@ -18,6 +18,12 @@ export interface PluginCapabilityDeclaration {
   readonly key: string;
   readonly title: string;
   readonly description: string;
+  /** 宿主通用图标协议；插件只声明符号或包内资源，不向 App 注册组件。 */
+  readonly icon?: Readonly<Record<string, unknown>>;
+  /** 开关在当前运行立即生效，还是下一次运行重新装配时生效。 */
+  readonly activation?: 'immediate' | 'next-run' | undefined;
+  /** `immediate` 能力可声明停用时的具体行为；由插件拥有面向用户的解释。 */
+  readonly activationDescription?: string | undefined;
   readonly defaultEnabled: boolean;
   readonly dependencies: readonly PluginDependencyDeclaration[];
   /** 运行期启用依赖，使用被依赖插件的包 id；不同于安装/加载依赖。 */
@@ -27,7 +33,6 @@ export interface PluginCapabilityDeclaration {
   readonly environmentKey?: string | undefined;
   /** 有值即能力不可停用，并向用户展示原因。 */
   readonly pinnedReason?: string | undefined;
-  readonly icon?: Readonly<Record<string, unknown>>;
 }
 
 export type PluginSurfaceSlot = 'route' | 'settings' | 'transcript-card' | 'composer-addon';

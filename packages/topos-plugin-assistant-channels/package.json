@@ -10,6 +10,12 @@
       "key": "connectors",
       "title": "助理消息通道",
       "description": "管理外部消息通道的收发、路由和投递状态。",
+      "icon": {
+        "kind": "symbol",
+        "name": "link"
+      },
+      "activation": "immediate",
+      "activationDescription": "更改立即生效；停用时保留已有连接与投递记录。",
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

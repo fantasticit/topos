@@ -11,6 +11,10 @@
       "key": "image-understanding",
       "title": "图像理解",
       "description": "读取图片内容，并把问题交给已指派的图像模型。",
+      "icon": {
+        "kind": "symbol",
+        "name": "images"
+      },
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

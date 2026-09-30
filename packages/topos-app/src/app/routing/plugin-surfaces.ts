@@ -1,4 +1,3 @@
-import { registerCapabilityLabels } from '@/features/capabilities/model/index.js';
 import { AGENT_COLLABORATION_SURFACE } from '@topos/plugin-team/browser';
 import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { lazySurface } from './lazy-surface.js';
@@ -15,7 +14,6 @@ export const PLUGIN_SURFACES = [
     return entry.agentCollaborationSurface.Component;
   }),
 ] as const;
-registerCapabilityLabels(PLUGIN_SURFACES);
 export function activePluginSurfaces(capabilities: readonly CapabilityRow[]) {
   return PLUGIN_SURFACES.filter((surface) =>
     capabilities.some(

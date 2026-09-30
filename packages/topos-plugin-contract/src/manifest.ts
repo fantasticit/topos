@@ -24,6 +24,8 @@ const CAPABILITY_KEYS = [
   'title',
   'description',
   'icon',
+  'activation',
+  'activationDescription',
   'defaultEnabled',
   'dependencies',
   'requires',
@@ -186,6 +188,14 @@ function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclara
     key: raw.key === undefined ? pluginId : stringOf(raw.key, 'toposPlugin.capability.key'),
     title: stringOf(raw.title, 'toposPlugin.capability.title'),
     description: stringOf(raw.description, 'toposPlugin.capability.description'),
+    activation:
+      raw.activation === undefined
+        ? 'next-run'
+        : memberOf(
+            raw.activation,
+            ['immediate', 'next-run'] as const,
+            'toposPlugin.capability.activation',
+          ),
     defaultEnabled: raw.defaultEnabled,
     dependencies: dependenciesOf(raw.dependencies),
     requires:
@@ -202,6 +212,14 @@ function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclara
       ? {}
       : { pinnedReason: stringOf(raw.pinnedReason, 'toposPlugin.capability.pinnedReason') }),
     ...(raw.icon === undefined ? {} : { icon: objectOf(raw.icon, 'toposPlugin.capability.icon') }),
+    ...(raw.activationDescription === undefined
+      ? {}
+      : {
+          activationDescription: stringOf(
+            raw.activationDescription,
+            'toposPlugin.capability.activationDescription',
+          ),
+        }),
   };
   return Object.freeze(capability);
 }

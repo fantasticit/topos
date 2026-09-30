@@ -11,6 +11,10 @@
       "key": "artifact",
       "title": "产物",
       "description": "起草、发布、检索并持久保留工作产物。",
+      "icon": {
+        "kind": "symbol",
+        "name": "package"
+      },
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

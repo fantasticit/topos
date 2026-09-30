@@ -58,16 +58,16 @@
 
 ## 横切旧轨
 
-| 旧轨                                              | 当前位置               | 目标原语                                   | 关闭判据                                                                                                                                    |
-| ------------------------------------------------- | ---------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `toposKernel` loader/trust/commands               | core、host、CLI        | 唯一 `toposPlugin` discovery/trust/control | 旧 manifest 拒收，loader 与 wrapper 物理删除，历史迁移有独立 proof                                                                          |
-| `CAPABILITY_BLOCKS`/`host-capabilities`           | app（host 已去静态表） | manifest capability + 通用状态控制面       | Host 已由 active bundled catalog 投影 key/requires/env/pinned/model slots；仍须删 app 的具体 id、文案与图标表，并让能力块兼容控制面最终退役 |
-| 静态 prompt 目录与 flags                          | core/host/CLI          | owned prompt contribution                  | 空 catalog 不加载任何插件 prompt；禁用立即影响后续 workspace/run                                                                            |
-| `run-wiring`/`runtime-plugin-wiring` 具体 imports | host/CLI               | registry materializer + 插件配置/slot      | 两个文件不 import 具体插件；删任一插件包仍构建                                                                                              |
-| 专用 RPC 与 DTO                                   | host/app               | generic control/subscription/presentation  | 平台 wire schema 不含插件名、领域类型或错误码                                                                                               |
-| app `PLUGIN_SURFACES`、lazy route、tool 文案表    | app/ui                 | manifest surface/action/presentation       | synthetic fixture 无 app 改动即可出现；官方 gallery 回插件包                                                                                |
-| Tauri pet/connector commands                      | desktop                | native capability proxy / signed companion | desktop 无插件 command、事件、窗口初始化分支                                                                                                |
-| Vitest alias/package dependencies/build staging   | 五个平台包             | catalog root + 独立架构 fixture            | 平台 metadata 不解析具体插件；产物仅 catalog root 含插件字节                                                                                |
+| 旧轨                                              | 当前位置        | 目标原语                                   | 关闭判据                                                                                                                                                      |
+| ------------------------------------------------- | --------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toposKernel` loader/trust/commands               | core、host、CLI | 唯一 `toposPlugin` discovery/trust/control | 旧 manifest 拒收，loader 与 wrapper 物理删除，历史迁移有独立 proof                                                                                            |
+| `CAPABILITY_BLOCKS`/`host-capabilities`           | 迁移期通用投影  | manifest capability + 通用状态控制面       | Host 已由 active bundled catalog 投影 key/requires/env/pinned/model slots；App 已删除具体 id 的名称、说明、图标与即时生效分支；仍须让能力块兼容控制面最终退役 |
+| 静态 prompt 目录与 flags                          | core/host/CLI   | owned prompt contribution                  | 空 catalog 不加载任何插件 prompt；禁用立即影响后续 workspace/run                                                                                              |
+| `run-wiring`/`runtime-plugin-wiring` 具体 imports | host/CLI        | registry materializer + 插件配置/slot      | 两个文件不 import 具体插件；删任一插件包仍构建                                                                                                                |
+| 专用 RPC 与 DTO                                   | host/app        | generic control/subscription/presentation  | 平台 wire schema 不含插件名、领域类型或错误码                                                                                                                 |
+| app `PLUGIN_SURFACES`、lazy route、tool 文案表    | app/ui          | manifest surface/action/presentation       | synthetic fixture 无 app 改动即可出现；官方 gallery 回插件包                                                                                                  |
+| Tauri pet/connector commands                      | desktop         | native capability proxy / signed companion | desktop 无插件 command、事件、窗口初始化分支                                                                                                                  |
+| Vitest alias/package dependencies/build staging   | 五个平台包      | catalog root + 独立架构 fixture            | 平台 metadata 不解析具体插件；产物仅 catalog root 含插件字节                                                                                                  |
 
 ## 行为证据索引
 
@@ -83,9 +83,12 @@
   Host 依赖、alias 或具体行为测试中。
 - 组合根生命周期：CLI `runCli` 与 host `daemon-lifecycle` 验证激活及逆序撤销。
 - 能力清单投影：17 个内置插件的 `toposPlugin.capability` 自带 key、运行依赖、环境门控、固定原因与
-  模型槽；Host `test/capability-manifest-projection.test.ts` 证明投影不 import 具体插件，
+  模型槽，并自带 title/description/icon/activation；Host `test/capability-manifest-projection.test.ts`
+  证明投影不 import 具体插件，
   `capability-blocks`/`capability-wire` 证明依赖拓扑、启停与模型绑定仍走真实控制面。这里仍是迁移期
-  兼容层，不改变 design §2 对“能力块”最终退役的裁决。
+  兼容层，不改变 design §2 对“能力块”最终退役的裁决。App `capability-pane.test.tsx` 用一个 App
+  从未见过的合成插件 id 证明标题、说明、符号与即时生效说明可直接渲染；删除 Host 的标题投影后
+  Host 用例精确红 1 条，逐字节恢复后通过。
 - automation route：插件包 `standalone-surface` 契约钉住 HTML 入口与 UI API 单轨；app
   `automation-route` 只靠 `plugin.list` 和 `plugin.surface.open` 进入隔离 iframe。把 manifest
   入口改回旧 JS 后契约用例 1 条变红，恢复后全包 554 条通过。

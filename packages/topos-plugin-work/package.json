@@ -10,6 +10,10 @@
       "key": "work",
       "title": "工作项",
       "description": "管理可恢复的工作项树、后台执行与依赖约束。",
+      "icon": {
+        "kind": "symbol",
+        "name": "list-checks"
+      },
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

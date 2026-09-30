@@ -10,6 +10,12 @@
       "key": "desktop-pet",
       "title": "桌面宠物",
       "description": "安装和管理桌面宠物资源。",
+      "icon": {
+        "kind": "symbol",
+        "name": "paw-print"
+      },
+      "activation": "immediate",
+      "activationDescription": "更改立即生效；停用后关闭全部桌面宠物窗口，并移除宠物入口与设置。",
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

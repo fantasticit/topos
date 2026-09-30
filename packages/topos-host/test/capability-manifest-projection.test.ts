@@ -45,6 +45,9 @@ describe('manifest → 能力块', () => {
       key: 'image',
       title: '图像',
       description: '图像能力',
+      icon: { kind: 'symbol', name: 'image-square' },
+      activation: 'immediate',
+      activationDescription: '更改立即生效。',
       defaultEnabled: true,
       dependencies: [],
       requires: ['@fixture/base'],
@@ -66,6 +69,11 @@ describe('manifest → 能力块', () => {
     expect(blocks.map((one) => one.id)).toEqual(['base', 'image']);
     expect(blocks[1]).toMatchObject({
       packageName: '@fixture/image',
+      title: '图像',
+      description: '图像能力',
+      icon: { kind: 'symbol', name: 'image-square' },
+      activation: 'immediate',
+      activationDescription: '更改立即生效。',
       envKey: 'TOPOS_FIXTURE_IMAGE',
       requires: ['base'],
       models: [{ key: 'fixture.image', label: '图像模型', hint: '图片会发送到该模型。' }],

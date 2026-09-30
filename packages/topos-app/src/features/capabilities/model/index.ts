@@ -1,8 +1,4 @@
 export {
-  capabilityBlockLabelOf,
-  registerCapabilityLabels,
-} from '@/features/capabilities/model/capability-label.js';
-export {
   type KernelPluginRemoval,
   type KernelPluginRevocation,
 } from '@/features/capabilities/model/kernel-plugin-types.js';

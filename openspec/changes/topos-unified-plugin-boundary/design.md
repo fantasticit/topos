@@ -163,6 +163,7 @@ core ──────────────► no concrete plugin, no plugin
       "title": "知识库",
       "description": "维护工作区知识库及其结构化索引。",
       "icon": { "kind": "asset", "path": "assets/icon.svg" },
+      "activation": "next-run",
       "defaultEnabled": true,
       "dependencies": [],
       "modelSlots": []
@@ -211,6 +212,9 @@ core ──────────────► no concrete plugin, no plugin
 
 - 插件公开 id 仍取 npm `name`，不得再造第二个身份。需要进入路径或事件名时使用可逆、无碰撞的
   `pluginKey = "p_" + base64url(UTF8(packageName))`；禁止用字符替换式 sanitize。
+- `capability.title`、`description`、`icon` 与 `activation` 是插件拥有的展示与生效语义。平台只
+  投影和渲染通用字段，不得按插件 id 维护名称、说明、图标或“立即生效”白名单；即时生效插件可
+  用 `activationDescription` 说明停用后的具体行为。
 - 只有 `annotations` 与 `extensions.metadata` 是明确的语义惰性开放区，其中未知键可原样保留并
   忽略，且不得影响发现、权限、依赖、入口、贡献或运行行为。其他位置的未知字段无论 minor 高低
   一律标记 incompatible，且不得执行入口代码；主版本不同同样拒绝。minor 兼容只允许新增可选的

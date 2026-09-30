@@ -10,6 +10,10 @@
       "key": "workflow",
       "title": "流程",
       "description": "把可复用流程模板实例化为工作项树。",
+      "icon": {
+        "kind": "symbol",
+        "name": "flow-arrow"
+      },
       "defaultEnabled": true,
       "dependencies": [
         {

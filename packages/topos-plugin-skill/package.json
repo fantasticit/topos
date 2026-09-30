@@ -10,6 +10,10 @@
       "key": "skill",
       "title": "技能",
       "description": "按需发现、加载和安装可复用技能。",
+      "icon": {
+        "kind": "symbol",
+        "name": "sparkle"
+      },
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],

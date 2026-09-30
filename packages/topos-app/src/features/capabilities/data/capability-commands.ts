@@ -62,6 +62,15 @@ export function capabilityRowsOf(value: unknown): CapabilityRow[] {
         // 缺省按"自己那一档是开的"：老宿主不回它时，界面不该把一行开着的能力
         // 画成"用户自己关掉的"。
         selfEnabled: item.selfEnabled !== false,
+        ...(typeof item.title === 'string' ? { title: item.title } : {}),
+        ...(typeof item.description === 'string' ? { description: item.description } : {}),
+        ...(item.activation === 'immediate' || item.activation === 'next-run'
+          ? { activation: item.activation }
+          : {}),
+        ...(iconOf(item.icon) === undefined ? {} : { icon: iconOf(item.icon) }),
+        ...(typeof item.activationDescription === 'string'
+          ? { activationDescription: item.activationDescription }
+          : {}),
         ...(typeof item.pinned === 'string' ? { pinned: item.pinned } : {}),
         ...(typeof item.lockedBy === 'string' ? { lockedBy: item.lockedBy } : {}),
         ...(typeof item.blockedBy === 'string' ? { blockedBy: item.blockedBy } : {}),
@@ -70,6 +79,21 @@ export function capabilityRowsOf(value: unknown): CapabilityRow[] {
       },
     ];
   });
+}
+
+function iconOf(value: unknown): CapabilityRow['icon'] {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const icon = value as Record<string, unknown>;
+  if (typeof icon.kind !== 'string') {
+    return undefined;
+  }
+  return {
+    kind: icon.kind,
+    ...(typeof icon.name === 'string' ? { name: icon.name } : {}),
+    ...(typeof icon.path === 'string' ? { path: icon.path } : {}),
+  };
 }
 
 /**

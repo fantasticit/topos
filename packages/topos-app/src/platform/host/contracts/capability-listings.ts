@@ -15,6 +15,12 @@ import { type ModelBindingRequirements } from '@/platform/host/contracts/model-l
 export interface CapabilityRow {
   readonly id: string;
   readonly packageName: string;
+  /** 插件清单拥有的展示身份；App 不按插件 id 维护副本。 */
+  readonly title?: string | undefined;
+  readonly description?: string | undefined;
+  readonly icon?: CapabilityIcon | undefined;
+  readonly activation?: 'immediate' | 'next-run' | undefined;
+  readonly activationDescription?: string | undefined;
   /** 级联之后的结论：下一轮到底装不装。 */
   readonly enabled: boolean;
   /** 它自己那一档。与 `enabled` 不同时说明是被地基带着关的。 */
@@ -41,6 +47,12 @@ export interface CapabilityRow {
    * 页面之间来回：能力的开关在这边，能力用哪个模型在那边。
    */
   readonly models?: readonly CapabilityModelBinding[] | undefined;
+}
+
+export interface CapabilityIcon {
+  readonly kind: string;
+  readonly name?: string | undefined;
+  readonly path?: string | undefined;
 }
 
 /** 一格模型槽：**要什么**（`label` / `hint`）+ **现在指到哪**（`profileId`）。 */

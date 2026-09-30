@@ -12,7 +12,6 @@ import {
   setCapabilityModel,
 } from '@/features/capabilities/data/index.js';
 import {
-  capabilityBlockLabelOf,
   type KernelPluginRemoval,
   type KernelPluginRevocation,
 } from '@/features/capabilities/model/index.js';
@@ -256,14 +255,16 @@ async function assignCapabilityModel(
 ): Promise<boolean> {
   const rows = await setCapabilityModel(bridge, id, key, profileId);
   if (rows === undefined) {
+    const capabilities = await loadCapabilities(bridge);
+    const title = capabilities.find((row) => row.id === id)?.title ?? '该插件能力';
     dispatch({
       type: 'error',
       message:
-        `「${capabilityBlockLabelOf(id)}」的模型未能保存：所选的模型档案可能已被删除。` +
+        `「${title}」的模型未能保存：所选的模型档案可能已被删除。` +
         '请在「设置 → 模型」中确认该档案后重试。',
     });
     // 拉一次真实状态回来：用户改过的那个下拉得弹回它本来的样子。
-    dispatch({ type: 'hydrate', capabilities: await loadCapabilities(bridge) });
+    dispatch({ type: 'hydrate', capabilities });
     return false;
   }
   dispatch({ type: 'hydrate', capabilities: rows });
@@ -278,14 +279,16 @@ async function toggleCapability(
 ): Promise<void> {
   const rows = await setCapabilityEnabled(bridge, id, enabled);
   if (rows === undefined) {
+    const capabilities = await loadCapabilities(bridge);
+    const title = capabilities.find((row) => row.id === id)?.title ?? '该插件能力';
     dispatch({
       type: 'error',
       message:
-        `「${capabilityBlockLabelOf(id)}」无法切换：该项为必备能力，或由环境变量控制。` +
+        `「${title}」无法切换：该项为必备能力，或由环境变量控制。` +
         '请在「插件」页查看该项卡片上的说明，其中写明了当前由哪一项决定。',
     });
     // 拉一次真实状态回来：用户点过的那个开关得弹回它本来的样子。
-    dispatch({ type: 'hydrate', capabilities: await loadCapabilities(bridge) });
+    dispatch({ type: 'hydrate', capabilities });
     return;
   }
   dispatch({ type: 'hydrate', capabilities: rows });

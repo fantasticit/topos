@@ -11,6 +11,10 @@
       "key": "wiki",
       "title": "知识库",
       "description": "在工作区中建立由模型维护、可持续阅读的知识库。",
+      "icon": {
+        "kind": "symbol",
+        "name": "book-open"
+      },
       "defaultEnabled": true,
       "dependencies": [],
       "requires": [],
