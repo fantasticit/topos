@@ -4,10 +4,31 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { activatePlugin, createScopeEpoch, ScopeExpiredError } from '@/index.js';
 
-const manifest = {
+const manifest: ToposPluginManifest = {
   id: '@scope/example-plugin',
   version: '1.0.0',
-} as ToposPluginManifest;
+  protocol: { major: 1, minor: 0 },
+  runtime: { entry: 'dist/plugin.js' },
+  capability: {
+    title: '示例插件',
+    description: '验证激活事务。',
+    defaultEnabled: true,
+    dependencies: [],
+    modelSlots: [],
+  },
+  declares: {
+    tools: [{ id: 'one' }],
+    prompts: [{ id: 'two' }],
+    controls: [],
+    surfaces: [],
+    appActions: [],
+    events: [],
+    interceptors: [],
+    backgroundServices: [],
+    providedSlots: [],
+    consumedSlots: [],
+  },
+};
 
 describe('插件激活事务', () => {
   it('后续注册失败时按逆序撤销本次已登记的贡献', async () => {
@@ -18,10 +39,10 @@ describe('插件激活事务', () => {
         manifest,
         generation: 4,
         activate(registrar: PluginRegistrar) {
-          registrar.register('tool', 'one', () => {
+          registrar.register('tool', 'one', { execute: 'one' }, () => {
             order.push('one');
           });
-          registrar.register('prompt', 'two', () => {
+          registrar.register('prompt', 'two', { render: 'two' }, () => {
             order.push('two');
           });
           throw new Error('boom');
@@ -39,8 +60,8 @@ describe('插件激活事务', () => {
       manifest,
       generation: 1,
       activate(registrar) {
-        registrar.register('tool', 'one', first);
-        registrar.register('prompt', 'two', second);
+        registrar.register('tool', 'one', { execute: 'one' }, first);
+        registrar.register('prompt', 'two', { render: 'two' }, second);
       },
     });
 
@@ -49,6 +70,29 @@ describe('插件激活事务', () => {
 
     expect(second).toHaveBeenCalledTimes(1);
     expect(first).toHaveBeenCalledTimes(1);
+  });
+
+  it('实际贡献多于声明时拒绝并回滚，少于声明时报告缺失', async () => {
+    const dispose = vi.fn();
+    await expect(
+      activatePlugin({
+        manifest,
+        generation: 1,
+        activate(registrar) {
+          registrar.register('tool', 'undeclared', {}, dispose);
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'PLUGIN_UNDECLARED' });
+    expect(dispose).toHaveBeenCalledTimes(1);
+
+    const partial = await activatePlugin({
+      manifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('tool', 'one', {}, vi.fn());
+      },
+    });
+    expect(partial.missingDeclarations).toEqual(['prompt:two']);
   });
 });
 

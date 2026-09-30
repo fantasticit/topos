@@ -2,6 +2,52 @@
   "name": "@topos/plugin-image-understanding",
   "version": "0.0.1",
   "description": "Topos 图像理解插件：把工作区里的图交给用户为这一块指派的模型看，回一段文字（image_describe）",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "图像理解",
+      "description": "读取图片内容，并把问题交给已指派的图像模型。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "modelSlots": [
+        {
+          "key": "topos.image-understanding",
+          "title": "图像理解模型",
+          "requirements": {
+            "anyOf": [
+              {
+                "purpose": "chat",
+                "inputModalities": ["image"],
+                "outputModalities": ["text"]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "declares": {
+      "tools": [
+        {
+          "id": "image_describe",
+          "title": "理解图片",
+          "icon": { "kind": "symbol", "name": "image" },
+          "presentation": { "kind": "descriptor", "version": 1 }
+        }
+      ],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -29,7 +75,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

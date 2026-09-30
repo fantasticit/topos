@@ -74,6 +74,28 @@ describe('统一插件清单', () => {
       parseToposPluginManifest(manifest({ runtime: { entry: '../outside.js' } })),
     ).toThrowError(/包根/u);
   });
+
+  it('解析带语义版本范围和可选性的依赖声明', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        capability: {
+          title: '示例能力',
+          description: '用于验证统一插件契约。',
+          defaultEnabled: true,
+          dependencies: [
+            { id: '@scope/required', range: '^1.2.0', required: true },
+            { id: '@scope/optional', range: '>=2.0.0 <3.0.0', required: false },
+          ],
+          modelSlots: [],
+        },
+      }),
+    );
+
+    expect(parsed.capability.dependencies).toEqual([
+      { id: '@scope/required', range: '^1.2.0', required: true },
+      { id: '@scope/optional', range: '>=2.0.0 <3.0.0', required: false },
+    ]);
+  });
 });
 
 describe('插件键编码', () => {

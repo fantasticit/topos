@@ -16,12 +16,48 @@ export interface PluginActivationRequest extends ToposPluginModule {
 export interface PluginActivation {
   readonly plugin: PluginIdentity;
   readonly registrations: readonly RegistrationHandle[];
+  readonly contributions: readonly PluginContribution[];
+  readonly missingDeclarations: readonly string[];
   revoke(): Promise<void>;
 }
 
-interface OwnedRegistration extends RegistrationHandle {
-  readonly contributionKind: string;
-  readonly contributionId: string;
+export interface PluginContribution {
+  readonly kind: string;
+  readonly id: string;
+  readonly value: unknown;
+}
+
+export class PluginActivationError extends Error {
+  readonly code: 'PLUGIN_UNDECLARED' | 'PLUGIN_CONTRIBUTION_CONFLICT';
+
+  constructor(code: PluginActivationError['code'], message: string) {
+    super(message);
+    this.name = 'PluginActivationError';
+    this.code = code;
+  }
+}
+
+function idsOf(items: readonly unknown[]): readonly string[] {
+  return items.flatMap((item) => {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      return [];
+    }
+    const id = (item as Readonly<Record<string, unknown>>).id;
+    return typeof id === 'string' ? [id] : [];
+  });
+}
+
+function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
+  const declarations = manifest.declares;
+  return new Set([
+    ...idsOf(declarations.tools).map((id) => `tool:${id}`),
+    ...idsOf(declarations.prompts).map((id) => `prompt:${id}`),
+    ...declarations.controls.map((id) => `control:${id}`),
+    ...idsOf(declarations.events).map((id) => `event:${id}`),
+    ...idsOf(declarations.interceptors).map((id) => `interceptor:${id}`),
+    ...idsOf(declarations.backgroundServices).map((id) => `background-service:${id}`),
+    ...idsOf(declarations.providedSlots).map((id) => `provided-slot:${id}`),
+  ]);
 }
 
 function registration(
@@ -29,7 +65,7 @@ function registration(
   contributionKind: string,
   contributionId: string,
   revokeContribution: () => void | Promise<void>,
-): OwnedRegistration {
+): RegistrationHandle {
   const scope = Object.freeze({ kind: 'process' as const, id: plugin.id, epoch: 0 });
   let revoked = false;
   return Object.freeze({
@@ -65,7 +101,8 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
     version: request.manifest.version,
     generation: request.generation,
   });
-  const handles: OwnedRegistration[] = [];
+  const handles: RegistrationHandle[] = [];
+  const contributions: PluginContribution[] = [];
   const scope = createScopeEpoch('process', plugin.id);
   const registrar: PluginRegistrar = Object.freeze({
     plugin,
@@ -73,9 +110,17 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
     register(
       contributionKind: string,
       contributionId: string,
-      revokeContribution: () => void | Promise<void>,
+      value: unknown,
+      revokeContribution: () => void | Promise<void> = () => {},
     ) {
       scope.handle().assertActive();
+      const key = `${contributionKind}:${contributionId}`;
+      if (contributions.some((one) => `${one.kind}:${one.id}` === key)) {
+        throw new PluginActivationError(
+          'PLUGIN_CONTRIBUTION_CONFLICT',
+          `插件 ${plugin.id} 重复注册贡献 ${key}。`,
+        );
+      }
       const handle = registration(
         plugin,
         contributionKind,
@@ -83,12 +128,21 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
         revokeContribution,
       );
       handles.push(handle);
+      contributions.push(Object.freeze({ kind: contributionKind, id: contributionId, value }));
       return handle;
     },
   });
 
   try {
     await request.activate(registrar);
+    const declared = declaredKeys(request.manifest);
+    const extra = contributions.find((one) => !declared.has(`${one.kind}:${one.id}`));
+    if (extra !== undefined) {
+      throw new PluginActivationError(
+        'PLUGIN_UNDECLARED',
+        `插件 ${plugin.id} 注册了未声明的贡献 ${extra.kind}:${extra.id}。`,
+      );
+    }
   } catch (error) {
     scope.expire();
     const rollbackErrors = await revokeReverse(handles);
@@ -103,9 +157,15 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
   }
 
   let revoked = false;
+  const registered = new Set(contributions.map((one) => `${one.kind}:${one.id}`));
+  const missingDeclarations = [...declaredKeys(request.manifest)]
+    .filter((key) => !registered.has(key))
+    .sort();
   return Object.freeze({
     plugin,
     registrations: Object.freeze([...handles]),
+    contributions: Object.freeze([...contributions]),
+    missingDeclarations: Object.freeze(missingDeclarations),
     async revoke() {
       if (revoked) {
         return;

@@ -17,6 +17,8 @@ export interface PluginScopeIdentity {
 export interface RegistrationHandle {
   readonly plugin: PluginIdentity;
   readonly scope: PluginScopeIdentity;
+  readonly contributionKind: string;
+  readonly contributionId: string;
   revoke(): void | Promise<void>;
 }
 
@@ -26,7 +28,8 @@ export interface PluginRegistrar {
   register(
     contributionKind: string,
     contributionId: string,
-    revoke: () => void | Promise<void>,
+    value: unknown,
+    revoke?: () => void | Promise<void>,
   ): RegistrationHandle;
 }
 

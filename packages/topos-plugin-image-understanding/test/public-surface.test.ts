@@ -4,7 +4,7 @@
  *  - 用例可以走 `@core/...`（直通 core 包内路径，见 `vitest.config.ts`），
  *    **`src/` 一个字节都不许用**——用了就等于把 core 的内部结构当成契约，而且发布出去
  *    根本跑不起来：`@core` 只存在于测试解析器里，产物里没有这条别名。
- *  - 本包发布时只依赖 `@topos/core` 一个包。
+ *  - 本包发布时只依赖 core 的公开面与统一插件 node API。
  *
  * 外加一条**本包特有**的，它是这个包存在方式的机器版本：
  * **`src/` 里不许出现 `fetch`、端点、密钥。** 出网整个住在组合根交进来的 `ImageUnderstandingPort`
@@ -47,6 +47,7 @@ describe('产线代码的 import 面', () => {
       '@topos/core',
       '@topos/core/extension',
       '@topos/core/tool-guard',
+      '@topos/plugin-node-api',
       /*
        * **`node:path` 与 `node:url` 不在这张表上，那是提示词目录一起走的。**
        * 它们此前只服务提示词目录常量（从模块位置回推包根），而本包一节提示词都不贡献

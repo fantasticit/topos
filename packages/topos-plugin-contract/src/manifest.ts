@@ -2,6 +2,7 @@ import {
   PluginManifestError,
   type PluginCapabilityDeclaration,
   type PluginContributionDeclarations,
+  type PluginDependencyDeclaration,
   type PluginProtocolVersion,
   type ToposPluginManifest,
 } from './types.js';
@@ -76,6 +77,26 @@ function stringArrayOf(value: unknown, name: string): readonly string[] {
   return items as readonly string[];
 }
 
+function dependencyOf(value: unknown, index: number): PluginDependencyDeclaration {
+  const name = `toposPlugin.capability.dependencies[${index}]`;
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, ['id', 'range', 'required'], name);
+  if (typeof raw.required !== 'boolean') {
+    return fail(`${name}.required 必须是布尔值。`);
+  }
+  return Object.freeze({
+    id: stringOf(raw.id, `${name}.id`),
+    range: stringOf(raw.range, `${name}.range`),
+    required: raw.required,
+  });
+}
+
+function dependenciesOf(value: unknown): readonly PluginDependencyDeclaration[] {
+  return Object.freeze(
+    arrayOf(value, 'toposPlugin.capability.dependencies').map(dependencyOf),
+  );
+}
+
 function protocolOf(value: unknown): PluginProtocolVersion {
   const text = stringOf(value, 'toposPlugin.protocol');
   const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/u.exec(text);
@@ -108,7 +129,7 @@ function capabilityOf(value: unknown): PluginCapabilityDeclaration {
     title: stringOf(raw.title, 'toposPlugin.capability.title'),
     description: stringOf(raw.description, 'toposPlugin.capability.description'),
     defaultEnabled: raw.defaultEnabled,
-    dependencies: stringArrayOf(raw.dependencies, 'toposPlugin.capability.dependencies'),
+    dependencies: dependenciesOf(raw.dependencies),
     modelSlots: arrayOf(raw.modelSlots, 'toposPlugin.capability.modelSlots'),
     ...(raw.icon === undefined ? {} : { icon: objectOf(raw.icon, 'toposPlugin.capability.icon') }),
   };

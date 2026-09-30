@@ -1152,6 +1152,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-node-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-node-api
     devDependencies:
       '@types/node':
         specifier: ^22.7.4

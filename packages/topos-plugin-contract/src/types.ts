@@ -7,11 +7,17 @@ export interface PluginRuntimeDeclaration {
   readonly entry: string;
 }
 
+export interface PluginDependencyDeclaration {
+  readonly id: string;
+  readonly range: string;
+  readonly required: boolean;
+}
+
 export interface PluginCapabilityDeclaration {
   readonly title: string;
   readonly description: string;
   readonly defaultEnabled: boolean;
-  readonly dependencies: readonly string[];
+  readonly dependencies: readonly PluginDependencyDeclaration[];
   readonly modelSlots: readonly unknown[];
   readonly icon?: Readonly<Record<string, unknown>>;
 }
@@ -38,6 +44,50 @@ export interface ToposPluginManifest {
   readonly declares: PluginContributionDeclarations;
   readonly annotations?: Readonly<Record<string, unknown>>;
   readonly extensions?: Readonly<{ metadata?: Readonly<Record<string, unknown>> }>;
+}
+
+export const PLUGIN_STATES = [
+  'discovered',
+  'approval-required',
+  'disabled',
+  'activating',
+  'active',
+  'incompatible',
+  'migration-pending',
+  'unavailable',
+  'degraded',
+  'failed',
+  'draining',
+  'disabled-with-leaks',
+] as const;
+export type PluginState = (typeof PLUGIN_STATES)[number];
+
+export type PluginProtocolNegotiation =
+  | {
+      readonly compatible: true;
+      readonly supported: PluginProtocolVersion;
+      readonly requested: PluginProtocolVersion;
+    }
+  | {
+      readonly compatible: false;
+      readonly code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED';
+      readonly supported: PluginProtocolVersion;
+      readonly requested: PluginProtocolVersion;
+    };
+
+export function negotiatePluginProtocol(
+  requested: PluginProtocolVersion,
+  supported: PluginProtocolVersion,
+): PluginProtocolNegotiation {
+  if (requested.major !== supported.major) {
+    return Object.freeze({
+      compatible: false,
+      code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
+      supported,
+      requested,
+    });
+  }
+  return Object.freeze({ compatible: true, supported, requested });
 }
 
 export class PluginManifestError extends Error {
