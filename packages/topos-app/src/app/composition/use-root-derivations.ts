@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 
 import { retrieveArtifact, retrieveThumbnail } from '@/app/composition/app-flows.js';
 import { composeSkillTask, composeTask } from '@/app/composition/compose-task.js';
@@ -17,6 +17,12 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
 import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { titledSessions } from '@/features/conversation/model/index.js';
+
+export function useLatestRef<T>(value: T) {
+  const ref = useRef(value);
+  ref.current = value;
+  return ref;
+}
 
 export function useAppearanceFailure(dispatch: (action: LiveAction) => void) {
   return useCallback(

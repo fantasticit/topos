@@ -132,6 +132,8 @@ export function initialState(): AppState {
   };
 }
 
+export const initialStateFrom = (value: AppState | undefined): AppState => value ?? initialState();
+
 export function desktopPetPropsOf(
   state: AppState,
   inlinePetVisible = true,

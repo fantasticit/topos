@@ -38,11 +38,11 @@ import { SubmitError } from '@/features/conversation/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
 import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
-import { useCallback, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useMemo, useReducer } from 'react';
 
 import { StartupCurtainGate } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
-import { desktopPetPropsOf, initialState, reduceApp } from '@/app/composition/app-state.js';
+import { desktopPetPropsOf, initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
 import {
   desktopPreferencePortsOf,
   useDesktopPreferenceSynchronization,
@@ -54,6 +54,7 @@ import {
   useHistoricalColumns,
   useInputHistory,
   useLaunchpadAssets,
+  useLatestRef,
   useLocalPagePreview,
   useRetrievalPorts,
   useRootVisuals,
@@ -100,46 +101,43 @@ const NO_WORKSPACES = [] as const;
 
 export function AppWorkspace(props: AppProps) {
   // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
-  const [state, dispatch] = useReducer(
-    reduceApp,
-    props.initial,
-    (value) => value ?? initialState(),
-  );
+  const [state, dispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
   const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
-  const currentRef = useRef(state.currentSessionId);
-  currentRef.current = state.currentSessionId;
-  const routeRef = useRef(state.route);
-  routeRef.current = state.route;
-  const liveDispatch = useCallback((action: LiveAction) => {
-    dispatchLive(action);
-    /*
-     * **这里只认 `frame`，不认 `frames`，而那是对的。**
-     *
-     * 批量那一档只在 `attach` 之后产生，而 `attach` 只对**已经是当前**的那条会话发生
-     * （`use-session-attach.ts`）——它要跟的那个"跟过去"因此早就发生过了。写成第三处
-     * 按类型分流的地方却不同步，是 `envelope.ts` 的 `wireEnvelope` 点名要防的坑，
-     * 所以这条不同步是**记下来的**，不是漏掉的。
-     */
-    if (action.type === 'envelope' && action.envelope.type === 'frame') {
+  const currentRef = useLatestRef(state.currentSessionId);
+  const routeRef = useLatestRef(state.route);
+  const liveDispatch = useCallback(
+    (action: LiveAction) => {
+      dispatchLive(action);
       /*
-       * **只在"用户没在看别的东西"时才跟过去。**
+       * **这里只认 `frame`，不认 `frames`，而那是对的。**
        *
-       * `select-session` 会强制 `route: 'transcript'`（`app-state.ts`），而流式
-       * 输出期间 delta 每秒几十条。原来的条件是"当前会话的帧就跟"，于是用户点进
-       * 资料库 / 连接器 / 工作流，下一帧就把他弹回对话页——那几个页面在模型说话
-       * 期间事实上不可达。
-       *
-       * 从起始页跟过去仍然要保留：那正是"刚发完一句话，画面转到对话里"。
-       * **但只跟当前这条**——只写"在起始页就跟"的话，用户点了新建回到起始页时，
-       * 上一条还在流式输出的会话每来一帧都把他拽回去。那不是修好了劫持，
-       * 是把它换了个方向（实测复现）。
+       * 批量那一档只在 `attach` 之后产生，而 `attach` 只对**已经是当前**的那条会话发生
+       * （`use-session-attach.ts`）——它要跟的那个"跟过去"因此早就发生过了。写成第三处
+       * 按类型分流的地方却不同步，是 `envelope.ts` 的 `wireEnvelope` 点名要防的坑，
+       * 所以这条不同步是**记下来的**，不是漏掉的。
        */
-      const sessionId = action.envelope.sessionId;
-      if (shouldFollowSession(routeRef.current, currentRef.current, sessionId)) {
-        dispatch({ type: 'select-session', sessionId });
+      if (action.type === 'envelope' && action.envelope.type === 'frame') {
+        /*
+         * **只在"用户没在看别的东西"时才跟过去。**
+         *
+         * `select-session` 会强制 `route: 'transcript'`（`app-state.ts`），而流式
+         * 输出期间 delta 每秒几十条。原来的条件是"当前会话的帧就跟"，于是用户点进
+         * 资料库 / 连接器 / 工作流，下一帧就把他弹回对话页——那几个页面在模型说话
+         * 期间事实上不可达。
+         *
+         * 从起始页跟过去仍然要保留：那正是"刚发完一句话，画面转到对话里"。
+         * **但只跟当前这条**——只写"在起始页就跟"的话，用户点了新建回到起始页时，
+         * 上一条还在流式输出的会话每来一帧都把他拽回去。那不是修好了劫持，
+         * 是把它换了个方向（实测复现）。
+         */
+        const sessionId = action.envelope.sessionId;
+        if (shouldFollowSession(routeRef.current, currentRef.current, sessionId)) {
+          dispatch({ type: 'select-session', sessionId });
+        }
       }
-    }
-  }, []);
+    },
+    [currentRef, routeRef],
+  );
   const bridge = useHostRuntime(props.bridge, liveDispatch);
   const workspaceService = useMemo(() => createWorkspaceService(bridge), [bridge]);
   const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);
