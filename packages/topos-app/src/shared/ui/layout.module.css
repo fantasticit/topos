@@ -68,7 +68,7 @@
 :global(html[data-platform='windows'][data-titlebar='overlay']) .main {
   border-top: 1px solid hsl(var(--border));
   border-left: 1px solid hsl(var(--border));
-  border-top-left-radius: var(--radius-panel);
+  border-top-left-radius: var(--radius-control);
 }
 
 /*

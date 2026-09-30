@@ -6,12 +6,15 @@ import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
 import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
+import library from '@/features/library/ui/app-library.module.css';
 import { applyWindowChromeFromEnv } from '@/platform/desktop/window-chrome.js';
 import { BrandLockup } from '@/shared/ui/BrandLockup.js';
+import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import layout from '@/shared/ui/layout.module.css';
 import sidebar from '@/shared/ui/sidebar.module.css';
 import '@/shared/theme/antd-button.css';
+import '@/shared/theme/antd-modal.css';
 import '@/shared/theme/native-chrome.css';
 import '@/shared/theme/tokens.css';
 import 'antd/dist/reset.css';
@@ -20,6 +23,7 @@ const params = new URLSearchParams(location.search);
 const platform = params.get('platform') ?? 'macos';
 const scheme = params.get('theme') === 'dark' ? 'dark' : 'light';
 const contentMode = params.get('content') === 'pane' ? 'pane' : 'conversation';
+const modalOpen = params.get('modal') === 'open';
 const compactViewport = window.innerWidth <= 760;
 const sidebarCollapsed = compactViewport || params.get('sidebar') === 'collapsed';
 const userAgent = platform === 'windows' ? 'Windows NT 10.0' : 'Macintosh; Mac OS X';
@@ -81,7 +85,16 @@ function Preview() {
           />
         }
         sidebar={sidebarCollapsed ? null : <Sidebar />}
-        overlays={null}
+        overlays={
+          modalOpen ? (
+            <AppModal open centered footer={null} width={720} onCancel={() => undefined}>
+              <section data-preview-layer-modal="true" style={{ minHeight: 360, padding: 24 }}>
+                <h2>设置</h2>
+                <p>应用级模态层必须完整覆盖文件预览。</p>
+              </section>
+            </AppModal>
+          ) : null
+        }
       >
         <main className={layout.main} data-main={contentMode}>
           <span
@@ -136,13 +149,28 @@ function Preview() {
             </section>
             {contentMode === 'conversation' ? (
               <aside className={layout.previewColumn} data-preview-column="true">
-                <header className={layout.inspectorHeader} data-inspector-header="true">
-                  <ChatCircleDots size={17} />
-                  <strong>文件预览</strong>
-                </header>
-                <div style={{ padding: 20 }}>
-                  <strong>desktop-shell-design.md</strong>
-                  <p style={{ opacity: 0.6 }}>预览固定在窗口最右侧</p>
+                <div className={modalOpen ? library.previewPane : undefined}>
+                  <header className={layout.inspectorHeader} data-inspector-header="true">
+                    <ChatCircleDots size={17} />
+                    <strong>文件预览</strong>
+                  </header>
+                  <div style={{ padding: 20 }}>
+                    <strong>desktop-shell-design.md</strong>
+                    <p style={{ opacity: 0.6 }}>预览固定在窗口最右侧</p>
+                  </div>
+                  {modalOpen ? (
+                    <div
+                      data-preview-sdk-layer="true"
+                      style={{
+                        position: 'fixed',
+                        inset: '60px 0 0 auto',
+                        width: '42%',
+                        zIndex: 9999,
+                        background:
+                          'linear-gradient(180deg, #111827 0 40%, #8b2431 40% 76%, #111827 76%)',
+                      }}
+                    />
+                  ) : null}
                 </div>
               </aside>
             ) : null}

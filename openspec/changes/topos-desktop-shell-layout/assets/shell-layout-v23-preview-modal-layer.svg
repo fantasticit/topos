@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 1440 720">
+  <rect width="1440" height="720" fill="#101114"/>
+  <text x="64" y="62" fill="#f5f5f6" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="26" font-weight="700">文件预览与设置弹窗层级</text>
+  <text x="64" y="94" fill="#9b9da3" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">预览 SDK 的内部层级必须被限制在预览栏内；应用级模态层始终位于其上。</text>
+  <g transform="translate(64 136)">
+    <text fill="#e4e4e7" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="600">修复前 · 内部 z-index 逃逸</text>
+    <rect y="24" width="624" height="500" rx="18" fill="#f7f7f8"/><rect y="24" width="624" height="46" rx="18" fill="#ebecef"/><rect y="54" width="624" height="16" fill="#ebecef"/>
+    <circle cx="24" cy="47" r="6" fill="#ff5f57"/><circle cx="44" cy="47" r="6" fill="#febc2e"/><circle cx="64" cy="47" r="6" fill="#28c840"/>
+    <rect x="22" y="92" width="170" height="406" rx="12" fill="#ececef"/><rect x="214" y="92" width="372" height="366" rx="16" fill="#fff" stroke="#d9dadd"/>
+    <text x="238" y="130" fill="#24262b" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">设置</text>
+    <rect x="238" y="158" width="160" height="12" rx="6" fill="#d6d7da"/><rect x="238" y="184" width="238" height="10" rx="5" fill="#e6e6e8"/>
+    <rect x="392" y="108" width="218" height="350" rx="10" fill="#172033"/><rect x="392" y="250" width="218" height="132" fill="#8b2431"/>
+    <text x="416" y="290" fill="#fff" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="19" font-weight="700">预览遮住弹窗</text>
+    <path d="M368 267h-54m8-8-8 8 8 8" fill="none" stroke="#ff6b6b" stroke-width="3"/>
+    <text x="238" y="432" fill="#a24149" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">第三方 9999 直接进入应用层级</text>
+  </g>
+  <g transform="translate(752 136)">
+    <text fill="#e4e4e7" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="600">修复后 · 预览边界隔离</text>
+    <rect y="24" width="624" height="500" rx="18" fill="#f7f7f8"/><rect y="24" width="624" height="46" rx="18" fill="#ebecef"/><rect y="54" width="624" height="16" fill="#ebecef"/>
+    <circle cx="24" cy="47" r="6" fill="#ff5f57"/><circle cx="44" cy="47" r="6" fill="#febc2e"/><circle cx="64" cy="47" r="6" fill="#28c840"/>
+    <rect x="22" y="92" width="170" height="406" rx="12" fill="#ececef"/>
+    <rect x="392" y="108" width="218" height="350" rx="10" fill="#172033"/><rect x="392" y="250" width="218" height="132" fill="#8b2431"/>
+    <rect x="214" y="92" width="372" height="366" rx="16" fill="#fff" stroke="#d9dadd"/>
+    <text x="238" y="130" fill="#24262b" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">设置</text>
+    <rect x="238" y="158" width="160" height="12" rx="6" fill="#d6d7da"/><rect x="238" y="184" width="300" height="10" rx="5" fill="#e6e6e8"/>
+    <rect x="238" y="222" width="138" height="86" rx="12" fill="#fafafa" stroke="#d9dadd"/><rect x="392" y="222" width="146" height="86" rx="12" fill="#fafafa" stroke="#d9dadd"/>
+    <circle cx="556" cy="122" r="14" fill="#f1f1f2"/><path d="M550 116l12 12m0-12-12 12" stroke="#55585e" stroke-width="2"/>
+    <path d="M368 396h-54m8-8-8 8 8 8" fill="none" stroke="#38a169" stroke-width="3"/>
+    <text x="238" y="432" fill="#2f7d50" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">设置遮罩与内容完整覆盖预览</text>
+  </g>
+  <rect x="64" y="680" width="1312" height="1" fill="#292b30"/>
+  <text x="64" y="704" fill="#7f8289" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">v23 · 2026-09-30 · isolation: isolate 将第三方层级限制在文件预览宿主内</text>
+</svg>

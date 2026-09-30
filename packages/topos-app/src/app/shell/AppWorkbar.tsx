@@ -19,6 +19,13 @@ const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   workflows: '插件',
 };
 
+const PLUGIN_PAGE_ROUTES: ReadonlySet<MainRoute> = new Set([
+  'connectors',
+  'skills',
+  'expert-skills',
+  'workflows',
+]);
+
 /** 工作区第二层标题行：任务标题留在主列，右侧预览拥有自己的同级标题。 */
 export function AppWorkbar(props: {
   readonly route: MainRoute;
@@ -47,11 +54,13 @@ export function AppWorkbar(props: {
     ROUTE_TITLES[props.route] ??
     PLUGIN_SURFACES.find((surface) => surface.id === props.route)?.title;
   const hasRouteTitle = title !== undefined || props.leading !== undefined;
+  const workbarSurface = PLUGIN_PAGE_ROUTES.has(props.route) ? 'plugins' : undefined;
   return (
     <header
       data-testid="workbar"
       data-workbar="immersive"
       data-workbar-layout={hasRouteTitle ? 'pane' : 'conversation'}
+      data-workbar-surface={workbarSurface}
       data-connected={String(props.connected)}
       data-window-controls-layout="content"
       data-tauri-drag-region

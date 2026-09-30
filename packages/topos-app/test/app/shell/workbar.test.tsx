@@ -115,6 +115,18 @@ describe('沉浸式工作栏说得出当前状态', () => {
       'agent-collaboration',
     );
   });
+
+  it('插件页及兼容路由发布同一工作栏页面语义', () => {
+    for (const route of ['connectors', 'skills', 'expert-skills', 'workflows'] as const) {
+      cleanup();
+      render(<AppWorkbar route={route} connected={true} />);
+      expect(screen.getByTestId('workbar').getAttribute('data-workbar-surface')).toBe('plugins');
+    }
+
+    cleanup();
+    render(<AppWorkbar route="library" connected={true} />);
+    expect(screen.getByTestId('workbar').hasAttribute('data-workbar-surface')).toBe(false);
+  });
 });
 
 describe('只呈现有真实能力的信息', () => {
@@ -142,7 +154,9 @@ describe('只呈现有真实能力的信息', () => {
     window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
 
     render(<AppWorkbar route="launchpad" connected={true} />);
-    expect(screen.getByTestId('workbar').getAttribute('data-window-controls-layout')).toBe('content');
+    expect(screen.getByTestId('workbar').getAttribute('data-window-controls-layout')).toBe(
+      'content',
+    );
     expect(
       screen.getByTestId('workbar').querySelectorAll('[data-window-controls-balance]'),
     ).toHaveLength(0);
