@@ -31,7 +31,12 @@ export interface BundledPluginLoadOptions {
 
 function within(root: string, candidate: string): boolean {
   const relative = path.relative(path.resolve(root), path.resolve(candidate));
-  return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  return (
+    relative !== '' &&
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
 }
 
 function messageOf(error: unknown): string {
@@ -43,7 +48,12 @@ function rejected(
   code: BundledPluginLoadErrorCode,
   reason: string,
 ): RejectedBundledPlugin {
-  return Object.freeze({ pluginId: entry.manifest.id, packageRoot: entry.packageRoot, code, reason });
+  return Object.freeze({
+    pluginId: entry.manifest.id,
+    packageRoot: entry.packageRoot,
+    code,
+    reason,
+  });
 }
 
 async function candidateOf(
@@ -51,16 +61,17 @@ async function candidateOf(
   catalogRoot: string,
   importModule: (entryPath: string) => Promise<unknown>,
 ): Promise<PluginCandidate | RejectedBundledPlugin> {
-  if (!within(catalogRoot, entry.packageRoot)) {
+  const packageRoot = path.resolve(catalogRoot, entry.packageRoot);
+  if (!within(catalogRoot, packageRoot)) {
     return rejected(entry, 'PLUGIN_CATALOG_ROOT_VIOLATION', '插件包不在发行目录根内。');
   }
-  const entryPath = path.resolve(entry.packageRoot, entry.manifest.runtime.entry);
-  if (!within(entry.packageRoot, entryPath)) {
+  const entryPath = path.resolve(packageRoot, entry.manifest.runtime.entry);
+  if (!within(packageRoot, entryPath)) {
     return rejected(entry, 'PLUGIN_ENTRY_INVALID', '插件入口不在插件包根内。');
   }
   let actualDigest: string;
   try {
-    actualDigest = await pluginPackageDigest(entry.packageRoot);
+    actualDigest = await pluginPackageDigest(packageRoot);
   } catch (error) {
     return rejected(entry, 'PLUGIN_DIGEST_FAILED', messageOf(error));
   }
@@ -70,7 +81,7 @@ async function candidateOf(
   return Object.freeze({
     manifest: entry.manifest,
     source: 'bundled' as const,
-    packageRoot: entry.packageRoot,
+    packageRoot,
     digest: entry.digest,
     async load(): Promise<ToposPluginModule> {
       return pluginModuleOf(await importModule(entryPath));

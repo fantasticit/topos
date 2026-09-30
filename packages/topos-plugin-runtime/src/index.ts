@@ -51,3 +51,7 @@ export {
   type BundledPluginLoadResult,
   type RejectedBundledPlugin,
 } from './bundled-loader.js';
+export {
+  generateWorkspaceBundledPluginCatalog,
+  stageWorkspaceBundledPluginCatalog,
+} from './workspace-catalog.js';

@@ -1,0 +1,247 @@
+{
+  "version": 1,
+  "profiles": {
+    "cli": {
+      "plugins": [
+        {
+          "package": "@topos/plugin-work",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-subagent",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-team",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-workflow",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-memory",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-context",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-artifact",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-skill",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-image-understanding",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-image-generation",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-mcp",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-wiki",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-automation",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-external-agent",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        }
+      ]
+    },
+    "desktop": {
+      "plugins": [
+        {
+          "package": "@topos/plugin-work",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-subagent",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-team",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-workflow",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-memory",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-context",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-artifact",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-skill",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-app-theme",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-image-understanding",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-image-generation",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-mcp",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-wiki",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-automation",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-assistant-channels",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-desktop-pet",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/plugin-external-agent",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/assistant-channel-weixin",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/assistant-channel-wecom",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/connector-feishu",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/connector-github",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/connector-netease-mail",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/connector-notion",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/connector-canva",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
+          "package": "@topos/connector-tencent-meeting",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        }
+      ]
+    }
+  }
+}

@@ -8,9 +8,7 @@ import type { PluginCandidate } from './candidate-pipeline.js';
 import { importPluginModule, pluginModuleOf } from './module-loader.js';
 
 export type PluginDiscoveryErrorCode =
-  | 'PLUGIN_MANIFEST_INVALID'
-  | 'PLUGIN_DIGEST_FAILED'
-  | 'PLUGIN_ENTRY_INVALID';
+  'PLUGIN_MANIFEST_INVALID' | 'PLUGIN_DIGEST_FAILED' | 'PLUGIN_ENTRY_INVALID';
 
 export interface RejectedPluginCandidate {
   readonly directory: string;
@@ -34,16 +32,31 @@ function sha256(value: string | Uint8Array): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-async function fileDigests(root: string, current: string): Promise<readonly string[]> {
+interface PluginPackageDigestOptions {
+  readonly ignoredRootDirectories?: readonly string[];
+}
+
+async function fileDigests(
+  root: string,
+  current: string,
+  options: PluginPackageDigestOptions,
+): Promise<readonly string[]> {
   const lines: string[] = [];
   for (const entry of await readdir(current, { withFileTypes: true })) {
     const full = path.join(current, entry.name);
+    if (
+      current === root &&
+      entry.isDirectory() &&
+      options.ignoredRootDirectories?.includes(entry.name) === true
+    ) {
+      continue;
+    }
     if (entry.isSymbolicLink()) {
       throw new DigestError(`插件目录含符号链接：${full}。`);
     }
     if (entry.isDirectory()) {
       // eslint-disable-next-line no-await-in-loop -- 摘要必须覆盖确定的完整目录树。
-      lines.push(...(await fileDigests(root, full)));
+      lines.push(...(await fileDigests(root, full, options)));
     } else if (entry.isFile()) {
       // eslint-disable-next-line no-await-in-loop -- 与路径一起按确定顺序进入摘要。
       const bytes = await readFile(full);
@@ -54,8 +67,11 @@ async function fileDigests(root: string, current: string): Promise<readonly stri
   return lines;
 }
 
-export async function pluginPackageDigest(root: string): Promise<string> {
-  const lines = await fileDigests(root, root);
+export async function pluginPackageDigest(
+  root: string,
+  options: PluginPackageDigestOptions = {},
+): Promise<string> {
+  const lines = await fileDigests(root, root, options);
   return `sha256:${sha256([...lines].sort().join('\n'))}`;
 }
 
@@ -67,9 +83,7 @@ function codeOf(error: unknown): PluginDiscoveryErrorCode {
   if (error instanceof DigestError) {
     return 'PLUGIN_DIGEST_FAILED';
   }
-  return error instanceof PluginManifestError
-    ? 'PLUGIN_MANIFEST_INVALID'
-    : 'PLUGIN_ENTRY_INVALID';
+  return error instanceof PluginManifestError ? 'PLUGIN_MANIFEST_INVALID' : 'PLUGIN_ENTRY_INVALID';
 }
 
 async function readCandidate(
@@ -107,14 +121,14 @@ async function readCandidate(
   }
 }
 
-function isCandidate(
-  value: PluginCandidate | RejectedPluginCandidate,
-): value is PluginCandidate {
+function isCandidate(value: PluginCandidate | RejectedPluginCandidate): value is PluginCandidate {
   return 'manifest' in value;
 }
 
 function safeDirectory(name: string): boolean {
-  return name !== '' && name !== '.' && name !== '..' && !name.includes('/') && !name.includes('\\');
+  return (
+    name !== '' && name !== '.' && name !== '..' && !name.includes('/') && !name.includes('\\')
+  );
 }
 
 export async function discoverInstalledPlugins(

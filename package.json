@@ -31,6 +31,7 @@
     "pet:video": "node tools/pet-video/cli.mjs",
     "pet:audit": "node tools/audit-pet-keyframes.mjs",
     "pet:publish": "node tools/topos-pet-publish.mjs",
+    "plugin:catalog": "pnpm --filter @topos/plugin-contract build && pnpm --filter @topos/plugin-node-api build && pnpm --filter @topos/plugin-runtime build && node tools/generate-plugin-catalog.mjs",
     "verify": "node tools/verify-files.mjs",
     "prepare": "husky"
   },
