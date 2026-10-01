@@ -1,5 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { TrajectoryRecord } from '@/model/trajectory-model.js';
 import { TrajectoryTimeline } from '@/surface/ui/TrajectoryTimeline.js';
@@ -60,7 +61,14 @@ afterEach(cleanup);
 
 describe('轨迹概览坐标', () => {
   it('顺序模式纳入全部记录并按序号表达位置，不暗示执行跨度', () => {
-    render(<TrajectoryTimeline mode="sequence" records={records} />);
+    render(
+      <TrajectoryTimeline
+        mode="sequence"
+        onSelect={vi.fn()}
+        records={records}
+        selectedId={undefined}
+      />,
+    );
 
     const timeline = document.querySelector('[data-timeline-mode="sequence"]');
     expect(timeline?.getAttribute('data-coordinate-system')).toBe('sequence');
@@ -70,7 +78,14 @@ describe('轨迹概览坐标', () => {
   });
 
   it('时间模式用发生时刻定位、用真实耗时表达跨度，并排除无时间记录', () => {
-    render(<TrajectoryTimeline mode="duration" records={records} />);
+    render(
+      <TrajectoryTimeline
+        mode="duration"
+        onSelect={vi.fn()}
+        records={records}
+        selectedId={undefined}
+      />,
+    );
 
     const timeline = document.querySelector('[data-timeline-mode="duration"]');
     expect(timeline?.getAttribute('data-coordinate-system')).toBe('time');
@@ -87,12 +102,43 @@ describe('轨迹概览坐标', () => {
   });
 
   it('完全没有时间事实时显式降级，不再复制顺序点阵', () => {
-    render(<TrajectoryTimeline mode="duration" records={[records[3]!]} />);
+    render(
+      <TrajectoryTimeline
+        mode="duration"
+        onSelect={vi.fn()}
+        records={[records[3]!]}
+        selectedId={undefined}
+      />,
+    );
 
     const timeline = document.querySelector('[data-timeline-mode="duration"]');
     expect(timeline?.getAttribute('data-coordinate-system')).toBe('unavailable');
     expect(timeline?.getAttribute('data-omitted-count')).toBe('1');
     expect(timeline?.querySelector('[data-timeline-unavailable]')).not.toBeNull();
     expect(timeline?.querySelector('[data-timeline-record]')).toBeNull();
+  });
+
+  it('标记与账本复用记录选择行为，并支持键盘打开', async () => {
+    const onSelect = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <TrajectoryTimeline
+        mode="sequence"
+        onSelect={onSelect}
+        records={records}
+        selectedId="model-span"
+      />,
+    );
+
+    const selected = document.querySelector<HTMLElement>('[data-record-id="model-span"]');
+    const target = document.querySelector<HTMLElement>('[data-record-id="tool-span"]');
+    expect(selected?.getAttribute('aria-current')).toBe('true');
+    expect(target?.tagName).toBe('BUTTON');
+
+    target?.focus();
+    await user.keyboard('{Enter}');
+
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(onSelect).toHaveBeenCalledWith(records[2], target);
   });
 });

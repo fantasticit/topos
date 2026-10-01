@@ -1,3 +1,5 @@
+import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
+import { Button } from 'antd';
 import type { CSSProperties } from 'react';
 import type { TrajectoryLane, TrajectoryRecord } from '../../model/trajectory-model.js';
 import { durationText } from './trajectory-time.js';
@@ -16,6 +18,7 @@ type MarkKind = 'event' | 'instant' | 'span';
 
 interface TimelineMark {
   readonly key: string;
+  readonly record: TrajectoryRecord;
   readonly recordId: string;
   readonly lane: TrajectoryLane;
   readonly status: TrajectoryRecord['status'];
@@ -62,6 +65,7 @@ function sequenceModelOf(records: readonly TrajectoryRecord[]): TimelineModel {
     omittedCount: 0,
     marks: binnedMarks(records, (record, index) => ({
       key: record.id,
+      record,
       recordId: record.id,
       lane: record.lane,
       status: record.status,
@@ -93,6 +97,7 @@ function timeModelOf(records: readonly TrajectoryRecord[]): TimelineModel {
       const duration = positiveDurationOf(record);
       return {
         key: record.id,
+        record,
         recordId: record.id,
         lane: record.lane,
         status: record.status,
@@ -117,26 +122,39 @@ function markStyle(mark: TimelineMark): CSSProperties {
   };
 }
 
-function TimelineLanes({ marks }: { readonly marks: readonly TimelineMark[] }) {
+function TimelineLanes({
+  marks,
+  onSelect,
+  selectedId,
+}: {
+  readonly marks: readonly TimelineMark[];
+  readonly onSelect: (record: TrajectoryRecord, node: HTMLElement) => void;
+  readonly selectedId: string | undefined;
+}) {
   return LANES.map(({ lane, label }) => (
     <div className={styles.timelineLane} data-trajectory-lane={lane} key={lane}>
       <span className={styles.laneLabel}>{label}</span>
-      <div className={styles.laneTrack} aria-hidden="true">
+      <div className={styles.laneTrack}>
         {marks.map((mark) =>
           mark.lane === lane ? (
-            <span
-              className={styles.timelineMark}
+            <Button
+              aria-label={`${mark.record.title}：${mentionPlainText(mark.record.summary)}`}
+              aria-current={mark.recordId === selectedId ? 'true' : undefined}
+              className={styles.timelineMark ?? ''}
               data-duration-ratio={
                 mark.durationRatio === undefined ? undefined : ratioText(mark.durationRatio)
               }
               data-lane={lane}
               data-mark-kind={mark.kind}
               data-record-id={mark.recordId}
+              data-selected={String(mark.recordId === selectedId)}
               data-start-ratio={ratioText(mark.startRatio)}
               data-status={mark.status}
               data-timeline-record="true"
               key={mark.key}
+              onClick={(event) => onSelect(mark.record, event.currentTarget)}
               style={markStyle(mark)}
+              type="text"
             />
           ) : null,
         )}
@@ -168,9 +186,13 @@ function TimeAxis({ rangeMs }: { readonly rangeMs: number }) {
 export function TrajectoryTimeline({
   records,
   mode,
+  onSelect,
+  selectedId,
 }: {
   readonly records: readonly TrajectoryRecord[];
   readonly mode: TimelineMode;
+  readonly onSelect: (record: TrajectoryRecord, node: HTMLElement) => void;
+  readonly selectedId: string | undefined;
 }) {
   const model = timelineModelOf(records, mode);
   return (
@@ -191,7 +213,7 @@ export function TrajectoryTimeline({
           {mode === 'duration' ? (
             <div className={styles.timelineKey}>刻线表示瞬时记录，条形长度表示已记录耗时。</div>
           ) : null}
-          <TimelineLanes marks={model.marks} />
+          <TimelineLanes marks={model.marks} onSelect={onSelect} selectedId={selectedId} />
           {model.rangeMs === undefined ? null : <TimeAxis rangeMs={model.rangeMs} />}
           {model.omittedCount > 0 ? (
             <div className={styles.timingNotice} data-timing-notice="true">

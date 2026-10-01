@@ -120,12 +120,41 @@
   background: hsl(var(--foreground) / 0.045);
 }
 
-.timelineMark {
+.timelineMark:global(.ant-btn) {
   position: absolute;
   top: 0;
+  min-width: 0;
   height: 100%;
+  padding: 0;
+  border: 0;
   border-radius: 1px;
   background: hsl(var(--tone-slate));
+  box-shadow: none;
+  line-height: 0;
+}
+
+.timelineMark:global(.ant-btn)::before {
+  position: absolute;
+  z-index: 1;
+  inset-block: -8px;
+  inset-inline: -11px;
+  border-radius: 6px;
+  content: '';
+}
+
+.timelineMark:global(.ant-btn):hover::before,
+.timelineMark:global(.ant-btn):focus-visible::before {
+  outline: 1px solid hsl(var(--foreground) / 0.5);
+  outline-offset: -1px;
+}
+
+.timelineMark:global(.ant-btn)[data-selected='true']::after {
+  position: absolute;
+  z-index: 2;
+  inset: -4px;
+  border: 2px solid hsl(var(--foreground));
+  border-radius: 5px;
+  content: '';
 }
 
 .timelineMark[data-mark-kind='event'] {
@@ -140,20 +169,20 @@
   border-radius: 2px;
 }
 
-.timelineMark[data-lane='input'] {
+.timelineMark:global(.ant-btn)[data-lane='input'] {
   background: hsl(var(--tone-green));
 }
 
-.timelineMark[data-lane='model'] {
+.timelineMark:global(.ant-btn)[data-lane='model'] {
   background: hsl(var(--tone-violet));
 }
 
-.timelineMark[data-lane='tool'] {
+.timelineMark:global(.ant-btn)[data-lane='tool'] {
   background: hsl(var(--tone-amber));
 }
 
-.timelineMark[data-status='error'],
-.timelineMark[data-status='incomplete'] {
+.timelineMark:global(.ant-btn)[data-status='error'],
+.timelineMark:global(.ant-btn)[data-status='incomplete'] {
   outline: 1px solid hsl(var(--danger));
   outline-offset: 1px;
 }

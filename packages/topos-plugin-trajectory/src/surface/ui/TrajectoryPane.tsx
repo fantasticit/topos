@@ -156,7 +156,14 @@ export function TrajectoryPane({
             />
           </label>
         </div>
-        {model === undefined ? null : <TrajectoryTimeline mode={mode} records={model.records} />}
+        {model === undefined ? null : (
+          <TrajectoryTimeline
+            mode={mode}
+            onSelect={selectRecord}
+            records={model.records}
+            selectedId={selected?.id}
+          />
+        )}
         {error ? (
           <div className={styles.error} role="alert">
             <span>未能读取最新轨迹，当前显示上一次成功读取的内容。</span>

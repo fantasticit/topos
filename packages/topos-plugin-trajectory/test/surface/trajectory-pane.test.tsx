@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionReplay } from '@topos/core/observability';
 import { TrajectoryPane } from '@/surface/ui/TrajectoryPane.js';
@@ -43,6 +43,17 @@ const CodePreview = ({ name, text }: { name: string; text: string }) => (
   <output data-code-name={name}>{text}</output>
 );
 
+async function findLedgerButton(name: string | RegExp) {
+  const ledger = await waitFor(() => {
+    const node = document.querySelector<HTMLElement>('[data-trajectory-ledger]');
+    if (node === null) {
+      throw new Error('轨迹账本尚未就绪');
+    }
+    return node;
+  });
+  return within(ledger).findByRole('button', { name });
+}
+
 afterEach(cleanup);
 
 describe('轨迹工作面', () => {
@@ -83,9 +94,7 @@ describe('轨迹工作面', () => {
         load={async () => replay}
       />,
     );
-    await screen.findByRole('button', { name: /read/ });
-
-    fireEvent.click(screen.getByRole('button', { name: /read/ }));
+    fireEvent.click(await findLedgerButton(/read/));
 
     expect(document.querySelector('[data-trajectory-detail]')).not.toBeNull();
     expect(document.querySelector('[data-detail-duration]')?.getAttribute('data-known')).toBe(
@@ -96,6 +105,38 @@ describe('轨迹工作面', () => {
     ).toBe('unknown');
     expect(screen.getByRole('tab', { name: '参数' })).not.toBeNull();
     expect(screen.getByRole('tab', { name: '结果' })).not.toBeNull();
+  });
+
+  it('从时间线选择记录时复用账本详情与选中态，关闭后焦点返回标记', async () => {
+    render(
+      <TrajectoryPane
+        active
+        codePreview={CodePreview}
+        sessionId="session-1"
+        pulse={1}
+        load={async () => replay}
+      />,
+    );
+    const row = await findLedgerButton(/read/);
+    const marker = await waitFor(() => {
+      const node = document.querySelector<HTMLElement>(
+        '[data-trajectory-lane] [data-record-id="run-1:tool:call-1"]',
+      );
+      if (node === null) {
+        throw new Error('时间线标记尚未就绪');
+      }
+      return node;
+    });
+
+    marker.focus();
+    fireEvent.click(marker);
+
+    expect(document.querySelector('[data-trajectory-detail]')).not.toBeNull();
+    expect(marker.getAttribute('aria-current')).toBe('true');
+    expect(row.getAttribute('data-selected')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭详情' }));
+    await waitFor(() => expect(document.activeElement).toBe(marker));
   });
 
   it('只有发生时刻的新记录在详情中标记为瞬时事实', async () => {
@@ -118,7 +159,7 @@ describe('轨迹工作面', () => {
         load={async () => instantReplay}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /新记录/ }));
+    fireEvent.click(await findLedgerButton(/新记录/));
 
     expect(
       document.querySelector('[data-detail-duration]')?.getAttribute('data-timing-state'),
@@ -153,7 +194,7 @@ describe('轨迹工作面', () => {
       />,
     );
 
-    const row = await screen.findByRole('button', { name: /ai-nslide-headless-v1/ });
+    const row = await findLedgerButton(/ai-nslide-headless-v1/);
     expect(row.querySelector('[data-mention-kind="skill"]')).not.toBeNull();
     expect(row.getAttribute('aria-label')).not.toContain('@skill{');
     fireEvent.click(row);
@@ -175,7 +216,7 @@ describe('轨迹工作面', () => {
         load={async () => replay}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /read/ }));
+    fireEvent.click(await findLedgerButton(/read/));
     fireEvent.click(screen.getByRole('tab', { name: '结果' }));
 
     expect(document.querySelector('[data-code-name="trajectory-result.json"]')).not.toBeNull();
@@ -212,7 +253,7 @@ describe('轨迹工作面', () => {
         load={async () => reasoningReplay}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /助手消息/ }));
+    fireEvent.click(await findLedgerButton(/助手消息/));
     fireEvent.click(screen.getByRole('tab', { name: '思考' }));
 
     expect(document.querySelector('[data-code-name="trajectory-reasoning.md"]')).not.toBeNull();
@@ -246,7 +287,7 @@ describe('轨迹工作面', () => {
         load={async () => malformedReplay}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Bash：等待调用结果' }));
+    fireEvent.click(await findLedgerButton('Bash：等待调用结果'));
     fireEvent.click(screen.getByRole('tab', { name: '参数' }));
 
     expect(document.querySelector('[data-code-name="trajectory-input.txt"]')).not.toBeNull();
@@ -264,7 +305,7 @@ describe('轨迹工作面', () => {
         load={async () => replay}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /助手消息：开始检查/ }));
+    fireEvent.click(await findLedgerButton(/助手消息：开始检查/));
     fireEvent.click(screen.getByRole('tab', { name: '调用' }));
 
     expect(document.querySelector('[data-code-name="trajectory-calls.json"]')).not.toBeNull();
@@ -305,7 +346,7 @@ describe('轨迹工作面', () => {
         load={async () => approvalReplay}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /审批请求.*Bash/ }));
+    fireEvent.click(await findLedgerButton(/审批请求.*Bash/));
     fireEvent.click(screen.getByRole('tab', { name: '参数' }));
 
     expect(document.querySelector('[data-code-name="trajectory-input.json"]')).not.toBeNull();
@@ -344,7 +385,7 @@ describe('轨迹工作面', () => {
         load={async () => missingInputReplay}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /审批请求.*Bash/ }));
+    fireEvent.click(await findLedgerButton(/审批请求.*Bash/));
     fireEvent.click(screen.getByRole('tab', { name: '参数' }));
 
     expect(document.querySelector('[data-parameters-recorded="false"]')).not.toBeNull();
@@ -361,7 +402,7 @@ describe('轨迹工作面', () => {
         load={async () => replay}
       />,
     );
-    await screen.findByRole('button', { name: /read/ });
+    await findLedgerButton(/read/);
     const search = await screen.findByRole('searchbox');
 
     fireEvent.change(search, { target: { value: '不存在的内容' } });
@@ -392,7 +433,7 @@ describe('轨迹工作面', () => {
         load={async () => longReplay}
       />,
     );
-    await screen.findByRole('button', { name: '用户输入：记录 1' });
+    await findLedgerButton('用户输入：记录 1');
 
     expect(
       document.querySelectorAll('[data-trajectory-ledger] button[data-lane]').length,
@@ -412,7 +453,7 @@ describe('轨迹工作面', () => {
         load={async () => replay}
       />,
     );
-    await screen.findByRole('button', { name: /read/ });
+    await findLedgerButton(/read/);
 
     fireEvent.click(screen.getByRole('button', { name: '时间' }));
 
@@ -449,7 +490,7 @@ describe('轨迹工作面', () => {
         load={async () => runningReplay}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: '等待中的调用：等待调用结果' }));
+    fireEvent.click(await findLedgerButton('等待中的调用：等待调用结果'));
 
     expect(screen.queryByRole('tab', { name: '结果' })).toBeNull();
   });
@@ -467,7 +508,7 @@ describe('轨迹工作面', () => {
     );
     fireEvent.click(await screen.findByRole('button', { name: '重新加载' }));
 
-    await screen.findByRole('button', { name: /read/ });
+    await findLedgerButton(/read/);
     expect(load).toHaveBeenCalledTimes(2);
   });
 });
