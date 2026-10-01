@@ -28,6 +28,7 @@ import { skillCliCommand } from './cli-command.js';
 import { skillControl, SKILL_CONTROL_METHODS } from './control.js';
 import { createPresetSkills, createUserSkills } from './assets.js';
 import { skillExternalInput } from './external-input.js';
+import { SKILL_SURFACE } from './browser.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -77,6 +78,15 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of SKILL_CONTROL_METHODS) {
       registrar.register('control', method, skillControl);
     }
+    registrar.register(
+      'surface',
+      SKILL_SURFACE.id,
+      Object.freeze({
+        definition: SKILL_SURFACE,
+        entry: './surface/entry.js',
+        export: 'skillSurface',
+      }),
+    );
     registrar.register(
       'app-action',
       'skill-command-reservations',

@@ -1,0 +1,190 @@
+:root {
+  color-scheme: light dark;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --background: 240 6% 95%;
+  --foreground: 240 6% 11%;
+  --card: 0 0% 100%;
+  --border: 240 6% 88%;
+  --subtle: 240 4% 46%;
+  --hover-bg: hsl(var(--foreground) / 0.055);
+  --focus-ring: 0 0 0 2px hsl(211 100% 44% / 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: 0 0% 0%;
+    --foreground: 240 6% 96%;
+    --card: 240 6% 11%;
+    --border: 240 6% 20%;
+    --subtle: 240 5% 65%;
+    --hover-bg: hsl(var(--foreground) / 0.08);
+  }
+}
+
+html,
+body,
+#root {
+  min-width: 0;
+  min-height: 100%;
+  margin: 0;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.skill-page {
+  padding: 24px clamp(28px, 4vw, 56px);
+}
+
+.skill-toolbar {
+  display: grid;
+  grid-template-columns: auto 1fr auto minmax(180px, 260px) 132px minmax(140px, 180px);
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.skill-count {
+  color: hsl(var(--subtle));
+  font-size: 13px;
+}
+
+.skill-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.skill-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  gap: 4px;
+  min-height: 160px;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  background: hsl(var(--card));
+}
+
+.skill-card:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+.skill-detail {
+  display: grid;
+  grid-row: 1 / span 2;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  padding: 20px 8px 20px 20px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.skill-detail:hover {
+  background: var(--hover-bg);
+}
+
+.skill-detail:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.skill-detail strong {
+  overflow: hidden;
+  align-self: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-detail > span:last-child {
+  grid-column: 1 / -1;
+  color: hsl(var(--subtle));
+  line-height: 1.6;
+}
+
+.skill-avatar {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  object-fit: cover;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--hover-bg);
+  font-weight: 650;
+}
+
+.skill-state {
+  display: grid;
+  min-height: 240px;
+  place-items: center;
+  max-width: 70ch;
+  color: hsl(var(--subtle));
+}
+
+.skill-notice {
+  margin-bottom: 16px;
+}
+
+.skill-editor {
+  margin-top: 8px;
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  line-height: 1.6;
+}
+
+.skill-install-hint {
+  margin-top: 0;
+  color: hsl(var(--subtle));
+}
+
+.skill-install-selection {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--hover-bg);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .skill-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .skill-page {
+    padding-inline: 20px;
+  }
+
+  .skill-toolbar {
+    grid-template-columns: 1fr auto;
+  }
+
+  .skill-toolbar .ant-input-affix-wrapper,
+  .skill-toolbar .ant-select {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .skill-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
