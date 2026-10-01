@@ -61,4 +61,20 @@ describe('agent contributions', () => {
       toolExtensions: [enabledTool],
     });
   });
+
+  it('迁移期部署策略可按通用贡献键压制单项，不需要物化器认识插件', () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/one', version: '1.0.0', generation: 1 };
+    const kept: ToolExtension = () => [];
+    const blocked: ToolExtension = () => [];
+    registry.register(plugin, 'tool', 'kept', toolExtensionContribution(kept));
+    registry.register(plugin, 'tool', 'blocked', toolExtensionContribution(blocked));
+
+    expect(
+      materializeAgentContributions(registry, undefined, new Set(['tool:blocked'])),
+    ).toMatchObject({
+      catalogActive: true,
+      toolExtensions: [kept],
+    });
+  });
 });

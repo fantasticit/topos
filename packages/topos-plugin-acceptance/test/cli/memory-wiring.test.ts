@@ -14,18 +14,31 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { runCli } from '@/cli.js';
-import { createInProcessConnector } from '@/commands/connect.js';
+import { runCli } from '@cli/cli.js';
+import { createInProcessConnector } from '@cli/commands/connect.js';
 
-import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
-import type { FakeModel, TempHome } from '../fixtures/agent-home.js';
+import { callsToolTurn, fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
+import type { FakeModel, TempHome } from '@cli-test/fixtures/agent-home.js';
+import {
+  createOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/cli-official-plugin-runtime.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
 
 const homes: TempHome[] = [];
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await createOfficialPluginRuntimeFixture(['memory']);
+});
+
+afterAll(async () => {
+  await plugins.revoke();
+});
 
 function home(): TempHome {
   const made = makeHome();
@@ -50,7 +63,11 @@ async function runOnce(
   await runCli(['run', prompt, '--session', sessionId], SILENT, {
     env: temp.env(),
     now: () => FIXED_TS,
-    connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
+    connect: createInProcessConnector({
+      modelTransport: model,
+      now: () => FIXED_TS,
+      pluginContributions: plugins.registry,
+    }),
   });
 }
 

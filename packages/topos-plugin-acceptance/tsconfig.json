@@ -14,6 +14,15 @@
     "types": ["node"],
     "jsx": "react-jsx",
     "paths": {
+      "@test-plugin/artifact": ["../topos-plugin-artifact/src/plugin.ts"],
+      "@test-plugin/automation": ["../topos-plugin-automation/src/plugin.ts"],
+      "@test-plugin/context": ["../topos-plugin-context/src/plugin.ts"],
+      "@test-plugin/memory": ["../topos-plugin-memory/src/plugin.ts"],
+      "@test-plugin/skill": ["../topos-plugin-skill/src/plugin.ts"],
+      "@test-plugin/subagent": ["../topos-plugin-subagent/src/plugin.ts"],
+      "@test-plugin/team": ["../topos-plugin-team/src/plugin.ts"],
+      "@test-plugin/work": ["../topos-plugin-work/src/plugin.ts"],
+      "@test-plugin/workflow": ["../topos-plugin-workflow/src/plugin.ts"],
       "@/*": ["../topos-host/src/*"],
       "@host-test/*": ["../topos-host/test/*"],
       "@cli/*": ["../topos-cli/src/*"],
@@ -24,6 +33,18 @@
       "@topos/plugin-skill": ["../topos-plugin-skill/src/index.ts"],
       "@topos/plugin-work/plugin": ["../topos-plugin-work/src/plugin.ts"],
       "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
+      "@topos/plugin-runtime": ["../topos-plugin-runtime/src/index.ts"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
+      "@topos/plugin-automation": ["../topos-plugin-automation/src/index.ts"],
+      "@topos/plugin-automation/node": ["../topos-plugin-automation/src/node/index.ts"],
+      "@topos/plugin-context": ["../topos-plugin-context/src/index.ts"],
+      "@topos/plugin-external-agent": ["../topos-plugin-external-agent/src/index.ts"],
+      "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"],
+      "@topos/plugin-subagent": ["../topos-plugin-subagent/src/index.ts"],
+      "@topos/plugin-team": ["../topos-plugin-team/src/index.ts"],
+      "@topos/plugin-automation/node/host-state": [
+        "../topos-plugin-automation/src/node/host-state.ts"
+      ],
       "@topos/plugin-wiki/image-understanding-slot": [
         "../topos-plugin-wiki/src/image-understanding-slot.ts"
       ],

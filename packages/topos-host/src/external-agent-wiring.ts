@@ -2,7 +2,6 @@ import type { AgentConfig, InputResponder, RunContext } from '@topos/core';
 import { workStoreFor, type WorkExecutorRegistry } from '@topos/plugin-work';
 import {
   EXTERNAL_AGENT_NAMESPACE,
-  externalAgentExtension,
   inputTaskAuthorizer,
   readExternalConfig,
   type ExternalToolsOptions,
@@ -82,6 +81,5 @@ export async function withExternalAgent(
   return {
     ...result,
     extensions: { ...base.extensions, [EXTERNAL_AGENT_NAMESPACE]: config },
-    agentExtensions: [...(base.agentExtensions ?? []), externalAgentExtension()],
   };
 }

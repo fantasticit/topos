@@ -14,11 +14,7 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const toolId of SUBAGENT_TOOL_NAMES) {
       registrar.register('tool', toolId, agent);
     }
-    registrar.register(
-      'prompt',
-      SUBAGENT_PROMPT_FLAG,
-      Object.freeze({ directory: subagentPromptDir }),
-    );
+    registrar.register('prompt', SUBAGENT_PROMPT_FLAG, subagentPromptDir());
     registrar.register('event', SUBAGENT_REPORT_EVENT, projectSubagentReport);
     registrar.register('interceptor', 'subagent-agent-extension', agent);
   },

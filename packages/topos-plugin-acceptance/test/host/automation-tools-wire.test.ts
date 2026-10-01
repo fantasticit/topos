@@ -11,7 +11,7 @@
  * *有*一节提示词（`58-automation.md`，`when: automation`）——少工具，模型读着一段教它
  * 建定时任务的说明却一件都调不了；少标志，整份系统提示词当场装不出来。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
@@ -19,7 +19,11 @@ import { provideAutomationScheduler } from '@topos/plugin-automation/node/host-s
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { ToposHost } from '@/host.js';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -29,6 +33,15 @@ const AUTOMATION_TOOLS = [
   'automation_update',
   'automation_delete',
 ];
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-automation']));
+}, 30_000);
+
+afterAll(async () => {
+  await plugins.dispose();
+});
 
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
@@ -68,7 +81,11 @@ async function seenByModel(
         });
       });
     },
-    { transport },
+    {
+      transport,
+      pluginCatalog: plugins.host.catalog,
+      pluginContributions: plugins.host.registry,
+    },
   );
   const request = transport.requests[0];
   const system = (request?.messages ?? []).find(
@@ -178,7 +195,11 @@ describe('后台服务那一格是每次现问的', () => {
           });
         });
       },
-      { transport },
+      {
+        transport,
+        pluginCatalog: plugins.host.catalog,
+        pluginContributions: plugins.host.registry,
+      },
     );
 
     // 前提坐实：工具真的被调了一次，回执真的回到了模型面前。

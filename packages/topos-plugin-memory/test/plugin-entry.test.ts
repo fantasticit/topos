@@ -16,5 +16,13 @@ describe('记忆插件入口', () => {
       ['interceptor', 'memory-injection'],
       ['interceptor', 'memory-organizer'],
     ]);
+    const event = register.mock.calls.find((call) => call[0] === 'event')?.[2] as {
+      replayPayload(value: unknown): unknown;
+    };
+    expect(
+      event.replayPayload({
+        payload: { records: [{ text: '只暴露正文' }], fallback: [] },
+      }),
+    ).toEqual({ records: [{ text: '只暴露正文' }], degraded: false });
   });
 });

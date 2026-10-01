@@ -27,7 +27,7 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('tool', toolId, tools);
     }
     for (const promptId of [TEAM_PROMPT_FLAG, TEAM_MEMBER_PROMPT_FLAG, TEAM_ADMIN_PROMPT_FLAG]) {
-      registrar.register('prompt', promptId, Object.freeze({ directory: teamPromptDir }));
+      registrar.register('prompt', promptId, teamPromptDir());
     }
     registrar.register('event', MEMBER_WAKEUP_EVENT, projectMemberWakeup);
     registrar.register(

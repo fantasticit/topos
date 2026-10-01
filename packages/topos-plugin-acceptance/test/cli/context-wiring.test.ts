@@ -24,20 +24,33 @@
  * 断言落在 `context.pressure` 这个码上：文案改一次就得改一次用例，而"用户到底
  * 有没有被提醒"这件事不许改。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { runCli } from '@/cli.js';
-import { ENV_KEYS } from '@/commands/config.js';
-import { createInProcessConnector } from '@/commands/connect.js';
+import { runCli } from '@cli/cli.js';
+import { ENV_KEYS } from '@cli/commands/config.js';
+import { createInProcessConnector } from '@cli/commands/connect.js';
 
-import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
-import type { TempHome } from '../fixtures/agent-home.js';
+import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
+import type { TempHome } from '@cli-test/fixtures/agent-home.js';
+import {
+  createOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/cli-official-plugin-runtime.js';
 
 const FIXED_TS = 1_700_000_000_000;
 /** 视图事件里那个结构化的码（`view/translate.ts` 给的），也是本文件唯一的判据。 */
 const PRESSURE_CODE = 'context.pressure';
 
 const homes: TempHome[] = [];
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await createOfficialPluginRuntimeFixture(['context']);
+});
+
+afterAll(async () => {
+  await plugins.revoke();
+});
 
 afterEach(async () => {
   await Promise.all(homes.splice(0).map((each) => each.cleanup()));
@@ -62,6 +75,7 @@ async function runOnce(extra: Readonly<Record<string, string>>): Promise<readonl
       connect: createInProcessConnector({
         modelTransport: fakeModel([saysTurn('好')]),
         now: () => FIXED_TS,
+        pluginContributions: plugins.registry,
       }),
     },
   );

@@ -44,6 +44,7 @@ import {
 import { createFileMemoryMutationCoordinator } from '@topos/plugin-memory/node';
 import {
   SKILL_CONFIG_KEY,
+  SKILL_INSTALL_TOOL_NAME,
   skillPromptFlags,
   skillPromptVars,
   skillToolExtension,
@@ -315,6 +316,16 @@ function memoryConfigOf(
   };
 }
 
+function materializedCatalogOf(
+  env: EnvTable,
+  contributions: PluginContributionRegistry | undefined,
+) {
+  const disabled = capabilityEnabled(env, ENV_KEYS.skillInstall)
+    ? undefined
+    : new Set([`tool:${SKILL_INSTALL_TOOL_NAME}`]);
+  return materializeAgentContributions(contributions, undefined, disabled);
+}
+
 /**
  * 三个插件往这次运行里挂的东西：工具贡献 · 配置口袋 · 提示词标志。
  *
@@ -409,7 +420,7 @@ export function pluginWiringOf(
   ask: InputResponder,
   pluginContributions?: PluginContributionRegistry,
 ): Partial<AgentConfig> {
-  const catalog = materializeAgentContributions(pluginContributions);
+  const catalog = materializedCatalogOf(env, pluginContributions);
   const { workflow, subagent } = capabilitySwitches(env);
   /*
    * 上下文窗口。**与状态栏、`/context` 读同一句解析**（`contextWindowOf`）：

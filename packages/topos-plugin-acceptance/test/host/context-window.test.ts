@@ -30,7 +30,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { CONTEXT_CONFIG_KEY, CONTEXT_LIMIT_ASSUMED_CODE } from '@topos/plugin-context';
@@ -44,9 +44,38 @@ import {
 import { ToposHost } from '@/host.js';
 import { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from '@/run-wiring.js';
 
-import { openWorkspace, withHost } from './support.js';
+import { openWorkspace, withHost as platformWithHost } from '@host-test/support.js';
+
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(
+    new Set(['@topos/plugin-context', '@topos/plugin-work']),
+  );
+}, 30_000);
+
+afterAll(async () => {
+  await plugins.dispose();
+});
+
+type TestHostOptions = NonNullable<Parameters<typeof platformWithHost>[1]>;
+
+function withHost<T>(
+  run: (host: ToposHost, home: string) => Promise<T>,
+  options: TestHostOptions = {},
+): Promise<T> {
+  return platformWithHost(run, {
+    ...options,
+    pluginCatalog: plugins.host.catalog,
+    pluginContributions: plugins.host.registry,
+  });
+}
 
 const PROFILE = {
   id: 'p1',

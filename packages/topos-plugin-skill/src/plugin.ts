@@ -21,7 +21,7 @@ const plugin: ToposPluginModule = Object.freeze({
       SKILL_INSTALL_TOOL_NAME,
       toolExtensionContribution(skillInstallToolExtension()),
     );
-    registrar.register('prompt', SKILL_PROMPT_FLAG, Object.freeze({ directory: skillPromptDir }));
+    registrar.register('prompt', SKILL_PROMPT_FLAG, skillPromptDir());
   },
 });
 

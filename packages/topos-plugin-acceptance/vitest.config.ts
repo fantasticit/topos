@@ -13,6 +13,18 @@ export default defineConfig({
     ...inherited.resolve,
     alias: Object.fromEntries(
       Object.entries({
+        '@test-plugin/artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/plugin.ts'),
+        '@test-plugin/automation': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/plugin.ts',
+        ),
+        '@test-plugin/context': path.resolve(__dirname, '../topos-plugin-context/src/plugin.ts'),
+        '@test-plugin/memory': path.resolve(__dirname, '../topos-plugin-memory/src/plugin.ts'),
+        '@test-plugin/skill': path.resolve(__dirname, '../topos-plugin-skill/src/plugin.ts'),
+        '@test-plugin/subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/plugin.ts'),
+        '@test-plugin/team': path.resolve(__dirname, '../topos-plugin-team/src/plugin.ts'),
+        '@test-plugin/work': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
+        '@test-plugin/workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/plugin.ts'),
         'proper-lockfile': path.resolve(
           __dirname,
           '../topos-plugin-automation/node_modules/proper-lockfile',

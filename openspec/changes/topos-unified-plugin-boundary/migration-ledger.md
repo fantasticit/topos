@@ -97,6 +97,24 @@
   Workflow/Subagent 等重复登记与 Memory 事件描述符形状错误；当前 17/17 active。三份尚无
   实际贡献值的 Work executor `consumedSlots` 声明已删除，不用空对象伪造已接线；真实执行体
   仍在 Host，故 task 3.4/3.9/6.1 保持未完成。
+- 静态提示词目录收口：Host 的 `HOST_PROMPT_DIRS` 只保留宿主人格目录，CLI 已物理删除
+  `CLI_PLUGIN_PROMPT_DIRS`；两端的插件提示词目录只从统一贡献表投影。Skill、Subagent、Team、
+  Workflow 的入口已统一直接注册 `{dir, origin}`，完整发行目录验收会拒绝仍用 `directory` 或
+  `directoryExport` 的旧形状。修复前 17 插件同进程验收精确报告 6 份畸形贡献，恢复后 17/17
+  可激活且全部 prompt 贡献可直接装配。原 Host/CLI 中 12 份官方插件 Wire 已迁到
+  `@topos/plugin-acceptance/test/{host,cli}`；平台测试不再为这些用例新增官方插件入口别名或
+  静态清单。接入真实目录同时暴露并修复 Memory 重放最小化器收到整条事件而非 payload 的错误，
+  并删除 Host 对 External Agent 扩展的第二次专用注册；完整 Host 回归为 688 suite / 1632 test。
+  将 Memory 事件适配器临时退回“把整条事件直接交给 payload 最小化器”的旧实现并重建真实发行物后，
+  会话重放 8 条中精确 1 条以 `Cannot read properties of undefined (reading 'map')` 变红；逐字节
+  恢复、重建后 8/8 通过。只改源码而不重建时验收仍绿，证明该验收确实加载 staging 中的发行入口，
+  没有靠测试 alias 偷渡源码。
+  插件专用 prompt flags 与配置口袋仍在 Host/CLI，App surface 表也未删除，故横切行与 task 8.6
+  保持未关闭。
+- 发行依赖缺口：把完整 desktop catalog 暂存到隔离目录后，Automation、Desktop Pet、飞书、
+  企业微信、网易邮箱等入口分别因 `proper-lockfile`、`sharp`、`tar`、`@wecom/aibot-node-sdk`、
+  `imapflow` 不在 staging 中而激活失败。源码别名下的验收通过不能代替发行物证明；task 2.3b
+  已单列生产依赖闭包，修复前不得宣称桌面完整目录可独立运行。
 - 空目录是权威输入：独立验收包 `test/empty-catalog.test.ts` 分别穿过 CLI 与 Host 的真实模型请求，
   验证已提供但没有记录的贡献表不会回退安装任何官方插件工具；把判据变异回
   `records.length > 0` 后 2/2 精确变红，逐字节恢复后通过。`skill_install` 同时从这条例外轨

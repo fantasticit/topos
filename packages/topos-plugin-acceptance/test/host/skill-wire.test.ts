@@ -20,16 +20,43 @@
  * 技能都不用。完整清单曾被撤成数量，但模型会因此完全不查。现在提示词只常驻一份有上限
  * 的**名称索引**（变量漏递即当场红），描述与正文仍由 `Skill` 按需取得。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { SKILL_TOOL_NAME } from '@topos/plugin-skill';
 
 import { ToposHost } from '@/host.js';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
+import { openWorkspace, provisionModel, withHost as platformWithHost } from '@host-test/support.js';
+
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-skill']));
+}, 30_000);
+
+afterAll(async () => {
+  await plugins.dispose();
+});
+
+type TestHostOptions = NonNullable<Parameters<typeof platformWithHost>[1]>;
+
+function withHost<T>(
+  run: (host: ToposHost, home: string) => Promise<T>,
+  options: TestHostOptions = {},
+): Promise<T> {
+  return platformWithHost(run, {
+    ...options,
+    pluginCatalog: plugins.host.catalog,
+    pluginContributions: plugins.host.registry,
+  });
+}
 
 /** 一个不联网的端点：先问一次技能清单，再说一句话收工，并把收到的请求留下来。 */
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {

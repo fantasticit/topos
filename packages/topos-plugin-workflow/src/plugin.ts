@@ -37,6 +37,7 @@ import {
 } from '@topos/plugin-node-api';
 import { workStoreFor, type WorkId } from '@topos/plugin-work';
 
+import { workflowPromptDir } from './node/prompts.js';
 import { createWorkflowTools, WORKFLOW_TOOL_NAMES } from './tools.js';
 import type { WorkflowSource } from './types.js';
 
@@ -107,11 +108,7 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const toolId of WORKFLOW_TOOL_NAMES) {
       registrar.register('tool', toolId, tools);
     }
-    registrar.register(
-      'prompt',
-      WORKFLOW_PROMPT_FLAG,
-      Object.freeze({ directoryExport: '@topos/plugin-workflow/node' }),
-    );
+    registrar.register('prompt', WORKFLOW_PROMPT_FLAG, workflowPromptDir());
   },
 });
 

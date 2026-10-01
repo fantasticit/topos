@@ -8,16 +8,41 @@
  * 同时钉住裁决一：**停用是下次运行生效**。这一轮的工具表在 `createAgent` 那一刻
  * 就定死了，中途热插会让「模型可见即已记录」当场断掉（与 `teamAdmin.select` 同源）。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import type { ToposHost } from '@/host.js';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(
+    new Set([
+      '@topos/plugin-artifact',
+      '@topos/plugin-automation',
+      '@topos/plugin-context',
+      '@topos/plugin-memory',
+      '@topos/plugin-skill',
+      '@topos/plugin-subagent',
+      '@topos/plugin-team',
+      '@topos/plugin-work',
+      '@topos/plugin-workflow',
+    ]),
+  );
+}, 30_000);
+
+afterAll(async () => {
+  await plugins.dispose();
+});
 
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
@@ -56,7 +81,12 @@ async function requestSeenByModel(
         });
       });
     },
-    { transport, env },
+    {
+      transport,
+      env,
+      pluginCatalog: plugins.host.catalog,
+      pluginContributions: plugins.host.registry,
+    },
   );
   return transport.requests[0];
 }

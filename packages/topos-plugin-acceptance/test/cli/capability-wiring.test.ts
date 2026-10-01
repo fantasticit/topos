@@ -13,23 +13,46 @@
  *     用结构化的节清单而不是正文措辞：文案改一次就得改一次用例，
  *     而那样的用例只会拖着人不敢改提示词。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { openSessionLog } from '@topos/core';
 
-import { runCli } from '@/cli.js';
-import { ENV_KEYS } from '@/commands/config.js';
-import { createInProcessConnector } from '@/commands/connect.js';
-import { openProcess, openWorkspace } from '@/commands/runtime.js';
-import { scaffoldWorkspace } from '@/commands/scaffold.js';
+import { runCli } from '@cli/cli.js';
+import { ENV_KEYS } from '@cli/commands/config.js';
+import { createInProcessConnector } from '@cli/commands/connect.js';
+import { openProcess, openWorkspace } from '@cli/commands/runtime.js';
+import { scaffoldWorkspace } from '@cli/commands/scaffold.js';
 
-import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
-import type { FakeModel, TempHome } from '../fixtures/agent-home.js';
+import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
+import type { FakeModel, TempHome } from '@cli-test/fixtures/agent-home.js';
+import {
+  createOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/cli-official-plugin-runtime.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SESSION_ID = 'sess-caps';
 const SILENT = { out: () => undefined, err: () => undefined };
 const homes: TempHome[] = [];
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await createOfficialPluginRuntimeFixture([
+    'artifact',
+    'automation',
+    'context',
+    'memory',
+    'skill',
+    'subagent',
+    'team',
+    'work',
+    'workflow',
+  ]);
+});
+
+afterAll(async () => {
+  await plugins.revoke();
+});
 
 function home(): TempHome {
   const made = makeHome();
@@ -50,7 +73,11 @@ async function runOnce(
   await runCli(['run', '干点活', '--session', SESSION_ID], SILENT, {
     env,
     now: () => FIXED_TS,
-    connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
+    connect: createInProcessConnector({
+      modelTransport: model,
+      now: () => FIXED_TS,
+      pluginContributions: plugins.registry,
+    }),
   });
   return { model, env };
 }
@@ -67,6 +94,7 @@ async function sectionsOf(env: Readonly<Record<string, string>>): Promise<readon
       userId: 'local',
       workspaceId: 'default',
       createIfMissing: false,
+      pluginContributions: plugins.registry,
     });
     try {
       const records = await openSessionLog({
@@ -228,7 +256,10 @@ describe('团队要一个真的定义，不凭空造身份', () => {
     const code = await runCli(['run', '干点活', '--session', 'sess-noteam'], SILENT, {
       env: temp.env({ [ENV_KEYS.team]: '并不存在的团队' }),
       now: () => FIXED_TS,
-      connect: createInProcessConnector({ modelTransport: fakeModel([saysTurn('好')]) }),
+      connect: createInProcessConnector({
+        modelTransport: fakeModel([saysTurn('好')]),
+        pluginContributions: plugins.registry,
+      }),
     });
 
     // 静默退回单人会话的话，用户会以为自己在带队，而黑板上一个字都不会有。
@@ -261,7 +292,11 @@ describe('样例铺好之后，团队与专家真的用得上', () => {
     await runCli(['run', '干点活', '--session', SESSION_ID], SILENT, {
       env,
       now: () => FIXED_TS,
-      connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
+      connect: createInProcessConnector({
+        modelTransport: model,
+        now: () => FIXED_TS,
+        pluginContributions: plugins.registry,
+      }),
     });
 
     expect(toolNames(model)).toContain('blackboard_write');
@@ -305,7 +340,7 @@ describe('布尔开关那一档', () => {
     const { readFile, readdir } = await import('node:fs/promises');
     const path = await import('node:path');
 
-    const root = path.resolve(__dirname, '../../src');
+    const root = path.resolve(process.cwd(), '../topos-cli/src');
     const files: string[] = [];
     const walk = async (dir: string): Promise<void> => {
       for (const entry of await readdir(dir, { withFileTypes: true })) {

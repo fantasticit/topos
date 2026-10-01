@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,7 +15,7 @@ let pluginHost: PluginRuntimeHost;
 
 beforeAll(async () => {
   const workspaceRoot = path.resolve(process.cwd(), '../..');
-  catalogRoot = await mkdtemp(path.join(process.cwd(), '.full-plugin-catalog-'));
+  catalogRoot = await mkdtemp(path.join(tmpdir(), 'topos-full-plugin-catalog-'));
   const policy = await readFile(
     path.join(workspaceRoot, 'distribution/topos-plugin-bundles.json'),
     'utf8',
@@ -39,5 +40,16 @@ describe('随发行物提供的完整 CLI 插件目录', () => {
     expect(pluginHost.diagnostics).toEqual([]);
     expect(pluginHost.outcomes.filter((outcome) => outcome.state !== 'active')).toEqual([]);
     expect(pluginHost.catalog.filter((entry) => entry.state !== 'active')).toEqual([]);
+  });
+
+  it('每一份提示词贡献都直接给出可装配目录，不依赖平台识别插件专用导出', () => {
+    const malformed = pluginHost.registry.list('prompt').filter((record) => {
+      if (typeof record.value !== 'object' || record.value === null) {
+        return true;
+      }
+      return typeof (record.value as Readonly<Record<string, unknown>>).dir !== 'string';
+    });
+
+    expect(malformed).toEqual([]);
   });
 });

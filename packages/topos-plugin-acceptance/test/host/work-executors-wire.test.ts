@@ -9,15 +9,51 @@
  * 判据一律落在**真的跑一轮之后树上是什么**，不落在"我传了什么配置"：后者在
  * `createAgent` 那一侧接错线时照样绿。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { applyWorkOperation, createWorkStore } from '@topos/plugin-work';
 import { openBlackboard } from '@topos/plugin-team';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
+import type { ToposHost } from '@/host.js';
+
+import { openWorkspace, provisionModel, withHost as platformWithHost } from '@host-test/support.js';
+
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(
+    new Set([
+      '@topos/plugin-external-agent',
+      '@topos/plugin-subagent',
+      '@topos/plugin-team',
+      '@topos/plugin-work',
+    ]),
+  );
+}, 30_000);
+
+afterAll(async () => {
+  await plugins.dispose();
+});
+
+type TestHostOptions = NonNullable<Parameters<typeof platformWithHost>[1]>;
+
+function withHost<T>(
+  run: (host: ToposHost, home: string) => Promise<T>,
+  options: TestHostOptions = {},
+): Promise<T> {
+  return platformWithHost(run, {
+    ...options,
+    pluginCatalog: plugins.host.catalog,
+    pluginContributions: plugins.host.registry,
+  });
+}
 
 /**
  * 第一轮建一条指派给成员的项并把它推进到进行中，然后收工。

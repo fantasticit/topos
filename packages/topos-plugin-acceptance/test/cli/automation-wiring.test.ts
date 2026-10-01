@@ -8,8 +8,7 @@
  *     而工具表里一件都没有。这正是 `runtime-plugin-wiring.ts` 自己纪律第 3 条点名的
  *     组合；§7 落地时那一行**恒假**就是为了避开它，本轮才把它改成真判据。
  *  2. **工具装了、标志置假** —— 那一节永远不渲染，模型手里有四件工具却从没被告知
- *     它们存在。目录在 `CLI_PLUGIN_PROMPT_DIRS` 里是无条件加的，所以这一档**连
- *     `UNKNOWN_FLAG` 都不会抛**。
+ *     它们存在。现在目录与标志都来自同一份目录贡献；这条仍守模型最终收到的结果。
  *  3. **探针没接** —— 回执里那句"后台服务此刻怎么样"会退回
  *     `SCHEDULER_ABSENT`（"本进程不执行定时任务"）。那句话本身不假，但它比真判定少
  *     一整格信息：这台机器上后台服务到底在不在跑。一条建好了、却没有任何东西会去
@@ -24,24 +23,37 @@
  * 点名的都是**标识**（工具名、那句状态由 `automationSchedulerStatusOf` 现算），
  * 不是文案——`rules/user-facing-copy.md` 末段禁止用断言文案来守措辞。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { automationTaskKey } from '@topos/plugin-automation';
 import { AUTOMATION_TOOL_NAMES, automationSchedulerStatusOf } from '@topos/plugin-automation/node';
 
-import { runCli } from '@/cli.js';
-import { EXIT_CODES } from '@/exit-codes.js';
-import { createInProcessConnector } from '@/commands/connect.js';
-import { daemonRecordPathsOf, readDaemonHealth } from '@/commands/daemon-records.js';
-import { openProcess } from '@/commands/runtime.js';
+import { runCli } from '@cli/cli.js';
+import { createInProcessConnector } from '@cli/commands/connect.js';
+import { daemonRecordPathsOf, readDaemonHealth } from '@cli/commands/daemon-records.js';
+import { openProcess } from '@cli/commands/runtime.js';
+import { EXIT_CODES } from '@cli/exit-codes.js';
 
-import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
-import type { FakeModel, TempHome } from '../fixtures/agent-home.js';
+import { callsToolTurn, fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
+import type { FakeModel, TempHome } from '@cli-test/fixtures/agent-home.js';
+import {
+  createOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/cli-official-plugin-runtime.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
 
 const homes: TempHome[] = [];
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await createOfficialPluginRuntimeFixture(['automation']);
+});
+
+afterAll(async () => {
+  await plugins.revoke();
+});
 
 function home(): TempHome {
   const made = makeHome();
@@ -63,7 +75,11 @@ async function runOnce(
   return runCli(['run', prompt, '--session', sessionId], SILENT, {
     env: temp.env(extraEnv),
     now: () => FIXED_TS,
-    connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
+    connect: createInProcessConnector({
+      modelTransport: model,
+      now: () => FIXED_TS,
+      pluginContributions: plugins.registry,
+    }),
   });
 }
 

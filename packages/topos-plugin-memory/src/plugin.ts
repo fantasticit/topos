@@ -7,6 +7,7 @@ import {
 
 import { memoryContextReplayPayload } from './display.js';
 import { MEMORY_CONTEXT_EVENT, projectMemoryContext } from './events.js';
+import type { MemoryContextEvent } from './events.js';
 import { memoryPromptDir } from './index.js';
 import { MEMORY_RUN_INTERCEPTORS, memoryToolExtension } from './register.js';
 import { MEMORY_TOOL_NAMES } from './repository-tools.js';
@@ -21,7 +22,10 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register(
       'event',
       MEMORY_CONTEXT_EVENT,
-      Object.freeze({ project: projectMemoryContext, replayPayload: memoryContextReplayPayload }),
+      Object.freeze({
+        project: projectMemoryContext,
+        replayPayload: (event: MemoryContextEvent) => memoryContextReplayPayload(event.payload),
+      }),
     );
     for (const interceptor of MEMORY_RUN_INTERCEPTORS) {
       registrar.register('interceptor', interceptor.id, runInterceptorContribution(interceptor));

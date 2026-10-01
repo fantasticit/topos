@@ -222,8 +222,8 @@ export { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from './context-config.js';
  *  1. **工具走 `toolExtensions` 而不是 `extraTools`**：前者在**装配之后**才求值，
  *     因此拿得到这次装配真正在用的那一份 `WorkStore` / `RunContext`。走 `extraTools`
  *     的话插件只能另造一份存储，于是流程落下的子树发不出 `work.delta`。
- *  2. **标志必须无条件声明**（值可以是假）：目录在 `HOST_PROMPT_DIRS` 里无条件加了，
- *     而 `when` 引用未声明的标志是**抛错**不是当假——整份系统提示词当场装不出来。
+ *  2. **标志必须与目录贡献同时声明**（值可以是假）：`when` 引用未声明的标志是
+ *     **抛错**不是当假——整份系统提示词当场装不出来。
  *  3. **标志条件与工具那一侧逐字同义**：一个"提示词说你有流程、工具表里却没有"
  *     的组合，模型会照着说明去调一个不存在的工具。
  */
@@ -694,8 +694,8 @@ function promptFlagsOf(
     ...artifactPromptFlags({ extensions }),
     ...skillPromptFlags({ extensions }),
     /*
-     * 定时任务那一节。**无条件声明，值可以是假**——目录在 `HOST_PROMPT_DIRS` 里是
-     * 无条件加的，而 `when` 引用一个未声明的标志是**抛错**不是当假。
+     * 定时任务那一节。迁移期仍由宿主事实给值；目录本身已经只从插件目录贡献进入。
+     * `when` 引用一个未声明的标志是**抛错**不是当假。
      *
      * 判据取的是能力块开关那一格事实，而不是另算一次：这一节讲的正是"这一块能力
      * 存在，以及它的四件工具"，而工具（tasks §5）落地时判据必须仍是同一格。

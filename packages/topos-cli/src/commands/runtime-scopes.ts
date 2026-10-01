@@ -26,16 +26,6 @@ import type {
   WorkspaceContext,
 } from '@topos/core';
 
-import { artifactPromptDir } from '@topos/plugin-artifact';
-import { automationPromptDir } from '@topos/plugin-automation/node';
-import { contextPromptDir } from '@topos/plugin-context';
-import { memoryPromptDir } from '@topos/plugin-memory';
-import { skillPromptDir } from '@topos/plugin-skill';
-import { subagentPromptDir } from '@topos/plugin-subagent';
-import { teamPromptDir } from '@topos/plugin-team';
-import { externalPromptDir } from '@topos/plugin-external-agent';
-import { workflowPromptDir } from '@topos/plugin-workflow/node';
-
 import type { ModelEndpointConfig } from './config.js';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 import { catalogPluginPromptsOf } from './catalog-plugin-contributions.js';
@@ -118,52 +108,7 @@ export interface WorkspaceOptions {
   readonly pluginContributions?: PluginContributionRegistry | undefined;
 }
 
-/**
- * **这个宿主无条件装上的那几个插件提示词目录。**
- *
- * 无条件加，**开关只在标志那一侧**（`pluginWiringOf` 里的 `promptContext.flags`）：
- * 目录加了而标志没声明，`assemblePrompt` 会对 `when: …` 抛 `UNKNOWN_FLAG`，
- * 整份系统提示词当场装不出来。两者因此必须同进同出——而"同进"最省事的写法就是
- * 目录永远在、标志按能力开关取值。
- *
- * **一律用各包导出的 `xPromptDir()`，不要自己拼 `{ dir }`**：那个函数带着
- * `origin: { kind: 'plugin' }`，而缺了它就按核心来源算，区间从 [50, 89] 松成
- * [0, 99]——插件的节于是能插到安全约束节之前，且没有任何一处报错。
- *
- * **提成一个具名常量而不是留在下面那个对象字面量里，是为了让这条规矩验得了**
- * （`test/commands/prompt-dirs.test.ts`）。桌面宿主那侧的 `HOST_PROMPT_DIRS` 早就
- * 是这个形态、也早就有那条用例；命令行这边此前没有，于是那道闸在这个宿主上
- * **一个字都不会说**。
- */
-export const CLI_PLUGIN_PROMPT_DIRS: readonly PromptDirectory[] = [
-  externalPromptDir(),
-  workflowPromptDir(),
-  subagentPromptDir(),
-  teamPromptDir(),
-  memoryPromptDir(),
-  contextPromptDir(),
-  artifactPromptDir(),
-  skillPromptDir(),
-  /*
-   * 定时任务那一节。**目录无条件加，开关只在标志那一侧**（`pluginWiringOf` 的
-   * `AUTOMATION_PROMPT_FLAG`）。
-   *
-   * **那个标志由工具贡献推导出来，不是一个写死的值**（`automationWiringOf`）：
-   * 装出了工具它就为真，没装就为假，两者由构造保证同进同出。命令行这一支的工具与
-   * 存储已经装上（tasks §8），因此它**常态为真**。
-   *
-   * 这段话一度写的是"这个宿主今天把那个标志置假"——那在 §7 落地、§8 还没做的那个
-   * 中间态里是对的（模型手里一件相关工具都没有，渲染这一节会得到本文件反复警告的
-   * 那个组合："提示词说你建得了定时任务，工具表里没有"）。**§8 落地时改了实现却没
-   * 回头改这段话**，于是它反了一轮。
-   *
-   * 目录仍然无条件加，是因为标志与目录必须同进同出，而"同进"最省事的写法就是
-   * 目录永远在。
-   */
-  automationPromptDir(),
-  /* 插件提示词只从运行时目录贡献；组合根不列举“不贡献提示词”的具体插件。 */
-];
-
+/** 开工作区时只合并运行时发现的目录；本模块不枚举任何官方插件。 */
 export function openWorkspace(
   runtime: ProcessContext,
   options: WorkspaceOptions,
@@ -173,7 +118,6 @@ export function openWorkspace(
     workspaceId: options.workspaceId,
     createIfMissing: options.createIfMissing,
     promptDirs: [
-      ...CLI_PLUGIN_PROMPT_DIRS,
       /*
        * **三方内核插件那一批排在最后**，与工具那一侧同一条理由：它们与 core 同权限，
        * 但排序是一句关于"谁先占住这个位置"的话。真撞上核心的节 id 时装配当场抛
@@ -182,8 +126,7 @@ export function openWorkspace(
        * **它们的 `when` 引用的标志由 `pluginWiringOf` 声明**，两者同进同出：
        * 这里加了目录而那边漏了标志，`UNKNOWN_FLAG` 会把整份系统提示词打死。
        *
-       * 它们**不在 `CLI_PLUGIN_PROMPT_DIRS` 里**：那份常量是"本宿主编译期就定死的
-       * 那几个"，而这一批是运行时发现的，来源已在注册面那一层改写过。
+       * 插件提示词只从运行时发现的贡献进入，来源已在注册面那一层改写过。
        */
       ...(options.pluginPromptDirs ?? []),
       ...catalogPluginPromptsOf(options.pluginContributions).dirs,

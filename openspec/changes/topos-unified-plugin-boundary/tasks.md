@@ -37,6 +37,7 @@
 - [ ] 2.1 先写生成目录确定性、重复 id、循环依赖、缺失依赖和版本不匹配的失败用例。
 - [ ] 2.2 新增唯一发行策略 `distribution/topos-plugin-bundles.json`，只选择 CLI/desktop 的 bundled 集合、信任与 native allowlist，不复制插件贡献事实。
 - [ ] 2.3 从发行策略与插件 manifest 生成 bundled plugin catalog；不再从 host 的 `package.json` 依赖闭包猜插件集合。
+- [ ] 2.3b 发行 staging 必须携带每个插件的生产依赖闭包；隔离目录中不得依赖工作区 Vitest alias 或原包 `node_modules` 才能激活。
 - [ ] 2.3a 从 migration ledger/既有受信 manifest 生成并签名 `plugin-catalog/compat/legacy-ownership-catalog.json`，覆盖 frozen v1 event/tool owner 与 compat digest；fresh profile 在 installed discovery 前验证导入，备份/会话导出携带所需 proof。
 - [ ] 2.4 实现 installed plugin discovery、完整性校验、信任状态和禁用态加载。
 - [ ] 2.5 统一 bundled/installed 的排序、依赖解析、权限裁决和激活顺序。

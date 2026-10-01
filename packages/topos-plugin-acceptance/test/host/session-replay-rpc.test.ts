@@ -16,13 +16,46 @@ import type {
 import type { SessionReplay } from '@topos/core/observability';
 import { MEMORY_CONTEXT_EVENT, memoryContextEvent } from '@topos/plugin-memory';
 import { childSessionIdOf } from '@topos/plugin-subagent';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import { ToposHost } from '@/host.js';
 import type { HostSession, JsonRpcResponse } from '@/types.js';
 
-import { openWorkspace, provisionModel, tempHome, withHost } from './support.js';
+import {
+  openWorkspace,
+  provisionModel,
+  tempHome,
+  withHost as platformWithHost,
+} from '@host-test/support.js';
+
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
+
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-memory']));
+}, 30_000);
+
+afterAll(async () => {
+  await plugins.dispose();
+});
+
+type TestHostOptions = NonNullable<Parameters<typeof platformWithHost>[1]>;
+
+function withHost<T>(
+  run: (host: ToposHost, home: string) => Promise<T>,
+  options: TestHostOptions = {},
+): Promise<T> {
+  return platformWithHost(run, {
+    ...options,
+    pluginCatalog: plugins.host.catalog,
+    pluginContributions: plugins.host.registry,
+  });
+}
 
 interface ReplayResult {
   readonly sessionId: string;
