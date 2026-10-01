@@ -10,6 +10,7 @@ const context = {
   env: {},
   runtime: {} as ProcessContext,
   userId: 'user',
+  workspaceId: 'workspace',
   now: () => 1,
   isProcessAlive: () => true,
 };

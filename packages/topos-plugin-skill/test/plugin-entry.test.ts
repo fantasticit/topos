@@ -11,6 +11,7 @@ describe('技能插件入口', () => {
       ['tool', 'Skill'],
       ['tool', 'skill_install'],
       ['prompt', 'skills'],
+      ['cli-command', 'skill'],
     ]);
   });
 });

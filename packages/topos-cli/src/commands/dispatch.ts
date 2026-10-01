@@ -20,7 +20,6 @@ import { replayCommand } from './replay.js';
 import { reportCommand } from './report.js';
 import { runCommand, type RunConnector } from './run.js';
 import { inkWizardRunner } from './setup-ui.js';
-import { skillCommand } from './skill.js';
 import type { WizardRunner } from './setup.js';
 import { wsCommand } from './ws.js';
 import type { DaemonDeps } from './daemon.js';
@@ -72,13 +71,6 @@ export const USAGE = `topos ${CLI_VERSION}
                                 ~/.topos/home.json（只记数据根在哪）。
                                 什么都没配时，裸 topos 会先走它。**需要终端。**
   topos doctor                  自检：端点连通性、沙箱后端与强制完整性、技能发现
-  topos skill list              列出**模型看得见的那一份**技能清单（三层叠加：
-                                包自带 + <home>/skills + <ws>/skills）
-  topos skill add <源>          从**本地目录**或 **git 地址**装一份技能
-    --as <名>                   改名装（源里只有一个技能时可用）
-    --force                     覆盖同名的那一份（缺省拒绝，不静默覆盖）
-                                技能正文会原样进模型上下文——装之前自己读一遍。
-  topos skill remove <名>
   topos expert list             列出本工作区看得见的专家（**三层叠加后的那一份**：
                                 包自带 + <home>/experts + <ws>/experts）
   topos expert show <名>        打印这份专家的配置正文
@@ -247,13 +239,6 @@ function dispatchStandalone(
   }
   if (command.kind === 'init') {
     return initCommand(wizardDepsOf(deps));
-  }
-  if (command.kind === 'skill') {
-    return skillCommand(command, {
-      io: deps.io,
-      env: deps.env,
-      ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
-    });
   }
   if (command.kind === 'replay') {
     return replayCommand(command.sessionId, {

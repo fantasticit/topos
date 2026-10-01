@@ -72,6 +72,7 @@ async function runPluginCommand(
       env,
       runtime,
       userId: settings.userId,
+      workspaceId: settings.workspaceId,
       now: deps.now ?? Date.now,
       isProcessAlive: processAlive,
     });

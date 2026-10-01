@@ -126,6 +126,7 @@
 
 - [ ] 7.1 迁移 `@topos/plugin-artifact`。
 - [ ] 7.2 迁移 `@topos/plugin-skill`。
+  - [x] CLI 的 `skill list/add/remove` 已由插件 manifest 与 `cli-command` 贡献拥有；CLI 参数联合、分派分支、帮助文案和实现文件已删除。真实 catalog 纵切 2 条通过；把贡献类型改坏并重建后纵切红 1 条，逐字节恢复后转绿。其余 host/app/CLI 运行装配与界面仍待迁出，因此本项保持未完成。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
 - [x] 7.4 迁移 `@topos/plugin-image-understanding`。
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。

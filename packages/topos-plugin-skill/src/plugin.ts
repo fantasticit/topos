@@ -12,6 +12,7 @@ import {
 } from './runtime.js';
 import { SKILL_INSTALL_TOOL_NAME } from './install-tool.js';
 import { SKILL_TOOL_NAME } from './tool.js';
+import { skillCliCommand } from './cli-command.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -22,6 +23,7 @@ const plugin: ToposPluginModule = Object.freeze({
       toolExtensionContribution(skillInstallToolExtension()),
     );
     registrar.register('prompt', SKILL_PROMPT_FLAG, skillPromptDir());
+    registrar.register('cli-command', 'skill', skillCliCommand);
   },
 });
 

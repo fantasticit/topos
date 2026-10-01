@@ -105,6 +105,7 @@ export interface PluginCliCommandContext {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly runtime: ProcessContext;
   readonly userId: string;
+  readonly workspaceId: string;
   readonly now: () => number;
   readonly isProcessAlive: (pid: number) => boolean;
 }

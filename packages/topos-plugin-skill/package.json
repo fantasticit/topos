@@ -2,7 +2,7 @@
   "name": "@topos/plugin-skill",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.1",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -37,6 +37,13 @@
       "controls": [],
       "surfaces": [],
       "appActions": [],
+      "cliCommands": [
+        {
+          "id": "skill",
+          "title": "技能",
+          "description": "列出、安装或移除可复用技能。"
+        }
+      ],
       "events": [],
       "interceptors": [],
       "backgroundServices": [],
