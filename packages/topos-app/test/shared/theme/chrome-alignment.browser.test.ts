@@ -345,8 +345,8 @@ describe('浮层与分栏的几何', () => {
     expect(wideSecond).not.toBeNull();
     expect(Math.abs((wideFirst?.y ?? 0) - (wideSecond?.y ?? 0))).toBeLessThanOrEqual(1);
 
-    await files.evaluate((element) => {
-      (element as HTMLElement).style.width = '620px';
+    await page.addStyleTag({
+      content: '[data-artifact-files] { width: 620px !important; }',
     });
     await page.waitForFunction(() => {
       const cards = Array.from(
