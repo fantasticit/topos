@@ -213,7 +213,7 @@ export interface DirentLike {
  * 得到，而工具面拦下 `Read`——拦住的只有 `Read` 自己」），并有
  * `core/test/tools/boundary-follows-mode.test.ts` 那条「Read 读得到工作区之外」正面锁着。
  * 模型要越界根本不需要这条软链。真正判边界的是 `guardConfinedReadPath`
- * （`Glob` / `Grep` / `image_describe` / 产物那几条），而它比的是**解析之后**的路径，
+ * （平台搜索工具与扩展读取工具），而它比的是**解析之后**的路径，
  * 软链在那儿也占不到便宜。
  *
  * 所以「不列符号链接」买到的是**不重复列举、不让遍历放大**——与上面那条环是同一件事的

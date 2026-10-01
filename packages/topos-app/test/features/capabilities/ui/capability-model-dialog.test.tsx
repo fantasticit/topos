@@ -25,19 +25,19 @@ afterEach(() => {
  *     授权（把图发给谁、由谁计费），只能设不能取消的话用户回不到"没配过"。
  */
 describe('要模型的那几块', () => {
-  const imageRow = (profileId: string | null, needsConfig?: string) =>
+  const readerRow = (profileId: string | null, needsConfig?: string) =>
     capabilityRowsOf([
       {
-        id: 'image-understanding',
-        packageName: '@topos/plugin-image-understanding',
+        id: 'document-reader',
+        packageName: '@acme/plugin-document-reader',
         enabled: true,
         selfEnabled: true,
         requires: [],
         models: [
           {
-            key: 'topos.image-understanding',
-            label: '图像理解模型',
-            hint: '被查看的图片会发送到该模型档案配置的端点。',
+            key: 'acme.document-reader',
+            label: '文档读取模型',
+            hint: '需要解析的文档会发送到该模型档案配置的端点。',
             requirements: {
               anyOf: [
                 {
@@ -109,9 +109,9 @@ describe('要模型的那几块', () => {
   it('没指派模型时，这一行明说还缺什么', () => {
     render(
       <CapabilityPane
-        capabilities={imageRow(
+        capabilities={readerRow(
           null,
-          '尚未指定「图像理解模型」，相应功能不会出现。请在本卡片中选择一个模型档案。',
+          '尚未指定「文档读取模型」，相应功能不会出现。请在本卡片中选择一个模型档案。',
         )}
         models={MODELS}
       />,
@@ -123,7 +123,7 @@ describe('要模型的那几块', () => {
   });
 
   it('配好之后不再提配置的事——那句话会变成噪音', () => {
-    render(<CapabilityPane capabilities={imageRow('p1')} models={MODELS} />);
+    render(<CapabilityPane capabilities={readerRow('p1')} models={MODELS} />);
 
     expect(document.querySelector('[data-capability-needs-config]')).toBeNull();
   });
@@ -133,19 +133,19 @@ describe('要模型的那几块', () => {
    * 明确进入配置后出现。
    */
   it('卡片展示当前配置摘要，进入配置前不展开下拉', () => {
-    render(<CapabilityPane capabilities={imageRow('p2')} models={MODELS} />);
+    render(<CapabilityPane capabilities={readerRow('p2')} models={MODELS} />);
 
     expect(document.querySelector('[data-capability-model-select]')).toBeNull();
     expect(
       document.querySelector('[data-capability-model-summary]')?.getAttribute('data-model-count'),
     ).toBe('1');
     expect(
-      document.querySelector('[data-capability-model-config="image-understanding"]'),
+      document.querySelector('[data-capability-model-config="document-reader"]'),
     ).not.toBeNull();
   });
 
   it('同一插件的多个模型槽集中在一个配置弹窗', async () => {
-    const row = imageRow(null)[0];
+    const row = readerRow(null)[0];
     if (row === undefined) {
       throw new Error('测试夹具缺少能力块');
     }
@@ -179,7 +179,7 @@ describe('要模型的那几块', () => {
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
 
     expect(document.querySelectorAll('[data-capability-model-dialog]')).toHaveLength(1);
@@ -188,11 +188,11 @@ describe('要模型的那几块', () => {
 
   it('迁移后的不兼容指派显示模型别名，但不重新进入可选列表', async () => {
     render(
-      <CapabilityPane capabilities={imageRow('p3')} models={MODELS} onSetModel={() => true} />,
+      <CapabilityPane capabilities={readerRow('p3')} models={MODELS} onSetModel={() => true} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     const select = document.querySelector('[data-capability-model-select]') as Element;
     expect(select.querySelector('.ant-select-content')?.textContent).toContain('向量端点');
@@ -212,11 +212,11 @@ describe('要模型的那几块', () => {
   it('选择后等待保存，再把三样都报出去', async () => {
     const onSetModel = vi.fn(() => true);
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={onSetModel} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await userEvent.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -230,21 +230,17 @@ describe('要模型的那几块', () => {
     expect(onSetModel).not.toHaveBeenCalled();
     await userEvent.click(document.querySelector('[data-capability-model-save]') as Element);
 
-    expect(onSetModel).toHaveBeenCalledWith(
-      'image-understanding',
-      'topos.image-understanding',
-      'p2',
-    );
+    expect(onSetModel).toHaveBeenCalledWith('document-reader', 'acme.document-reader', 'p2');
   });
 
   it('保存失败时保留弹窗与草稿，允许用户直接重试', async () => {
     const onSetModel = vi.fn(async () => false);
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={onSetModel} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await userEvent.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -273,11 +269,11 @@ describe('要模型的那几块', () => {
     );
     const user = userEvent.setup();
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={onSetModel} />,
     );
 
     await user.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await user.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -303,10 +299,10 @@ describe('要模型的那几块', () => {
   });
 
   it('没有有效变更时保存不可用', async () => {
-    render(<CapabilityPane capabilities={imageRow(null)} models={[]} onSetModel={() => true} />);
+    render(<CapabilityPane capabilities={readerRow(null)} models={[]} onSetModel={() => true} />);
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
 
     expect(
@@ -317,11 +313,11 @@ describe('要模型的那几块', () => {
   it('取消模型配置不提交草稿', async () => {
     const onSetModel = vi.fn(() => true);
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={onSetModel} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await userEvent.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -339,11 +335,11 @@ describe('要模型的那几块', () => {
 
   it('下拉只列出满足该槽位用途与模态的模型', async () => {
     render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={() => true} />,
+      <CapabilityPane capabilities={readerRow(null)} models={MODELS} onSetModel={() => true} />,
     );
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     await userEvent.click(
       document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
@@ -354,10 +350,10 @@ describe('要模型的那几块', () => {
 
   /** 不给回调时仍可查看当前指派，但不能保存。 */
   it('宿主没给写动作时允许查看，选择器停用且不提供保存', async () => {
-    render(<CapabilityPane capabilities={imageRow('p1')} models={MODELS} />);
+    render(<CapabilityPane capabilities={readerRow('p1')} models={MODELS} />);
 
     await userEvent.click(
-      document.querySelector('[data-capability-model-config="image-understanding"]') as Element,
+      document.querySelector('[data-capability-model-config="document-reader"]') as Element,
     );
     expect(
       document.querySelector('[data-capability-model-select] input')?.hasAttribute('disabled'),

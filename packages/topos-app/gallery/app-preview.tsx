@@ -386,16 +386,16 @@ const CAPABILITIES: readonly CapabilityRow[] = [
   { id: 'skill', packageName: '@topos/plugin-skill', enabled: true, selfEnabled: true },
   { id: 'wiki', packageName: '@topos/plugin-wiki', enabled: true, selfEnabled: true },
   {
-    id: 'image-understanding',
-    packageName: '@topos/plugin-image-understanding',
+    id: 'document-reader',
+    packageName: '@acme/plugin-document-reader',
     enabled: true,
     selfEnabled: true,
-    needsConfig: '尚未指定可读图的模型，因此看图工具暂不在模型手里。',
+    needsConfig: '尚未指定文档读取模型，因此扩展工具暂不可用。',
     models: [
       {
-        key: 'vision',
-        label: '读图模型',
-        hint: '需要支持图像输入',
+        key: 'acme.document-reader',
+        label: '文档读取模型',
+        hint: '需要支持文档所需的输入模态',
         requirements: { anyOf: [{ purpose: 'chat', inputModalities: ['image'] }] },
         profileId: null,
       },

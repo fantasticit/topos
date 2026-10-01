@@ -12,10 +12,10 @@ import 'antd/dist/reset.css';
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset['scheme'] = scheme;
 
-const vision = {
-  key: 'topos.image-understanding',
-  label: '图像理解模型',
-  hint: '对话中需要识别的图片会发送至该模型配置的端点。',
+const reader = {
+  key: 'acme.document-reader',
+  label: '文档读取模型',
+  hint: '需要解析的文档会发送至该模型配置的端点。',
   requirements: {
     anyOf: [{ purpose: 'chat' as const, inputModalities: ['image'] as const }],
   },
@@ -28,11 +28,11 @@ const capabilities: CapabilityRow[] = [
   row('memory', '@topos/plugin-memory', {
     pinned: '桌面客户端的核心能力。',
     models: [
-      { ...vision, key: 'topos.memory:embedding', label: '嵌入模型' },
-      { ...vision, key: 'topos.memory:organizer', label: '记忆整理模型' },
+      { ...reader, key: 'acme.indexer', label: '索引模型' },
+      { ...reader, key: 'acme.organizer', label: '整理模型' },
     ],
   }),
-  row('image-understanding', '@topos/plugin-image-understanding', { models: [vision] }),
+  row('document-reader', '@acme/plugin-document-reader', { models: [reader] }),
   row('work', '@topos/plugin-work'),
   row('team', '@topos/plugin-team'),
   row('workflow', '@topos/plugin-workflow'),
@@ -72,7 +72,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
 if (new URLSearchParams(location.search).get('dialog') === '1') {
   window.setTimeout(() => {
     document
-      .querySelector<HTMLElement>('[data-capability-model-config="image-understanding"]')
+      .querySelector<HTMLElement>('[data-capability-model-config="document-reader"]')
       ?.click();
   }, 100);
 }

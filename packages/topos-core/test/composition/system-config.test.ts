@@ -87,7 +87,7 @@ describe('系统配置的落点', () => {
           /*
            * 读回来会补上它（`modelsOf` 是显式重建对象）：没有任何能力指派过模型时
            * 就是一张空表。这一行不在，`modelsOf` 漏列一行也不会红——而漏列的现象是
-           * 用户配好的图像理解 / 图像生成模型重启之后没了。
+           * 用户配好的扩展模型指派重启之后没了。
            */
           bindings: {},
           channels: [
@@ -241,14 +241,14 @@ describe('系统配置的落点', () => {
                 auth: 'none',
               },
             ],
-            profiles: ['chat', 'embedding', 'image-generation'].map((purpose) => ({
+            profiles: ['chat', 'embedding', 'acme.render'].map((purpose) => ({
               id: purpose,
               channelId: 'local',
               displayName: purpose,
               remoteModelId: purpose,
               purpose,
               inputModalities: ['text'],
-              outputModalities: purpose === 'image-generation' ? ['image'] : ['text'],
+              outputModalities: purpose === 'acme.render' ? ['image'] : ['text'],
               fillUsage: [],
             })),
             channelSecrets: {},
@@ -262,7 +262,7 @@ describe('系统配置的落点', () => {
       expect(config.models.profiles.map((profile) => profile.defaults)).toEqual([
         { purpose: 'chat' },
         { purpose: 'embedding' },
-        { purpose: 'image-generation' },
+        { purpose: 'acme.render' },
       ]);
     } finally {
       runtime.dispose();

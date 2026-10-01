@@ -323,7 +323,7 @@ export function credentialPathsOf(context: ToolContext): readonly string[] {
  *     工具面就是这条路上唯一的闸。更要命的是 `tools/registry.ts` 里这两个工具
  *     **无条件装**，只有 `Bash` 受 `bashTool` 开关管——`bashTool: false` 的部署里
  *     它们是模型读到全盘的唯一通道，而那类部署正是凭证清单存在的理由。
- *  2. `image_describe` 是**外发**：字节离开这台机器交给一个外部端点。
+ *  2. 外发型扩展工具会把本地字节交给一个外部端点。
  *     「`cat` 本来就读得到」讲的是模型看不看得到这些字节，一个字都不覆盖
  *     "这些字节会不会被送到别处去"。
  *

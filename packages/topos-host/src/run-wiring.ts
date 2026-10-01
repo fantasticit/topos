@@ -263,7 +263,7 @@ interface WiringFacts {
   /**
    * 知识库这一块的装配配置。**这一块关着就是 `undefined`，整块不装。**
    *
-   * 图像理解可用性不在这份配置里：Wiki 与提供方经扩展槽协作，宿主不认识双方契约。
+   * 插件间可用性不在这份配置里：它们经扩展槽协作，宿主不认识双方契约。
    */
   readonly wiki: WikiConfig | undefined;
   /**
@@ -681,7 +681,7 @@ function extensionsOf(
     ...(facts.appTheme ? { [APP_THEME_CONFIG_KEY]: appThemeConfig(input) } : {}),
     /*
      * **知识库：这一块开着才装**，而这个键正是那一块的开关本身（那个包的文件头：
-     * 不给即整块不装）。它同时是「图像理解开没开」这格事实唯一的传递路径——
+     * 不给即整块不装）。它同时是插件槽可用性事实唯一的传递路径——
      * 那个包读不到 `CAPABILITY_BLOCKS`。
      */
     ...(facts.wiki === undefined ? {} : { [WIKI_NAMESPACE]: facts.wiki }),

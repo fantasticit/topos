@@ -36,7 +36,7 @@ describe('模型用途目录', () => {
     const options = modelPurposeOptionsOf([
       {
         id: 'acme.viewer',
-        title: '图像理解',
+        title: '文档读取',
         models: [
           {
             requirements: {

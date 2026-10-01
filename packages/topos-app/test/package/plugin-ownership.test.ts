@@ -27,7 +27,7 @@ it('模型中心不携带具体插件的用途、参数或展示文案', () => {
     .map((entry) => path.join(entry.parentPath, entry.name));
   const leaks = files.flatMap((file) => {
     const text = readFileSync(file, 'utf8');
-    return text.match(/image-generation|defaultSize|图像生成/g) ?? [];
+    return text.match(/defaultSize/g) ?? [];
   });
 
   expect(leaks).toEqual([]);

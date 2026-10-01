@@ -280,30 +280,6 @@ describe('铺出来的包树', () => {
     expect(existsSync(path.join(staged, 'prompts', '05-persona.md'))).toBe(true);
   });
 
-  /**
-   * **图像那两个插件包各自的产物在包里，而它们的提示词目录都不该在。**
-   *
-   * 这条从前是**一条**，断的是 `plugin-vision` 那一个目录。拆包之后必须是**两条**：
-   * 少铺其中任何一个包，现象都只是模型手里少一件工具（看不了图 / 画不出图），
-   * **一处都不报错**——而一条合并的断言在只铺了其中一个时仍然可以是绿的。
-   *
-   * 每一条各断两件事：
-   *
-   *  1. **`dist` 必须在**——少了它，打好的包里那件工具直接消失；
-   *  2. **`prompts/` 必须不在**——打包脚本按存在与否铺（`PACKAGE_PARTS` 含 `prompts`），
-   *     所以哪天有人在源码里把那个目录加回来，这一条会在**打包这一层**再拦一次。
-   *     两个包各自有一份源码侧的守卫（`test/no-prompt-section.test.ts`），这里是第二道。
-   */
-  it.each([['plugin-image-understanding'], ['plugin-image-generation']])(
-    '%s 的产物在包里，且它不带提示词目录',
-    (name) => {
-      const dir = path.join(staged, 'node_modules', '@topos', name);
-
-      expect(existsSync(path.join(dir, 'dist'))).toBe(true);
-      expect(existsSync(path.join(dir, 'prompts'))).toBe(false);
-    },
-  );
-
   it('桌宠插件的运行时代码进 sidecar，高帧浏览器素材不重复进后台包', () => {
     const plugin = path.join(staged, 'node_modules', '@topos', 'plugin-desktop-pet');
 

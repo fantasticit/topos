@@ -137,7 +137,7 @@ export interface LiveState {
   /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
   readonly board: TeamBoardData;
   /*
-   * **这里从前有 `visionId` 与 `imageGenId` 两格。** 它们是「哪一块能力用哪个模型」
+   * **这里从前有两格具名模型字段。** 它们是「哪一块能力用哪个模型」
    * 这条指派在主模型配置上的两个具名字段，现在住在能力块自己那一行里
    * （`CapabilityRow.models`）——配置跟着插件走。
    */

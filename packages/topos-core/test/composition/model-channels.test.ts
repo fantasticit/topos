@@ -78,35 +78,35 @@ describe('模型渠道与变体', () => {
 });
 
 describe('用途与模态兼容性', () => {
-  const imageGeneration: ModelBindingRequirements = {
+  const renderer: ModelBindingRequirements = {
     anyOf: [
-      { purpose: 'image-generation', inputModalities: ['text'], outputModalities: ['image'] },
+      { purpose: 'acme.render', inputModalities: ['text'], outputModalities: ['image'] },
       { purpose: 'chat', inputModalities: ['text'], outputModalities: ['image'] },
     ],
   };
 
-  it('图像生成槽接受专用生图模型或能够输出图像的对话模型', () => {
+  it('扩展渲染槽接受专用模型或具有相同模态的对话模型', () => {
     expect(
       isModelCompatible(
         {
           ...chat('image-chat'),
           outputModalities: ['text', 'image'],
         },
-        imageGeneration,
+        renderer,
       ),
     ).toBe(true);
     expect(
       isModelCompatible(
         {
           ...chat('dedicated'),
-          purpose: 'image-generation',
+          purpose: 'acme.render',
           outputModalities: ['image'],
-          defaults: { purpose: 'image-generation', defaultSize: '1024x1024' },
+          defaults: { purpose: 'acme.render', quality: 'high' },
         },
-        imageGeneration,
+        renderer,
       ),
     ).toBe(true);
-    expect(isModelCompatible(chat('text-only'), imageGeneration)).toBe(false);
+    expect(isModelCompatible(chat('text-only'), renderer)).toBe(false);
   });
 
   it('旧配置的未分类模型不能用于新选择或新绑定', () => {
@@ -138,7 +138,7 @@ describe('用途与模态兼容性', () => {
       true,
     ],
     [
-      '图像理解',
+      '文档读取',
       {
         anyOf: [
           {

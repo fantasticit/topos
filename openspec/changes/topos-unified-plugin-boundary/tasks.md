@@ -126,8 +126,8 @@
 - [ ] 7.1 迁移 `@topos/plugin-artifact`。
 - [ ] 7.2 迁移 `@topos/plugin-skill`。
 - [ ] 7.3 迁移 `@topos/plugin-app-theme`。
-- [ ] 7.4 迁移 `@topos/plugin-image-understanding`。
-- [ ] 7.5 迁移 `@topos/plugin-image-generation`。
+- [x] 7.4 迁移 `@topos/plugin-image-understanding`。
+- [x] 7.5 迁移 `@topos/plugin-image-generation`。
 - [ ] 7.6 迁移 `@topos/plugin-mcp`。
 - [ ] 7.7 迁移 `@topos/plugin-wiki`。
 - [ ] 7.8 迁移 `@topos/plugin-automation`。

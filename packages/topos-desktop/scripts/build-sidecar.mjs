@@ -368,11 +368,8 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
    * 就是这一层。它在 `package.json` 的 `files` 里写着，但铺 sidecar 的时候一直没拷，
    * 而源码里那句预言成真了（实测装出来的包）：模型又开始自称"AI 助手"。**不报错。**
    *
-   * 这里曾经还铺 `plugins/`（宿主自带的那个沙箱视觉插件，`BUNDLED_PLUGINS_DIR`）。
-   * 沙箱插件那条路整条退役了，那个目录也随之删掉：图像能力现在是
-   * `@topos/plugin-image-understanding` 与 `@topos/plugin-image-generation` 两个包，
-   * 跟着下面那份清单以 `node_modules/@topos/` 铺进去。**两个包少铺任何一个，
-   * 现象都只是模型手里少一件工具，一处都不报错。**
+   * 这里曾经还铺宿主内嵌的旧插件目录。那条路已整体退役；
+   * 现在所有随发行物插件都只由独立 catalog 根携带，不再复制进 sidecar。
    */
   await copy(path.join(host, 'prompts'), 'prompts');
   /*

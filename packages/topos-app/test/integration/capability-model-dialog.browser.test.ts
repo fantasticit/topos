@@ -36,7 +36,7 @@ async function openPage(): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
   page.setDefaultTimeout(8_000);
   await page.goto(`${baseUrl}test/plugin-card-preview.html`);
-  await page.locator('[data-capability="image-understanding"]').waitFor();
+  await page.locator('[data-capability="document-reader"]').waitFor();
   return page;
 }
 
@@ -56,7 +56,7 @@ describe('插件模型弹窗焦点', () => {
   it('取消后把键盘焦点还给配置入口', async () => {
     const page = await openPage();
     try {
-      const trigger = page.locator('[data-capability-model-config="image-understanding"]');
+      const trigger = page.locator('[data-capability-model-config="document-reader"]');
       await trigger.click();
       await page.locator('[data-capability-model-dialog]').waitFor();
       await page.locator('[data-capability-model-cancel]').click();
@@ -71,7 +71,7 @@ describe('插件模型弹窗焦点', () => {
   it('长内容的滚动条落在弹窗右沿，不与关闭按钮共用一条线', async () => {
     const page = await openPage();
     try {
-      await page.locator('[data-capability-model-config="image-understanding"]').click();
+      await page.locator('[data-capability-model-config="document-reader"]').click();
       await waitForDialogSettled(page);
       const body = page.locator('.ant-modal-body');
       await body.evaluate((element) => {
@@ -111,7 +111,7 @@ it('插件弹窗在宽窄窗口居中显示', async () => {
     const page = await openPage();
     try {
       await page.setViewportSize({ width, height: 800 });
-      await page.locator('[data-capability-model-config="image-understanding"]').click();
+      await page.locator('[data-capability-model-config="document-reader"]').click();
       const dialog = page.getByRole('dialog');
       await dialog.waitFor();
       await waitForDialogSettled(page);

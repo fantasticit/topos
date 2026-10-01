@@ -90,7 +90,7 @@ export const HOST_PROMPT_DIRS = [
    * 图像那两个包与 `@topos/plugin-app-theme` 一节提示词都不贡献：它们那三节
    * （`54-vision.md` / `55-image-gen.md` / `58-app-theme.md`，装配出来共 1,621 字符）
    * 逐句都是各自工具描述的同义复述，而系统提示词与工具描述**每一轮都发**，写两遍
-   * 就付两遍钱。模型看见 `image_describe` / `theme_apply` 就知道自己看得了图、
+   * 就付两遍钱。模型从工具表自行发现扩展能力，
    * 改得动外观——「有什么可用」不该由提示词讲。
    * 判据与守它的用例在两个包各自的 `test/no-prompt-section.test.ts`。
    */

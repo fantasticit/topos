@@ -54,7 +54,7 @@ const PLUGIN_CATALOG = syntheticPluginCatalog([
         requirements: {
           anyOf: [
             {
-              purpose: 'image-generation',
+              purpose: 'fixture.render',
               inputModalities: ['text'],
               outputModalities: ['image'],
             },
@@ -81,10 +81,10 @@ const DRAW = {
   id: 'd1',
   displayName: '画图的那个',
   remoteModelId: 'gpt-image-1',
-  purpose: 'image-generation' as const,
+  purpose: 'fixture.render' as const,
   inputModalities: ['text'] as const,
   outputModalities: ['image'] as const,
-  defaults: { purpose: 'image-generation' as const },
+  defaults: { purpose: 'fixture.render' as const },
 };
 
 async function plantProfiles(host: Host, apiKey: string | null = 'sk'): Promise<void> {
@@ -151,8 +151,8 @@ describe('capability.set-model', () => {
   });
 
   /**
-   * **两块是两次不同的指派。** 共用一格的后果很具体：用户为图像生成挑了一个模型，
-   * 图像理解那一格被顺手改掉，而界面上看不出任何区别，直到下一次用图。
+   * **两块是两次不同的指派。** 共用一格的后果很具体：用户为一块能力挑了一个模型，
+   * 另一块的指派被顺手改掉，而界面上看不出任何区别。
    */
   it('指派一块不会动到另一块', async () => {
     await withHost(

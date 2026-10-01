@@ -188,7 +188,7 @@ describe('能力块那两条 RPC', () => {
     const actions = createHostActions(bridge, 'workspace-1', dispatch);
 
     await expect(
-      actions.setCapabilityModel('image-understanding', 'topos.image-understanding', 'missing'),
+      actions.setCapabilityModel('document-reader', 'acme.document-reader', 'missing'),
     ).resolves.toBe(false);
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
   });
