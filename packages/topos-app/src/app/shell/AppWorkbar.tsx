@@ -1,7 +1,7 @@
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
 import { FlowArrow, SidebarSimple, WifiSlash } from '@phosphor-icons/react';
-import { Button } from 'antd';
+import { Button, Tooltip } from 'antd';
 
 import { MentionText } from '../../shared/ui/MentionText.js';
 import type { MainRoute } from '../routing/nav.js';
@@ -57,6 +57,10 @@ export function AppWorkbar(props: {
     PLUGIN_SURFACES.find((surface) => surface.id === props.route)?.title;
   const hasRouteTitle = title !== undefined || props.leading !== undefined;
   const workbarSurface = PLUGIN_PAGE_ROUTES.has(props.route) ? 'plugins' : undefined;
+  const trajectoryLabel = props.trajectoryOpen ? '关闭轨迹' : '打开轨迹';
+  const inspectorLabel = props.inspectorOpen ? '收起侧边栏' : '打开侧边栏';
+  const hasActions =
+    props.onToggleTrajectory !== undefined || props.onToggleInspector !== undefined;
   return (
     <header
       data-testid="workbar"
@@ -114,34 +118,40 @@ export function AppWorkbar(props: {
             ) : null}
           </span>
         )}
-        {props.onToggleTrajectory === undefined ? null : (
-          <Button
-            type="text"
-            htmlType="button"
-            className={styles.workbarButton ?? ''}
-            data-trajectory-toggle="true"
-            aria-label={props.trajectoryOpen ? '关闭轨迹' : '打开轨迹'}
-            aria-pressed={props.trajectoryOpen ?? false}
-            title={props.trajectoryOpen ? '关闭轨迹' : '打开轨迹'}
-            onClick={props.onToggleTrajectory}
-          >
-            <FlowArrow size={18} />
-          </Button>
-        )}
-        {props.onToggleInspector === undefined ? null : (
-          <Button
-            type="text"
-            htmlType="button"
-            className={styles.workbarButton ?? ''}
-            data-inspector-toggle="true"
-            aria-label={props.inspectorOpen ? '收起侧边栏' : '打开侧边栏'}
-            aria-pressed={props.inspectorOpen ?? false}
-            title={props.inspectorOpen ? '收起侧边栏' : '打开侧边栏'}
-            onClick={props.onToggleInspector}
-          >
-            <SidebarSimple size={18} />
-          </Button>
-        )}
+        {hasActions ? (
+          <div className={styles.actions} data-workbar-actions="true">
+            {props.onToggleTrajectory === undefined ? null : (
+              <Tooltip title={trajectoryLabel} placement="bottom">
+                <Button
+                  type="text"
+                  htmlType="button"
+                  className={styles.workbarButton ?? ''}
+                  data-trajectory-toggle="true"
+                  aria-label={trajectoryLabel}
+                  aria-pressed={props.trajectoryOpen ?? false}
+                  onClick={props.onToggleTrajectory}
+                >
+                  <FlowArrow size={18} />
+                </Button>
+              </Tooltip>
+            )}
+            {props.onToggleInspector === undefined ? null : (
+              <Tooltip title={inspectorLabel} placement="bottom">
+                <Button
+                  type="text"
+                  htmlType="button"
+                  className={styles.workbarButton ?? ''}
+                  data-inspector-toggle="true"
+                  aria-label={inspectorLabel}
+                  aria-pressed={props.inspectorOpen ?? false}
+                  onClick={props.onToggleInspector}
+                >
+                  <SidebarSimple size={18} />
+                </Button>
+              </Tooltip>
+            )}
+          </div>
+        ) : null}
       </div>
     </header>
   );

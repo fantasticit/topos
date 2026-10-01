@@ -76,7 +76,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
     expect(onToggleInspector).toHaveBeenCalledOnce();
   });
 
-  it('轨迹入口位于侧栏入口左侧，并写出弹窗开关状态', () => {
+  it('轨迹与侧栏入口位于同一个操作组中，并保持既定顺序与开关状态', () => {
     const onToggleTrajectory = vi.fn();
     render(
       <AppWorkbar
@@ -93,10 +93,32 @@ describe('沉浸式工作栏说得出当前状态', () => {
 
     const trajectory = screen.getByRole('button', { name: '打开轨迹' });
     const inspector = screen.getByRole('button', { name: '打开侧边栏' });
+    const actions = document.querySelector('[data-workbar-actions]');
     expect(trajectory.getAttribute('aria-pressed')).toBe('false');
+    expect(trajectory.parentElement).toBe(actions);
+    expect(inspector.parentElement).toBe(actions);
     expect(trajectory.nextElementSibling).toBe(inspector);
     fireEvent.click(trajectory);
     expect(onToggleTrajectory).toHaveBeenCalledOnce();
+  });
+
+  it('指向工作栏入口时显示动作提示', async () => {
+    for (const label of ['打开轨迹', '打开侧边栏']) {
+      render(
+        <AppWorkbar
+          route="transcript"
+          connected
+          threadId="s1"
+          threadTitle="第一问"
+          onToggleInspector={vi.fn()}
+          onToggleTrajectory={vi.fn()}
+        />,
+      );
+
+      fireEvent.mouseEnter(screen.getByRole('button', { name: label }));
+      expect(await screen.findByRole('tooltip')).not.toBeNull();
+      cleanup();
+    }
   });
 
   it('没有对话时不占一块空标题', () => {
