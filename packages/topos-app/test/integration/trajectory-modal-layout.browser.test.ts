@@ -39,7 +39,7 @@ beforeAll(async () => {
     root,
     configFile: false,
     plugins: [react()],
-    optimizeDeps: { noDiscovery: true },
+    optimizeDeps: { entries: ['test/trajectory-modal-layout.html'] },
     resolve: { alias: { ...TEST_ALIAS } },
     server: { host: '127.0.0.1', port: 0 },
   });
