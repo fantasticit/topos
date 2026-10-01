@@ -57,8 +57,8 @@ export const COMMAND_REJECTION_CODES = [
   'invalid',
   /** 与内置命令重名。 */
   'builtin-conflict',
-  /** 与已安装的技能重名。 */
-  'skill-conflict',
+  /** 与宿主或其它插件保留的名称重名。 */
+  'reserved-conflict',
   /** 同一个名字被贡献了不止一次（跨插件，或同一个插件写了两遍）。 */
   'plugin-conflict',
 ] as const;
@@ -82,8 +82,8 @@ export interface RejectedPluginCommand {
 export interface PluginCommandRequest {
   /** 宿主内置命令的名字。**它们不可被覆盖。** */
   readonly builtins: readonly string[];
-  /** 已安装技能的名字。 */
-  readonly skills: readonly string[];
+  /** 其它已启用能力保留的名字。 */
+  readonly reservedNames: readonly string[];
   readonly sources: readonly PluginCommandSource[];
 }
 
@@ -254,11 +254,11 @@ function builtinReason(pluginId: PluginId, name: string): string {
   );
 }
 
-function skillReason(pluginId: PluginId, name: string): string {
+function reservedReason(pluginId: PluginId, name: string): string {
   return (
-    `插件「${pluginId}」提供的命令「/${name}」未启用：您已安装同名技能「/${name}」，` +
-    `同名时以您自己安装的技能为准。请移除该技能，或联系该插件的提供方更换命令名称，` +
-    `之后此命令即可生效。`
+    `插件「${pluginId}」提供的命令「/${name}」未启用：该名称已由另一项启用的功能保留，` +
+    `系统无法可靠判断应当执行哪一项。请停用占用该名称的功能，或联系该插件的提供方` +
+    `更换命令名称，之后此命令即可生效。`
   );
 }
 
@@ -322,8 +322,8 @@ function collect(
 /**
  * 一个名字该不该装、不装的话理由是什么。
  *
- * **判定顺序是裁决的一部分**：内置 → 技能 → 撞名。既撞内置又被两个插件提供时报内置，
- * 因为那是用户唯一自己救不回来的一种——另外两种他停用一个插件或移除一个技能就解决了。
+ * **判定顺序是裁决的一部分**：内置 → 保留名 → 撞名。既撞内置又被两个插件提供时报
+ * 内置，因为那是用户唯一自己救不回来的一种——另外两种都可通过停用一项能力解决。
  */
 function reasonFor(
   name: string,
@@ -333,8 +333,8 @@ function reasonFor(
   if (request.builtins.includes(name)) {
     return { code: 'builtin-conflict', of: (id) => builtinReason(id, name) };
   }
-  if (request.skills.includes(name)) {
-    return { code: 'skill-conflict', of: (id) => skillReason(id, name) };
+  if (request.reservedNames.includes(name)) {
+    return { code: 'reserved-conflict', of: (id) => reservedReason(id, name) };
   }
   if (entries.length > 1) {
     const providers = [...new Set(entries.map((entry) => entry.pluginId))];
@@ -345,7 +345,7 @@ function reasonFor(
 }
 
 /**
- * 给定内置命令名单、技能名单与各插件的贡献，算出**最终生效的命令表**与
+ * 给定内置命令名单、其它能力保留名与各插件的贡献，算出**最终生效的命令表**与
  * **每一条被拒的理由**。
  *
  * 三条裁决（design §3，不由本文件改动）：
@@ -353,7 +353,7 @@ function reasonFor(
  *  1. **内置命令不可被覆盖**——`/help`、`/exit` 被顶掉是一个用户自己救不回来的状态；
  *  2. **两个插件撞名，两个都不装**——挑一个装等于让"哪个生效"取决于目录枚举顺序，
  *     换一台机器就变，且不会有任何一处报错；
- *  3. **与技能撞名，命令不装**——技能是用户自己装的，优先级更高。
+ *  3. **与保留名撞名，命令不装**——已经占用该名称的能力优先。
  *
  * 名字**区分大小写**：分派那一头是逐字比较的（`resolveInput`），这里放宽会造出
  * 一批"报了冲突却谁也拦不住"的假冲突。

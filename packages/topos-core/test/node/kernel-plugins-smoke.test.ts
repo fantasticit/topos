@@ -224,7 +224,7 @@ describe('六类贡献各自真的落到了地方', () => {
 
     const resolution = resolvePluginCommands({
       builtins: ['help'],
-      skills: [],
+      reservedNames: [],
       sources: [
         { pluginId: PLUGIN_ID, commands: booted.registrar.commands.map((one) => one.command) },
       ],

@@ -20,7 +20,7 @@ import { createReplState } from '@/repl/state.js';
 import type { ReplSession, TurnSpec } from '@/repl/types.js';
 
 /** 只有内置那几条的表。**没有任何一处再从缺省参数里变出它来**，因此这里显式造。 */
-const BUILTIN_TABLE = composeSlashCommands({ sources: [], skills: [] }).entries;
+const BUILTIN_TABLE = composeSlashCommands({ sources: [], reservedNames: [] }).entries;
 
 function sourceOf(pluginId: string, ...commands: readonly unknown[]): PluginCommandSource {
   return { pluginId, commands };
@@ -150,7 +150,7 @@ describe('合成表：内置七条 + 插件贡献', () => {
   it('插件贡献的命令进了表，且带着提供方——清单要说得出是谁给的', () => {
     const composed = composeSlashCommands({
       sources: [sourceOf('acme-reader', declaration())],
-      skills: [],
+      reservedNames: [],
     });
 
     expect(namesOf(composed.entries)).toEqual([
@@ -166,7 +166,7 @@ describe('合成表：内置七条 + 插件贡献', () => {
   it('顶不掉内置命令：被拒的那条留下了理由，而内置那条照样分派得动', () => {
     const composed = composeSlashCommands({
       sources: [sourceOf('acme-reader', declaration({ name: 'help' }))],
-      skills: [],
+      reservedNames: [],
     });
 
     expect(namesOf(composed.entries)).toEqual(SLASH_COMMANDS.map((c) => c.name));
@@ -179,23 +179,23 @@ describe('合成表：内置七条 + 插件贡献', () => {
   it('两个插件撞名两个都不装，与技能撞名则命令不装——每一条都拿得到理由', () => {
     const clash = composeSlashCommands({
       sources: [sourceOf('acme-reader', declaration()), sourceOf('other-reader', declaration())],
-      skills: [],
+      reservedNames: [],
     });
     const skilled = composeSlashCommands({
       sources: [sourceOf('acme-reader', declaration())],
-      skills: ['acme_reader'],
+      reservedNames: ['acme_reader'],
     });
 
     expect(namesOf(clash.entries)).not.toContain('acme_reader');
     expect(clash.rejected.map((each) => each.pluginId)).toEqual(['acme-reader', 'other-reader']);
     expect(namesOf(skilled.entries)).not.toContain('acme_reader');
-    expect(skilled.rejected.map((each) => each.code)).toEqual(['skill-conflict']);
+    expect(skilled.rejected.map((each) => each.code)).toEqual(['reserved-conflict']);
   });
 
   it('声明本身读不出来时只拖累它自己，同一个插件的另一条照样装得上', () => {
     const composed = composeSlashCommands({
       sources: [sourceOf('acme-reader', declaration({ name: '不是合法名字' }), declaration())],
-      skills: [],
+      reservedNames: [],
     });
 
     expect(namesOf(composed.entries)).toContain('acme_reader');
@@ -218,7 +218,7 @@ describe('插件命令的两种动作', () => {
         declaration({ name: 'acme_draft', action: { kind: 'insert', template: '请起草：{args}' } }),
       ),
     ],
-    skills: [],
+    reservedNames: [],
   }).entries;
 
   it('`send` 展开成普通输入，命令与斜杠一个字都不留在里面', () => {
@@ -236,7 +236,7 @@ describe('插件命令的两种动作', () => {
           declaration({ name: 'deploy', action: { kind: 'send', template: '执行部署' } }),
         ),
       ],
-      skills: [],
+      reservedNames: [],
     }).entries;
 
     expect(resolveInput('/deploy staging', appended)).toEqual({
@@ -478,7 +478,7 @@ describe('`/help` 念的是上下文里那张表', () => {
     const rig = harness();
     const composed = composeSlashCommands({
       sources: [sourceOf('acme-reader', declaration())],
-      skills: [],
+      reservedNames: [],
     });
 
     await commandNamed('help').run('', { ...rig.context, commands: composed.entries });

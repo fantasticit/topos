@@ -189,7 +189,7 @@ async function pluginCommandsFor(
       ...catalogPluginCommandSourcesOf(pluginContributions),
       ...pluginCommandSourcesOf(plugins.commands),
     ],
-    skills: await materializePluginCommandReservations(pluginContributions, workspace),
+    reservedNames: await materializePluginCommandReservations(pluginContributions, workspace),
   };
 }
 

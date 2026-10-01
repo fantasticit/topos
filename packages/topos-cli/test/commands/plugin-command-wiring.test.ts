@@ -183,7 +183,7 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
     });
 
     try {
-      expect(session.pluginCommands.skills).toContain('ping');
+      expect(session.pluginCommands.reservedNames).toContain('ping');
 
       await runReplLoop({
         io: { out: (t) => out.push(t), err: () => undefined },

@@ -146,7 +146,7 @@ export async function listPluginCommands(host: ToposHost): Promise<PluginCommand
   );
   return resolvePluginCommands({
     builtins: DESKTOP_BUILTIN_COMMANDS,
-    skills: reserved,
+    reservedNames: reserved,
     // 标准目录贡献排在动态模块贡献之前；撞名裁决与顺序无关，顺序只决定清单排列。
     sources: [...catalogSourcesOf(host, enabled), ...sourcesOf(contributions)],
   });

@@ -138,7 +138,7 @@ describe('持续会话真的把插件命令接住了', () => {
   it('会话自己带着命令表（产线形态）：run.ts 取得下来，不必由调用方再递一遍', async () => {
     const result = await attempt(REPL_ARGS, {
       lines: ['/ping 你好'],
-      sessionPluginCommands: { sources: [PING_SOURCE], skills: [] },
+      sessionPluginCommands: { sources: [PING_SOURCE], reservedNames: [] },
     });
 
     expect(result.session.prompts).toEqual(['pong 你好']);
@@ -153,8 +153,8 @@ describe('持续会话真的把插件命令接住了', () => {
   it('两个来源都在时以会话为准', async () => {
     const result = await attempt(REPL_ARGS, {
       lines: ['/ping 你好'],
-      sessionPluginCommands: { sources: [PING_SOURCE], skills: [] },
-      pluginCommands: { sources: [], skills: [] },
+      sessionPluginCommands: { sources: [PING_SOURCE], reservedNames: [] },
+      pluginCommands: { sources: [], reservedNames: [] },
     });
 
     expect(result.session.prompts).toEqual(['pong 你好']);
@@ -163,7 +163,7 @@ describe('持续会话真的把插件命令接住了', () => {
   it('给了插件命令表：/ping 展开成 send 模板，落进这一轮真正发给模型的那句话', async () => {
     const result = await attempt(REPL_ARGS, {
       lines: ['/ping 你好'],
-      pluginCommands: { sources: [PING_SOURCE], skills: [] },
+      pluginCommands: { sources: [PING_SOURCE], reservedNames: [] },
     });
 
     // 断的是"这一轮真正发给模型的那句话"，不是命令行上打印的哪一行文案：
@@ -181,10 +181,10 @@ describe('持续会话真的把插件命令接住了', () => {
     expect(result.session.prompts).toEqual(['/ping 你好']);
   });
 
-  it('插件命令与已装技能撞名：装不上的那条经 `composed.rejected` 说给用户听', async () => {
+  it('插件命令与其它能力的保留名撞名：装不上的那条经 `composed.rejected` 说给用户听', async () => {
     const result = await attempt(REPL_ARGS, {
       lines: [],
-      pluginCommands: { sources: [PING_SOURCE], skills: ['ping'] },
+      pluginCommands: { sources: [PING_SOURCE], reservedNames: ['ping'] },
     });
 
     // 断的是"提供方与撞车的名字有没有被指名"，不是三段式文案本身怎么写——
@@ -197,7 +197,7 @@ describe('持续会话真的把插件命令接住了', () => {
     // 即便装配点递了插件命令表，一次性路径也从不触达 `resolveInput`——
     // `/ping 你好` 原样、未展开地作为这次任务的 prompt 交给模型。
     const result = await attempt(ONE_SHOT_ARGS, {
-      pluginCommands: { sources: [PING_SOURCE], skills: [] },
+      pluginCommands: { sources: [PING_SOURCE], reservedNames: [] },
     });
 
     // 一次性路径不经过 `ReplSession.beginTurn`，因此 `session.prompts` 必须仍是空的

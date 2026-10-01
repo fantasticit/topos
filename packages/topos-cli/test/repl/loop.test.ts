@@ -206,7 +206,10 @@ describe('插件命令接进循环', () => {
       io: shell.io,
       readLine: scriptedReader(['/acme_reader 拓扑斯']),
       session,
-      pluginCommands: { sources: [{ pluginId: 'acme-reader', commands: [reader] }], skills: [] },
+      pluginCommands: {
+        sources: [{ pluginId: 'acme-reader', commands: [reader] }],
+        reservedNames: [],
+      },
     });
 
     expect(session.prompts).toEqual(['检索：拓扑斯']);
@@ -221,7 +224,10 @@ describe('插件命令接进循环', () => {
       io: shell.io,
       readLine: scriptedReader(['/acme_draft 年度总结']),
       session,
-      pluginCommands: { sources: [{ pluginId: 'acme-reader', commands: [draft] }], skills: [] },
+      pluginCommands: {
+        sources: [{ pluginId: 'acme-reader', commands: [draft] }],
+        reservedNames: [],
+      },
     });
 
     expect(session.prompts).toEqual([]);
@@ -236,7 +242,10 @@ describe('插件命令接进循环', () => {
       io: shell.io,
       readLine: scriptedReader(['/', '/help']),
       session,
-      pluginCommands: { sources: [{ pluginId: 'acme-reader', commands: [reader] }], skills: [] },
+      pluginCommands: {
+        sources: [{ pluginId: 'acme-reader', commands: [reader] }],
+        reservedNames: [],
+      },
     });
 
     expect(session.prompts).toEqual([]);
@@ -256,7 +265,7 @@ describe('插件命令接进循环', () => {
           { pluginId: 'acme-reader', commands: [reader] },
           { pluginId: 'other-reader', commands: [reader] },
         ],
-        skills: [],
+        reservedNames: [],
       },
     });
 

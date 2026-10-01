@@ -101,7 +101,7 @@ describe('知识库贡献的那一条命令，声明立得住', () => {
   it('批量装配这一路也收得下：没有任何一条被拒', () => {
     const resolution = resolvePluginCommands({
       builtins: [],
-      skills: [],
+      reservedNames: [],
       sources: [wikiCommandSource()],
     });
 

@@ -250,7 +250,7 @@ describe('斜杠命令不进模型历史、不写会话日志（tasks 2.1，spec
             ],
           },
         ],
-        skills: [],
+        reservedNames: [],
       },
     });
 

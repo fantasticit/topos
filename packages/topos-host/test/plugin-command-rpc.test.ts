@@ -15,13 +15,20 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
-import { skillPlugin } from '@topos/plugin-skill';
+import { appActionContribution, type ToposPluginModule } from '@topos/plugin-node-api';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 
-import { withHost } from './support.js';
 import { contributionsOf } from './plugin-contribution-fixture.js';
+import { withHost } from './support.js';
+import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
+
+const RESERVATION_PLUGIN_ID = '@fixture/command-reservations';
+const RESERVATION_MANIFEST = syntheticPluginManifest({
+  id: RESERVATION_PLUGIN_ID,
+  key: 'command-reservations',
+});
 
 /** 一条命令声明在插件入口里的字面量。**收 `unknown`**：坏声明也要种得下去。 */
 function plantCommandPlugin(
@@ -51,11 +58,17 @@ function plantCommandPlugin(
   );
 }
 
-/** 用户级技能目录里种一份技能：`<home>/skills/<名>/SKILL.md`。 */
-function plantUserSkill(home: string, name: string): void {
-  const root = path.join(home, 'skills', name);
-  mkdirSync(root, { recursive: true });
-  writeFileSync(path.join(root, 'SKILL.md'), `# ${name}\n`);
+/** 合成插件只保留名字；宿主不需要知道是哪一种能力占用了它。 */
+function reservationPlugin(names: readonly string[]): ToposPluginModule {
+  return {
+    activate(registrar) {
+      registrar.register(
+        'app-action',
+        'fixture-command-reservations',
+        appActionContribution({ reservedProcessCommandNames: () => names }),
+      );
+    },
+  };
 }
 
 const DEPLOY = {
@@ -117,14 +130,16 @@ async function askCommands(host: ToposHost): Promise<CommandListing> {
 async function listWith(
   seed: (home: string) => void,
   approve: (id: string) => boolean = () => true,
+  reservedNames: readonly string[] = [],
 ): Promise<CommandListing> {
   return withHost(async (host) => askCommands(host), {
     seed,
     pluginTrust: vi.fn(async (request: { readonly id: string }) => approve(request.id)),
     onPluginNotice: () => undefined,
     pluginContributions: await contributionsOf([
-      { id: '@topos/plugin-skill', module: skillPlugin },
+      { id: RESERVATION_PLUGIN_ID, module: reservationPlugin(reservedNames) },
     ]),
+    pluginCatalog: syntheticPluginCatalog([RESERVATION_MANIFEST]),
   });
 }
 
@@ -177,15 +192,18 @@ describe('撞名裁决在宿主这一层做完，并把理由一起交出去', (
     }
   });
 
-  it('与用户已装的同名技能撞名：命令不装，技能照旧', async () => {
-    const listing = await listWith((home) => {
-      plantUserSkill(home, 'deploy');
-      plantCommandPlugin(home, 'acme', [DEPLOY, BRIEF], ['deploy', 'brief']);
-    });
+  it('与其它能力保留名撞名：命令不装，其余命令照旧', async () => {
+    const listing = await listWith(
+      (home) => {
+        plantCommandPlugin(home, 'acme', [DEPLOY, BRIEF], ['deploy', 'brief']);
+      },
+      undefined,
+      ['deploy'],
+    );
 
     expect(thirdPartyCommands(listing).map((one) => one.name)).toEqual(['brief']);
     expect(listing.rejected.map((one) => [one.name, one.code])).toEqual([
-      ['deploy', 'skill-conflict'],
+      ['deploy', 'reserved-conflict'],
     ]);
   });
 

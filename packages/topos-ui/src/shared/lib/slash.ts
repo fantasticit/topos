@@ -88,20 +88,18 @@ export function skillCapsuleOf(
 /**
  * 这一刻真正生效的命令表。
  *
- * **与已安装技能撞名的命令整条不装**（design §3 桌面端一节的第三条裁决）：技能是
- * 用户自己装的，优先级更高。这一道判定在**界面这一侧**再做一次，不是与 core 的
- * `resolvePluginCommands` 重复——那一次发生在插件装载那一刻，用的是当时的技能名单；
- * 而桌面端的技能名单是活的（用户随时装一份新技能，模型也能在会话中途装），
- * 一条装载时不冲突的命令五分钟后就可能吞掉一份新技能。
+ * **与动态保留名撞名的命令整条不装**。这一道判定在**界面这一侧**再做一次，不是与
+ * core 的 `resolvePluginCommands` 重复——那一次发生在插件装载时；而客户端拿到的
+ * 保留名集合可以在会话中途变化，一条装载时不冲突的命令随后仍可能撞名。
  *
  * **清单与提交路径必须吃同一份产物**，否则会出现"清单上没有这条命令，敲下去却被它
  * 拦了"这种没人说得清的状态。
  */
 export function composeSlashCommands(
   commands: readonly SlashCommand[],
-  skillIds: readonly string[],
+  reservedNames: readonly string[],
 ): readonly SlashCommand[] {
-  return commands.filter((command) => !skillIds.includes(command.name));
+  return commands.filter((command) => !reservedNames.includes(command.name));
 }
 
 /**

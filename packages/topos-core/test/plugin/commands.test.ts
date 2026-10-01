@@ -164,7 +164,7 @@ describe('重名裁决', () => {
   it('不撞名的照装，并记得住是哪个插件提供的', () => {
     const resolution = resolvePluginCommands({
       builtins,
-      skills: ['pdf'],
+      reservedNames: ['pdf'],
       sources: [sourceOf(PLUGIN, declaration())],
     });
 
@@ -182,7 +182,7 @@ describe('重名裁决', () => {
   it('内置命令不可被覆盖：撞上内置的那条不装，内置那条一个字不动', () => {
     const resolution = resolvePluginCommands({
       builtins,
-      skills: [],
+      reservedNames: [],
       sources: [sourceOf(PLUGIN, declaration({ name: 'help' }), declaration())],
     });
 
@@ -196,7 +196,7 @@ describe('重名裁决', () => {
   it('两个插件撞名，两个都不装，且各留一条拒绝记录', () => {
     const resolution = resolvePluginCommands({
       builtins,
-      skills: [],
+      reservedNames: [],
       sources: [
         sourceOf('@acme/one', declaration({ name: 'shared' })),
         sourceOf('@acme/two', declaration({ name: 'shared' }), declaration({ name: 'only_two' })),
@@ -219,8 +219,8 @@ describe('重名裁决', () => {
     const one = sourceOf('@acme/one', declaration({ name: 'shared' }));
     const two = sourceOf('@acme/two', declaration({ name: 'shared' }), declaration());
 
-    const forward = resolvePluginCommands({ builtins, skills: [], sources: [one, two] });
-    const backward = resolvePluginCommands({ builtins, skills: [], sources: [two, one] });
+    const forward = resolvePluginCommands({ builtins, reservedNames: [], sources: [one, two] });
+    const backward = resolvePluginCommands({ builtins, reservedNames: [], sources: [two, one] });
 
     expect(namesOf(forward.commands)).toEqual(namesOf(backward.commands));
     expect(namesOf(forward.commands)).toEqual(['acme_reader']);
@@ -233,7 +233,7 @@ describe('重名裁决', () => {
   it('同一个插件重复声明同名命令，同样都不装：谁在前也说不清该执行哪一条', () => {
     const resolution = resolvePluginCommands({
       builtins,
-      skills: [],
+      reservedNames: [],
       sources: [
         sourceOf(
           PLUGIN,
@@ -250,21 +250,21 @@ describe('重名裁决', () => {
     ]);
   });
 
-  it('与技能撞名，命令不装：技能是用户自己装的，优先级更高', () => {
+  it('与其它能力保留名撞名时，命令不装', () => {
     const resolution = resolvePluginCommands({
       builtins,
-      skills: ['pdf', 'acme_reader'],
+      reservedNames: ['pdf', 'acme_reader'],
       sources: [sourceOf(PLUGIN, declaration())],
     });
 
     expect(resolution.commands).toEqual([]);
-    expect(resolution.rejected[0]?.code).toBe('skill-conflict');
+    expect(resolution.rejected[0]?.code).toBe('reserved-conflict');
   });
 
   it('既撞内置又被两个插件提供时报内置：那是用户唯一救不回来的那一种', () => {
     const resolution = resolvePluginCommands({
       builtins,
-      skills: ['help'],
+      reservedNames: ['help'],
       sources: [
         sourceOf('@acme/one', declaration({ name: 'help' })),
         sourceOf('@acme/two', declaration({ name: 'help' })),
@@ -281,7 +281,7 @@ describe('重名裁决', () => {
   it('一条坏声明只拖累它自己，同一个插件的其余命令照装', () => {
     const resolution = resolvePluginCommands({
       builtins,
-      skills: [],
+      reservedNames: [],
       sources: [sourceOf(PLUGIN, declaration({ name: 'acme-reader' }), declaration())],
     });
 
@@ -296,7 +296,7 @@ describe('重名裁决', () => {
   it('每条拒绝理由都说得出是谁、是哪条命令——插件页要照着它念', () => {
     const resolution = resolvePluginCommands({
       builtins,
-      skills: ['acme_skill'],
+      reservedNames: ['acme_skill'],
       sources: [
         sourceOf(
           PLUGIN,
@@ -318,7 +318,7 @@ describe('重名裁决', () => {
   });
 
   it('什么都没贡献时返回空表，而不是抛错', () => {
-    const resolution = resolvePluginCommands({ builtins, skills: [], sources: [] });
+    const resolution = resolvePluginCommands({ builtins, reservedNames: [], sources: [] });
 
     expect(resolution).toEqual({ commands: [], rejected: [] });
   });
