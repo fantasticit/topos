@@ -40,21 +40,9 @@ describe('内容安全策略里的框架来源', () => {
     expect(frameSrc).toContain('data:');
   });
 
-  /**
-   * `https:` 是**用户定的范围**（"本机 + 任意 https"）。放开的是策略，不是入口：
-   * 今天没有任何一条路会往预览区里放一个 https 页面（宿主只接管本机地址，
-   * 界面那一侧的 `isLocalPageUrl` 再判一次）。
-   */
-  it('https 在策略上是放开的', () => {
+  /** 固定浏览器允许用户主动输入任意 HTTP(S) 地址，CSP 必须与入口的能力范围一致。 */
+  it('用户输入的 HTTP 与 HTTPS 地址在策略上都放开', () => {
+    expect(frameSrc).toContain('http:');
     expect(frameSrc).toContain('https:');
-  });
-
-  /**
-   * **不许放开 `http:`。** 那等于任何一个明文地址都能被塞进这一格，而这一格里的页面
-   * 拿着 `allow-scripts allow-same-origin`。本机那两条是带主机名的，不是通配。
-   */
-  it('不放开任意明文地址', () => {
-    expect(frameSrc).not.toContain('http:');
-    expect(frameSrc).not.toContain('*');
   });
 });

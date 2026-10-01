@@ -5,86 +5,37 @@
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-panel);
-  /*
-   * 这是右侧工作区里的内容根面，与文件预览共用同一张工作纸。
-   * 默认主题由 `--surface-content` 提供实色；图片主题让出底图，不能在动态标签里补刷白底。
-   */
   background: var(--surface-content);
 }
 
-.head {
+.toolbar {
   display: flex;
   flex: none;
-  gap: 12px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 12px 14px;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 10px;
   border-bottom: 1px solid hsl(var(--border));
 }
 
-.identity {
+.navigation {
   display: flex;
+  flex: none;
+  gap: 1px;
+}
+
+.address {
   flex: 1;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-/*
- * **地址是这一格唯一的标识**，因此它占主角那一行的字重与字号。
- * 页面标题不在这里——跨源 iframe 取不到它（`topos-preview-open-url` D8）。
- */
-.host {
-  overflow: hidden;
+  min-width: 120px;
   font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.meta {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-  color: var(--conversation-secondary);
+.addressError {
+  flex: none;
+  margin: 0;
+  padding: 5px 12px;
+  border-bottom: 1px solid hsl(var(--border));
+  color: hsl(var(--tone-rose));
   font-size: var(--fs-xs);
-}
-
-.local {
-  display: inline-flex;
-  flex: none;
-  gap: 5px;
-  align-items: center;
-}
-
-/* 一枚点 + 一段文字：状态不许只靠颜色（`ux-design-principles` §2.2）。 */
-.local::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: hsl(var(--tone-green));
-}
-
-/*
- * **先截路径，主机与端口整串留着。** 地址是本端唯一说得出的事实，
- * 省掉主机这一格就再也认不出自己指向哪里（spec 场景 9）。
- */
-.path {
-  overflow: hidden;
-  font-family: var(--font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.actions {
-  display: flex;
-  flex: none;
-  gap: 2px;
 }
 
 .body {
@@ -92,6 +43,31 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--conversation-secondary);
+  text-align: center;
+}
+
+.empty strong {
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+}
+
+.empty p {
+  max-width: 340px;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
 }
 
 .frame {

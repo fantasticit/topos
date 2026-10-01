@@ -12,6 +12,23 @@ import { PagePreviewPane } from '@/features/conversation/ui/preview/PagePreviewP
 const URL_A = 'http://127.0.0.1:56417/?doc=demo';
 const URL_B = 'http://localhost:3000/editor';
 
+function previewProps(overrides: Partial<Parameters<typeof PagePreviewPane>[0]> = {}) {
+  return {
+    url: URL_A,
+    address: URL_A,
+    revision: 1,
+    canBack: false,
+    canForward: false,
+    error: null,
+    setAddress: vi.fn(),
+    submit: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    reload: vi.fn(),
+    ...overrides,
+  } satisfies Parameters<typeof PagePreviewPane>[0];
+}
+
 /**
  * **每条用例自己收摊，查询一律限定在自己那棵树里。**
  *
@@ -44,9 +61,7 @@ function paneState(root: HTMLElement): string | null {
 
 describe('网页预览这一格', () => {
   it('把地址交给 iframe，并且只给约定的那几项权限', () => {
-    const { container } = render(
-      <PagePreviewPane url={URL_A} opened={1} onClose={() => undefined} />,
-    );
+    const { container } = render(<PagePreviewPane {...previewProps()} />);
 
     expect(frameOf(container).getAttribute('src')).toBe(URL_A);
     expect([...sandboxOf(container)].sort()).toEqual([
@@ -61,9 +76,7 @@ describe('网页预览这一格', () => {
    * 而这一格存在的理由就是别把用户甩出去（design D6）。
    */
   it('不给顶层跳转、开新窗口与下载', () => {
-    const { container } = render(
-      <PagePreviewPane url={URL_A} opened={1} onClose={() => undefined} />,
-    );
+    const { container } = render(<PagePreviewPane {...previewProps()} />);
 
     expect(
       sandboxOf(container).filter((token) =>
@@ -73,9 +86,7 @@ describe('网页预览这一格', () => {
   });
 
   it('加载完盖住加载态', () => {
-    const { container } = render(
-      <PagePreviewPane url={URL_A} opened={1} onClose={() => undefined} />,
-    );
+    const { container } = render(<PagePreviewPane {...previewProps()} />);
 
     expect(paneState(container)).toBe('loading');
     fireEvent.load(frameOf(container));
@@ -89,9 +100,7 @@ describe('网页预览这一格', () => {
    */
   it('等过约定的时间还没加载出来就落到失败那一档', () => {
     vi.useFakeTimers();
-    const { container } = render(
-      <PagePreviewPane url={URL_A} opened={1} timeoutMs={5000} onClose={() => undefined} />,
-    );
+    const { container } = render(<PagePreviewPane {...previewProps({ timeoutMs: 5000 })} />);
 
     act(() => {
       vi.advanceTimersByTime(4999);
@@ -106,9 +115,7 @@ describe('网页预览这一格', () => {
 
   it('超时之后才加载出来，仍然认它', () => {
     vi.useFakeTimers();
-    const { container } = render(
-      <PagePreviewPane url={URL_A} opened={1} timeoutMs={5000} onClose={() => undefined} />,
-    );
+    const { container } = render(<PagePreviewPane {...previewProps({ timeoutMs: 5000 })} />);
     act(() => {
       vi.advanceTimersByTime(5001);
     });
@@ -120,17 +127,12 @@ describe('网页预览这一格', () => {
   });
 
   it('点重新加载会真的再取一次，并回到加载态', () => {
-    const { container } = render(
-      <PagePreviewPane url={URL_A} opened={1} onClose={() => undefined} />,
-    );
-    fireEvent.load(frameOf(container));
-    const before = frameOf(container);
+    const reload = vi.fn();
+    const { container } = render(<PagePreviewPane {...previewProps({ reload })} />);
 
     fireEvent.click(within(container).getByLabelText('重新加载网页'));
 
-    // key 变了即这是一个新挂上去的 iframe——只改 src 的话浏览器可能原样留着上一次的文档。
-    expect(frameOf(container)).not.toBe(before);
-    expect(paneState(container)).toBe('loading');
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   /**
@@ -138,48 +140,56 @@ describe('网页预览这一格', () => {
    * 按地址去重的话它再也不会回来，所以判据是"第几次打开"。
    */
   it('同一个地址再打开一次也重新取', () => {
-    const view = render(<PagePreviewPane url={URL_A} opened={1} onClose={() => undefined} />);
+    const view = render(<PagePreviewPane {...previewProps()} />);
     fireEvent.load(frameOf(view.container));
     const before = frameOf(view.container);
 
-    view.rerender(<PagePreviewPane url={URL_A} opened={2} onClose={() => undefined} />);
+    view.rerender(<PagePreviewPane {...previewProps({ revision: 2 })} />);
 
     expect(frameOf(view.container)).not.toBe(before);
     expect(paneState(view.container)).toBe('loading');
   });
 
   it('换了地址就换一页', () => {
-    const view = render(<PagePreviewPane url={URL_A} opened={1} onClose={() => undefined} />);
-    view.rerender(<PagePreviewPane url={URL_B} opened={1} onClose={() => undefined} />);
+    const view = render(<PagePreviewPane {...previewProps()} />);
+    view.rerender(<PagePreviewPane {...previewProps({ url: URL_B, address: URL_B })} />);
 
     expect(frameOf(view.container).getAttribute('src')).toBe(URL_B);
   });
 
-  it('三个动作都在，且各有无障碍名称', () => {
+  it('导航与外部打开动作都有无障碍名称', () => {
     const opened: string[] = [];
-    const closed: number[] = [];
     const { container } = render(
       <PagePreviewPane
-        url={URL_A}
-        opened={1}
-        onClose={() => closed.push(1)}
-        onOpenExternally={(url) => opened.push(url)}
+        {...previewProps({
+          canBack: true,
+          canForward: true,
+          onOpenExternally: (url) => opened.push(url),
+        })}
       />,
     );
 
     fireEvent.click(within(container).getByLabelText('在系统浏览器中打开'));
-    fireEvent.click(within(container).getByLabelText('关闭网页预览'));
 
-    expect([opened, closed]).toEqual([[URL_A], [1]]);
+    expect(opened).toEqual([URL_A]);
+    expect(within(container).getByLabelText('后退')).toBeTruthy();
+    expect(within(container).getByLabelText('前进')).toBeTruthy();
     expect(within(container).getByLabelText('重新加载网页')).toBeTruthy();
   });
 
   /** **拿不到那一格就不摆那个按钮**：摆一个点了没反应的按钮比不摆更糟（§5.4）。 */
   it('没有在系统浏览器打开这条能力时不摆那个按钮', () => {
-    const { container } = render(
-      <PagePreviewPane url={URL_A} opened={1} onClose={() => undefined} />,
-    );
+    const { container } = render(<PagePreviewPane {...previewProps()} />);
 
     expect(within(container).queryByLabelText('在系统浏览器中打开')).toBeNull();
+  });
+
+  it('没有地址时展示空状态且不挂载 iframe', () => {
+    const { container } = render(
+      <PagePreviewPane {...previewProps({ url: null, address: '', revision: 0 })} />,
+    );
+
+    expect(container.querySelector('[data-browser-empty]')).not.toBeNull();
+    expect(container.querySelector('iframe')).toBeNull();
   });
 });

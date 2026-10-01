@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'antd';
 
 import type { HostActions } from '@/app/composition/host-actions.js';
@@ -17,6 +17,7 @@ import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
 
 import { ConversationMonitor } from './ConversationMonitor.js';
+import { useSidebarBrowser, type SidebarBrowserState } from './use-sidebar-browser.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 
 const WorkspaceFileBrowser = lazy(() =>
@@ -25,7 +26,7 @@ const WorkspaceFileBrowser = lazy(() =>
   })),
 );
 
-export type InspectorTabId = 'monitor' | 'agents' | 'files' | 'page' | 'artifact';
+export type InspectorTabId = 'monitor' | 'agents' | 'files' | 'browser' | 'artifact';
 
 type InspectorView = Pick<
   ReturnType<typeof useWorkspaceNavigation>,
@@ -41,6 +42,7 @@ export interface ConversationInspectorState {
   readonly compact: boolean;
   readonly previewOpen: boolean;
   readonly visible: boolean;
+  readonly browser: SidebarBrowserState;
   readonly selectTab: (tab: InspectorTabId) => void;
   readonly toggle: () => void;
   readonly close: () => void;
@@ -63,8 +65,17 @@ export function useConversationInspector(props: {
   const compact = useCompactViewport();
   const [activeTab, setActiveTab] = useState<InspectorTabId>('monitor');
   const [requestedVisible, setRequestedVisible] = useState(false);
+  const activatedPage = useRef<string | null>(null);
+  const browser = useSidebarBrowser({
+    sessionId: props.sessionId,
+    requestedPage: props.view.visiblePage,
+  });
   const filesOpen = props.workspaceFiles !== undefined;
   const pageOpen = props.view.visiblePage !== null;
+  const pageEventKey =
+    props.view.visiblePage === null
+      ? null
+      : `${props.view.visiblePage.sessionId}:${String(props.view.visiblePage.opened)}`;
   const artifactOpen = props.view.visiblePreview !== null;
   const previewOpen = filesOpen || pageOpen || artifactOpen;
   const visible = requestedVisible || previewOpen;
@@ -80,11 +91,13 @@ export function useConversationInspector(props: {
     }
   }, [filesOpen, props.sessionId]);
   useEffect(() => {
-    if (pageOpen) {
-      setRequestedVisible(true);
-      setActiveTab('page');
+    if (pageEventKey === null || activatedPage.current === pageEventKey) {
+      return;
     }
-  }, [pageOpen, props.sessionId, props.view.visiblePage?.url]);
+    activatedPage.current = pageEventKey;
+    setRequestedVisible(true);
+    setActiveTab('browser');
+  }, [pageEventKey]);
   useEffect(() => {
     if (artifactOpen) {
       setRequestedVisible(true);
@@ -95,13 +108,13 @@ export function useConversationInspector(props: {
     const activeExists =
       activeTab === 'monitor' ||
       activeTab === 'files' ||
+      activeTab === 'browser' ||
       (activeTab === 'agents' && props.agentActivityAvailable) ||
-      (activeTab === 'page' && pageOpen) ||
       (activeTab === 'artifact' && artifactOpen);
     if (!activeExists) {
       setActiveTab('monitor');
     }
-  }, [activeTab, artifactOpen, pageOpen, props.agentActivityAvailable]);
+  }, [activeTab, artifactOpen, props.agentActivityAvailable]);
   const close = useCallback(() => {
     setRequestedVisible(false);
     props.workspaceFiles?.onClose();
@@ -144,7 +157,7 @@ export function useConversationInspector(props: {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [close, visible]);
 
-  return { activeTab, compact, previewOpen, visible, selectTab, toggle, close };
+  return { activeTab, compact, previewOpen, visible, browser, selectTab, toggle, close };
 }
 
 interface InspectorTab {
@@ -208,20 +221,16 @@ export function ConversationInspector(props: {
       <div className={styles.inspectorEmpty}>正在打开工作区文件…</div>
     ),
   });
-  if (props.view.visiblePage !== null) {
-    tabs.push({
-      id: 'page',
-      label: '本地浏览器',
-      panel: (
-        <PagePreviewPane
-          url={props.view.visiblePage.url}
-          opened={props.view.visiblePage.opened}
-          onClose={props.view.dismissPagePreview}
-          {...(props.onOpenExternally ? { onOpenExternally: props.onOpenExternally } : {})}
-        />
-      ),
-    });
-  }
+  tabs.push({
+    id: 'browser',
+    label: '浏览器',
+    panel: (
+      <PagePreviewPane
+        {...props.state.browser}
+        {...(props.onOpenExternally ? { onOpenExternally: props.onOpenExternally } : {})}
+      />
+    ),
+  });
   if (props.view.visiblePreview !== null) {
     const item = props.view.visiblePreview;
     tabs.push({

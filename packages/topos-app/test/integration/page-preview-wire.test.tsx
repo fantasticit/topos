@@ -145,7 +145,7 @@ describe('本机网页一路走到预览区', () => {
       expect(pane()).not.toBeNull();
     });
 
-    const close = document.querySelector('[data-close-page-preview]');
+    const close = document.querySelector('[data-inspector-close]');
     if (close === null) {
       throw new Error('这一格上没有关闭按钮');
     }
@@ -163,7 +163,7 @@ describe('本机网页一路走到预览区', () => {
     await waitFor(() => {
       expect(pane()).not.toBeNull();
     });
-    fireEvent.click(document.querySelector('[data-close-page-preview]') as Element);
+    fireEvent.click(document.querySelector('[data-inspector-close]') as Element);
     await waitFor(() => {
       expect(pane()).toBeNull();
     });
