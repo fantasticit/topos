@@ -278,6 +278,13 @@ export interface LoopRunOptions {
   readonly bus?: EventBus | undefined;
   readonly gate?: ApprovalGate | undefined;
   readonly signal?: AbortSignal | undefined;
+  /**
+   * 运行终态之前的统一收尾点。
+   *
+   * 派生执行体可以比主模型循环晚收场；这一步完成之前发 `run.finished`
+   * 或写 `run.settled`，就会把一次仍在执行的任务记成已完成。不给即无需额外收尾。
+   */
+  readonly settle?: (() => Promise<void>) | undefined;
   readonly maxTurns?: number | undefined;
   readonly maxToolFailures?: number | undefined;
   /** 「跑了但没跑完」那一档的预算（超时）。缺省 `DEFAULT_MAX_RETRYABLE_FAILURES`。 */
