@@ -22,6 +22,7 @@ function manifest(
       title: id,
       description: id,
       defaultEnabled: true,
+      activation: 'next-run',
       dependencies,
       requires: [],
       modelSlots: [],

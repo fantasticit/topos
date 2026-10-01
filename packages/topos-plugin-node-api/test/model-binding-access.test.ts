@@ -7,8 +7,10 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
+  PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
   createPluginModelBindingAccess,
+  pluginExtensionSlotAccessOf,
   pluginModelBindingAccessOf,
 } from '@/index.js';
 
@@ -65,6 +67,17 @@ describe('插件通用模型绑定资源', () => {
     expect(
       pluginModelBindingAccessOf({
         extensions: { [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: access },
+      }),
+    ).toBe(access);
+  });
+
+  it('从 AgentConfig 的通用口袋读取扩展槽访问面', () => {
+    const access = Object.freeze({ consumers: () => Object.freeze([]) });
+
+    expect(pluginExtensionSlotAccessOf({})).toBeUndefined();
+    expect(
+      pluginExtensionSlotAccessOf({
+        extensions: { [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: access },
       }),
     ).toBe(access);
   });

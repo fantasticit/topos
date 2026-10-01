@@ -31,6 +31,7 @@ import {
 } from '@topos/core';
 import {
   createPluginModelBindingAccess,
+  PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
@@ -104,7 +105,6 @@ import {
   workToolExtension,
   type WorkConfig,
 } from '@topos/plugin-work';
-import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { withExternalAgent, withExternalWorkRuntime } from './external-agent-wiring.js';
 import {
@@ -118,7 +118,10 @@ import {
   automationSchedulerProbeFor,
   reportSchedulerProbeFailure,
 } from '@topos/plugin-automation/node/host-state';
-import { materializeAgentContributions } from '@topos/plugin-runtime';
+import {
+  createPluginExtensionSlotAccess,
+  materializeAgentContributions,
+} from '@topos/plugin-runtime';
 import { appThemeConfig } from './app-theme-config.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -241,14 +244,6 @@ interface WiringFacts {
    * 就在，因此它不能拿 `team === undefined` 当判据——那样模型永远召集不了第一个团队。
    */
   readonly teamAdmin: boolean;
-  /**
-   * 识图那一次外发。**这一块没被指派模型档案就是 `undefined`**，整块不装。
-   *
-   * **与下面那一格是两回事**，不是同一个端口的两半：能识图的模型一般也能生图不成立，
-   * 而且识图只读、生图会写盘。它们从前同住一个 `vision` 字段，于是插件页上只有一行
-   * 「图像理解与生成」，一个只配了看图的用户看到「已启用」而生图工具不在模型手里。
-   */
-  readonly imageUnderstandingBound: boolean;
   /** 所有模型型插件共用的只读绑定资源；组合根不解释各插件的端点协议。 */
   readonly modelBindings: PluginModelBindingAccess;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
@@ -268,10 +263,7 @@ interface WiringFacts {
   /**
    * 知识库这一块的装配配置。**这一块关着就是 `undefined`，整块不装。**
    *
-   * 是一份配置而不是一个布尔，因为它还要带一格事实过去：**图像理解那一块开没开**。
-   * `CAPABILITY_BLOCKS` 是本宿主侧的表，那个包读不到它；不告知的后果不是崩溃，
-   * 是 `wiki_ingest` 收到一张图时**说不出实话**——它只能沉默地把文件存下来，
-   * 而用户以为内容已经被读过了。
+   * 图像理解可用性不在这份配置里：Wiki 与提供方经扩展槽协作，宿主不认识双方契约。
    */
   readonly wiki: WikiConfig | undefined;
   /**
@@ -488,16 +480,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     ...models,
     appTheme: enabled.has('app-theme'),
     desktopPet: enabled.has('desktop-pet'),
-    /*
-     * **知识库**。这一块关着即 `undefined`，整块不装（配置、工具、标志三样一起没）。
-     *
-     * 那格事实取的是**外发在不在**，不是「图像理解那一块的开关拨到了哪」：一台开着
-     * 那一块、却没给它指派模型档案的机器上，`image_describe` 同样不在模型手里
-     * （见 `imagePortsOf` 的两道判定）。知识库要如实回答的是「这张图读得了吗」，
-     * 而那个问题的答案就是这一格。写成 `enabled.has('image-understanding')` 会让
-     * `wiki_ingest` 在只拨了开关、没配模型的机器上说一句假话。
-     */
-    wiki: enabled.has('wiki') ? { imageUnderstanding: models.imageUnderstandingBound } : undefined,
+    wiki: enabled.has('wiki') ? {} : undefined,
     automation: enabled.has('automation'),
   };
 }
@@ -509,14 +492,13 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
  * 四块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
  * 通用绑定访问面不替插件判定：catalog 决定插件是否 active，插件自己的槽解析决定对应工具
- * 是否出现。宿主只保留知识库兼容所需的“识图槽是否已绑定”事实，不再组装识图协议端口。
+ * 是否出现。插件之间的协作同样走通用扩展槽，宿主不保留识图兼容事实。
  */
 async function modelResourcesOf(
   input: WiringInput,
   blocks: readonly import('./host-capabilities.js').CapabilityBlock[],
   enabled: ReadonlySet<string>,
 ): Promise<{
-  readonly imageUnderstandingBound: boolean;
   readonly modelBindings: PluginModelBindingAccess;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
   readonly memoryOrganizer: MemoryOrganizer | undefined;
@@ -531,8 +513,6 @@ async function modelResourcesOf(
     enabledModelBindingKeys(blocks, enabled),
   );
   return {
-    imageUnderstandingBound:
-      modelBindings.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key) !== undefined,
     modelBindings,
     memoryEmbedding: enabled.has('memory')
       ? embeddingProviderFor(
@@ -572,6 +552,9 @@ function extensionsOf(
     ...(facts.team === undefined ? {} : teamWorkContribution(facts.team)),
   };
   return {
+    [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: createPluginExtensionSlotAccess(
+      input.host.pluginContributions,
+    ),
     [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: facts.modelBindings,
     ...(facts.work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     ...(facts.workflow

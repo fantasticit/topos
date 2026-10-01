@@ -2,6 +2,7 @@ import type { PluginRegistrar, RegistrationHandle } from '@topos/plugin-node-api
 import { describe, expect, it, vi } from 'vitest';
 
 import plugin from '@/plugin.js';
+import { WIKI_IMAGE_UNDERSTANDING_SLOT } from '@topos/plugin-wiki/image-understanding-slot';
 import { IMAGE_UNDERSTANDING_TOOL_NAME } from '@/types.js';
 
 describe('统一插件入口', () => {
@@ -19,10 +20,15 @@ describe('统一插件入口', () => {
 
     await plugin.activate({ register } as unknown as PluginRegistrar);
 
-    expect(register).toHaveBeenCalledTimes(1);
+    expect(register).toHaveBeenCalledTimes(2);
     expect(register.mock.calls[0]?.slice(0, 2)).toEqual(['tool', IMAGE_UNDERSTANDING_TOOL_NAME]);
     expect(register.mock.calls[0]?.[2]).toEqual({
       toolExtension: expect.any(Function),
     });
+    expect(register.mock.calls[1]?.slice(0, 2)).toEqual([
+      'consumed-slot',
+      WIKI_IMAGE_UNDERSTANDING_SLOT,
+    ]);
+    expect(register.mock.calls[1]?.[2]).toEqual({ isAvailable: expect.any(Function) });
   });
 });

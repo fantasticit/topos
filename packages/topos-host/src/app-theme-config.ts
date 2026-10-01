@@ -13,8 +13,12 @@
 import { readFile, stat } from 'node:fs/promises';
 
 import { resolveWithinWorkspace } from '@topos/core';
-import { MAX_HERO_BYTES, type AppThemeConfig, type HeroSource } from '@topos/plugin-app-theme';
-import { mediaTypeOf } from '@topos/plugin-image-understanding';
+import {
+  MAX_HERO_BYTES,
+  heroMediaTypeOf,
+  type AppThemeConfig,
+  type HeroSource,
+} from '@topos/plugin-app-theme';
 
 import { readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
 import type { WiringInput } from './run-wiring-types.js';
@@ -96,7 +100,7 @@ function heroSourceOf(input: WiringInput): HeroSource {
     } catch {
       return undefined;
     }
-    const mediaType = mediaTypeOf(bytes);
+    const mediaType = heroMediaTypeOf(bytes);
     return mediaType === undefined ? undefined : { bytes, mediaType };
   };
 }

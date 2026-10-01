@@ -46,6 +46,11 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-image-generation/src/index.ts',
         ),
+        '@topos/plugin-wiki/image-understanding-slot': path.resolve(
+          __dirname,
+          '../topos-plugin-wiki/src/image-understanding-slot.ts',
+        ),
+        '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
         '@host-test': path.resolve(__dirname, '../topos-host/test'),
         '@cli': path.resolve(__dirname, '../topos-cli/src'),
         '@cli-test': path.resolve(__dirname, '../topos-cli/test'),

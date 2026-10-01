@@ -17,7 +17,11 @@
       "@/*": ["../topos-host/src/*"],
       "@host-test/*": ["../topos-host/test/*"],
       "@cli/*": ["../topos-cli/src/*"],
-      "@cli-test/*": ["../topos-cli/test/*"]
+      "@cli-test/*": ["../topos-cli/test/*"],
+      "@topos/plugin-wiki/image-understanding-slot": [
+        "../topos-plugin-wiki/src/image-understanding-slot.ts"
+      ],
+      "@topos/plugin-wiki": ["../topos-plugin-wiki/src/index.ts"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

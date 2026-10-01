@@ -41,9 +41,22 @@ import {
   IMAGE_UNDERSTANDING_MODEL_SLOT,
   imageUnderstandingToolExtension,
 } from '@topos/plugin-image-understanding';
-import { toolExtensionContribution } from '@topos/plugin-node-api';
+import {
+  pluginModelBindingAccessOf,
+  toolExtensionContribution,
+  type PluginPlatformHostConfig,
+} from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import {
+  WIKI_IMAGE_NOT_UNDERSTOOD_NOTE,
+  WIKI_IMAGE_UNDERSTOOD_NOTE,
+  wikiToolExtension,
+} from '@topos/plugin-wiki';
+import {
+  WIKI_IMAGE_UNDERSTANDING_SLOT,
+  type WikiImageUnderstandingProvider,
+} from '@topos/plugin-wiki/image-understanding-slot';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import { ToposHost } from '@/host.js';
@@ -59,6 +72,7 @@ const IMAGE_GEN_TOOL = 'image_generate';
 const IMAGE_PACKAGE_DIRS = [
   'topos-plugin-image-understanding',
   'topos-plugin-image-generation',
+  'topos-plugin-wiki',
 ] as const;
 const IMAGE_PLUGIN_CATALOG: readonly PluginRuntimeCatalogEntry[] = IMAGE_PACKAGE_DIRS.map(
   (directory) => {
@@ -86,6 +100,12 @@ interface Configured {
 /** 这条纵切只装两块图像插件；宿主只看统一贡献表。 */
 function imagePluginContributions() {
   const registry = createPluginContributionRegistry();
+  const wiki = { id: '@topos/plugin-wiki', version: '0.0.1', generation: 1 } as const;
+  const understanding = {
+    id: '@topos/plugin-image-understanding',
+    version: '0.0.1',
+    generation: 1,
+  } as const;
   registry.register(
     { id: '@topos/plugin-image-generation', version: '0.0.1', generation: 1 },
     'tool',
@@ -93,11 +113,30 @@ function imagePluginContributions() {
     toolExtensionContribution(imageGenerationToolExtension()),
   );
   registry.register(
-    { id: '@topos/plugin-image-understanding', version: '0.0.1', generation: 1 },
+    understanding,
     'tool',
     VISION_TOOL,
     toolExtensionContribution(imageUnderstandingToolExtension()),
   );
+  const wikiTools = toolExtensionContribution(wikiToolExtension());
+  for (const toolId of ['wiki_init', 'wiki_ingest']) {
+    registry.register(wiki, 'tool', toolId, wikiTools);
+  }
+  registry.register(
+    wiki,
+    'provided-slot',
+    WIKI_IMAGE_UNDERSTANDING_SLOT,
+    Object.freeze({ cardinality: 'many', scope: 'run' }),
+  );
+  const wikiProvider: WikiImageUnderstandingProvider = Object.freeze({
+    isAvailable(config: PluginPlatformHostConfig) {
+      return (
+        pluginModelBindingAccessOf(config)?.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key) !==
+        undefined
+      );
+    },
+  });
+  registry.register(understanding, 'consumed-slot', WIKI_IMAGE_UNDERSTANDING_SLOT, wikiProvider);
   return registry;
 }
 
@@ -242,6 +281,89 @@ describe('两格都没指定的机器', () => {
     expect(toolNames(request).filter((name) => name.startsWith('image_'))).toEqual([]);
     // 整轮照常跑完（拿得到请求），不是装配崩了。
     expect(systemText(request)).not.toContain(VISION_TOOL);
+  });
+});
+
+function wikiImageTurn(callId: string, name: string, input: unknown): readonly ModelStreamChunk[] {
+  return [
+    { type: 'message_start', messageId: `m-${callId}` },
+    { type: 'tool_call_start', callId, name },
+    { type: 'tool_call_input_delta', callId, partialJson: JSON.stringify(input) },
+    { type: 'tool_call_end', callId },
+    { type: 'stop', reason: 'tool_use' },
+    { type: 'usage', usage: USAGE },
+  ];
+}
+
+/** 让知识库真的建库、收图，留下模型下一轮看到的工具结果。 */
+function wikiImageModel(): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  let turn = 0;
+  return {
+    id: 'wiki-image',
+    requests,
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      requests.push(request);
+      turn += 1;
+      let chunks: readonly ModelStreamChunk[];
+      if (turn === 1) {
+        chunks = wikiImageTurn('wiki-init', 'wiki_init', {});
+      } else if (turn === 2) {
+        chunks = wikiImageTurn('wiki-ingest', 'wiki_ingest', {
+          title: '架构图',
+          path: 'input.png',
+        });
+      } else {
+        chunks = [
+          { type: 'message_start', messageId: 'm-wiki-done' },
+          { type: 'text_delta', text: '已收录。' },
+          { type: 'stop', reason: 'end_turn' },
+          { type: 'usage', usage: USAGE },
+        ];
+      }
+      for (const chunk of chunks) {
+        yield chunk;
+      }
+    },
+  };
+}
+
+async function wikiImageResult(vision: boolean): Promise<string> {
+  const transport = wikiImageModel();
+  await withHost(
+    async (host: ToposHost) => {
+      await provisionModel(host);
+      if (vision) {
+        await assignModel(host, IMAGE_UNDERSTANDING_MODEL_SLOT.key, 'p1');
+      }
+      await openWorkspace(host);
+      const root = (await host.workspaceOf('w1')).scope.root;
+      fs.writeFileSync(path.join(root, 'input.png'), PNG_BYTES);
+      await host.createSession('s-wiki-image', 'w1');
+      await host.submit('s-wiki-image', '把这张架构图收进知识库', 'workspace-write');
+      await untilIdle(host, 's-wiki-image');
+    },
+    {
+      transport,
+      pluginContributions: imagePluginContributions(),
+      pluginCatalog: IMAGE_PLUGIN_CATALOG,
+    },
+  );
+  return JSON.stringify(transport.requests);
+}
+
+describe('知识库经通用扩展槽读取图像理解提供方', () => {
+  it('提供方模型已绑定时，知识库如实提示可另行读取图片', async () => {
+    const result = await wikiImageResult(true);
+
+    expect(result).toContain(WIKI_IMAGE_UNDERSTOOD_NOTE);
+    expect(result).not.toContain(WIKI_IMAGE_NOT_UNDERSTOOD_NOTE);
+  });
+
+  it('同一提供方未绑定模型时，知识库明确降级', async () => {
+    const result = await wikiImageResult(false);
+
+    expect(result).toContain(WIKI_IMAGE_NOT_UNDERSTOOD_NOTE);
   });
 });
 

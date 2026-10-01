@@ -61,7 +61,19 @@ export { DEFAULT_SCHEMA, wikiLayout, type WikiLayout } from './layout.js';
 
 export { surveyWiki } from './survey.js';
 
-export { createWikiTools, wikiToolExtension } from './tools.js';
+export {
+  WIKI_IMAGE_NOT_UNDERSTOOD_NOTE,
+  WIKI_IMAGE_UNDERSTOOD_NOTE,
+  WIKI_TOOL_NAMES,
+  createWikiTools,
+  wikiToolExtension,
+} from './tools.js';
+
+export {
+  WIKI_IMAGE_UNDERSTANDING_SLOT,
+  wikiImageUnderstandingAvailable,
+  type WikiImageUnderstandingProvider,
+} from './image-understanding-slot.js';
 
 export { WIKI_PROMPT_ORDER, wikiPromptDir, wikiPromptFlags } from './prompts.js';
 

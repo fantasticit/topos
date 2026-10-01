@@ -124,8 +124,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-external-agent',
   '@topos/plugin-subagent',
   '@topos/plugin-team',
-  '@topos/plugin-trajectory',
-  '@topos/plugin-image-understanding',
   '@topos/plugin-wiki',
   '@topos/plugin-work',
   '@topos/plugin-workflow',

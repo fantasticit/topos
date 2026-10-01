@@ -1,6 +1,7 @@
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
+import { WIKI_IMAGE_UNDERSTANDING_SLOT } from '@/image-understanding-slot.js';
 import plugin from '@/plugin.js';
 
 describe('知识库插件入口', () => {
@@ -19,6 +20,11 @@ describe('知识库插件入口', () => {
       ['control', 'wiki.rename'],
       ['surface', 'wiki'],
       ['app-action', 'wiki'],
+      ['provided-slot', WIKI_IMAGE_UNDERSTANDING_SLOT],
     ]);
+    expect(register.mock.calls.at(-1)?.[2]).toEqual({
+      cardinality: 'many',
+      scope: 'run',
+    });
   });
 });

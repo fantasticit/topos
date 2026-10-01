@@ -24,8 +24,8 @@
  * 不是这里的保证，谁都不许把它写成保证（design §2 已把这条从立包理由上撤下）。
  *
  * **三、图片明确降级，不静默跳过。**
- * 图像理解那一块开没开由 `WikiConfig.imageUnderstanding` 告知——`CAPABILITY_BLOCKS` 是
- * 宿主侧的表，本包读不到它，所以这件事只能由组合根经 `extensions['topos.wiki']` 说。
+ * 图像理解是否可用由知识库拥有的扩展槽回答。宿主只注入通用槽访问面，既不认识
+ * 图像插件，也不替插件解释模型绑定。
  * 没开时的行为是：字节照样进 `raw/`，但返回里说清**内容尚未读取**
  * （{@link WIKI_IMAGE_NOT_UNDERSTOOD_NOTE}）。静默存下来是最坏的一种：用户以为这张图
  * 已经被读过了，而知识库里关于它的一个字都没有。
@@ -56,6 +56,7 @@ import {
 } from '@topos/core/tool-guard';
 
 import { DEFAULT_SCHEMA, wikiLayout, type WikiLayout } from './layout.js';
+import { wikiImageUnderstandingAvailable } from './image-understanding-slot.js';
 import { surveyWiki } from './survey.js';
 import {
   WIKI_GEN_DIR,
@@ -155,6 +156,8 @@ export interface WikiToolsOptions {
    * 比默认它开着、然后什么都不说要好。
    */
   readonly config?: WikiConfig | undefined;
+  /** 当前运行是否有可用的图像理解提供方；只供本包装配与用例注入。 */
+  readonly imageUnderstanding?: boolean | undefined;
   /**
    * "现在"。**注入是为了让日志条目可测**：固定墙钟 sleep 不算等待，而一条
    * 带今天日期的账本条目只有把时钟拿在手上才断言得了。
@@ -498,7 +501,7 @@ function logEntryOf(now: Date, action: WikiLogAction, title: string, at: string)
 
 function ingestTool(options: WikiToolsOptions): Tool {
   const now = options.now ?? ((): Date => new Date());
-  const imageUnderstanding = options.config?.imageUnderstanding === true;
+  const imageUnderstanding = options.imageUnderstanding === true;
   return {
     description:
       `把一份新的源收进知识库的 ${WIKI_RAW_DIR}/ 目录。正文用 content 给，` +
@@ -641,6 +644,11 @@ export function createWikiTools(options: WikiToolsOptions = {}): readonly Tool[]
 export function wikiToolExtension(config?: WikiConfig): ToolExtension {
   return ({ config: host }): readonly Tool[] => {
     const own = config ?? (host.extensions?.[WIKI_NAMESPACE] as WikiConfig | undefined);
-    return own === undefined ? [] : createWikiTools({ config: own });
+    return own === undefined
+      ? []
+      : createWikiTools({
+          config: own,
+          imageUnderstanding: wikiImageUnderstandingAvailable(host),
+        });
   };
 }

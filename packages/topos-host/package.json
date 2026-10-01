@@ -48,8 +48,6 @@
     "@topos/plugin-work": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-team": "workspace:*",
-    "@topos/plugin-trajectory": "workspace:*",
-    "@topos/plugin-image-understanding": "workspace:*",
     "@topos/plugin-artifact": "workspace:*",
     "@topos/plugin-skill": "workspace:*",
     "@topos/plugin-app-theme": "workspace:*",

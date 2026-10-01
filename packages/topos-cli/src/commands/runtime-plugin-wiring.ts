@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AgentConfig, InputResponder, ToolExtension, WorkspaceContext } from '@topos/core';
 import {
+  PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
@@ -32,7 +33,6 @@ import {
   CONTEXT_PROMPT_FLAG,
   blobReadToolExtension,
 } from '@topos/plugin-context';
-import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 import {
   MEMORY_CONFIG_KEY,
   MEMORY_PROMPT_FLAG,
@@ -84,6 +84,7 @@ import {
 } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 import {
+  createPluginExtensionSlotAccess,
   materializeAgentContributions,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
@@ -148,8 +149,12 @@ function workflowExtensionConfig(
     : {};
 }
 
-function modelExtensionConfig(modelPorts: CapabilityModelPorts): Readonly<Record<string, unknown>> {
+function modelExtensionConfig(
+  modelPorts: CapabilityModelPorts,
+  pluginContributions: PluginContributionRegistry | undefined,
+): Readonly<Record<string, unknown>> {
   return {
+    [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: createPluginExtensionSlotAccess(pluginContributions),
     [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: modelPorts.modelBindings,
   };
 }
@@ -222,12 +227,9 @@ function automationWiringOf(workspace: WorkspaceContext): {
   return { tools: [automationToolExtension(config)], promptFlag: true, config };
 }
 
-function capabilityFactsOf(workspace: WorkspaceContext, modelPorts: CapabilityModelPorts) {
+function capabilityFactsOf(workspace: WorkspaceContext) {
   return {
-    wiki: {
-      imageUnderstanding:
-        modelPorts.modelBindings.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key) !== undefined,
-    } satisfies WikiConfig,
+    wiki: {} satisfies WikiConfig,
     automation: automationWiringOf(workspace),
   };
 }
@@ -456,11 +458,9 @@ export function pluginWiringOf(
    * `wiki` 那一格），而命令行没有任何界面碰得到它——加一个只能靠环境变量拨的开关，
    * 得到的是一台机器上两个都能让工具消失的地方，而这边没有一处说得出这次是哪一个。
    *
-   * 那格 `imageUnderstanding` 取的是**外发在不在**：识图那件工具是不是真在模型手里，
-   * 判据就是这一格（指派过模型档案才有）。知识库要如实回答「这张图读得了吗」，
-   * 而不是「那一块的开关拨到了哪」。
+   * 图像理解可用性由 Wiki 拥有的扩展槽回答；命令行只注入通用槽访问资源。
    */
-  const { wiki, automation } = capabilityFactsOf(workspace, modelPorts);
+  const { wiki, automation } = capabilityFactsOf(workspace);
   /*
    * 定时任务那一块：**工具与标志一处产出**，理由与失败形态见 `automationWiringOf`。
    */
@@ -552,7 +552,7 @@ export function pluginWiringOf(
      * 都能让 `image_describe` 消失的地方，而命令行里没有任何一处说得出这次是哪一个在
      * 起作用。要临时关掉，取消那一块的指派即可。
      */
-    ...modelExtensionConfig(modelPorts),
+    ...modelExtensionConfig(modelPorts, pluginContributions),
     /*
      * **上下文管理：配了窗口就装，没配就整块不装。**
      *

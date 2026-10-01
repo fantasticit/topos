@@ -19,6 +19,7 @@
     "@topos/plugin-image-understanding": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
+    "@topos/plugin-wiki": "workspace:*",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",

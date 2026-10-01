@@ -141,7 +141,7 @@ describe('wiki_ingest', () => {
     wiki.bytes('inbox/photo.png', PNG_BYTES);
 
     const result = await wiki
-      .tool('wiki_ingest', { imageUnderstanding: true })
+      .tool('wiki_ingest', true)
       .execute({ path: 'inbox/photo.png', title: '一张图' }, wiki.ctx);
 
     expect(result.ok).toBe(true);
@@ -406,11 +406,10 @@ describe('现状摘要', () => {
 describe('工具贡献', () => {
   it('装出四件工具，名字与本包公示的那张表一致', () => {
     /*
-     * 上下文整个是空的：本包的工具贡献**一个字段都不看**（配置由闭包带进来，
-     * 其余全从 `ToolContext` 拿）。传一份空壳进去正是在钉这条——哪天它开始读
-     * `run`，这条用例会当场炸，而那时该做的是重新论证，不是补一份夹具。
+     * 只给平台配置空壳：工具贡献会读取通用扩展槽访问面，但不读取运行或任何
+     * 宿主专用字段；其余事实仍全部来自 `ToolContext`。
      */
-    const tools = wikiToolExtension({})({} as unknown as ToolExtensionContext);
+    const tools = wikiToolExtension({})({ config: {} } as unknown as ToolExtensionContext);
 
     expect(tools.map((one) => one.name)).toEqual([...WIKI_TOOL_NAMES]);
   });

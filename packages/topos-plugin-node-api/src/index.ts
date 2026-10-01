@@ -59,6 +59,7 @@ export interface RunInterceptorContribution {
  * 自己的槽键解析。这样新增模型型插件不需要再改 host / cli 的装配代码。
  */
 export const PLUGIN_MODEL_BINDINGS_CONFIG_KEY = 'topos.platform.model-bindings';
+export const PLUGIN_EXTENSION_SLOTS_CONFIG_KEY = 'topos.platform.extension-slots';
 
 export interface PluginResolvedModelBinding {
   readonly profile: ResolvedModelProfile;
@@ -73,6 +74,16 @@ export interface PluginResolvedModelBinding {
  */
 export interface PluginModelBindingAccess {
   resolve(key: string): PluginResolvedModelBinding | undefined;
+}
+
+export interface PluginSlotConsumerValue {
+  readonly pluginId: string;
+  readonly value: unknown;
+}
+
+/** 插件读取声明式扩展槽的只读平台资源。 */
+export interface PluginExtensionSlotAccess {
+  consumers(id: string): readonly PluginSlotConsumerValue[];
 }
 
 export interface PluginPlatformHostConfig {
@@ -98,6 +109,13 @@ export function pluginModelBindingAccessOf(
 ): PluginModelBindingAccess | undefined {
   return config.extensions?.[PLUGIN_MODEL_BINDINGS_CONFIG_KEY] as
     PluginModelBindingAccess | undefined;
+}
+
+export function pluginExtensionSlotAccessOf(
+  config: PluginPlatformHostConfig,
+): PluginExtensionSlotAccess | undefined {
+  return config.extensions?.[PLUGIN_EXTENSION_SLOTS_CONFIG_KEY] as
+    PluginExtensionSlotAccess | undefined;
 }
 
 export function toolExtensionContribution(toolExtension: ToolExtension): ToolExtensionContribution {

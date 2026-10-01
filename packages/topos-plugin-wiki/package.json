@@ -65,7 +65,11 @@
       "events": [],
       "interceptors": [],
       "backgroundServices": [],
-      "providedSlots": [],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-wiki.image-understanding"
+        }
+      ],
       "consumedSlots": []
     }
   },
@@ -94,6 +98,10 @@
     "./image": {
       "types": "./dist/image.d.ts",
       "import": "./dist/image.js"
+    },
+    "./image-understanding-slot": {
+      "types": "./dist/image-understanding-slot.d.ts",
+      "import": "./dist/image-understanding-slot.js"
     }
   },
   "files": [

@@ -16,7 +16,13 @@
         "name": "images"
       },
       "defaultEnabled": true,
-      "dependencies": [],
+      "dependencies": [
+        {
+          "id": "@topos/plugin-wiki",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
       "requires": [],
       "modelSlots": [
         {
@@ -62,7 +68,11 @@
       "interceptors": [],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-wiki.image-understanding"
+        }
+      ]
     }
   },
   "type": "module",
@@ -93,7 +103,8 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*"
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-wiki": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

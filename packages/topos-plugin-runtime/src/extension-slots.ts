@@ -1,4 +1,4 @@
-import type { PluginIdentity } from '@topos/plugin-node-api';
+import type { PluginExtensionSlotAccess, PluginIdentity } from '@topos/plugin-node-api';
 
 import type {
   OwnedPluginContribution,
@@ -74,4 +74,20 @@ export function materializePluginSlots(
       });
     }),
   );
+}
+
+/** 把运行时注册表封成插件可读、不可写且不泄露注册表本身的槽访问面。 */
+export function createPluginExtensionSlotAccess(
+  registry: PluginContributionRegistry | undefined,
+): PluginExtensionSlotAccess {
+  return Object.freeze({
+    consumers(id: string) {
+      const slot = materializePluginSlots(registry).find((candidate) => candidate.id === id);
+      return Object.freeze(
+        (slot?.consumers ?? []).map((consumer) =>
+          Object.freeze({ pluginId: consumer.plugin.id, value: consumer.value }),
+        ),
+      );
+    },
+  });
 }

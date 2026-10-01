@@ -67,16 +67,7 @@ export type WikiLogAction = (typeof WIKI_LOG_ACTIONS)[number];
 /**
  * 装配配置。放进 `extensions[WIKI_NAMESPACE]`，**不给即整块不装**。
  */
-export interface WikiConfig {
-  /**
-   * 图像理解那一块开着没有。
-   *
-   * **必须由组合根告知**：`CAPABILITY_BLOCKS` 是宿主侧的表，本包读不到它。
-   * 不告知的后果不是崩溃，是 `wiki_ingest` 收到一张图时**说不出实话**——
-   * 它只能沉默地把文件存下来，而用户以为内容已经被读过了。
-   */
-  readonly imageUnderstanding?: boolean | undefined;
-}
+export type WikiConfig = Readonly<Record<string, never>>;
 
 /**
  * 本包认得的失败档位。**闭集即"唯一真相"**：留一个不会发生的档位，下一个人会以为

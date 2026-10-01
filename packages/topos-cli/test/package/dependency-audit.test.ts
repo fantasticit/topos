@@ -117,7 +117,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-skill',
   '@topos/plugin-subagent',
   '@topos/plugin-team',
-  '@topos/plugin-image-understanding',
   // 用户级 MCP 服务器。命令行是两个组合根之一，`commands/mcp.ts` 与
   // `commands/runtime-run-body.ts` 都直接引它——"这个部署装了 MCP"这句话的落点。
   '@topos/plugin-mcp',

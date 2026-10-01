@@ -7,6 +7,7 @@ import {
 import { WIKI_SURFACE } from './browser.js';
 import { wikiCommandSource } from './commands.js';
 import { WIKI_METHODS, wikiControl } from './control.js';
+import { WIKI_IMAGE_UNDERSTANDING_SLOT } from './image-understanding-slot.js';
 import { wikiPromptDir } from './prompts.js';
 import { WIKI_TOOL_NAMES, wikiToolExtension } from './tools.js';
 
@@ -30,6 +31,11 @@ const plugin: ToposPluginModule = Object.freeze({
       }),
     );
     registrar.register('app-action', 'wiki', wikiCommandSource());
+    registrar.register(
+      'provided-slot',
+      WIKI_IMAGE_UNDERSTANDING_SLOT,
+      Object.freeze({ cardinality: 'many', scope: 'run' }),
+    );
   },
 });
 

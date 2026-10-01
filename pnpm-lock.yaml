@@ -281,9 +281,6 @@ importers:
       '@topos/plugin-external-agent':
         specifier: workspace:*
         version: link:../topos-plugin-external-agent
-      '@topos/plugin-image-understanding':
-        specifier: workspace:*
-        version: link:../topos-plugin-image-understanding
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
@@ -769,9 +766,6 @@ importers:
       '@topos/plugin-external-agent':
         specifier: workspace:*
         version: link:../topos-plugin-external-agent
-      '@topos/plugin-image-understanding':
-        specifier: workspace:*
-        version: link:../topos-plugin-image-understanding
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
@@ -860,6 +854,9 @@ importers:
       '@topos/plugin-runtime':
         specifier: workspace:*
         version: link:../topos-plugin-runtime
+      '@topos/plugin-wiki':
+        specifier: workspace:*
+        version: link:../topos-plugin-wiki
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1
@@ -1255,6 +1252,9 @@ importers:
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api
+      '@topos/plugin-wiki':
+        specifier: workspace:*
+        version: link:../topos-plugin-wiki
     devDependencies:
       '@types/node':
         specifier: ^22.7.4

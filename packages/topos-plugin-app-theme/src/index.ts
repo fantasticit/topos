@@ -114,6 +114,8 @@ export {
 
 export { createAppThemeTools } from './tools.js';
 
+export { heroMediaTypeOf } from './hero-media.js';
+
 export {
   APP_THEME_CONFIG_KEY,
   appThemeConfigOf,
