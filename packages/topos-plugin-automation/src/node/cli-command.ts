@@ -3,10 +3,17 @@ import { automationStoreFor } from '@topos/plugin-automation/node';
 import type { AutomationStore } from '@topos/plugin-automation/node';
 import type { AutomationTask } from '@topos/plugin-automation';
 import type { ProcessContext } from '@topos/core';
+import { daemonHeartbeatPath, readHealth } from '@topos/core/health';
+import {
+  cliCommandContribution,
+  type PluginCliCommandContext,
+  type PluginCliCommandContribution,
+} from '@topos/plugin-node-api';
 
-const EXIT_CODES = { OK: 0, ERROR: 1 } as const;
+const EXIT_CODES = { OK: 0, ERROR: 1, USAGE: 2 } as const;
 
 import { AUTOMATION_CREATE_HINT } from './cli-hints.js';
+import { automationSchedulerStatusOf } from './health.js';
 
 import { failureLinesOf, runLinesOf, taskDetailLinesOf, taskLinesOf } from './cli-format.js';
 interface Remedy {
@@ -20,9 +27,43 @@ export type AutomationCommandInput =
   | { readonly action: 'list' }
   | { readonly action: 'show' | 'rm' | 'enable' | 'disable'; readonly taskId: string };
 
+export const AUTOMATION_ACTIONS = ['list', 'show', 'rm', 'enable', 'disable'] as const;
+type AutomationTargetAction = Exclude<(typeof AUTOMATION_ACTIONS)[number], 'list'>;
+export type AutomationCommandParseResult =
+  { readonly input: AutomationCommandInput } | { readonly error: string };
+
+/** 插件自己拥有命令语法；宿主只按顶层命令名路由。 */
+export function parseAutomationCommand(argv: readonly string[]): AutomationCommandParseResult {
+  const action = argv[0];
+  if (action === 'add' || action === 'new' || action === 'create') {
+    return { error: `automation 没有 ${action} 子命令。${AUTOMATION_CREATE_HINT}` };
+  }
+  if (action === undefined || !(AUTOMATION_ACTIONS as readonly string[]).includes(action)) {
+    return {
+      error: `automation 只有 ${AUTOMATION_ACTIONS.join(' / ')} 五个子命令，收到：${action ?? '（空）'}`,
+    };
+  }
+  if (action === 'list') {
+    return argv.length > 1
+      ? { error: `未知参数：${String(argv[1])}` }
+      : { input: { action: 'list' } };
+  }
+  const taskId = argv[1];
+  if (taskId === undefined || taskId.startsWith('-')) {
+    return { error: `automation ${action} 需要一个定时任务标识` };
+  }
+  return argv.length > 2
+    ? { error: `未知参数：${String(argv[2])}` }
+    : { input: { action: action as AutomationTargetAction, taskId } };
+}
+
 export interface AutomationDeps {
   readonly io: { out(text: string): void; err(text: string): void };
-  readonly open: () => Promise<{ runtime: ProcessContext; userId: string }>;
+  readonly open: () => Promise<{
+    runtime: ProcessContext;
+    userId: string;
+    close?: (() => void) | undefined;
+  }>;
   readonly scheduler: (home: string, options: HealthOptions) => { detail: string };
   readonly now?: (() => number) | undefined;
   readonly alive?: ((pid: number) => boolean) | undefined;
@@ -68,19 +109,26 @@ interface Opened {
   readonly store: AutomationStore;
   readonly userId: string;
   readonly home: string;
+  readonly close?: (() => void) | undefined;
 }
 
 async function open(deps: AutomationDeps): Promise<Opened | null> {
-  const { runtime, userId } = await deps.open();
+  const { runtime, userId, close } = await deps.open();
   try {
     if (!isUsableAutomationUserId(userId)) {
       deps.io.err(remedyText(unusableUserRemedy(userId)));
-      runtime.dispose();
+      close?.();
       return null;
     }
-    return { runtime, store: automationStoreFor(runtime, userId), userId, home: runtime.home };
+    return {
+      runtime,
+      store: automationStoreFor(runtime, userId),
+      userId,
+      home: runtime.home,
+      close,
+    };
   } catch (error) {
-    runtime.dispose();
+    close?.();
     throw error;
   }
 }
@@ -222,6 +270,40 @@ export async function automationCommand(
     deps.io.err(remedyText(failedRemedy(error instanceof Error ? error.message : String(error))));
     return EXIT_CODES.ERROR;
   } finally {
-    opened?.runtime.dispose();
+    opened?.close?.();
   }
 }
+
+function schedulerStatus(
+  home: string,
+  options: HealthOptions,
+  context: PluginCliCommandContext,
+): { detail: string } {
+  return automationSchedulerStatusOf(
+    readHealth({
+      path: daemonHeartbeatPath(home),
+      nowEpochMs: options.nowEpochMs ?? context.now(),
+      isProcessAlive: options.alive ?? context.isProcessAlive,
+    }),
+  );
+}
+
+async function executeAutomationCommand(context: PluginCliCommandContext): Promise<number> {
+  const parsed = parseAutomationCommand(context.argv);
+  if ('error' in parsed) {
+    context.io.err(parsed.error);
+    return EXIT_CODES.USAGE;
+  }
+  return automationCommand(parsed.input, {
+    io: context.io,
+    open: async () => ({ runtime: context.runtime, userId: context.userId }),
+    scheduler: (home, options) => schedulerStatus(home, options, context),
+    now: context.now,
+    alive: context.isProcessAlive,
+  });
+}
+
+/** 由统一 catalog 激活的顶层命令贡献。 */
+export const automationCliCommand: PluginCliCommandContribution = cliCommandContribution({
+  execute: executeAutomationCommand,
+});

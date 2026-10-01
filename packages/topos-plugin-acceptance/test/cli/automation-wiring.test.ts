@@ -210,7 +210,7 @@ describe('定时任务在命令行宿主上真的装上了', () => {
    * **取的是"中间带空格"而不是 `../escape`**：后者会更早地被路径那一侧拒掉，整次运行
    * 退出码非零，于是这条用例测到的就不再是"这一块降级、其余照跑"了。
    */
-  it('用户标识当不了目录名时整块不装，运行照常收场，两侧一起缺席', async () => {
+  it('用户标识当不了目录名时仍保留可解释失败的工具，不让整次运行崩掉', async () => {
     const temp = home();
     const model = fakeModel([saysTurn('好')]);
 
@@ -221,6 +221,6 @@ describe('定时任务在命令行宿主上真的装上了', () => {
     expect(code).toBe(EXIT_CODES.OK);
     const inPrompt = systemText(model).includes('automation_create');
     const inTools = toolNames(model).includes('automation_create');
-    expect({ inPrompt, inTools }).toEqual({ inPrompt: false, inTools: false });
+    expect({ inPrompt, inTools }).toEqual({ inPrompt: true, inTools: true });
   });
 });

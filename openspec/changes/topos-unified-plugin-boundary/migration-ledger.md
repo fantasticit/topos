@@ -38,7 +38,7 @@
 | `@topos/plugin-image-generation`    | tool                                                                                     |     0/0/0/0/0 | 工具、模型槽、迁移、兼容路由、媒体判断与协议适配器均由插件拥有                                | 五平台整树 manifest 派生扫描归零；真实 Host/CLI catalog 纵切、端点分流与缺配置降级均在独立验收包                                    | 关闭   |
 | `@topos/plugin-mcp`                 | provider slot                                                                            |   0/40/10/8/1 | manifest、通用 slot 物化与 provider 形状校验                                                  | host MCP runtime/RPC/connector registry；app 页面/store；CLI 命令；desktop 产物；测试/alias                                         | 待迁出 |
 | `@topos/plugin-wiki`                | 4 tools · prompt · 4 controls · surface · app-action · image-understanding provider slot |     0/0/0/0/0 | 工具、提示词、配置、工作区文件 control、动作、隔离 surface 与可选图像服务槽均归插件所有       | 五平台整树派生扫描归零；真实 Host/CLI catalog 纵切覆盖启用、停用、文件操作、动作、提示词与工具                                      | 关闭   |
-| `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service                             |  4/97/50/29/0 | tool descriptor；配置自读；route 已由插件自构建 HTML 经隔离 surface 加载                      | core automation policy/health；host 调度/RPC/诊断；app 诊断面/store/gallery/平台测试/alias 与包依赖；CLI 命令/探针                  | 待迁出 |
+| `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service · CLI command               |   4/97/50/0/0 | tool/command descriptor；配置与健康探针自读；route 已由插件自构建 HTML 经隔离 surface 加载    | core automation policy/health；host 调度/RPC/诊断；app 诊断面/store/gallery/平台测试/alias 与包依赖                                 | 待迁出 |
 | `@topos/plugin-assistant-channels`  | provider slot                                                                            |    0/38/9/0/0 | manifest、通用 slot 物化与 provider 形状校验                                                  | host assistants/connectors 生命周期与 RPC；app 页面/store；测试/alias                                                               | 待迁出 |
 | `@topos/plugin-desktop-pet`         | tool                                                                                     |    0/6/38/0/1 | tool descriptor                                                                               | host config；app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                                            | 待迁出 |
 | `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor                                          |   0/73/8/30/1 | 通用 agent descriptor                                                                         | host supervisor/队列/RPC/事件；app DTO/页面；CLI 命令/runtime；desktop 产物；测试/alias                                             | 待迁出 |
@@ -143,6 +143,16 @@
   多吞一个参数后，该纵切 1/1 精确变红为 `local:two`，逐字节恢复后重新通过。此项只关闭贡献基础设施；
   Automation、Skill、Artifact、MCP、External Agent 等现有静态命令仍须逐个迁回所属插件，相关 ledger
   行与总体任务保持“待迁出”。
+- Automation CLI 纵切：插件 manifest 升到协议 1.1 并声明 `automation`，动作闭集、argv 解析、
+  五个命令行为、格式化与健康探针全部归回插件；CLI 删除专用参数联合、帮助正文、分派分支、
+  三个包装模块、运行装配、测试 alias、依赖与依赖审计白名单。插件的通用 tool extension 在
+  没有宿主私有配置时自行从进程数据根读取健康记录，不可用用户标识则贡献可解释失败工具，
+  不再让整次模型运行在装配期崩掉。`@topos/cli/src` 对 `automation`、`定时任务` 与
+  `@topos/plugin-automation` 的扫描均为零，包级具体插件依赖扫描同样为零；原 CLI 的命令与
+  格式行为测试迁回插件。独立验收 `test/cli/automation-command-wire.test.ts` 从只含该正式插件的
+  真实 catalog 执行成功路径与参数错误路径。将入口贡献类型故意改成
+  `cli-command-broken` 并重建发行入口后，纵切 2 条中精确 1 条由退出码 0 变成 2；逐字节
+  恢复后重新通过。Automation 在 core/host/app 仍有静态边界，故该行继续保持“待迁出”。
 - 能力清单投影：17 个内置插件的 `toposPlugin.capability` 自带 key、运行依赖、环境门控、固定原因与
   模型槽，并自带 title/description/icon/activation；Host `test/capability-manifest-projection.test.ts`
   证明投影不 import 具体插件，

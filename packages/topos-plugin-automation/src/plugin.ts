@@ -5,6 +5,7 @@ import {
 } from '@topos/plugin-node-api';
 
 import { AUTOMATION_SURFACE } from './browser.js';
+import { automationCliCommand } from './node/cli-command.js';
 import { AUTOMATION_METHODS, automationControl } from './node/control.js';
 import { automationPromptDir } from './node/prompts.js';
 import { AUTOMATION_TOOL_NAMES, automationToolExtension } from './node/tools/index.js';
@@ -33,6 +34,7 @@ const plugin: ToposPluginModule = Object.freeze({
       'automation-scheduler',
       Object.freeze({ entry: './node/index.js', export: 'startScheduleLoop' }),
     );
+    registrar.register('cli-command', 'automation', automationCliCommand);
   },
 });
 

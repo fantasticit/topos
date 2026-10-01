@@ -18,18 +18,6 @@ export default defineConfig({
      */
     alias: {
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
-      '@topos/plugin-automation/node/cli-command': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/cli-command.ts',
-      ),
-      '@topos/plugin-automation/node/cli-format': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/cli-format.ts',
-      ),
-      '@topos/plugin-automation/node/cli-hints': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/cli-hints.ts',
-      ),
 
       '@test': path.resolve(__dirname, './test'),
       '@cli': path.resolve(__dirname, './src'),
@@ -64,7 +52,7 @@ export default defineConfig({
       /*
        * 后台服务的健康判据。**本包自己引它**——`topos daemon status` 要答"跑没跑、
        * 健不健康"，走的必须是桌面宿主那一侧同一份判定，否则命令行会长出第二份读法
-       * （`topos-plugin-automation` design §4）。
+       * 具体论证见统一插件边界的目录加载设计。
        *
        * 漏登记这一条不会报错，它会落回 `node_modules` 里那份可能过期的 `dist`。
        */
@@ -81,14 +69,6 @@ export default defineConfig({
         '../topos-plugin-workflow/src/node/index.ts',
       ),
       '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
-      '@topos/plugin-automation/node': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/index.ts',
-      ),
-      '@topos/plugin-automation': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/index.ts',
-      ),
       '@topos/plugin-memory/node': path.resolve(
         __dirname,
         '../topos-plugin-memory/src/node/index.ts',

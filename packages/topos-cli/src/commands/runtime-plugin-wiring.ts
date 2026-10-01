@@ -21,13 +21,6 @@ import {
   artifactToolExtension,
   type ArtifactRuntimeConfig,
 } from '@topos/plugin-artifact';
-import { isUsableAutomationUserId } from '@topos/plugin-automation';
-import {
-  AUTOMATION_CONFIG_KEY,
-  AUTOMATION_PROMPT_FLAG,
-  automationToolExtension,
-  type AutomationToolExtensionOptions,
-} from '@topos/plugin-automation/node';
 import {
   CONTEXT_CONFIG_KEY,
   CONTEXT_PROMPT_FLAG,
@@ -84,7 +77,6 @@ import {
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 
-import { automationSchedulerProbeFor } from './automation-scheduler.js';
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
 import type { ExpertSuite } from './expert-team.js';
 import {
@@ -155,74 +147,6 @@ function modelExtensionConfig(
   };
 }
 
-/**
- * 定时任务这一块往这次运行里挂的两样：**工具贡献，与那一节提示词的标志**。
- *
- * ## 两样由一个函数产出，标志**从工具贡献推导**
- *
- * `runtime-plugin-wiring.ts` 纪律第 3 条要的是"标志条件与工具那一侧逐字同义"。同一个
- * 表达式写两遍是**同义**，但不是**不可分岔**：下一个人给工具那一侧加一个条件，标志
- * 那一行不会有任何一处提醒他。于是这里把关系倒过来——标志的值就是"这次到底贡献出了
- * 工具没有"，两者由构造保证一致，不靠两处各写一遍恰好相同。
- *
- * §7 落地时这一格是**恒假**，那不是占位：那时命令行这一支还没有工具与存储，置真得到
- * 的正是纪律第 3 条点名的组合——提示词整整一节在教模型用 `automation_create`，而工具
- * 表里一件都没有，模型会照着说明去调一个不存在的工具。本轮把工具装上了，这一格才跟着
- * 变真；**变真的原因是工具装上了，不是有人把 `false` 改成了 `true`**。
- *
- * ## 本宿主不给第二个开关，但有一格**存不存得下**的前提
- *
- * 与其他能力块同一条：桌面端在「插件」页上关得掉这一块，而命令行没有任何界面碰得到
- * 它。再加一个只能靠环境变量拨的开关，得到的
- * 是一台机器上两个都能让这四件工具消失的地方，而这边没有一处说得出这次是哪一个在起
- * 作用。**于是这里没有开关**。
- *
- * 唯一的前提是**这个用户标识存得下定时任务**，判据走 `isUsableAutomationUserId`
- * ——**与存储层的 `assertUserId` 同一把尺子**（`userId` 只当路径段用，挡的是空串、
- * 首尾空白、`.`、`..`、`/`、`\`、控制字符，以及超过 255 字节的长度）。
- *
- * **这里刻意不复述那把尺子的细则**，上面那一串只是给读者一个量级感：真正的判据在
- * `isUsableAutomationUserId` 里，它自己就是委托 `assertUserId` 的。逐条抄一份的下场
- * 这一格已经吃过一次——长度上限那一档加进实现之后，这段说明漏了它，于是同一把尺子
- * 在两处有两个说法，而漂开的那一刻没有任何一处会报错。
- *
- * ## 这一格曾经用错过尺子，代价是这块能力整个静默消失
- *
- * 它一度拿 `isSafeAutomationId`——那是**任务标识**那把尺子（"文件名与事件流 id 的
- * 交集"，只收 ASCII 字母数字与 `. _ -`），而 `topos init` 的用户名一格收中文，它
- * 自己那条用例填的就是「小明」。
- *
- * 后果不是报错，是**沉默**：这类用户在这一路上四件工具一件都不装，而下面那行推导
- * 会把提示词标志一并推成假——**那个"两样由构造保证同进同出"的设计在这里帮了倒忙，
- * 它保证的是一起消失**。于是模型不知道自己有这个能力，用户说"每天九点给我汇总"，
- * 它就在回答里答应下来，而沿途零告警、零日志。**那正是这整块功能存在的理由本身。**
- *
- * 存储层那一半在插件包里修掉了（`assertUserId`），而这里一度还握着旧的那把——
- * **两把尺子不同步比任何一把单独用错都难查**，因为存得下与装得上给出了相反的答案。
- * 现在两处共用同一个谓词，"存得下吗"这个问题在全仓只有一个答案。
- *
- * 真的走到不可用那一档（空白 / `..` / 控制字符）时，这一格仍然是**降级而不是崩**：
- * 存不下就整块不装，其余照跑。
- *
- * ## 探针递的是一个每次现问的闭包
- *
- * 理由与桌面宿主那一侧一字不差（`run-wiring.ts`）：后台服务可能在会话开着的过程中
- * 起来或退出，而工具贡献在装配那一刻求值。当场取一份读数的话，一个中途启动了后台
- * 服务的用户会一直读到"未在运行"。**这里因此没有任何读盘发生**，与本文件"只做拼装"
- * 那条一致——闭包在工具被调用时才去读那份心跳。
- */
-function automationWiringOf(workspace: WorkspaceContext): {
-  readonly tools: readonly ToolExtension[];
-  readonly promptFlag: boolean;
-  readonly config?: AutomationToolExtensionOptions;
-} {
-  if (!isUsableAutomationUserId(workspace.userId)) {
-    return { tools: [], promptFlag: false };
-  }
-  const config = { scheduler: automationSchedulerProbeFor(workspace.process.home) };
-  return { tools: [automationToolExtension(config)], promptFlag: true, config };
-}
-
 interface PromptFlagInput {
   /** 这个进程装起来的内核插件各自的标志。**排在最前面**，理由见下面。 */
   readonly pluginPromptFlags: Readonly<Record<string, boolean>>;
@@ -232,8 +156,6 @@ interface PromptFlagInput {
   readonly extensions: Readonly<Record<string, unknown>>;
   readonly work: boolean;
   readonly workflow: boolean;
-  /** 定时任务那一节。**由工具贡献推导出来**（`automationWiringOf`），不是一个开关。 */
-  readonly automation: boolean;
 }
 
 /**
@@ -271,18 +193,6 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
     ...skillPromptFlags({ extensions }),
-    /*
-     * 定时任务那一节。**判据就是那批工具装没装**，不是一个写死的 `true`
-     * （`automationWiringOf` 的返回值，两样由构造保证同进同出）。
-     *
-     * 目录在 `runtime-scopes.ts` 里是无条件加的——标志与目录必须同进同出，
-     * 未声明的标志会让 `assemblePrompt` 抛 `UNKNOWN_FLAG` 打死整份提示词。
-     *
-     * §7 落地时这一格恒假，而那不是占位：那时这个宿主一件相关工具都没装，置真
-     * 得到的正是本文件纪律第 3 条点名的组合——"提示词说你有、工具表里却没有"。
-     * 本轮工具装上了，这一格才跟着变真。
-     */
-    [AUTOMATION_PROMPT_FLAG]: input.automation,
     /*
      * **恒假**：这一节讲的是"运行时会替你压缩历史"，而本包给的一律是
      * `mode: 'notify'`——一条压缩策略都不装，说这句话就是骗模型。
@@ -440,14 +350,9 @@ export function pluginWiringOf(
     lifecycleId,
     ...(team === undefined ? {} : teamWorkContribution(team)),
   };
-  const automation = automationWiringOf(workspace);
-  /*
-   * 定时任务那一块：**工具与标志一处产出**，理由与失败形态见 `automationWiringOf`。
-   */
   const extensions = {
     ...(work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     ...workflowExtensionConfig(workflow, workspace),
-    ...(automation.config === undefined ? {} : { [AUTOMATION_CONFIG_KEY]: automation.config }),
     ...(subagent
       ? {
           [SUBAGENT_CONFIG_KEY]: {
@@ -600,11 +505,6 @@ export function pluginWiringOf(
              * 也就是要那个默认。
              */
             blobReadToolExtension(),
-            /*
-             * 定时任务四件。**与下面那格标志同进同出，且那一格就是从这一行推出来的**
-             * （`automationWiringOf`）——两样各写一遍的失败形态写在那个函数上。
-             */
-            ...automation.tools,
           ]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
@@ -644,7 +544,6 @@ export function pluginWiringOf(
         extensions,
         work,
         workflow,
-        automation: automation.promptFlag,
       }),
       /**
        * 团章三样 + 专家清单 + 技能清单。**核心闭集里已经没有它们了**，

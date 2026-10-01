@@ -1,5 +1,5 @@
 /**
- * `topos automation` 在终端上**每一行的字**（`commands/automation-format.ts`）。
+ * `topos automation` 在终端上**每一行的字**（`node/cli-format.ts`）。
  *
  * ## 为什么这一份单独存在
  *
@@ -35,7 +35,7 @@ import {
   runLinesOf,
   taskDetailLinesOf,
   taskLinesOf,
-} from '@/commands/automation-format';
+} from '@/node/cli-format.js';
 
 const HOST_TZ = 'UTC';
 

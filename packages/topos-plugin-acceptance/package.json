@@ -14,6 +14,7 @@
     "@topos/cli": "workspace:*",
     "@topos/host": "workspace:*",
     "@topos/plugin-app-theme": "workspace:*",
+    "@topos/plugin-automation": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-image-generation": "workspace:*",
     "@topos/plugin-image-understanding": "workspace:*",

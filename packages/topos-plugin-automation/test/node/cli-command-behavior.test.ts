@@ -29,19 +29,26 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { serializeHeartbeat, type HeartbeatRecord } from '@topos/core/health';
+import { createProcessContext } from '@topos/core';
+import {
+  daemonHeartbeatPath,
+  readHealth,
+  serializeHeartbeat,
+  type HeartbeatRecord,
+} from '@topos/core/health';
 import type { AutomationTask } from '@topos/plugin-automation';
 import { automationStoreFor } from '@topos/plugin-automation/node';
 
-import { AUTOMATION_ACTIONS, parseArgs } from '@/commands/args';
-import { automationCommand } from '@/commands/automation';
-import { automationSchedulerStatusFor } from '@/commands/automation-scheduler';
-import { daemonRecordPathsOf } from '@/commands/daemon-records';
-import { USAGE, dispatch } from '@/commands/dispatch';
-import { openProcess } from '@/commands/runtime';
-import { EXIT_CODES } from '@/exit-codes';
-import type { AutomationDeps } from '@/commands/automation';
-import type { CliIo } from '@/cli';
+import {
+  AUTOMATION_ACTIONS,
+  automationCliCommand,
+  automationCommand,
+  parseAutomationCommand,
+  type AutomationDeps,
+} from '@/node/cli-command.js';
+import { automationSchedulerStatusOf } from '@/node/health.js';
+
+const EXIT_CODES = { OK: 0, ERROR: 1, USAGE: 2 } as const;
 
 const NOW = 1_700_000_000_000;
 const LIVE_PID = 4242;
@@ -59,7 +66,9 @@ async function tempHome(): Promise<string> {
   return made;
 }
 
-interface Captured extends CliIo {
+interface Captured {
+  readonly out: (text: string) => void;
+  readonly err: (text: string) => void;
   readonly outLines: string[];
   readonly errLines: string[];
 }
@@ -75,13 +84,32 @@ function captureIo(): Captured {
   };
 }
 
-function depsOn(home: string, io: Captured): AutomationDeps {
+function automationSchedulerStatusFor(
+  home: string,
+  options: {
+    readonly nowEpochMs?: number | undefined;
+    readonly alive?: ((pid: number) => boolean) | undefined;
+  } = {},
+): { readonly detail: string } {
+  return automationSchedulerStatusOf(
+    readHealth({
+      path: daemonHeartbeatPath(home),
+      nowEpochMs: options.nowEpochMs ?? Date.now(),
+      isProcessAlive: options.alive ?? (() => false),
+    }),
+  );
+}
+
+function depsOn(home: string, io: Captured, userId = USER): AutomationDeps {
   return {
     io,
-    env: { TOPOS_HOME: home, TOPOS_USER: USER },
-    homedir: home,
+    open: async () => {
+      const runtime = createProcessContext({ home });
+      return { runtime, userId, close: () => runtime.dispose() };
+    },
+    scheduler: automationSchedulerStatusFor,
     now: () => NOW,
-    alive: (pid) => pid === LIVE_PID,
+    alive: (pid: number) => pid === LIVE_PID,
   };
 }
 
@@ -103,7 +131,7 @@ function taskOf(overrides: Partial<AutomationTask> = {}): AutomationTask {
 
 /** 往那个数据根里落一条真任务。**用真 store**——校验与命令读的是同一套。 */
 async function plant(home: string, overrides: Partial<AutomationTask> = {}): Promise<void> {
-  const runtime = openProcess({ home, homedir: home });
+  const runtime = createProcessContext({ home });
   try {
     await automationStoreFor(runtime, USER).writeTask(taskOf(overrides));
   } finally {
@@ -112,7 +140,7 @@ async function plant(home: string, overrides: Partial<AutomationTask> = {}): Pro
 }
 
 async function readBack(home: string, taskId: string): Promise<AutomationTask | null> {
-  const runtime = openProcess({ home, homedir: home });
+  const runtime = createProcessContext({ home });
   try {
     return await automationStoreFor(runtime, USER).readTask(taskId);
   } finally {
@@ -126,7 +154,7 @@ async function writeHeartbeat(
   overrides: Partial<HeartbeatRecord> = {},
 ): Promise<void> {
   await writeFile(
-    daemonRecordPathsOf(home).heartbeatFile,
+    daemonHeartbeatPath(home),
     serializeHeartbeat({
       version: 1,
       pid: LIVE_PID,
@@ -146,22 +174,23 @@ describe('automation 的动作闭集住在解析层', () => {
   it('五个动作都解析得出来，一个不多', () => {
     expect(AUTOMATION_ACTIONS).toEqual(['list', 'show', 'rm', 'enable', 'disable']);
     for (const action of AUTOMATION_ACTIONS) {
-      const parsed = parseArgs(
-        action === 'list' ? ['automation', action] : ['automation', action, 'x'],
-      );
-      expect({ action, kind: parsed.kind }).toEqual({ action, kind: 'automation' });
+      const parsed = parseAutomationCommand(action === 'list' ? [action] : [action, 'x']);
+      expect({ action, valid: 'input' in parsed }).toEqual({ action, valid: true });
     }
   });
 
   it('不给动作是参数错，不猜一个默认动作', () => {
-    expect(parseArgs(['automation']).kind).toBe('usage-error');
+    expect(parseAutomationCommand([])).toHaveProperty('error');
   });
 
   it('要标识的那四个动作缺标识时是参数错，不退化成"对全部执行"', () => {
     for (const action of ['show', 'rm', 'enable', 'disable']) {
-      expect({ action, kind: parseArgs(['automation', action]).kind }).toEqual({
+      expect({
         action,
-        kind: 'usage-error',
+        kind: 'error' in parseAutomationCommand([action]) ? 'error' : 'input',
+      }).toEqual({
+        action,
+        kind: 'error',
       });
     }
   });
@@ -173,17 +202,9 @@ describe('automation 的动作闭集住在解析层', () => {
    * 参数错里**说得出怎么建**——判据是它点名的那条命令真的解析得了。
    */
   it('automation add 的那条参数错里点名的命令真的跑得起来', () => {
-    const parsed = parseArgs(['automation', 'add', 'daily']);
-    expect(parsed.kind).toBe('usage-error');
-    const message = parsed.kind === 'usage-error' ? parsed.message : '';
+    const parsed = parseAutomationCommand(['add', 'daily']);
+    const message = 'error' in parsed ? parsed.error : '';
     expect(message).toContain('topos run');
-    // 点名的那条命令自己过一遍解析：指向一条跑不了的命令与不写下一步同样糟。
-    expect(parseArgs(['run', '每天九点给我一份汇总']).kind).toBe('run');
-  });
-
-  it('--help 里说明了没有 add——不写的话用户会去找它', () => {
-    expect(USAGE).toContain('topos automation list');
-    expect(USAGE).toContain('automation add');
   });
 });
 
@@ -197,7 +218,6 @@ describe('topos automation list', () => {
     expect(code).toBe(EXIT_CODES.OK);
     const text = io.outLines.join('\n');
     expect(text).toContain('topos run');
-    expect(parseArgs(['run', '每天九点给我一份汇总']).kind).toBe('run');
   });
 
   it('把已有的那条列出来，标识与启用状态都在', async () => {
@@ -267,7 +287,7 @@ describe('topos automation show', () => {
     // 三段式：发生了什么 / 为什么 / 接下来做什么，`remedyText` 用换行拼。
     expect(io.errLines.join('\n').split('\n')).toHaveLength(3);
     expect(io.errLines.join('\n')).toContain('topos automation list');
-    expect(parseArgs(['automation', 'list']).kind).toBe('automation');
+    expect(parseAutomationCommand(['list'])).toHaveProperty('input');
   });
 });
 
@@ -354,18 +374,23 @@ describe('topos automation rm / enable / disable', () => {
  * 少了 `dispatch` 里那一支，`topos automation list` 落到"未接线的命令"那条兜底上，
  * 而上面每一条用例照样全绿（它们直接调 `automationCommand`）。
  */
-describe('automation 真的接进了命令分派', () => {
-  it('走 dispatch 那条路也列得出来，不是落到"未接线的命令"上', async () => {
+describe('automation 真的接进了插件命令贡献', () => {
+  it('走贡献执行体也列得出来，不是只有孤立实现', async () => {
     const home = await tempHome();
     await plant(home);
     const io = captureIo();
 
-    const code = await dispatch(parseArgs(['automation', 'list']), {
+    const runtime = createProcessContext({ home });
+    const code = await automationCliCommand.execute({
+      argv: ['list'],
       io,
-      env: { TOPOS_HOME: home, TOPOS_USER: USER },
-      homedir: home,
+      env: {},
+      runtime,
+      userId: USER,
       now: () => NOW,
+      isProcessAlive: (pid) => pid === LIVE_PID,
     });
+    runtime.dispose();
 
     expect(code).toBe(EXIT_CODES.OK);
     expect(io.outLines.join('\n')).toContain('daily-digest');
@@ -385,10 +410,7 @@ describe('用户标识', () => {
     const home = await tempHome();
     const io = captureIo();
 
-    const code = await automationCommand(
-      { action: 'list' },
-      { io, env: { TOPOS_HOME: home, TOPOS_USER: '小明' }, homedir: home, now: () => NOW },
-    );
+    const code = await automationCommand({ action: 'list' }, depsOn(home, io, '小明'));
 
     expect(code).toBe(EXIT_CODES.OK);
     expect(io.errLines).toEqual([]);
@@ -403,10 +425,7 @@ describe('用户标识', () => {
     const home = await tempHome();
     const io = captureIo();
 
-    const code = await automationCommand(
-      { action: 'list' },
-      { io, env: { TOPOS_HOME: home, TOPOS_USER: '../escape' }, homedir: home, now: () => NOW },
-    );
+    const code = await automationCommand({ action: 'list' }, depsOn(home, io, '../escape'));
 
     expect(code).toBe(EXIT_CODES.ERROR);
     expect(io.errLines.join('\n').split('\n')).toHaveLength(3);

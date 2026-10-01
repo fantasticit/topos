@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import plugin from '@/plugin.js';
 
 describe('定时任务插件入口', () => {
-  it('注册工具、提示词、控制方法、界面与后台服务', async () => {
+  it('注册工具、提示词、控制方法、界面、后台服务与命令行命令', async () => {
     const register = vi.fn();
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
@@ -21,6 +21,7 @@ describe('定时任务插件入口', () => {
       ['control', 'automation.run'],
       ['surface', 'automation'],
       ['background-service', 'automation-scheduler'],
+      ['cli-command', 'automation'],
     ]);
   });
 });

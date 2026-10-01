@@ -27,16 +27,18 @@
  */
 import type { Tool, ToolErrorCode, ToolExtension, ToolResult } from '@topos/core';
 import { readSystemConfig } from '@topos/core';
+import { daemonHeartbeatPath, readHealth } from '@topos/core/health';
 import { stringField, toolFailure } from '@topos/core/extension';
 
 import { AutomationError, isAutomationError, type AutomationErrorCode } from '../../errors.js';
 import { evaluateSchedule } from '../../schedule.js';
-import { assertId, type Fail } from '../../task-doc.js';
+import { assertId, isUsableAutomationUserId, type Fail } from '../../task-doc.js';
 import type { AutomationTask } from '../../types.js';
 import { automationStoreFor, automationTimeZone, resolveSchedulerStatus } from '../wiring.js';
 import type { AutomationSchedulerProbe } from '../wiring.js';
 import type { AutomationStore, AutomationTaskFailure, AutomationTaskScan } from '../store.js';
 import { AutomationMutationConflictError } from '../task-mutation-coordinator.js';
+import { automationSchedulerStatusOf } from '../health.js';
 
 import { taskFromToolInput } from './input.js';
 import { schedulerLinesOf, taskLinesOf, taskReceiptOf } from './receipt.js';
@@ -622,6 +624,48 @@ export interface AutomationToolExtensionOptions {
 
 export const AUTOMATION_CONFIG_KEY = 'topos.automation';
 
+function unavailableUserTools(): readonly Tool[] {
+  const schemas = [
+    AUTOMATION_CREATE_SCHEMA,
+    AUTOMATION_LIST_SCHEMA,
+    AUTOMATION_UPDATE_SCHEMA,
+    AUTOMATION_DELETE_SCHEMA,
+  ];
+  return AUTOMATION_TOOL_NAMES.map((name, index) => ({
+    name,
+    description: '管理本用户的定时任务。',
+    inputSchema: schemas[index] ?? AUTOMATION_LIST_SCHEMA,
+    async execute(): Promise<ToolResult> {
+      return toolFailure(
+        'invalid-input',
+        '定时任务当前不可用：当前用户标识不能用于存放定时任务。' +
+          '该标识包含首尾空白、路径分隔符或控制字符。' +
+          '请重新配置用户名后再试。',
+      );
+    },
+  }));
+}
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error: unknown) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+function defaultScheduler(home: string): AutomationSchedulerProbe {
+  return () =>
+    automationSchedulerStatusOf(
+      readHealth({
+        path: daemonHeartbeatPath(home),
+        nowEpochMs: Date.now(),
+        isProcessAlive: processAlive,
+      }),
+    );
+}
+
 /**
  * 工具贡献。**两个组合根各装一次**。
  *
@@ -630,13 +674,14 @@ export const AUTOMATION_CONFIG_KEY = 'topos.automation';
  */
 export function automationToolExtension(options?: AutomationToolExtensionOptions): ToolExtension {
   return ({ run, config }): readonly Tool[] => {
-    const own =
+    const configured =
       options ??
       (config.extensions?.[AUTOMATION_CONFIG_KEY] as AutomationToolExtensionOptions | undefined);
-    if (own === undefined) {
-      return [];
-    }
     const workspace = run.session.workspace;
+    if (!isUsableAutomationUserId(workspace.userId)) {
+      return unavailableUserTools();
+    }
+    const own = configured ?? { scheduler: defaultScheduler(workspace.process.home) };
     return createAutomationTools({
       ...own,
       store: automationStoreFor(workspace.process, workspace.userId),

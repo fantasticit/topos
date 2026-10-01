@@ -13,7 +13,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { SectionOrigin } from '@topos/core';
+import { pluginPromptFlag, type SectionOrigin } from '@topos/core';
 
 import { AUTOMATION_PLUGIN_ID } from '../types.js';
 
@@ -50,7 +50,7 @@ export const AUTOMATION_PROMPT_ORDER = 58;
  * （来源标记、能力块 id），这个是提示词标志的名字空间里的一个名字，两者的消费者
  * 与命名规矩都不是一回事，绑在一起会让其中一边将来改不动。
  */
-export const AUTOMATION_PROMPT_FLAG = 'automation';
+export const AUTOMATION_PROMPT_FLAG = pluginPromptFlag('@topos/plugin-automation');
 
 /**
  * 本包自带的提示词节所在目录。
