@@ -79,6 +79,7 @@ import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js'
 import { PresentationCard } from '@/features/conversation/ui/transcript/PresentationCard.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
 import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
+import { TurnProcessSummary } from '@/features/conversation/ui/transcript/TurnProcessSummary.js';
 import { ArtifactRow, ArtifactShelf } from '@/features/conversation/ui/transcript/ArtifactShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
@@ -686,6 +687,7 @@ function TurnFace(props: {
 function TurnHead(props: {
   owner: TurnOwner;
   state: TurnState;
+  showState?: boolean;
   speaker: string | undefined;
   member: string | undefined;
   provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
@@ -730,7 +732,7 @@ function TurnHead(props: {
            *
            * `settled` 那一档**整个不渲染**：理由见 {@link TURN_LABELS}。
            */}
-          {state === 'settled' ? null : (
+          {state === 'settled' || props.showState === false ? null : (
             <span className={styles.turnState} data-turn-state={state}>
               <i aria-hidden="true" />
               {TURN_LABELS[state]}
@@ -804,6 +806,28 @@ function AssistantTurn(props: {
    * 说得出 `agent: "Claude Code"`。
    */
   const owner = ownerOf(speaker, meta?.member);
+  const processRows = completedProcessRowsOf(
+    props.rows,
+    state,
+    durationMs,
+    props.pendingIds,
+    props.outcomes ?? {},
+  );
+  const summarized = processRows.length > 0;
+  const contentRows = summarized
+    ? props.rows.filter((row) => !TURN_PROCESS_KINDS.has(row.kind))
+    : props.rows;
+  const surfaceView: SurfaceView = {
+    replying: REPLYING_STATES.has(state),
+    pendingIds: props.pendingIds,
+    outcomes: props.outcomes ?? {},
+    board: props.board,
+    ...(props.memberTurns === undefined ? {} : { memberTurns: props.memberTurns }),
+    ownedWorkItems: props.ownedWorkItems ?? new Set<string>(),
+    ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
+    ...(props.onOpenArtifact === undefined ? {} : { onOpenArtifact: props.onOpenArtifact }),
+    ...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog }),
+  };
   return (
     <article
       className={cx(styles.assistant, speaker !== undefined && styles.externalTurn)}
@@ -822,19 +846,15 @@ function AssistantTurn(props: {
         member={meta?.member}
         provider={meta?.provider}
         project={meta?.project}
+        showState={!summarized}
       />
       <div className={styles.body} data-assistant-body="true">
-        {assistantSurface(props.rows, {
-          replying: REPLYING_STATES.has(state),
-          pendingIds: props.pendingIds,
-          outcomes: props.outcomes ?? {},
-          board: props.board,
-          ...(props.memberTurns === undefined ? {} : { memberTurns: props.memberTurns }),
-          ownedWorkItems: props.ownedWorkItems ?? new Set<string>(),
-          ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
-          ...(props.onOpenArtifact === undefined ? {} : { onOpenArtifact: props.onOpenArtifact }),
-          ...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog }),
-        })}
+        {summarized ? (
+          <TurnProcessSummary count={processRows.length} durationMs={durationMs}>
+            {assistantSurface(processRows, surfaceView)}
+          </TurnProcessSummary>
+        ) : null}
+        {assistantSurface(contentRows, surfaceView)}
         {/*
          * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
          * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成
@@ -876,7 +896,7 @@ function AssistantTurn(props: {
           {props.rows.some((row) => row.speaker)
             ? props.externalTurnActions?.(props.rows.find((row) => row.speaker)?.runId ?? '')
             : null}
-          {durationMs === undefined ? null : (
+          {durationMs === undefined || summarized ? null : (
             <span className={styles.duration} data-assistant-duration={String(durationMs)}>
               {durationTextOf(durationMs)}
             </span>
@@ -1011,6 +1031,36 @@ function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
  * 画成一张孤零零的过程卡只会让同一队人在屏幕上出现两次。
  */
 const PROCESS_KINDS = new Set(['think', 'tool', 'subagent', 'workflow']);
+const TURN_PROCESS_KINDS = new Set(['think', 'tool', 'task', 'subagent', 'member', 'workflow']);
+
+/**
+ * 只有能确认成功、没有在飞过程、也没有待处理请求的轮次才能收进“已完成”。
+ * `settled` 本身只表示不在运行，不能证明成功；本机轮次还必须有真实墙钟且没有运行错误。
+ */
+function completedProcessRowsOf(
+  rows: readonly GuiRow[],
+  state: TurnState,
+  durationMs: number | undefined,
+  pendingIds: readonly string[],
+  outcomes: NonNullable<UiSession['requestOutcomes']>,
+): readonly GuiRow[] {
+  const hasRunError = rows.some((row) => row.kind === 'notice' && row.status === 'error');
+  const completed =
+    state === 'completed' || (state === 'settled' && durationMs !== undefined && !hasRunError);
+  if (!completed) {
+    return [];
+  }
+  const unresolved = rows.some(
+    (row) =>
+      row.kind === 'request' &&
+      (pendingIds.includes(row.id) || (row.frozen === false && outcomes[row.id] === undefined)),
+  );
+  const active = rows.some((row) => TURN_PROCESS_KINDS.has(row.kind) && row.frozen === false);
+  if (unresolved || active) {
+    return [];
+  }
+  return rows.filter((row) => TURN_PROCESS_KINDS.has(row.kind));
+}
 
 /**
  * **这一轮还没收场**的那几种状态。

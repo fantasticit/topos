@@ -1,0 +1,94 @@
+.summary {
+  min-width: 0;
+}
+
+.toggle {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 4px;
+  border-block: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground) / 0.62);
+  cursor: pointer;
+  transition:
+    background-color var(--motion),
+    color var(--motion);
+}
+
+.toggle:hover {
+  background: hsl(var(--foreground) / 0.035);
+  color: hsl(var(--foreground) / 0.78);
+}
+
+.toggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.state {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.duration {
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.overview {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.48);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caret {
+  transition: transform var(--motion);
+}
+
+.caretOpen {
+  transform: rotate(180deg);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0 4px 14px;
+  border-left: 1px solid hsl(var(--border));
+  margin-left: 8px;
+}
+
+@media (max-width: 520px) {
+  .toggle {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .duration {
+    justify-self: start;
+  }
+
+  .overview {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    white-space: normal;
+  }
+
+  .caret {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle,
+  .caret {
+    transition: none;
+  }
+}
