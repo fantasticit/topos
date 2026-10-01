@@ -308,25 +308,17 @@ describe('铺出来的包树', () => {
     ]).toEqual([true, true, true]);
   });
 
-  it('prompts 与 assets 和 dist 同级，入口与依赖都在', () => {
+  it('内核运行入口、提示词与外部依赖都在', () => {
     const core = path.join(staged, 'node_modules', '@topos', 'core');
-    /*
-     * **内置技能不在 core 里了**：`assets/skills/` 随 `createBuiltinSkills()` 去了
-     * `@topos/plugin-skill`（资产要与唯一的加载器同包）。判据跟着搬到那个包的
-     * 落点上——留在 core 那一行会从"守着一件事"变成恒假，而改成恒真更糟。
-     */
-    const skill = path.join(staged, 'node_modules', '@topos', 'plugin-skill');
 
     expect([
       existsSync(path.join(staged, 'bin', 'topos-host.mjs')),
       existsSync(path.join(staged, 'dist', 'main.js')),
       existsSync(path.join(core, 'dist', 'composition', 'prompts.js')),
-      // 这三条是那个"不报错的坏包"的判据：少了它们要到运行时才发现。
+      // 这两条是那个"不报错的坏包"的判据：少了它们要到运行时才发现。
       existsSync(path.join(core, 'prompts')),
-      existsSync(path.join(skill, 'assets', 'skills')),
-      existsSync(path.join(skill, 'prompts', '56-skills.md')),
       existsSync(createRequire(path.join(core, 'package.json')).resolve('openai')),
-    ]).toEqual([true, true, true, true, true, true, true]);
+    ]).toEqual([true, true, true, true, true]);
   });
 
   it('工作区包的外部运行时依赖按真实依赖树铺入 sidecar', () => {
@@ -726,6 +718,24 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
       expect(existsSync(path.join(packageRoot, 'package.json'))).toBe(true);
       expect(existsSync(path.join(packageRoot, entry.manifest.runtime.entry))).toBe(true);
     }
+  });
+
+  it('Skill 的提示词与内置资产只随独立 catalog 分发', () => {
+    const catalog = JSON.parse(
+      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
+    ) as {
+      entries: readonly { manifest: { id: string }; packageRoot: string }[];
+    };
+    const skill = catalog.entries.find((entry) => entry.manifest.id === '@topos/plugin-skill');
+    if (skill === undefined) {
+      throw new Error('desktop 插件目录缺少 Skill。');
+    }
+    const packageRoot = path.join(PLUGIN_CATALOG_DIR, skill.packageRoot);
+
+    expect([
+      existsSync(path.join(packageRoot, 'assets', 'skills')),
+      existsSync(path.join(packageRoot, 'prompts', '56-skills.md')),
+    ]).toEqual([true, true]);
   });
 
   it('清单里有 doctor——它是新加的包，最容易被漏掉的那个', () => {
