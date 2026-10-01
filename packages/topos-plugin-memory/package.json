@@ -7,6 +7,29 @@
     "runtime": {
       "entry": "dist/plugin.js"
     },
+    "migration": {
+      "entry": "dist/migrate.js",
+      "legacySources": [
+        {
+          "id": "legacy-model-bindings",
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/bindings/topos.memory:embedding",
+            "/models/bindings/topos.memory:organizer",
+            "/models/profiles"
+          ],
+          "required": false
+        }
+      ],
+      "targets": [
+        {
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/migrationClaims"
+          ]
+        }
+      ]
+    },
     "capability": {
       "key": "memory",
       "title": "记忆",

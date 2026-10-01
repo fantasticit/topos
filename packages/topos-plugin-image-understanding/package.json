@@ -15,7 +15,8 @@
           "locator": "doc:config.json",
           "selectors": [
             "/models/visionId",
-            "/models/bindings/topos.image-understanding"
+            "/models/bindings/topos.image-understanding",
+            "/models/profiles"
           ],
           "required": false
         }
@@ -24,7 +25,8 @@
         {
           "locator": "doc:config.json",
           "selectors": [
-            "/models/bindings/topos.image-understanding"
+            "/models/bindings/topos.image-understanding",
+            "/models/migrationClaims"
           ]
         }
       ]

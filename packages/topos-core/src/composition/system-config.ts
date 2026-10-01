@@ -280,77 +280,92 @@ interface LegacyPurpose {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
 }
 
+interface LegacyProfileClaim {
+  readonly purpose: ModelPurpose;
+  readonly inputModalities: readonly ModelModality[];
+  readonly outputModalities: readonly ModelModality[];
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+}
+
+interface LegacyModelsWithClaims extends Partial<ModelProfileDoc> {
+  readonly migrationClaims?: unknown;
+}
+
+function legacyClaimsOf(
+  raw: LegacyModelsWithClaims,
+  profileId: string,
+): readonly LegacyProfileClaim[] {
+  if (typeof raw.migrationClaims !== 'object' || raw.migrationClaims === null) {
+    return [];
+  }
+  const byProfile = (raw.migrationClaims as Record<string, unknown>)[profileId];
+  if (typeof byProfile !== 'object' || byProfile === null) {
+    return [];
+  }
+  return Object.values(byProfile as Record<string, unknown>).flatMap((value) => {
+    if (typeof value !== 'object' || value === null) {
+      return [];
+    }
+    const claim = value as Record<string, unknown>;
+    if (typeof claim.purpose !== 'string' || claim.purpose.trim() === '') {
+      return [];
+    }
+    const modalities = (candidate: unknown): readonly ModelModality[] =>
+      Array.isArray(candidate)
+        ? candidate.filter((one): one is ModelModality =>
+            ['text', 'image', 'audio', 'video'].includes(String(one)),
+          )
+        : [];
+    return [
+      {
+        purpose: claim.purpose,
+        inputModalities: modalities(claim.inputModalities),
+        outputModalities: modalities(claim.outputModalities),
+        ...(typeof claim.extensions === 'object' && claim.extensions !== null
+          ? { extensions: claim.extensions as Readonly<Record<string, unknown>> }
+          : {}),
+      },
+    ];
+  });
+}
+
 function legacyPurposeOf(
   profile: LegacyModelProfile,
   currentId: string | null,
-  bindings: Readonly<Record<string, string>>,
+  claims: readonly LegacyProfileClaim[],
 ): LegacyPurpose {
-  const purposes = new Set<Exclude<ModelPurpose, 'unclassified'>>();
-  let imageInput = false;
-  let imageOutput = false;
-  let legacyRoute: 'chat' | 'images' | undefined;
-  if (profile.id === currentId || bindings['topos.memory:organizer'] === profile.id) {
-    purposes.add('chat');
-  }
-  if (bindings['topos.memory:embedding'] === profile.id) {
-    purposes.add('embedding');
-  }
-  if (bindings['topos.image-understanding'] === profile.id) {
-    purposes.add('chat');
-    imageInput = true;
-  }
-  if (bindings['topos.image-generation'] === profile.id) {
-    if (typeof profile.model === 'string' && /^gemini/i.test(profile.model)) {
-      purposes.add('chat');
-      imageOutput = true;
-      legacyRoute = 'chat';
-    } else {
-      purposes.add('image-generation');
-      legacyRoute = 'images';
-    }
-  }
+  const allClaims =
+    profile.id === currentId
+      ? [
+          {
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+          } satisfies LegacyProfileClaim,
+          ...claims,
+        ]
+      : claims;
+  const purposes = new Set(allClaims.map((claim) => claim.purpose));
+  const extensions = Object.assign({}, ...allClaims.map((claim) => claim.extensions ?? {}));
   if (purposes.size !== 1) {
     return {
       purpose: 'unclassified',
       inputModalities: ['text'],
       outputModalities: ['text'],
       defaults: { purpose: 'unclassified' },
-      ...legacyImageGenerationExtension(legacyRoute),
+      ...(Object.keys(extensions).length === 0 ? {} : { extensions }),
     };
   }
-  const purpose = [...purposes][0] as Exclude<ModelPurpose, 'unclassified'>;
-  if (purpose === 'chat') {
-    return {
-      purpose,
-      inputModalities: imageInput ? ['text', 'image'] : ['text'],
-      outputModalities: imageOutput ? ['text', 'image'] : ['text'],
-      defaults: { purpose },
-      ...legacyImageGenerationExtension(legacyRoute),
-    };
-  }
-  if (purpose === 'image-generation') {
-    return {
-      purpose,
-      inputModalities: ['text'],
-      outputModalities: ['image'],
-      defaults: { purpose },
-      ...legacyImageGenerationExtension(legacyRoute),
-    };
-  }
+  const purpose = [...purposes][0] ?? 'unclassified';
+  const inputModalities = [...new Set(allClaims.flatMap((claim) => claim.inputModalities))];
+  const outputModalities = [...new Set(allClaims.flatMap((claim) => claim.outputModalities))];
   return {
     purpose,
-    inputModalities: ['text'],
-    outputModalities: ['text'],
+    inputModalities: inputModalities.length === 0 ? ['text'] : inputModalities,
+    outputModalities: outputModalities.length === 0 ? ['text'] : outputModalities,
     defaults: { purpose },
+    ...(Object.keys(extensions).length === 0 ? {} : { extensions }),
   };
-}
-
-function legacyImageGenerationExtension(route: 'chat' | 'images' | undefined): {
-  readonly extensions?: Readonly<Record<string, unknown>>;
-} {
-  return route === undefined
-    ? {}
-    : { extensions: { 'topos.image-generation': { legacyRoute: route } } };
 }
 
 function profileFromLegacy(
@@ -422,7 +437,7 @@ function migrateLegacyModels(raw: Partial<ModelProfileDoc>): ModelProfileDoc {
       profileFromLegacy(
         profile,
         channelId,
-        legacyPurposeOf(profile, currentId, bindings),
+        legacyPurposeOf(profile, currentId, legacyClaimsOf(raw, profile.id)),
         displayName,
       ),
     );

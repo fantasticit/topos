@@ -82,9 +82,22 @@ describe('模型配置 v1 → v2', () => {
   it('按规范化端点和完全相同的密钥合并渠道，并保持模型 id 与引用不变', async () => {
     const config = await readLegacy({
       currentId: 'p1',
-      bindings: {
-        'topos.memory:organizer': 'p2',
-        'topos.memory:embedding': 'p3',
+      bindings: { 'acme.organizer': 'p2', 'acme.embedding': 'p3' },
+      migrationClaims: {
+        p2: {
+          organizer: {
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+          },
+        },
+        p3: {
+          embedding: {
+            purpose: 'embedding',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+          },
+        },
       },
       profiles: [
         legacyProfile('p1', 'HTTPS://LOCALHOST:9443/v1/'),
@@ -111,13 +124,22 @@ describe('模型配置 v1 → v2', () => {
       ['p3', 'channel-p3', 'embedding'],
     ]);
     expect(config.models.currentId).toBe('p1');
-    expect(config.models.bindings['topos.memory:embedding']).toBe('p3');
+    expect(config.models.bindings['acme.embedding']).toBe('p3');
   });
 
   it('无引用或同时承担冲突用途的旧档案迁移为未分类，但保留已有引用', async () => {
     const config = await readLegacy({
       currentId: 'conflict',
-      bindings: { 'topos.memory:embedding': 'conflict' },
+      bindings: { 'acme.embedding': 'conflict' },
+      migrationClaims: {
+        conflict: {
+          embedding: {
+            purpose: 'embedding',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+          },
+        },
+      },
       profiles: [
         legacyProfile('conflict', 'http://127.0.0.1:9001/v1'),
         legacyProfile('unused', 'http://127.0.0.1:9001/v1'),
@@ -130,22 +152,56 @@ describe('模型配置 v1 → v2', () => {
       ['unused', 'unclassified'],
     ]);
     expect(config.models.currentId).toBe('conflict');
-    expect(config.models.bindings['topos.memory:embedding']).toBe('conflict');
+    expect(config.models.bindings['acme.embedding']).toBe('conflict');
   });
 
-  it('冲突用途的旧 Gemini 生图绑定仍沿用 chat 端点', async () => {
+  it('冲突用途仍保留插件声明的扩展元数据', async () => {
     const config = await readLegacy({
-      currentId: 'gemini',
-      bindings: {
-        'topos.image-generation': 'gemini',
-        'topos.memory:embedding': 'gemini',
+      currentId: 'mixed',
+      migrationClaims: {
+        mixed: {
+          embedding: {
+            purpose: 'embedding',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+          },
+          richChat: {
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text', 'image'],
+            extensions: { 'acme.transport': { legacyRoute: 'chat' } },
+          },
+        },
       },
-      profiles: [legacyProfile('gemini', 'http://127.0.0.1:9002/v1', 'gemini-2.5-flash-image')],
-      secrets: { gemini: 'key' },
+      profiles: [legacyProfile('mixed', 'http://127.0.0.1:9002/v1')],
+      secrets: { mixed: 'key' },
     });
     expect(config.models.profiles[0]).toMatchObject({
       purpose: 'unclassified',
-      extensions: { 'topos.image-generation': { legacyRoute: 'chat' } },
+      extensions: { 'acme.transport': { legacyRoute: 'chat' } },
+    });
+  });
+
+  it('单一插件声明可扩展用途与模态键空间', async () => {
+    const config = await readLegacy({
+      migrationClaims: {
+        speech: {
+          synthesizer: {
+            purpose: 'acme.speech',
+            inputModalities: ['text'],
+            outputModalities: ['audio'],
+          },
+        },
+      },
+      profiles: [legacyProfile('speech', 'http://127.0.0.1:9003/v1')],
+      secrets: { speech: 'key' },
+    });
+
+    expect(config.models.profiles[0]).toMatchObject({
+      purpose: 'acme.speech',
+      inputModalities: ['text'],
+      outputModalities: ['audio'],
+      defaults: { purpose: 'acme.speech' },
     });
   });
 });

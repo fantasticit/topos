@@ -14,7 +14,8 @@
           "locator": "doc:config.json",
           "selectors": [
             "/models/imageGenId",
-            "/models/bindings/topos.image-generation"
+            "/models/bindings/topos.image-generation",
+            "/models/profiles"
           ],
           "required": false
         }
@@ -23,7 +24,8 @@
         {
           "locator": "doc:config.json",
           "selectors": [
-            "/models/bindings/topos.image-generation"
+            "/models/bindings/topos.image-generation",
+            "/models/migrationClaims"
           ]
         }
       ]
