@@ -11,7 +11,12 @@
 import os from 'node:os';
 import path from 'node:path';
 
-import { startFilesystemPluginRuntimeHost } from '@topos/plugin-runtime';
+import { createProcessContext } from '@topos/core';
+import {
+  migrationBlocksOf,
+  runPluginMigrations,
+  startFilesystemPluginRuntimeHost,
+} from '@topos/plugin-runtime';
 
 import { dispatch, type DispatchDeps } from './commands/dispatch.js';
 import { parseArgs } from './commands/args.js';
@@ -43,6 +48,14 @@ export async function runCli(
     const plugins = await startFilesystemPluginRuntimeHost({
       ...(catalogRoot === undefined || catalogRoot === '' ? {} : { bundledRoot: catalogRoot }),
       installedRoot: path.join(home, 'plugins'),
+      beforeActivation: async (catalog) => {
+        const migrationContext = createProcessContext({ home });
+        try {
+          return migrationBlocksOf(await runPluginMigrations(migrationContext.docs, catalog));
+        } finally {
+          migrationContext.dispose();
+        }
+      },
     });
     try {
       return await dispatch(parseArgs(argv), {

@@ -76,7 +76,10 @@
 - 独立迁移入口：统一 manifest 已支持与 `runtime.entry` 分离的 `migration.entry` 及精确
   `legacySources`；catalog 对 disabled 插件仍保留经过摘要校验的惰性迁移入口，但不会执行行为
   `activate()`。把 disabled 项的迁移入口临时从 catalog 摘掉后，Host runtime 4 条中精确 1 条变红，
-  逐字节恢复后通过；具体 source 读取、plan 校验与 receipt saga 仍待接入。
+  逐字节恢复后通过。通用 coordinator 已在跨进程配置锁内读取声明过的 JSON Pointer、校验写目标、
+  原子改写单份文档并落幂等 receipt；发现与激活之间新增 barrier，pending/failed 插件不会执行行为入口。
+  CLI 与 Host daemon 的真实 catalog Wire 均验证“先迁移、后激活”。临时允许计划越权写 `/workspaces`
+  后，coordinator 3 条中精确 1 条变红；恢复后通过。跨文档 receipt saga、凭据库与 cleanup barrier 仍待接入。
 - 通用贡献进入模型：CLI `test/plugin-runtime-wire.test.ts`；切断 tool materializer 会红，令
   `catalogActive=false` 回退双轨同样会红。
 - provider 槽进入宿主：Host `test/mcp-connectors/catalog-wire.test.ts`；把 MCP 槽 ID 改错后

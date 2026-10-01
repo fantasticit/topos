@@ -35,5 +35,8 @@ export async function startFilesystemPluginRuntimeHost(
       ? {}
       : { allowInstalledOverride: options.allowInstalledOverride }),
     ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
+    ...(options.beforeActivation === undefined
+      ? {}
+      : { beforeActivation: options.beforeActivation }),
   });
 }

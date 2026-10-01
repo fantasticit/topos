@@ -49,6 +49,7 @@ async function bundledFixture(): Promise<{
       legacySources: [
         { id: 'legacy', locator: 'doc:config.json', selectors: ['/legacy'], required: true },
       ],
+      targets: [{ locator: 'doc:config.json', selectors: ['/extensions/fixture'] }],
     },
     capability: {
       key: 'runtime-host',
@@ -179,6 +180,32 @@ describe('通用插件 host runtime', () => {
       ],
       secretWrites: [],
       cleanup: [],
+    });
+    await runtime.revoke();
+  });
+
+  it('pre-activation barrier 报告迁移未完成时不执行行为入口', async () => {
+    const fixture = await bundledFixture();
+
+    const runtime = await startPluginRuntimeHost({
+      bundled: fixture,
+      beforeActivation: async (catalog) => {
+        expect(catalog[0]?.state).toBe('discovered');
+        return [
+          {
+            pluginId: '@fixture/runtime-host',
+            state: 'migration-pending',
+            code: 'MIGRATION_SOURCE_MISSING',
+            reason: '必需旧来源尚未提供。',
+          },
+        ];
+      },
+    });
+
+    expect(runtime.registry.list()).toEqual([]);
+    expect(runtime.catalog[0]).toMatchObject({
+      state: 'migration-pending',
+      code: 'MIGRATION_SOURCE_MISSING',
     });
     await runtime.revoke();
   });

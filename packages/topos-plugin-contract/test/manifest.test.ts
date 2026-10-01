@@ -176,6 +176,12 @@ describe('统一插件清单', () => {
               required: true,
             },
           ],
+          targets: [
+            {
+              locator: 'doc:config.json',
+              selectors: ['/models/bindings/topos.image-generation'],
+            },
+          ],
         },
       }),
     );
@@ -190,14 +196,21 @@ describe('统一插件清单', () => {
           required: true,
         },
       ],
+      targets: [
+        {
+          locator: 'doc:config.json',
+          selectors: ['/models/bindings/topos.image-generation'],
+        },
+      ],
     });
   });
 
   it.each([
-    { entry: '../migrate.js', legacySources: [] },
+    { entry: '../migrate.js', legacySources: [], targets: [] },
     {
       entry: 'dist/migrate.js',
       legacySources: [{ id: 'legacy', locator: 'doc:config.json', selectors: [] }],
+      targets: [],
     },
     {
       entry: 'dist/migrate.js',
@@ -205,6 +218,7 @@ describe('统一插件清单', () => {
         { id: 'same', locator: 'doc:config.json', selectors: ['/one'] },
         { id: 'same', locator: 'doc:config.json', selectors: ['/two'] },
       ],
+      targets: [],
     },
   ])('拒绝越界、不完整或来源标识冲突的迁移声明 %#', (migration) => {
     expect(() => parseToposPluginManifest(manifest({ migration }))).toThrowError(

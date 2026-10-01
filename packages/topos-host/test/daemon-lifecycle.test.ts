@@ -15,6 +15,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { SYSTEM_CONFIG_KEY } from '@topos/core';
 import { resolveSchedulerStatus } from '@topos/plugin-automation/node';
 import { pluginPackageDigest } from '@topos/plugin-runtime';
 
@@ -112,12 +113,23 @@ async function syntheticPluginCatalog(): Promise<string> {
     path.join(packageRoot, 'dist', 'plugin.js'),
     "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); }\n",
   );
+  await writeFile(
+    path.join(packageRoot, 'dist', 'migrate.js'),
+    "export function migrate() { return { writes: [{ target: { locator: 'doc:config.json', selector: '/extensions/fixture' }, value: { migrated: true } }], secretWrites: [], cleanup: [] }; }\n",
+  );
   const id = '@fixture/host-wire';
   const manifest = {
     id,
     version: '1.0.0',
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
+    migration: {
+      entry: 'dist/migrate.js',
+      legacySources: [
+        { id: 'legacy', locator: 'doc:config.json', selectors: ['/legacy'], required: true },
+      ],
+      targets: [{ locator: 'doc:config.json', selectors: ['/extensions/fixture'] }],
+    },
     capability: {
       key: 'host-wiring-fixture',
       title: '宿主接线夹具',
@@ -163,11 +175,20 @@ async function syntheticPluginCatalog(): Promise<string> {
 describe('起来之后盘上留下的那几样', () => {
   it('组合根只给 catalog 根即可激活贡献，并在停止时全部回收', async () => {
     const pluginCatalogRoot = await syntheticPluginCatalog();
-    const { daemon } = await start({ pluginCatalogRoot });
+    const home = await tempHome();
+    dirs.push(home);
+    await writeFile(
+      path.join(home, SYSTEM_CONFIG_KEY),
+      JSON.stringify({ version: 2, legacy: true, extensions: {} }),
+    );
+    const { daemon } = await start({ home, pluginCatalogRoot });
 
     expect(daemon.plugins.registry.list('control')).toEqual([
       expect.objectContaining({ id: 'ping', value: { ok: true } }),
     ]);
+    expect(JSON.parse(await readFile(path.join(home, SYSTEM_CONFIG_KEY), 'utf8'))).toMatchObject({
+      extensions: { fixture: { migrated: true } },
+    });
 
     await daemon.stop();
 

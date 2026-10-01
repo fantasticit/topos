@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { SYSTEM_CONFIG_KEY } from '@topos/core';
 import { createPluginContributionRegistry, pluginPackageDigest } from '@topos/plugin-runtime';
 
 import { runCli } from '@/cli.js';
@@ -41,12 +42,28 @@ async function syntheticCatalog(): Promise<{
       '',
     ].join('\n'),
   );
+  await writeFile(
+    path.join(packageRoot, 'dist', 'migrate.js'),
+    [
+      'export function migrate() {',
+      "  return { writes: [{ target: { locator: 'doc:config.json', selector: '/extensions/fixture' }, value: { migrated: true } }], secretWrites: [], cleanup: [] };",
+      '}',
+      '',
+    ].join('\n'),
+  );
   const id = '@fixture/cli-wire';
   const manifest = {
     id,
     version: '1.0.0',
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
+    migration: {
+      entry: 'dist/migrate.js',
+      legacySources: [
+        { id: 'legacy', locator: 'doc:config.json', selectors: ['/legacy'], required: true },
+      ],
+      targets: [{ locator: 'doc:config.json', selectors: ['/extensions/fixture'] }],
+    },
     capability: {
       key: 'cli-wire-fixture',
       title: '命令行接线夹具',
@@ -94,6 +111,10 @@ describe('CLI 插件 runtime Wire', () => {
     const catalog = await syntheticCatalog();
     const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-plugin-home-'));
     roots.push(home);
+    await writeFile(
+      path.join(home, SYSTEM_CONFIG_KEY),
+      JSON.stringify({ version: 2, legacy: true, extensions: {} }),
+    );
 
     const code = await runCli(
       ['--help'],
@@ -105,6 +126,9 @@ describe('CLI 插件 runtime Wire', () => {
     );
 
     expect(code).toBe(0);
+    expect(JSON.parse(await readFile(path.join(home, SYSTEM_CONFIG_KEY), 'utf8'))).toMatchObject({
+      extensions: { fixture: { migrated: true } },
+    });
     expect(await readFile(catalog.activated, 'utf8')).toBe('yes');
     expect(await readFile(catalog.revoked, 'utf8')).toBe('yes');
   });

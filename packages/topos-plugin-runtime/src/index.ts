@@ -69,11 +69,19 @@ export {
   type PluginRuntimeCatalogEntry,
   type PluginRuntimeHost,
   type PluginRuntimeHostOptions,
+  type PluginPreActivationBlock,
 } from './host-runtime.js';
 export {
   startFilesystemPluginRuntimeHost,
   type FilesystemPluginRuntimeHostOptions,
 } from './filesystem-host.js';
+export {
+  migrationBlocksOf,
+  runPluginMigrations,
+  type PluginMigrationCoordinatorOptions,
+  type PluginMigrationReport,
+  type PluginMigrationState,
+} from './migration-coordinator.js';
 export {
   materializeAgentContributions,
   type MaterializedAgentContributions,

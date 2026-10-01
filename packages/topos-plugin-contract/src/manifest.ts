@@ -5,6 +5,7 @@ import {
   type PluginDependencyDeclaration,
   type PluginLegacySourceDeclaration,
   type PluginMigrationDeclaration,
+  type PluginMigrationTargetDeclaration,
   type PluginProtocolVersion,
   type PluginSurfaceDeclaration,
   type PluginSurfaceLayout,
@@ -52,8 +53,9 @@ const SURFACE_KEYS = ['id', 'title', 'icon', 'slot', 'layout', 'entry', 'lifecyc
 const SURFACE_SLOTS = ['route', 'settings', 'transcript-card', 'composer-addon'] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
-const MIGRATION_KEYS = ['entry', 'legacySources'] as const;
+const MIGRATION_KEYS = ['entry', 'legacySources', 'targets'] as const;
 const LEGACY_SOURCE_KEYS = ['id', 'locator', 'selectors', 'required'] as const;
+const MIGRATION_TARGET_KEYS = ['locator', 'selectors'] as const;
 
 function fail(message: string, cause?: unknown): never {
   throw new PluginManifestError(message, cause === undefined ? undefined : { cause });
@@ -205,6 +207,16 @@ function legacySourceOf(value: unknown, index: number): PluginLegacySourceDeclar
   });
 }
 
+function migrationTargetOf(value: unknown, index: number): PluginMigrationTargetDeclaration {
+  const name = `toposPlugin.migration.targets[${index}]`;
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, MIGRATION_TARGET_KEYS, name);
+  return Object.freeze({
+    locator: stringOf(raw.locator, `${name}.locator`),
+    selectors: selectorArrayOf(raw.selectors, `${name}.selectors`),
+  });
+}
+
 function migrationOf(value: unknown): PluginMigrationDeclaration | undefined {
   if (value === undefined) {
     return undefined;
@@ -214,6 +226,7 @@ function migrationOf(value: unknown): PluginMigrationDeclaration | undefined {
   const legacySources = arrayOf(raw.legacySources, 'toposPlugin.migration.legacySources').map(
     legacySourceOf,
   );
+  const targets = arrayOf(raw.targets, 'toposPlugin.migration.targets').map(migrationTargetOf);
   const ids = legacySources.map((source) => source.id);
   if (new Set(ids).size !== ids.length) {
     return fail('toposPlugin.migration.legacySources 的 id 不得重复。');
@@ -221,6 +234,7 @@ function migrationOf(value: unknown): PluginMigrationDeclaration | undefined {
   return Object.freeze({
     entry: packagePathOf(raw.entry, 'toposPlugin.migration.entry'),
     legacySources: Object.freeze(legacySources),
+    targets: Object.freeze(targets),
   });
 }
 

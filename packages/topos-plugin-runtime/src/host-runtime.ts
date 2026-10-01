@@ -1,4 +1,4 @@
-import type { ToposPluginManifest } from '@topos/plugin-contract';
+import type { PluginState, ToposPluginManifest } from '@topos/plugin-contract';
 import type { ToposPluginMigrationModule } from '@topos/plugin-node-api';
 
 import type { BundledPluginCatalog } from './bundled-catalog.js';
@@ -31,6 +31,17 @@ export interface PluginRuntimeHostOptions {
   readonly installedRoot?: string;
   readonly allowInstalledOverride?: boolean;
   readonly enabled?: (manifest: ToposPluginManifest, source: PluginCandidateSource) => boolean;
+  /** 发现与摘要校验之后、执行任何行为入口之前的通用迁移/策略门闩。 */
+  readonly beforeActivation?: (
+    catalog: readonly PluginRuntimeCatalogEntry[],
+  ) => Promise<readonly PluginPreActivationBlock[]>;
+}
+
+export interface PluginPreActivationBlock {
+  readonly pluginId: string;
+  readonly state: Extract<PluginState, 'migration-pending' | 'failed' | 'incompatible'>;
+  readonly code: string;
+  readonly reason: string;
 }
 
 export interface PluginRuntimeHost {
@@ -48,7 +59,7 @@ export interface PluginRuntimeCatalogEntry {
   readonly source: PluginCandidateSource;
   readonly packageRoot: string;
   readonly digest: string;
-  readonly state: PluginActivationOutcome['state'] | 'disabled';
+  readonly state: PluginState;
   readonly code?: string;
   readonly reason?: string;
   /** 迁移入口与行为启用状态无关；调用方仍须先完成授信与来源所有权校验。 */
@@ -59,6 +70,7 @@ function catalogOf(
   candidates: readonly PluginCandidate[],
   active: readonly PluginCandidate[],
   outcomes: readonly PluginActivationOutcome[],
+  blocked: ReadonlyMap<string, PluginPreActivationBlock> = new Map(),
 ): readonly PluginRuntimeCatalogEntry[] {
   const outcomesById = new Map(outcomes.map((outcome) => [outcome.pluginId, outcome]));
   const activeIds = new Set(active.map((candidate) => candidate.manifest.id));
@@ -66,20 +78,44 @@ function catalogOf(
     candidates
       .map((candidate) => {
         const outcome = outcomesById.get(candidate.manifest.id);
+        const block = blocked.get(candidate.manifest.id);
+        const code = block?.code ?? outcome?.code;
+        const reason = block?.reason ?? outcome?.reason;
         return Object.freeze({
           manifest: candidate.manifest,
           source: candidate.source,
           packageRoot: candidate.packageRoot,
           digest: candidate.digest,
-          state: activeIds.has(candidate.manifest.id) ? (outcome?.state ?? 'failed') : 'disabled',
+          state:
+            block?.state ??
+            (activeIds.has(candidate.manifest.id) ? (outcome?.state ?? 'failed') : 'disabled'),
           ...(candidate.loadMigration === undefined
             ? {}
             : { loadMigration: candidate.loadMigration.bind(candidate) }),
-          ...(outcome?.code === undefined ? {} : { code: outcome.code }),
-          ...(outcome?.reason === undefined ? {} : { reason: outcome.reason }),
+          ...(code === undefined ? {} : { code }),
+          ...(reason === undefined ? {} : { reason }),
         });
       })
       .sort((left, right) => left.manifest.id.localeCompare(right.manifest.id)),
+  );
+}
+
+function discoveredCatalogOf(
+  candidates: readonly PluginCandidate[],
+): readonly PluginRuntimeCatalogEntry[] {
+  return Object.freeze(
+    candidates.map((candidate) =>
+      Object.freeze({
+        manifest: candidate.manifest,
+        source: candidate.source,
+        packageRoot: candidate.packageRoot,
+        digest: candidate.digest,
+        state: 'discovered' as const,
+        ...(candidate.loadMigration === undefined
+          ? {}
+          : { loadMigration: candidate.loadMigration.bind(candidate) }),
+      }),
+    ),
   );
 }
 
@@ -133,11 +169,20 @@ export async function startPluginRuntimeHost(
   );
   const enabled =
     options.enabled ?? ((manifest: ToposPluginManifest) => manifest.capability.defaultEnabled);
-  const active = selection.candidates.filter((candidate) =>
-    enabled(candidate.manifest, candidate.source),
+  const blocks =
+    options.beforeActivation === undefined
+      ? []
+      : await options.beforeActivation(discoveredCatalogOf(selection.candidates));
+  const blocked = new Map(blocks.map((block) => [block.pluginId, block]));
+  const active = selection.candidates.filter(
+    (candidate) =>
+      !blocked.has(candidate.manifest.id) && enabled(candidate.manifest, candidate.source),
   );
   const disabledPluginIds = selection.candidates
-    .filter((candidate) => !active.includes(candidate))
+    .filter(
+      (candidate) =>
+        !blocked.has(candidate.manifest.id) && !enabled(candidate.manifest, candidate.source),
+    )
     .map((candidate) => candidate.manifest.id)
     .sort();
   const registry = createPluginContributionRegistry();
@@ -149,7 +194,7 @@ export async function startPluginRuntimeHost(
   ];
   return Object.freeze({
     registry,
-    catalog: catalogOf(selection.candidates, active, pipeline.outcomes),
+    catalog: catalogOf(selection.candidates, active, pipeline.outcomes, blocked),
     outcomes: pipeline.outcomes,
     diagnostics: Object.freeze(diagnostics),
     disabledPluginIds: Object.freeze(disabledPluginIds),

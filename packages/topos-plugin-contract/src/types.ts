@@ -22,6 +22,13 @@ export interface PluginMigrationDeclaration {
   /** 与 runtime.entry 分离的受限纯迁移入口。 */
   readonly entry: string;
   readonly legacySources: readonly PluginLegacySourceDeclaration[];
+  /** 迁移计划可写入的目标定位符与选择器前缀。 */
+  readonly targets: readonly PluginMigrationTargetDeclaration[];
+}
+
+export interface PluginMigrationTargetDeclaration {
+  readonly locator: string;
+  readonly selectors: readonly string[];
 }
 
 export interface PluginDependencyDeclaration {

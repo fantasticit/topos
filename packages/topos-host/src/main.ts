@@ -2,8 +2,10 @@ import { stopAfterStartup } from './process-shutdown.js';
 import { startConnectorServices } from './connectors/wiring.js';
 import path, { resolve } from 'node:path';
 
-import { readBootstrap, type BootstrapDeps } from '@topos/core';
+import { createProcessContext, readBootstrap, type BootstrapDeps } from '@topos/core';
 import {
+  migrationBlocksOf,
+  runPluginMigrations,
   startFilesystemPluginRuntimeHost,
   type PluginRuntimeCatalogEntry,
   type PluginRuntimeHost,
@@ -425,6 +427,14 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     const plugins = await startFilesystemPluginRuntimeHost({
       ...(catalogRoot === undefined ? {} : { bundledRoot: catalogRoot }),
       installedRoot: path.join(target.home, 'plugins'),
+      beforeActivation: async (catalog) => {
+        const migrationContext = createProcessContext({ home: target.home });
+        try {
+          return migrationBlocksOf(await runPluginMigrations(migrationContext.docs, catalog));
+        } finally {
+          migrationContext.dispose();
+        }
+      },
     });
     const hostRef: { current?: ToposHost } = {};
     unwind.push(async () => {
