@@ -3,6 +3,8 @@ import {
   type PluginCapabilityDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
+  type PluginLegacySourceDeclaration,
+  type PluginMigrationDeclaration,
   type PluginProtocolVersion,
   type PluginSurfaceDeclaration,
   type PluginSurfaceLayout,
@@ -14,6 +16,7 @@ import {
 const DECLARATION_KEYS = [
   'protocol',
   'runtime',
+  'migration',
   'capability',
   'declares',
   'annotations',
@@ -49,6 +52,8 @@ const SURFACE_KEYS = ['id', 'title', 'icon', 'slot', 'layout', 'entry', 'lifecyc
 const SURFACE_SLOTS = ['route', 'settings', 'transcript-card', 'composer-addon'] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
+const MIGRATION_KEYS = ['entry', 'legacySources'] as const;
+const LEGACY_SOURCE_KEYS = ['id', 'locator', 'selectors', 'required'] as const;
 
 function fail(message: string, cause?: unknown): never {
   throw new PluginManifestError(message, cause === undefined ? undefined : { cause });
@@ -90,6 +95,14 @@ function stringArrayOf(value: unknown, name: string): readonly string[] {
   const items = arrayOf(value, name);
   if (items.some((item) => typeof item !== 'string' || item.trim() === '')) {
     return fail(`${name} 必须是非空字符串数组。`);
+  }
+  return items as readonly string[];
+}
+
+function selectorArrayOf(value: unknown, name: string): readonly string[] {
+  const items = arrayOf(value, name);
+  if (items.length === 0 || items.some((item) => typeof item !== 'string')) {
+    return fail(`${name} 必须是非空字符串数组；选择整个已定位值时使用空字符串。`);
   }
   return items as readonly string[];
 }
@@ -175,6 +188,40 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
 
 function surfacesOf(value: unknown): readonly PluginSurfaceDeclaration[] {
   return Object.freeze(arrayOf(value, 'toposPlugin.declares.surfaces').map(surfaceOf));
+}
+
+function legacySourceOf(value: unknown, index: number): PluginLegacySourceDeclaration {
+  const name = `toposPlugin.migration.legacySources[${index}]`;
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, LEGACY_SOURCE_KEYS, name);
+  if (raw.required !== undefined && typeof raw.required !== 'boolean') {
+    return fail(`${name}.required 必须是布尔值。`);
+  }
+  return Object.freeze({
+    id: stringOf(raw.id, `${name}.id`),
+    locator: stringOf(raw.locator, `${name}.locator`),
+    selectors: selectorArrayOf(raw.selectors, `${name}.selectors`),
+    required: raw.required ?? true,
+  });
+}
+
+function migrationOf(value: unknown): PluginMigrationDeclaration | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const raw = objectOf(value, 'toposPlugin.migration');
+  rejectUnknown(raw, MIGRATION_KEYS, 'toposPlugin.migration');
+  const legacySources = arrayOf(raw.legacySources, 'toposPlugin.migration.legacySources').map(
+    legacySourceOf,
+  );
+  const ids = legacySources.map((source) => source.id);
+  if (new Set(ids).size !== ids.length) {
+    return fail('toposPlugin.migration.legacySources 的 id 不得重复。');
+  }
+  return Object.freeze({
+    entry: packagePathOf(raw.entry, 'toposPlugin.migration.entry'),
+    legacySources: Object.freeze(legacySources),
+  });
 }
 
 function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclaration {
@@ -267,11 +314,13 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
     rejectUnknown(extensions, ['metadata'], 'toposPlugin.extensions');
   }
   const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
+  const migration = migrationOf(raw.migration);
   return Object.freeze({
     id: stringOf(pkg.name, 'name'),
     version: stringOf(pkg.version, 'version'),
     protocol: protocolOf(raw.protocol),
     runtime: Object.freeze({ entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry') }),
+    ...(migration === undefined ? {} : { migration }),
     capability: capabilityOf(raw.capability, stringOf(pkg.name, 'name')),
     declares: contributionsOf(raw.declares),
     ...(annotations === undefined ? {} : { annotations }),

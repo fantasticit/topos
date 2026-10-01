@@ -13,6 +13,8 @@ export {
   type PluginCapabilityDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
+  type PluginLegacySourceDeclaration,
+  type PluginMigrationDeclaration,
   type PluginProtocolNegotiation,
   type PluginProtocolVersion,
   type PluginRuntimeDeclaration,

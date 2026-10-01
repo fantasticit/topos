@@ -1,4 +1,5 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
+import type { ToposPluginMigrationModule } from '@topos/plugin-node-api';
 
 import type { BundledPluginCatalog } from './bundled-catalog.js';
 import { loadBundledPluginCandidates } from './bundled-loader.js';
@@ -50,6 +51,8 @@ export interface PluginRuntimeCatalogEntry {
   readonly state: PluginActivationOutcome['state'] | 'disabled';
   readonly code?: string;
   readonly reason?: string;
+  /** 迁移入口与行为启用状态无关；调用方仍须先完成授信与来源所有权校验。 */
+  readonly loadMigration?: (() => Promise<ToposPluginMigrationModule>) | undefined;
 }
 
 function catalogOf(
@@ -69,6 +72,9 @@ function catalogOf(
           packageRoot: candidate.packageRoot,
           digest: candidate.digest,
           state: activeIds.has(candidate.manifest.id) ? (outcome?.state ?? 'failed') : 'disabled',
+          ...(candidate.loadMigration === undefined
+            ? {}
+            : { loadMigration: candidate.loadMigration.bind(candidate) }),
           ...(outcome?.code === undefined ? {} : { code: outcome.code }),
           ...(outcome?.reason === undefined ? {} : { reason: outcome.reason }),
         });

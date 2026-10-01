@@ -1,5 +1,5 @@
 import type { PluginState, ToposPluginManifest } from '@topos/plugin-contract';
-import type { ToposPluginModule } from '@topos/plugin-node-api';
+import type { ToposPluginMigrationModule, ToposPluginModule } from '@topos/plugin-node-api';
 
 import {
   activatePlugin,
@@ -16,6 +16,7 @@ export interface PluginCandidate {
   readonly packageRoot: string;
   readonly digest: string;
   load(): Promise<ToposPluginModule>;
+  loadMigration?(): Promise<ToposPluginMigrationModule>;
 }
 
 export interface PluginActivationOutcome {

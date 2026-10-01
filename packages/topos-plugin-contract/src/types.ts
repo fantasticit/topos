@@ -7,6 +7,23 @@ export interface PluginRuntimeDeclaration {
   readonly entry: string;
 }
 
+export interface PluginLegacySourceDeclaration {
+  /** 插件在迁移入口中引用该来源的稳定标识。 */
+  readonly id: string;
+  /** 平台解释的来源定位符；插件入口拿不到任意存储句柄。 */
+  readonly locator: string;
+  /** 该插件声称拥有的精确选择器；空字符串表示整个已定位值。 */
+  readonly selectors: readonly string[];
+  /** 缺省为 true；必需来源缺失时迁移保持 pending。 */
+  readonly required: boolean;
+}
+
+export interface PluginMigrationDeclaration {
+  /** 与 runtime.entry 分离的受限纯迁移入口。 */
+  readonly entry: string;
+  readonly legacySources: readonly PluginLegacySourceDeclaration[];
+}
+
 export interface PluginDependencyDeclaration {
   readonly id: string;
   readonly range: string;
@@ -68,6 +85,7 @@ export interface ToposPluginManifest {
   readonly version: string;
   readonly protocol: PluginProtocolVersion;
   readonly runtime: PluginRuntimeDeclaration;
+  readonly migration?: PluginMigrationDeclaration | undefined;
   readonly capability: PluginCapabilityDeclaration;
   readonly declares: PluginContributionDeclarations;
   readonly annotations?: Readonly<Record<string, unknown>>;

@@ -163,6 +163,55 @@ describe('统一插件清单', () => {
     ]);
   });
 
+  it('解析与行为入口分离的迁移入口及精确旧数据选择器', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        migration: {
+          entry: 'dist/migrate.js',
+          legacySources: [
+            {
+              id: 'legacy-model-binding',
+              locator: 'doc:config.json',
+              selectors: ['/models/imageGenId', '/models/profiles'],
+              required: true,
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(parsed.migration).toEqual({
+      entry: 'dist/migrate.js',
+      legacySources: [
+        {
+          id: 'legacy-model-binding',
+          locator: 'doc:config.json',
+          selectors: ['/models/imageGenId', '/models/profiles'],
+          required: true,
+        },
+      ],
+    });
+  });
+
+  it.each([
+    { entry: '../migrate.js', legacySources: [] },
+    {
+      entry: 'dist/migrate.js',
+      legacySources: [{ id: 'legacy', locator: 'doc:config.json', selectors: [] }],
+    },
+    {
+      entry: 'dist/migrate.js',
+      legacySources: [
+        { id: 'same', locator: 'doc:config.json', selectors: ['/one'] },
+        { id: 'same', locator: 'doc:config.json', selectors: ['/two'] },
+      ],
+    },
+  ])('拒绝越界、不完整或来源标识冲突的迁移声明 %#', (migration) => {
+    expect(() => parseToposPluginManifest(manifest({ migration }))).toThrowError(
+      PluginManifestError,
+    );
+  });
+
   it.each([
     { id: 'missing-fields' },
     {

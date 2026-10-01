@@ -5,7 +5,7 @@ import type { ToposPluginModule } from '@topos/plugin-node-api';
 import type { BundledPluginCatalog, BundledPluginCatalogEntry } from './bundled-catalog.js';
 import type { PluginCandidate } from './candidate-pipeline.js';
 import { pluginPackageDigest } from './installed-discovery.js';
-import { importPluginModule, pluginModuleOf } from './module-loader.js';
+import { importPluginModule, pluginMigrationModuleOf, pluginModuleOf } from './module-loader.js';
 
 export type BundledPluginLoadErrorCode =
   | 'PLUGIN_CATALOG_ROOT_VIOLATION'
@@ -78,6 +78,10 @@ async function candidateOf(
   if (actualDigest !== entry.digest) {
     return rejected(entry, 'PLUGIN_DIGEST_MISMATCH', '插件包内容摘要与发行目录不一致。');
   }
+  const migrationPath =
+    entry.manifest.migration === undefined
+      ? undefined
+      : path.resolve(packageRoot, entry.manifest.migration.entry);
   return Object.freeze({
     manifest: entry.manifest,
     source: 'bundled' as const,
@@ -86,6 +90,13 @@ async function candidateOf(
     async load(): Promise<ToposPluginModule> {
       return pluginModuleOf(await importModule(entryPath));
     },
+    ...(migrationPath === undefined
+      ? {}
+      : {
+          async loadMigration() {
+            return pluginMigrationModuleOf(await importModule(migrationPath));
+          },
+        }),
   });
 }
 

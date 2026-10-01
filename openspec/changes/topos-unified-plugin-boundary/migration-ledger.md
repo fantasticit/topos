@@ -73,6 +73,10 @@
 
 - catalog/discovery/digest：`@topos/plugin-runtime` 的 `workspace-catalog`、`bundled-catalog`、
   `installed-discovery`、`host-runtime` 用例。
+- 独立迁移入口：统一 manifest 已支持与 `runtime.entry` 分离的 `migration.entry` 及精确
+  `legacySources`；catalog 对 disabled 插件仍保留经过摘要校验的惰性迁移入口，但不会执行行为
+  `activate()`。把 disabled 项的迁移入口临时从 catalog 摘掉后，Host runtime 4 条中精确 1 条变红，
+  逐字节恢复后通过；具体 source 读取、plan 校验与 receipt saga 仍待接入。
 - 通用贡献进入模型：CLI `test/plugin-runtime-wire.test.ts`；切断 tool materializer 会红，令
   `catalogActive=false` 回退双轨同样会红。
 - provider 槽进入宿主：Host `test/mcp-connectors/catalog-wire.test.ts`；把 MCP 槽 ID 改错后

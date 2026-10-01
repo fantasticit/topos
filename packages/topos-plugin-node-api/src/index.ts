@@ -40,6 +40,42 @@ export interface ToposPluginModule {
   activate(registrar: PluginRegistrar): void | Promise<void>;
 }
 
+export interface PluginMigrationInput {
+  /** source id → 只含 manifest 已声明 selector 的只读值。 */
+  readonly sources: Readonly<Record<string, unknown>>;
+}
+
+export interface PluginMigrationTarget {
+  readonly locator: string;
+  readonly selector: string;
+}
+
+export interface PluginMigrationWrite {
+  readonly target: PluginMigrationTarget;
+  readonly value: unknown;
+}
+
+export interface PluginMigrationSecretWrite {
+  readonly declaredSlotId: string;
+  readonly value: string;
+}
+
+export interface PluginMigrationCleanup {
+  readonly sourceId: string;
+  readonly selector: string;
+}
+
+export interface PluginMigrationPlan {
+  readonly writes: readonly PluginMigrationWrite[];
+  readonly secretWrites: readonly PluginMigrationSecretWrite[];
+  readonly cleanup: readonly PluginMigrationCleanup[];
+}
+
+/** 与行为模块分离；平台只向它提供 manifest 声明过的旧数据切片。 */
+export interface ToposPluginMigrationModule {
+  migrate(input: PluginMigrationInput): PluginMigrationPlan | Promise<PluginMigrationPlan>;
+}
+
 export interface ToolExtensionContribution {
   readonly toolExtension: ToolExtension;
 }

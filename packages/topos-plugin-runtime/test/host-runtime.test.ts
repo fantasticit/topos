@@ -35,11 +35,21 @@ async function bundledFixture(): Promise<{
     path.join(packageRoot, 'dist', 'plugin.js'),
     "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); registrar.register('surface', 'fixture-route', {}); }\n",
   );
+  await writeFile(
+    path.join(packageRoot, 'dist', 'migrate.js'),
+    "export function migrate(input) { return { writes: [{ target: { locator: 'doc:config.json', selector: '/extensions/fixture' }, value: input.sources.legacy }], secretWrites: [], cleanup: [] }; }\n",
+  );
   const manifest = {
     id: '@fixture/runtime-host',
     version: '1.0.0',
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
+    migration: {
+      entry: 'dist/migrate.js',
+      legacySources: [
+        { id: 'legacy', locator: 'doc:config.json', selectors: ['/legacy'], required: true },
+      ],
+    },
     capability: {
       key: 'runtime-host',
       title: '运行时夹具',
@@ -159,6 +169,17 @@ describe('通用插件 host runtime', () => {
       }),
     ]);
     expect(runtime.registry.list()).toEqual([]);
+    const migration = await runtime.catalog[0]?.loadMigration?.();
+    expect(await migration?.migrate({ sources: { legacy: { enabled: true } } })).toEqual({
+      writes: [
+        {
+          target: { locator: 'doc:config.json', selector: '/extensions/fixture' },
+          value: { enabled: true },
+        },
+      ],
+      secretWrites: [],
+      cleanup: [],
+    });
     await runtime.revoke();
   });
 });
