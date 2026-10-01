@@ -9,6 +9,9 @@ import { importPluginModule, pluginMigrationModuleOf, pluginModuleOf } from './m
 
 export type BundledPluginLoadErrorCode =
   | 'PLUGIN_CATALOG_ROOT_VIOLATION'
+  | 'PLUGIN_DEPENDENCY_ROOT_VIOLATION'
+  | 'PLUGIN_DEPENDENCY_DIGEST_MISMATCH'
+  | 'PLUGIN_DEPENDENCY_DIGEST_FAILED'
   | 'PLUGIN_DIGEST_MISMATCH'
   | 'PLUGIN_DIGEST_FAILED'
   | 'PLUGIN_ENTRY_INVALID';
@@ -104,11 +107,55 @@ function isCandidate(value: PluginCandidate | RejectedBundledPlugin): value is P
   return 'manifest' in value;
 }
 
+async function runtimeDependencyFailure(
+  catalog: BundledPluginCatalog,
+  catalogRoot: string,
+): Promise<
+  Readonly<{ readonly code: BundledPluginLoadErrorCode; readonly reason: string }> | undefined
+> {
+  if (catalog.runtimeDependencies === undefined) {
+    return undefined;
+  }
+  const dependencyRoot = path.resolve(catalogRoot, catalog.runtimeDependencies.root);
+  if (!within(catalogRoot, dependencyRoot)) {
+    return Object.freeze({
+      code: 'PLUGIN_DEPENDENCY_ROOT_VIOLATION',
+      reason: '插件生产依赖不在发行目录根内。',
+    });
+  }
+  let digest: string;
+  try {
+    digest = await pluginPackageDigest(dependencyRoot);
+  } catch (error) {
+    return Object.freeze({
+      code: 'PLUGIN_DEPENDENCY_DIGEST_FAILED',
+      reason: messageOf(error),
+    });
+  }
+  return digest === catalog.runtimeDependencies.digest
+    ? undefined
+    : Object.freeze({
+        code: 'PLUGIN_DEPENDENCY_DIGEST_MISMATCH',
+        reason: '插件生产依赖内容摘要与发行目录不一致。',
+      });
+}
+
 export async function loadBundledPluginCandidates(
   catalog: BundledPluginCatalog,
   catalogRoot: string,
   options: BundledPluginLoadOptions = {},
 ): Promise<BundledPluginLoadResult> {
+  const dependencyFailure = await runtimeDependencyFailure(catalog, catalogRoot);
+  if (dependencyFailure !== undefined) {
+    return Object.freeze({
+      candidates: Object.freeze([]),
+      rejected: Object.freeze(
+        catalog.entries.map((entry) =>
+          rejected(entry, dependencyFailure.code, dependencyFailure.reason),
+        ),
+      ),
+    });
+  }
   const importModule = options.importModule ?? importPluginModule;
   const loaded = await Promise.all(
     catalog.entries.map(async (entry) => candidateOf(entry, catalogRoot, importModule)),

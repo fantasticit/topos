@@ -31,6 +31,7 @@
  * 这是绝大多数机器上的常态——装一条问了必然失败的路，模型会反复重试直到把步数耗光。
  */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -58,7 +59,7 @@ let catalogRoot = '';
 let pluginHost: PluginRuntimeHost;
 
 beforeAll(async () => {
-  catalogRoot = await mkdtemp(path.join(process.cwd(), '.image-plugin-catalog-'));
+  catalogRoot = await mkdtemp(path.join(tmpdir(), 'topos-image-plugin-catalog-'));
   const workspaceRoot = path.resolve(process.cwd(), '../..');
   const selected = ['@topos/plugin-image-understanding', '@topos/plugin-image-generation'];
   const policy = JSON.stringify({
@@ -85,7 +86,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await pluginHost.revoke();
+  await pluginHost?.revoke();
   await rm(catalogRoot, { recursive: true, force: true });
 });
 

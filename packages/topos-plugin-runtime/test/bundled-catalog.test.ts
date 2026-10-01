@@ -151,6 +151,10 @@ describe('bundled plugin catalog', () => {
     const catalog = {
       version: 1,
       profile: 'desktop',
+      runtimeDependencies: {
+        root: 'node_modules',
+        digest: `sha256:${'b'.repeat(64)}`,
+      },
       entries: [
         {
           manifest: one,
@@ -169,6 +173,14 @@ describe('bundled plugin catalog', () => {
         JSON.stringify({
           ...catalog,
           entries: [{ ...catalog.entries[0], packageRoot: '../outside' }],
+        }),
+      ),
+    ).toThrowError(PluginCatalogError);
+    expect(() =>
+      parseBundledPluginCatalog(
+        JSON.stringify({
+          ...catalog,
+          runtimeDependencies: { ...catalog.runtimeDependencies, root: '../outside' },
         }),
       ),
     ).toThrowError(PluginCatalogError);

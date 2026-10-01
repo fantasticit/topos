@@ -1,6 +1,9 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -11,6 +14,7 @@ import {
 } from '@/index.js';
 
 const roots: string[] = [];
+const execFileAsync = promisify(execFile);
 
 afterEach(async () => {
   await Promise.all(
@@ -132,5 +136,105 @@ describe('workspace bundled catalog', () => {
     expect(loaded.rejected).toEqual([]);
     expect(loaded.candidates).toHaveLength(1);
     expect(catalog.entries[0]?.packageRoot).toMatch(/^packages\/p_[A-Za-z0-9_-]+\/[a-f0-9]{64}$/u);
+  });
+
+  it('源工作区离线后，暂存插件仍能从自己的生产依赖闭包直接加载', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-workspace-dependencies-'));
+    const catalogRoot = await mkdtemp(path.join(os.tmpdir(), 'topos-plugin-dependencies-'));
+    roots.push(root, catalogRoot);
+    await plugin(root, 'selected', '@fixture/selected');
+    const selectedRoot = path.join(root, 'packages', 'selected');
+    await writeFile(
+      path.join(selectedRoot, 'package.json'),
+      JSON.stringify({
+        name: '@fixture/selected',
+        version: '1.0.0',
+        type: 'module',
+        dependencies: { 'fixture-dependency': '1.0.0' },
+        toposPlugin: {
+          protocol: '1.0',
+          runtime: { entry: 'dist/plugin.js' },
+          capability: {
+            key: '@fixture/selected',
+            title: 'selected',
+            description: 'selected',
+            defaultEnabled: true,
+            dependencies: [],
+            requires: [],
+            modelSlots: [],
+          },
+          declares: {
+            tools: [],
+            prompts: [],
+            controls: [],
+            surfaces: [],
+            appActions: [],
+            events: [],
+            interceptors: [],
+            backgroundServices: [],
+            providedSlots: [],
+            consumedSlots: [],
+          },
+        },
+      }),
+    );
+    await writeFile(
+      path.join(selectedRoot, 'dist', 'plugin.js'),
+      "import marker from 'fixture-dependency'; export default { activate() { return marker; } };\n",
+    );
+    const dependencyRoot = path.join(root, 'node_modules', 'fixture-dependency');
+    await mkdir(dependencyRoot, { recursive: true });
+    await writeFile(
+      path.join(dependencyRoot, 'package.json'),
+      JSON.stringify({ name: 'fixture-dependency', version: '1.0.0', type: 'module' }),
+    );
+    await writeFile(path.join(dependencyRoot, 'index.js'), "export default 'from-staging';\n");
+    await mkdir(path.join(selectedRoot, 'node_modules'), { recursive: true });
+    await symlink(dependencyRoot, path.join(selectedRoot, 'node_modules', 'fixture-dependency'));
+    const policy = JSON.stringify({
+      version: 1,
+      profiles: {
+        desktop: {
+          plugins: [
+            {
+              package: '@fixture/selected',
+              trusted: true,
+              removable: false,
+              nativeCapabilities: [],
+            },
+          ],
+        },
+      },
+    });
+
+    const catalog = await stageWorkspaceBundledPluginCatalog(root, policy, 'desktop', catalogRoot);
+    const entry = catalog.entries[0];
+    expect(entry).toBeDefined();
+    await rename(path.join(root, 'node_modules'), path.join(root, 'source-offline'));
+    const entryPath = path.join(catalogRoot, entry?.packageRoot ?? '', 'dist', 'plugin.js');
+
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `const plugin = await import(${JSON.stringify(pathToFileURL(entryPath).href)}); console.log(plugin.default.activate());`,
+      ],
+      { cwd: catalogRoot },
+    );
+    expect(stdout.trim()).toBe('from-staging');
+
+    await writeFile(
+      path.join(
+        catalogRoot,
+        catalog.runtimeDependencies?.root ?? '',
+        'fixture-dependency',
+        'index.js',
+      ),
+      "export default 'tampered';\n",
+    );
+    const tampered = await loadBundledPluginCandidates(catalog, catalogRoot);
+    expect(tampered.candidates).toEqual([]);
+    expect(tampered.rejected).toMatchObject([{ code: 'PLUGIN_DEPENDENCY_DIGEST_MISMATCH' }]);
   });
 });

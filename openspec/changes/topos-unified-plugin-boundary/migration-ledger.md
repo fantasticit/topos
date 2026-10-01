@@ -111,10 +111,20 @@
   没有靠测试 alias 偷渡源码。
   插件专用 prompt flags 与配置口袋仍在 Host/CLI，App surface 表也未删除，故横切行与 task 8.6
   保持未关闭。
-- 发行依赖缺口：把完整 desktop catalog 暂存到隔离目录后，Automation、Desktop Pet、飞书、
-  企业微信、网易邮箱等入口分别因 `proper-lockfile`、`sharp`、`tar`、`@wecom/aibot-node-sdk`、
-  `imapflow` 不在 staging 中而激活失败。源码别名下的验收通过不能代替发行物证明；task 2.3b
-  已单列生产依赖闭包，修复前不得宣称桌面完整目录可独立运行。
+- 发行依赖闭包：catalog staging 现从每个 manifest 包的生产依赖声明起步，按真实消费者位置解析
+  pnpm 链接，公共依赖只在 catalog 根铺一份，版本冲突才落到消费者局部；目标平台可选原生包、
+  循环依赖、受限 exports 与 workspace 依赖共用同一套算法。共享依赖树有独立摘要，插件摘要覆盖
+  自身及局部依赖，loader 在执行入口前逐份复验；每一层 workspace 包自己的
+  `topos.runtimeDependencies` 都生效，不再由传递依赖把浏览器包拖入后台目录。原 desktop 私有算法
+  已退化为延迟加载兼容入口，13 条复杂布局用例直接验证 `@topos/plugin-runtime` 的唯一实现。最小隔离用例把源
+  `node_modules` 移走后仍可由独立 Node 进程加载，篡改共享依赖后精确以
+  `PLUGIN_DEPENDENCY_DIGEST_MISMATCH` 拒绝；完整 desktop profile 的 25 个插件入口均从系统临时
+  catalog 由独立 Node 逐个直接导入成功，覆盖 `proper-lockfile`、`sharp`、`tar`、
+  `@wecom/aibot-node-sdk` 与 `imapflow`，不经过 Vitest alias 或原包 `node_modules`。task 2.3b 已关闭。
+  将 loader 的期望摘要临时替换为实际摘要后，workspace catalog 3 条中精确 1 条变红并证明被篡改
+  的候选错误进入可执行集合；逐字节恢复后重新拒绝为
+  `PLUGIN_DEPENDENCY_DIGEST_MISMATCH`。最终跨宿主验收 23 文件 / 122 条、桌面 sidecar 契约
+  9 suite / 42 条全部通过。
 - 空目录是权威输入：独立验收包 `test/empty-catalog.test.ts` 分别穿过 CLI 与 Host 的真实模型请求，
   验证已提供但没有记录的贡献表不会回退安装任何官方插件工具；把判据变异回
   `records.length > 0` 后 2/2 精确变红，逐字节恢复后通过。`skill_install` 同时从这条例外轨

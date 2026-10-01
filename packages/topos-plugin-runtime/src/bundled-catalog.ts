@@ -11,7 +11,7 @@ import { resolvePluginGraph } from './dependency-graph.js';
 const POLICY_KEYS = ['version', 'profiles'] as const;
 const PROFILE_KEYS = ['plugins'] as const;
 const SELECTION_KEYS = ['package', 'trusted', 'removable', 'nativeCapabilities'] as const;
-const CATALOG_KEYS = ['version', 'profile', 'entries'] as const;
+const CATALOG_KEYS = ['version', 'profile', 'entries', 'runtimeDependencies'] as const;
 const CATALOG_ENTRY_KEYS = [
   'manifest',
   'packageRoot',
@@ -64,6 +64,12 @@ export interface BundledPluginCatalog {
   readonly version: 1;
   readonly profile: string;
   readonly entries: readonly BundledPluginCatalogEntry[];
+  readonly runtimeDependencies?: BundledRuntimeDependencies | undefined;
+}
+
+export interface BundledRuntimeDependencies {
+  readonly root: string;
+  readonly digest: string;
 }
 
 export class PluginCatalogError extends Error {
@@ -312,6 +318,22 @@ function catalogEntryOf(value: unknown, index: number): BundledPluginCatalogEntr
   });
 }
 
+function runtimeDependenciesOf(value: unknown): BundledRuntimeDependencies | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const raw = objectOf(value, 'plugin catalog.runtimeDependencies');
+  rejectUnknown(raw, ['root', 'digest'], 'plugin catalog.runtimeDependencies');
+  const digest = stringOf(raw.digest, 'plugin catalog.runtimeDependencies.digest');
+  if (!/^sha256:[a-f0-9]{64}$/u.test(digest)) {
+    return fail('plugin catalog.runtimeDependencies.digest 必须是 sha256 摘要。');
+  }
+  return Object.freeze({
+    root: packagePathOf(raw.root, 'plugin catalog.runtimeDependencies.root'),
+    digest,
+  });
+}
+
 export function parseBundledPluginCatalog(text: string): BundledPluginCatalog {
   let parsed: unknown;
   try {
@@ -332,9 +354,11 @@ export function parseBundledPluginCatalog(text: string): BundledPluginCatalog {
   if (new Set(ids).size !== ids.length) {
     return fail('plugin catalog 含重复插件 id。');
   }
+  const runtimeDependencies = runtimeDependenciesOf(raw.runtimeDependencies);
   return Object.freeze({
     version: 1,
     profile: stringOf(raw.profile, 'plugin catalog.profile'),
     entries,
+    ...(runtimeDependencies === undefined ? {} : { runtimeDependencies }),
   });
 }

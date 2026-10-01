@@ -228,6 +228,43 @@ it('插件声明后台依赖后，不要求安装仅由浏览器使用的依赖'
   }
 });
 
+it('传递依赖自己的后台选择同样生效，不把它的浏览器依赖拖进目录', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-transitive-node-dependency-'));
+  try {
+    const host = path.join(root, 'packages', 'topos-host');
+    const middle = path.join(host, 'node_modules', 'middle');
+    const server = path.join(middle, 'node_modules', 'server');
+    await mkdir(server, { recursive: true });
+    await writeFile(
+      path.join(host, 'package.json'),
+      JSON.stringify({ dependencies: { middle: '1' } }),
+    );
+    await writeFile(
+      path.join(middle, 'package.json'),
+      JSON.stringify({
+        name: 'middle',
+        dependencies: { server: '1', browser: '1' },
+        topos: { runtimeDependencies: ['server'] },
+      }),
+    );
+    await writeFile(path.join(middle, 'index.js'), 'module.exports = require("server");');
+    await writeFile(
+      path.join(server, 'package.json'),
+      JSON.stringify({ name: 'server', main: 'index.js' }),
+    );
+    await writeFile(path.join(server, 'index.js'), 'module.exports = 1;');
+    const copied: string[] = [];
+    await stageExternalRuntimeDependencies({
+      repoRoot: root,
+      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      copy: async (source: string) => copied.push(path.basename(source)),
+    });
+    expect(copied.sort()).toEqual(['middle', 'server']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it('宿主与插件依赖同名不同版本时，隔离产物仍各自解析正确版本', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'topos-versioned-dependency-'));
   try {

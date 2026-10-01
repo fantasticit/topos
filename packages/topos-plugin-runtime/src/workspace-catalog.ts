@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { parseToposPluginManifest } from '@topos/plugin-contract';
@@ -10,6 +10,7 @@ import {
   type BundledPluginPackage,
 } from './bundled-catalog.js';
 import { pluginPackageDigest } from './installed-discovery.js';
+import { stageRuntimeDependencies } from './runtime-dependencies.js';
 
 async function workspacePluginPackages(
   workspaceRoot: string,
@@ -84,22 +85,71 @@ export async function stageWorkspaceBundledPluginCatalog(
     profile,
   );
   const packagesRoot = path.join(resolvedCatalog, 'packages');
+  const runtimeDependenciesRoot = path.join(resolvedCatalog, 'node_modules');
   await rm(packagesRoot, { recursive: true, force: true });
-  await mkdir(packagesRoot, { recursive: true });
-  const entries = [];
+  await rm(runtimeDependenciesRoot, { recursive: true, force: true });
+  await Promise.all([
+    mkdir(packagesRoot, { recursive: true }),
+    mkdir(runtimeDependenciesRoot, { recursive: true }),
+  ]);
+  const staged: Array<{
+    readonly entry: (typeof generated.entries)[number];
+    readonly source: string;
+    readonly relative: string;
+    readonly destination: string;
+  }> = [];
   for (const entry of generated.entries) {
     const source = path.resolve(resolvedWorkspace, entry.packageRoot);
-    const digestDirectory = entry.digest.slice('sha256:'.length);
-    const relative = path.posix.join('packages', entry.pluginKey, digestDirectory);
-    const destination = path.resolve(resolvedCatalog, relative);
+    const sourceDigest = entry.digest.slice('sha256:'.length);
+    const stagingRelative = path.posix.join(
+      'packages',
+      entry.pluginKey,
+      `.staging-${sourceDigest}`,
+    );
+    const stagingDestination = path.resolve(resolvedCatalog, stagingRelative);
     // eslint-disable-next-line no-await-in-loop -- staging order follows the resolved dependency graph.
-    await cp(source, destination, { recursive: true, filter: copyFilter(source) });
+    await cp(source, stagingDestination, { recursive: true, filter: copyFilter(source) });
     // eslint-disable-next-line no-await-in-loop -- copied bytes are verified before entering the catalog.
-    const stagedDigest = await pluginPackageDigest(destination);
-    if (stagedDigest !== entry.digest) {
+    const copiedSourceDigest = await pluginPackageDigest(stagingDestination, {
+      ignoredRootDirectories: ['node_modules'],
+    });
+    if (copiedSourceDigest !== entry.digest) {
       throw new Error(`插件 ${entry.manifest.id} staging 摘要不一致。`);
     }
-    entries.push(Object.freeze({ ...entry, packageRoot: relative }));
+    staged.push({ entry, source, relative: stagingRelative, destination: stagingDestination });
   }
-  return Object.freeze({ ...generated, entries: Object.freeze(entries) });
+  await stageRuntimeDependencies({
+    repoRoot: resolvedWorkspace,
+    packages: staged.map(({ entry, source, relative }) => ({
+      dir: path.basename(source),
+      name: entry.manifest.id,
+      consumer: relative,
+    })),
+    includeWorkspaceDependencies: true,
+    copy: async (dependencySource, target) =>
+      cp(dependencySource, path.join(resolvedCatalog, target), {
+        recursive: true,
+        dereference: true,
+        filter: copyFilter(dependencySource),
+      }),
+  });
+  const runtimeDependencies = Object.freeze({
+    root: 'node_modules',
+    digest: await pluginPackageDigest(runtimeDependenciesRoot),
+  });
+  const entries = [];
+  for (const { entry, destination: stagingDestination } of staged) {
+    // eslint-disable-next-line no-await-in-loop -- 最终摘要必须覆盖生产依赖闭包，loader 会按同一口径复验。
+    const digest = await pluginPackageDigest(stagingDestination);
+    const relative = path.posix.join('packages', entry.pluginKey, digest.slice('sha256:'.length));
+    const destination = path.resolve(resolvedCatalog, relative);
+    // eslint-disable-next-line no-await-in-loop -- 目录名与刚算出的完整闭包摘要必须原子对齐。
+    await rename(stagingDestination, destination);
+    entries.push(Object.freeze({ ...entry, packageRoot: relative, digest }));
+  }
+  return Object.freeze({
+    ...generated,
+    entries: Object.freeze(entries),
+    runtimeDependencies,
+  });
 }

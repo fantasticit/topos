@@ -48,6 +48,7 @@ export {
   type BundledPluginCatalog,
   type BundledPluginCatalogEntry,
   type BundledPluginPackage,
+  type BundledRuntimeDependencies,
   type PluginDistributionPolicy,
   type PluginDistributionProfile,
   type PluginDistributionSelection,
@@ -63,6 +64,12 @@ export {
   generateWorkspaceBundledPluginCatalog,
   stageWorkspaceBundledPluginCatalog,
 } from './workspace-catalog.js';
+export {
+  stageRuntimeDependencies,
+  type RuntimeDependencyTarget,
+  type RuntimeDependencyWorkspacePackage,
+  type StageRuntimeDependenciesOptions,
+} from './runtime-dependencies.js';
 export {
   startPluginRuntimeHost,
   type PluginRuntimeDiagnostic,
