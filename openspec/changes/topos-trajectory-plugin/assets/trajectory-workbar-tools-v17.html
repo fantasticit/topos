@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>工作栏紧凑工具组</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        display: grid;
+        place-items: center;
+        min-height: 620px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font-sans);
+      }
+      .sheet { display: grid; gap: 28px; width: min(900px, calc(100vw - 64px)); }
+      .frame {
+        display: grid;
+        grid-template-columns: 190px 1fr;
+        align-items: center;
+        gap: 24px;
+        min-height: 190px;
+        padding: 28px 40px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 24px;
+        background: hsl(var(--card));
+      }
+      .copy { display: grid; gap: 8px; }
+      .eyebrow { color: hsl(var(--muted-foreground)); font-size: 13px; }
+      h2, p { margin: 0; }
+      h2 { font-size: 18px; }
+      p { color: hsl(var(--muted-foreground)); font-size: 14px; line-height: 1.55; }
+      .workbar {
+        display: flex;
+        align-items: center;
+        min-height: 56px;
+        padding: 0 16px;
+        border-radius: 16px;
+        background: hsl(var(--background));
+      }
+      .title { margin-right: auto; color: hsl(var(--muted-foreground)); }
+      .actions { display: flex; align-items: center; gap: 4px; }
+      .action { position: relative; }
+      .icon-button {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: var(--radius-control);
+        background: hsl(var(--foreground) / 0.08);
+        color: hsl(var(--foreground) / 0.72);
+      }
+      .icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+      .keyboard .icon-button:last-child { outline: 2px solid hsl(var(--tone-blue)); outline-offset: 2px; }
+      .tooltip {
+        position: absolute;
+        top: calc(100% + 10px);
+        left: 50%;
+        z-index: 2;
+        translate: -50% 0;
+        width: max-content;
+        padding: 6px 9px;
+        border-radius: 6px;
+        background: hsl(var(--popover-foreground));
+        color: hsl(var(--popover));
+        font-size: 12px;
+        line-height: 1.2;
+        box-shadow: var(--shadow-md);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="sheet">
+      <section class="frame">
+        <div class="copy"><span class="eyebrow">指向轨迹入口</span><h2>两个动作形成一组</h2><p>按钮保留各自 32px 命中区，组内只留 4px 间距。</p></div>
+        <div class="workbar">
+          <span class="title">你好</span>
+          <div class="actions">
+            <span class="action"><button class="icon-button" aria-label="打开轨迹"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.5"/><path d="M8.5 16c3-1 2-5 5-6s4 1 5-3"/><path d="m16 5 3 2 2-3"/></svg></button><span class="tooltip">打开轨迹</span></span>
+            <span class="action"><button class="icon-button" aria-label="打开侧边栏"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M13 4v16"/></svg></button></span>
+          </div>
+        </div>
+      </section>
+      <section class="frame keyboard">
+        <div class="copy"><span class="eyebrow">键盘聚焦侧栏入口</span><h2>提示描述当前动作</h2><p>打开态改为“关闭 / 收起”；提示出现在按钮下方，不遮住工具组。</p></div>
+        <div class="workbar">
+          <span class="title">你好</span>
+          <div class="actions">
+            <span class="action"><button class="icon-button" aria-label="打开轨迹"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.5"/><path d="M8.5 16c3-1 2-5 5-6s4 1 5-3"/><path d="m16 5 3 2 2-3"/></svg></button></span>
+            <span class="action"><button class="icon-button" aria-label="打开侧边栏"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M13 4v16"/></svg></button><span class="tooltip">打开侧边栏</span></span>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>if (new URLSearchParams(location.search).get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';</script>
+  </body>
+</html>
