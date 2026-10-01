@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>轨迹记录明确化 v8</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body { background: hsl(var(--background)); color: hsl(var(--foreground)); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 34px; }
+      .canvas { width: 1360px; height: 780px; margin: 0 auto; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 16px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 560px; box-shadow: var(--shadow-lg); }
+      .ledger { border-right: 1px solid hsl(var(--border)); min-width: 0; }
+      .top-tabs, .toolbar, .detail-head, .detail-tabs { border-bottom: 1px solid hsl(var(--border)); }
+      .top-tabs { height: 64px; padding: 0 38px; display: flex; align-items: end; gap: 30px; }
+      .top-tabs span { padding-block-end: 15px; color: hsl(var(--subtle)); font-size: 16px; }
+      .top-tabs .active { color: hsl(var(--foreground)); font-weight: 650; border-bottom: 3px solid hsl(var(--foreground)); }
+      .toolbar { height: 54px; display: flex; align-items: center; justify-content: space-between; padding-inline: 38px; }
+      .segmented { display: flex; background: hsl(var(--muted)); border-radius: 10px; padding: 3px; }
+      .segmented span { padding: 5px 16px; border-radius: 8px; color: hsl(var(--subtle)); }
+      .segmented .active { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: var(--shadow-sm); }
+      .search { width: 330px; border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 7px 13px; color: hsl(var(--subtle)); }
+      .timeline { height: 84px; padding: 16px 38px; border-bottom: 1px solid hsl(var(--border)); display: grid; gap: 7px; }
+      .lane { display: grid; grid-template-columns: 52px 1fr; align-items: center; color: hsl(var(--subtle)); }
+      .marks { height: 8px; border-radius: 2px; background: hsl(var(--muted)); position: relative; overflow: hidden; }
+      .marks::before { content: ""; position: absolute; inset: 0 9% 0 3%; background: hsl(var(--foreground) / .72); clip-path: polygon(0 0,5% 0,5% 100%,9% 100%,9% 0,17% 0,17% 100%,21% 100%,21% 0,36% 0,36% 100%,40% 100%,40% 0,58% 0,58% 100%,64% 100%,64% 0,78% 0,78% 100%,83% 100%,83% 0,100% 0,100% 100%,0 100%); }
+      .run { padding: 24px 38px; }
+      .run-head { display: flex; gap: 14px; align-items: baseline; margin-block-end: 14px; }
+      .run-head strong { font-size: 16px; }
+      .run-head span { color: hsl(var(--subtle)); }
+      .row { min-height: 48px; display: grid; grid-template-columns: 136px 1fr; align-items: center; padding-inline: 12px; border-radius: 10px; }
+      .row.selected { background: hsl(var(--muted)); }
+      .kind { width: max-content; min-width: 110px; padding: 5px 11px; border-radius: 8px; background: hsl(var(--background)); font-weight: 600; }
+      .summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .detail { display: grid; grid-template-rows: 88px 54px 1fr; min-width: 0; }
+      .detail-head { padding: 20px 26px; display: flex; align-items: center; gap: 14px; }
+      .detail-head .kind { min-width: auto; }
+      .detail-head strong { font-size: 17px; }
+      .detail-tabs { display: flex; align-items: end; gap: 28px; padding-inline: 26px; }
+      .detail-tabs span { padding-block-end: 12px; color: hsl(var(--subtle)); }
+      .detail-tabs .active { color: hsl(var(--foreground)); font-weight: 650; border-bottom: 3px solid hsl(var(--foreground)); }
+      .content { padding: 26px; overflow: auto; }
+      .intro { color: hsl(var(--subtle)); margin-block-end: 22px; }
+      .tool { padding-block: 16px; border-top: 1px solid hsl(var(--border)); }
+      .tool:first-of-type { border-top: 0; }
+      .tool strong { display: block; margin-block-end: 5px; font-size: 15px; }
+      .tool p { margin: 0; color: hsl(var(--subtle)); max-width: 58ch; }
+      .fallback { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 18px; max-width: 50ch; }
+      .fallback strong { display: block; margin-block-end: 8px; }
+      .fallback p { margin: 0; color: hsl(var(--subtle)); }
+      .note { position: fixed; inset-inline-start: 52px; inset-block-end: 18px; color: hsl(var(--subtle)); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <main class="canvas">
+      <section class="ledger">
+        <div class="top-tabs"><span>对话</span><span class="active">轨迹</span></div>
+        <div class="toolbar"><div class="segmented"><span class="active">顺序</span><span>时长</span></div><div class="search">搜索记录、工具或状态</div></div>
+        <div class="timeline"><div class="lane"><span>输入</span><div class="marks"></div></div><div class="lane"><span>模型</span><div class="marks"></div></div><div class="lane"><span>工具</span><div class="marks"></div></div></div>
+        <div class="run">
+          <div class="run-head"><strong>第 1 次运行</strong><span>4 轮 · 3 次模型请求</span></div>
+          <div class="row"><span class="kind">系统提示</span><span class="summary">运行时工作区规则与操作边界</span></div>
+          <div class="row selected"><span class="kind" id="row-kind">工具清单</span><span class="summary" id="row-summary">本轮启用 3 个工具：Bash、读取文件、编辑文件</span></div>
+          <div class="row"><span class="kind">用户输入</span><span class="summary">检查项目并修复轨迹投影</span></div>
+          <div class="row"><span class="kind">助手消息</span><span class="summary">调用 Bash</span></div>
+          <div class="row"><span class="kind">Bash</span><span class="summary">执行测试命令 · 返回 2,211 个字符</span></div>
+        </div>
+      </section>
+      <aside class="detail">
+        <header class="detail-head"><span class="kind" id="head-kind">工具清单</span><strong id="head-summary">本轮启用 3 个工具</strong></header>
+        <nav class="detail-tabs"><span>概述</span><span class="active">内容</span><span>来源</span></nav>
+        <div class="content" id="known-content">
+          <div class="intro">以下工具在本轮首个模型请求前冻结，模型只能调用这份清单中的工具。</div>
+          <div class="tool"><strong>Bash</strong><p>执行命令，并记录命令参数、退出状态与有界结果预览。</p></div>
+          <div class="tool"><strong>读取文件</strong><p>读取工作区文件内容，用于检查代码、配置与测试。</p></div>
+          <div class="tool"><strong>编辑文件</strong><p>修改工作区文件，并在轨迹中保留本次调用的实际参数。</p></div>
+        </div>
+        <div class="content" id="fallback-content" hidden>
+          <div class="fallback"><strong>工具清单无法解析</strong><p>当前运行服务仍在使用旧版轨迹投影，因此只能确认这里记录过本轮工具清单，无法读取具体工具。重新启动桌面应用后，再次打开轨迹。</p></div>
+        </div>
+      </aside>
+    </main>
+    <p class="note">S10 · v8 · 初稿 · 已知记录完整解释；版本不一致时明确说明缺失原因与恢复动作</p>
+    <script>
+      const query = new URLSearchParams(location.search);
+      if (query.get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';
+      if (query.get('state') === 'fallback') {
+        document.querySelector('#row-kind').textContent = '记录无法解析';
+        document.querySelector('#row-summary').textContent = '工具清单内容不可用 · 需要重新启动桌面应用';
+        document.querySelector('#head-kind').textContent = '记录无法解析';
+        document.querySelector('#head-summary').textContent = '工具清单内容不可用';
+        document.querySelector('#known-content').hidden = true;
+        document.querySelector('#fallback-content').hidden = false;
+      }
+    </script>
+  </body>
+</html>
