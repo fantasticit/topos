@@ -7,6 +7,28 @@
     "runtime": {
       "entry": "dist/plugin.js"
     },
+    "migration": {
+      "entry": "dist/migrate.js",
+      "legacySources": [
+        {
+          "id": "legacy-model-binding",
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/visionId",
+            "/models/bindings/topos.image-understanding"
+          ],
+          "required": false
+        }
+      ],
+      "targets": [
+        {
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/bindings/topos.image-understanding"
+          ]
+        }
+      ]
+    },
     "capability": {
       "key": "image-understanding",
       "title": "图像理解",

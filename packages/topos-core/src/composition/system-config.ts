@@ -141,48 +141,6 @@ async function quarantine(docs: DocStore, raw: string): Promise<void> {
   }
 }
 
-/**
- * **旧的两格具名指针 → 通用绑定表的键。**
- *
- * 这是一张**单向的、要删掉的迁移表**，不是接线。它存在的唯一理由是：`config.json` 里
- * 从前有 `visionId` / `imageGenId` 两个字段，而升级上来的机器一次重配都不该做。
- *
- * **代价如实说**：core 因此认识两个插件的键串。它有一道守卫——宿主侧一条用例断言这两个
- * 值与两个插件包导出的模型槽键**逐字相同**（漂了的话迁移会写进一个没人读的键，
- * 现象正是「旧配置静默失效」）。删除条件是一个大版本之后。
- */
-export const LEGACY_MODEL_BINDINGS = Object.freeze({
-  visionId: 'topos.image-understanding',
-  imageGenId: 'topos.image-generation',
-});
-
-/** `config.json` 里那份模型段可能带的旧字段。**只有下面那个归一函数认识它们。** */
-interface LegacyModelFields {
-  readonly visionId?: unknown;
-  readonly imageGenId?: unknown;
-}
-
-/**
- * 把旧的两格折进绑定表。
- *
- * **新表优先**：用户在新界面上改过之后，旧字段仍然躺在文件里（要等下一次写入才被抹掉）。
- * 旧的覆盖新的话，现象是用户每改一次、重启一次就被改回去一次——比静默失效更难查，
- * 因为它看起来像"没保存成功"。
- */
-function foldLegacyBindings(
-  bindings: Record<string, string>,
-  raw: LegacyModelFields,
-): Record<string, string> {
-  const folded = { ...bindings };
-  for (const [field, key] of Object.entries(LEGACY_MODEL_BINDINGS)) {
-    const id = (raw as Record<string, unknown>)[field];
-    if (typeof id === 'string' && id !== '' && folded[key] === undefined) {
-      folded[key] = id;
-    }
-  }
-  return folded;
-}
-
 function bindingsOf(raw: unknown): Record<string, string> {
   if (typeof raw !== 'object' || raw === null) {
     return {};
@@ -209,7 +167,7 @@ function modelsOf(raw: unknown, version: unknown): ModelProfileDoc {
   if (raw === undefined || raw === null) {
     return EMPTY_MODEL_DOC;
   }
-  const record = raw as Partial<ModelProfileDoc> & LegacyModelFields;
+  const record = raw as Partial<ModelProfileDoc>;
   if (
     typeof version === 'number' &&
     version >= SYSTEM_CONFIG_VERSION &&
@@ -226,7 +184,7 @@ function readableVersionOf(version: unknown): number {
     : SYSTEM_CONFIG_VERSION;
 }
 
-function v2ModelsOf(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelProfileDoc {
+function v2ModelsOf(raw: Partial<ModelProfileDoc>): ModelProfileDoc {
   return {
     currentId: typeof raw.currentId === 'string' ? raw.currentId : null,
     /*
@@ -236,7 +194,7 @@ function v2ModelsOf(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelPro
      * 绑定表这一行同时是**旧配置的归一点**，而这里是全仓唯一一处把 JSON 变成
      * `ModelProfileDoc` 的地方：放在这里，每一个消费者都不必知道曾经有过旧字段。
      */
-    bindings: foldLegacyBindings(bindingsOf(raw.bindings), raw),
+    bindings: bindingsOf(raw.bindings),
     channels: Array.isArray(raw.channels) ? raw.channels.filter(isRecordWithId<ModelChannel>) : [],
     profiles: Array.isArray(raw.profiles)
       ? raw.profiles.filter(isRecordWithId<ModelProfile>).map(normalizedV2Profile)
@@ -418,8 +376,8 @@ function profileFromLegacy(
   };
 }
 
-function migrateLegacyModels(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelProfileDoc {
-  const bindings = foldLegacyBindings(bindingsOf(raw.bindings), raw);
+function migrateLegacyModels(raw: Partial<ModelProfileDoc>): ModelProfileDoc {
+  const bindings = bindingsOf(raw.bindings);
   const currentId = typeof raw.currentId === 'string' ? raw.currentId : null;
   const profiles = legacyProfilesOf(raw);
   const secrets = legacySecretsOf((raw as { secrets?: unknown }).secrets);

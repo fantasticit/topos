@@ -6,6 +6,28 @@
     "runtime": {
       "entry": "dist/plugin.js"
     },
+    "migration": {
+      "entry": "dist/migrate.js",
+      "legacySources": [
+        {
+          "id": "legacy-model-binding",
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/imageGenId",
+            "/models/bindings/topos.image-generation"
+          ],
+          "required": false
+        }
+      ],
+      "targets": [
+        {
+          "locator": "doc:config.json",
+          "selectors": [
+            "/models/bindings/topos.image-generation"
+          ]
+        }
+      ]
+    },
     "capability": {
       "key": "image-generation",
       "title": "图像生成",

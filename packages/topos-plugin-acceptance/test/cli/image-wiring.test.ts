@@ -37,6 +37,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { SYSTEM_CONFIG_KEY, openSessionLog } from '@topos/core';
 import {
+  runPluginMigrations,
   stageWorkspaceBundledPluginCatalog,
   startFilesystemPluginRuntimeHost,
   type PluginRuntimeHost,
@@ -143,6 +144,9 @@ async function plantProfile(temp: TempHome, configured: Configured): Promise<voi
       SYSTEM_CONFIG_KEY,
       JSON.stringify({ version: 1, models: doc, workspaces: [] }),
     );
+    if (configured.legacy === true) {
+      await runPluginMigrations(runtime.docs, pluginHost.catalog);
+    }
   } finally {
     runtime.dispose();
   }

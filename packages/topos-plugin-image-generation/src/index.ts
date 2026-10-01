@@ -65,6 +65,7 @@ export {
 } from './runtime.js';
 
 export { createImageGenerator, type ImageGenTransport } from './model-adapter.js';
+export { migrate as migrateLegacyImageGenerationConfig } from './migrate.js';
 
 /** 本包的 id。装配层要点名是谁贡献了这件工具时用它。 */
 export const IMAGE_GENERATION_PLUGIN_ID = '@topos/plugin-image-generation';

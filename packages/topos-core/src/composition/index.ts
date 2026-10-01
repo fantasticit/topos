@@ -128,7 +128,6 @@ export {
 } from './auxiliary-model-port.js';
 export {
   EMPTY_SYSTEM_CONFIG,
-  LEGACY_MODEL_BINDINGS,
   SYSTEM_CONFIG_KEY,
   SYSTEM_CONFIG_VERSION,
   mutateSystemConfig,
