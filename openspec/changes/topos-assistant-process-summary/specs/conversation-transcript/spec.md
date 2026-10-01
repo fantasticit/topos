@@ -22,6 +22,14 @@
 - **AND** 每条过程记录原有的详情交互继续可用
 - **AND** 用户可再次触发摘要返回收起态
 
+### Scenario: 完成摘要只保留下边界
+
+- **GIVEN** 一轮助手消息已成功完成并显示完成摘要
+- **WHEN** 用户查看摘要与上方助手身份、下方最终答复之间的层级
+- **THEN** 摘要上方不显示分隔边界
+- **AND** 摘要下方保留分隔边界，以区分过程摘要与最终答复
+- **AND** 该视觉调整不改变摘要的点击、键盘与展开行为
+
 ## Requirement: 运行与异常状态保持直接可见
 
 系统 SHALL 只对已成功完成的轮次应用完成摘要，不得把仍在执行、等待用户处理、失败或取消的
@@ -51,3 +59,12 @@
 - 状态：初稿
 - 设计源：`../../assets/assistant-process-summary-v1.html`
 
+![S1-D 完成摘要单边界 v2（亮色）](../../assets/assistant-process-summary-v2-light.png)
+
+![S1-D 完成摘要单边界 v2（暗色）](../../assets/assistant-process-summary-v2-dark.png)
+
+- 屏幕：S1-D
+- 版本：v2
+- 日期：2026-10-01
+- 状态：初稿
+- 设计源：`../../assets/assistant-process-summary-v2.html`

@@ -118,6 +118,13 @@
   white-space: nowrap;
 }
 
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
 .workbarButton {
   display: inline-flex;
   flex: none;

@@ -1,4 +1,5 @@
 .root {
+  --trajectory-inline: 16px;
   display: grid;
   min-height: 0;
   height: 100%;
@@ -22,7 +23,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px var(--space-page-inline);
+  padding: 4px var(--trajectory-inline);
   border-bottom: 1px solid hsl(var(--border));
 }
 
@@ -90,7 +91,7 @@
 
 .timeline {
   flex: none;
-  padding: 10px var(--space-page-inline) 12px;
+  padding: 10px var(--trajectory-inline) 12px;
   border-bottom: 1px solid hsl(var(--border));
 }
 
@@ -173,11 +174,23 @@
   background: hsl(var(--tone-green));
 }
 
+.timelineMark.timelineMark:global(.ant-btn)[data-lane='input']:is(:hover, :focus-visible) {
+  background: hsl(var(--tone-green));
+}
+
 .timelineMark:global(.ant-btn)[data-lane='model'] {
   background: hsl(var(--tone-violet));
 }
 
+.timelineMark.timelineMark:global(.ant-btn)[data-lane='model']:is(:hover, :focus-visible) {
+  background: hsl(var(--tone-violet));
+}
+
 .timelineMark:global(.ant-btn)[data-lane='tool'] {
+  background: hsl(var(--tone-amber));
+}
+
+.timelineMark.timelineMark:global(.ant-btn)[data-lane='tool']:is(:hover, :focus-visible) {
   background: hsl(var(--tone-amber));
 }
 
@@ -252,7 +265,6 @@
 
 .ledgerCanvas {
   position: relative;
-  min-height: 100%;
 }
 
 .runHeader {
@@ -261,11 +273,11 @@
   right: 0;
   left: 0;
   display: flex;
-  min-height: 54px;
+  height: 54px;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 8px var(--space-page-inline);
+  padding: 8px var(--trajectory-inline);
   background: hsl(var(--card) / 0.96);
 }
 
@@ -301,11 +313,11 @@
   left: 0;
   display: grid;
   width: 100%;
-  min-height: 38px;
+  height: 38px;
   align-items: center;
   grid-template-columns: 104px minmax(0, 1fr) auto;
   gap: 12px;
-  padding: 6px var(--space-page-inline);
+  padding: 6px var(--trajectory-inline);
   color: hsl(var(--foreground));
   text-align: start;
 }

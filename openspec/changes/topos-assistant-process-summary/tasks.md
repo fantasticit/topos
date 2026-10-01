@@ -24,6 +24,21 @@
 - [x] 运行 `impeccable detect`、相关测试、类型检查与 lint。
 - [x] 记录实现截图与初稿偏差。
 
+## S1-D · 完成摘要单边界
+
+- [x] UX：归档 v2 亮色／暗色初稿，并在 design 与 spec 记录“仅保留下边界”。
+- [x] 根因：`.toggle` 使用 `border-block`，同时生成了用户截图中的上下两条边界。
+- [x] Green：摘要改为无通用边框，仅声明下边界；点击、键盘、展开与过程导轨不变。
+- [x] 对照验收：亮色／暗色实渲确认顶部边界消失、下边界保留。
+- [x] 验证：6 条行为回归、ESLint、Prettier、差异检查与 `impeccable detect`。
+- [ ] 应用包类型检查：共享 `node_modules` 中的 `@topos/core` 协议类型落后于当前分支，且缺少
+      可选的 `@nslide/sdk-react`，检查在既有轨迹／诊断代码处失败；本次只改 CSS，无新增类型错误面。
+
+本项为纯视觉缺陷，按 `topos/no-presentation-assertion` 不新增边框、颜色或像素断言；Red 证据为
+用户截图与修复前 `.toggle { border-block: … }` 的源码复现，行为回归继续守住交互契约。
+手工变异把下边界恢复为双向边界后重新实渲，截图比较返回 `visual-mutation-detected`；随后已
+逐字节还原为单下边界。
+
 验证记录：
 
 - 定向回归：6 个文件、35 条用例通过；新增行为文件 6 条覆盖成功、运行、待处理请求、失败与

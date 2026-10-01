@@ -1,12 +1,15 @@
 .dialog:global(.ant-modal) {
+  height: min(820px, calc(100vh - 48px));
+  height: min(820px, calc(100dvh - 48px));
   max-width: calc(100vw - 24px);
   padding-block: 0;
 }
 
+.dialog :global(.ant-modal-container),
 .dialog :global(.ant-modal-content) {
   display: flex;
-  height: min(820px, calc(100vh - 48px));
-  min-height: 420px;
+  height: 100%;
+  min-height: 0;
   flex-direction: column;
   overflow: hidden;
   padding: 0;
@@ -22,6 +25,7 @@
 .dialog :global(.ant-modal-body) {
   min-height: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 .dialogTitle {
@@ -58,12 +62,13 @@
 
 @media (max-width: 720px) {
   .dialog:global(.ant-modal) {
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
     max-width: calc(100vw - 16px);
   }
 
   .dialog :global(.ant-modal-content) {
-    height: calc(100vh - 16px);
-    min-height: 0;
+    height: 100%;
   }
 
   .dialogTitle span {

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>完成摘要单边界 v2</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 56px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+      }
+
+      .board {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 30px;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+      }
+
+      .label {
+        margin: 0 0 28px;
+        color: hsl(var(--foreground) / 0.5);
+        font-size: var(--fs-xs);
+      }
+
+      .identity {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-bottom: 14px;
+      }
+
+      .avatar {
+        width: 30px;
+        height: 30px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 50%;
+        background: hsl(var(--muted));
+      }
+
+      .name {
+        font-size: var(--fs-md);
+        font-weight: 650;
+      }
+
+      .summary {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 40px;
+        padding: 6px 4px;
+        border: 0;
+        border-bottom: 1px solid hsl(var(--border));
+        background: transparent;
+        color: hsl(var(--foreground) / 0.62);
+        text-align: left;
+      }
+
+      .state {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+
+      .duration {
+        color: hsl(var(--foreground) / 0.45);
+        font-size: var(--fs-2xs);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .overview {
+        overflow: hidden;
+        color: hsl(var(--foreground) / 0.48);
+        font-size: var(--fs-xs);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .caret {
+        width: 9px;
+        height: 9px;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        transform: rotate(45deg);
+      }
+
+      .answer {
+        margin: 24px 0 0;
+        max-width: 72ch;
+        font-size: var(--fs-md);
+        line-height: 1.75;
+      }
+
+      .annotation {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 28px;
+        color: hsl(var(--foreground) / 0.48);
+        font-size: var(--fs-xs);
+      }
+
+      .sample {
+        width: 42px;
+        border-bottom: 1px solid hsl(var(--border));
+      }
+    </style>
+  </head>
+  <body>
+    <main class="board">
+      <p class="label">S1-D · 完成摘要单边界 · v2</p>
+      <div class="identity">
+        <span class="avatar" aria-hidden="true"></span>
+        <span class="name">小搭</span>
+      </div>
+      <button class="summary" aria-expanded="false">
+        <span class="state">已完成</span>
+        <span class="duration">用时 26 分 45 秒</span>
+        <span class="overview">查看执行过程</span>
+        <span class="caret" aria-hidden="true"></span>
+      </button>
+      <p class="answer">过程已经完成。最终答复从状态栏下方直接开始阅读。</p>
+      <div class="annotation">
+        <span class="sample" aria-hidden="true"></span>
+        <span>仅保留下边界，用于分隔完成摘要与最终答复；头像区与摘要之间不画线。</span>
+      </div>
+    </main>
+  </body>
+</html>

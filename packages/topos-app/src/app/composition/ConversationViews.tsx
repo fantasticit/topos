@@ -1,7 +1,7 @@
 import { X } from '@phosphor-icons/react';
 import { lazy, Suspense, type ReactNode } from 'react';
 import type { SessionReplay } from '@topos/core/observability';
-import { CodePreview } from '@/features/library/index.js';
+import { CodePreview } from '@/features/library/ui/CodePreview.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import styles from './conversation-views.module.css';
 
