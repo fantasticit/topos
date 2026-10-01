@@ -1,4 +1,5 @@
 import { X } from '@phosphor-icons/react';
+import { Button } from 'antd';
 import { useState } from 'react';
 import type { TrajectoryRecord } from '../../model/trajectory-model.js';
 import styles from './trajectory-pane.module.css';
@@ -95,22 +96,26 @@ export function TrajectoryDetail({
           </span>
           <strong>{record.summary}</strong>
         </div>
-        <button aria-label="关闭详情" className={styles.iconButton} onClick={onClose} type="button">
-          <X aria-hidden size={18} />
-        </button>
+        <Button
+          aria-label="关闭详情"
+          className={styles.iconButton ?? ''}
+          icon={<X aria-hidden size={18} />}
+          onClick={onClose}
+          type="text"
+        />
       </header>
       <div className={styles.detailTabs} role="tablist">
         {tabs.map((candidate) => (
-          <button
+          <Button
             aria-selected={candidate.id === active}
-            className={styles.detailTab}
+            className={styles.detailTab ?? ''}
             key={candidate.id}
             onClick={() => setTab(candidate.id)}
             role="tab"
-            type="button"
+            type="text"
           >
             {candidate.label}
-          </button>
+          </Button>
         ))}
       </div>
       <div className={styles.detailBody} role="tabpanel">

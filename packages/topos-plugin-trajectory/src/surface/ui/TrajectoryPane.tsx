@@ -1,5 +1,6 @@
 import { ArrowsClockwise, MagnifyingGlass, X } from '@phosphor-icons/react';
 import type { SessionReplay } from '@topos/core/observability';
+import { Button } from 'antd';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { trajectoryOf, type TrajectoryRecord } from '../../model/trajectory-model.js';
 import { filterTrajectory } from '../../model/trajectory-search.js';
@@ -22,7 +23,7 @@ export function TrajectoryPane({ active, sessionId, pulse, load }: TrajectoryPan
   const [selected, setSelected] = useState<TrajectoryRecord>();
   const [mode, setMode] = useState<'sequence' | 'duration'>('sequence');
   const [refresh, setRefresh] = useState(0);
-  const returnFocus = useRef<HTMLButtonElement | undefined>(undefined);
+  const returnFocus = useRef<HTMLElement | undefined>(undefined);
   const request = useRef(0);
 
   useEffect(() => {
@@ -68,7 +69,7 @@ export function TrajectoryPane({ active, sessionId, pulse, load }: TrajectoryPan
     setSelected(undefined);
     window.setTimeout(() => returnFocus.current?.focus(), 0);
   };
-  const selectRecord = (record: TrajectoryRecord, node: HTMLButtonElement) => {
+  const selectRecord = (record: TrajectoryRecord, node: HTMLElement) => {
     returnFocus.current = node;
     setSelected(record);
   };
@@ -82,9 +83,14 @@ export function TrajectoryPane({ active, sessionId, pulse, load }: TrajectoryPan
     body = (
       <div className={styles.empty}>
         <span>没有匹配的轨迹记录。</span>
-        <button onClick={() => setQuery('')} type="button">
-          <X aria-hidden size={15} /> 清除搜索
-        </button>
+        <Button
+          className={styles.actionButton ?? ''}
+          icon={<X aria-hidden size={15} />}
+          onClick={() => setQuery('')}
+          type="text"
+        >
+          清除搜索
+        </Button>
       </div>
     );
   } else {
@@ -109,21 +115,23 @@ export function TrajectoryPane({ active, sessionId, pulse, load }: TrajectoryPan
       <div className={styles.primary}>
         <div className={styles.toolbar}>
           <div className={styles.modeGroup} aria-label="轨迹排列方式">
-            <button
+            <Button
               aria-pressed={mode === 'sequence'}
+              className={styles.modeButton ?? ''}
               onClick={() => setMode('sequence')}
-              type="button"
+              type="text"
             >
               顺序
-            </button>
-            <button
+            </Button>
+            <Button
               aria-pressed={mode === 'duration'}
+              className={styles.modeButton ?? ''}
               onClick={() => setMode('duration')}
-              type="button"
+              type="text"
               title="按会话中已记录的时间点排列；未记录时间的项目仍按顺序展示"
             >
               时长
-            </button>
+            </Button>
           </div>
           <label className={styles.search}>
             <MagnifyingGlass aria-hidden size={16} />
@@ -140,9 +148,14 @@ export function TrajectoryPane({ active, sessionId, pulse, load }: TrajectoryPan
         {error ? (
           <div className={styles.error} role="alert">
             <span>未能读取最新轨迹，当前显示上一次成功读取的内容。</span>
-            <button onClick={() => setRefresh((value) => value + 1)} type="button">
-              <ArrowsClockwise aria-hidden size={16} /> 重新加载
-            </button>
+            <Button
+              className={styles.actionButton ?? ''}
+              icon={<ArrowsClockwise aria-hidden size={16} />}
+              onClick={() => setRefresh((value) => value + 1)}
+              type="text"
+            >
+              重新加载
+            </Button>
           </div>
         ) : null}
         {body}

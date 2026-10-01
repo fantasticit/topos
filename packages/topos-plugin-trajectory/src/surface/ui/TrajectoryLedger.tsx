@@ -1,4 +1,5 @@
 import { WarningCircle } from '@phosphor-icons/react';
+import { Button } from 'antd';
 import { useMemo, useState, type UIEvent } from 'react';
 import type { TrajectoryRecord, TrajectoryRun } from '../../model/trajectory-model.js';
 import styles from './trajectory-pane.module.css';
@@ -36,7 +37,7 @@ interface TrajectoryLedgerProps {
   readonly runs: readonly TrajectoryRun[];
   readonly records: readonly TrajectoryRecord[];
   readonly selectedId: string | undefined;
-  readonly onSelect: (record: TrajectoryRecord, node: HTMLButtonElement) => void;
+  readonly onSelect: (record: TrajectoryRecord, node: HTMLElement) => void;
 }
 
 type LedgerItem =
@@ -107,25 +108,25 @@ function RecordRow({
   readonly record: TrajectoryRecord;
   readonly selected: boolean;
   readonly top: number;
-  readonly onSelect: (record: TrajectoryRecord, node: HTMLButtonElement) => void;
+  readonly onSelect: (record: TrajectoryRecord, node: HTMLElement) => void;
 }) {
   return (
-    <button
+    <Button
       aria-label={`${record.title}：${record.summary}`}
-      className={styles.recordRow}
+      className={styles.recordRow ?? ''}
       data-lane={record.lane}
       data-selected={String(selected)}
       data-status={record.status}
       onClick={(event) => onSelect(record, event.currentTarget)}
       style={{ top }}
-      type="button"
+      type="text"
     >
       <span className={styles.recordType}>{record.title}</span>
       <span className={styles.recordSummary}>{record.summary}</span>
       {record.status === 'completed' ? null : (
         <span className={styles.recordState}>{statusText(record.status)}</span>
       )}
-    </button>
+    </Button>
   );
 }
 

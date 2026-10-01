@@ -1,7 +1,11 @@
 import { createRoot } from 'react-dom/client';
+import { ConfigProvider } from 'antd';
 import type { SessionReplay } from '@topos/core/observability';
 import { TrajectoryPane } from '@topos/plugin-trajectory/surface/entry.js';
+import { antdTheme } from '@/shared/theme/antd-theme';
+import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';
+import '@/shared/theme/antd-button.css';
 import './trajectory-preview.css';
 
 const replay: SessionReplay = {
@@ -106,12 +110,14 @@ if (scheme === 'dark') {
 const root = document.getElementById('root');
 if (root !== null) {
   createRoot(root).render(
-    <main className="trajectory-preview-shell">
-      <header className="trajectory-preview-tabs">
-        <span>对话</span>
-        <strong>轨迹</strong>
-      </header>
-      <TrajectoryPane active load={async () => replay} pulse={1} sessionId="preview" />
-    </main>,
+    <ConfigProvider theme={antdTheme(scheme === 'dark' ? 'dark' : 'light')}>
+      <main className="trajectory-preview-shell">
+        <header className="trajectory-preview-tabs">
+          <span>对话</span>
+          <strong>轨迹</strong>
+        </header>
+        <TrajectoryPane active load={async () => replay} pulse={1} sessionId="preview" />
+      </main>
+    </ConfigProvider>,
   );
 }

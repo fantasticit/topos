@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import type { SessionReplay } from '@topos/core/observability';
+import { Button } from 'antd';
 import styles from './conversation-views.module.css';
 
 const LazyTrajectoryPane = lazy(async () => {
@@ -23,22 +24,24 @@ export function ConversationViews(props: ConversationViewsProps) {
     <div className={styles.root} data-conversation-view={active ? 'trajectory' : 'conversation'}>
       {available ? (
         <div className={styles.tabs} role="tablist" aria-label="会话视图">
-          <button
+          <Button
             aria-selected={!active}
+            className={styles.tabButton ?? ''}
             onClick={() => setView('conversation')}
             role="tab"
-            type="button"
+            type="text"
           >
             对话
-          </button>
-          <button
+          </Button>
+          <Button
             aria-selected={active}
+            className={styles.tabButton ?? ''}
             onClick={() => setView('trajectory')}
             role="tab"
-            type="button"
+            type="text"
           >
             轨迹
-          </button>
+          </Button>
         </div>
       ) : null}
       <div className={styles.content}>

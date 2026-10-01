@@ -15,23 +15,19 @@
   border-bottom: 1px solid hsl(var(--border));
 }
 
-.tabs button {
+.tabButton:global(.ant-btn) {
   position: relative;
   min-height: 42px;
   padding: 0 2px;
-  border: 0;
   color: hsl(var(--foreground) / 0.66);
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
 }
 
-.tabs button[aria-selected='true'] {
+.tabButton:global(.ant-btn)[aria-selected='true'] {
   color: hsl(var(--foreground));
   font-weight: 620;
 }
 
-.tabs button[aria-selected='true']::after {
+.tabButton:global(.ant-btn)[aria-selected='true']::after {
   position: absolute;
   right: 0;
   bottom: -1px;
