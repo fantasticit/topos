@@ -8,28 +8,64 @@ const replay: SessionReplay = { events: 0, runs: [] };
 afterEach(cleanup);
 
 describe('当前会话的轨迹视图接线', () => {
-  it('能力与回读接口同时存在时显示视图切换，未打开前不读取轨迹', async () => {
+  it('弹窗未打开时不读取轨迹，打开后加载且不替换对话', async () => {
     const load = vi.fn(async () => replay);
-    render(
-      <ConversationViews enabled load={load} pulse={1} sessionId="session-1">
+    const onClose = vi.fn();
+    const view = render(
+      <ConversationViews
+        enabled
+        load={load}
+        onClose={onClose}
+        open={false}
+        pulse={1}
+        sessionId="session-1"
+        sessionTitle="第一问"
+      >
         <div data-conversation-content="true" />
       </ConversationViews>,
     );
 
     expect(load).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('tab', { name: '轨迹' }));
+    expect(screen.queryByRole('tab', { name: '轨迹' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^轨迹/ })).toBeNull();
+    view.rerender(
+      <ConversationViews
+        enabled
+        load={load}
+        onClose={onClose}
+        open
+        pulse={1}
+        sessionId="session-1"
+        sessionTitle="第一问"
+      >
+        <div data-conversation-content="true" />
+      </ConversationViews>,
+    );
     await waitFor(() => expect(load).toHaveBeenCalledWith('session-1'));
+    expect(screen.getByRole('dialog', { name: /^轨迹/ })).not.toBeNull();
     expect(document.querySelector('[data-trajectory-pane]')).not.toBeNull();
+    expect(document.querySelector('[data-conversation-content]')).not.toBeNull();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('能力停用时不摆入口，对话仍然可用', () => {
     render(
-      <ConversationViews enabled={false} load={async () => replay} pulse={1} sessionId="session-1">
+      <ConversationViews
+        enabled={false}
+        load={async () => replay}
+        onClose={vi.fn()}
+        open
+        pulse={1}
+        sessionId="session-1"
+        sessionTitle="第一问"
+      >
         <div data-conversation-content="true" />
       </ConversationViews>,
     );
 
-    expect(screen.queryByRole('tab', { name: '轨迹' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^轨迹/ })).toBeNull();
     expect(document.querySelector('[data-conversation-content]')).not.toBeNull();
   });
 });

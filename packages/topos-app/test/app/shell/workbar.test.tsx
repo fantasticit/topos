@@ -76,6 +76,29 @@ describe('沉浸式工作栏说得出当前状态', () => {
     expect(onToggleInspector).toHaveBeenCalledOnce();
   });
 
+  it('轨迹入口位于侧栏入口左侧，并写出弹窗开关状态', () => {
+    const onToggleTrajectory = vi.fn();
+    render(
+      <AppWorkbar
+        route="transcript"
+        connected
+        threadId="s1"
+        threadTitle="第一问"
+        inspectorOpen={false}
+        onToggleInspector={vi.fn()}
+        trajectoryOpen={false}
+        onToggleTrajectory={onToggleTrajectory}
+      />,
+    );
+
+    const trajectory = screen.getByRole('button', { name: '打开轨迹' });
+    const inspector = screen.getByRole('button', { name: '打开侧边栏' });
+    expect(trajectory.getAttribute('aria-pressed')).toBe('false');
+    expect(trajectory.nextElementSibling).toBe(inspector);
+    fireEvent.click(trajectory);
+    expect(onToggleTrajectory).toHaveBeenCalledOnce();
+  });
+
   it('没有对话时不占一块空标题', () => {
     render(<AppWorkbar route="library" connected={true} />);
 

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { X } from '@phosphor-icons/react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import type { SessionReplay } from '@topos/core/observability';
-import { Button } from 'antd';
 import { CodePreview } from '@/features/library/index.js';
+import { AppModal } from '@/shared/ui/AppOverlay.js';
 import styles from './conversation-views.module.css';
 
 const LazyTrajectoryPane = lazy(async () => {
@@ -13,53 +14,51 @@ export interface ConversationViewsProps {
   readonly children: ReactNode;
   readonly enabled: boolean;
   readonly sessionId: string | null;
+  readonly sessionTitle: string;
+  readonly open: boolean;
+  readonly onClose: () => void;
   readonly pulse: number;
   readonly load?: ((sessionId: string) => Promise<SessionReplay>) | undefined;
 }
 
 export function ConversationViews(props: ConversationViewsProps) {
   const available = props.enabled && props.load !== undefined;
-  const [view, setView] = useState<'conversation' | 'trajectory'>('conversation');
-  const active = available && view === 'trajectory';
+  const active = available && props.open;
   return (
-    <div className={styles.root} data-conversation-view={active ? 'trajectory' : 'conversation'}>
-      {available ? (
-        <div className={styles.tabs} role="tablist" aria-label="会话视图">
-          <Button
-            aria-selected={!active}
-            className={styles.tabButton ?? ''}
-            onClick={() => setView('conversation')}
-            role="tab"
-            type="text"
-          >
-            对话
-          </Button>
-          <Button
-            aria-selected={active}
-            className={styles.tabButton ?? ''}
-            onClick={() => setView('trajectory')}
-            role="tab"
-            type="text"
-          >
-            轨迹
-          </Button>
+    <>
+      {props.children}
+      <AppModal
+        centered
+        className={styles.dialog ?? ''}
+        closable={{ 'aria-label': '关闭轨迹', closeIcon: <X size={18} /> }}
+        destroyOnHidden
+        footer={null}
+        keyboard
+        mask={{ closable: true }}
+        onCancel={props.onClose}
+        open={active}
+        title={
+          <span className={styles.dialogTitle}>
+            <strong>轨迹</strong>
+            <span>{props.sessionTitle}</span>
+          </span>
+        }
+        width={1180}
+      >
+        <div className={styles.dialogBody} data-trajectory-dialog-content="true">
+          {active ? (
+            <Suspense fallback={<div className={styles.loading} aria-label="正在打开轨迹" />}>
+              <LazyTrajectoryPane
+                active
+                codePreview={CodePreview}
+                load={props.load!}
+                pulse={props.pulse}
+                sessionId={props.sessionId}
+              />
+            </Suspense>
+          ) : null}
         </div>
-      ) : null}
-      <div className={styles.content}>
-        {active ? (
-          <Suspense fallback={<div className={styles.loading} aria-label="正在打开轨迹" />}>
-            <LazyTrajectoryPane
-              active
-              codePreview={CodePreview}
-              load={props.load!}
-              pulse={props.pulse}
-              sessionId={props.sessionId}
-            />
-          </Suspense>
-        ) : (
-          props.children
-        )}
-      </div>
-    </div>
+      </AppModal>
+    </>
   );
 }

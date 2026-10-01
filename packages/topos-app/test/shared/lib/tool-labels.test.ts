@@ -41,7 +41,9 @@ function scanRoots(): readonly { readonly label: string; readonly dir: string }[
         entry.name !== 'topos-plugin-mcp' &&
         // 助理通道运行时只维护消息与任务队列，不定义模型工具。
         // connector_send 由宿主提供，下面单独扫描其实际定义。
-        entry.name !== 'topos-plugin-assistant-channels',
+        entry.name !== 'topos-plugin-assistant-channels' &&
+        // 轨迹插件只把已持久化的会话事实投影成诊断界面，不向模型注册工具。
+        entry.name !== 'topos-plugin-trajectory',
     )
     .map((entry) => ({ label: entry.name, dir: path.join(PACKAGES_DIR, entry.name, 'src') }));
   return [

@@ -569,14 +569,14 @@ export function AppWorkspace(props: AppProps) {
             workspaceFiles={fileColumn.files}
             onOpenWorkspaceFiles={fileColumn.open}
             onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
-            header={({ inspectorOpen, onToggleInspector }) => (
+            header={({ inspectorOpen, onToggleInspector, trajectoryOpen, onToggleTrajectory }) => (
               <WorkspaceHeader
-                connected={live.connected}
-                current={current}
+                {...{ connected: live.connected, current }}
                 port={connectors}
                 navigation={{ state, dispatch, models }}
                 onWorkspace={handleSelectWorkspace}
                 {...{ inspectorOpen, onToggleInspector }}
+                {...{ trajectoryOpen, onToggleTrajectory }}
               />
             )}
             composer={

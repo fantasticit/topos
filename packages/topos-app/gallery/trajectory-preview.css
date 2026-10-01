@@ -25,34 +25,7 @@ body {
   box-shadow: var(--shadow-lg);
 }
 
-.trajectory-preview-tabs {
-  display: flex;
-  min-height: 52px;
-  align-items: flex-end;
-  gap: 28px;
-  padding-inline: var(--space-page-inline);
-  border-bottom: 1px solid hsl(var(--border));
-}
-
-.trajectory-preview-tabs span,
-.trajectory-preview-tabs strong {
-  position: relative;
-  display: grid;
-  min-height: 44px;
-  place-items: center;
-}
-
-.trajectory-preview-tabs span {
-  color: hsl(var(--foreground) / 0.62);
-  font-weight: 400;
-}
-
-.trajectory-preview-tabs strong::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  background: hsl(var(--foreground));
-  content: '';
+.trajectory-preview-conversation {
+  padding: 36px var(--space-page-inline);
+  color: hsl(var(--foreground) / 0.72);
 }

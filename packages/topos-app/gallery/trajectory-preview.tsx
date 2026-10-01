@@ -1,8 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import type { SessionReplay } from '@topos/core/observability';
-import { TrajectoryPane } from '@topos/plugin-trajectory/surface/entry.js';
-import { CodePreview } from '@/features/library/ui/CodePreview.js';
+import { useState } from 'react';
+import { ConversationViews } from '@/app/composition/ConversationViews.js';
+import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import { antdTheme } from '@/shared/theme/antd-theme';
 import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';
@@ -133,6 +134,7 @@ const replay: SessionReplay = {
         {
           kind: 'approval-requested',
           seq: 9,
+          approvalId: 'approval-1',
           callId: 'call-3',
           toolName: '读取预览',
           actionSummary: '读取工作区外的预览文件',
@@ -193,22 +195,42 @@ if (scheme === 'dark') {
 }
 
 const root = document.getElementById('root');
+
+function Preview() {
+  const [open, setOpen] = useState(true);
+  return (
+    <main className="trajectory-preview-shell">
+      <AppWorkbar
+        connected
+        inspectorOpen={false}
+        onToggleInspector={() => undefined}
+        onToggleTrajectory={() => setOpen((current) => !current)}
+        route="transcript"
+        threadId="preview"
+        threadTitle="分析当前项目并给出改进建议"
+        trajectoryOpen={open}
+      />
+      <ConversationViews
+        enabled
+        load={async () => replay}
+        onClose={() => setOpen(false)}
+        open={open}
+        pulse={1}
+        sessionId="preview"
+        sessionTitle="分析当前项目并给出改进建议"
+      >
+        <section className="trajectory-preview-conversation">
+          <p>我会先读取项目结构与关键约束，再核验最终结果。</p>
+        </section>
+      </ConversationViews>
+    </main>
+  );
+}
+
 if (root !== null) {
   createRoot(root).render(
     <ConfigProvider theme={antdTheme(scheme === 'dark' ? 'dark' : 'light')}>
-      <main className="trajectory-preview-shell">
-        <header className="trajectory-preview-tabs">
-          <span>对话</span>
-          <strong>轨迹</strong>
-        </header>
-        <TrajectoryPane
-          active
-          codePreview={CodePreview}
-          load={async () => replay}
-          pulse={1}
-          sessionId="preview"
-        />
-      </main>
+      <Preview />
     </ConfigProvider>,
   );
 }

@@ -1,6 +1,6 @@
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
-import { SidebarSimple, WifiSlash } from '@phosphor-icons/react';
+import { FlowArrow, SidebarSimple, WifiSlash } from '@phosphor-icons/react';
 import { Button } from 'antd';
 
 import { MentionText } from '../../shared/ui/MentionText.js';
@@ -35,6 +35,8 @@ export function AppWorkbar(props: {
   readonly leading?: ReactNode;
   readonly inspectorOpen?: boolean;
   readonly onToggleInspector?: () => void;
+  readonly trajectoryOpen?: boolean | undefined;
+  readonly onToggleTrajectory?: (() => void) | undefined;
 }) {
   /*
    * **页标题只有一个主人，就是这条栏。**
@@ -112,11 +114,25 @@ export function AppWorkbar(props: {
             ) : null}
           </span>
         )}
+        {props.onToggleTrajectory === undefined ? null : (
+          <Button
+            type="text"
+            htmlType="button"
+            className={styles.workbarButton ?? ''}
+            data-trajectory-toggle="true"
+            aria-label={props.trajectoryOpen ? '关闭轨迹' : '打开轨迹'}
+            aria-pressed={props.trajectoryOpen ?? false}
+            title={props.trajectoryOpen ? '关闭轨迹' : '打开轨迹'}
+            onClick={props.onToggleTrajectory}
+          >
+            <FlowArrow size={18} />
+          </Button>
+        )}
         {props.onToggleInspector === undefined ? null : (
           <Button
             type="text"
             htmlType="button"
-            className={styles.inspectorButton ?? ''}
+            className={styles.workbarButton ?? ''}
             data-inspector-toggle="true"
             aria-label={props.inspectorOpen ? '收起侧边栏' : '打开侧边栏'}
             aria-pressed={props.inspectorOpen ?? false}
