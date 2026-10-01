@@ -15,6 +15,7 @@ import {
   createPluginContributionRegistry,
   materializeAgentContributions,
   materializePluginCommandReservations,
+  materializePluginProcessCommandReservations,
   materializePluginDiagnostics,
   materializePluginPromptVars,
   materializePluginRunContributions,
@@ -206,6 +207,22 @@ describe('command reservations', () => {
     await expect(
       materializePluginCommandReservations(registry, { workspaceId: 'w1' } as never),
     ).resolves.toEqual(['w1', 'shared']);
+  });
+
+  it('插件可按进程根保留尚未打开工作区时也必须避让的命令名', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/one', version: '1.0.0', generation: 1 },
+      'app-action',
+      'process-reservations',
+      appActionContribution({
+        reservedProcessCommandNames: async ({ home }) => [`${home}/global`, 'shared'],
+      }),
+    );
+
+    await expect(
+      materializePluginProcessCommandReservations(registry, { home: '/users/one' }),
+    ).resolves.toEqual(['/users/one/global', 'shared']);
   });
 });
 

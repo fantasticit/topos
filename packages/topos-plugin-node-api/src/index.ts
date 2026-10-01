@@ -141,10 +141,17 @@ export interface PluginAppActionContext {
   readonly workspace: WorkspaceContext;
 }
 
+export interface PluginProcessAppActionContext {
+  readonly home: string;
+}
+
 export interface PluginAppActionContribution {
   readonly commands?: readonly unknown[] | undefined;
   readonly reservedCommandNames?:
     | ((context: PluginAppActionContext) => readonly string[] | Promise<readonly string[]>)
+    | undefined;
+  readonly reservedProcessCommandNames?:
+    | ((context: PluginProcessAppActionContext) => readonly string[] | Promise<readonly string[]>)
     | undefined;
 }
 

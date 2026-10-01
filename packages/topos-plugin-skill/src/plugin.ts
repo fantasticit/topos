@@ -24,6 +24,7 @@ import { SKILL_INSTALL_TOOL_NAME } from './install-tool.js';
 import { SKILL_TOOL_NAME } from './tool.js';
 import { skillCliCommand } from './cli-command.js';
 import { skillControl, SKILL_CONTROL_METHODS } from './control.js';
+import { createPresetSkills, createUserSkills } from './assets.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -66,6 +67,13 @@ const plugin: ToposPluginModule = Object.freeze({
       'skill-command-reservations',
       appActionContribution({
         reservedCommandNames: async ({ workspace }) => workspaceSkillSource(workspace).list(),
+        reservedProcessCommandNames: async ({ home }) => {
+          const [user, builtin] = await Promise.all([
+            createUserSkills(home).list(),
+            createPresetSkills().list(),
+          ]);
+          return [...new Set([...user, ...builtin])];
+        },
       }),
     );
     registrar.register(

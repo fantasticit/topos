@@ -20,14 +20,11 @@
  *    拒掉一批在这个宿主上谁也盖不住的命令，而拒绝理由说的是一个用户在屏幕上
  *    根本找不到的东西。
  *
- * 2. **技能名单只取进程级那两层**（`<home>/skills` 与包自带），不含工作区那一层。
- *    命令表是进程级的（插件不随工作区变，`host-commands.ts` 那条注释写死了），
- *    而工作区那一层要先打开一个工作区才存在——首轮拉取那一刻还没有。
+ * 2. **保留名只从已激活插件的进程级 `app-action` 贡献取得**。Host 不读取任何插件目录，
+ *    也不解释名称为什么被保留；工作区级保留名由打开工作区后的调用链另行物化。
  *
- * 3. **界面那一侧还会再判一次**（`slash.ts` 的 `composeSlashCommands`，吃的是
- *    当前工作区的活名单）。两次不是重复，也不会互相矛盾：**这一层的名单是那一层的
- *    子集**，因此这里放行的那一层还能再拒，这里拒掉的那一层不可能把它救回来——
- *    同一条裁决（同名时技能优先，逐字比较），两个时刻，一个方向。
+ * 3. **界面那一侧还会再判一次**（`slash.ts` 的 `composeSlashCommands`，吃当前工作区
+ *    的活名单）。两次不是重复：这里处理进程级保留名，那里处理工作区打开后才存在的名称。
  *
  * ## 被拒的那些一定要吐出去
  *
@@ -46,7 +43,7 @@ import {
   type PluginCommandResolution,
   type PluginCommandSource,
 } from '@topos/core/plugin-commands';
-import { createPresetSkills, createUserSkills } from '@topos/plugin-skill';
+import { materializePluginProcessCommandReservations } from '@topos/plugin-runtime';
 
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -61,20 +58,6 @@ import { pluginCatalogOf } from './plugin-catalog-rpc.js';
  * 而"内置命令不可被覆盖"那条裁决自动跟着生效。
  */
 export const DESKTOP_BUILTIN_COMMANDS: readonly string[] = Object.freeze([]);
-
-/**
- * 进程级的技能名字。**用户级 + 包自带那两层**，不含工作区那一层（理由见文件头）。
- *
- * 目录不存在时是空表而不是一次失败（`createNodeSkillSource` 的既定行为）：
- * 绝大多数机器上 `<home>/skills` 要到用户装第一份技能时才出现。
- */
-async function processSkillNames(host: ToposHost): Promise<readonly string[]> {
-  const [user, builtin] = await Promise.all([
-    createUserSkills(host.process.home).list(),
-    createPresetSkills().list(),
-  ]);
-  return [...new Set([...user, ...builtin])];
-}
 
 /**
  * 按贡献者把命令归拢成 `resolvePluginCommands` 认的那种形状。
@@ -139,9 +122,8 @@ function catalogSourcesOf(
  * 代价是**客户端不重问就看不到新命令**——那正是批准之后紧跟一次重拉要买的东西。
  */
 export async function listPluginCommands(host: ToposHost): Promise<PluginCommandResolution> {
-  const [contributions, skills, disabled] = await Promise.all([
+  const [contributions, disabled] = await Promise.all([
     kernelPluginCommandsOf(host),
-    processSkillNames(host),
     readDisabledCapabilities(host.process.docs),
   ]);
   const enabled = capabilityEnabledSet({
@@ -149,9 +131,22 @@ export async function listPluginCommands(host: ToposHost): Promise<PluginCommand
     env: host.env,
     disabled,
   });
+  const reserved = await materializePluginProcessCommandReservations(
+    host.pluginContributions,
+    { home: host.process.home },
+    new Set(
+      pluginCatalogOf(host)
+        .filter(
+          (entry) =>
+            (entry.state === 'active' || entry.state === 'degraded') &&
+            enabled.has(entry.manifest.capability.key),
+        )
+        .map((entry) => entry.manifest.id),
+    ),
+  );
   return resolvePluginCommands({
     builtins: DESKTOP_BUILTIN_COMMANDS,
-    skills,
+    skills: reserved,
     // 标准目录贡献排在动态模块贡献之前；撞名裁决与顺序无关，顺序只决定清单排列。
     sources: [...catalogSourcesOf(host, enabled), ...sourcesOf(contributions)],
   });

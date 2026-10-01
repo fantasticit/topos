@@ -135,6 +135,28 @@ export async function materializePluginCommandReservations(
   return Object.freeze([...names]);
 }
 
+/** 尚未打开工作区时，插件按进程根保留平台共享的命令名称空间。 */
+export async function materializePluginProcessCommandReservations(
+  registry: PluginContributionRegistry | undefined,
+  context: { readonly home: string },
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<readonly string[]> {
+  const names = new Set<string>();
+  const records = (registry?.list('app-action') ?? []).filter(
+    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
+  );
+  for (const record of records) {
+    const value = objectOf(record.value) as PluginAppActionContribution | undefined;
+    if (typeof value?.reservedProcessCommandNames !== 'function') {
+      continue;
+    }
+    for (const name of await value.reservedProcessCommandNames(context)) {
+      names.add(name);
+    }
+  }
+  return Object.freeze([...names]);
+}
+
 /** 逐项隔离插件诊断失败；一个目标抛错不能吞掉平台自检或其它插件的结果。 */
 export async function materializePluginDiagnostics(
   registry: PluginContributionRegistry | undefined,

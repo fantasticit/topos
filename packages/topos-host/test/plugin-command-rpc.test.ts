@@ -15,11 +15,30 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
+import type { PluginRegistrar, RegistrationHandle } from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+import { skillPlugin } from '@topos/plugin-skill';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 
 import { withHost } from './support.js';
+
+async function skillContributions() {
+  const registry = createPluginContributionRegistry();
+  const identity = { id: '@topos/plugin-skill', version: '0.0.1', generation: 1 };
+  const scope = { kind: 'process' as const, id: identity.id, epoch: 1 };
+  const registrar: PluginRegistrar = {
+    plugin: identity,
+    manifest: {} as never,
+    register(kind, id, value): RegistrationHandle {
+      const revoke = registry.register(identity, kind, id, value);
+      return { plugin: identity, scope, contributionKind: kind, contributionId: id, revoke };
+    },
+  };
+  await skillPlugin.activate(registrar);
+  return registry;
+}
 
 /** 一条命令声明在插件入口里的字面量。**收 `unknown`**：坏声明也要种得下去。 */
 function plantCommandPlugin(
@@ -120,6 +139,7 @@ async function listWith(
     seed,
     pluginTrust: vi.fn(async (request: { readonly id: string }) => approve(request.id)),
     onPluginNotice: () => undefined,
+    pluginContributions: await skillContributions(),
   });
 }
 

@@ -92,6 +92,7 @@ export {
 export {
   materializeAgentContributions,
   materializePluginCommandReservations,
+  materializePluginProcessCommandReservations,
   materializePluginDiagnostics,
   materializePluginPromptVars,
   materializePluginRunContributions,
