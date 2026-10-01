@@ -25,10 +25,10 @@ import type {
   WorkspaceContext,
 } from '@topos/core';
 import type { PluginCommandSource } from '@topos/core/plugin-commands';
-import type { PluginContributionRegistry } from '@topos/plugin-runtime';
-// 三层叠加的技能来源由插件给——core 的 `WorkspaceContext` 不认识技能，与 `skill.ts`
-// 读取已装技能名单同一条路（见该文件顶部注释）。
-import { workspaceSkillSource } from '@topos/plugin-skill';
+import {
+  materializePluginCommandReservations,
+  type PluginContributionRegistry,
+} from '@topos/plugin-runtime';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 import type { SlashCompositionRequest } from '../repl/commands.js';
@@ -189,7 +189,7 @@ async function pluginCommandsFor(
       ...catalogPluginCommandSourcesOf(pluginContributions),
       ...pluginCommandSourcesOf(plugins.commands),
     ],
-    skills: await workspaceSkillSource(workspace).list(),
+    skills: await materializePluginCommandReservations(pluginContributions, workspace),
   };
 }
 

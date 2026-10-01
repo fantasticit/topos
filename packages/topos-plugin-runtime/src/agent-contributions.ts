@@ -1,7 +1,9 @@
-import type { ToolExtension } from '@topos/core';
+import type { ToolExtension, WorkspaceContext } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type {
   AgentExtensionContribution,
+  PluginAppActionContribution,
+  PluginPromptContribution,
   RunInterceptorContribution,
   ToolExtensionContribution,
 } from '@topos/plugin-node-api';
@@ -23,6 +25,59 @@ function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined
 
 function unique<T>(values: readonly T[]): readonly T[] {
   return Object.freeze([...new Set(values)]);
+}
+
+/** 插件按工作区求自己的提示词变量；平台只合并所有权互不冲突的结果。 */
+export async function materializePluginPromptVars(
+  registry: PluginContributionRegistry | undefined,
+  workspace: WorkspaceContext,
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<Readonly<Record<string, string>>> {
+  const vars: Record<string, string> = {};
+  const owners = new Map<string, string>();
+  const records = (registry?.list('prompt') ?? []).filter(
+    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
+  );
+  for (const record of records) {
+    const value = objectOf(record.value) as PluginPromptContribution | undefined;
+    if (typeof value?.vars !== 'function') {
+      continue;
+    }
+    const resolved = await value.vars({ workspace });
+    for (const [name, text] of Object.entries(resolved)) {
+      const owner = owners.get(name);
+      if (owner !== undefined) {
+        throw new Error(
+          `DUPLICATE_PLUGIN_PROMPT_VAR：${name} 同时由 ${owner} 与 ${record.plugin.id} 提供`,
+        );
+      }
+      owners.set(name, record.plugin.id);
+      vars[name] = text;
+    }
+  }
+  return Object.freeze(vars);
+}
+
+/** 插件可保留平台命令共享的名称空间；调用方无需知道名称来自哪种领域资产。 */
+export async function materializePluginCommandReservations(
+  registry: PluginContributionRegistry | undefined,
+  workspace: WorkspaceContext,
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<readonly string[]> {
+  const names = new Set<string>();
+  const records = (registry?.list('app-action') ?? []).filter(
+    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
+  );
+  for (const record of records) {
+    const value = objectOf(record.value) as PluginAppActionContribution | undefined;
+    if (typeof value?.reservedCommandNames !== 'function') {
+      continue;
+    }
+    for (const name of await value.reservedCommandNames({ workspace })) {
+      names.add(name);
+    }
+  }
+  return Object.freeze([...names]);
 }
 
 export function materializeAgentContributions(

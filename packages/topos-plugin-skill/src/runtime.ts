@@ -22,12 +22,14 @@ import { fileURLToPath } from 'node:url';
 
 import {
   overlaySource,
+  pluginPromptFlag,
   USER_SKILLS_DIRNAME,
   type SectionOrigin,
   type Tool,
   type ToolExtension,
   type WorkspaceContext,
 } from '@topos/core';
+import { pluginCatalogChangeAccess } from '@topos/plugin-node-api';
 
 import { createPresetSkills, createUserSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
@@ -42,7 +44,7 @@ export const SKILL_PLUGIN_ID = '@topos/plugin-skill';
 export const SKILL_CONFIG_KEY = 'topos.skill';
 
 /** 技能那一节提示词的装配标志名（`56-skills.md` 的 `when`）。 */
-export const SKILL_PROMPT_FLAG = 'skills';
+export const SKILL_PROMPT_FLAG = pluginPromptFlag(SKILL_PLUGIN_ID);
 
 /** 技能名称索引那个模板变量的名字（`56-skills.md` 里插值到的就是它）。 */
 export const SKILL_ROSTER_VAR = 'skillRoster';
@@ -124,7 +126,7 @@ export function skillSourceFor(
 export function skillToolExtension(): ToolExtension {
   return ({ run, config }): readonly Tool[] => {
     const skills = skillSourceFor(run.session.workspace, config);
-    return skills === undefined ? [] : [createSkillTool({ skills })];
+    return [createSkillTool({ skills: skills ?? workspaceSkillSource(run.session.workspace) })];
   };
 }
 
@@ -137,12 +139,22 @@ export function skillInstallToolExtension(): ToolExtension {
     if (config.ask === undefined) {
       return [];
     }
+    const tool = createSkillInstallTool({
+      ask: config.ask,
+      skillsDir: path.join(run.session.workspace.process.home, USER_SKILLS_DIRNAME),
+      signal: run.signal,
+    });
     return [
-      createSkillInstallTool({
-        ask: config.ask,
-        skillsDir: path.join(run.session.workspace.process.home, USER_SKILLS_DIRNAME),
-        signal: run.signal,
-      }),
+      {
+        ...tool,
+        async execute(input, context) {
+          const result = await tool.execute(input, context);
+          if (result.ok) {
+            pluginCatalogChangeAccess(config)?.emit();
+          }
+          return result;
+        },
+      },
     ];
   };
 }

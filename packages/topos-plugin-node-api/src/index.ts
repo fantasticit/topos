@@ -4,6 +4,7 @@ import {
   type ModelProfileDoc,
   type ProcessContext,
   type ResolvedModelProfile,
+  type WorkspaceContext,
 } from '@topos/core';
 import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
@@ -93,6 +94,42 @@ export interface RunInterceptorContribution {
   readonly runInterceptor: RunInterceptor;
 }
 
+export interface PluginPromptContext {
+  readonly workspace: WorkspaceContext;
+}
+
+export interface PluginPromptContribution {
+  readonly dir: string;
+  readonly vars?:
+    | ((
+        context: PluginPromptContext,
+      ) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>)
+    | undefined;
+}
+
+export function promptContribution(
+  contribution: PluginPromptContribution,
+): PluginPromptContribution {
+  return Object.freeze(contribution);
+}
+
+export interface PluginAppActionContext {
+  readonly workspace: WorkspaceContext;
+}
+
+export interface PluginAppActionContribution {
+  readonly commands?: readonly unknown[] | undefined;
+  readonly reservedCommandNames?:
+    | ((context: PluginAppActionContext) => readonly string[] | Promise<readonly string[]>)
+    | undefined;
+}
+
+export function appActionContribution(
+  contribution: PluginAppActionContribution,
+): PluginAppActionContribution {
+  return Object.freeze(contribution);
+}
+
 export interface PluginCliCommandIo {
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
@@ -129,8 +166,20 @@ export function cliCommandContribution(
 export const PLUGIN_MODEL_BINDINGS_CONFIG_KEY = 'topos.platform.model-bindings';
 export const PLUGIN_EXTENSION_SLOTS_CONFIG_KEY = 'topos.platform.extension-slots';
 export const PLUGIN_CLIENT_APPEARANCE_CONFIG_KEY = 'topos.platform.client-appearance';
+export const PLUGIN_CATALOG_CHANGE_CONFIG_KEY = 'topos.platform.catalog-change';
 /** 插件向客户端平台贡献主题包清单的稳定控制方法；调用方不需要知道提供插件。 */
 export const PLUGIN_APPEARANCE_THEME_PACKS_METHOD = 'appearance.theme-packs.list';
+
+export interface PluginCatalogChangeAccess {
+  emit(): void;
+}
+
+export function pluginCatalogChangeAccess(config: {
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+}): PluginCatalogChangeAccess | undefined {
+  return config.extensions?.[PLUGIN_CATALOG_CHANGE_CONFIG_KEY] as
+    PluginCatalogChangeAccess | undefined;
+}
 
 export interface PluginResolvedModelBinding {
   readonly profile: ResolvedModelProfile;

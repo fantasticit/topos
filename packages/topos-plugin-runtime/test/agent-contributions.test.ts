@@ -2,12 +2,19 @@ import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import {
   agentExtensionContribution,
+  appActionContribution,
+  promptContribution,
   runInterceptorContribution,
   toolExtensionContribution,
 } from '@topos/plugin-node-api';
 import { describe, expect, it } from 'vitest';
 
-import { createPluginContributionRegistry, materializeAgentContributions } from '@/index.js';
+import {
+  createPluginContributionRegistry,
+  materializeAgentContributions,
+  materializePluginCommandReservations,
+  materializePluginPromptVars,
+} from '@/index.js';
 
 describe('agent contributions', () => {
   it('没有贡献表时才允许组合根走旧装配', () => {
@@ -76,5 +83,59 @@ describe('agent contributions', () => {
       catalogActive: true,
       toolExtensions: [kept],
     });
+  });
+});
+
+describe('prompt contributions', () => {
+  it('插件按工作区产生动态变量，平台只负责合并', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/one', version: '1.0.0', generation: 1 };
+    registry.register(
+      plugin,
+      'prompt',
+      'one',
+      promptContribution({
+        dir: '/fixture/prompts',
+        vars: async ({ workspace }) => ({ roster: workspace.workspaceId }),
+      }),
+    );
+
+    await expect(
+      materializePluginPromptVars(registry, { workspaceId: 'w1' } as never),
+    ).resolves.toEqual({ roster: 'w1' });
+  });
+
+  it('两个插件写同一个变量时拒绝，不按激活顺序覆盖', async () => {
+    const registry = createPluginContributionRegistry();
+    for (const id of ['@fixture/one', '@fixture/two']) {
+      registry.register(
+        { id, version: '1.0.0', generation: 1 },
+        'prompt',
+        'main',
+        promptContribution({ dir: `/${id}`, vars: async () => ({ roster: id }) }),
+      );
+    }
+
+    await expect(materializePluginPromptVars(registry, {} as never)).rejects.toThrow(
+      'DUPLICATE_PLUGIN_PROMPT_VAR',
+    );
+  });
+});
+
+describe('command reservations', () => {
+  it('插件按工作区保留与平台命令共享的名称空间', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/one', version: '1.0.0', generation: 1 },
+      'app-action',
+      'reservations',
+      appActionContribution({
+        reservedCommandNames: async ({ workspace }) => [workspace.workspaceId, 'shared'],
+      }),
+    );
+
+    await expect(
+      materializePluginCommandReservations(registry, { workspaceId: 'w1' } as never),
+    ).resolves.toEqual(['w1', 'shared']);
   });
 });

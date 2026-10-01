@@ -31,12 +31,16 @@
       ],
       "prompts": [
         {
-          "id": "skills"
+          "id": "plugin.topos_plugin_skill"
         }
       ],
       "controls": [],
       "surfaces": [],
-      "appActions": [],
+      "appActions": [
+        {
+          "id": "skill-command-reservations"
+        }
+      ],
       "cliCommands": [
         {
           "id": "skill",

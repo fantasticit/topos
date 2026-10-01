@@ -2,6 +2,7 @@ import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import plugin from '@/plugin.js';
+import { SKILL_PROMPT_FLAG } from '@/runtime.js';
 
 describe('技能插件入口', () => {
   it('注册技能工具与提示词来源', async () => {
@@ -10,8 +11,9 @@ describe('技能插件入口', () => {
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['tool', 'Skill'],
       ['tool', 'skill_install'],
-      ['prompt', 'skills'],
+      ['prompt', SKILL_PROMPT_FLAG],
       ['cli-command', 'skill'],
+      ['app-action', 'skill-command-reservations'],
     ]);
   });
 });

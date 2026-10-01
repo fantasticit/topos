@@ -45,7 +45,6 @@ export const ENV_KEYS = {
   work: 'TOPOS_WORK',
   subagent: 'TOPOS_SUBAGENT',
   workflow: 'TOPOS_WORKFLOW',
-  skillInstall: 'TOPOS_SKILL_INSTALL',
   mcp: 'TOPOS_MCP',
   externalAgent: 'TOPOS_EXTERNAL_AGENT',
   /**

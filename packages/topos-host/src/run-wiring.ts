@@ -31,6 +31,7 @@ import {
 } from '@topos/core';
 import {
   createPluginModelBindingAccess,
+  PLUGIN_CATALOG_CHANGE_CONFIG_KEY,
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
   type PluginModelBindingAccess,
@@ -662,6 +663,7 @@ function extensionsOf(
     ...(facts.desktopPet ? { [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home } } : {}),
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
+    [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: () => input.host.emitCatalog() },
     ...contextConfigOf(host, input.profile),
   };
 }

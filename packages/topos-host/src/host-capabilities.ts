@@ -6,9 +6,7 @@ import type { ToposHost } from './host.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 
 /** 仍由宿主直接消费、并非插件能力开关的环境契约。 */
-export const HOST_ENV_KEYS = {
-  skillInstall: 'TOPOS_SKILL_INSTALL',
-} as const;
+export const HOST_ENV_KEYS = {} as const;
 
 export interface CapabilityBlock {
   readonly id: string;

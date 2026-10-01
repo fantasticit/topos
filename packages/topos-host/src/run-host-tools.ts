@@ -5,16 +5,13 @@
  * 运行"的编排，这里管的是"这台机器允许模型动哪些东西"。**每一样都必须拨开关**——
  * 少拨一格没有任何现象，只是用户在插件页关掉的东西照样在模型手里。
  */
-import path from 'node:path';
-
-import { USER_SKILLS_DIRNAME, type InputResponder, type Tool } from '@topos/core';
-import { createSkillInstallTool } from '@topos/plugin-skill';
+import type { InputResponder, Tool } from '@topos/core';
 import { EMPTY_MCP_CONFIG, readMcpConfig, type McpConfigDoc } from '@topos/plugin-mcp';
 
 import { readDisabledCapabilities } from './capability-state.js';
 import { connectorTools } from './connectors/tools.js';
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
-import { capabilityEnabled, HOST_ENV_KEYS, type ToposHost } from './host.js';
+import type { ToposHost } from './host.js';
 
 /**
  * 这一轮真正装上的那些能力块。
@@ -59,32 +56,8 @@ interface HostToolInput {
   readonly enabledCapabilities: ReadonlySet<string>;
 }
 
-function skillInstallTool(input: HostToolInput): Tool {
-  const tool = createSkillInstallTool({
-    ask: input.ask,
-    // 落点是用户级：技能跟着人走，装在工作区里的话换个工作区就得再装一遍。
-    skillsDir: path.join(input.host.process.home, USER_SKILLS_DIRNAME),
-    signal: input.signal,
-  });
-  return {
-    ...tool,
-    async execute(value, context) {
-      const result = await tool.execute(value, context);
-      if (result.ok) {
-        input.host.emitCatalog();
-      }
-      return result;
-    },
-  };
-}
-
 export async function hostToolsOf(input: HostToolInput): Promise<readonly Tool[]> {
   const { host, ask, signal } = input;
-  const skillInstall =
-    host.pluginContributions === undefined &&
-    capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
-      ? [skillInstallTool(input)]
-      : [];
   /*
    * **连接器这一格从前是漏的**：`connector_send` 会把工作区文件发到本机之外，
    * 而用户在插件页关掉这一块之后，只要历史绑定还在，工具照样装在模型手里。
@@ -92,5 +65,5 @@ export async function hostToolsOf(input: HostToolInput): Promise<readonly Tool[]
   const connectors = input.enabledCapabilities.has('connectors')
     ? await connectorTools(host, input.workspaceId, ask, signal, input.sessionId)
     : [];
-  return [...skillInstall, ...connectors];
+  return connectors;
 }

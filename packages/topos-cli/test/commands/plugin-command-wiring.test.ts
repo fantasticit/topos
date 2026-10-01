@@ -18,9 +18,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { appActionContribution } from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { openReplSession } from '@/commands/repl-session.js';
-import { openProcess, openWorkspace } from '@/commands/runtime.js';
 import { runReplLoop } from '@/repl/loop.js';
 
 import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
@@ -69,27 +70,6 @@ function plantCommandPlugin(homeDir: string, id: string): void {
       '  });\n' +
       '}\n',
   );
-}
-
-/** 直接在工作区的技能目录下种一份 `SKILL.md`——`workspaceSkillSource(...).list()` 认的就是它。 */
-async function plantSkill(temp: TempHome, name: string): Promise<void> {
-  const runtime = openProcess({ home: temp.home, env: temp.env() });
-  try {
-    const workspace = await openWorkspace(runtime, {
-      userId: 'local',
-      workspaceId: 'default',
-      createIfMissing: true,
-    });
-    try {
-      const dir = path.join(workspace.scope.paths.skills, name);
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, 'SKILL.md'), `---\nname: ${name}\n---\n\n照着做。\n`, 'utf8');
-    } finally {
-      workspace.dispose();
-    }
-  } finally {
-    runtime.dispose();
-  }
 }
 
 /** 模型这一次收到的最后一条用户消息全文。 */
@@ -179,10 +159,16 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
     expect(lastUserText(model)).toContain('/ping 你好');
   });
 
-  it('技能名单来自这一轮真的打开的工作区：与已装技能撞名，插件命令不装', async () => {
+  it('目录贡献按当前工作区保留名称：与保留名撞名的插件命令不装', async () => {
     const temp = home();
     plantCommandPlugin(temp.home, 'demo-plugin');
-    await plantSkill(temp, 'ping');
+    const contributions = createPluginContributionRegistry();
+    contributions.register(
+      { id: '@fixture/reservations', version: '1.0.0', generation: 1 },
+      'app-action',
+      'reservations',
+      appActionContribution({ reservedCommandNames: async () => ['ping'] }),
+    );
     const model = fakeModel([saysTurn('好')]);
     const out: string[] = [];
 
@@ -193,11 +179,10 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
       modelTransport: model,
       pluginTrust: async () => true,
       onPluginNotice: () => undefined,
+      pluginContributions: contributions,
     });
 
     try {
-      // 技能名单是从磁盘上真的读出来的，不是本用例编的一份——这正是本文件与
-      // `run-plugin-commands.test.ts`（那边的技能名单是手写的字符串数组）的分工所在。
       expect(session.pluginCommands.skills).toContain('ping');
 
       await runReplLoop({

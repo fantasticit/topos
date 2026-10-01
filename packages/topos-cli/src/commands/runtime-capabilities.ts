@@ -10,14 +10,12 @@
  * 两者放一起时，一条"少了件工具"的报告没法一眼判断该往哪边查。
  */
 import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 
 import {
   createOpenAITransport,
   embeddingProviderFor,
   isSandboxError,
   readSystemConfig,
-  USER_SKILLS_DIRNAME,
 } from '@topos/core';
 import { createPluginModelBindingAccess } from '@topos/plugin-node-api';
 import type {
@@ -41,7 +39,7 @@ import type { TeamRuntimeConfig } from '@topos/plugin-team';
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
-import { createSkillInstallTool, workspaceSkillSource } from '@topos/plugin-skill';
+import { materializePluginPromptVars } from '@topos/plugin-runtime';
 
 import { ENV_KEYS, capabilityEnabled, type EnvTable } from './config.js';
 import { expertSuiteOf, teamSuiteOf } from './expert-team.js';
@@ -161,24 +159,7 @@ export async function capabilitiesOf(
   const experts = await expertSuiteOf(workspace, options.pluginExperts ?? []);
   const team = await teamSuiteOf(workspace, env, experts.source);
   return {
-    // **技能安装工具**：它写 `<home>/skills/`，而那在 agent 沙箱的可写边界之外——
-    // 模型用 `Bash` 跑 `topos skill add` 必然失败（实测撞到过）。给它一个直接的
-    // 工具是唯一走得通的路，代价是**模型能改自己此后的行为指引**，
-    // 因此每一次都要用户当场点头。
-    //
-    // 仍走 `extraTools` 而不是进缺省工具表：装不装是部署方的决定。实现住在
-    // `@topos/plugin-skill`，因为桌面宿主也要同一份（它引不到本包）。
-    extraTools:
-      options.pluginContributions === undefined && capabilityEnabled(env, ENV_KEYS.skillInstall)
-        ? [
-            createSkillInstallTool({
-              ask,
-              // 落点是用户级：技能跟着人走（core 的裁决，见 `skill.ts` 的注释）。
-              skillsDir: path.join(workspace.process.home, USER_SKILLS_DIRNAME),
-              signal: run.signal,
-            }),
-          ]
-        : [],
+    extraTools: [],
     /*
      * **七个能力块插件的装配**：工具贡献 · 派生运行扩展 · 配置口袋 · 提示词标志与变量，
      * 四个键**一处产出**（理由见那个函数的文件注释）。
@@ -191,13 +172,8 @@ export async function capabilitiesOf(
       options.lifecycleId ?? LIFECYCLE_ID,
       options.maxTurns ?? DEFAULT_TURN_BUDGET,
       experts,
-      /*
-       * 技能名称取**三层叠加的那一份**——与 `skillToolExtension()` 这次真正装上的
-       * 来源是同一个对象（插件按工作区记一份）。本包无条件装技能，因此这里不再
-       * 重复一遍那个判定；两边分家的现象是"报出一批名称、`Skill` 一份都取不到"，
-       * 而那不报错。
-       */
-      await workspaceSkillSource(workspace).list(),
+      // 所有动态提示词变量都由目录中已激活的插件按当前工作区贡献。
+      await materializePluginPromptVars(options.pluginContributions, workspace),
       options.pluginTools ?? [],
       /*
        * **三次外发都从共用的那份模型档案来**（`<home>/config.json` 的 `models.bindings`

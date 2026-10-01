@@ -36,13 +36,6 @@ import {
 } from '@topos/plugin-memory';
 import { createFileMemoryMutationCoordinator } from '@topos/plugin-memory/node';
 import {
-  SKILL_CONFIG_KEY,
-  SKILL_INSTALL_TOOL_NAME,
-  skillPromptFlags,
-  skillPromptVars,
-  skillToolExtension,
-} from '@topos/plugin-skill';
-import {
   SUBAGENT_CONFIG_KEY,
   subagentAgentExtension,
   subagentPromptFlags,
@@ -192,7 +185,6 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
     ...subagentPromptFlags({ extensions }),
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
-    ...skillPromptFlags({ extensions }),
     /*
      * **恒假**：这一节讲的是"运行时会替你压缩历史"，而本包给的一律是
      * `mode: 'notify'`——一条压缩策略都不装，说这句话就是骗模型。
@@ -226,14 +218,8 @@ function memoryConfigOf(
   };
 }
 
-function materializedCatalogOf(
-  env: EnvTable,
-  contributions: PluginContributionRegistry | undefined,
-) {
-  const disabled = capabilityEnabled(env, ENV_KEYS.skillInstall)
-    ? undefined
-    : new Set([`tool:${SKILL_INSTALL_TOOL_NAME}`]);
-  return materializeAgentContributions(contributions, undefined, disabled);
+function materializedCatalogOf(contributions: PluginContributionRegistry | undefined) {
+  return materializeAgentContributions(contributions);
 }
 
 /**
@@ -282,7 +268,7 @@ export function pluginWiringOf(
    *
    * 漏递它的现象是**不响**：那一节照常渲染，名称被插件那句兜底话顶掉。
    */
-  skillNames: readonly string[],
+  catalogPromptVars: Readonly<Record<string, string>>,
   /**
    * 内核级插件贡献的工具。**接在这一个函数里**，与七个能力块共用同一个键——
    * `toolExtensions` 只由本函数产出，写两处的话后写的把前一处整个盖掉且不报错。
@@ -330,7 +316,7 @@ export function pluginWiringOf(
   ask: InputResponder,
   pluginContributions?: PluginContributionRegistry,
 ): Partial<AgentConfig> {
-  const catalog = materializedCatalogOf(env, pluginContributions);
+  const catalog = materializedCatalogOf(pluginContributions);
   const { workflow, subagent } = capabilitySwitches(env);
   /*
    * 上下文窗口。**与状态栏、`/context` 读同一句解析**（`contextWindowOf`）：
@@ -428,7 +414,6 @@ export function pluginWiringOf(
      * 不装的后果**不响**：模型看不见清单、也没有 `Skill`，它不会报错，
      * 只会把每件事从头自己想一遍——而包里预制的那批做法说明一个字都用不上。
      */
-    [SKILL_CONFIG_KEY]: {},
     /*
      * 模型资源：通用绑定访问面无条件存在，具体插件按自己的槽键决定是否贡献工具。
      *
@@ -498,7 +483,6 @@ export function pluginWiringOf(
              * 走 `toolExtensions` 而不是 `extraTools`：来源缺省要从 `run` 上的工作区推
              * （三层叠加的第一层是 `<ws>/skills`），而造 `extraTools` 的时候 `run` 还不存在。
              */
-            skillToolExtension(),
             /*
              * 溢出内容的回读（`blob_read`）。**跟着溢出策略走**，而溢出**默认装上**——
              * 不装的话一次 `yes` 就能把上下文撑爆。本包不给 `SPILL_CONFIG_KEY`，
@@ -552,7 +536,7 @@ export function pluginWiringOf(
       vars: {
         ...subagentPromptVars(experts.count),
         ...teamPromptVarsOf({ extensions }),
-        ...skillPromptVars(skillNames),
+        ...catalogPromptVars,
       },
     },
   };

@@ -212,23 +212,6 @@ describe('桌面宿主的缺省装配', () => {
   });
 
   /**
-   * **技能安装也在工具表里。**
-   *
-   * 缺了它的后果实测过（用户真实会话，38 条事件）：他说「安装这个技能」并给了
-   * 一个 git 地址，模型手里没有工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是
-   * 空的（`$HOME` 为空、`PATH` 里没有 git / npx），`<ws>/skills/` 又在可写边界之外。
-   * 十四次调用一路撞 `npx: command not found`、`/.nvm/...`、npm 缓存无权限，
-   * 最后技能装进了 `~/.claude/skills` 而**不是工作区**——`Skill` 永远加载不到它。
-   * 全程没有任何一处报错。
-   *
-   * 判据仍落在**传输层收到的请求**上：`agent.tools` 不作数。
-   */
-  it('技能安装在模型的工具表里，且关得掉', async () => {
-    expect(await toolsSeenByModel()).toContain('skill_install');
-    expect(await toolsSeenByModel({ TOPOS_SKILL_INSTALL: '0' })).not.toContain('skill_install');
-  });
-
-  /**
    * **连接器同样要受能力开关约束。**
    *
    * 这一块与技能安装、MCP 是同一条规矩，但它比那两块更硬：`connector_send` 会把
