@@ -191,7 +191,7 @@ describe('对话区与预览区的分隔条', () => {
     expect(onOpenWorkspaceFiles).toHaveBeenCalledOnce();
   });
 
-  it('网页出现时注册本地浏览器标签，消失后回退到仍存在的任务监控', () => {
+  it('浏览器标签固定存在，宿主地址消失后仍保留当前网页', () => {
     const initial = workspaceProps(false);
     const visiblePage = { sessionId: 's1', url: 'http://127.0.0.1:4173', opened: 1 };
     const { rerender } = render(
@@ -201,15 +201,91 @@ describe('对话区与预览区的分隔条', () => {
     expect(document.querySelector('[role="tablist"]')).not.toBeNull();
     expect(screen.getByRole('tab', { name: '任务监控' })).not.toBeNull();
     expect(screen.getByRole('tab', { name: '工作区文件' })).not.toBeNull();
-    expect(screen.getByRole('tab', { name: '本地浏览器' }).getAttribute('aria-selected')).toBe(
-      'true',
+    const browserTab = screen.getByRole('tab', { name: '浏览器' });
+    expect(browserTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-page-preview] iframe')?.getAttribute('src')).toBe(
+      visiblePage.url,
     );
 
     rerender(<ConversationWorkspace {...initial} />);
 
-    expect(screen.queryByRole('tab', { name: '本地浏览器' })).toBeNull();
+    expect(screen.getByRole('tab', { name: '浏览器' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-page-preview] iframe')?.getAttribute('src')).toBe(
+      visiblePage.url,
+    );
+  });
+
+  it('没有网页时打开侧边栏也能进入固定浏览器', () => {
+    render(<ConversationWorkspace {...workspaceProps(false)} />);
+    openInspector();
+
+    const browserTab = screen.getByRole('tab', { name: '浏览器' });
+    fireEvent.click(browserTab);
+
+    expect(browserTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-browser-empty]')).not.toBeNull();
+  });
+
+  it('固定浏览器地址栏能直接打开本机网页', () => {
+    render(<ConversationWorkspace {...workspaceProps(false)} />);
+    openInspector();
+    fireEvent.click(screen.getByRole('tab', { name: '浏览器' }));
+
+    const address = screen.getByLabelText('网页地址');
+    fireEvent.change(address, { target: { value: 'localhost:4173/demo' } });
+    fireEvent.submit(address.closest('form') as HTMLFormElement);
+
+    expect(document.querySelector('[data-page-preview] iframe')?.getAttribute('src')).toBe(
+      'http://localhost:4173/demo',
+    );
+  });
+
+  it('同址的新宿主事件会再次切到浏览器，旧事件重现不会抢标签', () => {
+    const initial = workspaceProps(false);
+    const page = { sessionId: 's1', url: 'http://127.0.0.1:4173', opened: 1 };
+    const view = render(
+      <ConversationWorkspace {...initial} view={{ ...initial.view, visiblePage: page }} />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: '任务监控' }));
+
+    view.rerender(<ConversationWorkspace {...initial} />);
+    view.rerender(
+      <ConversationWorkspace {...initial} view={{ ...initial.view, visiblePage: page }} />,
+    );
     expect(screen.getByRole('tab', { name: '任务监控' }).getAttribute('aria-selected')).toBe(
       'true',
+    );
+
+    view.rerender(
+      <ConversationWorkspace
+        {...initial}
+        view={{ ...initial.view, visiblePage: { ...page, opened: 2 } }}
+      />,
+    );
+    expect(screen.getByRole('tab', { name: '浏览器' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('文件预览选中后浏览器标签和当前地址仍可切回', () => {
+    const initial = workspaceProps(false);
+    const page = { sessionId: 's1', url: 'http://127.0.0.1:4173', opened: 1 };
+    const view = render(
+      <ConversationWorkspace {...initial} view={{ ...initial.view, visiblePage: page }} />,
+    );
+
+    view.rerender(
+      <ConversationWorkspace
+        {...initial}
+        view={{ ...initial.view, visiblePage: page, visiblePreview: PREVIEW_ITEM }}
+      />,
+    );
+
+    expect(screen.getByRole('tab', { name: '文件预览' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    const browserTab = screen.getByRole('tab', { name: '浏览器' });
+    fireEvent.click(browserTab);
+    expect(document.querySelector('[data-page-preview] iframe')?.getAttribute('src')).toBe(
+      page.url,
     );
   });
 

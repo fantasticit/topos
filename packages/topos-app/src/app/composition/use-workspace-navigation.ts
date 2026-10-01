@@ -65,12 +65,6 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
    */
   const openArtifactRow = (item: LibraryRow) => {
     const sessionId = state.currentSessionId;
-    /*
-     * **同一份位置同一时刻只立一格**（`ux-design-principles` §4.1）：用户主动去开一份
-     * 文件时，那一格网页让位。不这么做的话，网页那一格按优先级压着文件预览，
-     * 用户点了一下文件却什么都没发生。
-     */
-    page.dismiss();
     void openLibraryRow(
       item,
       {
@@ -171,7 +165,7 @@ function usePagePreview(page: PagePreviewState | null, sessionId: string | null,
   const [dismissed, setDismissed] = useState(0);
   return {
     visible: visiblePagePreview(page, dismissed, sessionId, route),
-    /** 把此刻这一格记为"已关掉"。用户点关闭、或者他自己去开一份文件时都走它。 */
+    /** 把宿主推来的这次打开记为已处理；固定浏览器自己的历史不会因此清空。 */
     dismiss: () => setDismissed(page?.opened ?? 0),
   };
 }

@@ -73,7 +73,14 @@
           "topos-plugin:",
           "http://topos-plugin.localhost"
         ],
-        "frame-src": ["'self'", "data:", "http://127.0.0.1:*", "http://localhost:*", "https:"],
+        "frame-src": [
+          "'self'",
+          "data:",
+          "http://127.0.0.1:*",
+          "http://localhost:*",
+          "http:",
+          "https:"
+        ],
         "object-src": ["'none'"],
         "base-uri": ["'self'"],
         "frame-ancestors": ["'none'"],

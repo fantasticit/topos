@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>侧边栏固定浏览器</title>
+    <style>
+      :root {
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+        color-scheme: light;
+        --window: #f3f3f5;
+        --paper: #ffffff;
+        --muted: #f0f0f2;
+        --line: #dddddf;
+        --text: #1d1d20;
+        --secondary: #6f6f76;
+        --accent: #0878d1;
+        --shadow: 0 24px 64px rgb(0 0 0 / 14%);
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --window: #000000;
+        --paper: #1b1b1e;
+        --muted: #29292d;
+        --line: #37373c;
+        --text: #f4f4f5;
+        --secondary: #a5a5ac;
+        --accent: #5aaeff;
+        --shadow: 0 24px 64px rgb(0 0 0 / 48%);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--window); color: var(--text); }
+      .app { width: 1440px; height: 900px; display: grid; grid-template-columns: 1fr 550px; overflow: hidden; background: var(--paper); }
+      .conversation { position: relative; padding: 42px 52px; background: var(--paper); border-right: 1px solid var(--line); }
+      .title { font-size: 21px; font-weight: 650; }
+      .message { width: 72%; margin-top: 80px; padding: 18px 20px; border-radius: 14px; background: var(--muted); line-height: 1.65; }
+      .composer { position: absolute; left: 52px; right: 52px; bottom: 34px; height: 112px; border: 1px solid var(--line); border-radius: 18px; }
+      .inspector { display: grid; grid-template-rows: 58px minmax(0, 1fr); min-width: 0; background: var(--paper); box-shadow: var(--shadow); }
+      .tabs { display: flex; align-items: end; gap: 26px; padding: 0 22px; border-bottom: 1px solid var(--line); }
+      .tab { height: 58px; display: grid; place-items: center; color: var(--secondary); font-size: 15px; }
+      .tab.active { color: var(--text); font-weight: 650; box-shadow: inset 0 -3px var(--text); }
+      .browser { display: grid; grid-template-rows: 54px minmax(0, 1fr); min-height: 0; }
+      .toolbar { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+      .icon, .open { height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; }
+      .icon { width: 34px; font-size: 17px; }
+      .icon.disabled { color: var(--secondary); opacity: .45; }
+      .address { height: 36px; min-width: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--muted); color: var(--text); font: 14px ui-monospace, "SF Mono", monospace; display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
+      .open { padding: 0 14px; background: var(--accent); color: white; font-weight: 620; }
+      .page { position: relative; overflow: hidden; background: var(--window); }
+      .fake-site { position: absolute; inset: 18px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line); overflow: hidden; }
+      .site-head { height: 68px; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 24px; font-size: 18px; font-weight: 650; }
+      .site-body { padding: 28px 24px; }
+      .site-body h2 { margin: 0 0 12px; font-size: 26px; letter-spacing: -.02em; }
+      .site-body p { margin: 0; color: var(--secondary); line-height: 1.65; }
+      .local { display: inline-flex; margin-top: 26px; padding: 7px 10px; border-radius: 8px; background: var(--muted); color: var(--secondary); font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <section class="conversation">
+        <div class="title">产品站点调试</div>
+        <div class="message">请检查本机开发页面的响应式布局，并把问题逐项修正。</div>
+        <div class="composer"></div>
+      </section>
+      <aside class="inspector">
+        <nav class="tabs" aria-label="侧边栏面板">
+          <span class="tab">任务监控</span>
+          <span class="tab">工作区文件</span>
+          <span class="tab active">浏览器</span>
+          <span class="tab">文件预览</span>
+        </nav>
+        <section class="browser">
+          <div class="toolbar">
+            <button class="icon">←</button>
+            <button class="icon disabled">→</button>
+            <button class="icon">↻</button>
+            <div class="address">http://127.0.0.1:5173/gallery/</div>
+            <button class="open">打开</button>
+          </div>
+          <div class="page">
+            <div class="fake-site">
+              <div class="site-head">本机开发页面</div>
+              <div class="site-body">
+                <h2>预览保持在工作上下文中</h2>
+                <p>远程网站与本机开发地址共用同一份浏览状态。切到文件预览后，浏览地址仍然保留。</p>
+                <span class="local">本机地址 · 127.0.0.1:5173</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+    <script>
+      const theme = new URLSearchParams(location.search).get('theme');
+      if (theme === 'dark') document.documentElement.dataset.theme = 'dark';
+    </script>
+  </body>
+</html>
