@@ -52,7 +52,10 @@ import {
   type StoredSkin,
 } from '@topos/plugin-app-theme';
 import { readUserPets, type StoredDesktopPet } from '@topos/plugin-desktop-pet';
-import { createSkinWatchPool } from './desktop-skin-watch.js';
+import {
+  startPluginBackgroundServices,
+  type PluginBackgroundServices,
+} from './plugin-background-services.js';
 import {
   createSessionPools,
   dropSessionPools,
@@ -165,22 +168,8 @@ export class ToposHost {
   /** 用户与工作区共用的审批策略、长期规则和中央安全审计。 */
   readonly security: HostSecurity;
 
-  /**
-   * 用户往 `<home>/desktop/themes` 里手动放了新主题就当场播出去。
-   *
-   * **主题目录是用户直接用文件管理器操作的地方**：拷一个目录进去、编辑器里改一行
-   * `theme.json`，这些改动一次 RPC 都不经过。不看着它，界面上就只有"重启才看得见"，
-   * 而在那之前没有任何东西说得出为什么。
-   *
-   * 走的是与模型改主题同一条路（`emitDesktop`）：客户端那侧收到就重读一遍配置，
-   * 不必为"谁改的"分两套。占用计数挂在 agent 连接上——没人连着时不留流。
-   */
-  private readonly skinWatch = createSkinWatchPool({
-    home: () => this.process.home,
-    onChange: () => {
-      this.emitDesktop('appearance');
-    },
-  });
+  /** 目录贡献的通用进程级后台服务；连接占用与宿主收场只在这一处编排。 */
+  private readonly pluginBackgroundServices: PluginBackgroundServices;
   private readonly driver: RunDriver;
   /** 见 `HostOptions.transport`：不给即按当前模型档案现造。 */
   readonly transport: ModelTransport | undefined;
@@ -228,6 +217,7 @@ export class ToposHost {
     this.pluginTrust = options.pluginTrust;
     this.onPluginNotice = options.onPluginNotice;
     this.pluginContributions = options.pluginContributions;
+    this.pluginBackgroundServices = startPluginBackgroundServices(this);
     this.heldLocks = new HeldLocks(this.process.docs, this.pid, this.lifecycleId);
     /*
      * **腾出一格就去看还有谁在排队。**
@@ -245,8 +235,7 @@ export class ToposHost {
 
   onEnvelope(listener: FrameListener): () => void {
     this.listeners.add(listener);
-    // 有人连着才看主题目录，见 `skinWatch`。
-    const release = this.skinWatch.retain();
+    const release = this.pluginBackgroundServices.retain();
     return () => {
       release();
       this.listeners.delete(listener);
@@ -263,7 +252,7 @@ export class ToposHost {
     stopConnectorSetups(this);
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.close();
-    this.skinWatch.close();
+    this.pluginBackgroundServices.close();
     for (const workspace of this.workspaces.values()) {
       workspace.dispose();
     }

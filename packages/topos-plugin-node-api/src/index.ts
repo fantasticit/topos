@@ -133,6 +133,21 @@ export interface PluginClientAppearanceAccess {
   changed(): void;
 }
 
+export interface PluginBackgroundServiceContext {
+  readonly home: string;
+  readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
+}
+
+export interface PluginBackgroundServiceHandle {
+  /** 客户端连接期间的可选占用；返回幂等释放函数。 */
+  retain?(): () => void;
+  close(): void;
+}
+
+export interface PluginBackgroundServiceContribution {
+  start(context: PluginBackgroundServiceContext): PluginBackgroundServiceHandle;
+}
+
 export interface PluginPlatformHostConfig {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
 }
@@ -186,4 +201,10 @@ export function runInterceptorContribution(
   runInterceptor: RunInterceptor,
 ): RunInterceptorContribution {
   return Object.freeze({ runInterceptor });
+}
+
+export function backgroundServiceContribution(
+  start: PluginBackgroundServiceContribution['start'],
+): PluginBackgroundServiceContribution {
+  return Object.freeze({ start });
 }

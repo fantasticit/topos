@@ -165,6 +165,47 @@ describe('桌面外观工具的接线', () => {
   });
 });
 
+describe('外观插件后台服务', () => {
+  it('用户手动放入主题后，通过通用后台服务向客户端广播刷新', async () => {
+    await withHost(
+      async (host: ToposHost, home: string) => {
+        await new Promise<void>((resolve, reject) => {
+          let attempt = 0;
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const stop = host.onEnvelope((envelope) => {
+            if (envelope.type !== 'desktop' || envelope.change !== 'appearance') {
+              return;
+            }
+            if (timer !== undefined) {
+              clearTimeout(timer);
+            }
+            stop();
+            resolve();
+          });
+          const writeNext = (): void => {
+            attempt += 1;
+            writeUserSkin(home, {
+              ...SKIN,
+              id: `watched-${String(attempt)}`,
+              name: `监听主题 ${String(attempt)}`,
+            });
+            if (attempt >= 10) {
+              stop();
+              reject(new Error('主题目录连续变化后仍未收到客户端刷新广播。'));
+              return;
+            }
+            // 轮询 tick：每一轮都制造一份新改动，直到文件系统监视器确认已武装。
+            // 间隔大于插件自己的 150ms 静默期，避免下一次写入不断重置防抖。
+            timer = setTimeout(writeNext, 200);
+          };
+          writeNext();
+        });
+      },
+      { pluginContributions },
+    );
+  });
+});
+
 const SKIN: StoredSkin = {
   schemaVersion: 1,
   id: 'ocean-night',

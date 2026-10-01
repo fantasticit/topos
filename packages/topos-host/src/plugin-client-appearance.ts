@@ -11,15 +11,19 @@ export function pluginClientAppearanceExtension(
   host: ToposHost,
 ): Readonly<Record<string, PluginClientAppearanceAccess>> {
   return {
-    [PLUGIN_CLIENT_APPEARANCE_CONFIG_KEY]: {
-      read: () =>
-        (readDesktopConfig(host.process.home).appearance ?? {}) as unknown as Readonly<
-          Record<string, unknown>
-        >,
-      write: (patch) => {
-        writeDesktopConfig(host.process.home, { appearance: patch as DesktopAppearance });
-      },
-      changed: () => host.emitDesktop('appearance'),
+    [PLUGIN_CLIENT_APPEARANCE_CONFIG_KEY]: createPluginClientAppearanceAccess(host),
+  };
+}
+
+export function createPluginClientAppearanceAccess(host: ToposHost): PluginClientAppearanceAccess {
+  return {
+    read: () =>
+      (readDesktopConfig(host.process.home).appearance ?? {}) as unknown as Readonly<
+        Record<string, unknown>
+      >,
+    write: (patch) => {
+      writeDesktopConfig(host.process.home, { appearance: patch as DesktopAppearance });
     },
+    changed: () => host.emitDesktop('appearance'),
   };
 }

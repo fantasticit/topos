@@ -1,0 +1,96 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  backgroundServiceContribution,
+  type PluginBackgroundServiceContext,
+} from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+
+import type { ToposHost } from '@/host.js';
+import { startPluginBackgroundServices } from '@/plugin-background-services.js';
+
+function hostWith(value: unknown, notices: string[] = []): ToposHost {
+  const registry = createPluginContributionRegistry();
+  registry.register(
+    { id: '@fixture/background', version: '1.0.0', generation: 1 },
+    'background-service',
+    'one',
+    value,
+  );
+  return {
+    pluginContributions: registry,
+    process: { home: '/fixture-home' },
+    emitDesktop: () => undefined,
+    onPluginNotice: (line: string) => notices.push(line),
+  } as unknown as ToposHost;
+}
+
+describe('通用插件后台服务', () => {
+  it('由 Host 启动、随客户端占用，并在收场时关闭', () => {
+    const release = vi.fn();
+    const retain = vi.fn(() => release);
+    const close = vi.fn();
+    const start = vi.fn((_context: PluginBackgroundServiceContext) => ({ retain, close }));
+    const services = startPluginBackgroundServices(hostWith(backgroundServiceContribution(start)));
+
+    const drop = services.retain();
+    drop();
+    services.close();
+
+    expect(start).toHaveBeenCalledOnce();
+    expect(start.mock.calls[0]?.[0]).toMatchObject({ home: '/fixture-home' });
+    expect(retain).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('单个服务启动失败被隔离并留下诊断', () => {
+    const notices: string[] = [];
+    const services = startPluginBackgroundServices(
+      hostWith(
+        backgroundServiceContribution(() => {
+          throw new Error('boom');
+        }),
+        notices,
+      ),
+    );
+
+    expect(() => services.close()).not.toThrow();
+    expect(notices).toEqual([
+      '[topos-host] 插件 @fixture/background 后台服务启动失败：Error: boom',
+    ]);
+  });
+
+  it('占用、释放与关闭失败均被隔离并留下诊断', () => {
+    const notices: string[] = [];
+    const services = startPluginBackgroundServices(
+      hostWith(
+        backgroundServiceContribution(() => ({
+          retain() {
+            throw new Error('retain-boom');
+          },
+          close() {
+            throw new Error('close-boom');
+          },
+        })),
+        notices,
+      ),
+    );
+
+    expect(() => services.retain()()).not.toThrow();
+    expect(() => services.close()).not.toThrow();
+    expect(notices).toEqual([
+      '[topos-host] 插件 @fixture/background 后台服务占用失败：Error: retain-boom',
+      '[topos-host] 插件 @fixture/background 后台服务关闭失败：Error: close-boom',
+    ]);
+  });
+
+  it('迁移期旧描述符不是可执行服务，明确跳过', () => {
+    const services = startPluginBackgroundServices(hostWith({ entry: './node.js' }));
+
+    expect(() => {
+      services.retain()();
+      services.close();
+    }).not.toThrow();
+  });
+});

@@ -41,7 +41,11 @@
       "appActions": [],
       "events": [],
       "interceptors": [],
-      "backgroundServices": [],
+      "backgroundServices": [
+        {
+          "id": "theme-directory-watch"
+        }
+      ],
       "providedSlots": [],
       "consumedSlots": []
     }

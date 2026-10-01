@@ -117,6 +117,15 @@ describe('模型档案', () => {
             models: {
               currentId: 'legacy',
               bindings: { 'topos.memory:embedding': 'legacy' },
+              migrationClaims: {
+                legacy: {
+                  'topos.memory:embedding': {
+                    purpose: 'embedding',
+                    inputModalities: ['text'],
+                    outputModalities: ['text'],
+                  },
+                },
+              },
               profiles: [
                 {
                   id: 'legacy',

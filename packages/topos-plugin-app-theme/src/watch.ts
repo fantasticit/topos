@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { themesRoot } from '@topos/plugin-app-theme';
+import type { PluginBackgroundServiceContext } from '@topos/plugin-node-api';
+
+import { themesRoot } from './store.js';
 
 /**
  * 同一批改动的静默期。
@@ -310,4 +312,18 @@ function openWatcher(watch: typeof fs.watch, root: string, onEvent: () => void):
   } catch {
     return watch(root, onEvent);
   }
+}
+
+/** 统一插件后台服务入口；无客户端外观能力时明确退化为空服务。 */
+export function startThemeDirectoryWatch(context: PluginBackgroundServiceContext): SkinWatchPool {
+  if (context.clientAppearance === undefined) {
+    return {
+      retain: () => () => undefined,
+      close: () => undefined,
+    };
+  }
+  return createSkinWatchPool({
+    home: () => context.home,
+    onChange: () => context.clientAppearance?.changed(),
+  });
 }

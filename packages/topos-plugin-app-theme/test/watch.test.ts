@@ -15,15 +15,13 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { themesRoot } from '@topos/plugin-app-theme';
+import { themesRoot } from '@/store.js';
 import {
   coalescedNotifier,
   createSkinWatchPool,
   watchUserSkins,
   type WatchTimers,
-} from '@/desktop-skin-watch.js';
-import { ToposHost } from '@/host.js';
-import type { AgentEnvelope } from '@/types.js';
+} from '@/watch.js';
 
 const dirs: string[] = [];
 const watches: Array<{ close: () => void }> = [];
@@ -776,37 +774,5 @@ describe('按占用计数开合', () => {
     late();
 
     expect([watcher.opens(), watcher.closes()]).toEqual([1, 1]);
-  });
-});
-
-describe('宿主把主题目录的改动播给连着的客户端', () => {
-  it('手动放进一个主题目录，客户端当场收到 desktop/appearance', async () => {
-    const home = await tempHome();
-    const host = new ToposHost({ home, homedir: home });
-    try {
-      const seen = new Promise<AgentEnvelope>((resolve) => {
-        const stop = host.onEnvelope((envelope) => {
-          if (envelope.type === 'desktop') {
-            stop();
-            resolve(envelope);
-          }
-        });
-      });
-
-      // 这一条走真的静默期（宿主没有注入定时器的口子），探针必须比它稀。
-      await changeUntilNoticed(
-        seen,
-        (seq) => {
-          fs.mkdirSync(path.join(themesRoot(home), `hand-made-${String(seq)}`), {
-            recursive: true,
-          });
-        },
-        400,
-      );
-
-      await expect(seen).resolves.toEqual({ type: 'desktop', change: 'appearance' });
-    } finally {
-      host.dispose();
-    }
   });
 });

@@ -110,8 +110,8 @@ export async function withHost<T>(
     /**
      * 在**宿主造出来之前**往数据根里铺东西。
      *
-     * 时机是有讲究的，不是随手挑的：宿主的主题目录监视（`desktop-skin-watch.ts`）在
-     * 第一个 `onEnvelope` 时才开流（`host.ts` 的 `skinWatch.retain()`），而铺在**那之后**
+     * 时机是有讲究的，不是随手挑的：插件后台服务在第一个 `onEnvelope` 时才取得客户端
+     * 占用并开流，而铺在**那之后**
      * 的字节会被它当成"用户刚放了一份新主题"，150ms 后补一条 `desktop/appearance`
      * 广播——`desktop-theme-wire.test.ts` 那条 flaky 就是这么来的。
      *
