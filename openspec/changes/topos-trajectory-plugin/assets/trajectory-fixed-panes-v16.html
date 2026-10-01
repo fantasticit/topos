@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>轨迹弹窗固定双栏</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body { padding: 32px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 14px/1.55 var(--font); }
+      .sheet { max-width: 1360px; margin: 0 auto; }
+      .meta { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+      h1, p { margin: 0; }
+      h1 { font-size: 20px; letter-spacing: -0.02em; }
+      .note, .muted { color: hsl(var(--foreground) / .6); }
+      .modal { display: grid; height: min(720px, calc(100vh - 112px)); min-height: 520px; grid-template-rows: 52px minmax(0, 1fr); overflow: hidden; border-radius: var(--radius-panel); background: hsl(var(--card)); box-shadow: var(--shadow-xl); }
+      .modal-head { display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid hsl(var(--border)); }
+      .modal-head strong { font-size: 16px; }
+      .session { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: hsl(var(--foreground) / .58); }
+      .close { font-size: 20px; color: hsl(var(--foreground) / .58); }
+      .split { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr) 420px; }
+      .primary, .detail { display: grid; min-height: 0; overflow: hidden; }
+      .primary { grid-template-rows: 42px 118px minmax(0, 1fr); }
+      .detail { grid-template-rows: 54px 40px minmax(0, 1fr); border-left: 1px solid hsl(var(--border)); }
+      .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 16px; border-bottom: 1px solid hsl(var(--border)); }
+      .segmented { display: flex; padding: 2px; border-radius: var(--radius-control); background: hsl(var(--muted)); }
+      .segment { padding: 4px 12px; border-radius: var(--radius-chip); }
+      .segment.active { background: hsl(var(--card)); box-shadow: var(--shadow-sm); }
+      .search { width: min(320px, 45%); padding: 5px 10px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); color: hsl(var(--foreground) / .5); }
+      .timeline { padding: 10px 16px 12px; border-bottom: 1px solid hsl(var(--border)); }
+      .lane { display: grid; min-height: 24px; align-items: center; grid-template-columns: 42px minmax(0, 1fr); }
+      .track { display: flex; align-items: center; height: 9px; gap: 8px; background: hsl(var(--foreground) / .045); }
+      .mark { display: block; width: 8px; height: 9px; border-radius: 1px; }
+      .input { background: hsl(var(--tone-green)); } .model { background: hsl(var(--tone-violet)); } .tool { background: hsl(var(--tone-amber)); }
+      .selected { outline: 2px solid hsl(var(--foreground)); outline-offset: 2px; }
+      .ledger, .detail-body { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+      .run { display: flex; align-items: center; justify-content: space-between; min-height: 54px; padding: 8px 16px; }
+      .row { display: grid; min-height: 38px; align-items: center; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 12px; padding: 6px 16px; }
+      .row.active { background: hsl(var(--active-bg)); }
+      .kind { padding: 3px 7px; border-radius: var(--radius-chip); color: hsl(var(--tone-green)); background: hsl(var(--tone-green) / .1); font-weight: 580; }
+      .summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .detail-head { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid hsl(var(--border)); }
+      .detail-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tabs { display: flex; align-items: flex-end; gap: 18px; padding: 0 14px; border-bottom: 1px solid hsl(var(--border)); }
+      .tab { display: grid; height: 40px; place-items: center; }
+      .tab.active { border-bottom: 2px solid hsl(var(--foreground)); font-weight: 600; }
+      .detail-body { padding: 16px 18px 80px; }
+      .detail-body p { margin-bottom: 18px; }
+      .caption { margin-top: 12px; color: hsl(var(--foreground) / .58); font-size: 12px; }
+      @media (max-width: 840px) { body { padding: 8px; } .modal { height: calc(100vh - 16px); } .split { grid-template-columns: 1fr; } .detail { position: absolute; inset: 52px 0 0 54px; background: hsl(var(--card)); } }
+    </style>
+  </head>
+  <body>
+    <main class="sheet">
+      <header class="meta"><div><h1>S16 · 固定双栏滚动边界 · v16 · 初稿</h1><p class="note">弹窗整体固定；账本与详情各自滚动；时间线保留语义色。</p></div><strong>2026-10-01</strong></header>
+      <section class="modal" role="dialog" aria-label="轨迹">
+        <header class="modal-head"><strong>轨迹</strong><span class="session">分析长会话中的运行过程</span><span class="close">×</span></header>
+        <div class="split">
+          <section class="primary">
+            <div class="toolbar"><div class="segmented"><span class="segment active">顺序</span><span class="segment">时间</span></div><div class="search">搜索记录、工具或状态</div></div>
+            <div class="timeline">
+              <div class="lane"><span>输入</span><div class="track"><i class="mark input"></i><i class="mark input"></i><i class="mark input selected"></i><i class="mark input"></i></div></div>
+              <div class="lane"><span>模型</span><div class="track"><i class="mark model"></i><i class="mark model"></i><i class="mark model"></i><i class="mark model"></i></div></div>
+              <div class="lane"><span>工具</span><div class="track"><i class="mark tool"></i><i class="mark tool"></i><i class="mark tool"></i><i class="mark tool"></i></div></div>
+            </div>
+            <div class="ledger">
+              <div class="run"><strong>第 1 次运行</strong><span class="muted">1 轮 · 33 次模型请求</span><span class="muted">1604.7 秒</span></div>
+              <div class="row active"><span class="kind">系统提示</span><span class="summary">遵循工作区规范并核验最终结果。</span><span class="muted">瞬时记录</span></div>
+              <div class="row"><span class="kind">工具清单</span><span class="summary">本轮启用 99 个工具：Read、Write、Edit、Glob 等</span><span class="muted">瞬时记录</span></div>
+              <div class="row"><span class="kind">记忆上下文</span><span class="summary">本轮没有可用记忆</span><span class="muted">未记录</span></div>
+              <div class="row"><span class="kind">运行提醒</span><span class="summary">提醒：回答与思考都使用用户提问所使用的语言。</span><span class="muted">未记录</span></div>
+              <div class="row"><span class="kind">用户输入</span><span class="summary">分析当前数据并生成可交互结果。</span><span class="muted">瞬时记录</span></div>
+              <div class="row"><span class="kind">助手消息</span><span class="summary">我会先读取数据结构与关键约束。</span><span class="muted">未记录</span></div>
+              <div class="row"><span class="kind">读取文件</span><span class="summary">返回 29309 个字符</span><span class="muted">84 毫秒</span></div>
+              <div class="row"><span class="kind">审批请求</span><span class="summary">Bash 发起进程执行操作</span><span class="muted">1.8 秒</span></div>
+              <div class="row"><span class="kind">审批结果</span><span class="summary">已允许本次操作</span><span class="muted">瞬时记录</span></div>
+              <div class="row"><span class="kind">Bash</span><span class="summary">返回 410 个字符</span><span class="muted">34 毫秒</span></div>
+              <div class="row"><span class="kind">助手消息</span><span class="summary">继续核验布局和交互细节。</span><span class="muted">未记录</span></div>
+            </div>
+          </section>
+          <aside class="detail">
+            <header class="detail-head"><span class="kind">系统提示</span><strong>遵循工作区规范并核验最终结果。</strong></header>
+            <nav class="tabs"><span class="tab">概述</span><span class="tab active">内容</span><span class="tab">来源</span></nav>
+            <div class="detail-body"><p><strong>运行时</strong></p><p>你在一个 Agent 运行时里工作。当前工作区根目录是 /workspace/project。</p><p>你看到的每一次输入都已记录，重放时会原样出现。结论与交付物要落到工作区或产物里，不能只写在对话中。</p><p><strong>核验</strong></p><p>弹窗外框保持固定高度。左侧账本与右侧详情拥有相同的可用高度，但滚动位置互不影响。标题、工具栏、时间线、详情标题和标签保持固定。</p><p>时间线标记在静止、指向、键盘聚焦和选中状态下始终保留输入、模型、工具各自的语义色。</p></div>
+          </aside>
+        </div>
+      </section>
+      <p class="caption">验收：弹窗高度不随内容变化；两栏分别出现滚动条；左侧控制与账本共享 16px 起始轴；滚动到底没有额外占位高度。</p>
+    </main>
+    <script>if (new URLSearchParams(location.search).get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';</script>
+  </body>
+</html>
