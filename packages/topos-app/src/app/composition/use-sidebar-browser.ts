@@ -9,8 +9,8 @@ import {
   reloadBrowser,
   type BrowserAddressError,
   type BrowserNavigation,
-} from '@/features/conversation/model/browser-navigation.js';
-import type { PagePreviewState } from '@/features/conversation/index.js';
+  type PagePreviewState,
+} from '@/features/conversation/index.js';
 
 export interface SidebarBrowserState {
   readonly url: string | null;

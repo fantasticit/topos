@@ -165,8 +165,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { visiblePreview } = view;
   /*
    * 交给转录的事件回调在这里钉住身份：转录是 `memo` 过、按身份比较入参的，而这几样在
-   * 上游每次渲染都现造。本组件每帧都渲染，钉住的回调因此始终指向最新那一份逻辑——
-   * 「打开文件」捕获着预览列此刻的状态，拿旧的那份会关不掉网页那一格。
+   * 上游每次渲染都现造。稳定身份避免无关帧重画整份转录，同时转发到最新实现，免得事件
+   * 回调停在旧会话或旧工作区的闭包上。
    */
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
   const openLibrary = useStableCallback(() => props.onOpenLibrary());

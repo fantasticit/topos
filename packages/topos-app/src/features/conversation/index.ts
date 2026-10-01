@@ -47,6 +47,17 @@ export {
   visiblePagePreview,
   type PagePreviewState,
 } from '@/features/conversation/ui/preview/visible-page-preview.js';
+export {
+  browserUrlOf,
+  createBrowserNavigation,
+  moveBrowserNavigation,
+  navigateBrowser,
+  normalizeBrowserAddress,
+  reloadBrowser,
+  type BrowserAddressError,
+  type BrowserAddressResult,
+  type BrowserNavigation,
+} from '@/features/conversation/model/browser-navigation.js';
 
 /**
  * 对话区与预览区之间那根分隔条。
