@@ -19,7 +19,7 @@ import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/use-appearance-sync.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { userSkinOf } from '@/shared/theme/skin.js';
-import { createFakeHost } from '../fake-host.js';
+import { createAppearanceFakeHost } from '../fake-host.js';
 
 const pictured = userSkinOf('data:image/png;base64,aa', {
   appearance: 'dark',
@@ -31,8 +31,8 @@ const pictured = userSkinOf('data:image/png;base64,aa', {
   },
 });
 
-function hostThatRefusesSave(): ReturnType<typeof createFakeHost> {
-  const host = createFakeHost();
+function hostThatRefusesSave(): ReturnType<typeof createAppearanceFakeHost> {
+  const host = createAppearanceFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     if (method === 'desktop.skin.save') {
@@ -93,7 +93,7 @@ describe('存主题失败不许无声', () => {
 
   it('换一条通道之后把没存上的皮肤补写下去', async () => {
     const first = hostThatRefusesSave();
-    const second = createFakeHost();
+    const second = createAppearanceFakeHost();
     let apply!: () => void;
     let reconnect!: () => void;
 

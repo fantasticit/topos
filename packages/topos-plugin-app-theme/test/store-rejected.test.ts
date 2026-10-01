@@ -12,7 +12,7 @@
  * 所以判据落在 `theme_list` **交出去的那份返回值**上（那是模型真正读到的东西），
  * 不是某处内部状态：被拒的那份要带着 id 与**具体哪一项不对**一起出现。
  */
-import { readUserSkins } from '@topos/plugin-app-theme';
+import { readUserSkins } from '@/store.js';
 
 import fs from 'node:fs';
 import os from 'node:os';

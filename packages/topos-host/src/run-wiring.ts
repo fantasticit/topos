@@ -675,7 +675,7 @@ function extensionsOf(
     /*
      * **桌面外观：这一块开着才装**。它此前是宿主的 `extraTools` 里两个互斥分支中的
      * 一个——而 `extraTools` 是一个字段，后写的把前一个整个盖掉，本文件真的为它栽过
-     * 一次。现在它是 `@topos/plugin-app-theme` 的工具贡献，走 `toolExtensions`（数组）。
+     * 一次。现在它由目录贡献工具扩展，走 `toolExtensions`（数组）。
      */
     ...(facts.appTheme ? pluginClientAppearanceExtension(input.host) : {}),
     /*

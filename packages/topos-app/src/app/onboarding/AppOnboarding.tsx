@@ -7,7 +7,7 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { reportTo } from '@/shared/lib/report-error.js';
-import type { ModelPurposeOption } from '@/features/models/model/model-purpose-options.js';
+import type { ModelPurposeOption } from '@/features/models/model/index.js';
 interface AppOnboardingProps {
   readonly externalEntry?: boolean;
   readonly onExternalAgent?: (() => void) | undefined;

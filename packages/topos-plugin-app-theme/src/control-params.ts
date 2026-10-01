@@ -1,5 +1,5 @@
 /**
- * `desktop.skin.save` 的**入参映射**：把客户端发来的那袋 JSON 变成一份可以落盘的主题。
+ * `theme.skin.save` 的**入参映射**：把客户端发来的那袋 JSON 变成一份可以落盘的主题。
  *
  * ## 为什么它从 `control.ts` 里搬了出来
  *
@@ -63,16 +63,24 @@
  * 中文。归一必须与挑同时做（挑完再归一就多一趟遍历，且中间那份没归一的值有机会被别处
  * 读走），所以它是设计使然；而今天更走不到——判定在挑之前就把认不出的写法拒了。
  */
-import {
-  pickPaletteExtras,
-  pickThemeExtras,
-  readUserSkin,
-  skinDraftProblem,
-  type StoredSkin,
-} from '@topos/plugin-app-theme';
+import { pickPaletteExtras, pickThemeExtras } from './schema.js';
+import { skinDraftProblem } from './check.js';
+import { readUserSkin, type StoredSkin } from './store.js';
 
-import { HostError } from './errors.js';
-import { asRecord, optionalString, requiredString } from './json-rpc.js';
+import { asRecord, ControlError, requiredString } from '@topos/core/plugin-control';
+
+function optionalString(params: Record<string, unknown>, field: string): string | undefined {
+  const value = params[field];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new ControlError('INVALID_PARAMS', `${field} 必须是非空字符串。`, {
+      rpcCode: -32602,
+    });
+  }
+  return value;
+}
 
 export function storedSkinOf(home: string, params: Record<string, unknown>): StoredSkin {
   /*
@@ -88,7 +96,7 @@ export function storedSkinOf(home: string, params: Record<string, unknown>): Sto
     readUserSkin(home, typeof params.id === 'string' ? params.id : ''),
   );
   if (problem !== undefined) {
-    throw new HostError('INVALID_PARAMS', problem, { rpcCode: -32602 });
+    throw new ControlError('INVALID_PARAMS', problem, { rpcCode: -32602 });
   }
   const colors = asRecord(params.colors, 'colors');
   return {

@@ -14,7 +14,6 @@ import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
 import { BACKGROUND_METHODS, handleBackground } from './background-rpc.js';
-import { storedSkinOf } from './control-skin-params.js';
 import { appearancePatchOf } from './control-appearance-params.js';
 import { failWorkspace, HostError, isHostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -208,9 +207,6 @@ const METHODS: Record<string, MethodHandler> = {
     writeBool(host.process.home, 'petIndependent', requiredBoolean(params, 'enabled')),
   'desktop.remember-client-notifications': (host, params) =>
     writeBool(host.process.home, 'clientNotifications', requiredBoolean(params, 'enabled')),
-  'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(host.process.home, params)),
-  'desktop.skin.list': (host) => host.listSkins(),
-  'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
   'desktop.pet.list': (host) => listDesktopPetsWhenEnabled(host),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),

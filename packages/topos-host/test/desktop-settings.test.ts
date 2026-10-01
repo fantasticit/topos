@@ -50,23 +50,9 @@ describe('桌面端设置', () => {
     });
   });
 
-  it('记下皮肤后换一个 Host 实例还能读回来，且不抹掉工作区', async () => {
+  it('记下外观后换一个 Host 实例还能读回来，且不抹掉工作区', async () => {
     await withHost(async (host, home) => {
       await host.rememberWorkspace('ws-b');
-      await host.saveSkin({
-        schemaVersion: 1,
-        id: 'user-aa',
-        name: '我的主题',
-        origin: 'user',
-        appearance: 'dark',
-        hero: 'data:image/png;base64,aa',
-        colors: {
-          accent: '#E0B458',
-          secondary: '#7A86D8',
-          surface: '#171A2E',
-          text: '#F0E6C8',
-        },
-      });
       await host.rememberAppearance({
         scheme: 'dark',
         skinId: 'user-aa',
@@ -78,16 +64,13 @@ describe('桌面端设置', () => {
       const again = new ToposHost({ home, homedir: home, env: {} });
       try {
         const settings = await again.desktopSettings();
-        const skins = await again.listSkins();
         expect([
           settings.workspaceId,
           settings.appearance?.skinId,
           settings.appearance?.scheme,
           settings.appearance?.petVisible,
           settings.appearance?.petScale,
-          skins[0]?.id,
-          skins[0]?.hero?.startsWith('data:image/'),
-        ]).toEqual(['ws-b', 'user-aa', 'dark', false, 4, 'user-aa', true]);
+        ]).toEqual(['ws-b', 'user-aa', 'dark', false, 4]);
       } finally {
         again.dispose();
       }

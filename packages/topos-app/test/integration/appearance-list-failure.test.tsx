@@ -19,7 +19,7 @@ import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 import { adoptAppearance } from '@/features/preferences/data/appearance-sync.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createAppearanceFakeHost } from '../fake-host.js';
 
 const OCEAN = {
   schemaVersion: 1,
@@ -40,8 +40,8 @@ const SAND = {
 };
 
 /** 一台盘上有两套主题的机器；`listBroken` 一翻，`skin.list` 就开始失败。 */
-function listableHost(flags: { listBroken: boolean }): ReturnType<typeof createFakeHost> {
-  const host = createFakeHost();
+function listableHost(flags: { listBroken: boolean }): ReturnType<typeof createAppearanceFakeHost> {
+  const host = createAppearanceFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     if (method === 'desktop.settings') {

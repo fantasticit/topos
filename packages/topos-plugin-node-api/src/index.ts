@@ -148,6 +148,21 @@ export interface PluginBackgroundServiceContribution {
   start(context: PluginBackgroundServiceContext): PluginBackgroundServiceHandle;
 }
 
+export interface PluginControlContext {
+  readonly home: string;
+  readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
+}
+
+export interface PluginControlContribution {
+  readonly api: 'topos.platform-control.v1';
+  readonly methods: readonly string[];
+  handle(
+    context: PluginControlContext,
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<unknown>;
+}
+
 export interface PluginPlatformHostConfig {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
 }
@@ -207,4 +222,15 @@ export function backgroundServiceContribution(
   start: PluginBackgroundServiceContribution['start'],
 ): PluginBackgroundServiceContribution {
   return Object.freeze({ start });
+}
+
+export function controlContribution(
+  methods: readonly string[],
+  handle: PluginControlContribution['handle'],
+): PluginControlContribution {
+  return Object.freeze({
+    api: 'topos.platform-control.v1',
+    methods: Object.freeze([...methods]),
+    handle,
+  });
 }

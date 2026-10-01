@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 import { userSkinOf } from '@/shared/theme/skin.js';
-import { createFakeHost } from '../fake-host.js';
+import { createAppearanceFakeHost } from '../fake-host.js';
 
 const pictured = userSkinOf('data:image/png;base64,aa', {
   appearance: 'dark',
@@ -35,7 +35,7 @@ afterEach(() => {
 
 describe('外观存不下去要看得见', () => {
   it('宿主拒了 skin.save，界面上出现错误出口', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.skin.save') {

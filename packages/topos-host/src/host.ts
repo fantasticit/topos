@@ -45,12 +45,6 @@ import {
   type DesktopAppearance,
   type DesktopConfig,
 } from './desktop-config.js';
-import {
-  readUserSkins,
-  removeUserSkin,
-  writeUserSkin,
-  type StoredSkin,
-} from '@topos/plugin-app-theme';
 import { readUserPets, type StoredDesktopPet } from '@topos/plugin-desktop-pet';
 import {
   startPluginBackgroundServices,
@@ -503,16 +497,7 @@ export class ToposHost {
     dropPromptCaches(this.workspaces.values());
   }
 
-  async saveSkin(skin: StoredSkin): Promise<void> {
-    writeUserSkin(this.process.home, skin);
-  }
-
-  listSkins = (): readonly StoredSkin[] => readUserSkins(this.process.home);
   listDesktopPets = (): readonly StoredDesktopPet[] => readUserPets(this.process.home);
-
-  async removeSkin(id: string): Promise<void> {
-    removeUserSkin(this.process.home, id);
-  }
 
   /**
    * 本工作区的会话：**内存里活着的 + 盘上留下的**。

@@ -3,6 +3,7 @@ import type {
   PreferenceAction,
   StoredAppearance,
 } from '@/features/preferences/model/preferences-state.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 import {
   isChannelHex,
@@ -40,7 +41,7 @@ export async function pullAppearance(
   const requestId = composerShortcutHydrationRequestId;
   dispatch({ type: 'begin-composer-send-shortcut-hydration', requestId });
   // 两次读盘互不依赖，同时发出去；设置先回来就先把快捷键落地，不等皮肤清单。
-  const listing = settled(bridge.call('desktop.skin.list'));
+  const listing = settled(callPluginControl(bridge, 'theme.skin.list'));
   const petListing = settled(bridge.call('desktop.pet.list'));
   const stored = await bridge.call('desktop.settings');
   const composerSendShortcut = composerSendShortcutOf(stored);
@@ -68,7 +69,7 @@ export async function adoptAppearance(
   bridge: HostBridge,
   dispatch: (action: PreferenceAction) => void,
 ): Promise<{ listed: readonly string[] }> {
-  const listing = settled(bridge.call('desktop.skin.list'));
+  const listing = settled(callPluginControl(bridge, 'theme.skin.list'));
   const petListing = settled(bridge.call('desktop.pet.list'));
   const settings = asSettings(await bridge.call('desktop.settings'));
   // 读不出来就抛，理由见 `pullAppearance`。这一条比那一条更要紧：推送**没有第二次
@@ -130,7 +131,7 @@ export async function adoptAppearance(
 
 export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapshot): Promise<void> {
   if (state.skin.origin === 'user') {
-    await bridge.call('desktop.skin.save', { ...state.skin });
+    await callPluginControl(bridge, 'theme.skin.save', { ...state.skin });
   }
   await bridge.call('desktop.remember-appearance', {
     scheme: state.scheme,

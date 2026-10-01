@@ -36,7 +36,11 @@
         }
       ],
       "prompts": [],
-      "controls": [],
+      "controls": [
+        "theme.skin.save",
+        "theme.skin.list",
+        "theme.skin.remove"
+      ],
       "surfaces": [],
       "appActions": [],
       "events": [],

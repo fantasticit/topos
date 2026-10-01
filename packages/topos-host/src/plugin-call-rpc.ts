@@ -1,18 +1,26 @@
 import type { OwnedPluginContribution, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import type { PluginControlContribution } from '@topos/plugin-node-api';
 
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 import { assertPluginSurfaceControlSession } from './plugin-surface.js';
+import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
 
-interface ControlContributionLike {
+interface LegacyControlContributionLike {
   readonly methods: readonly string[];
   readonly handle: (
     context: ToposHost,
     method: string,
     params: Record<string, unknown>,
   ) => Promise<unknown>;
+}
+
+type ControlContributionLike = LegacyControlContributionLike | PluginControlContribution;
+
+function isPlatformControl(control: ControlContributionLike): control is PluginControlContribution {
+  return 'api' in control && control.api === 'topos.platform-control.v1';
 }
 
 function callablePlugin(host: ToposHost, pluginId: string): PluginRuntimeCatalogEntry {
@@ -87,5 +95,15 @@ export async function callPluginControl(
     });
   }
   const input = params.params === undefined ? {} : asRecord(params.params, 'params.params');
-  return registeredControl(host, pluginId, method).handle(host, method, input);
+  const control = registeredControl(host, pluginId, method);
+  return isPlatformControl(control)
+    ? control.handle(
+        {
+          home: host.process.home,
+          clientAppearance: createPluginClientAppearanceAccess(host),
+        },
+        method,
+        input,
+      )
+    : control.handle(host, method, input);
 }

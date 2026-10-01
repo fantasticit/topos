@@ -21,7 +21,7 @@ import { useAppearanceSync } from '@/features/preferences/application/use-appear
 import { parseClientEnvelope } from '@/platform/host/contracts/client-envelope.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createAppearanceFakeHost } from '../fake-host.js';
 
 afterEach(() => {
   cleanup();
@@ -49,8 +49,8 @@ const SAND = {
 function themedHost(current: {
   skinId?: string;
   scheme?: string;
-}): ReturnType<typeof createFakeHost> {
-  const host = createFakeHost();
+}): ReturnType<typeof createAppearanceFakeHost> {
+  const host = createAppearanceFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     host.calls.push(params === undefined ? { method } : { method, params });

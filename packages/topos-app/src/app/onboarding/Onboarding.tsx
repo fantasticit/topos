@@ -10,8 +10,10 @@ import {
 } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { canPickFolderPath, pickFolderPath } from '../../platform/desktop/pick-folder.js';
-import type { ModelPurposeOption } from '@/features/models/model/model-purpose-options.js';
-import { CORE_MODEL_PURPOSE_OPTIONS } from '@/features/models/model/model-purpose-options.js';
+import {
+  CORE_MODEL_PURPOSE_OPTIONS,
+  type ModelPurposeOption,
+} from '@/features/models/model/index.js';
 import {
   ONBOARDING_STEPS,
   missingSteps,

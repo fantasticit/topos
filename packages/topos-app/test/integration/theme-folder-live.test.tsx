@@ -19,7 +19,7 @@ import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/use-appearance-sync.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createAppearanceFakeHost } from '../fake-host.js';
 
 afterEach(() => {
   cleanup();
@@ -38,8 +38,8 @@ const OCEAN = {
 const DROPPED_IN = { ...OCEAN, id: 'hand-made', name: '手放进来的' };
 
 /** 盘上的主题清单由 `shelf` 说了算，随时可以换一份——正是用户往目录里拷东西那一刻。 */
-function shelvedHost(shelf: { skins: unknown[] }): ReturnType<typeof createFakeHost> {
-  const host = createFakeHost();
+function shelvedHost(shelf: { skins: unknown[] }): ReturnType<typeof createAppearanceFakeHost> {
+  const host = createAppearanceFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     host.calls.push(params === undefined ? { method } : { method, params });

@@ -7,7 +7,7 @@
  *
  *  1. **WebSocket 分片**。壳是 WKWebView，对大文本会拆成「TEXT FIN=0 +
  *     CONTINUATION*」。控制面是自写的帧解码，把每一帧当一条完整消息时，
- *     第一片就是不完整的 JSON——`desktop.skin.save` 那次调用压根到不了宿主。
+ *     第一片就是不完整的 JSON——那次 control 调用压根到不了宿主。
  *  2. **扩展长度编码**。几 MB 的分片单帧也会超过 125 字节，走 16 位或 64 位长度字段。
  *     只用短帧测过的解码器在这里会读错偏移。
  *  3. **保存顺序**。先记住 `skinId` 再存皮肤的话，皮肤那一步失败时盘上留下的是一个
@@ -17,34 +17,10 @@
  * 一张 3 MB 的 data URL 进去，读回来必须一个字节不差。
  */
 import { PassThrough } from 'node:stream';
-import { mkdtemp, rm } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { dispatchControl } from '@/control.js';
-import { ToposHost } from '@/host.js';
-import { readUserSkin } from '@topos/plugin-app-theme';
 import { attachWs } from '@/ws.js';
-
-const dirs: string[] = [];
-const hosts: ToposHost[] = [];
-
-afterEach(async () => {
-  hosts.splice(0).forEach((one) => {
-    one.dispose();
-  });
-  await Promise.all(dirs.splice(0).map((one) => rm(one, { recursive: true, force: true })));
-});
-
-async function tempHost(): Promise<{ host: ToposHost; home: string }> {
-  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-skinbig-'));
-  dirs.push(home);
-  const host = new ToposHost({ home, homedir: home, env: {} });
-  hosts.push(host);
-  return { host, home };
-}
 
 /** 一张**大**图：3 MB 的 base64 载荷，与用户真的拖进来的那种量级相当。 */
 function bigDataUrl(): string {
@@ -111,7 +87,7 @@ async function waitFor(label: string, ready: () => boolean): Promise<void> {
   }
 }
 
-describe('几 MB 的主题图走控制面', () => {
+describe('几 MB 的载荷走控制面', () => {
   it('拆成上百帧发过来，宿主拼得回同一条调用', async () => {
     const socket = new PassThrough();
     const seen: string[] = [];
@@ -121,7 +97,7 @@ describe('几 MB 的主题图走控制面', () => {
     const message = JSON.stringify({
       jsonrpc: '2.0',
       id: 1,
-      method: 'desktop.skin.save',
+      method: 'fixture.large',
       params: skinPayload(bigDataUrl()),
     });
 
@@ -131,22 +107,6 @@ describe('几 MB 的主题图走控制面', () => {
 
     expect(seen).toHaveLength(1);
     expect(seen[0]).toBe(message);
-  });
-
-  it('拼回来那条调用真的把图写进了盘上，且读回来一字节不差', async () => {
-    const { host, home } = await tempHost();
-    const hero = bigDataUrl();
-
-    const response = (await dispatchControl(host, {
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'desktop.skin.save',
-      params: skinPayload(hero),
-    })) as { error?: unknown };
-
-    expect(response.error).toBeUndefined();
-    // **判据落在盘上**：不是"调用没抛错"。刷新之后界面读的正是这一份。
-    expect(readUserSkin(home, 'photo-skin')?.hero).toBe(hero);
   });
 
   it('单帧但超过 125 字节的长度编码也认——扩展长度那两档不能只支持短帧', async () => {

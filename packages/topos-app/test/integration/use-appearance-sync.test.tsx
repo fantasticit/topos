@@ -13,7 +13,7 @@ import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/use-appearance-sync.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { userSkinOf } from '@/shared/theme/skin.js';
-import { createFakeHost } from '../fake-host.js';
+import { createAppearanceFakeHost } from '../fake-host.js';
 
 const pictured = userSkinOf('data:image/png;base64,aa', {
   appearance: 'dark',
@@ -41,7 +41,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -86,7 +86,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
   });
 
   it('清单是空的、只记得皮肤标识时，灌回失败也不准把原生写回去', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -128,7 +128,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
   });
 
   it('灌回结束之后选中用户皮肤，会把清单写给宿主', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     let apply!: (skin: typeof pictured) => void;
 
     function Harness() {
@@ -171,7 +171,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
  */
 describe('只改一格也要记到盘上', () => {
   it('桌宠显示偏好', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     let dispatchApp: (action: Parameters<typeof reduceApp>[1]) => void = () => undefined;
     function Harness() {
       const [state, dispatch] = useReducer(reduceApp, initialState());
@@ -202,7 +202,7 @@ describe('只改一格也要记到盘上', () => {
     ['motion', { motion: 'reduced' }],
     ['fontSmoothing', { fontSmoothing: false }],
   ] as const)('%s', async (field, patch) => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -257,7 +257,7 @@ describe('只改壁纸叠加也要记到盘上', () => {
     ['maskOpacity', { maskOpacity: 0.3 }],
     ['panelOpacity', { panelOpacity: 0.8 }],
   ] as const)('%s', async (field, patch) => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {

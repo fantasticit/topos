@@ -32,7 +32,7 @@ import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { contextUsageLoader } from '@/features/conversation/data/index.js';
 import { SubmitError } from '@/features/conversation/index.js';
-import { modelPurposeOptionsOf } from '@/features/models/model/model-purpose-options.js';
+import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
 import { useCallback, useMemo, useReducer } from 'react';
 
 import { StartupCurtainGate } from '@/app/bootstrap/StartupCurtain.js';

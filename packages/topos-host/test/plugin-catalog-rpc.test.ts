@@ -76,6 +76,7 @@ describe('plugin.list', () => {
                 description: '证明宿主只投影公共插件契约。',
                 icon: null,
               },
+              controls: [],
               surfaces: [
                 {
                   id: 'fixture-workspace',

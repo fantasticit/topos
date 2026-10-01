@@ -10,7 +10,7 @@
 
 保护集合为 `topos-core`、`topos-host`、`topos-app`、`topos-cli`、`topos-desktop`。基线扫描
 命令使用具体 manifest 包名的闭合集合执行 `rg -n`；基线共命中 **1142** 行，当前为
-**1077** 行。表中 `C/H/A/L/D`
+**1053** 行。表中 `C/H/A/L/D`
 依次表示 core/host/app/cli/desktop 的命中行数。数字不是工作量估算，只是防止引用在迁移中
 被漏掉或改名藏匿；最终验收值必须全部为 `0/0/0/0/0`。
 
@@ -33,7 +33,7 @@
 | `@topos/plugin-context`             | tool · prompt · event · 3 interceptors                                         |   25/12/1/6/0 | tool/interceptor descriptor                                                              | core compaction/spill/event；host/CLI 策略与窗口配置；app 用量接口；平台测试                                                        | 待迁出 |
 | `@topos/plugin-artifact`            | 4 tools · prompt · interceptor                                                 |  16/30/5/11/0 | tool/interceptor descriptor                                                              | core artifact/library 类型与 scope path；host library/RPC；app 卡片/页面；CLI/host 配置；平台测试                                   | 待迁出 |
 | `@topos/plugin-skill`               | 2 tools · prompt                                                               |  27/28/4/17/1 | `Skill` 与 `skill_install` 均由插件 runtime 贡献                                         | core skill/expert 默认行为与 path；host skill RPC/来源与旧 fallback；app 页面；CLI 命令/来源与旧 fallback；desktop 打包；测试/alias | 待迁出 |
-| `@topos/plugin-app-theme`           | 4 tools · background service                                                   |    0/24/7/0/0 | tool descriptor；主视觉媒体识别与主题目录监听归插件所有                                  | host 主题 RPC；app 设置与 surface；测试/alias                                                                                       | 待迁出 |
+| `@topos/plugin-app-theme`           | 4 tools · 3 controls · background service                                      |     0/0/7/0/0 | 工具、主题存取 control、主视觉媒体识别与主题目录监听均归插件所有                         | app 设置、surface、gallery 与测试/alias                                                                                             | 待迁出 |
 | `@topos/plugin-image-understanding` | tool · consumes wiki image-understanding slot                                  |     0/0/0/0/0 | 工具、模型槽、迁移、媒体判断、协议适配器、Wiki 可选槽与全部行为均由插件拥有              | 五平台整树 manifest 派生扫描归零；真实 Host/CLI catalog 纵切与禁用降级均在独立验收包                                                | 关闭   |
 | `@topos/plugin-image-generation`    | tool                                                                           |     0/0/0/0/0 | 工具、模型槽、迁移、兼容路由、媒体判断与协议适配器均由插件拥有                           | 五平台整树 manifest 派生扫描归零；真实 Host/CLI catalog 纵切、端点分流与缺配置降级均在独立验收包                                    | 关闭   |
 | `@topos/plugin-mcp`                 | provider slot                                                                  |   0/40/10/8/1 | manifest、通用 slot 物化与 provider 形状校验                                             | host MCP runtime/RPC/connector registry；app 页面/store；CLI 命令；desktop 产物；测试/alias                                         | 待迁出 |
@@ -125,6 +125,13 @@
   `plugin-background-services` 只按贡献形状启动、隔离和回收，不含插件 id。原 Host
   `desktop-skin-watch.ts` 及 22 条行为测试物理迁入 app-theme；独立纵切新增手工落入主题目录后
   客户端刷新广播。切断插件的 `background-service` 注册后 8 条中精确 1 条变红，逐字节恢复后通过。
+- 外观 control：app-theme 声明并注册保存、列出、删除三件 control，参数判定、盘上读写、错误码与
+  客户端刷新全部留在插件；Host 只向通用 `platform-control.v1` 上下文注入数据根和客户端外观端口。
+  App 先从 `plugin.list.controls` 发现唯一所有者，再走 `plugin.call`，不保存官方插件 id。Host 已删除
+  `desktop.skin.*`、`control-skin-params.ts`、三件实例方法、包依赖、alias 与平台行为测试；跨包验收以
+  真实 catalog 覆盖存取删除、刷新通知与 3 MB 壁纸。Host 对该插件的静态命中由 24 降至 0。
+  临时切断入口的 control 注册后，10 条纵切中精确 2 条以 `PLUGIN_CONTROL_UNAVAILABLE` 变红，
+  逐字节恢复后重新通过。
 - 图像插件 Host 纵切：图像理解/生成的 8 条真实运行接线、两条 Wiki 扩展槽纵切与两条旧模型键一致性用例已迁至
   `@topos/plugin-acceptance`。验收测试显式读取两个插件自己的 manifest 并传入 catalog，不再借用
   Host 的默认“全插件夹具”；Host 已删除图像生成包的 devDependency、Vitest alias 与默认清单项，

@@ -1,7 +1,7 @@
 /**
  * 浏览器（桌面壳是 WKWebView）对大文本会拆成「首帧 TEXT FIN=0 + 后续
  * CONTINUATION」。控制面是自写的帧解码，之前把每一帧当一条完整消息：
- * `desktop.skin.save` 带着数 MB 的 data URL 过来时，第一帧 JSON 不完整被丢掉，
+ * 任意 control 带着数 MB 的 data URL 过来时，第一帧 JSON 不完整被丢掉，
  * continuation 的 opcode 0 被静默忽略，主题目录永远不会出现。
  *
  * 判据落在「拼回来是一条消息」，不是帧头长什么样。
@@ -32,10 +32,10 @@ describe('文本消息被拆成多帧', () => {
       seen.push(text);
     });
 
-    socket.write(dataFrame(0x1, '{"method":"desktop.skin.save","hero":"', false));
+    socket.write(dataFrame(0x1, '{"method":"fixture.large","hero":"', false));
     socket.write(dataFrame(0x0, '很长的图"}', true));
     await settle();
 
-    expect(seen).toEqual(['{"method":"desktop.skin.save","hero":"很长的图"}']);
+    expect(seen).toEqual(['{"method":"fixture.large","hero":"很长的图"}']);
   });
 });

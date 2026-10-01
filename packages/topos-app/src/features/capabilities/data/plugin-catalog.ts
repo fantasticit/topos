@@ -47,6 +47,7 @@ export interface PluginCatalogRow {
     readonly description: string;
     readonly icon: Readonly<Record<string, unknown>> | null;
   };
+  readonly controls?: readonly string[] | undefined;
   readonly surfaces: readonly PluginCatalogSurface[];
 }
 
@@ -116,6 +117,9 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     const parsed = surfaceOf(surface, row.id as string, state);
     return parsed === null ? [] : [parsed];
   });
+  const controls = (Array.isArray(row.controls) ? row.controls : []).filter(
+    (control): control is string => typeof control === 'string',
+  );
   return {
     id: row.id,
     version: row.version,
@@ -127,6 +131,7 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
       description: capability.description,
       icon: recordOf(capability.icon),
     },
+    controls,
     surfaces,
   };
 }

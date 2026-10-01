@@ -46,7 +46,7 @@ export function readHostMcpConfig(
  * 整个盖掉，而覆盖没有任何一处会报错——只是某一类工具在模型的表里悄悄消失。
  * 本文件的前身真的为它栽过一次，所以这里**一处产出**。
  *
- * **外观已经成了 `@topos/plugin-app-theme`**，走 `toolExtensions`（数组，不抢位），
+ * **外观已经改走目录贡献**，使用 `toolExtensions`（数组，不抢位），
  * 装配点在 `run-wiring.ts`。这里曾经还有沙箱插件贡献的工具（`enabledPluginTools`），
  * 整条机制已经退役：运行时装进来的插件现在走内核那条路（`kernel-plugins.ts`）。
  */

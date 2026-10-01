@@ -27,11 +27,18 @@ import {
   activatePlugin,
   createPluginContributionRegistry,
   type PluginActivation,
+  type PluginRuntimeCatalogEntry,
 } from '@topos/plugin-runtime';
 
 import { readDesktopConfig } from '@/desktop-config.js';
-import { APP_THEME_CHOICES, writeUserSkin, type StoredSkin } from '@topos/plugin-app-theme';
+import {
+  APP_THEME_CHOICES,
+  readUserSkin,
+  writeUserSkin,
+  type StoredSkin,
+} from '@topos/plugin-app-theme';
 import { ToposHost } from '@/host.js';
+import { dispatchControl } from '@/control.js';
 import type { AgentEnvelope } from '@/types.js';
 
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
@@ -39,15 +46,24 @@ import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 const pluginContributions = createPluginContributionRegistry();
 const activations: PluginActivation[] = [];
+const pluginCatalog: PluginRuntimeCatalogEntry[] = [];
 
 beforeAll(async () => {
   for (const [directory, module] of [
     ['topos-plugin-app-theme', appThemePlugin],
     ['topos-plugin-skill', skillPlugin],
   ] as const) {
+    const packageRoot = path.resolve(process.cwd(), '..', directory);
     const manifest = parseToposPluginManifest(
-      readFileSync(path.resolve(process.cwd(), '..', directory, 'package.json'), 'utf8'),
+      readFileSync(path.join(packageRoot, 'package.json'), 'utf8'),
     );
+    pluginCatalog.push({
+      manifest,
+      source: 'bundled',
+      packageRoot,
+      digest: `fixture-${directory}`,
+      state: 'active',
+    });
     activations.push(
       await activatePlugin({
         manifest,
@@ -109,7 +125,7 @@ async function seenByModel(
         });
       });
     },
-    { transport, env, pluginContributions },
+    { transport, env, pluginContributions, pluginCatalog },
   );
   const request = transport.requests[0];
   const system = (request?.messages ?? []).find(
@@ -201,7 +217,70 @@ describe('外观插件后台服务', () => {
           writeNext();
         });
       },
-      { pluginContributions },
+      { pluginContributions, pluginCatalog },
+    );
+  });
+});
+
+describe('外观插件控制面', () => {
+  it('Host 只经 plugin.call 分派，保存、列出、删除与客户端刷新均由插件兑现', async () => {
+    await withHost(
+      async (host: ToposHost) => {
+        const owner = pluginCatalog.find((entry) =>
+          entry.manifest.declares.controls.includes('theme.skin.save'),
+        );
+        if (owner === undefined) {
+          throw new Error('主题 control 所有者未进入验收目录。');
+        }
+        const seen: AgentEnvelope[] = [];
+        const stop = host.onEnvelope((envelope) => seen.push(envelope));
+        const call = (method: string, params: Record<string, unknown> = {}) =>
+          dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: method,
+            method: 'plugin.call',
+            params: { pluginId: owner.manifest.id, method, params },
+          });
+
+        expect(await call('theme.skin.save', { ...SKIN })).not.toHaveProperty('error');
+        const listed = await call('theme.skin.list');
+        expect('result' in listed ? listed.result : []).toEqual([SKIN]);
+        expect(await call('theme.skin.remove', { id: SKIN.id })).not.toHaveProperty('error');
+        const removed = await call('theme.skin.list');
+        expect('result' in removed ? removed.result : []).toEqual([]);
+        stop();
+
+        expect(seen).toContainEqual({ type: 'desktop', change: 'appearance' });
+      },
+      { pluginContributions, pluginCatalog },
+    );
+  });
+
+  it('数 MB 壁纸经通用 control 落盘后逐字节可读回', async () => {
+    await withHost(
+      async (host: ToposHost, home: string) => {
+        const owner = pluginCatalog.find((entry) =>
+          entry.manifest.declares.controls.includes('theme.skin.save'),
+        );
+        if (owner === undefined) {
+          throw new Error('主题 control 所有者未进入验收目录。');
+        }
+        const hero = `data:image/png;base64,${'A'.repeat(3 * 1024 * 1024)}`;
+        const response = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'large-theme',
+          method: 'plugin.call',
+          params: {
+            pluginId: owner.manifest.id,
+            method: 'theme.skin.save',
+            params: { ...SKIN, id: 'large-theme', hero },
+          },
+        });
+
+        expect(response).not.toHaveProperty('error');
+        expect(readUserSkin(home, 'large-theme')?.hero).toBe(hero);
+      },
+      { pluginContributions, pluginCatalog },
     );
   });
 });
@@ -328,6 +407,7 @@ async function runScripted(options: {
        * 判据因此不再是一场赛跑。
        */
       pluginContributions,
+      pluginCatalog,
       seed: (home: string) => {
         options.seed?.(home);
       },

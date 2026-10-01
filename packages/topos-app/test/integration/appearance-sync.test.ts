@@ -11,11 +11,11 @@ import {
   pushAppearance,
 } from '@/features/preferences/data/appearance-sync.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { createFakeHost } from '../fake-host.js';
+import { createAppearanceFakeHost, FIXTURE_APPEARANCE_PLUGIN } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
   it('不把宿主返回的视频动作包误接成图集宠物', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     const actions = [
       'idle',
@@ -64,7 +64,7 @@ describe('从宿主灌回外观', () => {
   it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
     '拒绝宿主返回的遗留宠物版本字段 %s',
     async (field) => {
-      const host = createFakeHost();
+      const host = createAppearanceFakeHost();
       const original = host.call.bind(host);
       host.call = async (method, params) =>
         method === 'desktop.pet.list'
@@ -81,7 +81,7 @@ describe('从宿主灌回外观', () => {
   );
 
   it('拒绝宿主返回的动作项版本字段', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) =>
       method === 'desktop.pet.list'
@@ -110,7 +110,7 @@ describe('从宿主灌回外观', () => {
   it.each(['version', 'schemaVersion', 'spriteVersionNumber'])(
     '拒绝宿主把版本字段 %s 藏进宠物、动作清单或动作项元数据',
     async (field) => {
-      const host = createFakeHost();
+      const host = createAppearanceFakeHost();
       const original = host.call.bind(host);
       const pet = { ...DEFAULT_DESKTOP_PET, origin: 'user' as const };
       host.call = async (method, params) =>
@@ -140,7 +140,7 @@ describe('从宿主灌回外观', () => {
   );
 
   it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -160,12 +160,16 @@ describe('从宿主灌回外观', () => {
   });
 
   it('皮肤清单读取失败也不阻断已经读到的发送快捷键', async () => {
-    const host = createFakeHost();
-    host.call = async (method) => {
+    const host = createAppearanceFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return { composerSendShortcut: 'enter' };
       }
-      throw new Error('主题清单暂时不可用');
+      if (method === 'desktop.skin.list') {
+        throw new Error('主题清单暂时不可用');
+      }
+      return original(method, params);
     };
     let state = initialState();
 
@@ -179,16 +183,17 @@ describe('从宿主灌回外观', () => {
   });
 
   it('用户先切换时，晚到的启动配置不会覆盖当前选择', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     let resolveSettings: (value: unknown) => void = () => undefined;
     const settings = new Promise<unknown>((resolve) => {
       resolveSettings = resolve;
     });
-    host.call = async (method) => {
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
       if (method === 'desktop.settings') {
         return settings;
       }
-      return [];
+      return original(method, params);
     };
     let state = initialState();
     const pulling = pullAppearance(host, (action) => {
@@ -203,7 +208,7 @@ describe('从宿主灌回外观', () => {
   });
 
   it('desktop.settings 里的皮肤标识会变成当前皮肤', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -239,7 +244,7 @@ describe('从宿主灌回外观', () => {
   });
 
   it('色板上的第二强调色过得了这条 RPC——挑字段的那一手漏一项，通道就到不了界面', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -275,7 +280,7 @@ describe('从宿主灌回外观', () => {
   });
 
   it('壁纸构图过得了这条 RPC——挑字段的那一手漏一项，通道就到不了界面', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -311,7 +316,7 @@ describe('从宿主灌回外观', () => {
   });
 
   it('构图里坏掉的一项当没给，而不是让整套主题不显示', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -353,7 +358,7 @@ describe('从宿主灌回外观', () => {
    * 越界那一档不在这里判（那是宿主与插件那一层的事），这一条判的是「进不进得了那条 calc」。
    */
   it('NaN 当没给——它过得了 typeof，却会让焦点无声地落到边上', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -402,7 +407,7 @@ describe('从宿主灌回外观', () => {
  */
 describe('把壁纸叠加从盘上读回来', () => {
   async function pulled(heroComposition: unknown): Promise<Record<string, unknown> | undefined> {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -479,7 +484,7 @@ describe('把壁纸叠加从盘上读回来', () => {
 
 describe('把外观推回宿主', () => {
   it('用户皮肤先 save，成功之后才 remember；save 失败不得改 skinId', async () => {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.skin.save') {
@@ -530,7 +535,7 @@ describe('把外观推回宿主', () => {
  */
 describe('宿主推送的外观', () => {
   function hostWith(appearance: Record<string, unknown>) {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -600,7 +605,7 @@ describe('宿主推送的外观', () => {
  */
 describe('色调写法认不出的那一格当没给', () => {
   async function skinWith(tones: Record<string, unknown>): Promise<SkinManifest> {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -715,7 +720,7 @@ describe('必填色的写法', () => {
     readonly listed: readonly string[];
     readonly skins: readonly SkinManifest[];
   }> {
-    const host = createFakeHost();
+    const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
       if (method === 'desktop.settings') {
@@ -821,16 +826,21 @@ describe('读盘并发', () => {
               answerSettings = resolve;
             });
           }
+          if (method === 'plugin.list') {
+            return Promise.resolve([FIXTURE_APPEARANCE_PLUGIN]);
+          }
           return Promise.resolve([]);
         },
       } as unknown as HostBridge;
       const sync = await import('@/features/preferences/data/appearance-sync.js');
       const done = sync[name](bridge, () => undefined);
       await Promise.resolve();
+      await Promise.resolve();
       expect([...asked].sort()).toEqual([
         'desktop.pet.list',
         'desktop.settings',
-        'desktop.skin.list',
+        'plugin.call',
+        'plugin.list',
       ]);
       answerSettings({});
       await done;

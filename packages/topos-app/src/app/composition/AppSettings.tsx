@@ -21,7 +21,7 @@ import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AssistantProfile } from '@/features/connectors/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
-import type { ModelPurposeOption } from '@/features/models/model/model-purpose-options.js';
+import type { ModelPurposeOption } from '@/features/models/model/index.js';
 import { DesktopPet } from '@/features/conversation/index.js';
 import {
   AppShortcutSettings,
