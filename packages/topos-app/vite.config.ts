@@ -8,7 +8,13 @@ import { iconWeightsPlugin } from './vite-plugin-icon-weights.js';
 export default defineConfig({
   plugins: [react(), toposHostPlugin(), iconWeightsPlugin()],
   resolve: {
-    alias: { '@': path.resolve(__dirname, 'src') },
+    alias: {
+      '@topos/plugin-trajectory/surface': path.resolve(
+        __dirname,
+        '../topos-plugin-trajectory/src/surface',
+      ),
+      '@': path.resolve(__dirname, 'src'),
+    },
   },
   server: {
     port: 5173,

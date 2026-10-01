@@ -9,22 +9,23 @@
 
 ## 实现
 
-- [ ] Red：建立轨迹投影、筛选、时间线与能力装配的失败用例
-- [ ] Green：新增 `@topos/plugin-trajectory` 纯投影与浏览器表面
-- [ ] Green：把轨迹能力接入宿主能力清单与应用会话视图
-- [ ] Refactor：拆分超过复杂度或 500 行限制的模块，收敛状态判据
-- [ ] Wire：真实会话通过 `session.replay` 加载并按帧脉冲刷新
+- [x] Red：建立轨迹投影、筛选、时间线与能力装配的失败用例
+- [x] Green：新增 `@topos/plugin-trajectory` 纯投影与浏览器表面
+- [x] Green：把轨迹能力接入宿主能力清单与应用会话视图
+- [x] Refactor：拆分超过复杂度或 500 行限制的模块，收敛状态判据
+- [x] Wire：真实会话通过 `session.replay` 加载并按帧脉冲刷新
 
 ## 验证
 
-- [ ] 变异检验：破坏未知耗时判据，确认直接用例变红后逐字节还原
-- [ ] 包级 typecheck、测试、lint、build
-- [ ] 亮色、暗色、窄窗口与长历史浏览器验收
-- [ ] Impeccable detector 与独立界面复核
-- [ ] 对照 S1/S2 记录实现偏差
+- [x] 变异检验：破坏未知耗时判据，确认直接用例变红后逐字节还原
+- [x] 包级 typecheck、测试、lint、build
+- [x] 亮色、暗色、窄窗口与长历史浏览器验收
+- [x] Impeccable detector 与独立界面复核
+- [x] 对照 S1/S2 记录实现偏差
 
 ## 已知口子
 
 - 首版没有请求级 TTFT、生成耗时、吞吐量和工具历史跨度；这些事实尚未持久化，界面不推算。
 - 首版不做自动循环检测、卡点归因与跨会话比较。
-
+- 首版概览不做范围框选与新记录计数；聚合概览只用于判断密度与分布，刷新保留当前账本位置。
+- 当前工作树的 `@topos/app` 全量 TypeScript 构建仍被既有依赖产物阻断：`@topos/plugin-desktop-pet/browser` 缺少 `dist/browser.*`，且本地没有 `@nslide/sdk-react`；本次涉及的应用接线、边界测试与 lint 已单独通过。
