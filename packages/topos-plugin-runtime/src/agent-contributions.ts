@@ -39,7 +39,9 @@ export function materializeAgentContributions(
   const records = registry.list();
   const values = records.map((record) => objectOf(record.value));
   return Object.freeze({
-    catalogActive: records.length > 0,
+    // 贡献表是否存在与它当前是否有条目是两件事。空表代表组合根已经明确加载了
+    // “零插件”目录；若按条目数判断，会误走旧静态装配，把所有内置插件重新装回来。
+    catalogActive: true,
     toolExtensions: unique(
       values.flatMap((value) => {
         const extension = value?.toolExtension as ToolExtensionContribution['toolExtension'];

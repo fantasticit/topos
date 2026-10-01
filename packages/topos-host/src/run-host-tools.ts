@@ -80,9 +80,11 @@ function skillInstallTool(input: HostToolInput): Tool {
 
 export async function hostToolsOf(input: HostToolInput): Promise<readonly Tool[]> {
   const { host, ask, signal } = input;
-  const skillInstall = capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
-    ? [skillInstallTool(input)]
-    : [];
+  const skillInstall =
+    host.pluginContributions === undefined &&
+    capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
+      ? [skillInstallTool(input)]
+      : [];
   /*
    * **连接器这一格从前是漏的**：`connector_send` 会把工作区文件发到本机之外，
    * 而用户在插件页关掉这一块之后，只要历史绑定还在，工具照样装在模型手里。

@@ -24,6 +24,9 @@
       "tools": [
         {
           "id": "Skill"
+        },
+        {
+          "id": "skill_install"
         }
       ],
       "prompts": [

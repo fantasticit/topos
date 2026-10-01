@@ -21,6 +21,7 @@ import {
   SKILL_CONFIG_KEY,
   SKILL_PROMPT_FLAG,
   skillConfigOf,
+  skillInstallToolExtension,
   skillPromptFlags,
   skillPromptVars,
   skillSourceFor,
@@ -83,6 +84,26 @@ describe('这个部署认不认技能', () => {
 
       expect({ extensions, hasTool, flag }).toEqual({ extensions, hasTool: flag, flag });
     }
+  });
+});
+
+describe('技能安装贡献', () => {
+  it('有通用提问通道才贡献安装工具，落点由运行上下文推导', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const extension = skillInstallToolExtension();
+    const base = {
+      run: fixture.run,
+      config: { deploymentMode: 'workspace-write', requiredEnforcement: 'full' },
+      knownToolNames: () => [],
+    } satisfies Parameters<typeof extension>[0];
+
+    expect(extension(base)).toEqual([]);
+    expect(
+      extension({
+        ...base,
+        config: { ...base.config, ask: async () => ({ outcome: 'cancelled' }) },
+      }).map((tool) => tool.name),
+    ).toEqual(['skill_install']);
   });
 });
 

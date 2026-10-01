@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   overlaySource,
+  USER_SKILLS_DIRNAME,
   type SectionOrigin,
   type Tool,
   type ToolExtension,
@@ -32,6 +33,7 @@ import { createPresetSkills, createUserSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
 import { createNodeSkillSource } from './source.js';
 import { createSkillTool } from './tool.js';
+import { createSkillInstallTool } from './install-tool.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
 export const SKILL_PLUGIN_ID = '@topos/plugin-skill';
@@ -123,6 +125,25 @@ export function skillToolExtension(): ToolExtension {
   return ({ run, config }): readonly Tool[] => {
     const skills = skillSourceFor(run.session.workspace, config);
     return skills === undefined ? [] : [createSkillTool({ skills })];
+  };
+}
+
+/**
+ * 技能安装也由本插件声明并装配。宿主只提供通用运行上下文：用户级数据根、
+ * 本轮中止信号与提问通道；没有提问通道时明确降级为不注册。
+ */
+export function skillInstallToolExtension(): ToolExtension {
+  return ({ run, config }): readonly Tool[] => {
+    if (config.ask === undefined) {
+      return [];
+    }
+    return [
+      createSkillInstallTool({
+        ask: config.ask,
+        skillsDir: path.join(run.session.workspace.process.home, USER_SKILLS_DIRNAME),
+        signal: run.signal,
+      }),
+    ];
   };
 }
 

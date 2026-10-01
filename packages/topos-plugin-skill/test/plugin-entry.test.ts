@@ -9,6 +9,7 @@ describe('技能插件入口', () => {
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['tool', 'Skill'],
+      ['tool', 'skill_install'],
       ['prompt', 'skills'],
     ]);
   });

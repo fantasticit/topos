@@ -106,6 +106,7 @@ export {
   SKILL_PROMPT_FLAG,
   SKILL_ROSTER_VAR,
   skillConfigOf,
+  skillInstallToolExtension,
   skillPromptDir,
   skillPromptFlags,
   skillPromptVars,

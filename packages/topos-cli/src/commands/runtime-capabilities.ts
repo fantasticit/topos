@@ -168,16 +168,17 @@ export async function capabilitiesOf(
     //
     // 仍走 `extraTools` 而不是进缺省工具表：装不装是部署方的决定。实现住在
     // `@topos/plugin-skill`，因为桌面宿主也要同一份（它引不到本包）。
-    extraTools: capabilityEnabled(env, ENV_KEYS.skillInstall)
-      ? [
-          createSkillInstallTool({
-            ask,
-            // 落点是用户级：技能跟着人走（core 的裁决，见 `skill.ts` 的注释）。
-            skillsDir: path.join(workspace.process.home, USER_SKILLS_DIRNAME),
-            signal: run.signal,
-          }),
-        ]
-      : [],
+    extraTools:
+      options.pluginContributions === undefined && capabilityEnabled(env, ENV_KEYS.skillInstall)
+        ? [
+            createSkillInstallTool({
+              ask,
+              // 落点是用户级：技能跟着人走（core 的裁决，见 `skill.ts` 的注释）。
+              skillsDir: path.join(workspace.process.home, USER_SKILLS_DIRNAME),
+              signal: run.signal,
+            }),
+          ]
+        : [],
     /*
      * **七个能力块插件的装配**：工具贡献 · 派生运行扩展 · 配置口袋 · 提示词标志与变量，
      * 四个键**一处产出**（理由见那个函数的文件注释）。
