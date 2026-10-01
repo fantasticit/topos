@@ -118,6 +118,11 @@ describe('通用插件界面容器', () => {
     const onSaveKeepAwake = vi.fn(async () => undefined);
     const openNavigation = vi.fn();
     const connectors = { load: vi.fn(async () => ({ connections: [{ id: 'one' }] })) };
+    const appearance = {
+      tokens: vi.fn(() => ({ scheme: 'dark', themeId: 'theme-one' })),
+      installThemePack: vi.fn(async () => ({ accepted: true })),
+      applyTheme: vi.fn(async () => ({ accepted: true })),
+    };
     const bridge = bridgeOf(call);
     const workspaces = [
       { id: 'one', name: '一号工作区' },
@@ -126,6 +131,7 @@ describe('通用插件界面容器', () => {
     const view = render(
       <PluginSurfaceHost
         active
+        appearance={appearance}
         assets={[{ id: 'skill-one' }]}
         bridge={bridge}
         connectors={connectors}
@@ -195,6 +201,7 @@ describe('通用插件界面容器', () => {
     view.rerender(
       <PluginSurfaceHost
         active
+        appearance={appearance}
         assets={[{ id: 'skill-one' }]}
         bridge={bridge}
         connectors={connectors}
@@ -272,5 +279,46 @@ describe('通用插件界面容器', () => {
     expect(response.mock.calls[6]?.[0].data.outcome.value).toEqual({
       connections: [{ id: 'one' }],
     });
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-8',
+      capability: 'appearance.tokens',
+      input: {},
+    });
+    await waitFor(() => expect(appearance.tokens).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(8));
+    expect(response.mock.calls[7]?.[0].data.outcome.value).toEqual({
+      scheme: 'dark',
+      themeId: 'theme-one',
+    });
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-9',
+      capability: 'appearance.installThemePack',
+      input: { pack: { id: 'theme-two', tokens: { accent: '#336699' } } },
+    });
+    await waitFor(() =>
+      expect(appearance.installThemePack).toHaveBeenCalledWith({
+        id: 'theme-two',
+        tokens: { accent: '#336699' },
+      }),
+    );
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(9));
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-10',
+      capability: 'appearance.applyTheme',
+      input: { appearance: { scheme: 'light', themeId: 'theme-two' } },
+    });
+    await waitFor(() =>
+      expect(appearance.applyTheme).toHaveBeenCalledWith({
+        scheme: 'light',
+        themeId: 'theme-two',
+      }),
+    );
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(10));
   });
 });

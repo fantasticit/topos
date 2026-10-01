@@ -2,7 +2,7 @@ import { Button, Card } from 'antd';
 import { PuzzlePiece, Sliders } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
-import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import type { PluginCatalogRow, PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import styles from './plugin-catalog-pane.module.css';
@@ -18,11 +18,7 @@ interface SelectedSettings {
 }
 
 function settingsOf(plugin: PluginCatalogRow): PluginCatalogSurface | null {
-  return (
-    plugin.surfaces.find(
-      (surface) => surface.slot === 'settings' && surface.lifecycle === 'management',
-    ) ?? null
-  );
+  return plugin.surfaces.find((surface) => surface.slot === 'settings') ?? null;
 }
 
 function statusOf(state: PluginCatalogRow['state']): string {
@@ -37,6 +33,7 @@ function statusOf(state: PluginCatalogRow['state']): string {
 
 /** 目录里新增但旧能力表完全不认识的插件，也必须在管理页有位置。 */
 export function PluginCatalogPane(props: {
+  readonly appearance?: AppearancePlatformPort | undefined;
   readonly bridge?: CatalogSurfaceBridge | undefined;
   readonly catalog: readonly PluginCatalogRow[];
   readonly knownPackageNames: readonly string[];
@@ -44,7 +41,7 @@ export function PluginCatalogPane(props: {
   const [selected, setSelected] = useState<SelectedSettings | null>(null);
   const plugins = useMemo(() => {
     const known = new Set(props.knownPackageNames);
-    return props.catalog.filter((plugin) => !known.has(plugin.id));
+    return props.catalog.filter((plugin) => !known.has(plugin.id) || settingsOf(plugin) !== null);
   }, [props.catalog, props.knownPackageNames]);
   if (plugins.length === 0) {
     return null;
@@ -89,7 +86,12 @@ export function PluginCatalogPane(props: {
         onCancel={() => setSelected(null)}
       >
         {selected === null ? null : (
-          <PluginSurfaceHost active bridge={props.bridge} surface={selected.surface} />
+          <PluginSurfaceHost
+            active
+            appearance={props.appearance}
+            bridge={props.bridge}
+            surface={selected.surface}
+          />
         )}
       </AppModal>
     </section>

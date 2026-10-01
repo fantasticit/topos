@@ -28,13 +28,13 @@ import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
 import { createWorkspaceCommands, useAppAssetCatalogRefresh } from './workspace-commands.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { useWorkspaceFileColumn } from '@/app/composition/use-workspace-file-column.js';
+import { appearanceSurfacePortOf } from '@/app/composition/appearance-surface-port.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { contextUsageLoader } from '@/features/conversation/data/index.js';
 import { SubmitError } from '@/features/conversation/index.js';
 import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
 import { useCallback, useMemo, useReducer } from 'react';
-
 import { StartupCurtainGate } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
 import { desktopPetPropsOf, initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
@@ -482,9 +482,7 @@ export function AppWorkspace(props: AppProps) {
               {...workspaceManagement}
               onSelectWorkspace={handleSelectWorkspace}
               onCreateWorkspace={handleCreateWorkspace}
-              {...sidebarHandlers(actions, (sessions) => {
-                dispatch({ type: 'sessions', sessions });
-              })}
+              {...sidebarHandlers(actions, (sessions) => dispatch({ type: 'sessions', sessions }))}
             />
           }
           overlays={
@@ -510,8 +508,7 @@ export function AppWorkspace(props: AppProps) {
                     ...desktopPreferences,
                     onSaveComposerSendShortcut: composerShortcutSaver,
                     ...assistantSettingsOf(connectors, dispatch, handleSelectWorkspace),
-                    // 设置那几格要的端口与名册当一个整体递过去，逐条列举会让这份
-                    // 调用参数随着新增一格就长一行，而这个文件贴着 500 行上限。
+                    // 设置端口与名册整体递过去，避免新增一格就拉长这份贴着 500 行上限的文件。
                     ...settingsPorts,
                   })}
                 />
@@ -629,6 +626,7 @@ export function AppWorkspace(props: AppProps) {
             error={composerPlacement === 'hidden' ? <SubmitError message={live.lastError} /> : null}
             management={
               <WorkspaceRoutes
+                appearance={appearanceSurfacePortOf(state, dispatch)}
                 onAddFilesToTask={libraryTaskHandler(bridge, workspaceId, dispatch, liveDispatch)}
                 externalAgents={external.port}
                 library={library}

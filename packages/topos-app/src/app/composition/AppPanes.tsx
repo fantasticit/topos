@@ -30,6 +30,7 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import styles from '../../shared/ui/panes.module.css';
 import { PluginCatalogPane, type CatalogSurfaceBridge } from './PluginCatalogPane.js';
+import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 
 const NO_ASSETS: readonly ListedAsset[] = [];
 
@@ -70,6 +71,7 @@ function originMatches(
 
 // eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
 export function ConnectorsPane(props: {
+  appearance?: AppearancePlatformPort | undefined;
   /** 技能与专家带描述：一排光秃秃的标识符看不出各是干什么的。 */
   skills?: readonly ListedAsset[];
   experts?: readonly ListedAsset[];
@@ -300,6 +302,7 @@ export function ConnectorsPane(props: {
                             : { onRemove: removeKernelPlugin })}
                         />
                         <PluginCatalogPane
+                          appearance={props.appearance}
                           bridge={props.bridge}
                           catalog={props.pluginCatalog ?? []}
                           knownPackageNames={(props.capabilities ?? []).map(

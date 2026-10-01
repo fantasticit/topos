@@ -238,12 +238,13 @@ function composerSendShortcutOf(value: unknown): ComposerSendShortcut | undefine
 
 function asSkins(value: unknown): SkinManifest[] {
   return (Array.isArray(value) ? value : []).flatMap((row) => {
-    const skin = asSkin(row);
+    const skin = appearanceSkinOf(row);
     return skin === undefined ? [] : [skin];
   });
 }
 
-function asSkin(value: unknown): SkinManifest | undefined {
+/** 校验 surface/Host 交回的主题包；App 只接受可由通用外观引擎安全应用的结构。 */
+export function appearanceSkinOf(value: unknown): SkinManifest | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
   }

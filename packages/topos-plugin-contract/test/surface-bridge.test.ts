@@ -14,6 +14,9 @@ describe('插件界面平台能力契约', () => {
       'preference.write',
       'navigation.targets',
       'navigation.open',
+      'appearance.tokens',
+      'appearance.installThemePack',
+      'appearance.applyTheme',
       'control.call',
     ]);
     expect(parseSurfacePlatformRequest('workspace.current', {})).toEqual({
@@ -46,6 +49,26 @@ describe('插件界面平台能力契约', () => {
       capability: 'preference.write',
       input: { key: 'keepAwake', value: true },
     });
+    expect(parseSurfacePlatformRequest('appearance.tokens', {})).toEqual({
+      capability: 'appearance.tokens',
+      input: {},
+    });
+    expect(
+      parseSurfacePlatformRequest('appearance.installThemePack', {
+        pack: { id: 'theme-one', tokens: { accent: '#336699' } },
+      }),
+    ).toEqual({
+      capability: 'appearance.installThemePack',
+      input: { pack: { id: 'theme-one', tokens: { accent: '#336699' } } },
+    });
+    expect(
+      parseSurfacePlatformRequest('appearance.applyTheme', {
+        appearance: { scheme: 'dark', themeId: 'theme-one' },
+      }),
+    ).toEqual({
+      capability: 'appearance.applyTheme',
+      input: { appearance: { scheme: 'dark', themeId: 'theme-one' } },
+    });
   });
 
   it('拒绝未知能力、空字段、数组参数与多余字段', () => {
@@ -59,5 +82,8 @@ describe('插件界面平台能力契约', () => {
     expect(
       parseSurfacePlatformRequest('preference.write', { key: 'unknown', value: true }),
     ).toBeNull();
+    expect(parseSurfacePlatformRequest('appearance.tokens', { extra: true })).toBeNull();
+    expect(parseSurfacePlatformRequest('appearance.installThemePack', { pack: [] })).toBeNull();
+    expect(parseSurfacePlatformRequest('appearance.applyTheme', { appearance: null })).toBeNull();
   });
 });

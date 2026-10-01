@@ -27,7 +27,9 @@ import {
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
+import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 interface WorkspaceRoutesProps {
+  appearance?: AppearancePlatformPort | undefined;
   bridge?: HostBridge | undefined;
   onCompose: (text: string) => void;
   onAddFilesToTask?:
@@ -121,6 +123,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
       ) : null}
       {pluginPage ? (
         <LazyConnectorsPane
+          appearance={props.appearance}
           key={state.route}
           page="plugins"
           {...(skillsFirst ? { defaultTab: 'skills' as const } : {})}

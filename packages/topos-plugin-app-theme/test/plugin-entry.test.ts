@@ -12,6 +12,7 @@ describe('应用主题插件入口', () => {
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ...APP_THEME_TOOL_NAMES.map((id) => ['tool', id]),
       ...APP_THEME_CONTROL_METHODS.map((id) => ['control', id]),
+      ['surface', 'appearance-settings'],
       ['background-service', 'theme-directory-watch'],
     ]);
   });

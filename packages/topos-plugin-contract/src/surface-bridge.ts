@@ -8,6 +8,9 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'preference.write',
   'navigation.targets',
   'navigation.open',
+  'appearance.tokens',
+  'appearance.installThemePack',
+  'appearance.applyTheme',
   'control.call',
 ] as const;
 
@@ -29,6 +32,15 @@ export type SurfacePlatformRequest =
     }
   | { readonly capability: 'navigation.targets'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'navigation.open'; readonly input: { readonly handle: string } }
+  | { readonly capability: 'appearance.tokens'; readonly input: Readonly<Record<never, never>> }
+  | {
+      readonly capability: 'appearance.installThemePack';
+      readonly input: { readonly pack: Readonly<Record<string, unknown>> };
+    }
+  | {
+      readonly capability: 'appearance.applyTheme';
+      readonly input: { readonly appearance: Readonly<Record<string, unknown>> };
+    }
   | {
       readonly capability: 'control.call';
       readonly input: {
@@ -125,6 +137,26 @@ function parseNavigationRequest(
   return null;
 }
 
+function parseAppearanceRequest(
+  capability: string,
+  input: Readonly<Record<string, unknown>>,
+): SurfacePlatformRequest | null {
+  if (capability === 'appearance.tokens') {
+    return exactKeys(input, []) ? { capability, input: {} } : null;
+  }
+  if (capability === 'appearance.installThemePack') {
+    const pack = recordOf(input.pack);
+    return exactKeys(input, ['pack']) && pack !== null ? { capability, input: { pack } } : null;
+  }
+  if (capability === 'appearance.applyTheme') {
+    const appearance = recordOf(input.appearance);
+    return exactKeys(input, ['appearance']) && appearance !== null
+      ? { capability, input: { appearance } }
+      : null;
+  }
+  return null;
+}
+
 export function parseSurfacePlatformRequest(
   capability: string,
   value: unknown,
@@ -136,6 +168,7 @@ export function parseSurfacePlatformRequest(
   return (
     parseWorkspaceRequest(capability, input) ??
     parseCatalogRequest(capability, input) ??
-    parseNavigationRequest(capability, input)
+    parseNavigationRequest(capability, input) ??
+    parseAppearanceRequest(capability, input)
   );
 }

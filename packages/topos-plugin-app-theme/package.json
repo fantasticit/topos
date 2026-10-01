@@ -41,7 +41,17 @@
         "theme.skin.list",
         "theme.skin.remove"
       ],
-      "surfaces": [],
+      "surfaces": [
+        {
+          "id": "appearance-settings",
+          "title": "外观",
+          "icon": "palette",
+          "slot": "settings",
+          "layout": "panel",
+          "entry": "dist/surface-app/index.html",
+          "lifecycle": "runtime"
+        }
+      ],
       "appActions": [],
       "events": [],
       "interceptors": [],
@@ -67,6 +77,10 @@
       "types": "./dist/plugin.d.ts",
       "import": "./dist/plugin.js"
     },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -75,19 +89,25 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
     "@topos/core": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*"
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -96,7 +116,12 @@
     "@vitest/coverage-v8": "^2.1.2",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "vitest": "^2.1.2"
   }
 }

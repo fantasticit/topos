@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { parseSurfacePlatformRequest } from '@topos/plugin-contract';
+import { parseSurfacePlatformRequest, type SurfacePlatformRequest } from '@topos/plugin-contract';
 
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 
@@ -14,6 +14,7 @@ interface SurfaceSession {
 
 interface PluginSurfaceHostProps {
   readonly active: boolean;
+  readonly appearance?: AppearancePlatformPort | undefined;
   readonly assets?: readonly unknown[] | undefined;
   readonly bridge?: PluginSurfaceBridge | undefined;
   readonly connectors?: { load(): Promise<unknown> } | undefined;
@@ -34,9 +35,21 @@ interface PluginSurfaceHostProps {
   readonly workspaces?: readonly Readonly<{ id: string; name: string }>[] | undefined;
 }
 
+export interface AppearancePlatformPort {
+  tokens(): unknown | Promise<unknown>;
+  installThemePack(pack: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
+  applyTheme(appearance: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
+}
+
+type AppearanceSurfaceRequest = Extract<
+  SurfacePlatformRequest,
+  { readonly capability: `appearance.${string}` }
+>;
+
 type SurfacePlatform = Pick<
   PluginSurfaceHostProps,
   | 'assets'
+  | 'appearance'
   | 'connectors'
   | 'keepAwake'
   | 'models'
@@ -246,6 +259,12 @@ function performRequest(
     platform.navigation.open(parsed.input.handle);
     return Promise.resolve({ accepted: true });
   }
+  if (parsed.capability.startsWith('appearance.')) {
+    return performAppearanceRequest(platform.appearance, parsed as AppearanceSurfaceRequest);
+  }
+  if (parsed.capability !== 'control.call') {
+    return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
+  }
   return bridge.call('plugin.call', {
     pluginId: surface.pluginId,
     method: parsed.input.method,
@@ -254,10 +273,27 @@ function performRequest(
   });
 }
 
+function performAppearanceRequest(
+  appearance: AppearancePlatformPort | undefined,
+  request: AppearanceSurfaceRequest,
+): Promise<unknown> {
+  if (appearance === undefined) {
+    return Promise.reject(new Error('外观能力当前不可用。'));
+  }
+  if (request.capability === 'appearance.tokens') {
+    return Promise.resolve(appearance.tokens());
+  }
+  if (request.capability === 'appearance.installThemePack') {
+    return Promise.resolve(appearance.installThemePack(request.input.pack));
+  }
+  return Promise.resolve(appearance.applyTheme(request.input.appearance));
+}
+
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const platform = useRef<SurfacePlatform>({});
   platform.current = {
+    ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
     ...(props.assets === undefined ? {} : { assets: props.assets }),
     ...(props.connectors === undefined ? {} : { connectors: props.connectors }),
     ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
