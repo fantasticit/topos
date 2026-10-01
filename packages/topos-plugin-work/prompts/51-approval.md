@@ -1,7 +1,7 @@
 ---
 id: approval
 order: 51
-when: approval
+when: plugin.topos_plugin_work
 ---
 
 ## 审批

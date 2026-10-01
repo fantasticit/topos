@@ -23,7 +23,7 @@ import {
 import { createNodePromptFileSystem } from '@core/node/prompt-fs';
 import { assemblePrompt, loadPromptSections } from '@core/prompt';
 
-import { APPROVAL_PROMPT_FLAG, WORK_PROMPTS_DIR, WORK_PROMPT_FLAG } from '@/runtime';
+import { WORK_CATALOG_PROMPT_FLAG, WORK_PROMPTS_DIR } from '@/runtime';
 
 /*
  * **从 core 导出的闭集派生，不抄一份名单。**
@@ -58,7 +58,7 @@ async function assembleWith(patch: Readonly<Record<string, boolean>>) {
     ...(await loadPromptSections(fs, WORK_PROMPTS_DIR)),
   ];
   return assemblePrompt(sections, {
-    flags: { ...off(), [WORK_PROMPT_FLAG]: false, [APPROVAL_PROMPT_FLAG]: false, ...patch },
+    flags: { ...off(), [WORK_CATALOG_PROMPT_FLAG]: false, ...patch },
     vars: VARS,
   });
 }
@@ -66,7 +66,7 @@ async function assembleWith(patch: Readonly<Record<string, boolean>>) {
 describe('本包的提示词节按标志开关', () => {
   it('work 为假则工作项节一个字都不在；为真则必在', async () => {
     const closed = await assembleWith({});
-    const opened = await assembleWith({ [WORK_PROMPT_FLAG]: true });
+    const opened = await assembleWith({ [WORK_CATALOG_PROMPT_FLAG]: true });
 
     expect(closed.sections.some((section) => section.id === 'work')).toBe(false);
     /*
@@ -86,8 +86,7 @@ describe('本包的提示词节按标志开关', () => {
   it('approval 为假则审批节一个字都不在；为真则必在', async () => {
     const closed = await assembleWith({});
     const opened = await assembleWith({
-      [WORK_PROMPT_FLAG]: true,
-      [APPROVAL_PROMPT_FLAG]: true,
+      [WORK_CATALOG_PROMPT_FLAG]: true,
     });
 
     expect(closed.sections.some((section) => section.id === 'approval')).toBe(false);
@@ -110,7 +109,7 @@ describe('本包的提示词节按标志开关', () => {
    * 两个键因此必须同时出现在这一节里。
    */
   it('这一节说清了：计划要落成工作项，以及并行的那条完整出路', async () => {
-    const opened = await assembleWith({ [WORK_PROMPT_FLAG]: true });
+    const opened = await assembleWith({ [WORK_CATALOG_PROMPT_FLAG]: true });
 
     // 摊开的结果落成树，不是写进回话。
     expect(opened.text).toContain('两步以上');
@@ -129,8 +128,7 @@ describe('本包的提示词节按标志开关', () => {
    */
   it('两节都排在安全约束节之后，且彼此相对次序没变', async () => {
     const opened = await assembleWith({
-      [WORK_PROMPT_FLAG]: true,
-      [APPROVAL_PROMPT_FLAG]: true,
+      [WORK_CATALOG_PROMPT_FLAG]: true,
     });
     const orderOf = (id: string): number =>
       opened.sections.findIndex((section) => section.id === id);

@@ -1,4 +1,10 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
+import {
+  fabricatedStrings,
+  registerModelVisibleEvent,
+  type ModelVisibleProjector,
+  type Projection,
+} from '@topos/core/extension';
 import type {
   PluginIdentity,
   PluginRegistrar,
@@ -91,6 +97,44 @@ function registration(
   });
 }
 
+function runtimeRegistration(
+  contributionKind: string,
+  contributionId: string,
+  value: unknown,
+): (() => void) | undefined {
+  if (contributionKind !== 'event') {
+    return undefined;
+  }
+  if (typeof value !== 'function') {
+    throw new TypeError(`模型可见事件 ${contributionId} 的贡献必须是投影函数。`);
+  }
+  const projector = value as ModelVisibleProjector<unknown>;
+  const guarded = (event: unknown): Projection | undefined => {
+    const projection = projector(event);
+    return fabricatedStrings(event, projection).length === 0 ? projection : undefined;
+  };
+  return registerModelVisibleEvent(contributionId, guarded as unknown as ModelVisibleProjector);
+}
+
+async function revokeRegistrationParts(
+  parts: readonly ((() => void | Promise<void>) | undefined)[],
+): Promise<void> {
+  const errors: unknown[] = [];
+  for (const part of [...parts].reverse()) {
+    if (part === undefined) {
+      continue;
+    }
+    try {
+      await part();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, `回收插件贡献时发生 ${String(errors.length)} 个错误。`);
+  }
+}
+
 async function revokeReverse(handles: readonly RegistrationHandle[]): Promise<readonly unknown[]> {
   const errors: unknown[] = [];
   for (const handle of [...handles].reverse()) {
@@ -129,16 +173,24 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
           `插件 ${plugin.id} 重复注册贡献 ${key}。`,
         );
       }
-      const revokeFromSink = request.contributionSink?.register(
-        plugin,
-        contributionKind,
-        contributionId,
-        value,
-      );
-      const handle = registration(plugin, contributionKind, contributionId, async () => {
+      let revokeFromRuntime: (() => void) | undefined;
+      let revokeFromSink: (() => void) | undefined;
+      try {
+        revokeFromRuntime = runtimeRegistration(contributionKind, contributionId, value);
+        revokeFromSink = request.contributionSink?.register(
+          plugin,
+          contributionKind,
+          contributionId,
+          value,
+        );
+      } catch (error) {
         revokeFromSink?.();
-        await revokeContribution();
-      });
+        revokeFromRuntime?.();
+        throw error;
+      }
+      const handle = registration(plugin, contributionKind, contributionId, () =>
+        revokeRegistrationParts([revokeContribution, revokeFromRuntime, revokeFromSink]),
+      );
       handles.push(handle);
       contributions.push(Object.freeze({ kind: contributionKind, id: contributionId, value }));
       return handle;

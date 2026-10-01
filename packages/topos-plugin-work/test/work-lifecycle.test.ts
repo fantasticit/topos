@@ -11,17 +11,32 @@
  * 存在的那一行会永远红，而它要守的性质半点没变。它的两端本来就分属两个包
  * （工作项在这边，压缩在那边），住在拥有压缩那一端才测得全。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
+import { registerModelVisibleEvent } from '@core/session/model-visible';
 
-import { WORK_CONFIG_KEY, WORK_TOOL_NAMES, workStoreFor, workToolExtension } from '@/index';
+import {
+  WORK_CONFIG_KEY,
+  WORK_TOOL_NAMES,
+  workInjectionInterceptor,
+  workStoreFor,
+  workToolExtension,
+} from '@/index';
+import { WORK_INJECTED_EVENT, projectWorkInjected } from '@/events';
 import type { WorkStore } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { userInput } from './support/loop';
 
 let fixture: AgentFixture | undefined;
+let unregisterWorkProjection: (() => void) | undefined;
+
+beforeAll(() => {
+  unregisterWorkProjection = registerModelVisibleEvent(WORK_INJECTED_EVENT, projectWorkInjected);
+});
+
+afterAll(() => unregisterWorkProjection?.());
 
 afterEach(async () => {
   await fixture?.cleanup();
@@ -38,7 +53,11 @@ const USAGE = { inputTokens: 10, outputTokens: 4, cacheReadTokens: 0, cacheWrite
  * 都没有任何现象——模型只会如实回答"我做不到"。
  */
 function workWiring(work: Record<string, unknown> = {}) {
-  return { extensions: { [WORK_CONFIG_KEY]: work }, toolExtensions: [workToolExtension()] };
+  return {
+    extensions: { [WORK_CONFIG_KEY]: work },
+    toolExtensions: [workToolExtension()],
+    runInterceptors: [workInjectionInterceptor],
+  };
 }
 
 /** 本次运行那一份存储。**必须与装配用的是同一个实例**（按运行记忆一份）。 */

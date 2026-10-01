@@ -82,6 +82,13 @@
   后，coordinator 3 条中精确 1 条变红；恢复后通过。跨文档 receipt saga、凭据库与 cleanup barrier 仍待接入。
 - 通用贡献进入模型：CLI `test/plugin-runtime-wire.test.ts`；切断 tool materializer 会红，令
   `catalogActive=false` 回退双轨同样会红。
+- Work 第一段纵切：`@topos/plugin-work` 的公开入口不再靠 import 副作用改写 core 的事件与
+  拦截器注册表；`event` 贡献由 plugin-runtime 激活事务统一登记、逆序回收并套用“投影不得
+  凭空造字”守卫。Host/CLI 的静态 Work 提示词目录已删除，独立验收包
+  `test/{host,cli}/work-wire.test.ts` 穿过真实 catalog 验证四件工具与两节提示词同进同出，
+  Host 另验禁用后全部消失。把 `50-work.md` 的 catalog 标志改错后 2/2 Wire 用例变红，
+  逐字节恢复后 2/2 通过。执行器、配置口袋、App 活动/转录与 frozen v1 compat 尚未迁完，
+  因此 ledger 行和 task 6.1 保持“待迁出”，不以这一段冒充整插件关闭。
 - 空目录是权威输入：独立验收包 `test/empty-catalog.test.ts` 分别穿过 CLI 与 Host 的真实模型请求，
   验证已提供但没有记录的贡献表不会回退安装任何官方插件工具；把判据变异回
   `records.length > 0` 后 2/2 精确变红，逐字节恢复后通过。`skill_install` 同时从这条例外轨

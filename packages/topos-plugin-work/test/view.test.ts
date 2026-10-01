@@ -17,18 +17,13 @@ import {
   lastVisibleWorkInjection,
   type WorkInjectionPort,
 } from '@/view';
-/*
- * **引本包的入口，不是只引 `view.ts`**：`work.injected` 的投影规则由 `register.ts` 以
- * import 副作用注册，而下面那条 `deriveMessages` 断言正要用它。只引被测模块的话，
- * 投影表里没有这个键，那条事件会被当成记账事实**静默跳过**——用例红在一个与被测行为
- * 毫不相干的地方。
- */
-import '@/index';
+import { WORK_INJECTED_EVENT, projectWorkInjected } from '@/events';
 
 import type { WorkItem } from '@/types';
 
 const MASK_EVENT = 'topos-test.work-mask';
 let unregisterMask: (() => void) | undefined;
+let unregisterWork: (() => void) | undefined;
 
 function mask(replacesThroughSeq: number, runId?: string): ExtensionEvent {
   return {
@@ -39,6 +34,7 @@ function mask(replacesThroughSeq: number, runId?: string): ExtensionEvent {
 }
 
 beforeAll(() => {
+  unregisterWork = registerModelVisibleEvent(WORK_INJECTED_EVENT, projectWorkInjected);
   unregisterMask = registerModelVisibleEvent<ExtensionEvent>(MASK_EVENT, (event) => ({
     kind: 'replace',
     role: 'user',
@@ -50,7 +46,10 @@ beforeAll(() => {
   }));
 });
 
-afterAll(() => unregisterMask?.());
+afterAll(() => {
+  unregisterMask?.();
+  unregisterWork?.();
+});
 
 function item(id: string, patch: Partial<WorkItem> = {}): WorkItem {
   return {

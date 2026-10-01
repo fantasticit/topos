@@ -10,7 +10,6 @@ import { skillPromptDir } from '@topos/plugin-skill';
 import { subagentPromptDir } from '@topos/plugin-subagent';
 import { externalPromptDir } from '@topos/plugin-external-agent';
 import { teamPromptDir } from '@topos/plugin-team';
-import { workPromptDir } from '@topos/plugin-work';
 import { workflowPromptDir } from '@topos/plugin-workflow/node';
 
 /**
@@ -61,7 +60,6 @@ export const HOST_PROMPT_DIRS = [
    * 而写下 `CORE_ORIGIN` 是一次表态：这个目录里的东西与运行时同信任级。
    */
   { dir: HOST_PROMPTS_DIR, origin: CORE_ORIGIN },
-  workPromptDir(),
   workflowPromptDir(),
   subagentPromptDir(),
   externalPromptDir(),

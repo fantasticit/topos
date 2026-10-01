@@ -30,6 +30,7 @@ import { AGENT_PRE_STEP } from '@core/loop/events';
 import type { AgentEvent } from '@core/protocol/events';
 import {
   WORK_CONFIG_KEY,
+  workInjectionInterceptor,
   type WorkApplyResult,
   type WorkItem,
   type WorkStatus,
@@ -107,7 +108,9 @@ describe('工作项焦点的生产侧', () => {
       events: (event: AgentEvent) => emitted.push(event),
     } as unknown as AgentConfig;
 
-    const detach = attachRunInterceptors({ run, config, cache: undefined });
+    const detach = attachRunInterceptors({ run, config, cache: undefined }, [
+      workInjectionInterceptor,
+    ]);
     await fireStep(runtime);
 
     /*
@@ -129,7 +132,9 @@ describe('工作项焦点的生产侧', () => {
       events: (event: AgentEvent) => emitted.push(event),
     } as unknown as AgentConfig;
 
-    const detach = attachRunInterceptors({ run, config, cache: undefined });
+    const detach = attachRunInterceptors({ run, config, cache: undefined }, [
+      workInjectionInterceptor,
+    ]);
     await fireStep(runtime);
     await fireStep(runtime);
 
@@ -148,7 +153,9 @@ describe('工作项焦点的生产侧', () => {
       events: (event: AgentEvent) => emitted.push(event),
     } as unknown as AgentConfig;
 
-    const detach = attachRunInterceptors({ run, config, cache: undefined });
+    const detach = attachRunInterceptors({ run, config, cache: undefined }, [
+      workInjectionInterceptor,
+    ]);
     await fireStep(runtime);
     items = [itemOf('w1', '正在做的事', 'done'), itemOf('w2', '下一件事', 'in_progress')];
     await fireStep(runtime);
@@ -166,7 +173,9 @@ describe('工作项焦点的生产侧', () => {
       events: (event: AgentEvent) => emitted.push(event),
     } as unknown as AgentConfig;
 
-    const detach = attachRunInterceptors({ run, config, cache: undefined });
+    const detach = attachRunInterceptors({ run, config, cache: undefined }, [
+      workInjectionInterceptor,
+    ]);
     await fireStep(runtime);
 
     expect(focusIds(emitted)).toEqual([]);

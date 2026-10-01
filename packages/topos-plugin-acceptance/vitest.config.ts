@@ -47,6 +47,8 @@ export default defineConfig({
           '../topos-plugin-skill/src/plugin.ts',
         ),
         '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
+        '@topos/plugin-work/plugin': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
+        '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
         '@topos/plugin-image-understanding': path.resolve(
           __dirname,
           '../topos-plugin-image-understanding/src/index.ts',

@@ -1,7 +1,7 @@
 ---
 id: work
 order: 50
-when: work
+when: plugin.topos_plugin_work
 ---
 
 ## 工作项

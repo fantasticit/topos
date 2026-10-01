@@ -61,8 +61,6 @@ describe('命令行装上的提示词目录覆盖它声明的每一个标志', (
      * 落地时（tasks §8）改的只是那个值，这里一个字都不用动。
      */
     for (const flag of [
-      'work',
-      'approval',
       'subagent',
       'teamLeader',
       'teamMember',
@@ -74,6 +72,7 @@ describe('命令行装上的提示词目录覆盖它声明的每一个标志', (
     ]) {
       expect({ flag, present: flags.has(flag) }).toEqual({ flag, present: true });
     }
+    expect([...flags].filter((flag) => flag === 'work' || flag === 'approval')).toEqual([]);
   });
 
   /**
@@ -85,7 +84,7 @@ describe('命令行装上的提示词目录覆盖它声明的每一个标志', (
    */
   it('每一项都带着 plugin 来源，一个都不许落回核心来源', () => {
     // 防空头支票：表塌成空的时候下面那条会恒真。
-    expect(CLI_PLUGIN_PROMPT_DIRS.length).toBeGreaterThanOrEqual(9);
+    expect(CLI_PLUGIN_PROMPT_DIRS.length).toBeGreaterThanOrEqual(8);
     expect(
       CLI_PLUGIN_PROMPT_DIRS.filter(
         (one) => (one as { origin?: { kind?: string } }).origin?.kind !== 'plugin',

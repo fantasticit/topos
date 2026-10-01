@@ -11,16 +11,16 @@
  *    ——后者的现象是这种事件安静地不进模型历史，一条断言都不会红。
  *  - **投影器是纯函数**：同一个事件投两次逐字相同。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   fabricatedStrings,
   modelVisibleProjectorOf,
   projectionKeyOf,
+  registerModelVisibleEvent,
 } from '@core/session/model-visible';
 import type { WorkInjectedEvent } from '@core/session/types';
 
-import '@/index';
 import { WORK_INJECTED_EVENT, projectWorkInjected } from '@/events';
 import { buildWorkView } from '@/view';
 import type { WorkItem } from '@/types';
@@ -41,8 +41,16 @@ const SAMPLE: WorkInjectedEvent = {
   workIds: ['w1'],
 };
 
+let unregister: (() => void) | undefined;
+
+beforeAll(() => {
+  unregister = registerModelVisibleEvent(WORK_INJECTED_EVENT, projectWorkInjected);
+});
+
+afterAll(() => unregister?.());
+
 describe('工作项注入的投影规则', () => {
-  it('引本包就等于装上了：投影键上取得到规则', () => {
+  it('标准激活所登记的投影键上取得到规则', () => {
     expect(projectionKeyOf(SAMPLE)).toBe(WORK_INJECTED_EVENT);
     expect(modelVisibleProjectorOf(WORK_INJECTED_EVENT)).toBeTypeOf('function');
   });

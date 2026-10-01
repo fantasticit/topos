@@ -20,7 +20,7 @@
  * **第一次调用时的配置说了算**：同一次运行只有一份 `AgentConfig`（`createAgent` 收的
  * 就是它），因此这不是一个会被踩到的歧义；写下来是因为 `WeakMap` 让它不再显而易见。
  */
-import { AGENT_PRE_STEP } from '@topos/core';
+import { AGENT_PRE_STEP, pluginPromptFlag } from '@topos/core';
 import type {
   AgentEventSink,
   Disposer,
@@ -58,6 +58,9 @@ import { injectWorkView } from './view.js';
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
 export const WORK_PLUGIN_ID = '@topos/plugin-work';
 
+/** 标准插件目录为本包合成的能力标志；两节提示词共享同一个开关。 */
+export const WORK_CATALOG_PROMPT_FLAG = pluginPromptFlag(WORK_PLUGIN_ID);
+
 /**
  * 配置口袋里的键。**由本包导出成常量**，组合根引它而不是抄一遍字面量——
  * 抄错的后果是整块能力安静地不装。
@@ -66,11 +69,11 @@ export const WORK_PLUGIN_ID = '@topos/plugin-work';
  */
 export const WORK_CONFIG_KEY = WORK_NAMESPACE;
 
-/** 工作项那一节的装配标志名（`50-work.md` 的 `when`）。 */
+/** 旧静态装配使用的工作项标志；标准目录装配使用 {@link WORK_CATALOG_PROMPT_FLAG}。 */
 export const WORK_PROMPT_FLAG = 'work';
 
 /**
- * 审批那一节的装配标志名（`51-approval.md` 的 `when`）。
+ * 旧静态装配使用的审批标志；标准目录装配与工作项共享目录能力标志。
  *
  * **它跟着工作项走，不留在 core**：那一节从头到尾讲的是"需要审批的工作项，顺序是
  * 先登记为等待审批的受阻，再进入进行中"——没有工作项面的部署读到它，得到的是一段

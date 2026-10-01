@@ -1,5 +1,6 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginRegistrar } from '@topos/plugin-node-api';
+import { modelVisibleProjectorOf } from '@topos/core/extension';
 import { describe, expect, it, vi } from 'vitest';
 
 import { activatePlugin, createScopeEpoch, ScopeExpiredError } from '@/index.js';
@@ -33,6 +34,34 @@ const manifest: ToposPluginManifest = {
 };
 
 describe('插件激活事务', () => {
+  it('模型可见事件贡献随激活注册、随撤销摘除', async () => {
+    const eventId = 'plugin.test.activation-event';
+    const eventManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        events: [{ id: eventId }],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: eventManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('event', eventId, (event: { readonly text: string }) => ({
+          kind: 'append',
+          role: 'user',
+          content: [{ kind: 'text', text: event.text }],
+        }));
+      },
+    });
+
+    expect(modelVisibleProjectorOf(eventId)).toBeTypeOf('function');
+    await activation.revoke();
+    expect(modelVisibleProjectorOf(eventId)).toBeUndefined();
+  });
+
   it('将声明的消费插槽与提供插槽纳入贡献对账', async () => {
     const slotManifest: ToposPluginManifest = {
       ...manifest,

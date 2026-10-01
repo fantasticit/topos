@@ -26,19 +26,12 @@
  *  - `tools.ts`：模型工具面四件套；
  *  - `runtime.ts`：接进一次运行的那几样（配置口袋、存储的唯一实例、拦截器、起跑前回收）。
  *
- * ## 引它就等于装上了
+ * ## 引公开 API 不等于装上插件
  *
- * 投影规则与每步注入拦截器在 `register.ts` 里**以 import 副作用注册**。组合根还要做
- * 四件事，缺一件的后果都不报错：
- *
- *  1. `extensions: { [WORK_CONFIG_KEY]: { … } }` —— 不给即整块不装；
- *  2. `toolExtensions: [workToolExtension()]` —— 不给即模型建不了项；
- *  3. `agentExtensions: [workAgentExtension()]` —— 不给即重启后的孤儿作业永远挡着同层；
- *  4. `promptDirs` 加上 `workPromptDir()`、`promptContext.flags` 里给
- *     `[WORK_PROMPT_FLAG]` 与 `[APPROVAL_PROMPT_FLAG]`。
+ * 行为只由 `./plugin` 的标准目录入口注册；普通类型、算法或常量消费者引本入口时，
+ * 不得改写进程级投影表或拦截器表。否则平台包只要复用一个工作项类型，就会在运行时
+ * 偷偷装上整块能力，目录开关与卸载语义都变成假的。
  */
-import './register.js';
-
 export {
   BLOCK_REASON_KINDS,
   TERMINAL_WORK_STATUSES,
@@ -181,6 +174,7 @@ export {
   APPROVAL_PROMPT_FLAG,
   ORPHAN_RECLAIM_FAILED_CODE,
   WORK_CONFIG_KEY,
+  WORK_CATALOG_PROMPT_FLAG,
   WORK_INJECT_FAILED_CODE,
   WORK_PLUGIN_ID,
   WORK_PROMPTS_DIR,
@@ -195,8 +189,6 @@ export {
   type WorkConfig,
   type WorkHostConfig,
 } from './runtime.js';
-
-export { uninstallWork } from './register.js';
 
 /**
  * 后台作业收场时转录里那条**扩展事件**（`topos-plugin-surface` D1 的 L0）。

@@ -54,8 +54,6 @@ describe('宿主装上的提示词目录覆盖它声明的每一个标志', () =
      * 而漏掉的那一块正是不会报错的那一块。
      */
     for (const flag of [
-      'work',
-      'approval',
       'subagent',
       'teamLeader',
       'teamMember',
@@ -86,6 +84,7 @@ describe('宿主装上的提示词目录覆盖它声明的每一个标志', () =
     ]) {
       expect({ flag, present: flags.has(flag) }).toEqual({ flag, present: true });
     }
+    expect([...flags].filter((flag) => flag === 'work' || flag === 'approval')).toEqual([]);
   });
 
   /**
@@ -99,7 +98,7 @@ describe('宿主装上的提示词目录覆盖它声明的每一个标志', () =
     const foreign = HOST_PROMPT_DIRS.filter((one) => !one.dir.includes('topos-host'));
 
     // 防空头支票：确实有几个插件目录，否则下面那条恒真。
-    expect(foreign.length).toBeGreaterThanOrEqual(8);
+    expect(foreign.length).toBeGreaterThanOrEqual(7);
     expect(
       foreign.filter((one) => (one as { origin?: { kind?: string } }).origin?.kind !== 'plugin'),
     ).toEqual([]);

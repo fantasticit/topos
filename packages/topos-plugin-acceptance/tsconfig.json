@@ -22,6 +22,8 @@
       "@topos/plugin-app-theme": ["../topos-plugin-app-theme/src/index.ts"],
       "@topos/plugin-skill/plugin": ["../topos-plugin-skill/src/plugin.ts"],
       "@topos/plugin-skill": ["../topos-plugin-skill/src/index.ts"],
+      "@topos/plugin-work/plugin": ["../topos-plugin-work/src/plugin.ts"],
+      "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
       "@topos/plugin-wiki/image-understanding-slot": [
         "../topos-plugin-wiki/src/image-understanding-slot.ts"
       ],

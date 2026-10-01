@@ -26,7 +26,7 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('tool', toolId, tools);
     }
     for (const promptId of [WORK_PROMPT_FLAG, APPROVAL_PROMPT_FLAG]) {
-      registrar.register('prompt', promptId, Object.freeze({ directory: workPromptDir }));
+      registrar.register('prompt', promptId, workPromptDir());
     }
     registrar.register('event', WORK_INJECTED_EVENT, projectWorkInjected);
     registrar.register(
