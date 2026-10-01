@@ -9,6 +9,7 @@ export function createPluginWorkspaceAccess(host: ToposHost): PluginWorkspaceAcc
     (await host.workspaceOf(workspaceId)).scope.root;
   const access: PluginWorkspaceAccess = {
     rootOf,
+    contextOf: (workspaceId) => host.workspaceOf(workspaceId),
     async deleteFile(workspaceId, directory, path, confirmed): Promise<void> {
       await deleteWorkspaceFile(await rootOf(workspaceId), directory, path, confirmed);
     },

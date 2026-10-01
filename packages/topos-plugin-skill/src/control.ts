@@ -8,8 +8,13 @@ import { ARCHIVE_SUFFIXES, isArchiveFile } from '@topos/core/protocol';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
 import { installSkills } from './install.js';
+import { handleSkillManagement, SKILL_MANAGEMENT_METHODS } from './management-control.js';
 
-export const SKILL_CONTROL_METHODS = ['skill.install-archive', 'skill.install-dir'] as const;
+export const SKILL_CONTROL_METHODS = [
+  'skill.install-archive',
+  'skill.install-dir',
+  ...SKILL_MANAGEMENT_METHODS,
+] as const;
 
 const STAGING_PREFIX = 'topos-skill-upload-';
 const UNSAFE_NAME_CHARS = '<>:"|?*{}';
@@ -90,12 +95,15 @@ export async function handleSkillControl(
   context: PluginControlContext,
   method: string,
   params: Record<string, unknown>,
-): Promise<{ readonly installed: readonly string[] }> {
+): Promise<unknown> {
   if (method === 'skill.install-archive') {
     return installArchive(context, params);
   }
   if (method === 'skill.install-dir') {
     return install(context, requiredString(params, 'source'), params);
+  }
+  if (SKILL_MANAGEMENT_METHODS.includes(method as (typeof SKILL_MANAGEMENT_METHODS)[number])) {
+    return handleSkillManagement(context, method, params);
   }
   throw new ControlError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
 }

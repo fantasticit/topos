@@ -27,9 +27,12 @@ function fakeBridge(): HostBridge & { readonly methods: string[] } {
   const methods: string[] = [];
   return {
     methods,
-    call: vi.fn(async (method: string) => {
+    call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
       methods.push(method);
-      if (method === 'skill.list') {
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture-skill', controls: ['skill.list'] }];
+      }
+      if (method === 'plugin.call' && params?.method === 'skill.list') {
         return [{ name: 'research', description: '把一个模糊问题查清楚' }];
       }
       if (method === 'skill.dormant') {
@@ -83,7 +86,8 @@ describe('/ 唤起清单里没有专家自带的技能', () => {
   it('这条链压根不问 skill.dormant——那批名字属于技能页那句话，不属于这份清单', async () => {
     const { methods } = await picksFor('');
 
-    expect(methods).toEqual(['skill.list', 'expert.list', 'workflow.list']);
+    expect(methods).toEqual(['plugin.list', 'expert.list', 'workflow.list', 'plugin.call']);
+    expect(methods).not.toContain('skill.dormant');
     expect(DORMANT.names.length).toBeGreaterThan(0);
   });
 });

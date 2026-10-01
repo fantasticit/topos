@@ -1,8 +1,9 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { ControlError } from '@topos/core/plugin-control';
+import { createProcessContext, openWorkspaceContext } from '@core/composition/index';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { handleSkillControl } from '@/control.js';
@@ -65,5 +66,94 @@ describe('技能插件控制面', () => {
     await expect(
       handleSkillControl({ home }, 'skill.install-dir', { source, force: true }),
     ).resolves.toEqual({ installed: ['charts'] });
+  });
+
+  it('列表、读取、写入与删除都由插件控制面兑现', async () => {
+    const home = await homeOf();
+    const userSkill = path.join(home, 'skills', '用户技能');
+    await mkdir(userSkill, { recursive: true });
+    await writeFile(path.join(userSkill, 'SKILL.md'), '# 用户正文', 'utf8');
+    const runtime = createProcessContext({ home });
+    const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
+    const context = {
+      home,
+      workspace: {
+        rootOf: async () => workspace.scope.root,
+        contextOf: async () => workspace,
+        deleteFile: async () => undefined,
+        renameFile: async () => '',
+      },
+    };
+    try {
+      const scope = { workspaceId: 'w1' };
+      await handleSkillControl(context, 'skill.write', {
+        ...scope,
+        name: '自建技能',
+        body: '---\ndescription: 工作区说明\n---\n正文',
+      });
+      const listed = (await handleSkillControl(context, 'skill.list', scope)) as readonly {
+        name: string;
+        description?: string;
+        origin?: string;
+        removable?: boolean;
+      }[];
+      expect(listed.find((row) => row.name === '自建技能')).toMatchObject({
+        description: '工作区说明',
+        origin: 'workspace',
+        removable: true,
+      });
+      expect(listed.find((row) => row.name === '用户技能')).toMatchObject({
+        origin: 'user',
+        removable: true,
+      });
+      expect(listed.find((row) => row.name === 'humanizer')).toEqual(
+        expect.objectContaining({ name: 'humanizer', description: expect.any(String) }),
+      );
+      expect(listed.find((row) => row.name === 'humanizer')).not.toHaveProperty('removable', true);
+      await expect(
+        handleSkillControl(context, 'skill.read', { ...scope, name: 'humanizer' }),
+      ).resolves.toMatchObject({ body: expect.stringContaining('name: humanizer') });
+      await expect(
+        handleSkillControl(context, 'skill.read', { ...scope, name: '自建技能' }),
+      ).resolves.toMatchObject({ body: expect.stringContaining('正文') });
+      await handleSkillControl(context, 'skill.remove', { ...scope, name: '自建技能' });
+      expect(await readdir(path.join(workspace.scope.paths.skills)).catch(() => [])).not.toContain(
+        '自建技能',
+      );
+      await expect(
+        handleSkillControl(context, 'skill.remove', { ...scope, name: 'humanizer' }),
+      ).rejects.toMatchObject({ code: 'ASSET_NOT_REMOVABLE' });
+    } finally {
+      workspace.dispose();
+      runtime.dispose();
+    }
+  });
+
+  it('工作区同名技能覆盖用户级与内置技能', async () => {
+    const home = await homeOf();
+    const runtime = createProcessContext({ home });
+    const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
+    const context = {
+      home,
+      workspace: {
+        rootOf: async () => workspace.scope.root,
+        contextOf: async () => workspace,
+        deleteFile: async () => undefined,
+        renameFile: async () => '',
+      },
+    };
+    try {
+      await handleSkillControl(context, 'skill.write', {
+        workspaceId: 'w1',
+        name: 'humanizer',
+        body: '这个工作区特制的',
+      });
+      await expect(
+        handleSkillControl(context, 'skill.read', { workspaceId: 'w1', name: 'humanizer' }),
+      ).resolves.toEqual({ name: 'humanizer', body: '这个工作区特制的' });
+    } finally {
+      workspace.dispose();
+      runtime.dispose();
+    }
   });
 });

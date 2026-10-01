@@ -36,7 +36,12 @@
       ],
       "controls": [
         "skill.install-archive",
-        "skill.install-dir"
+        "skill.install-dir",
+        "skill.list",
+        "skill.avatar",
+        "skill.read",
+        "skill.write",
+        "skill.remove"
       ],
       "surfaces": [],
       "appActions": [

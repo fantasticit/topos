@@ -57,6 +57,21 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     const reply = await original(method, params);
+    if (method === 'plugin.list') {
+      return [
+        {
+          id: 'fixture-skill',
+          controls: ['skill.list', 'skill.avatar', 'skill.read', 'skill.write', 'skill.remove'],
+        },
+      ];
+    }
+    if (method === 'plugin.call' && typeof params?.method === 'string') {
+      const controlled = answers[params.method];
+      if (controlled instanceof Error) {
+        throw controlled;
+      }
+      return controlled ?? reply;
+    }
     return method in answers ? answers[method] : reply;
   };
   return host;
@@ -235,7 +250,7 @@ describe('几组能力接到了宿主上', () => {
     });
   });
 
-  it('点一份技能会问一句 skill.read', async () => {
+  it('点一份技能会经 plugin.call 请求 skill.read', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {
       'skill.list': [{ name: 'research' }],
@@ -247,12 +262,17 @@ describe('几组能力接到了宿主上', () => {
     await waitUntil(() => document.querySelector('[data-skill-detail="research"]') !== null);
 
     await user.click(document.querySelector('[data-skill-detail="research"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'skill.read'));
+    await waitUntil(() =>
+      host.calls.some((one) => one.method === 'plugin.call' && one.params?.method === 'skill.read'),
+    );
 
-    expect(host.calls.find((one) => one.method === 'skill.read')?.params?.name).toBe('research');
+    expect(
+      host.calls.find((one) => one.method === 'plugin.call' && one.params?.method === 'skill.read')
+        ?.params?.params,
+    ).toMatchObject({ name: 'research' });
   });
 
-  it('确认删除用户技能会问一句 skill.remove，并带当前工作区', async () => {
+  it('确认删除用户技能会经 plugin.call 请求 skill.remove，并带当前工作区', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const host = stub(createFakeHost(), {
       'skill.list': [{ name: 'mapping', origin: 'user', removable: true }],
@@ -263,12 +283,17 @@ describe('几组能力接到了宿主上', () => {
 
     await user.click(document.querySelector('[data-asset-remove="mapping"]')!);
     await user.click(document.querySelector('[data-asset-remove-confirm="mapping"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'skill.remove'));
+    await waitUntil(() =>
+      host.calls.some(
+        (one) => one.method === 'plugin.call' && one.params?.method === 'skill.remove',
+      ),
+    );
 
-    expect(host.calls.find((one) => one.method === 'skill.remove')?.params).toMatchObject({
-      name: 'mapping',
-      workspaceId: 'main',
-    });
+    expect(
+      host.calls.find(
+        (one) => one.method === 'plugin.call' && one.params?.method === 'skill.remove',
+      )?.params?.params,
+    ).toMatchObject({ name: 'mapping', workspaceId: 'main' });
   });
 
   it('删除一个技能后即使重读短暂失败，其余技能也不会被整表清空', async () => {
@@ -280,7 +305,7 @@ describe('几组能力接到了宿主上', () => {
     const call = host.call.bind(host);
     let skillLists = 0;
     host.call = async (method, params) => {
-      if (method === 'skill.list' && ++skillLists > 1) {
+      if (method === 'plugin.call' && params?.method === 'skill.list' && ++skillLists > 1) {
         throw new Error('watcher is refreshing');
       }
       return call(method, params);
@@ -369,7 +394,7 @@ describe('几组能力接到了宿主上', () => {
     });
   });
 
-  it('编辑器里保存会问一句 skill.write，带着改后的正文', async () => {
+  it('编辑器里保存会经 plugin.call 请求 skill.write，带着改后的正文', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {
       'skill.list': [{ name: 'research', origin: 'workspace', removable: true }],
@@ -391,9 +416,16 @@ describe('几组能力接到了宿主上', () => {
     );
     await user.keyboard('改了');
     await user.click(document.querySelector('[data-asset-save="research"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'skill.write'));
+    await waitUntil(() =>
+      host.calls.some(
+        (one) => one.method === 'plugin.call' && one.params?.method === 'skill.write',
+      ),
+    );
 
-    expect(host.calls.find((one) => one.method === 'skill.write')?.params?.body).toBe('原正文改了');
+    expect(
+      host.calls.find((one) => one.method === 'plugin.call' && one.params?.method === 'skill.write')
+        ?.params?.params,
+    ).toMatchObject({ body: '原正文改了' });
   });
 });
 
@@ -414,11 +446,10 @@ it('技能头像通过宿主加载，使用按钮进入新草稿并附上技能�
   );
   await user.click(screen.getByRole('tab', { name: '技能' }));
   await waitUntil(() => document.querySelector('[data-skill-avatar="image"] img') !== null);
-  expect(host.calls.find((one) => one.method === 'skill.avatar')?.params).toEqual({
-    workspaceId: avatar.workspaceId,
-    name: avatar.name,
-    path: avatar.path,
-  });
+  expect(
+    host.calls.find((one) => one.method === 'plugin.call' && one.params?.method === 'skill.avatar')
+      ?.params?.params,
+  ).toEqual({ workspaceId: avatar.workspaceId, name: avatar.name, path: avatar.path });
   await user.click(document.querySelector('[data-use-skill="apple-notes"]')!);
   await waitUntil(
     () =>

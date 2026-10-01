@@ -154,6 +154,59 @@ describe('技能装到了模型面前', () => {
     });
   });
 
+  it('资产管理只经真实 catalog 的 plugin.call 分派，Host 不再注册 skill 专用路由', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const owner = plugins.host.catalog.find((entry) =>
+        entry.manifest.declares.controls.includes('skill.list'),
+      );
+      if (owner === undefined) {
+        throw new Error('技能管理 control 未进入真实插件目录。');
+      }
+      const call = (id: number, method: string, params: Record<string, unknown>) =>
+        dispatchControl(host, {
+          jsonrpc: '2.0',
+          id,
+          method: 'plugin.call',
+          params: { pluginId: owner.manifest.id, method, params },
+        });
+
+      const written = await call(1, 'skill.write', {
+        workspaceId: 'w1',
+        name: '验收技能',
+        body: '---\ndescription: 真实目录验收\n---\n正文',
+      });
+      const listed = await call(2, 'skill.list', { workspaceId: 'w1' });
+      const read = await call(3, 'skill.read', { workspaceId: 'w1', name: '验收技能' });
+      const removed = await call(4, 'skill.remove', { workspaceId: 'w1', name: '验收技能' });
+      const legacy = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'skill.list',
+        params: { workspaceId: 'w1' },
+      });
+
+      expect(written).toMatchObject({ result: { name: '验收技能' } });
+      expect(listed).toMatchObject({
+        result: expect.arrayContaining([
+          expect.objectContaining({
+            name: '验收技能',
+            description: '真实目录验收',
+            origin: 'workspace',
+            removable: true,
+          }),
+        ]),
+      });
+      expect(read).toMatchObject({
+        result: { name: '验收技能', body: expect.stringContaining('正文') },
+      });
+      expect(removed).toMatchObject({
+        result: { name: '验收技能', origin: 'workspace', removed: true },
+      });
+      expect(legacy).toMatchObject({ error: { code: -32601 } });
+    });
+  });
+
   /**
    * **名称索引在提示词里，完整描述不在。**
    *

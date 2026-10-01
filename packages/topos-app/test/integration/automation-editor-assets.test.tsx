@@ -39,7 +39,10 @@ function hostWithBothKinds() {
     if (method === 'workspace.list') {
       return [{ id: 'main', name: 'main' }];
     }
-    if (method === 'skill.list') {
+    if (method === 'plugin.list') {
+      return [{ id: 'fixture-skill', controls: ['skill.list'] }];
+    }
+    if (method === 'plugin.call' && params?.method === 'skill.list') {
       return [{ name: 'systematic-debugging' }];
     }
     if (method === 'expert.list') {

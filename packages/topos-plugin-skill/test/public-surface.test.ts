@@ -54,6 +54,7 @@ describe('产线代码的 import 面', () => {
       '@topos/core/tool-guard',
       '@topos/plugin-node-api',
       'node:child_process',
+      'node:crypto',
       'node:fs',
       'node:fs/promises',
       'node:module',

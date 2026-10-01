@@ -263,6 +263,8 @@ export interface PluginBackgroundServiceContribution {
  */
 export interface PluginWorkspaceAccess {
   rootOf(workspaceId: string): Promise<string>;
+  /** 迁移期 Node 插件可读取宿主已打开的工作区；所有权与生命周期仍归宿主。 */
+  contextOf?(workspaceId: string): Promise<WorkspaceContext>;
   deleteFile(
     workspaceId: string,
     directory: string,

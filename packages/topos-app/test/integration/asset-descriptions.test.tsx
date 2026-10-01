@@ -23,7 +23,14 @@ afterEach(() => {
 
 function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge {
   return {
-    call: vi.fn(async (method: string) => rows[method] ?? []),
+    call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture-skill', controls: ['skill.list'] }];
+      }
+      const target =
+        method === 'plugin.call' && typeof params?.method === 'string' ? params.method : method;
+      return rows[target] ?? [];
+    }),
     attach: vi.fn(),
     detach: vi.fn(),
   } as never;

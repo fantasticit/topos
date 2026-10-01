@@ -21,11 +21,14 @@ function hostWith(reply: unknown): ReturnType<typeof createFakeHost> {
   Object.assign(host, {
     call: async (method: string, params?: Record<string, unknown>) => {
       await original(method, params);
+      if (method === 'plugin.call' && params?.method === 'skill.list') {
+        return [];
+      }
       return method === 'plugin.list'
         ? [
             {
               id: 'fixture-skill',
-              controls: ['skill.install-archive', 'skill.install-dir'],
+              controls: ['skill.install-archive', 'skill.install-dir', 'skill.list'],
             },
           ]
         : reply;
@@ -123,17 +126,13 @@ describe('绑好工作区的那一层也接上了', () => {
       force: false,
     });
     await actions.installSkill({ kind: 'path', source: '/tmp/技能', force: true });
-    expect(host.calls.map((one) => one.method)).toEqual([
-      'plugin.list',
-      'plugin.call',
-      'skill.list',
-      'expert.list',
-      'workflow.list',
-      'plugin.list',
-      'plugin.call',
-      'skill.list',
-      'expert.list',
-      'workflow.list',
-    ]);
+    expect(
+      host.calls.flatMap((one) =>
+        one.method === 'plugin.call' && typeof one.params?.method === 'string'
+          ? [one.params.method]
+          : [],
+      ),
+    ).toEqual(['skill.install-archive', 'skill.list', 'skill.install-dir', 'skill.list']);
+    expect(host.calls.some((one) => one.method.startsWith('skill.'))).toBe(false);
   });
 });

@@ -25,9 +25,26 @@ function methodsOf(host: ReturnType<typeof createFakeHost>): readonly string[] {
   return host.calls.map((call) => call.method);
 }
 
+function pluginAwareHost(): ReturnType<typeof createFakeHost> {
+  const host = createFakeHost();
+  const call = host.call.bind(host);
+  host.call = async (method, params) => {
+    if (method === 'plugin.list') {
+      await call(method, params);
+      return [{ id: 'fixture-skill', controls: ['skill.list'] }];
+    }
+    if (method === 'plugin.call' && params?.method === 'skill.list') {
+      await call(method, params);
+      return [];
+    }
+    return call(method, params);
+  };
+  return host;
+}
+
 describe('切换工作区', () => {
   it('先告诉 host 选了哪个——不说的话它后面按旧的那个答', async () => {
-    const host = createFakeHost();
+    const host = pluginAwareHost();
 
     await loadWorkspaceScope(host, 'ws-b', () => undefined);
 
@@ -36,14 +53,14 @@ describe('切换工作区', () => {
   });
 
   it('该工作区的会话、技能、专家都重新问一遍', async () => {
-    const host = createFakeHost();
+    const host = pluginAwareHost();
 
     await loadWorkspaceScope(host, 'ws-b', () => undefined);
 
     const methods = methodsOf(host);
     // 这三类**都随工作区变**，少问哪一类，界面上那一块就还是旧工作区的。
     // 插件不在其中：它是进程级的。
-    for (const method of ['session.list', 'skill.list', 'expert.list']) {
+    for (const method of ['session.list', 'plugin.call', 'expert.list']) {
       expect(methods).toContain(method);
     }
   });
@@ -61,7 +78,7 @@ describe('切换工作区', () => {
    *     （`AppLibrary` 挂载时那一下）。
    */
   it('资料库不在这一列——它是跨工作区的，切空间答出来的是同一份', async () => {
-    const host = createFakeHost();
+    const host = pluginAwareHost();
 
     await loadWorkspaceScope(host, 'ws-b', () => undefined);
 
@@ -69,7 +86,7 @@ describe('切换工作区', () => {
   });
 
   it('**每一问都带上 workspaceId**：只靠 host 记住选中项，并发切换会串台', async () => {
-    const host = createFakeHost();
+    const host = pluginAwareHost();
 
     await loadWorkspaceScope(host, 'ws-b', () => undefined);
 
@@ -82,7 +99,7 @@ describe('切换工作区', () => {
   });
 
   it('把拉到的东西交给上层——只发请求不落状态，界面照样不变', async () => {
-    const host = createFakeHost();
+    const host = pluginAwareHost();
     const actions: string[] = [];
 
     await loadWorkspaceScope(host, 'ws-b', (action) => {

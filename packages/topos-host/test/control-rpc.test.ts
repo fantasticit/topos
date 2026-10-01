@@ -7,21 +7,9 @@ import { openWorkspace, provisionModel, publishDelivered, withHost } from './sup
 const EXPERT = JSON.stringify({ name: 'demo', description: 'd' });
 
 describe('控制面资产与资料库 RPC', () => {
-  it('skill/expert/workflow 的读写枚举走约定目录', async () => {
+  it('expert/workflow 的读写枚举走约定目录', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
-      await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'skill.write',
-        params: { name: 'alpha', body: '# A' },
-      });
-      const skill = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 2,
-        method: 'skill.read',
-        params: { name: 'alpha' },
-      });
       await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 3,
@@ -53,7 +41,6 @@ describe('控制面资产与资料库 RPC', () => {
         params: { name: 'flow' },
       });
       expect([
-        'result' in skill,
         // 专家清单是 `{name, description?}`——界面要看得见描述，不是只有模型看得见。
         'result' in experts &&
           Array.isArray(experts.result) &&
@@ -63,7 +50,7 @@ describe('控制面资产与资料库 RPC', () => {
           Array.isArray(workflows.result) &&
           workflows.result.includes('flow'),
         'result' in workflow,
-      ]).toEqual([true, true, true, true, true]);
+      ]).toEqual([true, true, true, true]);
     });
   });
 

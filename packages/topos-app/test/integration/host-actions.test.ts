@@ -19,7 +19,12 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
     calls,
     call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
       calls.push(params === undefined ? { method } : { method, params });
-      const reply = rows[method];
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture-skill', controls: ['skill.list', 'skill.read', 'skill.write'] }];
+      }
+      const target =
+        method === 'plugin.call' && typeof params?.method === 'string' ? params.method : method;
+      const reply = rows[target];
       if (reply instanceof Error) {
         throw reply;
       }
@@ -90,7 +95,10 @@ describe('把宿主能力接到当前工作区上', () => {
 
     await createHostActions(bridge, 'w1', () => undefined).readAsset('skill', 'research');
 
-    expect(bridge.calls[0]?.params).toEqual({ name: 'research', workspaceId: 'w1' });
+    expect(bridge.calls.find((one) => one.method === 'plugin.call')?.params).toMatchObject({
+      method: 'skill.read',
+      params: { name: 'research', workspaceId: 'w1' },
+    });
   });
 
   it('保存资产之后重新拉一次资产清单——新建的那份得出现在界面上', async () => {
@@ -108,12 +116,16 @@ describe('把宿主能力接到当前工作区上', () => {
       '# 正文',
     );
 
-    expect([
-      bridge.calls.map((one) => one.method),
-      actions.flatMap((one) => (one.type === 'hydrate' ? [one.skills] : [])),
-    ]).toEqual([
-      ['skill.write', 'skill.list', 'expert.list', 'workflow.list'],
-      [[{ name: '新技能', description: '刚建的' }]],
+    expect(
+      bridge.calls.flatMap((one) =>
+        one.method === 'plugin.call' && typeof one.params?.method === 'string'
+          ? [one.params.method]
+          : [],
+      ),
+    ).toEqual(['skill.write', 'skill.list']);
+    expect(bridge.calls.some((one) => one.method.startsWith('skill.'))).toBe(false);
+    expect(actions.flatMap((one) => (one.type === 'hydrate' ? [one.skills] : []))).toEqual([
+      [{ name: '新技能', description: '刚建的' }],
     ]);
   });
 
@@ -129,7 +141,7 @@ describe('把宿主能力接到当前工作区上', () => {
 
     expect([ok, bridge.calls.map((one) => one.method), actions.map((one) => one.type)]).toEqual([
       false,
-      ['skill.write'],
+      ['plugin.list', 'plugin.call'],
       ['error'],
     ]);
   });

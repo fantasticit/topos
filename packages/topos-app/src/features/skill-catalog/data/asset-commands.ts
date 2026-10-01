@@ -1,5 +1,16 @@
 import { type AssetKind } from '@/features/skill-catalog/model/asset-types.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
+
+function callAsset(
+  bridge: HostBridge,
+  kind: AssetKind,
+  action: 'read' | 'write' | 'remove',
+  params: Record<string, unknown>,
+): Promise<unknown> {
+  const method = `${kind}.${action}`;
+  return kind === 'skill' ? callPluginControl(bridge, method, params) : bridge.call(method, params);
+}
 
 /**
  * 取一份资产的正文。
@@ -17,9 +28,9 @@ export async function readAsset(
   name: string,
   workspaceId: string,
 ): Promise<string | undefined> {
-  const raw = await bridge
-    .call(`${kind}.read`, { name, ...scopeOf(workspaceId) })
-    .catch(() => undefined);
+  const raw = await callAsset(bridge, kind, 'read', { name, ...scopeOf(workspaceId) }).catch(
+    () => undefined,
+  );
   if (typeof raw !== 'object' || raw === null) {
     return undefined;
   }
@@ -40,8 +51,7 @@ export async function writeAsset(
   body: string,
   workspaceId: string,
 ): Promise<boolean> {
-  return bridge
-    .call(`${kind}.write`, { name, body, ...scopeOf(workspaceId) })
+  return callAsset(bridge, kind, 'write', { name, body, ...scopeOf(workspaceId) })
     .then(() => true)
     .catch(() => false);
 }
@@ -53,7 +63,7 @@ export async function removeAsset(
   name: string,
   workspaceId: string,
 ): Promise<void> {
-  await bridge.call(`${kind}.remove`, { name, ...scopeOf(workspaceId) });
+  await callAsset(bridge, kind, 'remove', { name, ...scopeOf(workspaceId) });
 }
 
 /** 没有工作区标识时不带这个字段——那表示"用宿主选中的那个"，带个空串会被当成点名了一个不存在的空间。 */

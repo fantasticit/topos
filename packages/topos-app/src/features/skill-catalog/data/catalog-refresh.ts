@@ -1,5 +1,6 @@
 import { asAssets } from '@/features/skill-catalog/data/assets-parse.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 import type { ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 
 /**
@@ -30,7 +31,7 @@ export async function refreshSkills(
   bridge: HostBridge,
   workspaceId: string,
 ): Promise<readonly ListedAsset[]> {
-  const response = await bridge.call('skill.list', { workspaceId });
+  const response = await callPluginControl(bridge, 'skill.list', { workspaceId });
   assertSkillRows(response);
   return asAssets(response);
 }

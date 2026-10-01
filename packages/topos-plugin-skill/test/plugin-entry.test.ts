@@ -15,6 +15,11 @@ describe('技能插件入口', () => {
       ['cli-command', 'skill'],
       ['control', 'skill.install-archive'],
       ['control', 'skill.install-dir'],
+      ['control', 'skill.list'],
+      ['control', 'skill.avatar'],
+      ['control', 'skill.read'],
+      ['control', 'skill.write'],
+      ['control', 'skill.remove'],
       ['app-action', 'skill-command-reservations'],
       ['diagnostic', 'skill-catalog'],
     ]);

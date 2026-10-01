@@ -18,32 +18,21 @@
  * 因此这里按 `action` 先分，再按 `kind` 分——反过来会写成三段几乎一样的代码。
  */
 import { WORKFLOW_FILE_NAME, type WorkspaceContext } from '@topos/core';
-import { workspaceSkillSource } from '@topos/plugin-skill';
 
-import { describedList } from './asset-list.js';
-import { removableSkillOriginOf, removeSkill } from './asset-remove-rpc.js';
 import {
   listExpertsForUi,
   listNamedDirs,
   readAsset,
   workflowPath,
   writeExpert,
-  writeSkill,
   writeWorkflow,
 } from './assets.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
-import { skillDisplaySource } from './skill-display-source.js';
-import { readSkillAvatar, skillDisplayOf } from './skill-display.js';
 
 /** 在册的方法名。`control.ts` 用它注册，用例用它保证注册表与实现对得上。 */
 export const ASSET_METHODS = [
-  'skill.list',
-  'skill.avatar',
-  'skill.read',
-  'skill.write',
-  'skill.remove',
   'expert.list',
   'expert.read',
   'expert.write',
@@ -62,39 +51,7 @@ export async function handleAsset(
   );
   const paths = workspace.scope.paths;
   const [kind, action] = method.split('.') as [string, string];
-  /*
-   * **列与读都走工作区上下文的来源，不直接扫目录。**
-   *
-   * 技能与专家是三层叠起来的（包自带 → 用户级 `~/.topos/skills` → 工作区级），
-   * 而模型那一侧读的正是 `workspaceSkillSource(workspace)`（技能外置之后那三层住在
-   * `@topos/plugin-skill` 里，core 的 `WorkspaceContext.skills` 已经没了）。
-   * 这里从前直接扫工作区目录，于是
-   * **界面比模型少看见一大批**：包自带技能、用户装的那些，一个都不显示。
-   *
-   * 那不会报错，只是界面在说谎——用户以为自己没有技能，模型却在用它们；
-   * 或者他装了一个技能，在界面上遍寻不着，以为装失败了。
-   *
-   * 工作流只有工作区一层，但也走同一个来源：两条取数路径迟早只改一条。
-   */
   if (action === 'list') {
-    if (kind === 'skill') {
-      const source = workspaceSkillSource(workspace);
-      return describedList(source, async (name) => {
-        const origin = await removableSkillOriginOf(host, workspace, name);
-        const displaySource = await skillDisplaySource(workspace, name);
-        const display = await skillDisplayOf(
-          displaySource.source,
-          name,
-          workspace.scope.workspaceId,
-          host.process.pathResolver,
-        );
-        return {
-          ...display,
-          ...(displaySource.preset ? { preset: true as const } : {}),
-          ...(origin === undefined ? {} : { origin, removable: true as const }),
-        };
-      });
-    }
     if (kind === 'workflow') {
       /*
        * **工作流仍然扫目录，不走 `workflows.list()`。**
@@ -118,20 +75,6 @@ export async function handleAsset(
     return listExpertsForUi(workspace.experts);
   }
   const name = requiredString(params, 'name');
-  if (action === 'avatar' && kind === 'skill') {
-    return readSkillAvatar(
-      (await skillDisplaySource(workspace, name)).source,
-      name,
-      requiredString(params, 'path'),
-      host.process.pathResolver,
-    );
-  }
-  if (action === 'remove') {
-    if (kind !== 'skill') {
-      throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
-    }
-    return removeSkill(host, workspace, name);
-  }
   if (action === 'read') {
     const body = await loadAsset(workspace, kind, name);
     if (body === null) {
@@ -149,9 +92,7 @@ export async function handleAsset(
     return { name, body };
   }
   const body = requiredString(params, 'body');
-  if (kind === 'skill') {
-    await writeSkill(host.process.docs, paths, name, body);
-  } else if (kind === 'expert') {
+  if (kind === 'expert') {
     await writeExpert(host.process.docs, paths, name, body);
   } else {
     await writeWorkflow(host.process.docs, paths, name, body);
@@ -167,9 +108,6 @@ export async function handleAsset(
  * 一个笼统但读得懂的词，比读到一个英文标识强。
  */
 function assetKindLabelOf(kind: string): string {
-  if (kind === 'skill') {
-    return '技能';
-  }
   if (kind === 'expert') {
     return 'Agent';
   }
@@ -182,9 +120,6 @@ async function loadAsset(
   kind: string,
   name: string,
 ): Promise<string | null> {
-  if (kind === 'skill') {
-    return workspaceSkillSource(workspace).load(name);
-  }
   if (kind === 'expert') {
     return workspace.experts.load(name);
   }

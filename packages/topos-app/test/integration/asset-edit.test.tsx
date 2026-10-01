@@ -29,7 +29,12 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
     calls,
     call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
       calls.push(params === undefined ? { method } : { method, params });
-      const reply = rows[method];
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture-skill', controls: ['skill.read', 'skill.write'] }];
+      }
+      const target =
+        method === 'plugin.call' && typeof params?.method === 'string' ? params.method : method;
+      const reply = rows[target];
       if (reply instanceof Error) {
         throw reply;
       }
@@ -41,7 +46,7 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
 }
 
 describe('资产正文的读写（取数一侧）', () => {
-  it('读技能走 skill.read，读专家走 expert.read', async () => {
+  it('读技能走插件控制面，读专家仍走宿主资产 RPC', async () => {
     const bridge = fakeBridge({
       'skill.read': { name: 'research', body: '# 技能' },
       'expert.read': { name: 'researcher', body: '# 专家' },
@@ -51,7 +56,15 @@ describe('资产正文的读写（取数一侧）', () => {
     await readAsset(bridge, 'expert', 'researcher', 'w1');
 
     expect(bridge.calls).toEqual([
-      { method: 'skill.read', params: { name: 'research', workspaceId: 'w1' } },
+      { method: 'plugin.list' },
+      {
+        method: 'plugin.call',
+        params: {
+          pluginId: 'fixture-skill',
+          method: 'skill.read',
+          params: { name: 'research', workspaceId: 'w1' },
+        },
+      },
       { method: 'expert.read', params: { name: 'researcher', workspaceId: 'w1' } },
     ]);
   });
@@ -78,9 +91,14 @@ describe('资产正文的读写（取数一侧）', () => {
     await writeAsset(bridge, 'skill', 'research', '# 新正文', 'w1');
 
     expect(bridge.calls).toEqual([
+      { method: 'plugin.list' },
       {
-        method: 'skill.write',
-        params: { name: 'research', body: '# 新正文', workspaceId: 'w1' },
+        method: 'plugin.call',
+        params: {
+          pluginId: 'fixture-skill',
+          method: 'skill.write',
+          params: { name: 'research', body: '# 新正文', workspaceId: 'w1' },
+        },
       },
     ]);
   });

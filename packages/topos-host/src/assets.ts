@@ -115,16 +115,6 @@ export async function readAsset(docs: DocStore, filePath: string): Promise<strin
   return raw;
 }
 
-export async function writeSkill(
-  docs: DocStore,
-  paths: AssetPaths,
-  name: string,
-  body: string,
-): Promise<void> {
-  const safe = assertSafePathSegment(name, 'skill');
-  await docs.write(path.join(paths.skills, safe, 'SKILL.md'), body);
-}
-
 export async function writeExpert(
   docs: DocStore,
   paths: AssetPaths,

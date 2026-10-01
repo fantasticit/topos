@@ -24,7 +24,7 @@ export async function loadWorkspaceAssets(
 ): Promise<{ skills: ListedAsset[]; experts: ListedAsset[]; workflows: string[] }> {
   const scope = { workspaceId };
   const [skills, experts, workflows] = await Promise.all([
-    bridge.call('skill.list', scope).catch(() => []),
+    callPluginControl(bridge, 'skill.list', scope).catch(() => []),
     bridge.call('expert.list', scope).catch(() => []),
     bridge.call('workflow.list', scope).catch(() => []),
   ]);
