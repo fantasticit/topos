@@ -145,7 +145,7 @@ describe('模型配置 v1 → v2', () => {
     });
     expect(config.models.profiles[0]).toMatchObject({
       purpose: 'unclassified',
-      legacyImageGenerationRoute: 'chat',
+      extensions: { 'topos.image-generation': { legacyRoute: 'chat' } },
     });
   });
 });

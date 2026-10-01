@@ -165,7 +165,9 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
         auth: 'bearer',
         purpose: 'unclassified',
         defaults: { purpose: 'unclassified' },
-        legacyImageGenerationRoute: 'chat',
+        extensions: {
+          'topos.image-generation': { legacyRoute: 'chat' },
+        },
       },
       'sk-image',
       { fetchImpl: stub.impl },

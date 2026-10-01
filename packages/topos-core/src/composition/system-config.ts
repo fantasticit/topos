@@ -319,7 +319,7 @@ interface LegacyPurpose {
   readonly inputModalities: readonly ModelModality[];
   readonly outputModalities: readonly ModelModality[];
   readonly defaults: ModelDefaults;
-  readonly legacyImageGenerationRoute?: 'chat' | 'images' | undefined;
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
 }
 
 function legacyPurposeOf(
@@ -330,7 +330,7 @@ function legacyPurposeOf(
   const purposes = new Set<Exclude<ModelPurpose, 'unclassified'>>();
   let imageInput = false;
   let imageOutput = false;
-  let legacyImageGenerationRoute: 'chat' | 'images' | undefined;
+  let legacyRoute: 'chat' | 'images' | undefined;
   if (profile.id === currentId || bindings['topos.memory:organizer'] === profile.id) {
     purposes.add('chat');
   }
@@ -345,10 +345,10 @@ function legacyPurposeOf(
     if (typeof profile.model === 'string' && /^gemini/i.test(profile.model)) {
       purposes.add('chat');
       imageOutput = true;
-      legacyImageGenerationRoute = 'chat';
+      legacyRoute = 'chat';
     } else {
       purposes.add('image-generation');
-      legacyImageGenerationRoute = 'images';
+      legacyRoute = 'images';
     }
   }
   if (purposes.size !== 1) {
@@ -357,7 +357,7 @@ function legacyPurposeOf(
       inputModalities: ['text'],
       outputModalities: ['text'],
       defaults: { purpose: 'unclassified' },
-      ...(legacyImageGenerationRoute === undefined ? {} : { legacyImageGenerationRoute }),
+      ...legacyImageGenerationExtension(legacyRoute),
     };
   }
   const purpose = [...purposes][0] as Exclude<ModelPurpose, 'unclassified'>;
@@ -367,7 +367,7 @@ function legacyPurposeOf(
       inputModalities: imageInput ? ['text', 'image'] : ['text'],
       outputModalities: imageOutput ? ['text', 'image'] : ['text'],
       defaults: { purpose },
-      ...(legacyImageGenerationRoute === undefined ? {} : { legacyImageGenerationRoute }),
+      ...legacyImageGenerationExtension(legacyRoute),
     };
   }
   if (purpose === 'image-generation') {
@@ -376,7 +376,7 @@ function legacyPurposeOf(
       inputModalities: ['text'],
       outputModalities: ['image'],
       defaults: { purpose },
-      ...(legacyImageGenerationRoute === undefined ? {} : { legacyImageGenerationRoute }),
+      ...legacyImageGenerationExtension(legacyRoute),
     };
   }
   return {
@@ -385,6 +385,14 @@ function legacyPurposeOf(
     outputModalities: ['text'],
     defaults: { purpose },
   };
+}
+
+function legacyImageGenerationExtension(route: 'chat' | 'images' | undefined): {
+  readonly extensions?: Readonly<Record<string, unknown>>;
+} {
+  return route === undefined
+    ? {}
+    : { extensions: { 'topos.image-generation': { legacyRoute: route } } };
 }
 
 function profileFromLegacy(

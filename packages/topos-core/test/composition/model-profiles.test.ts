@@ -55,6 +55,23 @@ describe('模型配置增删改', () => {
     ).toBe(true);
   });
 
+  it('原样保留插件命名空间的档案元数据，只拒绝非对象外壳', () => {
+    const custom: ModelProfile = {
+      ...profile('extended'),
+      extensions: { 'acme.speech': { transport: 'streaming' } },
+    };
+
+    expect(upsertModelProfile(withChannel, custom).profiles[0]?.extensions).toEqual({
+      'acme.speech': { transport: 'streaming' },
+    });
+    expect(() =>
+      upsertModelProfile(withChannel, {
+        ...custom,
+        extensions: [] as unknown as Readonly<Record<string, unknown>>,
+      }),
+    ).toThrow('模型扩展配置必须是对象。');
+  });
+
   it('同 id 替换，同远端标识的不同 id 可以并存', () => {
     const once = upsertModelProfile(withChannel, profile('p1', '旧'));
     const twice = upsertModelProfile(once, profile('p1', '新'));

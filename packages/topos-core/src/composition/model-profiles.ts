@@ -57,8 +57,8 @@ export interface ModelProfile {
   readonly inputModalities: readonly ModelModality[];
   readonly outputModalities: readonly ModelModality[];
   readonly defaults: ModelDefaults;
-  /** 仅供 v1 冲突用途迁移，确保既有生图绑定仍走升级前的协议端点。 */
-  readonly legacyImageGenerationRoute?: 'chat' | 'images' | undefined;
+  /** 插件拥有的档案元数据口袋；core 只校验外层是对象并原样保留。 */
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
   readonly fillUsage: readonly string[];
   readonly contextWindow?: number | undefined;
   readonly rpmLimit?: number | undefined;
@@ -216,11 +216,12 @@ export function validateModelProfile(profile: ModelProfile, allowUnclassified = 
     throw new TypeError('模型模态不受支持。');
   }
   if (
-    profile.legacyImageGenerationRoute !== undefined &&
-    profile.legacyImageGenerationRoute !== 'chat' &&
-    profile.legacyImageGenerationRoute !== 'images'
+    profile.extensions !== undefined &&
+    (typeof profile.extensions !== 'object' ||
+      profile.extensions === null ||
+      Array.isArray(profile.extensions))
   ) {
-    throw new TypeError('旧生图端点类型不受支持。');
+    throw new TypeError('模型扩展配置必须是对象。');
   }
   requirePositiveInteger(profile.contextWindow, 'contextWindow');
   requirePositiveInteger(profile.rpmLimit, 'rpmLimit');

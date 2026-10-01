@@ -130,8 +130,10 @@
   逐字节恢复后 16/16 通过。App 模型中心随后删除具体插件用途、参数字段、展示文案与遗留样式：
   扩展用途的名称及缺省模态完全从 `CapabilityModelBinding.requirements` 投影，插件不可用时以“扩展用途”
   降级并保留既有配置。把合成用途 `acme.speech` 的投影临时切断后，26 条定向/Wire 用例中精确 1 条
-  变红；逐字节恢复后通过。core `system-config` 仍含旧图像/记忆绑定迁移与
-  `legacyImageGenerationRoute`，这些具体插件静态字节尚未关闭。
+  变红；逐字节恢复后通过。模型档案上的生图专有兼容字段也已删除，换成 core 只校验外壳、原样
+  保留的插件命名空间 `extensions`；旧端点形状由图像生成插件读取并解释。把该插件读取的命名空间
+  临时改错后，21 条适配器用例中精确 1 条变红，逐字节恢复后通过。core `system-config` 仍含旧图像/
+  记忆绑定迁移与写入插件命名空间的兼容逻辑，这些具体插件静态字节尚未关闭。
 - 图像插件 CLI 纵切：7 条 catalog → 模型工具表 → 会话日志验收已迁入
   `@topos/plugin-acceptance/test/cli/image-wiring.test.ts`，CLI 删除图像生成包的运行依赖、Vitest alias
   与依赖审计白名单项；CLI 全包 124 个文件、1206 条用例通过。原先由 CLI 解释图像模型槽并写入

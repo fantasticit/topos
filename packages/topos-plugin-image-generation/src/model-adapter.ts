@@ -19,7 +19,7 @@
 import type { ResolvedModelProfile } from '@topos/core';
 
 import { SUPPORTED_IMAGE_LABEL, mediaTypeOf } from './media.js';
-import type { ImageBytes, ImageGenerateInput } from './types.js';
+import { IMAGE_GENERATION_NAMESPACE, type ImageBytes, type ImageGenerateInput } from './types.js';
 
 export interface ImageGenTransport {
   readonly fetchImpl: typeof fetch;
@@ -36,8 +36,12 @@ export interface ImageGenTransport {
 type EndpointShape = 'images' | 'chat';
 
 function shapeOf(profile: ResolvedModelProfile): EndpointShape {
-  if (profile.purpose === 'unclassified' && profile.legacyImageGenerationRoute !== undefined) {
-    return profile.legacyImageGenerationRoute;
+  const legacy = profile.extensions?.[IMAGE_GENERATION_NAMESPACE];
+  if (profile.purpose === 'unclassified' && typeof legacy === 'object' && legacy !== null) {
+    const route = (legacy as { legacyRoute?: unknown }).legacyRoute;
+    if (route === 'chat' || route === 'images') {
+      return route;
+    }
   }
   return profile.purpose === 'chat' && profile.outputModalities.includes('image')
     ? 'chat'
