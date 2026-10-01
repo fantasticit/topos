@@ -27,6 +27,21 @@ desktop 手工装配的运行路径：
 - **THEN** 它原有的工具、提示词、事件、配置、模型绑定、界面和后台行为 SHALL 保持等价
 - **AND** 任一刻意取消的行为 SHALL 在本 change 中明确列为破坏性变更
 
+#### Scenario: Skill 页面迁入隔离 surface
+
+- **GIVEN** `@topos/plugin-skill` 已通过真实发行 catalog 激活
+- **WHEN** 用户从「插件 → 技能」或「管理技能」进入技能目录
+- **THEN** App SHALL 只按 manifest 声明挂载该插件的 route surface
+- **AND** 搜索、来源筛选、详情、安装、删除与加入新任务 SHALL 与 S-SKILL-01 保持行为等价
+- **AND** App SHALL NOT 包含 Skill control 方法、列表 DTO、页面 reducer、组件或样式实现
+- **AND** Host SHALL NOT 包含 Skill 专用页面协议或目录失效信封
+- **AND** 停用、断连、加载失败与 surface 崩溃 SHALL 使用 S-APP-01/S-APP-02 的通用降级
+- **AND** 亮色、暗色、390px 窄窗、长名称、键盘焦点与减少动态效果 SHALL 符合以下事前基线
+
+![S-SKILL-01 亮色迁移基线](../../assets/ux-skill-surface-parity-v1-light.png)
+
+![S-SKILL-01 暗色迁移基线](../../assets/ux-skill-surface-parity-v1-dark.png)
+
 ### Requirement: 按依赖顺序迁移
 
 迁移 SHALL 先建立 work 拥有的扩展槽，再迁移依赖它的 subagent、team、workflow 与 context；其余插件 MAY 在基础槽稳定后并行迁移。

@@ -138,6 +138,7 @@
   - [x] 专家包的目录附加字段已改为 manifest `expertPackageProjections` + runtime 通用合并贡献：Skill 自己把清单里的目录投影成带命名空间的 `skills` 字段，Host 删除 `namespacedSkillName` / `skillNameOf` 接线，`SummonListing` 不再声明或给非专家包来源伪造 Skill 字段；字段冲突 fail-closed。真实发行 catalog 的召唤纵切 8 条通过。变异检验把贡献种类改坏后 Skill 所有权用例红 1 条、真实 catalog 在激活阶段失败，已逐字节还原。App 对该字段的解析与整页 surface 仍待迁出，因此 7.2 保持未完成。
   - [x] Host 中四份 Skill/跨插件行为测试已原样迁入 `@topos/plugin-acceptance`，Host 的 Skill devDependency、Vitest alias、源码别名断言与包名注释均删除；默认测试 catalog 改从唯一发行策略的 desktop profile 投影，不再维护 13 项官方插件目录副本。迁入用例 17/17、Host catalog/control 定向 27/27 通过；向 Host 夹具临时塞回 Skill 包名后零侵入门禁精确红 1 条并点名文件，已还原。App 整页 surface、Host 的 Skill 领域字节与 core 冻结协议兼容面仍待迁出，因此 7.2 保持未完成。
   - [x] CLI 已接入通用 `run` 贡献物化：组合根只转交工作区与已授信专家包，插件原子返回配置口袋和提示词变量；CLI 不再单独走旧 `prompt` 变量物化路径。此项修复了 Skill `skillRoster` 缺失导致模型请求前失败的真实断点。独立验收 80 个套件、146 条全部通过；临时切断 `run` 物化后能力纵切 12 条中 8 条精确变红，已逐字节恢复。App 整页 surface、Host 的 Skill 领域字节与 core 冻结协议兼容面仍待迁出，因此 7.2 保持未完成。
+  - [x] Skill 整页 surface 的 UX 前置基线已归档为 S-SKILL-01 v1：复用既有已确认目录设计，明确入口、搜索/筛选、详情、安装、删除、加入新任务、加载/失败/停用、亮暗主题、390px、键盘与减少动态效果；图片与 spec 单独提交后再进入实现。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
 - [x] 7.4 迁移 `@topos/plugin-image-understanding`。
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。
