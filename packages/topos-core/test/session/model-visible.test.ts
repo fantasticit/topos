@@ -188,6 +188,9 @@ async function tsFilesUnder(dir: string): Promise<readonly string[]> {
 const STRING_CONST = /export const ([A-Z][A-Z0-9_]*) = '([^']+)';/g;
 /** `registerModelVisibleEvent<X>('键', …)` 或 `registerModelVisibleEvent(常量名, …)`。 */
 const REGISTRATION = /registerModelVisibleEvent(?:<[^>]*>)?\(\s*(?:'([^']+)'|([A-Za-z_$][\w$]*))/g;
+/** 统一插件入口：`registrar.register('event', '键' | 常量名, projector)`。 */
+const OWNED_EVENT_REGISTRATION =
+  /registrar\.register\(\s*'event'\s*,\s*(?:'([^']+)'|([A-Za-z_$][\w$]*))/g;
 
 interface ScanResult {
   /** 全仓注册过投影器的键。 */
@@ -240,6 +243,13 @@ async function runScan(): Promise<ScanResult> {
         constants.set(name as string, value as string);
       }
       for (const [, literal, identifier] of text.matchAll(REGISTRATION)) {
+        if (literal !== undefined) {
+          raw.push({ pkg, token: literal, literal: true });
+        } else if (identifier !== undefined) {
+          raw.push({ pkg, token: identifier, literal: false });
+        }
+      }
+      for (const [, literal, identifier] of text.matchAll(OWNED_EVENT_REGISTRATION)) {
         if (literal !== undefined) {
           raw.push({ pkg, token: literal, literal: true });
         } else if (identifier !== undefined) {
