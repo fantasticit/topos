@@ -16,9 +16,9 @@
  * 端点自报的 `mime` 与实际字节对不上是常态（同一个 `gpt-image-1` 在不同参数下回 PNG
  * 或 WebP）。照它说的报上去，落盘那一步就会写出一个名字在撒谎的文件。
  */
-import { imageMediaTypeOf, type ResolvedModelProfile } from '@topos/core';
+import type { ResolvedModelProfile } from '@topos/core';
 
-import { SUPPORTED_IMAGE_LABEL } from './media.js';
+import { SUPPORTED_IMAGE_LABEL, mediaTypeOf } from './media.js';
 import type { ImageBytes, ImageGenerateInput } from './types.js';
 
 export interface ImageGenTransport {
@@ -77,7 +77,7 @@ export function createImageGenerator(
       throw new Error(`生图端点没有回图（${url}）：${raw.slice(0, 200)}`);
     }
     const bytes = await bytesOf(source, transport);
-    const mediaType = imageMediaTypeOf(bytes);
+    const mediaType = mediaTypeOf(bytes);
     if (mediaType === undefined) {
       throw new Error(
         `生图端点回的字节不是认得的图片格式（认得 ${SUPPORTED_IMAGE_LABEL}）：` +

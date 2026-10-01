@@ -34,8 +34,8 @@
 | `@topos/plugin-artifact`            | 4 tools · prompt · interceptor                                                 |  16/30/5/11/0 | tool/interceptor descriptor                                                              | core artifact/library 类型与 scope path；host library/RPC；app 卡片/页面；CLI/host 配置；平台测试                         | 待迁出 |
 | `@topos/plugin-skill`               | tool · prompt                                                                  |  27/28/4/17/1 | tool descriptor                                                                          | core skill/expert 默认行为与 path；host skill RPC/来源；app 页面；CLI 命令/来源；desktop 打包；测试/alias                 | 待迁出 |
 | `@topos/plugin-app-theme`           | 4 tools                                                                        |    0/24/7/0/0 | tool descriptor；主视觉媒体识别归插件所有                                                | host 主题配置/监听/RPC；app 设置与 surface；测试/alias                                                                    | 待迁出 |
-| `@topos/plugin-image-understanding` | tool · consumes wiki image-understanding slot                                  |    4/12/3/6/1 | tool descriptor；识图协议适配器；通用只读模型绑定资源；Wiki 可选提供方槽                 | core 图像媒体遗留；app 配置文案；desktop 产物；平台分发/能力测试。Host/CLI 生产依赖已归零，计数待按原闭合集合重扫         | 待迁出 |
-| `@topos/plugin-image-generation`    | tool                                                                           |    2/11/0/6/1 | tool descriptor；生图协议适配器；通用只读模型绑定资源；host/CLI 专用生成端口已删除       | core 遗留迁移词汇；host 能力清单；desktop 产物；平台分发/能力测试。计数待下轮按原闭合集合重扫                             | 待迁出 |
+| `@topos/plugin-image-understanding` | tool · consumes wiki image-understanding slot                                  |    4/12/3/6/1 | tool descriptor；识图协议适配器与媒体签名；通用只读模型绑定资源；Wiki 可选提供方槽       | app 配置文案；desktop 产物；平台分发/能力测试。Host/CLI 生产依赖与 core 插件静态字节已归零，计数待按原闭合集合重扫        | 待迁出 |
+| `@topos/plugin-image-generation`    | tool                                                                           |    2/11/0/6/1 | tool descriptor；生图协议适配器与媒体签名；通用只读模型绑定资源                          | core 遗留迁移词汇；host 能力清单；desktop 产物；平台分发/能力测试。计数待下轮按原闭合集合重扫                             | 待迁出 |
 | `@topos/plugin-mcp`                 | provider slot                                                                  |   0/40/10/8/1 | manifest、通用 slot 物化与 provider 形状校验                                             | host MCP runtime/RPC/connector registry；app 页面/store；CLI 命令；desktop 产物；测试/alias                               | 待迁出 |
 | `@topos/plugin-wiki`                | 4 tools · prompt · 4 controls · surface · image-understanding provider slot    |   1/15/24/8/0 | tool descriptor；配置自读；可选图像服务槽；route 已由插件自构建 HTML 经隔离 surface 加载 | core path 字段；host/CLI prompt/config/commands；app gallery/夹具/平台测试/alias 与包依赖；旧页面入口仅待随测试迁回后删除 | 待迁出 |
 | `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service                   |  4/97/50/29/0 | tool descriptor；配置自读；route 已由插件自构建 HTML 经隔离 surface 加载                 | core automation policy/health；host 调度/RPC/诊断；app 诊断面/store/gallery/平台测试/alias 与包依赖；CLI 命令/探针        | 待迁出 |
@@ -113,6 +113,11 @@
   Host 的主题壁纸媒体识别已迁回 app-theme，Host 对图像理解包的生产依赖、Vitest alias 与依赖审计项已删除。
   Host 仍有与通用模型用途同名的 `image-generation` 协议词汇，core/desktop 也仍有
   旧配置迁移与发行引用，因此本行尚不能关闭。
+- 图像文件签名所有权：`composition/image-media.ts` 及 core 公开导出已删除，识图与生图插件各自拥有
+  自己实际消费的闭合签名判断；生成适配器不再绕过本包从 core 取函数。两包媒体用例各把 PNG
+  签名末字节改坏后都精确 1 条变红，逐字节恢复后定向用例分别 16/16、39/39 通过。调查同时发现
+  生图插件测试仍从 core 源码入口读取已经迁走、只残留在陈旧 `dist` 的 `imageDescriberFor`；该跨插件
+  二合一夹具已删除，生图包只测自己的绑定与端口，跨插件组合继续由独立验收包负责。
 - 图像插件 CLI 纵切：7 条 catalog → 模型工具表 → 会话日志验收已迁入
   `@topos/plugin-acceptance/test/cli/image-wiring.test.ts`，CLI 删除图像生成包的运行依赖、Vitest alias
   与依赖审计白名单项；CLI 全包 124 个文件、1206 条用例通过。原先由 CLI 解释图像模型槽并写入

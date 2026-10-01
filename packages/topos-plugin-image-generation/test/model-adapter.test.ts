@@ -20,7 +20,6 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_MODEL_DOC,
   boundModelProfile,
-  imageDescriberFor,
   selectModelBinding,
   upsertModelChannel,
   upsertModelProfile,
@@ -45,46 +44,32 @@ function imageGeneratorFor(
       });
 }
 
-/** 两块能力各自的绑定键。**用例自己给**：core 不认识任何插件的名字。 */
-const SEEING = 'topos.image-understanding';
+/** 本插件自己的绑定键。**用例自己给**：core 不认识任何插件的名字。 */
 const DRAWING = 'topos.image-generation';
 
-/**
- * 把「查两个绑定 + 各造一次外发」包成组合根那一侧的形状。**这一层没有判定**：
- * 「配了就有、没配就没有」全在被测的那两个函数里。
- */
-function visionPortOf(
+/** 把「查绑定 + 造一次外发」包成插件运行时所需的端口形状。 */
+function generationPortOf(
   doc: ModelProfileDoc,
   options: { readonly fetchImpl: typeof fetch; readonly signal?: AbortSignal },
 ) {
-  const describe = imageDescriberFor(doc, SEEING, options);
   const generate = imageGeneratorFor(doc, DRAWING, options);
-  if (describe === undefined && generate === undefined) {
-    return undefined;
-  }
-  return {
-    ...(describe === undefined ? {} : { describe }),
-    ...(generate === undefined ? {} : { generate }),
-  };
+  return generate === undefined ? undefined : { generate };
 }
 
 const BASE = 'http://127.0.0.1:11434/v1';
 
-const VISION = {
-  id: 'v1',
+const PROFILE_BASE = {
   channelId: 'channel-1',
-  displayName: '视觉',
-  remoteModelId: 'qwen-vl',
   purpose: 'chat' as const,
-  inputModalities: ['text', 'image'] as const,
-  outputModalities: ['text'] as const,
+  inputModalities: ['text'] as const,
+  outputModalities: ['image'] as const,
   defaults: { purpose: 'chat' as const },
   fillUsage: [],
 };
 
 /** 走专用端点那一档：OpenAI 系的生图模型不在 chat 里出图。 */
 const DRAW = {
-  ...VISION,
+  ...PROFILE_BASE,
   id: 'd1',
   displayName: '生图',
   remoteModelId: 'gpt-image-1',
@@ -96,7 +81,7 @@ const DRAW = {
 
 /** 在 chat completions 里直接出图的那一档。 */
 const CHATTY = {
-  ...VISION,
+  ...PROFILE_BASE,
   id: 'g1',
   displayName: '对话生图',
   remoteModelId: 'image-chat',
@@ -152,44 +137,15 @@ function endpoint(replies: Readonly<Record<string, unknown>>, status = 200) {
 const IMAGES_URL = `${BASE}/images/generations`;
 const CHAT_URL = `${BASE}/chat/completions`;
 
-describe('装不装生图这一半', () => {
-  it('两格都没配就没有端口——不拿主力模型顶上', () => {
-    expect(visionPortOf(EMPTY_MODEL_DOC, { fetchImpl: endpoint({}).impl })).toBeUndefined();
+describe('装不装生图端口', () => {
+  it('没配本插件的绑定就没有端口——不拿主力模型顶上', () => {
+    expect(generationPortOf(EMPTY_MODEL_DOC, { fetchImpl: endpoint({}).impl })).toBeUndefined();
   });
 
-  it('只配了视觉：端口只有看图那一半，生图那一半必须不在', () => {
-    const port = visionPortOf(selectModelBinding(docWith(VISION), SEEING, 'v1')!, {
-      fetchImpl: endpoint({}).impl,
-    });
+  it('配了本插件的绑定才有端口', () => {
+    const port = generationPortOf(drawingOnly(), { fetchImpl: endpoint({}).impl });
 
-    expect([port?.describe === undefined, port?.generate === undefined]).toEqual([false, true]);
-  });
-
-  it('只配了生图：端口只有生图那一半——「能识图的模型一般也能生图」不成立', () => {
-    const port = visionPortOf(drawingOnly(), { fetchImpl: endpoint({}).impl });
-
-    expect([port?.describe === undefined, port?.generate === undefined]).toEqual([true, false]);
-  });
-
-  it('两格各配各的档案，两半读的不是同一个模型', async () => {
-    const both = selectModelBinding(
-      selectModelBinding(docWith(VISION, DRAW), SEEING, 'v1')!,
-      DRAWING,
-      'd1',
-    )!;
-    const stub = endpoint({
-      [CHAT_URL]: { choices: [{ message: { content: '一张报错截图' } }] },
-      [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] },
-    });
-    const port = visionPortOf(both, { fetchImpl: stub.impl });
-
-    await port!.describe!({ bytes: PNG_BYTES, mediaType: 'image/png' });
-    await port!.generate!({ prompt: '一只橘猫' });
-
-    const models = stub.calls.map(
-      (call) => (JSON.parse(String(call.init?.body)) as { model: string }).model,
-    );
-    expect(models).toEqual(['qwen-vl', 'gpt-image-1']);
+    expect(port?.generate).toBeTypeOf('function');
   });
 });
 
@@ -222,7 +178,7 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
 
   it('生图专用模型走 /images/generations，请求体里带模型名与那段描述', async () => {
     const stub = endpoint({ [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] } });
-    const port = visionPortOf(drawingOnly(), { fetchImpl: stub.impl });
+    const port = generationPortOf(drawingOnly(), { fetchImpl: stub.impl });
 
     await port!.generate!({ prompt: '一只坐在窗台上的橘猫', size: '1024x1024' });
 
@@ -240,7 +196,7 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
 
   it('不给尺寸就一个字都不发——合法值是端点的属性，本端不猜缺省', async () => {
     const stub = endpoint({ [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] } });
-    const port = visionPortOf(drawingOnly(), { fetchImpl: stub.impl });
+    const port = generationPortOf(drawingOnly(), { fetchImpl: stub.impl });
 
     await port!.generate!({ prompt: '一只橘猫' });
 
@@ -256,7 +212,7 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
     };
     const doc = selectModelBinding(docWith(configured), DRAWING, configured.id)!;
     const stub = endpoint({ [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] } });
-    const port = visionPortOf(doc, { fetchImpl: stub.impl });
+    const port = generationPortOf(doc, { fetchImpl: stub.impl });
 
     await port!.generate!({ prompt: '预设尺寸' });
     await port!.generate!({ prompt: '显式尺寸', size: '512x512' });
@@ -295,7 +251,7 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
         ],
       },
     });
-    const port = visionPortOf(selectModelBinding(docWith(CHATTY), DRAWING, 'g1')!, {
+    const port = generationPortOf(selectModelBinding(docWith(CHATTY), DRAWING, 'g1')!, {
       fetchImpl: stub.impl,
     });
 
@@ -313,7 +269,7 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
         ],
       },
     });
-    const port = visionPortOf(selectModelBinding(docWith(CHATTY), DRAWING, 'g1')!, {
+    const port = generationPortOf(selectModelBinding(docWith(CHATTY), DRAWING, 'g1')!, {
       fetchImpl: stub.impl,
     });
 
@@ -366,7 +322,7 @@ describe('回来的图按字节认，不信端点自报的那个 mime', () => {
         [at]: PNG_BYTES,
       });
 
-      const image = await visionPortOf(drawingOnly(), { fetchImpl: stub.impl })!.generate!({
+      const image = await generationPortOf(drawingOnly(), { fetchImpl: stub.impl })!.generate!({
         prompt: '一只橘猫',
       });
 
@@ -379,7 +335,7 @@ describe('回来的图按字节认，不信端点自报的那个 mime', () => {
     const stub = endpoint({
       [IMAGES_URL]: { data: [{ b64_json: PNG_B64, mime_type: 'image/jpeg' }] },
     });
-    const port = visionPortOf(drawingOnly(), { fetchImpl: stub.impl });
+    const port = generationPortOf(drawingOnly(), { fetchImpl: stub.impl });
 
     const image = await port!.generate!({ prompt: '一只橘猫' });
 
@@ -392,7 +348,7 @@ describe('回来的图按字节认，不信端点自报的那个 mime', () => {
       [IMAGES_URL]: { data: [{ url: at }] },
       [at]: PNG_BYTES,
     });
-    const port = visionPortOf(drawingOnly(), { fetchImpl: stub.impl });
+    const port = generationPortOf(drawingOnly(), { fetchImpl: stub.impl });
 
     const image = await port!.generate!({ prompt: '一只橘猫' });
 
@@ -402,7 +358,7 @@ describe('回来的图按字节认，不信端点自报的那个 mime', () => {
 
   it('回来的字节不是认得的图片格式就抛——不猜，猜错的是一个写进盘里的坏文件', async () => {
     const stub = endpoint({ [IMAGES_URL]: { data: [{ b64_json: 'bm90LWFuLWltYWdl' }] } });
-    const port = visionPortOf(drawingOnly(), { fetchImpl: stub.impl });
+    const port = generationPortOf(drawingOnly(), { fetchImpl: stub.impl });
 
     await expect(port!.generate!({ prompt: '一只橘猫' })).rejects.toThrow();
   });
@@ -411,7 +367,7 @@ describe('回来的图按字节认，不信端点自报的那个 mime', () => {
 describe('端点没给出图要说得清', () => {
   it('HTTP 失败要说得出是几，还要说清这次走的是哪条端点', async () => {
     const stub = endpoint({ [IMAGES_URL]: { error: '没这个模型' } }, 404);
-    const port = visionPortOf(drawingOnly(), { fetchImpl: stub.impl });
+    const port = generationPortOf(drawingOnly(), { fetchImpl: stub.impl });
 
     await expect(port!.generate!({ prompt: '一只橘猫' })).rejects.toThrow(
       /404[\s\S]*images\/generations|images\/generations[\s\S]*404/,
@@ -420,14 +376,14 @@ describe('端点没给出图要说得清', () => {
 
   it('回了个没有图的壳也算失败，不许交出一份 0 字节的"图"', async () => {
     const stub = endpoint({ [IMAGES_URL]: { data: [] } });
-    const port = visionPortOf(drawingOnly(), { fetchImpl: stub.impl });
+    const port = generationPortOf(drawingOnly(), { fetchImpl: stub.impl });
 
     await expect(port!.generate!({ prompt: '一只橘猫' })).rejects.toThrow();
   });
 
   it('chat 那一档只回了话没回图，同样算失败', async () => {
     const stub = endpoint({ [CHAT_URL]: { choices: [{ message: { content: '我画不了' } }] } });
-    const port = visionPortOf(selectModelBinding(docWith(CHATTY), DRAWING, 'g1')!, {
+    const port = generationPortOf(selectModelBinding(docWith(CHATTY), DRAWING, 'g1')!, {
       fetchImpl: stub.impl,
     });
 
@@ -439,7 +395,10 @@ describe('中止信号由组合根闭进来——工具面根本拿不到它', (
   it('这一轮被中止时，生图那次外发带着同一个信号', async () => {
     const controller = new AbortController();
     const stub = endpoint({ [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] } });
-    const port = visionPortOf(drawingOnly(), { fetchImpl: stub.impl, signal: controller.signal });
+    const port = generationPortOf(drawingOnly(), {
+      fetchImpl: stub.impl,
+      signal: controller.signal,
+    });
 
     await port!.generate!({ prompt: '一只橘猫' });
 

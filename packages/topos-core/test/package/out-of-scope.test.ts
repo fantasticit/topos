@@ -167,6 +167,21 @@ describe('本 change 未实现的五件事', () => {
     );
   });
 
+  it('图像插件的文件签名判定不在 core 公开面或源码树', async () => {
+    expect(Object.keys(runtimeEntry)).not.toContain('imageMediaTypeOf');
+    expect(Object.keys(runtimeEntry)).not.toContain('SUPPORTED_IMAGE_LABEL');
+
+    const owners: string[] = [];
+    for (const file of await listSourceFiles(srcRoot)) {
+      const source = await readFile(file, 'utf8');
+      if (/PNG \/ JPEG \/ GIF \/ BMP \/ WebP|function imageMediaTypeOf/.test(source)) {
+        owners.push(path.relative(srcRoot, file));
+      }
+    }
+
+    expect(owners).toEqual([]);
+  });
+
   it('起一个 agent 的入口仍然只有 `createAgent`——子代理走的是它，不是第二条装配路径', () => {
     // 逐字排除而不是放松正则：放松之后 `createAgentPool` 这种名字就能混进来。
     //  - `createAgentHomeLayout` 算的是 AGENT_HOME 的目录路径，与"起一个 agent"无关；
