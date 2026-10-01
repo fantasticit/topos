@@ -49,12 +49,12 @@
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-team": "workspace:*",
     "@topos/plugin-artifact": "workspace:*",
-    "@topos/plugin-skill": "workspace:*",
     "@topos/plugin-desktop-pet": "workspace:*",
     "@topos/plugin-assistant-channels": "workspace:*",
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {
+    "@topos/plugin-skill": "workspace:*",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",

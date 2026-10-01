@@ -1,6 +1,7 @@
 import {
   appActionContribution,
   diagnosticContribution,
+  expertPackageProjectionContribution,
   promptContribution,
   runContribution,
   toolExtensionContribution,
@@ -19,7 +20,8 @@ import {
   workspaceSkillSource,
 } from './runtime.js';
 import { expertSkillContributionsOf } from './expert-packages.js';
-import { skillsFollowingSummon } from './namespace.js';
+import { namespacedSkillName, skillsFollowingSummon } from './namespace.js';
+import { skillNameOf } from '@topos/core';
 import { SKILL_INSTALL_TOOL_NAME } from './install-tool.js';
 import { SKILL_TOOL_NAME } from './tool.js';
 import { skillCliCommand } from './cli-command.js';
@@ -57,6 +59,17 @@ const plugin: ToposPluginModule = Object.freeze({
             promptVars: skillPromptVars(await skills.list()),
           };
         },
+      }),
+    );
+    registrar.register(
+      'expert-package-projection',
+      'catalog-skills',
+      expertPackageProjectionContribution({
+        project: ({ manifest }) => ({
+          skills: manifest.skillDirs.map((dir) =>
+            namespacedSkillName(manifest.id, skillNameOf(dir)),
+          ),
+        }),
       }),
     );
     registrar.register('input-transform', 'skill-mention', skillExternalInput);

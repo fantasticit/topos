@@ -213,6 +213,24 @@ async function runOnce(summon?: { kind: string; id: string }): Promise<Transport
 }
 
 describe('召唤一个专家', () => {
+  it('真实 Skill 插件自行把专家包技能投影到召唤目录', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'summon.list',
+        params: { workspaceId: 'w1' },
+      });
+      const result = 'result' in reply ? reply.result : undefined;
+      const experts = (result as { experts?: readonly Record<string, unknown>[] } | undefined)
+        ?.experts;
+      const found = experts?.find((entry) => entry.id === PACKAGE);
+
+      expect(found?.skills).toEqual(expect.arrayContaining([OWN_SKILL]));
+    });
+  });
+
   it('这一轮的系统提示词里是它自己的正文，宿主那句人格已经不在', async () => {
     const system = systemTextOf(await runOnce({ kind: 'expert', id: PACKAGE }));
 

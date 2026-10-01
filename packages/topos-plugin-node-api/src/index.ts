@@ -138,6 +138,19 @@ export function runContribution(contribution: PluginRunContribution): PluginRunC
   return Object.freeze(contribution);
 }
 
+/** 插件把专家包投影成面向客户端的附加字段；平台只合并字段，不解释字段语义。 */
+export interface PluginExpertPackageProjectionContribution {
+  project(
+    expertPackage: LoadedExpertPackage,
+  ): Readonly<Record<string, unknown>> | Promise<Readonly<Record<string, unknown>>>;
+}
+
+export function expertPackageProjectionContribution(
+  contribution: PluginExpertPackageProjectionContribution,
+): PluginExpertPackageProjectionContribution {
+  return Object.freeze(contribution);
+}
+
 export interface PluginExternalInputContribution {
   readonly order: number;
   transform(context: SessionContext, text: string): string | Promise<string>;

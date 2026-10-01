@@ -50,6 +50,7 @@ const CONTRIBUTION_KEYS = [
   'interceptors',
   'inputTransforms',
   'runs',
+  'expertPackageProjections',
   'backgroundServices',
   'providedSlots',
   'consumedSlots',
@@ -318,6 +319,14 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
           inputTransforms: arrayOf(raw.inputTransforms, 'toposPlugin.declares.inputTransforms'),
         }),
     ...(raw.runs === undefined ? {} : { runs: arrayOf(raw.runs, 'toposPlugin.declares.runs') }),
+    ...(raw.expertPackageProjections === undefined
+      ? {}
+      : {
+          expertPackageProjections: arrayOf(
+            raw.expertPackageProjections,
+            'toposPlugin.declares.expertPackageProjections',
+          ),
+        }),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),

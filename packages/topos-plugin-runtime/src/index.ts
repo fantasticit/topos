@@ -91,6 +91,7 @@ export {
 } from './migration-coordinator.js';
 export {
   materializeAgentContributions,
+  materializeExpertPackageProjection,
   materializePluginCommandReservations,
   materializePluginProcessCommandReservations,
   materializePluginDiagnostics,

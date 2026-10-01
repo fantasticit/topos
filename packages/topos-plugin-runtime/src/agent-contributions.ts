@@ -5,6 +5,7 @@ import type {
   PluginAppActionContribution,
   PluginDiagnosticContribution,
   PluginDiagnosticResult,
+  PluginExpertPackageProjectionContribution,
   PluginExternalInputContribution,
   PluginPromptContribution,
   PluginRunContext,
@@ -25,6 +26,37 @@ export interface MaterializedAgentContributions {
 export interface MaterializedPluginRunContributions {
   readonly extensions: Readonly<Record<string, unknown>>;
   readonly promptVars: Readonly<Record<string, string>>;
+}
+
+/** 专家包的插件字段由各自所有者投影；同名字段不得按激活顺序静默覆盖。 */
+export async function materializeExpertPackageProjection(
+  registry: PluginContributionRegistry | undefined,
+  expertPackage: import('@topos/core').LoadedExpertPackage,
+  base: Readonly<Record<string, unknown>> = {},
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<Readonly<Record<string, unknown>>> {
+  const projection: Record<string, unknown> = { ...base };
+  const owners = new Map(Object.keys(base).map((field) => [field, 'platform']));
+  const records = (registry?.list('expert-package-projection') ?? []).filter(
+    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
+  );
+  for (const record of records) {
+    const value = objectOf(record.value) as PluginExpertPackageProjectionContribution | undefined;
+    if (typeof value?.project !== 'function') {
+      continue;
+    }
+    for (const [field, resolved] of Object.entries(await value.project(expertPackage))) {
+      const owner = owners.get(field);
+      if (owner !== undefined) {
+        throw new Error(
+          `DUPLICATE_EXPERT_PACKAGE_PROJECTION：${field} 同时由 ${owner} 与 ${record.plugin.id} 提供`,
+        );
+      }
+      owners.set(field, record.plugin.id);
+      projection[field] = resolved;
+    }
+  }
+  return Object.freeze(projection);
 }
 
 /** 外部运行时输入由已启用插件按声明顺序依次转换；平台不解释文本中的领域文法。 */

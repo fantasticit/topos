@@ -46,14 +46,13 @@
 import path from 'node:path';
 
 import {
-  skillNameOf,
   type ExpertPackageManifest,
   type LoadedExpertPackage,
   type WorkspaceContext,
 } from '@topos/core';
 import type { SummonKind, SummonRef } from '@topos/core/protocol';
 import type { MemberExecutionRuntime } from '@topos/core/protocol';
-import { namespacedSkillName } from '@topos/plugin-skill';
+import { materializeExpertPackageProjection } from '@topos/plugin-runtime';
 import {
   teamDisplayOf,
   teamFromExpertPackage,
@@ -104,6 +103,8 @@ export interface SummonMemberListing {
 
 /** 一条可召唤项。**界面拿它画卡片**，因此每一栏都得是今天真取得到的东西。 */
 export interface SummonListing {
+  /** 插件可投影自己的客户端字段；宿主只负责转交，不解释其语义。 */
+  readonly [field: string]: unknown;
   readonly kind: SummonKind;
   /** 包 id / 团队名。召唤时原样回传。 */
   readonly id: string;
@@ -154,8 +155,6 @@ export interface SummonListing {
    * `requirement-analyst` 这样的英文标识——而清单里明明写着「析客 / 需求分析师」。
    */
   readonly members: readonly SummonMemberListing[];
-  /** 自带技能，**带命名空间**。召唤之后它们才进技能目录（第 5 步）。 */
-  readonly skills: readonly string[];
   /**
    * 这一条从哪来。`team-md` 的团有团章与黑板、成员没有正文；`package` 的团反过来。
    * 界面说不出这个差别的话，用户会问"为什么这个团没有黑板"。
@@ -382,10 +381,10 @@ function packageTeamOf(pkg: LoadedExpertPackage): TeamConfig | null {
   return teamFromExpertPackage(roster);
 }
 
-function listingOf(host: ToposHost, pkg: LoadedExpertPackage): SummonListing {
+async function listingOf(host: ToposHost, pkg: LoadedExpertPackage): Promise<SummonListing> {
   const { manifest, roster } = pkg;
   const removable = isManagedDirectory(host.process.layout.pluginsDir, pkg.root);
-  return {
+  const base: SummonListing = {
     kind: kindOf(manifest),
     id: manifest.id,
     lead: roster.lead.name,
@@ -405,11 +404,15 @@ function listingOf(host: ToposHost, pkg: LoadedExpertPackage): SummonListing {
       category: manifest.category,
     }),
     members: membersOf(packageTeamOf(pkg), manifest.people),
-    skills: manifest.skillDirs.map((dir) => namespacedSkillName(manifest.id, skillNameOf(dir))),
     source: 'package',
     ...(manifest.avatar === undefined ? {} : { avatar: manifest.avatar }),
     ...(removable ? { removable: true as const, providerId: pkg.pluginId } : {}),
   };
+  return materializeExpertPackageProjection(
+    host.pluginContributions,
+    pkg,
+    base,
+  ) as Promise<SummonListing>;
 }
 
 /**
@@ -454,7 +457,6 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
           category: config?.category,
         }),
         members: membersOf(config, undefined, executionByExpert, true),
-        skills: [],
         source: 'team-md',
         ...(removable.has(name) ? { removable: true as const } : {}),
       };
@@ -478,7 +480,7 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
  * 不是报错，是 `avatarsByAgentOf` 那张「agent 名 → 头像」的表对不上号——
  * 转录里那几条子代理行于是永远画兜底图标。
  *
- * **`members` / `skills` 恒是空表**：一位自建 Agent 没有成员，也没有自带技能目录。
+ * **`members` 恒是空表**：一位自建 Agent 没有成员。
  *
  * **不给 `removable`**：删自建 Agent 走的是「Agent」页上那条 `agent.remove`
  * （它还要连带清掉那份专家资产、并挡住仍被小队引用的那些）。在这里标成可删，
@@ -496,7 +498,6 @@ function agentProfileListingOf(workspace: WorkspaceContext, profile: AgentProfil
       quickPrompts: profile.quickPrompts,
     }),
     members: Object.freeze([]),
-    skills: Object.freeze([]),
     source: 'package',
     workspaceId: workspace.workspaceId,
     /*
@@ -527,9 +528,9 @@ export async function summonableExperts(
     kernelExpertPackagesOf(host),
     workspaceAgentProfiles(workspace),
   ]);
-  const fromPackages = packages
-    .map((one) => listingOf(host, one))
-    .filter((one) => one.kind === 'expert');
+  const fromPackages = (await Promise.all(packages.map((one) => listingOf(host, one)))).filter(
+    (one) => one.kind === 'expert',
+  );
   const covered = new Set(fromPackages.map((one) => one.id));
   return Object.freeze([
     ...fromPackages,
@@ -545,9 +546,9 @@ export async function summonableTeams(
   workspace: WorkspaceContext,
 ): Promise<readonly SummonListing[]> {
   const packages = await kernelExpertPackagesOf(host);
-  const packageTeams = packages
-    .map((one) => listingOf(host, one))
-    .filter((one) => one.kind === 'team');
+  const packageTeams = (await Promise.all(packages.map((one) => listingOf(host, one)))).filter(
+    (one) => one.kind === 'team',
+  );
   /*
    * **同一个 id 只出现一次，包那一份赢。**
    *

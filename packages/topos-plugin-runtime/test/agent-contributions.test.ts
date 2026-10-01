@@ -4,6 +4,7 @@ import {
   agentExtensionContribution,
   appActionContribution,
   diagnosticContribution,
+  expertPackageProjectionContribution,
   promptContribution,
   runContribution,
   runInterceptorContribution,
@@ -14,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createPluginContributionRegistry,
   materializeAgentContributions,
+  materializeExpertPackageProjection,
   materializePluginCommandReservations,
   materializePluginProcessCommandReservations,
   materializePluginDiagnostics,
@@ -190,6 +192,56 @@ describe('run contributions', () => {
         expertPackages: [],
       }),
     ).rejects.toThrow('DUPLICATE_PLUGIN_RUN_EXTENSION');
+  });
+});
+
+describe('expert package projections', () => {
+  it('插件自行把专家包投影成客户端附加字段', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/catalog', version: '1.0.0', generation: 1 },
+      'expert-package-projection',
+      'catalog',
+      expertPackageProjectionContribution({
+        project: ({ manifest }) => ({ catalogItems: [manifest.id] }),
+      }),
+    );
+
+    await expect(
+      materializeExpertPackageProjection(registry, {
+        manifest: { id: 'expert-one' },
+      } as never),
+    ).resolves.toEqual({ catalogItems: ['expert-one'] });
+  });
+
+  it('两个插件投影同一字段时拒绝，不按激活顺序覆盖', async () => {
+    const registry = createPluginContributionRegistry();
+    for (const id of ['@fixture/one', '@fixture/two']) {
+      registry.register(
+        { id, version: '1.0.0', generation: 1 },
+        'expert-package-projection',
+        'catalog',
+        expertPackageProjectionContribution({ project: () => ({ shared: id }) }),
+      );
+    }
+
+    await expect(materializeExpertPackageProjection(registry, {} as never)).rejects.toThrow(
+      'DUPLICATE_EXPERT_PACKAGE_PROJECTION',
+    );
+  });
+
+  it('插件不得覆盖平台基础字段', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/catalog', version: '1.0.0', generation: 1 },
+      'expert-package-projection',
+      'catalog',
+      expertPackageProjectionContribution({ project: () => ({ id: 'hijacked' }) }),
+    );
+
+    await expect(
+      materializeExpertPackageProjection(registry, {} as never, { id: 'expert-one' }),
+    ).rejects.toThrow('DUPLICATE_EXPERT_PACKAGE_PROJECTION');
   });
 });
 

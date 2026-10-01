@@ -104,6 +104,29 @@ describe('统一插件清单', () => {
     expect(parsed.protocol).toEqual({ major: 1, minor: 2 });
   });
 
+  it('专家包投影只声明稳定标识，字段内容由插件入口生成', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        protocol: '1.2',
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [],
+          appActions: [],
+          expertPackageProjections: [{ id: 'catalog-skills' }],
+          events: [],
+          interceptors: [],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      }),
+    );
+
+    expect(parsed.declares.expertPackageProjections).toEqual([{ id: 'catalog-skills' }]);
+  });
+
   it('拒绝旧 toposKernel 身份', () => {
     const legacy = JSON.stringify({
       name: '@scope/legacy-plugin',

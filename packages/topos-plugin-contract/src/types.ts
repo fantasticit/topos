@@ -93,6 +93,7 @@ export interface PluginContributionDeclarations {
   readonly interceptors: readonly unknown[];
   readonly inputTransforms?: readonly unknown[] | undefined;
   readonly runs?: readonly unknown[] | undefined;
+  readonly expertPackageProjections?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
   readonly consumedSlots: readonly unknown[];

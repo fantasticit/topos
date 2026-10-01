@@ -17,6 +17,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { LoadedExpertPackage } from '@topos/core';
+import { expertPackageProjectionContribution } from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
@@ -82,6 +84,17 @@ async function withSession(
   run: (host: ToposHost, workspace: WorkspaceContext) => Promise<void>,
   env?: Readonly<Record<string, string | undefined>>,
 ): Promise<void> {
+  const pluginContributions = createPluginContributionRegistry();
+  pluginContributions.register(
+    { id: '@fixture/catalog', version: '1.0.0', generation: 1 },
+    'expert-package-projection',
+    'fixture-fields',
+    expertPackageProjectionContribution({
+      project: ({ manifest }) => ({
+        skills: manifest.id === 'ui-designer' ? ['ui-designer/impeccable'] : [],
+      }),
+    }),
+  );
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
@@ -91,7 +104,7 @@ async function withSession(
       await host.createSession('s1', 'w1');
       await run(host, workspace);
     },
-    env === undefined ? {} : { env },
+    { ...(env === undefined ? {} : { env }), pluginContributions },
   );
 }
 
