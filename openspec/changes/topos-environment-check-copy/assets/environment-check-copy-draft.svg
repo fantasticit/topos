@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="420" viewBox="0 0 1680 420">
+  <rect width="1680" height="420" fill="#f5f5f7"/>
+  <rect x="36" y="34" width="1608" height="352" rx="20" fill="#ffffff"/>
+  <text x="78" y="100" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="25" font-weight="650" fill="#29292d">环境自检 · 一切正常</text>
+  <line x1="78" y1="132" x2="1602" y2="132" stroke="#dedee2"/>
+  <rect x="78" y="158" width="1524" height="188" rx="14" fill="#ffffff" stroke="#dedee2"/>
+  <circle cx="126" cy="205" r="13" fill="none" stroke="#168647" stroke-width="2"/>
+  <path d="M120 205l4 4 8-9" fill="none" stroke="#168647" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="160" y="215" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="25" font-weight="650" fill="#29292d">模型端点</text>
+  <text x="160" y="258" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20" fill="#56565d">端点可访问 · 已收到服务响应</text>
+  <text x="160" y="293" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" fill="#77777f">仅验证网络连通性，不验证密钥权限或模型调用。</text>
+  <text x="160" y="326" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" fill="#77777f">配置来源：地址、密钥、模型均来自配置文件</text>
+</svg>

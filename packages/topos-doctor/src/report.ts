@@ -24,6 +24,11 @@ const SOURCE_LABELS: Readonly<Record<SettingSource, string>> = {
   default: '内置默认',
 };
 
+/** 把配置来源码转换为两个消费者共用的用户措辞。 */
+export function settingSourceLabel(source: SettingSource): string {
+  return SOURCE_LABELS[source];
+}
+
 /**
  * 整体结论的中文说法。**与 `SOURCE_LABELS` 同一条规矩**：全量 `Record`，不留兜底分支
  * ——union 里新增一档时编译当场红，而一个 `?? verdict` 的兜底会让英文码悄悄漏到界面上。
@@ -44,9 +49,9 @@ export const VERDICT_LABELS: Readonly<Record<DoctorVerdict, string>> = {
  */
 function sourceLine(sources: SettingSources): string {
   const parts = [
-    `地址 ${SOURCE_LABELS[sources.baseUrl]}`,
-    `密钥 ${SOURCE_LABELS[sources.apiKey]}`,
-    `模型 ${SOURCE_LABELS[sources.model]}`,
+    `地址 ${settingSourceLabel(sources.baseUrl)}`,
+    `密钥 ${settingSourceLabel(sources.apiKey)}`,
+    `模型 ${settingSourceLabel(sources.model)}`,
   ];
   return `  出处：${parts.join('，')}`;
 }

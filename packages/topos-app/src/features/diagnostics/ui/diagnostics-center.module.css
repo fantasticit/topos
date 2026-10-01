@@ -113,11 +113,21 @@
 }
 
 .rowDetail {
-  margin: 0;
   font-size: var(--fs-xs);
   line-height: 1.6;
   color: hsl(var(--foreground) / 0.72);
   overflow-wrap: anywhere;
+}
+
+.endpointDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.endpointNote,
+.endpointSources {
+  color: hsl(var(--foreground) / 0.56);
 }
 
 .groups {
