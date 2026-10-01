@@ -19,7 +19,7 @@
  *
  * 判据落在用户看得到的那一层：**哪一块里有什么**。不测标志位。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { emptyLive, reduceLive, type LiveState } from '@/app/composition/live-state.js';
@@ -84,6 +84,14 @@ function turnAt(index: number): Element | undefined {
   return [...document.querySelectorAll('article[data-role="assistant"]')][index];
 }
 
+/** 已完成轮次的过程默认收起；归属断言先从该轮顶部摘要进入。 */
+function revealProcess(turn: Element | undefined): void {
+  const summary = turn?.querySelector('[data-turn-process-summary]');
+  if (summary !== null && summary !== undefined) {
+    fireEvent.click(summary);
+  }
+}
+
 const MEMBER = { member: '撰稿', workItemId: 'w1', expert: 'writer' };
 
 describe('上一轮的迟到帧', () => {
@@ -100,6 +108,7 @@ describe('上一轮的迟到帧', () => {
     ]);
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
+    revealProcess(turnAt(0));
 
     expect(turnAt(0)?.querySelector('[data-member-name="撰稿"]')).not.toBeNull();
     expect(turnAt(1)?.querySelector('[data-member-name="撰稿"]')).toBeNull();
@@ -122,6 +131,7 @@ describe('上一轮的迟到帧', () => {
     ]);
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
+    revealProcess(turnAt(0));
 
     expect(turnAt(0)?.querySelector('[data-task="task-w2"]')).not.toBeNull();
     expect(turnAt(1)?.querySelector('[data-task="task-w2"]')).toBeNull();
@@ -233,6 +243,7 @@ describe('工作项的基线帧', () => {
     ]);
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
+    revealProcess(turnAt(0));
 
     expect(document.querySelector('[data-task="task-w-new"]')).not.toBeNull();
   });
