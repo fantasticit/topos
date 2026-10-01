@@ -34,7 +34,10 @@
           "id": "plugin.topos_plugin_skill"
         }
       ],
-      "controls": [],
+      "controls": [
+        "skill.install-archive",
+        "skill.install-dir"
+      ],
       "surfaces": [],
       "appActions": [
         {

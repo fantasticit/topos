@@ -20,6 +20,7 @@
       // 照样过——本仓没有 CI，那样整个测试面可以建立在一个过期的构建上。
       // 子路径必须排在前面：TS 的路径映射按最长匹配，但写在前面更不容易看错。
       "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
+      "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"],
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
       "@topos/core/tool-guard": ["../topos-core/src/tools/guard.ts"],
       "@topos/core": ["../topos-core/src/index.ts"],

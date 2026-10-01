@@ -3,6 +3,7 @@ import { asSummonCatalog } from '@/features/skill-catalog/model/summon-catalog.j
 import { type TeamOption } from '@/features/skill-catalog/model/catalog-types.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 import { asStrings } from '@/shared/lib/parse-rows.js';
 
 /**
@@ -69,7 +70,7 @@ export async function listTeamOptions(
  *
  * 界面在 webview 里，手上只有一个 `File`——它说不出这份东西在盘上的路径，那也不该
  * 由它说。所以发的是内容（base64）与名字，落到哪、解到哪、装到哪全由宿主决定
- * （`<AGENT_HOME>/skills`，见 `skill-install-rpc.ts`）。
+ * （`<AGENT_HOME>/skills`，见 Skill 插件自己的 `control.ts`）。
  *
  * **失败一律往上抛，不吞。** `installSkills` 的消息是专门写给用户看的
  * （「找不到 SKILL.md，两种拼法与两种位置都试过了」这种），在这里换成 `undefined`
@@ -80,7 +81,7 @@ export async function installSkillArchive(
   args: { fileName: string; base64Bytes: string; force: boolean },
 ): Promise<readonly string[]> {
   return installedNamesOf(
-    await bridge.call('skill.install-archive', {
+    await callPluginControl(bridge, 'skill.install-archive', {
       name: args.fileName,
       bytes: args.base64Bytes,
       force: args.force,
@@ -99,7 +100,10 @@ export async function installSkillFromFolder(
   args: { source: string; force: boolean },
 ): Promise<readonly string[]> {
   return installedNamesOf(
-    await bridge.call('skill.install-dir', { source: args.source, force: args.force }),
+    await callPluginControl(bridge, 'skill.install-dir', {
+      source: args.source,
+      force: args.force,
+    }),
   );
 }
 

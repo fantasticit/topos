@@ -129,6 +129,7 @@
   - [x] CLI 的 `skill list/add/remove` 已由插件 manifest 与 `cli-command` 贡献拥有；CLI 参数联合、分派分支、帮助文案和实现文件已删除。真实 catalog 纵切 2 条通过；把贡献类型改坏并重建后纵切红 1 条，逐字节恢复后转绿。其余 host/app/CLI 运行装配与界面仍待迁出，因此本项保持未完成。
   - [x] Skill 的标准运行装配已改由目录贡献自给：工具贡献不再要求组合根注入 `SKILL_CONFIG_KEY`，动态提示词变量和命令名称保留由通用物化器按工作区合并，安装后的目录刷新走通用平台资源。CLI 已删除 Skill 工具、提示词、变量、三层来源与 `TOPOS_SKILL_INSTALL` 接线；Host 已删除 `skill_install` 构造与同名环境开关。官方插件验收 25 文件 125 条、Host 282 文件 1630 条通过。Host 的专家包技能叠加、控制面与 App 页面仍待物理迁出。
   - [x] Skill 自检已改为 manifest `diagnostics` + runtime `diagnostic` 贡献：Skill 自己打开目标工作区并列三层来源；运行时逐项隔离异常；`@topos/doctor`、CLI、Host 与 App 只传递和渲染通用诊断结果。原 `SkillFacts`、`probeSkills` 及 CLI/Host 的 `workspaceSkillSource` 自检接线已删除。Host 控制面与 App 技能页面仍待迁出。
+  - [x] Skill 安装的 `skill.install-archive` / `skill.install-dir` 已迁入插件 `control` 贡献；App 按 manifest 动态发现所有者并只走 `plugin.call`，Host 的两条专用路由、实现文件和专用行为测试已删除。技能列表、读写、移除、休眠提示与整页 surface 仍待迁出。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
 - [x] 7.4 迁移 `@topos/plugin-image-understanding`。
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。

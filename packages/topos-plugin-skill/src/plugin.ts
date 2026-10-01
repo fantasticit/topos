@@ -19,6 +19,7 @@ import {
 import { SKILL_INSTALL_TOOL_NAME } from './install-tool.js';
 import { SKILL_TOOL_NAME } from './tool.js';
 import { skillCliCommand } from './cli-command.js';
+import { skillControl, SKILL_CONTROL_METHODS } from './control.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -38,6 +39,9 @@ const plugin: ToposPluginModule = Object.freeze({
       }),
     );
     registrar.register('cli-command', 'skill', skillCliCommand);
+    for (const method of SKILL_CONTROL_METHODS) {
+      registrar.register('control', method, skillControl);
+    }
     registrar.register(
       'app-action',
       'skill-command-reservations',

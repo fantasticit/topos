@@ -59,7 +59,6 @@ import { uploadStreamMethods } from './upload-stream.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
 import { workspaceBrowserMethods } from './workspace-browser-rpc.js';
 import { browseDirectoriesFor } from './directory-browse.js';
-import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
@@ -450,26 +449,6 @@ const METHODS: Record<string, MethodHandler> = {
    * 它们不可能给出互相矛盾的答案——互斥是那个字段只有一个位置，不是两处各判一次。
    */
   ...bindMethods(SUMMON_METHODS, handleSummon),
-  /*
-   * 装一份技能。**两条来路，一个落点**（`<AGENT_HOME>/skills`，见 `skill-install-rpc.ts`）。
-   *
-   * `force` 缺省是 `false`：**同名不静默覆盖**。技能是用户自己攒的东西，一次手滑的
-   * 重装把他改过的正文抹掉，盘上不留任何痕迹。要覆盖得客户端显式说出来——而客户端
-   * 那一侧要先问过人（界面上是一个必须勾的确认）。
-   */
-  'skill.install-archive': (host, params) =>
-    installSkillArchive(host, {
-      name: requiredString(params, 'name'),
-      bytes: requiredString(params, 'bytes'),
-      force: params.force === true,
-      as: optionalString(params, 'as'),
-    }),
-  'skill.install-dir': (host, params) =>
-    installSkillFromDir(host, {
-      source: requiredString(params, 'source'),
-      force: params.force === true,
-      as: optionalString(params, 'as'),
-    }),
   /*
    * **技能页上那句「另有 N 个技能随已装专家提供，召唤后可用」的数据。**
    *

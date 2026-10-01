@@ -21,14 +21,21 @@ function hostWith(reply: unknown): ReturnType<typeof createFakeHost> {
   Object.assign(host, {
     call: async (method: string, params?: Record<string, unknown>) => {
       await original(method, params);
-      return reply;
+      return method === 'plugin.list'
+        ? [
+            {
+              id: 'fixture-skill',
+              controls: ['skill.install-archive', 'skill.install-dir'],
+            },
+          ]
+        : reply;
     },
   });
   return host;
 }
 
 describe('压缩包那一路', () => {
-  it('发的是 skill.install-archive，带文件名、base64 与 force', async () => {
+  it('按声明发现所有者后经 plugin.call 发送文件名、base64 与 force', async () => {
     const host = hostWith({ installed: ['charts'] });
     const names = await installSkillArchive(host, {
       fileName: 'charts.tar.gz',
@@ -37,9 +44,14 @@ describe('压缩包那一路', () => {
     });
     expect([...names]).toEqual(['charts']);
     expect(host.calls).toEqual([
+      { method: 'plugin.list', params: undefined },
       {
-        method: 'skill.install-archive',
-        params: { name: 'charts.tar.gz', bytes: 'YWJj', force: false },
+        method: 'plugin.call',
+        params: {
+          pluginId: 'fixture-skill',
+          method: 'skill.install-archive',
+          params: { name: 'charts.tar.gz', bytes: 'YWJj', force: false },
+        },
       },
     ]);
   });
@@ -51,17 +63,27 @@ describe('压缩包那一路', () => {
       base64Bytes: 'YWJj',
       force: true,
     });
-    expect(host.calls[0]?.params?.force).toBe(true);
+    expect((host.calls[1]?.params?.params as Record<string, unknown> | undefined)?.force).toBe(
+      true,
+    );
   });
 });
 
 describe('目录那一路', () => {
-  it('发的是 skill.install-dir，带的是路径不是字节', async () => {
+  it('经 plugin.call 发送路径而不是字节', async () => {
     const host = hostWith({ installed: ['mapping'] });
     const names = await installSkillFromFolder(host, { source: '/Users/me/技能', force: false });
     expect([...names]).toEqual(['mapping']);
     expect(host.calls).toEqual([
-      { method: 'skill.install-dir', params: { source: '/Users/me/技能', force: false } },
+      { method: 'plugin.list', params: undefined },
+      {
+        method: 'plugin.call',
+        params: {
+          pluginId: 'fixture-skill',
+          method: 'skill.install-dir',
+          params: { source: '/Users/me/技能', force: false },
+        },
+      },
     ]);
   });
 });
@@ -70,7 +92,10 @@ describe('失败不被吞掉', () => {
   it('宿主抛出来的那句话一路传到调用方', async () => {
     const host = createFakeHost();
     Object.assign(host, {
-      call: async () => {
+      call: async (method: string) => {
+        if (method === 'plugin.list') {
+          return [{ id: 'fixture-skill', controls: ['skill.install-archive'] }];
+        }
         throw new Error('已经装过 charts 了。要换成这一份得显式覆盖。');
       },
     });
@@ -99,11 +124,13 @@ describe('绑好工作区的那一层也接上了', () => {
     });
     await actions.installSkill({ kind: 'path', source: '/tmp/技能', force: true });
     expect(host.calls.map((one) => one.method)).toEqual([
-      'skill.install-archive',
+      'plugin.list',
+      'plugin.call',
       'skill.list',
       'expert.list',
       'workflow.list',
-      'skill.install-dir',
+      'plugin.list',
+      'plugin.call',
       'skill.list',
       'expert.list',
       'workflow.list',

@@ -20,12 +20,16 @@
  * 技能都不用。完整清单曾被撤成数量，但模型会因此完全不查。现在提示词只常驻一份有上限
  * 的**名称索引**（变量漏递即当场红），描述与正文仍由 `Skill` 按需取得。
  */
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { SKILL_TOOL_NAME } from '@topos/plugin-skill';
 
 import { ToposHost } from '@/host.js';
+import { dispatchControl } from '@/control.js';
 
 import { openWorkspace, provisionModel, withHost as platformWithHost } from '@host-test/support.js';
 
@@ -113,6 +117,43 @@ function systemTextOf(requests: readonly TransportRequest[]): string {
 }
 
 describe('技能装到了模型面前', () => {
+  it('安装只经真实 catalog 的 plugin.call 分派，Host 不再注册 skill 专用路由', async () => {
+    await withHost(async (host, home) => {
+      const source = path.join(home, 'fixture-source');
+      await mkdir(source, { recursive: true });
+      await writeFile(path.join(source, 'SKILL.md'), '# 验收技能\n', 'utf8');
+      const owner = plugins.host.catalog.find((entry) =>
+        entry.manifest.declares.controls.includes('skill.install-dir'),
+      );
+      if (owner === undefined) {
+        throw new Error('技能安装 control 未进入真实插件目录。');
+      }
+
+      const installed = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'plugin.call',
+        params: {
+          pluginId: owner.manifest.id,
+          method: 'skill.install-dir',
+          params: { source },
+        },
+      });
+      const legacy = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'skill.install-dir',
+        params: { source },
+      });
+
+      expect(installed).toMatchObject({ result: { installed: ['fixture-source'] } });
+      expect(legacy).toMatchObject({ error: { code: -32601 } });
+      expect(await readFile(path.join(home, 'skills', 'fixture-source', 'SKILL.md'), 'utf8')).toBe(
+        '# 验收技能\n',
+      );
+    });
+  });
+
   /**
    * **名称索引在提示词里，完整描述不在。**
    *
