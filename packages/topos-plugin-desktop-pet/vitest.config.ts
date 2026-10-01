@@ -4,10 +4,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     alias: {
-      '@topos/plugin-node-api': path.resolve(
-        __dirname,
-        '../topos-plugin-node-api/src/index.ts',
-      ),
+      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },

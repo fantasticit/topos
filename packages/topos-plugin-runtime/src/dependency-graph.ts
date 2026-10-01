@@ -40,18 +40,14 @@ function dependencyIssue(
   if (target === undefined) {
     return issue(
       plugin.id,
-      dependency.required
-        ? 'PLUGIN_DEPENDENCY_MISSING'
-        : 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
+      dependency.required ? 'PLUGIN_DEPENDENCY_MISSING' : 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
       dependency.id,
     );
   }
   if (!satisfiesSemver(target.version, dependency.range)) {
     return issue(
       plugin.id,
-      dependency.required
-        ? 'PLUGIN_DEPENDENCY_VERSION'
-        : 'PLUGIN_OPTIONAL_DEPENDENCY_VERSION',
+      dependency.required ? 'PLUGIN_DEPENDENCY_VERSION' : 'PLUGIN_OPTIONAL_DEPENDENCY_VERSION',
       dependency.id,
     );
   }
@@ -142,9 +138,7 @@ function topologicalOrder(
   return Object.freeze(ordered);
 }
 
-export function resolvePluginGraph(
-  input: readonly ToposPluginManifest[],
-): PluginGraphResolution {
+export function resolvePluginGraph(input: readonly ToposPluginManifest[]): PluginGraphResolution {
   const manifests = new Map<string, ToposPluginManifest>();
   const blocked: PluginDependencyIssue[] = [];
   const duplicateIds = new Set<string>();
@@ -187,9 +181,7 @@ export function resolvePluginGraph(
       );
       if (unavailable !== undefined) {
         initiallyBlocked.add(manifest.id);
-        blocked.push(
-          issue(manifest.id, 'PLUGIN_DEPENDENCY_UNAVAILABLE', unavailable.id),
-        );
+        blocked.push(issue(manifest.id, 'PLUGIN_DEPENDENCY_UNAVAILABLE', unavailable.id));
         changed = true;
       }
     }
@@ -223,7 +215,8 @@ export function resolvePluginGraph(
     ),
   );
   const compareIssues = (left: PluginDependencyIssue, right: PluginDependencyIssue) =>
-    left.pluginId.localeCompare(right.pluginId) || left.dependencyId.localeCompare(right.dependencyId);
+    left.pluginId.localeCompare(right.pluginId) ||
+    left.dependencyId.localeCompare(right.dependencyId);
   return Object.freeze({
     ordered,
     blocked: Object.freeze(blocked.sort(compareIssues)),

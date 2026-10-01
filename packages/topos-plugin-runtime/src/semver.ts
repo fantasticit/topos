@@ -13,11 +13,7 @@ function parseVersion(value: string): Version | undefined {
 }
 
 function compare(left: Version, right: Version): number {
-  return (
-    left.major - right.major ||
-    left.minor - right.minor ||
-    left.patch - right.patch
-  );
+  return left.major - right.major || left.minor - right.minor || left.patch - right.patch;
 }
 
 function comparatorMatches(version: Version, comparator: string): boolean {

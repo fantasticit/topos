@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  PLUGIN_STATES,
-  negotiatePluginProtocol,
-  type PluginProtocolVersion,
-} from '@/index.js';
+import { PLUGIN_STATES, negotiatePluginProtocol, type PluginProtocolVersion } from '@/index.js';
 
 const supported: PluginProtocolVersion = { major: 1, minor: 0 };
 
