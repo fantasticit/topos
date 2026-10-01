@@ -162,6 +162,51 @@ describe('设置里的诊断页', () => {
   });
 
   /**
+   * 端点探针只问「网络链路是否有响应」：服务根路径回 404 仍然证明链路可达。
+   * 成功卡若把这个协议细节原样摆出来，就会同时出现绿勾与错误码；失败详情则仍须保留。
+   */
+  it('端点可达时展示检测边界与配置来源，不展示原始协议详情', async () => {
+    renderApp({
+      ...READY,
+      'doctor.check': {
+        ...FACTS,
+        endpoint: { ...FACTS.endpoint, detail: 'HTTP 404' },
+      },
+    });
+
+    await openDiagnostics();
+
+    const endpoint = await waitFor(() => {
+      const found = document.querySelector('[data-doctor-probe="endpoint"]');
+      if (found === null) {
+        throw new Error('模型端点探测结果尚未出现');
+      }
+      return found;
+    });
+    expect(endpoint.querySelector('[data-endpoint-scope]')).not.toBeNull();
+    expect(endpoint.querySelectorAll('[data-endpoint-source]')).toHaveLength(3);
+    expect(endpoint.querySelector('[data-endpoint-raw-detail]')).toBeNull();
+  });
+
+  it('端点不可达时保留原始失败详情', async () => {
+    renderApp({
+      ...READY,
+      'doctor.check': {
+        ...FACTS,
+        endpoint: { ...FACTS.endpoint, reachable: false, detail: 'connection refused' },
+      },
+    });
+
+    await openDiagnostics();
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-doctor-probe="endpoint"] [data-endpoint-raw-detail]'),
+      ).not.toBeNull();
+    });
+  });
+
+  /**
    * **三态的第三态要真的到得了。**
    *
    * 端点没配全时一个请求都不发，那时连通性是"没问过"——显示成失败会让用户去查一个

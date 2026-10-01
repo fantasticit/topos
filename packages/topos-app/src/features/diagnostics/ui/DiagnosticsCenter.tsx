@@ -3,7 +3,13 @@ import { ArrowsClockwise, CheckCircle, Question, XCircle } from '@phosphor-icons
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
-import { VERDICT_LABELS, doctorVerdict, sandboxBelowRequirement } from '@topos/doctor';
+import {
+  VERDICT_LABELS,
+  doctorVerdict,
+  sandboxBelowRequirement,
+  settingSourceLabel,
+  type SettingSources,
+} from '@topos/doctor';
 
 import { type DoctorReport } from '@/features/diagnostics/model/observability-types.js';
 import type { RunRecord } from '@/features/diagnostics/model/run-ledger.js';
@@ -109,7 +115,7 @@ export function DiagnosticsCenter(props: {
               name="endpoint"
               title="模型端点"
               ok={report.facts.endpoint.reachable}
-              detail={endpointDetailOf(report)}
+              detail={<EndpointDetail report={report} />}
             />
             <ProbeRow
               name="sandbox"
@@ -185,7 +191,12 @@ export function DiagnosticsCenter(props: {
   );
 }
 
-function ProbeRow(props: { name: string; title: string; ok: boolean | undefined; detail: string }) {
+function ProbeRow(props: {
+  name: string;
+  title: string;
+  ok: boolean | undefined;
+  detail: ReactNode;
+}) {
   return (
     <div
       className={styles.row}
@@ -196,9 +207,9 @@ function ProbeRow(props: { name: string; title: string; ok: boolean | undefined;
       <div className={styles.rowBody}>
         <span className={styles.rowTitle}>{props.title}</span>
         {}
-        <p className={styles.rowDetail} data-selectable>
+        <div className={styles.rowDetail} data-selectable>
           {props.detail}
-        </p>
+        </div>
       </div>
     </div>
   );
@@ -211,16 +222,52 @@ function probeIconOf(ok: boolean | undefined) {
   return ok ? <CheckCircle size={15} /> : <XCircle size={15} />;
 }
 
-function endpointDetailOf(report: DoctorReport): string {
+function EndpointDetail({ report }: { report: DoctorReport }) {
   const endpoint = report.facts.endpoint;
   if (!endpoint.configured) {
     return (
-      `尚未配置：${endpoint.missing.join('、')}。` +
-      '配置齐全之前不会发出任何请求，因此连通性显示为「未检测」。' +
-      '请在「设置 → 模型」中补齐上述项。'
+      <>
+        尚未配置：{endpoint.missing.join('、')}。配置齐全之前不会发出任何请求，因此连通性显示为
+        「未检测」。请在「设置 → 模型」中补齐上述项。
+      </>
     );
   }
-  return `${endpoint.detail}（地址来自 ${endpoint.sources.baseUrl}、密钥来自 ${endpoint.sources.apiKey}、模型来自 ${endpoint.sources.model}）`;
+  if (endpoint.reachable === true) {
+    return (
+      <div className={styles.endpointDetail}>
+        <span>端点可访问，已收到服务响应。</span>
+        <span className={styles.endpointNote} data-endpoint-scope="">
+          此项仅验证网络连通性，不验证密钥权限或模型调用。
+        </span>
+        <EndpointSources sources={endpoint.sources} />
+      </div>
+    );
+  }
+  return (
+    <div className={styles.endpointDetail}>
+      <span data-endpoint-raw-detail="">{endpoint.detail}</span>
+      <EndpointSources sources={endpoint.sources} />
+    </div>
+  );
+}
+
+function EndpointSources({ sources }: { sources: SettingSources }) {
+  const entries = [
+    ['地址', sources.baseUrl],
+    ['密钥', sources.apiKey],
+    ['模型', sources.model],
+  ] as const;
+  return (
+    <span className={styles.endpointSources}>
+      配置来源：
+      {entries.map(([name, source], index) => (
+        <span key={name} data-endpoint-source={source}>
+          {index === 0 ? '' : '、'}
+          {name}来自{settingSourceLabel(source)}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function sandboxDetailOf(report: DoctorReport): string {

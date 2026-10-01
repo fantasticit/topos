@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { doctorVerdict } from '@/facts.js';
-import type { DoctorVerdict } from '@/facts.js';
-import { VERDICT_LABELS, doctorReportLines } from '@/report.js';
+import type { DoctorVerdict, SettingSource } from '@/facts.js';
+import { VERDICT_LABELS, doctorReportLines, settingSourceLabel } from '@/report.js';
 
 import { factsWith } from './fixtures/facts.js';
 
@@ -52,6 +52,13 @@ describe('报告的行结构', () => {
     const after = doctorReportLines(factsWith({ sandbox: { enforcement: 'partial' } }));
 
     expect(before.filter((line, index) => line !== after[index]).length).toBe(1);
+  });
+});
+
+describe('配置来源的用户措辞', () => {
+  it('每一种来源码都转换成中文，不把内部码直接交给界面', () => {
+    const sources: readonly SettingSource[] = ['env', 'file', 'default'];
+    expect(sources.filter((source) => /[A-Za-z]/.test(settingSourceLabel(source)))).toEqual([]);
   });
 });
 
