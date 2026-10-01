@@ -38,6 +38,15 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-app-theme/src/index.ts',
         ),
+        '@topos/plugin-app-theme/plugin': path.resolve(
+          __dirname,
+          '../topos-plugin-app-theme/src/plugin.ts',
+        ),
+        '@topos/plugin-skill/plugin': path.resolve(
+          __dirname,
+          '../topos-plugin-skill/src/plugin.ts',
+        ),
+        '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
         '@topos/plugin-image-understanding': path.resolve(
           __dirname,
           '../topos-plugin-image-understanding/src/index.ts',

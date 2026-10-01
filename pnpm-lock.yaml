@@ -854,6 +854,9 @@ importers:
       '@topos/plugin-runtime':
         specifier: workspace:*
         version: link:../topos-plugin-runtime
+      '@topos/plugin-skill':
+        specifier: workspace:*
+        version: link:../topos-plugin-skill
       '@topos/plugin-wiki':
         specifier: workspace:*
         version: link:../topos-plugin-wiki

@@ -14,9 +14,20 @@
  * 时消失掉的东西，而覆盖没有任何一处会报错。
  */
 
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { parseToposPluginManifest } from '@topos/plugin-contract';
+import appThemePlugin from '@topos/plugin-app-theme/plugin';
+import skillPlugin from '@topos/plugin-skill/plugin';
+import {
+  activatePlugin,
+  createPluginContributionRegistry,
+  type PluginActivation,
+} from '@topos/plugin-runtime';
 
 import { readDesktopConfig } from '@/desktop-config.js';
 import { APP_THEME_CHOICES, writeUserSkin, type StoredSkin } from '@topos/plugin-app-theme';
@@ -26,6 +37,33 @@ import type { AgentEnvelope } from '@/types.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+const pluginContributions = createPluginContributionRegistry();
+const activations: PluginActivation[] = [];
+
+beforeAll(async () => {
+  for (const [directory, module] of [
+    ['topos-plugin-app-theme', appThemePlugin],
+    ['topos-plugin-skill', skillPlugin],
+  ] as const) {
+    const manifest = parseToposPluginManifest(
+      readFileSync(path.resolve(process.cwd(), '..', directory, 'package.json'), 'utf8'),
+    );
+    activations.push(
+      await activatePlugin({
+        manifest,
+        generation: 1,
+        activate: module.activate,
+        contributionSink: pluginContributions,
+      }),
+    );
+  }
+});
+
+afterAll(async () => {
+  for (const activation of activations.reverse()) {
+    await activation.revoke();
+  }
+});
 
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
@@ -71,7 +109,7 @@ async function seenByModel(
         });
       });
     },
-    { transport, env },
+    { transport, env, pluginContributions },
   );
   const request = transport.requests[0];
   const system = (request?.messages ?? []).find(
@@ -248,6 +286,7 @@ async function runScripted(options: {
        * 以及 `desktop-skin-watch.test.ts` 的「目录内容没变时不广播」那一组）。
        * 判据因此不再是一场赛跑。
        */
+      pluginContributions,
       seed: (home: string) => {
         options.seed?.(home);
       },

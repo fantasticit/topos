@@ -35,7 +35,6 @@ import {
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
-import { appThemeToolExtension } from '@topos/plugin-app-theme';
 import { DESKTOP_PET_CONFIG_KEY, desktopPetToolExtension } from '@topos/plugin-desktop-pet';
 import {
   ARTIFACT_CONFIG_KEY,
@@ -906,14 +905,6 @@ async function pluginWiringOf(
              * 也就是要那个默认。
              */
             blobReadToolExtension(),
-            /*
-             * 外观四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
-             * 教它用 `theme_apply` 却没有那个工具的提示词，而且**不响**。
-             *
-             * 这里不再判一次「这一块开没开」：插件那一侧拿不到配置就返回空表，
-             * 两处判定必然漂移。开关只在 `extensionsOf` 那一处兑现。
-             */
-            appThemeToolExtension(),
             /*
              * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
              * 三样里少任何一样都不响，而少的是哪一样决定了症状——
