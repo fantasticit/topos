@@ -3,7 +3,7 @@
  *
  * 前一份用例（`automation-pane.test.tsx`）喂的是现成的替身，它证明得了组件会画，
  * 证明不了数据来得到——本仓有过实证：`orphanJobsOf` 有实现、有用例、有导出，
- * 全仓零调用者。这一份因此从 `App` 打起，走真的 `automation.*` 方法名。
+ * 全仓零调用者。这一份因此从插件 Surface 打起，走真的 `automation.*` 方法名。
  *
  * 另有一条同等要紧的**反向**断言：**没打开这一页时一次都不问**。它不只是省一次
  * 往返——`automation.list` 会在任务文档被手工改坏时抛错，而那时用户可能正在对话页，
@@ -13,9 +13,9 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
-import { initialState } from '@/app/composition/app-state.js';
 
 import { createFakeHost } from '../fake-host.js';
+import { renderAutomationSurface } from './automation-surface-harness.js';
 
 afterEach(cleanup);
 
@@ -75,7 +75,7 @@ describe('取数走的是宿主真有的那几条方法', () => {
       },
     });
 
-    render(<App bridge={host} initial={{ ...initialState(), route: 'automation' }} />);
+    renderAutomationSurface(host);
 
     await waitFor(() => {
       expect(document.querySelector('[data-automation-task="daily-report"]')).not.toBeNull();
@@ -95,7 +95,7 @@ describe('取数走的是宿主真有的那几条方法', () => {
       'automation.list': { tasks: [], scheduler: NO_SERVICE },
     });
 
-    render(<App bridge={host} initial={{ ...initialState(), route: 'automation' }} />);
+    renderAutomationSurface(host);
 
     await waitFor(() => {
       expect(
@@ -116,7 +116,7 @@ describe('取数走的是宿主真有的那几条方法', () => {
       return inner(method, params);
     };
 
-    render(<App bridge={host} initial={{ ...initialState(), route: 'automation' }} />);
+    renderAutomationSurface(host);
 
     await waitFor(() => {
       expect(document.querySelector('[data-automation-error]')).not.toBeNull();

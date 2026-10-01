@@ -1,7 +1,7 @@
 /**
  * 定时任务的新建 / 编辑 / 保存 / 删除**真的接上了没有**。
  *
- * 这一份从 `App` 打起，替身宿主是一个**真会记东西的存储层**（一个 `Map`），因此
+ * 这一份从插件 Surface 打起，替身宿主是一个**真会记东西的存储层**（一个 `Map`），因此
  * "列表上多出来那一条"是真的多出来了，不是某个回调被调过。本仓有过实证：
  * `orphanJobsOf` 有实现、有用例、有导出，全仓零调用者——"函数被调过"证明不了接通。
  *
@@ -16,16 +16,15 @@
  *
  * 断言一律落在 `data-*`、宿主收到的参数、以及存储层里那份文档上，不断措辞。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { App } from '@/app/App.js';
-import { initialState } from '@/app/composition/app-state.js';
 import { AUTOMATION_TASK_ID } from '@topos/plugin-automation/surface/data/automation-commands.js';
 import { localTimeZone } from '@topos/plugin-automation/surface/model/automation-time.js';
 
 import { createFakeHost } from '../fake-host.js';
+import { renderAutomationSurface } from './automation-surface-harness.js';
 
 afterEach(cleanup);
 
@@ -107,7 +106,7 @@ function automationHost(seed: readonly Doc[] = [], onWrite: (doc: Doc) => Doc = 
 }
 
 function open(host: ReturnType<typeof createFakeHost>) {
-  return render(<App bridge={host} initial={{ ...initialState(), route: 'automation' }} />);
+  return renderAutomationSurface(host);
 }
 
 const pick = (selector: string): HTMLElement =>

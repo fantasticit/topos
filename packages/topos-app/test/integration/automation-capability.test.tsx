@@ -21,8 +21,6 @@ import { createAutomationService } from '@topos/plugin-automation/surface/data/a
 import { cleanup, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { App } from '@/app/App.js';
-import { initialState } from '@/app/composition/app-state.js';
 import {
   useAutomation,
   type AutomationPort,
@@ -33,6 +31,7 @@ import { type CapabilityRow } from '@/platform/host/contracts/capability-listing
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 import { createFakeHost } from '../fake-host.js';
+import { renderAutomationSurface } from './automation-surface-harness.js';
 
 afterEach(cleanup);
 
@@ -133,7 +132,7 @@ describe('停用时这一页说得出为什么', () => {
  * 上面两组各自成立仍然证明不了这件事：hook 读得出开关、组件画得出说明，而中间那一步
  * ——骨架把能力块表递进 `useAutomation`——漏掉不会让上面任何一条红（那个参数有缺省值，
  * 缺省是空表，空表的结论恰好是"不下结论"）。本仓有过实证：`orphanJobsOf` 有实现、
- * 有用例、有导出，全仓零调用者。因此这两条从 `App` 打起，走真的 `capability.list`。
+ * 有用例、有导出，全仓零调用者。因此这两条从插件 Surface 打起，钉住上下文接线。
  */
 function hostWithCapabilities(rows: readonly unknown[]): ReturnType<typeof createFakeHost> {
   const host = createFakeHost();
@@ -147,11 +146,9 @@ const AUTOMATION_ROW = { id: 'automation', packageName: '@topos/plugin-automatio
 
 describe('骨架把能力块表递到了这一屏', () => {
   it('宿主报这一块关着时，这一页上真的出现那一格', async () => {
-    render(
-      <App
-        initial={{ ...initialState(), route: 'automation' }}
-        bridge={hostWithCapabilities([{ ...AUTOMATION_ROW, enabled: false, selfEnabled: false }])}
-      />,
+    renderAutomationSurface(
+      hostWithCapabilities([{ ...AUTOMATION_ROW, enabled: false, selfEnabled: false }]),
+      { capabilities: [{ id: 'automation', enabled: false }] },
     );
 
     await waitFor(() => {
@@ -160,11 +157,9 @@ describe('骨架把能力块表递到了这一屏', () => {
   });
 
   it('宿主报这一块开着时，这一页上没有那一格', async () => {
-    render(
-      <App
-        initial={{ ...initialState(), route: 'automation' }}
-        bridge={hostWithCapabilities([{ ...AUTOMATION_ROW, enabled: true, selfEnabled: true }])}
-      />,
+    renderAutomationSurface(
+      hostWithCapabilities([{ ...AUTOMATION_ROW, enabled: true, selfEnabled: true }]),
+      { capabilities: [{ id: 'automation', enabled: true }] },
     );
 
     // 先等这一屏画出来，再断言那一格不在——不等的话，这条对着一个还没渲染的页面永远绿。

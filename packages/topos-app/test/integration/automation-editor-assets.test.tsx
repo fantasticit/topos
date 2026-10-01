@@ -14,14 +14,12 @@
  * 判据落在**两个清单各自装着什么**上，不断措辞：`SkillPicker` 每一行都带
  * `data-asset-kind`，那是机器事实。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { App } from '@/app/App.js';
-import { initialState } from '@/app/composition/app-state.js';
-
 import { createFakeHost } from '../fake-host.js';
+import { renderAutomationSurface } from './automation-surface-harness.js';
 
 afterEach(cleanup);
 
@@ -77,9 +75,22 @@ const kindsIn = (selector: string): readonly string[] =>
 describe('编辑页那颗「技能」按钮只列技能', () => {
   it('技能清单里一行专家都没有，而技能自己在', async () => {
     const user = userEvent.setup();
-    render(
-      <App bridge={hostWithBothKinds()} initial={{ ...initialState(), route: 'automation' }} />,
-    );
+    renderAutomationSurface(hostWithBothKinds(), {
+      assets: [
+        { kind: 'skill', id: 'systematic-debugging', workspaceId: 'ws-1' },
+        { kind: 'expert', id: 'researcher', workspaceId: 'ws-1', displayName: '研究员' },
+      ],
+      summons: [
+        {
+          kind: 'expert',
+          id: 'researcher',
+          lead: 'researcher',
+          members: [],
+          skills: [],
+          source: 'package',
+        },
+      ],
+    });
     await waitFor(() => {
       expect(pick('[data-automation-new]')).not.toBeNull();
     });
@@ -99,9 +110,22 @@ describe('编辑页那颗「技能」按钮只列技能', () => {
    */
   it('专家仍然在「专家」那颗按钮底下选得到', async () => {
     const user = userEvent.setup();
-    render(
-      <App bridge={hostWithBothKinds()} initial={{ ...initialState(), route: 'automation' }} />,
-    );
+    renderAutomationSurface(hostWithBothKinds(), {
+      assets: [
+        { kind: 'skill', id: 'systematic-debugging', workspaceId: 'ws-1' },
+        { kind: 'expert', id: 'researcher', workspaceId: 'ws-1', displayName: '研究员' },
+      ],
+      summons: [
+        {
+          kind: 'expert',
+          id: 'researcher',
+          lead: 'researcher',
+          members: [],
+          skills: [],
+          source: 'package',
+        },
+      ],
+    });
     await waitFor(() => {
       expect(pick('[data-automation-new]')).not.toBeNull();
     });
