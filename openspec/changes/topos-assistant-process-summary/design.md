@@ -106,3 +106,15 @@
 - 对照结论：完成摘要位于最终答复之前；默认收起，展开后原过程与逐项详情入口仍在；暗色
   480px 窗口没有横向溢出。实现采用“查看执行过程”作为可靠的通用摘要，没有猜测工具分类；
   这符合本设计的摘要降级规则，不构成信息架构偏差。
+
+### S1-D 实现验收 · 单边界
+
+![完成摘要单边界实现验收：亮色](assets/assistant-process-summary-implementation-light-v2.png)
+
+![完成摘要单边界实现验收：暗色](assets/assistant-process-summary-implementation-dark-v2.png)
+
+- 版本：implementation v2
+- 日期：2026-10-01
+- 状态：实现验收
+- 对照结论：实际 `turn-process-summary.module.css` 在亮暗主题中均不再绘制顶部边界，仅保留
+  摘要下边界；身份区、状态栏与最终答复的层级和 v2 初稿一致，无实现偏差。
