@@ -97,6 +97,42 @@ function responseProbe() {
 }
 
 describe('plugin.surface.open', () => {
+  it('只接管合法的 GET 会话路径，其余请求以明确状态收口', async () => {
+    const catalog = [...(await catalogOf('active'))];
+    await withHost(
+      async (host) => {
+        const outside = responseProbe();
+        expect(
+          await servePluginSurface(
+            host,
+            { method: 'GET' },
+            outside.response,
+            new URL('/unrelated', 'http://127.0.0.1'),
+          ),
+        ).toBe(false);
+
+        for (const [method, pathname, status] of [
+          ['GET', '/plugin-surface/malformed', 404],
+          ['GET', '/plugin-surface/missing/dist/surface.html', 404],
+          ['GET', '/plugin-surface/missing/%E0%A4%A', 404],
+          ['POST', '/plugin-surface/missing/dist/surface.html', 405],
+        ] as const) {
+          const current = responseProbe();
+          expect(
+            await servePluginSurface(
+              host,
+              { method },
+              current.response,
+              new URL(pathname, 'http://127.0.0.1'),
+            ),
+          ).toBe(true);
+          expect(current.probe).toMatchObject({ status, body: '' });
+        }
+      },
+      { pluginCatalog: catalog },
+    );
+  });
+
   it('签发不可猜路径并以严格安全头交付摘要匹配的 HTML', async () => {
     const catalog = await catalogOf('active');
     await withHost(
@@ -134,6 +170,57 @@ describe('plugin.surface.open', () => {
           },
         });
         expect(probe.headers?.['Content-Security-Policy']).toContain("default-src 'none'");
+      },
+      { pluginCatalog: catalog },
+    );
+  });
+
+  it('活会话也不能读取坏编码或不存在的资源', async () => {
+    const catalog = await catalogOf('active');
+    const outside = `${catalog[0].packageRoot}-outside.html`;
+    roots.push(outside);
+    await writeFile(outside, '<h1>包外</h1>');
+
+    await withHost(
+      async (host) => {
+        const opened = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 9,
+          method: 'plugin.surface.open',
+          params: { pluginId: '@fixture/surface-host', surfaceId: 'fixture-route' },
+        });
+        const result = 'result' in opened ? (opened.result as { path: string }) : { path: '' };
+        const token = result.path.split('/')[2] ?? '';
+
+        const malformed = responseProbe();
+        await servePluginSurface(
+          host,
+          { method: 'GET' },
+          malformed.response,
+          new URL(`/plugin-surface/${token}/%E0%A4%A`, 'http://127.0.0.1'),
+        );
+        expect(malformed.probe.status).toBe(404);
+
+        const missing = responseProbe();
+        await servePluginSurface(
+          host,
+          { method: 'GET' },
+          missing.response,
+          new URL(`/plugin-surface/${token}/dist/missing.html`, 'http://127.0.0.1'),
+        );
+        expect(missing.probe.status).toBe(403);
+
+        const escaped = responseProbe();
+        await servePluginSurface(
+          host,
+          { method: 'GET' },
+          escaped.response,
+          new URL(
+            `/plugin-surface/${token}/%2e%2e%2f${path.basename(outside)}`,
+            'http://127.0.0.1',
+          ),
+        );
+        expect(escaped.probe.status).toBe(403);
       },
       { pluginCatalog: catalog },
     );

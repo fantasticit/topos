@@ -16,6 +16,7 @@ import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 import { appActionContribution, type ToposPluginModule } from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
@@ -144,6 +145,22 @@ async function listWith(
 }
 
 describe('控制面：插件贡献的斜杠命令', () => {
+  it('忽略标准目录中形状不合法的动作贡献', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: RESERVATION_PLUGIN_ID, version: '1.0.0', generation: 1 },
+      'app-action',
+      'invalid',
+      {},
+    );
+    const listing = await withHost(async (host) => askCommands(host), {
+      pluginContributions: registry,
+      pluginCatalog: syntheticPluginCatalog([RESERVATION_MANIFEST]),
+    });
+
+    expect(listing.commands).toEqual([]);
+  });
+
   it('装上的插件贡献的命令原样吐出来，带着提供方、参数提示与动作', async () => {
     const listing = await listWith((home) => {
       plantCommandPlugin(home, 'acme', [DEPLOY], ['deploy']);

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
+import { managedAvatarLocator } from '@/avatar-upload.js';
 
 import { openWorkspace, withHost } from './support.js';
 
@@ -25,6 +26,12 @@ async function call(host: Parameters<typeof dispatchControl>[0], params: unknown
 }
 
 describe('读取头像引用', () => {
+  it('拒绝非法的版本化与旧版对象定位符', () => {
+    expect(managedAvatarLocator('avatars/topos-blob-v1-***.png')).toBeUndefined();
+    expect(managedAvatarLocator('avatars/topos-blob-not-a-sha.png')).toBeUndefined();
+    expect(managedAvatarLocator('avatars/plain.png')).toBeUndefined();
+  });
+
   it('内容寻址引用可以取得原字节，媒体类型跟随扩展名', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

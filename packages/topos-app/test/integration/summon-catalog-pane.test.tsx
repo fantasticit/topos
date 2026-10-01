@@ -103,10 +103,10 @@ function renderCatalog(
 }
 
 describe('页签', () => {
-  it('不给召唤能力时页签就是插件与技能两档', () => {
+  it('不给召唤能力时只保留插件目录', () => {
     const view = render(<ConnectorsPane skills={[]} experts={[]} />);
 
-    expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
+    expect(tabsOf(view.container)).toEqual(['plugins']);
   });
 
   /**
@@ -115,10 +115,10 @@ describe('页签', () => {
    * 「装了什么扩展能力」，不再同时回答「我有哪些 Agent」——同一个名字在两页上各
    * 出现一次，用户得先猜去哪一页。
    */
-  it('装得到 Agent 也不在插件页上多出页签——那两档已经搬到「智能体」页', () => {
+  it('装得到 Agent 也不在插件页上多出页签——目录由各自插件界面承载', () => {
     const view = render(<ConnectorsPane skills={[]} summon={portOf()} />);
 
-    expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
+    expect(tabsOf(view.container)).toEqual(['plugins']);
   });
 
   /**
@@ -130,10 +130,10 @@ describe('页签', () => {
    * **顺序也钉住**：插件在前、技能在后（屏 UX-01）。两档换了位置不是小事，
    * 用户对一级页签的记忆是位置不是名字。
    */
-  it('插件页摆得出技能那一档，且插件排在它前面', () => {
+  it('插件页不再内置技能页签', () => {
     const view = render(<ConnectorsPane page="plugins" skills={[]} experts={[]} />);
 
-    expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
+    expect(tabsOf(view.container)).toEqual(['plugins']);
   });
 
   /**
@@ -146,11 +146,11 @@ describe('页签', () => {
    * 断言落在**页签露面的那一刻**而不是点击某个页签：一位都装不到时那一档整个不摆，
    * 于是"点进去再刷新"这条路对刚装上的第一个包永远走不通。
    */
-  it('目录页一露面就重新取一次目录——不然刚装上的专家包要敲一下 / 才出现', () => {
+  it('插件目录不再替 Agent 目录触发刷新', () => {
     const onOpen = vi.fn();
     render(<ConnectorsPane skills={[]} summon={portOf({ onOpen })} />);
 
-    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });
 

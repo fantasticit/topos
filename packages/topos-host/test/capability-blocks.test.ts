@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   capabilityBlocksFromManifests,
+  capabilityEnabled,
   capabilityEnabledSet,
   capabilityStatesOf,
   type CapabilityState,
@@ -41,6 +42,47 @@ function resolve(
 }
 
 describe('能力清单投影', () => {
+  it('拒绝重复身份、缺失依赖与非法模型槽', () => {
+    const base = syntheticPluginManifest({ id: '@fixture/invalid', key: 'invalid' });
+    expect(() => capabilityBlocksFromManifests([base, base])).toThrow('重复');
+
+    const missing = {
+      ...base,
+      capability: { ...base.capability, requires: ['@fixture/missing'] },
+    };
+    expect(() => capabilityBlocksFromManifests([missing])).toThrow('不在能力目录');
+
+    for (const slot of [null, {}, { requirements: {} }, { requirements: { anyOf: [] } }]) {
+      const invalidSlot = {
+        ...base,
+        capability: { ...base.capability, modelSlots: [slot] },
+      };
+      expect(() => capabilityBlocksFromManifests([invalidSlot as typeof base])).toThrow();
+    }
+  });
+
+  it('拒绝循环依赖，并校验模型槽文本字段', () => {
+    const left = syntheticPluginManifest({ id: '@fixture/left', key: 'left' });
+    const right = syntheticPluginManifest({ id: '@fixture/right', key: 'right' });
+    const cyclicLeft = {
+      ...left,
+      capability: { ...left.capability, requires: ['@fixture/right'] },
+    };
+    const cyclicRight = {
+      ...right,
+      capability: { ...right.capability, requires: ['@fixture/left'] },
+    };
+    expect(() => capabilityBlocksFromManifests([cyclicLeft, cyclicRight])).toThrow('存在环');
+
+    const invalidText = {
+      ...left,
+      capability: {
+        ...left.capability,
+        modelSlots: [{ key: '', title: '模型', requirements: { anyOf: [{}] } }],
+      },
+    };
+    expect(() => capabilityBlocksFromManifests([invalidText as typeof left])).toThrow('非空字符串');
+  });
   it('身份与包归属全部来自 manifest', () => {
     expect(BLOCKS.map((one) => one.id)).toEqual(['base', 'independent', 'pinned', 'dependent']);
     expect(BLOCKS.map((one) => one.packageName)).toEqual([
@@ -70,6 +112,9 @@ describe('能力清单投影', () => {
 });
 
 describe('能力启停解析', () => {
+  it('环境变量未声明时缺省启用', () => {
+    expect(capabilityEnabled({}, 'TOPOS_FIXTURE')).toBe(true);
+  });
   it('缺省启用全部插件', () => {
     expect([...capabilityEnabledSet({ blocks: BLOCKS, env: {}, disabled: new Set() })]).toEqual([
       'base',

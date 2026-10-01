@@ -7,6 +7,25 @@ import { openWorkspace, provisionModel, publishDelivered, withHost } from './sup
 const EXPERT = JSON.stringify({ name: 'demo', description: 'd' });
 
 describe('控制面资产与资料库 RPC', () => {
+  it('缺失资产按种类返回面向用户的名称，不泄露内部路由键', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      for (const [method, label] of [
+        ['expert.read', 'Agent'],
+        ['workflow.read', '流程'],
+      ] as const) {
+        const reply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 2,
+          method,
+          params: { name: 'missing' },
+        });
+        expect(reply).toMatchObject({ error: { data: { code: 'ASSET_MISSING' } } });
+        expect(JSON.stringify(reply)).toContain(label);
+      }
+    });
+  });
+
   it('expert/workflow 的读写枚举走约定目录', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

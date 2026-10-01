@@ -76,6 +76,46 @@ function request(method: string, params: unknown = {}, surfaceSession?: string) 
 }
 
 describe('plugin.call', () => {
+  it('区分插件缺失、加载失败与非法 control 形状', async () => {
+    await withHost(
+      async (host) => {
+        expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
+          error: { data: { code: 'PLUGIN_NOT_FOUND' } },
+        });
+      },
+      { pluginCatalog: [] },
+    );
+
+    for (const state of ['invalid', 'failed'] as const) {
+      await withHost(
+        async (host) => {
+          expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
+            error: { data: { code: 'PLUGIN_UNAVAILABLE' } },
+          });
+        },
+        { pluginCatalog: catalogOf(state) },
+      );
+    }
+
+    for (const value of [null, { methods: 'fixture.read', handle: vi.fn() }]) {
+      const registry = createPluginContributionRegistry();
+      registry.register(
+        { id: '@fixture/control-owner', version: '1.0.0', generation: 1 },
+        'control',
+        'fixture.read',
+        value,
+      );
+      await withHost(
+        async (host) => {
+          expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
+            error: { data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
+          });
+        },
+        { pluginCatalog: catalogOf('active'), pluginContributions: registry },
+      );
+    }
+  });
+
   it('只按插件归属和静态声明调用运行时注册的 control', async () => {
     const registry = createPluginContributionRegistry();
     const handle = vi.fn(async (_host, method: string, params: Record<string, unknown>) => ({

@@ -85,12 +85,48 @@ describe('通用插件后台服务', () => {
     ]);
   });
 
-  it('迁移期旧描述符不是可执行服务，明确跳过', () => {
-    const services = startPluginBackgroundServices(hostWith({ entry: './node.js' }));
+  it('释放失败被隔离，关闭后再次占用与关闭都是空操作', () => {
+    const notices: string[] = [];
+    const close = vi.fn();
+    const services = startPluginBackgroundServices(
+      hostWith(
+        backgroundServiceContribution(() => ({
+          retain: () => () => {
+            throw new Error('release-boom');
+          },
+          close,
+        })),
+        notices,
+      ),
+    );
 
-    expect(() => {
-      services.retain()();
-      services.close();
-    }).not.toThrow();
+    expect(() => services.retain()()).not.toThrow();
+    services.close();
+    expect(() => services.retain()()).not.toThrow();
+    services.close();
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(notices).toEqual(['[topos-host] 插件后台服务释放失败：Error: release-boom']);
+  });
+
+  it('迁移期旧描述符不是可执行服务，明确跳过', () => {
+    for (const value of [null, { entry: './node.js' }]) {
+      const services = startPluginBackgroundServices(hostWith(value));
+      expect(() => {
+        services.retain()();
+        services.close();
+      }).not.toThrow();
+    }
+  });
+
+  it('没有占用钩子的后台服务仍可正常收场', () => {
+    const close = vi.fn();
+    const services = startPluginBackgroundServices(
+      hostWith(backgroundServiceContribution(() => ({ close }))),
+    );
+
+    expect(() => services.retain()()).not.toThrow();
+    services.close();
+    expect(close).toHaveBeenCalledOnce();
   });
 });

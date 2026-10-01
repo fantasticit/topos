@@ -206,10 +206,10 @@ export async function servePluginSurface(
   response: HttpResponseLike,
   url: URL,
 ): Promise<boolean> {
+  const parsed = sessionRequestOf(host, url.pathname);
   if (!url.pathname.startsWith(PREFIX)) {
     return false;
   }
-  const parsed = sessionRequestOf(host, url.pathname);
   if (request.method !== 'GET' || parsed === null) {
     response.writeHead(request.method === 'GET' ? 404 : 405, { 'Cache-Control': 'no-store' });
     response.end();
