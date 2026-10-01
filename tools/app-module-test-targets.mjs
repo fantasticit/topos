@@ -408,7 +408,7 @@ export const APP_MODULE_TARGETS = [
   ]),
   [
     'packages/topos-app/src/app/composition/compose-task.ts',
-    ['test/integration/wire-host-actions.test.tsx', 'test/app/composition/wiki-actions.test.ts'],
+    ['test/integration/wire-host-actions.test.tsx', 'test/app/composition/compose-task.test.ts'],
   ],
   [
     'packages/topos-app/src/features/skill-catalog/data/skill-avatar-source.ts',

@@ -24,8 +24,6 @@ import { AutomationPane } from '@topos/plugin-automation/surface/ui/AutomationPa
 import type { AutomationPort } from '@topos/plugin-automation/surface/application/use-automation.js';
 import { CollaborationPane } from '@topos/plugin-team/surface/CollaborationPane.js';
 import type { CollaborationService } from '@topos/plugin-team/surface/model.js';
-import { WikiPane } from '@topos/plugin-wiki/surface/ui/WikiPane.js';
-import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
 import '@/shared/theme/antd-button.css';
 import '@/shared/theme/tokens.css';
 import 'antd/dist/reset.css';
@@ -165,17 +163,6 @@ const service: CollaborationService = {
   removeTeam: async () => undefined,
 };
 
-/** 知识库那一屏：目录树 + 阅读区，数据现造，不连后台服务。 */
-const wikiPort = {
-  snapshot: buildWikiSnapshot([
-    { path: 'gen/index.md', text: '# 目录\n\n- [[SCHEMA]]\n' },
-    { path: 'SCHEMA.md', text: '# 约定\n\n这一份记着知识库的组织方式。\n' },
-  ]),
-  loading: false,
-  error: undefined,
-  refresh: () => undefined,
-};
-
 createRoot(document.getElementById('root') as HTMLElement).render(
   <div style={{ display: 'flex', flexDirection: 'column', gap: 60 }}>
     {/*
@@ -196,20 +183,15 @@ createRoot(document.getElementById('root') as HTMLElement).render(
         />
       </div>
     </section>
-    {/*
-     * 知识库这一屏与「我的文件」共用同一层正文容器（`shell.body`）：页边距出在那一层，
-     * 不出在页面里，所以这里的类名与插件页逐字相同——**那正是要量的东西**。
-     */}
-    <section data-pane="wiki" className={shell.stage} style={{ height: 900, flex: '0 0 900px' }}>
-      <AppWorkbar route="wiki" connected />
-      <div className={shell.body} data-page-body="wiki">
-        <WikiPane
-          port={wikiPort}
-          workspaceId="w1"
-          workspaces={[{ id: 'w1', name: '工作区' }]}
-          onWorkspace={() => undefined}
-          onCompose={() => undefined}
-        />
+    {/* 通用扩展页只验证宿主正文槽的边距，不引入任何具体插件组件。 */}
+    <section
+      data-pane="extension"
+      className={shell.stage}
+      style={{ height: 900, flex: '0 0 900px' }}
+    >
+      <AppWorkbar route="connectors" connected />
+      <div className={shell.body} data-page-body="extension">
+        <div className="ant-tabs-nav">扩展页面</div>
       </div>
     </section>
     <section data-pane="automation" style={{ height: 900 }}>

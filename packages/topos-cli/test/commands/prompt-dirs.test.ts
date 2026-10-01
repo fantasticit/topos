@@ -70,7 +70,6 @@ describe('命令行装上的提示词目录覆盖它声明的每一个标志', (
       'workflow',
       'artifacts',
       'skills',
-      'wiki',
       'automation',
     ]) {
       expect({ flag, present: flags.has(flag) }).toEqual({ flag, present: true });

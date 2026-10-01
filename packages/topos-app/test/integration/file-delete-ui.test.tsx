@@ -3,8 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LibraryPane } from '@/features/library/ui/AppLibrary';
 import { asLibrary } from '@/features/library/data/library-parse.js';
-import { WikiPane } from '@topos/plugin-wiki/surface/ui/WikiPane.js';
-import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
 
 afterEach(cleanup);
 
@@ -56,33 +54,6 @@ it('资料库删除需确认，传递行所属工作区，不触发行预览，�
   expect(document.querySelector('[data-library-id="file"]')).not.toBeNull();
   await user.click(screen.getByRole('button', { name: /^删\s*除$/ }));
   await waitFor(() => expect(document.querySelector('[data-library-id="file"]')).toBeNull());
-});
-
-it('知识库文件操作提交相对路径，取消不改变当前选择', async () => {
-  const user = userEvent.setup();
-  const remove = vi.fn().mockResolvedValue(undefined);
-  const snapshot = buildWikiSnapshot([
-    { path: 'gen/index.md', text: '# Index' },
-    { path: 'raw/source.txt', text: 'source' },
-  ]);
-  render(
-    <WikiPane
-      workspaceId="one"
-      workspaces={[{ id: 'one', name: 'One' }]}
-      onWorkspace={vi.fn()}
-      onCompose={vi.fn()}
-      port={{ snapshot, loading: false, error: undefined, refresh: vi.fn(), remove }}
-    />,
-  );
-  await openDelete(user, 'raw/source.txt');
-  await user.click(screen.getByRole('button', { name: /取\s*消/ }));
-  expect(remove).not.toHaveBeenCalled();
-  expect(document.querySelector('[aria-current="page"]')?.getAttribute('data-wiki-page')).toBe(
-    'gen/index.md',
-  );
-  await openDelete(user, 'raw/source.txt');
-  await user.click(screen.getByRole('button', { name: /^删\s*除$/ }));
-  await waitFor(() => expect(remove).toHaveBeenCalledWith('raw/source.txt'));
 });
 
 it('删除目录内文件后移除完整路径对应行', async () => {

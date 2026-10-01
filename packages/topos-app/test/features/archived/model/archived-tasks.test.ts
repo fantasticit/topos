@@ -37,8 +37,8 @@ describe('标题降级', () => {
 
 describe('搜索', () => {
   it('按标题匹配，且不分大小写', () => {
-    expect(matchArchived(row({ title: 'Wiki 插件' }), 'wiki')).toBe(true);
-    expect(matchArchived(row({ title: 'Wiki 插件' }), '连接器')).toBe(false);
+    expect(matchArchived(row({ title: 'Reader 插件' }), 'reader')).toBe(true);
+    expect(matchArchived(row({ title: '资料插件' }), '连接器')).toBe(false);
   });
 
   it('空关键词一条不筛', () => {

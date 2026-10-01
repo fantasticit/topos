@@ -216,7 +216,7 @@ export async function stageWindowsLauncher(copy, triple, resolve = optionalPacka
  * ## 能力块插件也在这里，而它们此前一个都不在
  *
  * `topos-host` **顶层 import** 这一批包（记忆、上下文、流程、工作项、子代理、团队、
- * 交付面、技能、图像那两块、外观、知识库）。它们不在这张清单里的时候，装出来的 sidecar 里
+ * 交付面、技能、图像能力、外观等）。它们不在这张清单里的时候，装出来的 sidecar 里
  * `node_modules/@topos/` 下压根没有它们——Node 在**加载宿主入口那一刻**就以
  * `ERR_MODULE_NOT_FOUND` 死掉，桌面端的现象是 sidecar 起不来。
  *

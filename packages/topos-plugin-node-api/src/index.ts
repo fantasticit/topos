@@ -150,9 +150,27 @@ export interface PluginBackgroundServiceContribution {
   start(context: PluginBackgroundServiceContext): PluginBackgroundServiceHandle;
 }
 
+/**
+ * 插件控制面访问工作区的稳定平台端口。
+ *
+ * 插件决定自己目录的语义；平台只负责把工作区标识解析成根目录，并守住单文件变更的
+ * 路径、符号链接与确认边界。这个端口不包含任何具体插件的目录名或方法名。
+ */
+export interface PluginWorkspaceAccess {
+  rootOf(workspaceId: string): Promise<string>;
+  deleteFile(
+    workspaceId: string,
+    directory: string,
+    path: string,
+    confirmed: unknown,
+  ): Promise<void>;
+  renameFile(workspaceId: string, directory: string, path: string, name: string): Promise<string>;
+}
+
 export interface PluginControlContext {
   readonly home: string;
   readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
+  readonly workspace?: PluginWorkspaceAccess | undefined;
 }
 
 export interface PluginControlContribution {

@@ -384,7 +384,12 @@ const CAPABILITIES: readonly CapabilityRow[] = [
   { id: 'context', packageName: '@topos/plugin-context', enabled: true, selfEnabled: true },
   { id: 'artifact', packageName: '@topos/plugin-artifact', enabled: true, selfEnabled: true },
   { id: 'skill', packageName: '@topos/plugin-skill', enabled: true, selfEnabled: true },
-  { id: 'wiki', packageName: '@topos/plugin-wiki', enabled: true, selfEnabled: true },
+  {
+    id: 'extension-reader',
+    packageName: '@fixture/extension-reader',
+    enabled: true,
+    selfEnabled: true,
+  },
   {
     id: 'document-reader',
     packageName: '@acme/plugin-document-reader',

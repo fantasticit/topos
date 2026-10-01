@@ -66,6 +66,7 @@ import { BRAND_NAME } from './brand.js';
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
 import { hostPromptDirs } from './user-prompt.js';
 import type { ToposHost } from './host.js';
+import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 import {
   acceptConnectorProviders,
   connectorProviderSnapshot,
@@ -663,7 +664,11 @@ export function workspacePromptDirs(
   workspaceId: string,
 ): readonly PromptDirectory[] {
   const state = stateOf(host);
-  const dirs = [...hostPromptDirs(host.process.home), ...state.promptDirs.map((o) => o.directory)];
+  const dirs = [
+    ...hostPromptDirs(host.process.home),
+    ...state.promptDirs.map((o) => o.directory),
+    ...catalogPluginPromptsOf(host).dirs,
+  ];
   state.openedPromptDirs.set(
     workspaceId,
     dirs.map((one) => one.dir),

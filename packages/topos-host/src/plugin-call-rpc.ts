@@ -7,6 +7,7 @@ import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 import { assertPluginSurfaceControlSession } from './plugin-surface.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
+import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 
 interface LegacyControlContributionLike {
   readonly methods: readonly string[];
@@ -101,6 +102,7 @@ export async function callPluginControl(
         {
           home: host.process.home,
           clientAppearance: createPluginClientAppearanceAccess(host),
+          workspace: createPluginWorkspaceAccess(host),
         },
         method,
         input,

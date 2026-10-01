@@ -8,9 +8,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { SectionOrigin } from '@topos/core';
+import { pluginPromptFlag, type SectionOrigin } from '@topos/core';
 
-import { WIKI_NAMESPACE, WIKI_PLUGIN_ID } from './types.js';
+import { WIKI_PLUGIN_ID } from './types.js';
 
 /**
  * 这一节在整份系统提示词里的位置：**54**。
@@ -41,10 +41,9 @@ export const WIKI_PROMPT_ORDER = 54;
  * 整次装配被 `UNKNOWN_FLAG` 打死；代码这侧写错，同样打死。
  *
  * 字符集受 `FLAG_CONDITION`（`/^(!?)([A-Za-z_][A-Za-z0-9_.]*)$/`）限制：字母、数字、
- * 下划线、点。与 `WIKI_NAMESPACE`（`topos.wiki`）刻意不同——那个是配置口袋的键，
- * 这个是提示词标志，两者的消费者与命名规矩都不是一回事。
+ * 下划线、点。标志由包标识确定，平台不复制插件自己的字面量。
  */
-export const WIKI_PROMPT_FLAG = 'wiki';
+export const WIKI_PROMPT_FLAG = pluginPromptFlag(WIKI_PLUGIN_ID);
 
 /**
  * 本包自带的提示词节所在目录。
@@ -68,26 +67,4 @@ export const WIKI_PROMPTS_DIR = path.resolve(
  */
 export function wikiPromptDir(): { readonly dir: string; readonly origin: SectionOrigin } {
   return { dir: WIKI_PROMPTS_DIR, origin: { kind: 'plugin', plugin: WIKI_PLUGIN_ID } };
-}
-
-/**
- * 本包那一个提示词标志的**唯一翻译处**。组合根把它并进 `promptContext.flags`。
- *
- * 判据必须与 `wikiToolExtension` 那道装配条件**逐字同义**：两者一分家，就是
- * "提示词说你有知识库、工具表里没有"，而模型会照着说明去调一个不存在的工具；
- * 反过来则是工具在、说明不在，模型不知道 `raw/` 只增不改这条纪律。
- *
- * **一个如实的口子**：本包的导出面上没有共享的 `wikiConfigOf`，所以这个判据在
- * `tools.ts` 那侧要再写一遍。等那侧落地后应当只留一份、两处同引——在此之前，
- * 判据刻意与 memory 的 `memoryConfigOf` 一字不差（"是个对象即算装了"），
- * 因为 `WikiConfig` 的字段全可缺省，`{}`（按缺省装上）是最常见的写法。
- *
- * 传了个**不是对象**的东西返回假而不是抛：整块不装是这块能力本来就有的合法状态
- * （`preview.seam` 那条样板），一次装配失误不该把整次运行打死在起跑线上。
- */
-export function wikiPromptFlags(config: {
-  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
-}): Readonly<Record<string, boolean>> {
-  const raw = config.extensions?.[WIKI_NAMESPACE];
-  return { [WIKI_PROMPT_FLAG]: typeof raw === 'object' && raw !== null };
 }

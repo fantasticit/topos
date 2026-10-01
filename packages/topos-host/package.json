@@ -51,7 +51,6 @@
     "@topos/plugin-artifact": "workspace:*",
     "@topos/plugin-skill": "workspace:*",
     "@topos/plugin-desktop-pet": "workspace:*",
-    "@topos/plugin-wiki": "workspace:*",
     "@topos/plugin-assistant-channels": "workspace:*",
     "@topos/plugin-external-agent": "workspace:*"
   },

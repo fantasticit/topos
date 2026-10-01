@@ -263,6 +263,9 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
       ...(options.pluginPromptDirs === undefined
         ? {}
         : { pluginPromptDirs: options.pluginPromptDirs }),
+      ...(options.pluginContributions === undefined
+        ? {}
+        : { pluginContributions: options.pluginContributions }),
     });
     // **沙箱根必须先存在**，否则第一条 `Bash` 必然失败——而且是以一句指错方向的话
     // 失败：子进程以沙箱根为工作目录启动，目录不存在时 Node 报的是

@@ -101,7 +101,6 @@ export default defineConfig({
       '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
       '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
       '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
-      '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
       '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },

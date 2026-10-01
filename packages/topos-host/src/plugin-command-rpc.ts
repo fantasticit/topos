@@ -47,14 +47,12 @@ import {
   type PluginCommandSource,
 } from '@topos/core/plugin-commands';
 import { createPresetSkills, createUserSkills } from '@topos/plugin-skill';
-// 知识库那一条 `/wiki`。**它不走 `addSlashCommand`**——那是三方 `.mjs` 插件的注册面，
-// 而本包是仓内的编译期能力块，由本组合根直接装配（理由写在 `plugin-wiki/src/commands.ts`）。
-import { wikiCommandSource } from '@topos/plugin-wiki';
 
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { kernelPluginCommandsOf } from './kernel-plugins.js';
 import type { ToposHost } from './host.js';
+import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 
 /**
  * 这个宿主的内置斜杠命令名单。**空表是事实，不是待办**（理由见文件头第 1 条）。
@@ -98,6 +96,34 @@ function sourcesOf(
   return [...byPlugin].map(([pluginId, commands]) => ({ pluginId, commands }));
 }
 
+/** 标准目录里的 app-action 只按运行时归属投影；宿主不认识任何动作或插件标识。 */
+function catalogSourcesOf(
+  host: ToposHost,
+  enabledCapabilityKeys: ReadonlySet<string>,
+): readonly PluginCommandSource[] {
+  const enabledOwners = new Set(
+    pluginCatalogOf(host)
+      .filter(
+        (entry) =>
+          (entry.state === 'active' || entry.state === 'degraded') &&
+          enabledCapabilityKeys.has(entry.manifest.capability.key),
+      )
+      .map((entry) => entry.manifest.id),
+  );
+  const byPlugin = new Map<string, unknown[]>();
+  for (const record of host.pluginContributions?.list('app-action') ?? []) {
+    if (!enabledOwners.has(record.plugin.id)) {
+      continue;
+    }
+    const value = record.value as { readonly commands?: unknown };
+    if (!Array.isArray(value.commands)) {
+      continue;
+    }
+    byPlugin.set(record.plugin.id, [...(byPlugin.get(record.plugin.id) ?? []), ...value.commands]);
+  }
+  return [...byPlugin].map(([pluginId, commands]) => ({ pluginId, commands }));
+}
+
 /**
  * 这台机器上**此刻生效的**插件命令表，以及每一条没生效的理由。
  *
@@ -126,23 +152,7 @@ export async function listPluginCommands(host: ToposHost): Promise<PluginCommand
   return resolvePluginCommands({
     builtins: DESKTOP_BUILTIN_COMMANDS,
     skills,
-    /*
-     * **仓内那一份排在三方前面**，与 `workspacePromptDirs` 把宿主自己那几节排在插件
-     * 前面同一条。顺序只影响清单排列：某个三方插件也叫 `wiki` 时**两条都不装**，
-     * 那是 `resolvePluginCommands` 的第二条裁决，与谁先谁后无关。
-     */
-    sources: [...builtinBlockSources(enabled), ...sourcesOf(contributions)],
+    // 标准目录贡献排在动态模块贡献之前；撞名裁决与顺序无关，顺序只决定清单排列。
+    sources: [...catalogSourcesOf(host, enabled), ...sourcesOf(contributions)],
   });
-}
-
-/**
- * 仓内能力块贡献的命令。**跟着那一块的开关走**（`capabilityEnabledSet`，与工具表和
- * 提示词节同一个答案）。
- *
- * 停用之后不装，而且**不进 `rejected`**：被拒的每一条都要说给用户听，而"您把这一块
- * 关了"没有任何东西需要解释——他刚在「插件」页上亲手关的，命令跟着消失正是他要的
- * 结果。装上而工具不在才是要解释的那种状态，那正是这道闸拦掉的。
- */
-function builtinBlockSources(enabled: ReadonlySet<string>): readonly PluginCommandSource[] {
-  return enabled.has('wiki') ? [wikiCommandSource()] : [];
 }

@@ -1,0 +1,79 @@
+import { pluginPromptFlag, type PromptDirectory } from '@topos/core';
+import type { PluginCommandSource } from '@topos/core/plugin-commands';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+
+interface PromptProjection {
+  readonly dirs: readonly PromptDirectory[];
+  readonly flags: Readonly<Record<string, boolean>>;
+}
+
+/** 标准目录贡献的提示词目录与标志一次投影；CLI 不枚举任何具体插件。 */
+export function catalogPluginPromptsOf(
+  registry: PluginContributionRegistry | undefined,
+): PromptProjection {
+  const records = registry?.list('prompt') ?? [];
+  const ownersByFlag = new Map<string, Set<string>>();
+  for (const record of records) {
+    const flag = pluginPromptFlag(record.plugin.id);
+    const owners = ownersByFlag.get(flag) ?? new Set<string>();
+    owners.add(record.plugin.id);
+    ownersByFlag.set(flag, owners);
+  }
+  const flags: Record<string, boolean> = {};
+  const accepted = new Set<string>();
+  for (const [flag, owners] of ownersByFlag) {
+    flags[flag] = owners.size === 1;
+    if (owners.size === 1) {
+      const owner = [...owners][0];
+      if (owner !== undefined) {
+        accepted.add(owner);
+      }
+    }
+  }
+  const seen = new Set<string>();
+  const dirs = records.flatMap((record) => {
+    if (
+      !accepted.has(record.plugin.id) ||
+      typeof record.value !== 'object' ||
+      record.value === null
+    ) {
+      return [];
+    }
+    const dir = (record.value as Readonly<Record<string, unknown>>).dir;
+    const key = `${record.plugin.id}\0${String(dir)}`;
+    if (typeof dir !== 'string' || seen.has(key)) {
+      return [];
+    }
+    seen.add(key);
+    return [
+      Object.freeze({
+        dir,
+        origin: Object.freeze({ kind: 'plugin' as const, plugin: record.plugin.id }),
+      }),
+    ];
+  });
+  return Object.freeze({ dirs: Object.freeze(dirs), flags: Object.freeze(flags) });
+}
+
+/** 标准 app-action 贡献按所有者合并成核心命令裁决器的输入。 */
+export function catalogPluginCommandSourcesOf(
+  registry: PluginContributionRegistry | undefined,
+): readonly PluginCommandSource[] {
+  const byPlugin = new Map<string, unknown[]>();
+  for (const record of registry?.list('app-action') ?? []) {
+    if (typeof record.value !== 'object' || record.value === null) {
+      continue;
+    }
+    const commands = (record.value as Readonly<Record<string, unknown>>).commands;
+    if (!Array.isArray(commands)) {
+      continue;
+    }
+    byPlugin.set(record.plugin.id, [...(byPlugin.get(record.plugin.id) ?? []), ...commands]);
+  }
+  return Object.freeze(
+    [...byPlugin].map(
+      ([pluginId, commands]) =>
+        Object.freeze({ pluginId, commands: Object.freeze(commands) }) as PluginCommandSource,
+    ),
+  );
+}

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { composeTask } from '@/app/composition/compose-task';
+
 import { initialState, reduceApp, type AppAction } from '@/app/composition/app-state';
+import { composeTask } from '@/app/composition/compose-task';
+
 import { createFakeHost } from '../../fake-host.js';
 
-describe('知识库任务创建', () => {
+describe('扩展页任务创建', () => {
   it('创建成功后才填入新任务，保留原始请求', async () => {
     const bridge = createFakeHost();
     let state = { ...initialState(), workspaceId: 'one' };
@@ -23,6 +25,7 @@ describe('知识库任务创建', () => {
     expect(state.currentSessionId).toBe('s1');
     expect(state.pendingPrompt).toBe('整理知识');
   });
+
   it('创建失败不会将请求预填到旧会话', async () => {
     const bridge = createFakeHost();
     bridge.call = vi.fn().mockRejectedValue(new Error('创建失败'));

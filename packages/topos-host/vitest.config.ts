@@ -26,8 +26,6 @@ export default defineConfig({
         '../topos-plugin-automation/src/node/diagnostics',
       ),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
-      '@topos/plugin-wiki/control': path.resolve(__dirname, '../topos-plugin-wiki/src/control.ts'),
-      '@topos/plugin-wiki/image': path.resolve(__dirname, '../topos-plugin-wiki/src/image.ts'),
       '@topos/plugin-automation/node/control': path.resolve(
         __dirname,
         '../topos-plugin-automation/src/node/control.ts',
@@ -162,8 +160,6 @@ export default defineConfig({
         __dirname,
         '../topos-plugin-desktop-pet/src/index.ts',
       ),
-      '@topos/plugin-wiki/browser': path.resolve(__dirname, '../topos-plugin-wiki/src/browser.ts'),
-      '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },

@@ -101,9 +101,6 @@ importers:
       '@topos/plugin-trajectory':
         specifier: workspace:*
         version: link:../topos-plugin-trajectory
-      '@topos/plugin-wiki':
-        specifier: workspace:*
-        version: link:../topos-plugin-wiki
       '@topos/ui':
         specifier: workspace:*
         version: link:../topos-ui
@@ -302,9 +299,6 @@ importers:
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
-      '@topos/plugin-wiki':
-        specifier: workspace:*
-        version: link:../topos-plugin-wiki
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
@@ -784,12 +778,6 @@ importers:
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
-      '@topos/plugin-trajectory':
-        specifier: workspace:*
-        version: link:../topos-plugin-trajectory
-      '@topos/plugin-wiki':
-        specifier: workspace:*
-        version: link:../topos-plugin-wiki
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work

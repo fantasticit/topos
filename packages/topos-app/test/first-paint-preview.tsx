@@ -42,12 +42,11 @@ function later<T>(value: T): Promise<T> {
   });
 }
 
-const CAPABILITIES = ['team', 'wiki', 'automation'].map((id) => ({
-  id,
-  packageName: `@topos/plugin-${id}`,
-  enabled: true,
-  selfEnabled: true,
-}));
+const CAPABILITIES = [
+  { id: 'team', packageName: '@topos/plugin-team' },
+  { id: 'reader', packageName: '@fixture/reader' },
+  { id: 'automation', packageName: '@topos/plugin-automation' },
+].map((capability) => ({ ...capability, enabled: true, selfEnabled: true }));
 
 const bridge: HostBridge = {
   async call(method) {

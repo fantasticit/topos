@@ -2,6 +2,9 @@ import {
   createPluginContributionRegistry,
   type PluginRuntimeCatalogEntry,
 } from '@topos/plugin-runtime';
+import { controlContribution } from '@topos/plugin-node-api';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
@@ -158,6 +161,45 @@ describe('plugin.call', () => {
             error: { code: -32602, data: { code: 'INVALID_PARAMS' } },
           },
         );
+      },
+      { pluginCatalog: catalogOf('active'), pluginContributions: registry },
+    );
+  });
+
+  it('向标准 control 注入与插件无关的工作区端口', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/control-owner', version: '1.0.0', generation: 1 },
+      'control',
+      'fixture.read',
+      controlContribution(['fixture.read'], async (context, _method, params) => {
+        const workspace = context.workspace;
+        if (workspace === undefined) {
+          throw new Error('缺少工作区端口');
+        }
+        const workspaceId = String(params.workspaceId);
+        const root = await workspace.rootOf(workspaceId);
+        const renamed = await workspace.renameFile(
+          workspaceId,
+          'fixture',
+          'before.txt',
+          'after.txt',
+        );
+        await workspace.deleteFile(workspaceId, 'fixture', 'delete.txt', true);
+        return { renamed, root };
+      }),
+    );
+
+    await withHost(
+      async (host) => {
+        const root = (await host.workspaceOf('workspace-port')).scope.root;
+        await mkdir(path.join(root, 'fixture'), { recursive: true });
+        await writeFile(path.join(root, 'fixture/before.txt'), 'before');
+        await writeFile(path.join(root, 'fixture/delete.txt'), 'delete');
+
+        expect(
+          await dispatchControl(host, request('fixture.read', { workspaceId: 'workspace-port' })),
+        ).toMatchObject({ result: { renamed: 'after.txt', root } });
       },
       { pluginCatalog: catalogOf('active'), pluginContributions: registry },
     );

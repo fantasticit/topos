@@ -33,12 +33,13 @@ import { memoryPromptDir } from '@topos/plugin-memory';
 import { skillPromptDir } from '@topos/plugin-skill';
 import { subagentPromptDir } from '@topos/plugin-subagent';
 import { teamPromptDir } from '@topos/plugin-team';
-import { wikiPromptDir } from '@topos/plugin-wiki';
 import { workPromptDir } from '@topos/plugin-work';
 import { externalPromptDir } from '@topos/plugin-external-agent';
 import { workflowPromptDir } from '@topos/plugin-workflow/node';
 
 import type { ModelEndpointConfig } from './config.js';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import { catalogPluginPromptsOf } from './catalog-plugin-contributions.js';
 
 export interface ProcessOptions {
   readonly home: string | undefined;
@@ -114,6 +115,8 @@ export interface WorkspaceOptions {
    * 都不动它。**标志那一半在 `pluginWiringOf`**——两者同进同出，理由见那边。
    */
   readonly pluginPromptDirs?: readonly PromptDirectory[] | undefined;
+  /** 标准插件运行时的贡献表；提示词目录只按这张表投影。 */
+  readonly pluginContributions?: PluginContributionRegistry | undefined;
 }
 
 /**
@@ -143,11 +146,6 @@ export const CLI_PLUGIN_PROMPT_DIRS: readonly PromptDirectory[] = [
   contextPromptDir(),
   artifactPromptDir(),
   skillPromptDir(),
-  /*
-   * 知识库那一节。**目录无条件加，开关只在标志那一侧**（`pluginWiringOf` 的
-   * `wikiPromptFlags`）——与上面每一项同一条规矩，两个方向的失败形态见上面那段。
-   */
-  wikiPromptDir(),
   /*
    * 定时任务那一节。**目录无条件加，开关只在标志那一侧**（`pluginWiringOf` 的
    * `AUTOMATION_PROMPT_FLAG`）。
@@ -190,6 +188,7 @@ export function openWorkspace(
        * 那几个"，而这一批是运行时发现的，来源已在注册面那一层改写过。
        */
       ...(options.pluginPromptDirs ?? []),
+      ...catalogPluginPromptsOf(options.pluginContributions).dirs,
     ],
     ...(options.root === undefined ? {} : { root: options.root }),
   });

@@ -19,7 +19,6 @@ const PACKAGE_DIRS = [
   'topos-plugin-mcp',
   'topos-plugin-assistant-channels',
   'topos-plugin-desktop-pet',
-  'topos-plugin-wiki',
   'topos-plugin-automation',
 ] as const;
 

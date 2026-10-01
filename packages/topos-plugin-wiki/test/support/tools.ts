@@ -118,7 +118,7 @@ export function makeFixture(name: string, options: FixtureOptions = {}): Fixture
     root,
     ctx,
     tool: (toolName: string, imageUnderstanding = false): Tool =>
-      pick(createWikiTools({ config: {}, imageUnderstanding, now: () => NOW }), toolName),
+      pick(createWikiTools({ imageUnderstanding, now: () => NOW }), toolName),
     liveTool: (toolName: string): Tool => pick(createWikiTools(), toolName),
     ctxWith: (mode: SandboxMode): ToolContext => ({ ...ctx, policy: { ...policy, mode } }),
     file(relative: string, contents: string): string {

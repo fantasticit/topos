@@ -25,12 +25,10 @@ import type {
   WorkspaceContext,
 } from '@topos/core';
 import type { PluginCommandSource } from '@topos/core/plugin-commands';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 // 三层叠加的技能来源由插件给——core 的 `WorkspaceContext` 不认识技能，与 `skill.ts`
 // 读取已装技能名单同一条路（见该文件顶部注释）。
 import { workspaceSkillSource } from '@topos/plugin-skill';
-// 知识库那一条 `/wiki`。**它不走 `addSlashCommand`**——那是三方 `.mjs` 插件的注册面，
-// 而本包是仓内的编译期能力块，由本组合根直接装配（理由写在 `plugin-wiki/src/commands.ts`）。
-import { wikiCommandSource } from '@topos/plugin-wiki';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 import type { SlashCompositionRequest } from '../repl/commands.js';
@@ -56,6 +54,7 @@ import {
 import { serveRun } from './serve.js';
 import { SELECTION_DOC_KEY } from './ws.js';
 import { closeCliExternalRuntime } from './external-runtime.js';
+import { catalogPluginCommandSourcesOf } from './catalog-plugin-contributions.js';
 
 export interface ReplSessionDeps extends ReplSessionOptions {
   /** 覆盖端点传输层。**测试注入的就是它**。 */
@@ -74,6 +73,8 @@ export interface ReplSessionDeps extends ReplSessionOptions {
   readonly pluginTrust?: PluginTrustPrompt | undefined;
   /** 插件加载留痕的去处。缺省写标准错误；**测试注入的就是它**。 */
   readonly onPluginNotice?: ((line: string) => void) | undefined;
+  /** 统一插件运行时已激活的通用贡献表。 */
+  readonly pluginContributions?: PluginContributionRegistry | undefined;
 }
 
 interface Counters {
@@ -81,6 +82,10 @@ interface Counters {
   runsReleased: number;
   sessionsOpened: number;
   workspacesOpened: number;
+}
+
+function createCounters(): Counters {
+  return { runsOpened: 0, runsReleased: 0, sessionsOpened: 0, workspacesOpened: 0 };
 }
 
 /**
@@ -99,6 +104,7 @@ function workspaceOpenerOf(
   runtime: ProcessContext,
   userId: string,
   pluginPromptDirs: readonly PromptDirectory[],
+  pluginContributions: PluginContributionRegistry | undefined,
 ): (workspaceId: string, createIfMissing: boolean) => Promise<WorkspaceContext> {
   return async (workspaceId: string, createIfMissing: boolean) => {
     const workspace = await openWorkspace(runtime, {
@@ -106,6 +112,7 @@ function workspaceOpenerOf(
       workspaceId,
       createIfMissing,
       pluginPromptDirs,
+      ...(pluginContributions === undefined ? {} : { pluginContributions }),
     });
     await mkdir(workspace.scope.root, { recursive: true });
     return workspace;
@@ -174,20 +181,14 @@ function pluginCommandSourcesOf(
 async function pluginCommandsFor(
   plugins: CliKernelPluginContributions,
   workspace: WorkspaceContext,
+  pluginContributions: PluginContributionRegistry | undefined,
 ): Promise<SlashCompositionRequest> {
   return {
-    /*
-     * **仓内那一份排在三方前面**：清单顺序按贡献顺序排，而先来的该是仓内那几条
-     * （与 `workspacePromptDirs` 把宿主自己那几节排在插件前面同一条）。
-     *
-     * 顺序影响的只是清单排列——撞名裁决与顺序无关：某个三方插件也叫 `wiki` 时
-     * **两条都不装**，并各留一条说得出下一步的理由，那正是 `resolvePluginCommands`
-     * 第二条裁决要买的东西。
-     *
-     * 知识库在本宿主上**无条件装**（`runtime-plugin-wiring.ts` 那句「本包不给第二个
-     * 开关」），因此这里也无条件贡献：命令在、工具在、提示词节也在，三者同进同出。
-     */
-    sources: [wikiCommandSource(), ...pluginCommandSourcesOf(plugins.commands)],
+    // 标准目录贡献排在动态模块贡献之前；撞名裁决与顺序无关，顺序只决定清单排列。
+    sources: [
+      ...catalogPluginCommandSourcesOf(pluginContributions),
+      ...pluginCommandSourcesOf(plugins.commands),
+    ],
     skills: await workspaceSkillSource(workspace).list(),
   };
 }
@@ -274,6 +275,9 @@ function turnRunBodyOf(input: {
      * 只给目录的话 `UNKNOWN_FLAG` 会把整份系统提示词打死。
      */
     pluginPromptFlags: plugins.promptFlags,
+    ...(deps.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: deps.pluginContributions }),
     requiredEnforcement: input.requiredEnforcement,
     maxTurns: spec.maxTurns,
     ...(deps.now === undefined ? {} : { now: deps.now }),
@@ -303,17 +307,17 @@ export async function openReplSession(
       ? undefined
       : endpointTransport(config.endpoint, config.fillUsage));
   const { runtime, plugins } = await openReplRuntime(deps, env, transport);
-  const counters: Counters = {
-    runsOpened: 0,
-    runsReleased: 0,
-    sessionsOpened: 0,
-    workspacesOpened: 0,
-  };
+  const counters = createCounters();
   let workspaceId = config.workspaceId;
-  const openWorkspaceAt = workspaceOpenerOf(runtime, config.userId, plugins.promptDirectories);
+  const openWorkspaceAt = workspaceOpenerOf(
+    runtime,
+    config.userId,
+    plugins.promptDirectories,
+    deps.pluginContributions,
+  );
   let workspace = await openWorkspaceAt(workspaceId, true);
   counters.workspacesOpened += 1;
-  const pluginCommands = await pluginCommandsFor(plugins, workspace);
+  const pluginCommands = await pluginCommandsFor(plugins, workspace, deps.pluginContributions);
   let session: SessionContext = openSession(workspace, deps.sessionId ?? `session-${now()}`);
   counters.sessionsOpened += 1;
   const configuredModelName = config.endpoint?.model ?? '';

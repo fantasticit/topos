@@ -432,6 +432,9 @@ function runRun(command: ParsedCommand & { kind: 'run' }, deps: DispatchDeps): P
     ...(deps.mount === undefined ? {} : { mount: deps.mount }),
     ...(deps.now === undefined ? {} : { now: deps.now }),
     ...(deps.repl === undefined ? {} : { repl: deps.repl }),
+    ...(deps.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: deps.pluginContributions }),
     // 首启触发用的就是 `init` 那一套接线：两处各写一遍，迟早出现
     // 「`init` 写了引导文件而首启没写」这种只在一条路径上成立的行为。
     wizard: wizardDepsOf(deps),

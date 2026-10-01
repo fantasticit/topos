@@ -43,7 +43,7 @@ export function createNodeWorkspaceFs(): WorkspaceFs {
      *
      * 那一侧走 `TextDecoder`（`ignoreBOM` 默认为假，规范要求剥），这一侧走 Node 的
      * `'utf8'`（不剥）。两条路读同一个文件会得到**两个不同的字符串**，而本方法交出去
-     * 的内容同样直接进模型的上下文（技能正文、知识库巡检——见 `tools/ports.ts` 上的
+     * 的内容同样直接进模型的上下文（技能正文、工作区资料——见 `tools/ports.ts` 上的
      * 契约）：同一份文件不该因为它经哪个工具读进来而多出一个不可见字符。
      * 理由与范围写在 `../store/text.ts` 上。
      */

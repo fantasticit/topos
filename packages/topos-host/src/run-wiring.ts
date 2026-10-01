@@ -88,13 +88,6 @@ import {
   teamWorkContribution,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import {
-  WIKI_NAMESPACE,
-  wikiPromptFlags,
-  wikiToolExtension,
-  type WikiConfig,
-} from '@topos/plugin-wiki';
-
 import { memoryFor } from './memory-persistence.js';
 import {
   APPROVAL_PROMPT_FLAG,
@@ -112,6 +105,7 @@ import {
   workflowToolExtension,
 } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
+import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 import {
   automationSchedulerProbeFor,
@@ -252,12 +246,6 @@ interface WiringFacts {
   readonly memoryOrganizer: MemoryOrganizer | undefined;
   /** 桌面宠物工具与配置口袋同进同出；停用时模型侧也没有宠物能力。 */
   readonly desktopPet: boolean;
-  /**
-   * 知识库这一块的装配配置。**这一块关着就是 `undefined`，整块不装。**
-   *
-   * 插件间可用性不在这份配置里：它们经扩展槽协作，宿主不认识双方契约。
-   */
-  readonly wiki: WikiConfig | undefined;
   /**
    * 定时任务这一块装不装。
    *
@@ -480,7 +468,6 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
         .map((entry) => entry.manifest.id),
     ),
     desktopPet: enabled.has('desktop-pet'),
-    wiki: enabled.has('wiki') ? {} : undefined,
     automation: enabled.has('automation'),
   };
 }
@@ -675,12 +662,6 @@ function extensionsOf(
     ...(facts.desktopPet ? { [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home } } : {}),
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
-    /*
-     * **知识库：这一块开着才装**，而这个键正是那一块的开关本身（那个包的文件头：
-     * 不给即整块不装）。它同时是插件槽可用性事实唯一的传递路径——
-     * 那个包读不到 `CAPABILITY_BLOCKS`。
-     */
-    ...(facts.wiki === undefined ? {} : { [WIKI_NAMESPACE]: facts.wiki }),
     ...contextConfigOf(host, input.profile),
   };
 }
@@ -701,27 +682,17 @@ function promptFlagsOf(
    * `assertNoShadowedFlags` 兜着。
    */
   pluginFlags: Readonly<Record<string, boolean>>,
+  catalogFlags: Readonly<Record<string, boolean>>,
 ): Record<string, boolean> {
   return {
     ...pluginFlags,
+    ...catalogFlags,
     [WORKFLOW_PROMPT_FLAG]: facts.workflow,
     [MEMORY_PROMPT_FLAG]: true,
     ...subagentPromptFlags({ extensions }),
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
     ...skillPromptFlags({ extensions }),
-    /*
-     * 知识库那一组。**无条件并进来，值可以是假**——那一节的目录在 `HOST_PROMPT_DIRS`
-     * 里是无条件加的，而 `when` 引用一个未声明的标志是**抛错**不是当假。写成
-     * `...(facts.wiki === undefined ? {} : …)` 正是把整次运行打死的那种改法：
-     * 这一块一关，标志就没人声明了。
-     *
-     * **读的是 `extensions`，与别的块一字不差**（`artifactPromptFlags` / `skillPromptFlags`
-     * 同形态），而不是把 `facts.wiki` 直接递进去——那个函数问的是"配置口袋里有没有
-     * 这一块的键"，递一份 `WikiConfig` 进去它只会看到 `undefined` 的 `extensions`，
-     * 于是**标志恒假**：目录在、工具在、那一节永远不渲染，而一个字都不报。
-     */
-    ...wikiPromptFlags({ extensions }),
     /*
      * 定时任务那一节。**无条件声明，值可以是假**——目录在 `HOST_PROMPT_DIRS` 里是
      * 无条件加的，而 `when` 引用一个未声明的标志是**抛错**不是当假。
@@ -906,17 +877,6 @@ async function pluginWiringOf(
              */
             blobReadToolExtension(),
             /*
-             * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
-             * 三样里少任何一样都不响，而少的是哪一样决定了症状——
-             * 少工具，模型读着一段教它维护知识库的说明却一件都调不了；
-             * 少标志，`assemblePrompt` 对 `when: …` 抛 `UNKNOWN_FLAG`，整份提示词装不出来。
-             *
-             * **配置显式递进去**（不像别的块那样让插件自己去配置口袋里取）：那个包的
-             * 导出面就是这么定的（`wikiToolExtension(config)`），而这一份配置正是
-             * `facts.wiki` 那个对象——与上面那个键同一个引用，不可能分岔。
-             */
-            ...(facts.wiki === undefined ? [] : [wikiToolExtension(facts.wiki)]),
-            /*
              * 定时任务四件。**与上面那格标志同进同出**（`facts.automation` 只此一处判定）：
              * 少工具，模型读着一段教它建定时任务的说明却一件都调不了；少标志，
              * `assemblePrompt` 对 `when: automation` 抛 `UNKNOWN_FLAG`，整份提示词装不出来。
@@ -959,7 +919,12 @@ async function pluginWiringOf(
     runInterceptors: catalog.runInterceptors,
     extensions,
     promptContext: {
-      flags: promptFlagsOf(facts, extensions, pluginFlags),
+      flags: promptFlagsOf(
+        facts,
+        extensions,
+        pluginFlags,
+        catalogPluginPromptsOf(input.host, facts.enabledPluginIds).flags,
+      ),
       /**
        * 团章三样 + 专家清单 + 技能清单。**核心闭集里已经没有它们了**，
        * 重名闸保证不会被兜底值压掉。

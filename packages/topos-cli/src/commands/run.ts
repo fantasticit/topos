@@ -48,6 +48,7 @@ import { mountReplUi } from './repl-tui.js';
 import { mountInkTui, type MountTui } from './tui.js';
 import type { CliIo } from '../cli.js';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 import { tryExternalRun } from './external-run.js';
 
 /** 产品名。横幅上那一行，别处不重复写。 */
@@ -93,6 +94,8 @@ export interface RunCommandDeps {
   readonly readPromptFile?: (path: string) => Promise<string>;
   /** 持续会话的宿主接线。缺省接真的组合根与进程标准输入。 */
   readonly repl?: ReplHostDeps;
+  /** 统一插件运行时已经激活并登记的贡献。 */
+  readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** 用户主目录。引导文件住在它下面；**测试注入的就是它**。 */
   readonly homedir?: string;
   /**
@@ -267,6 +270,9 @@ export async function replMode(
     env: deps.env,
     ...(args.sessionId === undefined ? {} : { sessionId: args.sessionId }),
     ...(deps.now === undefined ? {} : { now: deps.now }),
+    ...(deps.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: deps.pluginContributions }),
   });
   const ascii = asciiMode(deps.env as NodeJS.ProcessEnv);
   // **界面优先，按行读兜底**：`--interactive` 允许在管道上跑持续会话，

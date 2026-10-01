@@ -11,6 +11,7 @@ const MIGRATED_PLUGIN_PACKAGES = [
   'topos-plugin-app-theme',
   'topos-plugin-image-understanding',
   'topos-plugin-image-generation',
+  'topos-plugin-wiki',
 ] as const;
 const TEXT_EXTENSIONS = new Set([
   '.cjs',

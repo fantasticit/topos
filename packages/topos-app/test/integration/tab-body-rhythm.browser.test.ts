@@ -140,8 +140,8 @@ const TITLE_PROBE = String.raw`(() => {
 /**
  * **页面四周那一圈留白，也在这一张夹具上量。**
  *
- * 用户原话：「智能体页和知识库页的上下左右间距和我的文件页不一致。」三页里
- * 「我的文件」「知识库」「插件」「智能体」共用同一层正文容器
+ * 用户原话：「智能体页和扩展页的上下左右间距和我的文件页不一致。」三页里
+ * 「我的文件」「扩展页」「插件」「智能体」共用同一层正文容器
  *（`layout.module.css` 的 `.body`），页边距与滚动范围都出在那一层。
  */
 const GUTTER_PROBE = String.raw`(() => {
@@ -167,12 +167,11 @@ const GUTTER_PROBE = String.raw`(() => {
     };
   };
   /*
-   * 正文那一块的两沿：有页签的两屏取页签栏（它横贯正文），知识库取那张分栏表的
-   * 左栏与阅读区——两者都是边框盒，各自的内边距不参与，量到的正是那张表的两沿。
+   * 正文那一块的两沿统一取页签栏，它横贯正文，量到的是宿主正文槽的两沿。
    */
   return [
     read('plugins', '[data-page-body="plugins"]', '[data-testid="workbar-title"]', '.ant-tabs-nav', '.ant-tabs-nav'),
-    read('wiki', '[data-page-body="wiki"]', '[data-testid="workbar-title"]', '[data-view="wiki"] aside', '[data-view="wiki"] main'),
+    read('extension', '[data-page-body="extension"]', '[data-testid="workbar-title"]', '.ant-tabs-nav', '.ant-tabs-nav'),
     read('agents', '[data-page-body="agents"]', '[data-testid="workbar-title"]', '.ant-tabs-nav', '.ant-tabs-nav'),
   ];
 })()`;
@@ -583,7 +582,7 @@ describe('页面四周那一圈留白', () => {
 
   /*
    * **正文最宽那一块的左右两沿，也在同一条线上。** 上一条只看了容器声明了什么；
-   * 页面完全可以在容器里面再自己垫一圈——知识库那一屏从前就是（宿主不出、它自己出
+   * 页面完全可以在容器里面再自己垫一圈——某些扩展页从前就是（宿主不出、它自己出
    * 另一档），而容器的内边距那时读出来是 0。
    */
   it('三屏正文那一块的左右两沿落在同一条线上', () => {

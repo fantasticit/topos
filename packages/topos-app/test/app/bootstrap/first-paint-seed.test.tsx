@@ -124,13 +124,13 @@ it('缓存坏了退回今天那一档，不抛', () => {
 
 it('上一次亮着的插件入口，首轮拉取回话之前就在侧栏上', () => {
   remember('dark', [
-    { id: 'wiki', title: '知识库', icon: 'book-open' },
+    { id: 'reader', title: '资料阅读', icon: 'book-open' },
     { id: 'automation', title: '定时任务', icon: 'calendar-clock' },
   ]);
   const host = createFakeHost();
   host.call = () => new Promise(() => undefined); // 永远不回话：这就是"灌回之前"
   render(<App bridge={host} />);
-  expect(pluginEntries()).toEqual(['wiki', 'automation']);
+  expect(pluginEntries()).toEqual(['reader', 'automation']);
 });
 
 it('没有缓存时首轮拉取之前一个插件入口都不画——不凭空造一个', () => {
@@ -142,7 +142,7 @@ it('没有缓存时首轮拉取之前一个插件入口都不画——不凭空�
 
 it('宿主说这几块关着，缓存里那几个入口当场消失', async () => {
   remember('dark', [
-    { id: 'wiki', title: '知识库', icon: 'book-open' },
+    { id: 'reader', title: '资料阅读', icon: 'book-open' },
     { id: 'automation', title: '定时任务', icon: 'calendar-clock' },
   ]);
   const host = createFakeHost();
@@ -150,7 +150,7 @@ it('宿主说这几块关着，缓存里那几个入口当场消失', async () =
   host.call = async (method, params) => {
     if (method === 'capability.list') {
       return [
-        { id: 'wiki', packageName: '@topos/plugin-wiki', enabled: false, selfEnabled: false },
+        { id: 'reader', packageName: '@fixture/reader', enabled: false, selfEnabled: false },
         {
           id: 'automation',
           packageName: '@topos/plugin-automation',
@@ -199,16 +199,16 @@ it('能力清单先到、外观仍在读取时，不把默认宠物写进缓存'
     if (method === 'plugin.list') {
       return [
         {
-          id: '@topos/plugin-wiki',
+          id: '@fixture/reader',
           version: '0.0.1',
-          digest: 'sha256:wiki',
+          digest: 'sha256:reader',
           source: 'bundled',
           state: 'active',
-          capability: { title: '知识库', description: '知识库', icon: null },
+          capability: { title: '资料阅读', description: '阅读资料', icon: null },
           surfaces: [
             {
-              id: 'wiki',
-              title: '知识库',
+              id: 'reader',
+              title: '资料阅读',
               icon: 'book-open',
               slot: 'route',
               layout: 'page',
@@ -252,21 +252,21 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     if (method === 'capability.list') {
-      return [{ id: 'wiki', packageName: '@topos/plugin-wiki', enabled: true, selfEnabled: true }];
+      return [{ id: 'reader', packageName: '@fixture/reader', enabled: true, selfEnabled: true }];
     }
     if (method === 'plugin.list') {
       return [
         {
-          id: '@topos/plugin-wiki',
+          id: '@fixture/reader',
           version: '0.0.1',
-          digest: 'sha256:wiki',
+          digest: 'sha256:reader',
           source: 'bundled',
           state: 'active',
-          capability: { title: '知识库', description: '知识库', icon: null },
+          capability: { title: '资料阅读', description: '阅读资料', icon: null },
           surfaces: [
             {
-              id: 'wiki',
-              title: '知识库',
+              id: 'reader',
+              title: '资料阅读',
               icon: 'book-open',
               slot: 'route',
               layout: 'page',
@@ -285,7 +285,7 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
   await waitFor(() => {
     expect(JSON.parse(localStorage.getItem(FIRST_PAINT_KEY) ?? 'null')).toEqual({
       scheme: 'dark',
-      surfaces: [{ id: 'wiki', title: '知识库', icon: 'book-open' }],
+      surfaces: [{ id: 'reader', title: '资料阅读', icon: 'book-open' }],
       petVisible: true,
       selectedPetId: 'mai-senpai',
       petScale: 1,

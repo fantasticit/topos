@@ -102,6 +102,10 @@
     "./image-understanding-slot": {
       "types": "./dist/image-understanding-slot.d.ts",
       "import": "./dist/image-understanding-slot.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "import": "./dist/plugin.js"
     }
   },
   "files": [

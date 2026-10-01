@@ -25,6 +25,7 @@
       "@topos/plugin-wiki/image-understanding-slot": [
         "../topos-plugin-wiki/src/image-understanding-slot.ts"
       ],
+      "@topos/plugin-wiki/plugin": ["../topos-plugin-wiki/src/plugin.ts"],
       "@topos/plugin-wiki": ["../topos-plugin-wiki/src/index.ts"]
     },
     "esModuleInterop": true,

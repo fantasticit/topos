@@ -64,12 +64,6 @@ import {
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
 import {
-  WIKI_NAMESPACE,
-  wikiPromptFlags,
-  wikiToolExtension,
-  type WikiConfig,
-} from '@topos/plugin-wiki';
-import {
   APPROVAL_PROMPT_FLAG,
   WORK_CONFIG_KEY,
   WORK_PROMPT_FLAG,
@@ -96,6 +90,7 @@ import {
   DEFAULT_RETRYABLE_FAILURE_BUDGET,
   DEFAULT_TOOL_FAILURE_BUDGET,
 } from './runtime-options.js';
+import { catalogPluginPromptsOf } from './catalog-plugin-contributions.js';
 
 /**
  * **这台宿主给产物那一块的配置，只此一份。**
@@ -176,8 +171,8 @@ function modelExtensionConfig(
  *
  * ## 本宿主不给第二个开关，但有一格**存不存得下**的前提
  *
- * 与知识库 / 记忆 / 交付面 / 技能同一条（见下面 `wiki` 那一段）：桌面端在「插件」页上
- * 关得掉这一块，而命令行没有任何界面碰得到它。再加一个只能靠环境变量拨的开关，得到的
+ * 与其他能力块同一条：桌面端在「插件」页上关得掉这一块，而命令行没有任何界面碰得到
+ * 它。再加一个只能靠环境变量拨的开关，得到的
  * 是一台机器上两个都能让这四件工具消失的地方，而这边没有一处说得出这次是哪一个在起
  * 作用。**于是这里没有开关**。
  *
@@ -227,16 +222,11 @@ function automationWiringOf(workspace: WorkspaceContext): {
   return { tools: [automationToolExtension(config)], promptFlag: true, config };
 }
 
-function capabilityFactsOf(workspace: WorkspaceContext) {
-  return {
-    wiki: {} satisfies WikiConfig,
-    automation: automationWiringOf(workspace),
-  };
-}
-
 interface PromptFlagInput {
   /** 这个进程装起来的内核插件各自的标志。**排在最前面**，理由见下面。 */
   readonly pluginPromptFlags: Readonly<Record<string, boolean>>;
+  /** 标准目录插件的提示词标志；与其目录来自同一份贡献表。 */
+  readonly catalogPromptFlags: Readonly<Record<string, boolean>>;
   /** 这次装配的配置口袋。半数标志问的就是"里面有没有这一块的键"。 */
   readonly extensions: Readonly<Record<string, unknown>>;
   readonly work: boolean;
@@ -265,6 +255,7 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
      * `assertNoShadowedFlags` 兜着。
      */
     ...input.pluginPromptFlags,
+    ...input.catalogPromptFlags,
     externalAgent: false,
     [WORKFLOW_PROMPT_FLAG]: input.work && input.workflow,
     [MEMORY_PROMPT_FLAG]: true,
@@ -279,15 +270,6 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
     ...skillPromptFlags({ extensions }),
-    /*
-     * 知识库那一组。**无条件并进来**（本包这一块本来就无条件装）。
-     *
-     * **读的是 `extensions`，与上面几行一字不差**：那个函数问的是"配置口袋里有没有
-     * 这一块的键"。把 `wiki` 那个对象直接递进去，它只会看到 `undefined` 的
-     * `extensions`，于是**标志恒假**——目录在、工具在、那一节永远不渲染，
-     * 而一个字都不报。
-     */
-    ...wikiPromptFlags({ extensions }),
     /*
      * 定时任务那一节。**判据就是那批工具装没装**，不是一个写死的 `true`
      * （`automationWiringOf` 的返回值，两样由构造保证同进同出）。
@@ -447,20 +429,7 @@ export function pluginWiringOf(
     lifecycleId,
     ...(team === undefined ? {} : teamWorkContribution(team)),
   };
-  /*
-   * **知识库这一块的配置，一处算出来，三处用同一个引用。**
-   *
-   * 它是配置口袋里那个键、`wikiToolExtension` 的入参、以及 `wikiPromptFlags` 的入参
-   * ——三样必须是同一份事实，各算一遍的话「这一块装没装」在一次装配里会有三个答案。
-   *
-   * **本包不给第二个开关**（没有 `ENV_KEYS.wiki` 这种东西），与记忆 / 交付面 / 技能
-   * 三块同一条：它无条件装上。桌面端那边界面上关得掉（`CAPABILITY_BLOCKS` 有
-   * `wiki` 那一格），而命令行没有任何界面碰得到它——加一个只能靠环境变量拨的开关，
-   * 得到的是一台机器上两个都能让工具消失的地方，而这边没有一处说得出这次是哪一个。
-   *
-   * 插件间可用性由槽拥有者回答；命令行只注入通用槽访问资源。
-   */
-  const { wiki, automation } = capabilityFactsOf(workspace);
+  const automation = automationWiringOf(workspace);
   /*
    * 定时任务那一块：**工具与标志一处产出**，理由与失败形态见 `automationWiringOf`。
    */
@@ -573,11 +542,6 @@ export function pluginWiringOf(
     ...(contextWindow === undefined
       ? {}
       : { [CONTEXT_CONFIG_KEY]: { limitTokens: contextWindow, mode: 'notify', lifecycleId } }),
-    /*
-     * **知识库无条件装上**（理由见上面 `wiki` 那个常量）。这个键同时是那一块的开关
-     * 与它唯一的配置入口——那个包读不到本宿主的任何一张表。
-     */
-    [WIKI_NAMESPACE]: wiki,
   };
   return {
     toolExtensions: [
@@ -626,13 +590,6 @@ export function pluginWiringOf(
              */
             blobReadToolExtension(),
             /*
-             * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
-             * 少工具，模型读着一段教它维护知识库的说明却一件都调不了，而且不响；
-             * 少标志，`assemblePrompt` 对 `when: …` 抛 `UNKNOWN_FLAG`——那一节的目录在
-             * `openWorkspace` 那一刻是无条件加进 `promptDirs` 的。
-             */
-            wikiToolExtension(wiki),
-            /*
              * 定时任务四件。**与下面那格标志同进同出，且那一格就是从这一行推出来的**
              * （`automationWiringOf`）——两样各写一遍的失败形态写在那个函数上。
              */
@@ -672,6 +629,7 @@ export function pluginWiringOf(
     promptContext: {
       flags: promptFlagsOf({
         pluginPromptFlags,
+        catalogPromptFlags: catalogPluginPromptsOf(pluginContributions).flags,
         extensions,
         work,
         workflow,

@@ -1,7 +1,7 @@
 ---
 id: wiki
 order: 54
-when: wiki
+when: plugin.topos_plugin_wiki
 ---
 
 ## 知识库

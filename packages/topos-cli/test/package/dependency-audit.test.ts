@@ -121,7 +121,6 @@ const RUNTIME_ALLOWLIST = [
   // `commands/runtime-run-body.ts` 都直接引它——"这个部署装了 MCP"这句话的落点。
   '@topos/plugin-mcp',
   '@topos/plugin-external-agent',
-  '@topos/plugin-wiki',
   '@topos/plugin-work',
   '@topos/plugin-workflow',
   'ink',

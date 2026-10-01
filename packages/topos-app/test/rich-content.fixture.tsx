@@ -5,8 +5,6 @@ import { initialState } from '@/app/composition/app-state';
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
-import { WikiPane } from '@topos/plugin-wiki/surface/ui/WikiPane.js';
 import { LibraryPane } from '@/features/library/ui/AppLibrary';
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings';
@@ -20,51 +18,9 @@ const query = new URLSearchParams(location.search);
 const scheme = query.get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.scheme = scheme;
 const diagram = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260"><rect width="720" height="260" fill="white"/><rect x="50" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><rect x="430" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><path d="M290 130H430" stroke="#536a85" stroke-width="3"/><text x="100" y="140" font-size="24">Input</text><text x="480" y="140" font-size="24">Output</text></svg>`;
-const image = `data:image/svg+xml;base64,${btoa(diagram)}`;
 const previewShape = query.get('shape') === 'tall' ? [600, 2400] : [2400, 600];
 const previewDiagram = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(previewShape[0])}" height="${String(previewShape[1])}"><rect width="100%" height="100%" fill="white"/><path d="M0 0L${String(previewShape[0])} ${String(previewShape[1])}M${String(previewShape[0])} 0L0 ${String(previewShape[1])}" stroke="black" stroke-width="24"/></svg>`;
 const previewImage = `data:image/svg+xml;base64,${btoa(previewDiagram)}`;
-/**
- * 一张**一定比正文列宽**的表。
- *
- * 判据是"表自己横向滚，而不是把整篇正文推宽"，而那要求这张表真的装不下。此前它是
- * 四列、靠两段不折行的行内代码撑出宽度——而知识库的正文列在本轮改宽之后，那点宽度
- * 塞得进去了，于是那条断言开始报「0 不大于 0」：**不是行为坏了，是这张表不够宽了**。
- * 现在用六列不折行的长代码把宽度钉死，两档窗口宽度下都溢出。
- */
-const wideTable = [
-  '| 包 | 说明 | 依赖 | 入口 | 产物 | 状态 |',
-  '| --- | --- | --- | --- | --- | --- |',
-  [
-    '',
-    '`@scope/very-long-package-name`',
-    '较长说明'.repeat(20),
-    '`@scope/dependency-with-long-name`',
-    '`packages/very-long-entry-point/index.ts`',
-    '`dist/very-long-artifact-bundle.js`',
-    'available',
-    '',
-  ].join(' | '),
-].join('\n');
-
-const markdown =
-  `# 富内容阅读\n\n\`\`\`ts\nimport { Service, type Context } from "framework";\n` +
-  `const value = "${'long-code-'.repeat(
-    35,
-  )}";\nconsole.log(value);\n\`\`\`\n\n${wideTable}\n\n![流程图](${
-    location.origin
-  }/test/wiki-image.svg)\n\n![本地图片](../raw/local.svg)`;
-const snapshot = buildWikiSnapshot([
-  { path: 'gen/index.md', text: markdown },
-  { path: 'raw/local.svg', text: null },
-  ...(query.get('surface') === 'navigation'
-    ? [
-        { path: 'gen/lifecycle.md', text: '# 插件生命周期与安全卸载机制\n\n正文' },
-        { path: 'SCHEMA.md', text: '# 知识库约定\n\n正文' },
-        { path: 'gen/log.md', text: '# 维护记录\n\n正文' },
-      ]
-    : []),
-]);
 /*
  * 两份预览文档共用的图示。**里面那个 `<foreignObject>` 不是装饰**：量文档固有宽度要
  * 逐元素取 `offset*`，而 `<svg>` 及其后代没有这一套（`offsetLeft` 与 `offsetParent`
@@ -249,27 +205,6 @@ createRoot(document.getElementById('root')!).render(
           index={0}
           onIndex={() => undefined}
           onClose={() => undefined}
-        />
-      ) : null}
-      {query.get('surface') !== 'composer' &&
-      query.get('surface') !== 'ask' &&
-      query.get('surface') !== 'library' &&
-      query.get('surface') !== 'inline-html' &&
-      query.get('surface') !== 'image-fit' &&
-      query.get('surface') !== 'approval' ? (
-        <WikiPane
-          workspaceId="one"
-          workspaces={[{ id: 'one', name: '示例工作区' }]}
-          onWorkspace={() => undefined}
-          onCompose={() => undefined}
-          port={{
-            snapshot,
-            loading: false,
-            error: undefined,
-            refresh: () => undefined,
-            image: async () => image,
-            remove: async () => undefined,
-          }}
         />
       ) : null}
     </main>

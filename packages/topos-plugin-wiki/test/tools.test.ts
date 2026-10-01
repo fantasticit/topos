@@ -24,13 +24,7 @@ import {
   WIKI_TOOL_NAMES,
   wikiToolExtension,
 } from '@/tools';
-import {
-  WIKI_GEN_DIR,
-  WIKI_INDEX_FILE,
-  WIKI_LOG_ENTRY_PREFIX,
-  WIKI_NAMESPACE,
-  WIKI_RAW_DIR,
-} from '@/types';
+import { WIKI_GEN_DIR, WIKI_INDEX_FILE, WIKI_LOG_ENTRY_PREFIX, WIKI_RAW_DIR } from '@/types';
 
 import { PNG_BYTES, TODAY, cleanupFixtures, initialized, makeFixture } from './support/tools';
 
@@ -409,20 +403,16 @@ describe('工具贡献', () => {
      * 只给平台配置空壳：工具贡献会读取通用扩展槽访问面，但不读取运行或任何
      * 宿主专用字段；其余事实仍全部来自 `ToolContext`。
      */
-    const tools = wikiToolExtension({})({ config: {} } as unknown as ToolExtensionContext);
+    const tools = wikiToolExtension()({ config: {} } as unknown as ToolExtensionContext);
 
     expect(tools.map((one) => one.name)).toEqual([...WIKI_TOOL_NAMES]);
   });
 
-  it('插件入口不闭包配置时，从统一配置口袋决定装或不装', () => {
+  it('插件被目录运行时激活后始终兑现自己声明的工具', () => {
     const extension = wikiToolExtension();
-    const context = (extensions: Readonly<Record<string, unknown>>) =>
-      ({ config: { extensions } }) as unknown as ToolExtensionContext;
+    const context = { config: {} } as unknown as ToolExtensionContext;
 
-    expect(extension(context({}))).toEqual([]);
-    expect(extension(context({ [WIKI_NAMESPACE]: {} })).map((tool) => tool.name)).toEqual([
-      ...WIKI_TOOL_NAMES,
-    ]);
+    expect(extension(context).map((tool) => tool.name)).toEqual([...WIKI_TOOL_NAMES]);
   });
 
   it('四件工具的入参模式都是对象形态，且只有 wiki_ingest 有必填项', () => {

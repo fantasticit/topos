@@ -21,14 +21,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const TEST_ALIAS: Readonly<Record<string, string>> = {
   '@topos/ui': path.resolve(here, '../topos-ui/src'),
   '@topos/plugin-contract': path.resolve(here, '../topos-plugin-contract/src/index.ts'),
-  '@topos/plugin-wiki/surface': path.resolve(here, '../topos-plugin-wiki/src/surface'),
   '@topos/plugin-automation/surface': path.resolve(here, '../topos-plugin-automation/src/surface'),
   '@topos/plugin-trajectory/surface': path.resolve(here, '../topos-plugin-trajectory/src/surface'),
   '@topos/plugin-trajectory/browser': path.resolve(
     here,
     '../topos-plugin-trajectory/src/browser.ts',
   ),
-  '@topos/plugin-wiki/browser': path.resolve(here, '../topos-plugin-wiki/src/browser.ts'),
   '@topos/core/thinking': path.resolve(here, '../topos-core/src/model/thinking.ts'),
   '@topos/core/protocol': path.resolve(here, '../topos-core/src/protocol/index.ts'),
   /*

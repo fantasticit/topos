@@ -14,7 +14,7 @@
   display: grid;
   place-items: center;
   padding: var(--space-page-inline);
-  color: var(--text-secondary);
+  color: hsl(var(--subtle));
 }
 
 .state p {

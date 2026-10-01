@@ -32,24 +32,6 @@ afterAll(async () => {
   await server?.close();
 });
 
-it('知识库正文独立滚动，目录保持可操作且切换页面返回顶部', async () => {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  try {
-    await page.goto(`${baseUrl}test/ui-controls.html?surface=wiki`);
-    await page.locator('[data-wiki-page="raw/source.txt"]').click();
-    const article = page.locator('article');
-    await article.evaluate((el) => {
-      el.scrollTop = 300;
-    });
-    expect(await article.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-    expect(await page.evaluate(() => document.documentElement.scrollTop)).toBe(0);
-    await page.locator('[data-wiki-page="gen/index.md"]').click();
-    expect(await page.locator('article').evaluate((el) => el.scrollTop)).toBe(0);
-  } finally {
-    await page.close();
-  }
-});
-
 it('连接器弹窗在较小窗口仍可通过关闭按钮结束操作', async () => {
   const page = await browser.newPage({ viewport: { width: 1100, height: 600 } });
   try {
@@ -142,22 +124,4 @@ describe('安全设置日期选择', () => {
       await page.close();
     }
   });
-});
-
-it('知识库 Markdown 代码保持逐行显示，表格使用结构化预览', async () => {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  try {
-    await page.goto(`${baseUrl}test/ui-controls.html?surface=wiki-markdown`);
-    await page.locator('[data-wiki-page="raw/sample.md"]').click();
-    const code = page.locator('article pre code');
-    await code.waitFor();
-    const lines = code.locator(':scope > span');
-    expect(await lines.count()).toBe(3);
-    const first = await lines.nth(0).boundingBox();
-    const last = await lines.nth(2).boundingBox();
-    expect(last!.y).toBeGreaterThan(first!.y);
-    expect(await page.locator('article table tbody tr').count()).toBe(1);
-  } finally {
-    await page.close();
-  }
 });

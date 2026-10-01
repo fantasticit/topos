@@ -5,12 +5,12 @@ import {
   EXTERNAL_AGENT_TEST_TARGETS,
   withExternalAgentCoverage,
 } from './external-agent-test-targets.mjs';
-import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
 import { WORKSPACE_FILE_BROWSER_TEST_TARGETS } from './workspace-file-browser-test-targets.mjs';
 import { UPLOAD_TEST_TARGETS } from './affected-test-targets-upload.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
 import { PREFERENCES_TEST_TARGETS } from './preferences-test-targets.mjs';
+import { RICH_CONTENT_TEST_TARGETS } from './rich-content-test-targets.mjs';
 /**
  * **门禁登记表的数据面**：改了哪个文件该跑哪些用例，以及哪些文件明知要付整包的钱。
  *
@@ -159,8 +159,8 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ...APPROVAL_TEST_TARGETS,
   ...APP_MODULE_TARGETS,
   ...DESKTOP_UX_TEST_TARGETS,
-  ...WIKI_TEST_TARGETS,
   ...PREFERENCES_TEST_TARGETS,
+  ...RICH_CONTENT_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
   ['tools/preferences-test-targets.mjs', ['affected-tests.test.ts']],
 
@@ -618,7 +618,6 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/features/library/ui/library-task.test.tsx',
       'test/app/composition/library-task-wire.test.tsx',
       'test/features/library/ui/library-selection.browser.test.ts',
-      'test/integration/file-delete-ui.test.tsx',
       'test/integration/library-delivered.test.tsx',
       'test/integration/library-explain.test.tsx',
       'test/integration/library-on-demand.test.tsx',
@@ -627,6 +626,8 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/integration/library-scale.test.tsx',
       'test/integration/library-scope.test.tsx',
       'test/integration/library-tree-pane.test.tsx',
+      'test/integration/file-delete-ui.test.tsx',
+      'test/integration/rich-content.browser.test.ts',
       'test/integration/overlay-wrappers.test.ts',
     ],
   ],

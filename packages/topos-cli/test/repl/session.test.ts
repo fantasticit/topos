@@ -235,16 +235,16 @@ describe('斜杠命令不进模型历史、不写会话日志（tasks 2.1，spec
   });
 
   it('插件命令展开后的那段话进历史与日志，命令本身两处都没有（tasks 8.2）', async () => {
-    const { model, env } = await converse(['/acme_wiki 拓扑斯'], [saysTurn('查到了')], {
+    const { model, env } = await converse(['/acme_reader 拓扑斯'], [saysTurn('查到了')], {
       sessionId: 'sess-plugin-cmd',
       pluginCommands: {
         sources: [
           {
-            pluginId: 'acme-wiki',
+            pluginId: 'acme-reader',
             commands: [
               {
-                name: 'acme_wiki',
-                summary: '在知识库中检索',
+                name: 'acme_reader',
+                summary: '在资料中检索',
                 action: { kind: 'send', template: '检索：{args}' },
               },
             ],
@@ -259,8 +259,8 @@ describe('斜杠命令不进模型历史、不写会话日志（tasks 2.1，spec
     const log = await logTextOf(env, 'sess-plugin-cmd');
     expect(log).toContain('检索：拓扑斯');
     // 被拦下的是命令那一行本身：模型请求与会话日志里都不该有它。
-    expect(JSON.stringify(model.requests[0]?.messages ?? [])).not.toContain('/acme_wiki');
-    expect(log).not.toContain('/acme_wiki');
+    expect(JSON.stringify(model.requests[0]?.messages ?? [])).not.toContain('/acme_reader');
+    expect(log).not.toContain('/acme_reader');
   });
 
   it('未注册的斜杠输入按普通输入发给模型——它不是命令，也不该被吞掉（tasks 2.9）', async () => {

@@ -86,10 +86,9 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * `@nslide/sdk` 依赖都以固定 tarball 随仓归档，生产构建不读取开发机上的 nslide 工作树；
  * 入口不在首屏图中，真实 Chromium 用例约束 React 19 宿主下的导入和画布渲染。
  */
-// 知识库只消费 /browser：界面声明、文件形状及链接索引均为无运行时 import 的纯函数。
+// 平台只依赖通用插件协议，不依赖任何具体插件的浏览器实现。
 const ALLOW = [
   '@nslide/sdk-react',
-  '@topos/plugin-wiki',
   '@streamdown/code',
   '@streamdown/mermaid',
   '@tiptap/core',

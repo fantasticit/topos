@@ -177,7 +177,6 @@ it('富内容在宽窄屏中单独滚动，图片实际加载并支持点击预�
     }
   }
 });
-
 it('资料库操作垂直居中，点击图片打开预览，HTML 在 iframe 渲染', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
   page.setDefaultTimeout(5000);

@@ -51,7 +51,7 @@ function capability(enabled: boolean): readonly CapabilityRow[] {
 
 /** 这一块的开关**只由它自己那一行决定**，别的能力块拨了不算数。 */
 const OTHER_BLOCK: readonly CapabilityRow[] = [
-  { id: 'wiki', packageName: '@topos/plugin-wiki', enabled: true, selfEnabled: true },
+  { id: 'fixture-reader', packageName: '@fixture/reader', enabled: true, selfEnabled: true },
 ];
 
 function portOf(capabilities: readonly CapabilityRow[]): AutomationPort {

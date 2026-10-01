@@ -65,9 +65,7 @@ import {
   WIKI_LOG_FILE,
   WIKI_RAW_DIR,
   WIKI_SCHEMA_FILE,
-  WIKI_NAMESPACE,
   WikiError,
-  type WikiConfig,
   type WikiErrorCode,
   type WikiLogAction,
   type WikiSurvey,
@@ -149,13 +147,6 @@ const NAME_KEEP = /[^\p{L}\p{N}]+/gu;
 const MAX_NAME_LENGTH = 60;
 
 export interface WikiToolsOptions {
-  /**
-   * 装配配置，**由组合根从 `extensions['topos.wiki']` 取出后闭进来**
-   * （形态照 `@topos/plugin-memory` 的 `memoryToolExtension`）。
-   * 不给即按"图像理解没开"办——那是安全侧的缺省：多说一句"内容尚未读取"，
-   * 比默认它开着、然后什么都不说要好。
-   */
-  readonly config?: WikiConfig | undefined;
   /** 当前运行是否有可用的图像理解提供方；只供本包装配与用例注入。 */
   readonly imageUnderstanding?: boolean | undefined;
   /**
@@ -629,26 +620,17 @@ function statusTool(): Tool {
 /**
  * 四件工具。**顺序与 {@link WIKI_TOOL_NAMES} 一致**。
  *
- * 不吃 `RunContext`：本包的一切都从 `ToolContext` 上来（工作区根、文件访问、边界判定），
- * 而配置由组合根闭进来——与 `@topos/plugin-memory` 那条"要与拦截器共用同一份存储"的
- * 情形不同，这里没有第二个消费者要对齐。
+ * 不吃 `RunContext`：本包的一切都从 `ToolContext` 上来（工作区根、文件访问、边界判定）。
  */
 export function createWikiTools(options: WikiToolsOptions = {}): readonly Tool[] {
   return [initTool(), ingestTool(options), organizeTool(), statusTool()];
 }
 
 /**
- * 工具贡献。组合根把 `extensions['topos.wiki']` 里那份配置取出来递进来
- * ——**不给即整块不装**，那是组合根的判断，本函数不替它做。
+ * 工具贡献。是否启用由目录运行时裁决；本插件被激活时始终兑现自己声明的四件工具。
  */
-export function wikiToolExtension(config?: WikiConfig): ToolExtension {
+export function wikiToolExtension(): ToolExtension {
   return ({ config: host }): readonly Tool[] => {
-    const own = config ?? (host.extensions?.[WIKI_NAMESPACE] as WikiConfig | undefined);
-    return own === undefined
-      ? []
-      : createWikiTools({
-          config: own,
-          imageUnderstanding: wikiImageUnderstandingAvailable(host),
-        });
+    return createWikiTools({ imageUnderstanding: wikiImageUnderstandingAvailable(host) });
   };
 }
