@@ -18,7 +18,6 @@ import {
 import { isModelVisible } from '@core/session/types';
 import type { MemberWakeupEvent } from '@core/session/types';
 
-import '@/index';
 import { MEMBER_WAKEUP_EVENT, projectMemberWakeup } from '@/events';
 import { memberWakeupEvent } from '@/member-claim';
 
@@ -30,7 +29,7 @@ const SAMPLE: MemberWakeupEvent = memberWakeupEvent({
 });
 
 describe('成员唤醒的投影规则', () => {
-  it('引本包就等于装上了：投影键上取得到规则', () => {
+  it('测试宿主显式装配后，投影键上取得到规则', () => {
     expect(projectionKeyOf(SAMPLE)).toBe(MEMBER_WAKEUP_EVENT);
     expect(modelVisibleProjectorOf(MEMBER_WAKEUP_EVENT)).toBeTypeOf('function');
     expect(isModelVisible(SAMPLE)).toBe(true);

@@ -29,6 +29,7 @@ describe('团队插件入口', () => {
       'prompt:teamAdmin',
       'prompt:teamLeader',
       'prompt:teamMember',
+      'surface:agent-collaboration',
       'tool:blackboard_read',
       'tool:blackboard_write',
       'tool:expert_create',

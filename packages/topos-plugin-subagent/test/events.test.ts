@@ -19,7 +19,6 @@ import {
 import { isModelVisible } from '@core/session/types';
 import type { SubagentReportEvent } from '@core/session/types';
 
-import '@/index';
 import { SUBAGENT_REPORT_EVENT, projectSubagentReport } from '@/events';
 import { renderSubagentReport } from '@/report';
 
@@ -38,7 +37,7 @@ const SAMPLE: SubagentReportEvent = {
 };
 
 describe('子代理报告的投影规则', () => {
-  it('引本包就等于装上了：投影键上取得到规则', () => {
+  it('测试宿主显式装配后，投影键上取得到规则', () => {
     expect(projectionKeyOf(SAMPLE)).toBe(SUBAGENT_REPORT_EVENT);
     expect(modelVisibleProjectorOf(SUBAGENT_REPORT_EVENT)).toBeTypeOf('function');
   });

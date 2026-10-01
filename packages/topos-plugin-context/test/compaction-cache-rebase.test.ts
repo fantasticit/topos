@@ -20,8 +20,6 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import '@/index';
-
 import { CONTEXT_CONFIG_KEY } from '@/runtime';
 import type { AgentConfig } from '@core/composition/agent';
 import { attachRunInterceptors } from '@core/composition/interceptors';

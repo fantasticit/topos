@@ -60,11 +60,7 @@
       ],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": [
-        {
-          "id": "@topos/plugin-work.executors"
-        }
-      ]
+      "consumedSlots": []
     }
   },
   "description": "Topos 子代理：上下文防火墙——账本、投递、子会话驱动与三件套工具",
@@ -93,10 +89,7 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": [
-    "./dist/register.js",
-    "./dist/index.js"
-  ],
+  "sideEffects": false,
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",

@@ -7,18 +7,13 @@
  * 也没有"投影时凭空拼接"要自查。它们的线上形状仍住在 `@topos/core/protocol`：
  * 协议零运行时依赖是它存在的全部理由，而 webview 引的正是它。
  *
- * 为什么是 import 副作用：与 core 的 `session/model-visible.ts` 同一条理由——
- * 注册表与它的内容分家，就会出现"谁先 import 决定表里有没有东西"的加载顺序地雷，
- * 而地雷不会有任何东西报错。**引了这个包，收录器就已经在表里**。
+ * 本文件只定义贡献，不改写进程级注册表。标准插件入口 `plugin.ts` 经 registrar 登记，
+ * 由激活事务统一回收；直接引用公共 API 不得改变随后一次 catalog 激活的结果。
  */
 import path from 'node:path';
 
 import { AGENT_TURN_STOPPING, type Disposer } from '@topos/core';
-import {
-  RUN_INTERCEPTOR_ORDERS,
-  registerRunInterceptor,
-  type RunInterceptorContext,
-} from '@topos/core/extension';
+import { RUN_INTERCEPTOR_ORDERS, type RunInterceptorContext } from '@topos/core/extension';
 
 import { collectOutputDir, type DigestCache } from './artifact/collect.js';
 import { COLLECT_ROUND_LIMIT, collectLimitedMessageOf } from './artifact/collect-policy.js';
@@ -161,12 +156,3 @@ export const ARTIFACT_RUN_INTERCEPTOR = Object.freeze({
   order: RUN_INTERCEPTOR_ORDERS['output-collector'],
   attach: attachOutputCollector,
 });
-
-const disposers: Disposer[] = [registerRunInterceptor(ARTIFACT_RUN_INTERCEPTOR)];
-
-/** 把本包注册进运行时的东西全部摘掉。**幂等**，给用例用。 */
-export function uninstallArtifact(): void {
-  for (const off of disposers.splice(0)) {
-    off();
-  }
-}

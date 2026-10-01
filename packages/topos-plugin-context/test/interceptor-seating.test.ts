@@ -23,13 +23,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import '@/index';
-import '@topos/plugin-memory';
 /*
- * **工作项那条注入也要装上**：`work-injection(30)` 与 `memory-injection(40)` 之间那条
- * 相对次序同样是跨包的，而它此前全仓无人守——两条注入分属两个包，谁也测不全它。
+ * 三个包的贡献由 `runtime-setup.ts` 这个测试组合根显式装配。公共入口本身不再修改
+ * 全局注册表；否则 catalog 激活同一插件时会重复注册。
  */
-import '@topos/plugin-work';
 import { RUN_INTERCEPTOR_ORDERS, runInterceptors } from '@core/composition/interceptors';
 import type { RunInterceptorContext } from '@core/composition/interceptors';
 import type { AgentConfig } from '@core/composition/agent';

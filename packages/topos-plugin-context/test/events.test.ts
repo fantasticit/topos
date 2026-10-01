@@ -9,7 +9,6 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import '@/index';
 import { COMPACTION_SUMMARY_EVENT, projectCompactionSummary } from '@/events';
 import { COMPACTION_SUMMARY_PREFIX } from '@/compact';
 import type { CompactionSummaryEvent, ExtensionEvent } from '@core/session/types';
@@ -29,7 +28,7 @@ const SAMPLE: CompactionSummaryEvent = {
 };
 
 describe('压缩摘要的投影规则', () => {
-  it('引本包就等于装上了：投影键上取得到规则', () => {
+  it('测试宿主显式装配后，投影键上取得到规则', () => {
     expect(projectionKeyOf(SAMPLE)).toBe(COMPACTION_SUMMARY_EVENT);
     expect(modelVisibleProjectorOf(COMPACTION_SUMMARY_EVENT)).toBeTypeOf('function');
   });

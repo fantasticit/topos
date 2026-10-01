@@ -22,7 +22,6 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import '@/index';
 import { CONTEXT_CONFIG_KEY } from '@/runtime';
 import { WORK_CONFIG_KEY, workStoreFor, workToolExtension } from '@topos/plugin-work';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';

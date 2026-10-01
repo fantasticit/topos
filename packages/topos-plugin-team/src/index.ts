@@ -34,9 +34,10 @@
  * `@topos/plugin-subagent`（**「成员不许派子代理」这条规矩的主人是团队**，
  * 由 `memberAgentConfig` 把子代理那个配置键整个删掉来兑现）。两条依赖都是单向的。
  *
- * ## 引它就等于装上了
+ * ## 装配
  *
- * 投影规则在 `register.ts` 里**以 import 副作用注册**。组合根还要做五件事：
+ * 公共入口只导出 API，不改写全局注册表。标准插件入口统一登记投影、工具、控制面与界面；
+ * 手工组合根若不走 catalog，则要显式装配以下五件事：
  *
  *  1. `extensions[TEAM_CONFIG_KEY]`（这一轮带着谁）与 `extensions[TEAM_ADMIN_CONFIG_KEY]`
  *     （能不能召集和组建）——两者**装配条件相反**，见 `runtime.ts` 的文件头；
@@ -50,8 +51,6 @@
  * 另外还要给工作项的执行体注册表登记一条 `MEMBER_ASSIGNEE_KIND` 的执行体
  * （`createMemberStarter` 造的那个），否则派给成员的项会停在进行中。
  */
-import './register.js';
-
 /**
  * 成员实例身份（`ref`）的构造与解析。**必须成对转出去**：造它的是本包，
  * 而拆它的是宿主控制面与桌面界面——只转出构造的那半年正是这次事故的根因
@@ -247,5 +246,3 @@ export {
   type TeamHostConfig,
   type TeamRuntimeConfig,
 } from './runtime.js';
-
-export { uninstallTeam } from './register.js';

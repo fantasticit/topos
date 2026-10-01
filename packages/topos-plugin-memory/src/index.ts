@@ -4,10 +4,10 @@
  * **长期记忆只由显式写入产生**：不做「每轮自动提取事实」——那是成本黑洞，
  * 写进去的内容不可预测、不可审计，错了会污染此后所有会话。
  *
- * ## 引它就等于装上了
+ * ## 装配
  *
- * 投影规则与每轮召回拦截器在 `register.ts` 里**以 import 副作用注册**（理由写在那边）。
- * 组合根还要做三件事，缺一件的后果都不报错：
+ * 公共入口只导出 API，不改写全局注册表。标准插件入口统一登记投影、拦截器、工具与提示词；
+ * 手工组合根若不走 catalog，则要显式装配以下三件事，缺一件的后果都不报错：
  *
  *  1. `extensions: { [MEMORY_CONFIG_KEY]: {} }` —— 不给即整块不装；
  *  2. `toolExtensions: [memoryToolExtension()]` —— 不给即模型写不进也查不到；
@@ -20,7 +20,6 @@ import { fileURLToPath } from 'node:url';
 
 import type { SectionOrigin } from '@topos/core';
 
-import './register.js';
 import { MEMORY_PLUGIN_ID } from './register.js';
 
 export { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
@@ -160,7 +159,7 @@ export {
   type MemoryConfig,
 } from './runtime.js';
 
-export { MEMORY_PLUGIN_ID, memoryToolExtension, uninstallMemory } from './register.js';
+export { MEMORY_PLUGIN_ID, memoryToolExtension } from './register.js';
 
 /**
  * 本包自带的提示词节所在目录（`52-memory.md`）。

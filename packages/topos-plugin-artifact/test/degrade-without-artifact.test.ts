@@ -2,8 +2,7 @@
  * **把交付面从组合根摘掉之后，运行仍然是一个明确的可用状态，而不是崩。**
  *
  * 这条守的是 `preview.seam` 那条样板给全仓定下的形状：**能力块不装的结果是降级，
- * 不是错误**。外置最容易出的事恰恰相反——插件的代码还挂在进程级注册表上
- * （`register.ts` 是 import 副作用，引了包就在），而组合根这一轮没给它配置；
+ * 不是错误**。测试组合根显式装上收录拦截器，而这一轮没有给它配置；
  * 若那条拦截器不先问一句"我这次装了没有"，它会拿着 `undefined` 去拼路径、
  * 去建资料库，把一次本来该好好跑完的运行掀翻在轮次末。
  *
@@ -11,8 +10,8 @@
  * 一个调不通的 `artifact_*`）、**盘上什么都没落**（不静默建索引流）、
  * **没有一条产物事件上线**（宿主界面不会冒出一张空卡片）。
  *
- * 顺带钉住"降级不是靠没 import"：本文件照常 `import '@/index'`（`wiring` 那份
- * 副作用），收录器**已经在进程级表里**——只是这次运行没有它的配置。
+ * 顺带钉住"降级不是靠没装拦截器"：`wiring` 显式把收录器交给运行，只是这次运行
+ * 没有它的配置。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +23,6 @@ import { artifactPromptFlags } from '@/runtime';
 
 import { textStep, toolStep, userInput } from './support/loop';
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-// 引它同时也为副作用：把收录器注册进进程级表，好让"没配置也不会乱来"这件事真的被测到。
 import { wiring } from './support/wiring';
 
 let fixture: AgentFixture | undefined;

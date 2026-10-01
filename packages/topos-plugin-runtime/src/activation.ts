@@ -1,6 +1,7 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import {
   fabricatedStrings,
+  registerExtensionReplayPayload,
   registerModelVisibleEvent,
   type ModelVisibleProjector,
   type Projection,
@@ -97,23 +98,46 @@ function registration(
   });
 }
 
-function runtimeRegistration(
+function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Readonly<Record<string, unknown>>)
+    : undefined;
+}
+
+function runtimeRegistrations(
   contributionKind: string,
   contributionId: string,
   value: unknown,
-): (() => void) | undefined {
+): readonly (() => void)[] {
   if (contributionKind !== 'event') {
-    return undefined;
+    return [];
   }
-  if (typeof value !== 'function') {
+  const descriptor = objectOf(value);
+  const project = typeof value === 'function' ? value : descriptor?.project;
+  if (typeof project !== 'function') {
     throw new TypeError(`模型可见事件 ${contributionId} 的贡献必须是投影函数。`);
   }
-  const projector = value as ModelVisibleProjector<unknown>;
+  const projector = project as ModelVisibleProjector<unknown>;
   const guarded = (event: unknown): Projection | undefined => {
     const projection = projector(event);
     return fabricatedStrings(event, projection).length === 0 ? projection : undefined;
   };
-  return registerModelVisibleEvent(contributionId, guarded as unknown as ModelVisibleProjector);
+  const registrations = [
+    registerModelVisibleEvent(contributionId, guarded as unknown as ModelVisibleProjector),
+  ];
+  try {
+    if (typeof descriptor?.replayPayload === 'function') {
+      registrations.push(
+        registerExtensionReplayPayload(contributionId, descriptor.replayPayload as never),
+      );
+    }
+    return registrations;
+  } catch (error) {
+    for (const revoke of [...registrations].reverse()) {
+      revoke();
+    }
+    throw error;
+  }
 }
 
 async function revokeRegistrationParts(
@@ -173,10 +197,10 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
           `插件 ${plugin.id} 重复注册贡献 ${key}。`,
         );
       }
-      let revokeFromRuntime: (() => void) | undefined;
+      let revokeFromRuntime: readonly (() => void)[] = [];
       let revokeFromSink: (() => void) | undefined;
       try {
-        revokeFromRuntime = runtimeRegistration(contributionKind, contributionId, value);
+        revokeFromRuntime = runtimeRegistrations(contributionKind, contributionId, value);
         revokeFromSink = request.contributionSink?.register(
           plugin,
           contributionKind,
@@ -185,11 +209,13 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
         );
       } catch (error) {
         revokeFromSink?.();
-        revokeFromRuntime?.();
+        for (const revoke of [...revokeFromRuntime].reverse()) {
+          revoke();
+        }
         throw error;
       }
       const handle = registration(plugin, contributionKind, contributionId, () =>
-        revokeRegistrationParts([revokeContribution, revokeFromRuntime, revokeFromSink]),
+        revokeRegistrationParts([revokeContribution, ...revokeFromRuntime, revokeFromSink]),
       );
       handles.push(handle);
       contributions.push(Object.freeze({ kind: contributionKind, id: contributionId, value }));

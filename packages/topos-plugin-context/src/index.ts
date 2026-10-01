@@ -13,9 +13,10 @@
  * 全部挂在拦截点上，主循环一行不改。挂不上去的东西不属于这里——那说明拦截点选错了，
  * 或者它压根不是上下文的事。
  *
- * ## 引它就等于装上了
+ * ## 装配
  *
- * 投影规则与三条拦截器在 `register.ts` 里**以 import 副作用注册**。组合根还要做三件事：
+ * 公共入口只导出 API，不改写全局注册表。标准插件入口统一登记投影、拦截器、工具与提示词；
+ * 手工组合根若不走 catalog，则要显式装配以下三件事：
  *
  *  1. `extensions: { [CONTEXT_CONFIG_KEY]: { limitTokens, mode, lifecycleId } }`
  *     —— 不给即整块不装（**这正是今天的行为**：没填上下文窗口就没有任何一条策略会说话）；
@@ -28,7 +29,6 @@ import { fileURLToPath } from 'node:url';
 
 import type { SectionOrigin } from '@topos/core';
 
-import './register.js';
 import { CONTEXT_PLUGIN_ID } from './register.js';
 
 export {
@@ -106,7 +106,7 @@ export {
   type SpillConfig,
 } from './runtime.js';
 
-export { CONTEXT_PLUGIN_ID, blobReadToolExtension, uninstallContext } from './register.js';
+export { CONTEXT_PLUGIN_ID, blobReadToolExtension } from './register.js';
 
 /**
  * 本包自带的提示词节所在目录（`70-context.md`）。

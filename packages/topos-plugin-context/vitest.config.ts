@@ -22,9 +22,11 @@ export default defineConfig({
        * 所以由本包（拥有两端）把两个包一起装起来断言，devDependency 只为这一条。
        */
       '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
+      '@memory': path.resolve(__dirname, '../topos-plugin-memory/src'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
+      '@work': path.resolve(__dirname, '../topos-plugin-work/src'),
       '@': path.resolve(__dirname, 'src'),
       /*
        * **仅供用例**：core 的包内路径。
@@ -43,6 +45,7 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    setupFiles: ['./test/runtime-setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',

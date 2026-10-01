@@ -19,8 +19,6 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import '@/index';
-
 import { attachAutoCompaction } from '@/auto-compact';
 import {
   LIMIT_CONTRADICTED_CODE,

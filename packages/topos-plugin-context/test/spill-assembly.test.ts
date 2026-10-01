@@ -21,7 +21,6 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import '@/index';
 import { SPILL_CONFIG_KEY } from '@/runtime';
 import { blobReadToolExtension } from '@/register';
 import { TRUNCATION_MARKER, type Tool } from '@topos/core';

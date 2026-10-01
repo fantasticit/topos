@@ -13,6 +13,10 @@ export default defineConfig({
     ...inherited.resolve,
     alias: Object.fromEntries(
       Object.entries({
+        'proper-lockfile': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/node_modules/proper-lockfile',
+        ),
         '@topos/core/plugin-control': path.resolve(
           __dirname,
           '../topos-core/src/plugin/control.ts',

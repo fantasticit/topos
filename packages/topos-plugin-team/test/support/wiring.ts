@@ -24,14 +24,6 @@ import {
   type SubagentConfig,
 } from '@topos/plugin-subagent';
 
-/*
- * **引本包的入口，不是只引 `runtime.ts`**：`member.wakeup` 的投影规则由 `register.ts`
- * 以 import 副作用注册。只引 `runtime` 的话，那条唤醒事件会被当成记账事实静默跳过——
- * 于是"成员回来把团长叫醒"的用例会红在一个与被测行为毫不相干的地方。
- * 产线那一侧的形态一样：宿主 `import '@topos/plugin-team'`，规则就已经在表里。
- */
-import '@/index';
-
 import {
   TEAM_ADMIN_CONFIG_KEY,
   TEAM_CONFIG_KEY,

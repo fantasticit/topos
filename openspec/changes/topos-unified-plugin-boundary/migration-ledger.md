@@ -26,9 +26,9 @@
 | 所有者                              | Manifest 贡献摘要                                                                        |     C/H/A/L/D | 当前已迁原语                                                                                  | 尚未关闭的旧所有权与删除证据                                                                                                        | 状态   |
 | ----------------------------------- | ---------------------------------------------------------------------------------------- | ------------: | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | `@topos/plugin-work`                | 4 tools · 2 prompts · event · 2 interceptors · executor slot                             | 24/29/17/21/0 | 通用 tool/agent/interceptor descriptor                                                        | core 工作事件/codec；host executor/RPC；app 转录与活动；CLI/host 配置拼装；对应平台测试迁回插件                                     | 待迁出 |
-| `@topos/plugin-subagent`            | 3 tools · prompt · event · agent interceptor · consumes work slot                        | 14/18/18/10/0 | 通用 agent descriptor                                                                         | core 事件与派生运行类型；host/CLI 专家配置；app 卡片/reducer；平台测试                                                              | 待迁出 |
-| `@topos/plugin-team`                | 5 tools · 3 prompts · surface · event · agent interceptor · consumes work slot           | 17/50/66/11/0 | 通用 tool/agent descriptor                                                                    | core member codec；host team/session/RPC/executor；app 页面/store/DTO；CLI/host 配置与提示词；gallery/alias                         | 待迁出 |
-| `@topos/plugin-workflow`            | 3 tools · prompt · consumes work slot                                                    |   4/10/4/13/0 | tool descriptor 已统一；source 从 `topos.workflow` 配置读取                                   | core 遗留类型/测试；host/CLI source 与 prompt 静态装配；app 展示；测试/alias                                                        | 待迁出 |
+| `@topos/plugin-subagent`            | 3 tools · prompt · event · agent interceptor                                             | 14/18/18/10/0 | 通用 agent descriptor                                                                         | core 事件与派生运行类型；host/CLI 专家配置；app 卡片/reducer；平台测试                                                              | 待迁出 |
+| `@topos/plugin-team`                | 5 tools · 3 prompts · surface · event · agent interceptor                                | 17/50/66/11/0 | 通用 tool/agent/surface descriptor                                                            | core member codec；host team/session/RPC/executor；app 页面/store/DTO；CLI/host 配置与提示词；gallery/alias                         | 待迁出 |
+| `@topos/plugin-workflow`            | 3 tools · prompt                                                                         |   4/10/4/13/0 | tool descriptor 已统一；source 从 `topos.workflow` 配置读取                                   | core 遗留类型/测试；host/CLI source 与 prompt 静态装配；app 展示；测试/alias                                                        | 待迁出 |
 | `@topos/plugin-memory`              | 4 tools · prompt · event · 2 interceptors                                                |  14/19/7/11/1 | tool/interceptor descriptor；配置自读；旧模型用途 claim 由插件迁移                            | core event/projector/scope path；host 模型端口/RPC/后台整理；app 页面/store；CLI/host prompt/config；desktop 产物引用               | 待迁出 |
 | `@topos/plugin-context`             | tool · prompt · event · 3 interceptors                                                   |   25/12/1/6/0 | tool/interceptor descriptor                                                                   | core compaction/spill/event；host/CLI 策略与窗口配置；app 用量接口；平台测试                                                        | 待迁出 |
 | `@topos/plugin-artifact`            | 4 tools · prompt · interceptor                                                           |  16/30/5/11/0 | tool/interceptor descriptor                                                                   | core artifact/library 类型与 scope path；host library/RPC；app 卡片/页面；CLI/host 配置；平台测试                                   | 待迁出 |
@@ -89,6 +89,14 @@
   Host 另验禁用后全部消失。把 `50-work.md` 的 catalog 标志改错后 2/2 Wire 用例变红，
   逐字节恢复后 2/2 通过。执行器、配置口袋、App 活动/转录与 frozen v1 compat 尚未迁完，
   因此 ledger 行和 task 6.1 保持“待迁出”，不以这一段冒充整插件关闭。
+- 公共入口副作用收口：Artifact、Context、Memory、Subagent、Team 的根入口均不再注册 core
+  全局投影或拦截器；行为只由统一 catalog 激活事务登记并撤销，包内行为用例则由各自测试
+  组合根显式装配。plugin-runtime 同时支持带 `project`/`replayPayload` 的事件贡献并按事务
+  逆序回收。独立验收 `test/catalog/full-activation.test.ts` 从发行策略暂存完整 CLI catalog，
+  在同一进程激活全部 17 个插件并要求零诊断、零 degraded。修复前该用例真实暴露 Context、
+  Workflow/Subagent 等重复登记与 Memory 事件描述符形状错误；当前 17/17 active。三份尚无
+  实际贡献值的 Work executor `consumedSlots` 声明已删除，不用空对象伪造已接线；真实执行体
+  仍在 Host，故 task 3.4/3.9/6.1 保持未完成。
 - 空目录是权威输入：独立验收包 `test/empty-catalog.test.ts` 分别穿过 CLI 与 Host 的真实模型请求，
   验证已提供但没有记录的贡献表不会回退安装任何官方插件工具；把判据变异回
   `records.length > 0` 后 2/2 精确变红，逐字节恢复后通过。`skill_install` 同时从这条例外轨

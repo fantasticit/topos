@@ -24,8 +24,6 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import '@/index';
-
 import { attachAutoCompaction } from '@/auto-compact';
 import { estimateContextTokens } from '@/estimate';
 import { AGENT_PRE_STEP, type PreStepPayload } from '@core/loop/events';

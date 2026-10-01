@@ -15,12 +15,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /*
- * **引本包的入口，不是只引 `report.ts`**：`subagent.report` 的投影规则由 `register.ts`
- * 以 import 副作用注册，而下面那些 `deriveMessages` 断言正要用它。只引被测模块的话，
+ * `runtime-setup.ts` 显式装上 `subagent.report` 的投影规则，而下面那些
+ * `deriveMessages` 断言正要用它。漏装的话，
  * 投影表里没有这个键，那条事件会被当成记账事实**静默跳过**——用例红在一个与被测行为
  * 毫不相干的地方。
  */
-import '@/index';
 
 import { deriveMessages } from '@core/session/derive';
 import { openSessionLog, type SessionLog } from '@core/session/log';

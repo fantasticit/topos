@@ -1,6 +1,6 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginRegistrar } from '@topos/plugin-node-api';
-import { modelVisibleProjectorOf } from '@topos/core/extension';
+import { extensionReplayPayloadOf, modelVisibleProjectorOf } from '@topos/core/extension';
 import { describe, expect, it, vi } from 'vitest';
 
 import { activatePlugin, createScopeEpoch, ScopeExpiredError } from '@/index.js';
@@ -60,6 +60,46 @@ describe('插件激活事务', () => {
     expect(modelVisibleProjectorOf(eventId)).toBeTypeOf('function');
     await activation.revoke();
     expect(modelVisibleProjectorOf(eventId)).toBeUndefined();
+  });
+
+  it('事件对象贡献同时登记最小化重放载荷，并在撤销时一并摘除', async () => {
+    const eventId = 'plugin.test.activation-event-object';
+    const eventManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        events: [{ id: eventId }],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: eventManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('event', eventId, {
+          project: (event: { readonly payload: { readonly text: string } }) => ({
+            kind: 'append',
+            role: 'user',
+            content: [{ kind: 'text', text: event.payload.text }],
+          }),
+          replayPayload: (event: { readonly payload: { readonly text: string } }) => ({
+            text: event.payload.text,
+          }),
+        });
+      },
+    });
+    const event = {
+      type: 'extension' as const,
+      extType: eventId,
+      payload: { text: '已记录' },
+    };
+
+    expect(modelVisibleProjectorOf(eventId)).toBeTypeOf('function');
+    expect(extensionReplayPayloadOf(event)).toEqual({ text: '已记录' });
+    await activation.revoke();
+    expect(modelVisibleProjectorOf(eventId)).toBeUndefined();
+    expect(extensionReplayPayloadOf(event)).toBeUndefined();
   });
 
   it('将声明的消费插槽与提供插槽纳入贡献对账', async () => {

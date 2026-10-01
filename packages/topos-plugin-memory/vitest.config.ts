@@ -35,6 +35,7 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    setupFiles: ['./test/runtime-setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',

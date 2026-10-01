@@ -95,11 +95,7 @@
       ],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": [
-        {
-          "id": "@topos/plugin-work.executors"
-        }
-      ]
+      "consumedSlots": []
     }
   },
   "description": "Topos 专家团：编排权、黑板、成员执行体与在飞名册，含团队两套工具",
@@ -141,8 +137,6 @@
     "node": ">=22"
   },
   "sideEffects": [
-    "./dist/register.js",
-    "./dist/index.js",
     "**/*.css"
   ],
   "scripts": {

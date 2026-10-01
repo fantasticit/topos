@@ -22,9 +22,10 @@
  *  - `tools.ts`：模型工具面三件套（派、等、列专家）；
  *  - `runtime.ts`：接进一次运行的那几样（配置口袋、派生运行扩展、提示词目录）。
  *
- * ## 引它就等于装上了
+ * ## 装配
  *
- * 投影规则在 `register.ts` 里**以 import 副作用注册**。组合根还要做三件事：
+ * 公共入口只导出 API，不改写全局注册表。标准插件入口统一登记投影与运行贡献；
+ * 手工组合根若不走 catalog，则要显式装配以下三件事：
  *
  *  1. `extensions: { [SUBAGENT_CONFIG_KEY]: { experts, lifecycleId, newId, … } }`；
  *  2. `agentExtensions: [subagentAgentExtension()]` —— 不给即三个工具一个都不装；
@@ -35,8 +36,6 @@
  * 的执行体吗——**不要**。子代理的项由本包的账本**直接建成 `in_progress`**，那一刻它
  * 已经在跑；再派一次就是起两次（`dispatch.ts` 的第 1 条纪律说的正是这件事）。
  */
-import './register.js';
-
 export {
   DEFAULT_MAX_SUBAGENT_DEPTH,
   INTERRUPT_AUTHORITIES,
@@ -131,5 +130,3 @@ export {
   type SubagentConfig,
   type SubagentHostConfig,
 } from './runtime.js';
-
-export { uninstallSubagent } from './register.js';

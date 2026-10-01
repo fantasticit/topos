@@ -79,10 +79,7 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": [
-    "./dist/register.js",
-    "./dist/index.js"
-  ],
+  "sideEffects": false,
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",

@@ -6,6 +6,7 @@ import {
 } from '@topos/plugin-node-api';
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
+import { AGENT_COLLABORATION_SURFACE } from './browser.js';
 import { MEMBER_WAKEUP_EVENT, projectMemberWakeup } from './events.js';
 import {
   TEAM_ADMIN_PROMPT_FLAG,
@@ -40,6 +41,15 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of TEAM_CONTROL_METHODS) {
       registrar.register('control', method, teamControl);
     }
+    registrar.register(
+      'surface',
+      AGENT_COLLABORATION_SURFACE.id,
+      Object.freeze({
+        definition: AGENT_COLLABORATION_SURFACE,
+        entry: './surface/entry.js',
+        export: 'agentCollaborationSurface',
+      }),
+    );
   },
 });
 

@@ -8,11 +8,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 /*
- * **引本包的入口**：`compaction.summary` 的投影规则由 `src/register.ts` 的 import
- * 副作用装上。只引下面那几个模块的话，摘要照样落盘，而"重放出来的历史"会全是空的
+ * `runtime-setup.ts` 显式装上 `compaction.summary` 的投影规则。漏装时摘要照样落盘，
+ * 而"重放出来的历史"会全是空的
  * ——那正是外置之后第一个被逮到的形态。
  */
-import '@/index';
 
 import {
   AUTO_COMPACT_FAILED_CODE,

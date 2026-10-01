@@ -10,10 +10,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /*
- * **引本包的入口**：`compaction.summary` 的投影规则由 `src/register.ts` 的 import
- * 副作用装上。只引 `@/compact` 的话摘要照样落盘，而"重放出来的历史"会全是空的。
+ * `runtime-setup.ts` 显式装上 `compaction.summary` 的投影规则。漏装时摘要照样落盘，
+ * 而"重放出来的历史"会全是空的。
  */
-import '@/index';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { COMPACTION_SUMMARY_PREFIX, CONTEXT_TELEMETRY_KEYS, compactSession } from '@/compact';

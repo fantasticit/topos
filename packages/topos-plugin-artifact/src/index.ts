@@ -22,9 +22,10 @@
  *  - `register.ts`：约定输出目录的轮次末收录（进程级拦截器）；
  *  - `user-library.ts`：跨工作空间的总览。
  *
- * ## 引它就等于装上了
+ * ## 公开 API 与行为激活分离
  *
- * 收录器在 `register.ts` 里**以 import 副作用注册**。组合根还要做四件事：
+ * 收录器只由 `./plugin` 的标准激活入口贡献；引类型、算法与常量不会改写全局表。
+ * 运行装配仍要同时提供以下几样：
  *
  *  1. `extensions[ARTIFACT_CONFIG_KEY]` —— 不给即整块不装（没有工具、没有收录、没有那一节）；
  *  2. `toolExtensions: [artifactToolExtension()]`；
@@ -34,8 +35,6 @@
  * 第 2 与第 4 条**必须同进同出**：只给其中一样，得到的要么是"提示词教它用
  * `artifact_publish`、工具表里却没有"，要么是"工具在手却从没被告知过"。两种都不响。
  */
-import './register.js';
-
 export type {
   Artifact,
   ArtifactErrorCode,
@@ -168,5 +167,3 @@ export {
 } from './runtime.js';
 
 export { searchUserArtifacts, type UserArtifactEntry } from './user-library.js';
-
-export { uninstallArtifact } from './register.js';

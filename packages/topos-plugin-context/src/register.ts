@@ -19,16 +19,14 @@
  * order 排不出来的那一半：`agent/pre-step` 派发在本步输入**落盘之前**，于是一句
  * 超长的粘贴要等下一步才被算进去。order 60 留着，它现在只回答同一拦截点内的先后。
  *
- * ## 为什么是 import 副作用
+ * ## 谁负责登记
  *
- * 与 core 的 `session/model-visible.ts` 同一条理由：注册表与它的内容分家，就会出现
- * "谁先 import 决定表里有没有东西"的加载顺序地雷，而地雷不会有任何东西报错。
+ * 本文件只导出按运行求值的贡献。标准插件入口 `plugin.ts` 经 registrar 登记投影与
+ * 拦截器，激活事务负责统一撤销；公共入口本身没有全局副作用。
  */
 import {
   RUN_INTERCEPTOR_ORDERS,
   modelClientOf,
-  registerModelVisibleEvent,
-  registerRunInterceptor,
   type RunInterceptorContext,
 } from '@topos/core/extension';
 import type { Disposer, Tool, ToolExtension } from '@topos/core';
@@ -36,7 +34,6 @@ import { replaysReasoning } from '@topos/core/thinking';
 
 import { attachAutoCompaction } from './auto-compact.js';
 import { createBlobReadTool, createSessionRecordedLocators } from './blob-read.js';
-import { COMPACTION_SUMMARY_EVENT, projectCompactionSummary } from './events.js';
 import { attachContextPressure } from './pressure.js';
 import { limitContradictionOf } from './limit-sanity.js';
 import { contextConfigOf, spillConfigOf } from './runtime.js';
@@ -175,18 +172,6 @@ export const CONTEXT_RUN_INTERCEPTORS = Object.freeze([
     attach: attachContextPressureHook,
   }),
 ]);
-
-const disposers: Disposer[] = [
-  registerModelVisibleEvent(COMPACTION_SUMMARY_EVENT, projectCompactionSummary),
-  ...CONTEXT_RUN_INTERCEPTORS.map((interceptor) => registerRunInterceptor(interceptor)),
-];
-
-/** 把本包注册进运行时的东西全部摘掉。**幂等**，给用例用。 */
-export function uninstallContext(): void {
-  for (const off of disposers.splice(0)) {
-    off();
-  }
-}
 
 /**
  * 溢出内容的回读工具（`blob_read`）。
