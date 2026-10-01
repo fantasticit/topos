@@ -85,6 +85,33 @@ it('HTML适宽后只有容器高度变化时继续保留沙箱报告的固有宽
   expect(frame.style.transform).toBe('scale(0.5)');
 });
 
+it('HTML动态重排上报更小宽度时不反向收缩已经建立的预览基准', () => {
+  const observer = recordingResizeObserver();
+  const { container } = render(
+    <HtmlPreview content="<html><body><article>dynamic report</article></body></html>" />,
+  );
+  const frame = container.querySelector<HTMLIFrameElement>('iframe[title="HTML 预览"]')!;
+  const viewport = frame.parentElement!.parentElement!;
+  Object.defineProperties(viewport, {
+    clientWidth: { configurable: true, value: 600 },
+    clientHeight: { configurable: true, value: 300 },
+  });
+  act(observer.fire);
+
+  for (const width of [1200, 800]) {
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'topos.html-preview.layout.v1', width },
+          source: frame.contentWindow,
+        }),
+      );
+    });
+  }
+
+  expect([frame.style.width, frame.style.transform]).toEqual(['1200px', 'scale(0.5)']);
+});
+
 it('HTML布局消息只接受当前沙箱窗口的有限正数', () => {
   const source = window;
   expect([

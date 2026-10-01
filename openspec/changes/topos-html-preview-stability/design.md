@@ -29,7 +29,7 @@ HTML 预览文档中的布局桥会在根节点尺寸变化、DOM 子树变化�
 
 ## UX 初稿 v1
 
-- 状态：初稿（依据用户截图确定方向，待实现对照）
+- 状态：已实现（初稿先于实现）
 - 设计源：`assets/html-preview-stability-v1.html`
 - 亮色：`assets/html-preview-stability-v1-light.png`
 - 暗色：`assets/html-preview-stability-v1-dark.png`
@@ -50,6 +50,17 @@ HTML 预览文档中的布局桥会在根节点尺寸变化、DOM 子树变化�
 - 键盘与焦点：沿用 Ant Design 单选按钮的方向键、Tab 与可见焦点行为。
 - 亮暗主题：复用既有 token；iframe 内容不随宿主主题重着色。
 - 减少动态效果：没有自定义过渡，模式切换直接落定。
+
+实现沿用初稿的三段结构，真实资料库右栏在 384px 宽度下仍保持工具组居中；亮暗两档只改变
+宿主表面，iframe 文件内容保持自身配色。实现验收图：
+
+![HTML 预览稳定性亮色验收](assets/html-preview-stability-qa-light.png)
+
+![HTML 预览稳定性暗色验收](assets/html-preview-stability-qa-dark.png)
+
+变异检验把 `Math.max(current, next)` 撤回为直接采用 `next`，新增用例准确出现 1 条失败：
+iframe 从 1200px 回退到 800px，缩放从 0.5 跳到 0.75。还原后源文件 SHA-256 恢复为
+`491e1a368cbb7954d6c3ea18a31b7a7cddab4afc9a1b7a0dd54eb859fb885707`。
 
 ## 范围
 

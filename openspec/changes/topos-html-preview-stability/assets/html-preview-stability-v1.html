@@ -14,7 +14,7 @@
         --muted: 240 6% 91%;
         --subtle: 240 4% 46%;
         --active: 0 0% 100%;
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
       }
       :root[data-theme='dark'] {
         color-scheme: dark;
@@ -26,7 +26,9 @@
         --subtle: 240 4% 66%;
         --active: 240 6% 24%;
       }
-      * { box-sizing: border-box; }
+      * {
+        box-sizing: border-box;
+      }
       body {
         margin: 0;
         min-height: 100vh;
@@ -53,9 +55,20 @@
         padding: 20px 28px;
         border-bottom: 1px solid hsl(var(--border));
       }
-      h1 { margin: 0 0 8px; font-size: 20px; letter-spacing: -0.02em; }
-      .meta { color: hsl(var(--subtle)); font-size: 14px; }
-      .actions { display: flex; gap: 8px; color: hsl(var(--subtle)); }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+      .meta {
+        color: hsl(var(--subtle));
+        font-size: 14px;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        color: hsl(var(--subtle));
+      }
       .icon {
         width: 32px;
         height: 32px;
@@ -94,11 +107,30 @@
         font-weight: 650;
         box-shadow: 0 1px 3px hsl(240 10% 5% / 0.14);
       }
-      .viewport { overflow: hidden; background: hsl(var(--card)); }
-      .document { width: 100%; min-height: 100%; padding: 28px 34px; }
-      .document h2 { margin: 0; font-size: 27px; letter-spacing: -0.025em; }
-      .document p { margin: 7px 0 20px; color: hsl(var(--subtle)); font-size: 14px; }
-      .metrics { display: flex; gap: 8px; margin-bottom: 18px; }
+      .viewport {
+        overflow: hidden;
+        background: hsl(var(--card));
+      }
+      .document {
+        width: 100%;
+        min-height: 100%;
+        padding: 28px 34px;
+      }
+      .document h2 {
+        margin: 0;
+        font-size: 27px;
+        letter-spacing: -0.025em;
+      }
+      .document p {
+        margin: 7px 0 20px;
+        color: hsl(var(--subtle));
+        font-size: 14px;
+      }
+      .metrics {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 18px;
+      }
       .chip {
         padding: 6px 10px;
         border: 1px solid hsl(var(--border));
@@ -113,16 +145,32 @@
         border-radius: 14px;
         background: hsl(var(--muted) / 0.48);
       }
-      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
       .item {
         height: 108px;
         padding: 14px;
         border: 1px solid hsl(var(--border));
         border-radius: 14px;
       }
-      .item strong { display: block; margin-bottom: 10px; font-size: 14px; line-height: 1.35; }
-      .line { height: 7px; margin-top: 7px; border-radius: 4px; background: hsl(var(--muted)); }
-      .line.short { width: 62%; }
+      .item strong {
+        display: block;
+        margin-bottom: 10px;
+        font-size: 14px;
+        line-height: 1.35;
+      }
+      .line {
+        height: 7px;
+        margin-top: 7px;
+        border-radius: 4px;
+        background: hsl(var(--muted));
+      }
+      .line.short {
+        width: 62%;
+      }
     </style>
     <script>
       const theme = new URLSearchParams(location.search).get('theme');
@@ -158,12 +206,36 @@
           </div>
           <div class="filter"></div>
           <div class="grid">
-            <article class="item"><strong>可编辑商务 PPT 图表库</strong><div class="line"></div><div class="line short"></div></article>
-            <article class="item"><strong>创意时间轴灵感库</strong><div class="line"></div><div class="line short"></div></article>
-            <article class="item"><strong>中文商业封面设计样张库</strong><div class="line"></div><div class="line short"></div></article>
-            <article class="item"><strong>政务 PPT 模板库</strong><div class="line"></div><div class="line short"></div></article>
-            <article class="item"><strong>企业团队介绍与行业人物档案</strong><div class="line"></div><div class="line short"></div></article>
-            <article class="item"><strong>高端管理咨询模板库</strong><div class="line"></div><div class="line short"></div></article>
+            <article class="item">
+              <strong>可编辑商务 PPT 图表库</strong>
+              <div class="line"></div>
+              <div class="line short"></div>
+            </article>
+            <article class="item">
+              <strong>创意时间轴灵感库</strong>
+              <div class="line"></div>
+              <div class="line short"></div>
+            </article>
+            <article class="item">
+              <strong>中文商业封面设计样张库</strong>
+              <div class="line"></div>
+              <div class="line short"></div>
+            </article>
+            <article class="item">
+              <strong>政务 PPT 模板库</strong>
+              <div class="line"></div>
+              <div class="line short"></div>
+            </article>
+            <article class="item">
+              <strong>企业团队介绍与行业人物档案</strong>
+              <div class="line"></div>
+              <div class="line short"></div>
+            </article>
+            <article class="item">
+              <strong>高端管理咨询模板库</strong>
+              <div class="line"></div>
+              <div class="line short"></div>
+            </article>
           </div>
         </div>
       </section>

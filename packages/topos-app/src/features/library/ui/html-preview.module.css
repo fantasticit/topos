@@ -6,6 +6,13 @@
   /* 信息流卡片没有固定父高度；只写 100% 会让 iframe 随内容高度收缩成近乎 1px。 */
   min-height: 320px;
 }
+.toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+}
 .viewport {
   flex: 1;
   min-width: 0;

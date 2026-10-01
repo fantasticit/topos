@@ -4,7 +4,7 @@
 
 - 版本：v1
 - 日期：2026-09-30
-- 状态：初稿
+- 状态：已实现
 - 设计源：`../../assets/html-preview-stability-v1.html`
 
 ![亮色设计](../../assets/html-preview-stability-v1-light.png)

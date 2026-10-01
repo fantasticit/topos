@@ -169,7 +169,10 @@ export function HtmlPreview({ content, src }: { content: string; src?: string | 
     const receive = (event: MessageEvent): void => {
       const next = htmlPreviewWidthOf(event, frame.current?.contentWindow ?? null);
       if (next !== undefined) {
-        setDocumentWidth(next);
+        // 动态页面可能在响应式断点两侧反复上报宽度。缩小 iframe 又会触发页面重排，
+        // 形成「内容收窄 → 视口收窄 → 内容重新变宽」的反馈回路。同一份预览只扩展
+        // 固有宽度基准；打开另一份内容时由下方 effect 清零，重新建立自己的基准。
+        setDocumentWidth((current) => Math.max(current, next));
       }
     };
     window.addEventListener('message', receive);
@@ -183,16 +186,19 @@ export function HtmlPreview({ content, src }: { content: string; src?: string | 
   const scale = fit ? Math.min(1, size.width / width) : 1;
   return (
     <div className={styles.preview} data-html-preview>
-      <Radio.Group
-        optionType="button"
-        size="small"
-        value={fit ? 'fit' : 'original'}
-        onChange={(event) => setFit(event.target.value === 'fit')}
-        options={[
-          { label: '适应宽度', value: 'fit' },
-          { label: '原始尺寸', value: 'original' },
-        ]}
-      />
+      <div className={styles.toolbar}>
+        <Radio.Group
+          aria-label="预览尺寸"
+          optionType="button"
+          size="small"
+          value={fit ? 'fit' : 'original'}
+          onChange={(event) => setFit(event.target.value === 'fit')}
+          options={[
+            { label: '适应宽度', value: 'fit' },
+            { label: '原始尺寸', value: 'original' },
+          ]}
+        />
+      </div>
       <div
         ref={viewport}
         className={styles.viewport}

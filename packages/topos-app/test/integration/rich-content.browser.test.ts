@@ -109,6 +109,18 @@ async function expectPreviewFillsContainer(
   expect(Math.max(...insets.map(Math.abs))).toBeLessThanOrEqual(1);
 }
 
+async function expectHtmlPreviewToolbarCentered(page: Page): Promise<void> {
+  const [preview, toolbar] = await Promise.all([
+    page.locator('[data-html-preview]').boundingBox(),
+    page.getByRole('radiogroup', { name: '预览尺寸' }).boundingBox(),
+  ]);
+  expect(preview).not.toBeNull();
+  expect(toolbar).not.toBeNull();
+  const previewCenter = preview!.x + preview!.width / 2;
+  const toolbarCenter = toolbar!.x + toolbar!.width / 2;
+  expect(Math.abs(previewCenter - toolbarCenter)).toBeLessThanOrEqual(1);
+}
+
 it('富内容在宽窄屏中单独滚动，图片实际加载并支持点击预览', async () => {
   for (const width of [1440, 640]) {
     const page = await browser.newPage({ viewport: { width, height: 950 } });
@@ -331,10 +343,19 @@ it('HTML 固定宽页面适应侧栏宽度，并能切回原始尺寸', async ()
       '[data-preview-mode="html"] > :last-child',
     );
     await expect.poll(() => htmlPreviewFits(page)).toBe(true);
+    await expectHtmlPreviewToolbarCentered(page);
     await page
       .frameLocator('iframe[title="HTML 预览"]')
       .locator('[data-script-state="executed"]')
       .waitFor();
+    await page
+      .frameLocator('iframe[title="HTML 预览"]')
+      .locator('body')
+      .evaluate(() => {
+        parent.postMessage({ type: 'topos.html-preview.layout.v1', width: 1440 }, '*');
+        parent.postMessage({ type: 'topos.html-preview.layout.v1', width: 900 }, '*');
+      });
+    await expect.poll(() => frame.evaluate((element) => element.style.width)).toBe('1440px');
     await resizeHtmlPreviewHeight(page);
     expect(await htmlPreviewFits(page)).toBe(true);
     await page.getByText('原始尺寸', { exact: true }).click();
