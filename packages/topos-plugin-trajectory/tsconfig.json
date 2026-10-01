@@ -15,7 +15,8 @@
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
-      "@topos/core/observability": ["../topos-core/src/observability/index.ts"]
+      "@topos/core/observability": ["../topos-core/src/observability/index.ts"],
+      "@topos/ui/*": ["../topos-ui/src/*"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

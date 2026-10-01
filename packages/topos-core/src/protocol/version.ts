@@ -396,7 +396,12 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *   证伪配置的窗口，一次二十步的工具循环就能把一个正确的窗口判成"填小了"，并顺手关掉
  *   提醒与自动压缩。老端忽略这个字段；新端读老日志时**不拿总和补它**。
  */
-export const PROTOCOL_MINOR_VERSION = 33;
+/**
+ * - **34**：会话事件可选携带 `durationMs`；新会话组合根同时为缺少 `at` 的新增事实
+ *   补写发生时刻。模型请求、工具调用与审批等待记录真实端到端耗时；旧日志缺字段时
+ *   新端不按相邻事件推算。老端忽略新增字段，既有事件判定不变。
+ */
+export const PROTOCOL_MINOR_VERSION = 34;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

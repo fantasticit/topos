@@ -1,22 +1,15 @@
 import { WarningCircle } from '@phosphor-icons/react';
+import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
+import { MentionText } from '@topos/ui/shared/ui/MentionText.js';
 import { Button } from 'antd';
 import { useMemo, useState, type UIEvent } from 'react';
 import type { TrajectoryRecord, TrajectoryRun } from '../../model/trajectory-model.js';
+import { durationText, timingStateOf, timingTextOf } from './trajectory-time.js';
 import styles from './trajectory-pane.module.css';
 
 const HEADER_HEIGHT = 54;
 const ROW_HEIGHT = 38;
 const OVERSCAN = 160;
-
-function durationText(value: number | undefined) {
-  if (value === undefined) {
-    return '未记录';
-  }
-  if (value < 1_000) {
-    return `${String(Math.round(value))} 毫秒`;
-  }
-  return `${(value / 1_000).toFixed(value < 10_000 ? 2 : 1)} 秒`;
-}
 
 const statusText = (status: TrajectoryRun['status']) => {
   switch (status) {
@@ -93,7 +86,7 @@ function RunHeader({ run, top }: { readonly run: TrajectoryRun; readonly top: nu
             {state}
           </span>
         )}
-        <time>{durationText(run.durationMs)}</time>
+        <time>{run.durationMs === undefined ? '未记录' : durationText(run.durationMs)}</time>
       </div>
     </header>
   );
@@ -112,7 +105,7 @@ function RecordRow({
 }) {
   return (
     <Button
-      aria-label={`${record.title}：${record.summary}`}
+      aria-label={`${record.title}：${mentionPlainText(record.summary)}`}
       className={styles.recordRow ?? ''}
       data-lane={record.lane}
       data-selected={String(selected)}
@@ -122,10 +115,15 @@ function RecordRow({
       type="text"
     >
       <span className={styles.recordType}>{record.title}</span>
-      <span className={styles.recordSummary}>{record.summary}</span>
-      {record.status === 'completed' ? null : (
-        <span className={styles.recordState}>{statusText(record.status)}</span>
-      )}
+      <span className={styles.recordSummary}>
+        <MentionText text={record.summary} />
+      </span>
+      <span className={styles.recordMeta} data-timing-state={timingStateOf(record)}>
+        {record.status === 'completed' ? null : (
+          <span className={styles.recordState}>{statusText(record.status)}</span>
+        )}
+        <time>{timingTextOf(record)}</time>
+      </span>
     </Button>
   );
 }

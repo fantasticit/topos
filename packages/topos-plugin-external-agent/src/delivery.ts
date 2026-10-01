@@ -1,11 +1,13 @@
 import { workspacePrefix, scopeKey } from './scope.js';
 import type { SessionLog } from '@topos/core';
 import {
+  registerExtensionReplayPayload,
   modelVisibleKeys,
   registerModelVisibleEvent,
   type ExtensionEvent,
   type Projection,
 } from '@topos/core/extension';
+import { EXTERNAL_MESSAGE_EVENT } from './conversation-message.js';
 import type { ExternalManager } from './task-manager.js';
 import type { ExternalTask } from './task-types.js';
 
@@ -34,13 +36,29 @@ export function projectExternalResult(event: ExtensionEvent): Projection {
   };
 }
 
+let replayPayloadsRegistered = false;
+
+function registerExternalReplayPayloads(): void {
+  if (replayPayloadsRegistered) {
+    return;
+  }
+  const replayText = (event: ExtensionEvent) => {
+    const text = event.payload.text;
+    return typeof text === 'string' ? { text } : undefined;
+  };
+  registerExtensionReplayPayload(EXTERNAL_MESSAGE_EVENT, replayText);
+  registerExtensionReplayPayload(EXTERNAL_RESULT_EVENT, replayText);
+  replayPayloadsRegistered = true;
+}
+
 export function registerExternalProjection(): void {
-  if (!modelVisibleKeys().includes('topos.external-agent.message')) {
-    registerModelVisibleEvent('topos.external-agent.message', projectExternalResult);
+  if (!modelVisibleKeys().includes(EXTERNAL_MESSAGE_EVENT)) {
+    registerModelVisibleEvent(EXTERNAL_MESSAGE_EVENT, projectExternalResult);
   }
   if (!modelVisibleKeys().includes(EXTERNAL_RESULT_EVENT)) {
     registerModelVisibleEvent(EXTERNAL_RESULT_EVENT, projectExternalResult);
   }
+  registerExternalReplayPayloads();
 }
 
 export async function deliverExternalInbox(

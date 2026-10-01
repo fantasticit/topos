@@ -571,6 +571,7 @@ async function runOne(
     result: done.result,
     failure,
     approval: done.approval,
+    startedAt,
     durationMs: now() - startedAt,
   };
 

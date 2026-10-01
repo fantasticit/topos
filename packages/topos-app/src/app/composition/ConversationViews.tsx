@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import type { SessionReplay } from '@topos/core/observability';
 import { Button } from 'antd';
+import { CodePreview } from '@/features/library/index.js';
 import styles from './conversation-views.module.css';
 
 const LazyTrajectoryPane = lazy(async () => {
@@ -49,6 +50,7 @@ export function ConversationViews(props: ConversationViewsProps) {
           <Suspense fallback={<div className={styles.loading} aria-label="正在打开轨迹" />}>
             <LazyTrajectoryPane
               active
+              codePreview={CodePreview}
               load={props.load!}
               pulse={props.pulse}
               sessionId={props.sessionId}

@@ -77,6 +77,8 @@ function resultEventOf(outcome: ToolCallOutcome): SessionEvent {
     name: outcome.name,
     output: outcome.result.output,
     isError: !outcome.result.ok,
+    at: outcome.startedAt,
+    durationMs: outcome.durationMs,
     ...(code === undefined ? {} : { code }),
     ...(locator === undefined ? {} : { locator }),
     ...(bytes === undefined ? {} : { bytes }),
@@ -614,6 +616,8 @@ export async function runStep(state: RunState): Promise<StepResult> {
   const request = await state.assembler.assemble();
   await announceRequest(state, request);
 
+  const now = state.options.now ?? Date.now;
+  const modelStartedAt = now();
   let outcome;
   let frozen = false;
   try {
@@ -641,9 +645,12 @@ export async function runStep(state: RunState): Promise<StepResult> {
   await noteUnknownStopReason(state, outcome.result);
 
   const toolCalls: readonly ToolCallRecord[] = outcome.result.toolCalls;
+  const modelDurationMs = now() - modelStartedAt;
   await state.options.log.append([
     {
       type: 'assistant.message',
+      at: modelStartedAt,
+      durationMs: modelDurationMs,
       ...(outcome.result.reasoning === '' ? {} : { reasoning: outcome.result.reasoning }),
       ...(outcome.result.text === '' ? {} : { text: outcome.result.text }),
       ...(toolCalls.length === 0 ? {} : { toolCalls }),

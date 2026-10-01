@@ -16,6 +16,8 @@ export { LazyLibraryPane, preloadLibraryPage } from '@/features/library/ui/LazyL
  * 不该看到两种东西，而"再写一份轻量的"是这类重复的标准开场白。
  */
 export { LibraryPreviewBody } from '@/features/library/ui/LibraryPreviewBody.js';
+/** 供组合根向插件界面注入同一套代码预览，避免插件越过 feature 公开边界。 */
+export { CodePreview } from '@/features/library/ui/CodePreview.js';
 export {
   bytesFromBase64,
   decodePreviewText,

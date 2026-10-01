@@ -75,6 +75,14 @@ describe('session/log 只追加的会话日志', () => {
     expect(records.map((record) => record.seq)).toEqual([1, 2]);
   });
 
+  it('直接打开历史日志不会给缺失时刻的旧事件补当前时间', async () => {
+    const log = newLog();
+
+    await log.append([{ type: 'user.message', text: '旧记录' }]);
+
+    expect((await log.records())[0]?.value.at).toBeUndefined();
+  });
+
   it('会话 id 到流 id 的映射由会话层建立，store 不认识会话', async () => {
     const log = openSessionLog({
       store: createLocalEventStore<SessionEvent>({ root }),

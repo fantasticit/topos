@@ -42,6 +42,7 @@ export interface ToolCallOutcome {
   readonly failure: ToolFailureClass | undefined;
   /** 触发过审批时的裁决。**执行用的参数就是它的 `input`**。 */
   readonly approval: ApprovalOutcome | undefined;
+  readonly startedAt: number;
   readonly durationMs: number;
 }
 

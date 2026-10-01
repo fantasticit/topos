@@ -46,14 +46,20 @@ type ToolErrorCode = NonNullable<ReplayToolCall['code']>;
 
 /** 回放里那十档条目的中文说法。**全量、无兜底**——core 加一档，这里编译当场红。 */
 export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
+  'session-started': '会话开始',
+  'session-forked': '会话派生',
   'system-prompt': '系统提示词',
+  'run-tools': '工具清单',
   memory: '旧版记忆记录',
   work: '任务清单',
   user: '用户',
   assistant: '助手',
+  'approval-requested': '审批请求',
+  'approval-resolved': '审批结果',
   'compaction-summary': '压缩摘要',
   'compaction-lock': '压缩过程',
   'subagent-report': '子代理回报',
+  'member-wakeup': '协作通知',
   notice: '提示',
   'orphan-tool-result': '无归属的工具结果',
   other: '其他记录',
@@ -198,6 +204,10 @@ function joined(...parts: readonly string[]): string {
 function systemPromptDetail(entry: Extract<ReplayEntry, { kind: 'system-prompt' }>): string {
   const sections = entry.sections?.length ?? 0;
   return joined(`共 ${counted(entry.text.length)} 字`, sections === 0 ? '' : `${sections} 段`);
+}
+
+function runToolsDetail(entry: Extract<ReplayEntry, { kind: 'run-tools' }>): string {
+  return `本轮启用 ${counted(entry.tools.length)} 个工具`;
 }
 
 function memoryDetail(entry: Extract<ReplayEntry, { kind: 'memory' }>): string {
@@ -355,8 +365,14 @@ export function replayEntryViewOf(entry: ReplayEntry): ReplayEntryView {
 
 function detailOf(entry: ReplayEntry): string {
   switch (entry.kind) {
+    case 'session-started':
+      return '会话已开始';
+    case 'session-forked':
+      return `从已有会话派生，复制 ${counted(entry.seedCount)} 条记录`;
     case 'system-prompt':
       return systemPromptDetail(entry);
+    case 'run-tools':
+      return runToolsDetail(entry);
     case 'memory':
       return memoryDetail(entry);
     case 'work':
@@ -365,12 +381,18 @@ function detailOf(entry: ReplayEntry): string {
       return userDetail(entry);
     case 'assistant':
       return assistantDetail(entry);
+    case 'approval-requested':
+      return `${entry.toolName} · ${entry.actionSummary}`;
+    case 'approval-resolved':
+      return approvalDecisionDetail(entry.decision);
     case 'compaction-summary':
       return compactionDetail(entry);
     case 'compaction-lock':
       return compactionLockDetail(entry);
     case 'subagent-report':
       return subagentDetail(entry);
+    case 'member-wakeup':
+      return joined(SUBAGENT_STATUS_LABELS[entry.status], clamp(entry.text));
     case 'notice':
       return noticeDetail(entry);
     case 'orphan-tool-result':
@@ -381,6 +403,21 @@ function detailOf(entry: ReplayEntry): string {
       const exhaustive: never = entry;
       return exhaustive;
     }
+  }
+}
+
+function approvalDecisionDetail(
+  decision: Extract<ReplayEntry, { kind: 'approval-resolved' }>['decision'],
+): string {
+  switch (decision) {
+    case 'allowed-once':
+      return '已允许本次操作';
+    case 'rejected':
+      return '已拒绝本次操作';
+    case 'cancelled':
+      return '审批已取消';
+    case 'unavailable':
+      return '审批通道不可用';
   }
 }
 

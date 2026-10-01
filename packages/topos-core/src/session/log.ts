@@ -84,6 +84,10 @@ export interface SessionLogOptions {
   readonly streamId?: StreamId;
   /** 接上注册表的事件总线后，每次追加落定都会派发 `session/event.appended`。 */
   readonly events?: EventBus;
+  /** 新会话组合根开启：为没有时刻的新增事实补写落盘时刻。只读与历史工具保持关闭。 */
+  readonly stampMissingAt?: boolean;
+  /** 供组合根测试注入的墙钟。 */
+  readonly now?: (() => number) | undefined;
 }
 
 function assertSessionId(sessionId: SessionId): void {
@@ -99,6 +103,14 @@ export function openSessionLog(options: SessionLogOptions): SessionLog {
   assertSessionId(options.sessionId);
   const { store, sessionId, events } = options;
   const streamId = options.streamId ?? streamIdForSession(sessionId);
+
+  const timedBatch = (batch: readonly SessionEvent[]): readonly SessionEvent[] => {
+    if (options.stampMissingAt !== true) {
+      return batch;
+    }
+    const now = options.now ?? Date.now;
+    return batch.map((event) => (event.at === undefined ? { ...event, at: now() } : event));
+  };
 
   const collect = async (upToSeq: number): Promise<StoredRecord<SessionEvent>[]> => {
     const out: StoredRecord<SessionEvent>[] = [];
@@ -117,9 +129,10 @@ export function openSessionLog(options: SessionLogOptions): SessionLog {
     store,
 
     async append(batch: readonly SessionEvent[]) {
-      const range = await store.append(streamId, batch);
-      if (events !== undefined && batch.length > 0) {
-        const records = batch.map((value, offset) => ({ seq: range.from + offset, value }));
+      const persisted = timedBatch(batch);
+      const range = await store.append(streamId, persisted);
+      if (events !== undefined && persisted.length > 0) {
+        const records = persisted.map((value, offset) => ({ seq: range.from + offset, value }));
         await events.emit(SESSION_EVENT_APPENDED, { sessionId, streamId, records });
       }
       return range;

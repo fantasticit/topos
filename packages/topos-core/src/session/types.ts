@@ -46,6 +46,11 @@ export type SessionId = string;
 interface SessionEventBase {
   /** 事件发生时刻（epoch 毫秒）。缺省不代表未发生，只代表没记时间。 */
   readonly at?: number;
+  /**
+   * 事件所代表操作的真实端到端耗时。只有存在明确开始与结束边界的操作才写；
+   * 瞬时事实与旧日志都缺省，消费者不得据相邻事件推算。
+   */
+  readonly durationMs?: number;
 }
 
 // ── 模型可见事件 ──────────────────────────────────────────────────────────

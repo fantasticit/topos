@@ -28,6 +28,8 @@ export interface SessionConfig {
    * 才是层级错配。
    */
   readonly events?: EventBus | undefined;
+  /** 会话事实墙钟；生产使用系统时间，测试可注入确定值。 */
+  readonly now?: (() => number) | undefined;
 }
 
 export interface SessionContext {
@@ -58,6 +60,8 @@ export function openSessionContext(
     sessionId: config.sessionId,
     ...(config.streamId === undefined ? {} : { streamId: config.streamId }),
     events: config.events ?? parent.process.registry.events,
+    stampMissingAt: true,
+    ...(config.now === undefined ? {} : { now: config.now }),
   });
   const life = createLifecycle({ level: 'session', parent });
 

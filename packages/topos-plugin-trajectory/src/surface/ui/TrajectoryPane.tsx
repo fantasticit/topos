@@ -1,7 +1,14 @@
 import { ArrowsClockwise, MagnifyingGlass, X } from '@phosphor-icons/react';
 import type { SessionReplay } from '@topos/core/observability';
 import { Button } from 'antd';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from 'react';
 import { trajectoryOf, type TrajectoryRecord } from '../../model/trajectory-model.js';
 import { filterTrajectory } from '../../model/trajectory-search.js';
 import { TrajectoryDetail } from './TrajectoryDetail.js';
@@ -11,12 +18,24 @@ import styles from './trajectory-pane.module.css';
 
 export interface TrajectoryPaneProps {
   readonly active: boolean;
+  readonly codePreview: ComponentType<TrajectoryCodePreviewProps>;
   readonly sessionId: string | null;
   readonly pulse: number;
   readonly load: (sessionId: string) => Promise<SessionReplay>;
 }
 
-export function TrajectoryPane({ active, sessionId, pulse, load }: TrajectoryPaneProps) {
+export interface TrajectoryCodePreviewProps {
+  readonly name: string;
+  readonly text: string;
+}
+
+export function TrajectoryPane({
+  active,
+  codePreview,
+  sessionId,
+  pulse,
+  load,
+}: TrajectoryPaneProps) {
   const [replay, setReplay] = useState<SessionReplay>();
   const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
@@ -160,7 +179,9 @@ export function TrajectoryPane({ active, sessionId, pulse, load }: TrajectoryPan
         ) : null}
         {body}
       </div>
-      {selected === undefined ? null : <TrajectoryDetail record={selected} onClose={closeDetail} />}
+      {selected === undefined ? null : (
+        <TrajectoryDetail codePreview={codePreview} record={selected} onClose={closeDetail} />
+      )}
     </div>
   );
 }

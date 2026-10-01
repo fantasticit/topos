@@ -10,7 +10,12 @@
  * 因此这一层里**没有一个字是给人看的文案**：所有失败都以码计数，措辞留给消费者。
  */
 import type { RunStatus } from '../protocol/events.js';
-import type { MemoryScope, SessionEvent, SessionEventType } from '../session/types.js';
+import type {
+  MemoryScope,
+  RunToolDefinition,
+  SessionEvent,
+  SessionEventType,
+} from '../session/types.js';
 import type { StoredRecord } from '../store/types.js';
 import type { ToolErrorCode } from '../tools/types.js';
 
@@ -334,11 +339,18 @@ export interface RunDetail {
  * `Record<ReplayEntryKind, string>`，这边加一档那边编译当场红。
  */
 export const REPLAY_ENTRY_KINDS = [
+  'session-started',
+  'session-forked',
   'system-prompt',
+  /** 首个模型请求前冻结的本轮工具清单。 */
+  'run-tools',
   'memory',
   'work',
   'user',
   'assistant',
+  /** 一次等待裁决的审批请求；参数从同一日志内具有相同 callId 的工具调用关联。 */
+  'approval-requested',
+  'approval-resolved',
   'compaction-summary',
   /**
    * 一次压缩的**开始与收场**（`compaction.started` / `compaction.finished`）。
@@ -354,12 +366,12 @@ export const REPLAY_ENTRY_KINDS = [
    */
   'compaction-lock',
   'subagent-report',
+  'member-wakeup',
   'notice',
   /** 配不上任何调用的工具结果。**它必须看得见**，见 `OrphanToolResult`。 */
   'orphan-tool-result',
   /**
-   * 上面九类都不是的那些（`session.started` / `session.forked` / `compaction.*`，
-   * 以及**将来新增的事件类型**）。
+   * 上面已知类型都不是的那些（主要是**将来新增的事件类型**与未登记扩展）。
    *
    * 这一档是**逃生舱**，不是垃圾桶：认不出的事件仍然占一条、仍然带着 `seq` 与
    * `eventType`。静默丢掉的话，「分块是一个划分」这条不变式就没人守得住，而缺了
@@ -371,8 +383,10 @@ export type ReplayEntryKind = (typeof REPLAY_ENTRY_KINDS)[number];
 
 export interface ReplayEntryBase {
   readonly seq: number;
-  /** 事件时刻。**日志里只有轮次留痕与 `run.settled` 带 `at`**，消息事件实测没落。 */
+  /** 事件发生或操作开始时刻；旧日志可能缺失。 */
   readonly at?: number;
+  /** 有明确起止边界的操作耗时；点事件与旧日志缺失，消费者不得推算。 */
+  readonly durationMs?: number;
 }
 
 /**
@@ -392,12 +406,31 @@ export interface ReplayToolCall {
   /** 结果状态。**缺席 = 这次调用没有结果**——运行被掐在中途，或日志被截断。 */
   readonly outcome?: 'ok' | 'error';
   readonly code?: ToolErrorCode;
-  /** 结果正文的字数。**正文本身不带**——一次运行的工具输出合起来能有几 MB。 */
+  /** 结果正文的原始字数。 */
   readonly outputChars?: number;
+  /** 结果正文的有界开头；完整正文很大时不会无界穿过诊断接口。 */
+  readonly outputPreview?: string;
+  /** `true` 表示 `outputPreview` 只是开头，不能被误认成完整结果。 */
+  readonly outputTruncated?: boolean;
   readonly resultSeq?: number;
+  /** 工具开始执行的时刻；协议 34 之前的日志缺失。 */
+  readonly at?: number;
+  /** 工具执行的真实端到端耗时；协议 34 之前的日志缺失。 */
+  readonly durationMs?: number;
 }
 
 export type ReplayEntry =
+  | (ReplayEntryBase & {
+      readonly kind: 'session-started';
+      readonly sessionId: string;
+      readonly cwd?: string;
+    })
+  | (ReplayEntryBase & {
+      readonly kind: 'session-forked';
+      readonly parentSessionId: string;
+      readonly parentSeq: number;
+      readonly seedCount: number;
+    })
   | (ReplayEntryBase & {
       readonly kind: 'system-prompt';
       readonly text: string;
@@ -405,6 +438,10 @@ export type ReplayEntry =
       readonly promptHash?: string;
       /** 本轮没有重复落盘，沿用此前已经记录、且本轮仍实际生效的提示词。 */
       readonly inherited?: boolean;
+    })
+  | (ReplayEntryBase & {
+      readonly kind: 'run-tools';
+      readonly tools: readonly RunToolDefinition[];
     })
   | (ReplayEntryBase & {
       readonly kind: 'memory';
@@ -427,7 +464,32 @@ export type ReplayEntry =
       readonly kind: 'assistant';
       /** 只调工具不说话是常态，故可缺席。 */
       readonly text?: string;
+      readonly reasoning?: string;
       readonly toolCalls: readonly ReplayToolCall[];
+    })
+  | (ReplayEntryBase & {
+      readonly kind: 'approval-requested';
+      readonly approvalId: string;
+      readonly callId: string;
+      readonly toolName: string;
+      readonly actionSummary: string;
+      readonly mode: Extract<SessionEvent, { type: 'approval.requested' }>['mode'];
+      readonly modeSource: Extract<SessionEvent, { type: 'approval.requested' }>['modeSource'];
+      readonly input?: unknown;
+      readonly malformedInput?: string;
+    })
+  | (ReplayEntryBase & {
+      readonly kind: 'approval-resolved';
+      readonly approvalId: string;
+      readonly auditId: string;
+      readonly decision: Extract<SessionEvent, { type: 'approval.resolved' }>['decision'];
+      readonly source: Extract<SessionEvent, { type: 'approval.resolved' }>['source'];
+      readonly candidateId?: string;
+      readonly matchedRuleId?: string;
+      readonly matchedRuleIds?: readonly string[];
+      readonly actualScope?: Extract<SessionEvent, { type: 'approval.resolved' }>['actualScope'];
+      readonly ruleScope?: 'user' | 'workspace' | 'session';
+      readonly ruleActive?: boolean;
     })
   | (ReplayEntryBase & {
       readonly kind: 'compaction-summary';
@@ -448,11 +510,14 @@ export type ReplayEntry =
        * ——那件事本身要看得见，否则"为什么少压了两条"在事后是答不出来的。
        */
       readonly candidateSeq?: number;
+      readonly instruction?: string;
       readonly audience?: Readonly<Record<string, string>>;
       /** `finished`：完成 / 失败 / 孤儿锁被回收。 */
       readonly outcome?: 'completed' | 'failed' | 'abandoned';
       /** `finished` 且非 `completed` 时的原因原文。 */
       readonly reason?: string;
+      /** `finished` 且完成时，对应摘要事件的日志序号。 */
+      readonly summarySeq?: number;
     })
   | (ReplayEntryBase & {
       readonly kind: 'subagent-report';
@@ -460,6 +525,13 @@ export type ReplayEntry =
       readonly subagentId: string;
       readonly status: 'completed' | 'failed' | 'interrupted';
       readonly expert?: string;
+    })
+  | (ReplayEntryBase & {
+      readonly kind: 'member-wakeup';
+      readonly text: string;
+      readonly member: string;
+      readonly workItemId: string;
+      readonly status: 'completed' | 'failed' | 'interrupted';
     })
   | (ReplayEntryBase & {
       readonly kind: 'notice';
@@ -474,6 +546,8 @@ export type ReplayEntry =
       readonly outcome: 'ok' | 'error';
       readonly code?: ToolErrorCode;
       readonly outputChars: number;
+      readonly outputPreview?: string;
+      readonly outputTruncated?: boolean;
     })
   | (ReplayEntryBase & {
       readonly kind: 'other';

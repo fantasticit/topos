@@ -7,7 +7,12 @@
 import { appendFile } from 'node:fs/promises';
 
 import { openSessionLog } from '@topos/core';
-import type { SessionEvent } from '@topos/core';
+import type {
+  ModelStreamChunk,
+  ModelTransport,
+  SessionEvent,
+  TransportRequest,
+} from '@topos/core';
 import type { SessionReplay } from '@topos/core/observability';
 import { MEMORY_CONTEXT_EVENT, memoryContextEvent } from '@topos/plugin-memory';
 import { childSessionIdOf } from '@topos/plugin-subagent';
@@ -17,7 +22,7 @@ import { dispatchControl } from '@/control.js';
 import { ToposHost } from '@/host.js';
 import type { HostSession, JsonRpcResponse } from '@/types.js';
 
-import { openWorkspace, tempHome, withHost } from './support.js';
+import { openWorkspace, provisionModel, tempHome, withHost } from './support.js';
 
 interface ReplayResult {
   readonly sessionId: string;
@@ -41,6 +46,47 @@ function usageOf(input: number) {
     turns: 1,
     wallMs: 1_234,
   };
+}
+
+const WIRE_USAGE = {
+  inputTokens: 1,
+  outputTokens: 1,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+};
+
+/** 走真实宿主运行链的最小传输层；它只负责让这一轮确定性收场。 */
+function sayingTransport(): ModelTransport {
+  return {
+    id: 'trajectory-timing-wire',
+    async *stream(_request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      yield { type: 'message_start', messageId: 'm1' };
+      yield { type: 'text_delta', text: '完成' };
+      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'usage', usage: WIRE_USAGE };
+    },
+  };
+}
+
+/** 等真实运行从 running 回到 idle；不使用固定墙钟等待。 */
+async function waitForSettledRun(host: ToposHost, sessionId: string): Promise<void> {
+  let started = false;
+  await new Promise<void>((resolve) => {
+    const stop = host.onEnvelope((envelope) => {
+      if (envelope.type !== 'status' || envelope.sessionId !== sessionId) {
+        return;
+      }
+      if (envelope.phase === 'running') {
+        started = true;
+        return;
+      }
+      if (started && envelope.phase === 'idle') {
+        stop();
+        resolve();
+      }
+    });
+    void host.submit(sessionId, '记录这一轮', 'read-only');
+  });
 }
 
 /** 一次跑成了的运行；系统提示词照实测形状写在 `run.model` **之前**。 */
@@ -107,6 +153,56 @@ function replay(host: ToposHost, params: Record<string, unknown>): Promise<JsonR
 }
 
 describe('session.replay', () => {
+  it('新会话经真实宿主运行链持久化时间事实，历史日志保持缺失', async () => {
+    await withHost(
+      async (host) => {
+        await openWorkspace(host);
+        await provisionModel(host);
+        await host.createSession('fresh', 'w1');
+        await waitForSettledRun(host, 'fresh');
+
+        const workspace = await host.workspaceOf('w1');
+        const fresh = await openSessionLog({
+          store: workspace.events,
+          sessionId: 'fresh',
+        }).records();
+        const freshAssistant = fresh.find((record) => record.value.type === 'assistant.message');
+        const freshUser = fresh.find((record) => record.value.type === 'user.message');
+        expect({
+          assistantAt: freshAssistant?.value.at,
+          assistantDuration: freshAssistant?.value.durationMs,
+          userAt: freshUser?.value.at,
+        }).toEqual({
+          assistantAt: expect.any(Number),
+          assistantDuration: expect.any(Number),
+          userAt: expect.any(Number),
+        });
+
+        await writeSession(host, 'w1', 'historical', [
+          { type: 'run.model', runId: 'old-run', model: 'demo' },
+          { type: 'assistant.message', text: '旧记录' },
+          {
+            type: 'run.settled',
+            runId: 'old-run',
+            status: 'ok',
+            usage: usageOf(1),
+            steps: 1,
+          },
+        ]);
+        const historical = resultOf<ReplayResult>(
+          await replay(host, { sessionId: 'historical' }),
+        );
+        const oldAssistant = historical.replay.runs[0]?.entries.find(
+          (entry) => entry.kind === 'assistant',
+        );
+        expect(oldAssistant).toMatchObject({ kind: 'assistant' });
+        expect(oldAssistant?.at).toBeUndefined();
+        expect(oldAssistant?.durationMs).toBeUndefined();
+      },
+      { transport: sayingTransport() },
+    );
+  });
+
   it('一条会话摊成它的每一次运行，收场与失败码都在', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

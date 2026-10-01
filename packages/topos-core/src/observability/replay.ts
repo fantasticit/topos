@@ -31,6 +31,7 @@ import {
   overlapsIn,
   scanSegment,
   segmentsOf,
+  toolOutputFieldsOf,
   type Segment,
 } from './segments.js';
 import { addUsage, ZERO_TOKENS } from './tokens.js';
@@ -240,10 +241,13 @@ function isAccountedFor(record: StoredRecord<SessionEvent>, index: number, block
   );
 }
 
-function baseOf(record: StoredRecord<SessionEvent>) {
+function baseOf(record: StoredRecord<SessionEvent>, includeDuration = true) {
   return {
     seq: record.seq,
     ...(record.value.at === undefined ? {} : { at: record.value.at }),
+    ...(includeDuration && record.value.durationMs !== undefined
+      ? { durationMs: record.value.durationMs }
+      : {}),
   };
 }
 
@@ -258,7 +262,7 @@ function entryOf(
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
 ): ReplayEntry {
   const event = record.value;
-  const base = baseOf(record);
+  const base = baseOf(record, event.type !== 'approval.resolved');
   switch (event.type) {
     case 'system.prompt':
       return {
@@ -295,6 +299,7 @@ function entryOf(
         ...base,
         kind: 'assistant',
         ...(event.text === undefined ? {} : { text: event.text }),
+        ...(event.reasoning === undefined ? {} : { reasoning: event.reasoning }),
         toolCalls: [],
       };
     default:
@@ -309,6 +314,65 @@ function entryOf(
  * 在语义上有什么分别。加新档时随便放哪一半，只要那一半没顶到上限。
  */
 function tailEntryOf(
+  event: SessionEvent,
+  base: ReturnType<typeof baseOf>,
+  extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+): ReplayEntry {
+  switch (event.type) {
+    case 'session.started':
+      return {
+        ...base,
+        kind: 'session-started',
+        sessionId: event.sessionId,
+        ...(event.cwd === undefined ? {} : { cwd: event.cwd }),
+      };
+    case 'session.forked':
+      return {
+        ...base,
+        kind: 'session-forked',
+        parentSessionId: event.parentSessionId,
+        parentSeq: event.parentSeq,
+        seedCount: event.seedCount,
+      };
+    case 'run.tools':
+      return {
+        ...base,
+        kind: 'run-tools',
+        tools: event.tools,
+      };
+    case 'approval.requested':
+      return {
+        ...base,
+        kind: 'approval-requested',
+        approvalId: event.approvalId,
+        callId: event.callId,
+        toolName: event.toolName,
+        actionSummary: event.actionSummary,
+        mode: event.mode,
+        modeSource: event.modeSource,
+      };
+    case 'approval.resolved':
+      return {
+        ...base,
+        kind: 'approval-resolved',
+        approvalId: event.approvalId,
+        auditId: event.auditId,
+        decision: event.decision,
+        source: event.source,
+        ...(event.candidateId === undefined ? {} : { candidateId: event.candidateId }),
+        ...(event.matchedRuleId === undefined ? {} : { matchedRuleId: event.matchedRuleId }),
+        ...(event.matchedRuleIds === undefined ? {} : { matchedRuleIds: event.matchedRuleIds }),
+        ...(event.actualScope === undefined ? {} : { actualScope: event.actualScope }),
+        ...(event.ruleScope === undefined ? {} : { ruleScope: event.ruleScope }),
+        ...(event.ruleActive === undefined ? {} : { ruleActive: event.ruleActive }),
+      };
+    default:
+      return finalEntryOf(event, base, extensionPayloadProjector);
+  }
+}
+
+/** `tailEntryOf` 再拆一半，只为守住复杂度与函数行数门禁。 */
+function finalEntryOf(
   event: SessionEvent,
   base: ReturnType<typeof baseOf>,
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
@@ -335,6 +399,7 @@ function tailEntryOf(
         compactionId: event.compactionId,
         throughSeq: event.throughSeq,
         candidateSeq: event.candidateSeq,
+        instruction: event.instruction,
         ...(event.audience === undefined ? {} : { audience: event.audience }),
       };
     case 'compaction.finished':
@@ -345,6 +410,7 @@ function tailEntryOf(
         compactionId: event.compactionId,
         outcome: event.outcome,
         ...(event.reason === undefined ? {} : { reason: event.reason }),
+        ...(event.summarySeq === undefined ? {} : { summarySeq: event.summarySeq }),
       };
     case 'subagent.report':
       return {
@@ -354,6 +420,15 @@ function tailEntryOf(
         subagentId: event.subagentId,
         status: event.status,
         ...(event.expert === undefined ? {} : { expert: event.expert }),
+      };
+    case 'member.wakeup':
+      return {
+        ...base,
+        kind: 'member-wakeup',
+        text: event.text,
+        member: event.member,
+        workItemId: event.workItemId,
+        status: event.status,
       };
     case 'session.notice':
       return {
@@ -371,7 +446,7 @@ function tailEntryOf(
         name: event.name,
         outcome: event.isError === true ? 'error' : 'ok',
         ...(event.code === undefined ? {} : { code: event.code }),
-        outputChars: event.output.length,
+        ...toolOutputFieldsOf(event.output),
       };
     default: {
       /*
@@ -402,8 +477,11 @@ function tailEntryOf(
 interface Pairing {
   /** 发起序号 → 那一条 `assistant.message` 上的调用。 */
   readonly byCallSeq: ReadonlyMap<number, readonly ReplayToolCall[]>;
+  /** 调用标识 → 工具调用；审批请求靠它关联已记录的原始参数。 */
+  readonly byCallId: ReadonlyMap<string, ReplayToolCall>;
   /** 已经挂到某次调用上的结果序号，这些不再单独占条目。 */
   readonly pairedResultSeqs: ReadonlySet<number>;
+  readonly approvalDurations: ReadonlyMap<string, number>;
 }
 
 /**
@@ -415,16 +493,47 @@ interface Pairing {
 function pairingOf(records: SessionRecords, block: Block): Pairing {
   const scan = scanSegment(records, rangeOf(block.from, block.to));
   const byCallSeq = new Map<number, ReplayToolCall[]>();
+  const byCallId = new Map<string, ReplayToolCall>();
   const pairedResultSeqs = new Set<number>();
+  const approvalDurations = new Map<string, number>();
   for (const call of scan.toolCalls) {
     const bucket = byCallSeq.get(call.seq) ?? [];
     bucket.push(call);
     byCallSeq.set(call.seq, bucket);
+    byCallId.set(call.callId, call);
     if (call.resultSeq !== undefined) {
       pairedResultSeqs.add(call.resultSeq);
     }
   }
-  return { byCallSeq, pairedResultSeqs };
+  for (let index = block.from; index <= block.to; index += 1) {
+    const event = records[index]?.value;
+    if (event?.type === 'approval.resolved' && event.durationMs !== undefined) {
+      approvalDurations.set(event.approvalId, event.durationMs);
+    }
+  }
+  return { byCallSeq, byCallId, pairedResultSeqs, approvalDurations };
+}
+
+function entryWithPairing(
+  entry: ReplayEntry,
+  byCallSeq: Pairing['byCallSeq'],
+  byCallId: Pairing['byCallId'],
+  approvalDurations: Pairing['approvalDurations'],
+): ReplayEntry {
+  if (entry.kind === 'assistant') {
+    return { ...entry, toolCalls: byCallSeq.get(entry.seq) ?? [] };
+  }
+  if (entry.kind !== 'approval-requested') {
+    return entry;
+  }
+  const call = byCallId.get(entry.callId);
+  const durationMs = approvalDurations.get(entry.approvalId);
+  return {
+    ...entry,
+    ...(call?.input === undefined ? {} : { input: call.input }),
+    ...(call?.malformedInput === undefined ? {} : { malformedInput: call.malformedInput }),
+    ...(durationMs === undefined ? {} : { durationMs }),
+  };
 }
 
 function entriesOf(
@@ -432,7 +541,7 @@ function entriesOf(
   block: Block,
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
 ): readonly ReplayEntry[] {
-  const { byCallSeq, pairedResultSeqs } = pairingOf(records, block);
+  const { byCallSeq, byCallId, pairedResultSeqs, approvalDurations } = pairingOf(records, block);
   const entries: ReplayEntry[] = [];
   for (let index = block.from; index <= block.to; index += 1) {
     const record = records[index];
@@ -443,9 +552,7 @@ function entriesOf(
       continue;
     }
     const entry = entryOf(record, extensionPayloadProjector);
-    entries.push(
-      entry.kind === 'assistant' ? { ...entry, toolCalls: byCallSeq.get(record.seq) ?? [] } : entry,
-    );
+    entries.push(entryWithPairing(entry, byCallSeq, byCallId, approvalDurations));
   }
   const inheritedPrompt = inheritedPromptOf(records, block, entries);
   if (inheritedPrompt !== undefined) {

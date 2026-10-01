@@ -7,6 +7,8 @@ import {
 import { inspectRun } from '@/observability/inspect';
 import { foldSessionReplay, type ExtensionReplayPayloadProjector } from '@/observability/replay';
 import type { ReplayEntry, SessionReplayRun } from '@/observability/types';
+import { failureGuidanceEvent } from '@/session/failure-guidance';
+import { languageReminderEvent } from '@/session/language-reminder';
 import type { SessionEvent } from '@/session/types';
 import type { StoredRecord } from '@/store/types';
 
@@ -130,13 +132,91 @@ describe('foldSessionReplay · 主分组是运行', () => {
 
     // 第一块把 `session.started` 与系统提示词一起收进来：它们是这次 `start()` 写的。
     expect(kindsOf(replay.runs[0] as SessionReplayRun).slice(0, 3)).toEqual([
-      'other',
+      'session-started',
       'system-prompt',
       'user',
     ]);
     // 第二次运行同理——不然每次运行前面都会挂一块「没有运行标记」的碎片。
     expect(kindsOf(replay.runs[1] as SessionReplayRun)[0]).toBe('system-prompt');
     expect(replay.runs).toHaveLength(2);
+  });
+
+  it('把本轮冻结的工具表投影为已知条目，而不是只剩 run.tools 的逃生舱记录', () => {
+    const run = runAt(
+      log(
+        runModel('r1', 'gpt-5'),
+        {
+          type: 'run.tools',
+          runId: 'r1',
+          tools: [
+            {
+              name: 'read',
+              description: '读取文件',
+              inputSchema: { type: 'object', properties: {} },
+            },
+            {
+              name: 'edit',
+              description: '编辑文件',
+              inputSchema: { type: 'object', properties: {} },
+            },
+          ],
+        },
+        runSettled({ runId: 'r1' }),
+      ),
+      0,
+    );
+
+    expect(run.entries).toContainEqual({
+      kind: 'run-tools',
+      seq: 2,
+      tools: [
+        {
+          name: 'read',
+          description: '读取文件',
+          inputSchema: { type: 'object', properties: {} },
+        },
+        {
+          name: 'edit',
+          description: '编辑文件',
+          inputSchema: { type: 'object', properties: {} },
+        },
+      ],
+    });
+  });
+
+  it('把审批请求投影为已知条目，并按调用标识关联原始工具参数', () => {
+    const run = runAt(
+      log(
+        runModel('r1', 'gpt-5'),
+        assistantMessage({
+          toolCalls: [toolCall('call-approval', 'Bash', { command: 'pnpm test' })],
+        }),
+        {
+          type: 'approval.requested',
+          approvalId: 'approval-1',
+          auditId: 'audit-1',
+          callId: 'call-approval',
+          toolName: 'Bash',
+          actionSummary: '执行项目测试',
+          mode: 'standard',
+          modeSource: 'user-default',
+        },
+        runSettled({ runId: 'r1' }),
+      ),
+      0,
+    );
+
+    expect(run.entries).toContainEqual({
+      kind: 'approval-requested',
+      seq: 3,
+      approvalId: 'approval-1',
+      callId: 'call-approval',
+      toolName: 'Bash',
+      actionSummary: '执行项目测试',
+      mode: 'standard',
+      modeSource: 'user-default',
+      input: { command: 'pnpm test' },
+    });
   });
 
   it('提示词指纹未变而没有重复落盘时，后续每次运行仍展示当时生效的提示词', () => {
@@ -163,7 +243,13 @@ describe('foldSessionReplay · 主分组是运行', () => {
   it('轮次留痕只计进「几步」，不占条目；条目里也没有运行边界那两条', () => {
     const first = runAt(twoRunLog(), 0);
 
-    expect(kindsOf(first)).toEqual(['other', 'system-prompt', 'user', 'memory', 'assistant']);
+    expect(kindsOf(first)).toEqual([
+      'session-started',
+      'system-prompt',
+      'user',
+      'memory',
+      'assistant',
+    ]);
   });
 
   /**
@@ -235,6 +321,84 @@ describe('foldSessionReplay · 工具调用与结果按 callId 配对', () => {
     expect(call?.input).toEqual({ q: 'a' });
   });
 
+  it('助手思考与工具结果正文都可回放，长结果只带有界预览并明确标记截断', () => {
+    const output = 'x'.repeat(25_000);
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      assistantMessage({
+        reasoning: '先核对工作区，再运行测试。',
+        toolCalls: [toolCall('c1', 'Bash', { command: 'pnpm test' })],
+      }),
+      toolResult({ callId: 'c1', name: 'Bash', output }),
+      runSettled({ runId: 'r1' }),
+    );
+
+    const assistant = entryAt(runAt(records, 0), 0);
+    expect(assistant).toMatchObject({
+      kind: 'assistant',
+      reasoning: '先核对工作区，再运行测试。',
+    });
+    const [call] = toolCallsOf(runAt(records, 0));
+    expect(call).toMatchObject({ outputChars: 25_000, outputTruncated: true });
+    expect(call?.outputPreview?.length).toBe(20_000);
+    expect(call?.outputPreview).toBe(output.slice(0, 20_000));
+  });
+
+  it('模型消息与工具调用保留持久化的开始时刻和真实耗时', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      assistantMessage({
+        at: 1_000,
+        durationMs: 400,
+        toolCalls: [toolCall('c1', 'Bash', { command: 'pnpm test' })],
+      }),
+      toolResult({ callId: 'c1', name: 'Bash', at: 1_400, durationMs: 250 }),
+      runSettled({ runId: 'r1' }),
+    );
+
+    const assistant = entryAt(runAt(records, 0), 0);
+    expect(assistant).toMatchObject({ kind: 'assistant', at: 1_000, durationMs: 400 });
+    const [call] = toolCallsOf(runAt(records, 0));
+    expect(call).toMatchObject({ at: 1_400, durationMs: 250 });
+  });
+
+  it('审批请求按审批标识关联结局中记录的真实等待时长', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      {
+        type: 'approval.requested',
+        approvalId: 'approval-1',
+        auditId: 'audit-1',
+        callId: 'call-1',
+        toolName: 'Bash',
+        actionSummary: '执行项目测试',
+        mode: 'standard',
+        modeSource: 'user-default',
+        at: 2_000,
+      },
+      {
+        type: 'approval.resolved',
+        approvalId: 'approval-1',
+        auditId: 'audit-1',
+        decision: 'allowed-once',
+        source: 'user',
+        at: 2_900,
+        durationMs: 900,
+      },
+      runSettled({ runId: 'r1' }),
+    );
+
+    const [requested, resolved] = runAt(records, 0).entries;
+    expect(requested).toMatchObject({
+      kind: 'approval-requested',
+      approvalId: 'approval-1',
+      at: 2_000,
+      durationMs: 900,
+    });
+    expect(resolved).toMatchObject({ kind: 'approval-resolved', at: 2_900 });
+    expect(resolved).not.toHaveProperty('durationMs');
+  });
+
   it('调了没结果：outcome 整个缺席，不是 ok 也不是 error', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
@@ -251,13 +415,25 @@ describe('foldSessionReplay · 工具调用与结果按 callId 配对', () => {
   it('有结果没调用：单独占一条条目，绝不静默丢掉', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
-      toolResult({ callId: 'ghost', name: 'Bash', isError: true, code: 'launch-failed' }),
+      toolResult({
+        callId: 'ghost',
+        name: 'Bash',
+        isError: true,
+        code: 'launch-failed',
+        output: '无法启动命令',
+      }),
       runSettled({ runId: 'r1' }),
     );
 
     const entry = entryAt(runAt(records, 0), 0);
     expect(entry.kind).toBe('orphan-tool-result');
-    expect(entry).toMatchObject({ callId: 'ghost', name: 'Bash', code: 'launch-failed' });
+    expect(entry).toMatchObject({
+      callId: 'ghost',
+      name: 'Bash',
+      code: 'launch-failed',
+      outputPreview: '无法启动命令',
+      outputTruncated: false,
+    });
   });
 });
 
@@ -419,7 +595,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     expect(entries + pairedResults + boundaries + turnNotices).toBe(records.length);
   });
 
-  it('认不出的记账事件走 other 那一档，原样带上事件类型', () => {
+  it('会话派生记录使用已知语义档，并保留来源位置与种子条数', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
       { type: 'session.forked', parentSessionId: 'p', parentSeq: 3, seedCount: 1 },
@@ -427,9 +603,11 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     );
 
     expect(entryAt(runAt(records, 0), 0)).toEqual({
-      kind: 'other',
+      kind: 'session-forked',
       seq: 2,
-      eventType: 'session.forked',
+      parentSessionId: 'p',
+      parentSeq: 3,
+      seedCount: 1,
     });
   });
 
@@ -441,7 +619,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
    * `member.wakeup` 的旧版本**会走的同一条路。断言写成整条条目而不是"不抛错"：
    * 后者在这一档退化成"整条消失"时照样绿，而整条消失才是最难发现的那种坏。
    */
-  it('新增的 member.wakeup 也走 other 那一档——老端接得住，不崩也不消失', () => {
+  it('member.wakeup 使用已知语义档，正文与协作状态不再丢失', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
       {
@@ -455,10 +633,44 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     );
 
     expect(entryAt(runAt(records, 0), 0)).toEqual({
-      kind: 'other',
+      kind: 'member-wakeup',
       seq: 2,
-      eventType: 'member.wakeup',
+      text: '成员「撰稿」已收场：工作项 w1 进了 done。',
+      member: '撰稿',
+      workItemId: 'w1',
+      status: 'completed',
     });
+  });
+
+  it('会话开始与审批结局都使用已知语义档，而不是只剩内部事件名', () => {
+    const records = log(
+      { type: 'session.started', sessionId: 's1', cwd: '/workspace' },
+      runModel('r1', 'gpt-5'),
+      {
+        type: 'approval.resolved',
+        approvalId: 'approval-1',
+        auditId: 'audit-1',
+        decision: 'allowed-once',
+        source: 'user',
+        candidateId: 'candidate-1',
+        ruleScope: 'session',
+      },
+      runSettled({ runId: 'r1' }),
+    );
+
+    expect(runAt(records, 0).entries).toEqual([
+      { kind: 'session-started', seq: 1, sessionId: 's1', cwd: '/workspace' },
+      {
+        kind: 'approval-resolved',
+        seq: 3,
+        approvalId: 'approval-1',
+        auditId: 'audit-1',
+        decision: 'allowed-once',
+        source: 'user',
+        candidateId: 'candidate-1',
+        ruleScope: 'session',
+      },
+    ]);
   });
 
   /**
@@ -518,6 +730,21 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     } finally {
       dispose();
     }
+  });
+
+  it('内置运行时提醒只向观察面提供模型实际读取的正文', () => {
+    const language = languageReminderEvent('r1');
+    const failure = failureGuidanceEvent({
+      runId: 'r1',
+      used: 6,
+      limit: 12,
+      level: 0,
+      budget: 'tool',
+      recentCodes: ['command-failed'],
+    });
+
+    expect(extensionReplayPayloadOf(language)).toEqual({ text: language.payload.text });
+    expect(extensionReplayPayloadOf(failure)).toEqual({ text: failure.payload.text });
   });
 
   it('各类消息的正文与要点都带得出来', () => {
@@ -598,6 +825,21 @@ describe('foldSessionReplay · 压缩的两个锁标记各占一档', () => {
       compactionId: 'k1',
       candidateSeq: 5,
       throughSeq: 4,
+      instruction: 'i',
+    });
+  });
+
+  it('完成标记带着摘要序号，能追到这次整理真正写入的摘要', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'compaction.finished', compactionId: 'k1', outcome: 'completed', summarySeq: 42 },
+      runSettled({ runId: 'r1' }),
+    );
+
+    expect(entryAt(runAt(records, 0), 0)).toMatchObject({
+      kind: 'compaction-lock',
+      outcome: 'completed',
+      summarySeq: 42,
     });
   });
 

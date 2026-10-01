@@ -4,6 +4,7 @@ import type {
   SessionReplay,
   SessionReplayRun,
 } from '@topos/core/observability';
+import { otherEntryProjectionOf } from './other-entry-projection.js';
 
 export type TrajectoryLane = 'input' | 'model' | 'tool';
 export type TrajectoryStatus = 'completed' | 'error' | 'running' | 'interrupted' | 'incomplete';
@@ -46,6 +47,38 @@ const snippet = (value: string | undefined, fallback: string) => {
   return normalized === undefined || normalized === '' ? fallback : normalized;
 };
 
+function toolInventorySummary(tools: Extract<ReplayEntry, { kind: 'run-tools' }>['tools']) {
+  const names = tools.slice(0, 4).map((tool) => tool.name);
+  const suffix = tools.length > names.length ? ' 等' : '';
+  const inventory = names.length === 0 ? '' : `：${names.join('、')}${suffix}`;
+  return `本轮启用 ${String(tools.length)} 个工具${inventory}`;
+}
+
+function toolInventoryText(tools: Extract<ReplayEntry, { kind: 'run-tools' }>['tools']) {
+  const heading = `本轮启用 ${String(tools.length)} 个工具`;
+  const definitions = tools.map((tool) => `${tool.name}\n${tool.description.trim()}`);
+  return definitions.length === 0 ? heading : [heading, ...definitions].join('\n\n');
+}
+
+function otherRecord(
+  common: { readonly id: string; readonly runKey: string; readonly sourceSeq: number },
+  entry: Extract<ReplayEntry, { kind: 'other' }>,
+): TrajectoryRecord {
+  const projection = otherEntryProjectionOf(entry);
+  const record = contextRecord(common, entry.kind, projection.title, projection.summary, entry);
+  return {
+    ...record,
+    status: projection.status,
+    detail: {
+      ...record.detail,
+      text: projection.text,
+      projectionState: projection.projectionState,
+      sourceMeaning: projection.sourceMeaning,
+      ...(projection.recovery === undefined ? {} : { recovery: projection.recovery }),
+    },
+  };
+}
+
 function runStatusOf(run: SessionReplayRun): TrajectoryStatus {
   if (run.status === undefined) {
     return 'running';
@@ -76,6 +109,37 @@ function toolSummaryOf(call: ReplayToolCall): string {
   return `返回 ${String(call.outputChars)} 个字符`;
 }
 
+function assistantSummaryOf(entry: Extract<ReplayEntry, { kind: 'assistant' }>): string {
+  if (entry.text !== undefined && entry.text.trim() !== '') {
+    return snippet(entry.text, '助手消息');
+  }
+  const names = entry.toolCalls.slice(0, 3).map((call) => call.name);
+  if (names.length === 0) {
+    return '空消息';
+  }
+  const suffix =
+    entry.toolCalls.length > names.length ? ` 等 ${String(entry.toolCalls.length)} 个工具` : '';
+  return `调用 ${names.join('、')}${suffix}`;
+}
+
+function assistantCallsOf(entry: Extract<ReplayEntry, { kind: 'assistant' }>) {
+  return entry.toolCalls.map((call) => ({
+    name: call.name,
+    ...(call.input === undefined ? {} : { input: call.input }),
+    ...(call.malformedInput === undefined ? {} : { malformedInput: call.malformedInput }),
+  }));
+}
+
+function approvalInputOf(entry: Extract<ReplayEntry, { kind: 'approval-requested' }>) {
+  if (entry.input !== undefined) {
+    return { toolName: entry.toolName, input: entry.input };
+  }
+  if (entry.malformedInput !== undefined) {
+    return { toolName: entry.toolName, malformedInput: entry.malformedInput };
+  }
+  return undefined;
+}
+
 function toolRecord(runKey: string, call: ReplayToolCall): TrajectoryRecord {
   return {
     id: `${runKey}:tool:${call.callId}`,
@@ -86,6 +150,8 @@ function toolRecord(runKey: string, call: ReplayToolCall): TrajectoryRecord {
     summary: toolSummaryOf(call),
     status: toolStatusOf(call),
     sourceSeq: call.seq,
+    ...(call.at === undefined ? {} : { startedAt: call.at }),
+    ...(call.durationMs === undefined ? {} : { durationMs: call.durationMs }),
     detail: {
       callId: call.callId,
       name: call.name,
@@ -93,6 +159,8 @@ function toolRecord(runKey: string, call: ReplayToolCall): TrajectoryRecord {
       ...(call.malformedInput === undefined ? {} : { malformedInput: call.malformedInput }),
       ...(call.outcome === undefined ? {} : { outcome: call.outcome }),
       ...(call.code === undefined ? {} : { code: call.code }),
+      ...(call.outputPreview === undefined ? {} : { outputPreview: call.outputPreview }),
+      ...(call.outputTruncated === undefined ? {} : { outputTruncated: call.outputTruncated }),
       ...(call.outputChars === undefined ? {} : { outputChars: call.outputChars }),
       ...(call.resultSeq === undefined ? {} : { resultSeq: call.resultSeq }),
     },
@@ -103,12 +171,110 @@ function recordIdentity(runKey: string, entry: ReplayEntry) {
   return `${runKey}:entry:${String(entry.seq)}`;
 }
 
+type ContextEntry = Extract<
+  ReplayEntry,
+  {
+    kind:
+      | 'memory'
+      | 'work'
+      | 'compaction-summary'
+      | 'session-started'
+      | 'session-forked'
+      | 'approval-resolved'
+      | 'subagent-report'
+      | 'member-wakeup'
+      | 'notice'
+      | 'compaction-lock'
+      | 'other';
+  }
+>;
+
+function contextEntryRecord(
+  common: { readonly id: string; readonly runKey: string; readonly sourceSeq: number },
+  entry: ContextEntry,
+): TrajectoryRecord {
+  switch (entry.kind) {
+    case 'session-started':
+      return contextRecord(common, entry.kind, '会话开始', '会话已开始', entry);
+    case 'session-forked':
+      return contextRecord(
+        common,
+        entry.kind,
+        '会话派生',
+        `从已有会话派生 · 复制 ${String(entry.seedCount)} 条记录`,
+        entry,
+      );
+    case 'approval-resolved':
+      return contextRecord(
+        common,
+        entry.kind,
+        '审批结果',
+        approvalDecisionSummary(entry.decision),
+        entry,
+      );
+    case 'memory':
+      return contextRecord(common, entry.kind, '记忆', entry.text, entry);
+    case 'work':
+      return contextRecord(common, entry.kind, '工作上下文', entry.text, entry);
+    case 'compaction-summary':
+      return contextRecord(common, entry.kind, '上下文摘要', entry.text, entry);
+    case 'subagent-report':
+      return contextRecord(common, entry.kind, '协作结果', entry.text, entry);
+    case 'member-wakeup':
+      return contextRecord(common, entry.kind, '协作通知', entry.text, entry);
+    case 'notice':
+      return contextRecord(common, entry.kind, '运行通知', entry.message, entry);
+    case 'compaction-lock':
+      return compactionRecord(common, entry);
+    case 'other': {
+      return otherRecord(common, entry);
+    }
+  }
+}
+
+function approvalDecisionSummary(
+  decision: Extract<ReplayEntry, { kind: 'approval-resolved' }>['decision'],
+): string {
+  switch (decision) {
+    case 'allowed-once':
+      return '已允许本次操作';
+    case 'rejected':
+      return '已拒绝本次操作';
+    case 'cancelled':
+      return '审批已取消';
+    case 'unavailable':
+      return '审批通道不可用';
+  }
+}
+
+function compactionRecord(
+  common: { readonly id: string; readonly runKey: string; readonly sourceSeq: number },
+  entry: Extract<ReplayEntry, { kind: 'compaction-lock' }>,
+): TrajectoryRecord {
+  if (entry.phase === 'started') {
+    const summary =
+      entry.throughSeq === undefined
+        ? '开始整理上下文'
+        : `开始整理上下文 · 实际整理至记录 #${String(entry.throughSeq)}`;
+    const record = contextRecord(common, entry.kind, '上下文整理', summary, entry);
+    return entry.instruction === undefined
+      ? record
+      : { ...record, detail: { ...record.detail, text: entry.instruction } };
+  }
+  const summary =
+    entry.outcome === 'completed' && entry.summarySeq !== undefined
+      ? `已完成 · 摘要写入记录 #${String(entry.summarySeq)}`
+      : (entry.reason ?? '上下文整理结束');
+  return contextRecord(common, entry.kind, '上下文整理', summary, entry);
+}
+
 function entryRecord(runKey: string, entry: ReplayEntry): TrajectoryRecord {
   const common = {
     id: recordIdentity(runKey, entry),
     runKey,
     sourceSeq: entry.seq,
     ...(entry.at === undefined ? {} : { startedAt: entry.at }),
+    ...(entry.durationMs === undefined ? {} : { durationMs: entry.durationMs }),
   };
   switch (entry.kind) {
     case 'user':
@@ -127,10 +293,32 @@ function entryRecord(runKey: string, entry: ReplayEntry): TrajectoryRecord {
         lane: 'model',
         kind: entry.kind,
         title: '助手消息',
-        summary: snippet(entry.text, `${String(entry.toolCalls.length)} 次工具调用`),
+        summary: assistantSummaryOf(entry),
         status: 'completed',
-        detail: { ...(entry.text === undefined ? {} : { text: entry.text }) },
+        detail: {
+          ...(entry.text === undefined ? {} : { text: entry.text }),
+          ...(entry.reasoning === undefined ? {} : { reasoning: entry.reasoning }),
+          ...(entry.toolCalls.length === 0 ? {} : { toolCalls: assistantCallsOf(entry) }),
+        },
       };
+    case 'approval-requested': {
+      const input = approvalInputOf(entry);
+      return {
+        ...common,
+        lane: 'tool',
+        kind: entry.kind,
+        title: '审批请求',
+        summary: `${entry.toolName} · ${snippet(entry.actionSummary, '等待审批')}`,
+        status: 'running',
+        detail: {
+          text: entry.actionSummary,
+          toolName: entry.toolName,
+          mode: entry.mode,
+          modeSource: entry.modeSource,
+          ...(input === undefined ? {} : { input }),
+        },
+      };
+    }
     case 'orphan-tool-result':
       return {
         ...common,
@@ -151,26 +339,20 @@ function entryRecord(runKey: string, entry: ReplayEntry): TrajectoryRecord {
         status: 'completed',
         detail: { ...entry },
       };
-    case 'memory':
-      return contextRecord(common, entry.kind, '记忆', entry.text, entry);
-    case 'work':
-      return contextRecord(common, entry.kind, '工作上下文', entry.text, entry);
-    case 'compaction-summary':
-      return contextRecord(common, entry.kind, '上下文摘要', entry.text, entry);
-    case 'subagent-report':
-      return contextRecord(common, entry.kind, '协作结果', entry.text, entry);
-    case 'notice':
-      return contextRecord(common, entry.kind, '运行通知', entry.message, entry);
-    case 'compaction-lock':
-      return contextRecord(
-        common,
-        entry.kind,
-        '上下文整理',
-        entry.phase === 'started' ? '开始整理上下文' : '上下文整理结束',
-        entry,
-      );
-    case 'other':
-      return contextRecord(common, entry.kind, '运行记录', entry.extType ?? entry.eventType, entry);
+    case 'run-tools': {
+      const text = toolInventoryText(entry.tools);
+      return {
+        ...common,
+        lane: 'input',
+        kind: entry.kind,
+        title: '工具清单',
+        summary: toolInventorySummary(entry.tools),
+        status: 'completed',
+        detail: { ...entry, text },
+      };
+    }
+    default:
+      return contextEntryRecord(common, entry);
   }
 }
 
