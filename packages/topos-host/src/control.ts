@@ -59,7 +59,6 @@ import { uploadStreamMethods } from './upload-stream.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
 import { workspaceBrowserMethods } from './workspace-browser-rpc.js';
 import { browseDirectoriesFor } from './directory-browse.js';
-import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { listDesktopPetsWhenEnabled } from './desktop-pet-rpc.js';
@@ -449,18 +448,6 @@ const METHODS: Record<string, MethodHandler> = {
    * 它们不可能给出互相矛盾的答案——互斥是那个字段只有一个位置，不是两处各判一次。
    */
   ...bindMethods(SUMMON_METHODS, handleSummon),
-  /*
-   * **技能页上那句「另有 N 个技能随已装专家提供，召唤后可用」的数据。**
-   *
-   * 这一条是第 5 步那个裁决的**必要配套，不是装饰**：自带技能跟着主人走之后，
-   * 用户装了一个专家却在技能页上遍寻不着他的技能，而他的动作是去技能页找，
-   * 不是去专家详情里找——把答案放在他不会去的地方等于没放。
-   *
-   * **单独一条方法，不是往 `skill.list` 上加字段**：那一条今天返回的是一个数组，
-   * 改成对象会当场打断已经在用它的界面。而这两批东西本来就不是一回事——`skill.list`
-   * 列的是「此刻取得到的」，这一条列的是「装着但这一刻看不见的」。
-   */
-  'skill.dormant': (host) => dormantExpertSkills(host),
 };
 
 function bindMethods(

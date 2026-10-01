@@ -130,7 +130,8 @@
   - [x] Skill 的标准运行装配已改由目录贡献自给：工具贡献不再要求组合根注入 `SKILL_CONFIG_KEY`，动态提示词变量和命令名称保留由通用物化器按工作区合并，安装后的目录刷新走通用平台资源。CLI 已删除 Skill 工具、提示词、变量、三层来源与 `TOPOS_SKILL_INSTALL` 接线；Host 已删除 `skill_install` 构造与同名环境开关。官方插件验收 25 文件 125 条、Host 282 文件 1630 条通过。Host 的专家包技能叠加、控制面与 App 页面仍待物理迁出。
   - [x] Skill 自检已改为 manifest `diagnostics` + runtime `diagnostic` 贡献：Skill 自己打开目标工作区并列三层来源；运行时逐项隔离异常；`@topos/doctor`、CLI、Host 与 App 只传递和渲染通用诊断结果。原 `SkillFacts`、`probeSkills` 及 CLI/Host 的 `workspaceSkillSource` 自检接线已删除。Host 控制面与 App 技能页面仍待迁出。
   - [x] Skill 安装的 `skill.install-archive` / `skill.install-dir` 已迁入插件 `control` 贡献；App 按 manifest 动态发现所有者并只走 `plugin.call`，Host 的两条专用路由、实现文件和专用行为测试已删除。
-  - [x] Skill 资产管理的 `skill.list` / `skill.avatar` / `skill.read` / `skill.write` / `skill.remove` 已迁入插件 `control` 贡献；三层来源、展示元数据、头像读取与受管目录删除规则都由插件兑现，App 不保存官方插件 id，只按 manifest 找所有者。Host 已删除技能清单、展示、读写、删除的专用实现与路由，真实 catalog 验收同时守住 `plugin.call` 正路和旧方法 `-32601`。变异检验把 `skill.list` 注册名改坏后 2 条用例变红，已逐字节还原。休眠提示、专家包技能叠加与整页 surface 仍待迁出。
+  - [x] Skill 资产管理的 `skill.list` / `skill.avatar` / `skill.read` / `skill.write` / `skill.remove` 已迁入插件 `control` 贡献；三层来源、展示元数据、头像读取与受管目录删除规则都由插件兑现，App 不保存官方插件 id，只按 manifest 找所有者。Host 已删除技能清单、展示、读写、删除的专用实现与路由，真实 catalog 验收同时守住 `plugin.call` 正路和旧方法 `-32601`。变异检验把 `skill.list` 注册名改坏后 2 条用例变红，已逐字节还原。
+  - [x] `skill.dormant` 与专家包到命名空间技能贡献的转换已迁入 Skill 插件；通用 Node 插件 API 只提供「当前进程已授信专家包」只读端口，Host 不再实现或注册任何 Skill 休眠查询，App 仍按 manifest 动态发现所有者。真实 catalog 验收守住插件正路、Host 旧方法 `-32601` 与随仓专家技能，插件单测守住 manifest 之外目录不得混入。把注册名改坏后 2 条用例变红，已还原。专家包技能的运行装配与整页 surface 仍待迁出。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
 - [x] 7.4 迁移 `@topos/plugin-image-understanding`。
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。

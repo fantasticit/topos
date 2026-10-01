@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { ControlError } from '@topos/core/plugin-control';
+import type { LoadedExpertPackage } from '@topos/core';
 import { createProcessContext, openWorkspaceContext } from '@core/composition/index';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -155,5 +156,30 @@ describe('技能插件控制面', () => {
       workspace.dispose();
       runtime.dispose();
     }
+  });
+
+  it('休眠清单只统计专家包 manifest 声明的技能，并保留提供方命名空间', async () => {
+    const home = await homeOf();
+    const declared = path.join(home, 'expert', 'skills', 'product-playbook');
+    const undeclared = path.join(home, 'expert', 'skills', 'undeclared-extra');
+    await mkdir(declared, { recursive: true });
+    await mkdir(undeclared, { recursive: true });
+    await writeFile(path.join(declared, 'SKILL.md'), '# 声明过的', 'utf8');
+    await writeFile(path.join(undeclared, 'SKILL.md'), '# 没声明的', 'utf8');
+    const pkg = {
+      root: path.join(home, 'expert'),
+      manifest: { id: 'fixture-expert', skillDirs: ['skills/product-playbook'] },
+    } as unknown as LoadedExpertPackage;
+
+    await expect(
+      handleSkillControl(
+        { home, expertPackages: { list: async () => [pkg] } },
+        'skill.dormant',
+        {},
+      ),
+    ).resolves.toEqual({
+      count: 1,
+      names: ['fixture-expert/product-playbook'],
+    });
   });
 });

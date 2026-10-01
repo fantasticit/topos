@@ -72,6 +72,8 @@ export {
   type NamespacedSkillContribution,
 } from './namespace.js';
 
+export { dormantExpertSkills, expertSkillContributionsOf } from './expert-packages.js';
+
 export {
   BUILTIN_ASSETS_DIR,
   BUILTIN_SKILLS_DIR,

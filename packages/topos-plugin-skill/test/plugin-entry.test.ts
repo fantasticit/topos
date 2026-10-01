@@ -20,6 +20,7 @@ describe('技能插件入口', () => {
       ['control', 'skill.read'],
       ['control', 'skill.write'],
       ['control', 'skill.remove'],
+      ['control', 'skill.dormant'],
       ['app-action', 'skill-command-reservations'],
       ['diagnostic', 'skill-catalog'],
     ]);

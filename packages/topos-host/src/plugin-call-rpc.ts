@@ -8,6 +8,7 @@ import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 import { assertPluginSurfaceControlSession } from './plugin-surface.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
 import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
+import { kernelExpertPackagesOf } from './kernel-plugins.js';
 
 interface LegacyControlContributionLike {
   readonly methods: readonly string[];
@@ -103,6 +104,7 @@ export async function callPluginControl(
           home: host.process.home,
           clientAppearance: createPluginClientAppearanceAccess(host),
           workspace: createPluginWorkspaceAccess(host),
+          expertPackages: { list: () => kernelExpertPackagesOf(host) },
         },
         method,
         input,

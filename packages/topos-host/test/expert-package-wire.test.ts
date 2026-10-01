@@ -19,7 +19,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
-import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
@@ -124,12 +123,10 @@ interface Outcome {
   readonly system: string;
   /** 模型问过两份目录之后，它手上真正拿到的那些字节。 */
   readonly fetched: string;
-  readonly dormant: Record<string, unknown>;
 }
 
 async function runWithExpertPackage(): Promise<Outcome> {
   const transport = recordingTransport();
-  let dormant: Record<string, unknown> = {};
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
@@ -144,14 +141,6 @@ async function runWithExpertPackage(): Promise<Outcome> {
           }
         });
       });
-      const reply = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'skill.dormant',
-      });
-      const value = (reply as { result?: unknown }).result;
-      dormant =
-        typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
     },
     {
       transport,
@@ -164,7 +153,6 @@ async function runWithExpertPackage(): Promise<Outcome> {
       transport.requests[0]?.messages.find((message) => message.role === 'system') ?? {},
     ),
     fetched: JSON.stringify(transport.requests[1]?.messages ?? []),
-    dormant,
   };
 }
 
@@ -197,23 +185,5 @@ describe('桌面宿主组合根：专家包装到模型面前', () => {
 
     expect(outcome.system).not.toContain('product-playbook');
     expect(outcome.fetched).not.toContain('product-playbook');
-  });
-
-  /*
-   * **只数这个插件带来的那些。** 这台机器上还躺着随仓预制的 15 个专家包，它们各自
-   * 也带技能，因此总数不是一个能写死的常量；而这条用例要守的从来是另一件事——
-   * **声明过的进得来、目录里躺着但没声明的不算数**。把它写成"总数是 1"是让一条真
-   * 判据搭在一个与它无关的数字上。
-   */
-  it('技能页那句话拿得到数字，名字带着「谁带来的」这个前缀', async () => {
-    const outcome = await runWithExpertPackage();
-    const names = outcome.dormant.names as readonly string[];
-    const own = names.filter((one) => one.startsWith(`${PLUGIN_ID}/`));
-
-    expect(own).toEqual([`${PLUGIN_ID}/product-playbook`]);
-    // 清单没声明的那个技能目录**不算数**，与草稿那条同一个判据。
-    expect(names).not.toContain(`${PLUGIN_ID}/undeclared-extra`);
-    // 数字与名单必须出自同一份东西：两处各算一遍的现象是「说有 N 个，列出来 M 个」。
-    expect(outcome.dormant.count).toBe(names.length);
   });
 });

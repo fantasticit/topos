@@ -179,11 +179,17 @@ describe('技能装到了模型面前', () => {
       const listed = await call(2, 'skill.list', { workspaceId: 'w1' });
       const read = await call(3, 'skill.read', { workspaceId: 'w1', name: '验收技能' });
       const removed = await call(4, 'skill.remove', { workspaceId: 'w1', name: '验收技能' });
+      const dormant = await call(5, 'skill.dormant', {});
       const legacy = await dispatchControl(host, {
         jsonrpc: '2.0',
-        id: 5,
+        id: 6,
         method: 'skill.list',
         params: { workspaceId: 'w1' },
+      });
+      const legacyDormant = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'skill.dormant',
       });
 
       expect(written).toMatchObject({ result: { name: '验收技能' } });
@@ -203,7 +209,13 @@ describe('技能装到了模型面前', () => {
       expect(removed).toMatchObject({
         result: { name: '验收技能', origin: 'workspace', removed: true },
       });
+      expect(dormant).toMatchObject({
+        result: {
+          names: expect.arrayContaining(['document-skills/docx']),
+        },
+      });
       expect(legacy).toMatchObject({ error: { code: -32601 } });
+      expect(legacyDormant).toMatchObject({ error: { code: -32601 } });
     });
   });
 

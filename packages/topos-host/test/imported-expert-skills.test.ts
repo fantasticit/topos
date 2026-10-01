@@ -4,10 +4,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { builtinExpertPackages } from '@topos/experts';
-import { skillsFollowingSummon, type SkillSource } from '@topos/plugin-skill';
+import {
+  expertSkillContributionsOf,
+  skillsFollowingSummon,
+  type SkillSource,
+} from '@topos/plugin-skill';
 
 import { EXPERT_PACKAGE_DEFAULTS } from '@/expert-package-defaults.js';
-import { expertSkillContributionsOf } from '@/expert-package-skills.js';
 
 const IMPORTED = [
   'ai-content-creator-team',

@@ -12,6 +12,7 @@ import type { PluginControlContext } from '@topos/plugin-node-api';
 
 import { createUserSkills } from './assets.js';
 import { readSkillAvatar, skillDisplayOf, skillDisplaySource } from './display.js';
+import { dormantExpertSkills } from './expert-packages.js';
 import { workspaceSkillSource } from './runtime.js';
 import { createNodeSkillSource } from './source.js';
 
@@ -21,6 +22,7 @@ export const SKILL_MANAGEMENT_METHODS = [
   'skill.read',
   'skill.write',
   'skill.remove',
+  'skill.dormant',
 ] as const;
 
 async function workspaceOf(
@@ -112,6 +114,16 @@ export async function handleSkillManagement(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (method === 'skill.dormant') {
+    const packages = context.expertPackages;
+    if (packages === undefined) {
+      throw new ControlError(
+        'SKILL_EXPERT_PACKAGES_UNAVAILABLE',
+        '当前宿主未提供专家包目录，无法列出随专家提供的技能。',
+      );
+    }
+    return dormantExpertSkills(await packages.list());
+  }
   const workspace = await workspaceOf(context, params);
   if (method === 'skill.list') {
     return listSkills(context, workspace);

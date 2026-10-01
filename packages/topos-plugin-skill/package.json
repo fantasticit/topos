@@ -41,7 +41,8 @@
         "skill.avatar",
         "skill.read",
         "skill.write",
-        "skill.remove"
+        "skill.remove",
+        "skill.dormant"
       ],
       "surfaces": [],
       "appActions": [

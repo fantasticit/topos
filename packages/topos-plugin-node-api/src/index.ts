@@ -1,6 +1,7 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import {
   boundModelProfile,
+  type LoadedExpertPackage,
   type ModelProfileDoc,
   type ProcessContext,
   type ResolvedModelProfile,
@@ -274,10 +275,16 @@ export interface PluginWorkspaceAccess {
   renameFile(workspaceId: string, directory: string, path: string, name: string): Promise<string>;
 }
 
+/** 插件读取当前进程已经通过授信与校验的专家包；加载与生命周期仍归组合根。 */
+export interface PluginExpertPackageAccess {
+  list(): Promise<readonly LoadedExpertPackage[]>;
+}
+
 export interface PluginControlContext {
   readonly home: string;
   readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
   readonly workspace?: PluginWorkspaceAccess | undefined;
+  readonly expertPackages?: PluginExpertPackageAccess | undefined;
 }
 
 export interface PluginControlContribution {

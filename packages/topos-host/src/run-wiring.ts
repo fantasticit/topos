@@ -72,6 +72,7 @@ import {
   skillPromptVars,
   skillToolExtension,
   skillsFollowingSummon,
+  expertSkillContributionsOf,
   workspaceSkillSource,
   type SkillSource,
 } from '@topos/plugin-skill';
@@ -130,7 +131,6 @@ import {
   kernelPluginPromptFlagsOf,
   kernelPluginToolsOf,
 } from './kernel-plugins.js';
-import { expertSkillContributionsOf } from './expert-package-skills.js';
 import { capabilityBlocksOf, capabilityEnabledSet, enabledModelBindingKeys } from './host.js';
 import { summonOf, teamRuntimeOf } from './run-wiring-team.js';
 import { writeSessionSummon } from './session-team.js';
@@ -417,7 +417,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * **自带技能跟着主人走**（第 5 步）。
      *
      * 递下去的是**包 id**（`summon.ref.id`），不是团队名——命名空间就是包 id
-     * （`expert-package-skills.ts`），而这条链此前恒空转正是因为这里递的是团队名：
+     * （Skill 插件的 `expert-packages.ts`），而这条链此前恒空转正是因为这里递的是团队名：
      * 两个名字空间，那个 filter 永远为空，32 份自带技能正文一条都进不了模型。
      * **它空转时不报错**，所以判据只能落在模型收到的那份清单上（`summon-wire.test.ts`）。
      *
