@@ -68,6 +68,7 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
     ...idsOf(declarations.surfaces).map((id) => `surface:${id}`),
     ...idsOf(declarations.appActions).map((id) => `app-action:${id}`),
     ...idsOf(declarations.cliCommands ?? []).map((id) => `cli-command:${id}`),
+    ...idsOf(declarations.diagnostics ?? []).map((id) => `diagnostic:${id}`),
     ...idsOf(declarations.events).map((id) => `event:${id}`),
     ...idsOf(declarations.interceptors).map((id) => `interceptor:${id}`),
     ...idsOf(declarations.backgroundServices).map((id) => `background-service:${id}`),

@@ -382,7 +382,7 @@ describe('doctor.check', () => {
    * 不是这里另写一个字面量——自检说达标而运行时按另一档装工具，是最能误导人的
    * 那种不一致，且没有任何东西会报错。
    */
-  it('没配模型时端点缺项逐项报出来，技能与沙箱档位照样有结论', async () => {
+  it('没配模型时端点缺项逐项报出来，插件诊断与沙箱档位照样有结论', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
 
@@ -398,8 +398,8 @@ describe('doctor.check', () => {
         endpointSources: facts.endpoint.sources.baseUrl,
         workspaceSource: facts.endpoint.sources.workspaceId,
         required: facts.sandbox.required,
-        skillsDiscovered: facts.skills.discovered,
-        hasSkills: facts.skills.names.length > 0,
+        diagnosticCount: facts.diagnostics.length,
+        diagnosticsHaveStatus: facts.diagnostics.every((item) => item.status.length > 0),
       }).toEqual({
         configured: false,
         // 凭据不进这张单子：本地端点不校验它，缺它不算「这台机器跑不了模型」。
@@ -408,8 +408,8 @@ describe('doctor.check', () => {
         endpointSources: 'default',
         workspaceSource: 'file',
         required: 'partial',
-        skillsDiscovered: true,
-        hasSkills: true,
+        diagnosticCount: 0,
+        diagnosticsHaveStatus: true,
       });
     });
   });

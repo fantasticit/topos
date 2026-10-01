@@ -92,6 +92,7 @@ export {
 export {
   materializeAgentContributions,
   materializePluginCommandReservations,
+  materializePluginDiagnostics,
   materializePluginPromptVars,
   type MaterializedAgentContributions,
 } from './agent-contributions.js';

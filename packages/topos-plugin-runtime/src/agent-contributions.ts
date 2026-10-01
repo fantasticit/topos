@@ -1,8 +1,10 @@
-import type { ToolExtension, WorkspaceContext } from '@topos/core';
+import type { ProcessContext, ToolExtension, WorkspaceContext } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type {
   AgentExtensionContribution,
   PluginAppActionContribution,
+  PluginDiagnosticContribution,
+  PluginDiagnosticResult,
   PluginPromptContribution,
   RunInterceptorContribution,
   ToolExtensionContribution,
@@ -78,6 +80,44 @@ export async function materializePluginCommandReservations(
     }
   }
   return Object.freeze([...names]);
+}
+
+/** 逐项隔离插件诊断失败；一个目标抛错不能吞掉平台自检或其它插件的结果。 */
+export async function materializePluginDiagnostics(
+  registry: PluginContributionRegistry | undefined,
+  context: {
+    readonly runtime: ProcessContext;
+    readonly userId: string;
+    readonly workspaceId: string;
+  },
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<readonly PluginDiagnosticResult[]> {
+  const records = (registry?.list('diagnostic') ?? []).filter(
+    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
+  );
+  return Object.freeze(
+    await Promise.all(
+      records.map(async (record) => {
+        const value = objectOf(record.value) as PluginDiagnosticContribution | undefined;
+        if (typeof value?.probe !== 'function') {
+          return {
+            title: record.id,
+            status: 'failed' as const,
+            detail: '插件诊断贡献缺少 probe 实现。',
+          };
+        }
+        try {
+          return await value.probe(context);
+        } catch (error: unknown) {
+          return {
+            title: record.id,
+            status: 'failed' as const,
+            detail: error instanceof Error ? error.message : String(error),
+          };
+        }
+      }),
+    ),
+  );
 }
 
 export function materializeAgentContributions(

@@ -128,7 +128,7 @@ export function asDoctorReport(value: unknown): DoctorReport {
   if (
     typeof body.endpoint !== 'object' ||
     typeof body.sandbox !== 'object' ||
-    typeof body.skills !== 'object'
+    !Array.isArray(body.diagnostics)
   ) {
     throw malformedReply('环境自检结果');
   }

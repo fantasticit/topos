@@ -45,6 +45,7 @@ const CONTRIBUTION_KEYS = [
   'surfaces',
   'appActions',
   'cliCommands',
+  'diagnostics',
   'events',
   'interceptors',
   'backgroundServices',
@@ -303,6 +304,10 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
         : Object.freeze(
             arrayOf(raw.cliCommands, 'toposPlugin.declares.cliCommands').map(cliCommandOf),
           ),
+    diagnostics:
+      raw.diagnostics === undefined
+        ? Object.freeze([])
+        : arrayOf(raw.diagnostics, 'toposPlugin.declares.diagnostics'),
     events: arrayOf(raw.events, 'toposPlugin.declares.events'),
     interceptors: arrayOf(raw.interceptors, 'toposPlugin.declares.interceptors'),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),

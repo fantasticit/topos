@@ -3,8 +3,8 @@
  *
  * ## 为什么是一个独立的包
  *
- * `topos doctor` 的三项探测本身很扎实（端点真发一次请求、沙箱真调一次 `confine`
- * 拿回后端与强制档位、技能真去列目录），问题只在于它住在 `topos-cli` 里，桌面
+ * `topos doctor` 的平台探测本身很扎实（端点真发一次请求、沙箱真调一次 `confine`
+ * 拿回后端与强制档位），问题只在于它住在 `topos-cli` 里，桌面
  * 一行也用不上。它自己的注释把风险写死了：「**同一份探测，两个消费者**——自检说
  * partial 而归档说 full 是最能误导人的那种不一致，而两处各写一遍探测正是它的来路」。
  *
@@ -14,7 +14,7 @@
  *
  * ```
  * @topos/doctor        类型 + 纯函数（facts → 人话、判断）。零 Node 依赖，app 可用
- * @topos/doctor/node   真探测（发请求、confine、列技能目录）。只有 cli / host 引
+ * @topos/doctor/node   真探测（发请求、confine）。只有 cli / host 引
  * ```
  *
  * 依赖方向 `core ← doctor ← {cli, host, app}`，无环。
@@ -34,7 +34,7 @@ export {
   type SandboxFacts,
   type SettingSource,
   type SettingSources,
-  type SkillFacts,
+  type DiagnosticFacts,
 } from './facts.js';
 
 export { VERDICT_LABELS, doctorReportLines, settingSourceLabel } from './report.js';

@@ -80,6 +80,30 @@ describe('统一插件清单', () => {
     expect(parsed.protocol).toEqual({ major: 1, minor: 1 });
   });
 
+  it('诊断目标只声明稳定标识，实现留在受信入口', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        protocol: '1.2',
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [],
+          appActions: [],
+          diagnostics: [{ id: 'catalog' }],
+          events: [],
+          interceptors: [],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      }),
+    );
+
+    expect(parsed.declares.diagnostics).toEqual([{ id: 'catalog' }]);
+    expect(parsed.protocol).toEqual({ major: 1, minor: 2 });
+  });
+
   it('拒绝旧 toposKernel 身份', () => {
     const legacy = JSON.stringify({
       name: '@scope/legacy-plugin',

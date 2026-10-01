@@ -235,6 +235,9 @@ function dispatchStandalone(
       env: deps.env,
       ...(deps.probeEndpoint === undefined ? {} : { probeEndpoint: deps.probeEndpoint }),
       ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+      ...(deps.pluginContributions === undefined
+        ? {}
+        : { pluginContributions: deps.pluginContributions }),
     });
   }
   if (command.kind === 'init') {

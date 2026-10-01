@@ -50,7 +50,7 @@ const FACTS = {
     required: 'partial',
     detail: '本主机上没有可用的沙箱后端',
   },
-  skills: { discovered: true, names: ['a', 'b'], detail: '列到 2 个' },
+  diagnostics: [{ title: '技能', status: 'ok', detail: '列到 2 个' }],
   sandboxRemedy: SANDBOX_REMEDY,
 };
 
@@ -136,7 +136,8 @@ async function openDiagnostics(): Promise<void> {
 }
 
 function probeState(name: string): string | null {
-  return document.querySelector(`[data-doctor-probe="${name}"]`)?.getAttribute('data-ok') ?? null;
+  const probe = name === 'skills' ? 'plugin-0' : name;
+  return document.querySelector(`[data-doctor-probe="${probe}"]`)?.getAttribute('data-ok') ?? null;
 }
 
 function metric(name: string): string | null {

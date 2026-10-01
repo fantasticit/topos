@@ -162,6 +162,29 @@ describe('插件激活事务', () => {
     await activation.revoke();
   });
 
+  it('只接受清单声明过的诊断贡献', async () => {
+    const diagnosticManifest: ToposPluginManifest = {
+      ...manifest,
+      protocol: { major: 1, minor: 2 },
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        diagnostics: [{ id: 'catalog' }],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: diagnosticManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('diagnostic', 'catalog', { probe: () => undefined });
+      },
+    });
+
+    expect(activation.missingDeclarations).toEqual([]);
+    await activation.revoke();
+  });
+
   it('后续注册失败时按逆序撤销本次已登记的贡献', async () => {
     const order: string[] = [];
 

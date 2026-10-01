@@ -1,10 +1,12 @@
 import {
   appActionContribution,
+  diagnosticContribution,
   promptContribution,
   toolExtensionContribution,
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
+import { openWorkspaceContext } from '@topos/core';
 
 import {
   skillInstallToolExtension,
@@ -41,6 +43,30 @@ const plugin: ToposPluginModule = Object.freeze({
       'skill-command-reservations',
       appActionContribution({
         reservedCommandNames: async ({ workspace }) => workspaceSkillSource(workspace).list(),
+      }),
+    );
+    registrar.register(
+      'diagnostic',
+      'skill-catalog',
+      diagnosticContribution({
+        probe: async ({ runtime, userId, workspaceId }) => {
+          const workspace = await openWorkspaceContext(runtime, {
+            userId,
+            workspaceId,
+            createIfMissing: false,
+          });
+          try {
+            const names = await workspaceSkillSource(workspace).list();
+            return {
+              title: '技能',
+              status: 'ok',
+              detail: names.length === 0 ? '工作区里没有技能目录' : `${names.length} 个`,
+              metadata: { count: names.length, names: names.join('\n') },
+            };
+          } finally {
+            workspace.dispose();
+          }
+        },
       }),
     );
   },

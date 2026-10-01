@@ -41,7 +41,7 @@ describe('报告的行结构', () => {
   it('只改技能这一项，只有技能那一行变', () => {
     const before = doctorReportLines(factsWith({}));
     const after = doctorReportLines(
-      factsWith({ skills: { discovered: false, names: [], detail: '工作区不存在' } }),
+      factsWith({ diagnostics: [{ title: '技能', status: 'failed', detail: '工作区不存在' }] }),
     );
 
     expect(before.filter((line, index) => line !== after[index]).length).toBe(1);
@@ -130,7 +130,9 @@ describe('分得开的那几组状态', () => {
 
   it('技能发现失败与"一个技能都没有"不是同一句话', () => {
     expect(
-      doctorReportLines(factsWith({ skills: { discovered: false, detail: '工作区不存在' } })),
+      doctorReportLines(
+        factsWith({ diagnostics: [{ title: '技能', status: 'failed', detail: '工作区不存在' }] }),
+      ),
     ).not.toEqual(doctorReportLines(factsWith({})));
   });
 
@@ -148,7 +150,11 @@ describe('分得开的那几组状态', () => {
 
   it('有技能与没技能不是同一句话', () => {
     expect(
-      doctorReportLines(factsWith({ skills: { names: ['alpha', 'beta'], detail: '2 个' } })),
+      doctorReportLines(
+        factsWith({
+          diagnostics: [{ title: '技能', status: 'ok', detail: '2 个', metadata: { count: 2 } }],
+        }),
+      ),
     ).not.toEqual(doctorReportLines(factsWith({})));
   });
 

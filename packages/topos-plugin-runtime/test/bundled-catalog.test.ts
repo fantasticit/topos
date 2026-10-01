@@ -34,6 +34,7 @@ function manifest(
       surfaces: [],
       appActions: [],
       cliCommands: [],
+      diagnostics: [],
       events: [],
       interceptors: [],
       backgroundServices: [],

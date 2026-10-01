@@ -20,14 +20,17 @@
  */
 import { doctorReportLines, doctorVerdict } from '@topos/doctor';
 import type {
+  DiagnosticFacts,
   DoctorFacts,
   DoctorVerdict,
   EndpointFacts,
   SandboxFacts,
-  SkillFacts,
 } from '@topos/doctor';
 import { probeDoctor, probeSandbox } from '@topos/doctor/node';
-import { workspaceSkillSource } from '@topos/plugin-skill';
+import {
+  materializePluginDiagnostics,
+  type PluginContributionRegistry,
+} from '@topos/plugin-runtime';
 import type { EndpointProbe } from '@topos/doctor/node';
 
 import { EXIT_CODES } from '../exit-codes.js';
@@ -44,7 +47,7 @@ import type { CliIo } from '../cli.js';
  * 本包的公开面（`commands/index.ts`、`report/types.ts`、`dispatch.ts`）从前引的就是
  * 这里；换成让每个调用点各自去引 `@topos/doctor`，等于为了一次搬家把无关文件全动一遍。
  */
-export type { DoctorFacts, EndpointFacts, SandboxFacts, SkillFacts, EndpointProbe };
+export type { DiagnosticFacts, DoctorFacts, EndpointFacts, SandboxFacts, EndpointProbe };
 
 export interface DoctorDeps {
   readonly io: CliIo;
@@ -53,6 +56,7 @@ export interface DoctorDeps {
   readonly timeoutMs?: number;
   /** 用户主目录（引导文件的落点）。**测试注入的就是它**。 */
   readonly homedir?: string;
+  readonly pluginContributions?: PluginContributionRegistry | undefined;
 }
 
 /**
@@ -78,10 +82,10 @@ export function collectSandboxFacts(env: EnvTable, homedir?: string): SandboxFac
 }
 
 export async function collectDoctorFacts(deps: DoctorDeps): Promise<DoctorFacts> {
-  // 一份设置，三项事实共用。各读各的话，端点那一项报的可能来自配置文件，
-  // 而技能那一项去的是另一个工作区——两句都对，合起来解释不通。
+  // 一份设置，平台与插件诊断共用。各读各的话，端点可能来自配置文件，
+  // 而插件诊断去的是另一个工作区——两句都对，合起来解释不通。
   const config = await loadSettings(deps.env, { homedir: deps.homedir });
-  // 同理，**一份运行时**：沙箱与技能必须探同一棵目录树。
+  // 同理，**一份运行时**：沙箱与插件诊断必须探同一棵目录树。
   const runtime = openProcess({
     home: resolveHome(deps.env, { homedir: deps.homedir }),
     homedir: deps.homedir,
@@ -90,18 +94,11 @@ export async function collectDoctorFacts(deps: DoctorDeps): Promise<DoctorFacts>
   try {
     return await probeDoctor({
       runtime,
-      userId: config.userId,
-      // 工作区取的是**解析后的那一个**（环境变量 > `ws use` 选中项 > 内置默认）。
-      // 少了这一层，自检报的是另一个工作区的技能。
-      workspaceId: config.workspaceId,
-      /*
-       * **技能怎么列由本包给**，`@topos/doctor` 不认识任何插件。
-       *
-       * 给的必须是**三层叠加的那一份**（`<ws>/skills` > `<home>/skills` > 包自带）
-       * ——也就是模型手里那一份。自己扫一遍工作区目录的话，自检报的数会比模型少
-       * 一大批，而那不报错：用户以为自己没有技能，模型却在用它们。
-       */
-      skillsOf: workspaceSkillSource,
+      diagnostics: await materializePluginDiagnostics(deps.pluginContributions, {
+        runtime,
+        userId: config.userId,
+        workspaceId: config.workspaceId,
+      }),
       requiredEnforcement: config.requiredEnforcement,
       endpoint: {
         baseUrl: config.endpoint?.baseUrl,

@@ -88,6 +88,7 @@ export interface PluginContributionDeclarations {
   readonly surfaces: readonly PluginSurfaceDeclaration[];
   readonly appActions: readonly unknown[];
   readonly cliCommands?: readonly PluginCliCommandDeclaration[] | undefined;
+  readonly diagnostics?: readonly unknown[] | undefined;
   readonly events: readonly unknown[];
   readonly interceptors: readonly unknown[];
   readonly backgroundServices: readonly unknown[];

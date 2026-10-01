@@ -77,21 +77,21 @@ function sandboxLines(facts: SandboxFacts): readonly string[] {
   ];
 }
 
-function skillLine(facts: DoctorFacts['skills']): string {
-  return facts.discovered
-    ? `技能：${facts.detail}${facts.names.length === 0 ? '' : `（${facts.names.join('、')}）`}`
-    : `技能：探测失败 —— ${facts.detail}`;
+function diagnosticLine(facts: DoctorFacts['diagnostics'][number]): string {
+  return facts.status === 'failed'
+    ? `${facts.title}：探测失败 —— ${facts.detail}`
+    : `${facts.title}：${facts.detail}${facts.status === 'warning' ? ' —— 需要关注' : ''}`;
 }
 
 /**
- * 报告正文。行数**不随事实变化**：沙箱那一项在两个分支上都是两行，
- * 少一行会让按下标取用的调用方全部错位。
+ * 报告正文。平台四行固定，随后每个插件诊断各占一行；沙箱在两个分支上都是两行。
+ * 调用方不得按固定总行数解释插件诊断。
  */
 export function doctorReportLines(facts: DoctorFacts): readonly string[] {
   return [
     endpointLine(facts.endpoint),
     sourceLine(facts.endpoint.sources),
     ...sandboxLines(facts.sandbox),
-    skillLine(facts.skills),
+    ...facts.diagnostics.map(diagnosticLine),
   ];
 }

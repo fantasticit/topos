@@ -130,6 +130,30 @@ export function appActionContribution(
   return Object.freeze(contribution);
 }
 
+export interface PluginDiagnosticContext {
+  readonly runtime: ProcessContext;
+  readonly userId: string;
+  readonly workspaceId: string;
+}
+
+/** 插件自有诊断的闭合结果；平台只负责执行、排序与展示，不解释插件领域字段。 */
+export interface PluginDiagnosticResult {
+  readonly title: string;
+  readonly status: 'ok' | 'warning' | 'failed';
+  readonly detail: string;
+  readonly metadata?: Readonly<Record<string, string | number | boolean>> | undefined;
+}
+
+export interface PluginDiagnosticContribution {
+  probe(context: PluginDiagnosticContext): PluginDiagnosticResult | Promise<PluginDiagnosticResult>;
+}
+
+export function diagnosticContribution(
+  contribution: PluginDiagnosticContribution,
+): PluginDiagnosticContribution {
+  return Object.freeze(contribution);
+}
+
 export interface PluginCliCommandIo {
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;

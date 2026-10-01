@@ -3,6 +3,7 @@ import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import {
   agentExtensionContribution,
   appActionContribution,
+  diagnosticContribution,
   promptContribution,
   runInterceptorContribution,
   toolExtensionContribution,
@@ -13,6 +14,7 @@ import {
   createPluginContributionRegistry,
   materializeAgentContributions,
   materializePluginCommandReservations,
+  materializePluginDiagnostics,
   materializePluginPromptVars,
 } from '@/index.js';
 
@@ -137,5 +139,45 @@ describe('command reservations', () => {
     await expect(
       materializePluginCommandReservations(registry, { workspaceId: 'w1' } as never),
     ).resolves.toEqual(['w1', 'shared']);
+  });
+});
+
+describe('diagnostic contributions', () => {
+  it('执行所有诊断且把单项异常收敛为失败结果', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/one', version: '1.0.0', generation: 1 };
+    registry.register(
+      plugin,
+      'diagnostic',
+      'healthy',
+      diagnosticContribution({
+        probe: async ({ workspaceId }) => ({
+          title: '目录',
+          status: 'ok',
+          detail: workspaceId,
+        }),
+      }),
+    );
+    registry.register(
+      plugin,
+      'diagnostic',
+      'broken',
+      diagnosticContribution({
+        probe: () => {
+          throw new Error('无法读取');
+        },
+      }),
+    );
+
+    await expect(
+      materializePluginDiagnostics(registry, {
+        runtime: {} as never,
+        userId: 'u1',
+        workspaceId: 'w1',
+      }),
+    ).resolves.toEqual([
+      { title: 'broken', status: 'failed', detail: '无法读取' },
+      { title: '目录', status: 'ok', detail: 'w1' },
+    ]);
   });
 });

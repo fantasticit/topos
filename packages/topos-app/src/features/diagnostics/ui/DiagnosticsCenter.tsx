@@ -22,6 +22,13 @@ import { RunDetailCard } from './RunDetailCard.js';
 import { RunIdChip } from './RunIdChip.js';
 import styles from './diagnostics-center.module.css';
 
+function diagnosticOk(status: 'ok' | 'warning' | 'failed'): boolean | undefined {
+  if (status === 'ok') {
+    return true;
+  }
+  return status === 'failed' ? false : undefined;
+}
+
 export function DiagnosticsCenter(props: {
   onCheck: () => Promise<DoctorReport>;
   onInspect: (query: { sessionId: string; runId: string }) => Promise<RunDetail>;
@@ -107,7 +114,7 @@ export function DiagnosticsCenter(props: {
           </p>
         )}
         {report === null ? (
-          <p className={styles.hint}>正在检测端点、沙箱与技能……</p>
+          <p className={styles.hint}>正在检测运行环境与插件……</p>
         ) : (
           <div className={styles.section} data-doctor-verdict={doctorVerdict(report.facts)}>
             {}
@@ -123,12 +130,15 @@ export function DiagnosticsCenter(props: {
               ok={report.facts.sandbox.available}
               detail={sandboxDetailOf(report)}
             />
-            <ProbeRow
-              name="skills"
-              title="技能"
-              ok={report.facts.skills.discovered}
-              detail={`${report.facts.skills.detail}（共 ${report.facts.skills.names.length} 个）`}
-            />
+            {report.facts.diagnostics.map((diagnostic, index) => (
+              <ProbeRow
+                key={`${diagnostic.title}-${index}`}
+                name={`plugin-${index}`}
+                title={diagnostic.title}
+                ok={diagnosticOk(diagnostic.status)}
+                detail={diagnostic.detail}
+              />
+            ))}
           </div>
         )}
       </section>

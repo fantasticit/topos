@@ -14,6 +14,7 @@ describe('技能插件入口', () => {
       ['prompt', SKILL_PROMPT_FLAG],
       ['cli-command', 'skill'],
       ['app-action', 'skill-command-reservations'],
+      ['diagnostic', 'skill-catalog'],
     ]);
   });
 });
