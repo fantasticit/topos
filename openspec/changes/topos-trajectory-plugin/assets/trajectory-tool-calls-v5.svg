@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="720" viewBox="0 0 1400 720">
+  <rect width="1400" height="720" fill="#f3f4f6"/>
+  <rect x="28" y="28" width="1344" height="664" rx="18" fill="#ffffff" stroke="#dedfe3"/>
+  <path d="M28 88h1344M902 88v604" stroke="#dedfe3"/>
+  <text x="72" y="66" fill="#777b84" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">对话</text>
+  <text x="140" y="66" fill="#17181b" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="600">轨迹</text>
+  <path d="M138 87h38" stroke="#17181b" stroke-width="2"/>
+  <text x="64" y="132" fill="#17181b" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" font-weight="600">第 1 次运行</text>
+  <text x="172" y="132" fill="#747780" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">1 轮 · 1 次模型请求</text>
+  <path d="M28 152h874" stroke="#ececef"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">
+    <rect x="64" y="174" width="104" height="28" rx="7" fill="#eaf6ef"/><text x="80" y="193" fill="#168a54">用户输入</text>
+    <text x="192" y="193" fill="#303238">制作个人养老金政策解读 PPT</text>
+    <rect x="46" y="214" width="836" height="52" rx="10" fill="#ededee"/>
+    <rect x="64" y="226" width="104" height="28" rx="7" fill="#eee6fb"/><text x="80" y="245" fill="#7341d8">助手消息</text>
+    <text x="192" y="245" fill="#17181b">调用 Skill</text>
+    <rect x="64" y="280" width="104" height="28" rx="7" fill="#fbf1e5"/><text x="80" y="299" fill="#b96100">Skill</text>
+    <text x="192" y="299" fill="#303238">返回 6559 个字符</text>
+  </g>
+  <rect x="902" y="88" width="470" height="604" fill="#ffffff"/>
+  <rect x="928" y="108" width="74" height="28" rx="7" fill="#f1f1f3"/>
+  <text x="942" y="127" fill="#555861" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">助手消息</text>
+  <text x="1018" y="127" fill="#17181b" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600">调用 Skill</text>
+  <path d="m1330 112 14 14m0-14-14 14" stroke="#666a73" stroke-width="1.5"/>
+  <path d="M902 150h470" stroke="#dedfe3"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">
+    <text x="928" y="180" fill="#747780">概述</text><text x="994" y="180" fill="#17181b" font-weight="600">调用</text><text x="1060" y="180" fill="#747780">来源</text>
+  </g>
+  <path d="M902 194h470" stroke="#dedfe3"/>
+  <path d="M992 193h30" stroke="#17181b" stroke-width="2"/>
+  <rect x="902" y="194" width="470" height="498" fill="#fbfbfc"/>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">
+    <text x="930" y="232" fill="#303238">[</text>
+    <text x="946" y="260" fill="#303238">{</text>
+    <text x="962" y="288" fill="#7b2cbf">"name"</text><text x="1018" y="288" fill="#303238">:</text><text x="1030" y="288" fill="#c62828">"Skill"</text><text x="1085" y="288" fill="#303238">,</text>
+    <text x="962" y="316" fill="#7b2cbf">"input"</text><text x="1018" y="316" fill="#303238">: {</text>
+    <text x="978" y="344" fill="#7b2cbf">"skill"</text><text x="1034" y="344" fill="#303238">:</text><text x="1046" y="344" fill="#c62828">"ai-nslide-headless-v1"</text>
+    <text x="962" y="372" fill="#303238">}</text>
+    <text x="946" y="400" fill="#303238">}</text>
+    <text x="930" y="428" fill="#303238">]</text>
+  </g>
+  <text x="62" y="660" fill="#747780" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">S7 · 助手工具调用可核验 · v5 · 2026-09-30</text>
+</svg>
