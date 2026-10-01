@@ -31,9 +31,16 @@ describe('模型配置表单校验', () => {
     ).toBe(true);
   });
 
-  it('Embedding 维度必须是正整数，图像默认尺寸不能全空白', () => {
+  it('Embedding 维度由平台校验，扩展用途参数原样交给插件', () => {
     const embedding = withPurpose(emptyProfileDraft('c1', 'embedding'), 'embedding');
-    const image = withPurpose(emptyProfileDraft('c1', 'image'), 'image-generation');
+    const extension = withPurpose(emptyProfileDraft('c1', 'extension'), 'acme.speech', [
+      {
+        value: 'acme.speech',
+        label: '语音合成',
+        inputModalities: ['text'],
+        outputModalities: ['audio'],
+      },
+    ]);
 
     expect(
       validProfileDraft({ ...embedding, defaults: { purpose: 'embedding', dimensions: 0 } }),
@@ -43,15 +50,10 @@ describe('模型配置表单校验', () => {
     ).toBe(true);
     expect(
       validProfileDraft({
-        ...image,
-        defaults: { purpose: 'image-generation', defaultSize: '   ' },
-      }),
-    ).toBe(false);
-    expect(
-      validProfileDraft({
-        ...image,
-        defaults: { purpose: 'image-generation', defaultSize: '1024x1024' },
+        ...extension,
+        defaults: { purpose: 'acme.speech', voice: 'calm' },
       }),
     ).toBe(true);
+    expect(extension.outputModalities).toEqual(['audio']);
   });
 });

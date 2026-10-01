@@ -10,6 +10,8 @@ import {
 } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { canPickFolderPath, pickFolderPath } from '../../platform/desktop/pick-folder.js';
+import type { ModelPurposeOption } from '@/features/models/model/model-purpose-options.js';
+import { CORE_MODEL_PURPOSE_OPTIONS } from '@/features/models/model/model-purpose-options.js';
 import {
   ONBOARDING_STEPS,
   missingSteps,
@@ -40,6 +42,7 @@ export function Onboarding(props: {
   models: readonly ListedModel[];
   currentModelId: string | null;
   modelChannels: readonly ListedModelChannel[];
+  modelPurposeOptions?: readonly ModelPurposeOption[] | undefined;
   onSaveName: (displayName: string) => void;
   /** 「先跳过」。**要落盘**——它与"填了个名字"一样是用户的一次表态。 */
   onSkipName: () => void;
@@ -74,6 +77,7 @@ export function Onboarding(props: {
             onSaveName={props.onSaveName}
             onCreateWorkspace={props.onCreateWorkspace}
             modelChannels={props.modelChannels}
+            modelPurposeOptions={props.modelPurposeOptions ?? CORE_MODEL_PURPOSE_OPTIONS}
             onModelAction={props.onModelAction}
             models={props.models}
             currentModelId={props.currentModelId}
@@ -167,6 +171,7 @@ function StepBody(props: {
   models: readonly ListedModel[];
   currentModelId: string | null;
   modelChannels: readonly ListedModelChannel[];
+  modelPurposeOptions: readonly ModelPurposeOption[];
   onSaveName: (displayName: string) => void;
   onCreateWorkspace: (workspaceId: string, root?: string) => void;
   onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -187,6 +192,7 @@ function StepBody(props: {
         models={props.models}
         currentModelId={props.currentModelId}
         channels={props.modelChannels}
+        purposeOptions={props.modelPurposeOptions}
         onModelAction={props.onModelAction}
       />
     </div>

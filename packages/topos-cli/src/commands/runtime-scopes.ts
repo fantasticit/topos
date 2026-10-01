@@ -165,12 +165,7 @@ export const CLI_PLUGIN_PROMPT_DIRS: readonly PromptDirectory[] = [
    * 目录永远在。
    */
   automationPromptDir(),
-  /*
-   * **图像那两块刻意不在这张表上，那不是漏了。** 两个包一节提示词都不贡献：
-   * 它们从前那两节逐句都是 `image_describe` / `image_generate` 自己描述的同义
-   * 复述，而系统提示词与工具描述每一轮都发，写两遍就付两遍钱。判据与守它的用例
-   * 在两个包各自的 `test/no-prompt-section.test.ts`（**两份，各守各的**）。
-   */
+  /* 插件提示词只从运行时目录贡献；组合根不列举“不贡献提示词”的具体插件。 */
 ];
 
 export function openWorkspace(

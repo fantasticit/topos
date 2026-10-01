@@ -17,6 +17,7 @@ import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AssistantProfile } from '@/features/connectors/index.js';
+import type { ModelPurposeOption } from '@/features/models/model/model-purpose-options.js';
 
 function desktopPreferencePropsOf(shell: {
   readonly keepAwake: boolean;
@@ -48,6 +49,20 @@ function desktopPreferencePropsOf(shell: {
   };
 }
 
+function modelSettingsPropsOf(shell: {
+  readonly models: readonly ListedModel[];
+  readonly modelChannels: readonly ListedModelChannel[];
+  readonly currentModelId: string | null;
+  readonly modelPurposeOptions: readonly ModelPurposeOption[];
+}) {
+  return {
+    models: shell.models,
+    modelChannels: shell.modelChannels,
+    currentModelId: shell.currentModelId,
+    modelPurposeOptions: shell.modelPurposeOptions,
+  };
+}
+
 /**
  * 设置弹窗要的那一整包入参。
  *
@@ -65,6 +80,7 @@ export function settingsPanelPropsOf(
     readonly models: readonly ListedModel[];
     readonly modelChannels: readonly ListedModelChannel[];
     readonly currentModelId: string | null;
+    readonly modelPurposeOptions: readonly ModelPurposeOption[];
     readonly lastError: string;
     readonly userName: string;
     readonly keepAwake: boolean;
@@ -117,9 +133,8 @@ export function settingsPanelPropsOf(
       dispatch({ type: 'app-shortcuts', shortcuts });
       saveAppShortcuts(shortcuts);
     },
-    models: shell.models,
-    modelChannels: shell.modelChannels,
-    currentModelId: shell.currentModelId,
+    ...modelSettingsPropsOf(shell),
+    modelPurposeOptions: shell.modelPurposeOptions,
     lastError: shell.lastError,
     onModelAction: shell.onModelAction,
     displayName: shell.userName,

@@ -127,8 +127,11 @@
   automation 独立 surface 均接受任意非空插件用途键；Host 对未知用途只做通用 JSON 保真，不再
   枚举插件用途或解释其默认参数。`image-generation.defaultSize` 的校验与消费已迁回图像生成插件。
   把 Host 的通用用途解析器临时改成拒绝合成用途 `acme.speech` 后，16 条 RPC 用例中精确 1 条变红；
-  逐字节恢复后 16/16 通过。core `system-config` 仍含旧图像/记忆绑定迁移与
-  `legacyImageGenerationRoute`，App 模型表单仍含图像用途选项；这些具体插件静态字节尚未关闭。
+  逐字节恢复后 16/16 通过。App 模型中心随后删除具体插件用途、参数字段、展示文案与遗留样式：
+  扩展用途的名称及缺省模态完全从 `CapabilityModelBinding.requirements` 投影，插件不可用时以“扩展用途”
+  降级并保留既有配置。把合成用途 `acme.speech` 的投影临时切断后，26 条定向/Wire 用例中精确 1 条
+  变红；逐字节恢复后通过。core `system-config` 仍含旧图像/记忆绑定迁移与
+  `legacyImageGenerationRoute`，这些具体插件静态字节尚未关闭。
 - 图像插件 CLI 纵切：7 条 catalog → 模型工具表 → 会话日志验收已迁入
   `@topos/plugin-acceptance/test/cli/image-wiring.test.ts`，CLI 删除图像生成包的运行依赖、Vitest alias
   与依赖审计白名单项；CLI 全包 124 个文件、1206 条用例通过。原先由 CLI 解释图像模型槽并写入

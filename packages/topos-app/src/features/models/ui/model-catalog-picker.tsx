@@ -5,6 +5,10 @@ import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import styles from './model-center.module.css';
 import {
+  CORE_MODEL_PURPOSE_OPTIONS,
+  type ModelPurposeOption,
+} from '../model/model-purpose-options.js';
+import {
   ProfileFields,
   emptyProfileDraft,
   validProfileDraft,
@@ -41,6 +45,7 @@ export function ModelCatalogPicker(props: {
   catalogLoading: boolean;
   currentModelId: string | null;
   existingAliases: readonly string[];
+  purposeOptions?: readonly ModelPurposeOption[] | undefined;
   onRetry: () => void;
   onClose: () => void;
   onSave: (profiles: readonly ProfileDraft[], defaultProfileIndex?: number) => Promise<void>;
@@ -52,6 +57,7 @@ export function ModelCatalogPicker(props: {
   const [defaultId, setDefaultId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const purposeOptions = props.purposeOptions ?? CORE_MODEL_PURPOSE_OPTIONS;
   useEffect(() => {
     if (!props.open) {
       setQuery('');
@@ -199,11 +205,14 @@ export function ModelCatalogPicker(props: {
             <span>批量设置用途</span>
             <Select
               placeholder="选择用途"
-              options={PURPOSE_OPTIONS}
+              options={purposeOptions.map(({ value, label }) => ({ value, label }))}
               onChange={(purpose: EditablePurpose) => {
                 setDrafts(
                   Object.fromEntries(
-                    Object.entries(drafts).map(([id, draft]) => [id, withPurpose(draft, purpose)]),
+                    Object.entries(drafts).map(([id, draft]) => [
+                      id,
+                      withPurpose(draft, purpose, purposeOptions),
+                    ]),
                   ),
                 );
                 setDefaultId(undefined);
@@ -229,6 +238,7 @@ export function ModelCatalogPicker(props: {
               children: (
                 <ProfileFields
                   value={draft}
+                  purposeOptions={purposeOptions}
                   remoteIdReadOnly
                   onChange={(next) => setDrafts({ ...drafts, [draft.remoteModelId]: next })}
                 />
@@ -262,13 +272,6 @@ export function ModelCatalogPicker(props: {
     </AppModal>
   );
 }
-
-const PURPOSE_OPTIONS = [
-  { value: 'chat', label: '对话' },
-  { value: 'embedding', label: '向量嵌入' },
-  { value: 'rerank', label: '重排序' },
-  { value: 'image-generation', label: '图像生成' },
-];
 
 function isChatDraft(draft: ProfileDraft): boolean {
   return (

@@ -7,6 +7,7 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { reportTo } from '@/shared/lib/report-error.js';
+import type { ModelPurposeOption } from '@/features/models/model/model-purpose-options.js';
 interface AppOnboardingProps {
   readonly externalEntry?: boolean;
   readonly onExternalAgent?: (() => void) | undefined;
@@ -19,6 +20,7 @@ interface AppOnboardingProps {
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
   readonly modelChannels: readonly import('@/platform/host/contracts/model-listings.js').ListedModelChannel[];
+  readonly modelPurposeOptions: readonly ModelPurposeOption[];
   readonly dispatchLive: (action: LiveAction) => void;
 }
 export function AppOnboarding(props: AppOnboardingProps) {
@@ -32,6 +34,7 @@ export function AppOnboarding(props: AppOnboardingProps) {
     models,
     currentModelId,
     modelChannels,
+    modelPurposeOptions,
     dispatchLive,
   } = props;
   const onboarding =
@@ -53,6 +56,7 @@ export function AppOnboarding(props: AppOnboardingProps) {
       models={models}
       currentModelId={currentModelId}
       modelChannels={modelChannels}
+      modelPurposeOptions={modelPurposeOptions}
       onSaveName={(displayName) => {
         if (bridge !== undefined) {
           void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));

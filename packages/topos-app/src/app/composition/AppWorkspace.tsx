@@ -32,6 +32,7 @@ import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { contextUsageLoader } from '@/features/conversation/data/index.js';
 import { SubmitError } from '@/features/conversation/index.js';
+import { modelPurposeOptionsOf } from '@/features/models/model/model-purpose-options.js';
 import { useCallback, useMemo, useReducer } from 'react';
 
 import { StartupCurtainGate } from '@/app/bootstrap/StartupCurtain.js';
@@ -212,6 +213,7 @@ export function AppWorkspace(props: AppProps) {
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? NO_WORKSPACES);
   const models = live.connected ? live.models : (props.models ?? []);
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;
+  const modelPurposeOptions = modelPurposeOptionsOf(live.capabilities);
   /*
    * **一打开就带着一个工作区**：上次选的那个，没有就第一个。
    *
@@ -448,6 +450,7 @@ export function AppWorkspace(props: AppProps) {
           models={models}
           currentModelId={currentModelId}
           modelChannels={modelChannels}
+          modelPurposeOptions={modelPurposeOptions}
           dispatchLive={dispatchLive}
         />
         <AppShell
@@ -496,6 +499,7 @@ export function AppWorkspace(props: AppProps) {
                     models: models,
                     modelChannels: modelChannels,
                     currentModelId: currentModelId,
+                    modelPurposeOptions,
                     lastError: live.lastError,
                     onModelAction: handleModelAction,
                     userName: live.userName,

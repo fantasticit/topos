@@ -3,6 +3,11 @@ import { ArrowCounterClockwise, CaretRight } from '@phosphor-icons/react';
 import { useId, useState, type ReactNode } from 'react';
 import { validateThinking, type ThinkingConfig } from '@topos/core/thinking';
 import { ModelThinkingFields } from './ModelThinkingFields.js';
+import {
+  CORE_MODEL_PURPOSE_OPTIONS,
+  purposeOptionOf,
+  type ModelPurposeOption,
+} from '../model/model-purpose-options.js';
 
 import { type ListedModel, type ModelModality } from '@/platform/host/contracts/model-listings.js';
 import styles from './model-profile-form.module.css';
@@ -25,13 +30,6 @@ export interface ProfileDraft {
   readonly usageScope?: string | undefined;
 }
 
-const PURPOSE_OPTIONS = [
-  { value: 'chat', label: '对话' },
-  { value: 'embedding', label: '向量嵌入' },
-  { value: 'rerank', label: '重排序' },
-  { value: 'image-generation', label: '图像生成' },
-] as const;
-
 const MODALITY_OPTIONS = [
   { value: 'text', label: '文本' },
   { value: 'image', label: '图像' },
@@ -39,13 +37,15 @@ const MODALITY_OPTIONS = [
   { value: 'video', label: '视频' },
 ] as const;
 
-export function defaultModalities(purpose: EditablePurpose): {
+export function defaultModalities(
+  purpose: EditablePurpose,
+  options: readonly ModelPurposeOption[] = CORE_MODEL_PURPOSE_OPTIONS,
+): {
   input: readonly ModelModality[];
   output: readonly ModelModality[];
 } {
-  return purpose === 'image-generation'
-    ? { input: ['text'], output: ['image'] }
-    : { input: ['text'], output: ['text'] };
+  const option = purposeOptionOf(purpose, options);
+  return { input: option.inputModalities, output: option.outputModalities };
 }
 
 export function emptyProfileDraft(channelId: string, remoteModelId = ''): ProfileDraft {
@@ -80,8 +80,12 @@ export function profileDraftOf(model: ListedModel): ProfileDraft {
   };
 }
 
-export function withPurpose(draft: ProfileDraft, purpose: EditablePurpose): ProfileDraft {
-  const modalities = defaultModalities(purpose);
+export function withPurpose(
+  draft: ProfileDraft,
+  purpose: EditablePurpose,
+  options: readonly ModelPurposeOption[] = CORE_MODEL_PURPOSE_OPTIONS,
+): ProfileDraft {
+  const modalities = defaultModalities(purpose, options);
   return {
     ...draft,
     purpose,
@@ -144,18 +148,13 @@ function validDefaults(draft: ProfileDraft): boolean {
   if (draft.purpose === 'embedding') {
     return positiveIntegerOrEmpty(defaults.dimensions as number | undefined);
   }
-  if (draft.purpose === 'image-generation') {
-    return (
-      defaults.defaultSize === undefined ||
-      (typeof defaults.defaultSize === 'string' && defaults.defaultSize.trim() !== '')
-    );
-  }
   return true;
 }
 
 export function ProfileFields(props: {
   value: ProfileDraft;
   onChange: (value: ProfileDraft) => void;
+  purposeOptions?: readonly ModelPurposeOption[] | undefined;
   remoteIdReadOnly?: boolean | undefined;
 }) {
   const formId = useId();
@@ -166,6 +165,12 @@ export function ProfileFields(props: {
     props.onChange({ ...props.value, [key]: value });
   };
   const defaults = props.value.defaults;
+  const purposeOptions = props.purposeOptions ?? CORE_MODEL_PURPOSE_OPTIONS;
+  const visiblePurposeOptions = purposeOptions.some(
+    (option) => option.value === props.value.purpose,
+  )
+    ? purposeOptions
+    : [...purposeOptions, purposeOptionOf(props.value.purpose, purposeOptions)];
   const setDefault = (key: string, value: unknown) => {
     const next: Record<string, unknown> = { ...defaults, purpose: props.value.purpose };
     if (value === null || value === undefined || value === '') {
@@ -201,9 +206,9 @@ export function ProfileFields(props: {
               id={idOf('purpose')}
               data-model-purpose="true"
               value={props.value.purpose}
-              options={[...PURPOSE_OPTIONS]}
+              options={visiblePurposeOptions.map(({ value, label }) => ({ value, label }))}
               onChange={(purpose: EditablePurpose) =>
-                props.onChange(withPurpose(props.value, purpose))
+                props.onChange(withPurpose(props.value, purpose, purposeOptions))
               }
             />
           </Form.Item>
@@ -459,18 +464,6 @@ function PurposeDefaults(props: {
           precision={0}
           value={(defaults.dimensions as number | undefined) ?? null}
           onChange={(value) => props.onChange('dimensions', value)}
-        />
-      </Form.Item>
-    );
-  }
-  if (props.value.purpose === 'image-generation') {
-    return (
-      <Form.Item label="默认图像尺寸" htmlFor={`${props.idPrefix}-default-size`}>
-        <Input
-          id={`${props.idPrefix}-default-size`}
-          data-model-default-size="true"
-          value={defaults.defaultSize as string | undefined}
-          onChange={(event) => props.onChange('defaultSize', event.target.value)}
         />
       </Form.Item>
     );

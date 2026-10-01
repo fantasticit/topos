@@ -616,9 +616,14 @@ Playwright 在标注尺寸下的确定性渲染，不包含真实插件数据、
 
 ![S-APP-02 route、转录与输入区界面槽](assets/plugin-surface-slots-v1.png)
 
+![S-APP-03 模型用途由插件目录提供](assets/model-purpose-catalog-v1.svg)
+
 屏幕职责：
 
 - `S-APP-01`：插件列表、management settings、批准态、surface 崩溃、暗色与窄窗口；
+- `S-APP-03`：模型表单保持现有布局；core 内置用途由 App 通用模型中心提供，扩展用途的名称与
+  缺省输入/输出模态从插件 manifest 的模型槽要求投影。插件不可用时保留已有配置，名称统一降级为
+  “扩展用途”，不把用途键或包名暴露给用户；App 不渲染插件专用参数字段。
 - `S-APP-02`：`route` 的 workspace layout 正常态，以及加载、停用、历史降级
   `transcript-card` 与 `composer-addon`；
 - `settings` 在详情区内打开，不以弹窗打断；窄窗口先显示单列插件列表，选择后进入详情，标题栏
