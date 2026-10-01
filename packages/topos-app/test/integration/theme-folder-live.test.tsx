@@ -46,10 +46,10 @@ function shelvedHost(shelf: { skins: unknown[] }): ReturnType<typeof createAppea
     if (method === 'desktop.settings') {
       return { appearance: { skinId: OCEAN.id, scheme: 'dark' } };
     }
-    if (method === 'desktop.skin.list') {
+    if (method === 'appearance.theme-packs') {
       return shelf.skins;
     }
-    if (method === 'desktop.remember-appearance' || method === 'desktop.skin.save') {
+    if (method === 'desktop.remember-appearance') {
       return {};
     }
     return original(method, params);

@@ -11,6 +11,8 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'appearance.tokens',
   'appearance.installThemePack',
   'appearance.applyTheme',
+  'appearance.previewThemePack',
+  'appearance.clearPreview',
   'control.call',
 ] as const;
 
@@ -40,6 +42,14 @@ export type SurfacePlatformRequest =
   | {
       readonly capability: 'appearance.applyTheme';
       readonly input: { readonly appearance: Readonly<Record<string, unknown>> };
+    }
+  | {
+      readonly capability: 'appearance.previewThemePack';
+      readonly input: { readonly pack: Readonly<Record<string, unknown>> };
+    }
+  | {
+      readonly capability: 'appearance.clearPreview';
+      readonly input: Readonly<Record<never, never>>;
     }
   | {
       readonly capability: 'control.call';
@@ -153,6 +163,13 @@ function parseAppearanceRequest(
     return exactKeys(input, ['appearance']) && appearance !== null
       ? { capability, input: { appearance } }
       : null;
+  }
+  if (capability === 'appearance.previewThemePack') {
+    const pack = recordOf(input.pack);
+    return exactKeys(input, ['pack']) && pack !== null ? { capability, input: { pack } } : null;
+  }
+  if (capability === 'appearance.clearPreview') {
+    return exactKeys(input, []) ? { capability, input: {} } : null;
   }
   return null;
 }

@@ -1,6 +1,6 @@
 import { appearanceSurfacePortOf } from '@/app/composition/appearance-surface-port.js';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
-import { NATIVE_SKIN } from '@/shared/theme/skin.js';
+import { NATIVE_SKIN, NATIVE_STYLES } from '@/shared/theme/skin.js';
 import { describe, expect, it, vi } from 'vitest';
 
 const USER_THEME = {
@@ -47,7 +47,7 @@ describe('通用外观 surface 端口', () => {
         fontSmoothing: true,
         themeId: 'native',
       },
-      themePacks: [USER_THEME],
+      themePacks: [...NATIVE_STYLES, USER_THEME],
     });
   });
 
@@ -63,7 +63,7 @@ describe('通用外观 surface 端口', () => {
     await expect(port.installThemePack({ id: 'broken' })).rejects.toThrow('主题包');
   });
 
-  it('应用主题只派发已知平台字段，忽略未知字段', async () => {
+  it('提交外观只派发已知平台字段，忽略未知字段', async () => {
     const dispatch = vi.fn<(action: AppAction) => void>();
     const port = appearanceSurfacePortOf(stateOf(), dispatch);
 
@@ -79,5 +79,43 @@ describe('通用外观 surface 端口', () => {
       { type: 'appearance', appearance: { typeSize: 16 } },
       { type: 'skin', skin: USER_THEME },
     ]);
+  });
+
+  it('预览只临时绘制结构化主题包，清除时恢复已提交状态', async () => {
+    const dispatch = vi.fn<(action: AppAction) => void>();
+    const paint = vi.fn();
+    const state = stateOf();
+    const port = appearanceSurfacePortOf(state, dispatch, paint);
+
+    await port.previewThemePack(USER_THEME);
+    expect(paint).toHaveBeenLastCalledWith(
+      {
+        font: state.font,
+        typeSize: state.typeSize,
+        monoFont: state.monoFont,
+        codeSize: state.codeSize,
+        motion: state.motion,
+        fontSmoothing: state.fontSmoothing,
+        skin: USER_THEME,
+      },
+      'light',
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+
+    await port.clearPreview();
+    expect(paint).toHaveBeenLastCalledWith(
+      {
+        font: state.font,
+        typeSize: state.typeSize,
+        monoFont: state.monoFont,
+        codeSize: state.codeSize,
+        motion: state.motion,
+        fontSmoothing: state.fontSmoothing,
+        skin: state.skin,
+      },
+      'light',
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+    await expect(port.previewThemePack({ id: 'broken' })).rejects.toThrow('主题包');
   });
 });

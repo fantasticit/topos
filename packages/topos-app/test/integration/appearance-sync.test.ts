@@ -11,7 +11,7 @@ import {
   pushAppearance,
 } from '@/features/preferences/data/appearance-sync.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { createAppearanceFakeHost, FIXTURE_APPEARANCE_PLUGIN } from '../fake-host.js';
+import { createAppearanceFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
   it('不把宿主返回的视频动作包误接成图集宠物', async () => {
@@ -146,7 +146,7 @@ describe('从宿主灌回外观', () => {
       if (method === 'desktop.settings') {
         return { composerSendShortcut: 'enter' };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [];
       }
       return original(method, params);
@@ -166,7 +166,7 @@ describe('从宿主灌回外观', () => {
       if (method === 'desktop.settings') {
         return { composerSendShortcut: 'enter' };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         throw new Error('主题清单暂时不可用');
       }
       return original(method, params);
@@ -216,7 +216,7 @@ describe('从宿主灌回外观', () => {
           appearance: { scheme: 'dark', skinId: 'user-aa', typeSize: 12 },
         };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -250,7 +250,7 @@ describe('从宿主灌回外观', () => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -286,7 +286,7 @@ describe('从宿主灌回外观', () => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -322,7 +322,7 @@ describe('从宿主灌回外观', () => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -364,7 +364,7 @@ describe('从宿主灌回外观', () => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -413,7 +413,7 @@ describe('把壁纸叠加从盘上读回来', () => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -483,52 +483,41 @@ describe('把壁纸叠加从盘上读回来', () => {
 });
 
 describe('把外观推回宿主', () => {
-  it('用户皮肤先 save，成功之后才 remember；save 失败不得改 skinId', async () => {
+  it('只写平台外观状态，主题包持久化由提供方自己的界面负责', async () => {
     const host = createAppearanceFakeHost();
-    const original = host.call.bind(host);
-    host.call = async (method, params) => {
-      if (method === 'desktop.skin.save') {
-        host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        throw new Error('图太大');
-      }
-      return original(method, params);
-    };
-
-    await expect(
-      pushAppearance(host, {
-        ...DEFAULT_APPEARANCE,
-        scheme: 'dark',
-        petVisible: true,
-        selectedPetId: 'mai-senpai',
-        petScale: 1,
-        font: 'system-ui',
-        typeSize: 15,
-        skin: {
-          schemaVersion: 1,
-          id: 'user-aa',
-          name: '我的主题',
-          origin: 'user',
-          appearance: 'dark',
-          hero: 'data:image/png;base64,aa',
-          colors: {
-            accent: '#E0B458',
-            secondary: '#7A86D8',
-            surface: '#171A2E',
-            text: '#F0E6C8',
-          },
+    await pushAppearance(host, {
+      ...DEFAULT_APPEARANCE,
+      scheme: 'dark',
+      petVisible: true,
+      selectedPetId: 'mai-senpai',
+      petScale: 1,
+      font: 'system-ui',
+      typeSize: 15,
+      skin: {
+        schemaVersion: 1,
+        id: 'user-aa',
+        name: '我的主题',
+        origin: 'user',
+        appearance: 'dark',
+        hero: 'data:image/png;base64,aa',
+        colors: {
+          accent: '#E0B458',
+          secondary: '#7A86D8',
+          surface: '#171A2E',
+          text: '#F0E6C8',
         },
-      }),
-    ).rejects.toThrow('图太大');
-    expect(host.calls.filter((entry) => entry.method === 'desktop.remember-appearance')).toEqual(
-      [],
-    );
+      },
+    });
+    expect(host.calls.filter((entry) => entry.method === 'desktop.remember-appearance')).toEqual([
+      expect.objectContaining({ params: expect.objectContaining({ skinId: 'user-aa' }) }),
+    ]);
   });
 });
 
 /**
  * **模型改完排版，屏幕要当场变。**
  *
- * 这条路是 `theme_typography` → 宿主写盘 → 宿主播 `appearance` → 界面 `adoptAppearance`。
+ * 这条路是提供方写盘 → 宿主播 `appearance` → 界面 `adoptAppearance`。
  * 它此前只把皮肤与明暗派发下去，排版那几格一律丢掉——盘上记住了、广播也收到了，
  * 而屏幕纹丝不动，要等下一次冷启动才跟上。插件那一侧的注释把这条广播称作
  * 「界面当场跟着变的唯一出口」，它当时只兑现了一半。
@@ -541,7 +530,7 @@ describe('宿主推送的外观', () => {
       if (method === 'desktop.settings') {
         return { appearance };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [];
       }
       return original(method, params);
@@ -611,7 +600,7 @@ describe('色调写法认不出的那一格当没给', () => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return [
           {
             schemaVersion: 1,
@@ -726,7 +715,7 @@ describe('必填色的写法', () => {
       if (method === 'desktop.settings') {
         return { appearance: { scheme: 'dark' } };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === 'appearance.theme-packs') {
         return rows;
       }
       return original(method, params);
@@ -826,9 +815,6 @@ describe('读盘并发', () => {
               answerSettings = resolve;
             });
           }
-          if (method === 'plugin.list') {
-            return Promise.resolve([FIXTURE_APPEARANCE_PLUGIN]);
-          }
           return Promise.resolve([]);
         },
       } as unknown as HostBridge;
@@ -837,10 +823,9 @@ describe('读盘并发', () => {
       await Promise.resolve();
       await Promise.resolve();
       expect([...asked].sort()).toEqual([
+        'appearance.theme-packs',
         'desktop.pet.list',
         'desktop.settings',
-        'plugin.call',
-        'plugin.list',
       ]);
       answerSettings({});
       await done;

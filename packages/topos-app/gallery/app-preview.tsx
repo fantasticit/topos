@@ -403,8 +403,8 @@ const CAPABILITIES: readonly CapabilityRow[] = [
   },
   { id: 'mcp', packageName: '@topos/plugin-mcp', enabled: true, selfEnabled: true },
   {
-    id: 'app-theme',
-    packageName: '@topos/plugin-app-theme',
+    id: 'fixture-theme-provider',
+    packageName: '@fixture/theme-provider',
     enabled: false,
     selfEnabled: true,
     blockedBy: 'artifact',

@@ -122,6 +122,7 @@ import {
   materializeAgentContributions,
 } from '@topos/plugin-runtime';
 import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
+import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { contextConfigOf } from './context-config.js';
@@ -245,18 +246,10 @@ interface WiringFacts {
   readonly teamAdmin: boolean;
   /** 所有模型型插件共用的只读绑定资源；组合根不解释各插件的端点协议。 */
   readonly modelBindings: PluginModelBindingAccess;
+  /** 当前能力裁决允许进入 agent 的插件所有者；不含任何具体插件标识。 */
+  readonly enabledPluginIds: ReadonlySet<string>;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
   readonly memoryOrganizer: MemoryOrganizer | undefined;
-  /**
-   * 桌面外观这一块装不装。
-   *
-   * **它进了 `CAPABILITY_BLOCKS`**，与图像那两块一样。理由写在那张表上：
-   * 外观在本轮之前**只有一个环境变量**
-   * （`TOPOS_DESKTOP_THEME`），也就是说桌面客户端的用户事实上关不掉它——他不会去
-   * 设环境变量。`capabilityStatesOf` 的优先级（钉死 > 环境变量 > 用户偏好 > 缺省开）
-   * 正是为这种「部署方拨过就锁死、没拨过用户说了算」设计的，界面上还说得出 `lockedBy`。
-   */
-  readonly appTheme: boolean;
   /** 桌面宠物工具与配置口袋同进同出；停用时模型侧也没有宠物能力。 */
   readonly desktopPet: boolean;
   /**
@@ -477,7 +470,15 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * "许不许用"，模型指派那一格答"用哪个模型"。关掉即整块不装——外发造出来也没人接。
      */
     ...models,
-    appTheme: enabled.has('app-theme'),
+    enabledPluginIds: new Set(
+      pluginCatalogOf(input.host)
+        .filter(
+          (entry) =>
+            (entry.state === 'active' || entry.state === 'degraded') &&
+            enabled.has(entry.manifest.capability.key),
+        )
+        .map((entry) => entry.manifest.id),
+    ),
     desktopPet: enabled.has('desktop-pet'),
     wiki: enabled.has('wiki') ? {} : undefined,
     automation: enabled.has('automation'),
@@ -672,12 +673,8 @@ function extensionsOf(
      */
     [SKILL_CONFIG_KEY]: { skills: facts.skills },
     ...(facts.desktopPet ? { [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home } } : {}),
-    /*
-     * **桌面外观：这一块开着才装**。它此前是宿主的 `extraTools` 里两个互斥分支中的
-     * 一个——而 `extraTools` 是一个字段，后写的把前一个整个盖掉，本文件真的为它栽过
-     * 一次。现在它由目录贡献工具扩展，走 `toolExtensions`（数组）。
-     */
-    ...(facts.appTheme ? pluginClientAppearanceExtension(input.host) : {}),
+    // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
+    ...pluginClientAppearanceExtension(input.host),
     /*
      * **知识库：这一块开着才装**，而这个键正是那一块的开关本身（那个包的文件头：
      * 不给即整块不装）。它同时是插件槽可用性事实唯一的传递路径——
@@ -832,7 +829,10 @@ async function pluginWiringOf(
 ): Promise<Partial<AgentConfig>> {
   const facts = suppliedFacts ?? (await wiringFactsOf(input));
   const extensions = extensionsOf(input, facts, memory);
-  const catalog = materializeAgentContributions(input.host.pluginContributions);
+  const catalog = materializeAgentContributions(
+    input.host.pluginContributions,
+    facts.enabledPluginIds,
+  );
   /*
    * **专家递数量，技能递有上限的名称索引。**
    *

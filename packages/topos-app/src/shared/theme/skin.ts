@@ -53,7 +53,7 @@ export interface SkinFonts {
  * `theme-tokens.ts`：给了就写、没给就撤。它们与四个色值不是同一类东西——色值是
  * **派生**的（四个颜色算出八个通道），这四组是主题直接说了算的，而且可以整组不给。
  *
- * 类型这一侧刻意**不与 `@topos/plugin-app-theme` 共享**：界面跑在 webview 里，
+ * 类型这一侧刻意**不与任何主题包生产方共享**：界面跑在 webview 里，
  * 它与宿主之间只有一条 JSON-RPC，靠 `asSkin` 逐字段挑（`appearance-sync.ts`）。
  * 共享一个类型就得让界面包依赖一个 Node 包，而那条依赖 ESLint 明令禁止。
  */
@@ -71,31 +71,6 @@ export interface SkinManifest {
   readonly radius?: Readonly<Record<string, number>> | undefined;
   readonly tones?: Readonly<Record<string, string>> | undefined;
   readonly heroComposition?: SkinComposition | undefined;
-}
-
-function idFromHero(hero: string): string {
-  let hash = 0;
-  const span = Math.min(hero.length, 240);
-  for (let i = 0; i < span; i += 1) {
-    hash = (hash * 33 + (hero.codePointAt(i) ?? 0)) >>> 0;
-  }
-  return `user-${hash.toString(16)}`;
-}
-
-export function userSkinOf(
-  hero: string,
-  palette: { readonly appearance: ColorScheme; readonly colors: SkinColors },
-  name = '我的主题',
-): SkinManifest {
-  return {
-    schemaVersion: 1,
-    id: idFromHero(hero),
-    name,
-    origin: 'user',
-    appearance: palette.appearance,
-    hero,
-    colors: palette.colors,
-  };
 }
 
 function nativeStyleOf(
@@ -152,37 +127,11 @@ export function nativeStyleKey(skin: SkinManifest): string {
   return skin.id === 'native' ? 'clear' : skin.id.replace(/^native-/, '');
 }
 
-const FALLBACK_ACCENT: readonly [number, number, number] = [36, 201, 215];
 const HEX = /^#[0-9A-F]{6}$/i;
-/** 面板色**只此一个通道**收得下透明度，末两位是 alpha（判定在 `@topos/plugin-app-theme`）。 */
+/** 面板色**只此一个通道**收得下透明度，末两位是 alpha（由主题包 schema 判定）。 */
 const HEX_ALPHA = /^#[0-9A-F]{8}$/i;
 
 type Rgb = readonly [number, number, number];
-
-export interface PixelBuffer {
-  readonly data: ArrayLike<number>;
-}
-
-export function extractPalette(image: PixelBuffer): {
-  readonly appearance: ColorScheme;
-  readonly colors: SkinColors;
-} {
-  const ranked = rankHues(image);
-  const accent = ranked[0]?.rgb ?? FALLBACK_ACCENT;
-  const second =
-    ranked.find((entry) => hueGap(entry.h, ranked[0]?.h ?? 0) > 50)?.rgb ??
-    mixRgb(accent, [255, 255, 255], 0.35);
-  const light = averageLuminance(image) > 128;
-  return {
-    appearance: light ? 'light' : 'dark',
-    colors: {
-      accent: hexOf(accent),
-      secondary: hexOf(second),
-      surface: hexOf(mixRgb(accent, light ? [252, 252, 255] : [12, 12, 18], light ? 0.92 : 0.86)),
-      text: hexOf(mixRgb(accent, light ? [16, 24, 40] : [244, 246, 252], light ? 0.82 : 0.85)),
-    },
-  };
-}
 
 /**
  * 一个 `#RRGGBB` 转成 CSS 的 **HSL 通道串**（`240 100% 50%`）。
@@ -324,56 +273,6 @@ export function surfaceFromSkin(colors: SkinColors, appearance: ColorScheme): Su
   };
 }
 
-function rankHues(image: PixelBuffer): readonly { rgb: Rgb; h: number; w: number }[] {
-  const buckets = new Map<number, { w: number; r: number; g: number; b: number; h: number }>();
-  const px = image.data;
-  for (let i = 0; i < px.length; i += 4) {
-    const r = px[i] ?? 0;
-    const g = px[i + 1] ?? 0;
-    const b = px[i + 2] ?? 0;
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    const sat = max === 0 ? 0 : (max - min) / max;
-    if (sat < 0.18 || lum < 24 || lum > 245) {
-      continue;
-    }
-    const delta = max - min || 1;
-    const hue = hueTurns(r, g, b, max, delta);
-    const bucket = (Math.round(hue) % 6) * 2 + (sat > 0.55 ? 1 : 0);
-    const entry = buckets.get(bucket) ?? { w: 0, r: 0, g: 0, b: 0, h: hue * 60 };
-    const weight = sat * sat;
-    entry.w += weight;
-    entry.r += r * weight;
-    entry.g += g * weight;
-    entry.b += b * weight;
-    buckets.set(bucket, entry);
-  }
-  return [...buckets.values()]
-    .sort((left, right) => right.w - left.w)
-    .map((entry) => ({
-      rgb: [entry.r / entry.w, entry.g / entry.w, entry.b / entry.w] as Rgb,
-      h: entry.h,
-      w: entry.w,
-    }));
-}
-
-function averageLuminance(image: PixelBuffer): number {
-  const px = image.data;
-  let sum = 0;
-  let count = 0;
-  for (let i = 0; i < px.length; i += 4) {
-    sum += 0.2126 * (px[i] ?? 0) + 0.7152 * (px[i + 1] ?? 0) + 0.0722 * (px[i + 2] ?? 0);
-    count += 1;
-  }
-  return count === 0 ? 128 : sum / count;
-}
-
-function hueGap(left: number, right: number): number {
-  const delta = Math.abs(left - right) % 360;
-  return Math.min(delta, 360 - delta);
-}
-
 function mixRgb(left: Rgb, right: Rgb, amount: number): Rgb {
   return [
     left[0] + (right[0] - left[0]) * amount,
@@ -382,20 +281,9 @@ function mixRgb(left: Rgb, right: Rgb, amount: number): Rgb {
   ];
 }
 
-function hexOf(rgb: Rgb): string {
-  return `#${rgb
-    .map((value) =>
-      Math.max(0, Math.min(255, Math.round(value)))
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')
-    .toUpperCase()}`;
-}
-
 /**
  * 面板色。**六位与八位都收**，八位的末两位是 alpha——判定在
- * `@topos/plugin-app-theme` 那一侧，本函数只负责读得出来。
+ * 主题包 schema 那一侧，本函数只负责读得出来。
  */
 function parseSurface(hex: string): readonly [Rgb, number] {
   if (HEX_ALPHA.test(hex)) {

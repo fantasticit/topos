@@ -23,12 +23,7 @@ import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
 import { DesktopPet } from '@/features/conversation/index.js';
-import {
-  AppShortcutSettings,
-  GeneralCenter,
-  PetCenter,
-  ThemeCenter,
-} from '@/features/preferences/index.js';
+import { AppShortcutSettings, GeneralCenter, PetCenter } from '@/features/preferences/index.js';
 import type {
   ComposerSendShortcut,
   InstalledDesktopPet,
@@ -39,10 +34,7 @@ import {
   type ListedModelChannel,
 } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
-import { type Appearance } from '@/shared/theme/appearance-types.js';
-import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
-import { NATIVE_SKIN, type SkinManifest } from '../../shared/theme/skin.js';
 import nav from '../shell/nav-item.module.css';
 import styles from '@/app/composition/app-settings.module.css';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
@@ -98,7 +90,6 @@ function availablePanes(props: {
     ...(props.externalAgents ? (['agent-conversation'] as const) : []),
     ...(props.assistants?.assistants === undefined ? [] : (['assistants'] as const)),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
-    'appearance',
     ...(props.desktopPetEnabled === false ? [] : (['pet'] as const)),
     'shortcuts',
     'model',
@@ -159,31 +150,6 @@ function SettingsNav(props: {
   );
 }
 
-/**
- * 外观那几格的缺省兜底。**抽成函数而不是在 JSX 里逐个 `??`**：那六个空值合并
- * 每一个都算一条分支，六条一加，`AppSettings` 的圈复杂度就顶破上限（实测 32 > 30）。
- *
- * 兜底本身是必要的：这几格在 `AppState` 上是必填的，但这个组件在用例里会被单独渲染、
- * 只喂它关心的那几格。
- */
-function appearanceFallbacks(props: {
-  font?: Appearance['font'];
-  typeSize?: Appearance['typeSize'];
-  monoFont?: Appearance['monoFont'];
-  codeSize?: Appearance['codeSize'];
-  motion?: Appearance['motion'];
-  fontSmoothing?: Appearance['fontSmoothing'];
-}): Omit<Appearance, 'skin'> {
-  return {
-    font: props.font ?? DEFAULT_APPEARANCE.font,
-    typeSize: props.typeSize ?? DEFAULT_APPEARANCE.typeSize,
-    monoFont: props.monoFont ?? DEFAULT_APPEARANCE.monoFont,
-    codeSize: props.codeSize ?? DEFAULT_APPEARANCE.codeSize,
-    motion: props.motion ?? DEFAULT_APPEARANCE.motion,
-    fontSmoothing: props.fontSmoothing ?? DEFAULT_APPEARANCE.fontSmoothing,
-  };
-}
-
 function petPane(
   visible: boolean | undefined,
   selectedPetId: string | undefined,
@@ -209,16 +175,11 @@ function petPane(
 
 export function AppSettings(props: {
   externalAgents?: ExternalAgentPort | undefined;
-  initialPane?: 'assistants' | 'appearance' | 'pet' | 'model';
+  initialPane?: 'assistants' | 'user' | 'pet' | 'model';
+  /** 保留给通用设置容器的颜色方案；不再用于装配主题插件页。 */
+  scheme?: AppState['scheme'];
   assistants?: ConnectorPort | undefined;
   onOpenAssistant?: ((assistant: AssistantProfile) => void) | undefined;
-  scheme: AppState['scheme'];
-  font?: Appearance['font'];
-  typeSize?: Appearance['typeSize'];
-  monoFont?: Appearance['monoFont'];
-  codeSize?: Appearance['codeSize'];
-  motion?: Appearance['motion'];
-  fontSmoothing?: Appearance['fontSmoothing'];
   petVisible?: boolean;
   /** 桌宠插件停用时不贡献设置入口或面板。 */
   desktopPetEnabled?: boolean;
@@ -227,8 +188,6 @@ export function AppSettings(props: {
   petIndependent?: boolean;
   onSavePetIndependent?: ((enabled: boolean) => Promise<void>) | undefined;
   pets?: readonly InstalledDesktopPet[];
-  skin?: SkinManifest;
-  skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;
   appShortcuts?: AppShortcuts;
   onSaveAppShortcuts?: ((shortcuts: AppShortcuts) => void) | undefined;
@@ -284,9 +243,9 @@ export function AppSettings(props: {
   const [pane, setPane] = useState<SettingsPane>(
     () =>
       (props.initialPane === 'pet' && props.desktopPetEnabled === false
-        ? 'appearance'
+        ? 'user'
         : props.initialPane) ??
-      (props.assistants?.assistants === undefined ? 'appearance' : 'assistants'),
+      (props.assistants?.assistants === undefined ? 'user' : 'assistants'),
   );
   /*
    * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
@@ -295,7 +254,7 @@ export function AppSettings(props: {
   const panes = availablePanes(props);
   useEffect(() => {
     if (props.desktopPetEnabled === false && pane === 'pet') {
-      setPane('appearance');
+      setPane('user');
     }
   }, [pane, props.desktopPetEnabled]);
   return (
@@ -382,15 +341,6 @@ export function AppSettings(props: {
               <AgentConversationSettings port={props.externalAgents} />
             ) : null}
             {assistantPane(pane, props, models)}
-            {pane === 'appearance' ? (
-              <ThemeCenter
-                scheme={props.scheme}
-                {...appearanceFallbacks(props)}
-                skin={props.skin ?? NATIVE_SKIN}
-                skins={props.skins ?? []}
-                dispatch={props.dispatch}
-              />
-            ) : null}
             {pane === 'pet' && props.desktopPetEnabled !== false
               ? petPane(
                   props.petVisible,

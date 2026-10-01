@@ -17,6 +17,8 @@ describe('插件界面平台能力契约', () => {
       'appearance.tokens',
       'appearance.installThemePack',
       'appearance.applyTheme',
+      'appearance.previewThemePack',
+      'appearance.clearPreview',
       'control.call',
     ]);
     expect(parseSurfacePlatformRequest('workspace.current', {})).toEqual({
@@ -69,6 +71,18 @@ describe('插件界面平台能力契约', () => {
       capability: 'appearance.applyTheme',
       input: { appearance: { scheme: 'dark', themeId: 'theme-one' } },
     });
+    expect(
+      parseSurfacePlatformRequest('appearance.previewThemePack', {
+        pack: { id: 'theme-one', heroComposition: { maskOpacity: 0.5 } },
+      }),
+    ).toEqual({
+      capability: 'appearance.previewThemePack',
+      input: { pack: { id: 'theme-one', heroComposition: { maskOpacity: 0.5 } } },
+    });
+    expect(parseSurfacePlatformRequest('appearance.clearPreview', {})).toEqual({
+      capability: 'appearance.clearPreview',
+      input: {},
+    });
   });
 
   it('拒绝未知能力、空字段、数组参数与多余字段', () => {
@@ -85,5 +99,7 @@ describe('插件界面平台能力契约', () => {
     expect(parseSurfacePlatformRequest('appearance.tokens', { extra: true })).toBeNull();
     expect(parseSurfacePlatformRequest('appearance.installThemePack', { pack: [] })).toBeNull();
     expect(parseSurfacePlatformRequest('appearance.applyTheme', { appearance: null })).toBeNull();
+    expect(parseSurfacePlatformRequest('appearance.previewThemePack', { pack: [] })).toBeNull();
+    expect(parseSurfacePlatformRequest('appearance.clearPreview', { extra: true })).toBeNull();
   });
 });

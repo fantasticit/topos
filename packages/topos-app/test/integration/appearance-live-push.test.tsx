@@ -57,10 +57,10 @@ function themedHost(current: {
     if (method === 'desktop.settings') {
       return { appearance: { ...current } };
     }
-    if (method === 'desktop.skin.list') {
+    if (method === 'appearance.theme-packs') {
       return [OCEAN, SAND];
     }
-    if (method === 'desktop.remember-appearance' || method === 'desktop.skin.save') {
+    if (method === 'desktop.remember-appearance') {
       return {};
     }
     return original(method, params);

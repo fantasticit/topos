@@ -8,6 +8,7 @@ import { parseToposPluginManifest } from '@topos/plugin-contract';
 const WORKSPACE_ROOT = path.resolve(process.cwd(), '../..');
 const PLATFORM_PACKAGES = ['topos-core', 'topos-host', 'topos-app', 'topos-cli', 'topos-desktop'];
 const MIGRATED_PLUGIN_PACKAGES = [
+  'topos-plugin-app-theme',
   'topos-plugin-image-understanding',
   'topos-plugin-image-generation',
 ] as const;
@@ -97,15 +98,26 @@ function ownedIdentifiers(): readonly string[] {
   return [...identifiers].sort();
 }
 
+function escaped(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+function containsIdentifier(text: string, identifier: string): boolean {
+  if (/^[A-Za-z0-9_-]+$/u.test(identifier)) {
+    return new RegExp(`(?<![A-Za-z0-9_@-])${escaped(identifier)}(?![A-Za-z0-9_-])`, 'u').test(text);
+  }
+  return text.includes(identifier);
+}
+
 describe('已迁移插件的平台零侵入门禁', () => {
-  it('core、host、app、cli、desktop 整棵文本树不复制图像插件所有的标识', () => {
+  it('core、host、app、cli、desktop 整棵文本树不复制已关闭插件所有的标识', () => {
     const identifiers = ownedIdentifiers();
     const leaks = PLATFORM_PACKAGES.flatMap((packageName) => {
       const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
       return textFilesIn(root).flatMap((file) => {
         const text = readFileSync(file, 'utf8');
         return identifiers
-          .filter((identifier) => text.includes(identifier))
+          .filter((identifier) => containsIdentifier(text, identifier))
           .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
       });
     });

@@ -646,7 +646,7 @@ async function bootSidecar(
    *
    * 留着它的后果实测过：后台服务崩了之后重启也崩，而 `state.hello` 还是上一条
    * 已死的 port/token。刷新页面拿到的是这份死凭证，WS 连不上、bridge 造不出来，
-   * 于是界面**一个请求都不发**（连 `desktop.skin.list` 都没有），看起来像"主题
+   * 于是界面**一个请求都不发**（连 `appearance.theme-packs` 都没有），看起来像"主题
    * 功能没接线"。清掉之后 `/__topos-host` 返回空，界面走"没有宿主"那条明路。
    */
   const connected = await open().catch((error: unknown) => {

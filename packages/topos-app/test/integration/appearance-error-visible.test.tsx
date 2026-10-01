@@ -1,8 +1,5 @@
 /**
- * Wire：外观保存失败要**在界面上**看得见。
- *
- * 钩子那一侧已经把失败交出去了（`appearance-push-failure.test.tsx`），但接线漏掉
- * 一样等于无声——这正是本仓库反复栽的那类账（有实现、有用例、没人调）。
+ * Wire：平台外观状态保存失败要**在界面上**看得见。
  * 判据是已有的错误出口结构标志 `data-host-error`，不断言文案。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
@@ -10,10 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
-import { userSkinOf } from '@/shared/theme/skin.js';
+import { themePackFixture } from '../fixtures/theme-pack.js';
 import { createAppearanceFakeHost } from '../fake-host.js';
 
-const pictured = userSkinOf('data:image/png;base64,aa', {
+const pictured = themePackFixture('data:image/png;base64,aa', {
   appearance: 'dark',
   colors: {
     accent: '#E0B458',
@@ -34,11 +31,11 @@ afterEach(() => {
 });
 
 describe('外观存不下去要看得见', () => {
-  it('宿主拒了 skin.save，界面上出现错误出口', async () => {
+  it('宿主拒绝保存外观状态时，界面上出现错误出口', async () => {
     const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
-      if (method === 'desktop.skin.save') {
+      if (method === 'desktop.remember-appearance') {
         throw new Error('宿主通道已断开。');
       }
       return original(method, params);

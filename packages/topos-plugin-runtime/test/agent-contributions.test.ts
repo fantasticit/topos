@@ -46,4 +46,19 @@ describe('agent contributions', () => {
       runInterceptors: [interceptor],
     });
   });
+
+  it('组合根给出启用所有者集合时，停用插件的全部 agent 贡献都不可见', () => {
+    const registry = createPluginContributionRegistry();
+    const enabled = { id: '@fixture/enabled', version: '1.0.0', generation: 1 };
+    const disabled = { id: '@fixture/disabled', version: '1.0.0', generation: 1 };
+    const enabledTool: ToolExtension = () => [];
+    const disabledTool: ToolExtension = () => [];
+    registry.register(enabled, 'tool', 'enabled', toolExtensionContribution(enabledTool));
+    registry.register(disabled, 'tool', 'disabled', toolExtensionContribution(disabledTool));
+
+    expect(materializeAgentContributions(registry, new Set([enabled.id]))).toMatchObject({
+      catalogActive: true,
+      toolExtensions: [enabledTool],
+    });
+  });
 });

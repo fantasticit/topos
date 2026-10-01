@@ -13,6 +13,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+import { PLUGIN_APPEARANCE_THEME_PACKS_METHOD, controlContribution } from '@topos/plugin-node-api';
 
 import { dispatchControl } from '@/control.js';
 import { readDesktopConfig } from '@/desktop-config.js';
@@ -37,6 +39,65 @@ async function call(
 }
 
 describe('桌面状态经控制面写下去', () => {
+  it('外观主题包只经标准提供方聚合，空目录明确降级为空清单', async () => {
+    const registry = createPluginContributionRegistry();
+    const handle = vi.fn(async () => [{ id: 'fixture-theme', name: '夹具主题' }]);
+    registry.register(
+      { id: '@fixture/appearance-provider', version: '1.0.0', generation: 1 },
+      'control',
+      PLUGIN_APPEARANCE_THEME_PACKS_METHOD,
+      controlContribution([PLUGIN_APPEARANCE_THEME_PACKS_METHOD], handle),
+    );
+    const catalog = [
+      {
+        manifest: {
+          id: '@fixture/appearance-provider',
+          version: '1.0.0',
+          protocol: { major: 1, minor: 0 },
+          runtime: { entry: 'dist/plugin.js' },
+          capability: {
+            key: 'appearance-provider',
+            title: '外观提供方',
+            description: '测试标准外观主题包提供方。',
+            defaultEnabled: true,
+            dependencies: [],
+            requires: [],
+            modelSlots: [],
+          },
+          declares: {
+            tools: [],
+            prompts: [],
+            controls: [PLUGIN_APPEARANCE_THEME_PACKS_METHOD],
+            surfaces: [],
+            appActions: [],
+            events: [],
+            interceptors: [],
+            backgroundServices: [],
+            providedSlots: [],
+            consumedSlots: [],
+          },
+        },
+        source: 'bundled' as const,
+        packageRoot: '/fixture/appearance-provider',
+        digest: 'sha256:appearance-provider',
+        state: 'active' as const,
+      },
+    ];
+
+    await withHost(
+      async (host) => {
+        expect(await call(host, 'appearance.theme-packs')).toMatchObject({
+          result: [{ id: 'fixture-theme', name: '夹具主题' }],
+        });
+        expect(handle).toHaveBeenCalledOnce();
+      },
+      { pluginCatalog: catalog, pluginContributions: registry },
+    );
+    await withHost(async (host) => {
+      expect(await call(host, 'appearance.theme-packs')).toMatchObject({ result: [] });
+    });
+  });
+
   it('后台运行、桌宠独立运行与客户端通知经控制面保存，且不覆盖现有设置', async () => {
     await withHost(async (host, home) => {
       await call(host, 'desktop.remember-workspace', { workspaceId: 'w1' });

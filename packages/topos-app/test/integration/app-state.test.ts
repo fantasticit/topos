@@ -7,7 +7,7 @@ import {
   matchingSkills,
   type LaunchpadAsset,
 } from '@/features/skill-catalog/model/launchpad-asset.js';
-import { userSkinOf } from '@/shared/theme/skin.js';
+import { themePackFixture } from '../fixtures/theme-pack.js';
 
 const assets: readonly LaunchpadAsset[] = [
   { kind: 'skill', id: 'alpha', workspaceId: 'w1', summary: 'slides' },
@@ -58,7 +58,7 @@ describe('外观状态', () => {
   });
 
   it('选用用户皮肤会记下并切到它的深浅', () => {
-    const skin = userSkinOf('data:image/png;base64,aa', {
+    const skin = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: {
         accent: '#E0B458',
@@ -76,7 +76,7 @@ describe('外观状态', () => {
   });
 
   it('从宿主灌回的皮肤和字号会盖过缺省', () => {
-    const skin = userSkinOf('data:image/png;base64,aa', {
+    const skin = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: {
         accent: '#E0B458',
@@ -101,7 +101,7 @@ describe('外观状态', () => {
    * 从图片建的主题一律叫「我的主题」，按名字折叠会把几张互不相干的壁纸吞掉。
    */
   it('灌回的清单里同一个 id 出现两次时只留一条，且留先来的那条', () => {
-    const first = userSkinOf('data:image/png;base64,aa', {
+    const first = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
     });
@@ -117,11 +117,11 @@ describe('外观状态', () => {
   });
 
   it('同名不同 id 的两张都留着——名字不是身份', () => {
-    const one = userSkinOf('data:image/png;base64,aa', {
+    const one = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
     });
-    const other = userSkinOf('data:image/png;base64,bb', {
+    const other = themePackFixture('data:image/png;base64,bb', {
       appearance: 'dark',
       colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
     });
@@ -135,7 +135,7 @@ describe('外观状态', () => {
   });
 
   it('正在用的那张已经在清单里时不再补一条', () => {
-    const skin = userSkinOf('data:image/png;base64,aa', {
+    const skin = themePackFixture('data:image/png;base64,aa', {
       appearance: 'dark',
       colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
     });

@@ -18,7 +18,7 @@ export interface AppearanceSnapshot extends Appearance {
  * 缺了就落回 `DEFAULT_APPEARANCE`，而不是让整份灌回作废。
  *
  * 与 `Appearance` 的差别只有两处：这里存的是 `skinId` 而不是整份皮肤（皮肤另有一条
- * `desktop.skin.list`），以及多一个 `scheme`（那一格不属于 `Appearance`）。
+ * `appearance.theme-packs`），以及多一个 `scheme`（那一格不属于 `Appearance`）。
  */
 export interface StoredAppearance {
   readonly scheme?: AppearanceSnapshot['scheme'];

@@ -696,7 +696,7 @@ broker，不由 iframe 直连。父 app CSP 只放行当前 host 协商得到的
 | composer      | `insertText`、`attachHandle`、`requestSubmit`                                                                                       | submit 必须有用户手势或既有审批                                    |
 | catalog       | `read`                                                                                                                              | 只读平台目录 DTO；首版限模型、资产、召唤项与连接器                 |
 | preference    | `read`、`write`                                                                                                                     | 闭合键空间与逐键 schema；首版只含 `keepAwake`                      |
-| appearance    | `tokens`、`installThemePack`、`applyTheme`                                                                                          | 主题包只含验证后的令牌/资产，不执行 CSS/JS                         |
+| appearance    | `tokens`、`installThemePack`、`applyTheme`、`previewThemePack`、`clearPreview`                                                      | 主题包只含验证后的令牌/资产；临时预览可恢复，不执行 CSS/JS         |
 | assets        | `resolveBlob`、`resolvePluginAsset`                                                                                                 | 返回短期只读 URL，不返回宿主路径                                   |
 | control       | `call`、`subscribe`                                                                                                                 | 只能访问当前插件声明的方法与 topic                                 |
 | configuration | `read`、`validate`、`patch`、`secretSet`、`secretClear`、`secretStatus`、`readModelBinding`、`writeModelBinding`、`migrationStatus` | management surface 专用；secret 永不 read，不能激活 runtime        |
@@ -782,6 +782,19 @@ cursor channel 与 input-busy 原生实现整体迁入 desktop-pet 包自带的�
 主题插件需要改变主应用外观，走 app 提供的通用 `appearance.installThemePack/applyTheme` 能力；
 主题包只含经 schema 与资源摘要验证的数据，不能带 CSS/JS。插件不能直接操作主页面 DOM 或导入
 app store。
+
+外观 surface 的事前 UX 基线沿用已裁决的两张初稿：
+[`ux-v1-light.png`](../topos-theme-settings-preview-safety/assets/ux-v1-light.png) 与
+[`ux-v1-dark.png`](../topos-theme-settings-preview-safety/assets/ux-v1-dark.png)。迁移只改变所有权与隔离边界，不删减亮/暗模式、
+主题卡、图片创建、壁纸叠加、字体和动效。拖动壁纸叠加参数时，插件通过通用外观预览请求临时绘制，
+松手才安装更新后的主题包；关闭或崩溃时 app 恢复已提交外观。这个预览通道不是主题私有 API：它只接受
+与 `installThemePack` 相同的结构化主题包，不暴露 DOM、CSS 变量或 app action。
+
+主题包的冷启动灌回同样不能让 app 调用某个插件的私有 control。平台提供只读
+`appearance.theme-packs` RPC，host 仅聚合当前 active/degraded 且声明并注册
+`appearance.theme-packs.list` 标准 control 的提供方；它不含官方插件 id，也不选择具体实现。
+零提供方时返回空清单。主题包的保存与删除仍由 owning surface 调用自身声明过的私有 control，
+app 只持久化所选主题的稳定 id，因而替换或移除 app-theme 插件不需要修改 app/host。
 
 ### 13.1 两种完整部署 profile
 

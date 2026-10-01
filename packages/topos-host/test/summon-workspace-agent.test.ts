@@ -76,7 +76,7 @@ async function writeProfile(
  *
  * 补齐整份 `WiringInput` 只会让「这条用例在问什么」淹在噪音里；读不到的字段一旦
  * 被读，类型转换会当场以 `undefined` 炸掉，不会静默给出一个错误答案
- * （`app-theme-config.test.ts` 同一条写法）。
+ * （其他装配夹具使用同一条写法）。
  */
 function wiringInputOf(
   host: ToposHost,

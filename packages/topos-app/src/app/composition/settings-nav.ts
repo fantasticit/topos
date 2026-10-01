@@ -12,7 +12,6 @@
 export type SettingsPane =
   | 'agent-conversation'
   | 'assistants'
-  | 'appearance'
   | 'pet'
   | 'shortcuts'
   | 'model'
@@ -36,7 +35,6 @@ export interface SettingsNavGroup {
 export const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   'agent-conversation': 'Agent 对话',
   assistants: '助理',
-  appearance: '外观',
   pet: '桌面宠物',
   shortcuts: '快捷键',
   model: '模型',
@@ -51,7 +49,6 @@ export const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
 export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
   'agent-conversation': '上下文发送、自动摘要与会话续接',
   assistants: '连接消息通道，在微信或飞书中交办任务',
-  appearance: '主题、字体与界面密度',
   pet: '选择、切换或创造陪伴任务的桌面宠物',
   shortcuts: '全局操作与输入方式',
   model: '模型档案与默认模型',
@@ -80,7 +77,7 @@ export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
  */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'assistants', title: '工作方式', panes: ['assistants', 'agent-conversation'] },
-  { id: 'preferences', title: '偏好设置', panes: ['user', 'appearance', 'pet', 'shortcuts'] },
+  { id: 'preferences', title: '偏好设置', panes: ['user', 'pet', 'shortcuts'] },
   { id: 'model-memory', title: '模型与记忆', panes: ['model', 'memory'] },
   { id: 'data-security', title: '数据与安全', panes: ['profile', 'security', 'diagnostics'] },
   { id: 'archived', title: '已归档', panes: ['archived'] },

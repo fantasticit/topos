@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
-import { userSkinOf } from '@/shared/theme/skin.js';
+import { themePackFixture } from '../fixtures/theme-pack.js';
 
-const pictured = userSkinOf('data:image/png;base64,aa', {
+const pictured = themePackFixture('data:image/png;base64,aa', {
   appearance: 'dark',
   colors: {
     accent: '#E0B458',

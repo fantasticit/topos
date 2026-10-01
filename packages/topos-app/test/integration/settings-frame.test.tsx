@@ -34,15 +34,7 @@ afterEach(() => {
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
 
 /** 全部设置页都摆出来才谈得上“切换时会不会抖”。 */
-const PANES = [
-  'user',
-  'appearance',
-  'pet',
-  'shortcuts',
-  'model',
-  'profile',
-  'diagnostics',
-] as const;
+const PANES = ['user', 'pet', 'shortcuts', 'model', 'profile', 'diagnostics'] as const;
 
 function openSettings() {
   return render(
@@ -115,7 +107,6 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
 
     expect(items.map((one) => one.getAttribute('data-settings-pane'))).toEqual([
       'user',
-      'appearance',
       'pet',
       'shortcuts',
       'model',
@@ -142,9 +133,8 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
       />,
     );
 
-    // 「已归档任务」是内容不是偏好项：它自己一组，与「通用」「外观」分得开。
+    // 「已归档任务」是内容不是偏好项：它自己一组，与通用偏好分得开。
     expect(groupOf('archived')).toBe('archived');
-    expect(groupOf('user')).toBe(groupOf('appearance'));
     expect(groupOf('archived')).not.toBe(groupOf('user'));
     expect(groupOf('security')).toBe(groupOf('diagnostics'));
     // 摆出来的每一组都恰好有一处组标题，且标题的先后与分组的先后一致。
@@ -218,7 +208,7 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
 
   it('切遍全部设置页，头部与关闭按钮始终是同一个节点', () => {
     openSettings();
-    switchTo('appearance');
+    switchTo('user');
     const first = frameParts();
 
     for (const pane of PANES) {

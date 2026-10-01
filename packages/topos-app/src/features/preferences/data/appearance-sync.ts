@@ -3,7 +3,6 @@ import type {
   PreferenceAction,
   StoredAppearance,
 } from '@/features/preferences/model/preferences-state.js';
-import { callPluginControl } from '@/platform/host/plugin-control.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 import {
   isChannelHex,
@@ -41,7 +40,7 @@ export async function pullAppearance(
   const requestId = composerShortcutHydrationRequestId;
   dispatch({ type: 'begin-composer-send-shortcut-hydration', requestId });
   // 两次读盘互不依赖，同时发出去；设置先回来就先把快捷键落地，不等皮肤清单。
-  const listing = settled(callPluginControl(bridge, 'theme.skin.list'));
+  const listing = settled(bridge.call('appearance.theme-packs'));
   const petListing = settled(bridge.call('desktop.pet.list'));
   const stored = await bridge.call('desktop.settings');
   const composerSendShortcut = composerSendShortcutOf(stored);
@@ -69,7 +68,7 @@ export async function adoptAppearance(
   bridge: HostBridge,
   dispatch: (action: PreferenceAction) => void,
 ): Promise<{ listed: readonly string[] }> {
-  const listing = settled(callPluginControl(bridge, 'theme.skin.list'));
+  const listing = settled(bridge.call('appearance.theme-packs'));
   const petListing = settled(bridge.call('desktop.pet.list'));
   const settings = asSettings(await bridge.call('desktop.settings'));
   // 读不出来就抛，理由见 `pullAppearance`。这一条比那一条更要紧：推送**没有第二次
@@ -102,7 +101,7 @@ export async function adoptAppearance(
   /*
    * **排版那几格也要落下去。**
    *
-   * 这里此前只派发皮肤与明暗，于是模型调用 `theme_typography` 之后：盘上记住了、
+   * 这里此前只派发皮肤与明暗，于是外部提供方改完排版之后：盘上记住了、
    * 宿主播了这一条、界面重读了配置——**而屏幕纹丝不动**，要等下一次冷启动
    *（`pullAppearance` 那条路才会灌回排版）。插件那一侧的注释写着这条广播是
    * 「界面当场跟着变的唯一出口」，它当时只兑现了一半。
@@ -130,9 +129,6 @@ export async function adoptAppearance(
 }
 
 export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapshot): Promise<void> {
-  if (state.skin.origin === 'user') {
-    await callPluginControl(bridge, 'theme.skin.save', { ...state.skin });
-  }
   await bridge.call('desktop.remember-appearance', {
     scheme: state.scheme,
     font: state.font,

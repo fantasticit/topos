@@ -1,9 +1,12 @@
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import { appearanceSkinOf } from '@/features/preferences/data/index.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
-import { nativeSkinOf } from '@/shared/theme/skin.js';
+import { applyAppearance } from '@/shared/theme/appearance.js';
+import { NATIVE_STYLES, nativeSkinOf } from '@/shared/theme/skin.js';
+import type { ColorScheme } from '@/shared/theme/theme.js';
 
 type Dispatch = (action: AppAction) => void;
+type Paint = (appearance: Appearance, scheme: ColorScheme) => void;
 
 function appearancePatchOf(value: Readonly<Record<string, unknown>>): AppAction[] {
   const actions: AppAction[] = [];
@@ -37,8 +40,28 @@ function selectedSkin(state: AppState, value: unknown) {
   return state.skins.find((skin) => skin.id === value) ?? nativeSkinOf(value);
 }
 
+function appearanceOf(state: AppState, skin = state.skin): Appearance {
+  return {
+    font: state.font,
+    typeSize: state.typeSize,
+    monoFont: state.monoFont,
+    codeSize: state.codeSize,
+    motion: state.motion,
+    fontSmoothing: state.fontSmoothing,
+    skin,
+  };
+}
+
+function paintDocument(appearance: Appearance, scheme: ColorScheme): void {
+  applyAppearance(document.documentElement, appearance, scheme);
+}
+
 /** 把 App 自有外观引擎收口成插件 surface 可用的通用、结构化能力。 */
-export function appearanceSurfacePortOf(state: AppState, dispatch: Dispatch) {
+export function appearanceSurfacePortOf(
+  state: AppState,
+  dispatch: Dispatch,
+  paint: Paint = paintDocument,
+) {
   return Object.freeze({
     tokens: () => ({
       appearance: {
@@ -51,7 +74,10 @@ export function appearanceSurfacePortOf(state: AppState, dispatch: Dispatch) {
         fontSmoothing: state.fontSmoothing,
         themeId: state.skin.id,
       },
-      themePacks: state.skins,
+      themePacks: [
+        ...NATIVE_STYLES,
+        ...state.skins.filter((skin) => nativeSkinOf(skin.id) === undefined),
+      ],
     }),
     installThemePack: (pack: Readonly<Record<string, unknown>>) => {
       const skin = appearanceSkinOf(pack);
@@ -69,6 +95,18 @@ export function appearanceSurfacePortOf(state: AppState, dispatch: Dispatch) {
       if (skin !== undefined) {
         dispatch({ type: 'skin', skin });
       }
+      return Promise.resolve({ accepted: true });
+    },
+    previewThemePack: (pack: Readonly<Record<string, unknown>>) => {
+      const skin = appearanceSkinOf(pack);
+      if (skin === undefined) {
+        return Promise.reject(new Error('主题包不符合外观能力契约。'));
+      }
+      paint(appearanceOf(state, skin), state.scheme);
+      return Promise.resolve({ accepted: true });
+    },
+    clearPreview: () => {
+      paint(appearanceOf(state), state.scheme);
       return Promise.resolve({ accepted: true });
     },
   });

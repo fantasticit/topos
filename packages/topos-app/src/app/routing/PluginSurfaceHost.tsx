@@ -39,6 +39,8 @@ export interface AppearancePlatformPort {
   tokens(): unknown | Promise<unknown>;
   installThemePack(pack: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
   applyTheme(appearance: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
+  previewThemePack(pack: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
+  clearPreview(): unknown | Promise<unknown>;
 }
 
 type AppearanceSurfaceRequest = Extract<
@@ -286,7 +288,13 @@ function performAppearanceRequest(
   if (request.capability === 'appearance.installThemePack') {
     return Promise.resolve(appearance.installThemePack(request.input.pack));
   }
-  return Promise.resolve(appearance.applyTheme(request.input.appearance));
+  if (request.capability === 'appearance.applyTheme') {
+    return Promise.resolve(appearance.applyTheme(request.input.appearance));
+  }
+  if (request.capability === 'appearance.previewThemePack') {
+    return Promise.resolve(appearance.previewThemePack(request.input.pack));
+  }
+  return Promise.resolve(appearance.clearPreview());
 }
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {

@@ -13,6 +13,7 @@ import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
+import { listAppearanceThemePacks } from './appearance-theme-packs-rpc.js';
 import { BACKGROUND_METHODS, handleBackground } from './background-rpc.js';
 import { appearancePatchOf } from './control-appearance-params.js';
 import { failWorkspace, HostError, isHostError } from './errors.js';
@@ -175,6 +176,7 @@ const METHODS: Record<string, MethodHandler> = {
   'path.browse': (host, params) => browseDirectoriesFor(host, params),
   // 桌面端自己的那点状态。与命令行的配置对称，**谁也不读谁的**。
   'desktop.settings': (host) => host.desktopSettings(),
+  'appearance.theme-packs': (host) => listAppearanceThemePacks(host),
   'desktop.remember-workspace': (host, params) =>
     host.rememberWorkspace(requiredString(params, 'workspaceId')),
   'desktop.remember-appearance': (host, params) =>

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PLUGIN_APPEARANCE_THEME_PACKS_METHOD } from '@topos/plugin-node-api';
 
 import { APP_THEME_CONTROL_METHODS, appThemeControl } from '@/control.js';
 import { themesRoot } from '@/store.js';
@@ -29,8 +30,9 @@ async function context() {
 }
 
 describe('主题插件控制面', () => {
-  it('声明保存、列出与删除三件操作', () => {
+  it('声明标准主题包提供方与插件私有增删操作', () => {
     expect(APP_THEME_CONTROL_METHODS).toEqual([
+      PLUGIN_APPEARANCE_THEME_PACKS_METHOD,
       'theme.skin.save',
       'theme.skin.list',
       'theme.skin.remove',

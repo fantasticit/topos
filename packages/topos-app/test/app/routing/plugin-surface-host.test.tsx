@@ -122,6 +122,8 @@ describe('通用插件界面容器', () => {
       tokens: vi.fn(() => ({ scheme: 'dark', themeId: 'theme-one' })),
       installThemePack: vi.fn(async () => ({ accepted: true })),
       applyTheme: vi.fn(async () => ({ accepted: true })),
+      previewThemePack: vi.fn(async () => ({ accepted: true })),
+      clearPreview: vi.fn(async () => ({ accepted: true })),
     };
     const bridge = bridgeOf(call);
     const workspaces = [
@@ -320,5 +322,28 @@ describe('通用插件界面容器', () => {
       }),
     );
     await waitFor(() => expect(response).toHaveBeenCalledTimes(10));
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-11',
+      capability: 'appearance.previewThemePack',
+      input: { pack: { id: 'theme-two', heroComposition: { maskOpacity: 0.5 } } },
+    });
+    await waitFor(() =>
+      expect(appearance.previewThemePack).toHaveBeenCalledWith({
+        id: 'theme-two',
+        heroComposition: { maskOpacity: 0.5 },
+      }),
+    );
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(11));
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-12',
+      capability: 'appearance.clearPreview',
+      input: {},
+    });
+    await waitFor(() => expect(appearance.clearPreview).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(12));
   });
 });

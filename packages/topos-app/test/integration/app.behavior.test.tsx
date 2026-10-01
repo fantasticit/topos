@@ -17,7 +17,6 @@ import { ComposerWorkspace } from '@/features/conversation/ui/composer/ComposerW
 import { launchpadEntries } from '@/features/skill-catalog/model/launchpad-asset.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { buildPayload, resolveSlash } from '@/shared/lib/slash.js';
-import { THEME_ROLES, contrastPair, nextScheme } from '@/shared/theme/theme.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 function frame(partial: object): ServerFrame {
@@ -358,26 +357,6 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-asset-id="s-w1"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-menu] [data-asset-id="e-other"]')).not.toBeNull();
     expect(launchpadEntries([{ kind: 'skill', id: 'x', workspaceId: 'w2' }], 'w1')).toEqual([]);
-  });
-
-  it('切主题后对比角色仍存在', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(document.querySelector('[data-open-settings]')!);
-    const before = document.querySelector('[data-scheme]')?.getAttribute('data-scheme');
-    /*
-     * 外观页此前是一颗「切到暗色」的按钮，现在是**浅色 / 深色两张预览卡**，点哪张就是哪档。
-     * 断言跟着挪到那张卡上——问的仍是同一件事（换档之后对比角色还在），而且比从前更准：
-     * 「点一下就翻面」的按钮换成了直接指定，用例不再依赖当前处在哪一档。
-     */
-    await user.click(document.querySelector('[data-scheme-option="dark"]')!);
-    const after = document.querySelector('[data-scheme]')?.getAttribute('data-scheme');
-    expect([
-      before,
-      after,
-      contrastPair('dark').foreground,
-      THEME_ROLES.includes('foreground'),
-    ]).toEqual(['light', nextScheme('light'), 'foreground', true]);
   });
 });
 
@@ -1188,7 +1167,7 @@ describe('壳布局', () => {
       />,
     );
     await user.click(document.querySelector('[data-open-settings]')!);
-    expect(document.querySelector('[data-settings-pane="appearance"]')).not.toBeNull();
+    expect(document.querySelector('[data-settings-pane="user"]')).not.toBeNull();
     await user.click(document.querySelector('[data-settings-pane="model"]')!);
     expect(document.querySelector('[data-model-id]')).not.toBeNull();
     await user.click(document.querySelector('[data-close-settings]')!);

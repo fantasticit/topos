@@ -37,6 +37,7 @@
       ],
       "prompts": [],
       "controls": [
+        "appearance.theme-packs.list",
         "theme.skin.save",
         "theme.skin.list",
         "theme.skin.remove"

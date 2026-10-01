@@ -124,7 +124,7 @@ export type AgentEnvelope =
    * **客户端自己的东西被宿主改了**，去重读一遍。
    *
    * 唯一一条不带 `sessionId` 的信封：外观是整个客户端的状态，不属于任何一条会话。
-   * 它今天只有一个来源——模型调了 `theme_apply` 并且用户点了头。收不到它的后果
+   * 它由外观提供方在用户批准后触发。收不到它的后果
    * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
    */
   | { readonly type: 'desktop'; readonly change: 'appearance' }

@@ -27,6 +27,7 @@ function unique<T>(values: readonly T[]): readonly T[] {
 
 export function materializeAgentContributions(
   registry: PluginContributionRegistry | undefined,
+  enabledPluginIds?: ReadonlySet<string>,
 ): MaterializedAgentContributions {
   if (registry === undefined) {
     return Object.freeze({
@@ -36,7 +37,9 @@ export function materializeAgentContributions(
       runInterceptors: [],
     });
   }
-  const records = registry.list();
+  const records = registry
+    .list()
+    .filter((record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id));
   const values = records.map((record) => objectOf(record.value));
   return Object.freeze({
     // 贡献表是否存在与它当前是否有条目是两件事。空表代表组合根已经明确加载了

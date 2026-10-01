@@ -97,6 +97,8 @@ export interface RunInterceptorContribution {
 export const PLUGIN_MODEL_BINDINGS_CONFIG_KEY = 'topos.platform.model-bindings';
 export const PLUGIN_EXTENSION_SLOTS_CONFIG_KEY = 'topos.platform.extension-slots';
 export const PLUGIN_CLIENT_APPEARANCE_CONFIG_KEY = 'topos.platform.client-appearance';
+/** 插件向客户端平台贡献主题包清单的稳定控制方法；调用方不需要知道提供插件。 */
+export const PLUGIN_APPEARANCE_THEME_PACKS_METHOD = 'appearance.theme-packs.list';
 
 export interface PluginResolvedModelBinding {
   readonly profile: ResolvedModelProfile;

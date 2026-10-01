@@ -106,21 +106,14 @@ export function settingsPanelPropsOf(
   const port = shell.diagnostics;
   return {
     diagnosticsExtensions: shell.diagnosticsExtensions,
-    scheme: state.scheme,
     initialPane:
-      state.settingsPane ??
-      (shell.connectors?.assistants === undefined ? 'appearance' : 'assistants'),
-    font: state.font,
-    typeSize: state.typeSize,
-    monoFont: state.monoFont,
-    codeSize: state.codeSize,
-    motion: state.motion,
-    fontSmoothing: state.fontSmoothing,
+      state.settingsPane === 'appearance'
+        ? 'user'
+        : (state.settingsPane ??
+          (shell.connectors?.assistants === undefined ? 'user' : 'assistants')),
     petVisible: state.petVisible,
     desktopPetEnabled: shell.desktopPetEnabled,
     ...{ selectedPetId: state.selectedPetId, petScale: state.petScale, pets: state.pets },
-    skin: state.skin,
-    skins: state.skins,
     dispatch,
     ...(shell.connectors?.assistants === undefined || shell.onOpenAssistant === undefined
       ? {}
