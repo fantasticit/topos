@@ -1,4 +1,8 @@
-import type { PluginRegistrar, RegistrationHandle } from '@topos/plugin-node-api';
+import {
+  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  type PluginRegistrar,
+  type RegistrationHandle,
+} from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import plugin from '@/plugin.js';
@@ -30,5 +34,16 @@ describe('统一插件入口', () => {
       WIKI_IMAGE_UNDERSTANDING_SLOT,
     ]);
     expect(register.mock.calls[1]?.[2]).toEqual({ isAvailable: expect.any(Function) });
+    const provider = register.mock.calls[1]?.[2] as {
+      isAvailable: (config: unknown) => boolean;
+    };
+    expect(provider.isAvailable({})).toBe(false);
+    expect(
+      provider.isAvailable({
+        extensions: {
+          [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: { resolve: () => ({ profile: {}, apiKey: '' }) },
+        },
+      }),
+    ).toBe(true);
   });
 });
