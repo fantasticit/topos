@@ -402,6 +402,27 @@ it('行内容是按钮唯一的元素子节点，样式不依赖 antd 的内部�
   expect(button.firstElementChild?.getAttribute('data-inline-file-row')).toBe('a1');
 });
 
+it('内嵌预览折叠头复用文件身份区，动作留在独立区域', async () => {
+  const state = fold([
+    frame(1, {
+      type: 'artifact.published',
+      artifact: artifactOf('deck', 'out/quarterly-review.pptx', 'application/octet-stream'),
+    }),
+  ]);
+  render(
+    <TranscriptPane
+      transcript={state}
+      session={undefined}
+      onRetrieve={async () => ({ mediaType: 'application/octet-stream', bytes: btoa('x') })}
+    />,
+  );
+
+  await waitFor(() => expect(card('deck')).not.toBeNull());
+  expect(card('deck')?.querySelector('[data-file-type="presentation"]')).not.toBeNull();
+  expect(card('deck')?.querySelector('[data-artifact-file-copy]')).not.toBeNull();
+  expect(card('deck')?.querySelector('[data-inline-file-actions]')).not.toBeNull();
+});
+
 /*
  * **收起来必须回到它本来的样子。**
  *

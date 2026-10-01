@@ -30,6 +30,7 @@ it('图片网格与附件各占一行，附件排在图片之后', () => {
   const files = shelf?.querySelector('[data-artifact-files]');
   expect(grid, '图片那一档没有自己的容器').toBeInstanceOf(HTMLElement);
   expect(files, '附件那一档没有自己的容器').toBeInstanceOf(HTMLElement);
+  expect(files?.getAttribute('data-artifact-files-layout')).toBe('responsive-grid');
 
   /*
    * **两者是产物架的直接子元素，且图在前。** 少了这一条，把附件塞进图片网格里面
@@ -38,6 +39,15 @@ it('图片网格与附件各占一行，附件排在图片之后', () => {
   const kids = [...(shelf?.children ?? [])];
   expect(kids.indexOf(grid as Element)).toBeGreaterThanOrEqual(0);
   expect(kids.indexOf(files as Element)).toBeGreaterThan(kids.indexOf(grid as Element));
+});
+
+it('每份附件都有独立的类型、文字与动作区域', () => {
+  const { container } = render(<ArtifactShelf rows={[rows[2] as GuiRow]} />);
+  const card = container.querySelector('[data-artifact-card="b1"]');
+
+  expect(card?.querySelector('[data-artifact-file-icon]')).not.toBeNull();
+  expect(card?.querySelector('[data-artifact-file-copy]')).not.toBeNull();
+  expect(card?.querySelector('[data-artifact-file-actions]')).not.toBeNull();
 });
 
 /*

@@ -325,7 +325,40 @@ describe('浮层与分栏的几何', () => {
     await page.locator('[data-inline-file-zoom]').first().waitFor();
     const row = await frameOf(page, '[data-inline-file-row]');
     const side = await frameOf(page, '[data-inline-file-zoom]');
+    const icon = await frameOf(page, '[data-artifact-file-icon]');
+    const copy = await frameOf(page, '[data-artifact-file-copy]');
+    const actions = await frameOf(page, '[data-inline-file-actions]');
     expect(Math.abs(side.centreY - row.centreY)).toBeLessThanOrEqual(1);
+    expect(Math.abs(icon.centreY - copy.centreY)).toBeLessThanOrEqual(1);
+    expect(Math.abs(actions.centreY - copy.centreY)).toBeLessThanOrEqual(1);
+    await page.close();
+  }, 180_000);
+
+  it('文件条目在宽容器并排、窄容器单列，长名称不侵占动作区', async () => {
+    const page = await openShell();
+    const files = page.locator('[data-artifact-files]');
+    await files.waitFor();
+    const cards = files.locator('[data-inline-file]');
+    const wideFirst = await cards.nth(0).boundingBox();
+    const wideSecond = await cards.nth(1).boundingBox();
+    expect(wideFirst).not.toBeNull();
+    expect(wideSecond).not.toBeNull();
+    expect(Math.abs((wideFirst?.y ?? 0) - (wideSecond?.y ?? 0))).toBeLessThanOrEqual(1);
+
+    await files.evaluate((element) => {
+      (element as HTMLElement).style.width = '620px';
+    });
+    const narrowFirst = await cards.nth(0).boundingBox();
+    const narrowSecond = await cards.nth(1).boundingBox();
+    const copy = await page.locator('[data-artifact-file-copy]').first().boundingBox();
+    const actions = await page.locator('[data-inline-file-actions]').first().boundingBox();
+    expect(narrowFirst).not.toBeNull();
+    expect(narrowSecond).not.toBeNull();
+    expect(Math.abs((narrowFirst?.x ?? 0) - (narrowSecond?.x ?? 0))).toBeLessThanOrEqual(1);
+    expect(narrowSecond?.y ?? 0).toBeGreaterThan(
+      (narrowFirst?.y ?? 0) + (narrowFirst?.height ?? 0),
+    );
+    expect((copy?.x ?? 0) + (copy?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
     await page.close();
   }, 180_000);
 

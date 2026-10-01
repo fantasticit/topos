@@ -1,11 +1,11 @@
-import { FileText } from '@phosphor-icons/react';
+import { CaretRight, Files } from '@phosphor-icons/react';
 
 import { isArtifactOverflowRow } from '@/features/conversation/model/transcript/transcript-artifacts.js';
 import { splitImageArtifacts } from '@/features/conversation/model/transcript/transcript-images.js';
 import { ImageArtifactGrid } from '@/features/conversation/ui/transcript/ImageArtifactGrid.js';
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
+import { ArtifactFileIdentity } from '@/features/conversation/ui/transcript/ArtifactFileIdentity.js';
 import type { RetrievedPayload } from '@/features/library/index.js';
-import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 
@@ -51,7 +51,11 @@ export function ArtifactShelf(props: {
        * 模型说的话挤出屏幕（`artifact-overflow` 那条用例守的正是这件事）。
        */}
       {split.others.length === 0 ? null : (
-        <div className={styles.artifactFiles ?? ''} data-artifact-files="true">
+        <div
+          className={styles.artifactFiles ?? ''}
+          data-artifact-files="true"
+          data-artifact-files-layout="responsive-grid"
+        >
           {split.others.map((row) => (
             <ArtifactRow
               key={row.id}
@@ -116,7 +120,6 @@ export function ArtifactRow(props: {
       className={styles.artifact ?? ''}
       data-artifact-card={artifactId}
       data-row="artifact"
-      title={bytes === undefined ? props.row.name : `${props.row.name} · ${formatBytes(bytes)}`}
       onClick={() => {
         if (props.onOpenArtifact !== undefined) {
           props.onOpenArtifact(artifactId);
@@ -136,10 +139,15 @@ export function ArtifactRow(props: {
         props.onOpenLibrary?.();
       }}
     >
-      <span className={styles.artifactIcon} aria-hidden="true">
-        <FileText />
+      <ArtifactFileIdentity
+        name={props.row.name ?? artifactId}
+        bytes={bytes}
+        change={props.row.supersedes === undefined ? 'added' : 'modified'}
+        outdated={props.row.status === 'superseded'}
+      />
+      <span className={styles.artifactActions} data-artifact-file-actions="true" aria-hidden="true">
+        <CaretRight size={16} />
       </span>
-      <span className={styles.artifactName}>{props.row.name}</span>
     </div>
   );
 }
@@ -172,7 +180,7 @@ function ArtifactOverflowRow(props: { hidden: number; onOpenLibrary?: (() => voi
       }}
     >
       <span className={styles.artifactIcon} aria-hidden="true">
-        <FileText />
+        <Files />
       </span>
       <span className={styles.artifactName}>
         另有 {props.hidden} 份产物未在此展示 · 在「我的文件」中查看

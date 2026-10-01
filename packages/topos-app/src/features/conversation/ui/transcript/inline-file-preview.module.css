@@ -17,9 +17,9 @@
    * **标题行那条带的最小高度。** 内容再少，这一行也不塌成一条缝。
    *
    * **它不再兼职当对齐基准**：右侧那枚放大钮从前照着这个数在自己盒子里居中，而它的
-   * 实际高度与这个数都不由这份样式表说了算（`.sideEntry` 那一段记着实测值）。
+   * 实际高度与这个数都不由这份样式表说了算（`.inlineActions` 那一段记着实测值）。
    */
-  --inline-head-band: 36px;
+  --inline-head-band: 70px;
   /*
    * **每一层都要 `min-width: 0`。** flex / grid 子项的 `min-width` 缺省是 `auto`，
    * 也就是"不许小于内容的最小宽度"——预览里一行不折行的长代码或一张宽表格于是把
@@ -42,7 +42,7 @@
    *
    * 这里此前是 `display: block` + 右边那枚钮绝对定位。对齐因此得由那枚钮**自己的高度**
    * 来完成（它在自己的盒子里居中，而盒子钉在卡片顶端），而它的高度赢不了——见
-   * `.sideEntry` 那一段。两个人各自量一次同一条带，迟早对不上。
+   * `.inlineActions` 那一段。两个人各自量一次同一条带，迟早对不上。
    *
    * 栅格之后对齐是**结构性**的：两者在同一行里，由 `align-self: center` 落在同一条
    * 中线上，与谁多高无关。剩下几层（骨架、失败、正文）横跨两栏。
@@ -64,7 +64,7 @@
   align-items: center;
   height: auto;
   min-block-size: var(--inline-head-band);
-  padding: 8px var(--card-padding-compact);
+  padding: 10px 12px;
   color: hsl(var(--foreground));
   text-align: start;
 }
@@ -80,13 +80,13 @@
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
   overflow: hidden;
 }
 
 /*
- * **放大那枚图标与标题行同一条中线，靠的是栅格，不是它自己的高度。**
+ * **右侧动作组与标题行同一条中线，靠的是栅格，不是按钮自己的高度。**
  *
  * 这一处栽过两次，两次都是同一个错误的不同写法：先是「距顶 6px」（猜一个偏移量），
  * 后来改成「绝对定位钉在 `--inline-head-band` 那条带上、在带内居中」——听起来有据可依，
@@ -102,13 +102,34 @@
  * 两格，居中由 `align-self` 完成：谁多高都不影响，`--inline-head-band` 也退回它本来的
  * 身份——标题行的最小高度，不再兼职当对齐基准。
  */
-.sideEntry {
+.inlineActions {
   grid-area: 1 / 2;
   align-self: center;
   display: flex;
   align-items: center;
-  margin-inline-end: 6px;
+  margin-inline-end: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  overflow: hidden;
+  background: hsl(var(--background));
+}
+
+.sideEntry,
+.toggleEntry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   color: hsl(var(--subtle));
+}
+
+.toggleEntry:not(:first-child) {
+  border-inline-start: 1px solid hsl(var(--border));
 }
 
 /*
@@ -124,11 +145,13 @@
 .chevron {
   display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   color: hsl(var(--subtle));
   transition: transform 180ms var(--inline-expand-curve);
 }
 
-.card[data-inline-file-open='true'] .chevron {
+.chevron[data-inline-file-chevron='open'] {
   transform: rotate(90deg);
 }
 
@@ -140,28 +163,6 @@
 .chevronGlyph {
   display: none;
   line-height: 1;
-}
-
-.icon {
-  display: inline-flex;
-  flex: none;
-  color: hsl(var(--tone, var(--subtle)));
-}
-
-.name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.meta {
-  display: inline-flex;
-  flex: none;
-  gap: 8px;
-  color: hsl(var(--subtle));
-  font-size: var(--fs-xs);
 }
 
 .added {
