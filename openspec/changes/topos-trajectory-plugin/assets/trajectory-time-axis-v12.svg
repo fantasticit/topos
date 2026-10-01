@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 0 1600 760">
+  <rect width="1600" height="760" fill="#f3f4f6"/>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #202124; }
+    .muted { fill: #737780; }
+    .label { font-size: 20px; font-weight: 600; }
+    .small { font-size: 15px; }
+    .axis { font-size: 13px; fill: #858a93; }
+    .track { fill: #f1f2f4; }
+    .green { fill: #22864d; }
+    .violet { fill: #7137d0; }
+    .amber { fill: #c46800; }
+    .danger { stroke: #d8322a; stroke-width: 2; fill: none; }
+  </style>
+
+  <text x="64" y="52" class="label">S14 · 顺序与时间使用不同的视觉编码</text>
+  <text x="64" y="80" class="small muted">顺序回答“先后发生了什么”；时间回答“何时发生、持续多久”。</text>
+
+  <g transform="translate(64 118)">
+    <rect width="1472" height="244" rx="18" fill="#ffffff" stroke="#d9dce1"/>
+    <text x="28" y="40" class="label">A · 顺序</text>
+    <rect x="117" y="18" width="150" height="44" rx="12" fill="#e9eaed"/>
+    <rect x="119" y="20" width="75" height="40" rx="10" fill="#ffffff"/>
+    <text x="134" y="47" font-size="17">顺序</text>
+    <text x="212" y="47" font-size="17" class="muted">时间</text>
+    <text x="1080" y="42" class="small muted">每条记录等距定位 · 不表达等待与耗时</text>
+
+    <g transform="translate(28 92)">
+      <text x="0" y="16" class="small muted">输入</text>
+      <text x="0" y="56" class="small muted">模型</text>
+      <text x="0" y="96" class="small muted">工具</text>
+      <rect x="72" y="2" width="1340" height="14" rx="3" class="track"/>
+      <rect x="72" y="42" width="1340" height="14" rx="3" class="track"/>
+      <rect x="72" y="82" width="1340" height="14" rx="3" class="track"/>
+      <g class="green"><rect x="82" y="2" width="8" height="14"/><rect x="250" y="2" width="8" height="14"/><rect x="418" y="2" width="8" height="14"/><rect x="586" y="2" width="8" height="14"/><rect x="754" y="2" width="8" height="14"/><rect x="922" y="2" width="8" height="14"/><rect x="1090" y="2" width="8" height="14"/><rect x="1258" y="2" width="8" height="14"/><rect x="1404" y="2" width="8" height="14"/></g>
+      <g class="violet"><rect x="166" y="42" width="8" height="14"/><rect x="334" y="42" width="8" height="14"/><rect x="502" y="42" width="8" height="14"/><rect x="670" y="42" width="8" height="14"/><rect x="838" y="42" width="8" height="14"/><rect x="1006" y="42" width="8" height="14"/><rect x="1174" y="42" width="8" height="14"/><rect x="1342" y="42" width="8" height="14"/></g>
+      <g class="amber"><rect x="292" y="82" width="8" height="14"/><rect x="460" y="82" width="8" height="14"/><rect x="628" y="82" width="8" height="14"/><rect x="796" y="82" width="8" height="14"/><rect x="964" y="82" width="8" height="14"/><rect x="1132" y="82" width="8" height="14"/><rect x="1300" y="82" width="8" height="14"/></g>
+    </g>
+  </g>
+
+  <g transform="translate(64 392)">
+    <rect width="1472" height="304" rx="18" fill="#ffffff" stroke="#d9dce1"/>
+    <text x="28" y="40" class="label">B · 时间</text>
+    <rect x="117" y="18" width="150" height="44" rx="12" fill="#e9eaed"/>
+    <rect x="192" y="20" width="73" height="40" rx="10" fill="#ffffff"/>
+    <text x="134" y="47" font-size="17" class="muted">顺序</text>
+    <text x="210" y="47" font-size="17">时间</text>
+    <text x="1025" y="42" class="small muted">刻线 = 瞬时记录 · 条长 = 已记录耗时</text>
+
+    <g transform="translate(28 92)">
+      <text x="0" y="16" class="small muted">输入</text>
+      <text x="0" y="56" class="small muted">模型</text>
+      <text x="0" y="96" class="small muted">工具</text>
+      <rect x="72" y="2" width="1340" height="14" rx="3" class="track"/>
+      <rect x="72" y="42" width="1340" height="14" rx="3" class="track"/>
+      <rect x="72" y="82" width="1340" height="14" rx="3" class="track"/>
+
+      <g class="green"><rect x="72" y="2" width="4" height="14"/><rect x="515" y="2" width="4" height="14"/><rect x="1290" y="2" width="4" height="14"/></g>
+      <g class="violet"><rect x="104" y="42" width="186" height="14" rx="2"/><rect x="625" y="42" width="52" height="14" rx="2"/><rect x="1085" y="42" width="285" height="14" rx="2"/></g>
+      <g class="amber"><rect x="306" y="82" width="158" height="14" rx="2"/><rect x="714" y="82" width="22" height="14" rx="2"/><rect x="812" y="82" width="214" height="14" rx="2"/></g>
+      <rect x="812" y="80" width="214" height="18" rx="3" class="danger"/>
+
+      <line x1="72" y1="120" x2="1412" y2="120" stroke="#d9dce1"/>
+      <g stroke="#b8bcc4"><line x1="72" y1="116" x2="72" y2="124"/><line x1="407" y1="116" x2="407" y2="124"/><line x1="742" y1="116" x2="742" y2="124"/><line x1="1077" y1="116" x2="1077" y2="124"/><line x1="1412" y1="116" x2="1412" y2="124"/></g>
+      <text x="72" y="144" class="axis">0 秒</text><text x="392" y="144" class="axis">15 秒</text><text x="727" y="144" class="axis">30 秒</text><text x="1062" y="144" class="axis">45 秒</text><text x="1380" y="144" class="axis">60 秒</text>
+
+      <rect x="72" y="166" width="340" height="36" rx="8" fill="#f3f4f6"/>
+      <text x="88" y="189" class="small muted">8 条记录未包含发生时间，未纳入时间轴</text>
+    </g>
+  </g>
+</svg>
