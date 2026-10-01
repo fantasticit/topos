@@ -14,7 +14,8 @@
     "jsx": "react-jsx",
     "types": ["node"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@topos/plugin-trajectory/surface/*": ["../topos-plugin-trajectory/src/surface/*"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

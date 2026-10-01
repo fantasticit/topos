@@ -51,6 +51,8 @@ export function WorkspaceHeader(props: {
   onWorkspace: (id: string) => void;
   inspectorOpen: boolean;
   onToggleInspector: () => void;
+  trajectoryOpen?: boolean | undefined;
+  onToggleTrajectory?: (() => void) | undefined;
 }) {
   const { state, dispatch } = props.navigation;
   const assistant = state.route === 'transcript' && props.current?.assistantName;
@@ -76,6 +78,12 @@ export function WorkspaceHeader(props: {
           ? {
               inspectorOpen: props.inspectorOpen,
               onToggleInspector: props.onToggleInspector,
+              ...(props.onToggleTrajectory === undefined
+                ? {}
+                : {
+                    trajectoryOpen: props.trajectoryOpen,
+                    onToggleTrajectory: props.onToggleTrajectory,
+                  }),
             }
           : {})}
       />

@@ -45,3 +45,44 @@ it.each(['single', 'multiple'] as const)(
     expect(JSON.stringify(sessionAppend.mock.calls)).not.toContain('original');
   },
 );
+
+it('审批结局记录从请求到裁决的真实等待时长', async () => {
+  const auditAppend = vi.fn<SecurityAuditStore['append']>().mockResolvedValue();
+  const sessionAppend = vi.fn().mockResolvedValue([]);
+  const times = [100, 375];
+  const runtime = createApprovalAuditRuntime({
+    audit: { append: auditAppend } as unknown as SecurityAuditStore,
+    session: { sessionId: 's', append: sessionAppend } as unknown as SessionLog,
+    workspaceId: 'w',
+    ids: () => 'audit',
+    now: () => times.shift() ?? 375,
+  });
+  const target = { kind: 'network', protocol: 'https', host: 'localhost', port: 9443 } as const;
+  await runtime.requested({
+    context: { approvalId: 'a', callId: 'c', toolName: 'Bash', input: { command: 'pnpm test' } },
+    policy: { effect: 'external', target, mode: 'standard', modeSource: 'user-default' },
+    violation: undefined,
+  } as Parameters<ApprovalAuditRuntime['requested']>[0]);
+  await runtime.resolved({
+    approvalId: 'a',
+    auditId: 'audit',
+    callId: 'c',
+    toolName: 'Bash',
+    decision: 'allowed-once',
+    decisionSource: 'user',
+    evaluatedTarget: target,
+    cause: 'answered',
+    input: {},
+    reason: '',
+    violation: undefined,
+  } as ApprovalOutcome);
+
+  expect(sessionAppend.mock.calls[1]?.[0]).toEqual([
+    expect.objectContaining({
+      type: 'approval.resolved',
+      approvalId: 'a',
+      at: 375,
+      durationMs: 275,
+    }),
+  ]);
+});

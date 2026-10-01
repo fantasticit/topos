@@ -9,6 +9,7 @@ import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from '@topos/plugin-memory';
 import { DESKTOP_PET_PLUGIN_ID } from '@topos/plugin-desktop-pet';
+import { TRAJECTORY_CAPABILITY_ID, TRAJECTORY_PLUGIN_ID } from '@topos/plugin-trajectory';
 
 /**
  * 可选能力的开关：**缺省全开**，显式关掉才关。
@@ -84,7 +85,7 @@ function isOff(raw: string): boolean {
   return normalized === '0' || normalized === 'false' || normalized === 'off' || normalized === '';
 }
 
-// ── 十七个能力块 ──────────────────────────────────────────────────────────
+// ── 十八个能力块 ──────────────────────────────────────────────────────────
 
 /**
  * 一个能力块。**与运行时装进来的内核级插件是两种东西**，别混着看：
@@ -313,6 +314,15 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
   Object.freeze({
     id: 'automation',
     packageName: '@topos/plugin-automation',
+    requires: Object.freeze([]),
+  }),
+  /*
+   * **轨迹。** 它只读既有会话日志，不向模型加工具、提示词或第二份状态。
+   * 关掉后只隐藏当前会话的轨迹视图；对话、日志与运行本身均不受影响。
+   */
+  Object.freeze({
+    id: TRAJECTORY_CAPABILITY_ID,
+    packageName: TRAJECTORY_PLUGIN_ID,
     requires: Object.freeze([]),
   }),
 ]);

@@ -118,7 +118,7 @@
   white-space: nowrap;
 }
 
-.inspectorButton {
+.workbarButton {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -132,14 +132,14 @@
   cursor: pointer;
 }
 
-.inspectorButton:hover,
-.inspectorButton[aria-pressed='true'] {
+.workbarButton:hover,
+.workbarButton[aria-pressed='true'] {
   background: hsl(var(--foreground) / 0.08);
 }
-.inspectorButton > svg {
+.workbarButton > svg {
   flex: none;
 }
-.inspectorButton:focus-visible {
+.workbarButton:focus-visible {
   outline: 2px solid hsl(var(--tone-blue));
   outline-offset: 2px;
 }

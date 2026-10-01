@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>轨迹投影完整性 v7</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        padding: 34px;
+      }
+      .canvas {
+        width: 1360px;
+        height: 780px;
+        margin: 0 auto;
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: 16px;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 560px;
+        box-shadow: var(--shadow-lg);
+      }
+      .ledger { border-right: 1px solid hsl(var(--border)); min-width: 0; }
+      .top-tabs, .toolbar, .detail-head, .detail-tabs { border-bottom: 1px solid hsl(var(--border)); }
+      .top-tabs { height: 64px; padding: 0 38px; display: flex; align-items: end; gap: 30px; }
+      .top-tabs span { padding: 0 0 15px; color: hsl(var(--subtle)); font-size: 16px; }
+      .top-tabs .active { color: hsl(var(--foreground)); font-weight: 650; border-bottom: 3px solid hsl(var(--foreground)); }
+      .toolbar { height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 0 38px; }
+      .segmented { display: flex; background: hsl(var(--muted)); border-radius: 10px; padding: 3px; }
+      .segmented span { padding: 5px 16px; border-radius: 8px; color: hsl(var(--subtle)); }
+      .segmented .active { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: var(--shadow-sm); }
+      .search { width: 330px; border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 7px 13px; color: hsl(var(--subtle)); }
+      .timeline { height: 84px; padding: 16px 38px; border-bottom: 1px solid hsl(var(--border)); display: grid; gap: 7px; }
+      .lane { display: grid; grid-template-columns: 52px 1fr; align-items: center; color: hsl(var(--subtle)); }
+      .marks { height: 8px; border-radius: 2px; background: hsl(var(--muted)); position: relative; overflow: hidden; }
+      .marks::before { content: ""; position: absolute; inset: 0 13% 0 3%; background: hsl(var(--foreground) / .72); clip-path: polygon(0 0,5% 0,5% 100%,9% 100%,9% 0,17% 0,17% 100%,21% 100%,21% 0,36% 0,36% 100%,40% 100%,40% 0,58% 0,58% 100%,64% 100%,64% 0,78% 0,78% 100%,83% 100%,83% 0,100% 0,100% 100%,0 100%); }
+      .run { padding: 24px 38px; }
+      .run-head { display: flex; gap: 14px; align-items: baseline; margin-bottom: 14px; }
+      .run-head strong { font-size: 16px; }
+      .run-head span { color: hsl(var(--subtle)); }
+      .row { min-height: 48px; display: grid; grid-template-columns: 136px 1fr; align-items: center; padding: 0 12px; border-radius: 10px; }
+      .row.selected { background: hsl(var(--muted)); }
+      .kind { width: max-content; min-width: 110px; padding: 5px 11px; border-radius: 8px; background: hsl(var(--background)); font-weight: 600; }
+      .summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+      .detail { display: grid; grid-template-rows: 88px 54px 1fr; min-width: 0; }
+      .detail-head { padding: 20px 26px; display: flex; align-items: center; gap: 14px; }
+      .detail-head .kind { min-width: auto; }
+      .detail-head strong { font-size: 17px; }
+      .detail-tabs { display: flex; align-items: end; gap: 28px; padding: 0 26px; }
+      .detail-tabs span { padding: 0 0 12px; color: hsl(var(--subtle)); }
+      .detail-tabs .active { color: hsl(var(--foreground)); font-weight: 650; border-bottom: 3px solid hsl(var(--foreground)); }
+      .editor { min-height: 0; display: grid; grid-template-columns: 46px 1fr; font: 14px/1.75 ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .lines { padding: 18px 12px; text-align: right; color: hsl(var(--subtle)); background: hsl(var(--background)); border-right: 1px solid hsl(var(--border)); }
+      pre { margin: 0; padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; color: hsl(var(--foreground)); }
+      .note { position: fixed; left: 52px; bottom: 18px; color: hsl(var(--subtle)); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <main class="canvas">
+      <section class="ledger">
+        <div class="top-tabs"><span>对话</span><span class="active">轨迹</span></div>
+        <div class="toolbar"><div class="segmented"><span class="active">顺序</span><span>时长</span></div><div class="search">搜索记录、工具或状态</div></div>
+        <div class="timeline">
+          <div class="lane"><span>输入</span><div class="marks"></div></div>
+          <div class="lane"><span>模型</span><div class="marks"></div></div>
+          <div class="lane"><span>工具</span><div class="marks"></div></div>
+        </div>
+        <div class="run">
+          <div class="run-head"><strong>第 1 次运行</strong><span>4 轮 · 3 次模型请求</span></div>
+          <div class="row"><span class="kind">记忆上下文</span><span class="summary">用户偏好先运行针对性测试，再运行包级门禁</span></div>
+          <div class="row"><span class="kind">运行提醒</span><span class="summary">回答与思考都使用用户提问所使用的语言</span></div>
+          <div class="row"><span class="kind">助手消息</span><span class="summary">调用 Bash</span></div>
+          <div class="row"><span class="kind">审批请求</span><span class="summary">Bash · 执行项目测试</span></div>
+          <div class="row selected"><span class="kind">Bash</span><span class="summary">返回 2,211 个字符</span></div>
+          <div class="row"><span class="kind">审批结果</span><span class="summary">已允许本次操作</span></div>
+          <div class="row"><span class="kind">上下文整理</span><span class="summary">已完成 · 摘要写入记录 #42</span></div>
+        </div>
+      </section>
+      <aside class="detail">
+        <header class="detail-head"><span class="kind">Bash</span><strong>返回 2,211 个字符</strong></header>
+        <nav class="detail-tabs"><span>概述</span><span>参数</span><span class="active">结果</span><span>来源</span></nav>
+        <div class="editor"><div class="lines">1<br />2<br />3<br />4<br />5<br />6<br />7</div><pre>{
+  "outcome": "ok",
+  "output": "Test Files  4 passed (4)\nTests  22 passed (22)",
+  "outputChars": 2211,
+  "outputTruncated": false
+}</pre></div>
+      </aside>
+    </main>
+    <p class="note">S9 · v7 · 初稿 · 已知事件显示语义内容；长工具输出展示有界预览并明确截断</p>
+    <script>if (new URLSearchParams(location.search).get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';</script>
+  </body>
+</html>

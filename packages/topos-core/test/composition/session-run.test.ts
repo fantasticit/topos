@@ -51,6 +51,21 @@ describe('组合根/会话层', () => {
     expect(await reopened.log.lastSeq()).toBe(1);
   });
 
+  it('新会话在落盘边界补齐发生时刻，并保留生产者给出的真实时刻', async () => {
+    const session = openSessionContext(workspace, {
+      sessionId: 's1',
+      now: () => 1_700_000_000_123,
+    });
+
+    await session.log.append([
+      { type: 'user.message', text: '新记录' },
+      { type: 'session.notice', level: 'info', message: '已有时刻', at: 42 },
+    ]);
+
+    const records = await session.log.records();
+    expect(records.map((record) => record.value.at)).toEqual([1_700_000_000_123, 42]);
+  });
+
   it('会话 cwd 缺省是工作区根，且一经确定不可变', () => {
     const session = openSessionContext(workspace, { sessionId: 's1' });
 

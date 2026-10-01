@@ -11,7 +11,11 @@
     "sourceMap": true,
     "rootDir": "./src",
     "outDir": "./dist",
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@topos/plugin-trajectory/surface/*": ["../topos-plugin-trajectory/dist/surface/*"]
+    }
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist", "test", "src/**/*.test.ts", "src/**/*.test.tsx"]

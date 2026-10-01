@@ -66,9 +66,11 @@ export function userMessage(text: string, when?: number): SessionEvent {
 
 export function assistantMessage(
   options: {
+    readonly reasoning?: string;
     readonly text?: string;
     readonly toolCalls?: readonly ToolCallRecord[];
     readonly at?: number;
+    readonly durationMs?: number;
   } = {},
 ): SessionEvent {
   return { type: 'assistant.message', ...options };
@@ -83,6 +85,9 @@ export function toolResult(options: {
   readonly name: string;
   readonly isError?: boolean;
   readonly code?: ToolErrorCode;
+  readonly output?: string;
+  readonly at?: number;
+  readonly durationMs?: number;
 }): SessionEvent {
   return { type: 'tool.result', output: '', ...options };
 }

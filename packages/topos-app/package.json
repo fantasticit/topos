@@ -50,6 +50,7 @@
     "@topos/plugin-mcp": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-team": "workspace:*",
+    "@topos/plugin-trajectory": "workspace:*",
     "@topos/plugin-wiki": "workspace:*",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",

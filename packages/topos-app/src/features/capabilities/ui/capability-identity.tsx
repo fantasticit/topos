@@ -11,6 +11,7 @@ import {
   Palette,
   PawPrint,
   Plug,
+  Pulse,
   Robot,
   Sparkle,
   StackSimple,
@@ -35,6 +36,7 @@ const ICONS: Readonly<Record<string, Icon>> = {
   wiki: BookOpen,
   automation: ClockCountdown,
   'desktop-pet': PawPrint,
+  trajectory: Pulse,
 };
 
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
@@ -54,6 +56,7 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
   wiki: '维护工作区知识库及其结构化索引。',
   automation: '按计划自动启动任务并投递结果。',
   'desktop-pet': '提供宠物目录、高清动作、互动与独立桌面窗口。',
+  trajectory: '按运行与调用顺序查看当前会话的可核验记录。',
 };
 
 export function CapabilityGlyph({ id, size = 18 }: { id: string; size?: number }) {

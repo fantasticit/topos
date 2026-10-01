@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600">
+  <rect width="1600" height="600" fill="#f5f5f6"/>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #242426; }
+    .label { font-size: 22px; font-weight: 650; }
+    .note { font-size: 16px; fill: #68686f; }
+    .lane { font-size: 15px; fill: #717178; }
+    .track { fill: #efeff1; }
+    .input { fill: #258b52; }
+    .model { fill: #7435d6; }
+    .tool { fill: #be6500; }
+    .accent { fill: none; stroke: #242426; stroke-width: 3; }
+  </style>
+  <text x="56" y="50" class="label">S15 · 时间线标记与账本共享详情</text>
+  <text x="56" y="78" class="note">同一条记录只有一份选择状态；标记提供 24px 命中区、键盘焦点与可读名称。</text>
+
+  <g transform="translate(56 118)">
+    <rect width="456" height="410" rx="16" fill="#fff" stroke="#d9d9de"/>
+    <text x="24" y="38" class="label">A · 点击前</text>
+    <text x="24" y="64" class="note">悬停或聚焦显示命中区，不改变记录含义</text>
+    <text x="24" y="118" class="lane">输入</text><rect x="80" y="104" width="344" height="12" rx="3" class="track"/>
+    <rect x="112" y="104" width="4" height="12" class="input"/><rect x="258" y="104" width="4" height="12" class="input"/>
+    <text x="24" y="158" class="lane">模型</text><rect x="80" y="144" width="344" height="12" rx="3" class="track"/>
+    <rect x="170" y="144" width="4" height="12" class="model"/><rect x="324" y="144" width="42" height="12" rx="2" class="model"/>
+    <text x="24" y="198" class="lane">工具</text><rect x="80" y="184" width="344" height="12" rx="3" class="track"/>
+    <rect x="222" y="184" width="30" height="12" rx="2" class="tool"/><rect x="394" y="184" width="4" height="12" class="tool"/>
+    <rect x="310" y="132" width="70" height="36" rx="8" stroke="#242426" stroke-dasharray="4 4" fill="none"/>
+    <text x="24" y="252" class="note">指针：标记出现弱轮廓</text>
+    <text x="24" y="280" class="note">键盘：Tab 聚焦，Enter / Space 打开</text>
+    <text x="24" y="326" class="note">详情关闭后，焦点回到触发标记</text>
+  </g>
+
+  <g transform="translate(572 118)">
+    <rect width="456" height="410" rx="16" fill="#fff" stroke="#d9d9de"/>
+    <text x="24" y="38" class="label">B · 选择记录</text>
+    <text x="24" y="64" class="note">时间线与账本读取同一个 selectedId</text>
+    <text x="24" y="118" class="lane">输入</text><rect x="80" y="104" width="344" height="12" rx="3" class="track"/>
+    <rect x="112" y="104" width="4" height="12" class="input"/><rect x="258" y="104" width="4" height="12" class="input"/>
+    <text x="24" y="158" class="lane">模型</text><rect x="80" y="144" width="344" height="12" rx="3" class="track"/>
+    <rect x="170" y="144" width="4" height="12" class="model"/><rect x="324" y="144" width="42" height="12" rx="2" class="model"/>
+    <rect x="318" y="138" width="54" height="24" rx="6" class="accent"/>
+    <text x="24" y="198" class="lane">工具</text><rect x="80" y="184" width="344" height="12" rx="3" class="track"/>
+    <rect x="222" y="184" width="30" height="12" rx="2" class="tool"/><rect x="394" y="184" width="4" height="12" class="tool"/>
+    <rect x="24" y="236" width="408" height="54" rx="8" fill="#ececef"/>
+    <rect x="24" y="236" width="3" height="54" rx="2" fill="#242426"/>
+    <text x="44" y="270" class="note" style="fill:#242426;font-weight:650">助手消息　分析当前项目并给出改进建议</text>
+    <text x="24" y="326" class="note">两处选中态同步，不复制详情内容</text>
+  </g>
+
+  <g transform="translate(1088 118)">
+    <rect width="456" height="410" rx="16" fill="#fff" stroke="#d9d9de"/>
+    <text x="24" y="38" class="label">C · 查看详情</text>
+    <text x="24" y="64" class="note">复用现有详情面板及标签页</text>
+    <rect x="24" y="92" width="408" height="58" rx="10" fill="#f1f1f3"/>
+    <text x="42" y="126" class="note" style="fill:#242426;font-weight:650">助手消息　分析当前项目并给出改进建议</text>
+    <text x="24" y="190" class="label">概述　 内容　 来源</text>
+    <line x1="24" y1="206" x2="432" y2="206" stroke="#d9d9de"/>
+    <text x="24" y="246" class="note">状态　已完成</text>
+    <text x="24" y="278" class="note">时长　1.1 秒</text>
+    <text x="24" y="310" class="note">来源　第 1 次运行</text>
+    <text x="24" y="360" class="note">关闭：回到时间线标记</text>
+    <text x="24" y="388" class="note">再次选择：详情原位切换记录</text>
+  </g>
+</svg>

@@ -30,4 +30,5 @@ const LABELS: Readonly<Record<string, string>> = {
   'external-agent': 'Agent 运行时',
   connectors: '助理通道',
   'desktop-pet': '桌面宠物',
+  trajectory: '轨迹',
 };

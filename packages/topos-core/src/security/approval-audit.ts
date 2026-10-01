@@ -45,6 +45,7 @@ function auditDecision(outcome: ApprovalOutcome) {
 
 async function requested(
   options: ApprovalAuditOptions,
+  requestedAt: Map<string, number>,
   input: Parameters<ApprovalAuditRuntime['requested']>[0],
 ): Promise<string> {
   const { context, policy } = input;
@@ -78,15 +79,22 @@ async function requested(
       at,
     },
   ]);
+  requestedAt.set(context.approvalId, at);
   return auditId;
 }
 
-async function resolved(options: ApprovalAuditOptions, outcome: ApprovalOutcome): Promise<void> {
+async function resolved(
+  options: ApprovalAuditOptions,
+  requestedAt: Map<string, number>,
+  outcome: ApprovalOutcome,
+): Promise<void> {
   const auditId = outcome.auditId;
   if (auditId === undefined) {
     throw new TypeError('审批裁决缺少中央审计编号。');
   }
   const at = options.now?.() ?? Date.now();
+  const startedAt = requestedAt.get(outcome.approvalId);
+  requestedAt.delete(outcome.approvalId);
   const target = outcome.grantedMatcher ?? outcome.evaluatedTarget;
   await options.audit.append({
     id: `${auditId}:resolved`,
@@ -128,6 +136,7 @@ async function resolved(options: ApprovalAuditOptions, outcome: ApprovalOutcome)
       ...(outcome.matchedRuleIds === undefined ? {} : { matchedRuleIds: outcome.matchedRuleIds }),
       ...(outcome.grantedMatcher === undefined ? {} : { actualScope: outcome.grantedMatcher }),
       at,
+      ...(startedAt === undefined ? {} : { durationMs: Math.max(0, at - startedAt) }),
     },
   ]);
 }
@@ -158,9 +167,10 @@ async function execution(
 }
 
 export function createApprovalAuditRuntime(options: ApprovalAuditOptions): ApprovalAuditRuntime {
+  const requestedAt = new Map<string, number>();
   return {
-    requested: (input) => requested(options, input),
-    resolved: (outcome) => resolved(options, outcome),
+    requested: (input) => requested(options, requestedAt, input),
+    resolved: (outcome) => resolved(options, requestedAt, outcome),
     execution: (outcome, result) => execution(options, outcome, result),
   };
 }

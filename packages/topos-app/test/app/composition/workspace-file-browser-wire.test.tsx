@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SessionReplay } from '@topos/core/observability';
 
 import { WorkspaceHeader } from '@/app/composition/AssistantWorkbar.js';
 import {
@@ -14,7 +15,11 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 afterEach(cleanup);
 
-function Surface(props: { call: HostBridge['call']; route?: MainRoute }) {
+function Surface(props: {
+  call: HostBridge['call'];
+  route?: MainRoute;
+  trajectoryLoad?: (sessionId: string) => Promise<SessionReplay>;
+}) {
   const [open, setOpen] = useState(false);
   const route = props.route ?? 'transcript';
   const state = {
@@ -34,7 +39,7 @@ function Surface(props: { call: HostBridge['call']; route?: MainRoute }) {
     route,
     sessionId: state.currentSessionId,
     management: null,
-    header: ({ inspectorOpen, onToggleInspector }) => (
+    header: ({ inspectorOpen, onToggleInspector, trajectoryOpen, onToggleTrajectory }) => (
       <WorkspaceHeader
         connected
         current={{ sessionId: 's1', preview: '当前对话' }}
@@ -43,6 +48,7 @@ function Surface(props: { call: HostBridge['call']; route?: MainRoute }) {
         onWorkspace={vi.fn()}
         inspectorOpen={inspectorOpen}
         onToggleInspector={onToggleInspector}
+        {...(onToggleTrajectory === undefined ? {} : { trajectoryOpen, onToggleTrajectory })}
       />
     ),
     composer: <div>输入框</div>,
@@ -65,11 +71,31 @@ function Surface(props: { call: HostBridge['call']; route?: MainRoute }) {
           onClose: () => setOpen(false),
         }
       : undefined,
+    ...(props.trajectoryLoad === undefined
+      ? {}
+      : { trajectory: { enabled: true, load: props.trajectoryLoad } }),
   };
   return <ConversationWorkspace {...workspace} />;
 }
 
 describe('对话标题到右侧工作区文件栏', () => {
+  it('从工作栏打开当前会话轨迹弹窗，关闭后焦点回到入口', async () => {
+    const load = vi.fn(async (): Promise<SessionReplay> => ({ events: 0, runs: [] }));
+    render(<Surface call={vi.fn()} trajectoryLoad={load} />);
+
+    expect(screen.queryByRole('tab', { name: '轨迹' })).toBeNull();
+    const opener = screen.getByRole('button', { name: '打开轨迹' });
+    opener.focus();
+    fireEvent.click(opener);
+
+    expect(await screen.findByRole('dialog', { name: /^轨迹/ })).not.toBeNull();
+    await waitFor(() => expect(load).toHaveBeenCalledWith('s1'));
+    expect(screen.getByText('输入框')).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^轨迹/ })).toBeNull());
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('标题入口打开监控，文件标签打开工作区目录树，侧栏关闭后焦点回到入口', async () => {
     const call = vi.fn(async () => ({ entries: [], nextOffset: null }));
     render(<Surface call={call as HostBridge['call']} />);

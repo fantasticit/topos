@@ -17,6 +17,10 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
+      '@topos/plugin-trajectory': path.resolve(
+        __dirname,
+        '../topos-plugin-trajectory/src/index.ts',
+      ),
       '@topos/plugin-automation/node/diagnostics': path.resolve(
         __dirname,
         '../topos-plugin-automation/src/node/diagnostics',

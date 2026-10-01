@@ -21,10 +21,11 @@ import { describe, expect, it } from 'vitest';
 
 import { capabilityBlockLabelOf } from '@/features/capabilities/model/capability-label.js';
 
-/** 宿主 `CAPABILITY_BLOCKS` 里那十五块的 id，按那张表的声明序。 */
+/** 宿主 `CAPABILITY_BLOCKS` 里的 id，按那张表的声明序。 */
 const CAPABILITY_IDS = [
   'work',
   'subagent',
+  'external-agent',
   'team',
   'workflow',
   'memory',
@@ -38,14 +39,16 @@ const CAPABILITY_IDS = [
   'mcp',
   'connectors',
   'automation',
+  'desktop-pet',
+  'trajectory',
 ];
 
 describe('能力块在界面上的名字', () => {
-  it('十五块每一块都有名字，没有一块落到「原样显示标识」那条兜底', () => {
+  it('每一块都有名字，没有一块落到「原样显示标识」那条兜底', () => {
     const bare = CAPABILITY_IDS.filter((id) => capabilityBlockLabelOf(id) === id);
 
     // 防空头支票：清单塌成空表时上面那条会恒真。
-    expect(CAPABILITY_IDS).toHaveLength(15);
+    expect(CAPABILITY_IDS).toHaveLength(18);
     expect(bare).toEqual([]);
   });
 

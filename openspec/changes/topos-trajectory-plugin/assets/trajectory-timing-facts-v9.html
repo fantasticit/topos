@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>轨迹时间事实 v9</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        padding: 34px;
+      }
+      .canvas {
+        width: 1300px;
+        height: 760px;
+        margin: 0 auto;
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: 16px;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 500px;
+        box-shadow: var(--shadow-lg);
+      }
+      .ledger { border-inline-end: 1px solid hsl(var(--border)); min-width: 0; }
+      .top-tabs, .toolbar, .timeline, .detail-head, .detail-tabs {
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .top-tabs { height: 64px; padding: 0 40px; display: flex; align-items: end; gap: 30px; }
+      .top-tabs span { padding-block-end: 15px; color: hsl(var(--subtle)); font-size: 16px; }
+      .top-tabs .active { color: hsl(var(--foreground)); font-weight: 650; border-bottom: 3px solid hsl(var(--foreground)); }
+      .toolbar { height: 56px; padding: 0 40px; display: flex; align-items: center; justify-content: space-between; }
+      .segmented { display: flex; padding: 3px; border-radius: 10px; background: hsl(var(--muted)); }
+      .segmented span { padding: 6px 16px; border-radius: 8px; color: hsl(var(--subtle)); }
+      .segmented .active { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: var(--shadow-sm); }
+      .search { width: 340px; padding: 8px 13px; border: 1px solid hsl(var(--border)); border-radius: 10px; color: hsl(var(--subtle)); }
+      .timeline { height: 88px; padding: 16px 40px; display: grid; gap: 8px; }
+      .lane { display: grid; grid-template-columns: 52px 1fr; align-items: center; color: hsl(var(--subtle)); }
+      .marks { height: 8px; border-radius: 2px; background: hsl(var(--muted)); position: relative; overflow: hidden; }
+      .marks::before { content: ""; position: absolute; inset: 0 12% 0 3%; background: hsl(var(--foreground) / .68); clip-path: polygon(0 0,3% 0,3% 100%,8% 100%,8% 0,14% 0,14% 100%,17% 100%,17% 0,29% 0,29% 100%,34% 100%,34% 0,51% 0,51% 100%,58% 100%,58% 0,74% 0,74% 100%,78% 100%,78% 0,100% 0,100% 100%,0 100%); }
+      .run { padding: 26px 40px; }
+      .run-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; }
+      .run-head strong { font-size: 16px; }
+      .run-head span { color: hsl(var(--subtle)); }
+      .row { min-height: 54px; display: grid; grid-template-columns: 132px minmax(0, 1fr) 90px; align-items: center; gap: 16px; padding: 0 12px; border-radius: 10px; }
+      .row.selected { background: hsl(var(--muted)); }
+      .kind { width: max-content; min-width: 108px; padding: 5px 11px; border-radius: 8px; background: hsl(var(--background)); font-weight: 600; }
+      .summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .duration { color: hsl(var(--subtle)); text-align: end; font-variant-numeric: tabular-nums; }
+      .detail { min-width: 0; display: grid; grid-template-rows: 86px 52px 1fr; }
+      .detail-head { padding: 20px 26px; display: flex; align-items: center; gap: 14px; }
+      .detail-head .kind { min-width: auto; }
+      .detail-head strong { font-size: 17px; }
+      .detail-tabs { display: flex; align-items: end; gap: 28px; padding: 0 26px; }
+      .detail-tabs span { padding-block-end: 12px; color: hsl(var(--subtle)); }
+      .detail-tabs .active { color: hsl(var(--foreground)); font-weight: 650; border-bottom: 3px solid hsl(var(--foreground)); }
+      .facts { margin: 0; padding: 26px; display: grid; align-content: start; gap: 18px; }
+      .facts div { display: grid; grid-template-columns: 120px 1fr; gap: 14px; }
+      .facts dt { color: hsl(var(--subtle)); }
+      .facts dd { margin: 0; }
+      .explain { margin: 4px 26px 0; padding-top: 18px; border-top: 1px solid hsl(var(--border)); color: hsl(var(--subtle)); max-width: 42ch; }
+      .note { position: fixed; left: 52px; bottom: 18px; color: hsl(var(--subtle)); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <main class="canvas">
+      <section class="ledger">
+        <div class="top-tabs"><span>对话</span><span class="active">轨迹</span></div>
+        <div class="toolbar"><div class="segmented"><span>顺序</span><span class="active">时长</span></div><div class="search">搜索记录、工具或状态</div></div>
+        <div class="timeline">
+          <div class="lane"><span>输入</span><div class="marks"></div></div>
+          <div class="lane"><span>模型</span><div class="marks"></div></div>
+          <div class="lane"><span>工具</span><div class="marks"></div></div>
+        </div>
+        <div class="run">
+          <div class="run-head"><strong>第 1 次运行</strong><span>2 轮 · 用时 4.8 秒</span></div>
+          <div class="row"><span class="kind">用户输入</span><span class="summary">检查当前项目并运行测试。</span><span class="duration">瞬时记录</span></div>
+          <div class="row"><span class="kind">助手消息</span><span class="summary">调用 Bash</span><span class="duration">1.42 秒</span></div>
+          <div class="row selected"><span class="kind">Bash</span><span class="summary">测试通过 · 返回 846 个字符</span><span class="duration">842 毫秒</span></div>
+          <div class="row"><span class="kind">审批请求</span><span class="summary">等待用户确认执行项目测试</span><span class="duration">2.31 秒</span></div>
+          <div class="row"><span class="kind">历史记录</span><span class="summary">旧版本未写入时间事实</span><span class="duration">未记录</span></div>
+        </div>
+      </section>
+      <aside class="detail">
+        <header class="detail-head"><span class="kind">Bash</span><strong>测试通过</strong></header>
+        <nav class="detail-tabs"><span class="active">概述</span><span>参数</span><span>结果</span><span>来源</span></nav>
+        <div>
+          <dl class="facts">
+            <div><dt>状态</dt><dd>已完成</dd></div>
+            <div><dt>开始时间</dt><dd>10:42:18.126</dd></div>
+            <div><dt>时长</dt><dd>842 毫秒</dd></div>
+            <div><dt>来源</dt><dd>会话记录 #24</dd></div>
+          </dl>
+          <p class="explain">新会话写入真实开始时刻与实际耗时。只有发生时刻、没有持续过程的记录标为“瞬时记录”；旧日志缺少事实时继续显示“未记录”。</p>
+        </div>
+      </aside>
+    </main>
+    <p class="note">S11 · v9 · 初稿 · 新会话记录真实时间事实，历史数据不推算</p>
+    <script>if (new URLSearchParams(location.search).get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';</script>
+  </body>
+</html>

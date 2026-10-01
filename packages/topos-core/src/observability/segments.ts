@@ -114,8 +114,11 @@ export interface ScannedToolCall {
   readonly malformedInput?: string;
   readonly outcome?: 'ok' | 'error';
   readonly code?: ToolErrorCode;
-  /** 结果正文的字数。**正文本身不带**——一次运行的工具输出合起来能有几 MB。 */
+  /** 结果正文的原始字数。 */
   readonly outputChars?: number;
+  /** 结果正文的有界开头。 */
+  readonly outputPreview?: string;
+  readonly outputTruncated?: boolean;
   /** 结果那一条的日志序号。缺席即没有结果。 */
   readonly resultSeq?: number;
 }
@@ -134,6 +137,8 @@ export interface OrphanToolResult {
   readonly outcome: 'ok' | 'error';
   readonly code?: ToolErrorCode;
   readonly outputChars: number;
+  readonly outputPreview: string;
+  readonly outputTruncated: boolean;
 }
 
 /**
@@ -162,11 +167,23 @@ export interface SegmentScan {
   readonly subagentIds: ReadonlySet<string>;
 }
 
+const TOOL_OUTPUT_PREVIEW_CHARS = 20_000;
+
+export function toolOutputFieldsOf(output: string) {
+  return {
+    outputChars: output.length,
+    outputPreview: output.slice(0, TOOL_OUTPUT_PREVIEW_CHARS),
+    outputTruncated: output.length > TOOL_OUTPUT_PREVIEW_CHARS,
+  };
+}
+
 function outcomeOf(event: Extract<SessionEvent, { type: 'tool.result' }>) {
   return {
     outcome: event.isError === true ? ('error' as const) : ('ok' as const),
     ...(event.code === undefined ? {} : { code: event.code }),
-    outputChars: event.output.length,
+    ...toolOutputFieldsOf(event.output),
+    ...(event.at === undefined ? {} : { at: event.at }),
+    ...(event.durationMs === undefined ? {} : { durationMs: event.durationMs }),
   };
 }
 

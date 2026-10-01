@@ -45,6 +45,54 @@ function sourceTypesOf(messages: readonly ModelMessage[]): readonly string[] {
 }
 
 describe('loop/run 轮次与步骤', () => {
+  it('模型请求与工具执行把真实开始时刻和端到端耗时写进会话日志', async () => {
+    fixture = await makeLoopFixture([
+      toolStep([{ callId: 'c1', name: 'Probe' }]),
+      textStep('完成'),
+    ]);
+    let clock = 1_000;
+    const baseModel = fixture.model;
+    const model = {
+      ...baseModel,
+      async call(...args: Parameters<typeof baseModel.call>) {
+        clock += 40;
+        return baseModel.call(...args);
+      },
+    };
+    const tool = {
+      name: 'Probe',
+      description: '计时工具',
+      inputSchema: { type: 'object' as const, properties: {} },
+      async execute() {
+        clock += 25;
+        return { ok: true as const, output: '完成' };
+      },
+    };
+
+    await runAgentLoop({
+      runId: 'run-timing',
+      log: fixture.log,
+      model,
+      modelName: 'test-model',
+      tools: [tool],
+      toolContext: fixture.toolContext,
+      events: fixture.sink,
+      input: userInput('执行'),
+      now: () => clock,
+    });
+
+    const records = await fixture.records();
+    const assistants = records.filter((event) => event.type === 'assistant.message');
+    const results = records.filter((event) => event.type === 'tool.result');
+    expect(assistants.map(({ at, durationMs }) => ({ at, durationMs }))).toEqual([
+      { at: 1_000, durationMs: 40 },
+      { at: 1_065, durationMs: 40 },
+    ]);
+    expect(results.map(({ at, durationMs }) => ({ at, durationMs }))).toEqual([
+      { at: 1_040, durationMs: 25 },
+    ]);
+  });
+
   it('工具欠请求时同一轮次内继续下一步，而不是结束轮次', async () => {
     fixture = await makeLoopFixture([
       toolStep([{ callId: 'c1', name: 'Probe' }]),

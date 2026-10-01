@@ -13,6 +13,7 @@
     "lib": ["ES2022"],
     "types": ["node"],
     "paths": {
+      "@topos/plugin-trajectory": ["../topos-plugin-trajectory/src/index.ts"],
       "@/*": ["./src/*"],
       "@topos/connector-feishu/process": ["../topos-connector-feishu/src/process.ts"],
       "@topos/connector-feishu/install": ["../topos-connector-feishu/src/install.ts"],

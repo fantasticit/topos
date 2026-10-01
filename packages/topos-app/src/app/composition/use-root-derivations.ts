@@ -6,6 +6,7 @@ import type { HistoricalRun } from '@/app/composition/use-history-durations.js';
 import { localPagePreviewOf, type LiveAction } from '@/app/composition/live-state.js';
 import { subagentLogPortOf } from '@/app/composition/subagent-log.js';
 import { diagnosticsWithRuns } from '@/features/diagnostics/application/index.js';
+import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import type { DiagnosticsPort, RunLedger } from '@/features/diagnostics/model/index.js';
 import { assetsOf } from '@/features/skill-catalog/data/index.js';
 import { inputHistoryOf, type TranscriptState } from '@/features/conversation/model/index.js';
@@ -82,6 +83,40 @@ export function useDiagnosticsWithRuns(
   runs: RunLedger,
 ): DiagnosticsPort | undefined {
   return useMemo(() => diagnosticsWithRuns(port, runs), [port, runs]);
+}
+
+export function useWorkspaceDiagnostics(
+  bridge: HostBridge | undefined,
+  workspaceId: string,
+  state: {
+    readonly runs: RunLedger;
+    readonly capabilities: readonly { readonly id: string; readonly enabled: boolean }[];
+  },
+) {
+  const diagnostics = useDiagnosticsWithRuns(
+    useMemo(() => createDiagnosticsPort(bridge, workspaceId), [bridge, workspaceId]),
+    state.runs,
+  );
+  return useMemo(() => {
+    if (diagnostics === undefined) {
+      return undefined;
+    }
+    return { ...diagnostics, trajectory: trajectoryPropsOf(diagnostics, state.capabilities) };
+  }, [diagnostics, state.capabilities]);
+}
+
+/** 轨迹工作面只在能力开启、且既有会话回放口可用时出现。 */
+export function trajectoryPropsOf(
+  diagnostics: DiagnosticsPort | undefined,
+  capabilities: readonly { readonly id: string; readonly enabled: boolean }[],
+) {
+  if (diagnostics === undefined) {
+    return undefined;
+  }
+  return {
+    enabled: capabilities.some((item) => item.id === 'trajectory' && item.enabled),
+    load: (sessionId: string) => diagnostics.replaySession({ sessionId }),
+  };
 }
 
 export function useLaunchpadAssets(

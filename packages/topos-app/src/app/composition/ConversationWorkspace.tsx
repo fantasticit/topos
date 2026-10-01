@@ -27,13 +27,15 @@ import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js'
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
 import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
+import { ConversationViews } from './ConversationViews.js';
+import type { SessionReplay } from '@topos/core/observability';
 
 export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
@@ -65,6 +67,8 @@ export interface ConversationWorkspaceProps {
   readonly header: (controls: {
     readonly inspectorOpen: boolean;
     readonly onToggleInspector: () => void;
+    readonly trajectoryOpen: boolean;
+    readonly onToggleTrajectory?: (() => void) | undefined;
   }) => ReactNode;
   readonly workspaceFiles?:
     | {
@@ -76,6 +80,12 @@ export interface ConversationWorkspaceProps {
     | undefined;
   readonly composer: ReactNode;
   readonly agentActivity?: ReactNode;
+  readonly trajectory?:
+    | {
+        readonly enabled: boolean;
+        readonly load: (sessionId: string) => Promise<SessionReplay>;
+      }
+    | undefined;
   readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   readonly externalExecution?: ExternalExecutionLookup | undefined;
   readonly error: ReactNode;
@@ -114,6 +124,25 @@ export interface ConversationWorkspaceProps {
    */
   readonly onOpenExternally?: ((url: string) => void) | undefined;
 }
+
+function useTrajectoryDialog(props: ConversationWorkspaceProps) {
+  const available = props.trajectory?.enabled === true && props.sessionId !== null;
+  const [openForSession, setOpenForSession] = useState<string | null>(null);
+  const open = available && openForSession === props.sessionId;
+  const onToggle = available
+    ? () => setOpenForSession((current) => (current === props.sessionId ? null : props.sessionId))
+    : undefined;
+  return { open, onToggle, onClose: () => setOpenForSession(null) };
+}
+
+function routeIsTranscript(route: MainRoute): boolean {
+  return route === 'transcript';
+}
+
+function inspectorIsVisible(route: MainRoute, visible: boolean): boolean {
+  return routeIsTranscript(route) && visible;
+}
+
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { view } = props;
   /*
@@ -142,7 +171,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
   const openLibrary = useStableCallback(() => props.onOpenLibrary());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
-  const monitorOpen = props.route === 'transcript';
+  const monitorOpen = routeIsTranscript(props.route);
   const inspector = useConversationInspector({
     sessionId: props.sessionId,
     workspaceFiles: props.workspaceFiles,
@@ -150,11 +179,14 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     onOpenWorkspaceFiles: props.onOpenWorkspaceFiles,
     agentActivityAvailable: props.agentActivity !== undefined,
   });
+  const trajectoryDialog = useTrajectoryDialog(props);
   const header = props.header({
     inspectorOpen: inspector.visible,
     onToggleInspector: inspector.toggle,
+    trajectoryOpen: trajectoryDialog.open,
+    onToggleTrajectory: trajectoryDialog.onToggle,
   });
-  const inspectorVisible = monitorOpen && inspector.visible;
+  const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
    * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
@@ -220,38 +252,48 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                      * 降级，不是错误。中间那几层是管道，对缩略图这件事一无所知，
                      * 所以走上下文而不是再加一格 prop。
                      */
-                    <ThumbnailSourceProvider source={props.onThumbnail}>
-                      <TranscriptPane
-                        key={props.current?.sessionId ?? 'empty-transcript'}
-                        transcript={props.transcript}
-                        {...(props.historicalDurations === undefined
-                          ? {}
-                          : { historicalDurations: props.historicalDurations })}
-                        {...(props.historicalFinishedAts === undefined
-                          ? {}
-                          : { historicalFinishedAts: props.historicalFinishedAts })}
-                        {...(props.historicalRunIds === undefined
-                          ? {}
-                          : { historicalRunIds: props.historicalRunIds })}
-                        session={props.current}
-                        externalTurnActions={props.externalTurnActions}
-                        externalExecution={props.externalExecution}
-                        library={props.library}
-                        libraryOmitted={props.libraryOmitted}
-                        board={props.board}
-                        scrollPaneRef={view.setPane}
-                        onOpenLibrary={openLibrary}
-                        onOpenFile={openTranscriptArtifact}
-                        {...(visiblePreview === null ? {} : { sidePreviewId: visiblePreview.id })}
-                        onCloseSidePreview={closeTranscriptPreview}
-                        {...(props.onRetrieve === undefined
-                          ? {}
-                          : { onRetrieve: props.onRetrieve })}
-                        {...(props.subagentLog === undefined
-                          ? {}
-                          : { subagentLog: props.subagentLog })}
-                      />
-                    </ThumbnailSourceProvider>
+                    <ConversationViews
+                      enabled={props.trajectory?.enabled ?? false}
+                      load={props.trajectory?.load}
+                      onClose={trajectoryDialog.onClose}
+                      open={trajectoryDialog.open}
+                      pulse={props.transcript.lastSeq}
+                      sessionId={props.sessionId}
+                      sessionTitle={props.current?.preview ?? ''}
+                    >
+                      <ThumbnailSourceProvider source={props.onThumbnail}>
+                        <TranscriptPane
+                          key={props.current?.sessionId ?? 'empty-transcript'}
+                          transcript={props.transcript}
+                          {...(props.historicalDurations === undefined
+                            ? {}
+                            : { historicalDurations: props.historicalDurations })}
+                          {...(props.historicalFinishedAts === undefined
+                            ? {}
+                            : { historicalFinishedAts: props.historicalFinishedAts })}
+                          {...(props.historicalRunIds === undefined
+                            ? {}
+                            : { historicalRunIds: props.historicalRunIds })}
+                          session={props.current}
+                          externalTurnActions={props.externalTurnActions}
+                          externalExecution={props.externalExecution}
+                          library={props.library}
+                          libraryOmitted={props.libraryOmitted}
+                          board={props.board}
+                          scrollPaneRef={view.setPane}
+                          onOpenLibrary={openLibrary}
+                          onOpenFile={openTranscriptArtifact}
+                          {...(visiblePreview === null ? {} : { sidePreviewId: visiblePreview.id })}
+                          onCloseSidePreview={closeTranscriptPreview}
+                          {...(props.onRetrieve === undefined
+                            ? {}
+                            : { onRetrieve: props.onRetrieve })}
+                          {...(props.subagentLog === undefined
+                            ? {}
+                            : { subagentLog: props.subagentLog })}
+                        />
+                      </ThumbnailSourceProvider>
+                    </ConversationViews>
                   ) : null}
 
                   {/*

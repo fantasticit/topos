@@ -37,7 +37,6 @@ import {
   createConversationService,
 } from '@/features/conversation/data/index.js';
 import { SubmitError } from '@/features/conversation/index.js';
-import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
 import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
@@ -53,13 +52,13 @@ import {
 import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
 import {
   useComposeHandlers,
-  useDiagnosticsWithRuns,
   useHistoricalColumns,
   useInputHistory,
   useLaunchpadAssets,
   useLocalPagePreview,
   useRetrievalPorts,
   useSubagentLogPort,
+  useWorkspaceDiagnostics,
 } from '@/app/composition/use-root-derivations.js';
 import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
 import { useHostActions } from '@/app/composition/use-host-actions.js';
@@ -343,10 +342,7 @@ export function AppWorkspace(props: AppProps) {
    * 工作区，而这三样跨全部工作区，一个都没打开时它们照样答得出话——而那正是最
    * 需要自检的时候（见 `use-observability.ts`）。
    */
-  const diagnostics = useDiagnosticsWithRuns(
-    useMemo(() => createDiagnosticsPort(bridge, workspaceId), [bridge, workspaceId]),
-    live.runs,
-  );
+  const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
   const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
@@ -479,7 +475,10 @@ export function AppWorkspace(props: AppProps) {
               collapsed={navigation.sidebarCollapsed}
               shortcuts={state.appShortcuts}
               onSearch={() => dispatch({ type: 'open-palette' })}
-              actions={{ ...navigation.commands, onOpenSettings: () => dispatch({ type: 'open-settings' }) }}
+              actions={{
+                ...navigation.commands,
+                onOpenSettings: () => dispatch({ type: 'open-settings' }),
+              }}
             />
           }
           sidebar={
@@ -558,6 +557,7 @@ export function AppWorkspace(props: AppProps) {
             libraryOmitted={libraryOmitted}
             board={live.board}
             conversationService={conversationService}
+            trajectory={diagnostics?.trajectory}
             onRetrieve={handleRetrieve}
             onThumbnail={handleThumbnail}
             {...subagentLog}
@@ -569,14 +569,14 @@ export function AppWorkspace(props: AppProps) {
             workspaceFiles={fileColumn.files}
             onOpenWorkspaceFiles={fileColumn.open}
             onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
-            header={({ inspectorOpen, onToggleInspector }) => (
+            header={({ inspectorOpen, onToggleInspector, trajectoryOpen, onToggleTrajectory }) => (
               <WorkspaceHeader
-                connected={live.connected}
-                current={current}
+                {...{ connected: live.connected, current }}
                 port={connectors}
                 navigation={{ state, dispatch, models }}
                 onWorkspace={handleSelectWorkspace}
                 {...{ inspectorOpen, onToggleInspector }}
+                {...{ trajectoryOpen, onToggleTrajectory }}
               />
             )}
             composer={

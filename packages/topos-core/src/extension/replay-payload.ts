@@ -2,8 +2,19 @@
 import { createDisposer, type Disposer } from '../registry/disposer.js';
 import type { ExtensionEvent } from '../session/types.js';
 import type { ExtensionReplayPayloadProjector } from '../observability/replay.js';
+import { FAILURE_GUIDANCE_EVENT } from '../session/failure-guidance.js';
+import { LANGUAGE_REMINDER_EVENT } from '../session/language-reminder.js';
 
-const projectors = new Map<string, ExtensionReplayPayloadProjector>();
+/** 两种内置提醒的正文已经进入模型请求；观察面只带出同一段正文，不携带运行标识与预算。 */
+const modelMessageText: ExtensionReplayPayloadProjector = (event) => {
+  const text = event.payload['text'];
+  return typeof text === 'string' ? { text } : undefined;
+};
+
+const projectors = new Map<string, ExtensionReplayPayloadProjector>([
+  [LANGUAGE_REMINDER_EVENT, modelMessageText],
+  [FAILURE_GUIDANCE_EVENT, modelMessageText],
+]);
 
 /**
  * 扩展自己声明一份可展示、已最小化的重放载荷。未登记的扩展只暴露 `extType`，
