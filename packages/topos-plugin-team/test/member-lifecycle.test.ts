@@ -285,32 +285,28 @@ describe('运行的收场条件：模型说完了，且这次派出去的人都�
    * 那三条路上的运行会在成员还在飞的时候就交出终态，而宿主收到终态就会 `dispose`
    * 一切、把界面落回空闲。
    *
-   * 判据取在 `start` 解开的**那一刻**名册是不是空的，而成员安排在 `run.finished`
-   * 之后一个**宏任务**才收场——微任务恒早于宏任务，因此这条判据不含任何时间假设，
-   * 也不是"睡一会儿再断言"。
+   * 判据取在 `run.finished` 发出的**那一刻**名册是不是空的。成员用一个
+   * **宏任务**收场：微任务恒早于宏任务，所以模型失败会先进入收尾等待，
+   * 成员随后解开它；不含固定墙钟假设，也不是"睡一会儿再断言"。
    */
   it('模型调用炸了这条路也不许丢下在飞的成员就收场', async () => {
     fixture = await makeAgentFixture({ attempts: [{ throws: new Error('端点炸了') }] });
     const members = createMemberRegistry();
     const ticket = members.begin({ workId: 'w1', member: '撰稿' });
+    setImmediate(() => ticket.settle({ status: 'completed' }));
+    let inFlightAtFinish: readonly { readonly workId: string }[] = [];
     const agent = fixture.agent(
       leaderConfig({
         members,
         events: (event: AgentEvent) => {
           if (event.type === 'run.finished') {
-            setImmediate(() => ticket.settle({ status: 'completed' }));
+            inFlightAtFinish = members.inFlight();
           }
         },
       }),
     );
 
-    let inFlightAtFinish: readonly { readonly workId: string }[] = [];
-    const result = await agent
-      .start({ input: [{ type: 'user.message', text: '开工' }] })
-      .then((value) => {
-        inFlightAtFinish = members.inFlight();
-        return value;
-      });
+    const result = await agent.start({ input: [{ type: 'user.message', text: '开工' }] });
 
     // 对照：这次运行确实是从"失败"那条路收的场，不是从认领源那条。
     expect(result.status).toBe('error');

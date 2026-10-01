@@ -125,6 +125,44 @@ function probe(
 }
 
 describe('派生运行的注册点', () => {
+  it('扩展还在收尾时不得提前记下运行终态与耗时', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    let clock = 1_000;
+    let release = (): void => undefined;
+    let entered = (): void => undefined;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const settling = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const extension: AgentExtension = () => ({
+      async settle(): Promise<void> {
+        entered();
+        await waiting;
+      },
+    });
+
+    const running = fixture
+      .agent({ agentExtensions: [extension], now: () => clock })
+      .start({ input: [{ type: 'user.message', text: '开工' }] });
+    await settling;
+
+    expect(fixture.events.some((event) => event.type === 'run.finished')).toBe(false);
+    expect((await fixture.records()).some((event) => event.type === 'run.settled')).toBe(false);
+
+    clock = 7_000;
+    release();
+    const result = await running;
+    const finished = fixture.events.find((event) => event.type === 'run.finished');
+    const settled = (await fixture.records()).find((event) => event.type === 'run.settled');
+
+    expect(result.usage.wallMs).toBe(6_000);
+    expect(finished?.usage.wallMs).toBe(6_000);
+    expect(settled?.usage.wallMs).toBe(6_000);
+    expect(settled?.at).toBe(7_000);
+  });
+
   it('贡献的工具进的是**模型请求**里那张表，不只是 agent.tools', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const log: string[] = [];

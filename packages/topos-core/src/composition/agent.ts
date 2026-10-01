@@ -427,13 +427,20 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
          * 第一句话会安静地丢掉。装饰是从里往外套的，没有人贡献 `claim` 时这里逐字
          * 返回原来那一份（`installAgentExtensions` 的 `reduce` 初值就是它）。
          */
-        return await runLoop(run, config, model, gate, loopSuite, {
-          ...options,
-          claim: installed.claim(options.claim ?? oneShotClaim(options.input ?? [])),
-        });
+        return await runLoop(
+          run,
+          config,
+          model,
+          gate,
+          loopSuite,
+          {
+            ...options,
+            claim: installed.claim(options.claim ?? oneShotClaim(options.input ?? [])),
+          },
+          () => installed.settle(),
+        );
       } finally {
-        // **先把人等回来，再摘钩子**：摘了之后就再没有人排空收件箱了。
-        await installed.settle();
+        // **终态前已把人等回来，此处只摘钩子**：见 `runAgentLoop` 的 settle 边界。
         detach();
       }
     },
@@ -488,6 +495,7 @@ function runLoop(
   gate: ApprovalGate,
   suite: ToolSuite,
   options: AgentRunOptions,
+  settle: () => Promise<void>,
 ): Promise<LoopRunResult> {
   return runAgentLoop({
     runId: run.runId,
@@ -500,6 +508,7 @@ function runLoop(
     bus: run.session.workspace.process.registry.events,
     gate,
     signal: run.signal,
+    settle,
     ...(options.input === undefined ? {} : { input: options.input }),
     ...(options.claim === undefined ? {} : { claim: options.claim }),
     ...(config.events === undefined ? {} : { events: config.events }),
