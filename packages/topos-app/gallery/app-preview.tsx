@@ -89,7 +89,7 @@ function transcript(): TranscriptState {
     }),
     frame(8, { type: 'message.delta', text: '\n\n结论在上面那张表里。', channel: 'answer' }),
     /*
-     * **三件产物：一份文档、两张图。**
+     * **三件产物：两份不同类型的文件、一张图。**
      *
      * 这一段此前没有，于是这一页演不出产物卡与图片棚——而那两样恰恰是转录里
      * 唯一带"右侧预览"入口的行。少了它们，输入坞与预览列的分栏、卡片右侧那枚
@@ -97,15 +97,19 @@ function transcript(): TranscriptState {
      */
     frame(9, {
       type: 'artifact.published',
-      artifact: { id: 'p1', name: '今日闲笔.md', bytes: 601 },
+      artifact: {
+        id: 'p1',
+        name: '2026-第三季度经营复盘与下一阶段行动方案.pptx',
+        bytes: 2_416_000,
+      },
     }),
     frame(10, {
       type: 'artifact.published',
-      artifact: { id: 'p2', name: '截图一.png', bytes: 12_345 },
+      artifact: { id: 'p2', name: '项目交付验收记录.pdf', bytes: 842_000 },
     }),
     frame(11, {
       type: 'artifact.published',
-      artifact: { id: 'p3', name: '截图二.png', bytes: 23_456 },
+      artifact: { id: 'p3', name: '界面验收截图.png', bytes: 23_456 },
     }),
     frame(12, {
       type: 'tool.started',

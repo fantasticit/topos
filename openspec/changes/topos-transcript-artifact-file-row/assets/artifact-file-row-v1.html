@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>对话产出文件条目 v1</title>
+    <style>
+      * { box-sizing: border-box; }
+      :root { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+      body { margin: 0; padding: 48px; background: #ececef; color: #1b1b1f; }
+      .board { width: 1360px; margin: 0 auto; display: grid; gap: 28px; }
+      .label { margin: 0 0 10px 4px; color: #6c6d76; font-size: 13px; font-weight: 620; }
+      .surface { border-radius: 24px; background: #fff; padding: 28px; box-shadow: 0 18px 48px rgba(24,25,31,.08); }
+      .answer { margin: 0 0 18px; font-size: 16px; line-height: 1.6; }
+      .files { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+      .file { min-width: 0; display: grid; grid-template-columns: 52px minmax(0,1fr) auto; align-items: center; gap: 14px; min-height: 82px; padding: 14px 14px 14px 16px; border: 1px solid #e5e5e9; border-radius: 16px; background: #fafafa; }
+      .type { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 12px; background: #fff; color: #7061d9; }
+      .type.orange { color: #d77709; }
+      .type.blue { color: #246ec9; }
+      .type.slate { color: #58606f; }
+      .type svg { width: 27px; height: 27px; fill: currentColor; }
+      .copy { min-width: 0; display: grid; gap: 5px; }
+      .name, .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .name { font-size: 16px; font-weight: 640; letter-spacing: -.012em; }
+      .meta { color: #7a7c86; font-size: 13px; }
+      .actions { display: inline-flex; height: 36px; border: 1px solid #d9d9df; border-radius: 10px; overflow: hidden; background: #fff; }
+      .action { width: 38px; display: grid; place-items: center; color: #60616a; }
+      .action + .action { border-left: 1px solid #e1e1e5; }
+      .action svg { width: 16px; height: 16px; fill: currentColor; }
+      .expanded { grid-column: 1 / -1; padding: 18px; border-top: 1px solid #e5e5e9; background: #fff; color: #686a74; font-family: ui-monospace, monospace; font-size: 12px; line-height: 1.7; }
+      .file.open { padding-bottom: 0; grid-template-rows: auto auto; }
+      .file.open .expanded { margin: 0 -14px; }
+      .dark-wrap { display: grid; grid-template-columns: minmax(0,1fr) 430px; gap: 28px; align-items: start; }
+      .dark { background: #09090a; color: #f3f3f5; box-shadow: none; }
+      .dark .answer { color: #dedee3; }
+      .dark .files { grid-template-columns: 1fr; }
+      .dark .file { border-color: #2d2d31; background: #171719; }
+      .dark .type, .dark .actions { background: #222225; }
+      .dark .action + .action, .dark .expanded { border-color: #343438; }
+      .dark .meta { color: #96969f; }
+      .dark .action { color: #c2c2c8; }
+      .dark .expanded { background: #111113; color: #a9abb4; }
+      .narrow { padding: 22px; }
+      .narrow .file { grid-template-columns: 44px minmax(0,1fr) auto; gap: 11px; min-height: 72px; padding: 12px; }
+      .narrow .type { width: 44px; height: 44px; border-radius: 10px; }
+      .narrow .name { font-size: 15px; }
+      .narrow .meta { font-size: 12px; }
+      @media (max-width: 900px) { body { padding: 24px; } .board { width: 100%; } .files,.dark-wrap { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main class="board">
+      <section>
+        <p class="label">亮色 · 宽对话列 · 两列文件组</p>
+        <div class="surface">
+          <p class="answer">已整理交付文件。文件条目保持统一结构，名称再长也不会挤走右侧操作。</p>
+          <div class="files">
+            <article class="file"><span class="type orange"><svg viewBox="0 0 256 256"><path d="M200 24H88a16 16 0 0 0-16 16v32H40a16 16 0 0 0-16 16v80a16 16 0 0 0 16 16h32v32a16 16 0 0 0 16 16h112a16 16 0 0 0 16-16V40a16 16 0 0 0-16-16Zm-72 136h-24v24a8 8 0 0 1-16 0v-64a8 8 0 0 1 8-8h32a24 24 0 0 1 0 48Zm0-32h-24v16h24a8 8 0 0 0 0-16Z"/></svg></span><span class="copy"><span class="name">wulong-media-plan.pptx</span><span class="meta">演示文稿 · 8.4 MB · 新增</span></span><span class="actions"><span class="action"><svg viewBox="0 0 256 256"><path d="M216 40H88a8 8 0 0 0-8 8v24H48a8 8 0 0 0-8 8v128a8 8 0 0 0 8 8h128a8 8 0 0 0 8-8v-32h32a8 8 0 0 0 8-8V48a8 8 0 0 0-8-8Zm-48 160H56V88h112Zm40-40h-24V80a8 8 0 0 0-8-8H96V56h112Z"/></svg></span><span class="action"><svg viewBox="0 0 256 256"><path d="m128 164 52-52a8 8 0 0 1 12 12l-58 58a8 8 0 0 1-12 0l-58-58a8 8 0 0 1 12-12Z"/></svg></span></span></article>
+            <article class="file"><span class="type"><svg viewBox="0 0 256 256"><path d="M208 88v120a16 16 0 0 1-16 16H64a16 16 0 0 1-16-16V48a16 16 0 0 1 16-16h88Zm-48-32v32h32ZM80 184h96l-30-40-24 32-18-24Z"/></svg></span><span class="copy"><span class="name">editable-outer.svg</span><span class="meta">代码 · 146 KB · 修改</span></span><span class="actions"><span class="action"><svg viewBox="0 0 256 256"><path d="M216 40H88a8 8 0 0 0-8 8v24H48a8 8 0 0 0-8 8v128a8 8 0 0 0 8 8h128a8 8 0 0 0 8-8v-32h32a8 8 0 0 0 8-8V48a8 8 0 0 0-8-8Zm-48 160H56V88h112Zm40-40h-24V80a8 8 0 0 0-8-8H96V56h112Z"/></svg></span><span class="action"><svg viewBox="0 0 256 256"><path d="m128 164 52-52a8 8 0 0 1 12 12l-58 58a8 8 0 0 1-12 0l-58-58a8 8 0 0 1 12-12Z"/></svg></span></span></article>
+            <article class="file"><span class="type blue"><svg viewBox="0 0 256 256"><path d="M208 88v120a16 16 0 0 1-16 16H64a16 16 0 0 1-16-16V48a16 16 0 0 1 16-16h88Zm-48-32v32h32ZM80 128h96v16H80Zm0 32h72v16H80Z"/></svg></span><span class="copy"><span class="name">production-notes-and-verification-record.md</span><span class="meta">代码 · 24 KB · 新增</span></span><span class="actions"><span class="action"><svg viewBox="0 0 256 256"><path d="M216 40H88a8 8 0 0 0-8 8v24H48a8 8 0 0 0-8 8v128a8 8 0 0 0 8 8h128a8 8 0 0 0 8-8v-32h32a8 8 0 0 0 8-8V48a8 8 0 0 0-8-8Zm-48 160H56V88h112Zm40-40h-24V80a8 8 0 0 0-8-8H96V56h112Z"/></svg></span><span class="action"><svg viewBox="0 0 256 256"><path d="m128 164 52-52a8 8 0 0 1 12 12l-58 58a8 8 0 0 1-12 0l-58-58a8 8 0 0 1 12-12Z"/></svg></span></span></article>
+            <article class="file"><span class="type slate"><svg viewBox="0 0 256 256"><path d="M48 72h160v40H48Zm0 56h160v56H48Zm24-40h24v8H72Zm0 64h24v8H72Zm56 0h56v8h-56Z"/></svg></span><span class="copy"><span class="name">source-assets.zip</span><span class="meta">压缩包 · 12.8 MB · 新增</span></span><span class="actions"><span class="action"><svg viewBox="0 0 256 256"><path d="M216 40H88a8 8 0 0 0-8 8v24H48a8 8 0 0 0-8 8v128a8 8 0 0 0 8 8h128a8 8 0 0 0 8-8v-32h32a8 8 0 0 0 8-8V48a8 8 0 0 0-8-8Zm-48 160H56V88h112Zm40-40h-24V80a8 8 0 0 0-8-8H96V56h112Z"/></svg></span><span class="action"><svg viewBox="0 0 256 256"><path d="m128 164 52-52a8 8 0 0 1 12 12l-58 58a8 8 0 0 1-12 0l-58-58a8 8 0 0 1 12-12Z"/></svg></span></span></article>
+          </div>
+        </div>
+      </section>
+      <section class="dark-wrap">
+        <div><p class="label">暗色 · 展开态</p><div class="surface dark"><div class="files"><article class="file open"><span class="type blue"><svg viewBox="0 0 256 256"><path d="M208 88v120a16 16 0 0 1-16 16H64a16 16 0 0 1-16-16V48a16 16 0 0 1 16-16h88Zm-48-32v32h32ZM80 128h96v16H80Zm0 32h72v16H80Z"/></svg></span><span class="copy"><span class="name">src/features/conversation/artifact-file-row.tsx</span><span class="meta">代码 · 6.2 KB · 修改</span></span><span class="actions"><span class="action"><svg viewBox="0 0 256 256"><path d="M216 40H88a8 8 0 0 0-8 8v24H48a8 8 0 0 0-8 8v128a8 8 0 0 0 8 8h128a8 8 0 0 0 8-8v-32h32a8 8 0 0 0 8-8V48a8 8 0 0 0-8-8Zm-48 160H56V88h112Zm40-40h-24V80a8 8 0 0 0-8-8H96V56h112Z"/></svg></span><span class="action"><svg style="transform:rotate(180deg)" viewBox="0 0 256 256"><path d="m128 164 52-52a8 8 0 0 1 12 12l-58 58a8 8 0 0 1-12 0l-58-58a8 8 0 0 1 12-12Z"/></svg></span></span><div class="expanded">+ export function filePresentationOf(name: string) {<br/>+ &nbsp;&nbsp;return FILE_TYPES[extensionOf(name)] ?? DEFAULT_FILE;</div></article></div></div></div>
+        <div><p class="label">暗色 · 430px 窄对话列</p><div class="surface dark narrow"><div class="files"><article class="file"><span class="type orange"><svg viewBox="0 0 256 256"><path d="M200 24H88a16 16 0 0 0-16 16v32H40a16 16 0 0 0-16 16v80a16 16 0 0 0 16 16h32v32a16 16 0 0 0 16 16h112a16 16 0 0 0 16-16V40a16 16 0 0 0-16-16Zm-72 136h-24v24a8 8 0 0 1-16 0v-64a8 8 0 0 1 8-8h32a24 24 0 0 1 0 48Zm0-32h-24v16h24a8 8 0 0 0 0-16Z"/></svg></span><span class="copy"><span class="name">very-long-enterprise-quarterly-review-deck.pptx</span><span class="meta">演示文稿 · 8.4 MB · 新增</span></span><span class="actions"><span class="action"><svg viewBox="0 0 256 256"><path d="M216 40H88a8 8 0 0 0-8 8v24H48a8 8 0 0 0-8 8v128a8 8 0 0 0 8 8h128a8 8 0 0 0 8-8v-32h32a8 8 0 0 0 8-8V48a8 8 0 0 0-8-8Zm-48 160H56V88h112Zm40-40h-24V80a8 8 0 0 0-8-8H96V56h112Z"/></svg></span><span class="action"><svg viewBox="0 0 256 256"><path d="m128 164 52-52a8 8 0 0 1 12 12l-58 58a8 8 0 0 1-12 0l-58-58a8 8 0 0 1 12-12Z"/></svg></span></span></article></div></div></div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,22 +1,13 @@
 import { Button } from 'antd';
-import {
-  CaretRight,
-  FileCode,
-  FileDashed,
-  FileImage,
-  FileText,
-  Sidebar,
-} from '@phosphor-icons/react';
-import { useMemo, type ReactNode } from 'react';
+import { CaretRight, Sidebar } from '@phosphor-icons/react';
+import { useMemo } from 'react';
 
-import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
 import {
   DiffView,
   LibraryPreviewBody,
   bytesFromBase64,
   decodePreviewText,
   previewModeOf,
-  type PreviewMode,
   type RetrievedPayload,
 } from '@/features/library/index.js';
 import {
@@ -24,6 +15,7 @@ import {
   useInlineFile,
   type InlineFileTab,
 } from '@/features/conversation/ui/transcript/inline-file-state.js';
+import { ArtifactFileIdentity } from '@/features/conversation/ui/transcript/ArtifactFileIdentity.js';
 import styles from '@/features/conversation/ui/transcript/inline-file-preview.module.css';
 
 /**
@@ -38,20 +30,6 @@ import styles from '@/features/conversation/ui/transcript/inline-file-preview.mo
  *
  * 状态机（含与右侧预览栏的互斥）在 `inline-file-state.ts`；这里只负责画。
  */
-
-/** 折叠行左边那枚图标按预览种类分档；取不到内容时按文件名先猜一个。 */
-function iconOf(mode: PreviewMode): ReactNode {
-  if (mode === 'image') {
-    return <FileImage size={14} />;
-  }
-  if (mode === 'text') {
-    return <FileCode size={14} />;
-  }
-  if (mode === 'degraded') {
-    return <FileDashed size={14} />;
-  }
-  return <FileText size={14} />;
-}
 
 function textOf(payload: RetrievedPayload | null): string {
   return payload === null ? '' : decodePreviewText(bytesFromBase64(payload.bytes));
@@ -76,20 +54,6 @@ function TabRow(props: { active: InlineFileTab; onPick: (tab: InlineFileTab) => 
         </Button>
       ))}
     </div>
-  );
-}
-
-function HeadMeta(props: {
-  supersedes: string | undefined;
-  bytes: number | undefined;
-  outdated: boolean | undefined;
-}) {
-  return (
-    <span className={styles.meta}>
-      <span>{props.supersedes === undefined ? '新增' : '修改'}</span>
-      {props.bytes === undefined ? null : <span>{formatBytes(props.bytes)}</span>}
-      {props.outdated === true ? <span>已有更新版本</span> : null}
-    </span>
   );
 }
 
@@ -158,48 +122,46 @@ export function InlineFilePreview(props: {
          * 与 antd 渲染成什么样无关。同一个错误在执行日志那一屏也犯过一遍。
          */}
         <span className={styles.row ?? ''} data-inline-file-row={props.artifactId}>
+          <ArtifactFileIdentity
+            name={props.name}
+            bytes={props.bytes}
+            change={props.supersedes === undefined ? 'added' : 'modified'}
+            outdated={props.outdated}
+          />
+        </span>
+      </Button>
+      <span className={styles.inlineActions} data-inline-file-actions="true">
+        {props.onOpenSidePreview === undefined ? null : (
+          <Button
+            type="text"
+            className={styles.sideEntry ?? ''}
+            aria-label="在右侧预览栏中放大查看"
+            title="在右侧预览栏中放大查看"
+            data-artifact-open={props.artifactId}
+            data-inline-file-zoom={props.artifactId}
+            icon={<Sidebar size={16} />}
+            onClick={view.openSide}
+          />
+        )}
+        <Button
+          type="text"
+          className={styles.toggleEntry ?? ''}
+          aria-label={open ? '收起文件预览' : '展开文件预览'}
+          aria-expanded={open}
+          onClick={view.toggle}
+        >
           <span
             className={styles.chevron}
             data-inline-file-chevron={open ? 'open' : 'closed'}
             aria-hidden="true"
           >
-            {/*
-             * **两格标记，各管一档。**
-             *
-             * 缺省那一档转的是这枚图标（90°，曲线与时长跟着卡片那一套）；
-             * `prefers-reduced-motion` 那一档不转，改由下面那格换字形——
-             * 旋转是运动，换形是状态，两者不该混在同一个元素上。
-             *
-             * 字形由 JSX 按开合给出而不是 CSS `content`：这样两档共用同一条
-             * `data-inline-file-chevron` 判据，用例不必去读样式表。
-             */}
             <span className={styles.chevronIcon}>
               <CaretRight size={14} />
             </span>
             <span className={styles.chevronGlyph}>{open ? '\u25BE' : '\u25B8'}</span>
           </span>
-          <span className={styles.icon} aria-hidden="true">
-            {iconOf(mode)}
-          </span>
-          <span className={styles.name} title={props.name}>
-            {props.name}
-          </span>
-          <HeadMeta supersedes={props.supersedes} bytes={props.bytes} outdated={props.outdated} />
-        </span>
-      </Button>
-      {props.onOpenSidePreview === undefined ? null : (
-        <Button
-          type="text"
-          size="small"
-          className={styles.sideEntry ?? ''}
-          aria-label="在右侧预览栏中放大查看"
-          title="在右侧预览栏中放大查看"
-          data-artifact-open={props.artifactId}
-          data-inline-file-zoom={props.artifactId}
-          icon={<Sidebar size={14} />}
-          onClick={view.openSide}
-        />
-      )}
+        </Button>
+      </span>
       {phase === 'loading' ? (
         <div className={styles.skeleton} data-inline-file-skeleton="true" aria-hidden="true">
           <span className={styles.skeletonBar} />

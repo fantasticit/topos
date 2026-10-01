@@ -411,12 +411,21 @@
   padding: 2px 0;
 }
 
-/* 附件这一批自己仍旧并排折行，理由写在 `ArtifactShelf.tsx` 那一段注释里。 */
+/*
+ * 文件条目使用稳定的两列网格；容器变窄后自己降为单列，不依赖整个窗口的宽度。
+ * 展开的预览横跨整行，否则正文会被锁在半栏里。
+ */
 .artifactFiles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 18px;
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.artifactFiles > [data-inline-file-open='true'],
+.artifactFiles > [data-row='artifact-overflow'] {
+  grid-column: 1 / -1;
 }
 
 /* 产物是正文流的直接延续，不另造标题、分隔线或额外水平层级。 */
@@ -430,17 +439,18 @@
     background-color var(--motion),
     color var(--motion);
   appearance: none;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
-  max-width: 100%;
-  height: auto;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: hsl(var(--foreground) / 0.68);
+  width: 100%;
+  min-height: 70px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
   cursor: pointer;
   font: inherit;
   font-size: var(--fs-sm);
@@ -449,8 +459,8 @@
 }
 
 .artifact:hover {
-  color: hsl(var(--foreground));
-  background: transparent;
+  border-color: hsl(var(--foreground) / 0.18);
+  background: hsl(var(--muted) / 0.45);
 }
 
 .artifact:focus-visible {
@@ -467,22 +477,37 @@
   font-weight: 500;
 }
 
+.artifactActions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  color: hsl(var(--subtle));
+}
+
 /* 与工具调用、活动组共用同一枚 22px 对齐画布，文件栏仍不另造强调色。 */
 .artifactIcon {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--icon-inline-box);
-  height: var(--icon-inline-box);
+  width: 48px;
+  height: 48px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--background));
   line-height: 0;
   color: hsl(var(--foreground) / 0.52);
 }
 
 .artifactIcon :global(svg) {
   display: block;
-  width: var(--icon-glyph-sm);
-  height: var(--icon-glyph-sm);
+  width: 24px;
+  height: 24px;
 }
 
 /*
