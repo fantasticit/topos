@@ -13,10 +13,7 @@ const packageNames = [
 const allowedDependencies = new Map<string, readonly string[]>([
   ['@topos/plugin-contract', []],
   ['@topos/plugin-node-api', ['@topos/core', '@topos/plugin-contract']],
-  [
-    '@topos/plugin-runtime',
-    ['@topos/core', '@topos/plugin-contract', '@topos/plugin-node-api'],
-  ],
+  ['@topos/plugin-runtime', ['@topos/core', '@topos/plugin-contract', '@topos/plugin-node-api']],
   ['@topos/plugin-ui-api', ['@topos/plugin-contract']],
 ]);
 
@@ -27,7 +24,9 @@ function packageDirectory(packageName: string): string {
 function sourceFiles(directory: string): readonly string[] {
   return readdirSync(directory).flatMap((entry) => {
     const full = path.join(directory, entry);
-    if (statSync(full).isDirectory()) return sourceFiles(full);
+    if (statSync(full).isDirectory()) {
+      return sourceFiles(full);
+    }
     return entry.endsWith('.ts') ? [full] : [];
   });
 }
