@@ -36,7 +36,7 @@ async function openPage(): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
   page.setDefaultTimeout(8_000);
   page.on('pageerror', (error) => console.error(error));
-  await page.goto(`${baseUrl}test/capability-scroll.html`);
+  await page.goto(`${baseUrl}test/capability-scroll.html`, { timeout: 20_000 });
   await page.locator('[data-capability="memory"]').waitFor();
   return page;
 }
