@@ -7,6 +7,7 @@ import { DEFAULT_OUTPUT_DIRNAME, type ArtifactRecord } from '@/artifact';
 import { createArtifactLibrary, type ArtifactLibrary } from '@/library';
 import { createLocalEventStore } from '@core/store/index';
 import {
+  createArtifactDraftTool,
   createArtifactPublishTool,
   createArtifactReadTool,
   createArtifactSearchTool,
@@ -74,6 +75,21 @@ function makeToolFixture(name: string): ToolFixture {
 }
 
 const ORIGIN = { sessionId: 'sess-1', runId: 'run-1' };
+
+describe('产物工具类别', () => {
+  it('由插件工具自己按实际效果声明', () => {
+    fixture = makeToolFixture('tool-kinds');
+    const { publish, search, read } = fixture.tools(ORIGIN);
+    const draft = createArtifactDraftTool({ dir: 'drafts' });
+
+    expect([draft.kind, publish.kind, search.kind, read.kind]).toEqual([
+      'write',
+      'write',
+      'search',
+      'write',
+    ]);
+  });
+});
 
 describe('artifact_publish', () => {
   it('把一份内容交付出去，并记下是哪个工具、哪次运行产出的', async () => {

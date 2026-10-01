@@ -26,6 +26,7 @@ import type {
 } from './types.js';
 import { WAIVABLE_CONSTRAINTS, WORK_SCOPES, WORK_STATUSES } from './types.js';
 import { dependsOnOf, enumField, updatePatchOf } from './tool-input.js';
+import { describeWorkItem } from './tool-display.js';
 
 import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
 import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
@@ -427,21 +428,12 @@ async function gate(
     : toolFailure('invalid-input', `${verdict.code}：${verdict.message}`);
 }
 
-function describe(item: WorkItem): string {
-  const parent = item.parentId === undefined ? '' : ` 父项=#${item.parentId}`;
-  const blocked = item.blockReason === undefined ? '' : ` 受阻=${item.blockReason.kind}`;
-  // 前置**逐个报标识**：一句"有依赖"不告诉模型它在等哪一项，而工作区级的项不自动注入，
-  // 这条查询正文是它唯一能看见那份声明的地方。
-  const on = item.dependsOn ?? [];
-  const deps = on.length === 0 ? '' : ` 依赖=${on.map((one) => `#${one}`).join(',')}`;
-  return `#${item.id} [${item.status}/${item.scope}] ${item.title}${parent}${deps}${blocked}`;
-}
-
 function createTool(options: WorkToolsOptions): Tool {
   const assignees = options.assignees ?? [];
   return {
     description: '新建一个工作项。标识由你指定，后续推进这一项要用同一个。',
     inputSchema: createSchemaOf(assignees),
+    kind: 'write',
     name: 'work_create',
     async execute(input: unknown): Promise<ToolResult> {
       const id = stringField(input, 'id');
@@ -513,7 +505,7 @@ function createTool(options: WorkToolsOptions): Tool {
         return rejection(result);
       }
       const landed = result.items.find((one) => one.id === id) ?? item;
-      return { ok: true, output: `已建：${describe(landed)}` };
+      return { ok: true, output: `已建：${describeWorkItem(landed)}` };
     },
   };
 }
@@ -591,6 +583,7 @@ function updateTool(options: WorkToolsOptions): Tool {
   return {
     description: '更新一个工作项：改状态、改标题、置为受阻或解除、改作用域、重新打开。',
     inputSchema: UPDATE_SCHEMA,
+    kind: 'write',
     name: 'work_update',
     async execute(input: unknown): Promise<ToolResult> {
       const id = stringField(input, 'id');
@@ -731,6 +724,7 @@ function waiveTool(options: WorkToolsOptions): Tool {
       `豁免一条硬约束，可豁免的只有 ${WAIVABLE_CONSTRAINTS.join(' / ')}（逐条的含义见入参说明）。` +
       '豁免**不改写**原来的标记，它另行留痕——事后查得出这里有一条硬约束被推翻过。',
     inputSchema: WAIVE_SCHEMA,
+    kind: 'write',
     name: 'work_waive',
     async execute(input: unknown): Promise<ToolResult> {
       const id = stringField(input, 'id');
@@ -765,6 +759,7 @@ function queryTool(options: WorkToolsOptions): Tool {
     description:
       '查工作项。**工作区作用域的项不会自动出现在每步的概览里**，要看它们只能用这个工具。',
     inputSchema: QUERY_SCHEMA,
+    kind: 'search',
     name: 'work_query',
     async execute(input: unknown): Promise<ToolResult> {
       const scope = enumField<WorkScope>(input, 'scope', WORK_SCOPES);
@@ -790,7 +785,7 @@ function queryTool(options: WorkToolsOptions): Tool {
         output:
           items.length === 0
             ? '没有匹配的工作项。'
-            : items.map((item) => describe(item)).join('\n'),
+            : items.map((item) => describeWorkItem(item)).join('\n'),
       };
     },
   };

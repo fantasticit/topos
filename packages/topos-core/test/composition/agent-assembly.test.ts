@@ -9,6 +9,7 @@ import {
   openSessionContext,
   openWorkspaceContext,
 } from '@/composition/index';
+import { DEFAULT_TOOL_KINDS } from '@/loop/index';
 import { DEFAULT_TOOL_NAMES } from '@/tools/index';
 import { ASK_TOOL_NAME } from '@/security/index';
 import type { Tool } from '@/tools/types';
@@ -43,6 +44,19 @@ const NOOP_TOOL: Tool = {
 };
 
 describe('组合根装配 agent：工具面', () => {
+  it('core 的缺省类别表只包含 core 自带工具', () => {
+    expect(DEFAULT_TOOL_KINDS).toEqual({
+      Read: 'read',
+      Write: 'write',
+      Edit: 'write',
+      Glob: 'search',
+      Grep: 'search',
+      Bash: 'exec',
+      PowerShell: 'exec',
+      ask_user: 'ask',
+    });
+  });
+
   it('内置工具表按 design 的顺序装齐，且不含任何子代理类入口', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
 
@@ -92,6 +106,21 @@ describe('组合根装配 agent：工具面', () => {
      */
     expect(replaced.tools.map((tool) => tool.name)).toEqual(['HostTool']);
     expect(appended.tools.map((tool) => tool.name)).toEqual([...DEFAULT_TOOL_NAMES, 'HostTool']);
+  });
+
+  it('工具所有者声明的类别进入会话事实，不由 core 按插件工具名猜', async () => {
+    fixture = await makeAgentFixture({
+      attempts: [toolStep([{ callId: 'c1', name: 'HostTool' }]), textStep('完成')],
+    });
+    const tool = { ...NOOP_TOOL, kind: 'search' as const };
+
+    await fixture.agent({ extraTools: [tool] }).start({ input: userInput('执行') });
+
+    expect(
+      fixture.events.flatMap((event) =>
+        event.type === 'tool.started' ? [`${event.name}:${event.kind}`] : [],
+      ),
+    ).toEqual(['HostTool:search']);
   });
 
   it('工作区根就是沙箱边界，且解析过——全局只此一份事实', async () => {

@@ -74,6 +74,14 @@ function readTool(fx: LoopFixture): ReturnType<typeof createBlobReadTool> {
   return createBlobReadTool({ locators: createSessionRecordedLocators(fx.log) });
 }
 
+describe('blob_read 工具类别', () => {
+  it('由上下文插件声明为读取', async () => {
+    fixture = await makeLoopFixture([]);
+
+    expect(readTool(fixture).kind).toBe('read');
+  });
+});
+
 async function readRange(
   fx: LoopFixture,
   input: unknown,

@@ -55,6 +55,7 @@ export function createArtifactReadTool(options: ArtifactReadToolOptions): Tool {
       '按标识把资料库里的产物取回当前工作区。取回后它就是一个普通文件，读它改它都不会' +
       '影响资料库里那份快照。产物已过期清理时会明确说出来——那与「标识不存在」是两码事。',
     inputSchema: SCHEMA,
+    kind: 'write',
     name: ARTIFACT_READ_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const id = stringField(input, 'id');

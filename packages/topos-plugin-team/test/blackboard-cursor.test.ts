@@ -206,6 +206,16 @@ describe('黑板未读：只追加的流 + 一个可变的游标', () => {
  * 参数，是在测装配而不是测行为。
  */
 describe('读黑板这一下推进游标', () => {
+  it('黑板工具由团队插件按效果声明类别', async () => {
+    const root = await newRoot();
+    const tools = createTeamTools({ blackboard: boardOf(root), actor: LEADER });
+
+    expect(tools.map((tool) => [tool.name, tool.kind])).toEqual([
+      ['blackboard_write', 'write'],
+      ['blackboard_read', 'read'],
+    ]);
+  });
+
   /** 造一对接了游标的黑板工具，并把 `blackboard_read` 交出来。 */
   function readToolOf(
     root: string,

@@ -14,7 +14,7 @@
  * ## 留在 core 的三样，各有各的理由
  *
  *  - **`'skill'` 这个 `ToolKind`**：它已经写进历史会话日志，改它等于改已录事实。
- *    `DEFAULT_TOOL_KINDS` 里那一行因此不动。
+ *    `Skill` 工具自己声明这个类别，core 不再按插件工具名维护映射。
  *  - **`USER_SKILLS_DIRNAME` / `SKILL_FILE_NAME` / `ARCHIVE_SUFFIXES`**：它们在
  *    `@topos/core/protocol`。`protocol/` 零运行时依赖是它存在的全部理由，
  *    而 webview 引的正是它（界面上「上传压缩包装成技能」要认同一套后缀）。

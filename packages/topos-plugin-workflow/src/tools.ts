@@ -86,6 +86,7 @@ function loadTool(options: WorkflowToolsOptions): Tool {
       '读一份流程的正文。**先读再决定要不要用**——正文里有怎么判断、注意什么，' +
       '而这些在流程清单里是看不到的。',
     inputSchema: LOAD_SCHEMA,
+    kind: 'read',
     name: 'workflow_load',
     async execute(input: unknown): Promise<ToolResult> {
       const name = stringField(input, 'name');
@@ -108,6 +109,7 @@ function startTool(options: WorkflowToolsOptions): Tool {
       '按一份流程实例化出一棵工作项子树。步骤上的标记（必经 / 需审批 / 并行 / 专家）' +
       '会落成**运行时强制的约束**——不是提醒，是拦得住的规则。',
     inputSchema: START_SCHEMA,
+    kind: 'write',
     name: 'workflow_start',
     async execute(input: unknown): Promise<ToolResult> {
       const name = stringField(input, 'name');

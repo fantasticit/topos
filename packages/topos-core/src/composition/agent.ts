@@ -28,7 +28,7 @@ import type {
 } from '../model/index.js';
 import type { PromptContext, PromptSectionOverride } from '../prompt/index.js';
 import { recordSystemPrompt } from '../prompt/index.js';
-import { oneShotClaim, runAgentLoop } from '../loop/index.js';
+import { defaultToolKind, oneShotClaim, runAgentLoop } from '../loop/index.js';
 import type { ClaimSource, LoopRunResult, ToolKindResolver } from '../loop/index.js';
 import { createApprovalGate } from '../security/index.js';
 import type {
@@ -499,6 +499,12 @@ function runLoop(
   options: AgentRunOptions,
   settle: () => Promise<void>,
 ): Promise<LoopRunResult> {
+  const fallback = config.kindOf ?? defaultToolKind;
+  const declaredKinds = new Map(
+    suite.tools.flatMap((tool) =>
+      tool.kind === undefined ? [] : [[tool.name, tool.kind] as const],
+    ),
+  );
   return runAgentLoop({
     runId: run.runId,
     log: run.session.log,
@@ -525,7 +531,7 @@ function runLoop(
     ...(config.topP === undefined ? {} : { topP: config.topP }),
     ...(config.thinking === undefined ? {} : { thinking: config.thinking }),
     ...(config.invariant === undefined ? {} : { invariant: config.invariant }),
-    ...(config.kindOf === undefined ? {} : { kindOf: config.kindOf }),
+    kindOf: (name) => declaredKinds.get(name) ?? fallback(name),
     ...(config.now === undefined ? {} : { now: config.now }),
   });
 }

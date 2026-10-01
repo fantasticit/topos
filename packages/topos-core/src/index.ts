@@ -510,8 +510,8 @@ export * from './expert/index.js';
  *
  * 留在 core 的只有**词汇表**：`ArtifactView` / `ArtifactPublishedEvent` /
  * `ArtifactSupersededEvent`（协议次版本 6 就是为它们抬的，已经冻进 v1）住在
- * `@topos/core/protocol`，而 webview 引的正是它；以及 `DEFAULT_TOOL_KINDS` 里
- * `artifact_*` 那三行——类别会随 `tool.started` 进只追加的会话日志，是已录的事实。
+ * `@topos/core/protocol`，而 webview 引的正是它。工具类别由插件工具自身声明；
+ * core 不再按产物工具的名字维护映射。
  */
 
 // ── 预览：接缝与降级形态（**核心不认识任何具体格式**） ─────────────────────

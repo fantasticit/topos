@@ -14,8 +14,8 @@
  * ## `'skill'` 这个 `ToolKind` 一个字都没动
  *
  * 它已经写进历史会话日志（`tool.started` / `tool.finished` 都带类别），
- * 而**搬包不等于改已录事实**。`DEFAULT_TOOL_KINDS` 里那一行因此留在 core，
- * 与 `artifact_*` / `work_*` / `subagent_*` 那几行同一条理由。
+ * 而**搬包不等于改已录事实**。类别现在由 `Skill` 工具自身声明，core 不再按
+ * 插件工具名维护映射。
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

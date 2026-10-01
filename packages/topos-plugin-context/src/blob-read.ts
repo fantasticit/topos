@@ -242,6 +242,7 @@ export function createBlobReadTool(options: BlobReadToolOptions): Tool {
       '响应会说明完整内容共多少字节、本次返回的是哪一段、以及后面还有没有内容。' +
       '只能读本次会话自己产生过的定位符。',
     inputSchema: SCHEMA,
+    kind: 'read',
     name: BLOB_READ_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const locator = stringField(input, 'locator');

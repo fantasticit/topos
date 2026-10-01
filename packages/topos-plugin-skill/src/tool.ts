@@ -130,6 +130,7 @@ export function createSkillTool(options: SkillToolOptions): Tool {
       '正文里点到的子文件（references/、scripts/ 等）用同一个工具加 file 参数读——' +
       '技能目录在工作区之外，Read 读不到它们。',
     inputSchema: SCHEMA,
+    kind: 'skill',
     name: SKILL_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       /*

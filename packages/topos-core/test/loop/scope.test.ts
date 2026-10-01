@@ -372,20 +372,13 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(sources.length).toBeGreaterThanOrEqual(10);
   });
 
-  it('循环层与审批层的源码里，五项能力的命名指纹只出现在**工具类别映射表**里', async () => {
-    // 唯一的合法出现处：`DEFAULT_TOOL_KINDS`——它按工具**名字**给界面一个类别，
-    // 名字里带 subagent 是必然的。这不构成"循环层认识子代理"：那张表里
-    // 的每一项都只是一个字符串到图标类别的映射，循环不因此多出任何执行面。
-    //
-    // **收窄的是扫描面（跳过那张表的条目行），不是正则。** 放松正则会连带放行
-    // `import { createSubagentRegistry }` 这种真越界，而那正是本条要拦的东西。
-    const kindEntry = /^\s*(subagent|work)_[a-z]+:\s*'[a-z]+',$/;
+  it('循环层与审批层的源码里，五项能力的命名指纹一次都不出现', async () => {
     const sources = await stageSources();
     const offenders = sources.flatMap(([file, code]) =>
       code
         .split('\n')
         .map((line, index) => [index + 1, line] as const)
-        .filter(([, line]) => hasCapabilityFingerprint(line) && !kindEntry.test(line))
+        .filter(([, line]) => hasCapabilityFingerprint(line))
         .map(([lineNo, line]) => `${file}:${lineNo}: ${line.trim()}`),
     );
 

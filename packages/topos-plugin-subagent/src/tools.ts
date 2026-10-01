@@ -394,6 +394,7 @@ function expertsTool(options: SubagentToolsOptions): Tool {
       '列出可派的专家：名字 + 各自的适用时机。**派之前先查这一份**——' +
       '系统提示词里没有这份名单，而 expert 必须逐字照抄清单里的名字。',
     inputSchema: EXPERTS_SCHEMA,
+    kind: 'read',
     name: 'subagent_experts',
     async execute(): Promise<ToolResult> {
       return { ok: true, output: await expertCatalogOf(options.experts) };
@@ -605,6 +606,7 @@ function startTool(options: SubagentToolsOptions): Tool {
       '**派发可能需要用户当场确认**；他不同意时本次调用即失败，那是正常结局——' +
       '不要换个说法重试，先按他给的理由改写 task。',
     inputSchema: START_SCHEMA,
+    kind: 'other',
     name: 'subagent_start',
     async execute(input: unknown): Promise<ToolResult> {
       const expert = stringField(input, 'expert');
@@ -726,6 +728,7 @@ function waitTool(options: SubagentToolsOptions): Tool {
       '等派出去的子代理回来。**派完之后没有别的活就调用它**——不等就收尾的话，' +
       '这一轮会在专家说话之前结束。它的结论会在下一步开头出现在你的上下文里。',
     inputSchema: WAIT_SCHEMA,
+    kind: 'other',
     name: 'subagent_wait',
     async execute(input: unknown): Promise<ToolResult> {
       const raw = stringField(input, 'id');

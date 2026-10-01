@@ -126,6 +126,5 @@ export { BACKGROUND_TOOL_NAMES, createBackgroundTools } from './background-tools
  * 产物三件套（发布 / 检索 / 取回）**搬去了 `@topos/plugin-artifact`**，装配同样走
  * `toolExtensions`——它们各要一份工作区级的资料库，而那本来就不在默认工具表能拿到的
  * 东西里（`ARTIFACT_TOOL_NAMES` 从前刻意不在 `DEFAULT_TOOL_NAMES` 里，正是这个理由）。
- * 三个名字仍在 `DEFAULT_TOOL_KINDS` 里——那张表回答的是"界面画一行时用什么图标"，
- * 而那个类别会随 `tool.started` 进只追加的会话日志，与谁实现它无关。
+ * 工具类别也由插件工具自身声明；core 不再按这些名字维护映射。
  */

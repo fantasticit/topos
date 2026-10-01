@@ -293,6 +293,7 @@ export function createArtifactPublishTool(options: ArtifactPublishToolOptions): 
   return {
     description: DESCRIPTION,
     inputSchema: SCHEMA,
+    kind: 'write',
     name: ARTIFACT_PUBLISH_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       return serialPublish(pending, async () => {

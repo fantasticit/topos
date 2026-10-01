@@ -113,6 +113,16 @@ async function makeTools(): Promise<Harness> {
 }
 
 describe('subagent_start', () => {
+  it('三件工具由插件自己声明类别', async () => {
+    const tools = await makeTools();
+
+    expect(tools.all.map((tool) => [tool.name, tool.kind])).toEqual([
+      ['subagent_start', 'other'],
+      ['subagent_wait', 'other'],
+      ['subagent_experts', 'read'],
+    ]);
+  });
+
   it('两个子代理能同时在飞——靠一条可见的、标了可并行的容器项', async () => {
     const tools = await makeTools();
 

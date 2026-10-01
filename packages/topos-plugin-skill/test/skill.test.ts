@@ -28,6 +28,10 @@ afterEach(() => {
 });
 
 describe('Skill', () => {
+  it('工具自己声明冻结协议中的技能类别', () => {
+    expect(createSkillTool({ skills }).kind).toBe('skill');
+  });
+
   it('按名加载技能正文', async () => {
     const tool = createSkillTool({ skills });
 

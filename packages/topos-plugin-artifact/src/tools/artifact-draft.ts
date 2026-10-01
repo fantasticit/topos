@@ -45,6 +45,7 @@ export function createArtifactDraftTool(options: ArtifactDraftToolOptions): Tool
       '它不是交付物，不进资料库，用户也不会在成果里看到它——最终成果请用 artifact_publish。' +
       '内容一次说不完就分段：同一个 name 连着调用几次、每次带 append，它们会接成一份。',
     inputSchema: SCHEMA,
+    kind: 'write',
     name: ARTIFACT_DRAFT_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const landed = await landArtifactFile(context, options.dir, input, appends);
