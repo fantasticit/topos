@@ -12,6 +12,7 @@ describe('技能插件入口', () => {
       ['tool', 'Skill'],
       ['tool', 'skill_install'],
       ['prompt', SKILL_PROMPT_FLAG],
+      ['run', 'skill-runtime'],
       ['cli-command', 'skill'],
       ['control', 'skill.install-archive'],
       ['control', 'skill.install-dir'],

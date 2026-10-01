@@ -18,14 +18,34 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import type { PluginRegistrar, RegistrationHandle } from '@topos/plugin-node-api';
+import { skillPlugin } from '@topos/plugin-skill';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ToposHost } from '@/host.js';
+import { dispatchControl } from '@/control.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 const PLUGIN_ID = 'strategy-team';
+
+async function skillContributions() {
+  const registry = createPluginContributionRegistry();
+  const identity = { id: '@topos/plugin-skill', version: '0.0.1', generation: 1 };
+  const scope = { kind: 'process' as const, id: identity.id, epoch: 1 };
+  const registrar: PluginRegistrar = {
+    plugin: identity,
+    manifest: {} as never,
+    register(kind, id, value): RegistrationHandle {
+      const revoke = registry.register(identity, kind, id, value);
+      return { plugin: identity, scope, contributionKind: kind, contributionId: id, revoke };
+    },
+  };
+  await skillPlugin.activate(registrar);
+  return registry;
+}
 
 /**
  * 第一次请求把两份目录都问一遍（`subagent_experts` + 不给 `name` 的 `Skill`），
@@ -125,13 +145,26 @@ interface Outcome {
   readonly fetched: string;
 }
 
-async function runWithExpertPackage(): Promise<Outcome> {
+async function runWithExpertPackage(summon = false): Promise<Outcome> {
   const transport = recordingTransport();
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
       await openWorkspace(host);
       await host.createSession('s-pkg', 'w1');
+      if (summon) {
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'select-package',
+          method: 'summon.select',
+          params: {
+            workspaceId: 'w1',
+            sessionId: 's-pkg',
+            kind: 'team',
+            id: PLUGIN_ID,
+          },
+        });
+      }
       await host.submit('s-pkg', '干点活', 'workspace-write');
       await new Promise<void>((resolve) => {
         const stop = host.onEnvelope((envelope) => {
@@ -146,6 +179,7 @@ async function runWithExpertPackage(): Promise<Outcome> {
       transport,
       seed: plantExpertPackage,
       pluginTrust: vi.fn(async (): Promise<boolean> => true),
+      ...(summon ? { pluginContributions: await skillContributions() } : {}),
     },
   );
   return {
@@ -185,5 +219,12 @@ describe('桌面宿主组合根：专家包装到模型面前', () => {
 
     expect(outcome.system).not.toContain('product-playbook');
     expect(outcome.fetched).not.toContain('product-playbook');
+  });
+
+  it('召唤后，自带技能由 Skill 插件通过通用运行贡献接进同一份清单与正文来源', async () => {
+    const outcome = await runWithExpertPackage(true);
+
+    expect(outcome.fetched).toContain(`${PLUGIN_ID}/product-playbook`);
+    expect(outcome.fetched).not.toContain('undeclared-extra');
   });
 });

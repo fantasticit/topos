@@ -6,6 +6,8 @@ import type {
   PluginDiagnosticContribution,
   PluginDiagnosticResult,
   PluginPromptContribution,
+  PluginRunContext,
+  PluginRunContribution,
   RunInterceptorContribution,
   ToolExtensionContribution,
 } from '@topos/plugin-node-api';
@@ -19,6 +21,11 @@ export interface MaterializedAgentContributions {
   readonly runInterceptors: readonly RunInterceptor[];
 }
 
+export interface MaterializedPluginRunContributions {
+  readonly extensions: Readonly<Record<string, unknown>>;
+  readonly promptVars: Readonly<Record<string, string>>;
+}
+
 function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Readonly<Record<string, unknown>>)
@@ -27,6 +34,52 @@ function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined
 
 function unique<T>(values: readonly T[]): readonly T[] {
   return Object.freeze([...new Set(values)]);
+}
+
+/** 插件按本轮事实投影自己的配置与提示词；同名所有权冲突一律拒绝。 */
+export async function materializePluginRunContributions(
+  registry: PluginContributionRegistry | undefined,
+  context: PluginRunContext,
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<MaterializedPluginRunContributions> {
+  const extensions: Record<string, unknown> = {};
+  const promptVars: Record<string, string> = {};
+  const extensionOwners = new Map<string, string>();
+  const promptVarOwners = new Map<string, string>();
+  const records = (registry?.list('run') ?? []).filter(
+    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
+  );
+  for (const record of records) {
+    const value = objectOf(record.value) as PluginRunContribution | undefined;
+    if (typeof value?.materialize !== 'function') {
+      continue;
+    }
+    const resolved = await value.materialize(context);
+    for (const [key, extension] of Object.entries(resolved.extensions ?? {})) {
+      const owner = extensionOwners.get(key);
+      if (owner !== undefined) {
+        throw new Error(
+          `DUPLICATE_PLUGIN_RUN_EXTENSION：${key} 同时由 ${owner} 与 ${record.plugin.id} 提供`,
+        );
+      }
+      extensionOwners.set(key, record.plugin.id);
+      extensions[key] = extension;
+    }
+    for (const [name, text] of Object.entries(resolved.promptVars ?? {})) {
+      const owner = promptVarOwners.get(name);
+      if (owner !== undefined) {
+        throw new Error(
+          `DUPLICATE_PLUGIN_RUN_PROMPT_VAR：${name} 同时由 ${owner} 与 ${record.plugin.id} 提供`,
+        );
+      }
+      promptVarOwners.set(name, record.plugin.id);
+      promptVars[name] = text;
+    }
+  }
+  return Object.freeze({
+    extensions: Object.freeze(extensions),
+    promptVars: Object.freeze(promptVars),
+  });
 }
 
 /** 插件按工作区求自己的提示词变量；平台只合并所有权互不冲突的结果。 */

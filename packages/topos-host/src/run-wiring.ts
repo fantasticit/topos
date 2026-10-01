@@ -28,6 +28,7 @@ import {
   type AgentDefinition,
   type ExpertSource,
   type InputResponder,
+  type LoadedExpertPackage,
 } from '@topos/core';
 import {
   createPluginModelBindingAccess,
@@ -66,16 +67,6 @@ import {
   type MemoryConfig,
   type MemoryOrganizer,
 } from '@topos/plugin-memory';
-import {
-  SKILL_CONFIG_KEY,
-  skillPromptFlags,
-  skillPromptVars,
-  skillToolExtension,
-  skillsFollowingSummon,
-  expertSkillContributionsOf,
-  workspaceSkillSource,
-  type SkillSource,
-} from '@topos/plugin-skill';
 import {
   SUBAGENT_CONFIG_KEY,
   subagentPromptFlags,
@@ -116,6 +107,7 @@ import {
 import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
+  materializePluginRunContributions,
 } from '@topos/plugin-runtime';
 import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
@@ -279,19 +271,10 @@ interface WiringFacts {
    * 成员与子代理会拿到不同的落点，而不一致没有任何一处会报错。
    */
   readonly derivedWritableRoots: readonly string[] | undefined;
-  /**
-   * 这一次装配面对的那批**技能**：常规三层，加上**被召唤的那一位**自带的那些
-   * （`topos-expert-market` 第 5 步）。
-   *
-   * 放在 facts 上是因为有两个消费者，而它们必须是同一份：`Skill` 那件工具按它取
-   * 正文，`{{skillCatalog}}` 那一节按它算清单。两处各拼一遍的现象是「清单里有、
-   * `Skill` 取不到」——那不报错。
-   *
-   * **没召唤时它逐字就是 `workspaceSkillSource(workspace)` 那个对象**
-   * （`skillsFollowingSummon` 原样返回入参），因此一台没装专家包的机器上，
-   * 这条改动一个字节的行为都没变。
-   */
-  readonly skills: SkillSource;
+  /** 当前进程已经完成授信与校验的专家包；只作为通用插件运行事实下发。 */
+  readonly expertPackages: readonly LoadedExpertPackage[];
+  /** 当前会话选中的专家包标识；插件自行决定是否消费。 */
+  readonly selectedExpertPackageId?: string | undefined;
   /**
    * 专家包带来的那些**正文**，按专家名索引（`agents/<name>.md` 的整篇）。
    *
@@ -412,23 +395,9 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     experts,
     derivedWritableRoots,
     expertDefinitions: expertDefinitionsOf(packages),
+    expertPackages: packages,
+    ...(summon.ref === undefined ? {} : { selectedExpertPackageId: summon.ref.id }),
     ...(summon.persona === undefined ? {} : { persona: summon.persona }),
-    /*
-     * **自带技能跟着主人走**（第 5 步）。
-     *
-     * 递下去的是**包 id**（`summon.ref.id`），不是团队名——命名空间就是包 id
-     * （Skill 插件的 `expert-packages.ts`），而这条链此前恒空转正是因为这里递的是团队名：
-     * 两个名字空间，那个 filter 永远为空，32 份自带技能正文一条都进不了模型。
-     * **它空转时不报错**，所以判据只能落在模型收到的那份清单上（`summon-wire.test.ts`）。
-     *
-     * 没召唤 / 召唤的那位不带技能时，`skillsFollowingSummon` **原样返回**入参那个
-     * 来源：这台机器上的行为与这条改动之前逐字相同。
-     */
-    skills: skillsFollowingSummon(
-      workspaceSkillSource(input.workspace),
-      expertSkillContributionsOf(packages),
-      summon.ref?.id,
-    ),
     work: enabled.has('work'),
     workflow: enabled.has('workflow'),
     /*
@@ -651,15 +620,6 @@ function extensionsOf(
      * 同时一个谁也不用的目录被开成可写根。
      */
     [ARTIFACT_CONFIG_KEY]: HOST_ARTIFACT_CONFIG,
-    /*
-     * **技能无条件装上**，与它从前在 `DEFAULT_TOOL_NAMES` 里当第一项逐字同义。
-     * 桌面客户端的「安装技能」界面、`skill.*` 那几条 RPC 与模型手里的 `Skill`
-     * 说的是同一件事——关掉它等于让界面装得进技能、模型却看不见。
-     * **来源显式给**（`facts.skills`）：常规三层之外还要带上被召唤那位自带的技能
-     * （第 5 步）。不给的话插件会自建那三层，而那一份**看不见专家包**——现象是
-     * 「召唤了他，清单里有他的技能，`Skill` 说没有这个技能」。
-     */
-    [SKILL_CONFIG_KEY]: { skills: facts.skills },
     ...(facts.desktopPet ? { [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home } } : {}),
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
@@ -694,7 +654,6 @@ function promptFlagsOf(
     ...subagentPromptFlags({ extensions }),
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
-    ...skillPromptFlags({ extensions }),
     /*
      * 定时任务那一节。迁移期仍由宿主事实给值；目录本身已经只从插件目录贡献进入。
      * `when` 引用一个未声明的标志是**抛错**不是当假。
@@ -801,25 +760,33 @@ async function pluginWiringOf(
   memory: MemoryConfig = {},
 ): Promise<Partial<AgentConfig>> {
   const facts = suppliedFacts ?? (await wiringFactsOf(input));
-  const extensions = extensionsOf(input, facts, memory);
+  const pluginRun = await materializePluginRunContributions(
+    input.host.pluginContributions,
+    {
+      workspace: input.workspace,
+      expertPackages: facts.expertPackages,
+      ...(facts.selectedExpertPackageId === undefined
+        ? {}
+        : { selectedExpertPackageId: facts.selectedExpertPackageId }),
+    },
+    facts.enabledPluginIds,
+  );
+  const platformExtensions = extensionsOf(input, facts, memory);
+  for (const key of Object.keys(pluginRun.extensions)) {
+    if (Object.hasOwn(platformExtensions, key)) {
+      throw new Error(`PLUGIN_RUN_EXTENSION_SHADOWS_PLATFORM：${key}`);
+    }
+  }
+  const extensions = { ...platformExtensions, ...pluginRun.extensions };
   const catalog = materializeAgentContributions(
     input.host.pluginContributions,
     facts.enabledPluginIds,
   );
   /*
-   * **专家递数量，技能递有上限的名称索引。**
-   *
-   * 这里从前算的是 `expertCatalogOf` / `skillCatalogOf` 的整份输出，然后整份进系统
-   * 提示词——实测专家那份 7,762 字符、技能那份 2,287 字符，两份都每轮必发。专家仍只
-   * 报数量；技能只报数量会让模型完全不查，因此改为仅常驻名称，描述与正文仍按需取得。
-   *
-   * 两者都从**这次真正装上的来源**取得——专家那份是工作区级资产（插件不认识工作区），
-   * 技能那份是三层叠加后与 `skillToolExtension()` 同一个对象。
-   *
-   * 漏递它**不响**：那一节照常渲染，那一格被插件那句兜底话顶掉。
+   * 平台拥有的专家面只递数量；插件自己的名称索引与正文来源由同一份 `run` 贡献原子产出。
+   * Host 不再知道哪一个插件需要目录、命名空间或提示词变量。
    */
   const expertCount = (await facts.experts.list()).length;
-  const skillNames = await facts.skills.list();
   /*
    * **三方插件那一批标志**。与上面那两问走同一个 `state.full` 承诺，因此这一行不多
    * 起一遍 `import()`、也不多问一次授信。
@@ -866,11 +833,6 @@ async function pluginWiringOf(
              * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
              */
             artifactToolExtension(),
-            /*
-             * `Skill`。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
-             * "先看清单、再用 `Skill` 取正文"却没有那个工具的提示词，而且**不响**。
-             */
-            skillToolExtension(),
             desktopPetToolExtension(),
             /*
              * 溢出内容的回读（`blob_read`）。跟着溢出策略走，而溢出**默认装上**——
@@ -934,7 +896,7 @@ async function pluginWiringOf(
       vars: {
         ...subagentPromptVars(expertCount),
         ...teamPromptVarsOf({ extensions }),
-        ...skillPromptVars(skillNames),
+        ...pluginRun.promptVars,
       },
     },
   };

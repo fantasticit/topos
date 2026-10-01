@@ -2,6 +2,7 @@ import {
   appActionContribution,
   diagnosticContribution,
   promptContribution,
+  runContribution,
   toolExtensionContribution,
   type PluginRegistrar,
   type ToposPluginModule,
@@ -13,9 +14,12 @@ import {
   skillPromptDir,
   skillPromptVars,
   skillToolExtension,
+  SKILL_CONFIG_KEY,
   SKILL_PROMPT_FLAG,
   workspaceSkillSource,
 } from './runtime.js';
+import { expertSkillContributionsOf } from './expert-packages.js';
+import { skillsFollowingSummon } from './namespace.js';
 import { SKILL_INSTALL_TOOL_NAME } from './install-tool.js';
 import { SKILL_TOOL_NAME } from './tool.js';
 import { skillCliCommand } from './cli-command.js';
@@ -34,8 +38,23 @@ const plugin: ToposPluginModule = Object.freeze({
       SKILL_PROMPT_FLAG,
       promptContribution({
         ...skillPromptDir(),
-        vars: async ({ workspace }) =>
-          skillPromptVars(await workspaceSkillSource(workspace).list()),
+      }),
+    );
+    registrar.register(
+      'run',
+      'skill-runtime',
+      runContribution({
+        materialize: async ({ workspace, expertPackages, selectedExpertPackageId }) => {
+          const skills = skillsFollowingSummon(
+            workspaceSkillSource(workspace),
+            expertSkillContributionsOf(expertPackages),
+            selectedExpertPackageId,
+          );
+          return {
+            extensions: { [SKILL_CONFIG_KEY]: { skills } },
+            promptVars: skillPromptVars(await skills.list()),
+          };
+        },
       }),
     );
     registrar.register('cli-command', 'skill', skillCliCommand);

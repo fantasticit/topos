@@ -64,6 +64,11 @@
       ],
       "events": [],
       "interceptors": [],
+      "runs": [
+        {
+          "id": "skill-runtime"
+        }
+      ],
       "backgroundServices": [],
       "providedSlots": [],
       "consumedSlots": []

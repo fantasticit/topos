@@ -118,3 +118,5 @@ export {
   type SkillHostConfig,
   type SkillRuntimeConfig,
 } from './runtime.js';
+
+export { default as skillPlugin } from './plugin.js';

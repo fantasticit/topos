@@ -132,6 +132,7 @@
   - [x] Skill 安装的 `skill.install-archive` / `skill.install-dir` 已迁入插件 `control` 贡献；App 按 manifest 动态发现所有者并只走 `plugin.call`，Host 的两条专用路由、实现文件和专用行为测试已删除。
   - [x] Skill 资产管理的 `skill.list` / `skill.avatar` / `skill.read` / `skill.write` / `skill.remove` 已迁入插件 `control` 贡献；三层来源、展示元数据、头像读取与受管目录删除规则都由插件兑现，App 不保存官方插件 id，只按 manifest 找所有者。Host 已删除技能清单、展示、读写、删除的专用实现与路由，真实 catalog 验收同时守住 `plugin.call` 正路和旧方法 `-32601`。变异检验把 `skill.list` 注册名改坏后 2 条用例变红，已逐字节还原。
   - [x] `skill.dormant` 与专家包到命名空间技能贡献的转换已迁入 Skill 插件；通用 Node 插件 API 只提供「当前进程已授信专家包」只读端口，Host 不再实现或注册任何 Skill 休眠查询，App 仍按 manifest 动态发现所有者。真实 catalog 验收守住插件正路、Host 旧方法 `-32601` 与随仓专家技能，插件单测守住 manifest 之外目录不得混入。把注册名改坏后 2 条用例变红，已还原。专家包技能的运行装配与整页 surface 仍待迁出。
+  - [x] 专家包技能的运行装配已迁入 manifest `runs` + runtime `run` 贡献：平台只下发工作区、已授信专家包和当前选中包标识，Skill 插件原子产出自己的配置口袋与名称索引；Host 已删除 `SkillSource`、`SKILL_CONFIG_KEY`、来源叠加、提示词变量/标志和工具构造 import。端到端用例守住「未召唤不出现、召唤后只出现清单声明技能」。变异检验把 `run` 种类改坏后所有权与端到端各红 1 条，已逐字节还原。整页 surface 与 Host 其余 Skill 辅助路径仍待迁出，因此 7.2 保持未完成。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
 - [x] 7.4 迁移 `@topos/plugin-image-understanding`。
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。

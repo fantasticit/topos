@@ -91,6 +91,7 @@ export interface PluginContributionDeclarations {
   readonly diagnostics?: readonly unknown[] | undefined;
   readonly events: readonly unknown[];
   readonly interceptors: readonly unknown[];
+  readonly runs?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
   readonly consumedSlots: readonly unknown[];

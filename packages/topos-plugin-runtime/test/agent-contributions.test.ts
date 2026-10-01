@@ -5,6 +5,7 @@ import {
   appActionContribution,
   diagnosticContribution,
   promptContribution,
+  runContribution,
   runInterceptorContribution,
   toolExtensionContribution,
 } from '@topos/plugin-node-api';
@@ -16,6 +17,7 @@ import {
   materializePluginCommandReservations,
   materializePluginDiagnostics,
   materializePluginPromptVars,
+  materializePluginRunContributions,
 } from '@/index.js';
 
 describe('agent contributions', () => {
@@ -121,6 +123,71 @@ describe('prompt contributions', () => {
     await expect(materializePluginPromptVars(registry, {} as never)).rejects.toThrow(
       'DUPLICATE_PLUGIN_PROMPT_VAR',
     );
+  });
+});
+
+describe('run contributions', () => {
+  it('插件按本轮通用事实同时产出配置口袋与提示词变量', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/one', version: '1.0.0', generation: 1 };
+    registry.register(
+      plugin,
+      'run',
+      'main',
+      runContribution({
+        materialize: async ({ workspace, selectedExpertPackageId, expertPackages }) => ({
+          extensions: {
+            'fixture.runtime': {
+              workspaceId: workspace.workspaceId,
+              selectedExpertPackageId,
+              packageCount: expertPackages.length,
+            },
+          },
+          promptVars: { selected: selectedExpertPackageId ?? 'none' },
+        }),
+      }),
+    );
+
+    await expect(
+      materializePluginRunContributions(registry, {
+        workspace: { workspaceId: 'w1' } as never,
+        expertPackages: [{}] as never,
+        selectedExpertPackageId: 'expert-one',
+      }),
+    ).resolves.toEqual({
+      extensions: {
+        'fixture.runtime': {
+          workspaceId: 'w1',
+          selectedExpertPackageId: 'expert-one',
+          packageCount: 1,
+        },
+      },
+      promptVars: { selected: 'expert-one' },
+    });
+  });
+
+  it('不同插件不得静默覆盖同一个扩展键或提示词变量', async () => {
+    const registry = createPluginContributionRegistry();
+    for (const id of ['@fixture/one', '@fixture/two']) {
+      registry.register(
+        { id, version: '1.0.0', generation: 1 },
+        'run',
+        'main',
+        runContribution({
+          materialize: async () => ({
+            extensions: { shared: id },
+            promptVars: { roster: id },
+          }),
+        }),
+      );
+    }
+
+    await expect(
+      materializePluginRunContributions(registry, {
+        workspace: {} as never,
+        expertPackages: [],
+      }),
+    ).rejects.toThrow('DUPLICATE_PLUGIN_RUN_EXTENSION');
   });
 });
 

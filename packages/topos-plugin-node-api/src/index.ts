@@ -114,6 +114,29 @@ export function promptContribution(
   return Object.freeze(contribution);
 }
 
+/** 一次 agent 运行向所有插件公开的领域无关事实；平台不解释插件如何使用这些资产。 */
+export interface PluginRunContext {
+  readonly workspace: WorkspaceContext;
+  readonly expertPackages: readonly LoadedExpertPackage[];
+  readonly selectedExpertPackageId?: string | undefined;
+}
+
+/** 插件对本轮配置口袋与提示词变量的原子投影。 */
+export interface PluginRunMaterialization {
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+  readonly promptVars?: Readonly<Record<string, string>> | undefined;
+}
+
+export interface PluginRunContribution {
+  materialize(
+    context: PluginRunContext,
+  ): PluginRunMaterialization | Promise<PluginRunMaterialization>;
+}
+
+export function runContribution(contribution: PluginRunContribution): PluginRunContribution {
+  return Object.freeze(contribution);
+}
+
 export interface PluginAppActionContext {
   readonly workspace: WorkspaceContext;
 }

@@ -94,7 +94,9 @@ export {
   materializePluginCommandReservations,
   materializePluginDiagnostics,
   materializePluginPromptVars,
+  materializePluginRunContributions,
   type MaterializedAgentContributions,
+  type MaterializedPluginRunContributions,
 } from './agent-contributions.js';
 export {
   createPluginExtensionSlotAccess,
