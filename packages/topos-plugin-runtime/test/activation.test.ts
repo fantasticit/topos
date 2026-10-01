@@ -139,6 +139,29 @@ describe('插件激活事务', () => {
     expect(activation.missingDeclarations).toEqual([]);
   });
 
+  it('只接受清单声明过的命令行贡献', async () => {
+    const cliManifest: ToposPluginManifest = {
+      ...manifest,
+      protocol: { major: 1, minor: 1 },
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        cliCommands: [{ id: 'example', title: '示例命令', description: '执行示例操作。' }],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: cliManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('cli-command', 'example', { execute: () => 0 });
+      },
+    });
+
+    expect(activation.missingDeclarations).toEqual([]);
+    await activation.revoke();
+  });
+
   it('后续注册失败时按逆序撤销本次已登记的贡献', async () => {
     const order: string[] = [];
 

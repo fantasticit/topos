@@ -11,6 +11,7 @@ export {
   PluginManifestError,
   negotiatePluginProtocol,
   type PluginCapabilityDeclaration,
+  type PluginCliCommandDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
   type PluginLegacySourceDeclaration,

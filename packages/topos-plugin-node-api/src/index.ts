@@ -1,5 +1,10 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import { boundModelProfile, type ModelProfileDoc, type ResolvedModelProfile } from '@topos/core';
+import {
+  boundModelProfile,
+  type ModelProfileDoc,
+  type ProcessContext,
+  type ResolvedModelProfile,
+} from '@topos/core';
 import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 
@@ -86,6 +91,32 @@ export interface AgentExtensionContribution {
 
 export interface RunInterceptorContribution {
   readonly runInterceptor: RunInterceptor;
+}
+
+export interface PluginCliCommandIo {
+  readonly out: (text: string) => void;
+  readonly err: (text: string) => void;
+}
+
+/** CLI 组合根交给插件命令的一次调用上下文；不含任何具体插件字段。 */
+export interface PluginCliCommandContext {
+  readonly argv: readonly string[];
+  readonly io: PluginCliCommandIo;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly runtime: ProcessContext;
+  readonly userId: string;
+  readonly now: () => number;
+  readonly isProcessAlive: (pid: number) => boolean;
+}
+
+export interface PluginCliCommandContribution {
+  execute(context: PluginCliCommandContext): number | Promise<number>;
+}
+
+export function cliCommandContribution(
+  contribution: PluginCliCommandContribution,
+): PluginCliCommandContribution {
+  return Object.freeze(contribution);
 }
 
 /**

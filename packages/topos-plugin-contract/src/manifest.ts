@@ -1,6 +1,7 @@
 import {
   PluginManifestError,
   type PluginCapabilityDeclaration,
+  type PluginCliCommandDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
   type PluginLegacySourceDeclaration,
@@ -43,6 +44,7 @@ const CONTRIBUTION_KEYS = [
   'controls',
   'surfaces',
   'appActions',
+  'cliCommands',
   'events',
   'interceptors',
   'backgroundServices',
@@ -53,6 +55,7 @@ const SURFACE_KEYS = ['id', 'title', 'icon', 'slot', 'layout', 'entry', 'lifecyc
 const SURFACE_SLOTS = ['route', 'settings', 'transcript-card', 'composer-addon'] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
+const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
 const MIGRATION_KEYS = ['entry', 'legacySources', 'targets'] as const;
 const LEGACY_SOURCE_KEYS = ['id', 'locator', 'selectors', 'required'] as const;
 const MIGRATION_TARGET_KEYS = ['locator', 'selectors'] as const;
@@ -294,11 +297,28 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     controls: stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
     surfaces: surfacesOf(raw.surfaces),
     appActions: arrayOf(raw.appActions, 'toposPlugin.declares.appActions'),
+    cliCommands:
+      raw.cliCommands === undefined
+        ? Object.freeze([])
+        : Object.freeze(
+            arrayOf(raw.cliCommands, 'toposPlugin.declares.cliCommands').map(cliCommandOf),
+          ),
     events: arrayOf(raw.events, 'toposPlugin.declares.events'),
     interceptors: arrayOf(raw.interceptors, 'toposPlugin.declares.interceptors'),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),
+  });
+}
+
+function cliCommandOf(value: unknown, index: number): PluginCliCommandDeclaration {
+  const name = `toposPlugin.declares.cliCommands[${index}]`;
+  const raw = objectOf(value, name);
+  rejectUnknown(raw, CLI_COMMAND_KEYS, name);
+  return Object.freeze({
+    id: stringOf(raw.id, `${name}.id`),
+    title: stringOf(raw.title, `${name}.title`),
+    description: stringOf(raw.description, `${name}.description`),
   });
 }
 

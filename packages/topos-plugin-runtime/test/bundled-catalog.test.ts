@@ -33,6 +33,7 @@ function manifest(
       controls: [],
       surfaces: [],
       appActions: [],
+      cliCommands: [],
       events: [],
       interceptors: [],
       backgroundServices: [],

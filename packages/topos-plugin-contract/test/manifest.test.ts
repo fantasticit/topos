@@ -51,6 +51,33 @@ describe('统一插件清单', () => {
       activation: 'immediate',
       activationDescription: '更改立即生效。',
     });
+    expect(parsed.declares.cliCommands).toEqual([]);
+  });
+
+  it('命令行入口只声明稳定命令名与展示信息，不把宿主处理器写进清单', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        protocol: '1.1',
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [],
+          appActions: [],
+          cliCommands: [{ id: 'example', title: '示例命令', description: '执行示例操作。' }],
+          events: [],
+          interceptors: [],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      }),
+    );
+
+    expect(parsed.declares.cliCommands).toEqual([
+      { id: 'example', title: '示例命令', description: '执行示例操作。' },
+    ]);
+    expect(parsed.protocol).toEqual({ major: 1, minor: 1 });
   });
 
   it('拒绝旧 toposKernel 身份', () => {

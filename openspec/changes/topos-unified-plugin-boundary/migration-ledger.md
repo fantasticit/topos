@@ -136,6 +136,13 @@
   消息通道槽 ID 改错后该用例变红，逐字节恢复后通过。飞书、微信与企业微信均不再出现在
   Host 依赖、alias 或具体行为测试中。
 - 组合根生命周期：CLI `runCli` 与 host `daemon-lifecycle` 验证激活及逆序撤销。
+- 通用 CLI 命令贡献：协议 1.1 新增严格声明式 `cliCommands`，plugin-runtime 在激活事务中核对
+  `cli-command:<id>` 注册、校验执行体并拒绝跨插件顶层命令重名；CLI 只提供一次调用的通用进程上下文，
+  不再要求新命令进入自己的参数联合或分派表。`test/plugin-cli-wire.test.ts` 从真实临时 catalog 激活一个
+  CLI 从未见过的 `hello` 命令，验证参数尾部、用户身份、输出与插件退出码全部穿透。将通用路由故意
+  多吞一个参数后，该纵切 1/1 精确变红为 `local:two`，逐字节恢复后重新通过。此项只关闭贡献基础设施；
+  Automation、Skill、Artifact、MCP、External Agent 等现有静态命令仍须逐个迁回所属插件，相关 ledger
+  行与总体任务保持“待迁出”。
 - 能力清单投影：17 个内置插件的 `toposPlugin.capability` 自带 key、运行依赖、环境门控、固定原因与
   模型槽，并自带 title/description/icon/activation；Host `test/capability-manifest-projection.test.ts`
   证明投影不 import 具体插件，

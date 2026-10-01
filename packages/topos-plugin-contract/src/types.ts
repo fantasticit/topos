@@ -74,12 +74,20 @@ export interface PluginSurfaceDeclaration {
   readonly lifecycle: PluginSurfaceLifecycle;
 }
 
+/** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */
+export interface PluginCliCommandDeclaration {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+}
+
 export interface PluginContributionDeclarations {
   readonly tools: readonly unknown[];
   readonly prompts: readonly unknown[];
   readonly controls: readonly string[];
   readonly surfaces: readonly PluginSurfaceDeclaration[];
   readonly appActions: readonly unknown[];
+  readonly cliCommands?: readonly PluginCliCommandDeclaration[] | undefined;
   readonly events: readonly unknown[];
   readonly interceptors: readonly unknown[];
   readonly backgroundServices: readonly unknown[];

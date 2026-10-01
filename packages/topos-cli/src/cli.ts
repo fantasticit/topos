@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import { createProcessContext } from '@topos/core';
 import {
+  materializePluginCliCommands,
   migrationBlocksOf,
   runPluginMigrations,
   startFilesystemPluginRuntimeHost,
@@ -20,7 +21,9 @@ import {
 
 import { dispatch, type DispatchDeps } from './commands/dispatch.js';
 import { parseArgs } from './commands/args.js';
-import { resolveHome } from './commands/settings.js';
+import { dispatchPluginCliCommand } from './commands/plugin-command.js';
+import { openProcess } from './commands/runtime.js';
+import { resolveHome, resolveSettings } from './commands/settings.js';
 import { EXIT_CODES } from './exit-codes.js';
 
 export interface CliIo {
@@ -30,6 +33,51 @@ export interface CliIo {
 
 export interface CliDeps extends Omit<DispatchDeps, 'io' | 'env'> {
   readonly env?: Readonly<Record<string, string | undefined>>;
+}
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function runPluginCommand(
+  argv: readonly string[],
+  io: CliIo,
+  env: Readonly<Record<string, string | undefined>>,
+  home: string,
+  plugins: Awaited<ReturnType<typeof startFilesystemPluginRuntimeHost>>,
+  deps: CliDeps,
+): Promise<number | undefined> {
+  const name = argv[0];
+  if (name === undefined || !materializePluginCliCommands(plugins.registry).has(name)) {
+    return undefined;
+  }
+  const runtime = openProcess({
+    home,
+    env,
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+  });
+  try {
+    const settings = await resolveSettings(
+      runtime,
+      env,
+      deps.homedir === undefined ? undefined : { homedir: deps.homedir },
+    );
+    return await dispatchPluginCliCommand(argv, plugins.registry, {
+      io,
+      env,
+      runtime,
+      userId: settings.userId,
+      now: deps.now ?? Date.now,
+      isProcessAlive: processAlive,
+    });
+  } finally {
+    runtime.dispose();
+  }
 }
 
 /** 跑一次命令行。**返回退出码而不是调用 process.exit**，这样它是可测的。 */
@@ -58,6 +106,10 @@ export async function runCli(
       },
     });
     try {
+      const pluginExit = await runPluginCommand(argv, io, resolvedEnv, home, plugins, rest);
+      if (pluginExit !== undefined) {
+        return pluginExit;
+      }
       return await dispatch(parseArgs(argv), {
         io,
         env: resolvedEnv,
