@@ -64,6 +64,11 @@
       ],
       "events": [],
       "interceptors": [],
+      "inputTransforms": [
+        {
+          "id": "skill-mention"
+        }
+      ],
       "runs": [
         {
           "id": "skill-runtime"

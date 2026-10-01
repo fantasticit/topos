@@ -20,11 +20,13 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, expect, it } from 'vitest';
-import { bindExternalSession } from '@topos/plugin-external-agent';
+import { bindExternalSession, externalAgentPlugin } from '@topos/plugin-external-agent';
+import { skillPlugin } from '@topos/plugin-skill';
 
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { prepareConversationInput } from '@/external-conversation-input.js';
 import { ToposHost } from '@test/test-host.js';
+import { contributionsOf } from './plugin-contribution-fixture.js';
 
 let cleanup: (() => Promise<void>) | undefined;
 /** 这次 fixture 的家目录。两份技能要种在同一层，否则测不出"两处各换各的"。 */
@@ -52,7 +54,14 @@ afterEach(async () => {
 async function fixture(skill?: { name: string; body: string; layer?: 'workspace' | 'user' }) {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-skills-'));
   currentHome = home;
-  const host = new ToposHost({ home, homedir: home });
+  const host = new ToposHost({
+    home,
+    homedir: home,
+    pluginContributions: await contributionsOf([
+      { id: '@topos/plugin-skill', module: skillPlugin },
+      { id: '@topos/plugin-external-agent', module: externalAgentPlugin },
+    ]),
+  });
   cleanup = async () => {
     // 收尾三步与 `external-file-references.test.ts` 同序：外部运行时先关，再弃宿主、删目录。
     await externalRuntimeFor(host).close();

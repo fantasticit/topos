@@ -117,6 +117,12 @@ async function prepareQueueEdit(
   sourceText: string,
 ) {
   const owner = await externalRuntimeFor(host).openSession(workspaceId, sessionId);
-  const prepared = await prepareExternalInputReferences(owner, sessionId, sourceText, host.userId);
+  const prepared = await prepareExternalInputReferences(
+    host,
+    owner,
+    sessionId,
+    sourceText,
+    host.userId,
+  );
   return { ...prepared, sourceText };
 }

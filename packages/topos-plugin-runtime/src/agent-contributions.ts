@@ -1,10 +1,11 @@
-import type { ProcessContext, ToolExtension, WorkspaceContext } from '@topos/core';
+import type { ProcessContext, SessionContext, ToolExtension, WorkspaceContext } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type {
   AgentExtensionContribution,
   PluginAppActionContribution,
   PluginDiagnosticContribution,
   PluginDiagnosticResult,
+  PluginExternalInputContribution,
   PluginPromptContribution,
   PluginRunContext,
   PluginRunContribution,
@@ -24,6 +25,36 @@ export interface MaterializedAgentContributions {
 export interface MaterializedPluginRunContributions {
   readonly extensions: Readonly<Record<string, unknown>>;
   readonly promptVars: Readonly<Record<string, string>>;
+}
+
+/** 外部运行时输入由已启用插件按声明顺序依次转换；平台不解释文本中的领域文法。 */
+export async function materializePluginExternalInput(
+  registry: PluginContributionRegistry | undefined,
+  context: SessionContext,
+  sourceText: string,
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<string> {
+  const records = (registry?.list('input-transform') ?? [])
+    .filter((record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id))
+    .map((record) => ({
+      record,
+      value: objectOf(record.value) as PluginExternalInputContribution | undefined,
+    }))
+    .filter(
+      (entry): entry is typeof entry & { value: PluginExternalInputContribution } =>
+        typeof entry.value?.transform === 'function' && Number.isFinite(entry.value.order),
+    )
+    .sort(
+      (left, right) =>
+        left.value.order - right.value.order ||
+        left.record.plugin.id.localeCompare(right.record.plugin.id) ||
+        left.record.id.localeCompare(right.record.id),
+    );
+  let text = sourceText;
+  for (const entry of records) {
+    text = await entry.value.transform(context, text);
+  }
+  return text;
 }
 
 function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined {

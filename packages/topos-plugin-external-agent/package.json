@@ -71,6 +71,11 @@
           "id": "topos.external-agent"
         }
       ],
+      "inputTransforms": [
+        {
+          "id": "external-agent-mention"
+        }
+      ],
       "backgroundServices": [],
       "providedSlots": [],
       "consumedSlots": []

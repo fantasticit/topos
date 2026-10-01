@@ -8,6 +8,7 @@ import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { EXTERNAL_MESSAGE_EVENT } from './conversation-message.js';
 import { EXTERNAL_RESULT_EVENT, projectExternalResult } from './delivery.js';
 import { externalAgentExtension, externalPromptDir } from './runtime.js';
+import { externalAgentInputTransform } from './input-transform.js';
 import {
   EXTERNAL_CANCEL_TOOL_NAME,
   EXTERNAL_DISPATCH_TOOL_NAME,
@@ -36,6 +37,7 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('event', EXTERNAL_MESSAGE_EVENT, projectExternalResult);
     registrar.register('event', EXTERNAL_RESULT_EVENT, projectExternalResult);
     registrar.register('interceptor', EXTERNAL_AGENT_NAMESPACE, agent);
+    registrar.register('input-transform', 'external-agent-mention', externalAgentInputTransform);
   },
 });
 

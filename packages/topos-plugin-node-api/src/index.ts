@@ -5,6 +5,7 @@ import {
   type ModelProfileDoc,
   type ProcessContext,
   type ResolvedModelProfile,
+  type SessionContext,
   type WorkspaceContext,
 } from '@topos/core';
 import type { ToolExtension } from '@topos/core';
@@ -134,6 +135,17 @@ export interface PluginRunContribution {
 }
 
 export function runContribution(contribution: PluginRunContribution): PluginRunContribution {
+  return Object.freeze(contribution);
+}
+
+export interface PluginExternalInputContribution {
+  readonly order: number;
+  transform(context: SessionContext, text: string): string | Promise<string>;
+}
+
+export function externalInputContribution(
+  contribution: PluginExternalInputContribution,
+): PluginExternalInputContribution {
   return Object.freeze(contribution);
 }
 

@@ -28,6 +28,7 @@ async function prepareBoundInput(
 ): Promise<{ readonly deliveredText: string; readonly sourceText: string }> {
   const owner = await externalRuntimeFor(host).openSession(workspaceId, sessionId);
   const prepared = await prepareExternalInputReferences(
+    host,
     owner,
     sessionId,
     input.text,

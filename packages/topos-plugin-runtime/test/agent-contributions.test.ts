@@ -17,6 +17,7 @@ import {
   materializePluginCommandReservations,
   materializePluginProcessCommandReservations,
   materializePluginDiagnostics,
+  materializePluginExternalInput,
   materializePluginPromptVars,
   materializePluginRunContributions,
 } from '@/index.js';
@@ -189,6 +190,28 @@ describe('run contributions', () => {
         expertPackages: [],
       }),
     ).rejects.toThrow('DUPLICATE_PLUGIN_RUN_EXTENSION');
+  });
+});
+
+describe('external input contributions', () => {
+  it('按 order 串行执行已启用插件的文本转换', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/later', version: '1.0.0', generation: 1 },
+      'input-transform',
+      'later',
+      { order: 200, transform: async (_context: unknown, text: string) => `${text}-later` },
+    );
+    registry.register(
+      { id: '@fixture/first', version: '1.0.0', generation: 1 },
+      'input-transform',
+      'first',
+      { order: 100, transform: async (_context: unknown, text: string) => `${text}-first` },
+    );
+
+    await expect(materializePluginExternalInput(registry, {} as never, 'source')).resolves.toBe(
+      'source-first-later',
+    );
   });
 });
 

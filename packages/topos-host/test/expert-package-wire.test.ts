@@ -18,9 +18,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import type { PluginRegistrar, RegistrationHandle } from '@topos/plugin-node-api';
 import { skillPlugin } from '@topos/plugin-skill';
-import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ToposHost } from '@/host.js';
 import { dispatchControl } from '@/control.js';
@@ -30,22 +28,7 @@ import { openWorkspace, provisionModel, withHost } from './support.js';
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 const PLUGIN_ID = 'strategy-team';
-
-async function skillContributions() {
-  const registry = createPluginContributionRegistry();
-  const identity = { id: '@topos/plugin-skill', version: '0.0.1', generation: 1 };
-  const scope = { kind: 'process' as const, id: identity.id, epoch: 1 };
-  const registrar: PluginRegistrar = {
-    plugin: identity,
-    manifest: {} as never,
-    register(kind, id, value): RegistrationHandle {
-      const revoke = registry.register(identity, kind, id, value);
-      return { plugin: identity, scope, contributionKind: kind, contributionId: id, revoke };
-    },
-  };
-  await skillPlugin.activate(registrar);
-  return registry;
-}
+import { contributionsOf } from './plugin-contribution-fixture.js';
 
 /**
  * 第一次请求把两份目录都问一遍（`subagent_experts` + 不给 `name` 的 `Skill`），
@@ -179,7 +162,13 @@ async function runWithExpertPackage(summon = false): Promise<Outcome> {
       transport,
       seed: plantExpertPackage,
       pluginTrust: vi.fn(async (): Promise<boolean> => true),
-      ...(summon ? { pluginContributions: await skillContributions() } : {}),
+      ...(summon
+        ? {
+            pluginContributions: await contributionsOf([
+              { id: '@topos/plugin-skill', module: skillPlugin },
+            ]),
+          }
+        : {}),
     },
   );
   return {

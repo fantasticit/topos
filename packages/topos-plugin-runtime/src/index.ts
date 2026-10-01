@@ -94,6 +94,7 @@ export {
   materializePluginCommandReservations,
   materializePluginProcessCommandReservations,
   materializePluginDiagnostics,
+  materializePluginExternalInput,
   materializePluginPromptVars,
   materializePluginRunContributions,
   type MaterializedAgentContributions,

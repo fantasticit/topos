@@ -40,6 +40,7 @@ export async function prepareConversationInput(
   }
   const project = await projectDirectory(supplied || owner.workspace.scope.root);
   const references = await prepareExternalInputReferences(
+    host,
     owner,
     sessionId,
     address.text,
