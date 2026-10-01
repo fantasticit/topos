@@ -54,6 +54,7 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-app-theme/src/index.ts',
         ),
+        '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
         '@topos/plugin-app-theme/plugin': path.resolve(
           __dirname,
           '../topos-plugin-app-theme/src/plugin.ts',
@@ -89,6 +90,11 @@ export default defineConfig({
   test: {
     ...inherited.test,
     include: ['test/**/*.test.ts'],
+    // 本包会真实暂存并摘要完整插件依赖闭包；并发过高会让多个 beforeAll 争抢磁盘，
+    // 继承 Host 单元测试的 10 秒上限会把尚未完成的 catalog 当成行为失败。
+    hookTimeout: 60_000,
+    minWorkers: 1,
+    maxWorkers: 4,
     coverage: { enabled: false },
   },
 });

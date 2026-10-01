@@ -39,7 +39,7 @@ const SKILL = `${PACKAGE}/docx`;
 /** `docx/SKILL.md` 正文第 36 行逐字写着 `python scripts/office/unpack.py …`。 */
 const NAMED_SCRIPT = path.join('scripts', 'office', 'unpack.py');
 
-/** 常规三层的替身。这里要验的是**专家那一层**，工作区里有什么与它无关。 */
+/** 常规三层的替身；这里验的是**专家那一层**，工作区里有什么与它无关。 */
 const BASE: SkillSource = {
   load: async (name: string) => (name === 'research' ? '# 工作区自己那份' : null),
   list: async () => ['research'],

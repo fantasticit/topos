@@ -255,6 +255,18 @@
   插件包自身覆盖 surface、control 与工具行为。临时切断入口的 control 注册后，Host 纵切 4 条中
   精确 2 条以 `PLUGIN_CONTROL_UNAVAILABLE` 变红，逐字节恢复后通过。五平台整树 manifest 派生扫描为
   0/0/0/0/0。
+- Skill 的 Host 测试所有权：`expert-package-wire`、`expert-skill-dir`、`imported-expert-skills` 与
+  `external-skill-references` 四份行为证据已迁入 `@topos/plugin-acceptance/test/host`，17 条原行为
+  全部保留；Host 删除 Skill devDependency、Vitest alias 与源码别名夹具。Host 默认测试 catalog
+  直接读取 `distribution/topos-plugin-bundles.json` 的 desktop profile，再投影各包 manifest，新增
+  插件不再修改 Host 的手写目录数组。独立所有权门禁现要求 Host 整树不含 Skill 包 id/目录名；
+  临时塞回包 id 后精确报告 `test/capability-fixture.ts` 一处泄漏，逐字节恢复后通过。此项只关闭
+  Host 对 Skill **包身份**的静态依赖；App surface、Host 领域兼容字节与 core 冻结协议仍未关闭。
+- Skill 的 CLI 运行投影：CLI 组合根现与 Host 一样调用通用 `materializePluginRunContributions`，
+  只交付工作区与已授信专家包，不解释 Skill 的来源、配置键或提示词变量。此前 CLI 虽已激活
+  `run:skill-runtime`，却仍只读取旧 `prompt` 变量贡献，导致 `56-skills.md` 缺少 `skillRoster`、
+  模型调用前即终止；现在配置口袋与变量由一次原子物化进入运行。独立验收 80/80 套件、
+  146/146 测试通过；切断该物化后能力纵切 8 条变红，恢复后 12/12 通过。
 
 ## 下一次更新规则
 

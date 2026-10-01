@@ -24,7 +24,7 @@ const IMPORTED = [
 ];
 const EMPTY: SkillSource = { list: async () => [], load: async () => null };
 
-describe('新增专家的技能接线', () => {
+describe('预制专家的技能接线', () => {
   it('八个包的盘上技能全部在召唤后可读取，离开召唤作用域后不可读取', async () => {
     const found = await builtinExpertPackages(EXPERT_PACKAGE_DEFAULTS);
     const contributions = expertSkillContributionsOf(found.packages);

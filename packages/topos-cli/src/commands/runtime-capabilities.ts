@@ -39,7 +39,7 @@ import type { TeamRuntimeConfig } from '@topos/plugin-team';
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
-import { materializePluginPromptVars } from '@topos/plugin-runtime';
+import { materializePluginRunContributions } from '@topos/plugin-runtime';
 
 import { ENV_KEYS, capabilityEnabled, type EnvTable } from './config.js';
 import { expertSuiteOf, teamSuiteOf } from './expert-team.js';
@@ -158,6 +158,10 @@ export async function capabilitiesOf(
    */
   const experts = await expertSuiteOf(workspace, options.pluginExperts ?? []);
   const team = await teamSuiteOf(workspace, env, experts.source);
+  const pluginRun = await materializePluginRunContributions(options.pluginContributions, {
+    workspace,
+    expertPackages: experts.packages,
+  });
   return {
     extraTools: [],
     /*
@@ -172,8 +176,8 @@ export async function capabilitiesOf(
       options.lifecycleId ?? LIFECYCLE_ID,
       options.maxTurns ?? DEFAULT_TURN_BUDGET,
       experts,
-      // 所有动态提示词变量都由目录中已激活的插件按当前工作区贡献。
-      await materializePluginPromptVars(options.pluginContributions, workspace),
+      // 配置口袋与提示词变量由同一次 run 贡献原子产出，不能分两条协议读取。
+      pluginRun,
       options.pluginTools ?? [],
       /*
        * **三次外发都从共用的那份模型档案来**（`<home>/config.json` 的 `models.bindings`

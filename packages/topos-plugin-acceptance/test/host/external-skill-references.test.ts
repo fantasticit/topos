@@ -25,8 +25,8 @@ import { skillPlugin } from '@topos/plugin-skill';
 
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { prepareConversationInput } from '@/external-conversation-input.js';
-import { ToposHost } from '@test/test-host.js';
-import { contributionsOf } from './plugin-contribution-fixture.js';
+import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
+import { ToposHost } from '@host-test/test-host.js';
 
 let cleanup: (() => Promise<void>) | undefined;
 /** 这次 fixture 的家目录。两份技能要种在同一层，否则测不出"两处各换各的"。 */

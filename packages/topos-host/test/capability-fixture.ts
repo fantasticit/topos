@@ -2,31 +2,28 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { parseToposPluginManifest } from '@topos/plugin-contract';
-import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import {
+  parsePluginDistributionPolicy,
+  type PluginRuntimeCatalogEntry,
+} from '@topos/plugin-runtime';
 
 import { capabilityBlocksFromManifests } from '@/host-capabilities.js';
 
-const PACKAGE_DIRS = [
-  'topos-plugin-work',
-  'topos-plugin-subagent',
-  'topos-plugin-external-agent',
-  'topos-plugin-team',
-  'topos-plugin-workflow',
-  'topos-plugin-memory',
-  'topos-plugin-context',
-  'topos-plugin-artifact',
-  'topos-plugin-skill',
-  'topos-plugin-mcp',
-  'topos-plugin-assistant-channels',
-  'topos-plugin-desktop-pet',
-  'topos-plugin-automation',
-] as const;
-
-const MANIFESTS = PACKAGE_DIRS.map((directory) =>
-  parseToposPluginManifest(
-    readFileSync(path.join(process.cwd(), '..', directory, 'package.json'), 'utf8'),
-  ),
+const WORKSPACE_ROOT = path.resolve(process.cwd(), '../..');
+const POLICY = parsePluginDistributionPolicy(
+  readFileSync(path.join(WORKSPACE_ROOT, 'distribution/topos-plugin-bundles.json'), 'utf8'),
 );
+const DESKTOP_PROFILE = POLICY.profiles.desktop;
+if (DESKTOP_PROFILE === undefined) {
+  throw new Error('插件发行策略缺少 desktop profile。');
+}
+
+const MANIFESTS = DESKTOP_PROFILE.plugins.map((selection) => {
+  const directory = selection.package.replace('@topos/', 'topos-');
+  return parseToposPluginManifest(
+    readFileSync(path.join(WORKSPACE_ROOT, 'packages', directory, 'package.json'), 'utf8'),
+  );
+});
 
 export const CAPABILITY_BLOCKS = capabilityBlocksFromManifests(MANIFESTS);
 
@@ -34,7 +31,7 @@ export const TEST_PLUGIN_CATALOG: readonly PluginRuntimeCatalogEntry[] = MANIFES
   (manifest) => ({
     manifest,
     source: 'bundled',
-    packageRoot: path.join(process.cwd(), '..', manifest.id.replace('@topos/', 'topos-')),
+    packageRoot: path.join(WORKSPACE_ROOT, 'packages', manifest.id.replace('@topos/', 'topos-')),
     digest: `fixture:${manifest.id}`,
     state: 'active',
   }),

@@ -136,6 +136,8 @@
   - [x] 斜杠命令的进程级技能保留名已迁入通用 `app-action.reservedProcessCommandNames` 贡献；Skill 插件自己读取用户级与预制来源，Host 只按激活所有者物化字符串集合，已删除 `createUserSkills` / `createPresetSkills` 与目录层级知识。工作区级名称继续走既有通用物化器。变异检验把保留名改成空表后 Host 冲突纵切红 1 条，已还原。Host 的外部输入技能引用、召唤展示与整页 surface 仍待迁出。
   - [x] 外部运行时输入改写已迁入 manifest `inputTransforms` + runtime 串行转换贡献：Skill 自己解析 `@skill{…}`、校验三层来源并给出正文路径，External Agent 自己把 Agent mention 降为外部可读标签；Host 删除 `external-skill-references.ts`，只保留「插件转换后再做平台文件副本」的顺序与快照语义。变异检验把 Skill 贡献种类改坏后所有权与外部输入纵切各红 1 条，已还原。召唤展示与整页 surface 仍待迁出。
   - [x] 专家包的目录附加字段已改为 manifest `expertPackageProjections` + runtime 通用合并贡献：Skill 自己把清单里的目录投影成带命名空间的 `skills` 字段，Host 删除 `namespacedSkillName` / `skillNameOf` 接线，`SummonListing` 不再声明或给非专家包来源伪造 Skill 字段；字段冲突 fail-closed。真实发行 catalog 的召唤纵切 8 条通过。变异检验把贡献种类改坏后 Skill 所有权用例红 1 条、真实 catalog 在激活阶段失败，已逐字节还原。App 对该字段的解析与整页 surface 仍待迁出，因此 7.2 保持未完成。
+  - [x] Host 中四份 Skill/跨插件行为测试已原样迁入 `@topos/plugin-acceptance`，Host 的 Skill devDependency、Vitest alias、源码别名断言与包名注释均删除；默认测试 catalog 改从唯一发行策略的 desktop profile 投影，不再维护 13 项官方插件目录副本。迁入用例 17/17、Host catalog/control 定向 27/27 通过；向 Host 夹具临时塞回 Skill 包名后零侵入门禁精确红 1 条并点名文件，已还原。App 整页 surface、Host 的 Skill 领域字节与 core 冻结协议兼容面仍待迁出，因此 7.2 保持未完成。
+  - [x] CLI 已接入通用 `run` 贡献物化：组合根只转交工作区与已授信专家包，插件原子返回配置口袋和提示词变量；CLI 不再单独走旧 `prompt` 变量物化路径。此项修复了 Skill `skillRoster` 缺失导致模型请求前失败的真实断点。独立验收 80 个套件、146 条全部通过；临时切断 `run` 物化后能力纵切 12 条中 8 条精确变红，已逐字节恢复。App 整页 surface、Host 的 Skill 领域字节与 core 冻结协议兼容面仍待迁出，因此 7.2 保持未完成。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
 - [x] 7.4 迁移 `@topos/plugin-image-understanding`。
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。

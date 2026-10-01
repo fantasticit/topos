@@ -67,6 +67,7 @@ import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
+  type MaterializedPluginRunContributions,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 
@@ -268,7 +269,7 @@ export function pluginWiringOf(
    *
    * 漏递它的现象是**不响**：那一节照常渲染，名称被插件那句兜底话顶掉。
    */
-  catalogPromptVars: Readonly<Record<string, string>>,
+  pluginRun: MaterializedPluginRunContributions,
   /**
    * 内核级插件贡献的工具。**接在这一个函数里**，与七个能力块共用同一个键——
    * `toolExtensions` 只由本函数产出，写两处的话后写的把前一处整个盖掉且不报错。
@@ -336,7 +337,7 @@ export function pluginWiringOf(
     lifecycleId,
     ...(team === undefined ? {} : teamWorkContribution(team)),
   };
-  const extensions = {
+  const platformExtensions = {
     ...(work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     ...workflowExtensionConfig(workflow, workspace),
     ...(subagent
@@ -444,6 +445,12 @@ export function pluginWiringOf(
       ? {}
       : { [CONTEXT_CONFIG_KEY]: { limitTokens: contextWindow, mode: 'notify', lifecycleId } }),
   };
+  for (const key of Object.keys(pluginRun.extensions)) {
+    if (Object.hasOwn(platformExtensions, key)) {
+      throw new Error(`PLUGIN_RUN_EXTENSION_SHADOWS_PLATFORM：${key}`);
+    }
+  }
+  const extensions = { ...platformExtensions, ...pluginRun.extensions };
   return {
     toolExtensions: [
       ...(catalog.catalogActive
@@ -536,7 +543,7 @@ export function pluginWiringOf(
       vars: {
         ...subagentPromptVars(experts.count),
         ...teamPromptVarsOf({ extensions }),
-        ...catalogPromptVars,
+        ...pluginRun.promptVars,
       },
     },
   };

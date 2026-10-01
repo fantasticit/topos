@@ -23,12 +23,12 @@ import { skillPlugin } from '@topos/plugin-skill';
 import type { ToposHost } from '@/host.js';
 import { dispatchControl } from '@/control.js';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
+import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 const PLUGIN_ID = 'strategy-team';
-import { contributionsOf } from './plugin-contribution-fixture.js';
 
 /**
  * 第一次请求把两份目录都问一遍（`subagent_experts` + 不给 `name` 的 `Skill`），

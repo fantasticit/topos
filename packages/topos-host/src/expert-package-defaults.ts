@@ -51,7 +51,7 @@ import type { ExpertPackageDefaults } from '@topos/core';
 export const EXPERT_PACKAGE_DEFAULTS: ExpertPackageDefaults = Object.freeze({
   tools: Object.freeze(['Read', 'Glob', 'Grep', 'Bash']),
   /*
-   * **`Skill` 走「装了就给」那一栏**：它随 `@topos/plugin-skill` 外置了，而一个
+   * **`Skill` 走「装了就给」那一栏**：它由可选能力提供，而一个
    * 没装那个插件的部署不该因为一行工具名就让整个专家包起不来（`optionalTools`
    * 上那段裁决逐字适用）。内置的八个专家把它写在同一栏里。
    *

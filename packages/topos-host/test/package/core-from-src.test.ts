@@ -23,7 +23,6 @@ import config from '../../vitest.config.js';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const coreSrc = path.resolve(packageRoot, '../topos-core/src');
 const doctorSrc = path.resolve(packageRoot, '../topos-doctor/src');
-const skillSrc = path.resolve(packageRoot, '../topos-plugin-skill/src');
 
 function aliasOf(): Record<string, string> {
   const alias = (config as { resolve?: { alias?: unknown } }).resolve?.alias;
@@ -35,8 +34,6 @@ const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core': coreSrc,
   '@topos/core/protocol': coreSrc,
   '@topos/core/thinking': coreSrc,
-  // `@topos/core/skills` 那一条没了：技能整块搬去了 `@topos/plugin-skill`。
-  '@topos/plugin-skill': skillSrc,
   '@topos/core/deploy': coreSrc,
   '@topos/core/observability': coreSrc,
   '@topos/doctor': doctorSrc,

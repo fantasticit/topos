@@ -724,7 +724,7 @@ const startRun: RunDriver = async (host, submit) => {
        * 装进了 `~/.claude/skills`，**而不是工作区**——于是 `Skill` 永远加载不到它。
        * 整个过程没有任何一处报错，用户只看到 agent 忙活半天然后事情没成。
        *
-       * 与命令行同一份实现、同一个开关名（`@topos/plugin-skill`）：同一台机器上
+       * 与命令行走同一份插件贡献、同一个开关：同一台机器上
        * 两个宿主对同一句话的理解必须一致。
        */
       /*

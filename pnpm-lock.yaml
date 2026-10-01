@@ -779,9 +779,6 @@ importers:
         specifier: workspace:*
         version: link:../topos-plugin-workflow
     devDependencies:
-      '@topos/plugin-skill':
-        specifier: workspace:*
-        version: link:../topos-plugin-skill
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1
@@ -815,6 +812,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/experts':
+        specifier: workspace:*
+        version: link:../topos-experts
       '@topos/host':
         specifier: workspace:*
         version: link:../topos-host

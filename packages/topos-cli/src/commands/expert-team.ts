@@ -12,6 +12,7 @@ import {
   type ExpertPackageCollection,
   type ExpertSource,
   type KernelPluginExpertContribution,
+  type LoadedExpertPackage,
   type WorkspaceContext,
 } from '@topos/core';
 import { builtinExpertPackages } from '@topos/experts';
@@ -60,6 +61,8 @@ function builtinExpertsOf(): Promise<ExpertPackageCollection> {
  */
 export interface ExpertSuite {
   readonly source: ExpertSource;
+  /** 插件本轮投影所面对的专家包；平台只转交，不解释包内领域字段。 */
+  readonly packages: readonly LoadedExpertPackage[];
   /**
    * 这一次有多少位专家。**是一个数，不是那份名单。**
    *
@@ -103,6 +106,7 @@ export async function expertSuiteOf(
   ]);
   return {
     source,
+    packages: builtin.packages,
     count: (await source.list()).length,
     /*
      * 正文只从**包**来：`ExpertSource` 那条路吐的是 `ExpertConfig` 的文本，而正文不在

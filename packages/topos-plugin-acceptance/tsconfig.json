@@ -29,6 +29,7 @@
       "@cli-test/*": ["../topos-cli/test/*"],
       "@topos/plugin-app-theme/plugin": ["../topos-plugin-app-theme/src/plugin.ts"],
       "@topos/plugin-app-theme": ["../topos-plugin-app-theme/src/index.ts"],
+      "@topos/experts": ["../topos-experts/src/index.ts"],
       "@topos/plugin-skill/plugin": ["../topos-plugin-skill/src/plugin.ts"],
       "@topos/plugin-skill": ["../topos-plugin-skill/src/index.ts"],
       "@topos/plugin-work/plugin": ["../topos-plugin-work/src/plugin.ts"],
