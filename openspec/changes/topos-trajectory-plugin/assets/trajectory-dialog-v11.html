@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>轨迹弹窗 UX 初稿</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        padding: 28px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      .sheet { max-width: 1360px; margin: 0 auto; display: grid; gap: 24px; }
+      .meta { display: flex; align-items: baseline; justify-content: space-between; }
+      h1, h2, p { margin: 0; }
+      h1 { font-size: 20px; letter-spacing: -0.02em; }
+      .note, .caption { color: hsl(var(--subtle)); }
+      .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+      .frame {
+        overflow: hidden;
+        min-height: 210px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-lg);
+        background: hsl(var(--workspace-surface));
+      }
+      .frame-wide { grid-column: 1 / -1; min-height: 680px; }
+      .frame-label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 14px;
+        border-bottom: 1px solid hsl(var(--border));
+        color: hsl(var(--subtle));
+        font-size: 12px;
+      }
+      .workbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        min-height: 48px;
+        padding: 0 16px 0 32px;
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .thread { overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
+      .icon-button {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border: 0;
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: hsl(var(--foreground) / .72);
+      }
+      .icon-button.active { background: hsl(var(--active-bg)); color: hsl(var(--foreground)); }
+      .icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+      .conversation { padding: 34px 9%; }
+      .message { max-width: 680px; font-size: 17px; }
+      .annotation { padding: 18px 22px; display: grid; gap: 8px; }
+      .annotation strong { font-size: 15px; }
+      .motion-line { height: 2px; background: hsl(var(--foreground) / .18); }
+      .motion-line::after { display: block; width: 62%; height: 100%; background: hsl(var(--foreground)); content: ""; }
+      .modal-scene { position: relative; min-height: 620px; padding: 42px; background: hsl(var(--background) / .72); }
+      .modal {
+        display: grid;
+        width: min(1180px, calc(100% - 24px));
+        height: 570px;
+        margin: 0 auto;
+        grid-template-rows: 52px minmax(0, 1fr);
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-lg);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-xl);
+      }
+      .modal-head { display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid hsl(var(--border)); }
+      .modal-head strong { font-size: 16px; }
+      .modal-head .session { min-width: 0; flex: 1; color: hsl(var(--subtle)); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+      .trajectory { display: grid; min-height: 0; grid-template-rows: 52px 112px minmax(0, 1fr); }
+      .tools { display: grid; grid-template-columns: auto minmax(220px, 460px); align-items: center; justify-content: space-between; gap: 18px; padding: 8px 18px; border-bottom: 1px solid hsl(var(--border)); }
+      .segmented { display: flex; padding: 3px; border-radius: var(--radius-control); background: hsl(var(--muted)); }
+      .segment { padding: 6px 14px; border-radius: calc(var(--radius-control) - 2px); }
+      .segment.active { background: hsl(var(--card)); box-shadow: var(--shadow-xs); }
+      .search { padding: 8px 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); color: hsl(var(--subtle)); }
+      .timeline { display: grid; grid-template-columns: 48px 1fr; gap: 8px 12px; padding: 18px; border-bottom: 1px solid hsl(var(--border)); }
+      .track { display: flex; gap: 5px; align-items: center; }
+      .mark { height: 14px; border-radius: 2px; background: hsl(var(--foreground) / .22); }
+      .mark.input { background: hsl(var(--tone-green)); }
+      .mark.model { background: hsl(var(--tone-violet)); }
+      .mark.tool { background: hsl(var(--tone-amber)); }
+      .ledger { min-height: 0; overflow: hidden; padding: 16px 18px; }
+      .run { display: flex; align-items: baseline; gap: 14px; padding: 8px 0 12px; }
+      .run strong { font-size: 15px; }
+      .row { display: grid; grid-template-columns: 116px minmax(0, 1fr) 84px; gap: 14px; align-items: center; min-height: 38px; padding: 0 12px; border-radius: 8px; }
+      .row.selected { background: hsl(var(--active-bg)); }
+      .kind { color: hsl(var(--subtle)); }
+      .duration { color: hsl(var(--subtle)); text-align: right; font-variant-numeric: tabular-nums; }
+      .footer-note { padding-top: 4px; font-size: 12px; color: hsl(var(--subtle)); }
+      @media (max-width: 840px) {
+        body { padding: 16px; }
+        .frames { grid-template-columns: 1fr; }
+        .frame-wide { grid-column: auto; }
+        .modal-scene { padding: 12px; }
+        .modal { width: 100%; height: 620px; border-radius: var(--radius-md); }
+        .modal-head .session { display: none; }
+        .tools { grid-template-columns: 1fr; }
+        .row { grid-template-columns: 92px minmax(0, 1fr); }
+        .duration { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="sheet">
+      <header class="meta">
+        <div><h1>S13 · 轨迹弹窗入口 · v11 · 初稿</h1><p class="note">Operate · 当前会话的只读运行观察面</p></div>
+        <strong>2026-09-30</strong>
+      </header>
+      <section class="frames">
+        <article class="frame">
+          <div class="frame-label"><span>帧 A · 点击前</span><span>入口位于工作区按钮左侧</span></div>
+          <div class="workbar">
+            <span class="thread">你好</span>
+            <button class="icon-button" aria-label="打开轨迹">
+              <svg viewBox="0 0 24 24"><path d="M4 18V8m0 0 3 3M4 8 7 5M12 18V6m0 0-3 3m3-3 3 3M20 18v-7m0 0-3 3m3-3 3 3" /></svg>
+            </button>
+            <button class="icon-button active" aria-label="打开工作区">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+            </button>
+          </div>
+          <div class="conversation"><p class="message">你好，赵旭！我是小塔，有什么需要我帮忙的，随时说。</p></div>
+        </article>
+        <article class="frame">
+          <div class="frame-label"><span>帧 B · 打开过渡</span><span>180–240ms · 减速</span></div>
+          <div class="annotation">
+            <strong>触发：点击“打开轨迹”</strong>
+            <p>遮罩淡入，弹窗由工作栏按钮的视觉锚点向窗口中央展开；对话保持原位，不切换页面。</p>
+            <div class="motion-line"></div>
+            <p class="caption">减少动态效果：直接出现完整弹窗，以标题、边界与焦点变化表达状态。</p>
+          </div>
+        </article>
+        <article class="frame frame-wide">
+          <div class="frame-label"><span>帧 C · 轨迹弹窗</span><span>关闭后焦点回到“打开轨迹”</span></div>
+          <div class="modal-scene">
+            <section class="modal" role="dialog" aria-label="轨迹">
+              <header class="modal-head"><strong>轨迹</strong><span class="session">你好</span><button class="icon-button" aria-label="关闭轨迹">×</button></header>
+              <div class="trajectory">
+                <div class="tools"><div class="segmented"><span class="segment active">顺序</span><span class="segment">时长</span></div><div class="search">搜索记录、工具或状态</div></div>
+                <div class="timeline"><span>输入</span><div class="track"><i class="mark input" style="width:42px"></i><i class="mark input" style="width:18px"></i><i class="mark input" style="width:58px"></i></div><span>模型</span><div class="track"><i class="mark model" style="width:92px"></i><i class="mark model" style="width:34px"></i><i class="mark model" style="width:120px"></i></div><span>工具</span><div class="track"><i class="mark tool" style="width:28px"></i><i class="mark tool" style="width:76px"></i><i class="mark tool" style="width:44px"></i></div></div>
+                <div class="ledger">
+                  <div class="run"><strong>第 1 次运行</strong><span class="caption">2 轮 · 3 次模型请求</span><span class="duration">4.24 秒</span></div>
+                  <div class="row"><span class="kind">系统提示</span><span>遵循工作区规范并核验最终结果。</span><span class="duration">瞬时记录</span></div>
+                  <div class="row"><span class="kind">工具清单</span><span>本轮启用 3 个工具：read、edit、bash</span><span class="duration">瞬时记录</span></div>
+                  <div class="row selected"><span class="kind">用户输入</span><span>分析当前项目并给出改进建议。</span><span class="duration">瞬时记录</span></div>
+                  <div class="row"><span class="kind">助手消息</span><span>我会先读取项目结构与关键约束。</span><span class="duration">1.26 秒</span></div>
+                  <div class="row"><span class="kind">读取文件</span><span>返回 8420 个字符</span><span class="duration">84 毫秒</span></div>
+                  <p class="footer-note">弹窗内部保留原有轨迹的搜索、时间线、账本与记录详情；详情仍在弹窗内右侧展开。</p>
+                </div>
+              </div>
+            </section>
+          </div>
+        </article>
+      </section>
+    </main>
+    <script>
+      const params = new URLSearchParams(location.search);
+      if (params.get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';
+    </script>
+  </body>
+</html>
