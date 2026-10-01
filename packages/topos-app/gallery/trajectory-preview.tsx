@@ -21,10 +21,11 @@ const replay: SessionReplay = {
       durationMs: 4_240,
       warnings: [],
       entries: [
-        { kind: 'system-prompt', seq: 1, text: '遵循工作区规范并核验最终结果。' },
+        { kind: 'system-prompt', seq: 1, at: 1_000, text: '遵循工作区规范并核验最终结果。' },
         {
           kind: 'run-tools',
           seq: 12,
+          at: 1_100,
           tools: [
             {
               name: 'read',
@@ -46,6 +47,7 @@ const replay: SessionReplay = {
         {
           kind: 'other',
           seq: 13,
+          at: 1_150,
           eventType: 'extension',
           extType: 'topos.memory.context',
           extensionPayload: { records: [], degraded: false },
@@ -53,6 +55,7 @@ const replay: SessionReplay = {
         {
           kind: 'other',
           seq: 14,
+          at: 1_200,
           eventType: 'extension',
           extType: 'topos.language.reminder',
           extensionPayload: {
@@ -62,12 +65,15 @@ const replay: SessionReplay = {
         {
           kind: 'user',
           seq: 2,
+          at: 1_300,
           text: '@skill{ai-nslide-headless-v1} 分析当前项目并给出改进建议。',
           attachments: 2,
         },
         {
           kind: 'assistant',
           seq: 3,
+          at: 1_500,
+          durationMs: 1_100,
           text: '我会先读取项目结构与关键约束。',
           reasoning: '先核对工作区规则，再读取与回放相关的实现。',
           toolCalls: [
@@ -75,6 +81,8 @@ const replay: SessionReplay = {
               callId: 'call-1',
               name: '读取文件',
               seq: 3,
+              at: 1_650,
+              durationMs: 420,
               input: { path: 'AGENTS.md' },
               outcome: 'ok',
               outputPreview: '# Agent\n\n始终使用简体中文。',
@@ -86,6 +94,8 @@ const replay: SessionReplay = {
               callId: 'call-2',
               name: '搜索源码',
               seq: 3,
+              at: 2_120,
+              durationMs: 260,
               input: { query: 'session.replay' },
               outcome: 'ok',
               outputPreview: 'packages/topos-core/src/observability/replay.ts',
@@ -98,6 +108,8 @@ const replay: SessionReplay = {
         {
           kind: 'assistant',
           seq: 6,
+          at: 2_800,
+          durationMs: 620,
           text: '现有回放接口已经覆盖运行分组与工具配对，不需要建立第二套日志。',
           toolCalls: [],
         },
@@ -112,15 +124,19 @@ const replay: SessionReplay = {
       errorCode: 'TOOL_FAILED',
       warnings: [],
       entries: [
-        { kind: 'user', seq: 7, text: '继续检查界面表现。', attachments: 0 },
+        { kind: 'user', seq: 7, at: 5_000, text: '继续检查界面表现。', attachments: 0 },
         {
           kind: 'assistant',
           seq: 8,
+          at: 5_200,
+          durationMs: 1_400,
           toolCalls: [
             {
               callId: 'call-3',
               name: '读取预览',
               seq: 8,
+              at: 5_480,
+              durationMs: 620,
               input: { path: 'missing.png' },
               outcome: 'error',
               code: 'file-not-read',
@@ -134,6 +150,8 @@ const replay: SessionReplay = {
         {
           kind: 'approval-requested',
           seq: 9,
+          at: 6_200,
+          durationMs: 1_800,
           approvalId: 'approval-1',
           callId: 'call-3',
           toolName: '读取预览',
@@ -145,6 +163,7 @@ const replay: SessionReplay = {
         {
           kind: 'approval-resolved',
           seq: 10,
+          at: 8_000,
           approvalId: 'approval-3',
           auditId: 'audit-3',
           decision: 'rejected',
@@ -175,7 +194,7 @@ const replay: SessionReplay = {
       steps: 1,
       warnings: [{ issue: 'unsettled', seq: 14 }],
       entries: [
-        { kind: 'user', seq: 14, text: '生成最终报告。', attachments: 0 },
+        { kind: 'user', seq: 14, at: 10_000, text: '生成最终报告。', attachments: 0 },
         {
           kind: 'assistant',
           seq: 15,

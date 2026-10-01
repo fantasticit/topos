@@ -161,9 +161,7 @@ describe('轨迹工作面', () => {
     const detail = document.querySelector('[data-trajectory-detail]');
     expect(detail?.querySelector('header [data-mention-kind="skill"]')).not.toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: '内容' }));
-    expect(
-      detail?.querySelector('[role="tabpanel"] [data-mention-kind="skill"]'),
-    ).not.toBeNull();
+    expect(detail?.querySelector('[role="tabpanel"] [data-mention-kind="skill"]')).not.toBeNull();
     expect(detail?.querySelector('[role="tabpanel"]')?.textContent).not.toContain('@skill{');
   });
 
@@ -416,9 +414,9 @@ describe('轨迹工作面', () => {
     );
     await screen.findByRole('button', { name: /read/ });
 
-    fireEvent.click(screen.getByRole('button', { name: '时长' }));
+    fireEvent.click(screen.getByRole('button', { name: '时间' }));
 
-    expect(screen.getByRole('button', { name: '时长' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: '时间' }).getAttribute('aria-pressed')).toBe('true');
     expect(document.querySelector('[data-timeline-mode]')?.getAttribute('data-timeline-mode')).toBe(
       'duration',
     );

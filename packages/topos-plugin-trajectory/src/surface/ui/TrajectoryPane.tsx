@@ -1,14 +1,7 @@
 import { ArrowsClockwise, MagnifyingGlass, X } from '@phosphor-icons/react';
 import type { SessionReplay } from '@topos/core/observability';
 import { Button } from 'antd';
-import {
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-} from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { trajectoryOf, type TrajectoryRecord } from '../../model/trajectory-model.js';
 import { filterTrajectory } from '../../model/trajectory-search.js';
 import { TrajectoryDetail } from './TrajectoryDetail.js';
@@ -147,9 +140,9 @@ export function TrajectoryPane({
               className={styles.modeButton ?? ''}
               onClick={() => setMode('duration')}
               type="text"
-              title="按会话中已记录的时间点排列；未记录时间的项目仍按顺序展示"
+              title="按已记录的发生时间排列；条形长度表示真实耗时"
             >
-              时长
+              时间
             </Button>
           </div>
           <label className={styles.search}>
