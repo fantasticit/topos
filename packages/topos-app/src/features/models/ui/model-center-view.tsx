@@ -230,13 +230,14 @@ export function ReferenceImpact(props: { references: readonly string[] }) {
 }
 
 export function purposeLabel(purpose: ListedModel['purpose']): string {
-  return {
+  const label: Readonly<Record<string, string>> = {
     chat: '对话',
     embedding: '向量嵌入',
     rerank: '重排序',
     'image-generation': '图像生成',
     unclassified: '待分类',
-  }[purpose];
+  };
+  return label[purpose] ?? '扩展用途';
 }
 
 export function channelKeyStatus(channel: ListedModelChannel): string {

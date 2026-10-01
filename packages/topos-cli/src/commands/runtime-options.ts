@@ -27,7 +27,10 @@ import type { EnvTable } from './config.js';
 /** 运行层生命周期的两个时刻。**释放那一刻要能被看见**，否则漏掉释放不会有人发现。 */
 export type RunPhase = 'opened' | 'released';
 
-export interface TurnRunOptions extends Omit<ChatModelDefaults, 'purpose'> {
+export interface TurnRunOptions extends Pick<
+  ChatModelDefaults,
+  'temperature' | 'topP' | 'maxOutputTokens'
+> {
   /** 本轮挂在哪个会话上。**由调用方持有**——持续会话里它跨轮复用。 */
   readonly session: SessionContext;
   readonly runId: string;

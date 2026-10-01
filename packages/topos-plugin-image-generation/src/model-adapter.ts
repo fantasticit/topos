@@ -47,6 +47,20 @@ function shapeOf(profile: ResolvedModelProfile): EndpointShape {
 /** 端点回来的那张图在哪：内联的 base64，或者一个要再取一次的地址。 */
 type ImageSource = { readonly b64: string } | { readonly at: string };
 
+function defaultSizeOf(profile: ResolvedModelProfile): string | undefined {
+  if (profile.defaults.purpose !== 'image-generation') {
+    return undefined;
+  }
+  const size = profile.defaults.defaultSize;
+  if (size === undefined) {
+    return undefined;
+  }
+  if (typeof size !== 'string' || size.trim() === '') {
+    throw new TypeError('生图模型的 defaultSize 必须是非空字符串。');
+  }
+  return size;
+}
+
 /**
  * 造一个「画一张图」的函数。**档案与凭据在这一刻就闭进去了**，此后调用方只给描述。
  */
@@ -57,9 +71,8 @@ export function createImageGenerator(
 ): (input: ImageGenerateInput) => Promise<ImageBytes> {
   const shape = shapeOf(profile);
   const url = `${profile.baseUrl}${shape === 'chat' ? '/chat/completions' : '/images/generations'}`;
+  const configuredSize = defaultSizeOf(profile);
   return async (input: ImageGenerateInput): Promise<ImageBytes> => {
-    const configuredSize =
-      profile.defaults.purpose === 'image-generation' ? profile.defaults.defaultSize : undefined;
     const call =
       input.size === undefined && configuredSize !== undefined
         ? { ...input, size: configuredSize }

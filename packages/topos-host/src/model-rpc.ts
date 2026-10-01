@@ -37,13 +37,6 @@ export const MODEL_METHODS = [
   'model.profile.remove',
 ] as const;
 
-const PURPOSES: readonly ModelPurpose[] = [
-  'chat',
-  'embedding',
-  'rerank',
-  'image-generation',
-  'unclassified',
-];
 const MODALITIES: readonly ModelModality[] = ['text', 'image', 'audio', 'video'];
 
 function invalid(message: string, cause?: unknown): HostError {
@@ -83,10 +76,10 @@ function optionalNumber(raw: unknown, label: string): number | undefined {
 }
 
 function purposeOf(raw: unknown): ModelPurpose {
-  if (typeof raw !== 'string' || !PURPOSES.includes(raw as ModelPurpose)) {
+  if (typeof raw !== 'string' || raw.trim() === '') {
     throw invalid('purpose 不受支持。');
   }
-  return raw as ModelPurpose;
+  return raw;
 }
 
 function defaultsOf(raw: unknown, purpose: ModelPurpose): ModelDefaults {
@@ -109,11 +102,7 @@ function defaultsOf(raw: unknown, purpose: ModelPurpose): ModelDefaults {
     const dimensions = optionalNumber(defaults.dimensions, 'dimensions');
     return { purpose, ...(dimensions === undefined ? {} : { dimensions }) };
   }
-  if (purpose === 'image-generation') {
-    const defaultSize = optionalString(defaults, 'defaultSize');
-    return { purpose, ...(defaultSize === undefined ? {} : { defaultSize }) };
-  }
-  return { purpose };
+  return { ...defaults, purpose };
 }
 
 function profileFrom(raw: unknown, id: string): ModelProfile {

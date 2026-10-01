@@ -30,7 +30,6 @@ import type { DocStore } from '../store/types.js';
 
 import {
   EMPTY_MODEL_DOC,
-  MODEL_PURPOSES,
   type ModelChannel,
   type ModelDefaults,
   type ModelModality,
@@ -250,9 +249,10 @@ function v2ModelsOf(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelPro
 }
 
 function normalizedV2Profile(profile: ModelProfile): ModelProfile {
-  const purpose = (MODEL_PURPOSES as readonly unknown[]).includes(profile.purpose)
-    ? profile.purpose
-    : 'unclassified';
+  const purpose =
+    typeof profile.purpose === 'string' && profile.purpose.trim() !== ''
+      ? profile.purpose
+      : 'unclassified';
   const defaults = profile.defaults as unknown;
   return {
     ...profile,

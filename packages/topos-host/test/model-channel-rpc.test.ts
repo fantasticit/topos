@@ -42,6 +42,39 @@ const embedding = (channelId: string, displayName: string) => ({
 });
 
 describe('模型渠道 RPC', () => {
+  it('开放用途与插件默认参数原样保存，宿主不维护插件用途白名单', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', channel);
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [
+          chat(channelId, '默认对话'),
+          {
+            ...chat(channelId, '语音模型'),
+            purpose: 'acme.speech',
+            outputModalities: ['audio'],
+            defaults: { voice: 'calm' },
+          },
+        ],
+        defaultProfileIndex: 0,
+      });
+      const listed = await rpc(host, 'model.list');
+
+      expect(created).toHaveProperty('result');
+      expect(listed).toMatchObject({
+        result: {
+          profiles: [
+            { purpose: 'chat' },
+            {
+              purpose: 'acme.speech',
+              defaults: { purpose: 'acme.speech', voice: 'calm' },
+            },
+          ],
+        },
+      });
+    });
+  });
+
   it('渠道密钥只在宿主保存，列表只返回密钥状态', async () => {
     await withHost(async (host) => {
       const saved = await rpc(host, 'model.channel.upsert', {

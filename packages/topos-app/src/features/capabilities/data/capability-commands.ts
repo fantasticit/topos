@@ -141,12 +141,7 @@ function requirementsOf(raw: unknown): CapabilityModelBinding['requirements'] | 
       return [];
     }
     const item = entry as Record<string, unknown>;
-    if (
-      item.purpose !== 'chat' &&
-      item.purpose !== 'embedding' &&
-      item.purpose !== 'rerank' &&
-      item.purpose !== 'image-generation'
-    ) {
+    if (typeof item.purpose !== 'string' || item.purpose.trim() === '') {
       return [];
     }
     const modalities = (value: unknown) =>
@@ -154,7 +149,7 @@ function requirementsOf(raw: unknown): CapabilityModelBinding['requirements'] | 
         (one): one is 'text' | 'image' | 'audio' | 'video' =>
           one === 'text' || one === 'image' || one === 'audio' || one === 'video',
       );
-    const purpose = item.purpose as 'chat' | 'embedding' | 'rerank' | 'image-generation';
+    const purpose = item.purpose;
     return [
       {
         purpose,

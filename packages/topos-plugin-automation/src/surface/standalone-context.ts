@@ -42,7 +42,6 @@ function assetOf(value: unknown): value is LaunchpadAsset {
   );
 }
 
-const MODEL_PURPOSES = ['chat', 'embedding', 'rerank', 'image-generation', 'unclassified'];
 const MODEL_MODALITIES: readonly ModelModality[] = ['text', 'image', 'audio', 'video'];
 
 function modalities(value: unknown): value is readonly ModelModality[] {
@@ -59,7 +58,7 @@ function modelOf(value: unknown): value is ListedModel {
     typeof row.channelDisplayName === 'string' &&
     typeof row.remoteModelId === 'string' &&
     typeof row.purpose === 'string' &&
-    MODEL_PURPOSES.includes(row.purpose) &&
+    row.purpose.trim() !== '' &&
     modalities(row.inputModalities) &&
     modalities(row.outputModalities) &&
     recordOf(row.defaults) !== null &&

@@ -222,6 +222,18 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
     ).toEqual(['1024x1024', '512x512']);
   });
 
+  it('生图插件自己拒绝坏掉的专用默认参数，不把校验塞回 core', () => {
+    const configured = {
+      ...DRAW,
+      defaults: { purpose: 'image-generation' as const, defaultSize: '   ' },
+    };
+    const doc = selectModelBinding(docWith(configured), DRAWING, configured.id)!;
+
+    expect(() => generationPortOf(doc, { fetchImpl: endpoint({}).impl })).toThrow(
+      'defaultSize 必须是非空字符串',
+    );
+  });
+
   it('无认证渠道的图像请求不发 Authorization', async () => {
     const base = upsertModelChannel(
       EMPTY_MODEL_DOC,

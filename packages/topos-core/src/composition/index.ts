@@ -100,7 +100,7 @@ export {
   type ChannelRemovalImpact,
   type ChatModelDefaults,
   type EmbeddingModelDefaults,
-  type ImageGenerationModelDefaults,
+  type CoreModelPurpose,
   type ListedModelChannel,
   type ListedModelProfile,
   type ModelBindingRequirements,

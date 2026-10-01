@@ -82,7 +82,10 @@ export interface CliConfigDoc {
 export interface ResolvedSettings extends ToposConfig {
   readonly modelConfigurationError?: string;
   readonly sources: SettingSources;
-  readonly chatModelDefaults: Omit<ChatModelDefaults, 'purpose'> & { thinking?: ThinkingRequest };
+  readonly chatModelDefaults: Pick<
+    ChatModelDefaults,
+    'temperature' | 'topP' | 'maxOutputTokens'
+  > & { thinking?: ThinkingRequest };
   /**
    * 读配置过程中的异常。**绝不静默**：一个坏掉的配置文档若被当成"没配过"，
    * 用户看到的是「我明明配过密钥」与「缺少模型端点配置」同时成立。
@@ -100,9 +103,9 @@ function chatDefaultsOf(
   const { temperature, topP, maxOutputTokens } = profile.defaults;
   const thinking = includeThinking ? resolveThinking(profile.thinking) : undefined;
   return {
-    ...(temperature === undefined ? {} : { temperature }),
-    ...(topP === undefined ? {} : { topP }),
-    ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+    ...(typeof temperature === 'number' ? { temperature } : {}),
+    ...(typeof topP === 'number' ? { topP } : {}),
+    ...(typeof maxOutputTokens === 'number' ? { maxOutputTokens } : {}),
     ...(thinking === undefined ? {} : { thinking }),
   };
 }
