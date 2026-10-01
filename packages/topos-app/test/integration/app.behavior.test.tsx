@@ -1128,30 +1128,15 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-nav="expert-skills"]')).toBeNull();
   });
 
-  /**
-   * **从一级导航进来停在「插件」档，从「管理技能」那条路进来停在「技能」档。**
-   *
-   * 两条路进的是同一页（`topos-agent-ia` 第 4 步把「Agent 与技能」并了进来），
-   * 而停在哪一档不一样：一级导航那一下要看的是能力与授权，「管理技能」那一下
-   * 要看的是技能。**不这么分的话，那条「管理技能」点下去落在一页开关上**。
-   */
-  it('插件页缺省停在插件档，走技能路由时停在技能档', () => {
-    const first = render(<App initial={{ ...initialState(), route: 'connectors' }} />);
+  it('插件管理页不再内嵌任何具体插件的页面', () => {
+    render(<App initial={{ ...initialState(), route: 'connectors' }} />);
     expect(
       document
         .querySelector('[data-tab="plugins"]')
         ?.closest('[role="tab"]')
         ?.getAttribute('aria-selected'),
     ).toBe('true');
-    first.unmount();
-
-    render(<App initial={{ ...initialState(), route: 'skills' }} />);
-    expect(
-      document
-        .querySelector('[data-tab="skills"]')
-        ?.closest('[role="tab"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
+    expect(document.querySelector('[data-tab="skills"]')).toBeNull();
   });
 
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {

@@ -465,18 +465,13 @@ function selectWorkspaceSession(
 
 function navActive(id: PrimaryNavId, route: MainRoute): boolean {
   /*
-   * **「插件」这一格认四个路由**：它自己那个、停在技能档的那个（`skills`），外加
-   * 两个旧的——`expert-skills` 与 `workflows` 现在也都落在这一页上
+   * **「插件」这一格认三个路由**：它自己那个，外加两个旧的——
+   * `expert-skills` 与 `workflows` 现在也都落在这一页上
    * （`topos-agent-ia` 第 4 步）。落在这一页上就该亮这一格，否则用户会看到一页
    * 内容、而侧栏上一个亮的都没有。
    */
   if (id === 'catalog') {
-    return (
-      route === 'connectors' ||
-      route === 'skills' ||
-      route === 'expert-skills' ||
-      route === 'workflows'
-    );
+    return route === 'connectors' || route === 'expert-skills' || route === 'workflows';
   }
   return routeForNav(id) === route;
 }

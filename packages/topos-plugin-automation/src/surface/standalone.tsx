@@ -61,7 +61,7 @@ function AutomationSurfaceApp(props: {
         skills: listedSkills(props.context.assets),
         summons: props.context.summons,
         onConfigureModel: () => openTarget(props.client, props.context.targets, 'configureModel'),
-        onManageSkills: () => openTarget(props.client, props.context.targets, 'manageSkills'),
+        onManageSkills: () => openTarget(props.client, props.context.targets, 'skills'),
         onChatCreate: () => {
           void props.client.call('composer.insertText', { text: AUTOMATION_CHAT_CREATE_PROMPT });
         },

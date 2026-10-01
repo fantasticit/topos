@@ -86,19 +86,10 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
    * 旧的深链进来——**它们落到「插件」页，不落进一片空白**。
    */
   const pluginPage =
-    state.route === 'connectors' ||
-    state.route === 'skills' ||
-    state.route === 'expert-skills' ||
-    state.route === 'workflows';
-  /*
-   * **从「管理技能」进来就停在技能那一档。**
-   *
-   * 「插件」页缺省停在「插件」档（用户从一级导航点进来要看的是能力与授权）；而
-   * 输入框里那条「管理技能」、以及两个旧路由（它们从前指的是「Agent 与技能」页，
-   * 缺省也是技能档）要的是另一档。**不这么分的话，那条「管理技能」点下去落在
-   * 一页能力开关上**——用户读完仍然不知道技能在哪。
-   */
-  const skillsFirst = pluginPage && state.route !== 'connectors';
+    state.route === 'connectors' || state.route === 'expert-skills' || state.route === 'workflows';
+  const pluginRouteHandles = Object.fromEntries(
+    catalogRoutes.map((surface) => [surface.id, `plugin-route:${surface.pluginId}:${surface.id}`]),
+  );
   return (
     <>
       {state.route === 'assistants' && (
@@ -124,11 +115,8 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
       {pluginPage ? (
         <LazyConnectorsPane
           appearance={props.appearance}
-          key={state.route}
+          key="connectors"
           page="plugins"
-          {...(skillsFirst ? { defaultTab: 'skills' as const } : {})}
-          skills={props.skills}
-          experts={props.experts}
           capabilities={props.capabilities}
           {...(props.pluginCatalog === undefined ? {} : { pluginCatalog: props.pluginCatalog })}
           {...(props.bridge === undefined ? {} : { bridge: props.bridge })}
@@ -153,17 +141,6 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             props.dispatch({ type: 'compose-prompt', text });
             dispatch({ type: 'route', route: 'launchpad' });
           }}
-          {...(props.summon === undefined ? {} : { summon: props.summon })}
-          {...(props.dormantSkills === undefined ? {} : { dormantSkills: props.dormantSkills })}
-          /*
-           * 「开发插件」。**交给已有的技能选择那条路**：动作只是把
-           * 那份技能选进输入框，剩下的由 AI 照着技能正文做——包括
-           * 最后那一步安装，它仍然要走加载前的授信确认，不绕。
-           */
-          onDevelopPlugin={(skill) => {
-            props.dispatch({ type: 'compose-skill', skill });
-          }}
-          onUseSkill={props.onUseSkill}
           {...connectorHandlers(props.actions)}
         />
       ) : null}
@@ -179,14 +156,19 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           navigation={{
             targets: {
               configureModel: 'platform-route:model-settings',
-              manageSkills: 'platform-route:skills',
+              ...pluginRouteHandles,
             },
             open(handle) {
               if (handle === 'platform-route:model-settings') {
                 dispatch({ type: 'open-settings', pane: 'model' });
                 return;
               }
-              dispatch({ type: 'route', route: 'skills' });
+              const target = catalogRoutes.find(
+                (surface) => pluginRouteHandles[surface.id] === handle,
+              );
+              if (target !== undefined) {
+                dispatch({ type: 'route', route: target.id });
+              }
             },
           }}
           onCompose={props.onCompose}

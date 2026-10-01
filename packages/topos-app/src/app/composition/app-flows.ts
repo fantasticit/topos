@@ -12,7 +12,6 @@ import { retrievePayloadOf, thumbnailPayloadOf } from '@/features/library/data/i
 import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { RetrievedPayload } from '@/features/library/index.js';
 import { modelListOf } from '@/features/models/data/index.js';
-import { type AssetKind } from '@/features/skill-catalog/model/index.js';
 import { ensureWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 import type { buildPayload } from '../../shared/lib/slash.js';
@@ -408,10 +407,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
     return {};
   }
   return {
-    onReadAsset: actions.readAsset,
-    onWriteAsset: (kind: AssetKind, name: string, body: string) => {
-      void actions.writeAsset(kind, name, body);
-    },
     onApproveKernelPlugin: (id: string, digest: string) => {
       void actions.approveKernelPlugin(id, digest);
     },
@@ -421,7 +416,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
      */
     onRevokeKernelPlugin: actions.revokeKernelPlugin,
     onRemoveKernelPlugin: actions.removeKernelPlugin,
-    onRemoveAsset: actions.removeAsset,
     onSetCapabilityEnabled: (id: string, enabled: boolean) => {
       void actions.setCapabilityEnabled(id, enabled);
     },
@@ -431,8 +425,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
      */
     onSetCapabilityModel: (id: string, key: string, profileId: string | null) =>
       actions.setCapabilityModel(id, key, profileId),
-    // **不包一层 `void`**：安装面板要等这个 promise，失败时还要拿到宿主那句原话。
-    onInstallSkill: actions.installSkill,
   };
 }
 

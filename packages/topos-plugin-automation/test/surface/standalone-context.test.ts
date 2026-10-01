@@ -17,7 +17,7 @@ describe('定时任务独立界面上下文', () => {
         return { key: 'keepAwake', value: true };
       }
       if (method === 'navigation.targets') {
-        return { targets: { configureModel: 'opaque:model', manageSkills: 'opaque:skills' } };
+        return { targets: { configureModel: 'opaque:model', skills: 'opaque:skills' } };
       }
       if (method === 'catalog.read' && params?.kind === 'models') {
         return {
@@ -63,7 +63,7 @@ describe('定时任务独立界面上下文', () => {
     expect(context.keepAwake).toBe(true);
     expect(context.targets).toEqual({
       configureModel: 'opaque:model',
-      manageSkills: 'opaque:skills',
+      skills: 'opaque:skills',
     });
   });
 

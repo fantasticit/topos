@@ -1,10 +1,9 @@
 import { ExternalConnectorCenter } from '@/features/connectors/index.js';
 import { type ConnectorPort } from '@/features/connectors/model/index.js';
-import { Button, Tabs } from 'antd';
+import { Tabs } from 'antd';
 import { Link, Plug, PuzzlePiece } from '@phosphor-icons/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 
-import { PLUGIN_DEV_SKILL } from '@/features/capabilities/data/index.js';
 import { CapabilityPane, KernelPluginPane } from '@/features/capabilities/index.js';
 import {
   type KernelPluginListing,
@@ -14,17 +13,6 @@ import {
 } from '@/features/capabilities/model/index.js';
 import { McpCenter } from '@/features/mcp/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
-import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
-import {
-  AssetEditor,
-  CatalogTools,
-  SkillCatalog,
-  SkillInstaller,
-  catalogItemsOf,
-} from '@/features/skill-catalog/index.js';
-import type { InstallSkill } from '@/features/skill-catalog/model/index.js';
-import { type AssetKind } from '@/features/skill-catalog/model/index.js';
-import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
@@ -32,51 +20,9 @@ import styles from '../../shared/ui/panes.module.css';
 import { PluginCatalogPane, type CatalogSurfaceBridge } from './PluginCatalogPane.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 
-const NO_ASSETS: readonly ListedAsset[] = [];
-
-/**
- * 技能页的筛选与目录条目，**按输入记住**：这几页挂在根组件下，后台任务流式输出时每一帧
- * 都随之重渲，而数百个条目每个都要比三个字段。
- */
-function useListedCatalog(
-  allSkills: readonly ListedAsset[] | undefined,
-  allExperts: readonly ListedAsset[] | undefined,
-  origin: 'all' | 'builtin' | 'user' | 'workspace',
-  query: string,
-) {
-  const skills = useMemo(
-    () => (allSkills ?? NO_ASSETS).filter((skill) => originMatches(skill, origin)),
-    [allSkills, origin],
-  );
-  const experts = allExperts ?? NO_ASSETS;
-  const listed = useMemo(
-    () => catalogItemsOf(experts, skills, [], query),
-    [experts, skills, query],
-  );
-  return { skills, listed };
-}
-
-function originMatches(
-  skill: ListedAsset,
-  origin: 'all' | 'builtin' | 'user' | 'workspace',
-): boolean {
-  if (origin === 'all') {
-    return true;
-  }
-  if (origin === 'builtin') {
-    return skill.origin === undefined;
-  }
-  return skill.origin === origin;
-}
-
 // eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
 export function ConnectorsPane(props: {
   appearance?: AppearancePlatformPort | undefined;
-  /** 技能与专家带描述：一排光秃秃的标识符看不出各是干什么的。 */
-  skills?: readonly ListedAsset[];
-  experts?: readonly ListedAsset[];
-  /** 工作流只有名字：`workflow.list` 扫目录（坏模板也要列出来），拿不到描述。 */
-  workflows?: readonly string[];
   /**
    * 各个能力块。**与内核级插件分开的字段**，不是同一张表的两半——见 `CapabilityPane`。
    */
@@ -114,241 +60,89 @@ export function ConnectorsPane(props: {
    */
   onRevokeKernelPlugin?: ((id: string) => Promise<KernelPluginRevocation | undefined>) | undefined;
   onRemoveKernelPlugin?: ((id: string) => Promise<KernelPluginRemoval | undefined>) | undefined;
-  /**
-   * 取一份资产的正文。**不给即点不开**——没有这个能力就别让卡片装成可点。
-   */
-  onReadAsset?: ((kind: AssetKind, name: string) => Promise<string | undefined>) | undefined;
-  onWriteAsset?: ((kind: AssetKind, name: string, body: string) => void) | undefined;
-  /** 删除可写来源中的资产。内置资产不会带删除标记，因此不会出现入口。 */
-  onRemoveAsset?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
   /** 拨一个能力块。**不给即整组只读**——摆一个点了没反应的开关比不摆更糟。 */
   onSetCapabilityEnabled?: ((id: string, enabled: boolean) => void) | undefined;
-  /**
-   * 装一份技能：上传压缩包，或指定本机一个已有目录。
-   * **不给即不摆入口**——摆了就是一个点了必然失败的按钮。
-   */
-  onInstallSkill?: InstallSkill | undefined;
-  /**
-   * 「开发插件」。**交出去的是那份技能的标识**，由调用方把它选进输入框——
-   * 这一层不知道输入框在哪，也不该知道。**不给即不摆按钮。**
-   */
-  onDevelopPlugin?: ((skill: string) => void) | undefined;
-  /** 将技能加入新任务的输入框，不自动发送。 */
-  onUseSkill?: ((skill: string) => void) | undefined;
-  /**
-   * 「另有 N 个技能由已安装的 Agent 提供」那一句旁边那个跳转：**去「智能体」页**。
-   *
-   * 从前它跳的是这一页上的「Agent」页签，而那一档已经搬到「智能体」页去了
-   * （`topos-agent-ia` 第 4 步）。**不给即那句话仍在、只是不摆跳转**——这一层不知道
-   * 路由在哪，也不该知道。
-   */
-  onOpenAgents?: (() => void) | undefined;
   /** 用户级 MCP 服务。外部能力与技能、插件在同一管理入口并列呈现。 */
   mcp?: McpPort | undefined;
   connectors?: ConnectorPort | undefined;
   onConnectorDraft?: ((text: string, workspaceId: string) => void) | undefined;
-  /**
-   * **召唤目录**：这台机器上召唤得动的专家与专家团（D5 那两个页签）。
-   *
-   * ## 这是一次回滚，而「这次为什么不一样」得说清
-   *
-   * 下面 `defaultTab` 那行注释记着上一轮的裁决：「流程与专家两个页签都已撤（专家
-   * 不再由用户手工挑）」。撤的是**专家配置卡**（`<ws>/experts/*.json`）那一档——
-   * 它要求用户在还没开始干活时就答"该派谁"，而那正是他要 Topos 替他判断的事；何况
-   * 那一挑只往输入框插一段文本，运行时一切照旧。
-   *
-   * 这两个页签摆的是**专家包**（有正文、有成员表、有自带技能），三点都不一样：
-   *
-   *  1. 两个 id 空间不相交（`summon.ts` 头注释那张表）；
-   *  2. 选中是一次真的状态变更（`summon.select`）：装谁的正文、进谁的技能；
-   *  3. **模型召唤不了自己**——这是用户唯一够得着专家包的地方，不摆等于那批资产不可达。
-   *
-   * **不给即两档整个不出现**，上一轮那条裁决在"没有召唤"的世界里一个字没变。
-   */
-  summon?: SummonPort | undefined;
-  /**
-   * **装着、但技能页上这一刻一条都看不见**的那些自带技能。
-   *
-   * 自带技能跟着主人走（召唤了谁，谁的技能才进目录）之后，用户装了 15 个专家包、
-   * 32 份自带技能，技能页上一份都不出现——而那是**一片正常的空白**，没有任何一处
-   * 报错。design.md 逐字预言过用户会问的那句话：「我装了这个专家，为什么技能页上
-   * 没有他的技能」，并把这一句写进了那条裁决的做完判据。
-   *
-   * **不给即那一句不出现**，不是摆一句「另有 0 个」。
-   */
-  dormantSkills?: DormantSkillsPort | undefined;
-  /**
-   * 从别处路由进来时停在哪一档。
-   *
-   * **「外部 Agent」那一档已经不在这一页上**：它搬去了「智能体」页，与「接入远程
-   * Agent」并成一档（`topos-agent-ia` 第 4 步）——用户要办的是同一件事，分在两页里
-   * 他要先猜去哪一页。
-   */
-  defaultTab?: 'skills' | 'plugins' | 'mcp' | 'connectors';
+  defaultTab?: 'plugins' | 'mcp' | 'connectors';
   /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
-  page?: 'all' | 'plugins' | 'experts';
+  page?: 'all' | 'plugins';
 }) {
-  const page = props.page ?? 'all';
-  const [tab, setTab] = useState<string>(
-    props.defaultTab ?? (page === 'plugins' ? 'plugins' : 'skills'),
-  );
-  const [query, setQuery] = useState('');
-  const [origin, setOrigin] = useState<'all' | 'builtin' | 'user' | 'workspace'>('all');
-  const [installing, setInstalling] = useState(false);
-  const [editing, setEditing] = useState<{ kind: AssetKind; name: string; body: string } | null>(
-    null,
-  );
-  const openAsset = (kind: AssetKind, name: string): void => {
-    void openAssetEditor(kind, name, props.onReadAsset, setEditing);
-  };
-  const editable = props.onReadAsset !== undefined;
-  const onOpen = editable ? { onOpen: openAsset } : {};
-  const { listed } = useListedCatalog(props.skills, props.experts, origin, query);
-  useCatalogRefresh(props.summon?.onOpen, props.dormantSkills?.onOpen);
-  const refreshPluginCatalogs = (): void => {
-    props.summon?.onOpen?.();
-    props.dormantSkills?.onOpen?.();
-  };
+  const [tab, setTab] = useState<string>(props.defaultTab ?? 'plugins');
   const removeKernelPlugin =
     props.onRemoveKernelPlugin === undefined
       ? undefined
-      : async (id: string): Promise<KernelPluginRemoval | undefined> => {
-          const removed = await props.onRemoveKernelPlugin?.(id);
-          if (removed !== undefined) {
-            refreshPluginCatalogs();
-          }
-          return removed;
-        };
+      : (id: string): Promise<KernelPluginRemoval | undefined> => props.onRemoveKernelPlugin!(id);
   return (
-    <section
-      data-view={page === 'experts' ? 'expert-skills' : 'plugins'}
-      className={styles.pluginPage}
-    >
+    <section data-view="plugins" className={styles.pluginPage}>
       <Tabs
         className={styles.pluginTabs ?? ''}
         activeKey={tab}
         onChange={setTab}
-        tabBarExtraContent={
-          <CatalogTools
-            tab={tab}
-            query={query}
-            onQuery={setQuery}
-            origin={origin}
-            onOrigin={setOrigin}
-            installed={(props.skills ?? []).length}
-            {...(props.onDevelopPlugin === undefined
-              ? {}
-              : {
-                  onDevelopPlugin: () => {
-                    props.onDevelopPlugin?.(PLUGIN_DEV_SKILL);
-                  },
-                })}
-            {...(props.onInstallSkill === undefined
-              ? {}
-              : {
-                  onUploadSkill: () => {
-                    setInstalling(true);
-                  },
-                })}
-          />
-        }
         items={[
-          ...(page === 'experts'
-            ? []
-            : [
-                {
-                  key: 'plugins',
-                  label: (
-                    <span
-                      className={styles.tabLabel}
-                      data-tab="plugins"
-                      data-audit-before-enable="true"
-                    >
-                      <PuzzlePiece size={14} />
-                      插件
-                    </span>
-                  ),
-                  /*
-                   * **两组，不是一张表。** 上面是待批的内核级插件（运行时从
-                   * `<home>/plugins/` 发现，批一次即 `import`，**收不回来**），下面是随
-                   * Topos 一起编译进来的能力块（停用 = 下次运行不装，随时拨得回来）。
-                   * 两者同进程、同信任级，分开画的理由写在 `CapabilityPane` 的头上。
-                   */
-                  children:
-                    (
-                      /*
-                       * **页签正文是一个单列栈，行距恒为 `--space-tab-body`**
-                       * （`rules/ux-design-principles.md` 五之二）。此前这里是两个平铺的
-                       * 兄弟，组与组之间那一跳由 `.wrap` 自己那条 `margin-bottom: 20px`
-                       * 决定，而页签线到正文是 16px。
-                       */
-                      <div className={styles.tabBody ?? ''} data-tab-body="plugins">
-                        {/*
-                         * **内核级插件排在最前**：它是这一页上唯一一组"点一下就获得
-                         * core 全部权限"的东西，而待批的那些正是用户来这一页要处理的事。
-                         */}
-                        <KernelPluginPane
-                          plugins={props.kernelPlugins?.plugins ?? []}
-                          rejected={props.kernelPlugins?.rejected ?? []}
-                          commandRejections={props.commandRejections ?? []}
-                          {...(props.onApproveKernelPlugin === undefined
-                            ? {}
-                            : { onApprove: props.onApproveKernelPlugin })}
-                          {...(props.onRevokeKernelPlugin === undefined
-                            ? {}
-                            : { onRevoke: props.onRevokeKernelPlugin })}
-                          {...(removeKernelPlugin === undefined
-                            ? {}
-                            : { onRemove: removeKernelPlugin })}
-                        />
-                        <PluginCatalogPane
-                          appearance={props.appearance}
-                          bridge={props.bridge}
-                          catalog={props.pluginCatalog ?? []}
-                          knownPackageNames={(props.capabilities ?? []).map(
-                            (capability) => capability.packageName,
-                          )}
-                        />
-                        <CapabilityPane
-                          capabilities={props.capabilities ?? []}
-                          models={props.models ?? []}
-                          {...(props.onSetCapabilityEnabled === undefined
-                            ? {}
-                            : { onSetEnabled: props.onSetCapabilityEnabled })}
-                          {...(props.onSetCapabilityModel === undefined
-                            ? {}
-                            : { onSetModel: props.onSetCapabilityModel })}
-                        />
-                      </div>
-                    ),
-                },
-              ]),
           {
-            key: 'skills',
+            key: 'plugins',
             label: (
-              <span className={styles.tabLabel} data-tab="skills">
+              <span className={styles.tabLabel} data-tab="plugins" data-audit-before-enable="true">
                 <PuzzlePiece size={14} />
-                技能
+                插件
               </span>
             ),
-            children: (
-              <div className={styles.tabBody ?? ''} data-tab-body="skills">
-                <DormantSkillsNote
-                  dormant={props.dormantSkills}
-                  {...(props.onOpenAgents === undefined
-                    ? {}
-                    : { onOpenAgents: props.onOpenAgents })}
-                />
-                <SkillCatalog
-                  onUse={props.onUseSkill}
-                  items={listed.skills}
-                  {...onOpen}
-                  {...(props.onRemoveAsset === undefined ? {} : { onRemove: props.onRemoveAsset })}
-                />
-              </div>
-            ),
+            /*
+             * **两组，不是一张表。** 上面是待批的内核级插件（运行时从
+             * `<home>/plugins/` 发现，批一次即 `import`，**收不回来**），下面是随
+             * Topos 一起编译进来的能力块（停用 = 下次运行不装，随时拨得回来）。
+             * 两者同进程、同信任级，分开画的理由写在 `CapabilityPane` 的头上。
+             */
+            children:
+              (
+                /*
+                 * **页签正文是一个单列栈，行距恒为 `--space-tab-body`**
+                 * （`rules/ux-design-principles.md` 五之二）。此前这里是两个平铺的
+                 * 兄弟，组与组之间那一跳由 `.wrap` 自己那条 `margin-bottom: 20px`
+                 * 决定，而页签线到正文是 16px。
+                 */
+                <div className={styles.tabBody ?? ''} data-tab-body="plugins">
+                  {/*
+                   * **内核级插件排在最前**：它是这一页上唯一一组"点一下就获得
+                   * core 全部权限"的东西，而待批的那些正是用户来这一页要处理的事。
+                   */}
+                  <KernelPluginPane
+                    plugins={props.kernelPlugins?.plugins ?? []}
+                    rejected={props.kernelPlugins?.rejected ?? []}
+                    commandRejections={props.commandRejections ?? []}
+                    {...(props.onApproveKernelPlugin === undefined
+                      ? {}
+                      : { onApprove: props.onApproveKernelPlugin })}
+                    {...(props.onRevokeKernelPlugin === undefined
+                      ? {}
+                      : { onRevoke: props.onRevokeKernelPlugin })}
+                    {...(removeKernelPlugin === undefined ? {} : { onRemove: removeKernelPlugin })}
+                  />
+                  <PluginCatalogPane
+                    appearance={props.appearance}
+                    bridge={props.bridge}
+                    catalog={props.pluginCatalog ?? []}
+                    knownPackageNames={(props.capabilities ?? []).map(
+                      (capability) => capability.packageName,
+                    )}
+                  />
+                  <CapabilityPane
+                    capabilities={props.capabilities ?? []}
+                    models={props.models ?? []}
+                    {...(props.onSetCapabilityEnabled === undefined
+                      ? {}
+                      : { onSetEnabled: props.onSetCapabilityEnabled })}
+                    {...(props.onSetCapabilityModel === undefined
+                      ? {}
+                      : { onSetModel: props.onSetCapabilityModel })}
+                  />
+                </div>
+              ),
           },
-          ...(page === 'experts' || props.mcp === undefined
+          ...(props.mcp === undefined
             ? []
             : [
                 {
@@ -379,123 +173,7 @@ export function ConnectorsPane(props: {
            */
         ]}
       />
-      {editing === null ? null : (
-        <AssetEditor
-          kind={editing.kind}
-          name={editing.name}
-          body={editing.body}
-          readOnly={
-            editing.kind === 'skill' &&
-            editing.name !== '' &&
-            !(props.skills ?? []).some(
-              (skill) =>
-                skill.name === editing.name &&
-                skill.origin === 'workspace' &&
-                skill.preset !== true,
-            )
-          }
-          displayName={
-            (props.skills ?? []).find((skill) => skill.name === editing.name)?.displayName
-          }
-          onSave={(body, name) => {
-            setEditing(null);
-            props.onWriteAsset?.(editing.kind, name, body);
-          }}
-          onClose={() => {
-            setEditing(null);
-          }}
-        />
-      )}
-      {props.onInstallSkill === undefined ? null : (
-        <SkillInstaller
-          open={installing}
-          installed={(props.skills ?? []).map((one) => one.name)}
-          onInstall={props.onInstallSkill}
-          onClose={() => {
-            setInstalling(false);
-          }}
-        />
-      )}
       <div data-store="false" data-remote-catalog="false" hidden />
     </section>
   );
-}
-
-/**
- * **这一页一露面就把两份目录重新取一次。**
- *
- * `summon-commands.ts` 上写着「每次打开选择器都重新取……模型可以在会话中途装上
- * 一个新的专家包」——那句话此前只在 `/` 与 `+` 两条路上成立。目录页从不刷新的现象是：
- * 用户让模型装完一个专家包、打开「专家」页签，那位不在，敲一下 `/` 才会出现。
- *
- * **挂在这一页露面上，不挂在某个页签被点上**：一位都装不到时那一档整个不摆
- * （`summonTabs` 的 `filter`），"点进去再刷新"对刚装上的第一个包永远走不通。
- *
- * 两个回调都用 ref 拿：调用方每次渲染都新造一个闭包，进依赖数组就是每渲染一次取一次。
- */
-function useCatalogRefresh(
-  openSummon: (() => void) | undefined,
-  openDormant: (() => void) | undefined,
-): void {
-  const summonRef = useRef(openSummon);
-  summonRef.current = openSummon;
-  const dormantRef = useRef(openDormant);
-  dormantRef.current = openDormant;
-  useEffect(() => {
-    summonRef.current?.();
-    dormantRef.current?.();
-  }, []);
-}
-
-/**
- * **「另有 N 个技能随已装专家提供」**（`topos-expert-market` 第 5 步的做完判据）。
- *
- * 自带技能跟着主人走之后，用户装了一批专家包、技能页上一份都不出现，而那是一片
- * 正常的空白：没有任何一处报错，也没有任何一句话说得出它们在哪。这一句就是那条
- * 裁决的必要配套——用户的动作是**去技能页找**，不是去专家详情里找。
- *
- * **一个都没有时整句不出现**：「另有 0 个」把一次正常的状态演成了一处缺陷。
- */
-function DormantSkillsNote(props: {
-  dormant?: DormantSkillsPort | undefined;
-  onOpenAgents?: (() => void) | undefined;
-}) {
-  const count = props.dormant?.count ?? 0;
-  if (count === 0) {
-    return null;
-  }
-  return (
-    <div className={styles.dormantSkills} data-dormant-skills={String(count)}>
-      <span>另有 {count} 个技能由已安装的 Agent 提供，召唤该 Agent 后即可在对话中使用。</span>
-      {props.onOpenAgents === undefined ? null : (
-        <Button
-          type="link"
-          size="small"
-          data-dormant-skills-open="true"
-          onClick={props.onOpenAgents}
-        >
-          查看 Agent
-        </Button>
-      )}
-    </div>
-  );
-}
-
-/**
- * 读到正文才打开编辑器。
- *
- * **读不到就不开**：弹一个空的编辑器等于给用户递上一把刀——他点一下保存，
- * 那份资产就被一个空文件盖掉了。
- */
-async function openAssetEditor(
-  kind: AssetKind,
-  name: string,
-  read: ((kind: AssetKind, name: string) => Promise<string | undefined>) | undefined,
-  setEditing: (value: { kind: AssetKind; name: string; body: string }) => void,
-): Promise<void> {
-  const body = await read?.(kind, name);
-  if (body === undefined) {
-    return;
-  }
-  setEditing({ kind, name, body });
 }
