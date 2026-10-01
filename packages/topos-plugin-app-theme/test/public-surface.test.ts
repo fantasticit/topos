@@ -50,13 +50,15 @@ describe('产线代码的 import 面', () => {
     /*
      * **`node:url` 从这张表上消失了，那是提示词目录一起走的**：它此前只服务
      * `APP_THEME_PROMPTS_DIR`（从模块位置回推包根），而本包现在一节提示词都不贡献
-     * （`no-prompt-section.test.ts`）。`node:fs` / `node:path` 留着，主题要落盘。
+     * （`no-prompt-section.test.ts`）。`node:fs` / `node:fs/promises` / `node:path` 留着，
+     * 主题要落盘，工作区壁纸要在尺寸检查后异步读取。
      */
     expect(external.sort()).toEqual([
       '@topos/core',
       '@topos/core/tool-guard',
       '@topos/plugin-node-api',
       'node:fs',
+      'node:fs/promises',
       'node:path',
     ]);
   });

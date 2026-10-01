@@ -11,11 +11,16 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { appThemeConfig } from '@/app-theme-config.js';
-import type { WiringInput } from '@/run-wiring-types.js';
-import { MAX_HERO_BYTES } from '@topos/plugin-app-theme';
+import type { PathResolver } from '@topos/core';
+
+import { workspaceHeroSource } from '@/runtime.js';
+import { MAX_HERO_BYTES } from '@/store.js';
 
 const roots: string[] = [];
+const resolver: PathResolver = {
+  realpath: (target) => realpathSync.native(target),
+  readlink: (target) => readlinkSync(target),
+};
 
 afterEach(() => {
   for (const root of roots.splice(0)) {
@@ -23,31 +28,13 @@ afterEach(() => {
   }
 });
 
-function fixture(): {
-  readonly root: string;
-  readonly hero: NonNullable<ReturnType<typeof appThemeConfig>['hero']>;
-} {
-  const root = mkdtempSync(path.join(tmpdir(), 'topos-app-theme-config-'));
+function fixture() {
+  const root = mkdtempSync(path.join(tmpdir(), 'topos-app-theme-hero-'));
   roots.push(root);
-  const input = {
-    workspace: { scope: { root } },
-    host: {
-      process: {
-        pathResolver: {
-          realpath: (target: string) => realpathSync.native(target),
-          readlink: (target: string) => readlinkSync(target),
-        },
-      },
-    },
-  } as unknown as WiringInput;
-  const hero = appThemeConfig(input).hero;
-  if (hero === undefined) {
-    throw new Error('桌面主题装配必须提供壁纸读取端口。');
-  }
-  return { root, hero };
+  return { root, hero: workspaceHeroSource(root, resolver) };
 }
 
-describe('桌面主题壁纸读取端口', () => {
+describe('主题插件的工作区壁纸来源', () => {
   it('按文件内容识别媒体类型并交回原始字节', async () => {
     const { root, hero } = fixture();
     const bytes = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');

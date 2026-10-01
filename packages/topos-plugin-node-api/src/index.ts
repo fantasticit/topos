@@ -96,6 +96,7 @@ export interface RunInterceptorContribution {
  */
 export const PLUGIN_MODEL_BINDINGS_CONFIG_KEY = 'topos.platform.model-bindings';
 export const PLUGIN_EXTENSION_SLOTS_CONFIG_KEY = 'topos.platform.extension-slots';
+export const PLUGIN_CLIENT_APPEARANCE_CONFIG_KEY = 'topos.platform.client-appearance';
 
 export interface PluginResolvedModelBinding {
   readonly profile: ResolvedModelProfile;
@@ -120,6 +121,16 @@ export interface PluginSlotConsumerValue {
 /** 插件读取声明式扩展槽的只读平台资源。 */
 export interface PluginExtensionSlotAccess {
   consumers(id: string): readonly PluginSlotConsumerValue[];
+}
+
+/**
+ * 桌面/网页客户端全局外观的稳定平台能力。它不属于任何插件：插件可以在宿主提供时
+ * 读写外观偏好并请求客户端刷新；无客户端的宿主不注入，消费者必须明确降级。
+ */
+export interface PluginClientAppearanceAccess {
+  read(): Readonly<Record<string, unknown>>;
+  write(patch: Readonly<Record<string, unknown>>): void;
+  changed(): void;
 }
 
 export interface PluginPlatformHostConfig {
@@ -152,6 +163,13 @@ export function pluginExtensionSlotAccessOf(
 ): PluginExtensionSlotAccess | undefined {
   return config.extensions?.[PLUGIN_EXTENSION_SLOTS_CONFIG_KEY] as
     PluginExtensionSlotAccess | undefined;
+}
+
+export function pluginClientAppearanceAccessOf(
+  config: PluginPlatformHostConfig,
+): PluginClientAppearanceAccess | undefined {
+  return config.extensions?.[PLUGIN_CLIENT_APPEARANCE_CONFIG_KEY] as
+    PluginClientAppearanceAccess | undefined;
 }
 
 export function toolExtensionContribution(toolExtension: ToolExtension): ToolExtensionContribution {

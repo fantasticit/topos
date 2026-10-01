@@ -113,9 +113,11 @@
 - 旧行为基线：各插件包行为测试，以及 CLI/host 现存 wiring 测试。平台 wiring 测试将在
   对应实现迁出时迁回所有者包或独立架构验收包，未迁之前不得删掉以伪造零引用。
 - 外观插件 Host 纵切：已迁至独立 `@topos/plugin-acceptance` 的
-  `test/host/app-theme-wire.test.ts`；平台包不再持有这份官方插件接线用例。切断 Host 注入的
-  插件配置后 7 条中 6 条精确变红，恢复后 7/7 通过。Host 仍有外观配置解释、目录监听与
-  静态装配，故该插件仍是“待迁出”，不能据此标记关闭。
+  `test/host/app-theme-wire.test.ts`；专用 `AppThemeConfig` 与 Host 壁纸读取端口已删除，壁纸
+  边界/媒体读取及其行为用例迁回插件，工具只消费 `@topos/plugin-node-api` 的通用客户端外观
+  平台能力。Host 不再为主题目录开放专用 `runtimeWritableRoots`。把插件读取的平台能力键改错后
+  7 条中 6 条精确变红，逐字节恢复后 7/7 通过。Host/App 仍有旧主题 RPC、目录监听、静态 fallback
+  与设置界面，故该插件仍是“待迁出”，不能据此标记关闭。
 - 图像插件 Host 纵切：图像理解/生成的 8 条真实运行接线、两条 Wiki 扩展槽纵切与两条旧模型键一致性用例已迁至
   `@topos/plugin-acceptance`。验收测试显式读取两个插件自己的 manifest 并传入 catalog，不再借用
   Host 的默认“全插件夹具”；Host 已删除图像生成包的 devDependency、Vitest alias 与默认清单项，

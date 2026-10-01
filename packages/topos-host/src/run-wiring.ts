@@ -35,7 +35,7 @@ import {
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
-import { APP_THEME_CONFIG_KEY, appThemeToolExtension } from '@topos/plugin-app-theme';
+import { appThemeToolExtension } from '@topos/plugin-app-theme';
 import { DESKTOP_PET_CONFIG_KEY, desktopPetToolExtension } from '@topos/plugin-desktop-pet';
 import {
   ARTIFACT_CONFIG_KEY,
@@ -122,7 +122,7 @@ import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
 } from '@topos/plugin-runtime';
-import { appThemeConfig } from './app-theme-config.js';
+import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { contextConfigOf } from './context-config.js';
@@ -678,7 +678,7 @@ function extensionsOf(
      * 一个——而 `extraTools` 是一个字段，后写的把前一个整个盖掉，本文件真的为它栽过
      * 一次。现在它是 `@topos/plugin-app-theme` 的工具贡献，走 `toolExtensions`（数组）。
      */
-    ...(facts.appTheme ? { [APP_THEME_CONFIG_KEY]: appThemeConfig(input) } : {}),
+    ...(facts.appTheme ? pluginClientAppearanceExtension(input.host) : {}),
     /*
      * **知识库：这一块开着才装**，而这个键正是那一块的开关本身（那个包的文件头：
      * 不给即整块不装）。它同时是插件槽可用性事实唯一的传递路径——

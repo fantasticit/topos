@@ -19,16 +19,15 @@
  * `desktop-theme-tools.ts` 的文件头给过两条「主题工具为什么不做成插件」的理由：
  * **插件被沙箱关着写不进 `<home>/desktop/`**、**插件是子进程发不了进程内广播**。
  * 两条都写于插件还是子进程的年代。今天能力块与 core 同进程、同信任级、不进沙箱，
- * 而广播由组合根交进来的 `onApplied` 回调发——两条都不成立。
+ * 而广播走通用客户端外观平台能力——两条都不成立。
  *
  * ## 引它**不等于**装上了
  *
- * 与图像那两个插件包同一条纪律。本包一处进程级注册都没有，因此组合根必须
- * 显式做两件事，**缺一件的后果都不报错**：
+ * 与图像那两个插件包同一条纪律。统一插件入口注册工具贡献；组合根只需提供稳定的
+ * 客户端外观平台能力与本轮提问通道，**缺一件都明确降级为不贡献工具**：
  *
- *  1. `extensions: { [APP_THEME_CONFIG_KEY]: { home, ask, appearance, onApplied, hero? } }`
- *     —— 不给即整块不装；
- *  2. `toolExtensions: [appThemeToolExtension()]` —— 不给即模型改不了外观。
+ *  1. 平台能力负责偏好读写与刷新通知，不含任何主题插件标识；
+ *  2. 数据根、工作区边界与中止信号由通用运行上下文取得。
  *
  * ## 从前还有第三件，删了
  *
@@ -41,7 +40,7 @@
  *
  * ## 摘掉它会怎样
  *
- * **界面退回内置样式，而不是崩。** 宿主不给配置键时四件工具一件都不装；
+ * **界面退回内置样式，而不是崩。** 宿主不提供客户端外观能力时四件工具一件都不装；
  * 界面那一侧 `desktop.skin.list` 回空表，选择器里只剩五套内置样式
  * （`NATIVE_STYLES`），而主题喂的那些 CSS token 一个都不写，于是全部落回 `tokens.css`
  * 里的缺省值。这与 `preview.seam` 那条本仓唯一做对了的纪律同源：**缺省一个都不接，
@@ -116,12 +115,7 @@ export { createAppThemeTools } from './tools.js';
 
 export { heroMediaTypeOf } from './hero-media.js';
 
-export {
-  APP_THEME_CONFIG_KEY,
-  appThemeConfigOf,
-  appThemeToolExtension,
-  type AppThemeHostConfig,
-} from './runtime.js';
+export { appThemeToolExtension, workspaceHeroSource } from './runtime.js';
 
 /** 本包的 id。装配层要点名是谁贡献了这几件工具时用它。 */
 export const APP_THEME_PLUGIN_ID = '@topos/plugin-app-theme';

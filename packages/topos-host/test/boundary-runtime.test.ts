@@ -9,14 +9,11 @@
  * 两处必须用同一份名单。各写一套的话，`.topos` 的布局变一次就会漂，而漂了之后
  * 没有任何地方会报错——症状是某天一条 `rm` 把捆绑的 Node 删了，应用再也起不来。
  */
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
 import { createDesktopBoundary } from '@/boundary.js';
-import { themesRoot } from '@topos/plugin-app-theme';
 
 const HOMEDIR = path.join(path.sep, 'Users', 'someone');
 const AGENT_HOME = path.join(HOMEDIR, '.topos');
@@ -77,19 +74,7 @@ describe('删运行时必需的文件要经过人', () => {
   });
 });
 
-describe('开放出来的可写目录不该白弹一次审批', () => {
-  it('往主题目录写不触发「工作区外写」——那条路由运行时写守卫管', () => {
-    const themes = path.join(AGENT_HOME, 'desktop', 'themes', 'dusk', 'theme.json');
-
-    const violation = guard()({
-      toolName: 'Write',
-      input: { path: themes, scope: 'runtime' },
-      callId: 'c6',
-    });
-
-    expect(violation).toBe(undefined);
-  });
-
+describe('运行时作用域不能绕过必需文件保护', () => {
   it('但拿 runtime 这个 scope 去写捆绑的 Node，照样要经过人', () => {
     const violation = guard()({
       toolName: 'Write',
@@ -107,38 +92,6 @@ describe('开放出来的可写目录不该白弹一次审批', () => {
  * 本仓有过「有实现、有用例、有导出，全仓零调用者」的先例。这里读的是 driver 的
  * 源码本身，与 `gates.test.ts` 那条同一手法——运行时验它要活的模型端点。
  */
-describe('真 driver 接上了这条口子', () => {
-  function driverSource(): string {
-    return readFileSync(
-      path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/run-driver.ts'),
-      'utf8',
-    );
-  }
-
-  it('主题目录进了运行时可写根，且落点由 `themesRoot` 算，不是另抄一遍路径', () => {
-    const source = driverSource();
-
-    expect([
-      source.includes('runtimeWritableRoots'),
-      source.includes('themesRoot(host.process.home)'),
-      source.includes('agentHome: host.process.home'),
-    ]).toEqual([true, true, true]);
-  });
-
-  it('`themesRoot` 算出来的落点本身不是运行时必需的目录，否则装配期就该炸', () => {
-    const home = AGENT_HOME;
-
-    expect(themesRoot(home).startsWith(path.join(home, 'desktop'))).toBe(true);
-    expect(
-      guard()({
-        toolName: 'Write',
-        input: { path: themesRoot(home), scope: 'runtime' },
-        callId: 'c',
-      }),
-    ).toBe(undefined);
-  });
-});
-
 describe('原有两条一字不变', () => {
   it('工作区外写仍然要审批', () => {
     const violation = guard()({

@@ -33,7 +33,6 @@ import {
 
 import { createDesktopBoundary } from './boundary.js';
 import { commandCapabilityOf } from './command-capability.js';
-import { themesRoot } from '@topos/plugin-app-theme';
 import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
 import { runFailureReason, runWasStopped } from './run-outcome.js';
@@ -420,17 +419,7 @@ function emitRemedy(
   );
 }
 
-/**
- * 模型能碰 `.topos` 的哪一部分：边界表 + 开放给它写的那几个目录。
- *
- * 主题就住在 `themesRoot(home)`，这正是用户要的"模型写得进新主题"。名字由本包
- * 拥有（核心不认识 `desktop/` 这个命名空间），**判定由核心拥有**：
- * `assertRuntimeWriteAccess` 会拒绝任何把捆绑的 Node、插件产物、会话日志或明文
- * 密钥圈进来的根，所以这里不可能一不小心开得太宽——写错了是装配期当场炸。
- *
- * **不进沙箱的可写根**（`extraWritableRoots`）：那是 `Bash` 那条路，把主题目录
- * 一并交给受限进程，等于用一个只为写 JSON 开的口子换来一整片可被 `rm -rf` 的目录。
- */
+/** 模型能碰运行时数据根的哪一部分，以及工作区之外的哪些普通用户目录。 */
 export function runtimeAccessOf(
   host: ToposHost,
   workspaceRoot: string,
@@ -462,7 +451,6 @@ export function runtimeAccessOf(
       resolver: host.process.pathResolver,
       workspaceRoot,
     }),
-    runtimeWritableRoots: [themesRoot(host.process.home)],
     /*
      * **整个用户主目录进可写集合。**
      *
