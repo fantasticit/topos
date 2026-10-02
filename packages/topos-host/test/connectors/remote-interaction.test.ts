@@ -69,7 +69,7 @@ it('把 ask_user 的下一条连接器消息答回同一个挂起请求', async 
       type: 'input',
       prompt: '需要哪一年的财报？',
     });
-    expect(dispatch.pendingAnswerId?.(binding)).toBe('q1');
+    expect(dispatch.pendingAnswerId?.(connection, binding)).toBe('q1');
     await dispatch.answer?.(connection, binding, item('2026 年'));
     await expect(pending).resolves.toEqual({ outcome: 'answered', value: '2026 年' });
   });
@@ -398,17 +398,18 @@ it('共享助理里排队的远程输入不能接管本地提问，实际执行�
       const notices = vi.fn(async () => undefined);
       const dispatch = createConnectorDispatch(host, notices);
       const task: InboxItem = { ...item('远程任务'), id: 'remote-input', purpose: 'task' };
-      const result = dispatch(connection, shared, task);
+      const sharedConnection = { ...connection, targetSessionId: shared.sessionId };
+      const result = dispatch(sharedConnection, shared, task);
       try {
         await vi.waitFor(
           () => expect(host.sessions.get(shared.sessionId)?.inputQueue.length).toBe(1),
           SETTLE,
         );
-        expect(dispatch.pendingAnswerId?.(shared)).toBeUndefined();
+        expect(dispatch.pendingAnswerId?.(sharedConnection, shared)).toBeUndefined();
         expect(
           notices.mock.calls.some((call) => (call as unknown[])[2] === 'request:local-q'),
         ).toBe(false);
-        await dispatch.answer?.(connection, shared, item('同意', 'local-q'));
+        await dispatch.answer?.(sharedConnection, shared, item('同意', 'local-q'));
         expect(host.requests.get('local-q')).toBeDefined();
         host.answerRequest(shared.sessionId, 'local-q', { type: 'input', outcome: 'cancelled' });
         await localQuestion;
@@ -419,8 +420,8 @@ it('共享助理里排队的远程输入不能接管本地提问，实际执行�
           prompt: '远程问题',
         });
         host.emitStatus(shared.sessionId, 'needs-input');
-        expect(dispatch.pendingAnswerId?.(shared)).toBe('remote-q');
-        await dispatch.answer?.(connection, shared, item('回答', 'remote-q'));
+        expect(dispatch.pendingAnswerId?.(sharedConnection, shared)).toBe('remote-q');
+        await dispatch.answer?.(sharedConnection, shared, item('回答', 'remote-q'));
         await expect(remoteQuestion).resolves.toMatchObject({ outcome: 'answered' });
       } finally {
         releaseLocal();

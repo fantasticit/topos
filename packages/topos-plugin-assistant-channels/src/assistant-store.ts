@@ -5,7 +5,7 @@ import type {
   ConnectorDocumentStore,
   ConnectorState,
   ConnectorStore,
-} from '@topos/plugin-assistant-channels';
+} from './types.js';
 
 export interface AssistantProfile {
   id: string;

@@ -1,6 +1,7 @@
 import { createRemoteAnswer, QUESTION_NOTICE_PREFIX } from './remote-interaction.js';
 import type { AgentRequest } from '@topos/core';
 import {
+  assistantRoutingStore,
   assistantStore,
   createConnectorStore,
   legacyAssistantId,
@@ -177,10 +178,14 @@ function createQuestionForwarder(
 ) {
   const bindings = new Map<string, Binding>();
   const inputs = new Map<string, string>();
-  const store = createConnectorStore(host.process.docs, host.userId);
+  const sharedSessions = new Set<string>();
+  const store = assistantRoutingStore(
+    createConnectorStore(host.process.docs, host.userId),
+    assistantStore(host.process.docs, host.userId),
+  );
   const bindingOfSession = async (sessionId: string): Promise<Binding | undefined> => {
     if (
-      sessionId.startsWith('assistant-') &&
+      sharedSessions.has(sessionId) &&
       (!activeProgress.has(sessionId) ||
         host.sessions.get(sessionId)?.activeInputId !== inputs.get(sessionId))
     ) {
@@ -190,9 +195,21 @@ function createQuestionForwarder(
     if (remembered !== undefined) {
       return remembered;
     }
-    const persisted = (await store.read()).bindings.find((one) => one.sessionId === sessionId);
+    const state = await store.read();
+    const persisted = state.bindings.find((one) => one.sessionId === sessionId);
     if (persisted !== undefined) {
       bindings.set(sessionId, persisted);
+      const connection = state.connections.find((one) => one.id === persisted.connectionId);
+      if (connection?.targetSessionId === sessionId) {
+        sharedSessions.add(sessionId);
+      }
+    }
+    if (
+      sharedSessions.has(sessionId) &&
+      (!activeProgress.has(sessionId) ||
+        host.sessions.get(sessionId)?.activeInputId !== inputs.get(sessionId))
+    ) {
+      return undefined;
     }
     return persisted;
   };
@@ -233,8 +250,11 @@ function createQuestionForwarder(
       bindings.get(binding.sessionId)?.id === binding.id &&
       inputs.get(binding.sessionId) !== undefined &&
       host.sessions.get(binding.sessionId)?.activeInputId === inputs.get(binding.sessionId),
-    remember: (binding: Binding, inputId?: string): void => {
+    remember: (binding: Binding, inputId?: string, shared = false): void => {
       bindings.set(binding.sessionId, binding);
+      if (shared) {
+        sharedSessions.add(binding.sessionId);
+      }
       if (inputId !== undefined) {
         inputs.set(binding.sessionId, inputId);
       }
@@ -250,7 +270,7 @@ export function createConnectorDispatch(
   const questions = createQuestionForwarder(host, notify, activeProgress);
   const runs = new Map<string, { superseded: boolean }>();
   const dispatch: TaskDispatch = async (connection, binding, item) => {
-    questions.remember(binding, item.id);
+    questions.remember(binding, item.id, connection.targetSessionId === binding.sessionId);
     const read = async () =>
       inputResult(
         (await readSessionLog(host, binding.workspaceId, binding.sessionId)).map(
@@ -306,8 +326,8 @@ export function createConnectorDispatch(
       }
     });
   };
-  dispatch.pendingAnswerId = (binding) => {
-    if (!binding.sessionId.startsWith('assistant-')) {
+  dispatch.pendingAnswerId = (connection, binding) => {
+    if (connection.targetSessionId !== binding.sessionId) {
       questions.remember(binding);
       return host.requests.list(binding.sessionId)[0]?.id;
     }

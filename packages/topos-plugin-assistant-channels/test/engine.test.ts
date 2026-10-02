@@ -300,8 +300,9 @@ it('会话等待远程答复时直接消费下一条消息，不把它排成新�
   });
   const run = vi.fn(async () => '不应执行');
   const answer = vi.fn(async () => undefined);
+  const pendingAnswerId = vi.fn(() => 'q1');
   const dispatch = Object.assign(run, {
-    pendingAnswerId: vi.fn(() => 'q1'),
+    pendingAnswerId,
     answer,
   });
   const engine = new ConnectorEngine(store, [], dispatch);
@@ -313,6 +314,10 @@ it('会话等待远程答复时直接消费下一条消息，不把它排成新�
   await engine.drain();
   const item = (await store.read()).inbox[0];
   expect(item).toMatchObject({ purpose: 'answer', answerRequestId: 'q1', state: 'completed' });
+  expect(pendingAnswerId).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'c1' }),
+    expect.objectContaining({ connectionId: 'c1' }),
+  );
   expect(answer).toHaveBeenCalledTimes(1);
   expect(run).not.toHaveBeenCalled();
 });

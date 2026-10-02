@@ -32,14 +32,14 @@ export function createRemoteAnswer(
 ): NonNullable<TaskDispatch['answer']> {
   const { host, notify, activeProgress, runs, owns, messageContent, questionText } = options;
   const replaced = new Map<string, { id: string; request: AgentRequest }>();
-  return async (_connection, binding, item) => {
+  return async (connection, binding, item) => {
     const content = await messageContent(host, binding, item);
     const pending =
       item.answerRequestId === undefined ? undefined : host.requests.get(item.answerRequestId);
     if (
       pending === undefined ||
       pending.sessionId !== binding.sessionId ||
-      (binding.sessionId.startsWith('assistant-') && !owns(binding))
+      (connection.targetSessionId === binding.sessionId && !owns(binding))
     ) {
       const previous = replaced.get(binding.sessionId);
       if (

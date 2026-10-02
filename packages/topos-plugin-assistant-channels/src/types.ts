@@ -187,7 +187,7 @@ export interface TaskDispatch {
     string | { text: string; attachments?: readonly ConnectorAttachment[]; suppressReply?: boolean }
   >;
   /** 同一会话当前正等待连接器一侧回答的请求标识。 */
-  pendingAnswerId?(binding: Binding): string | undefined;
+  pendingAnswerId?(connection: Connection, binding: Binding): string | undefined;
   /** 消费持久化的答复；返回 task 时交由正常收件队列执行新任务。 */
   answer?(connection: Connection, binding: Binding, item: InboxItem): Promise<void | 'task'>;
 }
