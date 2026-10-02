@@ -554,6 +554,28 @@ describe('推送涉及的测试范围', () => {
     });
   });
 
+  test('会话视图组合层改动运行组件与模块边界回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/app/composition/ConversationViews.tsx'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/app'],
+      tests: [
+        'test/app/composition/conversation-views.test.tsx',
+        'test/package/module-boundaries.test.ts',
+      ],
+    });
+    expect(longCoverageScopeProblem(files, actual)).toBeNull();
+    expect(plans).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
+      ]),
+    );
+  });
+
   test('桌宠组件与光效样式变化只运行桌宠行为用例', () => {
     const actual = repositoryWorkspaces();
     const files = [

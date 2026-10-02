@@ -183,4 +183,28 @@ describe('项目 skill 组织', () => {
     expect(packageJson.scripts['skills:setup']).toBeUndefined();
     expect(packageJson.scripts.prepare).toBe('husky');
   });
+
+  test('桌面发版说明与流水线先构建依赖产物', () => {
+    const skill = readFileSync(
+      resolve(repositoryRoot, '.agents/skills/desktop-packaging/SKILL.md'),
+      'utf8',
+    );
+    const workflow = readFileSync(
+      resolve(repositoryRoot, '.github/workflows/desktop-release.yml'),
+      'utf8',
+    );
+
+    expect(skill).toContain('pnpm -r run build');
+    expect(skill.indexOf('pnpm -r run build')).toBeLessThan(skill.indexOf('pnpm -r run typecheck'));
+    expect(workflow).toContain('pnpm -r run build');
+    expect(workflow.indexOf('pnpm -r run build')).toBeLessThan(
+      workflow.indexOf('pnpm -r run typecheck'),
+    );
+    expect(skill).toContain('packages/topos-plugin-desktop-pet/assets/pets/**/*.webp');
+    expect(skill).not.toContain('packages/topos-app/src/assets/pets/**/*.webp');
+    expect(skill).toContain(
+      "find packages/topos-plugin-desktop-pet/assets/pets -type f -name '*.webp' -exec file -b {} + | sort -u",
+    );
+    expect(skill).not.toContain('find packages/topos-app/src/assets/pets');
+  });
 });

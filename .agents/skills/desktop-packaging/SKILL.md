@@ -10,10 +10,10 @@ description: 要打桌面端安装包时使用——macOS 的 dmg、Windows 的�
 ## 先跑门禁，别跳
 
 ```bash
-pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test
+pnpm -r run build && pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test
 ```
 
-（CI 那三条门禁就是这些，见 workflow 的「门禁」一步。）
+（全新检出没有工作区 `dist`，所以先按依赖拓扑构建；CI 也在「门禁」之前做同一步。）
 
 不是形式主义：这个工作树里常有并行 agent 在改代码，实测撞到过三次——`@topos/host` 编不过、`plugin-team` 缺导出、`ProcessCard` 引用了不存在的组件。**它们都不报"打包失败"，而是让 `beforeBuildCommand` 挂在半路**，日志要翻到底才看得出真正的那行。
 
@@ -21,13 +21,13 @@ pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test
 
 ## 打包前确认桌宠图集不是 LFS 指针
 
-`packages/topos-app/src/assets/pets/**/*.webp` 由 Git LFS 管理。没装 git-lfs、或者装之前就
+`packages/topos-plugin-desktop-pet/assets/pets/**/*.webp` 由 Git LFS 管理。没装 git-lfs、或者装之前就
 `git worktree add` 出来的工作树，检出的是 132 字节的指针文本——vite 照样打进包里，**安装包装得上、
 桌宠加载不出来**，而本技能其余的 `file -b` 只查二进制，看不见它。
 
 ```bash
 git lfs ls-files | grep -v ' \* '        # 必须没有输出：`-` 表示该文件只是指针
-file -b packages/topos-app/src/assets/pets/*.webp packages/topos-app/src/assets/pets/*/*.webp | sort -u
+find packages/topos-plugin-desktop-pet/assets/pets -type f -name '*.webp' -exec file -b {} + | sort -u
                                           # 必须只有一种：RIFF (little-endian) data, Web/P image…
 ```
 

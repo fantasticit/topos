@@ -139,13 +139,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # 桌面端的用例要真的铺一遍 sidecar 才能验层级，而铺的东西是这两个包的
-      # `dist`——全新检出时它们还不存在。`prepare-bundle` 稍后会再做一遍，
-      # 那一步是幂等的，重复的代价只有几秒 tsc。
-      - name: 先出 dist（桌面端用例要拷它）
-        run: |
-          pnpm --filter @topos/core build
-          pnpm --filter @topos/host build
+      # 工作区包的类型入口指向 `dist`；全新检出时这些目录不存在。先按依赖拓扑
+      # 构建全部工作区，后面的 typecheck 与桌面端 sidecar 用例才不会借到旧产物。
+      # `prepare-bundle` 稍后会重建所需包，那一步是幂等的。
+      - name: 先出 dist（门禁与桌面端用例要读取）
+        run: pnpm -r run build
 
       # **先跑门禁再打包。**
       #
