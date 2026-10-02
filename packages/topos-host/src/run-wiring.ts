@@ -44,12 +44,6 @@ import {
   artifactToolExtension,
 } from '@topos/plugin-artifact';
 import {
-  AUTOMATION_CONFIG_KEY,
-  AUTOMATION_PROMPT_FLAG,
-  automationToolExtension,
-  resolveSchedulerStatus,
-} from '@topos/plugin-automation/node';
-import {
   CONTEXT_CONFIG_KEY,
   CONTEXT_PROMPT_FLAG,
   blobReadToolExtension,
@@ -100,10 +94,6 @@ import {
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
-import {
-  automationSchedulerProbeFor,
-  reportSchedulerProbeFailure,
-} from '@topos/plugin-automation/node/host-state';
 import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
@@ -239,20 +229,6 @@ interface WiringFacts {
   readonly memoryOrganizer: MemoryOrganizer | undefined;
   /** 桌面宠物工具与配置口袋同进同出；停用时模型侧也没有宠物能力。 */
   readonly desktopPet: boolean;
-  /**
-   * 定时任务这一块装不装。
-   *
-   * **两个消费者，判据只此一格**：那一节提示词（`promptFlagsOf`）与四件工具
-   * （`toolExtensions` 里那一支）。不许另写一个 `enabled.has('automation')`——两处判定
-   * 迟早对同一次拨动给出不同答案，而分歧的现象是"提示词说你建得了定时任务、工具表里
-   * 没有"，模型会照着说明去调一个不存在的工具。`automation-tools-wire.test.ts` 钉着
-   * 这两样同进同出。
-   *
-   * 它是个布尔而不是一份配置，因为这一块不需要宿主往插件那侧带任何**事实**——调度器
-   * 状态由探针答（`main.ts` 装的那个，工具那一支递的是一个现问的闭包），
-   * 存储由 `automationStoreFor` 造。
-   */
-  readonly automation: boolean;
   /**
    * 这一次装配面对的那批专家：**工作区 > 用户级 > 包自带 > 内核插件**。
    *
@@ -438,7 +414,6 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
         .map((entry) => entry.manifest.id),
     ),
     desktopPet: enabled.has('desktop-pet'),
-    automation: enabled.has('automation'),
   };
 }
 
@@ -518,17 +493,6 @@ function extensionsOf(
       ? {
           [WORKFLOW_CONFIG_KEY]: {
             source: createNodeWorkflowSource({ dir: workspace.scope.paths.workflows }),
-          },
-        }
-      : {}),
-    ...(facts.automation
-      ? {
-          [AUTOMATION_CONFIG_KEY]: {
-            scheduler: () =>
-              resolveSchedulerStatus(
-                automationSchedulerProbeFor(input.host),
-                reportSchedulerProbeFailure,
-              ),
           },
         }
       : {}),
@@ -654,14 +618,6 @@ function promptFlagsOf(
     ...subagentPromptFlags({ extensions }),
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
-    /*
-     * 定时任务那一节。迁移期仍由宿主事实给值；目录本身已经只从插件目录贡献进入。
-     * `when` 引用一个未声明的标志是**抛错**不是当假。
-     *
-     * 判据取的是能力块开关那一格事实，而不是另算一次：这一节讲的正是"这一块能力
-     * 存在，以及它的四件工具"，而工具（tasks §5）落地时判据必须仍是同一格。
-     */
-    [AUTOMATION_PROMPT_FLAG]: facts.automation,
     /*
      * **视觉与外观没有标志，因为它们没有提示词节。** 两个包只注册工具，
      * 「有什么可用」由模型自己从工具表里发现（见 `prompts.ts` 那张表末尾的说明）。
@@ -840,27 +796,6 @@ async function pluginWiringOf(
              * 也就是要那个默认。
              */
             blobReadToolExtension(),
-            /*
-             * 定时任务四件。**与上面那格标志同进同出**（`facts.automation` 只此一处判定）：
-             * 少工具，模型读着一段教它建定时任务的说明却一件都调不了；少标志，
-             * `assemblePrompt` 对 `when: automation` 抛 `UNKNOWN_FLAG`，整份提示词装不出来。
-             *
-             * **探针递的是一个每次现问的函数**，不是当场取到的那一个：探针在后台服务起来的
-             * 那一刻才装上（`main.ts` 的 `provideAutomationScheduler`），而工具贡献在每一轮
-             * 装配时求值。当场取的话，一个先开会话、后起服务的进程里那一格会一直停在
-             * "本进程没装探针"上——一句每次都说得出口、而且是假的坏消息。
-             */
-            ...(facts.automation
-              ? [
-                  automationToolExtension({
-                    scheduler: () =>
-                      resolveSchedulerStatus(
-                        automationSchedulerProbeFor(input.host),
-                        reportSchedulerProbeFailure,
-                      ),
-                  }),
-                ]
-              : []),
           ]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
