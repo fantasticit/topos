@@ -28,7 +28,6 @@ import type { CliIo } from '../cli.js';
 import type { EnvTable } from './config.js';
 import type { EndpointProbe } from './doctor.js';
 import type { MountTui } from './tui.js';
-import { mcpCommand } from './mcp.js';
 import { externalAgentCommand } from './external-agent.js';
 
 /**
@@ -94,18 +93,6 @@ export const USAGE = `topos ${CLI_VERSION}
     -o <目录>                   落点，缺省当前目录
   topos library [--search <q>]  资料库浏览。**含已过期清理的墓碑**——「东西去哪了」要答得上来
     --all                       跨**所有**工作空间列举（缺省只看当前那个）
-  topos mcp list                列出用户级 MCP 服务器（秘密只显示来源，不显示值）
-  topos mcp add|update <id>     新增或更新服务器；新增与连接配置变更后均保持停用
-    --command <程序> [--arg <值>] [--cwd <绝对路径>]
-    --url <URL> [--allow-insecure-http]
-    --env NAME=ENV_NAME         stdio 环境变量引用，可重复
-    --header NAME=ENV_NAME      HTTP 请求头的环境变量引用，可重复
-    --bearer-env ENV_NAME       Bearer 的环境变量引用
-    --secret bearer|env:NAME|header:NAME
-                                秘密值不进入 argv：终端内遮罩读取，非交互时逐行读标准输入
-  topos mcp remove|enable|disable|trust|untrust|test <id>
-  topos mcp import <文件|-> [--replace]
-                                导入常见 mcpServers JSON；- 表示标准输入
   topos --version / --help
 
 退出码：
@@ -309,20 +296,6 @@ function dispatchDaemon(command: ParsedCommand, deps: DispatchDeps): Promise<num
   });
 }
 
-function dispatchMcp(command: ParsedCommand, deps: DispatchDeps): Promise<number> | undefined {
-  if (command.kind !== 'mcp') {
-    return undefined;
-  }
-  return mcpCommand(command, {
-    io: deps.io,
-    env: deps.env,
-    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
-    ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
-    ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
-    ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
-  });
-}
-
 export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Promise<number> {
   if (command.kind === 'external-agent') {
     return externalAgentCommand(command, hostedDepsOf(deps));
@@ -338,10 +311,6 @@ export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Prom
   const daemon = dispatchDaemon(command, deps);
   if (daemon !== undefined) {
     return daemon;
-  }
-  const mcp = dispatchMcp(command, deps);
-  if (mcp !== undefined) {
-    return mcp;
   }
   if (command.kind === 'run') {
     return runRun(command, deps);

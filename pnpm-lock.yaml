@@ -821,6 +821,9 @@ importers:
       '@topos/plugin-image-understanding':
         specifier: workspace:*
         version: link:../topos-plugin-image-understanding
+      '@topos/plugin-mcp':
+        specifier: workspace:*
+        version: link:../topos-plugin-mcp
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api

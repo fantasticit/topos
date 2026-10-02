@@ -13,7 +13,6 @@
 export const TRANSPORTS = ['inproc', 'stdio'] as const;
 export type TransportKind = (typeof TRANSPORTS)[number];
 
-import { parseMcpArgs, type McpArgs } from './mcp-args.js';
 import { parseExternalArgs, type ExternalArgs } from './external-args.js';
 
 /**
@@ -94,7 +93,6 @@ export type ParsedCommand =
   | { readonly kind: 'daemon'; readonly action: DaemonAction }
   | { readonly kind: 'ws'; readonly action: 'list' }
   | { readonly kind: 'ws'; readonly action: 'use' | 'new'; readonly workspaceId: string }
-  | McpArgs
   | ExternalArgs
   /** 参数错误：**未发起任何模型调用**，退出码 2。 */
   | { readonly kind: 'usage-error'; readonly message: string };
@@ -493,9 +491,6 @@ function parseStructuredCommand(first: string, rest: readonly string[]): ParsedC
   }
   if (first === 'library') {
     return parseLibrary(rest);
-  }
-  if (first === 'mcp') {
-    return parseMcpArgs(rest);
   }
   return usageError(`未知命令：${first}`);
 }

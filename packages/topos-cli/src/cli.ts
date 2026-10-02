@@ -75,6 +75,9 @@ async function runPluginCommand(
       workspaceId: settings.workspaceId,
       now: deps.now ?? Date.now,
       isProcessAlive: processAlive,
+      ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
+      ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
+      ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
     });
   } finally {
     runtime.dispose();

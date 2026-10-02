@@ -300,6 +300,9 @@ export interface PluginCliCommandContext {
   readonly workspaceId: string;
   readonly now: () => number;
   readonly isProcessAlive: (pid: number) => boolean;
+  readonly isTty?: boolean | undefined;
+  readonly readStdin?: (() => Promise<string>) | undefined;
+  readonly readSecret?: ((label: string) => Promise<string>) | undefined;
 }
 
 export interface PluginCliCommandContribution {

@@ -1,5 +1,7 @@
 import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
 
+import { mcpCliCommand } from './cli-command.js';
+
 export const MCP_CONNECTOR_SLOT = '@topos/plugin-mcp.connectors';
 
 const plugin: ToposPluginModule = Object.freeze({
@@ -9,6 +11,7 @@ const plugin: ToposPluginModule = Object.freeze({
       MCP_CONNECTOR_SLOT,
       Object.freeze({ cardinality: 'many', scope: 'process' }),
     );
+    registrar.register('cli-command', 'mcp', mcpCliCommand);
   },
 });
 

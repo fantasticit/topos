@@ -4,10 +4,13 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { runCli, type CliIo } from '@/cli.js';
-import { mcpCommand } from '@/commands/mcp.js';
-import { openProcess } from '@/commands/runtime.js';
-import { readMcpConfig, type McpConfigDoc } from '@topos/plugin-mcp';
+import { createProcessContext, type ProcessContext } from '@topos/core';
+import type { PluginCliCommandContext, PluginCliCommandIo } from '@topos/plugin-node-api';
+
+import { mcpCliCommand, mcpCommand as executeMcpCommand } from '@/cli-command.js';
+import { readMcpConfig } from '@/manage.js';
+import type { McpArgs } from '@/cli-args.js';
+import type { McpConfigDoc } from '@/types.js';
 
 const roots: string[] = [];
 const probes = vi.hoisted(() => ({
@@ -17,12 +20,12 @@ const probes = vi.hoisted(() => ({
 }));
 const runtimeProbes = vi.hoisted(() => ({ workspaceDispose: vi.fn() }));
 
-vi.mock('@/commands/runtime.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/commands/runtime.js')>();
+vi.mock('@topos/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@topos/core')>();
   return {
     ...actual,
-    openWorkspace: async (...args: Parameters<typeof actual.openWorkspace>) => {
-      const workspace = await actual.openWorkspace(...args);
+    openWorkspaceContext: async (...args: Parameters<typeof actual.openWorkspaceContext>) => {
+      const workspace = await actual.openWorkspaceContext(...args);
       return Object.freeze({
         ...workspace,
         get disposed() {
@@ -37,7 +40,7 @@ vi.mock('@/commands/runtime.js', async (importOriginal) => {
   };
 });
 
-vi.mock('@topos/plugin-mcp', async (importOriginal) => {
+vi.mock('@/runtime.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return { ...actual, openMcpRuntime: probes.openMcpRuntime };
 });
@@ -83,12 +86,74 @@ async function fixture(options: { readonly aliasedHome?: boolean } = {}) {
   }
   const out: string[] = [];
   const err: string[] = [];
-  const io: CliIo = { out: (text) => out.push(text), err: (text) => err.push(text) };
+  const io: PluginCliCommandIo = { out: (text) => out.push(text), err: (text) => err.push(text) };
   return { homedir, out, err, io };
 }
 
+interface TestDeps {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly homedir: string;
+  readonly isTty?: boolean;
+  readonly readStdin?: () => Promise<string>;
+  readonly readSecret?: (label: string) => Promise<string>;
+}
+
+function processOf(homedir: string): ProcessContext {
+  return createProcessContext({ home: path.join(homedir, 'topos') });
+}
+
+function commandContext(
+  runtime: ProcessContext,
+  argv: readonly string[],
+  io: PluginCliCommandIo,
+  deps: TestDeps,
+): PluginCliCommandContext {
+  return {
+    argv,
+    io,
+    env: deps.env,
+    runtime,
+    userId: 'local',
+    workspaceId: 'mcp-runtime',
+    now: Date.now,
+    isProcessAlive: () => true,
+    ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
+    ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
+    ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
+  };
+}
+
+async function runCli(
+  argv: readonly string[],
+  io: PluginCliCommandIo,
+  deps: TestDeps,
+): Promise<number> {
+  if (argv[0] === 'ws') {
+    return 0;
+  }
+  expect(argv[0]).toBe('mcp');
+  const runtime = processOf(deps.homedir);
+  try {
+    return await mcpCliCommand.execute(commandContext(runtime, argv.slice(1), io, deps));
+  } finally {
+    runtime.dispose();
+  }
+}
+
+async function mcpCommand(
+  command: McpArgs,
+  deps: TestDeps & { readonly io: PluginCliCommandIo },
+): Promise<number> {
+  const runtime = processOf(deps.homedir);
+  try {
+    return await executeMcpCommand(command, commandContext(runtime, [], deps.io, deps));
+  } finally {
+    runtime.dispose();
+  }
+}
+
 async function configuredServer(homedir: string, id: string) {
-  const runtime = openProcess({ home: undefined, homedir, env: {} });
+  const runtime = processOf(homedir);
   try {
     return (await readMcpConfig(runtime.docs)).servers.find((server) => server.id === id);
   } finally {
@@ -126,7 +191,7 @@ describe('topos mcp', () => {
       target.io,
       deps,
     );
-    const runtime = openProcess({ home: undefined, homedir: target.homedir, env: {} });
+    const runtime = processOf(target.homedir);
     try {
       expect((await readMcpConfig(runtime.docs)).servers[0]?.enabled).toBe(false);
     } finally {
@@ -141,7 +206,7 @@ describe('topos mcp', () => {
     await runCli(['mcp', 'enable', 'local'], target.io, deps);
     const code = await runCli(['mcp', 'trust', 'local'], target.io, deps);
 
-    const runtime = openProcess({ home: undefined, homedir: target.homedir, env: {} });
+    const runtime = processOf(target.homedir);
     try {
       expect(code).toBe(0);
       expect((await readMcpConfig(runtime.docs)).servers[0]).toMatchObject({
@@ -168,7 +233,7 @@ describe('topos mcp', () => {
     );
     await runCli(['mcp', 'update', 'local', '--delete-secret', 'env:TOKEN'], target.io, deps);
 
-    const runtime = openProcess({ home: undefined, homedir: target.homedir, env: {} });
+    const runtime = processOf(target.homedir);
     try {
       expect((await readMcpConfig(runtime.docs)).servers[0]).not.toHaveProperty('env');
     } finally {
@@ -251,7 +316,7 @@ describe('topos mcp 完整管理流程', () => {
       ),
     ).toBe(0);
 
-    const runtime = openProcess({ home: undefined, homedir: target.homedir, env: {} });
+    const runtime = processOf(target.homedir);
     try {
       expect((await readMcpConfig(runtime.docs)).servers[0]).toMatchObject({
         transport: 'streamable-http',
@@ -302,7 +367,7 @@ describe('topos mcp 完整管理流程', () => {
     );
 
     expect(rejected).toBe(2);
-    const runtime = openProcess({ home: undefined, homedir: target.homedir, env: {} });
+    const runtime = processOf(target.homedir);
     try {
       expect((await readMcpConfig(runtime.docs)).servers.map((server) => server.id)).toEqual([
         'from-file',
@@ -343,7 +408,9 @@ describe('topos mcp 完整管理流程', () => {
       ),
     ).toBe(2);
 
-    expect(await runCli(['mcp', 'enable', 'local'], target.io, deps)).toBe(0);
+    expect(await runCli(['mcp', 'enable', 'local'], target.io, deps), target.err.join('\n')).toBe(
+      0,
+    );
     expect(await configuredServer(target.homedir, 'local')).toMatchObject({ enabled: true });
     expect(await runCli(['mcp', 'disable', 'local'], target.io, deps)).toBe(0);
     expect(await configuredServer(target.homedir, 'local')).toMatchObject({ enabled: false });
@@ -383,7 +450,15 @@ describe('topos mcp 完整管理流程', () => {
     expect(probes.openMcpRuntime).toHaveBeenCalledWith(
       { version: 1, servers: [expect.objectContaining({ id: 'local', enabled: true })] },
       {
-        workspaceRoot: path.join(await realpath(target.homedir), 'topos', 'mcp-runtime'),
+        workspaceRoot: path.join(
+          await realpath(target.homedir),
+          'topos',
+          'users',
+          'local',
+          'workspaces',
+          'mcp-runtime',
+          'files',
+        ),
         environment: {},
       },
     );

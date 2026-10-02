@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos MCP 客户端插件：发现并调用用户配置的外部工具",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.1",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -26,6 +26,13 @@
       "controls": [],
       "surfaces": [],
       "appActions": [],
+      "cliCommands": [
+        {
+          "id": "mcp",
+          "title": "MCP 服务",
+          "description": "列出、配置、测试和启停 MCP 服务。"
+        }
+      ],
       "events": [],
       "interceptors": [],
       "backgroundServices": [],

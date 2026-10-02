@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseArgs } from '@/commands/args.js';
+import { parseMcpArgs } from '@/cli-args.js';
+
+const parseArgs = (argv: readonly string[]) => parseMcpArgs(argv.slice(1));
 
 describe('mcp 参数解析', () => {
   it('解析 stdio 配置且 argv 中只接收秘密来源，不接收秘密值', () => {

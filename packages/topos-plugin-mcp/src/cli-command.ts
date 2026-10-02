@@ -2,81 +2,68 @@ import { readFile } from 'node:fs/promises';
 import { Writable } from 'node:stream';
 import { createInterface } from 'node:readline/promises';
 
+import { openWorkspaceContext, type ProcessContext, type WorkspaceContext } from '@topos/core';
 import {
-  importMcpServers,
-  openMcpRuntime,
+  cliCommandContribution,
+  type PluginCliCommandContext,
+  type PluginCliCommandContribution,
+} from '@topos/plugin-node-api';
+
+import { type McpArgs, type McpServerArgs, parseMcpArgs } from './cli-args.js';
+import { importMcpServers } from './import.js';
+import {
   readMcpConfig,
-  redactMcpConfig,
   removeMcpServer,
   setMcpServerApproval,
   setMcpServerEnabled,
-  stableJson,
   updateMcpConfig,
   upsertMcpServer,
-  type McpConfigDoc,
-  type McpServerConfig,
-  type McpServerDraft,
-  type SecretPatch,
-} from '@topos/plugin-mcp';
+} from './manage.js';
+import { redactMcpConfig } from './redact.js';
+import { stableJson } from './result.js';
+import { openMcpRuntime, type McpRuntime } from './runtime.js';
+import type { McpConfigDoc, McpServerConfig, McpServerDraft, SecretPatch } from './types.js';
 
-import { EXIT_CODES } from '../exit-codes.js';
-import type { CliIo } from '../cli.js';
-import type { EnvTable } from './config.js';
-import type { McpArgs, McpServerArgs } from './mcp-args.js';
-import { openProcess, openWorkspace } from './runtime.js';
-import { resolveHome, resolveSettings } from './settings.js';
-import { resolveWorkspaceId } from './ws.js';
+const EXIT_CODES = { OK: 0, ERROR: 1, USAGE: 2 } as const;
 
-export interface McpCommandDeps {
-  readonly io: CliIo;
-  readonly env: EnvTable;
-  readonly homedir?: string | undefined;
-  readonly isTty?: boolean | undefined;
-  readonly readStdin?: (() => Promise<string>) | undefined;
-  readonly readSecret?: ((label: string) => Promise<string>) | undefined;
-}
-
-export async function mcpCommand(command: McpArgs, deps: McpCommandDeps): Promise<number> {
-  const runtime = openProcess({
-    home: resolveHome(deps.env, { homedir: deps.homedir }),
-    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
-    env: deps.env,
-  });
+export async function mcpCommand(
+  command: McpArgs,
+  context: PluginCliCommandContext,
+): Promise<number> {
+  const runtime = context.runtime;
   try {
     if (command.action === 'list') {
-      deps.io.out(JSON.stringify(redactMcpConfig(await readMcpConfig(runtime.docs)), null, 2));
+      context.io.out(JSON.stringify(redactMcpConfig(await readMcpConfig(runtime.docs)), null, 2));
       return EXIT_CODES.OK;
     }
     if (command.action === 'add' || command.action === 'update') {
-      return await saveServer(runtime.docs, command, deps);
+      return await saveServer(runtime.docs, command, context);
     }
     if (command.action === 'import') {
-      return await importServers(runtime.docs, command, deps);
+      return await importServers(runtime.docs, command, context);
     }
     if (command.action === 'test') {
-      return await testServer(runtime, command.id, deps);
+      return await testServer(runtime, command.id, context);
     }
     if (command.action === 'enable') {
-      return await activateServer(runtime, command.id, deps);
+      return await activateServer(runtime, command.id, context);
     }
     if (!('id' in command)) {
       throw new Error('MCP 命令未接线。');
     }
     await updateSimple(runtime.docs, command);
-    deps.io.out('MCP 配置已更新。');
+    context.io.out('MCP 配置已更新。');
     return EXIT_CODES.OK;
   } catch (error) {
-    deps.io.err(error instanceof Error ? error.message : String(error));
+    context.io.err(error instanceof Error ? error.message : String(error));
     return error instanceof McpUsageError ? EXIT_CODES.USAGE : EXIT_CODES.ERROR;
-  } finally {
-    runtime.dispose();
   }
 }
 
 async function saveServer(
   docs: Parameters<typeof readMcpConfig>[0],
   command: Extract<McpArgs, { action: 'add' | 'update' }>,
-  deps: McpCommandDeps,
+  context: PluginCliCommandContext,
 ): Promise<number> {
   const current = await readMcpConfig(docs);
   const existing = current.servers.find((server) => server.id === command.server.id);
@@ -88,31 +75,31 @@ async function saveServer(
     );
   }
   assertSecretOperations(command.server);
-  const literals = await literalSecrets(command.server.secretSlots, deps);
+  const literals = await literalSecrets(command.server.secretSlots, context);
   const draft = draftOf(command.server, existing, literals);
   const next = await updateMcpConfig(docs, (config) => upsertMcpServer(config, draft));
-  deps.io.out(JSON.stringify(redactMcpConfig(next), null, 2));
+  context.io.out(JSON.stringify(redactMcpConfig(next), null, 2));
   return EXIT_CODES.OK;
 }
 
 async function importServers(
   docs: Parameters<typeof readMcpConfig>[0],
   command: Extract<McpArgs, { action: 'import' }>,
-  deps: McpCommandDeps,
+  context: PluginCliCommandContext,
 ): Promise<number> {
   const text =
     command.source === '-'
-      ? await (deps.readStdin ?? readAllStdin)()
+      ? await (context.readStdin ?? readAllStdin)()
       : await readFile(command.source, 'utf8');
   const raw = JSON.parse(text) as unknown;
   const current = await readMcpConfig(docs);
   const imported = importMcpServers(current, raw, { replace: command.replace });
   if (imported.errors.length > 0) {
-    imported.errors.forEach((error) => deps.io.err(`${error.id}: ${error.message}`));
+    imported.errors.forEach((error) => context.io.err(`${error.id}: ${error.message}`));
     return EXIT_CODES.USAGE;
   }
   const next = await updateMcpConfig(docs, () => imported.config);
-  deps.io.out(JSON.stringify(redactMcpConfig(next), null, 2));
+  context.io.out(JSON.stringify(redactMcpConfig(next), null, 2));
   return EXIT_CODES.OK;
 }
 
@@ -134,13 +121,13 @@ async function updateSimple(
 }
 
 async function testServer(
-  runtime: ReturnType<typeof openProcess>,
+  runtime: ProcessContext,
   id: string,
-  deps: McpCommandDeps,
+  context: PluginCliCommandContext,
 ): Promise<number> {
-  const opened = await openServerTest(runtime, id, deps);
+  const opened = await openServerTest(runtime, id, context);
   try {
-    deps.io.out(
+    context.io.out(
       JSON.stringify({ servers: opened.mcp.servers, diagnostics: opened.mcp.diagnostics }, null, 2),
     );
     return opened.mcp.servers.length === 1 ? EXIT_CODES.OK : EXIT_CODES.ERROR;
@@ -151,13 +138,13 @@ async function testServer(
 }
 
 async function activateServer(
-  runtime: ReturnType<typeof openProcess>,
+  runtime: ProcessContext,
   id: string,
-  deps: McpCommandDeps,
+  context: PluginCliCommandContext,
 ): Promise<number> {
-  const opened = await openServerTest(runtime, id, deps);
+  const opened = await openServerTest(runtime, id, context);
   try {
-    deps.io.out(
+    context.io.out(
       JSON.stringify({ servers: opened.mcp.servers, diagnostics: opened.mcp.diagnostics }, null, 2),
     );
     if (opened.mcp.servers.length !== 1) {
@@ -180,21 +167,20 @@ async function activateServer(
 }
 
 async function openServerTest(
-  runtime: ReturnType<typeof openProcess>,
+  runtime: ProcessContext,
   id: string,
-  deps: McpCommandDeps,
-) {
-  const settings = await resolveSettings(runtime, deps.env, { homedir: deps.homedir });
-  const workspace = await openWorkspace(runtime, {
-    userId: settings.userId,
-    workspaceId: await resolveWorkspaceId(runtime, deps.env),
+  context: PluginCliCommandContext,
+): Promise<{ mcp: McpRuntime; server: McpServerConfig; workspace: WorkspaceContext }> {
+  const workspace = await openWorkspaceContext(runtime, {
+    userId: context.userId,
+    workspaceId: context.workspaceId,
     createIfMissing: true,
   });
   try {
     const server = assertServer(await readMcpConfig(runtime.docs), id);
     const mcp = await openMcpRuntime(
       { version: 1, servers: [{ ...server, enabled: true }] },
-      { workspaceRoot: workspace.scope.root, environment: deps.env },
+      { workspaceRoot: workspace.scope.root, environment: context.env },
     );
     return { mcp, server, workspace };
   } catch (error) {
@@ -324,21 +310,21 @@ function bearerPatch(spec: McpServerArgs, literals: Readonly<Record<string, stri
 
 async function literalSecrets(
   slots: readonly string[],
-  deps: McpCommandDeps,
+  context: PluginCliCommandContext,
 ): Promise<Readonly<Record<string, string>>> {
   slots.forEach(assertSecretSlot);
   if (slots.length === 0) {
     return {};
   }
-  if (deps.isTty === true) {
-    const read = deps.readSecret ?? readMaskedSecret;
+  if (context.isTty === true) {
+    const read = context.readSecret ?? readMaskedSecret;
     const values: Record<string, string> = {};
     for (const slot of slots) {
       values[slot] = await read(slot);
     }
     return values;
   }
-  const lines = (await (deps.readStdin ?? readAllStdin)()).split(/\r?\n/);
+  const lines = (await (context.readStdin ?? readAllStdin)()).split(/\r?\n/);
   if (lines.length < slots.length) {
     throw new McpUsageError('标准输入提供的秘密行数少于 --secret 数量。');
   }
@@ -399,3 +385,17 @@ async function readMaskedSecret(label: string): Promise<string> {
     process.stdout.write('\n');
   }
 }
+
+async function executeMcpCommand(context: PluginCliCommandContext): Promise<number> {
+  const parsed = parseMcpArgs(context.argv);
+  if (parsed.kind === 'usage-error') {
+    context.io.err(parsed.message);
+    return EXIT_CODES.USAGE;
+  }
+  return mcpCommand(parsed, context);
+}
+
+/** MCP 命令语法、配置与连接测试均由插件自己拥有。 */
+export const mcpCliCommand: PluginCliCommandContribution = cliCommandContribution({
+  execute: executeMcpCommand,
+});
