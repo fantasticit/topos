@@ -37,7 +37,6 @@
     "@topos/core": "workspace:*",
     "@topos/doctor": "workspace:*",
     "@topos/experts": "workspace:*",
-    "@topos/plugin-automation": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-context": "workspace:*",
     "@topos/plugin-memory": "workspace:*",
@@ -53,6 +52,7 @@
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {
+    "@topos/plugin-automation": "workspace:*",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",

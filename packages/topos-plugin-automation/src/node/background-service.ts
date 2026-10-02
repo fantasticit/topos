@@ -2,12 +2,15 @@ import {
   backgroundServiceContribution,
   type PluginBackgroundServiceContext,
 } from '@topos/plugin-node-api';
+import { daemonHeartbeatPath, readHealth } from '@topos/core/health';
 
 import { createAutomationDispatch } from './dispatch.js';
 import {
   automationStoreFor,
   provideAutomationDispatch,
+  provideAutomationDowntime,
   provideAutomationManualRun,
+  provideAutomationScheduler,
 } from './host-state.js';
 import { createManualRun } from './manual-run.js';
 import {
@@ -17,7 +20,13 @@ import {
   type ScheduleTimerSeam,
 } from './loop.js';
 import { startRunOutcomeWatcher } from './outcome.js';
-import { schedulerProgressPath, startSchedulerProgress } from './scheduler-progress.js';
+import { isAutomationProcessAlive } from './process-alive.js';
+import {
+  readSchedulerProgress,
+  schedulerProgressPath,
+  startSchedulerProgress,
+} from './scheduler-progress.js';
+import { automationSchedulerProbeFrom, captureAutomationDowntime } from './wiring.js';
 
 export interface AutomationBackgroundServiceOptions {
   readonly now?: (() => number) | undefined;
@@ -57,33 +66,59 @@ export function createAutomationBackgroundService(
     const owner = { process: runtime.runtime, userId: runtime.userId };
     const store = automationStoreFor(owner);
     const now = options.now ?? Date.now;
-    const outcomes = startRunOutcomeWatcher({
-      subscribe: runtime.agent.subscribe,
-      store,
-      onError: (error: unknown) => {
-        process.stderr.write(`[topos-plugin-automation] 定时任务结局落盘失败：${String(error)}\n`);
-      },
-    });
-    const dispatch = createAutomationDispatch(runtime, outcomes);
-    const revokeDispatch = provideAutomationDispatch(owner, dispatch);
-    const revokeManualRun = provideAutomationManualRun(
-      owner,
-      createManualRun({ store, dispatch, now }),
-    );
-    const tickIntervalMs = options.tickIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS;
-    const progress = startSchedulerProgress({
-      path: schedulerProgressPath(context.home, runtime.userId),
-      intervalMs: tickIntervalMs,
-      now,
-      onError: (error: unknown) => {
-        process.stderr.write(
-          `[topos-plugin-automation] 定时任务调度状态落盘失败：${String(error)}\n`,
-        );
-      },
-    });
-    let loop: ScheduleLoopController;
+    const progressPath = schedulerProgressPath(context.home, runtime.userId);
+    const rollback: Array<() => void> = [];
     try {
-      loop = startScheduleLoop({
+      const revokeDowntime = provideAutomationDowntime(
+        owner,
+        captureAutomationDowntime(context.home),
+      );
+      rollback.push(revokeDowntime);
+      const revokeScheduler = provideAutomationScheduler(
+        owner,
+        automationSchedulerProbeFrom({
+          readProcessHealth: () =>
+            readHealth({
+              path: daemonHeartbeatPath(context.home),
+              nowEpochMs: now(),
+              isProcessAlive: isAutomationProcessAlive,
+            }),
+          readSchedulerProgress: () => readSchedulerProgress(progressPath),
+          now,
+        }),
+      );
+      rollback.push(revokeScheduler);
+      const outcomes = startRunOutcomeWatcher({
+        subscribe: runtime.agent.subscribe,
+        store,
+        onError: (error: unknown) => {
+          process.stderr.write(
+            `[topos-plugin-automation] 定时任务结局落盘失败：${String(error)}\n`,
+          );
+        },
+      });
+      rollback.push(outcomes.stop);
+      const dispatch = createAutomationDispatch(runtime, outcomes);
+      const revokeDispatch = provideAutomationDispatch(owner, dispatch);
+      rollback.push(revokeDispatch);
+      const revokeManualRun = provideAutomationManualRun(
+        owner,
+        createManualRun({ store, dispatch, now }),
+      );
+      rollback.push(revokeManualRun);
+      const tickIntervalMs = options.tickIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS;
+      const progress = startSchedulerProgress({
+        path: progressPath,
+        intervalMs: tickIntervalMs,
+        now,
+        onError: (error: unknown) => {
+          process.stderr.write(
+            `[topos-plugin-automation] 定时任务调度状态落盘失败：${String(error)}\n`,
+          );
+        },
+      });
+      rollback.push(progress.close);
+      const loop: ScheduleLoopController = startScheduleLoop({
         store,
         now,
         dispatch,
@@ -94,28 +129,29 @@ export function createAutomationBackgroundService(
           process.stderr.write(`[topos-plugin-automation] 定时任务调度出错：${String(error)}\n`);
         },
       });
+      let closed = false;
+      return {
+        async close() {
+          if (closed) {
+            return;
+          }
+          closed = true;
+          loop.stop();
+          await loop.quiesce();
+          progress.close();
+          revokeManualRun();
+          revokeDispatch();
+          outcomes.stop();
+          revokeScheduler();
+          revokeDowntime();
+        },
+      };
     } catch (error: unknown) {
-      progress.close();
-      revokeManualRun();
-      revokeDispatch();
-      outcomes.stop();
+      for (const cleanup of rollback.reverse()) {
+        cleanup();
+      }
       throw error;
     }
-    let closed = false;
-    return {
-      async close() {
-        if (closed) {
-          return;
-        }
-        closed = true;
-        loop.stop();
-        await loop.quiesce();
-        progress.close();
-        revokeManualRun();
-        revokeDispatch();
-        outcomes.stop();
-      },
-    };
   });
 }
 

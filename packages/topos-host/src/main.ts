@@ -12,17 +12,6 @@ import {
 import { readDesktopConfig } from './desktop-config.js';
 import { installPluginCatalog } from './plugin-catalog-rpc.js';
 
-import {
-  automationSchedulerProbeFrom,
-  captureAutomationDowntime,
-  readSchedulerProgress,
-  schedulerProgressPath,
-} from '@topos/plugin-automation/node';
-
-import {
-  provideAutomationDowntime,
-  provideAutomationScheduler,
-} from '@topos/plugin-automation/node/host-state';
 import { refreshPluginBackgroundServices } from './capability-rpc.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
 import { launcherIdentityOf } from './launcher-identity.js';
@@ -39,7 +28,6 @@ import { daemonHeartbeatPath } from '@topos/core/health';
 import {
   captureStderr,
   createRotatingLog,
-  readHealth,
   startHeartbeat,
   supervisionFromArgv,
   type HeartbeatController,
@@ -169,7 +157,7 @@ export async function shutdownHost(parts: {
      * **心跳停在还锁之后。**
      *
      * 停表会往心跳文件里写一份 `lifecycle: 'closed'` 的终局记录（**不删文件**，理由写在
-     * 下面 `captureAutomationDowntime` 那一段），而那份记录的意思就是"它没在跑"。排在
+     * 下次启动仍要用这份终局时刻判断停机窗口），而那份记录的意思就是"它没在跑"。排在
      * 还锁之前的话，那段窗口里读方看到的是一个已经收了场的服务、**却仍然握着一把 pid
      * 活着的会话锁**——那正是 `parent-watchdog.ts` 里那个最难查的孤儿形态换了个主语，
      * 且这一次是我们自己造的。
@@ -362,7 +350,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
    * 而那条路是**无条件覆盖**（`DocStore` 自己也明写「后写胜」）——它保证的是"读不到
    * 半截"，不是"只有一个写者能赢"。取锁排在写记录之后的话，输的那个**在发现自己输了
    * 之前就已经把赢家的记录盖掉了**：盘上留着一个死端口和一份没有主人的引导凭据，
-   * 壳照着它连过去必然失败，而先起的那个仍握着会话锁、仍在执行定时任务、仍在消耗配额，
+   * 壳照着它连过去必然失败，而先起的那个仍握着会话锁、仍在执行后台工作、仍在消耗配额，
    * 却没有任何一处看得见它。**互斥必须发生在第一次落盘之前，不是落盘的时候。**
    *
    * 排在日志之后，是因为抢不到这件事本身要有落点：那一行是事后唯一说得出
@@ -526,41 +514,16 @@ function startDaemonHeartbeat(
 }
 
 /**
- * 探针 → 监听 → 引导凭据 → 停机读数 → 心跳 → 就绪通知。
+ * 监听 → 引导凭据 → 心跳 → 就绪通知。
  *
  * **每一步都把自己的撤销压进阶梯**：这一段里任何一处抛出去，调用方会倒着拆干净。
  * 「每一步」是字面意思——差一步都不成立；每份资源的撤销都紧邻它的创建处压栈。
  *
- * 两头那两步的位置各自有理由，都写在实现处：探针排在开端口之前（否则那段窗口里
- * `automation.list` 会说一句"本进程没有后台服务"，而它够得着界面），就绪通知排在
- * 最后一行（否则"可以来连了"这句话在四件东西还没装上时就发出去了）。
+ * 就绪通知排在最后一行：否则"可以来连了"这句话会在通用进程健康尚未装好时发出去。
  */
 async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   const { options, target, host, plugins, lock, restoreRoot, stderr, unwind } = parts;
   const now = options.now ?? Date.now;
-  /*
-   * **探针排在开端口之前，第一件事就是它。**
-   *
-   * 它只读心跳文件，不依赖 listener、不依赖心跳的写方，因此这一行想排多早就能排多早
-   * ——而排晚一格是有代价的：从 `startListening` 到装上探针那段窗口里，`automation.list`
-   * 走的是 `resolveSchedulerStatus(undefined)`，也就是「本进程压根没有后台服务这东西」。
-   * 那句话**够得着界面**，而且它是假的：后台服务正在这个进程里往起装。
-   *
-   * 装早了它会答什么？读到的是**上一次**留下的心跳（或者一个都没有），于是那一档是
-   * `stopped`——"此刻还没在跑"。那句话在这一刻是**真的**，几毫秒后自己就会变成
-   * `running`。用一句转瞬即逝的真话换掉一句一直是假的内部状态，这笔换算没有第二种答案。
-   */
-  const revokeProbe = provideAutomationScheduler(
-    host,
-    automationSchedulerProbeFrom({
-      readProcessHealth: () =>
-        readHealth({ path: daemonHeartbeatPath(target.home), nowEpochMs: now() }),
-      readSchedulerProgress: () =>
-        readSchedulerProgress(schedulerProgressPath(target.home, target.userId)),
-      now,
-    }),
-  );
-  unwind.push(revokeProbe);
   const token = mintToken();
   /*
    * **取值函数先给出去，账本等端口绑定完才造得出来。** 账本要把端口写进盘上那份记录，
@@ -596,7 +559,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
      *
      * 那本账的三个方法全是被 `void book.xxx()` 调的（`listen.ts` 的握手回调与一条
      * socket 的 `'close'` 监听器），没有一处接得住。写满盘的用户关一次窗口就足以
-     * 让后台服务当场死掉——而"关掉应用之后定时任务继续跑"正是这一整块存在的理由。
+     * 让后台服务当场死掉——而"客户端关闭后后台贡献继续运行"正是这一整块存在的理由。
      *
      * 写**注入的**那条 stderr，不是 `process.stderr`：注入的这条已经被
      * `captureStderr` 接进排障日志，而用例看得见它。
@@ -610,22 +573,6 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   // 下一个客户端会照着它连过去，而那个端口上没有任何人。
   unwind.push(() => removeDaemonEndpoint(target.home));
   await book.arm();
-  /*
-   * 「上一次运行到哪」**必须在本次心跳盖掉那份文件之前问**，所以这一行排在
-   * `startHeartbeat` 前面，不是随手放的。
-   *
-   * `startHeartbeat` 起来就先写一拍（见下），而 `automation.list` 发生在那之后很久。
-   * 把读盘推迟到那时候，读到的永远是"刚刚"——错过次数恒为 0，一次都报不出来，
-   * 且**沿途不会有任何一处报错**。`captureAutomationDowntime` 在被调的这一刻就把
-   * 读数冻住，正是为了这个。
-   *
-   * **正常退出与异常退出这两路它都答得出。** 从前答不出前者：正常收场会把心跳文件
-   * 删掉，而本轮恰恰把正常收场变成了关窗的默认路径——用户每关一次应用，起点就没了。
-   * 现在 `stop()` 留下一份 `lifecycle: 'closed'` 的终局记录，`beatEpochMs` 就是收场
-   * 那一刻（`@topos/core` 的 `health/record.ts`），比最后一拍更近；`absent` 与 `exited`
-   * 改由那一格区分，不再靠"文件在不在"推断。
-   */
-  unwind.push(provideAutomationDowntime(host, captureAutomationDowntime(target.home)));
   /*
    * 心跳起在**取到单实例锁之后**（清单上写的就是这个）。
    *
@@ -689,7 +636,6 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
         heartbeat,
         endpoint: () => removeDaemonEndpoint(target.home),
       });
-      revokeProbe();
       restoreRoot();
       /*
        * **锁最后还，一步都不许提前。**

@@ -9,10 +9,8 @@
  * 从前是删掉：留着的话下一次读判成 `exited`（"没收场就没的"），那是一句假话。删掉之后
  * `absent` 与 `exited` 靠"文件在不在"分得开——**代价是那个文件带走的不止一档判定**。
  *
- * 后台服务改成跟着应用生死之后，"关掉应用"就是正常收场的默认路径。于是每关一次窗，
- * 「应用未运行期间错过了几次」那一格的起点（`beatEpochMs`，`@topos/plugin-automation` 的
- * `lastAliveIn()` 取它）就被删一次：下次打开读不到起点，那一格整个缺席，一次都报不出来，
- * 且沿途不报错。一个已经落地的功能在最主要的场景上是死的。
+ * 删除还会一并带走最后存活时刻。任何需要推导停机区间的消费者都会在下一次启动时失去
+ * 起点，把"不知道"误当成"没有停机"；而这条错误沿途不会抛异常。
  *
  * 所以收场改成**写最后一份**：`lifecycle: 'closed'`，`beatEpochMs` 记收场那一刻。
  * 两件事同时成立——起点还在，两档仍然分得开，而且判据从"文件在不在"变成了记录自己
@@ -20,8 +18,8 @@
  * `@topos/core` 的 `health/record.ts` 的 `HeartbeatLifecycle` 上。
  *
  * **它不会盖掉下一次运行的心跳**：下一次启动"起来就先写一拍"，那一拍把终局记录换成
- * 新的运行记录。反过来说，"上一次运行到哪"必须在起心跳**之前**读走——`main.ts` 里
- * `captureAutomationDowntime` 排在 `startHeartbeat` 前面那一行，就是这条时序。
+ * 新的运行记录。需要上一轮终点的后台贡献必须在通用进程心跳启动前捕获它；Host 的启动
+ * 顺序先装插件后台贡献、再进入 `wireDaemon` 起心跳，保证了这条时序。
  */
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';

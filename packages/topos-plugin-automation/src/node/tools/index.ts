@@ -39,6 +39,7 @@ import type { AutomationSchedulerProbe } from '../wiring.js';
 import type { AutomationStore, AutomationTaskFailure, AutomationTaskScan } from '../store.js';
 import { AutomationMutationConflictError } from '../task-mutation-coordinator.js';
 import { automationSchedulerStatusOf } from '../health.js';
+import { isAutomationProcessAlive } from '../process-alive.js';
 
 import { taskFromToolInput } from './input.js';
 import { schedulerLinesOf, taskLinesOf, taskReceiptOf } from './receipt.js';
@@ -646,22 +647,13 @@ function unavailableUserTools(): readonly Tool[] {
   }));
 }
 
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error: unknown) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
 function defaultScheduler(home: string): AutomationSchedulerProbe {
   return () =>
     automationSchedulerStatusOf(
       readHealth({
         path: daemonHeartbeatPath(home),
         nowEpochMs: Date.now(),
-        isProcessAlive: processAlive,
+        isProcessAlive: isAutomationProcessAlive,
       }),
     );
 }

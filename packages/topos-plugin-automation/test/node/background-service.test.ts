@@ -1,8 +1,9 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { createProcessContext, type ProcessContext } from '@topos/core';
+import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';
 import type { PluginAgentAccess } from '@topos/plugin-node-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +11,13 @@ import {
   automationBackgroundService,
   createAutomationBackgroundService,
 } from '@/node/background-service.js';
-import { automationDispatchFor, automationManualRunFor } from '@/node/host-state.js';
+import {
+  automationDispatchFor,
+  automationDowntimeFor,
+  automationManualRunFor,
+  automationSchedulerProbeFor,
+} from '@/node/host-state.js';
+import { resolveSchedulerStatus } from '@/node/wiring.js';
 import { readSchedulerProgress, schedulerProgressPath } from '@/node/scheduler-progress.js';
 
 const opened: Array<{ ctx: ProcessContext; dir: string }> = [];
@@ -54,6 +61,18 @@ describe('Automation 标准后台服务贡献', () => {
     const owner = { process, userId: 'local' };
     const ticks: Array<() => void> = [];
     let clock = 1_000;
+    await writeFile(
+      daemonHeartbeatPath(process.home),
+      serializeHeartbeat({
+        version: 1,
+        pid: globalThis.process.pid,
+        startedEpochMs: 100,
+        beatEpochMs: 900,
+        supervision: 'platform',
+        beatIntervalMs: 100,
+        lifecycle: 'running',
+      }),
+    );
     const service = createAutomationBackgroundService({
       now: () => clock,
       tickIntervalMs: 100,
@@ -73,7 +92,14 @@ describe('Automation 标准后台服务贡献', () => {
     expect(ports.subscribe).toHaveBeenCalledOnce();
     expect(automationDispatchFor(owner)).toEqual(expect.any(Function));
     expect(automationManualRunFor(owner)).toEqual(expect.any(Function));
+    expect(automationDowntimeFor(owner)?.()).toEqual({ lastAliveEpochMs: 900 });
     expect(ticks).toHaveLength(1);
+
+    await vi.waitFor(async () => {
+      expect((await resolveSchedulerStatus(automationSchedulerProbeFor(owner))).state).toBe(
+        'running',
+      );
+    });
 
     clock = 2_000;
     ticks[0]?.();
@@ -86,6 +112,8 @@ describe('Automation 标准后台服务贡献', () => {
     expect(ports.unsubscribe).toHaveBeenCalledOnce();
     expect(automationDispatchFor(owner)).toBeUndefined();
     expect(automationManualRunFor(owner)).toBeUndefined();
+    expect(automationDowntimeFor(owner)).toBeUndefined();
+    expect(automationSchedulerProbeFor(owner)).toBeUndefined();
     expect(ticks).toHaveLength(0);
     const closed = readSchedulerProgress(schedulerProgressPath(process.home, owner.userId));
     expect(closed.kind === 'present' ? closed.record.lifecycle : null).toBe('closed');
@@ -117,7 +145,33 @@ describe('Automation 标准后台服务贡献', () => {
     expect(ports.unsubscribe).toHaveBeenCalledOnce();
     expect(automationDispatchFor(owner)).toBeUndefined();
     expect(automationManualRunFor(owner)).toBeUndefined();
+    expect(automationDowntimeFor(owner)).toBeUndefined();
+    expect(automationSchedulerProbeFor(owner)).toBeUndefined();
     const closed = readSchedulerProgress(schedulerProgressPath(process.home, owner.userId));
     expect(closed.kind === 'present' ? closed.record.lifecycle : null).toBe('closed');
+  });
+
+  it('结局订阅起不来时撤销先装入的停机读数与状态探针', async () => {
+    const process = await runtime();
+    const ports = agentAccess();
+    const owner = { process, userId: 'local' };
+    const service = createAutomationBackgroundService();
+
+    await expect(
+      service.start({
+        home: process.home,
+        runtime: process,
+        userId: owner.userId,
+        agent: {
+          ...ports.agent,
+          subscribe: () => {
+            throw new Error('订阅端口不可用');
+          },
+        },
+      }),
+    ).rejects.toThrow('订阅端口不可用');
+
+    expect(automationDowntimeFor(owner)).toBeUndefined();
+    expect(automationSchedulerProbeFor(owner)).toBeUndefined();
   });
 });

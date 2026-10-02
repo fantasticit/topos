@@ -7,14 +7,15 @@
 
 **判据是「两个组合根需不需要同一份真相」。**
 
-| 谁                                     | 两个组合根都要吗                    | 去哪                    |
-| -------------------------------------- | ----------------------------------- | ----------------------- |
-| `types` / `schedule` / `task-doc`      | 要（CLI 校验，host 执行）           | 插件包 `.`              |
-| `missed`                               | 要（CLI 的 `list` 也要报错过次数）  | 插件包 `.`              |
-| `store` / `loop`                       | store 要；loop 只有 host 要         | 插件包 `./node`（见下） |
-| `health/{record,verdict,probe}`        | 要（host 装探针，CLI 要答"跑没跑"） | **`@topos/core`**       |
-| `dispatch` / `outcome`                 | 只有 host 要                        | 留 host                 |
-| `automation-rpc` / `wiring` 的装配部分 | 只有 host 要                        | 留 host                 |
+| 谁                                | 两个组合根都要吗                         | 去哪                    |
+| --------------------------------- | ---------------------------------------- | ----------------------- |
+| `types` / `schedule` / `task-doc` | 要（CLI 校验，后台贡献执行）             | 插件包 `.`              |
+| `missed`                          | 要（CLI 的 `list` 也要报错过次数）       | 插件包 `.`              |
+| `store` / `loop`                  | store 要；loop 只由进程级后台贡献启动    | 插件包 `./node`（见下） |
+| daemon 进程健康记录与判据         | 两个组合根都读                           | **`@topos/core`**       |
+| Automation 调度健康记录与判据     | 桌面后台贡献写；桌面 control 与 CLI 都读 | 插件包 `./node`         |
+| `dispatch` / `outcome`            | 只有后台贡献要                           | 插件包 `./node`         |
+| control / wiring 状态             | 只有插件运行时要                         | 插件包 `./node`         |
 
 > **本表在 `topos-daemon-lifecycle` 落地后校准过一次。** 那一轮往 `automation/` 里加了
 > `missed.ts`（推导"应用未运行期间错过了几次"），并把 `wiring.ts` 从 178 行涨到 284
@@ -25,13 +26,12 @@
 > （`Pick<AutomationStore, 'hasRun' | 'countRuns'>`），不认识宿主也不认识心跳文件，
 > 且 `topos automation list` 同样要报这个数——按本节判据，两个组合根都要。
 >
-> **`wiring.ts` 那一组照旧按"接缝定义 vs 装配"拆**：`AutomationDowntime` 类型与
-> `captureAutomationDowntime`（读心跳、冻住读数）跟着走，`provideAutomationDowntime`
-> 的 `WeakMap` 与 `main.ts` 的接线留 host。`captureAutomationDowntime` 依赖
-> `daemonHeartbeatPath`，所以它落在 `./node`，且**必须排在 health 下沉之后做**
-> ——否则插件包会引一个还住在 host 里的东西。
+> **后续统一插件边界迁移把 `wiring.ts` 的装配也收回插件。** `AutomationDowntime`、
+> `captureAutomationDowntime`、进程态注册表与调度状态探针都由 Automation 后台贡献拥有；
+> Host 只保证通用后台贡献先于 daemon 心跳启动。`captureAutomationDowntime` 依赖的
+> `daemonHeartbeatPath` 已是 core 的通用进程健康协议，不构成对 Host 的反向依赖。
 
-`loop.ts` 只有 host 要，但它跟着 `store` 进插件包：它是**任务定义的消费者**，与
+`loop.ts` 只有桌面进程的后台贡献要，但它跟着 `store` 进插件包：它是**任务定义的消费者**，与
 `schedule.ts` 的判定语义焊在一起（`evaluateSchedule` 的 `due` / `missed` 三档都是
 它在消费）。留在 host 等于把"定时任务是什么"劈成两半。CLI 装了它但不起它——见 §4。
 
@@ -147,11 +147,11 @@ app 那侧有**两份**镜像，不是一份：
 
 ## 四、调度器状态：健康判定下沉 core
 
-### 4.1 问题
+### 4.1 历史问题
 
 `SCHEDULER_ABSENT` 的语义**不是**"这台机器上没在跑"，是"**本进程**没装探针"
-（`wiring.ts:136-139`：`probe === undefined` → `SCHEDULER_ABSENT`）。探针只在
-`main.ts` 装，命令行是独立进程、永远没有。
+（`probe === undefined` → `SCHEDULER_ABSENT`）。旧实现只在 Host `main.ts` 装探针，
+命令行是独立进程、永远没有。
 
 于是第一版提议的新文案——「本机后台服务当前未运行，请执行 `topos daemon start`」
 ——会对一个**正跑着 daemon** 的用户说这句话，给的是他已经执行过的指令。这与要修的
@@ -163,7 +163,7 @@ app 那侧有**两份**镜像，不是一份：
 引 `node:path`；`verdict.ts` 只引自己的类型，是纯的；`probe.ts` 引 `node:fs` 与两个
 同级模块）。按 §1 的判据它们本来就该在共享层。
 
-**下沉 `@topos/core`**，两个组合根各装一次探针。这条有既有裁决背书——
+daemon 进程健康记录与读判**下沉 `@topos/core`**。这条有既有裁决背书——
 `cli/src/commands/daemon-records.ts` 文件头自己写着出路：
 
 > **已知欠账，如实记**：`daemon.json` 的字段名因此在本仓有第三个读者……真正的出路
@@ -172,9 +172,10 @@ app 那侧有**两份**镜像，不是一份：
 **不做的话**，命令行要么说假话，要么长出 `verdict.ts` 的第二份判定——正是
 `topos-automation` design §2.5 点名的本仓招牌病（"两套互不知情、契约只有一侧"）。
 
-留在插件包的是**定时任务专有的那一层**：`AutomationSchedulerStatus` 四档、
-`SCHEDULER_ABSENT` / `SCHEDULER_SILENT` 两个常量、`resolveSchedulerStatus`。
-探针**实现**（读心跳 → 判健康 → 翻成四档）两个组合根各写一次，共用 core 的判定。
+留在插件包的是**定时任务专有的那一层**：`scheduler-health.json`、六档健康合并、
+`AutomationSchedulerStatus` 四档、`SCHEDULER_ABSENT` / `SCHEDULER_SILENT` 与
+`resolveSchedulerStatus`。桌面进程由 Automation 后台贡献安装探针并捕获停机读数；CLI
+命令直接调用插件自有读方。两边只共用 core 的 daemon 进程健康协议，不在 Host 写适配器。
 
 ### 4.3 `SCHEDULER_ABSENT` 的新措辞
 
@@ -271,16 +272,16 @@ schema 里直接摆 `calendar` / `interval` / `once` 三个变体，让模型**�
 
 ## 六、两个组合根的装配
 
-|                           | host                                       | cli            |
-| ------------------------- | ------------------------------------------ | -------------- |
-| 工具 + 提示词节           | 目录驱动                                   | 目录驱动       |
-| `store`                   | 插件后台/control 内部                      | 插件命令内部   |
-| 调度循环                  | 插件 `background-service` 贡献内部         | 不消费后台贡献 |
-| 健康探针                  | 过渡期由通用健康读方接入，最终归插件控制面 | ✅（§4）       |
-| `dispatch` / `outcome`    | 插件后台贡献内部                           | ❌             |
-| `automation.*` control    | 插件 `control` 贡献                        | ❌             |
-| 图形界面                  | 插件隔离 surface                           | ❌             |
-| `topos automation` 子命令 | ❌                                         | ✅             |
+|                           | host                               | cli            |
+| ------------------------- | ---------------------------------- | -------------- |
+| 工具 + 提示词节           | 目录驱动                           | 目录驱动       |
+| `store`                   | 插件后台/control 内部              | 插件命令内部   |
+| 调度循环                  | 插件 `background-service` 贡献内部 | 不消费后台贡献 |
+| 健康探针与停机读数        | 插件 `background-service` 贡献内部 | ✅（§4）       |
+| `dispatch` / `outcome`    | 插件后台贡献内部                   | ❌             |
+| `automation.*` control    | 插件 `control` 贡献                | ❌             |
+| 图形界面                  | 插件隔离 surface                   | ❌             |
+| `topos automation` 子命令 | ❌                                 | ✅             |
 
 ### 6.1 进程互斥属于宿主生命周期，不是 Automation API
 

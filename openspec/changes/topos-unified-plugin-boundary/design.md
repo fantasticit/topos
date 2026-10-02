@@ -1329,6 +1329,8 @@ Host 只提供通用 Agent、工作区、模型、扩展槽与存储端口，并
 本阶段不为插件新增通用“健康服务”平台原语：当前只有 Automation 一个真实消费者，新增公共
 接缝会把插件领域重新包装进平台。调度循环与记录写方已经一并迁入 background contribution；
 Host 不再创建循环、注入起搏器、写调度记录或按拍读取 Automation 能力状态。
+Automation 后台贡献还负责在通用 daemon 心跳启动前捕获上一轮终点，并安装合并进程健康与
+插件调度健康的状态探针；Host 不再 import 或注册任何 Automation 健康对象。
 
 这些 provider 改为向对应插件拥有的扩展槽贡献实现；host 不再给 core 注册面叠 wrapper。随
 `@topos/plugin-skill` 分发的 `create-topos-plugin` 技能也必须同步改写，否则产品会继续生成旧协议。
