@@ -14,3 +14,4 @@ export * from './remote-interaction.js';
 export * from './remote-message.js';
 export * from './remote-run.js';
 export * from './remote-question.js';
+export * from './remote-dispatch.js';
