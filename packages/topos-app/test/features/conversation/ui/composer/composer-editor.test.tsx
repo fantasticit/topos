@@ -13,17 +13,17 @@ afterEach(() => {
 });
 
 describe('ComposerEditor', () => {
-  it('插入 skill 节点后 serialized 含 @skill{id}', async () => {
+  it('插入专家引用后 serialized 含结构化标记', async () => {
     const handle = createRef<ComposerEditorHandle>();
     render(<ComposerEditor ref={handle} text="" onChange={() => undefined} />);
     await waitFor(() => {
       expect(handle.current).not.toBeNull();
     });
-    handle.current?.insertMention({ kind: 'skill', id: 'research', label: 'research' });
+    handle.current?.insertMention({ kind: 'expert', id: 'researcher', label: 'researcher' });
     await waitFor(() => {
-      expect(handle.current?.serialized()).toContain('@skill{research}');
+      expect(handle.current?.serialized()).toContain('@expert{researcher}');
     });
-    expect(document.querySelector('[data-mention-kind="skill"]')).not.toBeNull();
+    expect(document.querySelector('[data-mention-kind="expert"]')).not.toBeNull();
   });
 
   /**
@@ -42,10 +42,10 @@ describe('ComposerEditor', () => {
     });
     await user.click(document.querySelector('[data-composer-input]')!);
     await user.keyboard('汇总 /re');
-    handle.current?.insertMention({ kind: 'skill', id: 'research', label: 'research' });
+    handle.current?.insertMention({ kind: 'expert', id: 'researcher', label: 'researcher' });
 
     await waitFor(() => {
-      expect(handle.current?.serialized() ?? '').toBe('汇总 @skill{research}');
+      expect(handle.current?.serialized() ?? '').toBe('汇总 @expert{researcher}');
     });
   });
 
@@ -53,7 +53,7 @@ describe('ComposerEditor', () => {
    * **已经在正文里的芯片不许在下一次插入时变回源码。**
    *
    * `insertMention` 从前是整份 `setContent` 重建：`editor.getText()` 会把已有的
-   * mention 节点序列化成 `@skill{x}`，再原样当**纯文本**塞回去——屏幕上那枚芯片当场
+   * mention 节点序列化成结构化标记，再原样当**纯文本**塞回去——屏幕上那枚芯片当场
    * 变成一串源码。一次只插一枚的时候看不出来，第二枚一插就现形。
    */
   it('连插两枚，第一枚仍是芯片而不是源码', async () => {
@@ -62,13 +62,13 @@ describe('ComposerEditor', () => {
     await waitFor(() => {
       expect(handle.current).not.toBeNull();
     });
-    handle.current?.insertMention({ kind: 'skill', id: 'research', label: 'research' });
-    handle.current?.insertMention({ kind: 'expert', id: 'reviewer', label: 'reviewer' });
+    handle.current?.insertMention({ kind: 'expert', id: 'researcher', label: 'researcher' });
+    handle.current?.insertMention({ kind: 'file', id: 'notes', label: 'notes.md' });
 
     await waitFor(() => {
       expect(document.querySelectorAll('[data-mention-kind]')).toHaveLength(2);
     });
-    expect(handle.current?.serialized() ?? '').toBe('@skill{research}@expert{reviewer}');
+    expect(handle.current?.serialized() ?? '').toBe('@expert{researcher}@file{notes|notes.md}');
   });
 
   it('正文后的尾随 @ 被 mention 替换掉', async () => {

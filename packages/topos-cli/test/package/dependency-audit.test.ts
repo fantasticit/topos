@@ -111,7 +111,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-runtime',
   // 所有受信插件共用的平台运行资源协议；不是某个插件的实现。
   '@topos/plugin-node-api',
-  '@topos/plugin-skill',
   '@topos/plugin-subagent',
   '@topos/plugin-team',
   // 用户级 MCP 服务器。命令行是两个组合根之一，`commands/mcp.ts` 与

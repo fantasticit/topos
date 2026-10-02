@@ -58,8 +58,8 @@ describe('包骨架', () => {
      */
     expect(Object.keys(manifest.exports)).toContain('./deploy');
     /*
-     * **`./skills` 已经没了。** 技能整块（含 `skill_install`）搬去了
-     * `@topos/plugin-skill`，两个宿主改从那个包引。留着一个指向已删文件的子路径
+     * **`./skills` 已经没了。** 可复用指令能力整体外置，两个宿主从能力目录装载。
+     * 留着一个指向已删文件的子路径
      * 导出，后果是**装了包才发现**：`node` 解析到一条不存在的 `dist` 路径，
      * 而源码树上一个字都不报。反向断言在这里，删掉它才是完整的搬家。
      */

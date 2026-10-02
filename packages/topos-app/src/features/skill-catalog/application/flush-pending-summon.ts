@@ -1,4 +1,4 @@
-import type { SkillCatalogService } from '@/features/skill-catalog/model/skill-catalog-service.js';
+import type { CatalogService } from '@/features/skill-catalog/model/skill-catalog-service.js';
 import type { SummonRef } from '@topos/core/protocol';
 
 /**
@@ -9,7 +9,7 @@ import type { SummonRef } from '@topos/core/protocol';
  * （要落，它得压过会话上次带着的那位）、一个引用 = 召唤他。
  */
 export async function flushPendingSummon(input: {
-  readonly service: SkillCatalogService | undefined;
+  readonly service: CatalogService | undefined;
   readonly workspaceId: string;
   readonly sessionId: string | null;
   readonly chosen: SummonRef | null | undefined;

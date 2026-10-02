@@ -23,7 +23,7 @@
  */
 (function () {
   try {
-    const raw = localStorage.getItem('topos.first-paint.v1');
+    const raw = localStorage.getItem('topos.first-paint.v2');
     if (raw === null) {
       return;
     }

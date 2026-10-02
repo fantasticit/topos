@@ -57,7 +57,7 @@ async function cli(temp: TempHome, argv: readonly string[]): Promise<CliResult> 
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
-/** 工作区目录下的一个位置。布局与 `skill.test.ts` 用的是同一条约定。 */
+/** 工作区目录下的一个位置。布局与其它插件资产用例使用同一条约定。 */
 function inWorkspace(temp: TempHome, ...segments: readonly string[]): string {
   return path.join(temp.home, 'users', 'local', 'workspaces', 'default', ...segments);
 }

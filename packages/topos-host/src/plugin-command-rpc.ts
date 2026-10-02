@@ -10,7 +10,7 @@
  *
  * 那一条**一行插件代码都不执行**（读目录、算摘要、查账本），这一条**要装**——
  * 命令是插件在 `activate` 里注册的，不 `import` 就没有这张表。副作用差着量级的
- * 两件事不该藏在同一条方法的两个字段里。它与 `skill.dormant` 同一形态：
+ * 两件事不该藏在同一条方法的两个字段里。它与其它插件状态查询同一形态：
  * 都经 `state.full` 那一轮，因此不多起一遍 `import()`、也不多问一次授信。
  *
  * ## 撞名裁决吃哪份名单（本层的三个决定）
@@ -20,11 +20,12 @@
  *    拒掉一批在这个宿主上谁也盖不住的命令，而拒绝理由说的是一个用户在屏幕上
  *    根本找不到的东西。
  *
- * 2. **保留名只从已激活插件的进程级 `app-action` 贡献取得**。Host 不读取任何插件目录，
- *    也不解释名称为什么被保留；工作区级保留名由打开工作区后的调用链另行物化。
+ * 2. **保留名只从已激活插件的 `app-action` 贡献取得**。尚未选择工作区时只有进程级
+ *    保留名；选择工作区后，同一次查询再合入工作区级保留名。Host 不读取任何插件目录，
+ *    也不解释名称为什么被保留。
  *
- * 3. **界面那一侧还会再判一次**（`slash.ts` 的 `composeSlashCommands`，吃当前工作区
- *    的活名单）。两次不是重复：这里处理进程级保留名，那里处理工作区打开后才存在的名称。
+ * 3. **界面只消费最终表，不再二次裁决**。否则 Host 与 App 对「当前工作区」的理解
+ *    只要错开一拍，同一条命令就会在清单与提交路径上得到两个结论。
  *
  * ## 被拒的那些一定要吐出去
  *
@@ -43,7 +44,10 @@ import {
   type PluginCommandResolution,
   type PluginCommandSource,
 } from '@topos/core/plugin-commands';
-import { materializePluginProcessCommandReservations } from '@topos/plugin-runtime';
+import {
+  materializePluginCommandReservations,
+  materializePluginProcessCommandReservations,
+} from '@topos/plugin-runtime';
 
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -131,22 +135,31 @@ export async function listPluginCommands(host: ToposHost): Promise<PluginCommand
     env: host.env,
     disabled,
   });
-  const reserved = await materializePluginProcessCommandReservations(
+  const enabledPluginIds = new Set(
+    pluginCatalogOf(host)
+      .filter(
+        (entry) =>
+          (entry.state === 'active' || entry.state === 'degraded') &&
+          enabled.has(entry.manifest.capability.key),
+      )
+      .map((entry) => entry.manifest.id),
+  );
+  const processReserved = await materializePluginProcessCommandReservations(
     host.pluginContributions,
     { home: host.process.home },
-    new Set(
-      pluginCatalogOf(host)
-        .filter(
-          (entry) =>
-            (entry.state === 'active' || entry.state === 'degraded') &&
-            enabled.has(entry.manifest.capability.key),
-        )
-        .map((entry) => entry.manifest.id),
-    ),
+    enabledPluginIds,
   );
+  const workspaceReserved =
+    host.selectedWorkspaceId === null || host.selectedWorkspaceId === undefined
+      ? []
+      : await materializePluginCommandReservations(
+          host.pluginContributions,
+          await host.workspaceOf(host.selectedWorkspaceId),
+          enabledPluginIds,
+        );
   return resolvePluginCommands({
     builtins: DESKTOP_BUILTIN_COMMANDS,
-    reservedNames: reserved,
+    reservedNames: [...new Set([...processReserved, ...workspaceReserved])],
     // 标准目录贡献排在动态模块贡献之前；撞名裁决与顺序无关，顺序只决定清单排列。
     sources: [...catalogSourcesOf(host, enabled), ...sourcesOf(contributions)],
   });

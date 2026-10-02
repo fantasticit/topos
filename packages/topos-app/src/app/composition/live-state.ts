@@ -132,7 +132,6 @@ export interface LiveState {
     readonly url: string;
     readonly opened: number;
   } | null;
-  readonly skills: readonly ListedAsset[];
   readonly experts: readonly ListedAsset[];
   /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
   readonly board: TeamBoardData;
@@ -229,7 +228,6 @@ export type LiveAction =
       readonly currentModelId?: string | null;
       readonly library?: readonly LibraryRow[];
       readonly libraryOmitted?: number;
-      readonly skills?: readonly ListedAsset[];
       readonly experts?: readonly ListedAsset[];
       readonly board?: TeamBoardData;
       readonly workflows?: readonly string[];
@@ -242,7 +240,7 @@ export type LiveAction =
   | { readonly type: 'put-session'; readonly session: UiSession }
   | {
       readonly type: 'asset-removed';
-      readonly kind: 'skill' | 'expert' | 'workflow';
+      readonly kind: 'expert' | 'workflow';
       readonly name: string;
     }
   | {
@@ -304,7 +302,6 @@ export function emptyLive(): LiveState {
     library: [],
     libraryOmitted: 0,
     pagePreview: null,
-    skills: [],
     experts: [],
     board: emptyBoard(),
     workflows: [],
@@ -329,7 +326,7 @@ export function emptyLive(): LiveState {
  * 只覆盖**这次带了值**的那些键。
  *
  * `undefined` 的语义是"这一问没问"，不是"把它清空"——一次只拉了会话列表的
- * `hydrate` 不该顺手把技能清单抹掉。
+ * `hydrate` 不该顺手把未查询的数据抹掉。
  *
  * 写成循环而不是十二个 `...(x === undefined ? {} : { x })`：每多一个字段就多一个
  * 三元、多一分圈复杂度，而它们表达的是同一件事。加到第十二个时 `reduceLive`
@@ -378,9 +375,6 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     return upsertSession(state, action.session);
   }
   if (action.type === 'asset-removed') {
-    if (action.kind === 'skill') {
-      return { ...state, skills: state.skills.filter((item) => item.name !== action.name) };
-    }
     if (action.kind === 'expert') {
       return { ...state, experts: state.experts.filter((item) => item.name !== action.name) };
     }

@@ -27,15 +27,11 @@ import {
 import { type ArtifactExplanation } from '@/features/library/model/index.js';
 import {
   removeSummon as deleteSummon,
-  installSkillArchive,
-  installSkillFromFolder,
   loadWorkspaceAssets,
   readAsset,
   removeAsset,
   writeAsset,
 } from '@/features/skill-catalog/data/index.js';
-import type { InstallSkill, SkillInstallRequest } from '@/features/skill-catalog/model/index.js';
-import { type AssetKind } from '@/features/skill-catalog/model/index.js';
 import { revealWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 import type { LiveAction } from './live-state.js';
@@ -48,7 +44,7 @@ import type { LiveAction } from './live-state.js';
  * 回调，测试里换成 `vi.fn()` 即可。
  *
  * 为什么每一问都带工作区：宿主那边确实记着一个"当前工作区"，但靠它推断等于把
- * 顺序当成状态——用户快速切两下，第二次的 `select` 可能排在第一次的 `skill.read`
+ * 顺序当成状态——用户快速切两下，第二次的 `select` 可能排在第一次的资产读取
  * 之前，于是界面上出现 A 的正文配 B 的名字。
  */
 export interface HostActions {
@@ -123,17 +119,13 @@ export interface HostActions {
    * 这一条不认识任何一块——它只认识「哪一块、哪一格槽、指到哪个档案」。
    */
   setCapabilityModel(id: string, key: string, profileId: string | null): Promise<boolean>;
-  readAsset(kind: AssetKind, name: string): Promise<string | undefined>;
-  removeAsset(kind: AssetKind, name: string): Promise<boolean>;
+  readAsset(kind: PlatformAssetKind, name: string): Promise<string | undefined>;
+  removeAsset(kind: PlatformAssetKind, name: string): Promise<boolean>;
   removeSummon(ref: SummonRef): Promise<boolean>;
-  writeAsset(kind: AssetKind, name: string, body: string): Promise<boolean>;
-  /**
-   * 装一份技能：上传压缩包，或指定本机一个已有目录。回装上了哪几个。
-   *
-   * **失败一律抛**，且不在这里翻译——宿主那句话是专门写给用户看的，面板原样摆出来。
-   */
-  installSkill: InstallSkill;
+  writeAsset(kind: PlatformAssetKind, name: string, body: string): Promise<boolean>;
 }
+
+type PlatformAssetKind = 'expert' | 'workflow';
 
 export function createHostActions(
   bridge: HostBridge,
@@ -161,7 +153,6 @@ export function createHostActions(
     removeAsset: (kind, name) => deleteAsset(bridge, kind, name, workspaceId, dispatch),
     removeSummon: (ref) => deleteSummonEntry(bridge, ref, workspaceId, dispatch),
     writeAsset: (kind, name, body) => saveAsset(bridge, kind, name, body, workspaceId, dispatch),
-    installSkill: (request) => runInstall(bridge, request, workspaceId, dispatch),
   };
 }
 
@@ -183,26 +174,6 @@ async function openWorkspaceFolder(
   } catch (error) {
     dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
   }
-}
-
-/**
- * 装完之后**重新拉一次资产清单**，与保存资产那条同一个理由：不拉的话新装的技能要等
- * 下一次整表灌回才出现在界面上，而用户刚看到"装上了 charts"却在清单里找不到它。
- *
- * **失败时不刷新、也不吞异常**：面板要拿到宿主那句原话才说得出下一步。
- */
-async function runInstall(
-  bridge: HostBridge,
-  request: SkillInstallRequest,
-  workspaceId: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<readonly string[]> {
-  const installed =
-    request.kind === 'archive'
-      ? await installSkillArchive(bridge, request)
-      : await installSkillFromFolder(bridge, request);
-  dispatch({ type: 'hydrate', ...(await loadWorkspaceAssets(bridge, workspaceId)) });
-  return installed;
 }
 
 /**
@@ -383,7 +354,7 @@ async function removeKernelPackage(
 
 async function deleteAsset(
   bridge: HostBridge,
-  kind: AssetKind,
+  kind: PlatformAssetKind,
   name: string,
   workspaceId: string,
   dispatch: (action: LiveAction) => void,
@@ -393,7 +364,7 @@ async function deleteAsset(
     /*
      * 删除的结果是确定的，先只从当前目录移除这一项。文件监听器刷新期间，紧接着重读
      * 三类目录可能短暂失败；`loadWorkspaceAssets` 会把失败降级成空表，若在这里整表
-     * hydrate，就会把毫不相关的技能一起清掉。后续正常的宿主刷新仍会带回完整目录。
+     * hydrate，就会把毫不相关的资产一起清掉。后续正常的宿主刷新仍会带回完整目录。
      */
     dispatch({ type: 'asset-removed', kind, name });
     return true;
@@ -440,7 +411,7 @@ async function refreshAfterRemoval(
  */
 async function saveAsset(
   bridge: HostBridge,
-  kind: AssetKind,
+  kind: PlatformAssetKind,
   name: string,
   body: string,
   workspaceId: string,

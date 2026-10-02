@@ -44,7 +44,7 @@ export * from './composition/index.js';
  * **转出的是常量，不是工厂**：宿主要往 `<ws>/skills/`、`<ws>/workflows/` 里装东西，
  * 就得知道运行时按什么名字去读它，否则它只能自己抄一份字面量，而抄错的后果是
  * 装完了模型看不见。两个名字都在 `protocol/paths.ts` 里——它们是**布局**，
- * 与"哪个包在解释这个目录"无关（技能已经搬去 `@topos/plugin-skill`，
+ * 与"哪个包在解释这个目录"无关（具体能力已经外置，
  * 流程已经搬去 `@topos/plugin-workflow`，而两条路径照样在这里）。
  */
 export { SKILL_FILE_NAME, WORKFLOW_FILE_NAME } from './protocol/paths.js';

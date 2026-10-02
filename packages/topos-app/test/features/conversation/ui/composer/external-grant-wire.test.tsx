@@ -23,7 +23,6 @@ function dock(draft: string) {
         workspaceId: 'workspace',
         currentSessionId: 'parent',
         sandboxMode: 'read-only',
-        pendingSkill: '',
         pendingPrompt: draft,
         composerSendShortcut: 'enter',
         appShortcuts: { stopGeneration: 'Escape' },

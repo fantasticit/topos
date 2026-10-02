@@ -54,22 +54,7 @@ function methodsOf(host: ReturnType<typeof createFakeHost>): readonly string[] {
   return host.calls.map((call: Call) => call.method);
 }
 
-function pluginAwareHost(): ReturnType<typeof createFakeHost> {
-  const host = createFakeHost();
-  const call = host.call.bind(host);
-  host.call = async (method, params) => {
-    if (method === 'plugin.list') {
-      await call(method, params);
-      return [{ id: 'fixture-skill', controls: ['skill.list'] }];
-    }
-    if (method === 'plugin.call' && params?.method === 'skill.list') {
-      await call(method, params);
-      return [];
-    }
-    return call(method, params);
-  };
-  return host;
-}
+const pluginAwareHost = createFakeHost;
 
 describe('打开一个工作区', () => {
   it('不拉全量产物——开场那份三万行的表没有任何消费者', async () => {
@@ -85,7 +70,7 @@ describe('打开一个工作区', () => {
 
     await loadWorkspaceScope(host, 'w', () => undefined);
 
-    for (const method of ['session.list', 'plugin.call', 'expert.list']) {
+    for (const method of ['session.list', 'expert.list']) {
       expect(methodsOf(host)).toContain(method);
     }
   });

@@ -148,6 +148,7 @@ describe('run contributions', () => {
             },
           },
           promptVars: { selected: selectedExpertPackageId ?? 'none' },
+          optionalExpertToolNames: ['Inspect'],
         }),
       }),
     );
@@ -167,6 +168,7 @@ describe('run contributions', () => {
         },
       },
       promptVars: { selected: 'expert-one' },
+      optionalExpertToolNames: ['Inspect'],
     });
   });
 

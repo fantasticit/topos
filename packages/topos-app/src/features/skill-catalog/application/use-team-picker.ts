@@ -1,4 +1,4 @@
-import type { SkillCatalogService } from '@/features/skill-catalog/model/skill-catalog-service.js';
+import type { CatalogService } from '@/features/skill-catalog/model/skill-catalog-service.js';
 /**
  * `/` 里那一分区的**团队清单**。
  *
@@ -35,7 +35,7 @@ import type { TeamChoice } from '../model/slash-picker.js';
 import type { SummonPort } from './use-summon.js';
 
 export interface TeamPickerInput {
-  readonly service: SkillCatalogService | undefined;
+  readonly service: CatalogService | undefined;
   readonly workspaceId: string;
   /**
    * 「这一段带着谁」的**唯一出处**。这里只借它的两个动作，不再自己存一份。
@@ -67,12 +67,9 @@ export function useTeamPicker(input: TeamPickerInput): TeamPicker {
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
-  const refresh = useCallback(
-    async (host: SkillCatalogService, workspace: string): Promise<void> => {
-      setTeamChoices(await host.listTeamOptions({ workspaceId: workspace }));
-    },
-    [],
-  );
+  const refresh = useCallback(async (host: CatalogService, workspace: string): Promise<void> => {
+    setTeamChoices(await host.listTeamOptions({ workspaceId: workspace }));
+  }, []);
 
   /*
    * **工作区还没定下来时一次都不问。**

@@ -167,7 +167,7 @@ export interface KernelPluginInterceptor {
  *
  * 刻意**不含 `description`**：插件自己写的一段话由插件作者控制，而这道闸防的正是
  * 一个被模型写进 `plugins/` 的包。让它在确认卡片上自我介绍，等于把说服用户的
- * 措辞交给被审查的一方（与 `skill_install` 的「弹窗的说服力不能由模型控制」同一条）。
+ * 措辞交给被审查的一方（与所有安装类工具的「弹窗说服力不能由模型控制」同一条）。
  * 卡片上只放机器事实：id、来源路径、内容摘要、它声明要注册的名字。
  */
 export interface KernelPluginManifest {

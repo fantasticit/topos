@@ -1,4 +1,4 @@
-import { createSkillCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
+import { createCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
 /**
  * **召唤是一次真的状态变更，不是一段文本**（`topos-expert-market` D4）。
  *
@@ -133,7 +133,7 @@ describe('会话建出来之前选的那一次', () => {
     const host = summonBridge();
 
     await flushPendingSummon({
-      service: createSkillCatalogService(host),
+      service: createCatalogService(host),
       workspaceId: 'w1',
       sessionId: 's1',
       chosen: { kind: 'expert', id: 'ui-designer' },
@@ -149,7 +149,7 @@ describe('会话建出来之前选的那一次', () => {
     const host = summonBridge();
 
     await flushPendingSummon({
-      service: createSkillCatalogService(host),
+      service: createCatalogService(host),
       workspaceId: 'w1',
       sessionId: 's1',
       chosen: undefined,
@@ -162,7 +162,7 @@ describe('会话建出来之前选的那一次', () => {
     const host = summonBridge();
 
     await flushPendingSummon({
-      service: createSkillCatalogService(host),
+      service: createCatalogService(host),
       workspaceId: 'w1',
       sessionId: 's1',
       chosen: null,
@@ -175,7 +175,7 @@ describe('会话建出来之前选的那一次', () => {
     const host = summonBridge();
 
     await flushPendingSummon({
-      service: createSkillCatalogService(host),
+      service: createCatalogService(host),
       workspaceId: 'w1',
       sessionId: null,
       chosen: { kind: 'expert', id: 'ui-designer' },
@@ -187,7 +187,7 @@ describe('会话建出来之前选的那一次', () => {
   it('没连上宿主时什么都不发，也不抛——那一刻本来就还没有连接', async () => {
     await expect(
       flushPendingSummon({
-        service: createSkillCatalogService(undefined),
+        service: createCatalogService(undefined),
         workspaceId: 'w1',
         sessionId: 's1',
         chosen: { kind: 'expert', id: 'ui-designer' },

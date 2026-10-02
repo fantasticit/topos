@@ -60,13 +60,19 @@ function plantCommandPlugin(
 }
 
 /** 合成插件只保留名字；宿主不需要知道是哪一种能力占用了它。 */
-function reservationPlugin(names: readonly string[]): ToposPluginModule {
+function reservationPlugin(
+  processNames: readonly string[],
+  workspaceNames: readonly string[] = [],
+): ToposPluginModule {
   return {
     activate(registrar) {
       registrar.register(
         'app-action',
         'fixture-command-reservations',
-        appActionContribution({ reservedProcessCommandNames: () => names }),
+        appActionContribution({
+          reservedCommandNames: () => workspaceNames,
+          reservedProcessCommandNames: () => processNames,
+        }),
       );
     },
   };
@@ -132,13 +138,17 @@ async function listWith(
   seed: (home: string) => void,
   approve: (id: string) => boolean = () => true,
   reservedNames: readonly string[] = [],
+  workspaceReservedNames: readonly string[] = [],
 ): Promise<CommandListing> {
   return withHost(async (host) => askCommands(host), {
     seed,
     pluginTrust: vi.fn(async (request: { readonly id: string }) => approve(request.id)),
     onPluginNotice: () => undefined,
     pluginContributions: await contributionsOf([
-      { id: RESERVATION_PLUGIN_ID, module: reservationPlugin(reservedNames) },
+      {
+        id: RESERVATION_PLUGIN_ID,
+        module: reservationPlugin(reservedNames, workspaceReservedNames),
+      },
     ]),
     pluginCatalog: syntheticPluginCatalog([RESERVATION_MANIFEST]),
   });
@@ -220,6 +230,52 @@ describe('撞名裁决在宿主这一层做完，并把理由一起交出去', (
 
     expect(thirdPartyCommands(listing).map((one) => one.name)).toEqual(['brief']);
     expect(listing.rejected.map((one) => [one.name, one.code])).toEqual([
+      ['deploy', 'reserved-conflict'],
+    ]);
+  });
+
+  it('选择工作区后，工作区级保留名也参与同一次撞名裁决', async () => {
+    const listing = await listWith(
+      (home) => {
+        plantCommandPlugin(home, 'acme', [DEPLOY, BRIEF], ['deploy', 'brief']);
+      },
+      undefined,
+      [],
+      ['deploy'],
+    );
+
+    const selectedListing = await withHost(
+      async (host) => {
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'workspace.create',
+          params: { workspaceId: 'w1', name: 'one' },
+        });
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'workspace.select',
+          params: { workspaceId: 'w1' },
+        });
+        return askCommands(host);
+      },
+      {
+        seed: (home) => {
+          plantCommandPlugin(home, 'acme', [DEPLOY, BRIEF], ['deploy', 'brief']);
+        },
+        pluginTrust: vi.fn(async () => true),
+        onPluginNotice: () => undefined,
+        pluginContributions: await contributionsOf([
+          { id: RESERVATION_PLUGIN_ID, module: reservationPlugin([], ['deploy']) },
+        ]),
+        pluginCatalog: syntheticPluginCatalog([RESERVATION_MANIFEST]),
+      },
+    );
+
+    expect(thirdPartyCommands(listing).map((one) => one.name)).toEqual(['deploy', 'brief']);
+    expect(thirdPartyCommands(selectedListing).map((one) => one.name)).toEqual(['brief']);
+    expect(selectedListing.rejected.map((one) => [one.name, one.code])).toEqual([
       ['deploy', 'reserved-conflict'],
     ]);
   });

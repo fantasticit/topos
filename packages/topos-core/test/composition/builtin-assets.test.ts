@@ -86,7 +86,7 @@ describe('包自带的资产', () => {
    * **内置团队与内置技能那两条搬走了。**
    *
    * `assets/teams/` 随 `createBuiltinTeams()` 去了 `@topos/plugin-team`，
-   * `assets/skills/` 随 `createBuiltinSkills()` 去了 `@topos/plugin-skill`——
+   * `assets/skills/` 随自己的加载器去了对应能力包——
    * 资产要与**唯一的加载器**同包，否则"内置的从哪来"就有了两个答案。
    * 判据（每份都解析得过、有 name 与 description、领域无关词表）逐条搬进
    * 那两个包自己的用例，一个字没改。core 的 `assets/` 因此只剩 `experts/`。

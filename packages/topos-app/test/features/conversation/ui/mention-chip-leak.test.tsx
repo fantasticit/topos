@@ -1,8 +1,8 @@
 /**
  * **工作项标题里的引用不许以内部文法示人。**
  *
- * 用户实测截图：活动卡片的标题是一串裸的 `@skill{lark-slides-pro}`。工作项的标题来自
- * 用户那句话，而那句话里本来就可能挂着技能、专家、文件的引用——
+ * 用户实测截图：活动卡片的标题是一串裸的内部引用语法。工作项的标题来自
+ * 用户那句话，而那句话里本来就可能挂着专家、文件等引用——
  * `rules/user-facing-copy.md` 禁令一：内部标识不许当名词抛给用户。
  *
  * ## 判据为什么是"整棵树里找不到那个记号"
@@ -12,7 +12,7 @@
  * 这次要补的正是那一族）。
  *
  * 所以判据落在**结果**上：渲染出来的 DOM 里，任何文本节点与任何属性都不许出现
- * `@skill{` 这种记号。将来谁新加一处渲染点忘了收，这条照样红。
+ * `@expert{` 这种记号。将来谁新加一处渲染点忘了收，这条照样红。
  *
  * **属性也要扫**：`title` 与 `aria-label` 是只吃字符串的口子，画不出芯片；
  * 它们此前正是漏得最多的地方（任务清单卡的可见文本早就走芯片了，那两个口子却抄的原文）。
@@ -33,8 +33,8 @@ import type { ServerFrame } from '@topos/core/protocol';
 afterEach(cleanup);
 
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
-/** 用户挂了一份技能之后派出去的那条工作项，标题里带着那个记号。 */
-const TITLE = '@skill{lark-slides-pro} 做个上海城市历史和旅游的 ppt';
+/** 用户引用专家之后派出去的工作项，标题里带着那个记号。 */
+const TITLE = '@expert{writer} 做个上海城市历史和旅游的 ppt';
 
 function frame(seq: number, event: Record<string, unknown>): ServerFrame {
   return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
@@ -83,7 +83,7 @@ describe('工作项标题里的引用', () => {
   it('任务清单卡上不出现内部文法，标题本身还在', () => {
     const { container } = render(<TranscriptPane transcript={dispatched()} session={IDLE} />);
 
-    expect(everythingIn(document.body)).not.toContain('@skill{');
+    expect(everythingIn(document.body)).not.toContain('@expert{');
     expect(container.textContent ?? '').toContain('做个上海城市历史和旅游的 ppt');
   });
 
@@ -99,7 +99,7 @@ describe('工作项标题里的引用', () => {
     fireEvent.click(container.querySelector('[data-active-dock-badge]') as Element);
 
     expect(container.textContent ?? '').toContain('做个上海城市历史和旅游的 ppt');
-    expect(everythingIn(document.body)).not.toContain('@skill{');
+    expect(everythingIn(document.body)).not.toContain('@expert{');
   });
 
   /**
@@ -113,22 +113,22 @@ describe('工作项标题里的引用', () => {
 
     expect(container.textContent ?? '').toContain('t1');
     expect(container.textContent ?? '').toContain('做个上海城市历史和旅游的 ppt');
-    expect(everythingIn(container)).not.toContain('@skill{');
+    expect(everythingIn(container)).not.toContain('@expert{');
   });
 
   /**
    * **对照组：芯片真的画出来了。**
    *
-   * 判据查的是芯片节点本身，不是"文本里有没有那个名字"——技能这一档 `label === id`，
-   * 所以 `mentionPlainText` 的输出（`@lark-slides-pro …`）同样含那个串。
+   * 判据查的是芯片节点本身，不是"文本里有没有那个名字"——引用的 `label === id` 时，
+   * `mentionPlainText` 的输出同样含那个串。
    * 只断名字的话，**把任意一处 `MentionText` 换成 `mentionPlainText` 用例全绿**
    * （独立评审实测，而那正是本次在 `TeamDag` 上真实犯过的错）。
    */
   it('引用画成了芯片，不是降级成纯文本', () => {
     const { container } = render(<TranscriptPane transcript={dispatched()} session={IDLE} />);
-    const chip = container.querySelector('[data-mention-kind="skill"]');
+    const chip = container.querySelector('[data-mention-kind="expert"]');
 
     expect(chip).not.toBeNull();
-    expect(chip?.getAttribute('data-mention-id')).toBe('lark-slides-pro');
+    expect(chip?.getAttribute('data-mention-id')).toBe('writer');
   });
 });

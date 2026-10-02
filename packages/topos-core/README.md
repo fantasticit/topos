@@ -563,7 +563,6 @@ TOPOS_SMOKE=1 TOPOS_SMOKE_ENV_FILE=/path/to/.env pnpm -F @topos/core test
 
 | 工具            | 语义与不可退让处                                                           |
 | --------------- | -------------------------------------------------------------------------- |
-| `Skill`         | 按名加载技能正文；未知名走**返回值**通道并列出可选名，不中断循环           |
 | `Read`          | 按行偏移 / 行数截取；**返回原文，不加行号等装饰**；读过即登记              |
 | `Write`         | 整文件写入。**新建不要求先读，覆盖要求先读**                               |
 | `Edit`          | **精确匹配替换**，三条前置约束见下；不做正则、不做空白归一                 |
@@ -856,7 +855,6 @@ src/
     fs-edit.ts        Edit：精确匹配 + 三条前置约束
     search.ts         Glob / Grep：独立子进程接缝，不经沙箱化 shell
     bash.ts           Bash：经沙箱包装，退出码写在第一行
-    skill.ts          Skill：未知名走返回值通道
     artifact-publish.ts  artifact_publish：显式声明交付物
     artifact-search.ts   artifact_search：只回元数据，不回内容
     artifact-read.ts     artifact_read：按标识取回工作区

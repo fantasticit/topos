@@ -163,7 +163,6 @@ function View() {
           workspaceId: 'workspace',
           currentSessionId: 'external',
           sandboxMode: 'danger-full-access',
-          pendingSkill: '',
           pendingPrompt: '',
           composerSendShortcut: 'enter',
           appShortcuts: { stopGeneration: 'Escape' },

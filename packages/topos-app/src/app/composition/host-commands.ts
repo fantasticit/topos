@@ -157,7 +157,7 @@ async function loadInitial(
  *
  * 此前这段逻辑只长在启动路径里，且硬取 `workspaces[0]`；而侧栏点击那一路
  * 压根没接线（`AppSidebar` 的 `onSelectWorkspace` 从没被传过）。结果是
- * **工作区在 app 里不是一个真实的维度**：换一个空间，会话列表、技能、资料库
+ * **工作区在 app 里不是一个真实的维度**：换一个空间，会话列表、资产、资料库
  * 全都还是上一个的，界面上没有任何东西说得出这件事。
  *
  * 两条路（启动、切换）共用这一份，就不会再出现"启动时拉了五样、切换时拉了三样"。
@@ -165,8 +165,8 @@ async function loadInitial(
  * ## 为什么每一问都带 `workspaceId`
  *
  * host 那边确实记着一个"当前工作区"，但**靠它推断等于把顺序当成状态**：
- * 用户快速点两下，第二次的 `select` 可能排在第一次的 `skill.list` 之前，
- * 于是界面上出现 A 的技能配 B 的会话。带上标识，每一问自己说清问的是谁。
+ * 用户快速点两下，第二次的 `select` 可能排在第一次的资产查询之前，
+ * 于是界面上出现 A 的资产配 B 的会话。带上标识，每一问自己说清问的是谁。
  *
  * 插件不在这里：它是**进程级**的，不随工作区变。
  */
@@ -177,7 +177,7 @@ export async function loadWorkspaceScope(
 ): Promise<void> {
   await bridge.call('workspace.select', { workspaceId });
   const sessions = await listAllSessions(bridge, workspaceId);
-  const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
+  const { experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
   /*
    * **这里不拉资料库。**
    *
@@ -207,7 +207,6 @@ export async function loadWorkspaceScope(
   dispatch({
     type: 'hydrate',
     sessions,
-    skills,
     experts,
     workflows,
     openedWorkspaceId: workspaceId,

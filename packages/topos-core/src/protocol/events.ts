@@ -14,8 +14,12 @@ import type { SubagentReportEvent, SubagentStartedEvent, SubagentStatusEvent } f
 import type { WorkDeltaEvent, WorkFocusEvent } from './work.js';
 
 /** 工具的粗粒度类别：宿主据此决定图标、危险度与折叠策略，无需认识具体工具名。 */
-export const TOOL_KINDS = ['read', 'write', 'exec', 'search', 'skill', 'ask', 'other'] as const;
-export type ToolKind = (typeof TOOL_KINDS)[number];
+export const TOOL_KINDS = ['read', 'write', 'exec', 'search', 'ask', 'other'] as const;
+/**
+ * 内置类别保持闭集；扩展工具可以把自己的稳定类别写入只追加事实。
+ * 协议消费者必须把未知字符串按 `other` 展示，而不能要求 core 复制插件词汇表。
+ */
+export type ToolKind = (typeof TOOL_KINDS)[number] | (string & {});
 
 /** 工具调用的结局。rejected = 审批未通过；cancelled = 运行被中断。 */
 export const TOOL_STATUSES = ['ok', 'error', 'rejected', 'cancelled'] as const;

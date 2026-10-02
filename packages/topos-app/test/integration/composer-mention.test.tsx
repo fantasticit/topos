@@ -1,5 +1,5 @@
 /**
- * composer 点技能/专家/文件：正文节点，提交 token，不要外置 chip。
+ * composer 点专家/文件：正文节点，提交 token，不要外置 chip。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -27,30 +27,6 @@ async function waitForComposerInput(): Promise<HTMLElement> {
 }
 
 describe('composer mention 节点', () => {
-  it('点技能插入节点，提交正文含 @skill{id}', async () => {
-    const user = userEvent.setup();
-    const onSend = vi.fn();
-    render(
-      <App
-        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[{ kind: 'skill', id: 'research', workspaceId: 'w1' }]}
-        onSend={onSend}
-      />,
-    );
-    const input = await waitForComposerInput();
-    input.focus();
-    await user.keyboard('/');
-    await user.click(document.querySelector('[data-asset-id="research"]')!);
-    await waitFor(() => {
-      expect(
-        document.querySelector('[data-mention-kind="skill"][data-mention-id="research"]'),
-      ).not.toBeNull();
-    });
-    expect(document.querySelector('[data-skill-chip]')).toBeNull();
-    await user.click(document.querySelector('[data-composer-send="send"]')!);
-    expect(String(onSend.mock.calls[0]?.[0]?.text ?? '')).toContain('@skill{research}');
-  });
-
   it('点专家插入节点，提交含 @expert{id}', async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();

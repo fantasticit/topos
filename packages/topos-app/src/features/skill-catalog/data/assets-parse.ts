@@ -1,12 +1,11 @@
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { asRows, asStrings } from '@/shared/lib/parse-rows.js';
-import { asSkillAvatar } from '../model/skill-avatar.js';
 
 /**
  * 资产清单：`{ name, description? }`。
  *
  * **纯字符串数组也认**——那是老版本 sidecar 的形态。桌面端与宿主是两个进程、各自
- * 升级，不认它的后果是技能栏整个空掉：用户以为技能都没了，而它们全在，模型也还在用。
+ * 升级，不认它的后果是目录整个空掉：用户以为资产没了，而它们仍在运行时中。
  */
 /**
  * 一个可选的文本字段：**是非空字符串才带上，否则整个缺席**。
@@ -51,10 +50,9 @@ export function asAssets(value: unknown): ListedAsset[] {
          * **展示面那两栏一路带下去。** 后台早就在报（`expert.list` 走
          * `expertDisplayOf`），而这里此前只挑了名字与描述——于是清单上是一排
          * `engineer`、`product-director` 这样的文件名，那两栏一个字都没上屏，
-         * 且没有任何一处会报错。技能也可以携带展示名与独立头像。
+         * 且没有任何一处会报错。
          */
         ...textField('displayName', item.displayName),
-        ...(asSkillAvatar(item.avatar) === undefined ? {} : { avatar: asSkillAvatar(item.avatar) }),
         ...textField('profession', item.profession),
         ...(item.removable === true && (item.origin === 'user' || item.origin === 'workspace')
           ? { removable: true as const, origin: item.origin }

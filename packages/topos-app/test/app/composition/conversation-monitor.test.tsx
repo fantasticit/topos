@@ -80,10 +80,7 @@ describe('ConversationMonitor', () => {
     const onOpenArtifact = vi.fn();
     const { container, getByRole } = render(
       <ConversationMonitor
-        rows={[
-          row({ id: 'user-1', kind: 'text', text: '@skill{impeccable}' }),
-          row({ id: 'tool-1', kind: 'tool', name: 'mcp__workspace__read_file' }),
-        ]}
+        rows={[row({ id: 'tool-1', kind: 'tool', name: 'mcp__workspace__read_file' })]}
         tree={[]}
         library={[artifact('report')]}
         sessionId="s1"
@@ -95,14 +92,13 @@ describe('ConversationMonitor', () => {
     expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector('[data-monitor-module="artifacts"]')).not.toBeNull();
     expect(container.querySelector('[data-monitor-module="capabilities"]')).not.toBeNull();
-    expect(container.querySelector('[data-monitor-capability="skill:impeccable"]')).not.toBeNull();
     expect(container.querySelector('[data-monitor-capability="mcp:workspace"]')).not.toBeNull();
 
     getByRole('button', { name: /report\.md/u }).click();
     expect(onOpenArtifact).toHaveBeenCalledWith('report');
   });
 
-  it('按稳定顺序平铺任务、产出、技能与 MCP、团队', () => {
+  it('按稳定顺序平铺任务、产出、MCP、团队', () => {
     const activity = row({
       id: 'agent-1',
       kind: 'subagent',
@@ -111,11 +107,7 @@ describe('ConversationMonitor', () => {
     });
     const { container } = render(
       <ConversationMonitor
-        rows={[
-          activity,
-          row({ id: 'user-1', kind: 'text', text: '@skill{impeccable}' }),
-          row({ id: 'tool-1', kind: 'tool', name: 'mcp__workspace__read_file' }),
-        ]}
+        rows={[activity, row({ id: 'tool-1', kind: 'tool', name: 'mcp__workspace__read_file' })]}
         tree={[]}
         library={[artifact('report')]}
         sessionId="s1"

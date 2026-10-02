@@ -28,7 +28,7 @@ const FULL = JSON.stringify({
   name: 'researcher',
   description: '只查不改的调研专家',
   tools: ['Read', 'Glob', 'Grep'],
-  optionalTools: ['Skill'],
+  optionalTools: ['OptionalAddon'],
   tier: 'fast',
   mode: 'read-only',
 });
@@ -40,7 +40,7 @@ describe('专家配置解析', () => {
     expect(config.name).toBe('researcher');
     expect(config.description).toBe('只查不改的调研专家');
     expect(config.tools).toEqual(['Read', 'Glob', 'Grep']);
-    expect(config.optionalTools).toEqual(['Skill']);
+    expect(config.optionalTools).toEqual(['OptionalAddon']);
     expect(config.tier).toBe('fast');
     expect(config.mode).toBe('read-only');
   });
@@ -124,7 +124,12 @@ describe('配置损坏一律显式报错', () => {
       },
       {
         why: 'optionalTools 类型不对',
-        text: JSON.stringify({ name: 'x', description: 'd', tools: [], optionalTools: 'Skill' }),
+        text: JSON.stringify({
+          name: 'x',
+          description: 'd',
+          tools: [],
+          optionalTools: 'OptionalAddon',
+        }),
         code: 'expert-invalid',
       },
       {

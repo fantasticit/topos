@@ -56,7 +56,6 @@ function dockProps(extra: Record<string, unknown>) {
       workspaceId: 'w1',
       currentSessionId: 's1',
       sandboxMode: 'workspace-write' as const,
-      pendingSkill: '',
       pendingPrompt: '',
       composerSendShortcut: 'enter' as const,
       appShortcuts: { stopGeneration: 'Escape' },

@@ -273,7 +273,7 @@ describe('组合根装配 agent：端点与审批', () => {
  *
  * `WorkspaceContext.skills` 随技能外置一起删掉了（core 不该为一个插件的资产去认识
  * 它的类型），于是那两条断言在这里连编译都过不去。判据一字未改地搬进
- * `packages/topos-plugin-skill/test/workspace-source.test.ts`——**隔离**仍然落在
+ * 对应能力包的工作区来源用例——**隔离**仍然落在
  * 「一个工作区里装的技能不出现在另一个工作区的清单里」，进程层没有它那一条也在。
  */
 

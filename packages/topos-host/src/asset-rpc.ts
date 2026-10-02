@@ -1,5 +1,5 @@
 /**
- * 资产（技能 / 专家 / 流程）的控制面：`<kind>.list|read|write|remove`。
+ * 宿主仍拥有的专家与流程资产控制面：`<kind>.list|read|write`。
  *
  * ## 为什么它从 `control.ts` 里搬了出来
  *
@@ -14,8 +14,7 @@
  *
  * ## 三条种类共用一套路由
  *
- * 方法名的形状是 `<kind>.<action>`，三种资产的动作集合不完全一样（只有技能删得掉），
- * 因此这里按 `action` 先分，再按 `kind` 分——反过来会写成三段几乎一样的代码。
+ * 方法名的形状是 `<kind>.<action>`，因此这里按动作先分，再按种类分。
  */
 import { WORKFLOW_FILE_NAME, type WorkspaceContext } from '@topos/core';
 
@@ -80,7 +79,7 @@ export async function handleAsset(
     if (body === null) {
       /*
        * 三段式（`rules/user-facing-copy.md`）。此前这里只有第一段，而且把 `kind`
-       * 这个内部键原样抛给了用户——屏幕上是「资产不存在：skill / research」，
+       * 这个内部键原样抛给了用户——屏幕上会混入路由键与资产名，
        * 一半中文一半代码。
        */
       throw new HostError(
@@ -101,7 +100,7 @@ export async function handleAsset(
 }
 
 /**
- * 资产种类的**中文名**。`skill` / `expert` / `workflow` 是路由键，不是产品词汇
+ * 资产种类的**中文名**。`expert` / `workflow` 是路由键，不是产品词汇
  * （`rules/user-facing-copy.md` 第一条禁令）。
  *
  * 认不出的落回「资产」而不是原样吐那个键：这条路由只有这三种，多出第四种时用户读到

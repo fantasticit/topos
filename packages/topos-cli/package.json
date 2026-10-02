@@ -47,7 +47,6 @@
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-team": "workspace:*",
     "@topos/plugin-artifact": "workspace:*",
-    "@topos/plugin-skill": "workspace:*",
     "ink": "^7.1.1",
     "react": "19.2.8",
     "@topos/plugin-external-agent": "workspace:*"

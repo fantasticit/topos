@@ -5,7 +5,7 @@
  * 贴回来之后引用真的回来了——否则"复制"只是把一串花括号塞给用户看。
  *
  * 用真 `paste` 事件驱动：ProseMirror 的粘贴只认真实事件，直接 `setContent` 测不出
- * 粘贴这条路通不通（实测过：改动之前粘完 DOM 里是 `<p>@skill{research} 你好</p>`）。
+ * 粘贴这条路通不通（实测过：改动之前粘完 DOM 里仍是内部引用文本）。
  */
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,6 @@ function renderComposer() {
       workspaceId="ws"
       sandboxMode="workspace-write"
       placement="transcript"
-      pendingSkill=""
       files={[]}
       workspaces={[]}
       dispatch={() => undefined}
@@ -74,14 +73,14 @@ function editorOf(container: HTMLElement): Element {
 }
 
 describe('粘贴引用文本', () => {
-  it('技能 token 粘进来变成芯片', async () => {
+  it('专家 token 粘进来变成芯片', async () => {
     const { view } = renderComposer();
 
-    pasteText(editorOf(view.container), '@skill{research} 你好');
+    pasteText(editorOf(view.container), '@expert{researcher} 你好');
 
     await waitFor(() => {
-      const chip = view.container.querySelector('[data-mention-kind="skill"]');
-      expect(chip?.getAttribute('data-mention-id')).toBe('research');
+      const chip = view.container.querySelector('[data-mention-kind="expert"]');
+      expect(chip?.getAttribute('data-mention-id')).toBe('researcher');
     });
   });
 
@@ -102,7 +101,7 @@ describe('粘贴引用文本', () => {
 
     pasteText(
       editorOf(view.container),
-      '@expert{local-claude-code|Claude Code} 按 @skill{research} 办',
+      '@expert{local-claude-code|Claude Code} 交给 @expert{researcher} 复核',
     );
 
     await waitFor(() => {
@@ -115,7 +114,7 @@ describe('粘贴引用文本', () => {
    * 模型收到的仍然不是原句。
    */
   it('复制出的那串粘回来再发出去，与原句逐字一致', async () => {
-    const original = '@skill{ai-nslide-skill} 制作 @file{a1|notes.md} 的摘要';
+    const original = '@expert{writer} 制作 @file{a1|notes.md} 的摘要';
     const { view, sent } = renderComposer();
 
     pasteText(editorOf(view.container), original);
@@ -130,7 +129,7 @@ describe('粘贴引用文本', () => {
   });
 
   it('多行消息往返一圈，换行不该翻倍', async () => {
-    const original = '@skill{research} 帮我做三件事：\n1. A\n2. B';
+    const original = '@expert{researcher} 帮我做三件事：\n1. A\n2. B';
     const { view, sent } = renderComposer();
 
     pasteText(editorOf(view.container), original);

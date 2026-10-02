@@ -1,4 +1,4 @@
-/** 宿主仍然拥有的专家与工作流资产 RPC。技能资产已经迁入 Skill 插件控制面。 */
+/** 宿主仍然拥有的专家与工作流资产 RPC；其它资产由各自插件控制面拥有。 */
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

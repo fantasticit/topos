@@ -14,7 +14,6 @@ function props(workspaceId: string, currentSessionId: string | null): ComposerDo
       workspaceId,
       currentSessionId,
       sandboxMode: 'read-only',
-      pendingSkill: '',
       pendingPrompt: '',
       composerSendShortcut: 'enter',
       appShortcuts: { stopGeneration: 'Escape' },

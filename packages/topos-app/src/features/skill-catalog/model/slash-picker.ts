@@ -6,8 +6,8 @@
  *
  * ## `kind` 是一条语义分界线，不只是个图标开关
  *
- * 技能与专家配置卡被选中时走 `placeMention`，往编辑器里插一段 `@skill{x}` 文本
- * （模型可看可不看）；**团队与召唤被选中时不许插任何文本**，它们各要发一次 RPC——
+ * 可引用资产被选中时走 `placeMention`，往编辑器里插入结构化 mention 文本；
+ * **团队与召唤被选中时不许插任何文本**，它们各要发一次 RPC——
  * 带不带团队决定这次运行装不装黑板、装不装编排权闸门、系统提示词里有没有团章，
  * 召唤决定装不装那位专家的正文、进不进他那几份技能，全都在装配那一刻定死，一段
  * 文本改变不了它们。消费端（`AppComposer` 的 `pickSlash`）必须按 `kind` 分流。
@@ -52,8 +52,7 @@ export interface TeamChoice {
   readonly description?: string | undefined;
 }
 
-export type SlashPickKind =
-  'command' | 'skill' | 'summon-expert' | 'summon-team' | 'expert' | 'team';
+export type SlashPickKind = 'command' | 'summon-expert' | 'summon-team' | 'expert' | 'team';
 
 /**
  * 选中之后到底会发生什么。**由 `kind` 唯一决定**（见本文件头注释）。
@@ -71,7 +70,7 @@ export type SlashPickEffect =
    * 会对同一条命令给出不同的结果。
    */
   | { readonly on: 'command' }
-  | { readonly on: 'mention'; readonly kind: 'skill' | 'expert' }
+  | { readonly on: 'mention'; readonly kind: 'expert' }
   | { readonly on: 'team' }
   | { readonly on: 'summon'; readonly kind: SummonKind };
 
@@ -84,13 +83,11 @@ export interface SlashPick {
    * 这一行那位的头像引用。**只有召唤那两档给得出来**——它们手里有整张卡，
    * 而卡上就带着 `{ 包 id, 相对路径 }` 那两栏。
    *
-   * 该字段不供技能与命令使用；技能头像使用独立的 skillAvatar 引用。专家配置卡（`kind: 'expert'`）住在工作区的
+   * 该字段不供命令使用；专家配置卡（`kind: 'expert'`）住在工作区的
    * `experts/*.json` 里、不属于任何包，它那一支由渲染点按 agent 名去查那张全局表
-   * （见 `SlashPicker.tsx`）——**按名查这件事不能对所有档开**，技能名与专家名是两个
-   * 命名空间，撞名时会把一位专家的脸画到一行技能上。
+   * （见 `SlashPicker.tsx`）。
    */
   readonly avatar?: AvatarRef | undefined;
-  readonly skillAvatar?: LaunchpadAsset['skillAvatar'];
 }
 
 export interface SlashPickSource {
@@ -99,7 +96,6 @@ export interface SlashPickSource {
    * 路径吃同一份表，否则会出现"清单上没有这条命令，敲下去却被它拦了"。
    */
   readonly commands?: readonly SlashCommand[] | undefined;
-  readonly skills: readonly LaunchpadAsset[];
   readonly experts: readonly LaunchpadAsset[];
   /** 可选：宿主不支持选团队时这一分区整个不出现。 */
   readonly teams?: readonly TeamChoice[] | undefined;
@@ -169,11 +165,10 @@ export function slashAtLineStart(draft: string): boolean {
 }
 
 /**
- * 分区顺序：命令 → 技能 → 召唤专家 → 召唤专家团 → 专家配置卡 → 团队。
+ * 分区顺序：命令 → 召唤专家 → 召唤专家团 → 专家配置卡 → 团队。
  *
  * **命令排在最前**，因为它是这一列里唯一一档"敲下 `/` 本来就是在找它"的东西：
- * 其余五档都是往正文里插一段引用或改这次运行的配法，而命令是一条指令。撞名时命令
- * 让位给技能（`composeSlashCommands`），所以排在前面不会盖掉用户自己装的东西。
+ * 其余各档都是往正文里插一段引用或改这次运行的配法，而命令是一条指令。
  *
  * **召唤那两档排在 mention 那一档之前**，因为它们是真会改变下一轮运行的那两档。
  *
@@ -182,7 +177,6 @@ export function slashAtLineStart(draft: string): boolean {
  */
 export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
   const needle = source.needle.trim().toLowerCase();
-  const skills = source.skills.filter((asset) => matches(needle, asset.id, asset.summary ?? ''));
   /*
    * **自建 Agent 连带落盘的那份配置卡不列第二遍。**
    *
@@ -232,7 +226,6 @@ export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
   );
   return [
     ...commandPicks(source.commands, needle),
-    ...skills.map((asset) => assetPick(asset)),
     ...summonPicks(source.summonExperts, 'summon-expert', needle),
     ...summonPicks(source.summonTeams, 'summon-team', needle),
     ...experts.map((asset) => assetPick(asset)),
@@ -332,17 +325,16 @@ function matches(needle: string, title: string, summary: string): boolean {
 }
 
 /**
- * 一份技能 / 专家卡转换为列表项，保留展示名与技能头像引用。
+ * 一份专家卡转换为列表项，保留展示名。
  *
  * 后台每一条专家都带着这两栏（`expert.list` 走 `expertDisplayOf`），此前这里只写
- * `asset.id`——屏幕上是一排 `engineer`、`product-director`。技能没有这两栏，
- * `personLabelOf` 退回标识，那一档一个字没变。
+ * `asset.id`——屏幕上是一排 `engineer`、`product-director`。
  *
  * **`id` 仍是标识**：选中时要拿它去插 mention / 派活，换成人名当场找不到那份资产。
  */
 function assetPick(asset: LaunchpadAsset): SlashPick {
   return {
-    kind: asset.kind,
+    kind: 'expert',
     id: asset.id,
     title: personLabelOf({
       displayName: asset.displayName,
@@ -350,9 +342,6 @@ function assetPick(asset: LaunchpadAsset): SlashPick {
       fallback: asset.id,
     }),
     summary: asset.summary ?? '',
-    ...(asset.kind === 'skill' && asset.skillAvatar !== undefined
-      ? { skillAvatar: asset.skillAvatar }
-      : {}),
   };
 }
 

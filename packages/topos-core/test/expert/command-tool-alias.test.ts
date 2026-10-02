@@ -23,8 +23,8 @@ const BASE: ExpertConfig = {
   tools: ['Read', 'Bash'],
 };
 
-const UNIX = ['Skill', 'Read', 'Glob', 'Grep', 'Bash'];
-const WINDOWS = ['Skill', 'Read', 'Glob', 'Grep', 'PowerShell'];
+const UNIX = ['Inspect', 'Read', 'Glob', 'Grep', 'Bash'];
+const WINDOWS = ['Inspect', 'Read', 'Glob', 'Grep', 'PowerShell'];
 
 describe('专家白名单里的命令工具', () => {
   it('配置写 Bash、本机注册的是 Bash —— 原样拿到', () => {
@@ -47,7 +47,7 @@ describe('专家白名单里的命令工具', () => {
    * 东西——父代理自己也没有这个工具。
    */
   it('本机一个命令工具都没有 —— 丢掉它，不把降级变成硬失败', () => {
-    const resolved = resolveExpertConfig(BASE, ['Skill', 'Read', 'Glob', 'Grep']);
+    const resolved = resolveExpertConfig(BASE, ['Inspect', 'Read', 'Glob', 'Grep']);
 
     expect(resolved.toolNames).toEqual(['Read']);
   });

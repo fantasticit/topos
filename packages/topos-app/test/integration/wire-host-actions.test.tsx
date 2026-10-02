@@ -57,14 +57,6 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     const reply = await original(method, params);
-    if (method === 'plugin.list') {
-      return [
-        {
-          id: 'fixture-skill',
-          controls: ['skill.list', 'skill.avatar', 'skill.read', 'skill.write', 'skill.remove'],
-        },
-      ];
-    }
     if (method === 'plugin.call' && typeof params?.method === 'string') {
       const controlled = answers[params.method];
       if (controlled instanceof Error) {
@@ -250,76 +242,6 @@ describe('几组能力接到了宿主上', () => {
     });
   });
 
-  it('点一份技能会经 plugin.call 请求 skill.read', async () => {
-    const user = userEvent.setup();
-    const host = stub(createFakeHost(), {
-      'skill.list': [{ name: 'research' }],
-      'skill.read': { name: 'research', body: '# 技能' },
-    });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
-    // 这一页按路由懒加载（`lazy-routes.tsx`），先等它出现。
-    await user.click(await screen.findByRole('tab', { name: '技能' }));
-    await waitUntil(() => document.querySelector('[data-skill-detail="research"]') !== null);
-
-    await user.click(document.querySelector('[data-skill-detail="research"]')!);
-    await waitUntil(() =>
-      host.calls.some((one) => one.method === 'plugin.call' && one.params?.method === 'skill.read'),
-    );
-
-    expect(
-      host.calls.find((one) => one.method === 'plugin.call' && one.params?.method === 'skill.read')
-        ?.params?.params,
-    ).toMatchObject({ name: 'research' });
-  });
-
-  it('确认删除用户技能会经 plugin.call 请求 skill.remove，并带当前工作区', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-    const host = stub(createFakeHost(), {
-      'skill.list': [{ name: 'mapping', origin: 'user', removable: true }],
-      'skill.remove': { name: 'mapping', origin: 'user', removed: true },
-    });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
-    await waitUntil(() => document.querySelector('[data-asset-remove="mapping"]') !== null);
-
-    await user.click(document.querySelector('[data-asset-remove="mapping"]')!);
-    await user.click(document.querySelector('[data-asset-remove-confirm="mapping"]')!);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'skill.remove',
-      ),
-    );
-
-    expect(
-      host.calls.find(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'skill.remove',
-      )?.params?.params,
-    ).toMatchObject({ name: 'mapping', workspaceId: 'main' });
-  });
-
-  it('删除一个技能后即使重读短暂失败，其余技能也不会被整表清空', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-    const host = stub(createFakeHost(), {
-      'skill.list': [{ name: 'mapping', origin: 'user', removable: true }, { name: 'research' }],
-      'skill.remove': { name: 'mapping', origin: 'user', removed: true },
-    });
-    const call = host.call.bind(host);
-    let skillLists = 0;
-    host.call = async (method, params) => {
-      if (method === 'plugin.call' && params?.method === 'skill.list' && ++skillLists > 1) {
-        throw new Error('watcher is refreshing');
-      }
-      return call(method, params);
-    };
-    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
-    await waitUntil(() => document.querySelector('[data-asset-remove="mapping"]') !== null);
-
-    await user.click(document.querySelector('[data-asset-remove="mapping"]')!);
-    await user.click(document.querySelector('[data-asset-remove-confirm="mapping"]')!);
-    await waitUntil(() => document.querySelector('[data-asset-id="mapping"]') === null);
-
-    expect(document.querySelector('[data-asset-id="research"]')).not.toBeNull();
-  });
-
   it('确认删除第三方专家会问一句 summon.remove，并带专家类型', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const host = stub(createFakeHost(), {
@@ -393,71 +315,4 @@ describe('几组能力接到了宿主上', () => {
       id: 'acme',
     });
   });
-
-  it('编辑器里保存会经 plugin.call 请求 skill.write，带着改后的正文', async () => {
-    const user = userEvent.setup();
-    const host = stub(createFakeHost(), {
-      'skill.list': [{ name: 'research', origin: 'workspace', removable: true }],
-      'skill.read': { name: 'research', body: '原正文' },
-      'skill.write': { name: 'research' },
-    });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
-    // 这一页按路由懒加载（`lazy-routes.tsx`），先等它出现。
-    await user.click(await screen.findByRole('tab', { name: '技能' }));
-    await waitUntil(() => document.querySelector('[data-skill-detail="research"]') !== null);
-
-    await user.click(document.querySelector('[data-skill-detail="research"]')!);
-    await waitUntil(() => document.querySelector('[data-asset-mode="source"]') !== null);
-    await user.click(document.querySelector('[data-asset-mode="source"]')!);
-    await waitUntil(
-      () =>
-        document.querySelector('[data-asset-body]')?.getAttribute('contenteditable') === 'true' &&
-        document.activeElement?.getAttribute('data-asset-body') === 'true',
-    );
-    await user.keyboard('改了');
-    await user.click(document.querySelector('[data-asset-save="research"]')!);
-    await waitUntil(() =>
-      host.calls.some(
-        (one) => one.method === 'plugin.call' && one.params?.method === 'skill.write',
-      ),
-    );
-
-    expect(
-      host.calls.find((one) => one.method === 'plugin.call' && one.params?.method === 'skill.write')
-        ?.params?.params,
-    ).toMatchObject({ body: '原正文改了' });
-  });
-});
-
-it('技能头像通过宿主加载，使用按钮进入新草稿并附上技能但不发送', async () => {
-  const user = userEvent.setup();
-  const avatar = { workspaceId: 'main', name: 'apple-notes', path: '_icon.png', revision: 'v1' };
-  const host = stub(createFakeHost(), {
-    'skill.list': [{ name: avatar.name, displayName: '备忘录', avatar }],
-    'skill.avatar': { mediaType: 'image/png', bytes: 'aWNvbg==' },
-    'session.create': { sessionId: 'new-skill-task', workspaceId: 'main', phase: 'idle' },
-    'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
-  });
-  render(
-    <App
-      bridge={host}
-      initial={{ ...initialState(), route: 'expert-skills', currentSessionId: 's1' }}
-    />,
-  );
-  await user.click(screen.getByRole('tab', { name: '技能' }));
-  await waitUntil(() => document.querySelector('[data-skill-avatar="image"] img') !== null);
-  expect(
-    host.calls.find((one) => one.method === 'plugin.call' && one.params?.method === 'skill.avatar')
-      ?.params?.params,
-  ).toEqual({ workspaceId: avatar.workspaceId, name: avatar.name, path: avatar.path });
-  await user.click(document.querySelector('[data-use-skill="apple-notes"]')!);
-  await waitUntil(
-    () =>
-      document.querySelector('[data-mention-kind="skill"][data-mention-id="apple-notes"]') !== null,
-  );
-  expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('launchpad');
-  expect(document.querySelector('[data-main]')?.getAttribute('data-session-id')).toBe(
-    'new-skill-task',
-  );
-  expect(host.calls.filter((one) => one.method === 'session.submit')).toEqual([]);
 });

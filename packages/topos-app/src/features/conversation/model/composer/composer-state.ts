@@ -9,7 +9,6 @@ export interface ComposerState {
   readonly workspaceId: string;
   readonly currentSessionId: string | null;
   readonly sandboxMode: SandboxChoice;
-  readonly pendingSkill: string;
   readonly pendingPrompt: string;
   readonly composerSendShortcut: ComposerSendShortcut;
   readonly appShortcuts: { readonly stopGeneration: string };
@@ -17,7 +16,6 @@ export interface ComposerState {
 export type ComposerAction =
   | { readonly type: 'workspace'; readonly workspaceId: string }
   | { readonly type: 'sandbox'; readonly sandboxMode: SandboxChoice }
-  | { readonly type: 'compose-skill'; readonly skill: string }
   | {
       readonly type: 'compose-prompt';
       readonly text: string;
@@ -25,7 +23,7 @@ export type ComposerAction =
     }
   | { readonly type: 'composer-send-shortcut'; readonly shortcut: ComposerSendShortcut }
   | { readonly type: 'open-settings'; readonly pane?: 'appearance' | 'model' }
-  | { readonly type: 'route'; readonly route: 'skills' };
+  | { readonly type: 'route'; readonly route: string };
 export interface ComposerUploads<T> {
   readonly uploadFile: UploadFile<T>;
   readonly uploadFilePath: UploadFilePath;

@@ -79,7 +79,7 @@ describe('提示词格的剪贴板', () => {
   /** 引用与空行混在一起：芯片要还原，空行也要留着，两件事不能顾此失彼。 */
   it('引用与空行混排时，芯片还原且空行留着', async () => {
     const seen: string[] = [];
-    const source = '@skill{research}\n\n看一下这个\n\n结束';
+    const source = '@expert{researcher}\n\n看一下这个\n\n结束';
     const view = render(<Harness seen={seen} />);
 
     pasteText(surfaceOf(view.container), source);
@@ -87,7 +87,7 @@ describe('提示词格的剪贴板', () => {
     await waitFor(() => {
       expect(seen.at(-1)).toBe(source);
     });
-    expect(view.container.querySelector('[data-mention-kind="skill"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-mention-kind="expert"]')).not.toBeNull();
   });
 
   it('复制出去的纯文本，空行不膨胀', async () => {

@@ -7,7 +7,7 @@
  * 而两个宿主各是一个。抽成共享常量会把「部署级决定」偷偷变成「库的缺省」，
  * 那正好是那条裁决要防的形态。
  *
- * 值取只读那一套（`Read` / `Glob` / `Grep` / `Bash`，加一个「装了就给」的 `Skill`），
+ * 值取只读那一套（`Read` / `Glob` / `Grep` / `Bash`）；插件工具由运行贡献追加，
  * `mode` 走 `resolveExpertConfig` 的缺省 `read-only`。代价如实说：一个第三方专家团
  * 里的「工程师」在这里写不了文件，它会说「我没有这个工具」——这个方向的失败看得见，
  * 反过来那个方向看不见。
@@ -20,5 +20,5 @@ import type { ExpertPackageDefaults } from '@topos/core';
 
 export const EXPERT_PACKAGE_DEFAULTS: ExpertPackageDefaults = Object.freeze({
   tools: Object.freeze(['Read', 'Glob', 'Grep', 'Bash']),
-  optionalTools: Object.freeze(['Skill']),
+  optionalTools: Object.freeze([]),
 });

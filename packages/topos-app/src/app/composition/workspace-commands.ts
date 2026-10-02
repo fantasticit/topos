@@ -22,7 +22,6 @@ import { answeredPartsOf, headRequest } from '@/features/conversation/model/inde
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
-export { useAppAssetCatalogRefresh } from '@/app/composition/use-app-asset-catalog-refresh.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 import type { buildPayload } from '@/shared/lib/slash.js';
 import type { AppAction } from './app-state.js';

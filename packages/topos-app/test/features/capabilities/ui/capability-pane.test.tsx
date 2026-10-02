@@ -93,7 +93,7 @@ describe('宿主发来的能力块清单', () => {
       ...WIRE,
       { id: 42 },
       'not an object',
-      { id: 'skill', packageName: '@topos/plugin-skill', enabled: true },
+      { id: 'fixture', packageName: '@fixture/plugin', enabled: true },
     ]);
 
     expect(rows.map((one) => one.id)).toEqual([
@@ -102,7 +102,7 @@ describe('宿主发来的能力块清单', () => {
       'team',
       'workflow',
       'memory',
-      'skill',
+      'fixture',
     ]);
     expect(rows.find((one) => one.id === 'subagent')?.blockedBy).toBe('work');
     /*
@@ -110,7 +110,7 @@ describe('宿主发来的能力块清单', () => {
      * 一台一切正常的机器上，八块全被画成"用户自己关掉的"，而开关摆的是「启用」
      * ——点下去只是把一条本来就不存在的停用记录删掉，界面上什么都不变。
      */
-    expect(rows.find((one) => one.id === 'skill')?.selfEnabled).toBe(true);
+    expect(rows.find((one) => one.id === 'fixture')?.selfEnabled).toBe(true);
   });
 
   it('宿主不认识 capability.list 时给空表——那一栏空着，别的什么都不该受影响', () => {

@@ -25,7 +25,7 @@ export { createNodeExpertSource, type NodeExpertSourceOptions } from './expert-s
  */
 export { readExpertPackage, type NodeExpertPackage } from './expert-package.js';
 /*
- * 技能那一整块（来源、解压、安装、`skill_install`）搬去了 `@topos/plugin-skill`。
+ * 可复用指令资产的来源、解压与安装均由能力所有者提供。
  * 目录布局（`<ws>/skills/<name>/SKILL.md`）与 `SKILL_FILE_NAME` / `USER_SKILLS_DIRNAME`
  * 两个名字留下——前者在 `WorkspacePaths.skills` 上，后两个在 `@topos/core/protocol` 里，
  * 都是**布局**不是能力，插件没装的时候那条路径照样存在。

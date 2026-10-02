@@ -87,7 +87,7 @@ async function wiringOf(
     'life-1',
     10,
     { source: { list: async () => [] }, packages: [], count: 0, definitions: new Map() } as never,
-    { extensions: {}, promptVars: {} },
+    { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },
     [],
     { modelBindings: { resolve: () => undefined } },
     {},

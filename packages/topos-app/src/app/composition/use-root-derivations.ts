@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 
 import { retrieveArtifact, retrieveThumbnail } from '@/app/composition/app-flows.js';
-import { composeSkillTask, composeTask } from '@/app/composition/compose-task.js';
+import { composeTask } from '@/app/composition/compose-task.js';
 import type { HistoricalRun } from '@/app/composition/use-history-durations.js';
 import { localPagePreviewOf, type LiveAction } from '@/app/composition/live-state.js';
 import { subagentLogPortOf } from '@/app/composition/subagent-log.js';
@@ -23,7 +23,7 @@ import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appe
 import { titledSessions } from '@/features/conversation/model/index.js';
 import { createConversationService } from '@/features/conversation/data/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
-import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
+import { createCatalogService } from '@/features/skill-catalog/data/index.js';
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
 
 export function useLatestRef<T>(value: T) {
@@ -35,7 +35,7 @@ export function useLatestRef<T>(value: T) {
 export function useAppServices(bridge: HostBridge | undefined) {
   const workspaceService = useMemo(() => createWorkspaceService(bridge), [bridge]);
   const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);
-  const catalogService = useMemo(() => createSkillCatalogService(bridge), [bridge]);
+  const catalogService = useMemo(() => createCatalogService(bridge), [bridge]);
   const conversationService = useMemo(() => createConversationService(bridge), [bridge]);
   return { workspaceService, preferenceService, catalogService, conversationService };
 }
@@ -176,15 +176,11 @@ export function conversationOverlaySurfaces(catalog: readonly PluginCatalogRow[]
   );
 }
 
-export function useLaunchpadAssets(
-  skills: readonly ListedAsset[],
-  experts: readonly ListedAsset[],
-  workspaceId: string,
-) {
-  return useMemo(() => assetsOf(skills, experts, workspaceId), [skills, experts, workspaceId]);
+export function useLaunchpadAssets(experts: readonly ListedAsset[], workspaceId: string) {
+  return useMemo(() => assetsOf(experts, workspaceId), [experts, workspaceId]);
 }
 
-/** 「用这句话开一个任务」与「带这个技能开一个任务」，交给插件页与目录页。 */
+/** 「用这句话开一个任务」，交给插件页与目录页。 */
 export function useComposeHandlers(
   ...args: Parameters<typeof composeTask> extends [string, ...infer Rest] ? Rest : never
 ) {
@@ -193,9 +189,6 @@ export function useComposeHandlers(
     () => ({
       onCompose: (text: string) => {
         void composeTask(text, bridge, workspaceId, workspaces, dispatch, liveDispatch);
-      },
-      onUseSkill: (skill: string) => {
-        void composeSkillTask(skill, bridge, workspaceId, workspaces, dispatch, liveDispatch);
       },
     }),
     [bridge, workspaceId, workspaces, dispatch, liveDispatch],

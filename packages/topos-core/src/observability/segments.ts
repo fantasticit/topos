@@ -108,7 +108,7 @@ export interface ScannedToolCall {
   readonly name: string;
   /** 发起这次调用的 `assistant.message` 的日志序号。 */
   readonly seq: number;
-  /** 模型给的入参，原样。`Skill ✓ research` 这一栏没有它就写不出来。 */
+  /** 模型给的入参，原样。工具明细没有它就写不出具体目标。 */
   readonly input?: unknown;
   /** 入参不是合法 JSON 时模型吐出来的原文。有它即 `input` 必然缺席。 */
   readonly malformedInput?: string;

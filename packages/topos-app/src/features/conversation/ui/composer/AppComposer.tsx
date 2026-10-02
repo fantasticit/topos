@@ -56,7 +56,6 @@ import type { SummonPort, TeamPicker } from '@/features/skill-catalog/applicatio
 import { SummonChip, handleSlashKey } from '@/features/skill-catalog/index.js';
 import {
   listedExperts,
-  listedSkills,
   rosterOf,
   slashAtLineStart,
   slashEffectOf,
@@ -421,21 +420,13 @@ export function AppComposer(props: {
    * 召唤。**不给即 `/` 里那两分区、`+` 里那两档与下方那枚芯片全都不出现。**
    *
    * 它与 `teamPicker` 是同一类东西（一次真的状态变更，落在宿主同一个字段上、互斥），
-   * 与技能 / 专家配置卡那两档不是：那两档走 `placeMention`，往编辑器里插一段文本。
+   * 与普通文本候选不同：这一档会改变宿主会话状态。
    */
   summon?: SummonPort;
   /**
-   * 别的页面选中、等着插进来的那一份技能标识。**空串即没有。**
-   *
-   * 走的就是 `+` 号那一档用的同一条路（`placeMention`），不另造一条——另造一条的
-   * 后果是两处插芯片的行为慢慢分叉，而分叉不会有任何东西报错。
-   */
-  pendingSkill?: string;
-  /**
    * 召唤时带进来的那句开场白。**空串即没有。**
    *
-   * 与 `pendingSkill` 是两个入口而不是一个：那一个插 mention 节点，这一个填裸文本。
-   * 复用那一条的结果是开场白变成一枚指向不存在技能的芯片，而不报错。
+   * 它填的是用户可继续编辑的裸文本。
    */
   pendingPrompt?: string;
   /**
@@ -445,8 +436,7 @@ export function AppComposer(props: {
    * 也不写会话日志），而拦截只发生在提交那一下。转录里那些**历史**消息一律不查这张
    * 表——同一条历史在装 / 不装某插件时必须长得一样（见 `slash.ts` 的 `HISTORY_COMMANDS`）。
    *
-   * 与技能撞名的那些在这里被 `composeSlashCommands` 挡掉：技能是用户自己装的，
-   * 优先级更高。
+   * 与运行时保留名撞名的命令会被 `composeSlashCommands` 挡掉。
    */
   commands?: readonly SlashCommand[];
   /** 固定到外部运行时的会话：保留文件能力，收起只对主模型生效的装配项。 */
@@ -534,18 +524,9 @@ export function AppComposer(props: {
       openSummonRef.current?.();
     }
   }, [listing]);
-  /*
-   * 接住别处选中的那一份技能。
-   *
-   * **消费掉之后立刻回报**（发一个空串回去），否则每次重渲染都会再插一枚芯片——
-   * 同一份技能被装载好几遍，而模型那边只会觉得这段指令重复得莫名其妙。
-   *
-   * 用 ref 拿 `dispatch` 是因为它每次渲染都是新函数，进依赖数组会变成每渲染一次
-   * 插一枚（与上面那个 `openTeamsRef` 同一条理由）。
-   */
+  /* 用 ref 拿 `dispatch`，避免待填文本 effect 因函数身份变化重复执行。 */
   const dispatchRef = useRef(props.dispatch);
   dispatchRef.current = props.dispatch;
-  const pendingSkill = props.pendingSkill ?? '';
   /*
    * **要等编辑器真的挂上。** 它是 `immediatelyRender: false` 的，第一次渲染时
    * `editorRef.current` 还是 `null`——不等的话这一枚芯片静静地落空，而用户看到的是
@@ -565,20 +546,6 @@ export function AppComposer(props: {
     initializedRecipient.current = true;
     queueMicrotask(() => editorRef.current?.setRecipient({ kind: 'agent', ...initialRecipient }));
   }, [editorReady, initialRecipient]);
-  useEffect(() => {
-    if (pendingSkill === '' || !editorReady) {
-      return;
-    }
-    /*
-     * **推到微任务里再插。** 编辑器的 `setContent` 内部走 `flushSync`，而在
-     * effect 里直接调它会撞上 React 的「已经在渲染中」警告。往后挪一拍不改变行为，
-     * 只是让它落在渲染之外——用户视角上仍是同一帧。
-     */
-    queueMicrotask(() => {
-      editorRef.current?.insertMention({ kind: 'skill', id: pendingSkill, label: pendingSkill });
-      dispatchRef.current({ type: 'compose-skill', skill: '' });
-    });
-  }, [pendingSkill, editorReady]);
   /*
    * 接住召唤开场白、提交失败原文或队列撤回项。与上面同理：等编辑器真的
    * 挂上（`immediatelyRender: false`）、推到微任务里再填（`setContent` 内部走
@@ -652,7 +619,7 @@ export function AppComposer(props: {
     /*
      * **团队与召唤这两支不走 mention。**
      *
-     * 技能与专家配置卡选中后插一段 `@skill{x}` 文本，模型可看可不看；团队与召唤是
+     * 可引用资产选中后插入结构化 mention 文本，模型可看可不看；团队与召唤是
      * 真的状态变更——带不带团队决定这次运行装不装黑板、装不装编排权闸门、系统提示词
      * 里有没有团章；召唤决定装不装那位专家的正文、进不进他那几份技能。全都在装配
      * 那一刻定死，一段文本改变不了它们。顺手把它改成 mention 的效果是「用户选了，
@@ -713,17 +680,12 @@ export function AppComposer(props: {
   const files = matchingFiles(props.files ?? [], atNeedle ?? '');
   const teamAgents = teamAgentsOf(props.summon, atNeedle);
   const recipients = recipientChoices(props.recipients, atNeedle);
-  const skills = listedSkills(props.assets ?? []);
   const experts = listedExperts(props.assets ?? []);
   /*
    * **这一份算一次，清单与提交路径都吃它。** 两处各算一次的后果是"清单上没有这条
-   * 命令，敲下去却被它拦了"——而两边的技能名单本来就来自同一个 `props.assets`，
-   * 分头算只会制造漂移的机会。
+   * 命令，敲下去却被它拦了"。保留名已经由 Host 按激活插件和工作区统一裁决。
    */
-  const commands = composeSlashCommands(
-    props.commands ?? [],
-    skills.map((asset) => asset.id),
-  );
+  const commands = composeSlashCommands(props.commands ?? [], []);
   const picks =
     needle === undefined
       ? []
@@ -740,7 +702,6 @@ export function AppComposer(props: {
            * （见上面那条「清单与提交路径吃同一份」的理由）。
            */
           commands: slashAtLineStart(draft) ? commands : [],
-          skills,
           experts,
           // **选不动就不列**：`onPickTeam` 缺席时那几行点下去什么都不会发生。
           teams: pickTeam === undefined ? [] : (props.teamPicker?.teamChoices ?? []),
@@ -977,15 +938,7 @@ export function AppComposer(props: {
                           />
                         )
                       }
-                      assets={props.assets ?? []}
                       {...(props.summon === undefined ? {} : { summon: props.summon })}
-                      onPickSkill={(id) => {
-                        placeMention({ kind: 'skill', id, label: id });
-                      }}
-                      onManageSkills={() => {
-                        setPlusOpen(false);
-                        props.dispatch({ type: 'route', route: 'skills' });
-                      }}
                       onOpenChange={setPlusOpen}
                     />
                   </HiddenInExternalSession>

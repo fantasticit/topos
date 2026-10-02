@@ -1,20 +1,19 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from 'antd';
-import { CaretRight, Plus, Robot, Sparkle, UsersThree } from '@phosphor-icons/react';
+import { CaretRight, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/composer/composer-plus.module.css';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
-import { SkillPicker, SummonPicker } from '@/features/skill-catalog/index.js';
+import { SummonPicker } from '@/features/skill-catalog/index.js';
 import type { SummonCard } from '@/features/skill-catalog/model/index.js';
-import { listedSkills, type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
 import { cx } from '@/shared/lib/cx.js';
 import { useDismiss } from '@/shared/lib/use-dismiss.js';
 import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import menu from '@/shared/ui/composer-menu.module.css';
 
 /**
- * `+` 里有哪几档。**技能恒在，召唤那两档由数据点亮。**
+ * `+` 里除附件外，召唤两档由数据点亮。
  *
  * ## 这不是把撤掉的那套搬回来
  *
@@ -33,7 +32,7 @@ import menu from '@/shared/ui/composer-menu.module.css';
  * 第三条尤其要紧：`AppComposer.tsx` 那条注释写死过它的反面——「用户选了，界面上有个
  * 漂亮的芯片，而运行时一切照旧」，且不报错。
  */
-type PlusPane = 'root' | 'skill' | 'summon-expert' | 'summon-team';
+type PlusPane = 'root' | 'summon-expert' | 'summon-team';
 
 /** 召唤那两档各自的样子。**一张表，两处（档位按钮与二级面板）读同一份。** */
 const SUMMON_PANES = [
@@ -51,9 +50,6 @@ const SUMMON_PANES = [
  */
 export function ComposerPlus(props: {
   renderAttachment?: ((close: () => void) => ReactNode) | undefined;
-  assets: readonly LaunchpadAsset[];
-  onPickSkill: (id: string) => void;
-  onManageSkills: () => void;
   onOpenChange?: (open: boolean) => void;
   /**
    * 召唤。**不给即那两档整个不出现**——摆一个点了没反应的入口比不摆更糟。
@@ -65,7 +61,6 @@ export function ComposerPlus(props: {
 }) {
   const [pane, setPane] = useState<PlusPane | null>(null);
   const [query, setQuery] = useState('');
-  const skills = listedSkills(props.assets);
   const setOpen = (next: PlusPane | null) => {
     setPane(next);
     props.onOpenChange?.(next !== null);
@@ -107,16 +102,6 @@ export function ComposerPlus(props: {
             {props.renderAttachment?.(() => setOpen(null))}
             {pane === null ? null : (
               <>
-                <PlusEntry
-                  pane="skill"
-                  label="技能"
-                  icon={Sparkle}
-                  active={pane === 'skill'}
-                  onOpen={(next) => {
-                    setPane(next);
-                    props.onOpenChange?.(true);
-                  }}
-                />
                 {SUMMON_PANES.filter((entry) => cardsOf(entry.pane).length > 0).map((entry) => (
                   <PlusEntry
                     key={entry.pane}
@@ -133,23 +118,6 @@ export function ComposerPlus(props: {
               </>
             )}
           </div>
-          {pane === 'skill' ? (
-            <SkillPicker
-              skills={skills}
-              query={query}
-              nested
-              onQuery={setQuery}
-              onPick={(id) => {
-                props.onPickSkill(id);
-                setOpen(null);
-                setQuery('');
-              }}
-              onManage={() => {
-                setOpen(null);
-                props.onManageSkills();
-              }}
-            />
-          ) : null}
           {pane === 'summon-expert' || pane === 'summon-team' ? (
             <SummonPicker
               cards={cardsOf(pane)}
@@ -178,7 +146,7 @@ export function ComposerPlus(props: {
 function PlusEntry(props: {
   pane: PlusPane;
   label: string;
-  icon: typeof Sparkle;
+  icon: typeof Robot;
   active: boolean;
   onOpen: (pane: PlusPane) => void;
 }) {

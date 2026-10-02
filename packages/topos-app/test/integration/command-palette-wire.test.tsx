@@ -83,7 +83,7 @@ function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
         },
       ];
     }
-    if (['skill.list', 'expert.list'].includes(method)) {
+    if (method === 'expert.list') {
       return [];
     }
     return { ok: true };
@@ -293,9 +293,9 @@ it('标题栏的放大镜就是面板入口，侧栏里不再单独摆搜索框'
 
   expect(document.querySelector('[data-session-search]')).toBeNull();
   expect(
-    document.querySelector('[data-shell-titlebar]')?.contains(
-      document.querySelector('[data-session-search-toggle]'),
-    ),
+    document
+      .querySelector('[data-shell-titlebar]')
+      ?.contains(document.querySelector('[data-session-search-toggle]')),
   ).toBe(true);
   fireEvent.click(document.querySelector('[data-session-search-toggle]') as Element);
   expect(document.querySelector('[data-palette]')).not.toBeNull();

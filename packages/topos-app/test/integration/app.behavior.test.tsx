@@ -154,64 +154,23 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-local-user]')).toBeNull();
   });
 
-  it('斜杠列出全部技能和专家，不按工作区裁剪', async () => {
+  it('斜杠列出全部专家，不按工作区裁剪', async () => {
     const user = userEvent.setup();
     render(
       <App
         initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
         assets={[
-          { kind: 'skill', id: 's-w1', workspaceId: 'w1' },
-          { kind: 'skill', id: 's-w2', workspaceId: 'w2' },
           { kind: 'expert', id: 'e-w1', workspaceId: 'w1' },
+          { kind: 'expert', id: 'e-w2', workspaceId: 'w2' },
         ]}
       />,
     );
     await typeComposer(user, '/');
-    expect(document.querySelector('[data-asset-id="s-w1"]')).not.toBeNull();
-    expect(document.querySelector('[data-asset-id="s-w2"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-menu] [data-asset-id="e-w1"]')).not.toBeNull();
-    expect(document.querySelector('[data-slash-section="skills"]')).not.toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-asset-id="e-w2"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-section="experts"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-section="commands"]')).toBeNull();
     expect(document.querySelector('[data-slash-command]')).toBeNull();
-  });
-
-  it('加号打开技能目录，可搜索，管理技能进「插件」页的技能档', async () => {
-    const user = userEvent.setup();
-    render(
-      <App
-        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[
-          { kind: 'skill', id: 'alpha', workspaceId: 'w1', summary: 'alpha-doc' },
-          { kind: 'skill', id: 'beta', workspaceId: 'w2' },
-        ]}
-      />,
-    );
-    await user.click(document.querySelector('[data-skill-toggle]')!);
-    expect(document.querySelector('[data-plus-menu] [data-plus-item="skill"]')).not.toBeNull();
-    // 专家与团队两档已撤（不再由用户在发消息前手工挑）；`+` 里只剩技能。
-    expect(document.querySelector('[data-plus-menu] [data-plus-item="expert"]')).toBeNull();
-    expect(document.querySelector('[data-plus-menu] [data-plus-item="team"]')).toBeNull();
-    expect(document.querySelector('[data-plus-item="files"]')).toBeNull();
-    expect(document.querySelector('[data-plus-item="mode"]')).toBeNull();
-    expect(document.querySelector('[data-plus-item="connectors"]')).toBeNull();
-    await user.click(document.querySelector('[data-plus-item="skill"]')!);
-    expect(document.querySelector('[data-skill-menu] [data-asset-id="alpha"]')).not.toBeNull();
-    expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
-    expect(document.querySelector('[data-skill-menu] [data-skill-summary]')).not.toBeNull();
-    await user.type(document.querySelector('[data-skill-search]')!, 'bet');
-    expect(document.querySelector('[data-skill-menu] [data-asset-id="alpha"]')).toBeNull();
-    expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
-    await user.click(document.querySelector('[data-skill-manage]')!);
-    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
-    await waitFor(() => expect(document.querySelector('[data-view="plugins"]')).not.toBeNull());
-    // **落在技能那一档**：落在一页能力开关上的话，用户读完仍然不知道技能在哪。
-    expect(
-      document
-        .querySelector('[data-tab="skills"]')
-        ?.closest('[role="tab"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
   });
 
   it('输入卡内可选模型，配置自定义模型打开设置', async () => {
@@ -346,7 +305,7 @@ describe('信息架构', () => {
       <App
         initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
         assets={[
-          { kind: 'skill', id: 's-w1', workspaceId: 'w1' },
+          { kind: 'expert', id: 'e-w1', workspaceId: 'w1' },
           { kind: 'expert', id: 'e-other', workspaceId: 'w2' },
         ]}
       />,
@@ -354,9 +313,9 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-empty-thread="false"]')).not.toBeNull();
     expect(document.querySelector('[data-industry]')).toBeNull();
     await typeComposer(user, '/');
-    expect(document.querySelector('[data-asset-id="s-w1"]')).not.toBeNull();
+    expect(document.querySelector('[data-asset-id="e-w1"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-menu] [data-asset-id="e-other"]')).not.toBeNull();
-    expect(launchpadEntries([{ kind: 'skill', id: 'x', workspaceId: 'w2' }], 'w1')).toEqual([]);
+    expect(launchpadEntries([{ kind: 'expert', id: 'x', workspaceId: 'w2' }], 'w1')).toEqual([]);
   });
 });
 
@@ -676,36 +635,6 @@ describe('转录呈现', () => {
     expect(document.querySelector('[data-row="notice"]')).toBeNull();
     expect(document.querySelector('[data-row="unknown"]')).toBeNull();
     expect(document.querySelector('[data-md]')).not.toBeNull();
-  });
-
-  it('用户发出技能后气泡变成胶囊，不是纯文本斜杠', async () => {
-    render(
-      <App
-        initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
-        transcript={{
-          lastSeq: 1,
-          seen: new Set<string>(),
-          rows: [
-            {
-              id: 'u',
-              kind: 'text',
-              frozen: true,
-              seq: 1,
-              role: 'user',
-              text: '/slide-generator-skill 生成幻灯片',
-              preview: '/slide-generator-skill 生成幻灯片',
-            },
-          ],
-        }}
-      />,
-    );
-    await waitFor(() => {
-      expect(
-        document.querySelector(
-          '[data-role="user"] [data-mention-kind="skill"][data-mention-id="slide-generator-skill"]',
-        ),
-      ).not.toBeNull();
-    });
   });
 
   it('对话末尾不再追加会话级产物汇总', () => {

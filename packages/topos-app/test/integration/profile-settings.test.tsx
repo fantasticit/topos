@@ -209,12 +209,11 @@ describe('设置里的个人资料页', () => {
     });
   });
 
-  it('工具与技能排行按次数降序摆出来', async () => {
+  it('工具排行按次数降序摆出来', async () => {
     renderApp({
       ...READY,
       'stats.overview': overviewOf({
         tools: { Read: 2, Bash: 9 },
-        skills: { 'systematic-debugging': 4 },
       }),
     });
 
@@ -226,11 +225,6 @@ describe('设置里的个人资料页', () => {
       ].map((node) => node.getAttribute('data-name'));
       expect(names).toEqual(['Bash', 'Read']);
     });
-    expect(
-      document
-        .querySelector('[data-rank-group="skills"] [data-rank-item]')
-        ?.getAttribute('data-value'),
-    ).toBe('4');
   });
 
   /**

@@ -227,9 +227,9 @@ function DockCardHead(props: {
       </span>
       <span className={styles.rowText ?? ''}>
         {/*
-         * **标题里有引用就画成芯片**，别把 `@skill{lark-slides-pro}` 这串内部文法摆给
+         * **标题里有引用就画成芯片**，别把内部 mention 文法摆给
          * 用户看（`rules/user-facing-copy.md` 禁令一）。工作项的标题来自用户那句话，
-         * 里面本来就可能挂着技能、专家、文件的引用。
+         * 里面本来就可能挂着专家、文件等引用。
          *
          * 悬浮提示只吃字符串，因此走 `mentionPlainText`——那个函数的注释逐字写着
          * 这个场景：花括号原样摆出去，读屏软件会一个字符一个字符念出来。

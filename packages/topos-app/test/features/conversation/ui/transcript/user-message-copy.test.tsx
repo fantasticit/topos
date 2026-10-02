@@ -1,9 +1,9 @@
 /**
  * **用户自己那句话，要能原样再发一次。**
  *
- * 屏幕上技能、文件、专家都是芯片；鼠标划选拿到的只是芯片的**显示名**，粘回输入框是一行
+ * 屏幕上文件、专家等引用都是芯片；鼠标划选拿到的只是芯片的**显示名**，粘回输入框是一行
  * 裸字，引用整个没了——而那行字读起来跟原句一模一样，用户看不出自己刚刚丢了什么。
- * 所以这颗按钮交出去的必须是**输入框文法**（`@skill{...}`），不是屏幕上的人话。
+ * 所以这颗按钮交出去的必须是**输入框文法**，不是屏幕上的人话。
  *
  * 往返的另一半（粘回去还原成芯片）在 `composer/composer-mention-paste.test.tsx`。
  *
@@ -102,14 +102,14 @@ describe('复制用户消息', () => {
     const clipboard = stubClipboard();
     render(
       <TranscriptPane
-        transcript={userTranscript('@skill{ai-nslide-skill} 制作一份 12 页的材料')}
+        transcript={userTranscript('@expert{writer} 制作一份 12 页的材料')}
         session={undefined}
       />,
     );
 
     await clickCopy();
 
-    expect(clipboard.written).toEqual(['@skill{ai-nslide-skill} 制作一份 12 页的材料']);
+    expect(clipboard.written).toEqual(['@expert{writer} 制作一份 12 页的材料']);
   });
 
   it('文件与专家的标识和名字都留在剪贴板里', async () => {
@@ -133,27 +133,14 @@ describe('复制用户消息', () => {
     const clipboard = stubClipboard();
     render(
       <TranscriptPane
-        transcript={userTranscript('@skill{research} 帮我做三件事：\n1. A\n2. B')}
+        transcript={userTranscript('@expert{researcher} 帮我做三件事：\n1. A\n2. B')}
         session={undefined}
       />,
     );
 
     await clickCopy();
 
-    expect(clipboard.written).toEqual(['@skill{research} 帮我做三件事：\n1. A\n2. B']);
-  });
-
-  /**
-   * 老日志里那句 `/research 你好` 屏幕上已经被补成芯片。剪贴板里若还是旧记法，
-   * 复制出去的就不是屏幕上看见的那句话。
-   */
-  it('老日志的斜杠记法先归一，再进剪贴板', async () => {
-    const clipboard = stubClipboard();
-    render(<TranscriptPane transcript={userTranscript('/research 你好')} session={undefined} />);
-
-    await clickCopy();
-
-    expect(clipboard.written).toEqual(['@skill{research} 你好']);
+    expect(clipboard.written).toEqual(['@expert{researcher} 帮我做三件事：\n1. A\n2. B']);
   });
 
   it('写进去了才认，按钮上才有那一格', async () => {
@@ -278,12 +265,15 @@ describe('复制用户消息', () => {
   it('没有时刻的历史消息照样复制得走', async () => {
     const clipboard = stubClipboard();
     render(
-      <TranscriptPane transcript={userTranscript('@skill{research} 你好')} session={undefined} />,
+      <TranscriptPane
+        transcript={userTranscript('@expert{researcher} 你好')}
+        session={undefined}
+      />,
     );
 
     await clickCopy();
 
-    expect(clipboard.written).toEqual(['@skill{research} 你好']);
+    expect(clipboard.written).toEqual(['@expert{researcher} 你好']);
   });
 
   it('有时刻时复制与时刻在同一行', () => {

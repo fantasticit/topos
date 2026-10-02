@@ -32,7 +32,6 @@ export function createFakeHost(): HostBridge & {
       if (
         method === 'workspace.list' ||
         method === 'session.list' ||
-        method === 'skill.list' ||
         method === 'expert.list' ||
         method === 'appearance.theme-packs'
       ) {

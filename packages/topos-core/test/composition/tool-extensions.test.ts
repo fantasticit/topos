@@ -156,6 +156,18 @@ describe('工具贡献的装配', () => {
     expect(seen.map((tool) => tool.name)).toEqual(['ext_noop']);
   });
 
+  it('扩展可把本轮实际存在的工具追加到专家白名单，缺席项不会凭空出现', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const agent = createAgent(fixture.run, {
+      ...BASE,
+      tools: [NOOP, { ...NOOP, name: 'hidden' }],
+      expert: { toolNames: ['hidden'] },
+      optionalExpertToolNames: ['ext_noop', 'not-installed'],
+    });
+
+    expect(agent.tools.map((tool) => tool.name)).toEqual(['hidden', 'ext_noop']);
+  });
+
   it('最终化器在 agentExtensions 追加工具后运行并决定模型实际拿到的工具对象', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const late = { ...NOOP, description: '派生运行扩展后置贡献的同名宿主工具' };

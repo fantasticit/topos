@@ -35,11 +35,10 @@ describe('任务监控按当前会话事实组配模块', () => {
     expect(model.modules).toEqual([]);
   });
 
-  it('只注册有内容的模块，并按任务、产出、技能与 MCP、团队排序', () => {
+  it('只注册有内容的模块，并按任务、产出、MCP、团队排序', () => {
     const model = monitorModelOf({
       rows: [
         row({ id: 'task-w1', kind: 'task', preview: '检查交付', status: 'in_progress' }),
-        row({ id: 'user-1', kind: 'text', text: '@skill{impeccable} @skill{impeccable}' }),
         row({ id: 'tool-1', kind: 'tool', name: 'mcp__workspace__read_file' }),
         row({ id: 'tool-2', kind: 'tool', name: 'mcp__workspace__write_file' }),
       ],
@@ -52,10 +51,7 @@ describe('任务监控按当前会话事实组配模块', () => {
 
     expect(model.modules).toEqual(['tasks', 'artifacts', 'capabilities', 'team']);
     expect(model.artifacts.map((item) => item.id)).toEqual(['current']);
-    expect(model.capabilities.map((item) => `${item.kind}:${item.id}`)).toEqual([
-      'skill:impeccable',
-      'mcp:workspace',
-    ]);
+    expect(model.capabilities.map((item) => `${item.kind}:${item.id}`)).toEqual(['mcp:workspace']);
   });
 
   it('清理过的产出与普通工具调用不注册产出或能力模块', () => {
@@ -70,20 +66,5 @@ describe('任务监控按当前会话事实组配模块', () => {
     });
 
     expect(model.modules).toEqual([]);
-  });
-
-  it('把技能工具调用记为实际使用的技能', () => {
-    const model = monitorModelOf({
-      rows: [row({ id: 'tool-1', kind: 'tool', name: 'Skill', summary: 'impeccable' })],
-      tree: [],
-      library: [],
-      sessionId: 's1',
-      hasBackgroundProcesses: false,
-      hasTeam: false,
-    });
-
-    expect(model.capabilities.map((item) => `${item.kind}:${item.id}`)).toEqual([
-      'skill:impeccable',
-    ]);
   });
 });

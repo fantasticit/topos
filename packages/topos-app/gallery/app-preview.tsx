@@ -113,11 +113,11 @@ function transcript(): TranscriptState {
     }),
     frame(12, {
       type: 'tool.started',
-      callId: 'skill-1',
-      name: 'Skill',
+      callId: 'inspect-1',
+      name: 'Inspect',
       input: { name: 'impeccable' },
     }),
-    frame(13, { type: 'tool.finished', callId: 'skill-1', name: 'Skill' }),
+    frame(13, { type: 'tool.finished', callId: 'inspect-1', name: 'Inspect' }),
     frame(14, {
       type: 'tool.started',
       callId: 'mcp-1',
@@ -184,7 +184,7 @@ const ASSETS: readonly LaunchpadAsset[] = [
     ...(one.description === undefined ? {} : { summary: one.description }),
   })),
   ...SKILLS.map((one) => ({
-    kind: 'skill' as const,
+    kind: 'expert' as const,
     id: one.name,
     workspaceId: WORKSPACE,
     ...(one.description === undefined ? {} : { summary: one.description }),
@@ -383,7 +383,7 @@ const CAPABILITIES: readonly CapabilityRow[] = [
   },
   { id: 'context', packageName: '@topos/plugin-context', enabled: true, selfEnabled: true },
   { id: 'artifact', packageName: '@topos/plugin-artifact', enabled: true, selfEnabled: true },
-  { id: 'skill', packageName: '@topos/plugin-skill', enabled: true, selfEnabled: true },
+  { id: 'fixture', packageName: '@fixture/catalog', enabled: true, selfEnabled: true },
   {
     id: 'extension-reader',
     packageName: '@fixture/extension-reader',

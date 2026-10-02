@@ -398,7 +398,7 @@ describe('控制面响应解析', () => {
           9,
         ];
       }
-      if (method === 'skill.list' || method === 'expert.list') {
+      if (method === 'expert.list') {
         return ['alpha', 2];
       }
       return original(method, params);

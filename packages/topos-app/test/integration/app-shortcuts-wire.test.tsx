@@ -23,7 +23,7 @@ it.each(['queued', 'needs-input'] as const)('任务处于 %s 时输入框外也�
     if (method === 'model.list') {
       return { currentId: null, profiles: [] };
     }
-    if (['skill.list', 'expert.list', 'library.search', 'library.search-all'].includes(method)) {
+    if (['expert.list', 'library.search', 'library.search-all'].includes(method)) {
       return [];
     }
     return { ok: true };

@@ -720,24 +720,6 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
     }
   });
 
-  it('Skill 的提示词与内置资产只随独立 catalog 分发', () => {
-    const catalog = JSON.parse(
-      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
-    ) as {
-      entries: readonly { manifest: { id: string }; packageRoot: string }[];
-    };
-    const skill = catalog.entries.find((entry) => entry.manifest.id === '@topos/plugin-skill');
-    if (skill === undefined) {
-      throw new Error('desktop 插件目录缺少 Skill。');
-    }
-    const packageRoot = path.join(PLUGIN_CATALOG_DIR, skill.packageRoot);
-
-    expect([
-      existsSync(path.join(packageRoot, 'assets', 'skills')),
-      existsSync(path.join(packageRoot, 'prompts', '56-skills.md')),
-    ]).toEqual([true, true]);
-  });
-
   it('清单里有 doctor——它是新加的包，最容易被漏掉的那个', () => {
     expect(SIDECAR_PACKAGES.map((one) => one.name)).toContain('@topos/doctor');
   });

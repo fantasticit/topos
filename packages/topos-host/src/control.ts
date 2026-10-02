@@ -137,7 +137,7 @@ const METHODS: Record<string, MethodHandler> = {
   /*
    * 同一件事的**走路径**版本：客户端交一条本机绝对路径，内容一个字节都不经过它。
    *
-   * 与 `skill.install-dir` 同构：webview 里的 `File` 说不出自己在盘上的位置。
+   * 与目录安装类控制同构：webview 里的 `File` 说不出自己在盘上的位置。
    * 原生路径可由宿主直接复制，省去界面的分块读取与传输。
    *
    * **这条收的是渲染层给的任意路径**，那个能力边界是怎么判的写在 `uploads.ts` 里

@@ -12,7 +12,7 @@
   ],
   "category": "研究与分析",
   "tools": ["Read", "Glob", "Grep", "Bash"],
-  "optionalTools": ["Skill"],
+  "optionalTools": [],
   "tier": "balanced",
   "mode": "read-only"
 }

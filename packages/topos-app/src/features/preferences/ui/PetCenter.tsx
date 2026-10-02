@@ -25,7 +25,7 @@ export function PetCenter(props: {
   readonly dispatch: (
     action:
       | PreferenceAction
-      | { readonly type: 'compose-skill'; readonly skill: string }
+      | { readonly type: 'compose-prompt'; readonly text: string }
       | { readonly type: 'compose-prompt'; readonly text: string; readonly keepRoute?: true }
       | { readonly type: 'close-settings' },
   ) => void;
@@ -36,7 +36,7 @@ export function PetCenter(props: {
   const choices = desktopPetChoices(props.pets);
   const selected = choices.find((pet) => pet.id === props.selectedPetId) ?? DEFAULT_DESKTOP_PET;
   const createPet = () => {
-    props.dispatch({ type: 'compose-skill', skill: 'create-desktop-pet' });
+    props.dispatch({ type: 'compose-prompt', text: '请帮我创建一个桌面宠物。' });
     props.dispatch({
       type: 'compose-prompt',
       text: '请帮我创造一只新的桌面宠物。先和我确认角色视觉方向，再生成并校验完整动画宠物包。',

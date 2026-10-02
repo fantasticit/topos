@@ -26,7 +26,7 @@ import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
 import { useEnableMcp } from '@/app/composition/use-enable-mcp.js';
 import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
-import { createWorkspaceCommands, useAppAssetCatalogRefresh } from './workspace-commands.js';
+import { createWorkspaceCommands } from './workspace-commands.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { useWorkspaceFileColumn } from '@/app/composition/use-workspace-file-column.js';
 import { appearanceSurfacePortOf } from '@/app/composition/appearance-surface-port.js';
@@ -74,11 +74,7 @@ import {
 import { emptyTranscript } from '@/features/conversation/model/index.js';
 import { createMcpPort } from '@/features/mcp/data/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
-import {
-  useDormantSkills,
-  useSummon,
-  useTeamPicker,
-} from '@/features/skill-catalog/application/index.js';
+import { useSummon, useTeamPicker } from '@/features/skill-catalog/application/index.js';
 import { avatarsByAgentOf } from '@/features/skill-catalog/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
@@ -139,7 +135,6 @@ export function AppWorkspace(props: AppProps) {
   const bridge = useHostRuntime(props.bridge, liveDispatch);
   const { workspaceService, preferenceService, catalogService, conversationService } =
     useAppServices(bridge);
-  useAppAssetCatalogRefresh(catalogService, live.openedWorkspaceId, live.skills, dispatchLive);
   /*
    * **启动过渡页：只认"还没连上过第一次"。**
    *
@@ -278,10 +273,6 @@ export function AppWorkspace(props: AppProps) {
    * 的必要配套：没有它，用户装了一批专家包而技能页上一份都不出现，且那是一片正常的
    * 空白（`use-dormant-skills.ts` 的头注释里有全文）。
    */
-  const dormantSkills = useDormantSkills({
-    service: catalogService,
-    onError: reportTo(dispatchLive),
-  });
   /*
    * 目录页那条「召唤」通栏：**开一个新任务**再把他召上去，顺带把开场白填进输入框。
    *
@@ -345,7 +336,7 @@ export function AppWorkspace(props: AppProps) {
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
   const enableMcp = useEnableMcp(bridge, dispatchLive);
 
-  const liveAssets = useLaunchpadAssets(live.skills, live.experts, workspaceId);
+  const liveAssets = useLaunchpadAssets(live.experts, workspaceId);
   const assets = live.connected ? liveAssets : (props.assets ?? []);
   const composerPlacement = composerPlacementOf(state.route);
   /*
@@ -582,7 +573,6 @@ export function AppWorkspace(props: AppProps) {
                   workspaceId: state.workspaceId,
                   currentSessionId: state.currentSessionId,
                   sandboxMode: state.sandboxMode,
-                  pendingSkill: state.pendingSkill,
                   pendingPrompt: state.pendingPrompt,
                   composerSendShortcut: state.composerSendShortcut,
                   appShortcuts: { stopGeneration: state.appShortcuts.stopGeneration },
@@ -640,7 +630,6 @@ export function AppWorkspace(props: AppProps) {
                 onSelectWorkspace={handleSelectWorkspace}
                 keepAwake={live.keepAwake}
                 onSaveKeepAwake={desktopPreferences.onSaveKeepAwake}
-                skills={live.skills}
                 experts={live.experts}
                 capabilities={live.capabilities}
                 pluginCatalog={live.pluginCatalog}
@@ -650,7 +639,6 @@ export function AppWorkspace(props: AppProps) {
                 mcp={mcp}
                 dispatch={dispatch}
                 summon={summon}
-                dormantSkills={dormantSkills}
                 onSummonTask={summonTask}
                 onSubmitCollaboration={collaborationTask}
                 assets={assets}

@@ -37,8 +37,8 @@
  * 被写在这个文件里"是一件在文本上就能判真假的事——与 `native-chrome-css.test.ts`
  * 审计 CSS 结构同一条路子。**但这条等价关系只对原生 DOM 元素成立**：源码里写了
  * `<Alert data-selectable />`，DOM 上有没有这个属性取决于 antd 会不会转发它，
- * 文本审计答不出来。这几处（`AppTranscript` 的 `NoticeRow`、`SkillInstaller` 的
- * 摘要与结果、`AppLibrary` 与 `RequestCard` 的正文回显）走的是 antd 的 `Alert` /
+ * 文本审计答不出来。这几处（`AppTranscript` 的 `NoticeRow`、`AppLibrary` 与
+ * `RequestCard` 的正文回显）走的是 antd 的 `Alert` /
  * `Typography.Paragraph`，真正的守卫在 `native-chrome-selectable-antd.test.tsx`——
  * 那份直接渲染这两个 antd 组件断言转发，不靠这份文本审计兜底。
  */
@@ -76,7 +76,7 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/conversation/ui/transcript/ConversationSearch.tsx': 1,
   /** 助手正文、用户气泡、通知行（含错误码——排障时码比文案有用，得抄得走）。 */
   'features/conversation/ui/transcript/AppTranscript.tsx': 3,
-  /** 技能正文预览 + 专家卡的描述那一句（是一段散文，不是结构化事实，得算）。 */
+  /** 资产正文预览 + 专家卡的描述那一句（是一段散文，不是结构化事实，得算）。 */
   'features/skill-catalog/ui/AssetPreview.tsx': 2,
   /** 提问正文——用户要照着它做决定，是他最可能整段抄走的一屏。 */
   'features/conversation/ui/requests/RequestPrompt.tsx': 1,
@@ -137,8 +137,6 @@ const EXPECTED: Readonly<Record<string, number>> = {
    * 挑选清单上三处**宿主原样转发的话**：清单读不出来那句、打不开的工作区名单、
    * 以及某份插件配置读不出来那句。三处都是排障的起点，得抄得进报障里。
    */
-  /** 拒收原因、来源路径、安装失败、安装成功四处——都是宿主原样转发的话或真路径。 */
-  'features/skill-catalog/ui/SkillInstaller.tsx': 4,
   /** 失败分组卡的错误码——这张卡的主语，用户第一件事就是拿它去搜。 */
   'features/diagnostics/ui/FailureGroupList.tsx': 1,
 };

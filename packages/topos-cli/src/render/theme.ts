@@ -147,7 +147,6 @@ export const CATEGORY_SYMBOLS: Readonly<Record<ToolCategory, { glyph: string; as
   write: { glyph: '✎', ascii: 'W' },
   exec: { glyph: '⌘', ascii: '$' },
   search: { glyph: '⌕', ascii: '?' },
-  skill: { glyph: '✦', ascii: 'S' },
   ask: { glyph: '☰', ascii: 'A' },
   other: { glyph: '·', ascii: '.' },
 };

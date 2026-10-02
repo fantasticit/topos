@@ -159,13 +159,6 @@ export interface SessionStats {
   readonly longestSessionMs: number;
   /** 工具名 → 调用次数，取自 `assistant.message.toolCalls[].name`。 */
   readonly tools: CountMap;
-  /**
-   * 技能名 → 调用次数，取自 `Skill` 调用的入参。
-   *
-   * 「已探索几个技能」是这张表的**键数**，「调用总数」是**值之和**——两个数字来自
-   * 同一份事实，不各存一份。入参认不出技能名时不进这张表（但仍计进 `tools`）。
-   */
-  readonly skills: CountMap;
   readonly subagents: SubagentStats;
   readonly failures: FailureStats;
 }
@@ -393,7 +386,7 @@ export interface ReplayEntryBase {
  * 一次工具调用在回放里的样子。
  *
  * 与 `RunToolCall` 同源（两者都由 `segments.ts` 的 `scanSegment` 扫出来），
- * 只是这一侧多带了入参与结果字数——`memory_search ✓ 312 字`、`Skill ✓ research`
+ * 只是这一侧多带了入参与结果字数——`memory_search ✓ 312 字`、`Inspect ✓ catalog`
  * 这两栏没有它们就写不出来。
  */
 export interface ReplayToolCall {

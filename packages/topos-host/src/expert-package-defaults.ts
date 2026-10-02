@@ -11,8 +11,8 @@
  *
  * ## 取只读那一套，代价如实说
  *
- * 与内置的 `researcher` 逐字同一套（`Read` / `Glob` / `Grep` / `Bash`，加一个
- * 「装了就给」的 `Skill`），`mode` 走 `resolveExpertConfig` 的缺省 `read-only`。
+ * 与内置的 `researcher` 逐字同一套（`Read` / `Glob` / `Grep` / `Bash`），
+ * `mode` 走 `resolveExpertConfig` 的缺省 `read-only`。插件工具由各自运行贡献追加。
  *
  * **代价**：一个第三方专家团里的「工程师」在这台机器上写不了文件，他会说
  * 「我没有这个工具」。这个方向的失败**看得见**；反过来那个方向（默认给写入）
@@ -38,7 +38,7 @@
  *
  * 放在 `optionalTools`（「装了就给」那一栏）而不是硬要求：产物那一块是插件
  * （`@topos/plugin-artifact`），一个没装它的部署不该因为两行工具名就让整个专家包起不来
- * ——与 `Skill` 那一条逐字同一个理由。
+ * ——与其它可选能力逐字同一个理由。
  *
  * command-tool-name: 非数据用法——这里写的是**可移植数据里的白名单**，与八份内置
  * 专家资产逐字同一种写法：`resolveExpertConfig` 的 `registeredNameOf` 负责把它对到
@@ -51,13 +51,9 @@ import type { ExpertPackageDefaults } from '@topos/core';
 export const EXPERT_PACKAGE_DEFAULTS: ExpertPackageDefaults = Object.freeze({
   tools: Object.freeze(['Read', 'Glob', 'Grep', 'Bash']),
   /*
-   * **`Skill` 走「装了就给」那一栏**：它由可选能力提供，而一个
-   * 没装那个插件的部署不该因为一行工具名就让整个专家包起不来（`optionalTools`
-   * 上那段裁决逐字适用）。内置的八个专家把它写在同一栏里。
-   *
-   * **交付那两件同栏同理由**（产物那一块是 `@topos/plugin-artifact`），为什么给见文件头。
+   * **交付两件放在可选栏**（产物那一块是 `@topos/plugin-artifact`），为什么给见文件头。
    * 名字从常量来，不手抄：改了工具名而这里没跟上，得到的是一条
    * `expert-unknown-capability`——整个专家包起不来，而错误信息指着一个用户没写过的名字。
    */
-  optionalTools: Object.freeze(['Skill', ARTIFACT_PUBLISH_TOOL_NAME, ARTIFACT_DRAFT_TOOL_NAME]),
+  optionalTools: Object.freeze([ARTIFACT_PUBLISH_TOOL_NAME, ARTIFACT_DRAFT_TOOL_NAME]),
 });

@@ -1,4 +1,4 @@
-import { createSkillCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
+import { createCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
 import { useMemo } from 'react';
 /**
  * `useSummon`：召唤这件事在界面上的全部状态。
@@ -110,7 +110,7 @@ function mount(host: HostBridge, sessionId: string | null) {
   return renderHook(
     (props: { sessionId: string | null }) =>
       useSummon({
-        service: useMemo(() => createSkillCatalogService(host), []),
+        service: useMemo(() => createCatalogService(host), []),
         workspaceId: 'w1',
         sessionId: props.sessionId,
         onError: () => undefined,
@@ -146,7 +146,7 @@ describe('目录', () => {
     const ready = summonHost();
     renderHook(() =>
       useSummon({
-        service: useMemo(() => createSkillCatalogService(idle.bridge), []),
+        service: useMemo(() => createCatalogService(idle.bridge), []),
         workspaceId: '',
         sessionId: 's1',
         onError: () => undefined,
@@ -154,7 +154,7 @@ describe('目录', () => {
     );
     renderHook(() =>
       useSummon({
-        service: useMemo(() => createSkillCatalogService(ready.bridge), []),
+        service: useMemo(() => createCatalogService(ready.bridge), []),
         workspaceId: 'w1',
         sessionId: 's1',
         onError: () => undefined,
@@ -313,7 +313,7 @@ describe('落不下去的时候', () => {
     };
     const { result } = renderHook(() =>
       useSummon({
-        service: useMemo(() => createSkillCatalogService(bridge), []),
+        service: useMemo(() => createCatalogService(bridge), []),
         workspaceId: 'w1',
         sessionId: 's1',
         onError: (error) => {

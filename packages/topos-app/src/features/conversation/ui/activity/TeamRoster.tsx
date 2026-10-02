@@ -150,7 +150,7 @@ function blockedKindOf(activity: TeamMemberActivity): string | undefined {
  * 工作项标题进这几句 `hint` 之前先收成人话。
  *
  * 那几句最终落在 `title` 属性上——**只吃字符串的口子**，画不出芯片。工作项的标题来自
- * 用户那句话，里面本来就可能挂着 `@skill{…}` / `@expert{…}`，原样摆出去就是把内部记法
+ * 用户那句话，里面本来就可能挂着结构化引用，原样摆出去就是把内部记法
  * 抛给用户（`rules/user-facing-copy.md` 禁令一），而读屏软件会把那串花括号逐字念出来。
  */
 function titleOf(task: { readonly title: string }): string {

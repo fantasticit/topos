@@ -1,7 +1,7 @@
 import { Button } from 'antd';
 import { useEffect } from 'react';
 
-import { SkillAvatar, revealInView } from '@/features/skill-catalog/index.js';
+import { revealInView } from '@/features/skill-catalog/index.js';
 import { type SlashPick, type SlashPickKind } from '@/features/skill-catalog/model/index.js';
 import { expertIdentityOf, toneOfName, type AgentIdentity } from '@/shared/lib/agent-identity.js';
 import { cx } from '@/shared/lib/cx.js';
@@ -9,7 +9,6 @@ import { useCeilingAwareHeight } from '@/shared/lib/menu-float.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import styles from '@/shared/ui/picker.module.css';
 
-/** 技能使用独立头像；其余类别沿用原有身份图标。 */
 function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
   /*
    * 命令走终端图标：这一列里只有它是"敲下去会执行"的一档，其余全是往正文里插一段
@@ -41,7 +40,6 @@ function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
  */
 const SECTIONS: readonly { kind: SlashPickKind; name: string }[] = [
   { kind: 'command', name: 'commands' },
-  { kind: 'skill', name: 'skills' },
   { kind: 'summon-expert', name: 'summon-experts' },
   { kind: 'summon-team', name: 'summon-teams' },
   { kind: 'expert', name: 'experts' },
@@ -121,32 +119,22 @@ function SlashRow(props: {
       data-asset-kind={props.item.kind}
       {...(props.active ? { 'data-slash-active': 'true' } : {})}
       icon={
-        props.item.kind === 'skill' ? (
-          <SkillAvatar
-            name={props.item.title}
-            identity={props.item.id}
-            avatar={props.item.skillAvatar}
-            size={24}
+        <span className={styles.icon} data-tone={identity.tone} aria-hidden="true">
+          {/*
+           * **有脸就画脸。** 两条来路各管一档，合不到一起：召唤那两档手里有整张卡、
+           * 直接给引用；专家配置卡（`kind: 'expert'`）住在工作区的 `experts/*.json`
+           * 里、不属于任何包，只能按名去查那张全局表。
+           *
+           * **按名查只对 `expert` 那一档开**，其它档使用自己的引用。
+           */}
+          <AgentAvatar
+            {...(props.item.avatar === undefined ? {} : { avatar: props.item.avatar })}
+            {...(props.item.kind === 'expert' ? { agent: props.item.id } : {})}
+            icon={identity.icon}
+            size={14}
+            fill
           />
-        ) : (
-          <span className={styles.icon} data-tone={identity.tone} aria-hidden="true">
-            {/*
-             * **有脸就画脸。** 两条来路各管一档，合不到一起：召唤那两档手里有整张卡、
-             * 直接给引用；专家配置卡（`kind: 'expert'`）住在工作区的 `experts/*.json`
-             * 里、不属于任何包，只能按名去查那张全局表。
-             *
-             * **按名查只对 `expert` 那一档开**：技能名与专家名是两个命名空间，
-             * 对所有档开的话，一个与专家撞名的技能会在自己那一行上画出那位专家的脸。
-             */}
-            <AgentAvatar
-              {...(props.item.avatar === undefined ? {} : { avatar: props.item.avatar })}
-              {...(props.item.kind === 'expert' ? { agent: props.item.id } : {})}
-              icon={identity.icon}
-              size={14}
-              fill
-            />
-          </span>
-        )
+        </span>
       }
       onMouseEnter={() => {
         props.onHover(props.index);

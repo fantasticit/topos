@@ -6,7 +6,7 @@
  * 长期令牌**不必**出现在页面上——那枚令牌才是通往 53 条领域 RPC 的东西。
  *
  * `pick_file` / `pick_upload_files` / `pick_path` 是同一类：**系统文件对话框**，
- * 回路径。落盘本身仍旧走 sidecar（`skill.install-dir` / `workspace.upload-path`）
+ * 回路径。落盘本身仍旧走 sidecar 的插件控制或 `workspace.upload-path`
  * ——壳只负责"用户挑了哪几份"，挑完做什么它一个字都不知道。
  *
  * 挑压缩包与挑附件分成两条命令，是因为**过滤器属于命令自己**：前者只列技能压缩包

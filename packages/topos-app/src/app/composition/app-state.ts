@@ -54,24 +54,9 @@ export interface AppState {
   readonly composerSendShortcutHydration?:
     { readonly requestId: number; readonly revision: number } | undefined;
   /**
-   * 等着被插进输入框的那一份技能标识。**空串即没有。**
-   *
-   * 它是「在别的页面上选中一份技能」与「输入框把它插进去」之间的那一格。做成状态
-   * 而不是直接调编辑器：插件页与输入框不在同一棵子树上，硬拉一条引用过去等于让
-   * 一个纯展示件知道编辑器的存在。输入框消费掉之后**必须把它清空**——不清的话
-   * 每次重渲染都会再插一枚芯片，同一份技能被装载好几遍。
-   */
-  readonly pendingSkill: string;
-  /**
    * 等着被填进输入框的**一段裸文本**（召唤时带进来的那句开场白）。**空串即没有。**
    *
-   * 与 `pendingSkill` 是两格而不是一格：那一格插的是一枚 mention 节点
-   * （`@skill{x}`，模型看得见的是一个引用），这一格插的是用户自己会去改的一句话。
-   * 合成一格就得在消费那一端按内容猜该插哪种，而猜错不报错——插成 mention 的那句
-   * 开场白会变成一个不存在的技能引用。
-   *
-   * 输入框消费掉之后**必须回报空串**，理由与 `pendingSkill` 逐字相同：不清的话每次
-   * 重渲染都会再填一遍。
+   * 输入框消费掉之后**必须回报空串**：不清的话每次重渲染都会再填一遍。
    */
   readonly pendingPrompt: string;
 }
@@ -127,7 +112,6 @@ export function initialState(): AppState {
     sidebarCollapsed: false,
     appShortcuts: loadAppShortcuts(),
     composerSendShortcut: DEFAULT_COMPOSER_SEND_SHORTCUT,
-    pendingSkill: '',
     pendingPrompt: '',
   };
 }
@@ -172,13 +156,6 @@ export type AppAction =
   | { readonly type: 'answer'; readonly requestId: string }
   | { readonly type: 'sidebar'; readonly collapsed: boolean }
 
-  /**
-   * 把一份技能选进输入框。**空串是「消费掉了」**，由输入框自己发回来。
-   *
-   * 落到哪一屏由这里决定而不是调用方：调用方（插件页那个按钮）不该知道
-   * "有没有会话"这件事，而摆错屏的后果是用户看不见自己刚选中了什么。
-   */
-  | { readonly type: 'compose-skill'; readonly skill: string }
   /**
    * 把一段裸文本填进输入框。**空串是「消费掉了」**，由输入框自己发回来。
    *
@@ -238,9 +215,6 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
       workspaceId: action.workspaceId,
       route: 'launchpad',
     };
-  }
-  if (action.type === 'compose-skill') {
-    return composeSkill(state, action.skill);
   }
   if (action.type === 'compose-prompt') {
     return composePrompt(state, action.text, action.keepRoute === true);
@@ -345,19 +319,6 @@ function reduceComposerSendShortcut(state: AppState, action: AppAction): AppStat
     return consumed;
   }
   return { ...consumed, composerSendShortcut: action.shortcut };
-}
-
-/** 把一份技能选进输入框。**空串是「消费掉了」**，此时一个字都不许动路由。 */
-function composeSkill(state: AppState, skill: string): AppState {
-  if (skill === '') {
-    return { ...state, pendingSkill: '' };
-  }
-  return {
-    ...state,
-    pendingSkill: skill,
-    // 插件页上没有输入框。落到有输入框的那一屏：正开着会话就回转录，否则回起始页。
-    route: state.currentSessionId === null ? 'launchpad' : 'transcript',
-  };
 }
 
 /**

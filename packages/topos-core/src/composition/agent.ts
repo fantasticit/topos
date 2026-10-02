@@ -175,6 +175,8 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly agentExtensions?: readonly AgentExtension[] | undefined;
   /** 由统一插件目录按本次 AgentConfig 显式递入的运行拦截器。 */
   readonly runInterceptors?: readonly RunInterceptor[] | undefined;
+  /** 已启用扩展声明的专家可选工具；只会追加本轮实际存在的工具。 */
+  readonly optionalExpertToolNames?: readonly string[] | undefined;
 }
 
 export type ToolFinalizer = (tools: readonly Tool[]) => readonly Tool[];
@@ -260,7 +262,7 @@ async function recordPrompt(
     /*
      * **核心闭集只剩 `workspaceRoot` 一个了。**
      *
-     * 技能清单（`skillCatalog`）随 `@topos/plugin-skill` 走了，团章那三样随
+     * 可复用指令清单随对应能力走了，团章那三样随
      * `@topos/plugin-team`，专家清单随 `@topos/plugin-subagent`——闭集的判据是
      * "core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走，
      * 否则核心那份兜底值会**压掉**插件递进来的真值（那一节照常渲染、事实被掏空）。
@@ -382,7 +384,11 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
     ...assembled,
     tools: finalizeAgentTools(assembled.tools, config.toolFinalizers ?? []),
   });
-  const loopSuite: ToolSuite = expertScoped(finalized, config.expert?.toolNames);
+  const loopSuite: ToolSuite = expertScoped(
+    finalized,
+    config.expert?.toolNames,
+    config.optionalExpertToolNames,
+  );
   const gate = approvalGateOf(run, config, loopSuite.tools);
 
   return Object.freeze({
@@ -479,11 +485,23 @@ function finalizeAgentTools(
  * **豁免只此一处、且点名**——原来那个缺口正是"没点名的豁免"：白名单只裁了第一个槽，
  * 其余八类顺带全被放行，而没有任何地方写着它们被放行了。
  */
-function expertScoped(suite: ToolSuite, toolNames: readonly string[] | undefined): ToolSuite {
+function expertScoped(
+  suite: ToolSuite,
+  toolNames: readonly string[] | undefined,
+  optionalToolNames: readonly string[] | undefined,
+): ToolSuite {
   if (toolNames === undefined) {
     return suite;
   }
-  const allowed = [...toolNames, ...CONTEXT_TOOL_NAMES.filter((name) => !toolNames.includes(name))];
+  const available = new Set(suite.tools.map((tool) => tool.name));
+  const optional = (optionalToolNames ?? []).filter(
+    (name) => available.has(name) && !toolNames.includes(name),
+  );
+  const allowed = [
+    ...toolNames,
+    ...optional,
+    ...CONTEXT_TOOL_NAMES.filter((name) => !toolNames.includes(name) && !optional.includes(name)),
+  ];
   return Object.freeze({
     ...suite,
     tools: instantiateExpertTools({ toolNames: allowed }, suite.tools),

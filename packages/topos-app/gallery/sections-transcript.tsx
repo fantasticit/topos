@@ -64,8 +64,8 @@ export function rowSections(): readonly Section[] {
         <>
           右对齐气泡（<code>.userBubble</code>，宽度上限 72%）。正文过 <code>UserMessage</code>
           ：认出
-          <code>@file&#123;&#125;</code> 就走只读 tiptap 渲染 mention 芯片，认出{' '}
-          <code>/技能名</code>先 hydrate 成一枚 skill 芯片；都认不出时直接吐字符串。
+          <code>@file&#123;&#125;</code> 就走只读 tiptap 渲染 mention 芯片，认出 历史引用先 hydrate
+          成通用 mention 芯片；认不出时直接显示原字符串。
         </>
       ),
       stages: [

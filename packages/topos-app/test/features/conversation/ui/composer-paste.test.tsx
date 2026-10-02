@@ -33,7 +33,6 @@ function renderComposer(options: { readonly withUpload: boolean }) {
       workspaceId="ws"
       sandboxMode="workspace-write"
       placement="transcript"
-      pendingSkill=""
       files={[]}
       workspaces={[]}
       dispatch={() => undefined}

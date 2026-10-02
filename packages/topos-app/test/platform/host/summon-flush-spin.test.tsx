@@ -1,4 +1,4 @@
-import { createSkillCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
+import { createCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
 import { useMemo } from 'react';
 /**
  * **落盘那个效应不许自己转起来。**
@@ -110,7 +110,7 @@ interface Seen {
 function Harness(props: { bridge: HostBridge; sessionId: string | null; seen: Seen }) {
   const [, setErrors] = useState(0);
   const port = useSummon({
-    service: useMemo(() => createSkillCatalogService(props.bridge), [props.bridge]),
+    service: useMemo(() => createCatalogService(props.bridge), [props.bridge]),
     workspaceId: 'w1',
     sessionId: props.sessionId,
     onError: () => {

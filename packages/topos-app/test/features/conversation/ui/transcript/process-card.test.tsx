@@ -406,7 +406,7 @@ describe('任务列表卡片', () => {
     expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(2);
   });
 
-  it('标题里的 @skill / @expert 画成 mention 芯片，不是原文', () => {
+  it('标题里的专家引用画成 mention 芯片，不是原文', () => {
     render(
       <TaskListCard
         rows={[
@@ -415,7 +415,7 @@ describe('任务列表卡片', () => {
             kind: 'task',
             seq: 1,
             frozen: false,
-            preview: '@skill{grill-me} 做一个地铁牌',
+            preview: '@expert{reviewer} 检查一个地铁牌',
             status: 'todo',
           },
           {
@@ -431,7 +431,7 @@ describe('任务列表卡片', () => {
     );
     expect(
       document.querySelector(
-        '[data-task="task-s1"] [data-mention-kind="skill"][data-mention-id="grill-me"]',
+        '[data-task="task-s1"] [data-mention-kind="expert"][data-mention-id="reviewer"]',
       ),
     ).not.toBeNull();
     expect(

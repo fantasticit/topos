@@ -69,19 +69,19 @@ describe('排队条', () => {
     expect(document.querySelector('[data-queue-action="toggle"]')).toBeNull();
   });
 
-  it('把技能、专家与文件引用显示为与对话区一致的语义芯片', () => {
+  it('把专家与文件引用显示为与对话区一致的语义芯片', () => {
     renderQueue({
       items: [
         {
           id: 'mentions',
-          text: '请用 @skill{svg-slide-skill} 交给 @expert{reviewer} 检查 @file{uploads/report.pdf|报告.pdf}',
+          text: '请交给 @expert{writer} 编写，再由 @expert{reviewer} 检查 @file{uploads/report.pdf|报告.pdf}',
           at: 1,
         },
       ],
     });
 
     expect(
-      document.querySelector('[data-mention-kind="skill"][data-mention-id="svg-slide-skill"]'),
+      document.querySelector('[data-mention-kind="expert"][data-mention-id="writer"]'),
     ).not.toBeNull();
     expect(
       document.querySelector('[data-mention-kind="expert"][data-mention-id="reviewer"]'),
@@ -89,7 +89,7 @@ describe('排队条', () => {
     expect(
       document.querySelector('[data-mention-kind="file"][data-mention-id="uploads/report.pdf"]'),
     ).not.toBeNull();
-    expect(rows()[0]?.textContent).toBe('请用 svg-slide-skill 交给 reviewer 检查 报告.pdf');
+    expect(rows()[0]?.textContent).toBe('请交给 writer 编写，再由 reviewer 检查 报告.pdf');
   });
 });
 

@@ -8,7 +8,7 @@
  * > 顺手把它改成 mention 的效果是「用户选了团队，界面上有个漂亮的芯片，而运行时
  * > 一切照旧」，且不报错。
  *
- * 召唤与团队同类：带不带那位专家决定这一轮装不装他的正文、进不进他那几份技能，两样
+ * 召唤与团队同类：带不带那位专家决定这一轮装不装他的正文与附带能力，两样
  * 都在 `createAgent` 那一刻定死。因此**每一条选中的断言都落在「回调真的被调了、参数
  * 对不对」上，外加一条「编辑器里一个字都不多」**——后者是那个失败形态的另一半：
  * 一段 `@expert{x}` 文本看起来像成功了。
@@ -17,7 +17,7 @@
  *
  * `ComposerTeam.tsx` 出生即孤儿（96 行、从未被任何文件 import），同一个 commit 还配了
  * 断言它不在 DOM 里的用例。这里因此有一条**反向**断言：不给召唤能力时，`+` 里的全集
- * 仍然恰好是 `['skill']`——新增的两档是**由数据点亮的**，不是硬编码回来的两个按钮。
+ * 仍然为空——新增的两档是**由数据点亮的**，不是硬编码回来的两个按钮。
  */
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -76,7 +76,6 @@ function composer(summon?: SummonPort) {
       workspaceId="w1"
       sandboxMode="workspace-write"
       placement="transcript"
-      pendingSkill=""
       files={[]}
       workspaces={[]}
       dispatch={() => undefined}
@@ -224,7 +223,7 @@ describe('/ 里的召唤两档', () => {
 });
 
 describe('+ 号里的召唤两档', () => {
-  it('不给召唤能力时全集仍恰好是技能一档——新增的两档由数据点亮，不是硬编码回来的', async () => {
+  it('不给召唤能力时不显示召唤入口', async () => {
     const user = userEvent.setup();
     const view = composer();
 
@@ -233,7 +232,7 @@ describe('+ 号里的召唤两档', () => {
     const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
-    expect(items).toEqual(['skill']);
+    expect(items).toEqual([]);
   });
 
   it('给了召唤能力时多出专家与专家团两档', async () => {
@@ -245,7 +244,7 @@ describe('+ 号里的召唤两档', () => {
     const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
-    expect(items).toEqual(['skill', 'summon-expert', 'summon-team']);
+    expect(items).toEqual(['summon-expert', 'summon-team']);
   });
 
   it('一位专家都装不到时那一档整个不出现，不摆一个点开是空的入口', async () => {
@@ -257,7 +256,7 @@ describe('+ 号里的召唤两档', () => {
     const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
-    expect(items).toEqual(['skill', 'summon-team']);
+    expect(items).toEqual(['summon-team']);
   });
 
   it('选中即召唤，且编辑器里一个字都不多', async () => {

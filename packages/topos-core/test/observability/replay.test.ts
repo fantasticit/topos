@@ -315,7 +315,7 @@ describe('foldSessionReplay · 工具调用与结果按 callId 配对', () => {
     expect(call?.resultSeq).toBe(16);
   });
 
-  it('入参原样带上——「Skill ✓ research」这一栏没有它就写不出来', () => {
+  it('入参原样带上——工具目标明细没有它就写不出来', () => {
     const [call] = toolCallsOf(runAt(twoRunLog(), 0));
 
     expect(call?.input).toEqual({ q: 'a' });

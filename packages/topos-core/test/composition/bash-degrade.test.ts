@@ -42,7 +42,7 @@ describe('命令类工具的降级', () => {
   it('关掉的只有 Bash：读写与查找一个都不少', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
 
-    // `Skill` 不在这份清单里了：它随 `@topos/plugin-skill` 出了包，core 的工具面
+    // 可选能力工具不在这份清单里：它们已经出包，core 的工具面
     // 里根本没有它。留着它这条断言会从"降级只关掉 Bash"变成"技能插件装没装"，
     // 而那不是本文件守的东西。
     const names = namesOf(fixture, false);

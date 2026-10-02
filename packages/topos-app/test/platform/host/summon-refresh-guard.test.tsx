@@ -1,4 +1,4 @@
-import { createSkillCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
+import { createCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
 import { useMemo } from 'react';
 /**
  * **刷新那条路不许把还没落盘的那个选择挤掉。**
@@ -52,7 +52,7 @@ function mount(bridge: HostBridge) {
       useSummon({
         ...INPUT,
         ...props,
-        service: useMemo(() => createSkillCatalogService(bridge), []),
+        service: useMemo(() => createCatalogService(bridge), []),
       }),
     { initialProps: { sessionId: null as string | null } },
   );

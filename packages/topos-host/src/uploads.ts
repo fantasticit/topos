@@ -458,7 +458,7 @@ function occupied(target: string): boolean {
  *     而本条一次只搬**一个**文件。渲染层手上还握着控制面令牌，整张方法表都调得动，
  *     把这一条卡死并不能让攻击者少拿到什么。
  *
- *     （`skill.install-dir` 也收任意路径，但拿它当参照**偏弱**：`installSkills`
+ *     （目录安装也收任意路径，但拿它当参照**偏弱**：安装器
  *     要求源里有 SKILL.md 那套布局，够不到"任意文件外泄"。量级在上面那条。）
  *  2. **「只准是用户刚挑的那条」这个限制在本架构里执行不了。** 原生对话框在 Tauri
  *     壳里，挑完的路径经**页面**送过来；sidecar 与壳之间没有旁路通道，无从验证。
@@ -549,7 +549,7 @@ export async function saveUploadFor(
  *
  * 与上面那条并存而不是替掉它：`workspace.upload` 是**网页里唯一走得通的那条**
  * （webview 的 `File` 说不出自己在盘上的位置）。有原生对话框时走这一条，没有时
- * 退回那一条——与 `skill.install-dir` / `skill.install-archive` 完全同构。
+ * 退回那一条——与目录/压缩包安装控制完全同构。
  */
 export async function copyUploadFor(
   host: Pick<ToposHost, 'workspaceOf' | 'process'>,

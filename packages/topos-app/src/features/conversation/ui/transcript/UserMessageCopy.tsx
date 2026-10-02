@@ -12,7 +12,7 @@ import { hydrateUserText } from '@/features/conversation/ui/transcript/UserMessa
  * （`ai-nslide-skill`、`notes.md`）。那串字粘回输入框就是一行裸文本：引用没了，
  * 模型再也收不到那次点名——而屏幕上读起来跟原句一模一样，用户不会发现自己丢了什么。
  *
- * 所以这里交出去的是 `@skill{ai-nslide-skill} …`，与 `MentionText` 画的是**同一次归一**
+ * 所以这里交出去的是结构化 mention 文本，与 `MentionText` 画的是**同一次归一**
  * （`hydrateUserText`）：屏幕上是什么，剪贴板里就能变回什么。粘回来还原成芯片那一半
  * 归 mention 扩展的粘贴规则管。
  *

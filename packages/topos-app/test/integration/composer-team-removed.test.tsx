@@ -50,7 +50,6 @@ function composer() {
       workspaceId="ws"
       sandboxMode="workspace-write"
       placement="transcript"
-      pendingSkill=""
       files={[]}
       workspaces={[]}
       dispatch={() => undefined}
@@ -100,8 +99,8 @@ describe('输入框左侧操作组装配工作区与权限', () => {
   });
 });
 
-describe('+ 号菜单里只剩技能一档', () => {
-  it('展开后列出来的入口恰好是技能这一个', async () => {
+describe('+ 号菜单不复制插件入口', () => {
+  it('没有宿主能力时不列领域入口', async () => {
     const view = composer();
 
     // 走 `userEvent`：裸 `click()` 不触发 React 的合成事件链，菜单根本不会展开
@@ -114,6 +113,6 @@ describe('+ 号菜单里只剩技能一档', () => {
     const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
-    expect(items).toEqual(['skill']);
+    expect(items).toEqual([]);
   });
 });

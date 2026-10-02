@@ -44,7 +44,7 @@ export const BUILTIN_EXPERTS_DIR = path.join(BUILTIN_ASSETS_DIR, 'experts');
 /*
  * **内置团队与内置技能都不在这里了**：`assets/teams/` 随 `createBuiltinTeams()` 搬进了
  * `@topos/plugin-team`，`assets/skills/` 随 `createBuiltinSkills()` 搬进了
- * `@topos/plugin-skill`。判据一字不差——资产要与**唯一的加载器**同包，
+ * 对应的能力包。判据一字不差——资产要与**唯一的加载器**同包，
  * 否则"内置的从哪来"就有了两个答案。core 的 `assets/` 因此只剩 `experts/`。
  */
 
@@ -64,7 +64,7 @@ export function createBuiltinExperts(): ExpertSource {
  * 目录名走协议层那份常量：宿主要往同一个地方装东西，两处各抄一份字面量的
  * 后果**不报错**——装完了模型看不见。
  *
- * **`<home>/skills` 那一份跟着技能搬去了 `@topos/plugin-skill`**（`createUserSkills`）。
+ * **`<home>/skills` 那一份由对应能力所有者读取。**
  */
 export function createUserExperts(home: string): ExpertSource {
   return createNodeExpertSource({ dir: path.join(home, USER_EXPERTS_DIRNAME) });

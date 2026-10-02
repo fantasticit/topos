@@ -12,7 +12,7 @@
   ],
   "category": "工程",
   "tools": ["Read", "Glob", "Grep", "Bash"],
-  "optionalTools": ["Skill"],
+  "optionalTools": [],
   "tier": "deep",
   "mode": "read-only"
 }

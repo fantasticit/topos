@@ -1,7 +1,7 @@
 /**
  * **一次改动之后，界面上那份清单要跟着变。**
  *
- * 开关一个插件、保存一份技能，如果只发出去不重问一次，用户看到的仍是改之前的那份：
+ * 开关一个插件、保存一份宿主资产，如果只发出去不重问一次，用户看到的仍是改之前的那份：
  * 他会以为没生效，于是再点一次。因此这一层（把宿主能力接到当前工作区上的那一层）
  * 的职责就两条：**每一问带上当前工作区**，**每一次写完重新拉一次受影响的清单**。
  */
@@ -19,12 +19,7 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
     calls,
     call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
       calls.push(params === undefined ? { method } : { method, params });
-      if (method === 'plugin.list') {
-        return [{ id: 'fixture-skill', controls: ['skill.list', 'skill.read', 'skill.write'] }];
-      }
-      const target =
-        method === 'plugin.call' && typeof params?.method === 'string' ? params.method : method;
-      const reply = rows[target];
+      const reply = rows[method];
       if (reply instanceof Error) {
         throw reply;
       }
@@ -88,61 +83,5 @@ describe('把宿主能力接到当前工作区上', () => {
     await createHostActions(bridge, 'w1', () => undefined).explainArtifact('a1', 'w2');
 
     expect(bridge.calls[0]?.params).toEqual({ id: 'a1', workspaceId: 'w2' });
-  });
-
-  it('读资产正文时带上当前工作区', async () => {
-    const bridge = fakeBridge({ 'skill.read': { name: 'research', body: '# 技能' } });
-
-    await createHostActions(bridge, 'w1', () => undefined).readAsset('skill', 'research');
-
-    expect(bridge.calls.find((one) => one.method === 'plugin.call')?.params).toMatchObject({
-      method: 'skill.read',
-      params: { name: 'research', workspaceId: 'w1' },
-    });
-  });
-
-  it('保存资产之后重新拉一次资产清单——新建的那份得出现在界面上', async () => {
-    const bridge = fakeBridge({
-      'skill.write': { name: '新技能' },
-      'skill.list': [{ name: '新技能', description: '刚建的' }],
-      'expert.list': [],
-      'workflow.list': [],
-    });
-    const actions: LiveAction[] = [];
-
-    await createHostActions(bridge, 'w1', (action) => actions.push(action)).writeAsset(
-      'skill',
-      '新技能',
-      '# 正文',
-    );
-
-    expect(
-      bridge.calls.flatMap((one) =>
-        one.method === 'plugin.call' && typeof one.params?.method === 'string'
-          ? [one.params.method]
-          : [],
-      ),
-    ).toEqual(['skill.write', 'skill.list']);
-    expect(bridge.calls.some((one) => one.method.startsWith('skill.'))).toBe(false);
-    expect(actions.flatMap((one) => (one.type === 'hydrate' ? [one.skills] : []))).toEqual([
-      [{ name: '新技能', description: '刚建的' }],
-    ]);
-  });
-
-  it('写失败时不去刷新，也把话说出来', async () => {
-    const bridge = fakeBridge({ 'skill.write': new Error('写不进去') });
-    const actions: LiveAction[] = [];
-
-    const ok = await createHostActions(bridge, 'w1', (action) => actions.push(action)).writeAsset(
-      'skill',
-      'research',
-      '# 正文',
-    );
-
-    expect([ok, bridge.calls.map((one) => one.method), actions.map((one) => one.type)]).toEqual([
-      false,
-      ['plugin.list', 'plugin.call'],
-      ['error'],
-    ]);
   });
 });

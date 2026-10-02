@@ -23,7 +23,6 @@ it('编辑排队指令时显示并锁定原目录，保存后继续使用该目�
         workspaceId: 'workspace',
         currentSessionId: 'parent',
         sandboxMode: 'read-only',
-        pendingSkill: '',
         pendingPrompt: item.text,
         composerSendShortcut: 'enter',
         appShortcuts: { stopGeneration: 'Escape' },

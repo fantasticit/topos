@@ -20,15 +20,7 @@ export const TOOL_OUTCOMES = ['ok', 'error', 'rejected', 'cancelled'] as const;
 export type ToolOutcome = (typeof TOOL_OUTCOMES)[number];
 
 /** 工具的粗类别，决定图标与危险度提示。`other` 兜住渲染层不认识的类别。 */
-export const TOOL_CATEGORIES = [
-  'read',
-  'write',
-  'exec',
-  'search',
-  'skill',
-  'ask',
-  'other',
-] as const;
+export const TOOL_CATEGORIES = ['read', 'write', 'exec', 'search', 'ask', 'other'] as const;
 export type ToolCategory = (typeof TOOL_CATEGORIES)[number];
 
 /**

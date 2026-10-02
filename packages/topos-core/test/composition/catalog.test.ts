@@ -1,8 +1,8 @@
 /**
  * **清单要真的到模型面前。**
  *
- * `28-skills.md` 一直在说"先看清单里的元数据（名字、适用时机），匹配了再用 Skill
- * 取正文"——而在此之前**根本没有清单**：`SkillSource.list()` 只给名字，`metadata`
+ * 清单提示一直要求先看元数据再按需取正文——而在此之前**根本没有清单**：来源的
+ * `list()` 只给名字，`metadata`
  * 字段只参与缓存指纹（传输层不发它），`subagent_start` 的 `expert` 参数只写着
  * "专家名"。模型唯一能看到技能名的时机是**它已经拼错了一个名字之后**。
  *
@@ -89,13 +89,13 @@ describe('清单', () => {
  * **有 12 份是这个形态**，也就是接近四成的技能对模型而言等于没有描述。
  */
 describe('description 写成多行', () => {
-  const skill = (lines: readonly string[]): string =>
+  const assetDoc = (lines: readonly string[]): string =>
     ['---', 'name: frontend-dev', ...lines, 'version: 0.1.1', '---', '', '# 正文'].join('\n');
 
   it('折叠标量取的是它下面那段正文，不是 | 这个记号', async () => {
     const text = await catalogOf(
       source({
-        'frontend-dev': skill([
+        'frontend-dev': assetDoc([
           'description: |',
           '  前端开发技能，含动效与媒体资产。',
           '  适用于落地页、营销站、仪表盘。',
@@ -113,7 +113,7 @@ describe('description 写成多行', () => {
   it('不带记号的缩进续行也要收进来——只取第一行等于把半句话交给模型', async () => {
     const text = await catalogOf(
       source({
-        'frontend-dev': skill([
+        'frontend-dev': assetDoc([
           'description: 自动化浏览器操作，用于网页测试、填表、截图，',
           '  也可以从页面里抽取信息。',
         ]),
@@ -131,7 +131,7 @@ describe('description 写成多行', () => {
   it('遇到下一个同级键就停，不把 frontmatter 的其余部分吞进描述', async () => {
     const text = await catalogOf(
       source({
-        'frontend-dev': skill([
+        'frontend-dev': assetDoc([
           'description: |',
           '  一句话。',
           'license: MIT',

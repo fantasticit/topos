@@ -146,7 +146,7 @@ describe('桌面宠物设置', () => {
     expect(actions).toContainEqual({ type: 'pet-selection', id: 'mai-senpai' });
   });
 
-  it('展示多只宠物、切换选择并能把 AI 创建技能送进输入框', () => {
+  it('展示多只宠物、切换选择并能把 AI 创建请求送进输入框', () => {
     const actions: AppAction[] = [];
     const view = render(
       <AppSettings
@@ -174,6 +174,6 @@ describe('桌面宠物设置', () => {
     fireEvent.click(view.getByText('云狐'));
     expect(actions).toContainEqual({ type: 'pet-selection', id: 'cloud-fox' });
     fireEvent.click(view.getByText('AI 创造宠物'));
-    expect(actions).toContainEqual({ type: 'compose-skill', skill: 'create-desktop-pet' });
+    expect(actions).toContainEqual({ type: 'compose-prompt', prompt: '请帮我创建一个桌面宠物。' });
   });
 });

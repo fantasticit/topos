@@ -763,6 +763,7 @@ async function pluginWiringOf(
      * 落点已经在这儿：清单里将来真有那一栏时，填的就是这个字段。
      */
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
+    optionalExpertToolNames: pluginRun.optionalExpertToolNames,
     toolExtensions: [
       ...(catalog.catalogActive
         ? []

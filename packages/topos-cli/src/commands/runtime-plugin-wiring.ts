@@ -265,7 +265,7 @@ export function pluginWiringOf(
    * 这一次可发现的技能名称。**与专家那一栏同一条理由**（列表要 await，本函数是同步的）。
    *
    * 只递名称，不递描述与正文：完整清单从前每轮必发 2,287 字符；后来只递数量又让模型
-   * 经常完全不查。名称索引负责发现，完整信息仍由不给 `name` 的 `Skill` 按需取。
+   * 经常完全不查。名称索引负责发现，完整信息仍由插件工具按需取。
    *
    * 漏递它的现象是**不响**：那一节照常渲染，名称被插件那句兜底话顶掉。
    */
@@ -412,7 +412,7 @@ export function pluginWiringOf(
      * 来源取插件自己的三层叠加缺省（`<ws>/skills` > `<home>/skills` > 包自带），
      * 宿主另给一份目录的话，两份配置必然漂移。
      *
-     * 不装的后果**不响**：模型看不见清单、也没有 `Skill`，它不会报错，
+     * 不装的后果**不响**：模型看不见清单、也没有对应读取工具，它不会报错，
      * 只会把每件事从头自己想一遍——而包里预制的那批做法说明一个字都用不上。
      */
     /*
@@ -452,6 +452,7 @@ export function pluginWiringOf(
   }
   const extensions = { ...platformExtensions, ...pluginRun.extensions };
   return {
+    optionalExpertToolNames: pluginRun.optionalExpertToolNames,
     toolExtensions: [
       ...(catalog.catalogActive
         ? []
@@ -484,8 +485,8 @@ export function pluginWiringOf(
              */
             artifactToolExtension(),
             /*
-             * `Skill`。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
-             * "先看清单、再用 `Skill` 取正文"却没有那个工具的提示词，而且**不响**。
+             * 对应读取工具。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
+             * 一段要求先看清单再取正文、却没有工具的提示词，而且**不响**。
              *
              * 走 `toolExtensions` 而不是 `extraTools`：来源缺省要从 `run` 上的工作区推
              * （三层叠加的第一层是 `<ws>/skills`），而造 `extraTools` 的时候 `run` 还不存在。

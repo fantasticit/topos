@@ -164,8 +164,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         workspaceId={state.workspaceId}
         sandboxMode={state.sandboxMode}
         placement={placement}
-        // 别处（插件页那个「开发插件」）选中、等着插进来的那一份技能。
-        pendingSkill={state.pendingSkill}
         // 召唤一位专家时带进来的那句开场白（目录页那条通栏 / 「试试这样问我」）。
         pendingPrompt={state.pendingPrompt}
         composerSendShortcut={state.composerSendShortcut}

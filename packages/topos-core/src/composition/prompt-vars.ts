@@ -28,7 +28,7 @@
  *
  * **团队三样、专家清单与技能清单都已经走了这条路**：`teamName` / `teamCharter` /
  * `teamMembers` 随 `@topos/plugin-team` 外置，`expertCatalog` 随 `@topos/plugin-subagent`
- * 外置，`skillCatalog` 随 `@topos/plugin-skill` 外置（各自那一节是它唯一的插值处——
+ * 外置，可复用指令目录变量也随所有者外置（各自那一节是它唯一的插值处——
  * 闭集的判据是"core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走）。
  * 三处都用 `promptContext.vars` 递真值，闸二保证核心不会拿一个兜底值把它压掉。
  * 这几行从闭集里删掉的同时，编译器逼着把 `promptVarsOf` 里对应的产出一起删——
@@ -55,7 +55,7 @@ export type PromptVars = Record<PromptVarName, string>;
  * **兜底值这一整段跟着技能走了。**
  *
  * 它此前给的是 `skillCatalog`（"本次装配没有提供技能清单"）。技能外置之后那个变量
- * 归 `@topos/plugin-skill`，兜底也跟着去了那边的 `skillPromptVars`——判据一字未改：
+ * 归能力所有者，兜底也跟着去了所有者的变量投影——判据一字未改：
  * 兜底是"这个变量没人给时取什么值"，那是**翻译处**的职责，而翻译处随变量走。
  *
  * 剩下的 `workspaceRoot` **没有兜底，也不该有**：它是 design §2 说的"全局只此一份

@@ -33,8 +33,8 @@ function mountComposer(): ReturnType<typeof userEvent.setup> {
     <App
       initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
       assets={[
-        { kind: 'skill', id: 'research', workspaceId: 'w1', summary: '调研' },
-        { kind: 'skill', id: 'drafting', workspaceId: 'w2' },
+        { kind: 'expert', id: 'researcher', workspaceId: 'w1', summary: '调研' },
+        { kind: 'expert', id: 'writer', workspaceId: 'w2' },
         { kind: 'expert', id: 'reviewer', workspaceId: 'w1', summary: '审阅' },
       ]}
     />,
@@ -75,7 +75,7 @@ describe('斜杠选择器', () => {
       <App
         initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
         assets={[
-          { kind: 'skill', id: 'research', workspaceId: 'w1' },
+          { kind: 'expert', id: 'researcher', workspaceId: 'w1' },
           { kind: 'expert', id: 'reviewer', workspaceId: 'w1' },
         ]}
         onSend={onSend}
@@ -101,7 +101,7 @@ describe('斜杠选择器', () => {
 
   it('高亮掉出清单视口时改清单 scrollTop', () => {
     const items = Array.from({ length: 12 }, (_, index) => ({
-      kind: 'skill' as const,
+      kind: 'expert' as const,
       id: `s${String(index)}`,
       title: `s${String(index)}`,
       summary: '',

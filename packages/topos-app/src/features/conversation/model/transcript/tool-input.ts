@@ -146,7 +146,6 @@ const SUMMARIES: Readonly<
   PowerShell: (input) => firstLine(textOf(input, 'command') ?? '') || undefined,
   Glob: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
   Grep: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
-  Skill: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
   work_create: (input) => {
     const count = countOf(input, 'items');
     return count === undefined ? textOf(input, 'title') : `${String(count)} 项`;

@@ -1,4 +1,4 @@
-import type { SkillCatalogService } from '@/features/skill-catalog/model/skill-catalog-service.js';
+import type { CatalogService } from '@/features/skill-catalog/model/skill-catalog-service.js';
 /**
  * **召唤在界面上的全部状态**：召唤得动谁、这一段带着谁、以及用户刚点的那一下。
  *
@@ -30,7 +30,7 @@ import {
 } from '../model/summon-catalog.js';
 
 export interface SummonPortInput {
-  readonly service: SkillCatalogService | undefined;
+  readonly service: CatalogService | undefined;
   readonly workspaceId: string;
   readonly sessionId: string | null;
   readonly onError: (error: unknown) => void;
@@ -66,7 +66,7 @@ export function useSummon(input: SummonPortInput): SummonPort {
   onErrorRef.current = onError;
 
   const refresh = useCallback(
-    async (host: SkillCatalogService, workspace: string, session: string | null): Promise<void> => {
+    async (host: CatalogService, workspace: string, session: string | null): Promise<void> => {
       const atCall = pendingRef.current;
       const [listed, current] = await Promise.all([
         host.listSummonable({ workspaceId: workspace }),

@@ -13,7 +13,7 @@ import {
 import { LazyConnectorsPane } from '@/app/composition/lazy-routes.js';
 import { LazyLibraryPane } from '@/features/library/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
-import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
+import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
@@ -53,8 +53,6 @@ interface WorkspaceRoutesProps {
    */
   keepAwake?: boolean | undefined;
   onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
-  onUseSkill?: ((skill: string) => void) | undefined;
-  skills: readonly ListedAsset[];
   experts: readonly ListedAsset[];
   capabilities: readonly CapabilityRow[];
   pluginCatalog?: readonly PluginCatalogRow[] | undefined;
@@ -64,7 +62,6 @@ interface WorkspaceRoutesProps {
   mcp?: McpPort | undefined;
   dispatch: (action: AppAction) => void;
   summon?: SummonPort | undefined;
-  dormantSkills?: DormantSkillsPort | undefined;
   onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   onSubmitCollaboration?: ((ref: SummonRef, prompt: string) => void) | undefined;
   assets: readonly LaunchpadAsset[];

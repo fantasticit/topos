@@ -25,22 +25,7 @@ function methodsOf(host: ReturnType<typeof createFakeHost>): readonly string[] {
   return host.calls.map((call) => call.method);
 }
 
-function pluginAwareHost(): ReturnType<typeof createFakeHost> {
-  const host = createFakeHost();
-  const call = host.call.bind(host);
-  host.call = async (method, params) => {
-    if (method === 'plugin.list') {
-      await call(method, params);
-      return [{ id: 'fixture-skill', controls: ['skill.list'] }];
-    }
-    if (method === 'plugin.call' && params?.method === 'skill.list') {
-      await call(method, params);
-      return [];
-    }
-    return call(method, params);
-  };
-  return host;
-}
+const pluginAwareHost = createFakeHost;
 
 describe('切换工作区', () => {
   it('先告诉 host 选了哪个——不说的话它后面按旧的那个答', async () => {
@@ -60,7 +45,7 @@ describe('切换工作区', () => {
     const methods = methodsOf(host);
     // 这三类**都随工作区变**，少问哪一类，界面上那一块就还是旧工作区的。
     // 插件不在其中：它是进程级的。
-    for (const method of ['session.list', 'plugin.call', 'expert.list']) {
+    for (const method of ['session.list', 'expert.list']) {
       expect(methods).toContain(method);
     }
   });

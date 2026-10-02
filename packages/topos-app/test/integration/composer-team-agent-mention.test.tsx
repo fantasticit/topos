@@ -45,7 +45,6 @@ function composer(onSend = vi.fn()) {
         workspaceId="ws"
         sandboxMode="workspace-write"
         placement="transcript"
-        pendingSkill=""
         files={[]}
         workspaces={[]}
         dispatch={() => undefined}

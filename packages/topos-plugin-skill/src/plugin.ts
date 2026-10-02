@@ -58,6 +58,7 @@ const plugin: ToposPluginModule = Object.freeze({
           return {
             extensions: { [SKILL_CONFIG_KEY]: { skills } },
             promptVars: skillPromptVars(await skills.list()),
+            optionalExpertToolNames: [SKILL_TOOL_NAME],
           };
         },
       }),

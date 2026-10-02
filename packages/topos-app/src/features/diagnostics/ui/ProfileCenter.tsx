@@ -205,11 +205,6 @@ export function ProfileCenter(props: {
             entries={view.tools}
           />
           <RankCard
-            group="skills"
-            title={`技能 · 已探索 ${view.skillsExplored} 个，共 ${countTextOf(view.skillCalls)} 次`}
-            entries={view.skills}
-          />
-          <RankCard
             group="experts"
             title={`Agent · 子代理共 ${countTextOf(view.subagentReports)} 次`}
             entries={view.experts}

@@ -1,8 +1,8 @@
 /**
  * **能画芯片的多行输入。**
  *
- * 插件 Surface 的提示词格此前是 `Input.TextArea`，而技能以引用语法写进那段
- * 正文的——纯文本框画不出芯片，用户在「技能」菜单里选一个，看到的是一串源码。
+ * 插件 Surface 的提示词格此前是 `Input.TextArea`，而引用以内部语法写进那段
+ * 正文的——纯文本框画不出芯片，用户选中一项后看到的是一串源码。
  *
  * 两条性质各守一半，缺一条都会绿着放过一个坏形态：
  *
@@ -41,16 +41,16 @@ const surface = (): HTMLElement => document.querySelector('[data-prompt]') as HT
 
 describe('MentionTextArea', () => {
   it('正文里存着的 mention 打开就是一枚芯片，不是源码', async () => {
-    render(<Harness initial="每天早上 @skill{research} 一下昨天的进展。" seen={[]} />);
+    render(<Harness initial="每天早上 @expert{researcher} 汇总昨天的进展。" seen={[]} />);
 
     await waitFor(() => {
-      expect(document.querySelector('[data-mention-kind="skill"]')).not.toBeNull();
+      expect(document.querySelector('[data-mention-kind="expert"]')).not.toBeNull();
     });
     expect(document.querySelector('[data-mention-id]')?.getAttribute('data-mention-id')).toBe(
-      'research',
+      'researcher',
     );
     // 芯片画出来了，源码就不该还在正文里。
-    expect(surface().textContent ?? '').not.toContain('@skill{');
+    expect(surface().textContent ?? '').not.toContain('@expert{');
   });
 
   it('敲进去的字一个不少地交出去', async () => {
@@ -69,7 +69,7 @@ describe('MentionTextArea', () => {
   /**
    * **外面往正文里追加一段引用，这一格要跟着长出芯片。**
    *
-   * 这是调用方真正的那条路：「技能」菜单选中一项，调用方把引用
+   * 这是调用方真正的那条路：外部选择器选中一项，调用方把引用
    * 追加到草稿的 `prompt` 上，再由外面递进来。上面那道防回声的闸如果写成"一概不回灌"，
    * 用户会看见菜单关了、输入框里什么都没多——而两条打字的用例照样全绿。
    */
@@ -80,12 +80,12 @@ describe('MentionTextArea', () => {
         <>
           <button
             type="button"
-            data-add-skill
+            data-add-reference
             onClick={() => {
-              setText((current) => `${current} @skill{research}`);
+              setText((current) => `${current} @expert{researcher}`);
             }}
           >
-            加一个技能
+            加一个引用
           </button>
           <MentionTextArea hook="data-prompt" label="提示词" text={text} onChange={setText} />
         </>
@@ -93,13 +93,13 @@ describe('MentionTextArea', () => {
     }
     const user = userEvent.setup();
     render(<External />);
-    expect(document.querySelector('[data-mention-kind="skill"]')).toBeNull();
+    expect(document.querySelector('[data-mention-kind="expert"]')).toBeNull();
 
-    await user.click(document.querySelector('[data-add-skill]') as HTMLElement);
+    await user.click(document.querySelector('[data-add-reference]') as HTMLElement);
 
     await waitFor(() => {
-      expect(document.querySelector('[data-mention-kind="skill"]')).not.toBeNull();
+      expect(document.querySelector('[data-mention-kind="expert"]')).not.toBeNull();
     });
-    expect(surface().textContent ?? '').not.toContain('@skill{');
+    expect(surface().textContent ?? '').not.toContain('@expert{');
   });
 });

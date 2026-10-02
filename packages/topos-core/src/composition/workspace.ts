@@ -273,7 +273,7 @@ export async function openWorkspaceContext(
      * 越靠近具体场景的越说了算。反过来的话，用户改了全局那份专家，某个工作区里却
      * 还在用包自带的，且看不出为什么。
      *
-     * 技能那一份同形，只是它跟着 `@topos/plugin-skill` 走了
+     * 可复用指令资产同形，只是它跟着自己的能力所有者走了
      * （`workspaceSkillSource`）——三层叠加的实现因此只此一份，不许每个宿主各拼一遍。
      */
     experts:

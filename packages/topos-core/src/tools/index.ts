@@ -8,7 +8,7 @@
  *  - `ledger.ts`    「先读后写」登记册；
  *  - `output.ts`    超阈输出的统一出口（落对象库 + 截断预览）；
  *  - `match.ts`     零匹配时的最接近候选；
- *  - `fs-read.ts` / `fs-write.ts` / `fs-edit.ts` / `search.ts` / `bash.ts` / `skill.ts`；
+ *  - `fs-read.ts` / `fs-write.ts` / `fs-edit.ts` / `search.ts` / `bash.ts`；
  *  - `registry.ts`  默认工具表（**不含子代理类入口**）。
  *
  * 本桶转出工厂，与 `src/exec/` 的规矩不同：工具没有「拿到工厂就能绕开边界」的问题——
@@ -60,12 +60,7 @@ export { findClosestSnippets } from './match.js';
 export { createReadTool, type ReadToolOptions } from './fs-read.js';
 export { createWriteTool } from './fs-write.js';
 export { createEditTool } from './fs-edit.js';
-/*
- * `Skill` **搬去了 `@topos/plugin-skill`**，连同 `SkillSource` 这个端口：core 既不再
- * 有那个工具，也不再有 `WorkspaceContext.skills` 这个字段，端口留在这里就是一个
- * 没有消费者的类型。装配同样走 `toolExtensions`——技能来源的缺省是三层叠加
- * （工作区 > 用户级 > 包自带），而第一层要 `RunContext` 才拿得到。
- */
+/* 可复用指令资产及其来源端口由能力所有者经 `toolExtensions` 完整提供。 */
 
 export type { BashToolOptions } from './bash.js';
 export { createBashTool } from './bash.js';

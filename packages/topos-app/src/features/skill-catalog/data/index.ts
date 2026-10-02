@@ -4,12 +4,6 @@ export {
   removeAsset,
   writeAsset,
 } from '@/features/skill-catalog/data/asset-commands.js';
-export {
-  installSkillArchive,
-  installSkillFromFolder,
-  loadWorkspaceAssets,
-} from '@/features/skill-catalog/data/catalog-commands.js';
-export { createSkillCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
+export { loadWorkspaceAssets } from '@/features/skill-catalog/data/catalog-commands.js';
+export { createCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
 export { removeSummon } from '@/features/skill-catalog/data/summon-commands.js';
-
-export { createSkillAvatarSource } from './skill-avatar-source.js';

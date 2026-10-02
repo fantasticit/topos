@@ -29,7 +29,7 @@ const SOURCE = '/plugins/product-strategy-team/expert.json';
 /** 部署级的那份缺省。**清单里没有工具面这一栏**，它只能由宿主给。 */
 const DEFAULTS: ExpertPackageDefaults = {
   tools: ['Read', 'Glob', 'Grep'],
-  optionalTools: ['Skill'],
+  optionalTools: ['OptionalAddon'],
 };
 
 function agentFile(name: string, body: string, tools?: string): string {
@@ -92,7 +92,7 @@ describe('装成可用的执行者', () => {
 
     expect(config.description).toBe('requirement-analyst 的一句话');
     expect(config.tools).toEqual(['Read', 'Glob', 'Grep']);
-    expect(config.optionalTools).toEqual(['Skill']);
+    expect(config.optionalTools).toEqual(['OptionalAddon']);
   });
 
   it('agent 声明的宿主工具与 MCP 工具进入可选白名单，未安装时不阻断专家包', async () => {
@@ -112,7 +112,11 @@ describe('装成可用的执行者', () => {
     );
 
     expect(config.tools).toEqual(['Read', 'Glob', 'Grep']);
-    expect(config.optionalTools).toEqual(['Skill', 'connect_cloud_service', 'mcp__finance__quote']);
+    expect(config.optionalTools).toEqual([
+      'OptionalAddon',
+      'connect_cloud_service',
+      'mcp__finance__quote',
+    ]);
   });
 
   it('主 agent 不在成员名单里：它是被召唤的那一位，不是被派出去的那一位', async () => {

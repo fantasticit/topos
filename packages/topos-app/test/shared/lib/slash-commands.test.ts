@@ -12,7 +12,6 @@ import { slashEffectOf, slashPicks } from '@/features/skill-catalog/model/slash-
 import {
   composeSlashCommands,
   resolveSlash,
-  skillCapsuleOf,
   slashSubmissionOf,
   type SlashCommand,
 } from '@/shared/lib/slash.js';
@@ -172,16 +171,16 @@ describe('展开成空串：按未注册办，原样发出去', () => {
   });
 });
 
-describe('撞名裁决：技能优先', () => {
-  it('与已安装技能同名的命令不装', () => {
+describe('撞名裁决：保留名称优先', () => {
+  it('与宿主保留名称同名的命令不装', () => {
     expect(composeSlashCommands([deploy, brief], ['deploy'])).toEqual([brief]);
   });
 
-  it('没有同名技能时原样装上', () => {
+  it('没有同名保留名称时原样装上', () => {
     expect(composeSlashCommands([deploy], ['research'])).toEqual([deploy]);
   });
 
-  it('撞名之后提交路径不再拦它——那一句按普通输入发出去，技能那条路照旧', () => {
+  it('撞名之后提交路径不再拦它，而是按普通输入发出去', () => {
     const table = composeSlashCommands([deploy], ['deploy']);
     expect(slashSubmissionOf('/deploy prod', table)).toEqual({
       on: 'send',
@@ -190,33 +189,21 @@ describe('撞名裁决：技能优先', () => {
   });
 });
 
-describe('历史渲染与命令表无关', () => {
-  /**
-   * `skillCapsuleOf` **不收命令表**（签名上就没有第二个参数）。它是结构上的保证，
-   * 不是约定：同一条历史消息在装 / 不装某插件时必须渲染成同一个样子。
-   */
-  it('装着同名命令时，历史里的 /deploy prod 仍按「未注册即技能」判', () => {
-    composeSlashCommands([deploy], []);
-    expect(skillCapsuleOf('/deploy prod')).toEqual({ skillId: 'deploy', rest: 'prod' });
-  });
-});
-
 describe('清单里的命令一档', () => {
-  it('命令排在技能之前，且带上参数提示', () => {
+  it('命令排在专家之前，且带上参数提示', () => {
     const picks = slashPicks({
-      skills: [{ kind: 'skill', id: 'research', workspaceId: 'w1' }],
-      experts: [],
+      experts: [{ kind: 'expert', id: 'researcher', workspaceId: 'w1' }],
       commands: [deploy],
       needle: '',
     });
     expect(picks.map((pick) => [pick.kind, pick.id, pick.title])).toEqual([
       ['command', 'deploy', '/deploy <环境>'],
-      ['skill', 'research', 'research'],
+      ['expert', 'researcher', 'researcher'],
     ]);
   });
 
   it('打前缀同样过滤命令', () => {
-    const picks = slashPicks({ skills: [], experts: [], commands: [deploy, brief], needle: 'bri' });
+    const picks = slashPicks({ experts: [], commands: [deploy, brief], needle: 'bri' });
     expect(picks.map((pick) => pick.id)).toEqual(['brief']);
   });
 

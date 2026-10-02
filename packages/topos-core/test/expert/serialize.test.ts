@@ -40,7 +40,7 @@ const FULL: ExpertConfig = {
   name: 'auditor',
   description: '审计员：逐条核对权限边界，只读。',
   tools: ['Read', 'Grep', 'Glob'],
-  optionalTools: ['Skill'],
+  optionalTools: ['OptionalAddon'],
   tier: 'deep',
   mode: 'workspace-write',
 };

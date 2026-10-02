@@ -124,7 +124,7 @@ describe('专家决定工具面', () => {
       expect(names).not.toContain(writing);
       expect(ALL_TOOL_NAMES).toContain(writing); // 这些工具确实在可选池里，不是"本来就没有"
     }
-    expect(names).not.toContain('Skill');
+    expect(names).not.toContain('OptionalAddon');
   });
 
   it('**白名单而不是黑名单**：新增一个工具不会被已有专家悄悄捡到', async () => {
@@ -190,7 +190,7 @@ describe('专家决定工具面', () => {
  * 它认识的工具名就是本次装配注册的那一批，插件的名字它一个都不认识，
  * 而让它认识就等于把刚搬出去的东西搬回来。
  *
- * 知道答案的是**写这份专家配置的人**：他清楚 `Skill` 是"有就用、没有也能干活"，
+ * 知道答案的是**写这份专家配置的人**：他清楚 `OptionalAddon` 是"有就用、没有也能干活"，
  * 而 `Read` 是"没有就别起我"。于是判据落在声明上——`tools` 是硬要求（不认识即抛，
  * 一个字没松），`optionalTools` 是"装了就给"。
  *
@@ -213,11 +213,11 @@ describe('专家的可选工具', () => {
       knownToolNames: ALL_TOOL_NAMES,
       name: 'researcher',
       source: memorySource({
-        researcher: expert({ tools: ['Read'], optionalTools: ['Skill'] }),
+        researcher: expert({ tools: ['Read'], optionalTools: ['OptionalAddon'] }),
       }),
     });
 
-    expect(ALL_TOOL_NAMES).not.toContain('Skill');
+    expect(ALL_TOOL_NAMES).not.toContain('OptionalAddon');
     expect(resolved.toolNames).toEqual(['Read']);
   });
 
@@ -227,7 +227,7 @@ describe('专家的可选工具', () => {
         knownToolNames: ALL_TOOL_NAMES,
         name: 'researcher',
         source: memorySource({
-          researcher: expert({ tools: ['Read', 'Nuke'], optionalTools: ['Skill'] }),
+          researcher: expert({ tools: ['Read', 'Nuke'], optionalTools: ['OptionalAddon'] }),
         }),
       }),
     );

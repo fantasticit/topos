@@ -5,7 +5,7 @@
  *
  * ## 为什么不是 mention
  *
- * `/` 里今天已经有 `SlashPickKind = 'skill' | 'expert' | 'team'`，而选中专家走的是
+ * `/` 里已有多类插件贡献候选，而选中专家走的是
  * `placeMention`——**插一段 `@expert{x}` 文本**。`AppComposer.tsx` 把这条界线写死过：
  *
  * > 技能与专家选中后插一段 `@skill{x}` 文本，模型可看可不看；团队是一次真的状态变更……

@@ -58,7 +58,7 @@ describe('组合根接线：按能力装配系统提示词', () => {
     if (prompt === undefined || prompt.type !== 'system.prompt') {
       throw new Error('应当记下系统提示词');
     }
-    // 技能节的指纹（'按名加载'）已随 `@topos/plugin-skill` 走；这条用例守的是
+    // 可复用指令节的指纹已随能力所有者走；这条用例守的是
     // 「系统提示词整份落进了会话日志」，不是「某一节在不在」。
     /*
      * 判据是 `artifact_publish` 而不是 `out/`：目录约定住在**恒启用**的工作区节里，
@@ -73,7 +73,7 @@ describe('组合根接线：按能力装配系统提示词', () => {
      * **core 自己的标志闭集现在是空的。**
      *
      * 能力块的标志一个不剩地跟着各自的包走了——上下文、记忆、工作项、审批、
-     * 子代理、团队、产物，最后是技能（`skills` 随 `@topos/plugin-skill`）。
+     * 子代理、团队、产物，最后是可复用指令能力（`skills` 随所有者）。
      * 它们由组合根经 `promptContext.flags` 递进来；留在 `promptFlagsOf` 里的话，
      * 核心那份恒假值会**压掉**插件递进来的真值（`prompt-flags.ts` 的文件头写了这条）。
      *

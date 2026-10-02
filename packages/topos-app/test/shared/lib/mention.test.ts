@@ -11,14 +11,14 @@ import {
 describe('mention token', () => {
   it('三种 kind round-trip，混排正文顺序不变', () => {
     const text = [
-      serializeMention({ kind: 'skill', id: 'research', label: 'research' }),
+      serializeMention({ kind: 'expert', id: 'researcher', label: 'researcher' }),
       ' 设计个网页 ',
       serializeMention({ kind: 'expert', id: 'reviewer', label: 'reviewer' }),
       ' ',
       serializeMention({ kind: 'file', id: 'a1', label: 'notes.bin' }),
     ].join('');
     expect(parseMentions(text).map((span) => span.mention)).toEqual([
-      { kind: 'skill', id: 'research', label: 'research' },
+      { kind: 'expert', id: 'researcher', label: 'researcher' },
       { kind: 'expert', id: 'reviewer', label: 'reviewer' },
       { kind: 'file', id: 'a1', label: 'notes.bin' },
     ]);
@@ -32,7 +32,7 @@ describe('mention token', () => {
   });
 
   it('非法 kind 与破括号当文本留下', () => {
-    const raw = '@foo{x} 尾巴 @skill{ok';
+    const raw = '@foo{x} 尾巴 @expert{ok';
     expect(parseMentions(raw)).toEqual([]);
     expect(segmentsOf(raw)).toEqual([{ type: 'text', text: raw }]);
   });

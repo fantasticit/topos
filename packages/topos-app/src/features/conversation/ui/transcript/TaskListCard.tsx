@@ -167,7 +167,7 @@ function TaskItem(props: { row: GuiRow; rows: readonly GuiRow[] }) {
       {/*
        * **两个只吃字符串的口子也要收**：可见那一层早就走芯片了，而悬浮提示与读屏名
        * 此前抄的是原文——于是同一行字，看得见的那份是芯片、读出来的那份是
-       * `@skill{...}`（`mentionPlainText` 的注释点名了这种形态）。
+       * 内部 mention 文法（`mentionPlainText` 专门负责这种形态）。
        */}
       <Tooltip title={mentionPlainText(title)} placement="topLeft" mouseEnterDelay={0.45}>
         <Typography.Text className={styles.taskTitle ?? ''} aria-label={mentionPlainText(title)}>

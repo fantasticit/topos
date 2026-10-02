@@ -61,7 +61,7 @@ describe('protocol/events 事件面', () => {
   });
 
   it('工具事件的 kind 是枚举，不是自由文本', () => {
-    expect([...TOOL_KINDS]).toEqual(['read', 'write', 'exec', 'search', 'skill', 'ask', 'other']);
+    expect([...TOOL_KINDS]).toEqual(['read', 'write', 'exec', 'search', 'ask', 'other']);
   });
 
   it('工具事件携带 callId 与 kind，起止可配对', () => {

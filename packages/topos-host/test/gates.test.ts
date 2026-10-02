@@ -255,7 +255,7 @@ describe('审批归属与闸门接线', () => {
         method: 'workspace.create',
         params: [],
       });
-      const noWs = await dispatchControl(host, { jsonrpc: '2.0', id: 4, method: 'skill.list' });
+      const noWs = await dispatchControl(host, { jsonrpc: '2.0', id: 4, method: 'expert.list' });
       const emptyMethod = await dispatchControl(host, { jsonrpc: '2.0', id: 5, method: '   ' });
       const legacyAutomation = await dispatchControl(host, {
         jsonrpc: '2.0',

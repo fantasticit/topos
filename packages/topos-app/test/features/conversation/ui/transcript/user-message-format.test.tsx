@@ -27,11 +27,11 @@ afterEach(cleanup);
 
 describe('用户消息', () => {
   it('mention 画成芯片', () => {
-    const view = render(<UserMessage text="@skill{create-topos-plugin} 随便开发个插件" />);
+    const view = render(<UserMessage text="@expert{architect} 评审这个方案" />);
 
-    const chip = view.container.querySelector('[data-mention-kind="skill"]');
-    expect(chip?.getAttribute('data-mention-id')).toBe('create-topos-plugin');
-    expect(view.container.textContent).not.toContain('@skill{');
+    const chip = view.container.querySelector('[data-mention-kind="expert"]');
+    expect(chip?.getAttribute('data-mention-id')).toBe('architect');
+    expect(view.container.textContent).not.toContain('@expert{');
   });
 
   it('换行原样留着——用户分行写的东西不该被折成一段', () => {
@@ -64,16 +64,14 @@ describe('用户消息', () => {
     expect(opened).toEqual(['notes.md']);
   });
 
-  it('技能与专家的芯片不挂点击——它们没有可打开的东西', () => {
-    const view = render(<UserMessage text="@skill{a} @expert{b}" onOpenFile={() => undefined} />);
+  it('专家芯片不挂点击——它没有可打开的东西', () => {
+    const view = render(<UserMessage text="@expert{a}" onOpenFile={() => undefined} />);
 
-    for (const kind of ['skill', 'expert']) {
-      expect(
-        view.container
-          .querySelector(`[data-mention-kind="${kind}"]`)
-          ?.getAttribute('data-mention-open'),
-      ).toBeNull();
-    }
+    expect(
+      view.container
+        .querySelector('[data-mention-kind="expert"]')
+        ?.getAttribute('data-mention-open'),
+    ).toBeNull();
   });
 });
 

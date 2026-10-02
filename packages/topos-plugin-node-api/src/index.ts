@@ -149,6 +149,8 @@ export interface PluginRunContext {
 export interface PluginRunMaterialization {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
   readonly promptVars?: Readonly<Record<string, string>> | undefined;
+  /** 能力所有者声明可追加到专家白名单的只读/按需工具；未注册的名字会被忽略。 */
+  readonly optionalExpertToolNames?: readonly string[] | undefined;
 }
 
 export interface PluginRunContribution {

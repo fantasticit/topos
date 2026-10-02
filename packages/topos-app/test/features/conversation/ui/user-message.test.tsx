@@ -27,25 +27,17 @@ function userTranscript(text: string): TranscriptState {
 }
 
 describe('用户历史 mention', () => {
-  it('用户行里的 @skill{research} 画成 mention 节点', async () => {
+  it('用户行里的专家引用画成 mention 节点', async () => {
     render(
-      <TranscriptPane transcript={userTranscript('@skill{research} 你好')} session={undefined} />,
+      <TranscriptPane
+        transcript={userTranscript('@expert{researcher} 你好')}
+        session={undefined}
+      />,
     );
     await waitFor(() => {
       expect(
         document.querySelector(
-          '[data-role="user"] [data-mention-kind="skill"][data-mention-id="research"]',
-        ),
-      ).not.toBeNull();
-    });
-  });
-
-  it('旧日志 /research 你好 仍能画出技能芯片', async () => {
-    render(<TranscriptPane transcript={userTranscript('/research 你好')} session={undefined} />);
-    await waitFor(() => {
-      expect(
-        document.querySelector(
-          '[data-role="user"] [data-mention-id="research"], [data-role="user"] [data-skill-capsule="research"]',
+          '[data-role="user"] [data-mention-kind="expert"][data-mention-id="researcher"]',
         ),
       ).not.toBeNull();
     });

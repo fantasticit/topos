@@ -26,10 +26,8 @@ import type { ShellDialect, Tool } from './types.js';
 /**
  * 顺序即呈现顺序：读写在前，执行在后。
  *
- * **`Skill` 不在这里了**：它随技能整块搬去了 `@topos/plugin-skill`，由那个包经
- * `toolExtensions` 贡献。它此前是这张表的第一项（"技能在前，它决定怎么干"），
- * 而那个位置的前提是"技能是运行时自带的"——外置之后不再成立：一台没装那个插件的
- * 机器里根本没有这个工具，把名字留在默认表里就是让这张表说假话。
+ * 可选能力工具不在这里：它们由所有者经 `toolExtensions` 贡献。把名字留在默认表里
+ * 会让未安装对应能力的部署得到一张说假话的工具表。
  */
 export const DEFAULT_TOOL_NAMES = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash'] as const;
 

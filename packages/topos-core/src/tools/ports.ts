@@ -144,8 +144,4 @@ export interface ProcessRunner {
   run(request: ProcessRunRequest): Promise<ProcessRunResult>;
 }
 
-/*
- * **`SkillSource` 搬去了 `@topos/plugin-skill`**（那里的 `ports.ts`）。
- * 技能是一块能力，不是运行时的地基：core 既不再有 `Skill` 这个工具，
- * 也不再有 `WorkspaceContext.skills` 这个字段，端口留在这里就成了一个没有消费者的类型。
- */
+/* 可复用指令资产是一块能力，不是运行时地基；来源端口由能力所有者定义。 */

@@ -26,6 +26,7 @@ export interface MaterializedAgentContributions {
 export interface MaterializedPluginRunContributions {
   readonly extensions: Readonly<Record<string, unknown>>;
   readonly promptVars: Readonly<Record<string, string>>;
+  readonly optionalExpertToolNames: readonly string[];
 }
 
 /** 专家包的插件字段由各自所有者投影；同名字段不得按激活顺序静默覆盖。 */
@@ -107,6 +108,7 @@ export async function materializePluginRunContributions(
 ): Promise<MaterializedPluginRunContributions> {
   const extensions: Record<string, unknown> = {};
   const promptVars: Record<string, string> = {};
+  const optionalExpertToolNames: string[] = [];
   const extensionOwners = new Map<string, string>();
   const promptVarOwners = new Map<string, string>();
   const records = (registry?.list('run') ?? []).filter(
@@ -138,10 +140,12 @@ export async function materializePluginRunContributions(
       promptVarOwners.set(name, record.plugin.id);
       promptVars[name] = text;
     }
+    optionalExpertToolNames.push(...(resolved.optionalExpertToolNames ?? []));
   }
   return Object.freeze({
     extensions: Object.freeze(extensions),
     promptVars: Object.freeze(promptVars),
+    optionalExpertToolNames: unique(optionalExpertToolNames),
   });
 }
 

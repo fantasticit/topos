@@ -286,7 +286,7 @@ function permissionResponder(
  * ## 有人在场：把一次提问变成界面上一张等着人点的卡片
  *
  * 发帧 → 会话置为等输入 → 把请求挂在 `RequestHub` 上等应答。三件事缺一不可。
- * `skill_install`、桌面外观、MCP 的 elicitation 与子代理派发确认用的必须是**这同一个**
+ * 安装类工具、桌面外观、MCP 的 elicitation 与子代理派发确认用的必须是**这同一个**
  * ——另造一份，弹窗会走一条界面不认识的通道。
  *
  * ## 无人值守：恒回 `unavailable`，一次都不挂起
@@ -651,7 +651,7 @@ const startRun: RunDriver = async (host, submit) => {
     const transport = transportFor(host, parts);
     const journal = host.journalOf(submit.sessionId, runId);
     /*
-     * 提问通道**先拿出来**：`skill_install`、桌面外观、MCP 的 elicitation 与子代理派发
+     * 提问通道**先拿出来**：安装类工具、桌面外观、MCP 的 elicitation 与子代理派发
      * 确认全都要用它，而这几处用的**必须是同一个**——另造一份，弹窗会走一条界面不
      * 认识的通道。无人值守那一档为什么长得不一样，见 `askResponderOf`。
      */
@@ -712,7 +712,7 @@ const startRun: RunDriver = async (host, submit) => {
        * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
        * `PATH` 里没有 git / npx），`<ws>/skills/` 又在可写边界之外。它一路撞
        * `npx: command not found`、`/.nvm/...`、npm 缓存无权限，十四次调用之后把技能
-       * 装进了 `~/.claude/skills`，**而不是工作区**——于是 `Skill` 永远加载不到它。
+       * 装进了另一个运行时的资产目录，**而不是当前工作区**——于是本轮永远加载不到它。
        * 整个过程没有任何一处报错，用户只看到 agent 忙活半天然后事情没成。
        *
        * 与命令行走同一份插件贡献、同一个开关：同一台机器上
