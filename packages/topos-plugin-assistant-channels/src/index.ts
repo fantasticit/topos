@@ -18,3 +18,4 @@ export * from './remote-dispatch.js';
 export * from './outbound-files.js';
 export * from './outbound-tool.js';
 export * from './connector-control.js';
+export * from './channel-runtime.js';

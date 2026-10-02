@@ -1,6 +1,6 @@
 import { handleConnectorSetup } from './mcp-connectors/setup-rpc.js';
 import { connectorState } from './mcp-connectors/state.js';
-import { kernelPluginConnectorProvidersOf } from './kernel-plugins.js';
+import { kernelPluginToolsOf } from './kernel-plugins.js';
 import { managedControl } from './connectors/managed-control.js';
 import { join } from 'node:path';
 import { managedConnectorDraft, managedMcpClientFactory } from './connectors/managed-tools.js';
@@ -66,7 +66,7 @@ async function dispatchMcp(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  await kernelPluginConnectorProvidersOf(host);
+  await kernelPluginToolsOf(host);
   if (method === 'mcp.connectors') {
     return connectorState(host)
       .registry.list()

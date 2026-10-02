@@ -98,12 +98,7 @@ const DESKTOP_BLACKLIST = [
  *   插件**——它一行运行时代码都不注册，`build-sidecar.mjs` 照着这份清单铺产物，
  *   漏铺的现象是「专家清单里少了 27 个人」而没有任何一处报错。
  */
-/**
- * - `@topos/plugin-assistant-channels`：桌面组合根暂时持有消息通道引擎。具体提供方由
- *   catalog 扩展槽交付，不能再列为 Host 的依赖。
- */
 const RUNTIME_ALLOWLIST = [
-  '@topos/plugin-assistant-channels',
   '@topos/core',
   '@topos/doctor',
   '@topos/experts',

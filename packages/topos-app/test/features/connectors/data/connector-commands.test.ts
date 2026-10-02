@@ -4,15 +4,76 @@ import { expect, it, vi } from 'vitest';
 it('授权凭据仅通过宿主 RPC 提交，返回目录缺字段时拒绝', async () => {
   const call = vi
     .fn()
-    .mockResolvedValue({ id: 'a1', status: 'waiting', provider: 'weixin', expiresAt: 42 });
+    .mockResolvedValueOnce([
+      { id: '@fixture/channels', controls: ['connector.auth.begin', 'connector.list'] },
+    ])
+    .mockResolvedValueOnce({ id: 'a1', status: 'waiting', provider: 'weixin', expiresAt: 42 });
   const port = connectorPort({ call });
   await port.begin('wecom', { botId: 'b1', secret: 'secret' });
-  expect(call).toHaveBeenCalledWith('connector.auth.begin', {
-    provider: 'wecom',
-    credential: { botId: 'b1', secret: 'secret' },
+  expect(call).toHaveBeenNthCalledWith(2, 'plugin.call', {
+    pluginId: '@fixture/channels',
+    method: 'connector.auth.begin',
+    params: { provider: 'wecom', credential: { botId: 'b1', secret: 'secret' } },
   });
-  call.mockResolvedValue({});
+  call.mockResolvedValueOnce([
+    { id: '@fixture/channels', controls: ['connector.auth.begin', 'connector.list'] },
+  ]);
+  call.mockResolvedValueOnce({});
   await expect(port.load()).rejects.toThrow();
+});
+
+it('全部消息通道操作只经目录发现的通用 control 入口调用', async () => {
+  const controls = [
+    'connector.list',
+    'connector.auth.begin',
+    'connector.auth.status',
+    'connector.auth.cancel',
+    'connector.configure',
+    'connector.update',
+    'connector.remove',
+    'connector.test-send',
+    'connector.retry',
+  ];
+  const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    if (method === 'plugin.list') {
+      return [{ id: '@fixture/channels', controls }];
+    }
+    const control = (params?.method as string | undefined) ?? '';
+    return control === 'connector.list'
+      ? { catalog: [], connections: [], bindings: [], deliveries: [], workspaces: [] }
+      : {};
+  });
+  const port = connectorPort({ call });
+  const connection = {
+    id: 'c1',
+    provider: 'fixture',
+    name: '测试通道',
+    revision: 2,
+    workspaceId: 'w1',
+    receive: true,
+    send: true,
+    allowedSenders: [],
+    allowedGroups: [],
+    sandboxMode: 'workspace-write' as const,
+    health: 'ready' as const,
+  };
+
+  await port.load();
+  await port.begin('fixture', { token: 'secret' }, 'c1');
+  await port.poll('auth-1', '1234');
+  await port.cancel('auth-1');
+  await port.configure('c1', { name: '测试通道' } as never, 2);
+  await port.update(connection, false, true);
+  await port.remove(connection);
+  await port.testSend('b1', 'delivery-1');
+  await port.retry('delivery-1', true);
+
+  expect(
+    call.mock.calls
+      .filter(([method]) => method === 'plugin.call')
+      .map(([, params]) => (params as { method: string }).method),
+  ).toEqual(controls);
+  expect(call.mock.calls.some(([method]) => method.startsWith('connector.'))).toBe(false);
 });
 
 it('默认助理按目录声明发现 control 所有者并经通用入口调用', async () => {

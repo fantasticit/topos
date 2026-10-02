@@ -1,6 +1,12 @@
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
+import {
+  ASSISTANT_CHANNEL_BACKGROUND_SERVICE,
+  ASSISTANT_CHANNEL_RUN,
+  ASSISTANT_CHANNEL_TOOL,
+} from '@/channel-runtime.js';
+import { CONNECTOR_CONTROL_METHODS } from '@/connector-control.js';
 import { ASSISTANT_CONNECTOR_SLOT } from '@/plugin.js';
 import plugin from '@/plugin.js';
 
@@ -18,6 +24,10 @@ describe('助理消息通道插件入口', () => {
       ['control', 'assistant.list'],
       ['control', 'assistant.remove'],
       ['control', 'assistant.save'],
+      ...CONNECTOR_CONTROL_METHODS.map((method) => ['control', method]),
+      ['background-service', ASSISTANT_CHANNEL_BACKGROUND_SERVICE],
+      ['run', ASSISTANT_CHANNEL_RUN],
+      ['tool', ASSISTANT_CHANNEL_TOOL],
     ]);
   });
 });

@@ -22,14 +22,27 @@
       "modelSlots": []
     },
     "declares": {
-      "tools": [],
+      "tools": [
+        {
+          "id": "connector_send"
+        }
+      ],
       "prompts": [],
       "controls": [
         "assistant.local",
         "assistant.open",
         "assistant.list",
         "assistant.remove",
-        "assistant.save"
+        "assistant.save",
+        "connector.list",
+        "connector.auth.begin",
+        "connector.auth.status",
+        "connector.auth.cancel",
+        "connector.configure",
+        "connector.update",
+        "connector.remove",
+        "connector.test-send",
+        "connector.retry"
       ],
       "surfaces": [],
       "appActions": [],
@@ -45,7 +58,16 @@
           "id": "assistant-channels.sessions"
         }
       ],
-      "backgroundServices": [],
+      "runs": [
+        {
+          "id": "assistant-channels.outbound"
+        }
+      ],
+      "backgroundServices": [
+        {
+          "id": "assistant-channels.runtime"
+        }
+      ],
       "providedSlots": [
         {
           "id": "@topos/plugin-assistant-channels.connectors"

@@ -47,7 +47,7 @@ import {
   DEFAULT_TURN_BUDGET,
   runWiringOf,
 } from './run-wiring.js';
-import { enabledCapabilitiesOf, hostToolsOf, readHostMcpConfig } from './run-host-tools.js';
+import { enabledCapabilitiesOf, readHostMcpConfig } from './run-host-tools.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
@@ -674,14 +674,6 @@ const startRun: RunDriver = async (host, submit) => {
        */
       ask,
     });
-    const hostTools = await hostToolsOf({
-      host,
-      ask,
-      signal: run.signal,
-      workspaceId: workspace.workspaceId,
-      sessionId: submit.sessionId,
-      enabledCapabilities,
-    });
     mcp = await openHostMcpRuntime(
       host,
       mcpConfig,
@@ -689,7 +681,7 @@ const startRun: RunDriver = async (host, submit) => {
       workspace.scope.root,
       ask,
       run.signal,
-      hostTools.map((tool) => tool.name),
+      [],
     );
     const runMcp = mcp;
     const preparedMcp = await prepareRunMcp({
@@ -737,7 +729,6 @@ const startRun: RunDriver = async (host, submit) => {
        * **图像那两块不从这里进**：它们是那两个插件包的工具贡献，走 `wiring` 那条
        * （`toolExtensions`），因此拿得到这次装配真正在用的那份运行上下文。
        */
-      ...(hostTools.length === 0 ? {} : { extraTools: hostTools }),
       /*
        * **RPM 闸**：档案里填了额度才装（见 `rateLimitConfigOf`）。
        *

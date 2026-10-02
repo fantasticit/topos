@@ -9,11 +9,19 @@ import {
   assistantSessionPolicyContribution,
 } from './assistant-policy.js';
 import { ASSISTANT_CONTROL_METHODS, assistantControl } from './assistant-control.js';
+import {
+  ASSISTANT_CHANNEL_BACKGROUND_SERVICE,
+  ASSISTANT_CHANNEL_RUN,
+  ASSISTANT_CHANNEL_TOOL,
+  createAssistantChannelRuntimeContributions,
+} from './channel-runtime.js';
+import { CONNECTOR_CONTROL_METHODS } from './connector-control.js';
 
 export { ASSISTANT_CONNECTOR_SLOT } from './session-projection.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const runtime = createAssistantChannelRuntimeContributions();
     registrar.register(
       'provided-slot',
       ASSISTANT_CONNECTOR_SLOT,
@@ -32,6 +40,16 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of ASSISTANT_CONTROL_METHODS) {
       registrar.register('control', method, assistantControl);
     }
+    for (const method of CONNECTOR_CONTROL_METHODS) {
+      registrar.register('control', method, runtime.control);
+    }
+    registrar.register(
+      'background-service',
+      ASSISTANT_CHANNEL_BACKGROUND_SERVICE,
+      runtime.background,
+    );
+    registrar.register('run', ASSISTANT_CHANNEL_RUN, runtime.run);
+    registrar.register('tool', ASSISTANT_CHANNEL_TOOL, runtime.tool);
   },
 });
 

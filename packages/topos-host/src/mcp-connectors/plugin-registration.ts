@@ -9,16 +9,28 @@ export interface McpConnectorContribution {
   readonly pluginId: string;
   readonly provider: McpConnectorProvider;
 }
-export function withMcpConnectorRegistry<T extends KernelPluginRegistry>(
-  base: T,
+export function withMcpConnectorRegistry(
+  base: KernelPluginRegistry,
   pluginId: string,
   round: McpConnectorContribution[],
-): T & McpConnectorRegistry {
-  return Object.assign(base, {
+): KernelPluginRegistry & McpConnectorRegistry {
+  /*
+   * 显式转发公开面，不把 core 用于“按包重绑定”的私有符号复制出来。若直接
+   * `Object.assign(base, ...)`，加载器会沿私有符号换回一张纯 KernelPluginRegistry，
+   * 插件拿到的对象便没有 addMcpConnector；此前外层消息通道代理偶然挡住了该符号，
+   * 删除那层代理后这个隐含依赖才暴露。
+   */
+  return {
+    addToolExtension: (extension) => base.addToolExtension(extension),
+    addPromptDirectory: (directory) => base.addPromptDirectory(directory),
+    addModelVisibleEvent: (type, project) => base.addModelVisibleEvent(type, project),
+    addRunInterceptor: (interceptor) => base.addRunInterceptor(interceptor),
+    addSlashCommand: (command) => base.addSlashCommand(command),
+    addExpertSource: (source) => base.addExpertSource(source),
     addMcpConnector(provider: McpConnectorProvider) {
       round.push({ pluginId, provider });
     },
-  });
+  };
 }
 export function acceptMcpConnectors(
   host: ToposHost,

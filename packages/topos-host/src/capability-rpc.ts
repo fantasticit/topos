@@ -32,7 +32,6 @@ import {
   type CapabilityState,
 } from './host-capabilities.js';
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
-import { setConnectorServicesEnabled } from './connectors/wiring.js';
 import { HostError } from './errors.js';
 import { mutateModelDoc, readModelDoc } from './model-doc.js';
 import type { ToposHost } from './host.js';
@@ -177,11 +176,5 @@ export async function handleCapability(
   }
   const states = await statesOf(host);
   await syncPluginBackgroundServices(host, states);
-  if (id === 'connectors') {
-    await setConnectorServicesEnabled(
-      host,
-      states.find((state) => state.id === 'connectors')?.enabled === true,
-    );
-  }
   return states;
 }

@@ -9,7 +9,7 @@ import type {
 } from './types.js';
 import { outboundFileRefs } from './outbound-files.js';
 
-interface OutboundToolListing {
+export interface OutboundToolListing {
   readonly catalog: readonly ConnectorDefinition[];
   readonly connections: readonly Connection[];
   readonly bindings: readonly Binding[];
@@ -40,9 +40,18 @@ interface OutboundToolsOptions {
   readonly port: OutboundToolPort;
 }
 
+interface OutboundToolsFromListingOptions extends OutboundToolsOptions {
+  readonly listing: OutboundToolListing;
+}
+
 export async function createOutboundTools(options: OutboundToolsOptions): Promise<readonly Tool[]> {
-  const { workspaceId, sessionId, ask, signal, port } = options;
-  const snapshot = await port.list();
+  return createOutboundToolsFromListing({ ...options, listing: await options.port.list() });
+}
+
+export function createOutboundToolsFromListing(
+  options: OutboundToolsFromListingOptions,
+): readonly Tool[] {
+  const { workspaceId, sessionId, ask, signal, port, listing: snapshot } = options;
   const targets = snapshot.bindings.filter((one) => one.workspaceId === workspaceId);
   if (targets.length === 0) {
     return [];

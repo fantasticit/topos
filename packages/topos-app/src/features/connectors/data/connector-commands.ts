@@ -22,7 +22,10 @@ export function connectorPort(bridge: Pick<HostBridge, 'call'>): ConnectorPort {
         (await callPluginControl(bridge, 'assistant.open', { id })) as AssistantProfile,
     },
     load: async (): Promise<ConnectorListing> => {
-      const raw = (await bridge.call('connector.list')) as Partial<ConnectorListing> | null;
+      const raw = (await callPluginControl(
+        bridge,
+        'connector.list',
+      )) as Partial<ConnectorListing> | null;
       if (
         raw === null ||
         !Array.isArray(raw.catalog) ||
@@ -40,34 +43,38 @@ export function connectorPort(bridge: Pick<HostBridge, 'call'>): ConnectorPort {
       credential: Record<string, string>,
       connectionId?: string,
     ): Promise<AuthState> =>
-      (await bridge.call('connector.auth.begin', {
+      (await callPluginControl(bridge, 'connector.auth.begin', {
         provider,
         credential,
         ...(connectionId === undefined ? {} : { connectionId }),
       })) as AuthState,
     poll: async (id: string, code?: string): Promise<AuthState> =>
-      (await bridge.call('connector.auth.status', {
+      (await callPluginControl(bridge, 'connector.auth.status', {
         id,
         ...(code === undefined || code === '' ? {} : { code }),
       })) as AuthState,
-    cancel: (id: string) => bridge.call('connector.auth.cancel', { id }),
+    cancel: (id: string) => callPluginControl(bridge, 'connector.auth.cancel', { id }),
     configure: (id: string, draft: ConnectorDraft, revision?: number) =>
-      bridge.call('connector.configure', {
+      callPluginControl(bridge, 'connector.configure', {
         id,
         draft,
         ...(revision === undefined ? {} : { revision }),
       }),
     update: (connection: Connection, receive: boolean, send: boolean) =>
-      bridge.call('connector.update', {
+      callPluginControl(bridge, 'connector.update', {
         id: connection.id,
         revision: connection.revision,
         receive,
         send,
       }),
     remove: (connection: Connection) =>
-      bridge.call('connector.remove', { id: connection.id, revision: connection.revision }),
+      callPluginControl(bridge, 'connector.remove', {
+        id: connection.id,
+        revision: connection.revision,
+      }),
     testSend: (bindingId: string, id: string) =>
-      bridge.call('connector.test-send', { id, bindingId }),
-    retry: (id: string, confirmed = false) => bridge.call('connector.retry', { id, confirmed }),
+      callPluginControl(bridge, 'connector.test-send', { id, bindingId }),
+    retry: (id: string, confirmed = false) =>
+      callPluginControl(bridge, 'connector.retry', { id, confirmed }),
   };
 }

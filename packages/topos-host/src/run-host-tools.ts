@@ -5,11 +5,9 @@
  * 运行"的编排，这里管的是"这台机器允许模型动哪些东西"。**每一样都必须拨开关**——
  * 少拨一格没有任何现象，只是用户在插件页关掉的东西照样在模型手里。
  */
-import type { InputResponder, Tool } from '@topos/core';
 import { EMPTY_MCP_CONFIG, readMcpConfig, type McpConfigDoc } from '@topos/plugin-mcp';
 
 import { readDisabledCapabilities } from './capability-state.js';
-import { connectorTools } from './connectors/tools.js';
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import type { ToposHost } from './host.js';
 
@@ -34,36 +32,4 @@ export function readHostMcpConfig(
   return enabledCapabilities.has('mcp')
     ? readMcpConfig(host.process.docs)
     : Promise.resolve(EMPTY_MCP_CONFIG);
-}
-
-/**
- * 这次运行额外装哪些工具：**技能安装与连接器发送**，各自拨各自那一格。
- *
- * `extraTools` 这条口子的老毛病是它是**一个字段**，两处各写一个分支，后写的把前一个
- * 整个盖掉，而覆盖没有任何一处会报错——只是某一类工具在模型的表里悄悄消失。
- * 本文件的前身真的为它栽过一次，所以这里**一处产出**。
- *
- * **外观已经改走目录贡献**，使用 `toolExtensions`（数组，不抢位），
- * 装配点在 `run-wiring.ts`。这里曾经还有沙箱插件贡献的工具（`enabledPluginTools`），
- * 整条机制已经退役：运行时装进来的插件现在走内核那条路（`kernel-plugins.ts`）。
- */
-interface HostToolInput {
-  readonly host: ToposHost;
-  readonly ask: InputResponder;
-  readonly signal: AbortSignal;
-  readonly workspaceId: string;
-  readonly sessionId: string;
-  readonly enabledCapabilities: ReadonlySet<string>;
-}
-
-export async function hostToolsOf(input: HostToolInput): Promise<readonly Tool[]> {
-  const { host, ask, signal } = input;
-  /*
-   * **连接器这一格从前是漏的**：`connector_send` 会把工作区文件发到本机之外，
-   * 而用户在插件页关掉这一块之后，只要历史绑定还在，工具照样装在模型手里。
-   */
-  const connectors = input.enabledCapabilities.has('connectors')
-    ? await connectorTools(host, input.workspaceId, ask, signal, input.sessionId)
-    : [];
-  return connectors;
 }

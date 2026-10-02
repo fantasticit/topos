@@ -8,7 +8,6 @@ import { handleLibrary } from './library-control.js';
 import { submitFrom } from './session-submit-rpc.js';
 import { sessionIsEmpty } from './session-empty.js';
 import { builtinControls } from './plugin-controls.js';
-import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
@@ -405,7 +404,6 @@ const METHODS: Record<string, MethodHandler> = {
   // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
   ...bindMethods(MCP_METHODS, handleMcp),
   ...bindMethods(EXTERNAL_AGENT_METHODS, handleExternalAgent),
-  ...bindMethods(CONNECTOR_METHODS, handleConnector),
   ...bindMethods(SECURITY_METHODS, handleSecurity),
   /*
    * 可观测性四件套（`topos-observability` §8）。

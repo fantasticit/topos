@@ -15,22 +15,6 @@ export interface AutomationHost {
   ): Promise<unknown>;
   readonly platform: {
     selectSummon(workspace: string, session: string, summon: SummonRef): Promise<void>;
-    inputOutcome(
-      workspace: string,
-      session: string,
-      input: string,
-    ): Promise<{ settled: boolean; text: string }>;
-    notifications(): {
-      list(): Promise<{
-        connections: readonly { id: string; provider: string }[];
-        bindings: readonly { id: string; connectionId: string }[];
-        catalog: readonly { id: string }[];
-      }>;
-      engine: {
-        flush(): Promise<unknown>;
-        queueDelivery(binding: string, text: string, input: string): Promise<unknown>;
-      };
-    };
   };
 }
 export type RunStatusEnvelope =

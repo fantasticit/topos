@@ -79,7 +79,7 @@ export function containedIn(root: string, target: string): boolean {
  * 这一支不改变外部程序能读写什么（那由 `--permission-mode` 与沙箱档位决定，本次一字未动）；
  * 它改变的是**哪些文件会被抄进工作区产物库**。而进了产物库就意味着：进 `BlobStore`、
  * 上转录、进「我的文件」，并因此对**后续会话的主模型**（`artifact_search` / `artifact_read`）
- * 与 `connector_send` 可见。**这是一次跨信任域的搬运，必须如实记着。**
+ * 与任何获授权的后续外发插件可见。**这是一次跨信任域的搬运，必须如实记着。**
  *
  * 与此前相比：旧实现只认 `realpath(task.directory.cwd)` 一个目录，越界一律拒绝；
  * 现在是 `cwd ∪ project ∪ extraDirs`，**外加完全访问档下这位 Agent 确实写过的任意文件**。

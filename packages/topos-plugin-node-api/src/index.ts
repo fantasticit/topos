@@ -22,7 +22,9 @@ export type {
   InputRequest,
   InputResponder,
   Tool,
+  ToolExtension,
 } from '@topos/core';
+export { resolveWithinWorkspace } from '@topos/core';
 export * from './input-outcome.js';
 
 export type PluginScopeKind = 'process' | 'workspace' | 'session' | 'run';
@@ -395,6 +397,11 @@ export interface PluginWorkspaceAccess {
   rootOf(workspaceId: string): Promise<string>;
   /** 迁移期 Node 插件可读取宿主已打开的工作区；所有权与生命周期仍归宿主。 */
   contextOf?(workspaceId: string): Promise<WorkspaceContext>;
+  saveFile?(
+    workspaceId: string,
+    name: string,
+    contentBase64: string,
+  ): Promise<{ readonly path: string; readonly bytes: number }>;
   deleteFile(
     workspaceId: string,
     directory: string,

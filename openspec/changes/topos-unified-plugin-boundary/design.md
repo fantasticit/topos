@@ -1221,6 +1221,13 @@ activation；它不改变用户保存的 enabled/disabled 偏好。每个非 act
 assistant-channels 的 channel provider 槽贡献实现；当前 host `connectors/feishu-*` 的消息认证、队列、
 接收与投递代码全部迁入该包，不因它已有 connector 身份而留在 host，也不另造第九个中央 wrapper。
 
+assistant-channels 的进程级运行时由一次 `activate()` 闭包创建：background contribution 负责启动和
+异步回收唯一 `ConnectorManager`，control、run 与 tool contribution 只捕获该闭包，不在 Host 建立领域
+资源表。`connector_send` 的运行级配置由 run contribution 从同一管理器物化；九个 `connector.*`
+方法只经通用 `plugin.call` 到达 control。自动化插件只写入和取消确定性的待投递请求，消息通道插件
+负责读取会话结果、入队、重试及不可用状态落盘，因此投递状态机与实际发送端保持同一所有者。
+Host 只提供通用 Agent、工作区、模型、扩展槽与存储端口，并按 capability 状态启停后台贡献。
+
 这些 provider 改为向对应插件拥有的扩展槽贡献实现；host 不再给 core 注册面叠 wrapper。随
 `@topos/plugin-skill` 分发的 `create-topos-plugin` 技能也必须同步改写，否则产品会继续生成旧协议。
 

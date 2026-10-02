@@ -50,7 +50,6 @@
     "@topos/plugin-team": "workspace:*",
     "@topos/plugin-artifact": "workspace:*",
     "@topos/plugin-desktop-pet": "workspace:*",
-    "@topos/plugin-assistant-channels": "workspace:*",
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {
