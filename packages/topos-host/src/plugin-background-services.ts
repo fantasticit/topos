@@ -2,9 +2,13 @@ import type {
   PluginBackgroundServiceContribution,
   PluginBackgroundServiceHandle,
 } from '@topos/plugin-node-api';
+import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
+import { createPluginAgentAccess } from './plugin-agent-access.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
+import { createPluginSessionAccess } from './plugin-session-access.js';
+import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 
 export interface PluginBackgroundServices {
   retain(): () => void;
@@ -41,6 +45,17 @@ export function startPluginBackgroundServices(host: ToposHost): PluginBackground
         pluginId: record.plugin.id,
         handle: contribution.start({
           home: host.process.home,
+          runtime: host.process,
+          userId: host.userId,
+          sessions: createPluginSessionAccess(host),
+          models: {
+            async require(profileId?: string): Promise<void> {
+              await host.requireModel(profileId);
+            },
+          },
+          workspace: createPluginWorkspaceAccess(host),
+          extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
+          agent: createPluginAgentAccess(host),
           clientAppearance: createPluginClientAppearanceAccess(host),
         }),
       });

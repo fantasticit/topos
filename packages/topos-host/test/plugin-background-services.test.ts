@@ -20,6 +20,12 @@ function hostWith(value: unknown, notices: string[] = []): ToposHost {
   return {
     pluginContributions: registry,
     process: { home: '/fixture-home' },
+    userId: 'fixture-user',
+    listWorkspaces: vi.fn(async () => []),
+    listSessions: vi.fn(async () => []),
+    createSession: vi.fn(async () => undefined),
+    requireModel: vi.fn(async () => undefined),
+    sessions: { get: vi.fn(() => undefined) },
     emitDesktop: () => undefined,
     onPluginNotice: (line: string) => notices.push(line),
   } as unknown as ToposHost;
@@ -38,7 +44,27 @@ describe('通用插件后台服务', () => {
     services.close();
 
     expect(start).toHaveBeenCalledOnce();
-    expect(start.mock.calls[0]?.[0]).toMatchObject({ home: '/fixture-home' });
+    expect(start.mock.calls[0]?.[0]).toMatchObject({
+      home: '/fixture-home',
+      runtime: { home: '/fixture-home' },
+      userId: 'fixture-user',
+      sessions: expect.objectContaining({
+        list: expect.any(Function),
+        create: expect.any(Function),
+        phase: expect.any(Function),
+      }),
+      models: expect.objectContaining({ require: expect.any(Function) }),
+      workspace: expect.objectContaining({
+        list: expect.any(Function),
+        rootOf: expect.any(Function),
+      }),
+      extensionSlots: expect.objectContaining({ consumers: expect.any(Function) }),
+      agent: expect.objectContaining({
+        session: expect.any(Function),
+        submit: expect.any(Function),
+        subscribe: expect.any(Function),
+      }),
+    });
     expect(retain).toHaveBeenCalledOnce();
     expect(release).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledOnce();

@@ -190,6 +190,11 @@
   `plugin-background-services` 只按贡献形状启动、隔离和回收，不含插件 id。原 Host
   `desktop-skin-watch.ts` 及 22 条行为测试物理迁入 app-theme；独立纵切新增手工落入主题目录后
   客户端刷新广播。切断插件的 `background-service` 注册后 8 条中精确 1 条变红，逐字节恢复后通过。
+- 通用 Agent 后台端口：`@topos/plugin-node-api` 定义 `PluginAgentAccess`，Host 只把会话状态、提交、
+  输入结果投影、待处理请求、作答、取消和状态信封订阅收窄后注入 background/control；同一插件的
+  tool/run/control/background 共享状态由一次 activation 闭包持有，不新增全局资源表。后台上下文同时
+  取得通用 runtime、用户、工作区、模型与 extension-slot 端口。Host 接线与公共 API 类型检查通过；
+  消息通道尚未完成异步生命周期和 capability 启停接线，因此该插件行仍保持待迁出。
 - 外观 control：app-theme 声明并注册标准清单、保存、列出、删除四件 control，参数判定、盘上读写、错误码与
   客户端刷新全部留在插件；Host 只向通用 `platform-control.v1` 上下文注入数据根和客户端外观端口。
   App 冷启动只问平台 `appearance.theme-packs`，Host 按当前启用 catalog 聚合声明

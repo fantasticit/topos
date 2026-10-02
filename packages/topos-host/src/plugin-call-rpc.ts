@@ -4,12 +4,13 @@ import type { PluginControlContribution } from '@topos/plugin-node-api';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
-import { pluginCatalogOf } from './plugin-catalog-rpc.js';
-import { assertPluginSurfaceControlSession } from './plugin-surface.js';
-import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
-import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
-import { createPluginSessionAccess } from './plugin-session-access.js';
 import { kernelExpertPackagesOf } from './kernel-plugins.js';
+import { pluginCatalogOf } from './plugin-catalog-rpc.js';
+import { createPluginAgentAccess } from './plugin-agent-access.js';
+import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
+import { createPluginSessionAccess } from './plugin-session-access.js';
+import { assertPluginSurfaceControlSession } from './plugin-surface.js';
+import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 
 interface LegacyControlContributionLike {
   readonly methods: readonly string[];
@@ -114,6 +115,7 @@ export async function callPluginControl(
           clientAppearance: createPluginClientAppearanceAccess(host),
           workspace: createPluginWorkspaceAccess(host),
           expertPackages: { list: () => kernelExpertPackagesOf(host) },
+          agent: createPluginAgentAccess(host),
         },
         method,
         input,

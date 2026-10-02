@@ -166,6 +166,7 @@
   - [x] `connector_send` 的目标选择、当前会话免确认、跨会话确认、附件失败解释、投递与结果回读已迁入插件 `outbound-tool.ts`；通用 Tool/InputResponder 类型经 node-api 暴露，插件未新增 core 直接依赖。Host `tools.ts` 从 157 行降至 30 行，仅适配管理器与文件端口；插件 2 条行为用例、Host 10 条 Wire 与类型检查通过。目录 `tool` contribution 接线仍待运行级管理器资源槽收敛。
   - [x] 9 个 `connector.*` 方法的参数校验、凭据字段过滤、助理路由继承、服务停用判定与测试发送已迁入插件 `connector-control.ts`；Host `rpc.ts` 从 139 行降至 47 行，只适配管理器、工作区/模型校验和启用状态。插件 2 条 control 行为用例、Host 4 条完整 RPC Wire 与类型检查通过。App 与 Host 仍使用旧方法路由，后续接入 manifest `controls` 后删除该过渡入口。
   - [x] 回复入箱协议把引擎已知的 `connection` 交给 `pendingAnswerId`，Host 以 `targetSessionId` 与 binding 的真实关系判定共享固定会话；状态转发读取插件路由存储。Host 源码中的 `assistant-` / `connector-` 会话前缀判定已清零，任意会话标识不再绕过远程提问所有权。生命周期与 RPC 仍待迁出，因此本项保持未完成。
+  - [x] Node API 新增领域无关的 `PluginAgentAccess`，把会话状态、提交、输入结果、待处理请求、作答、取消与状态订阅作为受限端口同时注入 background/control；后台上下文同步补齐 runtime、用户、工作区、模型与 extension slots。消息通道后续可在一次 activation 闭包内共享唯一运行时，不再要求 Host 保存 `ConnectorManager`。Host 后台服务与 control 真实接线、12 条用例和两包类型检查通过；异步启动、能力启停及旧 wiring 删除仍待完成。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。

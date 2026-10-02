@@ -1,6 +1,9 @@
 import type { PluginSessionPresentation, ToposPluginManifest } from '@topos/plugin-contract';
 import {
+  type AgentRequest,
+  type ApprovalDecision,
   boundModelProfile,
+  type InputOutcome,
   type LoadedExpertPackage,
   type ModelProfileDoc,
   type ProcessContext,
@@ -359,6 +362,14 @@ export interface PluginClientAppearanceAccess {
 
 export interface PluginBackgroundServiceContext {
   readonly home: string;
+  /** 同信任级 Node 插件在进程生命周期内使用的通用平台上下文。 */
+  readonly runtime?: ProcessContext | undefined;
+  readonly userId?: string | undefined;
+  readonly sessions?: PluginSessionAccess | undefined;
+  readonly models?: PluginModelProfileAccess | undefined;
+  readonly workspace?: PluginWorkspaceAccess | undefined;
+  readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
+  readonly agent?: PluginAgentAccess | undefined;
   readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
 }
 
@@ -401,6 +412,60 @@ export interface PluginSessionAccess {
   phase(sessionId: string): 'idle' | 'running' | 'queued' | 'needs-input' | 'error' | undefined;
 }
 
+export type PluginRequestAnswer =
+  | {
+      readonly type: 'permission';
+      readonly decision: ApprovalDecision;
+      readonly candidateId?: string;
+      readonly approvalScope?: 'workspace';
+    }
+  | {
+      readonly type: 'input';
+      readonly outcome: InputOutcome;
+      readonly value?: string;
+      readonly choiceId?: string;
+    };
+
+export interface PluginAgentSession {
+  readonly workspaceId: string;
+  readonly phase: 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
+  readonly activeInputId?: string | undefined;
+}
+
+export interface PluginAgentEnvelope {
+  readonly type: string;
+  readonly sessionId?: string | undefined;
+  readonly phase?: string | undefined;
+}
+
+/** 后台插件驱动普通 agent 会话所需的领域无关端口。 */
+export interface PluginAgentAccess {
+  session(sessionId: string): PluginAgentSession | undefined;
+  createSession(sessionId: string, workspaceId: string): Promise<void>;
+  submit(input: {
+    readonly sessionId: string;
+    readonly text: string;
+    readonly sandboxMode: SandboxMode;
+    readonly modelProfileId?: string | undefined;
+    readonly inputId?: string | undefined;
+  }): Promise<unknown>;
+  readInputOutcome(
+    workspaceId: string,
+    sessionId: string,
+    inputId: string,
+  ): Promise<import('./input-outcome.js').PlatformInputOutcome>;
+  listPending(
+    sessionId: string,
+  ): readonly { readonly id: string; readonly request: AgentRequest }[];
+  pending(
+    id: string,
+  ):
+    { readonly id: string; readonly sessionId: string; readonly request: AgentRequest } | undefined;
+  answer(sessionId: string, id: string, answer: PluginRequestAnswer): boolean;
+  cancel(sessionId: string): void;
+  subscribe(listener: (envelope: PluginAgentEnvelope) => void): () => void;
+}
+
 export interface PluginModelProfileAccess {
   /** 校验点名档案或当前默认档案可用于运行；不向插件泄露密钥。 */
   require(profileId?: string): Promise<void>;
@@ -421,6 +486,7 @@ export interface PluginControlContext {
   readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
   readonly workspace?: PluginWorkspaceAccess | undefined;
   readonly expertPackages?: PluginExpertPackageAccess | undefined;
+  readonly agent?: PluginAgentAccess | undefined;
 }
 
 export interface PluginControlContribution {

@@ -366,6 +366,12 @@ draining 有部署策略给出的硬 deadline。开始 draining 时，host 先�
 | plugin service/slot           | 提供方插件          | 消费方插件                       | 提供方先启后停，按依赖逆序释放                                            |
 | process supervisor capability | host 组合根         | MCP/external-agent/pet companion | scope 结束按句柄终止；stdio、信号、健康与取消身份无关；不复用 exec.runner |
 
+同一插件的多个贡献需要共享进程状态时，不新增“插件全局资源表”，也不把实例塞进配置口袋：一次
+`activate()` 就是该 generation 的实例边界，插件在激活闭包里创建唯一的惰性运行时，后台服务负责
+启动与停止，tool/run/control 贡献只闭包引用它。平台向后台服务与控制面提供同一套领域无关的
+`PluginAgentAccess`、工作区、模型、存储和 extension-slot 端口；generation 撤销后整组闭包一起失效。
+这既避免 Host 持有插件管理器，也避免三个贡献各造一份状态。
+
 平台原语集合可以演进，但**新增插件不得通过扩大原语集合落地**。评审必须先回答“为什么现有原语
 表达不了”，不能因为组合根里写一条 import 更快就开新旁路。
 
