@@ -4,6 +4,7 @@ import {
   createRemoteAnswer,
   createConnectorStore,
   createRemoteMessageMaterializer,
+  createRemoteQuestionForwarder,
   legacyAssistantId,
   QUESTION_NOTICE_PREFIX,
   remoteQuestionText,
@@ -22,104 +23,13 @@ import { BRAND_NAME } from '../brand.js';
 import { saveUploadFor } from '../uploads.js';
 import { USER_STOP_REASON } from '../session-table.js';
 
-function createQuestionForwarder(
-  host: ToposHost,
-  notify: RemoteInteractionNotice,
-  activeProgress: ReadonlyMap<string, RemoteInteractionProgress>,
-) {
-  const bindings = new Map<string, Binding>();
-  const inputs = new Map<string, string>();
-  const sharedSessions = new Set<string>();
-  const store = assistantRoutingStore(
-    createConnectorStore(host.process.docs, host.userId),
-    assistantStore(host.process.docs, host.userId),
-  );
-  const bindingOfSession = async (sessionId: string): Promise<Binding | undefined> => {
-    if (
-      sharedSessions.has(sessionId) &&
-      (!activeProgress.has(sessionId) ||
-        host.sessions.get(sessionId)?.activeInputId !== inputs.get(sessionId))
-    ) {
-      return undefined;
-    }
-    const remembered = bindings.get(sessionId);
-    if (remembered !== undefined) {
-      return remembered;
-    }
-    const state = await store.read();
-    const persisted = state.bindings.find((one) => one.sessionId === sessionId);
-    if (persisted !== undefined) {
-      bindings.set(sessionId, persisted);
-      const connection = state.connections.find((one) => one.id === persisted.connectionId);
-      if (connection?.targetSessionId === sessionId) {
-        sharedSessions.add(sessionId);
-      }
-    }
-    if (
-      sharedSessions.has(sessionId) &&
-      (!activeProgress.has(sessionId) ||
-        host.sessions.get(sessionId)?.activeInputId !== inputs.get(sessionId))
-    ) {
-      return undefined;
-    }
-    return persisted;
-  };
-  const forward = (sessionId: string): void => {
-    activeProgress.get(sessionId)?.pause();
-    queueMicrotask(() => {
-      void bindingOfSession(sessionId)
-        .then((binding) => {
-          if (binding === undefined) {
-            return;
-          }
-          for (const pending of host.requests.list(sessionId)) {
-            void notify(
-              binding,
-              remoteQuestionText(pending.request),
-              `${QUESTION_NOTICE_PREFIX}${pending.id}`,
-            )
-              .finally(() => {
-                if (host.requests.get(pending.id) === undefined) {
-                  return notify.cancel?.(binding, `${QUESTION_NOTICE_PREFIX}${pending.id}`);
-                }
-              })
-              .catch(() => undefined);
-          }
-        })
-        .catch(() => undefined);
-    });
-  };
-  host.onEnvelope((envelope) => {
-    if (envelope.type === 'status' && envelope.phase === 'needs-input') {
-      forward(envelope.sessionId);
-    }
-  });
-  return {
-    forward,
-    owns: (binding: Binding) =>
-      activeProgress.has(binding.sessionId) &&
-      bindings.get(binding.sessionId)?.id === binding.id &&
-      inputs.get(binding.sessionId) !== undefined &&
-      host.sessions.get(binding.sessionId)?.activeInputId === inputs.get(binding.sessionId),
-    remember: (binding: Binding, inputId?: string, shared = false): void => {
-      bindings.set(binding.sessionId, binding);
-      if (shared) {
-        sharedSessions.add(binding.sessionId);
-      }
-      if (inputId !== undefined) {
-        inputs.set(binding.sessionId, inputId);
-      }
-    },
-  };
-}
-
 export function createConnectorDispatch(
   host: ToposHost,
   notify: RemoteInteractionNotice = async () => undefined,
 ): TaskDispatch {
   const messages = createRemoteMessageMaterializer(remoteMessagePort(host));
   const activeProgress = new Map<string, RemoteInteractionProgress>();
-  const questions = createQuestionForwarder(host, notify, activeProgress);
+  const questions = remoteQuestions(host, notify, activeProgress);
   const runs = new Map<string, { superseded: boolean }>();
   const dispatch: TaskDispatch = async (connection, binding, item) => {
     questions.remember(binding, item.id, connection.targetSessionId === binding.sessionId);
@@ -220,6 +130,29 @@ function remoteMessagePort(host: ToposHost) {
     saveUpload: (workspaceId: string, name: string, contentBase64: string) =>
       saveUploadFor(host, workspaceId, name, contentBase64),
   };
+}
+
+function remoteQuestions(
+  host: ToposHost,
+  notify: RemoteInteractionNotice,
+  activeProgress: ReadonlyMap<string, RemoteInteractionProgress>,
+) {
+  return createRemoteQuestionForwarder({
+    routing: assistantRoutingStore(
+      createConnectorStore(host.process.docs, host.userId),
+      assistantStore(host.process.docs, host.userId),
+    ),
+    activeProgress,
+    notify,
+    port: {
+      listPending: (sessionId) => host.requests.list(sessionId),
+      hasPending: (id) => host.requests.get(id) !== undefined,
+      activeInputId: (sessionId) => host.sessions.get(sessionId)?.activeInputId,
+      subscribe: (listener) => {
+        host.onEnvelope(listener);
+      },
+    },
+  });
 }
 
 async function cancelTransientNotices(

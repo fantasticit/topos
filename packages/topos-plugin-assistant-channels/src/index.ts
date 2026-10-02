@@ -13,3 +13,4 @@ export * from './assistant-control.js';
 export * from './remote-interaction.js';
 export * from './remote-message.js';
 export * from './remote-run.js';
+export * from './remote-question.js';
