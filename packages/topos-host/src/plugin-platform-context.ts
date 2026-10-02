@@ -6,11 +6,14 @@ import { createPluginAgentAccess } from './plugin-agent-access.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
 import { createPluginSessionAccess } from './plugin-session-access.js';
 import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
+import { createPluginPlatform } from './plugin-platform.js';
 
 /** control 与共享目录拿到同一组领域无关平台端口，避免两条 broker 路径逐渐漂移。 */
 export function createPluginPlatformContext(host: ToposHost): PluginControlContext {
+  const platform = createPluginPlatform(host);
   return Object.freeze({
     home: host.process.home,
+    pid: host.pid,
     runtime: host.process,
     userId: host.userId,
     sessions: createPluginSessionAccess(host),
@@ -23,5 +26,6 @@ export function createPluginPlatformContext(host: ToposHost): PluginControlConte
     workspace: createPluginWorkspaceAccess(host),
     expertPackages: { list: () => kernelExpertPackagesOf(host) },
     agent: createPluginAgentAccess(host),
+    diagnostics: platform.diagnostics,
   });
 }

@@ -45,10 +45,29 @@ import {
 } from '@topos/plugin-automation/node/diagnostics/export';
 import { selectionOf } from '@topos/plugin-automation/node/diagnostics/selection';
 import type { ToposHost } from '@/host.js';
+import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 
 import { openWorkspace, withHost } from '@host-test/support.js';
 
 const T0 = Date.UTC(2026, 5, 1, 1, 0, 0);
+
+function diagnosticsContext(host: ToposHost) {
+  const context = createPluginPlatformContext(host);
+  if (
+    context.runtime === undefined ||
+    context.userId === undefined ||
+    context.pid === undefined ||
+    context.diagnostics === undefined
+  ) {
+    throw new Error('测试宿主缺少诊断平台端口。');
+  }
+  return {
+    process: context.runtime,
+    userId: context.userId,
+    pid: context.pid,
+    diagnostics: context.diagnostics,
+  };
+}
 
 const TASK: AutomationTask = {
   taskId: 'daily-report',
@@ -126,7 +145,9 @@ async function exportBundle(
   host: ToposHost,
   params: Record<string, unknown> = {},
 ): Promise<{ receipt: Receipt; bundle: Bundle }> {
-  const receipt = (await createDiagnostics(host).export(selectionOf(params))) as Receipt;
+  const receipt = (await createDiagnostics(diagnosticsContext(host)).export(
+    selectionOf(params),
+  )) as Receipt;
   if (typeof receipt.path !== 'string') {
     throw new Error(`回执里没有落点：${JSON.stringify(receipt)}`);
   }
@@ -873,7 +894,7 @@ describe('打开诊断信息所在的文件夹', () => {
   ])('%s 上调用它自己的文件管理器', async (platform, command) => {
     await withHost(async (host) => {
       const calls: { command: string; args: readonly string[] }[] = [];
-      const port = createDiagnostics(host, {
+      const port = createDiagnostics(diagnosticsContext(host), {
         platform,
         run: async (one) => {
           calls.push(one);
@@ -896,7 +917,10 @@ describe('打开诊断信息所在的文件夹', () => {
    */
   it('认不出的平台报出的话里带着那个目录', async () => {
     await withHost(async (host) => {
-      const port = createDiagnostics(host, { platform: 'sunos', run: async () => undefined });
+      const port = createDiagnostics(diagnosticsContext(host), {
+        platform: 'sunos',
+        run: async () => undefined,
+      });
 
       await expect(port.reveal()).rejects.toThrow(DIAGNOSTICS_DIRNAME);
     });

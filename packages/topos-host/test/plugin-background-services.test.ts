@@ -62,6 +62,7 @@ describe('通用插件后台服务', () => {
       agent: expect.objectContaining({
         session: expect.any(Function),
         submit: expect.any(Function),
+        selectSummon: expect.any(Function),
         subscribe: expect.any(Function),
       }),
     });

@@ -170,9 +170,9 @@ export async function bundleOf(
     store,
     pickedTasks.map((row) => row.taskId),
   );
-  const index = await host.platform.diagnostics.indexSessions();
+  const index = await host.diagnostics.indexSessions();
   const knownTaskIds = new Set(rawTasks.map((row) => row.taskId));
-  const sessions = await host.platform.diagnostics.collectSessions(
+  const sessions = await host.diagnostics.collectSessions(
     sessionRefsOf(
       all,
       selection,
@@ -205,11 +205,9 @@ export async function bundleOf(
         userId: host.userId,
         pid: host.pid,
       },
-      doctor: await tolerate('环境自检', () => host.platform.diagnostics.doctor()),
+      doctor: await tolerate('环境自检', () => host.diagnostics.doctor()),
       scheduler: await tolerate('后台服务状态', () => schedulerFactOf(host)),
-      heartbeat: await tolerate('后台服务心跳', async () =>
-        host.platform.diagnostics.heartbeat(at),
-      ),
+      heartbeat: await tolerate('后台服务心跳', async () => host.diagnostics.heartbeat(at)),
       unreadableWorkspaces: index.unreadableWorkspaces,
       tasks: pickedTasks.map(exportedTaskOf),
       runs: runs.rows,

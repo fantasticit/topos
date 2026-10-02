@@ -1,4 +1,3 @@
-import type { ControlContribution } from '@topos/core/plugin-control';
 import {
   AutomationError,
   deriveMissedRuns,
@@ -32,6 +31,7 @@ import { collectDiagnosticsTargets } from './diagnostics/targets.js';
 import { createDiagnostics } from './diagnostics/export.js';
 import { selectionOf } from './diagnostics/selection.js';
 import type { DiagnosticsContext } from './diagnostics/context.js';
+import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
 export const AUTOMATION_METHODS = [
   'automation.list',
@@ -278,35 +278,51 @@ export function handleAutomation(
   );
 }
 
-function diagnosticsHostOf(host: AutomationOwner): DiagnosticsContext {
-  const candidate = host as Partial<DiagnosticsContext>;
-  if (candidate.platform?.diagnostics === undefined || typeof candidate.pid !== 'number') {
+function ownerOf(context: PluginControlContext): AutomationOwner {
+  if (context.runtime === undefined || context.userId === undefined) {
+    throw new HostError(
+      'AUTOMATION_RUNTIME_UNAVAILABLE',
+      '当前宿主没有提供定时任务所需的运行时能力，请稍后重试。',
+    );
+  }
+  return { process: context.runtime, userId: context.userId };
+}
+
+function diagnosticsHostOf(context: PluginControlContext): DiagnosticsContext {
+  if (
+    context.runtime === undefined ||
+    context.userId === undefined ||
+    context.diagnostics === undefined ||
+    context.pid === undefined
+  ) {
     throw new HostError(
       'AUTOMATION_DIAGNOSTICS_UNAVAILABLE',
       '当前宿主没有提供诊断信息访问能力，无法完成该操作。请在桌面应用中重试。',
     );
   }
-  return candidate as DiagnosticsContext;
+  return {
+    process: context.runtime,
+    userId: context.userId,
+    pid: context.pid,
+    diagnostics: context.diagnostics,
+  };
 }
 
 async function handleAutomationControl(
-  host: AutomationOwner,
+  context: PluginControlContext,
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
   if (method === 'automation.diagnostics.targets') {
-    return collectDiagnosticsTargets(diagnosticsHostOf(host));
+    return collectDiagnosticsTargets(diagnosticsHostOf(context));
   }
   if (method === 'automation.diagnostics.export') {
-    return createDiagnostics(diagnosticsHostOf(host)).export(selectionOf(params));
+    return createDiagnostics(diagnosticsHostOf(context)).export(selectionOf(params));
   }
   if (method === 'automation.diagnostics.reveal-export') {
-    return createDiagnostics(diagnosticsHostOf(host)).reveal();
+    return createDiagnostics(diagnosticsHostOf(context)).reveal();
   }
-  return handleAutomation(host, method, params);
+  return handleAutomation(ownerOf(context), method, params);
 }
 
-export const automationControl = {
-  methods: AUTOMATION_METHODS,
-  handle: handleAutomationControl,
-} satisfies ControlContribution<AutomationOwner>;
+export const automationControl = controlContribution(AUTOMATION_METHODS, handleAutomationControl);

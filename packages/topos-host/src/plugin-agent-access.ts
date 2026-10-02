@@ -1,6 +1,7 @@
 import { projectInputOutcome, type PluginAgentAccess } from '@topos/plugin-node-api';
 
 import type { ToposHost } from './host.js';
+import { selectSessionSummon } from './plugin-platform.js';
 import { readSessionLog } from './session-logs.js';
 import { USER_STOP_REASON } from './session-table.js';
 
@@ -11,8 +12,10 @@ export function createPluginAgentAccess(host: ToposHost): PluginAgentAccess {
     async createSession(sessionId, workspaceId): Promise<void> {
       await host.createSession(sessionId, workspaceId);
     },
-    submit: ({ sessionId, text, sandboxMode, modelProfileId, inputId }) =>
-      host.submit(sessionId, text, sandboxMode, modelProfileId, undefined, inputId),
+    submit: ({ sessionId, text, sandboxMode, modelProfileId, preapproval, inputId }) =>
+      host.submit(sessionId, text, sandboxMode, modelProfileId, preapproval, inputId),
+    selectSummon: (workspaceId, sessionId, summon) =>
+      selectSessionSummon(host, workspaceId, sessionId, summon),
     async readInputOutcome(workspaceId, sessionId, inputId) {
       const records = await readSessionLog(host, workspaceId, sessionId);
       return projectInputOutcome(

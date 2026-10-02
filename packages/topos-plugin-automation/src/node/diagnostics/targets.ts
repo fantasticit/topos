@@ -91,7 +91,7 @@ async function sessionTargetsOf(
 }> {
   const sessions: DiagnosticsSessionTarget[] = [];
   const unreadableWorkspaces: string[] = [];
-  for (const group of await host.platform.diagnostics.listEntries()) {
+  for (const group of await host.diagnostics.listEntries()) {
     if (group.unreadable) {
       unreadableWorkspaces.push(group.workspaceId);
       continue;
@@ -102,7 +102,7 @@ async function sessionTargetsOf(
         continue;
       }
       const ref = automationRefOfSessionId(entry.sessionId);
-      const title = await host.platform.diagnostics.firstText(group.workspaceId, entry.sessionId);
+      const title = await host.diagnostics.firstText(group.workspaceId, entry.sessionId);
       sessions.push({
         sessionId: entry.sessionId,
         workspaceId: group.workspaceId,

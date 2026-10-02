@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTOMATION_METHODS,
   AUTOMATION_RPC_CODE_OF,
+  automationControl,
   runAutomation,
   type AutomationRpcContext,
   type AutomationTaskRow,
@@ -45,8 +46,9 @@ import {
   provideAutomationDowntime,
   provideAutomationScheduler,
 } from '@topos/plugin-automation/node/host-state';
-import { dispatchControl } from '@/control.js';
 import { isHostError } from '@/errors.js';
+import type { ToposHost } from '@/host.js';
+import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';
 
 import { withHost } from '../support.js';
@@ -64,6 +66,24 @@ const SEP2_0900_SH = 1_788_310_800_000;
 /** 2026-09-03 09:00 Asia/Shanghai。 */
 const SEP3_0900_SH = 1_788_397_200_000;
 const HOUR = 3_600_000;
+
+async function dispatchControl(
+  host: ToposHost,
+  request: {
+    readonly jsonrpc?: string;
+    readonly id?: unknown;
+    readonly method: string;
+    readonly params?: Record<string, unknown>;
+  },
+): Promise<{ readonly result: unknown }> {
+  return {
+    result: await automationControl.handle(
+      createPluginPlatformContext(host),
+      request.method,
+      request.params ?? {},
+    ),
+  };
+}
 
 const DAILY: AutomationTask = {
   taskId: 'daily-report',
@@ -250,7 +270,9 @@ describe('automation.* 的控制方法', () => {
   it('在册的每一条都对得上实现，没有一条落在 UNKNOWN_METHOD 上', async () => {
     const f = await fixture();
 
-    for (const method of AUTOMATION_METHODS) {
+    for (const method of AUTOMATION_METHODS.filter(
+      (candidate) => !candidate.startsWith('automation.diagnostics.'),
+    )) {
       const params = method === 'automation.save' ? { task: DAILY } : { taskId: DAILY.taskId };
       expect(await codeOf(() => runAutomation(f.ctx, method, params))).not.toBe('UNKNOWN_METHOD');
     }
@@ -448,7 +470,9 @@ describe('后台服务在不在：今天的诚实答案是不在', () => {
     await save(f.ctx, DAILY);
     const ctx = { ...f.ctx, manualRun: async () => 'manual:one' };
 
-    for (const method of AUTOMATION_METHODS) {
+    for (const method of AUTOMATION_METHODS.filter(
+      (candidate) => !candidate.startsWith('automation.diagnostics.'),
+    )) {
       const params = method === 'automation.save' ? { task: DAILY } : { taskId: DAILY.taskId };
       if (method === 'automation.run') {
         expect(await codeOf(() => runAutomation(ctx, method, params))).toBe(
@@ -670,12 +694,12 @@ describe('错过的窗口：只落在 automation.list 上，且只在说得出�
   });
 });
 
-describe('装配：宿主定时区，控制面接得上', () => {
+describe('装配：标准插件 control 上下文接得上', () => {
   it('宿主定的缺省时区是一个 Intl 认得的名字', () => {
     expect(() => Intl.DateTimeFormat('en-US', { timeZone: automationTimeZone() })).not.toThrow();
   });
 
-  it('走真宿主的控制面：五条方法接上了，且如实说没有后台服务', async () => {
+  it('走标准插件 control：数据方法接上了，且如实说没有后台服务', async () => {
     await withHost(async (host) => {
       const listed = await dispatchControl(host, {
         jsonrpc: '2.0',

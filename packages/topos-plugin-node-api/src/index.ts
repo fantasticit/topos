@@ -10,10 +10,13 @@ import {
   type ResolvedModelProfile,
   type SessionContext,
   type SandboxMode,
+  type UnattendedPreapproval,
   type WorkspaceContext,
 } from '@topos/core';
+import type { SummonRef } from '@topos/core/protocol';
 import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
+import type { PluginDiagnosticsAccess } from './diagnostics-access.js';
 
 export type {
   AgentRequest,
@@ -26,6 +29,10 @@ export type {
 } from '@topos/core';
 export { resolveWithinWorkspace } from '@topos/core';
 export * from './input-outcome.js';
+export type {
+  PluginDiagnosticsAccess,
+  PluginDiagnosticsSessionIndex,
+} from './diagnostics-access.js';
 
 export type PluginScopeKind = 'process' | 'workspace' | 'session' | 'run';
 
@@ -454,8 +461,10 @@ export interface PluginAgentAccess {
     readonly text: string;
     readonly sandboxMode: SandboxMode;
     readonly modelProfileId?: string | undefined;
+    readonly preapproval?: UnattendedPreapproval | undefined;
     readonly inputId?: string | undefined;
   }): Promise<unknown>;
+  selectSummon(workspaceId: string, sessionId: string, summon: SummonRef): Promise<void>;
   readInputOutcome(
     workspaceId: string,
     sessionId: string,
@@ -485,6 +494,7 @@ export interface PluginExpertPackageAccess {
 
 export interface PluginControlContext {
   readonly home: string;
+  readonly pid?: number | undefined;
   /** 同信任级 Node 插件管理自身 DocStore/BlobStore 命名空间所需的通用运行时。 */
   readonly runtime?: ProcessContext | undefined;
   readonly userId?: string | undefined;
@@ -494,6 +504,7 @@ export interface PluginControlContext {
   readonly workspace?: PluginWorkspaceAccess | undefined;
   readonly expertPackages?: PluginExpertPackageAccess | undefined;
   readonly agent?: PluginAgentAccess | undefined;
+  readonly diagnostics?: PluginDiagnosticsAccess | undefined;
 }
 
 export interface PluginControlContribution {
