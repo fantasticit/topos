@@ -163,6 +163,7 @@
   - [x] 远程提问转发与共享会话所有权状态已迁入插件 `remote-question.ts`：binding 记忆、持久路由恢复、活动输入核对、问题投递及发送期间已结束通知清理均由插件持有。Host 仅适配挂起请求、活动输入与状态订阅端口，`dispatch.ts` 从 231 行降至 168 行；插件所有权行为与 Host 13 条共享助理 Wire 通过。
   - [x] 连接器任务分发主流程已迁入插件 `remote-dispatch.ts`：历史结果复用、中断防重、会话确保、助理档案有效性、进度/提问/回答/运行状态机组合均由插件工厂完成。Host `dispatch.ts` 只装配日志、会话、请求、blob 与提交端口，从 168 行降至 69 行；插件 2 条编排行为用例、Host 整个 connectors 目录 50 条 Wire 与类型检查通过。
   - [x] 外发附件的引用校验、10 文件/100 MB 上限、媒体类型识别、提供方能力判定和附件归一化已迁入插件 `outbound-files.ts`；Host `files.ts` 从 85 行降至 37 行，只适配工作区路径、文件系统与 blob 端口。插件 3 条策略用例、Host 10 条真实工具 Wire 与类型检查通过。
+  - [x] `connector_send` 的目标选择、当前会话免确认、跨会话确认、附件失败解释、投递与结果回读已迁入插件 `outbound-tool.ts`；通用 Tool/InputResponder 类型经 node-api 暴露，插件未新增 core 直接依赖。Host `tools.ts` 从 157 行降至 30 行，仅适配管理器与文件端口；插件 2 条行为用例、Host 10 条 Wire 与类型检查通过。目录 `tool` contribution 接线仍待运行级管理器资源槽收敛。
   - [x] 回复入箱协议把引擎已知的 `connection` 交给 `pendingAnswerId`，Host 以 `targetSessionId` 与 binding 的真实关系判定共享固定会话；状态转发读取插件路由存储。Host 源码中的 `assistant-` / `connector-` 会话前缀判定已清零，任意会话标识不再绕过远程提问所有权。生命周期与 RPC 仍待迁出，因此本项保持未完成。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。

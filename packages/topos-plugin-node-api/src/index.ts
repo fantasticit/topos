@@ -12,7 +12,14 @@ import {
 import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 
-export type { AgentRequest, ApprovalDecision, InputOutcome, InputRequest } from '@topos/core';
+export type {
+  AgentRequest,
+  ApprovalDecision,
+  InputOutcome,
+  InputRequest,
+  InputResponder,
+  Tool,
+} from '@topos/core';
 export * from './input-outcome.js';
 
 export type PluginScopeKind = 'process' | 'workspace' | 'session' | 'run';
