@@ -14,7 +14,6 @@ import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import shell from '@/shared/ui/layout.module.css';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
-import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import { ExternalAgentCenter } from '@/features/external-agent/ui/ExternalAgentCenter.js';
 import type { ExternalAgentPort } from '@/features/external-agent/model/types.js';
 import { SummonCatalogPane } from '@/features/skill-catalog/ui/SummonCatalog.js';
@@ -83,24 +82,6 @@ const mcp: McpPort = {
   import: async () => ({ config: { version: 1, servers: [] }, errors: [] }),
 };
 
-const connectors: ConnectorPort = {
-  load: async () => ({
-    catalog: [],
-    connections: [],
-    bindings: [],
-    deliveries: [],
-    workspaces: [{ id: 'w1', name: '工作区' }],
-  }),
-  begin: async () => ({ id: 'a', status: 'pending' }) as never,
-  poll: async () => ({ id: 'a', status: 'pending' }) as never,
-  cancel: async () => undefined,
-  configure: async () => undefined,
-  update: async () => undefined,
-  remove: async () => undefined,
-  testSend: async () => undefined,
-  retry: async () => undefined,
-};
-
 const automation: AutomationPort = {
   service: { state: 'running', detail: '' },
   error: '',
@@ -167,12 +148,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     <section data-pane="plugins" className={shell.stage} style={{ height: 900, flex: '0 0 900px' }}>
       <AppWorkbar route="connectors" connected />
       <div className={shell.body} data-page-body="plugins">
-        <ConnectorsPane
-          capabilities={capabilities}
-          mcp={mcp}
-          connectors={connectors}
-          defaultTab="plugins"
-        />
+        <ConnectorsPane capabilities={capabilities} mcp={mcp} defaultTab="plugins" />
       </div>
     </section>
     {/* 通用扩展页只验证宿主正文槽的边距，不引入任何具体插件组件。 */}

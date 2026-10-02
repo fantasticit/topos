@@ -15,9 +15,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { type ConnectorPort } from '@/features/connectors/model/connector-port';
-import type { ConnectorDefinition } from '@/features/connectors/model/connector-types';
-import { ConnectorCenter } from '@/features/connectors/ui/ConnectorCenter';
 import { SkillCards } from '@/features/skill-catalog/ui/SkillCards';
 
 afterEach(cleanup);
@@ -29,39 +26,4 @@ it('技能卡的正文按钮带着卡片面标记', () => {
   // 同一张卡上那颗小的「使用」按钮是真的按钮，它**应该**吃那一档 hover 底。
   const use = document.querySelector('[data-use-skill]');
   expect(use?.getAttribute('data-card-surface') ?? null).toBeNull();
-});
-
-it('连接器目录卡带着卡片面标记', async () => {
-  const definition: ConnectorDefinition = {
-    id: 'demo',
-    name: '示例连接器',
-    description: '把外部消息接进任务。',
-    auth: 'credentials',
-    capabilities: {
-      receiveTasks: true,
-      reply: true,
-      sendProactive: 'supported',
-      groups: false,
-    },
-  };
-  const port: ConnectorPort = {
-    load: vi.fn().mockResolvedValue({
-      catalog: [definition],
-      connections: [],
-      bindings: [],
-      deliveries: [],
-      workspaces: [],
-    }),
-    begin: vi.fn(),
-    poll: vi.fn(),
-    cancel: vi.fn(),
-    configure: vi.fn(),
-    update: vi.fn(),
-    remove: vi.fn(),
-    testSend: vi.fn(),
-    retry: vi.fn(),
-  };
-  render(<ConnectorCenter port={port} />);
-  const card = await screen.findByRole('button', { name: `查看${definition.name}连接器` });
-  expect(card.getAttribute('data-card-surface')).toBe('true');
 });

@@ -73,6 +73,8 @@ export interface PluginSurfaceDeclaration {
   readonly layout: PluginSurfaceLayout;
   readonly entry: string;
   readonly lifecycle: PluginSurfaceLifecycle;
+  /** 会话观察面是否只在固定展示会话出现；其他槽不得声明。 */
+  readonly conversationVisibility?: 'all' | 'pinned' | undefined;
 }
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */
@@ -82,12 +84,18 @@ export interface PluginCliCommandDeclaration {
   readonly description: string;
 }
 
+/** 多个插件界面可读取的只读目录；内容由唯一插件所有者在运行时提供。 */
+export interface PluginCatalogDeclaration {
+  readonly id: string;
+}
+
 export interface PluginContributionDeclarations {
   readonly tools: readonly unknown[];
   readonly prompts: readonly unknown[];
   readonly controls: readonly string[];
   readonly surfaces: readonly PluginSurfaceDeclaration[];
   readonly appActions: readonly unknown[];
+  readonly catalogs?: readonly PluginCatalogDeclaration[] | undefined;
   readonly cliCommands?: readonly PluginCliCommandDeclaration[] | undefined;
   readonly diagnostics?: readonly unknown[] | undefined;
   readonly events: readonly unknown[];

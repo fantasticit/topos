@@ -1,14 +1,13 @@
-import { type ConnectorPort } from '@/features/connectors/model/connector-port.js';
+import { type ConnectorPort } from '../model/connector-port.js';
 import {
   type AuthState,
   type Connection,
   type ConnectorDefinition,
   type ConnectorDraft,
-} from '@/features/connectors/model/connector-types.js';
-import { Alert, Button, Form, Input, QRCode, Result, Select, Spin, Switch } from 'antd';
+} from '../model/connector-types.js';
+import { Alert, Button, Form, Input, Modal, QRCode, Result, Select, Spin, Switch } from 'antd';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppModal } from '../../../shared/ui/AppOverlay.js';
 import styles from './connector-center.module.css';
 
 const AUTH_LABELS: Record<AuthState['status'], string> = {
@@ -217,7 +216,7 @@ export function ConnectorSetup(props: {
     );
   }
   return (
-    <AppModal
+    <Modal
       open
       title={`连接${props.definition.name}`}
       onCancel={props.onClose}
@@ -230,7 +229,7 @@ export function ConnectorSetup(props: {
         {error === '' ? null : <Alert type="error" showIcon title={error} />}
         {content}
       </div>
-    </AppModal>
+    </Modal>
   );
 }
 

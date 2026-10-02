@@ -16,9 +16,6 @@ import { DiagnosticsCenter, ProfileCenter } from '@/features/diagnostics/index.j
 import type { RunRecord } from '@/features/diagnostics/model/index.js';
 import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/model/index.js';
 import { MemoryCenter } from '@/features/memory/index.js';
-import { ChannelAssistants } from '@/features/connectors/index.js';
-import type { ConnectorPort } from '@/features/connectors/model/index.js';
-import type { AssistantProfile } from '@/features/connectors/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
@@ -74,7 +71,6 @@ function ShortcutPane(props: {
 
 function availablePanes(props: {
   readonly externalAgents?: ExternalAgentPort | undefined;
-  readonly assistants?: ConnectorPort | undefined;
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   readonly archived?: ArchivedPort | undefined;
   readonly onSaveName?: ((displayName: string) => void) | undefined;
@@ -88,7 +84,6 @@ function availablePanes(props: {
 }): readonly SettingsPane[] {
   return [
     ...(props.externalAgents ? (['agent-conversation'] as const) : []),
-    ...(props.assistants?.assistants === undefined ? [] : (['assistants'] as const)),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     ...(props.desktopPetEnabled === false ? [] : (['pet'] as const)),
     'shortcuts',
@@ -175,11 +170,9 @@ function petPane(
 
 export function AppSettings(props: {
   externalAgents?: ExternalAgentPort | undefined;
-  initialPane?: 'assistants' | 'user' | 'pet' | 'model';
+  initialPane?: 'user' | 'pet' | 'model';
   /** 保留给通用设置容器的颜色方案；不再用于装配主题插件页。 */
   scheme?: AppState['scheme'];
-  assistants?: ConnectorPort | undefined;
-  onOpenAssistant?: ((assistant: AssistantProfile) => void) | undefined;
   petVisible?: boolean;
   /** 桌宠插件停用时不贡献设置入口或面板。 */
   desktopPetEnabled?: boolean;
@@ -244,8 +237,7 @@ export function AppSettings(props: {
     () =>
       (props.initialPane === 'pet' && props.desktopPetEnabled === false
         ? 'user'
-        : props.initialPane) ??
-      (props.assistants?.assistants === undefined ? 'user' : 'assistants'),
+        : props.initialPane) ?? 'user',
   );
   /*
    * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
@@ -340,7 +332,6 @@ export function AppSettings(props: {
             {pane === 'agent-conversation' && props.externalAgents ? (
               <AgentConversationSettings port={props.externalAgents} />
             ) : null}
-            {assistantPane(pane, props, models)}
             {pane === 'pet' && props.desktopPetEnabled !== false
               ? petPane(
                   props.petVisible,
@@ -407,33 +398,6 @@ export function AppSettings(props: {
         </section>
       </div>
     </AppModal>
-  );
-}
-
-function assistantPane(
-  pane: SettingsPane,
-  props: Pick<Parameters<typeof AppSettings>[0], 'assistants' | 'dispatch' | 'onOpenAssistant'>,
-  models: readonly ListedModel[],
-) {
-  if (
-    pane !== 'assistants' ||
-    props.assistants?.assistants === undefined ||
-    props.onOpenAssistant === undefined
-  ) {
-    return null;
-  }
-  return (
-    <ChannelAssistants
-      port={props.assistants}
-      models={models}
-      entering
-      sessionId=""
-      onOpen={props.onOpenAssistant}
-      onWorkspaces={() => {
-        props.dispatch({ type: 'close-settings' });
-        props.dispatch({ type: 'route', route: 'launchpad' });
-      }}
-    />
   );
 }
 

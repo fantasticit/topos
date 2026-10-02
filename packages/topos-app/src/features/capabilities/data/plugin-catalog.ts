@@ -40,6 +40,7 @@ export interface PluginCatalogSurface {
   readonly slot: PluginCatalogSlot;
   readonly layout: PluginCatalogLayout;
   readonly lifecycle: PluginCatalogLifecycle;
+  readonly conversationVisibility?: 'all' | 'pinned' | undefined;
 }
 
 export interface PluginCatalogRow {
@@ -98,6 +99,8 @@ function surfaceOf(
     slot,
     layout,
     lifecycle,
+    conversationVisibility:
+      slot === 'conversation-overlay' && row.conversationVisibility === 'pinned' ? 'pinned' : 'all',
   };
 }
 

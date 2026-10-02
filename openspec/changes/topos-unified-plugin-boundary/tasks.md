@@ -148,7 +148,7 @@
 - [ ] 7.6 迁移 `@topos/plugin-mcp`。
 - [x] 7.7 迁移 `@topos/plugin-wiki`。
 - [ ] 7.8 迁移 `@topos/plugin-automation`。
-- [ ] 7.9 迁移 `@topos/plugin-assistant-channels`。
+- [x] 7.9 迁移 `@topos/plugin-assistant-channels`。
   - [x] 消息通道整页 route 与固定会话 conversation-overlay 的 UX 前置基线已归档为 S-CHANNEL-01 v1：保持既有通道卡片、连接/打开/设置、通道投递、任务工作区与权限设置的操作顺序，覆盖亮暗主题、390px、键盘、三帧反馈、减少动态效果与平台通用降级；同时裁决打开固定会话只新增身份无关且校验归属的 `conversation.open`，图片、可编辑 HTML 与 spec 先于实现单独提交。
   - [x] 固定会话的标题、图标、置顶与待确认通知策略已迁入 manifest `sessionProjections` + runtime 通用物化贡献；Host 删除专用 `assistantSessionNames`，App 删除 `connector-` 前缀判断及 `assistantName` / `assistantIcon` DTO，只消费闭合 `presentation`。随机前缀与任意绑定标识用例证明不再猜测标识，运行时冲突 fail-closed，Host 列表与首次信封 Wire 通过。连接器页面 DTO、Host 生命周期/RPC 与提交策略仍待迁出，因此本项保持未完成。
   - [x] 助理档案存储、旧连接迁移与路由投影实现及 6 份行为用例已从 Host 物理迁入消息通道插件；插件会话展示与连接器引擎复用同一存储算法。Host 当前仍通过插件公开 API 过渡调用，后续由 session policy/control/background contributions 替代后删除这些 import，因此本项保持未完成。
@@ -169,7 +169,8 @@
   - [x] 回复入箱协议把引擎已知的 `connection` 交给 `pendingAnswerId`，Host 以 `targetSessionId` 与 binding 的真实关系判定共享固定会话；状态转发读取插件路由存储。Host 源码中的 `assistant-` / `connector-` 会话前缀判定已清零，任意会话标识不再绕过远程提问所有权。生命周期与 RPC 仍待迁出，因此本项保持未完成。
   - [x] Node API 新增领域无关的 `PluginAgentAccess`，把会话状态、提交、输入结果、待处理请求、作答、取消与状态订阅作为受限端口同时注入 background/control；后台上下文同步补齐 runtime、用户、工作区、模型与 extension slots。消息通道后续可在一次 activation 闭包内共享唯一运行时，不再要求 Host 保存 `ConnectorManager`。Host 后台服务与 control 真实接线、12 条用例和两包类型检查通过；异步启动、能力启停及旧 wiring 删除仍待完成。
   - [x] 通用后台服务控制器按启用插件 id 集合停启贡献；capability 切换及 daemon 开放监听前均从同一份状态表投影插件集合，不再要求每个后台插件在 `capability-rpc` 写专用分支。`close()` 支持异步 disposer、逆序等待并返回幂等 Promise，生产 unwind 与测试夹具都在撤销插件/清理数据根前等待。15 条后台/capability 用例、启动接线用例、Host 类型与 lint 通过；消息通道旧专用启动分支尚未删除。
-  - [x] 消息通道唯一 `ConnectorManager`、provider 适配、远程 Agent 分发、自动化待投递轮询、九个 control、run 物化和 `connector_send` 已收进一次 activation 闭包；App 九项操作全部按 manifest 发现后走 `plugin.call`。Host 删除 `connectors/{catalog-providers,dispatch,files,plugin-providers,rpc,tools,wiring}.ts`、11 份领域测试、专用启动/能力分支、包依赖与 Vitest alias，整包对消息通道包名、工具名和 control 方法的扫描归零。插件 23 套件 78 条、App 传输 6 条、Host 排除系统 Node 20 无全局 `WebSocket` 的 8 个环境用例文件后 259 套件 1478 条通过；切断后台注册、待投递首轮或让 App 恢复专用 RPC，各有 1 条精确变红并逐字节还原。完整 Host 复扫还暴露 MCP wrapper 曾暗中依赖被删除的消息通道代理来屏蔽 core 私有重绑定符号，现已改成显式转发公开注册面，MCP provider 装载/调用/撤销 16 条回归通过。自动化完整运行 600 条通过，唯一失败为本机 Node 20 不支持 `--experimental-strip-types` 的既有进程锁用例。连接器整页 surface 尚在 App，故 7.9 保持未完成。
+  - [x] 消息通道唯一 `ConnectorManager`、provider 适配、远程 Agent 分发、自动化待投递轮询、九个 control、run 物化和 `connector_send` 已收进一次 activation 闭包；App 九项操作全部按 manifest 发现后走 `plugin.call`。Host 删除 `connectors/{catalog-providers,dispatch,files,plugin-providers,rpc,tools,wiring}.ts`、11 份领域测试、专用启动/能力分支、包依赖与 Vitest alias，整包对消息通道包名、工具名和 control 方法的扫描归零。插件 23 套件 78 条、App 传输 6 条、Host 排除系统 Node 20 无全局 `WebSocket` 的 8 个环境用例文件后 259 套件 1478 条通过；切断后台注册、待投递首轮或让 App 恢复专用 RPC，各有 1 条精确变红并逐字节还原。完整 Host 复扫还暴露 MCP wrapper 曾暗中依赖被删除的消息通道代理来屏蔽 core 私有重绑定符号，现已改成显式转发公开注册面，MCP provider 装载/调用/撤销 16 条回归通过。自动化完整运行 600 条通过，唯一失败为本机 Node 20 不支持 `--experimental-strip-types` 的既有进程锁用例；界面迁移与旧 App 模块删除见下一条。
+  - [x] 消息通道 route 与固定会话 conversation-overlay 已迁入插件自构建的两个隔离 HTML 入口；App 删除助理设置页、通道组件、DTO、九项 control 适配器与视觉夹具，只保留 catalog 驱动的通用 surface host。打开固定会话只经严格校验工作区归属的 `conversation.open`；固定会话覆盖层由通用 `conversationVisibility: pinned` 声明筛选。跨插件连接器目录改为 manifest `catalogs` + Node `catalog` 贡献，Host 只做唯一活动所有者与声明/注册对账，App 不再解析连接器 DTO。插件真实双入口构建通过，App/Host/contract/runtime 定向用例与插件全套用例覆盖接线；浏览器闭包及 App 领域字节扫描用于阻止回流。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。

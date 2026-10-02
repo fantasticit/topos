@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { WorkspaceHeader } from '@/app/composition/AssistantWorkbar.js';
+import { WorkspaceHeader } from '@/app/composition/WorkspaceHeader.js';
 import {
   ConversationWorkspace,
   type ConversationWorkspaceProps,
@@ -38,9 +38,7 @@ function Surface(props: { call: HostBridge['call']; route?: MainRoute; observer?
       <WorkspaceHeader
         connected
         current={{ sessionId: 's1', preview: '当前对话' }}
-        port={undefined}
-        navigation={{ state, dispatch: vi.fn(), models: [] }}
-        onWorkspace={vi.fn()}
+        navigation={{ state }}
         inspectorOpen={inspectorOpen}
         onToggleInspector={onToggleInspector}
         overlayActions={overlayActions}

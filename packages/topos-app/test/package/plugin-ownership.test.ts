@@ -19,3 +19,16 @@ it('模型中心不携带具体插件的用途、参数或展示文案', () => {
 
   expect(leaks).toEqual([]);
 });
+
+it('App 不携带消息通道插件的组件、控制方法或私有标识', () => {
+  const forbidden =
+    /@topos\/plugin-assistant-channels|\b(?:ChannelAssistants|ChannelPreferences|useConnectorPort|legacyAssistantId)\b|\b(?:connector\.list|assistant\.(?:local|open|list|remove|save))\b/g;
+  const leaks = filesUnder(source).flatMap((file) => {
+    const matches = readFileSync(file, 'utf8').match(forbidden);
+    return matches === null
+      ? []
+      : matches.map((match) => `${path.relative(source, file)}: ${match}`);
+  });
+
+  expect(leaks).toEqual([]);
+});

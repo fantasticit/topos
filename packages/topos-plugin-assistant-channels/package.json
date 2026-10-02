@@ -2,7 +2,7 @@
   "name": "@topos/plugin-assistant-channels",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.5",
+    "protocol": "1.6",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -44,8 +44,33 @@
         "connector.test-send",
         "connector.retry"
       ],
-      "surfaces": [],
+      "surfaces": [
+        {
+          "id": "assistants",
+          "title": "消息助理",
+          "icon": "chats-circle",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface-app/index.html",
+          "lifecycle": "runtime"
+        },
+        {
+          "id": "assistant-channel-settings",
+          "title": "助理设置",
+          "icon": "sliders",
+          "slot": "conversation-overlay",
+          "layout": "panel",
+          "entry": "dist/surface-app/settings.html",
+          "lifecycle": "runtime",
+          "conversationVisibility": "pinned"
+        }
+      ],
       "appActions": [],
+      "catalogs": [
+        {
+          "id": "connectors"
+        }
+      ],
       "events": [],
       "interceptors": [],
       "sessionProjections": [
@@ -84,6 +109,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
     }
   },
   "files": [
@@ -92,18 +121,26 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/plugin-node-api": "workspace:*"
+    "@phosphor-icons/react": "^2.1.10",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -113,6 +150,14 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "vite": "^6.0.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "jsdom": "^26.0.0",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2"
   }
 }

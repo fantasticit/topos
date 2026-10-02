@@ -15,7 +15,6 @@ export const PRIMARY_NAV = ['library', 'catalog'] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
 export const MAIN_ROUTES = [
-  'assistants',
   'launchpad',
   'transcript',
   'library',

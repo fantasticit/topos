@@ -35,7 +35,7 @@ import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js'
 import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
 import { ConversationOverlays } from './ConversationOverlays.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
-import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
+import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
 

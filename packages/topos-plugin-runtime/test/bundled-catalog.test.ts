@@ -33,6 +33,7 @@ function manifest(
       controls: [],
       surfaces: [],
       appActions: [],
+      catalogs: [],
       cliCommands: [],
       diagnostics: [],
       events: [],

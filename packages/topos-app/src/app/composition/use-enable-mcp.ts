@@ -1,14 +1,9 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 
 import { setCapabilityEnabled } from '@/features/capabilities/data/index.js';
-import { connectorPort } from '@/features/connectors/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 import type { LiveAction } from './live-state.js';
-
-export function useConnectorPort(bridge: HostBridge | undefined) {
-  return useMemo(() => (bridge === undefined ? undefined : connectorPort(bridge)), [bridge]);
-}
 
 export function useEnableMcp(
   bridge: HostBridge | undefined,

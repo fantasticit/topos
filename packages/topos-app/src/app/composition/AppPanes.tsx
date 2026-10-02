@@ -1,5 +1,4 @@
 import { ExternalConnectorCenter } from '@/features/connectors/index.js';
-import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import { Tabs } from 'antd';
 import { Link, Plug, PuzzlePiece } from '@phosphor-icons/react';
 import { useState } from 'react';
@@ -64,8 +63,6 @@ export function ConnectorsPane(props: {
   onSetCapabilityEnabled?: ((id: string, enabled: boolean) => void) | undefined;
   /** 用户级 MCP 服务。外部能力与技能、插件在同一管理入口并列呈现。 */
   mcp?: McpPort | undefined;
-  connectors?: ConnectorPort | undefined;
-  onConnectorDraft?: ((text: string, workspaceId: string) => void) | undefined;
   defaultTab?: 'plugins' | 'mcp' | 'connectors';
   /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
   page?: 'all' | 'plugins';

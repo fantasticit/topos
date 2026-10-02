@@ -1,6 +1,7 @@
 import {
   PluginManifestError,
   type PluginCapabilityDeclaration,
+  type PluginCatalogDeclaration,
   type PluginCliCommandDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
@@ -44,6 +45,7 @@ const CONTRIBUTION_KEYS = [
   'controls',
   'surfaces',
   'appActions',
+  'catalogs',
   'cliCommands',
   'diagnostics',
   'events',
@@ -57,7 +59,16 @@ const CONTRIBUTION_KEYS = [
   'providedSlots',
   'consumedSlots',
 ] as const;
-const SURFACE_KEYS = ['id', 'title', 'icon', 'slot', 'layout', 'entry', 'lifecycle'] as const;
+const SURFACE_KEYS = [
+  'id',
+  'title',
+  'icon',
+  'slot',
+  'layout',
+  'entry',
+  'lifecycle',
+  'conversationVisibility',
+] as const;
 const SURFACE_SLOTS = [
   'route',
   'settings',
@@ -68,6 +79,7 @@ const SURFACE_SLOTS = [
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
+const CATALOG_KEYS = ['id'] as const;
 const MIGRATION_KEYS = ['entry', 'legacySources', 'targets'] as const;
 const LEGACY_SOURCE_KEYS = ['id', 'locator', 'selectors', 'required'] as const;
 const MIGRATION_TARGET_KEYS = ['locator', 'selectors'] as const;
@@ -192,6 +204,17 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   if (lifecycle === 'management' && slot !== 'settings') {
     return fail(`${name} 的 management 生命周期只允许用于 settings 槽。`);
   }
+  const conversationVisibility =
+    raw.conversationVisibility === undefined
+      ? undefined
+      : memberOf(
+          raw.conversationVisibility,
+          ['all', 'pinned'] as const,
+          `${name}.conversationVisibility`,
+        );
+  if (conversationVisibility !== undefined && slot !== 'conversation-overlay') {
+    return fail(`${name}.conversationVisibility 只允许用于 conversation-overlay 槽。`);
+  }
   return Object.freeze({
     id: stringOf(raw.id, `${name}.id`),
     title: stringOf(raw.title, `${name}.title`),
@@ -200,6 +223,7 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
     layout,
     entry: packagePathOf(raw.entry, `${name}.entry`),
     lifecycle,
+    ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
   });
 }
 
@@ -309,6 +333,7 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     controls: stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
     surfaces: surfacesOf(raw.surfaces),
     appActions: arrayOf(raw.appActions, 'toposPlugin.declares.appActions'),
+    catalogs: catalogsOf(raw.catalogs),
     cliCommands:
       raw.cliCommands === undefined
         ? Object.freeze([])
@@ -352,6 +377,22 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),
   });
+}
+
+function catalogsOf(value: unknown): readonly PluginCatalogDeclaration[] {
+  if (value === undefined) {
+    return Object.freeze([]);
+  }
+  const catalogs = arrayOf(value, 'toposPlugin.declares.catalogs').map((item, index) => {
+    const name = `toposPlugin.declares.catalogs[${index}]`;
+    const raw = objectOf(item, name);
+    rejectUnknown(raw, CATALOG_KEYS, name);
+    return Object.freeze({ id: stringOf(raw.id, `${name}.id`) });
+  });
+  if (new Set(catalogs.map(({ id }) => id)).size !== catalogs.length) {
+    return fail('toposPlugin.declares.catalogs 的 id 不得重复。');
+  }
+  return Object.freeze(catalogs);
 }
 
 function cliCommandOf(value: unknown, index: number): PluginCliCommandDeclaration {

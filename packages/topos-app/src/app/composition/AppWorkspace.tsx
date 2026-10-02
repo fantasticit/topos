@@ -1,5 +1,5 @@
 import { libraryTaskHandler } from '@/app/composition/compose-library-task.js';
-import { WorkspaceHeader } from './AssistantWorkbar.js';
+import { WorkspaceHeader } from './WorkspaceHeader.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
@@ -21,8 +21,8 @@ import {
   workspaceRevealProps,
 } from '@/app/composition/app-flows.js';
 import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task-flow.js';
-import { assistantSettingsOf, settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
-import { useConnectorPort, useEnableMcp } from '@/app/composition/use-enable-mcp.js';
+import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
+import { useEnableMcp } from '@/app/composition/use-enable-mcp.js';
 import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
 import { createWorkspaceCommands, useAppAssetCatalogRefresh } from './workspace-commands.js';
@@ -334,13 +334,14 @@ export function AppWorkspace(props: AppProps) {
    */
   const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
   const appearance = useMemo(() => appearanceSurfacePortOf(state, dispatch), [state, dispatch]);
-  const conversationOverlays = useConversationOverlaySurfaces(live.pluginCatalog);
+  const conversationOverlays = useConversationOverlaySurfaces(
+    live.pluginCatalog,
+    current?.presentation?.pinned === true,
+  );
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
   const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
   const enableMcp = useEnableMcp(bridge, dispatchLive);
-
-  const connectors = useConnectorPort(bridge);
 
   const liveAssets = useLaunchpadAssets(live.skills, live.experts, workspaceId);
   const assets = live.connected ? liveAssets : (props.assets ?? []);
@@ -510,7 +511,6 @@ export function AppWorkspace(props: AppProps) {
                     clientNotifications: live.clientNotifications,
                     ...desktopPreferences,
                     onSaveComposerSendShortcut: composerShortcutSaver,
-                    ...assistantSettingsOf(connectors, dispatch, handleSelectWorkspace),
                     // 设置端口与名册整体递过去，避免新增一格就拉长这份贴着 500 行上限的文件。
                     ...settingsPorts,
                   })}
@@ -566,9 +566,7 @@ export function AppWorkspace(props: AppProps) {
                 connected={live.connected}
                 {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
                 current={current}
-                port={connectors}
-                navigation={{ state, dispatch, models }}
-                onWorkspace={handleSelectWorkspace}
+                navigation={{ state }}
                 {...{ inspectorOpen, onToggleInspector }}
                 overlayActions={overlayActions}
               />
@@ -648,7 +646,6 @@ export function AppWorkspace(props: AppProps) {
                 kernelPlugins={live.kernelPlugins}
                 pluginCommands={live.pluginCommands}
                 mcp={mcp}
-                connectors={connectors}
                 dispatch={dispatch}
                 summon={summon}
                 dormantSkills={dormantSkills}

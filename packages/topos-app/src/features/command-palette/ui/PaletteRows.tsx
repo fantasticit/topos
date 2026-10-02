@@ -16,7 +16,6 @@ import {
   MagnifyingGlass,
   Moon,
   Plus,
-  Robot,
   Sidebar,
   SidebarSimple,
   Square,
@@ -95,14 +94,12 @@ const ACTION_ICONS: Partial<Record<PaletteAction['type'], Icon>> = {
 
 const ROUTE_ICONS: Readonly<Record<string, Icon>> = {
   workspaces: Folder,
-  assistants: Robot,
   library: Books,
   connectors: SquaresFour,
 };
 
 const ROUTE_TONES: Readonly<Record<string, string>> = {
   workspaces: 'cyan',
-  assistants: 'violet',
   library: 'green',
   connectors: 'slate',
 };

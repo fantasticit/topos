@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { PluginSurfaceHost } from '../routing/PluginSurfaceHost.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
-import { AssistantWorkbar } from './AssistantWorkbar.js';
 import { type ExternalAgentPort } from '@/features/external-agent/index.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
@@ -11,7 +10,6 @@ import {
   type KernelPluginListing,
   type PluginCommandListing,
 } from '@/features/capabilities/model/index.js';
-import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import { LazyConnectorsPane } from '@/app/composition/lazy-routes.js';
 import { LazyLibraryPane } from '@/features/library/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
@@ -64,7 +62,6 @@ interface WorkspaceRoutesProps {
   kernelPlugins: KernelPluginListing;
   pluginCommands: PluginCommandListing;
   mcp?: McpPort | undefined;
-  connectors?: ConnectorPort | undefined;
   dispatch: (action: AppAction) => void;
   summon?: SummonPort | undefined;
   dormantSkills?: DormantSkillsPort | undefined;
@@ -92,15 +89,6 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   );
   return (
     <>
-      {state.route === 'assistants' && (
-        <AssistantWorkbar
-          port={props.connectors}
-          state={state}
-          dispatch={dispatch}
-          models={props.models}
-          onWorkspace={props.onSelectWorkspace}
-        />
-      )}
       {state.route === 'library' ? (
         <LazyLibraryPane
           items={props.library}
@@ -134,13 +122,6 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
            */
           commandRejections={props.pluginCommands.rejected}
           {...(props.mcp === undefined ? {} : { mcp: props.mcp })}
-          connectors={props.connectors}
-          onConnectorDraft={(text, workspaceId) => {
-            props.onSelectWorkspace(workspaceId);
-            dispatch({ type: 'workspace', workspaceId });
-            props.dispatch({ type: 'compose-prompt', text });
-            dispatch({ type: 'route', route: 'launchpad' });
-          }}
           {...connectorHandlers(props.actions)}
         />
       ) : null}
@@ -151,17 +132,21 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           appearance={props.appearance}
           assets={props.assets}
           bridge={props.bridge}
-          connectors={props.connectors}
           keepAwake={props.keepAwake ?? false}
           models={props.models}
           navigation={{
             targets: {
               configureModel: 'platform-route:model-settings',
+              workspaces: 'platform-route:workspaces',
               ...pluginRouteHandles,
             },
             open(handle) {
               if (handle === 'platform-route:model-settings') {
                 dispatch({ type: 'open-settings', pane: 'model' });
+                return;
+              }
+              if (handle === 'platform-route:workspaces') {
+                dispatch({ type: 'route', route: 'launchpad' });
                 return;
               }
               const target = catalogRoutes.find(
@@ -173,6 +158,11 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             },
           }}
           onCompose={props.onCompose}
+          onConversation={(workspaceId, sessionId) => {
+            props.onSelectWorkspace(workspaceId);
+            dispatch({ type: 'workspace', workspaceId });
+            dispatch({ type: 'select-session', sessionId });
+          }}
           onSaveKeepAwake={props.onSaveKeepAwake}
           onWorkspace={props.onSelectWorkspace}
           surface={surface}
@@ -180,6 +170,10 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           workspaces={props.workspaces.map((workspace) => ({
             id: workspace.id,
             name: workspace.name,
+          }))}
+          conversations={state.sessions.map((session) => ({
+            workspaceId: session.workspaceId,
+            sessionId: session.sessionId,
           }))}
           {...(currentWorkspace === undefined
             ? {}

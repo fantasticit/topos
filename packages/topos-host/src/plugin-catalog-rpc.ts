@@ -24,6 +24,7 @@ export interface PluginCatalogSurfaceRow {
     'route' | 'settings' | 'transcript-card' | 'composer-addon' | 'conversation-overlay';
   readonly layout: 'page' | 'workspace' | 'panel' | 'inline';
   readonly lifecycle: 'runtime' | 'management';
+  readonly conversationVisibility?: 'all' | 'pinned' | undefined;
 }
 
 export interface PluginCatalogRow {

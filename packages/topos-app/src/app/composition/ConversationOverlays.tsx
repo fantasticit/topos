@@ -2,7 +2,7 @@ import { X } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
-import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
+import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 

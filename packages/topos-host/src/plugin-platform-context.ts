@@ -1,0 +1,27 @@
+import type { PluginControlContext } from '@topos/plugin-node-api';
+
+import type { ToposHost } from './host.js';
+import { kernelExpertPackagesOf } from './kernel-plugins.js';
+import { createPluginAgentAccess } from './plugin-agent-access.js';
+import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
+import { createPluginSessionAccess } from './plugin-session-access.js';
+import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
+
+/** control 与共享目录拿到同一组领域无关平台端口，避免两条 broker 路径逐渐漂移。 */
+export function createPluginPlatformContext(host: ToposHost): PluginControlContext {
+  return Object.freeze({
+    home: host.process.home,
+    runtime: host.process,
+    userId: host.userId,
+    sessions: createPluginSessionAccess(host),
+    models: {
+      async require(profileId?: string): Promise<void> {
+        await host.requireModel(profileId);
+      },
+    },
+    clientAppearance: createPluginClientAppearanceAccess(host),
+    workspace: createPluginWorkspaceAccess(host),
+    expertPackages: { list: () => kernelExpertPackagesOf(host) },
+    agent: createPluginAgentAccess(host),
+  });
+}

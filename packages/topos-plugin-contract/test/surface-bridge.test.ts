@@ -15,6 +15,7 @@ describe('插件界面平台能力契约', () => {
       'navigation.targets',
       'navigation.open',
       'conversation.current',
+      'conversation.open',
       'conversation.replay',
       'appearance.tokens',
       'appearance.installThemePack',
@@ -89,6 +90,15 @@ describe('插件界面平台能力契约', () => {
       capability: 'conversation.current',
       input: {},
     });
+    expect(
+      parseSurfacePlatformRequest('conversation.open', {
+        workspaceId: 'workspace-one',
+        sessionId: 'session-one',
+      }),
+    ).toEqual({
+      capability: 'conversation.open',
+      input: { workspaceId: 'workspace-one', sessionId: 'session-one' },
+    });
     expect(parseSurfacePlatformRequest('conversation.replay', {})).toEqual({
       capability: 'conversation.replay',
       input: {},
@@ -112,5 +122,12 @@ describe('插件界面平台能力契约', () => {
     expect(parseSurfacePlatformRequest('appearance.previewThemePack', { pack: [] })).toBeNull();
     expect(parseSurfacePlatformRequest('appearance.clearPreview', { extra: true })).toBeNull();
     expect(parseSurfacePlatformRequest('conversation.replay', { sessionId: 'forged' })).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('conversation.open', {
+        workspaceId: 'workspace-one',
+        sessionId: 'session-one',
+        route: 'transcript',
+      }),
+    ).toBeNull();
   });
 });

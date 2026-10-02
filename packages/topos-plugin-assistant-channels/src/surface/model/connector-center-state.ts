@@ -1,7 +1,4 @@
-import {
-  type Connection,
-  type ConnectorListing,
-} from '@/features/connectors/model/connector-types.js';
+import { type Connection, type ConnectorListing } from './connector-types.js';
 
 export function connectorCardAction(connectionCount: number, attention: boolean): string {
   if (connectionCount === 0) {

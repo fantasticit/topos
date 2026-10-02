@@ -1,7 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import { McpConnectorSetup } from '@/features/connectors/ui/McpConnectorSetup.js';
-import { ConnectorManagement } from '@/features/connectors/ui/ConnectorCenter.js';
 import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js';
 import type { McpPort } from '@/features/mcp/model/mcp-port.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
@@ -41,19 +40,6 @@ const definition = {
     ],
   },
 };
-const connection = {
-  id: 'one',
-  provider: 'sample',
-  name: '示例连接',
-  revision: 1,
-  workspaceId: 'preview',
-  receive: true,
-  send: true,
-  allowedSenders: [],
-  allowedGroups: [],
-  sandboxMode: 'workspace-write' as const,
-  health: 'ready' as const,
-};
 function Preview() {
   if (query.get('view') === 'brand') {
     return (
@@ -91,30 +77,6 @@ function Preview() {
         />
         <p>后续内容</p>
       </main>
-    );
-  }
-  if (query.get('view') === 'manage') {
-    return (
-      <ConnectorManagement
-        connection={connection}
-        data={{
-          catalog: [],
-          connections: [connection],
-          bindings: [],
-          deliveries: [],
-          workspaces: [],
-        }}
-        busy={false}
-        error=""
-        onClose={noop}
-        onUpdate={noop}
-        onRemove={() => {
-          document.body.dataset.removed = 'true';
-        }}
-        onReauthorize={noop}
-        onTest={noop}
-        onRetry={noop}
-      />
     );
   }
   return (

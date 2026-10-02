@@ -7,6 +7,7 @@ import {
   ASSISTANT_CHANNEL_TOOL,
 } from '@/channel-runtime.js';
 import { CONNECTOR_CONTROL_METHODS } from '@/connector-control.js';
+import { ASSISTANT_CHANNEL_OVERLAY_SURFACE, ASSISTANT_CHANNEL_ROUTE_SURFACE } from '@/browser.js';
 import { ASSISTANT_CONNECTOR_SLOT } from '@/plugin.js';
 import plugin from '@/plugin.js';
 
@@ -28,6 +29,9 @@ describe('助理消息通道插件入口', () => {
       ['background-service', ASSISTANT_CHANNEL_BACKGROUND_SERVICE],
       ['run', ASSISTANT_CHANNEL_RUN],
       ['tool', ASSISTANT_CHANNEL_TOOL],
+      ['catalog', 'connectors'],
+      ['surface', ASSISTANT_CHANNEL_ROUTE_SURFACE.id],
+      ['surface', ASSISTANT_CHANNEL_OVERLAY_SURFACE.id],
     ]);
   });
 });

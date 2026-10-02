@@ -9,6 +9,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'navigation.targets',
   'navigation.open',
   'conversation.current',
+  'conversation.open',
   'conversation.replay',
   'appearance.tokens',
   'appearance.installThemePack',
@@ -37,6 +38,10 @@ export type SurfacePlatformRequest =
   | { readonly capability: 'navigation.targets'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'navigation.open'; readonly input: { readonly handle: string } }
   | { readonly capability: 'conversation.current'; readonly input: Readonly<Record<never, never>> }
+  | {
+      readonly capability: 'conversation.open';
+      readonly input: { readonly workspaceId: string; readonly sessionId: string };
+    }
   | { readonly capability: 'conversation.replay'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'appearance.tokens'; readonly input: Readonly<Record<never, never>> }
   | {
@@ -157,6 +162,16 @@ function parseConversationRequest(
 ): SurfacePlatformRequest | null {
   if (capability === 'conversation.current' || capability === 'conversation.replay') {
     return exactKeys(input, []) ? { capability, input: {} } : null;
+  }
+  if (capability === 'conversation.open') {
+    return exactKeys(input, ['workspaceId', 'sessionId']) &&
+      nonEmptyText(input.workspaceId) &&
+      nonEmptyText(input.sessionId)
+      ? {
+          capability,
+          input: { workspaceId: input.workspaceId, sessionId: input.sessionId },
+        }
+      : null;
   }
   return null;
 }

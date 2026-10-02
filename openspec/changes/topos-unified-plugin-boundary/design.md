@@ -808,6 +808,12 @@ broker，不由 iframe 直连。父 app CSP 只放行当前 host 协商得到的
 | presentation  | `read`、`resolveResource`                                                                                                           | 只接受绑定当前 plugin/surface/event/generation 的 instance handle  |
 | diagnostics   | `reportSurfaceError`                                                                                                                | 限流、去敏，不接受任意日志文件上传                                 |
 
+其中 `catalog.read` 的 `connectors` 不是 App 自己维护的一份 DTO，也不是 Host 对某个官方插件的
+特判。提供方在 manifest 的 `declares.catalogs` 声明稳定目录标识，并在 Node 入口注册同名
+`catalog` 贡献；Host 只允许唯一一个处于 `active` / `degraded` 状态且声明与注册一致的所有者，
+再把只读结果经 broker 返回。零提供方、重复所有者、未声明或未注册都 fail-closed。这样自动化
+surface 可以消费消息通道目录，但 App、Host 与自动化插件都不需要导入消息通道 DTO。
+
 迁移台账必须证明 team/wiki/automation/MCP/external-agent/desktop-pet/app-theme 的每个现有 app 依赖
 落入上述能力或一个经单独平台评审的新通用能力。external-agent 使用
 conversation/composer/navigation/resource 句柄；设置页凭据只能经 configuration 的 write-only secret

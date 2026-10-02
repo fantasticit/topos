@@ -11,7 +11,6 @@
 
 export type SettingsPane =
   | 'agent-conversation'
-  | 'assistants'
   | 'pet'
   | 'shortcuts'
   | 'model'
@@ -23,7 +22,7 @@ export type SettingsPane =
   | 'security';
 
 export type SettingsGroupId =
-  'assistants' | 'preferences' | 'model-memory' | 'archived' | 'data-security';
+  'work-mode' | 'preferences' | 'model-memory' | 'archived' | 'data-security';
 
 export interface SettingsNavGroup {
   readonly id: SettingsGroupId;
@@ -34,7 +33,6 @@ export interface SettingsNavGroup {
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 export const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   'agent-conversation': 'Agent 对话',
-  assistants: '助理',
   pet: '桌面宠物',
   shortcuts: '快捷键',
   model: '模型',
@@ -48,7 +46,6 @@ export const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
 
 export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
   'agent-conversation': '上下文发送、自动摘要与会话续接',
-  assistants: '连接消息通道，在微信或飞书中交办任务',
   pet: '选择、切换或创造陪伴任务的桌面宠物',
   shortcuts: '全局操作与输入方式',
   model: '模型档案与默认模型',
@@ -76,7 +73,7 @@ export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
  * 配置与记录。把它夹在中间，会把「模型与记忆」和「数据与安全」这两组配置项劈开。
  */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
-  { id: 'assistants', title: '工作方式', panes: ['assistants', 'agent-conversation'] },
+  { id: 'work-mode', title: '工作方式', panes: ['agent-conversation'] },
   { id: 'preferences', title: '偏好设置', panes: ['user', 'pet', 'shortcuts'] },
   { id: 'model-memory', title: '模型与记忆', panes: ['model', 'memory'] },
   { id: 'data-security', title: '数据与安全', panes: ['profile', 'security', 'diagnostics'] },

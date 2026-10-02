@@ -506,6 +506,18 @@ export interface PluginControlContribution {
   ): Promise<unknown>;
 }
 
+/** 向平台发布一份只读、可跨插件界面消费的目录。 */
+export interface PluginCatalogContribution {
+  readonly api: 'topos.platform-catalog.v1';
+  read(context: PluginControlContext): Promise<unknown>;
+}
+
+export function catalogContribution(
+  contribution: Omit<PluginCatalogContribution, 'api'>,
+): PluginCatalogContribution {
+  return Object.freeze({ api: 'topos.platform-catalog.v1', ...contribution });
+}
+
 export interface PluginPlatformHostConfig {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
 }

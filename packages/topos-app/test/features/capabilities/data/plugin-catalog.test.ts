@@ -36,6 +36,15 @@ describe('通用插件目录', () => {
             layout: 'panel',
             lifecycle: 'management',
           },
+          {
+            id: 'fixture-observer',
+            title: '固定会话观察面',
+            icon: 'sliders',
+            slot: 'conversation-overlay',
+            layout: 'panel',
+            lifecycle: 'runtime',
+            conversationVisibility: 'pinned',
+          },
         ],
       },
     ]);
@@ -49,6 +58,12 @@ describe('通用插件目录', () => {
     ]);
     expect(activeCatalogSurfaces(rows, 'settings')).toEqual([
       expect.objectContaining({ id: 'fixture-settings', lifecycle: 'management' }),
+    ]);
+    expect(activeCatalogSurfaces(rows, 'conversation-overlay')).toEqual([
+      expect.objectContaining({
+        id: 'fixture-observer',
+        conversationVisibility: 'pinned',
+      }),
     ]);
   });
 

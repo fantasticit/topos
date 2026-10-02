@@ -17,7 +17,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import {
   activeCatalogSurfaces,
   type PluginCatalogRow,
-} from '@/features/capabilities/data/plugin-catalog.js';
+} from '@/features/capabilities/data/index.js';
 import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
 import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { titledSessions } from '@/features/conversation/model/index.js';
@@ -163,8 +163,17 @@ export function useWorkspaceDiagnostics(
   );
 }
 
-export function useConversationOverlaySurfaces(catalog: readonly PluginCatalogRow[]) {
-  return useMemo(() => activeCatalogSurfaces(catalog, 'conversation-overlay'), [catalog]);
+export function useConversationOverlaySurfaces(
+  catalog: readonly PluginCatalogRow[],
+  pinned: boolean,
+) {
+  return useMemo(() => conversationOverlaySurfaces(catalog, pinned), [catalog, pinned]);
+}
+
+export function conversationOverlaySurfaces(catalog: readonly PluginCatalogRow[], pinned: boolean) {
+  return activeCatalogSurfaces(catalog, 'conversation-overlay').filter(
+    (surface) => surface.conversationVisibility !== 'pinned' || pinned,
+  );
 }
 
 export function useLaunchpadAssets(

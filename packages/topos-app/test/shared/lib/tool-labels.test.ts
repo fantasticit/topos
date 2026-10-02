@@ -44,7 +44,6 @@ function scanRoots(): readonly { readonly label: string; readonly dir: string }[
     { label: 'core/tools', dir: path.join(PACKAGES_DIR, 'topos-core', 'src', 'tools') },
     // `ask_user` 不住 `src/tools/`——它是审批通道那一侧的工具，而界面照样要认得它。
     { label: 'core/security', dir: path.join(PACKAGES_DIR, 'topos-core', 'src', 'security') },
-    { label: 'host/connectors', dir: path.join(PACKAGES_DIR, 'topos-host', 'src', 'connectors') },
     ...plugins,
   ];
 }

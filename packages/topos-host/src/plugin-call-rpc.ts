@@ -4,13 +4,9 @@ import type { PluginControlContribution } from '@topos/plugin-node-api';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
-import { kernelExpertPackagesOf } from './kernel-plugins.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
-import { createPluginAgentAccess } from './plugin-agent-access.js';
-import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
-import { createPluginSessionAccess } from './plugin-session-access.js';
+import { createPluginPlatformContext } from './plugin-platform-context.js';
 import { assertPluginSurfaceControlSession } from './plugin-surface.js';
-import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 
 interface LegacyControlContributionLike {
   readonly methods: readonly string[];
@@ -101,24 +97,6 @@ export async function callPluginControl(
   const input = params.params === undefined ? {} : asRecord(params.params, 'params.params');
   const control = registeredControl(host, pluginId, method);
   return isPlatformControl(control)
-    ? control.handle(
-        {
-          home: host.process.home,
-          runtime: host.process,
-          userId: host.userId,
-          sessions: createPluginSessionAccess(host),
-          models: {
-            async require(profileId?: string): Promise<void> {
-              await host.requireModel(profileId);
-            },
-          },
-          clientAppearance: createPluginClientAppearanceAccess(host),
-          workspace: createPluginWorkspaceAccess(host),
-          expertPackages: { list: () => kernelExpertPackagesOf(host) },
-          agent: createPluginAgentAccess(host),
-        },
-        method,
-        input,
-      )
+    ? control.handle(createPluginPlatformContext(host), method, input)
     : control.handle(host, method, input);
 }

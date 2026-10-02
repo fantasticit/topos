@@ -15,8 +15,6 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import type { AppSettings } from '@/app/composition/AppSettings.js';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import type { SecurityPort } from '@/features/security/model/index.js';
-import type { ConnectorPort } from '@/features/connectors/model/index.js';
-import type { AssistantProfile } from '@/features/connectors/index.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
 
 function desktopPreferencePropsOf(shell: {
@@ -99,25 +97,16 @@ export function settingsPanelPropsOf(
     readonly archived?: ArchivedPort | undefined;
     readonly workspaces?: readonly ListedWorkspace[] | undefined;
     readonly security?: SecurityPort | undefined;
-    readonly connectors?: ConnectorPort | undefined;
-    readonly onOpenAssistant?: ((assistant: AssistantProfile) => void) | undefined;
   },
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
   return {
     diagnosticsExtensions: shell.diagnosticsExtensions,
-    initialPane:
-      state.settingsPane === 'appearance'
-        ? 'user'
-        : (state.settingsPane ??
-          (shell.connectors?.assistants === undefined ? 'user' : 'assistants')),
+    initialPane: state.settingsPane === 'appearance' ? 'user' : (state.settingsPane ?? 'user'),
     petVisible: state.petVisible,
     desktopPetEnabled: shell.desktopPetEnabled,
     ...{ selectedPetId: state.selectedPetId, petScale: state.petScale, pets: state.pets },
     dispatch,
-    ...(shell.connectors?.assistants === undefined || shell.onOpenAssistant === undefined
-      ? {}
-      : { assistants: shell.connectors, onOpenAssistant: shell.onOpenAssistant }),
     appShortcuts: state.appShortcuts,
     onSaveAppShortcuts: async (shortcuts: AppShortcuts) => {
       if (shortcuts.toggleWindow !== state.appShortcuts.toggleWindow) {
@@ -173,25 +162,4 @@ export function settingsPanelPropsOf(
       ? {}
       : { security: shell.security, sandboxMode: state.sandboxMode }),
   };
-}
-
-export function openAssistantHandlerOf(
-  dispatch: (action: AppAction) => void,
-  onWorkspace: (workspaceId: string) => void,
-): (assistant: AssistantProfile) => void {
-  return (assistant) => {
-    onWorkspace(assistant.workspaceId);
-    dispatch({ type: 'workspace', workspaceId: assistant.workspaceId });
-    dispatch({ type: 'sandbox', sandboxMode: assistant.sandboxMode });
-    dispatch({ type: 'select-session', sessionId: assistant.sessionId });
-    dispatch({ type: 'close-settings' });
-  };
-}
-
-export function assistantSettingsOf(
-  connectors: ConnectorPort | undefined,
-  dispatch: (action: AppAction) => void,
-  onWorkspace: (workspaceId: string) => void,
-) {
-  return { connectors, onOpenAssistant: openAssistantHandlerOf(dispatch, onWorkspace) };
 }

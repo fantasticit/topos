@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react';
-import { type ConnectorPort } from '@/features/connectors/model/connector-port.js';
+import { type ConnectorPort } from '../model/connector-port.js';
 import {
   type Connection,
   type ConnectorDefinition,
   type ConnectorListing,
-} from '@/features/connectors/model/connector-types.js';
-import { Alert, Button, Empty, Input, Popconfirm, Select, Spin, Switch, Tag } from 'antd';
+} from '../model/connector-types.js';
+import { Alert, Button, Empty, Input, Modal, Popconfirm, Select, Spin, Switch, Tag } from 'antd';
 import { ArrowUpRight, ArrowsClockwise, Link, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppModal } from '../../../shared/ui/AppOverlay.js';
 import { connectorCardAction, connectorNeedsAttention } from '../model/connector-center-state.js';
 import { ConnectorProviderIcon } from './ConnectorProviderIcon.js';
 import { ConnectorSetup } from './ConnectorSetup.js';
@@ -203,7 +202,7 @@ export function ConnectorCenter(props: {
       <p className={styles.note}>
         连接器让外部消息成为任务入口。自定义工具服务在「MCP 服务」中管理。
       </p>
-      <AppModal
+      <Modal
         open={selected !== undefined}
         title={selected?.name}
         onCancel={() => setSelected(undefined)}
@@ -277,7 +276,7 @@ export function ConnectorCenter(props: {
             </div>
           </div>
         )}
-      </AppModal>
+      </Modal>
       {setup === undefined ? null : (
         <ConnectorSetup
           definition={setup.definition}
@@ -350,7 +349,7 @@ export function ConnectorManagement(props: {
   const one = props.connection;
   const bindings = props.data.bindings.filter((binding) => binding.connectionId === one.id);
   return (
-    <AppModal open title={one.name} onCancel={props.onClose} footer={null} width={760}>
+    <Modal open title={one.name} onCancel={props.onClose} footer={null} width={760}>
       <div className={styles.setup}>
         {props.error === '' ? null : <Alert type="error" title={props.error} showIcon />}
         <p>
@@ -494,6 +493,6 @@ export function ConnectorManagement(props: {
           }
         />
       )}
-    </AppModal>
+    </Modal>
   );
 }

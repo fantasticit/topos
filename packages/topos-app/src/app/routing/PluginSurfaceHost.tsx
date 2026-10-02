@@ -17,9 +17,10 @@ interface PluginSurfaceHostProps {
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly assets?: readonly unknown[] | undefined;
   readonly bridge?: PluginSurfaceBridge | undefined;
-  readonly connectors?: { load(): Promise<unknown> } | undefined;
   readonly conversation?:
     { readonly sessionId: string; readonly title: string; readonly pulse: number } | undefined;
+  readonly conversations?:
+    readonly { readonly workspaceId: string; readonly sessionId: string }[] | undefined;
   readonly keepAwake?: boolean | undefined;
   readonly models?: readonly unknown[] | undefined;
   readonly navigation?:
@@ -29,6 +30,7 @@ interface PluginSurfaceHostProps {
       }
     | undefined;
   readonly onCompose?: ((text: string) => void) | undefined;
+  readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
   readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
   readonly onWorkspace?: ((workspaceId: string) => void) | undefined;
   readonly surface: PluginCatalogSurface;
@@ -64,12 +66,13 @@ type SurfacePlatform = Pick<
   PluginSurfaceHostProps,
   | 'assets'
   | 'appearance'
-  | 'connectors'
   | 'conversation'
+  | 'conversations'
   | 'keepAwake'
   | 'models'
   | 'navigation'
   | 'onCompose'
+  | 'onConversation'
   | 'onSaveKeepAwake'
   | 'onWorkspace'
   | 'summons'
@@ -229,7 +232,7 @@ function performRequest(
   }
   if (parsed.capability === 'catalog.read') {
     if (parsed.input.kind === 'connectors') {
-      return platform.connectors?.load() ?? Promise.resolve({ bindings: [], connections: [] });
+      return bridge.call('plugin.catalog.read', { id: 'connectors' });
     }
     return Promise.resolve({ items: platform[parsed.input.kind] ?? [] });
   }
@@ -302,6 +305,18 @@ function performConversationRequest(
   platform: SurfacePlatform,
   request: ConversationSurfaceRequest,
 ): Promise<unknown> {
+  if (request.capability === 'conversation.open') {
+    const target = platform.conversations?.find(
+      (conversation) =>
+        conversation.workspaceId === request.input.workspaceId &&
+        conversation.sessionId === request.input.sessionId,
+    );
+    if (target === undefined || platform.onConversation === undefined) {
+      return Promise.reject(new Error('目标会话不可用。'));
+    }
+    platform.onConversation(target.workspaceId, target.sessionId);
+    return Promise.resolve({ accepted: true });
+  }
   if (platform.conversation === undefined) {
     return Promise.reject(new Error('当前没有可用的会话。'));
   }
@@ -338,12 +353,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   platform.current = {
     ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
     ...(props.assets === undefined ? {} : { assets: props.assets }),
-    ...(props.connectors === undefined ? {} : { connectors: props.connectors }),
     ...(props.conversation === undefined ? {} : { conversation: props.conversation }),
+    ...(props.conversations === undefined ? {} : { conversations: props.conversations }),
     ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
     ...(props.models === undefined ? {} : { models: props.models }),
     ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
     ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),
+    ...(props.onConversation === undefined ? {} : { onConversation: props.onConversation }),
     ...(props.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: props.onSaveKeepAwake }),
     ...(props.onWorkspace === undefined ? {} : { onWorkspace: props.onWorkspace }),
     ...(props.summons === undefined ? {} : { summons: props.summons }),

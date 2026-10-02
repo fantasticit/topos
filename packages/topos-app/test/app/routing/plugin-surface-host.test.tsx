@@ -116,8 +116,8 @@ describe('通用插件界面容器', () => {
     );
     const onWorkspace = vi.fn();
     const onSaveKeepAwake = vi.fn(async () => undefined);
+    const onConversation = vi.fn();
     const openNavigation = vi.fn();
-    const connectors = { load: vi.fn(async () => ({ connections: [{ id: 'one' }] })) };
     const appearance = {
       tokens: vi.fn(() => ({ scheme: 'dark', themeId: 'theme-one' })),
       installThemePack: vi.fn(async () => ({ accepted: true })),
@@ -136,7 +136,6 @@ describe('通用插件界面容器', () => {
         appearance={appearance}
         assets={[{ id: 'skill-one' }]}
         bridge={bridge}
-        connectors={connectors}
         keepAwake
         models={[{ id: 'model-one' }]}
         navigation={{
@@ -144,12 +143,17 @@ describe('通用插件界面容器', () => {
           open: openNavigation,
         }}
         onSaveKeepAwake={onSaveKeepAwake}
+        onConversation={onConversation}
         onWorkspace={onWorkspace}
         conversation={{ sessionId: 'session-one', title: '第一问', pulse: 7 }}
         surface={surface}
         summons={[{ id: 'summon-one' }]}
         workspace={workspaces[0]}
         workspaces={workspaces}
+        conversations={[
+          { workspaceId: 'one', sessionId: 'session-one' },
+          { workspaceId: 'two', sessionId: 'session-two' },
+        ]}
       />,
     );
     const frame = (await screen.findByTitle('夹具页面')) as HTMLIFrameElement;
@@ -207,7 +211,6 @@ describe('通用插件界面容器', () => {
         appearance={appearance}
         assets={[{ id: 'skill-one' }]}
         bridge={bridge}
-        connectors={connectors}
         keepAwake
         models={[{ id: 'model-one' }]}
         navigation={{
@@ -215,12 +218,17 @@ describe('通用插件界面容器', () => {
           open: openNavigation,
         }}
         onSaveKeepAwake={onSaveKeepAwake}
+        onConversation={onConversation}
         onWorkspace={onWorkspace}
         conversation={{ sessionId: 'session-one', title: '第一问', pulse: 7 }}
         surface={surface}
         summons={[{ id: 'summon-one' }]}
         workspace={workspaces[1]}
         workspaces={workspaces}
+        conversations={[
+          { workspaceId: 'one', sessionId: 'session-one' },
+          { workspaceId: 'two', sessionId: 'session-two' },
+        ]}
       />,
     );
     clientPort.postMessage({
@@ -278,11 +286,11 @@ describe('通用插件界面容器', () => {
       capability: 'catalog.read',
       input: { kind: 'connectors' },
     });
-    await waitFor(() => expect(connectors.load).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(call).toHaveBeenLastCalledWith('plugin.catalog.read', { id: 'connectors' }),
+    );
     await waitFor(() => expect(response).toHaveBeenCalledTimes(7));
-    expect(response.mock.calls[6]?.[0].data.outcome.value).toEqual({
-      connections: [{ id: 'one' }],
-    });
+    expect(response.mock.calls[6]?.[0].data.outcome.value).toEqual({ value: 9 });
 
     clientPort.postMessage({
       kind: 'topos.surface.request',
@@ -371,5 +379,24 @@ describe('通用插件界面容器', () => {
     });
     await waitFor(() => expect(appearance.clearPreview).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(response).toHaveBeenCalledTimes(14));
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-conversation-open',
+      capability: 'conversation.open',
+      input: { workspaceId: 'two', sessionId: 'session-two' },
+    });
+    await waitFor(() => expect(onConversation).toHaveBeenCalledWith('two', 'session-two'));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(15));
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-conversation-forged',
+      capability: 'conversation.open',
+      input: { workspaceId: 'one', sessionId: 'session-two' },
+    });
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(16));
+    expect(response.mock.calls[15]?.[0].data.outcome.ok).toBe(false);
+    expect(onConversation).toHaveBeenCalledTimes(1);
   });
 });

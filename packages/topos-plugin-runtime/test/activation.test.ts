@@ -185,6 +185,29 @@ describe('插件激活事务', () => {
     await activation.revoke();
   });
 
+  it('只接受清单声明过的共享目录贡献', async () => {
+    const catalogManifest: ToposPluginManifest = {
+      ...manifest,
+      protocol: { major: 1, minor: 6 },
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        catalogs: [{ id: 'connectors' }],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: catalogManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('catalog', 'connectors', { read: async () => ({}) });
+      },
+    });
+
+    expect(activation.missingDeclarations).toEqual([]);
+    await activation.revoke();
+  });
+
   it('后续注册失败时按逆序撤销本次已登记的贡献', async () => {
     const order: string[] = [];
 

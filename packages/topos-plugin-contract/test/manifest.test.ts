@@ -127,6 +127,30 @@ describe('统一插件清单', () => {
     expect(parsed.declares.expertPackageProjections).toEqual([{ id: 'catalog-skills' }]);
   });
 
+  it('共享目录只声明稳定标识，目录内容由插件运行时贡献', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        protocol: '1.6',
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [],
+          appActions: [],
+          catalogs: [{ id: 'connectors' }],
+          events: [],
+          interceptors: [],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      }),
+    );
+
+    expect(parsed.declares.catalogs).toEqual([{ id: 'connectors' }]);
+    expect(parsed.protocol).toEqual({ major: 1, minor: 6 });
+  });
+
   it('拒绝旧 toposKernel 身份', () => {
     const legacy = JSON.stringify({
       name: '@scope/legacy-plugin',
@@ -212,6 +236,7 @@ describe('统一插件清单', () => {
               layout: 'panel',
               entry: 'dist/surfaces/observer.html',
               lifecycle: 'runtime',
+              conversationVisibility: 'pinned',
             },
           ],
           appActions: [],
@@ -251,6 +276,7 @@ describe('统一插件清单', () => {
         layout: 'panel',
         entry: 'dist/surfaces/observer.html',
         lifecycle: 'runtime',
+        conversationVisibility: 'pinned',
       },
     ]);
   });
@@ -355,6 +381,16 @@ describe('统一插件清单', () => {
       layout: 'page',
       entry: '../outside.html',
       lifecycle: 'runtime',
+    },
+    {
+      id: 'route-with-conversation-visibility',
+      title: '错误会话条件',
+      icon: 'puzzle',
+      slot: 'route',
+      layout: 'page',
+      entry: 'dist/surface.html',
+      lifecycle: 'runtime',
+      conversationVisibility: 'pinned',
     },
   ])('拒绝不完整、越界或违反生命周期约束的界面声明 %#', (surface) => {
     expect(() =>
