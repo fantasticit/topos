@@ -80,6 +80,17 @@ async function until(predicate: () => boolean | Promise<boolean>, budgetMs = 5_0
   }
 }
 
+function lastRound(home: string): number | null {
+  try {
+    return (
+      parseSchedulerProgress(readFileSync(schedulerProgressPath(home, 'local'), 'utf8'))
+        ?.lastRoundEpochMs ?? null
+    );
+  } catch {
+    return null;
+  }
+}
+
 const TICK_MS = 1_000;
 
 /**
@@ -135,7 +146,7 @@ describe('调度主循环起在后台服务里', () => {
     for (const tick of [...ticks]) {
       tick();
     }
-    await until(() => daemon.heartbeat.snapshot().lastScheduledEpochMs !== null);
+    await until(() => lastRound(home) !== null);
     daemon.heartbeat.beat();
 
     const progress = parseSchedulerProgress(
@@ -278,7 +289,7 @@ describe('收场等在飞的交付落地', () => {
      * 于是这一格非空就等于"`stop()` 真的等到了在飞的那些"。
      * 拿不确定的那条当判据，就是把一条看运气的用例写进门禁。
      */
-    expect(daemon.heartbeat.snapshot().lastScheduledEpochMs).not.toBeNull();
+    expect(lastRound(home)).not.toBeNull();
     expect(locksOnDisk(home)).toEqual([]);
   });
 });
@@ -332,7 +343,7 @@ describe('能力块停用之后，调度不再交付', () => {
      * 的裁决——被用户关掉不等于调度卡住），于是这一格从 `null` 变成非空就等于
      * "这一拍真的走完了"。此刻运行记录仍然是空的，才说明它一条都没交出去。
      */
-    await until(() => daemon.heartbeat.snapshot().lastScheduledEpochMs !== null);
+    await until(() => lastRound(daemon.host.process.home) !== null);
     expect(await store.listRuns('gated')).toEqual([]);
 
     // **正判据**：同一条任务、同一个窗口，拨回来就交付得出来。缺了这一半，
@@ -373,16 +384,16 @@ describe('能力开关读不回来时，那条痕不刷屏', () => {
      *
      * 后者第一拍就满足，于是后两拍紧接着推下去，被循环的重入闸原样吞掉——三拍里
      * 实际只走了一拍，而那样的话去重有没有生效根本问不出来（第一版就是这么写的，
-     * 把去重器挪进闭包里的变异照绿）。`lastScheduledEpochMs` 由 `onRoundComplete`
+     * 把去重器挪进闭包里的变异照绿）。插件记录的 `lastRoundEpochMs` 由 `onRoundComplete`
      * 推进，它变了才说明上一拍收了工；墙钟每轮前进一格，是为了让"变了"看得见。
      */
     for (let round = 0; round < 3; round += 1) {
-      const before = daemon.heartbeat.snapshot().lastScheduledEpochMs;
+      const before = lastRound(daemon.host.process.home);
       clock += TICK_MS + 1;
       for (const tick of [...ticks]) {
         tick();
       }
-      await until(() => daemon.heartbeat.snapshot().lastScheduledEpochMs !== before);
+      await until(() => lastRound(daemon.host.process.home) !== before);
     }
 
     expect(err.lines.filter((line) => line.includes(TRACE_MARK))).toHaveLength(1);
@@ -402,7 +413,7 @@ describe('能力开关读不回来时，那条痕不刷屏', () => {
       tick();
     }
 
-    await until(() => daemon.heartbeat.snapshot().lastScheduledEpochMs !== null);
-    expect(daemon.heartbeat.snapshot().lastScheduledEpochMs).not.toBeNull();
+    await until(() => lastRound(daemon.host.process.home) !== null);
+    expect(lastRound(daemon.host.process.home)).not.toBeNull();
   });
 });

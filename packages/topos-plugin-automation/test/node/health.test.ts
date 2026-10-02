@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AUTOMATION_HEALTH_REASONS,
   automationHealthDetail,
+  automationHealthVerdictOf,
   automationSchedulerStatusOf,
 } from '@/node/health.js';
 import {
@@ -30,10 +31,8 @@ const record = (overrides: Partial<HeartbeatRecord> = {}): HeartbeatRecord => ({
   pid: 4242,
   startedEpochMs: 0,
   beatEpochMs: 0,
-  lastScheduledEpochMs: 0,
   supervision: 'platform',
   beatIntervalMs: BEAT_MS,
-  scheduleIntervalMs: TICK_MS,
   lifecycle: 'running',
   ...overrides,
 });
@@ -47,33 +46,41 @@ const judge = (
 const present = (overrides: Partial<HeartbeatRecord> = {}) =>
   ({ kind: 'present', record: record(overrides) }) as const;
 
+const progressRecord = (lastRoundEpochMs: number | null = 1_000) => ({
+  version: 1 as const,
+  startedEpochMs: 1_000,
+  lastRoundEpochMs,
+  intervalMs: TICK_MS,
+  lifecycle: 'running' as const,
+});
+
+const progress = (lastRoundEpochMs: number | null = 1_000): SchedulerProgressReading => ({
+  kind: 'present',
+  record: progressRecord(lastRoundEpochMs),
+});
+
+const pluginJudge = (
+  process: ReturnType<typeof judge>,
+  scheduler: SchedulerProgressReading = progress(),
+  nowEpochMs = 1_000,
+) => automationHealthVerdictOf(process, scheduler, nowEpochMs);
+
 describe('健康判据接成插件自己的调度探针', () => {
-  const freshRecord = () => ({
-    version: 1 as const,
-    startedEpochMs: 1_000,
-    lastRoundEpochMs: 1_000,
-    intervalMs: TICK_MS,
-    lifecycle: 'running' as const,
-  });
-  const freshProgress = (): SchedulerProgressReading => ({
-    kind: 'present',
-    record: freshRecord(),
-  });
   const probeFor = async (
     verdict: ReturnType<typeof judge>,
-    progress: SchedulerProgressReading = freshProgress(),
+    scheduler: SchedulerProgressReading = progress(),
     nowEpochMs = 1_000,
   ): Promise<AutomationSchedulerStatus> =>
     automationSchedulerProbeFrom({
       readProcessHealth: () => verdict,
-      readSchedulerProgress: () => progress,
+      readSchedulerProgress: () => scheduler,
       now: () => nowEpochMs,
     })();
 
   it('运行、停止与不健康三档一一映射，且不会产出 unavailable', async () => {
     const states = await Promise.all(
       [
-        judge(present({ beatEpochMs: 1_000, lastScheduledEpochMs: 1_000 }), 1_000),
+        judge(present({ beatEpochMs: 1_000 }), 1_000),
         judge({ kind: 'absent' }, 1_000),
         judge({ kind: 'unreadable' }, 1_000),
       ].map(async (verdict) => (await probeFor(verdict)).state),
@@ -88,7 +95,7 @@ describe('健康判据接成插件自己的调度探针', () => {
       readProcessHealth: () => {
         throw new Error('读盘失败');
       },
-      readSchedulerProgress: freshProgress,
+      readSchedulerProgress: progress,
       now: () => 1_000,
     })();
     const outer = await resolveSchedulerStatus(() => {
@@ -99,23 +106,12 @@ describe('健康判据接成插件自己的调度探针', () => {
     expect(outer).toBe(SCHEDULER_SILENT);
   });
 
-  it('调度停滞只认插件记录：core 旧字段不再左右结果', async () => {
+  it('调度停滞只认插件记录', async () => {
     const now = 1_001 + 3 * TICK_MS;
-    const legacyStale = judge(present({ beatEpochMs: now, lastScheduledEpochMs: 0 }), now);
-    const pluginFresh: SchedulerProgressReading = {
-      kind: 'present',
-      record: { ...freshRecord(), lastRoundEpochMs: now },
-    };
-    const pluginStale: SchedulerProgressReading = {
-      kind: 'present',
-      record: {
-        ...freshRecord(),
-        lastRoundEpochMs: 0,
-      },
-    };
+    const healthyProcess = judge(present({ beatEpochMs: now }), now);
 
-    expect((await probeFor(legacyStale, pluginFresh, now)).state).toBe('running');
-    expect((await probeFor(judgeHealthy('platform'), pluginStale, now)).state).toBe('unhealthy');
+    expect((await probeFor(healthyProcess, progress(now), now)).state).toBe('running');
+    expect((await probeFor(healthyProcess, progress(0), now)).state).toBe('unhealthy');
   });
 });
 
@@ -150,12 +146,12 @@ const SETTING_WORDS = ['设置'] as const;
 
 /** 六档判据各来一条。**走真判定**：手搓 verdict 会把"哪一档真的出得来"一起假掉。 */
 const allVerdicts = () => [
-  judge({ kind: 'absent' }, 0),
-  judge({ kind: 'unreadable' }, 0),
-  judge(present(), 1_000, false),
-  judge(present({ beatEpochMs: 0, lastScheduledEpochMs: 10 ** 9 }), 10 ** 9),
-  judge(present({ beatEpochMs: 10 ** 9, lastScheduledEpochMs: 0 }), 10 ** 9),
-  judge(present({ beatEpochMs: 1_000, lastScheduledEpochMs: 1_000 }), 1_000),
+  pluginJudge(judge({ kind: 'absent' }, 0)),
+  pluginJudge(judge({ kind: 'unreadable' }, 0)),
+  pluginJudge(judge(present(), 1_000, false)),
+  pluginJudge(judge(present({ beatEpochMs: 0 }), 10 ** 9)),
+  pluginJudge(judge(present({ beatEpochMs: 10 ** 9 }), 10 ** 9), progress(0), 10 ** 9),
+  pluginJudge(judge(present({ beatEpochMs: 1_000 }), 1_000)),
 ];
 
 const AT = 1_000;
@@ -173,10 +169,10 @@ const AT = 1_000;
  * 出得来吗"这个问题被一起假掉。真判定给的是另一个答案——它必须真有一条路径走到那里。
  */
 const judgeExited = (supervision: SupervisionKind) =>
-  judge(present({ supervision }), AT, /* alive */ false);
+  pluginJudge(judge(present({ supervision }), AT, /* alive */ false));
 
 const judgeHealthy = (supervision: SupervisionKind) =>
-  judge(present({ supervision, beatEpochMs: AT, lastScheduledEpochMs: AT }), AT);
+  pluginJudge(judge(present({ supervision, beatEpochMs: AT }), AT));
 
 describe('说给用户的那一句', () => {
   it('每一档都有话说，且各档说的不是同一句', () => {

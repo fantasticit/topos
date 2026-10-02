@@ -179,7 +179,7 @@ export function automationSchedulerStatusOf(
 }
 
 function processVerdictOf(verdict: HealthVerdict): AutomationHealthVerdict | undefined {
-  if (verdict.reason === 'schedule-stale' || verdict.reason === 'healthy') {
+  if (verdict.reason === 'healthy') {
     return undefined;
   }
   return {

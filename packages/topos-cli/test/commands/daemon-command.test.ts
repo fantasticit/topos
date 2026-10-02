@@ -24,7 +24,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { serializeHeartbeat, type HealthVerdict, type HeartbeatRecord } from '@topos/core/health';
+import { serializeHeartbeat, type HeartbeatRecord } from '@topos/core/health';
 
 import { parseArgs } from '@/commands/args';
 import { DAEMON_ACTIONS, daemonCommand } from '@/commands/daemon';
@@ -190,7 +190,7 @@ describe('daemon status', () => {
  * （`rules/user-facing-copy.md` 末段）：拿同一份判定算出来的那句话去比，措辞该改的
  * 时候这条用例仍然成立；探针被拆掉、或者这里另写了一份判定，它当场红。
  */
-describe('daemon status：调度器状态走 @topos/core 的真判定', () => {
+describe('daemon status：后台进程状态走 @topos/core 的真判定', () => {
   const NOW = 1_700_000_000_000;
   const BEAT_MS = 5_000;
   const TICK_MS = 30_000;
@@ -207,10 +207,8 @@ describe('daemon status：调度器状态走 @topos/core 的真判定', () => {
         pid: LIVE_PID,
         startedEpochMs: NOW - TICK_MS,
         beatEpochMs: NOW,
-        lastScheduledEpochMs: NOW,
         supervision: 'platform',
         beatIntervalMs: BEAT_MS,
-        scheduleIntervalMs: TICK_MS,
         lifecycle: 'running',
         ...overrides,
       }),
@@ -235,39 +233,6 @@ describe('daemon status：调度器状态走 @topos/core 的真判定', () => {
 
     expect(verdict.state).toBe('running');
     expect(await statusOf(home)).toContain('运行情况：');
-  });
-
-  /**
-   * **「在跑」与「在跑但调度停了」必须是两句不同的话。**
-   *
-   * 并成一句的代价不是措辞不精确，是用户拿不到下一步：前者什么都不用做，后者要弄清
-   * 它为什么不动。而这一档恰恰是无人值守里最贵的那个形态——心跳照拍、端口照连，
-   * 一整夜的任务一条都没执行。
-   */
-  it('心跳照拍但调度不推进时，答的不是「在跑」，且与健康那一档说的不是同一句', async () => {
-    const [healthyHome, wedgedHome] = await Promise.all([tempHome(), tempHome()]);
-    await Promise.all([writeEndpoint(healthyHome), writeEndpoint(wedgedHome)]);
-    await writeHeartbeat(healthyHome);
-    // 心跳是这一拍写的，最后一次成功调度却停在很久以前 = 卡死但活着。
-    await writeHeartbeat(wedgedHome, {
-      lastScheduledEpochMs: NOW - TICK_MS * 10,
-      startedEpochMs: NOW - TICK_MS * 10,
-    });
-
-    const verdictIn = (home: string): HealthVerdict =>
-      readDaemonHealth(daemonRecordPathsOf(home), {
-        nowEpochMs: NOW,
-        alive: (pid) => pid === LIVE_PID,
-      });
-    const wedged = verdictIn(wedgedHome);
-    const said = await statusOf(wedgedHome);
-
-    expect([wedged.state, wedged.reason]).toStrictEqual(['unhealthy', 'schedule-stale']);
-    /*
-     * 两边各比一次。**只比"两次输出不一样"是不够的**：那一行「最近一次心跳」取的是
-     * 文件修改时间，两个临时目录本来就差着几毫秒，于是探针被整根拆掉时那条断言照样绿。
-     */
-    expect(said).not.toEqual(await statusOf(healthyHome));
   });
 });
 

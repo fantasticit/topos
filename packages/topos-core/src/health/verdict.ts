@@ -18,31 +18,28 @@
  */
 import type { HeartbeatRecord, SupervisionKind } from './record.js';
 
-/** 三档。与 `AutomationSchedulerState` 的后三档同名同义，第四档 `unavailable` 不归这里管。 */
+/** 通用后台进程的三档健康状态。 */
 export type HealthState = 'stopped' | 'running' | 'unhealthy';
 
 /**
  * 判成这一档的**机器可读**理由。
  *
  * - `absent`——**没在跑**。两条路进来：没有心跳文件，或者心跳记录自己写着已收场
- *   （`lifecycle: 'closed'`）。后者是关掉应用之后的常态。
+ *   （`lifecycle: 'closed'`）。后者是服务正常收场后的常态。
  * - `exited`——记录最后写着"我在运行"（`lifecycle: 'running'`），而那个 pid 不在了。
  *   **它是没收场就没的**，也就是说没有任何东西把它拉起来——`supervision` 决定这句话
  *   的下一步。
  * - `unreadable`——文件在、内容读不回来。**不许当成"没在跑"**：真相是不知道。
  * - `beat-stale`——进程在，但连心跳都停了（事件循环被同步代码占死、进程被 STOP）。
- * - `schedule-stale`——**卡死但活着**：心跳照拍，调度不再推进。本块的现场。
- * - `healthy`——两个时刻都在窗口内。
+ * - `healthy`——进程心跳仍在窗口内。
  */
-export type HealthReason =
-  'absent' | 'exited' | 'unreadable' | 'beat-stale' | 'schedule-stale' | 'healthy';
+export type HealthReason = 'absent' | 'exited' | 'unreadable' | 'beat-stale' | 'healthy';
 
 export const HEALTH_REASONS: readonly HealthReason[] = [
   'absent',
   'exited',
   'unreadable',
   'beat-stale',
-  'schedule-stale',
   'healthy',
 ];
 
@@ -53,9 +50,6 @@ export const HEALTH_REASONS: readonly HealthReason[] = [
  * 不健康（而"不健康"在界面上是一句要人处置的话），取大了则拖长发现故障的时间。
  */
 export const MISSED_BEATS_BEFORE_STALE = 3;
-
-/** 调度连着几轮不推进才算卡住。理由同上，且调度一轮本来就可能被一次长运行占住。 */
-export const MISSED_TICKS_BEFORE_STALE = 3;
 
 /**
  * 一次心跳读数。**"文件不在"与"读不回来"是两件事**，合成一件就丢掉了后一件的全部信息。
@@ -73,23 +67,14 @@ export type HeartbeatReading =
  *
  * ## 那句话为什么不在这里
  *
- * 它曾经在（一个 `detail: string` 字段，连同七条硬编了"定时任务"这个词的文案）。
- * 而本目录的 `index.ts` 自己写着「core 只交判据——**它不认识"定时任务"这个词，
- * 也不该认识**」：同一个目录里，一句自称与七句反例。
- *
- * 判据是 `(reason, supervision)` 这一对，它对任何一个消费者都成立；**把它翻成用户
- * 读得懂的那句话是某个能力块的词汇**——今天是 `@topos/plugin-automation`
- * （`node/health.ts` 的 `automationHealthDetail`），两个组合根从那一份引，不各写一份。
- *
- * 少了 `detail` 之后这个类型仍然是完备的：`reason` 是闭集，翻译层按它穷举。
+ * 判据是 `(reason, supervision)` 这一对，对任何消费者都成立；把它翻成用户可读说明
+ * 属于具体消费方。少了 `detail` 之后类型仍然完备：`reason` 是闭集。
  */
 export interface HealthVerdict {
   readonly state: HealthState;
   readonly reason: HealthReason;
   /** 谁负责重启它。读不出心跳时是 `unknown`——**不许猜成已有平台托管**。 */
   readonly supervision: SupervisionKind;
-  /** 最后一次成功调度的墙钟；不知道或从未成功过为 `null`。 */
-  readonly lastScheduledEpochMs: number | null;
   readonly pid: number | null;
 }
 
@@ -106,7 +91,6 @@ const STATE_OF: Readonly<Record<HealthReason, HealthState>> = {
   exited: 'stopped',
   unreadable: 'unhealthy',
   'beat-stale': 'unhealthy',
-  'schedule-stale': 'unhealthy',
   healthy: 'running',
 };
 
@@ -119,7 +103,6 @@ function verdict(
     state: STATE_OF[reason],
     reason,
     supervision,
-    lastScheduledEpochMs: record?.lastScheduledEpochMs ?? null,
     pid: record?.pid ?? null,
   };
 }
@@ -158,7 +141,7 @@ export function evaluateHealth(input: HealthInput): HealthVerdict {
    *  1. 那才是判据。收场之后进程当然不在了，可它是**正常**不在的——把这一句留给 pid
    *     探测去说，说出来的就是 `exited`（"没收场就没的"），一句假话，且指向排障。
    *  2. 进程号会被系统绕回去分配给别人。真撞上的时候，"pid 活着"是一句关于陌生进程的
-   *     事实；让它先说话，一台早就关掉应用的机器会被报成"运行正常"——无人值守场景里
+   *     事实；让它先说话，一份早已收场的记录会被报成"运行正常"——无人值守场景里
    *     最贵的那种错。
    *
    * `supervision` 照样带出去：这份记录是读得懂的，"不知道"那一档留给读不出心跳的时候。
@@ -171,11 +154,6 @@ export function evaluateHealth(input: HealthInput): HealthVerdict {
   }
   if (stale(nowEpochMs, record.beatEpochMs, record.beatIntervalMs, MISSED_BEATS_BEFORE_STALE)) {
     return verdict('beat-stale', supervision, record);
-  }
-  // 从未成功调度过时，基线是进程起来的时刻：一个起来很久却一轮都没跑成的服务同样是卡住的。
-  const since = record.lastScheduledEpochMs ?? record.startedEpochMs;
-  if (stale(nowEpochMs, since, record.scheduleIntervalMs, MISSED_TICKS_BEFORE_STALE)) {
-    return verdict('schedule-stale', supervision, record);
   }
   return verdict('healthy', supervision, record);
 }

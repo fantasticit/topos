@@ -45,10 +45,8 @@ function heartbeatJson(beatEpochMs: number): string {
     pid: 999_999,
     startedEpochMs: beatEpochMs - 60_000,
     beatEpochMs,
-    lastScheduledEpochMs: null,
     supervision: 'on-demand',
     beatIntervalMs: 5_000,
-    scheduleIntervalMs: 30_000,
   });
 }
 
@@ -65,7 +63,6 @@ async function start(home: string): Promise<DaemonHandle> {
     stderr: sink(),
     now: () => Date.now(),
     beatIntervalMs: 600_000,
-    scheduleIntervalMs: 600_000,
     scheduleTimer: () => () => {},
   });
   running.push(daemon);

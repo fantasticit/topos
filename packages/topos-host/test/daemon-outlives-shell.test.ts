@@ -149,17 +149,14 @@ describe('壳被硬杀之后', () => {
     await waitFor('壳真的没了', () => (isProcessAlive(shellPid) ? undefined : true));
 
     /*
-     * 判据不是"它还在进程表里"，而是"它在壳死掉**之后**又拍了一拍、又推进了一轮"。
+     * 判据不是"它还在进程表里"，而是"它在壳死掉**之后**又拍了一拍"。
      * 前者一个卡死的进程也满足，而那正是 §6 要认的那个形态。
      */
     const before = heartbeatOf(home);
     expect(before).toBeDefined();
-    const after = await waitFor('壳没了之后又推进了一轮', () => {
+    const after = await waitFor('壳没了之后又拍了一拍', () => {
       const now = heartbeatOf(home);
-      return now !== undefined &&
-        before !== undefined &&
-        now.beatEpochMs > before.beatEpochMs &&
-        (now.lastScheduledEpochMs ?? 0) > (before.lastScheduledEpochMs ?? 0)
+      return now !== undefined && before !== undefined && now.beatEpochMs > before.beatEpochMs
         ? now
         : undefined;
     });

@@ -1,19 +1,8 @@
 /**
  * 心跳的**写方**：后台服务每隔一拍把自己的近况落在盘上。
  *
- * ## 一条铁律：拍心跳的定时器与调度主循环没有任何关系
- *
- * 心跳回答"这个进程还转不转得动"，`markScheduled()` 回答"定时任务还推不推得进"。
- * 两者**必须分开**，因为要认的那个形态恰好是它们分叉的时候：模型请求挂着、退避里、
- * 一次运行永远不返回——进程活蹦乱跳，pid 探得到，端口连得上，而没有一条任务在跑。
- * 这就是 `parent-watchdog.ts` 说的"看起来一切正常"换了主语的样子。
- *
- * 把心跳挂到主循环上（"每跑完一轮顺手写一次"）省一条定时器，代价是这两个问题并成
- * 一个：主循环卡住时心跳跟着停，读方只能说"这个进程有问题"，说不出"进程好着呢，是
- * 调度停了"。而这两句话的下一步不一样。
- *
- * 于是：**只有心跳定时器写文件**。`markScheduled()` 只在内存里推进一个时刻，等下一拍
- * 顺带落盘。代价是最多差一拍——一拍的精度对"连着三轮没推进"这条判据毫无影响。
+ * 心跳只回答"这个进程还转不转得动"。插件后台循环的推进状态由插件自己的记录负责，
+ * 不得再塞进这份平台级进程心跳。
  *
  * ## 正常收场留下一份终局记录，**不删文件**
  *
@@ -65,8 +54,6 @@ export interface HeartbeatOptions {
   /** 墙钟。注入，本模块不自己取当前时间。 */
   readonly now: () => number;
   readonly beatIntervalMs?: number | undefined;
-  /** 调度主循环的推进间隔，原样写进记录供读方判陈旧（理由见 `record.ts`）。 */
-  readonly scheduleIntervalMs: number;
   readonly schedule?: HeartbeatTimerSeam | undefined;
   readonly write?: ((path: string, text: string) => void) | undefined;
   /**
@@ -92,10 +79,8 @@ export interface HeartbeatOptions {
 }
 
 export interface HeartbeatController {
-  /** 拍一拍并落盘。由定时器调用。**不推进「最后一次成功调度」。** */
+  /** 拍一拍并落盘。由定时器调用。 */
   beat(): void;
-  /** 调度主循环成功跑完一轮。只推进内存里的时刻，落盘交给下一拍。 */
-  markScheduled(): void;
   /** 此刻会写出去的那一份。 */
   snapshot(): HeartbeatRecord;
   /**
@@ -179,17 +164,15 @@ export function startHeartbeat(options: HeartbeatOptions): HeartbeatController {
   const write = options.write ?? writeAtomically;
   const sweepLegacyStaging = options.sweepLegacyStaging ?? sweepLegacyStagingQuietly;
   const startedEpochMs = options.now();
-  const state = { lastScheduledEpochMs: null as number | null, stopped: false };
+  const state = { stopped: false };
 
   const recordAt = (lifecycle: HeartbeatLifecycle): HeartbeatRecord => ({
     version: 1,
     pid: options.pid,
     startedEpochMs,
     beatEpochMs: options.now(),
-    lastScheduledEpochMs: state.lastScheduledEpochMs,
     supervision: options.supervision,
     beatIntervalMs,
-    scheduleIntervalMs: options.scheduleIntervalMs,
     lifecycle,
   });
 
@@ -220,9 +203,6 @@ export function startHeartbeat(options: HeartbeatOptions): HeartbeatController {
 
   return {
     beat,
-    markScheduled: () => {
-      state.lastScheduledEpochMs = options.now();
-    },
     snapshot,
     stop: () => {
       if (state.stopped) {

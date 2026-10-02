@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { HeartbeatRecord } from '@/health/record';
-import {
-  MISSED_BEATS_BEFORE_STALE,
-  MISSED_TICKS_BEFORE_STALE,
-  evaluateHealth,
-  type HeartbeatReading,
-} from '@/health/verdict';
+import { MISSED_BEATS_BEFORE_STALE, evaluateHealth, type HeartbeatReading } from '@/health/verdict';
 
 const BEAT_MS = 5_000;
-const TICK_MS = 30_000;
 const PID = 4242;
 
 const record = (overrides: Partial<HeartbeatRecord> = {}): HeartbeatRecord => ({
@@ -17,10 +11,8 @@ const record = (overrides: Partial<HeartbeatRecord> = {}): HeartbeatRecord => ({
   pid: PID,
   startedEpochMs: 0,
   beatEpochMs: 0,
-  lastScheduledEpochMs: 0,
   supervision: 'platform',
   beatIntervalMs: BEAT_MS,
-  scheduleIntervalMs: TICK_MS,
   lifecycle: 'running',
   ...overrides,
 });
@@ -39,7 +31,6 @@ describe('健康判据', () => {
     expect(verdict.state).toBe('stopped');
     expect(verdict.reason).toBe('absent');
     expect(verdict.pid).toBeNull();
-    expect(verdict.lastScheduledEpochMs).toBeNull();
   });
 
   /**
@@ -83,81 +74,44 @@ describe('健康判据', () => {
     expect(verdict.reason).toBe('unreadable');
   });
 
-  it('心跳新、调度新 = 在跑且健康', () => {
-    const verdict = judge(present({ beatEpochMs: 1_000, lastScheduledEpochMs: 1_000 }), 1_000);
+  it('进程在且心跳新 = 在跑且健康', () => {
+    const verdict = judge(present({ beatEpochMs: 1_000 }), 1_000);
     expect(verdict.state).toBe('running');
     expect(verdict.reason).toBe('healthy');
-    expect(verdict.lastScheduledEpochMs).toBe(1_000);
   });
 
   it('进程活着但心跳停了 = 不健康', () => {
     const now = BEAT_MS * MISSED_BEATS_BEFORE_STALE + 1;
-    const verdict = judge(present({ beatEpochMs: 0, lastScheduledEpochMs: now }), now);
+    const verdict = judge(present({ beatEpochMs: 0 }), now);
     expect(verdict.state).toBe('unhealthy');
     expect(verdict.reason).toBe('beat-stale');
   });
 
-  it('卡死但活着：心跳照拍、调度不再推进 = 不健康（本块的现场）', () => {
-    const now = TICK_MS * MISSED_TICKS_BEFORE_STALE + 1;
-    const verdict = judge(present({ beatEpochMs: now, lastScheduledEpochMs: 0 }), now);
-    expect(verdict.state).toBe('unhealthy');
-    expect(verdict.reason).toBe('schedule-stale');
-    // 判成不健康之后还要说得出「上一次真的跑成是什么时候」，否则用户无从判断损失。
-    expect(verdict.lastScheduledEpochMs).toBe(0);
-  });
-
-  it('从未成功调度过：基线是进程起来的时刻，超过窗口同样不健康', () => {
-    const now = TICK_MS * MISSED_TICKS_BEFORE_STALE + 1;
-    const verdict = judge(
-      present({ startedEpochMs: 0, beatEpochMs: now, lastScheduledEpochMs: null }),
-      now,
-    );
-    expect(verdict.state).toBe('unhealthy');
-    expect(verdict.reason).toBe('schedule-stale');
-    expect(verdict.lastScheduledEpochMs).toBeNull();
-  });
-
-  it('刚起来、还没轮到第一次调度：仍算健康', () => {
-    const now = TICK_MS;
-    const verdict = judge(
-      present({ startedEpochMs: 0, beatEpochMs: now, lastScheduledEpochMs: null }),
-      now,
-    );
-    expect(verdict.state).toBe('running');
-    expect(verdict.reason).toBe('healthy');
-  });
-
   it('陈旧的边界是「超过」不是「达到」', () => {
-    const edge = TICK_MS * MISSED_TICKS_BEFORE_STALE;
-    const atEdge = judge(present({ beatEpochMs: edge, lastScheduledEpochMs: 0 }), edge);
-    const pastEdge = judge(present({ beatEpochMs: edge + 1, lastScheduledEpochMs: 0 }), edge + 1);
+    const edge = BEAT_MS * MISSED_BEATS_BEFORE_STALE;
+    const atEdge = judge(present({ beatEpochMs: 0 }), edge);
+    const pastEdge = judge(present({ beatEpochMs: 0 }), edge + 1);
     expect(atEdge.reason).toBe('healthy');
-    expect(pastEdge.reason).toBe('schedule-stale');
+    expect(pastEdge.reason).toBe('beat-stale');
   });
 
   it('陈旧窗口来自心跳文件自己带的间隔，不是判定方写死的常量', () => {
     const now = 10_000;
-    const wide = judge(
-      present({ beatEpochMs: now, lastScheduledEpochMs: 0, scheduleIntervalMs: 3_600_000 }),
-      now,
-    );
-    const narrow = judge(
-      present({ beatEpochMs: now, lastScheduledEpochMs: 0, scheduleIntervalMs: 1_000 }),
-      now,
-    );
+    const wide = judge(present({ beatEpochMs: 0, beatIntervalMs: 3_600_000 }), now);
+    const narrow = judge(present({ beatEpochMs: 0, beatIntervalMs: 1_000 }), now);
     expect(wide.reason).toBe('healthy');
-    expect(narrow.reason).toBe('schedule-stale');
+    expect(narrow.reason).toBe('beat-stale');
   });
 
   it('只有 healthy 这一档才判成在跑', () => {
     const readings: readonly HeartbeatReading[] = [
       { kind: 'absent' },
       { kind: 'unreadable' },
-      present({ beatEpochMs: 0, lastScheduledEpochMs: 0 }),
-      present({ beatEpochMs: 10 ** 9, lastScheduledEpochMs: 0 }),
+      present({ beatEpochMs: 0 }),
+      present({ beatEpochMs: 10 ** 9 }),
     ];
     const states = readings.map((reading) => judge(reading, 10 ** 9).state);
-    expect(states).toStrictEqual(['stopped', 'unhealthy', 'unhealthy', 'unhealthy']);
+    expect(states).toStrictEqual(['stopped', 'unhealthy', 'unhealthy', 'running']);
   });
 });
 

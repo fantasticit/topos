@@ -53,13 +53,12 @@ outliveParent(process.argv);
 
 await acquireLock(docs, 's1', process.pid, { holder: 'daemon-child-fixture' });
 
-const heartbeat = startHeartbeat({
+startHeartbeat({
   path: path.join(home, 'daemon-health.json'),
   pid: process.pid,
   supervision: 'on-demand',
   now: Date.now,
   beatIntervalMs: 25,
-  scheduleIntervalMs: 1_000,
 });
 
 /*
@@ -69,7 +68,6 @@ const heartbeat = startHeartbeat({
  * `'error'`——而 Node 22 对它的反应是把进程干掉。这条用例要证的正是那件事不再发生。
  */
 setInterval(() => {
-  heartbeat.markScheduled();
   process.stdout.write('tick\n');
   process.stderr.write('tick\n');
 }, 25);

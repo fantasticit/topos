@@ -23,10 +23,8 @@ const record = (overrides: Partial<HeartbeatRecord> = {}): HeartbeatRecord => ({
   pid: 4242,
   startedEpochMs: 0,
   beatEpochMs: 1_000,
-  lastScheduledEpochMs: 1_000,
   supervision: 'platform',
   beatIntervalMs: BEAT_MS,
-  scheduleIntervalMs: TICK_MS,
   lifecycle: 'running',
   ...overrides,
 });
@@ -93,7 +91,7 @@ describe('从盘上读一次健康状况', () => {
       },
     });
     expect(asked).toStrictEqual([`read:${HEARTBEAT_FILE}`, 'pid:4242']);
-    expect(verdict.reason).toBe('schedule-stale');
+    expect(verdict.reason).toBe('healthy');
   });
 
   /**

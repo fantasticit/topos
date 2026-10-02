@@ -87,14 +87,6 @@ function startAutomationSchedulerProgress(
   });
 }
 
-function markSchedulerRound(
-  progress: SchedulerProgressController,
-  heartbeat: HeartbeatController,
-): void {
-  progress.markRoundComplete();
-  heartbeat.markScheduled();
-}
-
 /**
  * 这次启动落在**哪个数据根、哪个用户目录**。
  *
@@ -352,16 +344,6 @@ export interface DaemonHandle {
   readonly plugins: PluginRuntimeHost;
   readonly listening: ListeningHost;
   readonly heartbeat: HeartbeatController;
-  /*
-   * **这里从前挂着一个 `markScheduled()` 转发，已经收掉。**
-   *
-   * 真正的 Wire 在 `startDaemon()` 里（调度主循环的 `onRoundComplete`）。留在句柄上的
-   * 那个同名转发唯一的调用者是一条用例，而隔壁 `test/automation/loop-wire.test.ts`
-   * 的文件头明写「本文件的断言一律不许自己调 `daemon.markScheduled()`：那正是被冒充掉
-   * 的那一步」——**一个生产类型上挂着一个专供"冒充产线"的口子，而另一份用例在文档里
-   * 禁止用它**。要驱动心跳的那一格，用例走 `handle.heartbeat.markScheduled()`：
-   * 那是心跳自己的方法，读起来就知道这一步是用例替产线做的。
-   */
   /** 收场。幂等。 */
   stop(): Promise<void>;
 }
@@ -594,7 +576,6 @@ interface WiringParts {
 function startDaemonHeartbeat(
   parts: Pick<WiringParts, 'options' | 'target' | 'argv' | 'stderr'>,
   now: () => number,
-  scheduleIntervalMs: number,
 ): HeartbeatController {
   const { options, target, argv, stderr } = parts;
   return startHeartbeat({
@@ -602,7 +583,6 @@ function startDaemonHeartbeat(
     pid: process.pid,
     supervision: supervisionFromArgv(argv) === 'platform' ? 'platform' : 'on-demand',
     now,
-    scheduleIntervalMs,
     ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
     onError: (error: unknown) => {
       stderr.write(`[topos-host] 心跳落盘失败：${String(error)}\n`);
@@ -720,7 +700,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * 而"它"只可能有一个。
    */
   const scheduleIntervalMs = options.scheduleIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS;
-  const heartbeat = startDaemonHeartbeat(parts, now, scheduleIntervalMs);
+  const heartbeat = startDaemonHeartbeat(parts, now);
   unwind.push(() => {
     heartbeat.stop();
   });
@@ -734,14 +714,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   /*
    * **调度主循环。这里就是本块的 Wire。**
    *
-   * 在这一行之前，`evaluateSchedule()` 唯一的生产调用者是 `automation-rpc.ts`，而那里
-   * 只取 `next` 给界面显示"下次运行时间"；`markScheduled()` 全仓零生产调用者。于是
-   * 后台服务起来 `3 × AUTOMATION_SCHEDULE_TICK_MS` 之后必然、且永久地把自己报成
-   * `schedule-stale`——一条对不上真实原因的指引（它叫用户重开应用，而重开改变不了
-   * 任何事，因为压根没有东西在推进调度）。
-   *
-   * **起在探针之后**：探针读的是心跳文件，而循环要往那份记录里推进
-   * `lastScheduledEpochMs`。顺序反过来不会出错，但读起来像是探针依赖循环，而事实相反。
+   * 一轮完成后推进的是插件自有 `scheduler-health.json`，不再污染平台级 daemon 心跳。
    */
   const automation = automationStoreFor(host);
   const automationEnabled = automationEnabledProbe(host, stderr);
@@ -775,7 +748,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
     ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
     // 见 {@link automationEnabledProbe}：每拍一次，且那条痕要去重。
     enabled: automationEnabled,
-    onRoundComplete: () => markSchedulerRound(schedulerProgress, heartbeat),
+    onRoundComplete: schedulerProgress.markRoundComplete,
     onError: (error: unknown) => stderr.write(`[topos-host] 定时任务调度出错：${String(error)}\n`),
   });
   /*

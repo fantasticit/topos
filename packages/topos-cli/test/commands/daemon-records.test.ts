@@ -157,10 +157,8 @@ describe('后台服务此刻的处境', () => {
       pid: PID,
       startedEpochMs: NOW - TICK_MS,
       beatEpochMs: NOW,
-      lastScheduledEpochMs: NOW,
       supervision: 'platform',
       beatIntervalMs: 5_000,
-      scheduleIntervalMs: TICK_MS,
       lifecycle: 'running',
       ...overrides,
     });
@@ -184,14 +182,6 @@ describe('后台服务此刻的处境', () => {
     const verdict = await readFor(heartbeat({ lifecycle: 'closed' }));
 
     expect([verdict.state, verdict.reason]).toStrictEqual(['stopped', 'absent']);
-  });
-
-  it('心跳照拍、调度不推进 = 在跑但不健康，两档不许并成一档', async () => {
-    const verdict = await readFor(
-      heartbeat({ lastScheduledEpochMs: NOW - TICK_MS * 10, startedEpochMs: NOW - TICK_MS * 10 }),
-    );
-
-    expect([verdict.state, verdict.reason]).toStrictEqual(['unhealthy', 'schedule-stale']);
   });
 
   /**

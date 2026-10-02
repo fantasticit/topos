@@ -15,17 +15,14 @@ import { serializeHeartbeat, type HealthVerdict, type HeartbeatRecord } from '@t
 import { readHealth } from '@/health/probe';
 
 const BEAT_MS = 5_000;
-const TICK_MS = 30_000;
 
 const record = (overrides: Partial<HeartbeatRecord> = {}): HeartbeatRecord => ({
   version: 1,
   pid: 4242,
   startedEpochMs: 0,
   beatEpochMs: 1_000,
-  lastScheduledEpochMs: 1_000,
   supervision: 'platform',
   beatIntervalMs: BEAT_MS,
-  scheduleIntervalMs: TICK_MS,
   lifecycle: 'running',
   ...overrides,
 });

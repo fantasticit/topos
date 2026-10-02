@@ -47,10 +47,8 @@ describe('心跳文件的编解码', () => {
       pid: 4242,
       startedEpochMs: 0,
       beatEpochMs: 1,
-      lastScheduledEpochMs: null,
       supervision: 'platform',
       beatIntervalMs: BEAT_MS,
-      scheduleIntervalMs: TICK_MS,
       lifecycle: 'running',
     };
     expect(parseHeartbeat(JSON.stringify(full))?.pid).toBe(4242);
@@ -89,6 +87,8 @@ describe('心跳文件的编解码', () => {
     const parsed = parseHeartbeat(JSON.stringify(legacy));
     expect(parsed?.lifecycle).toBe('running');
     expect(parsed?.beatEpochMs).toBe(1_700_000_000_000);
+    expect(parsed).not.toHaveProperty('lastScheduledEpochMs');
+    expect(parsed).not.toHaveProperty('scheduleIntervalMs');
     expect(
       evaluateHealth({
         reading: { kind: 'present', record: parsed as HeartbeatRecord },
@@ -104,10 +104,8 @@ describe('心跳文件的编解码', () => {
       pid: 4242,
       startedEpochMs: 0,
       beatEpochMs: 1,
-      lastScheduledEpochMs: null,
       supervision: 'platform',
       beatIntervalMs: BEAT_MS,
-      scheduleIntervalMs: TICK_MS,
       lifecycle: 'suspended',
     };
     expect(parseHeartbeat(JSON.stringify(weird))).toBeUndefined();

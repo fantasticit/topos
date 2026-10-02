@@ -201,9 +201,8 @@ describe('起来之后盘上留下的那几样', () => {
     const record = parseHeartbeat(await readFile(daemonHeartbeatPath(home), 'utf8'));
 
     expect(record?.pid).toBe(process.pid);
-    // 从未成功调度过是 `null`，不许拿启动时刻冒充——冒充之后一个从没跑成过的服务
-    // 在第一个窗口里看着完全健康。
-    expect(record?.lastScheduledEpochMs).toBeNull();
+    expect(record).not.toHaveProperty('lastScheduledEpochMs');
+    expect(record).not.toHaveProperty('scheduleIntervalMs');
   });
 
   it('监管方式从命令行读，不去嗅探环境变量', async () => {
@@ -274,37 +273,6 @@ describe('健康探针接上了「定时任务」那一侧', () => {
     const status = await resolveSchedulerStatus(automationSchedulerProbeFor(daemon.host));
 
     expect(status.state).toBe('running');
-  });
-
-  it('调度不推进就报不健康；`markScheduled()` 一调就恢复', async () => {
-    let clock = 1_700_000_000_000;
-    const { daemon, home } = await start({
-      now: () => clock,
-      // 心跳间隔取得很大：这条用例要判的是**调度**陈旧，不能先撞上心跳陈旧那一档。
-      beatIntervalMs: 600_000,
-      scheduleIntervalMs: 1_000,
-    });
-    const probe = () => automationSchedulerProbeFor(daemon.host);
-
-    // 三个调度间隔之后仍然一轮都没推进过。
-    clock += 3 * 1_000 + 1;
-    daemon.heartbeat.beat();
-    expect((await resolveSchedulerStatus(probe())).state).toBe('unhealthy');
-    expect(readHealth({ path: daemonHeartbeatPath(home), nowEpochMs: clock }).reason).toBe(
-      'schedule-stale',
-    );
-
-    /*
-     * 主循环跑完一轮：只推进内存里的时刻，落盘交给下一拍。
-     *
-     * **走心跳自己那个方法**，不走句柄上的同名转发（那个已经收掉）：这一步是用例
-     * 替产线做的，写成 `heartbeat.markScheduled()` 就读得出来。产线那一侧真的接没接上，
-     * 由 `automation/loop-wire.test.ts` 守——那一份刻意一次都不调它。
-     */
-    daemon.heartbeat.markScheduled();
-    daemon.heartbeat.beat();
-
-    expect((await resolveSchedulerStatus(probe())).state).toBe('running');
   });
 });
 
