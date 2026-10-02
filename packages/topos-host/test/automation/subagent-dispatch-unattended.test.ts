@@ -35,6 +35,7 @@ import type { AutomationTask } from '@topos/plugin-automation';
 import { createAutomationDispatch } from '@topos/plugin-automation/node/dispatch';
 import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
 import type { ToposHost } from '@/host.js';
+import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import type { AgentEnvelope } from '@/types.js';
 
 import { openWorkspace, provisionModel, withHost } from './../support.js';
@@ -171,7 +172,7 @@ async function fireTask(host: ToposHost, settled: Promise<void>): Promise<void> 
     now: () => T0,
     // 那条闸要的 `release` 是个函数，正是用来挡赝品的：给一把最小的真句柄。
     lock: { ok: true, release: () => Promise.resolve() },
-    dispatch: createAutomationDispatch(host),
+    dispatch: createAutomationDispatch(createPluginPlatformContext(host)),
     tickIntervalMs: 30_000,
     // 不排任何东西：本文件靠 `tick()` 手动推一拍。
     schedule: () => () => undefined,

@@ -450,6 +450,7 @@ export interface PluginAgentEnvelope {
   readonly type: string;
   readonly sessionId?: string | undefined;
   readonly phase?: string | undefined;
+  readonly reason?: string | undefined;
 }
 
 /** 后台插件驱动普通 agent 会话所需的领域无关端口。 */

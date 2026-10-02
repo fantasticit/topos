@@ -17,6 +17,7 @@ import {
 } from '@topos/plugin-automation/node/dispatch';
 import type { AutomationTask } from '@topos/plugin-automation';
 import { isHostError } from '@/errors.js';
+import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import { readSessionSummon } from '@/session-team.js';
 
 import { openWorkspace, provisionModel, withHost } from '../support.js';
@@ -70,7 +71,7 @@ describe('交付', () => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
 
-        await createAutomationDispatch(host)(taskOf(), WINDOW);
+        await createAutomationDispatch(createPluginPlatformContext(host))(taskOf(), WINDOW);
 
         expect(submitted).toHaveLength(1);
         expect(submitted[0]?.sessionId).toBe(automationSessionIdOf('daily', T0));
@@ -95,7 +96,10 @@ describe('交付', () => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
 
-        await createAutomationDispatch(host)(taskOf({ approvedMode: 'workspace-write' }), WINDOW);
+        await createAutomationDispatch(createPluginPlatformContext(host))(
+          taskOf({ approvedMode: 'workspace-write' }),
+          WINDOW,
+        );
 
         expect(modes).toEqual(['workspace-write']);
       },
@@ -113,7 +117,10 @@ describe('交付', () => {
       async (host) => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
-        await createAutomationDispatch(host)(taskOf({ deliveryTarget: 'missing-binding' }), WINDOW);
+        await createAutomationDispatch(createPluginPlatformContext(host))(
+          taskOf({ deliveryTarget: 'missing-binding' }),
+          WINDOW,
+        );
         expect(started).toBe(1);
         expect(
           await host.process.docs.list(`users/${host.userId}/connectors/results`),
@@ -141,7 +148,7 @@ describe('交付', () => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
 
-        await createAutomationDispatch(host)(
+        await createAutomationDispatch(createPluginPlatformContext(host))(
           taskOf({ summon: { kind: 'expert', id: 'ui-designer' } }),
           WINDOW,
         );
@@ -161,7 +168,7 @@ describe('交付', () => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
 
-        await createAutomationDispatch(host)(taskOf(), WINDOW);
+        await createAutomationDispatch(createPluginPlatformContext(host))(taskOf(), WINDOW);
 
         const workspace = await host.workspaceOf('w1');
         expect(
@@ -187,7 +194,7 @@ describe('交付', () => {
         await provisionModel(host);
 
         await expect(
-          createAutomationDispatch(host)(
+          createAutomationDispatch(createPluginPlatformContext(host))(
             taskOf({ summon: { kind: 'expert', id: '查无此人' } }),
             WINDOW,
           ),
@@ -215,7 +222,7 @@ describe('交付', () => {
     await withHost(async (host) => {
       await openWorkspace(host, 'w1');
       // **刻意不配模型档案**：`host.submit` 第一件事就是解析它，解析不到当场抛。
-      const dispatch = createAutomationDispatch(host, {
+      const dispatch = createAutomationDispatch(createPluginPlatformContext(host), {
         expect: (sessionId) => expected.push(sessionId),
         forget: (sessionId) => forgotten.push(sessionId),
       });
@@ -235,7 +242,10 @@ describe('交付', () => {
         await provisionModel(host);
 
         await expect(
-          createAutomationDispatch(host)(taskOf({ workspaceId: undefined }), WINDOW),
+          createAutomationDispatch(createPluginPlatformContext(host))(
+            taskOf({ workspaceId: undefined }),
+            WINDOW,
+          ),
         ).rejects.toThrow(/未指定工作区/);
         // 一次都不许提交出去。
         expect(started).toBe(0);
@@ -279,9 +289,10 @@ describe('交付', () => {
         const forged = taskOf({
           approvedMode: 'danger-full-access' as AutomationTask['approvedMode'],
         });
-        const thrown: unknown = await createAutomationDispatch(host)(forged, WINDOW).catch(
-          (error: unknown) => error,
-        );
+        const thrown: unknown = await createAutomationDispatch(createPluginPlatformContext(host))(
+          forged,
+          WINDOW,
+        ).catch((error: unknown) => error);
 
         expect(isHostError(thrown)).toBe(true);
         const said = (thrown as Error).message;

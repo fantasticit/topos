@@ -42,6 +42,7 @@ import { startScheduleLoop } from '@topos/plugin-automation/node';
 import type { AutomationTask } from '@topos/plugin-automation';
 import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
 import type { ToposHost } from '@/host.js';
+import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import { runtimeAccessOf } from '@/run-driver.js';
 
 import { openWorkspace, provisionModel, withHost } from './../support.js';
@@ -174,7 +175,7 @@ async function fireTask(host: ToposHost): Promise<string> {
      * 是个函数，正是用来挡赝品的。
      */
     lock: { ok: true, release: () => Promise.resolve() },
-    dispatch: createAutomationDispatch(host),
+    dispatch: createAutomationDispatch(createPluginPlatformContext(host)),
     tickIntervalMs: 30_000,
     // 不排任何东西：本文件靠 `tick()` 手动推一拍。
     schedule: () => () => undefined,

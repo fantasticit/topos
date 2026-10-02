@@ -1,34 +1,18 @@
-import type { ProcessContext, UnattendedPreapproval } from '@topos/core';
-import type { SummonRef } from '@topos/core/protocol';
-/** 运行时提供的通用执行和通知能力，插件不依赖桌面宿主类型。 */
-export interface AutomationHost {
+import type { ProcessContext } from '@topos/core';
+import type { PluginAgentAccess } from '@topos/plugin-node-api';
+
+/** 自动化插件消费的标准平台子集；桌面宿主类型不得越过这条边界。 */
+export interface AutomationPlatformContext {
+  readonly runtime?: ProcessContext | undefined;
+  readonly userId?: string | undefined;
+  readonly agent?: PluginAgentAccess | undefined;
+}
+
+export interface AutomationOwner {
   readonly process: ProcessContext;
   readonly userId: string;
-  createSession(id: string, workspace: string): Promise<unknown>;
-  submit(
-    session: string,
-    text: string,
-    mode: 'read-only' | 'workspace-write',
-    model?: string,
-    approval?: UnattendedPreapproval,
-    inputId?: string,
-  ): Promise<unknown>;
-  readonly platform: {
-    selectSummon(workspace: string, session: string, summon: SummonRef): Promise<void>;
-  };
 }
-export type RunStatusEnvelope =
-  | {
-      readonly type: 'status';
-      readonly sessionId: string;
-      readonly phase: string;
-      readonly reason?: string;
-    }
-  | {
-      readonly type: Exclude<string, 'status'>;
-      readonly sessionId?: string;
-      readonly phase?: string;
-      readonly reason?: string;
-    };
 
-export type AutomationOwner = Pick<AutomationHost, 'process' | 'userId'>;
+export interface AutomationAgentRuntime extends AutomationOwner {
+  readonly agent: PluginAgentAccess;
+}

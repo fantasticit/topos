@@ -21,6 +21,7 @@ import {
 import { createAutomationDispatch } from '@topos/plugin-automation/node/dispatch';
 import { createManualRun } from '@topos/plugin-automation/node/manual-run';
 import { startRunOutcomeWatcher } from '@topos/plugin-automation/node/outcome';
+import { createPluginPlatformContext } from './plugin-platform-context.js';
 import {
   automationStoreFor,
   provideAutomationManualRun,
@@ -735,7 +736,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
       stderr.write(`[topos-host] 定时任务结局落盘失败：${String(error)}\n`);
     },
   });
-  const automationDispatch = createAutomationDispatch(host, outcomes);
+  const automationDispatch = createAutomationDispatch(createPluginPlatformContext(host), outcomes);
   const automationEnabled = automationEnabledProbe(host, stderr);
   wireManualRun(host, automationDispatch, now, automationEnabled, unwind);
   const loop = startScheduleLoop({

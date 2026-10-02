@@ -1,4 +1,4 @@
-import type { RunStatusEnvelope as AgentEnvelope } from './host-context.js';
+import type { PluginAgentEnvelope as AgentEnvelope } from '@topos/plugin-node-api';
 
 import type { AutomationRunInput, AutomationTask } from '@topos/plugin-automation';
 
