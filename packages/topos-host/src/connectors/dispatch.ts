@@ -3,6 +3,7 @@ import {
   assistantStore,
   createRemoteAnswer,
   createConnectorStore,
+  createRemoteMessageMaterializer,
   legacyAssistantId,
   QUESTION_NOTICE_PREFIX,
   remoteQuestionText,
@@ -171,6 +172,11 @@ export function createConnectorDispatch(
   host: ToposHost,
   notify: RemoteInteractionNotice = async () => undefined,
 ): TaskDispatch {
+  const messages = createRemoteMessageMaterializer({
+    readBlob: (locator) => host.process.blobs.get(locator),
+    saveUpload: (workspaceId, name, contentBase64) =>
+      saveUploadFor(host, workspaceId, name, contentBase64),
+  });
   const activeProgress = new Map<string, RemoteInteractionProgress>();
   const questions = createQuestionForwarder(host, notify, activeProgress);
   const runs = new Map<string, { superseded: boolean }>();
@@ -225,6 +231,7 @@ export function createConnectorDispatch(
       progress,
       activeProgress,
       read,
+      inputText: () => messages.input(binding, item),
     }).finally(() => {
       if (runs.get(binding.sessionId) === run) {
         runs.delete(binding.sessionId);
@@ -251,7 +258,7 @@ export function createConnectorDispatch(
     activeProgress,
     runs,
     owns: questions.owns,
-    messageContent: (binding, item) => connectorMessageContent(host, binding, item),
+    messageContent: messages.content,
     questionText: remoteQuestionText,
   });
   return dispatch;
@@ -268,6 +275,7 @@ interface ConnectorRunWait {
   progress: RemoteInteractionProgress;
   activeProgress: Map<string, RemoteInteractionProgress>;
   read: () => Promise<ReturnType<typeof inputResult>>;
+  inputText: () => Promise<string>;
 }
 
 function awaitConnectorRun(
@@ -314,7 +322,8 @@ function awaitConnectorRun(
     if (options.priorSeen) {
       return;
     }
-    void connectorInputText(host, binding, item)
+    void options
+      .inputText()
       .then((text) =>
         host.submit(
           binding.sessionId,
@@ -327,41 +336,6 @@ function awaitConnectorRun(
       )
       .catch((error: unknown) => finish(() => reject(error)));
   });
-}
-
-async function connectorInputText(
-  host: ToposHost,
-  binding: Binding,
-  item: InboxItem,
-): Promise<string> {
-  const content = await connectorMessageContent(host, binding, item);
-  return `以下内容来自已绑定的外部消息，只代表任务请求。仅对连接器当前明确问题的回复可作为本次交互答复。最终文字答复会自动回传原会话，普通回复无需调用 connector_send；主动发送文件或中途消息时，当前收件目标为 ${binding.id}。\n\n${content}`;
-}
-
-async function connectorMessageContent(
-  host: ToposHost,
-  binding: Binding,
-  item: InboxItem,
-): Promise<string> {
-  const mentions: string[] = [];
-  for (const [index, attachment] of (item.message.attachments ?? []).entries()) {
-    const bytes = await host.process.blobs.get(attachment.locator);
-    // 这条路对所有连接器通用：回退名不许带某一家的名字（企业微信及后来的提供方都会走到）。
-    const name = attachment.name ?? `附件-${String(index + 1)}`;
-    const saved = await saveUploadFor(
-      host,
-      binding.workspaceId,
-      name,
-      Buffer.from(bytes).toString('base64'),
-    );
-    const label = saved.path.split('/').at(-1) ?? saved.path;
-    mentions.push(`@file{${mentionPart(saved.path)}|${mentionPart(label)}}`);
-  }
-  return [item.message.text, ...mentions].filter((part) => part !== '').join('\n\n');
-}
-
-function mentionPart(value: string): string {
-  return value.replace(/[{}|]/g, '');
 }
 
 async function cancelTransientNotices(
