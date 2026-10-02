@@ -148,6 +148,7 @@
 - [ ] 7.6 迁移 `@topos/plugin-mcp`。
 - [x] 7.7 迁移 `@topos/plugin-wiki`。
 - [ ] 7.8 迁移 `@topos/plugin-automation`。
+  - [x] Automation 诊断导出 settings surface 的 UX 前置基线已归档为 S-AUTOMATION-01 v1：保持既有说明、选择、筛选、分组、取消、结果与失败顺序，覆盖平台诊断共存、亮暗主题、390px、键盘、三帧反馈、减少动态效果与通用失败隔离；图片、可编辑 HTML 与 spec 单独提交后再进入实现。
 - [x] 7.9 迁移 `@topos/plugin-assistant-channels`。
   - [x] 消息通道整页 route 与固定会话 conversation-overlay 的 UX 前置基线已归档为 S-CHANNEL-01 v1：保持既有通道卡片、连接/打开/设置、通道投递、任务工作区与权限设置的操作顺序，覆盖亮暗主题、390px、键盘、三帧反馈、减少动态效果与平台通用降级；同时裁决打开固定会话只新增身份无关且校验归属的 `conversation.open`，图片、可编辑 HTML 与 spec 先于实现单独提交。
   - [x] 固定会话的标题、图标、置顶与待确认通知策略已迁入 manifest `sessionProjections` + runtime 通用物化贡献；Host 删除专用 `assistantSessionNames`，App 删除 `connector-` 前缀判断及 `assistantName` / `assistantIcon` DTO，只消费闭合 `presentation`。随机前缀与任意绑定标识用例证明不再猜测标识，运行时冲突 fail-closed，Host 列表与首次信封 Wire 通过。连接器页面 DTO、Host 生命周期/RPC 与提交策略仍待迁出，因此本项保持未完成。

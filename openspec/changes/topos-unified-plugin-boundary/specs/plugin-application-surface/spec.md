@@ -221,6 +221,11 @@ draining、failed 与 incompatible 状态。状态判据 SHALL 有唯一来源�
 可编辑源为 `assets/assistant-channel-surface-v1.html`。它 SHALL 固定目录、固定会话入口、通道设置、
 任务工作区与权限设置的既有行为；App SHALL NOT 保留消息通道 DTO、组件、文案、图标或 control 调用。
 
+Automation 诊断迁移基线为 `S-AUTOMATION-01`
+（`assets/ux-automation-diagnostics-surface-v1.png`），状态为“UX 初稿 v1 / 2026-10-01 / 待实现对照”，
+可编辑源为 `assets/automation-diagnostics-surface-v1.html`。它 SHALL 固定诊断导出的说明、选择、筛选、
+分组、取消、成功与失败顺序；App SHALL 只承载平台诊断与通用 settings surface 容器。
+
 #### Scenario: 尚无 UX 初稿
 
 - **GIVEN** 界面实现任务准备开始
@@ -244,6 +249,15 @@ draining、failed 与 incompatible 状态。状态判据 SHALL 有唯一来源�
 - **THEN** 未连接、已连接、打开对话、设置、重新授权、测试投递、重试与移除 SHALL 保持既有操作顺序
 - **AND** App SHALL 只从 catalog 渲染入口并使用通用容器，不得 import 消息通道组件或解析通道 DTO
 - **AND** 打开既有会话 SHALL 只经 `conversation.open`，broker SHALL 核对工作区可见且会话属于该工作区
+- **AND** 亮色、暗色、1440px、390px、键盘与减少动态效果 SHALL 分别对照验证
+
+#### Scenario: Automation 诊断 settings surface 行为等价迁移
+
+- **GIVEN** `S-AUTOMATION-01` 已先于 Automation 诊断界面迁移代码提交
+- **WHEN** 诊断导出改由 Automation 的隔离 `settings` surface 提供
+- **THEN** App SHALL 只按 catalog 渲染入口，不得 import Automation 组件、类型、文案或数据命令
+- **AND** 说明、选择、筛选、分组、取消、成功结果、失败与打开所在位置 SHALL 保持既有操作顺序
+- **AND** 平台运行环境检查、失败运行与对话回放 SHALL 在插件 surface 失败或停用时继续可用
 - **AND** 亮色、暗色、1440px、390px、键盘与减少动态效果 SHALL 分别对照验证
 
 ### Requirement: app effect 不依赖 surface

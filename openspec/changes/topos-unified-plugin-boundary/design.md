@@ -770,6 +770,41 @@ Skill 整页迁入隔离 surface 时**不重做视觉与信息架构**。以下�
 | 加载、断连、停用与 surface 崩溃   | S-APP-01 / S-APP-02          | 旧清单不被空表覆盖；重连换新 session/MessagePort；平台统一降级     |
 | 390px、长名称、键盘与减少动态效果 | 两套基线 + 通用 surface 容器 | 单列、可见焦点、文字状态、静态处理中反馈、亮暗主题令牌与焦点无裁切 |
 
+#### 12.5.3 Automation 诊断 settings surface 迁移基线
+
+Automation 的主 route 已运行在隔离 surface；剩余的诊断导出仍由 App 直接 import 插件 React 组件。
+本轮只切断执行域，不重做诊断页信息架构。以下图片固定迁移对照：**S-AUTOMATION-01，v1，
+2026-10-01，UX 初稿，待实现对照**。可编辑源为
+`assets/automation-diagnostics-surface-v1.html`，图片不包含真实提示词、对话、工作区、路径或凭据。
+
+![S-AUTOMATION-01：Automation 诊断导出 settings surface](assets/ux-automation-diagnostics-surface-v1.png)
+
+迁移约定：
+
+- Automation 新增一个 runtime `settings` surface；App 的诊断页只按 catalog 枚举此槽并渲染通用
+  `PluginSurfaceHost`，不得 import Automation 组件、类型、文案或数据命令；平台运行环境检查、失败运行和
+  对话回放继续由平台诊断页拥有，两者不互相复制；
+- surface 保持“说明先于导出按钮 → 打开选择层 → 筛选并按定时任务/对话分组选择 → 确认导出 → 展示
+  数量、体积与可复制路径 → 可选打开所在位置”的既有顺序；空选择禁用导出，取消不产生文件；
+- 定时任务选择仍包含其运行记录；错误按“发生了什么、为什么、下一步”三段式呈现。一次新导出开始时
+  立即撤下旧路径，失败不得继续显示上一次成功结果；没有 reveal 能力时不显示对应按钮；
+- 亮/暗主题来自通用 appearance bridge；宽屏嵌入诊断设置正文，390px 下保持单列并让选择层占满可用宽度。
+  长名称换行，路径可选择复制；焦点顺序为说明、导出、筛选、分组行、取消、确认，关闭后回到导出按钮；
+- 选择层三帧为“点击前 → 读取与淡入 → 选择完成”。普通模式只做 180–240ms 淡入且不位移、不改变
+  settings 容器尺寸；`prefers-reduced-motion` 下即时切换，以标题、边框、焦点与禁用态表达状态；
+- surface 加载失败、停用、断连与重连由通用容器承担：失败只替换 Automation 区域，平台诊断仍可用；
+  重连建立新 surface session 与 MessagePort，不复用旧句柄。
+
+验收映射：
+
+| 场景                        | 视觉基线                  | 状态与行为证据                                             |
+| --------------------------- | ------------------------- | ---------------------------------------------------------- |
+| 诊断页嵌入与导出入口        | S-AUTOMATION-01 亮色主屏  | catalog `settings` surface；App 无插件 import/DTO/文案     |
+| 选择、筛选、分组与取消      | S-AUTOMATION-01 选择层    | 空选择禁用；取消零副作用；每次打开重读目标                 |
+| 成功结果、失败与 reveal     | 既有组件行为 + 暗色失败态 | 旧路径先撤；数量/体积/路径可读；无能力不摆按钮             |
+| 加载、断连、停用与崩溃      | S-APP-01 / S-APP-02       | 平台诊断不受影响；重连换新 session/MessagePort             |
+| 390px、长文本、键盘与少动效 | 基线响应式与三帧说明      | 单列、可见焦点、可复制路径、即时状态切换且不依赖颜色或位移 |
+
 ### 12.6 surface 资源交付
 
 host 依据目录与 surface lifecycle 提供不可被目录遍历的资源端点：runtime surface 要求 active，management
