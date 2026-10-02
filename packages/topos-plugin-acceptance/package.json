@@ -22,6 +22,7 @@
     "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
     "@topos/plugin-skill": "workspace:*",
+    "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-work": "workspace:*",
     "@topos/plugin-wiki": "workspace:*",
     "@types/node": "^22.7.4",

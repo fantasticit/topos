@@ -18,35 +18,7 @@ export default defineConfig({
      */
     alias: {
       '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
-      '@topos/plugin-automation/node/diagnostics': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/diagnostics',
-      ),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
-      '@topos/plugin-automation/node/control': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/control.ts',
-      ),
-      '@topos/plugin-automation/node/dispatch': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/dispatch.ts',
-      ),
-      '@topos/plugin-automation/node/manual-run': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/manual-run.ts',
-      ),
-      '@topos/plugin-automation/node/delivery': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/delivery.ts',
-      ),
-      '@topos/plugin-automation/node/outcome': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/outcome.ts',
-      ),
-      '@topos/plugin-automation/node/host-state': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/host-state.ts',
-      ),
       '@test': path.resolve(__dirname, './test'),
       '@topos/plugin-external-agent/node': path.resolve(
         __dirname,
@@ -87,8 +59,7 @@ export default defineConfig({
       '@topos/core/rate-limit': path.resolve(__dirname, '../topos-core/src/model/rate-limit.ts'),
       /*
        * 后台服务的健康判据。**两个组合根共用的那一份**，因此它住在 core 而不是本包
-       * （`topos-plugin-automation` design §4）；本包留下的是心跳的写方、排障日志，
-       * 以及把三档翻成「定时任务」四档的那一层。
+       * （总体架构的健康协议裁决）；本包留下的是心跳的写方与排障日志。
        *
        * 漏登记这一条不会报错——它会落回 `node_modules` 里那份 `dist`，而那份可以是旧的
        * （见本文件开头那段）。这一块尤其经不起：判据漂了的后果是一句"后台服务运行正常"，
@@ -116,14 +87,6 @@ export default defineConfig({
         '../topos-plugin-workflow/src/node/index.ts',
       ),
       '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
-      '@topos/plugin-automation/node': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/node/index.ts',
-      ),
-      '@topos/plugin-automation': path.resolve(
-        __dirname,
-        '../topos-plugin-automation/src/index.ts',
-      ),
       '@topos/plugin-memory/node': path.resolve(
         __dirname,
         '../topos-plugin-memory/src/node/index.ts',

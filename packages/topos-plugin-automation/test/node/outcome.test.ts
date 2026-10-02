@@ -8,19 +8,38 @@
  * 本文件用真 store（结局要真的落进只追加的审计流），信封那一头用假的——
  * 要判的是"收到哪个信封写哪条记录"，起一整条真运行只会把判据埋进噪音里。
  */
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { createProcessContext, type ProcessContext } from '@topos/core';
+import type { PluginAgentEnvelope } from '@topos/plugin-node-api';
 import { describe, expect, it } from 'vitest';
 
-import { startRunOutcomeWatcher } from '@topos/plugin-automation/node/outcome';
-import type { AutomationStore } from '@topos/plugin-automation/node';
-import type { AutomationTask } from '@topos/plugin-automation';
-import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
-import type { AgentEnvelope } from '@/types.js';
-
-import { withHost } from '../support.js';
+import type { AutomationTask } from '@/index.js';
+import { automationStoreFor } from '@/node/host-state.js';
+import type { AutomationStore } from '@/node/index.js';
+import { startRunOutcomeWatcher } from '@/node/outcome.js';
 
 const T0 = Date.UTC(2026, 5, 1, 12, 0, 0);
 const WINDOW_KEY = `sched.v1:daily:${T0}`;
 const SESSION = 'auto-daily-1';
+
+interface Owner {
+  readonly process: ProcessContext;
+  readonly userId: string;
+}
+
+async function withOwner(run: (owner: Owner) => Promise<void>): Promise<void> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'topos-automation-outcome-'));
+  const process = createProcessContext({ home: dir, homedir: dir });
+  try {
+    await run({ process, userId: 'local' });
+  } finally {
+    process.dispose();
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
 function taskOf(overrides: Partial<AutomationTask> = {}): AutomationTask {
   return {
@@ -43,7 +62,7 @@ function rigOn(
   store: AutomationStore,
   options: { readonly now?: () => number; readonly ttlMs?: number } = {},
 ) {
-  const listeners = new Set<(envelope: AgentEnvelope) => void>();
+  const listeners = new Set<(envelope: PluginAgentEnvelope) => void>();
   const errors: unknown[] = [];
   const watcher = startRunOutcomeWatcher({
     subscribe: (listener) => {
@@ -65,7 +84,7 @@ function rigOn(
         sessionId,
         phase,
         ...(reason === undefined ? {} : { reason }),
-      } as AgentEnvelope;
+      } as PluginAgentEnvelope;
       for (const listener of [...listeners]) {
         listener(envelope);
       }
@@ -88,7 +107,7 @@ async function until(predicate: () => Promise<boolean>, budgetMs = 5_000): Promi
 
 describe('跑完之后记结局', () => {
   it('跑起来又回到空闲、没有失败原因 → 记成已完成', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const rig = rigOn(store);
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -104,7 +123,7 @@ describe('跑完之后记结局', () => {
   });
 
   it('带着失败原因回到空闲 → 记成失败，且把那句原因带上', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const rig = rigOn(store);
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -127,7 +146,7 @@ describe('跑完之后记结局', () => {
    * "已完成"——一条永远不会失败、也永远不反映真相的记录。
    */
   it('**没跑起来就先来的那条空闲不算结局**', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const rig = rigOn(store);
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -147,7 +166,7 @@ describe('跑完之后记结局', () => {
   });
 
   it('等人答话不是结局——既没成也没败', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const rig = rigOn(store);
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -161,7 +180,7 @@ describe('跑完之后记结局', () => {
   });
 
   it('一个窗口只记一条结局，结局写完就不再占地方', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const rig = rigOn(store);
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -183,7 +202,7 @@ describe('跑完之后记结局', () => {
    * 不认它的话，以这一档收场的运行会永远停在"已提交"——而那正是最该被看见的一类。
    */
   it('以错误相位收场同样记成失败', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const rig = rigOn(store);
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -199,7 +218,7 @@ describe('跑完之后记结局', () => {
   });
 
   it('错误相位没带原因时也说得出一句话，不留一条空记录', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const rig = rigOn(store);
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -216,7 +235,7 @@ describe('跑完之后记结局', () => {
   });
 
   it('落盘失败时报出来，不把异常抛进信封派发那条路', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const broken = {
         ...store,
@@ -237,7 +256,7 @@ describe('跑完之后记结局', () => {
   });
 
   it('不盯的那些一条记录都不写', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const rig = rigOn(store);
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -252,7 +271,7 @@ describe('跑完之后记结局', () => {
   });
 
   it('收场之后不再收信封', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const rig = rigOn(store);
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -275,7 +294,7 @@ describe('tasks §7.2：改任务定义不得追溯改写历史运行记录', ()
    * 里的任务定义对不上，而没有任何一处说得出为什么。
    */
   it('运行途中改了任务定义，落下来的结局记的仍是交付那一刻那一份', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       const original = taskOf({ name: '每日汇总' });
       await store.writeTask(original);
@@ -305,7 +324,7 @@ describe('tasks §7.2：改任务定义不得追溯改写历史运行记录', ()
  */
 describe('盯太久就不盯了', () => {
   it('超过保质期的那一条被放掉，不再占着一份任务快照', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       let clock = T0;
       const rig = rigOn(automationStoreFor(host), { now: () => clock, ttlMs: 1_000 });
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
@@ -322,7 +341,7 @@ describe('盯太久就不盯了', () => {
 
   /** **不补记录**：这个进程真的不知道那次运行跑成没跑成，编一条是更坏的选择。 */
   it('放掉的那一条不补任何运行记录，但留一条说得出主语的痕', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       let clock = T0;
       const rig = rigOn(store, { now: () => clock, ttlMs: 1_000 });
@@ -350,7 +369,7 @@ describe('盯太久就不盯了', () => {
    * 的形态，也是这张表唯一还够得着的脉搏。
    */
   it('此后再没有新交付：一条不相干会话的状态信封也能把过期的那条收掉', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       const store = automationStoreFor(host);
       let clock = T0;
       const rig = rigOn(store, { now: () => clock, ttlMs: 1_000 });
@@ -370,7 +389,7 @@ describe('盯太久就不盯了', () => {
   });
 
   it('还没过保质期的一条都不许放掉——误判一次还在跑的运行是更贵的那种错', async () => {
-    await withHost(async (host) => {
+    await withOwner(async (host) => {
       let clock = T0;
       const rig = rigOn(automationStoreFor(host), { now: () => clock, ttlMs: 1_000 });
       rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);

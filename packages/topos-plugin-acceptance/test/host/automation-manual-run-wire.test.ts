@@ -13,8 +13,8 @@ import { expect, it } from 'vitest';
 import { dispatchControl } from '@/control.js';
 import { startDaemon } from '@/main.js';
 
-import { provisionModel, tempHome } from '../support.js';
-import { TEST_PLUGIN_CATALOG } from '../capability-fixture.js';
+import { TEST_PLUGIN_CATALOG } from '@host-test/capability-fixture.js';
+import { provisionModel, tempHome } from '@host-test/support.js';
 
 async function schedulerRunning(daemon: Awaited<ReturnType<typeof startDaemon>>): Promise<void> {
   await expect

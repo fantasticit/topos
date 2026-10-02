@@ -4,9 +4,9 @@
  * 一次触发在盘上留下两样东西：
  *
  *  - 一条运行记录，键是幂等键 `idempotencyKeyOf(taskId, windowStart)`
- *    ——住在 `@topos/plugin-automation`；
+ *    ——住在插件的调度模型；
  *  - 一条会话，标识是 `automationSessionIdOf(taskId, windowStart)`
- *    ——住在 `@topos/host` 的 `automation/dispatch.ts`。
+ *    ——住在插件的派发协议。
  *
  * 导出诊断信息那条路要把前者接回后者：`windowStartOfKey` 把窗口起点从键里取回来，
  * 再拼出会话标识（Automation 插件诊断 bundle 的 `sessionRefOfRun`）。**搬家之后这两个
@@ -26,12 +26,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { idempotencyKeyOf, windowStartOfKey } from '@topos/plugin-automation';
+import { idempotencyKeyOf, windowStartOfKey } from '@/index.js';
 
-import {
-  automationRefOfSessionId,
-  automationSessionIdOf,
-} from '@topos/plugin-automation/node/dispatch';
+import { automationRefOfSessionId, automationSessionIdOf } from '@/node/dispatch.js';
 
 /** 2026-09-01 09:00 Asia/Shanghai。**取一个真窗口起点**，不是 0 或 1。 */
 const WINDOW_START = 1_788_224_400_000;
@@ -42,7 +39,7 @@ const WINDOW_START = 1_788_224_400_000;
  */
 const TASK_IDS = ['daily-report', 'a', 'x.y_z-1', 'my-1'] as const;
 
-describe('幂等键与会话标识：两个包，同一对坐标', () => {
+describe('幂等键与会话标识：两条编码，同一对坐标', () => {
   it('同一对坐标喂两边，两边都反解得回来', () => {
     for (const taskId of TASK_IDS) {
       const key = idempotencyKeyOf(taskId, WINDOW_START);

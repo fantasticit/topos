@@ -2,7 +2,7 @@
  * 健康判据在**桌面宿主这一侧**留下的一件事。
  *
  * 读判本身（`readHealth` 的四档映射、`evaluateHealth` 的三档）随
- * `topos-plugin-automation` design §4 下沉到了 `@topos/core/health`，用例也跟着走
+ * 已下沉到了 `@topos/core/health`，用例也跟着走
  * （`topos-core/test/node/health-probe.test.ts`、`topos-core/test/health/*.test.ts`）。
  *
  * 这里仅守 **pid 判据接的是本包那一份**——core 把它列成必填参数、刻意不自带缺省，

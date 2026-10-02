@@ -45,6 +45,42 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-automation/src/node/cli-hints.ts',
         ),
+        '@topos/plugin-automation/node/diagnostics': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/diagnostics',
+        ),
+        '@topos/plugin-automation/node/control': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/control.ts',
+        ),
+        '@topos/plugin-automation/node/dispatch': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/dispatch.ts',
+        ),
+        '@topos/plugin-automation/node/manual-run': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/manual-run.ts',
+        ),
+        '@topos/plugin-automation/node/delivery': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/delivery.ts',
+        ),
+        '@topos/plugin-automation/node/outcome': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/outcome.ts',
+        ),
+        '@topos/plugin-automation/node/host-state': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/host-state.ts',
+        ),
+        '@topos/plugin-automation/node': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/node/index.ts',
+        ),
+        '@topos/plugin-automation': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/index.ts',
+        ),
         '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
         '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
         '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),

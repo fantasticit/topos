@@ -5,8 +5,7 @@
  *
  * 读一次盘、判一次（`readHealth`）与三档判定（`evaluateHealth`）两个组合根都要
  * ——命令行的 `topos daemon status` 要答"跑没跑、健不健康"，走的是同一份。留在这里
- * 的后果是命令行长出第二份读法，而那正是 `topos-automation` design §2.5 点名的
- * 招牌病（"两套互不知情、契约只有一侧"）。论证见 `topos-plugin-automation` design §4。
+ * 的后果是命令行长出第二份读法，形成“两套互不知情、契约只有一侧”的漂移。
  *
  * ## 留在这里的是**两个组合根各自不同**的 pid 判据
  *

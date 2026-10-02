@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';
+import { schedulerProgressPath, serializeSchedulerProgress } from '@topos/plugin-automation/node';
 
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { ToposHost } from '@/host.js';
@@ -137,25 +138,40 @@ describe('定时任务四件工具的接线', () => {
  * 看不见。那个时刻本身是产线上真有的——模型的第一次应答就发生在装配之后。
  */
 describe('后台服务那一格是每次现问的', () => {
-  async function seedRunningHeartbeat(home: string): Promise<void> {
+  async function seedRunningState(home: string, userId: string): Promise<void> {
     const heartbeatPath = daemonHeartbeatPath(home);
+    const progressPath = schedulerProgressPath(home, userId);
     const now = Date.now();
-    await mkdir(path.dirname(heartbeatPath), { recursive: true });
-    await writeFile(
-      heartbeatPath,
-      serializeHeartbeat({
-        version: 1,
-        pid: process.pid,
-        startedEpochMs: now - 1_000,
-        beatEpochMs: now,
-        lastScheduledEpochMs: now,
-        supervision: 'platform',
-        beatIntervalMs: 5_000,
-        scheduleIntervalMs: 30_000,
-        lifecycle: 'running',
-      }),
-      'utf8',
-    );
+    await Promise.all([
+      mkdir(path.dirname(heartbeatPath), { recursive: true }),
+      mkdir(path.dirname(progressPath), { recursive: true }),
+    ]);
+    await Promise.all([
+      writeFile(
+        heartbeatPath,
+        serializeHeartbeat({
+          version: 1,
+          pid: process.pid,
+          startedEpochMs: now - 1_000,
+          beatEpochMs: now,
+          supervision: 'platform',
+          beatIntervalMs: 5_000,
+          lifecycle: 'running',
+        }),
+        'utf8',
+      ),
+      writeFile(
+        progressPath,
+        serializeSchedulerProgress({
+          version: 1,
+          startedEpochMs: now - 1_000,
+          lastRoundEpochMs: now,
+          intervalMs: 30_000,
+          lifecycle: 'running',
+        }),
+        'utf8',
+      ),
+    ]);
   }
 
   function transportStartingDaemonMidRun(holder: { host?: ToposHost }): ModelTransport & {
@@ -182,7 +198,7 @@ describe('后台服务那一格是每次现问的', () => {
          */
         const host = holder.host;
         if (host !== undefined) {
-          await seedRunningHeartbeat(host.process.home);
+          await seedRunningState(host.process.home, host.userId);
         }
         yield { type: 'tool_call_start', callId: 'c1', name: 'automation_list' };
         yield { type: 'tool_call_input_delta', callId: 'c1', partialJson: '{}' };

@@ -15,7 +15,7 @@ const MIGRATED_PLUGIN_PACKAGES = [
   'topos-plugin-wiki',
 ] as const;
 /** 已从 Host 的依赖、别名与平台测试中切断，但其它平台面尚未关闭的插件。 */
-const HOST_DETACHED_PLUGIN_PACKAGES = ['topos-plugin-skill'] as const;
+const HOST_DETACHED_PLUGIN_PACKAGES = ['topos-plugin-automation', 'topos-plugin-skill'] as const;
 const TEXT_EXTENSIONS = new Set([
   '.cjs',
   '.css',
@@ -33,6 +33,7 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 const IGNORED_DIRECTORIES = new Set([
   'binaries',
+  'coverage',
   'dist',
   'node_modules',
   'plugin-catalog',

@@ -51,7 +51,7 @@ import type { ToposHost } from '@/host.js';
 import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';
 
-import { withHost } from '../support.js';
+import { withHost } from '@host-test/support.js';
 
 const USER = 'local';
 /** 组合根注入的缺省时区。用例里**钉死**，免得同一份用例在两台机器上是两个含义。 */

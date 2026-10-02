@@ -45,7 +45,7 @@ import type { ToposHost } from '@/host.js';
 import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import { runtimeAccessOf } from '@/run-driver.js';
 
-import { openWorkspace, provisionModel, withHost } from './../support.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 

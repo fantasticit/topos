@@ -20,7 +20,7 @@
  *
  * 上面第 1 条（记录格式 + 三档判定）**两个组合根都要**——命令行
  * 的 `topos daemon status` 读的是同一份文件、要的是同一个结论。它们因此住在
- * `@topos/core`，本目录经这里原样转出去（论证见 `topos-plugin-automation` design §4）。
+ * `@topos/core`，本目录经这里原样转出去。
  *
  * 留在本包的是**只有后台服务这个进程才有的两件事**：心跳的**写方**
  * （`heartbeat.ts`）与 stderr 的落点（`log.ts`）。插件自己的状态解释不由 Host 定义

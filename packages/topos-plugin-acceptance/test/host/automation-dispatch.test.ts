@@ -20,7 +20,7 @@ import { isHostError } from '@/errors.js';
 import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import { readSessionSummon } from '@/session-team.js';
 
-import { openWorkspace, provisionModel, withHost } from '../support.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
 const T0 = Date.UTC(2026, 5, 1, 12, 0, 0);
 
