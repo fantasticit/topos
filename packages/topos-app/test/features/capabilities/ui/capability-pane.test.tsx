@@ -242,7 +242,7 @@ describe('能力块列表', () => {
           ...WIRE,
           {
             id: 'connectors',
-            packageName: '@topos/plugin-assistant-channels',
+            packageName: '@fixture/immediate-connectors',
             enabled: true,
             selfEnabled: true,
             requires: [],

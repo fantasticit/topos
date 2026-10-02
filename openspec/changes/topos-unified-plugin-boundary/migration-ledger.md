@@ -10,7 +10,7 @@
 
 保护集合为 `topos-core`、`topos-host`、`topos-app`、`topos-cli`、`topos-desktop`。基线扫描
 命令使用具体 manifest 包名的闭合集合执行 `rg -n`；2026-09-30 基线共命中 **1142** 行，
-当前 26 个 manifest 包复扫为 **852** 行。表中 `C/H/A/L/D`
+当前 26 个 manifest 包复扫为 **843** 行。表中 `C/H/A/L/D`
 依次表示 core/host/app/cli/desktop 的命中行数。数字不是工作量估算，只是防止引用在迁移中
 被漏掉或改名藏匿；最终验收值必须全部为 `0/0/0/0/0`。
 
@@ -40,7 +40,7 @@
 | `@topos/plugin-wiki`                | 4 tools · prompt · 4 controls · surface · app-action · image-understanding provider slot |     0/0/0/0/0 | 工具、提示词、配置、工作区文件 control、动作、隔离 surface 与可选图像服务槽均归插件所有       | 五平台整树派生扫描归零；真实 Host/CLI catalog 纵切覆盖启用、停用、文件操作、动作、提示词与工具                        | 关闭   |
 | `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service · CLI command               |   4/90/51/0/0 | tool/command descriptor；配置与健康探针自读；route 已由插件自构建 HTML 经隔离 surface 加载    | core automation policy/health；host 调度/RPC/诊断；app 诊断面/store/gallery/平台测试/alias 与包依赖                   | 待迁出 |
 | `@topos/plugin-trajectory`          | conversation-overlay surface                                                             |     0/0/0/0/0 | manifest、会话句柄桥接、独立 surface 构建与目录驱动工作栏入口                                 | 五平台整树 manifest 派生扫描归零；真实 desktop catalog 校验 runtime 与 surface 两个入口                               | 关闭   |
-| `@topos/plugin-assistant-channels`  | provider slot                                                                            |    0/33/9/0/0 | manifest、通用 slot 物化与 provider 形状校验                                                  | host assistants/connectors 生命周期与 RPC；app 页面/store；测试/alias                                                 | 待迁出 |
+| `@topos/plugin-assistant-channels`  | provider slot                                                                            |    0/33/0/0/0 | manifest、通用 slot 物化、provider 形状校验；App 仅消费自身 RPC 视图 DTO，不再依赖插件类型    | host assistants/connectors 生命周期与 RPC                                                                             | 待迁出 |
 | `@topos/plugin-desktop-pet`         | tool                                                                                     |    0/5/38/0/1 | tool descriptor                                                                               | host config；app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                              | 待迁出 |
 | `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor                                          |   0/69/5/29/1 | 通用 agent descriptor                                                                         | host supervisor/队列/RPC/事件；app DTO/页面；CLI 命令/runtime；desktop 产物；测试/alias                               | 待迁出 |
 
