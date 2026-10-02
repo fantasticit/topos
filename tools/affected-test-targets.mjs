@@ -133,6 +133,11 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
     'packages/topos-app/src/app/composition/conversation-monitor.module.css',
     ['test/app/composition/conversation-monitor.test.tsx'],
   ],
+  // 会话视图既负责渲染轨迹入口，也必须遵守功能模块公开边界；两层回归缺一不可。
+  [
+    'packages/topos-app/src/app/composition/ConversationViews.tsx',
+    ['test/app/composition/conversation-views.test.tsx', 'test/package/module-boundaries.test.ts'],
+  ],
   // 此用例直接渲染团队协作入口，覆盖目录、编辑与协作操作，不用无关包测试替代。
   [
     'packages/topos-plugin-team/src/surface/CollaborationPane.tsx',
