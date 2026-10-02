@@ -732,6 +732,44 @@ Skill 整页迁入隔离 surface 时**不重做视觉与信息架构**。以下�
 | 加载、断连、停用与 surface 崩溃 | S-APP-01 / S-APP-02   | 平台通用降级；旧列表不被空表覆盖；重连换新 session/MessagePort |
 | 390px、长名称、键盘、减少动态   | 两套基线 + 通用容器   | 单列、可见焦点、静态处理中状态、亮暗主题令牌与无裁切焦点环     |
 
+#### 12.5.2 消息通道 route 与会话观察面迁移基线
+
+消息通道目录、连接设置与固定任务会话入口迁入隔离 surface 时**保持现有产品语义和操作顺序**，不借
+架构迁移重做信息架构。以下两张图固定迁移对照：**S-CHANNEL-01，v1，2026-10-01，UX 初稿，
+待实现对照**。可编辑源为 `assets/assistant-channel-surface-v1.html`，不包含真实账号、凭据、私人路径或
+用户数据。
+
+![S-CHANNEL-01 亮色：消息通道 route surface 目录](assets/ux-assistant-channel-surface-v1-light.png)
+
+![S-CHANNEL-01 暗色：固定会话的 conversation-overlay 设置](assets/ux-assistant-channel-surface-v1-dark.png)
+
+迁移约定：
+
+- 消息通道插件声明一个目录 `route` surface 和一个固定会话 `conversation-overlay` surface；App 只从
+  catalog 生成导航与工作栏入口，不保存插件 id、通道 DTO、control 方法、provider 名称、图标或文案；
+- 目录仍按 provider 展示通道卡片。未连接时只有「连接」，已连接时展示名称、文字状态、「打开对话」
+  与「设置」；缺少任务工作区时保留明确入口。连接认证、二维码、测试投递、重试与移除沿用现有流程；
+- 「打开对话」调用通用 `conversation.open`，只提交工作区与会话标识。broker 必须核对目标工作区可见、
+  会话属于该工作区且当前 surface 获得 conversation 能力；surface 不提交 app 路由、沙箱模式或 store action；
+- 会话工作栏的插件入口只打开 `conversation-overlay`。surface 通过当前会话句柄判断是否存在自己的通道
+  档案；无档案时不显示业务内容。关闭、会话消失、插件停用或重连会销毁实例并把焦点还给通用入口；
+- 加载失败保留最后一份安全清单并显示问题、影响和恢复动作；连接断开、插件停用与 surface 崩溃由
+  S-APP-01/S-APP-02 的通用降级承担，插件不得复制平台状态页；凭据仍只走 write-only configuration secret；
+- 宽窗目录为两列，720px 以下单列；设置宽窗为主次两列，窄窗按通道设置、任务设置的顺序单列。状态同时
+  使用文字和控件状态，不只靠颜色；长名称换行，所有操作均可键盘到达，焦点环不得被 iframe 裁切；
+- 打开对话三帧为「静止 → 按钮内处理中且禁止重复操作 → 会话切换完成」。普通模式使用既有 160ms 状态
+  过渡；`prefers-reduced-motion` 下取消位移、淡入与旋转，只保留相同文案、禁用态和最终状态。
+
+验收映射：
+
+| 场景                              | 视觉基线                     | 状态与行为证据                                                     |
+| --------------------------------- | ---------------------------- | ------------------------------------------------------------------ |
+| 未连接、已连接与打开固定会话      | S-CHANNEL-01 亮色            | catalog route；control 所有权；`conversation.open` 归属校验        |
+| 通道设置与任务工作区/权限设置     | S-CHANNEL-01 暗色            | 当前会话句柄；关闭焦点归还；保存失败保留输入                       |
+| 认证、测试投递、重试与移除        | 复用既有连接器交互           | 仅调用 manifest 声明 control/configuration；取消不改变连接         |
+| 加载、断连、停用与 surface 崩溃   | S-APP-01 / S-APP-02          | 旧清单不被空表覆盖；重连换新 session/MessagePort；平台统一降级     |
+| 390px、长名称、键盘与减少动态效果 | 两套基线 + 通用 surface 容器 | 单列、可见焦点、文字状态、静态处理中反馈、亮暗主题令牌与焦点无裁切 |
+
 ### 12.6 surface 资源交付
 
 host 依据目录与 surface lifecycle 提供不可被目录遍历的资源端点：runtime surface 要求 active，management
@@ -759,7 +797,7 @@ broker，不由 iframe 直连。父 app CSP 只放行当前 host 协商得到的
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | navigation    | `targets`、`open`；后续可扩 `openConversation`、`openResource`                                                                      | 先发现平台签发的不透明目标句柄，再以句柄打开；surface 不提交路由名 |
 | workspace     | `current`、`list`、`select`、`pickFile`、`pickDirectory`                                                                            | 列举与切换只使用工作区标识和名称；不把真实路径泄给 surface         |
-| conversation  | `create`、`select`、`subscribeSummary`                                                                                              | 不暴露 app store；结果走 schema 化 DTO                             |
+| conversation  | `create`、`select`、`open`、`subscribeSummary`                                                                                      | 不暴露 app store；打开既有会话前核对工作区可见性与归属             |
 | composer      | `insertText`、`attachHandle`、`requestSubmit`                                                                                       | submit 必须有用户手势或既有审批                                    |
 | catalog       | `read`                                                                                                                              | 只读平台目录 DTO；首版限模型、资产、召唤项与连接器                 |
 | preference    | `read`、`write`                                                                                                                     | 闭合键空间与逐键 schema；首版只含 `keepAwake`                      |
