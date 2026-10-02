@@ -1,6 +1,6 @@
 import type { SandboxOption } from './types.js';
 import type { UnattendedPreapproval } from '@topos/core';
-import { assistantSubmitOptions } from './assistants/run-policy.js';
+import { assistantSubmitOptions } from '@topos/plugin-assistant-channels';
 import { externalScopeFor } from './external-agent-scope.js';
 import { snapshotInput } from './thinking-snapshot.js';
 import type { ToposHost } from './host.js';
@@ -126,7 +126,16 @@ export async function submitHostInput(
       preapproval,
       inputId,
       externalProject,
-      ...(await assistantSubmitOptions(host, sessionId, sandboxMode, modelProfileId)),
+      ...(await assistantSubmitOptions(
+        {
+          docs: host.process.docs,
+          userId: host.userId,
+          workspaceIdOf: (id) => host.sessions.get(id)?.workspaceId,
+        },
+        sessionId,
+        sandboxMode,
+        modelProfileId,
+      )),
     },
     (input) => dispatch(sessionId, input),
     thinkingValue,

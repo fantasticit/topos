@@ -1,10 +1,20 @@
 import { expect, it, vi } from 'vitest';
 import { handleAssistant } from '@/assistants/rpc.js';
-import { assistantStore } from '@topos/plugin-assistant-channels';
-import { assistantPolicyFor } from '@/assistants/run-policy.js';
+import { assistantPolicyFor, assistantStore } from '@topos/plugin-assistant-channels';
 import { handleConnector } from '@/connectors/rpc.js';
 import { connectorManagerFor, startConnectorServices } from '@/connectors/wiring.js';
+import type { ToposHost } from '@/host.js';
 import { openWorkspace, provisionModel, withHost } from '@/../test/support.js';
+
+const policyFor = (host: ToposHost, sessionId: string) =>
+  assistantPolicyFor(
+    {
+      docs: host.process.docs,
+      userId: host.userId,
+      workspaceIdOf: (id) => host.sessions.get(id)?.workspaceId,
+    },
+    sessionId,
+  );
 
 it('助理控制面复用持久对话，停用后本地运行策略拒绝继续', async () => {
   await withHost(async (host) => {
@@ -23,11 +33,11 @@ it('助理控制面复用持久对话，停用后本地运行策略拒绝继续'
     expect(
       (await host.listSessions('w1')).filter((one) => one.sessionId === profile.sessionId),
     ).toHaveLength(1);
-    expect(await assistantPolicyFor(host, profile.sessionId)).toMatchObject({
+    expect(await policyFor(host, profile.sessionId)).toMatchObject({
       sandboxMode: 'read-only',
     });
     await handleAssistant(host, 'assistant.save', { ...profile, enabled: false });
-    await expect(assistantPolicyFor(host, profile.sessionId)).rejects.toThrow();
+    await expect(policyFor(host, profile.sessionId)).rejects.toThrow();
   });
 });
 
@@ -88,7 +98,7 @@ it('旧助理会话失去归属后不能回退调用方权限', async () => {
       { ...profile, workspaceId: 'new' },
       profile.revision,
     );
-    await expect(assistantPolicyFor(host, profile.sessionId)).rejects.toThrow();
+    await expect(policyFor(host, profile.sessionId)).rejects.toThrow();
   });
 });
 it('等待交互期间拒绝修改助理工作区', async () => {
