@@ -9,3 +9,4 @@ export * from './identity.js';
 export * from './session-projection.js';
 export * from './assistant-store.js';
 export * from './assistant-policy.js';
+export * from './assistant-control.js';

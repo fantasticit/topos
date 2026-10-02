@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 
-import { withHost } from './support.js';
+import { openWorkspace, withHost } from './support.js';
 
 function catalogOf(
   state: PluginRuntimeCatalogEntry['state'],
@@ -240,6 +240,48 @@ describe('plugin.call', () => {
         expect(
           await dispatchControl(host, request('fixture.read', { workspaceId: 'workspace-port' })),
         ).toMatchObject({ result: { renamed: 'after.txt', root } });
+      },
+      { pluginCatalog: catalogOf('active'), pluginContributions: registry },
+    );
+  });
+
+  it('向标准 control 注入通用运行时、用户与会话端口', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/control-owner', version: '1.0.0', generation: 1 },
+      'control',
+      'fixture.read',
+      controlContribution(['fixture.read'], async (context) => {
+        const workspace = context.workspace;
+        const sessions = context.sessions;
+        if (
+          context.runtime === undefined ||
+          workspace?.list === undefined ||
+          sessions === undefined
+        ) {
+          throw new Error('缺少通用控制端口');
+        }
+        const listed = await workspace.list();
+        const workspaceId = listed[0]?.id ?? '';
+        await sessions.create('plugin-session', workspaceId);
+        return {
+          userId: context.userId,
+          hasDocs: context.runtime.docs !== undefined,
+          sessions: await sessions.list(workspaceId),
+        };
+      }),
+    );
+
+    await withHost(
+      async (host) => {
+        await openWorkspace(host);
+        expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
+          result: {
+            userId: 'local',
+            hasDocs: true,
+            sessions: [{ sessionId: 'plugin-session', workspaceId: 'w1' }],
+          },
+        });
       },
       { pluginCatalog: catalogOf('active'), pluginContributions: registry },
     );

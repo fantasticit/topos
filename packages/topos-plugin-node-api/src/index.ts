@@ -369,6 +369,8 @@ export interface PluginBackgroundServiceContribution {
  * 路径、符号链接与确认边界。这个端口不包含任何具体插件的目录名或方法名。
  */
 export interface PluginWorkspaceAccess {
+  /** 当前用户可见的工作区；插件只消费稳定标识与展示名称。 */
+  list?(): Promise<readonly { readonly id: string; readonly name: string }[]>;
   rootOf(workspaceId: string): Promise<string>;
   /** 迁移期 Node 插件可读取宿主已打开的工作区；所有权与生命周期仍归宿主。 */
   contextOf?(workspaceId: string): Promise<WorkspaceContext>;
@@ -381,6 +383,13 @@ export interface PluginWorkspaceAccess {
   renameFile(workspaceId: string, directory: string, path: string, name: string): Promise<string>;
 }
 
+export interface PluginSessionAccess {
+  list(
+    workspaceId: string,
+  ): Promise<readonly { readonly sessionId: string; readonly workspaceId: string }[]>;
+  create(sessionId: string, workspaceId: string): Promise<void>;
+}
+
 /** 插件读取当前进程已经通过授信与校验的专家包；加载与生命周期仍归组合根。 */
 export interface PluginExpertPackageAccess {
   list(): Promise<readonly LoadedExpertPackage[]>;
@@ -388,6 +397,10 @@ export interface PluginExpertPackageAccess {
 
 export interface PluginControlContext {
   readonly home: string;
+  /** 同信任级 Node 插件管理自身 DocStore/BlobStore 命名空间所需的通用运行时。 */
+  readonly runtime?: ProcessContext | undefined;
+  readonly userId?: string | undefined;
+  readonly sessions?: PluginSessionAccess | undefined;
   readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
   readonly workspace?: PluginWorkspaceAccess | undefined;
   readonly expertPackages?: PluginExpertPackageAccess | undefined;

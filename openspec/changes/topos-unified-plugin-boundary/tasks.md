@@ -153,6 +153,7 @@
   - [x] 助理档案存储、旧连接迁移与路由投影实现及 6 份行为用例已从 Host 物理迁入消息通道插件；插件会话展示与连接器引擎复用同一存储算法。Host 当前仍通过插件公开 API 过渡调用，后续由 session policy/control/background contributions 替代后删除这些 import，因此本项保持未完成。
   - [x] 固定会话提交策略实现已从 Host 物理迁入插件，函数只依赖插件自有 DocStore、用户标识和通用会话工作区查询；沙箱、模型、停用与工作区漂移判定不再依赖 `ToposHost`。
   - [x] 新增 manifest `sessionPolicies` 与 runtime 通用策略物化器；消息通道插件声明并注册固定会话策略，Host 提交入口只消费通用贡献，不再 import 插件提交策略。零认领保持调用方请求，多认领 fail-closed；runtime 行为、Host 真接线与断线变异均有用例证明。Host 对插件存储 API 的过渡调用及 connectors 生命周期/RPC 仍待迁出，因此本项保持未完成。
+  - [x] `assistant.local` 默认助理创建、并发串行化、已选档案复用与固定会话准备已迁入插件 control；Node API 只新增领域无关的运行时、用户、工作区列举和会话列举/创建端口。App 按 manifest 发现 control 所有者后走 `plugin.call`，Host 删除专用方法分支与 `assistants/local.ts`。插件行为、App 传输、Host 通用端口 Wire 及专用 RPC 回退变异均通过；其余助理与连接器控制面仍待迁移。
   - [x] 回复入箱协议把引擎已知的 `connection` 交给 `pendingAnswerId`，Host 以 `targetSessionId` 与 binding 的真实关系判定共享固定会话；状态转发读取插件路由存储。Host 源码中的 `assistant-` / `connector-` 会话前缀判定已清零，任意会话标识不再绕过远程提问所有权。生命周期与 RPC 仍待迁出，因此本项保持未完成。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。

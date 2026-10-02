@@ -2,7 +2,7 @@
   "name": "@topos/plugin-assistant-channels",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.4",
+    "protocol": "1.5",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -24,7 +24,9 @@
     "declares": {
       "tools": [],
       "prompts": [],
-      "controls": [],
+      "controls": [
+        "assistant.local"
+      ],
       "surfaces": [],
       "appActions": [],
       "events": [],

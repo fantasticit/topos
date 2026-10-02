@@ -1,6 +1,8 @@
 import type { HostBridge } from './host-bridge.js';
 
-const owners = new WeakMap<HostBridge, Map<string, string>>();
+type ControlBridge = Pick<HostBridge, 'call'>;
+
+const owners = new WeakMap<ControlBridge, Map<string, string>>();
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -16,7 +18,7 @@ function declaredOwners(value: unknown, method: string): string[] {
   });
 }
 
-async function ownerOf(bridge: HostBridge, method: string): Promise<string> {
+async function ownerOf(bridge: ControlBridge, method: string): Promise<string> {
   const cached = owners.get(bridge)?.get(method);
   if (cached !== undefined) {
     return cached;
@@ -41,7 +43,7 @@ async function ownerOf(bridge: HostBridge, method: string): Promise<string> {
 
 /** 按 manifest 声明发现 control 所有者；调用方不保存任何官方插件 id。 */
 export async function callPluginControl(
-  bridge: HostBridge,
+  bridge: ControlBridge,
   method: string,
   params?: Record<string, unknown>,
 ): Promise<unknown> {

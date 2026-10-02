@@ -8,6 +8,7 @@ import {
   ASSISTANT_SESSION_POLICY,
   assistantSessionPolicyContribution,
 } from './assistant-policy.js';
+import { ASSISTANT_CONTROL_METHODS, assistantControl } from './assistant-control.js';
 
 export { ASSISTANT_CONNECTOR_SLOT } from './session-projection.js';
 
@@ -28,6 +29,9 @@ const plugin: ToposPluginModule = Object.freeze({
       ASSISTANT_SESSION_POLICY,
       assistantSessionPolicyContribution,
     );
+    for (const method of ASSISTANT_CONTROL_METHODS) {
+      registrar.register('control', method, assistantControl);
+    }
   },
 });
 

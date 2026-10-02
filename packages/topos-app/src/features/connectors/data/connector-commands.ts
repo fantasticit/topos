@@ -5,6 +5,7 @@ import {
   type ConnectorListing,
 } from '@/features/connectors/model/connector-types.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
+import { callPluginControl } from '../../../platform/host/plugin-control.js';
 import type { ConnectorPort } from '../model/connector-port.js';
 import type { AssistantListing, AssistantProfile } from '../model/assistant-types.js';
 
@@ -12,7 +13,7 @@ export function connectorPort(bridge: Pick<HostBridge, 'call'>): ConnectorPort {
   return {
     assistants: {
       local: async (workspaceId) =>
-        (await bridge.call('assistant.local', { workspaceId })) as AssistantProfile,
+        (await callPluginControl(bridge, 'assistant.local', { workspaceId })) as AssistantProfile,
       load: async () => (await bridge.call('assistant.list')) as AssistantListing,
       save: async (draft) => (await bridge.call('assistant.save', draft)) as AssistantProfile,
       remove: (id, revision) => bridge.call('assistant.remove', { id, revision }),
