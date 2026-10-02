@@ -32,6 +32,10 @@ function contributionOf(value: unknown): PluginBackgroundServiceContribution | u
     : undefined;
 }
 
+function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
+  return typeof (value as Promise<T>).then === 'function';
+}
+
 function backgroundContext(host: ToposHost): PluginBackgroundServiceContext {
   return Object.freeze({
     home: host.process.home,
@@ -50,93 +54,153 @@ function backgroundContext(host: ToposHost): PluginBackgroundServiceContext {
   });
 }
 
-/** 启动目录中所有声明为可执行对象的后台服务；旧描述符在迁移完成前明确跳过。 */
-export function startPluginBackgroundServices(host: ToposHost): PluginBackgroundServices {
-  const records: ServiceRecord[] = [];
-  const handles = new Map<ServiceRecord, PluginBackgroundServiceHandle>();
-  const report =
-    host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
-  for (const record of host.pluginContributions?.list('background-service') ?? []) {
-    const contribution = contributionOf(record.value);
-    if (contribution === undefined) {
-      continue;
+type Report = (line: string) => void;
+
+class BackgroundServiceController implements PluginBackgroundServices {
+  private readonly handles = new Map<ServiceRecord, PluginBackgroundServiceHandle>();
+  private readonly starts = new Map<ServiceRecord, Promise<void>>();
+  private enabledPluginIds: Set<string>;
+  private closed = false;
+  private closing: Promise<void> | undefined;
+
+  constructor(
+    private readonly records: readonly ServiceRecord[],
+    private readonly context: PluginBackgroundServiceContext,
+    private readonly report: Report,
+  ) {
+    this.enabledPluginIds = new Set(records.map((record) => record.pluginId));
+    for (const record of records) {
+      this.start(record);
     }
-    records.push({ pluginId: record.plugin.id, contribution });
   }
-  const context = backgroundContext(host);
-  const start = (record: ServiceRecord): void => {
-    try {
-      handles.set(record, record.contribution.start(context));
-    } catch (error: unknown) {
-      report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
-    }
-  };
-  const stop = async (record: ServiceRecord): Promise<void> => {
-    const handle = handles.get(record);
-    if (handle === undefined) {
-      return;
-    }
-    handles.delete(record);
+
+  private async closeHandle(
+    record: ServiceRecord,
+    handle: PluginBackgroundServiceHandle,
+  ): Promise<void> {
     try {
       await handle.close();
     } catch (error: unknown) {
-      report(`[topos-host] 插件 ${record.pluginId} 后台服务关闭失败：${String(error)}`);
+      this.report(`[topos-host] 插件 ${record.pluginId} 后台服务关闭失败：${String(error)}`);
     }
-  };
-  for (const record of records) {
-    start(record);
   }
-  let closed = false;
-  let closing: Promise<void> | undefined;
-  return {
-    retain() {
-      if (closed) {
-        return () => undefined;
-      }
-      const releases = [...handles.entries()].flatMap(([record, handle]) => {
-        if (handle.retain === undefined) {
-          return [];
-        }
-        try {
-          return [handle.retain()];
-        } catch (error: unknown) {
-          report(`[topos-host] 插件 ${record.pluginId} 后台服务占用失败：${String(error)}`);
-          return [];
-        }
-      });
-      return () => {
-        for (const release of releases.reverse()) {
-          try {
-            release();
-          } catch (error: unknown) {
-            report(`[topos-host] 插件后台服务释放失败：${String(error)}`);
-          }
-        }
-      };
-    },
-    async setEnabledPluginIds(ids) {
-      if (closed) {
+
+  private start(record: ServiceRecord): void {
+    if (this.closed || !this.enabledPluginIds.has(record.pluginId) || this.starts.has(record)) {
+      return;
+    }
+    try {
+      const result = record.contribution.start(this.context);
+      if (!isPromiseLike(result)) {
+        this.handles.set(record, result);
         return;
       }
-      for (const record of [...records].reverse()) {
-        if (!ids.has(record.pluginId)) {
-          await stop(record);
-        }
+      const pending = result
+        .then(async (handle) => {
+          if (this.closed || !this.enabledPluginIds.has(record.pluginId)) {
+            await this.closeHandle(record, handle);
+            return;
+          }
+          this.handles.set(record, handle);
+        })
+        .catch((error: unknown) => {
+          this.report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
+        })
+        .finally(() => this.starts.delete(record));
+      this.starts.set(record, pending);
+    } catch (error: unknown) {
+      this.report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
+    }
+  }
+
+  private async stop(record: ServiceRecord): Promise<void> {
+    await this.starts.get(record);
+    const handle = this.handles.get(record);
+    if (handle === undefined) {
+      return;
+    }
+    this.handles.delete(record);
+    await this.closeHandle(record, handle);
+  }
+
+  retain(): () => void {
+    if (this.closed) {
+      return () => undefined;
+    }
+    const releases = [...this.handles.entries()].flatMap(([record, handle]) =>
+      this.retainOne(record, handle),
+    );
+    return () => this.releaseAll(releases);
+  }
+
+  private retainOne(record: ServiceRecord, handle: PluginBackgroundServiceHandle): (() => void)[] {
+    if (handle.retain === undefined) {
+      return [];
+    }
+    try {
+      return [handle.retain()];
+    } catch (error: unknown) {
+      this.report(`[topos-host] 插件 ${record.pluginId} 后台服务占用失败：${String(error)}`);
+      return [];
+    }
+  }
+
+  private releaseAll(releases: (() => void)[]): void {
+    for (const release of releases.reverse()) {
+      try {
+        release();
+      } catch (error: unknown) {
+        this.report(`[topos-host] 插件后台服务释放失败：${String(error)}`);
       }
-      for (const record of records) {
-        if (ids.has(record.pluginId) && !handles.has(record)) {
-          start(record);
-        }
+    }
+  }
+
+  async setEnabledPluginIds(ids: ReadonlySet<string>): Promise<void> {
+    if (this.closed) {
+      return;
+    }
+    this.enabledPluginIds = new Set(ids);
+    for (const record of [...this.records].reverse()) {
+      if (!ids.has(record.pluginId)) {
+        await this.stop(record);
       }
-    },
-    close() {
-      closing ??= (async () => {
-        closed = true;
-        for (const record of [...records].reverse()) {
-          await stop(record);
-        }
-      })();
-      return closing;
-    },
-  };
+    }
+    for (const record of this.records) {
+      if (ids.has(record.pluginId) && !this.handles.has(record)) {
+        this.start(record);
+        await this.starts.get(record);
+      }
+    }
+  }
+
+  close(): Promise<void> {
+    this.closing ??= this.closeAll();
+    return this.closing;
+  }
+
+  private async closeAll(): Promise<void> {
+    this.closed = true;
+    this.enabledPluginIds.clear();
+    for (const record of [...this.records].reverse()) {
+      await this.stop(record);
+    }
+  }
+}
+
+function serviceRecordsOf(host: ToposHost): readonly ServiceRecord[] {
+  const records: ServiceRecord[] = [];
+  for (const record of host.pluginContributions?.list('background-service') ?? []) {
+    const contribution = contributionOf(record.value);
+    if (contribution !== undefined) {
+      records.push({ pluginId: record.plugin.id, contribution });
+    }
+  }
+  return records;
+}
+
+/** 启动目录中所有声明为可执行对象的后台服务；旧描述符在迁移完成前明确跳过。 */
+export function startPluginBackgroundServices(host: ToposHost): PluginBackgroundServices {
+  const report =
+    host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
+  return new BackgroundServiceController(serviceRecordsOf(host), backgroundContext(host), report);
 }

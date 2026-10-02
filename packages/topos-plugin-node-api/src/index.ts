@@ -389,7 +389,9 @@ export interface PluginBackgroundServiceHandle {
 }
 
 export interface PluginBackgroundServiceContribution {
-  start(context: PluginBackgroundServiceContext): PluginBackgroundServiceHandle;
+  start(
+    context: PluginBackgroundServiceContext,
+  ): PluginBackgroundServiceHandle | Promise<PluginBackgroundServiceHandle>;
 }
 
 /**

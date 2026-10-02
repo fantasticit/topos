@@ -187,4 +187,76 @@ describe('通用插件后台服务', () => {
     await services.close();
     expect(closed).toEqual(['one', 'two', 'one']);
   });
+
+  it('等待异步启动完成后再收场，不把 Promise 当成服务句柄', async () => {
+    let resolveStart: ((handle: { close(): void }) => void) | undefined;
+    const close = vi.fn();
+    const services = startPluginBackgroundServices(
+      hostWith(
+        backgroundServiceContribution(
+          () =>
+            new Promise((resolve) => {
+              resolveStart = resolve;
+            }),
+        ),
+      ),
+    );
+
+    const closing = services.close();
+    let settled = false;
+    void closing.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    resolveStart?.({ close });
+    await closing;
+
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('异步启动失败被隔离并留下诊断', async () => {
+    const notices: string[] = [];
+    const services = startPluginBackgroundServices(
+      hostWith(
+        backgroundServiceContribution(async () => {
+          throw new Error('async-boom');
+        }),
+        notices,
+      ),
+    );
+
+    await services.close();
+    expect(notices).toEqual([
+      '[topos-host] 插件 @fixture/background 后台服务启动失败：Error: async-boom',
+    ]);
+  });
+
+  it('启动尚未完成时被停用，句柄落地后立即关闭且不会再被占用', async () => {
+    let resolveStart: ((handle: { retain(): () => void; close(): void }) => void) | undefined;
+    const release = vi.fn();
+    const retain = vi.fn(() => release);
+    const close = vi.fn();
+    const services = startPluginBackgroundServices(
+      hostWith(
+        backgroundServiceContribution(
+          () =>
+            new Promise((resolve) => {
+              resolveStart = resolve;
+            }),
+        ),
+      ),
+    );
+
+    const disabled = services.setEnabledPluginIds(new Set());
+    resolveStart?.({ retain, close });
+    await disabled;
+    services.retain()();
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(retain).not.toHaveBeenCalled();
+    expect(release).not.toHaveBeenCalled();
+  });
 });
