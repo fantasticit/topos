@@ -16,7 +16,10 @@ import {
   AUTOMATION_SCHEDULE_TICK_MS,
   automationSchedulerProbeFrom,
   captureAutomationDowntime,
+  schedulerProgressPath,
   startScheduleLoop,
+  startSchedulerProgress,
+  type SchedulerProgressController,
   type ScheduleTimerSeam,
 } from '@topos/plugin-automation/node';
 
@@ -65,6 +68,30 @@ export interface StartupTarget {
   readonly home: string;
   /** 用户目录名。 */
   readonly userId: string;
+}
+
+function startAutomationSchedulerProgress(
+  target: StartupTarget,
+  intervalMs: number,
+  now: () => number,
+  stderr: StderrLike,
+): SchedulerProgressController {
+  return startSchedulerProgress({
+    path: schedulerProgressPath(target.home, target.userId),
+    intervalMs,
+    now,
+    onError: (error: unknown) => {
+      stderr.write(`[topos-host] 定时任务调度状态落盘失败：${String(error)}\n`);
+    },
+  });
+}
+
+function markSchedulerRound(
+  progress: SchedulerProgressController,
+  heartbeat: HeartbeatController,
+): void {
+  progress.markRoundComplete();
+  heartbeat.markScheduled();
 }
 
 /**
@@ -563,6 +590,25 @@ interface WiringParts {
   readonly stopLogging: () => void;
 }
 
+function startDaemonHeartbeat(
+  parts: Pick<WiringParts, 'options' | 'target' | 'argv' | 'stderr'>,
+  now: () => number,
+  scheduleIntervalMs: number,
+): HeartbeatController {
+  const { options, target, argv, stderr } = parts;
+  return startHeartbeat({
+    path: daemonHeartbeatPath(target.home),
+    pid: process.pid,
+    supervision: supervisionFromArgv(argv) === 'platform' ? 'platform' : 'on-demand',
+    now,
+    scheduleIntervalMs,
+    ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
+    onError: (error: unknown) => {
+      stderr.write(`[topos-host] 心跳落盘失败：${String(error)}\n`);
+    },
+  });
+}
+
 /**
  * 探针 → 监听 → 引导凭据 → 停机读数 → 心跳 → 调度循环 → 就绪通知。
  *
@@ -574,7 +620,7 @@ interface WiringParts {
  * 最后一行（否则"可以来连了"这句话在四件东西还没装上时就发出去了）。
  */
 async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
-  const { options, target, argv, host, plugins, lock, restoreRoot, stderr, unwind } = parts;
+  const { options, target, host, plugins, lock, restoreRoot, stderr, unwind } = parts;
   const now = options.now ?? Date.now;
   /*
    * **探针排在开端口之前，第一件事就是它。**
@@ -668,31 +714,18 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * `holdSingleInstance` 那一行真的拿到了，这句话才成立：心跳记录说"它在运行"，
    * 而"它"只可能有一个。
    */
-  const heartbeat = startHeartbeat({
-    path: daemonHeartbeatPath(target.home),
-    pid: process.pid,
-    /*
-     * **写方永远不写 `unknown`**——那一档只属于读方（心跳读不出来时，监管方式同样
-     * 无从谈起）。`supervisionFromArgv` 今天只答两档，但它的返回类型是宽的那一个；
-     * 这里收窄一次而不是断言，是因为断言会在那个函数将来真的答出 `unknown` 时，
-     * 静默写出一份读方判不出监管方式的心跳。
-     */
-    supervision: supervisionFromArgv(argv) === 'platform' ? 'platform' : 'on-demand',
-    now,
-    scheduleIntervalMs: options.scheduleIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS,
-    ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
-    /*
-     * **写注入的那条 stderr，不是 `process.stderr`。** 同一个函数里另外四处写的都是
-     * 注入的那条；这一处漏了的后果是心跳落盘失败**用例看不见**，也不进轮转日志——
-     * 而"心跳写不下去"恰恰是排障时最想知道的那类事实之一。
-     */
-    onError: (error: unknown) => {
-      stderr.write(`[topos-host] 心跳落盘失败：${String(error)}\n`);
-    },
-  });
+  const scheduleIntervalMs = options.scheduleIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS;
+  const heartbeat = startDaemonHeartbeat(parts, now, scheduleIntervalMs);
   unwind.push(() => {
     heartbeat.stop();
   });
+  const schedulerProgress = startAutomationSchedulerProgress(
+    target,
+    scheduleIntervalMs,
+    now,
+    stderr,
+  );
+  unwind.push(() => schedulerProgress.close());
   /*
    * **调度主循环。这里就是本块的 Wire。**
    *
@@ -737,7 +770,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
     ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
     // 见 {@link automationEnabledProbe}：每拍一次，且那条痕要去重。
     enabled: automationEnabled,
-    onRoundComplete: () => heartbeat.markScheduled(),
+    onRoundComplete: () => markSchedulerRound(schedulerProgress, heartbeat),
     onError: (error: unknown) => stderr.write(`[topos-host] 定时任务调度出错：${String(error)}\n`),
   });
   /*

@@ -1313,6 +1313,23 @@ assistant-channels 的进程级运行时由一次 `activate()` 闭包创建：ba
 负责读取会话结果、入队、重试及不可用状态落盘，因此投递状态机与实际发送端保持同一所有者。
 Host 只提供通用 Agent、工作区、模型、扩展槽与存储端口，并按 capability 状态启停后台贡献。
 
+### Automation 调度健康记录的所有权
+
+进程心跳与调度推进是两份不同事实，必须分开落盘：
+
+- core 的 daemon 心跳最终只回答进程生命周期、监管方式与事件循环是否仍在推进；
+- Automation 在用户级插件目录维护 `scheduler-health.json`，记录启动时刻、最后完成轮次、
+  调度间隔与终局状态，并由插件自己的判据判断是否停滞；
+- 迁移按“插件记录先双写 → Automation 探针切读插件记录 → 删除 core 的
+  `lastScheduledEpochMs` / `scheduleIntervalMs` / `schedule-stale`”推进。双写只允许作为迁移步骤，
+  最终不得保留两份调度真相；
+- 记录属于用户作用域，因为任务定义、运行记录与能力启用状态都属于用户作用域。路径为
+  `<home>/users/<userId>/automation/scheduler-health.json`，不得占用平台级 daemon 健康命名空间。
+
+本阶段不为插件新增通用“健康服务”平台原语：当前只有 Automation 一个真实消费者，新增公共
+接缝会把插件领域重新包装进平台。调度循环迁入 background contribution 后，记录写方随循环一起
+归插件；组合根在过渡期只负责把既有循环完成信号双写到新记录。
+
 这些 provider 改为向对应插件拥有的扩展槽贡献实现；host 不再给 core 注册面叠 wrapper。随
 `@topos/plugin-skill` 分发的 `create-topos-plugin` 技能也必须同步改写，否则产品会继续生成旧协议。
 

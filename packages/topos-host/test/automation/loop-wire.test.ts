@@ -14,12 +14,13 @@
  * 于是本文件的断言一律**不许自己调 `daemon.markScheduled()`**：那正是被冒充掉的那一步。
  * 它只推虚拟时钟、只驱动注入的定时器接缝，剩下的必须由产线代码自己走完。
  */
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { parseSchedulerProgress, schedulerProgressPath } from '@topos/plugin-automation/node';
 import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { daemonHeartbeatPath, startDaemon, type DaemonHandle } from '@/main.js';
@@ -136,6 +137,11 @@ describe('调度主循环起在后台服务里', () => {
     }
     await until(() => daemon.heartbeat.snapshot().lastScheduledEpochMs !== null);
     daemon.heartbeat.beat();
+
+    const progress = parseSchedulerProgress(
+      readFileSync(schedulerProgressPath(home, 'local'), 'utf8'),
+    );
+    expect(progress?.lastRoundEpochMs).toBe(clock);
 
     const health = readHealth({ path: daemonHeartbeatPath(home), nowEpochMs: clock });
     expect(health.reason).toBe('healthy');
