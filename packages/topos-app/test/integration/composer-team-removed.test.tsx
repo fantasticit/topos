@@ -23,7 +23,6 @@ import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 
 afterEach(cleanup);
@@ -116,20 +115,5 @@ describe('+ 号菜单里只剩技能一档', () => {
       node.getAttribute('data-plus-item'),
     );
     expect(items).toEqual(['skill']);
-  });
-});
-
-describe('插件页里不再有专家页签', () => {
-  it('页签里没有专家那一格', () => {
-    const view = render(<ConnectorsPane skills={[]} experts={EXPERT_ASSETS} />);
-
-    expect(view.baseElement.querySelector('[data-tab="experts"]')).toBeNull();
-  });
-
-  it('技能与插件两档还在——撤掉的只是专家', () => {
-    const view = render(<ConnectorsPane skills={[]} experts={EXPERT_ASSETS} />);
-
-    expect(view.baseElement.querySelector('[data-tab="skills"]')).not.toBeNull();
-    expect(view.baseElement.querySelector('[data-tab="plugins"]')).not.toBeNull();
   });
 });

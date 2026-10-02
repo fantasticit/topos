@@ -15,7 +15,6 @@ import shell from '@/shared/ui/layout.module.css';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
 import { type ConnectorPort } from '@/features/connectors/model/index.js';
-import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { ExternalAgentCenter } from '@/features/external-agent/ui/ExternalAgentCenter.js';
 import type { ExternalAgentPort } from '@/features/external-agent/model/types.js';
 import { SummonCatalogPane } from '@/features/skill-catalog/ui/SummonCatalog.js';
@@ -33,11 +32,6 @@ const capabilities: CapabilityRow[] = Array.from({ length: 6 }, (_, index) => ({
   packageName: `@topos/plugin-${String(index)}`,
   enabled: true,
   selfEnabled: true,
-}));
-
-const skills: readonly ListedAsset[] = Array.from({ length: 6 }, (_, index) => ({
-  name: `skill-${String(index)}`,
-  description: '一份技能的适用时机。',
 }));
 
 const agentCards: readonly SummonCard[] = Array.from({ length: 18 }, (_, index) => {
@@ -175,8 +169,6 @@ createRoot(document.getElementById('root') as HTMLElement).render(
       <div className={shell.body} data-page-body="plugins">
         <ConnectorsPane
           capabilities={capabilities}
-          skills={skills}
-          experts={[]}
           mcp={mcp}
           connectors={connectors}
           defaultTab="plugins"

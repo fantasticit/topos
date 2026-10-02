@@ -8,18 +8,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-const counts = vi.hoisted(() => ({ catalog: 0, categories: 0 }));
-
-vi.mock('@/features/skill-catalog/index.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/features/skill-catalog/index.js')>();
-  return {
-    ...actual,
-    catalogItemsOf: (...args: Parameters<typeof actual.catalogItemsOf>) => {
-      counts.catalog += 1;
-      return actual.catalogItemsOf(...args);
-    },
-  };
-});
+const counts = vi.hoisted(() => ({ categories: 0 }));
 
 vi.mock('@/features/skill-catalog/model/summon-catalog.js', async (importOriginal) => {
   const actual =
@@ -33,12 +22,10 @@ vi.mock('@/features/skill-catalog/model/summon-catalog.js', async (importOrigina
   };
 });
 
-const { ConnectorsPane } = await import('@/app/composition/AppPanes.js');
 const { SummonCatalogPane } = await import('@/features/skill-catalog/ui/SummonCatalog.js');
 
 afterEach(() => {
   cleanup();
-  counts.catalog = 0;
   counts.categories = 0;
 });
 
@@ -52,16 +39,6 @@ function underRerenderingParent(child: () => React.ReactNode): () => void {
   render(<Parent />);
   return () => act(() => bump());
 }
-
-const SKILLS = [{ name: 'research', description: '检索资料' }];
-
-it('技能页：父组件重渲时不重新筛目录', () => {
-  const bump = underRerenderingParent(() => <ConnectorsPane defaultTab="skills" skills={SKILLS} />);
-  counts.catalog = 0;
-  bump();
-  bump();
-  expect(counts.catalog).toBe(0);
-});
 
 it('专家目录：父组件重渲时不重新分类', () => {
   const cards: never[] = [];

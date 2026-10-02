@@ -22,7 +22,6 @@ import userEvent from '@testing-library/user-event';
 import type { SummonRef } from '@topos/core/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import { SummonCatalogPane } from '@/features/skill-catalog/index.js';
 import type { SummonPort } from '@/features/skill-catalog/application/use-summon.js';
 import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
@@ -73,10 +72,6 @@ function portOf(patch: Partial<SummonPort> = {}): SummonPort {
   };
 }
 
-function tabsOf(container: HTMLElement): (string | null)[] {
-  return [...container.querySelectorAll('[data-tab]')].map((node) => node.getAttribute('data-tab'));
-}
-
 /**
  * **目录本身现在直接渲染，不再套一层页面。**
  *
@@ -101,58 +96,6 @@ function renderCatalog(
     />,
   );
 }
-
-describe('页签', () => {
-  it('不给召唤能力时只保留插件目录', () => {
-    const view = render(<ConnectorsPane skills={[]} experts={[]} />);
-
-    expect(tabsOf(view.container)).toEqual(['plugins']);
-  });
-
-  /**
-   * **召唤那两档搬走了**（`topos-agent-ia` 第 4 步）：已安装的 Agent 落
-   * 「智能体 → Agent」，已安装的小队落「智能体 → Agent 小队」。这一页现在只回答
-   * 「装了什么扩展能力」，不再同时回答「我有哪些 Agent」——同一个名字在两页上各
-   * 出现一次，用户得先猜去哪一页。
-   */
-  it('装得到 Agent 也不在插件页上多出页签——目录由各自插件界面承载', () => {
-    const view = render(<ConnectorsPane skills={[]} summon={portOf()} />);
-
-    expect(tabsOf(view.container)).toEqual(['plugins']);
-  });
-
-  /**
-   * **技能那一档摆在「插件」页上**（`topos-agent-ia` 第 2 步）。
-   *
-   * 它从前只在「专家与技能」那一页上，而那一页整个要撤。断言落在页签清单上，
-   * 不落在标签上写的字——`no-presentation-assertion` 不许断言文案。
-   *
-   * **顺序也钉住**：插件在前、技能在后（屏 UX-01）。两档换了位置不是小事，
-   * 用户对一级页签的记忆是位置不是名字。
-   */
-  it('插件页不再内置技能页签', () => {
-    const view = render(<ConnectorsPane page="plugins" skills={[]} experts={[]} />);
-
-    expect(tabsOf(view.container)).toEqual(['plugins']);
-  });
-
-  /**
-   * **目录页自己重新取一次。**
-   *
-   * `summon-commands.ts` 上写着「每次打开选择器都重新取……模型可以在会话中途装上
-   * 一个新的专家包」——那句话在 `/` 与 `+` 两条路上成立，在目录页这条路上此前不成立：
-   * 用户让模型装完一个专家包，打开「专家」页签，那位不在，敲一下 `/` 才会出现。
-   *
-   * 断言落在**页签露面的那一刻**而不是点击某个页签：一位都装不到时那一档整个不摆，
-   * 于是"点进去再刷新"这条路对刚装上的第一个包永远走不通。
-   */
-  it('插件目录不再替 Agent 目录触发刷新', () => {
-    const onOpen = vi.fn();
-    render(<ConnectorsPane skills={[]} summon={portOf({ onOpen })} />);
-
-    expect(onOpen).not.toHaveBeenCalled();
-  });
-});
 
 describe('卡片', () => {
   async function openExperts(port: SummonPort = portOf()) {

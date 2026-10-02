@@ -11,6 +11,7 @@ import './gallery.css';
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
 
 const report = {
+  diagnostics: [],
   endpoint: {
     configured: true,
     missing: [],

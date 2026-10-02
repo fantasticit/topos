@@ -182,7 +182,7 @@ function SkillInstaller(props: {
   );
 }
 
-function SkillCatalog(props: {
+export function SkillCatalog(props: {
   readonly client: PluginSurfaceClient;
   readonly listing: SkillSurfaceWorkspaceListing;
 }) {

@@ -17,7 +17,7 @@ export function renderAutomationSurface(bridge: HostBridge, options: SurfaceOpti
       context={{
         bridge,
         workspaceId: 'ws-1',
-        workspaces: options.workspaces ?? [{ id: 'ws-1', name: '工作区', root: '/workspace' }],
+        workspaces: options.workspaces ?? [{ id: 'ws-1', name: '工作区' }],
         models: options.models ?? [],
         assets: options.assets ?? [],
         summons: options.summons ?? [],
