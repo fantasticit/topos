@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MCP 服务隔离 Surface 初稿</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --background: 240 6% 95%;
+        --foreground: 240 6% 11%;
+        --card: 0 0% 100%;
+        --muted: 240 6% 91%;
+        --border: 240 6% 84%;
+        --accent: 211 100% 44%;
+        --green: 145 63% 32%;
+        --rose: 3 79% 52%;
+        --amber: 32 95% 38%;
+      }
+
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --background: 0 0% 0%;
+        --foreground: 240 6% 96%;
+        --card: 240 6% 11%;
+        --muted: 240 6% 16%;
+        --border: 240 6% 24%;
+        --accent: 211 100% 64%;
+        --green: 145 58% 55%;
+        --rose: 3 82% 66%;
+        --amber: 38 92% 58%;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+        font-size: 15px;
+        line-height: 1.55;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid hsl(var(--accent));
+        outline-offset: 2px;
+      }
+
+      .shell {
+        min-height: 100vh;
+        padding: 48px clamp(28px, 4vw, 56px);
+      }
+
+      .head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 30px;
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.022em;
+      }
+
+      .intro {
+        max-width: 68ch;
+        margin-top: 7px;
+        color: hsl(var(--foreground) / 0.67);
+      }
+
+      .actions,
+      .row-actions,
+      .facts {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .button {
+        min-height: 34px;
+        padding: 6px 13px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 10px;
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+        cursor: pointer;
+      }
+
+      .button.primary {
+        border-color: hsl(var(--accent));
+        background: hsl(var(--accent));
+        color: white;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+
+      .search {
+        width: min(360px, 100%);
+        min-height: 36px;
+        padding: 7px 12px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 10px;
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+      }
+
+      .summary {
+        color: hsl(var(--foreground) / 0.62);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .list {
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: 14px;
+        background: hsl(var(--card));
+      }
+
+      .server {
+        display: grid;
+        grid-template-columns: minmax(190px, 1.3fr) minmax(200px, 1fr) auto;
+        align-items: center;
+        gap: 22px;
+        padding: 18px 20px;
+        border-top: 1px solid hsl(var(--border));
+      }
+
+      .server:first-child {
+        border-top: 0;
+      }
+
+      .identity {
+        display: grid;
+        grid-template-columns: 36px minmax(0, 1fr);
+        align-items: center;
+        gap: 12px;
+      }
+
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: hsl(var(--muted));
+        color: hsl(var(--foreground) / 0.76);
+        font-weight: 700;
+      }
+
+      h2 {
+        overflow-wrap: anywhere;
+        font-size: 15px;
+        font-weight: 640;
+      }
+
+      code,
+      .endpoint {
+        color: hsl(var(--foreground) / 0.58);
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+
+      .state {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+      }
+
+      .state::before {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+        content: '';
+      }
+
+      .state.ok {
+        color: hsl(var(--green));
+      }
+
+      .state.off {
+        color: hsl(var(--foreground) / 0.55);
+      }
+
+      .state.error {
+        color: hsl(var(--rose));
+      }
+
+      .issue {
+        margin-top: 4px;
+        color: hsl(var(--rose));
+        font-size: 12px;
+      }
+
+      .row-actions {
+        justify-content: flex-end;
+      }
+
+      .row-actions .button {
+        min-height: 30px;
+        padding: 4px 10px;
+      }
+
+      .note {
+        margin-top: 18px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: hsl(var(--muted));
+        color: hsl(var(--foreground) / 0.72);
+        font-size: 13px;
+      }
+
+      @media (max-width: 720px) {
+        .shell {
+          width: 100%;
+          max-width: 100vw;
+          overflow-x: hidden;
+          padding: 30px 20px;
+        }
+
+        .head,
+        .toolbar {
+          min-width: 0;
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .actions {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .actions .button {
+          min-width: 0;
+          padding-inline: 8px;
+        }
+
+        .server {
+          grid-template-columns: 1fr;
+          gap: 12px;
+          padding: 16px;
+        }
+
+        .row-actions {
+          justify-content: flex-start;
+        }
+      }
+
+      :root[data-narrow='true'],
+      :root[data-narrow='true'] body {
+        width: 390px;
+        max-width: 390px;
+        overflow-x: hidden;
+      }
+
+      :root[data-narrow='true'] .shell {
+        width: 390px;
+        max-width: 390px;
+        overflow-x: hidden;
+        padding: 30px 20px;
+      }
+
+      :root[data-narrow='true'] .head,
+      :root[data-narrow='true'] .toolbar {
+        min-width: 0;
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      :root[data-narrow='true'] .actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      :root[data-narrow='true'] .actions .button {
+        min-width: 0;
+        padding-inline: 8px;
+      }
+
+      :root[data-narrow='true'] .server {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 16px;
+      }
+
+      :root[data-narrow='true'] .row-actions {
+        justify-content: flex-start;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition: none !important;
+        }
+      }
+    </style>
+    <script>
+      const theme = new URLSearchParams(location.search).get('theme');
+      const narrow = new URLSearchParams(location.search).get('narrow');
+      if (theme === 'dark') document.documentElement.dataset.theme = 'dark';
+      if (narrow === 'true') document.documentElement.dataset.narrow = 'true';
+    </script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="head">
+        <div>
+          <h1>MCP 服务</h1>
+          <p class="intro">
+            连接外部工具服务。新增或修改连接后，先完成测试，再决定是否在运行中启用。
+          </p>
+        </div>
+        <div class="actions">
+          <button class="button">导入配置</button>
+          <button class="button primary">添加服务</button>
+        </div>
+      </header>
+
+      <section aria-label="服务目录">
+        <div class="toolbar">
+          <input class="search" aria-label="搜索服务" placeholder="搜索服务名称或地址" />
+          <span class="summary">3 个服务 · 1 个需要处理</span>
+        </div>
+
+        <div class="list">
+          <article class="server">
+            <div class="identity">
+              <span class="mark" aria-hidden="true">D</span>
+              <div>
+                <h2>设计资料库</h2>
+                <code>design-library</code>
+              </div>
+            </div>
+            <div>
+              <div class="state ok">已启用</div>
+              <div class="endpoint">http://127.0.0.1:8787/mcp</div>
+            </div>
+            <div class="row-actions">
+              <button class="button">查看工具</button>
+              <button class="button">管理</button>
+            </div>
+          </article>
+
+          <article class="server">
+            <div class="identity">
+              <span class="mark" aria-hidden="true">R</span>
+              <div>
+                <h2>本地代码检索</h2>
+                <code>repo-search</code>
+              </div>
+            </div>
+            <div>
+              <div class="state off">未启用</div>
+              <div class="endpoint">node ./tools/search-server.mjs</div>
+            </div>
+            <div class="row-actions">
+              <button class="button">测试并启用</button>
+              <button class="button">管理</button>
+            </div>
+          </article>
+
+          <article class="server">
+            <div class="identity">
+              <span class="mark" aria-hidden="true">K</span>
+              <div>
+                <h2>知识检索</h2>
+                <code>knowledge-search</code>
+              </div>
+            </div>
+            <div>
+              <div class="state error">连接失败</div>
+              <div class="issue">服务没有响应 · 检查地址或凭据后重新测试</div>
+            </div>
+            <div class="row-actions">
+              <button class="button">重新测试</button>
+              <button class="button">管理</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <p class="note">
+        插件停用或后台服务断开时，此页面保留只读说明，不显示无法执行的操作。凭据只显示来源，不回显原值。
+      </p>
+    </main>
+  </body>
+</html>

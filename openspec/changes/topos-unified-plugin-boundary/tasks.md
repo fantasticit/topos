@@ -147,6 +147,7 @@
 - [x] 7.4 迁移 `@topos/plugin-image-understanding`。
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。
 - [ ] 7.6 迁移 `@topos/plugin-mcp`。
+  - [x] MCP 服务整页 route surface 的 UX 前置基线已归档为 S-MCP-01 v1：保持目录、搜索、添加、导入、编辑、测试后启用、查看工具、取消与凭据不回显的既有顺序，覆盖亮暗主题、390px、长文本、键盘、加载/空态/失败/停用、三帧反馈和减少动态效果；三张图片、可编辑 HTML 与 spec 先于实现单独提交。
 - [x] 7.7 迁移 `@topos/plugin-wiki`。
 - [x] 7.8 迁移 `@topos/plugin-automation`。
   - [x] Automation 诊断导出 settings surface 的 UX 前置基线已归档为 S-AUTOMATION-01 v1：保持既有说明、选择、筛选、分组、取消、结果与失败顺序，覆盖平台诊断共存、亮暗主题、390px、键盘、三帧反馈、减少动态效果与通用失败隔离；图片、可编辑 HTML 与 spec 单独提交后再进入实现。
