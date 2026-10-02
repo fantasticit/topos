@@ -387,6 +387,7 @@ describe('automation 真的接进了插件命令贡献', () => {
       env: {},
       runtime,
       userId: USER,
+      workspaceId: '',
       now: () => NOW,
       isProcessAlive: (pid) => pid === LIVE_PID,
     });

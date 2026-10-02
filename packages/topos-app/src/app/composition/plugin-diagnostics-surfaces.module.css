@@ -1,0 +1,10 @@
+.surface {
+  width: 100%;
+  min-height: 32rem;
+}
+
+@media (max-width: 640px) {
+  .surface {
+    min-height: 38rem;
+  }
+}

@@ -28,6 +28,10 @@ import {
 import { ControlError as HostError } from '@topos/core/plugin-control';
 import type { AutomationOwner } from './host-context.js';
 import { asRecord, requiredString } from '@topos/core/plugin-control';
+import { collectDiagnosticsTargets } from './diagnostics/targets.js';
+import { createDiagnostics } from './diagnostics/export.js';
+import { selectionOf } from './diagnostics/selection.js';
+import type { DiagnosticsContext } from './diagnostics/context.js';
 
 export const AUTOMATION_METHODS = [
   'automation.list',
@@ -36,6 +40,9 @@ export const AUTOMATION_METHODS = [
   'automation.delete',
   'automation.runs',
   'automation.run',
+  'automation.diagnostics.targets',
+  'automation.diagnostics.export',
+  'automation.diagnostics.reveal-export',
 ] as const;
 
 export type AutomationNextRun =
@@ -271,7 +278,35 @@ export function handleAutomation(
   );
 }
 
+function diagnosticsHostOf(host: AutomationOwner): DiagnosticsContext {
+  const candidate = host as Partial<DiagnosticsContext>;
+  if (candidate.platform?.diagnostics === undefined || typeof candidate.pid !== 'number') {
+    throw new HostError(
+      'AUTOMATION_DIAGNOSTICS_UNAVAILABLE',
+      '当前宿主没有提供诊断信息访问能力，无法完成该操作。请在桌面应用中重试。',
+    );
+  }
+  return candidate as DiagnosticsContext;
+}
+
+async function handleAutomationControl(
+  host: AutomationOwner,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<unknown> {
+  if (method === 'automation.diagnostics.targets') {
+    return collectDiagnosticsTargets(diagnosticsHostOf(host));
+  }
+  if (method === 'automation.diagnostics.export') {
+    return createDiagnostics(diagnosticsHostOf(host)).export(selectionOf(params));
+  }
+  if (method === 'automation.diagnostics.reveal-export') {
+    return createDiagnostics(diagnosticsHostOf(host)).reveal();
+  }
+  return handleAutomation(host, method, params);
+}
+
 export const automationControl = {
   methods: AUTOMATION_METHODS,
-  handle: handleAutomation,
+  handle: handleAutomationControl,
 } satisfies ControlContribution<AutomationOwner>;

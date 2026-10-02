@@ -68,6 +68,7 @@ const SURFACE_KEYS = [
   'entry',
   'lifecycle',
   'conversationVisibility',
+  'settingsPlacement',
 ] as const;
 const SURFACE_SLOTS = [
   'route',
@@ -215,6 +216,17 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   if (conversationVisibility !== undefined && slot !== 'conversation-overlay') {
     return fail(`${name}.conversationVisibility 只允许用于 conversation-overlay 槽。`);
   }
+  const settingsPlacement =
+    raw.settingsPlacement === undefined
+      ? undefined
+      : memberOf(
+          raw.settingsPlacement,
+          ['plugin', 'diagnostics'] as const,
+          `${name}.settingsPlacement`,
+        );
+  if (settingsPlacement !== undefined && slot !== 'settings') {
+    return fail(`${name}.settingsPlacement 只允许用于 settings 槽。`);
+  }
   return Object.freeze({
     id: stringOf(raw.id, `${name}.id`),
     title: stringOf(raw.title, `${name}.title`),
@@ -224,6 +236,7 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
     entry: packagePathOf(raw.entry, `${name}.entry`),
     lifecycle,
     ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
+    ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
   });
 }
 

@@ -774,7 +774,7 @@ Skill 整页迁入隔离 surface 时**不重做视觉与信息架构**。以下�
 
 Automation 的主 route 已运行在隔离 surface；剩余的诊断导出仍由 App 直接 import 插件 React 组件。
 本轮只切断执行域，不重做诊断页信息架构。以下图片固定迁移对照：**S-AUTOMATION-01，v1，
-2026-10-01，UX 初稿，待实现对照**。可编辑源为
+2026-10-01，UX 初稿，已完成首轮实现对照**。可编辑源为
 `assets/automation-diagnostics-surface-v1.html`，图片不包含真实提示词、对话、工作区、路径或凭据。
 
 ![S-AUTOMATION-01：Automation 诊断导出 settings surface](assets/ux-automation-diagnostics-surface-v1.png)
@@ -804,6 +804,12 @@ Automation 的主 route 已运行在隔离 surface；剩余的诊断导出仍由
 | 成功结果、失败与 reveal     | 既有组件行为 + 暗色失败态 | 旧路径先撤；数量/体积/路径可读；无能力不摆按钮             |
 | 加载、断连、停用与崩溃      | S-APP-01 / S-APP-02       | 平台诊断不受影响；重连换新 session/MessagePort             |
 | 390px、长文本、键盘与少动效 | 基线响应式与三帧说明      | 单列、可见焦点、可复制路径、即时状态切换且不依赖颜色或位移 |
+
+首轮实现记录（2026-10-01）：manifest 以 `settingsPlacement: diagnostics` 声明放置位置，App
+按 catalog 通用筛选并交给 `PluginSurfaceHost`，Automation 构建第二个隔离 HTML；清单、导出、揭示
+全部改走带 surface session 的 `control.call`，不再调用 Host 专用诊断 RPC。App 源码中的 Automation
+诊断组件、类型和动态 import 已清零。平台诊断与插件诊断仍位于同一滚动正文，但插件加载失败只占用
+自己的通用容器，不影响平台自检、失败运行与对话回放。
 
 ### 12.6 surface 资源交付
 

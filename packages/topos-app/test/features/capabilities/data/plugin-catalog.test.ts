@@ -35,6 +35,7 @@ describe('通用插件目录', () => {
             slot: 'settings',
             layout: 'panel',
             lifecycle: 'management',
+            settingsPlacement: 'diagnostics',
           },
           {
             id: 'fixture-observer',
@@ -57,7 +58,11 @@ describe('通用插件目录', () => {
       }),
     ]);
     expect(activeCatalogSurfaces(rows, 'settings')).toEqual([
-      expect.objectContaining({ id: 'fixture-settings', lifecycle: 'management' }),
+      expect.objectContaining({
+        id: 'fixture-settings',
+        lifecycle: 'management',
+        settingsPlacement: 'diagnostics',
+      }),
     ]);
     expect(activeCatalogSurfaces(rows, 'conversation-overlay')).toEqual([
       expect.objectContaining({

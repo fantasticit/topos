@@ -22,7 +22,6 @@
  * 宿主日后多给一位、少给一位都不该让这一屏白掉。缺席的计数取 0、缺席的文字取空串，
  * 而**界面据空串决定不摆那一格**——不是摆一个编出来的默认值。
  */
-import type { HostBridge } from '@topos/ui/rpc.js';
 import type {
   DiagnosticsExportView,
   DiagnosticsSelectionView,
@@ -31,9 +30,13 @@ import type {
   DiagnosticsTaskTargetView,
 } from '../model/diagnostics-view.js';
 
-export const DIAGNOSTICS_TARGETS = 'diagnostics.targets';
-export const DIAGNOSTICS_EXPORT = 'diagnostics.export';
-export const DIAGNOSTICS_REVEAL_EXPORT = 'diagnostics.reveal-export';
+export const DIAGNOSTICS_TARGETS = 'automation.diagnostics.targets';
+export const DIAGNOSTICS_EXPORT = 'automation.diagnostics.export';
+export const DIAGNOSTICS_REVEAL_EXPORT = 'automation.diagnostics.reveal-export';
+
+export interface DiagnosticsControlPort {
+  callControl(method: string, params?: Record<string, unknown>): Promise<unknown>;
+}
 
 function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -77,8 +80,10 @@ function sessionTargetOf(raw: Record<string, unknown>): DiagnosticsSessionTarget
 }
 
 /** 拉一张可挑的清单。**标识为空的行一律丢掉**——勾不中的一行只会让人以为界面坏了。 */
-export async function loadDiagnosticsTargets(bridge: HostBridge): Promise<DiagnosticsTargetsView> {
-  const raw = recordOf(await bridge.call(DIAGNOSTICS_TARGETS, {}));
+export async function loadDiagnosticsTargets(
+  port: DiagnosticsControlPort,
+): Promise<DiagnosticsTargetsView> {
+  const raw = recordOf(await port.callControl(DIAGNOSTICS_TARGETS, {}));
   return {
     tasks: rowsOf(raw.tasks)
       .map(taskTargetOf)
@@ -99,7 +104,7 @@ export async function loadDiagnosticsTargets(bridge: HostBridge): Promise<Diagno
  * 文件在哪，而那比报一次失败糟得多。
  */
 export async function exportDiagnostics(
-  bridge: HostBridge,
+  port: DiagnosticsControlPort,
   selection: DiagnosticsSelectionView,
 ): Promise<DiagnosticsExportView> {
   /*
@@ -110,7 +115,7 @@ export async function exportDiagnostics(
    * 机器上的全部任务正文。
    */
   const raw = recordOf(
-    await bridge.call(DIAGNOSTICS_EXPORT, {
+    await port.callControl(DIAGNOSTICS_EXPORT, {
       taskIds: [...selection.taskIds],
       sessionIds: [...selection.sessionIds],
     }),
@@ -137,6 +142,6 @@ export async function exportDiagnostics(
 }
 
 /** 打开诊断信息所在的位置。**回执不看**：能不能打开由宿主说，失败会抛。 */
-export async function revealDiagnostics(bridge: HostBridge): Promise<void> {
-  await bridge.call(DIAGNOSTICS_REVEAL_EXPORT, {});
+export async function revealDiagnostics(port: DiagnosticsControlPort): Promise<void> {
+  await port.callControl(DIAGNOSTICS_REVEAL_EXPORT, {});
 }

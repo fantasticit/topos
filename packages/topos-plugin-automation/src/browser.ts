@@ -5,3 +5,10 @@ export const AUTOMATION_SURFACE = {
   title: '定时任务',
   icon: 'calendar-clock',
 } as const;
+
+export const AUTOMATION_DIAGNOSTICS_SURFACE = {
+  id: 'automation-diagnostics',
+  capabilityId: 'automation',
+  title: '定时任务诊断',
+  icon: 'first-aid-kit',
+} as const;

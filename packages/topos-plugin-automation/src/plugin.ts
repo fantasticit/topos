@@ -4,7 +4,7 @@ import {
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
 
-import { AUTOMATION_SURFACE } from './browser.js';
+import { AUTOMATION_DIAGNOSTICS_SURFACE, AUTOMATION_SURFACE } from './browser.js';
 import { automationCliCommand } from './node/cli-command.js';
 import { AUTOMATION_METHODS, automationControl } from './node/control.js';
 import { automationPromptDir } from './node/prompts.js';
@@ -27,6 +27,15 @@ const plugin: ToposPluginModule = Object.freeze({
         definition: AUTOMATION_SURFACE,
         entry: './surface/entry.js',
         export: 'automationSurface',
+      }),
+    );
+    registrar.register(
+      'surface',
+      AUTOMATION_DIAGNOSTICS_SURFACE.id,
+      Object.freeze({
+        definition: AUTOMATION_DIAGNOSTICS_SURFACE,
+        entry: './surface/diagnostics/entry.js',
+        export: 'mountAutomationDiagnosticsSurface',
       }),
     );
     registrar.register(

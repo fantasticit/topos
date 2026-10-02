@@ -19,7 +19,11 @@ describe('定时任务插件入口', () => {
       ['control', 'automation.delete'],
       ['control', 'automation.runs'],
       ['control', 'automation.run'],
+      ['control', 'automation.diagnostics.targets'],
+      ['control', 'automation.diagnostics.export'],
+      ['control', 'automation.diagnostics.reveal-export'],
       ['surface', 'automation'],
+      ['surface', 'automation-diagnostics'],
       ['background-service', 'automation-scheduler'],
       ['cli-command', 'automation'],
     ]);

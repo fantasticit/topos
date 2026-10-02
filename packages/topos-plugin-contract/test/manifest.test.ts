@@ -227,6 +227,7 @@ describe('统一插件清单', () => {
               layout: 'panel',
               entry: 'dist/surfaces/settings.html',
               lifecycle: 'management',
+              settingsPlacement: 'diagnostics',
             },
             {
               id: 'fixture-observer',
@@ -267,6 +268,7 @@ describe('统一插件清单', () => {
         layout: 'panel',
         entry: 'dist/surfaces/settings.html',
         lifecycle: 'management',
+        settingsPlacement: 'diagnostics',
       },
       {
         id: 'fixture-observer',
@@ -279,6 +281,38 @@ describe('统一插件清单', () => {
         conversationVisibility: 'pinned',
       },
     ]);
+  });
+
+  it('拒绝在非 settings 界面上声明设置区放置位置', () => {
+    expect(() =>
+      parseToposPluginManifest(
+        manifest({
+          declares: {
+            tools: [],
+            prompts: [],
+            controls: [],
+            surfaces: [
+              {
+                id: 'fixture-route',
+                title: '夹具页面',
+                icon: 'puzzle',
+                slot: 'route',
+                layout: 'page',
+                entry: 'dist/surfaces/index.html',
+                lifecycle: 'runtime',
+                settingsPlacement: 'diagnostics',
+              },
+            ],
+            appActions: [],
+            events: [],
+            interceptors: [],
+            backgroundServices: [],
+            providedSlots: [],
+            consumedSlots: [],
+          },
+        }),
+      ),
+    ).toThrow(/settingsPlacement.*settings/);
   });
 
   it('解析与行为入口分离的迁移入口及精确旧数据选择器', () => {

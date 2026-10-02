@@ -30,6 +30,7 @@ type PluginCatalogSource = (typeof SOURCES)[number];
 export type PluginCatalogSlot = (typeof SLOTS)[number];
 type PluginCatalogLayout = (typeof LAYOUTS)[number];
 type PluginCatalogLifecycle = (typeof LIFECYCLES)[number];
+export type PluginCatalogSettingsPlacement = 'plugin' | 'diagnostics';
 
 export interface PluginCatalogSurface {
   readonly pluginId: string;
@@ -41,6 +42,7 @@ export interface PluginCatalogSurface {
   readonly layout: PluginCatalogLayout;
   readonly lifecycle: PluginCatalogLifecycle;
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
+  readonly settingsPlacement?: PluginCatalogSettingsPlacement | undefined;
 }
 
 export interface PluginCatalogRow {
@@ -101,6 +103,9 @@ function surfaceOf(
     lifecycle,
     conversationVisibility:
       slot === 'conversation-overlay' && row.conversationVisibility === 'pinned' ? 'pinned' : 'all',
+    ...(slot === 'settings' && row.settingsPlacement === 'diagnostics'
+      ? { settingsPlacement: 'diagnostics' as const }
+      : {}),
   };
 }
 

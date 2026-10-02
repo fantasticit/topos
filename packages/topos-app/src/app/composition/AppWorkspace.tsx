@@ -9,7 +9,8 @@ import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selecti
 
 import { type AppProps } from '@/app/app-props.js';
 import { AppProviders } from '@/app/composition/AppProviders.js';
-import { LazyAppSettings, LazyAutomationDiagnostics } from '@/app/composition/lazy-overlays.js';
+import { LazyAppSettings } from '@/app/composition/lazy-overlays.js';
+import { pluginDiagnosticsSurfacesOf } from '@/app/composition/PluginDiagnosticsSurfaces.js';
 import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
 import {
@@ -334,6 +335,7 @@ export function AppWorkspace(props: AppProps) {
    */
   const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
   const appearance = useMemo(() => appearanceSurfacePortOf(state, dispatch), [state, dispatch]);
+  const diagnosticSurfaces = pluginDiagnosticsSurfacesOf(appearance, bridge, live.pluginCatalog);
   const conversationOverlays = useConversationOverlaySurfaces(
     live.pluginCatalog,
     current?.presentation?.pinned === true,
@@ -497,7 +499,7 @@ export function AppWorkspace(props: AppProps) {
                   externalAgents={external.port}
                   {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
                     diagnostics: diagnostics,
-                    diagnosticsExtensions: <LazyAutomationDiagnostics bridge={bridge} />,
+                    diagnosticsExtensions: diagnosticSurfaces,
                     models: models,
                     modelChannels: modelChannels,
                     currentModelId: currentModelId,

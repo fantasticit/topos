@@ -7,7 +7,6 @@ import {
 import { handleLibrary } from './library-control.js';
 import { submitFrom } from './session-submit-rpc.js';
 import { sessionIsEmpty } from './session-empty.js';
-import { builtinControls } from './plugin-controls.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
@@ -38,7 +37,6 @@ import {
   updateQueued,
 } from './run-queue.js';
 import { handleCapability } from './capability-rpc.js';
-import { DIAGNOSTICS_METHODS, handleDiagnostics } from './diagnostics-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { handleModel, MODEL_METHODS } from './model-rpc.js';
 import { foldOptionsOf, runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
@@ -385,22 +383,6 @@ const METHODS: Record<string, MethodHandler> = {
    * 这里一行都不用改。
    */
   ...bindMethods(['capability.list', 'capability.set', 'capability.set-model'], handleCapability),
-  /*
-   * **定时任务五条**：列 / 读 / 存 / 删 / 看某一条的运行记录。
-   *
-   * 每一条的回执都带着「后台服务在不在」，而那个答案是**推导出来的**：桌面宿主
-   * （`main.ts`）装了探针、调度主循环真的在推进，于是它答"在"；命令行那一路没有
-   * 后台服务这回事，于是它答 `unavailable`——**存得进去、但不会跑**。这句话由那一格
-   * 说出来，理由与形状写在 `automation-rpc.ts` 与 `@topos/plugin-automation` 的
-   * `node/wiring.ts` 文件头。
-   */
-  ...Object.assign(
-    {},
-    ...builtinControls.map((control) => bindMethods(control.methods, control.handle)),
-  ),
-  // 诊断信息导出三条：挑、导、揭示。此前叫 `automation.export`，改名的理由与形状
-  // 都写在 `diagnostics-rpc.ts` 的文件头（包里如今装着手工开的对话正文）。
-  ...bindMethods(DIAGNOSTICS_METHODS, handleDiagnostics),
   // 设置里的长期记忆管理：用户级与工作区级共用这一组读写入口。
   ...bindMethods(MEMORY_METHODS, handleMemory),
   // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。

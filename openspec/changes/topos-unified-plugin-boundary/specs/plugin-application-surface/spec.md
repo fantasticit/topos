@@ -222,7 +222,7 @@ draining、failed 与 incompatible 状态。状态判据 SHALL 有唯一来源�
 任务工作区与权限设置的既有行为；App SHALL NOT 保留消息通道 DTO、组件、文案、图标或 control 调用。
 
 Automation 诊断迁移基线为 `S-AUTOMATION-01`
-（`assets/ux-automation-diagnostics-surface-v1.png`），状态为“UX 初稿 v1 / 2026-10-01 / 待实现对照”，
+（`assets/ux-automation-diagnostics-surface-v1.png`），状态为“UX 初稿 v1 / 2026-10-01 / 已完成首轮实现对照”，
 可编辑源为 `assets/automation-diagnostics-surface-v1.html`。它 SHALL 固定诊断导出的说明、选择、筛选、
 分组、取消、成功与失败顺序；App SHALL 只承载平台诊断与通用 settings surface 容器。
 

@@ -248,7 +248,6 @@ describe('依赖与层边界', () => {
        */
       '@topos/plugin-subagent/session-id',
       '@topos/plugin-team/cursor',
-      '@topos/plugin-automation/surface/diagnostics/entry.js',
       /*
        * 第二个窄子入口。**同样只有子路径在表上**：成员 `ref` 的格式（造 + 解）住在那一个
        * 模块里，全部 import 都是纯类型。界面引它，是为了让那个格式**只有一份**——上一轮

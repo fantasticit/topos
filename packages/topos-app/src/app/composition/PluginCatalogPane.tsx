@@ -18,7 +18,11 @@ interface SelectedSettings {
 }
 
 function settingsOf(plugin: PluginCatalogRow): PluginCatalogSurface | null {
-  return plugin.surfaces.find((surface) => surface.slot === 'settings') ?? null;
+  return (
+    plugin.surfaces.find(
+      (surface) => surface.slot === 'settings' && surface.settingsPlacement !== 'diagnostics',
+    ) ?? null
+  );
 }
 
 function statusOf(state: PluginCatalogRow['state']): string {

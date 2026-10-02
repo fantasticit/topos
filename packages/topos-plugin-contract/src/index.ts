@@ -22,6 +22,7 @@ export {
   type PluginRuntimeDeclaration,
   type PluginSessionPresentation,
   type PluginSurfaceDeclaration,
+  type PluginSettingsPlacement,
   type PluginSurfaceLayout,
   type PluginSurfaceLifecycle,
   type PluginSurfaceSlot,

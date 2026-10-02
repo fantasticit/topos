@@ -63,6 +63,7 @@ export type PluginSurfaceSlot =
   'route' | 'settings' | 'transcript-card' | 'composer-addon' | 'conversation-overlay';
 export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline';
 export type PluginSurfaceLifecycle = 'runtime' | 'management';
+export type PluginSettingsPlacement = 'plugin' | 'diagnostics';
 
 /** 插件自有的静态界面声明；实现入口始终相对插件包根。 */
 export interface PluginSurfaceDeclaration {
@@ -75,6 +76,8 @@ export interface PluginSurfaceDeclaration {
   readonly lifecycle: PluginSurfaceLifecycle;
   /** 会话观察面是否只在固定展示会话出现；其他槽不得声明。 */
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
+  /** 设置界面进入插件详情或平台诊断区；其他槽不得声明。 */
+  readonly settingsPlacement?: PluginSettingsPlacement | undefined;
 }
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */

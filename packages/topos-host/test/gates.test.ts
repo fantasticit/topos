@@ -257,6 +257,16 @@ describe('审批归属与闸门接线', () => {
       });
       const noWs = await dispatchControl(host, { jsonrpc: '2.0', id: 4, method: 'skill.list' });
       const emptyMethod = await dispatchControl(host, { jsonrpc: '2.0', id: 5, method: '   ' });
+      const legacyAutomation = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 6,
+        method: 'automation.list',
+      });
+      const legacyDiagnostics = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'diagnostics.targets',
+      });
       const listed = await dispatchControl(host, { jsonrpc: '2.0', id: 2, method: 'session.list' });
       expect([
         'error' in unknown,
@@ -264,8 +274,10 @@ describe('审批归属与闸门接线', () => {
         'error' in badParams,
         'error' in noWs,
         'error' in emptyMethod,
+        'error' in legacyAutomation,
+        'error' in legacyDiagnostics,
         'result' in listed,
-      ]).toEqual([true, true, true, true, true, true]);
+      ]).toEqual([true, true, true, true, true, true, true, true]);
     });
   });
 });
