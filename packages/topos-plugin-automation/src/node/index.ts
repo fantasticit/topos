@@ -18,7 +18,14 @@ export {
   type AutomationTaskScan,
 } from './store.js';
 export { createFileAutomationMutationCoordinator } from './task-mutation-coordinator.js';
-export { automationHealthDetail, automationSchedulerStatusOf } from './health.js';
+export {
+  AUTOMATION_HEALTH_REASONS,
+  automationHealthDetail,
+  automationHealthVerdictOf,
+  automationSchedulerStatusOf,
+  type AutomationHealthReason,
+  type AutomationHealthVerdict,
+} from './health.js';
 export {
   AUTOMATION_CONFIG_KEY,
   AUTOMATION_TOOL_NAMES,
@@ -43,6 +50,7 @@ export {
   type AutomationDowntime,
   type AutomationDowntimeProbe,
   type AutomationSchedulerProbe,
+  type AutomationSchedulerProbeOptions,
   type AutomationSchedulerState,
   type AutomationSchedulerStatus,
 } from './wiring.js';
@@ -60,6 +68,7 @@ export {
 export {
   evaluateSchedulerProgress,
   parseSchedulerProgress,
+  readSchedulerProgress,
   schedulerProgressPath,
   serializeSchedulerProgress,
   startSchedulerProgress,
@@ -67,5 +76,6 @@ export {
   type SchedulerProgressLifecycle,
   type SchedulerProgressOptions,
   type SchedulerProgressRecord,
+  type SchedulerProgressReading,
   type SchedulerProgressState,
 } from './scheduler-progress.js';

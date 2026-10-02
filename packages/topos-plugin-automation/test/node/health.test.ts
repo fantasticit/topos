@@ -6,21 +6,21 @@
  * 七条用户可见文案）。断言一律落在**信息量与区分度**上，不落在文案字面
  * （`topos/no-presentation-assertion`）。
  */
-import {
-  evaluateHealth,
-  HEALTH_REASONS,
-  type HeartbeatRecord,
-  type SupervisionKind,
-} from '@topos/core/health';
+import { evaluateHealth, type HeartbeatRecord, type SupervisionKind } from '@topos/core/health';
 import { describe, expect, it } from 'vitest';
 
-import { automationHealthDetail, automationSchedulerStatusOf } from '@/node/health.js';
+import {
+  AUTOMATION_HEALTH_REASONS,
+  automationHealthDetail,
+  automationSchedulerStatusOf,
+} from '@/node/health.js';
 import {
   SCHEDULER_SILENT,
   automationSchedulerProbeFrom,
   resolveSchedulerStatus,
   type AutomationSchedulerStatus,
 } from '@/node/wiring.js';
+import type { SchedulerProgressReading } from '@/node/scheduler-progress.js';
 
 const BEAT_MS = 5_000;
 const TICK_MS = 30_000;
@@ -48,8 +48,27 @@ const present = (overrides: Partial<HeartbeatRecord> = {}) =>
   ({ kind: 'present', record: record(overrides) }) as const;
 
 describe('健康判据接成插件自己的调度探针', () => {
-  const probeFor = async (verdict: ReturnType<typeof judge>): Promise<AutomationSchedulerStatus> =>
-    automationSchedulerProbeFrom(() => verdict)();
+  const freshRecord = () => ({
+    version: 1 as const,
+    startedEpochMs: 1_000,
+    lastRoundEpochMs: 1_000,
+    intervalMs: TICK_MS,
+    lifecycle: 'running' as const,
+  });
+  const freshProgress = (): SchedulerProgressReading => ({
+    kind: 'present',
+    record: freshRecord(),
+  });
+  const probeFor = async (
+    verdict: ReturnType<typeof judge>,
+    progress: SchedulerProgressReading = freshProgress(),
+    nowEpochMs = 1_000,
+  ): Promise<AutomationSchedulerStatus> =>
+    automationSchedulerProbeFrom({
+      readProcessHealth: () => verdict,
+      readSchedulerProgress: () => progress,
+      now: () => nowEpochMs,
+    })();
 
   it('运行、停止与不健康三档一一映射，且不会产出 unavailable', async () => {
     const states = await Promise.all(
@@ -65,8 +84,12 @@ describe('健康判据接成插件自己的调度探针', () => {
   });
 
   it('读判抛错与外层探针抛错复用同一份不健康结果', async () => {
-    const inner = await automationSchedulerProbeFrom(() => {
-      throw new Error('读盘失败');
+    const inner = await automationSchedulerProbeFrom({
+      readProcessHealth: () => {
+        throw new Error('读盘失败');
+      },
+      readSchedulerProgress: freshProgress,
+      now: () => 1_000,
     })();
     const outer = await resolveSchedulerStatus(() => {
       throw new Error('探针失败');
@@ -74,6 +97,25 @@ describe('健康判据接成插件自己的调度探针', () => {
 
     expect(inner).toBe(SCHEDULER_SILENT);
     expect(outer).toBe(SCHEDULER_SILENT);
+  });
+
+  it('调度停滞只认插件记录：core 旧字段不再左右结果', async () => {
+    const now = 1_001 + 3 * TICK_MS;
+    const legacyStale = judge(present({ beatEpochMs: now, lastScheduledEpochMs: 0 }), now);
+    const pluginFresh: SchedulerProgressReading = {
+      kind: 'present',
+      record: { ...freshRecord(), lastRoundEpochMs: now },
+    };
+    const pluginStale: SchedulerProgressReading = {
+      kind: 'present',
+      record: {
+        ...freshRecord(),
+        lastRoundEpochMs: 0,
+      },
+    };
+
+    expect((await probeFor(legacyStale, pluginFresh, now)).state).toBe('running');
+    expect((await probeFor(judgeHealthy('platform'), pluginStale, now)).state).toBe('unhealthy');
   });
 });
 
@@ -140,10 +182,12 @@ describe('说给用户的那一句', () => {
   it('每一档都有话说，且各档说的不是同一句', () => {
     const verdicts = allVerdicts();
 
-    expect([...verdicts.map((one) => one.reason)].sort()).toStrictEqual([...HEALTH_REASONS].sort());
+    expect([...verdicts.map((one) => one.reason)].sort()).toStrictEqual(
+      [...AUTOMATION_HEALTH_REASONS].sort(),
+    );
     const said = verdicts.map(automationHealthDetail);
     expect(said.every((one) => one.length > 0)).toBe(true);
-    expect(new Set(said).size).toBe(HEALTH_REASONS.length);
+    expect(new Set(said).size).toBe(AUTOMATION_HEALTH_REASONS.length);
   });
 
   it('由壳按需拉起时，「健康」这一句里必须多出一段后果，不能与有平台托管时一字不差', () => {
@@ -274,7 +318,7 @@ describe('说给用户的那一句', () => {
 
     // 先确认真的凑齐了六条：退化成一条时 `reduce` 原样返回它，那时门槛恒过。
     expect([...broken.map((one) => one.reason)].sort()).toStrictEqual(
-      [...HEALTH_REASONS.filter((one) => one !== 'healthy'), 'exited'].sort(),
+      [...AUTOMATION_HEALTH_REASONS.filter((one) => one !== 'healthy'), 'exited'].sort(),
     );
     const shared = broken.map(automationHealthDetail).reduce((a, b) => sharedRun(a, b));
 

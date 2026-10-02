@@ -43,7 +43,8 @@ import { daemonHeartbeatPath, parseHeartbeat, type HealthVerdict } from '@topos/
 import { automationRunsDirSegments, type AutomationRunRecord } from '../types.js';
 
 import { createAutomationStore, type AutomationStore } from './store.js';
-import { automationSchedulerStatusOf } from './health.js';
+import { automationHealthVerdictOf, automationSchedulerStatusOf } from './health.js';
+import type { SchedulerProgressReading } from './scheduler-progress.js';
 import { createFileAutomationMutationCoordinator } from './task-mutation-coordinator.js';
 
 /**
@@ -192,10 +193,24 @@ export async function resolveSchedulerStatus(
  *
  * 这里拥有四档翻译与异常降级；组合根只负责提供健康读方，不再定义插件领域工厂。
  */
-export function automationSchedulerProbeFrom(read: () => HealthVerdict): AutomationSchedulerProbe {
+export interface AutomationSchedulerProbeOptions {
+  readonly readProcessHealth: () => HealthVerdict;
+  readonly readSchedulerProgress: () => SchedulerProgressReading;
+  readonly now: () => number;
+}
+
+export function automationSchedulerProbeFrom(
+  options: AutomationSchedulerProbeOptions,
+): AutomationSchedulerProbe {
   return () => {
     try {
-      return automationSchedulerStatusOf(read());
+      return automationSchedulerStatusOf(
+        automationHealthVerdictOf(
+          options.readProcessHealth(),
+          options.readSchedulerProgress(),
+          options.now(),
+        ),
+      );
     } catch {
       return SCHEDULER_SILENT;
     }

@@ -31,9 +31,27 @@
  *
  * 那两件仍归各自的组合根。**只有"这一档该对用户说什么"是一份。**
  */
-import type { HealthReason, HealthVerdict, SupervisionKind } from '@topos/core/health';
+import type { HealthVerdict, SupervisionKind } from '@topos/core/health';
 
 import type { AutomationSchedulerStatus } from './wiring.js';
+import { evaluateSchedulerProgress, type SchedulerProgressReading } from './scheduler-progress.js';
+
+export const AUTOMATION_HEALTH_REASONS = [
+  'absent',
+  'exited',
+  'unreadable',
+  'beat-stale',
+  'schedule-stale',
+  'healthy',
+] as const;
+
+export type AutomationHealthReason = (typeof AUTOMATION_HEALTH_REASONS)[number];
+
+export interface AutomationHealthVerdict {
+  readonly state: 'stopped' | 'running' | 'unhealthy';
+  readonly reason: AutomationHealthReason;
+  readonly supervision: SupervisionKind;
+}
 
 /**
  * **这一句里不许出现一条界面路径。**
@@ -109,7 +127,7 @@ const ON_DEMAND_CONSEQUENCE =
 
 const HEALTHY_BASE = '后台服务运行正常，定时任务将按计划执行。';
 
-const DETAILS: Readonly<Record<Exclude<HealthReason, 'exited' | 'healthy'>, string>> = {
+const DETAILS: Readonly<Record<Exclude<AutomationHealthReason, 'exited' | 'healthy'>, string>> = {
   absent: `后台服务当前未运行，定时任务不会按计划执行。${RESTART_NEEDED}`,
   unreadable: `无法读取后台服务的运行状态，因此定时任务是否会按时执行当前无法确认。${RESTART_NEEDED}${DIAGNOSTICS}`,
   'beat-stale': `后台服务的进程仍在，但已停止上报运行状态，定时任务可能不会按计划执行。${RESTART_NEEDED}${DIAGNOSTICS}`,
@@ -133,7 +151,7 @@ function exitedDetail(supervision: SupervisionKind): string {
 
 /** 一次判定 → 一句给用户看的话。**入参只要判据那两格**，不要整份读数。 */
 export function automationHealthDetail(
-  verdict: Pick<HealthVerdict, 'reason' | 'supervision'>,
+  verdict: Pick<AutomationHealthVerdict, 'reason' | 'supervision'>,
 ): string {
   const { reason, supervision } = verdict;
   if (reason === 'exited') {
@@ -154,6 +172,45 @@ export function automationHealthDetail(
  * 由**没有装探针**推导出来（`resolveSchedulerStatus`）。装上了探针还答 `unavailable`
  * 会让那句推导变成一句假话。
  */
-export function automationSchedulerStatusOf(verdict: HealthVerdict): AutomationSchedulerStatus {
+export function automationSchedulerStatusOf(
+  verdict: AutomationHealthVerdict,
+): AutomationSchedulerStatus {
   return { state: verdict.state, detail: automationHealthDetail(verdict) };
+}
+
+function processVerdictOf(verdict: HealthVerdict): AutomationHealthVerdict | undefined {
+  if (verdict.reason === 'schedule-stale' || verdict.reason === 'healthy') {
+    return undefined;
+  }
+  return {
+    state: verdict.state,
+    reason: verdict.reason,
+    supervision: verdict.supervision,
+  };
+}
+
+export function automationHealthVerdictOf(
+  process: HealthVerdict,
+  scheduler: SchedulerProgressReading,
+  nowEpochMs: number,
+): AutomationHealthVerdict {
+  const processFailure = processVerdictOf(process);
+  if (processFailure !== undefined) {
+    return processFailure;
+  }
+  const common = { supervision: process.supervision } as const;
+  if (scheduler.kind === 'absent') {
+    return { ...common, state: 'stopped', reason: 'absent' };
+  }
+  if (scheduler.kind === 'unreadable') {
+    return { ...common, state: 'unhealthy', reason: 'unreadable' };
+  }
+  const state = evaluateSchedulerProgress(scheduler.record, nowEpochMs);
+  if (state === 'stopped') {
+    return { ...common, state: 'stopped', reason: 'absent' };
+  }
+  if (state === 'stale') {
+    return { ...common, state: 'unhealthy', reason: 'schedule-stale' };
+  }
+  return { ...common, state: 'running', reason: 'healthy' };
 }

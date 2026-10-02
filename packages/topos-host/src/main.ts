@@ -16,6 +16,7 @@ import {
   AUTOMATION_SCHEDULE_TICK_MS,
   automationSchedulerProbeFrom,
   captureAutomationDowntime,
+  readSchedulerProgress,
   schedulerProgressPath,
   startScheduleLoop,
   startSchedulerProgress,
@@ -636,9 +637,13 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    */
   const revokeProbe = provideAutomationScheduler(
     host,
-    automationSchedulerProbeFrom(() =>
-      readHealth({ path: daemonHeartbeatPath(target.home), nowEpochMs: now() }),
-    ),
+    automationSchedulerProbeFrom({
+      readProcessHealth: () =>
+        readHealth({ path: daemonHeartbeatPath(target.home), nowEpochMs: now() }),
+      readSchedulerProgress: () =>
+        readSchedulerProgress(schedulerProgressPath(target.home, target.userId)),
+      now,
+    }),
   );
   unwind.push(revokeProbe);
   const token = mintToken();

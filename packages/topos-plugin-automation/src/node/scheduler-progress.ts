@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { automationTaskDirSegments } from '../types.js';
@@ -15,6 +15,11 @@ export interface SchedulerProgressRecord {
 }
 
 export type SchedulerProgressState = 'running' | 'stale' | 'stopped';
+
+export type SchedulerProgressReading =
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'unreadable' }
+  | { readonly kind: 'present'; readonly record: SchedulerProgressRecord };
 
 export interface SchedulerProgressOptions {
   readonly path: string;
@@ -78,6 +83,21 @@ export function parseSchedulerProgress(text: string): SchedulerProgressRecord | 
     intervalMs: candidate['intervalMs'],
     lifecycle,
   };
+}
+
+export function readSchedulerProgress(target: string): SchedulerProgressReading {
+  let text: string;
+  try {
+    text = readFileSync(target, 'utf8');
+  } catch (error: unknown) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? (error as { readonly code?: unknown }).code
+        : undefined;
+    return code === 'ENOENT' ? { kind: 'absent' } : { kind: 'unreadable' };
+  }
+  const record = parseSchedulerProgress(text);
+  return record === undefined ? { kind: 'unreadable' } : { kind: 'present', record };
 }
 
 export function evaluateSchedulerProgress(
