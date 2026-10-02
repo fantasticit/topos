@@ -1,5 +1,5 @@
 import type { ToposHost } from '../host.js';
-import { assistantStore, type AssistantProfile } from './store.js';
+import { assistantStore, type AssistantProfile } from '@topos/plugin-assistant-channels';
 
 const pending = new WeakMap<ToposHost, Promise<unknown>>();
 

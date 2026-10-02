@@ -1,3 +1,4 @@
+/** 助理档案及其向消息通道连接的路由投影，完整所有权属于本插件。 */
 import { randomUUID } from 'node:crypto';
 import type {
   Connection,

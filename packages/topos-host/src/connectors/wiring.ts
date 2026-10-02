@@ -1,6 +1,7 @@
 import { startAutomationDeliveries } from '@topos/plugin-automation/node/delivery';
-import { assistantRoutingStore, assistantStore } from '../assistants/store.js';
 import {
+  assistantRoutingStore,
+  assistantStore,
   ConnectorEngine,
   ConnectorManager,
   createProviderAdapter,

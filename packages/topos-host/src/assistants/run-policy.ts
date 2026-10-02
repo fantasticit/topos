@@ -1,6 +1,9 @@
-import { createConnectorStore } from '@topos/plugin-assistant-channels';
+import {
+  assistantStore,
+  createConnectorStore,
+  legacyAssistantId,
+} from '@topos/plugin-assistant-channels';
 import type { ToposHost } from '../host.js';
-import { assistantStore, legacyAssistantId } from './store.js';
 
 /** 所有提交共用的助理策略检查，避免本地入口与远程入口产生不同权限。 */
 export async function assistantPolicyFor(host: ToposHost, sessionId: string) {

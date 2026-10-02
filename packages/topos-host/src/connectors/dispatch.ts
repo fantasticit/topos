@@ -1,8 +1,9 @@
 import { createRemoteAnswer, QUESTION_NOTICE_PREFIX } from './remote-interaction.js';
-import { assistantStore, legacyAssistantId } from '../assistants/store.js';
 import type { AgentRequest } from '@topos/core';
 import {
+  assistantStore,
   createConnectorStore,
+  legacyAssistantId,
   type Binding,
   type Connection,
   type ConnectorAttachment,

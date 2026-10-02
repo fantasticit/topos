@@ -150,6 +150,7 @@
 - [ ] 7.8 迁移 `@topos/plugin-automation`。
 - [ ] 7.9 迁移 `@topos/plugin-assistant-channels`。
   - [x] 固定会话的标题、图标、置顶与待确认通知策略已迁入 manifest `sessionProjections` + runtime 通用物化贡献；Host 删除专用 `assistantSessionNames`，App 删除 `connector-` 前缀判断及 `assistantName` / `assistantIcon` DTO，只消费闭合 `presentation`。随机前缀与任意绑定标识用例证明不再猜测标识，运行时冲突 fail-closed，Host 列表与首次信封 Wire 通过。连接器页面 DTO、Host 生命周期/RPC 与提交策略仍待迁出，因此本项保持未完成。
+  - [x] 助理档案存储、旧连接迁移与路由投影实现及 6 份行为用例已从 Host 物理迁入消息通道插件；插件会话展示与连接器引擎复用同一存储算法。Host 当前仍通过插件公开 API 过渡调用，后续由 session policy/control/background contributions 替代后删除这些 import，因此本项保持未完成。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。

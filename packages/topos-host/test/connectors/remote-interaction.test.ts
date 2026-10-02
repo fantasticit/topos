@@ -1,4 +1,4 @@
-import { assistantStore } from '@/assistants/store.js';
+import { assistantStore } from '@topos/plugin-assistant-channels';
 import { expect, it, vi } from 'vitest';
 import type { AgentRequest, ModelStreamChunk, ModelTransport } from '@topos/core';
 import {

@@ -1,7 +1,7 @@
 import { asRecord, requiredBoolean, requiredString, optionalString } from '../json-rpc.js';
 import type { ToposHost } from '../host.js';
 import { connectorManagerFor, connectorServicesEnabled } from './wiring.js';
-import { assistantStore } from '../assistants/store.js';
+import { assistantStore } from '@topos/plugin-assistant-channels';
 
 export const CONNECTOR_METHODS = [
   'connector.list',

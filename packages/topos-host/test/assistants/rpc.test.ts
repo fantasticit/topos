@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { handleAssistant } from '@/assistants/rpc.js';
-import { assistantStore } from '@/assistants/store.js';
+import { assistantStore } from '@topos/plugin-assistant-channels';
 import { assistantPolicyFor } from '@/assistants/run-policy.js';
 import { handleConnector } from '@/connectors/rpc.js';
 import { connectorManagerFor, startConnectorServices } from '@/connectors/wiring.js';
