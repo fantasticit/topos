@@ -1,7 +1,7 @@
 /**
  * **夏令时那两条裁决只有一份实现，而且是插件包那一份。**
  *
- * 界面这一侧从前把 `resolveLocalDateTime` 整个重写了一遍（`automation-time.ts` 的
+ * 界面层从前把 `resolveLocalDateTime` 整个重写了一遍（`automation-time.ts` 的
  * `resolveLocalEpochMs` + `offsetAt` + `findTransition`），文件头自陈"两处的语义必须
  * 一字不差"。**类型漂了编译器说得上话，行为漂了没有任何一处会响**：现象是界面上写着
  * 九点半、实际在别的钟点跑，屏幕、日志、文件三处各自都"对"。
@@ -30,7 +30,7 @@ vi.mock('@topos/plugin-automation', async (importOriginal) => {
 });
 
 const { automationTaskOf, emptyAutomationDraft } =
-  await import('@topos/plugin-automation/surface/model/automation-draft.js');
+  await import('@/surface/model/automation-draft.js');
 
 describe('本地时刻 → 绝对时刻只有一份实现', () => {
   it('单次那一档的落点来自插件包的 resolveLocalDateTime', () => {

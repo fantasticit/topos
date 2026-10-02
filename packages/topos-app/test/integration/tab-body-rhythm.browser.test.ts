@@ -10,8 +10,7 @@ import { TEST_ALIAS } from '@/../vitest.alias.js';
 /**
  * **页签那一带的节奏，在真浏览器里量。**
  *
- * 三份 `tab-body-rhythm` 守卫（本包 `test/package/`、`@topos/plugin-automation` 与
- * `@topos/plugin-team` 各一份）只扫 CSS 文本：它们看得见「谁写了 `.ant-tabs-nav`
+ * 平台与插件各自的 `tab-body-rhythm` 守卫只扫 CSS 文本：它们看得见「谁写了 `.ant-tabs-nav`
  * 那条 `margin-bottom`」，看不见「屏幕上这一列的每一跳一样高吗」。同一个缺陷
  * 因此三次从它们底下走过去——用户连着三轮说「改了没好」。
  *
@@ -240,11 +239,7 @@ beforeAll(async () => {
   page.on('pageerror', (error) => console.error(error));
   await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/tab-body-rhythm.html`);
   await page.locator('[data-pane="agents"] .ant-tabs-nav').waitFor();
-  rhythm = [
-    ...(await measure('plugins')),
-    ...(await measure('automation')),
-    ...(await measure('agents')),
-  ];
+  rhythm = [...(await measure('plugins')), ...(await measure('agents'))];
   titles = (await page.evaluate(TITLE_PROBE)) as typeof titles;
   gutters = (await page.evaluate(GUTTER_PROBE)) as readonly PageGutter[];
   console.log(JSON.stringify(rhythm, null, 1));
@@ -265,12 +260,6 @@ describe('页签那一带的节奏', () => {
         tab: 0,
         row: 'header:has([data-capability-group-title])',
         card: '[data-connector-card]',
-      },
-      {
-        pane: 'automation',
-        tab: 1,
-        row: '[data-automation-templates] [role="tablist"]',
-        card: '[data-automation-template]',
       },
       { pane: 'agents', tab: 0, row: '[data-summon-categories]', card: '[data-summon-card]' },
       {
@@ -345,60 +334,8 @@ describe('页签那一带的节奏', () => {
     }
   });
 
-  it('窄窗口下定时任务模板分类可横向滚动到最后一项，卡片间距保持一致', async () => {
-    await page.setViewportSize({ width: 300, height: 900 });
-    try {
-      await page.locator('[data-pane="automation"] .ant-tabs-tab').nth(1).click();
-      await page.locator('[data-pane="automation"] [aria-label="模板分类"]').evaluate((element) => {
-        element.scrollLeft = element.scrollWidth;
-      });
-      const category = page
-        .locator('[data-pane="automation"] [data-automation-template-category]')
-        .last();
-      await category.focus();
-      await category.press('Enter');
-      await expect.poll(() => category.getAttribute('aria-selected')).toBe('true');
-      const geometry = await page.evaluate(() => {
-        const row = document.querySelector('[data-pane="automation"] [aria-label="模板分类"]');
-        const grid = row?.nextElementSibling;
-        const last = row?.querySelector('[data-automation-template-category]:last-child');
-        if (!row || !grid || !last) {
-          throw new Error('定时任务模板分类或卡片缺失');
-        }
-        const rowBox = row.getBoundingClientRect();
-        const lastBox = last.getBoundingClientRect();
-        const focusStyle = getComputedStyle(last);
-        const focusExtent = Math.max(
-          0,
-          Number.parseFloat(focusStyle.outlineWidth) + Number.parseFloat(focusStyle.outlineOffset),
-        );
-        return {
-          scrollable: row.scrollWidth > row.clientWidth,
-          reachedLast: row.scrollLeft > 0,
-          lastVisible: lastBox.left >= rowBox.left - 1 && lastBox.right <= rowBox.right + 1,
-          focusVisible: last.matches(':focus-visible'),
-          focusRingContained:
-            lastBox.top - focusExtent >= rowBox.top &&
-            lastBox.bottom + focusExtent <= rowBox.bottom,
-          spacing: Math.round(
-            grid.getBoundingClientRect().top - row.getBoundingClientRect().bottom,
-          ),
-          token: Number.parseFloat(getComputedStyle(row.parentElement as Element).rowGap),
-        };
-      });
-      expect(geometry.scrollable, JSON.stringify(geometry)).toBe(true);
-      expect(geometry.reachedLast).toBe(true);
-      expect(geometry.lastVisible).toBe(true);
-      expect(geometry.focusVisible).toBe(true);
-      expect(geometry.focusRingContained).toBe(true);
-      expect(geometry.spacing).toBe(geometry.token);
-    } finally {
-      await page.setViewportSize({ width: 1200, height: 900 });
-    }
-  });
-
-  it('三个页面每一档的正文都是一个单列栈', () => {
-    expect(rhythm.length, '一档都没量到，这条守卫等于没跑').toBeGreaterThan(9);
+  it('两个页面每一档的正文都是一个单列栈', () => {
+    expect(rhythm.length, '一档都没量到，这条守卫等于没跑').toBeGreaterThan(5);
     expect(rhythm.filter((row) => row.columnChildren !== 1).map((row) => row.tab)).toEqual([]);
     expect(rhythm.filter((row) => !(row.stackGap > 0)).map((row) => row.tab)).toEqual([]);
   });

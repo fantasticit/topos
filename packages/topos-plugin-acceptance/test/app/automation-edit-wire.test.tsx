@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * 定时任务的新建 / 编辑 / 保存 / 删除**真的接上了没有**。
  *
@@ -23,7 +24,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AUTOMATION_TASK_ID } from '@topos/plugin-automation/surface/data/automation-commands.js';
 import { localTimeZone } from '@topos/plugin-automation/surface/model/automation-time.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost } from './fake-app-host.js';
 import { renderAutomationSurface } from './automation-surface-harness.js';
 
 afterEach(cleanup);

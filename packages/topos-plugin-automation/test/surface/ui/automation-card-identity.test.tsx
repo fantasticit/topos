@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * **定时任务卡片上不摆内部标识。**
  *
@@ -18,15 +19,9 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  emptyAutomation,
-  type AutomationPort,
-} from '@topos/plugin-automation/surface/model/automation-view.js';
-import {
-  AutomationPane,
-  type AutomationEditorContext,
-} from '@topos/plugin-automation/surface/ui/AutomationPane.js';
-import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+import { emptyAutomation, type AutomationPort } from '@/surface/model/automation-view.js';
+import { AutomationPane, type AutomationEditorContext } from '@/surface/ui/AutomationPane.js';
+import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
 
 afterEach(cleanup);
 

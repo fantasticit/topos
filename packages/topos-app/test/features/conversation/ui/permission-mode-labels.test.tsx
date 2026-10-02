@@ -20,12 +20,6 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  AUTOMATION_APPROVED_MODES,
-  AUTOMATION_APPROVED_MODE_LABELS,
-  AUTOMATION_APPROVED_MODE_OPTIONS,
-} from '@topos/plugin-automation/surface/model/automation-draft.js';
-import { approvedModeLabelOf } from '@topos/plugin-automation/surface/model/automation-view.js';
 import { ComposerPermission } from '@/features/conversation/ui/composer/ComposerPermission.js';
 import { SANDBOX_MODE_LABELS } from '@/shared/lib/sandbox-labels.js';
 import { SANDBOX_CHOICES } from '@/shared/lib/slash.js';
@@ -42,22 +36,7 @@ afterEach(cleanup);
  * 改成 `baseElement`（RTL 的文档级作用域）**不是放宽**：元素仍必须存在、仍必须能从这次
  * 渲染的文档里查到；断言「不存在」的那几条作用域反而更大了，更严不更松。
  */
-describe('执行权限的档位名只有一份', () => {
-  /** 编辑页那组单选（`AUTOMATION_APPROVED_MODE_OPTIONS`）与列表卡片（`approvedModeLabelOf`）。 */
-  it('定时任务的编辑页与列表卡片读的是同一个名字', () => {
-    for (const mode of AUTOMATION_APPROVED_MODES) {
-      const inEditor = AUTOMATION_APPROVED_MODE_OPTIONS.find((one) => one.value === mode)?.label;
-      expect(inEditor).toBe(approvedModeLabelOf(mode));
-    }
-  });
-
-  /** 定时任务那两处与输入框那个盾牌菜单同源。 */
-  it('定时任务与输入框工具条读的也是同一个名字', () => {
-    for (const mode of AUTOMATION_APPROVED_MODES) {
-      expect(AUTOMATION_APPROVED_MODE_LABELS[mode]).toBe(SANDBOX_MODE_LABELS[mode]);
-    }
-  });
-
+describe('输入框执行权限的档位名', () => {
   /**
    * **真的画到屏幕上的那个词**也要是同一个。
    *

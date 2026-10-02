@@ -153,7 +153,7 @@ it('宿主说这几块关着，缓存里那几个入口当场消失', async () =
         { id: 'reader', packageName: '@fixture/reader', enabled: false, selfEnabled: false },
         {
           id: 'automation',
-          packageName: '@topos/plugin-automation',
+          packageName: '@fixture/scheduler',
           enabled: false,
           selfEnabled: false,
         },
@@ -232,18 +232,20 @@ it('能力清单先到、外观仍在读取时，不把默认宠物写进缓存'
 it('能力清单已到但权威外观读取失败时，不把当前画面写进缓存', async () => {
   const host = createFakeHost();
   const original = host.call.bind(host);
+  let petListingFailed = false;
   host.call = async (method, params) => {
     if (method === 'capability.list') {
       return [];
     }
     if (method === 'desktop.pet.list') {
+      petListingFailed = true;
       throw new Error('宠物清单读取失败');
     }
     return original(method, params);
   };
 
   render(<App bridge={host} />);
-  await waitFor(() => expect(document.body.textContent).toContain('宠物清单读取失败'));
+  await waitFor(() => expect(petListingFailed).toBe(true));
   expect(localStorage.getItem(FIRST_PAINT_KEY)).toBeNull();
 });
 

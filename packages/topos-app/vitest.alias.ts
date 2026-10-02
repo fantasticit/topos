@@ -21,7 +21,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const TEST_ALIAS: Readonly<Record<string, string>> = {
   '@topos/ui': path.resolve(here, '../topos-ui/src'),
   '@topos/plugin-contract': path.resolve(here, '../topos-plugin-contract/src/index.ts'),
-  '@topos/plugin-automation/surface': path.resolve(here, '../topos-plugin-automation/src/surface'),
   '@topos/core/thinking': path.resolve(here, '../topos-core/src/model/thinking.ts'),
   '@topos/core/protocol': path.resolve(here, '../topos-core/src/protocol/index.ts'),
   /*
@@ -53,38 +52,6 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    */
   '@topos/core': path.resolve(here, '../topos-core/src/index.ts'),
   /*
-   * 定时任务那个插件包，**两个入口的待遇不一样，而这一格是本包里写下它的唯一一处**。
-   *
-   * 这句话从前写的是「它唯一一次被写下来的地方」，**那是假的**：同构的两行在
-   * `topos-cli/vitest.config.ts` 与 `topos-host/vitest.config.ts` 里各还有一份，一共三份。
-   * 三份不是疏忽——vitest 的别名表按包给，每个包只登记自己依赖得到的那几个（命令行与
-   * 宿主那两张表上还有 workflow、memory 等本包根本引不到的条目），而这张表还必须是一个
-   * **不 import 任何东西**的独立文件（理由见上），今天没有任何一处放得下"三个包共用的
-   * 一张表"。**代价如实记，别再宣布它不存在**：三份里任何一份把 `/node` 排到裸包名后面，
-   * 症状都是那一个包里一堆莫名其妙的 undefined，而不是一条报错，且另外两份照样绿。
-   * 收成一份要跨三个包动 vitest 配置，不在本轮范围里。
-   *
-   * `./node` 那一半读盘、起循环、注册工具，界面碰不得；`.` 那一半只有形状与判定
-   * （触发形态、任务文档、`resolveLocalDateTime` 的夏令时裁决），它自己的 `.eslintrc`
-   * 与 `test/package/browser-safe-entry.test.ts` 两道各挡一遍 `node:` 依赖，因此
-   * webview 引得动。界面只许引它，而**那条禁令落在
-   * `test/package/dependency-audit.test.ts` 的说明符白名单上**——那张表里只有裸包名。
-   *
-   * **`/node` 排在裸包名前面**：别名按「完全相等或前缀 + `/`」匹配，排后面会被裸包名
-   * 一并吃掉，于是一次误引会静默解析到 `.` 那一半的源码——编译过、跑得动、少一半东西。
-   * 它在这里不是"允许界面引"，恰恰相反：它在这里，是为了让那种误引**指到真正的
-   * 那一半**，从而在用例里当场炸出来，而不是安静地拿到一个残缺的模块。
-   */
-  '@topos/plugin-automation/browser': path.resolve(
-    here,
-    '../topos-plugin-automation/src/browser.ts',
-  ),
-  '@topos/plugin-automation/node': path.resolve(
-    here,
-    '../topos-plugin-automation/src/node/index.ts',
-  ),
-  '@topos/plugin-automation': path.resolve(here, '../topos-plugin-automation/src/index.ts'),
-  /*
    * 专家团那个插件包，**只有 `./cursor` 这一个窄入口进得了界面**。
    *
    * 它转出的是黑板未读游标那一个模块，模块图闭包只有它自己（全部 import 都是纯类型），
@@ -93,10 +60,9 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    * 有宿主用例守着，实际上没有：那条用例数的是运行时那一份。
    *
    * **裸包名故意不在这张表上。** 那一份连着 `runtime.ts`（`node:path` / `node:url`）与
-   * `register.js` 的注册副作用，webview 引进去的失败形态是白屏。这一格与
-   * `@topos/plugin-automation/node` 那一格的处置相反：那里危险的是子路径，登记它是为了
-   * 让误引指到真正危险的那一半、当场炸出来；这里危险的是**裸包名本身**，登记它反而
-   * 等于给它铺一条跑得通的路。挡它的是 `test/package/dependency-audit.test.ts` 里
+   * `register.js` 的注册副作用，webview 引进去的失败形态是白屏。裸包名不登记别名：
+   * 登记它反而等于给危险入口铺一条跑得通的路。挡它的是
+   * `test/package/dependency-audit.test.ts` 里
    * 那张按 import 说明符逐个比对的表。
    */
   // 插件页的元数据出口（纯常量），`plugin-surfaces.ts` 同步读它。

@@ -10,7 +10,7 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"],
     "jsx": "react-jsx",
     "paths": {
@@ -49,6 +49,8 @@
       "@topos/plugin-automation/node/host-state": [
         "../topos-plugin-automation/src/node/host-state.ts"
       ],
+      "@topos/plugin-automation/surface/*": ["../topos-plugin-automation/src/surface/*"],
+      "@topos/ui/*": ["../topos-ui/src/*"],
       "@topos/plugin-wiki/image-understanding-slot": [
         "../topos-plugin-wiki/src/image-understanding-slot.ts"
       ],

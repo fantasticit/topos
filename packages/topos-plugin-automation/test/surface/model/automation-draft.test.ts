@@ -11,7 +11,11 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { SANDBOX_MODE_LABELS } from '@topos/ui/shared/lib/sandbox-labels.js';
+
 import {
+  AUTOMATION_APPROVED_MODES,
+  AUTOMATION_APPROVED_MODE_LABELS,
   AUTOMATION_APPROVED_MODE_OPTIONS,
   automationDraftOf,
   automationIssuesOf,
@@ -98,6 +102,12 @@ describe('逐条校验：与存储层同一组判据', () => {
       'read-only',
       'workspace-write',
     ]);
+  });
+
+  it('两档名称取自共享执行权限词表', () => {
+    for (const mode of AUTOMATION_APPROVED_MODES) {
+      expect(AUTOMATION_APPROVED_MODE_LABELS[mode]).toBe(SANDBOX_MODE_LABELS[mode]);
+    }
   });
 
   /** 每一档都得说清"它允许这条任务在无人看管时做什么"，不能只有一个内部标识。 */

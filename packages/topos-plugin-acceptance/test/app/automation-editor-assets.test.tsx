@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * **定时任务编辑页上「技能」与「专家」是两件不同的事，两颗按钮就得给两份清单。**
  *
@@ -18,7 +19,7 @@ import { cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost } from './fake-app-host.js';
 import { renderAutomationSurface } from './automation-surface-harness.js';
 
 afterEach(cleanup);

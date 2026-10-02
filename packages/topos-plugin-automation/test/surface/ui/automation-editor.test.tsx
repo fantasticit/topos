@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * **定时任务的新建 / 编辑页。**
  *
@@ -22,12 +23,11 @@ import {
   emptyAutomationDraft,
   type AutomationDraft,
   type AutomationTaskFields,
-} from '@topos/plugin-automation/surface/model/automation-draft.js';
-import { AutomationEditor } from '@topos/plugin-automation/surface/ui/AutomationEditor.js';
-import { type LaunchpadAsset } from '@/features/skill-catalog/model/launchpad-asset.js';
-import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
-import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
-import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+} from '@/surface/model/automation-draft.js';
+import { AutomationEditor } from '@/surface/ui/AutomationEditor.js';
+import type { LaunchpadAsset, SummonCard } from '@topos/ui/features/skill-catalog/model/index.js';
+import { type ListedModel } from '@topos/ui/platform/host/contracts/model-listings.js';
+import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
 
 afterEach(() => {
   cleanup();

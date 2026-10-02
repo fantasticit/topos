@@ -1,7 +1,6 @@
 import queue from '@/features/conversation/ui/queue/composer-queue.module.css';
 import palette from '@/features/command-palette/ui/command-palette.module.css';
 import images from '@/features/conversation/ui/transcript/image-artifacts.module.css';
-import automation from '@topos/plugin-automation/surface/ui/automation-pane.module.css';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/native-chrome.css';
 import '@/shared/theme/antd-modal.css';
@@ -11,7 +10,6 @@ const samples = [
   ['transcript', '主对话正文', ''],
   ['page', '页面正文', ''],
   ['queue', '对话排队列表', queue.list],
-  ['automation', '定时任务分类', automation.templateCategories],
   ['palette', '命令面板筛选', palette.scopes],
   ['images', '图片横向轨道', images.grid],
 ] as const;

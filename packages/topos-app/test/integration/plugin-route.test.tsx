@@ -1,0 +1,140 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { App } from '@/app/App.js';
+import { initialState, type AppState } from '@/app/composition/app-state.js';
+import { MAIN_ROUTES } from '@/app/routing/nav.js';
+import { AppSidebar } from '@/app/shell/AppSidebar.js';
+import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
+import { createFakeHost } from '../fake-host.js';
+
+afterEach(cleanup);
+
+describe('工作栏：每一页都说得出自己是哪一页', () => {
+  it('对话页与起始页之外的每一条主路由都有抬头', () => {
+    for (const route of MAIN_ROUTES.filter((one) => one !== 'transcript' && one !== 'launchpad')) {
+      cleanup();
+      render(<AppWorkbar route={route} connected={true} />);
+
+      expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(route);
+    }
+  });
+});
+
+function sidebarState(route: AppState['route']): AppState {
+  return { ...initialState(), route };
+}
+
+describe('插件路由：有一个够得着的去处', () => {
+  it('未注册插件入口时不出现写死的入口', () => {
+    const view = render(
+      <AppSidebar state={sidebarState('launchpad')} dispatch={vi.fn()} workspaces={[]} />,
+    );
+    expect(view.container.querySelector('[data-nav-route="calendar"]')).toBeNull();
+  });
+
+  it('点击目录贡献的入口就切到对应路由', async () => {
+    const user = userEvent.setup();
+    const dispatch = vi.fn();
+    const view = render(
+      <AppSidebar
+        additionalNav={[{ id: 'calendar', title: '日历', icon: null }]}
+        state={sidebarState('launchpad')}
+        dispatch={dispatch}
+        workspaces={[]}
+      />,
+    );
+
+    await user.click(view.container.querySelector('[data-nav-route="calendar"]') as Element);
+
+    expect(dispatch.mock.calls).toEqual([[{ type: 'route', route: 'calendar' }]]);
+  });
+
+  it('当前插件页的入口处于选中状态', () => {
+    const view = render(
+      <AppSidebar
+        additionalNav={[{ id: 'calendar', title: '日历', icon: null }]}
+        state={sidebarState('calendar')}
+        dispatch={vi.fn()}
+        workspaces={[]}
+      />,
+    );
+
+    expect(
+      view.container.querySelector('[data-nav-route="calendar"]')?.getAttribute('data-active'),
+    ).toBe('true');
+  });
+
+  it('插件入口不进入一级导航闭集', () => {
+    const view = render(
+      <AppSidebar
+        additionalNav={[{ id: 'calendar', title: '日历', icon: null }]}
+        state={sidebarState('calendar')}
+        dispatch={vi.fn()}
+        workspaces={[]}
+      />,
+    );
+
+    expect(view.container.querySelector('[data-nav="calendar"]')).toBeNull();
+  });
+});
+
+describe('插件路由：挂载目录声明的隔离页面', () => {
+  it('根据插件目录打开 Surface，而不是识别具体插件', async () => {
+    const bridge = createFakeHost();
+    Object.defineProperty(bridge, 'previewOrigin', { value: 'http://127.0.0.1:43110' });
+    const inner = bridge.call.bind(bridge);
+    bridge.call = async (method, params) => {
+      if (method === 'plugin.list') {
+        return [
+          {
+            id: '@fixture/calendar',
+            version: '0.0.1',
+            digest: 'sha256:calendar',
+            source: 'bundled',
+            state: 'active',
+            capability: { title: '日历', description: '合成插件夹具。', icon: null },
+            surfaces: [
+              {
+                id: 'calendar',
+                title: '日历',
+                icon: 'calendar',
+                slot: 'route',
+                layout: 'page',
+                lifecycle: 'runtime',
+              },
+            ],
+          },
+        ];
+      }
+      if (method === 'plugin.surface.open') {
+        return {
+          path: '/plugin-surface/opaque/dist/surface-app/index.html',
+          nonce: 'calendar-nonce',
+          sessionToken: 'calendar-session',
+          generation: 1,
+        };
+      }
+      return inner(method, params);
+    };
+
+    render(<App bridge={bridge} initial={{ ...initialState(), route: 'calendar' }} />);
+
+    await waitFor(() => {
+      const frame = document.querySelector('iframe[data-plugin-surface="calendar"]');
+      expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
+      expect(frame?.getAttribute('src')).toContain('/dist/surface-app/index.html');
+      expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(
+        'calendar',
+      );
+    });
+  });
+
+  it('插件页不摆输入框', () => {
+    render(<App initial={{ ...initialState(), route: 'calendar' }} />);
+
+    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('calendar');
+    expect(document.querySelector('[data-composer]')).toBeNull();
+  });
+});

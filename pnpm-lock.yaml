@@ -77,9 +77,6 @@ importers:
       '@topos/doctor':
         specifier: workspace:*
         version: link:../topos-doctor
-      '@topos/plugin-automation':
-        specifier: workspace:*
-        version: link:../topos-plugin-automation
       '@topos/plugin-contract':
         specifier: workspace:*
         version: link:../topos-plugin-contract
@@ -794,6 +791,12 @@ importers:
 
   packages/topos-plugin-acceptance:
     devDependencies:
+      '@testing-library/react':
+        specifier: ^16.2.0
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@testing-library/user-event':
+        specifier: ^14.6.1
+        version: 14.6.4(@testing-library/dom@10.4.1)
       '@topos/cli':
         specifier: workspace:*
         version: link:../topos-cli
@@ -839,9 +842,18 @@ importers:
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
+      '@topos/ui':
+        specifier: workspace:*
+        version: link:../topos-ui
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.2.4(@types/react@19.2.18)
       '@typescript-eslint/eslint-plugin':
         specifier: ^8.8.0
         version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
@@ -854,6 +866,15 @@ importers:
       eslint-plugin-topos:
         specifier: workspace:*
         version: link:../../tools/eslint-plugin-topos
+      jsdom:
+        specifier: ^26.0.0
+        version: 26.1.0
+      react:
+        specifier: 19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: 19.2.8
+        version: 19.2.8(react@19.2.8)
       typescript:
         specifier: ^5.6.2
         version: 5.9.3

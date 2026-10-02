@@ -52,7 +52,7 @@ it('仅主对话显示滚动条，其他区域隐藏滑块但两个方向仍可�
     const nativeDark = await read('native', 'dark');
     await page.setViewportSize({ width: 500, height: 700 });
     const narrow = await read('styled', 'light');
-    expect(styledLight.length).toBe(8);
+    expect(styledLight.length).toBe(7);
     expect(styledLight.every((sample) => sample.top === 40 && sample.left === 40)).toBe(true);
     const transcript = (samples: typeof styledLight) =>
       samples.find((sample) => sample.name === 'transcript');

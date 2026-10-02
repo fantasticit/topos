@@ -81,6 +81,11 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-automation/src/index.ts',
         ),
+        '@topos/plugin-automation/surface': path.resolve(
+          __dirname,
+          '../topos-plugin-automation/src/surface',
+        ),
+        '@topos/ui': path.resolve(__dirname, '../topos-ui/src'),
         '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
         '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
         '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
@@ -125,7 +130,8 @@ export default defineConfig({
   },
   test: {
     ...inherited.test,
-    include: ['test/**/*.test.ts'],
+    setupFiles: [...(inherited.test?.setupFiles ?? []), 'test/setup-app-surface.ts'],
+    include: ['test/**/*.test.{ts,tsx}'],
     // 本包会真实暂存并摘要完整插件依赖闭包；并发过高会让多个 beforeAll 争抢磁盘，
     // 继承 Host 单元测试的 10 秒上限会把尚未完成的 catalog 当成行为失败。
     hookTimeout: 60_000,

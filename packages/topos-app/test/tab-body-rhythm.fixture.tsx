@@ -18,8 +18,6 @@ import { ExternalAgentCenter } from '@/features/external-agent/ui/ExternalAgentC
 import type { ExternalAgentPort } from '@/features/external-agent/model/types.js';
 import { SummonCatalogPane } from '@/features/skill-catalog/ui/SummonCatalog.js';
 import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
-import { AutomationPane } from '@topos/plugin-automation/surface/ui/AutomationPane.js';
-import type { AutomationPort } from '@topos/plugin-automation/surface/application/use-automation.js';
 import { CollaborationPane } from '@topos/plugin-team/surface/CollaborationPane.js';
 import type { CollaborationService } from '@topos/plugin-team/surface/model.js';
 import '@/shared/theme/antd-button.css';
@@ -82,34 +80,6 @@ const mcp: McpPort = {
   import: async () => ({ config: { version: 1, servers: [] }, errors: [] }),
 };
 
-const automation: AutomationPort = {
-  service: { state: 'running', detail: '' },
-  error: '',
-  tasks: Array.from({ length: 3 }, (_, index) => ({
-    taskId: `task-${String(index)}`,
-    name: `每日简报 ${String(index)}`,
-    enabled: true,
-    timeZone: 'Asia/Shanghai',
-    trigger: {
-      kind: 'calendar' as const,
-      cadence: { unit: 'daily' as const },
-      at: { hour: 9, minute: 0 },
-    },
-    nextRun: { state: 'scheduled' as const, atEpochMs: Date.now() + 3_600_000 },
-    approvedMode: 'read-only' as const,
-    workspaceId: 'w1',
-  })),
-  runs: Array.from({ length: 3 }, (_, index) => ({
-    taskId: `task-${String(index)}`,
-    taskName: `每日简报 ${String(index)}`,
-    windowKey: `w-${String(index)}`,
-    at: Date.now() - 3_600_000,
-    status: 'succeeded' as const,
-  })),
-  editing: undefined,
-  actionError: '',
-};
-
 const service: CollaborationService = {
   listAgents: async () => [
     {
@@ -161,9 +131,6 @@ createRoot(document.getElementById('root') as HTMLElement).render(
       <div className={shell.body} data-page-body="extension">
         <div className="ant-tabs-nav">扩展页面</div>
       </div>
-    </section>
-    <section data-pane="automation" style={{ height: 900 }}>
-      <AutomationPane automation={automation} keepAwake={{ enabled: false }} />
     </section>
     {/*
      * 智能体这一屏也连着工作栏一起摆：**它的页标题现在也由那条栏出**

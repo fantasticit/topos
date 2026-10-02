@@ -1,8 +1,8 @@
 import { render } from '@testing-library/react';
 
 import { automationSurface } from '@topos/plugin-automation/surface/entry.js';
+import type { HostBridge } from '@topos/ui/rpc.js';
 import type { SurfaceContext } from '@topos/ui/surface.js';
-import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 type SurfaceOptions = Partial<
   Pick<SurfaceContext, 'assets' | 'capabilities' | 'models' | 'summons' | 'workspaces'>

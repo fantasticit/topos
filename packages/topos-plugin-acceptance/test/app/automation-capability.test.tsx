@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createAutomationService } from '@topos/plugin-automation/surface/data/automation-service.js';
 /**
  * 「定时任务」这一块**被停用之后，这一屏说什么**。
@@ -27,10 +28,10 @@ import {
 } from '@topos/plugin-automation/surface/application/use-automation.js';
 import { emptyAutomation } from '@topos/plugin-automation/surface/model/automation-view.js';
 import { AutomationPane } from '@topos/plugin-automation/surface/ui/AutomationPane.js';
-import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
-import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { HostBridge } from '@topos/ui/rpc.js';
+import type { CapabilityRow } from '@topos/ui/surface.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost } from './fake-app-host.js';
 import { renderAutomationSurface } from './automation-surface-harness.js';
 
 afterEach(cleanup);
@@ -41,17 +42,13 @@ function capability(enabled: boolean): readonly CapabilityRow[] {
   return [
     {
       id: 'automation',
-      packageName: '@topos/plugin-automation',
       enabled,
-      selfEnabled: enabled,
     },
   ];
 }
 
 /** 这一块的开关**只由它自己那一行决定**，别的能力块拨了不算数。 */
-const OTHER_BLOCK: readonly CapabilityRow[] = [
-  { id: 'fixture-reader', packageName: '@fixture/reader', enabled: true, selfEnabled: true },
-];
+const OTHER_BLOCK: readonly CapabilityRow[] = [{ id: 'fixture-reader', enabled: true }];
 
 function portOf(capabilities: readonly CapabilityRow[]): AutomationPort {
   // 路由不停在这一页上：这一份用例问的是"开关读没读到"，不是取数。

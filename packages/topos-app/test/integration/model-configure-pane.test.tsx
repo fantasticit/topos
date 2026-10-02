@@ -9,9 +9,6 @@
  * 判据落在**打开之后当前页是哪一页**，不落在「dispatch 收到了什么参数」——
  * 后者绕不开实现，而这条路上真正会断的是中间那几层传参。
  */
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
@@ -38,33 +35,4 @@ it('从模型选择器里点「配置自定义模型」，设置停在模型那�
   await user.click(await find('[data-model-configure]'));
 
   await find('[data-settings-pane="model"][data-active="true"]');
-});
-
-/*
- * **插件面里那个模型选择器走的是另一条路，这里用源码扫描守。**
- *
- * `@topos/plugin-automation` 的定时任务编辑器把同一颗「配置自定义模型」接在
- * `onConfigureModel` 这个面板端口上（`AutomationCompose.tsx`），而端口的实现在
- * `WorkspaceRoutes`。要用真交互覆盖它得把整个定时任务编辑器开出来，代价远大于
- * 它能挡住的那一类错。
- *
- * 所以这一条退而扫源码：**凡是把设置浮层交给模型配置的入口，都必须带上落哪一页**。
- * 这不如上面那条硬，但它确实杀得死「又忘了传 pane」这个变异——上面那条杀不死它，
- * 这是变异检验当场量出来的，不是推断。
- */
-it('插件面那条端口也得带上落哪一页', async () => {
-  /* jsdom 档下 `import.meta.url` 不是 file 协议，所以从包根走相对路径。 */
-  const source = await readFile(
-    resolve(process.cwd(), 'src/app/composition/WorkspaceRoutes.tsx'),
-    'utf8',
-  );
-  const wiring = source
-    .split('\n')
-    .filter((line) => line.includes('onConfigureModel'))
-    .filter((line) => !line.trimStart().startsWith('*'));
-
-  expect(wiring).not.toHaveLength(0);
-  for (const line of wiring) {
-    expect(line, line.trim()).toContain("pane: 'model'");
-  }
 });

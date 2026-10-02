@@ -1,4 +1,5 @@
-import { createAutomationService } from '@topos/plugin-automation/surface/data/automation-service.js';
+// @vitest-environment jsdom
+import { createAutomationService } from '@/surface/data/automation-service.js';
 /**
  * **过期的那一轮取数不许写进状态。**
  *
@@ -20,12 +21,12 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 type LiveAction = { type: 'hydrate'; automation: AutomationSnapshot };
-import { useAutomation } from '@topos/plugin-automation/surface/application/use-automation.js';
-import type { AutomationSnapshot } from '@topos/plugin-automation/surface/model/automation-view.js';
-import { emptyAutomation } from '@topos/plugin-automation/surface/model/automation-view.js';
-import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { useAutomation } from '@/surface/application/use-automation.js';
+import type { AutomationControlBridge } from '@/surface/data/automation-types.js';
+import type { AutomationSnapshot } from '@/surface/model/automation-view.js';
+import { emptyAutomation } from '@/surface/model/automation-view.js';
 
-const bridge = { call: async () => ({}) } as unknown as HostBridge;
+const bridge = { call: async () => ({}) } as unknown as AutomationControlBridge;
 
 /** 一份认得出来的快照：`error` 这一格就够当指纹，且它是真会上屏的那一格。 */
 function snapshot(mark: string): AutomationSnapshot {

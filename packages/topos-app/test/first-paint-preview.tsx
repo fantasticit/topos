@@ -45,7 +45,7 @@ function later<T>(value: T): Promise<T> {
 const CAPABILITIES = [
   { id: 'team', packageName: '@topos/plugin-team' },
   { id: 'reader', packageName: '@fixture/reader' },
-  { id: 'automation', packageName: '@topos/plugin-automation' },
+  { id: 'scheduler', packageName: '@fixture/scheduler' },
 ].map((capability) => ({ ...capability, enabled: true, selfEnabled: true }));
 
 const bridge: HostBridge = {

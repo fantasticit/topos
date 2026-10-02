@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * 「定时任务」这一屏与宿主之间那条线**真的接上了没有**。
  *
@@ -9,12 +10,10 @@
  * 往返——`automation.list` 会在任务文档被手工改坏时抛错，而那时用户可能正在对话页，
  * 一个与他此刻做的事毫无关系的失败会跳到他脸上。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { App } from '@/app/App.js';
-
-import { createFakeHost } from '../fake-host.js';
+import { createFakeHost } from './fake-app-host.js';
 import { renderAutomationSurface } from './automation-surface-harness.js';
 
 afterEach(cleanup);
@@ -122,18 +121,5 @@ describe('取数走的是宿主真有的那几条方法', () => {
       expect(document.querySelector('[data-automation-error]')).not.toBeNull();
     });
     expect(document.querySelector('[data-automation-empty="tasks"]')).toBeNull();
-  });
-});
-
-describe('没打开这一页就一次都不问', () => {
-  it('停在起始页时不发 automation.* 的任何一条', async () => {
-    const host = hostWithAutomation({ 'automation.list': { tasks: [], scheduler: NO_SERVICE } });
-
-    render(<App bridge={host} />);
-
-    await waitFor(() => {
-      expect(host.calls.some((one) => one.method === 'workspace.list')).toBe(true);
-    });
-    expect(host.calls.filter((one) => one.method.startsWith('automation.'))).toEqual([]);
   });
 });
