@@ -4,10 +4,12 @@ import type {
   InputOutcome,
   InputRequest,
 } from '@topos/plugin-node-api';
+import { randomUUID } from 'node:crypto';
 
 import type { Binding, InboxItem, TaskDispatch } from './types.js';
 
 export const QUESTION_NOTICE_PREFIX = 'request:';
+const PROGRESS_INTERVAL_MS = 120_000;
 
 export type RemoteInteractionAnswer =
   | {
@@ -42,6 +44,92 @@ export interface RemoteInteractionProgress {
   stop(): void;
   pause(): void;
   resume(): void;
+}
+
+export function remoteQuestionText(request: AgentRequest): string {
+  if (request.type === 'input') {
+    const choices = request.choices?.map(
+      (choice, index) => `${String(index + 1)}. ${choice.label}`,
+    );
+    const instruction =
+      choices === undefined || choices.length === 0
+        ? '请直接回复答案，任务会在收到后继续。'
+        : `请回复序号或选项文字${request.allowCustom === false ? '。' : '，也可以直接填写答案。'}`;
+    return [`任务需要你补充信息：\n${request.prompt}`, choices?.join('\n'), instruction]
+      .filter((one) => one !== undefined && one !== '')
+      .join('\n\n');
+  }
+  if (request.type === 'permission') {
+    return `任务需要你确认本次操作：\n${permissionText(request)}\n\n请回复“同意”或“拒绝”。本次同意只对当前操作生效。`;
+  }
+  return '任务需要你补充信息。请直接回复，任务会在收到后继续。';
+}
+
+export function startRemoteProgress(
+  notify: RemoteInteractionNotice,
+  binding: Binding,
+  item: InboxItem,
+): RemoteInteractionProgress {
+  const startedAt = Date.now();
+  const generation = randomUUID();
+  let index = 0;
+  let active = true;
+  let paused = false;
+  const timer = setInterval(() => {
+    if (!active || paused) {
+      return;
+    }
+    index += 1;
+    const minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60_000));
+    const sending = notify(
+      binding,
+      `任务仍在处理中，已运行约 ${String(minutes)} 分钟。完成后会自动回复。`,
+      `${item.id}:progress:${generation}:${String(index)}`,
+    ).catch(() => undefined);
+    void sending.finally(() => {
+      if (!active) {
+        void notify.cancel?.(binding, `${item.id}:progress:`).catch(() => undefined);
+      }
+    });
+  }, PROGRESS_INTERVAL_MS);
+  timer.unref();
+  return {
+    pause: () => {
+      paused = true;
+    },
+    resume: () => {
+      paused = false;
+    },
+    stop: () => {
+      active = false;
+      clearInterval(timer);
+      void notify.cancel?.(binding, `${item.id}:progress:`).catch(() => undefined);
+    },
+  };
+}
+
+function permissionText(request: Extract<AgentRequest, { type: 'permission' }>): string {
+  const violation = request.violation;
+  switch (violation.kind) {
+    case 'path.outside':
+      return `${violation.access === 'write' ? '写入' : '读取'}工作区外路径：${violation.path}`;
+    case 'path.changed':
+      return `访问目标已变更：${violation.approvedPath} → ${violation.currentPath}`;
+    case 'command.exact':
+      return `执行命令（${violation.shell}，目录 ${violation.cwd}）：\n${violation.command}`;
+    case 'tool.side-effect':
+      return `调用具有副作用的工具：${violation.tool}`;
+    case 'tool.unknown-side-effect':
+      return `调用未声明安全范围的工具：${violation.tool}`;
+    case 'network.egress':
+      return `访问网络地址：${violation.host}${violation.port === undefined ? '' : `:${String(violation.port)}`}`;
+    case 'delete.bulk':
+      return `批量删除 ${String(violation.count)} 个项目`;
+    case 'host.tool':
+      return `调用本机能力：${violation.tool}`;
+    case 'quota':
+      return `超出本次${violation.resource}额度（当前上限 ${String(violation.limit)}，请求 ${String(violation.requested)}）`;
+  }
 }
 
 interface RemoteAnswerOptions {

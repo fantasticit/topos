@@ -9,13 +9,14 @@ import {
   type Binding,
   type ConnectorAdapter,
   type ConnectorProvider,
+  type RemoteInteractionNotice,
 } from '@topos/plugin-assistant-channels';
 import type { ToposHost } from '../host.js';
 import {
   kernelPluginConnectorProvidersOf,
   watchKernelPluginConnectorProviders,
 } from '../kernel-plugins.js';
-import { createConnectorDispatch, type ConnectorNotice } from './dispatch.js';
+import { createConnectorDispatch } from './dispatch.js';
 import type { ConnectorProviderContribution } from './plugin-providers.js';
 import { installedConnectorProviders } from './catalog-providers.js';
 
@@ -71,7 +72,7 @@ export function connectorManagerFor(host: ToposHost): ConnectorManager {
   return state.manager;
 }
 
-function noticeFor(host: ToposHost): ConnectorNotice {
+function noticeFor(host: ToposHost): RemoteInteractionNotice {
   return Object.assign(
     async (binding: Binding, text: string, deliveryId: string) => {
       if (!connectorServicesEnabled(host)) {

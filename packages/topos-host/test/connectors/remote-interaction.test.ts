@@ -1,17 +1,13 @@
 import { assistantStore } from '@topos/plugin-assistant-channels';
 import { expect, it, vi } from 'vitest';
-import type { AgentRequest, ModelStreamChunk, ModelTransport } from '@topos/core';
+import type { ModelStreamChunk, ModelTransport } from '@topos/core';
 import {
   createConnectorStore,
   type Binding,
   type Connection,
   type InboxItem,
 } from '@topos/plugin-assistant-channels';
-import {
-  createConnectorDispatch,
-  remoteQuestionText,
-  startConnectorProgress,
-} from '@/connectors/dispatch.js';
+import { createConnectorDispatch } from '@/connectors/dispatch.js';
 import { openWorkspace, provisionModel, withHost } from '../support.js';
 
 /**
@@ -166,64 +162,6 @@ it('选择题可用“同意”匹配明确的同意选项', async () => {
   });
 });
 
-it('远程问题包含可直接回复的选项和操作说明', () => {
-  expect(
-    remoteQuestionText({
-      type: 'input',
-      prompt: '请选择报告范围',
-      choices: [
-        { id: 'annual', label: '全年' },
-        { id: 'quarter', label: '最近一季' },
-      ],
-      allowCustom: false,
-    }),
-  ).toContain('1. 全年\n2. 最近一季\n\n请回复序号或选项文字');
-  expect(
-    remoteQuestionText({
-      type: 'permission',
-      violation: { kind: 'network.egress', host: '127.0.0.1' },
-    }),
-  ).toContain('请回复“同意”或“拒绝”');
-});
-
-it.each([
-  {
-    violation: {
-      kind: 'path.changed',
-      access: 'write',
-      approvedPath: 'C:/approved',
-      currentPath: 'C:/changed',
-    },
-    targets: ['C:/approved', 'C:/changed'],
-  },
-  {
-    violation: {
-      kind: 'command.exact',
-      shell: 'powershell',
-      command: 'Write-Output 123',
-      cwd: 'C:/workspace',
-      sandboxMode: 'danger-full-access',
-    },
-    targets: ['Write-Output 123', 'C:/workspace', 'powershell'],
-  },
-  {
-    violation: { kind: 'tool.side-effect', tool: 'external_probe', effect: 'external' },
-    targets: ['external_probe'],
-  },
-  {
-    violation: { kind: 'tool.unknown-side-effect', tool: 'unknown_probe', inputHash: 'opaque' },
-    targets: ['unknown_probe'],
-  },
-] satisfies readonly {
-  violation: Extract<AgentRequest, { type: 'permission' }>['violation'];
-  targets: readonly string[];
-}[])('连接器保留新增审批原因的实际目标：$violation.kind', ({ violation, targets }) => {
-  const text = remoteQuestionText({ type: 'permission', violation });
-  for (const target of targets) {
-    expect(text).toContain(target);
-  }
-});
-
 it('迟到回复不会答到同一会话后续出现的新问题', async () => {
   await withHost(async (host) => {
     const notices = vi.fn(async () => undefined);
@@ -243,35 +181,6 @@ it('迟到回复不会答到同一会话后续出现的新问题', async () => {
     host.answerRequest(binding.sessionId, 'current', { type: 'input', outcome: 'cancelled' });
     await current;
   });
-});
-
-it('长任务按固定间隔发送进度，任务结束后停止', async () => {
-  vi.useFakeTimers();
-  try {
-    const cancel = vi.fn(async () => undefined);
-    const notices = Object.assign(
-      vi.fn(async () => undefined),
-      { cancel },
-    );
-    const progress = startConnectorProgress(notices, binding, item('任务'));
-    progress.pause();
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(notices).not.toHaveBeenCalled();
-    progress.resume();
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(notices).toHaveBeenCalledTimes(1);
-    expect(notices).toHaveBeenCalledWith(
-      binding,
-      expect.any(String),
-      expect.stringMatching(/^reply-任务:progress:.+:1$/),
-    );
-    progress.stop();
-    expect(cancel).toHaveBeenCalledWith(binding, 'reply-任务:progress:');
-    await vi.advanceTimersByTimeAsync(240_000);
-    expect(notices).toHaveBeenCalledTimes(1);
-  } finally {
-    vi.useRealTimers();
-  }
 });
 
 /** 一个不联网的端点：说一句话就收工，让这一轮真的走到 idle。 */

@@ -1,7 +1,11 @@
 import type { AgentRequest } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createRemoteAnswer } from '@/remote-interaction.js';
+import {
+  createRemoteAnswer,
+  remoteQuestionText,
+  startRemoteProgress,
+} from '@/remote-interaction.js';
 import type { Binding, Connection, InboxItem } from '@/types.js';
 
 const binding: Binding = {
@@ -117,5 +121,94 @@ describe('远程交互回复', () => {
     expect(run.superseded).toBe(true);
     expect(progress.stop).toHaveBeenCalledOnce();
     expect(cancel).toHaveBeenCalledWith(binding.sessionId);
+  });
+});
+
+describe('远程交互提示', () => {
+  it('把选择题与审批请求转换成可直接回复的通道消息', () => {
+    expect(
+      remoteQuestionText({
+        type: 'input',
+        prompt: '请选择报告范围',
+        choices: [
+          { id: 'annual', label: '全年' },
+          { id: 'quarter', label: '最近一季' },
+        ],
+        allowCustom: false,
+      }),
+    ).toContain('1. 全年\n2. 最近一季\n\n请回复序号或选项文字');
+    expect(
+      remoteQuestionText({
+        type: 'permission',
+        violation: { kind: 'network.egress', host: '127.0.0.1' },
+      }),
+    ).toContain('请回复“同意”或“拒绝”');
+  });
+
+  it.each([
+    {
+      violation: {
+        kind: 'path.changed',
+        access: 'write',
+        approvedPath: 'C:/approved',
+        currentPath: 'C:/changed',
+      },
+      targets: ['C:/approved', 'C:/changed'],
+    },
+    {
+      violation: {
+        kind: 'command.exact',
+        shell: 'powershell',
+        command: 'Write-Output 123',
+        cwd: 'C:/workspace',
+        sandboxMode: 'danger-full-access',
+      },
+      targets: ['Write-Output 123', 'C:/workspace', 'powershell'],
+    },
+    {
+      violation: { kind: 'tool.side-effect', tool: 'external_probe', effect: 'external' },
+      targets: ['external_probe'],
+    },
+    {
+      violation: { kind: 'tool.unknown-side-effect', tool: 'unknown_probe', inputHash: 'opaque' },
+      targets: ['unknown_probe'],
+    },
+  ] satisfies readonly {
+    violation: Extract<AgentRequest, { type: 'permission' }>['violation'];
+    targets: readonly string[];
+  }[])('保留审批原因的实际目标：$violation.kind', ({ violation, targets }) => {
+    const text = remoteQuestionText({ type: 'permission', violation });
+    for (const target of targets) {
+      expect(text).toContain(target);
+    }
+  });
+
+  it('暂停期间不发进度，恢复后按固定间隔发送，并在停止时清理', async () => {
+    vi.useFakeTimers();
+    try {
+      const cancel = vi.fn(async () => undefined);
+      const notify = Object.assign(
+        vi.fn(async () => undefined),
+        { cancel },
+      );
+      const progress = startRemoteProgress(notify, binding, item('任务'));
+      progress.pause();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(notify).not.toHaveBeenCalled();
+      progress.resume();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith(
+        binding,
+        expect.any(String),
+        expect.stringMatching(/^reply-任务:progress:.+:1$/),
+      );
+      progress.stop();
+      expect(cancel).toHaveBeenCalledWith(binding, 'reply-任务:progress:');
+      await vi.advanceTimersByTimeAsync(240_000);
+      expect(notify).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

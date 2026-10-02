@@ -156,6 +156,7 @@
   - [x] `assistant.local` / `assistant.open` 的默认档案创建、并发串行化、已选档案复用、固定会话准备与选择持久化已迁入插件 control；Node API 只新增领域无关的运行时、用户、工作区列举和会话列举/创建端口。App 按 manifest 发现 control 所有者后走 `plugin.call`，Host 删除两个专用方法分支与 `assistants/local.ts`。插件行为、App 传输、Host 通用端口 Wire 及专用 RPC 回退变异均通过；其余助理与连接器控制面仍待迁移。
   - [x] `assistant.list/remove/save` 已迁入同一插件 control：旧通道档案迁移、关联通道删除保护、模型校验、版本冲突及活动会话换工作区保护继续在 `assistantRoutingStore` 事务内完成。通用控制上下文只新增不泄露密钥的模型可用性校验与会话相位读取；App 三项均改走目录驱动的 `plugin.call`，Host 删除 `assistants/rpc.ts` 整文件，原连接器权限继承用例移到连接器测试。助理控制面迁移完成，连接器生命周期与 RPC 仍待迁出。
   - [x] 远程回复的选项解析、迟到回复判定、新任务替换与取消状态机已从 Host `connectors/remote-interaction.ts` 迁入插件；Host 只适配挂起请求查询、作答和取消端口，不向插件暴露队列表。插件行为、Host 19 条集成用例和消息正文断线变异通过；`AgentRequest` 等公共交互类型经 node-api 暴露，插件未新增 core 直接依赖。其余连接器分发与生命周期仍待迁移。
+  - [x] 远程提问文案、全部审批原因展开与长任务进度状态机已从 Host `connectors/dispatch.ts` 迁入插件；Host 删除自有通知/进度类型，只消费插件公开端口并保留真实会话转发、完成清理与短任务 Wire。纯行为归插件 8 条用例所有，Host 连接器接线 13 条通过。其余连接器输入物化、运行等待、生命周期与 RPC 仍待迁移。
   - [x] 回复入箱协议把引擎已知的 `connection` 交给 `pendingAnswerId`，Host 以 `targetSessionId` 与 binding 的真实关系判定共享固定会话；状态转发读取插件路由存储。Host 源码中的 `assistant-` / `connector-` 会话前缀判定已清零，任意会话标识不再绕过远程提问所有权。生命周期与 RPC 仍待迁出，因此本项保持未完成。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
