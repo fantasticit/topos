@@ -16,66 +16,12 @@ import {
   type RemoteInteractionProgress,
   type TaskDispatch,
 } from '@topos/plugin-assistant-channels';
+import { projectInputOutcome, type PlatformInputOutcome } from '@topos/plugin-node-api';
 import type { ToposHost } from '../host.js';
 import { readSessionLog } from '../session-logs.js';
 import { BRAND_NAME } from '../brand.js';
 import { saveUploadFor } from '../uploads.js';
 import { USER_STOP_REASON } from '../session-table.js';
-
-export function inputResult(
-  events: readonly {
-    type: string;
-    inputId?: string;
-    text?: string;
-    status?: string;
-    attachments?: readonly {
-      locator: string;
-      mediaType?: string | undefined;
-      bytes?: number | undefined;
-      name?: string | undefined;
-    }[];
-  }[],
-  inputId: string,
-) {
-  let seen = false;
-  let settled = false;
-  let text = '';
-  const attachments = new Map<string, ConnectorAttachment>();
-  for (const event of events) {
-    if (event.type === 'user.message') {
-      if (seen) {
-        break;
-      }
-      seen = event.inputId === inputId;
-    }
-    if (!seen) {
-      continue;
-    }
-    if (event.type === 'assistant.message' && event.text !== undefined) {
-      text = event.text;
-    }
-    if (event.type === 'tool.result') {
-      for (const attachment of event.attachments ?? []) {
-        if (attachment.mediaType !== undefined) {
-          attachments.set(attachment.locator, {
-            locator: attachment.locator,
-            mediaType: attachment.mediaType,
-            ...(attachment.bytes === undefined ? {} : { bytes: attachment.bytes }),
-            ...(attachment.name === undefined ? {} : { name: attachment.name }),
-          });
-        }
-      }
-    }
-    if (event.type === 'run.settled') {
-      settled = true;
-      if (event.status !== 'ok') {
-        text = `任务未完成，请在${BRAND_NAME}中查看运行记录。`;
-      }
-      break;
-    }
-  }
-  return { seen, settled, text, attachments: [...attachments.values()] };
-}
 
 function createQuestionForwarder(
   host: ToposHost,
@@ -183,11 +129,12 @@ export function createConnectorDispatch(
   const dispatch: TaskDispatch = async (connection, binding, item) => {
     questions.remember(binding, item.id, connection.targetSessionId === binding.sessionId);
     const read = async () =>
-      inputResult(
+      projectInputOutcome(
         (await readSessionLog(host, binding.workspaceId, binding.sessionId)).map(
           (record) => record.value,
         ),
         item.id,
+        { failureText: `任务未完成，请在${BRAND_NAME}中查看运行记录。` },
       );
     const prior = await read();
     const phase = host.sessions.get(binding.sessionId)?.phase;
@@ -274,7 +221,7 @@ interface ConnectorRunWait {
   priorSeen: boolean;
   progress: RemoteInteractionProgress;
   activeProgress: Map<string, RemoteInteractionProgress>;
-  read: () => Promise<ReturnType<typeof inputResult>>;
+  read: () => Promise<PlatformInputOutcome>;
   inputText: () => Promise<string>;
 }
 

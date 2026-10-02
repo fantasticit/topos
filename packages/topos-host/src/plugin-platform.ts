@@ -8,8 +8,9 @@ import { connectorManagerFor } from './connectors/wiring.js';
 import type { ToposHost } from './host.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { applySummon } from './summon.js';
-import { inputResult } from './connectors/dispatch.js';
 import { readSessionLog } from './session-logs.js';
+import { projectInputOutcome } from '@topos/plugin-node-api';
+import { BRAND_NAME } from './brand.js';
 export async function selectSessionSummon(
   host: ToposHost,
   workspaceId: string,
@@ -26,9 +27,10 @@ export async function sessionInputOutcome(
   inputId: string,
 ) {
   const records = await readSessionLog(host, workspaceId, sessionId);
-  return inputResult(
+  return projectInputOutcome(
     records.map((one) => one.value),
     inputId,
+    { failureText: `任务未完成，请在${BRAND_NAME}中查看运行记录。` },
   );
 }
 
