@@ -12,6 +12,7 @@ import { createPluginSessionAccess } from './plugin-session-access.js';
 import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 
 export interface PluginBackgroundServices {
+  start(): void;
   retain(): () => void;
   setEnabledPluginIds(ids: ReadonlySet<string>): Promise<void>;
   close(): Promise<void>;
@@ -69,8 +70,11 @@ class BackgroundServiceController implements PluginBackgroundServices {
     private readonly report: Report,
   ) {
     this.enabledPluginIds = new Set(records.map((record) => record.pluginId));
-    for (const record of records) {
-      this.start(record);
+  }
+
+  start(): void {
+    for (const record of this.records) {
+      this.startOne(record);
     }
   }
 
@@ -85,8 +89,13 @@ class BackgroundServiceController implements PluginBackgroundServices {
     }
   }
 
-  private start(record: ServiceRecord): void {
-    if (this.closed || !this.enabledPluginIds.has(record.pluginId) || this.starts.has(record)) {
+  private startOne(record: ServiceRecord): void {
+    if (
+      this.closed ||
+      !this.enabledPluginIds.has(record.pluginId) ||
+      this.starts.has(record) ||
+      this.handles.has(record)
+    ) {
       return;
     }
     try {
@@ -167,7 +176,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
     }
     for (const record of this.records) {
       if (ids.has(record.pluginId) && !this.handles.has(record)) {
-        this.start(record);
+        this.startOne(record);
         await this.starts.get(record);
       }
     }
@@ -198,8 +207,8 @@ function serviceRecordsOf(host: ToposHost): readonly ServiceRecord[] {
   return records;
 }
 
-/** 启动目录中所有声明为可执行对象的后台服务；旧描述符在迁移完成前明确跳过。 */
-export function startPluginBackgroundServices(host: ToposHost): PluginBackgroundServices {
+/** 创建尚未启动的后台服务控制器，供 Host 先完成字段初始化再启动贡献。 */
+export function createPluginBackgroundServices(host: ToposHost): PluginBackgroundServices {
   const report =
     host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
   return new BackgroundServiceController(serviceRecordsOf(host), backgroundContext(host), report);

@@ -6,6 +6,7 @@ import {
 
 import { AUTOMATION_DIAGNOSTICS_SURFACE, AUTOMATION_SURFACE } from './browser.js';
 import { automationCliCommand } from './node/cli-command.js';
+import { automationBackgroundService } from './node/background-service.js';
 import { AUTOMATION_METHODS, automationControl } from './node/control.js';
 import { automationPromptDir } from './node/prompts.js';
 import { AUTOMATION_TOOL_NAMES, automationToolExtension } from './node/tools/index.js';
@@ -38,11 +39,7 @@ const plugin: ToposPluginModule = Object.freeze({
         export: 'mountAutomationDiagnosticsSurface',
       }),
     );
-    registrar.register(
-      'background-service',
-      'automation-scheduler',
-      Object.freeze({ entry: './node/index.js', export: 'startScheduleLoop' }),
-    );
+    registrar.register('background-service', 'automation-scheduler', automationBackgroundService);
     registrar.register('cli-command', 'automation', automationCliCommand);
   },
 });

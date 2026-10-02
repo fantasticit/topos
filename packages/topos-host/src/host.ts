@@ -47,7 +47,7 @@ import {
 } from './desktop-config.js';
 import { readUserPets, type StoredDesktopPet } from '@topos/plugin-desktop-pet';
 import {
-  startPluginBackgroundServices,
+  createPluginBackgroundServices,
   type PluginBackgroundServices,
 } from './plugin-background-services.js';
 import {
@@ -211,7 +211,9 @@ export class ToposHost {
     this.pluginTrust = options.pluginTrust;
     this.onPluginNotice = options.onPluginNotice;
     this.pluginContributions = options.pluginContributions;
-    this.pluginBackgroundServices = startPluginBackgroundServices(this);
+    this.pluginBackgroundServices = createPluginBackgroundServices(this);
+    // 先把控制器挂到实例上，再允许插件通过 Agent 订阅反向调用 `onEnvelope()`。
+    this.pluginBackgroundServices.start();
     this.heldLocks = new HeldLocks(this.process.docs, this.pid, this.lifecycleId);
     /*
      * **腾出一格就去看还有谁在排队。**

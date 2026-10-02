@@ -1,5 +1,8 @@
-import { rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
+import { stageWorkspaceBundledPluginCatalog } from '@topos/plugin-runtime';
 import { expect, it } from 'vitest';
 
 import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
@@ -10,11 +13,38 @@ import { startDaemon } from '@/main.js';
 import { provisionModel, tempHome } from '../support.js';
 import { TEST_PLUGIN_CATALOG } from '../capability-fixture.js';
 
+async function automationCatalogRoot(): Promise<string> {
+  const workspaceRoot = path.resolve(process.cwd(), '../..');
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-automation-wire-catalog-'));
+  const distribution = JSON.parse(
+    await readFile(path.join(workspaceRoot, 'distribution/topos-plugin-bundles.json'), 'utf8'),
+  ) as {
+    readonly profiles: {
+      readonly desktop: { readonly plugins: readonly Readonly<Record<string, unknown>>[] };
+    };
+  };
+  const policy = JSON.stringify({
+    version: 1,
+    profiles: {
+      desktop: {
+        plugins: distribution.profiles.desktop.plugins.filter(
+          (plugin) => plugin.package === '@topos/plugin-automation',
+        ),
+      },
+    },
+  });
+  const catalog = await stageWorkspaceBundledPluginCatalog(workspaceRoot, policy, 'desktop', root);
+  await writeFile(path.join(root, 'plugin-catalog.json'), `${JSON.stringify(catalog)}\n`);
+  return root;
+}
+
 it('后台服务把手动请求接到真运行，并保留独立运行记录', async () => {
   const home = await tempHome();
+  const pluginCatalogRoot = await automationCatalogRoot();
   const daemon = await startDaemon({
     target: { home, userId: 'local' },
     pluginCatalog: TEST_PLUGIN_CATALOG,
+    pluginCatalogRoot,
     argv: [],
     stderr: { write: () => true },
     scheduleTimer: () => () => undefined,
@@ -40,10 +70,14 @@ it('后台服务把手动请求接到真运行，并保留独立运行记录', a
     const response = await dispatchControl(daemon.host, {
       jsonrpc: '2.0',
       id: 1,
-      method: 'automation.run',
-      params: { taskId },
+      method: 'plugin.call',
+      params: {
+        pluginId: '@topos/plugin-automation',
+        method: 'automation.run',
+        params: { taskId },
+      },
     });
-    expect('result' in response).toBe(true);
+    expect('result' in response, JSON.stringify(response)).toBe(true);
     const records = await store.listRuns(taskId);
     if ('result' in response) {
       expect((response.result as { windowKey: string }).windowKey).toBe(records[0]?.windowKey);
@@ -55,5 +89,6 @@ it('后台服务把手动请求接到真运行，并保留独立运行记录', a
   } finally {
     await daemon.stop();
     await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 });
+    await rm(pluginCatalogRoot, { recursive: true, force: true });
   }
 });

@@ -19,13 +19,9 @@ import {
   type ScheduleTimerSeam,
 } from '@topos/plugin-automation/node';
 
-import { createAutomationDispatch } from '@topos/plugin-automation/node/dispatch';
-import { createManualRun } from '@topos/plugin-automation/node/manual-run';
-import { startRunOutcomeWatcher } from '@topos/plugin-automation/node/outcome';
-import { createPluginPlatformContext } from './plugin-platform-context.js';
 import {
+  automationDispatchFor,
   automationStoreFor,
-  provideAutomationManualRun,
   provideAutomationDowntime,
   provideAutomationScheduler,
 } from '@topos/plugin-automation/node/host-state';
@@ -568,19 +564,8 @@ interface WiringParts {
   readonly stopLogging: () => void;
 }
 
-function wireManualRun(
-  host: ToposHost,
-  dispatch: Parameters<typeof createManualRun>[0]['dispatch'],
-  now: () => number,
-  enabled: () => boolean | Promise<boolean>,
-  unwind: Unwind,
-): void {
-  const store = automationStoreFor(host);
-  unwind.push(provideAutomationManualRun(host, createManualRun({ store, dispatch, now, enabled })));
-}
-
 /**
- * 探针 → 监听 → 引导凭据 → 心跳 → 结局盯梢 → 调度循环 → 就绪通知。
+ * 探针 → 监听 → 引导凭据 → 停机读数 → 心跳 → 调度循环 → 就绪通知。
  *
  * **每一步都把自己的撤销压进阶梯**：这一段里任何一处抛出去，调用方会倒着拆干净。
  * 「每一步」是字面意思——差一步都不成立，理由写在调度循环那一步的压栈处。
@@ -722,23 +707,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * `lastScheduledEpochMs`。顺序反过来不会出错，但读起来像是探针依赖循环，而事实相反。
    */
   const automation = automationStoreFor(host);
-  /*
-   * **运行结局的回写。**
-   *
-   * 没有它的话运行记录最多停在 `claimed`（"已提交"），`succeeded` 这一档在生产路径上
-   * 零写入者——「运行记录」那一页永远只显示"已交付"，一条连着一周每次都失败的任务
-   * 与一条每次都成功的任务在界面上长得一模一样。
-   */
-  const outcomes = startRunOutcomeWatcher({
-    subscribe: (listener) => host.onEnvelope(listener),
-    store: automation,
-    onError: (error: unknown) => {
-      stderr.write(`[topos-host] 定时任务结局落盘失败：${String(error)}\n`);
-    },
-  });
-  const automationDispatch = createAutomationDispatch(createPluginPlatformContext(host), outcomes);
   const automationEnabled = automationEnabledProbe(host, stderr);
-  wireManualRun(host, automationDispatch, now, automationEnabled, unwind);
   const loop = startScheduleLoop({
     store: automation,
     now,
@@ -756,7 +725,13 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
      * `lock` 就是上面 `holdSingleInstance` 拿到的那一把，同一个 `wireDaemon` 作用域里。
      */
     lock,
-    dispatch: automationDispatch,
+    dispatch: async (task, window) => {
+      const dispatch = automationDispatchFor(host);
+      if (dispatch === undefined) {
+        throw new Error('定时任务插件的后台服务当前未运行，本次计划触发不会执行。');
+      }
+      return dispatch(task, window);
+    },
     tickIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
     ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
     // 见 {@link automationEnabledProbe}：每拍一次，且那条痕要去重。
@@ -792,7 +767,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * 排障时"它到底起到哪一步了"有据可查。
    *
    * **为什么是最后一行**：这一句的意思是"可以来连了"。它从前排在 `arm()` 后面一行，
-   * 那时心跳、探针、结局盯梢与调度循环**一件都还没装**——壳读到这句话就去连，而它连上
+   * 那时心跳、探针与调度循环**一件都还没装**——壳读到这句话就去连，而它连上
    * 之后问「后台服务在不在」，得到的是一个还没起来的服务。排到最后之后这句话说的就是
    * 它字面上那件事。约束仍然只有一条且仍然满足：**排在 `arm()` 之后**，那之前盘上那份
    * 记录里没有可兑的凭据，第一次连接必然失败，且失败的样子与"被抢先兑走"一模一样。
@@ -833,8 +808,6 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
        * 可兑凭据。封账之后那些迟到的 `'close'` 落到一本封了的账上，什么都不做。
        */
       await book.seal();
-      // 盯梢跟着循环一起停：它订阅着宿主的信封，留着就是一条指向已拆宿主的引用。
-      outcomes.stop();
       await shutdownHost({
         host,
         listening,

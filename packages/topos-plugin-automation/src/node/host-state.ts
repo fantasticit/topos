@@ -1,5 +1,6 @@
 import {
   automationStoreFor as automationStoreForProcess,
+  type ScheduleDispatch,
   type AutomationDowntimeProbe,
   type AutomationSchedulerProbe,
   type AutomationStore,
@@ -12,6 +13,7 @@ interface AutomationProcessState {
   scheduler?: AutomationSchedulerProbe | undefined;
   downtime?: AutomationDowntimeProbe | undefined;
   manualRun?: ((taskId: string) => Promise<string>) | undefined;
+  dispatch?: ScheduleDispatch | undefined;
 }
 
 type AutomationStateRegistry = WeakMap<ProcessContext, AutomationProcessState>;
@@ -84,6 +86,23 @@ export function automationManualRunFor(
   host: AutomationOwner,
 ): ((taskId: string) => Promise<string>) | undefined {
   return stateOf(host).manualRun;
+}
+
+export function provideAutomationDispatch(
+  host: AutomationOwner,
+  dispatch: ScheduleDispatch,
+): () => void {
+  stateOf(host).dispatch = dispatch;
+  return () => {
+    const state = stateOf(host);
+    if (state.dispatch === dispatch) {
+      state.dispatch = undefined;
+    }
+  };
+}
+
+export function automationDispatchFor(host: AutomationOwner): ScheduleDispatch | undefined {
+  return stateOf(host).dispatch;
 }
 
 export function provideAutomationDowntime(

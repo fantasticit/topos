@@ -7,7 +7,7 @@ import {
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ToposHost } from '@/host.js';
-import { startPluginBackgroundServices } from '@/plugin-background-services.js';
+import { createPluginBackgroundServices } from '@/plugin-background-services.js';
 
 function hostWith(value: unknown, notices: string[] = []): ToposHost {
   const registry = createPluginContributionRegistry();
@@ -31,7 +31,26 @@ function hostWith(value: unknown, notices: string[] = []): ToposHost {
   } as unknown as ToposHost;
 }
 
+function startPluginBackgroundServices(host: ToposHost) {
+  const services = createPluginBackgroundServices(host);
+  services.start();
+  return services;
+}
+
 describe('通用插件后台服务', () => {
+  it('可先挂入 Host 再显式启动，避免贡献在字段初始化期间反向调用半成品宿主', async () => {
+    const close = vi.fn();
+    const start = vi.fn(() => ({ close }));
+    const services = createPluginBackgroundServices(hostWith(backgroundServiceContribution(start)));
+
+    expect(start).not.toHaveBeenCalled();
+    services.start();
+    services.start();
+    expect(start).toHaveBeenCalledOnce();
+    await services.close();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it('由 Host 启动、随客户端占用，并在收场时关闭', async () => {
     const release = vi.fn();
     const retain = vi.fn(() => release);
