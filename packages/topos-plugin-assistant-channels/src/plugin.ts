@@ -1,6 +1,11 @@
 import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
+import {
+  ASSISTANT_CONNECTOR_SLOT,
+  ASSISTANT_SESSION_PROJECTION,
+  assistantChannelSessionProjection,
+} from './session-projection.js';
 
-export const ASSISTANT_CONNECTOR_SLOT = '@topos/plugin-assistant-channels.connectors';
+export { ASSISTANT_CONNECTOR_SLOT } from './session-projection.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -8,6 +13,11 @@ const plugin: ToposPluginModule = Object.freeze({
       'provided-slot',
       ASSISTANT_CONNECTOR_SLOT,
       Object.freeze({ cardinality: 'many', scope: 'process' }),
+    );
+    registrar.register(
+      'session-projection',
+      ASSISTANT_SESSION_PROJECTION,
+      assistantChannelSessionProjection,
     );
   },
 });

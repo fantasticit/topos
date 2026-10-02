@@ -1,4 +1,4 @@
-import type { ToposPluginManifest } from '@topos/plugin-contract';
+import type { PluginSessionPresentation, ToposPluginManifest } from '@topos/plugin-contract';
 import {
   boundModelProfile,
   type LoadedExpertPackage,
@@ -148,6 +148,29 @@ export interface PluginExpertPackageProjectionContribution {
 export function expertPackageProjectionContribution(
   contribution: PluginExpertPackageProjectionContribution,
 ): PluginExpertPackageProjectionContribution {
+  return Object.freeze(contribution);
+}
+
+export interface PluginSessionProjectionContext {
+  readonly runtime: ProcessContext;
+  readonly userId: string;
+  readonly extensionSlots: PluginExtensionSlotAccess;
+  readonly session: {
+    readonly sessionId: string;
+    readonly workspaceId: string;
+  };
+}
+
+/** 插件只投影通用会话展示字段；标识、相位、运行与日志事实仍由平台拥有。 */
+export interface PluginSessionProjectionContribution {
+  project(
+    context: PluginSessionProjectionContext,
+  ): PluginSessionPresentation | undefined | Promise<PluginSessionPresentation | undefined>;
+}
+
+export function sessionProjectionContribution(
+  contribution: PluginSessionProjectionContribution,
+): PluginSessionProjectionContribution {
   return Object.freeze(contribution);
 }
 

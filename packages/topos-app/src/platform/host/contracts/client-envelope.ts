@@ -20,6 +20,8 @@ import {
 } from '@/platform/host/contracts/pending-request.js';
 import { queueEnvelopeOf, type QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import { isLocalPageUrl } from '@topos/core/protocol';
+import type { PluginSessionPresentation } from '@topos/plugin-contract';
+import { sessionPresentationOf } from './session-presentation.js';
 
 export type SessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
 
@@ -85,8 +87,7 @@ export type AgentEnvelope =
         readonly workspaceId: string;
         readonly phase: SessionPhase;
         readonly createdAt?: number;
-        readonly assistantName?: string;
-        readonly assistantIcon?: string;
+        readonly presentation?: PluginSessionPresentation;
       };
     }
   | {
@@ -328,13 +329,11 @@ function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
   if (typeof one.sessionId !== 'string' || typeof one.workspaceId !== 'string') {
     return undefined;
   }
+  const presentation = sessionPresentationOf(one.presentation);
   return {
     type: 'session',
     session: {
-      ...(typeof one.assistantName === 'string' && one.assistantName
-        ? { assistantName: one.assistantName }
-        : {}),
-      ...(typeof one.assistantIcon === 'string' ? { assistantIcon: one.assistantIcon } : {}),
+      ...(presentation === undefined ? {} : { presentation }),
       ...(typeof engine.agent === 'string' && typeof engine.project === 'string'
         ? { engine: { agent: engine.agent, project: engine.project } }
         : {}),

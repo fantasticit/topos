@@ -42,7 +42,10 @@ export function AssistantWorkbar({
 export function WorkspaceHeader(props: {
   connected: boolean;
   current:
-    (NonNullable<Parameters<typeof workbarThreadOf>[1]> & { assistantName?: string }) | undefined;
+    | (NonNullable<Parameters<typeof workbarThreadOf>[1]> & {
+        presentation?: { pinned?: boolean | undefined } | undefined;
+      })
+    | undefined;
   port: ConnectorPort | undefined;
   navigation: {
     state: AppState;
@@ -56,7 +59,7 @@ export function WorkspaceHeader(props: {
   overlayActions?: readonly WorkbarOverlayAction[] | undefined;
 }) {
   const { state, dispatch } = props.navigation;
-  const assistant = state.route === 'transcript' && props.current?.assistantName;
+  const assistant = state.route === 'transcript' && props.current?.presentation?.pinned;
   const controls = (
     <AssistantWorkbar
       port={props.port}

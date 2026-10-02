@@ -95,9 +95,18 @@ export interface PluginContributionDeclarations {
   readonly inputTransforms?: readonly unknown[] | undefined;
   readonly runs?: readonly unknown[] | undefined;
   readonly expertPackageProjections?: readonly unknown[] | undefined;
+  readonly sessionProjections?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
   readonly consumedSlots: readonly unknown[];
+}
+
+/** 插件可投影的闭合会话展示字段；平台负责合并、传输与呈现，不解释插件领域。 */
+export interface PluginSessionPresentation {
+  readonly title?: string | undefined;
+  readonly icon?: string | undefined;
+  readonly pinned?: boolean | undefined;
+  readonly notifyNeedsInput?: boolean | undefined;
 }
 
 export interface ToposPluginManifest {

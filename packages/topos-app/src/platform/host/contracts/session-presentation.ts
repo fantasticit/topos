@@ -1,0 +1,20 @@
+import type { PluginSessionPresentation } from '@topos/plugin-contract';
+
+/** 控制面只接受闭合的通用会话展示字段；未知或错型字段不进入界面状态。 */
+export function sessionPresentationOf(value: unknown): PluginSessionPresentation | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const source = value as Readonly<Record<string, unknown>>;
+  const presentation: PluginSessionPresentation = {
+    ...(typeof source.title === 'string' && source.title.trim() !== ''
+      ? { title: source.title }
+      : {}),
+    ...(typeof source.icon === 'string' ? { icon: source.icon } : {}),
+    ...(typeof source.pinned === 'boolean' ? { pinned: source.pinned } : {}),
+    ...(typeof source.notifyNeedsInput === 'boolean'
+      ? { notifyNeedsInput: source.notifyNeedsInput }
+      : {}),
+  };
+  return Object.keys(presentation).length === 0 ? undefined : presentation;
+}

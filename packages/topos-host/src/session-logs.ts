@@ -1,4 +1,3 @@
-import { assistantSessionNames } from './assistants/session-names.js';
 /**
  * **把盘上的会话日志读回来**，供控制面的可观测性方法折叠。
  *
@@ -25,6 +24,7 @@ import type { ChildSessionLog, SessionRecords } from '@topos/core/observability'
 import type { ToposHost } from './host.js';
 import { readSessionSummon } from './session-team.js';
 import type { HostSession } from './types.js';
+import { withPluginSessionPresentation } from './plugin-session-presentation.js';
 
 /**
  * 一个工作区里盘上留下的全部会话（含子代理与成员那些派生的），**每条带着它是什么
@@ -203,14 +203,13 @@ export async function titledSessions(
   sessions: readonly HostSession[],
 ): Promise<readonly HostSession[]> {
   const out: HostSession[] = [];
-  const names = await assistantSessionNames(host);
   const workspace = await host.workspaceOf(workspaceId);
   for (const session of sessions) {
     const summon = await readSessionSummon(workspace, session.sessionId, host.env);
     const withSummon = summon === undefined ? session : { ...session, summon };
-    const assistantName = names.get(session.sessionId);
-    if (assistantName !== undefined) {
-      out.push({ ...withSummon, title: assistantName.assistantName, ...assistantName });
+    const presented = await withPluginSessionPresentation(host, withSummon);
+    if (presented.presentation?.title !== undefined) {
+      out.push(presented);
       continue;
     }
     const title = await firstUserTextOf(
@@ -218,7 +217,7 @@ export async function titledSessions(
       session.workspaceId || workspaceId,
       session.sessionId,
     );
-    out.push(title === undefined ? withSummon : { ...withSummon, title });
+    out.push(title === undefined ? presented : { ...presented, title });
   }
   return out;
 }

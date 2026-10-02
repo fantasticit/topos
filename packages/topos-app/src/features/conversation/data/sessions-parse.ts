@@ -2,6 +2,7 @@ import { type UiSession } from '@/features/conversation/model/session.js';
 import { pendingRequestsOf } from '@/platform/host/contracts/pending-request.js';
 import { asRows } from '@/shared/lib/parse-rows.js';
 import type { SummonRef } from '@topos/core/protocol';
+import { sessionPresentationOf } from '@/platform/host/contracts/session-presentation.js';
 
 function summonOf(value: unknown): SummonRef | undefined {
   if (typeof value !== 'object' || value === null) {
@@ -27,8 +28,7 @@ export function asSessions(value: unknown): UiSession[] {
       pendingRequests?: unknown;
       createdAt?: unknown;
       title?: unknown;
-      assistantName?: unknown;
-      assistantIcon?: unknown;
+      presentation?: unknown;
       summon?: unknown;
       engine?: { agent?: unknown; project?: unknown };
     };
@@ -36,12 +36,10 @@ export function asSessions(value: unknown): UiSession[] {
       return [];
     }
     const summon = summonOf(item.summon);
+    const presentation = sessionPresentationOf(item.presentation);
     return [
       {
-        ...(typeof item.assistantName === 'string' && item.assistantName
-          ? { assistantName: item.assistantName }
-          : {}),
-        ...(typeof item.assistantIcon === 'string' ? { assistantIcon: item.assistantIcon } : {}),
+        ...(presentation === undefined ? {} : { presentation }),
         sessionId: item.sessionId,
         ...(item.hasExternalTasks === true ? { hasExternalTasks: true } : {}),
         workspaceId: item.workspaceId,

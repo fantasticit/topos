@@ -81,7 +81,7 @@ function isUnused(session: UiSession): boolean {
     session.pendingRequests.length === 0 &&
     session.engine === undefined &&
     session.summon === undefined &&
-    session.assistantName === undefined &&
+    session.presentation === undefined &&
     session.hasExternalTasks !== true
   );
 }

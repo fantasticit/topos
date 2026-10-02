@@ -20,6 +20,7 @@ export {
   type PluginProtocolNegotiation,
   type PluginProtocolVersion,
   type PluginRuntimeDeclaration,
+  type PluginSessionPresentation,
   type PluginSurfaceDeclaration,
   type PluginSurfaceLayout,
   type PluginSurfaceLifecycle,

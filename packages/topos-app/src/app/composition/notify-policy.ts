@@ -22,7 +22,6 @@
  * 再按当前会话过滤一次，只会让"我明明开着那条任务却没收到通知"变成一种可能。
  */
 import { mentionPlainText } from '@/shared/lib/mention.js';
-import { isConnectorSession } from '@/features/connectors/data/index.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
 
 /** 一条通知的由来。**它同时是去重的键**：同一会话同一由来，一次跃迁只发一条。 */
@@ -50,7 +49,7 @@ const TITLES: Readonly<Record<NotifyKind, string>> = {
 
 /** 会话在这一刻属于哪一档；`undefined` 表示这一档不值得通知。 */
 function kindOf(session: UiSession): NotifyKind | undefined {
-  if (isConnectorSession(session.sessionId) && session.phase === 'needs-input') {
+  if (session.presentation?.notifyNeedsInput === false && session.phase === 'needs-input') {
     return undefined;
   }
   if (session.phase === 'needs-input') {

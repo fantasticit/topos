@@ -6,3 +6,4 @@ export * from './engine.js';
 export * from './manager.js';
 export * from './provider.js';
 export * from './identity.js';
+export * from './session-projection.js';

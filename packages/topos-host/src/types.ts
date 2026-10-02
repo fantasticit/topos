@@ -1,5 +1,6 @@
 import type { AgentRequest, UnattendedPreapproval } from '@topos/core';
 import type { SummonRef } from '@topos/core/protocol';
+import type { PluginSessionPresentation } from '@topos/plugin-contract';
 
 // 类型引用，运行期擦除——`host.ts` 反过来引本文件不会形成真的循环。
 import type { ToposHost } from './host.js';
@@ -40,9 +41,7 @@ export const TOKEN_QUERY = 'token';
 
 export interface HostSession {
   readonly hasExternalTasks?: boolean;
-  /** 当前通道助理的固定名称，同时标记任务置顶。 */
-  readonly assistantName?: string;
-  readonly assistantIcon?: string;
+  readonly presentation?: PluginSessionPresentation;
   readonly engine?: { readonly agent: string; readonly project: string };
   readonly sessionId: string;
   readonly workspaceId: string;

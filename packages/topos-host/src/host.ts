@@ -1,7 +1,7 @@
 import { answerRequestWithStatus } from './request-status.js';
 import { stopConnectorSetups } from './mcp-connectors/state.js';
 import { createPluginPlatform } from './plugin-platform.js';
-import { assistantSessionNames } from './assistants/session-names.js';
+import { withPluginSessionPresentation } from './plugin-session-presentation.js';
 import { stopMcpSetups } from './mcp-setup-driver.js';
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { createHostWorkspace } from './workspace-creation.js';
@@ -639,13 +639,10 @@ export class ToposHost {
      * 在界面上新建，定时任务到点时是后台服务自己开一条——少了这句话，那条任务
      * 在列表里根本不出现，要重启客户端才看得见（见 `AgentEnvelope` 的 `session` 档）。
      */
-    const assistantName = (await assistantSessionNames(this)).get(id);
+    const presented = await withPluginSessionPresentation(this, session);
     this.broadcast({
       type: 'session',
-      session:
-        assistantName === undefined
-          ? session
-          : { ...session, ...assistantName, title: assistantName.assistantName },
+      session: presented,
     });
     this.emitStatus(id, 'idle');
     return session;

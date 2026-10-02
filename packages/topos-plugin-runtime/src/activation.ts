@@ -76,6 +76,7 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
     ...idsOf(declarations.expertPackageProjections ?? []).map(
       (id) => `expert-package-projection:${id}`,
     ),
+    ...idsOf(declarations.sessionProjections ?? []).map((id) => `session-projection:${id}`),
     ...idsOf(declarations.backgroundServices).map((id) => `background-service:${id}`),
     ...idsOf(declarations.providedSlots).map((id) => `provided-slot:${id}`),
     ...idsOf(declarations.consumedSlots).map((id) => `consumed-slot:${id}`),

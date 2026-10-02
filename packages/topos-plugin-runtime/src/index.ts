@@ -109,3 +109,4 @@ export {
   type PluginSlotDescriptor,
 } from './extension-slots.js';
 export { materializePluginCliCommands } from './cli-commands.js';
+export { materializePluginSessionPresentation } from './session-projections.js';

@@ -2,7 +2,7 @@
   "name": "@topos/plugin-assistant-channels",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.3",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -29,6 +29,11 @@
       "appActions": [],
       "events": [],
       "interceptors": [],
+      "sessionProjections": [
+        {
+          "id": "assistant-channels.sessions"
+        }
+      ],
       "backgroundServices": [],
       "providedSlots": [
         {

@@ -1,4 +1,1 @@
-export {
-  connectorPort,
-  isConnectorSession,
-} from '@/features/connectors/data/connector-commands.js';
+export { connectorPort } from '@/features/connectors/data/connector-commands.js';
