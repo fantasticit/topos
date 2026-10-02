@@ -1,10 +1,11 @@
-import { createRemoteAnswer, QUESTION_NOTICE_PREFIX } from './remote-interaction.js';
 import type { AgentRequest } from '@topos/core';
 import {
   assistantRoutingStore,
   assistantStore,
+  createRemoteAnswer,
   createConnectorStore,
   legacyAssistantId,
+  QUESTION_NOTICE_PREFIX,
   type Binding,
   type Connection,
   type ConnectorAttachment,
@@ -16,6 +17,7 @@ import type { ToposHost } from '../host.js';
 import { readSessionLog } from '../session-logs.js';
 import { BRAND_NAME } from '../brand.js';
 import { saveUploadFor } from '../uploads.js';
+import { USER_STOP_REASON } from '../session-table.js';
 
 const PROGRESS_INTERVAL_MS = 120_000;
 
@@ -334,12 +336,19 @@ export function createConnectorDispatch(
     return questions.owns(binding) ? host.requests.list(binding.sessionId)[0]?.id : undefined;
   };
   dispatch.answer = createRemoteAnswer({
-    host,
+    port: {
+      pending: (id) => host.requests.get(id),
+      answer: (sessionId, id, answer) => host.answerRequest(sessionId, id, answer),
+      cancel: (sessionId) => {
+        host.abortCurrentRun(sessionId, USER_STOP_REASON);
+        host.requests.dropSession(sessionId);
+      },
+    },
     notify,
     activeProgress,
     runs,
     owns: questions.owns,
-    messageContent: connectorMessageContent,
+    messageContent: (binding, item) => connectorMessageContent(host, binding, item),
     questionText: remoteQuestionText,
   });
   return dispatch;

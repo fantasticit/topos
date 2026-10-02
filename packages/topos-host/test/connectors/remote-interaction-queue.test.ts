@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createRemoteAnswer } from '@/connectors/remote-interaction.js';
+import { createConnectorDispatch } from '@/connectors/dispatch.js';
 import { openWorkspace, withHost } from '@/../test/support.js';
 
 it('微信新问题只取消旧确认，保留共享会话中的本地排队输入', async () => {
@@ -29,15 +29,7 @@ it('微信新问题只取消旧确认，保留共享会话中的本地排队输�
       choices: [{ id: 'send', label: '发送' }],
       allowCustom: false,
     });
-    const answer = createRemoteAnswer({
-      host,
-      notify: async () => undefined,
-      activeProgress: new Map(),
-      runs: new Map(),
-      owns: () => true,
-      messageContent: async (_host, _binding, item) => item.message.text,
-      questionText: () => '',
-    });
+    const answer = createConnectorDispatch(host).answer!;
     const outcome = await answer(
       {
         id: 'c1',

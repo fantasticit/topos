@@ -12,6 +12,8 @@ import {
 import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 
+export type { AgentRequest, ApprovalDecision, InputOutcome, InputRequest } from '@topos/core';
+
 export type PluginScopeKind = 'process' | 'workspace' | 'session' | 'run';
 
 export interface PluginIdentity {
