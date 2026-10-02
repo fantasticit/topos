@@ -5,7 +5,6 @@ import {
   unarchiveTask,
 } from './archived-tasks.js';
 import { handleLibrary } from './library-control.js';
-import { handleAssistant, ASSISTANT_METHODS } from './assistants/rpc.js';
 import { submitFrom } from './session-submit-rpc.js';
 import { sessionIsEmpty } from './session-empty.js';
 import { builtinControls } from './plugin-controls.js';
@@ -407,7 +406,6 @@ const METHODS: Record<string, MethodHandler> = {
   ...bindMethods(MCP_METHODS, handleMcp),
   ...bindMethods(EXTERNAL_AGENT_METHODS, handleExternalAgent),
   ...bindMethods(CONNECTOR_METHODS, handleConnector),
-  ...bindMethods(ASSISTANT_METHODS, handleAssistant),
   ...bindMethods(SECURITY_METHODS, handleSecurity),
   /*
    * 可观测性四件套（`topos-observability` §8）。

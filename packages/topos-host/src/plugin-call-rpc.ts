@@ -106,6 +106,11 @@ export async function callPluginControl(
           runtime: host.process,
           userId: host.userId,
           sessions: createPluginSessionAccess(host),
+          models: {
+            async require(profileId?: string): Promise<void> {
+              await host.requireModel(profileId);
+            },
+          },
           clientAppearance: createPluginClientAppearanceAccess(host),
           workspace: createPluginWorkspaceAccess(host),
           expertPackages: { list: () => kernelExpertPackagesOf(host) },

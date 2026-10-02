@@ -9,5 +9,6 @@ export function createPluginSessionAccess(host: ToposHost): PluginSessionAccess 
     async create(sessionId: string, workspaceId: string): Promise<void> {
       await host.createSession(sessionId, workspaceId);
     },
+    phase: (sessionId: string) => host.sessions.get(sessionId)?.phase,
   });
 }

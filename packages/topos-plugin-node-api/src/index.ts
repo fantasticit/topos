@@ -388,6 +388,12 @@ export interface PluginSessionAccess {
     workspaceId: string,
   ): Promise<readonly { readonly sessionId: string; readonly workspaceId: string }[]>;
   create(sessionId: string, workspaceId: string): Promise<void>;
+  phase(sessionId: string): 'idle' | 'running' | 'queued' | 'needs-input' | 'error' | undefined;
+}
+
+export interface PluginModelProfileAccess {
+  /** 校验点名档案或当前默认档案可用于运行；不向插件泄露密钥。 */
+  require(profileId?: string): Promise<void>;
 }
 
 /** 插件读取当前进程已经通过授信与校验的专家包；加载与生命周期仍归组合根。 */
@@ -401,6 +407,7 @@ export interface PluginControlContext {
   readonly runtime?: ProcessContext | undefined;
   readonly userId?: string | undefined;
   readonly sessions?: PluginSessionAccess | undefined;
+  readonly models?: PluginModelProfileAccess | undefined;
   readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
   readonly workspace?: PluginWorkspaceAccess | undefined;
   readonly expertPackages?: PluginExpertPackageAccess | undefined;

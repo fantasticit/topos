@@ -14,9 +14,10 @@ export function connectorPort(bridge: Pick<HostBridge, 'call'>): ConnectorPort {
     assistants: {
       local: async (workspaceId) =>
         (await callPluginControl(bridge, 'assistant.local', { workspaceId })) as AssistantProfile,
-      load: async () => (await bridge.call('assistant.list')) as AssistantListing,
-      save: async (draft) => (await bridge.call('assistant.save', draft)) as AssistantProfile,
-      remove: (id, revision) => bridge.call('assistant.remove', { id, revision }),
+      load: async () => (await callPluginControl(bridge, 'assistant.list')) as AssistantListing,
+      save: async (draft) =>
+        (await callPluginControl(bridge, 'assistant.save', draft)) as AssistantProfile,
+      remove: (id, revision) => callPluginControl(bridge, 'assistant.remove', { id, revision }),
       open: async (id) =>
         (await callPluginControl(bridge, 'assistant.open', { id })) as AssistantProfile,
     },

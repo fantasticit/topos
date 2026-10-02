@@ -58,3 +58,63 @@ it('打开助理经目录驱动的通用 control 调用', async () => {
     params: { id: 'selected' },
   });
 });
+
+it('列举与删除助理均经目录驱动的通用 control 调用', async () => {
+  const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    if (method === 'plugin.list') {
+      return [
+        {
+          id: '@fixture/assistant',
+          controls: ['assistant.list', 'assistant.remove'],
+        },
+      ];
+    }
+    return params?.method === 'assistant.list'
+      ? { assistants: [], workspaces: [] }
+      : { removed: true };
+  });
+  const assistants = connectorPort({ call }).assistants;
+  if (assistants === undefined) {
+    throw new Error('测试夹具缺少助理端口');
+  }
+
+  await assistants.load();
+  await assistants.remove('removed', 3);
+
+  expect(call.mock.calls.filter(([method]) => method === 'plugin.call')).toEqual([
+    [
+      'plugin.call',
+      {
+        pluginId: '@fixture/assistant',
+        method: 'assistant.list',
+      },
+    ],
+    [
+      'plugin.call',
+      {
+        pluginId: '@fixture/assistant',
+        method: 'assistant.remove',
+        params: { id: 'removed', revision: 3 },
+      },
+    ],
+  ]);
+});
+
+it('保存助理经目录驱动的通用 control 调用', async () => {
+  const draft = { id: 'saved', name: '助理', workspaceId: 'w1' };
+  const call = vi.fn(async (method: string) =>
+    method === 'plugin.list' ? [{ id: '@fixture/assistant', controls: ['assistant.save'] }] : draft,
+  );
+  const save = connectorPort({ call }).assistants?.save;
+  if (save === undefined) {
+    throw new Error('测试夹具缺少助理端口');
+  }
+
+  await save(draft);
+
+  expect(call).toHaveBeenNthCalledWith(2, 'plugin.call', {
+    pluginId: '@fixture/assistant',
+    method: 'assistant.save',
+    params: draft,
+  });
+});

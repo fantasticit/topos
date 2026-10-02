@@ -26,7 +26,10 @@
       "prompts": [],
       "controls": [
         "assistant.local",
-        "assistant.open"
+        "assistant.open",
+        "assistant.list",
+        "assistant.remove",
+        "assistant.save"
       ],
       "surfaces": [],
       "appActions": [],
