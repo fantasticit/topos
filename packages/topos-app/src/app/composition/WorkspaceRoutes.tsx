@@ -49,7 +49,7 @@ interface WorkspaceRoutesProps {
   onSelectWorkspace: (workspaceId: string) => void;
   /**
    * 「允许锁屏运行」此刻开着吗，以及怎么改它——原样交给插件页面
-   * （定时任务那一屏顶上也有这一格，与设置里那一行是同一个偏好）。
+   * （某些插件 Surface 也会消费这一格，与设置里那一行是同一个偏好）。
    */
   keepAwake?: boolean | undefined;
   onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;

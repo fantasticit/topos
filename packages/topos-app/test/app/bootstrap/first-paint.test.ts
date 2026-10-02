@@ -19,10 +19,10 @@ interface Cell {
 }
 
 const READER_SURFACE = { id: 'reader', title: '资料阅读', icon: 'book-open' } as const;
-const AUTOMATION_SURFACE = {
-  id: 'automation',
-  title: '定时任务',
-  icon: 'calendar-clock',
+const PLANNER_SURFACE = {
+  id: 'fixture-planner',
+  title: '计划管理',
+  icon: 'clipboard-text',
 } as const;
 
 function storageOf(cell: Cell) {
@@ -55,7 +55,7 @@ describe('读', () => {
     writeFirstPaintHint(
       {
         scheme: 'dark',
-        surfaces: [READER_SURFACE, AUTOMATION_SURFACE],
+        surfaces: [READER_SURFACE, PLANNER_SURFACE],
         petVisible: true,
         selectedPetId: 'mai-senpai',
         petScale: 2,
@@ -64,7 +64,7 @@ describe('读', () => {
     );
     expect(readFirstPaintHint(storageOf(cell))).toEqual({
       scheme: 'dark',
-      surfaces: [READER_SURFACE, AUTOMATION_SURFACE],
+      surfaces: [READER_SURFACE, PLANNER_SURFACE],
       petVisible: true,
       selectedPetId: 'mai-senpai',
       petScale: 2,

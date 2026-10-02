@@ -79,7 +79,7 @@ describe('包骨架', () => {
      * 它为什么必须在 core 而不是 `@topos/host`：**两个组合根要的是同一份真相**——
      * 桌面宿主装探针，命令行的 `topos daemon status` 读同一份文件、要同一个结论。
      * 留在宿主那边的结果只有两种，本仓两种都得过：命令行说一句与实际无关的话，
-     * 或者长出第二份判定。论证见 `topos-plugin-automation` design §4。
+     * 或者长出第二份判定。
      */
     expect(Object.keys(manifest.exports)).toContain('./health');
   });

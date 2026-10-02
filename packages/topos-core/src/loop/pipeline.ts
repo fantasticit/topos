@@ -269,7 +269,7 @@ async function decidePre(
  *
  * ## 为什么强制点在这里
  *
- * 宿主拿不到"之后再决定"的钩子（`topos-automation` design §3.3）：下面那个
+ * 宿主拿不到"之后再决定"的钩子：下面那个
  * `decision !== 'allowed-once'` 当场把结局变成一条 `ok:false` 的工具结果，
  * **工具根本没执行**；而 `TOOLS_PRE_EXECUTE` 排在审批之后，且只能 `deny` /
  * `substitute`——它没有"把不放行改成放行"这个能力，也不该有。

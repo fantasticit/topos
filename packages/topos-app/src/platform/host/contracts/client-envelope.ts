@@ -74,10 +74,10 @@ export type AgentEnvelope =
   /**
    * **后台服务那边多了一条会话。**
    *
-   * 会话不只由用户在这个界面上新建：定时任务到点触发时是后台服务自己开一条。
+   * 会话不只由用户在这个界面上新建：后台能力也可以自己开一条。
    * 少了这一档，那条任务在列表里根本不出现——`status` 那一条只更新**界面已经知道的**
-   * 会话，认不出的一律丢掉，而这条新会话正是认不出的那种。用户看到的是「定时任务
-   * 触发了，任务列表里什么都没有，重启客户端才出现」。
+   * 会话，认不出的一律丢掉，而这条新会话正是认不出的那种。用户看到的是后台会话
+   * 已经创建，任务列表里却什么都没有，重启客户端才出现。
    */
   | {
       readonly type: 'session';
@@ -201,7 +201,7 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   /*
    * 这两档**认得类型、但可能认不出内容**（形状不对时各自返回 `undefined`）。走同一条
    * 留痕出口，理由与下面那条一字不差：静默丢弃本身没错，一个字都不留才是要命的——
-   * 排队条空着、定时任务触发的会话不出现，而三处同时无声。
+   * 排队条空着、后台创建的会话不出现，而三处同时无声。
    */
   if (body.type === 'queue') {
     return queueEnvelopeOf(body) ?? dropped(body.type);
@@ -341,7 +341,7 @@ function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
       workspaceId: one.workspaceId,
       phase: typeof one.phase === 'string' ? (one.phase as SessionPhase) : 'idle',
       // **不是数字就当没有**，不拿 0 顶上：0 会把这条任务钉死在时间轴的开头，
-      // 于是一条刚触发的定时任务排到列表最下面（与 `host-parse.ts` 同一条）。
+      // 于是一条刚触发的后台会话排到列表最下面（与 `host-parse.ts` 同一条）。
       ...(typeof one.createdAt === 'number' ? { createdAt: one.createdAt } : {}),
     },
   };

@@ -23,7 +23,7 @@ describe('通用插件 agent 端口', () => {
       sandboxMode: 'workspace-write',
       modelProfileId: 'daily-model',
       preapproval,
-      inputId: 'automation:scheduled-session',
+      inputId: 'fixture:unattended-session',
     });
 
     expect(submit).toHaveBeenCalledWith(
@@ -32,7 +32,7 @@ describe('通用插件 agent 端口', () => {
       'workspace-write',
       'daily-model',
       preapproval,
-      'automation:scheduled-session',
+      'fixture:unattended-session',
     );
   });
 });

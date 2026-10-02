@@ -260,7 +260,7 @@ describe('审批归属与闸门接线', () => {
       const legacyAutomation = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 6,
-        method: 'automation.list',
+        method: 'fixture.list',
       });
       const legacyDiagnostics = await dispatchControl(host, {
         jsonrpc: '2.0',

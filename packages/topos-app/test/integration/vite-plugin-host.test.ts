@@ -1,7 +1,7 @@
 /**
  * **开发服务器这一侧的连接流程。**
  *
- * `topos-automation` §2 把宿主的就绪通知从 stdout 挪到了 stderr，并且**把令牌从那一行
+ * 后台服务把宿主的就绪通知从 stdout 挪到了 stderr，并且**把令牌从那一行
  * 里摘掉了**（理由在 `@topos/host` 的 `main.ts`：daemon 由 launchd / systemd 拉起之后
  * stdout 的去处是一份没人管权限、也没人轮转的日志文件）。dev 这条路在那次改动里
  * 从头到尾没被考虑过，于是 `pnpm dev` 一直卡在「等待宿主 hello 超时」。

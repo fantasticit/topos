@@ -128,17 +128,17 @@ describe('能力块偏好读不出来时', () => {
    */
   it('读得回来的那一路一行痕都不留', async () => {
     await withHost(async (host) => {
-      await writeDisabledCapabilities(host.process.docs, new Set(['automation']));
+      await writeDisabledCapabilities(host.process.docs, new Set(['fixture-capability']));
       const said: string[] = [];
 
       const disabled = await readDisabledCapabilities(host.process.docs, (line) => said.push(line));
 
-      expect({ ids: [...disabled], said }).toEqual({ ids: ['automation'], said: [] });
+      expect({ ids: [...disabled], said }).toEqual({ ids: ['fixture-capability'], said: [] });
     });
   });
 
   /**
-   * **语法合法、形状不对的那一份**（`{"ids":"automation"}`，`ids` 不是数组）。
+   * **语法合法、形状不对的那一份**（`{"ids":"fixture-capability"}`，`ids` 不是数组）。
    *
    * 它今天走的是 `Array.isArray` 那一句的 `else`：返回空集，**一行痕都不留**，
    * 五条用例一条都没覆盖。
@@ -152,7 +152,7 @@ describe('能力块偏好读不出来时', () => {
    */
   it('形状不对的文档：不抛，同样按「一块都没关过」处理', async () => {
     await withHost(async (host) => {
-      await host.process.docs.write(DISABLED_KEY, JSON.stringify({ ids: 'automation' }));
+      await host.process.docs.write(DISABLED_KEY, JSON.stringify({ ids: 'fixture-capability' }));
 
       const disabled = await readDisabledCapabilities(host.process.docs, () => undefined);
 
@@ -170,7 +170,7 @@ describe('能力块偏好读不出来时', () => {
    */
   it.fails('形状不对的文档：也该留一行痕（今天没有，见注释）', async () => {
     await withHost(async (host) => {
-      await host.process.docs.write(DISABLED_KEY, JSON.stringify({ ids: 'automation' }));
+      await host.process.docs.write(DISABLED_KEY, JSON.stringify({ ids: 'fixture-capability' }));
       const said: string[] = [];
 
       await readDisabledCapabilities(host.process.docs, (line) => said.push(line));

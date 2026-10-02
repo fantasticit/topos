@@ -1,9 +1,9 @@
 /**
- * **无人值守运行的可写集合**（`topos-automation` design §3.1 / §3.2）。
+ * **无人值守运行的可写集合**。
  *
  * design §3.1 记着一条完整的攻击链，第四环就在本文件守的这条边界上：
  *
- * > 定时任务读到一段提示注入 → `rm -rf ~/Documents` → `delete.bulk` → 无人可问
+ * > 无人值守作业读到提示注入 → `rm -rf ~/Documents` → `delete.bulk` → 无人可问
  * > → 预批准放行 → **`~/Documents` 在可写集合里** → 执行。
  *
  * 之所以第四环成立，是因为 `node/writable-roots.ts` 的 `defaultWritableRootsFor`
@@ -39,7 +39,7 @@ let workspace = '';
 let temp = '';
 
 beforeAll(() => {
-  base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'topos-automation-')));
+  base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'topos-unattended-')));
   home = path.join(base, 'home');
   workspace = path.join(base, 'home', 'projects', 'demo');
   temp = path.join(base, 'tmp');
@@ -52,13 +52,13 @@ afterAll(() => {
   fs.rmSync(base, { recursive: true, force: true });
 });
 
-function rootsOf(extraWritableRoots: readonly string[], automation: boolean): readonly string[] {
+function rootsOf(extraWritableRoots: readonly string[], unattended: boolean): readonly string[] {
   const resolved = resolveSandboxPolicy({
     workspaceRoot: workspace,
     resolver,
     deploymentMode: 'workspace-write',
     extraWritableRoots,
-    ...(automation ? { preapproval: PREAPPROVAL } : {}),
+    ...(unattended ? { preapproval: PREAPPROVAL } : {}),
   });
   return writableRootsFor(assertConfinedPolicy(resolved.policy), { tempDirs: [temp] });
 }
@@ -125,7 +125,7 @@ describe('自动化运行的可写集合只有工作区 + 临时区', () => {
  * 它一个可写根都没有。
  *
  * 收窄此前逐字段重建策略、`extraWritableRoots` 一项不留，于是一次 `approvedMode:
- * 'read-only'` 的定时任务派出去的成员：可写根总数为 0，而它手里握着两件交付工具。
+ * 'read-only'` 的无人值守作业派出去的成员：可写根总数为 0，而它手里握着交付工具。
  * **那是一件调用了必然失败的工具**，回话说的是"不在本次运行的可写范围内"，
  * 而模型无论换什么写法都改不了它。
  *
@@ -184,7 +184,7 @@ describe('收窄只收掉工作区之外的额外可写根', () => {
    * **这次放行唯一真正危险的那种输入**：一个名字在工作区里、实际指向工作区之外的软链。
    *
    * 形态是具体的：上一轮 `workspace-write` 的运行（或用户自己）把 `<ws>/out` 换成指向
-   * `~/Documents` 的软链，下一轮只读的定时任务若按字面判，整个 `~/Documents` 就进了
+   * `~/Documents` 的软链，下一轮只读的无人值守作业若按字面判，整个目录就进了
    * 可写集合——攻击链第四环原样复活，而且这一次是从工作区**里面**开的门。
    *
    * ## 它杀得死什么、杀不死什么，如实记着

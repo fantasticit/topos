@@ -125,12 +125,12 @@ it('缓存坏了退回今天那一档，不抛', () => {
 it('上一次亮着的插件入口，首轮拉取回话之前就在侧栏上', () => {
   remember('dark', [
     { id: 'reader', title: '资料阅读', icon: 'book-open' },
-    { id: 'automation', title: '定时任务', icon: 'calendar-clock' },
+    { id: 'fixture-planner', title: '计划管理', icon: 'clipboard-text' },
   ]);
   const host = createFakeHost();
   host.call = () => new Promise(() => undefined); // 永远不回话：这就是"灌回之前"
   render(<App bridge={host} />);
-  expect(pluginEntries()).toEqual(['reader', 'automation']);
+  expect(pluginEntries()).toEqual(['reader', 'fixture-planner']);
 });
 
 it('没有缓存时首轮拉取之前一个插件入口都不画——不凭空造一个', () => {
@@ -143,7 +143,7 @@ it('没有缓存时首轮拉取之前一个插件入口都不画——不凭空�
 it('宿主说这几块关着，缓存里那几个入口当场消失', async () => {
   remember('dark', [
     { id: 'reader', title: '资料阅读', icon: 'book-open' },
-    { id: 'automation', title: '定时任务', icon: 'calendar-clock' },
+    { id: 'fixture-planner', title: '计划管理', icon: 'clipboard-text' },
   ]);
   const host = createFakeHost();
   const original = host.call.bind(host);
@@ -152,7 +152,7 @@ it('宿主说这几块关着，缓存里那几个入口当场消失', async () =
       return [
         { id: 'reader', packageName: '@fixture/reader', enabled: false, selfEnabled: false },
         {
-          id: 'automation',
+          id: 'fixture-planner',
           packageName: '@fixture/scheduler',
           enabled: false,
           selfEnabled: false,

@@ -3,7 +3,7 @@
  *
  * 壳 spawn sidecar 的年代，端口与令牌走的是 child 的 stdout（`main.ts` 的
  * `sidecarHello`）——那条通道的前提就是"壳 spawn 了它"。壳不再 spawn 之后
- * （`topos-automation` §2），端口与凭证**只能落盘**。
+ * 端口与凭证**只能落盘**。
  *
  * 盘上那串**已经不是长期令牌了**，换成了一次性引导凭据（`bootstrap-credential.ts`）：
  * 兑一次换成会话凭证，兑掉即失效。兑换的那一整套语义钉在 `bootstrap-credential.test.ts`；

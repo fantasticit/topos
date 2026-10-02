@@ -70,6 +70,7 @@ function revealPath(command: RevealCommand): Promise<void> {
     const child = spawn(command.command, [...command.args], {
       stdio: 'ignore',
       detached: true,
+      windowsHide: true,
     });
     child.once('error', reject);
     child.once('spawn', () => {

@@ -186,9 +186,8 @@ function parseViolationKind(value: unknown): BoundaryViolationKind {
  * 下面那句 `as` 是**全仓唯一一处合法的品牌加冕**，它只发生在三道闸都走完之后。
  * 品牌买到的不是"绝对造不出"（`as` 永远绕得过去），而是**绕过去必须显式写出来**：
  * 从此 `grep 'as UnattendedPreapproval'` 就能列全所有旁路，而在此之前旁路与合法构造
- * 在源码里长得一模一样。今天那份清单上只有用例里刻意伪造的几处，产线一处都没有
- * （唯一的产线构造点是 `@topos/host` 的 `automation/dispatch.ts` 的 `preapprovalOf`，
- * 它走本函数）。
+ * 在源码里长得一模一样。合法构造方只能经本函数取得带品牌的值；具体能力如何保存
+ * 和恢复预批准策略，不属于 core 的知识。
  */
 export function parseUnattendedPreapproval(raw: unknown): UnattendedPreapproval {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {

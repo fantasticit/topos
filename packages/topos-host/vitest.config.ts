@@ -63,7 +63,7 @@ export default defineConfig({
        *
        * 漏登记这一条不会报错——它会落回 `node_modules` 里那份 `dist`，而那份可以是旧的
        * （见本文件开头那段）。这一块尤其经不起：判据漂了的后果是一句"后台服务运行正常"，
-       * 而定时任务一条都没在跑。
+       * 而某个后台能力一项都没在跑。
        */
       '@topos/core/health': path.resolve(__dirname, '../topos-core/src/health/index.ts'),
       /*

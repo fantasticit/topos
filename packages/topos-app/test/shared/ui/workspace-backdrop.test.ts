@@ -3,7 +3,7 @@
  *
  * 用户原话：「整块区域的背景被写死，背景图看不到了……侧栏那一侧是透得过去的。」
  *
- * 实测（Chrome 1440×900，`html[data-bg-image='on']`，定时任务那一屏）从正文区往上
+ * 实测（Chrome 1440×900，`html[data-bg-image='on']`，隔离 Surface）从正文区往上
  * 逐层量 `background-color`：
  *
  *   - `.body`（滚动区）= `rgb(26, 26, 30)` —— 不透明

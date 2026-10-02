@@ -16,7 +16,7 @@
  *
  * 断言一律落在 `data-*` 与回调上，不断措辞（`topos/no-presentation-assertion`）。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -137,25 +137,6 @@ describe('我的任务、模板与运行记录', () => {
     const view = render(<AutomationPane automation={running()} />);
 
     expect(view.container.querySelector('[data-view="automation"]')).not.toBeNull();
-  });
-});
-
-describe('详情抽屉与桌面窗口控件', () => {
-  it('打开详情时屏蔽窗口控件，关闭后立即恢复', async () => {
-    const user = userEvent.setup();
-    const view = render(
-      <AutomationPane automation={running({ tasks: [DAILY], runs: [SKIPPED] })} />,
-    );
-
-    await user.click(view.container.querySelector('[data-automation-details="daily-report"]')!);
-    await waitFor(() => {
-      expect(document.documentElement.dataset.windowControlsOccluded).toBe('automation-details');
-    });
-
-    await user.click(document.querySelector('.ant-drawer-close')!);
-    await waitFor(() => {
-      expect(document.documentElement.dataset.windowControlsOccluded).toBeUndefined();
-    });
   });
 });
 

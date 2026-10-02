@@ -428,7 +428,7 @@ describe('铺出来的包树', () => {
   /**
    * **壳按需拉起的就是后台服务本身，那个入口得在包里。**
    *
-   * `topos-automation` §2 之后壳不再 spawn 自己的 sidecar，改为读 `daemon.json`、
+   * 壳不再 spawn 自己的 sidecar，改为读 `daemon.json`、
    * 找不到就把后台服务拉起来一次（`daemon.rs` 的 `launch_daemon` / `launcher_of`）。
    * 包里没有这个文件时 `launcher_of` 退到 PATH 上的 `topos-host`——**用户机器上多半
    * 没有它**，后果是每一个还没注册开机自启的用户（含所有人的第一次启动）都撞上

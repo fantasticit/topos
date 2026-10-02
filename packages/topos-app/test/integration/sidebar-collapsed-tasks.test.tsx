@@ -71,16 +71,16 @@ describe('折起来的侧栏', () => {
     };
     const view = render(
       <AppSidebar
-        additionalNav={[{ id: 'automation', title: '定时任务', icon: <span> A </span> }]}
+        additionalNav={[{ id: 'fixture-planner', title: '计划管理', icon: <span> P </span> }]}
         state={state}
         dispatch={() => undefined}
         workspaces={[{ id: 'ws', name: '测试' }]}
       />,
     );
 
-    await user.hover(view.container.querySelector('[data-nav-route="automation"]') as Element);
+    await user.hover(view.container.querySelector('[data-nav-route="fixture-planner"]') as Element);
 
-    expect(await screen.findByRole('tooltip', { name: '定时任务' })).toBeTruthy();
+    expect(await screen.findByRole('tooltip', { name: '计划管理' })).toBeTruthy();
     expect(
       view.container.querySelector('[data-nav-group="plugins"]')?.getAttribute('data-collapsed'),
     ).toBe('true');

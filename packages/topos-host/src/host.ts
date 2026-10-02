@@ -646,7 +646,7 @@ export class ToposHost {
      *
      * 反过来的话那条 `status` 到达时客户端手里还没有这条会话，它会被原样丢掉
      * （客户端只更新自己已经知道的那些）。而这一条本身也不能省：会话不只由用户
-     * 在界面上新建，定时任务到点时是后台服务自己开一条——少了这句话，那条任务
+     * 在界面上新建，后台能力也可以自己开一条——少了这句话，那条任务
      * 在列表里根本不出现，要重启客户端才看得见（见 `AgentEnvelope` 的 `session` 档）。
      */
     const presented = await withPluginSessionPresentation(this, session);

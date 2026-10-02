@@ -227,7 +227,7 @@ export async function stageWindowsLauncher(copy, triple, resolve = optionalPacka
  *
  * ## 壳要执行的那个 Node 程序**就是宿主自己**，因此上面那条规则已经够
  *
- * `topos-automation` §2 之后壳不再 spawn 自己的 sidecar：它读 `daemon.json` 找后台
+ * 壳不再 spawn 自己的 sidecar：它读 `daemon.json` 找后台
  * 服务，找不到就把它拉起来一次（`daemon.rs` 的 `launch_daemon`）。
  *
  * 这里曾经还铺 `@topos/cli`，理由是那次拉起走的是 `topos daemon start`。**那条路本身

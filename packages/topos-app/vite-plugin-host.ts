@@ -877,7 +877,7 @@ function launchExitedText(detail: string): string {
 function launchTimeoutText(): string {
   return (
     '开发服务器无法连接到后台服务：本次启动的后台服务在等待时间内没有写出连接信息。' +
-    '后台服务负责执行会话与定时任务，没有它界面无法处理任何任务。' +
+    '后台服务负责执行会话与后台作业，没有它界面无法处理任何任务。' +
     '请查看上方终端输出确认它的启动进度，然后重新启动开发服务器。'
   );
 }

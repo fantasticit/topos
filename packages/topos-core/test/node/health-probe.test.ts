@@ -1,7 +1,7 @@
 /**
  * 从盘上读一次心跳、判一次——**两个组合根共用的那一份读法**。
  *
- * 这一组随 `readHealth` 从 `@topos/host` 下沉过来（`topos-plugin-automation` design §4）。
+ * 这一组随 `readHealth` 从 `@topos/host` 下沉过来。
  * 守的东西一个字没变，最要紧的仍是那条**方向性**约束：读盘出的任何岔子都往
  * `unhealthy` 落，没有一条路通向 `running`，也没有一条路把"读不动"冒充成"没在跑"。
  *

@@ -5,7 +5,7 @@
  *
  * 这里从前逐字写着「一次性进程内凭证：**不落盘**」，那句话的前提是**壳 spawn 了
  * sidecar**——令牌经 child 的 stdout（`main.ts` → `sidecarHello`）递给壳，一个字节
- * 都不碰盘。后台服务化之后壳不再 spawn 它（`topos-automation` §2），客户端只能从盘上
+ * 都不碰盘。后台服务化之后壳不再 spawn 它，客户端只能从盘上
  * 读端口与令牌，那句话当场变成假的。落盘的形状、权限与陈旧判定在
  * `daemon-endpoint.ts`；本文件只管令牌本身。
  *

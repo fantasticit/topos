@@ -8,7 +8,7 @@
  *    是因为它的下一步是把引导凭据发出去，而本包一个凭据都不读。于是这几条钉的是那条
  *    界线：**读得到就是读得到，读不到就是没有**，不许出现第三套"这份记录还作不作数"。
  *  - **心跳记录走的是共用判定**：格式与三档判定住在 `@topos/core/health`，命令行在
- *    `readDaemonHealth` 里装一次探针（`topos-plugin-automation` design §4）。那几条
+ *    `readDaemonHealth` 里装一次能力探针。那几条
  *    守的因此不是判得对不对（core 的用例守那件事），而是**这一路真的接上了它**。
  */
 import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';

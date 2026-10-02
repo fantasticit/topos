@@ -12,7 +12,7 @@ import {
   Play,
   Warning,
 } from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AppDrawer, AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 import { AUTOMATION_APPROVED_MODE_FIELD, type AutomationDraft } from '../model/automation-draft.js';
@@ -784,18 +784,6 @@ function AutomationTaskDrawer(props: {
   readonly onClose: () => void;
 }) {
   const [today] = useState(() => Date.now());
-  useEffect(() => {
-    if (props.task === undefined) {
-      return undefined;
-    }
-    const root = document.documentElement;
-    root.dataset.windowControlsOccluded = 'automation-details';
-    return () => {
-      if (root.dataset.windowControlsOccluded === 'automation-details') {
-        delete root.dataset.windowControlsOccluded;
-      }
-    };
-  }, [props.task]);
   return (
     <AppDrawer
       width={500}

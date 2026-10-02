@@ -241,11 +241,10 @@ describe('desktop 下面两个子目录待遇相反', () => {
 });
 
 /**
- * **预批准文档改不得**（`topos-automation` design §3.4）。
+ * **运行期关键文档改不得**。
  *
- * 落点是 `users/<uid>/automation/tasks/<id>.json`（`@topos/host` 的 `automation/types.ts`
- * 定死在那里），因此这条保护走的是 design §3.4 给的**第二条路：论证 `users/` 的继承**，
- * 而不是新加一条 `CRITICAL_DIRS` 条目。
+ * 扩展可以把运行期文档放在 `users/<uid>/extensions/<id>/...`。这条保护依靠
+ * `users/` 的继承，而不是为某个扩展新加一条 `CRITICAL_DIRS` 条目。
  *
  * **为什么不能加那条条目**：`runtimeCriticalReason` 用 `find` 取**第一条**前缀命中的
  * 条目，不取最长匹配；`['users']` 排在前面且是所有 `users/<uid>/…` 的前缀，于是任何
@@ -260,14 +259,14 @@ describe('desktop 下面两个子目录待遇相反', () => {
 describe('自动化任务文档（含预批准档）继承 users/ 的保护', () => {
   const HOME = path.join(path.sep, 'srv', 'topos-home');
   const USERS = path.join(HOME, 'users');
-  /** 存储那一侧定死的落点形状，逐段照抄。 */
-  const TASK_DOC = path.join(USERS, 'u-1', 'automation', 'tasks', 'nightly.json');
+  /** 任意扩展都可能拥有的用户级运行文档。 */
+  const TASK_DOC = path.join(USERS, 'u-1', 'extensions', 'sample', 'jobs', 'nightly.json');
 
   it('先列先胜：`users/` 抢先命中，嵌在它之下的条目永远轮不到', () => {
     // 命中的是 `users/` 这一条本身——理由里点的正是那一层，而不是更深的哪一段。
     // 这一条一旦变红，说明判定改成了最长匹配，那时才轮得到"加一条嵌套条目"这个选项。
     expect(runtimeCriticalReason(HOME, TASK_DOC)).toContain(USERS);
-    expect(runtimeCriticalReason(HOME, path.join(USERS, 'u-1', 'automation'))).toContain(USERS);
+    expect(runtimeCriticalReason(HOME, path.join(USERS, 'u-1', 'extensions'))).toContain(USERS);
   });
 
   it('覆盖关系的结构性证据：`users/` 是一条列出来的受保护落点', () => {
@@ -278,10 +277,10 @@ describe('自动化任务文档（含预批准档）继承 users/ 的保护', ()
     const under = [
       USERS,
       path.join(USERS, 'u-1'),
-      path.join(USERS, 'u-1', 'automation'),
-      path.join(USERS, 'u-1', 'automation', 'tasks'),
+      path.join(USERS, 'u-1', 'extensions'),
+      path.join(USERS, 'u-1', 'extensions', 'sample'),
       TASK_DOC,
-      path.join(USERS, 'u-1', 'automation', 'runs', 'events-00000.jsonl'),
+      path.join(USERS, 'u-1', 'extensions', 'sample', 'runs', 'events-00000.jsonl'),
     ];
 
     expect(under.filter((target) => runtimeCriticalReason(HOME, target) === undefined)).toEqual([]);
@@ -296,13 +295,13 @@ describe('自动化任务文档（含预批准档）继承 users/ 的保护', ()
 
   it('数据根之外的同名布局不受影响——用户项目里也可以有一个 users/', () => {
     expect(
-      runtimeCriticalReason(HOME, path.join(path.sep, 'home', 'u', 'users', 'x', 'automation')),
+      runtimeCriticalReason(HOME, path.join(path.sep, 'home', 'u', 'users', 'x', 'extensions')),
     ).toBeUndefined();
   });
 });
 
 /**
- * **core 的正文里不许抄一份别人的盘上布局**（`topos-plugin-automation` design §8.1，
+ * **core 的正文里不许抄一份别人的盘上布局**（插件边界设计要求，
  * 判据按 §12.4 的修正版）。
  *
  * 这一格此前是假的：上面那条 `['users']` 的理由里写着一行完整的

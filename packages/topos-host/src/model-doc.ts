@@ -120,7 +120,7 @@ export async function transportPartsFor(
   const profile = doc.profiles.find((one) => one.id === profileId);
   if (profile?.purpose === 'unclassified') {
     /*
-     * 旧会话与定时任务都会持久化当时的模型 id，其中后者可能不是全局默认值。迁移后这些
+     * 旧会话与后台作业都会持久化当时的模型 id，其中后者可能不是全局默认值。迁移后这些
      * 既有引用必须照旧可跑；新的选择入口仍由 `selectProfile` 拒绝待分类模型。
      */
     return currentTransportParts({ ...doc, currentId: profileId });

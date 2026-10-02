@@ -11,13 +11,12 @@ const MIGRATED_PLUGIN_PACKAGES = [
   'topos-plugin-app-theme',
   'topos-plugin-image-understanding',
   'topos-plugin-image-generation',
+  'topos-plugin-automation',
   'topos-plugin-trajectory',
   'topos-plugin-wiki',
 ] as const;
 /** 已从 Host 的依赖、别名与平台测试中切断，但其它平台面尚未关闭的插件。 */
-const HOST_DETACHED_PLUGIN_PACKAGES = ['topos-plugin-automation', 'topos-plugin-skill'] as const;
-/** 已从 App 的依赖、别名、预览与平台测试中切断，但其它平台面尚未关闭的插件。 */
-const APP_DETACHED_PLUGIN_PACKAGES = ['topos-plugin-automation'] as const;
+const HOST_DETACHED_PLUGIN_PACKAGES = ['topos-plugin-skill'] as const;
 const TEXT_EXTENSIONS = new Set([
   '.cjs',
   '.css',
@@ -147,24 +146,6 @@ describe('已迁移插件的平台零侵入门禁', () => {
       return [manifest.id, directory];
     });
     const root = path.join(WORKSPACE_ROOT, 'packages', 'topos-host');
-    const leaks = textFilesIn(root).flatMap((file) => {
-      const text = readFileSync(file, 'utf8');
-      return identifiers
-        .filter((identifier) => containsIdentifier(text, identifier))
-        .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
-    });
-
-    expect(leaks).toEqual([]);
-  });
-
-  it('App 整棵文本树不再静态点名已切断的插件包', () => {
-    const identifiers = APP_DETACHED_PLUGIN_PACKAGES.flatMap((directory) => {
-      const manifest = parseToposPluginManifest(
-        readFileSync(path.join(WORKSPACE_ROOT, 'packages', directory, 'package.json'), 'utf8'),
-      );
-      return [manifest.id, directory];
-    });
-    const root = path.join(WORKSPACE_ROOT, 'packages', 'topos-app');
     const leaks = textFilesIn(root).flatMap((file) => {
       const text = readFileSync(file, 'utf8');
       return identifiers

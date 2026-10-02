@@ -237,13 +237,13 @@ function emitMcpDiagnostics(
  * `answered`，`applyPreapproval` 照旧不认。这与 `ask` 那一档（D6）看着像、其实不同——
  * 那边的降级由消费者按 `outcome` 自己判，这边的判据钉在闸门的成因上。
  *
- * 在这一档之前应答方是**无条件**装上的：定时任务那条会话没有任何客户端在看，那次挂起
+ * 在这一档之前应答方是**无条件**装上的：无人值守会话没有任何客户端在看，那次挂起
  * 永远不会被应答，闸门于是走 `settleWithin` 的超时那一档，五分钟之后判 `rejected` /
- * `timeout`。**`no-channel` 在定时任务里一次都产生不出来**，`applyPreapproval` 连同
+ * `timeout`。**`no-channel` 在无人值守运行里一次都产生不出来**，`applyPreapproval` 连同
  * 它前面那三道闸在产线上整条够不着。
  *
- * **安全结果一个字没松**：`allowedViolations` 今天恒为空表（`automation/dispatch.ts` 的
- * `preapprovalOf`），因此放行的仍然是零条，最终结局还是不执行。变的只是"多快、以什么
+ * **安全结果一个字没松**：`allowedViolations` 可为空表，因此放行的仍然是零条，
+ * 最终结局还是不执行。变的只是"多快、以什么
  * 理由"——从"等了五分钟没人答"变成"压根没有人可问"，而后者才是实话。
  *
  * ## 有人在场：照旧
@@ -291,11 +291,10 @@ function permissionResponder(
  *
  * ## 无人值守：恒回 `unavailable`，一次都不挂起
  *
- * `submit.preapproval !== undefined` 是本仓既有的「无人值守」标记：全仓**只有定时任务
- * 那条路给它**（`automation/dispatch.ts` 的 `preapprovalOf`，注释原话"这一格就是无人
- * 值守与有人在场的分界"），控制面 `session.submit` 与队列那条路都传不进来。
+ * `submit.preapproval !== undefined` 是本仓既有的「无人值守」标记：只有受信能力端口
+ * 可以提供它，控制面 `session.submit` 与队列那条路都传不进来。
  *
- * 少了这一档，一次定时任务触发的运行只要撞上任何一次提问就**永久卡死**：那条会话没有
+ * 少了这一档，一次无人值守运行只要撞上任何一次提问就**永久卡死**：那条会话没有
  * 任何客户端在看，产不出 `unavailable`（`pending-request.ts` 只对 `$unknown` 请求回它）、
  * 没人 `answer`，而收掉挂起槽的 `dropSession` 与还并发预算的 `runBudget.release()`
  * 都在运行收尾的 `finally` 里——运行正卡在这一步。后果不止这一轮：那一格并发预算
@@ -396,7 +395,7 @@ function emitRunUnattended(
       level: 'warn',
       code: RUN_UNATTENDED_CODE,
       message:
-        '本次为定时任务的自动执行，没有可以向您发起授权请求的界面；' +
+        '本次为无人值守执行，没有可以向您发起授权请求的界面；' +
         '需要您当场授权的操作将不予执行，任务的其余步骤照常进行。' +
         '若该任务确实需要这类操作，请在「新建任务」中手动发起同一请求，并在界面提示时当场授权。',
     }),

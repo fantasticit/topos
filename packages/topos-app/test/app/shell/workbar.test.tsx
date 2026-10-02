@@ -226,7 +226,7 @@ describe('只呈现有真实能力的信息', () => {
       screen.getByTestId('workbar').querySelectorAll('[data-window-controls-balance]'),
     ).toHaveLength(0);
 
-    for (const route of ['library', 'connectors', 'workflows', 'automation'] as const) {
+    for (const route of ['library', 'connectors', 'workflows', 'fixture-planner'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
 

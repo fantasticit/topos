@@ -138,7 +138,6 @@ export function cyclesOf(edges: readonly Edge[]): string[][] {
 /** 单向公开复用；所有权与理由登记在 topos-app-module-boundaries/design.md。 */
 const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
   connectors: ['mcp'],
-  automation: ['connectors', 'skill-catalog', 'models'],
   capabilities: ['models'],
   /*
    * **`skill-catalog` 这一条是「这一段带着谁」只许有一个渲染落点**：会话绑到外部运行时

@@ -139,7 +139,7 @@ it('缓存损坏与缓存缺失走同一条退路', async () => {
 
 it('上一次亮着的插件入口，第一帧就在，且与稳定态一样多', async () => {
   const samples = await startup(
-    JSON.stringify({ scheme: 'dark', surfaces: ['agent-collaboration', 'reader', 'automation'] }),
+    JSON.stringify({ scheme: 'dark', surfaces: ['agent-collaboration', 'reader', 'planner'] }),
   );
   const painted = samples.filter((one) => one.shell);
   expect(painted[0]?.surfaces).toBe(3);

@@ -4,7 +4,7 @@
  * ## 为什么会有这个文件
  *
  * 壳 spawn sidecar 的年代，端口与令牌走的是 child 的 stdout（`main.ts` 一行
- * `sidecarHello`），一个字节都不碰盘。壳不再 spawn 之后（`topos-automation` §2），
+ * `sidecarHello`），一个字节都不碰盘。壳不再 spawn 之后，
  * 那条通道的前提没了——客户端与后台服务之间不再有父子关系，只剩下一个约定好的落点。
  *
  * ## 它曾经是本仓最危险的一份文件

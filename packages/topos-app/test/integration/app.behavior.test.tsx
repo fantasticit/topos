@@ -150,7 +150,7 @@ describe('信息架构', () => {
   it('侧栏使用明确产品名称且不显示本地用户占位', () => {
     render(<App />);
     expect(document.querySelector('[data-nav="catalog"]')?.textContent).toContain('插件');
-    expect(document.querySelector('[data-nav-route="automation"]')).toBeNull();
+    expect(document.querySelector('[data-nav-route="fixture-plugin"]')).toBeNull();
     expect(document.querySelector('[data-local-user]')).toBeNull();
   });
 

@@ -349,7 +349,7 @@ export function writableRootsFor(
 }
 
 /**
- * **无人值守运行的可写集合收窄**（`topos-automation` design §3.1 / §3.2）。
+ * **无人值守运行的可写集合收窄**。
  *
  * ## 它挡的是一条完整的攻击链，不是一个假想
  *

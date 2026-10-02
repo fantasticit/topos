@@ -147,10 +147,10 @@ export type AgentEnvelope =
   /**
    * **多了一条会话。**
    *
-   * 会话不只由用户在界面上新建：定时任务到点触发时是后台服务自己开一条
-   * （`automation/dispatch.ts`）。在这一档之前，协议里没有任何一句话说得出这件事——
+   * 会话不只由用户在界面上新建：后台能力也可以自己开一条。在这一档之前，协议里
+   * 没有任何一句话说得出这件事——
    * `createSession` 只发一条 `status`，而客户端拿它去更新**它已经知道的**那些会话，
-   * 认不出的一律丢掉。用户看到的是：定时任务触发了，任务列表里什么都没有，
+   * 认不出的一律丢掉。用户看到的是：后台会话已经创建，任务列表里却什么都没有，
    * **重启客户端才出现**（重启会重新 `session.list` 一次）。
    *
    * **它不是 `frame`**：帧只发给 `attach` 过这条会话的监听器，而这里要说的恰恰是
@@ -321,14 +321,14 @@ export interface RunSubmit {
   /** 本次点名的模型档案。不给即用全局默认。 */
   readonly modelProfileId?: string | undefined;
   /**
-   * **无人值守运行的预先批准**（定时任务在创建时定下的那一份）。
+   * **无人值守运行的预先批准**（由发起能力在创建时定下的那一份）。
    *
    * **只有自动化那条路给它**：交互式提交（控制面 `session.submit`、命令行、桌面端
    * 用户手动提交）一律不给——那些路上有人可问，预批准既无必要也不该存在。
    *
    * 给了它就意味着两件事同时发生：模式来源记成 `preapproval` 而不是冒充"用户当场
    * 点了头"，以及可写集合按 `narrowPolicyForUnattended` 收窄——**宿主那份"整个
-   * `$HOME`"（`defaultWritableRootsFor`）进不来**。少了这一格，无人值守的定时任务
+   * `$HOME`"（`defaultWritableRootsFor`）进不来**。少了这一格，无人值守作业
    * 就跑在整个主目录可写的策略下，而界面已经反过来向用户承诺了收窄。
    */
   readonly preapproval?: UnattendedPreapproval | undefined;
