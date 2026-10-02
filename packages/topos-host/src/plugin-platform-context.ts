@@ -1,4 +1,5 @@
 import type { PluginControlContext } from '@topos/plugin-node-api';
+import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
 import { kernelExpertPackagesOf } from './kernel-plugins.js';
@@ -14,6 +15,8 @@ export function createPluginPlatformContext(host: ToposHost): PluginControlConte
   return Object.freeze({
     home: host.process.home,
     pid: host.pid,
+    environment: host.env,
+    ...(host.selectedWorkspaceId === null ? {} : { workspaceId: host.selectedWorkspaceId }),
     runtime: host.process,
     userId: host.userId,
     sessions: createPluginSessionAccess(host),
@@ -27,5 +30,6 @@ export function createPluginPlatformContext(host: ToposHost): PluginControlConte
     expertPackages: { list: () => kernelExpertPackagesOf(host) },
     agent: createPluginAgentAccess(host),
     diagnostics: platform.diagnostics,
+    extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
   });
 }

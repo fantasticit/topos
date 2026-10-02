@@ -44,6 +44,7 @@
       "@topos/plugin-context": ["../topos-plugin-context/src/index.ts"],
       "@topos/plugin-external-agent": ["../topos-plugin-external-agent/src/index.ts"],
       "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"],
+      "@topos/plugin-mcp": ["../topos-plugin-mcp/src/index.ts"],
       "@topos/plugin-subagent": ["../topos-plugin-subagent/src/index.ts"],
       "@topos/plugin-team": ["../topos-plugin-team/src/index.ts"],
       "@topos/plugin-automation/node/host-state": [

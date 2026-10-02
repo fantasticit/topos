@@ -11,6 +11,7 @@ describe('MCP 插件入口', () => {
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['provided-slot', MCP_CONNECTOR_SLOT],
       ['cli-command', 'mcp'],
+      ['control', 'mcp.list'],
     ]);
   });
 });

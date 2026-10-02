@@ -266,6 +266,9 @@ describe('plugin.call', () => {
         await sessions.create('plugin-session', workspaceId);
         return {
           userId: context.userId,
+          workspaceId: context.workspaceId,
+          environmentValue: context.environment?.FIXTURE_CONTROL_ENV,
+          hasExtensionSlots: context.extensionSlots?.consumers instanceof Function,
           hasDocs: context.runtime.docs !== undefined,
           sessions: await sessions.list(workspaceId),
         };
@@ -278,12 +281,19 @@ describe('plugin.call', () => {
         expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
           result: {
             userId: 'local',
+            workspaceId: 'w1',
+            environmentValue: 'available',
+            hasExtensionSlots: true,
             hasDocs: true,
             sessions: [{ sessionId: 'plugin-session', workspaceId: 'w1' }],
           },
         });
       },
-      { pluginCatalog: catalogOf('active'), pluginContributions: registry },
+      {
+        env: { FIXTURE_CONTROL_ENV: 'available' },
+        pluginCatalog: catalogOf('active'),
+        pluginContributions: registry,
+      },
     );
   });
 });

@@ -503,6 +503,8 @@ export interface PluginExpertPackageAccess {
 export interface PluginControlContext {
   readonly home: string;
   readonly pid?: number | undefined;
+  readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly workspaceId?: string | undefined;
   /** 同信任级 Node 插件管理自身 DocStore/BlobStore 命名空间所需的通用运行时。 */
   readonly runtime?: ProcessContext | undefined;
   readonly userId?: string | undefined;
@@ -513,6 +515,7 @@ export interface PluginControlContext {
   readonly expertPackages?: PluginExpertPackageAccess | undefined;
   readonly agent?: PluginAgentAccess | undefined;
   readonly diagnostics?: PluginDiagnosticsAccess | undefined;
+  readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
 }
 
 export interface PluginControlContribution {

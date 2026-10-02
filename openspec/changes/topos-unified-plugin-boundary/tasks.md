@@ -149,6 +149,7 @@
 - [ ] 7.6 迁移 `@topos/plugin-mcp`。
   - [x] MCP 服务整页 route surface 的 UX 前置基线已归档为 S-MCP-01 v1：保持目录、搜索、添加、导入、编辑、测试后启用、查看工具、取消与凭据不回显的既有顺序，覆盖亮暗主题、390px、长文本、键盘、加载/空态/失败/停用、三帧反馈和减少动态效果；三张图片、可编辑 HTML 与 spec 先于实现单独提交。
   - [x] MCP CLI 命令的清单、参数解析、配置管理、秘密输入、连接测试和退出码已迁回插件自有 `cli-command:mcp` 贡献；CLI 删除 `McpArgs` 联合、解析/分派分支、帮助正文和两份实现文件，只增加身份无关的可选 TTY/stdin/secret 输入端口。原 20 条命令用例迁入插件并扩为 21 条；真实发行目录纵切 2 条通过。把运行时注册名改坏后纵切精确红 1 条，逐字节恢复后转绿。CLI 的 MCP 动态工具运行装配仍待迁出，因此 7.6 保持未完成。
+  - [x] MCP 控制面的第一条真实 `plugin.call` 路径已接通：`mcp.list` 由插件 manifest 声明、runtime 注册并从标准 `ProcessContext` 读取自有配置，返回值在插件内脱敏；真实发行目录到 Host broker 的纵切通过。通用 control 上下文补齐当前工作区标识、进程环境与扩展槽只读面，三者均不含 MCP 命名。旧 Host `mcp.*` 路由与其余写入/测试/启用方法仍待整体迁出，因此 7.6 保持未完成。
 - [x] 7.7 迁移 `@topos/plugin-wiki`。
 - [x] 7.8 迁移 `@topos/plugin-automation`。
   - [x] Automation 诊断导出 settings surface 的 UX 前置基线已归档为 S-AUTOMATION-01 v1：保持既有说明、选择、筛选、分组、取消、结果与失败顺序，覆盖平台诊断共存、亮暗主题、390px、键盘、三帧反馈、减少动态效果与通用失败隔离；图片、可编辑 HTML 与 spec 单独提交后再进入实现。
