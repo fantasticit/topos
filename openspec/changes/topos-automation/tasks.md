@@ -355,7 +355,7 @@
   同样全扫且**没有分页**。先咬人的不是稳态而是**一拍之内的放大**：一条 5 分钟的任务
   跑满一年约 21 万条，单次 `claimRun` 约 7 秒；而一拍最多要为
   `MAX_MISSED_WINDOWS = 32` 个错过窗口各留一条痕 → **一拍约 234 秒**，远超
-  `MISSED_TICKS_BEFORE_STALE × DAEMON_SCHEDULE_TICK_MS` 那 90 秒的 `schedule-stale` 阈值。
+  `MISSED_TICKS_BEFORE_STALE × AUTOMATION_SCHEDULE_TICK_MS` 那 90 秒的 `schedule-stale` 阈值。
   **触发条件是停顿约 2.75 小时——笔记本合盖过夜就够。** 后果是一个**完全正常工作的
   服务把自己报成卡死**，而那句告警叫用户退出重开应用，重开改变不了任何事。
   界面那一侧同样贵：一年历史约 7 秒才打开一次「运行记录」。

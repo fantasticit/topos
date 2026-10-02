@@ -38,6 +38,7 @@ import {
   startScheduleLoop,
   type ScheduleLoopController,
   type ScheduleLoopLock,
+  type ScheduleLoopOptions,
 } from '@/node/loop.js';
 
 /**
@@ -189,6 +190,26 @@ function rigOn(
     },
   };
 }
+
+it('未指定间隔时由插件采用自己的 30 秒调度节拍', async () => {
+  await withHome(async ({ store }) => {
+    let scheduledInterval: number | undefined;
+    const options = {
+      lock: HELD,
+      store,
+      now: () => T0,
+      dispatch: async () => undefined,
+      schedule: (_fn: () => void, intervalMs: number) => {
+        scheduledInterval = intervalMs;
+        return () => undefined;
+      },
+      onRoundComplete: () => undefined,
+    } as unknown as ScheduleLoopOptions;
+
+    loops.push(startScheduleLoop(options));
+    expect(scheduledInterval).toBe(30_000);
+  });
+});
 
 describe('到点就触发', () => {
   it('窗口到点时把这一次交出去执行', async () => {

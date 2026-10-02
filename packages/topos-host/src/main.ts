@@ -13,6 +13,7 @@ import { readDesktopConfig } from './desktop-config.js';
 import { installPluginCatalog } from './plugin-catalog-rpc.js';
 
 import {
+  AUTOMATION_SCHEDULE_TICK_MS,
   automationSchedulerProbeFrom,
   captureAutomationDowntime,
   startScheduleLoop,
@@ -276,8 +277,6 @@ export function daemonLogPath(home: string): string {
  * 为的是升级期间新壳读旧 daemon 的心跳时不必自己存一份常量。§5 落地时把值挪过去，
  * 这里跟着引。
  */
-export const DAEMON_SCHEDULE_TICK_MS = 30_000;
-
 export interface DaemonOptions {
   /** 落哪个数据根、哪个用户目录。不给就按 `resolveStartup` 的优先级解析。 */
   readonly target?: StartupTarget | undefined;
@@ -680,7 +679,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
      */
     supervision: supervisionFromArgv(argv) === 'platform' ? 'platform' : 'on-demand',
     now,
-    scheduleIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
+    scheduleIntervalMs: options.scheduleIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS,
     ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
     /*
      * **写注入的那条 stderr，不是 `process.stderr`。** 同一个函数里另外四处写的都是
@@ -699,7 +698,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    *
    * 在这一行之前，`evaluateSchedule()` 唯一的生产调用者是 `automation-rpc.ts`，而那里
    * 只取 `next` 给界面显示"下次运行时间"；`markScheduled()` 全仓零生产调用者。于是
-   * 后台服务起来 `3 × DAEMON_SCHEDULE_TICK_MS` 之后必然、且永久地把自己报成
+   * 后台服务起来 `3 × AUTOMATION_SCHEDULE_TICK_MS` 之后必然、且永久地把自己报成
    * `schedule-stale`——一条对不上真实原因的指引（它叫用户重开应用，而重开改变不了
    * 任何事，因为压根没有东西在推进调度）。
    *
@@ -732,7 +731,9 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
       }
       return dispatch(task, window);
     },
-    tickIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
+    ...(options.scheduleIntervalMs === undefined
+      ? {}
+      : { tickIntervalMs: options.scheduleIntervalMs }),
     ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
     // 见 {@link automationEnabledProbe}：每拍一次，且那条痕要去重。
     enabled: automationEnabled,

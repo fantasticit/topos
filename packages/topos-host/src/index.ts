@@ -12,7 +12,6 @@ export { dispatchControl } from './control.js';
  * 数据根的前提下找到心跳文件与排障日志。
  */
 export {
-  DAEMON_SCHEDULE_TICK_MS,
   daemonHeartbeatPath,
   daemonLogPath,
   startDaemon,

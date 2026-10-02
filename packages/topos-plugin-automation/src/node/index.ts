@@ -47,6 +47,7 @@ export {
   type AutomationSchedulerStatus,
 } from './wiring.js';
 export {
+  AUTOMATION_SCHEDULE_TICK_MS,
   DEFAULT_QUIESCE_TIMEOUT_MS,
   startScheduleLoop,
   type ScheduleDispatch,

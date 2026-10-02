@@ -6,7 +6,7 @@
  * 只取它的 `next` 给界面显示"下次运行时间"——**没有任何东西会真的执行这些任务**。
  * `markScheduled()` 同样全仓零生产调用者，于是 `HeartbeatRecord.lastScheduledEpochMs`
  * 永远是 `null`，`verdict.ts` 的基线退回启动时刻，后台服务起来
- * `3 × DAEMON_SCHEDULE_TICK_MS` 之后**必然、且永久**把自己报成 `schedule-stale`。
+ * `3 × AUTOMATION_SCHEDULE_TICK_MS` 之后**必然、且永久**把自己报成 `schedule-stale`。
  * 那句提示叫用户退出重开，而重开改变不了任何事——它描述的是一次瞬时故障，
  * 真相是一整块功能没实现。这份文件是那一块。
  *
@@ -185,6 +185,9 @@ export type ScheduleDispatch = (task: AutomationTask, window: ScheduleWindow) =>
  */
 export type ScheduleTimerSeam = (fn: () => void, intervalMs: number) => () => void;
 
+/** Automation 自己的缺省调度节拍；组合根不得另存一份同义常量。 */
+export const AUTOMATION_SCHEDULE_TICK_MS = 30_000;
+
 /**
  * **这个进程手里那把单实例锁。**
  *
@@ -227,7 +230,7 @@ export interface ScheduleLoopOptions {
   /** 墙钟。**注入**，本模块一个字节的当前时间都不自己取。 */
   readonly now: () => number;
   readonly dispatch: ScheduleDispatch;
-  readonly tickIntervalMs: number;
+  readonly tickIntervalMs?: number | undefined;
   readonly schedule?: ScheduleTimerSeam | undefined;
   /**
    * 「定时任务」这一块能力**此刻**开着吗。**每一拍问一次**（文件头第六条）。
@@ -725,7 +728,7 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
   const stopTimer = schedule(() => {
     // 这一拍本身也进"还没落地"的账：收场时先等它跑完，再往下走。
     track(tick());
-  }, options.tickIntervalMs);
+  }, options.tickIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS);
 
   return {
     tick,
