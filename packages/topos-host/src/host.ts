@@ -246,7 +246,7 @@ export class ToposHost {
     stopConnectorSetups(this);
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.close();
-    this.pluginBackgroundServices.close();
+    void this.pluginBackgroundServices.close();
     for (const workspace of this.workspaces.values()) {
       workspace.dispose();
     }
@@ -255,6 +255,14 @@ export class ToposHost {
 
   async closeExternalAgents(): Promise<void> {
     await closeExternalRuntime(this);
+  }
+
+  setPluginBackgroundServicesEnabled(pluginIds: ReadonlySet<string>): Promise<void> {
+    return this.pluginBackgroundServices.setEnabledPluginIds(pluginIds);
+  }
+
+  closePluginBackgroundServices(): Promise<void> {
+    return this.pluginBackgroundServices.close();
   }
 
   /**

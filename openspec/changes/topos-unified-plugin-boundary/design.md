@@ -372,6 +372,11 @@ draining 有部署策略给出的硬 deadline。开始 draining 时，host 先�
 `PluginAgentAccess`、工作区、模型、存储和 extension-slot 端口；generation 撤销后整组闭包一起失效。
 这既避免 Host 持有插件管理器，也避免三个贡献各造一份状态。
 
+后台服务启停只消费“当前启用的插件 id 集合”，不认识 capability key。能力状态仍由目录、依赖和用户
+偏好唯一计算；组合根在开放监听前及每次 capability 切换后把结果投影成插件 id 集合。停用先等待该
+插件所有后台 handle 的异步 `close()` 完成，再返回控制回执；进程收场复用同一份幂等 Promise，确保
+插件撤销和数据根清理不会越过仍在飞的 disposer。
+
 平台原语集合可以演进，但**新增插件不得通过扩大原语集合落地**。评审必须先回答“为什么现有原语
 表达不了”，不能因为组合根里写一条 import 更快就开新旁路。
 

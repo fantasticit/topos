@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { readDisabledCapabilities } from '@/capability-state.js';
 import { dispatchControl } from '@/control.js';
+import { backgroundServiceContribution } from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { withHost } from './support.js';
 import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
@@ -75,6 +77,42 @@ describe('capability.list / capability.set', () => {
         expect(rowOf(await list(host), 'independent').enabled).toBe(false);
       },
       { pluginCatalog: PLUGIN_CATALOG },
+    );
+  });
+
+  it('能力切换同步停止并重新启动该插件的后台服务', async () => {
+    const registry = createPluginContributionRegistry();
+    let starts = 0;
+    let closes = 0;
+    registry.register(
+      { id: '@fixture/independent', version: '0.0.1', generation: 1 },
+      'background-service',
+      'fixture-service',
+      backgroundServiceContribution(() => {
+        starts += 1;
+        return { close: () => void (closes += 1) };
+      }),
+    );
+    await withHost(
+      async (host) => {
+        expect(starts).toBe(1);
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 20,
+          method: 'capability.set',
+          params: { id: 'independent', enabled: false },
+        });
+        expect(closes).toBe(1);
+
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 21,
+          method: 'capability.set',
+          params: { id: 'independent', enabled: true },
+        });
+        expect(starts).toBe(2);
+      },
+      { pluginCatalog: PLUGIN_CATALOG, pluginContributions: registry },
     );
   });
 

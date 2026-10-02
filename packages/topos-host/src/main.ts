@@ -29,6 +29,7 @@ import {
   provideAutomationScheduler,
 } from '@topos/plugin-automation/node/host-state';
 import { createCapabilityStateTrace, readDisabledCapabilities } from './capability-state.js';
+import { refreshPluginBackgroundServices } from './capability-rpc.js';
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
 import { launcherIdentityOf } from './launcher-identity.js';
@@ -438,6 +439,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     });
     const hostRef: { current?: ToposHost } = {};
     unwind.push(async () => {
+      await hostRef.current?.closePluginBackgroundServices();
       await plugins.revoke();
       hostRef.current?.dispose();
     });
@@ -447,6 +449,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
       pluginCatalog: options.pluginCatalog ?? plugins.catalog,
     });
     hostRef.current = host;
+    await refreshPluginBackgroundServices(host);
     return await wireDaemon({
       options,
       target,

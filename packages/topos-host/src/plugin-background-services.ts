@@ -1,5 +1,6 @@
 import type {
   PluginBackgroundServiceContribution,
+  PluginBackgroundServiceContext,
   PluginBackgroundServiceHandle,
 } from '@topos/plugin-node-api';
 import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
@@ -12,12 +13,13 @@ import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 
 export interface PluginBackgroundServices {
   retain(): () => void;
-  close(): void;
+  setEnabledPluginIds(ids: ReadonlySet<string>): Promise<void>;
+  close(): Promise<void>;
 }
 
-interface OwnedHandle {
+interface ServiceRecord {
   readonly pluginId: string;
-  readonly handle: PluginBackgroundServiceHandle;
+  readonly contribution: PluginBackgroundServiceContribution;
 }
 
 function contributionOf(value: unknown): PluginBackgroundServiceContribution | undefined {
@@ -30,9 +32,28 @@ function contributionOf(value: unknown): PluginBackgroundServiceContribution | u
     : undefined;
 }
 
+function backgroundContext(host: ToposHost): PluginBackgroundServiceContext {
+  return Object.freeze({
+    home: host.process.home,
+    runtime: host.process,
+    userId: host.userId,
+    sessions: createPluginSessionAccess(host),
+    models: {
+      async require(profileId?: string): Promise<void> {
+        await host.requireModel(profileId);
+      },
+    },
+    workspace: createPluginWorkspaceAccess(host),
+    extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
+    agent: createPluginAgentAccess(host),
+    clientAppearance: createPluginClientAppearanceAccess(host),
+  });
+}
+
 /** 启动目录中所有声明为可执行对象的后台服务；旧描述符在迁移完成前明确跳过。 */
 export function startPluginBackgroundServices(host: ToposHost): PluginBackgroundServices {
-  const handles: OwnedHandle[] = [];
+  const records: ServiceRecord[] = [];
+  const handles = new Map<ServiceRecord, PluginBackgroundServiceHandle>();
   const report =
     host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
   for (const record of host.pluginContributions?.list('background-service') ?? []) {
@@ -40,43 +61,46 @@ export function startPluginBackgroundServices(host: ToposHost): PluginBackground
     if (contribution === undefined) {
       continue;
     }
+    records.push({ pluginId: record.plugin.id, contribution });
+  }
+  const context = backgroundContext(host);
+  const start = (record: ServiceRecord): void => {
     try {
-      handles.push({
-        pluginId: record.plugin.id,
-        handle: contribution.start({
-          home: host.process.home,
-          runtime: host.process,
-          userId: host.userId,
-          sessions: createPluginSessionAccess(host),
-          models: {
-            async require(profileId?: string): Promise<void> {
-              await host.requireModel(profileId);
-            },
-          },
-          workspace: createPluginWorkspaceAccess(host),
-          extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
-          agent: createPluginAgentAccess(host),
-          clientAppearance: createPluginClientAppearanceAccess(host),
-        }),
-      });
+      handles.set(record, record.contribution.start(context));
     } catch (error: unknown) {
-      report(`[topos-host] 插件 ${record.plugin.id} 后台服务启动失败：${String(error)}`);
+      report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
     }
+  };
+  const stop = async (record: ServiceRecord): Promise<void> => {
+    const handle = handles.get(record);
+    if (handle === undefined) {
+      return;
+    }
+    handles.delete(record);
+    try {
+      await handle.close();
+    } catch (error: unknown) {
+      report(`[topos-host] 插件 ${record.pluginId} 后台服务关闭失败：${String(error)}`);
+    }
+  };
+  for (const record of records) {
+    start(record);
   }
   let closed = false;
+  let closing: Promise<void> | undefined;
   return {
     retain() {
       if (closed) {
         return () => undefined;
       }
-      const releases = handles.flatMap(({ pluginId, handle }) => {
+      const releases = [...handles.entries()].flatMap(([record, handle]) => {
         if (handle.retain === undefined) {
           return [];
         }
         try {
           return [handle.retain()];
         } catch (error: unknown) {
-          report(`[topos-host] 插件 ${pluginId} 后台服务占用失败：${String(error)}`);
+          report(`[topos-host] 插件 ${record.pluginId} 后台服务占用失败：${String(error)}`);
           return [];
         }
       });
@@ -90,18 +114,29 @@ export function startPluginBackgroundServices(host: ToposHost): PluginBackground
         }
       };
     },
-    close() {
+    async setEnabledPluginIds(ids) {
       if (closed) {
         return;
       }
-      closed = true;
-      for (const { pluginId, handle } of handles.reverse()) {
-        try {
-          handle.close();
-        } catch (error: unknown) {
-          report(`[topos-host] 插件 ${pluginId} 后台服务关闭失败：${String(error)}`);
+      for (const record of [...records].reverse()) {
+        if (!ids.has(record.pluginId)) {
+          await stop(record);
         }
       }
+      for (const record of records) {
+        if (ids.has(record.pluginId) && !handles.has(record)) {
+          start(record);
+        }
+      }
+    },
+    close() {
+      closing ??= (async () => {
+        closed = true;
+        for (const record of [...records].reverse()) {
+          await stop(record);
+        }
+      })();
+      return closing;
     },
   };
 }

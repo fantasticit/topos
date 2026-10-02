@@ -36,6 +36,7 @@ import { setConnectorServicesEnabled } from './connectors/wiring.js';
 import { HostError } from './errors.js';
 import { mutateModelDoc, readModelDoc } from './model-doc.js';
 import type { ToposHost } from './host.js';
+import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 
 /** 线上那一行。`CapabilityState` 原样发出去即可——它每一档都已经带着理由。 */
 export type CapabilityRow = CapabilityState;
@@ -59,6 +60,24 @@ async function statesOf(host: ToposHost): Promise<readonly CapabilityState[]> {
      */
     modelBindings: availableBindings,
   });
+}
+
+async function syncPluginBackgroundServices(
+  host: ToposHost,
+  states: readonly CapabilityState[],
+): Promise<void> {
+  const enabled = new Set(states.filter((state) => state.enabled).map((state) => state.id));
+  const pluginIds = new Set(
+    pluginCatalogOf(host)
+      .filter((entry) => enabled.has(entry.manifest.capability.key))
+      .map((entry) => entry.manifest.id),
+  );
+  await host.setPluginBackgroundServicesEnabled(pluginIds);
+}
+
+/** 宿主开放监听前把持久 capability 偏好兑现到所有通用后台贡献。 */
+export async function refreshPluginBackgroundServices(host: ToposHost): Promise<void> {
+  await syncPluginBackgroundServices(host, await statesOf(host));
 }
 
 /**
@@ -157,6 +176,7 @@ export async function handleCapability(
     await persist();
   }
   const states = await statesOf(host);
+  await syncPluginBackgroundServices(host, states);
   if (id === 'connectors') {
     await setConnectorServicesEnabled(
       host,

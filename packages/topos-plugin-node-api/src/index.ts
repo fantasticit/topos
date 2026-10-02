@@ -376,7 +376,7 @@ export interface PluginBackgroundServiceContext {
 export interface PluginBackgroundServiceHandle {
   /** 客户端连接期间的可选占用；返回幂等释放函数。 */
   retain?(): () => void;
-  close(): void;
+  close(): void | Promise<void>;
 }
 
 export interface PluginBackgroundServiceContribution {

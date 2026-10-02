@@ -32,7 +32,7 @@ function hostWith(value: unknown, notices: string[] = []): ToposHost {
 }
 
 describe('通用插件后台服务', () => {
-  it('由 Host 启动、随客户端占用，并在收场时关闭', () => {
+  it('由 Host 启动、随客户端占用，并在收场时关闭', async () => {
     const release = vi.fn();
     const retain = vi.fn(() => release);
     const close = vi.fn();
@@ -41,7 +41,7 @@ describe('通用插件后台服务', () => {
 
     const drop = services.retain();
     drop();
-    services.close();
+    await services.close();
 
     expect(start).toHaveBeenCalledOnce();
     expect(start.mock.calls[0]?.[0]).toMatchObject({
@@ -70,7 +70,7 @@ describe('通用插件后台服务', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('单个服务启动失败被隔离并留下诊断', () => {
+  it('单个服务启动失败被隔离并留下诊断', async () => {
     const notices: string[] = [];
     const services = startPluginBackgroundServices(
       hostWith(
@@ -81,13 +81,13 @@ describe('通用插件后台服务', () => {
       ),
     );
 
-    expect(() => services.close()).not.toThrow();
+    await expect(services.close()).resolves.toBeUndefined();
     expect(notices).toEqual([
       '[topos-host] 插件 @fixture/background 后台服务启动失败：Error: boom',
     ]);
   });
 
-  it('占用、释放与关闭失败均被隔离并留下诊断', () => {
+  it('占用、释放与关闭失败均被隔离并留下诊断', async () => {
     const notices: string[] = [];
     const services = startPluginBackgroundServices(
       hostWith(
@@ -104,14 +104,14 @@ describe('通用插件后台服务', () => {
     );
 
     expect(() => services.retain()()).not.toThrow();
-    expect(() => services.close()).not.toThrow();
+    await expect(services.close()).resolves.toBeUndefined();
     expect(notices).toEqual([
       '[topos-host] 插件 @fixture/background 后台服务占用失败：Error: retain-boom',
       '[topos-host] 插件 @fixture/background 后台服务关闭失败：Error: close-boom',
     ]);
   });
 
-  it('释放失败被隔离，关闭后再次占用与关闭都是空操作', () => {
+  it('释放失败被隔离，关闭后再次占用与关闭都是空操作', async () => {
     const notices: string[] = [];
     const close = vi.fn();
     const services = startPluginBackgroundServices(
@@ -127,32 +127,63 @@ describe('通用插件后台服务', () => {
     );
 
     expect(() => services.retain()()).not.toThrow();
-    services.close();
+    const firstClose = services.close();
+    expect(services.close()).toBe(firstClose);
+    await firstClose;
     expect(() => services.retain()()).not.toThrow();
-    services.close();
+    await services.close();
 
     expect(close).toHaveBeenCalledOnce();
     expect(notices).toEqual(['[topos-host] 插件后台服务释放失败：Error: release-boom']);
   });
 
-  it('迁移期旧描述符不是可执行服务，明确跳过', () => {
+  it('迁移期旧描述符不是可执行服务，明确跳过', async () => {
     for (const value of [null, { entry: './node.js' }]) {
       const services = startPluginBackgroundServices(hostWith(value));
-      expect(() => {
-        services.retain()();
-        services.close();
-      }).not.toThrow();
+      expect(() => services.retain()()).not.toThrow();
+      await expect(services.close()).resolves.toBeUndefined();
     }
   });
 
-  it('没有占用钩子的后台服务仍可正常收场', () => {
+  it('没有占用钩子的后台服务仍可正常收场', async () => {
     const close = vi.fn();
     const services = startPluginBackgroundServices(
       hostWith(backgroundServiceContribution(() => ({ close }))),
     );
 
     expect(() => services.retain()()).not.toThrow();
-    services.close();
+    await services.close();
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('按插件集合停用并重新启动服务，异步关闭完成后才返回', async () => {
+    const registry = createPluginContributionRegistry();
+    const closed: string[] = [];
+    const starts = { one: 0, two: 0 };
+    for (const id of ['one', 'two'] as const) {
+      registry.register(
+        { id: `@fixture/${id}`, version: '1.0.0', generation: 1 },
+        'background-service',
+        id,
+        backgroundServiceContribution(() => {
+          starts[id] += 1;
+          return { close: async () => void closed.push(id) };
+        }),
+      );
+    }
+    const host = hostWith(null) as unknown as ToposHost & {
+      pluginContributions: typeof registry;
+    };
+    host.pluginContributions = registry;
+    const services = startPluginBackgroundServices(host);
+
+    await services.setEnabledPluginIds(new Set(['@fixture/two']));
+    expect(closed).toEqual(['one']);
+    expect(starts).toEqual({ one: 1, two: 1 });
+
+    await services.setEnabledPluginIds(new Set(['@fixture/one', '@fixture/two']));
+    expect(starts).toEqual({ one: 2, two: 1 });
+    await services.close();
+    expect(closed).toEqual(['one', 'two', 'one']);
   });
 });

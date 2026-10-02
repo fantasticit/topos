@@ -186,8 +186,10 @@
   runtime 入口激活贡献表；Host `run-wiring` 已删除外观工具静态 fallback。临时把静态工具贡献加回
   Host 后，真实 catalog 与 fallback 重复注册，7 条中 6 条变红并命中
   `DUPLICATE_TOOL_NAME`；逐字节恢复后通过。
-- 通用后台服务：`@topos/plugin-node-api` 定义进程级启动、客户端占用与同步关闭契约，Host
-  `plugin-background-services` 只按贡献形状启动、隔离和回收，不含插件 id。原 Host
+- 通用后台服务：`@topos/plugin-node-api` 定义进程级启动、客户端占用与可等待异步关闭契约，Host
+  `plugin-background-services` 只按贡献形状和启用插件 id 集合启动、隔离和逆序回收，不含 capability
+  key。daemon 开放监听前与 capability 切换后均从唯一状态表投影启用插件集合；关闭复用幂等 Promise，
+  生产 unwind 与测试清理不会越过在飞 disposer。原 Host
   `desktop-skin-watch.ts` 及 22 条行为测试物理迁入 app-theme；独立纵切新增手工落入主题目录后
   客户端刷新广播。切断插件的 `background-service` 注册后 8 条中精确 1 条变红，逐字节恢复后通过。
 - 通用 Agent 后台端口：`@topos/plugin-node-api` 定义 `PluginAgentAccess`，Host 只把会话状态、提交、

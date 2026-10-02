@@ -167,6 +167,7 @@
   - [x] 9 个 `connector.*` 方法的参数校验、凭据字段过滤、助理路由继承、服务停用判定与测试发送已迁入插件 `connector-control.ts`；Host `rpc.ts` 从 139 行降至 47 行，只适配管理器、工作区/模型校验和启用状态。插件 2 条 control 行为用例、Host 4 条完整 RPC Wire 与类型检查通过。App 与 Host 仍使用旧方法路由，后续接入 manifest `controls` 后删除该过渡入口。
   - [x] 回复入箱协议把引擎已知的 `connection` 交给 `pendingAnswerId`，Host 以 `targetSessionId` 与 binding 的真实关系判定共享固定会话；状态转发读取插件路由存储。Host 源码中的 `assistant-` / `connector-` 会话前缀判定已清零，任意会话标识不再绕过远程提问所有权。生命周期与 RPC 仍待迁出，因此本项保持未完成。
   - [x] Node API 新增领域无关的 `PluginAgentAccess`，把会话状态、提交、输入结果、待处理请求、作答、取消与状态订阅作为受限端口同时注入 background/control；后台上下文同步补齐 runtime、用户、工作区、模型与 extension slots。消息通道后续可在一次 activation 闭包内共享唯一运行时，不再要求 Host 保存 `ConnectorManager`。Host 后台服务与 control 真实接线、12 条用例和两包类型检查通过；异步启动、能力启停及旧 wiring 删除仍待完成。
+  - [x] 通用后台服务控制器按启用插件 id 集合停启贡献；capability 切换及 daemon 开放监听前均从同一份状态表投影插件集合，不再要求每个后台插件在 `capability-rpc` 写专用分支。`close()` 支持异步 disposer、逆序等待并返回幂等 Promise，生产 unwind 与测试夹具都在撤销插件/清理数据根前等待。15 条后台/capability 用例、启动接线用例、Host 类型与 lint 通过；消息通道旧专用启动分支尚未删除。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。

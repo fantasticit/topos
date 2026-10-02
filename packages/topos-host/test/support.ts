@@ -170,6 +170,7 @@ export async function disposeTestHost(host: ToposHost, home: string): Promise<vo
   try {
     await waitForAuditCleanup();
   } finally {
+    await host.closePluginBackgroundServices();
     host.dispose();
     await removeWhenQuiet(home);
   }
