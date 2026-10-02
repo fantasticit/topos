@@ -283,6 +283,10 @@ describe('跨平台桌面框架', () => {
 
   it('设置弹窗的命中层高于文件预览渲染器的固定高层', async () => {
     const page = await open('macos', { modal: 'open' });
+    await page.waitForFunction(() => {
+      const modal = document.querySelector<HTMLElement>('.ant-modal');
+      return modal !== null && getComputedStyle(modal).transform === 'none';
+    });
     const result = await page.locator('[data-preview-layer-modal]').evaluate((modal) => {
       const bounds = modal.getBoundingClientRect();
       const hit = document.elementFromPoint(
@@ -313,9 +317,6 @@ describe('跨平台桌面框架', () => {
       previewOwnsPoint: false,
     });
     if (process.env.CAPTURE_MODAL_LAYER === '1') {
-      await page.waitForFunction(() =>
-        document.getAnimations().every((animation) => animation.playState === 'finished'),
-      );
       await page.screenshot({
         path: path.resolve(
           root,

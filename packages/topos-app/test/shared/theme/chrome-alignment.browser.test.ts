@@ -345,8 +345,24 @@ describe('浮层与分栏的几何', () => {
     expect(wideSecond).not.toBeNull();
     expect(Math.abs((wideFirst?.y ?? 0) - (wideSecond?.y ?? 0))).toBeLessThanOrEqual(1);
 
-    await files.evaluate((element) => {
-      (element as HTMLElement).style.width = '620px';
+    await page.addStyleTag({
+      content: '[data-artifact-files] { width: 620px !important; }',
+    });
+    await page.waitForFunction(() => {
+      const cards = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-artifact-files] [data-inline-file]'),
+      );
+      if (cards.length < 2) {
+        return false;
+      }
+      const first = cards[0]?.getBoundingClientRect();
+      const second = cards[1]?.getBoundingClientRect();
+      return (
+        first !== undefined &&
+        second !== undefined &&
+        Math.abs(first.x - second.x) <= 1 &&
+        second.y > first.y + first.height
+      );
     });
     const narrowFirst = await cards.nth(0).boundingBox();
     const narrowSecond = await cards.nth(1).boundingBox();

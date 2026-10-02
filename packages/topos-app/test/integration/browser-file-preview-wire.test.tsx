@@ -1,11 +1,4 @@
-/**
- * **转录不动时，点下去用的也是最新那一份处理器。**
- *
- * 转录是 `memo` 过的。上游的「打开文件」处理器闭包里捕获着预览列此刻的状态（网页那一格
- * 开到第几次），网页预览推进来时处理器换了、而转录的其余入参一格都没变。转录要是因此
- * 不重渲、手里留着旧处理器，点开文件时就会按旧状态去关网页那一格——关不掉，文件预览
- * 被压在后面，用户点了等于没点（独立审查实测复现过这一幕）。
- */
+/** 固定浏览器与文件预览各守一份状态；从转录打开文件只切换正文，不销毁浏览地址。 */
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -19,7 +12,7 @@ import { createFakeHost } from '../fake-host.js';
 
 afterEach(cleanup);
 
-it('网页预览推来之后再点开文件，网页那一格让位', async () => {
+it('网页推来后打开文件会切到文件预览，并保留浏览器地址', async () => {
   const transcript = applyFrame(emptyTranscript(), {
     v: 1,
     runId: 'r1',
@@ -64,5 +57,15 @@ it('网页预览推来之后再点开文件，网页那一格让位', async () =
     card.querySelector<HTMLElement>('[data-inline-file-zoom]')!.click();
   });
   await waitFor(() => expect(document.querySelectorAll('[data-preview-overlay]')).toHaveLength(1));
-  expect(document.querySelector('[data-page-preview]')).toBeNull();
+  expect(
+    document.querySelector('[data-inspector-tab="artifact"]')?.getAttribute('aria-selected'),
+  ).toBe('true');
+  expect(
+    document.querySelector('[data-inspector-tab="browser"]')?.getAttribute('aria-selected'),
+  ).toBe('false');
+  const browser = document.querySelector<HTMLElement>('[data-page-preview]');
+  expect(browser?.closest('[role="tabpanel"]')?.hasAttribute('hidden')).toBe(true);
+  expect(browser?.querySelector<HTMLInputElement>('[aria-label="网页地址"]')?.value).toBe(
+    'http://127.0.0.1:5173/',
+  );
 });
