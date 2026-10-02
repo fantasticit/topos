@@ -541,16 +541,20 @@ app 不再为 wiki、automation、team、MCP 等各建一套 host command 文件
 - `settings`：设置页分区；
 - `transcript-card`：插件事件的专用呈现；
 - `composer-addon`：输入区附属交互；
+- `conversation-overlay`：当前会话的工作栏观察入口与模态工作面，不替换会话正文。
 
 需要占主工作区的页面仍是 `route`，使用 app 自身会话页也在使用的 `layout: workspace`，不另造
-单消费者 workbench slot。desktop-pet 的应用内形态使用 `composer-addon`；不保留只服务它的 overlay
-slot。首版 slot 的真实消费者至少为：route（team/wiki/automation/external-agent）、settings
+单消费者 workbench slot。`conversation-overlay` 不是为具体插件命名的临时口子：它表达“依附当前
+会话、由工作栏触发、在隔离模态容器中观察、关闭后回到原会话”的稳定交互语义；首个消费者是
+trajectory，后续诊断器、会话审计器不需要修改 app 即可复用。desktop-pet 的应用内形态仍使用
+`composer-addon`，独立原生窗口也不得借此槽回流 app。首版 slot 的真实消费者至少为：route（team/wiki/automation/external-agent）、settings
 （memory/MCP/theme/pet 等）、transcript-card（work/team/subagent/artifact 等）、composer-addon
-（skill picker 与 desktop-pet）。
+（skill picker 与 desktop-pet）、conversation-overlay（trajectory）。
 
 每个 surface 静态声明 `id/title/icon/slot/layout/entry/lifecycle`。`lifecycle` 只有：
 
-- `runtime`：要求插件 active；停用时撤销，适用于 route/transcript-card/composer-addon；
+- `runtime`：要求插件 active；停用时撤销，适用于 route/transcript-card/composer-addon/
+  conversation-overlay；
 - `management`：要求包已受信、协议兼容且 surface 摘要有效，但不要求行为 `activate()`；仅允许
   `settings` slot，用于 disabled、migration-pending、配置不完整或 runtime unavailable 时修复配置。
 
@@ -618,6 +622,19 @@ Playwright 在标注尺寸下的确定性渲染，不包含真实插件数据、
 
 ![S-APP-03 模型用途由插件目录提供](assets/model-purpose-catalog-v1.svg)
 
+`conversation-overlay` 复用轨迹插件已经归档的 **S13 v11** 与 **S17 v17**，本次只把入口来源和
+执行域改成通用 manifest surface，不改变按钮顺序、文案、模态层级、尺寸、焦点或动效：
+
+![S-APP-04 会话观察面入口与模态容器（复用 S13 v11）](../topos-trajectory-plugin/assets/trajectory-dialog-v11-light.png)
+
+![S-APP-05 会话工作栏紧凑工具组（复用 S17 v17）](../topos-trajectory-plugin/assets/trajectory-workbar-tools-v17-light.png)
+
+两张图状态为 **既有 UX 初稿复用、2026-10-01、待实现对照**；原设计源分别为
+`topos-trajectory-plugin/assets/trajectory-dialog-v11.html` 与
+`topos-trajectory-plugin/assets/trajectory-workbar-tools-v17.html`。本轮没有新增可见交互，差异仅为：
+App 从 catalog 枚举同槽 surface、统一渲染入口与 iframe 模态容器；插件通过受控 bridge 读取当前
+会话句柄并调用自己声明的控制面。未声明、未激活、断连或回放口不可用时不显示入口。
+
 屏幕职责：
 
 - `S-APP-01`：插件列表、management settings、批准态、surface 崩溃、暗色与窄窗口；
@@ -626,6 +643,8 @@ Playwright 在标注尺寸下的确定性渲染，不包含真实插件数据、
   “扩展用途”，不把用途键或包名暴露给用户；App 不渲染插件专用参数字段。
 - `S-APP-02`：`route` 的 workspace layout 正常态，以及加载、停用、历史降级
   `transcript-card` 与 `composer-addon`；
+- `S-APP-04/05`：`conversation-overlay` 的入口、打开、关闭、焦点返回和工作栏排序；App 只按
+  surface slot/priority 渲染，不检查插件 id，不 import 插件组件；
 - `settings` 在详情区内打开，不以弹窗打断；窄窗口先显示单列插件列表，选择后进入详情，标题栏
   保留“返回插件”；`route` 从通用导航/action 进入，标题栏同样保留返回路径；
 - 插件失败只替换自己的 surface。主导航、其他插件和用户尚未提交的本地输入保持可用；“重新加载”
@@ -645,14 +664,15 @@ Playwright 在标注尺寸下的确定性渲染，不包含真实插件数据、
 
 验收映射：
 
-| 场景                       | 屏幕            | 亮/暗 | 宽/窄 | 键盘与长文本                                         |
-| -------------------------- | --------------- | ----- | ----- | ---------------------------------------------------- |
-| 插件发现、列表、设置与启停 | S-APP-01 主屏   | 亮    | 宽    | 列表行可聚焦；说明最多两行，超出省略并保留可访问名称 |
-| 批准与权限范围             | S-APP-01 右下   | 亮    | 窄卡  | 主操作在权限清单后；取消不改变启用状态               |
-| surface 崩溃与重载         | S-APP-01 左下   | 暗    | 宽卡  | 问题、影响、恢复动作均可聚焦读取                     |
-| route 正常与返回           | S-APP-02 主屏   | 亮    | 宽    | 返回控件位于 iframe 外，长标题换行但不挤掉动作       |
-| 加载、停用与减少动态效果   | S-APP-02 左二卡 | 亮    | 窄卡  | 无旋转器；减少动态效果即时切换                       |
-| 历史 fallback 与输入保留   | S-APP-02 右二卡 | 亮    | 窄卡  | fallback 可读；断连不清空 composer 文本              |
+| 场景                       | 屏幕            | 亮/暗 | 宽/窄 | 键盘与长文本                                           |
+| -------------------------- | --------------- | ----- | ----- | ------------------------------------------------------ |
+| 插件发现、列表、设置与启停 | S-APP-01 主屏   | 亮    | 宽    | 列表行可聚焦；说明最多两行，超出省略并保留可访问名称   |
+| 批准与权限范围             | S-APP-01 右下   | 亮    | 窄卡  | 主操作在权限清单后；取消不改变启用状态                 |
+| surface 崩溃与重载         | S-APP-01 左下   | 暗    | 宽卡  | 问题、影响、恢复动作均可聚焦读取                       |
+| route 正常与返回           | S-APP-02 主屏   | 亮    | 宽    | 返回控件位于 iframe 外，长标题换行但不挤掉动作         |
+| 加载、停用与减少动态效果   | S-APP-02 左二卡 | 亮    | 窄卡  | 无旋转器；减少动态效果即时切换                         |
+| 历史 fallback 与输入保留   | S-APP-02 右二卡 | 亮    | 窄卡  | fallback 可读；断连不清空 composer 文本                |
+| 会话观察面入口与打开       | S-APP-04/05     | 亮/暗 | 宽/窄 | 图标按钮可聚焦；关闭后焦点回入口；长标题不挤掉关闭动作 |
 
 初稿覆盖原门禁要求：
 

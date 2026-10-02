@@ -54,7 +54,9 @@
 - 包名：`@topos/plugin-trajectory`。
 - 能力块 id：`trajectory`，无运行时依赖、无模型绑定、缺省启用且可停用。
 - 浏览器入口只导出投影模型与界面表面；Node 根入口不导入 React。
-- `@topos/app` 负责把插件表面接到当前会话工作栏与轨迹弹窗，`@topos/host` 只负责能力开关和既有控制面 RPC。
+- 插件声明通用 `conversation-overlay` surface；`@topos/app` 只按目录渲染工作栏入口与隔离模态容器，
+  不 import trajectory 代码、不检查其 id，也不拥有回放端口。插件 surface 通过受控 bridge 调用自己
+  声明的回放控制面；`@topos/host` 只提供通用插件控制面路由与既有会话回放平台能力。
 
 ## UX 初稿
 

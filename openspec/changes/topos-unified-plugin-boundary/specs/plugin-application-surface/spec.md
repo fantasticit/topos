@@ -5,7 +5,7 @@
 ### Requirement: 通用界面槽
 
 app SHALL 依据 manifest、management 与运行时句柄渲染通用界面槽，支持 `route`、`settings`、
-`transcript-card` 与 `composer-addon`。app SHALL NOT 为具体插件维护页面、图标、描述、
+`transcript-card`、`composer-addon` 与 `conversation-overlay`。app SHALL NOT 为具体插件维护页面、图标、描述、
 排序映射或独立原生窗口状态。
 
 #### Scenario: 插件贡献路由与设置
@@ -14,6 +14,16 @@ app SHALL 依据 manifest、management 与运行时句柄渲染通用界面槽�
 - **WHEN** 插件启用且界面入口加载成功
 - **THEN** app SHALL 在声明位置展示导航入口与设置内容
 - **AND** SHALL NOT 要求修改 app 路由表或插件 surface 常量
+
+#### Scenario: 插件贡献会话观察面
+
+- **GIVEN** 一个已启用插件声明 `conversation-overlay` runtime surface
+- **WHEN** 当前会话存在且该 surface 可启动
+- **THEN** app SHALL 从 catalog 在会话工作栏渲染通用入口，并在激活后打开隔离模态容器
+- **AND** surface SHALL 通过受控 bridge 读取当前会话句柄并调用自己声明的控制面
+- **AND** app SHALL NOT import 插件组件、检查插件 id、复制插件文案或拥有插件数据端口
+- **WHEN** 用户关闭容器、插件停用、连接断开或当前会话消失
+- **THEN** app SHALL 关闭或撤销该 surface，并把焦点返回入口或下一个可用工作栏动作
 
 #### Scenario: 插件禁用
 
@@ -29,7 +39,7 @@ app SHALL 依据 manifest、management 与运行时句柄渲染通用界面槽�
 - **WHEN** 用户打开该插件声明的 management settings surface
 - **THEN** app MAY 启动该隔离 surface，而 SHALL NOT 调用 runtime `activate()`
 - **AND** surface SHALL 只取得 schema 配置、模型绑定与迁移状态桥
-- **AND** route、transcript-card 与 composer-addon SHALL 保持不可启动
+- **AND** route、transcript-card、composer-addon 与 conversation-overlay SHALL 保持不可启动
 
 #### Scenario: management surface 不可用
 
