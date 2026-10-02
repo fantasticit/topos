@@ -25,7 +25,8 @@
       "tools": [],
       "prompts": [],
       "controls": [
-        "assistant.local"
+        "assistant.local",
+        "assistant.open"
       ],
       "surfaces": [],
       "appActions": [],

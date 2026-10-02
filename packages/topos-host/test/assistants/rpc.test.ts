@@ -28,8 +28,7 @@ it('助理控制面复用持久对话，停用后本地运行策略拒绝继续'
       sandboxMode: 'read-only',
     });
     const profile = (await assistantStore(host.process.docs, host.userId).list())[0]!;
-    await handleAssistant(host, 'assistant.open', { id: profile.id });
-    await handleAssistant(host, 'assistant.open', { id: profile.id });
+    await host.createSession(profile.sessionId, profile.workspaceId);
     expect(
       (await host.listSessions('w1')).filter((one) => one.sessionId === profile.sessionId),
     ).toHaveLength(1);
@@ -93,7 +92,7 @@ it('旧助理会话失去归属后不能回退调用方权限', async () => {
       sandboxMode: 'read-only',
     });
     const profile = (await assistantStore(host.process.docs, host.userId).list())[0]!;
-    await handleAssistant(host, 'assistant.open', { id: profile.id });
+    await host.createSession(profile.sessionId, profile.workspaceId);
     await assistantStore(host.process.docs, host.userId).save(
       { ...profile, workspaceId: 'new' },
       profile.revision,
@@ -113,7 +112,7 @@ it('等待交互期间拒绝修改助理工作区', async () => {
       sandboxMode: 'read-only',
     });
     const profile = (await assistantStore(host.process.docs, host.userId).list())[0]!;
-    await handleAssistant(host, 'assistant.open', { id: profile.id });
+    await host.createSession(profile.sessionId, profile.workspaceId);
     await openWorkspace(host, 'new');
     host.sessions.setPhase(profile.sessionId, 'needs-input');
     await expect(

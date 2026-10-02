@@ -38,3 +38,23 @@ it('默认助理按目录声明发现 control 所有者并经通用入口调用'
     params: { workspaceId: 'w1' },
   });
 });
+
+it('打开助理经目录驱动的通用 control 调用', async () => {
+  const call = vi.fn(async (method: string) =>
+    method === 'plugin.list'
+      ? [{ id: '@fixture/assistant', controls: ['assistant.open'] }]
+      : { id: 'selected' },
+  );
+  const open = connectorPort({ call }).assistants?.open;
+  if (open === undefined) {
+    throw new Error('测试夹具缺少助理端口');
+  }
+
+  await open('selected');
+
+  expect(call).toHaveBeenNthCalledWith(2, 'plugin.call', {
+    pluginId: '@fixture/assistant',
+    method: 'assistant.open',
+    params: { id: 'selected' },
+  });
+});

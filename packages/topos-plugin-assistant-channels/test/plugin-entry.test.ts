@@ -14,6 +14,7 @@ describe('助理消息通道插件入口', () => {
       ['session-projection', 'assistant-channels.sessions'],
       ['session-policy', 'assistant-channels.sessions'],
       ['control', 'assistant.local'],
+      ['control', 'assistant.open'],
     ]);
   });
 });

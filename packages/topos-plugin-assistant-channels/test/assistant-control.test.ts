@@ -77,4 +77,26 @@ describe('默认助理控制贡献', () => {
     expect(await store.list()).toEqual([selected]);
     expect(create).toHaveBeenCalledWith(selected.sessionId, 'w1');
   });
+
+  it('打开助理时复用持久会话并记住选择', async () => {
+    const { context, docs, create } = setup();
+    const store = assistantStore(docs, 'local');
+    const profile = await store.save({
+      id: 'opened',
+      name: '待打开助理',
+      workspaceId: 'w1',
+      enabled: true,
+      sandboxMode: 'read-only',
+    });
+
+    await expect(
+      assistantControl.handle(context, 'assistant.open', { id: profile.id }),
+    ).resolves.toEqual(profile);
+    await expect(
+      assistantControl.handle(context, 'assistant.open', { id: profile.id }),
+    ).resolves.toEqual(profile);
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(await store.active()).toBe(profile.id);
+  });
 });

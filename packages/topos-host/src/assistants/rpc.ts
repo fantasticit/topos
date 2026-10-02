@@ -9,12 +9,7 @@ import {
   type ConnectorState,
 } from '@topos/plugin-assistant-channels';
 
-export const ASSISTANT_METHODS = [
-  'assistant.list',
-  'assistant.save',
-  'assistant.remove',
-  'assistant.open',
-] as const;
+export const ASSISTANT_METHODS = ['assistant.list', 'assistant.save', 'assistant.remove'] as const;
 
 export async function handleAssistant(
   host: ToposHost,
@@ -29,18 +24,6 @@ export async function handleAssistant(
   }
   const id = optionalString(params, 'id') ?? randomUUID();
   const profile = profiles.find((one) => one.id === id);
-  if (method === 'assistant.open') {
-    if (profile === undefined || !profile.enabled) {
-      throw new Error('此助理不可用，请检查助理设置。');
-    }
-    await host.workspaceOf(profile.workspaceId);
-    const sessions = await host.listSessions(profile.workspaceId);
-    if (!sessions.some((one) => one.sessionId === profile.sessionId)) {
-      await host.createSession(profile.sessionId, profile.workspaceId);
-    }
-    await store.select(profile.id);
-    return profile;
-  }
   if (method === 'assistant.remove') {
     await connectorManagerFor(host).engine.store.update(async (state) => {
       if (state.connections.some((one) => (one.assistantId ?? legacyAssistantId(one.id)) === id)) {
