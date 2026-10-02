@@ -1,26 +1,17 @@
-import { ConfigProvider } from 'antd';
-import { createRoot } from 'react-dom/client';
 import type { SessionReplay } from '@topos/core/observability';
-import { ConversationViews } from '@/app/composition/ConversationViews.js';
-import { antdTheme } from '@/shared/theme/antd-theme.js';
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import { createRoot } from 'react-dom/client';
+
+import { TrajectoryPane } from '@/surface/ui/TrajectoryPane.js';
 import 'antd/dist/reset.css';
-import '@/shared/theme/tokens.css';
-import '@/shared/theme/antd-button.css';
-import '@/shared/theme/antd-modal.css';
+import '@/surface/standalone.css';
 
 const longPrompt = Array.from(
   { length: 18 },
   (_, index) => `第 ${String(index + 1)} 段运行约束。记录必须可重建，详情必须保持可读。`,
 ).join('\n\n');
-
-const scheme =
-  new URLSearchParams(window.location.search).get('scheme') === 'dark' ? 'dark' : 'light';
-if (scheme === 'dark') {
-  document.documentElement.dataset['scheme'] = 'dark';
-}
-
 const recordCount = new URLSearchParams(window.location.search).has('short') ? 1 : 40;
-
 const replay: SessionReplay = {
   events: 48,
   runs: [
@@ -28,7 +19,7 @@ const replay: SessionReplay = {
       runId: 'run-layout',
       status: 'ok',
       turns: 1,
-      steps: 40,
+      steps: recordCount,
       durationMs: 4_200,
       warnings: [],
       entries: [
@@ -52,17 +43,13 @@ if (root === null) {
 }
 
 createRoot(root).render(
-  <ConfigProvider theme={antdTheme(scheme)}>
-    <ConversationViews
-      enabled
+  <ConfigProvider locale={zhCN}>
+    <TrajectoryPane
+      active
+      codePreview={({ name, text }) => <pre data-code-name={name}>{text}</pre>}
       load={async () => replay}
-      onClose={() => undefined}
-      open
       pulse={0}
       sessionId="layout-session"
-      sessionTitle="轨迹弹窗布局夹具"
-    >
-      <main>对话正文</main>
-    </ConversationViews>
+    />
   </ConfigProvider>,
 );

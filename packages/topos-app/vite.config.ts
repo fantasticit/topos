@@ -9,10 +9,6 @@ export default defineConfig({
   plugins: [react(), toposHostPlugin(), iconWeightsPlugin()],
   resolve: {
     alias: {
-      '@topos/plugin-trajectory/surface': path.resolve(
-        __dirname,
-        '../topos-plugin-trajectory/src/surface',
-      ),
       '@': path.resolve(__dirname, 'src'),
     },
   },

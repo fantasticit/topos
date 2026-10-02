@@ -188,6 +188,12 @@
           "nativeCapabilities": []
         },
         {
+          "package": "@topos/plugin-trajectory",
+          "trusted": true,
+          "removable": false,
+          "nativeCapabilities": []
+        },
+        {
           "package": "@topos/plugin-external-agent",
           "trusted": true,
           "removable": false,

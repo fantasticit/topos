@@ -59,7 +59,8 @@ export interface PluginCapabilityDeclaration {
   readonly pinnedReason?: string | undefined;
 }
 
-export type PluginSurfaceSlot = 'route' | 'settings' | 'transcript-card' | 'composer-addon';
+export type PluginSurfaceSlot =
+  'route' | 'settings' | 'transcript-card' | 'composer-addon' | 'conversation-overlay';
 export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline';
 export type PluginSurfaceLifecycle = 'runtime' | 'management';
 

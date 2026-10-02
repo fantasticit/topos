@@ -20,7 +20,8 @@ export interface PluginCatalogSurfaceRow {
   readonly id: string;
   readonly title: string;
   readonly icon: string;
-  readonly slot: 'route' | 'settings' | 'transcript-card' | 'composer-addon';
+  readonly slot:
+    'route' | 'settings' | 'transcript-card' | 'composer-addon' | 'conversation-overlay';
   readonly layout: 'page' | 'workspace' | 'panel' | 'inline';
   readonly lifecycle: 'runtime' | 'management';
 }

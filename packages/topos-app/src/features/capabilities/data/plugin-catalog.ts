@@ -15,7 +15,13 @@ const STATES = [
   'disabled-with-leaks',
 ] as const;
 const SOURCES = ['bundled', 'installed'] as const;
-const SLOTS = ['route', 'settings', 'transcript-card', 'composer-addon'] as const;
+const SLOTS = [
+  'route',
+  'settings',
+  'transcript-card',
+  'composer-addon',
+  'conversation-overlay',
+] as const;
 const LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const LIFECYCLES = ['runtime', 'management'] as const;
 

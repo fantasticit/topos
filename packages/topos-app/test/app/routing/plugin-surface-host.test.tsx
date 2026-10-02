@@ -145,6 +145,7 @@ describe('通用插件界面容器', () => {
         }}
         onSaveKeepAwake={onSaveKeepAwake}
         onWorkspace={onWorkspace}
+        conversation={{ sessionId: 'session-one', title: '第一问', pulse: 7 }}
         surface={surface}
         summons={[{ id: 'summon-one' }]}
         workspace={workspaces[0]}
@@ -215,6 +216,7 @@ describe('通用插件界面容器', () => {
         }}
         onSaveKeepAwake={onSaveKeepAwake}
         onWorkspace={onWorkspace}
+        conversation={{ sessionId: 'session-one', title: '第一问', pulse: 7 }}
         surface={surface}
         summons={[{ id: 'summon-one' }]}
         workspace={workspaces[1]}
@@ -297,6 +299,30 @@ describe('通用插件界面容器', () => {
 
     clientPort.postMessage({
       kind: 'topos.surface.request',
+      requestId: 'request-conversation-current',
+      capability: 'conversation.current',
+      input: {},
+    });
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(9));
+    expect(response.mock.calls[8]?.[0].data.outcome.value).toEqual({
+      sessionId: 'session-one',
+      title: '第一问',
+      pulse: 7,
+    });
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-conversation-replay',
+      capability: 'conversation.replay',
+      input: {},
+    });
+    await waitFor(() =>
+      expect(call).toHaveBeenLastCalledWith('session.replay', { sessionId: 'session-one' }),
+    );
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(10));
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
       requestId: 'request-9',
       capability: 'appearance.installThemePack',
       input: { pack: { id: 'theme-two', tokens: { accent: '#336699' } } },
@@ -307,7 +333,7 @@ describe('通用插件界面容器', () => {
         tokens: { accent: '#336699' },
       }),
     );
-    await waitFor(() => expect(response).toHaveBeenCalledTimes(9));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(11));
 
     clientPort.postMessage({
       kind: 'topos.surface.request',
@@ -321,7 +347,7 @@ describe('通用插件界面容器', () => {
         themeId: 'theme-two',
       }),
     );
-    await waitFor(() => expect(response).toHaveBeenCalledTimes(10));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(12));
 
     clientPort.postMessage({
       kind: 'topos.surface.request',
@@ -335,7 +361,7 @@ describe('通用插件界面容器', () => {
         heroComposition: { maskOpacity: 0.5 },
       }),
     );
-    await waitFor(() => expect(response).toHaveBeenCalledTimes(11));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(13));
 
     clientPort.postMessage({
       kind: 'topos.surface.request',
@@ -344,6 +370,6 @@ describe('通用插件界面容器', () => {
       input: {},
     });
     await waitFor(() => expect(appearance.clearPreview).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(response).toHaveBeenCalledTimes(12));
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(14));
   });
 });

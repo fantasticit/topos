@@ -14,6 +14,10 @@ import { useStableArray } from '@/shared/lib/use-stable-array.js';
 import type { ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import {
+  activeCatalogSurfaces,
+  type PluginCatalogRow,
+} from '@/features/capabilities/data/plugin-catalog.js';
 import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
 import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { titledSessions } from '@/features/conversation/model/index.js';
@@ -151,35 +155,16 @@ export function useDiagnosticsWithRuns(
 export function useWorkspaceDiagnostics(
   bridge: HostBridge | undefined,
   workspaceId: string,
-  state: {
-    readonly runs: RunLedger;
-    readonly capabilities: readonly { readonly id: string; readonly enabled: boolean }[];
-  },
+  state: { readonly runs: RunLedger },
 ) {
-  const diagnostics = useDiagnosticsWithRuns(
+  return useDiagnosticsWithRuns(
     useMemo(() => createDiagnosticsPort(bridge, workspaceId), [bridge, workspaceId]),
     state.runs,
   );
-  return useMemo(() => {
-    if (diagnostics === undefined) {
-      return undefined;
-    }
-    return { ...diagnostics, trajectory: trajectoryPropsOf(diagnostics, state.capabilities) };
-  }, [diagnostics, state.capabilities]);
 }
 
-/** 轨迹工作面只在能力开启、且既有会话回放口可用时出现。 */
-export function trajectoryPropsOf(
-  diagnostics: DiagnosticsPort | undefined,
-  capabilities: readonly { readonly id: string; readonly enabled: boolean }[],
-) {
-  if (diagnostics === undefined) {
-    return undefined;
-  }
-  return {
-    enabled: capabilities.some((item) => item.id === 'trajectory' && item.enabled),
-    load: (sessionId: string) => diagnostics.replaySession({ sessionId }),
-  };
+export function useConversationOverlaySurfaces(catalog: readonly PluginCatalogRow[]) {
+  return useMemo(() => activeCatalogSurfaces(catalog, 'conversation-overlay'), [catalog]);
 }
 
 export function useLaunchpadAssets(

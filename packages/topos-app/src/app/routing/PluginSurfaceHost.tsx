@@ -18,6 +18,8 @@ interface PluginSurfaceHostProps {
   readonly assets?: readonly unknown[] | undefined;
   readonly bridge?: PluginSurfaceBridge | undefined;
   readonly connectors?: { load(): Promise<unknown> } | undefined;
+  readonly conversation?:
+    { readonly sessionId: string; readonly title: string; readonly pulse: number } | undefined;
   readonly keepAwake?: boolean | undefined;
   readonly models?: readonly unknown[] | undefined;
   readonly navigation?:
@@ -48,11 +50,22 @@ type AppearanceSurfaceRequest = Extract<
   { readonly capability: `appearance.${string}` }
 >;
 
+type WorkspaceSurfaceRequest = Extract<
+  SurfacePlatformRequest,
+  { readonly capability: `workspace.${string}` }
+>;
+
+type ConversationSurfaceRequest = Extract<
+  SurfacePlatformRequest,
+  { readonly capability: `conversation.${string}` }
+>;
+
 type SurfacePlatform = Pick<
   PluginSurfaceHostProps,
   | 'assets'
   | 'appearance'
   | 'connectors'
+  | 'conversation'
   | 'keepAwake'
   | 'models'
   | 'navigation'
@@ -203,28 +216,8 @@ function performRequest(
   if (parsed === null || surface.lifecycle !== 'runtime') {
     return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
   }
-  if (parsed.capability === 'workspace.current') {
-    return platform.workspace === undefined
-      ? Promise.reject(new Error('当前没有可用的工作区。'))
-      : Promise.resolve({ workspace: platform.workspace });
-  }
-  if (parsed.capability === 'workspace.list') {
-    return Promise.resolve({
-      currentWorkspaceId: platform.workspace?.id ?? null,
-      workspaces: platform.workspaces ?? [],
-    });
-  }
-  if (parsed.capability === 'workspace.select') {
-    const workspaceId = parsed.input.workspaceId;
-    if (
-      typeof workspaceId !== 'string' ||
-      !platform.workspaces?.some((workspace) => workspace.id === workspaceId) ||
-      platform.onWorkspace === undefined
-    ) {
-      return Promise.reject(new Error('目标工作区不可用。'));
-    }
-    platform.onWorkspace(workspaceId);
-    return Promise.resolve({ accepted: true });
+  if (parsed.capability.startsWith('workspace.')) {
+    return performWorkspaceRequest(platform, parsed as WorkspaceSurfaceRequest);
   }
   if (parsed.capability === 'composer.insertText') {
     const text = parsed.input.text;
@@ -261,6 +254,9 @@ function performRequest(
     platform.navigation.open(parsed.input.handle);
     return Promise.resolve({ accepted: true });
   }
+  if (parsed.capability.startsWith('conversation.')) {
+    return performConversationRequest(bridge, platform, parsed as ConversationSurfaceRequest);
+  }
   if (parsed.capability.startsWith('appearance.')) {
     return performAppearanceRequest(platform.appearance, parsed as AppearanceSurfaceRequest);
   }
@@ -273,6 +269,45 @@ function performRequest(
     params: parsed.input.params,
     surfaceSession: sessionToken,
   });
+}
+
+function performWorkspaceRequest(
+  platform: SurfacePlatform,
+  request: WorkspaceSurfaceRequest,
+): Promise<unknown> {
+  if (request.capability === 'workspace.current') {
+    return platform.workspace === undefined
+      ? Promise.reject(new Error('当前没有可用的工作区。'))
+      : Promise.resolve({ workspace: platform.workspace });
+  }
+  if (request.capability === 'workspace.list') {
+    return Promise.resolve({
+      currentWorkspaceId: platform.workspace?.id ?? null,
+      workspaces: platform.workspaces ?? [],
+    });
+  }
+  const workspaceId = request.input.workspaceId;
+  if (
+    !platform.workspaces?.some((workspace) => workspace.id === workspaceId) ||
+    platform.onWorkspace === undefined
+  ) {
+    return Promise.reject(new Error('目标工作区不可用。'));
+  }
+  platform.onWorkspace(workspaceId);
+  return Promise.resolve({ accepted: true });
+}
+
+function performConversationRequest(
+  bridge: PluginSurfaceBridge,
+  platform: SurfacePlatform,
+  request: ConversationSurfaceRequest,
+): Promise<unknown> {
+  if (platform.conversation === undefined) {
+    return Promise.reject(new Error('当前没有可用的会话。'));
+  }
+  return request.capability === 'conversation.current'
+    ? Promise.resolve(platform.conversation)
+    : bridge.call('session.replay', { sessionId: platform.conversation.sessionId });
 }
 
 function performAppearanceRequest(
@@ -304,6 +339,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
     ...(props.assets === undefined ? {} : { assets: props.assets }),
     ...(props.connectors === undefined ? {} : { connectors: props.connectors }),
+    ...(props.conversation === undefined ? {} : { conversation: props.conversation }),
     ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
     ...(props.models === undefined ? {} : { models: props.models }),
     ...(props.navigation === undefined ? {} : { navigation: props.navigation }),

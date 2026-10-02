@@ -1,6 +1,7 @@
 import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { workbarThreadOf } from './app-flows.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
+import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
 import { ChannelAssistants } from '@/features/connectors/index.js';
 import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AppAction, AppState } from './app-state.js';
@@ -52,8 +53,7 @@ export function WorkspaceHeader(props: {
   routeTitle?: string | undefined;
   inspectorOpen: boolean;
   onToggleInspector: () => void;
-  trajectoryOpen?: boolean | undefined;
-  onToggleTrajectory?: (() => void) | undefined;
+  overlayActions?: readonly WorkbarOverlayAction[] | undefined;
 }) {
   const { state, dispatch } = props.navigation;
   const assistant = state.route === 'transcript' && props.current?.assistantName;
@@ -80,12 +80,9 @@ export function WorkspaceHeader(props: {
           ? {
               inspectorOpen: props.inspectorOpen,
               onToggleInspector: props.onToggleInspector,
-              ...(props.onToggleTrajectory === undefined
+              ...(props.overlayActions === undefined
                 ? {}
-                : {
-                    trajectoryOpen: props.trajectoryOpen,
-                    onToggleTrajectory: props.onToggleTrajectory,
-                  }),
+                : { overlayActions: props.overlayActions }),
             }
           : {})}
       />

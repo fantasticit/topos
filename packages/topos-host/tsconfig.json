@@ -13,7 +13,7 @@
     "lib": ["ES2022"],
     "types": ["node"],
     "paths": {
-      "@topos/plugin-trajectory": ["../topos-plugin-trajectory/src/index.ts"],
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],
       "@/*": ["./src/*"],
       "@test/*": ["./test/*"]
     },

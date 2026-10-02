@@ -47,6 +47,7 @@ import {
   useAppearanceFailure,
   useAppServices,
   useComposeHandlers,
+  useConversationOverlaySurfaces,
   useHistoricalColumns,
   useInputHistory,
   useLaunchpadAssets,
@@ -332,6 +333,8 @@ export function AppWorkspace(props: AppProps) {
    * 需要自检的时候（见 `use-observability.ts`）。
    */
   const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
+  const appearance = useMemo(() => appearanceSurfacePortOf(state, dispatch), [state, dispatch]);
+  const conversationOverlays = useConversationOverlaySurfaces(live.pluginCatalog);
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
   const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
@@ -546,7 +549,7 @@ export function AppWorkspace(props: AppProps) {
             libraryOmitted={libraryOmitted}
             board={live.board}
             conversationService={conversationService}
-            trajectory={diagnostics?.trajectory}
+            overlays={{ appearance, bridge, surfaces: conversationOverlays }}
             onRetrieve={handleRetrieve}
             onThumbnail={handleThumbnail}
             {...subagentLog}
@@ -558,7 +561,7 @@ export function AppWorkspace(props: AppProps) {
             workspaceFiles={fileColumn.files}
             onOpenWorkspaceFiles={fileColumn.open}
             onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
-            header={({ inspectorOpen, onToggleInspector, trajectoryOpen, onToggleTrajectory }) => (
+            header={({ inspectorOpen, onToggleInspector, overlayActions }) => (
               <WorkspaceHeader
                 connected={live.connected}
                 {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
@@ -567,7 +570,7 @@ export function AppWorkspace(props: AppProps) {
                 navigation={{ state, dispatch, models }}
                 onWorkspace={handleSelectWorkspace}
                 {...{ inspectorOpen, onToggleInspector }}
-                {...{ trajectoryOpen, onToggleTrajectory }}
+                overlayActions={overlayActions}
               />
             )}
             composer={
@@ -626,7 +629,7 @@ export function AppWorkspace(props: AppProps) {
             error={composerPlacement === 'hidden' ? <SubmitError message={live.lastError} /> : null}
             management={
               <WorkspaceRoutes
-                appearance={appearanceSurfacePortOf(state, dispatch)}
+                appearance={appearance}
                 onAddFilesToTask={libraryTaskHandler(bridge, workspaceId, dispatch, liveDispatch)}
                 externalAgents={external.port}
                 library={library}

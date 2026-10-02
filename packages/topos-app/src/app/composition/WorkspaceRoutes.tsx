@@ -148,6 +148,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
         <PluginSurfaceHost
           key={`${surface.pluginId}:${surface.id}`}
           active={state.route === surface.id}
+          appearance={props.appearance}
           assets={props.assets}
           bridge={props.bridge}
           connectors={props.connectors}

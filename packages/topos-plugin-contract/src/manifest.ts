@@ -56,7 +56,13 @@ const CONTRIBUTION_KEYS = [
   'consumedSlots',
 ] as const;
 const SURFACE_KEYS = ['id', 'title', 'icon', 'slot', 'layout', 'entry', 'lifecycle'] as const;
-const SURFACE_SLOTS = ['route', 'settings', 'transcript-card', 'composer-addon'] as const;
+const SURFACE_SLOTS = [
+  'route',
+  'settings',
+  'transcript-card',
+  'composer-addon',
+  'conversation-overlay',
+] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;

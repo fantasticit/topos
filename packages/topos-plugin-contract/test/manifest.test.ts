@@ -204,6 +204,15 @@ describe('统一插件清单', () => {
               entry: 'dist/surfaces/settings.html',
               lifecycle: 'management',
             },
+            {
+              id: 'fixture-observer',
+              title: '夹具观察面',
+              icon: 'pulse',
+              slot: 'conversation-overlay',
+              layout: 'panel',
+              entry: 'dist/surfaces/observer.html',
+              lifecycle: 'runtime',
+            },
           ],
           appActions: [],
           events: [],
@@ -233,6 +242,15 @@ describe('统一插件清单', () => {
         layout: 'panel',
         entry: 'dist/surfaces/settings.html',
         lifecycle: 'management',
+      },
+      {
+        id: 'fixture-observer',
+        title: '夹具观察面',
+        icon: 'pulse',
+        slot: 'conversation-overlay',
+        layout: 'panel',
+        entry: 'dist/surfaces/observer.html',
+        lifecycle: 'runtime',
       },
     ]);
   });

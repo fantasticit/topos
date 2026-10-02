@@ -106,7 +106,6 @@ const ALLOW = [
   '@topos/plugin-mcp', // 仅共享连接器目录与授权状态类型，不加载提供方或 Node 运行时。
   '@topos/plugin-subagent',
   '@topos/plugin-team',
-  '@topos/plugin-trajectory',
   'antd',
   'dayjs',
   /*
@@ -254,7 +253,6 @@ describe('依赖与层边界', () => {
        */
       '@topos/plugin-subagent/session-id',
       '@topos/plugin-team/cursor',
-      '@topos/plugin-trajectory/surface/entry.js',
       '@topos/plugin-automation/surface/diagnostics/entry.js',
       /*
        * 第二个窄子入口。**同样只有子路径在表上**：成员 `ref` 的格式（造 + 解）住在那一个

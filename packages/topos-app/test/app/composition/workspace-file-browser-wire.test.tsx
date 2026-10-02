@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SessionReplay } from '@topos/core/observability';
 
 import { WorkspaceHeader } from '@/app/composition/AssistantWorkbar.js';
 import {
@@ -15,11 +14,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 afterEach(cleanup);
 
-function Surface(props: {
-  call: HostBridge['call'];
-  route?: MainRoute;
-  trajectoryLoad?: (sessionId: string) => Promise<SessionReplay>;
-}) {
+function Surface(props: { call: HostBridge['call']; route?: MainRoute; observer?: boolean }) {
   const [open, setOpen] = useState(false);
   const route = props.route ?? 'transcript';
   const state = {
@@ -39,7 +34,7 @@ function Surface(props: {
     route,
     sessionId: state.currentSessionId,
     management: null,
-    header: ({ inspectorOpen, onToggleInspector, trajectoryOpen, onToggleTrajectory }) => (
+    header: ({ inspectorOpen, onToggleInspector, overlayActions }) => (
       <WorkspaceHeader
         connected
         current={{ sessionId: 's1', preview: '当前对话' }}
@@ -48,7 +43,7 @@ function Surface(props: {
         onWorkspace={vi.fn()}
         inspectorOpen={inspectorOpen}
         onToggleInspector={onToggleInspector}
-        {...(onToggleTrajectory === undefined ? {} : { trajectoryOpen, onToggleTrajectory })}
+        overlayActions={overlayActions}
       />
     ),
     composer: <div>输入框</div>,
@@ -71,28 +66,68 @@ function Surface(props: {
           onClose: () => setOpen(false),
         }
       : undefined,
-    ...(props.trajectoryLoad === undefined
-      ? {}
-      : { trajectory: { enabled: true, load: props.trajectoryLoad } }),
+    ...(props.observer
+      ? {
+          overlays: {
+            bridge: bridgeOf(props.call),
+            surfaces: [
+              {
+                pluginId: '@fixture/observer',
+                pluginState: 'active' as const,
+                id: 'records',
+                title: '运行记录',
+                icon: 'pulse',
+                slot: 'conversation-overlay' as const,
+                layout: 'panel' as const,
+                lifecycle: 'runtime' as const,
+              },
+            ],
+          },
+        }
+      : {}),
   };
   return <ConversationWorkspace {...workspace} />;
 }
 
-describe('对话标题到右侧工作区文件栏', () => {
-  it('从工作栏打开当前会话轨迹弹窗，关闭后焦点回到入口', async () => {
-    const load = vi.fn(async (): Promise<SessionReplay> => ({ events: 0, runs: [] }));
-    render(<Surface call={vi.fn()} trajectoryLoad={load} />);
+function bridgeOf(call: HostBridge['call']): HostBridge {
+  return {
+    previewOrigin: 'http://127.0.0.1:43110',
+    call,
+    attach() {},
+    subscribe: () => () => {},
+    close() {},
+    closed: new Promise(() => undefined),
+  };
+}
 
-    expect(screen.queryByRole('tab', { name: '轨迹' })).toBeNull();
-    const opener = screen.getByRole('button', { name: '打开轨迹' });
+describe('对话标题到右侧工作区文件栏', () => {
+  it('从工作栏打开目录声明的会话观察面，关闭后焦点回到入口', async () => {
+    const call = vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/index.html',
+            nonce: 'surface-nonce',
+            sessionToken: 'surface-session',
+            generation: 1,
+          }
+        : undefined,
+    );
+    render(<Surface call={call as HostBridge['call']} observer />);
+
+    const opener = screen.getByRole('button', { name: '打开运行记录' });
     opener.focus();
     fireEvent.click(opener);
 
-    expect(await screen.findByRole('dialog', { name: /^轨迹/ })).not.toBeNull();
-    await waitFor(() => expect(load).toHaveBeenCalledWith('s1'));
+    expect(await screen.findByRole('dialog', { name: /^运行记录/ })).not.toBeNull();
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('plugin.surface.open', {
+        pluginId: '@fixture/observer',
+        surfaceId: 'records',
+      }),
+    );
     expect(screen.getByText('输入框')).not.toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^轨迹/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^运行记录/ })).toBeNull());
     expect(document.activeElement).toBe(opener);
   });
 

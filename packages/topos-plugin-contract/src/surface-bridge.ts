@@ -8,6 +8,8 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'preference.write',
   'navigation.targets',
   'navigation.open',
+  'conversation.current',
+  'conversation.replay',
   'appearance.tokens',
   'appearance.installThemePack',
   'appearance.applyTheme',
@@ -34,6 +36,8 @@ export type SurfacePlatformRequest =
     }
   | { readonly capability: 'navigation.targets'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'navigation.open'; readonly input: { readonly handle: string } }
+  | { readonly capability: 'conversation.current'; readonly input: Readonly<Record<never, never>> }
+  | { readonly capability: 'conversation.replay'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'appearance.tokens'; readonly input: Readonly<Record<never, never>> }
   | {
       readonly capability: 'appearance.installThemePack';
@@ -147,6 +151,16 @@ function parseNavigationRequest(
   return null;
 }
 
+function parseConversationRequest(
+  capability: string,
+  input: Readonly<Record<string, unknown>>,
+): SurfacePlatformRequest | null {
+  if (capability === 'conversation.current' || capability === 'conversation.replay') {
+    return exactKeys(input, []) ? { capability, input: {} } : null;
+  }
+  return null;
+}
+
 function parseAppearanceRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
@@ -186,6 +200,7 @@ export function parseSurfacePlatformRequest(
     parseWorkspaceRequest(capability, input) ??
     parseCatalogRequest(capability, input) ??
     parseNavigationRequest(capability, input) ??
+    parseConversationRequest(capability, input) ??
     parseAppearanceRequest(capability, input)
   );
 }

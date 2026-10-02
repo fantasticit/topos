@@ -26,15 +26,18 @@ import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js'
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
 import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
-import { ConversationViews } from './ConversationViews.js';
-import type { SessionReplay } from '@topos/core/observability';
+import { ConversationOverlays } from './ConversationOverlays.js';
+import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
 
 export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
@@ -67,8 +70,7 @@ export interface ConversationWorkspaceProps {
   readonly header: (controls: {
     readonly inspectorOpen: boolean;
     readonly onToggleInspector: () => void;
-    readonly trajectoryOpen: boolean;
-    readonly onToggleTrajectory?: (() => void) | undefined;
+    readonly overlayActions: readonly WorkbarOverlayAction[];
   }) => ReactNode;
   readonly workspaceFiles?:
     | {
@@ -80,10 +82,11 @@ export interface ConversationWorkspaceProps {
     | undefined;
   readonly composer: ReactNode;
   readonly agentActivity?: ReactNode;
-  readonly trajectory?:
+  readonly overlays?:
     | {
-        readonly enabled: boolean;
-        readonly load: (sessionId: string) => Promise<SessionReplay>;
+        readonly appearance?: AppearancePlatformPort | undefined;
+        readonly bridge?: HostBridge | undefined;
+        readonly surfaces: readonly PluginCatalogSurface[];
       }
     | undefined;
   readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
@@ -125,14 +128,35 @@ export interface ConversationWorkspaceProps {
   readonly onOpenExternally?: ((url: string) => void) | undefined;
 }
 
-function useTrajectoryDialog(props: ConversationWorkspaceProps) {
-  const available = props.trajectory?.enabled === true && props.sessionId !== null;
-  const [openForSession, setOpenForSession] = useState<string | null>(null);
-  const open = available && openForSession === props.sessionId;
-  const onToggle = available
-    ? () => setOpenForSession((current) => (current === props.sessionId ? null : props.sessionId))
-    : undefined;
-  return { open, onToggle, onClose: () => setOpenForSession(null) };
+function useConversationOverlays(props: ConversationWorkspaceProps) {
+  const [selection, setSelection] = useState<{
+    readonly sessionId: string;
+    readonly surfaceId: string;
+  } | null>(null);
+  const openId = selection?.sessionId === props.sessionId ? selection.surfaceId : null;
+  const surface = props.overlays?.surfaces.find((item) => item.id === openId);
+  const actions = useMemo(() => {
+    const sessionId = props.sessionId;
+    if (sessionId === null) {
+      return [];
+    }
+    return (
+      props.overlays?.surfaces.map((item) => ({
+        id: item.id,
+        title: item.title,
+        icon: item.icon,
+        open: item.id === surface?.id,
+        onToggle: () =>
+          setSelection((current) =>
+            current?.sessionId === sessionId && current.surfaceId === item.id
+              ? null
+              : { sessionId, surfaceId: item.id },
+          ),
+      })) ?? []
+    );
+  }, [props.overlays?.surfaces, props.sessionId, surface?.id]);
+  const onClose = useCallback(() => setSelection(null), []);
+  return { actions, surface, onClose };
 }
 
 function routeIsTranscript(route: MainRoute): boolean {
@@ -179,12 +203,11 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     onOpenWorkspaceFiles: props.onOpenWorkspaceFiles,
     agentActivityAvailable: props.agentActivity !== undefined,
   });
-  const trajectoryDialog = useTrajectoryDialog(props);
+  const overlays = useConversationOverlays(props);
   const header = props.header({
     inspectorOpen: inspector.visible,
     onToggleInspector: inspector.toggle,
-    trajectoryOpen: trajectoryDialog.open,
-    onToggleTrajectory: trajectoryDialog.onToggle,
+    overlayActions: overlays.actions,
   });
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);
   /**
@@ -250,14 +273,16 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                      * 降级，不是错误。中间那几层是管道，对缩略图这件事一无所知，
                      * 所以走上下文而不是再加一格 prop。
                      */
-                    <ConversationViews
-                      enabled={props.trajectory?.enabled ?? false}
-                      load={props.trajectory?.load}
-                      onClose={trajectoryDialog.onClose}
-                      open={trajectoryDialog.open}
-                      pulse={props.transcript.lastSeq}
-                      sessionId={props.sessionId}
-                      sessionTitle={props.current?.preview ?? ''}
+                    <ConversationOverlays
+                      appearance={props.overlays?.appearance}
+                      bridge={props.overlays?.bridge}
+                      conversation={{
+                        sessionId: props.sessionId ?? '',
+                        title: props.current?.preview ?? '',
+                        pulse: props.transcript.lastSeq,
+                      }}
+                      onClose={overlays.onClose}
+                      surface={overlays.surface}
                     >
                       <ThumbnailSourceProvider source={props.onThumbnail}>
                         <TranscriptPane
@@ -291,7 +316,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                             : { subagentLog: props.subagentLog })}
                         />
                       </ThumbnailSourceProvider>
-                    </ConversationViews>
+                    </ConversationOverlays>
                   ) : null}
 
                   {/*
