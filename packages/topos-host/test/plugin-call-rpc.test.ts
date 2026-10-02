@@ -86,7 +86,7 @@ describe('plugin.call', () => {
       { pluginCatalog: [] },
     );
 
-    for (const state of ['invalid', 'failed'] as const) {
+    for (const state of ['incompatible', 'failed'] as const) {
       await withHost(
         async (host) => {
           expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
