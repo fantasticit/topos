@@ -159,6 +159,7 @@
   - [x] 远程提问文案、全部审批原因展开与长任务进度状态机已从 Host `connectors/dispatch.ts` 迁入插件；Host 删除自有通知/进度类型，只消费插件公开端口并保留真实会话转发、完成清理与短任务 Wire。纯行为归插件 8 条用例所有，Host 连接器接线 13 条通过。其余连接器输入物化、运行等待、生命周期与 RPC 仍待迁移。
   - [x] 外部消息正文、附件 blob 读取、工作区上传、`@file` 引用清洗和模型输入信封已迁入插件 `remote-message.ts`；Host 只适配 blob 与上传保存两个 I/O 端口。插件 2 条行为用例与 Host 15 条附件回答/任务提交 Wire 通过。会话结果解析因仍被自动化插件共用，未错误塞入消息通道插件；其所有权随通用平台端口后续收敛。
   - [x] 跨消息通道与自动化共用的会话输入结果解析已从 Host 迁入 `@topos/plugin-node-api`：通用投影只解释用户输入边界、运行结算、最终文本与附件归一化，品牌化失败文案由组合根传入。Host 删除 `inputResult` 及其专属测试，只保留日志读取；node-api 6 条全量用例、Host 两类真实消费者 18 条 Wire 与类型检查通过。
+  - [x] 远程运行等待状态机已迁入插件 `remote-run.ts`：`needs-input` 暂停进度、`idle/error` 结算、被新任务替换后的旧回复抑制、异常清理与提问通知撤回均不再由 Host 实现。Host 仅适配状态订阅与输入提交两个端口，`dispatch.ts` 从 298 行降至 231 行；插件 2 条行为用例与 Host 13 条真实接线通过。
   - [x] 回复入箱协议把引擎已知的 `connection` 交给 `pendingAnswerId`，Host 以 `targetSessionId` 与 binding 的真实关系判定共享固定会话；状态转发读取插件路由存储。Host 源码中的 `assistant-` / `connector-` 会话前缀判定已清零，任意会话标识不再绕过远程提问所有权。生命周期与 RPC 仍待迁出，因此本项保持未完成。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。

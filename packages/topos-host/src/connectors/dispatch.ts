@@ -8,15 +8,14 @@ import {
   QUESTION_NOTICE_PREFIX,
   remoteQuestionText,
   startRemoteProgress,
+  waitForRemoteRun,
   type Binding,
-  type Connection,
-  type ConnectorAttachment,
   type InboxItem,
   type RemoteInteractionNotice,
   type RemoteInteractionProgress,
   type TaskDispatch,
 } from '@topos/plugin-assistant-channels';
-import { projectInputOutcome, type PlatformInputOutcome } from '@topos/plugin-node-api';
+import { projectInputOutcome } from '@topos/plugin-node-api';
 import type { ToposHost } from '../host.js';
 import { readSessionLog } from '../session-logs.js';
 import { BRAND_NAME } from '../brand.js';
@@ -118,11 +117,7 @@ export function createConnectorDispatch(
   host: ToposHost,
   notify: RemoteInteractionNotice = async () => undefined,
 ): TaskDispatch {
-  const messages = createRemoteMessageMaterializer({
-    readBlob: (locator) => host.process.blobs.get(locator),
-    saveUpload: (workspaceId, name, contentBase64) =>
-      saveUploadFor(host, workspaceId, name, contentBase64),
-  });
+  const messages = createRemoteMessageMaterializer(remoteMessagePort(host));
   const activeProgress = new Map<string, RemoteInteractionProgress>();
   const questions = createQuestionForwarder(host, notify, activeProgress);
   const runs = new Map<string, { superseded: boolean }>();
@@ -167,11 +162,9 @@ export function createConnectorDispatch(
     }
     const run = { superseded: false };
     runs.set(binding.sessionId, run);
-    return awaitConnectorRun({
+    return waitForRemoteRun({
       run,
-      host,
       notify,
-      connection,
       binding,
       item,
       priorSeen: prior.seen,
@@ -179,6 +172,16 @@ export function createConnectorDispatch(
       activeProgress,
       read,
       inputText: () => messages.input(binding, item),
+      submit: (text) =>
+        host.submit(
+          binding.sessionId,
+          text,
+          connection.sandboxMode,
+          connection.modelProfileId,
+          undefined,
+          item.id,
+        ),
+      subscribe: (listener) => host.onEnvelope(listener),
     }).finally(() => {
       if (runs.get(binding.sessionId) === run) {
         runs.delete(binding.sessionId);
@@ -211,78 +214,12 @@ export function createConnectorDispatch(
   return dispatch;
 }
 
-interface ConnectorRunWait {
-  run: { superseded: boolean };
-  host: ToposHost;
-  notify: RemoteInteractionNotice;
-  connection: Connection;
-  binding: Binding;
-  item: InboxItem;
-  priorSeen: boolean;
-  progress: RemoteInteractionProgress;
-  activeProgress: Map<string, RemoteInteractionProgress>;
-  read: () => Promise<PlatformInputOutcome>;
-  inputText: () => Promise<string>;
-}
-
-function awaitConnectorRun(
-  options: ConnectorRunWait,
-): Promise<{ text: string; attachments: readonly ConnectorAttachment[]; suppressReply?: boolean }> {
-  const { host, notify, connection, binding, item, progress, activeProgress, read } = options;
-  return new Promise((resolve, reject) => {
-    const finish = (callback: () => void): void => {
-      progress.stop();
-      activeProgress.delete(binding.sessionId);
-      void notify.cancel?.(binding, QUESTION_NOTICE_PREFIX).catch(() => undefined);
-      unsubscribe();
-      callback();
-    };
-    const unsubscribe = host.onEnvelope((envelope) => {
-      if (
-        envelope.type === 'status' &&
-        envelope.sessionId === binding.sessionId &&
-        envelope.phase === 'needs-input'
-      ) {
-        activeProgress.get(binding.sessionId)?.pause();
-        return;
-      }
-      if (
-        envelope.type !== 'status' ||
-        envelope.sessionId !== binding.sessionId ||
-        !['idle', 'error'].includes(envelope.phase)
-      ) {
-        return;
-      }
-      void read().then(
-        (result) => {
-          if (options.run.superseded) {
-            finish(() => resolve({ text: '', attachments: [], suppressReply: true }));
-          } else if (result.settled) {
-            finish(() => resolve({ text: result.text, attachments: result.attachments }));
-          } else if (result.seen) {
-            finish(() => reject(new Error('运行未正常结束。')));
-          }
-        },
-        (error: unknown) => finish(() => reject(error)),
-      );
-    });
-    if (options.priorSeen) {
-      return;
-    }
-    void options
-      .inputText()
-      .then((text) =>
-        host.submit(
-          binding.sessionId,
-          text,
-          connection.sandboxMode,
-          connection.modelProfileId,
-          undefined,
-          item.id,
-        ),
-      )
-      .catch((error: unknown) => finish(() => reject(error)));
-  });
+function remoteMessagePort(host: ToposHost) {
+  return {
+    readBlob: (locator: string) => host.process.blobs.get(locator),
+    saveUpload: (workspaceId: string, name: string, contentBase64: string) =>
+      saveUploadFor(host, workspaceId, name, contentBase64),
+  };
 }
 
 async function cancelTransientNotices(
