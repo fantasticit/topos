@@ -52,7 +52,7 @@ import { isProcessAlive } from '../process-alive.js';
 /**
  * 本包这一侧的入参：`isProcessAlive` 可省，省掉就是**本包那一份**。
  *
- * 收窄成可选而不是原样透传，是为了让 `main.ts` 与 `diagnostics/bundle.ts` 那两个
+ * 收窄成可选而不是原样透传，是为了让 `main.ts` 与通用插件平台适配器那两个
  * 调用点保持"只给路径与墙钟"——它们不该、也不必在每一处重复声明本包用哪条 pid 判据。
  */
 export type HostReadHealthOptions = Omit<ReadHealthOptions, 'isProcessAlive'> & {

@@ -38,6 +38,9 @@
       "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
       "@topos/plugin-automation": ["../topos-plugin-automation/src/index.ts"],
       "@topos/plugin-automation/node": ["../topos-plugin-automation/src/node/index.ts"],
+      "@topos/plugin-automation/node/diagnostics/*": [
+        "../topos-plugin-automation/src/node/diagnostics/*"
+      ],
       "@topos/plugin-context": ["../topos-plugin-context/src/index.ts"],
       "@topos/plugin-external-agent": ["../topos-plugin-external-agent/src/index.ts"],
       "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"],

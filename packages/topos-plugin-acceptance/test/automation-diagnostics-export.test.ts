@@ -35,12 +35,18 @@ import {
   automationStoreFor,
   provideAutomationScheduler,
 } from '@topos/plugin-automation/node/host-state';
-import { DIAGNOSTICS_BUNDLE_KIND, DIAGNOSTICS_BUNDLE_VERSION } from '@/diagnostics/bundle.js';
-import { createDiagnostics, DIAGNOSTICS_DIRNAME } from '@/diagnostics/export.js';
-import { handleDiagnostics } from '@/diagnostics-rpc.js';
+import {
+  DIAGNOSTICS_BUNDLE_KIND,
+  DIAGNOSTICS_BUNDLE_VERSION,
+} from '@topos/plugin-automation/node/diagnostics/bundle';
+import {
+  createDiagnostics,
+  DIAGNOSTICS_DIRNAME,
+} from '@topos/plugin-automation/node/diagnostics/export';
+import { selectionOf } from '@topos/plugin-automation/node/diagnostics/selection';
 import type { ToposHost } from '@/host.js';
 
-import { openWorkspace, withHost } from '../support.js';
+import { openWorkspace, withHost } from '@host-test/support.js';
 
 const T0 = Date.UTC(2026, 5, 1, 1, 0, 0);
 
@@ -120,7 +126,7 @@ async function exportBundle(
   host: ToposHost,
   params: Record<string, unknown> = {},
 ): Promise<{ receipt: Receipt; bundle: Bundle }> {
-  const receipt = (await handleDiagnostics(host, 'diagnostics.export', params)) as Receipt;
+  const receipt = (await createDiagnostics(host).export(selectionOf(params))) as Receipt;
   if (typeof receipt.path !== 'string') {
     throw new Error(`回执里没有落点：${JSON.stringify(receipt)}`);
   }
@@ -530,8 +536,8 @@ describe('勾中的东西在导出这一刻已经没了', () => {
    *
    * 用户挑完清单、弹窗还开着的时候把那条任务删了，再点导出：它不进 `tasks`、
    * 不进 `runs`、会话也不进。少了这一格，读包的人得自己拿 `taskIds` 与 `tasks[]`
-   * 对差集才发现——而 `diagnostics-rpc.ts` 的文件头亲口立过"没有任何一处说得出少的是
-   * 哪一条"这条纪律。
+   * 对差集才发现——而插件诊断导出的契约要求：没有任何一处说得出少的是哪一条，
+   * 就不能把这份包称为完整导出。
    */
   it('勾中的任务盘上已不存在时，包里点名说出少了哪一条', async () => {
     await withHost(async (host) => {

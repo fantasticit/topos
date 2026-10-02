@@ -9,7 +9,7 @@
  *    ——住在 `@topos/host` 的 `automation/dispatch.ts`。
  *
  * 导出诊断信息那条路要把前者接回后者：`windowStartOfKey` 把窗口起点从键里取回来，
- * 再拼出会话标识（`diagnostics/bundle.ts` 的 `sessionRefOfRun`）。**搬家之后这两个
+ * 再拼出会话标识（Automation 插件诊断 bundle 的 `sessionRefOfRun`）。**搬家之后这两个
  * 格式分属两个包、两条版本线**，而在这份用例之前，全仓没有任何一处把它们对着验。
  *
  * ## 坏掉的时候不报错
@@ -57,7 +57,7 @@ describe('幂等键与会话标识：两个包，同一对坐标', () => {
   });
 
   /**
-   * **这一条是产线那条路的形状**（`diagnostics/bundle.ts` 的 `sessionRefOfRun`）：
+   * **这一条是产线那条路的形状**（Automation 插件诊断 bundle 的 `sessionRefOfRun`）：
    * 从一条运行记录的键出发，走到那次触发开出来的会话标识。少了它，前一条即便全绿，
    * "把记录接回会话"这件事本身仍然可以断在中间。
    */

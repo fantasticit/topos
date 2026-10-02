@@ -38,7 +38,7 @@
  * 而不报错**的名单：core 那边改个名，这里跟着编译不过；core 那边**加**一个，
  * 这里静静地少一格，而没有任何一处说得出这份名单该长什么样。
  *
- * 现在留下的四个各自都有实名调用点：`daemonHeartbeatPath`（`diagnostics/bundle.ts`）、
+ * 现在留下的四个各自都有实名调用点：`daemonHeartbeatPath`（通用插件平台适配器）、
  * `parseHeartbeat` 与 `evaluateHealth`（用例）、`supervisionFromArgv`（`main.ts`）。
  * **要用别的，直接引 `@topos/core/health`**——那才是它们的主人。
  */

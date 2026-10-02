@@ -23,10 +23,10 @@ import {
   type AutomationTask,
 } from '@topos/plugin-automation';
 import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
-import { collectDiagnosticsTargets } from '@/diagnostics/targets.js';
+import { collectDiagnosticsTargets } from '@topos/plugin-automation/node/diagnostics/targets';
 import type { ToposHost } from '@/host.js';
 
-import { openWorkspace, withHost } from '../support.js';
+import { openWorkspace, withHost } from '@host-test/support.js';
 
 const T0 = Date.UTC(2026, 5, 1, 1, 0, 0);
 

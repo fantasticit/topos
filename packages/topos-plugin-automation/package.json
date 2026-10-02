@@ -153,6 +153,10 @@
       "types": "./dist/node/diagnostics/bundle.d.ts",
       "import": "./dist/node/diagnostics/bundle.js"
     },
+    "./node/diagnostics/export": {
+      "types": "./dist/node/diagnostics/export.d.ts",
+      "import": "./dist/node/diagnostics/export.js"
+    },
     "./node/diagnostics/targets": {
       "types": "./dist/node/diagnostics/targets.d.ts",
       "import": "./dist/node/diagnostics/targets.js"
