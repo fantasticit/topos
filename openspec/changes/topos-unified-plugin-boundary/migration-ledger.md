@@ -1,7 +1,7 @@
 # 统一插件边界迁移台账
 
 > 本文件是 `tasks.md` 0.1/0.6/0.9 的逐项关闭账本，不是完成声明。计数基线取自
-> `2026-09-30` 的整树扫描，包含源码、测试、gallery、fixture、构建配置、类型声明和
+> `2026-10-01` 的整树复扫，包含源码、测试、gallery、fixture、构建配置、类型声明和
 > `package.json`；`dist`、`node_modules`、Rust `target` 不计。任何一行只有在平台五包的
 > 静态引用归零、对应行为已迁入所有者包、catalog 路径有 Wire 用例且旧文件已删除后才能
 > 改成“关闭”。
@@ -9,8 +9,8 @@
 ## 扫描口径
 
 保护集合为 `topos-core`、`topos-host`、`topos-app`、`topos-cli`、`topos-desktop`。基线扫描
-命令使用具体 manifest 包名的闭合集合执行 `rg -n`；基线共命中 **1142** 行，当前为
-**1053** 行。表中 `C/H/A/L/D`
+命令使用具体 manifest 包名的闭合集合执行 `rg -n`；2026-09-30 基线共命中 **1142** 行，
+当前 26 个 manifest 包复扫为 **852** 行。表中 `C/H/A/L/D`
 依次表示 core/host/app/cli/desktop 的命中行数。数字不是工作量估算，只是防止引用在迁移中
 被漏掉或改名藏匿；最终验收值必须全部为 `0/0/0/0/0`。
 
@@ -21,27 +21,28 @@
 - `待迁出`：平台包仍拥有配置解释、RPC、UI、后台作业、事件 codec 或测试夹具；
 - `关闭`：静态引用、影子实现和旧调用点全部删除，并有删包/空 catalog/行为回归证据。
 
-## 17 个业务插件
+## 18 个业务插件
 
 | 所有者                              | Manifest 贡献摘要                                                                        |     C/H/A/L/D | 当前已迁原语                                                                                  | 尚未关闭的旧所有权与删除证据                                                                                          | 状态   |
 | ----------------------------------- | ---------------------------------------------------------------------------------------- | ------------: | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------ |
-| `@topos/plugin-work`                | 4 tools · 2 prompts · event · 2 interceptors · executor slot                             | 24/29/17/21/0 | 通用 tool/agent/interceptor descriptor                                                        | core 工作事件/codec；host executor/RPC；app 转录与活动；CLI/host 配置拼装；对应平台测试迁回插件                       | 待迁出 |
-| `@topos/plugin-subagent`            | 3 tools · prompt · event · agent interceptor                                             | 14/18/18/10/0 | 通用 agent descriptor                                                                         | core 事件与派生运行类型；host/CLI 专家配置；app 卡片/reducer；平台测试                                                | 待迁出 |
-| `@topos/plugin-team`                | 5 tools · 3 prompts · surface · event · agent interceptor                                | 17/50/66/11/0 | 通用 tool/agent/surface descriptor                                                            | core member codec；host team/session/RPC/executor；app 页面/store/DTO；CLI/host 配置与提示词；gallery/alias           | 待迁出 |
-| `@topos/plugin-workflow`            | 3 tools · prompt                                                                         |   4/10/4/13/0 | tool descriptor 已统一；source 从 `topos.workflow` 配置读取                                   | core 遗留类型/测试；host/CLI source 与 prompt 静态装配；app 展示；测试/alias                                          | 待迁出 |
-| `@topos/plugin-memory`              | 4 tools · prompt · event · 2 interceptors                                                |  14/19/7/11/1 | tool/interceptor descriptor；配置自读；旧模型用途 claim 由插件迁移                            | core event/projector/scope path；host 模型端口/RPC/后台整理；app 页面/store；CLI/host prompt/config；desktop 产物引用 | 待迁出 |
-| `@topos/plugin-context`             | tool · prompt · event · 3 interceptors                                                   |   25/12/1/6/0 | tool/interceptor descriptor                                                                   | core compaction/spill/event；host/CLI 策略与窗口配置；app 用量接口；平台测试                                          | 待迁出 |
-| `@topos/plugin-artifact`            | 4 tools · prompt · interceptor                                                           |  16/30/5/11/0 | tool/interceptor descriptor                                                                   | core artifact/library 类型与 scope path；host library/RPC；app 卡片/页面；CLI/host 配置；平台测试                     | 待迁出 |
-| `@topos/plugin-skill`               | 2 tools · prompt · diagnostic · 2 controls                                               |  27/28/4/17/1 | `Skill`、`skill_install`、提示词变量、CLI 命令、技能目录诊断与两条安装 control 均由插件贡献   | core skill/expert 默认行为与 path；host skill 资产 RPC/专家来源与旧 fallback；app 页面；desktop 打包；测试/alias      | 待迁出 |
+| `@topos/plugin-work`                | 4 tools · 2 prompts · event · 2 interceptors · executor slot                             | 24/23/17/16/0 | 通用 tool/agent/interceptor descriptor                                                        | core 工作事件/codec；host executor/RPC；app 转录与活动；CLI/host 配置拼装；对应平台测试迁回插件                       | 待迁出 |
+| `@topos/plugin-subagent`            | 3 tools · prompt · event · agent interceptor                                             |  14/14/18/8/0 | 通用 agent descriptor                                                                         | core 事件与派生运行类型；host/CLI 专家配置；app 卡片/reducer；平台测试                                                | 待迁出 |
+| `@topos/plugin-team`                | 5 tools · 3 prompts · surface · event · agent interceptor                                | 17/40/50/10/0 | 通用 tool/agent/surface descriptor                                                            | core member codec；host team/session/RPC/executor；app 页面/store/DTO；CLI/host 配置与提示词；gallery/alias           | 待迁出 |
+| `@topos/plugin-workflow`            | 3 tools · prompt                                                                         |    4/7/4/11/0 | tool descriptor 已统一；source 从 `topos.workflow` 配置读取                                   | core 遗留类型/测试；host/CLI source 与 prompt 静态装配；app 展示；测试/alias                                          | 待迁出 |
+| `@topos/plugin-memory`              | 4 tools · prompt · event · 2 interceptors                                                |   14/14/7/9/1 | tool/interceptor descriptor；配置自读；旧模型用途 claim 由插件迁移                            | core event/projector/scope path；host 模型端口/RPC/后台整理；app 页面/store；CLI/host prompt/config；desktop 产物引用 | 待迁出 |
+| `@topos/plugin-context`             | tool · prompt · event · 3 interceptors                                                   |    25/7/1/5/0 | tool/interceptor descriptor                                                                   | core compaction/spill/event；host/CLI 策略与窗口配置；app 用量接口；平台测试                                          | 待迁出 |
+| `@topos/plugin-artifact`            | 4 tools · prompt · interceptor                                                           |  16/28/5/10/0 | tool/interceptor descriptor                                                                   | core artifact/library 类型与 scope path；host library/RPC；app 卡片/页面；CLI/host 配置；平台测试                     | 待迁出 |
+| `@topos/plugin-skill`               | 2 tools · prompt · diagnostic · 2 controls                                               |    26/0/4/6/1 | `Skill`、`skill_install`、提示词变量、CLI 命令、技能目录诊断与两条安装 control 均由插件贡献   | core skill/expert 默认行为与 path；app 页面；CLI 遗留引用；desktop 打包；测试/alias                                   | 待迁出 |
 | `@topos/plugin-app-theme`           | 4 tools · 4 controls · surface · background service                                      |     0/0/0/0/0 | 工具、主题存取/标准清单 control、主视觉媒体识别、目录监听与完整 settings surface 均归插件所有 | 五平台整树 manifest 派生扫描归零；真实 Host catalog、停用降级、空 catalog 与通用 surface bridge 均有独立验收          | 关闭   |
 | `@topos/plugin-image-understanding` | tool · consumes wiki image-understanding slot                                            |     0/0/0/0/0 | 工具、模型槽、迁移、媒体判断、协议适配器、Wiki 可选槽与全部行为均由插件拥有                   | 五平台整树 manifest 派生扫描归零；真实 Host/CLI catalog 纵切与禁用降级均在独立验收包                                  | 关闭   |
 | `@topos/plugin-image-generation`    | tool                                                                                     |     0/0/0/0/0 | 工具、模型槽、迁移、兼容路由、媒体判断与协议适配器均由插件拥有                                | 五平台整树 manifest 派生扫描归零；真实 Host/CLI catalog 纵切、端点分流与缺配置降级均在独立验收包                      | 关闭   |
-| `@topos/plugin-mcp`                 | provider slot                                                                            |   0/40/10/8/1 | manifest、通用 slot 物化与 provider 形状校验                                                  | host MCP runtime/RPC/connector registry；app 页面/store；CLI 命令；desktop 产物；测试/alias                           | 待迁出 |
+| `@topos/plugin-mcp`                 | provider slot                                                                            |   0/42/10/8/1 | manifest、通用 slot 物化与 provider 形状校验                                                  | host MCP runtime/RPC/connector registry；app 页面/store；CLI 命令；desktop 产物；测试/alias                           | 待迁出 |
 | `@topos/plugin-wiki`                | 4 tools · prompt · 4 controls · surface · app-action · image-understanding provider slot |     0/0/0/0/0 | 工具、提示词、配置、工作区文件 control、动作、隔离 surface 与可选图像服务槽均归插件所有       | 五平台整树派生扫描归零；真实 Host/CLI catalog 纵切覆盖启用、停用、文件操作、动作、提示词与工具                        | 关闭   |
-| `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service · CLI command               |   4/97/50/0/0 | tool/command descriptor；配置与健康探针自读；route 已由插件自构建 HTML 经隔离 surface 加载    | core automation policy/health；host 调度/RPC/诊断；app 诊断面/store/gallery/平台测试/alias 与包依赖                   | 待迁出 |
-| `@topos/plugin-assistant-channels`  | provider slot                                                                            |    0/38/9/0/0 | manifest、通用 slot 物化与 provider 形状校验                                                  | host assistants/connectors 生命周期与 RPC；app 页面/store；测试/alias                                                 | 待迁出 |
-| `@topos/plugin-desktop-pet`         | tool                                                                                     |    0/6/38/0/1 | tool descriptor                                                                               | host config；app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                              | 待迁出 |
-| `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor                                          |   0/73/8/30/1 | 通用 agent descriptor                                                                         | host supervisor/队列/RPC/事件；app DTO/页面；CLI 命令/runtime；desktop 产物；测试/alias                               | 待迁出 |
+| `@topos/plugin-automation`          | 4 tools · prompt · 6 controls · surface · background service · CLI command               |   4/90/51/0/0 | tool/command descriptor；配置与健康探针自读；route 已由插件自构建 HTML 经隔离 surface 加载    | core automation policy/health；host 调度/RPC/诊断；app 诊断面/store/gallery/平台测试/alias 与包依赖                   | 待迁出 |
+| `@topos/plugin-trajectory`          | conversation-overlay surface                                                             |     0/0/0/0/0 | manifest、会话句柄桥接、独立 surface 构建与目录驱动工作栏入口                                 | 五平台整树 manifest 派生扫描归零；真实 desktop catalog 校验 runtime 与 surface 两个入口                               | 关闭   |
+| `@topos/plugin-assistant-channels`  | provider slot                                                                            |    0/33/9/0/0 | manifest、通用 slot 物化与 provider 形状校验                                                  | host assistants/connectors 生命周期与 RPC；app 页面/store；测试/alias                                                 | 待迁出 |
+| `@topos/plugin-desktop-pet`         | tool                                                                                     |    0/5/38/0/1 | tool descriptor                                                                               | host config；app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                              | 待迁出 |
+| `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor                                          |   0/69/5/29/1 | 通用 agent descriptor                                                                         | host supervisor/队列/RPC/事件；app DTO/页面；CLI 命令/runtime；desktop 产物；测试/alias                               | 待迁出 |
 
 ## 8 个 provider
 
@@ -163,6 +164,11 @@
 - automation route：插件包 `standalone-surface` 契约钉住 HTML 入口与 UI API 单轨；app
   `automation-route` 只靠 `plugin.list` 和 `plugin.surface.open` 进入隔离 iframe。把 manifest
   入口改回旧 JS 后契约用例 1 条变红，恢复后全包 554 条通过。
+- 轨迹插件平台归零：`conversation-overlay` 作为通用 surface 槽进入协议与 App 容器；插件自带
+  runtime 入口、独立 HTML/Vite 构建、会话回放调用与 Monaco 预览，App/Host 不再依赖插件包、
+  构建别名或插件 id。桌面发行策略生成的真实 catalog 已核对 `dist/plugin.js` 与
+  `dist/surface-app/index.html` 均存在。五平台 manifest 派生门禁纳入该插件后 2/2 通过；向 App
+  临时加入包 id 变异时精确 1 条变红并报告唯一文件，逐字节删除后恢复。
 - 桌面发行目录：`topos-desktop/test/sidecar-bundle.test.ts` 从唯一发行策略生成独立 catalog，
   校验所选插件入口完整；Tauri 资源与 Windows 免安装包均携带同一目录，Rust 壳只通过
   `TOPOS_PLUGIN_CATALOG_ROOT` 通用环境变量交给 Host。破坏免安装包的 catalog 清单文件名后

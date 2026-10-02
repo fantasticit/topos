@@ -4,7 +4,7 @@
 
 ## 0. 基线与证伪用例
 
-- [ ] 0.1 用 AST/import 与领域字节扫描当前 17 个插件、8 个 provider 在 core、host、app、cli、desktop 的每个引用和影子实现，生成并签入 `migration-ledger.md`；逐行记录目标所有者、目标原语、行为用例、配置迁移和删除证据。
+- [ ] 0.1 用 AST/import 与领域字节扫描当前 18 个业务插件、8 个 provider 在 core、host、app、cli、desktop 的每个引用和影子实现，生成并签入 `migration-ledger.md`；逐行记录目标所有者、目标原语、行为用例、配置迁移和删除证据。
 - [ ] 0.2 新增架构红测：平台五包整棵目录（源码、测试、gallery/story、fixture、构建脚本、Vitest alias、类型声明、package metadata）、四个公共插件 API 包及平台生产代码加载的 manifest-free workspace 代码依赖闭包，不得 direct/type-only/dynamic import、re-export、wrap 任一具体插件包，也不得静态包含官方插件 id、事件名、工具名、配置键、surface id、错误码或领域类型。
 - [ ] 0.3 新增夹具插件红测：仅增加一个插件包和发行策略输入，不改 core、host、app、cli、desktop，即可完成发现、启用、运行、禁用和卸载。
 - [ ] 0.4 新增双来源一致性红测：同一夹具分别作为 bundled 与 installed 来源时，激活后贡献集合一致。

@@ -11,6 +11,7 @@ const MIGRATED_PLUGIN_PACKAGES = [
   'topos-plugin-app-theme',
   'topos-plugin-image-understanding',
   'topos-plugin-image-generation',
+  'topos-plugin-trajectory',
   'topos-plugin-wiki',
 ] as const;
 /** 已从 Host 的依赖、别名与平台测试中切断，但其它平台面尚未关闭的插件。 */
@@ -72,6 +73,13 @@ function addStringField(identifiers: Set<string>, value: unknown, key: string): 
   }
 }
 
+function addOwnedTitle(identifiers: Set<string>, value: string): void {
+  // 两个字的自然语言标题不是稳定标识；例如「轨迹」也是 core 对执行记录的合法通用称呼。
+  if ([...value].length >= 3) {
+    identifiers.add(value);
+  }
+}
+
 function ownedIdentifiers(): readonly string[] {
   const identifiers = new Set<string>();
   for (const directory of MIGRATED_PLUGIN_PACKAGES) {
@@ -80,7 +88,7 @@ function ownedIdentifiers(): readonly string[] {
     );
     identifiers.add(manifest.id);
     identifiers.add(manifest.capability.key);
-    identifiers.add(manifest.capability.title);
+    addOwnedTitle(identifiers, manifest.capability.title);
     for (const slot of manifest.capability.modelSlots) {
       addStringField(identifiers, slot, 'key');
       addStringField(identifiers, slot, 'title');

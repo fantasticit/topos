@@ -10,7 +10,7 @@ Topos 现在有两套名字都叫“插件”的机制，但只有一套是真�
 2. `<TOPOS_HOME>/plugins/` 下的**运行时内核插件**通过 `toposKernel` 清单发现，经过摘要授信，
    再调用 `activate(registry)`。只要使用既有贡献类型，新增这类插件不需要修改 core、host 或 app。
 
-这不是术语问题。当前 17 个 `topos-plugin-*` 包没有一个声明 `toposKernel`；相反，现有 MCP
+这不是术语问题。当前 18 个 `topos-plugin-*` 包没有一个声明 `toposKernel`；相反，现有 MCP
 连接器与消息渠道提供方已经使用运行时注册协议。于是新增一个官方能力通常要同步修改：
 
 - `@topos/host` 的 `CAPABILITY_BLOCKS`、`run-wiring.ts`、提示词目录、控制面、后台生命周期；
@@ -39,7 +39,7 @@ Topos 现在有两套名字都叫“插件”的机制，但只有一套是真�
    编写配置、工具、标志或控制面分支。
 5. **app 只实现通用插件容器。** 插件专属页面不再编译进 app；插件 UI 在隔离 realm 中运行，
    通过显式、按插件归属的消息能力访问宿主。
-6. **全部现有插件迁移。** 17 个 `topos-plugin-*`、现有 MCP 连接器与消息渠道提供方全部迁移到
+6. **全部现有插件迁移。** 18 个 `topos-plugin-*`、现有 MCP 连接器与消息渠道提供方全部迁移到
    统一协议；迁移结束后删除旧能力块装配路径。
 7. **边界可机检。** 用依赖审计、源码扫描和黑盒夹具证明“新增插件不修改平台五包”，而不是靠约定。
 8. **同一 app 可部署到网页。** app 不依赖 Tauri 注入或本机插件模块；桌面版连接本地 sidecar，
@@ -145,7 +145,7 @@ core 只保留通用事件信封与未知事件逃生舱。历史兼容不是 co
 app 与 host 之间只使用版本化、可鉴权的网络协议；不得从 `window.__TAURI__` 或本机模块取得领域
 能力。桌面部署由 Tauri 启动本地 sidecar 并签发短期连接票据；网页部署连接远程 host 服务。
 
-纯浏览器 agent runtime 不在本 change 范围内，也不算第三个组合根。现有 17 个插件都要在 local-host
+纯浏览器 agent runtime 不在本 change 范围内，也不算第三个组合根。现有 18 个插件都要在 local-host
 与 remote-host 两种拓扑验证发现、配置、控制、surface 与能力协商；只有目标 host 实际声明的平台
 能力才验收对应 contribution。比如 desktop-pet 的独立原生 companion 在无桌面能力的 remote-host 上
 明确 unavailable，而不是要求网页 app 内置替代实现。二者仍都是 `@topos/host` 的部署方式。
@@ -181,7 +181,7 @@ app 与 host 之间只使用版本化、可鉴权的网络协议；不得从 `wi
    无业务语义的合成夹具必须放在平台五包之外，且不得复用官方插件 id。
 3. 新增一个夹具插件，只增加插件包与发行策略输入，能够同时贡献工具、提示词、控制方法、后台
    生命周期和 UI surface；`git diff` 对 core/host/app/cli/desktop 为空。
-4. 17 个现有 `topos-plugin-*` 全部通过统一 loader 激活，并通过迁移前后的行为对照用例。
+4. 18 个现有 `topos-plugin-*` 全部通过统一 loader 激活，并通过迁移前后的行为对照用例。
 5. 所有现有 connector/channel provider 使用同一 `toposPlugin` 字段，不再靠 host wrapper 临时扩面。
 6. 停用或撤销插件会先在 host 权威注册表原子失效其全部句柄，再最终一致地卸载 app surface；
    已开始且无法安全中止的工作必须在 deadline 后进入明确的泄漏或结果未知状态。
