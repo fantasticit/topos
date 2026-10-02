@@ -35,6 +35,7 @@ export {
 } from './prompts.js';
 export {
   SCHEDULER_SILENT,
+  automationSchedulerProbeFrom,
   automationStoreFor,
   automationTimeZone,
   captureAutomationDowntime,

@@ -13,6 +13,7 @@ import { readDesktopConfig } from './desktop-config.js';
 import { installPluginCatalog } from './plugin-catalog-rpc.js';
 
 import {
+  automationSchedulerProbeFrom,
   captureAutomationDowntime,
   startScheduleLoop,
   type ScheduleTimerSeam,
@@ -44,7 +45,6 @@ export { daemonHeartbeatPath } from '@topos/core/health';
 import { daemonHeartbeatPath } from '@topos/core/health';
 
 import {
-  automationSchedulerProbeFrom,
   captureStderr,
   createRotatingLog,
   readHealth,

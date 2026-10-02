@@ -38,11 +38,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { ProcessContext } from '@topos/core';
-import { daemonHeartbeatPath, parseHeartbeat } from '@topos/core/health';
+import { daemonHeartbeatPath, parseHeartbeat, type HealthVerdict } from '@topos/core/health';
 
 import { automationRunsDirSegments, type AutomationRunRecord } from '../types.js';
 
 import { createAutomationStore, type AutomationStore } from './store.js';
+import { automationSchedulerStatusOf } from './health.js';
 import { createFileAutomationMutationCoordinator } from './task-mutation-coordinator.js';
 
 /**
@@ -108,11 +109,10 @@ const SCHEDULER_ABSENT: AutomationSchedulerStatus = {
 /**
  * 探针答不上来时的那一档。三段式：发生了什么 / 为什么 / 下一步。
  *
- * **这一句只有这一份，宿主的 `health/probe.ts` 读的就是这个常量。** 从前那边另抄了
- * 一份，前半句逐字相同、后半句已经分叉（这边写「请重启应用」，那边写「请退出并重新
- * 打开应用」），而 `probe.ts` 自己的注释说这两处是"同一件事的两层保险"——同一件事在
- * 屏幕上有两种说法，用户读到哪一种取决于是哪一层先答不上来，没有任何一处说得出
- * 为什么。抄两份的东西不会被改两份（与 `errors.ts` 的 `failWorkspace` 同一条裁决）。
+ * **这一句只有这一份。** 从前宿主另抄了一份，前半句逐字相同、后半句已经分叉（这边写
+ * 「请重启应用」，那边写「请退出并重新打开应用」）——同一件事在屏幕上有两种说法，
+ * 用户读到哪一种取决于是哪一层先答不上来，没有任何一处说得出为什么。如今探针工厂也
+ * 已迁回本插件，内外两层保险都复用下面这个常量对象。
  *
  * ## 后两段不指名任何一种宿主
  *
@@ -170,7 +170,7 @@ export type AutomationProbeErrorSink = (error: unknown) => void;
  * 把探针（或它的缺席）翻成一档状态。**任何岔子都不会翻成 `running`。**
  *
  * `onError` 见 {@link AutomationProbeErrorSink}：探针抛出来的那条原始错误从这里出去，
- * **返回值一个字都不变**（宿主的 `health/probe.ts` 钉的是与这里同一个常量对象）。
+ * **返回值一个字都不变**（插件自己的探针工厂也复用同一个常量对象）。
  */
 export async function resolveSchedulerStatus(
   probe: AutomationSchedulerProbe | undefined,
@@ -185,6 +185,21 @@ export async function resolveSchedulerStatus(
     onError?.(error);
     return SCHEDULER_SILENT;
   }
+}
+
+/**
+ * 把宿主无关的健康判据接成 Automation 自己的调度状态探针。
+ *
+ * 这里拥有四档翻译与异常降级；组合根只负责提供健康读方，不再定义插件领域工厂。
+ */
+export function automationSchedulerProbeFrom(read: () => HealthVerdict): AutomationSchedulerProbe {
+  return () => {
+    try {
+      return automationSchedulerStatusOf(read());
+    } catch {
+      return SCHEDULER_SILENT;
+    }
+  };
 }
 
 // ---------------------------------------------------------------------------

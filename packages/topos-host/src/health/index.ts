@@ -10,8 +10,8 @@
  *  2. **谁重启它**——`SupervisionKind`：平台自启机制（launchd `KeepAlive` /
  *     systemd `Restart=`）承担重启，**本进程不自己再写一个重启循环**；没接上时
  *     是一档看得见的降级，不是静默失效；
- *  3. **拒绝了自启的用户有答案**——`probe.ts` 把判据接成 `AutomationSchedulerProbe`，
- *     「关闭应用后定时任务将不会执行」这句后果由判据自己带出来；
+ *  3. **拒绝了自启的用户有答案**——Automation 插件把通用健康判据接成自己的调度状态，
+ *     「关闭应用后定时任务将不会执行」这句后果由插件判据自己带出来；
  *  4. **stderr 的落点**——`log.ts` 自己落一份并轮转（参数与被它替代的壳侧线路相同）。
  *
  * 本目录**一个接线都不做**：起心跳、接 stderr、装探针分别是 §2 在 `main.ts` /
@@ -23,10 +23,9 @@
  * 的 `topos daemon status` 读的是同一份文件、要的是同一个结论。它们因此住在
  * `@topos/core`，本目录经这里原样转出去（论证见 `topos-plugin-automation` design §4）。
  *
- * 留在本包的是**只有后台服务这个进程才有的那三件**：心跳的**写方**
- * （`heartbeat.ts`）、stderr 的落点（`log.ts`），以及把三档翻成「定时任务」四档的
- * 那一层（`probe.ts` 的 `automationSchedulerProbeFrom`，它多出来的 `unavailable`
- * 是宿主自己的词汇，core 不认识）。
+ * 留在本包的是**只有后台服务这个进程才有的两件事**：心跳的**写方**
+ * （`heartbeat.ts`）与 stderr 的落点（`log.ts`）。把三档翻成「定时任务」四档的
+ * 那一层属于 Automation 插件，不再由 Host 定义或转出。
  *
  * ## 转出去的只有**真有人从这里引**的那几个
  *
@@ -55,7 +54,7 @@ export {
   type HeartbeatOptions,
   type HeartbeatTimerSeam,
 } from './heartbeat.js';
-export { automationSchedulerProbeFrom, readHealth, type HostReadHealthOptions } from './probe.js';
+export { readHealth, type HostReadHealthOptions } from './probe.js';
 /*
  * **`isProcessAlive` 从这里转出去的那一份，与 `src/index.ts` 转的是同一个实现。**
  *

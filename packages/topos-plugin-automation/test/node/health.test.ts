@@ -15,6 +15,12 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { automationHealthDetail, automationSchedulerStatusOf } from '@/node/health.js';
+import {
+  SCHEDULER_SILENT,
+  automationSchedulerProbeFrom,
+  resolveSchedulerStatus,
+  type AutomationSchedulerStatus,
+} from '@/node/wiring.js';
 
 const BEAT_MS = 5_000;
 const TICK_MS = 30_000;
@@ -40,6 +46,36 @@ const judge = (
 
 const present = (overrides: Partial<HeartbeatRecord> = {}) =>
   ({ kind: 'present', record: record(overrides) }) as const;
+
+describe('健康判据接成插件自己的调度探针', () => {
+  const probeFor = async (verdict: ReturnType<typeof judge>): Promise<AutomationSchedulerStatus> =>
+    automationSchedulerProbeFrom(() => verdict)();
+
+  it('运行、停止与不健康三档一一映射，且不会产出 unavailable', async () => {
+    const states = await Promise.all(
+      [
+        judge(present({ beatEpochMs: 1_000, lastScheduledEpochMs: 1_000 }), 1_000),
+        judge({ kind: 'absent' }, 1_000),
+        judge({ kind: 'unreadable' }, 1_000),
+      ].map(async (verdict) => (await probeFor(verdict)).state),
+    );
+
+    expect(states).toStrictEqual(['running', 'stopped', 'unhealthy']);
+    expect(states).not.toContain('unavailable');
+  });
+
+  it('读判抛错与外层探针抛错复用同一份不健康结果', async () => {
+    const inner = await automationSchedulerProbeFrom(() => {
+      throw new Error('读盘失败');
+    })();
+    const outer = await resolveSchedulerStatus(() => {
+      throw new Error('探针失败');
+    });
+
+    expect(inner).toBe(SCHEDULER_SILENT);
+    expect(outer).toBe(SCHEDULER_SILENT);
+  });
+});
 
 /**
  * 「只在一种宿主上存在的东西」。**名单刻意短**：它收的是那种把一句话焊死在某一种宿主上
