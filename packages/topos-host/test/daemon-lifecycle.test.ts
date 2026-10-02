@@ -16,10 +16,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SYSTEM_CONFIG_KEY } from '@topos/core';
-import { resolveSchedulerStatus } from '@topos/plugin-automation/node';
 import { pluginPackageDigest } from '@topos/plugin-runtime';
 
-import { automationSchedulerProbeFor } from '@topos/plugin-automation/node/host-state';
 import { readDaemonEndpoint } from '@/daemon-endpoint.js';
 import { createRotatingLog, parseHeartbeat, readHealth } from '@/health/index.js';
 import {
@@ -75,7 +73,6 @@ async function start(
   options: {
     readonly now?: () => number;
     readonly beatIntervalMs?: number;
-    readonly scheduleIntervalMs?: number;
     readonly argv?: readonly string[];
     /** 已经铺好东西的那个数据根。不给就现开一个。 */
     readonly home?: string;
@@ -96,9 +93,6 @@ async function start(
       : { pluginCatalogRoot: options.pluginCatalogRoot }),
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
-    ...(options.scheduleIntervalMs === undefined
-      ? {}
-      : { scheduleIntervalMs: options.scheduleIntervalMs }),
   });
   running.push(daemon);
   return { daemon, home, err };
@@ -263,16 +257,6 @@ describe('stderr 有落点了', () => {
     expect(await readFile(daemonLogPath(home), 'utf8')).toContain('一条排障线索');
     // **原路照走**：从终端起它的人不该因此看不到东西。
     expect(err.lines.join('')).toContain('一条排障线索');
-  });
-});
-
-describe('健康探针接上了「定时任务」那一侧', () => {
-  it('刚起来时报"在运行"', async () => {
-    const { daemon } = await start();
-
-    const status = await resolveSchedulerStatus(automationSchedulerProbeFor(daemon.host));
-
-    expect(status.state).toBe('running');
   });
 });
 

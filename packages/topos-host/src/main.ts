@@ -13,26 +13,17 @@ import { readDesktopConfig } from './desktop-config.js';
 import { installPluginCatalog } from './plugin-catalog-rpc.js';
 
 import {
-  AUTOMATION_SCHEDULE_TICK_MS,
   automationSchedulerProbeFrom,
   captureAutomationDowntime,
   readSchedulerProgress,
   schedulerProgressPath,
-  startScheduleLoop,
-  startSchedulerProgress,
-  type SchedulerProgressController,
-  type ScheduleTimerSeam,
 } from '@topos/plugin-automation/node';
 
 import {
-  automationDispatchFor,
-  automationStoreFor,
   provideAutomationDowntime,
   provideAutomationScheduler,
 } from '@topos/plugin-automation/node/host-state';
-import { createCapabilityStateTrace, readDisabledCapabilities } from './capability-state.js';
 import { refreshPluginBackgroundServices } from './capability-rpc.js';
-import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
 import { launcherIdentityOf } from './launcher-identity.js';
 import { removeDaemonEndpoint } from './daemon-endpoint.js';
@@ -69,22 +60,6 @@ export interface StartupTarget {
   readonly home: string;
   /** 用户目录名。 */
   readonly userId: string;
-}
-
-function startAutomationSchedulerProgress(
-  target: StartupTarget,
-  intervalMs: number,
-  now: () => number,
-  stderr: StderrLike,
-): SchedulerProgressController {
-  return startSchedulerProgress({
-    path: schedulerProgressPath(target.home, target.userId),
-    intervalMs,
-    now,
-    onError: (error: unknown) => {
-      stderr.write(`[topos-host] 定时任务调度状态落盘失败：${String(error)}\n`);
-    },
-  });
 }
 
 /**
@@ -316,12 +291,6 @@ export interface DaemonOptions {
   /** 墙钟。注入，心跳与健康判据共用同一份读数。 */
   readonly now?: (() => number) | undefined;
   readonly beatIntervalMs?: number | undefined;
-  readonly scheduleIntervalMs?: number | undefined;
-  /**
-   * 调度主循环的起搏器。**注入只为用例**——固定墙钟 sleep 在本仓不算等待，而这一块
-   * 全部的语义都在"第几拍发生了什么"上（与 `HeartbeatTimerSeam` 同一条理由）。
-   */
-  readonly scheduleTimer?: ScheduleTimerSeam | undefined;
   /** 排障日志。不给就在 {@link daemonLogPath} 上开一份轮转的。 */
   readonly log?: RotatingLog | undefined;
   /**
@@ -374,8 +343,8 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
   /*
    * **收场阶梯。** 装配每往前一步就把它的撤销压进来，出岔子时倒着全跑一遍。
    *
-   * 从前这里只有一个 `try` 包着 `startListening` 那一行，而它**之后**还有四步
-   * （`arm()`、心跳、探针、调度循环）一个清理路径都没有。`startDaemon` 是转出去的
+   * 从前这里只有一个 `try` 包着 `startListening` 那一行，而它**之后**还有凭据封账、
+   * 心跳与探针等步骤没有清理路径。`startDaemon` 是转出去的
    * 公开 API（`topos daemon start` 在同一进程里调它），那条路上抛出去会留下：锁没还、
    * HTTP 面还在监听、宿主没 dispose、`process.stderr` 被 `captureStderr` 永久劫持、
    * 轮转日志没关——**而下一次启动会撞上一把没有主人的锁**。
@@ -495,40 +464,6 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
   }
 }
 
-/**
- * 「定时任务」这一块此刻开着吗——**调度循环每一拍问一次**（`design.md` §7.3）。
- *
- * 判定放在循环之外（比如起循环之前算一次）的后果很具体：用户在界面上关掉之后
- * **任务照跑到下次重启后台服务为止**，而那一页写着"已停用"——"停用后已建任务不执行"
- * 就成了一句空话。读的是与工具表、命令面同一处判定（`capabilityEnabledSet`），
- * 不是另写一个"automation 关没关"：两份判定迟早对同一次拨动给出不同答案，而分歧不报错。
- *
- * ## 那份偏好读不回来时的那条痕，去重在这一侧做
- *
- * `readDisabledCapabilities` 自己兜住了坏文档（退回"没关过"并留一行痕），于是这个
- * 闭包**不会抛**——循环内部那个去重器（`createSwitchReporter`）在这条路上根本走不到。
- * 而这里是**每 30 秒一次**的：不去重就是一天 2880 行，正好把这一轮新接进同一份日志的
- * 那几条出口（调度器探针、心跳落盘、调度出错）全挤没。
- *
- * 每一拍都把"这次读成功了没有"交给同一个留痕器（`undefined` 即成功），于是坏→好→
- * 又坏的第二次仍然说得出来。
- */
-function automationEnabledProbe(host: ToposHost, stderr: StderrLike): () => Promise<boolean> {
-  const trace = createCapabilityStateTrace((line) => stderr.write(line));
-  return async () => {
-    let failure: string | undefined;
-    const disabled = await readDisabledCapabilities(host.process.docs, (line) => {
-      failure = line;
-    });
-    trace(failure);
-    return capabilityEnabledSet({
-      blocks: capabilityBlocksOf(host),
-      env: host.env,
-      disabled,
-    }).has('automation');
-  };
-}
-
 /** 装配到一半出岔子时要倒着做的那些。 */
 type UnwindStep = () => void | Promise<void>;
 
@@ -591,10 +526,10 @@ function startDaemonHeartbeat(
 }
 
 /**
- * 探针 → 监听 → 引导凭据 → 停机读数 → 心跳 → 调度循环 → 就绪通知。
+ * 探针 → 监听 → 引导凭据 → 停机读数 → 心跳 → 就绪通知。
  *
  * **每一步都把自己的撤销压进阶梯**：这一段里任何一处抛出去，调用方会倒着拆干净。
- * 「每一步」是字面意思——差一步都不成立，理由写在调度循环那一步的压栈处。
+ * 「每一步」是字面意思——差一步都不成立；每份资源的撤销都紧邻它的创建处压栈。
  *
  * 两头那两步的位置各自有理由，都写在实现处：探针排在开端口之前（否则那段窗口里
  * `automation.list` 会说一句"本进程没有后台服务"，而它够得着界面），就绪通知排在
@@ -699,72 +634,9 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * `holdSingleInstance` 那一行真的拿到了，这句话才成立：心跳记录说"它在运行"，
    * 而"它"只可能有一个。
    */
-  const scheduleIntervalMs = options.scheduleIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS;
   const heartbeat = startDaemonHeartbeat(parts, now);
   unwind.push(() => {
     heartbeat.stop();
-  });
-  const schedulerProgress = startAutomationSchedulerProgress(
-    target,
-    scheduleIntervalMs,
-    now,
-    stderr,
-  );
-  unwind.push(() => schedulerProgress.close());
-  /*
-   * **调度主循环。这里就是本块的 Wire。**
-   *
-   * 一轮完成后推进的是插件自有 `scheduler-health.json`，不再污染平台级 daemon 心跳。
-   */
-  const automation = automationStoreFor(host);
-  const automationEnabled = automationEnabledProbe(host, stderr);
-  const loop = startScheduleLoop({
-    store: automation,
-    now,
-    /*
-     * **出示单实例锁才起得来循环**（`topos-plugin-automation` design §6.1）。
-     *
-     * 这一格是必填的，而且要的是句柄本身而不是一个布尔——「只在宿主组合根装循环」
-     * 是一句**约定**，装配文件少想一步就破，而破了之后本仓没有 CI 门禁挡着；
-     * 「只有持有锁的那个进程才起得来」是构造，破不了。
-     *
-     * 为什么这条要紧：`claimRun` 的"同一个窗口只认领得到一次"靠的是**进程内**串行
-     * 队列（`store.ts` 文件头第二条）。两个进程同时跑循环时同一个窗口会被认领两次、
-     * 任务跑两遍，**而沿途没有任何一处会报错**。
-     *
-     * `lock` 就是上面 `holdSingleInstance` 拿到的那一把，同一个 `wireDaemon` 作用域里。
-     */
-    lock,
-    dispatch: async (task, window) => {
-      const dispatch = automationDispatchFor(host);
-      if (dispatch === undefined) {
-        throw new Error('定时任务插件的后台服务当前未运行，本次计划触发不会执行。');
-      }
-      return dispatch(task, window);
-    },
-    ...(options.scheduleIntervalMs === undefined
-      ? {}
-      : { tickIntervalMs: options.scheduleIntervalMs }),
-    ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
-    // 见 {@link automationEnabledProbe}：每拍一次，且那条痕要去重。
-    enabled: automationEnabled,
-    onRoundComplete: schedulerProgress.markRoundComplete,
-    onError: (error: unknown) => stderr.write(`[topos-host] 定时任务调度出错：${String(error)}\n`),
-  });
-  /*
-   * **循环也得进拆解阶梯。**
-   *
-   * `ScheduleLoopLock` 那道闸是**时间性的**，而它只落在 t0：`assertHolding` 在起循环
-   * 的那一刻跑一次，此后没有任何东西再问一遍"锁还在我手里吗"。而还锁那一步
-   * （`unwind.push(() => lock.release())`）在 `startDaemon` 里、早在这一行之前就压进
-   * 阶梯了——于是这一行之后任何一处抛出去，阶梯会把锁还掉、把宿主拆掉，**唯独把循环
-   * 留在那里转**：一个握不着锁、却仍在认领窗口、仍在起运行的循环。
-   *
-   * 今天它没出事只是因为这一行之后只剩一句就绪通知，而 `wireDaemon` 的整个设计前提
-   * 是"这一段里任何一处抛出去，调用方会倒着拆干净"。差一步就不成立的前提不叫前提。
-   */
-  unwind.push(() => {
-    loop.stop();
   });
   /*
    * **就绪通知排在最后一行，走 stderr，stdout 上一个字节都不写。**
@@ -779,7 +651,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * 排障时"它到底起到哪一步了"有据可查。
    *
    * **为什么是最后一行**：这一句的意思是"可以来连了"。它从前排在 `arm()` 后面一行，
-   * 那时心跳、探针与调度循环**一件都还没装**——壳读到这句话就去连，而它连上
+   * 那时心跳与探针还没装齐——壳读到这句话就去连，而它连上
    * 之后问「后台服务在不在」，得到的是一个还没起来的服务。排到最后之后这句话说的就是
    * 它字面上那件事。约束仍然只有一条且仍然满足：**排在 `arm()` 之后**，那之前盘上那份
    * 记录里没有可兑的凭据，第一次连接必然失败，且失败的样子与"被抢先兑走"一模一样。
@@ -795,19 +667,10 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
     heartbeat,
     stop: async () => {
       /*
-       * **循环先停，排在关监听之前。** 它是唯一一个会在收场过程中**主动发起新运行**
-       * 的东西；留着它转，一次刚好落在这段窗口里的触发会在会话锁已经交还之后重新取
-       * 一把，而进程随即退出——那把锁就留在盘上，冒充"上次崩了"。这与
-       * `shutdownHost` 里"先关监听再还锁"是同一条理由，只不过换了个发起方。
-       *
-       * **停表不够，还要等在飞的落地。** `stop()` 只置停表位，对已经在跑的那一轮和
-       * 已经交出去的 dispatch 没有任何约束（后者刻意不被 await）。实测过：一次干净的
-       * `stop()` 之后盘上躺着一把 pid 已死的会话锁，正常关机与崩溃在盘上长得一模一样
-       * ——恰好毁掉 `shutdownHost` 那段注释里说的唯一线索。`quiesce()` 自带超时，
-       * 等不完也照常往下走：`SIGTERM` 之后不退出的进程比一把残留的锁坏得多。
+       * **所有插件后台贡献先停，排在关监听之前。** 其中可能有会主动发起新运行的贡献；
+       * 通用生命周期会等待各贡献自己的 `close()`，插件负责在其中停表并等待在飞工作收场。
+       * Host 不知道哪一个插件有循环，也不需要知道。
        */
-      loop.stop();
-      await loop.quiesce();
       await host.closePluginBackgroundServices();
       await plugins.revoke();
       /*

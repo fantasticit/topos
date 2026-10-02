@@ -1327,8 +1327,8 @@ Host 只提供通用 Agent、工作区、模型、扩展槽与存储端口，并
   `<home>/users/<userId>/automation/scheduler-health.json`，不得占用平台级 daemon 健康命名空间。
 
 本阶段不为插件新增通用“健康服务”平台原语：当前只有 Automation 一个真实消费者，新增公共
-接缝会把插件领域重新包装进平台。调度循环迁入 background contribution 后，记录写方随循环一起
-归插件；组合根在过渡期只负责把既有循环完成信号双写到新记录。
+接缝会把插件领域重新包装进平台。调度循环与记录写方已经一并迁入 background contribution；
+Host 不再创建循环、注入起搏器、写调度记录或按拍读取 Automation 能力状态。
 
 这些 provider 改为向对应插件拥有的扩展槽贡献实现；host 不再给 core 注册面叠 wrapper。随
 `@topos/plugin-skill` 分发的 `create-topos-plugin` 技能也必须同步改写，否则产品会继续生成旧协议。

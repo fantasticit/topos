@@ -170,8 +170,6 @@ async function fireTask(host: ToposHost, settled: Promise<void>): Promise<void> 
   const loop = startScheduleLoop({
     store,
     now: () => T0,
-    // 那条闸要的 `release` 是个函数，正是用来挡赝品的：给一把最小的真句柄。
-    lock: { ok: true, release: () => Promise.resolve() },
     dispatch: createAutomationDispatch(createPluginPlatformContext(host)),
     tickIntervalMs: 30_000,
     // 不排任何东西：本文件靠 `tick()` 手动推一拍。

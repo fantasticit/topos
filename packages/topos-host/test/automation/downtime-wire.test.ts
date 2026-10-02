@@ -63,7 +63,6 @@ async function start(home: string): Promise<DaemonHandle> {
     stderr: sink(),
     now: () => Date.now(),
     beatIntervalMs: 600_000,
-    scheduleTimer: () => () => {},
   });
   running.push(daemon);
   return daemon;

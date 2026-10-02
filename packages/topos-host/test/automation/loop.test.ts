@@ -69,13 +69,6 @@ function rigOn(store: Parameters<typeof startScheduleLoop>[0]['store']): Rig {
   const loop = startScheduleLoop({
     store,
     now: () => T0,
-    /*
-     * **持锁的那一档。** `startScheduleLoop` 要出示单实例锁才起得来
-     * （`topos-plugin-automation` design §6.1），本文件测的是循环自己的语义，
-     * 所以给一把最小的真句柄——**不是 `as` 出来的赝品**：那条闸要的 `release`
-     * 是个函数，正是用来挡赝品的。
-     */
-    lock: { ok: true, release: () => Promise.resolve() },
     dispatch: async (_task, window) => {
       dispatched.push(window.startEpochMs);
     },

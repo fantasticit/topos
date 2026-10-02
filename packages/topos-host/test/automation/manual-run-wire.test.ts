@@ -2,16 +2,28 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { resolveSchedulerStatus } from '@topos/plugin-automation/node';
+import { automationSessionIdOfRun } from '@topos/plugin-automation/node/dispatch';
+import {
+  automationSchedulerProbeFor,
+  automationStoreFor,
+} from '@topos/plugin-automation/node/host-state';
 import { stageWorkspaceBundledPluginCatalog } from '@topos/plugin-runtime';
 import { expect, it } from 'vitest';
-
-import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
-import { automationSessionIdOfRun } from '@topos/plugin-automation/node/dispatch';
 import { dispatchControl } from '@/control.js';
 import { startDaemon } from '@/main.js';
 
 import { provisionModel, tempHome } from '../support.js';
 import { TEST_PLUGIN_CATALOG } from '../capability-fixture.js';
+
+async function schedulerRunning(daemon: Awaited<ReturnType<typeof startDaemon>>): Promise<void> {
+  await expect
+    .poll(
+      async () => (await resolveSchedulerStatus(automationSchedulerProbeFor(daemon.host))).state,
+      { timeout: 5_000 },
+    )
+    .toBe('running');
+}
 
 async function automationCatalogRoot(): Promise<string> {
   const workspaceRoot = path.resolve(process.cwd(), '../..');
@@ -47,9 +59,9 @@ it('后台服务把手动请求接到真运行，并保留独立运行记录', a
     pluginCatalogRoot,
     argv: [],
     stderr: { write: () => true },
-    scheduleTimer: () => () => undefined,
   });
   try {
+    await schedulerRunning(daemon);
     await daemon.host.createWorkspace('w1', 'w1');
     await provisionModel(daemon.host);
     const store = automationStoreFor(daemon.host);

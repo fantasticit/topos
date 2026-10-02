@@ -60,7 +60,6 @@ export {
   startScheduleLoop,
   type ScheduleDispatch,
   type ScheduleLoopController,
-  type ScheduleLoopLock,
   type ScheduleLoopOptions,
   type ScheduleLoopStore,
   type ScheduleTimerSeam,
