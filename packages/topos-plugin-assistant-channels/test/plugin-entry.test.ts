@@ -12,6 +12,7 @@ describe('助理消息通道插件入口', () => {
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['provided-slot', ASSISTANT_CONNECTOR_SLOT],
       ['session-projection', 'assistant-channels.sessions'],
+      ['session-policy', 'assistant-channels.sessions'],
     ]);
   });
 });

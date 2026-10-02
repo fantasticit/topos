@@ -6,6 +6,7 @@ import {
   type ProcessContext,
   type ResolvedModelProfile,
   type SessionContext,
+  type SandboxMode,
   type WorkspaceContext,
 } from '@topos/core';
 import type { ToolExtension } from '@topos/core';
@@ -171,6 +172,33 @@ export interface PluginSessionProjectionContribution {
 export function sessionProjectionContribution(
   contribution: PluginSessionProjectionContribution,
 ): PluginSessionProjectionContribution {
+  return Object.freeze(contribution);
+}
+
+export interface PluginSessionPolicy {
+  readonly sandboxMode: SandboxMode;
+  readonly modelProfileId?: string | undefined;
+}
+
+export interface PluginSessionPolicyContext {
+  readonly runtime: ProcessContext;
+  readonly userId: string;
+  readonly session: {
+    readonly sessionId: string;
+    readonly workspaceId?: string | undefined;
+  };
+  readonly requested: PluginSessionPolicy;
+}
+
+export interface PluginSessionPolicyContribution {
+  resolve(
+    context: PluginSessionPolicyContext,
+  ): PluginSessionPolicy | undefined | Promise<PluginSessionPolicy | undefined>;
+}
+
+export function sessionPolicyContribution(
+  contribution: PluginSessionPolicyContribution,
+): PluginSessionPolicyContribution {
   return Object.freeze(contribution);
 }
 

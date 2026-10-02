@@ -110,3 +110,4 @@ export {
 } from './extension-slots.js';
 export { materializePluginCliCommands } from './cli-commands.js';
 export { materializePluginSessionPresentation } from './session-projections.js';
+export { materializePluginSessionPolicy } from './session-policies.js';

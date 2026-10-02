@@ -151,7 +151,8 @@
 - [ ] 7.9 迁移 `@topos/plugin-assistant-channels`。
   - [x] 固定会话的标题、图标、置顶与待确认通知策略已迁入 manifest `sessionProjections` + runtime 通用物化贡献；Host 删除专用 `assistantSessionNames`，App 删除 `connector-` 前缀判断及 `assistantName` / `assistantIcon` DTO，只消费闭合 `presentation`。随机前缀与任意绑定标识用例证明不再猜测标识，运行时冲突 fail-closed，Host 列表与首次信封 Wire 通过。连接器页面 DTO、Host 生命周期/RPC 与提交策略仍待迁出，因此本项保持未完成。
   - [x] 助理档案存储、旧连接迁移与路由投影实现及 6 份行为用例已从 Host 物理迁入消息通道插件；插件会话展示与连接器引擎复用同一存储算法。Host 当前仍通过插件公开 API 过渡调用，后续由 session policy/control/background contributions 替代后删除这些 import，因此本项保持未完成。
-  - [x] 固定会话提交策略实现已从 Host 物理迁入插件，函数只依赖插件自有 DocStore、用户标识和通用会话工作区查询；沙箱、模型、停用与工作区漂移判定不再依赖 `ToposHost`。Host 提交入口仍直接调用插件 API，待 `sessionPolicies` 通用贡献替代后删除最后接线，因此本项保持未完成。
+  - [x] 固定会话提交策略实现已从 Host 物理迁入插件，函数只依赖插件自有 DocStore、用户标识和通用会话工作区查询；沙箱、模型、停用与工作区漂移判定不再依赖 `ToposHost`。
+  - [x] 新增 manifest `sessionPolicies` 与 runtime 通用策略物化器；消息通道插件声明并注册固定会话策略，Host 提交入口只消费通用贡献，不再 import 插件提交策略。零认领保持调用方请求，多认领 fail-closed；runtime 行为、Host 真接线与断线变异均有用例证明。Host 对插件存储 API 的过渡调用及 connectors 生命周期/RPC 仍待迁出，因此本项保持未完成。
   - [x] 回复入箱协议把引擎已知的 `connection` 交给 `pendingAnswerId`，Host 以 `targetSessionId` 与 binding 的真实关系判定共享固定会话；状态转发读取插件路由存储。Host 源码中的 `assistant-` / `connector-` 会话前缀判定已清零，任意会话标识不再绕过远程提问所有权。生命周期与 RPC 仍待迁出，因此本项保持未完成。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。

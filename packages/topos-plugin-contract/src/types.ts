@@ -96,6 +96,7 @@ export interface PluginContributionDeclarations {
   readonly runs?: readonly unknown[] | undefined;
   readonly expertPackageProjections?: readonly unknown[] | undefined;
   readonly sessionProjections?: readonly unknown[] | undefined;
+  readonly sessionPolicies?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
   readonly consumedSlots: readonly unknown[];

@@ -4,6 +4,10 @@ import {
   ASSISTANT_SESSION_PROJECTION,
   assistantChannelSessionProjection,
 } from './session-projection.js';
+import {
+  ASSISTANT_SESSION_POLICY,
+  assistantSessionPolicyContribution,
+} from './assistant-policy.js';
 
 export { ASSISTANT_CONNECTOR_SLOT } from './session-projection.js';
 
@@ -18,6 +22,11 @@ const plugin: ToposPluginModule = Object.freeze({
       'session-projection',
       ASSISTANT_SESSION_PROJECTION,
       assistantChannelSessionProjection,
+    );
+    registrar.register(
+      'session-policy',
+      ASSISTANT_SESSION_POLICY,
+      assistantSessionPolicyContribution,
     );
   },
 });

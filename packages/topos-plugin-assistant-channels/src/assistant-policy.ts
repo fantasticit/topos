@@ -1,6 +1,9 @@
 import { assistantStore, legacyAssistantId } from './assistant-store.js';
 import { createConnectorStore } from './store.js';
 import type { ConnectorDocumentStore } from './types.js';
+import { sessionPolicyContribution } from '@topos/plugin-node-api';
+
+export const ASSISTANT_SESSION_POLICY = 'assistant-channels.sessions';
 
 export interface AssistantPolicyContext {
   readonly docs: ConnectorDocumentStore;
@@ -52,3 +55,23 @@ export async function assistantSubmitOptions(
     modelProfileId: profile === undefined ? modelProfileId : profile.modelProfileId,
   };
 }
+
+export const assistantSessionPolicyContribution = sessionPolicyContribution({
+  async resolve({ runtime, userId, session }) {
+    const profile = await assistantPolicyFor(
+      {
+        docs: runtime.docs,
+        userId,
+        workspaceIdOf: (id) => (id === session.sessionId ? session.workspaceId : undefined),
+      },
+      session.sessionId,
+    );
+    if (profile === undefined) {
+      return undefined;
+    }
+    return {
+      sandboxMode: profile.sandboxMode,
+      modelProfileId: profile.modelProfileId,
+    };
+  },
+});
