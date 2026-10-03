@@ -205,6 +205,7 @@
   - [x] 长活双向进程协议已从外部 Agent 插件提升到 `@topos/plugin-node-api`；Host/CLI 的注入口统一改名为领域无关的 `processSupervisor`，外部 Agent 仅兼容转出公共类型。平台所有权门禁新增旧领域命名扫描并由 26 处 Red 收敛到零，四包类型检查通过。实现与作用域回收见后续两项；插件 runtime 仍待迁移，因此 7.11 保持未完成。
   - [x] 后台贡献不再取得可关闭全局资源的 `ProcessSupervisor`，Node API 只暴露当前插件的 `PluginProcessAccess.launch`；Host 为每次启用建立独占进程作用域，停用、重载或收场时先等待服务 disposer，再兜底终止该作用域全部句柄，重新启用不复用旧作用域。两条隔离/重启生命周期红测与既有后台服务回归通过；external-agent 自有 runtime 仍待迁出，因此 7.11 保持未完成。
   - [x] 身份无关 Node backend、Windows Job、批处理参数防线及进程树 bootstrap 已从 external-agent 物理迁入 `@topos/plugin-node-api/node`；两个组合根只向它注入 external-agent 自有的 CLI 路径解析策略，不再从消费插件取得进程实现。实现所有权测试随代码迁入，Node API 10 条、external-agent 兼容入口 3 条及四包类型检查通过；external-agent runtime 本体仍在 Host/CLI，故 7.11 保持未完成。
+  - [x] CLI 的外部 Agent 服务、恢复器、会话/工作区池、授权通道、审计记录、档案探测、工作事件订阅与清理顺序已物理迁入插件 `node` 入口；CLI 只保留 50 行组合根适配，注入自身的工作区/会话开启策略与进程上下文缓存。旧 `handoff-authorizers.ts` 及其 CLI 测试已删除，等价行为由插件所有者测试接管。插件所有者 3 条、CLI 真实进程/恢复/队列定向 10 条、两包类型检查与 lint 通过；Host 的展示、监控和外部任务 runtime 仍待迁回插件，故 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

@@ -24,6 +24,7 @@ describe('Node 侧入口', () => {
     expect(Object.keys(entry).sort()).toEqual([
       'createNodeProcessSupervisor',
       'createNodeWorkspaceManager',
+      'createStandaloneExternalRuntime',
       'isExternalProcessAlive',
       'openConfiguredMessageBridge',
       'resolveExternalProgram',
