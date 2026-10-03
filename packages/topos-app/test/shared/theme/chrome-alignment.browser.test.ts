@@ -345,36 +345,37 @@ describe('浮层与分栏的几何', () => {
     expect(wideSecond).not.toBeNull();
     expect(Math.abs((wideFirst?.y ?? 0) - (wideSecond?.y ?? 0))).toBeLessThanOrEqual(1);
 
-    await page.addStyleTag({
-      content: '[data-artifact-files] { width: 620px !important; }',
-    });
-    await page.waitForFunction(() => {
-      const cards = Array.from(
-        document.querySelectorAll<HTMLElement>('[data-artifact-files] [data-inline-file]'),
+    /*
+     * Vite 在依赖重新优化后会重载页面。过去先注入 `<style>`、等到单列，再分四次读取
+     * 矩形；重载恰好落在两步之间时，注入样式已经消失，后半段量到的是新页面的宽态。
+     * 在同一次页面求值里设宽并强制布局，快照对应同一份 document，既不靠 sleep，也不
+     * 会把一次重载前后的几何拼在一起。
+     */
+    const narrow = await files.evaluate((element) => {
+      const container = element as HTMLElement;
+      container.style.setProperty('width', '620px', 'important');
+      const [first, second] = Array.from(
+        container.querySelectorAll<HTMLElement>('[data-inline-file]'),
       );
-      if (cards.length < 2) {
-        return false;
+      const copy = container.querySelector<HTMLElement>('[data-artifact-file-copy]');
+      const actions = container.querySelector<HTMLElement>('[data-inline-file-actions]');
+      if (first === undefined || second === undefined || copy === null || actions === null) {
+        return null;
       }
-      const first = cards[0]?.getBoundingClientRect();
-      const second = cards[1]?.getBoundingClientRect();
-      return (
-        first !== undefined &&
-        second !== undefined &&
-        Math.abs(first.x - second.x) <= 1 &&
-        second.y > first.y + first.height
-      );
+      const rect = (node: HTMLElement) => {
+        const value = node.getBoundingClientRect();
+        return { x: value.x, y: value.y, width: value.width, height: value.height };
+      };
+      return { first: rect(first), second: rect(second), copy: rect(copy), actions: rect(actions) };
     });
-    const narrowFirst = await cards.nth(0).boundingBox();
-    const narrowSecond = await cards.nth(1).boundingBox();
-    const copy = await page.locator('[data-artifact-file-copy]').first().boundingBox();
-    const actions = await page.locator('[data-inline-file-actions]').first().boundingBox();
-    expect(narrowFirst).not.toBeNull();
-    expect(narrowSecond).not.toBeNull();
-    expect(Math.abs((narrowFirst?.x ?? 0) - (narrowSecond?.x ?? 0))).toBeLessThanOrEqual(1);
-    expect(narrowSecond?.y ?? 0).toBeGreaterThan(
-      (narrowFirst?.y ?? 0) + (narrowFirst?.height ?? 0),
+    expect(narrow).not.toBeNull();
+    expect(Math.abs((narrow?.first.x ?? 0) - (narrow?.second.x ?? 0))).toBeLessThanOrEqual(1);
+    expect(narrow?.second.y ?? 0).toBeGreaterThan(
+      (narrow?.first.y ?? 0) + (narrow?.first.height ?? 0),
     );
-    expect((copy?.x ?? 0) + (copy?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
+    expect((narrow?.copy.x ?? 0) + (narrow?.copy.width ?? 0)).toBeLessThanOrEqual(
+      narrow?.actions.x ?? 0,
+    );
     await page.close();
   }, 180_000);
 
