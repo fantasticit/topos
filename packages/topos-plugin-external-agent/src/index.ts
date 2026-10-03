@@ -1,4 +1,5 @@
 export * from './ports.js';
+export * from './audit-event.js';
 export * from './config.js';
 export * from './check.js';
 export { createExternalAdapters } from './adapters.js';

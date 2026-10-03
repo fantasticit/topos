@@ -24,6 +24,7 @@ import { sessionCacheKey } from '../scope.js';
 import type { ProviderEvent } from '../ports.js';
 import type { AuthorizeTask, ExternalTask } from '../task-types.js';
 import { createExternalAdapters } from '../adapters.js';
+import { externalAuditEvent } from '../audit-event.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
 import { createNodeWorkspaceManager } from './workspace.js';
 import { openConfiguredMessageBridge } from './message-bridge-config.js';
@@ -200,15 +201,6 @@ function createExternalAudit(context: ProcessContext, userId: string) {
   });
 }
 
-function auditType(action: string, outcome: string): SecurityAuditEvent['type'] {
-  if (action.endsWith('authorization.requested')) {
-    return 'approval.requested';
-  }
-  return outcome === 'approved' || outcome === 'denied'
-    ? 'approval.resolved'
-    : 'execution.resolved';
-}
-
 function auditAppender(audit: ReturnType<typeof createExternalAudit>) {
   return async (
     task: ExternalTask,
@@ -218,17 +210,7 @@ function auditAppender(audit: ReturnType<typeof createExternalAudit>) {
     await audit.append({
       id: randomUUID(),
       at: Date.now(),
-      type: auditType(action, outcome),
-      sessionId: task.ownerSessionId,
-      workspaceId: task.workspaceId,
-      toolName: 'external_agent_dispatch',
-      resourceKind: 'external-agent',
-      actionSummary: action,
-      targetSummary: task.directory.cwd,
-      rawInput: { taskId: task.id, agent: task.profile.name, permission: task.permission },
-      ...(outcome === 'approved' || outcome === 'denied'
-        ? { decision: outcome }
-        : { execution: { status: outcome } }),
+      ...externalAuditEvent(task, action, outcome),
     });
   };
 }

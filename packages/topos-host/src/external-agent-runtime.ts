@@ -17,6 +17,7 @@ import {
   createConversationSubmitter,
   createExternalMemberTaskRunner,
   createExternalProfileQueries,
+  externalAuditEvent,
   recordExternalCheck,
   recoverExternalPresentation,
   readExternalConfig,
@@ -208,12 +209,6 @@ function emitExternalTask(
   emitConversationTask(host, task, event);
 }
 
-function auditType(outcome: string): 'approval.resolved' | 'execution.resolved' {
-  return outcome === 'approved' || outcome === 'denied'
-    ? 'approval.resolved'
-    : 'execution.resolved';
-}
-
 function emitTask(
   host: ToposHost,
   journals: Map<string, ServerJournal>,
@@ -280,19 +275,7 @@ async function auditExternalTask(
   action: string,
   outcome: 'approved' | 'denied' | 'succeeded' | 'failed',
 ) {
-  await host.security.noteGovernance({
-    type: action.endsWith('authorization.requested') ? 'approval.requested' : auditType(outcome),
-    sessionId: task.ownerSessionId,
-    workspaceId: task.workspaceId,
-    toolName: 'external_agent_dispatch',
-    resourceKind: 'external-agent',
-    actionSummary: action,
-    targetSummary: task.directory.cwd,
-    rawInput: { taskId: task.id, agent: task.profile.name, permission: task.permission },
-    ...(outcome === 'approved' || outcome === 'denied'
-      ? { decision: outcome }
-      : { execution: { status: outcome } }),
-  });
+  await host.security.noteGovernance(externalAuditEvent(task, action, outcome));
 }
 
 function externalEnvironment(host: ToposHost): Record<string, string> {
