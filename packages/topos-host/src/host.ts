@@ -1,8 +1,7 @@
 import { answerRequestWithStatus } from './request-status.js';
-import { stopConnectorSetups } from './mcp-connectors/state.js';
 import { createPluginPlatform } from './plugin-platform.js';
 import { withPluginSessionPresentation } from './plugin-session-presentation.js';
-import { stopMcpSetups } from './mcp-setup-driver.js';
+import { stopPluginRunPreparations } from './plugin-run-preparation.js';
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
@@ -96,10 +95,6 @@ import {
   rememberVisibleWorkspace,
   renameWorkspaceListing,
 } from './workspace-registry.js';
-import {
-  createMcpWorkspaceApprovalPool,
-  type McpWorkspaceApprovalPool,
-} from './mcp-workspace-approval.js';
 import { createHostSecurity, type HostSecurity } from './host-security.js';
 import { capabilityBlocksOf } from './host-capabilities.js';
 
@@ -158,7 +153,6 @@ export class ToposHost {
   private readonly pools = createSessionPools();
   /** 跨运行共享，使新一轮能取消上一轮仍在执行的记忆候选整理。 */
   readonly memoryProposalExecutions = this.pools.memoryProposals;
-  readonly mcpWorkspaceApprovals: McpWorkspaceApprovalPool;
   /** 用户与工作区共用的审批策略、长期规则和中央安全审计。 */
   readonly security: HostSecurity;
 
@@ -199,7 +193,6 @@ export class ToposHost {
     this.userId = options.userId ?? DEFAULT_USER_ID;
     this.process = createHostProcessContext(options);
     this.security = createHostSecurity(this.process, this.userId);
-    this.mcpWorkspaceApprovals = createMcpWorkspaceApprovalPool(this.process.docs);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(
       options.maxSubprocesses ?? DEFAULT_MAX_SUBPROCESSES,
@@ -226,7 +219,7 @@ export class ToposHost {
     this.stopPumping = this.runBudget.onRelease(() => {
       pumpQueuedSessions(this);
     });
-    wireHostServices(this, options);
+    wireHostServices(this);
   }
 
   onEnvelope(listener: FrameListener): () => void {
@@ -244,8 +237,7 @@ export class ToposHost {
     disposeExternalRuntime(this);
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
-    stopMcpSetups(this);
-    stopConnectorSetups(this);
+    stopPluginRunPreparations(this);
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.close();
     void this.pluginBackgroundServices.close();
@@ -916,7 +908,7 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    if (input.mcpSetupComplete !== true) {
+    if (input.pluginPreparationComplete !== true) {
       this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
     }
     this.sessions.setActiveInput(sessionId, input.inputId);

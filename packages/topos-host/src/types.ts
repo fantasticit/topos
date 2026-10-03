@@ -100,7 +100,7 @@ export interface QueuedInput {
   };
   readonly externalProject?: string | undefined;
   /** 宿主内部续接标记；控制面不接受此字段。 */
-  readonly mcpSetupComplete?: boolean;
+  readonly pluginPreparationComplete?: boolean;
   readonly inputId?: string | undefined;
   readonly thinkingSnapshot?: import('./thinking-snapshot.js').ThinkingSnapshot;
   /**
@@ -308,7 +308,7 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
  * 原样转出，所有既有的 `from './host.js'` 一个字都不用改。
  */
 export interface RunSubmit {
-  readonly mcpSetupComplete?: boolean;
+  readonly pluginPreparationComplete?: boolean;
   readonly inputId?: string | undefined;
   readonly thinkingSnapshot?: import('./thinking-snapshot.js').ThinkingSnapshot;
   readonly sessionId: string;

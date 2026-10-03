@@ -41,10 +41,6 @@ export interface HostSecurity {
     enabled: boolean,
     workspaceId?: string,
   ): Promise<ApprovalRule>;
-  migrateLegacyMcpApprovals(
-    workspaceId: string,
-    candidates: readonly ApprovalRule[],
-  ): Promise<void>;
   policyFor(input: {
     readonly workspaceId: string;
     readonly session: SessionLog;
@@ -222,29 +218,6 @@ async function setRuleEnabledFor(
   return storeOf(storesFor(context, workspaceId), scope).setEnabled(ruleId, enabled);
 }
 
-async function migrateLegacyMcpApprovalsFor(
-  context: GovernanceContext,
-  workspaceId: string,
-  candidates: readonly ApprovalRule[],
-): Promise<void> {
-  const store = storeOf(storesFor(context, workspaceId), 'workspace');
-  for (const candidate of candidates) {
-    const normalized = await normalizedRuleFor(context, candidate, workspaceId);
-    if (!(await store.migrate(normalized))) {
-      continue;
-    }
-    await noteGovernance(context, {
-      type: 'mcp.authorization.changed',
-      workspaceId,
-      resourceKind: 'external-tool',
-      actionSummary: '迁移旧版 MCP 工作区授权',
-      targetSummary: JSON.stringify(candidate.matcher),
-      targetMatcher: candidate.matcher,
-      matchedRuleId: candidate.id,
-    });
-  }
-}
-
 export function createHostSecurity(process: ProcessContext, userId: string): HostSecurity {
   const userSecurity = process.layout.user(userId).security;
   const userDocs = process.storage.createDocStore(userSecurity);
@@ -276,9 +249,6 @@ export function createHostSecurity(process: ProcessContext, userId: string): Hos
     },
     async setRuleEnabled(ruleId, scope, enabled, workspaceId) {
       return setRuleEnabledFor(context, ruleId, scope, enabled, workspaceId);
-    },
-    async migrateLegacyMcpApprovals(workspaceId, candidates) {
-      await migrateLegacyMcpApprovalsFor(context, workspaceId, candidates);
     },
     policyFor(input) {
       return createHostApprovalPolicy(

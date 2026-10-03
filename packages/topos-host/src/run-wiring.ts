@@ -100,7 +100,7 @@ import {
   materializePluginRunContributions,
 } from '@topos/plugin-runtime';
 import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
-import { pluginCatalogOf } from './plugin-catalog-rpc.js';
+import { pluginIdsForEnabledCapabilities } from './enabled-plugin-set.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { contextConfigOf } from './context-config.js';
@@ -404,15 +404,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * "许不许用"，模型指派那一格答"用哪个模型"。关掉即整块不装——外发造出来也没人接。
      */
     ...models,
-    enabledPluginIds: new Set(
-      pluginCatalogOf(input.host)
-        .filter(
-          (entry) =>
-            (entry.state === 'active' || entry.state === 'degraded') &&
-            enabled.has(entry.manifest.capability.key),
-        )
-        .map((entry) => entry.manifest.id),
-    ),
+    enabledPluginIds: pluginIdsForEnabledCapabilities(input.host, enabled),
     desktopPet: enabled.has('desktop-pet'),
   };
 }

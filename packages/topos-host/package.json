@@ -40,7 +40,6 @@
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-context": "workspace:*",
     "@topos/plugin-memory": "workspace:*",
-    "@topos/plugin-mcp": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-workflow": "workspace:*",
@@ -52,6 +51,7 @@
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {
+    "@topos/plugin-mcp": "workspace:*",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",

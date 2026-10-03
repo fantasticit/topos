@@ -1,4 +1,4 @@
-import { deferMcpSetup } from './mcp-setup-driver.js';
+import { deferPluginRunPreparation } from './plugin-run-preparation.js';
 import { randomUUID } from 'node:crypto';
 import { thinkingForRun } from './thinking-snapshot.js';
 
@@ -252,7 +252,7 @@ function permissionResponder(
  * ## 有人在场：把一次提问变成界面上一张等着人点的卡片
  *
  * 发帧 → 会话置为等输入 → 把请求挂在 `RequestHub` 上等应答。三件事缺一不可。
- * 安装类工具、桌面外观、MCP 的 elicitation 与子代理派发确认用的必须是**这同一个**
+ * 安装类工具、桌面外观、插件交互与子代理派发确认用的必须是**这同一个**
  * ——另造一份，弹窗会走一条界面不认识的通道。
  *
  * ## 无人值守：恒回 `unavailable`，一次都不挂起
@@ -580,7 +580,7 @@ const startRun: RunDriver = async (host, submit) => {
     const transport = transportFor(host, parts);
     const journal = host.journalOf(submit.sessionId, runId);
     /*
-     * 提问通道**先拿出来**：安装类工具、桌面外观、MCP 的 elicitation 与子代理派发
+     * 提问通道**先拿出来**：安装类工具、桌面外观、插件交互与子代理派发
      * 确认全都要用它，而这几处用的**必须是同一个**——另造一份，弹窗会走一条界面不
      * 认识的通道。无人值守那一档为什么长得不一样，见 `askResponderOf`。
      */
@@ -720,7 +720,7 @@ const startRun: RunDriver = async (host, submit) => {
 export const defaultDriver: RunDriver = async (host, submit) => {
   host.runBudget.acquire(submit.budgetLease);
   try {
-    if (await deferMcpSetup(host, submit)) {
+    if (await deferPluginRunPreparation(host, submit)) {
       host.runBudget.release(submit.budgetLease);
       return;
     }

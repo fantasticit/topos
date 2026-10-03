@@ -123,8 +123,6 @@ export async function withHost<T>(
     pluginTrust?: HostOptions['pluginTrust'];
     /** 插件加载留痕的去处。不给即写 `stderr`。 */
     onPluginNotice?: HostOptions['onPluginNotice'];
-    /** 只供连接器宿主行为用例显式注入；生产装配走 catalog 扩展槽。 */
-    mcpConnectors?: HostOptions['mcpConnectors'];
     /** 组合根 catalog 的通用贡献表；Wire 用例用它证明宿主不依赖具体插件包。 */
     pluginContributions?: HostOptions['pluginContributions'];
     /** 组合根已经校验过的通用插件目录。 */
@@ -152,7 +150,6 @@ export async function withHost<T>(
     ...(options.maxSubprocesses === undefined ? {} : { maxSubprocesses: options.maxSubprocesses }),
     ...(options.pluginTrust === undefined ? {} : { pluginTrust: options.pluginTrust }),
     ...(options.onPluginNotice === undefined ? {} : { onPluginNotice: options.onPluginNotice }),
-    ...(options.mcpConnectors === undefined ? {} : { mcpConnectors: options.mcpConnectors }),
     ...(options.pluginContributions === undefined
       ? {}
       : { pluginContributions: options.pluginContributions }),

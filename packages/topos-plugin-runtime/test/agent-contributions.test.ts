@@ -23,6 +23,7 @@ import {
   materializePluginPromptVars,
   materializePluginRunContributions,
   activatePluginRunContributions,
+  planPluginRunPreparations,
 } from '@/index.js';
 
 describe('agent contributions', () => {
@@ -231,6 +232,53 @@ describe('run contributions', () => {
     });
     await attached.close();
     expect(phases).toEqual(['@fixture/two', '@fixture/one']);
+  });
+
+  it('运行准备先完成轻量规划，只执行已启用插件返回的等待任务', async () => {
+    const registry = createPluginContributionRegistry();
+    const phases: string[] = [];
+    for (const id of ['@fixture/enabled', '@fixture/skipped', '@fixture/disabled']) {
+      registry.register(
+        { id, version: '1.0.0', generation: 1 },
+        'run',
+        'main',
+        runContribution({
+          materialize: async () => ({}),
+          prepare: async () => {
+            phases.push(`plan:${id}`);
+            return id === '@fixture/skipped'
+              ? undefined
+              : {
+                  wait: async () => {
+                    phases.push(`wait:${id}`);
+                  },
+                };
+          },
+        }),
+      );
+    }
+
+    const preparation = await planPluginRunPreparations(
+      registry,
+      {
+        workspace: {} as never,
+        expertPackages: [],
+        sessionId: 's1',
+        environment: {},
+        input: async () => ({ outcome: 'unavailable' }),
+        signal: new AbortController().signal,
+      },
+      new Set(['@fixture/enabled', '@fixture/skipped']),
+    );
+
+    expect(preparation.required).toBe(true);
+    expect(phases).toEqual(['plan:@fixture/enabled', 'plan:@fixture/skipped']);
+    await preparation.wait();
+    expect(phases).toEqual([
+      'plan:@fixture/enabled',
+      'plan:@fixture/skipped',
+      'wait:@fixture/enabled',
+    ]);
   });
 });
 

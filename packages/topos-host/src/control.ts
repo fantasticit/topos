@@ -68,7 +68,7 @@ import {
   externalSelectionOf,
 } from './external-agent-rpc.js';
 import { externalQueueControl } from './external-agent-queue.js';
-import { handleSecurity, recordLegacyMcpAuthorization, SECURITY_METHODS } from './security-rpc.js';
+import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
@@ -544,21 +544,6 @@ async function answerFrom(
     const decision = decisionOf(params);
     const candidateId = optionalString(params, 'candidateId');
     const approvalScope = approvalScopeOf(params);
-    if (approvalScope === 'workspace') {
-      if (decision !== 'allowed-once' || !isMcpPermission(pending.request)) {
-        throw new HostError('INVALID_PARAMS', '工作区持续授权仅适用于 MCP 工具放行。', {
-          rpcCode: -32602,
-        });
-      }
-      const toolName = pending.request.violation.tool;
-      if (!(await host.mcpWorkspaceApprovals.allowTool(sessionId, toolName))) {
-        throw new HostError(
-          'MCP_APPROVAL_UNAVAILABLE',
-          '无法保存此工作区的 MCP 授权；请重新发起工具调用后再试。',
-        );
-      }
-      await recordLegacyMcpAuthorization(host, sessionId, pending.request.violation);
-    }
     return {
       ok: host.answerRequest(sessionId, id, {
         type: 'permission',
@@ -602,14 +587,6 @@ function approvalScopeOf(params: Record<string, unknown>): 'workspace' | undefin
     throw new HostError('INVALID_PARAMS', 'approvalScope 非法。', { rpcCode: -32602 });
   }
   return value;
-}
-
-function isMcpPermission(request: {
-  readonly violation: { readonly kind: string; readonly scope?: string };
-}): request is {
-  readonly violation: { readonly kind: 'host.tool'; readonly scope: 'mcp'; readonly tool: string };
-} {
-  return request.violation.kind === 'host.tool' && request.violation.scope === 'mcp';
 }
 
 function snapshotSeq(host: ToposHost): Map<string, number> {

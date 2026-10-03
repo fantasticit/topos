@@ -38,10 +38,27 @@ export interface PluginRunAttachment {
   close(): void | Promise<void>;
 }
 
+/** 运行真正占用模型与并发预算前，插件可先规划一段需要用户完成的准备工作。 */
+export interface PluginRunPreparationContext extends PluginRunContext {
+  readonly sessionId: string;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly input: InputResponder;
+  readonly signal: AbortSignal;
+  readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
+}
+
+/** `prepare` 只做轻量规划；真正可能长时间等待用户的工作由平台在预算外调用 `wait`。 */
+export interface PluginRunPreparation {
+  wait(): void | Promise<void>;
+}
+
 export interface PluginRunContribution {
   materialize(
     context: PluginRunContext,
   ): PluginRunMaterialization | Promise<PluginRunMaterialization>;
+  prepare?(
+    context: PluginRunPreparationContext,
+  ): PluginRunPreparation | undefined | Promise<PluginRunPreparation | undefined>;
   attach?(context: PluginRunAttachmentContext): PluginRunAttachment | Promise<PluginRunAttachment>;
 }
 

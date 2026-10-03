@@ -1,37 +1,21 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
-function distributedConnectorIds(): string[] {
-  const policy = JSON.parse(
-    readFileSync(
-      fileURLToPath(new URL('../../../../distribution/topos-plugin-bundles.json', import.meta.url)),
-      'utf8',
-    ),
-  ) as { profiles?: { desktop?: { plugins?: { package?: unknown }[] } } };
-  return (policy.profiles?.desktop?.plugins ?? [])
-    .map((selection) => selection.package)
-    .filter(
-      (packageName): packageName is string =>
-        typeof packageName === 'string' && packageName.startsWith('@topos/connector-'),
-    )
-    .map((packageName) => packageName.slice('@topos/connector-'.length));
-}
-
-it('通用控制面与客户端工厂不识别具体平台，平台依赖仅由组合根装配', () => {
-  const connectorIds = distributedConnectorIds();
-  for (const file of [
-    'mcp-rpc.ts',
-    'connectors/managed-tools.ts',
-    'mcp-connectors/setup-rpc.ts',
-    'mcp-connectors/state.ts',
-  ]) {
-    const source = readFileSync(
-      fileURLToPath(new URL(`../../src/${file}`, import.meta.url)),
-      'utf8',
-    );
-    for (const connectorId of connectorIds) {
-      expect(source).not.toContain(connectorId);
-    }
-  }
+it('Host 源码不再拥有 MCP 连接器、控制面或会话实现', () => {
+  const root = fileURLToPath(new URL('../../src', import.meta.url));
+  const files = sourceFiles(root);
+  const source = files.map((file) => readFileSync(file, 'utf8')).join('\n');
+  expect(source).not.toMatch(/@topos\/plugin-mcp|mcpConnectors|\bMCP\b|\bmcp\b/u);
 });
+
+function sourceFiles(root: string): string[] {
+  return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+    const target = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      return sourceFiles(target);
+    }
+    return entry.name.endsWith('.ts') ? [target] : [];
+  });
+}

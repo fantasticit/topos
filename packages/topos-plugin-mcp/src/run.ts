@@ -8,6 +8,7 @@ import { readMcpConfig } from './manage.js';
 import { mcpBoundaryGuard } from './boundary.js';
 import { mcpToolIntegration } from './tool-extension.js';
 import { openMcpRuntime } from './runtime.js';
+import { planMcpRunPreparation } from './preparation.js';
 import {
   mcpApprovalMatcher,
   migratedMcpApprovalRuleId,
@@ -19,6 +20,7 @@ export const MCP_RUN_CONTRIBUTION = 'mcp.runtime';
 
 export const mcpRunContribution = runContribution({
   materialize: async () => ({}),
+  prepare: planMcpRunPreparation,
   async attach(context) {
     if (!capabilityEnabled(context.environment.TOPOS_MCP)) {
       return { config: context.config, close: () => undefined };

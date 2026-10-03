@@ -1,4 +1,3 @@
-import type { McpConnectorProvider } from '@topos/plugin-mcp/connectors';
 /**
  * 宿主的装配入参。**从 `host.ts` 分出来**：那份文件已到有效行上限，而"用什么装起来"
  * 与"装起来之后怎么干活"本来就是两件事。
@@ -16,7 +15,6 @@ import type { ConfiguredOfficePreviewOptions } from './office-preview.js';
 
 export interface HostOptions {
   readonly pluginContributions?: PluginContributionRegistry;
-  readonly mcpConnectors?: readonly McpConnectorProvider[];
   readonly externalSupervisor?: ProcessSupervisor;
   readonly home: string;
   /**

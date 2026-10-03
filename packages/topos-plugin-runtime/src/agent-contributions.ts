@@ -12,6 +12,8 @@ import type {
   PluginRunAttachment,
   PluginRunAttachmentContext,
   PluginRunContribution,
+  PluginRunPreparation,
+  PluginRunPreparationContext,
   RunInterceptorContribution,
   ToolExtensionContribution,
 } from '@topos/plugin-node-api';
@@ -34,6 +36,11 @@ export interface MaterializedPluginRunContributions {
 export interface ActivePluginRunContributions {
   readonly config: PluginRunAttachmentContext['config'];
   close(): Promise<void>;
+}
+
+export interface PlannedPluginRunPreparations {
+  readonly required: boolean;
+  wait(): Promise<void>;
 }
 
 /** 专家包的插件字段由各自所有者投影；同名字段不得按激活顺序静默覆盖。 */
@@ -190,6 +197,38 @@ export async function activatePluginRunContributions(
       }
       closed = true;
       await closeAttachments(attachments);
+    },
+  });
+}
+
+/** 先完成无交互的轻量规划，再由组合根决定是否把等待任务放到运行预算之外。 */
+export async function planPluginRunPreparations(
+  registry: PluginContributionRegistry | undefined,
+  context: PluginRunPreparationContext,
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<PlannedPluginRunPreparations> {
+  const preparations: PluginRunPreparation[] = [];
+  const records = (registry?.list('run') ?? []).filter(
+    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
+  );
+  for (const record of records) {
+    const contribution = objectOf(record.value) as PluginRunContribution | undefined;
+    if (typeof contribution?.prepare !== 'function') {
+      continue;
+    }
+    const preparation = await contribution.prepare(context);
+    if (preparation !== undefined) {
+      preparations.push(preparation);
+    }
+  }
+  return Object.freeze({
+    required: preparations.length > 0,
+    async wait(): Promise<void> {
+      for (const preparation of preparations) {
+        context.signal.throwIfAborted();
+        await preparation.wait();
+      }
+      context.signal.throwIfAborted();
     },
   });
 }

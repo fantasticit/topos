@@ -1,6 +1,5 @@
 import {
   APPROVAL_MODES,
-  type BoundaryViolation,
   type ApprovalMode,
   type ApprovalRule,
   type ApprovalSettingsDocument,
@@ -25,22 +24,6 @@ export const SECURITY_METHODS = [
   'security.audit.purge-preview',
   'security.audit.purge',
 ] as const;
-
-export async function recordLegacyMcpAuthorization(
-  host: ToposHost,
-  sessionId: string,
-  violation: Extract<BoundaryViolation, { readonly kind: 'host.tool' }>,
-): Promise<void> {
-  await host.security.noteGovernance({
-    type: 'mcp.authorization.changed',
-    workspaceId: host.sessions.require(sessionId).workspaceId,
-    sessionId,
-    toolName: violation.tool,
-    resourceKind: 'external-tool',
-    actionSummary: '保存旧版 MCP 工作区授权',
-    targetSummary: JSON.stringify({ tool: violation.tool, address: violation.address }),
-  });
-}
 
 function approvalModeOf(value: unknown): ApprovalMode | undefined {
   if (value === undefined) {

@@ -107,27 +107,6 @@ describe('中央安全治理存储', () => {
     });
   });
 
-  it('撤销迁移的 MCP 授权后重复迁移不能使其复活', async () => {
-    await withHost(async (host) => {
-      const rule: ApprovalRule = {
-        ...USER_DENY,
-        id: 'legacy-mcp-revoked',
-        scope: 'workspace',
-        effect: 'allow',
-        matcher: {
-          kind: 'external-tool',
-          provider: 'mcp',
-          service: 'local',
-          configDigest: 'a'.repeat(64),
-        },
-      };
-      await host.security.migrateLegacyMcpApprovals('workspace-a', [rule]);
-      await host.security.deleteRule(rule.id, 'workspace', 'workspace-a');
-      await host.security.migrateLegacyMcpApprovals('workspace-a', [rule]);
-      expect(await host.security.rules('workspace-a')).toEqual([]);
-    });
-  });
-
   it('中央审计的实际清理周期读取用户设置', async () => {
     await withHost(async (host) => {
       await host.security.writeSettings(undefined, 'user', { auditRetentionDays: 120 });

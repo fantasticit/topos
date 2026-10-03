@@ -1,5 +1,3 @@
-import { cancelConnectorSetups } from './mcp-connectors/state.js';
-import { managedControl } from './connectors/managed-control.js';
 /**
  * 能力块的控制面：**列出来、拨一下**。
  *
@@ -163,17 +161,7 @@ export async function handleCapability(
   } else {
     disabled.add(id);
   }
-  const persist = async () => {
-    if (id === 'mcp' && params.enabled !== true) {
-      await cancelConnectorSetups(host);
-    }
-    await writeDisabledCapabilities(host.process.docs, disabled);
-  };
-  if (id === 'mcp') {
-    await managedControl(host, persist);
-  } else {
-    await persist();
-  }
+  await writeDisabledCapabilities(host.process.docs, disabled);
   const states = await statesOf(host);
   await syncPluginBackgroundServices(host, states);
   return states;

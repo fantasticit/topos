@@ -99,9 +99,11 @@ export {
   materializePluginPromptVars,
   materializePluginRunContributions,
   activatePluginRunContributions,
+  planPluginRunPreparations,
   type ActivePluginRunContributions,
   type MaterializedAgentContributions,
   type MaterializedPluginRunContributions,
+  type PlannedPluginRunPreparations,
 } from './agent-contributions.js';
 export {
   createPluginExtensionSlotAccess,

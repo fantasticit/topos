@@ -26,7 +26,7 @@ export async function readModelDoc(docs: DocStore): Promise<ModelProfileDoc> {
 }
 
 /**
- * 把模型文档的「读 → 改 → 写」交给系统配置的统一临界区。模型、MCP 与工作区登记
+ * 把模型文档的「读 → 改 → 写」交给系统配置的统一临界区。模型、插件配置与工作区登记
  * 共用同一份 `config.json`，因此不能在各模块内分别排队。
  */
 export async function mutateModelDoc<Result>(
