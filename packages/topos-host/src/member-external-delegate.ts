@@ -38,8 +38,14 @@
  *
  * 裁决见 `openspec/changes/topos-team-external-convergence/design.md`。
  */
-import type { ExternalAccess, ExternalProvider } from '@topos/plugin-external-agent';
+import type {
+  ExternalAccess,
+  ExternalMemberTaskRunner as MemberTaskRunner,
+  ExternalProvider,
+} from '@topos/plugin-external-agent';
 import type { AgentProfile, MemberDelegate, TeamMember } from '@topos/plugin-team';
+
+export type { ExternalMemberTaskRunner as MemberTaskRunner } from '@topos/plugin-external-agent';
 
 /**
  * 跑砸那句话里带多少原文。够认出「未登录」「配额用完」这类，又不至于糊满一屏。
@@ -58,36 +64,6 @@ const TAIL_LIMIT = 400;
  * 抽成一个函数而不是把 manager 整个交下来：这一层用得到的只有"派出去、等回来、拿结论"
  * 三件事，交整份 manager 会让它顺手拿到取消、合入、收件箱——那些是别人的职责。
  */
-export type MemberTaskRunner = (request: {
-  readonly profile: {
-    readonly id: string;
-    readonly name: string;
-    readonly provider: ExternalProvider;
-    readonly command: string;
-    readonly enabled: true;
-    readonly model?: string | undefined;
-    readonly effort?: string | undefined;
-  };
-  readonly text: string;
-  readonly project: string;
-  readonly access: ExternalAccess;
-  readonly delivery: 'conversation';
-  /**
-   * **团里的哪个位置领的这件活。**
-   *
-   * 与 `profile.name` 是两个问题（那一格是产品名 `Claude Code`），理由见
-   * `ExternalTask.member`。少了它，同一个产品上并行跑着的两位成员在团长的对话面上
-   * 是同一个人——实测 9195 条成员执行帧，每一条只说得出 `agent: "Claude Code"`。
-   */
-  readonly member: string;
-  readonly signal: AbortSignal;
-  readonly onProgress?: ((note: string) => void) | undefined;
-}) => Promise<{
-  readonly status: string;
-  readonly text: string;
-  readonly error?: string | undefined;
-}>;
-
 export interface MemberExternalDelegateOptions {
   readonly runTask: MemberTaskRunner;
   readonly profile: AgentProfile;

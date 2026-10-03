@@ -24,6 +24,7 @@ export * from './direct.js';
 export * from './conversation.js';
 export * from './conversation-replay.js';
 export * from './conversation-message.js';
+export * from './member-task-runner.js';
 export * from './task-queue.js';
 export { createCodexAdapter } from './providers/codex.js';
 export { createClaudeAdapter } from './providers/claude.js';
