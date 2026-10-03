@@ -1,9 +1,11 @@
-/** 通用宿主页面几何夹具：只量宿主的标题带、正文槽与滚动归属。 */
+/** 通用宿主页面几何夹具：量标题带、正文槽、滚动归属与平台页签节奏。 */
+import { Tabs } from 'antd';
 import { createRoot } from 'react-dom/client';
 
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import shell from '@/shared/ui/layout.module.css';
+import panes from '@/shared/ui/panes.module.css';
 import '@/shared/theme/antd-button.css';
 import '@/shared/theme/tokens.css';
 import 'antd/dist/reset.css';
@@ -20,6 +22,30 @@ const pages: readonly FixturePage[] = [
   { id: 'extension', route: 'fixture-route', title: '扩展页面' },
 ];
 
+function GenericPluginCatalog() {
+  return (
+    <Tabs
+      className={panes.pluginTabs ?? ''}
+      activeKey="catalog"
+      items={[
+        {
+          key: 'catalog',
+          label: '扩展目录',
+          children: (
+            <div className={panes.tabBody ?? ''} data-tab-body="fixture">
+              <section data-first-segment="plugins" data-rhythm-segment>
+                运行时扩展
+              </section>
+              <section data-rhythm-segment>工作区扩展</section>
+              <section data-rhythm-segment>用户扩展</section>
+            </div>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
 function Page(props: FixturePage) {
   return (
     <section
@@ -30,7 +56,11 @@ function Page(props: FixturePage) {
       <AppWorkbar route={props.route} routeTitle={props.title} connected />
       <div className={shell.body} data-page-body={props.id}>
         <div data-page-span={props.id} style={{ minHeight: 1040, width: '100%' }}>
-          <div data-first-segment={props.id}>通用宿主正文</div>
+          {props.id === 'plugins' ? (
+            <GenericPluginCatalog />
+          ) : (
+            <div data-first-segment={props.id}>通用宿主正文</div>
+          )}
           <div data-nested-region={props.id} style={{ minHeight: 980 }}>
             页面内容由宿主正文槽统一滚动。
           </div>

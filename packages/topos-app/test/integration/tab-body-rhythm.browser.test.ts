@@ -63,7 +63,51 @@ async function geometry() {
   );
 }
 
+async function tabRhythm() {
+  return page.locator('[data-pane="plugins"]').evaluate((host) => {
+    const nav = host.querySelector<HTMLElement>('.ant-tabs-nav');
+    const content = host.querySelector<HTMLElement>('.ant-tabs-content-active');
+    const column = host.querySelector<HTMLElement>('[data-tab-body="fixture"]');
+    if (nav === null || content === null || column === null) {
+      throw new Error('通用插件目录缺少平台页签结构');
+    }
+    const segments = Array.from(
+      column.querySelectorAll<HTMLElement>(':scope > [data-rhythm-segment]'),
+    );
+    const gap = Number.parseFloat(getComputedStyle(column).rowGap);
+    const first = segments[0];
+    if (first === undefined) {
+      throw new Error('通用插件目录缺少正文分段');
+    }
+    return {
+      contentChildren: content.children.length,
+      gap,
+      firstSegment: first.getBoundingClientRect().top - nav.getBoundingClientRect().bottom,
+      jumps: segments.slice(1).map((segment, index) => {
+        const previous = segments[index]!;
+        return segment.getBoundingClientRect().top - previous.getBoundingClientRect().bottom;
+      }),
+      strayMargins: segments.flatMap((segment) => {
+        const style = getComputedStyle(segment);
+        return Number.parseFloat(style.marginTop) === 0 &&
+          Number.parseFloat(style.marginBottom) === 0
+          ? []
+          : [`${style.marginTop}/${style.marginBottom}`];
+      }),
+    };
+  });
+}
+
 describe('宿主一级页面的最终几何', () => {
+  it('平台页签线到正文与列内每一跳共用同一笔间距', async () => {
+    const rhythm = await tabRhythm();
+    expect(rhythm.contentChildren).toBe(1);
+    expect(rhythm.gap).toBeGreaterThan(0);
+    expect(Math.abs(rhythm.firstSegment - rhythm.gap)).toBeLessThanOrEqual(0.5);
+    expect(rhythm.jumps.every((jump) => Math.abs(jump - rhythm.gap) <= 0.5)).toBe(true);
+    expect(rhythm.strayMargins).toEqual([]);
+  });
+
   it('内置页、插件目录与未知扩展路由的标题带一致', async () => {
     const rows = await geometry();
     const first = rows[0]!;
