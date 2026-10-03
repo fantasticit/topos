@@ -1,3 +1,4 @@
+import type { PluginSurfaceDeclaration } from '@topos/plugin-contract';
 import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
@@ -16,16 +17,7 @@ export function installPluginCatalog(
   catalogs.set(host, catalog);
 }
 
-export interface PluginCatalogSurfaceRow {
-  readonly id: string;
-  readonly title: string;
-  readonly icon: string;
-  readonly slot:
-    'route' | 'settings' | 'transcript-card' | 'composer-addon' | 'conversation-overlay';
-  readonly layout: 'page' | 'workspace' | 'panel' | 'inline';
-  readonly lifecycle: 'runtime' | 'management';
-  readonly conversationVisibility?: 'all' | 'pinned' | undefined;
-}
+export type PluginCatalogSurfaceRow = Omit<PluginSurfaceDeclaration, 'entry'>;
 
 export interface PluginCatalogRow {
   readonly id: string;
