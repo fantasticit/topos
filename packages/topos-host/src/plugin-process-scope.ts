@@ -1,0 +1,60 @@
+import type {
+  DuplexProcess,
+  PluginProcessAccess,
+  ProcessLaunch,
+  ProcessSupervisor,
+} from '@topos/plugin-node-api';
+
+export interface PluginProcessScope {
+  readonly access: PluginProcessAccess;
+  close(): Promise<void>;
+}
+
+/** 把组合根共享的监督器切成可独立回收、且不能反向关闭全局监督器的插件作用域。 */
+export function createPluginProcessScope(supervisor: ProcessSupervisor): PluginProcessScope {
+  const active = new Set<DuplexProcess>();
+  const launching = new Set<Promise<void>>();
+  let closed = false;
+  let closing: Promise<void> | undefined;
+
+  const launch = async (options: ProcessLaunch): Promise<DuplexProcess> => {
+    if (closed) {
+      throw new Error('插件进程作用域已关闭。');
+    }
+    let child: DuplexProcess | undefined;
+    const pending = supervisor.launch(options).then(async (launched) => {
+      child = launched;
+      if (closed) {
+        await launched.stop();
+        return;
+      }
+      active.add(launched);
+      void launched.exited.finally(() => active.delete(launched));
+    });
+    launching.add(pending);
+    try {
+      await pending;
+    } finally {
+      launching.delete(pending);
+    }
+    if (child === undefined || closed) {
+      throw new Error('插件进程作用域已关闭。');
+    }
+    return child;
+  };
+
+  const closeAll = async (): Promise<void> => {
+    closed = true;
+    await Promise.allSettled([...launching]);
+    await Promise.allSettled([...active].map((child) => child.stop()));
+    active.clear();
+  };
+
+  return Object.freeze({
+    access: Object.freeze({ launch }),
+    close(): Promise<void> {
+      closing ??= closeAll();
+      return closing;
+    },
+  });
+}

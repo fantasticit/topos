@@ -2,14 +2,21 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   backgroundServiceContribution,
+  type DuplexProcess,
   type PluginBackgroundServiceContext,
+  type ProcessExit,
+  type ProcessSupervisor,
 } from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ToposHost } from '@/host.js';
 import { createPluginBackgroundServices } from '@/plugin-background-services.js';
 
-function hostWith(value: unknown, notices: string[] = []): ToposHost {
+function hostWith(
+  value: unknown,
+  notices: string[] = [],
+  processSupervisor?: ProcessSupervisor,
+): ToposHost {
   const registry = createPluginContributionRegistry();
   registry.register(
     { id: '@fixture/background', version: '1.0.0', generation: 1 },
@@ -28,7 +35,29 @@ function hostWith(value: unknown, notices: string[] = []): ToposHost {
     sessions: { get: vi.fn(() => undefined) },
     emitDesktop: () => undefined,
     onPluginNotice: (line: string) => notices.push(line),
+    processSupervisor,
   } as unknown as ToposHost;
+}
+
+function processFixture() {
+  const children: DuplexProcess[] = [];
+  const stops: ReturnType<typeof vi.fn>[] = [];
+  const supervisor: ProcessSupervisor = {
+    launch: vi.fn(async () => {
+      const stop = vi.fn(async () => undefined);
+      stops.push(stop);
+      const child: DuplexProcess = {
+        exited: new Promise<ProcessExit>(() => undefined),
+        write: vi.fn(async () => undefined),
+        end: vi.fn(),
+        stop,
+      };
+      children.push(child);
+      return child;
+    }),
+    dispose: vi.fn(async () => undefined),
+  };
+  return { children, stops, supervisor };
 }
 
 function startPluginBackgroundServices(host: ToposHost) {
@@ -88,6 +117,83 @@ describe('通用插件后台服务', () => {
     expect(retain).toHaveBeenCalledOnce();
     expect(release).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('只向插件暴露当前插件的进程作用域，停用时在服务关闭后兜底回收', async () => {
+    const fixture = processFixture();
+    const order: string[] = [];
+    fixture.supervisor.launch = vi.fn(async () => {
+      const stop = vi.fn(async () => void order.push('process'));
+      fixture.stops.push(stop);
+      return {
+        exited: new Promise<ProcessExit>(() => undefined),
+        write: vi.fn(async () => undefined),
+        end: vi.fn(),
+        stop,
+      };
+    });
+    const start = vi.fn(async (context: PluginBackgroundServiceContext) => {
+      expect(context.processes).toEqual({ launch: expect.any(Function) });
+      expect(context.processes).not.toHaveProperty('dispose');
+      await context.processes?.launch({
+        command: '/fixture/program',
+        args: [],
+        cwd: '/fixture-home',
+        env: {},
+        stdout: () => undefined,
+        stderr: () => undefined,
+      });
+      return { close: () => void order.push('service') };
+    });
+    const services = startPluginBackgroundServices(
+      hostWith(backgroundServiceContribution(start), [], fixture.supervisor),
+    );
+
+    await services.setEnabledPluginIds(new Set());
+
+    expect(order).toEqual(['service', 'process']);
+    expect(fixture.stops[0]).toHaveBeenCalledOnce();
+    expect(fixture.supervisor.dispose).not.toHaveBeenCalled();
+  });
+
+  it('只回收被停用插件的进程，重新启用后建立新的进程作用域', async () => {
+    const fixture = processFixture();
+    const registry = createPluginContributionRegistry();
+    const launches = new Map<string, () => Promise<DuplexProcess>>();
+    for (const id of ['one', 'two'] as const) {
+      registry.register(
+        { id: `@fixture/${id}`, version: '1.0.0', generation: 1 },
+        'background-service',
+        id,
+        backgroundServiceContribution(async (context) => {
+          launches.set(id, () =>
+            context.processes!.launch({
+              command: `/fixture/${id}`,
+              args: [],
+              cwd: '/fixture-home',
+              env: {},
+              stdout: () => undefined,
+              stderr: () => undefined,
+            }),
+          );
+          await launches.get(id)?.();
+          return { close: () => undefined };
+        }),
+      );
+    }
+    const host = hostWith(null, [], fixture.supervisor) as ToposHost & {
+      pluginContributions: typeof registry;
+    };
+    host.pluginContributions = registry;
+    const services = startPluginBackgroundServices(host);
+
+    await services.setEnabledPluginIds(new Set(['@fixture/two']));
+    expect(fixture.stops.map((stop) => stop.mock.calls.length)).toEqual([1, 0]);
+
+    await services.setEnabledPluginIds(new Set(['@fixture/one', '@fixture/two']));
+    expect(fixture.children).toHaveLength(3);
+    await services.close();
+    expect(fixture.stops.map((stop) => stop.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
   it('单个服务启动失败被隔离并留下诊断', async () => {

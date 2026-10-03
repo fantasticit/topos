@@ -354,6 +354,8 @@ export interface PluginBackgroundServiceContext {
   readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
   readonly agent?: PluginAgentAccess | undefined;
   readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
+  /** 当前插件独占的长进程作用域；停用、重载或宿主收场时由平台兜底回收。 */
+  readonly processes?: import('./process-supervisor.js').PluginProcessAccess | undefined;
 }
 
 export interface PluginBackgroundServiceHandle {

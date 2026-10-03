@@ -35,3 +35,13 @@ export interface ProcessSupervisor {
   launch(options: ProcessLaunch): Promise<DuplexProcess>;
   dispose(): Promise<void>;
 }
+
+/**
+ * 单个插件作用域内可见的长进程能力。
+ *
+ * 插件不能关闭组合根共享的监督器；平台会在插件停用、重载或宿主收场时回收该作用域
+ * 启动的全部句柄。
+ */
+export interface PluginProcessAccess {
+  launch(options: ProcessLaunch): Promise<DuplexProcess>;
+}

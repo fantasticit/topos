@@ -10,6 +10,7 @@ import { createPluginAgentAccess } from './plugin-agent-access.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
 import { createPluginSessionAccess } from './plugin-session-access.js';
 import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
+import { createPluginProcessScope, type PluginProcessScope } from './plugin-process-scope.js';
 
 export interface PluginBackgroundServices {
   start(): void;
@@ -37,7 +38,10 @@ function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
   return typeof (value as Promise<T>).then === 'function';
 }
 
-function backgroundContext(host: ToposHost): PluginBackgroundServiceContext {
+function backgroundContext(
+  host: ToposHost,
+  processScope?: PluginProcessScope,
+): PluginBackgroundServiceContext {
   return Object.freeze({
     home: host.process.home,
     runtime: host.process,
@@ -52,6 +56,7 @@ function backgroundContext(host: ToposHost): PluginBackgroundServiceContext {
     extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
     agent: createPluginAgentAccess(host),
     clientAppearance: createPluginClientAppearanceAccess(host),
+    ...(processScope === undefined ? {} : { processes: processScope.access }),
   });
 }
 
@@ -60,13 +65,14 @@ type Report = (line: string) => void;
 class BackgroundServiceController implements PluginBackgroundServices {
   private readonly handles = new Map<ServiceRecord, PluginBackgroundServiceHandle>();
   private readonly starts = new Map<ServiceRecord, Promise<void>>();
+  private readonly processScopes = new Map<ServiceRecord, PluginProcessScope>();
   private enabledPluginIds: Set<string>;
   private closed = false;
   private closing: Promise<void> | undefined;
 
   constructor(
     private readonly records: readonly ServiceRecord[],
-    private readonly context: PluginBackgroundServiceContext,
+    private readonly host: ToposHost,
     private readonly report: Report,
   ) {
     this.enabledPluginIds = new Set(records.map((record) => record.pluginId));
@@ -98,8 +104,16 @@ class BackgroundServiceController implements PluginBackgroundServices {
     ) {
       return;
     }
+    const processScope =
+      this.host.processSupervisor === undefined
+        ? undefined
+        : createPluginProcessScope(this.host.processSupervisor);
+    if (processScope !== undefined) {
+      this.processScopes.set(record, processScope);
+    }
+    const context = backgroundContext(this.host, processScope);
     try {
-      const result = record.contribution.start(this.context);
+      const result = record.contribution.start(context);
       if (!isPromiseLike(result)) {
         this.handles.set(record, result);
         return;
@@ -108,28 +122,43 @@ class BackgroundServiceController implements PluginBackgroundServices {
         .then(async (handle) => {
           if (this.closed || !this.enabledPluginIds.has(record.pluginId)) {
             await this.closeHandle(record, handle);
+            await this.closeProcessScope(record);
             return;
           }
           this.handles.set(record, handle);
         })
-        .catch((error: unknown) => {
+        .catch(async (error: unknown) => {
           this.report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
+          await this.closeProcessScope(record);
         })
         .finally(() => this.starts.delete(record));
       this.starts.set(record, pending);
     } catch (error: unknown) {
       this.report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
+      const pending = this.closeProcessScope(record).finally(() => this.starts.delete(record));
+      this.starts.set(record, pending);
     }
+  }
+
+  private async closeProcessScope(record: ServiceRecord): Promise<void> {
+    const scope = this.processScopes.get(record);
+    if (scope === undefined) {
+      return;
+    }
+    this.processScopes.delete(record);
+    await scope.close();
   }
 
   private async stop(record: ServiceRecord): Promise<void> {
     await this.starts.get(record);
     const handle = this.handles.get(record);
     if (handle === undefined) {
+      await this.closeProcessScope(record);
       return;
     }
     this.handles.delete(record);
     await this.closeHandle(record, handle);
+    await this.closeProcessScope(record);
   }
 
   retain(): () => void {
@@ -211,5 +240,5 @@ function serviceRecordsOf(host: ToposHost): readonly ServiceRecord[] {
 export function createPluginBackgroundServices(host: ToposHost): PluginBackgroundServices {
   const report =
     host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
-  return new BackgroundServiceController(serviceRecordsOf(host), backgroundContext(host), report);
+  return new BackgroundServiceController(serviceRecordsOf(host), host, report);
 }
