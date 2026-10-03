@@ -3,25 +3,6 @@ import type { SessionContext, SessionEvent } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import type { ExternalTask, TaskEvent } from '@topos/plugin-external-agent';
 import { createExternalPresentation } from '@/external-presentation.js';
-import { readExternalHistory } from '@/external-presentation-recovery.js';
-
-it('外部历史读取跨过 500 条分页边界并包含尾部结果', async () => {
-  const cursors: number[] = [];
-  const source = Array.from({ length: 502 }, (_, index) => ({
-    seq: index + 1,
-    event: { kind: index === 501 ? 'result' : 'state', at: index } as TaskEvent,
-  }));
-  const journal = {
-    async read(_task: ExternalTask, after = 0) {
-      cursors.push(after);
-      return source.filter((row) => row.seq > after).slice(0, 500);
-    },
-  } satisfies Pick<import('@topos/plugin-external-agent').TaskJournal, 'read'>;
-  const records = await readExternalHistory(journal, fixture().task);
-  expect(records).toHaveLength(502);
-  expect(records.at(-1)?.event.kind).toBe('result');
-  expect(cursors).toEqual([0, 500, 502]);
-});
 
 function fixture() {
   const saved: SessionEvent[] = [];

@@ -11,7 +11,6 @@ import {
   createExternalRecovery,
   cleanupExternalResources,
   disposeExternalPool,
-  restoreTurnSummaries,
   sessionCacheKey,
   createExternalAdapters,
   createDirectSubmitter,
@@ -19,7 +18,7 @@ import {
   createExternalMemberTaskRunner,
   createExternalProfileQueries,
   recordExternalCheck,
-  recordExternalSuccess,
+  recoverExternalPresentation,
   readExternalConfig,
   type ExternalTask,
   type AgentProfile,
@@ -40,7 +39,6 @@ import {
   abortConversationSubmissions,
 } from './external-conversation.js';
 import { createExternalPresentation } from './external-presentation.js';
-import { readExternalHistory } from './external-presentation-recovery.js';
 
 const runtimes = new WeakMap<ToposHost, ReturnType<typeof createRuntime>>();
 export function externalRuntimeFor(host: ToposHost) {
@@ -131,7 +129,9 @@ function createRuntime(host: ToposHost) {
   const profiles = async () => (await readExternalConfig(host.process.docs)).profiles;
   const profileQueries = hostProfileQueries(host, supervisor, env, profiles);
   const recovery = createExternalRecovery(() =>
-    recoverExternalPresentation(service.manager, presentation),
+    recoverExternalPresentation(service.manager, presentation, (task, error) =>
+      process.stderr.write(`外部任务 ${task.id} 的文件与过程恢复未完成：${String(error)}\n`),
+    ),
   );
   let closing: Promise<void> | undefined;
   return {
@@ -293,38 +293,6 @@ async function auditExternalTask(
       ? { decision: outcome }
       : { execution: { status: outcome } }),
   });
-}
-
-async function recoverExternalPresentation(
-  manager: ReturnType<typeof createExternalService>['manager'],
-  presentation: ReturnType<typeof createExternalPresentation>,
-) {
-  await manager.recover();
-  for (const task of await manager.repository.list()) {
-    if (
-      task.delivery === 'conversation' &&
-      !['running', 'queued', 'awaiting-authorization'].includes(task.status)
-    ) {
-      try {
-        const records = await readExternalHistory(manager.options.journal, task);
-        const turns = await restoreTurnSummaries(task, records, manager.options.journal);
-        const completed = turns
-          .filter((turn) => turn.status === 'completed' && turn.finishedAt)
-          .at(-1);
-        if (completed?.finishedAt) {
-          await recordExternalSuccess(manager.options.docs, task.profile, completed.finishedAt);
-        }
-        if (JSON.stringify(turns) !== JSON.stringify(task.turns ?? [])) {
-          await manager.repository.patch(task.id, { turns });
-        }
-        const restored = { ...task, turns };
-        await presentation.restoreVersions(restored);
-        await presentation.restoreFiles(restored, records);
-      } catch (error) {
-        process.stderr.write(`外部任务 ${task.id} 的文件与过程恢复未完成：${String(error)}\n`);
-      }
-    }
-  }
 }
 
 function externalEnvironment(host: ToposHost): Record<string, string> {

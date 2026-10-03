@@ -9,32 +9,8 @@ import {
   externalMessageEvent,
   type ExternalTask,
   type TaskEvent,
-  type TaskJournal,
   type ProviderEvent,
 } from '@topos/plugin-external-agent';
-
-export async function readExternalHistory(
-  journal: Pick<TaskJournal, 'read' | 'readAll'>,
-  task: ExternalTask,
-) {
-  if (journal.readAll) {
-    return journal.readAll(task);
-  }
-  const records: { seq: number; event: TaskEvent }[] = [];
-  let after = 0;
-  for (;;) {
-    const batch = await journal.read(task, after);
-    if (batch.length === 0) {
-      return records;
-    }
-    const last = batch.at(-1)!.seq;
-    if (last <= after) {
-      throw new Error('外部日志读取游标未前进。');
-    }
-    records.push(...batch);
-    after = last;
-  }
-}
 interface RecoveryPort {
   readonly openSession: (workspace: string, session: string) => Promise<SessionContext>;
   readonly record: (task: ExternalTask, events: readonly AgentEvent[]) => Promise<void>;
