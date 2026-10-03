@@ -12,8 +12,15 @@ const pending: PendingRequest = {
     type: 'input',
     prompt: '连接服务',
     configuration: {
-      kind: 'mcp',
-      service: { serverId: 'research', name: '资料检索', toolPatterns: ['mcp__research__search*'] },
+      pluginId: '@topos/plugin-mcp',
+      surfaceId: 'setup-request',
+      payload: {
+        service: {
+          serverId: 'research',
+          name: '资料检索',
+          toolPatterns: ['mcp__research__search*'],
+        },
+      },
     },
     choices: [
       { id: 'ready', label: '继续' },

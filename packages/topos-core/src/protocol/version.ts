@@ -401,7 +401,8 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *   补写发生时刻。模型请求、工具调用与审批等待记录真实端到端耗时；旧日志缺字段时
  *   新端不按相邻事件推算。老端忽略新增字段，既有事件判定不变。
  */
-export const PROTOCOL_MINOR_VERSION = 34;
+/** 35：输入请求的配置界面改为插件 + surface + 不透明载荷，删除 core 的 MCP 领域类型。 */
+export const PROTOCOL_MINOR_VERSION = 35;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

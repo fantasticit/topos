@@ -268,16 +268,21 @@ export interface InputChoice {
   readonly label: string;
 }
 
-/** 用户可配置的外部服务需求；不含连接地址或凭据。 */
-export interface McpServiceRequirement {
-  readonly serverId: string;
-  readonly name: string;
-  readonly toolPatterns: readonly string[];
+/**
+ * 插件拥有的输入配置界面描述。
+ *
+ * 平台只按插件与 surface 标识路由，绝不解释 `payload`。插件未安装或旧客户端不认识
+ * 该 surface 时，仍可按 InputRequest 的 choices / 自由文本完成降级应答。
+ */
+export interface InputRequestConfiguration {
+  readonly pluginId: string;
+  readonly surfaceId: string;
+  readonly payload: unknown;
 }
 
 export interface InputRequest {
-  /** v1.26：在任务内配置服务，旧客户端仍可按 choices 应答。 */
-  readonly configuration?: { readonly kind: 'mcp'; readonly service: McpServiceRequirement };
+  /** v1.35：插件输入 surface；旧客户端仍可按 choices / 自由文本应答。 */
+  readonly configuration?: InputRequestConfiguration;
   readonly type: 'input';
   readonly prompt: string;
   /** 给定选项时界面可渲染成选择题；为空则是自由文本。 */

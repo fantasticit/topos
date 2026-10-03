@@ -205,8 +205,8 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 「按工具授权」——`ApprovalMatcher` 的 `tool`，推到 32。
     // 「单次请求有多大」——`run.settled.peakInputTokens`，推到 33；
     // 「新会话时间事实」——会话事件 `durationMs` 与组合根落盘时刻，推到 34。
-    expect(PROTOCOL_MINOR_VERSION).toBe(34);
-    // v1.26：输入请求携带外部服务配置入口。
+    expect(PROTOCOL_MINOR_VERSION).toBe(35);
+    // v1.35：输入请求配置入口改为插件 surface，不再由 core 声明外部服务领域结构。
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);
   });

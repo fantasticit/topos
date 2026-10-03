@@ -69,3 +69,9 @@ export interface McpServerBase {
   readonly connectTimeoutMs?: number | undefined;
   readonly callTimeoutMs?: number | undefined;
 }
+
+export interface McpServiceRequirement {
+  readonly serverId: string;
+  readonly name: string;
+  readonly toolPatterns: readonly string[];
+}

@@ -1,12 +1,18 @@
 import { join } from 'node:path';
 
 import type { InputResponder } from '@topos/core';
-import type { McpServiceRequirement } from '@topos/core/protocol';
 import type { PluginRunPreparation, PluginRunPreparationContext } from '@topos/plugin-node-api';
 
 import { connectorRegistryOf, managedMcpClientFactory } from './managed-client.js';
 import { readMcpConfig } from './manage.js';
+import {
+  MCP_EXPERT_EXTENSION_KEY,
+  mcpServiceRequirementsOf,
+  type McpServiceRequirement,
+} from './requirements.js';
 import { openMcpRuntime } from './runtime.js';
+
+const MCP_SETUP_SURFACE_ID = 'setup-request';
 
 function reviewedKey(context: PluginRunPreparationContext): string {
   return join(context.workspace.scope.paths.sessions, context.sessionId, 'mcp-setup-reviewed.json');
@@ -47,7 +53,7 @@ export async function planMcpRunPreparation(
   const selected = context.expertPackages.find(
     (entry) => entry.manifest.id === context.selectedExpertPackageId,
   );
-  const services = selected?.manifest.mcpServices ?? [];
+  const services = mcpServiceRequirementsOf(selected?.manifest.extensions ?? {});
   if (services.length === 0) {
     return undefined;
   }
@@ -116,7 +122,11 @@ export async function waitForMcpServices(
         {
           type: 'input',
           prompt: `此任务需要连接「${service.name}」。请配置服务地址或启动命令，连接通过后将自动继续原任务。也可暂时跳过，先完成不依赖此服务的部分。`,
-          configuration: { kind: 'mcp', service },
+          configuration: {
+            pluginId: MCP_EXPERT_EXTENSION_KEY,
+            surfaceId: MCP_SETUP_SURFACE_ID,
+            payload: { service },
+          },
           choices: [
             { id: 'ready', label: '已配置，检查并继续' },
             { id: 'skip', label: '暂时跳过' },

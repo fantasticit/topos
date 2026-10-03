@@ -26,6 +26,12 @@ export {
 
 export const MCP_PLUGIN_ID = '@topos/plugin-mcp';
 
+export {
+  MCP_EXPERT_EXTENSION_KEY,
+  mcpServiceRequirementsOf,
+  type McpServiceRequirement,
+} from './requirements.js';
+
 export { exposedToolName } from './tool-name.js';
 export { MCP_SERVER_ID_PATTERN, isMcpServerId, mcpServerIdOfName } from './server-id.js';
 export { mcpToolResult, stableJson } from './result.js';

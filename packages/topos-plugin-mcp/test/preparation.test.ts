@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { serviceToolsAvailable, waitForMcpServices } from '@/preparation.js';
+import { MCP_EXPERT_EXTENSION_KEY, mcpServiceRequirementsOf } from '@/requirements.js';
 
 const service = {
   serverId: 'research',
@@ -14,7 +15,11 @@ describe('任务内服务配置', () => {
     const ask = vi.fn().mockResolvedValue({ outcome: 'answered', choiceId: 'ready' });
     await waitForMcpServices([service], { probe, ask, signal: new AbortController().signal });
     expect(probe).toHaveBeenCalledTimes(2);
-    expect(ask.mock.calls[0]?.[0].configuration.service).toEqual(service);
+    expect(ask.mock.calls[0]?.[0].configuration).toEqual({
+      pluginId: MCP_EXPERT_EXTENSION_KEY,
+      surfaceId: 'setup-request',
+      payload: { service },
+    });
     ask.mockClear();
     await waitForMcpServices([service], {
       probe: async () => true,
@@ -51,6 +56,33 @@ describe('任务内服务配置', () => {
       signal: new AbortController().signal,
     });
     expect(unavailable).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('专家包 MCP 扩展声明', () => {
+  const parse = (value: unknown) => mcpServiceRequirementsOf({ [MCP_EXPERT_EXTENSION_KEY]: value });
+
+  it('只读取插件自己的命名空间，缺席时为空表', () => {
+    expect(parse({ services: [service] })).toEqual([service]);
+    expect(mcpServiceRequirementsOf({ '@topos/plugin-example': { services: [service] } })).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    null,
+    [],
+    {},
+    { services: [null] },
+    { services: [{ ...service, serverId: '../x' }] },
+    { services: [{ ...service, name: '' }] },
+    { services: [{ ...service, toolPatterns: [] }] },
+    { services: [{ ...service, toolPatterns: ['mcp__other__*'] }] },
+    { services: [{ ...service, toolPatterns: ['mcp__research__*search'] }] },
+    { services: [{ ...service, command: 'untrusted' }] },
+    { services: [service, service] },
+  ])('拒绝畸形、跨命名空间或可执行的声明 %j', (value) => {
+    expect(() => parse(value)).toThrow();
   });
 });
 

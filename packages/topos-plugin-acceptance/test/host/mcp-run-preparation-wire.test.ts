@@ -141,7 +141,11 @@ describe('插件运行准备接入真实队列', () => {
         await expect.poll(() => host.sessions.require('independent').phase).toBe('idle');
         const pending = host.requests.list('setup')[0]!;
         expect(pending.request).toMatchObject({
-          configuration: { service: { serverId: 'search' } },
+          configuration: {
+            pluginId: '@topos/plugin-mcp',
+            surfaceId: 'setup-request',
+            payload: { service: { serverId: 'search' } },
+          },
         });
         await pluginCall(host, 'mcp.upsert', {
           server: {

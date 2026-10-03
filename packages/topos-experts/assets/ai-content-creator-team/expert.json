@@ -169,20 +169,20 @@
       "role": "member"
     }
   ],
-  "mcpServices": [
-    {
-      "serverId": "media",
-      "name": "媒体处理服务",
-      "toolPatterns": [
-        "mcp__media__*"
-      ]
-    },
-    {
-      "serverId": "search",
-      "name": "网页检索服务",
-      "toolPatterns": [
-        "mcp__search__*"
+  "extensions": {
+    "@topos/plugin-mcp": {
+      "services": [
+        {
+          "serverId": "media",
+          "name": "媒体处理服务",
+          "toolPatterns": ["mcp__media__*"]
+        },
+        {
+          "serverId": "search",
+          "name": "网页检索服务",
+          "toolPatterns": ["mcp__search__*"]
+        }
       ]
     }
-  ]
+  }
 }

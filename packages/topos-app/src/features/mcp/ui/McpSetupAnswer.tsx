@@ -1,10 +1,10 @@
 import { Alert, Button, Space, Spin } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import type { InputRequest, McpServiceRequirement } from '@topos/core/protocol';
+import type { InputRequest } from '@topos/core/protocol';
 import { McpEditor, emptyMcpEditor, mcpEditorOf, type McpEditorState } from './McpEditor.js';
 import { messageOf } from '../model/mcp-view-helpers.js';
 import type { McpPort } from '../model/mcp-port.js';
-import type { McpServerRow } from '../model/mcp-types.js';
+import type { McpServerRow, McpServiceRequirement } from '../model/mcp-types.js';
 import styles from './mcp-setup-answer.module.css';
 
 export function McpSetupAnswer(props: {
