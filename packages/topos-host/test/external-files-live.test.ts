@@ -28,7 +28,7 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     content,
     wait,
   });
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');
@@ -174,7 +174,7 @@ it('只有正文文件链接也发布原生产物并记录真实交付，宿主�
     content: 'SHELL_FILE',
     linkOnly: true,
   });
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');

@@ -200,7 +200,9 @@
   - [x] 消息通道 route 与固定会话 conversation-overlay 已迁入插件自构建的两个隔离 HTML 入口；App 删除助理设置页、通道组件、DTO、九项 control 适配器与视觉夹具，只保留 catalog 驱动的通用 surface host。打开固定会话只经严格校验工作区归属的 `conversation.open`；固定会话覆盖层由通用 `conversationVisibility: pinned` 声明筛选。跨插件连接器目录改为 manifest `catalogs` + Node `catalog` 贡献，Host 只做唯一活动所有者与声明/注册对账，App 不再解析连接器 DTO。插件真实双入口构建通过，App/Host/contract/runtime 定向用例与插件全套用例覆盖接线；浏览器闭包及 App 领域字节扫描用于阻止回流。
   - [x] 最后一段平台静态知识已清零：消息通道 capability key、catalog id 与 provider slot 继续由插件自有 manifest/入口持有，避免改名破坏既有停用偏好与插件间槽契约；App 一级路由改成领域无关的 `plugins`，`catalog.read` 用 `{ kind: 'plugin', id }` 转发任意 manifest 目录，不再特判消息通道；core 旧内核清单、Host/CLI/App 授信夹具、五平台独立 `connectors` 领域键及 App 旧页面符号全部删除。插件 27 份 85 条、三个 provider 共 20 份 73 条、core 4 份 76 条、App 11 份 166 条、CLI 18 条、Host 23 条、contract 2 条及五平台所有权门禁通过，受影响包类型检查通过。把目录转发临时写死后 App Wire 精确红 1 条；向 App 放回旧 `ConnectorsPane` 页面符号后零侵入门禁精确红 1 条；两处均逐字节还原并复验通过。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
+  - [x] 桌宠安装工具的用户数据根改由插件 `run` contribution 从通用工作区上下文自行物化；Host 删除 capability key、配置口袋与工具工厂的三处专用装配。真实发行目录纵切证明工具随插件启用进入模型、随停用撤销；插件入口/物化行为共 74 条、Host 类型检查与独立 Wire 通过。独立 companion、旧目录 RPC 及 App/Desktop 专用实现仍待迁出，因此 7.10 保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
+  - [x] 长活双向进程协议已从外部 Agent 插件提升到 `@topos/plugin-node-api`；Host/CLI 的注入口统一改名为领域无关的 `processSupervisor`，外部 Agent 仅兼容转出公共类型。平台所有权门禁新增旧领域命名扫描并由 26 处 Red 收敛到零，四包类型检查通过。Node backend、作用域回收与插件 runtime 尚待迁移，因此 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

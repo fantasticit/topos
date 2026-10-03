@@ -11,7 +11,7 @@ afterEach(() => vi.restoreAllMocks());
 it('恢复失败可重试，清理失败也释放监督器与会话；原生列表不被恢复错误阻断', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-recovery-close-'));
   const supervisor = { launch: vi.fn(), dispose: vi.fn(async () => undefined) };
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: supervisor });
   try {
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('native', 'workspace');

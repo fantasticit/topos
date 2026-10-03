@@ -163,7 +163,7 @@ it('落定的任务：按会话与工作区筛选、日志游标、未记录的�
   const project = path.join(home, 'project');
   await mkdir(project);
   const fixture = mixedSupervisor(createNodeProcessSupervisor());
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作区');
     host.selectWorkspace('workspace');
@@ -276,7 +276,7 @@ it('任务还在跑时，审阅差异与合入先被拦下，取消则真的把�
   const project = path.join(home, 'project');
   await mkdir(project);
   const fixture = mixedSupervisor(createNodeProcessSupervisor(), true);
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作区');
     host.selectWorkspace('workspace');

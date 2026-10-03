@@ -34,7 +34,7 @@ interface ListedConfig {
 
 it('检查过的结论连同观测时刻落进配置，重新列出时仍在', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-check-'));
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: missingSupervisor() });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: missingSupervisor() });
   try {
     const before = (await handleExternalAgent(host, 'external-agent.list', {})) as ListedConfig;
     expect(before.checks).toEqual([]);

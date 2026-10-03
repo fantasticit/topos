@@ -58,7 +58,7 @@ export async function tryExternalRun(
     project: args.project,
     authorizeTask: args.authorizeExternalTask,
     showAuthorization: deps.io.err,
-    supervisor: deps.externalSupervisor,
+    supervisor: deps.processSupervisor,
   });
   try {
     if (prompt === undefined || prompt.trim() === '') {

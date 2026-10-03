@@ -44,6 +44,7 @@ const ASSISTANT_CHANNEL_OWNED_IDENTIFIERS = [
   'LazyConnectorsPane',
 ] as const;
 const ASSISTANT_CHANNEL_OWNED_STRING_LITERALS = ['assistants'] as const;
+const EXTERNAL_AGENT_PLATFORM_IDENTIFIERS = ['externalSupervisor'] as const;
 const TEXT_EXTENSIONS = new Set([
   '.cjs',
   '.css',
@@ -186,6 +187,20 @@ describe('已迁移插件的平台零侵入门禁', () => {
           file: path.relative(WORKSPACE_ROOT, file),
           identifier,
         }));
+      });
+    });
+
+    expect(leaks).toEqual([]);
+  });
+
+  it('通用进程监管注入口不以外部 Agent 领域命名', () => {
+    const leaks = PLATFORM_PACKAGES.flatMap((packageName) => {
+      const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+      return textFilesIn(root).flatMap((file) => {
+        const text = readFileSync(file, 'utf8');
+        return EXTERNAL_AGENT_PLATFORM_IDENTIFIERS.filter((identifier) =>
+          containsIdentifier(text, identifier),
+        ).map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
       });
     });
 

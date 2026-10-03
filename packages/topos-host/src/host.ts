@@ -8,7 +8,8 @@ import { listHostSessions } from './session-list.js';
 import { closeExternalRuntime, disposeExternalRuntime } from './external-agent-runtime.js';
 import { disposeUploads } from './upload-stream.js';
 import { configureExternalSession, withSessionEngine } from './external-agent-session.js';
-import type { ExternalSessionSelection, ProcessSupervisor } from '@topos/plugin-external-agent';
+import type { ExternalSessionSelection } from '@topos/plugin-external-agent';
+import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import { routeExternalUserInput } from './external-conversation.js';
 import { externalQueueOf, refreshExternalQueue } from './external-agent-queue.js';
 import { randomUUID } from 'node:crypto';
@@ -121,7 +122,7 @@ export type FrameListener = (envelope: AgentEnvelope) => void;
 export type { RunDriver, RunSubmit } from './types.js';
 
 export class ToposHost {
-  readonly externalSupervisor: ProcessSupervisor | undefined;
+  readonly processSupervisor: ProcessSupervisor | undefined;
   readonly userId: string;
   readonly process: ProcessContext;
   readonly sessions = createSessionTable();
@@ -189,7 +190,7 @@ export class ToposHost {
   private readonly stopPumping: () => void;
 
   constructor(options: HostOptions) {
-    this.externalSupervisor = options.externalSupervisor;
+    this.processSupervisor = options.processSupervisor;
     this.userId = options.userId ?? DEFAULT_USER_ID;
     this.process = createHostProcessContext(options);
     this.security = createHostSecurity(this.process, this.userId);

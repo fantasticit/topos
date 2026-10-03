@@ -15,7 +15,7 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
     home,
     homedir: home,
     env: { ...process.env },
-    externalSupervisor: fixture.supervisor(),
+    processSupervisor: fixture.supervisor(),
   });
   try {
     await host.createWorkspace('workspace', '工作空间');

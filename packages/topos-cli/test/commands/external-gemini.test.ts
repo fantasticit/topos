@@ -54,7 +54,7 @@ it('CLI无主模型运行Gemini并从保存的绑定恢复，不重复创建CLI�
       io: { out: (_text: string) => {}, err: (_text: string) => {} },
       env: { AGENT_HOME: home },
       homedir: home,
-      externalSupervisor: supervisor,
+      processSupervisor: supervisor,
       connect: async () => {
         throw new Error('不能依赖主模型');
       },

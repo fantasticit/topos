@@ -45,7 +45,7 @@ it('检查中换程序后，旧结果拒绝写回且新配置仍可重新检查'
   const host = new ToposHost({
     home,
     homedir: home,
-    externalSupervisor: {
+    processSupervisor: {
       ...native,
       async launch(options) {
         if (options.command === 'old-cli' && options.args.includes('--help')) {

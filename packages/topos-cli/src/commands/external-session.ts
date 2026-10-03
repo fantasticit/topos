@@ -7,8 +7,8 @@ import {
   externalAuthorizationRequest,
   readExternalBinding,
   waitExternalConversation,
-  type ProcessSupervisor,
 } from '@topos/plugin-external-agent';
+import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import { createInProcessTransportPair } from '../transport/inproc.js';
 import type { ReplSession, TurnSpec } from '../repl/types.js';
 import type { EnvTable } from './config.js';

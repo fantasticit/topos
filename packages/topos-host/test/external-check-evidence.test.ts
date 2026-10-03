@@ -28,7 +28,7 @@ it('检查 RPC 返回持久化融合结果，未知探测不撤下已验证的�
     },
     async dispose() {},
   };
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: supervisor });
   const profile: AgentProfile = {
     id: 'gemini',
     name: 'Gemini',

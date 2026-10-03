@@ -14,7 +14,7 @@ it('无主模型时在当前对话@Antigravity、跨Agent共享历史、恢复�
     name: 'proof.txt',
     content: 'PROOF',
   });
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');

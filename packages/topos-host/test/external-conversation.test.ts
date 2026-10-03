@@ -21,7 +21,7 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
     undefined,
     'CODEX_TEST_ERROR',
   );
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作空间');
     host.selectWorkspace('workspace');
@@ -57,7 +57,7 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
 it('原生队列放行使用提交时的文件副本，公开快照只携带执行目录', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-snapshot-'));
   const fixture = mixedSupervisor(createNodeProcessSupervisor());
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作空间');
     host.selectWorkspace('workspace');
@@ -113,7 +113,7 @@ it('停止后保留会话占用，直到 Provider 真实退出并完成结算', 
     release = resolve;
   });
   const fixture = mixedSupervisor(createNodeProcessSupervisor(), true, exitGate);
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作空间');
     host.selectWorkspace('workspace');
@@ -148,7 +148,7 @@ it('停止后保留会话占用，直到 Provider 真实退出并完成结算', 
 it.each([false, true])('未另选目录时直接使用工作区文件根（自定义根：%s）', async (custom) => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-root-'));
   const fixture = mixedSupervisor(createNodeProcessSupervisor());
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace(
       'workspace',
@@ -178,7 +178,7 @@ it.each([false, true])('未另选目录时直接使用工作区文件根（自�
 it('非法目录在提交应答前拒绝，保留客户端原请求用于修正重试', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-invalid-'));
   const fixture = mixedSupervisor(createNodeProcessSupervisor());
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作空间');
     host.selectWorkspace('workspace');
@@ -209,7 +209,7 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
   const project = path.join(home, 'project');
   await mkdir(project);
   const fixture = mixedSupervisor(createNodeProcessSupervisor(), true);
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作空间');
     host.selectWorkspace('workspace');
@@ -260,7 +260,7 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
 it('原生运行中收到 @ 指令只入原队列，不覆盖原生停止处理器', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-native-'));
   const fixture = mixedSupervisor(createNodeProcessSupervisor());
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   let stopped = false;
   try {
     await host.createWorkspace('workspace', '工作空间');
@@ -289,7 +289,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
   const project = path.join(home, 'project');
   await mkdir(project);
   const fixture = mixedSupervisor(createNodeProcessSupervisor());
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作空间');
     host.selectWorkspace('workspace');

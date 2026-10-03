@@ -135,7 +135,7 @@ let nextId = 0;
 /**
  * 一台宿主：假 `claude` 架在进程监督器上，主模型换成记账用的传输层。
  *
- * **不走 `withHost`**：那个夹具没有交出 `externalSupervisor` 这一格，而本组用例
+ * **不走 `withHost`**：那个夹具没有交出 `processSupervisor` 这一格，而本组用例
  * 要验的恰恰是"命令行那一侧收到了什么"。其余几样（临时家目录、收场顺序）照抄
  * `external-conversation.test.ts` 那一串。
  */
@@ -152,7 +152,7 @@ async function withRig(
     homedir: home,
     env: {},
     transport,
-    externalSupervisor: fixture.supervisor,
+    processSupervisor: fixture.supervisor,
   });
   try {
     await host.upsertModel(SAMPLE_PROFILE, 'secret-key');

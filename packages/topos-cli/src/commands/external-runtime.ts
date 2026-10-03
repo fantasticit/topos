@@ -17,11 +17,11 @@ import {
   createExternalAdapters,
   readExternalConfig,
   checkExternalProfile,
-  type ProcessSupervisor,
   type ExternalTask,
   type ProviderEvent,
   type AgentProfile,
 } from '@topos/plugin-external-agent';
+import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import {
   createNodeProcessSupervisor,
   isExternalProcessAlive,

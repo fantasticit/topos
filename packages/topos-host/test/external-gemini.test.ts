@@ -15,7 +15,7 @@ it('无主模型时在当前对话@Gemini、跨Agent共享历史、恢复同一C
     name: 'proof.txt',
     content: 'PROOF',
   });
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await handleExternalAgent(host, 'external-agent.upsert', {
       profile: {

@@ -61,7 +61,7 @@ describe('桌面外部引擎接线', () => {
         };
       },
     };
-    const host = new ToposHost({ home, homedir: home, externalSupervisor: supervisor });
+    const host = new ToposHost({ home, homedir: home, processSupervisor: supervisor });
     try {
       await host.createWorkspace('workspace', '工作空间');
       host.selectWorkspace('workspace');

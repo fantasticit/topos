@@ -57,6 +57,11 @@
       "events": [],
       "interceptors": [],
       "backgroundServices": [],
+      "runs": [
+        {
+          "id": "desktop-pet.runtime"
+        }
+      ],
       "providedSlots": [],
       "consumedSlots": []
     }

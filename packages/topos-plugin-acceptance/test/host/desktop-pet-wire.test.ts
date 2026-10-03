@@ -1,0 +1,75 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { DESKTOP_PET_INSTALL_TOOL_NAME } from '@topos/plugin-desktop-pet';
+
+import { writeDisabledCapabilities } from '@/capability-state.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
+
+const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-desktop-pet']));
+});
+
+afterAll(async () => {
+  await plugins?.dispose();
+});
+
+function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  return {
+    id: 'desktop-pet-recording',
+    requests,
+    async *stream(request): AsyncIterable<ModelStreamChunk> {
+      requests.push(request);
+      yield { type: 'message_start', messageId: 'desktop-pet-message' };
+      yield { type: 'text_delta', text: '已处理。' };
+      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+async function toolNames(disabled: boolean): Promise<readonly string[]> {
+  const transport = recordingTransport();
+  await withHost(
+    async (host) => {
+      await provisionModel(host);
+      if (disabled) {
+        await writeDisabledCapabilities(host.process.docs, new Set(['desktop-pet']));
+      }
+      await openWorkspace(host);
+      await host.createSession('desktop-pet-wire', 'w1');
+      const idle = new Promise<void>((resolve) => {
+        const stop = host.onEnvelope((envelope) => {
+          if (envelope.type === 'status' && envelope.phase === 'idle') {
+            stop();
+            resolve();
+          }
+        });
+      });
+      await host.submit('desktop-pet-wire', '创建一个角色资源包', 'workspace-write');
+      await idle;
+    },
+    {
+      transport,
+      pluginCatalog: plugins.host.catalog,
+      pluginContributions: plugins.host.registry,
+    },
+  );
+  return (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
+}
+
+describe('桌面宠物插件经通用宿主边界接线', () => {
+  it('安装工具只由插件目录贡献，并随能力停用撤销', async () => {
+    await expect(toolNames(false)).resolves.toContain(DESKTOP_PET_INSTALL_TOOL_NAME);
+    await expect(toolNames(true)).resolves.not.toContain(DESKTOP_PET_INSTALL_TOOL_NAME);
+  });
+});

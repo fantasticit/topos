@@ -48,7 +48,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
   const project = path.join(home, 'project');
   await mkdir(project);
   const fixture = mixedSupervisor(createNodeProcessSupervisor(), true);
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace', '工作区');
     host.selectWorkspace('workspace');

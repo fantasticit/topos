@@ -4,7 +4,11 @@ import {
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
 
-import { desktopPetToolExtension } from './runtime.js';
+import {
+  DESKTOP_PET_RUN_CONTRIBUTION,
+  desktopPetRunContribution,
+  desktopPetToolExtension,
+} from './runtime.js';
 import { DESKTOP_PET_CONTROL_METHODS, desktopPetControl } from './control.js';
 import { DESKTOP_PET_INSTALL_TOOL_NAME } from './tool.js';
 import { DESKTOP_PET_COMPOSER_SURFACE, DESKTOP_PET_SETTINGS_SURFACE } from './surfaces.js';
@@ -14,6 +18,7 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of DESKTOP_PET_CONTROL_METHODS) {
       registrar.register('control', method, desktopPetControl);
     }
+    registrar.register('run', DESKTOP_PET_RUN_CONTRIBUTION, desktopPetRunContribution);
     registrar.register(
       'tool',
       DESKTOP_PET_INSTALL_TOOL_NAME,

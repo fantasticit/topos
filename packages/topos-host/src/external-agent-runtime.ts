@@ -159,7 +159,7 @@ export function memberTaskRunnerOf(
 }
 
 function createRuntime(host: ToposHost) {
-  const supervisor = host.externalSupervisor ?? createNodeProcessSupervisor();
+  const supervisor = host.processSupervisor ?? createNodeProcessSupervisor();
   const env = externalEnvironment(host);
   const sessions = new Map<string, Promise<SessionContext>>();
   const workJournals = new Map<string, ServerJournal>();

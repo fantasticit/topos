@@ -3,7 +3,7 @@
  * 与"装起来之后怎么干活"本来就是两件事。
  */
 import type { ModelTransport, PluginTrustPrompt, SandboxSelector } from '@topos/core';
-import type { ProcessSupervisor } from '@topos/plugin-external-agent';
+import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 /*
@@ -15,7 +15,7 @@ import type { ConfiguredOfficePreviewOptions } from './office-preview.js';
 
 export interface HostOptions {
   readonly pluginContributions?: PluginContributionRegistry;
-  readonly externalSupervisor?: ProcessSupervisor;
+  readonly processSupervisor?: ProcessSupervisor;
   readonly home: string;
   /**
    * 用户主目录（`~`）。新建工作空间的缺省落点 `~/topos/<id>` 从它算。

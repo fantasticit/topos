@@ -30,7 +30,7 @@ it.each(['claude', 'codex', 'gemini', 'antigravity'] as const)(
     const host = new ToposHost({
       home,
       homedir: home,
-      externalSupervisor: {
+      processSupervisor: {
         dispose: () => native.dispose(),
         launch: (options) =>
           native.launch(
@@ -97,7 +97,7 @@ it('手工输入 @ 不能绕过旧版能力检查，实际任务进程不得启�
   const host = new ToposHost({
     home,
     homedir: home,
-    externalSupervisor: {
+    processSupervisor: {
       dispose: () => native.dispose(),
       launch: (options) =>
         native.launch(

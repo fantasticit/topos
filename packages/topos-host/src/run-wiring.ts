@@ -37,7 +37,6 @@ import {
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
-import { DESKTOP_PET_CONFIG_KEY, desktopPetToolExtension } from '@topos/plugin-desktop-pet';
 import {
   ARTIFACT_CONFIG_KEY,
   artifactPromptFlags,
@@ -227,8 +226,6 @@ interface WiringFacts {
   readonly enabledPluginIds: ReadonlySet<string>;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
   readonly memoryOrganizer: MemoryOrganizer | undefined;
-  /** 桌面宠物工具与配置口袋同进同出；停用时模型侧也没有宠物能力。 */
-  readonly desktopPet: boolean;
   /**
    * 这一次装配面对的那批专家：**工作区 > 用户级 > 包自带 > 内核插件**。
    *
@@ -405,7 +402,6 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      */
     ...models,
     enabledPluginIds: pluginIdsForEnabledCapabilities(input.host, enabled),
-    desktopPet: enabled.has('desktop-pet'),
   };
 }
 
@@ -576,7 +572,6 @@ function extensionsOf(
      * 同时一个谁也不用的目录被开成可写根。
      */
     [ARTIFACT_CONFIG_KEY]: HOST_ARTIFACT_CONFIG,
-    ...(facts.desktopPet ? { [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home } } : {}),
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
     [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: () => input.host.emitCatalog() },
@@ -786,7 +781,6 @@ async function pluginWiringOf(
              * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
              */
             artifactToolExtension(),
-            desktopPetToolExtension(),
             /*
              * 溢出内容的回读（`blob_read`）。跟着溢出策略走，而溢出**默认装上**——
              * 不装的话一次 `yes` 就能把上下文撑爆。本宿主不给 `SPILL_CONFIG_KEY`，

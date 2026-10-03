@@ -53,7 +53,7 @@ it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入�
       };
     },
   };
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: supervisor });
   const envelopes: AgentEnvelope[] = [];
   const listener = (event: AgentEnvelope) => envelopes.push(event);
   host.onEnvelope(listener);

@@ -47,7 +47,7 @@ import { openReplSession } from './repl-session.js';
 import { mountReplUi } from './repl-tui.js';
 import { mountInkTui, type MountTui } from './tui.js';
 import type { CliIo } from '../cli.js';
-import type { ProcessSupervisor } from '@topos/plugin-external-agent';
+import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 import { tryExternalRun } from './external-run.js';
 
@@ -83,7 +83,7 @@ export interface ConnectSpec {
 export type RunConnector = (spec: ConnectSpec) => Promise<RunConnection>;
 
 export interface RunCommandDeps {
-  readonly externalSupervisor?: ProcessSupervisor;
+  readonly processSupervisor?: ProcessSupervisor;
   readonly io: CliIo;
   readonly env: EnvTable;
   readonly connect: RunConnector;

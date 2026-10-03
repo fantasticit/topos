@@ -11,7 +11,7 @@ import { disposeTestHost, tempHome } from '@test/support.js';
 it('正式执行持久化后推送监控版本，工作区查询与宿主重建保持实例隔离', async () => {
   const home = await tempHome();
   const { supervisor } = mixedSupervisor(createNodeProcessSupervisor());
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: supervisor });
   const envelopes: AgentEnvelope[] = [];
   host.onEnvelope((event) => envelopes.push(event));
   try {
@@ -65,7 +65,7 @@ it('正式执行持久化后推送监控版本，工作区查询与宿主重建�
 it('正式 RPC 的暂停与补读受会话作用域约束，恢复不重放已完成任务', async () => {
   const home = await tempHome();
   const fixture = mixedSupervisor(createNodeProcessSupervisor());
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
   try {
     await host.createWorkspace('workspace');
     host.selectWorkspace('workspace');

@@ -26,7 +26,7 @@ it('关闭工作项能力后，直接外部执行在任何进程启动前拒绝'
     const result = await runCommand(args, {
       io: { out() {}, err() {} },
       env: { TOPOS_HOME: home, TOPOS_WORK: '0' },
-      externalSupervisor: {
+      processSupervisor: {
         async dispose() {},
         async launch() {
           starts += 1;
@@ -100,7 +100,7 @@ it('CLI 经正式参数和提交入口，无主模型配置也能执行及恢复
       io: { out: (text: string) => output.push(text), err: (text: string) => output.push(text) },
       env: { AGENT_HOME: home },
       homedir: home,
-      externalSupervisor: supervisor,
+      processSupervisor: supervisor,
       connect: async () => {
         throw new Error('外部会话不得调用原生连接器');
       },

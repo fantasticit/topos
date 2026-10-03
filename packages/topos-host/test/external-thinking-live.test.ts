@@ -64,7 +64,7 @@ it('真实宿主在正文前推送思考流，思考不混入最终结果和共�
       };
     },
   };
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: supervisor });
+  const host = new ToposHost({ home, homedir: home, processSupervisor: supervisor });
   try {
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');
