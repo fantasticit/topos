@@ -22,11 +22,12 @@ import {
   type AgentProfile,
 } from '@topos/plugin-external-agent';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
+import { createNodeProcessSupervisor } from '@topos/plugin-node-api/node';
 import {
-  createNodeProcessSupervisor,
   isExternalProcessAlive,
   createNodeWorkspaceManager,
   openConfiguredMessageBridge,
+  resolveExternalProgram,
 } from '@topos/plugin-external-agent/node';
 import type { EnvTable } from './config.js';
 import { openWorkspace, openSession } from './runtime-scopes.js';
@@ -38,7 +39,8 @@ export function createCliExternalRuntime(
   env: EnvTable,
   injected?: ProcessSupervisor,
 ) {
-  const supervisor = injected ?? createNodeProcessSupervisor();
+  const supervisor =
+    injected ?? createNodeProcessSupervisor({ resolveProgram: resolveExternalProgram });
   const cleanEnv = Object.fromEntries(
     Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );

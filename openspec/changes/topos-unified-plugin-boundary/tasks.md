@@ -202,8 +202,9 @@
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
   - [x] 桌宠安装工具的用户数据根改由插件 `run` contribution 从通用工作区上下文自行物化；Host 删除 capability key、配置口袋与工具工厂的三处专用装配。真实发行目录纵切证明工具随插件启用进入模型、随停用撤销；插件入口/物化行为共 74 条、Host 类型检查与独立 Wire 通过。独立 companion、旧目录 RPC 及 App/Desktop 专用实现仍待迁出，因此 7.10 保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
-  - [x] 长活双向进程协议已从外部 Agent 插件提升到 `@topos/plugin-node-api`；Host/CLI 的注入口统一改名为领域无关的 `processSupervisor`，外部 Agent 仅兼容转出公共类型。平台所有权门禁新增旧领域命名扫描并由 26 处 Red 收敛到零，四包类型检查通过。Node backend、作用域回收与插件 runtime 尚待迁移，因此 7.11 保持未完成。
-  - [x] 后台贡献不再取得可关闭全局资源的 `ProcessSupervisor`，Node API 只暴露当前插件的 `PluginProcessAccess.launch`；Host 为每次启用建立独占进程作用域，停用、重载或收场时先等待服务 disposer，再兜底终止该作用域全部句柄，重新启用不复用旧作用域。两条隔离/重启生命周期红测与既有后台服务回归通过；generic Node backend 与 external-agent 自有 runtime 仍待迁出，因此 7.11 保持未完成。
+  - [x] 长活双向进程协议已从外部 Agent 插件提升到 `@topos/plugin-node-api`；Host/CLI 的注入口统一改名为领域无关的 `processSupervisor`，外部 Agent 仅兼容转出公共类型。平台所有权门禁新增旧领域命名扫描并由 26 处 Red 收敛到零，四包类型检查通过。实现与作用域回收见后续两项；插件 runtime 仍待迁移，因此 7.11 保持未完成。
+  - [x] 后台贡献不再取得可关闭全局资源的 `ProcessSupervisor`，Node API 只暴露当前插件的 `PluginProcessAccess.launch`；Host 为每次启用建立独占进程作用域，停用、重载或收场时先等待服务 disposer，再兜底终止该作用域全部句柄，重新启用不复用旧作用域。两条隔离/重启生命周期红测与既有后台服务回归通过；external-agent 自有 runtime 仍待迁出，因此 7.11 保持未完成。
+  - [x] 身份无关 Node backend、Windows Job、批处理参数防线及进程树 bootstrap 已从 external-agent 物理迁入 `@topos/plugin-node-api/node`；两个组合根只向它注入 external-agent 自有的 CLI 路径解析策略，不再从消费插件取得进程实现。实现所有权测试随代码迁入，Node API 10 条、external-agent 兼容入口 3 条及四包类型检查通过；external-agent runtime 本体仍在 Host/CLI，故 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

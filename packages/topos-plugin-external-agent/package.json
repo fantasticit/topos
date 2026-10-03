@@ -115,9 +115,7 @@
   "dependencies": {
     "@topos/plugin-work": "workspace:*",
     "@topos/core": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*",
-    "koffi": "3.1.5",
-    "cross-spawn": "7.0.6"
+    "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

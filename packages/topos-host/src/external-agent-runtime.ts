@@ -25,10 +25,11 @@ import {
   type ConversationCommand,
 } from '@topos/plugin-external-agent';
 import {
-  createNodeProcessSupervisor,
   createNodeWorkspaceManager,
   openConfiguredMessageBridge,
+  resolveExternalProgram,
 } from '@topos/plugin-external-agent/node';
+import { createNodeProcessSupervisor } from '@topos/plugin-node-api/node';
 import type { ToposHost } from './host.js';
 import { setExternalQueue } from './external-agent-queue.js';
 import {
@@ -159,7 +160,9 @@ export function memberTaskRunnerOf(
 }
 
 function createRuntime(host: ToposHost) {
-  const supervisor = host.processSupervisor ?? createNodeProcessSupervisor();
+  const supervisor =
+    host.processSupervisor ??
+    createNodeProcessSupervisor({ resolveProgram: resolveExternalProgram });
   const env = externalEnvironment(host);
   const sessions = new Map<string, Promise<SessionContext>>();
   const workJournals = new Map<string, ServerJournal>();

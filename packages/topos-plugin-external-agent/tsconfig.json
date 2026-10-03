@@ -18,6 +18,7 @@
       "@topos/core": ["../topos-core/src/index.ts"],
       "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
       "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
+      "@topos/plugin-node-api/node": ["../topos-plugin-node-api/src/node/index.ts"],
       "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
       "@test/*": ["./test/*"]
     },

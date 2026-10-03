@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-node-api",
   "version": "0.0.1",
-  "description": "Topos Node 插件可见的注册面与平台能力纯类型",
+  "description": "Topos Node 插件可见的注册面、平台能力与身份无关 Node 实现",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -28,7 +32,9 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
-    "@topos/plugin-contract": "workspace:*"
+    "@topos/plugin-contract": "workspace:*",
+    "cross-spawn": "7.0.6",
+    "koffi": "3.1.5"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
