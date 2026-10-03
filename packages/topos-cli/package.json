@@ -39,7 +39,6 @@
     "@topos/doctor": "workspace:*",
     "@topos/plugin-context": "workspace:*",
     "@topos/plugin-memory": "workspace:*",
-    "@topos/plugin-mcp": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-workflow": "workspace:*",

@@ -9,6 +9,8 @@ import type {
   PluginExternalInputContribution,
   PluginPromptContribution,
   PluginRunContext,
+  PluginRunAttachment,
+  PluginRunAttachmentContext,
   PluginRunContribution,
   RunInterceptorContribution,
   ToolExtensionContribution,
@@ -27,6 +29,11 @@ export interface MaterializedPluginRunContributions {
   readonly extensions: Readonly<Record<string, unknown>>;
   readonly promptVars: Readonly<Record<string, string>>;
   readonly optionalExpertToolNames: readonly string[];
+}
+
+export interface ActivePluginRunContributions {
+  readonly config: PluginRunAttachmentContext['config'];
+  close(): Promise<void>;
 }
 
 /** 专家包的插件字段由各自所有者投影；同名字段不得按激活顺序静默覆盖。 */
@@ -147,6 +154,58 @@ export async function materializePluginRunContributions(
     promptVars: Object.freeze(promptVars),
     optionalExpertToolNames: unique(optionalExpertToolNames),
   });
+}
+
+/** 运行附件顺序应用、逆序释放；任一附件装配失败时先回滚已经打开的前置附件。 */
+export async function activatePluginRunContributions(
+  registry: PluginContributionRegistry | undefined,
+  context: PluginRunAttachmentContext,
+  enabledPluginIds?: ReadonlySet<string>,
+): Promise<ActivePluginRunContributions> {
+  let config = context.config;
+  const attachments: PluginRunAttachment[] = [];
+  const records = (registry?.list('run') ?? []).filter(
+    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
+  );
+  try {
+    for (const record of records) {
+      const contribution = objectOf(record.value) as PluginRunContribution | undefined;
+      if (typeof contribution?.attach !== 'function') {
+        continue;
+      }
+      const attachment = await contribution.attach({ ...context, config });
+      attachments.push(attachment);
+      config = attachment.config;
+    }
+  } catch (error) {
+    await closeAttachments(attachments);
+    throw error;
+  }
+  let closed = false;
+  return Object.freeze({
+    config,
+    async close(): Promise<void> {
+      if (closed) {
+        return;
+      }
+      closed = true;
+      await closeAttachments(attachments);
+    },
+  });
+}
+
+async function closeAttachments(attachments: readonly PluginRunAttachment[]): Promise<void> {
+  const errors: unknown[] = [];
+  for (const attachment of [...attachments].reverse()) {
+    try {
+      await attachment.close();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, `插件运行附件释放失败：${String(errors.length)} 项。`);
+  }
 }
 
 /** 插件按工作区求自己的提示词变量；平台只合并所有权互不冲突的结果。 */

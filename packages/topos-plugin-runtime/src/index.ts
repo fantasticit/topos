@@ -98,6 +98,8 @@ export {
   materializePluginExternalInput,
   materializePluginPromptVars,
   materializePluginRunContributions,
+  activatePluginRunContributions,
+  type ActivePluginRunContributions,
   type MaterializedAgentContributions,
   type MaterializedPluginRunContributions,
 } from './agent-contributions.js';

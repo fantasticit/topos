@@ -22,6 +22,7 @@ import {
   materializePluginExternalInput,
   materializePluginPromptVars,
   materializePluginRunContributions,
+  activatePluginRunContributions,
 } from '@/index.js';
 
 describe('agent contributions', () => {
@@ -194,6 +195,42 @@ describe('run contributions', () => {
         expertPackages: [],
       }),
     ).rejects.toThrow('DUPLICATE_PLUGIN_RUN_EXTENSION');
+  });
+
+  it('运行附件按插件顺序变换配置，并在收尾时逆序释放', async () => {
+    const registry = createPluginContributionRegistry();
+    const phases: string[] = [];
+    for (const id of ['@fixture/one', '@fixture/two']) {
+      registry.register(
+        { id, version: '1.0.0', generation: 1 },
+        'run',
+        'main',
+        runContribution({
+          materialize: async () => ({}),
+          attach: async ({ config }) => ({
+            config: { ...config, extensions: { ...(config.extensions ?? {}), [id]: true } },
+            close: async () => {
+              phases.push(id);
+            },
+          }),
+        }),
+      );
+    }
+
+    const attached = await activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: {},
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+    });
+
+    expect(attached.config.extensions).toEqual({
+      '@fixture/one': true,
+      '@fixture/two': true,
+    });
+    await attached.close();
+    expect(phases).toEqual(['@fixture/two', '@fixture/one']);
   });
 });
 

@@ -49,6 +49,11 @@
       "events": [],
       "interceptors": [],
       "backgroundServices": [],
+      "runs": [
+        {
+          "id": "mcp.runtime"
+        }
+      ],
       "providedSlots": [
         {
           "id": "@topos/plugin-mcp.connectors"

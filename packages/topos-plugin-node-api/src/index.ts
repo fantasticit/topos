@@ -17,6 +17,7 @@ import type { SummonRef } from '@topos/core/protocol';
 import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type { PluginDiagnosticsAccess } from './diagnostics-access.js';
+import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 
 export type {
   AgentRequest,
@@ -29,6 +30,8 @@ export type {
 } from '@topos/core';
 export { resolveWithinWorkspace } from '@topos/core';
 export * from './input-outcome.js';
+export * from './extension-slot-access.js';
+export * from './run-contribution.js';
 export type {
   PluginDiagnosticsAccess,
   PluginDiagnosticsSessionIndex,
@@ -135,31 +138,6 @@ export interface PluginPromptContribution {
 export function promptContribution(
   contribution: PluginPromptContribution,
 ): PluginPromptContribution {
-  return Object.freeze(contribution);
-}
-
-/** 一次 agent 运行向所有插件公开的领域无关事实；平台不解释插件如何使用这些资产。 */
-export interface PluginRunContext {
-  readonly workspace: WorkspaceContext;
-  readonly expertPackages: readonly LoadedExpertPackage[];
-  readonly selectedExpertPackageId?: string | undefined;
-}
-
-/** 插件对本轮配置口袋与提示词变量的原子投影。 */
-export interface PluginRunMaterialization {
-  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
-  readonly promptVars?: Readonly<Record<string, string>> | undefined;
-  /** 能力所有者声明可追加到专家白名单的只读/按需工具；未注册的名字会被忽略。 */
-  readonly optionalExpertToolNames?: readonly string[] | undefined;
-}
-
-export interface PluginRunContribution {
-  materialize(
-    context: PluginRunContext,
-  ): PluginRunMaterialization | Promise<PluginRunMaterialization>;
-}
-
-export function runContribution(contribution: PluginRunContribution): PluginRunContribution {
   return Object.freeze(contribution);
 }
 
@@ -352,16 +330,6 @@ export interface PluginResolvedModelBinding {
  */
 export interface PluginModelBindingAccess {
   resolve(key: string): PluginResolvedModelBinding | undefined;
-}
-
-export interface PluginSlotConsumerValue {
-  readonly pluginId: string;
-  readonly value: unknown;
-}
-
-/** 插件读取声明式扩展槽的只读平台资源。 */
-export interface PluginExtensionSlotAccess {
-  consumers(id: string): readonly PluginSlotConsumerValue[];
 }
 
 /**

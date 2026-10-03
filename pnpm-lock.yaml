@@ -266,9 +266,6 @@ importers:
       '@topos/plugin-external-agent':
         specifier: workspace:*
         version: link:../topos-plugin-external-agent
-      '@topos/plugin-mcp':
-        specifier: workspace:*
-        version: link:../topos-plugin-mcp
       '@topos/plugin-memory':
         specifier: workspace:*
         version: link:../topos-plugin-memory

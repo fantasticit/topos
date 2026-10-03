@@ -307,7 +307,7 @@ export function pluginWiringOf(
    * 本次运行的提问应答通道。**`subagent_start` 用它在派发之前问用户一句**
    * （展示专家名与任务说明全文）。
    *
-   * 递的是 `respondersOf(channel).ask`——与技能安装那件工具、与 MCP 的 elicitation
+   * 递的是 `respondersOf(channel).ask`——与技能安装工具、插件运行附件的提问
    * 用的是同一个：另造一份的话，那道题会走一条界面不认识的通道。
    *
    * **非交互模式不需要在这里判**：那时 `drive.ts` 的 `onPrompt` 缺席，这条通道如实回

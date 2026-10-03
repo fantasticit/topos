@@ -12,23 +12,16 @@
  */
 import { mkdir } from 'node:fs/promises';
 
-import { beginRun, createAgent } from '@topos/core';
+import { beginRun, createAgent, type AgentConfig } from '@topos/core';
 import type { InputResponder, PermissionResponder } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
 import {
-  EMPTY_MCP_CONFIG,
-  mcpBoundaryGuard,
-  mcpToolIntegration,
-  mcpApprovalMatcher,
-  migratedMcpApprovalRuleId,
-  openMcpRuntime,
-  readMcpConfig,
-  readMcpWorkspaceApprovalIds,
-  type McpRuntime,
-} from '@topos/plugin-mcp';
+  activatePluginRunContributions,
+  createPluginExtensionSlotAccess,
+  type ActivePluginRunContributions,
+} from '@topos/plugin-runtime';
 
 import { capabilitiesOf } from './runtime-capabilities.js';
-import { capabilityEnabled, ENV_KEYS } from './config.js';
 import {
   DEFAULT_RETRYABLE_FAILURE_BUDGET,
   DEFAULT_TOOL_FAILURE_BUDGET,
@@ -38,7 +31,7 @@ import {
 } from './runtime-options.js';
 import { openSession, openWorkspace } from './runtime-scopes.js';
 import type { RunBody, RunChannel } from './serve.js';
-import { createCliApprovalPolicy, migrateCliMcpApprovals } from './cli-security.js';
+import { createCliApprovalPolicy } from './cli-security.js';
 import { withCliExternalAgent } from './external-wiring.js';
 
 /**
@@ -107,8 +100,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
     });
     options.observeRun?.('opened', run);
     const responders = respondersOf(channel);
-    let mcp: McpRuntime | undefined;
-    let workspaceAllowedMcpServers: ReadonlySet<string> = new Set();
+    let pluginRun: ActivePluginRunContributions | undefined;
     try {
       const capabilities = await withCliExternalAgent(
         run,
@@ -117,35 +109,9 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         responders.ask,
         channel.emit,
       );
-      const openedMcp = await openCliMcpRuntime(
-        run,
-        options,
-        responders.ask,
-        (capabilities.extraTools ?? []).map((tool) => tool.name),
-      );
-      mcp = openedMcp.runtime;
-      workspaceAllowedMcpServers = openedMcp.workspaceAllowedServerIds;
-      const runMcp = mcp;
-      for (const diagnostic of mcp.diagnostics) {
-        channel.emit({
-          type: 'notice',
-          level: 'warn',
-          code: 'MCP_SERVER_UNAVAILABLE',
-          message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
-        });
-      }
-      const mcpIntegration = mcpToolIntegration(mcp, (diagnostic) => {
-        channel.emit({
-          type: 'notice',
-          level: 'warn',
-          code: 'MCP_SERVER_UNAVAILABLE',
-          message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
-        });
-      });
-      const agent = createAgent(run, {
+      const fallbackBoundary = options.boundary;
+      const baseConfig: AgentConfig = {
         ...capabilities,
-        toolExtensions: [...(capabilities.toolExtensions ?? []), mcpIntegration.toolExtension],
-        toolFinalizers: [...(capabilities.toolFinalizers ?? []), mcpIntegration.toolFinalizer],
         modelName: options.modelName,
         ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
         ...(options.topP === undefined ? {} : { topP: options.topP }),
@@ -178,10 +144,18 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         // 与轮数同一条规矩：库的缺省（12）是替所有嵌入方做的保守选择，部署自己调。
         maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
         maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,
-        boundaryForTools: (tools) =>
-          mcpBoundaryGuard(runMcp, tools, options.boundary, workspaceAllowedMcpServers),
+        ...(fallbackBoundary === undefined ? {} : { boundaryForTools: () => fallbackBoundary }),
         ...(options.now === undefined ? {} : { now: options.now }),
+      };
+      pluginRun = await activatePluginRunContributions(options.pluginContributions, {
+        run,
+        config: baseConfig,
+        environment: options.env ?? {},
+        input: responders.ask,
+        events: channel.emit,
+        extensionSlots: createPluginExtensionSlotAccess(options.pluginContributions),
       });
+      const agent = createAgent(run, pluginRun.config as AgentConfig);
       const result = await agent.start({
         input: [{ type: 'user.message', text: options.prompt }],
       });
@@ -192,55 +166,11 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
       };
     } finally {
       // 谁开的谁关。**写在 finally 里**：异常路径才是最容易漏掉释放的那条。
-      await mcp?.close();
+      await pluginRun?.close();
       run.dispose();
       options.observeRun?.('released', run);
     }
   };
-}
-
-async function openCliMcpRuntime(
-  run: Parameters<typeof capabilitiesOf>[0],
-  options: TurnRunOptions,
-  ask: InputResponder,
-  reservedToolNames: readonly string[],
-): Promise<{
-  readonly runtime: McpRuntime;
-  readonly workspaceAllowedServerIds: ReadonlySet<string>;
-}> {
-  const env = options.env ?? {};
-  const enabled = capabilityEnabled(env, ENV_KEYS.mcp);
-  const config = enabled
-    ? await readMcpConfig(run.session.workspace.process.docs)
-    : EMPTY_MCP_CONFIG;
-  const workspace = run.session.workspace;
-  const workspaceAllowedServerIds = await readMcpWorkspaceApprovalIds(
-    workspace.process.docs,
-    workspace.scope.dir,
-    config,
-  );
-  await migrateCliMcpApprovals(
-    options.session,
-    config.servers
-      .filter((server) => workspaceAllowedServerIds.has(server.id))
-      .map((server) => ({
-        id: migratedMcpApprovalRuleId(server),
-        effect: 'allow' as const,
-        scope: 'workspace' as const,
-        matcher: mcpApprovalMatcher(server),
-        enabled: true,
-        createdAt: new Date().toISOString(),
-        affectsUnattended: true,
-      })),
-  );
-  const runtime = await openMcpRuntime(config, {
-    workspaceRoot: workspace.scope.root,
-    environment: env,
-    input: ask,
-    signal: run.signal,
-    reservedToolNames,
-  });
-  return { runtime, workspaceAllowedServerIds };
 }
 
 /**

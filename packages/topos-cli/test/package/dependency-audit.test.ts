@@ -95,8 +95,8 @@ const APP_FRAMEWORK_BLACKLIST = [
  * - `@topos/plugin-workflow` / `@topos/plugin-memory` / `@topos/plugin-context`：
  *   三块能力。它们此前住在 core 里，搬出去之后**装配它们是宿主的事**——命令行是
  *   组合根之一，这三条依赖就是"这个部署装了流程、记忆、上下文管理"这句话的落点。
- *   将来的能力块插件按同一条进这张白名单：**逐个点名**，不许开 `@topos/plugin-*` 通配，
- *   否则"这个部署装了什么"就从一份可读的清单退化成一次 glob 匹配。
+ *   尚未迁完的能力块逐个点名；完成迁移的插件只经发行目录与统一运行时进入，
+ *   不再回到组合根依赖表。
  */
 const RUNTIME_ALLOWLIST = [
   '@topos/core',
@@ -113,9 +113,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-node-api',
   '@topos/plugin-subagent',
   '@topos/plugin-team',
-  // 用户级 MCP 服务器。命令行是两个组合根之一，`commands/mcp.ts` 与
-  // `commands/runtime-run-body.ts` 都直接引它——"这个部署装了 MCP"这句话的落点。
-  '@topos/plugin-mcp',
   '@topos/plugin-external-agent',
   '@topos/plugin-work',
   '@topos/plugin-workflow',

@@ -648,7 +648,11 @@ function promptFlagsOf(
  */
 export async function runWiringOf(
   input: WorkRuntimeInput & { readonly profile: ModelProfile; readonly ask: InputResponder },
-): Promise<{ readonly workRuntime: WorkRuntime; readonly wiring: Partial<AgentConfig> }> {
+): Promise<{
+  readonly workRuntime: WorkRuntime;
+  readonly wiring: Partial<AgentConfig>;
+  readonly enabledPluginIds: ReadonlySet<string>;
+}> {
   const workRuntime = workRuntimeFor(input);
   const wiringInput: WiringInput = {
     host: input.host,
@@ -707,7 +711,7 @@ export async function runWiringOf(
   const coordinated = withExternalWorkRuntime(input.host, input.run, workRuntime, (config) => {
     activeConfig = config;
   });
-  return { workRuntime: coordinated, wiring };
+  return { workRuntime: coordinated, wiring, enabledPluginIds: facts.enabledPluginIds };
 }
 
 async function pluginWiringOf(

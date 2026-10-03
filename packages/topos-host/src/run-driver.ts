@@ -1,4 +1,3 @@
-import { openHostMcpRuntime } from './managed-mcp-runtime.js';
 import { deferMcpSetup } from './mcp-setup-driver.js';
 import { randomUUID } from 'node:crypto';
 import { thinkingForRun } from './thinking-snapshot.js';
@@ -14,16 +13,13 @@ import {
   type AgentEvent,
   type InputResponder,
   type SandboxMode,
-  type Tool,
   type UsageField,
 } from '@topos/core';
 import {
-  mcpBoundaryGuard,
-  mcpToolIntegration,
-  type McpConfigDoc,
-  type McpRuntime,
-  type McpRuntimeDiagnostic,
-} from '@topos/plugin-mcp';
+  activatePluginRunContributions,
+  createPluginExtensionSlotAccess,
+  type ActivePluginRunContributions,
+} from '@topos/plugin-runtime';
 import {
   buildAgentProcessEnv,
   defaultWritableRootsFor,
@@ -39,7 +35,6 @@ import { runFailureReason, runWasStopped } from './run-outcome.js';
 import { drainAfterRun } from './run-queue.js';
 import { permissionFrameRequest } from './permission-frame.js';
 import { runApprovalPolicy } from './run-approval-policy.js';
-import { legacyMcpApprovalRules } from './security-migration.js';
 
 import {
   DEFAULT_RETRYABLE_FAILURE_BUDGET,
@@ -47,7 +42,6 @@ import {
   DEFAULT_TURN_BUDGET,
   runWiringOf,
 } from './run-wiring.js';
-import { enabledCapabilitiesOf, readHostMcpConfig } from './run-host-tools.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
@@ -194,34 +188,6 @@ function execConfigOf(
  * 挂在 `run.finished` 上而不是逐个工具失败上：`sandbox-unavailable` 的分类是
  * `never-ran`，第一次撞上就终止整轮，所以这条帧必然紧随其后，而且只有一条。
  */
-
-function emitMcpDiagnostic(
-  host: ToposHost,
-  sessionId: string,
-  journal: ReturnType<ToposHost['journalOf']>,
-  diagnostic: McpRuntimeDiagnostic,
-): void {
-  host.emitFrame(
-    sessionId,
-    journal.event({
-      type: 'notice',
-      level: 'warn',
-      code: 'MCP_SERVER_UNAVAILABLE',
-      message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
-    }),
-  );
-}
-
-function emitMcpDiagnostics(
-  host: ToposHost,
-  sessionId: string,
-  journal: ReturnType<ToposHost['journalOf']>,
-  runtime: McpRuntime,
-): void {
-  for (const diagnostic of runtime.diagnostics) {
-    emitMcpDiagnostic(host, sessionId, journal, diagnostic);
-  }
-}
 
 /**
  * 权限应答通道**装不装**。判据与 `askResponderOf` 是同一个：这次提交带没带预先批准。
@@ -502,7 +468,7 @@ function startPreparedAgent(
   submit: RunSubmit,
   agent: ReturnType<typeof createAgent>,
   journal: ReturnType<ToposHost['journalOf']>,
-  mcp: McpRuntime,
+  pluginRun: ActivePluginRunContributions,
   run: ReturnType<typeof beginRun>,
   sessionCtx: ReturnType<typeof openSessionContext>,
 ): void {
@@ -538,21 +504,20 @@ function startPreparedAgent(
     })
     .finally(async () => {
       try {
-        await mcp.close();
+        await pluginRun.close();
       } catch {
         host.emitFrame(
           submit.sessionId,
           journal.event({
             type: 'notice',
             level: 'warn',
-            code: 'MCP_CLOSE_FAILED',
-            message: 'MCP 连接关闭失败；本轮其余资源已继续清理。',
+            code: 'PLUGIN_RUN_CLOSE_FAILED',
+            message: '插件运行附件关闭失败；本轮其余资源已继续清理。',
           }),
         );
       } finally {
         host.runBudget.release(submit.budgetLease);
         host.requests.dropSession(submit.sessionId);
-        host.mcpWorkspaceApprovals.end(submit.sessionId);
         host.dropJournal(submit.sessionId);
         run.dispose();
         sessionCtx.dispose();
@@ -567,40 +532,6 @@ function startPreparedAgent(
         drainAfterRun(host, submit.sessionId);
       }
     });
-}
-
-async function prepareRunMcp(input: {
-  readonly host: ToposHost;
-  readonly submit: RunSubmit;
-  readonly workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>;
-  readonly journal: ReturnType<ToposHost['journalOf']>;
-  readonly config: McpConfigDoc;
-  readonly runtime: McpRuntime;
-}) {
-  emitMcpDiagnostics(input.host, input.submit.sessionId, input.journal, input.runtime);
-  const workspaceAllowedServerIds = await input.host.mcpWorkspaceApprovals.begin(
-    input.submit.sessionId,
-    input.workspace.scope.dir,
-    input.config,
-    input.runtime,
-  );
-  await input.host.security.migrateLegacyMcpApprovals(
-    input.workspace.workspaceId,
-    legacyMcpApprovalRules(input.config.servers, workspaceAllowedServerIds),
-  );
-  const integration = mcpToolIntegration(input.runtime, (diagnostic) =>
-    emitMcpDiagnostic(input.host, input.submit.sessionId, input.journal, diagnostic),
-  );
-  return { integration, workspaceAllowedServerIds };
-}
-
-function mcpBoundaryOf(
-  runtime: McpRuntime,
-  fallback: Parameters<typeof mcpBoundaryGuard>[2],
-  prepared: Awaited<ReturnType<typeof prepareRunMcp>>,
-) {
-  return (tools: readonly Tool[]) =>
-    mcpBoundaryGuard(runtime, tools, fallback, prepared.workspaceAllowedServerIds);
 }
 
 /**
@@ -633,15 +564,13 @@ const startRun: RunDriver = async (host, submit) => {
   const thinking = thinkingForRun(parts.profile, submit.thinkingSnapshot);
   const session = host.sessions.require(submit.sessionId);
   const workspace = await host.workspaceOf(session.workspaceId);
-  const enabledCapabilities = await enabledCapabilitiesOf(host);
-  const mcpConfig = await readHostMcpConfig(host, enabledCapabilities);
   const runId = randomUUID();
   host.journalOf(submit.sessionId, runId);
   host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
   host.emitStatus(submit.sessionId, 'running');
   const sessionCtx = openSessionContext(workspace, { sessionId: submit.sessionId });
   const run = beginRun(sessionCtx, { runId });
-  let mcp: McpRuntime | undefined;
+  let pluginRun: ActivePluginRunContributions | undefined;
   try {
     /*
      * **把原因原样传下去**。`run.abort()` 不带原因的话，用户按停、会话归档、宿主收场
@@ -658,7 +587,7 @@ const startRun: RunDriver = async (host, submit) => {
     const ask = askResponderOf(host, submit, journal);
     const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
     emitRunNotices(host, submit, journal, exec.notice);
-    const { workRuntime, wiring } = await runWiringOf({
+    const { workRuntime, wiring, enabledPluginIds } = await runWiringOf({
       host,
       run,
       workspace,
@@ -673,25 +602,9 @@ const startRun: RunDriver = async (host, submit) => {
        */
       ask,
     });
-    mcp = await openHostMcpRuntime(
-      host,
-      mcpConfig,
-      host.env,
-      workspace.scope.root,
-      ask,
-      run.signal,
-      [],
-    );
-    const runMcp = mcp;
-    const preparedMcp = await prepareRunMcp({
-      host,
-      submit,
-      workspace,
-      journal,
-      config: mcpConfig,
-      runtime: runMcp,
-    });
     const runtimeAccess = runtimeAccessOf(host, workspace.scope.root, submit);
+    const platformBoundary = runtimeAccess.boundary;
+    const events = emitEvents(host, submit.sessionId, journal);
     const agentConfig: AgentConfig = {
       /*
        * **六个能力块插件的装配**：工具贡献 · 派生运行扩展 · 配置口袋 · 提示词标志与变量，
@@ -705,8 +618,6 @@ const startRun: RunDriver = async (host, submit) => {
        * 跑起来，也靠它在被级联收尾时真的被掐掉。
        */
       ...wiring,
-      toolExtensions: [...(wiring.toolExtensions ?? []), preparedMcp.integration.toolExtension],
-      toolFinalizers: [...(wiring.toolFinalizers ?? []), preparedMcp.integration.toolFinalizer],
       /*
        * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
        * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
@@ -759,23 +670,35 @@ const startRun: RunDriver = async (host, submit) => {
       // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
       ...runtimeAccess,
       approvalPolicy: runApprovalPolicy(host, workspace, sessionCtx, submit),
-      boundaryForTools: mcpBoundaryOf(runMcp, runtimeAccess.boundary, preparedMcp),
+      ...(platformBoundary === undefined ? {} : { boundaryForTools: () => platformBoundary }),
       // **无人值守时这一格是空的**，且必须真的空着：见 `permissionSlotOf`。
       ...permissionSlotOf(host, submit, journal),
       ask,
-      events: emitEvents(host, submit.sessionId, journal),
+      events,
     };
+    pluginRun = await activatePluginRunContributions(
+      host.pluginContributions,
+      {
+        run,
+        config: agentConfig,
+        environment: host.env,
+        input: ask,
+        events,
+        extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
+      },
+      enabledPluginIds,
+    );
+    const attachedConfig = pluginRun.config as AgentConfig;
     // 回填：成员执行体要这份配置，收尾器要**包过发布层的**那份工作项存储。
-    const agent = workRuntime.ready(createAgent(run, agentConfig), agentConfig);
-    startPreparedAgent(host, submit, agent, journal, runMcp, run, sessionCtx);
+    const agent = workRuntime.ready(createAgent(run, attachedConfig), attachedConfig);
+    startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
   } catch (error) {
     try {
-      await mcp?.close();
+      await pluginRun?.close();
     } catch {
       // 关闭失败不得替换真正的装配错误；下面仍会释放本轮所有本地资源。
     } finally {
       host.requests.dropSession(submit.sessionId);
-      host.mcpWorkspaceApprovals.end(submit.sessionId);
       host.dropJournal(submit.sessionId);
       run.dispose();
       sessionCtx.dispose();

@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 
-import type { PluginControlContext } from '@topos/plugin-node-api';
+import type { PluginControlContext, PluginExtensionSlotAccess } from '@topos/plugin-node-api';
 
 import { MCP_CONNECTOR_SLOT } from './connector-slot.js';
 import { createMcpConnectorRegistry } from './connectors/registry.js';
@@ -14,7 +14,12 @@ import type { McpServerConfig } from './types.js';
 
 export type McpConnectorRegistry = ReturnType<typeof createMcpConnectorRegistry>;
 
-export function connectorRegistryOf(context: PluginControlContext): McpConnectorRegistry {
+export interface McpPlatformContext {
+  readonly runtime?: PluginControlContext['runtime'];
+  readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
+}
+
+export function connectorRegistryOf(context: McpPlatformContext): McpConnectorRegistry {
   const registry = createMcpConnectorRegistry();
   for (const consumer of context.extensionSlots?.consumers(MCP_CONNECTOR_SLOT) ?? []) {
     if (!isMcpConnectorProvider(consumer.value)) {
@@ -38,7 +43,7 @@ export function managedConnectorDraft(
 }
 
 export function managedMcpClientFactory(
-  context: PluginControlContext,
+  context: McpPlatformContext,
   registry: McpConnectorRegistry,
   credentialRoot: string,
   allowDisabled = false,

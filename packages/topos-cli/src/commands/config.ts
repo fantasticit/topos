@@ -45,7 +45,6 @@ export const ENV_KEYS = {
   work: 'TOPOS_WORK',
   subagent: 'TOPOS_SUBAGENT',
   workflow: 'TOPOS_WORKFLOW',
-  mcp: 'TOPOS_MCP',
   externalAgent: 'TOPOS_EXTERNAL_AGENT',
   /**
    * **`TOPOS_TEAM` 不是开关，是团队名**——`runtime.ts` 拿它当会话没选过团队时的初始值。
