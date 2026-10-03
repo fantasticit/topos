@@ -207,6 +207,7 @@
   - [x] 身份无关 Node backend、Windows Job、批处理参数防线及进程树 bootstrap 已从 external-agent 物理迁入 `@topos/plugin-node-api/node`；两个组合根只向它注入 external-agent 自有的 CLI 路径解析策略，不再从消费插件取得进程实现。实现所有权测试随代码迁入，Node API 10 条、external-agent 兼容入口 3 条及四包类型检查通过；external-agent runtime 本体仍在 Host/CLI，故 7.11 保持未完成。
   - [x] CLI 的外部 Agent 服务、恢复器、会话/工作区池、授权通道、审计记录、档案探测、工作事件订阅与清理顺序已物理迁入插件 `node` 入口；CLI 只保留 50 行组合根适配，注入自身的工作区/会话开启策略与进程上下文缓存。旧 `handoff-authorizers.ts` 及其 CLI 测试已删除，等价行为由插件所有者测试接管。插件所有者 3 条、CLI 真实进程/恢复/队列定向 10 条、两包类型检查与 lint 通过；Host 的展示、监控和外部任务 runtime 仍待迁回插件，故 7.11 保持未完成。
   - [x] 团队成员复用外部任务的派发、取消、等待与结果 blob 回收逻辑已从 Host 物理迁入 external-agent 插件；Host 不再实现任务来源标记、会话标识生成或中止竞态，只把插件提供的窄执行器交给团队适配层。原 Host 两份所有权用例删除，插件所有者 5 条行为用例接管；Host 仍保留展示、监控及组合根 runtime，故 7.11 保持未完成。
+  - [x] 档案列表、单项查找、可用性探测及“仅单项检查才记账”的语义已收敛为插件公共查询器，Host 与 CLI runtime 不再各自复制一份；组合根只注入档案来源、进程能力及可选观测记录口。插件所有者 3 条、standalone runtime 3 条与 Host/CLI 类型检查通过；Host runtime 其余领域装配仍待迁出，故 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

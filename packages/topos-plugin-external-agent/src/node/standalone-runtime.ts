@@ -12,7 +12,6 @@ import {
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import { createNodeProcessSupervisor } from '@topos/plugin-node-api/node';
 
-import { checkExternalProfile } from '../check.js';
 import { readExternalConfig } from '../config.js';
 import { createDirectSubmitter } from '../direct.js';
 import {
@@ -22,9 +21,10 @@ import {
 } from '../runtime-lifecycle.js';
 import { createExternalService } from '../service.js';
 import { sessionCacheKey } from '../scope.js';
-import type { AgentProfile, ProviderEvent } from '../ports.js';
+import type { ProviderEvent } from '../ports.js';
 import type { AuthorizeTask, ExternalTask } from '../task-types.js';
 import { createExternalAdapters } from '../adapters.js';
+import { createExternalProfileQueries } from '../profile-queries.js';
 import { createNodeWorkspaceManager } from './workspace.js';
 import { openConfiguredMessageBridge } from './message-bridge-config.js';
 import { isExternalProcessAlive } from './process-alive.js';
@@ -100,7 +100,12 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
         }
       };
     },
-    ...profileQueries(profiles, supervisor, env, context.home),
+    ...createExternalProfileQueries({
+      profiles,
+      supervisor,
+      environment: env,
+      cwd: context.home,
+    }),
     close(): Promise<void> {
       closing ??= cleanupExternalResources([
         () => recovery.close(),
@@ -180,31 +185,6 @@ export function createHandoffAuthorizers() {
           authorizers.delete(key);
         }
       };
-    },
-  };
-}
-
-function profileQueries(
-  profiles: () => Promise<readonly AgentProfile[]>,
-  supervisor: ProcessSupervisor,
-  env: Readonly<Record<string, string>>,
-  home: string,
-) {
-  return {
-    async check(id: string) {
-      const profile = (await profiles()).find((item) => item.id === id);
-      if (profile === undefined) {
-        throw new Error('找不到指定的 Agent 运行时档案。');
-      }
-      return checkExternalProfile(profile, supervisor, env, home);
-    },
-    async list() {
-      return Promise.all(
-        (await profiles()).map(async (profile) => ({
-          ...profile,
-          availability: await checkExternalProfile(profile, supervisor, env, home),
-        })),
-      );
     },
   };
 }

@@ -17,11 +17,12 @@ import {
   createDirectSubmitter,
   createConversationSubmitter,
   createExternalMemberTaskRunner,
-  checkExternalProfile,
+  createExternalProfileQueries,
   recordExternalCheck,
   recordExternalSuccess,
   readExternalConfig,
   type ExternalTask,
+  type AgentProfile,
   type ProviderEvent,
   type ConversationCommand,
 } from '@topos/plugin-external-agent';
@@ -128,6 +129,7 @@ function createRuntime(host: ToposHost) {
     audit: (task, action, outcome) => auditExternalTask(host, task, action, outcome),
   });
   const profiles = async () => (await readExternalConfig(host.process.docs)).profiles;
+  const profileQueries = hostProfileQueries(host, supervisor, env, profiles);
   const recovery = createExternalRecovery(() =>
     recoverExternalPresentation(service.manager, presentation),
   );
@@ -147,8 +149,7 @@ function createRuntime(host: ToposHost) {
       profiles,
       createConversationChild,
     ),
-    list: () => listCheckedProfiles(host, supervisor, env),
-    check: (profileId: string) => checkProfile(host, supervisor, env, profileId),
+    ...profileQueries,
     close(): Promise<void> {
       closing ??= cleanupExternalResources([
         () => recovery.close(),
@@ -165,6 +166,24 @@ function createRuntime(host: ToposHost) {
   };
 }
 
+function hostProfileQueries(
+  host: ToposHost,
+  supervisor: ReturnType<typeof createNodeProcessSupervisor>,
+  environment: Readonly<Record<string, string>>,
+  profiles: () => Promise<readonly AgentProfile[]>,
+) {
+  return createExternalProfileQueries({
+    profiles,
+    supervisor,
+    environment,
+    cwd: host.process.home,
+    async record(availability, profile) {
+      const saved = await recordExternalCheck(host.process.docs, availability, profile);
+      return saved.checks.find((check) => check.profileId === profile.id) ?? availability;
+    },
+  });
+}
+
 function publishedMessageEmitter(host: ToposHost) {
   return (task: ExternalTask, message: { id: string; text: string }) =>
     emitConversationFrame(
@@ -172,42 +191,6 @@ function publishedMessageEmitter(host: ToposHost) {
       task,
       externalMessageEvent(message.id, task.profile.name, message.text, true, true),
     );
-}
-
-async function checkProfile(
-  host: ToposHost,
-  supervisor: ReturnType<typeof createNodeProcessSupervisor>,
-  env: Record<string, string>,
-  profileId: string,
-) {
-  const profile = await externalProfile(host, profileId);
-  const availability = await checkExternalProfile(profile, supervisor, env, host.process.home);
-  const saved = await recordExternalCheck(host.process.docs, availability, profile);
-  return saved.checks.find((check) => check.profileId === profile.id) ?? availability;
-}
-
-async function listCheckedProfiles(
-  host: ToposHost,
-  supervisor: ReturnType<typeof createNodeProcessSupervisor>,
-  env: Record<string, string>,
-) {
-  const config = await readExternalConfig(host.process.docs);
-  return Promise.all(
-    config.profiles.map(async (profile) => ({
-      ...profile,
-      availability: await checkExternalProfile(profile, supervisor, env, host.process.home),
-    })),
-  );
-}
-
-async function externalProfile(host: ToposHost, profileId: string) {
-  const profile = (await readExternalConfig(host.process.docs)).profiles.find(
-    (item) => item.id === profileId,
-  );
-  if (profile === undefined) {
-    throw new Error('找不到指定的 Agent 运行时档案。');
-  }
-  return profile;
 }
 
 async function createConversationChild(request: ConversationCommand): Promise<string> {
