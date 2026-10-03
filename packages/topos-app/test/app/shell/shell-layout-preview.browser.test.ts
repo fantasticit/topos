@@ -285,7 +285,22 @@ describe('跨平台桌面框架', () => {
     const page = await open('macos', { modal: 'open' });
     await page.waitForFunction(() => {
       const modal = document.querySelector<HTMLElement>('.ant-modal');
-      return modal !== null && getComputedStyle(modal).transform === 'none';
+      const preview = document.querySelector<HTMLElement>('[data-preview-sdk-layer]');
+      if (modal === null || preview === null || getComputedStyle(modal).transform !== 'none') {
+        return false;
+      }
+      const modalBounds = modal.getBoundingClientRect();
+      const previewBounds = preview.getBoundingClientRect();
+      return (
+        modalBounds.width > 0 &&
+        modalBounds.height > 0 &&
+        previewBounds.width > 0 &&
+        previewBounds.height > 0 &&
+        Math.max(modalBounds.left, previewBounds.left) <
+          Math.min(modalBounds.right, previewBounds.right) &&
+        Math.max(modalBounds.top, previewBounds.top) <
+          Math.min(modalBounds.bottom, previewBounds.bottom)
+      );
     });
     const result = await page.evaluate(() => {
       const dialog = document.querySelector<HTMLElement>('.ant-modal');
