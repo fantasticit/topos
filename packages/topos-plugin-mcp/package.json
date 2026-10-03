@@ -124,6 +124,13 @@
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
+  "topos": {
+    "runtimeDependencies": [
+      "@modelcontextprotocol/client",
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
+  },
   "devDependencies": {
     "@modelcontextprotocol/server": "^2.0.0",
     "@types/node": "^22.7.4",

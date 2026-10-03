@@ -347,6 +347,17 @@ function packagePartsOf(packageRoot) {
     : PACKAGE_PARTS;
 }
 
+/** 浏览器 surface 由独立插件目录分发；sidecar 只携带 Node 运行时代码。 */
+function nodeRuntimePartFilter(partRoot, part) {
+  if (part !== 'dist') {
+    return undefined;
+  }
+  return (source) => {
+    const relative = path.relative(partRoot, source);
+    return relative !== 'surface-app' && !relative.startsWith(`surface-app${path.sep}`);
+  };
+}
+
 export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) {
   const host = path.join(repoRoot, 'packages', 'topos-host');
   for (const one of SIDECAR_PACKAGES) {
@@ -392,8 +403,13 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
     const from = path.join(repoRoot, 'packages', one.dir);
     const into = path.join('node_modules', ...one.name.split('/'));
     for (const part of packagePartsOf(from)) {
-      if (await exists(path.join(from, part))) {
-        await copy(path.join(from, part), path.join(into, part));
+      const partRoot = path.join(from, part);
+      if (await exists(partRoot)) {
+        await cp(partRoot, path.join(target, into, part), {
+          recursive: true,
+          dereference: true,
+          filter: nodeRuntimePartFilter(partRoot, part),
+        });
       }
     }
   }

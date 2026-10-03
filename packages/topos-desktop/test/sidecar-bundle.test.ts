@@ -285,6 +285,7 @@ describe('铺出来的包树', () => {
 
     expect(existsSync(path.join(plugin, 'dist', 'index.js'))).toBe(true);
     expect(existsSync(path.join(plugin, 'assets'))).toBe(false);
+    expect(existsSync(path.join(plugin, 'dist', 'surface-app'))).toBe(false);
   });
 
   /**
@@ -339,9 +340,9 @@ describe('铺出来的包树', () => {
    * pnpm 工作区会替它把这个洞遮住。这里从临时 sidecar 树直接 import 官方客户端，
    * 让 Node 自己验证整条依赖闭包是否真的可解析。
    */
-  it('MCP 官方客户端及其运行时依赖完整铺进 sidecar', async () => {
+  it('MCP 官方客户端及其运行时依赖完整铺进独立插件目录', async () => {
     const entry = path.join(
-      staged,
+      PLUGIN_CATALOG_DIR,
       'node_modules',
       '@modelcontextprotocol',
       'client',

@@ -87,7 +87,12 @@
     "**/*.css"
   ],
   "topos": {
-    "sidecarAssets": false
+    "sidecarAssets": false,
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "sharp"
+    ]
   },
   "dependencies": {
     "@topos/core": "workspace:*",
