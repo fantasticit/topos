@@ -56,6 +56,7 @@ const FACTS = {
     detail: '沙箱可用',
   },
   skills: { discovered: true, names: ['a'], detail: '列到 1 个' },
+  diagnostics: [],
   sandboxRemedy: '（这台机器上该装什么，由宿主按平台说了算）',
 };
 
@@ -430,12 +431,19 @@ describe('诊断页的对话回放', () => {
     await pickSession('1a46d36c');
     await waitForRuns();
 
-    const run = document.querySelector('[data-replay-run][data-open="true"]');
-    expect(run?.getAttribute('data-run-cause')).toBe('sandbox-unavailable');
-    // 判据是**宿主给的那段原样出现在下一步里**，不是这里另写一份措辞。
     expect(
-      [...(run?.querySelectorAll('[data-remedy-step]') ?? [])].map((node) => node.textContent),
-    ).toContain(FACTS.sandboxRemedy);
+      document.querySelector('[data-replay-run][data-open="true"]')?.getAttribute('data-run-cause'),
+    ).toBe('sandbox-unavailable');
+    // 判据是**宿主给的那段原样出现在下一步里**，不是这里另写一份措辞。
+    await waitFor(() => {
+      expect(
+        [
+          ...(document
+            .querySelector('[data-replay-run][data-open="true"]')
+            ?.querySelectorAll('[data-remedy-step]') ?? []),
+        ].map((node) => node.textContent),
+      ).toContain(FACTS.sandboxRemedy);
+    });
   });
 
   /** 归属推断的告警**共用 inspect 那张登记表**，一个字都不新写。 */

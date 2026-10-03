@@ -360,7 +360,6 @@ describe('壁纸档下的内容层', () => {
   it('用户点名的那几张面都读同一个 token，不再各写一份实色', () => {
     for (const relative of [
       'features/library/ui/app-library.module.css',
-      'features/skill-catalog/ui/skill-cards.module.css',
       'features/skill-catalog/ui/asset-preview.module.css',
     ]) {
       const declarations = parseCss(sheet(relative)).declarations;

@@ -3,7 +3,7 @@
  * 根节点也不挂壁纸——上传 jpg / png 之后状态变了，画面上什么都没有。
  * 判据落在**产线接线**（根节点标志 + 设置里能看见这张皮肤），不是色值。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
@@ -31,8 +31,8 @@ afterEach(() => {
   root.style.removeProperty('background-image');
 });
 
-describe('用户皮肤接到产线', () => {
-  it('设置里看得到这张图，根节点挂上壁纸', async () => {
+describe('用户皮肤接到通用应用壳', () => {
+  it('根节点应用已经物化的壁纸，不重复承载主题插件设置页', () => {
     render(
       <App
         initial={{
@@ -48,13 +48,6 @@ describe('用户皮肤接到产线', () => {
     const root = document.documentElement;
     expect([root.dataset.bgImage, root.dataset.skin]).toEqual(['on', pictured.id]);
     expect(root.style.backgroundImage).toContain('data:image/png;base64,aa');
-    // 设置页按需加载（`lazy-overlays.tsx`），要等它加载完。
-    await waitFor(() =>
-      expect(document.querySelector(`[data-current-skin="${pictured.id}"]`)).not.toBeNull(),
-    );
-    expect(document.querySelector(`[data-skin-option="${pictured.id}"]`)).not.toBeNull();
-    const preview = document.querySelector(`[data-skin-preview="${pictured.id}"]`);
-    expect(preview).not.toBeNull();
-    expect((preview as HTMLElement).style.backgroundImage).toContain('data:image/png;base64,aa');
+    expect(document.querySelector(`[data-current-skin="${pictured.id}"]`)).toBeNull();
   });
 });

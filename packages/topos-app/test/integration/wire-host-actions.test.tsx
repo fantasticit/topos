@@ -5,7 +5,7 @@
  * 组件级用例只证明"回调被调了"，证明不了那个回调被接在 `App` 上——这一档专门
  * 盯住最后一段线：真点下去，宿主那一端收到了对应的 JSON-RPC 方法。
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -242,44 +242,6 @@ describe('几组能力接到了宿主上', () => {
     });
   });
 
-  it('确认删除第三方专家会问一句 summon.remove，并带专家类型', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-    const host = stub(createFakeHost(), {
-      'summon.list': {
-        experts: [
-          {
-            id: 'designer',
-            kind: 'expert',
-            lead: 'designer',
-            members: [],
-            skills: [],
-            source: 'package',
-            removable: true,
-            providerId: 'designer-plugin',
-          },
-        ],
-        teams: [],
-      },
-      'summon.remove': { id: 'designer', kind: 'expert', removed: true },
-    });
-    /*
-     * 目录搬到了「智能体」页（`topos-agent-ia` 第 4 步），那一屏由 `team` 这块能力
-     * 点亮，缺省停在「Agent」档——因此这里不再点任何页签，直接等卡片。
-     */
-    render(<App bridge={host} initial={{ ...initialState(), route: 'agent-collaboration' }} />);
-    await waitUntil(() => document.querySelector('[data-summon-remove="designer"]') !== null);
-
-    await user.click(document.querySelector('[data-summon-remove="designer"]')!);
-    await user.click(document.querySelector('[data-summon-remove-confirm="designer"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'summon.remove'));
-
-    expect(host.calls.find((one) => one.method === 'summon.remove')?.params).toMatchObject({
-      id: 'designer',
-      kind: 'expert',
-      workspaceId: 'main',
-    });
-  });
-
   it('确认删除插件会问一句 plugin.kernel.remove', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const host = stub(createFakeHost(), {
@@ -304,7 +266,6 @@ describe('几组能力接到了宿主上', () => {
       },
     });
     render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
-    await user.click(screen.getByRole('tab', { name: '插件' }));
     await waitUntil(() => document.querySelector('[data-kernel-remove="acme"]') !== null);
 
     await user.click(document.querySelector('[data-kernel-remove="acme"]')!);

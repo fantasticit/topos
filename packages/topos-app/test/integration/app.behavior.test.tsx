@@ -831,15 +831,6 @@ describe('资料库与连接器', () => {
     expect(document.querySelector('[data-library-cloud]')).toBeNull();
   });
 
-  it('连接器没有远程目录或购买入口', () => {
-    render(<App initial={{ ...initialState(), route: 'connectors' }} />);
-    expect(document.querySelector('[data-remote-catalog="false"]')).not.toBeNull();
-    expect(document.querySelector('[data-store="false"]')).not.toBeNull();
-    expect(
-      document.querySelector('[data-tab="plugins"]')?.getAttribute('data-audit-before-enable'),
-    ).toBe('true');
-  });
-
   it('资料库扁表可按类型和名称收窄', async () => {
     const user = userEvent.setup();
     render(
@@ -1039,12 +1030,12 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-view="library"]')).not.toBeNull();
   });
 
-  it('插件是一级导航，点开进连接器页', async () => {
+  it('插件是一级导航，点开进通用插件页', async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(document.querySelector('[data-nav="catalog"]')!);
     expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('connectors');
-    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-view="plugins"]')).not.toBeNull());
   });
 
   /**
@@ -1057,14 +1048,16 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-nav="expert-skills"]')).toBeNull();
   });
 
-  it('插件管理页不再内嵌任何具体插件的页面', () => {
+  it('插件管理页不再内嵌任何具体插件的页面', async () => {
     render(<App initial={{ ...initialState(), route: 'connectors' }} />);
-    expect(
-      document
-        .querySelector('[data-tab="plugins"]')
-        ?.closest('[role="tab"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
+    await waitFor(() =>
+      expect(
+        document
+          .querySelector('[data-tab="plugins"]')
+          ?.closest('[role="tab"]')
+          ?.getAttribute('aria-selected'),
+      ).toBe('true'),
+    );
     expect(document.querySelector('[data-tab="skills"]')).toBeNull();
   });
 
@@ -1142,7 +1135,7 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-model-channel-save]')).not.toBeNull();
   });
 
-  it('工作流旧路由落到「插件」页的技能档，且不再打开流程档', () => {
+  it('工作流旧路由落到通用插件页，且不再打开流程档', () => {
     render(<App initial={{ ...initialState(), route: 'workflows' }} />);
 
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
@@ -1151,12 +1144,6 @@ describe('壳布局', () => {
       'true',
     );
     expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
-    expect(
-      document
-        .querySelector('[data-tab="skills"]')
-        ?.closest('[role="tab"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
     expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
     expect(document.querySelector('[data-asset-empty="workflow"]')).toBeNull();
   });

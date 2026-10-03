@@ -5,7 +5,7 @@
  * 抽屉组件也一直挂着；底层抽屉关着时默认不销毁内容，于是那几页（对话轮次、执行记录
  * 最多三十张步骤卡）在关着的状态下照样每帧重画。判据数的是轮次信息那一格的渲染次数。
  */
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -80,9 +80,10 @@ it('关上之后，父组件重渲不再画里面的内容', async () => {
   render(<Parent />);
   expect(counts.info).toBeGreaterThan(0);
   act(() => setOpen(false));
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 600));
-  });
+  await waitFor(
+    () => expect(document.querySelector('[data-external-delivered="task"]')).toBeNull(),
+    { timeout: 10_000 },
+  );
   counts.info = 0;
   act(() => bump());
   act(() => bump());

@@ -148,7 +148,7 @@ describe('转录请求卡片', () => {
       expect(card?.getAttribute('data-approval-scope')).toBe(scope);
     },
   );
-  it('MCP 审批展示外部工具身份和访问地址，不呈现内部边界标识', () => {
+  it('外部工具审批展示访问地址，不把插件内部边界标识带进应用壳', () => {
     const frame: RequestFrame = {
       ...permissionFrame('ap-mcp'),
       request: {
@@ -175,7 +175,7 @@ describe('转录请求卡片', () => {
     );
 
     const card = document.querySelector('[data-request="ap-mcp"]');
-    expect(card?.querySelector('[data-request-tool="mcp"]')).not.toBeNull();
+    expect(card?.querySelector('[data-request-tool="external"]')).not.toBeNull();
     expect(
       card?.querySelector('[data-request-address="https://127.0.0.1:9443/mcp"]'),
     ).not.toBeNull();

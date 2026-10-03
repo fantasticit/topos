@@ -43,18 +43,18 @@ function mountComposer(): ReturnType<typeof userEvent.setup> {
 }
 
 describe('斜杠选择器', () => {
-  it('输入 / 列出技能和专家，默认高亮第一项', async () => {
+  it('输入 / 列出可召唤对象，默认高亮第一项', async () => {
     const user = mountComposer();
     const input = await waitForComposerInput();
     input.focus();
     await user.keyboard('/');
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="research"]')).not.toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-asset-id="researcher"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-menu] [data-asset-id="reviewer"]')).not.toBeNull();
     expect(
       document
         .querySelector('[data-slash-menu] [data-slash-active="true"]')
         ?.getAttribute('data-asset-id'),
-    ).toBe('research');
+    ).toBe('researcher');
     expect(document.querySelector('[data-slash-command]')).toBeNull();
     expect(document.querySelector('[data-slash-section="commands"]')).toBeNull();
   });
@@ -64,7 +64,7 @@ describe('斜杠选择器', () => {
     const input = await waitForComposerInput();
     input.focus();
     await user.keyboard('/rev');
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="research"]')).toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-asset-id="researcher"]')).toBeNull();
     expect(document.querySelector('[data-slash-menu] [data-asset-id="reviewer"]')).not.toBeNull();
   });
 
