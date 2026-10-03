@@ -35,7 +35,6 @@ describe('设置弹窗的分组表', () => {
 
   it('偏好项同组、模型与记忆同组、治理与自检留在数据与安全', () => {
     expect(groupIdOf('user')).toBe('preferences');
-    expect(groupIdOf('pet')).toBe('preferences');
     expect(groupIdOf('shortcuts')).toBe('preferences');
     expect(groupIdOf('model')).toBe('model-memory');
     expect(groupIdOf('memory')).toBe('model-memory');
@@ -83,9 +82,7 @@ describe('设置弹窗的分组表', () => {
 
 describe('端口缺席时的分组', () => {
   it('那一格不摆；整组空了连组标题一起收起来', () => {
-    expect(settingsNavOf(['user', 'pet', 'shortcuts']).map((group) => group.id)).toEqual([
-      'preferences',
-    ]);
+    expect(settingsNavOf(['user', 'shortcuts']).map((group) => group.id)).toEqual(['preferences']);
   });
 
   it('只剩零星几格时，剩下的那些照样各归各组', () => {

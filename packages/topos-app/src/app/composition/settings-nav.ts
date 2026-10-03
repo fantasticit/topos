@@ -11,7 +11,6 @@
 
 export type SettingsPane =
   | 'agent-conversation'
-  | 'pet'
   | 'shortcuts'
   | 'model'
   | 'user'
@@ -33,7 +32,6 @@ export interface SettingsNavGroup {
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 export const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   'agent-conversation': 'Agent 对话',
-  pet: '桌面宠物',
   shortcuts: '快捷键',
   model: '模型',
   user: '通用',
@@ -46,7 +44,6 @@ export const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
 
 export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
   'agent-conversation': '上下文发送、自动摘要与会话续接',
-  pet: '选择、切换或创造陪伴任务的桌面宠物',
   shortcuts: '全局操作与输入方式',
   model: '模型档案与默认模型',
   user: '后台运行、通知与称呼',
@@ -74,7 +71,7 @@ export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
  */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'work-mode', title: '工作方式', panes: ['agent-conversation'] },
-  { id: 'preferences', title: '偏好设置', panes: ['user', 'pet', 'shortcuts'] },
+  { id: 'preferences', title: '偏好设置', panes: ['user', 'shortcuts'] },
   { id: 'model-memory', title: '模型与记忆', panes: ['model', 'memory'] },
   { id: 'data-security', title: '数据与安全', panes: ['profile', 'security', 'diagnostics'] },
   { id: 'archived', title: '已归档', panes: ['archived'] },

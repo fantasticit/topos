@@ -38,7 +38,7 @@ import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
 import { useCallback, useMemo, useReducer } from 'react';
 import { StartupCurtainGate } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
-import { desktopPetPropsOf, initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
+import { initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
 import {
   desktopPreferencePortsOf,
   useDesktopPreferenceSynchronization,
@@ -497,7 +497,6 @@ export function AppWorkspace(props: AppProps) {
                     userName: live.userName,
                     onSaveName: handleSaveName,
                     keepAwake: live.keepAwake,
-                    petIndependent: live.petIndependent,
                     clientNotifications: live.clientNotifications,
                     ...desktopPreferences,
                     onSaveComposerSendShortcut: composerShortcutSaver,
@@ -588,7 +587,6 @@ export function AppWorkspace(props: AppProps) {
                   current,
                   transcript.lastSeq,
                 )}
-                {...desktopPetPropsOf(state, !canControlDesktopSystem(window), petEnabled)}
                 lastError={live.lastError}
                 onSend={handleSend}
                 onStop={handleStop}

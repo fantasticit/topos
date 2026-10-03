@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { desktopPetPropsOf, initialState, reduceApp } from '@/app/composition/app-state.js';
+import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import { themePackFixture } from '../fixtures/theme-pack.js';
 
 describe('外观状态', () => {
-  it('内置动画宠物选中后进入主界面桌宠属性', () => {
-    const props = desktopPetPropsOf({ ...initialState(), selectedPetId: 'mai-senpai' });
-
-    expect(props.pet?.id).toBe('mai-senpai');
-    expect(props.pet).toHaveProperty('spritesheet');
-  });
-
   it('桌宠默认显示，可以关闭，并从宿主配置恢复', () => {
     expect(initialState().petVisible).toBe(true);
     expect(initialState().petScale).toBe(1);
@@ -31,10 +24,6 @@ describe('外观状态', () => {
     const enlarged = reduceApp(initialState(), { type: 'pet-scale', scale: 4 });
     expect(enlarged.petScale).toBe(4);
     expect(reduceApp(initialState(), { type: 'pet-scale', scale: 4.1 }).petScale).toBe(4);
-  });
-
-  it('独立桌宠窗口存在时不再向输入框里塞第二只', () => {
-    expect(desktopPetPropsOf(initialState(), false).petVisible).toBe(false);
   });
 
   it('补丁只改给的字段，其余保持缺省', () => {

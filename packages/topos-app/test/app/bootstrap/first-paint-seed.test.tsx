@@ -14,8 +14,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { FIRST_PAINT_KEY } from '@/app/bootstrap/first-paint.js';
-import { desktopPetPropsOf, initialState } from '@/app/composition/app-state.js';
-import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
+import { initialState } from '@/app/composition/app-state.js';
 import { STANDALONE_PET_STORAGE_KEY } from '@/platform/desktop/standalone-pet-window.js';
 import { createFakeHost } from '../../fake-host.js';
 
@@ -87,34 +86,6 @@ it('旧版首帧缓存没有宠物字段时，从现有独立桌宠快照迁移'
     selectedPetId: 'mai-senpai',
     petScale: 2,
   });
-});
-
-it('缺少动作资料的宠物快照不会绕过结构校验进入首帧', () => {
-  localStorage.setItem(
-    STANDALONE_PET_STORAGE_KEY,
-    JSON.stringify({
-      visible: true,
-      selectedPetId: 'custom-pet',
-      petScale: 2,
-      phase: 'idle',
-      pet: {
-        id: 'custom-pet',
-        name: '自定义宠物',
-        description: '用户安装的测试宠物',
-        origin: 'user',
-        spritesheet: 'data:image/webp;base64,UklGRg==',
-        columns: 8,
-        rows: 11,
-        cellWidth: 192,
-        cellHeight: 208,
-      },
-    }),
-  );
-  const props = desktopPetPropsOf(initialState());
-  render(<DesktopPet phase={undefined} pet={props.pet} scale={props.petScale} />);
-  expect(document.querySelector('[data-desktop-pet]')?.getAttribute('data-pet-id')).toBe(
-    'mai-senpai',
-  );
 });
 
 it('缓存坏了退回今天那一档，不抛', () => {

@@ -19,28 +19,17 @@ import type { ModelPurposeOption } from '@/features/models/model/index.js';
 
 function desktopPreferencePropsOf(shell: {
   readonly keepAwake: boolean;
-  readonly petIndependent: boolean;
   readonly clientNotifications: boolean;
   readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
-  readonly onSavePetIndependent?: ((enabled: boolean) => Promise<void>) | undefined;
   readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
 }): Pick<
   ComponentProps<typeof AppSettings>,
-  | 'keepAwake'
-  | 'petIndependent'
-  | 'clientNotifications'
-  | 'onSaveKeepAwake'
-  | 'onSavePetIndependent'
-  | 'onSaveClientNotifications'
+  'keepAwake' | 'clientNotifications' | 'onSaveKeepAwake' | 'onSaveClientNotifications'
 > {
   return {
     keepAwake: shell.keepAwake,
-    petIndependent: shell.petIndependent,
     clientNotifications: shell.clientNotifications,
     ...(shell.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: shell.onSaveKeepAwake }),
-    ...(shell.onSavePetIndependent === undefined
-      ? {}
-      : { onSavePetIndependent: shell.onSavePetIndependent }),
     ...(shell.onSaveClientNotifications === undefined
       ? {}
       : { onSaveClientNotifications: shell.onSaveClientNotifications }),
@@ -82,13 +71,10 @@ export function settingsPanelPropsOf(
     readonly lastError: string;
     readonly userName: string;
     readonly keepAwake: boolean;
-    readonly petIndependent: boolean;
-    readonly desktopPetEnabled: boolean;
     readonly clientNotifications: boolean;
     readonly onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
     readonly onSaveName: (displayName: string) => void;
     readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
-    readonly onSavePetIndependent?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
@@ -103,9 +89,6 @@ export function settingsPanelPropsOf(
   return {
     diagnosticsExtensions: shell.diagnosticsExtensions,
     initialPane: state.settingsPane === 'appearance' ? 'user' : (state.settingsPane ?? 'user'),
-    petVisible: state.petVisible,
-    desktopPetEnabled: shell.desktopPetEnabled,
-    ...{ selectedPetId: state.selectedPetId, petScale: state.petScale, pets: state.pets },
     dispatch,
     appShortcuts: state.appShortcuts,
     onSaveAppShortcuts: async (shortcuts: AppShortcuts) => {

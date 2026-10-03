@@ -4,7 +4,7 @@ import {
   type ExternalAgentPort,
 } from '@/features/external-agent/index.js';
 import { X } from '@phosphor-icons/react';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
 import { AppModal } from '../../shared/ui/AppOverlay.js';
@@ -19,12 +19,8 @@ import { MemoryCenter } from '@/features/memory/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
-import { DesktopPet } from '@/features/conversation/index.js';
-import { AppShortcutSettings, GeneralCenter, PetCenter } from '@/features/preferences/index.js';
-import type {
-  ComposerSendShortcut,
-  InstalledDesktopPet,
-} from '@/features/preferences/model/index.js';
+import { AppShortcutSettings, GeneralCenter } from '@/features/preferences/index.js';
+import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { DEFAULT_APP_SHORTCUTS, type AppShortcuts } from '@/features/preferences/model/index.js';
 import {
   type ListedModel,
@@ -80,12 +76,10 @@ function availablePanes(props: {
     ((query: { sessionId: string; runId: string }) => Promise<RunDetail>) | undefined;
   readonly memory?: MemoryPort | undefined;
   readonly security?: SecurityPort | undefined;
-  readonly desktopPetEnabled?: boolean | undefined;
 }): readonly SettingsPane[] {
   return [
     ...(props.externalAgents ? (['agent-conversation'] as const) : []),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
-    ...(props.desktopPetEnabled === false ? [] : (['pet'] as const)),
     'shortcuts',
     'model',
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
@@ -145,42 +139,11 @@ function SettingsNav(props: {
   );
 }
 
-function petPane(
-  visible: boolean | undefined,
-  selectedPetId: string | undefined,
-  petScale: number | undefined,
-  petIndependent: boolean | undefined,
-  pets: readonly InstalledDesktopPet[] | undefined,
-  onSavePetIndependent: ((enabled: boolean) => Promise<void>) | undefined,
-  dispatch: (action: AppAction) => void,
-) {
-  return (
-    <PetCenter
-      visible={visible ?? true}
-      selectedPetId={selectedPetId ?? 'mai-senpai'}
-      scale={petScale ?? 1}
-      independent={petIndependent ?? false}
-      pets={pets ?? []}
-      renderPreview={(pet) => <DesktopPet phase="idle" preview pet={pet} scale={1} />}
-      {...(onSavePetIndependent === undefined ? {} : { onSaveIndependent: onSavePetIndependent })}
-      dispatch={dispatch}
-    />
-  );
-}
-
 export function AppSettings(props: {
   externalAgents?: ExternalAgentPort | undefined;
-  initialPane?: 'user' | 'pet' | 'model';
+  initialPane?: 'user' | 'model';
   /** 保留给通用设置容器的颜色方案；不再用于装配主题插件页。 */
   scheme?: AppState['scheme'];
-  petVisible?: boolean;
-  /** 桌宠插件停用时不贡献设置入口或面板。 */
-  desktopPetEnabled?: boolean;
-  selectedPetId?: string;
-  petScale?: number;
-  petIndependent?: boolean;
-  onSavePetIndependent?: ((enabled: boolean) => Promise<void>) | undefined;
-  pets?: readonly InstalledDesktopPet[];
   dispatch: (action: AppAction) => void;
   appShortcuts?: AppShortcuts;
   onSaveAppShortcuts?: ((shortcuts: AppShortcuts) => void) | undefined;
@@ -233,22 +196,12 @@ export function AppSettings(props: {
   sandboxMode?: AppState['sandboxMode'] | undefined;
 }) {
   const models = props.models ?? [];
-  const [pane, setPane] = useState<SettingsPane>(
-    () =>
-      (props.initialPane === 'pet' && props.desktopPetEnabled === false
-        ? 'user'
-        : props.initialPane) ?? 'user',
-  );
+  const [pane, setPane] = useState<SettingsPane>(() => props.initialPane ?? 'user');
   /*
    * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
    * 而判歪的那一次形态是：按钮在、点进去一片空白。
    */
   const panes = availablePanes(props);
-  useEffect(() => {
-    if (props.desktopPetEnabled === false && pane === 'pet') {
-      setPane('user');
-    }
-  }, [pane, props.desktopPetEnabled]);
   return (
     <AppModal
       open
@@ -332,17 +285,6 @@ export function AppSettings(props: {
             {pane === 'agent-conversation' && props.externalAgents ? (
               <AgentConversationSettings port={props.externalAgents} />
             ) : null}
-            {pane === 'pet' && props.desktopPetEnabled !== false
-              ? petPane(
-                  props.petVisible,
-                  props.selectedPetId,
-                  props.petScale,
-                  props.petIndependent,
-                  props.pets,
-                  props.onSavePetIndependent,
-                  props.dispatch,
-                )
-              : null}
             {pane === 'model' ? (
               <ModelCenter
                 models={models}

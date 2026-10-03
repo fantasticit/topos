@@ -2,7 +2,7 @@ import { readFirstPaintHint } from '@/app/bootstrap/first-paint.js';
 import { withoutRequest, type UiSession } from '@/features/conversation/model/index.js';
 import { loadAppShortcuts } from '@/features/preferences/data/index.js';
 import type { PreferenceAction } from '@/features/preferences/model/index.js';
-import { desktopPetById, type InstalledDesktopPet } from '@/features/preferences/model/index.js';
+import type { InstalledDesktopPet } from '@/features/preferences/model/index.js';
 import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
   type AppShortcuts,
@@ -23,7 +23,7 @@ export interface AppState {
    * `Esc` 该退哪一层没有定论（命令面板自己的逐层退出裁决同一条理由）。
    */
   readonly overlay: 'none' | 'settings' | 'palette';
-  readonly settingsPane?: 'appearance' | 'pet' | 'model' | undefined;
+  readonly settingsPane?: 'appearance' | 'model' | undefined;
   readonly route: MainRoute;
   readonly scheme: 'light' | 'dark';
   readonly font: Appearance['font'];
@@ -118,23 +118,11 @@ export function initialState(): AppState {
 
 export const initialStateFrom = (value: AppState | undefined): AppState => value ?? initialState();
 
-export function desktopPetPropsOf(
-  state: AppState,
-  inlinePetVisible = true,
-  desktopPetEnabled = true,
-) {
-  return {
-    petVisible: desktopPetEnabled && state.petVisible && inlinePetVisible,
-    petScale: state.petScale,
-    pet: desktopPetById(state.selectedPetId, state.pets),
-  };
-}
-
 export type AppAction =
   | PreferenceAction
   | {
       readonly type: 'open-settings';
-      readonly pane?: 'appearance' | 'pet' | 'model';
+      readonly pane?: 'appearance' | 'model';
     }
   | { readonly type: 'close-settings' }
   | { readonly type: 'open-palette' }

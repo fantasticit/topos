@@ -87,26 +87,6 @@ describe('桌面偏好接线', () => {
     });
   });
 
-  it('从设置页启用桌宠独立运行，并同时提交壳层与持久化偏好', async () => {
-    const calls: Call[] = [];
-    const invoke = vi.fn(async () => undefined);
-    window.__TAURI_INTERNALS__ = { invoke };
-    renderApp(calls);
-
-    await userEvent.click(await waitFor(() => present('[data-settings-pane="pet"]')));
-    const independent = await waitFor(() => present('[data-pet-independent]'));
-    expect(independent.getAttribute('aria-checked')).toBe('false');
-    await userEvent.click(independent);
-
-    await waitFor(() => {
-      expect(invoke).toHaveBeenCalledWith('set_desktop_pet_independent', { enabled: true });
-      expect(calls).toContainEqual({
-        method: 'desktop.remember-pet-independent',
-        params: { enabled: true },
-      });
-    });
-  });
-
   it('启动时把已保存的桌宠独立运行策略恢复到壳层', async () => {
     const calls: Call[] = [];
     const invoke = vi.fn(async () => undefined);

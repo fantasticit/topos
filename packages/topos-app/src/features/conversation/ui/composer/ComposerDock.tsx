@@ -23,7 +23,6 @@ import type { RequestAnswer } from '@/features/conversation/model/requests/pendi
 import { headRequest } from '@/features/conversation/model/requests/pending-request.js';
 import { runInFlight } from '@/features/conversation/model/run-phase.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
-import type { DesktopPetChoice } from '@/features/preferences/model/index.js';
 import { SubmitError, type SubmitErrorProps } from '@/features/conversation/ui/SubmitError.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';
@@ -56,9 +55,6 @@ export interface ComposerDockProps {
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
   readonly current: UiSession | undefined;
-  readonly petVisible?: boolean | undefined;
-  readonly pet?: DesktopPetChoice | undefined;
-  readonly petScale?: number | undefined;
   readonly actions?: ComposerUploads<File> | undefined;
   readonly lastError: string;
   readonly submitError?: SubmitErrorProps | undefined;
@@ -211,10 +207,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           props.onSend(payload);
         }}
         busy={runInFlight(props.current?.phase)}
-        {...(props.current === undefined ? {} : { petPhase: props.current.phase })}
-        {...(props.petVisible === undefined ? {} : { petVisible: props.petVisible })}
-        {...(props.pet === undefined ? {} : { pet: props.pet })}
-        {...(props.petScale === undefined ? {} : { petScale: props.petScale })}
         contextUsageRevision={contextUsageRevisionOf(props.current?.phase)}
         onStop={props.onStop}
         onSelectWorkspace={props.onSelectWorkspace}
