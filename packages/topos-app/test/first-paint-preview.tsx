@@ -43,10 +43,33 @@ function later<T>(value: T): Promise<T> {
 }
 
 const CAPABILITIES = [
-  { id: 'team', packageName: '@topos/plugin-team' },
+  { id: 'reviewer', packageName: '@fixture/reviewer' },
   { id: 'reader', packageName: '@fixture/reader' },
   { id: 'scheduler', packageName: '@fixture/scheduler' },
 ].map((capability) => ({ ...capability, enabled: true, selfEnabled: true }));
+
+const PLUGINS = [
+  { id: '@fixture/reviewer', route: 'reviewer', title: '审阅管理', icon: 'users-three' },
+  { id: '@fixture/reader', route: 'reader', title: '资料阅读', icon: 'book-open' },
+  { id: '@fixture/scheduler', route: 'planner', title: '计划管理', icon: 'clipboard-text' },
+].map((plugin) => ({
+  id: plugin.id,
+  version: '1.0.0',
+  digest: `sha256:${plugin.route}`,
+  source: 'bundled',
+  state: 'active',
+  capability: { title: plugin.title, description: plugin.title, icon: null },
+  surfaces: [
+    {
+      id: plugin.route,
+      title: plugin.title,
+      icon: plugin.icon,
+      slot: 'route',
+      layout: 'page',
+      lifecycle: 'runtime',
+    },
+  ],
+}));
 
 const bridge: HostBridge = {
   async call(method) {
@@ -56,6 +79,9 @@ const bridge: HostBridge = {
     }
     if (method === 'capability.list') {
       return later(CAPABILITIES);
+    }
+    if (method === 'plugin.list') {
+      return later(PLUGINS);
     }
     if (method === 'workspace.list') {
       return later([{ id: 'main', name: '示例工作区' }]);

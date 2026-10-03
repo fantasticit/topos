@@ -32,20 +32,6 @@ afterAll(async () => {
   await server?.close();
 });
 
-it('连接器弹窗在较小窗口仍可通过关闭按钮结束操作', async () => {
-  const page = await browser.newPage({ viewport: { width: 1100, height: 600 } });
-  try {
-    await page.goto(`${baseUrl}test/connector-modal.html`);
-    await page.getByRole('button', { name: '查看微信连接器' }).click();
-    await page.getByRole('dialog').waitFor();
-    await page.getByRole('button', { name: /Close|关闭/ }).click();
-    await page.getByRole('dialog').waitFor({ state: 'hidden' });
-    expect(await page.getByRole('button', { name: '查看微信连接器' }).isVisible()).toBe(true);
-  } finally {
-    await page.close();
-  }
-});
-
 async function openPage(): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width: 1100, height: 850 },

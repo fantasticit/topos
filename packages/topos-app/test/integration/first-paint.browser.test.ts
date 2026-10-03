@@ -118,7 +118,12 @@ async function startup(stored: string | undefined): Promise<readonly Sample[]> {
 }
 
 it('上一次是暗色：有底色的第一帧就已经是稳定态那一档，中间没有第二种底', async () => {
-  const samples = await startup(JSON.stringify({ scheme: 'dark', surfaces: ['reader'] }));
+  const samples = await startup(
+    JSON.stringify({
+      scheme: 'dark',
+      surfaces: [{ id: 'reader', title: '资料阅读', icon: 'book-open' }],
+    }),
+  );
   expect(samples.length).toBeGreaterThan(0);
   const settled = samples[samples.length - 1];
   expect(samples[0]?.bg).toBe(settled?.bg);
@@ -139,7 +144,14 @@ it('缓存损坏与缓存缺失走同一条退路', async () => {
 
 it('上一次亮着的插件入口，第一帧就在，且与稳定态一样多', async () => {
   const samples = await startup(
-    JSON.stringify({ scheme: 'dark', surfaces: ['agent-collaboration', 'reader', 'planner'] }),
+    JSON.stringify({
+      scheme: 'dark',
+      surfaces: [
+        { id: 'reviewer', title: '审阅管理', icon: 'users-three' },
+        { id: 'reader', title: '资料阅读', icon: 'book-open' },
+        { id: 'planner', title: '计划管理', icon: 'clipboard-text' },
+      ],
+    }),
   );
   const painted = samples.filter((one) => one.shell);
   expect(painted[0]?.surfaces).toBe(3);

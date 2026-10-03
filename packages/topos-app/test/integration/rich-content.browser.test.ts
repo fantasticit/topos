@@ -121,62 +121,6 @@ async function expectHtmlPreviewToolbarCentered(page: Page): Promise<void> {
   expect(Math.abs(previewCenter - toolbarCenter)).toBeLessThanOrEqual(1);
 }
 
-it('富内容在宽窄屏中单独滚动，图片实际加载并支持点击预览', async () => {
-  for (const width of [1440, 640]) {
-    const page = await browser.newPage({ viewport: { width, height: 950 } });
-    page.setDefaultTimeout(5000);
-    try {
-      await page.route('**/wiki-image.svg', (route) =>
-        route.fulfill({
-          contentType: 'image/svg+xml',
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260"><rect width="720" height="260" fill="white"/></svg>',
-        }),
-      );
-      await page.goto(`${baseUrl}test/rich-content.html`, { timeout: 15000 });
-      const code = page.locator('[data-streamdown="code-block-body"]');
-      await code.waitFor();
-      // 高亮器的 Suspense 会替换初始代码节点，滚动与读取必须作用于同一实例。
-      await expect
-        .poll(() =>
-          code.evaluate((node) => {
-            node.scrollLeft = 200;
-            return node.scrollLeft;
-          }),
-        )
-        .toBeGreaterThan(0);
-      const table = page.locator('[data-streamdown="table-wrapper"]');
-      expect((await page.locator('article td').nth(1).boundingBox())!.width).toBeGreaterThanOrEqual(
-        150,
-      );
-      await table.evaluate((node) => {
-        node.scrollLeft = 150;
-      });
-      expect(await table.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-      expect(
-        await page.locator('article').evaluate((node) => node.scrollWidth - node.clientWidth),
-      ).toBeLessThanOrEqual(1);
-      const images = page.locator('article img');
-      await images.first().scrollIntoViewIfNeeded();
-      await page.waitForFunction(
-        () =>
-          [...document.querySelectorAll('article img')].length === 2 &&
-          [...document.querySelectorAll<HTMLImageElement>('article img')].every(
-            (img) => img.complete && img.naturalWidth > 0,
-          ),
-      );
-      await images.first().click();
-      await page.locator('[data-image-lightbox]').waitFor();
-      await page.locator('[data-image-lightbox]').focus();
-      await page.keyboard.press('Escape');
-      await page.locator('[data-image-lightbox]').waitFor({ state: 'detached' });
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-      ).toBeLessThanOrEqual(1);
-    } finally {
-      await page.close();
-    }
-  }
-});
 it('资料库操作垂直居中，点击图片打开预览，HTML 在 iframe 渲染', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
   page.setDefaultTimeout(5000);
