@@ -2,7 +2,7 @@ import { isProcessAlive } from './process-alive.js';
 import { handoffAuthorizer } from './external-handoff-approval.js';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { openSessionContext, type AgentEvent, type SessionContext } from '@topos/core';
+import { openSessionContext, type AgentEvent } from '@topos/core';
 import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
 import {
   createExternalService,
@@ -10,8 +10,7 @@ import {
   externalMessageEvent,
   createExternalRecovery,
   cleanupExternalResources,
-  disposeExternalPool,
-  sessionCacheKey,
+  createExternalSessionPool,
   createExternalAdapters,
   createDirectSubmitter,
   createConversationSubmitter,
@@ -66,10 +65,10 @@ function createRuntime(host: ToposHost) {
     host.processSupervisor ??
     createNodeProcessSupervisor({ resolveProgram: resolveExternalProgram });
   const env = externalEnvironment(host);
-  const sessions = new Map<string, Promise<SessionContext>>();
   const workJournals = new Map<string, ServerJournal>();
   const taskJournals = new Map<string, ServerJournal>();
-  const openSession = sessionOpener(host, sessions);
+  const sessions = hostSessionPool(host);
+  const openSession = sessions.open;
   /*
    * **一份执行体，两条消费路径。**
    *
@@ -157,7 +156,7 @@ function createRuntime(host: ToposHost) {
         () => abortConversationSubmissions(host),
         () => service.manager.dispose(),
         () => supervisor.dispose(),
-        () => disposeExternalPool(sessions),
+        () => sessions.close(),
         () => workJournals.clear(),
         () => taskJournals.clear(),
         () => service.clearCaches(),
@@ -248,27 +247,6 @@ function emitTask(
   }
 }
 
-function sessionOpener(host: ToposHost, sessions: Map<string, Promise<SessionContext>>) {
-  const openSession = (workspaceId: string, sessionId: string) => {
-    let session = sessions.get(sessionCacheKey(workspaceId, sessionId));
-    if (session === undefined) {
-      session = host
-        .workspaceOf(workspaceId)
-        .then((workspace) => openSessionContext(workspace, { sessionId }));
-      sessions.set(sessionCacheKey(workspaceId, sessionId), session);
-      const opened = session;
-      void opened.catch(() => {
-        const key = sessionCacheKey(workspaceId, sessionId);
-        if (sessions.get(key) === opened) {
-          sessions.delete(key);
-        }
-      });
-    }
-    return session;
-  };
-  return openSession;
-}
-
 async function auditExternalTask(
   host: ToposHost,
   task: ExternalTask,
@@ -276,6 +254,13 @@ async function auditExternalTask(
   outcome: 'approved' | 'denied' | 'succeeded' | 'failed',
 ) {
   await host.security.noteGovernance(externalAuditEvent(task, action, outcome));
+}
+
+function hostSessionPool(host: ToposHost) {
+  return createExternalSessionPool({
+    openWorkspace: (workspaceId) => host.workspaceOf(workspaceId),
+    openSession: (workspace, sessionId) => openSessionContext(workspace, { sessionId }),
+  });
 }
 
 function externalEnvironment(host: ToposHost): Record<string, string> {

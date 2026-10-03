@@ -17,7 +17,7 @@ import { createDirectSubmitter } from '../direct.js';
 import {
   cleanupExternalResources,
   createExternalRecovery,
-  disposeExternalPool,
+  createExternalSessionPool,
 } from '../runtime-lifecycle.js';
 import { createExternalService } from '../service.js';
 import { sessionCacheKey } from '../scope.js';
@@ -48,7 +48,11 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
   const listeners = new Set<(task: ExternalTask, event?: ProviderEvent) => void>();
   const workListeners = new Map<string, AgentEventSink>();
   const authorizers = createHandoffAuthorizers();
-  const pool = createSessionPool(options);
+  const pool = createExternalSessionPool({
+    openWorkspace: options.openWorkspace,
+    openSession: options.openSession,
+    disposeWorkspaces: true,
+  });
   const audit = createExternalAudit(context, userId);
   const service = createExternalService({
     context,
@@ -112,8 +116,7 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
         () => recovery.close(),
         () => service.manager.dispose(),
         () => supervisor.dispose(),
-        () => disposeExternalPool(pool.sessions),
-        () => disposeExternalPool(pool.workspaces),
+        () => pool.close(),
         () => {
           listeners.clear();
           workListeners.clear();
@@ -129,45 +132,6 @@ function cleanEnvironment(env: StandaloneExternalRuntimeOptions['env']): Record<
   return Object.fromEntries(
     Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
-}
-
-function createSessionPool(options: StandaloneExternalRuntimeOptions) {
-  const sessions = new Map<string, Promise<SessionContext>>();
-  const workspaces = new Map<string, Promise<WorkspaceContext>>();
-  const open = (workspaceId: string, sessionId: string): Promise<SessionContext> => {
-    const key = sessionCacheKey(workspaceId, sessionId);
-    let session = sessions.get(key);
-    if (session === undefined) {
-      const workspace = workspaceFor(options, workspaces, workspaceId);
-      session = workspace.then((value) => options.openSession(value, sessionId));
-      sessions.set(key, session);
-      removeRejected(sessions, key, session);
-    }
-    return session;
-  };
-  return { open, sessions, workspaces };
-}
-
-function workspaceFor(
-  options: StandaloneExternalRuntimeOptions,
-  workspaces: Map<string, Promise<WorkspaceContext>>,
-  workspaceId: string,
-): Promise<WorkspaceContext> {
-  let workspace = workspaces.get(workspaceId);
-  if (workspace === undefined) {
-    workspace = options.openWorkspace(workspaceId);
-    workspaces.set(workspaceId, workspace);
-    removeRejected(workspaces, workspaceId, workspace);
-  }
-  return workspace;
-}
-
-function removeRejected<T>(pool: Map<string, Promise<T>>, key: string, opened: Promise<T>): void {
-  void opened.catch(() => {
-    if (pool.get(key) === opened) {
-      pool.delete(key);
-    }
-  });
 }
 
 export function createHandoffAuthorizers() {

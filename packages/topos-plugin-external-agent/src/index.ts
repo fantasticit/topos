@@ -52,8 +52,10 @@ export { restoreTurnSummaries } from './turn-history.js';
 export { createGeminiAdapter } from './providers/gemini.js';
 export {
   createExternalRecovery,
+  createExternalSessionPool,
   cleanupExternalResources,
   disposeExternalPool,
+  type ExternalSessionPoolOptions,
 } from './runtime-lifecycle.js';
 export type {
   ExternalAgentObservation,
