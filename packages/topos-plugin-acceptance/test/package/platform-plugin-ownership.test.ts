@@ -16,6 +16,29 @@ const MIGRATED_PLUGIN_PACKAGES = [
   'topos-plugin-trajectory',
   'topos-plugin-wiki',
 ] as const;
+const ASSISTANT_CHANNEL_OWNED_IDENTIFIERS = [
+  '@topos/plugin-assistant-channels',
+  'connector_send',
+  'assistant.local',
+  'assistant.open',
+  'assistant.list',
+  'assistant.remove',
+  'assistant.save',
+  'connector.list',
+  'connector.auth.begin',
+  'connector.auth.status',
+  'connector.auth.cancel',
+  'connector.configure',
+  'connector.update',
+  'connector.remove',
+  'connector.test-send',
+  'connector.retry',
+  'assistant-channel-settings',
+  'assistant-channels.sessions',
+  'assistant-channels.outbound',
+  'assistant-channels.runtime',
+  '@topos/plugin-assistant-channels.connectors',
+] as const;
 const TEXT_EXTENSIONS = new Set([
   '.cjs',
   '.css',
@@ -131,6 +154,20 @@ describe('已迁移插件的平台零侵入门禁', () => {
         return identifiers
           .filter((identifier) => containsIdentifier(text, identifier))
           .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
+      });
+    });
+
+    expect(leaks).toEqual([]);
+  });
+
+  it('消息通道已迁出的包名与唯一领域标识不回流到五个平台包', () => {
+    const leaks = PLATFORM_PACKAGES.flatMap((packageName) => {
+      const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+      return textFilesIn(root).flatMap((file) => {
+        const text = readFileSync(file, 'utf8');
+        return ASSISTANT_CHANNEL_OWNED_IDENTIFIERS.filter((identifier) =>
+          containsIdentifier(text, identifier),
+        ).map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
       });
     });
 

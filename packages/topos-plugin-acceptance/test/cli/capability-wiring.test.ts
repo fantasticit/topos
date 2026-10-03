@@ -320,7 +320,7 @@ describe('技能安装工具接到了模型手上', () => {
  * **哪几个环境键是布尔开关，哪几个不是。**
  *
  * `ENV_KEYS` 是一张混装的平表：`TOPOS_HOME` / `TOPOS_WORKSPACE` / `TOPOS_MODEL` /
- * `TOPOS_SHELL` 都是取值，只有几个是「拨开/拨掉」。**`TOPOS_TEAM` 是团队名，不是开关**
+ * `TOPOS_SHELL` 都是取值，只有四个是「拨开/拨掉」。**`TOPOS_TEAM` 是团队名，不是开关**
  * ——桌面宿主那张表里曾经并排放着一条 `team`，照表写 `TOPOS_TEAM=0` 会去找一个名叫
  * `0` 的团队然后 `TEAM_NOT_FOUND`（那条已摘，`host-capabilities.ts` 留着墓碑）。
  *
@@ -328,7 +328,7 @@ describe('技能安装工具接到了模型手上', () => {
  * 漏掉下一个新开关时同样不报错，而这正是那次误用的形态本身。
  */
 describe('布尔开关那一档', () => {
-  it('走 capabilityEnabled 的恰好是这五个，团队不在其中', async () => {
+  it('走 capabilityEnabled 的恰好是这四个，团队不在其中', async () => {
     const { readFile, readdir } = await import('node:fs/promises');
     const path = await import('node:path');
 
@@ -356,7 +356,7 @@ describe('布尔开关那一档', () => {
 
     // 元断言：扫空了的话下面那条恒真，而这正是本轮抓到过的一次假绿。
     expect(switches.size).toBeGreaterThan(0);
-    expect([...switches].sort()).toEqual(['externalAgent', 'mcp', 'subagent', 'work', 'workflow']);
+    expect([...switches].sort()).toEqual(['externalAgent', 'subagent', 'work', 'workflow']);
     expect(switches.has('team')).toBe(false);
   });
 });

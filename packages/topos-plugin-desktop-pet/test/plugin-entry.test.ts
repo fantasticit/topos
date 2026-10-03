@@ -13,6 +13,8 @@ describe('桌面宠物插件入口', () => {
       ['control', 'desktop-pet.preferences.write'],
       ['control', 'desktop-pet.pets.list'],
       ['tool', DESKTOP_PET_INSTALL_TOOL_NAME],
+      ['surface', 'desktop-pet-settings'],
+      ['surface', 'desktop-pet-composer'],
     ]);
   });
 });

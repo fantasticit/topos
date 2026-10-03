@@ -4,6 +4,7 @@ import { mcpCliCommand } from './cli-command.js';
 import { MCP_CONNECTOR_SLOT } from './connector-slot.js';
 import { MCP_CONTROL_METHODS, mcpControl } from './control.js';
 import { MCP_RUN_CONTRIBUTION, mcpRunContribution } from './run.js';
+import { MCP_ROUTE_SURFACE, MCP_SETUP_SURFACE } from './browser.js';
 
 export { MCP_CONNECTOR_SLOT } from './connector-slot.js';
 
@@ -19,6 +20,24 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of MCP_CONTROL_METHODS) {
       registrar.register('control', method, mcpControl);
     }
+    registrar.register(
+      'surface',
+      MCP_ROUTE_SURFACE.id,
+      Object.freeze({
+        definition: MCP_ROUTE_SURFACE,
+        entry: './surface/standalone.js',
+        export: 'mountMcpSurface',
+      }),
+    );
+    registrar.register(
+      'surface',
+      MCP_SETUP_SURFACE.id,
+      Object.freeze({
+        definition: MCP_SETUP_SURFACE,
+        entry: './surface/setup-standalone.js',
+        export: 'mountMcpSetupSurface',
+      }),
+    );
   },
 });
 

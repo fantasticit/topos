@@ -15,6 +15,8 @@ describe('MCP 插件入口', () => {
       ['cli-command', 'mcp'],
       ['run', MCP_RUN_CONTRIBUTION],
       ...MCP_CONTROL_METHODS.map((method) => ['control', method]),
+      ['surface', 'mcp'],
+      ['surface', 'setup-request'],
     ]);
   });
 });
