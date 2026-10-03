@@ -28,7 +28,7 @@ beforeAll(async () => {
   );
   await writeFile(path.join(catalogRoot, 'plugin-catalog.json'), `${JSON.stringify(catalog)}\n`);
   pluginHost = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
-}, 30_000);
+});
 
 afterAll(async () => {
   await pluginHost?.revoke();

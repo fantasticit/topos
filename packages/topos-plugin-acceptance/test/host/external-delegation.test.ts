@@ -19,10 +19,10 @@ beforeAll(async () => {
   plugins = await startOfficialPluginRuntimeFixture(
     new Set(['@topos/plugin-external-agent', '@topos/plugin-work']),
   );
-}, 30_000);
+});
 
 afterAll(async () => {
-  await plugins.dispose();
+  await plugins?.dispose();
 });
 
 it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮读取持久收件箱', async () => {

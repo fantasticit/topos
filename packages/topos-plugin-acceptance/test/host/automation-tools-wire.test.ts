@@ -41,10 +41,10 @@ let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
   plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-automation']));
-}, 30_000);
+});
 
 afterAll(async () => {
-  await plugins.dispose();
+  await plugins?.dispose();
 });
 
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {

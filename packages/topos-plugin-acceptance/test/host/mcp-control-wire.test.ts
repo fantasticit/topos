@@ -16,10 +16,10 @@ let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
   plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-mcp']));
-}, 30_000);
+});
 
 afterAll(async () => {
-  await plugins.dispose();
+  await plugins?.dispose();
 });
 
 function withHost(run: (host: ToposHost) => Promise<void>): Promise<void> {

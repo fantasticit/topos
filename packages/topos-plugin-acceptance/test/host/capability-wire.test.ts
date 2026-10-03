@@ -38,10 +38,10 @@ beforeAll(async () => {
       '@topos/plugin-workflow',
     ]),
   );
-}, 30_000);
+});
 
 afterAll(async () => {
-  await plugins.dispose();
+  await plugins?.dispose();
 });
 
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
