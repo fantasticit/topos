@@ -7,12 +7,7 @@
 import { appendFile } from 'node:fs/promises';
 
 import { openSessionLog } from '@topos/core';
-import type {
-  ModelStreamChunk,
-  ModelTransport,
-  SessionEvent,
-  TransportRequest,
-} from '@topos/core';
+import type { ModelStreamChunk, ModelTransport, SessionEvent, TransportRequest } from '@topos/core';
 import type { SessionReplay } from '@topos/core/observability';
 import { MEMORY_CONTEXT_EVENT, memoryContextEvent } from '@topos/plugin-memory';
 import { childSessionIdOf } from '@topos/plugin-subagent';
@@ -222,9 +217,7 @@ describe('session.replay', () => {
             steps: 1,
           },
         ]);
-        const historical = resultOf<ReplayResult>(
-          await replay(host, { sessionId: 'historical' }),
-        );
+        const historical = resultOf<ReplayResult>(await replay(host, { sessionId: 'historical' }));
         const oldAssistant = historical.replay.runs[0]?.entries.find(
           (entry) => entry.kind === 'assistant',
         );
