@@ -241,8 +241,8 @@ describe('能力块列表', () => {
         capabilities={capabilityRowsOf([
           ...WIRE,
           {
-            id: 'connectors',
-            packageName: '@fixture/immediate-connectors',
+            id: 'live-sync',
+            packageName: '@fixture/live-sync',
             enabled: true,
             selfEnabled: true,
             requires: [],
@@ -262,7 +262,7 @@ describe('能力块列表', () => {
       />,
     );
 
-    expect(rowOf('connectors')?.getAttribute('data-capability-effect')).toBe('immediate');
+    expect(rowOf('live-sync')?.getAttribute('data-capability-effect')).toBe('immediate');
     expect(rowOf('desktop-pet')?.getAttribute('data-capability-effect')).toBe('immediate');
     expect(rowOf('work')?.getAttribute('data-capability-effect')).toBe('next-run');
   });

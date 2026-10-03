@@ -11,14 +11,14 @@ import styles from './app-workbar.module.css';
 const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   workspaces: '工作区',
   library: '我的文件',
-  connectors: '插件',
+  plugins: '插件',
   /* 两个旧路由仍落到插件页。插件 surface 的标题由目录动态传入。 */
   'expert-skills': '插件',
   workflows: '插件',
 };
 
 const PLUGIN_PAGE_ROUTES: ReadonlySet<MainRoute> = new Set([
-  'connectors',
+  'plugins',
   'expert-skills',
   'workflows',
 ]);

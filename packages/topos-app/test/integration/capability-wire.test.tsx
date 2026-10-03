@@ -28,7 +28,7 @@ import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ConnectorsPane } from '@/app/composition/AppPanes.js';
+import { PluginsPane } from '@/app/composition/AppPanes.js';
 import { createHostActions } from '@/app/composition/host-actions.js';
 import {
   loadCapabilities,
@@ -57,7 +57,6 @@ const KERNEL = {
         ui: [],
         prompts: [],
         commands: [],
-        connectors: [],
       },
     },
   ],
@@ -96,7 +95,7 @@ function fakeBridge(replies: Readonly<Record<string, unknown>>): HostBridge & {
 
 describe('插件页把两组分开列', () => {
   it('能力块与内核级插件同屏，且各自带着自己的那一类标记', () => {
-    render(<ConnectorsPane defaultTab="plugins" capabilities={CAPS} kernelPlugins={KERNEL} />);
+    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} kernelPlugins={KERNEL} />);
 
     const kinds = [...document.querySelectorAll('[data-connector-card]')].map((one) =>
       one.getAttribute('data-connector-kind'),
@@ -113,7 +112,7 @@ describe('插件页把两组分开列', () => {
    * ——合了之后，那个标记要么骗了内核插件那几行，要么就得整个拿掉。
    */
   it('只有能力块那一组标着「下次运行生效」，内核插件那一组不标', () => {
-    render(<ConnectorsPane defaultTab="plugins" capabilities={CAPS} kernelPlugins={KERNEL} />);
+    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} kernelPlugins={KERNEL} />);
 
     const scoped = [...document.querySelectorAll('[data-capability-scope="next-run"]')];
     expect(scoped.length).toBe(1);
@@ -122,7 +121,7 @@ describe('插件页把两组分开列', () => {
 
   it('一个内核插件都没装时能力块照样列出来——那一栏空着不等于整页空着', () => {
     render(
-      <ConnectorsPane
+      <PluginsPane
         defaultTab="plugins"
         capabilities={CAPS}
         kernelPlugins={{ plugins: [], rejected: [] }}
@@ -135,9 +134,7 @@ describe('插件页把两组分开列', () => {
   it('拨一块时把标识与目标状态交给回调', async () => {
     const user = userEvent.setup();
     const set = vi.fn();
-    render(
-      <ConnectorsPane defaultTab="plugins" capabilities={CAPS} onSetCapabilityEnabled={set} />,
-    );
+    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} onSetCapabilityEnabled={set} />);
 
     await user.click(document.querySelector('[data-capability-toggle="work"]')!);
 

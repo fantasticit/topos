@@ -47,7 +47,6 @@ const BASE: KernelPluginRow = {
     ui: [],
     prompts: [],
     commands: [],
-    connectors: [],
   },
   state: 'unknown',
   loaded: false,

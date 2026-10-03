@@ -49,6 +49,15 @@ describe('插件界面平台能力契约', () => {
       input: { kind: 'models' },
     });
     expect(
+      parseSurfacePlatformRequest('catalog.read', {
+        kind: 'plugin',
+        id: 'fixture-records',
+      }),
+    ).toEqual({
+      capability: 'catalog.read',
+      input: { kind: 'plugin', id: 'fixture-records' },
+    });
+    expect(
       parseSurfacePlatformRequest('preference.write', {
         key: 'keepAwake',
         value: true,
@@ -134,6 +143,7 @@ describe('插件界面平台能力契约', () => {
       parseSurfacePlatformRequest('control.call', { method: 'fixture.read', params: [] }),
     ).toBeNull();
     expect(parseSurfacePlatformRequest('catalog.read', { kind: 'private-store' })).toBeNull();
+    expect(parseSurfacePlatformRequest('catalog.read', { kind: 'plugin' })).toBeNull();
     expect(
       parseSurfacePlatformRequest('preference.write', { key: 'unknown', value: true }),
     ).toBeNull();

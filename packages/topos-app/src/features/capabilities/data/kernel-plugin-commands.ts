@@ -167,7 +167,6 @@ function registersOf(value: unknown): KernelPluginRegisters {
     ui: names(one.ui),
     prompts: items(one.prompts),
     commands: names(one.commands),
-    connectors: names(one.connectors),
   };
 }
 

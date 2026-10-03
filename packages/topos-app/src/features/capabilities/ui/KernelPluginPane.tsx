@@ -256,7 +256,6 @@ const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
   ui: '界面代码',
   prompts: '提示词',
   commands: '命令',
-  connectors: '助理通道',
 };
 
 /** 卡片上到底念了哪几档。**对账用例数它**，不去正则那段渲染结果。 */

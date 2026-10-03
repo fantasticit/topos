@@ -133,7 +133,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
-    expect(document.querySelector('[data-nav="connectors"]')).toBeNull();
+    expect(document.querySelector('[data-nav="plugins"]')).toBeNull();
     /*
      * **侧栏真按这张表摆**（Wire）。`data-nav="new"` 是「新建任务」那枚，住在导航区
      * 上面一格，不属于这张表——只有它一个例外，逐条列白名单反而遮住漏掉的项。
@@ -1032,7 +1032,7 @@ describe('壳布局', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(document.querySelector('[data-nav="catalog"]')!);
-    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('connectors');
+    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('plugins');
     await waitFor(() => expect(document.querySelector('[data-view="plugins"]')).not.toBeNull());
   });
 
@@ -1047,7 +1047,7 @@ describe('壳布局', () => {
   });
 
   it('插件管理页不再内嵌任何具体插件的页面', async () => {
-    render(<App initial={{ ...initialState(), route: 'connectors' }} />);
+    render(<App initial={{ ...initialState(), route: 'plugins' }} />);
     await waitFor(() =>
       expect(
         document

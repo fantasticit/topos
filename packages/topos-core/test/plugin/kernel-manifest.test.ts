@@ -51,7 +51,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
         ui: [],
         prompts: [],
         commands: [],
-        connectors: [],
       },
     });
   });
@@ -69,7 +68,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       ui: [],
       prompts: [],
       commands: [],
-      connectors: [],
     });
     expect(() => parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: {} }))).toThrow(
       PluginError,
@@ -119,7 +117,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       ui: [],
       prompts: [],
       commands: [],
-      connectors: [],
     });
   });
 
@@ -144,7 +141,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       ui: [],
       prompts: [{ id: 'acme.guide', order: 60, when: 'plugin.acme_thing' }],
       commands: [],
-      connectors: [],
     });
   });
 
@@ -161,24 +157,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       ui: [],
       prompts: [],
       commands: ['acme_status'],
-      connectors: [],
-    });
-  });
-
-  it('只声明连接器提供方的包过得了解析', () => {
-    const manifest = parseKernelPluginManifest(
-      pkg({ entry: 'index.mjs', registers: { connectors: ['acme-chat'] } }),
-    );
-
-    expect(manifest.registers).toEqual({
-      tools: [],
-      events: [],
-      interceptors: [],
-      experts: [],
-      ui: [],
-      prompts: [],
-      commands: [],
-      connectors: ['acme-chat'],
     });
   });
 
@@ -234,16 +212,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
 
     expect(caught).toBeInstanceOf(PluginError);
     const message = (caught as PluginError).message;
-    for (const key of [
-      'tools',
-      'events',
-      'interceptors',
-      'experts',
-      'ui',
-      'prompts',
-      'commands',
-      'connectors',
-    ]) {
+    for (const key of ['tools', 'events', 'interceptors', 'experts', 'ui', 'prompts', 'commands']) {
       expect(message).toContain(key);
     }
   });

@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ComponentProps } from 'react';
 
-import type { ConnectorsPane } from '@/app/composition/AppPanes.js';
+import type { PluginsPane } from '@/app/composition/AppPanes.js';
 
 /*
  * **插件 / 技能 / 专家目录那几页按路由加载**。它们只在
@@ -9,15 +9,15 @@ import type { ConnectorsPane } from '@/app/composition/AppPanes.js';
  * 住在它自己的模块里（`features/library` 的 `LazyLibraryPane`）。
  */
 
-const Connectors = lazy(async () => {
+const Plugins = lazy(async () => {
   const module = await import('@/app/composition/AppPanes.js');
-  return { default: module.ConnectorsPane };
+  return { default: module.PluginsPane };
 });
 
-export function LazyConnectorsPane(props: ComponentProps<typeof ConnectorsPane>) {
+export function LazyPluginsPane(props: ComponentProps<typeof PluginsPane>) {
   return (
     <Suspense fallback={null}>
-      <Connectors {...props} />
+      <Plugins {...props} />
     </Suspense>
   );
 }

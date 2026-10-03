@@ -34,10 +34,14 @@ const ASSISTANT_CHANNEL_OWNED_IDENTIFIERS = [
   'connector.test-send',
   'connector.retry',
   'assistant-channel-settings',
+  'assistant-channels',
   'assistant-channels.sessions',
   'assistant-channels.outbound',
   'assistant-channels.runtime',
   '@topos/plugin-assistant-channels.connectors',
+  'connectors',
+  'ConnectorsPane',
+  'LazyConnectorsPane',
 ] as const;
 const ASSISTANT_CHANNEL_OWNED_STRING_LITERALS = ['assistants'] as const;
 const TEXT_EXTENSIONS = new Set([

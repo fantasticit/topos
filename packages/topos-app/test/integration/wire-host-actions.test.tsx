@@ -265,7 +265,7 @@ describe('几组能力接到了宿主上', () => {
         restartRequired: false,
       },
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'plugins' }} />);
     await waitUntil(() => document.querySelector('[data-kernel-remove="acme"]') !== null);
 
     await user.click(document.querySelector('[data-kernel-remove="acme"]')!);

@@ -81,7 +81,7 @@ function provider(send = vi.fn(async () => undefined)): ConnectorProvider {
 describe('消息通道 activation 运行时', () => {
   it('后台、控制与运行贡献共享同一实例，关闭后失效且可重新启动', async () => {
     const contributions = createAssistantChannelRuntimeContributions();
-    const first = contributions.background.start(context() as never);
+    const first = await contributions.background.start(context() as never);
 
     await expect(contributions.control.handle({ home: '' }, 'connector.list', {})).resolves.toEqual(
       {
@@ -101,7 +101,7 @@ describe('消息通道 activation 运行时', () => {
       '尚未启动',
     );
 
-    const second = contributions.background.start(context() as never);
+    const second = await contributions.background.start(context() as never);
     await expect(contributions.control.handle({ home: '' }, 'connector.list', {})).resolves.toEqual(
       expect.objectContaining({ catalog: [] }),
     );
@@ -149,7 +149,7 @@ describe('消息通道 activation 运行时', () => {
       attachments: [],
     });
 
-    const service = contributions.background.start(runtime as never);
+    const service = await contributions.background.start(runtime as never);
     await waitFor(async () => (await runtime.runtime.docs.read(key)) === null);
 
     expect((await store.read()).deliveries).toEqual([
@@ -176,7 +176,7 @@ describe('消息通道 activation 运行时', () => {
       attachments: [],
     });
 
-    const service = contributions.background.start(runtime as never);
+    const service = await contributions.background.start(runtime as never);
     await waitFor(async () => runtime.agent.readInputOutcome.mock.calls.length > 0);
 
     expect(JSON.parse((await runtime.runtime.docs.read(key))!)).toEqual(request);
@@ -220,7 +220,7 @@ describe('消息通道 activation 运行时', () => {
       attachments: [],
     });
 
-    const service = contributions.background.start(runtime as never);
+    const service = await contributions.background.start(runtime as never);
     await waitFor(async () => (await runtime.runtime.docs.read(allowedKey)) === null);
 
     expect(JSON.parse((await runtime.runtime.docs.read(blockedKey))!)).toMatchObject({
@@ -237,7 +237,7 @@ describe('消息通道 activation 运行时', () => {
   it('运行物化只在当前工作区有绑定时贡献 connector_send', async () => {
     const contributions = createAssistantChannelRuntimeContributions();
     const runtime = context();
-    const service = contributions.background.start(runtime as never);
+    const service = await contributions.background.start(runtime as never);
     const store = createConnectorStore(runtime.runtime.docs, 'u1');
     await store.update((state) => {
       state.connections.push({

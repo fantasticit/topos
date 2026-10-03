@@ -10,7 +10,7 @@ import {
   type KernelPluginListing,
   type PluginCommandListing,
 } from '@/features/capabilities/model/index.js';
-import { LazyConnectorsPane } from '@/app/composition/lazy-routes.js';
+import { LazyPluginsPane } from '@/app/composition/lazy-routes.js';
 import { LazyLibraryPane } from '@/features/library/index.js';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
@@ -78,7 +78,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
    * 旧的深链进来——**它们落到「插件」页，不落进一片空白**。
    */
   const pluginPage =
-    state.route === 'connectors' || state.route === 'expert-skills' || state.route === 'workflows';
+    state.route === 'plugins' || state.route === 'expert-skills' || state.route === 'workflows';
   const pluginRouteHandles = Object.fromEntries(
     catalogRoutes.map((surface) => [surface.id, `plugin-route:${surface.pluginId}:${surface.id}`]),
   );
@@ -96,9 +96,9 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
         />
       ) : null}
       {pluginPage ? (
-        <LazyConnectorsPane
+        <LazyPluginsPane
           appearance={props.appearance}
-          key="connectors"
+          key="plugins"
           page="plugins"
           capabilities={props.capabilities}
           {...(props.pluginCatalog === undefined ? {} : { pluginCatalog: props.pluginCatalog })}

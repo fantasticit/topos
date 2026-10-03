@@ -150,7 +150,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
     render(<AppWorkbar route="launchpad" connected={true} />);
     expect(document.querySelector('[data-testid="workbar-title"]')).toBeNull();
 
-    for (const route of ['library', 'connectors'] as const) {
+    for (const route of ['library', 'plugins'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
       expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(route);
@@ -177,7 +177,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
   });
 
   it('插件页及兼容路由发布同一工作栏页面语义', () => {
-    for (const route of ['connectors', 'expert-skills', 'workflows'] as const) {
+    for (const route of ['plugins', 'expert-skills', 'workflows'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
       expect(screen.getByTestId('workbar').getAttribute('data-workbar-surface')).toBe('plugins');
@@ -226,7 +226,7 @@ describe('只呈现有真实能力的信息', () => {
       screen.getByTestId('workbar').querySelectorAll('[data-window-controls-balance]'),
     ).toHaveLength(0);
 
-    for (const route of ['library', 'connectors', 'workflows', 'fixture-planner'] as const) {
+    for (const route of ['library', 'plugins', 'workflows', 'fixture-planner'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
 

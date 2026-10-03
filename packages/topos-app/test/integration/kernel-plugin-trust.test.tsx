@@ -19,7 +19,7 @@ import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ConnectorsPane } from '@/app/composition/AppPanes.js';
+import { PluginsPane } from '@/app/composition/AppPanes.js';
 import { connectorHandlers } from '@/app/composition/app-flows.js';
 import { createHostActions } from '@/app/composition/host-actions.js';
 import { bootstrapHost } from '@/app/composition/host-commands.js';
@@ -66,7 +66,6 @@ const PENDING: KernelPluginRow = {
     ui: ['ui/index.js'],
     prompts: [{ id: 'acme.guide', order: 52 }],
     commands: ['acme'],
-    connectors: ['acme-chat'],
   },
   state: 'unknown',
   loaded: false,
@@ -100,8 +99,7 @@ describe('待批卡片：只摆机器事实', () => {
     expect(card?.getAttribute('data-kernel-digest')).toBe(DIGEST);
     expect(card?.getAttribute('data-kernel-registers')).toBe(
       'tools:acme_search;events:acme.found;interceptors:acme.rewrite@58;' +
-        'experts:acme-analyst;ui:ui/index.js;prompts:acme.guide@52;commands:acme;' +
-        'connectors:acme-chat',
+        'experts:acme-analyst;ui:ui/index.js;prompts:acme.guide@52;commands:acme',
     );
   });
 
@@ -318,7 +316,7 @@ describe('取数与回送', () => {
  * **整条链**：插件页上真的画得出这一组，且点下去的东西传得到调用方。
  *
  * 上面那些各自只证明一段接得上；本仓为「有实现、有用例、零调用者」栽过，
- * 而这里断链的方式更隐蔽——组件写好了但 `ConnectorsPane` 少传一个 prop，
+ * 而这里断链的方式更隐蔽——组件写好了但 `PluginsPane` 少传一个 prop，
  * 页面只是少了一块，没有任何一处报错。
  */
 describe('插件页上真的有这一组', () => {
@@ -326,7 +324,7 @@ describe('插件页上真的有这一组', () => {
     const user = userEvent.setup();
     const approve = vi.fn();
     render(
-      <ConnectorsPane
+      <PluginsPane
         defaultTab="plugins"
         kernelPlugins={{ plugins: [PENDING], rejected: [] }}
         onApproveKernelPlugin={approve}

@@ -14,8 +14,8 @@ export interface KernelPluginRegisterItem {
 /**
  * 它声明要注册什么。**每一类分开一张表**：接管一个已有名字与加一个新工具差着量级。
  *
- * **八档，两种形状**，与 core 的 `KERNEL_REGISTER_KEYS` / `KernelPluginRegistrations`
- * 逐档同构：六档纯名字，`interceptors` 与 `prompts` 两档带座次。
+ * **七档，两种形状**，与 core 的 `KERNEL_REGISTER_KEYS` / `KernelPluginRegistrations`
+ * 逐档同构：五档纯名字，`interceptors` 与 `prompts` 两档带座次。
  *
  * 最该被念出来的是后面这四档：
  *
@@ -41,7 +41,6 @@ export interface KernelPluginRegisters {
   readonly ui: readonly string[];
   readonly prompts: readonly KernelPluginRegisterItem[];
   readonly commands: readonly string[];
-  readonly connectors: readonly string[];
 }
 
 export interface KernelPluginRow {

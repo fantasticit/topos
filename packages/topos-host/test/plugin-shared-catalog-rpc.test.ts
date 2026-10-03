@@ -32,7 +32,7 @@ function catalogOf(state: PluginRuntimeCatalogEntry['state'] = 'active') {
           controls: [],
           surfaces: [],
           appActions: [],
-          catalogs: [{ id: 'connectors' }],
+          catalogs: [{ id: 'fixture-records' }],
           events: [],
           interceptors: [],
           backgroundServices: [],
@@ -52,7 +52,7 @@ const request = {
   jsonrpc: '2.0' as const,
   id: 1,
   method: 'plugin.catalog.read',
-  params: { id: 'connectors' },
+  params: { id: 'fixture-records' },
 };
 
 describe('plugin.catalog.read', () => {
@@ -62,7 +62,7 @@ describe('plugin.catalog.read', () => {
     registry.register(
       { id: '@fixture/catalog-owner', version: '1.0.0', generation: 1 },
       'catalog',
-      'connectors',
+      'fixture-records',
       catalogContribution({ read }),
     );
 
@@ -90,7 +90,7 @@ describe('plugin.catalog.read', () => {
     disabled.register(
       { id: '@fixture/catalog-owner', version: '1.0.0', generation: 1 },
       'catalog',
-      'connectors',
+      'fixture-records',
       catalogContribution({ read: async () => ({}) }),
     );
     await withHost(

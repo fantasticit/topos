@@ -130,7 +130,6 @@ describe('发现：插件目录 → 一批已解析已算过摘要的包', () =>
             ui: [],
             prompts: [],
             commands: [],
-            connectors: [],
           },
         },
         root,
@@ -218,7 +217,6 @@ describe('授信账本：落盘在保护区，原子替换', () => {
         ui: [],
         prompts: [],
         commands: [],
-        connectors: [],
       },
     });
 
@@ -235,7 +233,6 @@ describe('授信账本：落盘在保护区，原子替换', () => {
           ui: [],
           prompts: [],
           commands: [],
-          connectors: [],
         },
       },
     ]);
@@ -261,7 +258,6 @@ describe('授信账本：落盘在保护区，原子替换', () => {
         ui: [],
         prompts: [],
         commands: [],
-        connectors: [],
       },
     };
 

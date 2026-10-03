@@ -343,7 +343,6 @@ describe('桌面确认：批准落账本，当场接进这个进程', () => {
             ui: [],
             prompts: [],
             commands: [],
-            connectors: [],
           },
         });
 

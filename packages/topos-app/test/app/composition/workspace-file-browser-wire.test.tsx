@@ -172,7 +172,7 @@ describe('对话标题到右侧工作区文件栏', () => {
     fireEvent.click(screen.getByRole('button', { name: '打开侧边栏' }));
     expect(document.querySelector('[data-preview-column]')).not.toBeNull();
 
-    view.rerender(<Surface call={call as HostBridge['call']} route="connectors" />);
+    view.rerender(<Surface call={call as HostBridge['call']} route="plugins" />);
 
     expect(document.querySelector('[data-inspector-toggle]')).toBeNull();
     expect(document.querySelector('[data-preview-column]')).toBeNull();

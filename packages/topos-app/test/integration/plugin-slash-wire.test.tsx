@@ -18,7 +18,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
-import { ConnectorsPane } from '@/app/composition/AppPanes.js';
+import { PluginsPane } from '@/app/composition/AppPanes.js';
 import { loadPluginCommands } from '@/features/capabilities/data/plugin-slash-commands.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
@@ -189,7 +189,7 @@ describe('Wire：命令表一路接到输入框的提交路径', () => {
 describe('Wire：被拒的命令在插件页上说得出为什么', () => {
   it('每条被拒的命令占一行，且原样带着宿主写的那句理由', () => {
     render(
-      <ConnectorsPane
+      <PluginsPane
         defaultTab="plugins"
         kernelPlugins={{ plugins: [], rejected: [] }}
         commandRejections={[{ pluginId: 'globex', name: 'deploy', reason: REJECTED.reason }]}
@@ -204,7 +204,7 @@ describe('Wire：被拒的命令在插件页上说得出为什么', () => {
 
   it('一条都没被拒时不摆空行——没有对象时那句话不该被说出来', () => {
     render(
-      <ConnectorsPane
+      <PluginsPane
         defaultTab="plugins"
         kernelPlugins={{ plugins: [], rejected: [] }}
         commandRejections={[]}

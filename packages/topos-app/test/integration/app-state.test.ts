@@ -249,7 +249,7 @@ describe('应答出队', () => {
 describe('开场白落进输入框', () => {
   it('填一句话就把用户带到有输入框的那一屏，而不是留在插件页', () => {
     const next = reduceApp(
-      { ...initialState(), route: 'connectors' },
+      { ...initialState(), route: 'plugins' },
       { type: 'compose-prompt', text: '帮我画一个登录页' },
     );
 

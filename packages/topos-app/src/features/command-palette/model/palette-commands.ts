@@ -44,7 +44,7 @@ export interface CommandContext {
 const DESTINATIONS: readonly { readonly route: PaletteDestination; readonly label: string }[] = [
   { route: 'workspaces', label: '工作区' },
   { route: 'library', label: '我的文件' },
-  { route: 'connectors', label: '插件' },
+  { route: 'plugins', label: '插件' },
 ];
 export function paletteCommands(context: CommandContext): readonly PaletteItem[] {
   const session = context.currentSessionId;

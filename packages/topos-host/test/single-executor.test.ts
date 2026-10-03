@@ -216,7 +216,6 @@ function trustRequest(home: string, id: string, digest: string) {
       ui: [],
       prompts: [],
       commands: [],
-      connectors: [],
     },
   };
 }

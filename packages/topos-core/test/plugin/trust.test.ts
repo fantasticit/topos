@@ -40,7 +40,6 @@ function record(id: string, digest: string): PluginTrustRecord {
       ui: ['ui/index.js'],
       prompts: [{ id: 'acme.guide', order: 58, when: 'plugin.acme' }],
       commands: ['acme'],
-      connectors: ['acme-chat'],
     },
   };
 }
@@ -131,7 +130,6 @@ describe('授信账本：落盘与回读', () => {
 
     expect(parsed[0]?.registers.experts).toEqual(['pixel']);
     expect(parsed[0]?.registers.ui).toEqual(['ui/index.js']);
-    expect(parsed[0]?.registers.connectors).toEqual(['acme-chat']);
   });
 
   it('账本坏了不静默退化成空表——空表看起来只是"全部要重新确认"，而它掩盖了一次篡改', () => {

@@ -38,7 +38,9 @@ export type SurfacePlatformRequest =
   | { readonly capability: 'composer.insertText'; readonly input: { readonly text: string } }
   | {
       readonly capability: 'catalog.read';
-      readonly input: { readonly kind: 'models' | 'assets' | 'summons' | 'connectors' };
+      readonly input:
+        | { readonly kind: 'models' | 'assets' | 'summons' }
+        | { readonly kind: 'plugin'; readonly id: string };
     }
   | { readonly capability: 'preference.read'; readonly input: { readonly key: 'keepAwake' } }
   | {
@@ -124,16 +126,19 @@ function parseCatalogRequest(
   input: Readonly<Record<string, unknown>>,
 ): SurfacePlatformRequest | null {
   if (capability === 'catalog.read') {
-    const kinds = ['models', 'assets', 'summons', 'connectors'];
-    return exactKeys(input, ['kind']) &&
+    const localKinds = ['models', 'assets', 'summons'] as const;
+    if (
+      exactKeys(input, ['kind']) &&
       typeof input.kind === 'string' &&
-      kinds.includes(input.kind)
-      ? {
-          capability,
-          input: {
-            kind: input.kind as 'models' | 'assets' | 'summons' | 'connectors',
-          },
-        }
+      (localKinds as readonly string[]).includes(input.kind)
+    ) {
+      return {
+        capability,
+        input: { kind: input.kind as (typeof localKinds)[number] },
+      };
+    }
+    return exactKeys(input, ['kind', 'id']) && input.kind === 'plugin' && nonEmptyText(input.id)
+      ? { capability, input: { kind: 'plugin', id: input.id } }
       : null;
   }
   if (capability === 'preference.read') {

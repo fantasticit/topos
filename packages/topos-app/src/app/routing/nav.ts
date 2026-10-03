@@ -18,7 +18,7 @@ export const MAIN_ROUTES = [
   'launchpad',
   'transcript',
   'library',
-  'connectors',
+  'plugins',
   /*
    * **旧路由，留着只为不出死链。** 它们从前各指一页：`expert-skills` 指「专家与技能」、
    * `workflows` 指同一页的流程档。两页都没了，现在都落「插件」页
@@ -42,5 +42,5 @@ export function isForbiddenNav(value: string): boolean {
 }
 
 export function routeForNav(id: PrimaryNavId): MainRoute {
-  return id === 'catalog' ? 'connectors' : 'library';
+  return id === 'catalog' ? 'plugins' : 'library';
 }

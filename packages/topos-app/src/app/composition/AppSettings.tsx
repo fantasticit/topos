@@ -384,7 +384,7 @@ function governancePane(
       sandboxMode={props.sandboxMode ?? 'workspace-write'}
       onOpenPlugins={() => {
         props.dispatch({ type: 'close-settings' });
-        props.dispatch({ type: 'route', route: 'connectors' });
+        props.dispatch({ type: 'route', route: 'plugins' });
       }}
     />
   );

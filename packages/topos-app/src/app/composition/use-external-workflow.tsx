@@ -68,7 +68,7 @@ export function useExternalWorkflow(input: {
     sessionId: input.state.currentSessionId,
     tasks: details.tasks,
     lastInput: input.lastInput,
-    onConfigure: () => input.dispatch({ type: 'route', route: 'connectors' }),
+    onConfigure: () => input.dispatch({ type: 'route', route: 'plugins' }),
   });
   /*
    * **下面三样是渲染期要调的，身份只随任务表变。** 它们一路交给转录（`TranscriptPane`

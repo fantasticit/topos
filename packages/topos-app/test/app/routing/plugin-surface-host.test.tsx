@@ -300,10 +300,12 @@ describe('通用插件界面容器', () => {
       kind: 'topos.surface.request',
       requestId: 'request-7',
       capability: 'catalog.read',
-      input: { kind: 'connectors' },
+      input: { kind: 'plugin', id: 'fixture-records' },
     });
     await waitFor(() =>
-      expect(call).toHaveBeenLastCalledWith('plugin.catalog.read', { id: 'connectors' }),
+      expect(call).toHaveBeenLastCalledWith('plugin.catalog.read', {
+        id: 'fixture-records',
+      }),
     );
     await waitFor(() => expect(response).toHaveBeenCalledTimes(7));
     expect(response.mock.calls[6]?.[0].data.outcome.value).toEqual({ value: 9 });

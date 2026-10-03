@@ -50,7 +50,6 @@ const REGISTER_LABELS: readonly (readonly [keyof PluginTrustRequest['registers']
   // 一节提示词**每一次请求都在里面**，比加一件工具危险得多，因此念的不止是名字。
   ['prompts', '提示词'],
   ['commands', '命令'],
-  ['connectors', '助理通道'],
 ];
 
 /** 卡片上到底念了哪几档。**用例数它**，不去正则那段人话。 */

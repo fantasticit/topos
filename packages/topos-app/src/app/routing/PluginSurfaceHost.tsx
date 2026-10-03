@@ -243,8 +243,8 @@ function performRequest(
     return Promise.resolve({ accepted: true });
   }
   if (parsed.capability === 'catalog.read') {
-    if (parsed.input.kind === 'connectors') {
-      return bridge.call('plugin.catalog.read', { id: 'connectors' });
+    if (parsed.input.kind === 'plugin') {
+      return bridge.call('plugin.catalog.read', { id: parsed.input.id });
     }
     return Promise.resolve({ items: platform[parsed.input.kind] ?? [] });
   }

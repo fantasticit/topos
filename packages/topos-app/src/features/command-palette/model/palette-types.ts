@@ -13,7 +13,7 @@ export type PaletteScope = 'all' | 'task' | 'command' | 'file' | 'workspace';
  * ——功能模块不许反向依赖 `app/`（`module-boundaries` 那道闸）。组合根收到这个值时
  * 直接当路由用，两边对不上会在装配处当场断在类型上。
  */
-export type PaletteDestination = 'workspaces' | 'library' | 'connectors';
+export type PaletteDestination = 'workspaces' | 'library' | 'plugins';
 
 /** 一行结果属于哪一类。`extra` 是吸底那一组（扩大搜索），它不参与范围筛选。 */
 export type PaletteKind = 'task' | 'command' | 'file' | 'workspace' | 'extra';

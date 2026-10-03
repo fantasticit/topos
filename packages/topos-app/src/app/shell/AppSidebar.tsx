@@ -471,7 +471,7 @@ function navActive(id: PrimaryNavId, route: MainRoute): boolean {
    * 内容、而侧栏上一个亮的都没有。
    */
   if (id === 'catalog') {
-    return route === 'connectors' || route === 'expert-skills' || route === 'workflows';
+    return route === 'plugins' || route === 'expert-skills' || route === 'workflows';
   }
   return routeForNav(id) === route;
 }

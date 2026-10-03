@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 
-import { ConnectorsPane } from '@/app/composition/AppPanes.js';
+import { PluginsPane } from '@/app/composition/AppPanes.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import '@/shared/theme/antd-button.css';
 import '@/shared/theme/tokens.css';
@@ -18,7 +18,7 @@ const capabilities: CapabilityRow[] = Array.from({ length: 18 }, (_, index) => (
 createRoot(document.getElementById('root') as HTMLElement).render(
   <div className={shell.stage} style={{ height: '100vh' }}>
     <main className={shell.body} data-plugin-scroll="true">
-      <ConnectorsPane capabilities={capabilities} defaultTab="plugins" />
+      <PluginsPane capabilities={capabilities} defaultTab="plugins" />
     </main>
   </div>,
 );

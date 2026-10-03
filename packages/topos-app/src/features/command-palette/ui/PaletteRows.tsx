@@ -95,13 +95,13 @@ const ACTION_ICONS: Partial<Record<PaletteAction['type'], Icon>> = {
 const ROUTE_ICONS: Readonly<Record<string, Icon>> = {
   workspaces: Folder,
   library: Books,
-  connectors: SquaresFour,
+  plugins: SquaresFour,
 };
 
 const ROUTE_TONES: Readonly<Record<string, string>> = {
   workspaces: 'cyan',
   library: 'green',
-  connectors: 'slate',
+  plugins: 'slate',
 };
 
 function iconOf(item: PaletteItem): Icon {

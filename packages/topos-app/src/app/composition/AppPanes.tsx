@@ -17,7 +17,7 @@ import { PluginCatalogPane, type CatalogSurfaceBridge } from './PluginCatalogPan
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 
 // eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
-export function ConnectorsPane(props: {
+export function PluginsPane(props: {
   appearance?: AppearancePlatformPort | undefined;
   /**
    * 各个能力块。**与内核级插件分开的字段**，不是同一张表的两半——见 `CapabilityPane`。
