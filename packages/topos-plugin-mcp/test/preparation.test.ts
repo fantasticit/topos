@@ -1,13 +1,95 @@
-import { describe, expect, it, vi } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
-import { serviceToolsAvailable, waitForMcpServices } from '@/preparation.js';
+import { createProcessContext, openWorkspaceContext } from '@topos/core';
+import type { PluginRunPreparationContext } from '@topos/plugin-node-api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { planMcpRunPreparation, serviceToolsAvailable, waitForMcpServices } from '@/preparation.js';
 import { MCP_EXPERT_EXTENSION_KEY, mcpServiceRequirementsOf } from '@/requirements.js';
+
+const roots: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
 
 const service = {
   serverId: 'research',
   name: '资料检索',
   toolPatterns: ['mcp__research__search*'],
 };
+
+async function preparationContext(overrides: Partial<PluginRunPreparationContext> = {}): Promise<{
+  context: PluginRunPreparationContext;
+  dispose(): void;
+}> {
+  const home = await mkdtemp(path.join(tmpdir(), 'topos-mcp-prepare-'));
+  roots.push(home);
+  const processContext = createProcessContext({ home });
+  const workspace = await openWorkspaceContext(processContext, {
+    userId: 'local',
+    workspaceId: 'workspace',
+  });
+  const context = {
+    workspace,
+    sessionId: 'session',
+    environment: {},
+    input: vi.fn().mockResolvedValue({ outcome: 'answered', choiceId: 'skip' }),
+    signal: new AbortController().signal,
+    expertPackages: [
+      {
+        manifest: {
+          id: 'expert-with-mcp',
+          extensions: { [MCP_EXPERT_EXTENSION_KEY]: { services: [service] } },
+        },
+      },
+    ],
+    selectedExpertPackageId: 'expert-with-mcp',
+    ...overrides,
+  } as PluginRunPreparationContext;
+  return {
+    context,
+    dispose() {
+      workspace.dispose();
+      processContext.dispose();
+    },
+  };
+}
+
+describe('运行前 MCP 准备', () => {
+  it.each(['0', 'false', 'off', '  '])('能力开关为 %j 时不读取运行作用域', async (raw) => {
+    await expect(
+      planMcpRunPreparation({ environment: { TOPOS_MCP: raw } } as never),
+    ).resolves.toBeUndefined();
+  });
+
+  it('所选专家没有服务需求时不创建等待任务', async () => {
+    const fixture = await preparationContext({
+      expertPackages: [],
+      selectedExpertPackageId: 'missing',
+    });
+    try {
+      await expect(planMcpRunPreparation(fixture.context)).resolves.toBeUndefined();
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  it('缺少服务时请求配置，用户跳过后记住本会话已处理', async () => {
+    const fixture = await preparationContext();
+    try {
+      const preparation = await planMcpRunPreparation(fixture.context);
+      expect(preparation).toBeDefined();
+      await preparation?.wait();
+      expect(fixture.context.input).toHaveBeenCalledTimes(1);
+      await expect(planMcpRunPreparation(fixture.context)).resolves.toBeUndefined();
+    } finally {
+      fixture.dispose();
+    }
+  });
+});
 
 describe('任务内服务配置', () => {
   it('已有能力不请求配置；缺失时重新验证后自动继续', async () => {
