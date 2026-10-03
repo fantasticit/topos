@@ -39,6 +39,7 @@ const ASSISTANT_CHANNEL_OWNED_IDENTIFIERS = [
   'assistant-channels.runtime',
   '@topos/plugin-assistant-channels.connectors',
 ] as const;
+const ASSISTANT_CHANNEL_OWNED_STRING_LITERALS = ['assistants'] as const;
 const TEXT_EXTENSIONS = new Set([
   '.cjs',
   '.css',
@@ -144,6 +145,10 @@ function containsIdentifier(text: string, identifier: string): boolean {
   return text.includes(identifier);
 }
 
+function containsStringLiteral(text: string, value: string): boolean {
+  return new RegExp(`(['"\`])${escaped(value)}\\1`, 'u').test(text);
+}
+
 describe('已迁移插件的平台零侵入门禁', () => {
   it('core、host、app、cli、desktop 整棵文本树不复制已关闭插件所有的标识', () => {
     const identifiers = ownedIdentifiers();
@@ -165,9 +170,18 @@ describe('已迁移插件的平台零侵入门禁', () => {
       const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
       return textFilesIn(root).flatMap((file) => {
         const text = readFileSync(file, 'utf8');
-        return ASSISTANT_CHANNEL_OWNED_IDENTIFIERS.filter((identifier) =>
-          containsIdentifier(text, identifier),
-        ).map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
+        const identifiers: readonly string[] = [
+          ...ASSISTANT_CHANNEL_OWNED_IDENTIFIERS.filter((identifier) =>
+            containsIdentifier(text, identifier),
+          ),
+          ...ASSISTANT_CHANNEL_OWNED_STRING_LITERALS.filter((identifier) =>
+            containsStringLiteral(text, identifier),
+          ),
+        ];
+        return identifiers.map((identifier) => ({
+          file: path.relative(WORKSPACE_ROOT, file),
+          identifier,
+        }));
       });
     });
 

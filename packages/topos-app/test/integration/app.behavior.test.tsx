@@ -118,7 +118,6 @@ describe('信息架构', () => {
      */
     expect(PRIMARY_NAV).toEqual(['library', 'catalog']);
     expect((PRIMARY_NAV as readonly string[]).includes('expert-skills')).toBe(false);
-    expect((PRIMARY_NAV as readonly string[]).includes('assistants')).toBe(false);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
@@ -132,7 +131,6 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="expert-skills"]')).toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
-    expect(document.querySelector('[data-nav="assistants"]')).toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
     expect(document.querySelector('[data-nav="connectors"]')).toBeNull();
