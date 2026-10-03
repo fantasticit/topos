@@ -60,7 +60,12 @@ export interface PluginCapabilityDeclaration {
 }
 
 export type PluginSurfaceSlot =
-  'route' | 'settings' | 'transcript-card' | 'composer-addon' | 'conversation-overlay';
+  | 'route'
+  | 'settings'
+  | 'transcript-card'
+  | 'composer-addon'
+  | 'conversation-overlay'
+  | 'input-request';
 export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline';
 export type PluginSurfaceLifecycle = 'runtime' | 'management';
 export type PluginSettingsPlacement = 'plugin' | 'diagnostics';

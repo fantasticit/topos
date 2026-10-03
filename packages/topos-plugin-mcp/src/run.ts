@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { createApprovalRuleStore, type ApprovalRule } from '@topos/core';
+import { createApprovalRuleStore, type ApprovalRule, type Tool } from '@topos/core';
 import { runContribution, type PluginRunAttachmentContext } from '@topos/plugin-node-api';
 
 import { managedMcpClientFactory, connectorRegistryOf } from './managed-client.js';
@@ -58,7 +58,7 @@ export const mcpRunContribution = runContribution({
         ...base,
         toolExtensions: [...(base.toolExtensions ?? []), integration.toolExtension],
         toolFinalizers: [...(base.toolFinalizers ?? []), integration.toolFinalizer],
-        boundaryForTools: (tools) =>
+        boundaryForTools: (tools: readonly Tool[]) =>
           mcpBoundaryGuard(runtime, tools, base.boundaryForTools?.(tools), allowed),
       },
       close: () => runtime.close(),

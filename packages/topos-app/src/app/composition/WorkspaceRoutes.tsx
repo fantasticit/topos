@@ -12,7 +12,6 @@ import {
 } from '@/features/capabilities/model/index.js';
 import { LazyConnectorsPane } from '@/app/composition/lazy-routes.js';
 import { LazyLibraryPane } from '@/features/library/index.js';
-import { type McpPort } from '@/features/mcp/model/index.js';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
@@ -59,7 +58,6 @@ interface WorkspaceRoutesProps {
   models: readonly ListedModel[];
   kernelPlugins: KernelPluginListing;
   pluginCommands: PluginCommandListing;
-  mcp?: McpPort | undefined;
   dispatch: (action: AppAction) => void;
   summon?: SummonPort | undefined;
   onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
@@ -118,7 +116,6 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
            * 等于没放。
            */
           commandRejections={props.pluginCommands.rejected}
-          {...(props.mcp === undefined ? {} : { mcp: props.mcp })}
           {...connectorHandlers(props.actions)}
         />
       ) : null}

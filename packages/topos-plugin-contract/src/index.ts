@@ -4,6 +4,7 @@ export {
   parseSurfacePlatformRequest,
   SURFACE_PLATFORM_CAPABILITIES,
   type SurfacePlatformCapability,
+  type SurfaceInputRequestAction,
   type SurfacePlatformRequest,
 } from './surface-bridge.js';
 export {

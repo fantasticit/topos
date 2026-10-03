@@ -81,7 +81,6 @@ const ALLOW = [
   '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
   '@topos/doctor',
   '@topos/plugin-desktop-pet',
-  '@topos/plugin-mcp', // 仅共享连接器目录与授权状态类型，不加载提供方或 Node 运行时。
   '@topos/plugin-subagent',
   '@topos/plugin-team',
   'antd',
@@ -212,7 +211,6 @@ describe('依赖与层边界', () => {
       '@topos/plugin-contract',
       '@topos/doctor',
       '@topos/plugin-desktop-pet/browser',
-      '@topos/plugin-mcp/connectors',
       /*
        * **两个插件包在这张表上都只有子路径，裸包名一个都不在。** 理由同源：那两份
        * `index.ts` 各自连着 `node:` 内置与 `register.js` 的注册副作用，webview 引进去
@@ -236,17 +234,6 @@ describe('依赖与层边界', () => {
       return specifiers
         .filter((name) => !allowed.has(name) && !name.startsWith('@topos/ui/'))
         .map((name) => `${path.relative(packageRoot, file)}: ${name}`);
-    });
-    expect(offenders).toEqual([]);
-  });
-
-  it('连接器契约只通过纯类型导入和导出共享，不加载 MCP 运行时', () => {
-    const offenders = filesUnder(srcRoot).filter((file) => {
-      const text = readFileSync(file, 'utf8').replace(
-        /(?:import|export)\s+type\s*\{[^}]*\}\s*from\s*['"]@topos\/plugin-mcp\/connectors['"];?/gu,
-        '',
-      );
-      return text.includes('@topos/plugin-mcp');
     });
     expect(offenders).toEqual([]);
   });

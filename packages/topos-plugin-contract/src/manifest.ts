@@ -76,6 +76,7 @@ const SURFACE_SLOTS = [
   'transcript-card',
   'composer-addon',
   'conversation-overlay',
+  'input-request',
 ] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
@@ -226,6 +227,9 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
         );
   if (settingsPlacement !== undefined && slot !== 'settings') {
     return fail(`${name}.settingsPlacement 只允许用于 settings 槽。`);
+  }
+  if (slot === 'input-request' && layout !== 'inline') {
+    return fail(`${name} 的 input-request 槽只允许使用 inline 布局。`);
   }
   return Object.freeze({
     id: stringOf(raw.id, `${name}.id`),

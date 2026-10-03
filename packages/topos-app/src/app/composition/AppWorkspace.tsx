@@ -3,7 +3,7 @@ import { WorkspaceHeader } from './WorkspaceHeader.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
-import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
+import { PluginInputRequestSurfaces } from '@/app/composition/PluginInputRequestSurfaces.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
 import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selection.js';
 
@@ -23,7 +23,6 @@ import {
 } from '@/app/composition/app-flows.js';
 import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task-flow.js';
 import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
-import { useEnableMcp } from '@/app/composition/use-enable-mcp.js';
 import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
 import { createWorkspaceCommands } from './workspace-commands.js';
@@ -72,7 +71,6 @@ import {
   useTeamBoardRefresh,
 } from '@/features/conversation/application/index.js';
 import { emptyTranscript } from '@/features/conversation/model/index.js';
-import { createMcpPort } from '@/features/mcp/data/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
 import { useSummon, useTeamPicker } from '@/features/skill-catalog/application/index.js';
 import { avatarsByAgentOf } from '@/features/skill-catalog/model/index.js';
@@ -333,8 +331,6 @@ export function AppWorkspace(props: AppProps) {
   );
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
   const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
-  const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
-  const enableMcp = useEnableMcp(bridge, dispatchLive);
 
   const liveAssets = useLaunchpadAssets(live.experts, workspaceId);
   const assets = live.connected ? liveAssets : (props.assets ?? []);
@@ -422,7 +418,7 @@ export function AppWorkspace(props: AppProps) {
   const fileColumn = useWorkspaceFileColumn(state, bridge);
 
   return (
-    <McpSetupRequests port={mcp} enable={enableMcp}>
+    <PluginInputRequestSurfaces bridge={bridge} catalog={live.pluginCatalog}>
       <AppProviders
         scheme={state.scheme}
         typeSize={state.typeSize}
@@ -636,7 +632,6 @@ export function AppWorkspace(props: AppProps) {
                 models={models}
                 kernelPlugins={live.kernelPlugins}
                 pluginCommands={live.pluginCommands}
-                mcp={mcp}
                 dispatch={dispatch}
                 summon={summon}
                 onSummonTask={summonTask}
@@ -650,6 +645,6 @@ export function AppWorkspace(props: AppProps) {
           />
         </AppShell>
       </AppProviders>
-    </McpSetupRequests>
+    </PluginInputRequestSurfaces>
   );
 }

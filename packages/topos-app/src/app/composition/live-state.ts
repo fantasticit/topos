@@ -254,7 +254,7 @@ export type LiveAction =
       readonly choiceId?: string;
       /** 多选时选中的全部项。 */
       readonly choiceIds?: readonly string[];
-      /** MCP 服务的持续授权范围。 */
+      /** 外部工具在当前工作区内的持续授权范围。 */
       readonly approvalScope?: 'workspace';
       readonly candidateId?: string;
     }
@@ -663,7 +663,7 @@ function applyOneFrame(
  * （`rowIdOf(runId,'replay-user',seq)`）——两套标识、两种形状、中间没有任何去重。
  *
  * 会话队列这一轮把它撤了：排队中的句子还没执行，不该出现在对话流里；而客户端在提交
- * 那一刻**判不出**这一句会不会排队（宿主的回执要等整条 run 装配完，含拉起 MCP 子进程）。
+ * 那一刻**判不出**这一句会不会排队（宿主的回执要等整条 run 装配完成）。
  * 两条路因此统一交给宿主说——排了就发队列快照，跑了就发用户轮次帧，两者都在
  * `dispatchInput` 的头两个 `await` 之后就发得出来。用户气泡收敛到帧这一个来源。
  *

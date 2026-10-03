@@ -1,0 +1,37 @@
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import { createRoot, type Root } from 'react-dom/client';
+import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+
+import { createMcpPort } from './data/mcp-port.js';
+import { ExternalConnectorCenter } from './connectors/ExternalConnectorCenter.js';
+import './standalone.css';
+
+function renderMcp(root: Root, client: PluginSurfaceClient): void {
+  root.render(
+    <ConfigProvider locale={zhCN}>
+      <main className="mcp-page">
+        <ExternalConnectorCenter port={createMcpPort(client)} />
+      </main>
+    </ConfigProvider>,
+  );
+}
+
+export async function mountMcpSurface(element: HTMLElement): Promise<() => void> {
+  const root = createRoot(element);
+  const client = await connectPluginSurface('mcp');
+  renderMcp(root, client);
+  return () => {
+    root.unmount();
+    client.close();
+  };
+}
+
+const element =
+  typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('#root');
+if (element !== null) {
+  void mountMcpSurface(element).catch(() => {
+    element.dataset.surfaceState = 'failed';
+    element.textContent = 'MCP 服务暂时无法打开。请检查插件状态后重试。';
+  });
+}

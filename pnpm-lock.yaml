@@ -83,9 +83,6 @@ importers:
       '@topos/plugin-desktop-pet':
         specifier: workspace:*
         version: link:../topos-plugin-desktop-pet
-      '@topos/plugin-mcp':
-        specifier: workspace:*
-        version: link:../topos-plugin-mcp
       '@topos/plugin-subagent':
         specifier: workspace:*
         version: link:../topos-plugin-subagent
@@ -1349,6 +1346,9 @@ importers:
 
   packages/topos-plugin-mcp:
     dependencies:
+      '@phosphor-icons/react':
+        specifier: ^2.1.10
+        version: 2.1.10(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@modelcontextprotocol/client':
         specifier: ^2.0.0
         version: 2.0.0
@@ -1358,13 +1358,40 @@ importers:
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api
+      '@topos/plugin-ui-api':
+        specifier: workspace:*
+        version: link:../topos-plugin-ui-api
+      '@topos/ui':
+        specifier: workspace:*
+        version: link:../topos-ui
+      antd:
+        specifier: ^6.6.0
+        version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react:
+        specifier: 19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: 19.2.8
+        version: 19.2.8(react@19.2.8)
     devDependencies:
       '@modelcontextprotocol/server':
         specifier: ^2.0.0
         version: 2.0.0
+      '@testing-library/react':
+        specifier: ^16.2.0
+        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@testing-library/user-event':
+        specifier: ^14.6.1
+        version: 14.6.4(@testing-library/dom@10.4.1)
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.2.4(@types/react@19.2.18)
       '@typescript-eslint/eslint-plugin':
         specifier: ^8.8.0
         version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
@@ -1380,9 +1407,15 @@ importers:
       eslint-plugin-topos:
         specifier: workspace:*
         version: link:../../tools/eslint-plugin-topos
+      jsdom:
+        specifier: ^26.0.0
+        version: 26.1.0
       typescript:
         specifier: ^5.6.2
         version: 5.9.3
+      vite:
+        specifier: ^6.0.3
+        version: 6.4.3(@types/node@22.20.1)(tsx@4.23.12)(yaml@2.9.0)
       vitest:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)

@@ -2,7 +2,13 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { parseSurfacePlatformRequest, type SurfacePlatformRequest } from '@topos/plugin-contract';
 
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
+import { openExternalLink } from '@/platform/desktop/open-link.js';
 
+import {
+  performInputRequest,
+  type InputRequestPlatformPort,
+  type InputRequestSurfaceRequest,
+} from './plugin-surface-input-request.js';
 import styles from './plugin-surface-host.module.css';
 
 interface SurfaceSession {
@@ -22,6 +28,7 @@ interface PluginSurfaceHostProps {
   readonly conversations?:
     readonly { readonly workspaceId: string; readonly sessionId: string }[] | undefined;
   readonly keepAwake?: boolean | undefined;
+  readonly inputRequest?: InputRequestPlatformPort | undefined;
   readonly models?: readonly unknown[] | undefined;
   readonly navigation?:
     | {
@@ -69,6 +76,7 @@ type SurfacePlatform = Pick<
   | 'conversation'
   | 'conversations'
   | 'keepAwake'
+  | 'inputRequest'
   | 'models'
   | 'navigation'
   | 'onCompose'
@@ -260,8 +268,23 @@ function performRequest(
   if (parsed.capability.startsWith('conversation.')) {
     return performConversationRequest(bridge, platform, parsed as ConversationSurfaceRequest);
   }
+  if (parsed.capability.startsWith('input-request.')) {
+    return performInputRequest(
+      surface,
+      platform.inputRequest,
+      parsed as InputRequestSurfaceRequest,
+    );
+  }
   if (parsed.capability.startsWith('appearance.')) {
     return performAppearanceRequest(platform.appearance, parsed as AppearanceSurfaceRequest);
+  }
+  if (parsed.capability === 'external.open') {
+    return openExternalLink(window, parsed.input.url).then((accepted) => {
+      if (!accepted) {
+        throw new Error('系统浏览器当前不可用。');
+      }
+      return { accepted: true };
+    });
   }
   if (parsed.capability !== 'control.call') {
     return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
@@ -356,6 +379,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
     ...(props.conversation === undefined ? {} : { conversation: props.conversation }),
     ...(props.conversations === undefined ? {} : { conversations: props.conversations }),
     ...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake }),
+    ...(props.inputRequest === undefined ? {} : { inputRequest: props.inputRequest }),
     ...(props.models === undefined ? {} : { models: props.models }),
     ...(props.navigation === undefined ? {} : { navigation: props.navigation }),
     ...(props.onCompose === undefined ? {} : { onCompose: props.onCompose }),

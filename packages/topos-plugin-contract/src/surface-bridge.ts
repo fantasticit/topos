@@ -11,6 +11,9 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'conversation.current',
   'conversation.open',
   'conversation.replay',
+  'input-request.current',
+  'input-request.answer',
+  'external.open',
   'appearance.tokens',
   'appearance.installThemePack',
   'appearance.applyTheme',
@@ -20,6 +23,13 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
 ] as const;
 
 export type SurfacePlatformCapability = (typeof SURFACE_PLATFORM_CAPABILITIES)[number];
+
+export type SurfaceInputRequestAction =
+  | { readonly kind: 'choice'; readonly choiceId: string; readonly value: string }
+  | { readonly kind: 'choices'; readonly choiceIds: readonly string[]; readonly value: string }
+  | { readonly kind: 'text'; readonly value: string }
+  | { readonly kind: 'cancel' }
+  | { readonly kind: 'unavailable' };
 
 export type SurfacePlatformRequest =
   | { readonly capability: 'workspace.current'; readonly input: Readonly<Record<never, never>> }
@@ -43,6 +53,12 @@ export type SurfacePlatformRequest =
       readonly input: { readonly workspaceId: string; readonly sessionId: string };
     }
   | { readonly capability: 'conversation.replay'; readonly input: Readonly<Record<never, never>> }
+  | { readonly capability: 'input-request.current'; readonly input: Readonly<Record<never, never>> }
+  | {
+      readonly capability: 'input-request.answer';
+      readonly input: { readonly action: SurfaceInputRequestAction };
+    }
+  | { readonly capability: 'external.open'; readonly input: { readonly url: string } }
   | { readonly capability: 'appearance.tokens'; readonly input: Readonly<Record<never, never>> }
   | {
       readonly capability: 'appearance.installThemePack';
@@ -176,6 +192,61 @@ function parseConversationRequest(
   return null;
 }
 
+function inputRequestActionOf(value: unknown): SurfaceInputRequestAction | null {
+  const action = recordOf(value);
+  if (action === null || typeof action.kind !== 'string') {
+    return null;
+  }
+  if (action.kind === 'cancel' || action.kind === 'unavailable') {
+    return exactKeys(action, ['kind']) ? { kind: action.kind } : null;
+  }
+  if (action.kind === 'text') {
+    return exactKeys(action, ['kind', 'value']) && nonEmptyText(action.value)
+      ? { kind: 'text', value: action.value }
+      : null;
+  }
+  if (action.kind === 'choice') {
+    return exactKeys(action, ['kind', 'choiceId', 'value']) &&
+      nonEmptyText(action.choiceId) &&
+      nonEmptyText(action.value)
+      ? { kind: 'choice', choiceId: action.choiceId, value: action.value }
+      : null;
+  }
+  if (action.kind !== 'choices' || !exactKeys(action, ['kind', 'choiceIds', 'value'])) {
+    return null;
+  }
+  const choiceIds = action.choiceIds;
+  return Array.isArray(choiceIds) &&
+    choiceIds.length > 0 &&
+    choiceIds.every(nonEmptyText) &&
+    nonEmptyText(action.value)
+    ? { kind: 'choices', choiceIds, value: action.value }
+    : null;
+}
+
+function parseInputRequest(
+  capability: string,
+  input: Readonly<Record<string, unknown>>,
+): SurfacePlatformRequest | null {
+  if (capability === 'input-request.current') {
+    return exactKeys(input, []) ? { capability, input: {} } : null;
+  }
+  if (capability !== 'input-request.answer' || !exactKeys(input, ['action'])) {
+    return null;
+  }
+  const action = inputRequestActionOf(input.action);
+  return action === null ? null : { capability, input: { action } };
+}
+
+function parseExternalRequest(
+  capability: string,
+  input: Readonly<Record<string, unknown>>,
+): SurfacePlatformRequest | null {
+  return capability === 'external.open' && exactKeys(input, ['url']) && nonEmptyText(input.url)
+    ? { capability, input: { url: input.url } }
+    : null;
+}
+
 function parseAppearanceRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
@@ -216,6 +287,8 @@ export function parseSurfacePlatformRequest(
     parseCatalogRequest(capability, input) ??
     parseNavigationRequest(capability, input) ??
     parseConversationRequest(capability, input) ??
+    parseInputRequest(capability, input) ??
+    parseExternalRequest(capability, input) ??
     parseAppearanceRequest(capability, input)
   );
 }

@@ -259,8 +259,6 @@ describe('壁纸档下的内容层', () => {
   it('插件页三个页签的卡片在壁纸档不挡光，没有壁纸时仍是实色', () => {
     const cards: readonly (readonly [string, string, string])[] = [
       ['features/external-agent/ui/external-agent.module.css', '.card', 'background'],
-      ['features/connectors/ui/connector-center.module.css', '.card', '--card-surface-bg'],
-      ['features/mcp/ui/mcp-center.module.css', '.card', 'background'],
     ];
 
     for (const [relative, selector, property] of cards) {

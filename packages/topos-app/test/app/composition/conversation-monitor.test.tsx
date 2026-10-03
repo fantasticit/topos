@@ -80,7 +80,7 @@ describe('ConversationMonitor', () => {
     const onOpenArtifact = vi.fn();
     const { container, getByRole } = render(
       <ConversationMonitor
-        rows={[row({ id: 'tool-1', kind: 'tool', name: 'mcp__workspace__read_file' })]}
+        rows={[row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' })]}
         tree={[]}
         library={[artifact('report')]}
         sessionId="s1"
@@ -91,14 +91,12 @@ describe('ConversationMonitor', () => {
 
     expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector('[data-monitor-module="artifacts"]')).not.toBeNull();
-    expect(container.querySelector('[data-monitor-module="capabilities"]')).not.toBeNull();
-    expect(container.querySelector('[data-monitor-capability="mcp:workspace"]')).not.toBeNull();
 
     getByRole('button', { name: /report\.md/u }).click();
     expect(onOpenArtifact).toHaveBeenCalledWith('report');
   });
 
-  it('按稳定顺序平铺任务、产出、MCP、团队', () => {
+  it('按稳定顺序平铺任务、产出、团队', () => {
     const activity = row({
       id: 'agent-1',
       kind: 'subagent',
@@ -107,7 +105,10 @@ describe('ConversationMonitor', () => {
     });
     const { container } = render(
       <ConversationMonitor
-        rows={[activity, row({ id: 'tool-1', kind: 'tool', name: 'mcp__workspace__read_file' })]}
+        rows={[
+          activity,
+          row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' }),
+        ]}
         tree={[]}
         library={[artifact('report')]}
         sessionId="s1"
@@ -120,7 +121,7 @@ describe('ConversationMonitor', () => {
       [...container.querySelectorAll('[data-monitor-module]')].map((node) =>
         node.getAttribute('data-monitor-module'),
       ),
-    ).toEqual(['tasks', 'artifacts', 'capabilities', 'team']);
+    ).toEqual(['tasks', 'artifacts', 'team']);
     expect(container.querySelector('[role="tablist"]')).toBeNull();
   });
 });

@@ -17,6 +17,9 @@ describe('插件界面平台能力契约', () => {
       'conversation.current',
       'conversation.open',
       'conversation.replay',
+      'input-request.current',
+      'input-request.answer',
+      'external.open',
       'appearance.tokens',
       'appearance.installThemePack',
       'appearance.applyTheme',
@@ -103,6 +106,24 @@ describe('插件界面平台能力契约', () => {
       capability: 'conversation.replay',
       input: {},
     });
+    expect(parseSurfacePlatformRequest('input-request.current', {})).toEqual({
+      capability: 'input-request.current',
+      input: {},
+    });
+    expect(
+      parseSurfacePlatformRequest('input-request.answer', {
+        action: { kind: 'choice', choiceId: 'ready', value: '继续' },
+      }),
+    ).toEqual({
+      capability: 'input-request.answer',
+      input: { action: { kind: 'choice', choiceId: 'ready', value: '继续' } },
+    });
+    expect(
+      parseSurfacePlatformRequest('external.open', { url: 'https://127.0.0.1:9443/auth' }),
+    ).toEqual({
+      capability: 'external.open',
+      input: { url: 'https://127.0.0.1:9443/auth' },
+    });
   });
 
   it('拒绝未知能力、空字段、数组参数与多余字段', () => {
@@ -122,6 +143,17 @@ describe('插件界面平台能力契约', () => {
     expect(parseSurfacePlatformRequest('appearance.previewThemePack', { pack: [] })).toBeNull();
     expect(parseSurfacePlatformRequest('appearance.clearPreview', { extra: true })).toBeNull();
     expect(parseSurfacePlatformRequest('conversation.replay', { sessionId: 'forged' })).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('input-request.answer', {
+        action: { kind: 'choice', choiceId: '', value: '继续' },
+      }),
+    ).toBeNull();
+    expect(parseSurfacePlatformRequest('external.open', { url: '' })).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('input-request.answer', {
+        action: { kind: 'allow' },
+      }),
+    ).toBeNull();
     expect(
       parseSurfacePlatformRequest('conversation.open', {
         workspaceId: 'workspace-one',

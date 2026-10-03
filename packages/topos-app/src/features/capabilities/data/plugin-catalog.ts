@@ -21,6 +21,7 @@ const SLOTS = [
   'transcript-card',
   'composer-addon',
   'conversation-overlay',
+  'input-request',
 ] as const;
 const LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const LIFECYCLES = ['runtime', 'management'] as const;

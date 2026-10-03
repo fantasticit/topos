@@ -150,7 +150,7 @@ export function answerPayloadOf(
     return { type: 'permission', decision: 'allowed-once' };
   }
   if (action.kind === 'allow-workspace') {
-    if (!isWorkspaceMcpApproval(pending.request)) {
+    if (!isWorkspaceHostToolApproval(pending.request)) {
       return undefined;
     }
     return { type: 'permission', decision: 'allowed-once', approvalScope: 'workspace' };
@@ -167,11 +167,10 @@ export function answerPayloadOf(
   return inputAnswerOf(action);
 }
 
-function isWorkspaceMcpApproval(request: AgentRequest): boolean {
+function isWorkspaceHostToolApproval(request: AgentRequest): boolean {
   return (
     request.type === 'permission' &&
     request.violation.kind === 'host.tool' &&
-    request.violation.scope === 'mcp' &&
     request.violation.enforcedBy !== 'kernel'
   );
 }

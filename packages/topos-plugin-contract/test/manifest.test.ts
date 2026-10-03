@@ -239,6 +239,15 @@ describe('统一插件清单', () => {
               lifecycle: 'runtime',
               conversationVisibility: 'pinned',
             },
+            {
+              id: 'fixture-input',
+              title: '夹具输入请求',
+              icon: 'question',
+              slot: 'input-request',
+              layout: 'inline',
+              entry: 'dist/surfaces/input.html',
+              lifecycle: 'runtime',
+            },
           ],
           appActions: [],
           events: [],
@@ -279,6 +288,15 @@ describe('统一插件清单', () => {
         entry: 'dist/surfaces/observer.html',
         lifecycle: 'runtime',
         conversationVisibility: 'pinned',
+      },
+      {
+        id: 'fixture-input',
+        title: '夹具输入请求',
+        icon: 'question',
+        slot: 'input-request',
+        layout: 'inline',
+        entry: 'dist/surfaces/input.html',
+        lifecycle: 'runtime',
       },
     ]);
   });
@@ -425,6 +443,15 @@ describe('统一插件清单', () => {
       entry: 'dist/surface.html',
       lifecycle: 'runtime',
       conversationVisibility: 'pinned',
+    },
+    {
+      id: 'input-request-with-page-layout',
+      title: '错误输入请求',
+      icon: 'question',
+      slot: 'input-request',
+      layout: 'page',
+      entry: 'dist/surface.html',
+      lifecycle: 'runtime',
     },
   ])('拒绝不完整、越界或违反生命周期约束的界面声明 %#', (surface) => {
     expect(() =>

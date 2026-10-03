@@ -1,4 +1,4 @@
-import { FileText, PlugsConnected } from '@phosphor-icons/react';
+import { FileText } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useMemo } from 'react';
 
@@ -91,27 +91,6 @@ export function ConversationMonitor(props: {
                   <span className={styles.itemTitle}>{item.name}</span>
                   <span className={styles.meta}>{humanBytes(item.bytes)}</span>
                 </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {model.modules.includes('capabilities') ? (
-        <section className={styles.section} data-monitor-module="capabilities">
-          <div className={styles.sectionHeading}>
-            <h2>MCP</h2>
-            <span>{model.capabilities.length}</span>
-          </div>
-          <ul className={styles.list}>
-            {model.capabilities.map((capability) => (
-              <li
-                key={`${capability.kind}:${capability.id}`}
-                className={styles.capability}
-                data-monitor-capability={`${capability.kind}:${capability.id}`}
-              >
-                <PlugsConnected size={16} />
-                <span className={styles.itemTitle}>{capability.label}</span>
-                <span className={styles.meta}>MCP</span>
               </li>
             ))}
           </ul>

@@ -47,6 +47,11 @@ const surface: PluginCatalogSurface = {
   layout: 'workspace',
   lifecycle: 'runtime',
 };
+const inputSurface: PluginCatalogSurface = {
+  ...surface,
+  slot: 'input-request',
+  layout: 'inline',
+};
 
 function bridgeOf(call: HostBridge['call']): HostBridge {
   return {
@@ -117,6 +122,7 @@ describe('通用插件界面容器', () => {
     const onWorkspace = vi.fn();
     const onSaveKeepAwake = vi.fn(async () => undefined);
     const onConversation = vi.fn();
+    const answerInputRequest = vi.fn();
     const openNavigation = vi.fn();
     const appearance = {
       tokens: vi.fn(() => ({ scheme: 'dark', themeId: 'theme-one' })),
@@ -137,6 +143,11 @@ describe('通用插件界面容器', () => {
         assets={[{ id: 'skill-one' }]}
         bridge={bridge}
         keepAwake
+        inputRequest={{
+          pendingId: 'pending-one',
+          request: { type: 'input', prompt: '请选择' },
+          answer: answerInputRequest,
+        }}
         models={[{ id: 'model-one' }]}
         navigation={{
           targets: { configureModel: 'opaque:model' },
@@ -146,7 +157,7 @@ describe('通用插件界面容器', () => {
         onConversation={onConversation}
         onWorkspace={onWorkspace}
         conversation={{ sessionId: 'session-one', title: '第一问', pulse: 7 }}
-        surface={surface}
+        surface={inputSurface}
         summons={[{ id: 'summon-one' }]}
         workspace={workspaces[0]}
         workspaces={workspaces}
@@ -212,6 +223,11 @@ describe('通用插件界面容器', () => {
         assets={[{ id: 'skill-one' }]}
         bridge={bridge}
         keepAwake
+        inputRequest={{
+          pendingId: 'pending-one',
+          request: { type: 'input', prompt: '请选择' },
+          answer: answerInputRequest,
+        }}
         models={[{ id: 'model-one' }]}
         navigation={{
           targets: { configureModel: 'opaque:model' },
@@ -221,7 +237,7 @@ describe('通用插件界面容器', () => {
         onConversation={onConversation}
         onWorkspace={onWorkspace}
         conversation={{ sessionId: 'session-one', title: '第一问', pulse: 7 }}
-        surface={surface}
+        surface={inputSurface}
         summons={[{ id: 'summon-one' }]}
         workspace={workspaces[1]}
         workspaces={workspaces}
@@ -398,5 +414,32 @@ describe('通用插件界面容器', () => {
     await waitFor(() => expect(response).toHaveBeenCalledTimes(16));
     expect(response.mock.calls[15]?.[0].data.outcome.ok).toBe(false);
     expect(onConversation).toHaveBeenCalledTimes(1);
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-input-current',
+      capability: 'input-request.current',
+      input: {},
+    });
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(17));
+    expect(response.mock.calls[16]?.[0].data.outcome.value).toEqual({
+      pendingId: 'pending-one',
+      request: { type: 'input', prompt: '请选择' },
+    });
+
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-input-answer',
+      capability: 'input-request.answer',
+      input: { action: { kind: 'choice', choiceId: 'ready', value: '继续' } },
+    });
+    await waitFor(() =>
+      expect(answerInputRequest).toHaveBeenCalledWith({
+        kind: 'choice',
+        choiceId: 'ready',
+        value: '继续',
+      }),
+    );
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(18));
   });
 });

@@ -2,51 +2,12 @@ import { activeDockViewOf, type GuiRow } from '@/features/conversation/model/ind
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { WorkItemView } from '@topos/core/protocol';
 
-export type MonitorModuleId = 'tasks' | 'artifacts' | 'capabilities' | 'team';
-
-export interface MonitorCapability {
-  readonly kind: 'mcp';
-  readonly id: string;
-  readonly label: string;
-}
+export type MonitorModuleId = 'tasks' | 'artifacts' | 'team';
 
 export interface ConversationMonitorModel {
   readonly modules: readonly MonitorModuleId[];
   readonly tasks: ReturnType<typeof activeDockViewOf>;
   readonly artifacts: readonly LibraryRow[];
-  readonly capabilities: readonly MonitorCapability[];
-}
-
-function mcpCapabilityOf(name: string | undefined): MonitorCapability | undefined {
-  if (!name?.startsWith('mcp__')) {
-    return undefined;
-  }
-  const separator = name.indexOf('__', 'mcp__'.length);
-  if (separator === -1) {
-    return undefined;
-  }
-  const server = name.slice('mcp__'.length, separator);
-  if (server === '') {
-    return undefined;
-  }
-  return { kind: 'mcp', id: server, label: server };
-}
-
-function mcpCapabilitiesOf(rows: readonly GuiRow[]): readonly MonitorCapability[] {
-  const seen = new Set<string>();
-  const capabilities: MonitorCapability[] = [];
-  for (const row of rows) {
-    if (row.kind !== 'tool') {
-      continue;
-    }
-    const capability = mcpCapabilityOf(row.name);
-    if (capability === undefined || seen.has(capability.id)) {
-      continue;
-    }
-    seen.add(capability.id);
-    capabilities.push(capability);
-  }
-  return capabilities;
 }
 
 export function monitorModelOf(props: {
@@ -61,7 +22,6 @@ export function monitorModelOf(props: {
   const artifacts = props.library.filter(
     (item) => item.sessionId === props.sessionId && item.status !== 'cleaned',
   );
-  const capabilities = mcpCapabilitiesOf(props.rows);
   const modules: MonitorModuleId[] = [];
   if (tasks.items.length > 0 || props.hasBackgroundProcesses) {
     modules.push('tasks');
@@ -69,11 +29,8 @@ export function monitorModelOf(props: {
   if (artifacts.length > 0) {
     modules.push('artifacts');
   }
-  if (capabilities.length > 0) {
-    modules.push('capabilities');
-  }
   if (props.hasTeam) {
     modules.push('team');
   }
-  return { modules, tasks, artifacts, capabilities };
+  return { modules, tasks, artifacts };
 }

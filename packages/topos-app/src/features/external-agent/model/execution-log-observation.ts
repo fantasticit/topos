@@ -174,7 +174,7 @@ function codexDescriptor(item: Readonly<Record<string, unknown>>) {
       output: changes.map((change) => String(change.path ?? '')).join('\n'),
     };
   }
-  if (item.type === 'mcpToolCall' || item.type === 'dynamicToolCall') {
+  if (typeof item.type === 'string' && item.type.endsWith('ToolCall')) {
     return {
       name: String(item.tool ?? ''),
       input: record(item.arguments),
@@ -268,7 +268,7 @@ export function toolHeadline(name: string, input: Readonly<Record<string, unknow
   }
   /*
    * **认不出的工具也得有摘要。**这里此前对未列在表上的工具直接交回空串，于是
-   * MCP 工具那一档在屏幕上只剩一个类别名。现在一律回落到第一个可读参数——
+   * 动态工具那一档在屏幕上只剩一个类别名。现在一律回落到第一个可读参数——
    * 「做了什么」是这一行的主语，宁可给一段参数，也不给一个光秃秃的类别。
    */
   return { action, hint: firstStringValue(input) };

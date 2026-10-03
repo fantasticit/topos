@@ -13,7 +13,6 @@ import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import shell from '@/shared/ui/layout.module.css';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
-import { type McpPort } from '@/features/mcp/model/index.js';
 import { ExternalAgentCenter } from '@/features/external-agent/ui/ExternalAgentCenter.js';
 import type { ExternalAgentPort } from '@/features/external-agent/model/types.js';
 import { SummonCatalogPane } from '@/features/skill-catalog/ui/SummonCatalog.js';
@@ -68,18 +67,6 @@ const externalPort = {
   }),
 } as unknown as ExternalAgentPort;
 
-const EMPTY_TEST = { ok: true, servers: [], diagnostics: [], tools: [] };
-
-const mcp: McpPort = {
-  load: async () => ({ version: 1, servers: [] }),
-  upsert: async () => ({ version: 1, servers: [] }),
-  remove: async () => ({ version: 1, servers: [] }),
-  setEnabled: async () => ({ version: 1, servers: [] }),
-  test: async () => EMPTY_TEST,
-  activate: async () => ({ test: EMPTY_TEST, config: { version: 1 as const, servers: [] } }),
-  import: async () => ({ config: { version: 1, servers: [] }, errors: [] }),
-};
-
 const service: CollaborationService = {
   listAgents: async () => [
     {
@@ -118,7 +105,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     <section data-pane="plugins" className={shell.stage} style={{ height: 900, flex: '0 0 900px' }}>
       <AppWorkbar route="connectors" connected />
       <div className={shell.body} data-page-body="plugins">
-        <ConnectorsPane capabilities={capabilities} mcp={mcp} defaultTab="plugins" />
+        <ConnectorsPane capabilities={capabilities} defaultTab="plugins" />
       </div>
     </section>
     {/* 通用扩展页只验证宿主正文槽的边距，不引入任何具体插件组件。 */}

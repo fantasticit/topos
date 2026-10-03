@@ -1,6 +1,5 @@
-import { ExternalConnectorCenter } from '@/features/connectors/index.js';
 import { Tabs } from 'antd';
-import { Link, Plug, PuzzlePiece } from '@phosphor-icons/react';
+import { PuzzlePiece } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { CapabilityPane, KernelPluginPane } from '@/features/capabilities/index.js';
@@ -10,8 +9,6 @@ import {
   type KernelPluginRevocation,
   type RejectedSlashCommand,
 } from '@/features/capabilities/model/index.js';
-import { McpCenter } from '@/features/mcp/index.js';
-import { type McpPort } from '@/features/mcp/model/index.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
@@ -61,9 +58,7 @@ export function ConnectorsPane(props: {
   onRemoveKernelPlugin?: ((id: string) => Promise<KernelPluginRemoval | undefined>) | undefined;
   /** 拨一个能力块。**不给即整组只读**——摆一个点了没反应的开关比不摆更糟。 */
   onSetCapabilityEnabled?: ((id: string, enabled: boolean) => void) | undefined;
-  /** 用户级 MCP 服务。外部能力与技能、插件在同一管理入口并列呈现。 */
-  mcp?: McpPort | undefined;
-  defaultTab?: 'plugins' | 'mcp' | 'connectors';
+  defaultTab?: 'plugins';
   /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
   page?: 'all' | 'plugins';
 }) {
@@ -139,30 +134,6 @@ export function ConnectorsPane(props: {
                 </div>
               ),
           },
-          ...(props.mcp === undefined
-            ? []
-            : [
-                {
-                  key: 'connectors',
-                  label: (
-                    <span className={styles.tabLabel} data-tab="connectors">
-                      <Link size={14} />
-                      连接器
-                    </span>
-                  ),
-                  children: <ExternalConnectorCenter port={props.mcp} />,
-                },
-                {
-                  key: 'mcp',
-                  label: (
-                    <span className={styles.tabLabel} data-tab="mcp">
-                      <Plug size={14} />
-                      MCP
-                    </span>
-                  ),
-                  children: <McpCenter port={props.mcp} />,
-                },
-              ]),
           /*
            * **召唤那两档搬走了**（`topos-agent-ia` 第 4 步）：已安装的 Agent 落
            * 「智能体 → Agent」，已安装的小队落「智能体 → Agent 小队」。这一页现在
