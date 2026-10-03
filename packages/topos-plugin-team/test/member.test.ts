@@ -369,9 +369,9 @@ const BASE = {
  * 一个名叫 `Skill` 的替身工具。
  *
  * **本包不依赖 `@topos/plugin-skill`**（它与团队之间没有任何关系），而这里要证明的
- * 事情只与**名字**有关：内置专家把 `Skill` 写在 `optionalTools` 里，"装了就给、
- * 没装也起得来"这条两半都得有人守。用替身正好把判据钉在专家解析这一层，
- * 不去碰技能那一块的实现。
+ * 事情只与**名字**有关：技能插件把 `Skill` 同时注册为工具并写进
+ * `optionalExpertToolNames`，"装了就给、没装也起得来"这条两半都得有人守。
+ * 用替身正好把判据钉在通用运行贡献接线，不让团队插件反向依赖技能插件的实现。
  */
 const FAKE_SKILL: Tool = {
   name: 'Skill',
@@ -403,7 +403,9 @@ async function runMember(
      * 不在夹具里摆上它，"派生运行不继承它"那条用例在"本来就没有"时也全绿。
      */
     runtimeWritableRoots: [`${fixture.home}/desktop/themes`],
-    ...(extraTools.length === 0 ? {} : { extraTools }),
+    ...(extraTools.length === 0
+      ? {}
+      : { extraTools, optionalExpertToolNames: extraTools.map((tool) => tool.name) }),
   } as never;
   /*
    * **先装出团长那一份工具面**，再把它当裁剪源交下去——生产路径就是这么走的
@@ -586,8 +588,8 @@ describe('成员执行体', () => {
      * 团长手里就没有它，裁剪源里没有的东西不会出现在成员手上。
      *
      * **`Skill` 也不在了，但它的缺席是另一回事**：它随 `@topos/plugin-skill` 出了包，
-     * 内置专家因此把它写进 `optionalTools`（"装了就给"）。本用例这次装配没有它，
-     * 于是它被丢掉而**专家照常起得来**——反过来那一半由下一条守着。
+     * 由插件自己的运行贡献写进 `optionalExpertToolNames`（"装了就给"）。本用例这次
+     * 装配没有这项声明，于是专家照常起得来——反过来那一半由下一条守着。
      */
     expect(names).toEqual(
       ['Read', 'Glob', 'Grep', 'Bash', 'blackboard_write', 'blackboard_read'].sort(),
@@ -597,8 +599,8 @@ describe('成员执行体', () => {
   /**
    * **可选那一栏的另一半：装了的时候它必须真的到成员手上。**
    *
-   * 只守上一条的话，把内置专家里那行 `optionalTools` 整个删掉照样全绿——而那意味着
-   * 命令行与桌面上派出去的每个成员都不再读得到任何技能，**零报错**。
+   * 只守上一条的话，把技能插件运行贡献里的 `optionalExpertToolNames` 整个删掉照样全绿
+   * ——而那意味着命令行与桌面上派出去的每个成员都不再读得到任何技能，**零报错**。
    */
   it('这次装配注册了 Skill 时，只读的审阅真的拿得到它', async () => {
     const { started } = await runMember('审阅', [], [FAKE_SKILL]);

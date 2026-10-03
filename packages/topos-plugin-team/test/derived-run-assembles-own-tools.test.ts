@@ -88,7 +88,8 @@ const EXPERT: ResolvedExpert = {
  * 走扩展而不是 `extraTools`：产线里 `Skill` 正是这么进来的
  * （`@topos/plugin-skill` 的 `skillToolExtension`）。`extraTools` 那一半由
  * `member.test.ts` 的 `runMember('审阅', [], [FAKE_SKILL])` 守着——它把 `Skill` 经
- * `extraTools` 塞进团长配置，走的是同一条 `assertUniqueToolNames(baseTools)`。
+ * `extraTools` 塞进团长配置，同时用 `optionalExpertToolNames` 模拟技能插件自己的
+ * 运行贡献，走的是同一条 `assertUniqueToolNames(baseTools)`。
  */
 function baseOf(home: string): AgentConfig {
   const wired = wiring({
