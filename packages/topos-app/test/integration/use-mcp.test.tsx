@@ -29,18 +29,31 @@ describe('MCP 管理端口', () => {
     ).toBeUndefined();
   });
 
-  it('把全部管理操作映射到对应的 Host RPC', async () => {
-    const call = vi.fn(async (method: string) => {
-      if (method === 'mcp.test') {
+  it('把全部管理操作映射到插件声明发现与通用控制调用', async () => {
+    const controls = [
+      'mcp.list',
+      'mcp.upsert',
+      'mcp.remove',
+      'mcp.set-enabled',
+      'mcp.test',
+      'mcp.activate',
+      'mcp.import',
+    ];
+    const call = vi.fn(async (method: string, raw?: unknown) => {
+      if (method === 'plugin.list') {
+        return [{ id: '@topos/plugin-mcp', controls }];
+      }
+      const request = raw as { method: string };
+      if (request.method === 'mcp.test') {
         return { ok: true, servers: [], tools: [], diagnostics: [] };
       }
-      if (method === 'mcp.activate') {
+      if (request.method === 'mcp.activate') {
         return {
           test: { ok: true, servers: [], tools: [], diagnostics: [] },
           config: { version: 1, servers: [] },
         };
       }
-      if (method === 'mcp.import') {
+      if (request.method === 'mcp.import') {
         return { config: { version: 1, servers: [] }, errors: [] };
       }
       return { version: 1, servers: [] };
@@ -58,13 +71,44 @@ describe('MCP 管理端口', () => {
     await current.import(document, false);
 
     expect(call.mock.calls).toEqual([
-      ['mcp.list'],
-      ['mcp.upsert', { server: { id: 'local' } }],
-      ['mcp.remove', { id: 'local' }],
-      ['mcp.set-enabled', { id: 'local', enabled: true }],
-      ['mcp.test', { id: 'local' }],
-      ['mcp.activate', { id: 'local' }],
-      ['mcp.import', { document, replace: false }],
+      ['plugin.list'],
+      ['plugin.call', { pluginId: '@topos/plugin-mcp', method: 'mcp.list' }],
+      [
+        'plugin.call',
+        {
+          pluginId: '@topos/plugin-mcp',
+          method: 'mcp.upsert',
+          params: { server: { id: 'local' } },
+        },
+      ],
+      [
+        'plugin.call',
+        { pluginId: '@topos/plugin-mcp', method: 'mcp.remove', params: { id: 'local' } },
+      ],
+      [
+        'plugin.call',
+        {
+          pluginId: '@topos/plugin-mcp',
+          method: 'mcp.set-enabled',
+          params: { id: 'local', enabled: true },
+        },
+      ],
+      [
+        'plugin.call',
+        { pluginId: '@topos/plugin-mcp', method: 'mcp.test', params: { id: 'local' } },
+      ],
+      [
+        'plugin.call',
+        { pluginId: '@topos/plugin-mcp', method: 'mcp.activate', params: { id: 'local' } },
+      ],
+      [
+        'plugin.call',
+        {
+          pluginId: '@topos/plugin-mcp',
+          method: 'mcp.import',
+          params: { document, replace: false },
+        },
+      ],
     ]);
   });
 });

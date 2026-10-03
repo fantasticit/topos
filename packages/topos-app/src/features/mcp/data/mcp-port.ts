@@ -11,6 +11,7 @@ import {
 } from '@/features/mcp/data/mcp-commands.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 
 export function createMcpPort(
   bridge: HostBridge | undefined,
@@ -21,18 +22,21 @@ export function createMcpPort(
     ? undefined
     : {
         listConnectors: () =>
-          bridge.call('mcp.connectors', {}) as ReturnType<NonNullable<McpPort['listConnectors']>>,
+          callPluginControl(bridge, 'mcp.connectors') as ReturnType<
+            NonNullable<McpPort['listConnectors']>
+          >,
         connectConnector: (provider) =>
-          bridge.call('mcp.connector-connect', { provider }) as ReturnType<
+          callPluginControl(bridge, 'mcp.connector-connect', { provider }) as ReturnType<
             NonNullable<McpPort['connectConnector']>
           >,
         connectorStatus: (provider) =>
-          bridge.call('mcp.connector-status', { provider }) as ReturnType<
+          callPluginControl(bridge, 'mcp.connector-status', { provider }) as ReturnType<
             NonNullable<McpPort['connectorStatus']>
           >,
-        cancelConnector: (provider, id) => bridge.call('mcp.connector-cancel', { provider, id }),
+        cancelConnector: (provider, id) =>
+          callPluginControl(bridge, 'mcp.connector-cancel', { provider, id }),
         configureManaged: (provider, fields) =>
-          bridge.call('mcp.configure-managed', { provider, fields }),
+          callPluginControl(bridge, 'mcp.configure-managed', { provider, fields }),
         load: () => loadMcp(bridge),
         upsert: (server) => upsertMcp(bridge, server),
         remove: (id) => removeMcp(bridge, id),

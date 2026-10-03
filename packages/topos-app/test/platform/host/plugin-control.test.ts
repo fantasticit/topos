@@ -32,10 +32,12 @@ describe('通用插件 control 客户端', () => {
   });
 
   it('同一连接按方法缓存所有者，不反复读取目录', async () => {
-    const bridge = bridgeWith([{ id: 'fixture.owner', controls: ['fixture.read'] }]);
+    const bridge = bridgeWith([
+      { id: 'fixture.owner', controls: ['fixture.read', 'fixture.write'] },
+    ]);
 
     await callPluginControl(bridge, 'fixture.read');
-    await callPluginControl(bridge, 'fixture.read');
+    await callPluginControl(bridge, 'fixture.write');
 
     expect(bridge.call.mock.calls.filter(([method]) => method === 'plugin.list')).toHaveLength(1);
   });

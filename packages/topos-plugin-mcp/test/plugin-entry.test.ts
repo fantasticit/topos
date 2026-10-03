@@ -1,6 +1,7 @@
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
+import { MCP_CONTROL_METHODS } from '@/control.js';
 import plugin, { MCP_CONNECTOR_SLOT } from '@/plugin.js';
 
 describe('MCP 插件入口', () => {
@@ -11,7 +12,7 @@ describe('MCP 插件入口', () => {
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['provided-slot', MCP_CONNECTOR_SLOT],
       ['cli-command', 'mcp'],
-      ['control', 'mcp.list'],
+      ...MCP_CONTROL_METHODS.map((method) => ['control', method]),
     ]);
   });
 });

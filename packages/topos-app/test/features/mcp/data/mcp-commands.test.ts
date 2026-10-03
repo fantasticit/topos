@@ -11,26 +11,51 @@ import {
 } from '@/features/mcp/data/mcp-commands.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
+function pluginBridge(
+  handle: (method: string, params: Record<string, unknown> | undefined) => unknown,
+): HostBridge {
+  return {
+    call: async (method: string, params?: unknown) => {
+      if (method === 'plugin.list') {
+        return [{ id: '@topos/plugin-mcp', controls: MCP_METHODS }];
+      }
+      const envelope = params as {
+        method: string;
+        params?: Record<string, unknown>;
+      };
+      return handle(envelope.method, envelope.params);
+    },
+  } as unknown as HostBridge;
+}
+
+const MCP_METHODS = [
+  'mcp.list',
+  'mcp.upsert',
+  'mcp.remove',
+  'mcp.set-enabled',
+  'mcp.test',
+  'mcp.activate',
+  'mcp.import',
+];
+
 describe('MCP 控制面结果解码', () => {
   it('保留连接测试返回的完整工具定义', async () => {
-    const bridge = {
-      call: async () => ({
-        ok: true,
-        servers: [{ id: 'github_tools', tools: ['mcp__github_tools__search'] }],
-        tools: [
-          {
-            name: 'mcp__github_tools__search',
-            description: '搜索代码仓库',
-            inputSchema: {
-              type: 'object',
-              properties: { query: { type: 'string' } },
-              required: ['query'],
-            },
+    const bridge = pluginBridge(async () => ({
+      ok: true,
+      servers: [{ id: 'github_tools', tools: ['mcp__github_tools__search'] }],
+      tools: [
+        {
+          name: 'mcp__github_tools__search',
+          description: '搜索代码仓库',
+          inputSchema: {
+            type: 'object',
+            properties: { query: { type: 'string' } },
+            required: ['query'],
           },
-        ],
-        diagnostics: [],
-      }),
-    } as unknown as HostBridge;
+        },
+      ],
+      diagnostics: [],
+    }));
 
     await expect(testMcp(bridge, 'github_tools')).resolves.toMatchObject({
       tools: [
@@ -47,15 +72,13 @@ describe('MCP 控制面结果解码', () => {
 
   it('测试并启用使用单个 Host RPC 返回同一配置的测试与启用结果', async () => {
     const calls: { readonly method: string; readonly params?: unknown }[] = [];
-    const bridge = {
-      call: async (method: string, params?: unknown) => {
-        calls.push({ method, params });
-        return {
-          test: { ok: true, servers: [], tools: [], diagnostics: [] },
-          config: { version: 1, servers: [] },
-        };
-      },
-    } as unknown as HostBridge;
+    const bridge = pluginBridge(async (method, params) => {
+      calls.push({ method, params });
+      return {
+        test: { ok: true, servers: [], tools: [], diagnostics: [] },
+        config: { version: 1, servers: [] },
+      };
+    });
 
     await expect(activateMcp(bridge, 'github_tools')).resolves.toMatchObject({
       test: { ok: true },
@@ -98,12 +121,10 @@ describe('MCP 控制面结果解码', () => {
         },
       ],
     };
-    const bridge = {
-      call: async (method: string, params?: unknown) => {
-        calls.push({ method, params });
-        return listing;
-      },
-    } as unknown as HostBridge;
+    const bridge = pluginBridge(async (method, params) => {
+      calls.push({ method, params });
+      return listing;
+    });
 
     const loaded = await loadMcp(bridge);
     await upsertMcp(bridge, { id: 'local_tools' });
@@ -138,15 +159,13 @@ describe('MCP 控制面结果解码', () => {
 
   it('导入只保留结构完整的逐项错误，并把替换选择交给 Host', async () => {
     const calls: { readonly method: string; readonly params?: unknown }[] = [];
-    const bridge = {
-      call: async (method: string, params?: unknown) => {
-        calls.push({ method, params });
-        return {
-          config: { version: 1, servers: [] },
-          errors: [{ id: 'unsupported', message: '不支持该传输' }, { id: 'missing-message' }, {}],
-        };
-      },
-    } as unknown as HostBridge;
+    const bridge = pluginBridge(async (method, params) => {
+      calls.push({ method, params });
+      return {
+        config: { version: 1, servers: [] },
+        errors: [{ id: 'unsupported', message: '不支持该传输' }, { id: 'missing-message' }, {}],
+      };
+    });
     const document = { mcpServers: { unsupported: { type: 'sse' } } };
 
     await expect(importMcp(bridge, document, true)).resolves.toEqual({
@@ -187,9 +206,7 @@ describe('MCP 控制面结果解码', () => {
         ],
       },
     ];
-    const bridge = {
-      call: async () => responses.shift(),
-    } as unknown as HostBridge;
+    const bridge = pluginBridge(async () => responses.shift());
 
     for (let index = 0; index < 5; index += 1) {
       await expect(loadMcp(bridge)).rejects.toBeInstanceOf(Error);
@@ -197,16 +214,10 @@ describe('MCP 控制面结果解码', () => {
   });
 
   it('连接测试忽略不完整工具，并在可选数组缺失时返回空集合', async () => {
-    const bridge = {
-      call: async () => ({
-        ok: false,
-        tools: [
-          null,
-          { name: 'missing-schema' },
-          { name: 'valid', inputSchema: { type: 'object' } },
-        ],
-      }),
-    } as unknown as HostBridge;
+    const bridge = pluginBridge(async () => ({
+      ok: false,
+      tools: [null, { name: 'missing-schema' }, { name: 'valid', inputSchema: { type: 'object' } }],
+    }));
 
     await expect(testMcp(bridge, 'remote')).resolves.toEqual({
       ok: false,

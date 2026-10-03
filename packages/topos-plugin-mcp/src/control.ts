@@ -1,17 +1,37 @@
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
-import { readMcpConfig } from './manage.js';
-import { redactMcpConfig } from './redact.js';
+import { handleMcpConfigControl, isMcpConfigControl } from './control-config.js';
+import { handleMcpConnectorControl, isMcpConnectorControl } from './control-connectors.js';
+import { handleMcpRuntimeControl, isMcpRuntimeControl } from './control-runtime.js';
 
-export const MCP_CONTROL_METHODS = ['mcp.list'] as const;
+export const MCP_CONTROL_METHODS = [
+  'mcp.list',
+  'mcp.upsert',
+  'mcp.remove',
+  'mcp.set-enabled',
+  'mcp.import',
+  'mcp.test',
+  'mcp.activate',
+  'mcp.connectors',
+  'mcp.connector-connect',
+  'mcp.connector-status',
+  'mcp.connector-cancel',
+  'mcp.configure-managed',
+] as const;
 
-async function handleMcpControl(context: PluginControlContext, method: string): Promise<unknown> {
-  const runtime = context.runtime;
-  if (runtime === undefined) {
-    throw new Error('当前宿主没有提供插件配置存储，无法读取 MCP 服务。');
+async function handleMcpControl(
+  context: PluginControlContext,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<unknown> {
+  if (isMcpConfigControl(method)) {
+    return handleMcpConfigControl(context, method, params);
   }
-  if (method === 'mcp.list') {
-    return redactMcpConfig(await readMcpConfig(runtime.docs));
+  if (isMcpRuntimeControl(method)) {
+    return handleMcpRuntimeControl(context, method, params);
+  }
+  if (isMcpConnectorControl(method)) {
+    return handleMcpConnectorControl(context, method, params);
   }
   throw new Error(`未知 MCP 控制方法：${method}`);
 }

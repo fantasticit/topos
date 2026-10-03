@@ -1,9 +1,10 @@
 import type { PluginRegistrar, ToposPluginModule } from '@topos/plugin-node-api';
 
 import { mcpCliCommand } from './cli-command.js';
+import { MCP_CONNECTOR_SLOT } from './connector-slot.js';
 import { MCP_CONTROL_METHODS, mcpControl } from './control.js';
 
-export const MCP_CONNECTOR_SLOT = '@topos/plugin-mcp.connectors';
+export { MCP_CONNECTOR_SLOT } from './connector-slot.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {

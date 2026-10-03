@@ -495,6 +495,11 @@ export interface PluginModelProfileAccess {
   require(profileId?: string): Promise<void>;
 }
 
+/** 插件查询平台能力当前是否可用；能力标识由调用插件自己拥有。 */
+export interface PluginCapabilityAccess {
+  isEnabled(id: string): Promise<boolean>;
+}
+
 /** 插件读取当前进程已经通过授信与校验的专家包；加载与生命周期仍归组合根。 */
 export interface PluginExpertPackageAccess {
   list(): Promise<readonly LoadedExpertPackage[]>;
@@ -510,6 +515,7 @@ export interface PluginControlContext {
   readonly userId?: string | undefined;
   readonly sessions?: PluginSessionAccess | undefined;
   readonly models?: PluginModelProfileAccess | undefined;
+  readonly capabilities?: PluginCapabilityAccess | undefined;
   readonly clientAppearance?: PluginClientAppearanceAccess | undefined;
   readonly workspace?: PluginWorkspaceAccess | undefined;
   readonly expertPackages?: PluginExpertPackageAccess | undefined;

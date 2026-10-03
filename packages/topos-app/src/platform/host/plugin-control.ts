@@ -2,7 +2,7 @@ import type { HostBridge } from './host-bridge.js';
 
 type ControlBridge = Pick<HostBridge, 'call'>;
 
-const owners = new WeakMap<ControlBridge, Map<string, string>>();
+const owners = new WeakMap<ControlBridge, Map<string, string[]>>();
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -10,20 +10,31 @@ function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
     : null;
 }
 
-function declaredOwners(value: unknown, method: string): string[] {
-  return (Array.isArray(value) ? value : []).flatMap((candidate) => {
+function indexOwners(value: unknown): Map<string, string[]> {
+  const indexed = new Map<string, string[]>();
+  for (const candidate of Array.isArray(value) ? value : []) {
     const row = recordOf(candidate);
     const controls = Array.isArray(row?.controls) ? row.controls : [];
-    return typeof row?.id === 'string' && controls.includes(method) ? [row.id] : [];
-  });
+    if (typeof row?.id !== 'string') {
+      continue;
+    }
+    for (const method of controls) {
+      if (typeof method !== 'string') {
+        continue;
+      }
+      indexed.set(method, [...(indexed.get(method) ?? []), row.id]);
+    }
+  }
+  return indexed;
 }
 
 async function ownerOf(bridge: ControlBridge, method: string): Promise<string> {
-  const cached = owners.get(bridge)?.get(method);
-  if (cached !== undefined) {
-    return cached;
+  let indexed = owners.get(bridge);
+  if (indexed === undefined) {
+    indexed = indexOwners(await bridge.call('plugin.list'));
+    owners.set(bridge, indexed);
   }
-  const matches = declaredOwners(await bridge.call('plugin.list'), method);
+  const matches = indexed.get(method) ?? [];
   if (matches.length !== 1) {
     throw new Error(
       matches.length === 0
@@ -35,9 +46,6 @@ async function ownerOf(bridge: ControlBridge, method: string): Promise<string> {
   if (pluginId === undefined) {
     throw new Error('提供该操作的插件当前不可用。请在插件页检查安装与启用状态。');
   }
-  const byMethod = owners.get(bridge) ?? new Map<string, string>();
-  byMethod.set(method, pluginId);
-  owners.set(bridge, byMethod);
   return pluginId;
 }
 

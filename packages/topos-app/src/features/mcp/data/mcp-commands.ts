@@ -9,21 +9,22 @@ import {
   type McpTestTool,
 } from '@/features/mcp/model/mcp-types.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
+import { callPluginControl } from '../../../platform/host/plugin-control.js';
 import type { McpServerBase } from '../model/mcp-types.js';
 
 export async function loadMcp(bridge: HostBridge): Promise<McpListing> {
-  return listingOf(await bridge.call('mcp.list'));
+  return listingOf(await callPluginControl(bridge, 'mcp.list'));
 }
 
 export async function upsertMcp(
   bridge: HostBridge,
   server: Record<string, unknown>,
 ): Promise<McpListing> {
-  return listingOf(await bridge.call('mcp.upsert', { server }));
+  return listingOf(await callPluginControl(bridge, 'mcp.upsert', { server }));
 }
 
 export async function removeMcp(bridge: HostBridge, id: string): Promise<McpListing> {
-  return listingOf(await bridge.call('mcp.remove', { id }));
+  return listingOf(await callPluginControl(bridge, 'mcp.remove', { id }));
 }
 
 export async function setMcpEnabled(
@@ -31,15 +32,15 @@ export async function setMcpEnabled(
   id: string,
   enabled: boolean,
 ): Promise<McpListing> {
-  return listingOf(await bridge.call('mcp.set-enabled', { id, enabled }));
+  return listingOf(await callPluginControl(bridge, 'mcp.set-enabled', { id, enabled }));
 }
 
 export async function testMcp(bridge: HostBridge, id: string): Promise<McpTestResult> {
-  return testResultOf(await bridge.call('mcp.test', { id }));
+  return testResultOf(await callPluginControl(bridge, 'mcp.test', { id }));
 }
 
 export async function activateMcp(bridge: HostBridge, id: string): Promise<McpActivationResult> {
-  const raw = recordOf(await bridge.call('mcp.activate', { id }));
+  const raw = recordOf(await callPluginControl(bridge, 'mcp.activate', { id }));
   return {
     test: testResultOf(raw.test),
     config: listingOf(raw.config),
@@ -54,7 +55,7 @@ export async function importMcp(
   readonly config: McpListing;
   readonly errors: readonly { id: string; message: string }[];
 }> {
-  const raw = recordOf(await bridge.call('mcp.import', { document, replace }));
+  const raw = recordOf(await callPluginControl(bridge, 'mcp.import', { document, replace }));
   return {
     config: listingOf(raw.config),
     errors: Array.isArray(raw.errors)

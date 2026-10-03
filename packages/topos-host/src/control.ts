@@ -62,7 +62,6 @@ import { listDesktopPetsWhenEnabled } from './desktop-pet-rpc.js';
 import { contextUsage } from './context-usage-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
-import { handleMcp, MCP_METHODS } from './mcp-rpc.js';
 import {
   EXTERNAL_AGENT_METHODS,
   handleExternalAgent,
@@ -385,8 +384,6 @@ const METHODS: Record<string, MethodHandler> = {
   ...bindMethods(['capability.list', 'capability.set', 'capability.set-model'], handleCapability),
   // 设置里的长期记忆管理：用户级与工作区级共用这一组读写入口。
   ...bindMethods(MEMORY_METHODS, handleMemory),
-  // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
-  ...bindMethods(MCP_METHODS, handleMcp),
   ...bindMethods(EXTERNAL_AGENT_METHODS, handleExternalAgent),
   ...bindMethods(SECURITY_METHODS, handleSecurity),
   /*

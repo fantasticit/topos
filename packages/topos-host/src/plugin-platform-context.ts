@@ -25,6 +25,7 @@ export function createPluginPlatformContext(host: ToposHost): PluginControlConte
         await host.requireModel(profileId);
       },
     },
+    capabilities: { isEnabled: platform.isCapabilityEnabled },
     clientAppearance: createPluginClientAppearanceAccess(host),
     workspace: createPluginWorkspaceAccess(host),
     expertPackages: { list: () => kernelExpertPackagesOf(host) },

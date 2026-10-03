@@ -24,7 +24,18 @@
       "tools": [],
       "prompts": [],
       "controls": [
-        "mcp.list"
+        "mcp.list",
+        "mcp.upsert",
+        "mcp.remove",
+        "mcp.set-enabled",
+        "mcp.import",
+        "mcp.test",
+        "mcp.activate",
+        "mcp.connectors",
+        "mcp.connector-connect",
+        "mcp.connector-status",
+        "mcp.connector-cancel",
+        "mcp.configure-managed"
       ],
       "surfaces": [],
       "appActions": [],
