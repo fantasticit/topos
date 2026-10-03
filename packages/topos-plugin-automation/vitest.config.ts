@@ -63,6 +63,9 @@ export default defineConfig({
          */
         'src/index.ts',
         'src/node/index.ts',
+        // 只有类型声明；v8 把 type-only import 映成 0 行可执行覆盖会污染口径。
+        'src/node/host-context.ts',
+        'src/node/diagnostics/context.ts',
         // 浏览器界面有自己的纯模型用例与宿主集成用例，不混进 Node 运行时的覆盖率棘轮。
         'src/surface/**',
       ],

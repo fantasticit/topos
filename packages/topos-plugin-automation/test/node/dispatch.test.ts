@@ -7,7 +7,12 @@ import type { PluginAgentAccess } from '@topos/plugin-node-api';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { AutomationTask } from '@/index.js';
-import { createAutomationDispatch } from '@/node/dispatch.js';
+import {
+  automationRefOfSessionId,
+  automationSessionIdOfRun,
+  createAutomationDispatch,
+} from '@/node/dispatch.js';
+import { manualWindowOf } from '@/node/manual-run.js';
 
 const T0 = Date.UTC(2026, 5, 1, 12);
 const WINDOW = { startEpochMs: T0, idempotencyKey: `sched.v1:daily:${T0}` };
@@ -90,4 +95,72 @@ it('缺少标准 agent 端口时在创建派发器阶段明确拒绝', () => {
   expect(() => createAutomationDispatch({})).toThrowError(
     expect.objectContaining({ code: 'AUTOMATION_AGENT_UNAVAILABLE' }),
   );
+});
+
+it('没有工作区或执行权限无效时，在创建会话前明确拒绝', async () => {
+  const runtime = await processContext();
+  const ports = agentAccess();
+  const dispatch = createAutomationDispatch({ runtime, userId: 'local', agent: ports.agent });
+
+  await expect(dispatch(taskOf({ workspaceId: undefined }), WINDOW)).rejects.toMatchObject({
+    code: 'AUTOMATION_TASK_NO_WORKSPACE',
+  });
+  await expect(
+    dispatch(taskOf({ approvedMode: 'invalid' as AutomationTask['approvedMode'] }), WINDOW),
+  ).rejects.toMatchObject({ code: 'AUTOMATION_TASK_BAD_PREAPPROVAL' });
+  expect(ports.submit).not.toHaveBeenCalled();
+});
+
+it('消息通道交付在提交前登记，提交失败时撤销并停止结局盯梢', async () => {
+  const runtime = await processContext();
+  const ports = agentAccess();
+  ports.submit.mockRejectedValueOnce(new Error('提交失败'));
+  const outcomes = { expect: vi.fn(), forget: vi.fn() };
+  const dispatch = createAutomationDispatch(
+    { runtime, userId: 'local', agent: ports.agent },
+    outcomes,
+  );
+
+  await expect(dispatch(taskOf({ deliveryTarget: 'binding-1' }), WINDOW)).rejects.toThrow(
+    '提交失败',
+  );
+
+  const sessionId = `auto-daily-${T0}`;
+  const inputId = `automation:${sessionId}`;
+  expect(outcomes.expect).toHaveBeenCalledWith(sessionId, expect.anything(), WINDOW.idempotencyKey);
+  expect(outcomes.forget).toHaveBeenCalledWith(sessionId);
+  expect(ports.submit).toHaveBeenCalledWith(expect.objectContaining({ sessionId, inputId }));
+  expect(await runtime.docs.list('users/local/connectors/results')).toEqual([]);
+});
+
+it('消息通道交付成功时保留待交付记录，且不要求专家或指定模型', async () => {
+  const runtime = await processContext();
+  const ports = agentAccess();
+
+  await createAutomationDispatch({ runtime, userId: 'local', agent: ports.agent })(
+    taskOf({ deliveryTarget: 'binding-1', summon: undefined, modelProfileId: undefined }),
+    WINDOW,
+  );
+
+  expect(ports.selectSummon).not.toHaveBeenCalled();
+  expect(ports.submit).toHaveBeenCalledWith(
+    expect.not.objectContaining({ modelProfileId: expect.anything() }),
+  );
+  expect(await runtime.docs.list('users/local/connectors/results')).toHaveLength(1);
+});
+
+it('计划与手工会话标识只接受完整、同任务的键', () => {
+  const manual = manualWindowOf('task:with/slash', T0);
+  const sessionId = automationSessionIdOfRun('task:with/slash', manual.idempotencyKey);
+
+  expect(sessionId).toMatch(/^auto-manual-task:with\/slash-/u);
+  expect(automationRefOfSessionId(sessionId!)).toMatchObject({
+    taskId: 'task:with/slash',
+    windowStartEpochMs: T0,
+  });
+  expect(automationSessionIdOfRun('other', manual.idempotencyKey)).toBeUndefined();
+  expect(automationSessionIdOfRun('daily', 'not-a-window')).toBeUndefined();
+  expect(automationRefOfSessionId('manual-session')).toBeUndefined();
+  expect(automationRefOfSessionId('auto--1')).toBeUndefined();
+  expect(automationRefOfSessionId('auto-task-not-a-number')).toBeUndefined();
 });

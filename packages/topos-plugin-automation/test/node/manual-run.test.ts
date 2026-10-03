@@ -10,7 +10,7 @@ import {
   type AutomationRunRecord,
   type AutomationTask,
 } from '@/index.js';
-import { createManualRun } from '@/node/manual-run.js';
+import { createManualRun, manualRefOfKey } from '@/node/manual-run.js';
 import { createAutomationStore } from '@/node/store.js';
 
 const opened: Array<{ ctx: ProcessContext; dir: string }> = [];
@@ -111,4 +111,51 @@ it('同一任务提交期间拒绝重复触发，提交完成后可再次运行'
   await first;
   await run('daily');
   expect(dispatch).toHaveBeenCalledTimes(2);
+});
+
+it('任务缺失与重复领取分别给出稳定错误码', async () => {
+  const missing = createManualRun({
+    store: {
+      readTask: async () => null,
+      claimRun: async () => null,
+      appendRun: async () => {
+        throw new Error('不可达');
+      },
+    },
+    dispatch: async () => undefined,
+    now: () => 1,
+  });
+  await expect(missing('gone')).rejects.toMatchObject({ code: 'AUTOMATION_TASK_NOT_FOUND' });
+
+  const duplicate = createManualRun({
+    store: {
+      readTask: async () => TASK,
+      claimRun: async () => null,
+      appendRun: async () => {
+        throw new Error('不可达');
+      },
+    },
+    dispatch: async () => undefined,
+    now: () => 1,
+  });
+  await expect(duplicate(TASK.taskId)).rejects.toMatchObject({
+    code: 'AUTOMATION_MANUAL_RUN_DUPLICATE',
+  });
+});
+
+it('非 Error 的提交失败也原样抛出，并把可读原因写入记录', async () => {
+  const store = await fixture();
+  const run = createManualRun({
+    store,
+    dispatch: async () => Promise.reject('连接断开'),
+    now: () => 1,
+  });
+
+  await expect(run(TASK.taskId)).rejects.toBe('连接断开');
+  expect((await store.listRuns(TASK.taskId)).at(-1)?.detail).toContain('连接断开');
+});
+
+it('手工键拒绝坏形状与无法解码的任务标识', () => {
+  expect(manualRefOfKey('scheduled:key')).toBeUndefined();
+  expect(manualRefOfKey('manual:%E0%A4%A:1:00000000-0000-0000-0000-000000000000')).toBeUndefined();
 });

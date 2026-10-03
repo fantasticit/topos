@@ -109,6 +109,7 @@ describe('Automation 标准后台服务贡献', () => {
     });
 
     await handle.close();
+    await handle.close();
     expect(ports.unsubscribe).toHaveBeenCalledOnce();
     expect(automationDispatchFor(owner)).toBeUndefined();
     expect(automationManualRunFor(owner)).toBeUndefined();
