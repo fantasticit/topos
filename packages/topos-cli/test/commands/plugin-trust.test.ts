@@ -31,7 +31,6 @@ const REQUEST = {
     prompts: [{ id: 'acme_thing.guide', order: 58, when: 'plugin.acme_thing' }],
     commands: ['acme'],
     connectors: ['acme-chat'],
-    mcpConnectors: ['acme-notes'],
   },
 };
 
@@ -43,11 +42,6 @@ function collectOutput(): { readonly stream: PassThrough; text(): string } {
 }
 
 describe('确认卡片：只有机器事实，且一样都不许少', () => {
-  it('兼容未声明外部连接器贡献的旧授信请求', () => {
-    const { mcpConnectors, ...registers } = REQUEST.registers;
-    void mcpConnectors;
-    expect(() => pluginTrustCard({ ...REQUEST, registers })).not.toThrow();
-  });
   it('来源目录、内容摘要与它声明要注册的每一个名字都在卡片上', () => {
     const card = pluginTrustCard(REQUEST);
 
@@ -62,7 +56,6 @@ describe('确认卡片：只有机器事实，且一样都不许少', () => {
       'pixel',
       'ui/index.js',
       'acme-chat',
-      'acme-notes',
     ]) {
       expect(card).toContain(fact);
     }

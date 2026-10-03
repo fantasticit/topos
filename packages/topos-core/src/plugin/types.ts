@@ -127,8 +127,6 @@ export interface KernelPluginRegistrations {
    * 授信清单，避免插件获得收发外部消息的能力而确认卡片没有说明。
    */
   readonly connectors: readonly string[];
-  /** 外部工具连接器；与收发消息的通道提供方分开声明。 */
-  readonly mcpConnectors?: readonly string[];
 }
 
 /**

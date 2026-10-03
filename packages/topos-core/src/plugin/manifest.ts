@@ -143,7 +143,6 @@ export const KERNEL_REGISTER_KEYS = [
   'prompts',
   'commands',
   'connectors',
-  'mcpConnectors',
 ] as const;
 type KernelRegisterKey = (typeof KERNEL_REGISTER_KEYS)[number];
 
@@ -232,11 +231,6 @@ const NAME_RULES: Partial<Record<FlatRegisterKey, (name: string, id: PluginId) =
         `插件 ${id} 的命令名 ${name} 不合法：须以字母开头，只能包含字母、数字与下划线` +
           '（不含前导斜杠——斜杠由界面统一加）。',
       );
-    }
-  },
-  mcpConnectors(name, id) {
-    if (!/^[a-z][a-z0-9-]*$/u.test(name)) {
-      throw invalid(`插件 ${id} 的外部工具连接器标识无效。`);
     }
   },
   connectors(name, id) {
@@ -337,7 +331,6 @@ function parseRegistrations(raw: Record<string, unknown>, id: PluginId): KernelP
     ui: [],
     commands: [],
     connectors: [],
-    mcpConnectors: [],
   };
   for (const key of FLAT_REGISTER_KEYS) {
     const names = registerNames(declared, key, id);

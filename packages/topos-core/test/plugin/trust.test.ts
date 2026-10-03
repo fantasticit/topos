@@ -41,7 +41,6 @@ function record(id: string, digest: string): PluginTrustRecord {
       prompts: [{ id: 'acme.guide', order: 58, when: 'plugin.acme' }],
       commands: ['acme'],
       connectors: ['acme-chat'],
-      mcpConnectors: ['external-tools'],
     },
   };
 }

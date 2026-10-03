@@ -52,7 +52,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
         prompts: [],
         commands: [],
         connectors: [],
-        mcpConnectors: [],
       },
     });
   });
@@ -71,7 +70,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [],
       commands: [],
       connectors: [],
-      mcpConnectors: [],
     });
     expect(() => parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: {} }))).toThrow(
       PluginError,
@@ -122,7 +120,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [],
       commands: [],
       connectors: [],
-      mcpConnectors: [],
     });
   });
 
@@ -148,7 +145,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [{ id: 'acme.guide', order: 60, when: 'plugin.acme_thing' }],
       commands: [],
       connectors: [],
-      mcpConnectors: [],
     });
   });
 
@@ -166,7 +162,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [],
       commands: ['acme_status'],
       connectors: [],
-      mcpConnectors: [],
     });
   });
 
@@ -184,7 +179,6 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [],
       commands: [],
       connectors: ['acme-chat'],
-      mcpConnectors: [],
     });
   });
 
@@ -414,17 +408,12 @@ describe('清单解析层上不存在任何加载插件代码的手段', () => {
   });
 });
 
-describe('外部工具连接器的独立贡献声明', () => {
-  it('允许只贡献外部工具连接器，不混入消息通道连接器', () => {
-    const manifest = parseKernelPluginManifest(
-      pkg({ entry: 'index.mjs', registers: { mcpConnectors: ['notes-source'] } }),
-    );
-    expect(manifest.registers.mcpConnectors).toEqual(['notes-source']);
-    expect(manifest.registers.connectors).toEqual([]);
-  });
-  it.each(['../notes', '', 'notes source'])('拒绝无效外部连接器标识 %s', (id) => {
+describe('已退役的专用外部工具注册面', () => {
+  it('拒绝旧 mcpConnectors 字段，连接器只能走统一插件贡献协议', () => {
     expect(() =>
-      parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: { mcpConnectors: [id] } })),
+      parseKernelPluginManifest(
+        pkg({ entry: 'index.mjs', registers: { mcpConnectors: ['notes-source'] } }),
+      ),
     ).toThrow(PluginError);
   });
 });
