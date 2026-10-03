@@ -89,6 +89,10 @@ export default defineConfig({
         '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
         '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
         '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
+        '@topos/plugin-node-api/node': path.resolve(
+          __dirname,
+          '../topos-plugin-node-api/src/node/index.ts',
+        ),
         '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
         '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
         '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
