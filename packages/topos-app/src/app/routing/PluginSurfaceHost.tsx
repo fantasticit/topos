@@ -23,8 +23,12 @@ interface PluginSurfaceHostProps {
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly assets?: readonly unknown[] | undefined;
   readonly bridge?: PluginSurfaceBridge | undefined;
-  readonly conversation?:
-    { readonly sessionId: string; readonly title: string; readonly pulse: number } | undefined;
+  readonly conversation?: Readonly<{
+    sessionId: string;
+    title: string;
+    pulse: number;
+    phase?: string | undefined;
+  }>;
   readonly conversations?:
     readonly { readonly workspaceId: string; readonly sessionId: string }[] | undefined;
   readonly keepAwake?: boolean | undefined;

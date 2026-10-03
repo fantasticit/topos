@@ -28,8 +28,31 @@
         }
       ],
       "prompts": [],
-      "controls": [],
-      "surfaces": [],
+      "controls": [
+        "desktop-pet.preferences.read",
+        "desktop-pet.preferences.write",
+        "desktop-pet.pets.list"
+      ],
+      "surfaces": [
+        {
+          "id": "desktop-pet-settings",
+          "title": "桌面宠物",
+          "icon": "paw-print",
+          "slot": "settings",
+          "layout": "panel",
+          "entry": "dist/surface-app/settings/index.html",
+          "lifecycle": "runtime"
+        },
+        {
+          "id": "desktop-pet-composer",
+          "title": "桌面宠物",
+          "icon": "paw-print",
+          "slot": "composer-addon",
+          "layout": "inline",
+          "entry": "dist/surface-app/composer/index.html",
+          "lifecycle": "runtime"
+        }
+      ],
       "appActions": [],
       "events": [],
       "interceptors": [],
@@ -60,29 +83,37 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "topos": {
     "sidecarAssets": false
   },
   "dependencies": {
     "@topos/core": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
     "sharp": "0.34.4"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2"
   }
 }

@@ -4,6 +4,7 @@ import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
 import { PluginInputRequestSurfaces } from '@/app/composition/PluginInputRequestSurfaces.js';
+import { pluginComposerAddonsOf } from '@/app/composition/PluginComposerAddons.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
 import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selection.js';
 
@@ -580,6 +581,13 @@ export function AppWorkspace(props: AppProps) {
                 models={models}
                 currentModelId={currentModelId}
                 current={current}
+                beforeComposer={pluginComposerAddonsOf(
+                  appearance,
+                  bridge,
+                  live.pluginCatalog,
+                  current,
+                  transcript.lastSeq,
+                )}
                 {...desktopPetPropsOf(state, !canControlDesktopSystem(window), petEnabled)}
                 lastError={live.lastError}
                 onSend={handleSend}

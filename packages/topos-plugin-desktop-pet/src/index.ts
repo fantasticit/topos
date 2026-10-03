@@ -21,6 +21,14 @@ export {
 
 export const DESKTOP_PET_PLUGIN_ID = '@topos/plugin-desktop-pet';
 
+export {
+  DEFAULT_DESKTOP_PET_PREFERENCES,
+  DESKTOP_PET_PREFERENCES_KEY,
+  readDesktopPetPreferences,
+  writeDesktopPetPreferences,
+  type DesktopPetPreferences,
+} from './preferences.js';
+
 export { DESKTOP_PET_INSTALL_TOOL_NAME, createDesktopPetInstallTool } from './tool.js';
 export {
   DESKTOP_PET_CONFIG_KEY,

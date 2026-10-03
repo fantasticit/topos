@@ -9,6 +9,9 @@ describe('桌面宠物插件入口', () => {
     const register = vi.fn();
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      ['control', 'desktop-pet.preferences.read'],
+      ['control', 'desktop-pet.preferences.write'],
+      ['control', 'desktop-pet.pets.list'],
       ['tool', DESKTOP_PET_INSTALL_TOOL_NAME],
     ]);
   });
