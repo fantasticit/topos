@@ -59,6 +59,7 @@ const PLUGINS = [
   source: 'bundled',
   state: 'active',
   capability: { title: plugin.title, description: plugin.title, icon: null },
+  controls: [],
   surfaces: [
     {
       id: plugin.route,

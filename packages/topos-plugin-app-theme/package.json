@@ -97,6 +97,7 @@
     "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
@@ -123,6 +124,8 @@
     "vite": "^6.0.3",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "1.62.1",
     "vitest": "^2.1.2"
   }
 }

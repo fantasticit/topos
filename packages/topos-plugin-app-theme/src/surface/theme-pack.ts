@@ -96,10 +96,13 @@ export function themePackWithoutOverlay(pack: SurfaceThemePack): SurfaceThemePac
   return { ...pack, heroComposition: composition };
 }
 
-export function previewStyleOf(pack: SurfaceThemePack): Readonly<Record<string, string>> {
+export function previewStyleOf(
+  pack: SurfaceThemePack,
+  includeImage = true,
+): Readonly<Record<string, string>> {
   const colors = recordOf(pack.colors);
   const surface = color(colors.surface) ?? '#808080';
-  return typeof pack.hero === 'string' && pack.hero !== ''
+  return includeImage && typeof pack.hero === 'string' && pack.hero !== ''
     ? { backgroundColor: surface, backgroundImage: `url(${JSON.stringify(pack.hero)})` }
     : { backgroundColor: surface };
 }

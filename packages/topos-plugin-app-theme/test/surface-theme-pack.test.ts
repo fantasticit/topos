@@ -85,5 +85,6 @@ describe('surface 主题包操作', () => {
       backgroundColor: '#101820',
       backgroundImage: 'url("data:image/png;base64,AA")',
     });
+    expect(previewStyleOf(pack, false)).toEqual({ backgroundColor: '#101820' });
   });
 });

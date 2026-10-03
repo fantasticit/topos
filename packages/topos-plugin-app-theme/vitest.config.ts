@@ -36,6 +36,7 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    exclude: ['test/**/*.browser.test.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',

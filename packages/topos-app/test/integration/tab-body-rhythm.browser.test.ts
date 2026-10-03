@@ -1,0 +1,134 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import react from '@vitejs/plugin-react';
+import { chromium, type Browser, type Page } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { TEST_ALIAS } from '@/../vitest.alias.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const PANES = ['library', 'plugins', 'extension'] as const;
+
+let server: ViteDevServer;
+let browser: Browser;
+let page: Page;
+
+beforeAll(async () => {
+  server = await createServer({
+    root,
+    configFile: false,
+    plugins: [react()],
+    resolve: { alias: { ...TEST_ALIAS } },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await server.listen();
+  browser = await chromium.launch();
+  page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  await page.goto(`${server.resolvedUrls?.local[0] ?? ''}test/tab-body-rhythm.html`);
+  await page.locator('[data-pane="extension"] [data-page-span]').waitFor();
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+async function geometry() {
+  return page.evaluate(
+    (panes) =>
+      panes.map((pane) => {
+        const section = document.querySelector<HTMLElement>(`[data-pane="${pane}"]`)!;
+        const title = section.querySelector<HTMLElement>('[data-testid="workbar-title"]')!;
+        const body = section.querySelector<HTMLElement>('[data-page-body]')!;
+        const span = section.querySelector<HTMLElement>('[data-first-segment]')!;
+        const sectionBox = section.getBoundingClientRect();
+        const titleBox = title.getBoundingClientRect();
+        const spanBox = span.getBoundingClientRect();
+        const style = getComputedStyle(body);
+        return {
+          pane,
+          fontSize: getComputedStyle(title).fontSize,
+          fontWeight: getComputedStyle(title).fontWeight,
+          titleLeft: Math.round(titleBox.left - sectionBox.left),
+          titleTop: Math.round(titleBox.top - sectionBox.top),
+          paddingLeft: style.paddingLeft,
+          paddingRight: style.paddingRight,
+          spanLeft: Math.round(spanBox.left - sectionBox.left),
+          spanRight: Math.round(sectionBox.right - spanBox.right),
+        };
+      }),
+    PANES,
+  );
+}
+
+describe('宿主一级页面的最终几何', () => {
+  it('内置页、插件目录与未知扩展路由的标题带一致', async () => {
+    const rows = await geometry();
+    const first = rows[0]!;
+    expect(rows.map(({ fontSize }) => fontSize)).toEqual(rows.map(() => first.fontSize));
+    expect(rows.map(({ fontWeight }) => fontWeight)).toEqual(rows.map(() => first.fontWeight));
+    expect(rows.map(({ titleLeft }) => titleLeft)).toEqual(rows.map(() => first.titleLeft));
+    expect(rows.map(({ titleTop }) => titleTop)).toEqual(rows.map(() => first.titleTop));
+  });
+
+  it('三类路由的正文页边距与实际内容沿只有一个来源', async () => {
+    const rows = await geometry();
+    const first = rows[0]!;
+    expect(Number.parseFloat(first.paddingLeft)).toBeGreaterThan(0);
+    expect(rows.map(({ paddingLeft, paddingRight }) => `${paddingLeft}/${paddingRight}`)).toEqual(
+      rows.map(() => `${first.paddingLeft}/${first.paddingRight}`),
+    );
+    expect(
+      rows.map(({ spanLeft, spanRight }) => `${String(spanLeft)}/${String(spanRight)}`),
+    ).toEqual(rows.map(() => `${String(first.spanLeft)}/${String(first.spanRight)}`));
+  });
+
+  it('宿主正文槽是唯一滚动容器，内层内容不再造滚动区', async () => {
+    for (const pane of PANES) {
+      const body = page.locator(`[data-page-body="${pane}"]`);
+      const first = page.locator(`[data-first-segment="${pane}"]`);
+      const nested = page.locator(`[data-nested-region="${pane}"]`);
+      const before = await first.evaluate((node) => node.getBoundingClientRect().top);
+      const ownership = await body.evaluate((node) => ({
+        scrollable: node.scrollHeight > node.clientHeight,
+        overflow: getComputedStyle(node).overflowY,
+      }));
+      expect(ownership.scrollable).toBe(true);
+      expect(ownership.overflow).not.toBe('hidden');
+      expect(await nested.evaluate((node) => getComputedStyle(node).overflowY)).toBe('visible');
+      await body.evaluate((node) => {
+        node.scrollTop = 180;
+      });
+      await expect.poll(() => body.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+      expect(await first.evaluate((node) => node.getBoundingClientRect().top)).toBeLessThan(before);
+      await body.evaluate((node) => {
+        node.scrollTop = 0;
+      });
+    }
+  });
+
+  it('Windows 压缩标题栏下只由宿主为插件目录补偿顶部安全距离', async () => {
+    await page.evaluate(() => {
+      document.documentElement.dataset.platform = 'windows';
+      document.documentElement.dataset.titlebar = 'overlay';
+    });
+    const paddings = await page.evaluate(
+      (panes) =>
+        panes.map((pane) => {
+          const bar = document.querySelector<HTMLElement>(
+            `[data-pane="${pane}"] [data-workbar-layout="pane"]`,
+          )!;
+          return Number.parseFloat(getComputedStyle(bar).paddingTop);
+        }),
+      PANES,
+    );
+    expect(paddings[0]).toBe(paddings[2]);
+    expect(paddings[1]).toBeGreaterThan(paddings[0]!);
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.platform;
+      delete document.documentElement.dataset.titlebar;
+    });
+  });
+});

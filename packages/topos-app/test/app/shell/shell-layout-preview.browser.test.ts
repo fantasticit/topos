@@ -287,31 +287,37 @@ describe('跨平台桌面框架', () => {
       const modal = document.querySelector<HTMLElement>('.ant-modal');
       return modal !== null && getComputedStyle(modal).transform === 'none';
     });
-    const result = await page.locator('[data-preview-layer-modal]').evaluate((modal) => {
-      const bounds = modal.getBoundingClientRect();
-      const hit = document.elementFromPoint(
-        bounds.x + bounds.width * 0.75,
-        bounds.y + bounds.height / 2,
-      );
+    const result = await page.evaluate(() => {
+      const dialog = document.querySelector<HTMLElement>('.ant-modal');
       const preview = document.querySelector<HTMLElement>('[data-preview-sdk-layer]');
-      if (preview === null) {
-        throw new Error('桌面框架夹具缺少文件预览高层');
+      if (dialog === null || preview === null) {
+        throw new Error('桌面框架夹具缺少弹窗或文件预览高层');
       }
+      const bounds = dialog.getBoundingClientRect();
       const previewBounds = preview.getBoundingClientRect();
-      const sampleX = bounds.x + bounds.width * 0.75;
-      const sampleY = bounds.y + bounds.height / 2;
+      const overlap = {
+        left: Math.max(bounds.left, previewBounds.left),
+        right: Math.min(bounds.right, previewBounds.right),
+        top: Math.max(bounds.top, previewBounds.top),
+        bottom: Math.min(bounds.bottom, previewBounds.bottom),
+      };
+      const sampleX = (overlap.left + overlap.right) / 2;
+      const sampleY = (overlap.top + overlap.bottom) / 2;
+      const hit = document.elementFromPoint(sampleX, sampleY);
       return {
+        layersOverlap: overlap.left < overlap.right && overlap.top < overlap.bottom,
         previewCoversPoint:
           sampleX >= previewBounds.left &&
           sampleX <= previewBounds.right &&
           sampleY >= previewBounds.top &&
           sampleY <= previewBounds.bottom,
-        modalOwnsPoint: hit === modal || modal.contains(hit),
+        modalOwnsPoint: hit === dialog || dialog.contains(hit),
         previewOwnsPoint: hit === preview || preview.contains(hit),
       };
     });
 
     expect(result).toEqual({
+      layersOverlap: true,
       previewCoversPoint: true,
       modalOwnsPoint: true,
       previewOwnsPoint: false,

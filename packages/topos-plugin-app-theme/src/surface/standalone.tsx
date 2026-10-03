@@ -25,12 +25,12 @@ import {
   hasWallpaper,
   installedThemePack,
   overlayOf,
-  previewStyleOf,
   removedThemePack,
   themePackWithOverlay,
   themePackWithoutOverlay,
   type SurfaceOverlayPatch,
 } from './theme-pack.js';
+import { ThemePreview } from './theme-preview.js';
 import './standalone.css';
 
 const TYPE_SIZES = [12, 14, 15, 16, 17, 18, 20, 22];
@@ -175,7 +175,7 @@ function ThemePacks(props: {
             key={pack.id}
           >
             <Button type="text" onClick={() => props.apply({ themeId: pack.id })}>
-              <span className="theme-preview" style={previewStyleOf(pack)} />
+              <ThemePreview pack={pack} />
               <span>{pack.name}</span>
             </Button>
             {pack.origin === 'user' ? (
