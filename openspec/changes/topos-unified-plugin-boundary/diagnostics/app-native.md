@@ -1,7 +1,7 @@
 # App / 网页部署 / 原生能力 / desktop-pet 诊断
 
-> 诊断日期：2026-10-03  
-> 分支：`feat/unified-plugin-boundary`（诊断时 HEAD `87b4a4d9`）  
+> 诊断日期：2026-10-03
+> 分支：`feat/unified-plugin-boundary`（诊断时 HEAD `87b4a4d9`）
 > 范围：任务 2A、4、5、7.10 中的 App/Core/Host/Desktop 边界。本文只记录事实与实施切片，不修改任务清单，不把既有实现或截图冒充完成。
 
 ## 0. 结论
