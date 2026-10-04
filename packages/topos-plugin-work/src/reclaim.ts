@@ -44,7 +44,14 @@
 import { isDispatchableAssignee } from './executors.js';
 import type { JobManager } from './job.js';
 import { isTerminalStatus } from './terminal.js';
-import type { WorkId, WorkItem, WorkRejectionCode, WorkStatus, WorkStore } from './types.js';
+import type {
+  WorkAssignee,
+  WorkId,
+  WorkItem,
+  WorkRejectionCode,
+  WorkStatus,
+  WorkStore,
+} from './types.js';
 
 /**
  * 孤儿：写着进行中、有执行体握着它、而握着它的不是当前运行时实例。
@@ -99,7 +106,10 @@ export function orphanReclaimReason(holder: string | undefined): string {
 export interface OrphanReclaimStep {
   readonly workId: WorkId;
   /** 原持有者的运行时实例标识。 */
-  readonly holder?: string | undefined;
+  readonly holder: string;
+  readonly status: WorkStatus;
+  readonly assignee: WorkAssignee;
+  readonly attempt?: number | undefined;
   /** 沿 `parentId` 数到根的层数。**排序键**——祖先必须排在后代前面。 */
   readonly depth: number;
   readonly terminalReason: string;
@@ -169,7 +179,10 @@ export function planOrphanReclaim(
   return orphanWorkOf(items, lifecycleId)
     .map((item) => ({
       workId: item.id,
-      ...(item.lifecycleId === undefined ? {} : { holder: item.lifecycleId }),
+      holder: item.lifecycleId!,
+      status: item.status,
+      assignee: item.assignee,
+      ...(item.attempt === undefined ? {} : { attempt: item.attempt }),
       depth: depthOf(index, item),
       terminalReason: orphanReclaimReason(item.lifecycleId),
     }))
@@ -195,6 +208,10 @@ async function writeOne(
         kind: 'update',
         id: step.workId,
         status: 'failed',
+        ifStatus: step.status,
+        ifAssignee: step.assignee,
+        ifLifecycleId: step.holder ?? null,
+        ifAttempt: step.attempt ?? null,
         // 留痕进**自己的字段**，不与任务正文挤在 `detail` 里（`WorkItem.terminalReason`）。
         terminalReason: step.terminalReason,
       },
@@ -216,6 +233,7 @@ export async function reclaimOrphanWork(
 ): Promise<OrphanReclaimOutcome> {
   const plan = planOrphanReclaim(await options.store.load(), options.lifecycleId);
   const reclaimed: ReclaimedWork[] = [];
+  const reclaimedAttempts = new Map<WorkId, WorkItem>();
   const failures: ReclaimFailure[] = [];
 
   for (const step of plan) {
@@ -238,6 +256,7 @@ export async function reclaimOrphanWork(
         status: current.status,
         cascaded: true,
       });
+      reclaimedAttempts.set(step.workId, current);
       continue;
     }
     const failure = await writeOne(options.store, step);
@@ -251,13 +270,17 @@ export async function reclaimOrphanWork(
       status: 'failed',
       cascaded: false,
     });
+    reclaimedAttempts.set(step.workId, current);
   }
 
   // 落盘成功的那些才掐进程（文件头第 5 条）。`cancel` 对不在本进程的作业返回假，
   // 因此重复掐、掐不到都是无害的；掐这个动作本身炸了也只记一条失败。
   for (const entry of reclaimed) {
     try {
-      options.jobs?.cancel(entry.workId);
+      const attempt = reclaimedAttempts.get(entry.workId);
+      if (attempt !== undefined) {
+        options.jobs?.cancel(attempt);
+      }
     } catch (error) {
       failures.push({
         workId: entry.workId,

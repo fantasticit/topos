@@ -151,18 +151,7 @@ export class ToposHost {
   private readonly adoptIfOnDisk = createSessionAdopter((sessionId, force) =>
     this.adoptIfOnDiskOnce(sessionId, force),
   );
-  /**
-   * 挂在**会话**这一层的两个池子：在飞成员名册与长驻进程注册表。
-   *
-   * **按会话，不按运行**：两者都是会话作用域的东西，此前成员接的是团长那一次运行的
-   * 中止信号，于是团长一收场（`run-driver.ts` 的 finally 每轮都 `run.dispose()`）
-   * 在飞的成员当场被杀——用户实测原话是「主会话会主动停止，导致派出去的成员全部
-   * 被杀了，team 实际运行不起来」。长驻进程挂在运行上会是同一个 bug 的另一副面孔：
-   * 「帮我起个开发服务器」起完就没。
-   *
-   * 收场入口与两者之间那条**刻意的不对称**（按停掐成员、不掐进程）写在
-   * `session-pools.ts` 的文件头，那里有一张表。
-   */
+  /** 宿主持有的长驻进程与跨运行记忆候选执行资源。 */
   private readonly pools = createSessionPools();
   /** 跨运行共享，使新一轮能取消上一轮仍在执行的记忆候选整理。 */
   readonly memoryProposalExecutions = this.pools.memoryProposals;
@@ -806,15 +795,6 @@ export class ToposHost {
   async releaseSessionLocks(): Promise<void> {
     await this.heldLocks.releaseAll();
   }
-
-  /**
-   * 在飞成员名册的**池子**。装配点与执行体拿的必须是同一个池子——它按会话索引，
-   * 而"按会话"正是那条修好的 bug 的形状（成员的中止信号挂会话，不挂团长那一次运行）。
-   *
-   * 交出去的是池子而不是某一份名册：派生出去的运行（成员自己、团长派的子代理）跑在
-   * 自己的会话上，按会话取到的必然是一份空名册，于是"派生运行不许继承在飞名单"
-   * 在结构上成立（论证写在 `@topos/plugin-team` 的 `runtime.ts` 文件头）。
-   */
 
   /**
    * 长驻进程池子。装配点（`run-driver.ts`）与收场路径拿的必须是同一个——各拿一份的话，

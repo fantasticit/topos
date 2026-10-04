@@ -31,6 +31,7 @@ import {
   dispatchingWorkStore,
   workStoreFor,
   type WorkItem,
+  type WorkOperation,
   type WorkStore,
 } from '@topos/plugin-work';
 
@@ -484,6 +485,73 @@ describe('读 → 挑 → 写在同一个临界区', () => {
 
     expect([...left, ...right]).toEqual(['t2']);
   });
+
+  it.each([
+    {
+      name: '改派',
+      operation: {
+        kind: 'update',
+        id: 'candidate',
+        assignee: memberAssignee(TEAM.name, '核查'),
+      } satisfies WorkOperation,
+      expected: { status: 'pending', assignee: memberAssignee(TEAM.name, '核查') },
+    },
+    {
+      name: '加 hold',
+      operation: { kind: 'update', id: 'candidate', hold: true } satisfies WorkOperation,
+      expected: { status: 'pending', hold: true },
+    },
+    {
+      name: '更换运行时持有者',
+      operation: {
+        kind: 'update',
+        id: 'candidate',
+        lifecycleId: 'other-life',
+      } satisfies WorkOperation,
+      expected: { status: 'pending', lifecycleId: 'other-life' },
+    },
+    {
+      name: '改为受阻',
+      operation: {
+        kind: 'update',
+        id: 'candidate',
+        status: 'blocked',
+        blockReason: { kind: 'awaiting-user', requestId: 'request-1' },
+      } satisfies WorkOperation,
+      expected: {
+        status: 'blocked',
+        blockReason: { kind: 'awaiting-user', requestId: 'request-1' },
+      },
+    },
+  ])('扫描后外部$name时 stale claim 保守跳过', async ({ operation, expected }) => {
+    const bench = await makeBench();
+    await bench.seed([forMember('candidate', '撰稿')]);
+    let firstLoad = true;
+    const rejections: string[] = [];
+    const interleaved: WorkStore = {
+      load: async () => {
+        const snapshot = [...(await bench.store.load())];
+        if (firstLoad) {
+          firstLoad = false;
+          expect((await bench.store.apply([operation])).ok).toBe(true);
+        }
+        return snapshot;
+      },
+      apply: (operations) => bench.store.apply(operations),
+    };
+
+    const pushed = await autoDispatchReady({
+      store: interleaved,
+      roster: ROSTER,
+      inFlight: () => bench.members.inFlight(),
+      onRejected: (_item, rejection) => rejections.push(rejection.code),
+    });
+
+    expect(pushed).toEqual([]);
+    expect(bench.started).toEqual([]);
+    expect(await bench.itemOf('candidate')).toMatchObject(expected);
+    expect(rejections).toEqual([]);
+  });
 });
 
 describe('等终态', () => {
@@ -534,8 +602,8 @@ describe('等终态', () => {
   /**
    * **逃生舱三：在树上、不是终态、但已经不归刚收场的那一位。**
    *
-   * 这正是宿主 `settleGuard` 判出 `reassigned` 时的形状——它**整个跳过**
-   * `settleMember`，于是那一项**永远停在 `in_progress`**。前两条出路都认不出它，
+   * 这正是 Team 的成员执行器发现工作项已改派时的形状——它**整个跳过**终态写回，
+   * 于是那一项继续停在 `in_progress`。前两条出路都认不出它，
    * 少了这一条，每一次改派收场都要把整份预算烧光（长会话上是十几秒的满负荷读盘）。
    */
   it('这一项已经改派给别人时立刻返回，不为一条永远不来的写回耗预算', async () => {
@@ -714,7 +782,7 @@ async function makeWired(
             // **与 `member.ts` 的 finally 逐字同序**：划名册是最后一句。
             ticket.settle({ status: 'completed' });
           });
-          void done.then(() => settler.settleMember(item.id, { status: 'completed' }));
+          void done.then(() => settler.settleMember(item, { status: 'completed' }));
         },
       },
     },

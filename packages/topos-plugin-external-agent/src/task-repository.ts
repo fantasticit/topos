@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { userPrefix, workspacePrefix } from './scope.js';
-import { settlePending } from './task-lifecycle.js';
+import { pendingSettlement, settlePending, taskInstructionAttempt } from './task-lifecycle.js';
 import type {
   ExternalManagerOptions,
   ExternalTask,
@@ -221,6 +221,7 @@ export class TaskRepository {
         removed = [...task.queue, ...(task.current === undefined ? [] : [task.current])];
         const next = { ...task };
         delete next.current;
+        delete next.workAttempt;
         return this.save(
           {
             ...next,
@@ -228,7 +229,13 @@ export class TaskRepository {
             queue: [],
             settlements: [
               ...(task.settlements ?? []),
-              ...removed.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+              ...removed.map((instruction) =>
+                pendingSettlement(
+                  instruction,
+                  'cancelled',
+                  taskInstructionAttempt(task, instruction),
+                ),
+              ),
             ],
             error: '任务索引已恢复，上次提交状态无法确认。请重新授权并提交后续指令。',
             revision: task.revision + 1,

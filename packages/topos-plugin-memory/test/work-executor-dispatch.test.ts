@@ -46,16 +46,26 @@ function memoryStore() {
   const store: WorkStore = {
     load: async () => items,
     apply: async (operations: readonly WorkOperation[]) => {
-      let changed: readonly string[] = [];
+      const changed = new Set<string>();
+      const entered = new Set<string>();
+      const cancelledAttempts: WorkItem[] = [];
       for (const operation of operations) {
         const result = applyWorkOperation(items, operation);
         if (!result.ok) {
           return result;
         }
         items = result.items;
-        changed = result.changed;
+        result.changed.forEach((id) => changed.add(id));
+        result.entered?.forEach((id) => entered.add(id));
+        cancelledAttempts.push(...(result.cancelledAttempts ?? []));
       }
-      return { ok: true, items, changed };
+      return {
+        ok: true,
+        items,
+        changed: [...changed],
+        ...(entered.size === 0 ? {} : { entered: [...entered] }),
+        ...(cancelledAttempts.length === 0 ? {} : { cancelledAttempts }),
+      };
     },
   };
   return store;

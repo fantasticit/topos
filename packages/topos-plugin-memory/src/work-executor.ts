@@ -9,13 +9,16 @@ import {
 import type { MemoryMutationCoordinator } from './repository.js';
 import type { MemoryProposalInput } from './proposals.js';
 import type { AgentConfig, AgentExtension, RunContext } from '@topos/core';
-import type {
-  WorkExecutor,
-  WorkExecutorProvider,
-  WorkExecutorProviderContext,
-  WorkItem,
-  WorkStore,
+import {
+  type WorkAssignee,
+  type WorkExecutor,
+  type WorkExecutorProvider,
+  type WorkExecutorProviderContext,
+  type WorkItem,
+  type WorkStore,
 } from '@topos/plugin-work';
+
+import { sameMemoryWorkAttempt } from './memory-work-attempt.js';
 
 interface ProposalWriter {
   create(input: MemoryProposalInput, signal?: AbortSignal): Promise<unknown>;
@@ -28,35 +31,49 @@ interface MemoryProposalExecution {
 }
 
 export interface MemoryProposalExecutionPool {
-  start(workId: string): MemoryProposalExecution | undefined;
-  cancel(workId: string, reason: Error): void;
+  start(item: WorkItem): MemoryProposalExecution | undefined;
+  /** 已占位即算运行中，直到异步执行的 finally 明确 release。 */
+  isRunning(item: WorkItem): boolean;
+  cancel(item: WorkItem, reason: Error): void;
   cancelAll(reason: Error): void;
 }
 
 /** 同一宿主内所有运行共享，保证新一轮的取消能触达上一轮留下的后台整理。 */
 export function createMemoryProposalExecutionPool(): MemoryProposalExecutionPool {
-  const controllers = new Map<string, AbortController>();
+  const entries = new Map<
+    string,
+    { readonly item: WorkItem; readonly controller: AbortController }
+  >();
   return {
-    start(workId) {
-      if (controllers.has(workId)) {
+    start(item) {
+      if (entries.has(item.id)) {
         return undefined;
       }
       const controller = new AbortController();
-      controllers.set(workId, controller);
+      entries.set(item.id, { item: structuredClone(item), controller });
       return {
         signal: controller.signal,
         abort: (reason) => controller.abort(reason),
         release: () => {
-          if (controllers.get(workId) === controller) {
-            controllers.delete(workId);
+          if (entries.get(item.id)?.controller === controller) {
+            entries.delete(item.id);
           }
         },
       };
     },
-    cancel: (workId, reason) => controllers.get(workId)?.abort(reason),
+    isRunning: (item) => {
+      const entry = entries.get(item.id);
+      return entry !== undefined && sameMemoryWorkAttempt(entry.item, item);
+    },
+    cancel: (item, reason) => {
+      const entry = entries.get(item.id);
+      if (entry !== undefined && sameMemoryWorkAttempt(entry.item, item)) {
+        entry.controller.abort(reason);
+      }
+    },
     cancelAll: (reason) => {
-      for (const controller of controllers.values()) {
-        controller.abort(reason);
+      for (const entry of entries.values()) {
+        entry.controller.abort(reason);
       }
     },
   };
@@ -157,11 +174,14 @@ async function proposalsFor(
   store: WorkStore,
   item: WorkItem,
   signal: AbortSignal,
-): Promise<readonly MemoryProposalInput[]> {
+): Promise<{
+  readonly proposals: readonly MemoryProposalInput[];
+  readonly assignee: WorkAssignee;
+}> {
   signal.throwIfAborted();
   const stored = storedProposalsOf(item);
   if (stored !== undefined) {
-    return stored;
+    return { proposals: stored, assignee: item.assignee };
   }
   if (options.organizer === undefined) {
     throw new Error('当前未配置记忆候选整理器。');
@@ -171,21 +191,26 @@ async function proposalsFor(
   if (item.assignee.kind !== 'extension') {
     throw new TypeError(`工作项 ${item.id} 不是记忆候选整理任务。`);
   }
+  const assignee = {
+    ...item.assignee,
+    params: { ...item.assignee.params, proposals },
+  };
   const persisted = await store.apply([
     {
       kind: 'update',
       id: item.id,
-      assignee: {
-        ...item.assignee,
-        params: { ...item.assignee.params, proposals },
-      },
+      assignee,
+      ifStatus: 'in_progress',
+      ifAssignee: item.assignee,
+      ifLifecycleId: item.lifecycleId ?? null,
+      ifAttempt: item.attempt ?? null,
     },
   ]);
   if (!persisted.ok) {
     throw new Error(`工作项 ${item.id} 保存整理结果失败：${persisted.message}`);
   }
   signal.throwIfAborted();
-  return proposals;
+  return { proposals, assignee };
 }
 
 async function settle(
@@ -200,8 +225,15 @@ async function settle(
       id: item.id,
       status,
       ...(status === 'done' ? { detail } : { terminalReason: detail }),
+      ifStatus: 'in_progress',
+      ifAssignee: item.assignee,
+      ifLifecycleId: item.lifecycleId ?? null,
+      ifAttempt: item.attempt ?? null,
     },
   ]);
+  if (!result.ok && result.code === 'stale-write') {
+    return;
+  }
   if (!result.ok) {
     throw new Error(`工作项 ${item.id} 收尾失败：${result.message}`);
   }
@@ -222,10 +254,7 @@ async function settleFailedIfCurrent(
   item: WorkItem,
   message: string,
 ): Promise<void> {
-  const current = (await store.load()).find((one) => one.id === item.id);
-  if (current?.status !== 'cancelled') {
-    await settle(store, item, 'failed', `记忆候选整理失败：${message}`);
-  }
+  await settle(store, item, 'failed', `记忆候选整理失败：${message}`);
 }
 
 async function scheduleWork(
@@ -239,6 +268,11 @@ async function scheduleWork(
   }
   await exclusive(async () => {
     const id = options.newId?.() ?? randomUUID();
+    const assignee: WorkAssignee = {
+      kind: 'extension',
+      extKind: MEMORY_PROPOSAL_ASSIGNEE_KIND,
+      params: { input },
+    };
     const created = await store.apply([
       {
         kind: 'create',
@@ -248,11 +282,7 @@ async function scheduleWork(
           detail: '根据本轮已记录的对话证据生成待审核候选。',
           status: 'pending',
           scope: 'workspace',
-          assignee: {
-            kind: 'extension',
-            extKind: MEMORY_PROPOSAL_ASSIGNEE_KIND,
-            params: { input },
-          },
+          assignee,
           origin: { kind: 'model' },
         },
       },
@@ -267,9 +297,13 @@ async function scheduleWork(
         status: 'in_progress',
         startedAt: (options.now ?? Date.now)(),
         lifecycleId: options.lifecycleId,
+        ifStatus: 'pending',
+        ifAssignee: assignee,
+        ifLifecycleId: null,
+        ifAttempt: null,
       },
     ]);
-    if (!started.ok && started.code !== 'layer-busy') {
+    if (!started.ok && started.code !== 'layer-busy' && started.code !== 'stale-write') {
       throw new Error(started.message);
     }
   });
@@ -304,9 +338,13 @@ async function recoverWork(
               status: 'in_progress',
               startedAt: (options.now ?? Date.now)(),
               lifecycleId: options.lifecycleId,
+              ifStatus: item.status,
+              ifAssignee: item.assignee,
+              ifLifecycleId: item.lifecycleId ?? null,
+              ifAttempt: item.attempt ?? null,
             },
           ]);
-          if (!started.ok && started.code !== 'layer-busy') {
+          if (!started.ok && started.code !== 'layer-busy' && started.code !== 'stale-write') {
             throw new Error(started.message);
           }
           if (started.ok) {
@@ -317,8 +355,19 @@ async function recoverWork(
           }
         } else if (item.lifecycleId !== options.lifecycleId) {
           const adopted = await store.apply([
-            { kind: 'update', id: item.id, lifecycleId: options.lifecycleId },
+            {
+              kind: 'update',
+              id: item.id,
+              lifecycleId: options.lifecycleId,
+              ifStatus: item.status,
+              ifAssignee: item.assignee,
+              ifLifecycleId: item.lifecycleId ?? null,
+              ifAttempt: item.attempt ?? null,
+            },
           ]);
+          if (!adopted.ok && adopted.code === 'stale-write') {
+            continue;
+          }
           if (!adopted.ok) {
             throw new Error(adopted.message);
           }
@@ -344,32 +393,29 @@ async function executeWork(
   timeoutMs: number,
   recover: (skipId: string) => Promise<void>,
   item: WorkItem,
+  store: WorkStore,
+  execution: MemoryProposalExecution,
 ): Promise<void> {
-  const store = options.store();
-  if (store === undefined) {
-    options.onProblem?.(`工作项 ${item.id} 找不到任务存储，候选整理未执行。`);
-    return;
-  }
-  const execution = options.executions.start(item.id);
-  if (execution === undefined) {
-    return;
-  }
   const timeout = setTimeout(() => {
     execution.abort(new Error(`记忆候选整理超过 ${timeoutMs} 毫秒，已停止。`));
   }, timeoutMs);
   const abortedExecution = aborted(execution.signal);
   let terminalWriteStarted = false;
+  let executionItem = item;
   try {
     const current = (await Promise.race([store.load(), abortedExecution])).find(
       (one) => one.id === item.id,
     );
-    if (current?.status !== 'in_progress') {
+    if (current?.status !== 'in_progress' || !sameMemoryWorkAttempt(current, item)) {
       return;
     }
-    const proposals = await Promise.race([
+    executionItem = current;
+    const organized = await Promise.race([
       proposalsFor(options, store, current, execution.signal),
       abortedExecution,
     ]);
+    const proposals = organized.proposals;
+    executionItem = { ...current, assignee: organized.assignee };
     execution.signal.throwIfAborted();
     for (const [index, proposal] of proposals.entries()) {
       await Promise.race([
@@ -381,7 +427,7 @@ async function executeWork(
     execution.signal.throwIfAborted();
     terminalWriteStarted = true;
     await Promise.race([
-      settle(store, current, 'done', `已生成 ${proposals.length} 条待审核记忆候选。`),
+      settle(store, executionItem, 'done', `已生成 ${proposals.length} 条待审核记忆候选。`),
       abortedExecution,
     ]);
   } catch (error) {
@@ -389,7 +435,7 @@ async function executeWork(
     if (terminalWriteStarted) {
       options.onProblem?.(message);
     } else {
-      const failureSettlement = settleFailedIfCurrent(store, item, message);
+      const failureSettlement = settleFailedIfCurrent(store, executionItem, message);
       if (execution.signal.aborted) {
         void failureSettlement.catch((settleError: unknown) =>
           options.onProblem?.(
@@ -414,6 +460,31 @@ async function executeWork(
   }
 }
 
+/**
+ * 同步完成启动判定与占位，再把已经成立的执行交给异步链。
+ * Work registry 只把 `start` 返回视为“确实起起来了”；把这些检查藏进 async 函数，
+ * organizer/store 缺失或重复占位都会被伪报成 started。
+ */
+function startWork(
+  options: MemoryProposalWorkOptions,
+  timeoutMs: number,
+  recover: (skipId: string) => Promise<void>,
+  item: WorkItem,
+): Promise<void> {
+  if (options.organizer === undefined) {
+    throw new Error('当前未配置记忆候选整理器。');
+  }
+  const store = options.store();
+  if (store === undefined) {
+    throw new Error(`工作项 ${item.id} 找不到任务存储，候选整理未执行。`);
+  }
+  const execution = options.executions.start(item);
+  if (execution === undefined) {
+    throw new Error(`工作项 ${item.id} 已有候选整理在运行。`);
+  }
+  return executeWork(options, timeoutMs, recover, item, store, execution);
+}
+
 /** 记忆候选的持久调度与执行体由 memory owner 共同持有。 */
 export function createMemoryProposalWorkRuntime(
   options: MemoryProposalWorkOptions,
@@ -429,15 +500,14 @@ export function createMemoryProposalWorkRuntime(
   let recover = async (_skipId?: string): Promise<void> => undefined;
   const executions = options.executions;
   const execute = (item: WorkItem): Promise<void> =>
-    executeWork(options, timeoutMs, (skipId) => recover(skipId), item);
+    startWork(options, timeoutMs, (skipId) => recover(skipId), item);
   const executor: WorkExecutor = {
     start: (item) => {
-      if (options.organizer !== undefined) {
-        void execute(item);
-      }
+      void execute(item);
     },
+    isRunning: (item) => executions.isRunning(item),
     cancel: (item, reason) => {
-      executions.cancel(item.id, new Error(`记忆候选整理已取消：${reason}`));
+      executions.cancel(item, new Error(`记忆候选整理已取消：${reason}`));
     },
   };
   const owned = { executor };

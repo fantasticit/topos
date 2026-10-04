@@ -2,7 +2,6 @@ import type { AgentConfig, Tool } from '@topos/core';
 import { memberStatusEvent } from '@topos/core/protocol';
 import {
   createWorkSettler,
-  dispatchKeyOf,
   workStoreFor,
   type WorkExecutorProvider,
   type WorkExecutorProviderContext,
@@ -11,11 +10,12 @@ import {
   type WorkStore,
 } from '@topos/plugin-work';
 
-import { authorize } from './authority.js';
 import { createMemberStarter } from './member.js';
+import { memberOfRef } from './member-ref.js';
 import { MEMBER_ASSIGNEE_KIND, memberParamsOf } from './types.js';
 import { teamConfigOf } from './runtime.js';
 import type { MemberRegistry } from './member-registry.js';
+import { sameTeamWorkAttempt } from './work-attempt.js';
 
 function problem(config: Partial<AgentConfig>, message: string): void {
   config.events?.({
@@ -26,49 +26,32 @@ function problem(config: Partial<AgentConfig>, message: string): void {
   });
 }
 
-function sameAssignee(left: WorkItem['assignee'], right: WorkItem['assignee']): boolean {
-  return (
-    dispatchKeyOf(left) === dispatchKeyOf(right) && memberParamsOf(left) === memberParamsOf(right)
-  );
-}
-
-async function rollback(
-  store: WorkStore,
-  item: WorkItem,
-  inFlight: () => readonly string[],
-  reason: string,
-): Promise<void> {
-  if (inFlight().includes(item.id)) {
-    return;
-  }
+async function stillOwned(store: WorkStore, item: WorkItem): Promise<boolean> {
   const current = (await store.load()).find((entry) => entry.id === item.id);
-  if (current?.status !== 'in_progress' || !sameAssignee(current.assignee, item.assignee)) {
-    return;
-  }
-  await store.apply([{ kind: 'update', id: item.id, status: 'failed', terminalReason: reason }]);
-}
-
-async function stillOwned(store: WorkStore, config: AgentConfig, item: WorkItem): Promise<boolean> {
-  const team = teamConfigOf(config)?.config;
-  const member = memberParamsOf(item.assignee);
-  if (team === undefined || member === undefined) {
-    return true;
-  }
-  const items = await store.load();
-  if (!items.some((entry) => entry.id === item.id)) {
-    return true;
-  }
-  return authorize(
-    { team: team.name, role: 'member', member },
-    { kind: 'update', id: item.id },
-    { team, items },
-  ).ok;
+  return current !== undefined && sameTeamWorkAttempt(current, item);
 }
 
 interface TeamExecutorState {
   config?: AgentConfig;
   tools?: readonly Tool[];
   disposed: boolean;
+}
+
+function hasMatchingMember(
+  members: MemberRegistry,
+  team: string | undefined,
+  item: WorkItem,
+): boolean {
+  const member = memberParamsOf(item.assignee);
+  const ref = item.assignee.kind === 'extension' ? item.assignee.ref : undefined;
+  const identity = ref === undefined ? undefined : memberOfRef(ref);
+  return (
+    team !== undefined &&
+    member !== undefined &&
+    identity?.team === team &&
+    identity.member === member &&
+    members.matches(item)
+  );
 }
 
 async function startMember(
@@ -94,21 +77,7 @@ async function startMember(
     throw new Error('本轮团队成员执行器尚未完成装配。');
   }
   if (experts === undefined) {
-    const reason = '本轮未提供可用的 Agent 来源，该项从未开始执行';
-    const store = workStoreFor(context.run, config);
-    if (store !== undefined) {
-      void rollback(store, item, () => members.inFlight().map((entry) => entry.workId), reason)
-        .then(() =>
-          problem(
-            config,
-            `工作项 ${item.id} 未能启动，已记为失败。请在「任务列表」中确认后重新指派或重试。`,
-          ),
-        )
-        .catch((error: unknown) =>
-          problem(config, error instanceof Error ? error.message : String(error)),
-        );
-    }
-    throw new Error(reason);
+    throw new Error('本轮未提供可用的 Agent 来源，该项从未开始执行');
   }
   const starter = createMemberStarter(context.run, config, {
     members,
@@ -143,7 +112,7 @@ async function startMember(
       if (store === undefined) {
         return;
       }
-      if (!(await stillOwned(store, config, item))) {
+      if (!(await stillOwned(store, item))) {
         const member = memberParamsOf(item.assignee) ?? '原负责人';
         problem(
           config,
@@ -155,7 +124,7 @@ async function startMember(
         store,
         ...(config.events === undefined ? {} : { emit: config.events }),
         onRejected: (rejection) => problem(config, rejection.message),
-      }).settleMember(item.id, settled);
+      }).settleMember(item, settled);
     })
     .catch((error: unknown) =>
       problem(config, error instanceof Error ? error.message : String(error)),
@@ -172,8 +141,11 @@ function createTeamExecutorHandle(
     executors: {
       [MEMBER_ASSIGNEE_KIND]: {
         start: (item: WorkItem) => startMember(context, runtime, state, item, members),
+        isRunning: (item: WorkItem) => hasMatchingMember(members, runtime?.config.name, item),
         cancel(item: WorkItem, reason: string) {
-          members.cancel(item.id, reason);
+          if (hasMatchingMember(members, runtime?.config.name, item)) {
+            members.cancel(item.id, reason);
+          }
         },
       },
     },

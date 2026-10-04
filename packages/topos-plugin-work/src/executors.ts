@@ -142,12 +142,21 @@ export type WorkDispatchOutcome =
       readonly workId: WorkId;
       readonly assignee: SelfDrivenAssigneeKind;
     }
-  | { readonly kind: 'unregistered'; readonly workId: WorkId; readonly assignee: string }
+  | {
+      readonly kind: 'unregistered';
+      readonly workId: WorkId;
+      readonly assignee: string;
+      readonly message: string;
+      readonly item: WorkItem;
+    }
   | {
       readonly kind: 'start-failed';
       readonly workId: WorkId;
       readonly assignee: string;
       readonly message: string;
+      readonly item: WorkItem;
+      /** 缺失或抛错都表示无法证明执行已经停止，回滚必须保守跳过。 */
+      readonly probeRunning?: (() => boolean) | undefined;
     };
 
 /**
@@ -184,6 +193,8 @@ export type StalledWorkDispatch = Extract<
  */
 export interface WorkExecutor {
   start(item: WorkItem): void | Promise<void>;
+  /** 启动抛错后仍有执行活动时返回真，阻止通用回滚覆盖仍在运行的执行者。 */
+  isRunning?(item: WorkItem): boolean;
   /** 这一项被显式取消或级联收尾时，把它在跑的东西掐掉。 */
   cancel?(item: WorkItem, reason: string): void | Promise<void>;
 }
@@ -277,7 +288,10 @@ function executorOf(value: unknown, pluginId: string, key: string): WorkExecutor
   if (
     typeof value !== 'object' ||
     value === null ||
-    typeof (value as { readonly start?: unknown }).start !== 'function'
+    typeof (value as { readonly start?: unknown }).start !== 'function' ||
+    ('isRunning' in value &&
+      (value as { readonly isRunning?: unknown }).isRunning !== undefined &&
+      typeof (value as { readonly isRunning?: unknown }).isRunning !== 'function')
   ) {
     throw new TypeError(`插件 ${pluginId} 为派发键 ${key} 创建了无效执行体。`);
   }
@@ -463,14 +477,29 @@ export function createWorkExecutorRegistry(
       const key = dispatchKeyOf(item.assignee);
       const executor = executors.get(key);
       if (executor === undefined) {
-        return stall({ kind: 'unregistered', workId, assignee: key });
+        return stall({
+          kind: 'unregistered',
+          workId,
+          assignee: key,
+          message: '没有登记可用的执行体',
+          item,
+        });
       }
       try {
         await executor.start(item);
       } catch (error) {
         // 起不来**不往上抛**：调用方多半正在一批项上循环，抛出去会让剩下的项
         // 一条都推不动（与 `reclaim.ts` 第 5 条「一次拒绝不连坐」同一条）。
-        return stall({ kind: 'start-failed', workId, assignee: key, message: messageOf(error) });
+        return stall({
+          kind: 'start-failed',
+          workId,
+          assignee: key,
+          message: messageOf(error),
+          item,
+          ...(executor.isRunning === undefined
+            ? {}
+            : { probeRunning: () => executor.isRunning?.(item) ?? true }),
+        });
       }
       return { kind: 'started', workId, assignee: key };
     },

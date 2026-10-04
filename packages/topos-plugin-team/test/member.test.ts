@@ -26,7 +26,6 @@ import {
   dependencyBriefing,
   isMemberSessionId,
   memberSessionIdOf,
-  SUPERSEDED_NOTE,
 } from '@/member';
 import { createMemberRegistry } from '@/member-registry';
 import { openBlackboard } from '@/index';
@@ -413,13 +412,43 @@ async function runMember(
    * 不交这一份，专家白名单就是空转：实测过那个形态，只读成员端着全套 17 个工具。
    */
   const leader = fixture.agent(base);
+  const store = workStoreFor(fixture.run, base);
+  if (store === undefined) {
+    throw new Error('测试未装配工作项存储');
+  }
+  const dependencies = (item.dependsOn ?? []).map((id): WorkItem => ({
+    id,
+    title: id,
+    status: 'done',
+    scope: item.scope,
+    assignee: { kind: 'self' },
+    origin: { kind: 'model' },
+  }));
+  if (dependencies.length > 0) {
+    const seeded = await store.apply(
+      dependencies.map((dependency) => ({ kind: 'create' as const, item: dependency })),
+    );
+    if (!seeded.ok) {
+      throw new Error(seeded.message);
+    }
+  }
+  const created = await store.apply([{ kind: 'create', item }]);
+  if (!created.ok) {
+    throw new Error(created.message);
+  }
+  const active = created.items.find((one) => one.id === item.id);
+  if (active === undefined) {
+    throw new Error('测试未读到已启动的成员工作项');
+  }
+  // 建账由同一个存储投影发出 `work.delta`；本探针只观测成员运行是否泄漏到团长出口。
+  leaderSeen.length = 0;
   const starter = createMemberStarter(fixture.run, base, {
     members: createMemberRegistry(),
     inheritedTools: leader.tools,
     experts: fixture.run.session.workspace.experts,
     ...(execution === undefined ? {} : { execution: async () => execution }),
   });
-  const started = await starter(item, {
+  const started = await starter(active, {
     emit: (event: AgentEvent) => emitted.push(event),
   });
   return { started, emitted, leaderSeen };
@@ -752,11 +781,10 @@ describe('会话标识的转义', () => {
  * 本仓有两个确定的消费者（自动派发教后继成员按它取结论、界面按它把留言归到当前负责人
  * 名下）。于是后继取到两份结论，而分不出哪一份作数。
  *
- * **判据不是"一条都没写"**：那条结论是真的做出来的，扔掉它等于用一次静默的丢失换一次
- * 静默的污染。判据是**它不再落在这一项的主题上**。
+ * 改派后的旧结论是失效尝试的输出，不得再进入当前团队的共享上下文。
  */
-describe('改派之后，旧成员的结论换一个主题', () => {
-  async function runAfterReassign(to: string | undefined) {
+describe('改派之后，旧成员的结论不进入黑板', () => {
+  async function runAfterReassign(to: string | undefined, returnToOriginal = false) {
     fixture = await makeAgentFixture({ attempts: [textStep('我做完了，结论是三条。')] });
     const base = {
       ...BASE,
@@ -771,8 +799,19 @@ describe('改派之后，旧成员的结论换一个主题', () => {
     // **树上真的有这一项**：判据是"它现在归谁"，而那句话只有在树上才问得出来。
     await store.apply([{ kind: 'create', item: { ...item, status: 'pending' } }]);
     await store.apply([{ kind: 'update', id: item.id, status: 'in_progress' }]);
+    const startedItem = (await store.load()).find((one) => one.id === item.id);
+    if (startedItem === undefined) {
+      throw new Error('测试未读到已启动的成员工作项');
+    }
     if (to !== undefined) {
       await store.apply([{ kind: 'update', id: item.id, assignee: memberAssignee(TEAM.name, to) }]);
+    }
+    if (returnToOriginal) {
+      await store.apply([{ kind: 'update', id: item.id, status: 'cancelled' }]);
+      await store.apply([{ kind: 'reopen', id: item.id }]);
+      await store.apply([
+        { kind: 'update', id: item.id, assignee: item.assignee, status: 'in_progress' },
+      ]);
     }
     const starter = createMemberStarter(fixture.run, base, {
       members: createMemberRegistry(),
@@ -780,7 +819,7 @@ describe('改派之后，旧成员的结论换一个主题', () => {
       experts: fixture.run.session.workspace.experts,
     });
     await (
-      await starter(item, { emit: () => undefined })
+      await starter(startedItem, { emit: () => undefined })
     ).done;
 
     const workspace = fixture.run.session.workspace;
@@ -791,22 +830,16 @@ describe('改派之后，旧成员的结论换一个主题', () => {
     return board.read({});
   }
 
-  it('改派给别人之后，那条结论不落在这一项的主题上，但正文一个字没丢', async () => {
+  it('改派给别人之后，旧执行结论不写入黑板', async () => {
     const posted = await runAfterReassign('审阅');
 
-    expect(posted.length).toBe(1);
-    expect(posted[0]?.by).toBe('撰稿');
-    expect(posted[0]?.topic).not.toBe('w-撰稿');
-    // 仍然认得出它是哪一项的旧尝试——换主题不是把线索一起抹掉。
-    expect(posted[0]?.topic).toContain('w-撰稿');
-    expect(posted[0]?.content).toContain('三条');
-    /*
-     * 读到它的人要知道这一条为什么不算数，否则换主题只是把困惑挪了个地方。
-     *
-     * **断言常量不断言那句话**：措辞随时可以改得更好，而这条用例守的是「有没有把
-     * 缘由说出来」——钉住句子只会让每一次润色都变成一次假红（本仓禁止断言文案）。
-     */
-    expect(posted[0]?.content).toContain(SUPERSEDED_NOTE);
+    expect(posted).toEqual([]);
+  });
+
+  it('A 改派 B 再回到 A 时，旧 generation 结论不写入黑板', async () => {
+    const posted = await runAfterReassign('审阅', true);
+
+    expect(posted).toEqual([]);
   });
 
   it('没改派时逐字不变：结论照旧落在这一项的主题上', async () => {
@@ -815,7 +848,6 @@ describe('改派之后，旧成员的结论换一个主题', () => {
     expect(posted.map((one) => ({ by: one.by, topic: one.topic }))).toEqual([
       { by: '撰稿', topic: 'w-撰稿' },
     ]);
-    expect(posted[0]?.content).not.toContain(SUPERSEDED_NOTE);
   });
 });
 

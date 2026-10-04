@@ -51,6 +51,7 @@ import {
   type WorkExecutorAccess,
   type WorkExecutorScope,
 } from './executors.js';
+import { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
 import { createJobManager } from './job.js';
 import { publishingWorkStore } from './publish.js';
 import { reclaimOrphanWork } from './reclaim.js';
@@ -159,23 +160,89 @@ export function readyWorkRuntime(agent: Agent, config: AgentConfig): Agent {
   return agent;
 }
 
-function workExecutorNotices(events: AgentEventSink) {
+function stalledNotice(
+  stalled: StalledWorkDispatch,
+  result: StalledWorkRollback,
+): Parameters<AgentEventSink>[0] {
+  if (result.kind === 'settled') {
+    return {
+      type: 'notice',
+      level: 'warn',
+      code: 'topos.work.executor-stalled',
+      message: `工作项 ${stalled.workId} 未能启动，已记为失败：${stalled.message}`,
+    };
+  }
+  if (result.kind === 'skipped') {
+    let state = '状态或负责人已经变化';
+    if (result.code === 'running') {
+      state = '执行活动仍在运行';
+    } else if (result.code === 'unknown') {
+      state = '无法确认执行活动已经停止';
+    }
+    return {
+      type: 'notice',
+      level: 'warn',
+      code: 'topos.work.executor-stalled.rollback-skipped',
+      message: `工作项 ${stalled.workId} 未能启动（${stalled.message}）；${state}，未改写当前状态。`,
+    };
+  }
+  return {
+    type: 'notice',
+    level: 'warn',
+    code: 'topos.work.executor-stalled.rollback-rejected',
+    message: `工作项 ${stalled.workId} 未能启动（${stalled.message}），失败终态也未能写入：${result.message}`,
+  };
+}
+
+function safelyEmit(events: AgentEventSink, event: Parameters<AgentEventSink>[0]): void {
+  try {
+    events(event);
+  } catch {
+    // 诊断出口本身失败不能形成 detached rejection，也不能再次递归向同一出口报告。
+  }
+}
+
+function workExecutorNotices(
+  events: AgentEventSink,
+  storeForRollback: () => WorkStore | undefined,
+) {
+  const pending = new Set<Promise<void>>();
+  const track = (operation: Promise<void>): void => {
+    pending.add(operation);
+    void operation.finally(() => pending.delete(operation)).catch(() => undefined);
+  };
   return {
     onStalled: (stalled: StalledWorkDispatch) => {
-      events({
-        type: 'notice',
-        level: 'warn',
-        code: 'topos.work.executor-stalled',
-        message: `工作项 ${stalled.workId} 没有可用的执行方式，状态仍为进行中。`,
-      });
+      track(
+        (async () => {
+          try {
+            const store = storeForRollback();
+            const result =
+              store === undefined
+                ? { kind: 'rejected' as const, message: '任务清单未装配' }
+                : await rollbackStalledWorkDispatch(store, stalled);
+            safelyEmit(events, stalledNotice(stalled, result));
+          } catch (error) {
+            safelyEmit(
+              events,
+              stalledNotice(stalled, { kind: 'rejected', message: messageOf(error) }),
+            );
+          }
+        })(),
+      );
     },
     onCancelFailed: (workId: string, error: unknown) => {
-      events({
+      safelyEmit(events, {
         type: 'notice',
         level: 'warn',
         code: 'topos.work.executor-cancel-failed',
         message: `工作项 ${workId} 的执行进程未能停止：${messageOf(error)}`,
       });
+    },
+    async drain(): Promise<void> {
+      while (pending.size > 0) {
+        await Promise.allSettled([...pending]);
+      }
     },
   };
 }
@@ -318,21 +385,23 @@ export function workRunContribution(): PluginRunContribution {
       if (work === undefined || context.extensionSlots === undefined) {
         return { config: context.config, close() {} };
       }
-      const notices = workExecutorNotices(context.events);
       let attachedConfig: Readonly<Partial<AgentConfig>> = context.config;
+      const notices = workExecutorNotices(context.events, () =>
+        workStoreFor(context.run, attachedConfig),
+      );
       const jobs =
         work.job === undefined
           ? undefined
           : createJobManager({
               ...work.job,
-              onFinished: async (outcome) => {
+              onFinished: async (outcome, attempt) => {
                 const store = workStoreFor(context.run, attachedConfig);
                 if (store === undefined) {
-                  notices.onStalled({
-                    kind: 'start-failed',
-                    workId: outcome.workId,
-                    assignee: 'job',
-                    message: '任务清单未装配',
+                  safelyEmit(context.events, {
+                    type: 'notice',
+                    level: 'warn',
+                    code: 'topos.work.settlement-rejected',
+                    message: `工作项 ${outcome.workId} 的执行结果未能写回任务清单：任务清单未装配`,
                   });
                   return;
                 }
@@ -347,7 +416,7 @@ export function workRunContribution(): PluginRunContribution {
                       message: `工作项 ${rejection.workId} 的执行结果未能写回任务清单：${rejection.message}`,
                     });
                   },
-                }).settleJob(outcome);
+                }).settleJob(attempt, outcome);
               },
             });
       const scope = await createWorkExecutorScopeFromSlots(context.extensionSlots, {
@@ -359,8 +428,9 @@ export function workRunContribution(): PluginRunContribution {
               executors: {
                 job: {
                   start: (item: WorkItem) => void jobs.start(item),
+                  isRunning: (item: WorkItem) => jobs.isRunning(item),
                   cancel: (item: WorkItem) => {
-                    jobs.cancel(item.id);
+                    jobs.cancel(item);
                   },
                 },
               },
@@ -390,6 +460,7 @@ export function workRunContribution(): PluginRunContribution {
         config: attachedConfig,
         close: async () => {
           await jobs?.close();
+          await notices.drain();
           await scope.close();
         },
       };

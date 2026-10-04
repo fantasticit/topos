@@ -163,12 +163,13 @@ export interface TerminalWaitOptions {
  *  1. **落了终态**——等到了，正常出口。
  *  2. **不在树上**——名册被直接 `begin` 出来、项已被移除，那条写回永远不会来。
  *  3. **在树上、但已经不归刚收场的那一位**——这一条是三期补的，它对应一条**真实且
- *     不罕见**的收场：宿主的 `settleGuard` 判出 `reassigned` 时**整个跳过**
- *     `settleMember`（`work-executors.ts`），于是那一项**永远停在 `in_progress`**。
+ *     不罕见**的收场：Team 的成员执行器发现工作项已经改派时**跳过**终态写回，
+ *     于是那一项会继续保持 `in_progress`。
  *     前两条都认不出它：它在树上、也不是终态。少了这一条，每一次改派收场都要把整份
  *     预算烧光，而那份预算在一条长会话上是十几秒的满负荷读盘。
  *
- * **判据与宿主那道闸同源**（`assignee` 上的那个成员名），不是另造一份"还归不归它"。
+ * **判据与成员执行器的归属检查同源**（`assignee` 上的那个成员名），不是另造一份
+ * "还归不归它"。
  */
 function noLongerPending(index: Index, target: TerminalWaitTarget): boolean {
   const found = index.get(target.workId);
@@ -184,7 +185,7 @@ function noLongerPending(index: Index, target: TerminalWaitTarget): boolean {
  * ## 为什么必须等
  *
  * 名册上那条记录被划掉（`ticket.settle`）是成员 `finally` 的**最后一句**，而工作项终态
- * 写回还要再过一次 `.then` + 一次 `store.load()`（宿主的 `settleMember`）。也就是说
+ * 写回还要再过一次 `.then` + 一次 `store.load()`（`work-executor.ts`）。也就是说
  * 认领源醒来那一刻，刚收场那一项在树上**仍然是 `in_progress`**——此时去算它的后继，
  * 得到的永远是"还不就绪"，于是自动派发**每一次都恰好落空**，且没有任何一处会报错。
  *
@@ -340,11 +341,21 @@ export async function autoDispatchReady(options: AutoDispatchOptions): Promise<r
        * 就是用户在团队看板上读到的那段话，自动派发往里塞机器指令等于替他改口。
        */
       const result = await options.store.apply([
-        { kind: 'update', id: picked.item.id, status: 'in_progress' },
+        {
+          kind: 'update',
+          id: picked.item.id,
+          status: 'in_progress',
+          ifStatus: picked.item.status,
+          ifAssignee: picked.item.assignee,
+          ifLifecycleId: picked.item.lifecycleId ?? null,
+          ifAttempt: picked.item.attempt ?? null,
+          // `undefined` 不能直接传：在条件字段上它表示“不校验”，`null` 才表示扫描时缺席。
+          ifHold: picked.item.hold === undefined ? null : picked.item.hold,
+        },
       ]);
       if (result.ok) {
         dispatched.push(picked.item.id);
-      } else {
+      } else if (result.code !== 'stale-write') {
         options.onRejected?.(picked.item, { code: result.code, message: result.message });
       }
     }

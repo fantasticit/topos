@@ -15,7 +15,7 @@ import type {
   ExternalTask,
   TaskInstruction,
 } from './task-types.js';
-import { applyWork, createInstructionWork } from './task-work.js';
+import { createInstructionWork } from './task-work.js';
 import { executeInstruction } from './task-execution.js';
 import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
 import { recoverHandoffs } from './handoff-recovery.js';
@@ -25,47 +25,56 @@ import {
   reconcileTerminalWork,
   settlePending,
 } from './task-lifecycle.js';
+import {
+  ExternalWorkExecutionMap,
+  externalWorkExecution,
+  type ActiveExternalExecution,
+} from './work-execution.js';
+import { scheduleInstruction } from './task-scheduling.js';
 
 export class ExternalManager {
   public readonly repository: TaskRepository;
   private readonly grants = new Map<string, string>();
-  private readonly active = new Map<string, { abort: AbortController; done: Promise<void> }>();
-  private readonly starting = new Map<string, Promise<void>>();
-  private readonly scheduled = new Map<string, Promise<void>>();
+  private readonly active = new ExternalWorkExecutionMap<ActiveExternalExecution>();
+  private readonly starting = new ExternalWorkExecutionMap<Promise<void>>();
+  private readonly scheduled = new ExternalWorkExecutionMap<Promise<void>>();
   public readonly editing = new Map<string, string>();
   private disposed = false;
   private readonly merges = new Map<string, AbortController>();
   public readonly executor: WorkExecutor = {
     start: (item) => {
-      if (item.assignee.kind !== 'extension') {
-        throw new Error('外部执行者指派无效。');
-      }
-      const id = requiredText(item.assignee.params.taskId, '外部任务标识');
-      const instructionId = requiredText(item.assignee.params.instructionId, '外部指令标识');
-      if (this.active.has(id)) {
+      const identity = externalWorkExecution(item);
+      const id = identity.taskId;
+      const instructionId = identity.instructionId;
+      if (this.active.matchesOrThrow(item, '同一外部任务已有另一条指令在执行。')) {
         return;
       }
       const abort = new AbortController();
-      const done = executeInstruction(this, id, instructionId, abort.signal)
-        .catch((error: unknown) => failInstruction(this.repository, this.options, id, error))
+      const done = executeInstruction(this, id, instructionId, abort.signal, item)
+        .catch((error: unknown) => failInstruction(this.repository, this.options, id, error, item))
         .finally(() => {
           this.active.delete(id);
         });
-      this.active.set(id, { abort, done });
+      this.active.set(id, identity, { abort, done });
       // 后台委派不一定有 wait 消费者；保留 done 的失败供等待方读取，同时观察拒绝。
       void done.catch(() => undefined);
     },
+    isRunning: (item) =>
+      this.active.matches(item) || this.starting.matches(item) || this.scheduled.matches(item),
     cancel: async (item) => {
-      if (item.assignee.kind === 'extension' && typeof item.assignee.params.taskId === 'string') {
-        if (this.active.get(item.assignee.params.taskId)?.abort.signal.aborted === true) {
-          return;
-        }
-        const task = await this.repository.get(item.assignee.params.taskId);
-        if (task.current?.id !== item.assignee.params.instructionId) {
-          return;
-        }
-        await this.cancel(task.id, task.ownerSessionId);
+      const active = this.active.match(item);
+      if (active === undefined || active.value.abort.signal.aborted) {
+        return;
       }
+      const task = await this.repository.get(active.execution.taskId);
+      if (task.current?.id !== active.execution.instructionId) {
+        return;
+      }
+      const current = this.active.match(item);
+      if (current?.value !== active.value) {
+        return;
+      }
+      active.value.abort.abort();
     },
   };
   public constructor(public readonly options: ExternalManagerOptions) {
@@ -205,53 +214,18 @@ export class ExternalManager {
     ) {
       return;
     }
-    // 当前执行函数负责结算，启动后续轮次要等其 finally 释放占位。
-    const active = this.active.get(task.id);
-    if (active !== undefined) {
-      if (!this.scheduled.has(task.id)) {
-        const next = active.done.then(async () => {
-          const latest = await this.repository.get(task.id);
-          if (this.scheduled.get(task.id) === next) {
-            this.scheduled.delete(task.id);
-          }
-          await this.next(latest);
-        });
-        this.scheduled.set(task.id, next);
-        void next
-          .finally(() => {
-            if (this.scheduled.get(task.id) === next) {
-              this.scheduled.delete(task.id);
-            }
-          })
-          .catch(() => undefined);
-      }
-      return;
-    }
-    const pending = this.starting.get(task.id);
-    if (pending !== undefined) {
-      return pending;
-    }
-    const started = this.startInstruction(task, instruction.workId);
-    this.starting.set(task.id, started);
-    try {
-      await started;
-    } finally {
-      if (this.starting.get(task.id) === started) {
-        this.starting.delete(task.id);
-      }
-    }
-  }
-
-  private async startInstruction(task: ExternalTask, workId: string): Promise<void> {
-    await applyWork(await this.options.work(task), [
+    await scheduleInstruction(
       {
-        kind: 'update',
-        id: workId,
-        status: 'in_progress',
-        startedAt: Date.now(),
-        lifecycleId: this.options.lifecycleId,
+        repository: this.repository,
+        options: this.options,
+        active: this.active,
+        starting: this.starting,
+        scheduled: this.scheduled,
+        next: (latest) => this.next(latest),
       },
-    ]);
+      task,
+      instruction,
+    );
   }
 
   public async send(
@@ -302,11 +276,16 @@ export class ExternalManager {
         if (!this.authorized(latest) || latest.cancellationVersion !== task.cancellationVersion) {
           throw new Error('任务已停止或授权已失效，请重新提交指令。');
         }
-        await createInstructionWork(await this.options.work(latest), latest, instruction);
+        const workItem = await createInstructionWork(
+          await this.options.work(latest),
+          latest,
+          instruction,
+        );
+        const persistedInstruction = { ...instruction, workItem };
         return this.repository.save(
           {
             ...latest,
-            queue: [...latest.queue, instruction],
+            queue: [...latest.queue, persistedInstruction],
             lastSubmittedAt: instruction.at,
             status: this.active.has(id) ? latest.status : 'queued',
             ownerPid: this.options.pid,
@@ -362,7 +341,11 @@ export class ExternalManager {
           queue: [],
           settlements: [
             ...(latest.settlements ?? []),
-            ...latest.queue.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+            ...latest.queue.map((instruction) => ({
+              instruction,
+              status: 'cancelled' as const,
+              ...(instruction.workItem === undefined ? {} : { attempt: instruction.workItem }),
+            })),
           ],
           cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
           revision: latest.revision + 1,

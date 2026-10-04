@@ -60,7 +60,7 @@ async function fixture() {
     turns: [{ ...instruction, input: { locator: 'input', bytes: 5 }, status: 'completed' }],
     handoffs: [handoff],
   });
-  await settleInstruction(base.work, instruction, 'completed');
+  await settleInstruction(base.work, source, instruction, 'completed');
   const authorize = vi.fn(async (): Promise<boolean> => {
     throw new Error('缓存授权不应再次询问用户');
   });

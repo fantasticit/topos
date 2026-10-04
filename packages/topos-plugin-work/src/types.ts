@@ -277,6 +277,11 @@ export interface WorkItem {
    */
   readonly lifecycleId?: string | undefined;
   /**
+   * 同一标识每次进入运行态时递增的执行尝试代号。由工作项树生成，模型与协议面均不可见。
+   * 历史记录可缺席；第一次重新进入运行态时从 1 开始。
+   */
+  readonly attempt?: number | undefined;
+  /**
    * 这一项是**哪一项的重发**。
    *
    * 与 `terminalReason` 分工明确：那句话是给人读的（"已由谁接手"），这个字段是给
@@ -309,6 +314,8 @@ export const WORK_REJECTION_CODES = [
   'duplicate-id',
   /** 这一项根本不存在。 */
   'not-found',
+  /** 条件更新的权威前态已经变化；调用方必须重读并重新裁决。 */
+  'stale-write',
   /** 入参本身不合法（空标题、未知状态等）。 */
   'invalid-input',
   /**
@@ -441,6 +448,18 @@ export type WorkOperation =
        * 的事实，不是模型可以声明的东西——能声明就能伪造，而伪造它等于伪造"谁还活着"。
        */
       readonly lifecycleId?: string | undefined;
+      /**
+       * 仅当权威记录仍匹配这份前态时更新。比较与写入由 WorkStore 在同一写临界区完成。
+       * 只供运行时协调使用；模型工具面不暴露这些字段。
+       */
+      readonly ifStatus?: WorkStatus | undefined;
+      readonly ifAssignee?: WorkAssignee | undefined;
+      /** `null` 表示要求当前记录没有 `hold` 字段；与明确的 `false` 不同。 */
+      readonly ifHold?: boolean | null | undefined;
+      /** `null` 表示要求当前记录没有 `lifecycleId`。 */
+      readonly ifLifecycleId?: string | null | undefined;
+      /** `null` 表示要求当前记录没有 `attempt`。 */
+      readonly ifAttempt?: number | null | undefined;
     }
   /** 作用域提升：**只改这一个字段**，标识与历史照旧（spec 的验收点）。 */
   | { readonly kind: 'rescope'; readonly id: WorkId; readonly scope: WorkScope }
@@ -488,6 +507,15 @@ export type WorkApplyResult =
       readonly ok: true;
       readonly items: readonly WorkItem[];
       readonly changed: readonly WorkId[];
+      /** 本批中真正从非进行中转入 `in_progress` 的项。 */
+      readonly entered?: readonly WorkId[] | undefined;
+      /**
+       * 本批中真正从运行态转入 `cancelled` 的原始执行尝试。
+       *
+       * 必须由存储写临界区产出完整快照：取消副作用要发给转换前实际运行的执行者，不能用
+       * 落盘后的 `items`（同一次更新可能同时改派），也不能在临界区外预读后猜。
+       */
+      readonly cancelledAttempts?: readonly WorkItem[] | undefined;
       /**
        * 这次操作**被级联收尾**的那些项（`changed` 的子集）。
        *

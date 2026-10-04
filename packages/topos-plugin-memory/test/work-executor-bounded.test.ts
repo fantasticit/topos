@@ -164,7 +164,7 @@ describe('memory work 的有界收尾', () => {
     run.executor.start(item);
     await started.promise;
     await vi.advanceTimersByTimeAsync(25);
-    expect(run.pool.start(item.id)).toBeDefined();
+    expect(run.pool.start(item)).toBeDefined();
     expect(run.onSettled).toHaveBeenCalledOnce();
   });
 
@@ -188,7 +188,7 @@ describe('memory work 的有界收尾', () => {
     await settleStarted.promise;
     await vi.advanceTimersByTimeAsync(25);
     await flushMicrotasks();
-    expect(run.pool.start(item.id)).toBeDefined();
+    expect(run.pool.start(item)).toBeDefined();
     expect(run.onSettled).toHaveBeenCalledOnce();
   });
 
@@ -210,7 +210,7 @@ describe('memory work 的有界收尾', () => {
     await settleStarted.promise;
     await vi.advanceTimersByTimeAsync(25);
     await flushMicrotasks();
-    expect(run.pool.start(item.id)).toBeDefined();
+    expect(run.pool.start(item)).toBeDefined();
     expect(run.onSettled).toHaveBeenCalledOnce();
     expect(store.operations).toHaveLength(1);
     expect(store.operations[0]?.[0]).toMatchObject({ status: 'done' });

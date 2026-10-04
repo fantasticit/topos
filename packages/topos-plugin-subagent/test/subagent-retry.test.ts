@@ -24,12 +24,19 @@ import path from 'node:path';
 import { createLocalEventStore } from '@core/store/local/event-store';
 import type { EventStore } from '@core/store/types';
 import type { ResolvedExpert } from '@core/expert/types';
-import { SUBAGENT_CONTAINER_ID, closeSubagentContainer, createSubagentTools } from '@/tools';
+import type { InputResponder } from '@core/security/types';
+import {
+  SUBAGENT_CONTAINER_ID,
+  SUBAGENT_DISPATCH_CHOICES,
+  closeSubagentContainer,
+  createSubagentTools,
+} from '@/tools';
 import type { Tool, ToolContext } from '@core/tools/types';
 import { createSubagentRegistry, type SubagentLaunch } from '@/registry';
 import { applyWorkOperation } from '@topos/plugin-work';
 import { createWorkStore } from '@topos/plugin-work';
 import type { WorkId, WorkItem, WorkStore } from '@topos/plugin-work';
+import { subagentAssignee } from '@/types';
 
 /** 本组用例不关心专家清单；`subagent_experts` 有自己的用例文件。 */
 const NO_EXPERTS = { list: async () => [], load: async () => null };
@@ -68,15 +75,21 @@ function controllable(): { launch: SubagentLaunch; fail: () => void } {
   };
 }
 
-async function makeTools(): Promise<Harness> {
+async function makeTools(
+  options: {
+    readonly ask?: InputResponder;
+    readonly wrapWork?: (raw: WorkStore) => WorkStore;
+  } = {},
+): Promise<Harness> {
   const root = await mkdtemp(path.join(tmpdir(), 'topos-subagent-retry-'));
   roots.push(root);
   const store = createLocalEventStore({ root }) as EventStore<unknown>;
-  const work = createWorkStore({
+  const raw = createWorkStore({
     session: { sessionId: 's1', streamId: 'session-s1', store },
     workspaceStore: store,
     applyOperation: applyWorkOperation,
   });
+  const work = options.wrapWork?.(raw) ?? raw;
   let seq = 0;
   const live: { fail: () => void }[] = [];
   const registry = createSubagentRegistry({
@@ -95,6 +108,7 @@ async function makeTools(): Promise<Harness> {
     newId: () => `sub-${(seq += 1)}`,
     experts: NO_EXPERTS,
     resolveExpert: ANY_EXPERT,
+    ...(options.ask === undefined ? {} : { ask: options.ask }),
   });
   return {
     start: start as Tool,
@@ -193,5 +207,155 @@ describe('subagent_start 的重发纪律', () => {
     expect(first.ok).toBe(true);
     expect(second.ok).toBe(true);
     expect((await itemOf(tools.work, 'sub-1'))?.retryOf).toBeUndefined();
+  });
+
+  it('两次重发都在等授权时，先落地的一次会让迟到同意的另一次停止启动', async () => {
+    type Answer = Awaited<ReturnType<InputResponder>>;
+    const approvals: Array<(response: Answer) => void> = [];
+    let bothAsked: (() => void) | undefined;
+    const askedTwice = new Promise<void>((resolve) => {
+      bothAsked = resolve;
+    });
+    const tools = await makeTools({
+      ask: async () =>
+        new Promise<Answer>((resolve) => {
+          approvals.push(resolve);
+          if (approvals.length === 2) {
+            bothAsked?.();
+          }
+        }),
+    });
+    await tools.work.apply([
+      {
+        kind: 'create',
+        item: {
+          id: 'old-attempt',
+          title: '旧尝试',
+          status: 'failed',
+          scope: 'session',
+          assignee: subagentAssignee('scout'),
+          origin: { kind: 'model' },
+        },
+      },
+    ]);
+    const retry = (task: string) =>
+      tools.start.execute({ expert: 'scout', task, retry_of: 'old-attempt' }, CTX);
+    const first = retry('第一次重发');
+    const late = retry('迟到的第二次重发');
+    await askedTwice;
+    const approved: Answer = {
+      outcome: 'answered',
+      choiceId: SUBAGENT_DISPATCH_CHOICES.yes,
+      value: '开始执行',
+    };
+
+    approvals[0]?.(approved);
+    const firstResult = await first;
+    approvals[1]?.(approved);
+    const lateResult = await late;
+
+    expect(firstResult.ok).toBe(true);
+    expect(lateResult.ok).toBe(false);
+    expect((await tools.work.load()).filter((item) => item.retryOf === 'old-attempt')).toHaveLength(
+      1,
+    );
+    await tools.failAll();
+  });
+
+  it('授权等待期间同身份原项已产生新 attempt 时，不重复启动', async () => {
+    type Answer = Awaited<ReturnType<InputResponder>>;
+    let approve: ((response: Answer) => void) | undefined;
+    let asked: (() => void) | undefined;
+    const reachedApproval = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
+    const tools = await makeTools({
+      ask: async () =>
+        new Promise<Answer>((resolve) => {
+          approve = resolve;
+          asked?.();
+        }),
+    });
+    await tools.work.apply([
+      {
+        kind: 'create',
+        item: {
+          id: 'old-attempt',
+          title: '旧尝试',
+          status: 'in_progress',
+          scope: 'session',
+          assignee: subagentAssignee('scout'),
+          origin: { kind: 'model' },
+          lifecycleId: 'life-1',
+        },
+      },
+    ]);
+    await tools.work.apply([{ kind: 'update', id: 'old-attempt', status: 'failed' }]);
+    const retrying = tools.start.execute(
+      { expert: 'scout', task: '重发', retry_of: 'old-attempt' },
+      CTX,
+    );
+    await reachedApproval;
+    await tools.work.apply([{ kind: 'reopen', id: 'old-attempt' }]);
+    await tools.work.apply([
+      {
+        kind: 'update',
+        id: 'old-attempt',
+        status: 'in_progress',
+        lifecycleId: 'life-1',
+      },
+    ]);
+    await tools.work.apply([{ kind: 'update', id: 'old-attempt', status: 'failed' }]);
+    approve?.({
+      outcome: 'answered',
+      choiceId: SUBAGENT_DISPATCH_CHOICES.yes,
+      value: '开始执行',
+    });
+
+    const result = await retrying;
+    expect(result.ok).toBe(false);
+    expect((await tools.work.load()).filter((item) => item.retryOf === 'old-attempt')).toEqual([]);
+  });
+
+  it('重发收尾写入前原 attempt 已改派时，不覆盖新的完整指派', async () => {
+    const reassigned = subagentAssignee('reviewer');
+    let raced = false;
+    const tools = await makeTools({
+      wrapWork: (raw) => ({
+        load: () => raw.load(),
+        apply: async (operations) => {
+          if (!raced && operations.some((operation) => operation.kind === 'reopen')) {
+            raced = true;
+            await raw.apply([{ kind: 'update', id: 'old-attempt', assignee: reassigned }]);
+          }
+          return raw.apply(operations);
+        },
+      }),
+    });
+    await tools.work.apply([
+      {
+        kind: 'create',
+        item: {
+          id: 'old-attempt',
+          title: '旧尝试',
+          status: 'failed',
+          scope: 'session',
+          assignee: subagentAssignee('scout'),
+          origin: { kind: 'model' },
+        },
+      },
+    ]);
+
+    const result = await tools.start.execute(
+      { expert: 'scout', task: '重发但不覆盖改派', retry_of: 'old-attempt' },
+      CTX,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await itemOf(tools.work, 'old-attempt')).toMatchObject({
+      status: 'failed',
+      assignee: reassigned,
+    });
+    await tools.failAll();
   });
 });

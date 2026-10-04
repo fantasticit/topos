@@ -72,7 +72,12 @@ describe('扩展执行者', () => {
 
     const outcome = await registry.dispatch(itemWith(extensionAssignee()));
 
-    expect(outcome).toEqual({ kind: 'unregistered', workId: 'w1', assignee: EXT_KIND });
+    expect(outcome).toMatchObject({
+      kind: 'unregistered',
+      workId: 'w1',
+      assignee: EXT_KIND,
+      item: { id: 'w1' },
+    });
     expect(stalls).toEqual([outcome]);
   });
 

@@ -57,7 +57,14 @@ export async function changeExternalQueue(
     }
     const queue = queueForAction(latest.queue, action, input);
     if (action === 'remove') {
-      await settleInstruction(await manager.options.work(latest), instruction!, 'cancelled');
+      await settleInstruction(
+        await manager.options.work(latest),
+        latest,
+        instruction!,
+        'cancelled',
+        undefined,
+        instruction!.workItem,
+      );
     }
     const saved = await manager.repository.save(
       { ...latest, queue, revision: latest.revision + 1, updatedAt: Date.now() },

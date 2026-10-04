@@ -1,8 +1,9 @@
 import { expect, it, vi } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
-import { failInstruction } from '@/task-lifecycle.js';
+import { failInstruction, settlePending } from '@/task-lifecycle.js';
 import { managerFixture } from '@test/manager-fixture.js';
 import { executeInstruction } from '@/task-execution.js';
+import { externalWorkAssignee } from '@/work-execution.js';
 
 it.each(['index', 'work'] as const)(
   '失败结算遇到%s写入异常后，重启幂等补完子项且不重放执行',
@@ -43,6 +44,113 @@ it.each(['index', 'work'] as const)(
     expect(fixture.prompts).toEqual([]);
   },
 );
+
+it('失败结算恢复使用持久化的原 attempt，不覆盖同身份重开的新执行', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => true);
+  const instruction = task.queue[0]!;
+  const attempt = (await fixture.work.load()).find((item) => item.id === instruction.workId);
+  if (attempt === undefined) {
+    throw new Error('没有找到外部指令的原执行工作项');
+  }
+  await manager.repository.patch(task.id, {
+    current: instruction,
+    workAttempt: attempt,
+    queue: [],
+    status: 'running',
+  });
+  const failedWrite = vi
+    .spyOn(fixture.work, 'apply')
+    .mockRejectedValueOnce(new Error('WORK_WRITE_FAILED'));
+  await expect(
+    failInstruction(
+      manager.repository,
+      fixture.options,
+      task.id,
+      new Error('EXECUTION_FAILED'),
+      attempt,
+    ),
+  ).rejects.toThrow('WORK_WRITE_FAILED');
+  failedWrite.mockRestore();
+  expect((await manager.repository.get(task.id)).settlements?.[0]?.attempt).toEqual(attempt);
+  await fixture.work.apply([{ kind: 'update', id: attempt.id, status: 'failed' }]);
+  await fixture.work.apply([{ kind: 'reopen', id: attempt.id }]);
+  await fixture.work.apply([
+    {
+      kind: 'update',
+      id: attempt.id,
+      status: 'in_progress',
+      lifecycleId: attempt.lifecycleId,
+    },
+  ]);
+
+  const recovered = createExternalManager({
+    ...fixture.options,
+    lifecycleId: 'next',
+    repairWork: async () => fixture.work,
+  });
+  await recovered.recover();
+
+  expect((await fixture.work.load()).find((item) => item.id === attempt.id)).toMatchObject({
+    status: 'in_progress',
+    attempt: (attempt.attempt ?? 0) + 1,
+  });
+  expect((await recovered.repository.get(task.id)).settlements).toEqual([]);
+  await manager.dispose();
+  await recovered.dispose();
+});
+
+it('从未启动 queued 的缺席 attempt 也被持久化，迟到取消不覆盖新世代', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => false);
+  const instruction = {
+    id: 'queued-instruction',
+    workId: 'queued-work',
+    text: '排队指令',
+    at: 1,
+  };
+  await fixture.work.apply([
+    {
+      kind: 'create',
+      item: {
+        id: instruction.workId,
+        title: instruction.text,
+        status: 'pending',
+        scope: 'session',
+        assignee: externalWorkAssignee(task.id, instruction.id),
+        origin: { kind: 'model' },
+      },
+    },
+  ]);
+  const queuedAttempt = (await fixture.work.load()).find((item) => item.id === instruction.workId);
+  if (queuedAttempt === undefined) {
+    throw new Error('没有找到 queued 工作项');
+  }
+  const withSettlement = await manager.repository.patch(task.id, {
+    settlements: [{ instruction, status: 'cancelled', attempt: queuedAttempt }],
+  });
+  await fixture.work.apply([
+    {
+      kind: 'update',
+      id: instruction.workId,
+      status: 'in_progress',
+      lifecycleId: 'new-life',
+    },
+  ]);
+  await fixture.work.apply([{ kind: 'update', id: instruction.workId, status: 'failed' }]);
+  await fixture.work.apply([{ kind: 'reopen', id: instruction.workId }]);
+
+  await settlePending(manager.repository, withSettlement, fixture.work);
+
+  expect((await fixture.work.load()).find((item) => item.id === instruction.workId)).toMatchObject({
+    status: 'pending',
+    attempt: 1,
+  });
+  expect((await manager.repository.get(task.id)).settlements).toEqual([]);
+  await manager.dispose();
+});
 
 it.each([true, false])('启动前取消或授权失效会结算整个队列（aborted=%s）', async (aborted) => {
   const fixture = managerFixture();

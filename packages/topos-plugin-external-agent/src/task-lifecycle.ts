@@ -1,7 +1,40 @@
 import type { ExternalManagerOptions, ExternalTask, TaskInstruction } from './task-types.js';
 import type { TaskRepository } from './task-repository.js';
-import type { WorkStore } from '@topos/plugin-work';
+import type { WorkItem, WorkStore } from '@topos/plugin-work';
 import { settleInstruction, settleContainer, EXTERNAL_CONTAINER_ID } from './task-work.js';
+
+export function instructionAttempt(
+  instruction: TaskInstruction,
+  preferred?: WorkItem,
+): WorkItem | undefined {
+  if (preferred?.id === instruction.workId) {
+    return preferred;
+  }
+  return instruction.workItem;
+}
+
+export function pendingSettlement(
+  instruction: TaskInstruction,
+  status: 'failed' | 'cancelled',
+  preferred?: WorkItem,
+) {
+  const attempt = instructionAttempt(instruction, preferred);
+  return {
+    instruction,
+    status,
+    ...(attempt === undefined ? {} : { attempt }),
+  };
+}
+
+export function taskInstructionAttempt(
+  task: ExternalTask,
+  instruction: TaskInstruction,
+): WorkItem | undefined {
+  return instructionAttempt(
+    instruction,
+    task.current?.id === instruction.id ? task.workAttempt : undefined,
+  );
+}
 
 /** 执行层之外的存储异常同样必须结算当前项与撤销的队列。 */
 export async function failInstruction(
@@ -9,10 +42,13 @@ export async function failInstruction(
   options: ExternalManagerOptions,
   id: string,
   error: unknown,
+  attempt?: WorkItem,
 ): Promise<void> {
   const task = await repository.mutate(id, async (latest) => {
+    const settlementAttempt = attempt ?? latest.workAttempt ?? latest.current?.workItem;
     const rest = { ...latest };
     delete rest.current;
+    delete rest.workAttempt;
     return repository.save(
       {
         ...rest,
@@ -21,10 +57,20 @@ export async function failInstruction(
         queue: [],
         settlements: [
           ...(latest.settlements ?? []),
-          ...latest.queue.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+          ...latest.queue.map((instruction) => ({
+            instruction,
+            status: 'cancelled' as const,
+            ...(instruction.workItem === undefined ? {} : { attempt: instruction.workItem }),
+          })),
           ...(latest.current === undefined
             ? []
-            : [{ instruction: latest.current, status: 'failed' as const }]),
+            : [
+                {
+                  instruction: latest.current,
+                  status: 'failed' as const,
+                  ...(settlementAttempt === undefined ? {} : { attempt: settlementAttempt }),
+                },
+              ]),
         ],
         turns:
           latest.turns?.map((turn) =>
@@ -48,7 +94,7 @@ export async function failInstruction(
     }
     work = await options.repairWork(task);
   }
-  await settlePending(repository, task, work);
+  await settlePending(repository, task, work, attempt);
   options.notify(task, { kind: 'terminal', status: 'failed' });
 }
 
@@ -56,20 +102,33 @@ export async function settlePending(
   repository: TaskRepository,
   task: ExternalTask,
   work: WorkStore,
+  attempt?: WorkItem,
 ): Promise<void> {
   const pending = task.settlements ?? [];
   if (pending.length === 0) {
     return;
   }
+  const settled = new Set<string>();
   for (const entry of pending) {
-    await settleInstruction(work, entry.instruction, entry.status);
+    const expected =
+      entry.attempt ?? (attempt?.id === entry.instruction.workId ? attempt : undefined);
+    // 旧格式没有保存原执行身份时保守留待人工恢复；绝不从当前世代反推旧前态。
+    if (expected === undefined) {
+      continue;
+    }
+    await settleInstruction(work, task, entry.instruction, entry.status, undefined, expected);
+    settled.add(entry.instruction.id);
   }
-  const ids = new Set(pending.map((entry) => entry.instruction.id));
+  if (settled.size === 0) {
+    return;
+  }
   await repository.mutate(task.id, (latest) =>
     repository.save(
       {
         ...latest,
-        settlements: (latest.settlements ?? []).filter((entry) => !ids.has(entry.instruction.id)),
+        settlements: (latest.settlements ?? []).filter(
+          (entry) => !settled.has(entry.instruction.id),
+        ),
         revision: latest.revision + 1,
         updatedAt: Date.now(),
       },
@@ -85,6 +144,7 @@ export async function cancelBeforeStart(
   instruction: TaskInstruction,
   work: WorkStore,
   continueQueue = false,
+  attempt?: WorkItem,
 ): Promise<void> {
   const cancelled = await repository.mutate(task.id, (latest) => {
     if (!latest.queue.some((item) => item.id === instruction.id)) {
@@ -101,7 +161,7 @@ export async function cancelBeforeStart(
         queue: continueQueue ? latest.queue.filter((item) => item.id !== instruction.id) : [],
         settlements: [
           ...(latest.settlements ?? []),
-          ...removed.map((item) => ({ instruction: item, status: 'cancelled' as const })),
+          ...removed.map((item) => pendingSettlement(item, 'cancelled', attempt)),
         ],
         cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
         revision: latest.revision + 1,
@@ -111,7 +171,7 @@ export async function cancelBeforeStart(
     );
   });
   await settlePending(repository, cancelled, work);
-  await settleInstruction(work, instruction, 'cancelled');
+  await settleInstruction(work, task, instruction, 'cancelled', undefined, attempt);
 }
 
 /** 修复旧版本已结束任务留下的待办父项；只结算账本，不重新执行任何指令。 */
@@ -174,6 +234,7 @@ async function interruptOwnedTask(
     removed = [...latest.queue, ...(latest.current === undefined ? [] : [latest.current])];
     const rest = { ...latest };
     delete rest.current;
+    delete rest.workAttempt;
     return repository.save(
       {
         ...rest,
@@ -181,7 +242,13 @@ async function interruptOwnedTask(
         queue: [],
         settlements: [
           ...(latest.settlements ?? []),
-          ...removed.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+          ...removed.map((instruction) =>
+            pendingSettlement(
+              instruction,
+              'cancelled',
+              taskInstructionAttempt(latest, instruction),
+            ),
+          ),
         ],
         error: reason,
         cancellationVersion: (latest.cancellationVersion ?? 0) + 1,

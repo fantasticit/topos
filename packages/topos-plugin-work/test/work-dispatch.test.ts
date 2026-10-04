@@ -41,6 +41,14 @@ interface Harness {
   readonly stalled: StalledWorkDispatch[];
 }
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 async function makeStore(): Promise<Harness> {
   const root = await mkdtemp(path.join(tmpdir(), 'topos-work-dispatch-'));
   roots.push(root);
@@ -158,6 +166,54 @@ describe('推进到进行中时派活', () => {
     expect(harness.started).toEqual(['w1']);
   });
 
+  it('两层派发包装并发推进同一项时只启动一次', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'topos-work-dispatch-'));
+    roots.push(root);
+    const events = createLocalEventStore({ root }) as EventStore<unknown>;
+    const raw = createWorkStore({
+      session: { sessionId: 's1', streamId: 'session-s1', store: events },
+      workspaceStore: events,
+      applyOperation: applyWorkOperation,
+    });
+    await raw.apply([
+      { kind: 'create', item: itemOf('w1', { assignee: { kind: 'job', command: 'true' } }) },
+    ]);
+    const bothApplying = deferred();
+    let applies = 0;
+    const interleaved: WorkStore = {
+      load: () => raw.load(),
+      async apply(operations) {
+        applies += 1;
+        if (applies === 2) {
+          bothApplying.resolve();
+        }
+        await bothApplying.promise;
+        return raw.apply(operations);
+      },
+    };
+    const started: string[] = [];
+    const registry = createWorkExecutorRegistry({
+      onStalled: () => undefined,
+      executors: {
+        job: {
+          start: (item) => {
+            started.push(item.id);
+          },
+        },
+      },
+    });
+    const first = dispatchingWorkStore({ store: interleaved, registry });
+    const second = dispatchingWorkStore({ store: interleaved, registry });
+
+    const outcomes = await Promise.all([
+      first.apply([{ kind: 'update', id: 'w1', status: 'in_progress' }]),
+      second.apply([{ kind: 'update', id: 'w1', status: 'in_progress' }]),
+    ]);
+
+    expect(outcomes.every((outcome) => outcome.ok)).toBe(true);
+    expect(started).toEqual(['w1']);
+  });
+
   it('被拒的操作一个都不派——那次什么都没落盘，而起进程不可回滚', async () => {
     const harness = await makeStore();
     await harness.store.apply([
@@ -215,5 +271,153 @@ describe('推进到进行中时派活', () => {
     expect(created.ok).toBe(true);
     expect(duplicate.ok).toBe(false);
     expect((await harness.store.load()).map((one) => one.id)).toEqual(['w1']);
+  });
+
+  it('同一次更新取消并改派时只取消实际运行的原尝试', async () => {
+    const original = itemOf('w1', {
+      status: 'in_progress',
+      assignee: { kind: 'job', command: 'attempt-a' },
+      attempt: 1,
+    });
+    let current = original;
+    const cancelled: WorkItem[] = [];
+    const raw: WorkStore = {
+      load: async () => [current],
+      apply: async (operations) => {
+        const result = applyWorkOperation([current], operations[0]!);
+        if (result.ok) {
+          current = result.items[0]!;
+        }
+        return result;
+      },
+    };
+    const registry = createWorkExecutorRegistry({
+      onStalled: () => undefined,
+      executors: {
+        job: {
+          start: () => undefined,
+          cancel: (item) => {
+            cancelled.push(item);
+          },
+        },
+      },
+    });
+    const store = dispatchingWorkStore({ store: raw, registry });
+
+    await store.apply([
+      {
+        kind: 'update',
+        id: 'w1',
+        status: 'cancelled',
+        assignee: { kind: 'job', command: 'attempt-b' },
+      },
+    ]);
+
+    expect(cancelled.map((entry) => entry.assignee)).toEqual([
+      { kind: 'job', command: 'attempt-a' },
+    ]);
+    expect(current.assignee).toEqual({ kind: 'job', command: 'attempt-b' });
+  });
+
+  it('取消落盘后并发改派也不会把新负责人当成旧尝试取消', async () => {
+    const original = itemOf('w1', {
+      status: 'in_progress',
+      assignee: { kind: 'job', command: 'attempt-a' },
+      attempt: 1,
+    });
+    let current = original;
+    const committed = deferred();
+    const resume = deferred();
+    const cancelled: WorkItem[] = [];
+    const raw: WorkStore = {
+      load: async () => [current],
+      apply: async (operations) => {
+        const result = applyWorkOperation([current], operations[0]!);
+        if (!result.ok) {
+          return result;
+        }
+        current = result.items[0]!;
+        committed.resolve();
+        await resume.promise;
+        return { ...result, items: [current] };
+      },
+    };
+    const registry = createWorkExecutorRegistry({
+      onStalled: () => undefined,
+      executors: {
+        job: {
+          start: () => undefined,
+          cancel: (item) => {
+            cancelled.push(item);
+          },
+        },
+      },
+    });
+    const store = dispatchingWorkStore({ store: raw, registry });
+
+    const cancelling = store.apply([{ kind: 'update', id: 'w1', status: 'cancelled' }]);
+    await committed.promise;
+    current = {
+      ...current,
+      assignee: { kind: 'job', command: 'attempt-b' },
+      attempt: 2,
+    };
+    resume.resolve();
+    await cancelling;
+
+    expect(cancelled.map((entry) => entry.assignee)).toEqual([
+      { kind: 'job', command: 'attempt-a' },
+    ]);
+    expect(cancelled.map((entry) => entry.attempt)).toEqual([1]);
+    expect(current).toMatchObject({
+      assignee: { kind: 'job', command: 'attempt-b' },
+      attempt: 2,
+    });
+  });
+
+  it('历史无 generation 的项首次运行从 1 开始，取消重开后原子递增', () => {
+    const pending = itemOf('legacy', {
+      assignee: { kind: 'job', command: 'same-command' },
+      lifecycleId: 'same-life',
+    });
+    const first = applyWorkOperation([pending], {
+      kind: 'update',
+      id: pending.id,
+      status: 'in_progress',
+    });
+    expect(first).toMatchObject({ ok: true, items: [{ attempt: 1 }] });
+    if (!first.ok) {
+      return;
+    }
+    const cancelled = applyWorkOperation(first.items, {
+      kind: 'update',
+      id: pending.id,
+      status: 'cancelled',
+    });
+    expect(cancelled.ok).toBe(true);
+    if (!cancelled.ok) {
+      return;
+    }
+    const reopened = applyWorkOperation(cancelled.items, { kind: 'reopen', id: pending.id });
+    expect(reopened.ok).toBe(true);
+    if (!reopened.ok) {
+      return;
+    }
+    const second = applyWorkOperation(reopened.items, {
+      kind: 'update',
+      id: pending.id,
+      status: 'in_progress',
+    });
+
+    expect(second).toMatchObject({ ok: true, items: [{ attempt: 2 }] });
+  });
+
+  it('直接建成运行态的项由树生成 generation，不信任输入数值', () => {
+    const created = applyWorkOperation([], {
+      kind: 'create',
+      item: itemOf('created-running', { status: 'in_progress', attempt: 99 }),
+    });
+
+    expect(created).toMatchObject({ ok: true, items: [{ attempt: 1 }] });
   });
 });

@@ -139,18 +139,20 @@ afterEach(() => vi.useRealTimers());
 describe('memory proposal execution pool', () => {
   it('拒绝重复启动，release 后可复用，并支持单项与全量取消', () => {
     const pool = createMemoryProposalExecutionPool();
-    const first = pool.start('first')!;
-    const second = pool.start('second')!;
-    expect(pool.start('first')).toBeUndefined();
-    pool.cancel('missing', new Error('ignored'));
-    pool.cancel('first', new Error('cancel-first'));
+    const firstItem = workItem({ id: 'first', status: 'in_progress' });
+    const secondItem = workItem({ id: 'second', status: 'in_progress' });
+    const first = pool.start(firstItem)!;
+    const second = pool.start(secondItem)!;
+    expect(pool.start(firstItem)).toBeUndefined();
+    pool.cancel(workItem({ id: 'missing', status: 'in_progress' }), new Error('ignored'));
+    pool.cancel(firstItem, new Error('cancel-first'));
     expect(first.signal.reason).toEqual(new Error('cancel-first'));
     expect(second.signal.aborted).toBe(false);
     pool.cancelAll(new Error('cancel-all'));
     expect(second.signal.reason).toEqual(new Error('cancel-all'));
     first.release();
     first.release();
-    expect(pool.start('first')).toBeDefined();
+    expect(pool.start(firstItem)).toBeDefined();
   });
 });
 
@@ -248,7 +250,12 @@ describe('memory proposal work execution', () => {
       expect.any(AbortSignal),
     );
     expect(fixture.store.operations.at(-1)).toEqual([
-      expect.objectContaining({ status: 'done', detail: expect.any(String) }),
+      expect.objectContaining({
+        status: 'done',
+        detail: expect.any(String),
+        ifStatus: 'in_progress',
+        ifAssignee: item.assignee,
+      }),
     ]);
   });
 
@@ -263,6 +270,8 @@ describe('memory proposal work execution', () => {
         assignee: expect.objectContaining({
           params: expect.objectContaining({ proposals: [proposal] }),
         }),
+        ifStatus: 'in_progress',
+        ifAssignee: item.assignee,
       }),
     ]);
     expect(fixture.create).toHaveBeenCalledOnce();
@@ -282,6 +291,8 @@ describe('memory proposal work execution', () => {
       expect.objectContaining({
         status: 'failed',
         terminalReason: expect.stringContaining('ORGANIZE_FAILED'),
+        ifStatus: 'in_progress',
+        ifAssignee: item.assignee,
       }),
     ]);
     const settleStore = new MemoryWorkStore([item]);
@@ -292,7 +303,47 @@ describe('memory proposal work execution', () => {
     expect(settleFixture.onProblem).toHaveBeenCalledWith(expect.stringContaining('SETTLE_FAILED'));
   });
 
-  it('已取消工作不改写为 failed，重复 start 不重复执行', async () => {
+  it('候选结果持久化后 writer 失败，仍由同一次执行写入 failed', async () => {
+    const item = workItem({ id: 'writer-failed', status: 'in_progress' });
+    const store = new MemoryWorkStore([item]);
+    const fixture = runtimeFixture(
+      { proposals: { create: async () => Promise.reject(new Error('WRITER_FAILED')) } },
+      store,
+    );
+
+    fixture.executor.start(item);
+    await fixture.settled.promise;
+
+    expect(store.items[0]).toMatchObject({
+      status: 'failed',
+      terminalReason: expect.stringContaining('WRITER_FAILED'),
+    });
+  });
+
+  it('候选结果成为可变内容后，权威项仍能取消同一次执行', async () => {
+    const item = workItem({ id: 'cancel-after-proposals', status: 'in_progress' });
+    const store = new MemoryWorkStore([item]);
+    const writerStarted = deferred<AbortSignal>();
+    const fixture = runtimeFixture(
+      {
+        proposals: {
+          create: async (_proposal, signal) => {
+            writerStarted.resolve(signal!);
+            return await new Promise<never>(() => undefined);
+          },
+        },
+      },
+      store,
+    );
+
+    fixture.executor.start(item);
+    const signal = await writerStarted.promise;
+    fixture.executor.cancel?.(store.items[0]!, '用户取消');
+    expect(signal.aborted).toBe(true);
+    await fixture.settled.promise;
+  });
+
+  it('已取消工作不改写为 failed，重复 start 同步拒绝且不重复执行', async () => {
     const item = workItem({ id: 'cancelled', status: 'cancelled' });
     const barrier = deferred<readonly MemoryProposalInput[]>();
     const fixture = runtimeFixture(
@@ -300,7 +351,7 @@ describe('memory proposal work execution', () => {
       new MemoryWorkStore([item]),
     );
     fixture.executor.start(item);
-    fixture.executor.start(item);
+    expect(() => fixture.executor.start(item)).toThrow('已有候选整理在运行');
     fixture.executor.cancel?.(item, '用户取消');
     await fixture.settled.promise;
     expect(fixture.store.operations).toEqual([]);

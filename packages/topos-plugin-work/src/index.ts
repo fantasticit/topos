@@ -87,6 +87,8 @@ export {
 
 export { isTerminalStatus } from './terminal.js';
 
+export { sameWorkAssignee } from './work-assignee.js';
+
 export {
   DEFAULT_JOB_OUTPUT_LIMIT,
   createJobManager,
@@ -126,6 +128,8 @@ export {
   type WorkExecutorSlotOptions,
   WorkExecutorScopeExpiredError,
 } from './executors.js';
+
+export { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
 
 /**
  * 执行体跑完之后**把结局写回工作项**——`executors.ts` 的另一半。

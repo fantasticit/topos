@@ -200,6 +200,22 @@ describe('工作项执行体注册表', () => {
         { run: {} as never, config: {}, onStalled: neverStalls },
       ),
     ).rejects.toThrow(/@fixture\/invalid.*member/u);
+
+    await expect(
+      createWorkExecutorScopeFromSlots(
+        {
+          consumers: () => [
+            slotLease('@fixture/invalid-probe', {
+              create: () => ({
+                executors: { member: { start() {}, isRunning: true } as never },
+                dispose() {},
+              }),
+            }),
+          ],
+        },
+        { run: {} as never, config: {}, onStalled: neverStalls },
+      ),
+    ).rejects.toThrow(/@fixture\/invalid-probe.*member/u);
   });
 
   it('指派给成员却没有登记成员执行体时，如实报出去，而不是让它安静停在进行中', async () => {
@@ -214,8 +230,14 @@ describe('工作项执行体注册表', () => {
       itemWith({ kind: 'extension', extKind: 'member', params: { member: '张三' } }),
     );
 
-    expect(outcome).toEqual({ kind: 'unregistered', workId: 'w1', assignee: 'member' });
-    expect(stalled).toEqual([{ kind: 'unregistered', workId: 'w1', assignee: 'member' }]);
+    expect(outcome).toMatchObject({
+      kind: 'unregistered',
+      workId: 'w1',
+      assignee: 'member',
+      message: '没有登记可用的执行体',
+      item: { id: 'w1' },
+    });
+    expect(stalled).toEqual([outcome]);
   });
 
   it('登记过执行体的种类，派发时把整条工作项交给它，并如实记成已起', async () => {
@@ -249,7 +271,12 @@ describe('工作项执行体注册表', () => {
     expect(own).toEqual({ kind: 'no-executor', workId: 'w-self', assignee: 'self' });
     expect(human).toEqual({ kind: 'no-executor', workId: 'w-user', assignee: 'user' });
     // 同一次派发里，"漏了"这条走的是另一支，且只有它进了停摆出口。
-    expect(missing).toEqual({ kind: 'unregistered', workId: 'w-job', assignee: 'job' });
+    expect(missing).toMatchObject({
+      kind: 'unregistered',
+      workId: 'w-job',
+      assignee: 'job',
+      item: { id: 'w-job' },
+    });
     expect(stalled.map((entry) => entry.workId)).toEqual(['w-job']);
   });
 
@@ -275,11 +302,12 @@ describe('工作项执行体注册表', () => {
       itemWith({ kind: 'extension', extKind: 'member', params: { member: '张三' } }, 'w-mem'),
     );
 
-    expect(failed).toEqual({
+    expect(failed).toMatchObject({
       kind: 'start-failed',
       workId: 'w-job',
       assignee: 'job',
       message: '这条项已经有一个作业在跑',
+      item: { id: 'w-job' },
     });
     expect(next).toEqual({ kind: 'started', workId: 'w-mem', assignee: 'member' });
     expect(stalled).toEqual([failed]);

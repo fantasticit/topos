@@ -1,5 +1,5 @@
 import type { BlobRef, DocStore } from '@topos/core';
-import type { WorkStore } from '@topos/plugin-work';
+import type { WorkItem, WorkStore } from '@topos/plugin-work';
 import type { AgentProfile, ExternalAccess, ProviderAdapter, ProviderEvent } from './ports.js';
 import type { ExecutionDirectory, WorkspaceManager } from './workspace.js';
 
@@ -22,6 +22,8 @@ export interface TaskInstruction {
   readonly sourceText?: string;
   readonly text: string;
   readonly workId: string;
+  /** 创建时的完整 Work 身份；其中 attempt/lifecycle 缺席也是必须保留的前态。 */
+  readonly workItem?: WorkItem;
   readonly at: number;
 }
 export interface ExternalTurnSummary {
@@ -85,6 +87,8 @@ export interface ExternalTask {
   readonly settlements?: readonly {
     readonly instruction: TaskInstruction;
     readonly status: 'failed' | 'cancelled';
+    /** 已启动轮次必须保留原执行世代；排队中从未启动的指令没有这一项。 */
+    readonly attempt?: WorkItem;
   }[];
   readonly turns?: readonly ExternalTurnSummary[];
   readonly lastSubmittedAt?: number;
@@ -110,6 +114,8 @@ export interface ExternalTask {
   readonly status: ExternalTaskStatus;
   readonly queue: readonly TaskInstruction[];
   readonly current?: TaskInstruction;
+  /** 当前已认领指令对应的完整 Work 执行身份，供崩溃恢复结算原世代。 */
+  readonly workAttempt?: WorkItem;
   readonly providerSessionId?: string;
   readonly error?: string;
   readonly ownerPid?: number;

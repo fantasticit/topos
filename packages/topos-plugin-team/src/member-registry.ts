@@ -34,7 +34,9 @@
  * 命令行那条路上任务自己的收场。上限这一格仍然接受显式赋值——谁需要谁给。
  */
 import type { MemberTerminalStatus } from '@topos/core/protocol';
-import type { WorkId } from '@topos/plugin-work';
+import type { WorkId, WorkItem } from '@topos/plugin-work';
+
+import { sameTeamWorkAttempt } from './work-attempt.js';
 
 import type { MemberName } from './types.js';
 
@@ -86,9 +88,11 @@ export interface MemberRegistryOptions {
 
 export interface MemberRegistry {
   /** 登记一个正要起跑的成员，拿回它的中止信号。 */
-  begin(entry: InFlightMember): MemberTicket;
+  begin(entry: InFlightMember, item?: WorkItem | undefined): MemberTicket;
   /** 此刻还在飞的那些。**枚举整棵树请读工作项**。 */
   inFlight(): readonly InFlightMember[];
+  /** 这一项是否仍由登记时那份完整指派信封执行。 */
+  matches(item: WorkItem): boolean;
   /** 挡住调用方，直到一个都不在飞。返回**等过谁**。 */
   waitFor(): Promise<readonly WorkId[]>;
   /**
@@ -129,6 +133,8 @@ export interface MemberRegistry {
 
 interface Entry {
   readonly info: InFlightMember;
+  /** 执行尝试的完整身份；只用于精确取消与存活探测，不进入对外名册。 */
+  readonly item: WorkItem | undefined;
   readonly controller: AbortController;
   /** 没设上限时没有定时器（见 {@link timerFor}）。 */
   readonly timer: ReturnType<typeof setTimeout> | undefined;
@@ -259,14 +265,20 @@ export function createMemberRegistry(options: MemberRegistryOptions = {}): Membe
   };
 
   return Object.freeze({
-    begin(info: InFlightMember): MemberTicket {
+    begin(info: InFlightMember, item?: WorkItem): MemberTicket {
       const stopped = ctx.stopped;
       if (stopped !== undefined) {
         return stoppedTicket(ctx, info, stopped);
       }
       const controller = new AbortController();
       const timer = timerFor(ctx, info);
-      const entry: Entry = { info, controller, timer, settled: false };
+      const entry: Entry = {
+        info,
+        item: item === undefined ? undefined : structuredClone(item),
+        controller,
+        timer,
+        settled: false,
+      };
       ctx.running.set(info.workId, entry);
       return {
         signal: controller.signal,
@@ -282,6 +294,11 @@ export function createMemberRegistry(options: MemberRegistryOptions = {}): Membe
 
     inFlight(): readonly InFlightMember[] {
       return [...ctx.running.values()].map((entry) => entry.info);
+    },
+
+    matches(item: WorkItem): boolean {
+      const active = ctx.running.get(item.id)?.item;
+      return active !== undefined && sameTeamWorkAttempt(active, item);
     },
 
     async waitFor(): Promise<readonly WorkId[]> {

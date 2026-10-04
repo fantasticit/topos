@@ -19,6 +19,7 @@
  */
 import type { ExpertName } from '@topos/core';
 import {
+  sameWorkAssignee,
   WorkError,
   type WorkId,
   type WorkItem,
@@ -102,6 +103,8 @@ export interface SubagentRegistryOptions {
 export interface SubagentRegistry extends SubagentSeam {
   /** 本进程还握着把手的那些。**枚举账本请用 `descendants`**。 */
   list(): readonly RunningSubagent[];
+  /** 仅当当前进程持有的正是这一次权威执行尝试时为真。 */
+  isRunning(item: WorkItem): boolean;
   /**
    * 挡住调用方，直到点名的那些（不给就是当前在飞的全部）都不在飞了。返回**等过谁**。
    *
@@ -247,6 +250,7 @@ interface Entry {
   readonly running: RunningSubagent;
   readonly launch: SubagentLaunch;
   readonly task: string;
+  readonly attempt: WorkItem;
   interrupted: boolean;
   interruptReason?: string | undefined;
   /**
@@ -288,13 +292,17 @@ function wakeWaiters(ctx: Ctx): void {
   }
 }
 
-async function commit(ctx: Ctx, operations: readonly WorkOperation[]): Promise<void> {
+async function commit(
+  ctx: Ctx,
+  operations: readonly WorkOperation[],
+): Promise<readonly WorkItem[]> {
   const result = await ctx.store.apply(operations);
   if (!result.ok) {
     // 原样抬出树那一侧的码与文案：它已经说清了是谁占着位置、该去标哪个字段。
     // 在这里翻译一遍只会让同一件事有两种说法。
     throw new WorkError(result.code, result.message);
   }
+  return result.items;
 }
 
 async function readRecords(ctx: Ctx): Promise<readonly SubagentRecord[]> {
@@ -383,6 +391,10 @@ async function commitSettlement(
         kind: 'update',
         id: entry.running.id,
         status: STATUS_TO_WORK[status],
+        ifStatus: 'in_progress',
+        ifAssignee: entry.attempt.assignee,
+        ifLifecycleId: entry.attempt.lifecycleId ?? null,
+        ifAttempt: entry.attempt.attempt ?? null,
         // 收尾原因进**自己的字段**，不与任务正文挤在 `detail` 里（`WorkItem.terminalReason`）。
         ...(reason === undefined ? {} : { terminalReason: reason }),
       },
@@ -444,7 +456,12 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
     // 重发链**结构化地**落在工作项上，供工具面数次数。账本自己不读它。
     ...(spec.retryOf === undefined ? {} : { retryOf: spec.retryOf }),
   };
-  await commit(ctx, [{ kind: 'create', item }]);
+  const created = (await commit(ctx, [{ kind: 'create', item }])).find(
+    (current) => current.id === item.id,
+  );
+  if (created === undefined) {
+    throw new Error(`子代理 ${spec.id} 的工作项创建后无法读取。`);
+  }
 
   const info: RunningSubagent = {
     id: spec.id,
@@ -462,6 +479,10 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
         kind: 'update',
         id: spec.id,
         status: 'failed',
+        ifStatus: 'in_progress',
+        ifAssignee: created.assignee,
+        ifLifecycleId: created.lifecycleId ?? null,
+        ifAttempt: created.attempt ?? null,
         terminalReason: `子代理没能启动：${messageOf(error)}`,
       },
     ]);
@@ -471,6 +492,7 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
     running: info,
     launch: handle,
     task: spec.task,
+    attempt: created,
     interrupted: false,
     settlement: undefined,
     finished: Promise.resolve(),
@@ -555,6 +577,16 @@ export function createSubagentRegistry(options: SubagentRegistryOptions): Subage
 
     list(): readonly RunningSubagent[] {
       return [...ctx.running.values()].map((entry) => entry.running);
+    },
+
+    isRunning(item: WorkItem): boolean {
+      const current = ctx.running.get(item.id)?.attempt;
+      return (
+        current !== undefined &&
+        current.lifecycleId === item.lifecycleId &&
+        current.attempt === item.attempt &&
+        sameWorkAssignee(current.assignee, item.assignee)
+      );
     },
 
     async waitFor(ids?: readonly SubagentId[]): Promise<readonly SubagentId[]> {

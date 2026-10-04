@@ -22,6 +22,7 @@ import { spillText } from '@topos/core';
 import type { ProcessRunner } from '@topos/core';
 
 import type { WorkId, WorkItem } from './types.js';
+import { sameWorkAssignee } from './work-assignee.js';
 
 /** 作业输出进上下文的字符上限。与工具输出同一个量级，理由见 `context/spill-policy.ts`。 */
 export const DEFAULT_JOB_OUTPUT_LIMIT = 30_000;
@@ -68,8 +69,8 @@ export interface JobManagerOptions {
   readonly shell: readonly string[];
   readonly timeoutMs?: number | undefined;
   readonly outputLimit?: number | undefined;
-  /** 作业收场时的回调：把结局写回工作项。**由装配点提供**，本模块不认识存储。 */
-  readonly onFinished: (outcome: JobOutcome) => void | Promise<void>;
+  /** 作业收场时的回调：同时交回结局与启动时原 attempt。**由装配点提供**。 */
+  readonly onFinished: (outcome: JobOutcome, attempt: WorkItem) => void | Promise<void>;
   readonly now?: (() => number) | undefined;
 }
 
@@ -78,8 +79,10 @@ export interface JobManager {
   start(item: WorkItem): RunningJob;
   /** 现在有哪些作业在跑。 */
   list(): readonly RunningJob[];
+  /** 该标识下在飞的作业是否仍属于同一运行时持有者与完整指派。 */
+  isRunning(item: WorkItem): boolean;
   /** 取消。返回是否真的有这么一个作业在跑。 */
-  cancel(workId: WorkId): boolean;
+  cancel(item: WorkItem): boolean;
   /** 全部取消（运行收尾、进程退出时用）。 */
   cancelAll(): void;
   /** 中止全部作业并等待每条进程结局与 onFinished 写回完成；重复调用返回同一 Promise。 */
@@ -90,9 +93,40 @@ const DEFAULT_TIMEOUT_MS = 30 * 60_000;
 
 interface Entry {
   readonly job: RunningJob;
+  readonly item: WorkItem;
   readonly controller: AbortController;
   cancelled: boolean;
   completion?: Promise<void>;
+}
+
+function entryFor(job: RunningJob, item: WorkItem): Entry {
+  return {
+    job,
+    item: structuredClone(item),
+    controller: new AbortController(),
+    cancelled: false,
+  };
+}
+
+function sameJobAttempt(left: WorkItem, right: WorkItem): boolean {
+  return (
+    left.id === right.id &&
+    left.lifecycleId === right.lifecycleId &&
+    left.attempt === right.attempt &&
+    sameWorkAssignee(left.assignee, right.assignee)
+  );
+}
+
+function ownsRunningJob(running: ReadonlyMap<WorkId, Entry>, item: WorkItem): boolean {
+  const entry = running.get(item.id);
+  return entry !== undefined && sameJobAttempt(entry.item, item);
+}
+
+function cancelEntry(entry: Entry): void {
+  // 先置标志再中止：结局回调据它把 `failed` 与 `cancelled` 分开，
+  // 顺序反了会撞上"进程已经死了但标志还没置"的窗口。
+  entry.cancelled = true;
+  entry.controller.abort();
 }
 
 /**
@@ -134,25 +168,23 @@ export function createJobManager(options: JobManagerOptions): JobManager {
   async function settle(entry: Entry, body: string, exitCode: number | null, reason?: string) {
     const spilled = await spillText(options.blobs, body, { limit }).catch(() => undefined);
     const status = statusOf(entry.cancelled, exitCode);
-    await options.onFinished({
+    const outcome: JobOutcome = {
       workId: entry.job.workId,
       status,
       output: spilled?.preview ?? body.slice(0, limit),
       ...(spilled?.truncated === true ? { locator: spilled.locator } : {}),
       exitCode,
       ...(reason === undefined ? {} : { reason }),
-    });
+    };
+    await options.onFinished(outcome, entry.item);
   }
 
-  const cancel = (workId: WorkId): boolean => {
-    const entry = running.get(workId);
-    if (entry === undefined) {
+  const cancel = (item: WorkItem): boolean => {
+    const entry = running.get(item.id);
+    if (entry === undefined || !sameJobAttempt(entry.item, item)) {
       return false;
     }
-    // 先置标志再中止：结局回调据它把 `failed` 与 `cancelled` 分开，
-    // 顺序反了会撞上"进程已经死了但标志还没置"的窗口。
-    entry.cancelled = true;
-    entry.controller.abort();
+    cancelEntry(entry);
     return true;
   };
 
@@ -170,11 +202,10 @@ export function createJobManager(options: JobManagerOptions): JobManager {
         );
       }
 
-      const controller = new AbortController();
       // 先把命令取出来：闭包里再取，类型收窄早就丢了，只能补一个永远走不到的分支。
       const command = item.assignee.command;
       const job: RunningJob = { workId: item.id, command, startedAt: now() };
-      const entry: Entry = { job, controller, cancelled: false };
+      const entry = entryFor(job, item);
       running.set(item.id, entry);
 
       // **不 await**：起作业这件事本身要立刻返回，否则"后台"二字不成立。
@@ -185,7 +216,7 @@ export function createJobManager(options: JobManagerOptions): JobManager {
             cwd: options.cwd,
             env: options.env,
             timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-            signal: controller.signal,
+            signal: entry.controller.signal,
           });
           const body = [result.stdout, result.stderr].filter((part) => part !== '').join('\n');
           await settle(entry, body, result.exitCode, reasonOf(entry.cancelled, result));
@@ -210,19 +241,21 @@ export function createJobManager(options: JobManagerOptions): JobManager {
       return [...running.values()].map((entry) => entry.job);
     },
 
+    isRunning: (item: WorkItem): boolean => ownsRunningJob(running, item),
+
     cancel,
 
     cancelAll(): void {
-      for (const workId of [...running.keys()]) {
-        cancel(workId);
+      for (const entry of running.values()) {
+        cancelEntry(entry);
       }
     },
 
     close(): Promise<void> {
       closing ??= (async () => {
         closed = true;
-        for (const workId of [...running.keys()]) {
-          cancel(workId);
+        for (const entry of running.values()) {
+          cancelEntry(entry);
         }
         const results = await Promise.allSettled(
           [...running.values()].flatMap((entry) =>

@@ -136,6 +136,7 @@ describe('memory work 执行错误边界', () => {
       organizer: { organize },
       executions: {
         start: () => ({ signal: controller.signal, abort: vi.fn(), release }),
+        isRunning: () => true,
         cancel: vi.fn(),
         cancelAll: vi.fn(),
       },
