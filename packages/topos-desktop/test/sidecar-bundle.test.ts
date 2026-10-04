@@ -280,12 +280,12 @@ describe('铺出来的包树', () => {
     expect(existsSync(path.join(staged, 'prompts', '05-persona.md'))).toBe(true);
   });
 
-  it('桌宠插件的运行时代码进 sidecar，高帧浏览器素材不重复进后台包', () => {
-    const plugin = path.join(staged, 'node_modules', '@topos', 'plugin-desktop-pet');
+  it('桌宠插件只进独立 catalog，不重复进入 sidecar', () => {
+    const pluginPackage = '@topos/plugin-desktop-pet';
 
-    expect(existsSync(path.join(plugin, 'dist', 'index.js'))).toBe(true);
-    expect(existsSync(path.join(plugin, 'assets'))).toBe(false);
-    expect(existsSync(path.join(plugin, 'dist', 'surface-app'))).toBe(false);
+    expect(DESKTOP_CATALOG_PACKAGES).toContain(pluginPackage);
+    expect(SIDECAR_PACKAGES.map((entry) => entry.name)).not.toContain(pluginPackage);
+    expect(existsSync(path.join(staged, 'node_modules', ...pluginPackage.split('/')))).toBe(false);
   });
 
   /**
