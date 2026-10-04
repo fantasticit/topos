@@ -1,7 +1,7 @@
 # Core `kernel-plugin-contrib` push blocker 诊断
 
-> 日期：2026-10-04  
-> 范围：只诊断，不修改生产代码或测试  
+> 日期：2026-10-04
+> 范围：只诊断，不修改生产代码或测试
 > 结论：两条失败是**测试预期陈旧**。`createKernelPluginRegistry()` 刻意把插件传入的
 > `ToolExtension` 包装成可信注册面签发的 extension，以便在求值时覆盖每件工具自报的
 > `owner`。函数引用不再相等是实现可信所有者语义的必然后果，不是生产身份语义回归。
