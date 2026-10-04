@@ -31,6 +31,7 @@ describe('团队插件入口', () => {
       'prompt:teamAdmin',
       'prompt:teamLeader',
       'prompt:teamMember',
+      'run:team-runtime',
       'surface:agent-collaboration',
       'tool:blackboard_read',
       'tool:blackboard_write',

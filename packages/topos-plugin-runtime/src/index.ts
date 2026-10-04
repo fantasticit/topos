@@ -121,6 +121,7 @@ export {
   type MaterializedPluginRunContributions,
   type PlannedPluginRunPreparations,
 } from './agent-contributions.js';
+export { pluginRunNeedsDelegatedWritableRoots } from './run-platform-needs.js';
 export {
   createPluginExtensionSlotAccess,
   PluginSlotLeaseExpiredError,
@@ -130,7 +131,10 @@ export {
   type PluginSlotConsumer,
   type PluginSlotDescriptor,
 } from './extension-slots.js';
-export { materializePluginCliCommands } from './cli-commands.js';
+export {
+  materializePluginCliCommandListings,
+  materializePluginCliCommands,
+} from './cli-commands.js';
 export { materializePluginSessionPresentation } from './session-projections.js';
 export { materializePluginSessionPolicy } from './session-policies.js';
 export {

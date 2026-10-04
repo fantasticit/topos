@@ -1,7 +1,11 @@
 import type { PluginCliCommandContribution, PluginIdentity } from '@topos/plugin-node-api';
 import { describe, expect, it } from 'vitest';
 
-import { createPluginContributionRegistry, materializePluginCliCommands } from '@/index.js';
+import {
+  createPluginContributionRegistry,
+  materializePluginCliCommandListings,
+  materializePluginCliCommands,
+} from '@/index.js';
 
 const first: PluginIdentity = { id: '@fixture/first', version: '1.0.0', generation: 1 };
 const second: PluginIdentity = { id: '@fixture/second', version: '1.0.0', generation: 1 };
@@ -32,5 +36,46 @@ describe('插件 CLI 命令物化', () => {
     registry.register(first, 'cli-command', 'example', {});
 
     expect(() => materializePluginCliCommands(registry)).toThrowError(/execute/u);
+  });
+
+  it('帮助只列出清单声明且已实际注册的命令', () => {
+    const registry = createPluginContributionRegistry();
+    registry.beginActivation(first, {
+      id: first.id,
+      version: first.version,
+      protocol: { major: 1, minor: 1 },
+      runtime: { entry: 'dist/plugin.js' },
+      capability: {
+        key: 'fixture',
+        title: '夹具',
+        description: '验证命令帮助。',
+        defaultEnabled: true,
+        activation: 'next-run',
+        dependencies: [],
+        requires: [],
+        modelSlots: [],
+      },
+      declares: {
+        tools: [],
+        prompts: [],
+        controls: [],
+        surfaces: [],
+        appActions: [],
+        cliCommands: [
+          { id: 'registered', title: '已注册', description: '实际可执行。' },
+          { id: 'missing', title: '未注册', description: '不能执行。' },
+        ],
+        events: [],
+        interceptors: [],
+        backgroundServices: [],
+        providedSlots: [],
+        consumedSlots: [],
+      },
+    });
+    registry.register(first, 'cli-command', 'registered', command);
+
+    expect(materializePluginCliCommandListings(registry)).toEqual([
+      { id: 'registered', title: '已注册', description: '实际可执行。' },
+    ]);
   });
 });

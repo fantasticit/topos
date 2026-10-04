@@ -14,6 +14,7 @@
     "types": ["node"],
     "paths": {
       "@test-plugin/artifact": ["../topos-plugin-artifact/src/plugin.ts"],
+      "@test-plugin/subagent": ["../topos-plugin-subagent/src/plugin.ts"],
       "@test-plugin/team": ["../topos-plugin-team/src/plugin.ts"],
       "@test-plugin/work": ["../topos-plugin-work/src/plugin.ts"],
       "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],

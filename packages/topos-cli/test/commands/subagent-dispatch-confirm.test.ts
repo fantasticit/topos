@@ -33,6 +33,7 @@ import type { InputPromptView, PromptAnswer, PromptView } from '@/render/types.j
 
 import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
+import { subagentPluginContributions } from '../fixtures/plugin-contributions.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
@@ -71,17 +72,47 @@ describe('命令行没有可用的应答通道时', () => {
       callsToolTurn('c1', 'subagent_start', { expert: EXPERT, task: '把 A 模块读一遍' }),
       saysTurn('好'),
     ]);
+    const pluginContributions = await subagentPluginContributions();
 
     await runCli(['run', '找个人去查', '--session', 'sess-dispatch'], SILENT, {
       env: temp.env(),
       now: () => FIXED_TS,
-      connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
+      connect: createInProcessConnector({
+        modelTransport: model,
+        now: () => FIXED_TS,
+        pluginContributions,
+      }),
     });
 
     const settled = dispatchResultOf(model.requests);
     // 先证明那次调用真的回来过：找不到的话下面那条会对着 `undefined` 成立。
     expect(settled).not.toBe(undefined);
     expect(settled?.isError).toBe(false);
+  });
+
+  it('TOPOS_SUBAGENT=0 的同一快照同时关闭配置、工具与提示词节', async () => {
+    const temp = makeHome();
+    homes.push(temp);
+    const model = fakeModel([saysTurn('好')]);
+    const pluginContributions = await subagentPluginContributions();
+
+    const code = await runCli(['run', '检查停用快照', '--session', 'sess-disabled'], SILENT, {
+      env: { ...temp.env(), TOPOS_SUBAGENT: '0' },
+      now: () => FIXED_TS,
+      connect: createInProcessConnector({
+        modelTransport: model,
+        now: () => FIXED_TS,
+        pluginContributions,
+      }),
+    });
+
+    expect(code).toBe(0);
+    expect(model.requests).toHaveLength(1);
+    expect(model.requests[0]?.tools?.map((tool) => tool.name)).not.toContain('subagent_start');
+    const system = JSON.stringify(
+      model.requests[0]?.messages.find((message) => message.role === 'system') ?? {},
+    );
+    expect(system).not.toContain('subagent_experts');
   });
 });
 
@@ -136,6 +167,7 @@ async function runInteractive(
     callsToolTurn('c1', 'subagent_start', { expert: EXPERT, task: '把 A 模块读一遍' }),
     saysTurn('好'),
   ]);
+  const pluginContributions = await subagentPluginContributions();
   const mount: MountTui = (options): MountedTui =>
     ({
       unmount: options.source.subscribe((event) => {
@@ -155,7 +187,11 @@ async function runInteractive(
     now: () => FIXED_TS,
     isTty: true,
     mount,
-    connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
+    connect: createInProcessConnector({
+      modelTransport: model,
+      now: () => FIXED_TS,
+      pluginContributions,
+    }),
   });
 
   return { asked, settled: dispatchResultOf(model.requests) };

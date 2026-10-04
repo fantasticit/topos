@@ -12,9 +12,13 @@ import path from 'node:path';
  * 判据统一取**结构**不取文案：拒绝要是一次说得出的拒绝（`Error`），不是一次
  * `TypeError`——后者意味着那道判定根本没跑，而两者在界面上都只是"失败了"。
  */
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import type { AgentProfile, ExternalAgentConfig } from '@topos/plugin-external-agent';
+import {
+  ExternalManager,
+  type AgentProfile,
+  type ExternalAgentConfig,
+} from '@topos/plugin-external-agent';
 import { ToposHost } from '@test/test-host.js';
 import { dispatchControl } from '@/control.js';
 import { externalSelectionOf, handleExternalAgent } from '@/external-agent-rpc.js';
@@ -247,6 +251,28 @@ it('落定的任务：按会话与工作区筛选、日志游标、未记录的�
     expectDeliberate(
       await failureOf(handleExternalAgent(host, 'external-agent.rename', { ...scope, taskId })),
     );
+
+    /*
+     * Host 只传任务身份，锁内的 revision/status 二次校验由 manager 统一负责。
+     * 这条 Wire 与插件包的锁闩交错用例成对：少了这里，Host 可再次绕回裸 workspace.diff。
+     */
+    const preview = {
+      fingerprint: 'review',
+      cleanTarget: true,
+      files: [],
+      patch: '',
+      truncated: false,
+    };
+    const diff = vi.spyOn(ExternalManager.prototype, 'diff').mockResolvedValueOnce(preview);
+    await expect(
+      handleExternalAgent(host, 'external-agent.diff', {
+        ...scope,
+        taskId,
+        targetBranch: 'main',
+      }),
+    ).resolves.toBe(preview);
+    expect(diff).toHaveBeenCalledWith(taskId, 'parent', 'main', 'workspace');
+    diff.mockRestore();
 
     /*
      * 差异与合入交给工作树那一层去答。这个项目目录不是 Git 仓库，于是它给出的是

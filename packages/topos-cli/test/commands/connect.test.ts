@@ -17,6 +17,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentRequest, ReplyPayload, ServerFrame } from '@topos/core/protocol';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { runCli } from '@/cli.js';
 import { ENV_KEYS, readConfig } from '@/commands/config.js';
@@ -28,6 +29,7 @@ import { EXIT_CODES } from '@/exit-codes.js';
 
 import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { FakeModel, ModelTurn, TempHome } from '../fixtures/agent-home.js';
+import { subagentPluginContributions } from '../fixtures/plugin-contributions.js';
 
 const homes: TempHome[] = [];
 
@@ -52,7 +54,12 @@ interface RunResult {
 async function realRun(
   argv: readonly string[],
   turns: readonly ModelTurn[],
-  options: { env?: Readonly<Record<string, string>>; mount?: MountTui; isTty?: boolean } = {},
+  options: {
+    env?: Readonly<Record<string, string>>;
+    mount?: MountTui;
+    isTty?: boolean;
+    pluginContributions?: PluginContributionRegistry;
+  } = {},
 ): Promise<RunResult> {
   const out: string[] = [];
   const err: string[] = [];
@@ -62,7 +69,10 @@ async function realRun(
     { out: (t) => out.push(t), err: (t) => err.push(t) },
     {
       env: options.env ?? home().env(),
-      connect: createInProcessConnector({ modelTransport: model }),
+      connect: createInProcessConnector({
+        modelTransport: model,
+        pluginContributions: options.pluginContributions,
+      }),
       ...(options.mount === undefined ? {} : { mount: options.mount }),
       ...(options.isTty === undefined ? {} : { isTty: options.isTty }),
     },
@@ -298,7 +308,8 @@ describe('工作区目录', () => {
     // 启动，目录不在，Node 报的却像是"这台机器没有 env 命令"。
     const temp = home();
     const env = temp.env({ [ENV_KEYS.workspace]: 'fresh' });
-    await realRun(['run', '干点活'], [saysTurn('好')], { env });
+    const pluginContributions = await subagentPluginContributions();
+    await realRun(['run', '干点活'], [saysTurn('好')], { env, pluginContributions });
 
     const config = readConfig(env);
     const runtime = openProcess({ home: config.home, env });

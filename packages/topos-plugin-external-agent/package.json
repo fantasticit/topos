@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 外部 Agent：委派执行、持续会话与隔离开发",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.1",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -58,6 +58,13 @@
       "controls": [],
       "surfaces": [],
       "appActions": [],
+      "cliCommands": [
+        {
+          "id": "external-agent",
+          "title": "外部 Agent",
+          "description": "配置外部 Agent，并检查、审阅或管理其任务。"
+        }
+      ],
       "events": [
         {
           "id": "topos.external-agent.message"

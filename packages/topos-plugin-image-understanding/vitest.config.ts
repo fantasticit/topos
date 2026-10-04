@@ -17,10 +17,6 @@ export default defineConfig({
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
-      '@topos/plugin-wiki/image-understanding-slot': path.resolve(
-        __dirname,
-        '../topos-plugin-wiki/src/image-understanding-slot.ts',
-      ),
       '@': path.resolve(__dirname, 'src'),
       /*
        * **仅供用例**：core 的包内路径。

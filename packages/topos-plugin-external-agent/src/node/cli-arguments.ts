@@ -1,35 +1,70 @@
-import type { AgentProfile } from '@topos/plugin-external-agent';
+import type { AgentProfile } from '../ports.js';
 
-export type ExternalArgs = { readonly kind: 'external-agent' } & (
-  | { readonly action: 'list' | 'tasks' }
-  | { readonly action: 'check' | 'remove'; readonly id: string }
+export type ExternalAgentCommandInput =
+  | { readonly action: 'help' }
+  | { readonly action: 'list' }
+  | { readonly action: 'tasks' }
+  | { readonly action: 'check'; readonly id: string }
+  | { readonly action: 'remove'; readonly id: string }
   | { readonly action: 'upsert'; readonly profile: AgentProfile }
   | {
-      readonly action: 'inspect' | 'logs' | 'diff' | 'cancel' | 'merge' | 'resume-pending';
+      readonly action: 'inspect';
       readonly id: string;
       readonly sessionId: string;
-      readonly fingerprint?: string;
-      readonly targetBranch?: string;
-      readonly instructionId?: string;
     }
-);
+  | {
+      readonly action: 'logs';
+      readonly id: string;
+      readonly sessionId: string;
+    }
+  | {
+      readonly action: 'cancel';
+      readonly id: string;
+      readonly sessionId: string;
+    }
+  | {
+      readonly action: 'diff';
+      readonly id: string;
+      readonly sessionId: string;
+      readonly targetBranch?: string;
+    }
+  | {
+      readonly action: 'merge';
+      readonly id: string;
+      readonly sessionId: string;
+      readonly fingerprint: string;
+      readonly targetBranch?: string;
+    }
+  | {
+      readonly action: 'resume-pending';
+      readonly id: string;
+      readonly sessionId: string;
+      readonly instructionId: string;
+    };
 
-export function parseExternalArgs(
+export type ExternalAgentCommandParseResult =
+  { readonly input: ExternalAgentCommandInput } | { readonly error: string };
+
+export function parseExternalAgentCommand(
   argv: readonly string[],
-): ExternalArgs | { kind: 'usage-error'; message: string } {
+): ExternalAgentCommandParseResult {
   try {
-    return parse(argv);
+    return { input: parse(argv) };
   } catch (error) {
-    return { kind: 'usage-error', message: String(error) };
+    return { error: error instanceof Error ? error.message : String(error) };
   }
 }
-function parse(argv: readonly string[]): ExternalArgs {
+
+function parse(argv: readonly string[]): ExternalAgentCommandInput {
   const [action, id] = argv;
+  if ((action === '--help' || action === 'help') && argv.length === 1) {
+    return { action: 'help' };
+  }
   if (action === 'list' || action === 'tasks') {
     if (argv.length !== 1) {
       throw new Error('此命令不接受额外参数。');
     }
-    return { kind: 'external-agent', action };
+    return { action };
   }
   if (id === undefined || id.startsWith('-')) {
     throw new Error('请指定档案或任务标识。');
@@ -38,10 +73,10 @@ function parse(argv: readonly string[]): ExternalArgs {
     if (argv.length !== 2) {
       throw new Error('此命令只接受一个档案标识。');
     }
-    return { kind: 'external-agent', action, id };
+    return { action, id };
   }
   const { values, take } = flagValues(argv);
-  let result: ExternalArgs;
+  let result: ExternalAgentCommandInput;
   if (action === 'upsert') {
     result = upsertArgs(id, take);
   } else if (isTaskAction(action)) {
@@ -83,7 +118,7 @@ function flagValues(argv: readonly string[]) {
 function upsertArgs(
   id: string,
   take: (flag: string, fallback?: string) => string | undefined,
-): ExternalArgs {
+): ExternalAgentCommandInput {
   const provider = take('--provider');
   if (
     provider !== 'codex' &&
@@ -99,7 +134,6 @@ function upsertArgs(
   }
   const model = take('--model');
   return {
-    kind: 'external-agent',
     action: 'upsert',
     profile: {
       id,
@@ -119,10 +153,10 @@ function isTaskAction(
 }
 
 function taskArgs(
-  action: Extract<ExternalArgs, { sessionId: string }>['action'],
+  action: 'inspect' | 'logs' | 'diff' | 'cancel' | 'merge' | 'resume-pending',
   id: string,
   take: (flag: string) => string | undefined,
-): ExternalArgs {
+): ExternalAgentCommandInput {
   const sessionId = take('--session');
   if (sessionId === undefined) {
     throw new Error('任务操作需要 --session 指定所属会话。');
@@ -137,13 +171,25 @@ function taskArgs(
   if (action === 'merge' && fingerprint === undefined) {
     throw new Error('合入前请运行 diff 审阅，并用 --fingerprint 提交该次审阅指纹。');
   }
-  return {
-    kind: 'external-agent',
-    action,
-    id,
-    sessionId,
-    ...(fingerprint === undefined ? {} : { fingerprint }),
-    ...(targetBranch === undefined ? {} : { targetBranch }),
-    ...(instructionId === undefined ? {} : { instructionId }),
-  };
+  if (action === 'resume-pending') {
+    return { action, id, sessionId, instructionId: instructionId! };
+  }
+  if (action === 'merge') {
+    return {
+      action,
+      id,
+      sessionId,
+      fingerprint: fingerprint!,
+      ...(targetBranch === undefined ? {} : { targetBranch }),
+    };
+  }
+  if (action === 'diff') {
+    return {
+      action,
+      id,
+      sessionId,
+      ...(targetBranch === undefined ? {} : { targetBranch }),
+    };
+  }
+  return { action, id, sessionId };
 }

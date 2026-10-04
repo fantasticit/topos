@@ -10,11 +10,15 @@
  * `composition/agent-extensions.ts` 文件头：那个"环"其实是一条直线，缺的只是
  * 直线中间那个求值点。
  */
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { RunContext, SectionOrigin } from '@topos/core';
+import { expertDefinitionsOf, pluginPromptFlag } from '@topos/core';
+import type { ExpertSource, RunContext, SectionOrigin } from '@topos/core';
 import { RUN_INTERCEPTOR_ORDERS, type AgentExtension } from '@topos/core/extension';
+import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
+import { workConfigOf } from '@topos/plugin-work';
 
 import { deliverPendingReports, type ReportInbox } from './report.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './suite.js';
@@ -37,8 +41,11 @@ export const SUBAGENT_PLUGIN_ID = '@topos/plugin-subagent';
  */
 export const SUBAGENT_CONFIG_KEY = 'topos.subagent';
 
-/** 子代理那一节提示词的装配标志名（`66-subagent.md` 的 `when`）。 */
-export const SUBAGENT_PROMPT_FLAG = 'subagent';
+/** 子代理提示词节的 manifest 标识。 */
+export const SUBAGENT_PROMPT_ID = 'subagent';
+
+/** 标准 catalog 由插件 id 派生出的装配标志（`66-subagent.md` 的 `when`）。 */
+export const SUBAGENT_PROMPT_FLAG = pluginPromptFlag(SUBAGENT_PLUGIN_ID);
 
 /**
  * 本次运行的子代理面配置。**不给这个键即整块不装**——多一个执行世界就多一份沙箱策略、
@@ -203,4 +210,70 @@ export function subagentPromptVars(expertCount?: number): Readonly<Record<string
     [EXPERT_ROSTER_VAR]:
       expertCount === undefined ? '本次装配没有报数' : `${String(expertCount)} 位`,
   };
+}
+
+interface SubagentRunSeed {
+  readonly experts: ExpertSource;
+  readonly definitions: SubagentConfig['definitions'];
+  readonly extraWritableRoots?: readonly string[] | undefined;
+}
+
+function subagentRunSeedOf(config: SubagentHostConfig): SubagentRunSeed {
+  const seed = config.extensions?.[SUBAGENT_CONFIG_KEY] as SubagentRunSeed | undefined;
+  if (seed === undefined) {
+    throw new Error('子代理运行贡献尚未完成物化。');
+  }
+  return seed;
+}
+
+/** 子代理 owner 对一次运行的完整物化与附件；组合根只提供领域无关事实。 */
+export function subagentRunContribution(): PluginRunContribution {
+  return runContribution({
+    platformNeeds: { delegatedWritableRoots: true },
+    async materialize(context) {
+      const expertCount = (await context.experts.list()).length;
+      const seed: SubagentRunSeed = {
+        experts: context.experts,
+        definitions: expertDefinitionsOf(context.expertPackages),
+        ...(context.delegatedWritableRoots === undefined
+          ? {}
+          : { extraWritableRoots: context.delegatedWritableRoots }),
+      };
+      return {
+        extensions: { [SUBAGENT_CONFIG_KEY]: seed },
+        promptVars: subagentPromptVars(expertCount),
+      };
+    },
+    attach(context) {
+      const work = workConfigOf(context.config);
+      if (work?.lifecycleId === undefined) {
+        throw new Error('子代理运行需要 Work 提供当前生命周期。');
+      }
+      const seed = subagentRunSeedOf(context.config);
+      return {
+        config: {
+          ...context.config,
+          extensions: {
+            ...context.config.extensions,
+            [SUBAGENT_CONFIG_KEY]: {
+              ...seed,
+              lifecycleId: work.lifecycleId,
+              newId: () => randomUUID(),
+              ask: context.input,
+              ...(context.config.maxTurns === undefined
+                ? {}
+                : { maxTurns: context.config.maxTurns }),
+              ...(context.config.maxToolFailures === undefined
+                ? {}
+                : { maxToolFailures: context.config.maxToolFailures }),
+              ...(context.config.maxRetryableFailures === undefined
+                ? {}
+                : { maxRetryableFailures: context.config.maxRetryableFailures }),
+            } satisfies SubagentConfig,
+          },
+        },
+        close() {},
+      };
+    },
+  });
 }

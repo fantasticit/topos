@@ -2,11 +2,8 @@ import { workspacePrefix, scopeKey } from './scope.js';
 import { randomUUID } from 'node:crypto';
 import type { WorkExecutor } from '@topos/plugin-work';
 import { requiredText } from './config.js';
-import {
-  TaskRepository,
-  authorizationFingerprint,
-  type TaskAdmissionGuard,
-} from './task-repository.js';
+import { TaskRepository, authorizationFingerprint } from './task-repository.js';
+import type { TaskAdmissionGuard } from './task-repository.js';
 import { admitNewTask } from './task-admission.js';
 import type {
   AuthorizeTask,
@@ -31,6 +28,7 @@ import {
   type ActiveExternalExecution,
 } from './work-execution.js';
 import { scheduleInstruction } from './task-scheduling.js';
+import type { DifferencePreview } from './workspace.js';
 
 export class ExternalManager {
   public readonly repository: TaskRepository;
@@ -392,12 +390,38 @@ export class ExternalManager {
     targetBranch?: string,
     workspaceId?: string,
   ): Promise<{ conflict: boolean }> {
+    return this.withStableWorkspace(id, owner, workspaceId, async (task) => {
+      const result = await this.options.workspace.merge(task.directory, fingerprint, targetBranch);
+      const outcome = result.conflict ? 'failed' : 'succeeded';
+      await this.options.audit(task, 'external-agent.merge', outcome);
+      await this.options.journal.append(task, { kind: 'merge', at: Date.now(), data: result });
+      return result;
+    });
+  }
+
+  public async diff(
+    id: string,
+    owner: string,
+    targetBranch?: string,
+    workspaceId?: string,
+  ): Promise<DifferencePreview> {
+    return this.withStableWorkspace(id, owner, workspaceId, (task) =>
+      this.options.workspace.diff(task.directory, targetBranch),
+    );
+  }
+
+  private async withStableWorkspace<T>(
+    id: string,
+    owner: string,
+    workspaceId: string | undefined,
+    action: (task: ExternalTask) => Promise<T>,
+  ): Promise<T> {
     const initial = await this.repository.get(id, owner, workspaceId);
     if (initial.directory.git === undefined) {
       throw new Error('当前任务没有 Git 工作树。');
     }
     if (this.merges.has(id)) {
-      throw new Error('该任务正在合入，请等待完成。');
+      throw new Error('该任务正在审阅或合入，请等待完成。');
     }
     this.assertOwner(initial);
     if (
@@ -405,12 +429,12 @@ export class ExternalManager {
       initial.queue.length > 0 ||
       ['running', 'awaiting-authorization'].includes(initial.status)
     ) {
-      throw new Error('请先停止任务，再审阅并合入。');
+      throw new Error('请先停止任务，再审阅或合入。');
     }
     const abort = new AbortController();
     this.merges.set(id, abort);
     const timeout = setTimeout(() => abort.abort(), 30_000);
-    let result!: { conflict: boolean };
+    let result!: T;
     try {
       await this.options.workspace.exclusive(initial.directory, abort.signal, async () => {
         await this.repository.mutate(id, async (task) => {
@@ -423,16 +447,10 @@ export class ExternalManager {
             task.status === 'running' ||
             task.status === 'awaiting-authorization'
           ) {
-            throw new Error('请先停止任务，再审阅并合入。');
+            throw new Error('请先停止任务，再审阅或合入。');
           }
           clearTimeout(timeout);
-          result = await this.options.workspace.merge(task.directory, fingerprint, targetBranch);
-          await this.options.audit(
-            task,
-            'external-agent.merge',
-            result.conflict ? 'failed' : 'succeeded',
-          );
-          await this.options.journal.append(task, { kind: 'merge', at: Date.now(), data: result });
+          result = await action(task);
           return task;
         });
       });

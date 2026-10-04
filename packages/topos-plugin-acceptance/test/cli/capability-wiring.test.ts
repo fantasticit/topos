@@ -227,7 +227,7 @@ describe('每块都关得掉', () => {
 
     expect(toolNames(model)).not.toContain('subagent_start');
     expect(toolNames(model)).toContain('work_create');
-    expect(await sectionsOf(env)).not.toContain('34-subagent.md');
+    expect(await sectionsOf(env)).not.toContain('66-subagent.md');
   });
 
   it('关掉流程，工作项还在', async () => {

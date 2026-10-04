@@ -12,6 +12,7 @@ import {
   type SkinManifest,
 } from '../../../shared/theme/skin.js';
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
+import { listDesktopPets } from './desktop-pet-control.js';
 import {
   desktopPetMotionProfileOf,
   type InstalledDesktopPet,
@@ -41,7 +42,7 @@ export async function pullAppearance(
   dispatch({ type: 'begin-composer-send-shortcut-hydration', requestId });
   // 两次读盘互不依赖，同时发出去；设置先回来就先把快捷键落地，不等皮肤清单。
   const listing = settled(bridge.call('appearance.theme-packs'));
-  const petListing = settled(bridge.call('desktop.pet.list'));
+  const petListing = settled(listDesktopPets(bridge));
   const stored = await bridge.call('desktop.settings');
   const composerSendShortcut = composerSendShortcutOf(stored);
   dispatch({ type: 'hydrate-composer-send-shortcut', requestId, shortcut: composerSendShortcut });
@@ -69,7 +70,7 @@ export async function adoptAppearance(
   dispatch: (action: PreferenceAction) => void,
 ): Promise<{ listed: readonly string[] }> {
   const listing = settled(bridge.call('appearance.theme-packs'));
-  const petListing = settled(bridge.call('desktop.pet.list'));
+  const petListing = settled(listDesktopPets(bridge));
   const settings = asSettings(await bridge.call('desktop.settings'));
   // 读不出来就抛，理由见 `pullAppearance`。这一条比那一条更要紧：推送**没有第二次
   // 机会**（`pullAppearance` 至少还会随重连再灌一遍），静默清空之后就那样了。

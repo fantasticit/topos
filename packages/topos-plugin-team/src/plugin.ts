@@ -1,5 +1,6 @@
 import {
   agentExtensionContribution,
+  runContribution,
   toolExtensionContribution,
   type PluginRegistrar,
   type ToposPluginModule,
@@ -46,6 +47,14 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('control', method, teamControl);
     }
     registrar.register('lifecycle', 'team-session', lifecycle.contribution);
+    registrar.register(
+      'run',
+      'team-runtime',
+      runContribution({
+        platformNeeds: { delegatedWritableRoots: true },
+        materialize: () => ({}),
+      }),
+    );
     registrar.register(
       'consumed-slot',
       WORK_EXECUTOR_SLOT,

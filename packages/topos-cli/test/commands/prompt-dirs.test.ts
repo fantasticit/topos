@@ -31,4 +31,19 @@ describe('命令行提示词目录', () => {
       },
     });
   });
+
+  it('目录保持可发现，但运行快照中停用的 owner 标志为假', () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(first, 'prompt', 'first', { dir: '/plugins/first/prompts' });
+
+    expect(catalogPluginPromptsOf(registry, new Set())).toEqual({
+      dirs: [
+        {
+          dir: '/plugins/first/prompts',
+          origin: { kind: 'plugin', plugin: '@fixture/first' },
+        },
+      ],
+      flags: { [pluginPromptFlag(first.id)]: false },
+    });
+  });
 });

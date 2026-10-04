@@ -20,6 +20,7 @@ describe('子代理插件入口', () => {
       'event:subagent.report',
       'interceptor:subagent-agent-extension',
       'prompt:subagent',
+      'run:subagent-runtime',
       'tool:subagent_experts',
       'tool:subagent_start',
       'tool:subagent_wait',

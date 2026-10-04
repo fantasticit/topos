@@ -47,7 +47,6 @@
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-team": "workspace:*",
     "@topos/plugin-artifact": "workspace:*",
-    "@topos/plugin-desktop-pet": "workspace:*",
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createProcessContext, openSessionContext, openWorkspaceContext } from '@topos/core';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { createExternalOwnedRuntime } from '@/node/host-runtime.js';
+import { createExternalHostFacade, createExternalOwnedRuntime } from '@/node/host-runtime.js';
 import { ExternalManager } from '@/task-manager.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -148,6 +148,27 @@ it('恢复挂起时静默仍并发中断任务并持久化终态', async () => {
   } finally {
     releaseRecovery();
     await rig.runtime.close().catch(() => undefined);
+    await rig.cleanup();
+  }
+});
+
+it('Host facade 的差异审阅保留任务身份并进入 manager 原子入口', async () => {
+  const rig = await fixture();
+  const preview = {
+    fingerprint: 'review',
+    cleanTarget: true,
+    files: [],
+    patch: '',
+    truncated: false,
+  };
+  const diff = vi.spyOn(rig.runtime.manager, 'diff').mockResolvedValue(preview);
+  try {
+    const facade = createExternalHostFacade(rig.runtime);
+
+    await expect(facade.diffTask('task-1', 'owner', 'main', 'workspace')).resolves.toBe(preview);
+    expect(diff).toHaveBeenCalledWith('task-1', 'owner', 'main', 'workspace');
+  } finally {
+    await rig.runtime.close();
     await rig.cleanup();
   }
 });

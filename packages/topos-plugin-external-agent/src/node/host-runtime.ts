@@ -213,8 +213,7 @@ export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
     waitTask: (...args: Parameters<typeof runtime.manager.wait>) => runtime.manager.wait(...args),
     readInbox: (...args: Parameters<typeof runtime.manager.inbox>) =>
       runtime.manager.inbox(...args),
-    diffTask: (...args: Parameters<typeof runtime.manager.options.workspace.diff>) =>
-      runtime.manager.options.workspace.diff(...args),
+    diffTask: (...args: Parameters<typeof runtime.manager.diff>) => runtime.manager.diff(...args),
     mergeTask: (...args: Parameters<typeof runtime.manager.merge>) =>
       runtime.manager.merge(...args),
     setHandoffsPaused: (...args: Parameters<typeof runtime.setHandoffsPaused>) =>

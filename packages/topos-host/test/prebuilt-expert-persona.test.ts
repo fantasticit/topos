@@ -28,11 +28,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { SUBAGENT_DISPATCH_CHOICES } from '@topos/plugin-subagent';
+import subagentPlugin from '@test-plugin/subagent';
+import workPlugin from '@test-plugin/work';
 
 import type { ToposHost } from '@/host.js';
 import type { AgentEnvelope } from '@/types.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { contributionsOf } from './plugin-contribution-fixture.js';
 import { BRAND_NAME } from '@/brand.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -116,6 +119,10 @@ async function requestsOfRun(
   scripted?: ModelTransport & { readonly requests: TransportRequest[] },
 ): Promise<readonly TransportRequest[]> {
   const transport = scripted ?? dispatchesToExpert();
+  const pluginContributions = await contributionsOf([
+    { id: '@topos/plugin-work', module: workPlugin },
+    { id: '@topos/plugin-subagent', module: subagentPlugin },
+  ]);
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
@@ -168,7 +175,7 @@ async function requestsOfRun(
         void host.submit('s-prebuilt', '写份 PRD', 'workspace-write');
       });
     },
-    { transport },
+    { transport, pluginContributions },
   );
   return transport.requests;
 }

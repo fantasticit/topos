@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-import type { InputResponder } from '@topos/core';
+import { expertsWithPlugins, type InputResponder } from '@topos/core';
 import { createPluginExtensionSlotAccess, planPluginRunPreparations } from '@topos/plugin-runtime';
 
 import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 import type { ToposHost } from './host.js';
-import { kernelExpertPackagesOf } from './kernel-plugins.js';
+import { kernelExpertPackagesOf, kernelPluginExpertsOf } from './kernel-plugins.js';
 import { drainAfterRun } from './run-queue.js';
 import { readSessionSummon } from './session-team.js';
 import type { RunSubmit } from './types.js';
@@ -32,10 +32,12 @@ export async function deferPluginRunPreparation(
   const controller = new AbortController();
   const ask = preparationResponder(host, submit.sessionId);
   const selected = await readSessionSummon(workspace, submit.sessionId, host.env);
+  const experts = expertsWithPlugins(workspace.experts, await kernelPluginExpertsOf(host));
   const preparation = await planPluginRunPreparations(
     host.pluginContributions,
     {
       workspace,
+      experts,
       expertPackages: await kernelExpertPackagesOf(host),
       ...(selected === undefined ? {} : { selectedExpertPackageId: selected.id }),
       sessionId: submit.sessionId,

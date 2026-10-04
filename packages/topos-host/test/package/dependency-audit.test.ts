@@ -102,7 +102,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/core',
   '@topos/doctor',
   '@topos/experts',
-  '@topos/plugin-desktop-pet',
   '@topos/plugin-artifact',
   '@topos/plugin-context',
   // 组合根只读取清单契约，不读取具体插件实现。

@@ -334,7 +334,6 @@ describe('provider 的平台零侵入门禁', () => {
 
     expect(optional.length).toBeGreaterThan(0);
     for (const { owner, provider } of optional) {
-      expect(packageDependenciesOf(provider)[owner.id]).toBe('workspace:*');
       expect(provider.manifest.capability.requires).not.toContain(owner.id);
       const enabledCapabilities = capabilityEnabledSet({
         blocks,

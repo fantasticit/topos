@@ -506,3 +506,49 @@ it('合入等待不持有任务文档锁，取消能中止等待且不执行Git'
   expect(git).not.toHaveBeenCalled();
   await manager.dispose();
 });
+
+it('差异审阅等待目录锁期间任务重新运行时，二次校验拒绝读取变化中的工作树', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => false);
+  await manager.repository.patch(task.id, {
+    directory: {
+      ...task.directory,
+      git: {
+        repository: '/repo',
+        commonDir: '/repo/.git',
+        worktree: '/tree',
+        head: 'head',
+        taskBranch: 'task',
+        targetBranch: 'main',
+        relativeProject: '',
+        dirtySource: false,
+      },
+    },
+  });
+  let entered!: () => void;
+  const insideExclusive = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.spyOn(fixture.options.workspace, 'exclusive').mockImplementation(
+    async (_directory, _signal, action) => {
+      entered();
+      await gate;
+      return action();
+    },
+  );
+  const git = vi.spyOn(fixture.options.workspace, 'diff');
+
+  const pending = manager.diff(task.id, 'owner');
+  await insideExclusive;
+  await manager.repository.patch(task.id, { status: 'running' });
+  release();
+
+  await expect(pending).rejects.toThrow();
+  expect(git).not.toHaveBeenCalled();
+  await manager.dispose();
+});

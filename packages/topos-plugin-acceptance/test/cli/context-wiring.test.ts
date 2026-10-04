@@ -45,7 +45,7 @@ const homes: TempHome[] = [];
 let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
-  plugins = await createOfficialPluginRuntimeFixture(['context']);
+  plugins = await createOfficialPluginRuntimeFixture(['work', 'context']);
 });
 
 afterAll(async () => {

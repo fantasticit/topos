@@ -11,11 +11,14 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import subagentPlugin from '@test-plugin/subagent';
+import workPlugin from '@test-plugin/work';
 
 import { ToposHost } from '@/host.js';
 import { writeSessionSummon } from '@/session-team.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { contributionsOf } from './plugin-contribution-fixture.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -72,9 +75,10 @@ function busyTransport(count: number): ModelTransport & { readonly requests: Tra
 async function toolsSeenByModel(
   env: Readonly<Record<string, string>> = {},
   before?: (host: ToposHost) => Promise<void>,
+  withSubagentCatalog = false,
 ): Promise<readonly string[]> {
   const transport = recordingTransport();
-  await driveOnce(transport, env, before);
+  await driveOnce(transport, env, before, withSubagentCatalog);
   return (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
 }
 
@@ -83,7 +87,14 @@ async function driveOnce(
   transport: ModelTransport,
   env: Readonly<Record<string, string>> = {},
   before?: (host: ToposHost) => Promise<void>,
+  withSubagentCatalog = false,
 ): Promise<void> {
+  const pluginContributions = withSubagentCatalog
+    ? await contributionsOf([
+        { id: '@topos/plugin-work', module: workPlugin },
+        { id: '@topos/plugin-subagent', module: subagentPlugin },
+      ])
+    : undefined;
   await withHost(
     async (host) => {
       await provisionModel(host);
@@ -101,18 +112,24 @@ async function driveOnce(
         });
       });
     },
-    { transport, env },
+    { transport, env, ...(pluginContributions === undefined ? {} : { pluginContributions }) },
   );
 }
 
 describe('桌面宿主的缺省装配', () => {
-  it('记忆、工作项、子代理、流程都在模型的工具表里', async () => {
+  it('旧静态兜底只保留仍待迁移的能力，不再偷偷具体化子代理', async () => {
     const names = await toolsSeenByModel();
 
     expect(names).toContain('memory_write');
     expect(names).toContain('work_create');
-    expect(names).toContain('subagent_start');
+    expect(names).not.toContain('subagent_start');
     expect(names).toContain('workflow_load');
+  });
+
+  it('真实插件目录把子代理运行贡献接到模型工具表', async () => {
+    const names = await toolsSeenByModel({}, undefined, true);
+
+    expect(names).toContain('subagent_start');
   });
 
   it('每块都关得掉，且关掉工作项时流程一并消失', async () => {
@@ -149,6 +166,21 @@ describe('桌面宿主的缺省装配', () => {
     expect(names).toContain('blackboard_write');
     expect(names).toContain('blackboard_read');
     expect(names).not.toContain('subagent_start');
+  });
+
+  it('团长运行不再由 Host 特判关闭子代理，成员禁令仍由 Team owner 执行', async () => {
+    const names = await toolsSeenByModel(
+      {},
+      async (host) => {
+        await writeSessionSummon(await host.workspaceOf('w1'), 's-caps', {
+          kind: 'team',
+          id: 'gpt-researcher-team',
+        });
+      },
+      true,
+    );
+
+    expect(names).toContain('subagent_start');
   });
 
   it('会话上显式选了"不带团队"时压过环境变量——用户关掉的东西不许自己回来', async () => {

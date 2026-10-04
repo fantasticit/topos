@@ -1,3 +1,7 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import type { DocKey, DocStore } from '@topos/core';
@@ -24,6 +28,17 @@ function contextOf(docs: DocStore): PluginControlContext {
 }
 
 describe('桌面宠物插件控制面', () => {
+  it('目录 control 直接使用插件平台提供的用户目录且不要求配置存储', async () => {
+    const home = await mkdtemp(path.join(tmpdir(), 'topos-pet-control-'));
+    try {
+      await expect(
+        desktopPetControl.handle({ home }, 'desktop-pet.pets.list', {}),
+      ).resolves.toEqual([]);
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
   it('在插件自己的文档命名空间读写界面偏好', async () => {
     const docs = memoryDocs();
     const context = contextOf(docs);

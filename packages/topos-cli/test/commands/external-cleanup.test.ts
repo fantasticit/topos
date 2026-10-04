@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { ExternalManager } from '@topos/plugin-external-agent';
 import { openProcess } from '@/commands/runtime-scopes.js';
 import { createCliExternalRuntime } from '@/commands/external-runtime.js';
-import { externalAgentCommand } from '@/commands/external-agent.js';
+import { externalAgentCommand } from '@test/fixtures/external-agent-command.js';
 import * as scopes from '@/commands/runtime-scopes.js';
 
 afterEach(() => vi.restoreAllMocks());

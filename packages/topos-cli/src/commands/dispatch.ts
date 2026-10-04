@@ -28,7 +28,6 @@ import type { CliIo } from '../cli.js';
 import type { EnvTable } from './config.js';
 import type { EndpointProbe } from './doctor.js';
 import type { MountTui } from './tui.js';
-import { externalAgentCommand } from './external-agent.js';
 
 /**
  * 帮助文本里说明那一列的起点。**只在下面那一处用**——其余行的缩进是手排的，
@@ -53,14 +52,6 @@ export const USAGE = `topos ${CLI_VERSION}
                                 新建后固定执行引擎与目录；--session 可恢复已有外部会话。
     --authorize-external-task   只授权本次明确提供的外部任务；非交互调用必须显式提供。
                                 外部程序完全访问，内部工具不逐项审批，工作树不是强制沙箱。
-  topos external-agent list|tasks
-  topos external-agent upsert <档案> --provider codex|claude|gemini|antigravity
-    --name <名称> --command <程序> --model <模型> --enabled true|false
-  topos external-agent check|remove <档案>
-  topos external-agent inspect|logs|diff|cancel <任务> --session <会话>
-  topos external-agent diff <任务> --session <会话> --target-branch <分支>
-  topos external-agent merge <任务> --session <会话> --fingerprint <审阅指纹>
-    --target-branch <分支>      detached HEAD 时先用 diff 选择目标，再用新指纹确认合入。
   topos replay <sessionId>      从会话日志重建并渲染一次运行
   topos report <runId>          把一次运行的现场打包成一个归档（已脱敏）
     --out <文件>                写到指定路径，缺省 ./topos-report-<runId>.json
@@ -136,6 +127,8 @@ export interface DispatchDeps {
   readonly now?: () => number;
   /** 已激活插件的通用贡献表；只由进程组合根注入。 */
   readonly pluginContributions?: PluginContributionRegistry | undefined;
+  /** 平台静态帮助与当前活跃插件命令摘要的组合结果。 */
+  readonly usage?: string | undefined;
   /** 持续会话的宿主接线（会话工厂与进程输入输出）。缺省全接真的。 */
   readonly repl?: ReplHostDeps;
   /**
@@ -208,12 +201,12 @@ function dispatchStandalone(
     return EXIT_CODES.OK;
   }
   if (command.kind === 'help') {
-    deps.io.out(USAGE);
+    deps.io.out(deps.usage ?? USAGE);
     return EXIT_CODES.OK;
   }
   if (command.kind === 'usage-error') {
     // **未发起任何模型调用**，因此是码 2。
-    deps.io.err(`${command.message}\n\n${USAGE}`);
+    deps.io.err(`${command.message}\n\n${deps.usage ?? USAGE}`);
     return EXIT_CODES.USAGE;
   }
   if (command.kind === 'doctor') {
@@ -297,9 +290,6 @@ function dispatchDaemon(command: ParsedCommand, deps: DispatchDeps): Promise<num
 }
 
 export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Promise<number> {
-  if (command.kind === 'external-agent') {
-    return externalAgentCommand(command, hostedDepsOf(deps));
-  }
   const standalone = dispatchStandalone(command, deps);
   if (standalone !== undefined) {
     return standalone;

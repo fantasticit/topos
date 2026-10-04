@@ -58,7 +58,6 @@ import { workspaceBrowserMethods } from './workspace-browser-rpc.js';
 import { browseDirectoriesFor } from './directory-browse.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
-import { listDesktopPetsWhenEnabled } from './desktop-pet-rpc.js';
 import { contextUsage } from './context-usage-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
@@ -204,7 +203,6 @@ const METHODS: Record<string, MethodHandler> = {
     writeBool(host.process.home, 'petIndependent', requiredBoolean(params, 'enabled')),
   'desktop.remember-client-notifications': (host, params) =>
     writeBool(host.process.home, 'clientNotifications', requiredBoolean(params, 'enabled')),
-  'desktop.pet.list': (host) => listDesktopPetsWhenEnabled(host),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.list-all': (host) => host.listAllSessions(),

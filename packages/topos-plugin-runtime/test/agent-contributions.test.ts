@@ -237,12 +237,20 @@ describe('run contributions', () => {
       'run',
       'main',
       runContribution({
-        materialize: async ({ workspace, selectedExpertPackageId, expertPackages }) => ({
+        materialize: async ({
+          workspace,
+          experts,
+          selectedExpertPackageId,
+          expertPackages,
+          delegatedWritableRoots,
+        }) => ({
           extensions: {
             'fixture.runtime': {
               workspaceId: workspace.workspaceId,
+              experts,
               selectedExpertPackageId,
               packageCount: expertPackages.length,
+              delegatedWritableRoots,
             },
           },
           promptVars: { selected: selectedExpertPackageId ?? 'none' },
@@ -254,15 +262,19 @@ describe('run contributions', () => {
     await expect(
       materializePluginRunContributions(registry, {
         workspace: { workspaceId: 'w1' } as never,
+        experts: { list: async () => [] } as never,
         expertPackages: [{}] as never,
         selectedExpertPackageId: 'expert-one',
+        delegatedWritableRoots: ['/workspace/out'],
       }),
     ).resolves.toEqual({
       extensions: {
         'fixture.runtime': {
           workspaceId: 'w1',
+          experts: { list: expect.any(Function) },
           selectedExpertPackageId: 'expert-one',
           packageCount: 1,
+          delegatedWritableRoots: ['/workspace/out'],
         },
       },
       promptVars: { selected: 'expert-one' },
@@ -289,6 +301,7 @@ describe('run contributions', () => {
     await expect(
       materializePluginRunContributions(registry, {
         workspace: {} as never,
+        experts: {} as never,
         expertPackages: [],
       }),
     ).rejects.toThrow('DUPLICATE_PLUGIN_RUN_EXTENSION');
@@ -474,6 +487,7 @@ describe('run contributions', () => {
       registry,
       {
         workspace: {} as never,
+        experts: {} as never,
         expertPackages: [],
         sessionId: 's1',
         environment: {},

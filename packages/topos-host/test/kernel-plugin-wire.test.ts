@@ -14,11 +14,14 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import subagentPlugin from '@test-plugin/subagent';
+import workPlugin from '@test-plugin/work';
 
 import type { ToposHost } from '@/host.js';
 import { FABRICATED_DIGEST_MAX, fabricatedProjectionSink } from '@/kernel-plugins.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { contributionsOf } from './plugin-contribution-fixture.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -135,6 +138,10 @@ async function runWithPlugin(options: {
   const notices: string[] = [];
   const approve = options.approve;
   const confirm = approve === undefined ? undefined : vi.fn(async (): Promise<boolean> => approve);
+  const pluginContributions = await contributionsOf([
+    { id: '@topos/plugin-work', module: workPlugin },
+    { id: '@topos/plugin-subagent', module: subagentPlugin },
+  ]);
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
@@ -161,6 +168,7 @@ async function runWithPlugin(options: {
       ...(options.plant === undefined ? {} : { seed: options.plant }),
       ...(confirm === undefined ? {} : { pluginTrust: confirm }),
       onPluginNotice: (line: string) => notices.push(line),
+      pluginContributions,
     },
   );
   return {

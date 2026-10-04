@@ -20,11 +20,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { SUBAGENT_DISPATCH_CHOICES } from '@topos/plugin-subagent';
+import subagentPlugin from '@test-plugin/subagent';
+import workPlugin from '@test-plugin/work';
 
 import type { ToposHost } from '@/host.js';
 import type { AgentEnvelope } from '@/types.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { contributionsOf } from './plugin-contribution-fixture.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -78,6 +81,10 @@ interface RunFacts {
 async function runDispatch(reply: (id: string, host: ToposHost) => void): Promise<RunFacts> {
   const transport = dispatchesOnce();
   const asked: { prompt: string; choiceIds: readonly string[] }[] = [];
+  const pluginContributions = await contributionsOf([
+    { id: '@topos/plugin-work', module: workPlugin },
+    { id: '@topos/plugin-subagent', module: subagentPlugin },
+  ]);
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
@@ -125,7 +132,7 @@ async function runDispatch(reply: (id: string, host: ToposHost) => void): Promis
         void host.submit('s-confirm', '查一下结算模块', 'workspace-write');
       });
     },
-    { transport },
+    { transport, pluginContributions },
   );
   return { requests: transport.requests, asked };
 }

@@ -34,7 +34,7 @@ describe('从宿主灌回外观', () => {
       poster: 'data:image/webp;base64,AA==',
     }));
     host.call = async (method, params) => {
-      if (method === 'desktop.pet.list') {
+      if (method === 'plugin.call' && params?.method === 'desktop-pet.pets.list') {
         return [
           {
             id: 'video-pet',
@@ -67,7 +67,7 @@ describe('从宿主灌回外观', () => {
       const host = createAppearanceFakeHost();
       const original = host.call.bind(host);
       host.call = async (method, params) =>
-        method === 'desktop.pet.list'
+        method === 'plugin.call' && params?.method === 'desktop-pet.pets.list'
           ? [{ ...DEFAULT_DESKTOP_PET, origin: 'user', [field]: 2 }]
           : original(method, params);
       let state = initialState();
@@ -84,7 +84,7 @@ describe('从宿主灌回外观', () => {
     const host = createAppearanceFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) =>
-      method === 'desktop.pet.list'
+      method === 'plugin.call' && params?.method === 'desktop-pet.pets.list'
         ? [
             {
               ...DEFAULT_DESKTOP_PET,
@@ -114,7 +114,7 @@ describe('从宿主灌回外观', () => {
       const original = host.call.bind(host);
       const pet = { ...DEFAULT_DESKTOP_PET, origin: 'user' as const };
       host.call = async (method, params) =>
-        method === 'desktop.pet.list'
+        method === 'plugin.call' && params?.method === 'desktop-pet.pets.list'
           ? [
               { ...pet, metadata: { [field]: 2 } },
               { ...pet, motion: { ...pet.motion, metadata: { [field]: 2 } } },
@@ -815,6 +815,11 @@ describe('读盘并发', () => {
               answerSettings = resolve;
             });
           }
+          if (method === 'plugin.list') {
+            return Promise.resolve([
+              { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
+            ]);
+          }
           return Promise.resolve([]);
         },
       } as unknown as HostBridge;
@@ -824,8 +829,9 @@ describe('读盘并发', () => {
       await Promise.resolve();
       expect([...asked].sort()).toEqual([
         'appearance.theme-packs',
-        'desktop.pet.list',
         'desktop.settings',
+        'plugin.call',
+        'plugin.list',
       ]);
       answerSettings({});
       await done;

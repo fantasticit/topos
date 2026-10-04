@@ -259,7 +259,18 @@ function previewBridge() {
     },
     // 引导页的第三步判的是「怎么称呼你」，答不上来它就还会拦在预览前面。
     'desktop.settings': { displayName: '赵旭', rememberedWorkspaceId: WORKSPACE },
-    'desktop.pet.list': PREVIEW_PETS,
+    'plugin.list': [
+      {
+        id: 'fixture.desktop-pet',
+        version: '0.0.1',
+        digest: 'sha256:desktop-pet',
+        source: 'bundled',
+        state: 'active',
+        capability: { title: '桌面宠物', description: '桌面宠物目录', icon: null },
+        controls: ['desktop-pet.pets.list'],
+        surfaces: [],
+      },
+    ],
     /*
      * **任务与产物也要答。** 连上之后界面用的是 live 那一份，答不上来它就是空表——
      * 侧栏写着「任务 (0)」、命令面板搜什么都搜不到，而这一页要看的恰恰是**有东西**
@@ -326,6 +337,12 @@ function previewBridge() {
   };
   return {
     call: async (method: string, params?: unknown) => {
+      if (
+        method === 'plugin.call' &&
+        (params as { method?: unknown } | undefined)?.method === 'desktop-pet.pets.list'
+      ) {
+        return PREVIEW_PETS;
+      }
       if (method === 'workspace.browser.list') {
         const path = (params as { path?: string } | undefined)?.path ?? '';
         if (path === 'src') {

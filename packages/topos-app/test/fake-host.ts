@@ -1,5 +1,12 @@
 import { type AgentEnvelope } from '@/platform/host/contracts/client-envelope.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { RpcError } from '@/platform/host/rpc-client.js';
+
+function rejectRemovedLegacyMethod(method: string): void {
+  if (method === 'desktop.pet.list') {
+    throw new RpcError(-32601, 'unknown method', { code: 'UNKNOWN_METHOD' });
+  }
+}
 
 export function createFakeHost(): HostBridge & {
   readonly calls: Array<{ method: string; params?: Record<string, unknown> | undefined }>;
@@ -29,12 +36,19 @@ export function createFakeHost(): HostBridge & {
     },
     async call(method, params) {
       calls.push(params === undefined ? { method } : { method, params });
+      rejectRemovedLegacyMethod(method);
       if (
         method === 'workspace.list' ||
         method === 'session.list' ||
         method === 'expert.list' ||
         method === 'appearance.theme-packs'
       ) {
+        return [];
+      }
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] }];
+      }
+      if (method === 'plugin.call' && params?.method === 'desktop-pet.pets.list') {
         return [];
       }
       if (method === 'library.search' || method === 'library.search-all') {

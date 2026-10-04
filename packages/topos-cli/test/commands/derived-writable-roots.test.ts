@@ -23,7 +23,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { defaultWritableRootsFor } from '@topos/core/deploy';
-import { SUBAGENT_CONFIG_KEY } from '@topos/plugin-subagent';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+import { SUBAGENT_CONFIG_KEY, subagentRunContribution } from '@topos/plugin-subagent';
 import { TEAM_CONFIG_KEY } from '@topos/plugin-team';
 
 import { runCli } from '@/cli.js';
@@ -34,6 +35,7 @@ import { openProcess, openWorkspace } from '@/commands/runtime.js';
 
 import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
+import { subagentPluginContributions } from '../fixtures/plugin-contributions.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
@@ -79,6 +81,20 @@ async function wiringOf(
     workspaceId: 'default',
     createIfMissing: true,
   });
+  const materialized = await subagentRunContribution().materialize({
+    workspace,
+    experts: workspace.experts,
+    expertPackages: [],
+    ...(derivedWritableRoots === undefined ? {} : { delegatedWritableRoots: derivedWritableRoots }),
+  });
+  const pluginRun =
+    extra[ENV_KEYS.subagent] === '0'
+      ? { extensions: {}, promptVars: {}, optionalExpertToolNames: [] }
+      : {
+          extensions: materialized.extensions ?? {},
+          promptVars: materialized.promptVars ?? {},
+          optionalExpertToolNames: materialized.optionalExpertToolNames ?? [],
+        };
   const wiring = pluginWiringOf(
     workspace,
     env,
@@ -92,17 +108,51 @@ async function wiringOf(
       env: {},
       shell: ['/bin/sh', '-c'],
     },
-    10,
-    { source: { list: async () => [] }, packages: [], count: 0, definitions: new Map() } as never,
-    { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },
+    pluginRun,
     [],
     { modelBindings: { resolve: () => undefined } },
     {},
     derivedWritableRoots,
-    // 本条只关心可写根那几格；派发确认的通道给一个「没人可问」的常量应答即可。
-    async () => ({ outcome: 'unavailable' }),
   );
   return (wiring.extensions ?? {}) as Readonly<Record<string, unknown>>;
+}
+
+async function disabledCatalogToolExtensionCount(): Promise<number> {
+  const { made, env } = home();
+  const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
+    userId: 'local',
+    workspaceId: 'default',
+    createIfMissing: true,
+  });
+  const registry = createPluginContributionRegistry();
+  registry.register(
+    { id: '@fixture/disabled', version: '1.0.0', generation: 1 },
+    'tool',
+    'disabled_probe',
+    { toolExtension: () => [] },
+  );
+  const wiring = pluginWiringOf(
+    workspace,
+    env,
+    true,
+    undefined,
+    'life-disabled',
+    {
+      runner: workspace.process.runner,
+      blobs: workspace.process.blobs,
+      cwd: workspace.scope.root,
+      env: {},
+      shell: ['/bin/sh', '-c'],
+    },
+    { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },
+    [],
+    { modelBindings: { resolve: () => undefined } },
+    {},
+    undefined,
+    registry,
+    new Set(),
+  );
+  return wiring.toolExtensions?.length ?? 0;
 }
 
 function rootsOf(block: unknown): unknown {
@@ -110,6 +160,10 @@ function rootsOf(block: unknown): unknown {
 }
 
 describe('命令行把派生运行的可写根递了下去', () => {
+  it('运行快照中停用的 catalog 贡献不参与物化', async () => {
+    expect(await disabledCatalogToolExtensionCount()).toBe(0);
+  });
+
   it('子代理那一格拿到了这次算好的可写根——不给它，子代理连 npm install 都跑不了', async () => {
     const extensions = await wiringOf({}, ROOTS);
 
@@ -166,11 +220,16 @@ describe('真跑一轮命令行，落点就被建出来了', () => {
   it('一轮普通对话之后，工作区里 out 与 drafts 都在', async () => {
     const { made, env } = home();
     const model = fakeModel([saysTurn('好')]);
+    const pluginContributions = await subagentPluginContributions();
 
     await runCli(['run', '干点活', '--session', 'sess-roots'], SILENT, {
       env,
       now: () => FIXED_TS,
-      connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
+      connect: createInProcessConnector({
+        modelTransport: model,
+        now: () => FIXED_TS,
+        pluginContributions,
+      }),
     });
 
     const root = await workspaceRootOf(made, env);
@@ -190,6 +249,26 @@ describe('真跑一轮命令行，落点就被建出来了', () => {
       env,
       now: () => FIXED_TS,
       connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
+    });
+
+    const root = await workspaceRootOf(made, env);
+    expect(fs.existsSync(path.join(root, 'out'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'drafts'))).toBe(false);
+  });
+
+  it('Work 关掉后 Subagent 被 required closure 剔除，不再凭环境开关建目录', async () => {
+    const { made, env } = home({ [ENV_KEYS.work]: '0' });
+    const model = fakeModel([saysTurn('好')]);
+    const pluginContributions = await subagentPluginContributions();
+
+    await runCli(['run', '干点活', '--session', 'sess-work-off'], SILENT, {
+      env,
+      now: () => FIXED_TS,
+      connect: createInProcessConnector({
+        modelTransport: model,
+        now: () => FIXED_TS,
+        pluginContributions,
+      }),
     });
 
     const root = await workspaceRootOf(made, env);

@@ -1,7 +1,7 @@
 ---
 id: subagent
 order: 66
-when: subagent
+when: plugin.topos_plugin_subagent
 ---
 
 ## 子代理

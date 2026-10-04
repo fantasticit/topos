@@ -48,6 +48,11 @@
 - `@topos/experts`（`packages/topos-experts`）——预制专家与专家团**资产**，没有运行时代码。**照抄进来的第三方内容**，因此上面那几条领域无关跳闸用例一条都不扫它；随仓分发的可执行脚本也在这里（README「已知欠账」记着）。
 - **十三个插件包**（`topos-pluggable-core`）：`@topos/plugin-work`（工作项树，另外几块的地基）、`@topos/plugin-subagent`、`@topos/plugin-team`、`@topos/plugin-workflow`、`@topos/plugin-memory`、`@topos/plugin-context`、`@topos/plugin-artifact`、`@topos/plugin-skill`、`@topos/plugin-app-theme`、`@topos/plugin-image-understanding`、`@topos/plugin-image-generation`、`@topos/plugin-mcp`（用户级 MCP 服务器，stdio 与 Streamable HTTP）、`@topos/plugin-wiki`（知识库：工作区里由模型维护、由人阅读的 wiki）。**十三个全部进 `CAPABILITY_BLOCKS`（缺省全开、界面上关得掉）。** MCP 缺省开启但在未配服务器时不贡献工具，配置住在用户级 `config.json` 的 `topos.mcp` 命名空间，由两个组合根共用。图像那两块从前是一个 `@topos/plugin-vision`、在表上占一格；拆成两个包是因为**能不能、哪个模型、哪个端点是三件各不相同的事**（Claude 全系不生图；GPT-4o 看得了图，生图要 `gpt-image-1` 走另一个端点），而一格的「还差一件配置」只能写成「尚未指定视觉**或**生图模型」——一个只配了看图的用户看到一行「已启用」，而 `image_generate` 不在模型手里，没有任何一处说得出为什么。**「这一块用哪个模型」现在由插件自己声明、在「插件」页那张卡片上配**（`ModelBindingSlot` + `ModelProfileDoc.bindings` + `capability.set-model`，裁决见 `openspec/changes/topos-plugin-model-binding`），不再占用主模型配置的格子。**它们与 core 同进程、同信任级**，经 `@topos/core/extension` 把投影规则、拦截器、执行体挂回来，经 `AgentConfig` 的 `toolExtensions` / `agentExtensions` / `extensions` 由组合根装配。横向依赖**三条**，都是单向的：`{subagent,team,workflow,context} → work`（工作项是它们的账本）、`team → subagent`（「成员不许派子代理」这条规矩的主人是团队）、`workflow → subagent`（`instantiate.ts` 要 `subagentAssignee` 这个指派键）。**运行期比这更松**：`host-capabilities.ts` 的 `requires` 只写运行时真要求对方装着的那些，后两条都不在里面——照抄 `package.json` 会得到一张比事实更严的图。
 
+可选扩展槽 owner 关系不等于静态包依赖：`image-understanding` 通过 manifest 的
+`capability.dependencies(required:false)` 与 `consumedSlots` 向 Wiki 拥有的可选槽贡献可用性，
+槽标识从自己的 manifest 读取，不 import Wiki；Wiki 缺席或停用时图像理解仍可独立运行。这类关系也
+不得抄进 `requires`，否则会把可降级能力误写成硬运行依赖。
+
 **两个组合根装的东西本来就不一样**（例如命令行没有上下文管理、团队管理面与工作项执行体，桌面端没有预览提供方）。这不是缺陷，是宿主自己的装配决定。
 
 ### 骨架概念（改任何东西之前先弄懂这几条）

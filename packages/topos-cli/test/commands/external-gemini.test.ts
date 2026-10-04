@@ -1,4 +1,4 @@
-import { externalAgentCommand } from '@/commands/external-agent.js';
+import { externalAgentCommand } from '@test/fixtures/external-agent-command.js';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

@@ -1043,8 +1043,11 @@ app 只持久化所选主题的稳定 id，因而替换或移除 app-theme 插�
 对象包装宣称密钥隔离。
 
 截至本 change 的迁移实现，图像生成与图像理解的协议适配器均已回到各自插件，core 对应具名
-端口以及 host/CLI 的专用端口注入已经删除。知识库仍消费一格“识图槽是否已绑定”的兼容事实；
-这属于插件间可选服务依赖，须随服务槽物化迁出，不能重新把识图协议接线放回组合根。
+端口以及 host/CLI 的专用端口注入已经删除。知识库消费的一格“识图槽是否已绑定”兼容事实也只
+通过服务槽物化：图像理解从 `registrar.manifest.declares.consumedSlots` 严格解析自己唯一声明的
+slot id，知识库作为 owner 在消费边界结构校验贡献值。两包只在 manifest 中保留
+`required:false` 的可选关系；provider 不静态 import owner，也不形成 npm 依赖。owner 缺席或停用
+时图像理解仍可激活，不能把这条可降级关系写回 `requires`，更不能把识图协议接线放回组合根。
 
 ### 14.1 插件配置
 
@@ -1335,7 +1338,7 @@ activation；它不改变用户保存的 enabled/disabled 偏好。每个非 act
 | artifact            | 工具、输出收录拦截器、资料库控制面与 presentation                 | preview、工作区写根                           |
 | skill               | Skill 工具、安装控制面、来源与提示词                              | 文件选择/上传平台能力                         |
 | app-theme           | 外观工具与设置 surface                                            | app `appearance.read/write`                   |
-| image-understanding | 工具与识图模型槽                                                  | 受限附件读取、模型端口                        |
+| image-understanding | 工具、识图模型槽、向 Wiki 可选槽贡献可用性（仅 manifest 关联）    | 受限附件读取、模型端口                        |
 | image-generation    | 工具、生图模型槽与生图协议适配器                                  | 通用模型绑定资源、BlobStore、写入审批         |
 | mcp                 | 工具聚合、用户级服务、控制面与 settings surface                   | 进程监督、网络策略                            |
 | wiki                | 工具、提示词、控制面与 route surface                              | 可选图像理解服务槽                            |

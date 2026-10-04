@@ -6,7 +6,7 @@ import { ExternalManager } from '@topos/plugin-external-agent';
 import type { ProviderTurn } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { openExternalSession } from '@/commands/external-session.js';
-import { externalAgentCommand } from '@/commands/external-agent.js';
+import { externalAgentCommand } from '@test/fixtures/external-agent-command.js';
 import { externalWireFixture } from '@test/fixtures/external-wire.js';
 
 it('CLI 执行中追加的指令持久入队，中断后队列清空且不启动下一轮', async () => {

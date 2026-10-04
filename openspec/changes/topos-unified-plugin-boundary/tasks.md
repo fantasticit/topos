@@ -118,6 +118,12 @@
 
 - [ ] 6.1 迁移 `@topos/plugin-work`；其执行者槽、账本扩展点与界面由插件自有。
 - [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
+  - [x] 子代理的运行装配已迁入 manifest `runs` + runtime `run` contribution：平台只提供通用专家来源、
+        已授信专家包与派生可写根，插件原子物化配置口袋和提示词变量，并在附件阶段从 Work 读取 lifecycle、
+        继承输入通道与运行预算；缺少 Work lifecycle 时 fail closed。Host/CLI 已删除静态配置、提示词与
+        agent extension fallback，Team 的派生可写根需求也由自己的 run contribution 声明。provider 释放及
+        Work attachment 关闭均中断在飞子代理。Core 冻结事件兼容、Host 会话胶水和 App transcript/UI
+        仍待迁出，因此 6.2 保持未完成。
 - [ ] 6.3 迁移 `@topos/plugin-team`；团队约束、提示词、工具和界面全部回收到插件。
 - [ ] 6.4 迁移 `@topos/plugin-workflow`；流程实例化与指派依赖通过插件槽解析。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
@@ -145,6 +151,11 @@
   - [x] Skill 已完成五平台物理归零：App 删除旧目录、安装、头像、休眠发现、斜杠兼容与状态投影；Core 删除工具类别、专家默认工具、观测统计和领域协议联合中的 Skill 所有权，改由插件运行贡献声明可选专家工具；Host/CLI 只消费通用运行物化与命令保留表，CLI 删除静态包依赖；Desktop 删除专用打包断言。manifest 派生所有权门禁覆盖五平台整棵文本树，临时向 App 注入包名后精确报告 1 个文件/1 个标识，逐字节恢复后通过。插件全量 31 套件 200 条、App 定向 15 套件 115 条、Core 47 条、Host 9 条、CLI 31 条及六包类型/lint 均通过。
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
 - [x] 7.4 迁移 `@topos/plugin-image-understanding`。
+  - [x] 图像理解向 Wiki owner 的可选槽贡献已改为 manifest-only：插件从自身唯一
+        `consumedSlots` 声明解析 slot id，非法或多项声明在任何注册前 fail closed；生产代码、npm
+        依赖、TS/Vitest alias 均不再认识 Wiki。包内边界测试与真实发行 catalog Wire 分别守住静态
+        零依赖和实际注册；owner 缺席时 catalog 按既有契约报告
+        `degraded / PLUGIN_OPTIONAL_DEPENDENCY_MISSING`，但 `image_describe` 贡献仍激活，不进入硬运行依赖。
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。
 - [x] 7.6 迁移 `@topos/plugin-mcp`。
   - [x] MCP 服务整页 route surface 的 UX 前置基线已归档为 S-MCP-01 v1：保持目录、搜索、添加、导入、编辑、测试后启用、查看工具、取消与凭据不回显的既有顺序，覆盖亮暗主题、390px、长文本、键盘、加载/空态/失败/停用、三帧反馈和减少动态效果；三张图片、可编辑 HTML 与 spec 先于实现单独提交。
@@ -201,7 +212,12 @@
   - [x] 消息通道 route 与固定会话 conversation-overlay 已迁入插件自构建的两个隔离 HTML 入口；App 删除助理设置页、通道组件、DTO、九项 control 适配器与视觉夹具，只保留 catalog 驱动的通用 surface host。打开固定会话只经严格校验工作区归属的 `conversation.open`；固定会话覆盖层由通用 `conversationVisibility: pinned` 声明筛选。跨插件连接器目录改为 manifest `catalogs` + Node `catalog` 贡献，Host 只做唯一活动所有者与声明/注册对账，App 不再解析连接器 DTO。插件真实双入口构建通过，App/Host/contract/runtime 定向用例与插件全套用例覆盖接线；浏览器闭包及 App 领域字节扫描用于阻止回流。
   - [x] 最后一段平台静态知识已清零：消息通道 capability key、catalog id 与 provider slot 继续由插件自有 manifest/入口持有，避免改名破坏既有停用偏好与插件间槽契约；App 一级路由改成领域无关的 `plugins`，`catalog.read` 用 `{ kind: 'plugin', id }` 转发任意 manifest 目录，不再特判消息通道；core 旧内核清单、Host/CLI/App 授信夹具、五平台独立 `connectors` 领域键及 App 旧页面符号全部删除。插件 27 份 85 条、三个 provider 共 20 份 73 条、core 4 份 76 条、App 11 份 166 条、CLI 18 条、Host 23 条、contract 2 条及五平台所有权门禁通过，受影响包类型检查通过。把目录转发临时写死后 App Wire 精确红 1 条；向 App 放回旧 `ConnectorsPane` 页面符号后零侵入门禁精确红 1 条；两处均逐字节还原并复验通过。
 - [ ] 7.10 迁移 `@topos/plugin-desktop-pet`。
-  - [x] 桌宠安装工具的用户数据根改由插件 `run` contribution 从通用工作区上下文自行物化；Host 删除 capability key、配置口袋与工具工厂的三处专用装配。真实发行目录纵切证明工具随插件启用进入模型、随停用撤销；插件入口/物化行为共 74 条、Host 类型检查与独立 Wire 通过。独立 companion、旧目录 RPC 及 App/Desktop 专用实现仍待迁出，因此 7.10 保持未完成。
+  - [x] 桌宠安装工具的用户数据根改由插件 `run` contribution 从通用工作区上下文自行物化；Host 删除 capability key、配置口袋与工具工厂的三处专用装配。真实发行目录纵切证明工具随插件启用进入模型、随停用撤销；插件入口/物化行为共 74 条、Host 类型检查与独立 Wire 通过。独立 companion 及 App/Desktop 专用实现仍待迁出，因此 7.10 保持未完成。
+  - [x] 宠物目录读取已切到 owner control `desktop-pet.pets.list`：App 经通用 owner discovery +
+        `plugin.call` 调用，只对结构化 `PLUGIN_DISABLED` 降级为空表，其余错误保持传播；Host 已删除
+        `desktop.pet.list`、专用 RPC、实例方法、包依赖与测试 alias，旧路由稳定返回 `UNKNOWN_METHOD`。
+        App composer/preferences/localStorage、gallery 与 Desktop 原生 companion/command/window 仍待迁出，
+        因此 7.10 保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
   - [x] 长活双向进程协议已从外部 Agent 插件提升到 `@topos/plugin-node-api`；Host/CLI 的注入口统一改名为领域无关的 `processSupervisor`，外部 Agent 仅兼容转出公共类型。平台所有权门禁新增旧领域命名扫描并由 26 处 Red 收敛到零，四包类型检查通过。实现与作用域回收见后续两项；插件 runtime 仍待迁移，因此 7.11 保持未完成。
   - [x] 后台贡献不再取得可关闭全局资源的 `ProcessSupervisor`，Node API 只暴露当前插件的 `PluginProcessAccess.launch`；Host 为每次启用建立独占进程作用域，停用、重载或收场时先等待服务 disposer，再兜底终止该作用域全部句柄，重新启用不复用旧作用域。两条隔离/重启生命周期红测与既有后台服务回归通过；external-agent 自有 runtime 仍待迁出，因此 7.11 保持未完成。
@@ -212,6 +228,15 @@
   - [x] 任务恢复、完整日志分页读取、轮次摘要重建、成功证据回写、索引修复及逐任务故障隔离已从 Host 迁入 external-agent 插件；Host 仅注入展示文件/版本恢复端口和故障日志出口。分页、终态筛选与单项失败隔离由插件 3 条所有权用例接管，Host 展示/重启纵切 12 条通过；实时展示实现与 runtime 主体仍待迁出，故 7.11 保持未完成。
   - [x] 外部任务审计的事件类型判定、工具/资源标识、目标摘要与原始输入载荷已收敛为插件领域函数；Host 与 standalone runtime 只补各自存储所需的事件标识和时刻。四组动作/结论映射由插件所有权用例钉住，两组合根不再复制审计协议；Host runtime 其余领域装配仍待迁出，故 7.11 保持未完成。
   - [x] 外部任务的工作区/会话 Promise 缓存、作用域键、失败剔除与关闭释放已收敛为插件会话池；Host 与 standalone runtime 只注入开启策略，并分别声明工作区由 Host 持有或随独立运行时释放。插件所有者用例覆盖跨工作区同名会话、同工作区多会话、失败重试与两种释放权；故意破坏会话键后精确红 1 条并已还原。实时展示、监控与 Host runtime 主体仍待迁出，故 7.11 保持未完成。
+  - [x] `external-agent` 顶层 CLI 命令的 manifest、argv 解析、帮助、执行与 standalone runtime 已迁回
+        插件 `cli-command` contribution；CLI 删除专用参数联合、静态分派、帮助正文和实现文件，只展示
+        manifest 声明与当前活跃注册表的交集。停用后命令与帮助同时消失，不回退静态路径；任务列表仍按
+        当前工作区过滤，共享进程上下文不由插件关闭，插件 runtime 收场错误与主错误均保留。Host runtime、
+        CLI run/session 胶水与 App 页面仍待迁出，因此 7.11 保持未完成。
+  - [x] 外部任务的 `diff` 与 `merge` 已统一进入插件 manager 的稳定工作区事务：先校验任务身份、owner、
+        状态与 Git 元数据，再取得 workspace exclusive lock，并在 repository mutate 内二次读取和复核后才
+        访问 Git；等待锁期间任务重新运行会拒绝，diff/merge 互斥且取消/超时释放锁。Host 只传任务身份，
+        不再裸调 `workspace.diff(directory)`。展示、监控与 Host runtime 主体仍待迁出，故 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

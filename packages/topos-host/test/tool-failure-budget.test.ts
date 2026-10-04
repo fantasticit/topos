@@ -73,18 +73,4 @@ describe('桌面宿主显式装配失败预算', () => {
   it('而且装配点真的把它展开了进去', () => {
     expect(sourceOf('run-driver.ts')).toContain('...RUN_BUDGETS');
   });
-
-  /*
-   * **子代理那一处比主运行更要紧。**
-   *
-   * 实测事故的现场就是子代理：一个只读专家换了十几种写法去写文件，第 12 次撞满
-   * 库的缺省预算，一份已经做完的摘要当垃圾丢掉。主运行调大了而这里不调，
-   * 那次事故原样保留——而它正是这次改动要修的那一条。
-   */
-  it('派生运行（子代理）的装配里那两格同样不是缺席', () => {
-    const wiring = sourceOf('run-wiring.ts');
-
-    expect(wiring).toContain('maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET');
-    expect(wiring).toContain('maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET');
-  });
 });

@@ -9,7 +9,7 @@
  * 覆盖 ESLint 够不着的动态 `import()` 与字符串拼出来的模块名。两道都要有：
  * lint 配置本身也可能被改掉，而改掉它不会让任何测试变红——除非有这一条。
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -112,5 +112,22 @@ describe('唯一的编解码入口', () => {
 
     // 多一个调用点，就多一条可能绕过版本校验或逃生舱归一化的路径。
     expect(callers).toEqual(['codec-pipe.ts']);
+  });
+});
+
+describe('插件顶层命令所有权', () => {
+  it('External Agent 命令不在 CLI 静态 parser、分派器或帮助中保留 fallback', () => {
+    const commands = path.join(srcRoot, 'commands');
+    const staticOwners = ['external-agent.ts', 'external-args.ts'].filter((file) =>
+      existsSync(path.join(commands, file)),
+    );
+    const platformSources = ['args.ts', 'dispatch.ts'].filter((file) =>
+      readFileSync(path.join(commands, file), 'utf8').includes('external-agent'),
+    );
+
+    expect({ staticOwners, platformSources }).toEqual({
+      staticOwners: [],
+      platformSources: [],
+    });
   });
 });

@@ -10,6 +10,7 @@ interface PromptProjection {
 /** 标准目录贡献的提示词目录与标志一次投影；CLI 不枚举任何具体插件。 */
 export function catalogPluginPromptsOf(
   registry: PluginContributionRegistry | undefined,
+  enabledPluginIds?: ReadonlySet<string>,
 ): PromptProjection {
   const records = registry?.list('prompt') ?? [];
   const ownersByFlag = new Map<string, Set<string>>();
@@ -22,12 +23,13 @@ export function catalogPluginPromptsOf(
   const flags: Record<string, boolean> = {};
   const accepted = new Set<string>();
   for (const [flag, owners] of ownersByFlag) {
-    flags[flag] = owners.size === 1;
-    if (owners.size === 1) {
-      const owner = [...owners][0];
-      if (owner !== undefined) {
-        accepted.add(owner);
-      }
+    const owner = [...owners][0];
+    flags[flag] =
+      owners.size === 1 &&
+      owner !== undefined &&
+      (enabledPluginIds === undefined || enabledPluginIds.has(owner));
+    if (owners.size === 1 && owner !== undefined) {
+      accepted.add(owner);
     }
   }
   const seen = new Set<string>();

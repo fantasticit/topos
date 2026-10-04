@@ -120,6 +120,7 @@ export { SUBAGENT_REPORT_EVENT, projectSubagentReport } from './events.js';
 export {
   SUBAGENT_CONFIG_KEY,
   SUBAGENT_PLUGIN_ID,
+  SUBAGENT_PROMPT_ID,
   SUBAGENT_PROMPTS_DIR,
   SUBAGENT_PROMPT_FLAG,
   subagentAgentExtension,
@@ -127,6 +128,7 @@ export {
   subagentPromptDir,
   subagentPromptFlags,
   subagentPromptVars,
+  subagentRunContribution,
   type SubagentConfig,
   type SubagentHostConfig,
 } from './runtime.js';

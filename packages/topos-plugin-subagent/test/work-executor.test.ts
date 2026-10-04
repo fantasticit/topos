@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createWorkExecutorRegistry, type StalledWorkDispatch } from '@topos/plugin-work';
+import { WORK_CONFIG_KEY, WORK_EXECUTOR_SLOT, workRunContribution } from '@topos/plugin-work';
 
 import type { SubagentRegistry } from '@/registry.js';
 import { SUBAGENT_ASSIGNEE_KIND, subagentAssignee } from '@/types.js';
@@ -93,5 +94,57 @@ describe('子代理工作项执行体贡献', () => {
     expect(stalled).toHaveLength(1);
     expect(stalled[0]?.kind).toBe('start-failed');
     expect(stalled[0]?.kind === 'start-failed' && stalled[0].probeRunning?.()).toBe(false);
+  });
+
+  it('活跃 registry 的 provider 释放时精确中断全部子代理一次', async () => {
+    const run = {} as never;
+    const interruptAll = vi.fn(async () => []);
+    const registry = { interruptAll } as unknown as SubagentRegistry;
+    const handle = createSubagentWorkExecutorProvider(() => registry).create({ run, config: {} });
+
+    await handle.dispose();
+
+    expect(interruptAll).toHaveBeenCalledTimes(1);
+    expect(interruptAll).toHaveBeenCalledWith('parent', '运行已关闭');
+  });
+
+  it('Work 运行附件关闭纵向到达 Subagent provider 的全部中断', async () => {
+    const run = {} as never;
+    const interruptAll = vi.fn(async () => []);
+    const release = vi.fn();
+    const registry = { interruptAll } as unknown as SubagentRegistry;
+    const provider = createSubagentWorkExecutorProvider(() => registry);
+    const attachment = await workRunContribution().attach?.({
+      run,
+      config: { extensions: { [WORK_CONFIG_KEY]: {} } },
+      environment: {},
+      input: vi.fn() as never,
+      events: vi.fn(),
+      extensionSlots: {
+        consumers: (slot) =>
+          slot === WORK_EXECUTOR_SLOT
+            ? [
+                {
+                  owner: {
+                    id: '@topos/plugin-subagent',
+                    version: '0.0.1',
+                    generation: 1,
+                  },
+                  value: () => provider,
+                  release,
+                },
+              ]
+            : [],
+      },
+    });
+    if (attachment === undefined) {
+      throw new Error('Work 运行附件未创建');
+    }
+
+    await attachment.close();
+
+    expect(interruptAll).toHaveBeenCalledTimes(1);
+    expect(interruptAll).toHaveBeenCalledWith('parent', '运行已关闭');
+    expect(release).toHaveBeenCalledTimes(1);
   });
 });

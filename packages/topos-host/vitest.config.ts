@@ -20,6 +20,7 @@ export default defineConfig({
       '@test-plugin/work': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
       '@test-plugin/team': path.resolve(__dirname, '../topos-plugin-team/src/plugin.ts'),
       '@test-plugin/artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/plugin.ts'),
+      '@test-plugin/subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/plugin.ts'),
       '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@test': path.resolve(__dirname, './test'),
@@ -105,10 +106,6 @@ export default defineConfig({
         '../topos-plugin-artifact/src/node/index.ts',
       ),
       '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
-      '@topos/plugin-desktop-pet': path.resolve(
-        __dirname,
-        '../topos-plugin-desktop-pet/src/index.ts',
-      ),
       // 通用激活与数据作用域是 Host 的生产 Wire；不得让测试悄悄落回过期 dist。
       '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),

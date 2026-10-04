@@ -47,7 +47,6 @@ import {
   type DesktopAppearance,
   type DesktopConfig,
 } from './desktop-config.js';
-import { readUserPets, type StoredDesktopPet } from '@topos/plugin-desktop-pet';
 import {
   createPluginBackgroundServices,
   type PluginBackgroundServices,
@@ -508,8 +507,6 @@ export class ToposHost {
     await rememberUserName(this.process.home, displayName);
     dropPromptCaches(this.workspaces.values());
   }
-
-  listDesktopPets = (): readonly StoredDesktopPet[] => readUserPets(this.process.home);
 
   /**
    * 本工作区的会话：**内存里活着的 + 盘上留下的**。

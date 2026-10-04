@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import {
   registerExtensionReplayPayload,
   registerModelVisibleEvent,
@@ -10,6 +12,7 @@ import type {
   RegistrationHandle,
   ToposPluginModule,
 } from '@topos/plugin-node-api';
+import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugin-contract';
 import {
   createPluginContributionRegistry,
   type PluginContributionRegistry,
@@ -71,12 +74,13 @@ function eventDescriptorOf(value: unknown): EventContributionDescriptor | undefi
 function registrarFor(
   registry: PluginContributionRegistry,
   plugin: PluginIdentity,
+  manifest: ToposPluginManifest,
   cleanups: Array<() => void | Promise<void>>,
 ): PluginRegistrar {
   const scope = Object.freeze({ kind: 'process' as const, id: 'cli-test', epoch: 1 });
   return {
     plugin,
-    manifest: {} as PluginRegistrar['manifest'],
+    manifest,
     register(kind, id, value, revoke): RegistrationHandle {
       const release = registry.register(plugin, kind, id, value);
       const event = kind === 'event' ? eventDescriptorOf(value) : undefined;
@@ -119,8 +123,15 @@ export async function createOfficialPluginRuntimeFixture(
   for (const key of keys) {
     const selected = PLUGINS[key];
     generation += 1;
-    const plugin = Object.freeze({ id: selected.id, version: '0.0.1', generation });
-    await (selected.module as ToposPluginModule).activate(registrarFor(registry, plugin, cleanups));
+    const manifest = parseToposPluginManifest(
+      await readFile(new URL(`../../../topos-plugin-${key}/package.json`, import.meta.url), 'utf8'),
+    );
+    const plugin = Object.freeze({ id: selected.id, version: manifest.version, generation });
+    registry.beginActivation(plugin, manifest);
+    await (selected.module as ToposPluginModule).activate(
+      registrarFor(registry, plugin, manifest, cleanups),
+    );
+    await registry.completeActivation(plugin);
   }
   return Object.freeze({
     registry,

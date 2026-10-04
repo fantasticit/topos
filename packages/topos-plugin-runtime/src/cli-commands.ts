@@ -1,4 +1,5 @@
 import type { PluginCliCommandContribution } from '@topos/plugin-node-api';
+import type { PluginCliCommandDeclaration } from '@topos/plugin-contract';
 
 import type { PluginContributionRegistry } from './contribution-registry.js';
 
@@ -25,4 +26,24 @@ export function materializePluginCliCommands(
     commands.set(record.id, commandOf(record.value, record.id));
   }
   return commands;
+}
+
+/** 只展示清单声明与当前活跃注册表交集中的命令。 */
+export function materializePluginCliCommandListings(
+  registry: PluginContributionRegistry | undefined,
+): readonly PluginCliCommandDeclaration[] {
+  const commands = materializePluginCliCommands(registry);
+  if (registry === undefined) {
+    return Object.freeze([]);
+  }
+  const listings = registry.list('cli-command').flatMap((record) => {
+    if (!commands.has(record.id)) {
+      return [];
+    }
+    const declaration = registry
+      .manifestOf(record.plugin)
+      ?.declares.cliCommands?.find((candidate) => candidate.id === record.id);
+    return declaration === undefined ? [] : [declaration];
+  });
+  return Object.freeze(listings.sort((left, right) => left.id.localeCompare(right.id)));
 }

@@ -59,6 +59,11 @@
         }
       ],
       "backgroundServices": [],
+      "runs": [
+        {
+          "id": "subagent-runtime"
+        }
+      ],
       "providedSlots": [],
       "consumedSlots": [
         {

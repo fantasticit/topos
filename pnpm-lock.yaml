@@ -726,9 +726,6 @@ importers:
       '@topos/plugin-contract':
         specifier: workspace:*
         version: link:../topos-plugin-contract
-      '@topos/plugin-desktop-pet':
-        specifier: workspace:*
-        version: link:../topos-plugin-desktop-pet
       '@topos/plugin-external-agent':
         specifier: workspace:*
         version: link:../topos-plugin-external-agent
@@ -1347,9 +1344,6 @@ importers:
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api
-      '@topos/plugin-wiki':
-        specifier: workspace:*
-        version: link:../topos-plugin-wiki
     devDependencies:
       '@types/node':
         specifier: ^22.7.4

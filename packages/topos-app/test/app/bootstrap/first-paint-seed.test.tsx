@@ -208,7 +208,7 @@ it('能力清单已到但权威外观读取失败时，不把当前画面写进�
     if (method === 'capability.list') {
       return [];
     }
-    if (method === 'desktop.pet.list') {
+    if (method === 'plugin.call' && params?.method === 'desktop-pet.pets.list') {
       petListingFailed = true;
       throw new Error('宠物清单读取失败');
     }
@@ -247,10 +247,23 @@ it('首轮拉取走完之后，屏幕上这一份被记下来给下一次开机�
             },
           ],
         },
+        {
+          id: 'fixture.desktop-pet',
+          version: '0.0.1',
+          digest: 'sha256:desktop-pet',
+          source: 'bundled',
+          state: 'active',
+          capability: { title: '桌面宠物', description: '桌面宠物', icon: null },
+          controls: ['desktop-pet.pets.list'],
+          surfaces: [],
+        },
       ];
     }
     if (method === 'desktop.settings') {
       return { appearance: { scheme: 'dark' } };
+    }
+    if (method === 'plugin.call' && params?.method === 'desktop-pet.pets.list') {
+      return [];
     }
     return original(method, params);
   };

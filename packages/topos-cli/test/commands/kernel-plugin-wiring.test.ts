@@ -25,6 +25,7 @@ import { runReplLoop } from '@/repl/loop.js';
 
 import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { FakeModel, ModelTurn, TempHome } from '../fixtures/agent-home.js';
+import { subagentPluginContributions } from '../fixtures/plugin-contributions.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
@@ -89,12 +90,14 @@ async function runOnce(
   turns: readonly ModelTurn[] = [saysTurn('好')],
 ): Promise<FakeModel> {
   const model = fakeModel(turns);
+  const pluginContributions = await subagentPluginContributions();
   await runCli(['run', '干点活', '--session', sessionId], SILENT, {
     env: temp.env(),
     now: () => FIXED_TS,
     connect: createInProcessConnector({
       modelTransport: model,
       now: () => FIXED_TS,
+      pluginContributions,
       onPluginNotice: (line: string) => said.push(line),
       ...(pluginTrust === undefined ? {} : { pluginTrust }),
     }),

@@ -155,7 +155,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
       );
       const capabilities = await withCliExternalAgent(
         run,
-        await capabilitiesOf(run, options, responders.ask, channel.emit, enabledPluginIds),
+        await capabilitiesOf(run, options, channel.emit, enabledPluginIds),
         options.env ?? {},
         responders.ask,
         channel.emit,

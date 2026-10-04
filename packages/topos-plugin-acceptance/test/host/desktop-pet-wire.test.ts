@@ -4,6 +4,7 @@ import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/
 import { DESKTOP_PET_INSTALL_TOOL_NAME } from '@topos/plugin-desktop-pet';
 
 import { writeDisabledCapabilities } from '@/capability-state.js';
+import { dispatchControl } from '@/control.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
 import {
@@ -68,6 +69,40 @@ async function toolNames(disabled: boolean): Promise<readonly string[]> {
 }
 
 describe('桌面宠物插件经通用宿主边界接线', () => {
+  it('目录只经真实 plugin.call 提供且 Host 不再暴露旧路由', async () => {
+    const owner = plugins.host.catalog.find((entry) =>
+      entry.manifest.declares.controls.includes('desktop-pet.pets.list'),
+    );
+    if (owner === undefined) {
+      throw new Error('桌面宠物目录 control 未进入真实插件目录。');
+    }
+    await withHost(
+      async (host) => {
+        const current = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'plugin-control',
+          method: 'plugin.call',
+          params: {
+            pluginId: owner.manifest.id,
+            method: 'desktop-pet.pets.list',
+          },
+        });
+        const legacy = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'legacy-control',
+          method: 'desktop.pet.list',
+        });
+
+        expect(current).toMatchObject({ result: [] });
+        expect(legacy).toMatchObject({ error: { data: { code: 'UNKNOWN_METHOD' } } });
+      },
+      {
+        pluginCatalog: plugins.host.catalog,
+        pluginContributions: plugins.host.registry,
+      },
+    );
+  });
+
   it('安装工具只由插件目录贡献，并随能力停用撤销', async () => {
     await expect(toolNames(false)).resolves.toContain(DESKTOP_PET_INSTALL_TOOL_NAME);
     await expect(toolNames(true)).resolves.not.toContain(DESKTOP_PET_INSTALL_TOOL_NAME);

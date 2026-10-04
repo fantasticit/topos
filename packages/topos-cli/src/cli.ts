@@ -19,9 +19,9 @@ import {
   startFilesystemPluginRuntimeHost,
 } from '@topos/plugin-runtime';
 
-import { dispatch, type DispatchDeps } from './commands/dispatch.js';
+import { dispatch, type DispatchDeps, USAGE } from './commands/dispatch.js';
 import { parseArgs } from './commands/args.js';
-import { dispatchPluginCliCommand } from './commands/plugin-command.js';
+import { dispatchPluginCliCommand, pluginCommandUsage } from './commands/plugin-command.js';
 import { openProcess } from './commands/runtime.js';
 import { resolveHome, resolveSettings } from './commands/settings.js';
 import { EXIT_CODES } from './exit-codes.js';
@@ -140,6 +140,7 @@ export async function runCli(
         io,
         env: runEnv,
         pluginContributions: plugins.registry,
+        usage: pluginCommandUsage(USAGE, plugins.registry),
         ...rest,
       });
     } finally {

@@ -6,11 +6,24 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import plugin from '@/plugin.js';
-import { WIKI_IMAGE_UNDERSTANDING_SLOT } from '@topos/plugin-wiki/image-understanding-slot';
 import { IMAGE_UNDERSTANDING_TOOL_NAME } from '@/types.js';
 
+const FIXTURE_SLOT = '@fixture/optional-image-understanding';
+
+function fixtureRegistrar(
+  register: PluginRegistrar['register'],
+  consumedSlots: readonly unknown[] = [{ id: FIXTURE_SLOT }],
+): PluginRegistrar {
+  return {
+    manifest: {
+      declares: { consumedSlots },
+    },
+    register,
+  } as unknown as PluginRegistrar;
+}
+
 describe('统一插件入口', () => {
-  it('只注册清单声明的图像理解工具贡献', async () => {
+  it('注册图像理解工具及清单声明的可选槽贡献', async () => {
     const register = vi.fn<PluginRegistrar['register']>(
       () =>
         ({
@@ -22,17 +35,14 @@ describe('统一插件入口', () => {
         }) satisfies RegistrationHandle,
     );
 
-    await plugin.activate({ register } as unknown as PluginRegistrar);
+    await plugin.activate(fixtureRegistrar(register));
 
     expect(register).toHaveBeenCalledTimes(2);
     expect(register.mock.calls[0]?.slice(0, 2)).toEqual(['tool', IMAGE_UNDERSTANDING_TOOL_NAME]);
     expect(register.mock.calls[0]?.[2]).toEqual({
       toolExtension: expect.any(Function),
     });
-    expect(register.mock.calls[1]?.slice(0, 2)).toEqual([
-      'consumed-slot',
-      WIKI_IMAGE_UNDERSTANDING_SLOT,
-    ]);
+    expect(register.mock.calls[1]?.slice(0, 2)).toEqual(['consumed-slot', FIXTURE_SLOT]);
     expect(register.mock.calls[1]?.[2]).toEqual({ isAvailable: expect.any(Function) });
     const provider = register.mock.calls[1]?.[2] as {
       isAvailable: (config: unknown) => boolean;
@@ -45,5 +55,21 @@ describe('统一插件入口', () => {
         },
       }),
     ).toBe(true);
+  });
+
+  it.each([
+    ['没有声明', []],
+    ['声明多个', [{ id: FIXTURE_SLOT }, { id: FIXTURE_SLOT }]],
+    ['声明为 null', [null]],
+    ['声明为数组', [[{ id: FIXTURE_SLOT }]]],
+    ['声明为字符串', [FIXTURE_SLOT]],
+    ['声明缺少 id', [{}]],
+    ['声明空白 id', [{ id: '  ' }]],
+  ] as const)('拒绝 consumed slot %s，且不留下部分注册', (_scenario, consumedSlots) => {
+    const register = vi.fn<PluginRegistrar['register']>();
+
+    expect(() => plugin.activate(fixtureRegistrar(register, consumedSlots))).toThrow(TypeError);
+
+    expect(register).not.toHaveBeenCalled();
   });
 });

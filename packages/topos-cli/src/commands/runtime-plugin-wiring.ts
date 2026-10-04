@@ -6,9 +6,7 @@
  * （壳、沙箱、专家、技能名称、图像外发），把结论递进来；这边只做**纯粹的拼装**，
  * 不读盘、不探测、不 await——这也是本文件里所有入参都是算好的值的原因。
  */
-import { randomUUID } from 'node:crypto';
-
-import type { AgentConfig, InputResponder, ToolExtension, WorkspaceContext } from '@topos/core';
+import type { AgentConfig, ToolExtension, WorkspaceContext } from '@topos/core';
 import {
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
@@ -35,12 +33,6 @@ import {
   type MemoryConfig,
 } from '@topos/plugin-memory';
 import { createFileMemoryMutationCoordinator } from '@topos/plugin-memory/node';
-import {
-  SUBAGENT_CONFIG_KEY,
-  subagentAgentExtension,
-  subagentPromptFlags,
-  subagentPromptVars,
-} from '@topos/plugin-subagent';
 import {
   TEAM_CONFIG_KEY,
   teamAgentExtension,
@@ -72,11 +64,6 @@ import {
 } from '@topos/plugin-runtime';
 
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
-import type { ExpertSuite } from './expert-team.js';
-import {
-  DEFAULT_RETRYABLE_FAILURE_BUDGET,
-  DEFAULT_TOOL_FAILURE_BUDGET,
-} from './runtime-options.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-contributions.js';
 
 /**
@@ -96,16 +83,14 @@ function agentExtensionsWithCatalog(
 ): NonNullable<AgentConfig['agentExtensions']> {
   return catalog.catalogActive
     ? catalog.agentExtensions
-    : [workAgentExtension(), subagentAgentExtension(), teamAgentExtension()];
+    : [workAgentExtension(), teamAgentExtension()];
 }
 
 function capabilitySwitches(env: EnvTable): {
   readonly workflow: boolean;
-  readonly subagent: boolean;
 } {
   return {
     workflow: capabilityEnabled(env, ENV_KEYS.workflow),
-    subagent: capabilityEnabled(env, ENV_KEYS.subagent),
   };
 }
 
@@ -183,7 +168,6 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
      * `work && (permission || ask)` 逐字同义。
      */
     [APPROVAL_PROMPT_FLAG]: input.work,
-    ...subagentPromptFlags({ extensions }),
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
     /*
@@ -219,8 +203,11 @@ function memoryConfigOf(
   };
 }
 
-function materializedCatalogOf(contributions: PluginContributionRegistry | undefined) {
-  return materializeAgentContributions(contributions);
+function materializedCatalogOf(
+  contributions: PluginContributionRegistry | undefined,
+  enabledPluginIds: ReadonlySet<string> | undefined,
+) {
+  return materializeAgentContributions(contributions, enabledPluginIds);
 }
 
 /**
@@ -253,15 +240,6 @@ export function pluginWiringOf(
   team: TeamRuntimeConfig | undefined,
   lifecycleId: string,
   job: NonNullable<WorkConfig['job']>,
-  maxTurns: number,
-  /**
-   * 这一次的专家：**来源与数量一起递进来**（数一遍要 await，而本函数
-   * 是同步的），两样必须出自同一个对象——`expertSuiteOf` 保证了这一点。
-   *
-   * 清单此前是 core 闭集里的一个变量，而唯一插值到它的 `66-subagent.md` 随子代理
-   * 外置走了——节走了变量就得跟着走，否则核心那份兜底值会压掉这里递进来的真值。
-   */
-  experts: ExpertSuite,
   /**
    * 这一次可发现的技能名称。**与专家那一栏同一条理由**（列表要 await，本函数是同步的）。
    *
@@ -304,22 +282,11 @@ export function pluginWiringOf(
    * 它的**输出**，不是入参）。
    */
   derivedWritableRoots: readonly string[] | undefined,
-  /**
-   * 本次运行的提问应答通道。**`subagent_start` 用它在派发之前问用户一句**
-   * （展示专家名与任务说明全文）。
-   *
-   * 递的是 `respondersOf(channel).ask`——与技能安装工具、插件运行附件的提问
-   * 用的是同一个：另造一份的话，那道题会走一条界面不认识的通道。
-   *
-   * **非交互模式不需要在这里判**：那时 `drive.ts` 的 `onPrompt` 缺席，这条通道如实回
-   * `unavailable`，而工具面把它当作"这一档确认不存在"照常派（理由写在 `tools.ts` 的
-   * `dispatchRefusal` 上）。在这里改成条件递，等于把同一件事判两遍。
-   */
-  ask: InputResponder,
   pluginContributions?: PluginContributionRegistry,
+  enabledPluginIds?: ReadonlySet<string>,
 ): Partial<AgentConfig> {
-  const catalog = materializedCatalogOf(pluginContributions);
-  const { workflow, subagent } = capabilitySwitches(env);
+  const catalog = materializedCatalogOf(pluginContributions, enabledPluginIds);
+  const { workflow } = capabilitySwitches(env);
   /*
    * 上下文窗口。**与状态栏、`/context` 读同一句解析**（`contextWindowOf`）：
    * 各写一份的话，"什么算配了"会有两个答案，而分岔的现象是百分比显示得好好的、
@@ -341,56 +308,6 @@ export function pluginWiringOf(
   const platformExtensions = {
     ...(work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     ...workflowExtensionConfig(workflow, workspace),
-    ...(subagent
-      ? {
-          [SUBAGENT_CONFIG_KEY]: {
-            experts: experts.source,
-            /*
-             * **专家自己的那份正文递下去**（`topos-expert-market` 已知口子 ⑧）。
-             * 少这一行，一个专家包里的成员被派出去时用的仍是宿主的人格，
-             * 而它自己那几百行正文一个字都到不了模型。
-             */
-            definitions: experts.definitions,
-            lifecycleId,
-            newId: () => randomUUID(),
-            // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
-            // 而父代理拿回的会是一份没做完却看着像结论的东西。
-            maxTurns,
-            /*
-             * **失败预算同理，而且这里比父代理更要紧。**
-             *
-             * 实测事故的现场正是子代理：一个只读专家换了十几种写法去写文件，
-             * 第 12 次撞满库的缺省预算，一份已经做完的摘要当垃圾丢掉。父代理调大了
-             * 而这里不调，那次事故原样保留。
-             */
-            maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
-            maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,
-            /*
-             * **派发之前问用户一句**（展示专家名与任务说明全文）。
-             *
-             * 与桌面宿主同一条：任务说明是子代理唯一的输入，而用户此前对它零可见性。
-             * 交互模式下终端上会摆出那道题；非交互模式下这条通道如实回 `unavailable`，
-             * 工具面把它当作"这一档确认不存在"照常派——两种模式的差别因此是明确的降级，
-             * 不是"脚本里派不动人"。
-             */
-            ask,
-            /*
-             * **派生运行的额外可写根，由调用方算好递进来。**
-             *
-             * `childAgentConfig` 把这一格**整个换掉、不继承父代理那一份**，于是漏了
-             * 这一行的后果有两个方向，两个都不响：一个 `workspace-write` 的子代理
-             * 跑 `npm install` 会当场 `EPERM`（`~/.npm` 不在它的可写根里了，正是
-             * `defaultWritableRootsFor` 上记着的那个故障），而一个只读的子代理
-             * 手里那两件交付工具调用了必然失败。
-             *
-             * **与桌面宿主同一份算法**（`ensureArtifactLandingRoots` + 同一个
-             * `defaultWritableRootsFor`）：两个组合根在这件事上分家的现象是
-             * "命令行里交得出、客户端里交不出"，而两边的代码都看不出哪儿错了。
-             */
-            extraWritableRoots: derivedWritableRoots,
-          },
-        }
-      : {}),
     /*
      * 成员那一侧同一份（理由见上面子代理那一格）。这个宿主今天没有工作项执行体、
      * 因而不真的起成员，但配置该是对的那一份——等哪天接上执行体，缺的那一格
@@ -533,7 +450,7 @@ export function pluginWiringOf(
     promptContext: {
       flags: promptFlagsOf({
         pluginPromptFlags,
-        catalogPromptFlags: catalogPluginPromptsOf(pluginContributions).flags,
+        catalogPromptFlags: catalogPluginPromptsOf(pluginContributions, enabledPluginIds).flags,
         extensions,
         work,
         workflow,
@@ -543,7 +460,6 @@ export function pluginWiringOf(
        * 重名闸保证不会被兜底值压掉。
        */
       vars: {
-        ...subagentPromptVars(experts.count),
         ...teamPromptVarsOf({ extensions }),
         ...pluginRun.promptVars,
       },

@@ -138,7 +138,7 @@ export async function handleExternalAgent(
     throw new Error('请先停止执行或等待任务完成，再审阅差异。');
   }
   if (method === 'external-agent.diff') {
-    return runtime.diffTask(task.directory, optionalString(params, 'targetBranch'));
+    return runtime.diffTask(id, owner, optionalString(params, 'targetBranch'), scope.workspaceId);
   }
   if (method === 'external-agent.merge') {
     return runtime.mergeTask(

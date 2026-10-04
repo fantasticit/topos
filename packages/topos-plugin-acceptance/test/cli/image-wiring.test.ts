@@ -228,6 +228,27 @@ async function sectionsOf(env: Readonly<Record<string, string>>): Promise<readon
 }
 
 describe('指派了图像理解模型的机器', () => {
+  it('Wiki owner 缺席时图像理解贡献仍激活，并明确报告可选依赖降级', () => {
+    expect(pluginHost.catalog.some((entry) => entry.manifest.id === '@topos/plugin-wiki')).toBe(
+      false,
+    );
+    const imageUnderstanding = pluginHost.catalog.find(
+      (entry) => entry.manifest.id === '@topos/plugin-image-understanding',
+    );
+    expect(imageUnderstanding).toMatchObject({
+      state: 'degraded',
+      code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
+    });
+    expect(
+      pluginHost.registry
+        .list('tool')
+        .some(
+          (record) =>
+            record.plugin.id === imageUnderstanding?.manifest.id && record.id === 'image_describe',
+        ),
+    ).toBe(true);
+  });
+
   it('工具表里有 image_describe，而装配面里没有任何一节是这个包贡献的', async () => {
     const temp = home();
     await plantProfile(temp, { understanding: true });

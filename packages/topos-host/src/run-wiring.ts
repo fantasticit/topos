@@ -16,11 +16,9 @@
  * `promptContext` 这四个键**各只由本文件的一个函数产出**，合并发生在函数体内，
  * 一眼看得全。
  */
-import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 import {
-  expertDefinitionsOf,
   expertsWithPlugins,
   embeddingProviderFor,
   promptCompletionFor,
@@ -64,11 +62,6 @@ import {
 } from '@topos/plugin-memory';
 import { createNodeMemoryPersistence } from '@topos/plugin-memory/node';
 import {
-  SUBAGENT_CONFIG_KEY,
-  subagentPromptFlags,
-  subagentPromptVars,
-} from '@topos/plugin-subagent';
-import {
   TEAM_ADMIN_CONFIG_KEY,
   TEAM_CONFIG_KEY,
   teamPromptFlags,
@@ -99,6 +92,7 @@ import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
   materializePluginRunContributions,
+  pluginRunNeedsDelegatedWritableRoots,
 } from '@topos/plugin-runtime';
 import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
 import { pluginIdsForEnabledCapabilities } from './enabled-plugin-set.js';
@@ -214,7 +208,6 @@ export { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from './context-config.js';
 interface WiringFacts {
   readonly work: boolean;
   readonly workflow: boolean;
-  readonly subagent: boolean;
   readonly team: TeamRuntimeConfig | undefined;
   /**
    * 团队这一块装不装。**与 `team` 分开是必需的**：管理面要在"还没有团队"的时候
@@ -231,9 +224,8 @@ interface WiringFacts {
    * 这一次装配面对的那批专家：**工作区 > 用户级 > 包自带 > 内核插件**。
    *
    * 前三层是 core 在 `openWorkspaceContext` 里叠好的（`workspace.experts`），插件那一层
-   * 由本文件叠在最下面。放在 facts 上是因为**有三个消费者**：团队拿它校验成员、
-   * 子代理拿它当来源、那一节提示词拿它算清单。三处各叠一遍必然漂移，而漂移的现象是
-   * "清单里有、`subagent_start` 取不到"——那不报错。
+   * 由本文件叠在最下面。放在 facts 上是因为团队与通用插件运行上下文都要消费同一来源；
+   * 子代理自己的来源与提示词数量随后由同一份 run contribution 原子物化。
    *
    * **顺序与撞车的处置在 core 的 `composition/plugin-experts.ts`**，两个组合根共用一份。
    */
@@ -249,16 +241,6 @@ interface WiringFacts {
   readonly expertPackages: readonly LoadedExpertPackage[];
   /** 当前会话选中的专家包标识；插件自行决定是否消费。 */
   readonly selectedExpertPackageId?: string | undefined;
-  /**
-   * 专家包带来的那些**正文**，按专家名索引（`agents/<name>.md` 的整篇）。
-   *
-   * 与 `experts` 分开是因为它们进的是 `AgentConfig` 上完全不同的两处：那一份答
-   * 「以什么身份去干」（工具面 / 模式 / 档位），这一份答「它是谁、它怎么干活」，
-   * 而后者**进不了 `ExpertConfig`**——core 的 `expert/types.ts` 那条：配置是数据不是
-   * 代码。少了它，派出去的专家用的仍是这个宿主的人格（`05-persona.md` 那节），
-   * 而**没有任何一处会报错**。
-   */
-  readonly expertDefinitions: ReadonlyMap<string, AgentDefinition>;
   /**
    * **被召唤那一位的正文**（`topos-expert-market` D4 / 第 8 步）。
    *
@@ -335,30 +317,28 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * 绑定资源。分开读取会让同一轮装配落在不同快照上。
    */
   const models = await modelResourcesOf(input, blocks, enabled);
+  const enabledPluginIds = pluginIdsForEnabledCapabilities(input.host, enabled);
   /*
    * **同一次装配算一次**，子代理与团队成员共用这一份：各算各的那天，两种派生运行会拿到
    * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
    * 里引用不到自己的字段，而 `teamRuntimeOf` 就在那个字面量里。
    *
-   * **没人要派出去就不算**：这个函数会建目录，而一次既不派成员也不派子代理的运行凭空
-   * 多出 `out/` 与 `drafts/` 两个空目录，是一件对着用户的工作区说不清的事。
+   * **没有 runnable owner 声明需求就不算**：这个函数会建目录，目录的出现必须能追溯到
+   * 当前插件目录里的通用资源声明，不能由宿主猜测某个能力开关或会话类型。
    *
-   * **判据贴着两个消费者，而不是按能力开关判**：子代理那格键在 `enabled.has('subagent')`
-   * 上，团队那格要求「这次召唤的就是一支团队」（`teamRuntimeOf` 第一行）。按
-   * `enabled.has('team')` 判的话，"团队这块开着、这次根本没召唤团队"的运行仍然会白建
-   * 两个目录，而那正是这一条要避免的事。
-   *
-   * **它仍然不是逐字相等**，如实记着：团队那格真正的门槛还多两道（能力块装着、且团章
-   * 真的读得出来）。第一道由上面的 `assertSummonCapable` 提前抛掉、够不到；第二道漏下来
-   * 的后果只是"召唤了一支读不出团章的团"时白建两个空目录。够不着的那道与只多两个空
-   * 目录的那道，都不值得把这一行写成三段判断。
+   * **判据来自最终 runnable 插件的 run contribution**：平台只汇总通用资源需求，既不
+   * 识别能力 key，也不从会话里猜某一种领域运行。依赖策略关掉、加载失败或未激活的插件
+   * 不在 `enabledPluginIds`，因此不能凭一条环境变量让平台提前创建目录。
    *
    * **不给就是 `undefined` 而不是空表**，理由只有一条：**与命令行那侧同一个形状**。
    * 不是因为下游分得开——`resolveSandboxPolicy` 对入参 `undefined` 与 `[]` 产出的策略
    * 对象逐字节相同（`policy.ts` 里那句"空表与不声明不是一回事"说的是它的**输出**，
    * 不是入参）。同一件事在两个组合根上写成两种形状，才是下一次分叉的入口。
    */
-  const derivesRuns = enabled.has('subagent') || summon.ref?.kind === 'team';
+  const derivesRuns = pluginRunNeedsDelegatedWritableRoots(
+    input.host.pluginContributions,
+    enabledPluginIds,
+  );
   const derivedWritableRoots = derivesRuns
     ? await derivedWritableRootsOf(input.host.process.homedir, input.workspace.scope.root)
     : undefined;
@@ -368,19 +348,11 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
   return {
     experts,
     derivedWritableRoots,
-    expertDefinitions: expertDefinitionsOf(packages),
     expertPackages: packages,
     ...(summon.ref === undefined ? {} : { selectedExpertPackageId: summon.ref.id }),
     ...(summon.persona === undefined ? {} : { persona: summon.persona }),
     work: enabled.has('work'),
     workflow: enabled.has('workflow'),
-    /*
-     * **团队运行只开放成员执行路径。** 名册里的稳定专家标识同时也是普通子代理能解析的
-     * 标识；两条路并存时，模型可能把用户明确点名的团队成员交给 `subagent_start`，
-     * 工作确实启动了，但团队工作项、黑板与活动面板全部不知道它。这里让两条执行语义
-     * 互斥：没有团队时保留普通子代理，召集团队后只能通过成员工作项分发。
-     */
-    subagent: enabled.has('subagent') && team === undefined,
     /*
      * 团队还多三层：块开着、这次会话真的点了名、**且点的是一个团队**。关掉这一块时
      * 连管理面（`team_create` / `expert_create`）也不装——只关黑板、留着管理面的话，
@@ -402,7 +374,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * "许不许用"，模型指派那一格答"用哪个模型"。关掉即整块不装——外发造出来也没人接。
      */
     ...models,
-    enabledPluginIds: pluginIdsForEnabledCapabilities(input.host, enabled),
+    enabledPluginIds,
   };
 }
 
@@ -485,54 +457,6 @@ function extensionsOf(
           },
         }
       : {}),
-    ...(facts.subagent
-      ? {
-          [SUBAGENT_CONFIG_KEY]: {
-            // **这次真正装上的那一份**（含插件贡献的），与下面那份清单同一个对象。
-            experts: facts.experts,
-            /*
-             * **专家自己的那份正文递下去**（`topos-expert-market` 已知口子 ⑧）。
-             *
-             * 少这一行，一个专家包里的成员被派出去时用的仍是本宿主的
-             * `05-persona.md`（「你是 Topos，用户的智能管家」），而它自己那几百行
-             * 正文一个字都到不了模型——`agent-file.ts` / `personaOverrideOf` /
-             * `AgentConfig.expert.definition` 整条链因此曾经产线零调用者。
-             */
-            definitions: facts.expertDefinitions,
-            lifecycleId: host.lifecycleId,
-            newId: () => randomUUID(),
-            // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
-            // 而父代理拿回的会是一份没做完却看着像结论的东西。
-            maxTurns: DEFAULT_TURN_BUDGET,
-            /*
-             * **失败预算同理，而且这里比父代理更要紧。**
-             *
-             * 实测事故的现场正是子代理：一个只读专家换了十几种写法去写文件，
-             * 第 12 次撞满库的缺省预算，一份已经做完的摘要当垃圾丢掉。父代理调大了
-             * 而这里不调，那次事故原样保留。
-             */
-            maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
-            maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,
-            /*
-             * **派发之前问用户一句**（展示专家名与任务说明全文）。
-             *
-             * 任务说明是子代理唯一的输入，而用户此前对它零可见性——等他在界面上看到
-             * 那张卡片，说明早就发出去了。
-             *
-             * **递的是上面那一个 `ask`**（技能安装与外观那几件工具用的同一个）：
-             * 另造一份的话，弹窗会走一条界面不认识的通道。不递即整档确认不存在，
-             * 行为与这一档落地之前一字不差。
-             */
-            ask: input.ask,
-            /*
-             * **只读的子代理也要交得出产出**，与团队成员那一侧同一条裁决
-             * （整段理由在 `ChildSessionStarterOptions.extraWritableRoots` 上）。
-             * 目录名与下面 `teamRuntimeOf` 那一份**同源**，理由见那里。
-             */
-            extraWritableRoots: facts.derivedWritableRoots,
-          },
-        }
-      : {}),
     ...(facts.team === undefined ? {} : { [TEAM_CONFIG_KEY]: facts.team }),
     /*
      * **管理面与团队身份分开给**：它要在"还没有团队"的时候就在，否则模型永远召集
@@ -603,7 +527,6 @@ function promptFlagsOf(
     ...catalogFlags,
     [WORKFLOW_PROMPT_FLAG]: facts.workflow,
     [MEMORY_PROMPT_FLAG]: true,
-    ...subagentPromptFlags({ extensions }),
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
     /*
@@ -718,7 +641,9 @@ async function pluginWiringOf(
     input.host.pluginContributions,
     {
       workspace: input.workspace,
+      experts: facts.experts,
       expertPackages: facts.expertPackages,
+      delegatedWritableRoots: facts.derivedWritableRoots,
       ...(facts.selectedExpertPackageId === undefined
         ? {}
         : { selectedExpertPackageId: facts.selectedExpertPackageId }),
@@ -736,11 +661,7 @@ async function pluginWiringOf(
     input.host.pluginContributions,
     facts.enabledPluginIds,
   );
-  /*
-   * 平台拥有的专家面只递数量；插件自己的名称索引与正文来源由同一份 `run` 贡献原子产出。
-   * Host 不再知道哪一个插件需要目录、命名空间或提示词变量。
-   */
-  const expertCount = (await facts.experts.list()).length;
+  // 名称索引、正文来源与提示词变量由各插件从上面的通用事实原子物化。
   /*
    * **三方插件那一批标志**。与上面那两问走同一个 `state.full` 承诺，因此这一行不多
    * 起一遍 `import()`、也不多问一次授信。
@@ -827,7 +748,6 @@ async function pluginWiringOf(
        * 重名闸保证不会被兜底值压掉。
        */
       vars: {
-        ...subagentPromptVars(expertCount),
         ...teamPromptVarsOf({ extensions }),
         ...pluginRun.promptVars,
       },

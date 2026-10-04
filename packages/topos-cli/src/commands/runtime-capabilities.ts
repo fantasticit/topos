@@ -22,7 +22,6 @@ import type {
   AgentConfig,
   AgentEventSink,
   AuxiliaryModelTransportFactory,
-  InputResponder,
   RunContext,
   UsageField,
   WorkspaceContext,
@@ -35,15 +34,17 @@ import {
   type CommandBlocker,
 } from '@topos/core/deploy';
 import { draftsDirnameOf, outputDirnameOf } from '@topos/plugin-artifact';
-import type { TeamRuntimeConfig } from '@topos/plugin-team';
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
-import { materializePluginRunContributions } from '@topos/plugin-runtime';
+import {
+  materializePluginRunContributions,
+  pluginRunNeedsDelegatedWritableRoots,
+} from '@topos/plugin-runtime';
 
-import { ENV_KEYS, capabilityEnabled, type EnvTable } from './config.js';
+import { ENV_KEYS, capabilityEnabled } from './config.js';
 import { expertSuiteOf, teamSuiteOf } from './expert-team.js';
-import { DEFAULT_TURN_BUDGET, type TurnRunOptions } from './runtime-options.js';
+import type { TurnRunOptions } from './runtime-options.js';
 import {
   CLI_ARTIFACT_CONFIG,
   pluginWiringOf,
@@ -109,7 +110,6 @@ async function modelPortsOf(
 export async function capabilitiesOf(
   run: RunContext,
   options: TurnRunOptions,
-  ask: InputResponder,
   emit: AgentEventSink,
   enabledPluginIds?: ReadonlySet<string>,
 ): Promise<Partial<AgentConfig>> {
@@ -162,11 +162,18 @@ export async function capabilitiesOf(
   const team = capabilityEnabled(env, ENV_KEYS.team)
     ? await teamSuiteOf(workspace, env, experts.source)
     : undefined;
+  const contributionDerivesRuns = pluginRunNeedsDelegatedWritableRoots(
+    options.pluginContributions,
+    enabledPluginIds,
+  );
+  const delegatedWritableRoots = await derivedWritableRootsOf(workspace, contributionDerivesRuns);
   const pluginRun = await materializePluginRunContributions(
     options.pluginContributions,
     {
       workspace,
+      experts: experts.source,
       expertPackages: experts.packages,
+      delegatedWritableRoots,
     },
     enabledPluginIds,
   );
@@ -189,8 +196,6 @@ export async function capabilitiesOf(
         env: agentEnv,
         shell: shell.argv,
       },
-      options.maxTurns ?? DEFAULT_TURN_BUDGET,
-      experts,
       // 配置口袋与提示词变量由同一次 run 贡献原子产出，不能分两条协议读取。
       pluginRun,
       options.pluginTools ?? [],
@@ -219,16 +224,9 @@ export async function capabilitiesOf(
        * 读盘（两个落点必须先建出来，否则 Linux 的 bwrap 后端对不存在的 `--bind`
        * source 直接 `die()`，那一轮的每条命令都起不来）。
        */
-      await derivedWritableRootsOf(workspace, env, team),
-      /*
-       * **派子代理之前问用户那一句走的通道**，与上面技能安装那件工具是同一个。
-       *
-       * 另造一份的话，那道题会走一条界面不认识的通道（与桌面宿主同一条规矩）。
-       * 非交互模式下它如实回 `unavailable`，工具面据此照常派——那一档确认不存在，
-       * 不是被否决。
-       */
-      ask,
+      delegatedWritableRoots,
       options.pluginContributions,
+      enabledPluginIds,
     ),
     /*
      * **壳由宿主解析**（`topos-windows-runnable` D-W1）。
@@ -301,8 +299,8 @@ export const COMMAND_STILL_AVAILABLE = '读写文件与检索不受影响。';
  * 不继承父代理那一份（那一份是为"用户直接在对话的那个 agent"开的）。这里显式重算，
  * 于是"派生运行能写哪儿"只有这一个答案。
  *
- * **两块都没装就返回 `undefined`**：这个函数会建目录，一次既不派子代理也没有团队的
- * 运行凭空多出两个空目录是解释不了的事。
+ * **没有 runnable owner 声明需求就返回 `undefined`**：这个函数会建目录，目录的出现
+ * 必须能追溯到最终插件目录里的通用资源声明，不能由组合根猜测某个领域开关。
  *
  * 给 `undefined` 而不是空表，理由只有一条：**与桌面宿主同一个形状**。不是因为下游
  * 分得开——`resolveSandboxPolicy` 对入参 `undefined` 与 `[]` 产出的策略对象逐字节相同
@@ -310,10 +308,9 @@ export const COMMAND_STILL_AVAILABLE = '读写文件与检索不受影响。';
  */
 async function derivedWritableRootsOf(
   workspace: WorkspaceContext,
-  env: EnvTable,
-  team: TeamRuntimeConfig | undefined,
+  derivesRuns: boolean,
 ): Promise<readonly string[] | undefined> {
-  if (!capabilityEnabled(env, ENV_KEYS.subagent) && team === undefined) {
+  if (!derivesRuns) {
     return undefined;
   }
   return ensureDerivedWritableRoots({

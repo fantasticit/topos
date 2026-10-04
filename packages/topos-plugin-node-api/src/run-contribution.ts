@@ -1,6 +1,7 @@
 import type {
   AgentConfig,
   AgentEventSink,
+  ExpertSource,
   InputResponder,
   LoadedExpertPackage,
   RunContext,
@@ -11,8 +12,12 @@ import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 /** 一次 agent 运行向所有插件公开的领域无关事实；平台不解释插件如何使用这些资产。 */
 export interface PluginRunContext {
   readonly workspace: WorkspaceContext;
+  /** 本轮可解析的专家来源；插件按需消费，平台不解释专家的领域语义。 */
+  readonly experts: ExpertSource;
   readonly expertPackages: readonly LoadedExpertPackage[];
   readonly selectedExpertPackageId?: string | undefined;
+  /** 平台已授权给派生执行体的额外可写根；不给即没有额外授权。 */
+  readonly delegatedWritableRoots?: readonly string[] | undefined;
 }
 
 /** 插件对本轮配置口袋与提示词变量的原子投影。 */
@@ -53,6 +58,12 @@ export interface PluginRunPreparation {
 }
 
 export interface PluginRunContribution {
+  /** 物化前就能裁决的平台资源需求；组合根只按最终启用贡献汇总，不识别插件 id。 */
+  readonly platformNeeds?:
+    | {
+        readonly delegatedWritableRoots?: boolean | undefined;
+      }
+    | undefined;
   materialize(
     context: PluginRunContext,
   ): PluginRunMaterialization | Promise<PluginRunMaterialization>;

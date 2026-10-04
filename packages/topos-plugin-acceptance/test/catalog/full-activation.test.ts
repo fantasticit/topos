@@ -13,6 +13,18 @@ import {
 let catalogRoot = '';
 let pluginHost: PluginRuntimeHost;
 
+function soleDeclaredSlotId(entries: readonly unknown[]): string | undefined {
+  if (entries.length !== 1) {
+    return undefined;
+  }
+  const [candidate] = entries;
+  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+    return undefined;
+  }
+  const id = (candidate as Readonly<Record<string, unknown>>).id;
+  return typeof id === 'string' && id.trim() !== '' ? id : undefined;
+}
+
 beforeAll(async () => {
   const workspaceRoot = path.resolve(process.cwd(), '../..');
   catalogRoot = await mkdtemp(path.join(tmpdir(), 'topos-full-plugin-catalog-'));
@@ -51,5 +63,21 @@ describe('随发行物提供的完整 CLI 插件目录', () => {
     });
 
     expect(malformed).toEqual([]);
+  });
+
+  it('图像理解从发行清单读取可选 consumed slot 并完成真实注册', () => {
+    const imageUnderstanding = pluginHost.catalog.find(
+      (entry) => entry.manifest.id === '@topos/plugin-image-understanding',
+    );
+    const declaredSlot = soleDeclaredSlotId(
+      imageUnderstanding?.manifest.declares.consumedSlots ?? [],
+    );
+    const registeredSlots = pluginHost.registry
+      .list('consumed-slot')
+      .filter((record) => record.plugin.id === imageUnderstanding?.manifest.id)
+      .map((record) => record.id);
+
+    expect(declaredSlot).not.toBeUndefined();
+    expect(registeredSlots).toEqual([declaredSlot]);
   });
 });
