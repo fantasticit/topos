@@ -256,6 +256,9 @@ importers:
       '@topos/plugin-artifact':
         specifier: workspace:*
         version: link:../topos-plugin-artifact
+      '@topos/plugin-contract':
+        specifier: workspace:*
+        version: link:../topos-plugin-contract
       '@topos/plugin-context':
         specifier: workspace:*
         version: link:../topos-plugin-context

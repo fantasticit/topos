@@ -31,7 +31,7 @@ it('恢复失败可重试，清理失败也释放监督器与会话；原生列�
     );
     const session = await runtime.openSession('workspace', 'external');
     vi.spyOn(ExternalManager.prototype, 'dispose').mockRejectedValue(new Error('DISPOSE_FAILED'));
-    await expect(host.closeExternalAgents()).rejects.toThrow('插件作用域释放失败');
+    await expect(host.closeExternalAgents()).rejects.toBeInstanceOf(AggregateError);
     expect(supervisor.dispose).not.toHaveBeenCalled();
     expect(session.disposed).toBe(true);
   } finally {

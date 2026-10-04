@@ -141,42 +141,60 @@ export async function interruptOwnedTasks(
   eligible: (task: ExternalTask) => boolean,
   reason: string,
 ): Promise<void> {
+  const failures: unknown[] = [];
   for (const entry of await repository.list()) {
-    let removed: readonly TaskInstruction[] = [];
-    const task = await repository.mutate(entry.id, async (latest) => {
-      if (
-        !eligible(latest) ||
-        latest.deliveryBlocked ||
-        (!['running', 'queued', 'awaiting-authorization'].includes(latest.status) &&
-          latest.queue.length === 0)
-      ) {
-        return latest;
-      }
-      removed = [...latest.queue, ...(latest.current === undefined ? [] : [latest.current])];
-      const rest = { ...latest };
-      delete rest.current;
-      return repository.save(
-        {
-          ...rest,
-          status: 'interrupted',
-          queue: [],
-          settlements: [
-            ...(latest.settlements ?? []),
-            ...removed.map((instruction) => ({ instruction, status: 'cancelled' as const })),
-          ],
-          error: reason,
-          cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
-          revision: latest.revision + 1,
-          updatedAt: Date.now(),
-        },
-        { kind: 'state', at: Date.now(), data: { status: 'interrupted', reason } },
-      );
-    });
-    if (removed.length === 0) {
-      continue;
+    try {
+      await interruptOwnedTask(repository, options, eligible, reason, entry.id);
+    } catch (error) {
+      failures.push(error);
     }
-    const work = await (options.repairWork ?? options.work)(task);
-    await settlePending(repository, task, work);
-    await options.audit(task, 'external-agent.interrupted', 'failed');
   }
+  if (failures.length > 0) {
+    throw new AggregateError(failures, '外部任务批量中断未全部完成。');
+  }
+}
+
+async function interruptOwnedTask(
+  repository: TaskRepository,
+  options: ExternalManagerOptions,
+  eligible: (task: ExternalTask) => boolean,
+  reason: string,
+  id: string,
+): Promise<void> {
+  let removed: readonly TaskInstruction[] = [];
+  const task = await repository.mutate(id, async (latest) => {
+    if (
+      !eligible(latest) ||
+      latest.deliveryBlocked ||
+      (!['running', 'queued', 'awaiting-authorization'].includes(latest.status) &&
+        latest.queue.length === 0)
+    ) {
+      return latest;
+    }
+    removed = [...latest.queue, ...(latest.current === undefined ? [] : [latest.current])];
+    const rest = { ...latest };
+    delete rest.current;
+    return repository.save(
+      {
+        ...rest,
+        status: 'interrupted',
+        queue: [],
+        settlements: [
+          ...(latest.settlements ?? []),
+          ...removed.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+        ],
+        error: reason,
+        cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
+        revision: latest.revision + 1,
+        updatedAt: Date.now(),
+      },
+      { kind: 'state', at: Date.now(), data: { status: 'interrupted', reason } },
+    );
+  });
+  if (removed.length === 0) {
+    return;
+  }
+  const work = await (options.repairWork ?? options.work)(task);
+  await settlePending(repository, task, work);
+  await options.audit(task, 'external-agent.interrupted', 'failed');
 }

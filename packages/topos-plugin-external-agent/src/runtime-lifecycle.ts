@@ -51,6 +51,22 @@ export async function cleanupExternalResources(
   }
 }
 
+/** 无先后依赖的收尾并发启动，避免一个挂起动作阻止其余资源开始结算。 */
+export async function cleanupExternalResourcesConcurrently(
+  actions: readonly (() => unknown | Promise<unknown>)[],
+): Promise<void> {
+  const settled = await Promise.allSettled(actions.map((action) => Promise.resolve().then(action)));
+  const failures = settled.flatMap((result) =>
+    result.status === 'rejected' ? [result.reason] : [],
+  );
+  if (failures.length === 1) {
+    throw failures[0];
+  }
+  if (failures.length > 1) {
+    throw new AggregateError(failures, '外部运行器并发清理未全部完成。');
+  }
+}
+
 export async function disposeExternalPool<T extends { dispose(): void }>(
   pool: Map<string, Promise<T>>,
 ): Promise<void> {

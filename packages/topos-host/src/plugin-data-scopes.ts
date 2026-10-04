@@ -14,16 +14,41 @@ interface HostScopes {
   readonly user: Promise<PluginUserScope>;
   readonly workspaces: Map<string, Promise<PluginWorkspaceScope>>;
   readonly sessions: Map<string, Promise<PluginSessionScope>>;
+  readonly runs: Set<Promise<PluginRunScope>>;
+}
+
+interface ManagedHostScope {
+  quiesce(): Promise<void>;
+  close(): Promise<void>;
 }
 
 const scopes = new WeakMap<ToposHost, HostScopes>();
+const closingScopes = new WeakMap<ToposHost, Promise<void>>();
 const NO_PLATFORM_CAPABILITIES = Object.freeze({});
 
 function sessionKey(workspaceId: string, sessionId: string): string {
   return `${workspaceId}\0${sessionId}`;
 }
 
+function trackedRunScope(scope: PluginRunScope, release: () => void): PluginRunScope {
+  let closing: Promise<void> | undefined;
+  return Object.freeze({
+    get extensionSlots() {
+      return scope.extensionSlots;
+    },
+    scopeOf: (pluginId: string) => scope.scopeOf(pluginId),
+    quiesce: () => scope.quiesce(),
+    close() {
+      closing ??= scope.close().finally(release);
+      return closing;
+    },
+  });
+}
+
 function scopesFor(host: ToposHost): HostScopes | undefined {
+  if (closingScopes.has(host)) {
+    throw new Error('Host 插件数据作用域正在关闭。');
+  }
   const found = scopes.get(host);
   if (found !== undefined) {
     return found;
@@ -39,6 +64,7 @@ function scopesFor(host: ToposHost): HostScopes | undefined {
     }),
     workspaces: new Map(),
     sessions: new Map(),
+    runs: new Set(),
   };
   scopes.set(host, made);
   return made;
@@ -117,15 +143,21 @@ export async function openHostPluginRunScope(
   if (host.pluginContributions === undefined) {
     return undefined;
   }
-  const session = await sessionScope(host, workspaceId, sessionId);
-  return await session.openRun({
-    id: runId,
-    ...(enabledPluginIds === undefined ? {} : { enabledPluginIds }),
-    platform:
-      run === undefined
-        ? NO_PLATFORM_CAPABILITIES
-        : { 'run.context': Object.freeze({ current: () => run }) },
-  });
+  const state = scopesFor(host)!;
+  const opened = sessionScope(host, workspaceId, sessionId).then((session) =>
+    session.openRun({
+      id: runId,
+      ...(enabledPluginIds === undefined ? {} : { enabledPluginIds }),
+      platform:
+        run === undefined
+          ? NO_PLATFORM_CAPABILITIES
+          : { 'run.context': Object.freeze({ current: () => run }) },
+    }),
+  );
+  state.runs.add(opened);
+  void opened.catch(() => state.runs.delete(opened));
+  const scope = await opened;
+  return trackedRunScope(scope, () => state.runs.delete(opened));
 }
 
 export async function closeHostPluginSessionScope(
@@ -140,13 +172,62 @@ export async function closeHostPluginSessionScope(
   await session?.then((opened) => opened.close());
 }
 
-export async function closeHostPluginDataScopes(host: ToposHost): Promise<void> {
+export function closeHostPluginDataScopes(host: ToposHost): Promise<void> {
+  const existing = closingScopes.get(host);
+  if (existing !== undefined) {
+    return existing;
+  }
   const state = scopes.get(host);
   if (state === undefined) {
-    return;
+    const closed = Promise.resolve();
+    closingScopes.set(host, closed);
+    return closed;
   }
   scopes.delete(host);
-  await Promise.all([...state.sessions.values()].map(async (opened) => (await opened).close()));
-  await Promise.all([...state.workspaces.values()].map(async (opened) => (await opened).close()));
-  await (await state.user).close();
+  const closing = closeHostScopes(state);
+  closingScopes.set(host, closing);
+  return closing;
+}
+
+async function closeHostScopes(state: HostScopes): Promise<void> {
+  const eagerUserQuiesce = state.user.then((user) => user.quiesce());
+  void eagerUserQuiesce.catch(() => undefined);
+  const errors: unknown[] = [];
+  const [users, workspaces, sessions, runs] = await Promise.all([
+    resolveScopes([state.user], errors),
+    resolveScopes([...state.workspaces.values()], errors),
+    resolveScopes([...state.sessions.values()], errors),
+    resolveScopes([...state.runs], errors),
+  ]);
+  for (const opened of [users, workspaces, sessions, runs]) {
+    await settleScopeOperation(opened, 'quiesce', errors);
+  }
+  for (const opened of [runs, sessions, workspaces, users]) {
+    await settleScopeOperation(opened, 'close', errors);
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, 'Host 插件数据作用域释放失败。');
+  }
+}
+
+async function resolveScopes(
+  pending: readonly Promise<ManagedHostScope>[],
+  errors: unknown[],
+): Promise<ManagedHostScope[]> {
+  const settled = await Promise.allSettled(pending);
+  errors.push(
+    ...settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : [])),
+  );
+  return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+}
+
+async function settleScopeOperation(
+  opened: readonly ManagedHostScope[],
+  operation: 'quiesce' | 'close',
+  errors: unknown[],
+): Promise<void> {
+  const settled = await Promise.allSettled(opened.map((scope) => scope[operation]()));
+  errors.push(
+    ...settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : [])),
+  );
 }

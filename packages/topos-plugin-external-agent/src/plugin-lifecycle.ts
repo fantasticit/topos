@@ -62,6 +62,7 @@ export function createExternalPluginLifecycle(): ExternalPluginLifecycle {
       const unpublish = port.publish(createExternalHostFacade(runtime));
       users.set(context.scope, runtime);
       return {
+        quiesce: () => runtime.quiesce(),
         async close() {
           unpublish();
           users.delete(context.scope);

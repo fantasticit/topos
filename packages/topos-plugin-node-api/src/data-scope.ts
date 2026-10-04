@@ -29,6 +29,8 @@ export interface PluginScopeContext<K extends PluginDataScopeKind> {
 }
 
 export interface PluginScopeResource {
+  /** 停止接收新工作并结算在途工作；子作用域资源此时仍可用。 */
+  quiesce?(): void | Promise<void>;
   close(): void | Promise<void>;
 }
 

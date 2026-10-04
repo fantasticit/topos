@@ -12,7 +12,13 @@
  */
 import { mkdir } from 'node:fs/promises';
 
-import { beginRun, createAgent, type AgentConfig } from '@topos/core';
+import {
+  beginRun,
+  createAgent,
+  settleCleanup,
+  type AgentConfig,
+  type SessionContext,
+} from '@topos/core';
 import type { InputResponder, PermissionResponder } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
 import { readyWorkRuntime } from '@topos/plugin-work';
@@ -40,6 +46,34 @@ import {
   closeCliPluginWorkspaceScope,
   openCliPluginRunScope,
 } from './plugin-data-scopes.js';
+
+interface PrimaryFailure {
+  readonly error: unknown;
+}
+
+function closeTurnRun(
+  run: ReturnType<typeof beginRun>,
+  observeRun: TurnRunOptions['observeRun'],
+  pluginRun: ActivePluginRunContributions | undefined,
+  pluginDataRun: Awaited<ReturnType<typeof openCliPluginRunScope>>,
+  failure?: PrimaryFailure,
+): Promise<void> {
+  const tasks = [
+    () => pluginRun?.close(),
+    () => pluginDataRun?.close(),
+    () => run.dispose(),
+    () => observeRun?.('released', run),
+  ];
+  return settleCleanup(
+    tasks,
+    failure === undefined
+      ? { message: '命令行运行层未能完整释放。' }
+      : {
+          primary: failure.error,
+          message: '命令行运行失败，且运行层未能完整释放。',
+        },
+  );
+}
 
 /**
  * 把审批 / 提问接到**协议的应答通道**上。
@@ -105,18 +139,20 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
       signal: channel.signal,
       ...(options.now === undefined ? {} : { now: options.now }),
     });
-    options.observeRun?.('opened', run);
     const responders = respondersOf(channel);
     const enabledPluginIds = enabledCliPluginIds(options.pluginContributions, options.env ?? {});
     let pluginRun: ActivePluginRunContributions | undefined;
-    const pluginDataRun = await openCliPluginRunScope(
-      options.session,
-      options.runId,
-      options.pluginContributions,
-      run,
-      enabledPluginIds,
-    );
+    let pluginDataRun: Awaited<ReturnType<typeof openCliPluginRunScope>>;
+    let outcome: Awaited<ReturnType<ReturnType<typeof createAgent>['start']>>;
     try {
+      options.observeRun?.('opened', run);
+      pluginDataRun = await openCliPluginRunScope(
+        options.session,
+        options.runId,
+        options.pluginContributions,
+        run,
+        enabledPluginIds,
+      );
       const capabilities = await withCliExternalAgent(
         run,
         await capabilitiesOf(run, options, responders.ask, channel.emit, enabledPluginIds),
@@ -181,21 +217,19 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         createAgent(run, pluginRun.config as AgentConfig),
         pluginRun.config as AgentConfig,
       );
-      const result = await agent.start({
+      outcome = await agent.start({
         input: [{ type: 'user.message', text: options.prompt }],
       });
-      return {
-        status: result.status,
-        usage: result.usage,
-        ...(result.error === undefined ? {} : { error: result.error }),
-      };
-    } finally {
-      // 谁开的谁关。**写在 finally 里**：异常路径才是最容易漏掉释放的那条。
-      await pluginRun?.close();
-      await pluginDataRun?.close();
-      run.dispose();
-      options.observeRun?.('released', run);
+    } catch (error) {
+      await closeTurnRun(run, options.observeRun, pluginRun, pluginDataRun, { error });
+      throw error;
     }
+    await closeTurnRun(run, options.observeRun, pluginRun, pluginDataRun);
+    return {
+      status: outcome.status,
+      usage: outcome.usage,
+      ...(outcome.error === undefined ? {} : { error: outcome.error }),
+    };
   };
 }
 
@@ -240,15 +274,33 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
     // 文件夹落在别处，两种都会登记进 `config.json`。补错目录的后果不是"少补了一个"，
     // 而是**建出一个没人用的 `<wsid>/files`，同时真正的沙箱根仍然不在盘上**——
     // 症状与完全不补一模一样，只是盘上多了个空目录误导人。
-    await mkdir(workspace.scope.root, { recursive: true });
-    const session = openSession(workspace, options.sessionId);
+    let session: SessionContext | undefined;
+    let outcome: Awaited<ReturnType<RunBody>>;
     try {
-      return await createTurnRunBody({ ...options, session })(channel);
-    } finally {
-      await closeCliPluginSessionScope(session);
-      await closeCliPluginWorkspaceScope(workspace);
-      session.dispose();
-      workspace.dispose();
+      await mkdir(workspace.scope.root, { recursive: true });
+      session = openSession(workspace, options.sessionId);
+      outcome = await createTurnRunBody({ ...options, session })(channel);
+    } catch (error) {
+      await settleCleanup(
+        [
+          () => (session === undefined ? undefined : closeCliPluginSessionScope(session)),
+          () => closeCliPluginWorkspaceScope(workspace),
+          () => session?.dispose(),
+          () => workspace.dispose(),
+        ],
+        { primary: error, message: '命令行运行失败，且会话层未能完整释放。' },
+      );
+      throw error;
     }
+    await settleCleanup(
+      [
+        () => closeCliPluginSessionScope(session),
+        () => closeCliPluginWorkspaceScope(workspace),
+        () => session.dispose(),
+        () => workspace.dispose(),
+      ],
+      { message: '命令行会话层未能完整释放。' },
+    );
+    return outcome;
   };
 }

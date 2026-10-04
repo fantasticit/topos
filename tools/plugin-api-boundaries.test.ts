@@ -12,7 +12,7 @@ const packageNames = [
 ] as const;
 const allowedDependencies = new Map<string, readonly string[]>([
   ['@topos/plugin-contract', []],
-  ['@topos/plugin-node-api', ['@topos/core', '@topos/plugin-contract']],
+  ['@topos/plugin-node-api', ['@topos/core', '@topos/plugin-contract', 'cross-spawn', 'koffi']],
   ['@topos/plugin-runtime', ['@topos/core', '@topos/plugin-contract', '@topos/plugin-node-api']],
   ['@topos/plugin-ui-api', ['@topos/plugin-contract']],
 ]);

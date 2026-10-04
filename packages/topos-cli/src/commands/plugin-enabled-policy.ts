@@ -1,5 +1,8 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import {
+  requiredPluginDependencyClosure,
+  type PluginContributionRegistry,
+} from '@topos/plugin-runtime';
 
 import { capabilityEnabled, type EnvTable } from './config.js';
 
@@ -17,12 +20,21 @@ export function enabledCliPluginIds(
   registry: PluginContributionRegistry | undefined,
   env: EnvTable,
 ): ReadonlySet<string> {
+  const enabled = (registry?.activePlugins() ?? []).filter((plugin) => {
+    const manifest = registry?.manifestOf(plugin);
+    return manifest === undefined || cliPluginEnabled(manifest, env);
+  });
+  const manifests = enabled.flatMap((plugin) => {
+    const manifest = registry?.manifestOf(plugin);
+    return manifest === undefined ? [] : [manifest];
+  });
+  const closure = requiredPluginDependencyClosure(
+    manifests,
+    new Set(manifests.map((manifest) => manifest.id)),
+  );
   return new Set(
-    (registry?.activePlugins() ?? [])
-      .filter((plugin) => {
-        const manifest = registry?.manifestOf(plugin);
-        return manifest === undefined || cliPluginEnabled(manifest, env);
-      })
+    enabled
+      .filter((plugin) => registry?.manifestOf(plugin) === undefined || closure.has(plugin.id))
       .map((plugin) => plugin.id),
   );
 }

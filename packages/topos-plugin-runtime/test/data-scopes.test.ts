@@ -23,6 +23,7 @@ function manifestOf(
     readonly range: string;
     readonly required: boolean;
   }[],
+  lifecycleIds: readonly string[] = ['main'],
 ) {
   return parseToposPluginManifest(
     JSON.stringify({
@@ -51,7 +52,7 @@ function manifestOf(
           backgroundServices: [],
           providedSlots: [],
           consumedSlots: [],
-          lifecycles: [{ id: 'main' }],
+          lifecycles: lifecycleIds.map((lifecycleId) => ({ id: lifecycleId })),
         },
       },
     }),
@@ -87,6 +88,51 @@ function lifecycle(
 }
 
 describe('插件四层数据作用域', () => {
+  it('部分打开失败仍先静默再释放，并把清理错误按相序附在打开首因之后', async () => {
+    const registry = createPluginContributionRegistry();
+    const events: string[] = [];
+    const openingCause = new Error('open failed');
+    const quiesceFailure = new Error('quiesce failed');
+    const closeFailure = new Error('close failed');
+    registry.beginActivation(first, manifestOf(first.id, []));
+    registry.register(first, 'lifecycle', 'main', {
+      openUser: () => ({
+        quiesce: () => {
+          events.push('quiesce');
+          throw quiesceFailure;
+        },
+        close: () => {
+          events.push('close');
+          throw closeFailure;
+        },
+      }),
+    });
+    registry.completeActivation(first);
+    registry.beginActivation(second, manifestOf(second.id, []));
+    registry.register(second, 'lifecycle', 'main', {
+      openUser: () => {
+        throw openingCause;
+      },
+    });
+    registry.completeActivation(second);
+
+    let failure: unknown;
+    try {
+      await createPluginDataScopeRuntime(registry).openUser({ id: 'u', platform: {} });
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(events).toEqual(['quiesce', 'close']);
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect((failure as AggregateError).cause).toBe(openingCause);
+    expect((failure as AggregateError).errors).toEqual([
+      openingCause,
+      quiesceFailure,
+      closeFailure,
+    ]);
+  });
+
   it('按 manifest 依赖拓扑而非插件字母序打开，失败时按已打开资源逆序回滚', async () => {
     const registry = createPluginContributionRegistry();
     const order: string[] = [];
@@ -295,6 +341,39 @@ describe('插件四层数据作用域', () => {
     await next.close();
     release();
     await expect(draining).resolves.toMatchObject({ state: 'disabled' });
+  });
+
+  it('generation drain 先静默父级资源，再按逆层级关闭子作用域', async () => {
+    const registry = createPluginContributionRegistry();
+    const order: string[] = [];
+    let quiesced = false;
+    registry.register(first, 'lifecycle', 'main', {
+      openUser: () => ({
+        quiesce() {
+          quiesced = true;
+          order.push('quiesce:user');
+        },
+        close: () => void order.push('close:user'),
+      }),
+      openWorkspace: () => ({
+        close() {
+          expect(quiesced).toBe(true);
+          order.push('close:workspace');
+        },
+      }),
+      openSession: () => ({ close: () => void order.push('close:session') }),
+    });
+    const runtime = createPluginDataScopeRuntime(registry);
+    const user = await runtime.openUser({ id: 'u', platform: {} });
+    const workspace = await user.openWorkspace({ id: 'w', platform: {} });
+    const session = await workspace.openSession({ id: 's', platform: {} });
+
+    await expect(registry.drain(first)).resolves.toMatchObject({ state: 'disabled' });
+    expect(order).toEqual(['quiesce:user', 'close:session', 'close:workspace', 'close:user']);
+
+    await session.close();
+    await workspace.close();
+    await user.close();
   });
 
   it('generation drain 在等待首个 disposer 前同步失效同代所有 scope 与 slot lease', async () => {
@@ -604,5 +683,54 @@ describe('插件四层数据作用域', () => {
     await workspace.close();
     await user.close();
     expect(events).toHaveLength(5);
+  });
+
+  it('单层补挂部分失败仍先静默再释放，并保留补挂首因与清理错误顺序', async () => {
+    const registry = createPluginContributionRegistry();
+    const user = await createPluginDataScopeRuntime(registry).openUser({ id: 'u', platform: {} });
+    const events: string[] = [];
+    const attachCause = new Error('attach failed');
+    const quiesceFailure = new Error('attach quiesce failed');
+    const closeFailure = new Error('attach close failed');
+    const pluginId = '@fixture/partial-attach';
+
+    let failure: unknown;
+    try {
+      await activatePlugin({
+        manifest: manifestOf(pluginId, [], ['a-prepare', 'z-fail']),
+        generation: 1,
+        contributionSink: registry,
+        activate(registrar) {
+          registrar.register('lifecycle', 'a-prepare', {
+            openUser() {
+              return {
+                quiesce() {
+                  events.push('quiesce');
+                  throw quiesceFailure;
+                },
+                close() {
+                  events.push('close');
+                  throw closeFailure;
+                },
+              };
+            },
+          });
+          registrar.register('lifecycle', 'z-fail', {
+            openUser() {
+              throw attachCause;
+            },
+          });
+        },
+      });
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(events).toEqual(['quiesce', 'close']);
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect((failure as AggregateError).cause).toBe(attachCause);
+    expect((failure as AggregateError).errors).toEqual([attachCause, quiesceFailure, closeFailure]);
+    expect(() => user.scopeOf(pluginId)).toThrow(/未激活/u);
+    await user.close();
   });
 });

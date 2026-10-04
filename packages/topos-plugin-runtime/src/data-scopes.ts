@@ -2,16 +2,22 @@ import type {
   PluginDataScopeHandle,
   PluginDataScopeKind,
   PluginIdentity,
-  PluginLifecycleContribution,
-  PluginScopeContext,
-  PluginScopeResource,
 } from '@topos/plugin-node-api';
 
 import type { PluginContributionRegistry } from './contribution-registry.js';
+import { PluginActivationRollbackError } from './activation-failure.js';
 import { resolvePluginGraph } from './dependency-graph.js';
 import { createScopedDataHandle, platformAccess } from './data-scope-access.js';
 import { drainPluginScopes } from './data-scope-drain.js';
 import { userScope } from './data-scope-facades.js';
+import { lifecycleContributionOf, scopeHookOf } from './data-scope-lifecycle.js';
+import {
+  closeScopeResources,
+  manageScopeResource,
+  type ManagedScopeResource,
+  quiesceScopeResources,
+  rollbackScopeResources,
+} from './data-scope-resources.js';
 import { createPluginExtensionSlotAccess } from './extension-slots.js';
 
 export type PluginPlatformCapabilities = Readonly<Record<string, object>>;
@@ -20,11 +26,6 @@ export interface OpenScopeOptions {
   readonly id: string;
   readonly platform: PluginPlatformCapabilities;
   readonly enabledPluginIds?: ReadonlySet<string>;
-}
-
-interface ManagedResource {
-  readonly plugin: PluginIdentity;
-  close(): Promise<void>;
 }
 
 type ScopedHandle = ReturnType<typeof createScopedDataHandle>;
@@ -51,59 +52,8 @@ export type PluginRunScope = PluginOpenedDataScope;
 export interface PluginOpenedDataScope {
   readonly extensionSlots: ReturnType<typeof createPluginExtensionSlotAccess>;
   scopeOf(pluginId: string): PluginDataScopeHandle;
+  quiesce(): Promise<void>;
   close(): Promise<void>;
-}
-
-function lifecycleOf(value: unknown, pluginId: string): PluginLifecycleContribution {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new TypeError(`插件 ${pluginId} 的生命周期贡献无效。`);
-  }
-  return value as PluginLifecycleContribution;
-}
-
-type ScopeHook = (
-  context: PluginScopeContext<PluginDataScopeKind>,
-) => PluginScopeResource | Promise<PluginScopeResource>;
-
-function hookOf(
-  contribution: PluginLifecycleContribution,
-  kind: PluginDataScopeKind,
-): ScopeHook | undefined {
-  if (kind === 'user') {
-    return contribution.openUser as ScopeHook | undefined;
-  }
-  if (kind === 'workspace') {
-    return contribution.openWorkspace as ScopeHook | undefined;
-  }
-  if (kind === 'session') {
-    return contribution.openSession as ScopeHook | undefined;
-  }
-  return contribution.openRun as ScopeHook | undefined;
-}
-
-function managedResource(plugin: PluginIdentity, resource: PluginScopeResource): ManagedResource {
-  let closing: Promise<void> | undefined;
-  return Object.freeze({
-    plugin,
-    close() {
-      closing ??= Promise.resolve().then(() => resource.close());
-      return closing;
-    },
-  });
-}
-
-async function closeResources(resources: readonly ManagedResource[]): Promise<void> {
-  const errors: unknown[] = [];
-  for (const opened of [...resources].reverse()) {
-    try {
-      await opened.close();
-    } catch (error) {
-      errors.push(error);
-    }
-  }
-  if (errors.length > 0) {
-    throw new AggregateError(errors, `插件数据作用域释放失败：${String(errors.length)} 项。`);
-  }
 }
 
 function pluginsFor(
@@ -191,7 +141,7 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
 ): Promise<OpenedScope> {
   const { registry } = coordinator;
   const handles = new Map<string, ScopedHandle>();
-  const resources: ManagedResource[] = [];
+  const resources: ManagedScopeResource[] = [];
   try {
     const plugins = pluginsFor(registry, options.enabledPluginIds);
     for (const plugin of plugins.values()) {
@@ -214,7 +164,7 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
       if (scoped === undefined) {
         continue;
       }
-      const hook = hookOf(lifecycleOf(record.value, record.plugin.id), kind);
+      const hook = scopeHookOf(lifecycleContributionOf(record.value, record.plugin.id), kind);
       if (hook === undefined) {
         continue;
       }
@@ -228,7 +178,7 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
           enabledPluginIds: enabled,
         }),
       });
-      resources.push(managedResource(record.plugin, resource));
+      resources.push(manageScopeResource(record.plugin, resource));
       assertOpeningGenerationsActive(registry, handles);
     }
     assertOpeningGenerationsActive(registry, handles);
@@ -249,11 +199,10 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
       scoped.epoch.expire();
     }
     try {
-      await closeResources(resources);
+      return await rollbackScopeResources(resources, error);
     } finally {
       releaseParent?.();
     }
-    throw error;
   }
 }
 
@@ -295,10 +244,10 @@ class ScopeCoordinator {
         try {
           await this.drainGeneration(plugin);
         } catch (rollbackError) {
-          throw new AggregateError(
+          throw new PluginActivationRollbackError(
             [error, rollbackError],
             `插件 ${plugin.id} 的数据作用域附加失败，且逆层级回滚未能完整收场。`,
-            { cause: error },
+            error,
           );
         }
         throw error;
@@ -318,8 +267,10 @@ class OpenedScope implements PluginOpenedDataScope {
   #children = 0;
   #childrenDrained: Promise<void> = Promise.resolve();
   #resolveChildren: (() => void) | undefined;
+  #quiescing: Promise<void> | undefined;
   #closing: Promise<void> | undefined;
   readonly #attachments = new Set<Promise<void>>();
+  readonly #quiescedPlugins = new Map<string, Promise<void>>();
   readonly #closedPlugins = new Map<string, Promise<void>>();
 
   constructor(
@@ -329,7 +280,7 @@ class OpenedScope implements PluginOpenedDataScope {
     readonly parents: ScopeLineage,
     readonly handles: Map<string, ScopedHandle>,
     readonly lineages: Map<string, ReadonlyMap<string, PluginDataScopeHandle>>,
-    readonly resources: ManagedResource[],
+    readonly resources: ManagedScopeResource[],
     readonly releaseParent?: () => void,
   ) {}
 
@@ -379,6 +330,11 @@ class OpenedScope implements PluginOpenedDataScope {
     return this.#closing;
   }
 
+  quiesce(): Promise<void> {
+    this.#quiescing ??= this.quiesceOnce();
+    return this.#quiescing;
+  }
+
   attachPlugin(plugin: PluginIdentity): Promise<void> {
     const attaching = this.attachPluginOnce(plugin);
     this.#attachments.add(attaching);
@@ -407,7 +363,7 @@ class OpenedScope implements PluginOpenedDataScope {
       ...(this.parents.get(plugin.id) ?? []),
       [this.kind, scoped.handle] as const,
     ]);
-    const opened: ManagedResource[] = [];
+    const opened: ManagedScopeResource[] = [];
     this.handles.set(plugin.id, scoped);
     this.lineages.set(plugin.id, lineage);
     try {
@@ -418,7 +374,7 @@ class OpenedScope implements PluginOpenedDataScope {
             record.plugin.id === plugin.id && record.plugin.generation === plugin.generation,
         );
       for (const record of records) {
-        const hook = hookOf(lifecycleOf(record.value, plugin.id), this.kind);
+        const hook = scopeHookOf(lifecycleContributionOf(record.value, plugin.id), this.kind);
         if (hook === undefined) {
           continue;
         }
@@ -429,7 +385,7 @@ class OpenedScope implements PluginOpenedDataScope {
           platform: platformAccess(this.kind, scoped.handle, this.options.platform),
           slots: this.extensionSlots,
         });
-        opened.push(managedResource(plugin, resource));
+        opened.push(manageScopeResource(plugin, resource));
         scoped.handle.assertActive();
         if (!this.#acceptingChildren) {
           throw new Error(`${this.kind} 插件作用域正在关闭。`);
@@ -445,16 +401,20 @@ class OpenedScope implements PluginOpenedDataScope {
         this.handles.delete(plugin.id);
         this.lineages.delete(plugin.id);
       }
-      await closeResources(opened);
-      throw error;
+      await rollbackScopeResources(opened, error);
     }
   }
 
-  invalidatePlugin(plugin: PluginIdentity): (() => Promise<void>) | undefined {
+  invalidatePlugin(
+    plugin: PluginIdentity,
+  ): { quiesce(): Promise<void>; close(): Promise<void> } | undefined {
     const key = `${plugin.id}\0${plugin.generation}`;
     const existing = this.#closedPlugins.get(key);
     if (existing !== undefined) {
-      return () => existing;
+      return {
+        quiesce: () => this.#quiescedPlugins.get(key) ?? Promise.resolve(),
+        close: () => existing,
+      };
     }
     const scoped = this.handles.get(plugin.id);
     if (scoped === undefined) {
@@ -470,15 +430,21 @@ class OpenedScope implements PluginOpenedDataScope {
       return undefined;
     }
     scoped.epoch.expire();
-    return () => {
-      const closing = closeResources(
-        this.resources.filter(
-          (resource) =>
-            resource.plugin.id === plugin.id && resource.plugin.generation === plugin.generation,
-        ),
-      );
-      this.#closedPlugins.set(key, closing);
-      return closing;
+    const resources = this.resources.filter(
+      (resource) =>
+        resource.plugin.id === plugin.id && resource.plugin.generation === plugin.generation,
+    );
+    return {
+      quiesce: () => {
+        const quiescing = this.#quiescedPlugins.get(key) ?? quiesceScopeResources(resources);
+        this.#quiescedPlugins.set(key, quiescing);
+        return quiescing;
+      },
+      close: () => {
+        const closing = this.#closedPlugins.get(key) ?? closeScopeResources(resources);
+        this.#closedPlugins.set(key, closing);
+        return closing;
+      },
     };
   }
 
@@ -507,15 +473,19 @@ class OpenedScope implements PluginOpenedDataScope {
   }
 
   private async closeOnce(): Promise<void> {
-    this.#acceptingChildren = false;
-    for (const scoped of this.handles.values()) {
-      scoped.epoch.expire();
-    }
     const errors: unknown[] = [];
     try {
-      await Promise.allSettled([...this.#attachments]);
+      await this.quiesce();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
       await this.#childrenDrained;
-      await closeResources(this.resources);
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await closeScopeResources(this.resources);
     } catch (error) {
       errors.push(error);
     } finally {
@@ -525,6 +495,15 @@ class OpenedScope implements PluginOpenedDataScope {
     if (errors.length > 0) {
       throw new AggregateError(errors, '插件作用域释放失败。');
     }
+  }
+
+  private async quiesceOnce(): Promise<void> {
+    this.#acceptingChildren = false;
+    for (const scoped of this.handles.values()) {
+      scoped.epoch.expire();
+    }
+    await Promise.allSettled([...this.#attachments]);
+    await quiesceScopeResources(this.resources);
   }
 }
 

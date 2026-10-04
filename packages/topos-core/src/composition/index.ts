@@ -28,6 +28,7 @@ export { COMPOSITION_ERROR_CODES, CompositionError, isCompositionError } from '.
 
 export type { Lifecycle, ScopeLevel } from './lifecycle.js';
 export { SCOPE_LEVELS, assertActive } from './lifecycle.js';
+export { settleCleanup, type CleanupTask, type SettleCleanupOptions } from './cleanup.js';
 
 export {
   BLOB_STORE_SEAM,

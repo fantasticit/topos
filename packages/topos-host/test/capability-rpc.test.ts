@@ -1,3 +1,7 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { readDisabledCapabilities } from '@/capability-state.js';
@@ -6,7 +10,10 @@ import { backgroundServiceContribution } from '@topos/plugin-node-api';
 import {
   activatePlugin,
   createPluginContributionRegistry,
+  pluginPackageDigest,
   ScopeExpiredError,
+  startPluginRuntimeHost,
+  type BundledPluginCatalog,
 } from '@topos/plugin-runtime';
 
 import { openHostPluginSessionScope } from '@/plugin-data-scopes.js';
@@ -59,6 +66,37 @@ function lifecycleResource(kind: string, generation: number, opened: string[], c
   const key = `${kind}:${String(generation)}`;
   opened.push(key);
   return { close: () => void closed.push(key) };
+}
+
+async function optionalDependencyRuntime() {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-host-optional-dependency-'));
+  const manifests = [
+    syntheticPluginManifest({ id: '@fixture/provider', key: 'provider' }),
+    syntheticPluginManifest({
+      id: '@fixture/consumer',
+      key: 'consumer',
+      dependencies: [{ id: '@fixture/provider', range: '0.0.1', required: false }],
+    }),
+  ];
+  const entries: BundledPluginCatalog['entries'][number][] = [];
+  for (const manifest of manifests) {
+    const key = manifest.capability.key;
+    const packageRoot = path.join(root, 'packages', key);
+    await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
+    await writeFile(path.join(packageRoot, 'dist', 'plugin.js'), 'export function activate() {}\n');
+    entries.push({
+      manifest,
+      packageRoot: `packages/${key}`,
+      digest: await pluginPackageDigest(packageRoot),
+      pluginKey: key,
+      policy: { trusted: true, removable: false, nativeCapabilities: [] },
+      dependencyClosure: manifest.capability.dependencies.map((dependency) => dependency.id),
+    });
+  }
+  const runtime = await startPluginRuntimeHost({
+    bundled: { root, catalog: { version: 1, profile: 'fixture', entries } },
+  });
+  return { root, runtime };
 }
 
 describe('capability.list / capability.set', () => {
@@ -140,6 +178,49 @@ describe('capability.list / capability.set', () => {
       ['@fixture/base', '@fixture/dependent', '@fixture/pinned'],
       ['@fixture/base', '@fixture/dependent', '@fixture/independent', '@fixture/pinned'],
     ]);
+  });
+
+  it('能力 RPC 经真实 runtime 控制器动态投影 optional 消费方状态', async () => {
+    const { root, runtime } = await optionalDependencyRuntime();
+    const pluginState = async (host: Parameters<typeof list>[0], pluginId: string) => {
+      const reply = await dispatchControl(host, { jsonrpc: '2.0', id: 24, method: 'plugin.list' });
+      if (!('result' in reply)) {
+        throw new Error('plugin.list 没有回结果');
+      }
+      const rows = reply.result as readonly { readonly id: string; readonly state: string }[];
+      return rows.find((row) => row.id === pluginId)?.state;
+    };
+    try {
+      await withHost(
+        async (host) => {
+          expect(await pluginState(host, '@fixture/consumer')).toBe('active');
+
+          await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 25,
+            method: 'capability.set',
+            params: { id: 'provider', enabled: false },
+          });
+          expect(await pluginState(host, '@fixture/consumer')).toBe('degraded');
+
+          await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 26,
+            method: 'capability.set',
+            params: { id: 'provider', enabled: true },
+          });
+          expect(await pluginState(host, '@fixture/consumer')).toBe('active');
+        },
+        {
+          pluginCatalog: runtime.catalog,
+          pluginContributions: runtime.registry,
+          pluginActivationControl: runtime,
+        },
+      );
+    } finally {
+      await runtime.revoke();
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it('能力 RPC 停用立即排空旧 generation，重新启用后只留下新 generation', async () => {

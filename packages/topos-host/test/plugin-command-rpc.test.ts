@@ -19,6 +19,7 @@ import { appActionContribution, type ToposPluginModule } from '@topos/plugin-nod
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { dispatchControl } from '@/control.js';
+import { writeDisabledCapabilities } from '@/capability-state.js';
 import type { ToposHost } from '@/host.js';
 
 import { contributionsOf } from './plugin-contribution-fixture.js';
@@ -155,6 +156,30 @@ async function listWith(
 }
 
 describe('控制面：插件贡献的斜杠命令', () => {
+  it('目录动作按 manifest 插件身份投影，并随能力键停用', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: RESERVATION_PLUGIN_ID, version: '1.0.0', generation: 1 },
+      'app-action',
+      'fixture-command',
+      { commands: [BRIEF] },
+    );
+    await withHost(
+      async (host) => {
+        expect((await askCommands(host)).commands).toEqual([
+          { pluginId: RESERVATION_PLUGIN_ID, ...BRIEF },
+        ]);
+
+        await writeDisabledCapabilities(host.process.docs, new Set(['command-reservations']));
+        expect((await askCommands(host)).commands).toEqual([]);
+      },
+      {
+        pluginContributions: registry,
+        pluginCatalog: syntheticPluginCatalog([RESERVATION_MANIFEST]),
+      },
+    );
+  });
+
   it('忽略标准目录中形状不合法的动作贡献', async () => {
     const registry = createPluginContributionRegistry();
     registry.register(

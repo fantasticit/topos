@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   activateCandidates,
   createPluginContributionRegistry,
+  materializePluginSlots,
   type PluginCandidate,
 } from '@/index.js';
 
@@ -123,6 +124,115 @@ describe('统一插件候选管线', () => {
         missingDeclarations: ['prompt:missing-prompt'],
       },
     ]);
+  });
+
+  it('可选依赖缺席时消费方仍激活并报告 degraded', async () => {
+    const memoryManifest: ToposPluginManifest = {
+      ...manifest,
+      id: '@topos/plugin-memory',
+      capability: {
+        ...manifest.capability,
+        dependencies: [{ id: '@topos/plugin-work', range: '^0.0.1', required: false }],
+      },
+      declares: {
+        ...manifest.declares,
+        controls: [],
+        consumedSlots: [{ id: '@topos/plugin-work.executors' }],
+      },
+    };
+    const memory: PluginCandidate = {
+      ...candidate('bundled', vi.fn()),
+      manifest: memoryManifest,
+      load: async () => ({
+        activate(registrar) {
+          registrar.register('consumed-slot', '@topos/plugin-work.executors', { memory: true });
+        },
+      }),
+    };
+
+    const result = await activateCandidates([memory]);
+
+    expect(result.outcomes).toEqual([
+      expect.objectContaining({
+        pluginId: memoryManifest.id,
+        state: 'degraded',
+        code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
+        contributionKeys: ['consumed-slot:@topos/plugin-work.executors'],
+      }),
+    ]);
+    expect(result.activation(memoryManifest.id)).toBeDefined();
+  });
+
+  it('可选依赖存在时提供方先激活、消费方后激活，并物化槽贡献', async () => {
+    const order: string[] = [];
+    const registry = createPluginContributionRegistry();
+    const slot = '@topos/plugin-work.executors';
+    const workManifest: ToposPluginManifest = {
+      ...manifest,
+      id: '@topos/plugin-work',
+      version: '0.0.1',
+      declares: { ...manifest.declares, controls: [], providedSlots: [{ id: slot }] },
+    };
+    const memoryManifest: ToposPluginManifest = {
+      ...manifest,
+      id: '@topos/plugin-memory',
+      capability: {
+        ...manifest.capability,
+        dependencies: [{ id: workManifest.id, range: '^0.0.1', required: false }],
+      },
+      declares: { ...manifest.declares, controls: [], consumedSlots: [{ id: slot }] },
+    };
+    const work: PluginCandidate = {
+      ...candidate('bundled', vi.fn()),
+      manifest: workManifest,
+      load: async () => ({
+        activate(registrar) {
+          order.push('activate:work');
+          registrar.register(
+            'provided-slot',
+            slot,
+            {
+              scope: 'process',
+              cardinality: 'many',
+            },
+            () => {
+              order.push('dispose:work');
+            },
+          );
+        },
+      }),
+    };
+    const memory: PluginCandidate = {
+      ...candidate('bundled', vi.fn()),
+      manifest: memoryManifest,
+      load: async () => ({
+        activate(registrar) {
+          order.push('activate:memory');
+          registrar.register('consumed-slot', slot, { memory: true }, () => {
+            order.push('dispose:memory');
+          });
+        },
+      }),
+    };
+
+    const result = await activateCandidates([memory, work], { contributionSink: registry });
+
+    expect(order).toEqual(['activate:work', 'activate:memory']);
+    expect(result.outcomes).toEqual([
+      expect.objectContaining({ pluginId: memoryManifest.id, state: 'active' }),
+      expect.objectContaining({ pluginId: workManifest.id, state: 'active' }),
+    ]);
+    expect(materializePluginSlots(registry)).toEqual([
+      expect.objectContaining({
+        id: slot,
+        owner: expect.objectContaining({ id: workManifest.id }),
+        consumers: [
+          expect.objectContaining({ plugin: expect.objectContaining({ id: memoryManifest.id }) }),
+        ],
+      }),
+    ]);
+    await result.revoke();
+    expect(order).toEqual(['activate:work', 'activate:memory', 'dispose:memory', 'dispose:work']);
   });
 
   it('通用注册表按 owner 暴露贡献，并在停用后先移除再执行插件清理', async () => {

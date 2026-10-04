@@ -1,5 +1,6 @@
 import type { ProcessContext, SessionContext, ToolExtension, WorkspaceContext } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
+import { PLUGIN_EXTENSION_SLOTS_CONFIG_KEY } from '@topos/plugin-node-api';
 import type {
   AgentExtensionContribution,
   PluginAppActionContribution,
@@ -72,6 +73,37 @@ export interface ActivePluginRunContributions {
 export interface PlannedPluginRunPreparations {
   readonly required: boolean;
   wait(): Promise<void>;
+}
+
+function bindRunExtensionSlots(
+  config: PluginRunAttachmentContext['config'],
+  extensionSlots: PluginRunAttachmentContext['extensionSlots'],
+): PluginRunAttachmentContext['config'] {
+  if (extensionSlots === undefined) {
+    return config;
+  }
+  return Object.freeze({
+    ...config,
+    extensions: Object.freeze({
+      ...(config.extensions ?? {}),
+      [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: extensionSlots,
+    }),
+  });
+}
+
+function assertRunExtensionSlotsPreserved(
+  config: PluginRunAttachmentContext['config'],
+  extensionSlots: PluginRunAttachmentContext['extensionSlots'],
+  pluginId: string,
+): void {
+  if (
+    extensionSlots !== undefined &&
+    config.extensions?.[PLUGIN_EXTENSION_SLOTS_CONFIG_KEY] !== extensionSlots
+  ) {
+    throw new Error(
+      `PLUGIN_RUN_RESERVED_EXTENSION_OVERRIDE：插件 ${pluginId} 不得覆盖平台运行期扩展槽。`,
+    );
+  }
 }
 
 /** 专家包的插件字段由各自所有者投影；同名字段不得按激活顺序静默覆盖。 */
@@ -200,7 +232,7 @@ export async function activatePluginRunContributions(
   context: PluginRunAttachmentContext,
   enabledPluginIds?: ReadonlySet<string>,
 ): Promise<ActivePluginRunContributions> {
-  let config = context.config;
+  let config = bindRunExtensionSlots(context.config, context.extensionSlots);
   const attachments: PluginRunAttachment[] = [];
   const records = (registry?.list('run') ?? []).filter(
     (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
@@ -213,10 +245,18 @@ export async function activatePluginRunContributions(
       }
       const attachment = await contribution.attach({ ...context, config });
       attachments.push(attachment);
+      assertRunExtensionSlotsPreserved(attachment.config, context.extensionSlots, record.plugin.id);
       config = attachment.config;
     }
   } catch (error) {
-    await closeAttachments(attachments);
+    const rollbackErrors = await closeAttachmentErrors(attachments);
+    if (rollbackErrors.length > 0) {
+      throw new AggregateError(
+        [error, ...rollbackErrors],
+        `插件运行附件装配失败，且回滚期间发生 ${String(rollbackErrors.length)} 个错误。`,
+        { cause: error },
+      );
+    }
     throw error;
   }
   let closed = false;
@@ -265,6 +305,15 @@ export async function planPluginRunPreparations(
 }
 
 async function closeAttachments(attachments: readonly PluginRunAttachment[]): Promise<void> {
+  const errors = await closeAttachmentErrors(attachments);
+  if (errors.length > 0) {
+    throw new AggregateError(errors, `插件运行附件释放失败：${String(errors.length)} 项。`);
+  }
+}
+
+async function closeAttachmentErrors(
+  attachments: readonly PluginRunAttachment[],
+): Promise<readonly unknown[]> {
   const errors: unknown[] = [];
   for (const attachment of [...attachments].reverse()) {
     try {
@@ -273,9 +322,7 @@ async function closeAttachments(attachments: readonly PluginRunAttachment[]): Pr
       errors.push(error);
     }
   }
-  if (errors.length > 0) {
-    throw new AggregateError(errors, `插件运行附件释放失败：${String(errors.length)} 项。`);
-  }
+  return errors;
 }
 
 /** 插件按工作区求自己的提示词变量；平台只合并所有权互不冲突的结果。 */

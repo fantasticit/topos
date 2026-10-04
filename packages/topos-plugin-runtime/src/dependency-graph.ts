@@ -23,6 +23,30 @@ export interface PluginGraphResolution {
   readonly degraded: readonly PluginDependencyIssue[];
 }
 
+/** 从策略请求中剔除 required 依赖不在同一集合内的插件，直到集合对依赖传递闭合。 */
+export function requiredPluginDependencyClosure(
+  manifests: readonly ToposPluginManifest[],
+  requested: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const manifestsById = new Map(manifests.map((manifest) => [manifest.id, manifest]));
+  const remaining = new Set([...requested].filter((id) => manifestsById.has(id)));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const id of remaining) {
+      const manifest = manifestsById.get(id);
+      const missing = manifest?.capability.dependencies.some(
+        (dependency) => dependency.required && !remaining.has(dependency.id),
+      );
+      if (missing === true) {
+        remaining.delete(id);
+        changed = true;
+      }
+    }
+  }
+  return remaining;
+}
+
 function issue(
   pluginId: string,
   code: PluginDependencyIssueCode,

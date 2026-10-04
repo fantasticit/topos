@@ -1,6 +1,9 @@
 import type { PluginIdentity } from '@topos/plugin-node-api';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 
+import { PluginActivationRollbackError } from './activation-failure.js';
+import type { PluginActivationFailureState } from './activation.js';
+
 export interface OwnedPluginContribution {
   readonly plugin: PluginIdentity;
   readonly kind: string;
@@ -20,7 +23,7 @@ export interface PluginContributionRegistry {
   list(kind?: string): readonly OwnedPluginContribution[];
   beginActivation(plugin: PluginIdentity, manifest?: ToposPluginManifest): void;
   completeActivation(plugin: PluginIdentity): Promise<void>;
-  failActivation(plugin: PluginIdentity): void;
+  failActivation(plugin: PluginIdentity, state?: PluginActivationFailureState): void;
   generationState(plugin: PluginIdentity): PluginGenerationState;
   activePlugins(): readonly PluginIdentity[];
   manifestOf(plugin: PluginIdentity): ToposPluginManifest | undefined;
@@ -126,10 +129,10 @@ async function notifyGenerationActivated(
       }
     }
     if (rollbackErrors.length > 0) {
-      throw new AggregateError(
+      throw new PluginActivationRollbackError(
         [error, ...rollbackErrors],
         `插件 ${plugin.id} 的数据作用域附加失败，且回滚期间发生 ${String(rollbackErrors.length)} 个错误。`,
-        { cause: error },
+        error,
       );
     }
     throw error;
@@ -160,6 +163,19 @@ function addContribution(
       records.delete(key);
     }
   };
+}
+
+function failGenerationActivation(
+  states: Map<string, PluginGenerationState>,
+  plugin: PluginIdentity,
+  state: PluginActivationFailureState,
+): void {
+  const key = generationKey(plugin);
+  const failedState =
+    states.get(key) === 'disabled-with-leaks' || state === 'disabled-with-leaks'
+      ? 'disabled-with-leaks'
+      : 'failed';
+  states.set(key, failedState);
 }
 
 export function createPluginContributionRegistry(): PluginContributionRegistry {
@@ -202,8 +218,8 @@ export function createPluginContributionRegistry(): PluginContributionRegistry {
       states.set(generationKey(plugin), 'active');
       await notifyGenerationActivated(plugin, states, activateHandlers);
     },
-    failActivation(plugin: PluginIdentity) {
-      states.set(generationKey(plugin), 'failed');
+    failActivation(plugin: PluginIdentity, state: PluginActivationFailureState = 'failed') {
+      failGenerationActivation(states, plugin, state);
     },
     generationState(plugin: PluginIdentity) {
       return states.get(generationKey(plugin)) ?? 'disabled';
@@ -229,7 +245,15 @@ export function createPluginContributionRegistry(): PluginContributionRegistry {
         return existing;
       }
       states.set(key, 'draining');
-      const work = Promise.allSettled([...handlers].map((handler) => handler(plugin)));
+      const work = Promise.allSettled(
+        [...handlers].map((handler) => {
+          try {
+            return Promise.resolve(handler(plugin));
+          } catch (error) {
+            return Promise.reject(error);
+          }
+        }),
+      );
       const deadlineMs = options.deadlineMs ?? 5_000;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timeout = new Promise<'timeout'>((resolve) => {

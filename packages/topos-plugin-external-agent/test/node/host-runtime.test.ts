@@ -6,6 +6,7 @@ import { createProcessContext, openSessionContext, openWorkspaceContext } from '
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { createExternalOwnedRuntime } from '@/node/host-runtime.js';
+import { ExternalManager } from '@/task-manager.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -99,17 +100,54 @@ it('service 打开的真实会话归 owned pool 管理，各级关闭后不泄�
   }
 });
 
-it('关闭后拒绝 service 的迟到会话，并只释放插件进程作用域', async () => {
+it('静默后拒绝新任务但保留会话资源，关闭才释放插件进程作用域', async () => {
   const rig = await fixture();
   try {
     await rig.runtime.ready;
-    await rig.runtime.close();
+    const session = await rig.runtime.openSession('workspace', 'active');
+    await rig.runtime.quiesce();
     await expect(rig.runtime.manager.dispatch(request, async () => false)).rejects.toThrow();
+    expect(session.disposed).toBe(false);
+    expect(rig.closeProcesses).not.toHaveBeenCalled();
+
+    await rig.runtime.close();
+    expect(session.disposed).toBe(true);
     await expect(rig.runtime.openSession('workspace', 'late')).rejects.toThrow(
       '外部运行器会话池已关闭',
     );
     expect(rig.closeProcesses).toHaveBeenCalledOnce();
   } finally {
+    await rig.cleanup();
+  }
+});
+
+it('恢复挂起时静默仍并发中断任务并持久化终态', async () => {
+  let releaseRecovery!: () => void;
+  const recoveryGate = new Promise<void>((resolve) => {
+    releaseRecovery = resolve;
+  });
+  const recover = vi.spyOn(ExternalManager.prototype, 'recover').mockReturnValue(recoveryGate);
+  const rig = await fixture();
+  try {
+    await expect.poll(() => recover.mock.calls.length).toBe(1);
+    const task = await rig.runtime.manager.dispatch(request, async () => true);
+    await rig.runtime.manager.repository.patch(task.id, { status: 'running' });
+    expect((await rig.runtime.manager.repository.get(task.id)).status).toBe('running');
+    const quiescing = rig.runtime.quiesce();
+    let settled = false;
+    void quiescing.finally(() => {
+      settled = true;
+    });
+
+    await expect
+      .poll(async () => (await rig.runtime.manager.repository.get(task.id)).status)
+      .toBe('interrupted');
+    expect(settled).toBe(false);
+    releaseRecovery();
+    await expect(quiescing).resolves.toBeUndefined();
+  } finally {
+    releaseRecovery();
+    await rig.runtime.close().catch(() => undefined);
     await rig.cleanup();
   }
 });

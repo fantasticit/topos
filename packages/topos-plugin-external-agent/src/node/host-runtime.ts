@@ -19,6 +19,7 @@ import {
 } from '../presentation-recovery.js';
 import {
   cleanupExternalResources,
+  cleanupExternalResourcesConcurrently,
   createExternalRecovery,
   createExternalSessionPool,
 } from '../runtime-lifecycle.js';
@@ -65,6 +66,20 @@ export interface ExternalOwnedRuntimeOptions extends ServicePorts {
   readonly recoveryFailed: (taskId: string, error: unknown) => void;
   readonly presentationRecovery: ExternalPresentationRecoveryPort;
   readonly createConversationChild: (request: ConversationCommand) => Promise<string>;
+}
+
+function externalProfileQueries(
+  options: ExternalOwnedRuntimeOptions,
+  supervisor: ProcessSupervisor,
+  environment: Readonly<Record<string, string>>,
+) {
+  return createExternalProfileQueries({
+    profiles: async () => (await readExternalConfig(options.context.docs)).profiles,
+    supervisor,
+    environment,
+    cwd: options.context.home,
+    ...(options.recordAvailability === undefined ? {} : { record: options.recordAvailability }),
+  });
 }
 
 /** 外部 Agent 的长生命周期 runtime 由 owner 构造；组合根只实现这里列出的窄端口。 */
@@ -123,14 +138,18 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
       options.recoveryFailed(task.id, error),
     ),
   );
-  const queries = createExternalProfileQueries({
-    profiles,
-    supervisor,
-    environment,
-    cwd: options.context.home,
-    ...(options.recordAvailability === undefined ? {} : { record: options.recordAvailability }),
-  });
+  const queries = externalProfileQueries(options, supervisor, environment);
+  let quiescing: Promise<void> | undefined;
   let closing: Promise<void> | undefined;
+  const quiesce = (): Promise<void> => {
+    service.manager.stopAccepting();
+    quiescing ??= cleanupExternalResourcesConcurrently([
+      () => recovery.close(),
+      options.abortConversations,
+      () => service.manager.dispose(),
+    ]);
+    return quiescing;
+  };
   return Object.freeze({
     ...service,
     monitor,
@@ -150,11 +169,10 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
       options.createConversationChild,
     ),
     ...queries,
+    quiesce,
     close(): Promise<void> {
       closing ??= cleanupExternalResources([
-        () => recovery.close(),
-        options.abortConversations,
-        () => service.manager.dispose(),
+        quiesce,
         processes.close,
         () => sessions.close(),
         () => service.clearCaches(),

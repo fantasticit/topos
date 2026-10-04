@@ -5,6 +5,8 @@ import {
   appActionContribution,
   diagnosticContribution,
   expertPackageProjectionContribution,
+  PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
+  pluginExtensionSlotAccessOf,
   promptContribution,
   runContribution,
   runInterceptorContribution,
@@ -14,6 +16,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createPluginContributionRegistry,
+  createPluginDataScopeRuntime,
+  createPluginExtensionSlotAccess,
+  PluginSlotScopeError,
+  ScopeExpiredError,
   materializeAgentContributions,
   materializeExpertPackageProjection,
   materializePluginCommandReservations,
@@ -322,6 +328,122 @@ describe('run contributions', () => {
     });
     await attached.close();
     expect(phases).toEqual(['@fixture/two', '@fixture/one']);
+  });
+
+  it('最终配置只暴露本轮扩展槽访问面，作用域关闭后既有租约失效', async () => {
+    const registry = createPluginContributionRegistry();
+    const owner = { id: '@fixture/owner', version: '1.0.0', generation: 1 };
+    const consumer = { id: '@fixture/consumer', version: '1.0.0', generation: 1 };
+    registry.register(owner, 'provided-slot', 'fixture.run-slot', {
+      cardinality: 'one',
+      scope: 'run',
+    });
+    registry.register(consumer, 'consumed-slot', 'fixture.run-slot', { value: 'run' });
+    const processSlots = createPluginExtensionSlotAccess(registry);
+    expect(() => processSlots.consumers('fixture.run-slot')).toThrowError(PluginSlotScopeError);
+
+    const user = await createPluginDataScopeRuntime(registry).openUser({ id: 'u', platform: {} });
+    const workspace = await user.openWorkspace({ id: 'w', platform: {} });
+    const session = await workspace.openSession({ id: 's', platform: {} });
+    const run = await session.openRun({ id: 'r', platform: {} });
+    const attached = await activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: {
+        extensions: { [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: processSlots },
+      },
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+      extensionSlots: run.extensionSlots,
+    });
+
+    const access = pluginExtensionSlotAccessOf(attached.config);
+    const lease = access?.consumers('fixture.run-slot')[0];
+    expect(lease?.value()).toEqual({ value: 'run' });
+    await attached.close();
+    await run.close();
+    expect(() => lease?.value()).toThrowError(ScopeExpiredError);
+    await session.close();
+    await workspace.close();
+    await user.close();
+  });
+
+  it('运行附件不得覆盖或删除平台扩展槽访问面', async () => {
+    for (const replacement of [{ consumers: () => [] }, undefined]) {
+      const registry = createPluginContributionRegistry();
+      registry.register(
+        { id: '@fixture/plugin', version: '1.0.0', generation: 1 },
+        'run',
+        'main',
+        runContribution({
+          materialize: async () => ({}),
+          attach: async ({ config }) => ({
+            config: {
+              ...config,
+              extensions:
+                replacement === undefined
+                  ? {}
+                  : { [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: replacement },
+            },
+            close: () => undefined,
+          }),
+        }),
+      );
+
+      await expect(
+        activatePluginRunContributions(registry, {
+          run: {} as never,
+          config: {},
+          environment: {},
+          input: async () => ({ outcome: 'unavailable' }),
+          events: () => undefined,
+          extensionSlots: { consumers: () => [] },
+        }),
+      ).rejects.toThrow('PLUGIN_RUN_RESERVED_EXTENSION_OVERRIDE');
+    }
+  });
+
+  it('运行附件覆盖平台扩展槽时释放违规附件，并同时保留原始错误与回滚错误', async () => {
+    const registry = createPluginContributionRegistry();
+    const rollbackError = new Error('rollback failed');
+    let closeCalls = 0;
+    registry.register(
+      { id: '@fixture/plugin', version: '1.0.0', generation: 1 },
+      'run',
+      'main',
+      runContribution({
+        materialize: async () => ({}),
+        attach: async ({ config }) => ({
+          config: { ...config, extensions: {} },
+          close: () => {
+            closeCalls += 1;
+            throw rollbackError;
+          },
+        }),
+      }),
+    );
+
+    const activation = activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: {},
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+      extensionSlots: { consumers: () => [] },
+    });
+
+    await expect(activation).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(AggregateError);
+      const aggregate = error as AggregateError;
+      expect(aggregate.errors).toHaveLength(2);
+      expect(aggregate.errors[0]).toMatchObject({
+        message: expect.stringContaining('PLUGIN_RUN_RESERVED_EXTENSION_OVERRIDE'),
+      });
+      expect(aggregate.errors[1]).toBe(rollbackError);
+      expect(aggregate.cause).toBe(aggregate.errors[0]);
+      return true;
+    });
+    expect(closeCalls).toBe(1);
   });
 
   it('运行准备先完成轻量规划，只执行已启用插件返回的等待任务', async () => {

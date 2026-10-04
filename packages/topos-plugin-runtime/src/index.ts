@@ -22,6 +22,7 @@ export {
   type PluginWorkspaceScope,
 } from './data-scopes.js';
 export {
+  requiredPluginDependencyClosure,
   resolvePluginGraph,
   type PluginDependencyIssue,
   type PluginDependencyIssueCode,

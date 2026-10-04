@@ -1,7 +1,7 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import { describe, expect, it } from 'vitest';
 
-import { resolvePluginGraph } from '@/index.js';
+import { requiredPluginDependencyClosure, resolvePluginGraph } from '@/index.js';
 
 function plugin(
   id: string,
@@ -38,6 +38,22 @@ function plugin(
 }
 
 describe('插件依赖图', () => {
+  it('从请求集合计算 required 依赖闭包，传递剔除且不把 optional 当硬依赖', () => {
+    const base = plugin('@fixture/base');
+    const middle = plugin('@fixture/middle', [{ id: base.id, range: '^1.0.0', required: true }]);
+    const leaf = plugin('@fixture/leaf', [{ id: middle.id, range: '^1.0.0', required: true }]);
+    const optional = plugin('@fixture/optional', [
+      { id: base.id, range: '^1.0.0', required: false },
+    ]);
+
+    expect([
+      ...requiredPluginDependencyClosure(
+        [base, middle, leaf, optional],
+        new Set([middle.id, leaf.id, optional.id]),
+      ),
+    ]).toEqual([optional.id]);
+  });
+
   it('按依赖优先且同层按 id 排序，输入顺序不影响结果', () => {
     const base = plugin('@fixture/base');
     const dependent = plugin('@fixture/dependent', [

@@ -461,13 +461,7 @@ export class ExternalManager {
   }
 
   public async dispose(): Promise<void> {
-    this.disposed = true;
-    for (const merge of this.merges.values()) {
-      merge.abort();
-    }
-    for (const active of this.active.values()) {
-      active.abort.abort();
-    }
+    this.stopAccepting();
     try {
       await interruptOwnedTasks(
         this.repository,
@@ -478,6 +472,16 @@ export class ExternalManager {
     } finally {
       await Promise.all([...this.active.values()].map((active) => active.done));
       this.grants.clear();
+    }
+  }
+
+  public stopAccepting(): void {
+    this.disposed = true;
+    for (const merge of this.merges.values()) {
+      merge.abort();
+    }
+    for (const active of this.active.values()) {
+      active.abort.abort();
     }
   }
 

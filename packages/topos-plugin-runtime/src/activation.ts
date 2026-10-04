@@ -13,7 +13,10 @@ import type {
   ToposPluginModule,
 } from '@topos/plugin-node-api';
 
+import { activationFailureHasLeaks, PluginActivationRollbackError } from './activation-failure.js';
 import { createScopeEpoch } from './scope.js';
+
+export type PluginActivationFailureState = 'failed' | 'disabled-with-leaks';
 
 export interface PluginContributionSink {
   register(
@@ -25,7 +28,7 @@ export interface PluginContributionSink {
   ): () => void;
   beginActivation?(plugin: PluginIdentity, manifest: ToposPluginManifest): void;
   completeActivation?(plugin: PluginIdentity): void | Promise<void>;
-  failActivation?(plugin: PluginIdentity): void;
+  failActivation?(plugin: PluginIdentity, state?: PluginActivationFailureState): void;
   drain?(plugin: PluginIdentity): Promise<unknown>;
 }
 
@@ -139,6 +142,13 @@ function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined
     : undefined;
 }
 
+function drainErrorsOf(value: unknown): readonly unknown[] {
+  const result = objectOf(value);
+  return result?.state === 'disabled-with-leaks' && Array.isArray(result.errors)
+    ? result.errors
+    : [];
+}
+
 function runtimeRegistrations(
   contributionKind: string,
   contributionId: string,
@@ -204,6 +214,25 @@ async function revokeReverse(handles: readonly RegistrationHandle[]): Promise<re
     }
   }
   return errors;
+}
+
+async function revokeActivation(
+  plugin: PluginIdentity,
+  expire: () => void,
+  sink: PluginContributionSink | undefined,
+  handles: readonly RegistrationHandle[],
+): Promise<void> {
+  expire();
+  const errors: unknown[] = [];
+  try {
+    errors.push(...drainErrorsOf(await sink?.drain?.(plugin)));
+  } catch (error) {
+    errors.push(error);
+  }
+  errors.push(...(await revokeReverse(handles)));
+  if (errors.length > 0) {
+    throw new AggregateError(errors, `插件 ${plugin.id} 的贡献未能全部回收。`);
+  }
 }
 
 function identityOf(request: PluginActivationRequest): PluginIdentity {
@@ -279,12 +308,13 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
   } catch (error) {
     scope.expire();
     const rollbackErrors = await revokeReverse(handles);
-    request.contributionSink?.failActivation?.(plugin);
+    const hasLeaks = activationFailureHasLeaks(error) || rollbackErrors.length > 0;
+    request.contributionSink?.failActivation?.(plugin, hasLeaks ? 'disabled-with-leaks' : 'failed');
     if (rollbackErrors.length > 0) {
-      throw new AggregateError(
+      throw new PluginActivationRollbackError(
         [error, ...rollbackErrors],
         `插件 ${plugin.id} 激活失败，且回滚期间发生 ${rollbackErrors.length} 个错误。`,
-        { cause: error },
+        error,
       );
     }
     throw error;
@@ -301,14 +331,12 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
     contributions: Object.freeze([...contributions]),
     missingDeclarations: Object.freeze(missingDeclarations),
     revoke() {
-      revoking ??= (async () => {
-        scope.expire();
-        await request.contributionSink?.drain?.(plugin);
-        const errors = await revokeReverse(handles);
-        if (errors.length > 0) {
-          throw new AggregateError(errors, `插件 ${plugin.id} 的贡献未能全部回收。`);
-        }
-      })();
+      revoking ??= revokeActivation(
+        plugin,
+        () => scope.expire(),
+        request.contributionSink,
+        handles,
+      );
       return revoking;
     },
   });

@@ -7,6 +7,7 @@ import {
   createAgent,
   createOpenAITransport,
   openSessionContext,
+  settleCleanup,
   UNRESTRICTED_SANDBOX_MODE,
   isSandboxError,
   type AgentConfig,
@@ -506,32 +507,29 @@ function startPreparedAgent(
     })
     .finally(async () => {
       try {
-        await pluginRun.close();
+        await settleCleanup(
+          [
+            () => pluginRun.close(),
+            () => host.runBudget.release(submit.budgetLease),
+            () => host.requests.dropSession(submit.sessionId),
+            () => host.dropJournal(submit.sessionId),
+            () => run.dispose(),
+            () => sessionCtx.dispose(),
+            () => host.emitStatus(submit.sessionId, 'idle', failure, stopped),
+            () => drainAfterRun(host, submit.sessionId),
+          ],
+          { message: 'Host 运行层未能完整释放。' },
+        );
       } catch {
         host.emitFrame(
           submit.sessionId,
           journal.event({
             type: 'notice',
             level: 'warn',
-            code: 'PLUGIN_RUN_CLOSE_FAILED',
-            message: '插件运行附件关闭失败；本轮其余资源已继续清理。',
+            code: 'RUN_CLEANUP_FAILED',
+            message: '运行资源未能完整释放；已继续尝试其余清理。',
           }),
         );
-      } finally {
-        host.runBudget.release(submit.budgetLease);
-        host.requests.dropSession(submit.sessionId);
-        host.dropJournal(submit.sessionId);
-        run.dispose();
-        sessionCtx.dispose();
-        host.emitStatus(submit.sessionId, 'idle', failure, stopped);
-        /*
-         * **队里还压着话就交给泵**，不在这里自己 `dequeue` 了喂回 `submit`。
-         *
-         * 从前那条路会让用户的两句话调个个儿并就此停住（理由与实测形态写在
-         * `drainAfterRun` 上）。档位与档案仍取排队那一句自己带的——泵走的是整份
-         * `QueuedInput` 认领，将来给它加字段时也不会像位置参数那样静默漏掉。
-         */
-        drainAfterRun(host, submit.sessionId);
       }
     });
 }
@@ -585,15 +583,16 @@ async function activateScopedPluginRun(
     return {
       config: attached.config,
       async close() {
-        try {
-          await attached.close();
-        } finally {
-          await dataRun?.close();
-        }
+        await settleCleanup([() => attached.close(), () => dataRun?.close()], {
+          message: 'Host 插件运行层未能完整释放。',
+        });
       },
     };
   } catch (error) {
-    await dataRun?.close();
+    await settleCleanup([() => dataRun?.close()], {
+      primary: error,
+      message: 'Host 插件运行附件装配失败，且数据作用域未能完整释放。',
+    });
     throw error;
   }
 }
@@ -739,18 +738,16 @@ const startRun: RunDriver = async (host, submit) => {
     const agent = readyWorkRuntime(createAgent(run, attachedConfig), attachedConfig);
     startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
   } catch (error) {
-    try {
-      if (pluginRun !== undefined) {
-        await pluginRun.close();
-      }
-    } catch {
-      // 关闭失败不得替换真正的装配错误；下面仍会释放本轮所有本地资源。
-    } finally {
-      host.requests.dropSession(submit.sessionId);
-      host.dropJournal(submit.sessionId);
-      run.dispose();
-      sessionCtx.dispose();
-    }
+    await settleCleanup(
+      [
+        () => pluginRun?.close(),
+        () => host.requests.dropSession(submit.sessionId),
+        () => host.dropJournal(submit.sessionId),
+        () => run.dispose(),
+        () => sessionCtx.dispose(),
+      ],
+      { primary: error, message: 'Host 运行装配失败，且运行层未能完整释放。' },
+    );
     throw error;
   }
 };

@@ -10,7 +10,12 @@ import {
   type PluginActivation,
   type PluginContributionSink,
 } from './activation.js';
-import { resolvePluginGraph } from './dependency-graph.js';
+import {
+  activationFailureHasLeaks,
+  activationFailureReason,
+  PLUGIN_ACTIVATION_ROLLBACK_FAILED,
+} from './activation-failure.js';
+import { resolvePluginGraph, type PluginDependencyIssue } from './dependency-graph.js';
 
 export type PluginCandidateSource = 'bundled' | 'installed';
 
@@ -43,10 +48,6 @@ export interface PluginPipelineOptions {
   readonly contributionSink?: PluginContributionSink;
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function unavailable(pluginId: string, code: string, reason: string): PluginActivationOutcome {
   return Object.freeze({ pluginId, state: 'unavailable', code, reason, contributionKeys: [] });
 }
@@ -55,16 +56,35 @@ function failed(pluginId: string, error: unknown): PluginActivationOutcome {
   return Object.freeze({
     pluginId,
     state: 'failed',
-    code: 'PLUGIN_LOAD_FAILED',
-    reason: messageOf(error),
+    code: activationFailureHasLeaks(error)
+      ? PLUGIN_ACTIVATION_ROLLBACK_FAILED
+      : 'PLUGIN_LOAD_FAILED',
+    reason: activationFailureReason(error),
     contributionKeys: [],
   });
 }
 
-function active(activation: PluginActivation): PluginActivationOutcome {
+function active(
+  activation: PluginActivation,
+  dependencyIssues: readonly PluginDependencyIssue[],
+): PluginActivationOutcome {
   const contributionKeys = Object.freeze(
     activation.registrations.map((one) => `${one.contributionKind}:${one.contributionId}`).sort(),
   );
+  if (dependencyIssues.length > 0) {
+    const first = dependencyIssues[0];
+    const dependencyIds = dependencyIssues.map((one) => one.dependencyId).join('、');
+    return Object.freeze({
+      pluginId: activation.plugin.id,
+      state: 'degraded',
+      code: first?.code ?? 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
+      reason: `可选依赖不可用：${dependencyIds}。`,
+      contributionKeys,
+      ...(activation.missingDeclarations.length === 0
+        ? {}
+        : { missingDeclarations: activation.missingDeclarations }),
+    });
+  }
   if (activation.missingDeclarations.length > 0) {
     return Object.freeze({
       pluginId: activation.plugin.id,
@@ -135,8 +155,18 @@ export async function activateCandidates(
           : { contributionSink: options.contributionSink }),
       });
       activations.push(activation);
-      outcomes.set(manifest.id, active(activation));
+      outcomes.set(
+        manifest.id,
+        active(
+          activation,
+          graph.degraded.filter((issue) => issue.pluginId === manifest.id),
+        ),
+      );
     } catch (error) {
+      options.contributionSink?.failActivation?.(
+        { id: manifest.id, version: manifest.version, generation: 1 },
+        activationFailureHasLeaks(error) ? 'disabled-with-leaks' : 'failed',
+      );
       outcomes.set(manifest.id, failed(manifest.id, error));
     }
   }

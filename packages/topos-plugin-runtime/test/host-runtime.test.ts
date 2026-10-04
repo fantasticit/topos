@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -24,9 +25,15 @@ function emptyCatalog(): BundledPluginCatalog {
   return { version: 1, profile: 'fixture', entries: [] };
 }
 
-async function bundledFixture(): Promise<{
+async function bundledFixture(
+  options: {
+    readonly failSecondActivation?: boolean;
+    readonly failSecondLoad?: boolean;
+  } = {},
+): Promise<{
   readonly root: string;
   readonly catalog: BundledPluginCatalog;
+  readonly importModule?: (entryPath: string) => Promise<unknown>;
 }> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'topos-runtime-host-'));
   roots.push(root);
@@ -34,7 +41,9 @@ async function bundledFixture(): Promise<{
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(
     path.join(packageRoot, 'dist', 'plugin.js'),
-    "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); registrar.register('surface', 'fixture-route', {}); }\n",
+    options.failSecondActivation === true
+      ? "let activations = 0; export function activate(registrar) { activations += 1; if (activations === 2) throw new Error('SECOND_ACTIVATION_FAILED'); registrar.register('control', 'ping', { ok: true }); registrar.register('surface', 'fixture-route', {}); }\n"
+      : "export function activate(registrar) { registrar.register('control', 'ping', { ok: true }); registrar.register('surface', 'fixture-route', {}); }\n",
   );
   await writeFile(
     path.join(packageRoot, 'dist', 'migrate.js'),
@@ -89,6 +98,7 @@ async function bundledFixture(): Promise<{
       consumedSlots: [],
     },
   } as const;
+  let pluginLoads = 0;
   return {
     root,
     catalog: {
@@ -105,7 +115,92 @@ async function bundledFixture(): Promise<{
         },
       ],
     },
+    ...(options.failSecondLoad === true
+      ? {
+          async importModule(entryPath: string): Promise<unknown> {
+            if (entryPath.endsWith('/dist/plugin.js')) {
+              pluginLoads += 1;
+              if (pluginLoads === 2) {
+                throw new Error('SECOND_LOAD_FAILED');
+              }
+            }
+            return import(pathToFileURL(entryPath).href);
+          },
+        }
+      : {}),
   };
+}
+
+async function dependencyFixture(): Promise<{
+  readonly root: string;
+  readonly catalog: BundledPluginCatalog;
+  readonly ids: {
+    readonly provider: string;
+    readonly optional: string;
+    readonly required: string;
+  };
+}> {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-runtime-dependencies-'));
+  roots.push(root);
+  const ids = {
+    provider: '@fixture/provider',
+    optional: '@fixture/optional-consumer',
+    required: '@fixture/required-consumer',
+  } as const;
+  const specifications = [
+    { id: ids.provider, dependencies: [] },
+    {
+      id: ids.optional,
+      dependencies: [{ id: ids.provider, range: '^1.0.0', required: false }],
+    },
+    {
+      id: ids.required,
+      dependencies: [{ id: ids.provider, range: '^1.0.0', required: true }],
+    },
+  ] as const;
+  const entries: BundledPluginCatalog['entries'][number][] = [];
+  for (const specification of specifications) {
+    const key = specification.id.slice('@fixture/'.length);
+    const packageRoot = path.join(root, 'packages', key);
+    await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
+    await writeFile(path.join(packageRoot, 'dist', 'plugin.js'), 'export function activate() {}\n');
+    const manifest = {
+      id: specification.id,
+      version: '1.0.0',
+      protocol: { major: 1, minor: 0 },
+      runtime: { entry: 'dist/plugin.js' },
+      capability: {
+        key,
+        title: key,
+        description: key,
+        defaultEnabled: true,
+        dependencies: specification.dependencies,
+        requires: [],
+        modelSlots: [],
+      },
+      declares: {
+        tools: [],
+        prompts: [],
+        controls: [],
+        surfaces: [],
+        appActions: [],
+        events: [],
+        interceptors: [],
+        backgroundServices: [],
+        providedSlots: [],
+        consumedSlots: [],
+      },
+    } as const;
+    entries.push({
+      manifest,
+      packageRoot: `packages/${key}`,
+      digest: await pluginPackageDigest(packageRoot),
+      pluginKey: key,
+      policy: { trusted: true, removable: false, nativeCapabilities: [] },
+      dependencyClosure: specification.dependencies.map((dependency) => dependency.id),
+    });
+  }
+  return { root, catalog: { version: 1, profile: 'fixture', entries }, ids };
 }
 
 describe('通用插件 host runtime', () => {
@@ -224,6 +319,122 @@ describe('通用插件 host runtime', () => {
     await runtime.revoke();
   });
 
+  it('动态重新启用失败时发布失败 generation 与诊断，且不复活旧贡献', async () => {
+    const fixture = await bundledFixture({ failSecondActivation: true });
+    const runtime = await startPluginRuntimeHost({ bundled: fixture });
+    const pluginId = '@fixture/runtime-host';
+    const identity = (generation: number) => ({ id: pluginId, version: '1.0.0', generation });
+
+    await runtime.setEnabledPluginIds(new Set());
+    await expect(runtime.setEnabledPluginIds(new Set([pluginId]))).rejects.toThrow(
+      'SECOND_ACTIVATION_FAILED',
+    );
+
+    expect(runtime.catalog[0]).toMatchObject({
+      state: 'failed',
+      code: 'PLUGIN_LOAD_FAILED',
+      reason: 'SECOND_ACTIVATION_FAILED',
+    });
+    expect(runtime.registry.generationState(identity(2))).toBe('failed');
+    expect(runtime.registry.list()).toEqual([
+      expect.objectContaining({ kind: 'expert-package-migration', id: 'legacy-expert' }),
+    ]);
+
+    await runtime.setEnabledPluginIds(new Set([pluginId]));
+    expect(runtime.catalog[0]?.state).toBe('active');
+    expect(runtime.registry.list('control')[0]?.plugin.generation).toBe(3);
+    await runtime.revoke();
+  });
+
+  it('动态重新启用加载失败时发布失败 generation 与诊断，且不复活旧贡献', async () => {
+    const fixture = await bundledFixture({ failSecondLoad: true });
+    const runtime = await startPluginRuntimeHost({ bundled: fixture });
+    const pluginId = '@fixture/runtime-host';
+
+    await runtime.setEnabledPluginIds(new Set());
+    await expect(runtime.setEnabledPluginIds(new Set([pluginId]))).rejects.toThrow(
+      'SECOND_LOAD_FAILED',
+    );
+
+    expect(runtime.catalog[0]).toMatchObject({
+      state: 'failed',
+      code: 'PLUGIN_LOAD_FAILED',
+      reason: 'SECOND_LOAD_FAILED',
+    });
+    expect(
+      runtime.registry.generationState({ id: pluginId, version: '1.0.0', generation: 2 }),
+    ).toBe('failed');
+    expect(runtime.registry.list()).toEqual([
+      expect.objectContaining({ kind: 'expert-package-migration', id: 'legacy-expert' }),
+    ]);
+    await runtime.revoke();
+  });
+
+  it('运行期按当前激活集合重算 optional 降级，并按 required 闭包停用消费方', async () => {
+    const fixture = await dependencyFixture();
+    const runtime = await startPluginRuntimeHost({ bundled: fixture });
+    const stateOf = (pluginId: string) =>
+      runtime.catalog.find((entry) => entry.manifest.id === pluginId)?.state;
+
+    expect(stateOf(fixture.ids.optional)).toBe('active');
+    expect(stateOf(fixture.ids.required)).toBe('active');
+
+    await runtime.setEnabledPluginIds(new Set([fixture.ids.optional, fixture.ids.required]));
+
+    expect(stateOf(fixture.ids.provider)).toBe('disabled');
+    expect(stateOf(fixture.ids.optional)).toBe('degraded');
+    expect(stateOf(fixture.ids.required)).toBe('disabled');
+
+    await runtime.setEnabledPluginIds(new Set(Object.values(fixture.ids)));
+
+    expect(stateOf(fixture.ids.provider)).toBe('active');
+    expect(stateOf(fixture.ids.optional)).toBe('active');
+    expect(stateOf(fixture.ids.required)).toBe('active');
+    await runtime.revoke();
+  });
+
+  it('初始激活先对策略集合应用 required 闭包', async () => {
+    const fixture = await dependencyFixture();
+    const runtime = await startPluginRuntimeHost({
+      bundled: fixture,
+      enabled: (manifest) => manifest.id !== fixture.ids.provider,
+    });
+    const entryOf = (pluginId: string) =>
+      runtime.catalog.find((entry) => entry.manifest.id === pluginId);
+
+    expect(entryOf(fixture.ids.provider)?.state).toBe('disabled');
+    expect(entryOf(fixture.ids.required)).toMatchObject({ state: 'disabled' });
+    expect(entryOf(fixture.ids.required)?.code).toBeUndefined();
+    expect(entryOf(fixture.ids.optional)).toMatchObject({
+      state: 'degraded',
+      code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
+    });
+    await runtime.revoke();
+  });
+
+  it('catalog 的动态状态与可选依赖诊断同源重算', async () => {
+    const fixture = await dependencyFixture();
+    const runtime = await startPluginRuntimeHost({ bundled: fixture });
+    const optional = runtime.catalog.find((entry) => entry.manifest.id === fixture.ids.optional);
+
+    expect(optional).toMatchObject({ state: 'active' });
+    expect(optional?.code).toBeUndefined();
+    expect(optional?.reason).toBeUndefined();
+
+    await runtime.setEnabledPluginIds(new Set([fixture.ids.optional]));
+    expect(optional).toMatchObject({
+      state: 'degraded',
+      code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
+    });
+    expect(optional?.reason).toContain(fixture.ids.provider);
+
+    await runtime.setEnabledPluginIds(new Set([fixture.ids.provider, fixture.ids.optional]));
+    expect(optional).toMatchObject({ state: 'active' });
+    expect(optional?.code).toBeUndefined();
+    expect(optional?.reason).toBeUndefined();
+    await runtime.revoke();
+  });
+
   it('pre-activation barrier 报告迁移未完成时不执行行为入口', async () => {
     const fixture = await bundledFixture();
 
@@ -245,6 +456,11 @@ describe('通用插件 host runtime', () => {
     expect(runtime.registry.list()).toEqual([
       expect.objectContaining({ kind: 'expert-package-migration', id: 'legacy-expert' }),
     ]);
+    expect(runtime.catalog[0]).toMatchObject({
+      state: 'migration-pending',
+      code: 'MIGRATION_SOURCE_MISSING',
+    });
+    await runtime.setEnabledPluginIds(new Set());
     expect(runtime.catalog[0]).toMatchObject({
       state: 'migration-pending',
       code: 'MIGRATION_SOURCE_MISSING',

@@ -26,6 +26,7 @@ import { openProcess } from './commands/runtime.js';
 import { resolveHome, resolveSettings } from './commands/settings.js';
 import { EXIT_CODES } from './exit-codes.js';
 import { cliPluginEnabled } from './commands/plugin-enabled-policy.js';
+import type { EnvTable } from './commands/config.js';
 
 export interface CliIo {
   readonly out: (text: string) => void;
@@ -43,6 +44,24 @@ function processAlive(pid: number): boolean {
   } catch {
     return false;
   }
+}
+
+function runtimeEnvironment(
+  env: EnvTable,
+  plugins: Awaited<ReturnType<typeof startFilesystemPluginRuntimeHost>>,
+): EnvTable {
+  const disabledEnvironmentKeys = plugins.catalog.flatMap((entry) => {
+    const key = entry.manifest.capability.environmentKey;
+    const runnable = entry.state === 'active' || entry.state === 'degraded';
+    return key === undefined || runnable ? [] : [key];
+  });
+  if (disabledEnvironmentKeys.length === 0) {
+    return env;
+  }
+  return Object.freeze({
+    ...env,
+    ...Object.fromEntries(disabledEnvironmentKeys.map((key) => [key, '0'])),
+  });
 }
 
 async function runPluginCommand(
@@ -112,13 +131,14 @@ export async function runCli(
       },
     });
     try {
-      const pluginExit = await runPluginCommand(argv, io, resolvedEnv, home, plugins, rest);
+      const runEnv = runtimeEnvironment(resolvedEnv, plugins);
+      const pluginExit = await runPluginCommand(argv, io, runEnv, home, plugins, rest);
       if (pluginExit !== undefined) {
         return pluginExit;
       }
       return await dispatch(parseArgs(argv), {
         io,
-        env: resolvedEnv,
+        env: runEnv,
         pluginContributions: plugins.registry,
         ...rest,
       });

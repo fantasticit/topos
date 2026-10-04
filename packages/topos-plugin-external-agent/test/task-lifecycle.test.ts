@@ -83,13 +83,48 @@ it('恢复时工作项存储暂不可用，重试仍能结算撤下的全部指�
     .mockRejectedValueOnce(new Error('TEMPORARY_WORK_FAILURE'))
     .mockResolvedValue(fixture.work);
   const next = createExternalManager({ ...fixture.options, lifecycleId: 'next', repairWork: work });
-  await expect(next.recover()).rejects.toThrow('TEMPORARY_WORK_FAILURE');
+  const failed = await next.recover().catch((error: unknown) => error);
+  expect(failed).toBeInstanceOf(AggregateError);
+  expect((failed as AggregateError).errors).toEqual([
+    expect.objectContaining({ message: 'TEMPORARY_WORK_FAILURE' }),
+  ]);
   expect((await next.repository.get(first.id)).settlements).toHaveLength(2);
   await next.recover();
   expect((await fixture.work.load()).every((item) => item.status === 'cancelled')).toBe(true);
   expect((await next.repository.get(first.id)).settlements).toEqual([]);
   expect(fixture.prompts).toEqual([]);
 });
+
+it.each(['mutate', 'work', 'audit'] as const)(
+  '批量中断的首项在 %s 阶段失败，后续任务仍持久化终态并聚合报告',
+  async (stage) => {
+    const fixture = managerFixture();
+    const manager = createExternalManager(fixture.options);
+    const survivor = await manager.dispatch(
+      { ...fixture.request, sessionId: 'survivor' },
+      async () => true,
+    );
+    const failing = await manager.dispatch(
+      { ...fixture.request, sessionId: 'failing' },
+      async () => true,
+    );
+    await manager.repository.patch(failing.id, { createdAt: survivor.createdAt + 1 });
+    if (stage === 'mutate') {
+      vi.spyOn(manager.repository, 'mutate').mockRejectedValueOnce(new Error('MUTATE_FAILED'));
+    } else if (stage === 'work') {
+      vi.spyOn(fixture.options, 'work')
+        .mockRejectedValueOnce(new Error('WORK_FAILED'))
+        .mockResolvedValue(fixture.work);
+    } else {
+      vi.spyOn(fixture.options, 'audit')
+        .mockRejectedValueOnce(new Error('AUDIT_FAILED'))
+        .mockResolvedValue(undefined);
+    }
+
+    await expect(manager.dispose()).rejects.toBeInstanceOf(AggregateError);
+    expect((await manager.repository.get(survivor.id)).status).toBe('interrupted');
+  },
+);
 
 it('Provider主动中断也撤下并结算追加指令，不留下取消任务的死队列', async () => {
   const fixture = managerFixture();

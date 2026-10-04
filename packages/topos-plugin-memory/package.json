@@ -44,12 +44,10 @@
         {
           "id": "@topos/plugin-work",
           "range": "^0.0.1",
-          "required": true
+          "required": false
         }
       ],
-      "requires": [
-        "@topos/plugin-work"
-      ],
+      "requires": [],
       "pinnedReason": "桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。",
       "modelSlots": [
         {

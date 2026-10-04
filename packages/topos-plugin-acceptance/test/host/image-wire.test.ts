@@ -119,7 +119,7 @@ function imagePluginContributions() {
     toolExtensionContribution(imageUnderstandingToolExtension()),
   );
   const wikiTools = toolExtensionContribution(wikiToolExtension());
-  for (const toolId of ['wiki_init', 'wiki_ingest']) {
+  for (const toolId of ['wiki_init', 'wiki_ingest', 'wiki_organize', 'wiki_status']) {
     registry.register(wiki, 'tool', toolId, wikiTools);
   }
   registry.register(

@@ -11,8 +11,9 @@ import {
   type PluginRuntimeHost,
 } from '@topos/plugin-runtime';
 
-import { runCli } from '@cli/cli.js';
+import { parseArgs } from '@cli/commands/args.js';
 import { createInProcessConnector } from '@cli/commands/connect.js';
+import { dispatch } from '@cli/commands/dispatch.js';
 import { openReplSession } from '@cli/commands/repl-session.js';
 import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import type { TempHome } from '@cli-test/fixtures/agent-home.js';
@@ -69,19 +70,18 @@ describe('知识库插件经统一目录进入命令行组合根', () => {
   it('工具与提示词同时到达模型请求', async () => {
     const home = tempHome();
     const model = fakeModel([saysTurn('好')]);
-    await runCli(
-      ['run', '整理知识库', '--session', 'wiki-cli-wire'],
-      { out: () => undefined, err: () => undefined },
-      {
-        env: home.env(),
+    const env = home.env();
+    await dispatch(parseArgs(['run', '整理知识库', '--session', 'wiki-cli-wire']), {
+      io: { out: () => undefined, err: () => undefined },
+      env,
+      now: () => FIXED_TS,
+      pluginContributions: pluginHost.registry,
+      connect: createInProcessConnector({
+        modelTransport: model,
         now: () => FIXED_TS,
-        connect: createInProcessConnector({
-          modelTransport: model,
-          now: () => FIXED_TS,
-          pluginContributions: pluginHost.registry,
-        }),
-      },
-    );
+        pluginContributions: pluginHost.registry,
+      }),
+    });
 
     const request = model.requests[0];
     expect((request?.tools ?? []).map((tool) => tool.name)).toEqual(

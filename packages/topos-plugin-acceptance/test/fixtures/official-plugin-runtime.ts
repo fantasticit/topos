@@ -46,7 +46,9 @@ export async function startOfficialPluginRuntimeFixture(
   );
   await writeFile(path.join(catalogRoot, 'plugin-catalog.json'), `${JSON.stringify(catalog)}\n`);
   const host = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
-  const failed = host.catalog.filter((entry) => entry.state !== 'active');
+  const failed = host.catalog
+    .filter((entry) => entry.state !== 'active' && entry.state !== 'degraded')
+    .map((entry) => Object.freeze({ ...entry }));
   if (host.diagnostics.length > 0 || failed.length > 0) {
     await host.revoke();
     await rm(catalogRoot, { recursive: true, force: true });

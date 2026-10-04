@@ -118,6 +118,77 @@ async function syntheticCatalog(
   return { root, activated, revoked, runOpened };
 }
 
+async function requiredDependencyCatalog(): Promise<{
+  readonly root: string;
+  readonly teamRunOpened: string;
+}> {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-plugin-dependency-catalog-'));
+  roots.push(root);
+  const teamRunOpened = path.join(root, 'team-run-opened');
+  const specifications = [
+    { id: '@fixture/work', key: 'work', environmentKey: 'TOPOS_WORK', dependencies: [] },
+    {
+      id: '@fixture/team',
+      key: 'team',
+      environmentKey: 'TOPOS_TEAM',
+      dependencies: [{ id: '@fixture/work', range: '^1.0.0', required: true }],
+    },
+  ] as const;
+  const entries = [];
+  for (const specification of specifications) {
+    const packageRoot = path.join(root, 'packages', specification.key);
+    await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
+    await writeFile(
+      path.join(packageRoot, 'dist', 'plugin.js'),
+      specification.key === 'team'
+        ? `export function activate(registrar) { registrar.register('lifecycle', 'main', { openRun() { require('node:fs').writeFileSync(${JSON.stringify(teamRunOpened)}, 'yes'); return { close() {} }; } }); }\n`
+        : 'export function activate() {}\n',
+    );
+    const manifest = {
+      id: specification.id,
+      version: '1.0.0',
+      protocol: { major: 1, minor: 0 },
+      runtime: { entry: 'dist/plugin.js' },
+      capability: {
+        key: specification.key,
+        title: specification.key,
+        description: specification.key,
+        defaultEnabled: true,
+        environmentKey: specification.environmentKey,
+        dependencies: specification.dependencies,
+        requires: [],
+        modelSlots: [],
+      },
+      declares: {
+        tools: [],
+        prompts: [],
+        controls: [],
+        surfaces: [],
+        appActions: [],
+        events: [],
+        interceptors: [],
+        backgroundServices: [],
+        lifecycles: specification.key === 'team' ? [{ id: 'main' }] : [],
+        providedSlots: [],
+        consumedSlots: [],
+      },
+    };
+    entries.push({
+      manifest,
+      packageRoot: `packages/${specification.key}`,
+      digest: await pluginPackageDigest(packageRoot),
+      pluginKey: `p_${Buffer.from(specification.id).toString('base64url')}`,
+      policy: { trusted: true, removable: false, nativeCapabilities: [] },
+      dependencyClosure: specification.dependencies.map((dependency) => dependency.id),
+    });
+  }
+  await writeFile(
+    path.join(root, 'plugin-catalog.json'),
+    JSON.stringify({ version: 1, profile: 'fixture', entries }),
+  );
+  return { root, teamRunOpened };
+}
+
 describe('CLI 插件 runtime Wire', () => {
   it('环境没有显式裁决时保留发行 profile 的缺省值', () => {
     expect(
@@ -219,6 +290,54 @@ describe('CLI 插件 runtime Wire', () => {
       await expect(readFile(catalog.runOpened, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
     },
   );
+
+  it('新 catalog 把 TOPOS_TEAM 声明为关闭门闩时，旧组合不把 0 二次解释成团队名', async () => {
+    const catalog = await syntheticCatalog({ environmentKey: 'TOPOS_TEAM' });
+    const temp = makeHome();
+    roots.push(temp.home);
+    const model = fakeModel([saysTurn('好')]);
+
+    const code = await runCli(
+      ['run', '验证迁移期团队门闩'],
+      { out: () => {}, err: () => {} },
+      {
+        env: { ...temp.env(), TOPOS_PLUGIN_CATALOG_ROOT: catalog.root, TOPOS_TEAM: '0' },
+        homedir: temp.home,
+        connect: createInProcessConnector({ modelTransport: model }),
+      },
+    );
+
+    expect(code).toBe(0);
+    await expect(readFile(catalog.activated, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(readFile(catalog.runOpened, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('required 依赖被策略关闭时，每轮旧物化不再单独启用消费方', async () => {
+    const catalog = await requiredDependencyCatalog();
+    const temp = makeHome();
+    roots.push(temp.home);
+    const model = fakeModel([saysTurn('好')]);
+    const errors: string[] = [];
+
+    const code = await runCli(
+      ['run', '验证依赖闭包'],
+      { out: () => {}, err: (text) => errors.push(text) },
+      {
+        env: {
+          ...temp.env(),
+          TOPOS_PLUGIN_CATALOG_ROOT: catalog.root,
+          TOPOS_WORK: '0',
+          TOPOS_TEAM: 'demo',
+        },
+        homedir: temp.home,
+        connect: createInProcessConnector({ modelTransport: model }),
+      },
+    );
+
+    expect(errors).toEqual([]);
+    expect(code).toBe(0);
+    await expect(readFile(catalog.teamRunOpened, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
 
   it('环境未裁决时遵循 catalog profile 的 defaultEnabled', async () => {
     const catalog = await syntheticCatalog({ defaultEnabled: false });

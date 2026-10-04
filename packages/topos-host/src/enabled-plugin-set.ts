@@ -1,3 +1,5 @@
+import { requiredPluginDependencyClosure } from '@topos/plugin-runtime';
+
 import { capabilityEnabledSet, capabilityBlocksOf } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import type { ToposHost } from './host.js';
@@ -15,19 +17,27 @@ export function resolveEnabledPlugins(
   host: ToposHost,
   enabledCapabilities: ReadonlySet<string>,
 ): EnabledPluginResolution {
-  const requested = new Set(
-    pluginCatalogOf(host)
-      .filter((entry) => enabledCapabilities.has(entry.manifest.capability.key))
-      .map((entry) => entry.manifest.id),
+  const catalog = pluginCatalogOf(host);
+  const manifests = catalog.map((entry) => entry.manifest);
+  const requested = requiredPluginDependencyClosure(
+    manifests,
+    new Set(
+      catalog
+        .filter((entry) => enabledCapabilities.has(entry.manifest.capability.key))
+        .map((entry) => entry.manifest.id),
+    ),
   );
-  const runnable = new Set(
-    pluginCatalogOf(host)
-      .filter(
-        (entry) =>
-          requested.has(entry.manifest.id) &&
-          (entry.state === 'active' || entry.state === 'degraded'),
-      )
-      .map((entry) => entry.manifest.id),
+  const runnable = requiredPluginDependencyClosure(
+    manifests,
+    new Set(
+      catalog
+        .filter(
+          (entry) =>
+            requested.has(entry.manifest.id) &&
+            (entry.state === 'active' || entry.state === 'degraded'),
+        )
+        .map((entry) => entry.manifest.id),
+    ),
   );
   return Object.freeze({ requested, runnable });
 }
