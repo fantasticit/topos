@@ -805,6 +805,9 @@ importers:
       '@topos/plugin-app-theme':
         specifier: workspace:*
         version: link:../topos-plugin-app-theme
+      '@topos/plugin-artifact':
+        specifier: workspace:*
+        version: link:../topos-plugin-artifact
       '@topos/plugin-automation':
         specifier: workspace:*
         version: link:../topos-plugin-automation

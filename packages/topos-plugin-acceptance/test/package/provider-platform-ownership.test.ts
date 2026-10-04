@@ -21,15 +21,7 @@ const PROTECTED_PACKAGES = [
   'topos-ui',
 ] as const;
 const MCP_PRESENTATION_COMPATIBILITY_FILES = new Set([
-  'packages/topos-app/gallery/app-preview.tsx',
-  'packages/topos-app/gallery/sections-transcript.tsx',
-  'packages/topos-app/test/features/conversation/model/transcript-request.test.ts',
-  'packages/topos-app/test/features/conversation/ui/request-card.test.tsx',
-  'packages/topos-app/test/features/conversation/ui/requests/composer-answer.test.tsx',
   'packages/topos-app/test/features/external-agent/model/execution-log.test.ts',
-  'packages/topos-app/test/shared/lib/agent-identity.test.ts',
-  'packages/topos-ui/src/shared/lib/process-names.ts',
-  'packages/topos-ui/test/shared/lib/message-tool-identity.test.ts',
 ]);
 const TEXT_EXTENSIONS = new Set([
   '.cjs',

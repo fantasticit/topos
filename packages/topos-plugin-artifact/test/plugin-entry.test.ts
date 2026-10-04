@@ -12,6 +12,14 @@ describe('产物插件入口', () => {
       ['tool', 'artifact_search'],
       ['tool', 'artifact_read'],
       ['prompt', 'artifacts'],
+      ['control', 'library.search'],
+      ['control', 'library.search-all'],
+      ['control', 'library.explain'],
+      ['control', 'library.retrieve'],
+      ['control', 'library.thumbnail'],
+      ['control', 'library.attach'],
+      ['control', 'library.reveal'],
+      ['control', 'library.delete'],
       ['interceptor', 'output-collector'],
     ]);
   });

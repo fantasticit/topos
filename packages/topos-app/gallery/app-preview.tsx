@@ -120,14 +120,14 @@ function transcript(): TranscriptState {
     frame(13, { type: 'tool.finished', callId: 'inspect-1', name: 'Inspect' }),
     frame(14, {
       type: 'tool.started',
-      callId: 'mcp-1',
-      name: 'mcp__workspace__read_file',
+      callId: 'remote-1',
+      name: 'remote__workspace__read_file',
       input: { path: 'src/app.tsx' },
     }),
     frame(15, {
       type: 'tool.finished',
-      callId: 'mcp-1',
-      name: 'mcp__workspace__read_file',
+      callId: 'remote-1',
+      name: 'remote__workspace__read_file',
     }),
   ];
   return frames.reduce(applyFrame, emptyTranscript());

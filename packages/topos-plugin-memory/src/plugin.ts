@@ -13,6 +13,7 @@ import { MEMORY_RUN_INTERCEPTORS, memoryToolExtension } from './register.js';
 import { MEMORY_TOOL_NAMES } from './repository-tools.js';
 import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 import { memoryProposalWorkExecutorProvider } from './work-executor.js';
+import { MEMORY_CONTROL_METHODS, memoryControl } from './node/control.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -33,6 +34,9 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('interceptor', interceptor.id, runInterceptorContribution(interceptor));
     }
     registrar.register('consumed-slot', WORK_EXECUTOR_SLOT, memoryProposalWorkExecutorProvider);
+    for (const method of MEMORY_CONTROL_METHODS) {
+      registrar.register('control', method, memoryControl);
+    }
   },
 });
 

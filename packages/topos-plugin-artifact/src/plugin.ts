@@ -8,6 +8,7 @@ import {
 import { ARTIFACT_RUN_INTERCEPTOR } from './register.js';
 import { artifactPromptDir, artifactToolExtension } from './runtime.js';
 import { ARTIFACT_TOOL_NAMES } from './tools/index.js';
+import { ARTIFACT_CONTROL_METHODS, artifactControl } from './node/control.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -16,6 +17,9 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('tool', toolId, tools);
     }
     registrar.register('prompt', 'artifacts', artifactPromptDir());
+    for (const method of ARTIFACT_CONTROL_METHODS) {
+      registrar.register('control', method, artifactControl);
+    }
     registrar.register(
       'interceptor',
       ARTIFACT_RUN_INTERCEPTOR.id,

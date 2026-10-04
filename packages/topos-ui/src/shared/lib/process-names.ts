@@ -61,7 +61,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
  * 这几张表都是对象字面量，因此**带着 `Object.prototype`**：`kind: "toString"` 查出来
  * 是一个函数，`?? 兜底` 不触发（函数不是 `undefined`），屏幕上于是出现
  * `function toString() { [native code] }`。而这几张表的键**全部来自不可信输入**——
- * 工具名由模型 / MCP 服务器给，`assignee` 与受阻分类在协议里明写是**不透明字符串**
+ * 工具名由模型 / 外部工具提供方给，`assignee` 与受阻分类在协议里明写是**不透明字符串**
  * （`protocol/work.ts`），`transcript-work.ts` 对后者零校验（`typeof === 'string'` 就收）。
  *
  * 一期刚给黑板游标做过同一类加固，理由逐字相同（"主题 / 分类是自由填的字符串"）。

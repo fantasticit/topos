@@ -1,0 +1,219 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { dispatchControl } from '@/control.js';
+import type { ToposHost } from '@/host.js';
+
+import { openWorkspace, withHost as platformWithHost } from '@host-test/support.js';
+
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
+
+const METHODS = [
+  'memory.list',
+  'memory.create',
+  'memory.update',
+  'memory.remove',
+  'memory.history',
+  'memory.search',
+  'memory.proposals.list',
+  'memory.proposals.accept',
+  'memory.proposals.reject',
+] as const;
+
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-memory']));
+});
+
+afterAll(async () => {
+  await plugins?.dispose();
+});
+
+function withHost(run: (host: ToposHost) => Promise<void>): Promise<void> {
+  return platformWithHost(run, {
+    pluginCatalog: plugins.host.catalog,
+    pluginContributions: plugins.host.registry,
+  });
+}
+
+function ownerId(): string {
+  const owner = plugins.host.catalog.find((entry) =>
+    entry.manifest.declares.controls.includes('memory.list'),
+  );
+  if (owner === undefined) {
+    throw new Error('Memory control 未进入真实插件目录。');
+  }
+  expect(owner.manifest.declares.controls).toEqual(METHODS);
+  return owner.manifest.id;
+}
+
+async function pluginCall(
+  host: ToposHost,
+  method: string,
+  params: Record<string, unknown>,
+  id: string,
+): Promise<Awaited<ReturnType<typeof dispatchControl>>> {
+  return dispatchControl(host, {
+    jsonrpc: '2.0',
+    id,
+    method: 'plugin.call',
+    params: { pluginId: ownerId(), method, params },
+  });
+}
+
+function resultOf(reply: Awaited<ReturnType<typeof dispatchControl>>): unknown {
+  return 'result' in reply ? reply.result : null;
+}
+
+function storageKey(id: string): string {
+  const encoded = [...new TextEncoder().encode(id)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+  return `id-${encoded}`;
+}
+
+function proposal(id: string, text: string, at: number): string {
+  return `${JSON.stringify({
+    schemaVersion: 1,
+    id,
+    operation: 'add',
+    suggested: { scope: 'workspace', text },
+    reason: '验收候选',
+    source: {
+      sessionId: 'wire-session',
+      runId: 'wire-run',
+      fromSeq: 1,
+      toSeq: 1,
+      promptVersion: 'memory-organizer/1',
+    },
+    status: 'pending',
+    createdAt: at,
+    updatedAt: at,
+  })}\n`;
+}
+
+describe('Memory 插件控制面装配', () => {
+  it('九个控制方法经真实目录和 plugin.call 兑现，旧路由只保留兼容入口', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      const createdReply = await pluginCall(
+        host,
+        'memory.create',
+        { scope: 'workspace', text: '当前工程使用 pnpm', recall: 'always' },
+        'create',
+      );
+      const created = resultOf(createdReply) as { readonly id: string; readonly revision: number };
+      expect(createdReply).toMatchObject({ result: { revision: 1, source: 'user' } });
+      await host.process.docs.write(
+        `${workspace.scope.paths.memory}/records/${storageKey('bad')}.json`,
+        '{',
+      );
+      expect(
+        resultOf(
+          await pluginCall(
+            host,
+            'memory.list',
+            { scope: 'workspace', includeProblems: true },
+            'list',
+          ),
+        ),
+      ).toEqual({
+        records: [created],
+        problems: [expect.objectContaining({ code: 'corrupt-record' })],
+      });
+
+      const updated = resultOf(
+        await pluginCall(
+          host,
+          'memory.update',
+          {
+            scope: 'workspace',
+            id: created.id,
+            expectedRevision: 1,
+            text: '当前工程使用 pnpm build',
+          },
+          'update',
+        ),
+      );
+      expect(updated).toMatchObject({ revision: 2, text: '当前工程使用 pnpm build' });
+      const conflict = await pluginCall(
+        host,
+        'memory.update',
+        {
+          scope: 'workspace',
+          id: created.id,
+          expectedRevision: 1,
+          text: '过期覆盖',
+        },
+        'conflict',
+      );
+      expect(conflict).toMatchObject({
+        error: { code: -32602, data: { code: 'MEMORY_REVISION_CONFLICT' } },
+      });
+      expect(
+        resultOf(
+          await pluginCall(
+            host,
+            'memory.search',
+            { scope: 'workspace', query: 'pnpm build' },
+            'search',
+          ),
+        ),
+      ).toEqual([updated]);
+      expect(
+        resultOf(
+          await pluginCall(
+            host,
+            'memory.history',
+            { scope: 'workspace', id: created.id },
+            'history',
+          ),
+        ),
+      ).toMatchObject({ revisions: [{ operation: 'add' }, { operation: 'update' }], problems: [] });
+      expect(
+        resultOf(
+          await pluginCall(
+            host,
+            'memory.remove',
+            { scope: 'workspace', id: created.id, expectedRevision: 2 },
+            'remove',
+          ),
+        ),
+      ).toEqual({ removed: true });
+
+      const proposalDir = `${workspace.scope.paths.memory}/proposals`;
+      await host.process.docs.write(
+        `${proposalDir}/${storageKey('accept-me')}.json`,
+        proposal('accept-me', '接受后写入', 1),
+      );
+      await host.process.docs.write(
+        `${proposalDir}/${storageKey('reject-me')}.json`,
+        proposal('reject-me', '拒绝后不得写入', 2),
+      );
+      const proposals = resultOf(
+        await pluginCall(host, 'memory.proposals.list', { status: 'pending' }, 'proposals'),
+      ) as { readonly proposals: readonly { readonly id: string }[] };
+      expect(proposals.proposals.map((item) => item.id).sort()).toEqual(['accept-me', 'reject-me']);
+      expect(
+        resultOf(await pluginCall(host, 'memory.proposals.accept', { id: 'accept-me' }, 'accept')),
+      ).toMatchObject({ id: 'accept-me', status: 'accepted' });
+      expect(
+        resultOf(await pluginCall(host, 'memory.proposals.reject', { id: 'reject-me' }, 'reject')),
+      ).toMatchObject({ id: 'reject-me', status: 'rejected' });
+
+      const legacyReply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 'legacy-list',
+        method: 'memory.list',
+        params: { scope: 'workspace' },
+      });
+      expect(resultOf(legacyReply)).toEqual([
+        expect.objectContaining({ text: '接受后写入', source: 'organizer' }),
+      ]);
+    });
+  });
+});

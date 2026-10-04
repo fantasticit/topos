@@ -487,6 +487,16 @@ export interface PluginExpertPackageAccess {
   list(): Promise<readonly LoadedExpertPackage[]>;
 }
 
+/** 受信 Node 插件请求宿主在系统文件管理器中打开或选中一个权威路径。 */
+export interface PluginNativeRevealAccess {
+  reveal(path: string, select: boolean): Promise<void>;
+}
+
+/** 受信 Node 插件把 HTML 交给宿主的短期、隔离预览面。 */
+export interface PluginHtmlPreviewAccess {
+  grant(html: string): string;
+}
+
 export interface PluginControlContext {
   readonly home: string;
   readonly pid?: number | undefined;
@@ -504,6 +514,8 @@ export interface PluginControlContext {
   readonly agent?: PluginAgentAccess | undefined;
   readonly diagnostics?: PluginDiagnosticsAccess | undefined;
   readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
+  readonly nativeReveal?: PluginNativeRevealAccess | undefined;
+  readonly htmlPreview?: PluginHtmlPreviewAccess | undefined;
 }
 
 export interface PluginControlContribution {

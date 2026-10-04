@@ -150,15 +150,15 @@ describe('转录请求卡片', () => {
   );
   it('外部工具审批展示访问地址，不把插件内部边界标识带进应用壳', () => {
     const frame: RequestFrame = {
-      ...permissionFrame('ap-mcp'),
+      ...permissionFrame('ap-service'),
       request: {
         type: 'permission',
-        toolName: 'mcp__remote__search',
+        toolName: 'remote__documents__search',
         violation: {
           kind: 'host.tool',
-          tool: 'mcp__remote__search',
-          scope: 'mcp',
-          address: 'https://127.0.0.1:9443/mcp',
+          tool: 'remote__documents__search',
+          scope: 'external-service',
+          address: 'https://127.0.0.1:9443/service',
         },
       },
     };
@@ -169,15 +169,15 @@ describe('转录请求卡片', () => {
           sessionId: 's',
           workspaceId: 'w',
           phase: 'needs-input',
-          pendingRequests: [{ id: 'ap-mcp', request: frame.request }],
+          pendingRequests: [{ id: 'ap-service', request: frame.request }],
         }}
       />,
     );
 
-    const card = document.querySelector('[data-request="ap-mcp"]');
+    const card = document.querySelector('[data-request="ap-service"]');
     expect(card?.querySelector('[data-request-tool="external"]')).not.toBeNull();
     expect(
-      card?.querySelector('[data-request-address="https://127.0.0.1:9443/mcp"]'),
+      card?.querySelector('[data-request-address="https://127.0.0.1:9443/service"]'),
     ).not.toBeNull();
     expect(card?.querySelector('[data-request-violation]')).toBeNull();
   });

@@ -16,7 +16,7 @@
  *  2. **总数照实说**——界面上那句「共 N 件，此处显示最近 M 件」靠它。少了它，
  *     降级就成了静默少显示，而用户会以为产物丢了（`rules/user-facing-copy.md`）。
  *
- * 走 `dispatchControl` 而不是直接调 `searchAllArtifacts`：断的一直是控制面那道
+ * 走 `dispatchControl` 而不是直接调底层检索：断的一直是控制面那道
  * 逐字段白名单（`artifactQueryOf`），下面那一层本来就认得 `limit`。测下面那一层
  * 证明不了客户端带上参数会不会有用。
  */

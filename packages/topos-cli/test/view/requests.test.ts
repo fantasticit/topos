@@ -127,15 +127,15 @@ describe('边界事实的结构化投影', () => {
     ).toBe('read');
   });
 
-  it('MCP 审批优先呈现脱敏访问地址', () => {
+  it('外部服务审批优先呈现脱敏访问地址', () => {
     expect(
       boundaryViewOf({
         kind: 'host.tool',
-        tool: 'mcp__remote__search',
-        scope: 'mcp',
-        address: 'https://127.0.0.1:9443/mcp',
+        tool: 'remote__documents__search',
+        scope: 'external-service',
+        address: 'https://127.0.0.1:9443/service',
       }).detail,
-    ).toBe('https://127.0.0.1:9443/mcp');
+    ).toBe('https://127.0.0.1:9443/service');
   });
 
   it('认不出的边界类别降级成 other，而不是丢掉整次审批', () => {
@@ -386,7 +386,11 @@ describe('答案 → 应答载荷', () => {
   it('外部服务范围候选使用独立键位，避免与单工具工作区授权冲突', () => {
     const request: PermissionRequest = {
       type: 'permission',
-      violation: { kind: 'tool.side-effect', tool: 'mcp__remote__search', effect: 'external' },
+      violation: {
+        kind: 'tool.side-effect',
+        tool: 'remote__documents__search',
+        effect: 'external',
+      },
       candidates: [
         {
           id: 'allow-tool',
@@ -394,9 +398,9 @@ describe('答案 → 应答载荷', () => {
           scope: 'workspace',
           matcher: {
             kind: 'external-tool',
-            provider: 'mcp',
+            provider: 'fixture-provider',
             service: 'remote',
-            tool: 'mcp__remote__search',
+            tool: 'remote__documents__search',
             configDigest: 'digest-1',
           },
         },
@@ -406,7 +410,7 @@ describe('答案 → 应答载荷', () => {
           scope: 'workspace',
           matcher: {
             kind: 'external-tool',
-            provider: 'mcp',
+            provider: 'fixture-provider',
             service: 'remote',
             configDigest: 'digest-1',
           },

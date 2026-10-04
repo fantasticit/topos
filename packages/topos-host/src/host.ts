@@ -23,7 +23,6 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
-import { searchUserArtifacts, type ArtifactQuery } from '@topos/plugin-artifact';
 
 import { dropPromptCaches, rememberUserName } from './user-prompt.js';
 /*
@@ -41,7 +40,6 @@ import {
   statusEnvelope,
 } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
-import { searchAllLibraries } from './library-rpc.js';
 import { replayHistoricalPrefix } from './history-replay.js';
 import {
   readDesktopConfig,
@@ -555,23 +553,6 @@ export class ToposHost {
 
   async workspaceOf(workspaceId: string): Promise<WorkspaceContext> {
     return workspaceContextForHost(this, this.workspaces, workspaceId);
-  }
-
-  /**
-   * 这个用户**所有**工作空间里的产物。
-   *
-   * 单工作空间那一档（`library.search`）不动：在某个空间里干活时，看到别的空间的
-   * 产物是干扰。两种需求都真实，所以由调用方说明要哪一种，而不是换掉原来的行为。
-   *
-   * 每条带着出处（`workspaceId`）——不带的话总览里两个同名文件没有任何办法分辨。
-   *
-   * **还带着「交付目录里那个文件还在不在」**，因此要按出处逐个取工作区根。取根走的是
-   * `workspaceOf`（有缓存，且客户端进门第一件事 `workspace.list` 已经把每个空间都开过
-   * 一遍），所以这里实际上不多开任何一个；打不开的那个空间那一位缺席，不当成"没了"。
-   */
-  async searchAllArtifacts(query?: ArtifactQuery) {
-    const entries = await searchUserArtifacts(this.process, this.userId, query);
-    return searchAllLibraries(entries, (id) => this.workspaceOf(id));
   }
 
   readonly listWorkspaces = async () => listVisibleWorkspaces(this);

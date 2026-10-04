@@ -5,6 +5,8 @@ import type { ToposHost } from './host.js';
 import { kernelExpertPackagesOf } from './kernel-plugins.js';
 import { createPluginAgentAccess } from './plugin-agent-access.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
+import { createPluginHtmlPreviewAccess } from './plugin-html-preview-access.js';
+import { createPluginNativeRevealAccess } from './plugin-native-reveal-access.js';
 import { createPluginSessionAccess } from './plugin-session-access.js';
 import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 import { createPluginPlatform } from './plugin-platform.js';
@@ -32,5 +34,7 @@ export function createPluginPlatformContext(host: ToposHost): PluginControlConte
     agent: createPluginAgentAccess(host),
     diagnostics: platform.diagnostics,
     extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
+    nativeReveal: createPluginNativeRevealAccess(),
+    htmlPreview: createPluginHtmlPreviewAccess(host),
   });
 }

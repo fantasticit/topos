@@ -18,6 +18,7 @@
     "@topos/host": "workspace:*",
     "@topos/app": "workspace:*",
     "@topos/plugin-app-theme": "workspace:*",
+    "@topos/plugin-artifact": "workspace:*",
     "@topos/plugin-automation": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-desktop-pet": "workspace:*",

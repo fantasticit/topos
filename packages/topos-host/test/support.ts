@@ -256,7 +256,7 @@ export async function openWorkspace(host: ToposHost, workspaceId = 'w1'): Promis
  * `out/` 里扫进来的。
  *
  * **只进库不落盘的夹具会得到一张空表**：列举现在滤掉交付目录里已经没有的那些
- * （`library-rpc.ts` 的 `listable`），而那种夹具测的往往是别的东西（RPC 形状、
+ * （Artifact 插件控制面的列举规则），而那种夹具测的往往是别的东西（RPC 形状、
  * 跨空间的出处），于是失败信息指向的地方与真正的原因毫无关系。
  *
  * 返回产物标识与那个交付文件的路径：要验"删掉之后会怎样"的用例得先知道删哪个。

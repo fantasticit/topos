@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readSessionSummon } from '@/session-team.js';
 
+import { TEST_PLUGIN_CATALOG } from './capability-fixture.js';
 import { openWorkspace, withHost } from './support.js';
 
 const said = (text: string): readonly SessionEvent[] =>
@@ -64,7 +65,11 @@ describe('插件诊断端口', () => {
       await expect(host.platform.diagnostics.doctor()).resolves.toEqual(expect.any(Object));
 
       await host.createSession('selected', 'w1');
-      await expect(host.platform.isCapabilityEnabled('mcp')).resolves.toBe(true);
+      const capabilityKey = TEST_PLUGIN_CATALOG[0]?.manifest.capability.key;
+      if (capabilityKey === undefined) {
+        throw new Error('测试插件目录不能为空。');
+      }
+      await expect(host.platform.isCapabilityEnabled(capabilityKey)).resolves.toBe(true);
       await expect(
         host.platform.selectSummon('w1', 'selected', {
           kind: 'expert',

@@ -7,7 +7,8 @@
  * 此后 core 那边连挪一个文件都是破坏性变更，而且**发布出去根本跑不起来**：
  * `@core` 只存在于测试解析器里，产物里没有这条别名。
  *
- * 顺带钉住第二件事：本包发布时只依赖 `@topos/core` 一个包。
+ * 顺带钉住第二件事：本包发布时只依赖 core 与通用插件 Node API，Node 内置模块
+ * 必须逐项显式列出。
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -48,9 +49,11 @@ describe('产线代码的 import 面', () => {
     expect(external.sort()).toEqual([
       '@topos/core',
       '@topos/core/extension',
+      '@topos/core/plugin-control',
       '@topos/core/protocol',
       '@topos/core/tool-guard',
       '@topos/plugin-node-api',
+      'node:fs',
       'node:path',
       'node:url',
     ]);

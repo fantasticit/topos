@@ -82,7 +82,7 @@ export interface StatsOverview {
  * `foldStats`：后者折的是**一个**会话（`sessions` 因此是 0 或 1），拼起来喂进去会让
  * 「最长单次时长」把好几次连成一段——而那个数字看着完全正常。
  *
- * 遍历沿用 `searchAllArtifacts` 那条跨工作区先例，不另建索引。归档过的会话**照折**：
+ * 遍历沿用跨工作区资料检索的先例，不另建索引。归档过的会话**照折**：
  * 它一样发生过、一样烧了 token，从统计里抹掉等于让账目对不上。
  */
 export async function statsOverview(

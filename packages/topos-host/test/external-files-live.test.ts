@@ -1,5 +1,5 @@
 import { restoreExternalFileVersions } from '@/external-file-versions.js';
-import { retrieveArtifact } from '@/library-rpc.js';
+import { dispatchControl } from '@/control.js';
 import { mkdtemp, readFile, realpath, rm, mkdir, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +13,6 @@ import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import { publishExternalFile } from '@/external-output-files.js';
 import { handleExternalAgent } from '@/external-agent-rpc.js';
-import { searchLibrary, deleteArtifactFile } from '@/library-rpc.js';
 import { mixedSupervisor } from '@test/external-conversation-fixture.js';
 
 it('真实宿主在执行结束前提供工具过程与可取回文件，刷新后只保留父任务并重放文件', async () => {
@@ -40,9 +39,7 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
         (frame) => frame.kind === 'event' && frame.event.type === 'artifact.published',
       ),
     ).toBe(true);
-    expect(
-      await searchLibrary(library, workspace.scope.root, { sessionId: 'parent' }),
-    ).toHaveLength(1);
+    expect(await library.search({ sessionId: 'parent' })).toHaveLength(1);
     const frames = host.sessions.framesAfter('parent', 0);
     expect(JSON.stringify(frames)).toContain('tool.started');
     expect(JSON.stringify(frames)).toContain('tool.progress');
@@ -98,9 +95,13 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
     const task = { id: 'task', ownerSessionId: 'parent', directory: { cwd: root } } as ExternalTask;
     await writeFile(path.join(root, 'index.html'), 'FIRST_SNAPSHOT');
     const first = (await publishExternalFile(owner, task, 'turn', 'index.html'))!;
-    await expect(deleteArtifactFile(owner.workspace, first.id, true)).rejects.toMatchObject({
-      code: 'DELETE_EXTERNAL_FILE',
+    const refused = await dispatchControl(host, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'library.delete',
+      params: { workspaceId: 'workspace', id: first.id, confirmed: true },
     });
+    expect(refused).toMatchObject({ error: { data: { code: 'DELETE_EXTERNAL_FILE' } } });
     expect((await publishExternalFile(owner, task, 'turn', 'index.html'))?.id).toBe(first.id);
     await writeFile(path.join(root, 'index.html'), 'SECOND_SNAPSHOT');
     const second = (await publishExternalFile(owner, task, 'turn-2', 'index.html'))!;
@@ -115,9 +116,13 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
       },
     );
     expect(versions).toContainEqual({ type: 'artifact.superseded', id: first.id, by: second.id });
-    expect((await retrieveArtifact(artifactLibraryFor(owner.workspace), first.id)).name).toBe(
-      'index.html',
-    );
+    const retrieved = await dispatchControl(host, {
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'library.retrieve',
+      params: { workspaceId: 'workspace', id: first.id },
+    });
+    expect(retrieved).toMatchObject({ result: { name: 'index.html' } });
     expect(await readFile(path.join(root, 'index.html'), 'utf8')).toBe('SECOND_SNAPSHOT');
     await mkdir(path.join(root, 'a'));
     await mkdir(path.join(root, 'b'));

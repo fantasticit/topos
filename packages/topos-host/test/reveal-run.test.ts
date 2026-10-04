@@ -18,9 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
 import { HostError } from '@/errors.js';
-import { revealArtifact } from '@/library-rpc.js';
 import { revealPath, revealWorkspace, type RevealCommand } from '@/reveal.js';
-import { artifactLibraryFor } from '@topos/plugin-artifact';
 
 const dirs: string[] = [];
 /**
@@ -96,45 +94,6 @@ describe('真的把窗口打开', () => {
     await expect(revealPath({ command: missing, args: [] })).rejects.toMatchObject({
       code: 'ENOENT',
     });
-  });
-});
-
-describe('揭示一件产物', () => {
-  it('认不出的产物标识当场拒绝，而不是退到某个默认路径', async () => {
-    const host = await openHost();
-    try {
-      await host.createWorkspace('w1', 'w1');
-      const workspace = await host.workspaceOf('w1');
-
-      await expect(revealArtifact(workspace, '从来没有过')).rejects.toMatchObject({
-        code: 'LIBRARY_MISSING',
-      });
-    } finally {
-      host.dispose();
-    }
-  });
-
-  it('平台认不出时明说，不硬造一条命令去跑', async () => {
-    const host = await openHost();
-    try {
-      await host.createWorkspace('w1', 'w1');
-      const workspace = await host.workspaceOf('w1');
-      const published = await artifactLibraryFor(workspace).publish({
-        name: '报告.md',
-        content: new TextEncoder().encode('正文'),
-        mediaType: 'text/plain',
-        origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
-      });
-
-      const failed = await revealArtifact(workspace, published.id, 'sunos').catch(
-        (error: unknown) => error,
-      );
-
-      expect(failed).toBeInstanceOf(HostError);
-      expect((failed as HostError).code).toBe('REVEAL_UNSUPPORTED');
-    } finally {
-      host.dispose();
-    }
   });
 });
 

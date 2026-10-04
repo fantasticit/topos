@@ -104,7 +104,17 @@
           "id": "memory"
         }
       ],
-      "controls": [],
+      "controls": [
+        "memory.list",
+        "memory.create",
+        "memory.update",
+        "memory.remove",
+        "memory.history",
+        "memory.search",
+        "memory.proposals.list",
+        "memory.proposals.accept",
+        "memory.proposals.reject"
+      ],
       "surfaces": [],
       "appActions": [],
       "events": [

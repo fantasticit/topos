@@ -249,15 +249,15 @@ describe('security/approval 安全默认：所有拿不准都落在不放行那�
     });
 
     const outcome = await gate.authorize({
-      callId: 'mcp-1',
-      toolName: 'mcp__remote__search',
+      callId: 'remote-1',
+      toolName: 'remote__documents__search',
       input: { query: 'x' },
       effect: 'external',
       target: {
         kind: 'external-tool',
-        provider: 'mcp',
+        provider: 'fixture-provider',
         service: 'remote',
-        tool: 'mcp__remote__search',
+        tool: 'remote__documents__search',
         configDigest: 'digest-1',
       },
     });
@@ -265,7 +265,7 @@ describe('security/approval 安全默认：所有拿不准都落在不放行那�
     expect(persisted).toHaveLength(1);
     expect(outcome.grantedMatcher).toEqual({
       kind: 'external-tool',
-      provider: 'mcp',
+      provider: 'fixture-provider',
       service: 'remote',
       configDigest: 'digest-1',
     });

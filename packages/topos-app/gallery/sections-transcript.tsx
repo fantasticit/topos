@@ -46,9 +46,9 @@ const TOOL_ROWS: readonly GuiRow[] = [
     frozen: false,
   }),
   row('tool', {
-    id: 'c-mcp',
-    callId: 'c-mcp',
-    name: 'mcp__github__create_issue',
+    id: 'c-remote',
+    callId: 'c-remote',
+    name: 'remote__github__create_issue',
     preview: '{"number":42,"url":"127.0.0.1:8443/issues/42"}',
   }),
 ];

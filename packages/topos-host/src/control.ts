@@ -4,7 +4,7 @@ import {
   purgeArchivedTasks,
   unarchiveTask,
 } from './archived-tasks.js';
-import { handleLibrary } from './library-control.js';
+import { ARTIFACT_CONTROL_METHODS, handleLibrary } from './library-control.js';
 import { submitFrom } from './session-submit-rpc.js';
 import { sessionIsEmpty } from './session-empty.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
@@ -317,19 +317,7 @@ const METHODS: Record<string, MethodHandler> = {
     return { ok: true };
   },
   ...bindMethods(ASSET_METHODS, handleAsset),
-  ...bindMethods(
-    [
-      'library.search',
-      'library.search-all',
-      'library.explain',
-      'library.retrieve',
-      'library.thumbnail',
-      'library.attach',
-      'library.reveal',
-      'library.delete',
-    ],
-    handleLibrary,
-  ),
+  ...bindMethods(ARTIFACT_CONTROL_METHODS, handleLibrary),
   /*
    * **内核级插件的授信门禁**（D7 在桌面上的那一屏）。
    *

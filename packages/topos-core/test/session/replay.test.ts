@@ -180,7 +180,7 @@ describe('工具展示描述的历史重放', () => {
   it('物化未完成时隐藏原事实，只暴露会话级恢复状态', () => {
     const uiPresentation = { title: '连接外部服务', tone: 'indigo', icon: 'plug' } as const;
     const descriptorDigest = digestOf({
-      owner: '@topos/plugin-mcp',
+      owner: '@fixture/tool-owner',
       toolName: 'opaque-tool-name',
       uiPresentation,
     });
@@ -201,7 +201,7 @@ describe('工具展示描述的历史重放', () => {
               {
                 callId: 'c-pending',
                 toolName: 'opaque-tool-name',
-                owner: '@topos/plugin-mcp',
+                owner: '@fixture/tool-owner',
                 uiPresentation,
                 descriptorDigest,
               },
@@ -229,7 +229,7 @@ describe('工具展示描述的历史重放', () => {
   it('完成标记到齐后投影原事实与回执，内部阶段标记不进入 transcript', () => {
     const uiPresentation = { title: '连接外部服务', tone: 'indigo', icon: 'plug' } as const;
     const descriptorDigest = digestOf({
-      owner: '@topos/plugin-mcp',
+      owner: '@fixture/tool-owner',
       toolName: 'opaque-tool-name',
       uiPresentation,
     });
@@ -250,7 +250,7 @@ describe('工具展示描述的历史重放', () => {
               {
                 callId: 'c-complete',
                 toolName: 'opaque-tool-name',
-                owner: '@topos/plugin-mcp',
+                owner: '@fixture/tool-owner',
                 uiPresentation,
                 descriptorDigest,
               },
@@ -263,7 +263,7 @@ describe('工具展示描述的历史重放', () => {
           payload: toolPresentationReceiptPayload({
             callId: 'c-complete',
             toolName: 'opaque-tool-name',
-            owner: '@topos/plugin-mcp',
+            owner: '@fixture/tool-owner',
             uiPresentation,
             descriptorDigest,
             targetSeq: 1,
@@ -300,7 +300,7 @@ describe('工具展示描述的历史重放', () => {
       type: 'assistant.message',
       toolCalls: [{ callId: 'c-presented', name: 'opaque-tool-name' }],
     };
-    const owner = '@topos/plugin-mcp';
+    const owner = '@fixture/tool-owner';
     const descriptorDigest = digestOf({
       owner,
       toolName: 'opaque-tool-name',

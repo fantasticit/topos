@@ -172,12 +172,12 @@ describe('security/approval-policy', () => {
   it('外部服务规则可覆盖服务内工具，但配置摘要变化后立即失效', () => {
     const serviceRule = {
       kind: 'external-tool',
-      provider: 'mcp',
+      provider: 'fixture-provider',
       configDigest: 'digest-1',
     } as const;
     const toolCall = {
       kind: 'external-tool',
-      provider: 'mcp',
+      provider: 'fixture-provider',
       tool: 'documents.search',
       configDigest: 'digest-1',
     } as const;

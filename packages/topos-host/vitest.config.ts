@@ -100,6 +100,10 @@ export default defineConfig({
       '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
       '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
       '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
+      '@topos/plugin-artifact/node': path.resolve(
+        __dirname,
+        '../topos-plugin-artifact/src/node/index.ts',
+      ),
       '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
       '@topos/plugin-desktop-pet': path.resolve(
         __dirname,

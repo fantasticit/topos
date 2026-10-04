@@ -151,18 +151,18 @@ describe('系统配置的落点', () => {
           models: { currentId: null, bindings: {}, profiles: [], secrets: {} },
           workspaces: [],
           extensions: {
-            'topos.mcp': {
+            'fixture.extension': {
               version: 1,
-              servers: [{ id: 'local-tools', enabled: false }],
+              entries: [{ id: 'local-tools', enabled: false }],
             },
           },
         }),
       );
 
       expect((await readSystemConfig(runtime.docs)).extensions).toEqual({
-        'topos.mcp': {
+        'fixture.extension': {
           version: 1,
-          servers: [{ id: 'local-tools', enabled: false }],
+          entries: [{ id: 'local-tools', enabled: false }],
         },
       });
     } finally {

@@ -103,11 +103,11 @@ describe('agent 定义的解析', () => {
     const comma = parseAgentDefinition(SOURCE, FULL);
     const array = parseAgentDefinition(
       '/a/b/minimal.md',
-      '---\nname: minimal\ndescription: d\ntools: [Read, mcp__finance__quote]\n---\n正文。\n',
+      '---\nname: minimal\ndescription: d\ntools: [Read, remote__finance__quote]\n---\n正文。\n',
     );
 
     expect(comma.tools).toEqual(['Read', 'Bash', 'connect_cloud_service']);
-    expect(array.tools).toEqual(['Read', 'mcp__finance__quote']);
+    expect(array.tools).toEqual(['Read', 'remote__finance__quote']);
   });
 
   it('六个键一个都不写、只写 name 与 description 也读得出来', () => {

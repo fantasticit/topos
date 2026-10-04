@@ -18,6 +18,7 @@
       "@test-plugin/work": ["../topos-plugin-work/src/plugin.ts"],
       "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],
       "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"],
+      "@topos/plugin-artifact/node": ["../topos-plugin-artifact/src/node/index.ts"],
       "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
       "@/*": ["./src/*"],
       "@test/*": ["./test/*"]

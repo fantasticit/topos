@@ -3,7 +3,7 @@
  *
  * ## 为什么这一条必须存在
  *
- * 输入框里 `@` 的候选此前只有一个来源：**产物记录**（`library-rpc.ts` 把
+ * 输入框里 `@` 的候选此前只有一个来源：**产物记录**（Artifact 插件控制面把
  * `artifact.origin.sessionId` 一路送到界面，界面再按当前会话过滤）。而 `uploads/`
  * 这个目录**只被写、从来没被读过**——`uploads.ts` 的 `saveUploadTo` 只做 `mkdir` +
  * `writeFile`，不登记任何产物。两个后果：用户在文件管理器里放进去的文件挑不到，

@@ -87,22 +87,27 @@ async function rejected(run: Promise<unknown>): Promise<ExpertError> {
 describe('专家决定工具面', () => {
   it('尾部星号按前缀稳定展开，并在声明位置去重', async () => {
     const resolved = await resolveExpert({
-      knownToolNames: ['Read', 'mcp__github__zebra', 'mcp__github__alpha', 'mcp__calendar__list'],
+      knownToolNames: [
+        'Read',
+        'remote__github__zebra',
+        'remote__github__alpha',
+        'remote__calendar__list',
+      ],
       name: 'researcher',
       source: memorySource({
         researcher: expert({
-          tools: ['Read', 'mcp__github__*', 'mcp__github__alpha'],
+          tools: ['Read', 'remote__github__*', 'remote__github__alpha'],
         }),
       }),
     });
 
-    expect(resolved.toolNames).toEqual(['Read', 'mcp__github__alpha', 'mcp__github__zebra']);
+    expect(resolved.toolNames).toEqual(['Read', 'remote__github__alpha', 'remote__github__zebra']);
   });
 
   it('裸星号不是前缀模式，不能绕过专家工具白名单', async () => {
     const error = await rejected(
       resolveExpert({
-        knownToolNames: ['Read', 'Write', 'mcp__github__list'],
+        knownToolNames: ['Read', 'Write', 'remote__github__list'],
         name: 'researcher',
         source: memorySource({ researcher: expert({ tools: ['*'] }) }),
       }),

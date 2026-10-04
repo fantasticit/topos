@@ -4,7 +4,7 @@
  * `process-names.ts` 里那三张表都是对象字面量，于是它们带着 `Object.prototype`。
  * 三处查表的键各有各的来源，没有一处是本端产出的：
  *
- *  - 工具名由模型 / MCP 服务器给（`toolLabelOf`）；
+ *  - 工具名由模型 / 外部工具提供方给（`toolLabelOf`）；
  *  - `assignee` 在协议里是**不透明字符串**（`assigneeLabelOf`）；
  *  - `WorkBlockedView.kind` 同样是不透明分类，且 `transcript-work.ts` 对它**零校验**
  *    （`typeof === 'string'` 就收）。

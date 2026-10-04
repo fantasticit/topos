@@ -76,15 +76,15 @@ const kernelPending: PendingRequest = {
   },
 };
 
-const mcpPending: PendingRequest = {
-  id: 'ap-mcp',
+const externalServicePending: PendingRequest = {
+  id: 'ap-service',
   request: {
     type: 'permission',
     violation: {
       kind: 'host.tool',
-      tool: 'mcp__remote__search',
-      scope: 'mcp',
-      address: 'https://127.0.0.1:9443/mcp',
+      tool: 'remote__documents__search',
+      scope: 'external-service',
+      address: 'https://127.0.0.1:9443/service',
     },
   },
 };
@@ -114,7 +114,7 @@ const governedPending: PendingRequest = {
         scope: 'workspace',
         matcher: {
           kind: 'external-tool',
-          provider: 'mcp',
+          provider: 'fixture-provider',
           service: 'remote',
           configDigest: 'digest-1',
         },
@@ -197,11 +197,14 @@ describe('composer 应答面', () => {
     expect(document.querySelector('[data-answer-reject]')).not.toBeNull();
   });
 
-  it('MCP 审批可选择当前工作区持续允许，普通审批不显示该动作', async () => {
+  it('外部服务审批可选择当前工作区持续允许，普通审批不显示该动作', async () => {
     const user = userEvent.setup();
     const calls: unknown[] = [];
     const { rerender } = render(
-      <ComposerAnswer pending={mcpPending} onAnswer={(payload) => calls.push(payload)} />,
+      <ComposerAnswer
+        pending={externalServicePending}
+        onAnswer={(payload) => calls.push(payload)}
+      />,
     );
 
     await user.click(document.querySelector('[data-answer-allow-workspace]')!);

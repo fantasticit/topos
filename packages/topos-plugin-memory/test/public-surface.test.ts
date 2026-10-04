@@ -108,7 +108,7 @@ describe('产线代码的 import 面', () => {
             .map((entry) => entry.specifier),
         ),
       ),
-    ]).toEqual(['proper-lockfile']);
+    ]).toEqual(['@topos/core', '@topos/plugin-node-api', 'proper-lockfile']);
   });
 });
 

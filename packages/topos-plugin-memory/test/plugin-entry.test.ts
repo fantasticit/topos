@@ -16,6 +16,15 @@ describe('记忆插件入口', () => {
       ['interceptor', 'memory-injection'],
       ['interceptor', 'memory-organizer'],
       ['consumed-slot', '@topos/plugin-work.executors'],
+      ['control', 'memory.list'],
+      ['control', 'memory.create'],
+      ['control', 'memory.update'],
+      ['control', 'memory.remove'],
+      ['control', 'memory.history'],
+      ['control', 'memory.search'],
+      ['control', 'memory.proposals.list'],
+      ['control', 'memory.proposals.accept'],
+      ['control', 'memory.proposals.reject'],
     ]);
     const event = register.mock.calls.find((call) => call[0] === 'event')?.[2] as {
       replayPayload(value: unknown): unknown;

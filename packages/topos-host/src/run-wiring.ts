@@ -62,6 +62,7 @@ import {
   type MemoryConfig,
   type MemoryOrganizer,
 } from '@topos/plugin-memory';
+import { createNodeMemoryPersistence } from '@topos/plugin-memory/node';
 import {
   SUBAGENT_CONFIG_KEY,
   subagentPromptFlags,
@@ -76,7 +77,6 @@ import {
   teamWorkContribution,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import { memoryFor } from './memory-persistence.js';
 import {
   APPROVAL_PROMPT_FLAG,
   WORK_CONFIG_KEY,
@@ -664,7 +664,7 @@ export async function runWiringOf(input: {
   };
   const facts = await wiringFactsOf(wiringInput);
   const proposalDir = `${input.workspace.scope.paths.memory}/proposals`;
-  const persistence = memoryFor(input.run, input.host.process, proposalDir);
+  const persistence = createNodeMemoryPersistence(input.run);
   let activeConfig: AgentConfig | undefined;
   const proposalRuntime = createMemoryProposalWorkRuntime({
     run: input.run,

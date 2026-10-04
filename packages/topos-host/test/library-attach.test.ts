@@ -18,15 +18,14 @@ it('跨工作区添加原始快照，同名附件不覆盖且不返回内容字�
   try {
     await host.createWorkspace('source', 'source');
     await host.createWorkspace('target', 'target');
-    await publishDelivered(host, 'source', '报告.docx', {
+    const published = await publishDelivered(host, 'source', '报告.docx', {
       mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     });
-    const [row] = await host.searchAllArtifacts();
     const preview = await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 0,
       method: 'library.retrieve',
-      params: { workspaceId: 'source', id: row!.id },
+      params: { workspaceId: 'source', id: published.id },
     });
     expect(preview).toMatchObject({
       result: { bytes: Buffer.from(previewBytes).toString('base64') },
@@ -35,13 +34,13 @@ it('跨工作区添加原始快照，同名附件不覆盖且不返回内容字�
       jsonrpc: '2.0',
       id: 1,
       method: 'library.attach',
-      params: { workspaceId: 'source', id: row!.id, targetWorkspaceId: 'target' },
+      params: { workspaceId: 'source', id: published.id, targetWorkspaceId: 'target' },
     });
     const second = await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 1,
       method: 'library.attach',
-      params: { workspaceId: 'source', id: row!.id, targetWorkspaceId: 'target' },
+      params: { workspaceId: 'source', id: published.id, targetWorkspaceId: 'target' },
     });
     expect(first).toEqual({ jsonrpc: '2.0', id: 1, result: { path: 'uploads/报告.docx' } });
     expect(second).toEqual({ jsonrpc: '2.0', id: 1, result: { path: 'uploads/报告-2.docx' } });

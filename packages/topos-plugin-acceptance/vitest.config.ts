@@ -112,6 +112,15 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-app-theme/src/index.ts',
         ),
+        '@topos/plugin-artifact/node': path.resolve(
+          __dirname,
+          '../topos-plugin-artifact/src/node/index.ts',
+        ),
+        '@topos/plugin-artifact/plugin': path.resolve(
+          __dirname,
+          '../topos-plugin-artifact/src/plugin.ts',
+        ),
+        '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
         '@topos/app/transcript': path.resolve(
           __dirname,
           '../topos-app/src/features/conversation/model/transcript/index.ts',

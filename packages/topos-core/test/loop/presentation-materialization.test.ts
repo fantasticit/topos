@@ -40,7 +40,7 @@ afterEach(async () => {
 
 const TOOL: Tool = {
   name: 'opaque-tool-name',
-  owner: '@topos/plugin-mcp',
+  owner: '@fixture/tool-owner',
   description: '测试工具',
   inputSchema: { type: 'object', properties: {} },
   uiPresentation: { title: '连接外部服务', tone: 'indigo', icon: 'plug' },

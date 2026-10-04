@@ -50,7 +50,7 @@ describe('按会话检索产物', () => {
    * **闸门在控制面的参数白名单上，不在检索本身。**
    *
    * `ArtifactQuery` 一直认得 `sessionId`；断的是 `artifactQueryOf`——它只挑出 `kind`，
-   * 其余一律扔掉。所以这条用例走 `dispatchControl` 而不是直接调 `searchAllArtifacts`：
+   * 其余一律扔掉。所以这条用例走 `dispatchControl` 而不是直接调底层检索：
    * 后者本来就是绿的，测它证明不了客户端带上参数会不会有用。
    */
   it('只答这条会话产出的那些', async () => {

@@ -146,7 +146,7 @@
 - [x] 7.3 迁移 `@topos/plugin-app-theme`。
 - [x] 7.4 迁移 `@topos/plugin-image-understanding`。
 - [x] 7.5 迁移 `@topos/plugin-image-generation`。
-- [ ] 7.6 迁移 `@topos/plugin-mcp`。
+- [x] 7.6 迁移 `@topos/plugin-mcp`。
   - [x] MCP 服务整页 route surface 的 UX 前置基线已归档为 S-MCP-01 v1：保持目录、搜索、添加、导入、编辑、测试后启用、查看工具、取消与凭据不回显的既有顺序，覆盖亮暗主题、390px、长文本、键盘、加载/空态/失败/停用、三帧反馈和减少动态效果；三张图片、可编辑 HTML 与 spec 先于实现单独提交。
   - [x] MCP CLI 命令的清单、参数解析、配置管理、秘密输入、连接测试和退出码已迁回插件自有 `cli-command:mcp` 贡献；CLI 删除 `McpArgs` 联合、解析/分派分支、帮助正文和两份实现文件，只增加身份无关的可选 TTY/stdin/secret 输入端口。原 20 条命令用例迁入插件并扩为 21 条；真实发行目录纵切 2 条通过。把运行时注册名改坏后纵切精确红 1 条，逐字节恢复后转绿。CLI 的 MCP 动态工具运行装配仍待迁出，因此 7.6 保持未完成。
   - [x] MCP 的 12 个管理 control 已全部迁回插件：配置读写/导入/脱敏、测试后启用、连接会话代际、提供方解析、凭据清理及连接器接入状态同处一个插件闭包；App 只按 manifest 动态发现所有者并走 `plugin.call`，Host 不再注册任何 `mcp.*` 专用 RPC。通用 control 上下文只增加身份无关的当前工作区、进程环境、能力启停与扩展槽端口。真实发行目录 Wire 覆盖清单、写入落盘和扩展槽目录；把 `mcp.upsert` 声明改坏后官方目录激活精确失败，已还原。旧 Host 实现与测试文件仍待物理删除，因此 7.6 保持未完成。
@@ -155,6 +155,7 @@
   - [x] Core 的 MCP 专家需求与输入请求领域字段已删除：专家清单只保留递归冻结、按插件命名空间组织的 `extensions` 口袋，输入请求只携带 `pluginId + surfaceId + payload` 的不透明路由信封，协议次版本升至 v1.35。MCP 插件自行严格校验服务标识、工具命名空间、重复项与禁止执行字段；六份内置专家资产迁入 `@topos/plugin-mcp` 命名空间。core 对 `McpServiceRequirement` / `mcpServices` 的扫描归零；切断插件命名空间读取后 16 条定向用例中 12 条变红，已逐字节还原。App 目前只完成新信封兼容，配置卡与 MCP 页面仍待物理迁出，因此 7.6 保持未完成。
   - [x] 旧内核插件清单的 `registers.mcpConnectors` 专用注册面已从 core 类型、解析、授信账本、CLI 确认卡和 App 确认卡整条删除；外部工具连接器只能经统一插件贡献协议注册。清单遇到旧字段 fail-closed，不把已退役能力静默吞掉；Red 阶段三条清单用例同时捕获默认空字段、快照与拒绝行为，Green 后 core/CLI/App 定向 101 条通过。MCP 整页与任务内配置 surface 仍待迁出，因此 7.6 保持未完成。
   - [x] Host 最后两条仅测试期的 MCP 依赖已拆除：MCP 与子代理/团队的派生运行共享纵切迁入官方插件验收包；系统配置并发用例改为通用插件扩展口袋，不再借 MCP 证明 core 的写锁。Host 删除 devDependency 与 Vitest alias 后，源码、测试、运行依赖和开发依赖对 MCP 包均为零。MCP 整页与任务内配置 surface 仍待迁出，因此 7.6 保持未完成。
+  - [x] MCP 已完成五平台物理归零：服务配置、连接会话、动态工具展示描述、运行附件、配置等待、控制面、隔离 surface 与 CLI 命令全部归所有者插件；Core/Host/CLI/App/UI 的通用协议测试改用中性夹具，Host 删除最后一份专用源码扫描。manifest 派生所有权门禁接管五平台整树，仅保留外部 Agent 第三方命令行协议里的 `--mcp-config`、`mcp_servers` 与原始 `mcp__` 事件兼容。向 App/UI 注回动态工具前缀、向 Core 注回插件包名时，门禁均精确变红并逐字节恢复。
 - [x] 7.7 迁移 `@topos/plugin-wiki`。
 - [x] 7.8 迁移 `@topos/plugin-automation`。
   - [x] Automation 诊断导出 settings surface 的 UX 前置基线已归档为 S-AUTOMATION-01 v1：保持既有说明、选择、筛选、分组、取消、结果与失败顺序，覆盖平台诊断共存、亮暗主题、390px、键盘、三帧反馈、减少动态效果与通用失败隔离；图片、可编辑 HTML 与 spec 单独提交后再进入实现。

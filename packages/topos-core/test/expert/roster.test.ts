@@ -95,14 +95,14 @@ describe('装成可用的执行者', () => {
     expect(config.optionalTools).toEqual(['OptionalAddon']);
   });
 
-  it('agent 声明的宿主工具与 MCP 工具进入可选白名单，未安装时不阻断专家包', async () => {
+  it('agent 声明的宿主工具与外部工具进入可选白名单，未安装时不阻断专家包', async () => {
     const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
     const files = {
       ...FILES,
       'agents/requirement-analyst.md': agentFile(
         'requirement-analyst',
         '你查询金融数据。',
-        'Read, connect_cloud_service, mcp__finance__quote',
+        'Read, connect_cloud_service, remote__finance__quote',
       ),
     };
     const source = expertPackageSource(loadExpertRoster(manifest, readerOf(files)), DEFAULTS);
@@ -115,7 +115,7 @@ describe('装成可用的执行者', () => {
     expect(config.optionalTools).toEqual([
       'OptionalAddon',
       'connect_cloud_service',
-      'mcp__finance__quote',
+      'remote__finance__quote',
     ]);
   });
 
