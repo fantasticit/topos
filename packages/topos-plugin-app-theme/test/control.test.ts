@@ -45,6 +45,18 @@ describe('主题插件控制面', () => {
     });
   });
 
+  it('主题包目录读取 owner 的真实存储并与私有列出操作一致', async () => {
+    const { home } = await context();
+    const platform = { home };
+    await appThemeControl.handle(platform, 'theme.skin.save', { ...SKIN });
+
+    const listed = await appThemeControl.handle(platform, 'theme.skin.list', {});
+    const catalog = await appThemePacksCatalog.read(platform);
+
+    expect(catalog).toEqual([SKIN]);
+    expect(catalog).toEqual(listed);
+  });
+
   it('保存、列出与删除全部由插件落盘，并通知客户端刷新', async () => {
     const { home, changed } = await context();
     const platform = { home, clientAppearance: { read: () => ({}), write: vi.fn(), changed } };
