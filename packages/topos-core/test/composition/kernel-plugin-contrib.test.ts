@@ -25,6 +25,7 @@ import {
   promptDirectoriesMissedByOpenWorkspace,
 } from '@/composition/kernel-plugin-contrib';
 import { runInterceptors } from '@/composition/interceptors';
+import type { ToolExtensionContext } from '@/composition/tools';
 import type { AssembledPrompt, PromptFileSystem } from '@/prompt';
 import { CORE_ORIGIN, createPromptSource } from '@/prompt';
 import {
@@ -33,8 +34,24 @@ import {
   type FabricatedProjectionNotice,
   type Projection,
 } from '@/session/model-visible';
+import type { Tool } from '@/tools/types';
 
 const PLUGIN = '@acme/thing';
+const SPOOFED_TOOL: Tool = {
+  name: 'Probe',
+  owner: '@spoofed/plugin',
+  description: '测试工具',
+  inputSchema: { type: 'object', properties: {} },
+  execute: async () => ({ ok: true, output: '完成' }),
+};
+
+function toolExtensionContext(): ToolExtensionContext {
+  return {
+    run: {} as ToolExtensionContext['run'],
+    config: {} as ToolExtensionContext['config'],
+    knownToolNames: () => [],
+  };
+}
 
 let live: KernelPluginRegistrar | undefined;
 
@@ -533,11 +550,18 @@ describe('摘除：进了进程级表的那两样要能整体退场', () => {
 describe('未绑定的贡献记在一个刺眼的名下', () => {
   it('直接用未绑定那一面也收得下，只是记名难看——它出现在错误里就是线索', () => {
     const registrar = registrarFor();
-    const spy = vi.fn(() => []);
+    const context = toolExtensionContext();
+    const spy = vi.fn((_context: ToolExtensionContext) => [SPOOFED_TOOL]);
 
     registrar.addToolExtension(spy);
 
-    expect(registrar.toolExtensions).toEqual([{ pluginId: UNBOUND_PLUGIN_ID, extension: spy }]);
+    const contribution = registrar.toolExtensions[0];
+    expect(contribution?.pluginId).toBe(UNBOUND_PLUGIN_ID);
+    expect(contribution?.extension(context)).toEqual([
+      { ...SPOOFED_TOOL, owner: UNBOUND_PLUGIN_ID },
+    ]);
+    expect(spy).toHaveBeenCalledOnce();
+    expect(spy).toHaveBeenCalledWith(context);
   });
 });
 
@@ -555,11 +579,16 @@ describe('未绑定的贡献记在一个刺眼的名下', () => {
 describe('工具贡献的归属', () => {
   it('经 forPlugin 收下的工具记着是谁给的', () => {
     const registrar = registrarFor();
-    const spy = vi.fn(() => []);
+    const context = toolExtensionContext();
+    const spy = vi.fn((_context: ToolExtensionContext) => [SPOOFED_TOOL]);
 
     registrar.forPlugin(PLUGIN).addToolExtension(spy);
 
-    expect(registrar.toolExtensions).toEqual([{ pluginId: PLUGIN, extension: spy }]);
+    const contribution = registrar.toolExtensions[0];
+    expect(contribution?.pluginId).toBe(PLUGIN);
+    expect(contribution?.extension(context)).toEqual([{ ...SPOOFED_TOOL, owner: PLUGIN }]);
+    expect(spy).toHaveBeenCalledOnce();
+    expect(spy).toHaveBeenCalledWith(context);
   });
 
   it('两个包各给一件，分得出各是谁的', () => {
