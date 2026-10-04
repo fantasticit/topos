@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { heroMediaTypeOf } from '@/hero-media.js';
+import { heroMediaForExtension, heroMediaForType, heroMediaTypeOf } from '@/hero-media.js';
 
 describe('主视觉媒体类型', () => {
   it.each([
@@ -15,5 +15,21 @@ describe('主视觉媒体类型', () => {
 
   it('未知内容不猜测', () => {
     expect(heroMediaTypeOf(Uint8Array.from([1, 2, 3]))).toBeUndefined();
+  });
+
+  it.each([
+    ['image/jpg', { mediaType: 'image/jpeg', extension: '.jpg' }],
+    ['IMAGE/GIF', { mediaType: 'image/gif', extension: '.gif' }],
+    ['text/plain', undefined],
+  ])('按媒体类型取得唯一扩展名：%s', (mediaType, expected) => {
+    expect(heroMediaForType(mediaType)).toEqual(expected);
+  });
+
+  it.each([
+    ['.jpeg', { mediaType: 'image/jpeg', extension: '.jpg' }],
+    ['.WEBP', { mediaType: 'image/webp', extension: '.webp' }],
+    ['.svg', undefined],
+  ])('按扩展名取得唯一媒体类型：%s', (extension, expected) => {
+    expect(heroMediaForExtension(extension)).toEqual(expected);
   });
 });

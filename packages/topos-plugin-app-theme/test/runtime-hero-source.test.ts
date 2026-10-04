@@ -1,4 +1,5 @@
 import {
+  mkdirSync,
   mkdtempSync,
   readlinkSync,
   realpathSync,
@@ -48,6 +49,13 @@ describe('主题插件的工作区壁纸来源', () => {
     writeFileSync(path.join(root, 'hero.txt'), 'not an image');
 
     await expect(hero('hero.txt')).resolves.toBeUndefined();
+  });
+
+  it('路径在读取时不是普通文件则明确返回空结果', async () => {
+    const { root, hero } = fixture();
+    mkdirSync(path.join(root, 'hero-dir'));
+
+    await expect(hero('hero-dir')).resolves.toBeUndefined();
   });
 
   it('读取前拒绝超过上限的文件', async () => {
