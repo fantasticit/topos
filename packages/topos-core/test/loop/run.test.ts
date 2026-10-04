@@ -82,9 +82,9 @@ describe('loop/run 轮次与步骤', () => {
     });
 
     const records = await fixture.records();
-    const assistants = records.filter((event) => event.type === 'assistant.message');
+    const modelMessages = records.filter((event) => event.type === 'assistant.message');
     const results = records.filter((event) => event.type === 'tool.result');
-    expect(assistants.map(({ at, durationMs }) => ({ at, durationMs }))).toEqual([
+    expect(modelMessages.map(({ at, durationMs }) => ({ at, durationMs }))).toEqual([
       { at: 1_000, durationMs: 40 },
       { at: 1_065, durationMs: 40 },
     ]);

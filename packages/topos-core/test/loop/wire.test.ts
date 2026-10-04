@@ -384,16 +384,16 @@ describe('loop/wire 并行 + 审批 + 重试的一次完整运行', () => {
   it('会话日志里事实完整：工具结果与工具调用一一对应，被拒的那条也在', async () => {
     const run = await wire();
     const records = await run.fixture.records();
-    const assistants = records.filter(
+    const modelMessages = records.filter(
       (event): event is AssistantMessageEvent => event.type === 'assistant.message',
     );
     const results = records.filter(
       (event): event is ToolResultEvent => event.type === 'tool.result',
     );
 
-    expect(assistants.length).toBe(2);
+    expect(modelMessages.length).toBe(2);
     expect(results.length).toBe(3);
-    const calledIds = assistants.flatMap((event) =>
+    const calledIds = modelMessages.flatMap((event) =>
       (event.toolCalls ?? []).map((call) => call.callId),
     );
     expect(calledIds).toEqual(['c1', 'c2', 'c3']);

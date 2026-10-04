@@ -14,7 +14,7 @@ import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
-import { PLUGIN_APPEARANCE_THEME_PACKS_METHOD, controlContribution } from '@topos/plugin-node-api';
+import { catalogContribution } from '@topos/plugin-node-api';
 
 import { dispatchControl } from '@/control.js';
 import { readDesktopConfig } from '@/desktop-config.js';
@@ -23,6 +23,7 @@ import { userPromptsDir } from '@/user-prompt.js';
 import { openWorkspace, withHost } from './support.js';
 
 let nextId = 0;
+const FIXTURE_APPEARANCE_CATALOG = 'fixture-appearance-packs';
 
 async function call(
   host: Parameters<typeof dispatchControl>[0],
@@ -44,9 +45,9 @@ describe('桌面状态经控制面写下去', () => {
     const handle = vi.fn(async () => [{ id: 'fixture-theme', name: '夹具主题' }]);
     registry.register(
       { id: '@fixture/appearance-provider', version: '1.0.0', generation: 1 },
-      'control',
-      PLUGIN_APPEARANCE_THEME_PACKS_METHOD,
-      controlContribution([PLUGIN_APPEARANCE_THEME_PACKS_METHOD], handle),
+      'catalog',
+      FIXTURE_APPEARANCE_CATALOG,
+      catalogContribution({ read: handle }),
     );
     const catalog = [
       {
@@ -67,7 +68,13 @@ describe('桌面状态经控制面写下去', () => {
           declares: {
             tools: [],
             prompts: [],
-            controls: [PLUGIN_APPEARANCE_THEME_PACKS_METHOD],
+            controls: [],
+            catalogs: [
+              {
+                id: FIXTURE_APPEARANCE_CATALOG,
+                projectionTarget: 'appearance.theme-packs',
+              },
+            ],
             surfaces: [],
             appActions: [],
             events: [],

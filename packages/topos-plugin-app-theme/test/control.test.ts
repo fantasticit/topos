@@ -3,9 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PLUGIN_APPEARANCE_THEME_PACKS_METHOD } from '@topos/plugin-node-api';
 
-import { APP_THEME_CONTROL_METHODS, appThemeControl } from '@/control.js';
+import { APP_THEME_CONTROL_METHODS, appThemeControl, appThemePacksCatalog } from '@/control.js';
 import { themesRoot } from '@/store.js';
 
 const homes: string[] = [];
@@ -32,7 +31,6 @@ async function context() {
 describe('主题插件控制面', () => {
   it('声明标准主题包提供方与插件私有增删操作', () => {
     expect(APP_THEME_CONTROL_METHODS).toEqual([
-      PLUGIN_APPEARANCE_THEME_PACKS_METHOD,
       'theme.skin.save',
       'theme.skin.list',
       'theme.skin.remove',
@@ -40,6 +38,10 @@ describe('主题插件控制面', () => {
     expect(appThemeControl).toMatchObject({
       api: 'topos.platform-control.v1',
       methods: APP_THEME_CONTROL_METHODS,
+    });
+    expect(appThemePacksCatalog).toMatchObject({
+      api: 'topos.platform-catalog.v1',
+      read: expect.any(Function),
     });
   });
 

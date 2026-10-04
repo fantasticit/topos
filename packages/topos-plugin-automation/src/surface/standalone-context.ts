@@ -1,5 +1,5 @@
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import type { ConnectorPort } from '@topos/ui/features/connectors/model/index.js';
+import type { HostBridge } from '@topos/ui/rpc.js';
 import type { LaunchpadAsset } from '@topos/ui/features/launchpad/model/launchpad-asset.js';
 import type { SummonCard } from '@topos/ui/features/launchpad/model/summon-catalog.js';
 import type {
@@ -7,6 +7,7 @@ import type {
   ModelModality,
 } from '@topos/ui/platform/host/contracts/model-listings.js';
 import type { ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
+import type { ConnectorPort } from './model/connector-port.js';
 
 export interface AutomationSurfaceContext {
   readonly assets: readonly LaunchpadAsset[];
@@ -160,8 +161,16 @@ function connectorListingOf(value: unknown): Awaited<ReturnType<ConnectorPort['l
   return { bindings, connections };
 }
 
-export function connectorPortOf(client: PluginSurfaceClient): ConnectorPort {
+export function surfaceConnectorPortOf(client: Pick<PluginSurfaceClient, 'call'>): ConnectorPort {
   return {
-    load: async () => connectorListingOf(await client.call('catalog.read', { kind: 'connectors' })),
+    load: async () =>
+      connectorListingOf(await client.call('catalog.read', { kind: 'plugin', id: 'connectors' })),
+  };
+}
+
+export function hostConnectorPortOf(bridge: HostBridge): ConnectorPort {
+  return {
+    load: async () =>
+      connectorListingOf(await bridge.call('plugin.catalog.read', { id: 'connectors' })),
   };
 }

@@ -1,4 +1,4 @@
-import { PLUGIN_APPEARANCE_THEME_PACKS_METHOD, controlContribution } from '@topos/plugin-node-api';
+import { catalogContribution } from '@topos/plugin-node-api';
 import {
   createPluginContributionRegistry,
   type PluginRuntimeCatalogEntry,
@@ -11,6 +11,12 @@ import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 
 import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
 
+const FIXTURE_CATALOG = 'fixture-appearance-packs';
+
+function appearanceContribution(read: () => Promise<readonly unknown[]>) {
+  return catalogContribution({ read });
+}
+
 function hostOf(
   records: readonly {
     readonly pluginId: string;
@@ -21,9 +27,9 @@ function hostOf(
   options: {
     readonly state?: PluginRuntimeCatalogEntry['state'];
     readonly declared?: boolean;
+    readonly projectionTarget?: string;
   } = {},
 ): ToposHost {
-  const pluginId = '@fixture/appearance';
   const registry = createPluginContributionRegistry();
   for (const record of records) {
     registry.register(
@@ -32,26 +38,33 @@ function hostOf(
         version: '1.0.0',
         generation: record.generation ?? 1,
       },
-      'control',
-      record.contributionId ?? PLUGIN_APPEARANCE_THEME_PACKS_METHOD,
+      'catalog',
+      record.contributionId ?? FIXTURE_CATALOG,
       record.value,
     );
   }
-  const manifest = syntheticPluginManifest({ id: pluginId, key: 'appearance-fixture' });
-  const [base] = syntheticPluginCatalog([manifest]);
-  const catalog = [
-    {
-      ...base,
-      state: options.state ?? 'active',
-      manifest: {
-        ...base?.manifest,
-        declares: {
-          ...base?.manifest.declares,
-          controls: options.declared === false ? [] : [PLUGIN_APPEARANCE_THEME_PACKS_METHOD],
-        },
+  const manifests = [...new Set(records.map((record) => record.pluginId))].map((pluginId) =>
+    syntheticPluginManifest({ id: pluginId, key: `${pluginId}-fixture` }),
+  );
+  const catalog = syntheticPluginCatalog(manifests).map((base) => ({
+    ...base,
+    state: options.state ?? 'active',
+    manifest: {
+      ...base.manifest,
+      declares: {
+        ...base.manifest.declares,
+        catalogs:
+          options.declared === false
+            ? []
+            : [
+                {
+                  id: FIXTURE_CATALOG,
+                  projectionTarget: options.projectionTarget ?? 'appearance.theme-packs',
+                },
+              ],
       },
     },
-  ] as readonly PluginRuntimeCatalogEntry[];
+  })) as readonly PluginRuntimeCatalogEntry[];
   const host = {
     pluginContributions: registry,
     process: { home: '/fixture-home' },
@@ -67,15 +80,15 @@ describe('外观主题包标准提供方', () => {
       hostOf([
         {
           pluginId: '@fixture/appearance',
-          contributionId: 'another.method',
-          value: controlContribution([PLUGIN_APPEARANCE_THEME_PACKS_METHOD], ignored),
+          contributionId: 'another-catalog',
+          value: appearanceContribution(ignored),
         },
       ]),
       hostOf(
         [
           {
             pluginId: '@fixture/appearance',
-            value: controlContribution([PLUGIN_APPEARANCE_THEME_PACKS_METHOD], ignored),
+            value: appearanceContribution(ignored),
           },
         ],
         { state: 'disabled' },
@@ -84,10 +97,19 @@ describe('外观主题包标准提供方', () => {
         [
           {
             pluginId: '@fixture/appearance',
-            value: controlContribution([PLUGIN_APPEARANCE_THEME_PACKS_METHOD], ignored),
+            value: appearanceContribution(ignored),
           },
         ],
         { declared: false },
+      ),
+      hostOf(
+        [
+          {
+            pluginId: '@fixture/appearance',
+            value: appearanceContribution(ignored),
+          },
+        ],
+        { projectionTarget: 'fixture.other' },
       ),
     ]) {
       await expect(listAppearanceThemePacks(host)).resolves.toEqual([]);
@@ -95,7 +117,7 @@ describe('外观主题包标准提供方', () => {
     expect(ignored).not.toHaveBeenCalled();
   });
 
-  it('拒绝形状不合法的提供方与返回值', async () => {
+  it('拒绝静态声明投影后注册的无效提供方与返回值', async () => {
     await expect(
       listAppearanceThemePacks(hostOf([{ pluginId: '@fixture/appearance', value: null }])),
     ).rejects.toMatchObject({ code: 'APPEARANCE_PROVIDER_INVALID' });
@@ -111,9 +133,7 @@ describe('外观主题包标准提供方', () => {
         hostOf([
           {
             pluginId: '@fixture/appearance',
-            value: controlContribution([PLUGIN_APPEARANCE_THEME_PACKS_METHOD], async () => ({
-              invalid: true,
-            })),
+            value: catalogContribution({ read: async () => ({ invalid: true }) }),
           },
         ]),
       ),
@@ -127,17 +147,32 @@ describe('外观主题包标准提供方', () => {
       {
         pluginId: '@fixture/appearance',
         generation: 1,
-        value: controlContribution([PLUGIN_APPEARANCE_THEME_PACKS_METHOD], oldHandle),
+        value: appearanceContribution(oldHandle),
       },
       {
         pluginId: '@fixture/appearance',
         generation: 2,
-        value: controlContribution([PLUGIN_APPEARANCE_THEME_PACKS_METHOD], newHandle),
+        value: appearanceContribution(newHandle),
       },
     ]);
 
     await expect(listAppearanceThemePacks(host)).resolves.toEqual([{ id: 'new' }]);
     expect(oldHandle).not.toHaveBeenCalled();
     expect(newHandle).toHaveBeenCalledOnce();
+  });
+
+  it('同一投影目标聚合多个插件各自静态声明的目录', async () => {
+    const host = hostOf([
+      {
+        pluginId: '@fixture/appearance-a',
+        value: appearanceContribution(async () => [{ id: 'a' }]),
+      },
+      {
+        pluginId: '@fixture/appearance-b',
+        value: appearanceContribution(async () => [{ id: 'b' }]),
+      },
+    ]);
+
+    await expect(listAppearanceThemePacks(host)).resolves.toEqual([{ id: 'a' }, { id: 'b' }]);
   });
 });

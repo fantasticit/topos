@@ -39,15 +39,15 @@ function plugin(
 
 describe('插件依赖图', () => {
   it('按依赖优先且同层按 id 排序，输入顺序不影响结果', () => {
-    const work = plugin('@topos/plugin-work');
-    const team = plugin('@topos/plugin-team', [{ id: work.id, range: '^1.0.0', required: true }]);
-    const wiki = plugin('@topos/plugin-wiki');
-
-    expect(resolvePluginGraph([team, wiki, work]).ordered.map((one) => one.id)).toEqual([
-      '@topos/plugin-wiki',
-      '@topos/plugin-work',
-      '@topos/plugin-team',
+    const base = plugin('@fixture/base');
+    const dependent = plugin('@fixture/dependent', [
+      { id: base.id, range: '^1.0.0', required: true },
     ]);
+    const independent = plugin('@fixture/independent');
+
+    expect(resolvePluginGraph([dependent, independent, base]).ordered.map((one) => one.id)).toEqual(
+      ['@fixture/base', '@fixture/dependent', '@fixture/independent'],
+    );
   });
 
   it('缺少 required 依赖时只阻止相关插件，可选依赖记为降级', () => {

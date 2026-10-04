@@ -4,7 +4,6 @@ import type { ListedWorkspace } from './platform/host/contracts/workspace-listin
 import type { ListedModel } from './platform/host/contracts/model-listings.js';
 import type { LaunchpadAsset } from './features/launchpad/model/launchpad-asset.js';
 import type { SummonCard } from './features/launchpad/model/summon-catalog.js';
-import type { ConnectorPort } from './features/connectors/model/index.js';
 import type { SummonRef } from '@topos/core/protocol';
 export interface CapabilityRow {
   readonly id: string;
@@ -135,7 +134,6 @@ export interface SurfaceContext {
   readonly models: readonly ListedModel[];
   readonly assets: readonly LaunchpadAsset[];
   readonly summons: readonly SummonCard[];
-  readonly connectors: ConnectorPort | undefined;
   readonly capabilities: readonly CapabilityRow[];
   readonly sessions?: readonly SurfaceSession[] | undefined;
   readonly currentSessionId?: string | undefined;

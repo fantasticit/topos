@@ -2,7 +2,7 @@
   "name": "@topos/plugin-app-theme",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.7",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -77,7 +77,6 @@
       ],
       "prompts": [],
       "controls": [
-        "appearance.theme-packs.list",
         "theme.skin.save",
         "theme.skin.list",
         "theme.skin.remove"
@@ -94,6 +93,12 @@
         }
       ],
       "appActions": [],
+      "catalogs": [
+        {
+          "id": "installed-theme-library",
+          "projectionTarget": "appearance.theme-packs"
+        }
+      ],
       "events": [],
       "interceptors": [],
       "backgroundServices": [

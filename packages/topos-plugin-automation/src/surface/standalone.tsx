@@ -9,8 +9,8 @@ import { AUTOMATION_CHAT_CREATE_PROMPT } from './chat-create-prompt.js';
 import { createAutomationService } from './data/automation-service.js';
 import { emptyAutomation } from './model/automation-view.js';
 import {
-  connectorPortOf,
   loadAutomationSurfaceContext,
+  surfaceConnectorPortOf,
   type AutomationSurfaceContext,
 } from './standalone-context.js';
 import { AutomationPane } from './ui/AutomationPane.js';
@@ -40,7 +40,7 @@ function AutomationSurfaceApp(props: {
       }),
     [props.client],
   );
-  const connectors = useMemo(() => connectorPortOf(props.client), [props.client]);
+  const connectors = useMemo(() => surfaceConnectorPortOf(props.client), [props.client]);
   const port = useAutomation(service, true, snapshot, setSnapshot, [
     { id: 'automation', enabled: true },
   ]);

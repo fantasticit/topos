@@ -13,7 +13,6 @@ it('运行中停用知识库会卸载页面并停止读取', async () => {
     models: [],
     assets: [],
     summons: [],
-    connectors: undefined,
     capabilities: [{ id: 'wiki', enabled: true }],
     onWorkspace: vi.fn(),
     onCompose: vi.fn(),

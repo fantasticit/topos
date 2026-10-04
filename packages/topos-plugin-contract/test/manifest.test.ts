@@ -168,7 +168,7 @@ describe('统一插件清单', () => {
           controls: [],
           surfaces: [],
           appActions: [],
-          catalogs: [{ id: 'connectors' }],
+          catalogs: [{ id: 'fixture-catalog', projectionTarget: 'fixture.summary' }],
           events: [],
           interceptors: [],
           backgroundServices: [],
@@ -178,7 +178,9 @@ describe('统一插件清单', () => {
       }),
     );
 
-    expect(parsed.declares.catalogs).toEqual([{ id: 'connectors' }]);
+    expect(parsed.declares.catalogs).toEqual([
+      { id: 'fixture-catalog', projectionTarget: 'fixture.summary' },
+    ]);
     expect(parsed.protocol).toEqual({ major: 1, minor: 6 });
   });
 
@@ -373,14 +375,14 @@ describe('统一插件清单', () => {
             {
               id: 'legacy-model-binding',
               locator: 'doc:config.json',
-              selectors: ['/models/imageGenId', '/models/profiles'],
+              selectors: ['/models/legacyRendererId', '/models/profiles'],
               required: true,
             },
           ],
           targets: [
             {
               locator: 'doc:config.json',
-              selectors: ['/models/bindings/topos.image-generation'],
+              selectors: ['/models/bindings/fixture.renderer'],
             },
           ],
         },
@@ -393,14 +395,14 @@ describe('统一插件清单', () => {
         {
           id: 'legacy-model-binding',
           locator: 'doc:config.json',
-          selectors: ['/models/imageGenId', '/models/profiles'],
+          selectors: ['/models/legacyRendererId', '/models/profiles'],
           required: true,
         },
       ],
       targets: [
         {
           locator: 'doc:config.json',
-          selectors: ['/models/bindings/topos.image-generation'],
+          selectors: ['/models/bindings/fixture.renderer'],
         },
       ],
     });

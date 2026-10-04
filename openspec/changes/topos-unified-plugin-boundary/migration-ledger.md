@@ -33,14 +33,14 @@
 | `@topos/plugin-context`             | tool · prompt · event · 3 interceptors                                                                        |    25/7/1/5/0 | tool/interceptor descriptor                                                                                        | core compaction/spill/event；host/CLI 策略与窗口配置；app 用量接口；平台测试                                          | 待迁出 |
 | `@topos/plugin-artifact`            | 4 tools · prompt · interceptor                                                                                |  16/28/5/10/0 | tool/interceptor descriptor                                                                                        | core artifact/library 类型与 scope path；host library/RPC；app 卡片/页面；CLI/host 配置；平台测试                     | 待迁出 |
 | `@topos/plugin-skill`               | 2 tools · prompt · diagnostic · controls · surface · CLI command                                              |     0/0/0/0/0 | 工具、提示词、诊断、控制面、运行投影、命令保留、输入转换、专家包迁移/投影与独立 route surface 均由插件拥有         | 五平台历史标识门禁归零；旧专家包/失效信封兼容、真实 Host Wire、当前插件创建资产与根开发文档门禁经独立六审批准         | 关闭   |
-| `@topos/plugin-app-theme`           | 4 tools · 4 controls · surface · background service                                                           |     0/0/0/0/0 | 工具、主题存取/标准清单 control、主视觉媒体识别、目录监听与完整 settings surface 均归插件所有                      | 平台五包已归零；公共 Node API 仍保留 `appearance.theme-packs.list` 稳定标识，需迁出后再关闭                           | 待迁出 |
+| `@topos/plugin-app-theme`           | 4 tools · 3 controls · catalog projection · surface · background service                                      |     0/0/0/0/0 | 工具、主题存取、owner-owned catalog、主视觉媒体识别、目录监听与完整 settings surface 均归插件所有                  | 平台只按 manifest `projectionTarget` 聚合通用 catalog；公共 API 与平台不保存主题 owner 标识                           | 关闭   |
 | `@topos/plugin-image-understanding` | tool · consumes wiki image-understanding slot                                                                 |     0/0/0/0/0 | 工具、模型槽、迁移、媒体判断、协议适配器、Wiki 可选槽与全部行为均由插件拥有                                        | 五平台整树 manifest 派生扫描归零；真实 Host/CLI catalog 纵切与禁用降级均在独立验收包                                  | 关闭   |
-| `@topos/plugin-image-generation`    | tool                                                                                                          |     0/0/0/0/0 | 工具、模型槽、迁移、兼容路由、媒体判断与协议适配器均由插件拥有                                                     | 平台五包已归零；公共 contract 夹具仍复制模型选择器、能力键与用途标识，需改为所有者/合成夹具后再关闭                   | 待迁出 |
+| `@topos/plugin-image-generation`    | tool                                                                                                          |     0/0/0/0/0 | 工具、模型槽、迁移、兼容路由、媒体判断与协议适配器均由插件拥有                                                     | 公共 contract / Node API 已改用中性合成 fixture                                                                       | 关闭   |
 | `@topos/plugin-mcp`                 | provider slot                                                                                                 |   0/42/10/8/1 | manifest、通用 slot 物化与 provider 形状校验                                                                       | host MCP runtime/RPC/connector registry；app 页面/store；CLI 命令；desktop 产物；测试/alias                           | 待迁出 |
-| `@topos/plugin-wiki`                | 4 tools · prompt · 4 controls · surface · app-action · image-understanding provider slot                      |     0/0/0/0/0 | 工具、提示词、配置、工作区文件 control、动作、隔离 surface 与可选图像服务槽均归插件所有                            | 平台五包已归零；plugin-runtime 的依赖图测试仍硬编码 Wiki 包名与 id，需换成合成 fixture 后再关闭                       | 待迁出 |
+| `@topos/plugin-wiki`                | 4 tools · prompt · 4 controls · surface · app-action · image-understanding provider slot                      |     0/0/0/0/0 | 工具、提示词、配置、工作区文件 control、动作、隔离 surface 与可选图像服务槽均归插件所有                            | plugin-runtime 依赖图已改用中性合成 fixture                                                                           | 关闭   |
 | `@topos/plugin-automation`          | 4 tools · prompt · controls · surfaces · background service · CLI command                                     |     0/0/0/0/0 | 工具/命令、配置、健康、调度、派发、控制、诊断与后台服务均归插件；真宿主纵切归独立验收包                            | 五平台整树 manifest 派生扫描归零；后台生命周期、手动运行、诊断导出与停用降级均有独立验收                              | 关闭   |
 | `@topos/plugin-trajectory`          | conversation-overlay surface                                                                                  |     0/0/0/0/0 | manifest、会话句柄桥接、独立 surface 构建与目录驱动工作栏入口                                                      | 五平台整树 manifest 派生扫描归零；真实 desktop catalog 校验 runtime 与 surface 两个入口                               | 关闭   |
-| `@topos/plugin-assistant-channels`  | provider slot · session projection · session policy · controls · tool · run · background · surfaces · catalog |     0/0/0/0/0 | 消息通道运行时、助理档案/路由、会话策略、远程分发、投递、主动外发工具、控制面、目录与两个隔离 surface 均归插件所有 | 平台五包已归零；core 运行测试与 contract 夹具仍复制 assistants/connectors 目录标识，需迁为合成 fixture 后再关闭       | 待迁出 |
+| `@topos/plugin-assistant-channels`  | provider slot · session projection · session policy · controls · tool · run · background · surfaces · catalog |     0/0/0/0/0 | 消息通道运行时、助理档案/路由、会话策略、远程分发、投递、主动外发工具、控制面、目录与两个隔离 surface 均归插件所有 | core / runtime / contract 已改用中性合成 fixture                                                                      | 关闭   |
 | `@topos/plugin-desktop-pet`         | tool · run                                                                                                    |    0/4/38/0/1 | tool descriptor；运行配置由插件从通用工作区上下文物化                                                              | host 目录 RPC；app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                            | 待迁出 |
 | `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor                                                               |   0/69/5/29/1 | 通用 agent descriptor；长进程协议已归 node-api，平台注入口不再以插件命名                                           | host Node backend/队列/RPC/事件；app DTO/页面；CLI 命令/runtime；desktop 产物；测试/alias                             | 待迁出 |
 
@@ -200,11 +200,10 @@
   包依赖与测试夹具已删除，capability 启停走通用后台控制器。整页 route 与固定会话 overlay 已迁入
   插件隔离 surface；跨插件目录经 manifest catalog id 与通用 `{ kind: 'plugin', id }` bridge 读取。
   五个平台不再保存该插件的能力键、目录名、provider 槽或旧领域路由，7.9 已关闭。
-- 外观 control：app-theme 声明并注册标准清单、保存、列出、删除四件 control，参数判定、盘上读写、错误码与
+- 外观 control：app-theme 声明并注册保存、列出、删除三件私有 control，参数判定、盘上读写、错误码与
   客户端刷新全部留在插件；Host 只向通用 `platform-control.v1` 上下文注入数据根和客户端外观端口。
-  App 冷启动只问平台 `appearance.theme-packs`，Host 按当前启用 catalog 聚合声明
-  `appearance.theme-packs.list` 的提供方，不保存官方插件 id；增删仍由 owning surface 经 `plugin.call`
-  直达自己的私有 control。Host 已删除
+  App 冷启动只问平台 `appearance.theme-packs`，Host 按当前启用 manifest 的 `projectionTarget` 聚合对应
+  catalog，不保存官方插件 id；增删仍由 owning surface 经 `plugin.call` 直达自己的私有 control。Host 已删除
   `desktop.skin.*`、`control-skin-params.ts`、三件实例方法、包依赖、alias 与平台行为测试；跨包验收以
   真实 catalog 覆盖存取删除、刷新通知与 3 MB 壁纸。Host 对该插件的静态命中由 24 降至 0。
   临时切断入口的 control 注册后，10 条纵切中精确 2 条以 `PLUGIN_CONTROL_UNAVAILABLE` 变红，
@@ -220,8 +219,8 @@
   全包回归通过。验收包显式把所有相关工作区包指向源码；把生成插件读取的模型槽键改错后 8 条中
   3 条精确变红；把 Wiki 槽判断改成恒假后新增 2 条中 1 条精确变红，恢复后 `image-wire` 10/10 通过。
   Host 的主题壁纸媒体识别已迁回 app-theme，Host 对图像理解包的生产依赖、Vitest alias 与依赖审计项已删除。
-  Host 仍有与通用模型用途同名的 `image-generation` 协议词汇，core/desktop 也仍有
-  旧配置迁移与发行引用，因此本行尚不能关闭。
+  公共协议与测试夹具已改用中性扩展用途；旧配置迁移和发行清单只保留 manifest 派生的兼容与分发事实，
+  不再构成公共 API 或平台测试中的 owner 稳定标识残留，故本行关闭。
 - 图像文件签名所有权：`composition/image-media.ts` 及 core 公开导出已删除，识图与生图插件各自拥有
   自己实际消费的闭合签名判断；生成适配器不再绕过本包从 core 取函数。两包媒体用例各把 PNG
   签名末字节改坏后都精确 1 条变红，逐字节恢复后定向用例分别 16/16、39/39 通过。调查同时发现

@@ -188,6 +188,20 @@ manifest/wire、Node activation、共享 runtime 与浏览器 UI bridge SHALL �
 - **GIVEN** 插件 surface import 了 app 私有 store 或组件
 - **WHEN** 包边界门禁运行
 - **THEN** 构建 SHALL 失败
+
+### Requirement: 共享目录投影必须静态对账
+
+插件 MAY 在 catalog descriptor 中声明通用 `projectionTarget`，并在激活时注册同 id 的 catalog
+贡献。平台 SHALL 只聚合 active/degraded 且静态声明、运行注册和投影目标三者一致的提供方；同一目标
+MAY 有多个提供方。平台 SHALL NOT 保存某个官方插件 id 或 owner-owned catalog id。
+
+#### Scenario: 多个插件向同一平台目标提供只读目录
+
+- **GIVEN** 两个活动插件各自在 manifest 声明不同 catalog id，但声明相同 `projectionTarget`
+- **AND** 两个插件都注册与各自声明 id 一致的 catalog 贡献
+- **WHEN** 平台读取该投影目标
+- **THEN** 平台 SHALL 按插件 id 与 catalog id 的确定顺序聚合两份结果
+- **AND** 未声明 target、注册 id 不匹配或插件未激活的贡献 SHALL NOT 被调用
 - **AND** 诊断 SHALL 指向允许使用的 `@topos/plugin-ui-api`
 
 ### Requirement: manifest 次版本兼容

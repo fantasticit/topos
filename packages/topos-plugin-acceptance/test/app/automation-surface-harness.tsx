@@ -21,7 +21,6 @@ export function renderAutomationSurface(bridge: HostBridge, options: SurfaceOpti
         models: options.models ?? [],
         assets: options.assets ?? [],
         summons: options.summons ?? [],
-        connectors: undefined,
         capabilities: options.capabilities ?? [{ id: 'automation', enabled: true }],
         onWorkspace: () => undefined,
         onCompose: () => undefined,

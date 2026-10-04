@@ -18,7 +18,6 @@ import { randomUUID } from 'node:crypto';
 import {
   listSessionIds,
   openSessionLog,
-  openWorkspaceContext,
   type ModelTransport,
   type ProcessContext,
   type WorkspaceContext,
@@ -35,7 +34,6 @@ import { dropPromptCaches, rememberUserName } from './user-prompt.js';
  * 同一条通道。于是"装配之前就打开的工作区带不上后装插件的目录"是一个**明知的降级**，
  * 由 `kernelPluginPromptDeferralsOf` 说出去，不假装它生效了。
  */
-import { workspacePromptDirs } from './kernel-plugins.js';
 import {
   broadcastEnvelope,
   deliverEnvelope,
@@ -92,7 +90,6 @@ import {
   type QueuedInput,
   type SessionPhase,
 } from './types.js';
-import { restoreSandboxRoot } from './sandbox-root.js';
 import { createWriteLockMap } from './write-lock.js';
 import { createHostProcessContext } from './host-process.js';
 import {
@@ -111,6 +108,7 @@ import {
   openHostPluginWorkspaceScope,
 } from './plugin-data-scopes.js';
 import { createHostPresentationRecovery } from './presentation-recovery.js';
+import { workspaceContextForHost } from './host-workspace-context.js';
 
 /*
  * `HostOptions` 搬到了 `host-options.ts`（本文件已到有效行上限）。**从这里转出一次**：
@@ -567,20 +565,7 @@ export class ToposHost {
   readonly listAllSessions = async () => listVisibleSessions(this);
 
   async workspaceOf(workspaceId: string): Promise<WorkspaceContext> {
-    const cached = this.workspaces.get(workspaceId);
-    if (cached !== undefined && !cached.disposed) {
-      await openHostPluginWorkspaceScope(this, workspaceId);
-      return cached;
-    }
-    const workspace = await openWorkspaceContext(this.process, {
-      userId: this.userId,
-      workspaceId,
-      promptDirs: workspacePromptDirs(this, workspaceId),
-    });
-    await restoreSandboxRoot(workspace);
-    this.workspaces.set(workspaceId, workspace);
-    await openHostPluginWorkspaceScope(this, workspaceId);
-    return workspace;
+    return workspaceContextForHost(this, this.workspaces, workspaceId);
   }
 
   /**

@@ -95,6 +95,8 @@ export interface PluginCliCommandDeclaration {
 /** 多个插件界面可读取的只读目录；内容由唯一插件所有者在运行时提供。 */
 export interface PluginCatalogDeclaration {
   readonly id: string;
+  /** 可选的平台投影目标；多个活动插件可向同一目标贡献只读目录。 */
+  readonly projectionTarget?: string | undefined;
 }
 
 /** 与能力启停无关的专家包兼容入口；只负责把旧清单翻译成当前协议。 */

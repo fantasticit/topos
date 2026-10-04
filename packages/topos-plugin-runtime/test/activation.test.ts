@@ -251,14 +251,14 @@ describe('插件激活事务', () => {
         ...manifest.declares,
         tools: [],
         prompts: [],
-        catalogs: [{ id: 'connectors' }],
+        catalogs: [{ id: 'fixture-catalog' }],
       },
     };
     const activation = await activatePlugin({
       manifest: catalogManifest,
       generation: 1,
       activate(registrar) {
-        registrar.register('catalog', 'connectors', { read: async () => ({}) });
+        registrar.register('catalog', 'fixture-catalog', { read: async () => ({}) });
       },
     });
 

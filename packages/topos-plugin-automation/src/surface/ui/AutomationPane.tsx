@@ -1,4 +1,4 @@
-import { type ConnectorPort } from '@topos/ui/features/connectors/model/index.js';
+import type { ConnectorPort } from '../model/connector-port.js';
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
 import { Button, Card, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
 import {

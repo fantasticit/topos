@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
-import { connectorPortOf, loadAutomationSurfaceContext } from '@/surface/standalone-context.js';
+import {
+  hostConnectorPortOf,
+  loadAutomationSurfaceContext,
+  surfaceConnectorPortOf,
+} from '@/surface/standalone-context.js';
 
 function clientOf(call: PluginSurfaceClient['call']): PluginSurfaceClient {
   return { call, callControl: vi.fn(), close: vi.fn() };
@@ -84,10 +88,18 @@ describe('定时任务独立界面上下文', () => {
       ],
     }));
 
-    const result = await connectorPortOf(clientOf(call)).load();
+    const result = await surfaceConnectorPortOf(clientOf(call)).load();
 
-    expect(call).toHaveBeenCalledWith('catalog.read', { kind: 'connectors' });
+    expect(call).toHaveBeenCalledWith('catalog.read', { kind: 'plugin', id: 'connectors' });
     expect(result.bindings.map((binding) => binding.id)).toEqual(['binding-one']);
     expect(result.connections.map((connection) => connection.id)).toEqual(['connection-one']);
+  });
+
+  it('进程内界面经 Host 通用插件目录方法读取连接器', async () => {
+    const call = vi.fn(async () => ({ bindings: [], connections: [] }));
+
+    await hostConnectorPortOf({ call }).load();
+
+    expect(call).toHaveBeenCalledWith('plugin.catalog.read', { id: 'connectors' });
   });
 });

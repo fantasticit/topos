@@ -1,7 +1,9 @@
-import { type ConnectorPort } from '../model/index.js';
 import { Alert, Select } from 'antd';
 import { useEffect, useState } from 'react';
+
+import type { ConnectorPort } from '../model/connector-port.js';
 import styles from './connector-delivery-field.module.css';
+
 export function ConnectorDeliveryField(props: {
   port?: ConnectorPort | undefined;
   workspaceId: string;
@@ -20,11 +22,13 @@ export function ConnectorDeliveryField(props: {
               .filter(
                 (one) =>
                   one.workspaceId === props.workspaceId &&
-                  data.connections.some((c) => c.id === one.connectionId && c.send),
+                  data.connections.some(
+                    (connection) => connection.id === one.connectionId && connection.send,
+                  ),
               )
               .map((one) => ({
                 value: one.id,
-                label: `${data.connections.find((c) => c.id === one.connectionId)?.name ?? ''} · ${one.conversation}`,
+                label: `${data.connections.find((connection) => connection.id === one.connectionId)?.name ?? ''} · ${one.conversation}`,
               })),
           );
           setError(false);

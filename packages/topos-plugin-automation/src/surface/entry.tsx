@@ -7,9 +7,14 @@ import { useAutomation } from './application/use-automation.js';
 import { emptyAutomation } from './model/automation-view.js';
 import { AutomationPane } from './ui/AutomationPane.js';
 import { AUTOMATION_CHAT_CREATE_PROMPT } from './chat-create-prompt.js';
+import { hostConnectorPortOf } from './standalone-context.js';
 function AutomationSurface({ active, context }: SurfaceProps) {
   const service = useMemo(() => createAutomationService(context.bridge), [context.bridge]);
   const [snapshot, setSnapshot] = useState(emptyAutomation);
+  const connectors = useMemo(
+    () => (context.bridge === undefined ? undefined : hostConnectorPortOf(context.bridge)),
+    [context.bridge],
+  );
   const port = useAutomation(service, active, snapshot, setSnapshot, context.capabilities);
   if (!active) {
     return null;
@@ -27,6 +32,7 @@ function AutomationSurface({ active, context }: SurfaceProps) {
       }}
       editor={{
         ...context,
+        connectors,
         skills: listedSkills(context.assets),
         onManageSkills: () => undefined,
         onChatCreate: () => context.onCompose(AUTOMATION_CHAT_CREATE_PROMPT),

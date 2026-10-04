@@ -988,8 +988,10 @@ app store。
 与 `installThemePack` 相同的结构化主题包，不暴露 DOM、CSS 变量或 app action。
 
 主题包的冷启动灌回同样不能让 app 调用某个插件的私有 control。平台提供只读
-`appearance.theme-packs` RPC，host 仅聚合当前 active/degraded 且声明并注册
-`appearance.theme-packs.list` 标准 control 的提供方；它不含官方插件 id，也不选择具体实现。
+`appearance.theme-packs` RPC，host 仅聚合当前 active/degraded、在 manifest catalog descriptor 中把
+`projectionTarget` 声明为该平台目标且注册同名 catalog 的提供方；owner-owned catalog id 留在插件，
+平台只解释投影目标，不含官方插件 id，也不选择具体实现。同一目标允许多个提供方，结果按插件 id 与
+catalog id 确定性聚合；只有运行贡献与静态声明一致才可调用。
 零提供方时返回空清单。主题包的保存与删除仍由 owning surface 调用自身声明过的私有 control，
 app 只持久化所选主题的稳定 id，因而替换或移除 app-theme 插件不需要修改 app/host。
 

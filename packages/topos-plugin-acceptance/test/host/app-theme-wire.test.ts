@@ -231,6 +231,23 @@ describe('外观插件后台服务', () => {
 });
 
 describe('外观插件控制面', () => {
+  it('平台只读投影从 manifest 声明的 catalog 聚合主题包', async () => {
+    await withHost(
+      async (host: ToposHost, home: string) => {
+        writeUserSkin(home, SKIN);
+
+        const response = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'appearance-packs',
+          method: 'appearance.theme-packs',
+        });
+
+        expect('result' in response ? response.result : []).toEqual([SKIN]);
+      },
+      { pluginContributions, pluginCatalog },
+    );
+  });
+
   it('Host 只经 plugin.call 分派，保存、列出、删除与客户端刷新均由插件兑现', async () => {
     await withHost(
       async (host: ToposHost) => {

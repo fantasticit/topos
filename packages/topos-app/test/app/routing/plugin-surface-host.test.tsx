@@ -443,5 +443,16 @@ describe('通用插件界面容器', () => {
       }),
     );
     await waitFor(() => expect(response).toHaveBeenCalledTimes(18));
+
+    const bridgeCallsBeforeRejectedCatalog = call.mock.calls.length;
+    clientPort.postMessage({
+      kind: 'topos.surface.request',
+      requestId: 'request-legacy-catalog-kind',
+      capability: 'catalog.read',
+      input: { kind: 'fixture-catalog' },
+    });
+    await waitFor(() => expect(response).toHaveBeenCalledTimes(19));
+    expect(response.mock.calls[18]?.[0].data.outcome.ok).toBe(false);
+    expect(call).toHaveBeenCalledTimes(bridgeCallsBeforeRejectedCatalog);
   });
 });

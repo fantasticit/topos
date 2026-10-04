@@ -85,7 +85,7 @@ const SURFACE_SLOTS = [
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
-const CATALOG_KEYS = ['id'] as const;
+const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
 const EXPERT_PACKAGE_MIGRATION_KEYS = ['id', 'entry'] as const;
 const MIGRATION_KEYS = ['entry', 'legacySources', 'targets'] as const;
 const LEGACY_SOURCE_KEYS = ['id', 'locator', 'selectors', 'required'] as const;
@@ -436,7 +436,12 @@ function catalogsOf(value: unknown): readonly PluginCatalogDeclaration[] {
     const name = `toposPlugin.declares.catalogs[${index}]`;
     const raw = objectOf(item, name);
     rejectUnknown(raw, CATALOG_KEYS, name);
-    return Object.freeze({ id: stringOf(raw.id, `${name}.id`) });
+    return Object.freeze({
+      id: stringOf(raw.id, `${name}.id`),
+      ...(raw.projectionTarget === undefined
+        ? {}
+        : { projectionTarget: stringOf(raw.projectionTarget, `${name}.projectionTarget`) }),
+    });
   });
   if (new Set(catalogs.map(({ id }) => id)).size !== catalogs.length) {
     return fail('toposPlugin.declares.catalogs 的 id 不得重复。');

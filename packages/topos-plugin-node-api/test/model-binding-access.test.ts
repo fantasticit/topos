@@ -31,10 +31,10 @@ function modelDoc() {
     channelId: 'channel-1',
     displayName: '图像模型',
     remoteModelId: 'image-1',
-    purpose: 'image-generation',
+    purpose: 'chat',
     inputModalities: ['text'],
     outputModalities: ['image'],
-    defaults: { purpose: 'image-generation' },
+    defaults: { purpose: 'chat' },
     fillUsage: [],
   });
   return selectModelBinding(profile, 'fixture.image', 'image-1')!;
