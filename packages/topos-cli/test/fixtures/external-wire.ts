@@ -37,11 +37,13 @@ readline.createInterface({input:process.stdin}).on('line', line => {
   if(r.method==='turn/start') {
     emit({id:r.id,result:{turn:{id:'external-turn'}}});
     let done=false;
-    const finish=()=>{ if(done || !fs.existsSync(path.join(control,'release'))) return; done=true; watcher.close();
+    const finish=()=>{ if(done) return; if(!fs.existsSync(path.join(control,'release'))) {
+      setTimeout(finish,10); return;
+    } done=true;
       emit({method:'item/agentMessage/delta',params:{itemId:'answer',delta:'EXTERNAL_RESULT_PROOF'}});
       emit({method:'turn/completed',params:{turn:{id:'external-turn',status:'completed'}}});
     };
-    const watcher=fs.watch(control,finish); fs.writeFileSync(path.join(control,'started'),'started'); finish();
+    fs.writeFileSync(path.join(control,'started'),'started'); finish();
   }
 });
 `,
