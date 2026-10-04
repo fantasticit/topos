@@ -207,6 +207,27 @@ async function settle(
   }
 }
 
+function aborted(signal: AbortSignal): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  });
+}
+
+async function settleFailedIfCurrent(
+  store: WorkStore,
+  item: WorkItem,
+  message: string,
+): Promise<void> {
+  const current = (await store.load()).find((one) => one.id === item.id);
+  if (current?.status !== 'cancelled') {
+    await settle(store, item, 'failed', `记忆候选整理失败：${message}`);
+  }
+}
+
 async function scheduleWork(
   options: MemoryProposalWorkOptions,
   exclusive: Exclusive,
@@ -258,6 +279,7 @@ async function recoverWork(
   options: MemoryProposalWorkOptions,
   exclusive: Exclusive,
   execute: (item: WorkItem) => Promise<void>,
+  skipId?: string,
 ): Promise<void> {
   const store = options.store();
   if (store === undefined) {
@@ -268,6 +290,7 @@ async function recoverWork(
     await exclusive(async () => {
       const candidates = (await store.load()).filter(
         (item) =>
+          item.id !== skipId &&
           (item.status === 'pending' || item.status === 'in_progress') &&
           item.assignee.kind === 'extension' &&
           item.assignee.extKind === MEMORY_PROPOSAL_ASSIGNEE_KIND,
@@ -286,6 +309,12 @@ async function recoverWork(
           if (!started.ok && started.code !== 'layer-busy') {
             throw new Error(started.message);
           }
+          if (started.ok) {
+            const current = started.items.find((one) => one.id === item.id);
+            if (current !== undefined) {
+              claimed.push(current);
+            }
+          }
         } else if (item.lifecycleId !== options.lifecycleId) {
           const adopted = await store.apply([
             { kind: 'update', id: item.id, lifecycleId: options.lifecycleId },
@@ -297,6 +326,8 @@ async function recoverWork(
           if (current !== undefined) {
             claimed.push(current);
           }
+        } else {
+          claimed.push(item);
         }
       }
     });
@@ -305,6 +336,81 @@ async function recoverWork(
     }
   } catch (error) {
     options.onProblem?.(error instanceof Error ? error.message : String(error));
+  }
+}
+
+async function executeWork(
+  options: MemoryProposalWorkOptions,
+  timeoutMs: number,
+  recover: (skipId: string) => Promise<void>,
+  item: WorkItem,
+): Promise<void> {
+  const store = options.store();
+  if (store === undefined) {
+    options.onProblem?.(`工作项 ${item.id} 找不到任务存储，候选整理未执行。`);
+    return;
+  }
+  const execution = options.executions.start(item.id);
+  if (execution === undefined) {
+    return;
+  }
+  const timeout = setTimeout(() => {
+    execution.abort(new Error(`记忆候选整理超过 ${timeoutMs} 毫秒，已停止。`));
+  }, timeoutMs);
+  const abortedExecution = aborted(execution.signal);
+  let terminalWriteStarted = false;
+  try {
+    const current = (await Promise.race([store.load(), abortedExecution])).find(
+      (one) => one.id === item.id,
+    );
+    if (current?.status !== 'in_progress') {
+      return;
+    }
+    const proposals = await Promise.race([
+      proposalsFor(options, store, current, execution.signal),
+      abortedExecution,
+    ]);
+    execution.signal.throwIfAborted();
+    for (const [index, proposal] of proposals.entries()) {
+      await Promise.race([
+        options.proposals.create({ ...proposal, id: `${current.id}:${index}` }, execution.signal),
+        abortedExecution,
+      ]);
+      execution.signal.throwIfAborted();
+    }
+    execution.signal.throwIfAborted();
+    terminalWriteStarted = true;
+    await Promise.race([
+      settle(store, current, 'done', `已生成 ${proposals.length} 条待审核记忆候选。`),
+      abortedExecution,
+    ]);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (terminalWriteStarted) {
+      options.onProblem?.(message);
+    } else {
+      const failureSettlement = settleFailedIfCurrent(store, item, message);
+      if (execution.signal.aborted) {
+        void failureSettlement.catch((settleError: unknown) =>
+          options.onProblem?.(
+            settleError instanceof Error ? settleError.message : String(settleError),
+          ),
+        );
+      } else {
+        try {
+          await Promise.race([failureSettlement, abortedExecution]);
+        } catch (settleError) {
+          options.onProblem?.(
+            settleError instanceof Error ? settleError.message : String(settleError),
+          );
+        }
+      }
+    }
+  } finally {
+    clearTimeout(timeout);
+    execution.release();
+    options.onSettled?.();
+    void recover(item.id);
   }
 }
 
@@ -320,59 +426,10 @@ export function createMemoryProposalWorkRuntime(
     options.coordinator === undefined
       ? task()
       : options.coordinator.runExclusive(options.coordinationKey ?? 'memory-proposal-work', task);
-  let recover = async (): Promise<void> => undefined;
+  let recover = async (_skipId?: string): Promise<void> => undefined;
   const executions = options.executions;
-  const execute = async (item: WorkItem): Promise<void> => {
-    const store = options.store();
-    if (store === undefined) {
-      options.onProblem?.(`工作项 ${item.id} 找不到任务存储，候选整理未执行。`);
-      return;
-    }
-    const execution = executions.start(item.id);
-    if (execution === undefined) {
-      return;
-    }
-    const timeout = setTimeout(() => {
-      execution.abort(new Error(`记忆候选整理超过 ${timeoutMs} 毫秒，已停止。`));
-    }, timeoutMs);
-    try {
-      const proposals = await Promise.race([
-        proposalsFor(options, store, item, execution.signal),
-        new Promise<never>((_resolve, reject) => {
-          execution.signal.addEventListener('abort', () => reject(execution.signal.reason), {
-            once: true,
-          });
-        }),
-      ]);
-      execution.signal.throwIfAborted();
-      for (const [index, proposal] of proposals.entries()) {
-        await options.proposals.create(
-          { ...proposal, id: `${item.id}:${index}` },
-          execution.signal,
-        );
-        execution.signal.throwIfAborted();
-      }
-      execution.signal.throwIfAborted();
-      await settle(store, item, 'done', `已生成 ${proposals.length} 条待审核记忆候选。`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      try {
-        const current = (await store.load()).find((one) => one.id === item.id);
-        if (current?.status !== 'cancelled') {
-          await settle(store, item, 'failed', `记忆候选整理失败：${message}`);
-        }
-      } catch (settleError) {
-        options.onProblem?.(
-          settleError instanceof Error ? settleError.message : String(settleError),
-        );
-      }
-    } finally {
-      clearTimeout(timeout);
-      execution.release();
-      options.onSettled?.();
-      void recover();
-    }
-  };
+  const execute = (item: WorkItem): Promise<void> =>
+    executeWork(options, timeoutMs, (skipId) => recover(skipId), item);
   const executor: WorkExecutor = {
     start: (item) => {
       if (options.organizer !== undefined) {
@@ -399,6 +456,7 @@ export function createMemoryProposalWorkRuntime(
     recover:
       options.organizer === undefined
         ? async (): Promise<void> => undefined
-        : (recover = (): Promise<void> => recoverWork(options, exclusive, execute)),
+        : (recover = (skipId?: string): Promise<void> =>
+            recoverWork(options, exclusive, execute, skipId)),
   };
 }
