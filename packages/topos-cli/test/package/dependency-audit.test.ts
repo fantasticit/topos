@@ -89,6 +89,8 @@ const APP_FRAMEWORK_BLACKLIST = [
  * - `@topos/core`：协议与运行时本体。命令行的全部存在意义就是消费它。
  * - `@topos/doctor`：环境自检。`topos doctor` 从此是它的**消费者**——探测只此一份，
  *   两处各写一遍正是「自检说 partial 而归档说 full」的来路。
+ * - `@topos/plugin-contract`：身份无关的插件 manifest 契约。CLI 是组合根，
+ *   启用策略必须直接读取该契约，不应经 runtime 的转出隐藏直接依赖。
  * - `ink`：**渲染库**（design D2.5）。它提供的是 flexbox 布局与声明式重绘，
  *   不规定应用怎么组织、不接管命令分发，换掉它只需重写 `src/render/`。
  * - `react`：ink 的宿主运行时。它随 ink 一同进来，不是独立的技术选择。
@@ -104,6 +106,7 @@ const RUNTIME_ALLOWLIST = [
   // 随仓预制的专家与专家团：资产 + 一个读取函数，**是依赖不是插件**（它一行运行时
   // 代码都不注册）。漏声明的现象是「专家清单里少了 27 个人」，而没有一处会报错。
   '@topos/experts',
+  '@topos/plugin-contract',
   '@topos/plugin-artifact',
   '@topos/plugin-context',
   '@topos/plugin-memory',
