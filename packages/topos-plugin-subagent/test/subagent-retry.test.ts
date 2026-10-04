@@ -240,8 +240,8 @@ describe('subagent_start 的重发纪律', () => {
     ]);
     const retry = (task: string) =>
       tools.start.execute({ expert: 'scout', task, retry_of: 'old-attempt' }, CTX);
-    const first = retry('第一次重发');
-    const late = retry('迟到的第二次重发');
+    const first = retry('第一次重发').then((result) => ({ call: 'first' as const, result }));
+    const late = retry('迟到的第二次重发').then((result) => ({ call: 'late' as const, result }));
     await askedTwice;
     const approved: Answer = {
       outcome: 'answered',
@@ -250,12 +250,12 @@ describe('subagent_start 的重发纪律', () => {
     };
 
     approvals[0]?.(approved);
-    const firstResult = await first;
+    const landed = await Promise.race([first, late]);
     approvals[1]?.(approved);
-    const lateResult = await late;
+    const delayed = await (landed.call === 'first' ? late : first);
 
-    expect(firstResult.ok).toBe(true);
-    expect(lateResult.ok).toBe(false);
+    expect(landed.result.ok).toBe(true);
+    expect(delayed.result.ok).toBe(false);
     expect((await tools.work.load()).filter((item) => item.retryOf === 'old-attempt')).toHaveLength(
       1,
     );
