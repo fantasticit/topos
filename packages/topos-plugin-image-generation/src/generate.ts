@@ -72,6 +72,7 @@ export function createGenerateTool(
 ): Tool {
   return {
     name: NAME,
+    uiPresentation: { title: '生成图像', tone: 'violet', icon: 'image' },
     description: DESCRIPTION,
     inputSchema: SCHEMA,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {

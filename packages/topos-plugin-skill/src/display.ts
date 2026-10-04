@@ -8,6 +8,7 @@ import { ControlError } from '@topos/core/plugin-control';
 import { createPresetSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
 import { workspaceSkillSource } from './runtime.js';
+import { USER_SKILLS_DIRNAME } from './source.js';
 
 const MEDIA_TYPES = new Map([
   ['.png', 'image/png'],
@@ -97,7 +98,7 @@ export async function skillDisplaySource(workspace: WorkspaceContext, name: stri
   if (activeRoot === presetRoot) {
     return { source, preset: true };
   }
-  if (path.dirname(activeRoot) !== workspace.scope.paths.skills) {
+  if (path.dirname(activeRoot) !== path.join(workspace.scope.dir, USER_SKILLS_DIRNAME)) {
     return { source, preset: false };
   }
   const entries = await readdir(activeRoot).catch(() => []);

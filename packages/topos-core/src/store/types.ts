@@ -71,6 +71,24 @@ export interface SegmentInfo {
 export interface EventStore<T = unknown> {
   /** 追加一批记录，返回它们占用的序号区间。 */
   append(stream: StreamId, records: readonly T[]): Promise<AppendResult>;
+  /**
+   * 仅当流尾仍等于 `expectedTail` 时追加。比较与写入必须在同一流锁内完成；
+   * 不匹配时抛 `WRITE_CONFLICT`。两阶段会话事实的恢复依赖此能力，
+   * 因此不支持它的后端不得承载该写入路径。
+   */
+  appendIfTail?(
+    stream: StreamId,
+    expectedTail: number,
+    records: readonly T[],
+  ): Promise<AppendResult>;
+  /**
+   * 把同一条流上「条件追加 → 追加后的副作用」包进跨实例、跨进程的发布租约。
+   *
+   * 这不是另一种写入 API：`task` 仍通过 `appendIfTail` 落盘。租约只把写入之后的
+   * 发布也纳入同一条流的临界区，防止两个 `SessionLog` 各自完成 CAS 后按反序派发。
+   * 不支持该能力的后端不得承载会话日志写入。
+   */
+  withStreamPublicationLease?<R>(stream: StreamId, task: () => Promise<R>): Promise<R>;
   /** 读取 `fromSeq` **之后**的记录（缺省 0 即从头读），跨分片连续、无缺口、无重复。 */
   read(stream: StreamId, fromSeq?: number): AsyncIterable<StoredRecord<T>>;
   /** 列出全部分片，按 index 升序。空流返回空数组。 */

@@ -1,8 +1,8 @@
 /**
  * Agent 事件：一次运行中已经发生的既成事实，由服务端单向推给客户端。
  *
- * 事件只描述"发生了什么"，不描述"该怎么显示"——渲染是宿主的事。
- * 因此这里出现的都是枚举与结构化字段，不放供直接展示的文案。
+ * 事件只描述"发生了什么"。工具展示快照走追加式物化回执，不改这些冻结事件的载荷；
+ * 宿主只校验和渲染，不按工具名维护第二张文案表。
  */
 import type {
   MemberProgressEvent,
@@ -518,6 +518,10 @@ export const REPLAY_NOTICE_CODES = {
   user: 'topos.replay.user',
   /** 派生标记。 */
   forked: 'topos.replay.forked',
+  /** 两阶段物化尚未补齐；原事实在恢复前不得进入 transcript。 */
+  materializationPending: 'topos.replay.materialization-pending',
+  /** 物化身份或内容冲突；必须明确报错，不得伪装成可恢复的 pending。 */
+  materializationConflict: 'topos.replay.materialization-conflict',
   /** 收尾：**说的是重放本身，不是当时那次运行**——日志不记录运行结局。 */
   outcomeUnknown: 'topos.replay.outcome-unknown',
 } as const;

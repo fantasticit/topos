@@ -4,27 +4,7 @@
   "description": "Comprehensive equity research toolkit: earnings analysis, initiating coverage, DCF/comps valuation, long-short pitches, investment memos, event-driven analysis, portfolio risk management, and full research workflows",
   "expertType": "agent",
   "agentName": "equity-research-expert",
-  "agents": [
-    "./agents/equity-research-expert.md"
-  ],
-  "skills": [
-    "./skills/catalyst-calendar",
-    "./skills/company-tearsheet",
-    "./skills/comps-valuation",
-    "./skills/dcf-model-builder",
-    "./skills/earnings-analysis",
-    "./skills/earnings-preview",
-    "./skills/event-scenario-analyzer",
-    "./skills/idea-generation",
-    "./skills/initiating-coverage",
-    "./skills/long-short-pitch",
-    "./skills/memo-builder",
-    "./skills/model-update",
-    "./skills/morning-note",
-    "./skills/portfolio-risk",
-    "./skills/sector-overview",
-    "./skills/thesis-tracker"
-  ],
+  "agents": ["./agents/equity-research-expert.md"],
   "displayName": {
     "en": "Yan",
     "zh": "严估深"
@@ -73,5 +53,27 @@
       "zh": "写一份多头/空头投资推介",
       "en": "Write a long/short investment pitch"
     }
-  ]
+  ],
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": [
+        "skills/catalyst-calendar",
+        "skills/company-tearsheet",
+        "skills/comps-valuation",
+        "skills/dcf-model-builder",
+        "skills/earnings-analysis",
+        "skills/earnings-preview",
+        "skills/event-scenario-analyzer",
+        "skills/idea-generation",
+        "skills/initiating-coverage",
+        "skills/long-short-pitch",
+        "skills/memo-builder",
+        "skills/model-update",
+        "skills/morning-note",
+        "skills/portfolio-risk",
+        "skills/sector-overview",
+        "skills/thesis-tracker"
+      ]
+    }
+  }
 }

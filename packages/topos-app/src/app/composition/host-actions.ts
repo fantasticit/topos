@@ -31,7 +31,7 @@ import {
   readAsset,
   removeAsset,
   writeAsset,
-} from '@/features/skill-catalog/data/index.js';
+} from '@/features/launchpad/data/index.js';
 import { revealWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 import type { LiveAction } from './live-state.js';

@@ -10,7 +10,7 @@
  * 这一份钉的是那半个**结构性事实**，两条：
  *
  * 1. **选择器面板不再嵌在第二层绝对定位包装里。** 那两层里外层没有宽度，而
- *    `SkillPicker` 的 `width: min(360px, 100%)` 取的正是它——面板因此塌成细条。
+ *    资产选择器的 `width: min(360px, 100%)` 取的正是它——面板因此塌成细条。
  * 2. **`ComposerModel` 的方向与对齐由调用方给，缺省不变。** 缺省那一档必须与输入框
  *    工具条今天的行为逐字相同（主界面一个像素都不许动），而编辑页传的必须是另一档。
  */
@@ -24,8 +24,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { emptyAutomationDraft } from '@/surface/model/automation-draft.js';
 import { AutomationEditor } from '@/surface/ui/AutomationEditor.js';
 import { ComposerModel } from '@topos/ui/features/models/ui/ComposerModel.js';
-import { type LaunchpadAsset } from '@topos/ui/features/skill-catalog/model/launchpad-asset.js';
-import type { SummonCard } from '@topos/ui/features/skill-catalog/model/summon-catalog.js';
+import { type LaunchpadAsset } from '@topos/ui/features/launchpad/model/launchpad-asset.js';
+import type { SummonCard } from '@topos/ui/features/launchpad/model/summon-catalog.js';
 import { type ListedModel } from '@topos/ui/platform/host/contracts/model-listings.js';
 import { menuFloatOf } from '@topos/ui/shared/lib/menu-float.js';
 
@@ -59,7 +59,6 @@ const SUMMONS: readonly SummonCard[] = [
     id: 'researcher',
     lead: 'researcher',
     members: [],
-    skills: [],
     source: 'package',
   },
 ];
@@ -94,7 +93,7 @@ describe('定时任务编辑页的选择器落点', () => {
     const view = editor();
     fireEvent.click(view.container.querySelector('[data-automation-skills]')!);
     const row = view.container.querySelector('[data-automation-assets]');
-    const panel = view.container.querySelector('[data-skill-menu]');
+    const panel = view.container.querySelector('[data-asset-menu]');
     expect(row).not.toBeNull();
     expect(panel).not.toBeNull();
     expect(wrapperDepth(row!, panel!)).toBe(1);
@@ -183,7 +182,7 @@ function liftedEditor(input: { trigger: { top: number; bottom: number } }): {
 
 function floatSide(container: HTMLElement): string | null | undefined {
   return container
-    .querySelector('[data-skill-menu]')
+    .querySelector('[data-asset-menu]')
     ?.closest('[data-automation-float]')
     ?.getAttribute('data-automation-float');
 }

@@ -730,7 +730,7 @@ async function makeWired(
         config: TEAM,
         members: poolOf(members),
       },
-      work: { executors },
+      work: { executorAccess: executors },
     }),
   } as AgentConfig;
   // **同一份存储**：`workStoreFor` 按运行记一份，扩展与本用例问到的是同一个实例。

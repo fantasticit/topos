@@ -49,7 +49,7 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     expect(JSON.stringify(frames)).toContain('artifact.published');
     const entry = (await library.search({ sessionId: 'parent' }))[0]!.artifact;
     expect(Buffer.from(await host.process.blobs.get(entry.locator)).toString()).toBe(content);
-    const [task] = await externalRuntimeFor(host).manager.repository.list('parent', 'workspace');
+    const [task] = await externalRuntimeFor(host).listTasks('parent', 'workspace');
     const source = path.join(task!.directory.cwd, 'index.html');
     expect(entry.origin.sourcePath).toBe(await realpath(source));
     expect(await readFile(source, 'utf8')).toBe(content);
@@ -67,7 +67,10 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     await replayHistoryInto({
       workspace,
       sessionId: 'parent',
-      emit: (event) => replay.push(event),
+      emit: (event) => {
+        replay.push(event);
+        return true;
+      },
     });
     expect(JSON.stringify(replay)).toContain('tool.finished');
     expect(JSON.stringify(replay)).toContain('artifact.published');
@@ -186,7 +189,7 @@ it('只有正文文件链接也发布原生产物并记录真实交付，宿主�
     expect(Buffer.from(await host.process.blobs.get(entries[0]!.artifact.locator)).toString()).toBe(
       'SHELL_FILE',
     );
-    const [task] = await externalRuntimeFor(host).manager.repository.list('parent', 'workspace');
+    const [task] = await externalRuntimeFor(host).listTasks('parent', 'workspace');
     expect(task?.turns?.[0]?.status).toBe('completed');
     expect(
       await handleExternalAgent(host, 'external-agent.input', {

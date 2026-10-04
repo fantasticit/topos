@@ -134,8 +134,11 @@ export function resolveStartup(
 const shuttingDown = new WeakMap<object, Promise<void>>();
 
 export async function shutdownHost(parts: {
-  readonly host: Pick<ToposHost, 'releaseSessionLocks' | 'dispose'> &
-    Partial<Pick<ToposHost, 'closeExternalAgents'>>;
+  readonly host: {
+    releaseSessionLocks(): Promise<void>;
+    dispose(): void | Promise<void>;
+    closeExternalAgents?(): Promise<void>;
+  };
   readonly listening: Pick<ListeningHost, 'close'>;
   /**
    * 心跳停表。**必须排在释放会话锁之后**，理由见下面实现处那段。
@@ -163,7 +166,7 @@ export async function shutdownHost(parts: {
      * 且这一次是我们自己造的。
      */
     parts.heartbeat?.stop();
-    parts.host.dispose();
+    await parts.host.dispose();
     /*
      * 端点记录排在最后：删文件是可能抛的动作（权限、IO），而任何可能抛的东西都不许
      * 排在还锁前面——还不掉的锁会冒充"上次崩了"。删不掉也不至于把客户端引到一个死端口，
@@ -222,6 +225,7 @@ export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () =
  */
 export type DesktopHostOptions = Pick<HostOptions, 'officePreview' | 'pluginContributions'> & {
   readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[];
+  readonly pluginActivationControl?: Pick<PluginRuntimeHost, 'setEnabledPluginIds'>;
 };
 
 export function createDesktopHost(
@@ -239,7 +243,7 @@ export function createDesktopHost(
     pluginTrust: (request) => confirmKernelPlugin(host, request),
   });
   if (options.pluginCatalog !== undefined) {
-    installPluginCatalog(host, options.pluginCatalog);
+    installPluginCatalog(host, options.pluginCatalog, options.pluginActivationControl);
   }
   return host;
 }
@@ -403,12 +407,13 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     unwind.push(async () => {
       await hostRef.current?.closePluginBackgroundServices();
       await plugins.revoke();
-      hostRef.current?.dispose();
+      await hostRef.current?.dispose();
     });
     const host = createDesktopHost(target, {
       ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
       pluginContributions: plugins.registry,
       pluginCatalog: options.pluginCatalog ?? plugins.catalog,
+      pluginActivationControl: plugins,
     });
     hostRef.current = host;
     await refreshPluginBackgroundServices(host);

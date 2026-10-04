@@ -11,8 +11,8 @@ import {
   type ComposerDockProps,
   unreferenceableComposerFileCount,
 } from '@/features/conversation/index.js';
-import { SummonChip } from '@/features/skill-catalog/index.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
+import { SummonChip } from '@/features/launchpad/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { cx } from '@/shared/lib/cx.js';
 import layout from '@/shared/ui/layout.module.css';
 import { externalRuntimeNameOf, shortWorkdirOf } from '../model/binding-identity.js';

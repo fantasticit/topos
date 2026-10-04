@@ -54,7 +54,7 @@ import {
 } from '@/features/conversation/ui/activity/dock-shell.js';
 import styles from '@/features/conversation/ui/activity/team-activity.module.css';
 import { mentionPlainText } from '@/shared/lib/mention.js';
-import type { SummonCard } from '@/features/skill-catalog/model/index.js';
+import type { SummonCard } from '@/features/launchpad/model/index.js';
 import type { WorkItemView } from '@topos/core/protocol';
 
 /**

@@ -1,5 +1,5 @@
 import { type UiSession } from '@/features/conversation/model/index.js';
-import { loadWorkspaceAssets } from '@/features/skill-catalog/data/index.js';
+import { loadWorkspaceAssets } from '@/features/launchpad/data/index.js';
 // 取数据形状，不取组件——理由与 `host-parse.ts` 同一条，见 `team-board-data.ts`。
 import { type LiveAction } from '@/app/composition/live-state.js';
 import {

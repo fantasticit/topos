@@ -77,8 +77,17 @@
         }
       ],
       "backgroundServices": [],
+      "lifecycles": [
+        {
+          "id": "external-runtime"
+        }
+      ],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ]
     }
   },
   "type": "module",

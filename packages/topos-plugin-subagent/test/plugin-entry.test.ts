@@ -16,6 +16,7 @@ describe('子代理插件入口', () => {
     await plugin.activate(registrar);
 
     expect(registered.sort()).toEqual([
+      'consumed-slot:@topos/plugin-work.executors',
       'event:subagent.report',
       'interceptor:subagent-agent-extension',
       'prompt:subagent',

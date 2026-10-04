@@ -14,9 +14,6 @@
     "./agents/video-editor.md",
     "./agents/content-adapter.md"
   ],
-  "skills": [
-    "./skills/ai-content-production"
-  ],
   "expertType": "team",
   "agentName": "ai-content-creator-team-lead",
   "teamInfo": {
@@ -183,6 +180,9 @@
           "toolPatterns": ["mcp__search__*"]
         }
       ]
+    },
+    "@topos/plugin-skill": {
+      "directories": ["skills/ai-content-production"]
     }
   }
 }

@@ -52,7 +52,7 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
     await expect
       .poll(
         async () => {
-          const task = (await runtime.manager.repository.list('external'))[0];
+          const task = (await runtime.listTasks('external'))[0];
           return { status: task?.status, error: task?.error };
         },
         {
@@ -60,8 +60,8 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
         },
       )
       .toEqual({ status: 'completed', error: undefined });
-    const task = (await runtime.manager.repository.list('external'))[0]!;
-    const logs = await runtime.manager.options.journal.read(task);
+    const task = (await runtime.listTasks('external'))[0]!;
+    const logs = await runtime.readTaskLog(task);
     expect(
       logs
         .filter((row) => row.event.kind === 'input')

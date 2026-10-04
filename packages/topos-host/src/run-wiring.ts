@@ -29,6 +29,8 @@ import {
   type ExpertSource,
   type InputResponder,
   type LoadedExpertPackage,
+  type RunContext,
+  type WorkspaceContext,
 } from '@topos/core';
 import {
   createPluginModelBindingAccess,
@@ -84,7 +86,7 @@ import {
   type WorkConfig,
 } from '@topos/plugin-work';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
-import { withExternalAgent, withExternalWorkRuntime } from './external-agent-wiring.js';
+import { readyExternalWorkRuntime, withExternalAgent } from './external-agent-wiring.js';
 import {
   WORKFLOW_CONFIG_KEY,
   WORKFLOW_PROMPT_FLAG,
@@ -113,14 +115,13 @@ import {
   kernelPluginToolsOf,
 } from './kernel-plugins.js';
 import { capabilityBlocksOf, capabilityEnabledSet, enabledModelBindingKeys } from './host.js';
+import type { ToposHost } from './host.js';
 import { summonOf, teamRuntimeOf } from './run-wiring-team.js';
 import { writeSessionSummon } from './session-team.js';
 import { assertSummonCapable } from './summon.js';
 import { teamSourceOf } from './team-source.js';
 import type { ModelProfile } from './types.js';
-import { workRuntimeFor, type WorkRuntimeInput } from './work-runtime.js';
-import type { WorkRuntime } from './work-executors.js';
-import { createMemoryProposalWorkRuntime, withMemoryProposalRecovery } from './memory-work.js';
+import { createMemoryProposalWorkRuntime, withMemoryProposalRecovery } from '@topos/plugin-memory';
 import type { WiringInput } from './run-wiring-types.js';
 
 /**
@@ -466,11 +467,11 @@ function extensionsOf(
    * 两样一起给、由 `teamWorkContribution` 一处产出：只配了其中一样的部署会得到一棵
    * **判不出归属**的树（见那个函数的注释）。
    */
-  const workConfig: WorkConfig = {
+  const workConfig = {
     lifecycleId: host.lifecycleId,
-    executors: input.executors,
+    job: input.job,
     ...(facts.team === undefined ? {} : teamWorkContribution(facts.team)),
-  };
+  } satisfies WorkConfig & { readonly job: WiringInput['job'] };
   return {
     [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: createPluginExtensionSlotAccess(
       input.host.pluginContributions,
@@ -574,7 +575,7 @@ function extensionsOf(
     [ARTIFACT_CONFIG_KEY]: HOST_ARTIFACT_CONFIG,
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
-    [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: () => input.host.emitCatalog() },
+    [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic?: string) => input.host.emitCatalog(topic) },
     ...contextConfigOf(host, input.profile),
   };
 }
@@ -627,26 +628,37 @@ function promptFlagsOf(
 }
 
 /**
- * 执行体注册表与六个插件的装配，**一次产出两样**。
- *
- * 合成一个函数不是为了少写一行：注册表要进 `WorkConfig.executors`（派给成员或后台
- * 作业的项靠它才真的跑起来、被级联收尾时才真的被掐掉），而那个键由下面这个函数产出。
- * 分两处的话，"造了注册表却没接进配置"是一次**静默停摆**——项进了进行中，没人跑它。
+ * 插件配置与宿主内部的记忆候选调度器一次装配；Work 执行体统一由插件槽聚合。
  */
-export async function runWiringOf(
-  input: WorkRuntimeInput & { readonly profile: ModelProfile; readonly ask: InputResponder },
-): Promise<{
-  readonly workRuntime: WorkRuntime;
+export async function runWiringOf(input: {
+  readonly host: ToposHost;
+  readonly run: RunContext;
+  readonly workspace: WorkspaceContext;
+  readonly exec: {
+    readonly shell: readonly string[];
+    readonly env: Readonly<Record<string, string>>;
+  };
+  readonly submit: { readonly sessionId: string };
+  readonly journal: ReturnType<ToposHost['journalOf']>;
+  readonly profile: ModelProfile;
+  readonly ask: InputResponder;
+}): Promise<{
+  readonly ready: (config: AgentConfig) => void;
   readonly wiring: Partial<AgentConfig>;
   readonly enabledPluginIds: ReadonlySet<string>;
 }> {
-  const workRuntime = workRuntimeFor(input);
   const wiringInput: WiringInput = {
     host: input.host,
     workspace: input.workspace,
     profile: input.profile,
     sessionId: input.submit.sessionId,
-    executors: workRuntime.registry,
+    job: {
+      runner: input.host.process.runner,
+      blobs: input.host.process.blobs,
+      cwd: input.workspace.scope.root,
+      env: input.exec.env,
+      shell: input.exec.shell,
+    },
     ask: input.ask,
     signal: input.run.signal,
   };
@@ -655,8 +667,8 @@ export async function runWiringOf(
   const persistence = memoryFor(input.run, input.host.process, proposalDir);
   let activeConfig: AgentConfig | undefined;
   const proposalRuntime = createMemoryProposalWorkRuntime({
+    run: input.run,
     store: () => (activeConfig === undefined ? undefined : workStoreFor(input.run, activeConfig)),
-    registry: workRuntime.registry,
     organizer: facts.work ? facts.memoryOrganizer : undefined,
     proposals: persistence.proposals,
     lifecycleId: input.host.lifecycleId,
@@ -688,17 +700,12 @@ export async function runWiringOf(
     await pluginWiringOf(wiringInput, facts, memory),
     proposalRuntime,
   );
-  const wiring = await withExternalAgent(
-    input.host,
-    input.run,
-    memoryWiring,
-    workRuntime.registry,
-    input.ask,
-  );
-  const coordinated = withExternalWorkRuntime(input.host, input.run, workRuntime, (config) => {
+  const wiring = await withExternalAgent(input.host, input.run, memoryWiring, input.ask);
+  const ready = (config: AgentConfig): void => {
     activeConfig = config;
-  });
-  return { workRuntime: coordinated, wiring, enabledPluginIds: facts.enabledPluginIds };
+    readyExternalWorkRuntime(input.host, input.run, config);
+  };
+  return { ready, wiring, enabledPluginIds: facts.enabledPluginIds };
 }
 
 async function pluginWiringOf(

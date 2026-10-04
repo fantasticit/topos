@@ -146,6 +146,7 @@ const SCHEMA = {
 export function createSaveTool(config: AppThemeConfig): Tool {
   return {
     name: THEME_SAVE_TOOL_NAME,
+    uiPresentation: { title: '新建主题', tone: 'indigo', icon: 'pen-line' },
     description:
       '新建一套桌面主题并存起来。**存下来不等于用上**——要生效得再调 theme_apply。' +
       '同名的主题已存在时本次调用失败：换一个标识，不要覆盖用户手里那一份。' +

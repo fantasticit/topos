@@ -24,11 +24,15 @@ import {
 } from '@/runtime.js';
 import { IMAGE_GENERATION_TOOL_NAME } from '@/types.js';
 
-function namesOf(config: unknown): readonly string[] {
+function toolsOf(config: unknown) {
   return imageGenerationToolExtension()({
     config,
     run: { signal: new AbortController().signal },
-  } as never).map((tool) => tool.name);
+  } as never);
+}
+
+function namesOf(config: unknown): readonly string[] {
+  return toolsOf(config).map((tool) => tool.name);
 }
 
 const BINDING_ACCESS: PluginModelBindingAccess = {
@@ -55,11 +59,15 @@ const BINDING_ACCESS: PluginModelBindingAccess = {
 
 describe('装不装那件工具', () => {
   it('只凭平台通用模型绑定资源自行装配，不要求宿主注入本插件端口', () => {
-    expect(
-      namesOf({
-        extensions: { [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: BINDING_ACCESS },
-      }),
-    ).toEqual([IMAGE_GENERATION_TOOL_NAME]);
+    const tools = toolsOf({
+      extensions: { [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: BINDING_ACCESS },
+    });
+    expect(tools.map((tool) => tool.name)).toEqual([IMAGE_GENERATION_TOOL_NAME]);
+    expect(tools[0]?.uiPresentation).toEqual({
+      title: '生成图像',
+      tone: 'violet',
+      icon: 'image',
+    });
   });
 
   it('平台资源里没有本插件声明的绑定时不装工具', () => {

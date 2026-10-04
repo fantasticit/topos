@@ -515,7 +515,6 @@ describe('智能体页面', () => {
           id: 'delivery',
           lead: 'coordinator',
           members: ['developer'],
-          skills: [],
           source: 'package',
           people: { developer: { displayName: '开发工程师' } },
         },

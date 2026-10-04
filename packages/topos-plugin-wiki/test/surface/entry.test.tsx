@@ -18,7 +18,6 @@ it('运行中停用知识库会卸载页面并停止读取', async () => {
     onWorkspace: vi.fn(),
     onCompose: vi.fn(),
     onConfigureModel: vi.fn(),
-    onManageSkills: vi.fn(),
   };
   const Component = wikiSurface.Component;
   const view = render(<Component active context={context} />);

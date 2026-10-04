@@ -17,7 +17,7 @@ import { allowsWrite } from '../tools/guard.js';
  * 那个真值——现象是"装了插件，提示词里那一节永远不出现"，而没有任何一处报错。
  * 流程（`workflow`）、记忆（`memory`）、压缩（`compaction`）、工作项（`work`）、
  * 审批（`approval`）、子代理（`subagent`）、团队（`team` / `teamAdmin`）、
- * 产物（`artifacts`）、技能（`skills`）搬出去时都是照这条把自己那一行删掉的。
+ * 产物与可复用指令能力搬出去时，都是照这条把自己那一行删掉的。
  *
  * ## 这张表曾经空了，现在有一个
  *

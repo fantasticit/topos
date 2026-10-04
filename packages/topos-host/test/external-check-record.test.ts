@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 import type { AgentAvailability, ProcessSupervisor } from '@topos/plugin-external-agent';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { handleExternalAgent } from '@/external-agent-rpc.js';
 import { closeExternalRuntime } from '@/external-agent-runtime.js';
 

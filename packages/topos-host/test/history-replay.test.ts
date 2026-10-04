@@ -18,17 +18,47 @@
  *  2. 回放只发给**发起 attach 的那个监听器**，不广播、不记进已发序号表——
  *     它不是一次新的运行，别人不该收到。
  */
+import { createHash } from 'node:crypto';
+
 import { openSessionLog } from '@topos/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import {
+  MATERIALIZATION_RECOVERED_NOTICE_CODE,
+  MATERIALIZATION_RECOVERY_FAILED_NOTICE_CODE,
+  TOOL_PRESENTATION_PENDING_TYPE,
+  TOOL_PRESENTATION_RECEIPT_TYPE,
+} from '@topos/core/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ToposHost } from '@/host.js';
 import { startListening } from '@/listen.js';
 import { userTurnFrame } from '@/session-frames.js';
 import { mintToken } from '@/token.js';
+import type { AgentEnvelope } from '@/types.js';
 
 import { openWorkspace, tempHome, withHost } from './support.js';
 
 type Host = Parameters<Parameters<typeof withHost>[0]>[0];
+
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonical);
+  }
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, nested]) => nested !== undefined)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, nested]) => [key, canonical(nested)]),
+  );
+}
+
+function fixtureDigest(value: unknown): string {
+  return createHash('sha256')
+    .update(JSON.stringify(canonical(value)))
+    .digest('hex');
+}
 
 /** 往盘上造一个"上次留下的"会话。 */
 async function seedHistory(host: Host, sessionId: string): Promise<void> {
@@ -39,6 +69,40 @@ async function seedHistory(host: Host, sessionId: string): Promise<void> {
     { type: 'user.message', text: '昨天说的那件事', at: 1_700_000_000_000 },
     { type: 'assistant.message', text: '我记得，接着说' },
   ] as never);
+}
+
+async function seedPendingHistory(host: Host, sessionId: string): Promise<void> {
+  const workspace = await host.workspaceOf('w1');
+  const message = {
+    type: 'assistant.message' as const,
+    toolCalls: [{ callId: 'call-restart', name: 'opaque-plugin-tool' }],
+  };
+  const uiPresentation = { title: '插件操作', tone: 'indigo' as const, icon: 'plug' };
+  const owner = '@topos/plugin-example';
+  await workspace.events.append(sessionId, [
+    message,
+    {
+      type: 'extension',
+      extType: TOOL_PRESENTATION_PENDING_TYPE,
+      payload: {
+        type: TOOL_PRESENTATION_PENDING_TYPE,
+        targetDigest: fixtureDigest(message),
+        calls: [
+          {
+            callId: 'call-restart',
+            toolName: 'opaque-plugin-tool',
+            owner,
+            uiPresentation,
+            descriptorDigest: fixtureDigest({
+              owner,
+              toolName: 'opaque-plugin-tool',
+              uiPresentation,
+            }),
+          },
+        ],
+      },
+    },
+  ]);
 }
 
 /** 把收到的信封里所有文本抠出来拼一起，断言只看内容不看结构。 */
@@ -222,6 +286,456 @@ describe('agent 通道收到 attach', () => {
 
     host.dispose();
     expect(text.indexOf('昨天说的那件事')).toBeLessThan(text.indexOf('今天接着说'));
+  });
+});
+
+describe('历史会话展示物化的启动恢复', () => {
+  it('Host 重启后先回放 pending，再由 attach 后台恢复并发 recovered', async () => {
+    const home = await tempHome();
+    const first = new ToposHost({ home, homedir: home, env: {} });
+    await first.createWorkspace('w1', 'w1');
+    await seedPendingHistory(first, 'pending-restart');
+    first.dispose();
+
+    const second = new ToposHost({ home, homedir: home, env: {} });
+    second.selectWorkspace('w1');
+    const seen: AgentEnvelope[] = [];
+    let reportRecovered!: () => void;
+    const recovered = new Promise<void>((resolve) => {
+      reportRecovered = resolve;
+    });
+    const listener = (envelope: AgentEnvelope): void => {
+      seen.push(envelope);
+      if (JSON.stringify(envelope).includes(MATERIALIZATION_RECOVERED_NOTICE_CODE)) {
+        reportRecovered();
+      }
+    };
+    const stop = second.onEnvelope(listener);
+    try {
+      await second.replayHistory(listener, 'pending-restart');
+      void second.attach(listener, 'pending-restart');
+      await recovered;
+
+      const serialized = seen.map((envelope) => JSON.stringify(envelope));
+      const pendingAt = serialized.findIndex((value) =>
+        value.includes('topos.replay.materialization-pending'),
+      );
+      const recoveredAt = serialized.findIndex((value) =>
+        value.includes(MATERIALIZATION_RECOVERED_NOTICE_CODE),
+      );
+      expect(pendingAt).toBeGreaterThanOrEqual(0);
+      expect(recoveredAt).toBeGreaterThan(pendingAt);
+      const workspace = await second.workspaceOf('w1');
+      await expect(
+        openSessionLog({ store: workspace.events, sessionId: 'pending-restart' }).append([
+          { type: 'user.message', text: '恢复后可以继续' },
+        ]),
+      ).resolves.toMatchObject({ from: 5, to: 5 });
+    } finally {
+      stop();
+      second.dispose();
+    }
+  });
+
+  it('两个监听器错开 attach 时，后来的监听器仍收到磁盘完成态与完整投影', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await seedPendingHistory(host, 'pending-two-listeners');
+      const firstSeen: AgentEnvelope[] = [];
+      const secondSeen: AgentEnvelope[] = [];
+      let reportFirstRecovered!: () => void;
+      const firstRecovered = new Promise<void>((resolve) => {
+        reportFirstRecovered = resolve;
+      });
+      const first = (envelope: AgentEnvelope): void => {
+        firstSeen.push(envelope);
+        if (JSON.stringify(envelope).includes(MATERIALIZATION_RECOVERED_NOTICE_CODE)) {
+          reportFirstRecovered();
+        }
+      };
+      const second = (envelope: AgentEnvelope): void => {
+        secondSeen.push(envelope);
+      };
+      const stopFirst = host.onEnvelope(first);
+      const stopSecond = host.onEnvelope(second);
+      try {
+        await host.replayHistory(second, 'pending-two-listeners');
+        expect(textOf(secondSeen)).toContain('topos.replay.materialization-pending');
+
+        void host.attach(first, 'pending-two-listeners');
+        await firstRecovered;
+        expect(textOf(secondSeen)).not.toContain(MATERIALIZATION_RECOVERED_NOTICE_CODE);
+
+        await host.attach(second, 'pending-two-listeners');
+        await expect
+          .poll(() => textOf(secondSeen))
+          .toContain(MATERIALIZATION_RECOVERED_NOTICE_CODE);
+        const serialized = secondSeen.map((envelope) => JSON.stringify(envelope));
+        const receiptAt = serialized.findIndex((value) =>
+          value.includes(TOOL_PRESENTATION_RECEIPT_TYPE),
+        );
+        const recoveredAt = serialized.findIndex((value) =>
+          value.includes(MATERIALIZATION_RECOVERED_NOTICE_CODE),
+        );
+        expect(receiptAt).toBeGreaterThanOrEqual(0);
+        expect(recoveredAt).toBeGreaterThan(receiptAt);
+        expect(textOf(secondSeen)).toContain('插件操作');
+        expect(
+          firstSeen.filter((envelope) =>
+            JSON.stringify(envelope).includes(TOOL_PRESENTATION_RECEIPT_TYPE),
+          ),
+        ).toHaveLength(1);
+        expect(
+          secondSeen.filter((envelope) =>
+            JSON.stringify(envelope).includes(TOOL_PRESENTATION_RECEIPT_TYPE),
+          ),
+        ).toHaveLength(1);
+      } finally {
+        stopFirst();
+        stopSecond();
+      }
+    });
+  });
+
+  it('正常 completed 历史在 replay 后 attach 不再被定向重投', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await seedPendingHistory(host, 'already-completed');
+      const first = (): void => undefined;
+      const stopFirst = host.onEnvelope(first);
+      await host.replayHistory(first, 'already-completed');
+      await host.attach(first, 'already-completed');
+      stopFirst();
+
+      const seen: AgentEnvelope[] = [];
+      const listener = (envelope: AgentEnvelope): void => {
+        seen.push(envelope);
+      };
+      const stop = host.onEnvelope(listener);
+      try {
+        await host.replayHistory(listener, 'already-completed');
+        const replayCount = seen.length;
+        await host.attach(listener, 'already-completed');
+
+        expect(seen).toHaveLength(replayCount);
+        expect(textOf(seen)).toContain(TOOL_PRESENTATION_RECEIPT_TYPE);
+        expect(textOf(seen)).not.toContain('materialization-already-completed-');
+        await host.attach(listener, 'already-completed');
+        expect(seen).toHaveLength(replayCount);
+      } finally {
+        stop();
+      }
+    });
+  });
+
+  it('attach 后立刻 detach 会原子取消握手，恢复完成也不再向该 listener 发信封', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await seedPendingHistory(host, 'detach-during-ack');
+      const seen: AgentEnvelope[] = [];
+      const listener = (envelope: AgentEnvelope): void => {
+        seen.push(envelope);
+      };
+      const stop = host.onEnvelope(listener);
+      await host.replayHistory(listener, 'detach-during-ack');
+      const beforeAttach = seen.length;
+      const recovering = (): void => undefined;
+      const stopRecovering = host.onEnvelope(recovering);
+      await host.attach(recovering, 'detach-during-ack');
+      stopRecovering();
+      const originalWorkspaceOf = host.workspaceOf.bind(host);
+      let reportEntered!: () => void;
+      const entered = new Promise<void>((resolve) => {
+        reportEntered = resolve;
+      });
+      let releaseWorkspace!: () => void;
+      const released = new Promise<void>((resolve) => {
+        releaseWorkspace = resolve;
+      });
+      host.workspaceOf = async (workspaceId): ReturnType<ToposHost['workspaceOf']> => {
+        reportEntered();
+        await released;
+        return originalWorkspaceOf(workspaceId);
+      };
+      try {
+        const attached = host.attach(listener, 'detach-during-ack');
+        await entered;
+        host.detach(listener, 'detach-during-ack');
+        releaseWorkspace();
+        await attached;
+
+        expect(seen).toHaveLength(beforeAttach);
+        expect(textOf(seen)).not.toContain(MATERIALIZATION_RECOVERED_NOTICE_CODE);
+      } finally {
+        host.workspaceOf = originalWorkspaceOf;
+        stop();
+      }
+    });
+  });
+
+  it('定向投递抛错不推进 cursor，重复 attach 会补发同一完成批次', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await seedPendingHistory(host, 'target-retry');
+      const accepted: AgentEnvelope[] = [];
+      let rejectProjection = false;
+      const listener = (envelope: AgentEnvelope): void => {
+        if (rejectProjection && JSON.stringify(envelope).includes(TOOL_PRESENTATION_RECEIPT_TYPE)) {
+          throw new Error('injected target failure');
+        }
+        accepted.push(envelope);
+      };
+      const stop = host.onEnvelope(listener);
+      await host.replayHistory(listener, 'target-retry');
+      const recovering = (): void => undefined;
+      const stopRecovering = host.onEnvelope(recovering);
+      await host.attach(recovering, 'target-retry');
+      stopRecovering();
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      try {
+        rejectProjection = true;
+        await host.attach(listener, 'target-retry');
+        expect(textOf(accepted)).not.toContain(TOOL_PRESENTATION_RECEIPT_TYPE);
+
+        rejectProjection = false;
+        await host.attach(listener, 'target-retry');
+        expect(
+          accepted.filter((envelope) =>
+            JSON.stringify(envelope).includes(TOOL_PRESENTATION_RECEIPT_TYPE),
+          ),
+        ).toHaveLength(1);
+        expect(stderr).toHaveBeenCalledTimes(1);
+      } finally {
+        stderr.mockRestore();
+        stop();
+      }
+    });
+  });
+
+  it('completed 历史回放被 listener 拒收时不提交 cursor，恢复后 attach 会补 receipt', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await seedPendingHistory(host, 'replay-rejected');
+      const recovering = (): void => undefined;
+      const stopRecovering = host.onEnvelope(recovering);
+      await host.attach(recovering, 'replay-rejected');
+      stopRecovering();
+
+      const accepted: AgentEnvelope[] = [];
+      let rejectReplay = true;
+      const listener = (envelope: AgentEnvelope): void => {
+        if (rejectReplay && envelope.type === 'frames' && envelope.replay === true) {
+          throw new Error('injected replay rejection');
+        }
+        accepted.push(envelope);
+      };
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      const stop = host.onEnvelope(listener);
+      try {
+        await host.replayHistory(listener, 'replay-rejected');
+        expect(accepted).toHaveLength(0);
+
+        rejectReplay = false;
+        await host.attach(listener, 'replay-rejected');
+        expect(
+          accepted.filter((envelope) =>
+            JSON.stringify(envelope).includes(TOOL_PRESENTATION_RECEIPT_TYPE),
+          ),
+        ).toHaveLength(1);
+        expect(stderr).toHaveBeenCalledTimes(1);
+      } finally {
+        stderr.mockRestore();
+        stop();
+      }
+    });
+  });
+
+  it('恢复广播按每个已 attach listener 的实际投递结果独立推进 cursor', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const goodSeen: AgentEnvelope[] = [];
+      const failedSeen: AgentEnvelope[] = [];
+      let rejectProjection = false;
+      const good = (envelope: AgentEnvelope): void => {
+        goodSeen.push(envelope);
+      };
+      const failed = (envelope: AgentEnvelope): void => {
+        if (rejectProjection && JSON.stringify(envelope).includes(TOOL_PRESENTATION_RECEIPT_TYPE)) {
+          throw new Error('injected broadcast failure');
+        }
+        failedSeen.push(envelope);
+      };
+      const stopGood = host.onEnvelope(good);
+      const stopFailed = host.onEnvelope(failed);
+      await Promise.all([
+        host.attach(good, 'broadcast-per-listener'),
+        host.attach(failed, 'broadcast-per-listener'),
+      ]);
+      await seedPendingHistory(host, 'broadcast-per-listener');
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      const trigger = (): void => undefined;
+      const stopTrigger = host.onEnvelope(trigger);
+      try {
+        rejectProjection = true;
+        await host.attach(trigger, 'broadcast-per-listener');
+        expect(
+          goodSeen.filter((envelope) =>
+            JSON.stringify(envelope).includes(TOOL_PRESENTATION_RECEIPT_TYPE),
+          ),
+        ).toHaveLength(1);
+        expect(textOf(failedSeen)).not.toContain(TOOL_PRESENTATION_RECEIPT_TYPE);
+
+        const goodCount = goodSeen.length;
+        await host.attach(good, 'broadcast-per-listener');
+        expect(goodSeen).toHaveLength(goodCount);
+        rejectProjection = false;
+        await host.attach(failed, 'broadcast-per-listener');
+        expect(textOf(failedSeen)).toContain(TOOL_PRESENTATION_RECEIPT_TYPE);
+      } finally {
+        stderr.mockRestore();
+        stopTrigger();
+        stopGood();
+        stopFailed();
+      }
+    });
+  });
+
+  it('共享 recovery 的 workspace 失败只打开一次、诊断一次、通知每个 listener 一次', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspaceOf = vi
+        .spyOn(host, 'workspaceOf')
+        .mockRejectedValue(new Error('injected workspace failure'));
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      const firstSeen: AgentEnvelope[] = [];
+      const secondSeen: AgentEnvelope[] = [];
+      const first = (envelope: AgentEnvelope): void => {
+        firstSeen.push(envelope);
+      };
+      const second = (envelope: AgentEnvelope): void => {
+        secondSeen.push(envelope);
+      };
+      const stopFirst = host.onEnvelope(first);
+      const stopSecond = host.onEnvelope(second);
+      try {
+        await Promise.all([
+          host.attach(first, 'shared-recovery-failure'),
+          host.attach(second, 'shared-recovery-failure'),
+        ]);
+
+        expect(workspaceOf).toHaveBeenCalledTimes(1);
+        expect(stderr).toHaveBeenCalledTimes(1);
+        expect(
+          firstSeen.filter((envelope) =>
+            JSON.stringify(envelope).includes(MATERIALIZATION_RECOVERY_FAILED_NOTICE_CODE),
+          ),
+        ).toHaveLength(1);
+        expect(
+          secondSeen.filter((envelope) =>
+            JSON.stringify(envelope).includes(MATERIALIZATION_RECOVERY_FAILED_NOTICE_CODE),
+          ),
+        ).toHaveLength(1);
+      } finally {
+        workspaceOf.mockRestore();
+        stderr.mockRestore();
+        stopFirst();
+        stopSecond();
+      }
+    });
+  });
+
+  it('Host dispose 会等待并取消在飞握手，关闭后不发虚假冲突诊断', async () => {
+    const home = await tempHome();
+    const host = new ToposHost({ home, homedir: home, env: {} });
+    await openWorkspace(host);
+    const originalWorkspaceOf = host.workspaceOf.bind(host);
+    let reportEntered!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      reportEntered = resolve;
+    });
+    let releaseWorkspace!: () => void;
+    const released = new Promise<void>((resolve) => {
+      releaseWorkspace = resolve;
+    });
+    host.workspaceOf = async (workspaceId): ReturnType<ToposHost['workspaceOf']> => {
+      reportEntered();
+      await released;
+      return originalWorkspaceOf(workspaceId);
+    };
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const seen: AgentEnvelope[] = [];
+    const listener = (envelope: AgentEnvelope): void => {
+      seen.push(envelope);
+    };
+    host.onEnvelope(listener);
+    const attached = host.attach(listener, 'dispose-in-flight');
+    await entered;
+    const disposed = host.dispose();
+    releaseWorkspace();
+    await Promise.all([attached, disposed]);
+
+    expect(stderr).not.toHaveBeenCalled();
+    expect(textOf(seen)).not.toContain(MATERIALIZATION_RECOVERY_FAILED_NOTICE_CODE);
+    stderr.mockRestore();
+  });
+
+  it('后台恢复失败时保留 pending，并向已 attach 的客户端发送可诊断事件', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await seedPendingHistory(host, 'pending-failure');
+      const workspace = await host.workspaceOf('w1');
+      const store = workspace.events as typeof workspace.events & {
+        appendIfTail: NonNullable<typeof workspace.events.appendIfTail>;
+      };
+      const appendIfTail = store.appendIfTail;
+      store.appendIfTail = async () => {
+        throw new Error('injected recovery failure');
+      };
+      const seen: AgentEnvelope[] = [];
+      let reportFailure!: () => void;
+      const failed = new Promise<void>((resolve) => {
+        reportFailure = resolve;
+      });
+      let reportRecovered!: () => void;
+      const recovered = new Promise<void>((resolve) => {
+        reportRecovered = resolve;
+      });
+      const listener = (envelope: AgentEnvelope): void => {
+        seen.push(envelope);
+        if (JSON.stringify(envelope).includes(MATERIALIZATION_RECOVERY_FAILED_NOTICE_CODE)) {
+          reportFailure();
+        }
+        if (JSON.stringify(envelope).includes(MATERIALIZATION_RECOVERED_NOTICE_CODE)) {
+          reportRecovered();
+        }
+      };
+      const stop = host.onEnvelope(listener);
+      try {
+        await host.replayHistory(listener, 'pending-failure');
+        void host.attach(listener, 'pending-failure');
+        await failed;
+
+        expect(JSON.stringify(seen)).toContain(MATERIALIZATION_RECOVERY_FAILED_NOTICE_CODE);
+        expect(JSON.stringify(seen)).not.toContain(MATERIALIZATION_RECOVERED_NOTICE_CODE);
+        await expect(
+          openSessionLog({ store, sessionId: 'pending-failure' }).append([
+            { type: 'user.message', text: '仍不能越过' },
+          ]),
+        ).rejects.toMatchObject({ code: 'PROJECTION_PENDING' });
+        store.appendIfTail = appendIfTail;
+        await Promise.resolve();
+        void host.attach(listener, 'pending-failure');
+        await recovered;
+        await expect(
+          openSessionLog({ store, sessionId: 'pending-failure' }).append([
+            { type: 'user.message', text: '重试后可以继续' },
+          ]),
+        ).resolves.toMatchObject({ from: 5, to: 5 });
+      } finally {
+        store.appendIfTail = appendIfTail;
+        stop();
+      }
+    });
   });
 });
 

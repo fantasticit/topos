@@ -406,6 +406,12 @@ describe('工具贡献', () => {
     const tools = wikiToolExtension()({ config: {} } as unknown as ToolExtensionContext);
 
     expect(tools.map((one) => one.name)).toEqual([...WIKI_TOOL_NAMES]);
+    expect(tools.map((one) => one.uiPresentation)).toEqual([
+      { title: '建立知识库', tone: 'blue', icon: 'list-tree' },
+      { title: '收录资料', tone: 'blue', icon: 'download' },
+      { title: '整理知识库', tone: 'blue', icon: 'notebook-pen' },
+      { title: '查看知识库', tone: 'blue', icon: 'file-search' },
+    ]);
   });
 
   it('插件被目录运行时激活后始终兑现自己声明的工具', () => {

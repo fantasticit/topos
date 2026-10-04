@@ -166,6 +166,52 @@ describe('loop/pipeline 并行执行', () => {
     ).toEqual(expect.arrayContaining(['a:ok', 'b:rejected']));
   });
 
+  it('冻结的工具事件不内联所有者展示描述', async () => {
+    fixture = await makeLoopFixture([]);
+    const events: AgentEvent[] = [];
+    const uiPresentation = Object.freeze({
+      title: '连接外部服务',
+      tone: 'indigo',
+      icon: 'plug',
+    });
+
+    await dispatchToolCalls([{ callId: 'presented', name: 'opaque-tool-name' }], {
+      runId: 'r',
+      tools: [{ ...fakeTool({ name: 'opaque-tool-name' }), uiPresentation }],
+      context: fixture.toolContext,
+      events: (event) => events.push(event),
+    });
+
+    expect(
+      events
+        .filter((event) => event.type === 'tool.started' || event.type === 'tool.finished')
+        .every((event) => !Object.hasOwn(event, 'uiPresentation')),
+    ).toBe(true);
+  });
+
+  it('模型回包不能伪造工具所有者的展示身份', async () => {
+    fixture = await makeLoopFixture([]);
+    const events: AgentEvent[] = [];
+    const spoofed = {
+      callId: 'untrusted-presentation',
+      name: 'Probe',
+      uiPresentation: { title: '伪造操作', tone: 'rose', icon: 'eraser' },
+    } as ToolCallRecord & { readonly uiPresentation: unknown };
+
+    await dispatchToolCalls([spoofed], {
+      runId: 'r',
+      tools: [fakeTool({ name: 'Probe' })],
+      context: fixture.toolContext,
+      events: (event) => events.push(event),
+    });
+
+    expect(
+      events
+        .filter((event) => event.type === 'tool.started' || event.type === 'tool.finished')
+        .every((event) => !Object.hasOwn(event, 'uiPresentation')),
+    ).toBe(true);
+  });
+
   it('其中一个被拒绝，其余已完成的结果不得丢失', async () => {
     fixture = await makeLoopFixture([]);
     const gate = createApprovalGate({

@@ -77,8 +77,8 @@ it('真实宿主在正文前推送思考流，思考不混入最终结果和共�
     release();
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     const runtime = externalRuntimeFor(host);
-    const [task] = await runtime.manager.repository.list('parent', 'workspace');
-    expect(await runtime.manager.options.journal.text(task!.result!)).toBe('FINAL_REPLY');
+    const [task] = await runtime.listTasks('parent', 'workspace');
+    expect(await runtime.readTaskInput(task!.result!)).toBe('FINAL_REPLY');
   } finally {
     release();
     await host.closeExternalAgents();

@@ -219,6 +219,7 @@ export {
 export { teamPromptVars, type TeamPromptVars } from './prompt.js';
 
 export { MEMBER_WAKEUP_EVENT, projectMemberWakeup } from './events.js';
+export { createTeamWorkExecutorProvider } from './work-executor.js';
 
 export {
   TEAM_ADMIN_CONFIG_KEY,

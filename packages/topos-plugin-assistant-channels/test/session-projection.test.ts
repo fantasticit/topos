@@ -52,8 +52,8 @@ describe('消息通道会话展示投影', () => {
           id === ASSISTANT_CONNECTOR_SLOT
             ? [
                 {
-                  pluginId: '@fixture/provider',
-                  value: {
+                  owner: { id: '@fixture/provider', version: '1.0.0', generation: 1 },
+                  value: () => ({
                     version: '1.0.0',
                     definition: {
                       id: 'fixture',
@@ -71,7 +71,8 @@ describe('消息通道会话展示投影', () => {
                     createAdapter: () => {
                       throw new Error('本用例不创建适配器。');
                     },
-                  },
+                  }),
+                  release() {},
                 },
               ]
             : [],

@@ -1976,7 +1976,7 @@ describe('登记表不许有重复键', () => {
 });
 
 describe('锁文件新增依赖的回归范围', () => {
-  test('只给界面新增依赖时不把无关包带入全量回归', () => {
+  test('只给界面新增依赖时仅带入界面及其真实反向依赖', () => {
     const before = JSON.stringify({
       lockfileVersion: '9.0',
       settings: { autoInstallPeers: true },
@@ -1997,7 +1997,10 @@ describe('锁文件新增依赖的回归范围', () => {
     });
     const files = lockfileWorkspaceFiles(before, after, repositoryWorkspaces());
     expect(files).toEqual(['packages/topos-app/package.json']);
-    expect(affectedWorkspaceNames(files!, repositoryWorkspaces())).toEqual(['@topos/app']);
+    expect(affectedWorkspaceNames(files!, repositoryWorkspaces())).toEqual([
+      '@topos/app',
+      '@topos/plugin-acceptance',
+    ]);
   });
 });
 

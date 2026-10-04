@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createPluginContributionRegistry,
   createPluginExtensionSlotAccess,
+  createScopeEpoch,
   materializePluginSlots,
 } from '@/index.js';
 
@@ -59,12 +60,17 @@ describe('plugin extension slots', () => {
     const access = createPluginExtensionSlotAccess(registry);
 
     const consumers = access.consumers('fixture.providers');
-    expect(consumers).toEqual([{ pluginId: '@fixture/first', value }]);
+    expect(consumers.map((consumer) => [consumer.owner.id, consumer.value()])).toEqual([
+      ['@fixture/first', value],
+    ]);
     expect(Object.isFrozen(consumers)).toBe(true);
     expect(Object.isFrozen(consumers[0])).toBe(true);
     expect(access.consumers('fixture.missing')).toEqual([]);
 
     revoke();
+    expect(() => consumers[0]?.value()).toThrowError(
+      expect.objectContaining({ code: 'SCOPE_EXPIRED' }),
+    );
     expect(access.consumers('fixture.providers')).toEqual([]);
   });
 
@@ -92,5 +98,39 @@ describe('plugin extension slots', () => {
     expect(() => materializePluginSlots(registry)).toThrow(
       '插件 @fixture/owner 的扩展槽 fixture.providers 描述符无效。',
     );
+  });
+
+  it('拒绝从父层向下引用子层槽，并按本轮启用集合过滤 owner 与 provider', () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(owner, 'provided-slot', 'fixture.providers', {
+      cardinality: 'many',
+      scope: 'run',
+    });
+    registry.register(first, 'consumed-slot', 'fixture.providers', { name: 'first' });
+
+    expect(() =>
+      createPluginExtensionSlotAccess(registry, undefined, {
+        kind: 'workspace',
+        enabledPluginIds: new Set([owner.id, first.id]),
+      }).consumers('fixture.providers'),
+    ).toThrow(expect.objectContaining({ code: 'SLOT_SCOPE_MISMATCH' }));
+
+    const runEpoch = createScopeEpoch('run', 'run-1').handle();
+    const run = {
+      assertActive: () => ({ ...runEpoch.assertActive(), kind: 'run' as const, plugin: first }),
+    };
+    const scopes = new Map([[first.id, new Map([['run', run]])]]);
+    expect(
+      createPluginExtensionSlotAccess(registry, scopes, {
+        kind: 'run',
+        enabledPluginIds: new Set([owner.id]),
+      }).consumers('fixture.providers'),
+    ).toEqual([]);
+    expect(
+      createPluginExtensionSlotAccess(registry, scopes, {
+        kind: 'run',
+        enabledPluginIds: new Set([first.id]),
+      }).consumers('fixture.providers'),
+    ).toEqual([]);
   });
 });

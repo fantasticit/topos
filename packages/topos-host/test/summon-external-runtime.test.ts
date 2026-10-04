@@ -542,15 +542,11 @@ describe('召唤：外部运行方式的自建 Agent', () => {
         choiceId: 'authorize-task',
       });
       const runtime = externalRuntimeFor(rig.host);
-      await pollExternal(async () => (await runtime.manager.repository.list('s1'))[0]?.status).toBe(
-        'running',
-      );
+      await pollExternal(async () => (await runtime.listTasks('s1'))[0]?.status).toBe('running');
 
       await rig.call('summon.clear', { workspaceId: 'w1', sessionId: 's1' });
 
-      await pollExternal(async () => (await runtime.manager.repository.list('s1'))[0]?.status).toBe(
-        'cancelled',
-      );
+      await pollExternal(async () => (await runtime.listTasks('s1'))[0]?.status).toBe('cancelled');
     }, true);
   });
 

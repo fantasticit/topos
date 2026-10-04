@@ -196,7 +196,6 @@ export async function routeExternalInput(
   }
   const runtime = externalRuntimeFor(host);
   await runtime.ready;
-  const manager = runtime.manager;
   let sessionControllers = controllers.get(host);
   if (sessionControllers === undefined) {
     sessionControllers = new Map();
@@ -223,8 +222,8 @@ export async function routeExternalInput(
       externalScopeFor(host, sessionId),
     ).then(async (current) => {
       if (current?.taskId !== undefined) {
-        await manager.cancel(current.taskId, sessionId);
-        await manager.wait(current.taskId, sessionId);
+        await runtime.cancelTask(current.taskId, sessionId);
+        await runtime.waitTask(current.taskId, sessionId);
       }
     });
     sessionStops.set(sessionId, stopped);

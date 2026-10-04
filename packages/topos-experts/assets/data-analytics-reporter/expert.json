@@ -4,16 +4,7 @@
   "description": "Expert data analyst transforming raw data into actionable business insights through statistical analysis, metric diagnostics, KPI design, data visualization, and strategic reporting",
   "expertType": "agent",
   "agentName": "data-analytics-reporter",
-  "agents": [
-    "./agents/data-analytics-reporter.md"
-  ],
-  "skills": [
-    "./skills/data-quality-assessment",
-    "./skills/metric-diagnostics",
-    "./skills/kpi-design",
-    "./skills/data-visualization",
-    "./skills/analytics-reporting"
-  ],
+  "agents": ["./agents/data-analytics-reporter.md"],
   "displayName": {
     "en": "Phoebe",
     "zh": "数妙妙"
@@ -62,5 +53,16 @@
       "zh": "为新产品功能设计KPI框架，包含成功指标、驱动指标和护栏指标",
       "en": "Design a KPI framework for a new product feature with success metrics, drivers, and guardrails"
     }
-  ]
+  ],
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": [
+        "skills/data-quality-assessment",
+        "skills/metric-diagnostics",
+        "skills/kpi-design",
+        "skills/data-visualization",
+        "skills/analytics-reporting"
+      ]
+    }
+  }
 }

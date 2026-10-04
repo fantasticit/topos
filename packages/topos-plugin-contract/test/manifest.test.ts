@@ -39,6 +39,33 @@ function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
 }
 
 describe('统一插件清单', () => {
+  it('工具展示 descriptor 三格同时校验并冻结，工具标识不得重复', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { declares: { tools: unknown[] } };
+    };
+    source.toposPlugin.declares.tools = [
+      {
+        id: 'fixture_tool',
+        title: '示例工具',
+        icon: { kind: 'symbol', name: 'puzzle' },
+        presentation: { kind: 'descriptor', version: 1, tone: 'blue' },
+      },
+    ];
+
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.tools).toEqual(
+      source.toposPlugin.declares.tools,
+    );
+
+    source.toposPlugin.declares.tools = [{ id: 'fixture_tool', title: '缺少其余展示字段' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrowError(
+      PluginManifestError,
+    );
+    source.toposPlugin.declares.tools = [{ id: 'duplicate' }, { id: 'duplicate' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrowError(
+      PluginManifestError,
+    );
+  });
+
   it('只接受 toposPlugin，并从 npm 字段取得唯一身份', () => {
     const parsed = parseToposPluginManifest(manifest());
 
@@ -104,7 +131,7 @@ describe('统一插件清单', () => {
     expect(parsed.protocol).toEqual({ major: 1, minor: 2 });
   });
 
-  it('专家包投影只声明稳定标识，字段内容由插件入口生成', () => {
+  it('专家包兼容迁移声明独立静态入口，投影只声明稳定标识', () => {
     const parsed = parseToposPluginManifest(
       manifest({
         protocol: '1.2',
@@ -114,7 +141,8 @@ describe('统一插件清单', () => {
           controls: [],
           surfaces: [],
           appActions: [],
-          expertPackageProjections: [{ id: 'catalog-skills' }],
+          expertPackageMigrations: [{ id: 'legacy-items', entry: 'dist/expert-compat.js' }],
+          expertPackageProjections: [{ id: 'catalog-items' }],
           events: [],
           interceptors: [],
           backgroundServices: [],
@@ -124,7 +152,10 @@ describe('统一插件清单', () => {
       }),
     );
 
-    expect(parsed.declares.expertPackageProjections).toEqual([{ id: 'catalog-skills' }]);
+    expect(parsed.declares.expertPackageMigrations).toEqual([
+      { id: 'legacy-items', entry: 'dist/expert-compat.js' },
+    ]);
+    expect(parsed.declares.expertPackageProjections).toEqual([{ id: 'catalog-items' }]);
   });
 
   it('共享目录只声明稳定标识，目录内容由插件运行时贡献', () => {

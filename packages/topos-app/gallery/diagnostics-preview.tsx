@@ -32,7 +32,6 @@ const report = {
     required: 'full',
     detail: '命令执行隔离已就绪',
   },
-  skills: { discovered: true, names: ['impeccable'], detail: '技能目录可读取' },
 } as const;
 
 const root = document.getElementById('root');

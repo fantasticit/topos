@@ -22,6 +22,14 @@ import { describe, expect, it } from 'vitest';
 import { replayEvents } from '@/session/replay';
 import type { SessionEvent, SubagentReportEvent } from '@/session/types';
 import type { StoredRecord } from '@/store/types';
+import {
+  TOOL_PRESENTATION_COMPLETED_TYPE,
+  TOOL_PRESENTATION_PENDING_TYPE,
+  TOOL_PRESENTATION_RECEIPT_TYPE,
+  toolPresentationReceiptOf,
+  toolPresentationReceiptPayload,
+} from '@/protocol/tool-presentation';
+import { digestOf } from '@/session/provenance';
 
 function recorded(events: readonly SessionEvent[]): readonly StoredRecord<SessionEvent>[] {
   return events.map((value, offset) => ({ seq: offset + 1, value }));
@@ -165,6 +173,223 @@ describe('日志里的一份子代理报告', () => {
     );
 
     expect(experts).toEqual(['researcher', 'reviewer']);
+  });
+});
+
+describe('工具展示描述的历史重放', () => {
+  it('物化未完成时隐藏原事实，只暴露会话级恢复状态', () => {
+    const uiPresentation = { title: '连接外部服务', tone: 'indigo', icon: 'plug' } as const;
+    const descriptorDigest = digestOf({
+      owner: '@topos/plugin-mcp',
+      toolName: 'opaque-tool-name',
+      uiPresentation,
+    });
+    const message: SessionEvent = {
+      type: 'assistant.message',
+      toolCalls: [{ callId: 'c-pending', name: 'opaque-tool-name' }],
+    };
+    const events = replayEvents(
+      recorded([
+        message,
+        {
+          type: 'extension',
+          extType: TOOL_PRESENTATION_PENDING_TYPE,
+          payload: {
+            type: TOOL_PRESENTATION_PENDING_TYPE,
+            targetDigest: digestOf(message),
+            calls: [
+              {
+                callId: 'c-pending',
+                toolName: 'opaque-tool-name',
+                owner: '@topos/plugin-mcp',
+                uiPresentation,
+                descriptorDigest,
+              },
+            ],
+          },
+        },
+      ]),
+    );
+
+    expect(events.some((event) => event.type === 'tool.started')).toBe(false);
+    expect(
+      events.filter(
+        (event) => event.type === 'notice' && event.code === 'topos.replay.materialization-pending',
+      ),
+    ).toHaveLength(1);
+    expect(
+      events.some(
+        (event) =>
+          event.type === 'notice' &&
+          event.code === `topos.replay.${TOOL_PRESENTATION_PENDING_TYPE}`,
+      ),
+    ).toBe(false);
+  });
+
+  it('完成标记到齐后投影原事实与回执，内部阶段标记不进入 transcript', () => {
+    const uiPresentation = { title: '连接外部服务', tone: 'indigo', icon: 'plug' } as const;
+    const descriptorDigest = digestOf({
+      owner: '@topos/plugin-mcp',
+      toolName: 'opaque-tool-name',
+      uiPresentation,
+    });
+    const message: SessionEvent = {
+      type: 'assistant.message',
+      toolCalls: [{ callId: 'c-complete', name: 'opaque-tool-name' }],
+    };
+    const events = replayEvents(
+      recorded([
+        message,
+        {
+          type: 'extension',
+          extType: TOOL_PRESENTATION_PENDING_TYPE,
+          payload: {
+            type: TOOL_PRESENTATION_PENDING_TYPE,
+            targetDigest: digestOf(message),
+            calls: [
+              {
+                callId: 'c-complete',
+                toolName: 'opaque-tool-name',
+                owner: '@topos/plugin-mcp',
+                uiPresentation,
+                descriptorDigest,
+              },
+            ],
+          },
+        },
+        {
+          type: 'extension',
+          extType: TOOL_PRESENTATION_RECEIPT_TYPE,
+          payload: toolPresentationReceiptPayload({
+            callId: 'c-complete',
+            toolName: 'opaque-tool-name',
+            owner: '@topos/plugin-mcp',
+            uiPresentation,
+            descriptorDigest,
+            targetSeq: 1,
+            targetDigest: digestOf(message),
+          }),
+        },
+        {
+          type: 'extension',
+          extType: TOOL_PRESENTATION_COMPLETED_TYPE,
+          payload: { type: TOOL_PRESENTATION_COMPLETED_TYPE, pendingSeq: 2 },
+        },
+      ]),
+    );
+
+    expect(events.filter((event) => event.type === 'tool.started')).toHaveLength(1);
+    expect(events.map(toolPresentationReceiptOf).filter(Boolean)).toHaveLength(1);
+    expect(
+      events.some(
+        (event) =>
+          event.type === 'notice' &&
+          (event.code === `topos.replay.${TOOL_PRESENTATION_PENDING_TYPE}` ||
+            event.code === `topos.replay.${TOOL_PRESENTATION_COMPLETED_TYPE}`),
+      ),
+    ).toBe(false);
+  });
+
+  it('校验追加回执绑定后恢复所有者展示数据，不改原工具调用', () => {
+    const uiPresentation = {
+      title: '连接外部服务',
+      tone: 'indigo',
+      icon: 'plug',
+    } as const;
+    const message: SessionEvent = {
+      type: 'assistant.message',
+      toolCalls: [{ callId: 'c-presented', name: 'opaque-tool-name' }],
+    };
+    const owner = '@topos/plugin-mcp';
+    const descriptorDigest = digestOf({
+      owner,
+      toolName: 'opaque-tool-name',
+      uiPresentation,
+    });
+    const pending: SessionEvent = {
+      type: 'extension',
+      extType: TOOL_PRESENTATION_PENDING_TYPE,
+      payload: {
+        type: TOOL_PRESENTATION_PENDING_TYPE,
+        targetDigest: digestOf(message),
+        calls: [
+          {
+            callId: 'c-presented',
+            toolName: 'opaque-tool-name',
+            owner,
+            uiPresentation,
+            descriptorDigest,
+          },
+        ],
+      },
+    };
+    const events = replayEvents(
+      recorded([
+        message,
+        pending,
+        {
+          type: 'extension',
+          extType: TOOL_PRESENTATION_RECEIPT_TYPE,
+          payload: toolPresentationReceiptPayload({
+            callId: 'c-presented',
+            toolName: 'opaque-tool-name',
+            owner,
+            uiPresentation,
+            descriptorDigest,
+            targetSeq: 1,
+            targetDigest: digestOf(message),
+          }),
+        },
+        {
+          type: 'extension',
+          extType: TOOL_PRESENTATION_COMPLETED_TYPE,
+          payload: { type: TOOL_PRESENTATION_COMPLETED_TYPE, pendingSeq: 2 },
+        },
+        {
+          type: 'tool.result',
+          callId: 'c-presented',
+          name: 'opaque-tool-name',
+          output: '完成',
+        },
+      ]),
+    );
+
+    expect(events.find((event) => event.type === 'tool.started')).toEqual({
+      type: 'tool.started',
+      callId: 'c-presented',
+      kind: 'other',
+      name: 'opaque-tool-name',
+    });
+    expect(events.map(toolPresentationReceiptOf).filter(Boolean)).toContainEqual({
+      callId: 'c-presented',
+      uiPresentation,
+    });
+
+    const mismatched = replayEvents(
+      recorded([
+        message,
+        pending,
+        {
+          type: 'extension',
+          extType: TOOL_PRESENTATION_RECEIPT_TYPE,
+          payload: toolPresentationReceiptPayload({
+            callId: 'c-presented',
+            toolName: 'opaque-tool-name',
+            owner,
+            uiPresentation,
+            descriptorDigest,
+            targetSeq: 1,
+            targetDigest: 'not-the-message-digest',
+          }),
+        },
+        {
+          type: 'extension',
+          extType: TOOL_PRESENTATION_COMPLETED_TYPE,
+          payload: { type: TOOL_PRESENTATION_COMPLETED_TYPE, pendingSeq: 2 },
+        },
+      ]),
+    );
+    expect(mismatched.map(toolPresentationReceiptOf).filter(Boolean)).toEqual([]);
   });
 });
 

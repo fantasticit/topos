@@ -10,8 +10,8 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 
 import { AppComposerDock } from '@/app/composition/AppComposerDock.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
-import type { SummonCard } from '@/features/skill-catalog/model/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
+import type { SummonCard } from '@/features/launchpad/model/index.js';
 
 /** 绑定上那个**运行时档案标识**。取一串谁也不会顺手写出来的，免得撞上别处的字。 */
 const RUNTIME_ID = 'rt-7-internal-key';
@@ -26,7 +26,6 @@ const card: SummonCard = {
   id: AGENT_ID,
   lead: AGENT_ID,
   members: [],
-  skills: [],
   source: 'package',
   displayName: AGENT_NAME,
 };

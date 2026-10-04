@@ -12,16 +12,11 @@ const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   workspaces: '工作区',
   library: '我的文件',
   plugins: '插件',
-  /* 两个旧路由仍落到插件页。插件 surface 的标题由目录动态传入。 */
-  'expert-skills': '插件',
+  /* 通用旧路由仍落到插件页。插件 surface 的标题由目录动态传入。 */
   workflows: '插件',
 };
 
-const PLUGIN_PAGE_ROUTES: ReadonlySet<MainRoute> = new Set([
-  'plugins',
-  'expert-skills',
-  'workflows',
-]);
+const PLUGIN_PAGE_ROUTES: ReadonlySet<MainRoute> = new Set(['plugins', 'workflows']);
 
 /** 工作区第二层标题行：任务标题留在主列，右侧预览拥有自己的同级标题。 */
 export interface WorkbarOverlayAction {

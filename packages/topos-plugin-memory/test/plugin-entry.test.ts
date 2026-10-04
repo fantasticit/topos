@@ -15,6 +15,7 @@ describe('记忆插件入口', () => {
       ['event', 'topos.memory.context'],
       ['interceptor', 'memory-injection'],
       ['interceptor', 'memory-organizer'],
+      ['consumed-slot', '@topos/plugin-work.executors'],
     ]);
     const event = register.mock.calls.find((call) => call[0] === 'event')?.[2] as {
       replayPayload(value: unknown): unknown;

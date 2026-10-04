@@ -1,12 +1,7 @@
 import { rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import {
-  isSafePathSegment,
-  openWorkspaceContext,
-  USER_SKILLS_DIRNAME,
-  type WorkspaceContext,
-} from '@topos/core';
+import { isSafePathSegment, openWorkspaceContext, type WorkspaceContext } from '@topos/core';
 import {
   cliCommandContribution,
   type PluginCliCommandContext,
@@ -16,6 +11,7 @@ import {
 import { installSkills } from './install.js';
 import type { SkillSource } from './ports.js';
 import { workspaceSkillSource } from './runtime.js';
+import { USER_SKILLS_DIRNAME } from './source.js';
 
 const EXIT_CODES = { OK: 0, USAGE: 2 } as const;
 

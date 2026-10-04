@@ -21,8 +21,8 @@ import {
 } from '@/features/conversation/ui/activity/dock-shell.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
 import { MentionText } from '@/shared/ui/MentionText.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
-import type { SummonCard } from '@/features/skill-catalog/model/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
+import type { SummonCard } from '@/features/launchpad/model/index.js';
 import {
   assigneeToneOf,
   noticeToneOf,

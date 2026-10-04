@@ -77,7 +77,7 @@ const EXPECTED: Readonly<Record<string, number>> = {
   /** 助手正文、用户气泡、通知行（含错误码——排障时码比文案有用，得抄得走）。 */
   'features/conversation/ui/transcript/AppTranscript.tsx': 3,
   /** 资产正文预览 + 专家卡的描述那一句（是一段散文，不是结构化事实，得算）。 */
-  'features/skill-catalog/ui/AssetPreview.tsx': 2,
+  'features/launchpad/ui/AssetPreview.tsx': 2,
   /** 提问正文——用户要照着它做决定，是他最可能整段抄走的一屏。 */
   'features/conversation/ui/requests/RequestPrompt.tsx': 1,
   'features/conversation/ui/requests/ComposerAnswer.tsx': 1,

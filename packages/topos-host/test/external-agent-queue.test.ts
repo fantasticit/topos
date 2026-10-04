@@ -87,13 +87,11 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     });
     await pollExternal(() => fixture.starts.length).toBe(1);
 
-    const manager = externalRuntimeFor(host).manager;
+    const runtime = externalRuntimeFor(host);
     await host.submit('external', '第二句', 'danger-full-access');
     await host.submit('external', '第三句', 'danger-full-access');
-    await pollExternal(
-      async () => (await manager.repository.list('external'))[0]?.queue.length,
-    ).toBe(2);
-    const queued = (await manager.repository.list('external'))[0]!.queue;
+    await pollExternal(async () => (await runtime.listTasks('external'))[0]?.queue.length).toBe(2);
+    const queued = (await runtime.listTasks('external'))[0]!.queue;
     expect(queued.map((item) => item.text)).toEqual(['第二句', '第三句']);
     /*
      * 这三句一句都没进宿主那张表——外部会话的排队是外部任务自己在记账。
@@ -122,7 +120,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
         }),
       ),
     ).toEqual({ ok: true });
-    const edited = (await manager.repository.list('external'))[0]!.queue[0]!;
+    const edited = (await runtime.listTasks('external'))[0]!.queue[0]!;
     expect(edited.sourceText).toBe(editedSource);
     expect(edited.text).not.toContain('@file{');
     expect(edited.text).toContain('input.txt');
@@ -146,7 +144,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
       ),
     ).toEqual({ ok: true });
     await pollExternal(async () =>
-      (await manager.repository.list('external'))[0]?.queue.map((item) => item.text),
+      (await runtime.listTasks('external'))[0]?.queue.map((item) => item.text),
     ).toEqual(['第三句', edited.text]);
 
     // 撤掉一句，改的仍是外部那张队。
@@ -159,7 +157,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
       ),
     ).toEqual({ ok: true });
     await pollExternal(async () =>
-      (await manager.repository.list('external'))[0]?.queue.map((item) => item.text),
+      (await runtime.listTasks('external'))[0]?.queue.map((item) => item.text),
     ).toEqual([edited.text]);
     expect(host.sessions.queueOf('external')).toEqual([]);
 
@@ -170,7 +168,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
         id: queued[0]!.id,
       }),
     ).toHaveProperty('error');
-    expect((await manager.repository.list('external'))[0]?.queue).toHaveLength(1);
+    expect((await runtime.listTasks('external'))[0]?.queue).toHaveLength(1);
   } finally {
     await host.closeExternalAgents();
     await host.releaseSessionLocks();

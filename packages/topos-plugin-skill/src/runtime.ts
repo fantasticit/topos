@@ -21,9 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  overlaySource,
   pluginPromptFlag,
-  USER_SKILLS_DIRNAME,
   type SectionOrigin,
   type Tool,
   type ToolExtension,
@@ -33,7 +31,8 @@ import { pluginCatalogChangeAccess } from '@topos/plugin-node-api';
 
 import { createPresetSkills, createUserSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
-import { createNodeSkillSource } from './source.js';
+import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
+import { overlaySkillSource } from './overlay.js';
 import { createSkillTool } from './tool.js';
 import { createSkillInstallTool } from './install-tool.js';
 
@@ -88,7 +87,7 @@ const sources = new WeakMap<WorkspaceContext, SkillSource>();
  * 清单，而那不报错：界面上遍寻不着的技能，模型却在用。
  *
  * **按工作区记一份是省事，不是同一性要求**（与产物那边的资料库同一条）：
- * `overlaySource` 是纯装饰，造两份行为逐字相同；记一份只是免得
+ * `overlaySkillSource` 是纯装饰，造两份行为逐字相同；记一份只是免得
  * `control.ts` / `skill.ts` 那几条路径每问一次就新建三个 Node 来源。
  */
 export function workspaceSkillSource(workspace: WorkspaceContext): SkillSource {
@@ -96,9 +95,9 @@ export function workspaceSkillSource(workspace: WorkspaceContext): SkillSource {
   if (hit !== undefined) {
     return hit;
   }
-  const made = overlaySource(
-    createNodeSkillSource({ dir: workspace.scope.paths.skills }),
-    overlaySource(createUserSkills(workspace.process.home), createPresetSkills()),
+  const made = overlaySkillSource(
+    createNodeSkillSource({ dir: path.join(workspace.scope.dir, USER_SKILLS_DIRNAME) }),
+    overlaySkillSource(createUserSkills(workspace.process.home), createPresetSkills()),
   );
   sources.set(workspace, made);
   return made;
@@ -134,6 +133,8 @@ export function skillToolExtension(): ToolExtension {
  * 技能安装也由本插件声明并装配。宿主只提供通用运行上下文：用户级数据根、
  * 本轮中止信号与提问通道；没有提问通道时明确降级为不注册。
  */
+export const SKILL_CATALOG_CHANGE_TOPIC = 'user-skills';
+
 export function skillInstallToolExtension(): ToolExtension {
   return ({ run, config }): readonly Tool[] => {
     if (config.ask === undefined) {
@@ -150,7 +151,7 @@ export function skillInstallToolExtension(): ToolExtension {
         async execute(input, context) {
           const result = await tool.execute(input, context);
           if (result.ok) {
-            pluginCatalogChangeAccess(config)?.emit();
+            pluginCatalogChangeAccess(config)?.emit(SKILL_CATALOG_CHANGE_TOPIC);
           }
           return result;
         },

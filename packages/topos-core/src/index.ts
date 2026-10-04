@@ -39,15 +39,15 @@ export * from './protocol/index.js';
 export * from './composition/index.js';
 
 /**
- * 技能与流程正文的固定文件名。
+ * 流程正文的固定文件名。
  *
- * **转出的是常量，不是工厂**：宿主要往 `<ws>/skills/`、`<ws>/workflows/` 里装东西，
+ * **转出的是常量，不是工厂**：宿主要往 `<ws>/workflows/` 里装东西，
  * 就得知道运行时按什么名字去读它，否则它只能自己抄一份字面量，而抄错的后果是
  * 装完了模型看不见。两个名字都在 `protocol/paths.ts` 里——它们是**布局**，
  * 与"哪个包在解释这个目录"无关（具体能力已经外置，
  * 流程已经搬去 `@topos/plugin-workflow`，而两条路径照样在这里）。
  */
-export { SKILL_FILE_NAME, WORKFLOW_FILE_NAME } from './protocol/paths.js';
+export { WORKFLOW_FILE_NAME } from './protocol/paths.js';
 
 /**
  * 引导文件：**数据根在哪**，跨宿主的一句话。
@@ -430,7 +430,7 @@ export {
 } from './model/index.js';
 /*
  * **限流闸的工厂不从这里转出**，走 `@topos/core/rate-limit` 这个窄入口，
- * 理由与 `./skills` / `./deploy` 一字不差：本文件已经顶到 `max-lines` 的 500 行
+ * 理由与 `./deploy` 一字不差：本文件已经顶到 `max-lines` 的 500 行
  * 上限，加不进去。宿主要造那**一个**被父子代理共用的闸，从那个入口引。
  */
 
@@ -565,6 +565,15 @@ export type {
   TurnRecord,
   TurnStoppingPayload,
 } from './loop/index.js';
+export type {
+  ToolPresentationMaterializationSnapshot,
+  ToolPresentationMaterializationStatus,
+  ToolPresentationRecoveryOptions,
+} from './loop/index.js';
+export {
+  recoverPendingToolPresentations,
+  toolPresentationMaterializationSnapshot,
+} from './loop/index.js';
 export {
   AGENT_PRE_STEP,
   AGENT_REQUEST,
@@ -673,7 +682,7 @@ export {
 /*
  * **可观测的折叠不从这里转出**，走 `@topos/core/observability` 这个窄入口。
  *
- * 两个理由，与 `./skills` / `./deploy` 当初的理由是同一条（见
+ * 两个理由，与 `./deploy` 当初的理由是同一条（见
  * `test/package/package-manifest.test.ts`）：本文件已经顶到 `max-lines` 的 500 行
  * 上限，加不进去；而更要紧的是那一半**零运行时依赖**——它只 import 类型与一张
  * 留痕码常量表，因此跑在 webview 里的桌面端可以直接引它，不必把整个运行时拖进去。

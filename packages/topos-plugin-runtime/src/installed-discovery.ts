@@ -5,7 +5,12 @@ import path from 'node:path';
 import { PluginManifestError, parseToposPluginManifest } from '@topos/plugin-contract';
 
 import type { PluginCandidate } from './candidate-pipeline.js';
-import { importPluginModule, pluginMigrationModuleOf, pluginModuleOf } from './module-loader.js';
+import {
+  expertPackageMigrationModuleOf,
+  importPluginModule,
+  pluginMigrationModuleOf,
+  pluginModuleOf,
+} from './module-loader.js';
 
 export type PluginDiscoveryErrorCode =
   'PLUGIN_MANIFEST_INVALID' | 'PLUGIN_DIGEST_FAILED' | 'PLUGIN_ENTRY_INVALID';
@@ -113,6 +118,9 @@ async function readCandidate(
       digest,
       async load() {
         return pluginModuleOf(await importModule(entryPath));
+      },
+      async loadExpertPackageMigration(entry: string) {
+        return expertPackageMigrationModuleOf(await importModule(path.join(packageRoot, entry)));
       },
       ...(migrationPath === undefined
         ? {}

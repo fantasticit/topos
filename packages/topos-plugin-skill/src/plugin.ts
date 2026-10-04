@@ -21,7 +21,7 @@ import {
 } from './runtime.js';
 import { expertSkillContributionsOf } from './expert-packages.js';
 import { namespacedSkillName, skillsFollowingSummon } from './namespace.js';
-import { skillNameOf } from '@topos/core';
+import { expertSkillDirsOf, skillNameOf } from './expert-package.js';
 import { SKILL_INSTALL_TOOL_NAME } from './install-tool.js';
 import { SKILL_TOOL_NAME } from './tool.js';
 import { skillCliCommand } from './cli-command.js';
@@ -29,6 +29,20 @@ import { skillControl, SKILL_CONTROL_METHODS } from './control.js';
 import { createPresetSkills, createUserSkills } from './assets.js';
 import { skillExternalInput } from './external-input.js';
 import { SKILL_SURFACE } from './browser.js';
+
+function registerExpertPackageContributions(registrar: PluginRegistrar): void {
+  registrar.register(
+    'expert-package-projection',
+    'catalog-skills',
+    expertPackageProjectionContribution({
+      project: ({ manifest }) => ({
+        skills: expertSkillDirsOf(manifest).map((dir) =>
+          namespacedSkillName(manifest.id, skillNameOf(dir)),
+        ),
+      }),
+    }),
+  );
+}
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -63,17 +77,7 @@ const plugin: ToposPluginModule = Object.freeze({
         },
       }),
     );
-    registrar.register(
-      'expert-package-projection',
-      'catalog-skills',
-      expertPackageProjectionContribution({
-        project: ({ manifest }) => ({
-          skills: manifest.skillDirs.map((dir) =>
-            namespacedSkillName(manifest.id, skillNameOf(dir)),
-          ),
-        }),
-      }),
-    );
+    registerExpertPackageContributions(registrar);
     registrar.register('input-transform', 'skill-mention', skillExternalInput);
     registrar.register('cli-command', 'skill', skillCliCommand);
     for (const method of SKILL_CONTROL_METHODS) {

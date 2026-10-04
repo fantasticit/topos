@@ -91,7 +91,7 @@ async function withSession(
     'fixture-fields',
     expertPackageProjectionContribution({
       project: ({ manifest }) => ({
-        skills: manifest.id === 'ui-designer' ? ['ui-designer/impeccable'] : [],
+        catalogItems: manifest.id === 'ui-designer' ? ['ui-designer/guide'] : [],
       }),
     }),
   );
@@ -198,15 +198,14 @@ describe('控制面：召唤', () => {
     });
   });
 
-  it('列出来的每一条都带着它自带的技能名，界面据此说得出「召唤后才可用」', async () => {
+  it('列出来的每一条都合并已激活插件的专家包投影', async () => {
     await withSession(async (host) => {
       const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
-      const found = (listed.experts as { id: string; skills: string[] }[]).find(
+      const found = (listed.experts as { id: string; catalogItems: string[] }[]).find(
         (one) => one.id === 'ui-designer',
       );
 
-      // **带命名空间**：模型在清单里看到的与用户在这里看到的必须是同一个名字。
-      expect(found?.skills).toEqual(expect.arrayContaining(['ui-designer/impeccable']));
+      expect(found?.catalogItems).toEqual(expect.arrayContaining(['ui-designer/guide']));
     });
   });
 
@@ -571,7 +570,7 @@ describe('召唤目录：自建 Agent', () => {
        */
       expect(matched).toHaveLength(1);
       expect(matched[0]?.workspaceId).toBeUndefined();
-      expect(matched[0]?.skills).toEqual(expect.arrayContaining(['ui-designer/impeccable']));
+      expect(matched[0]?.catalogItems).toEqual(expect.arrayContaining(['ui-designer/guide']));
     });
   });
 

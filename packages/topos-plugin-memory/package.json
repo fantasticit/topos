@@ -39,8 +39,17 @@
         "name": "brain"
       },
       "defaultEnabled": true,
-      "dependencies": [],
-      "requires": [],
+      "environmentKey": "TOPOS_MEMORY",
+      "dependencies": [
+        {
+          "id": "@topos/plugin-work",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "requires": [
+        "@topos/plugin-work"
+      ],
       "pinnedReason": "桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。",
       "modelSlots": [
         {
@@ -115,7 +124,11 @@
       ],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ]
     }
   },
   "type": "module",
@@ -153,6 +166,7 @@
   "dependencies": {
     "@topos/core": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-work": "workspace:*",
     "proper-lockfile": "4.1.2"
   },
   "devDependencies": {

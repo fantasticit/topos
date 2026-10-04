@@ -3,12 +3,15 @@ import {
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
+import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { EXTERNAL_MESSAGE_EVENT } from './conversation-message.js';
 import { EXTERNAL_RESULT_EVENT, projectExternalResult } from './delivery.js';
 import { externalAgentExtension, externalPromptDir } from './runtime.js';
 import { externalAgentInputTransform } from './input-transform.js';
+import { createExternalPluginLifecycle } from './plugin-lifecycle.js';
+import { createExternalAgentWorkExecutorProvider } from './work-executor.js';
 import {
   EXTERNAL_CANCEL_TOOL_NAME,
   EXTERNAL_DISPATCH_TOOL_NAME,
@@ -29,7 +32,8 @@ const TOOL_NAMES = [
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
-    const agent = agentExtensionContribution(externalAgentExtension());
+    const lifecycle = createExternalPluginLifecycle();
+    const agent = agentExtensionContribution(externalAgentExtension(lifecycle.runtimeFor));
     for (const toolId of TOOL_NAMES) {
       registrar.register('tool', toolId, agent);
     }
@@ -38,6 +42,12 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('event', EXTERNAL_RESULT_EVENT, projectExternalResult);
     registrar.register('interceptor', EXTERNAL_AGENT_NAMESPACE, agent);
     registrar.register('input-transform', 'external-agent-mention', externalAgentInputTransform);
+    registrar.register('lifecycle', 'external-runtime', lifecycle.contribution);
+    registrar.register(
+      'consumed-slot',
+      WORK_EXECUTOR_SLOT,
+      createExternalAgentWorkExecutorProvider(lifecycle.runtimeFor),
+    );
   },
 });
 

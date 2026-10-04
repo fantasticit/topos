@@ -2,7 +2,7 @@
  * 插件贡献的斜杠命令：**声明校验、`{args}` 展开、重名裁决**。
  *
  * 这里守的是 `topos-plugin-open-surface/design.md §3` 的三条：内置不可被覆盖、
- * 两个插件撞名两个都不装、与技能撞名命令不装。第二条的理由不是洁癖——挑一个装
+ * 两个插件撞名两个都不装、与保留名撞名命令不装。第二条的理由不是洁癖——挑一个装
  * 等于让"哪个生效"取决于目录枚举顺序，换一台机器就变，且没有任何一处报错。
  * 因此本文件有一条**换序用例**：把插件的先后调过来，结论必须一个字不差。
  *
@@ -296,12 +296,12 @@ describe('重名裁决', () => {
   it('每条拒绝理由都说得出是谁、是哪条命令——插件页要照着它念', () => {
     const resolution = resolvePluginCommands({
       builtins,
-      reservedNames: ['acme_skill'],
+      reservedNames: ['acme_search'],
       sources: [
         sourceOf(
           PLUGIN,
           declaration({ name: 'help' }),
-          declaration({ name: 'acme_skill' }),
+          declaration({ name: 'acme_search' }),
           declaration({ name: 'acme-bad' }),
         ),
         sourceOf('@acme/two', declaration({ name: 'dup' })),

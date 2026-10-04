@@ -85,6 +85,13 @@ async function wiringOf(
     true,
     team as never,
     'life-1',
+    {
+      runner: workspace.process.runner,
+      blobs: workspace.process.blobs,
+      cwd: workspace.scope.root,
+      env: {},
+      shell: ['/bin/sh', '-c'],
+    },
     10,
     { source: { list: async () => [] }, packages: [], count: 0, definitions: new Map() } as never,
     { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },

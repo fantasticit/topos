@@ -1,7 +1,7 @@
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { ConnectorPort } from '@topos/ui/features/connectors/model/index.js';
-import type { LaunchpadAsset } from '@topos/ui/features/skill-catalog/model/launchpad-asset.js';
-import type { SummonCard } from '@topos/ui/features/skill-catalog/model/summon-catalog.js';
+import type { LaunchpadAsset } from '@topos/ui/features/launchpad/model/launchpad-asset.js';
+import type { SummonCard } from '@topos/ui/features/launchpad/model/summon-catalog.js';
 import type {
   ListedModel,
   ModelModality,

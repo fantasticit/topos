@@ -53,7 +53,7 @@ import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js
 import { readDisabledCapabilities } from './capability-state.js';
 import { kernelPluginCommandsOf } from './kernel-plugins.js';
 import type { ToposHost } from './host.js';
-import { pluginCatalogOf } from './plugin-catalog-rpc.js';
+import { resolveEnabledPlugins } from './enabled-plugin-set.js';
 
 /**
  * 这个宿主的内置斜杠命令名单。**空表是事实，不是待办**（理由见文件头第 1 条）。
@@ -86,17 +86,8 @@ function sourcesOf(
 /** 标准目录里的 app-action 只按运行时归属投影；宿主不认识任何动作或插件标识。 */
 function catalogSourcesOf(
   host: ToposHost,
-  enabledCapabilityKeys: ReadonlySet<string>,
+  enabledOwners: ReadonlySet<string>,
 ): readonly PluginCommandSource[] {
-  const enabledOwners = new Set(
-    pluginCatalogOf(host)
-      .filter(
-        (entry) =>
-          (entry.state === 'active' || entry.state === 'degraded') &&
-          enabledCapabilityKeys.has(entry.manifest.capability.key),
-      )
-      .map((entry) => entry.manifest.id),
-  );
   const byPlugin = new Map<string, unknown[]>();
   for (const record of host.pluginContributions?.list('app-action') ?? []) {
     if (!enabledOwners.has(record.plugin.id)) {
@@ -135,15 +126,7 @@ export async function listPluginCommands(host: ToposHost): Promise<PluginCommand
     env: host.env,
     disabled,
   });
-  const enabledPluginIds = new Set(
-    pluginCatalogOf(host)
-      .filter(
-        (entry) =>
-          (entry.state === 'active' || entry.state === 'degraded') &&
-          enabled.has(entry.manifest.capability.key),
-      )
-      .map((entry) => entry.manifest.id),
-  );
+  const enabledPluginIds = resolveEnabledPlugins(host, enabled).runnable;
   const processReserved = await materializePluginProcessCommandReservations(
     host.pluginContributions,
     { home: host.process.home },

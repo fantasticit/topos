@@ -7,7 +7,7 @@ import {
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
-import { type LaunchpadAsset } from '@/features/skill-catalog/model/launchpad-asset.js';
+import { type LaunchpadAsset } from '@/features/launchpad/model/launchpad-asset.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
@@ -155,7 +155,6 @@ const TEAM_LISTING = {
     { id: 'risk', name: '钟守正', profession: '风险审查员', role: 'member' },
     { id: 'writer', name: '苏落笔', profession: '研报撰稿人', role: 'member' },
   ],
-  skills: [],
   source: 'team-md',
 };
 
@@ -406,7 +405,6 @@ const CAPABILITIES: readonly CapabilityRow[] = [
       },
     ],
   },
-  { id: 'mcp', packageName: '@topos/plugin-mcp', enabled: true, selfEnabled: true },
   {
     id: 'fixture-theme-provider',
     packageName: '@fixture/theme-provider',

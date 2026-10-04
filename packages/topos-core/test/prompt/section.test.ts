@@ -43,7 +43,7 @@ describe('提示词节的 frontmatter', () => {
 
   it('order 必须显式声明：文件名前缀只是给人看的，不参与定序', () => {
     const error = captureError(() =>
-      parsePromptSection('/prompts/30-skills.md', '---\nid: skills\n---\n技能清单。\n'),
+      parsePromptSection('/prompts/30-guides.md', '---\nid: guides\n---\n使用说明。\n'),
     );
 
     expect((error as PromptError).code).toBe('INVALID_ORDER');

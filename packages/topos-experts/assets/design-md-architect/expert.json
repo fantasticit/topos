@@ -4,14 +4,7 @@
   "description": "Design system architect and UI designer with 58 brand references — generates DESIGN.md specs and delivers production-ready UI components, pages, and design assets",
   "expertType": "agent",
   "agentName": "design-md-architect",
-  "agents": [
-    "./agents/design-md-architect.md"
-  ],
-  "skills": [
-    "./skills/design-reference",
-    "./skills/frontend-dev",
-    "./skills/impeccable"
-  ],
+  "agents": ["./agents/design-md-architect.md"],
   "displayName": {
     "en": "Diana",
     "zh": "规范范"
@@ -60,5 +53,10 @@
       "zh": "基于 DESIGN.md 生成一套按钮组件",
       "en": "Generate a button component set based on DESIGN.md"
     }
-  ]
+  ],
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/design-reference", "skills/frontend-dev", "skills/impeccable"]
+    }
+  }
 }

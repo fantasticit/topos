@@ -12,8 +12,8 @@ import {
 } from '@/features/capabilities/model/index.js';
 import { LazyPluginsPane } from '@/app/composition/lazy-routes.js';
 import { LazyLibraryPane } from '@/features/library/index.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
-import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
+import { type LaunchpadAsset } from '@/features/launchpad/model/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
@@ -71,14 +71,9 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const catalogRoutes = activeCatalogSurfaces(props.pluginCatalog ?? [], 'route');
   const currentWorkspace = props.workspaces.find((workspace) => workspace.id === state.workspaceId);
   /*
-   * **「插件」页现在只有一个真路由，另外两个是旧的。**
-   *
-   * 「Agent 与技能」那一页撤了（`topos-agent-ia` 第 4 步），它下面三块各自搬了家。
-   * `expert-skills` 与 `workflows` 这两个路由仍可能从历史状态、命令面板记录或
-   * 旧的深链进来——**它们落到「插件」页，不落进一片空白**。
+   * 插件页保留通用流程兼容路由；具体插件的历史领域路由不进入 App 闭集。
    */
-  const pluginPage =
-    state.route === 'plugins' || state.route === 'expert-skills' || state.route === 'workflows';
+  const pluginPage = state.route === 'plugins' || state.route === 'workflows';
   const pluginRouteHandles = Object.fromEntries(
     catalogRoutes.map((surface) => [surface.id, `plugin-route:${surface.pluginId}:${surface.id}`]),
   );

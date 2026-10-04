@@ -73,14 +73,15 @@
       "tools": [
         {
           "id": "image_describe",
-          "title": "理解图片",
+          "title": "理解图像",
           "icon": {
             "kind": "symbol",
             "name": "image"
           },
           "presentation": {
             "kind": "descriptor",
-            "version": 1
+            "version": 1,
+            "tone": "rose"
           }
         }
       ],

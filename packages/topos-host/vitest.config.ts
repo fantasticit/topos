@@ -17,6 +17,9 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
+      '@test-plugin/work': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
+      '@test-plugin/team': path.resolve(__dirname, '../topos-plugin-team/src/plugin.ts'),
+      '@test-plugin/artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/plugin.ts'),
       '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@test': path.resolve(__dirname, './test'),
@@ -102,6 +105,8 @@ export default defineConfig({
         __dirname,
         '../topos-plugin-desktop-pet/src/index.ts',
       ),
+      // 通用激活与数据作用域是 Host 的生产 Wire；不得让测试悄悄落回过期 dist。
+      '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },
@@ -122,6 +127,7 @@ export default defineConfig({
         // 算进来只会让尺子说假话（那两个包各有自己的棘轮）。
         '../topos-core/**',
         '../topos-doctor/**',
+        '../topos-plugin-runtime/**',
         'dist/**',
         'bin/**',
         'test/**',

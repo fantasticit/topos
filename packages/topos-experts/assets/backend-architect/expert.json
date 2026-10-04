@@ -53,9 +53,10 @@
       "en": "Develop microservice decomposition and governance plan"
     }
   ],
-  "skills": [
-    "./skills/frontend-dev",
-    "./skills/fullstack-dev"
-  ],
-  "avatar": "avatars/expert.png"
+  "avatar": "avatars/expert.png",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/frontend-dev", "skills/fullstack-dev"]
+    }
+  }
 }

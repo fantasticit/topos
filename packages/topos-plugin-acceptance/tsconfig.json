@@ -29,6 +29,8 @@
       "@cli-test/*": ["../topos-cli/test/*"],
       "@topos/plugin-app-theme/plugin": ["../topos-plugin-app-theme/src/plugin.ts"],
       "@topos/plugin-app-theme": ["../topos-plugin-app-theme/src/index.ts"],
+      "@topos/app/transcript": ["../topos-app/src/transcript.ts"],
+      "@topos/app/session-materialization": ["../topos-app/src/session-materialization.ts"],
       "@topos/experts": ["../topos-experts/src/index.ts"],
       "@topos/plugin-skill/plugin": ["../topos-plugin-skill/src/plugin.ts"],
       "@topos/plugin-skill": ["../topos-plugin-skill/src/index.ts"],
@@ -42,6 +44,8 @@
         "../topos-plugin-automation/src/node/diagnostics/*"
       ],
       "@topos/plugin-context": ["../topos-plugin-context/src/index.ts"],
+      "@topos/plugin-desktop-pet": ["../topos-plugin-desktop-pet/src/index.ts"],
+      "@topos/plugin-external-agent/node": ["../topos-plugin-external-agent/src/node/index.ts"],
       "@topos/plugin-external-agent": ["../topos-plugin-external-agent/src/index.ts"],
       "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"],
       "@topos/plugin-mcp": ["../topos-plugin-mcp/src/index.ts"],

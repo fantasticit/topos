@@ -8,7 +8,7 @@
  * ## 为什么挂在内核插件那条链上，而不是另起一次发现
  *
  * 专家包里的东西**全是模型可见的**：主 agent 的正文会替换 `persona` 那一节，
- * 自带技能会进技能清单、而清单整份写进 `system.prompt` 事件。另起一条不过授信的
+ * 插件附加资产可能进入模型上下文，而最终文本会写进 `system.prompt` 事件。另起一条不过授信的
  * 发现路径，等于任何能往 `<home>/plugins/` 放一个目录的人都能改写模型的人格——
  * 而 `.topos` 对模型是可写的（`plugin/types.ts` 的那段裁决说的正是这条真实的路）。
  * 挂在既有链上，"这些字节该不该出去"仍然只由那一本账说了算。
@@ -19,7 +19,11 @@
  * 专家从此人间蒸发，而用户以为他装上了；整批一起拒则是让一份手滑毁掉一台机器上的
  * 全部专家。与 `discoverKernelPlugins` 对坏清单的处置逐字同向。
  */
-import { readExpertPackage, type NodeExpertPackage } from '../node/expert-package.js';
+import {
+  readExpertPackage,
+  type ExpertPackageManifestTransform,
+  type NodeExpertPackage,
+} from '../node/expert-package.js';
 import {
   expertPackageDefinitions,
   expertPackageSource,
@@ -60,6 +64,8 @@ export interface CollectExpertPackagesOptions {
   readonly packages: readonly { readonly id: PluginId; readonly root: string }[];
   /** 成员在这台机器上的工具面。**部署级决定**，清单里没有这一栏（`expert/roster.ts`）。 */
   readonly defaults: ExpertPackageDefaults;
+  /** 插件拥有的旧字段只在 core 严格解析前迁移；core 不解释字段语义。 */
+  readonly transformManifest?: ExpertPackageManifestTransform | undefined;
 }
 
 function messageOf(error: unknown): string {
@@ -100,7 +106,7 @@ export async function collectExpertPackages(
   const read = await Promise.all(
     options.packages.map(async (one) => {
       try {
-        const found = await readExpertPackage(one.root);
+        const found = await readExpertPackage(one.root, options.transformManifest);
         return found === null ? null : { ...found, pluginId: one.id };
       } catch (error) {
         return { pluginId: one.id, reason: messageOf(error) };

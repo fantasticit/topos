@@ -15,6 +15,7 @@ import { mkdir } from 'node:fs/promises';
 import { beginRun, createAgent, type AgentConfig } from '@topos/core';
 import type { InputResponder, PermissionResponder } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
+import { readyWorkRuntime } from '@topos/plugin-work';
 import {
   activatePluginRunContributions,
   createPluginExtensionSlotAccess,
@@ -30,9 +31,15 @@ import {
   type TurnRunOptions,
 } from './runtime-options.js';
 import { openSession, openWorkspace } from './runtime-scopes.js';
+import { enabledCliPluginIds } from './plugin-enabled-policy.js';
 import type { RunBody, RunChannel } from './serve.js';
 import { createCliApprovalPolicy } from './cli-security.js';
-import { withCliExternalAgent } from './external-wiring.js';
+import { bindCliExternalAgent, withCliExternalAgent } from './external-wiring.js';
+import {
+  closeCliPluginSessionScope,
+  closeCliPluginWorkspaceScope,
+  openCliPluginRunScope,
+} from './plugin-data-scopes.js';
 
 /**
  * 把审批 / 提问接到**协议的应答通道**上。
@@ -100,11 +107,19 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
     });
     options.observeRun?.('opened', run);
     const responders = respondersOf(channel);
+    const enabledPluginIds = enabledCliPluginIds(options.pluginContributions, options.env ?? {});
     let pluginRun: ActivePluginRunContributions | undefined;
+    const pluginDataRun = await openCliPluginRunScope(
+      options.session,
+      options.runId,
+      options.pluginContributions,
+      run,
+      enabledPluginIds,
+    );
     try {
       const capabilities = await withCliExternalAgent(
         run,
-        await capabilitiesOf(run, options, responders.ask, channel.emit),
+        await capabilitiesOf(run, options, responders.ask, channel.emit, enabledPluginIds),
         options.env ?? {},
         responders.ask,
         channel.emit,
@@ -147,15 +162,25 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         ...(fallbackBoundary === undefined ? {} : { boundaryForTools: () => fallbackBoundary }),
         ...(options.now === undefined ? {} : { now: options.now }),
       };
-      pluginRun = await activatePluginRunContributions(options.pluginContributions, {
-        run,
-        config: baseConfig,
-        environment: options.env ?? {},
-        input: responders.ask,
-        events: channel.emit,
-        extensionSlots: createPluginExtensionSlotAccess(options.pluginContributions),
-      });
-      const agent = createAgent(run, pluginRun.config as AgentConfig);
+      pluginRun = await activatePluginRunContributions(
+        options.pluginContributions,
+        {
+          run,
+          config: baseConfig,
+          environment: options.env ?? {},
+          input: responders.ask,
+          events: channel.emit,
+          extensionSlots:
+            pluginDataRun?.extensionSlots ??
+            createPluginExtensionSlotAccess(options.pluginContributions),
+        },
+        enabledPluginIds,
+      );
+      await bindCliExternalAgent(run, pluginRun.config, options.env ?? {}, channel.emit);
+      const agent = readyWorkRuntime(
+        createAgent(run, pluginRun.config as AgentConfig),
+        pluginRun.config as AgentConfig,
+      );
       const result = await agent.start({
         input: [{ type: 'user.message', text: options.prompt }],
       });
@@ -167,6 +192,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
     } finally {
       // 谁开的谁关。**写在 finally 里**：异常路径才是最容易漏掉释放的那条。
       await pluginRun?.close();
+      await pluginDataRun?.close();
       run.dispose();
       options.observeRun?.('released', run);
     }
@@ -219,6 +245,8 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
     try {
       return await createTurnRunBody({ ...options, session })(channel);
     } finally {
+      await closeCliPluginSessionScope(session);
+      await closeCliPluginWorkspaceScope(workspace);
       session.dispose();
       workspace.dispose();
     }

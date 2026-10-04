@@ -331,7 +331,7 @@ export async function replMode(
   } finally {
     reader?.close();
     ui?.unmount();
-    session.dispose();
+    await session.dispose();
   }
 }
 

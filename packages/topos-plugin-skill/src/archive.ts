@@ -12,7 +12,7 @@ import { extractZip } from './zip-extract.js';
 
 export type { ExtractOptions } from './archive-common.js';
 
-export { ARCHIVE_SUFFIXES, archiveBaseName, isArchiveFile } from '@topos/core/protocol';
+export { ARCHIVE_SUFFIXES, archiveBaseName, isArchiveFile } from './archive-name.js';
 
 function isGzip(bytes: Uint8Array): boolean {
   return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;

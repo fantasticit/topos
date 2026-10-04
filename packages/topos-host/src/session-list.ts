@@ -5,14 +5,16 @@ import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js
 import { isDerivedSessionId, titledSessions } from './session-logs.js';
 import { isSessionArchived } from './archived-sessions.js';
 import { withSessionEngine } from './external-agent-session.js';
-import { externalRuntimeFor } from './external-agent-runtime.js';
+import { externalRuntimeFor, externalRuntimeIfOpen } from './external-agent-runtime.js';
 import { sessionCacheKey } from '@topos/plugin-external-agent';
+import { openHostPluginUserScope } from './plugin-data-scopes.js';
 export async function listHostSessions(
   host: ToposHost,
   workspaceId?: string,
 ): Promise<readonly HostSession[]> {
-  const runtime = externalRuntimeFor(host);
-  const tasks = await externalTasksForListing(runtime);
+  await openHostPluginUserScope(host);
+  const runtime = externalRuntimeIfOpen(host);
+  const tasks = runtime === undefined ? [] : await externalTasksForListing(runtime);
   const externalOwners = new Set(
     tasks
       .filter((task) => task.delivery === 'conversation')
@@ -84,7 +86,7 @@ export async function listHostSessions(
 async function externalTasksForListing(runtime: ReturnType<typeof externalRuntimeFor>) {
   try {
     await runtime.ready;
-    return await runtime.manager.repository.list();
+    return await runtime.listTasks();
   } catch (error) {
     process.stderr.write(`外部任务索引暂不可用：${String(error)}\n`);
     return [];

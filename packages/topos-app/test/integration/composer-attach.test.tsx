@@ -389,7 +389,7 @@ it('附件入口收拢到添加菜单，打开菜单后仍可选择文件', () =
    * 断言跟着挪到直接说这件事的那一层，而且更严：不是「藏着」，是「不存在」。
    */
   expect(document.querySelector('[data-plus-menu] [data-composer-attach]')).toBeNull();
-  fireEvent.click(document.querySelector('[data-skill-toggle]')!);
+  fireEvent.click(document.querySelector('[data-plus-toggle]')!);
   expect(document.querySelector('[data-plus-menu] [data-composer-attach]')).not.toBeNull();
 });
 
@@ -403,12 +403,12 @@ it('连续上传未结束时关闭再打开菜单，仍保持上传中状态', a
     .mockResolvedValueOnce({ path: 'uploads/first.txt' })
     .mockReturnValueOnce(pending);
   render(composer({ onUpload: upload }));
-  fireEvent.click(document.querySelector('[data-skill-toggle]')!);
+  fireEvent.click(document.querySelector('[data-plus-toggle]')!);
   fireEvent.change(document.querySelector('[data-composer-attach-input]')!, {
     target: { files: [pick('first.txt', 'one'), pick('second.txt', 'two')] },
   });
   await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
-  fireEvent.click(document.querySelector('[data-skill-toggle]')!);
+  fireEvent.click(document.querySelector('[data-plus-toggle]')!);
   expect((document.querySelector('[data-composer-attach]') as HTMLButtonElement).disabled).toBe(
     true,
   );

@@ -82,14 +82,14 @@ describe('桌面外部引擎接线', () => {
         choiceId: 'authorize-task',
       });
       const runtime = externalRuntimeFor(host);
-      await pollExternal(
-        async () => (await runtime.manager.repository.list('direct-external'))[0]?.status,
-      ).toBe('completed');
+      await pollExternal(async () => (await runtime.listTasks('direct-external'))[0]?.status).toBe(
+        'completed',
+      );
       expect(launches).toBe(1);
-      const task = (await runtime.manager.repository.list('direct-external'))[0]!;
-      expect(await runtime.manager.options.journal.text(task.result!)).toBe('执行结果');
+      const task = (await runtime.listTasks('direct-external'))[0]!;
+      expect(await runtime.readTaskInput(task.result!)).toBe('执行结果');
     } finally {
-      await externalRuntimeFor(host).close();
+      await host.closeExternalAgents();
       host.dispose();
       await rm(home, { recursive: true, force: true });
     }

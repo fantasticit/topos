@@ -107,7 +107,7 @@ describe('技能安装贡献', () => {
     const source = path.join(fixture.home, 'source', 'review');
     fs.mkdirSync(source, { recursive: true });
     fs.writeFileSync(path.join(source, 'SKILL.md'), '---\nname: review\n---\n\n正文\n');
-    let changes = 0;
+    const changes: string[] = [];
     const tools = skillInstallToolExtension()({
       run: fixture.run,
       config: {
@@ -115,7 +115,7 @@ describe('技能安装贡献', () => {
         requiredEnforcement: 'full',
         ask: async () => ({ outcome: 'answered', choiceId: SKILL_INSTALL_CHOICES.yes }),
         extensions: {
-          [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: () => (changes += 1) },
+          [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic: string) => changes.push(topic) },
         },
       },
       knownToolNames: () => [],
@@ -126,7 +126,7 @@ describe('技能安装贡献', () => {
     } as never);
 
     expect(result?.ok).toBe(true);
-    expect(changes).toBe(1);
+    expect(changes).toEqual(['user-skills']);
   });
 });
 

@@ -28,7 +28,7 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
     await host.createSession('parent', 'workspace');
     await host.submit('parent', '@agent{codex} 执行检查', 'read-only');
     const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.manager.repository.list('parent'))[0]?.status, {
+    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status, {
       timeout: 10000,
     }).toBe('failed');
     const frames = host.sessions.framesAfter('parent', 0) as readonly ServerFrame[];
@@ -41,15 +41,13 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
       }),
     );
     expect(host.requests.list('parent')).toEqual([]);
-    const task = (await runtime.manager.repository.list('parent'))[0]!;
+    const task = (await runtime.listTasks('parent'))[0]!;
     expect(
-      (await (await runtime.manager.options.work(task)).load()).every(
-        (item) => item.status === 'failed',
-      ),
+      (await (await runtime.workForTask(task)).load()).every((item) => item.status === 'failed'),
     ).toBe(true);
   } finally {
     await host.closeExternalAgents();
-    host.dispose();
+    await host.dispose();
     await rm(home, { recursive: true, force: true });
   }
 });
@@ -99,7 +97,7 @@ it('原生队列放行使用提交时的文件副本，公开快照只携带执�
     expect(await readFile(JSON.parse(match![1]!) as string, 'utf8')).toBe('SUBMITTED_BYTES');
   } finally {
     await host.closeExternalAgents();
-    host.dispose();
+    await host.dispose();
     await rm(home, { recursive: true, force: true });
   }
 });
@@ -132,7 +130,7 @@ it('停止后保留会话占用，直到 Provider 真实退出并完成结算', 
     await pollExternal(() => fixture.starts.length).toBe(1);
     host.interruptSession('parent');
     await pollExternal(
-      async () => (await externalRuntimeFor(host).manager.repository.list('parent'))[0]?.status,
+      async () => (await externalRuntimeFor(host).listTasks('parent'))[0]?.status,
     ).toBe('cancelled');
     expect(host.sessions.require('parent').phase).not.toBe('idle');
     release();
@@ -161,11 +159,11 @@ it.each([false, true])('未另选目录时直接使用工作区文件根（自�
     await mkdir(path.join(workspace.scope.root, 'files'), { recursive: true });
     await host.submit('parent', '@agent{codex} 使用默认目录', 'read-only');
     expect(host.requests.list('parent')).toEqual([]);
-    const manager = externalRuntimeFor(host).manager;
-    await pollExternal(async () => (await manager.repository.list('parent'))[0]?.status).toBe(
+    const runtime = externalRuntimeFor(host);
+    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status).toBe(
       'completed',
     );
-    expect((await manager.repository.list('parent'))[0]?.directory.project).toBe(
+    expect((await runtime.listTasks('parent'))[0]?.directory.project).toBe(
       await realpath(workspace.scope.root),
     );
   } finally {
@@ -230,14 +228,12 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
     expect(host.requests.list('parent')).toEqual([]);
     await pollExternal(() => fixture.starts.length).toBe(1);
     await submit('取消前追加');
-    const manager = externalRuntimeFor(host).manager;
-    await pollExternal(async () => (await manager.repository.list('parent'))[0]?.queue.length).toBe(
-      1,
-    );
+    const runtime = externalRuntimeFor(host);
+    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.queue.length).toBe(1);
     host.interruptSession('parent');
     await submit('停止后继续');
     await pollExternal(() => fixture.starts.length).toBe(2);
-    await pollExternal(async () => (await manager.repository.list('parent'))[0]?.status).toBe(
+    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status).toBe(
       'completed',
     );
     expect(fixture.prompts).toHaveLength(2);
@@ -248,7 +244,7 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
     expect(packet.instruction).toBe('停止后继续');
     expect(packet.messages.at(-1).status).toBe('cancelled');
     expect(fixture.prompts[1]).not.toContain('取消前追加');
-    expect((await manager.repository.list('parent'))[0]?.queue).toEqual([]);
+    expect((await runtime.listTasks('parent'))[0]?.queue).toEqual([]);
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
   } finally {
     await host.closeExternalAgents();
@@ -328,13 +324,11 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
       expect(host.requests.list('parent')).toEqual([]);
       await pollExternal(() => fixture.starts.length).toBe(index + 1);
       await pollExternal(async () =>
-        (await runtime.manager.repository.list('parent')).every(
-          (task) => task.status === 'completed',
-        ),
+        (await runtime.listTasks('parent')).every((task) => task.status === 'completed'),
       ).toBe(true);
       await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     }
-    const tasks = await runtime.manager.repository.list('parent');
+    const tasks = await runtime.listTasks('parent');
     expect(tasks).toHaveLength(2);
     expect((await host.listSessions('workspace')).map((session) => session.sessionId)).not.toEqual(
       expect.arrayContaining(tasks.map((task) => task.sessionId)),
@@ -362,9 +356,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     expect(fixture.prompts[2]).toContain('CLAUDE_REPLY');
     expect(fixture.prompts[2]).toContain('指令 0');
     expect(fixture.prompts[2]).toContain('指令 1');
-    const delivered = await Promise.all(
-      tasks.map((task) => runtime.manager.options.journal.read(task)),
-    );
+    const delivered = await Promise.all(tasks.map((task) => runtime.readTaskLog(task)));
     expect(
       delivered
         .flat()
@@ -381,7 +373,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
       ),
     ).rejects.toThrow();
     expect(fixture.prompts).toHaveLength(3);
-    const logs = await runtime.manager.options.journal.read(tasks[0]!);
+    const logs = await runtime.readTaskLog(tasks[0]!);
     expect(
       logs.some(
         (row) =>
@@ -411,7 +403,10 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     await replayHistoryInto({
       workspace: await host.workspaceOf('workspace'),
       sessionId: 'parent',
-      emit: (event) => envelopes.push(event),
+      emit: (event) => {
+        envelopes.push(event);
+        return true;
+      },
     });
     expect(JSON.stringify(envelopes)).toContain('CODEX_REPLY');
     expect(JSON.stringify(envelopes)).toContain('CLAUDE_REPLY');

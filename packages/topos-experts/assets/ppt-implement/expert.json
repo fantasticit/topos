@@ -11,15 +11,17 @@
   },
   "homepage": "",
   "repository": "",
-  "keywords": [
-    "ppt-implement",
-    "ppt"
-  ],
-  "category": { "en": "Tools", "zh": "工具" },
+  "keywords": ["ppt-implement", "ppt"],
+  "category": {
+    "en": "Tools",
+    "zh": "工具"
+  },
   "agents": "./agents/",
-  "skills": [
-    "./skills/ppt-implement"
-  ],
   "expertType": "agent",
-  "agentName": "ppt-creation-expert"
+  "agentName": "ppt-creation-expert",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/ppt-implement"]
+    }
+  }
 }

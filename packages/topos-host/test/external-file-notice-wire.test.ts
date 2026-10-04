@@ -16,9 +16,9 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import type { ExternalTask } from '@topos/plugin-external-agent';
 import type { AgentEvent } from '@topos/core/protocol';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
-import { presentationIo } from '@/external-presentation.js';
+import { createExternalPresentation, presentationIo } from '@/external-presentation.js';
 import { EXTERNAL_FILE_NOTICE_CODE } from '@/external-file-notice.js';
 
 async function fixture(name: string) {
@@ -84,6 +84,39 @@ it('授权目录之外的同一个文件，跨轮只播报一次', async () => {
     }
 
     expect(noticesOf(seen)).toHaveLength(1);
+  } finally {
+    await box.close();
+  }
+});
+
+it('组合根在轮次完成时回收可重试文件提示状态', async () => {
+  const box = await fixture('external-notice-complete-wire');
+  try {
+    const missing = path.join(box.root, 'missing.md');
+    const seen: AgentEvent[] = [];
+    const task = {
+      ...taskOf(box.root),
+      workspaceId: 'workspace',
+      delivery: 'conversation',
+      profile: { provider: 'claude', name: 'Claude Code' },
+      current: { id: 'turn-1' },
+    } as ExternalTask;
+    const presentation = createExternalPresentation({
+      openSession: async () => box.owner,
+      emit: (_task, event) => seen.push(event),
+    });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await presentation.observe(task, {
+        kind: 'provider',
+        at: attempt + 1,
+        instructionId: 'turn-1',
+        data: { kind: 'text', text: `[产物](${missing})` },
+      });
+      await presentation.complete(task);
+    }
+
+    expect(noticesOf(seen)).toHaveLength(2);
   } finally {
     await box.close();
   }

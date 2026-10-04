@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { MEMBER_ASSIGNEE_KIND } from '@topos/plugin-team';
 import { SUBAGENT_ASSIGNEE_KIND } from '@topos/plugin-subagent';
 
-import { rollbackNote, stalledMessage } from '@/work-executors.js';
+import { rollbackNote, stalledMessage } from '@/work-ownership.js';
 import type { StalledRollback } from '@/work-ownership.js';
 
 /** 线上真会出现的那几个 `assignee`：两支带命名空间的信封 + 后台作业。 */

@@ -9,7 +9,7 @@
  *
  * 物理原因先说：三方插件从 `<TOPOS_HOME>/plugins/<目录>/` 被动态导入，Node 从那个
  * 目录往上找 `node_modules`，那条解析链上**根本没有 `@topos/core`**。它 import 不到
- * 那两张全局表。（这也是 `create-topos-plugin` 技能里"不许 import 任何 `@topos/*`"
+ * 那两张全局表。（插件作者指南里“不许 import 任何 `@topos/*`”
  * 那条硬规矩的由来。）
  *
  * 但更要紧的是第二个理由：**替它调，才有地方拦。** 插件自己调那张表的话，

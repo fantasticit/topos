@@ -464,7 +464,7 @@ describe('loop/run 请求装配', () => {
       modelName: 'test-model',
       tools: [fakeTool({ name: 'Probe' })],
       toolContext: fixture.toolContext,
-      metadata: ['技能：无'],
+      metadata: ['扩展：无'],
       maxOutputTokens: 512,
       events: fixture.sink,
       input: userInput('你好'),
@@ -472,7 +472,7 @@ describe('loop/run 请求装配', () => {
 
     const request = fixture.transport.requests[0];
     expect(request?.tools?.map((tool) => tool.name)).toEqual(['Probe']);
-    expect(request?.metadata).toEqual(['技能：无']);
+    expect(request?.metadata).toEqual(['扩展：无']);
     expect(request?.maxOutputTokens).toBe(512);
   });
 

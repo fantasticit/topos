@@ -114,7 +114,7 @@ describe('还没点过工作区时也要选得到团队', () => {
  */
 describe('团队的展示面一路带到清单', () => {
   it('displays 里的团名与介绍落在选项上', async () => {
-    const { listTeamOptions } = await import('@/features/skill-catalog/data/catalog-commands.js');
+    const { listTeamOptions } = await import('@/features/launchpad/data/catalog-commands.js');
     const bridge = {
       call: async () => ({
         experts: [],
@@ -148,7 +148,7 @@ describe('团队的展示面一路带到清单', () => {
 
   /** 老后台不报这一栏时照常给出选项，只是没有名字可写——不是整份清单塌掉。 */
   it('后台不报 displays 时仍列得出团队', async () => {
-    const { listTeamOptions } = await import('@/features/skill-catalog/data/catalog-commands.js');
+    const { listTeamOptions } = await import('@/features/launchpad/data/catalog-commands.js');
     const bridge = {
       call: async () => ({
         experts: [],

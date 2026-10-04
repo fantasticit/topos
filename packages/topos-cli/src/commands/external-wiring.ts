@@ -1,11 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentConfig, InputResponder, RunContext, AgentEventSink } from '@topos/core';
-import {
-  WORK_CONFIG_KEY,
-  createWorkExecutorRegistry,
-  workConfigOf,
-  workStoreFor,
-} from '@topos/plugin-work';
+import { WORK_CONFIG_KEY, workConfigOf, workStoreFor, type WorkConfig } from '@topos/plugin-work';
 import {
   EXTERNAL_AGENT_NAMESPACE,
   externalAgentExtension,
@@ -41,14 +36,6 @@ export async function withCliExternalAgent(
   if (work === undefined) {
     throw new Error('Agent 运行时需要工作项能力。');
   }
-  const registry =
-    work.executors ??
-    createWorkExecutorRegistry({
-      onStalled(problem) {
-        throw new Error(JSON.stringify(problem));
-      },
-    });
-  registry.register(EXTERNAL_AGENT_NAMESPACE, runtime.manager.executor);
   const config: ExternalToolsOptions = {
     manager: runtime.manager,
     profiles: runtime.profiles,
@@ -71,12 +58,42 @@ export async function withCliExternalAgent(
     events: liveEmit,
     extensions: {
       ...base.extensions,
-      [WORK_CONFIG_KEY]: { ...work, executors: registry },
+      [WORK_CONFIG_KEY]: work,
       [EXTERNAL_AGENT_NAMESPACE]: config,
     },
-    agentExtensions: [...(base.agentExtensions ?? []), externalAgentExtension()],
+    agentExtensions: [...(base.agentExtensions ?? []), externalAgentExtension(() => runtime)],
   };
-  const store = workStoreFor(run, wired);
+  return wired;
+}
+
+/** Work owner 完成槽聚合后再绑定外部运行时，避免缓存一份未包派发层的存储。 */
+export async function bindCliExternalAgent(
+  run: RunContext,
+  config: Partial<AgentConfig>,
+  env: EnvTable,
+  emit: AgentEventSink,
+): Promise<void> {
+  if (config.extensions?.[EXTERNAL_AGENT_NAMESPACE] === undefined) {
+    return;
+  }
+  const work = workConfigOf(config) as
+    | (WorkConfig & {
+        readonly executorAccess?: { registered(): readonly string[] } | undefined;
+      })
+    | undefined;
+  if (work?.executorAccess?.registered().includes(EXTERNAL_AGENT_NAMESPACE) !== true) {
+    // 直接嵌入 CLI、未提供统一插件注册表时，外部运行时沿用自身的领域内后备存储。
+    return;
+  }
+  const workspace = run.session.workspace;
+  const runtime = cliExternalRuntime(workspace.process, workspace.userId, env);
+  await runtime.ready;
+  const liveEmit: AgentEventSink = (event) => {
+    if (!run.signal.aborted) {
+      emit(event);
+    }
+  };
+  const store = workStoreFor(run, config);
   if (store === undefined) {
     throw new Error('外部执行者无法取得工作项存储。');
   }
@@ -91,5 +108,4 @@ export async function withCliExternalAgent(
   } else {
     run.signal.addEventListener('abort', release, { once: true });
   }
-  return wired;
 }

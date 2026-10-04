@@ -19,8 +19,16 @@ import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import {
+  openSessionLog,
+  replayEvents,
+  type ModelStreamChunk,
+  type ModelTransport,
+  type TransportRequest,
+} from '@topos/core';
+import { toolPresentationReceiptOf } from '@topos/core/protocol';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
+import { applyFrame, emptyTranscript, type GuiRow } from '@topos/app/transcript';
 import appThemePlugin from '@topos/plugin-app-theme/plugin';
 import skillPlugin from '@topos/plugin-skill/plugin';
 import {
@@ -336,9 +344,15 @@ async function runScripted(options: {
 }): Promise<{
   readonly appearance: ReturnType<typeof readDesktopConfig>['appearance'];
   readonly seen: readonly AgentEnvelope[];
+  readonly replayedPresentation: unknown;
+  readonly appToolRow: GuiRow | undefined;
+  readonly persistedReceipt: ReturnType<typeof toolPresentationReceiptOf>;
 }> {
   const seen: AgentEnvelope[] = [];
   let appearance: ReturnType<typeof readDesktopConfig>['appearance'];
+  let replayedPresentation: unknown = undefined;
+  let appToolRow: GuiRow | undefined;
+  let persistedReceipt: ReturnType<typeof toolPresentationReceiptOf> = undefined;
   await withHost(
     async (host: ToposHost, home: string) => {
       await provisionModel(host);
@@ -385,6 +399,38 @@ async function runScripted(options: {
         void host.submit('s-live', '把界面改一下', 'workspace-write');
       });
       appearance = readDesktopConfig(home).appearance;
+      const workspace = await host.workspaceOf('w1');
+      const records = await openSessionLog({
+        store: workspace.events,
+        sessionId: 's-live',
+      }).records();
+      persistedReceipt = records
+        .map((record) =>
+          record.value.type === 'extension'
+            ? toolPresentationReceiptOf(record.value.payload)
+            : undefined,
+        )
+        .find(
+          (receipt) =>
+            (receipt as { readonly toolName?: string } | undefined)?.toolName ===
+            options.script[0]?.name,
+        );
+      const replayed = replayEvents(records);
+      const frames = replayed.map((event, index) => ({
+        v: 1 as const,
+        vMinor: 35,
+        runId: 'replay-app-theme',
+        seq: index + 1,
+        ts: index + 1,
+        kind: 'event' as const,
+        event,
+      }));
+      const transcript = frames.reduce(applyFrame, emptyTranscript());
+      const replayedAgain = frames.reduce(applyFrame, transcript);
+      appToolRow = replayedAgain.rows.find(
+        (row) => row.kind === 'tool' && row.callId === persistedReceipt?.callId,
+      );
+      replayedPresentation = appToolRow?.uiPresentation;
     },
     {
       transport: scriptedTransport(options.script),
@@ -413,7 +459,7 @@ async function runScripted(options: {
       },
     },
   );
-  return { appearance, seen };
+  return { appearance, seen, replayedPresentation, persistedReceipt, appToolRow };
 }
 
 /**
@@ -442,14 +488,27 @@ async function runScripted(options: {
  */
 describe('模型换完主题之后，界面当场收到通知', () => {
   it('用户点头之后落盘，并广播一条 desktop 信封', async () => {
-    const { appearance, seen } = await runScripted({
-      script: [{ name: 'theme_apply', input: { id: SKIN.id } }],
-      seed: (home: string) => {
-        writeUserSkin(home, SKIN);
-      },
-    });
+    const { appearance, seen, persistedReceipt, replayedPresentation, appToolRow } =
+      await runScripted({
+        script: [{ name: 'theme_apply', input: { id: SKIN.id } }],
+        seed: (home: string) => {
+          writeUserSkin(home, SKIN);
+        },
+      });
 
     expect(appearance?.skinId).toBe('ocean-night');
+    expect(persistedReceipt).toMatchObject({
+      toolName: 'theme_apply',
+      owner: '@topos/plugin-app-theme',
+      uiPresentation: replayedPresentation,
+    });
+    expect(appToolRow).toMatchObject({
+      id: expect.stringMatching(/^replay-app-theme::/u),
+      kind: 'tool',
+      name: 'theme_apply',
+      frozen: true,
+      uiPresentation: persistedReceipt?.uiPresentation,
+    });
     expect(seen.filter((envelope) => envelope.type === 'desktop')).toEqual([
       { type: 'desktop', change: 'appearance' },
     ]);

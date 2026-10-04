@@ -2,8 +2,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { ToposHost } from '@/host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { ToposHost } from '@test/test-host.js';
 import { prepareConversationInput } from '@/external-conversation-input.js';
 
 it('切换执行目录时，文件引用仍指向用户选中的工作区内容并形成稳定快照', async () => {
@@ -68,7 +67,7 @@ it('切换执行目录时，文件引用仍指向用户选中的工作区内容�
       ),
     ).rejects.toThrow();
   } finally {
-    await externalRuntimeFor(host).close();
+    await host.closeExternalAgents();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }

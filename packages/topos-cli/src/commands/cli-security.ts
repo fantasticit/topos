@@ -202,14 +202,3 @@ export function createCliApprovalPolicy(
     prepareSelection: (candidate, context) => prepareCliSelection(runtime, candidate, context),
   };
 }
-
-/** 把旧授权只读投影成新规则；旧文件不删除、不改写。 */
-export async function migrateCliMcpApprovals(
-  session: SessionContext,
-  candidates: readonly ApprovalRule[],
-): Promise<void> {
-  const stores = storesOf(session);
-  for (const candidate of candidates) {
-    await stores.workspace.migrate(candidate);
-  }
-}

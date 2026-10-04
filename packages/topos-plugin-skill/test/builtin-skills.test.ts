@@ -15,6 +15,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { BUILTIN_ASSETS_DIR, BUILTIN_SKILLS_DIR, createBuiltinSkills } from '@/assets';
+import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugin-contract';
+
+const LEGACY_PLUGIN_PROTOCOL =
+  /toposKernel|KernelPluginRegistry|\bregisters\b|\badd[A-Z][A-Za-z]*(?:Extension|Source|Directory|Event|Interceptor|Command)\b/u;
 
 /** 与内置提示词那条跳闸用例同一张表：命中即说明资产已经不再领域无关。 */
 const DOMAIN_WORDS = [
@@ -33,6 +37,63 @@ function sourceReadingViolations(body: string): string[] {
   const statements =
     body.match(/[^，；。\n]*(?:读取|阅读|调查|查看).{0,20}(?:源码|实现)[^，；。\n]*/gu) ?? [];
   return statements.filter((statement) => !/不要|不得|禁止|不转而/u.test(statement));
+}
+
+function fencedExample(body: string, title: string, language: string): string {
+  const normalized = body.replaceAll('\r\n', '\n');
+  const marker = `**${title}**\n\n\`\`\`${language}\n`;
+  const start = normalized.indexOf(marker);
+  const end = start < 0 ? -1 : normalized.indexOf('\n```', start + marker.length);
+  if (start < 0 || end < 0) {
+    throw new Error(`内置插件开发资产缺少 ${title} 示例。`);
+  }
+  return normalized.slice(start + marker.length, end);
+}
+
+function firstFencedExample(body: string, language: string): string {
+  const normalized = body.replaceAll('\r\n', '\n');
+  const marker = `\`\`\`${language}\n`;
+  const start = normalized.indexOf(marker);
+  const end = start < 0 ? -1 : normalized.indexOf('\n```', start + marker.length);
+  if (start < 0 || end < 0) {
+    throw new Error(`插件开发文档缺少 ${language} 示例。`);
+  }
+  return normalized.slice(start + marker.length, end);
+}
+
+function idsOf(items: readonly unknown[] | undefined): readonly string[] {
+  return (items ?? []).flatMap((item) => {
+    const id =
+      typeof item === 'object' && item !== null && !Array.isArray(item)
+        ? (item as Readonly<Record<string, unknown>>).id
+        : undefined;
+    return typeof id === 'string' ? [id] : [];
+  });
+}
+
+function declaredContributionKeys(manifest: ToposPluginManifest): readonly string[] {
+  const declarations = manifest.declares;
+  return [
+    ...idsOf(declarations.tools).map((id) => `tool:${id}`),
+    ...idsOf(declarations.prompts).map((id) => `prompt:${id}`),
+    ...declarations.controls.map((id) => `control:${id}`),
+    ...idsOf(declarations.surfaces).map((id) => `surface:${id}`),
+    ...idsOf(declarations.appActions).map((id) => `app-action:${id}`),
+    ...idsOf(declarations.catalogs).map((id) => `catalog:${id}`),
+    ...idsOf(declarations.cliCommands).map((id) => `cli-command:${id}`),
+    ...idsOf(declarations.diagnostics).map((id) => `diagnostic:${id}`),
+    ...idsOf(declarations.events).map((id) => `event:${id}`),
+    ...idsOf(declarations.interceptors).map((id) => `interceptor:${id}`),
+    ...idsOf(declarations.inputTransforms).map((id) => `input-transform:${id}`),
+    ...idsOf(declarations.runs).map((id) => `run:${id}`),
+    ...idsOf(declarations.lifecycles).map((id) => `lifecycle:${id}`),
+    ...idsOf(declarations.expertPackageProjections).map((id) => `expert-package-projection:${id}`),
+    ...idsOf(declarations.sessionProjections).map((id) => `session-projection:${id}`),
+    ...idsOf(declarations.sessionPolicies).map((id) => `session-policy:${id}`),
+    ...idsOf(declarations.backgroundServices).map((id) => `background-service:${id}`),
+    ...idsOf(declarations.providedSlots).map((id) => `provided-slot:${id}`),
+    ...idsOf(declarations.consumedSlots).map((id) => `consumed-slot:${id}`),
+  ].sort();
 }
 
 describe('包自带的技能', () => {
@@ -56,6 +117,53 @@ describe('包自带的技能', () => {
       expect(body).toContain(`name: ${name}`);
       expect(body).toMatch(/\ndescription: \S/);
     }
+  });
+
+  it('插件开发资产的主示例使用当前 manifest，并让声明与激活贡献逐项对齐', async () => {
+    const body = (await createBuiltinSkills().load('create-topos-plugin')) as string;
+    const manifest = parseToposPluginManifest(fencedExample(body, 'package.json', 'json'));
+    const entry = fencedExample(body, 'plugin.mjs', 'js');
+    const module = (await import(
+      /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(entry).toString('base64')}`
+    )) as {
+      default: {
+        activate(registrar: { register(kind: string, id: string, value: unknown): void }): void;
+      };
+    };
+    const registered: string[] = [];
+    module.default.activate({
+      register(kind, id) {
+        registered.push(`${kind}:${id}`);
+      },
+    });
+
+    expect(manifest).toMatchObject({
+      id: '@example/topos-plugin-weather',
+      protocol: { major: 1, minor: 0 },
+      runtime: { entry: 'plugin.mjs' },
+      capability: { key: 'weather', defaultEnabled: false },
+    });
+    expect(manifest.declares.tools).toEqual([expect.objectContaining({ id: 'weather_query' })]);
+    expect(manifest.declares.surfaces).toEqual([
+      expect.objectContaining({
+        id: 'weather-settings',
+        slot: 'settings',
+        lifecycle: 'management',
+      }),
+    ]);
+    expect(manifest.declares.lifecycles).toEqual([{ id: 'weather-run' }]);
+    expect(manifest.declares.providedSlots).toEqual([
+      { id: '@example/topos-plugin-weather.forecasts' },
+    ]);
+    expect(registered.sort()).toEqual(declaredContributionKeys(manifest));
+  });
+
+  it('插件开发资产不再教授旧 manifest 与旧注册 API', async () => {
+    const body = (await createBuiltinSkills().load('create-topos-plugin')) as string;
+
+    expect(body).not.toMatch(LEGACY_PLUGIN_PROTOCOL);
+    expect(body).toContain('registrar.register(');
+    expect(body).toContain('不修改 core、host、app、cli 或 desktop');
   });
 
   it('桌宠技能自足地给出可安装宠物合同，不把源码考古转嫁给模型', async () => {
@@ -170,6 +278,33 @@ describe('包自带的技能', () => {
     }
 
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('插件开发文档协议门禁', () => {
+  it('根 README 只教授当前 manifest、统一 registrar、slot 与 lifecycle', async () => {
+    const readme = await readFile(
+      path.resolve(BUILTIN_ASSETS_DIR, '../../..', 'README.md'),
+      'utf8',
+    );
+    const pluginSection = readme.slice(readme.indexOf('## 写一个插件'));
+    const manifest = parseToposPluginManifest(firstFencedExample(pluginSection, 'json'));
+
+    expect(pluginSection).not.toMatch(LEGACY_PLUGIN_PROTOCOL);
+    expect(manifest).toMatchObject({
+      id: '@you/topos-plugin-weather',
+      protocol: { major: 1, minor: 0 },
+      runtime: { entry: 'plugin.mjs' },
+    });
+    for (const currentTerm of [
+      'toposPlugin',
+      'registrar.register',
+      'providedSlots',
+      'consumedSlots',
+      'lifecycle',
+    ]) {
+      expect(pluginSection).toContain(currentTerm);
+    }
   });
 });
 

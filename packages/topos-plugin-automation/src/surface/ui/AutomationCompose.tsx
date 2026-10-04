@@ -4,9 +4,9 @@ import { FolderOpen, PuzzlePiece, Robot } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { ComposerModel } from '@topos/ui/features/models/index.js';
-import { SkillPicker, SummonPicker } from '@topos/ui/features/skill-catalog/index.js';
-import type { SummonCard } from '@topos/ui/features/skill-catalog/model/index.js';
-import { type LaunchpadAsset } from '@topos/ui/features/skill-catalog/model/index.js';
+import { AssetPicker, SummonPicker } from '@topos/ui/features/launchpad/index.js';
+import type { SummonCard } from '@topos/ui/features/launchpad/model/index.js';
+import { type LaunchpadAsset } from '@topos/ui/features/launchpad/model/index.js';
 import { type ListedModel } from '@topos/ui/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
 import { cx } from '@topos/ui/shared/lib/cx.js';
@@ -220,14 +220,16 @@ function AssetRow(props: {
        * **两个面板都挂在这一行上，不挂在各自的按钮上。**
        *
        * 按钮那个 `<span>` 是收缩宽度的（「技能」两个字加一个图标，约 84px），拿它当
-       * 包含块时 `SkillPicker` 的 `width: min(360px, 100%)` 会取到一个读不出内容的
+       * 包含块时资产选择器的 `width: min(360px, 100%)` 会取到一个读不出内容的
        * 值。这一行有整栏的宽度，因此 `100%` 是一个真数。
        */}
       <MenuFloat float={skills.float} anchored open={open === 'skills'}>
-        <SkillPicker
-          skills={props.skills}
+        <AssetPicker
+          assets={props.skills}
           query={skillQuery}
           lifted={skills.float?.side === 'above'}
+          kindLabel="技能"
+          manageLabel="管理技能"
           onQuery={setSkillQuery}
           onPick={(id) => {
             patch({ prompt: promptWithSkill(value.prompt, props.skills, id) });
@@ -262,7 +264,7 @@ function AssetRow(props: {
  * **量不出来就不画**（`float === null`）：那意味着这一下没经过 `measure`，此时画出来
  * 的位置是碰运气得到的，而碰对与碰错在屏幕上长得一样。
  *
- * `anchored` 说的是**里面那块自己带不带定位**：`SkillPicker` 带（`position: absolute`
+ * `anchored` 说的是**里面那块自己带不带定位**：资产选择器带（`position: absolute`
  * 连同 8px 间距），`SummonPicker` 不带。间距只能让其中一方出，两边都出就是双倍。
  */
 function MenuFloat(props: {

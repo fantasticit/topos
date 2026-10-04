@@ -74,7 +74,17 @@
     "declares": {
       "tools": [
         {
-          "id": "image_generate"
+          "id": "image_generate",
+          "title": "生成图像",
+          "icon": {
+            "kind": "symbol",
+            "name": "image"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         }
       ],
       "prompts": [],

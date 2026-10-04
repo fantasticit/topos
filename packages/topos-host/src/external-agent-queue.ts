@@ -1,9 +1,5 @@
 import { externalScopeFor } from './external-agent-scope.js';
-import {
-  changeExternalQueue,
-  readExternalBinding,
-  type ExternalQueueAction,
-} from '@topos/plugin-external-agent';
+import { readExternalBinding, type ExternalQueueAction } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
 import type { QueuedItem } from './types.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
@@ -57,9 +53,7 @@ async function readQueue(host: ToposHost, sessionId: string): Promise<void> {
   const runtime = externalRuntimeFor(host);
   await runtime.ready;
   const task =
-    binding.taskId === undefined
-      ? undefined
-      : await runtime.manager.repository.get(binding.taskId, sessionId);
+    binding.taskId === undefined ? undefined : await runtime.getTask(binding.taskId, sessionId);
   setExternalQueue(host, sessionId, task?.queue ?? []);
 }
 export async function externalQueueControl(
@@ -93,7 +87,7 @@ export async function externalQueueControl(
     action === 'update' && text !== undefined
       ? await prepareQueueEdit(host, sessionId, binding.workspaceId, text)
       : undefined;
-  return changeExternalQueue(externalRuntimeFor(host).manager, binding.taskId, sessionId, action, {
+  return externalRuntimeFor(host).changeQueue(binding.taskId, sessionId, action, {
     ...(id === undefined ? {} : { id }),
     ...(ids === undefined ? {} : { ids }),
     ...queueTextChange(text, prepared),

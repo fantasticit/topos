@@ -20,6 +20,7 @@ import {
   createPluginExtensionSlotAccess,
   type ActivePluginRunContributions,
 } from '@topos/plugin-runtime';
+import { readyWorkRuntime } from '@topos/plugin-work';
 import {
   buildAgentProcessEnv,
   defaultWritableRootsFor,
@@ -42,6 +43,7 @@ import {
   DEFAULT_TURN_BUDGET,
   runWiringOf,
 } from './run-wiring.js';
+import { openHostPluginRunScope } from './plugin-data-scopes.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
@@ -554,6 +556,48 @@ function emitRunNotices(
   }
 }
 
+async function activateScopedPluginRun(
+  host: ToposHost,
+  workspaceId: string,
+  sessionId: string,
+  runId: string,
+  context: Parameters<typeof activatePluginRunContributions>[1],
+  enabledPluginIds: ReadonlySet<string>,
+): Promise<ActivePluginRunContributions> {
+  const dataRun = await openHostPluginRunScope(
+    host,
+    workspaceId,
+    sessionId,
+    runId,
+    context.run,
+    enabledPluginIds,
+  );
+  try {
+    const attached = await activatePluginRunContributions(
+      host.pluginContributions,
+      {
+        ...context,
+        extensionSlots:
+          dataRun?.extensionSlots ?? createPluginExtensionSlotAccess(host.pluginContributions),
+      },
+      enabledPluginIds,
+    );
+    return {
+      config: attached.config,
+      async close() {
+        try {
+          await attached.close();
+        } finally {
+          await dataRun?.close();
+        }
+      },
+    };
+  } catch (error) {
+    await dataRun?.close();
+    throw error;
+  }
+}
+
 /**
  * 装起这一轮并把它交给 agent。**预算那一格由调用方（{@link defaultDriver}）管**：
  * 这里从头到尾可能在任何一个 `await` 上抛（工作区没了、装配失败、沙箱起不来），
@@ -587,7 +631,7 @@ const startRun: RunDriver = async (host, submit) => {
     const ask = askResponderOf(host, submit, journal);
     const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
     emitRunNotices(host, submit, journal, exec.notice);
-    const { workRuntime, wiring, enabledPluginIds } = await runWiringOf({
+    const { ready, wiring, enabledPluginIds } = await runWiringOf({
       host,
       run,
       workspace,
@@ -614,14 +658,13 @@ const startRun: RunDriver = async (host, submit) => {
        * 后写的把前一处整个盖掉，而**没有任何一处会报错**。本文件为 `extraTools` 栽过一次
        * （两个互斥分支各写一个，一类工具悄悄消失）。
        *
-       * 执行体注册表从这里进去（`WorkConfig.executors`）：派给成员或后台作业的项靠它才真的
-       * 跑起来，也靠它在被级联收尾时真的被掐掉。
+       * Work 执行体由运行附件从 scoped slot 聚合；组合根不再具体化成员或作业执行器。
        */
       ...wiring,
       /*
        * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
        * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
-       * `PATH` 里没有 git / npx），`<ws>/skills/` 又在可写边界之外。它一路撞
+       * `PATH` 里没有 git / npx），插件私有资产又在可写边界之外。它一路撞
        * `npx: command not found`、`/.nvm/...`、npm 缓存无权限，十四次调用之后把技能
        * 装进了另一个运行时的资产目录，**而不是当前工作区**——于是本轮永远加载不到它。
        * 整个过程没有任何一处报错，用户只看到 agent 忙活半天然后事情没成。
@@ -676,25 +719,30 @@ const startRun: RunDriver = async (host, submit) => {
       ask,
       events,
     };
-    pluginRun = await activatePluginRunContributions(
-      host.pluginContributions,
+    pluginRun = await activateScopedPluginRun(
+      host,
+      workspace.workspaceId,
+      submit.sessionId,
+      runId,
       {
         run,
         config: agentConfig,
         environment: host.env,
         input: ask,
         events,
-        extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
       },
       enabledPluginIds,
     );
     const attachedConfig = pluginRun.config as AgentConfig;
     // 回填：成员执行体要这份配置，收尾器要**包过发布层的**那份工作项存储。
-    const agent = workRuntime.ready(createAgent(run, attachedConfig), attachedConfig);
+    ready(attachedConfig);
+    const agent = readyWorkRuntime(createAgent(run, attachedConfig), attachedConfig);
     startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
   } catch (error) {
     try {
-      await pluginRun?.close();
+      if (pluginRun !== undefined) {
+        await pluginRun.close();
+      }
     } catch {
       // 关闭失败不得替换真正的装配错误；下面仍会释放本轮所有本地资源。
     } finally {

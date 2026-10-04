@@ -2,13 +2,13 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { USER_SKILLS_DIRNAME } from '@topos/core';
 import { ControlError, requiredString } from '@topos/core/plugin-control';
-import { ARCHIVE_SUFFIXES, isArchiveFile } from '@topos/core/protocol';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
+import { ARCHIVE_SUFFIXES, isArchiveFile } from './archive-name.js';
 import { installSkills } from './install.js';
 import { handleSkillManagement, SKILL_MANAGEMENT_METHODS } from './management-control.js';
+import { USER_SKILLS_DIRNAME } from './source.js';
 
 export const SKILL_CONTROL_METHODS = [
   'skill.install-archive',

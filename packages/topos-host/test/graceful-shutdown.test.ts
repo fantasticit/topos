@@ -79,6 +79,28 @@ describe('重复收场', () => {
 
     expect(parts.calls.filter((one) => one === 'dispose')).toHaveLength(1);
   });
+
+  it('等待宿主异步 disposer 完成后才报告关停结束', async () => {
+    let release!: () => void;
+    const disposed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const parts = fakeParts();
+    parts.host.dispose = () => {
+      parts.calls.push('dispose');
+      return disposed;
+    };
+    let settled = false;
+    const closing = shutdownHost(parts).then(() => {
+      settled = true;
+    });
+
+    await vi.waitFor(() => expect(parts.calls).toContain('dispose'));
+    expect(settled).toBe(false);
+    release();
+    await closing;
+    expect(settled).toBe(true);
+  });
 });
 
 describe('壳能用的那条关停通道', () => {

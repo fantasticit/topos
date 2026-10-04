@@ -16,7 +16,17 @@ import type {
 import { createScopeEpoch } from './scope.js';
 
 export interface PluginContributionSink {
-  register(plugin: PluginIdentity, kind: string, id: string, value: unknown): () => void;
+  register(
+    plugin: PluginIdentity,
+    kind: string,
+    id: string,
+    value: unknown,
+    declaration?: unknown,
+  ): () => void;
+  beginActivation?(plugin: PluginIdentity, manifest: ToposPluginManifest): void;
+  completeActivation?(plugin: PluginIdentity): void | Promise<void>;
+  failActivation?(plugin: PluginIdentity): void;
+  drain?(plugin: PluginIdentity): Promise<unknown>;
 }
 
 export interface PluginActivationRequest extends ToposPluginModule {
@@ -37,6 +47,7 @@ export interface PluginContribution {
   readonly kind: string;
   readonly id: string;
   readonly value: unknown;
+  readonly declaration?: unknown;
 }
 
 export class PluginActivationError extends Error {
@@ -74,6 +85,7 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
     ...idsOf(declarations.interceptors).map((id) => `interceptor:${id}`),
     ...idsOf(declarations.inputTransforms ?? []).map((id) => `input-transform:${id}`),
     ...idsOf(declarations.runs ?? []).map((id) => `run:${id}`),
+    ...idsOf(declarations.lifecycles ?? []).map((id) => `lifecycle:${id}`),
     ...idsOf(declarations.expertPackageProjections ?? []).map(
       (id) => `expert-package-projection:${id}`,
     ),
@@ -85,6 +97,22 @@ function declaredKeys(manifest: ToposPluginManifest): ReadonlySet<string> {
   ]);
 }
 
+function declarationOf(manifest: ToposPluginManifest, kind: string, id: string): unknown {
+  if (kind !== 'tool') {
+    return undefined;
+  }
+  return manifest.declares.tools.find((declaration) => declaration.id === id);
+}
+
+function contributionOf(kind: string, id: string, value: unknown, declaration: unknown) {
+  return Object.freeze({
+    kind,
+    id,
+    value,
+    ...(declaration === undefined ? {} : { declaration }),
+  });
+}
+
 function registration(
   plugin: PluginIdentity,
   contributionKind: string,
@@ -92,18 +120,15 @@ function registration(
   revokeContribution: () => void | Promise<void>,
 ): RegistrationHandle {
   const scope = Object.freeze({ kind: 'process' as const, id: plugin.id, epoch: 0 });
-  let revoked = false;
+  let revoking: Promise<void> | undefined;
   return Object.freeze({
     plugin,
     scope,
     contributionKind,
     contributionId,
-    async revoke() {
-      if (revoked) {
-        return;
-      }
-      revoked = true;
-      await revokeContribution();
+    revoke() {
+      revoking ??= Promise.resolve().then(revokeContribution);
+      return revoking;
     },
   });
 }
@@ -181,15 +206,20 @@ async function revokeReverse(handles: readonly RegistrationHandle[]): Promise<re
   return errors;
 }
 
-export async function activatePlugin(request: PluginActivationRequest): Promise<PluginActivation> {
-  const plugin = Object.freeze({
+function identityOf(request: PluginActivationRequest): PluginIdentity {
+  return Object.freeze({
     id: request.manifest.id,
     version: request.manifest.version,
     generation: request.generation,
   });
+}
+
+export async function activatePlugin(request: PluginActivationRequest): Promise<PluginActivation> {
+  const plugin = identityOf(request);
   const handles: RegistrationHandle[] = [];
   const contributions: PluginContribution[] = [];
   const scope = createScopeEpoch('process', plugin.id);
+  request.contributionSink?.beginActivation?.(plugin, request.manifest);
   const registrar: PluginRegistrar = Object.freeze({
     plugin,
     manifest: request.manifest,
@@ -209,6 +239,7 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
       }
       let revokeFromRuntime: readonly (() => void)[] = [];
       let revokeFromSink: (() => void) | undefined;
+      const declaration = declarationOf(request.manifest, contributionKind, contributionId);
       try {
         revokeFromRuntime = runtimeRegistrations(contributionKind, contributionId, value);
         revokeFromSink = request.contributionSink?.register(
@@ -216,6 +247,7 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
           contributionKind,
           contributionId,
           value,
+          declaration,
         );
       } catch (error) {
         revokeFromSink?.();
@@ -228,7 +260,7 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
         revokeRegistrationParts([revokeContribution, ...revokeFromRuntime, revokeFromSink]),
       );
       handles.push(handle);
-      contributions.push(Object.freeze({ kind: contributionKind, id: contributionId, value }));
+      contributions.push(contributionOf(contributionKind, contributionId, value, declaration));
       return handle;
     },
   });
@@ -243,9 +275,11 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
         `插件 ${plugin.id} 注册了未声明的贡献 ${extra.kind}:${extra.id}。`,
       );
     }
+    await request.contributionSink?.completeActivation?.(plugin);
   } catch (error) {
     scope.expire();
     const rollbackErrors = await revokeReverse(handles);
+    request.contributionSink?.failActivation?.(plugin);
     if (rollbackErrors.length > 0) {
       throw new AggregateError(
         [error, ...rollbackErrors],
@@ -256,7 +290,7 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
     throw error;
   }
 
-  let revoked = false;
+  let revoking: Promise<void> | undefined;
   const registered = new Set(contributions.map((one) => `${one.kind}:${one.id}`));
   const missingDeclarations = [...declaredKeys(request.manifest)]
     .filter((key) => !registered.has(key))
@@ -266,16 +300,16 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
     registrations: Object.freeze([...handles]),
     contributions: Object.freeze([...contributions]),
     missingDeclarations: Object.freeze(missingDeclarations),
-    async revoke() {
-      if (revoked) {
-        return;
-      }
-      revoked = true;
-      scope.expire();
-      const errors = await revokeReverse(handles);
-      if (errors.length > 0) {
-        throw new AggregateError(errors, `插件 ${plugin.id} 的贡献未能全部回收。`);
-      }
+    revoke() {
+      revoking ??= (async () => {
+        scope.expire();
+        await request.contributionSink?.drain?.(plugin);
+        const errors = await revokeReverse(handles);
+        if (errors.length > 0) {
+          throw new AggregateError(errors, `插件 ${plugin.id} 的贡献未能全部回收。`);
+        }
+      })();
+      return revoking;
     },
   });
 }

@@ -23,7 +23,7 @@ const VARS = {
   workspaceRoot: '/tmp/ws',
   runtimeInventory: '- node：/usr/bin/node',
   today: '2026-08-22',
-  skillCatalog: '- 某技能',
+  assetCatalog: '- 某资产',
   expertCatalog: '- 某专家',
 };
 

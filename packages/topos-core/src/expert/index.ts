@@ -45,7 +45,6 @@ export {
   agentFileOf,
   parseExpertPackage,
   rosterOf,
-  skillNameOf,
   type ExpertPackageKind,
   type ExpertPackageManifest,
 } from './package.js';

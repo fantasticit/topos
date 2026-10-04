@@ -49,8 +49,8 @@ import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
   type ComposerSendShortcut,
 } from '@/features/preferences/model/index.js';
-import type { SummonPort, TeamPicker } from '@/features/skill-catalog/application/index.js';
-import { SummonChip, handleSlashKey } from '@/features/skill-catalog/index.js';
+import type { SummonPort, TeamPicker } from '@/features/launchpad/application/index.js';
+import { SummonChip, handleSlashKey } from '@/features/launchpad/index.js';
 import {
   listedExperts,
   rosterOf,
@@ -61,7 +61,7 @@ import {
   stepActive,
   type LaunchpadAsset,
   type SlashPick,
-} from '@/features/skill-catalog/model/index.js';
+} from '@/features/launchpad/model/index.js';
 import {
   FilePicker,
   type TeamAgentChoice,

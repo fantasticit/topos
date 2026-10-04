@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   MEMORY_PROPOSAL_ASSIGNEE_KIND,
+  createMemoryProposalExecutionPool,
+  createMemoryProposalWorkRuntime as createOwnedMemoryProposalWorkRuntime,
+  memoryProposalWorkExecutorProvider,
   type MemoryOrganizerInput,
   type MemoryProposalInput,
+  type MemoryProposalWorkOptions,
+  withMemoryProposalRecovery,
 } from '@topos/plugin-memory';
+import type { AgentConfig, RunContext } from '@topos/core';
 import {
   applyWorkOperation,
   createWorkExecutorRegistry,
@@ -14,11 +20,25 @@ import {
   type WorkStore,
 } from '@topos/plugin-work';
 
-import {
-  createMemoryProposalExecutionPool,
-  createMemoryProposalWorkRuntime,
-  withMemoryProposalRecovery,
-} from '@/memory-work.js';
+type LegacyFixtureOptions = Omit<MemoryProposalWorkOptions, 'run'> & {
+  readonly registry: ReturnType<typeof createWorkExecutorRegistry>;
+};
+
+function createMemoryProposalWorkRuntime(options: LegacyFixtureOptions) {
+  const run = {} as RunContext;
+  const { registry, ...owned } = options;
+  const runtime = createOwnedMemoryProposalWorkRuntime({ ...owned, run });
+  const handle = memoryProposalWorkExecutorProvider.create({ run, config: {} as AgentConfig });
+  for (const [key, executor] of Object.entries(handle.executors) as readonly [
+    string,
+    import('@topos/plugin-work').WorkExecutor | undefined,
+  ][]) {
+    if (executor !== undefined) {
+      registry.register(key, executor);
+    }
+  }
+  return runtime;
+}
 
 const INPUT: MemoryOrganizerInput = {
   userText: '以后使用 pnpm',

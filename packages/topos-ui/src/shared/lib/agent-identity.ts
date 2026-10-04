@@ -14,12 +14,7 @@
  *     清单的三种动作，Windows 的 `PowerShell` 与 `Bash` 是同一件事——它们必须同色，
  *     否则色调就成了噪音而不是索引。
  */
-import {
-  PROCESS_KIND_LABELS,
-  mcpToolLabelOf,
-  toolLabelOf,
-  messageToolNameOf,
-} from './process-names.js';
+import { PROCESS_KIND_LABELS, toolLabelOf } from './process-names.js';
 
 /** 色调档位。**与 `tokens.css` 的 `--tone-*` 一一对应**，多一档少一档都要两边一起改。 */
 export const AGENT_TONES = [
@@ -194,7 +189,6 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   external_agent_inspect: { tone: 'violet', icon: 'telescope' },
   external_agent_wait: { tone: 'violet', icon: 'hourglass' },
   external_agent_cancel: { tone: 'violet', icon: 'circle-stop' },
-  connector_send: { tone: 'blue', icon: 'messages-square' },
   Read: { tone: 'blue', icon: 'file-text' },
   Write: { tone: 'amber', icon: 'file-pen' },
   Edit: { tone: 'amber', icon: 'square-pen' },
@@ -205,14 +199,6 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   BackgroundKill: { tone: 'violet', icon: 'circle-stop' },
   Glob: { tone: 'cyan', icon: 'file-search' },
   Grep: { tone: 'cyan', icon: 'search' },
-  Skill: { tone: 'rose', icon: 'puzzle' },
-  /*
-   * 与装载技能同一档色（都是技能那一摊），但**图标另给一个**：它是两件里唯一
-   * 往盘上写东西的（落点还在工作区之外的 `<home>/skills`，因此要过审批闸）。
-   * 同形同色会让"又装了一份新技能"混进"读了一次技能正文"的队列——与
-   * `memory_remove` 单独给 `eraser` 是同一条理由。
-   */
-  skill_install: { tone: 'rose', icon: 'download' },
   work_create: { tone: 'green', icon: 'list-checks' },
   work_update: { tone: 'green', icon: 'list-checks' },
   work_query: { tone: 'green', icon: 'list-checks' },
@@ -248,86 +234,32 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   artifact_read: { tone: 'green', icon: 'package-open' },
   artifact_search: { tone: 'green', icon: 'package-search' },
   blob_read: { tone: 'blue', icon: 'paperclip' },
-  image_describe: { tone: 'rose', icon: 'image' },
-  // 画图与看图同形不同色：图标闭集里只有 `image` 一枚，为一个工具新增键要同时动
-  // 闭集、`AgentIcon.tsx` 的 `Record` 与真实的 Lucide 组件三处，不成比例。
-  // 色调担起区分：看图是读、画图是写，与 `memory_search`/`memory_write` 同一条路数。
-  image_generate: { tone: 'violet', icon: 'image' },
   desktop_pet_install: { tone: 'violet', icon: 'package-check' },
   subagent_start: { tone: 'violet', icon: 'users-round' },
   subagent_wait: { tone: 'violet', icon: 'hourglass' },
   subagent_experts: { tone: 'violet', icon: 'telescope' },
   workflow_load: { tone: 'cyan', icon: 'workflow' },
   workflow_start: { tone: 'cyan', icon: 'workflow' },
-  // 与 `theme_list` 同规矩：同族共色，列清单那一件用族里已有的图标即可——
-  // 三件事在转录里靠中文名区分，不必为一次只读的枚举再占一枚图标。
   workflow_list: { tone: 'cyan', icon: 'workflow' },
   ask_user: { tone: 'amber', icon: 'message-question' },
-  /*
-   * 外观四件套。**整族独占 `indigo`**——九档色调里它此前一个工具都没占，而外观
-   * 恰恰是唯一一族「改的是用户这台机器长什么样」的工具。跟别人共色的话，用户扫
-   * 一屏过程时数不出「它到底动了几次我的界面」，而那正是他最想一眼看清的东西。
-   *
-   * 四枚图标各不相同，因为四件事的**不可逆程度**不一样：列是只读的，存只是多一份
-   * 草稿，而换主题与改排版会让屏幕当场变样。同形的话，「看了一眼有哪些主题」会混进
-   * 「把界面整个换掉」的队列——与 `memory_remove` 单独给 `eraser` 是同一条理由。
-   */
-  theme_list: { tone: 'indigo', icon: 'palette' },
-  theme_save: { tone: 'indigo', icon: 'pen-line' },
-  theme_apply: { tone: 'indigo', icon: 'paintbrush' },
-  theme_typography: { tone: 'indigo', icon: 'type' },
-  /*
-   * 知识库四件套（`@topos/plugin-wiki`）。
-   *
-   * **这一族没能独占一档色**，如实写在这里：九档色调此前已经全部有主，而为一族工具
-   * 扩闭集要同时动 `AGENT_TONES`、主题变量与样式三处。选 `blue` 是因为它在工具里
-   * 占得最少（只有 `Read` 与 `blob_read`），而三者的共同点恰好说得通——都是"取一份
-   * 已经存在的材料"。四组 `tone + icon` 的组合仍然各不相同，一屏过程里区分得开。
-   *
-   * 图标同样从闭集里取，不新增：新增一枚要同时动闭集、`AgentIcon.tsx` 的 `Record`
-   * 与真实的 Lucide 组件三处，为四个工具不成比例（`image_generate` 那条已经立过
-   * 这个先例）。四枚各不相同，因为四件事的**不可逆程度**不一样：看一眼是只读的，
-   * 建目录树只发生一次，收录只增不改，而整理会**改写 `gen/` 里已有的页面**。
-   */
-  wiki_init: { tone: 'blue', icon: 'list-tree' },
-  wiki_ingest: { tone: 'blue', icon: 'download' },
-  wiki_organize: { tone: 'blue', icon: 'notebook-pen' },
-  wiki_status: { tone: 'blue', icon: 'file-search' },
-  /*
-   * 定时任务四件套（`@topos/plugin-automation`）。
-   *
-   * **这一族同样没能独占一档色**（九档此前已全部有主，扩闭集要同时动 `AGENT_TONES`、
-   * 主题变量与样式三处）。选 `rose` 是因为它在工具里占得最少（`Skill` / `skill_install` /
-   * `image_describe` 三个），撞色的代价最小。
-   *
-   * 图标从闭集里取，不新增（与知识库那一族同一条理由），四枚各不相同，因为四件事的
-   * **不可逆程度**不一样：看一眼是只读的；建一条会让这台机器在没有人在场时自己动起来；
-   * 改一格可能把它从停用拨到启用；删掉之后那条任务与它的安排一起没了。
-   *
-   *  - `hourglass` 说的是"一件将来才会发生的事"，与
-   *    `subagent_wait` / `BackgroundOutput` 同形不同色——三者的共同点恰好说得通：
-   *    都是"现在还没有结果，等着"。
-   *  - 改与删跟 `memory_update` / `memory_remove` 取同一对图标，也是同一条理由：
-   *    删是四件里唯一会让盘上少一条的，同形同色会让它混进"又改了一格"的队列。
-   */
-  automation_create: { tone: 'rose', icon: 'hourglass' },
-  automation_list: { tone: 'rose', icon: 'list-checks' },
-  automation_update: { tone: 'rose', icon: 'square-pen' },
-  automation_delete: { tone: 'rose', icon: 'eraser' },
 };
 
-export function toolIdentityOf(name: string | undefined): AgentIdentity {
+export function toolIdentityOf(name: string | undefined, presentation?: unknown): AgentIdentity {
+  if (typeof presentation === 'object' && presentation !== null && !Array.isArray(presentation)) {
+    const value = presentation as Readonly<Record<string, unknown>>;
+    if (typeof value.title === 'string' && value.title.trim() !== '' && value.title.length <= 120) {
+      return { label: value.title, tone: toneOf(value.tone), icon: iconKeyOf(value.icon) };
+    }
+  }
   if (name === undefined) {
     return { label: '', tone: 'slate', icon: 'wrench' };
   }
-  const known = TOOL_IDENTITY[messageToolNameOf(name)];
+  const known = TOOL_IDENTITY[name];
   const label = toolLabelOf(name);
   if (known !== undefined) {
     return { label, ...known };
   }
-  return mcpToolLabelOf(name) === undefined
-    ? { label, tone: 'slate', icon: 'wrench' }
-    : { label, tone: 'indigo', icon: 'plug' };
+  return { label, tone: 'slate', icon: 'wrench' };
 }
 
 /**
@@ -338,6 +270,7 @@ export function processIdentityOf(row: {
   readonly kind: string;
   readonly name?: string | undefined;
   readonly expert?: string | undefined;
+  readonly uiPresentation?: unknown;
 }): AgentIdentity {
   if (row.kind === 'subagent') {
     return expertIdentityOf(row.name ?? '');
@@ -353,7 +286,7 @@ export function processIdentityOf(row: {
   if (row.kind === 'workflow') {
     return { label: row.name ?? '', tone: 'cyan', icon: 'workflow' };
   }
-  return toolIdentityOf(row.name);
+  return toolIdentityOf(row.name, row.uiPresentation);
 }
 
 /**
@@ -384,6 +317,7 @@ export function processTitle(row: {
   readonly kind: string;
   readonly name?: string | undefined;
   readonly preview?: string | undefined;
+  readonly uiPresentation?: unknown;
 }): string {
   if (row.kind === 'subagent') {
     /*

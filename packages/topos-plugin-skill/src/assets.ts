@@ -21,10 +21,8 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-import { USER_SKILLS_DIRNAME } from '@topos/core/protocol';
-import { overlaySource } from '@topos/core';
-
-import { createNodeSkillSource } from './source.js';
+import { overlaySkillSource } from './overlay.js';
+import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
 import type { SkillSource } from './ports.js';
 
 /**
@@ -49,7 +47,7 @@ export function createBuiltinSkills(): SkillSource {
 /** 第三方素材单独分发，不混入运行时内置资产及其领域无关审计。 */
 export function createPresetSkills(): SkillSource {
   const root = path.dirname(createRequire(import.meta.url).resolve('@topos/skills/package.json'));
-  return overlaySource(
+  return overlaySkillSource(
     createBuiltinSkills(),
     createNodeSkillSource({ dir: path.join(root, 'assets', 'skills') }),
   );
@@ -64,7 +62,7 @@ export function createPresetSkills(): SkillSource {
  * 不带 `users/<uid>/` 那一层——这与用户的表述一致（"安装在 `.topos` 文件夹内"），
  * 且默认就是单用户。
  *
- * 目录名走**协议层**那份常量（`USER_SKILLS_DIRNAME`）：宿主要往同一个地方装东西，
+ * 目录名走**本插件**那份常量（`USER_SKILLS_DIRNAME`）：本插件的多个入口要往同一个地方装东西，
  * 两处各抄一份字面量的后果**不报错**——装完了模型看不见。
  */
 export function createUserSkills(home: string): SkillSource {

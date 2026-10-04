@@ -9,7 +9,7 @@ import type {
   TeamBoardData,
 } from '@/features/conversation/model/index.js';
 import { PreviewOverlay } from '@/features/library/index.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';

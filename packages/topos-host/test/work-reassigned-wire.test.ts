@@ -43,26 +43,26 @@ import {
 } from '@topos/core';
 import {
   WORK_CONFIG_KEY,
+  createWorkExecutorScopeFromSlots,
   createWorkStoreFor,
   workStoreFor,
   workToolExtension,
   type WorkItem,
   type WorkStore,
+  type WorkExecutorScope,
 } from '@topos/plugin-work';
 import {
   TEAM_CONFIG_KEY,
   createMemberRegistry,
+  createTeamWorkExecutorProvider,
   memberAssignee,
   openBlackboard,
   teamToolExtension,
   teamWorkContribution,
   type MemberRegistry,
-  type MemberRegistryPool,
   type TeamConfig,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-
-import { createWorkRuntime, type WorkRuntime } from '@/work-executors.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -78,11 +78,11 @@ const TEAM: TeamConfig = {
 };
 
 const homes: string[] = [];
-const disposers: (() => void)[] = [];
+const disposers: (() => void | Promise<void>)[] = [];
 
 afterEach(async () => {
-  for (const dispose of disposers.splice(0)) {
-    dispose();
+  for (const dispose of disposers.splice(0).reverse()) {
+    await dispose();
   }
   await Promise.all(
     homes.splice(0).map((home) => rm(home, { recursive: true, force: true, maxRetries: 3 })),
@@ -157,15 +157,10 @@ const FAKE_RUNNER = {
     }),
 };
 
-/** 把一份名册包成池子：不管问哪条会话都交出它（产线那份按会话索引，形状一致）。 */
-function poolOf(members: MemberRegistry): MemberRegistryPool {
-  return { of: () => members, cancel: () => [], drop: () => undefined };
-}
-
 interface Bench {
   readonly run: RunContext;
   readonly transport: Gated;
-  readonly runtime: WorkRuntime;
+  readonly runtime: WorkExecutorScope;
   readonly members: MemberRegistry;
   /** 派发层与发布层都包过的**那一份**（产线上执行体与收尾器用的就是它）。 */
   readonly store: WorkStore;
@@ -202,42 +197,57 @@ async function makeBench(options: { readonly withExperts: boolean }): Promise<Be
 
   const members = createMemberRegistry();
   const problems: string[] = [];
-  const runtime = createWorkRuntime({
-    run,
-    cwd: workspace.scope.root,
-    env: {},
-    shell: ['/bin/sh', '-c'],
-    runner: FAKE_RUNNER,
-    blobs: process.blobs,
-    emit: () => undefined,
-    members,
-    onProblem: (message) => problems.push(message),
-  });
-
   const team: TeamRuntimeConfig = {
     actor: { team: TEAM.name, role: 'leader' },
     config: TEAM,
-    members: poolOf(members),
+    execution: {},
     ...(options.withExperts ? { experts: workspace.experts } : {}),
   };
-  const config: AgentConfig = {
+  const baseConfig: AgentConfig = {
     modelName: 'topos-test-model',
     deploymentMode: 'workspace-write',
     requiredEnforcement: 'full',
     transport,
     retry: { baseDelayMs: 0, sleep: async () => {} },
+    events: (event) => {
+      if (event.type === 'notice') {
+        problems.push(event.message);
+      }
+    },
     extensions: {
       [WORK_CONFIG_KEY]: {
         // **裸的那一份**：`workStoreFor` 会在它外面包发布层与派发层，而执行体注册表
         // 必须接在派发层上——直接把包过的塞回去就成了一个自己派自己的环。
         store: createWorkStoreFor(run),
-        executors: runtime.registry,
         ...teamWorkContribution(team),
       },
       [TEAM_CONFIG_KEY]: team,
     },
     toolExtensions: [workToolExtension(), teamToolExtension()],
   } as AgentConfig;
+  const runtime = await createWorkExecutorScopeFromSlots(
+    {
+      consumers: () => [
+        {
+          owner: { id: '@topos/plugin-team', version: '0.0.1', generation: 1 },
+          value: () => createTeamWorkExecutorProvider(() => members),
+          release() {},
+        },
+      ],
+    },
+    { run, config: baseConfig, onStalled: () => undefined },
+  );
+  disposers.push(() => runtime.close());
+  const config: AgentConfig = {
+    ...baseConfig,
+    extensions: {
+      ...baseConfig.extensions,
+      [WORK_CONFIG_KEY]: {
+        ...(baseConfig.extensions?.[WORK_CONFIG_KEY] as object),
+        executorAccess: runtime.registry,
+      },
+    },
+  };
 
   const agent: Agent = createAgent(run, config);
   runtime.ready(agent, config);

@@ -1,29 +1,38 @@
-import type { PluginScopeIdentity, PluginScopeKind } from '@topos/plugin-node-api';
+import type { PluginDataScopeKind, PluginScopeKind } from '@topos/plugin-node-api';
+
+export interface ScopeEpochIdentity {
+  readonly kind: PluginScopeKind | PluginDataScopeKind;
+  readonly id: string;
+  readonly epoch: number;
+}
 
 export class ScopeExpiredError extends Error {
   readonly code = 'SCOPE_EXPIRED';
 
-  constructor(scope: PluginScopeIdentity) {
+  constructor(scope: ScopeEpochIdentity) {
     super(`作用域 ${scope.kind}:${scope.id} 已失效。`);
     this.name = 'ScopeExpiredError';
   }
 }
 
 export interface ScopeEpochHandle {
-  assertActive(): PluginScopeIdentity;
+  assertActive(): ScopeEpochIdentity;
 }
 
 export interface ScopeEpochController {
-  readonly current: PluginScopeIdentity;
+  readonly current: ScopeEpochIdentity;
   handle(): ScopeEpochHandle;
-  expire(): PluginScopeIdentity;
+  expire(): ScopeEpochIdentity;
 }
 
-export function createScopeEpoch(kind: PluginScopeKind, id: string): ScopeEpochController {
+export function createScopeEpoch(
+  kind: PluginScopeKind | PluginDataScopeKind,
+  id: string,
+): ScopeEpochController {
   let epoch = 0;
   let active = true;
 
-  function identity(): PluginScopeIdentity {
+  function identity(): ScopeEpochIdentity {
     return Object.freeze({ kind, id, epoch });
   }
 

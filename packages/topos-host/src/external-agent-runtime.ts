@@ -1,36 +1,19 @@
 import { isProcessAlive } from './process-alive.js';
 import { handoffAuthorizer } from './external-handoff-approval.js';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { openSessionContext, type AgentEvent } from '@topos/core';
 import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
 import {
-  createExternalService,
-  createExternalMonitor,
-  externalMessageEvent,
-  createExternalRecovery,
-  cleanupExternalResources,
-  createExternalSessionPool,
-  createExternalAdapters,
-  createDirectSubmitter,
-  createConversationSubmitter,
-  createExternalMemberTaskRunner,
-  createExternalProfileQueries,
   externalAuditEvent,
+  externalMessageEvent,
   recordExternalCheck,
-  recoverExternalPresentation,
-  readExternalConfig,
-  type ExternalTask,
-  type AgentProfile,
-  type ProviderEvent,
   type ConversationCommand,
+  type ExternalHostFacade,
+  type ExternalRuntimePlatformPort,
+  type ExternalTask,
+  type ProviderEvent,
 } from '@topos/plugin-external-agent';
-import {
-  createNodeWorkspaceManager,
-  openConfiguredMessageBridge,
-  resolveExternalProgram,
-} from '@topos/plugin-external-agent/node';
-import { createNodeProcessSupervisor } from '@topos/plugin-node-api/node';
+import type { ExternalOwnedRuntimeOptions } from '@topos/plugin-external-agent/node';
 import type { ToposHost } from './host.js';
 import { setExternalQueue } from './external-agent-queue.js';
 import {
@@ -39,83 +22,73 @@ import {
   abortConversationSubmissions,
 } from './external-conversation.js';
 import { createExternalPresentation } from './external-presentation.js';
+import { createPluginProcessScope } from './plugin-process-scope.js';
 
-const runtimes = new WeakMap<ToposHost, ReturnType<typeof createRuntime>>();
+const runtimes = new WeakMap<ToposHost, ExternalHostFacade>();
+
+export function externalRuntimeIfOpen(host: ToposHost): ExternalHostFacade | undefined {
+  return runtimes.get(host);
+}
+
 export function externalRuntimeFor(host: ToposHost) {
-  let runtime = runtimes.get(host);
+  const runtime = externalRuntimeIfOpen(host);
   if (runtime === undefined) {
-    runtime = createRuntime(host);
-    runtimes.set(host, runtime);
+    throw new Error('插件运行时的 user lifecycle 尚未激活。');
   }
   return runtime;
 }
 export async function closeExternalRuntime(host: ToposHost): Promise<void> {
-  await runtimes.get(host)?.close();
+  const { closeHostPluginDataScopes } = await import('./plugin-data-scopes.js');
+  await closeHostPluginDataScopes(host);
 }
 
-/** 同步销毁宿主时启动外部运行器清理，并保留失败日志。 */
-export function disposeExternalRuntime(host: ToposHost): void {
-  void closeExternalRuntime(host).catch((error) =>
-    process.stderr.write(`外部运行器清理失败：${String(error)}\n`),
-  );
+export function externalRuntimePlatformPort(host: ToposHost): ExternalRuntimePlatformPort {
+  return Object.freeze({
+    open: () => externalRuntimeOptions(host),
+    publish(runtime: ExternalHostFacade) {
+      runtimes.set(host, runtime);
+      return () => {
+        if (runtimes.get(host) === runtime) {
+          runtimes.delete(host);
+        }
+      };
+    },
+  });
 }
 
-function createRuntime(host: ToposHost) {
-  const supervisor =
-    host.processSupervisor ??
-    createNodeProcessSupervisor({ resolveProgram: resolveExternalProgram });
-  const env = externalEnvironment(host);
+function externalRuntimeOptions(host: ToposHost): ExternalOwnedRuntimeOptions {
   const workJournals = new Map<string, ServerJournal>();
   const taskJournals = new Map<string, ServerJournal>();
-  const sessions = hostSessionPool(host);
-  const openSession = sessions.open;
-  /*
-   * **一份执行体，两条消费路径。**
-   *
-   * 对话里被 @ 出来的外部 Agent 走 `service`；团队里那位交给本机命令行的成员走
-   * `agent-delegate.ts`。两边共用同一份进程监督器与同一批 adapter，于是宿主收场时
-   * `supervisor.dispose()` 收得干净——各造一份的话，成员起的那些进程没有任何人认得。
-   */
-  const adapters = createExternalAdapters(supervisor, env);
-  const monitor = createExternalMonitor(
-    host.lifecycleId,
-    (workspaceId) => service.manager.repository.list(undefined, workspaceId),
-    (workspaceId, version) => host.emitExternalMonitor(workspaceId, version),
-  );
+  const openSession = async (workspaceId: string, sessionId: string) =>
+    openSessionContext(await host.workspaceOf(workspaceId), { sessionId });
   const presentation = createExternalPresentation({
     openSession,
     emit: (task, event) => emitConversationFrame(host, task, event),
   });
-  const service = createExternalService({
+  const processScope =
+    host.processSupervisor === undefined
+      ? undefined
+      : createPluginProcessScope(host.processSupervisor);
+  return {
     context: host.process,
     userId: host.userId,
     lifecycleId: host.lifecycleId,
     pid: host.pid,
+    env: host.env,
+    ...(processScope === undefined
+      ? {}
+      : { processes: { access: processScope.access, close: () => processScope.close() } }),
     ownerAlive: isProcessAlive,
-    workspace: createNodeWorkspaceManager({
-      root: path.join(host.process.home, 'external-agent', 'worktrees'),
-      docs: host.process.docs,
-      supervisor,
-      env,
-    }),
-    adapters,
-    bridgeFactory: (handler) => openConfiguredMessageBridge(handler, env),
+    openWorkspace: (workspaceId) => host.workspaceOf(workspaceId),
+    openSession,
     authorizeHandoff: handoffAuthorizer(host),
     publishedMessage: publishedMessageEmitter(host),
-    openSession,
     observeExecution: presentation.observe,
     resultReady: presentation.complete,
-    emitWork(task) {
-      let journal = workJournals.get(task.ownerSessionId);
-      if (journal === undefined) {
-        journal = createServerJournal({ runId: randomUUID() });
-        workJournals.set(task.ownerSessionId, journal);
-      }
-      const target = journal;
-      return (event) => host.emitFrame(task.ownerSessionId, target.event(event));
-    },
+    presentationRecovery: presentation,
+    emitMonitor: (workspaceId, version) => host.emitExternalMonitor(workspaceId, version),
+    emitWork: (task) => workEventSink(host, workJournals, task),
     notify: (task, event) => {
-      monitor.record(task);
       if (
         task.delivery === 'conversation' &&
         (event?.kind === 'error' || event?.kind === 'terminal')
@@ -125,63 +98,29 @@ function createRuntime(host: ToposHost) {
       emitExternalTask(host, taskJournals, task, event);
     },
     audit: (task, action, outcome) => auditExternalTask(host, task, action, outcome),
-  });
-  const profiles = async () => (await readExternalConfig(host.process.docs)).profiles;
-  const profileQueries = hostProfileQueries(host, supervisor, env, profiles);
-  const recovery = createExternalRecovery(() =>
-    recoverExternalPresentation(service.manager, presentation, (task, error) =>
-      process.stderr.write(`外部任务 ${task.id} 的文件与过程恢复未完成：${String(error)}\n`),
-    ),
-  );
-  let closing: Promise<void> | undefined;
-  return {
-    ...service,
-    monitor,
-    adapters,
-    memberTaskRunner: createExternalMemberTaskRunner(service.manager),
-    openSession,
-    get ready() {
-      return recovery.ready;
+    recordAvailability: async (availability, profile) => {
+      const saved = await recordExternalCheck(host.process.docs, availability, profile);
+      return saved.checks.find((check) => check.profileId === profile.id) ?? availability;
     },
-    submit: createDirectSubmitter(service.manager, profiles),
-    submitConversation: createConversationSubmitter(
-      service.manager,
-      profiles,
-      createConversationChild,
-    ),
-    ...profileQueries,
-    close(): Promise<void> {
-      closing ??= cleanupExternalResources([
-        () => recovery.close(),
-        () => abortConversationSubmissions(host),
-        () => service.manager.dispose(),
-        () => supervisor.dispose(),
-        () => sessions.close(),
-        () => workJournals.clear(),
-        () => taskJournals.clear(),
-        () => service.clearCaches(),
-      ]);
-      return closing;
+    recoveryFailed: (taskId, error) =>
+      process.stderr.write(`外部任务 ${taskId} 的文件与过程恢复未完成：${String(error)}\n`),
+    createConversationChild,
+    async abortConversations() {
+      await abortConversationSubmissions(host);
+      workJournals.clear();
+      taskJournals.clear();
     },
   };
 }
 
-function hostProfileQueries(
-  host: ToposHost,
-  supervisor: ReturnType<typeof createNodeProcessSupervisor>,
-  environment: Readonly<Record<string, string>>,
-  profiles: () => Promise<readonly AgentProfile[]>,
-) {
-  return createExternalProfileQueries({
-    profiles,
-    supervisor,
-    environment,
-    cwd: host.process.home,
-    async record(availability, profile) {
-      const saved = await recordExternalCheck(host.process.docs, availability, profile);
-      return saved.checks.find((check) => check.profileId === profile.id) ?? availability;
-    },
-  });
+function workEventSink(host: ToposHost, journals: Map<string, ServerJournal>, task: ExternalTask) {
+  let journal = journals.get(task.ownerSessionId);
+  if (journal === undefined) {
+    journal = createServerJournal({ runId: randomUUID() });
+    journals.set(task.ownerSessionId, journal);
+  }
+  const target = journal;
+  return (event: AgentEvent) => host.emitFrame(task.ownerSessionId, target.event(event));
 }
 
 function publishedMessageEmitter(host: ToposHost) {
@@ -254,17 +193,4 @@ async function auditExternalTask(
   outcome: 'approved' | 'denied' | 'succeeded' | 'failed',
 ) {
   await host.security.noteGovernance(externalAuditEvent(task, action, outcome));
-}
-
-function hostSessionPool(host: ToposHost) {
-  return createExternalSessionPool({
-    openWorkspace: (workspaceId) => host.workspaceOf(workspaceId),
-    openSession: (workspace, sessionId) => openSessionContext(workspace, { sessionId }),
-  });
-}
-
-function externalEnvironment(host: ToposHost): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(host.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
-  );
 }

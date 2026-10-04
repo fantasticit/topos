@@ -60,7 +60,11 @@
       ],
       "backgroundServices": [],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ]
     }
   },
   "description": "Topos 子代理：上下文防火墙——账本、投递、子会话驱动与三件套工具",

@@ -32,9 +32,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { DEFAULT_OUTPUT_DIRNAME } from '@topos/plugin-artifact';
+import artifactPlugin from '@test-plugin/artifact';
 import { applyWorkOperation, createWorkStore } from '@topos/plugin-work';
+import workPlugin from '@test-plugin/work';
+import teamPlugin from '@test-plugin/team';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { contributionsOf } from './plugin-contribution-fixture.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -177,6 +181,11 @@ interface Outcome {
  */
 async function runWithTeam(): Promise<Outcome> {
   const transport = dispatchesToMember();
+  const pluginContributions = await contributionsOf([
+    { id: '@topos/plugin-artifact', module: artifactPlugin },
+    { id: '@topos/plugin-work', module: workPlugin },
+    { id: '@topos/plugin-team', module: teamPlugin },
+  ]);
   const started: string[] = [];
   let status = '';
   let workspaceRoot = '';
@@ -232,7 +241,7 @@ async function runWithTeam(): Promise<Outcome> {
       const at = path.join(workspaceRoot, DEFAULT_OUTPUT_DIRNAME, MEMBER_ARTIFACT);
       published = existsSync(at) ? readFileSync(at, 'utf8') : '';
     },
-    { transport, env: { TOPOS_TEAM: TEAM } },
+    { transport, env: { TOPOS_TEAM: TEAM }, pluginContributions },
   );
   return { requests: transport.requests, members: started, status, published };
 }

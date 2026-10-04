@@ -53,10 +53,10 @@
       "en": "Review my code, identify potential performance issues and security vulnerabilities"
     }
   ],
-  "skills": [
-    "./skills/browser-use",
-    "./skills/frontend-dev",
-    "./skills/fullstack-dev"
-  ],
-  "avatar": "avatars/expert.png"
+  "avatar": "avatars/expert.png",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/browser-use", "skills/frontend-dev", "skills/fullstack-dev"]
+    }
+  }
 }

@@ -39,9 +39,11 @@ function declaredSkills(): DeclaredSkill[] {
       continue;
     }
     const manifest = JSON.parse(readFileSync(path.join(root, 'expert.json'), 'utf8')) as {
-      skills?: readonly string[];
+      extensions?: {
+        readonly '@topos/plugin-skill'?: { readonly directories?: readonly string[] };
+      };
     };
-    for (const one of manifest.skills ?? []) {
+    for (const one of manifest.extensions?.['@topos/plugin-skill']?.directories ?? []) {
       const dir = path.resolve(root, one);
       found.push({ name: `${pkg}/${path.basename(dir)}`, dir });
     }

@@ -1,7 +1,7 @@
 /**
  * 组合根 · agent（运行层）。
  *
- * 这是 P1~P3 全部接缝的汇合点：进程层的端点与沙箱、工作区层的提示词与技能、
+ * 这是 P1~P3 全部接缝的汇合点：进程层的端点与沙箱、工作区层的提示词与扩展资产、
  * 会话层的日志、运行层的中止信号与工具面，在这里被装成一次真的能跑的运行。
  *
  * 四处装配决定写在这里，因为它们最容易被当成"细节"而丢掉：
@@ -29,7 +29,13 @@ import type {
 import type { PromptContext, PromptSectionOverride } from '../prompt/index.js';
 import { recordSystemPrompt } from '../prompt/index.js';
 import { defaultToolKind, oneShotClaim, runAgentLoop } from '../loop/index.js';
-import type { ClaimSource, LoopRunResult, ToolKindResolver } from '../loop/index.js';
+import type {
+  AgentEventSink,
+  ClaimSource,
+  LoopRunResult,
+  ToolKindResolver,
+} from '../loop/index.js';
+import { toolPresentationReceiptEvent } from '../protocol/tool-presentation.js';
 import { createApprovalGate } from '../security/index.js';
 import type {
   ApprovalGate,
@@ -141,7 +147,7 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly systemPrompt?: boolean | undefined;
   /** 本次用的模型档案 id（`config.json` 里那条）。只为落进日志，不参与装配。 */
   readonly modelProfileId?: string | undefined;
-  /** 缓存断点②的内容（技能清单一类**会话内不变**的元数据）。 */
+  /** 缓存断点②的内容（扩展清单一类**会话内不变**的元数据）。 */
   readonly metadata?: readonly string[] | undefined;
   readonly maxTurns?: number | undefined;
   readonly maxToolFailures?: number | undefined;
@@ -342,6 +348,41 @@ async function recordRunTools(run: RunContext, suite: ToolSuite): Promise<void> 
   ]);
 }
 
+/**
+ * 模型流在工具真正执行前就会发 `tool.pending`，那一层只认工具名。
+ * 在最终工具表确定后装饰同一个事件出口，在首次工具帧之后追加通用展示物化回执。
+ * 冻结的工具事件载荷一个字段也不改；这里也不解释 title/tone/icon 或按名字猜所有者。
+ */
+function presentedEventSink(
+  sink: AgentEventSink | undefined,
+  tools: readonly Tool[],
+): AgentEventSink | undefined {
+  if (sink === undefined) {
+    return undefined;
+  }
+  const presentations = new Map(
+    tools.flatMap((tool) =>
+      tool.uiPresentation === undefined ? [] : [[tool.name, tool.uiPresentation] as const],
+    ),
+  );
+  const presented = new Set<string>();
+  return (event) => {
+    sink(event);
+    if (
+      (event.type === 'tool.pending' ||
+        event.type === 'tool.started' ||
+        event.type === 'tool.finished') &&
+      !presented.has(event.callId)
+    ) {
+      const uiPresentation = presentations.get(event.name);
+      if (uiPresentation !== undefined) {
+        presented.add(event.callId);
+        sink(toolPresentationReceiptEvent({ callId: event.callId, uiPresentation }));
+      }
+    }
+  };
+}
+
 export function createAgent(run: RunContext, config: AgentConfig): Agent {
   assertActive(run, `装配运行 ${run.runId} 的 agent`);
   const suite = createToolSuite(run, config);
@@ -355,7 +396,6 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * `@topos/plugin-work` / `-subagent` / `-team`，由组合根写进 `agentExtensions`。
    */
   const installed = installAgentExtensions({ run, config, suite }, config.agentExtensions ?? []);
-  const model = modelClientOf(run, config);
   /**
    * **循环拿的必须是合并过的那一份。**
    *
@@ -389,6 +429,10 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
     config.expert?.toolNames,
     config.optionalExpertToolNames,
   );
+  const events = presentedEventSink(config.events, loopSuite.tools);
+  const runtimeConfig: AgentConfig =
+    events === config.events ? config : { ...config, ...(events === undefined ? {} : { events }) };
+  const model = modelClientOf(run, runtimeConfig);
   const gate = approvalGateOf(run, config, loopSuite.tools);
 
   return Object.freeze({
@@ -437,7 +481,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
          */
         return await runLoop(
           run,
-          config,
+          runtimeConfig,
           model,
           gate,
           loopSuite,

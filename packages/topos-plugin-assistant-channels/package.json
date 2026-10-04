@@ -24,7 +24,17 @@
     "declares": {
       "tools": [
         {
-          "id": "connector_send"
+          "id": "connector_send",
+          "title": "发送消息",
+          "icon": {
+            "kind": "symbol",
+            "name": "messages-square"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
         }
       ],
       "prompts": [],

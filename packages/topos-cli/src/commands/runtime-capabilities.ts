@@ -111,6 +111,7 @@ export async function capabilitiesOf(
   options: TurnRunOptions,
   ask: InputResponder,
   emit: AgentEventSink,
+  enabledPluginIds?: ReadonlySet<string>,
 ): Promise<Partial<AgentConfig>> {
   const env = options.env ?? {};
   const workspace = run.session.workspace;
@@ -123,6 +124,7 @@ export async function capabilitiesOf(
    * 同一条命令的理解会分叉。
    */
   const shell = resolveAgentShell({ platform: process.platform, env });
+  const agentEnv = buildAgentProcessEnv({ platform: process.platform, env });
   /*
    * **命令能力在会话开始前判**（`topos-windows-runnable` D-W5）。
    *
@@ -157,11 +159,17 @@ export async function capabilitiesOf(
    * 用的名单少了插件带来的那些——两种都不响。
    */
   const experts = await expertSuiteOf(workspace, options.pluginExperts ?? []);
-  const team = await teamSuiteOf(workspace, env, experts.source);
-  const pluginRun = await materializePluginRunContributions(options.pluginContributions, {
-    workspace,
-    expertPackages: experts.packages,
-  });
+  const team = capabilityEnabled(env, ENV_KEYS.team)
+    ? await teamSuiteOf(workspace, env, experts.source)
+    : undefined;
+  const pluginRun = await materializePluginRunContributions(
+    options.pluginContributions,
+    {
+      workspace,
+      expertPackages: experts.packages,
+    },
+    enabledPluginIds,
+  );
   return {
     extraTools: [],
     /*
@@ -174,6 +182,13 @@ export async function capabilitiesOf(
       work,
       team,
       options.lifecycleId ?? LIFECYCLE_ID,
+      {
+        runner: workspace.process.runner,
+        blobs: workspace.process.blobs,
+        cwd: workspace.scope.root,
+        env: agentEnv,
+        shell: shell.argv,
+      },
       options.maxTurns ?? DEFAULT_TURN_BUDGET,
       experts,
       // 配置口袋与提示词变量由同一次 run 贡献原子产出，不能分两条协议读取。
@@ -236,7 +251,7 @@ export async function capabilitiesOf(
      * 只减去说得清为什么要减的那些。**凭证仍然一个都不下发**（`topos-sandbox` D10）
      * ——命令行的唯一配置入口就是 `TOPOS_MODEL_API_KEY`，它真的躺在宿主环境里。
      */
-    env: buildAgentProcessEnv({ platform: process.platform, env }),
+    env: agentEnv,
   };
 }
 

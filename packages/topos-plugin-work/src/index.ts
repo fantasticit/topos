@@ -102,7 +102,9 @@ export {
  */
 export {
   DISPATCHABLE_ASSIGNEE_KINDS,
+  WORK_EXECUTOR_SLOT,
   createWorkExecutorRegistry,
+  createWorkExecutorScopeFromSlots,
   decideWorkDispatch,
   dispatchKeyOf,
   isDispatchableAssignee,
@@ -114,8 +116,15 @@ export {
   type WorkDispatchDecision,
   type WorkDispatchOutcome,
   type WorkExecutor,
+  type WorkExecutorAccess,
   type WorkExecutorRegistry,
   type WorkExecutorRegistryOptions,
+  type WorkExecutorProvider,
+  type WorkExecutorProviderContext,
+  type WorkExecutorProviderHandle,
+  type WorkExecutorScope,
+  type WorkExecutorSlotOptions,
+  WorkExecutorScopeExpiredError,
 } from './executors.js';
 
 /**
@@ -184,6 +193,8 @@ export {
   workConfigOf,
   workInjectionInterceptor,
   workPromptDir,
+  readyWorkRuntime,
+  workRunContribution,
   workStoreFor,
   workToolExtension,
   type WorkConfig,

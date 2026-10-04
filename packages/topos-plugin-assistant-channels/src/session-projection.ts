@@ -7,8 +7,9 @@ import { assistantRoutingStore, assistantStore } from './assistant-store.js';
 export const ASSISTANT_SESSION_PROJECTION = 'assistant-channels.sessions';
 export const ASSISTANT_CONNECTOR_SLOT = '@topos/plugin-assistant-channels.connectors';
 
-function providersOf(values: readonly { readonly value: unknown }[]): readonly ConnectorProvider[] {
-  return values.map(({ value }) => {
+function providersOf(values: readonly { value(): unknown }[]): readonly ConnectorProvider[] {
+  return values.map((lease) => {
+    const value = lease.value();
     assertConnectorProvider(value);
     return value;
   });

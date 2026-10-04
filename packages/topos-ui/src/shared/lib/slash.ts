@@ -57,35 +57,6 @@ export function resolveSlash(line: string, commands: readonly SlashCommand[]): S
 }
 
 /**
- * **历史渲染用的命令表，恒空。**
- *
- * 不是"暂时还没接上"，是裁决（design §3 桌面端一节）：`skillCapsuleOf` 决定的是
- * 一条**已经发生过的**用户消息在转录里长什么样，而它必须与"此刻装着哪些插件"无关。
- * 接上活表的后果是同一条历史在装 / 不装某插件时渲染成两样——一次是技能芯片，
- * 一次是裸文本——且不会有任何一处报错。
- */
-const HISTORY_COMMANDS: readonly SlashCommand[] = [];
-
-/**
- * 老日志里那种 `/<技能> 正文` 的胶囊。
- *
- * **签名上没有命令表**，那是上面那条裁决的结构保证：调用方连"把活表递进来"这个
- * 动作都做不出来。要看输入时的判定，走 `resolveSlash` / `slashSubmissionOf`。
- */
-export function skillCapsuleOf(
-  text: string,
-): { readonly skillId: string; readonly rest: string } | undefined {
-  const slash = resolveSlash(text, HISTORY_COMMANDS);
-  if (slash.kind !== 'unregistered') {
-    return undefined;
-  }
-  return {
-    skillId: slash.name,
-    rest: slash.text.slice(`/${slash.name}`.length).trim(),
-  };
-}
-
-/**
  * 这一刻真正生效的命令表。
  *
  * **与动态保留名撞名的命令整条不装**。这一道判定在**界面这一侧**再做一次，不是与

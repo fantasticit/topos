@@ -1,6 +1,6 @@
 import type { AppState } from '@/app/composition/app-state.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
-import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
+import { type LaunchpadAsset } from '@/features/launchpad/model/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';

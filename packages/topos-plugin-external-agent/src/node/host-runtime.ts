@@ -1,0 +1,267 @@
+import path from 'node:path';
+
+import type { ProcessContext, WorkspaceContext } from '@topos/core';
+import type { PluginProcessAccess, ProcessSupervisor } from '@topos/plugin-node-api';
+
+import { createExternalAdapters } from '../adapters.js';
+import type { AgentAvailability } from '../check.js';
+import { readExternalConfig } from '../config.js';
+import { createConversationSubmitter } from '../conversation.js';
+import { createDirectSubmitter } from '../direct.js';
+import { resumeExternalDelivery } from '../delivery-resolution.js';
+import { createExternalMemberTaskRunner } from '../member-task-runner.js';
+import { createExternalMonitor } from '../monitor.js';
+import type { AgentProfile } from '../ports.js';
+import { createExternalProfileQueries } from '../profile-queries.js';
+import {
+  recoverExternalPresentation,
+  type ExternalPresentationRecoveryPort,
+} from '../presentation-recovery.js';
+import {
+  cleanupExternalResources,
+  createExternalRecovery,
+  createExternalSessionPool,
+} from '../runtime-lifecycle.js';
+import { createExternalService, type ExternalServiceOptions } from '../service.js';
+import type { ConversationCommand } from '../conversation.js';
+import { changeExternalQueue, type ExternalQueueAction } from '../task-queue.js';
+import { openConfiguredMessageBridge } from './message-bridge-config.js';
+import { createNodeProcessSupervisor } from './supervisor.js';
+import { createNodeWorkspaceManager } from './workspace.js';
+
+type ServicePorts = Pick<
+  ExternalServiceOptions,
+  | 'userId'
+  | 'lifecycleId'
+  | 'pid'
+  | 'ownerAlive'
+  | 'authorizeHandoff'
+  | 'publishedMessage'
+  | 'openSession'
+  | 'observeExecution'
+  | 'resultReady'
+  | 'emitWork'
+  | 'notify'
+  | 'audit'
+>;
+
+export interface ExternalOwnedRuntimeOptions extends ServicePorts {
+  readonly context: ProcessContext;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** 组合根裁剪过的插件进程作用域；关闭只回收本插件启动的进程。 */
+  readonly processes?:
+    | {
+        readonly access: PluginProcessAccess;
+        close(): void | Promise<void>;
+      }
+    | undefined;
+  readonly openWorkspace: (workspaceId: string) => Promise<WorkspaceContext>;
+  readonly emitMonitor: (workspaceId: string, version: number) => void;
+  readonly abortConversations: () => void | Promise<void>;
+  readonly recordAvailability?: (
+    availability: AgentAvailability,
+    profile: AgentProfile,
+  ) => Promise<AgentAvailability>;
+  readonly recoveryFailed: (taskId: string, error: unknown) => void;
+  readonly presentationRecovery: ExternalPresentationRecoveryPort;
+  readonly createConversationChild: (request: ConversationCommand) => Promise<string>;
+}
+
+/** 外部 Agent 的长生命周期 runtime 由 owner 构造；组合根只实现这里列出的窄端口。 */
+export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions) {
+  const processes = ownedProcessAccess(options.processes);
+  const supervisor = processes.supervisor;
+  const environment = cleanEnvironment(options.env);
+  const sessions = createExternalSessionPool({
+    openWorkspace: options.openWorkspace,
+    openSession: (workspace, sessionId) => options.openSession(workspace.workspaceId, sessionId),
+  });
+  const adapters = createExternalAdapters(supervisor, environment);
+  // monitor 的回调与 service.notify 相互引用，必须分两步结线。
+  // eslint-disable-next-line prefer-const
+  let service!: ReturnType<typeof createExternalService>;
+  const monitor = createExternalMonitor(
+    options.lifecycleId,
+    (workspaceId) => service.manager.repository.list(undefined, workspaceId),
+    options.emitMonitor,
+  );
+  service = createExternalService({
+    context: options.context,
+    userId: options.userId,
+    lifecycleId: options.lifecycleId,
+    pid: options.pid,
+    ownerAlive: options.ownerAlive,
+    workspace: createNodeWorkspaceManager({
+      root: path.join(options.context.home, 'external-agent', 'worktrees'),
+      docs: options.context.docs,
+      supervisor,
+      env: environment,
+    }),
+    adapters,
+    bridgeFactory: (handler) => openConfiguredMessageBridge(handler, environment),
+    ...(options.authorizeHandoff === undefined
+      ? {}
+      : { authorizeHandoff: options.authorizeHandoff }),
+    ...(options.publishedMessage === undefined
+      ? {}
+      : { publishedMessage: options.publishedMessage }),
+    openSession: sessions.open,
+    ...(options.observeExecution === undefined
+      ? {}
+      : { observeExecution: options.observeExecution }),
+    ...(options.resultReady === undefined ? {} : { resultReady: options.resultReady }),
+    emitWork: options.emitWork,
+    notify: (task, event) => {
+      monitor.record(task);
+      options.notify(task, event);
+    },
+    audit: options.audit,
+  });
+  const profiles = async () => (await readExternalConfig(options.context.docs)).profiles;
+  const recovery = createExternalRecovery(() =>
+    recoverExternalPresentation(service.manager, options.presentationRecovery, (task, error) =>
+      options.recoveryFailed(task.id, error),
+    ),
+  );
+  const queries = createExternalProfileQueries({
+    profiles,
+    supervisor,
+    environment,
+    cwd: options.context.home,
+    ...(options.recordAvailability === undefined ? {} : { record: options.recordAvailability }),
+  });
+  let closing: Promise<void> | undefined;
+  return Object.freeze({
+    ...service,
+    monitor,
+    adapters,
+    memberTaskRunner: createExternalMemberTaskRunner(service.manager),
+    openSession: sessions.open,
+    profiles,
+    closeSession: sessions.closeSession,
+    closeWorkspace: sessions.closeWorkspace,
+    get ready() {
+      return recovery.ready;
+    },
+    submit: createDirectSubmitter(service.manager, profiles),
+    submitConversation: createConversationSubmitter(
+      service.manager,
+      profiles,
+      options.createConversationChild,
+    ),
+    ...queries,
+    close(): Promise<void> {
+      closing ??= cleanupExternalResources([
+        () => recovery.close(),
+        options.abortConversations,
+        () => service.manager.dispose(),
+        processes.close,
+        () => sessions.close(),
+        () => service.clearCaches(),
+      ]);
+      return closing;
+    },
+  });
+}
+
+export type ExternalOwnedRuntime = ReturnType<typeof createExternalOwnedRuntime>;
+
+/** Host 只拿用例级端口；领域 manager、adapter 与资源关闭权留在插件生命周期内。 */
+export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
+  return Object.freeze({
+    get ready() {
+      return runtime.ready;
+    },
+    list: () => runtime.list(),
+    check: (profileId: string) => runtime.check(profileId),
+    readMonitor: (...args: Parameters<typeof runtime.monitor.read>) =>
+      runtime.monitor.read(...args),
+    listTasks: (...args: Parameters<typeof runtime.manager.repository.list>) =>
+      runtime.manager.repository.list(...args),
+    getTask: (...args: Parameters<typeof runtime.manager.repository.get>) =>
+      runtime.manager.repository.get(...args),
+    patchTask: (...args: Parameters<typeof runtime.manager.repository.patch>) =>
+      runtime.manager.repository.patch(...args),
+    readTaskInput: (...args: Parameters<typeof runtime.manager.options.journal.text>) =>
+      runtime.manager.options.journal.text(...args),
+    readTaskLog: (...args: Parameters<typeof runtime.manager.options.journal.read>) =>
+      runtime.manager.options.journal.read(...args),
+    appendTaskEvent: (...args: Parameters<typeof runtime.manager.options.journal.append>) =>
+      runtime.manager.options.journal.append(...args),
+    workForTask: (...args: Parameters<typeof runtime.manager.options.work>) =>
+      runtime.manager.options.work(...args),
+    cancelTask: (...args: Parameters<typeof runtime.manager.cancel>) =>
+      runtime.manager.cancel(...args),
+    waitTask: (...args: Parameters<typeof runtime.manager.wait>) => runtime.manager.wait(...args),
+    readInbox: (...args: Parameters<typeof runtime.manager.inbox>) =>
+      runtime.manager.inbox(...args),
+    diffTask: (...args: Parameters<typeof runtime.manager.options.workspace.diff>) =>
+      runtime.manager.options.workspace.diff(...args),
+    mergeTask: (...args: Parameters<typeof runtime.manager.merge>) =>
+      runtime.manager.merge(...args),
+    setHandoffsPaused: (...args: Parameters<typeof runtime.setHandoffsPaused>) =>
+      runtime.setHandoffsPaused(...args),
+    resumePending(
+      taskId: string,
+      ownerSessionId: string,
+      workspaceId: string,
+      instructionId: string,
+    ) {
+      return resumeExternalDelivery(
+        runtime.manager,
+        taskId,
+        ownerSessionId,
+        workspaceId,
+        instructionId,
+        async () => true,
+      );
+    },
+    readConversation: (...args: Parameters<typeof runtime.readConversation>) =>
+      runtime.readConversation(...args),
+    openSession: (...args: Parameters<typeof runtime.openSession>) => runtime.openSession(...args),
+    submit: (...args: Parameters<typeof runtime.submit>) => runtime.submit(...args),
+    submitConversation: (...args: Parameters<typeof runtime.submitConversation>) =>
+      runtime.submitConversation(...args),
+    memberTaskRunner: (...args: Parameters<typeof runtime.memberTaskRunner>) =>
+      runtime.memberTaskRunner(...args),
+    useWorkStore: (...args: Parameters<typeof runtime.useWorkStore>) =>
+      runtime.useWorkStore(...args),
+    changeQueue(
+      taskId: string,
+      ownerSessionId: string,
+      action: ExternalQueueAction,
+      input: Parameters<typeof changeExternalQueue>[4],
+    ) {
+      return changeExternalQueue(runtime.manager, taskId, ownerSessionId, action, input);
+    },
+  });
+}
+
+export type ExternalHostFacade = ReturnType<typeof createExternalHostFacade>;
+
+function ownedProcessAccess(processes: ExternalOwnedRuntimeOptions['processes']): {
+  readonly supervisor: ProcessSupervisor;
+  readonly close: () => Promise<void>;
+} {
+  if (processes !== undefined) {
+    return {
+      supervisor: {
+        launch: (options) => processes.access.launch(options),
+        dispose: async () => processes.close(),
+      },
+      close: async () => processes.close(),
+    };
+  }
+  const supervisor = createNodeProcessSupervisor();
+  return { supervisor, close: () => supervisor.dispose() };
+}
+
+function cleanEnvironment(
+  environment: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(environment).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  );
+}

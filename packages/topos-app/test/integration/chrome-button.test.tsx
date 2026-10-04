@@ -21,7 +21,7 @@ const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 
 const CHROME_CSS = [
   'shared/ui/composer-menu.module.css',
-  'features/skill-catalog/ui/skill-picker.module.css',
+  'features/launchpad/ui/skill-picker.module.css',
   'features/conversation/ui/transcript/process-card.module.css',
   'features/conversation/ui/composer/app-composer.module.css',
   'app/shell/nav-item.module.css',

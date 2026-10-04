@@ -15,7 +15,7 @@ import {
   teamActivityViewOf,
   teamChainOf,
 } from '@/features/conversation/model/activity/team-activity-data.js';
-import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
+import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 import type { WorkItemView } from '@topos/core/protocol';
 
 function card(overrides: Partial<SummonCard> = {}): SummonCard {
@@ -25,7 +25,6 @@ function card(overrides: Partial<SummonCard> = {}): SummonCard {
     lead: 'chief-editor',
     displayName: '研究小组',
     members: ['chief-editor', 'researcher', 'reviewer'],
-    skills: [],
     source: 'package',
     people: {
       'chief-editor': { displayName: '沈砚', profession: '研究主编', role: 'leader' },
@@ -47,7 +46,6 @@ const BROKEN_CARD: SummonCard = {
   lead: '',
   displayName: '研究小组',
   members: [],
-  skills: [],
   source: 'package',
 };
 

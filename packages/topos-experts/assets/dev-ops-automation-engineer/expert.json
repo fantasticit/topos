@@ -53,8 +53,10 @@
       "en": "Automate environment provisioning and deployment processes"
     }
   ],
-  "skills": [
-    "./skills/agent-browser-core"
-  ],
-  "avatar": "avatars/expert.png"
+  "avatar": "avatars/expert.png",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/agent-browser-core"]
+    }
+  }
 }

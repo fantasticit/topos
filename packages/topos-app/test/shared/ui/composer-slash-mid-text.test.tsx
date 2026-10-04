@@ -20,8 +20,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
-import { slashPicks } from '@/features/skill-catalog/model/slash-picker.js';
-import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
+import { slashPicks } from '@/features/launchpad/model/slash-picker.js';
+import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 import type { SlashCommand } from '@/shared/lib/slash.js';
 import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
 

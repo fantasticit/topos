@@ -22,6 +22,7 @@ describe('工作项插件入口', () => {
       'prompt:approval',
       'prompt:work',
       'provided-slot:@topos/plugin-work.executors',
+      'run:work-runtime',
       'tool:work_create',
       'tool:work_query',
       'tool:work_update',

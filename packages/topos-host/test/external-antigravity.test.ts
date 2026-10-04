@@ -25,7 +25,7 @@ it('无主模型时在当前对话@Antigravity、跨Agent共享历史、恢复�
     ]) {
       await submitAndWait(host, `@agent{${agent}} ${text}`);
     }
-    const tasks = await externalRuntimeFor(host).manager.repository.list('parent', 'workspace');
+    const tasks = await externalRuntimeFor(host).listTasks('parent', 'workspace');
     expect(tasks.map((task) => task.status)).toEqual(['completed', 'completed']);
     const antigravity = tasks.find((task) => task.profile.provider === 'antigravity')!;
     expect(antigravity.providerSessionId).toBe('antigravity-original');

@@ -55,6 +55,7 @@ import {
 } from '@topos/core';
 
 import { builtinExpertPackages } from '@topos/experts';
+import { materializeExpertPackageManifest } from '@topos/plugin-runtime';
 
 import { BRAND_NAME } from './brand.js';
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
@@ -430,6 +431,8 @@ async function bootOnce(
   const found = await collectExpertPackages({
     packages: result.packages.map((pkg) => ({ id: pkg.manifest.id, root: pkg.root })),
     defaults: EXPERT_PACKAGE_DEFAULTS,
+    transformManifest: (source, text) =>
+      materializeExpertPackageManifest(host.pluginContributions, { source, text }),
   });
   for (const one of found.rejected) {
     // **坏一个不让其余从列表上消失，但留一条痕**：静默跳过等于这个专家人间蒸发，

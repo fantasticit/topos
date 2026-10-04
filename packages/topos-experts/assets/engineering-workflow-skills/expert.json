@@ -22,12 +22,7 @@
   ],
   "expertType": "agent",
   "agentName": "engineering-workflow-coach",
-  "agents": [
-    "./agents/engineering-workflow-coach.md"
-  ],
-  "skills": [
-    "./skills/engineering-workflow"
-  ],
+  "agents": ["./agents/engineering-workflow-coach.md"],
   "displayName": {
     "en": "Rex",
     "zh": "工序达"
@@ -83,6 +78,9 @@
           "toolPatterns": ["mcp__search__*"]
         }
       ]
+    },
+    "@topos/plugin-skill": {
+      "directories": ["skills/engineering-workflow"]
     }
   }
 }

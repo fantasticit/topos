@@ -97,8 +97,27 @@ export interface PluginCatalogDeclaration {
   readonly id: string;
 }
 
+/** 与能力启停无关的专家包兼容入口；只负责把旧清单翻译成当前协议。 */
+export interface PluginExpertPackageMigrationDeclaration {
+  readonly id: string;
+  readonly entry: string;
+}
+
+export interface PluginToolDeclaration {
+  readonly id: string;
+  readonly title?: string | undefined;
+  readonly icon?: { readonly kind: 'symbol'; readonly name: string } | undefined;
+  readonly presentation?:
+    | {
+        readonly kind: 'descriptor';
+        readonly version: 1;
+        readonly tone: string;
+      }
+    | undefined;
+}
+
 export interface PluginContributionDeclarations {
-  readonly tools: readonly unknown[];
+  readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
   readonly controls: readonly string[];
   readonly surfaces: readonly PluginSurfaceDeclaration[];
@@ -110,6 +129,8 @@ export interface PluginContributionDeclarations {
   readonly interceptors: readonly unknown[];
   readonly inputTransforms?: readonly unknown[] | undefined;
   readonly runs?: readonly unknown[] | undefined;
+  readonly lifecycles?: readonly unknown[] | undefined;
+  readonly expertPackageMigrations?: readonly PluginExpertPackageMigrationDeclaration[] | undefined;
   readonly expertPackageProjections?: readonly unknown[] | undefined;
   readonly sessionProjections?: readonly unknown[] | undefined;
   readonly sessionPolicies?: readonly unknown[] | undefined;

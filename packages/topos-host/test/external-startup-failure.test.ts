@@ -53,10 +53,10 @@ it.each(['claude', 'codex', 'gemini', 'antigravity'] as const)(
       await host.createSession('parent', 'workspace');
       await host.submit('parent', `@agent{${provider}} 检查启动`, 'read-only');
       const runtime = externalRuntimeFor(host);
-      await pollExternal(async () => (await runtime.manager.repository.list('parent'))[0]?.status, {
+      await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status, {
         timeout: 10000,
       }).toBe('failed');
-      const task = (await runtime.manager.repository.list('parent'))[0]!;
+      const task = (await runtime.listTasks('parent'))[0]!;
       expect(task.error).toContain(diagnostic);
       expect(JSON.stringify(host.sessions.framesAfter('parent', 0))).toContain(diagnostic);
       const owner = await runtime.openSession('workspace', 'parent');
@@ -66,7 +66,10 @@ it.each(['claude', 'codex', 'gemini', 'antigravity'] as const)(
       await replayHistoryInto({
         workspace: await host.workspaceOf('workspace'),
         sessionId: 'parent',
-        emit: (frame) => replayed.push(frame),
+        emit: (frame) => {
+          replayed.push(frame);
+          return true;
+        },
       });
       expect(JSON.stringify(replayed)).toContain(diagnostic);
     } finally {
@@ -113,10 +116,10 @@ it('手工输入 @ 不能绕过旧版能力检查，实际任务进程不得启�
     await host.createSession('parent', 'workspace');
     await host.submit('parent', '@agent{claude} 检查兼容性', 'read-only');
     const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.manager.repository.list('parent'))[0]?.status, {
+    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status, {
       timeout: 10000,
     }).toBe('failed');
-    const task = (await runtime.manager.repository.list('parent'))[0]!;
+    const task = (await runtime.listTasks('parent'))[0]!;
     expect(task.error).toContain('--permission-prompts');
     expect(JSON.stringify(host.sessions.framesAfter('parent', 0))).toContain(
       '--permission-prompts',

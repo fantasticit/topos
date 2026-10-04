@@ -157,7 +157,8 @@ function createManager(context: RequiredRuntimeContext): ConnectorManager {
     createConnectorStore(context.runtime.docs, context.userId),
     assistantStore(context.runtime.docs, context.userId),
   );
-  const adapters = context.extensionSlots.consumers(ASSISTANT_CONNECTOR_SLOT).map(({ value }) => {
+  const adapters = context.extensionSlots.consumers(ASSISTANT_CONNECTOR_SLOT).map((lease) => {
+    const value = lease.value();
     assertConnectorProvider(value);
     return createProviderAdapter(value, {
       media: context.runtime.blobs,

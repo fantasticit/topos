@@ -46,11 +46,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-import { SKILL_FILE_NAME } from '@topos/core/protocol';
 import { isSafePathSegment } from '@topos/core';
 
 import { archiveBaseName, extractArchive, isArchiveFile } from './archive.js';
-import { findSkillFile } from './source.js';
+import { findSkillFile, SKILL_FILE_NAME } from './source.js';
 
 const run = promisify(execFile);
 

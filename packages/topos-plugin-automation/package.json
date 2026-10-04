@@ -23,16 +23,56 @@
     "declares": {
       "tools": [
         {
-          "id": "automation_create"
+          "id": "automation_create",
+          "title": "新建定时任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "hourglass"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
         },
         {
-          "id": "automation_list"
+          "id": "automation_list",
+          "title": "查看定时任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
         },
         {
-          "id": "automation_update"
+          "id": "automation_update",
+          "title": "修改定时任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "square-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
         },
         {
-          "id": "automation_delete"
+          "id": "automation_delete",
+          "title": "删除定时任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "eraser"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
         }
       ],
       "prompts": [

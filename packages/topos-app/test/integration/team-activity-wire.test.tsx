@@ -37,7 +37,6 @@ const TEAM_LISTING = {
     { id: 'chief-editor', name: '沈砚', profession: '研究主编', role: 'leader' },
     { id: 'researcher', name: '林澈', profession: '课题研究员', role: 'member' },
   ],
-  skills: [],
   source: 'team-md',
 };
 

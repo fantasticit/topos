@@ -1,4 +1,4 @@
-import { createCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
+import { createLaunchpadService } from '@/features/launchpad/data/launchpad-service.js';
 import { useMemo } from 'react';
 /**
  * **刷新那条路不许把还没落盘的那个选择挤掉。**
@@ -27,7 +27,7 @@ import { useMemo } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { useSummon } from '@/features/skill-catalog/application/use-summon.js';
+import { useSummon } from '@/features/launchpad/application/use-summon.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 import { createFakeHost } from '../../fake-host.js';
@@ -52,7 +52,7 @@ function mount(bridge: HostBridge) {
       useSummon({
         ...INPUT,
         ...props,
-        service: useMemo(() => createCatalogService(bridge), []),
+        service: useMemo(() => createLaunchpadService(bridge), []),
       }),
     { initialProps: { sessionId: null as string | null } },
   );

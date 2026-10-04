@@ -334,24 +334,23 @@ describe('铺出来的包树', () => {
     expect(typeof consumer('proper-lockfile').lock).toBe('function');
   });
 
-  /**
-   * MCP 客户端不是单文件：stdio、协议校验与认证辅助模块都引用它声明的运行时依赖。
-   * 只铺 `@topos/plugin-mcp` 会让宿主在用户机器上加载入口时直接退出，而开发机上的
-   * pnpm 工作区会替它把这个洞遮住。这里从临时 sidecar 树直接 import 官方客户端，
-   * 让 Node 自己验证整条依赖闭包是否真的可解析。
-   */
-  it('MCP 官方客户端及其运行时依赖完整铺进独立插件目录', async () => {
-    const entry = path.join(
-      PLUGIN_CATALOG_DIR,
-      'node_modules',
-      '@modelcontextprotocol',
-      'client',
-      'dist',
-      'index.mjs',
+  it('发行策略选择的每个插件入口都能从独立 catalog 解析运行时依赖', async () => {
+    const catalog = JSON.parse(
+      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
+    ) as {
+      entries: readonly {
+        manifest: { runtime: { entry: string } };
+        packageRoot: string;
+      }[];
+    };
+    const entries = catalog.entries.map((entry) =>
+      path.join(PLUGIN_CATALOG_DIR, entry.packageRoot, entry.manifest.runtime.entry),
     );
 
-    expect(existsSync(entry)).toBe(true);
-    await expect(import(pathToFileURL(entry).href)).resolves.toBeTypeOf('object');
+    expect(entries.length).toBe(DESKTOP_CATALOG_PACKAGES.length);
+    await expect(
+      Promise.all(entries.map((entry) => import(pathToFileURL(entry).href))),
+    ).resolves.toHaveLength(entries.length);
   });
 
   /**

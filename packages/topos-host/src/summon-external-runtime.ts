@@ -381,6 +381,6 @@ async function stopBoundTask(
     return;
   }
   await externalRuntimeFor(host)
-    .manager.cancel(taskId, sessionId, workspaceId)
+    .cancelTask(taskId, sessionId, workspaceId)
     .catch(() => undefined);
 }

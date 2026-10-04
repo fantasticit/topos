@@ -5,7 +5,12 @@ import type { ToposPluginModule } from '@topos/plugin-node-api';
 import type { BundledPluginCatalog, BundledPluginCatalogEntry } from './bundled-catalog.js';
 import type { PluginCandidate } from './candidate-pipeline.js';
 import { pluginPackageDigest } from './installed-discovery.js';
-import { importPluginModule, pluginMigrationModuleOf, pluginModuleOf } from './module-loader.js';
+import {
+  expertPackageMigrationModuleOf,
+  importPluginModule,
+  pluginMigrationModuleOf,
+  pluginModuleOf,
+} from './module-loader.js';
 
 export type BundledPluginLoadErrorCode =
   | 'PLUGIN_CATALOG_ROOT_VIOLATION'
@@ -92,6 +97,13 @@ async function candidateOf(
     digest: entry.digest,
     async load(): Promise<ToposPluginModule> {
       return pluginModuleOf(await importModule(entryPath));
+    },
+    async loadExpertPackageMigration(entry: string) {
+      const compatibilityPath = path.resolve(packageRoot, entry);
+      if (!within(packageRoot, compatibilityPath)) {
+        throw new TypeError('专家包兼容入口不在插件包根内。');
+      }
+      return expertPackageMigrationModuleOf(await importModule(compatibilityPath));
     },
     ...(migrationPath === undefined
       ? {}

@@ -46,7 +46,7 @@ export function createMentionExtension(options: { onOpenFile?: (id: string) => v
     selectable: true,
     addAttributes() {
       return {
-        kind: { default: 'skill' },
+        kind: { default: 'expert' },
         id: { default: '' },
         label: { default: '' },
       };

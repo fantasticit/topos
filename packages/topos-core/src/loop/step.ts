@@ -36,6 +36,10 @@ import {
 } from './failure.js';
 import { trimHistory } from './history.js';
 import { dispatchToolCalls } from './pipeline.js';
+import {
+  appendPresentedAssistantMessage,
+  recoverToolPresentationReceipts,
+} from './presentation-materialization.js';
 import { isAborted, kindOf, note, toposErrorOf, type RunState } from './state.js';
 import {
   DEGRADATION_NOTICE_CODES,
@@ -613,6 +617,7 @@ async function escalateTruncation(
 }
 
 export async function runStep(state: RunState): Promise<StepResult> {
+  await recoverToolPresentationReceipts(state);
   const request = await state.assembler.assemble();
   await announceRequest(state, request);
 
@@ -646,16 +651,15 @@ export async function runStep(state: RunState): Promise<StepResult> {
 
   const toolCalls: readonly ToolCallRecord[] = outcome.result.toolCalls;
   const modelDurationMs = now() - modelStartedAt;
-  await state.options.log.append([
-    {
-      type: 'assistant.message',
-      at: modelStartedAt,
-      durationMs: modelDurationMs,
-      ...(outcome.result.reasoning === '' ? {} : { reasoning: outcome.result.reasoning }),
-      ...(outcome.result.text === '' ? {} : { text: outcome.result.text }),
-      ...(toolCalls.length === 0 ? {} : { toolCalls }),
-    },
-  ]);
+  const message: SessionEvent = {
+    type: 'assistant.message',
+    at: modelStartedAt,
+    durationMs: modelDurationMs,
+    ...(outcome.result.reasoning === '' ? {} : { reasoning: outcome.result.reasoning }),
+    ...(outcome.result.text === '' ? {} : { text: outcome.result.text }),
+    ...(toolCalls.length === 0 ? {} : { toolCalls }),
+  };
+  await appendPresentedAssistantMessage(state, message, toolCalls);
 
   if (toolCalls.length === 0) {
     return { owesTools: false, halted: false };

@@ -113,6 +113,7 @@ export function declined(): ToolResult {
 function listTool(config: AppThemeConfig): Tool {
   return {
     name: THEME_LIST_TOOL_NAME,
+    uiPresentation: { title: '查看主题', tone: 'indigo', icon: 'palette' },
     description:
       '列出这台机器上存着的桌面主题、当前生效的那一个，以及用户此刻的字体与字号。' +
       '改外观之前先调它：主题标识是 theme_apply 唯一认的东西，不要凭印象猜。',
@@ -185,6 +186,7 @@ function applyPrompt(id: string | undefined, scheme: string | undefined): string
 function applyTool(config: AppThemeConfig): Tool {
   return {
     name: THEME_APPLY_TOOL_NAME,
+    uiPresentation: { title: '切换主题', tone: 'indigo', icon: 'paintbrush' },
     description:
       '把桌面客户端切到某一套主题、或只切明暗。**每一次都要用户当场同意**，' +
       '他拒绝时本次调用即失败——那是正常结局，不要换个说法重试。' +

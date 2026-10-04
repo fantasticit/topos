@@ -1,6 +1,7 @@
 import type { LoadedExpertPackage } from '@topos/core';
 
 import { dormantSkillNames, type NamespacedSkillContribution } from './namespace.js';
+import { expertSkillDirsOf } from './expert-package.js';
 import { createDeclaredSkillSource } from './source.js';
 
 /** 已装专家包转换成带提供方命名空间的技能贡献。 */
@@ -8,12 +9,17 @@ export function expertSkillContributionsOf(
   packages: readonly LoadedExpertPackage[],
 ): readonly NamespacedSkillContribution[] {
   return Object.freeze(
-    packages
-      .filter((one) => one.manifest.skillDirs.length > 0)
-      .map((one) => ({
-        namespace: one.manifest.id,
-        source: createDeclaredSkillSource({ root: one.root, dirs: one.manifest.skillDirs }),
-      })),
+    packages.flatMap((one) => {
+      const directories = expertSkillDirsOf(one.manifest);
+      return directories.length === 0
+        ? []
+        : [
+            {
+              namespace: one.manifest.id,
+              source: createDeclaredSkillSource({ root: one.root, dirs: directories }),
+            },
+          ];
+    }),
   );
 }
 

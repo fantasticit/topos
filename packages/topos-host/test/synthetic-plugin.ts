@@ -11,6 +11,8 @@ interface SyntheticPluginOptions {
   readonly defaultEnabled?: boolean;
   readonly requires?: readonly string[];
   readonly modelSlots?: readonly Record<string, unknown>[];
+  readonly controls?: readonly string[];
+  readonly lifecycles?: readonly { readonly id: string }[];
   readonly environmentKey?: string;
   readonly pinnedReason?: string;
 }
@@ -40,7 +42,7 @@ export function syntheticPluginManifest(options: SyntheticPluginOptions): ToposP
         declares: {
           tools: [],
           prompts: [],
-          controls: [],
+          controls: options.controls ?? [],
           surfaces: [],
           appActions: [],
           events: [],
@@ -48,6 +50,7 @@ export function syntheticPluginManifest(options: SyntheticPluginOptions): ToposP
           backgroundServices: [],
           providedSlots: [],
           consumedSlots: [],
+          lifecycles: options.lifecycles ?? [],
         },
       },
     }),

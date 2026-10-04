@@ -14,7 +14,7 @@ import {
   visibleRows,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { ComposerWorkspace } from '@/features/conversation/ui/composer/ComposerWorkspace.js';
-import { launchpadEntries } from '@/features/skill-catalog/model/launchpad-asset.js';
+import { launchpadEntries } from '@/features/launchpad/model/launchpad-asset.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { buildPayload, resolveSlash } from '@/shared/lib/slash.js';
 import type { ServerFrame } from '@topos/core/protocol';
@@ -107,9 +107,7 @@ describe('信息架构', () => {
   });
 
   /**
-   * **「Agent 与技能」这一格撤了**（`topos-agent-ia` 第 4 步）：它下面三块各自搬了家，
-   * 技能进「插件」页，Agent 与 Agent 小队进「智能体」页。一个入口下面的三样东西
-   * 分别属于另外两个入口时，它自己就不该继续存在。
+   * 已撤下的领域入口不再由 App 保留兼容标识。
    */
   it('助理收入设置，一级导航只剩我的文件与插件', () => {
     /*
@@ -117,7 +115,6 @@ describe('信息架构', () => {
      * 和回去找已经有的。插件是配置，天然排在日常工作去处之后。
      */
     expect(PRIMARY_NAV).toEqual(['library', 'catalog']);
-    expect((PRIMARY_NAV as readonly string[]).includes('expert-skills')).toBe(false);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
@@ -129,7 +126,6 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-new-task]')).not.toBeNull();
     expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
-    expect(document.querySelector('[data-nav="expert-skills"]')).toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
@@ -1036,16 +1032,6 @@ describe('壳布局', () => {
     await waitFor(() => expect(document.querySelector('[data-view="plugins"]')).not.toBeNull());
   });
 
-  /**
-   * **「Agent 与技能」这个一级入口撤了**（`topos-agent-ia` 第 4 步）：它下面三块
-   * 各自搬了家。断言因此是反向的——那一格不许再出现在侧栏上。
-   */
-  it('「Agent 与技能」一级入口整个不出现', () => {
-    render(<App />);
-
-    expect(document.querySelector('[data-nav="expert-skills"]')).toBeNull();
-  });
-
   it('插件管理页不再内嵌任何具体插件的页面', async () => {
     render(<App initial={{ ...initialState(), route: 'plugins' }} />);
     await waitFor(() =>
@@ -1056,7 +1042,6 @@ describe('壳布局', () => {
           ?.getAttribute('aria-selected'),
       ).toBe('true'),
     );
-    expect(document.querySelector('[data-tab="skills"]')).toBeNull();
   });
 
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {
@@ -1282,7 +1267,7 @@ describe('壳布局', () => {
       expect(document.querySelector('[data-model-menu]')).toBeNull();
     });
 
-    await user.click(document.querySelector('[data-skill-toggle]')!);
+    await user.click(document.querySelector('[data-plus-toggle]')!);
     expect(document.querySelector('[data-plus-menu]')).not.toBeNull();
     await user.click(document.body);
     await waitFor(() => {

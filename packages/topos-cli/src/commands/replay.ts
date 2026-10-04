@@ -7,7 +7,7 @@
  *
  * 这里把 `replayEvents` 再导出一次：它是本命令的公开面，搬家不该让调用方跟着改导入。
  */
-import { openSessionLog, replayEvents } from '@topos/core';
+import { openSessionLog, recoverPendingToolPresentations, replayEvents } from '@topos/core';
 import { projectConversationTextReplay } from '@topos/plugin-external-agent';
 
 import { EXIT_CODES } from '../exit-codes.js';
@@ -45,6 +45,11 @@ export async function replayCommand(sessionId: string, deps: ReplayDeps): Promis
     });
     try {
       const log = openSessionLog({ store: workspace.events, sessionId });
+      await recoverPendingToolPresentations({ log }).catch((error: unknown) => {
+        deps.io.err(
+          `会话展示信息恢复失败，已保留待恢复状态：${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
       const records = await log.records();
       if (records.length === 0) {
         deps.io.err(`会话 ${sessionId} 在工作区 ${workspaceId} 里没有任何记录。`);

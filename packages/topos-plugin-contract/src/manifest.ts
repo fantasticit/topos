@@ -5,6 +5,7 @@ import {
   type PluginCliCommandDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
+  type PluginExpertPackageMigrationDeclaration,
   type PluginLegacySourceDeclaration,
   type PluginMigrationDeclaration,
   type PluginMigrationTargetDeclaration,
@@ -15,6 +16,7 @@ import {
   type PluginSurfaceSlot,
   type ToposPluginManifest,
 } from './types.js';
+import { parseToolDeclarations } from './tool-declaration.js';
 
 const DECLARATION_KEYS = [
   'protocol',
@@ -52,6 +54,8 @@ const CONTRIBUTION_KEYS = [
   'interceptors',
   'inputTransforms',
   'runs',
+  'lifecycles',
+  'expertPackageMigrations',
   'expertPackageProjections',
   'sessionProjections',
   'sessionPolicies',
@@ -82,6 +86,7 @@ const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
 const CATALOG_KEYS = ['id'] as const;
+const EXPERT_PACKAGE_MIGRATION_KEYS = ['id', 'entry'] as const;
 const MIGRATION_KEYS = ['entry', 'legacySources', 'targets'] as const;
 const LEGACY_SOURCE_KEYS = ['id', 'locator', 'selectors', 'required'] as const;
 const MIGRATION_TARGET_KEYS = ['locator', 'selectors'] as const;
@@ -345,7 +350,7 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
   const raw = objectOf(value, 'toposPlugin.declares');
   rejectUnknown(raw, CONTRIBUTION_KEYS, 'toposPlugin.declares');
   return Object.freeze({
-    tools: arrayOf(raw.tools, 'toposPlugin.declares.tools'),
+    tools: parseToolDeclarations(raw.tools),
     prompts: arrayOf(raw.prompts, 'toposPlugin.declares.prompts'),
     controls: stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
     surfaces: surfacesOf(raw.surfaces),
@@ -369,6 +374,14 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
           inputTransforms: arrayOf(raw.inputTransforms, 'toposPlugin.declares.inputTransforms'),
         }),
     ...(raw.runs === undefined ? {} : { runs: arrayOf(raw.runs, 'toposPlugin.declares.runs') }),
+    ...(raw.lifecycles === undefined
+      ? {}
+      : { lifecycles: arrayOf(raw.lifecycles, 'toposPlugin.declares.lifecycles') }),
+    ...(raw.expertPackageMigrations === undefined
+      ? {}
+      : {
+          expertPackageMigrations: expertPackageMigrationsOf(raw.expertPackageMigrations),
+        }),
     ...(raw.expertPackageProjections === undefined
       ? {}
       : {
@@ -394,6 +407,25 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),
   });
+}
+
+function expertPackageMigrationsOf(
+  value: unknown,
+): readonly PluginExpertPackageMigrationDeclaration[] {
+  const name = 'toposPlugin.declares.expertPackageMigrations';
+  const migrations = arrayOf(value, name).map((item, index) => {
+    const itemName = `${name}[${index}]`;
+    const raw = objectOf(item, itemName);
+    rejectUnknown(raw, EXPERT_PACKAGE_MIGRATION_KEYS, itemName);
+    return Object.freeze({
+      id: stringOf(raw.id, `${itemName}.id`),
+      entry: packagePathOf(raw.entry, `${itemName}.entry`),
+    });
+  });
+  if (new Set(migrations.map((migration) => migration.id)).size !== migrations.length) {
+    return fail(`${name} 的 id 不得重复。`);
+  }
+  return Object.freeze(migrations);
 }
 
 function catalogsOf(value: unknown): readonly PluginCatalogDeclaration[] {

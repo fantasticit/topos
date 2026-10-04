@@ -96,9 +96,26 @@ export default defineConfig({
         '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
         '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
         '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
+        '@topos/plugin-external-agent/node': path.resolve(
+          __dirname,
+          '../topos-plugin-external-agent/src/node/index.ts',
+        ),
+        '@topos/plugin-external-agent': path.resolve(
+          __dirname,
+          '../topos-plugin-external-agent/src/index.ts',
+        ),
+        '@topos/plugin-desktop-pet': path.resolve(
+          __dirname,
+          '../topos-plugin-desktop-pet/src/index.ts',
+        ),
         '@topos/plugin-app-theme': path.resolve(
           __dirname,
           '../topos-plugin-app-theme/src/index.ts',
+        ),
+        '@topos/app/transcript': path.resolve(__dirname, '../topos-app/src/transcript.ts'),
+        '@topos/app/session-materialization': path.resolve(
+          __dirname,
+          '../topos-app/src/session-materialization.ts',
         ),
         '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
         '@topos/plugin-app-theme/plugin': path.resolve(

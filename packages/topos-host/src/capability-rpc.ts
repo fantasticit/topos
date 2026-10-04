@@ -33,7 +33,8 @@ import { readDisabledCapabilities, writeDisabledCapabilities } from './capabilit
 import { HostError } from './errors.js';
 import { mutateModelDoc, readModelDoc } from './model-doc.js';
 import type { ToposHost } from './host.js';
-import { pluginCatalogOf } from './plugin-catalog-rpc.js';
+import { setCatalogPluginsEnabled } from './plugin-catalog-rpc.js';
+import { resolveEnabledPlugins } from './enabled-plugin-set.js';
 
 /** 线上那一行。`CapabilityState` 原样发出去即可——它每一档都已经带着理由。 */
 export type CapabilityRow = CapabilityState;
@@ -61,20 +62,28 @@ async function statesOf(host: ToposHost): Promise<readonly CapabilityState[]> {
 
 async function syncPluginBackgroundServices(
   host: ToposHost,
+  pluginIds: ReadonlySet<string>,
+): Promise<void> {
+  await host.setPluginBackgroundServicesEnabled(pluginIds);
+}
+
+function enabledCapabilities(states: readonly CapabilityState[]): ReadonlySet<string> {
+  return new Set(states.filter((state) => state.enabled).map((state) => state.id));
+}
+
+async function syncEnabledPlugins(
+  host: ToposHost,
   states: readonly CapabilityState[],
 ): Promise<void> {
-  const enabled = new Set(states.filter((state) => state.enabled).map((state) => state.id));
-  const pluginIds = new Set(
-    pluginCatalogOf(host)
-      .filter((entry) => enabled.has(entry.manifest.capability.key))
-      .map((entry) => entry.manifest.id),
-  );
-  await host.setPluginBackgroundServicesEnabled(pluginIds);
+  const capabilities = enabledCapabilities(states);
+  await setCatalogPluginsEnabled(host, resolveEnabledPlugins(host, capabilities).requested);
+  await syncPluginBackgroundServices(host, resolveEnabledPlugins(host, capabilities).runnable);
 }
 
 /** 宿主开放监听前把持久 capability 偏好兑现到所有通用后台贡献。 */
 export async function refreshPluginBackgroundServices(host: ToposHost): Promise<void> {
-  await syncPluginBackgroundServices(host, await statesOf(host));
+  const states = await statesOf(host);
+  await syncEnabledPlugins(host, states);
 }
 
 /**
@@ -163,6 +172,6 @@ export async function handleCapability(
   }
   await writeDisabledCapabilities(host.process.docs, disabled);
   const states = await statesOf(host);
-  await syncPluginBackgroundServices(host, states);
+  await syncEnabledPlugins(host, states);
   return states;
 }

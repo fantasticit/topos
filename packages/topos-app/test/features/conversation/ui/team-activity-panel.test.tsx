@@ -20,8 +20,8 @@ import {
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-import type { SummonPort } from '@/features/skill-catalog/application/use-summon.js';
-import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
+import type { SummonPort } from '@/features/launchpad/application/use-summon.js';
+import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 import type { ServerFrame, WorkItemView } from '@topos/core/protocol';
 
 const WIDE_VIEWPORT = 1600;
@@ -43,7 +43,6 @@ const TEAM: SummonCard = {
   lead: 'chief-editor',
   displayName: '研究小组',
   members: ['chief-editor', 'researcher', 'reviewer'],
-  skills: [],
   source: 'package',
   people: {
     'chief-editor': { displayName: '沈砚', profession: '研究主编', role: 'leader' },
@@ -317,7 +316,6 @@ describe('团队定义读不出来时的降级', () => {
         lead: '',
         displayName: '研究小组',
         members: [],
-        skills: [],
         source: 'package',
       },
     ],

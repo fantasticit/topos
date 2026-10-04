@@ -23,16 +23,56 @@
     "declares": {
       "tools": [
         {
-          "id": "theme_list"
+          "id": "theme_list",
+          "title": "查看主题",
+          "icon": {
+            "kind": "symbol",
+            "name": "palette"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "indigo"
+          }
         },
         {
-          "id": "theme_save"
+          "id": "theme_save",
+          "title": "新建主题",
+          "icon": {
+            "kind": "symbol",
+            "name": "pen-line"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "indigo"
+          }
         },
         {
-          "id": "theme_apply"
+          "id": "theme_apply",
+          "title": "切换主题",
+          "icon": {
+            "kind": "symbol",
+            "name": "paintbrush"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "indigo"
+          }
         },
         {
-          "id": "theme_typography"
+          "id": "theme_typography",
+          "title": "调整排版",
+          "icon": {
+            "kind": "symbol",
+            "name": "type"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "indigo"
+          }
         }
       ],
       "prompts": [],

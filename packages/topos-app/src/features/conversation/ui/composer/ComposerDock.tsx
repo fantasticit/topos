@@ -27,8 +27,8 @@ import { SubmitError, type SubmitErrorProps } from '@/features/conversation/ui/S
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
-import type { SummonPort, TeamPicker } from '@/features/skill-catalog/application/index.js';
-import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
+import type { SummonPort, TeamPicker } from '@/features/launchpad/application/index.js';
+import { type LaunchpadAsset } from '@/features/launchpad/model/index.js';
 import type { WorkspaceFilesPort } from '@/features/workspaces/application/index.js';
 import { NO_WORKSPACE_FILES, unreferenceableCount } from '@/features/workspaces/model/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
@@ -55,6 +55,8 @@ export interface ComposerDockProps {
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
   readonly current: UiSession | undefined;
+  /** 会话历史展示尚在恢复时禁止继续提交，避免越过持久 pending。 */
+  readonly materializationPending?: boolean | undefined;
   readonly actions?: ComposerUploads<File> | undefined;
   readonly lastError: string;
   readonly submitError?: SubmitErrorProps | undefined;
@@ -213,11 +215,11 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         onCreateWorkspace={props.onCreateWorkspace}
         models={props.models}
         currentModelId={props.currentModelId}
-        sendBlockedReason={thinkingSelectionError(
-          model?.thinking,
-          thinking.value,
-          model?.thinkingInvalid,
-        )}
+        sendBlockedReason={
+          props.materializationPending === true
+            ? '正在恢复这条会话的展示信息，完成后可继续发送。'
+            : thinkingSelectionError(model?.thinking, thinking.value, model?.thinkingInvalid)
+        }
         thinkingValue={
           model?.thinking === undefined || model.thinking.kind === 'fixed'
             ? undefined

@@ -3,38 +3,36 @@ import {
   type GuiRow,
   type GuiRowKind,
   type TranscriptState,
-} from '@/features/conversation/model/transcript/transcript-types.js';
+} from './transcript-types.js';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
-import { REPLAY_NOTICE_CODES, UNKNOWN_EVENT_TYPE } from '@topos/core/protocol';
+import {
+  REPLAY_NOTICE_CODES,
+  UNKNOWN_EVENT_TYPE,
+  toolPresentationReceiptOf,
+} from '@topos/core/protocol';
 
 import {
   requestOutcomeOf,
   requestStatusOf,
   type RequestOutcomeEntry,
-} from '@/features/conversation/model/requests/pending-request.js';
-import {
-  durationFields,
-  isMutedNotice,
-  noticeFields,
-} from '@/features/conversation/model/transcript/notice-fields.js';
-import { clampOutput } from '@/features/conversation/model/transcript/tool-output.js';
-import { toolInputFieldsOf } from '@/features/conversation/model/transcript/tool-input.js';
-import { applyForeign } from '@/features/conversation/model/transcript/transcript-foreign.js';
-import { applyMember } from '@/features/conversation/model/transcript/transcript-member.js';
-import {
-  insertRow,
-  upsertNamed,
-} from '@/features/conversation/model/transcript/transcript-rows.js';
-import { applySubagent } from '@/features/conversation/model/transcript/transcript-subagent.js';
+} from '../requests/pending-request.js';
+import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
+import { clampOutput } from './tool-output.js';
+import { toolInputFieldsOf } from './tool-input.js';
+import { applyForeign } from './transcript-foreign.js';
+import { applyMember } from './transcript-member.js';
+import { insertRow, upsertNamed } from './transcript-rows.js';
+import { applySubagent } from './transcript-subagent.js';
 import {
   applyWorkDelta,
   applyWorkFocus,
   withoutTaskRowOf,
   workTitleOf,
-} from '@/features/conversation/model/transcript/transcript-work.js';
-import { seenWith } from '@/features/conversation/model/transcript/fold-batch.js';
-import { toolDetailKindOf } from '@/shared/lib/process-names.js';
-import { toolOutcomeFields } from '@/features/conversation/model/transcript/transcript-tool-outcome.js';
+} from './transcript-work.js';
+import { seenWith } from './fold-batch.js';
+import { toolDetailKindOf } from '../../../../shared/lib/process-names.js';
+import { toolOutcomeFields } from './transcript-tool-outcome.js';
+import { applyToolPresentationReceipt } from './tool-presentation-consumer.js';
 
 /**
  * 一帧的去重键。**格式只此一处**：两边各拼一次，改一个字符就会让去重悄悄失效，
@@ -111,11 +109,23 @@ export function applyFrameWith(
     envelope.payload.event !== null
       ? envelope.payload
       : undefined;
+  const event = (replay?.event ?? frame.event) as { type: string } & Record<string, unknown>;
+  const receipt = toolPresentationReceiptOf(event);
+  if (receipt !== undefined) {
+    return applyToolPresentationReceipt(
+      state,
+      frame.seq,
+      seen,
+      receipt.callId,
+      receipt.uiPresentation,
+      typeof envelope.payload?.runId === 'string' ? envelope.payload.runId : runId,
+    );
+  }
   return applyEvent(
     state,
     frame.seq,
     seen,
-    (replay?.event ?? frame.event) as { type: string } & Record<string, unknown>,
+    event,
     typeof replay?.runId === 'string' ? replay.runId : runId,
     {
       ...context,
@@ -718,4 +728,4 @@ function rowHasSurface(row: GuiRow): boolean {
   return (row.preview ?? row.text ?? '').trim() !== '';
 }
 
-export { groupTurns } from '@/features/conversation/model/transcript/transcript-turns.js';
+export { groupTurns } from './transcript-turns.js';

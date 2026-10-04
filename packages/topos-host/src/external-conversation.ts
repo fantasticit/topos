@@ -146,7 +146,7 @@ async function executeConversation(
   host.emitFrame(sessionId, userTurnFrame(input.text, input.at));
   const authorize = directMessageAuthorizer(
     async (request) => {
-      await runtime.manager.options.journal.append(request.task, {
+      await runtime.appendTaskEvent(request.task, {
         kind: 'authorization',
         at: Date.now(),
         data: {
@@ -173,7 +173,7 @@ async function executeConversation(
   );
   rememberTask(current, task);
   if (current.abort.signal.aborted) {
-    await runtime.manager.cancel(task.id, sessionId, current.workspaceId);
+    await runtime.cancelTask(task.id, sessionId, current.workspaceId);
   }
 }
 
@@ -181,11 +181,11 @@ function stopConversation(host: ToposHost, sessionId: string, current: Conversat
   current.abort.abort();
   host.requests.dropSession(sessionId);
   current.stopping ??= (async () => {
-    const manager = externalRuntimeFor(host).manager;
+    const runtime = externalRuntimeFor(host);
     await Promise.all(
       [...current.tasks.values()].filter(activeTask).map(async (task) => {
-        await manager.cancel(task.id, sessionId, current.workspaceId);
-        await manager.wait(task.id, sessionId, undefined, current.workspaceId);
+        await runtime.cancelTask(task.id, sessionId, current.workspaceId);
+        await runtime.waitTask(task.id, sessionId, undefined, current.workspaceId);
       }),
     );
     await Promise.all([...current.jobs]);

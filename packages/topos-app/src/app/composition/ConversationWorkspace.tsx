@@ -21,7 +21,7 @@ import type {
 } from '@/features/conversation/model/index.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
 import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';

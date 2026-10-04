@@ -12,13 +12,17 @@
  *  3. 没召唤时自带技能**不进技能清单**（第 5 步的作用域），而技能页那句话的数字
  *     照样拿得到——用户的动作是去技能页找。
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { parseToposPluginManifest } from '@topos/plugin-contract';
+import { registerStaticExpertPackageMigrations } from '@topos/plugin-runtime';
 import { skillPlugin } from '@topos/plugin-skill';
+import { migrateLegacyExpertSkills } from '@topos/plugin-skill';
+import subagentPlugin from '@test-plugin/subagent';
 
 import type { ToposHost } from '@/host.js';
 import { dispatchControl } from '@/control.js';
@@ -128,8 +132,21 @@ interface Outcome {
   readonly fetched: string;
 }
 
-async function runWithExpertPackage(summon = false): Promise<Outcome> {
+async function runWithExpertPackage(summon = false, skillBehavior = true): Promise<Outcome> {
   const transport = recordingTransport();
+  const pluginContributions = await contributionsOf([
+    ...(skillBehavior ? [{ id: '@topos/plugin-skill', module: skillPlugin }] : []),
+    { id: '@topos/plugin-subagent', module: subagentPlugin },
+  ]);
+  const skillManifest = parseToposPluginManifest(
+    readFileSync(path.resolve(process.cwd(), '../topos-plugin-skill/package.json'), 'utf8'),
+  );
+  registerStaticExpertPackageMigrations(pluginContributions, [
+    {
+      manifest: skillManifest,
+      loadExpertPackageMigration: async () => ({ migrate: migrateLegacyExpertSkills }),
+    },
+  ]);
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
@@ -162,13 +179,7 @@ async function runWithExpertPackage(summon = false): Promise<Outcome> {
       transport,
       seed: plantExpertPackage,
       pluginTrust: vi.fn(async (): Promise<boolean> => true),
-      ...(summon
-        ? {
-            pluginContributions: await contributionsOf([
-              { id: '@topos/plugin-skill', module: skillPlugin },
-            ]),
-          }
-        : {}),
+      pluginContributions,
     },
   );
   return {
@@ -207,6 +218,13 @@ describe('桌面宿主组合根：专家包装到模型面前', () => {
     const outcome = await runWithExpertPackage();
 
     expect(outcome.system).not.toContain('product-playbook');
+    expect(outcome.fetched).not.toContain('product-playbook');
+  });
+
+  it('技能行为入口缺席时静态兼容迁移仍保留专家包，只停用技能能力', async () => {
+    const outcome = await runWithExpertPackage(false, false);
+
+    expect(outcome.fetched).toContain('pkg-analyst');
     expect(outcome.fetched).not.toContain('product-playbook');
   });
 

@@ -82,6 +82,8 @@ export interface JobManager {
   cancel(workId: WorkId): boolean;
   /** 全部取消（运行收尾、进程退出时用）。 */
   cancelAll(): void;
+  /** 中止全部作业并等待每条进程结局与 onFinished 写回完成；重复调用返回同一 Promise。 */
+  close(): Promise<void>;
 }
 
 const DEFAULT_TIMEOUT_MS = 30 * 60_000;
@@ -90,6 +92,7 @@ interface Entry {
   readonly job: RunningJob;
   readonly controller: AbortController;
   cancelled: boolean;
+  completion?: Promise<void>;
 }
 
 /**
@@ -125,7 +128,8 @@ export function createJobManager(options: JobManagerOptions): JobManager {
   const running = new Map<WorkId, Entry>();
   const now = options.now ?? ((): number => Date.now());
   const limit = options.outputLimit ?? DEFAULT_JOB_OUTPUT_LIMIT;
-  const shell = options.shell;
+  let closed = false;
+  let closing: Promise<void> | undefined;
 
   async function settle(entry: Entry, body: string, exitCode: number | null, reason?: string) {
     const spilled = await spillText(options.blobs, body, { limit }).catch(() => undefined);
@@ -154,6 +158,9 @@ export function createJobManager(options: JobManagerOptions): JobManager {
 
   return Object.freeze({
     start(item: WorkItem): RunningJob {
+      if (closed) {
+        throw new Error('作业运行作用域已经关闭。');
+      }
       if (item.assignee.kind !== 'job') {
         throw new TypeError(`工作项 ${item.id} 的执行者不是作业，起不了。`);
       }
@@ -171,10 +178,10 @@ export function createJobManager(options: JobManagerOptions): JobManager {
       running.set(item.id, entry);
 
       // **不 await**：起作业这件事本身要立刻返回，否则"后台"二字不成立。
-      void (async () => {
+      entry.completion = (async () => {
         try {
           const result = await options.runner.run({
-            argv: [...shell, command],
+            argv: [...options.shell, command],
             cwd: options.cwd,
             env: options.env,
             timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
@@ -209,6 +216,27 @@ export function createJobManager(options: JobManagerOptions): JobManager {
       for (const workId of [...running.keys()]) {
         cancel(workId);
       }
+    },
+
+    close(): Promise<void> {
+      closing ??= (async () => {
+        closed = true;
+        for (const workId of [...running.keys()]) {
+          cancel(workId);
+        }
+        const results = await Promise.allSettled(
+          [...running.values()].flatMap((entry) =>
+            entry.completion === undefined ? [] : [entry.completion],
+          ),
+        );
+        const errors = results.flatMap((result) =>
+          result.status === 'rejected' ? [result.reason] : [],
+        );
+        if (errors.length > 0) {
+          throw new AggregateError(errors, `作业运行作用域有 ${errors.length} 项未能收场。`);
+        }
+      })();
+      return closing;
     },
   });
 }

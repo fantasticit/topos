@@ -212,7 +212,7 @@ export interface ToolSuiteConfig {
    * `work_*` 调用才追上（`@topos/plugin-work` 的 `publish.ts` 写的正是这件事）。
    *
    * 复用 `extraTools` 而不是新开一个字段也不行：`promptFlagsOf` 要**枚举**它的名字
-   * 来判 `skills` 标志，把它变成函数就等于让那个判定当场瞎掉。两件事，两个字段。
+   * 来判插件标志，把它变成函数就等于让那个判定当场瞎掉。两件事，两个字段。
    */
   readonly toolExtensions?: readonly ToolExtension[] | undefined;
   /**

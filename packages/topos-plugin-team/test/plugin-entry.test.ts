@@ -16,6 +16,7 @@ describe('团队插件入口', () => {
     await plugin.activate(registrar);
 
     expect(registered.sort()).toEqual([
+      'consumed-slot:@topos/plugin-work.executors',
       'control:agent.list',
       'control:agent.remote.probe',
       'control:agent.remove',
@@ -26,6 +27,7 @@ describe('团队插件入口', () => {
       'control:team.save',
       'event:member.wakeup',
       'interceptor:team-agent-extension',
+      'lifecycle:team-session',
       'prompt:teamAdmin',
       'prompt:teamLeader',
       'prompt:teamMember',

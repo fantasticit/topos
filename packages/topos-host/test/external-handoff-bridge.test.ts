@@ -65,9 +65,7 @@ it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入�
     await host.submit('owner', '@agent{codex} 发布结论', 'read-only');
     await pollExternal(() => published).toBe(true);
     const runtime = externalRuntimeFor(host);
-    await pollExternal(
-      async () => (await runtime.manager.repository.list('owner'))[0]?.status,
-    ).toBe('completed');
+    await pollExternal(async () => (await runtime.listTasks('owner'))[0]?.status).toBe('completed');
     const session = await runtime.openSession('workspace', 'owner');
     const entries = await session.log.records();
     expect(

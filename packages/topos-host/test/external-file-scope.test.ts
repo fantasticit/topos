@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import type { ExternalTask } from '@topos/plugin-external-agent';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
-import { ToposHost } from '@/host.js';
+import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { publishExternalFile } from '@/external-output-files.js';
 import { ExternalFileOutOfScopeError, externalFileNoticeOf } from '@/external-file-notice.js';

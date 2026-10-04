@@ -33,8 +33,8 @@ import { createFakeHost } from '../fake-host.js';
 
 afterEach(cleanup);
 
-const REVIEW_TEAM = { kind: 'team', id: 'review', lead: 'lead', members: [], skills: [] };
-const DESIGNER = { kind: 'expert', id: 'ui-designer', lead: 'UI', members: [], skills: [] };
+const REVIEW_TEAM = { kind: 'team', id: 'review', lead: 'lead', members: [] };
+const DESIGNER = { kind: 'expert', id: 'ui-designer', lead: 'UI', members: [] };
 
 /**
  * 一台既召唤得动专家与专家团、也答得出黑板的机器。

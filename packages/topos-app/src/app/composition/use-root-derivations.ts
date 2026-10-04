@@ -8,7 +8,7 @@ import { subagentLogPortOf } from '@/app/composition/subagent-log.js';
 import { diagnosticsWithRuns } from '@/features/diagnostics/application/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import type { DiagnosticsPort, RunLedger } from '@/features/diagnostics/model/index.js';
-import { assetsOf } from '@/features/skill-catalog/data/index.js';
+import { assetsOf } from '@/features/launchpad/data/index.js';
 import { inputHistoryOf, type TranscriptState } from '@/features/conversation/model/index.js';
 import { useStableArray } from '@/shared/lib/use-stable-array.js';
 import type { ListedAsset } from '@/platform/host/contracts/asset-listings.js';
@@ -23,7 +23,7 @@ import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appe
 import { titledSessions } from '@/features/conversation/model/index.js';
 import { createConversationService } from '@/features/conversation/data/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
-import { createCatalogService } from '@/features/skill-catalog/data/index.js';
+import { createLaunchpadService } from '@/features/launchpad/data/index.js';
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
 
 export function useLatestRef<T>(value: T) {
@@ -35,7 +35,7 @@ export function useLatestRef<T>(value: T) {
 export function useAppServices(bridge: HostBridge | undefined) {
   const workspaceService = useMemo(() => createWorkspaceService(bridge), [bridge]);
   const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);
-  const catalogService = useMemo(() => createCatalogService(bridge), [bridge]);
+  const catalogService = useMemo(() => createLaunchpadService(bridge), [bridge]);
   const conversationService = useMemo(() => createConversationService(bridge), [bridge]);
   return { workspaceService, preferenceService, catalogService, conversationService };
 }

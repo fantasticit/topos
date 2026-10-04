@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { expandCommandTemplate } from '@topos/core/plugin-commands';
 
-import { slashEffectOf, slashPicks } from '@/features/skill-catalog/model/slash-picker.js';
+import { slashEffectOf, slashPicks } from '@/features/launchpad/model/slash-picker.js';
 import {
   composeSlashCommands,
   resolveSlash,

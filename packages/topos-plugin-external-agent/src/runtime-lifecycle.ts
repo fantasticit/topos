@@ -80,28 +80,145 @@ export function createExternalSessionPool<
 >(options: ExternalSessionPoolOptions<TWorkspace, TSession>) {
   const sessions = new Map<string, Promise<TSession>>();
   const workspaces = new Map<string, Promise<TWorkspace>>();
+  const sessionKeysByWorkspace = new Map<string, Set<string>>();
+  const closedSessions = new Set<string>();
+  const closedWorkspaces = new Set<string>();
+  let closing: Promise<void> | undefined;
   const open = (workspaceId: string, sessionId: string): Promise<TSession> => {
     const key = sessionCacheKey(workspaceId, sessionId);
-    return cached(sessions, key, () =>
-      cached(workspaces, workspaceId, () => options.openWorkspace(workspaceId)).then((workspace) =>
-        options.openSession(workspace, sessionId),
-      ),
+    const unavailable = unavailableReason(
+      closing !== undefined,
+      closedWorkspaces.has(workspaceId),
+      closedSessions.has(key),
     );
+    if (unavailable !== undefined) {
+      return Promise.reject(new ExternalScopeClosedError(unavailable));
+    }
+    let keys = sessionKeysByWorkspace.get(workspaceId);
+    if (keys === undefined) {
+      keys = new Set();
+      sessionKeysByWorkspace.set(workspaceId, keys);
+    }
+    keys.add(key);
+    return cached(sessions, key, async () => {
+      const workspace = await cached(workspaces, workspaceId, () =>
+        options.openWorkspace(workspaceId),
+      );
+      assertScopeOpen(
+        closing !== undefined,
+        closedWorkspaces.has(workspaceId),
+        closedSessions.has(key),
+      );
+      const session = await options.openSession(workspace, sessionId);
+      try {
+        assertScopeOpen(
+          closing !== undefined,
+          closedWorkspaces.has(workspaceId),
+          closedSessions.has(key),
+        );
+        return session;
+      } catch (error) {
+        session.dispose();
+        throw error;
+      }
+    });
   };
-  let closing: Promise<void> | undefined;
+  const closeSession = async (workspaceId: string, sessionId: string): Promise<void> => {
+    const key = sessionCacheKey(workspaceId, sessionId);
+    closedSessions.add(key);
+    sessionKeysByWorkspace.get(workspaceId)?.delete(key);
+    const session = sessions.get(key);
+    sessions.delete(key);
+    if (session !== undefined) {
+      await disposePendingSession(session);
+    }
+  };
+  const closeWorkspace = async (workspaceId: string): Promise<void> => {
+    closedWorkspaces.add(workspaceId);
+    const keys = [...(sessionKeysByWorkspace.get(workspaceId) ?? [])];
+    sessionKeysByWorkspace.delete(workspaceId);
+    await cleanupExternalResources(
+      keys.map((key) => async () => {
+        const session = sessions.get(key);
+        sessions.delete(key);
+        if (session !== undefined) {
+          await disposePendingSession(session);
+        }
+      }),
+    );
+    const workspace = workspaces.get(workspaceId);
+    workspaces.delete(workspaceId);
+    if (options.disposeWorkspaces === true && workspace !== undefined) {
+      (await workspace).dispose();
+    }
+  };
   return {
     open,
+    closeSession,
+    closeWorkspace,
     close(): Promise<void> {
       closing ??= cleanupExternalResources([
-        () => disposeExternalPool(sessions),
+        () => disposePendingSessions(sessions),
         () =>
           options.disposeWorkspaces
             ? disposeExternalPool(workspaces)
             : Promise.resolve(workspaces.clear()),
       ]);
+      sessionKeysByWorkspace.clear();
       return closing;
     },
   };
+}
+
+class ExternalScopeClosedError extends Error {}
+
+function unavailableReason(
+  poolClosed: boolean,
+  workspaceClosed: boolean,
+  sessionClosed: boolean,
+): string | undefined {
+  if (poolClosed) {
+    return '外部运行器会话池已关闭。';
+  }
+  if (workspaceClosed) {
+    return '外部运行器工作区作用域已关闭。';
+  }
+  return sessionClosed ? '外部运行器会话作用域已关闭。' : undefined;
+}
+
+function assertScopeOpen(
+  poolClosed: boolean,
+  workspaceClosed: boolean,
+  sessionClosed: boolean,
+): void {
+  const reason = unavailableReason(poolClosed, workspaceClosed, sessionClosed);
+  if (reason !== undefined) {
+    throw new ExternalScopeClosedError(reason);
+  }
+}
+
+async function disposePendingSession<TSession extends { dispose(): void }>(
+  pending: Promise<TSession>,
+): Promise<void> {
+  try {
+    (await pending).dispose();
+  } catch (error) {
+    if (!(error instanceof ExternalScopeClosedError)) {
+      throw error;
+    }
+  }
+}
+
+async function disposePendingSessions<TSession extends { dispose(): void }>(
+  sessions: Map<string, Promise<TSession>>,
+): Promise<void> {
+  try {
+    await cleanupExternalResources(
+      [...sessions.values()].map((session) => () => disposePendingSession(session)),
+    );
+  } finally {
+    sessions.clear();
+  }
 }
 
 function cached<T>(

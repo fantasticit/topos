@@ -11,21 +11,16 @@
  * 里那一行（连同它那条**恒真特判**）、`PROMPT_VAR_NAMES` 里的 `skillCatalog`，
  * 全都跟着走了。core 的标志闭集因此**空了**——那正是收缩做完的样子。
  *
- * ## 留在 core 的三样，各有各的理由
+ * ## core 不再保存本领域常量
  *
- *  - **`'skill'` 这个 `ToolKind`**：它已经写进历史会话日志，改它等于改已录事实。
- *    `Skill` 工具自己声明这个类别，core 不再按插件工具名维护映射。
- *  - **`USER_SKILLS_DIRNAME` / `SKILL_FILE_NAME` / `ARCHIVE_SUFFIXES`**：它们在
- *    `@topos/core/protocol`。`protocol/` 零运行时依赖是它存在的全部理由，
- *    而 webview 引的正是它（界面上「上传压缩包装成技能」要认同一套后缀）。
- *  - **`<ws>/skills` 这个目录名**：它在 `WorkspacePaths.skills` 上，是**布局**不是能力。
- *    插件没装的时候那条路径照样存在。
+ *  - 工具展示由插件自己的 `uiPresentation` 声明，core 不按工具名维护领域类别。
+ *  - 资产目录、正文文件名与压缩包后缀也全部由本插件拥有。
  *
  * ## 各模块守什么
  *
  *  - `ports.ts`：来源端口——技能是什么、放在哪由宿主决定，工具只负责按名取；
  *  - `tool.ts`：`Skill` 本身，含子文件那条**只读、且只到这一份技能目录为止**的路；
- *  - `source.ts`：目录形态的来源（`<dir>/<name>/SKILL.md`）；
+ *  - `source.ts`：目录形态、目录名与正文文件名；
  *  - `assets.ts`：包自带的那批 + 用户级落点；
  *  - `catalog.ts`：清单（名字 + 适用时机），模型据它决定取不取；
  *  - `archive.ts` / `install.ts` / `install-tool.ts`：装一份新技能，含 `skill_install`；
@@ -51,12 +46,20 @@ export { SKILL_TOOL_NAME, createSkillTool, type SkillToolOptions } from './tool.
 
 export {
   SKILL_FILE_NAME,
+  USER_SKILLS_DIRNAME,
   createDeclaredSkillSource,
   createNodeSkillSource,
   findSkillFile,
   type DeclaredSkillSourceOptions,
   type NodeSkillSourceOptions,
 } from './source.js';
+
+export {
+  SKILL_EXPERT_EXTENSION_KEY,
+  expertSkillDirsOf,
+  migrateLegacyExpertSkills,
+  skillNameOf,
+} from './expert-package.js';
 
 /*
  * 专家自带技能：命名空间 + 跟着主人走（`topos-expert-market` 第 5 步）。

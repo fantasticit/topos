@@ -37,7 +37,7 @@ import {
   edgesOf,
   placeOf,
 } from '@/features/conversation/model/activity/team-dag-geometry.js';
-import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
+import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 import type { WorkItemView } from '@topos/core/protocol';
 
 const CARD: SummonCard = {
@@ -45,7 +45,6 @@ const CARD: SummonCard = {
   id: 'research-team',
   lead: 'chief-editor',
   members: ['chief-editor', 'researcher'],
-  skills: [],
   source: 'package',
 };
 

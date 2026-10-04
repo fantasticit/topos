@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { toolPresentationReceiptOf } from '@topos/core/protocol';
 import { createProviderPresentation, providerThought } from '@/presentation.js';
 
 it.each(['Bash', 'PowerShell'])('命令工具 %s 使用执行类别', (name) => {
@@ -50,6 +51,50 @@ it('Codex 命令和文件变更以同一工具标识逐步输出，不显示未�
     }),
   );
   expect(mapper.observe({ type: 'reasoning', text: 'PRIVATE' })).toEqual({ events: [], files: [] });
+});
+
+it('动态 MCP 工具由提供方插件写入展示快照，平台消息保持原有用户界面身份', () => {
+  const mapper = createProviderPresentation('codex', 'turn');
+  const generic = mapper.observe({
+    method: 'item/started',
+    params: {
+      item: {
+        id: 'search',
+        type: 'mcpToolCall',
+        tool: 'mcp__docs__search',
+        arguments: {},
+        status: 'inProgress',
+      },
+    },
+  });
+  expect(generic.events.map(toolPresentationReceiptOf).filter(Boolean)).toEqual([
+    {
+      callId: 'turn:search',
+      uiPresentation: { title: 'MCP · docs · search', tone: 'indigo', icon: 'plug' },
+    },
+  ]);
+
+  const message = mapper.observe({
+    method: 'item/started',
+    params: {
+      item: {
+        id: 'post',
+        type: 'mcpToolCall',
+        tool: 'mcp__topos_conversation__agent_post_message',
+        arguments: {},
+        status: 'inProgress',
+      },
+    },
+  });
+  expect(message.events.map(toolPresentationReceiptOf).filter(Boolean)).toEqual([
+    {
+      callId: 'turn:post',
+      uiPresentation: { title: '发布消息', tone: 'violet', icon: 'messages-square' },
+    },
+  ]);
+  expect(mapper.finish('completed')).toContainEqual(
+    expect.objectContaining({ type: 'tool.finished', callId: 'turn:post' }),
+  );
 });
 
 it('Codex 命令失败只显示命令警告，外部 Agent 可继续执行', () => {

@@ -53,12 +53,16 @@
       "en": "Implement complex UI components and interaction effects"
     }
   ],
-  "skills": [
-    "./skills/browser-use",
-    "./skills/frontend-dev",
-    "./skills/fullstack-dev",
-    "./skills/github",
-    "./skills/impeccable"
-  ],
-  "avatar": "avatars/expert.png"
+  "avatar": "avatars/expert.png",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": [
+        "skills/browser-use",
+        "skills/frontend-dev",
+        "skills/fullstack-dev",
+        "skills/github",
+        "skills/impeccable"
+      ]
+    }
+  }
 }

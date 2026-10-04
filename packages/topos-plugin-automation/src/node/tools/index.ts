@@ -441,6 +441,7 @@ interface ToolDeps extends AutomationToolsOptions {
 function createTool(deps: ToolDeps): Tool {
   return {
     name: 'automation_create',
+    uiPresentation: { title: '新建定时任务', tone: 'rose', icon: 'hourglass' },
     description:
       '新建一条定时任务：到点时由本机的后台服务发起一次无人值守的运行，' +
       '用 prompt 那一格作为全部指令。' +
@@ -493,6 +494,7 @@ function createTool(deps: ToolDeps): Tool {
 function listTool(deps: ToolDeps): Tool {
   return {
     name: 'automation_list',
+    uiPresentation: { title: '查看定时任务', tone: 'rose', icon: 'list-checks' },
     description:
       '列出当前用户的全部定时任务：标识、名称、是否已启用、触发形态与下一次触发的时刻，' +
       '外加后台服务此刻的状态。读不回来的任务文档也会报出来：份数照实报，明细只列前几份。' +
@@ -528,6 +530,7 @@ function listTool(deps: ToolDeps): Tool {
 function updateTool(deps: ToolDeps): Tool {
   return {
     name: 'automation_update',
+    uiPresentation: { title: '修改定时任务', tone: 'rose', icon: 'square-pen' },
     description:
       '改一条已有定时任务的某几格：没给的那一格保持原样，给了 null 的那一格被清空。' +
       '启用与停用也走它（enabled）。换触发形态时整格替换，新的那一格照样过同一套校验。',
@@ -578,6 +581,7 @@ function updateTool(deps: ToolDeps): Tool {
 function deleteTool(deps: ToolDeps): Tool {
   return {
     name: 'automation_delete',
+    uiPresentation: { title: '删除定时任务', tone: 'rose', icon: 'eraser' },
     description:
       '删掉一条定时任务。删掉之后不可恢复，它的运行记录也不再有对应的任务定义。' +
       '只是想让它暂时不执行的话，用 automation_update 把 enabled 设为 false。',

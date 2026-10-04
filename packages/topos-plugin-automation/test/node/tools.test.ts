@@ -248,6 +248,12 @@ describe('定时任务的四件工具', () => {
     const fx = await fixture();
 
     expect(fx.tools().map((tool) => tool.name)).toEqual([...AUTOMATION_TOOL_NAMES]);
+    expect(fx.tools().map((tool) => tool.uiPresentation)).toEqual([
+      { title: '新建定时任务', tone: 'rose', icon: 'hourglass' },
+      { title: '查看定时任务', tone: 'rose', icon: 'list-checks' },
+      { title: '修改定时任务', tone: 'rose', icon: 'square-pen' },
+      { title: '删除定时任务', tone: 'rose', icon: 'eraser' },
+    ]);
   });
 
   it('十二格逐格落盘：给全了，读回来的每一格都是给进去的那一格', async () => {

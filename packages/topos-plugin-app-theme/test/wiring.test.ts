@@ -48,8 +48,13 @@ function toolsOf(options: {
 
 describe('客户端外观平台能力', () => {
   it('平台能力与提问通道都存在时，四件工具一起装上', () => {
-    expect(toolsOf({ appearance: APPEARANCE, ask: true }).map((tool) => tool.name)).toEqual([
-      ...APP_THEME_TOOL_NAMES,
+    const tools = toolsOf({ appearance: APPEARANCE, ask: true });
+    expect(tools.map((tool) => tool.name)).toEqual([...APP_THEME_TOOL_NAMES]);
+    expect(tools.map((tool) => tool.uiPresentation)).toEqual([
+      { title: '查看主题', tone: 'indigo', icon: 'palette' },
+      { title: '新建主题', tone: 'indigo', icon: 'pen-line' },
+      { title: '切换主题', tone: 'indigo', icon: 'paintbrush' },
+      { title: '调整排版', tone: 'indigo', icon: 'type' },
     ]);
   });
 

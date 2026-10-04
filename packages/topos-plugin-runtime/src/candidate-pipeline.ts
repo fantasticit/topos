@@ -1,5 +1,9 @@
 import type { PluginState, ToposPluginManifest } from '@topos/plugin-contract';
-import type { ToposPluginMigrationModule, ToposPluginModule } from '@topos/plugin-node-api';
+import type {
+  PluginExpertPackageMigrationContribution,
+  ToposPluginMigrationModule,
+  ToposPluginModule,
+} from '@topos/plugin-node-api';
 
 import {
   activatePlugin,
@@ -17,6 +21,7 @@ export interface PluginCandidate {
   readonly digest: string;
   load(): Promise<ToposPluginModule>;
   loadMigration?(): Promise<ToposPluginMigrationModule>;
+  loadExpertPackageMigration?(entry: string): Promise<PluginExpertPackageMigrationContribution>;
 }
 
 export interface PluginActivationOutcome {
@@ -30,6 +35,7 @@ export interface PluginActivationOutcome {
 
 export interface PluginPipelineResult {
   readonly outcomes: readonly PluginActivationOutcome[];
+  activation(pluginId: string): PluginActivation | undefined;
   revoke(): Promise<void>;
 }
 
@@ -135,19 +141,21 @@ export async function activateCandidates(
     }
   }
 
-  let revoked = false;
+  let revoking: Promise<void> | undefined;
   return Object.freeze({
     outcomes: Object.freeze(
       [...outcomes.values()].sort((left, right) => left.pluginId.localeCompare(right.pluginId)),
     ),
-    async revoke() {
-      if (revoked) {
-        return;
-      }
-      revoked = true;
-      for (const activation of [...activations].reverse()) {
-        await activation.revoke();
-      }
+    activation(pluginId: string) {
+      return activations.find((activation) => activation.plugin.id === pluginId);
+    },
+    revoke() {
+      revoking ??= (async () => {
+        for (const activation of [...activations].reverse()) {
+          await activation.revoke();
+        }
+      })();
+      return revoking;
     },
   });
 }

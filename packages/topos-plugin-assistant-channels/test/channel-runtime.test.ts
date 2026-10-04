@@ -27,7 +27,16 @@ function context(provider?: ConnectorProvider) {
       pathResolver: { realpath: (value: string) => value, readlink: vi.fn() },
     },
     extensionSlots: {
-      consumers: () => (provider === undefined ? [] : [{ pluginId: 'fixture', value: provider }]),
+      consumers: () =>
+        provider === undefined
+          ? []
+          : [
+              {
+                owner: { id: 'fixture', version: '1.0.0', generation: 1 },
+                value: () => provider,
+                release() {},
+              },
+            ],
     },
     workspace: {
       list: async () => [],
@@ -276,6 +285,11 @@ describe('消息通道 activation 运行时', () => {
     } as never);
 
     expect(tools.map((tool) => tool.name)).toEqual(['connector_send']);
+    expect(tools[0]?.uiPresentation).toEqual({
+      title: '发送消息',
+      tone: 'blue',
+      icon: 'messages-square',
+    });
     await service.close();
   });
 });

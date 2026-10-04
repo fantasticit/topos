@@ -8,6 +8,7 @@ import {
   pluginPackageDigest,
   startFilesystemPluginRuntimeHost,
   startPluginRuntimeHost,
+  materializeExpertPackageManifest,
   type BundledPluginCatalog,
 } from '@/index.js';
 
@@ -38,6 +39,10 @@ async function bundledFixture(): Promise<{
   await writeFile(
     path.join(packageRoot, 'dist', 'migrate.js'),
     "export function migrate(input) { return { writes: [{ target: { locator: 'doc:config.json', selector: '/extensions/fixture' }, value: input.sources.legacy }], secretWrites: [], cleanup: [] }; }\n",
+  );
+  await writeFile(
+    path.join(packageRoot, 'dist', 'expert-compat.js'),
+    "export function migrate(_source, text) { return text.replace('legacy-field', 'current-field'); }\n",
   );
   const manifest = {
     id: '@fixture/runtime-host',
@@ -78,6 +83,7 @@ async function bundledFixture(): Promise<{
       appActions: [],
       events: [],
       interceptors: [],
+      expertPackageMigrations: [{ id: 'legacy-expert', entry: 'dist/expert-compat.js' }],
       backgroundServices: [],
       providedSlots: [],
       consumedSlots: [],
@@ -149,7 +155,17 @@ describe('通用插件 host runtime', () => {
     expect(runtime.registry.list('control')).toEqual([
       expect.objectContaining({ id: 'ping', value: { ok: true } }),
     ]);
-    await runtime.revoke();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    runtime.registry.onDrain(() => held);
+    const revoking = runtime.revoke();
+    expect(runtime.revoke()).toBe(revoking);
+    expect(runtime.catalog[0]?.state).toBe('draining');
+    release();
+    await revoking;
+    expect(runtime.catalog[0]?.state).toBe('disabled');
     expect(runtime.registry.list()).toEqual([]);
   });
 
@@ -169,7 +185,15 @@ describe('通用插件 host runtime', () => {
         state: 'disabled',
       }),
     ]);
-    expect(runtime.registry.list()).toEqual([]);
+    expect(runtime.registry.list()).toEqual([
+      expect.objectContaining({ kind: 'expert-package-migration', id: 'legacy-expert' }),
+    ]);
+    await expect(
+      materializeExpertPackageManifest(runtime.registry, {
+        source: '/tmp/expert.json',
+        text: '{"legacy-field":true}',
+      }),
+    ).resolves.toBe('{"current-field":true}');
     const migration = await runtime.catalog[0]?.loadMigration?.();
     expect(await migration?.migrate({ sources: { legacy: { enabled: true } } })).toEqual({
       writes: [
@@ -181,6 +205,22 @@ describe('通用插件 host runtime', () => {
       secretWrites: [],
       cleanup: [],
     });
+    await runtime.revoke();
+  });
+
+  it('能力开关排空旧 generation，重新启用时注册全新的 generation', async () => {
+    const fixture = await bundledFixture();
+    const runtime = await startPluginRuntimeHost({ bundled: fixture });
+    const pluginId = '@fixture/runtime-host';
+
+    expect(runtime.registry.list('control')[0]?.plugin.generation).toBe(1);
+    await runtime.setEnabledPluginIds(new Set());
+    expect(runtime.catalog[0]?.state).toBe('disabled');
+    expect(runtime.registry.list('control')).toEqual([]);
+
+    await runtime.setEnabledPluginIds(new Set([pluginId]));
+    expect(runtime.catalog[0]?.state).toBe('active');
+    expect(runtime.registry.list('control')[0]?.plugin.generation).toBe(2);
     await runtime.revoke();
   });
 
@@ -202,7 +242,9 @@ describe('通用插件 host runtime', () => {
       },
     });
 
-    expect(runtime.registry.list()).toEqual([]);
+    expect(runtime.registry.list()).toEqual([
+      expect.objectContaining({ kind: 'expert-package-migration', id: 'legacy-expert' }),
+    ]);
     expect(runtime.catalog[0]).toMatchObject({
       state: 'migration-pending',
       code: 'MIGRATION_SOURCE_MISSING',

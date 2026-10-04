@@ -13,7 +13,7 @@ import { Button } from 'antd';
 import { FileMagnifyingGlass, FileText, FolderOpen, Robot } from '@phosphor-icons/react';
 import { useEffect } from 'react';
 
-import { revealInView } from '@/features/skill-catalog/index.js';
+import { revealInView } from '@/features/launchpad/index.js';
 import type { AvatarRef } from '@/shared/lib/avatar-source.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';

@@ -48,7 +48,7 @@ const SUBPATHS_OF: Readonly<Record<string, readonly string[]>> = {
     '@topos/core/deploy',
     /*
      * **折叠器走窄入口，不从根入口 `.` 转出**：`src/index.ts` 已经顶到 `max-lines`
-     * 的 500 行上限（`./skills` / `./deploy` 当初就是这个理由）。
+     * 的 500 行上限（`./deploy` 当初就是这个理由）。
      *
      * 别名漏了这一条的后果不是报错：`@topos/core/observability` 会落回
      * `node_modules` 里那份 `dist`，于是 core 的 `src` 改坏了本包照样全绿——

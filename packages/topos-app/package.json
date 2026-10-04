@@ -10,6 +10,14 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./transcript": {
+      "types": "./dist/transcript.d.ts",
+      "import": "./dist/transcript.js"
+    },
+    "./session-materialization": {
+      "types": "./dist/session-materialization.d.ts",
+      "import": "./dist/session-materialization.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

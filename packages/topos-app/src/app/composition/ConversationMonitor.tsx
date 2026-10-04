@@ -9,7 +9,7 @@ import {
   type GuiRow,
   type TeamBoardData,
 } from '@/features/conversation/model/index.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
 import type { WorkItemView } from '@topos/core/protocol';

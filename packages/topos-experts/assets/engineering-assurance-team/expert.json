@@ -10,13 +10,7 @@
   "agentName": "engineering-director",
   "teamInfo": {
     "leadAgent": "engineering-director",
-    "memberAgents": [
-      "code-reviewer",
-      "architect",
-      "sre-engineer",
-      "testing-expert",
-      "tech-writer"
-    ]
+    "memberAgents": ["code-reviewer", "architect", "sre-engineer", "testing-expert", "tech-writer"]
   },
   "displayName": {
     "en": "Engineering Assurance Team",
@@ -116,7 +110,9 @@
       "role": "member"
     }
   ],
-  "skills": [
-    "./skills/engineering-playbook"
-  ]
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/engineering-playbook"]
+    }
+  }
 }

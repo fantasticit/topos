@@ -1,38 +1,183 @@
 import type { PluginIdentity } from '@topos/plugin-node-api';
+import type { ToposPluginManifest } from '@topos/plugin-contract';
 
 export interface OwnedPluginContribution {
   readonly plugin: PluginIdentity;
   readonly kind: string;
   readonly id: string;
   readonly value: unknown;
+  readonly declaration?: unknown;
 }
 
 export interface PluginContributionRegistry {
-  register(plugin: PluginIdentity, kind: string, id: string, value: unknown): () => void;
+  register(
+    plugin: PluginIdentity,
+    kind: string,
+    id: string,
+    value: unknown,
+    declaration?: unknown,
+  ): () => void;
   list(kind?: string): readonly OwnedPluginContribution[];
+  beginActivation(plugin: PluginIdentity, manifest?: ToposPluginManifest): void;
+  completeActivation(plugin: PluginIdentity): Promise<void>;
+  failActivation(plugin: PluginIdentity): void;
+  generationState(plugin: PluginIdentity): PluginGenerationState;
+  activePlugins(): readonly PluginIdentity[];
+  manifestOf(plugin: PluginIdentity): ToposPluginManifest | undefined;
+  onActivate(handler: PluginGenerationActivateHandler): () => void;
+  onDrain(handler: PluginGenerationDrainHandler): () => void;
+  drain(
+    plugin: PluginIdentity,
+    options?: PluginGenerationDrainOptions,
+  ): Promise<PluginGenerationDrainResult>;
 }
+
+export type PluginGenerationState =
+  'activating' | 'active' | 'draining' | 'disabled' | 'disabled-with-leaks' | 'failed';
+
+export interface PluginGenerationDrainOptions {
+  readonly deadlineMs?: number;
+}
+
+export interface PluginGenerationDrainResult {
+  readonly plugin: PluginIdentity;
+  readonly state: Extract<PluginGenerationState, 'disabled' | 'disabled-with-leaks'>;
+  readonly errors: readonly unknown[];
+}
+
+export type PluginGenerationDrainHandler = (plugin: PluginIdentity) => void | Promise<void>;
+export type PluginGenerationActivationRollback = () => void | Promise<void>;
+export type PluginGenerationActivateHandler = (
+  plugin: PluginIdentity,
+) => void | PluginGenerationActivationRollback | Promise<void | PluginGenerationActivationRollback>;
 
 function contributionKey(plugin: PluginIdentity, kind: string, id: string): string {
   return `${plugin.id}\0${plugin.generation}\0${kind}\0${id}`;
 }
 
+function generationKey(plugin: PluginIdentity): string {
+  return `${plugin.id}\0${plugin.generation}`;
+}
+
+function activePluginsOf(
+  records: ReadonlyMap<string, OwnedPluginContribution>,
+  states: ReadonlyMap<string, PluginGenerationState>,
+  manifests: ReadonlyMap<string, ToposPluginManifest>,
+): readonly PluginIdentity[] {
+  const plugins = new Map<string, PluginIdentity>();
+  for (const record of records.values()) {
+    if (states.get(generationKey(record.plugin)) === 'active') {
+      plugins.set(generationKey(record.plugin), record.plugin);
+    }
+  }
+  for (const [key, manifest] of manifests) {
+    if (states.get(key) !== 'active' || plugins.has(key)) {
+      continue;
+    }
+    const separator = key.lastIndexOf('\0');
+    plugins.set(key, {
+      id: manifest.id,
+      version: manifest.version,
+      generation: Number(key.slice(separator + 1)),
+    });
+  }
+  return Object.freeze(
+    [...plugins.values()].sort((left, right) => left.id.localeCompare(right.id)),
+  );
+}
+
+function ownedContribution(
+  plugin: PluginIdentity,
+  kind: string,
+  id: string,
+  value: unknown,
+  declaration: unknown,
+): OwnedPluginContribution {
+  return Object.freeze({
+    plugin,
+    kind,
+    id,
+    value,
+    ...(declaration === undefined ? {} : { declaration }),
+  });
+}
+
+async function notifyGenerationActivated(
+  plugin: PluginIdentity,
+  states: Map<string, PluginGenerationState>,
+  handlers: ReadonlySet<PluginGenerationActivateHandler>,
+): Promise<void> {
+  const rollbacks: PluginGenerationActivationRollback[] = [];
+  try {
+    for (const handler of handlers) {
+      const rollback = await handler(plugin);
+      if (rollback !== undefined) {
+        rollbacks.push(rollback);
+      }
+    }
+  } catch (error) {
+    states.set(generationKey(plugin), 'failed');
+    const rollbackErrors: unknown[] = [];
+    for (const rollback of [...rollbacks].reverse()) {
+      try {
+        await rollback();
+      } catch (rollbackError) {
+        rollbackErrors.push(rollbackError);
+      }
+    }
+    if (rollbackErrors.length > 0) {
+      throw new AggregateError(
+        [error, ...rollbackErrors],
+        `插件 ${plugin.id} 的数据作用域附加失败，且回滚期间发生 ${String(rollbackErrors.length)} 个错误。`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
+function addContribution(
+  records: Map<string, OwnedPluginContribution>,
+  states: Map<string, PluginGenerationState>,
+  plugin: PluginIdentity,
+  kind: string,
+  id: string,
+  value: unknown,
+  declaration?: unknown,
+): () => void {
+  const key = contributionKey(plugin, kind, id);
+  if (records.has(key)) {
+    throw new Error(`插件 ${plugin.id} 重复注册贡献 ${kind}:${id}。`);
+  }
+  records.set(key, ownedContribution(plugin, kind, id, value, declaration));
+  if (!states.has(generationKey(plugin))) {
+    states.set(generationKey(plugin), 'active');
+  }
+  let revoked = false;
+  return () => {
+    if (!revoked) {
+      revoked = true;
+      records.delete(key);
+    }
+  };
+}
+
 export function createPluginContributionRegistry(): PluginContributionRegistry {
   const records = new Map<string, OwnedPluginContribution>();
+  const states = new Map<string, PluginGenerationState>();
+  const drains = new Map<string, Promise<PluginGenerationDrainResult>>();
+  const activateHandlers = new Set<PluginGenerationActivateHandler>();
+  const handlers = new Set<PluginGenerationDrainHandler>();
+  const manifests = new Map<string, ToposPluginManifest>();
   return Object.freeze({
-    register(plugin: PluginIdentity, kind: string, id: string, value: unknown) {
-      const key = contributionKey(plugin, kind, id);
-      if (records.has(key)) {
-        throw new Error(`插件 ${plugin.id} 重复注册贡献 ${kind}:${id}。`);
-      }
-      records.set(key, Object.freeze({ plugin, kind, id, value }));
-      let revoked = false;
-      return () => {
-        if (revoked) {
-          return;
-        }
-        revoked = true;
-        records.delete(key);
-      };
+    register(
+      plugin: PluginIdentity,
+      kind: string,
+      id: string,
+      value: unknown,
+      declaration?: unknown,
+    ) {
+      return addContribution(records, states, plugin, kind, id, value, declaration);
     },
     list(kind?: string) {
       return Object.freeze(
@@ -43,6 +188,67 @@ export function createPluginContributionRegistry(): PluginContributionRegistry {
             return owner === 0 ? left.id.localeCompare(right.id) : owner;
           }),
       );
+    },
+    beginActivation(plugin: PluginIdentity, manifest?: ToposPluginManifest) {
+      if (manifest !== undefined) {
+        manifests.set(generationKey(plugin), manifest);
+      }
+      states.set(generationKey(plugin), 'activating');
+    },
+    async completeActivation(plugin: PluginIdentity) {
+      if (states.get(generationKey(plugin)) !== 'activating') {
+        throw new Error(`插件 ${plugin.id} 的 generation 不在 activating 状态。`);
+      }
+      states.set(generationKey(plugin), 'active');
+      await notifyGenerationActivated(plugin, states, activateHandlers);
+    },
+    failActivation(plugin: PluginIdentity) {
+      states.set(generationKey(plugin), 'failed');
+    },
+    generationState(plugin: PluginIdentity) {
+      return states.get(generationKey(plugin)) ?? 'disabled';
+    },
+    activePlugins() {
+      return activePluginsOf(records, states, manifests);
+    },
+    manifestOf(plugin: PluginIdentity) {
+      return manifests.get(generationKey(plugin));
+    },
+    onActivate(handler: PluginGenerationActivateHandler) {
+      activateHandlers.add(handler);
+      return () => activateHandlers.delete(handler);
+    },
+    onDrain(handler: PluginGenerationDrainHandler) {
+      handlers.add(handler);
+      return () => handlers.delete(handler);
+    },
+    drain(plugin: PluginIdentity, options: PluginGenerationDrainOptions = {}) {
+      const key = generationKey(plugin);
+      const existing = drains.get(key);
+      if (existing !== undefined) {
+        return existing;
+      }
+      states.set(key, 'draining');
+      const work = Promise.allSettled([...handlers].map((handler) => handler(plugin)));
+      const deadlineMs = options.deadlineMs ?? 5_000;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<'timeout'>((resolve) => {
+        timer = setTimeout(() => resolve('timeout'), Math.max(0, deadlineMs));
+      });
+      const draining = Promise.race([work, timeout]).then((result) => {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+        }
+        const errors =
+          result === 'timeout'
+            ? [new Error(`插件 ${plugin.id} 的 generation 排空超过 ${deadlineMs}ms。`)]
+            : result.flatMap((settled) => (settled.status === 'rejected' ? [settled.reason] : []));
+        const state = errors.length === 0 ? 'disabled' : 'disabled-with-leaks';
+        states.set(key, state);
+        return Object.freeze({ plugin, state, errors: Object.freeze(errors) });
+      });
+      drains.set(key, draining);
+      return draining;
     },
   });
 }

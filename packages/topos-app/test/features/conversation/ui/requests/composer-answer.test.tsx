@@ -182,7 +182,7 @@ describe('composer 应答面', () => {
       />,
     );
     expect(document.querySelector('[data-composer-input]')).toBeNull();
-    expect(document.querySelector('[data-skill-toggle]')).toBeNull();
+    expect(document.querySelector('[data-plus-toggle]')).toBeNull();
     expect(document.querySelector('[data-composer-model]')).not.toBeNull();
     expect(document.querySelector('[data-permission-pick]')).not.toBeNull();
     await user.keyboard('{Meta>}{Enter}{/Meta}');

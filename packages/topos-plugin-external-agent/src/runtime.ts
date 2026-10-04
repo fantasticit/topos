@@ -17,18 +17,36 @@ export function externalPromptDir(): { dir: string; origin: SectionOrigin } {
   };
 }
 
-export function externalAgentExtension(): AgentExtension {
+export type ExternalAgentHostRunPort = Omit<ExternalToolsOptions, 'manager' | 'profiles' | 'list'>;
+
+interface ExternalAgentRunRuntime {
+  readonly manager: ExternalToolsOptions['manager'];
+  readonly profiles: ExternalToolsOptions['profiles'];
+  readonly list: ExternalToolsOptions['list'];
+}
+
+export function externalAgentExtension(
+  runtimeFor: (run: Parameters<AgentExtension>[0]['run']) => ExternalAgentRunRuntime | undefined,
+): AgentExtension {
   return ({ run, config }) => {
-    const options = config.extensions?.[EXTERNAL_AGENT_NAMESPACE] as
-      ExternalToolsOptions | undefined;
+    const host = config.extensions?.[EXTERNAL_AGENT_NAMESPACE] as
+      ExternalAgentHostRunPort | undefined;
+    const runtime = runtimeFor(run);
     if (
-      options === undefined ||
-      options.ownerSessionId !== run.session.sessionId ||
-      options.workspaceId !== run.session.workspace.workspaceId ||
-      options.manager.options.userId !== run.session.workspace.userId
+      host === undefined ||
+      runtime === undefined ||
+      host.ownerSessionId !== run.session.sessionId ||
+      host.workspaceId !== run.session.workspace.workspaceId ||
+      runtime.manager.options.userId !== run.session.workspace.userId
     ) {
       return undefined;
     }
+    const options: ExternalToolsOptions = {
+      ...host,
+      manager: runtime.manager,
+      profiles: runtime.profiles,
+      list: runtime.list,
+    };
     registerExternalProjection();
     return {
       tools: createExternalTools(options),

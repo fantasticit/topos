@@ -9,6 +9,7 @@ import { createPluginContributionRegistry, pluginPackageDigest } from '@topos/pl
 
 import { runCli } from '@/cli.js';
 import { createInProcessConnector } from '@/commands/connect.js';
+import { cliPluginEnabled } from '@/commands/plugin-enabled-policy.js';
 
 import { fakeModel, makeHome, saysTurn } from './fixtures/agent-home.js';
 
@@ -20,16 +21,23 @@ afterEach(async () => {
   );
 });
 
-async function syntheticCatalog(): Promise<{
+async function syntheticCatalog(
+  options: {
+    readonly environmentKey?: string;
+    readonly defaultEnabled?: boolean;
+  } = {},
+): Promise<{
   readonly root: string;
   readonly activated: string;
   readonly revoked: string;
+  readonly runOpened: string;
 }> {
   const root = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-plugin-catalog-'));
   roots.push(root);
   const packageRoot = path.join(root, 'packages', 'fixture');
   const activated = path.join(root, 'activated');
   const revoked = path.join(root, 'revoked');
+  const runOpened = path.join(root, 'run-opened');
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(
     path.join(packageRoot, 'dist', 'plugin.js'),
@@ -38,6 +46,8 @@ async function syntheticCatalog(): Promise<{
       'export function activate(registrar) {',
       `  writeFileSync(${JSON.stringify(activated)}, 'yes');`,
       `  registrar.register('control', 'ping', {}, () => writeFileSync(${JSON.stringify(revoked)}, 'yes'));`,
+      `  registrar.register('lifecycle', 'main', { openRun() { writeFileSync(${JSON.stringify(runOpened)}, 'yes'); return { close() {} }; } });`,
+      `  registrar.register('consumed-slot', '@fixture/executors', { execute() {} });`,
       '}',
       '',
     ].join('\n'),
@@ -68,7 +78,8 @@ async function syntheticCatalog(): Promise<{
       key: 'cli-wire-fixture',
       title: '命令行接线夹具',
       description: '验证命令行组合根只消费通用目录。',
-      defaultEnabled: true,
+      defaultEnabled: options.defaultEnabled ?? true,
+      environmentKey: options.environmentKey ?? 'TOPOS_WORK',
       dependencies: [],
       requires: [],
       modelSlots: [],
@@ -82,8 +93,9 @@ async function syntheticCatalog(): Promise<{
       events: [],
       interceptors: [],
       backgroundServices: [],
+      lifecycles: [{ id: 'main' }],
       providedSlots: [],
-      consumedSlots: [],
+      consumedSlots: [{ id: '@fixture/executors' }],
     },
   };
   await writeFile(
@@ -103,10 +115,21 @@ async function syntheticCatalog(): Promise<{
       ],
     }),
   );
-  return { root, activated, revoked };
+  return { root, activated, revoked, runOpened };
 }
 
 describe('CLI 插件 runtime Wire', () => {
+  it('环境没有显式裁决时保留发行 profile 的缺省值', () => {
+    expect(
+      cliPluginEnabled(
+        {
+          capability: { defaultEnabled: false, environmentKey: 'TOPOS_WORK' },
+        } as never,
+        {},
+      ),
+    ).toBe(false);
+  });
+
   it('一条命令只给 catalog 根即可激活，并在退出前撤销', async () => {
     const catalog = await syntheticCatalog();
     const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-plugin-home-'));
@@ -167,5 +190,96 @@ describe('CLI 插件 runtime Wire', () => {
     expect(code).toBe(0);
     const names = model.requests[0]?.tools?.map((tool) => tool.name) ?? [];
     expect(names).toContain('catalog_ping');
+  });
+
+  it.each(['TOPOS_WORK', 'TOPOS_TEAM', 'TOPOS_SUBAGENT', 'TOPOS_MEMORY'])(
+    'runCli 从 %s 部署策略停用 catalog 插件，运行层不打开 lifecycle 或 slot contribution',
+    async (environmentKey) => {
+      const catalog = await syntheticCatalog({ environmentKey });
+      const temp = makeHome();
+      roots.push(temp.home);
+      const model = fakeModel([saysTurn('好')]);
+
+      const code = await runCli(
+        ['run', '验证部署开关'],
+        { out: () => {}, err: () => {} },
+        {
+          env: {
+            ...temp.env(),
+            TOPOS_PLUGIN_CATALOG_ROOT: catalog.root,
+            [environmentKey]: '0',
+          },
+          homedir: temp.home,
+          connect: createInProcessConnector({ modelTransport: model }),
+        },
+      );
+
+      expect(code).toBe(0);
+      await expect(readFile(catalog.activated, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(readFile(catalog.runOpened, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    },
+  );
+
+  it('环境未裁决时遵循 catalog profile 的 defaultEnabled', async () => {
+    const catalog = await syntheticCatalog({ defaultEnabled: false });
+    const temp = makeHome();
+    roots.push(temp.home);
+    const model = fakeModel([saysTurn('好')]);
+
+    const code = await runCli(
+      ['run', '验证 profile 缺省'],
+      { out: () => {}, err: () => {} },
+      {
+        env: { ...temp.env(), TOPOS_PLUGIN_CATALOG_ROOT: catalog.root },
+        homedir: temp.home,
+        connect: createInProcessConnector({ modelTransport: model }),
+      },
+    );
+
+    expect(code).toBe(0);
+    await expect(readFile(catalog.activated, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(readFile(catalog.runOpened, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('已停用的 Team、Subagent、Memory 在下一次真实 CLI run 不打开 lifecycle 或附件', async () => {
+    const temp = makeHome();
+    roots.push(temp.home);
+    const registry = createPluginContributionRegistry();
+    let lifecycleOpens = 0;
+    let attachments = 0;
+    const disabled = ['@topos/plugin-team', '@topos/plugin-subagent', '@topos/plugin-memory'].map(
+      (id) => ({ id, version: '1.0.0', generation: 1 }),
+    );
+    for (const plugin of disabled) {
+      registry.register(plugin, 'lifecycle', 'main', {
+        openRun: () => {
+          lifecycleOpens += 1;
+          return { close: () => undefined };
+        },
+      });
+      registry.register(plugin, 'run', 'main', {
+        materialize: async () => ({}),
+        attach: async ({ config }: { config: object }) => {
+          attachments += 1;
+          return { config, close: () => undefined };
+        },
+      });
+      await registry.drain(plugin);
+    }
+    const model = fakeModel([saysTurn('好')]);
+
+    const code = await runCli(
+      ['run', '验证停用边界'],
+      { out: () => {}, err: () => {} },
+      {
+        env: temp.env(),
+        homedir: temp.home,
+        connect: createInProcessConnector({ modelTransport: model, pluginContributions: registry }),
+      },
+    );
+
+    expect(code).toBe(0);
+    expect(lifecycleOpens).toBe(0);
+    expect(attachments).toBe(0);
   });
 });

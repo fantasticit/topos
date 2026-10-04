@@ -22,10 +22,11 @@ export interface McpPlatformContext {
 export function connectorRegistryOf(context: McpPlatformContext): McpConnectorRegistry {
   const registry = createMcpConnectorRegistry();
   for (const consumer of context.extensionSlots?.consumers(MCP_CONNECTOR_SLOT) ?? []) {
-    if (!isMcpConnectorProvider(consumer.value)) {
-      throw new Error(`插件 ${consumer.pluginId} 注册了无效的 MCP 连接器。`);
+    const provider = consumer.value();
+    if (!isMcpConnectorProvider(provider)) {
+      throw new Error(`插件 ${consumer.owner.id} 注册了无效的 MCP 连接器。`);
     }
-    registry.register(consumer.pluginId, consumer.value);
+    registry.register(consumer.owner.id, provider);
   }
   return registry;
 }

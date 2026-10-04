@@ -17,8 +17,14 @@ import type { RunContext, SectionOrigin } from '@topos/core';
 import { RUN_INTERCEPTOR_ORDERS, type AgentExtension } from '@topos/core/extension';
 
 import { deliverPendingReports, type ReportInbox } from './report.js';
-import type { SubagentRegistry } from './registry.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './suite.js';
+import type { SubagentRegistry } from './registry.js';
+
+const activeRegistries = new WeakMap<RunContext, SubagentRegistry>();
+
+export function subagentRegistryFor(run: RunContext): SubagentRegistry | undefined {
+  return activeRegistries.get(run);
+}
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
 export const SUBAGENT_PLUGIN_ID = '@topos/plugin-subagent';
@@ -110,6 +116,7 @@ export function subagentAgentExtension(): AgentExtension {
       own,
       suite.tools.map((tool) => tool.name),
     );
+    activeRegistries.set(run, subagents.registry);
     return {
       tools: subagents.tools,
       interceptors: [
@@ -122,7 +129,13 @@ export function subagentAgentExtension(): AgentExtension {
           attach: () => subagents.attach(),
         },
       ],
-      settle: () => settleSubagents(run, subagents),
+      settle: async () => {
+        try {
+          await settleSubagents(run, subagents);
+        } finally {
+          activeRegistries.delete(run);
+        }
+      },
     };
   };
 }

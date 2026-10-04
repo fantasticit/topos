@@ -31,6 +31,7 @@ export type {
 export { resolveWithinWorkspace } from '@topos/core';
 export * from './input-outcome.js';
 export * from './extension-slot-access.js';
+export * from './data-scope.js';
 export * from './run-contribution.js';
 export * from './process-supervisor.js';
 export type {
@@ -152,6 +153,17 @@ export interface PluginExpertPackageProjectionContribution {
 export function expertPackageProjectionContribution(
   contribution: PluginExpertPackageProjectionContribution,
 ): PluginExpertPackageProjectionContribution {
+  return Object.freeze(contribution);
+}
+
+/** 插件拥有的旧专家包清单迁移；平台只负责在 core 严格解析前串行调用。 */
+export interface PluginExpertPackageMigrationContribution {
+  migrate(source: string, text: string): string | Promise<string>;
+}
+
+export function expertPackageMigrationContribution(
+  contribution: PluginExpertPackageMigrationContribution,
+): PluginExpertPackageMigrationContribution {
   return Object.freeze(contribution);
 }
 
@@ -308,7 +320,8 @@ export const PLUGIN_CATALOG_CHANGE_CONFIG_KEY = 'topos.platform.catalog-change';
 export const PLUGIN_APPEARANCE_THEME_PACKS_METHOD = 'appearance.theme-packs.list';
 
 export interface PluginCatalogChangeAccess {
-  emit(): void;
+  /** 旧插件可无参调用；宿主必须提供稳定的通用缺省主题。 */
+  emit(topic?: string): void;
 }
 
 export function pluginCatalogChangeAccess(config: {

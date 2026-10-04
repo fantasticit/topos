@@ -16,7 +16,15 @@ function configWith(values: readonly unknown[]): PluginPlatformHostConfig {
       [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: {
         consumers: (id: string) =>
           id === WIKI_IMAGE_UNDERSTANDING_SLOT
-            ? values.map((value, index) => ({ pluginId: `fixture-${String(index)}`, value }))
+            ? values.map((value, index) => ({
+                owner: {
+                  id: `fixture-${String(index)}`,
+                  version: '1.0.0',
+                  generation: 1,
+                },
+                value: () => value,
+                release() {},
+              }))
             : [],
       },
     },

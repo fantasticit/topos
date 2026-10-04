@@ -21,12 +21,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { createNodeProcessRunner } from '@core/node/process-runner';
+import type { AgentConfig } from '@core/composition/agent';
+import type { Tool } from '@core/tools/types';
 import { createLocalBlobStore } from '@core/store';
 import {
+  createWorkExecutorScopeFromSlots,
   createWorkExecutorRegistry,
   decideWorkDispatch,
+  WorkExecutorScopeExpiredError,
   type StalledWorkDispatch,
 } from '@/executors';
+import type { PluginExtensionSlotAccess } from '@topos/plugin-node-api';
 import { createJobManager, type JobManager, type JobOutcome } from '@/job';
 import type { WorkAssignee, WorkItem } from '@/types';
 
@@ -38,6 +43,14 @@ function itemWith(assignee: WorkAssignee, id = 'w1'): WorkItem {
     scope: 'session',
     assignee,
     origin: { kind: 'model' },
+  };
+}
+
+function slotLease(pluginId: string, value: unknown) {
+  return {
+    owner: { id: pluginId, version: '1.0.0', generation: 1 },
+    value: () => value,
+    release() {},
   };
 }
 
@@ -88,6 +101,107 @@ function makeJobManager(): { jobs: JobManager; outcomes: JobOutcome[] } {
 }
 
 describe('工作项执行体注册表', () => {
+  it('由 Work 自有槽物化执行体，关闭时逆序撤销且迟到调用 fail-closed', async () => {
+    const seen: string[] = [];
+    const readied: string[] = [];
+    const disposed: string[] = [];
+    const consumers: PluginExtensionSlotAccess = {
+      consumers: () => [
+        slotLease('@fixture/first', {
+          create: () => ({
+            executors: {
+              member: { start: (item: WorkItem) => seen.push(item.id) },
+            },
+            ready: (agent: { readonly tools: readonly Tool[] }, config: AgentConfig) =>
+              readied.push(`${String(agent.tools.length)}:${String(config.modelName)}`),
+            dispose: () => disposed.push('first'),
+          }),
+        }),
+        slotLease('@fixture/second', {
+          create: () => ({
+            executors: { job: { start() {} } },
+            ready: () => readied.push('second'),
+            dispose: () => disposed.push('second'),
+          }),
+        }),
+      ],
+    };
+    const scope = await createWorkExecutorScopeFromSlots(consumers, {
+      run: {} as never,
+      config: {},
+      onStalled: neverStalls,
+    });
+
+    await scope.registry.dispatch(
+      itemWith({ kind: 'extension', extKind: 'member', params: {} }, 'from-slot'),
+    );
+    expect(seen).toEqual(['from-slot']);
+    scope.ready({ tools: [] }, { modelName: 'ready-model' } as AgentConfig);
+    expect(readied).toEqual(['0:ready-model', 'second']);
+    await scope.close();
+    await scope.close();
+    expect(disposed).toEqual(['second', 'first']);
+    await expect(
+      scope.registry.dispatch(
+        itemWith({ kind: 'extension', extKind: 'member', params: {} }, 'late'),
+      ),
+    ).rejects.toBeInstanceOf(WorkExecutorScopeExpiredError);
+
+    const missing = await createWorkExecutorScopeFromSlots(
+      { consumers: () => [] },
+      {
+        run: {} as never,
+        config: {},
+        onStalled: () => undefined,
+      },
+    );
+    expect(
+      await missing.registry.dispatch(
+        itemWith({ kind: 'extension', extKind: 'member', params: {} }),
+      ),
+    ).toMatchObject({ kind: 'unregistered', assignee: 'member' });
+    await missing.close();
+
+    const duplicateDisposed: string[] = [];
+    const duplicate: PluginExtensionSlotAccess = {
+      consumers: () => [
+        slotLease('@fixture/first', {
+          create: () => ({
+            executors: { member: { start() {} } },
+            dispose: () => duplicateDisposed.push('first'),
+          }),
+        }),
+        slotLease('@fixture/second', {
+          create: () => ({
+            executors: { member: { start() {} } },
+            dispose: () => duplicateDisposed.push('second'),
+          }),
+        }),
+      ],
+    };
+    await expect(
+      createWorkExecutorScopeFromSlots(duplicate, {
+        run: {} as never,
+        config: {},
+        onStalled: neverStalls,
+      }),
+    ).rejects.toThrow(/member/u);
+    expect(duplicateDisposed).toEqual(['second', 'first']);
+
+    await expect(
+      createWorkExecutorScopeFromSlots(
+        {
+          consumers: () => [
+            slotLease('@fixture/invalid', {
+              create: () => ({ executors: { member: {} }, dispose() {} }),
+            }),
+          ],
+        },
+        { run: {} as never, config: {}, onStalled: neverStalls },
+      ),
+    ).rejects.toThrow(/@fixture\/invalid.*member/u);
+  });
+
   it('指派给成员却没有登记成员执行体时，如实报出去，而不是让它安静停在进行中', async () => {
     const stalled: StalledWorkDispatch[] = [];
     const registry = createWorkExecutorRegistry({

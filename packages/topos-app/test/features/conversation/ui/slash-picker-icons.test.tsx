@@ -3,7 +3,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
-import type { SlashPick, SlashPickKind } from '@/features/skill-catalog/model/slash-picker.js';
+import type { SlashPick, SlashPickKind } from '@/features/launchpad/model/slash-picker.js';
 
 afterEach(cleanup);
 

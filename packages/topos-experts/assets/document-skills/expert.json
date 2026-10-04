@@ -58,11 +58,10 @@
       "en": "Generate and edit professional business documents"
     }
   ],
-  "skills": [
-    "./skills/xlsx",
-    "./skills/docx",
-    "./skills/pptx",
-    "./skills/pdf"
-  ],
-  "avatar": "avatars/expert.png"
+  "avatar": "avatars/expert.png",
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/xlsx", "skills/docx", "skills/pptx", "skills/pdf"]
+    }
+  }
 }

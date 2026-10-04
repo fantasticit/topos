@@ -288,6 +288,7 @@ function initTool(): Tool {
       '动知识库之前先读一遍 SCHEMA.md：页面粒度、命名与写作风格以那份文件为准。',
     inputSchema: NO_INPUT_SCHEMA,
     name: 'wiki_init',
+    uiPresentation: { title: '建立知识库', tone: 'blue', icon: 'list-tree' },
     async execute(_input: unknown, context: ToolContext): Promise<ToolResult> {
       const denied = guardWriteMode(context.policy, 'wiki_init');
       if (denied !== undefined) {
@@ -502,6 +503,7 @@ function ingestTool(options: WikiToolsOptions): Tool {
       'PDF 尚不支持。收录之后请按返回里给出的条目自行更新目录与时间线。',
     inputSchema: INGEST_SCHEMA,
     name: 'wiki_ingest',
+    uiPresentation: { title: '收录资料', tone: 'blue', icon: 'download' },
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const denied = guardWriteMode(context.policy, 'wiki_ingest');
       if (denied !== undefined) {
@@ -558,6 +560,7 @@ function organizeTool(): Tool {
     description: `清点还没有整理进 ${WIKI_GEN_DIR}/ 的源，并报告目录与时间线的状态。${WIKI_ORGANIZE_NOT_AUTOMATIC}`,
     inputSchema: NO_INPUT_SCHEMA,
     name: 'wiki_organize',
+    uiPresentation: { title: '整理知识库', tone: 'blue', icon: 'notebook-pen' },
     async execute(_input: unknown, context: ToolContext): Promise<ToolResult> {
       let survey: WikiSurvey;
       try {
@@ -594,6 +597,7 @@ function statusTool(): Tool {
       '想知道"有没有漏整理"就调它。',
     inputSchema: NO_INPUT_SCHEMA,
     name: 'wiki_status',
+    uiPresentation: { title: '查看知识库', tone: 'blue', icon: 'file-search' },
     async execute(_input: unknown, context: ToolContext): Promise<ToolResult> {
       let survey: WikiSurvey;
       try {

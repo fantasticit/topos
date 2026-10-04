@@ -19,11 +19,8 @@
  * 它是写给模型看的不透明串。此前同款毛病实测过两次（「任务列表 cmsk-research →
  * in_progress」「等待专家 1391874d-6d2c-…」）：一行里没有一个字是给用户的。
  */
-import { upsertNamed } from '@/features/conversation/model/transcript/transcript-rows.js';
-import {
-  type GuiRow,
-  type TranscriptState,
-} from '@/features/conversation/model/transcript/transcript-types.js';
+import { upsertNamed } from './transcript-rows.js';
+import { type GuiRow, type TranscriptState } from './transcript-types.js';
 import type { MemberExecutionRuntime } from '@topos/core/protocol';
 
 const ROW_PREFIX = 'member::';

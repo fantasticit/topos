@@ -173,12 +173,30 @@ describe('工具身份', () => {
     expect(toolIdentityOf(undefined).tone).toBe('slate');
   });
 
-  it('运行时发现的 MCP 工具有可辨识的外部连接身份', () => {
-    expect(toolIdentityOf('mcp__github__create_issue')).toEqual({
+  it('插件展示描述覆盖不透明工具名，未携带时仍安全降级', () => {
+    expect(
+      toolIdentityOf('opaque-tool-name', {
+        title: 'MCP · github · create_issue',
+        tone: 'indigo',
+        icon: 'plug',
+      }),
+    ).toEqual({
       label: 'MCP · github · create_issue',
       tone: 'indigo',
       icon: 'plug',
     });
+    expect(toolIdentityOf('mcp__github__create_issue')).toEqual({
+      label: 'mcp__github__create_issue',
+      tone: 'slate',
+      icon: 'wrench',
+    });
+    expect(
+      toolIdentityOf('opaque-tool-name', {
+        title: '过长'.repeat(61),
+        tone: 'rose',
+        icon: 'eraser',
+      }),
+    ).toEqual({ label: 'opaque-tool-name', tone: 'slate', icon: 'wrench' });
   });
 });
 

@@ -27,6 +27,7 @@ export {
   type PluginSurfaceLayout,
   type PluginSurfaceLifecycle,
   type PluginSurfaceSlot,
+  type PluginToolDeclaration,
   type PluginState,
   type ToposPluginManifest,
 } from './types.js';

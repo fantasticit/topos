@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
 import type { GuiRow, TeamBoardData } from '@/features/conversation/model/index.js';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 
 vi.mock('@/features/conversation/index.js', () => ({
@@ -26,7 +26,6 @@ const teamSummon: SummonPort = {
       id: 'research',
       lead: 'lead',
       members: ['lead', 'macro', 'market'],
-      skills: [],
       source: 'team-md',
       displayName: '研究团队',
     },

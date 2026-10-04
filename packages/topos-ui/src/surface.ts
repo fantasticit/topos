@@ -2,8 +2,8 @@ import type { ComponentType, ReactNode } from 'react';
 import type { HostBridge } from './rpc.js';
 import type { ListedWorkspace } from './platform/host/contracts/workspace-listings.js';
 import type { ListedModel } from './platform/host/contracts/model-listings.js';
-import type { LaunchpadAsset } from './features/skill-catalog/model/launchpad-asset.js';
-import type { SummonCard } from './features/skill-catalog/model/summon-catalog.js';
+import type { LaunchpadAsset } from './features/launchpad/model/launchpad-asset.js';
+import type { SummonCard } from './features/launchpad/model/summon-catalog.js';
 import type { ConnectorPort } from './features/connectors/model/index.js';
 import type { SummonRef } from '@topos/core/protocol';
 export interface CapabilityRow {
@@ -201,7 +201,6 @@ export interface SurfaceContext {
   readonly onWorkspace: (id: string) => void;
   readonly onCompose: (text: string) => void;
   readonly onConfigureModel: () => void;
-  readonly onManageSkills: () => void;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   readonly onSubmitCollaboration?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }

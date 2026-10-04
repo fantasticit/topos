@@ -3,7 +3,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ToposHost } from '@/host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
+import { dispatchControl } from '@/control.js';
+import { externalRuntimeFor, externalRuntimeIfOpen } from '@/external-agent-runtime.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
 import { externalWireFixture } from '@host-test/external-wire-fixture.js';
@@ -79,21 +80,60 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
         { timeout: 10000 },
       )
       .toBe(true);
-    const task = (await runtime.manager.repository.list('owner'))[0]!;
+    const task = (await runtime.listTasks('owner'))[0]!;
     expect(task.status).toBe('running');
     await writeFile(path.join(fixture.project, 'release'), '');
-    expect((await runtime.manager.wait(task.id, 'owner')).status).toBe('completed');
-    expect((await runtime.manager.inbox('owner', 'workspace')).length).toBe(1);
+    expect((await runtime.waitTask(task.id, 'owner')).status).toBe('completed');
+    expect((await runtime.readInbox('owner', 'workspace')).length).toBe(1);
     await host.submit('owner', '读取结果', 'danger-full-access');
     await expect.poll(() => host.sessions.require('owner').phase, { timeout: 10000 }).toBe('idle');
     expect(JSON.stringify(fixture.requests.at(-1)?.messages)).toContain('EXTERNAL_RESULT_PROOF');
-    expect(JSON.stringify(await runtime.manager.options.journal.read(task))).not.toContain(
-      'TOPOS_SECRET_SENTINEL',
-    );
+    expect(JSON.stringify(await runtime.readTaskLog(task))).not.toContain('TOPOS_SECRET_SENTINEL');
   } finally {
     await host.closeExternalAgents();
     await host.releaseSessionLocks();
-    host.dispose();
+    await host.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+}, 40000);
+
+it('真实发行目录经 capability.set 停用并重新启用后，现存 scope 接入新 generation', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-capability-cycle-'));
+  const host = new ToposHost({
+    home,
+    homedir: home,
+    pluginContributions: plugins.host.registry,
+  });
+  installPluginCatalog(host, plugins.host.catalog, plugins.host);
+  try {
+    await host.createWorkspace('workspace', '工作空间');
+    await host.createSession('owner', 'workspace');
+    const first = externalRuntimeFor(host);
+    await first.openSession('workspace', 'owner');
+
+    const disabled = await dispatchControl(host, {
+      jsonrpc: '2.0',
+      id: 31,
+      method: 'capability.set',
+      params: { id: 'external-agent', enabled: false },
+    });
+    expect(disabled).not.toHaveProperty('error');
+    expect(externalRuntimeIfOpen(host)).toBeUndefined();
+    await expect(first.openSession('workspace', 'late')).rejects.toThrow('已关闭');
+
+    const enabled = await dispatchControl(host, {
+      jsonrpc: '2.0',
+      id: 32,
+      method: 'capability.set',
+      params: { id: 'external-agent', enabled: true },
+    });
+    expect(enabled).not.toHaveProperty('error');
+    const next = externalRuntimeFor(host);
+    expect(next.openSession).not.toBe(first.openSession);
+    await expect(next.openSession('workspace', 'owner')).resolves.toBeDefined();
+  } finally {
+    await host.closeExternalAgents();
+    await host.dispose();
     await rm(home, { recursive: true, force: true });
   }
 }, 40000);

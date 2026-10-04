@@ -107,7 +107,7 @@ export const TOOL_ERROR_LABELS: Readonly<Record<ToolErrorCode, string>> = {
   'file-not-read': '文件尚未读取',
   'no-match': '无匹配项',
   'multiple-matches': '匹配到多处',
-  'unknown-skill': '技能不存在',
+  'resource-not-found': '资源不存在',
   'artifact-not-found': '我的文件中不存在该产物',
   'artifact-cleaned': '产物存在，内容已清理',
   'approval-target-changed': '审批后实际目标发生变化，工具未执行',

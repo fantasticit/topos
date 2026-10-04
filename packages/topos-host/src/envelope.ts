@@ -16,6 +16,22 @@ export function broadcastEnvelope(
   }
 }
 
+/** 向已订阅会话的 listener 逐一投递，并只返回真正接受成功的目标。 */
+export function deliverScopedEnvelope(
+  listeners: Iterable<(envelope: AgentEnvelope) => void>,
+  attached: ReadonlyMap<(envelope: AgentEnvelope) => void, ReadonlySet<string>>,
+  sessionId: string,
+  envelope: AgentEnvelope,
+): readonly ((envelope: AgentEnvelope) => void)[] {
+  const delivered: ((envelope: AgentEnvelope) => void)[] = [];
+  for (const listener of listeners) {
+    if (attached.get(listener)?.has(sessionId) === true && deliverEnvelope(listener, envelope)) {
+      delivered.push(listener);
+    }
+  }
+  return delivered;
+}
+
 export function parseEnvelope(raw: unknown): AgentEnvelope {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new Error('信封必须是对象。');
@@ -109,11 +125,13 @@ export function frameEnvelope(sessionId: string, frame: unknown): AgentEnvelope 
 export function deliverEnvelope(
   listener: (envelope: AgentEnvelope) => void,
   envelope: AgentEnvelope,
-): void {
+): boolean {
   try {
     listener(wireEnvelope(envelope));
+    return true;
   } catch (error: unknown) {
     process.stderr.write(`[topos-host] 监听器抛错：${String(error)}\n`);
+    return false;
   }
 }
 

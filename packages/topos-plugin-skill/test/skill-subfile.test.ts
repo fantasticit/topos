@@ -109,11 +109,11 @@ describe('技能子文件', () => {
     expect(result.output).toContain('references/guide.md');
   });
 
-  it('技能名不存在时仍是 unknown-skill，不因为多给了 file 就换一种失败', async () => {
+  it('技能名不存在时仍是通用资源不存在，不因为多给了 file 就换一种失败', async () => {
     const result = await tool().execute({ name: 'nope', file: 'a.md' }, fixture.ctx);
 
     expect(result.ok).toBe(false);
-    expect(result.code).toBe('unknown-skill');
+    expect(result.code).toBe('resource-not-found');
   });
 
   it('给不出目录的来源（内存技能）明确说读不了，而不是假装读到了空文件', async () => {

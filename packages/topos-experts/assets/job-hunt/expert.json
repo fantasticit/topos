@@ -6,15 +6,7 @@
     "name": "genie",
     "email": ""
   },
-  "agents": [
-    "./agents/job-hunt.md"
-  ],
-  "skills": [
-    "./skills/job-evaluate",
-    "./skills/job-resume",
-    "./skills/job-search",
-    "./skills/job-validation"
-  ],
+  "agents": ["./agents/job-hunt.md"],
   "expertType": "agent",
   "agentName": "job-hunt",
   "displayName": {
@@ -71,6 +63,14 @@
           "name": "网页检索服务",
           "toolPatterns": ["mcp__search__*"]
         }
+      ]
+    },
+    "@topos/plugin-skill": {
+      "directories": [
+        "skills/job-evaluate",
+        "skills/job-resume",
+        "skills/job-search",
+        "skills/job-validation"
       ]
     }
   }

@@ -13,11 +13,8 @@
  * 断线续传的消费者**可能先看到报告、后看到开始**（协议里三帧都带定位信息正是为了
  * 这件事），所以字段一律"新的有就用新的，没有就留旧的"。
  */
-import { upsertNamed } from '@/features/conversation/model/transcript/transcript-rows.js';
-import {
-  type GuiRow,
-  type TranscriptState,
-} from '@/features/conversation/model/transcript/transcript-types.js';
+import { upsertNamed } from './transcript-rows.js';
+import { type GuiRow, type TranscriptState } from './transcript-types.js';
 
 function stringOf(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;

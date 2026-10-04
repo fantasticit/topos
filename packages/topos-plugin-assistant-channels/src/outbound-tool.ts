@@ -59,6 +59,7 @@ export function createOutboundToolsFromListing(
   return [
     {
       name: 'connector_send',
+      uiPresentation: { title: '发送消息', tone: 'blue', icon: 'messages-square' },
       description: outboundToolDescription(targets, sessionId),
       inputSchema: {
         type: 'object',

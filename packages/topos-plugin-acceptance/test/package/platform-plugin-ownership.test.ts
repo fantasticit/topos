@@ -6,45 +6,61 @@ import { describe, expect, it } from 'vitest';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
 
 const WORKSPACE_ROOT = path.resolve(process.cwd(), '../..');
-const PLATFORM_PACKAGES = ['topos-core', 'topos-host', 'topos-app', 'topos-cli', 'topos-desktop'];
-const MIGRATED_PLUGIN_PACKAGES = [
-  'topos-plugin-app-theme',
-  'topos-plugin-image-understanding',
-  'topos-plugin-image-generation',
-  'topos-plugin-automation',
-  'topos-plugin-skill',
-  'topos-plugin-trajectory',
-  'topos-plugin-wiki',
+const PROTECTED_PACKAGES = [
+  'topos-core',
+  'topos-host',
+  'topos-app',
+  'topos-cli',
+  'topos-desktop',
+  'topos-plugin-contract',
+  'topos-plugin-runtime',
+  'topos-plugin-node-api',
+  'topos-plugin-ui-api',
+  'topos-ui',
 ] as const;
-const ASSISTANT_CHANNEL_OWNED_IDENTIFIERS = [
-  '@topos/plugin-assistant-channels',
-  'connector_send',
-  'assistant.local',
-  'assistant.open',
-  'assistant.list',
-  'assistant.remove',
-  'assistant.save',
-  'connector.list',
-  'connector.auth.begin',
-  'connector.auth.status',
-  'connector.auth.cancel',
-  'connector.configure',
-  'connector.update',
-  'connector.remove',
-  'connector.test-send',
-  'connector.retry',
-  'assistant-channel-settings',
-  'assistant-channels',
-  'assistant-channels.sessions',
-  'assistant-channels.outbound',
-  'assistant-channels.runtime',
-  '@topos/plugin-assistant-channels.connectors',
-  'connectors',
-  'ConnectorsPane',
-  'LazyConnectorsPane',
-] as const;
-const ASSISTANT_CHANNEL_OWNED_STRING_LITERALS = ['assistants'] as const;
+const LEDGER_FILE = path.join(
+  WORKSPACE_ROOT,
+  'openspec/changes/topos-unified-plugin-boundary/migration-ledger.md',
+);
 const EXTERNAL_AGENT_PLATFORM_IDENTIFIERS = ['externalSupervisor'] as const;
+const SKILL_OWNER_DIRECTORY = 'topos-plugin-skill';
+const SKILL_IDENTIFIER_HISTORY = [
+  'PLUGIN_DEV_SKILL',
+  'SkillAvatarRef',
+  'SkillSource',
+  'SKILL_FILE_NAME',
+  'USER_SKILLS_DIRNAME',
+  'archive-names',
+  'catalog-skills',
+  'create-topos-plugin',
+  'data-skill-toggle',
+  '56-skills',
+  'skill-catalog',
+  'skillCatalog',
+  'skillCatalogOf',
+  'skillCapsuleOf',
+  'skillId',
+  'skill_install',
+  'skillDirs',
+  'skillNameOf',
+  'skillsFollowingSummon',
+  'workspaceSkillSource',
+  'createNodeSkillSource',
+  'unknown-skill',
+  'onManageSkills',
+  'expert-skills',
+] as const;
+const SKILL_TEXT_HISTORY = [
+  {
+    packageName: 'topos-core',
+    terms: ['SKILL.md', 'create-topos-plugin', '自带技能', '技能'],
+  },
+  {
+    packageName: 'topos-plugin-acceptance',
+    terms: ['onManageSkills'],
+  },
+] as const;
+const THIS_FILE = path.resolve(import.meta.filename);
 const TEXT_EXTENSIONS = new Set([
   '.cjs',
   '.css',
@@ -103,40 +119,142 @@ function addStringField(identifiers: Set<string>, value: unknown, key: string): 
   }
 }
 
-function addOwnedTitle(identifiers: Set<string>, value: string): void {
-  // 两个字的自然语言标题不是稳定标识；例如「轨迹」也是 core 对执行记录的合法通用称呼。
-  if ([...value].length >= 3) {
-    identifiers.add(value);
+function ownershipPackageNames(): readonly string[] {
+  const ledger = readFileSync(LEDGER_FILE, 'utf8');
+  const sectionKinds = ['业务插件', 'provider'];
+  const owners = new Set<string>();
+  for (const kind of sectionKinds) {
+    const match = new RegExp(
+      `^## (\\d+) 个\\s*${kind}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`,
+      'mu',
+    ).exec(ledger);
+    if (match === null) {
+      throw new Error(`迁移台账缺少结构化分区：${kind}。`);
+    }
+    const declaredCount = match[1];
+    const body = match[2];
+    if (declaredCount === undefined || body === undefined) {
+      throw new Error(`迁移台账分区 ${kind} 缺少行数或表格正文。`);
+    }
+    const rows = body
+      .split('\n')
+      .filter((line) => line.startsWith('|'))
+      .map((line) =>
+        line
+          .slice(1, -1)
+          .split('|')
+          .map((cell) => cell.trim()),
+      );
+    if (rows.length < 3 || rows.some((row) => row.length !== 6)) {
+      throw new Error(`迁移台账分区 ${kind} 不是六列 Markdown 表格。`);
+    }
+    const expectedRows = Number.parseInt(declaredCount, 10);
+    if (
+      rows[0]?.[0] !== '所有者' ||
+      rows[0]?.[5] !== '状态' ||
+      rows[1]?.some((cell) => !/^:?-+:?$/u.test(cell)) === true ||
+      rows.length - 2 !== expectedRows
+    ) {
+      throw new Error(`迁移台账分区 ${kind} 的表头、分隔行或行数不符合结构契约。`);
+    }
+    for (const row of rows.slice(2)) {
+      const ownerCell = row[0];
+      const status = row[5];
+      const owner =
+        ownerCell === undefined ? undefined : /^`(@topos\/[a-z0-9-]+)`$/u.exec(ownerCell)?.[1];
+      if (
+        owner === undefined ||
+        status === undefined ||
+        !['入口已统一', '运行装配单轨', '待迁出', '关闭'].includes(status)
+      ) {
+        throw new Error(`迁移台账含无法解析的 owner/status：${row.join(' | ')}`);
+      }
+      if (status === '关闭') {
+        if (owners.has(owner)) {
+          throw new Error(`迁移台账重复关闭 owner：${owner}。`);
+        }
+        owners.add(owner);
+      }
+    }
   }
+  if (owners.size === 0) {
+    throw new Error('迁移台账没有任何结构化的「关闭」owner。');
+  }
+  return [...owners].sort();
+}
+
+function packageDirectoryOf(packageName: string): string {
+  const packagesRoot = path.join(WORKSPACE_ROOT, 'packages');
+  const directory = readdirSync(packagesRoot).find((candidate) => {
+    const packageFile = path.join(packagesRoot, candidate, 'package.json');
+    try {
+      const manifest = parseToposPluginManifest(readFileSync(packageFile, 'utf8'));
+      return manifest.id === packageName;
+    } catch {
+      return false;
+    }
+  });
+  if (directory === undefined) {
+    throw new Error(`迁移台账声明的已关闭 owner 包不存在：${packageName}。`);
+  }
+  return directory;
 }
 
 function ownedIdentifiers(): readonly string[] {
   const identifiers = new Set<string>();
-  for (const directory of MIGRATED_PLUGIN_PACKAGES) {
+  for (const packageName of ownershipPackageNames()) {
+    const directory = packageDirectoryOf(packageName);
     const manifest = parseToposPluginManifest(
       readFileSync(path.join(WORKSPACE_ROOT, 'packages', directory, 'package.json'), 'utf8'),
     );
     identifiers.add(manifest.id);
     identifiers.add(manifest.capability.key);
-    addOwnedTitle(identifiers, manifest.capability.title);
+    if (manifest.capability.environmentKey !== undefined) {
+      identifiers.add(manifest.capability.environmentKey);
+    }
     for (const slot of manifest.capability.modelSlots) {
       addStringField(identifiers, slot, 'key');
-      addStringField(identifiers, slot, 'title');
     }
-    for (const tool of manifest.declares.tools) {
-      addStringField(identifiers, tool, 'id');
-      addStringField(identifiers, tool, 'title');
+    for (const declarations of Object.values(manifest.declares)) {
+      if (!Array.isArray(declarations)) {
+        continue;
+      }
+      for (const declaration of declarations) {
+        if (typeof declaration === 'string' && declaration !== '') {
+          identifiers.add(declaration);
+        } else {
+          addStringField(identifiers, declaration, 'id');
+          addStringField(identifiers, declaration, 'key');
+        }
+      }
     }
     for (const source of manifest.migration?.legacySources ?? []) {
       for (const selector of source.selectors) {
-        const finalSegment = selector.split('/').at(-1);
-        if (finalSegment?.endsWith('Id') === true) {
+        const finalSegment = selector
+          .split('/')
+          .at(-1)
+          ?.replaceAll('~1', '/')
+          .replaceAll('~0', '~');
+        if (
+          finalSegment !== undefined &&
+          (finalSegment.endsWith('Id') || finalSegment.includes('.') || finalSegment.includes(':'))
+        ) {
           identifiers.add(finalSegment);
         }
       }
     }
   }
   return [...identifiers].sort();
+}
+
+function skillOwnerIdentifiers(): readonly string[] {
+  const manifest = parseToposPluginManifest(
+    readFileSync(
+      path.join(WORKSPACE_ROOT, 'packages', SKILL_OWNER_DIRECTORY, 'package.json'),
+      'utf8',
+    ),
+  );
+  return [manifest.id, ...SKILL_IDENTIFIER_HISTORY];
 }
 
 function escaped(value: string): string {
@@ -150,14 +268,10 @@ function containsIdentifier(text: string, identifier: string): boolean {
   return text.includes(identifier);
 }
 
-function containsStringLiteral(text: string, value: string): boolean {
-  return new RegExp(`(['"\`])${escaped(value)}\\1`, 'u').test(text);
-}
-
 describe('已迁移插件的平台零侵入门禁', () => {
-  it('core、host、app、cli、desktop 整棵文本树不复制已关闭插件所有的标识', () => {
+  it('五平台、四公共 API 与共享 UI 不复制 ledger 已关闭 owner 的 manifest 稳定标识', () => {
     const identifiers = ownedIdentifiers();
-    const leaks = PLATFORM_PACKAGES.flatMap((packageName) => {
+    const leaks = PROTECTED_PACKAGES.flatMap((packageName) => {
       const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
       return textFilesIn(root).flatMap((file) => {
         const text = readFileSync(file, 'utf8');
@@ -167,34 +281,19 @@ describe('已迁移插件的平台零侵入门禁', () => {
       });
     });
 
-    expect(leaks).toEqual([]);
-  });
-
-  it('消息通道已迁出的包名与唯一领域标识不回流到五个平台包', () => {
-    const leaks = PLATFORM_PACKAGES.flatMap((packageName) => {
-      const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
-      return textFilesIn(root).flatMap((file) => {
-        const text = readFileSync(file, 'utf8');
-        const identifiers: readonly string[] = [
-          ...ASSISTANT_CHANNEL_OWNED_IDENTIFIERS.filter((identifier) =>
-            containsIdentifier(text, identifier),
-          ),
-          ...ASSISTANT_CHANNEL_OWNED_STRING_LITERALS.filter((identifier) =>
-            containsStringLiteral(text, identifier),
-          ),
-        ];
-        return identifiers.map((identifier) => ({
-          file: path.relative(WORKSPACE_ROOT, file),
-          identifier,
-        }));
-      });
+    const summary = [...new Set(leaks.map((leak) => leak.identifier))].sort().map((identifier) => {
+      const matching = leaks.filter((leak) => leak.identifier === identifier);
+      return {
+        identifier,
+        count: matching.length,
+        firstFile: matching[0]?.file,
+      };
     });
-
-    expect(leaks).toEqual([]);
+    expect(summary, `共发现 ${leaks.length} 处 ledger 已关闭 owner 标识残留。`).toEqual([]);
   });
 
   it('通用进程监管注入口不以外部 Agent 领域命名', () => {
-    const leaks = PLATFORM_PACKAGES.flatMap((packageName) => {
+    const leaks = PROTECTED_PACKAGES.flatMap((packageName) => {
       const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
       return textFilesIn(root).flatMap((file) => {
         const text = readFileSync(file, 'utf8');
@@ -205,5 +304,31 @@ describe('已迁移插件的平台零侵入门禁', () => {
     });
 
     expect(leaks).toEqual([]);
+  });
+
+  it('Skill 尚待复审时，历史标识与注释/字符串领域语义仍保持零侵入', () => {
+    const identifiers = skillOwnerIdentifiers();
+    const identifierLeaks = PROTECTED_PACKAGES.flatMap((packageName) => {
+      const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+      return textFilesIn(root).flatMap((file) => {
+        const text = readFileSync(file, 'utf8');
+        return identifiers
+          .filter((identifier) => containsIdentifier(text, identifier))
+          .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
+      });
+    });
+    const semanticLeaks = SKILL_TEXT_HISTORY.flatMap(({ packageName, terms }) => {
+      const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+      return textFilesIn(root)
+        .filter((file) => path.resolve(file) !== THIS_FILE)
+        .flatMap((file) => {
+          const text = readFileSync(file, 'utf8');
+          return terms
+            .filter((term) => text.includes(term))
+            .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
+        });
+    });
+
+    expect([...identifierLeaks, ...semanticLeaks]).toEqual([]);
   });
 });

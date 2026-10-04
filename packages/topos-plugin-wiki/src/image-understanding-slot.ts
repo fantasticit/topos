@@ -25,6 +25,9 @@ export function wikiImageUnderstandingAvailable(config: PluginPlatformHostConfig
   return (
     pluginExtensionSlotAccessOf(config)
       ?.consumers(WIKI_IMAGE_UNDERSTANDING_SLOT)
-      .some((consumer) => isProvider(consumer.value) && consumer.value.isAvailable(config)) ?? false
+      .some((consumer) => {
+        const provider = consumer.value();
+        return isProvider(provider) && provider.isAvailable(config);
+      }) ?? false
   );
 }

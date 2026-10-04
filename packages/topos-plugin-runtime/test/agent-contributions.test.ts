@@ -56,12 +56,13 @@ describe('agent contributions', () => {
     registry.register(plugin, 'interceptor', 'agent', agentExtensionContribution(agent));
     registry.register(plugin, 'interceptor', 'run', runInterceptorContribution(interceptor));
 
-    expect(materializeAgentContributions(registry)).toEqual({
+    const materialized = materializeAgentContributions(registry);
+    expect(materialized).toMatchObject({
       catalogActive: true,
-      toolExtensions: [tool],
       agentExtensions: [agent],
       runInterceptors: [interceptor],
     });
+    expect(materialized.toolExtensions).toHaveLength(1);
   });
 
   it('组合根给出启用所有者集合时，停用插件的全部 agent 贡献都不可见', () => {
@@ -73,10 +74,11 @@ describe('agent contributions', () => {
     registry.register(enabled, 'tool', 'enabled', toolExtensionContribution(enabledTool));
     registry.register(disabled, 'tool', 'disabled', toolExtensionContribution(disabledTool));
 
-    expect(materializeAgentContributions(registry, new Set([enabled.id]))).toMatchObject({
+    const materialized = materializeAgentContributions(registry, new Set([enabled.id]));
+    expect(materialized).toMatchObject({
       catalogActive: true,
-      toolExtensions: [enabledTool],
     });
+    expect(materialized.toolExtensions).toHaveLength(1);
   });
 
   it('迁移期部署策略可按通用贡献键压制单项，不需要物化器认识插件', () => {
@@ -87,12 +89,100 @@ describe('agent contributions', () => {
     registry.register(plugin, 'tool', 'kept', toolExtensionContribution(kept));
     registry.register(plugin, 'tool', 'blocked', toolExtensionContribution(blocked));
 
-    expect(
-      materializeAgentContributions(registry, undefined, new Set(['tool:blocked'])),
-    ).toMatchObject({
+    const materialized = materializeAgentContributions(
+      registry,
+      undefined,
+      new Set(['tool:blocked']),
+    );
+    expect(materialized).toMatchObject({
       catalogActive: true,
-      toolExtensions: [kept],
     });
+    expect(materialized.toolExtensions).toHaveLength(1);
+  });
+
+  it('物化工具时由 catalog 盖 owner，并拒绝扩展返回未声明工具', () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/owned', version: '1.0.0', generation: 1 };
+    const declared: ToolExtension = () => [
+      {
+        name: 'declared',
+        description: '已声明',
+        inputSchema: { type: 'object', properties: {} },
+        execute: async () => ({ ok: true, output: '完成' }),
+      },
+    ];
+    registry.register(plugin, 'tool', 'declared', toolExtensionContribution(declared));
+    const [extension] = materializeAgentContributions(registry).toolExtensions;
+
+    expect((extension?.({} as never)[0] as { readonly owner?: string } | undefined)?.owner).toBe(
+      plugin.id,
+    );
+
+    const badRegistry = createPluginContributionRegistry();
+    badRegistry.register(
+      plugin,
+      'tool',
+      'declared',
+      toolExtensionContribution(() => [
+        {
+          name: 'undeclared',
+          description: '未声明',
+          inputSchema: { type: 'object', properties: {} },
+          execute: async () => ({ ok: true, output: '完成' }),
+        },
+      ]),
+    );
+    const [bad] = materializeAgentContributions(badRegistry).toolExtensions;
+    expect(() => bad?.({} as never)).toThrow(/未在 manifest 对账/u);
+  });
+
+  it('manifest descriptor 是运行时工具展示的唯一权威来源', () => {
+    const plugin = { id: '@fixture/descriptor', version: '1.0.0', generation: 1 };
+    const descriptor = {
+      id: 'declared',
+      title: '连接外部服务',
+      icon: { kind: 'symbol' as const, name: 'plug' },
+      presentation: { kind: 'descriptor' as const, version: 1 as const, tone: 'indigo' },
+    };
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      plugin,
+      'tool',
+      'declared',
+      toolExtensionContribution(() => [
+        {
+          name: 'declared',
+          description: '已声明',
+          inputSchema: { type: 'object', properties: {} },
+          execute: async () => ({ ok: true, output: '完成' }),
+        },
+      ]),
+      descriptor,
+    );
+    const [extension] = materializeAgentContributions(registry).toolExtensions;
+    expect(extension?.({} as never)[0]).toMatchObject({
+      owner: plugin.id,
+      uiPresentation: { title: descriptor.title, icon: 'plug', tone: 'indigo' },
+    });
+
+    const forged = createPluginContributionRegistry();
+    forged.register(
+      plugin,
+      'tool',
+      'declared',
+      toolExtensionContribution(() => [
+        {
+          name: 'declared',
+          description: '已声明',
+          inputSchema: { type: 'object', properties: {} },
+          uiPresentation: { title: '伪造标题', icon: 'plug', tone: 'indigo' },
+          execute: async () => ({ ok: true, output: '完成' }),
+        },
+      ]),
+      descriptor,
+    );
+    const [forgedExtension] = materializeAgentContributions(forged).toolExtensions;
+    expect(() => forgedExtension?.({} as never)).toThrow('PLUGIN_TOOL_DESCRIPTOR_MISMATCH');
   });
 });
 

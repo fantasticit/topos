@@ -46,6 +46,10 @@ export {
 } from './presentation.js';
 export { externalFileMessage, externalFilePaths } from './file-message.js';
 export { presentationRunId } from './presentation-frame.js';
+export {
+  createExternalPresentation,
+  type ExternalPresentationOptions,
+} from './live-presentation.js';
 
 export { restoreTurnSummaries } from './turn-history.js';
 
@@ -92,3 +96,11 @@ export { createAntigravityAdapter } from './providers/antigravity.js';
 export { recordExternalSuccess } from './config.js';
 export { taskAtInstruction } from './task-directory.js';
 export { default as externalAgentPlugin } from './plugin.js';
+export { externalAgentWorkExecutorProvider } from './work-executor.js';
+export { createExternalAgentWorkExecutorProvider } from './work-executor.js';
+export {
+  createExternalPluginLifecycle,
+  EXTERNAL_RUNTIME_PLATFORM_CAPABILITY,
+  type ExternalHostFacade,
+  type ExternalRuntimePlatformPort,
+} from './plugin-lifecycle.js';

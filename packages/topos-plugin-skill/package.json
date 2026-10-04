@@ -23,10 +23,30 @@
     "declares": {
       "tools": [
         {
-          "id": "Skill"
+          "id": "Skill",
+          "title": "装载技能",
+          "icon": {
+            "kind": "symbol",
+            "name": "puzzle"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
         },
         {
-          "id": "skill_install"
+          "id": "skill_install",
+          "title": "安装技能",
+          "icon": {
+            "kind": "symbol",
+            "name": "download"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "rose"
+          }
         }
       ],
       "prompts": [
@@ -87,6 +107,12 @@
       "expertPackageProjections": [
         {
           "id": "catalog-skills"
+        }
+      ],
+      "expertPackageMigrations": [
+        {
+          "id": "legacy-skill-directories",
+          "entry": "dist/expert-package.js"
         }
       ],
       "backgroundServices": [],

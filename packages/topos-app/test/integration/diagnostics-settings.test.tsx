@@ -136,8 +136,7 @@ async function openDiagnostics(): Promise<void> {
 }
 
 function probeState(name: string): string | null {
-  const probe = name === 'skills' ? 'plugin-0' : name;
-  return document.querySelector(`[data-doctor-probe="${probe}"]`)?.getAttribute('data-ok') ?? null;
+  return document.querySelector(`[data-doctor-probe="${name}"]`)?.getAttribute('data-ok') ?? null;
 }
 
 function metric(name: string): string | null {
@@ -151,7 +150,7 @@ describe('设置里的诊断页', () => {
     await openDiagnostics();
 
     await waitFor(() => {
-      expect([probeState('endpoint'), probeState('sandbox'), probeState('skills')]).toEqual([
+      expect([probeState('endpoint'), probeState('sandbox'), probeState('plugin-0')]).toEqual([
         'true',
         'false',
         'true',
@@ -267,7 +266,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     await userEvent.click(document.querySelector('[data-doctor-recheck]') as HTMLElement);
 
@@ -285,7 +284,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
 
@@ -311,7 +310,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'ECONNRESET', 'r1', 1_000);
     emitFailedRun(host, 'ECONNRESET', 'r2', 2_000);
@@ -340,7 +339,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'ECONNRESET', 'r1', 1_000);
     emitFailedRun(host, 'ECONNRESET', 'r2', 2_000);
@@ -384,7 +383,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED', full, 5_000);
 
@@ -409,7 +408,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'ECONNRESET', 'r1', 1_000);
     emitFailedRun(host, 'MODEL_CALL_FAILED', 'r2', 2_000);
@@ -436,7 +435,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitInterruptedRun(host, by);
 
@@ -462,7 +461,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitInterruptedRun(host, by);
     await waitFor(() => {
@@ -485,7 +484,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     host.emit({
       type: 'frame',
@@ -545,7 +544,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'TOOL_EXECUTION_IMPOSSIBLE');
     await waitFor(() => {
@@ -594,7 +593,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
     await waitFor(() => {
@@ -633,7 +632,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
     await waitFor(() => {
@@ -674,7 +673,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
     await waitFor(() => {
@@ -715,7 +714,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'TOOL_EXECUTION_IMPOSSIBLE');
     await waitFor(() => {
@@ -747,7 +746,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
     await waitFor(() => {
@@ -784,7 +783,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(probeState('plugin-0')).toBe('true');
     });
     emitFailedRun(hostFake, 'MODEL_CALL_FAILED');
     await waitFor(() => {

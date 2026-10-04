@@ -44,7 +44,7 @@ function mergeCounts(left: CountMap, right: CountMap): CountMap {
   return merged;
 }
 
-/** 计数表的总数。「技能调用总数」「工具调用总数」都是它。 */
+/** 计数表的总数；各类调用统计都由它聚合。 */
 export function totalOf(counts: CountMap): number {
   return Object.values(counts).reduce((sum, count) => sum + count, 0);
 }

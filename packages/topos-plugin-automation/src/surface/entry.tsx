@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { SurfaceDefinition, SurfaceProps } from '@topos/ui/surface.js';
-import { listedSkills } from '@topos/ui/features/skill-catalog/model/launchpad-asset.js';
+import { listedSkills } from './model/skill-assets.js';
 import { AUTOMATION_SURFACE } from '../browser.js';
 import { createAutomationService } from './data/automation-service.js';
 import { useAutomation } from './application/use-automation.js';
@@ -28,6 +28,7 @@ function AutomationSurface({ active, context }: SurfaceProps) {
       editor={{
         ...context,
         skills: listedSkills(context.assets),
+        onManageSkills: () => undefined,
         onChatCreate: () => context.onCompose(AUTOMATION_CHAT_CREATE_PROMPT),
       }}
     />

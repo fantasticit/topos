@@ -35,8 +35,8 @@ import { AutomationFact, AutomationMissedNote } from './AutomationFacts.js';
  * 那边那一份说的是"这一屏画得出什么"；这一块被停用与否是能力块表上的事实，跟宿主的
  * `automation.*` 一个字都不相干，因此宽出来的那一格挂在 hook 那一侧。
  */
-import type { SummonCard } from '@topos/ui/features/skill-catalog/model/index.js';
-import { type LaunchpadAsset } from '@topos/ui/features/skill-catalog/model/index.js';
+import type { SummonCard } from '@topos/ui/features/launchpad/model/index.js';
+import { type LaunchpadAsset } from '@topos/ui/features/launchpad/model/index.js';
 import { type ListedModel } from '@topos/ui/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
 import { KEEP_AWAKE_DETAIL, KEEP_AWAKE_TITLE } from '@topos/ui/shared/lib/keep-awake-copy.js';

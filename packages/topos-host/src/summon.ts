@@ -353,7 +353,7 @@ function executionByExpertOf(
   profiles: readonly AgentProfile[],
 ): ReadonlyMap<string, MemberExecutionRuntime> {
   const byExpert = new Map<string, MemberExecutionRuntime>();
-  // 与 `work-runtime.ts` 同序：没有同名档案时，取排序后第一份匹配专家的档案。
+  // 与团队运行装配同序：没有同名档案时，取排序后第一份匹配专家的档案。
   for (const profile of profiles) {
     if (!byExpert.has(profile.expert)) {
       byExpert.set(profile.expert, configuredExecutionOf(profile));
@@ -476,7 +476,7 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
  *
  * **`lead` 取的是 `expert` 不是 `id`**：这一栏的语义是"被召唤之后说话的那一位的
  * agent 名"，而自建 Agent 派出去时用的正是 `profile.expert`
- * （`work-runtime.ts` / `run-wiring-team.ts` 两处查档案都按它）。取成 `id` 的后果
+ * （`run-wiring-team.ts` 的团队档案查找也按它）。取成 `id` 的后果
  * 不是报错，是 `avatarsByAgentOf` 那张「agent 名 → 头像」的表对不上号——
  * 转录里那几条子代理行于是永远画兜底图标。
  *

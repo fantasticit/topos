@@ -405,9 +405,8 @@ export function assertOrderAllowed(
  * 2. `watch.ts` 的 `loadDirectory`——**目录**读进来的节，**只对标了
  *    `PromptDirectory.thirdParty` 的目录**跑这一判。
  *
- * 第二条上那个条件不是权宜：仓内十一个能力块贡献的也是目录、origin 也是 `plugin`，
- * 而它们的节就叫 `work` / `approval` / `memory` / `skills` / `artifacts` / `workflow` /
- * `subagent` / `team` / `team-admin` / `context`，一个都不带前缀——那是对的，它们是
+ * 第二条上那个条件不是权宜：仓内能力块贡献的也是目录、origin 也是 `plugin`，
+ * 而它们的节使用各自声明的标识，一个都不带第三方前缀——那是对的，它们是
  * **编译期**随仓发布、id 早与 core 协调过的东西。要拦的是**运行时**从
  * `<TOPOS_HOME>/plugins/` 动态导入、没有人审过它 id 的那一拨。判据写在
  * `PromptDirectory.thirdParty` 上，标记由 `composition/kernel-plugin-contrib.ts` 的

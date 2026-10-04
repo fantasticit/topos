@@ -1,4 +1,4 @@
-import type { FoldBatch } from '@/features/conversation/model/transcript/transcript-types.js';
+import type { FoldBatch } from './transcript-types.js';
 
 /**
  * 记下这一帧收过了，交回折叠之后的那份去重集合。

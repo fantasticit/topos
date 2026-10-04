@@ -61,6 +61,7 @@ import {
 } from '@/app/composition/use-root-derivations.js';
 import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
 import { useHostActions } from '@/app/composition/use-host-actions.js';
+import { useCatalogInvalidation } from '@/app/composition/use-catalog-invalidation.js';
 import { useCurrentSession } from '@/app/composition/use-current-session.js';
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useSessionLibrary } from '@/app/composition/use-session-library.js';
@@ -73,11 +74,12 @@ import {
 } from '@/features/conversation/application/index.js';
 import { emptyTranscript } from '@/features/conversation/model/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
-import { useSummon, useTeamPicker } from '@/features/skill-catalog/application/index.js';
-import { avatarsByAgentOf } from '@/features/skill-catalog/model/index.js';
+import { useSummon, useTeamPicker } from '@/features/launchpad/application/index.js';
+import { avatarsByAgentOf } from '@/features/launchpad/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
 import { reportTo } from '@/shared/lib/report-error.js';
+import { sessionMaterializationPending } from '../../session-materialization.js';
 
 /**
  * 等多久才画那张启动过渡页。
@@ -160,6 +162,7 @@ export function AppWorkspace(props: AppProps) {
   const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive, live.capabilities);
   const petEnabled = desktopPreferences.desktopPetEnabled;
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
+  useCatalogInvalidation(bridge, live.openedWorkspaceId ?? '', live.catalogRevision, dispatchLive);
   /*
    * 外观存不下去时**说出来**。走已有的 `SubmitError` 出口，不新造一处提示。
    *
@@ -580,6 +583,10 @@ export function AppWorkspace(props: AppProps) {
                 models={models}
                 currentModelId={currentModelId}
                 current={current}
+                materializationPending={sessionMaterializationPending(
+                  live.materializationPendingSessions,
+                  state.currentSessionId,
+                )}
                 beforeComposer={pluginComposerAddonsOf(
                   appearance,
                   bridge,

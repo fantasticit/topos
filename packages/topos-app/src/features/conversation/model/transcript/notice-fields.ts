@@ -5,7 +5,7 @@
  * 输入是一个事件，输出是行上的 `status` / `text` / `name`，与"行怎么归组、
  * 哪些行看得见"无关。
  */
-import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+import { type GuiRow } from './transcript-types.js';
 
 /**
  * **不给人看的那几个提示码。**

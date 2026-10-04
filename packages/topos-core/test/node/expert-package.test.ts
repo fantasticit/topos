@@ -132,6 +132,29 @@ describe('从磁盘读一个专家包', () => {
     await expect(readExpertPackage(base)).rejects.toThrowError(ExpertError);
   });
 
+  it('先执行宿主提供的清单迁移，再进入 core 闭集解析', async () => {
+    const root = makePackage(
+      {
+        name: 'legacy-package',
+        expertType: 'team',
+        legacyOwnerField: true,
+        teamInfo: { leadAgent: 'product-director', memberAgents: ['requirement-analyst'] },
+      },
+      TEAM_AGENTS,
+    );
+    const sources: string[] = [];
+
+    const pkg = await readExpertPackage(root, (source, text) => {
+      sources.push(source);
+      const manifest = JSON.parse(text) as Record<string, unknown>;
+      delete manifest.legacyOwnerField;
+      return JSON.stringify(manifest);
+    });
+
+    expect(sources).toEqual([path.join(root, 'expert.json')]);
+    expect(pkg?.manifest.id).toBe('legacy-package');
+  });
+
   it('点了名却没有定义文件时抛，不静默少一个人', async () => {
     const root = makePackage(
       {

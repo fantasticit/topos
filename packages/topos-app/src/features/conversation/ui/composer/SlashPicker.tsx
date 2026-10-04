@@ -1,8 +1,8 @@
 import { Button } from 'antd';
 import { useEffect } from 'react';
 
-import { revealInView } from '@/features/skill-catalog/index.js';
-import { type SlashPick, type SlashPickKind } from '@/features/skill-catalog/model/index.js';
+import { revealInView } from '@/features/launchpad/index.js';
+import { type SlashPick, type SlashPickKind } from '@/features/launchpad/model/index.js';
 import { expertIdentityOf, toneOfName, type AgentIdentity } from '@/shared/lib/agent-identity.js';
 import { cx } from '@/shared/lib/cx.js';
 import { useCeilingAwareHeight } from '@/shared/lib/menu-float.js';

@@ -34,6 +34,36 @@ const manifest: ToposPluginManifest = {
 };
 
 describe('插件激活事务', () => {
+  it('manifest 工具描述随激活贡献进入注册表', async () => {
+    const descriptor = {
+      id: 'one',
+      title: '连接外部服务',
+      icon: { kind: 'symbol' as const, name: 'plug' },
+      presentation: { kind: 'descriptor' as const, version: 1 as const, tone: 'indigo' },
+    };
+    const register = vi.fn(() => () => {});
+    const descriptorManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: { ...manifest.declares, tools: [descriptor], prompts: [] },
+    };
+    await activatePlugin({
+      manifest: descriptorManifest,
+      generation: 1,
+      contributionSink: { register },
+      activate(registrar) {
+        registrar.register('tool', 'one', { execute: 'one' });
+      },
+    });
+
+    expect(register).toHaveBeenCalledWith(
+      expect.objectContaining({ id: manifest.id }),
+      'tool',
+      'one',
+      { execute: 'one' },
+      descriptor,
+    );
+  });
+
   it('模型可见事件贡献随激活注册、随撤销摘除', async () => {
     const eventId = 'plugin.test.activation-event';
     const eventManifest: ToposPluginManifest = {
@@ -137,6 +167,34 @@ describe('插件激活事务', () => {
     });
 
     expect(activation.missingDeclarations).toEqual([]);
+  });
+
+  it('只接受清单声明过的四层生命周期贡献', async () => {
+    const lifecycleManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        lifecycles: [{ id: 'main' }],
+      },
+    };
+    const lifecycle = { openRun: () => ({ close() {} }) };
+    const activation = await activatePlugin({
+      manifest: lifecycleManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('lifecycle', 'main', lifecycle);
+      },
+    });
+
+    expect(activation.contributions).toContainEqual({
+      kind: 'lifecycle',
+      id: 'main',
+      value: lifecycle,
+    });
+    expect(activation.missingDeclarations).toEqual([]);
+    await activation.revoke();
   });
 
   it('只接受清单声明过的命令行贡献', async () => {

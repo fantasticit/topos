@@ -1,4 +1,4 @@
-import { createCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
+import { createLaunchpadService } from '@/features/launchpad/data/launchpad-service.js';
 import { useMemo } from 'react';
 /**
  * **落盘那个效应不许自己转起来。**
@@ -32,7 +32,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { useSummon } from '@/features/skill-catalog/application/use-summon.js';
+import { useSummon } from '@/features/launchpad/application/use-summon.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 import { createFakeHost } from '../../fake-host.js';
@@ -110,7 +110,7 @@ interface Seen {
 function Harness(props: { bridge: HostBridge; sessionId: string | null; seen: Seen }) {
   const [, setErrors] = useState(0);
   const port = useSummon({
-    service: useMemo(() => createCatalogService(props.bridge), [props.bridge]),
+    service: useMemo(() => createLaunchpadService(props.bridge), [props.bridge]),
     workspaceId: 'w1',
     sessionId: props.sessionId,
     onError: () => {

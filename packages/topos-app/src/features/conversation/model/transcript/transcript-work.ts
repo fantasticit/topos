@@ -2,15 +2,9 @@
  * 工作项 → 任务行的投影。**从 `transcript-model.ts` 分出来**：那份文件到了有效行上限，
  * 而工作项自成一块（增量、基线、焦点三种帧）。
  */
-import { workItemIdOfRow } from '@/features/conversation/model/transcript/transcript-member.js';
-import {
-  asObjects,
-  upsertNamed,
-} from '@/features/conversation/model/transcript/transcript-rows.js';
-import {
-  type GuiRow,
-  type TranscriptState,
-} from '@/features/conversation/model/transcript/transcript-types.js';
+import { workItemIdOfRow } from './transcript-member.js';
+import { asObjects, upsertNamed } from './transcript-rows.js';
+import { type GuiRow, type TranscriptState } from './transcript-types.js';
 
 /**
  * 基线帧（`reset`）是**对齐**，不是"这一轮发生的事"。

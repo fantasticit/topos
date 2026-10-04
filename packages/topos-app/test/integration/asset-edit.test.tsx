@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { readAsset, writeAsset } from '@/features/skill-catalog/data/asset-commands.js';
+import { readAsset, writeAsset } from '@/features/launchpad/data/asset-commands.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {

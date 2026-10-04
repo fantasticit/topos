@@ -120,7 +120,7 @@ function looksBinary(bytes: Uint8Array): boolean {
 /**
  * 只读根里到底有哪些文件，按相对路径给，列不出来就空表。
  *
- * 与技能子文件那条路同一个道理：只说「没有」，模型只会把同一个不存在的路径再拼一遍。
+ * 与受限子文件读取同一个道理：只说「没有」，模型只会把同一个不存在的路径再拼一遍。
  */
 async function listingHint(roots: readonly string[], context: ToolContext): Promise<string> {
   const names: string[] = [];

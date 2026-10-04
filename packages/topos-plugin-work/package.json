@@ -59,6 +59,11 @@
           "id": "work-agent-extension"
         }
       ],
+      "runs": [
+        {
+          "id": "work-runtime"
+        }
+      ],
       "backgroundServices": [],
       "providedSlots": [
         {

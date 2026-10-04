@@ -222,7 +222,13 @@
 - [ ] 8.5 删除旧 `toposKernel` provider 协议、host wrapper registry 与兼容适配器。
 - [ ] 8.6 删除 `CAPABILITY_BLOCKS`、静态 prompt 目录拼装和 app surface 表。
 - [ ] 8.7 删除迁移期 feature flag 和双写；最终产物只保留一条插件路径。
-- [ ] 8.8 更新 `create-topos-plugin` 内置技能、开发者文档与夹具：创建插件只需插件包内部文件、manifest 和测试；随发行物预装只改发行策略，不要求修改平台五包。
+- [x] 8.8 更新 `create-topos-plugin` 内置技能、开发者文档与夹具：创建插件只需插件包内部文件、manifest 和测试；随发行物预装只改发行策略，不要求修改平台五包。
+  - 内置资产已完整改写为当前 `toposPlugin`、`registrar.register()`、声明/激活对账、surface/
+    extension slot 与四层 lifecycle 模型；根 README 的插件开发章节已同步为同一协议，并纳入旧协议
+    文档扫描，根 README 的 manifest 示例也由真实 parser 验收。资产测试实际加载示例 `plugin.mjs` 执行
+    `activate()`，再从 manifest 派生完整 `kind:id` 集合与真实注册结果严格对账，并显式断言
+    `declares.tools`。删除工具声明后 11 条中精确 1 条变红，逐字节还原后 Skill 全包 32 个文件、
+    239 条以及 typecheck、lint 全绿。
 
 ## 9. 门禁、变异与验收
 

@@ -26,7 +26,6 @@ export function renderAutomationSurface(bridge: HostBridge, options: SurfaceOpti
         onWorkspace: () => undefined,
         onCompose: () => undefined,
         onConfigureModel: () => undefined,
-        onManageSkills: () => undefined,
       }}
     />,
   );

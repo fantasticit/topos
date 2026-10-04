@@ -38,10 +38,10 @@ it('启动端口抛出异常时也在当前对话发送原因及终态，不遗�
     });
     await host.submit('parent', '@agent{codex} 检查', 'read-only');
     const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.manager.repository.list('parent'))[0]?.status, {
+    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status, {
       timeout: 10000,
     }).toBe('failed');
-    const task = (await runtime.manager.repository.list('parent'))[0]!;
+    const task = (await runtime.listTasks('parent'))[0]!;
     expect(task.error).toEqual(expect.any(String));
     const frames = host.sessions.framesAfter('parent', 0) as readonly ServerFrame[];
     const events = frames.flatMap((frame) => (frame.kind === 'event' ? [frame.event] : []));
@@ -91,12 +91,12 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
       fixture.project,
     );
     const runtime = externalRuntimeFor(host);
-    await pollExternal(async () => (await runtime.manager.repository.list('old'))[0]?.status, {
+    await pollExternal(async () => (await runtime.listTasks('old'))[0]?.status, {
       timeout: 10000,
     }).toBe('completed');
-    const task = (await runtime.manager.repository.list('old'))[0]!;
+    const task = (await runtime.listTasks('old'))[0]!;
     await (
-      await runtime.manager.options.work(task)
+      await runtime.workForTask(task)
     ).apply([{ kind: 'reopen', id: `external-agents-${task.id}` }]);
     await host.closeExternalAgents();
     await host.releaseSessionLocks();
@@ -115,10 +115,9 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
       undefined,
       fixture.project,
     );
-    await pollExternal(
-      async () => (await externalRuntimeFor(host).manager.repository.list('new'))[0]?.status,
-      { timeout: 10000 },
-    ).toBe('completed');
+    await pollExternal(async () => (await externalRuntimeFor(host).listTasks('new'))[0]?.status, {
+      timeout: 10000,
+    }).toBe('completed');
   } finally {
     await host.closeExternalAgents();
     await host.releaseSessionLocks();

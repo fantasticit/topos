@@ -25,12 +25,12 @@
  * 因此这里要拿到**改之前**那一份。多一次读：正确性比省一次读值钱，而这条路只在
  * 这一批操作里真的含"推进到进行中"时才走。
  */
-import type { WorkExecutorRegistry } from './executors.js';
+import type { WorkExecutorAccess } from './executors.js';
 import type { WorkApplyResult, WorkId, WorkItem, WorkOperation, WorkStore } from './types.js';
 
 export interface DispatchingStoreOptions {
   readonly store: WorkStore;
-  readonly registry: WorkExecutorRegistry;
+  readonly registry: WorkExecutorAccess;
 }
 
 /** 这一批操作里有没有"把某一项推进到进行中"。没有就不必去读改之前那一份。 */

@@ -80,6 +80,7 @@ function endpointFailure(error: unknown): ToolResult {
 export function createDescribeTool(describe: ImageUnderstandingPort['describe']): Tool {
   return {
     name: NAME,
+    uiPresentation: { title: '理解图像', tone: 'rose', icon: 'image' },
     description: DESCRIPTION,
     inputSchema: SCHEMA,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {

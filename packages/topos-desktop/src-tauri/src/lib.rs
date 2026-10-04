@@ -637,22 +637,19 @@ async fn pick_path(app: AppHandle) -> Result<Option<String>, String> {
   )
 }
 
-/// 选一个压缩包，**回它在盘上的路径**。
+/// 选一个文件，**回它在盘上的路径**。
 ///
 /// 为什么不用 webview 里的 `<input type="file">`：那里拿到的 `File` 说不出自己在
 /// 哪，于是安装只能走「读进内存 → base64（+37%）→ JSON 串 → 控制面 → 解码 →
 /// 写回盘」。而后台服务的 `installSkills` 要的本来就是一条路径——那一整圈上
 /// 实测出过两处毛病（控制面的消息上限对单帧形同虚设、接收是 O(n²)）。
 ///
-/// 过滤器里的 `gz` 覆盖 `.tar.gz`：原生面板按**最后一段**扩展名匹配，
-/// 写 `tar.gz` 反而一个都选不中。
 #[tauri::command]
 async fn pick_file(app: AppHandle) -> Result<Option<String>, String> {
   Ok(
     app
       .dialog()
       .file()
-      .add_filter("技能压缩包", &["zip", "tar", "tgz", "gz"])
       .blocking_pick_file()
       .map(|path| path.to_string()),
   )
@@ -660,14 +657,12 @@ async fn pick_file(app: AppHandle) -> Result<Option<String>, String> {
 
 /// 选**要作为附件上传的文件**，回它们在盘上的路径。
 ///
-/// 与 `pick_file` 分成两条而不是给它加参数：那一条带着技能压缩包的后缀过滤器，
-/// 拿它去挑一张 PNG，用户会打开一个什么都选不中的对话框。**过滤器属于命令自己**，
-/// 让页面把它传下来等于让渲染层决定原生对话框长什么样。
+/// 与 `pick_file` 分成两条，是因为这一条保留系统对话框的多选语义。
 ///
 /// 为什么必须有这条：webview 里的 `File` 说不出自己在盘上的位置，于是附件此前只能
 /// 「读进内存 → base64（+33%）→ 单帧 JSON-RPC」。一份 200 MB 的附件在那条路上会让
 /// webview 主线程同步序列化几百 MB 字符串——界面全无反应，随后进程被系统按内存杀掉，
-/// 整个壳重启。技能安装那条路早就改成走路径了，附件这条一直没跟上。
+/// 整个壳重启。单文件选择早就改成走路径了，附件这条一直没跟上。
 ///
 /// **多选**：输入框那枚回形针本来就是 `multiple`，回一条路径等于顺手砍掉一个既有能力。
 ///

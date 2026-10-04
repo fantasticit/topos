@@ -4,6 +4,7 @@ import {
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
+import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
 import { AGENT_COLLABORATION_SURFACE } from './browser.js';
@@ -17,11 +18,14 @@ import {
   teamToolExtension,
 } from './runtime.js';
 import { TEAM_TOOL_NAMES } from './tools.js';
+import { createTeamPluginLifecycle } from './plugin-lifecycle.js';
+import { createTeamWorkExecutorProvider } from './work-executor.js';
 import { AGENT_CONTROL_METHODS, agentControl } from './node/agent-control.js';
 import { TEAM_CONTROL_METHODS, teamControl } from './node/team-control.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const lifecycle = createTeamPluginLifecycle();
     const tools = toolExtensionContribution(teamToolExtension());
     for (const toolId of [...TEAM_TOOL_NAMES, ...TEAM_ADMIN_TOOL_NAMES]) {
       registrar.register('tool', toolId, tools);
@@ -33,7 +37,7 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register(
       'interceptor',
       'team-agent-extension',
-      agentExtensionContribution(teamAgentExtension()),
+      agentExtensionContribution(teamAgentExtension(lifecycle.membersFor)),
     );
     for (const method of AGENT_CONTROL_METHODS) {
       registrar.register('control', method, agentControl);
@@ -41,6 +45,12 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of TEAM_CONTROL_METHODS) {
       registrar.register('control', method, teamControl);
     }
+    registrar.register('lifecycle', 'team-session', lifecycle.contribution);
+    registrar.register(
+      'consumed-slot',
+      WORK_EXECUTOR_SLOT,
+      createTeamWorkExecutorProvider(lifecycle.membersFor),
+    );
     registrar.register(
       'surface',
       AGENT_COLLABORATION_SURFACE.id,

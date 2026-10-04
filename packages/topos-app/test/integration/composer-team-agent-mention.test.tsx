@@ -15,7 +15,6 @@ const SUMMON = {
       id: 'slide-team',
       lead: 'topos-coordinator',
       members: ['topos-coordinator', '开发成员', '评审成员'],
-      skills: [],
       source: 'team-md',
       people: {
         'topos-coordinator': { displayName: '主协调 Agent', role: 'leader' },

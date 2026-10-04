@@ -22,9 +22,9 @@ import userEvent from '@testing-library/user-event';
 import type { SummonRef } from '@topos/core/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SummonCatalogPane } from '@/features/skill-catalog/index.js';
-import type { SummonPort } from '@/features/skill-catalog/application/use-summon.js';
-import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
+import { SummonCatalogPane } from '@/features/launchpad/index.js';
+import type { SummonPort } from '@/features/launchpad/application/use-summon.js';
+import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 
 afterEach(cleanup);
 
@@ -39,7 +39,6 @@ const DESIGNER: SummonCard = {
   quickPrompts: ['帮我画一个登录页'],
   category: '设计',
   members: [],
-  skills: ['ui-designer/figma'],
   source: 'package',
 };
 
@@ -56,7 +55,6 @@ const COMPANY: SummonCard = {
     'tech-lead': { displayName: '晓航', profession: '技术负责人', role: 'leader' },
     engineer: { displayName: '阿远', profession: '开发工程师', role: 'member' },
   },
-  skills: [],
   source: 'package',
 };
 
@@ -208,7 +206,6 @@ describe('卡片', () => {
       lead: 'data-analyst',
       description: '做数据分析。',
       members: [],
-      skills: [],
       source: 'package',
     };
     const { view } = await openExperts(portOf({ experts: [bare] }));

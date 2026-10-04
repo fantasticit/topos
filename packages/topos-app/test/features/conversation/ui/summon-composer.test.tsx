@@ -25,8 +25,8 @@ import type { SummonRef } from '@topos/core/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
-import type { SummonPort } from '@/features/skill-catalog/application/use-summon.js';
-import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
+import type { SummonPort } from '@/features/launchpad/application/use-summon.js';
+import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 
 afterEach(cleanup);
 
@@ -38,7 +38,6 @@ const DESIGNER: SummonCard = {
   displayName: '像素君',
   displayDescription: '帮你把想法画成界面',
   members: [],
-  skills: ['ui-designer/figma'],
   source: 'package',
 };
 
@@ -48,7 +47,6 @@ const COMPANY: SummonCard = {
   lead: 'tech-lead',
   profession: '软件公司',
   members: ['tech-lead', 'engineer'],
-  skills: [],
   source: 'package',
 };
 

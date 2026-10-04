@@ -178,8 +178,8 @@ it('落定的任务：按会话与工作区筛选、日志游标、未记录的�
       undefined,
       project,
     );
-    const manager = externalRuntimeFor(host).manager;
-    await pollExternal(async () => (await manager.repository.list('parent'))[0]?.status).toBe(
+    const runtime = externalRuntimeFor(host);
+    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.status).toBe(
       'completed',
     );
     const scope = { sessionId: 'parent', workspaceId: 'workspace' };
@@ -293,14 +293,12 @@ it('任务还在跑时，审阅差异与合入先被拦下，取消则真的把�
         project,
       );
     await submit('第一次');
-    const manager = externalRuntimeFor(host).manager;
+    const runtime = externalRuntimeFor(host);
     await pollExternal(() => fixture.starts.length).toBe(1);
     await submit('追加一句');
-    await pollExternal(async () => (await manager.repository.list('parent'))[0]?.queue.length).toBe(
-      1,
-    );
+    await pollExternal(async () => (await runtime.listTasks('parent'))[0]?.queue.length).toBe(1);
     const scope = { sessionId: 'parent', workspaceId: 'workspace' };
-    const running = (await manager.repository.list('parent'))[0]!;
+    const running = (await runtime.listTasks('parent'))[0]!;
     expect(running.status).toBe('running');
 
     /*
@@ -328,7 +326,7 @@ it('任务还在跑时，审阅差异与合入先被拦下，取消则真的把�
     expect(cancelled.status).toBe('cancelled');
     // 取消的是整条任务：还没轮到的那一句不许留在队里等下一次唤醒。
     expect(cancelled.queue).toEqual([]);
-    expect((await manager.repository.get(running.id, 'parent')).status).toBe('cancelled');
+    expect((await runtime.getTask(running.id, 'parent')).status).toBe('cancelled');
   } finally {
     await host.closeExternalAgents();
     await disposeTestHost(host, home);

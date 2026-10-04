@@ -60,7 +60,7 @@ export const TOOL_FAILURE_CLASSIFICATION = {
   'file-not-read': 'invalid-call',
   'no-match': 'invalid-call',
   'multiple-matches': 'invalid-call',
-  'unknown-skill': 'invalid-call',
+  'resource-not-found': 'invalid-call',
   // 产物类的两个码都归第三类：模型读了结果就知道该换一个标识或换一条路，
   // 而重试同一个标识永远是同样的结果——既不该计预算，也不该终止运行。
   'artifact-not-found': 'invalid-call',

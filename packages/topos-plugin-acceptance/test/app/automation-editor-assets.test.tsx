@@ -50,9 +50,7 @@ function hostWithBothKinds() {
     // 召唤目录走的是另一条路（`summon.list`），与上面那份资产清单不是同一份数据。
     if (method === 'summon.list') {
       return {
-        experts: [
-          { id: 'researcher', lead: 'researcher', members: [], skills: [], source: 'workspace' },
-        ],
+        experts: [{ id: 'researcher', lead: 'researcher', members: [], source: 'workspace' }],
         teams: [],
       };
     }
@@ -87,7 +85,6 @@ describe('编辑页那颗「技能」按钮只列技能', () => {
           id: 'researcher',
           lead: 'researcher',
           members: [],
-          skills: [],
           source: 'package',
         },
       ],
@@ -98,7 +95,7 @@ describe('编辑页那颗「技能」按钮只列技能', () => {
     await user.click(pick('[data-automation-new]'));
     await user.click(pick('[data-automation-skills]'));
 
-    const kinds = kindsIn('[data-skill-menu]');
+    const kinds = kindsIn('[data-asset-menu]');
     expect(kinds).not.toContain('expert');
     expect(kinds).toContain('skill');
   });
@@ -122,7 +119,6 @@ describe('编辑页那颗「技能」按钮只列技能', () => {
           id: 'researcher',
           lead: 'researcher',
           members: [],
-          skills: [],
           source: 'package',
         },
       ],

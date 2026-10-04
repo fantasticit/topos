@@ -14,7 +14,7 @@
  */
 import { mkdir } from 'node:fs/promises';
 
-import { listWorkspaceIds } from '@topos/core';
+import { listWorkspaceIds, recoverPendingToolPresentations } from '@topos/core';
 import type {
   BoundaryGuard,
   ModelTransport,
@@ -55,6 +55,76 @@ import { serveRun } from './serve.js';
 import { SELECTION_DOC_KEY } from './ws.js';
 import { closeCliExternalRuntime } from './external-runtime.js';
 import { catalogPluginCommandSourcesOf } from './catalog-plugin-contributions.js';
+import {
+  closeCliPluginDataScopes,
+  closeCliPluginSessionScope,
+  closeCliPluginWorkspaceScope,
+} from './plugin-data-scopes.js';
+
+async function closeReplContext(
+  session: SessionContext,
+  workspace: WorkspaceContext,
+): Promise<void> {
+  await closeCliPluginSessionScope(session);
+  await closeCliPluginWorkspaceScope(workspace);
+  session.dispose();
+  workspace.dispose();
+}
+
+function scheduleSessionClose(pending: Promise<void>, session: SessionContext): Promise<void> {
+  return pending.then(async () => {
+    await closeCliPluginSessionScope(session);
+    session.dispose();
+  });
+}
+
+function disposeReplRuntime(
+  pending: Promise<void>,
+  session: SessionContext,
+  workspace: WorkspaceContext,
+  runtime: ProcessContext,
+): Promise<void> {
+  return pending
+    .then(() => closeReplContext(session, workspace))
+    .then(() => closeCliExternalRuntime(runtime))
+    .finally(async () => {
+      await closeCliPluginDataScopes(runtime);
+      runtime.dispose();
+    })
+    .catch((error) => {
+      process.stderr.write(`外部会话清理失败：${String(error)}\n`);
+    });
+}
+
+async function countOpenedWorkspace<T>(open: () => Promise<T>, counters: Counters): Promise<T> {
+  const workspace = await open();
+  counters.workspacesOpened += 1;
+  return workspace;
+}
+
+function countOpenedSession(open: () => SessionContext, counters: Counters): SessionContext {
+  const session = open();
+  counters.sessionsOpened += 1;
+  return session;
+}
+
+function recoverOpenedSession(session: SessionContext, deps: ReplSessionDeps): void {
+  void recoverPendingToolPresentations({ log: session.log }).catch((error: unknown) => {
+    const detail = error instanceof Error ? error.message : String(error);
+    const message = `会话展示信息恢复失败，已保留待恢复状态：${detail}`;
+    if (deps.onPluginNotice !== undefined) {
+      deps.onPluginNotice(message);
+      return;
+    }
+    process.stderr.write(`${message}\n`);
+  });
+}
+
+async function loadReplSettings(deps: ReplSessionDeps, env: EnvTable): Promise<ResolvedSettings> {
+  const config = await loadSettings(env, { homedir: deps.homedir });
+  assertModelSettings(config);
+  return config;
+}
 
 export interface ReplSessionDeps extends ReplSessionOptions {
   /** 覆盖端点传输层。**测试注入的就是它**。 */
@@ -298,8 +368,7 @@ export async function openReplSession(
   deps: ReplSessionDeps,
 ): Promise<ReplSessionWithPluginCommands> {
   const env: EnvTable = deps.env;
-  const config = await loadSettings(env, { homedir: deps.homedir });
-  assertModelSettings(config);
+  const config = await loadReplSettings(deps, env);
   const now = deps.now ?? Date.now;
   const transport =
     deps.modelTransport ??
@@ -315,21 +384,26 @@ export async function openReplSession(
     plugins.promptDirectories,
     deps.pluginContributions,
   );
-  let workspace = await openWorkspaceAt(workspaceId, true);
-  counters.workspacesOpened += 1;
+  let workspace = await countOpenedWorkspace(() => openWorkspaceAt(workspaceId, true), counters);
   const pluginCommands = await pluginCommandsFor(plugins, workspace, deps.pluginContributions);
-  let session: SessionContext = openSession(workspace, deps.sessionId ?? `session-${now()}`);
-  counters.sessionsOpened += 1;
+  let session = countOpenedSession(
+    () => openSession(workspace, deps.sessionId ?? `session-${now()}`),
+    counters,
+  );
+  recoverOpenedSession(session, deps);
   const configuredModelName = config.endpoint?.model ?? '';
-  let modelName = configuredModelName;
-  let chatModelDefaults = config.chatModelDefaults;
+  let [modelName, chatModelDefaults] = [configuredModelName, config.chatModelDefaults];
+  let pendingContextClose: Promise<void> = Promise.resolve();
+  let disposing: Promise<void> | undefined;
 
   const renew = (): string => {
     // 先开新的再关旧的会绕开"同一时刻两个会话都活着"的疑问；这里顺序反过来也无妨，
     // 因为会话之间没有共享状态——**但旧的必须真的关掉**，否则 `/new` 只是换了个名字。
-    session.dispose();
+    const previous = session;
+    pendingContextClose = scheduleSessionClose(pendingContextClose, previous);
     session = openSession(workspace, `session-${now()}-${counters.sessionsOpened}`);
     counters.sessionsOpened += 1;
+    recoverOpenedSession(session, deps);
     return session.sessionId;
   };
 
@@ -385,22 +459,17 @@ export async function openReplSession(
       // 存成持久的默认值（与 `topos ws use` 同一条规矩）。
       const opened = await openWorkspaceAt(next, false);
       await runtime.docs.write(SELECTION_DOC_KEY, JSON.stringify({ workspaceId: next }));
-      session.dispose();
-      workspace.dispose();
+      await closeReplContext(session, workspace);
       workspace = opened;
       workspaceId = next;
       counters.workspacesOpened += 1;
       session = openSession(workspace, `session-${now()}-${counters.sessionsOpened}`);
       counters.sessionsOpened += 1;
+      recoverOpenedSession(session, deps);
     },
-    dispose(): void {
-      session.dispose();
-      workspace.dispose();
-      void closeCliExternalRuntime(runtime)
-        .finally(() => runtime.dispose())
-        .catch((error) => {
-          process.stderr.write(`外部会话清理失败：${String(error)}\n`);
-        });
+    dispose(): Promise<void> {
+      disposing ??= disposeReplRuntime(pendingContextClose, session, workspace, runtime);
+      return disposing;
     },
   };
 }

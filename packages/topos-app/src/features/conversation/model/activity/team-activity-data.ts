@@ -37,11 +37,7 @@
  */
 import { memberOfRef } from '@topos/plugin-team/member-ref';
 
-import {
-  rosterOf,
-  type SummonCard,
-  type SummonPerson,
-} from '@/features/skill-catalog/model/index.js';
+import { rosterOf, type SummonCard, type SummonPerson } from '@/features/launchpad/model/index.js';
 import { taskToneOf, type AgentTone } from '@/shared/lib/agent-identity.js';
 import type { AvatarRef } from '@/shared/lib/avatar-source.js';
 import { processState } from '@/shared/lib/process-names.js';

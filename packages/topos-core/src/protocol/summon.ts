@@ -41,10 +41,9 @@ export type SummonKind = (typeof SUMMON_KINDS)[number];
 /**
  * 「这一段带着谁」。**`kind` 与 `id` 一起才是一个引用**——两栏里可以有同名的东西。
  *
- * `id` 对专家/专家团包是**包 id**（＝目录名＝清单里的 `name`，也是自带技能的命名
- * 空间前缀），对 `TEAM.md` 那一路是团队名。取包 id 而不是主 agent 名不是随手定的：
- * `skillsFollowingSummon` 按命名空间过滤，而命名空间就是包 id（`expert-package-skills.ts`）
- * ——取别的会让「自带技能跟着主人走」这条恒空转，而它恒空转时不报错。
+ * `id` 对专家/专家团包是**包 id**（＝目录名＝清单里的 `name`），对 `TEAM.md` 那一路
+ * 是团队名。取包 id 而不是主 agent 名不是随手定的：插件投影与运行贡献按包 id 关联
+ * 附属资产；取别的会让这些关联恒空转，而恒空转时不报错。
  */
 export interface SummonRef {
   readonly kind: SummonKind;

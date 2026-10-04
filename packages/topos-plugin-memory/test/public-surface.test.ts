@@ -94,7 +94,12 @@ describe('产线代码的 import 面', () => {
             .filter((name) => !name.startsWith('.') && !name.startsWith('node:')),
         ),
       ].sort(),
-    ).toEqual(['@topos/core', '@topos/core/extension', '@topos/plugin-node-api']);
+    ).toEqual([
+      '@topos/core',
+      '@topos/core/extension',
+      '@topos/plugin-node-api',
+      '@topos/plugin-work',
+    ]);
     expect([
       ...new Set(
         packageNamesOf(

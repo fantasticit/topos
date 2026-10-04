@@ -2,7 +2,7 @@
  * 转录行的两个共享小工具。**从 `transcript-model.ts` 分出来**：那份文件到了有效行
  * 上限，而这两个函数与"哪一类事件投影成什么行"无关——它们只是按标识合并与取数组。
  */
-import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+import { type GuiRow } from './transcript-types.js';
 
 /**
  * 新建一行，**插在它自己那一轮最后一行的后面**，不是转录末尾。

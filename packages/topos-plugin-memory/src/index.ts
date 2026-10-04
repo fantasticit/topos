@@ -114,6 +114,16 @@ export {
 } from './organizer.js';
 
 export {
+  createMemoryProposalExecutionPool,
+  createMemoryProposalWorkRuntime,
+  memoryProposalWorkExecutorProvider,
+  withMemoryProposalRecovery,
+  type MemoryProposalExecutionPool,
+  type MemoryProposalWorkOptions,
+  type MemoryProposalWorkRuntime,
+} from './work-executor.js';
+
+export {
   createMemoryOrganizer,
   MEMORY_ORGANIZER_ASSETS_DIR,
   MEMORY_ORGANIZER_PROMPT_FILE,

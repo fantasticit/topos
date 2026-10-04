@@ -1,4 +1,4 @@
-import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
+import { type PendingRequest } from '../../../../platform/host/contracts/pending-request.js';
 import type { AgentRequest } from '@topos/core/protocol';
 
 export type RequestAnswer =

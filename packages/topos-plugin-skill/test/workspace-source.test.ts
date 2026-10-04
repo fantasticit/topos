@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openWorkspaceContext } from '@core/composition/index';
 
 import { SKILL_CONFIG_KEY, skillSourceFor, workspaceSkillSource } from '@/runtime';
+import { USER_SKILLS_DIRNAME } from '@/source';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 
@@ -42,7 +43,7 @@ describe('技能来源随工作区', () => {
     });
     try {
       await plant(
-        other.scope.paths.skills,
+        path.join(other.scope.dir, USER_SKILLS_DIRNAME),
         'demo',
         '---\nname: demo\ndescription: 只在 w2。\n---\n',
       );

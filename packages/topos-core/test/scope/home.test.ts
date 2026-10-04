@@ -80,7 +80,7 @@ describe('scope/home 目录布局', () => {
     });
   });
 
-  it('工作区层：workspace.json 与七个子目录', () => {
+  it('工作区层：workspace.json 与平台目录', () => {
     const workspace = layout.workspace('u1', 'w1');
     const dir = path.join(root, 'users', 'u1', 'workspaces', 'w1');
 
@@ -88,7 +88,6 @@ describe('scope/home 目录布局', () => {
       dir,
       manifest: path.join(dir, 'workspace.json'),
       files: path.join(dir, 'files'),
-      skills: path.join(dir, 'skills'),
       workflows: path.join(dir, 'workflows'),
       teams: path.join(dir, 'teams'),
       experts: path.join(dir, 'experts'),

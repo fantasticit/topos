@@ -19,8 +19,8 @@ import {
   type BackgroundProcessPort,
 } from '@/features/conversation/model/activity/background-processes.js';
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
-import type { SummonPort } from '@/features/skill-catalog/application/use-summon.js';
-import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
+import type { SummonPort } from '@/features/launchpad/application/use-summon.js';
+import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 import type { WorkItemView } from '@topos/core/protocol';
 
 const WIDE_VIEWPORT = 1600;
@@ -43,7 +43,6 @@ const TEAM: SummonCard = {
   lead: 'chief-editor',
   displayName: '研究小组',
   members: ['chief-editor', 'researcher'],
-  skills: [],
   source: 'package',
   people: {
     'chief-editor': { displayName: '沈砚', profession: '研究主编', role: 'leader' },

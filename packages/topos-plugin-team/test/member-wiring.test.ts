@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createToolSuite } from '@core/composition/tools';
 import type { AgentEvent } from '@core/protocol/events';
-import { createWorkExecutorRegistry, type StalledWorkDispatch } from '@topos/plugin-work';
+import { createWorkExecutorScopeFromSlots, type StalledWorkDispatch } from '@topos/plugin-work';
 import { MEMBER_ASSIGNEE_KIND, memberAssignee, type TeamConfig } from '@/types';
 
 import { wiring } from './support/wiring';
@@ -49,28 +49,38 @@ async function makeSuite() {
   fixture = await makeAgentFixture({ attempts: [textStep('好')] });
   const dispatched: WorkItem[] = [];
   const stalled: StalledWorkDispatch[] = [];
-  const executors = createWorkExecutorRegistry({
-    onStalled: (one) => stalled.push(one),
-    executors: {
-      /*
-       * **键是派发键**（`MEMBER_ASSIGNEE_KIND`），不是 `'member'`：成员那一支已经改走
-       * `ExtensionAssignee` 信封。写字面量的话这条执行体永远不会被叫到，而那条项会
-       * 安静地停在进行中——正是本文件要防的那件事。
-       */
-      [MEMBER_ASSIGNEE_KIND]: {
-        start: (item) => {
-          dispatched.push(item);
+  const executorScope = await createWorkExecutorScopeFromSlots(
+    {
+      consumers: () => [
+        {
+          owner: { id: '@fixture/team', version: '1.0.0', generation: 1 },
+          value: () => ({
+            create: () => ({
+              executors: {
+                [MEMBER_ASSIGNEE_KIND]: {
+                  start: (item: WorkItem) => dispatched.push(item),
+                },
+              },
+              dispose() {},
+            }),
+          }),
+          release() {},
         },
-      },
+      ],
     },
-  });
+    {
+      run: fixture.run,
+      config: {},
+      onStalled: (one) => stalled.push(one),
+    },
+  );
   const suite = createToolSuite(fixture.run, {
     modelName: 'm',
     deploymentMode: 'workspace-write',
     requiredEnforcement: 'full',
     ...wiring({
       team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM },
-      work: { executors },
+      work: { executorAccess: executorScope.registry },
     }),
   } as never);
   return { suite, dispatched, stalled };
@@ -117,12 +127,16 @@ describe('模型推进一条指派给成员的项，那个成员真的被叫起�
   it('后台作业没登记执行体时如实报停摆，而不是安静放过去', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const stalled: StalledWorkDispatch[] = [];
+    const executorScope = await createWorkExecutorScopeFromSlots(
+      { consumers: () => [] },
+      { run: fixture.run, config: {}, onStalled: (one) => stalled.push(one) },
+    );
     const suite = createToolSuite(fixture.run, {
       modelName: 'm',
       deploymentMode: 'workspace-write',
       requiredEnforcement: 'full',
       ...wiring({
-        work: { executors: createWorkExecutorRegistry({ onStalled: (one) => stalled.push(one) }) },
+        work: { executorAccess: executorScope.registry },
       }),
     } as never);
     await toolNamed(suite.tools, 'work_create').execute(

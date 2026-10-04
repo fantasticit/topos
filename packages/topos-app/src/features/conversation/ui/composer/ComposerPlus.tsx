@@ -4,9 +4,9 @@ import { CaretRight, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/composer/composer-plus.module.css';
-import type { SummonPort } from '@/features/skill-catalog/application/index.js';
-import { SummonPicker } from '@/features/skill-catalog/index.js';
-import type { SummonCard } from '@/features/skill-catalog/model/index.js';
+import type { SummonPort } from '@/features/launchpad/application/index.js';
+import { SummonPicker } from '@/features/launchpad/index.js';
+import type { SummonCard } from '@/features/launchpad/model/index.js';
 import { cx } from '@/shared/lib/cx.js';
 import { useDismiss } from '@/shared/lib/use-dismiss.js';
 import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
@@ -80,7 +80,7 @@ export function ComposerPlus(props: {
       <Button
         type="text"
         htmlType="button"
-        data-skill-toggle="true"
+        data-plus-toggle="true"
         aria-expanded={pane !== null}
         aria-label="添加"
         icon={<Plus size={16} />}

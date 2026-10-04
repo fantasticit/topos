@@ -11,7 +11,7 @@ import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';
 import { mutateModelDoc } from '@/model-doc.js';
-import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
+import { installPluginCatalog, type PluginActivationControl } from '@/plugin-catalog-rpc.js';
 import { drainAfterRun } from '@/run-queue.js';
 import { singleInstancePort } from '@/single-instance.js';
 
@@ -127,6 +127,8 @@ export async function withHost<T>(
     pluginContributions?: HostOptions['pluginContributions'];
     /** 组合根已经校验过的通用插件目录。 */
     pluginCatalog?: readonly PluginRuntimeCatalogEntry[];
+    /** 组合根持有的插件 generation 控制器。 */
+    pluginActivationControl?: PluginActivationControl;
   } = {},
 ): Promise<T> {
   const home = await tempHome();
@@ -154,7 +156,11 @@ export async function withHost<T>(
       ? {}
       : { pluginContributions: options.pluginContributions }),
   });
-  installPluginCatalog(host, options.pluginCatalog ?? TEST_PLUGIN_CATALOG);
+  installPluginCatalog(
+    host,
+    options.pluginCatalog ?? TEST_PLUGIN_CATALOG,
+    options.pluginActivationControl,
+  );
   try {
     return await run(host, home);
   } finally {
@@ -168,7 +174,7 @@ export async function disposeTestHost(host: ToposHost, home: string): Promise<vo
     await waitForAuditCleanup();
   } finally {
     await host.closePluginBackgroundServices();
-    host.dispose();
+    await host.dispose();
     await removeWhenQuiet(home);
   }
 }

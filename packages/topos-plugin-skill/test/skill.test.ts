@@ -29,7 +29,9 @@ afterEach(() => {
 
 describe('Skill', () => {
   it('工具自己声明冻结协议中的技能类别', () => {
-    expect(createSkillTool({ skills }).kind).toBe('skill');
+    const tool = createSkillTool({ skills });
+    expect(tool.kind).toBe('skill');
+    expect(tool.uiPresentation).toEqual({ title: '装载技能', tone: 'rose', icon: 'puzzle' });
   });
 
   it('按名加载技能正文', async () => {
@@ -47,7 +49,7 @@ describe('Skill', () => {
     const result = await tool.execute({ name: 'nope' }, fixture.ctx);
 
     expect(result.ok).toBe(false);
-    expect(result.code).toBe('unknown-skill');
+    expect(result.code).toBe('resource-not-found');
     expect(result.output).toContain('nope');
     expect(result.output).toContain('review');
     expect(result.output).toContain('release');
@@ -59,7 +61,7 @@ describe('Skill', () => {
     const rejected = await tool.execute({ name: 'nope' }, fixture.ctx);
     const next = await tool.execute({ name: 'review' }, fixture.ctx);
 
-    expect(rejected.code).toBe('unknown-skill');
+    expect(rejected.code).toBe('resource-not-found');
     expect(next.ok).toBe(true);
   });
 
@@ -70,7 +72,7 @@ describe('Skill', () => {
 
     const result = await tool.execute({ name: 'review' }, fixture.ctx);
 
-    expect(result.code).toBe('unknown-skill');
+    expect(result.code).toBe('resource-not-found');
     expect(result.output).toContain('没有已登记的技能');
   });
 

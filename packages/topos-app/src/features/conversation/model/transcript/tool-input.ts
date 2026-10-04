@@ -18,8 +18,8 @@
  * 名字两样都在转录里（工作项有标题、子代理有专家名），摘要按标识回查即可；
  * **查不到就退回标识**，仍然是"认不出的不硬造"。
  */
-import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
-import { processState } from '@/shared/lib/process-names.js';
+import { expertIdentityOf } from '../../../../shared/lib/agent-identity.js';
+import { processState } from '../../../../shared/lib/process-names.js';
 
 /**
  * 标识 → 名字。**由调用方给**：本模块是纯投影，手里没有转录。

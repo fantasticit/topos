@@ -162,6 +162,7 @@ function confirmRequest(source: string, as: string | undefined): InputRequest {
 export function createSkillInstallTool(options: SkillInstallToolOptions): Tool {
   return {
     name: SKILL_INSTALL_TOOL_NAME,
+    uiPresentation: { title: '安装技能', tone: 'rose', icon: 'download' },
     description:
       '从一个本地目录、本地压缩包（zip / tar.gz）或 git 地址安装一份技能到当前工作区。' +
       '**每一次都要用户当场同意**，他拒绝时本次调用即失败——那是正常结局，不要换个说法重试。' +

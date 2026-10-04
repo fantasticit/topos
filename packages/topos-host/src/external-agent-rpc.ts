@@ -4,7 +4,6 @@ import {
   readExternalConfig,
   upsertExternalProfile,
   removeExternalProfile,
-  resumeExternalDelivery,
   updateContinuationPolicy,
   updateIncrementalContext,
   continuationPolicyOf,
@@ -12,6 +11,7 @@ import {
 } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
+import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { requiredString, optionalString } from './json-rpc.js';
 
 export const EXTERNAL_AGENT_METHODS = [
@@ -76,6 +76,7 @@ export async function handleExternalAgent(
       )) ?? null
     );
   }
+  await openHostPluginUserScope(host);
   const runtime = externalRuntimeFor(host);
   await runtime.ready;
   if (method === 'external-agent.monitor') {
@@ -102,10 +103,10 @@ export async function handleExternalAgent(
     throw new Error('请先选择工作区。');
   }
   if (method === 'external-agent.tasks') {
-    return runtime.manager.repository.list(owner, scope.workspaceId);
+    return runtime.listTasks(owner, scope.workspaceId);
   }
   const id = requiredString(params, 'taskId');
-  const task = await runtime.manager.repository.get(id, owner, scope.workspaceId);
+  const task = await runtime.getTask(id, owner, scope.workspaceId);
   if (
     [
       'external-agent.resume-pending',
@@ -124,26 +125,23 @@ export async function handleExternalAgent(
     if (!turn) {
       throw new Error('该轮次尚未记录交付内容。');
     }
-    return runtime.manager.options.journal.text(turn.input);
+    return runtime.readTaskInput(turn.input);
   }
   if (method === 'external-agent.logs') {
     const after = typeof params.after === 'number' ? params.after : 0;
-    return runtime.manager.options.journal.read(task, after);
+    return runtime.readTaskLog(task, after);
   }
   if (method === 'external-agent.cancel') {
-    return runtime.manager.cancel(id, owner, scope.workspaceId);
+    return runtime.cancelTask(id, owner, scope.workspaceId);
   }
   if (task.status === 'running' || task.status === 'queued') {
     throw new Error('请先停止执行或等待任务完成，再审阅差异。');
   }
   if (method === 'external-agent.diff') {
-    return runtime.manager.options.workspace.diff(
-      task.directory,
-      optionalString(params, 'targetBranch'),
-    );
+    return runtime.diffTask(task.directory, optionalString(params, 'targetBranch'));
   }
   if (method === 'external-agent.merge') {
-    return runtime.manager.merge(
+    return runtime.mergeTask(
       id,
       owner,
       requiredString(params, 'fingerprint'),
@@ -166,7 +164,7 @@ async function deliveryAction(
     if (typeof params.paused !== 'boolean') {
       throw new Error('请指定是否暂停自动续接。');
     }
-    return runtime.manager.repository.patch(id, { continuationPaused: params.paused });
+    return runtime.patchTask(id, { continuationPaused: params.paused });
   }
   if (method === 'external-agent.handoffs-pause') {
     if (typeof params.paused !== 'boolean') {
@@ -178,14 +176,7 @@ async function deliveryAction(
     if (params.confirmed !== true) {
       throw new Error('请先核对执行结果，再确认继续尚未执行的指令。');
     }
-    return resumeExternalDelivery(
-      runtime.manager,
-      id,
-      owner,
-      workspaceId,
-      requiredString(params, 'instructionId'),
-      async () => true,
-    );
+    return runtime.resumePending(id, owner, workspaceId, requiredString(params, 'instructionId'));
   }
   return runtime.readConversation(id, owner, workspaceId, {
     ...(typeof params.messageId === 'string' ? { id: params.messageId } : {}),
@@ -225,7 +216,7 @@ async function monitorSnapshot(
   if (!workspaceId) {
     throw new Error('请先选择工作区。');
   }
-  const snapshot = await runtime.monitor.read(workspaceId, {
+  const snapshot = await runtime.readMonitor(workspaceId, {
     ...(typeof params.after === 'number' ? { after: params.after } : {}),
     ...(typeof params.epoch === 'string' ? { epoch: params.epoch } : {}),
     ...(typeof params.cursor === 'string' ? { cursor: params.cursor } : {}),

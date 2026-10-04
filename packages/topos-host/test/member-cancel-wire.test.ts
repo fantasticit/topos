@@ -14,8 +14,6 @@ import { describe, expect, it } from 'vitest';
 
 import { createMemberRegistryPool } from '@topos/plugin-team';
 
-import { withHost } from './support.js';
-
 /*
  * **池子本身搬去了 `@topos/plugin-team`**（`createMemberRegistryPool`）。
  *
@@ -57,35 +55,5 @@ describe('会话级名册的收场路径', () => {
     const pool = createMemberRegistryPool();
 
     expect(pool.cancel('never', USER_STOP_REASON)).toEqual([]);
-  });
-});
-
-describe('宿主的两条收场路径真的接到了名册上', () => {
-  it('用户按停：这条会话在飞的成员被掐，且原因就是「用户手动停止」', async () => {
-    await withHost(async (host) => {
-      await host.createSession('s1', 'w1');
-      const ticket = host.members.of('s1').begin({ workId: 'w1', member: '撰稿' });
-
-      host.interruptSession('s1');
-
-      expect(ticket.signal.aborted).toBe(true);
-      /*
-       * 原因必须是**那一句**：能掐一个成员的至少有三样（用户按停、会话归档、
-       * 墙钟上限），三者在信号上完全同形。界面据这一句保持静默，其余两种要说出口。
-       */
-      expect(ticket.signal.reason).toBe(USER_STOP_REASON);
-    });
-  });
-
-  it('会话归档：挂在这条会话下面的人一起收场', async () => {
-    await withHost(async (host) => {
-      await host.createSession('s1', 'w1');
-      const ticket = host.members.of('s1').begin({ workId: 'w1', member: '撰稿' });
-
-      await host.archiveSession('s1');
-
-      expect(ticket.signal.aborted).toBe(true);
-      expect(ticket.signal.reason).not.toBe(USER_STOP_REASON);
-    });
   });
 });

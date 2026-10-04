@@ -13,6 +13,11 @@ import { DEFAULT_TOOL_KINDS } from '@/loop/index';
 import { DEFAULT_TOOL_NAMES } from '@/tools/index';
 import { ASK_TOOL_NAME } from '@/security/index';
 import type { Tool } from '@/tools/types';
+import {
+  TOOL_PRESENTATION_RECEIPT_TYPE,
+  toolPresentationReceiptOf,
+} from '@/protocol/tool-presentation';
+import { replayEvents } from '@/session/replay';
 
 import { textStep, toolStep, userInput } from '../loop/support';
 import {
@@ -123,6 +128,40 @@ describe('组合根装配 agent：工具面', () => {
     ).toEqual(['HostTool:search']);
   });
 
+  it('工具所有者展示走追加回执，冻结事实不变且历史可重放', async () => {
+    fixture = await makeAgentFixture({
+      attempts: [toolStep([{ callId: 'c1', name: 'HostTool' }]), textStep('完成')],
+    });
+    const uiPresentation = Object.freeze({ title: '查看宿主资料', tone: 'blue', icon: 'search' });
+
+    await fixture.agent({ extraTools: [{ ...NOOP_TOOL, uiPresentation }] }).start({
+      input: userInput('执行'),
+    });
+
+    expect(fixture.events.map(toolPresentationReceiptOf).filter(Boolean)).toEqual([
+      { callId: 'c1', uiPresentation },
+    ]);
+    const recorded = (await fixture.records()).find(
+      (event) => event.type === 'assistant.message' && (event.toolCalls?.length ?? 0) > 0,
+    );
+    expect(recorded?.type === 'assistant.message' ? recorded.toolCalls?.[0] : undefined).toEqual({
+      callId: 'c1',
+      name: 'HostTool',
+      input: undefined,
+    });
+    const receipt = (await fixture.records()).find(
+      (event) => event.type === 'extension' && event.extType === TOOL_PRESENTATION_RECEIPT_TYPE,
+    );
+    expect(
+      receipt?.type === 'extension' ? toolPresentationReceiptOf(receipt.payload) : undefined,
+    ).toMatchObject({ callId: 'c1', uiPresentation, targetSeq: expect.any(Number) });
+    expect(
+      replayEvents(await fixture.session.log.records())
+        .map(toolPresentationReceiptOf)
+        .filter(Boolean),
+    ).toContainEqual({ callId: 'c1', uiPresentation });
+  });
+
   it('工作区根就是沙箱边界，且解析过——全局只此一份事实', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
 
@@ -217,7 +256,7 @@ describe('组合根装配 agent：端点与审批', () => {
       cache: false,
       // 关掉系统提示词：宿主自己往日志里写。
       systemPrompt: false,
-      metadata: ['技能清单：无'],
+      metadata: ['扩展清单：无'],
       maxTurns: 3,
       maxToolFailures: 2,
       maxOutputTokens: 256,
@@ -240,7 +279,7 @@ describe('组合根装配 agent：端点与审批', () => {
     // 关掉缓存后不再有断点，`topos.cache.read_tokens` 恒为 0 即可识别。
     expect(telemetry.at(-1)?.['topos.cache.enabled']).toBe(0);
     // 元数据随请求下发（缓存断点②的内容）。
-    expect(fixture.transport.requests.at(-1)?.metadata).toEqual(['技能清单：无']);
+    expect(fixture.transport.requests.at(-1)?.metadata).toEqual(['扩展清单：无']);
     expect(fixture.transport.requests.at(-1)?.maxOutputTokens).toBe(256);
     // 额外可写根经解析后进了策略，不是原样塞进去的。
     expect(agent.policy.extraWritableRoots).toEqual([fixture.home]);
@@ -269,12 +308,12 @@ describe('组合根装配 agent：端点与审批', () => {
 });
 
 /*
- * **「技能来源随工作区」那个 describe 搬走了。**
+ * **「插件资产来源随工作区」那个 describe 搬走了。**
  *
- * `WorkspaceContext.skills` 随技能外置一起删掉了（core 不该为一个插件的资产去认识
+ * 工作区可复用指令来源随能力外置一起删掉了（core 不该为一个插件的资产去认识
  * 它的类型），于是那两条断言在这里连编译都过不去。判据一字未改地搬进
  * 对应能力包的工作区来源用例——**隔离**仍然落在
- * 「一个工作区里装的技能不出现在另一个工作区的清单里」，进程层没有它那一条也在。
+ * 「一个工作区里的资产不出现在另一个工作区的清单里」，进程层没有它那一条也在。
  */
 
 /** 取一次调用抛出的东西。`expect().toThrow` 只看形状，拿不到实例做码断言。 */

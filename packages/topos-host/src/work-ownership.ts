@@ -12,7 +12,7 @@
  *
  *  1. **改派期间旧成员的写回**（`topos-team-activity` 已知口子之一）。编排权那道闸只接在
  *     工具面（`runtime.ts` 的 `WorkOperationGate` → `plugin-work` 的 `tools.ts`），而
- *     `work-executors.ts` 的 `settleMember` 直连 `store.apply`，一个字都不过闸。团长把
+ *     旧成员收尾路径直连 `store.apply`，一个字都不过闸。团长把
  *     一条在飞的项改派给别人是一次**合法**的 `work_update`，且没有任何一处会 abort 旧成员
  *     ——它跑完照样把**终态**写在一条已经归别人的项上。这里让那条路过同一道闸。
  *
@@ -44,6 +44,7 @@ import {
   type WorkItem,
   type WorkStore,
   type WorkAssignee,
+  type StalledWorkDispatch,
 } from '@topos/plugin-work';
 import { authorize, memberParamsOf, type TeamConfig } from '@topos/plugin-team';
 
@@ -123,6 +124,36 @@ export type StalledRollback =
   | { readonly kind: 'kept'; readonly why: 'changed' | 'running' }
   /** 想改，但没改成。那一项仍然停在进行中。 */
   | { readonly kind: 'failed'; readonly message: string };
+
+const ASSIGNEE_LABELS: Readonly<Record<string, string>> = {
+  job: '后台作业',
+  'topos.subagent': '子代理',
+  'topos.team.member': '团队成员',
+  subagent: '子代理',
+  member: '团队成员',
+  user: '待处理',
+};
+
+export function rollbackNote(rollback: StalledRollback): string {
+  if (rollback.kind === 'rolled-back') {
+    return '该项已记为失败并让出「进行中」的名额，请在「任务列表」中确认后重新指派或重试。';
+  }
+  if (rollback.kind === 'failed') {
+    return `该项仍停留在「进行中」（${rollback.message}），请在「任务列表」中手动关闭该项。`;
+  }
+  return rollback.why === 'running'
+    ? '该项此刻另有正在执行的负责人，状态保持不变；请在「任务列表」中确认它的进度。'
+    : '该项在此期间已被改动，状态保持不变；请在「任务列表」中确认它的当前状态。';
+}
+
+export function stalledMessage(stalled: StalledWorkDispatch, rollback: StalledRollback): string {
+  const who = ASSIGNEE_LABELS[stalled.assignee] ?? stalled.assignee;
+  const said =
+    stalled.kind === 'unregistered'
+      ? `工作项 ${stalled.workId} 需要由${who}执行，但当前版本未提供这种执行方式。`
+      : `工作项 ${stalled.workId} 的${who}未能启动：${stalled.message}。`;
+  return `${said}${rollbackNote(rollback)}`;
+}
 
 export interface StalledRollbackInput {
   readonly store: WorkStore;

@@ -37,10 +37,10 @@ async function openFresh() {
 
 describe('一个全新的工作区', () => {
   /*
-   * **技能那三条搬走了**：`WorkspaceContext.skills` 随技能外置一起删掉了（core 不该
+   * **可复用指令那三条搬走了**：其来源随能力外置一起删掉了（core 不该
    * 为一个插件的资产去认识它的类型），三层叠加的来源改由能力所有者的
-   * `workspaceSkillSource(workspace)` 给。判据（清单不空、工作区盖过内置、显式注入
-   * 不被污染）逐条搬进那个包的 `workspace-source.test.ts`，一个字没改。
+   * 对应能力所有者给。判据（清单不空、工作区盖过内置、显式注入不被污染）
+   * 逐条搬进所有者的用例，一个字没改。
    *
    * **团队那一半更早搬走**，判据在 `@topos/plugin-team` 的 `builtin-teams.test.ts`。
    */

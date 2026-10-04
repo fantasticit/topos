@@ -247,121 +247,151 @@ graph TB
 
 ## 写一个插件
 
-先分清**两种插件**，它们的信任模型完全不同：
+所有业务插件与 provider 使用同一条协议。随仓插件位于 `packages/topos-plugin-*`，用户安装插件
+位于 `<TOPOS_HOME>/plugins/<一层目录>/`；两者都由 `package.json#toposPlugin` 发现、由同一个
+registrar 激活。差别只在来源、授信与发行策略，不在 manifest 或运行 API。
 
-```mermaid
-flowchart TD
-  Q{"你的能力<br/>要不要随仓发布？"}
-  Q -->|"是：进主干"| CB["<b>编译期能力块</b><br/>packages/topos-plugin-*"]
-  Q -->|"否：第三方分发"| KP["<b>运行时内核级插件</b><br/>&lt;home&gt;/plugins/&lt;单层目录&gt;"]
+新增插件只改插件包自己的文件和测试。要随发行物预装时，改发行 profile/catalog；不要修改
+core、host、app、cli 或 desktop 来追加插件 id、工具、路由、配置键或兼容分支。
 
-  CB --> CB1["由组合根经 AgentConfig 装配"]
-  CB1 --> CB2["可注册四类东西<br/>（三类经 @topos/core/extension，<br/>工作项执行体经 @topos/plugin-work）"]
+### 一、manifest：执行代码前的唯一声明
 
-  KP --> KP1["用户当场点头授信<br/>（带内容摘要）"]
-  KP1 --> KP2["import() 后调 activate(registry)"]
-  KP2 --> KP3["注册面六个方法<br/>（没有 addWorkExecutor）"]
-```
-
-### 一、编译期能力块
-
-由组合根显式装配。**四类可注册的东西，但入口不在同一个包**——前三类经
-`@topos/core/extension`，工作项执行体随工作项整块搬去了 `@topos/plugin-work`
-（core 的 `extension/index.ts` 里那段注释就是这条纠正：D5 开放的那个键空间本来就属于
-工作项那一块，留在 core 的扩展面上等于让 core 认识一个它不再拥有的概念）：
-
-| 注册什么              | 入口                                                            | 代价                                                      |
-| --------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
-| 模型可见事件 + 投影器 | `registerModelVisibleEvent`                                     | core 不解释扩展事件，**无法机检**它的「模型可见即已记录」 |
-| 运行拦截器            | `registerRunInterceptor`                                        | 顺序由显式 `order` 定，冲突要人来裁                       |
-| 提示词节              | `createPromptRegistry().register`                               | order 区间受限，**插不到安全约束节之前**                  |
-| 工作项执行体          | `createWorkExecutorRegistry().register`（`@topos/plugin-work`） | 漏注册会让项停在进行中（有停摆出口报警）                  |
-
-**工具与派生运行不在这张表里**：它们走 `AgentConfig` 的 `extraTools` / `toolExtensions` / `agentExtensions`，由组合根显式递进去。这不是遗漏——两者贡献的工具都要受专家白名单裁剪，而白名单是**按运行**的；做成全局注册表就等于让"这次运行有哪些工具"从配置里答不出来。
-
-**提示词节请先读下面那条判据再写。**
-
-### 二、运行时内核级插件
-
-住在 `<home>/plugins/<目录>/`——**那个目录必须是单层**。发现逻辑只 `readdir` 一层
-（`node/kernel-plugins.ts` 的 `discoverKernelPlugins`），因此 `plugins/@you/plugin-weather/`
-这种嵌套目录**永远发现不了**：扫到 `@you` 那一层读不出 `package.json`，只会留下一条拒绝痕。
-包名本身照常可以带 scope（插件 id 取自 `package.json` 的 `name`，与目录名是两回事）。
-
-`package.json` 里声明：
-
-```jsonc
+```json
 {
-  "name": "@you/plugin-weather",
+  "name": "@you/topos-plugin-weather",
   "version": "1.0.0",
-  "toposKernel": {
-    "entry": "dist/index.mjs", // 包根下的相对路径，不得越出包根
-    "registers": {
-      "tools": ["weather_query"], // 这几栏是**声明**，用于展示与审计
-      "experts": [], //   —— 不是强制：插件与 core 同权限
-      "prompts": [], // 每条是 { id, order, when }（when 必填）；id 须带 `<插件 id>.` 前缀，order 落在 [50,89]
-      "events": [],
-      "interceptors": [], // 每条是 { id, order }；order 必须 >= 100，让在内置七条之后
-      "commands": [], // 斜杠命令名
-      "ui": [], // 前端入口，同一条越界规矩
+  "type": "module",
+  "toposPlugin": {
+    "protocol": "1.0",
+    "runtime": { "entry": "plugin.mjs" },
+    "capability": {
+      "key": "weather",
+      "title": "天气服务",
+      "description": "查询天气并提供预报数据。",
+      "activation": "next-run",
+      "defaultEnabled": false,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": []
     },
-  },
+    "declares": {
+      "tools": [{ "id": "weather_query" }],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "lifecycles": [{ "id": "weather-run" }],
+      "backgroundServices": [],
+      "providedSlots": [{ "id": "@you/topos-plugin-weather.forecasts" }],
+      "consumedSlots": []
+    }
+  }
 }
 ```
 
-入口模块的形状**只有一个 `activate`**：
+- 插件 id 只取 npm `name`；不要再造第二套身份。
+- `runtime.entry` 与 surface、迁移等入口必须位于包根内，不接受绝对路径、反斜杠、空段、
+  `.` 或 `..` 段。
+- manifest 除 `annotations` 与 `extensions.metadata` 外是闭集；未知字段不会被猜测或忽略。
+- `dependencies` 是包加载依赖；`requires` 只写运行时必须 active 的插件 id。可选协作不要伪装成
+  硬依赖。
+- `declares` 不是展示备注。运行时会把它与真实注册的 `kind:id` 对账：多注册会以
+  `PLUGIN_UNDECLARED` 回滚，少注册会列入 `missingDeclarations` 并使插件降级。
+
+### 二、activate：统一 registrar 与 contribution
+
+入口默认导出带 `activate(registrar)` 的对象。每项贡献都走
+`registrar.register(kind, id, value, revoke?)`；registrar 已绑定插件 id 与 generation，插件不自报
+所有者。
 
 ```js
-export function activate(registry) {
-  registry.addToolExtension({/* 按运行求值，因此拿得到这次装配真正在用的 RunContext 与工具表 */});
-  registry.addExpertSource(source); // 贡献专家：与工作区那层是同一种东西
-  registry.addPromptDirectory(dir); // 目录下每个 .md 自带 frontmatter（id / order / when）
-  registry.addModelVisibleEvent(type, project); // 登记读侧：某类会话事件怎么变成模型历史
-  registry.addRunInterceptor(interceptor); // 登记写侧/运行期判断，order 必须 >= 100
-  registry.addSlashCommand(command); // 动作只有 send / insert 两种，闭集
-}
+const weatherQuery = {
+  name: 'weather_query',
+  description: '查询一个城市的天气。',
+  inputSchema: {
+    type: 'object',
+    properties: { city: { type: 'string' } },
+    required: ['city'],
+  },
+  async execute(input) {
+    const city = typeof input?.city === 'string' ? input.city.trim() : '';
+    return city === ''
+      ? { ok: false, code: 'invalid-input', output: 'city 必须是非空字符串。' }
+      : { ok: true, output: `${city}：晴。` };
+  },
+};
+
+const plugin = Object.freeze({
+  activate(registrar) {
+    registrar.register('tool', 'weather_query', {
+      toolExtension: () => [weatherQuery],
+    });
+    registrar.register('lifecycle', 'weather-run', {
+      openRun(context) {
+        context.scope.assertActive();
+        const cache = new Map();
+        return { close: () => cache.clear() };
+      },
+    });
+    registrar.register('provided-slot', '@you/topos-plugin-weather.forecasts', {
+      cardinality: 'many',
+      scope: 'run',
+    });
+  },
+});
+
+export default plugin;
 ```
 
-`activate` 拿到的注册面是**六个方法**：`addToolExtension` · `addExpertSource` ·
-`addPromptDirectory` · `addModelVisibleEvent` · `addRunInterceptor` · `addSlashCommand`。
-**没有 `addWorkExecutor`**——`WorkExecutor` 住在 `@topos/plugin-work`，把它塞回这里，
-要么让 core 反向依赖 `@topos/plugin-work`（包环），要么在 core 里复制一份类型定义
-（第二个真相来源），两条都推翻上一节那条已经写下来的裁决。要给第三方开这一类，
-正确形状是宿主把 `@topos/plugin-work` 的执行体注册表递进插件注册面，那是另一份 change 的事。
+常用声明与注册 kind 的对应关系：
 
-完整的、六个方法都用到的可运行示例，见
-`packages/topos-plugin-skill/assets/skills/create-topos-plugin/SKILL.md`。
+| manifest             | registrar kind       | 用途                                  |
+| -------------------- | -------------------- | ------------------------------------- |
+| `tools`              | `tool`               | 按运行求值的工具贡献                  |
+| `prompts`            | `prompt`             | 提示词目录与变量                      |
+| `controls`           | `control`            | 插件控制方法                          |
+| `surfaces`           | `surface`            | 隔离界面运行贡献                      |
+| `events`             | `event`              | 模型可见事件投影                      |
+| `interceptors`       | `interceptor`        | 运行拦截器或 agent extension          |
+| `runs`               | `run`                | 本轮配置、准备与附着逻辑              |
+| `lifecycles`         | `lifecycle`          | user/workspace/session/run 作用域资源 |
+| `backgroundServices` | `background-service` | 可停止的后台服务                      |
+| `providedSlots`      | `provided-slot`      | 插件拥有的扩展槽                      |
+| `consumedSlots`      | `consumed-slot`      | 向扩展槽提供的实现                    |
 
-加载与授信：
+`register()` 返回可撤销 handle。激活中途失败时，已经登记的贡献逆序撤销；停用时先 draining，
+拒绝新租约，再按 run → session → workspace → user → process registration 的顺序回收。插件额外
+持有进程级资源时，把幂等关闭函数作为第四个参数传入。
 
-```mermaid
-sequenceDiagram
-  participant L as 加载器
-  participant U as 用户
-  participant T as 授信账本<br/>&lt;home&gt;/users/plugin-trust.json
-  participant P as 插件模块
+### 三、slot 与 lifecycle
 
-  L->>L: 读 package.json 的 toposKernel
-  L->>T: 查这份内容摘要批过没有
-  alt 没批过 / 内容变了
-    L->>U: 当场确认（列出它声明注册什么）
-    U-->>L: 批准 / 拒绝
-    Note over L,U: 拒绝是默认；<br/>不是终端（无人可问）时一个都不加载
-    L->>T: 记下包名 + <b>内容摘要</b>
-  end
-  L->>P: import()（此刻它的顶层代码就会跑）
-  L->>P: activate(registry)
-  P-->>L: 贡献记在**这个包名**下
-```
+资源归属四层作用域：user → workspace → session → run，引用只许向上。需要每轮改变
+`AgentConfig` 时使用 `run` contribution；需要持有监听、缓存、进程或租约时使用 `lifecycle`
+contribution，并返回带 `close()` 的资源。不要把工作区、会话或运行资源存进模块全局。
 
-**四件必须说清楚的事**：
+Surface slot 是 App 已认识的通用摆放位置：`route`、`settings`、`transcript-card`、
+`composer-addon`、`conversation-overlay`、`input-request`。Surface 的 lifecycle 只有：
 
-1. **插件与 core 同进程、同信任级、不受沙箱限制。** 它能读到这台机器上的凭据。唯一的闸是那一次人工批准。
-2. **`registers` 是插件自己写的声明，运行时无法据此限制它的实际行为。** 批准针对的是**某一份具体内容**（记的是内容摘要），不是插件名——内容一变就要重新批。
-3. **贡献按包绑名**（`forPlugin`）。两个插件带来同名专家时，用户要做的是删掉其中一个包，而"有人撞了"这句话指不出该删哪个。
-4. **提示词节与拦截器比工具危险得多。** 一节提示词**每一次请求都在里面**，一个拦截器**改写每一条进模型的消息**——所以它们各自多两道闸，不是靠自觉：提示词节 id 强制带 `<插件 id>.` 前缀、`order` 限制在 `[50, 89]`，`when` 只许引用宿主按插件 id 自动合成的那个标志（`plugin:<id>`）；拦截器 `order` 必须 `>= 100`，把内置七条（10–60）让在前面。越界或撞 id 一律拒绝注册，不是警告。细节与可运行示例见上面那份 SKILL.md。
+- `runtime`：要求插件 active，停用即撤下；
+- `management`：行为插件未启用时仍可修复配置，只允许 `settings` slot。
 
-### 三、写提示词节之前，先读这条判据
+插件间能力走 `providedSlots` / `consumedSlots`，不让 host import 具体插件。owner 声明并注册
+`provided-slot`；consumer 声明包依赖与 `consumedSlots`，再注册 `consumed-slot` provider。运行时
+按依赖图、槽声明和作用域建立租约，停用时释放。
+
+### 四、发现、授信与发行
+
+用户插件目录只枚举一层。加载器先解析 manifest、验证包内路径并计算整棵包的摘要，用户批准前
+不执行入口代码；符号链接、入口越界、manifest 非法或摘要失败只拒绝该候选。批准绑定具体内容
+摘要，文件变化后需要重新批准；批准允许加载，能力开关决定是否激活。
+
+随仓插件使用相同 manifest 与 activation 协议，由发行 profile/catalog 选择预装集合。新增或删除
+预装插件不应要求平台五包增加条件分支。完整的可运行示例、migration 入口、isolated surface、
+测试与交付检查见 `packages/topos-plugin-skill/assets/skills/create-topos-plugin/SKILL.md`。
+
+### 五、写提示词节之前，先读这条判据
 
 系统提示词与工具描述**每一轮都发**。把话写进提示词不是免费的：
 

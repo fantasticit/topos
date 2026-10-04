@@ -23,7 +23,7 @@ describe('该不该立这一格网页', () => {
   });
 
   it('不在转录这一屏就不立', () => {
-    for (const route of ['library', 'plugin-route', 'expert-skills']) {
+    for (const route of ['library', 'plugin-route']) {
       expect(visiblePagePreview(PAGE, 0, 's1', route)).toBeNull();
     }
   });

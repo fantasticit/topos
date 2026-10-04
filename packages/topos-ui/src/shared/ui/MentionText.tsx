@@ -5,7 +5,7 @@ import { useExternalLinkOpener } from './ExternalLinkProvider.js';
 import { MentionChip } from './MentionChip.js';
 
 /**
- * 一段正文里的 `@skill{id}` / `@expert{id}` / `@file{id}` 画成芯片。
+ * 一段正文里的插件扩展引用 / `@expert{id}` / `@file{id}` 画成芯片。
  *
  * 用户气泡走 Tiptap 节点；这里给**不是编辑器的地方**用——任务标题、markdown 段落。
  */

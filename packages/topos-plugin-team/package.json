@@ -15,6 +15,7 @@
         "name": "users-three"
       },
       "defaultEnabled": true,
+      "environmentKey": "TOPOS_TEAM",
       "dependencies": [
         {
           "id": "@topos/plugin-work",
@@ -94,8 +95,17 @@
         }
       ],
       "backgroundServices": [],
+      "lifecycles": [
+        {
+          "id": "team-session"
+        }
+      ],
       "providedSlots": [],
-      "consumedSlots": []
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-work.executors"
+        }
+      ]
     }
   },
   "description": "Topos 专家团：编排权、黑板、成员执行体与在飞名册，含团队两套工具",

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { assetsOf } from '@/features/skill-catalog/data/asset-adapter.js';
-import { loadWorkspaceAssets } from '@/features/skill-catalog/data/catalog-commands.js';
+import { assetsOf } from '@/features/launchpad/data/asset-adapter.js';
+import { loadWorkspaceAssets } from '@/features/launchpad/data/catalog-commands.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge {

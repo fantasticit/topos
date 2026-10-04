@@ -18,12 +18,9 @@
  * 此前这两种都落进同一个兜底分支：正文为空、随后被 `rowHasSurface` 滤掉——装了插件、
  * 它发了事件、屏幕上一个字都没有，而没有任何一处会报错。
  */
-import { insertRow } from '@/features/conversation/model/transcript/transcript-rows.js';
-import {
-  type GuiRow,
-  type TranscriptState,
-} from '@/features/conversation/model/transcript/transcript-types.js';
-import { PRESENTATION_FIELD, presentationOf } from '@/shared/lib/presentation.js';
+import { insertRow } from './transcript-rows.js';
+import { type GuiRow, type TranscriptState } from './transcript-types.js';
+import { PRESENTATION_FIELD, presentationOf } from '../../../../shared/lib/presentation.js';
 import { applyExternalMessage } from './transcript-external-message.js';
 
 function recordOf(value: unknown): Record<string, unknown> {

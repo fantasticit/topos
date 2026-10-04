@@ -1,30 +1,21 @@
 import type { AgentConfig, InputResponder, RunContext } from '@topos/core';
-import { workStoreFor, type WorkExecutorRegistry } from '@topos/plugin-work';
+import { workStoreFor } from '@topos/plugin-work';
 import {
   EXTERNAL_AGENT_NAMESPACE,
   inputTaskAuthorizer,
-  readExternalConfig,
-  type ExternalToolsOptions,
+  type ExternalAgentHostRunPort,
 } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
-import { externalRuntimeFor } from './external-agent-runtime.js';
+import { externalRuntimeFor, externalRuntimeIfOpen } from './external-agent-runtime.js';
+import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { enabledCapabilitiesOf } from './run-host-tools.js';
-import type { WorkRuntime } from './work-executors.js';
 
-export function withExternalWorkRuntime(
+export function readyExternalWorkRuntime(
   host: ToposHost,
   run: RunContext,
-  runtime: WorkRuntime,
-  onConfig: (config: AgentConfig) => void,
-): WorkRuntime {
-  return {
-    registry: runtime.registry,
-    ready(agent, config) {
-      onConfig(config);
-      bindExternalWorkStore(host, run, config);
-      return runtime.ready(agent, config);
-    },
-  };
+  config: AgentConfig,
+): void {
+  bindExternalWorkStore(host, run, config);
 }
 
 /** 注册当前运行的发布型工作存储；运行结束时只撤下绑定，后台任务继续归会话所有。 */
@@ -52,23 +43,22 @@ export async function withExternalAgent(
   host: ToposHost,
   run: RunContext,
   base: Partial<AgentConfig>,
-  registry: WorkExecutorRegistry,
   ask: InputResponder,
 ): Promise<Partial<AgentConfig>> {
-  const enabled = (await enabledCapabilitiesOf(host)).has('external-agent');
+  const requested = (await enabledCapabilitiesOf(host)).has('external-agent');
+  if (requested) {
+    await openHostPluginUserScope(host);
+  }
+  const runtime = requested ? externalRuntimeIfOpen(host) : undefined;
+  const enabled = runtime !== undefined;
   const flags = { ...base.promptContext?.flags, externalAgent: enabled };
   const result = { ...base, promptContext: { ...base.promptContext, flags } };
-  if (!enabled) {
+  if (runtime === undefined) {
     return result;
   }
-  const runtime = externalRuntimeFor(host);
   await runtime.ready;
-  registry.register(EXTERNAL_AGENT_NAMESPACE, runtime.manager.executor);
   const workspace = run.session.workspace;
-  const config: ExternalToolsOptions = {
-    manager: runtime.manager,
-    profiles: async () => (await readExternalConfig(host.process.docs)).profiles,
-    list: () => runtime.list(),
+  const config: ExternalAgentHostRunPort = {
     createSession: async (selection) =>
       (await host.createSession(undefined, workspace.workspaceId, selection)).sessionId,
     ownerSessionId: run.session.sessionId,

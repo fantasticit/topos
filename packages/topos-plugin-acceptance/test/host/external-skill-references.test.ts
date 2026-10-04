@@ -21,9 +21,8 @@ import path from 'node:path';
 
 import { afterEach, expect, it } from 'vitest';
 import { bindExternalSession, externalAgentPlugin } from '@topos/plugin-external-agent';
-import { skillPlugin } from '@topos/plugin-skill';
+import { skillPlugin, USER_SKILLS_DIRNAME } from '@topos/plugin-skill';
 
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { prepareConversationInput } from '@/external-conversation-input.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 import { ToposHost } from '@host-test/test-host.js';
@@ -64,8 +63,8 @@ async function fixture(skill?: { name: string; body: string; layer?: 'workspace'
   });
   cleanup = async () => {
     // 收尾三步与 `external-file-references.test.ts` 同序：外部运行时先关，再弃宿主、删目录。
-    await externalRuntimeFor(host).close();
-    host.dispose();
+    await host.closeExternalAgents();
+    await host.dispose();
     await rm(home, { recursive: true, force: true });
   };
   await host.createWorkspace('workspace', '工作空间');
@@ -74,7 +73,9 @@ async function fixture(skill?: { name: string; body: string; layer?: 'workspace'
   const workspace = await host.workspaceOf('workspace');
   if (skill !== undefined) {
     const root =
-      skill.layer === 'workspace' ? workspace.scope.paths.skills : path.join(home, 'skills');
+      skill.layer === 'workspace'
+        ? path.join(workspace.scope.dir, USER_SKILLS_DIRNAME)
+        : path.join(home, USER_SKILLS_DIRNAME);
     const dir = path.join(root, skill.name);
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, 'SKILL.md'), skill.body);

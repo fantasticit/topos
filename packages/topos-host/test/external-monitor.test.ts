@@ -20,7 +20,7 @@ it('正式执行持久化后推送监控版本，工作区查询与宿主重建�
     await host.createSession('owner', 'workspace');
     await host.submit('owner', '@agent{codex} 执行检查', 'read-only');
     await pollExternal(
-      async () => (await externalRuntimeFor(host).manager.repository.list('owner'))[0]?.status,
+      async () => (await externalRuntimeFor(host).listTasks('owner'))[0]?.status,
     ).toBe('completed');
     const snapshot = (await handleExternalAgent(host, 'external-agent.monitor', {
       workspaceId: 'workspace',
@@ -72,10 +72,8 @@ it('正式 RPC 的暂停与补读受会话作用域约束，恢复不重放已�
     await host.createSession('owner', 'workspace');
     await host.submit('owner', '@agent{codex} PUBLIC_REFERENCE', 'read-only');
     const runtime = externalRuntimeFor(host);
-    await pollExternal(
-      async () => (await runtime.manager.repository.list('owner'))[0]?.status,
-    ).toBe('completed');
-    const task = (await runtime.manager.repository.list('owner'))[0]!;
+    await pollExternal(async () => (await runtime.listTasks('owner'))[0]?.status).toBe('completed');
+    const task = (await runtime.listTasks('owner'))[0]!;
     const scope = { sessionId: 'owner', workspaceId: 'workspace', taskId: task.id };
     for (const [method, field] of [
       ['external-agent.continuation-pause', 'continuationPaused'],
@@ -85,13 +83,13 @@ it('正式 RPC 的暂停与补读受会话作用域约束，恢复不重放已�
         handleExternalAgent(host, method, { ...scope, paused: 'true' }),
       ).rejects.toThrow();
       await handleExternalAgent(host, method, { ...scope, paused: true });
-      expect(await runtime.manager.repository.get(task.id)).toMatchObject({ [field]: true });
+      expect(await runtime.getTask(task.id)).toMatchObject({ [field]: true });
       await expect(
         handleExternalAgent(host, method, { ...scope, sessionId: 'another-owner', paused: false }),
       ).rejects.toThrow();
-      expect(await runtime.manager.repository.get(task.id)).toMatchObject({ [field]: true });
+      expect(await runtime.getTask(task.id)).toMatchObject({ [field]: true });
       await handleExternalAgent(host, method, { ...scope, paused: false });
-      expect(await runtime.manager.repository.get(task.id)).toMatchObject({ [field]: false });
+      expect(await runtime.getTask(task.id)).toMatchObject({ [field]: false });
     }
     const page = (await handleExternalAgent(host, 'external-agent.read-conversation', scope)) as {
       messages: { id: string; text: string }[];
@@ -121,7 +119,7 @@ it('正式 RPC 的暂停与补读受会话作用域约束，恢复不重放已�
       }),
     ).rejects.toThrow();
     expect(fixture.starts).toHaveLength(1);
-    expect((await runtime.manager.repository.get(task.id)).queue).toEqual([]);
+    expect((await runtime.getTask(task.id)).queue).toEqual([]);
   } finally {
     await host.closeExternalAgents();
     await disposeTestHost(host, home);

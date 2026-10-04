@@ -6,7 +6,7 @@ import {
   slashNeedle,
   slashPicks,
   stepActive,
-} from '@/features/skill-catalog/model/slash-picker.js';
+} from '@/features/launchpad/model/slash-picker.js';
 
 const experts = [{ kind: 'expert' as const, id: 'reviewer', workspaceId: 'w1', summary: '审阅' }];
 

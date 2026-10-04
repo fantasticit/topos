@@ -13,6 +13,15 @@ export {
   type ScopeEpochHandle,
 } from './scope.js';
 export {
+  createPluginDataScopeRuntime,
+  type PluginDataScopeRuntime,
+  type PluginOpenedDataScope,
+  type PluginRunScope,
+  type PluginSessionScope,
+  type PluginUserScope,
+  type PluginWorkspaceScope,
+} from './data-scopes.js';
+export {
   resolvePluginGraph,
   type PluginDependencyIssue,
   type PluginDependencyIssueCode,
@@ -31,6 +40,12 @@ export {
   createPluginContributionRegistry,
   type OwnedPluginContribution,
   type PluginContributionRegistry,
+  type PluginGenerationActivateHandler,
+  type PluginGenerationActivationRollback,
+  type PluginGenerationDrainHandler,
+  type PluginGenerationDrainOptions,
+  type PluginGenerationDrainResult,
+  type PluginGenerationState,
 } from './contribution-registry.js';
 export {
   discoverInstalledPlugins,
@@ -107,6 +122,8 @@ export {
 } from './agent-contributions.js';
 export {
   createPluginExtensionSlotAccess,
+  PluginSlotLeaseExpiredError,
+  PluginSlotScopeError,
   materializePluginSlots,
   type MaterializedPluginSlot,
   type PluginSlotConsumer,
@@ -115,3 +132,8 @@ export {
 export { materializePluginCliCommands } from './cli-commands.js';
 export { materializePluginSessionPresentation } from './session-projections.js';
 export { materializePluginSessionPolicy } from './session-policies.js';
+export {
+  materializeExpertPackageManifest,
+  registerStaticExpertPackageMigrations,
+  type StaticExpertPackageMigrationSource,
+} from './expert-package-migrations.js';

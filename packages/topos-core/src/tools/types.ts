@@ -16,6 +16,7 @@
 import type { SandboxExecutionPolicy } from '../exec/sandbox.js';
 import type { ApprovalMatcher } from '../protocol/requests.js';
 import type { ToolKind } from '../protocol/events.js';
+import type { ToolUiPresentation } from '../protocol/tool-presentation.js';
 import type { PathResolver } from '../scope/paths.js';
 import type { ToolEffect } from '../security/approval-policy.js';
 import type { BlobLocator, BlobStore } from '../store/types.js';
@@ -65,7 +66,7 @@ export const TOOL_ERROR_CODES = [
   'file-not-read',
   'no-match',
   'multiple-matches',
-  'unknown-skill',
+  'resource-not-found',
   /** 资料库里没有这个产物标识。 */
   'artifact-not-found',
   /**
@@ -262,8 +263,12 @@ export interface ToolContext {
 
 export interface Tool {
   readonly name: string;
+  /** 注册面按受信插件清单盖上的所有者；插件自报值会被注册面覆盖。 */
+  readonly owner?: string | undefined;
   /** 写进工具事件的通用类别；插件工具由工具所有者声明，core 不按名字猜。 */
   readonly kind?: ToolKind | undefined;
+  /** 写入事件与会话日志的展示快照；缺省时消费端按通用工具降级。 */
+  readonly uiPresentation?: ToolUiPresentation | undefined;
   readonly description: string;
   readonly inputSchema: ToolInputSchema;
   /** 缺失即未知副作用；严格审批模式不得把未知工具静默当成只读。 */

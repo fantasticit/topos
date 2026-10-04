@@ -1,11 +1,10 @@
 /**
- * 技能 / 专家 / 文件 mention 的唯一文法。
+ * 插件扩展 / 专家 / 文件 mention 的唯一文法。
  *
  * 提交给模型、写入用户消息、历史 hydrate：同一串 `@kind{body}`。
  * Tiptap 节点的 renderText 必须吐这里的 serialize，投影不得另包文案。
  */
-export const MENTION_KINDS = ['skill', 'expert', 'file', 'agent'] as const;
-export type MentionKind = (typeof MENTION_KINDS)[number];
+export type MentionKind = string;
 
 export interface Mention {
   readonly kind: MentionKind;
@@ -33,7 +32,7 @@ export type MentionSegment =
  * **换成 `exec` 或 `test` 的人得回到这条注释**：那两个会读写 `lastIndex`，共用一份实例
  * 时一处的扫描进度会串到另一处——届时请在那个调用点自己造一份，不要动这里。
  */
-export const MENTION_TOKEN = new RegExp(`@(${MENTION_KINDS.join('|')})\\{([^}]*)\\}`, 'g');
+export const MENTION_TOKEN = /@([a-z][a-z0-9-]*)\{([^}]*)\}/g;
 
 export function sanitizeMentionPart(value: string): string {
   return value.replace(/[{}|]/g, '');
@@ -42,8 +41,7 @@ export function sanitizeMentionPart(value: string): string {
 /**
  * **标识与名字分开写的那几种。**
  *
- * `skill` 不在里面：技能的标识本身就是用户在斜杠菜单里打的那个词，两截一模一样。
- * 其余三种的标识都是内部的（`local-claude-code`、`uploads/a.txt`、一个 uuid），
+ * 平台三种引用的标识都是内部的（`local-claude-code`、`uploads/a.txt`、一个 uuid），
  * 不带名字写出去，等于把名字在序列化那一步就丢掉——之后任何一处再想显示人话都无米可炊。
  */
 const LABELLED_KINDS: ReadonlySet<MentionKind> = new Set(['file', 'agent', 'expert']);
@@ -104,7 +102,7 @@ export function mentionOfToken(
   if (kind === undefined || body === undefined || body === '') {
     return undefined;
   }
-  if (!(MENTION_KINDS as readonly string[]).includes(kind)) {
+  if (!/^[a-z][a-z0-9-]*$/u.test(kind)) {
     return undefined;
   }
   return mentionFromBody(kind as MentionKind, body);

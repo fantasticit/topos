@@ -76,15 +76,24 @@ async function seedInbox(base: ReturnType<typeof managerFixture>) {
   );
 }
 
+function extensionFor(fixture: ReturnType<typeof runFixture>) {
+  return externalAgentExtension(() => ({
+    manager: fixture.manager,
+    profiles: fixture.options.profiles,
+    list: fixture.options.list,
+  }));
+}
+
 /**
  * 这条扩展是插件挂回运行时的唯一入口。它的守卫问的是「这次运行是不是**这条**会话」
  * ——判松了，一次运行会拿到另一条会话的外部任务工具面与另一条会话的收件箱。
  */
 describe('外部 Agent 运行时扩展', () => {
   it('会话、工作区、用户三者全对上才装，任何一格不符即整块不装', () => {
-    const extend = externalAgentExtension();
+    const fixture = runFixture();
+    const extend = extensionFor(fixture);
 
-    expect(extend(runFixture().context)).not.toBe(undefined);
+    expect(extend(fixture.context)).not.toBe(undefined);
     expect(extend(runFixture({ sessionId: 'another-session' }).context)).toBe(undefined);
     expect(extend(runFixture({ workspaceId: 'another-workspace' }).context)).toBe(undefined);
     expect(extend(runFixture({ userId: 'another-user' }).context)).toBe(undefined);
@@ -94,11 +103,12 @@ describe('外部 Agent 运行时扩展', () => {
     const fixture = runFixture();
     const context = { ...fixture.context, config: { extensions: {} } } as AgentExtensionContext;
 
-    expect(externalAgentExtension()(context)).toBe(undefined);
+    expect(extensionFor(fixture)(context)).toBe(undefined);
   });
 
   it('装上之后带来外部 Agent 那张工具面', () => {
-    const installation = externalAgentExtension()(runFixture().context);
+    const fixture = runFixture();
+    const installation = extensionFor(fixture)(fixture.context);
 
     expect(installation?.tools?.map((tool) => tool.name)).toContain(EXTERNAL_LIST_TOOL_NAME);
   });
@@ -107,7 +117,7 @@ describe('外部 Agent 运行时扩展', () => {
     const fixture = runFixture();
     await seedInbox(fixture.base);
 
-    await externalAgentExtension()(fixture.context)?.prepare?.();
+    await extensionFor(fixture)(fixture.context)?.prepare?.();
 
     expect(
       fixture.rows.filter(
@@ -118,7 +128,7 @@ describe('外部 Agent 运行时扩展', () => {
 
   it('每一步之前再倒一次，任务跑完那一刻正好落在两步之间也接得住', async () => {
     const fixture = runFixture();
-    const installation = externalAgentExtension()(fixture.context);
+    const installation = extensionFor(fixture)(fixture.context);
     const interceptor = installation?.interceptors?.[0];
     expect(interceptor?.id).toBe(EXTERNAL_AGENT_NAMESPACE);
     expect(interceptor?.order).toBe(110);

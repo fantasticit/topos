@@ -177,16 +177,16 @@ describe('沉浸式工作栏说得出当前状态', () => {
   });
 
   it('插件页及兼容路由发布同一工作栏页面语义', () => {
-    for (const route of ['plugins', 'expert-skills', 'workflows'] as const) {
+    for (const route of ['plugins', 'workflows'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
       expect(screen.getByTestId('workbar').getAttribute('data-workbar-surface')).toBe('plugins');
     }
 
     cleanup();
-    render(<AppWorkbar route="skills" routeTitle="技能" connected={true} />);
+    render(<AppWorkbar route="plugin-page" routeTitle="插件页面" connected={true} />);
     expect(screen.getByTestId('workbar').getAttribute('data-workbar-surface')).toBeNull();
-    expect(screen.getByTestId('workbar-title').textContent).toBe('技能');
+    expect(screen.getByTestId('workbar-title').textContent).toBe('插件页面');
 
     cleanup();
     render(<AppWorkbar route="library" connected={true} />);

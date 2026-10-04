@@ -28,6 +28,7 @@ import {
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
+import { applySessionMaterializationFrame } from '../../session-materialization.js';
 
 // 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
 import {
@@ -83,6 +84,8 @@ export interface LiveState {
    */
   readonly queues: QueueSnapshots;
   readonly transcripts: Readonly<Record<string, TranscriptState>>;
+  /** 两阶段展示物化尚未恢复的会话；与某一行 transcript 分开存放。 */
+  readonly materializationPendingSessions: ReadonlySet<string>;
   /**
    * 每条会话那棵**工作项树的完整投影**（`work-tree.ts`）。与 `transcripts` 并列、
    * 同一个键空间，但答的不是同一个问题。
@@ -147,6 +150,8 @@ export interface LiveState {
    * 整份校验并**过滤掉坏模板**，正好和"看得见才改得动"相反。
    */
   readonly workflows: readonly string[];
+  /** 插件资产目录失效序号；每条 catalog 信封递增一次，驱动组合根重新读取。 */
+  readonly catalogRevision: number;
   /** 各个能力块这一轮的处境。见 `CapabilityRow`。 */
   readonly capabilities: readonly CapabilityRow[];
   /** Host 已校验的通用插件目录；界面入口只从这里生成。 */
@@ -293,6 +298,7 @@ export function emptyLive(): LiveState {
     sessions: [],
     queues: {},
     transcripts: {},
+    materializationPendingSessions: new Set(),
     workTrees: emptyWorkTrees(),
     runs: emptyLedger(),
     workspaces: [],
@@ -305,6 +311,7 @@ export function emptyLive(): LiveState {
     experts: [],
     board: emptyBoard(),
     workflows: [],
+    catalogRevision: 0,
     kernelPlugins: { plugins: [], rejected: [] },
     pluginCommands: NO_PLUGIN_COMMANDS,
     capabilities: [],
@@ -553,8 +560,11 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
    * 配置），这里只需要不把它当帧去解——不挡的话它会一路走到 `serverFrameOf`，
    * 而那正是"一次协议增补让整页白屏"的经典形状。
    */
-  if (envelope.type === 'desktop' || envelope.type === 'catalog') {
+  if (envelope.type === 'desktop') {
     return state;
+  }
+  if (envelope.type === 'catalog') {
+    return { ...state, catalogRevision: state.catalogRevision + 1 };
   }
   /*
    * **一批帧一次折完，只落一份新状态。**
@@ -609,6 +619,11 @@ function applyOneFrame(
     replay,
     ...(batch === undefined ? {} : { batch }),
   });
+  const materializationPendingSessions = applySessionMaterializationFrame(
+    state.materializationPendingSessions,
+    sessionId,
+    frame,
+  );
   /*
    * **工作区从会话上取，不用"此刻打开的是哪个"。**
    *
@@ -635,6 +650,7 @@ function applyOneFrame(
   return {
     ...state,
     transcripts: { ...state.transcripts, [sessionId]: nextTranscript },
+    materializationPendingSessions,
     library: withPublishedArtifact(state.library, published),
     /*
      * **树在这里折**，与转录同一帧、同一处。分两处收帧的话两份记录迟早对不上，

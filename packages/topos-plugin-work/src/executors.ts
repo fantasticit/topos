@@ -33,7 +33,12 @@
  *     而另一半（重启后补派发、重开后再派发）仍然在调用方手里——两处各持一半的规则
  *     必然分叉。本模块只回答"问一次得到什么"。
  */
+import type { AgentConfig, RunContext } from '@topos/core';
+import type { PluginExtensionSlotAccess, PluginSlotLease } from '@topos/plugin-node-api';
+
 import type { WorkAssignee, WorkId, WorkItem } from './types.js';
+
+export const WORK_EXECUTOR_SLOT = '@topos/plugin-work.executors';
 
 export type WorkAssigneeKind = WorkAssignee['kind'];
 
@@ -217,6 +222,193 @@ export interface WorkExecutorRegistry {
    * 会一直烧下去），与"没人跑它"不该合成同一个出口。
    */
   cancel(item: WorkItem, reason: string): Promise<void>;
+}
+
+/** 槽作用域只暴露查询与执行；执行体必须连同 disposer 由 provider 创建。 */
+export type WorkExecutorAccess = Omit<WorkExecutorRegistry, 'register'>;
+
+export interface WorkExecutorProviderContext {
+  readonly run: RunContext;
+  readonly config: Partial<AgentConfig>;
+}
+
+export interface WorkExecutorProviderHandle {
+  readonly executors: Readonly<Record<string, WorkExecutor | undefined>>;
+  /** Agent 完成装配后回填最终配置与实际工具表；只用于确实依赖装配结果的执行体。 */
+  ready?(
+    agent: { readonly tools: readonly import('@topos/core').Tool[] },
+    config: AgentConfig,
+  ): void;
+  /** 撤销这一轮创建的全部执行体。关闭后旧引用已经 fail-closed。 */
+  dispose(): void | Promise<void>;
+}
+
+/** 消费插件按运行创建带所有权的执行体句柄；静态槽值不得捕获上一轮的 RunContext。 */
+export interface WorkExecutorProvider {
+  create(context: WorkExecutorProviderContext): WorkExecutorProviderHandle;
+}
+
+function executorProviderOf(value: unknown, pluginId: string): WorkExecutorProvider {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    typeof (value as { readonly create?: unknown }).create !== 'function'
+  ) {
+    throw new TypeError(`插件 ${pluginId} 向工作项执行槽注册了无效提供方。`);
+  }
+  return value as WorkExecutorProvider;
+}
+
+function providerHandleOf(value: unknown, pluginId: string): WorkExecutorProviderHandle {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    typeof (value as { readonly executors?: unknown }).executors !== 'object' ||
+    (value as { readonly executors?: unknown }).executors === null ||
+    Array.isArray((value as { readonly executors?: unknown }).executors) ||
+    typeof (value as { readonly dispose?: unknown }).dispose !== 'function'
+  ) {
+    throw new TypeError(`插件 ${pluginId} 创建了无效的工作项执行体句柄。`);
+  }
+  return value as WorkExecutorProviderHandle;
+}
+
+function executorOf(value: unknown, pluginId: string, key: string): WorkExecutor {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    typeof (value as { readonly start?: unknown }).start !== 'function'
+  ) {
+    throw new TypeError(`插件 ${pluginId} 为派发键 ${key} 创建了无效执行体。`);
+  }
+  return value as WorkExecutor;
+}
+
+export interface WorkExecutorSlotOptions
+  extends WorkExecutorRegistryOptions, WorkExecutorProviderContext {
+  readonly onDisposeFailed?: ((pluginId: string, error: unknown) => void) | undefined;
+}
+
+export class WorkExecutorScopeExpiredError extends Error {
+  readonly code = 'WORK_EXECUTOR_SCOPE_EXPIRED';
+
+  constructor(readonly epoch: number) {
+    super(`工作项执行体作用域已关闭（epoch ${epoch}）。`);
+    this.name = 'WorkExecutorScopeExpiredError';
+  }
+}
+
+export interface WorkExecutorScope {
+  readonly registry: WorkExecutorAccess;
+  readonly epoch: number;
+  readonly closed: boolean;
+  ready(
+    agent: { readonly tools: readonly import('@topos/core').Tool[] },
+    config: AgentConfig,
+  ): void;
+  close(): Promise<void>;
+}
+
+interface OwnedProviderHandle {
+  readonly pluginId: string;
+  readonly handle: WorkExecutorProviderHandle;
+  readonly lease: PluginSlotLease;
+}
+
+async function disposeProviderHandles(
+  handles: readonly OwnedProviderHandle[],
+  onFailed: WorkExecutorSlotOptions['onDisposeFailed'],
+): Promise<void> {
+  for (const owned of [...handles].reverse()) {
+    try {
+      await owned.handle.dispose();
+    } catch (error) {
+      onFailed?.(owned.pluginId, error);
+    } finally {
+      owned.lease.release();
+    }
+  }
+}
+
+/** 从 owner slot 构造本轮执行体作用域；重复键、关闭后调用都 fail-closed。 */
+export async function createWorkExecutorScopeFromSlots(
+  slots: PluginExtensionSlotAccess,
+  options: WorkExecutorSlotOptions,
+): Promise<WorkExecutorScope> {
+  const base = createWorkExecutorRegistry(options);
+  const handles: OwnedProviderHandle[] = [];
+  let epoch = 0;
+  let closed = false;
+  const assertActive = (): void => {
+    if (closed) {
+      throw new WorkExecutorScopeExpiredError(epoch);
+    }
+  };
+  try {
+    for (const consumer of slots.consumers(WORK_EXECUTOR_SLOT)) {
+      const provider = executorProviderOf(consumer.value(), consumer.owner.id);
+      const handle = providerHandleOf(
+        provider.create({ run: options.run, config: options.config }),
+        consumer.owner.id,
+      );
+      handles.push({ pluginId: consumer.owner.id, handle, lease: consumer });
+      for (const [key, executor] of Object.entries(handle.executors)) {
+        if (executor !== undefined) {
+          base.register(key, executorOf(executor, consumer.owner.id, key));
+        }
+      }
+    }
+  } catch (error) {
+    closed = true;
+    epoch += 1;
+    await disposeProviderHandles(handles, options.onDisposeFailed);
+    throw error;
+  }
+  const registry: WorkExecutorAccess = Object.freeze({
+    registered(): readonly string[] {
+      assertActive();
+      return base.registered();
+    },
+    decide(item: WorkItem): WorkDispatchDecision {
+      assertActive();
+      return base.decide(item);
+    },
+    async dispatch(item: WorkItem): Promise<WorkDispatchOutcome> {
+      assertActive();
+      return await base.dispatch(item);
+    },
+    async cancel(item: WorkItem, reason: string): Promise<void> {
+      assertActive();
+      await base.cancel(item, reason);
+    },
+  });
+  let closing: Promise<void> | undefined;
+  return Object.freeze({
+    registry,
+    get epoch(): number {
+      return epoch;
+    },
+    get closed(): boolean {
+      return closed;
+    },
+    ready(
+      agent: { readonly tools: readonly import('@topos/core').Tool[] },
+      config: AgentConfig,
+    ): void {
+      assertActive();
+      for (const owned of handles) {
+        owned.handle.ready?.(agent, config);
+      }
+    },
+    close(): Promise<void> {
+      closing ??= (() => {
+        closed = true;
+        epoch += 1;
+        return disposeProviderHandles(handles, options.onDisposeFailed);
+      })();
+      return closing;
+    },
+  });
 }
 
 function messageOf(error: unknown): string {

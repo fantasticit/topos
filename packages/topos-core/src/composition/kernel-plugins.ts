@@ -377,7 +377,11 @@ export function createKernelPluginRegistry(
     packageRoot?: string,
   ): KernelPluginRegistry & PackageRootBindable => ({
     addToolExtension(extension: ToolExtension): void {
-      toolExtensions.push({ pluginId, extension });
+      toolExtensions.push({
+        pluginId,
+        extension: (context) =>
+          extension(context).map((tool) => Object.freeze({ ...tool, owner: pluginId })),
+      });
     },
     addExpertSource(source: ExpertSource): void {
       expertSources.push({ pluginId, source });

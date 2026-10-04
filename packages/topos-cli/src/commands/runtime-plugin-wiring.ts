@@ -252,6 +252,7 @@ export function pluginWiringOf(
   work: boolean,
   team: TeamRuntimeConfig | undefined,
   lifecycleId: string,
+  job: NonNullable<WorkConfig['job']>,
   maxTurns: number,
   /**
    * 这一次的专家：**来源与数量一起递进来**（数一遍要 await，而本函数
@@ -330,11 +331,11 @@ export function pluginWiringOf(
    * 键里。两样一起给、由 `teamWorkContribution` 一处产出：只配了其中一样的部署会得到
    * 一棵**判不出归属**的树。
    *
-   * 命令行**不给 `executors`**：它没有执行体注册表（那要起进程、起运行，本包一次性
-   * 跑完就退）。与搬家之前一字不差——指派给成员或后台作业的项在命令行上不会自己跑。
+   * 后台作业由 Work owner 具体化；命令行只交进程、存储、工作目录、环境与壳这些平台端口。
    */
   const workConfig: WorkConfig = {
     lifecycleId,
+    job,
     ...(team === undefined ? {} : teamWorkContribution(team)),
   };
   const platformExtensions = {
@@ -409,7 +410,7 @@ export function pluginWiringOf(
     /*
      * **技能无条件装上**，与它从前在 `DEFAULT_TOOL_NAMES` 里当第一项逐字同义
      * （"顺序即呈现顺序：技能在前，它决定怎么干"）。这里给的是一份空配置——
-     * 来源取插件自己的三层叠加缺省（`<ws>/skills` > `<home>/skills` > 包自带），
+     * 来源取插件自己的三层叠加缺省（工作区 > 用户级 > 包自带），
      * 宿主另给一份目录的话，两份配置必然漂移。
      *
      * 不装的后果**不响**：模型看不见清单、也没有对应读取工具，它不会报错，
@@ -489,7 +490,7 @@ export function pluginWiringOf(
              * 一段要求先看清单再取正文、却没有工具的提示词，而且**不响**。
              *
              * 走 `toolExtensions` 而不是 `extraTools`：来源缺省要从 `run` 上的工作区推
-             * （三层叠加的第一层是 `<ws>/skills`），而造 `extraTools` 的时候 `run` 还不存在。
+             * （三层叠加的第一层是工作区），而造 `extraTools` 的时候 `run` 还不存在。
              */
             /*
              * 溢出内容的回读（`blob_read`）。**跟着溢出策略走**，而溢出**默认装上**——

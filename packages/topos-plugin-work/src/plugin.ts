@@ -7,17 +7,17 @@ import {
 } from '@topos/plugin-node-api';
 
 import { WORK_INJECTED_EVENT, projectWorkInjected } from './events.js';
+import { WORK_EXECUTOR_SLOT } from './executors.js';
 import {
   APPROVAL_PROMPT_FLAG,
   WORK_PROMPT_FLAG,
   workAgentExtension,
   workInjectionInterceptor,
   workPromptDir,
+  workRunContribution,
   workToolExtension,
 } from './runtime.js';
 import { WORK_TOOL_NAMES } from './tools.js';
-
-export const WORK_EXECUTOR_SLOT = '@topos/plugin-work.executors';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -39,10 +39,11 @@ const plugin: ToposPluginModule = Object.freeze({
       'work-agent-extension',
       agentExtensionContribution(workAgentExtension()),
     );
+    registrar.register('run', 'work-runtime', workRunContribution());
     registrar.register(
       'provided-slot',
       WORK_EXECUTOR_SLOT,
-      Object.freeze({ cardinality: 'many', scope: 'workspace' }),
+      Object.freeze({ cardinality: 'many', scope: 'run' }),
     );
   },
 });

@@ -23,8 +23,8 @@ function tools() {
 describe('默认工具列表', () => {
   /**
    * **可选能力工具不在这里**：它们由各自所有者经
-   * `toolExtensions` 贡献。它此前是第一项（"技能在前，它决定怎么干"），
-   * 而那个位置的前提是"技能是运行时自带的"——外置之后不再成立。
+   * `toolExtensions` 贡献。它此前是第一项，而那个位置的前提是领域工具由运行时内置——
+   * 外置之后不再成立。
    */
   it('就是这六个，顺序固定', () => {
     expect([...DEFAULT_TOOL_NAMES]).toEqual(['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash']);

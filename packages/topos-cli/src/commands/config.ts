@@ -39,20 +39,15 @@ export const ENV_KEYS = {
   fillUsage: 'TOPOS_MODEL_FILL_USAGE',
   contextWindow: 'TOPOS_MODEL_CONTEXT_WINDOW',
   usageScope: 'TOPOS_MODEL_USAGE_SCOPE',
-  /*
-   * 以下四个是**布尔开关**（走 `capabilityEnabled`：`0`/`false`/`off`/空串算关，其余算开）。
-   */
+  /* 以下能力环境门闩都走 `capabilityEnabled`：`0`/`false`/`off`/空串算关。 */
   work: 'TOPOS_WORK',
   subagent: 'TOPOS_SUBAGENT',
+  memory: 'TOPOS_MEMORY',
   workflow: 'TOPOS_WORKFLOW',
   externalAgent: 'TOPOS_EXTERNAL_AGENT',
   /**
-   * **`TOPOS_TEAM` 不是开关，是团队名**——`runtime.ts` 拿它当会话没选过团队时的初始值。
-   *
-   * 特意挪出上面那一组并单独说明：桌面宿主那张表里曾经并排放着一条 `team`，读表的人
-   * 照着写 `TOPOS_TEAM=0`，得到的是「去找一个名叫 `0` 的团队」然后 `TEAM_NOT_FOUND`
-   * （那条已经摘掉，`host-capabilities.ts` 留着墓碑）。同一张平表里混着两种语义而没有
-   * 任何标记，是那次误用的全部成因。**要关掉团队，办法是不设它，不是设成 `0`。**
+   * `TOPOS_TEAM` 同时承载部署门闩与缺省团队名：false-like 值关闭插件，其他非空值是团队名；
+   * 未设置时插件仍按 manifest 缺省启用，但当前会话不自动选择团队。
    */
   team: 'TOPOS_TEAM',
   /**

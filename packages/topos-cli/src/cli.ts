@@ -25,6 +25,7 @@ import { dispatchPluginCliCommand } from './commands/plugin-command.js';
 import { openProcess } from './commands/runtime.js';
 import { resolveHome, resolveSettings } from './commands/settings.js';
 import { EXIT_CODES } from './exit-codes.js';
+import { cliPluginEnabled } from './commands/plugin-enabled-policy.js';
 
 export interface CliIo {
   readonly out: (text: string) => void;
@@ -100,6 +101,7 @@ export async function runCli(
     const plugins = await startFilesystemPluginRuntimeHost({
       ...(catalogRoot === undefined || catalogRoot === '' ? {} : { bundledRoot: catalogRoot }),
       installedRoot: path.join(home, 'plugins'),
+      enabled: (manifest) => cliPluginEnabled(manifest, resolvedEnv),
       beforeActivation: async (catalog) => {
         const migrationContext = createProcessContext({ home });
         try {

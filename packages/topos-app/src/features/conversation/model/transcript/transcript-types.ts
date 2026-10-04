@@ -1,4 +1,4 @@
-import type { Presentation } from '@/shared/lib/presentation.js';
+import type { Presentation } from '../../../../shared/lib/presentation.js';
 import type { ApprovalCandidate, AgentRequest, MemberExecutionRuntime } from '@topos/core/protocol';
 
 export type GuiRowKind =
@@ -234,6 +234,8 @@ export interface GuiRow {
    * 没有原始 HTML，图标与色调都已经在读取那一步降级到闭集里了。
    */
   readonly view?: Presentation | undefined;
+  /** 工具所有者随事件封存的展示数据；渲染时按 UI 闭集校验与降级。 */
+  readonly uiPresentation?: unknown;
 }
 
 export interface TranscriptState {

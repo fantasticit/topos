@@ -3,7 +3,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { useMemo, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { listedSkills } from '@topos/ui/features/skill-catalog/model/launchpad-asset.js';
+import { listedSkills } from './model/skill-assets.js';
 import { useAutomation } from './application/use-automation.js';
 import { AUTOMATION_CHAT_CREATE_PROMPT } from './chat-create-prompt.js';
 import { createAutomationService } from './data/automation-service.js';

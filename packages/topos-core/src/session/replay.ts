@@ -29,10 +29,19 @@
  */
 import { REPLAY_NOTICE_CODES } from '../protocol/events.js';
 import type { AgentEvent } from '../protocol/events.js';
+import {
+  TOOL_PRESENTATION_COMPLETED_TYPE,
+  TOOL_PRESENTATION_PENDING_TYPE,
+  TOOL_PRESENTATION_RECEIPT_TYPE,
+  toolPresentationReceiptEvent,
+  toolPresentationReceiptOf,
+} from '../protocol/tool-presentation.js';
 import type { ApprovalDecision } from '../protocol/requests.js';
 import type { StoredRecord } from '../store/types.js';
 
-import type { SessionEvent } from './types.js';
+import { digestOf } from './provenance.js';
+import { inspectPresentationMaterialization } from './presentation-materialization.js';
+import type { SessionEvent, ToolCallRecord } from './types.js';
 
 /** 一条会话事实投影成的协议事件。空数组表示"这条不呈现"。 */
 function projectRecord(
@@ -160,7 +169,7 @@ function replayToolStatus(
 
 function assistantEvents(
   text: string | undefined,
-  toolCalls: readonly { callId: string; name: string; input?: unknown }[] | undefined,
+  toolCalls: readonly ToolCallRecord[] | undefined,
   messageId: string,
 ): readonly AgentEvent[] {
   const said: readonly AgentEvent[] =
@@ -182,6 +191,33 @@ function assistantEvents(
   return [...said, ...calls];
 }
 
+function materializationState(records: readonly StoredRecord<SessionEvent>[]): {
+  readonly incompletePending: ReadonlySet<number>;
+  readonly conflictedPending: ReadonlySet<number>;
+  readonly verifiedReceiptSeqs: ReadonlySet<number>;
+  readonly hiddenSources: ReadonlySet<number>;
+} {
+  const inspected = inspectPresentationMaterialization(records);
+  const incompletePending = new Set(
+    records.flatMap((record) =>
+      record.value.type === 'extension' &&
+      record.value.extType === TOOL_PRESENTATION_PENDING_TYPE &&
+      !inspected.completed.has(record.seq) &&
+      !inspected.conflictedPending.has(record.seq)
+        ? [record.seq]
+        : [],
+    ),
+  );
+  return {
+    incompletePending,
+    conflictedPending: inspected.conflictedPending,
+    verifiedReceiptSeqs: inspected.verifiedReceiptSeqs,
+    hiddenSources: new Set(
+      [...incompletePending, ...inspected.conflictedPending].map((pendingSeq) => pendingSeq - 1),
+    ),
+  };
+}
+
 /** 把一整条会话日志投影成事件流。**末尾必有终态**，否则界面上永远没有收尾。 */
 export function replayEvents(
   records: readonly StoredRecord<SessionEvent>[],
@@ -193,8 +229,62 @@ export function replayEvents(
   } = {},
 ): readonly AgentEvent[] {
   const approvals = new Map<string, ApprovalDecision>();
+  const bySeq = new Map(records.map((record) => [record.seq, record] as const));
+  const { incompletePending, conflictedPending, verifiedReceiptSeqs, hiddenSources } =
+    materializationState(records);
   const projected = records.flatMap((record) => {
+    if (hiddenSources.has(record.seq)) {
+      return [];
+    }
     if (record.value.type === 'extension') {
+      if (record.value.extType === TOOL_PRESENTATION_PENDING_TYPE) {
+        if (conflictedPending.has(record.seq)) {
+          return [
+            {
+              type: 'notice' as const,
+              level: 'warn' as const,
+              code: REPLAY_NOTICE_CODES.materializationConflict,
+              message: '这条会话记录的展示物化数据互相冲突，已停止投影。',
+            },
+          ];
+        }
+        return incompletePending.has(record.seq)
+          ? [
+              {
+                type: 'notice' as const,
+                level: 'warn' as const,
+                code: REPLAY_NOTICE_CODES.materializationPending,
+                message: '这条会话记录仍在恢复展示信息，完成前不会显示或继续处理。',
+              },
+            ]
+          : [];
+      }
+      if (record.value.extType === TOOL_PRESENTATION_COMPLETED_TYPE) {
+        return [];
+      }
+      if (record.value.extType === TOOL_PRESENTATION_RECEIPT_TYPE) {
+        if (!verifiedReceiptSeqs.has(record.seq)) {
+          return [];
+        }
+        const receipt = toolPresentationReceiptOf(record.value.payload);
+        const target = receipt?.targetSeq === undefined ? undefined : bySeq.get(receipt.targetSeq);
+        if (
+          receipt !== undefined &&
+          receipt.targetDigest !== undefined &&
+          !hiddenSources.has(receipt.targetSeq ?? -1) &&
+          target?.value.type === 'assistant.message' &&
+          digestOf(target.value) === receipt.targetDigest &&
+          target.value.toolCalls?.some((call) => call.callId === receipt.callId) === true
+        ) {
+          return [
+            toolPresentationReceiptEvent({
+              callId: receipt.callId,
+              uiPresentation: receipt.uiPresentation,
+            }),
+          ];
+        }
+        return [];
+      }
       const supplied = options.projectExtension?.(record.value, `log-${record.seq}`);
       if (supplied !== undefined) {
         return supplied;

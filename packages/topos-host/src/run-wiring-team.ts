@@ -19,8 +19,9 @@ import {
 } from '@topos/plugin-team';
 import { createNodeAgentProfileSource } from '@topos/plugin-team/node';
 
-import { memberRuntimeLabelOf } from './agent-delegate.js';
+import { definedEnvironment, memberDelegateFor, memberRuntimeLabelOf } from './agent-delegate.js';
 import { HostError } from './errors.js';
+import { externalRuntimeFor } from './external-agent-runtime.js';
 import type { WiringInput } from './run-wiring-types.js';
 import { readSessionSummon } from './session-team.js';
 import { summonedPackageOf } from './summon.js';
@@ -199,7 +200,7 @@ export async function summonOf(
  * 名单上那一列「谁在跑」。**按稳定专家标识索引**，与成员条目上的 `expert` 对齐。
  *
  * 档案标识与专家标识多数时候相同，但允许不同（`AgentProfile.expert` 是独立一格），
- * 因此两条都认——与 `work-runtime.ts` 的 `profileOf` 同一条查找规则。
+ * 因此两条都认，共用同一条档案查找规则。
  * 读不到档案就一格都不写：**明确的降级**，名单回到从前的样子，不猜一个。
  */
 async function memberRuntimesOf(
@@ -258,6 +259,16 @@ export async function teamRuntimeOf(
    * 必然查不到。完整那一条留给 `team_create`，理由整段写在那个函数上。
    */
   assertTeamMembersExist(config, await experts.list());
+  const profiles = createNodeAgentProfileSource({ dir: profileDirOf(workspace) });
+  const profileOf = async (member: TeamConfig['members'][number]): Promise<AgentProfile | null> => {
+    const direct = await profiles.load(member.expert).catch(() => null);
+    return (
+      direct ??
+      (await profiles.listProfiles()).find((candidate) => candidate.expert === member.expert) ??
+      null
+    );
+  };
+  const credentialEnv = definedEnvironment(host.env);
   return {
     actor: { team: teamName, role: 'leader' },
     config,
@@ -277,8 +288,25 @@ export async function teamRuntimeOf(
      * `assertTeamMembersExist` 放行、派活那一刻却报「没有这个专家」。
      */
     experts,
-    // 在飞成员名册的**池子**：成员的中止信号由它给，不由本次运行给。
-    members: host.members,
+    execution: {
+      delegate: async (member) => {
+        const profile = await profileOf(member);
+        return profile === null
+          ? undefined
+          : memberDelegateFor({
+              profile,
+              runTask: externalRuntimeFor(host).memberTaskRunner(
+                input.sessionId,
+                workspace.workspaceId,
+              ),
+              cwd: workspace.scope.root,
+              env: input.job.env,
+              credentialEnv,
+              fetcher: fetch,
+            });
+      },
+      instructions: async (member) => (await profileOf(member))?.instructions,
+    },
     /*
      * **只读的成员也要交得出产出**（整段理由在 `MemberStarterOptions.extraWritableRoots` 上）。
      * 与子代理那一侧共用 `facts.derivedWritableRoots`——**同一次装配算一次**，各算各的

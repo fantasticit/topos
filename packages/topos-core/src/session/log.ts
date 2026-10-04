@@ -11,10 +11,17 @@
  * 有了它们，"日志能重建当时的历史"这句话就不成立了。
  */
 import type { EventStore, StoredRecord, StreamId } from '../store/types.js';
+import { StoreError } from '../store/types.js';
+import {
+  TOOL_PRESENTATION_COMPLETED_TYPE,
+  toolPresentationCompletedPendingSeqOf,
+} from '../protocol/tool-presentation.js';
 import type { EventBus, SerialEventDefinition } from '../registry/events.js';
 import { defineEvent } from '../registry/events.js';
 
 import type { SessionEvent, SessionId } from './types.js';
+import { inspectPresentationMaterialization } from './presentation-materialization.js';
+import { digestOf } from './provenance.js';
 
 export type SessionErrorCode =
   /** 会话 id 非法（空、超长、含路径分隔符等）。 */
@@ -22,7 +29,11 @@ export type SessionErrorCode =
   /** 派生目标会话已有内容——继续写会把两段历史缝在一起。 */
   | 'FORK_TARGET_NOT_EMPTY'
   /** 派生位置超出来源会话的末尾。 */
-  | 'FORK_SEQ_OUT_OF_RANGE';
+  | 'FORK_SEQ_OUT_OF_RANGE'
+  /** 两阶段物化尚未补齐，禁止越过未发布事实继续追加。 */
+  | 'PROJECTION_PENDING'
+  /** pending、receipt 与 completed 的身份或摘要互相冲突。 */
+  | 'PROJECTION_MATERIALIZATION_CONFLICT';
 
 export class SessionError extends Error {
   readonly code: SessionErrorCode;
@@ -70,6 +81,16 @@ export interface SessionLog {
   readonly store: EventStore<SessionEvent>;
   /** 追加一批事实，返回它们占用的序号区间。 */
   append(events: readonly SessionEvent[]): Promise<{ from: number; to: number }>;
+  /** 两阶段物化：首批先落盘但不发布，尾批成功后才把两批连续发布。 */
+  appendStaged(
+    initial: readonly SessionEvent[],
+    completionOf: (range: { from: number; to: number }) => readonly SessionEvent[],
+  ): Promise<{ from: number; to: number }>;
+  /** 进程恢复时补齐一份已落盘、尚未发布的首批事实。 */
+  completeStaged(
+    initial: readonly StoredRecord<SessionEvent>[],
+    completion: readonly SessionEvent[],
+  ): Promise<{ from: number; to: number }>;
   /** 流式读取 `fromSeq` 之后的记录。 */
   read(fromSeq?: number): AsyncIterable<StoredRecord<SessionEvent>>;
   /** 一次性取回记录，供投影使用。 */
@@ -99,57 +120,309 @@ function assertSessionId(sessionId: SessionId): void {
   }
 }
 
-export function openSessionLog(options: SessionLogOptions): SessionLog {
-  assertSessionId(options.sessionId);
-  const { store, sessionId, events } = options;
-  const streamId = options.streamId ?? streamIdForSession(sessionId);
+function canonicalEventDigest(event: SessionEvent): string {
+  return digestOf(Object.fromEntries(Object.entries(event).filter(([key]) => key !== 'at')));
+}
 
-  const timedBatch = (batch: readonly SessionEvent[]): readonly SessionEvent[] => {
-    if (options.stampMissingAt !== true) {
+function sameCanonicalBatch(
+  records: readonly StoredRecord<SessionEvent>[],
+  fromSeq: number,
+  toSeq: number,
+  expected: readonly SessionEvent[],
+): boolean {
+  const actual = records.filter((record) => record.seq >= fromSeq && record.seq <= toSeq);
+  return (
+    actual.length === expected.length &&
+    actual.every(
+      (record, offset) =>
+        canonicalEventDigest(record.value) === canonicalEventDigest(expected[offset]!),
+    )
+  );
+}
+
+function completionEndSeq(
+  records: readonly StoredRecord<SessionEvent>[],
+  pendingSeq: number,
+): number | undefined {
+  return records.find(
+    (record) =>
+      record.value.type === 'extension' &&
+      record.value.extType === TOOL_PRESENTATION_COMPLETED_TYPE &&
+      toolPresentationCompletedPendingSeqOf(record.value.payload) === pendingSeq,
+  )?.seq;
+}
+
+function canonicalCompletionRange(
+  records: readonly StoredRecord<SessionEvent>[],
+  pendingSeq: number,
+  expected: readonly SessionEvent[],
+): { from: number; to: number } | undefined {
+  const to = completionEndSeq(records, pendingSeq);
+  return to !== undefined && sameCanonicalBatch(records, pendingSeq + 1, to, expected)
+    ? { from: pendingSeq + 1, to }
+    : undefined;
+}
+
+class DefaultSessionLog implements SessionLog {
+  readonly sessionId: SessionId;
+  readonly streamId: StreamId;
+  readonly store: EventStore<SessionEvent>;
+
+  constructor(private readonly options: SessionLogOptions) {
+    this.sessionId = options.sessionId;
+    this.streamId = options.streamId ?? streamIdForSession(options.sessionId);
+    this.store = options.store;
+  }
+
+  private assertPublishable(records: readonly StoredRecord<SessionEvent>[]): void {
+    const state = inspectPresentationMaterialization(records);
+    if (state.conflicts.length > 0) {
+      throw new SessionError(
+        'PROJECTION_MATERIALIZATION_CONFLICT',
+        `会话投影物化记录互相冲突：${state.conflicts.join('、')}。`,
+      );
+    }
+    if (state.unresolved.length > 0) {
+      throw new SessionError(
+        'PROJECTION_PENDING',
+        '会话仍有尚未完成的投影物化，不能继续追加事实。',
+      );
+    }
+  }
+
+  private cas(): NonNullable<EventStore<SessionEvent>['appendIfTail']> {
+    if (this.store.appendIfTail === undefined) {
+      throw new SessionError(
+        'PROJECTION_MATERIALIZATION_CONFLICT',
+        '当前事件存储不支持原子流尾条件追加，拒绝写入会话日志。',
+      );
+    }
+    return this.store.appendIfTail.bind(this.store);
+  }
+
+  private publicationLease(): NonNullable<EventStore<SessionEvent>['withStreamPublicationLease']> {
+    if (this.store.withStreamPublicationLease === undefined) {
+      throw new SessionError(
+        'PROJECTION_MATERIALIZATION_CONFLICT',
+        '当前事件存储不支持流级发布租约，拒绝写入会话日志。',
+      );
+    }
+    return this.store.withStreamPublicationLease.bind(this.store);
+  }
+
+  private withPublicationLease<T>(task: () => Promise<T>): Promise<T> {
+    this.cas();
+    return this.publicationLease()(this.streamId, task);
+  }
+
+  private timedBatch(batch: readonly SessionEvent[]): readonly SessionEvent[] {
+    if (this.options.stampMissingAt !== true) {
       return batch;
     }
-    const now = options.now ?? Date.now;
+    const now = this.options.now ?? Date.now;
     return batch.map((event) => (event.at === undefined ? { ...event, at: now() } : event));
-  };
+  }
 
-  const collect = async (upToSeq: number): Promise<StoredRecord<SessionEvent>[]> => {
+  private async collect(upToSeq: number): Promise<StoredRecord<SessionEvent>[]> {
     const out: StoredRecord<SessionEvent>[] = [];
-    for await (const record of store.read(streamId)) {
+    for await (const record of this.store.read(this.streamId)) {
       if (record.seq > upToSeq) {
         break;
       }
       out.push(record);
     }
     return out;
-  };
+  }
 
-  return {
-    sessionId,
-    streamId,
-    store,
+  private async publish(records: readonly StoredRecord<SessionEvent>[]): Promise<void> {
+    if (this.options.events !== undefined && records.length > 0) {
+      await this.options.events.emit(SESSION_EVENT_APPENDED, {
+        sessionId: this.sessionId,
+        streamId: this.streamId,
+        records,
+      });
+    }
+  }
 
-    async append(batch: readonly SessionEvent[]) {
-      const persisted = timedBatch(batch);
-      const range = await store.append(streamId, persisted);
-      if (events !== undefined && persisted.length > 0) {
-        const records = persisted.map((value, offset) => ({ seq: range.from + offset, value }));
-        await events.emit(SESSION_EVENT_APPENDED, { sessionId, streamId, records });
+  private async appendCompletion(
+    initial: readonly StoredRecord<SessionEvent>[],
+    persisted: readonly SessionEvent[],
+    expectedTail: number,
+  ): Promise<{ from: number; to: number }> {
+    const range = await this.cas()(this.streamId, expectedTail, persisted);
+    const records = persisted.map((value, offset) => ({ seq: range.from + offset, value }));
+    await this.publish([...initial, ...records]);
+    return range;
+  }
+
+  private async appendAtomically(
+    persisted: readonly SessionEvent[],
+  ): Promise<{ from: number; to: number }> {
+    const appendIfTail = this.cas();
+    for (;;) {
+      const before = await this.collect(Number.POSITIVE_INFINITY);
+      this.assertPublishable(before);
+      const tail = before.at(-1)?.seq ?? 0;
+      try {
+        return await appendIfTail(this.streamId, tail, persisted);
+      } catch (error) {
+        if (!(error instanceof StoreError) || error.code !== 'WRITE_CONFLICT') {
+          throw error;
+        }
       }
+    }
+  }
+
+  async append(batch: readonly SessionEvent[]): Promise<{ from: number; to: number }> {
+    const persisted = this.timedBatch(batch);
+    return this.withPublicationLease(async () => {
+      const range = await this.appendAtomically(persisted);
+      await this.publish(persisted.map((value, offset) => ({ seq: range.from + offset, value })));
       return range;
-    },
+    });
+  }
 
-    read(fromSeq = 0) {
-      return store.read(streamId, fromSeq);
-    },
+  async appendStaged(
+    initial: readonly SessionEvent[],
+    completionOf: (range: { from: number; to: number }) => readonly SessionEvent[],
+  ): Promise<{ from: number; to: number }> {
+    const persisted = this.timedBatch(initial);
+    return this.withPublicationLease(async () => {
+      const initialRange = await this.appendAtomically(persisted);
+      const records = persisted.map((value, offset) => ({
+        seq: initialRange.from + offset,
+        value,
+      }));
+      const completion = completionOf(initialRange);
+      if (completion.length === 0) {
+        await this.publish(records);
+        return initialRange;
+      }
+      const persistedCompletion = this.timedBatch(completion);
+      const allPersisted = await this.collect(Number.POSITIVE_INFINITY);
+      const hypothetical = [
+        ...allPersisted,
+        ...persistedCompletion.map((value, offset) => ({
+          seq: initialRange.to + offset + 1,
+          value,
+        })),
+      ];
+      this.assertCompleted(hypothetical, '两阶段追加');
+      const completed = await this.appendCompletion(records, persistedCompletion, initialRange.to);
+      return { from: initialRange.from, to: completed.to };
+    });
+  }
 
-    async records(recordsOptions: RecordsOptions = {}) {
-      return collect(recordsOptions.upToSeq ?? Number.POSITIVE_INFINITY);
-    },
+  private assertCompleted(records: readonly StoredRecord<SessionEvent>[], label: string): void {
+    const verified = inspectPresentationMaterialization(records);
+    if (verified.conflicts.length > 0 || verified.unresolved.length > 0) {
+      throw new SessionError(
+        'PROJECTION_MATERIALIZATION_CONFLICT',
+        `${label}没有提供与 pending 完整一致的 receipt 集合。`,
+      );
+    }
+  }
 
-    async lastSeq() {
-      return store.lastSeq(streamId);
-    },
-  };
+  async completeStaged(
+    initial: readonly StoredRecord<SessionEvent>[],
+    completion: readonly SessionEvent[],
+  ): Promise<{ from: number; to: number }> {
+    return this.withPublicationLease(() => this.completeStagedWithinLease(initial, completion));
+  }
+
+  private async completeStagedWithinLease(
+    initial: readonly StoredRecord<SessionEvent>[],
+    completion: readonly SessionEvent[],
+  ): Promise<{ from: number; to: number }> {
+    const persisted = await this.collect(Number.POSITIVE_INFINITY);
+    const state = inspectPresentationMaterialization(persisted);
+    if (state.conflicts.length > 0) {
+      throw new SessionError(
+        'PROJECTION_MATERIALIZATION_CONFLICT',
+        `会话投影物化记录互相冲突：${state.conflicts.join('、')}。`,
+      );
+    }
+    const pendingSeq = initial[1]?.seq;
+    const initialMatches =
+      initial.length === 2 &&
+      initial.every(
+        (record) => digestOf(record.value) === digestOf(persisted[record.seq - 1]?.value),
+      );
+    if (pendingSeq === undefined || !initialMatches) {
+      throw new SessionError(
+        'PROJECTION_MATERIALIZATION_CONFLICT',
+        '恢复批次与日志中的原始事实不一致。',
+      );
+    }
+    if (state.completed.has(pendingSeq)) {
+      const completed = canonicalCompletionRange(persisted, pendingSeq, completion);
+      if (completed !== undefined) {
+        return completed;
+      }
+      throw new SessionError(
+        'PROJECTION_MATERIALIZATION_CONFLICT',
+        '已完成的物化批次与本次重试的规范内容或顺序不一致。',
+      );
+    }
+    const pending = state.unresolved[0];
+    const tail = persisted.at(-1)?.seq ?? 0;
+    const matchesPersisted =
+      state.unresolved.length === 1 &&
+      pending !== undefined &&
+      initial[0]?.seq === pending.source.seq &&
+      initial[1]?.seq === pending.record.seq &&
+      tail === pending.record.seq;
+    if (!matchesPersisted) {
+      throw new SessionError(
+        'PROJECTION_MATERIALIZATION_CONFLICT',
+        '恢复批次不是日志尾部唯一待物化事实，拒绝越过或改写 pending。',
+      );
+    }
+    const persistedCompletion = this.timedBatch(completion);
+    const hypothetical = [
+      ...persisted,
+      ...persistedCompletion.map((value, offset) => ({ seq: tail + offset + 1, value })),
+    ];
+    this.assertCompleted(hypothetical, '恢复批次');
+    try {
+      return await this.appendCompletion(initial, persistedCompletion, tail);
+    } catch (error) {
+      if (!(error instanceof StoreError) || error.code !== 'WRITE_CONFLICT') {
+        throw error;
+      }
+      const concurrent = await this.collect(Number.POSITIVE_INFINITY);
+      const refreshed = inspectPresentationMaterialization(concurrent);
+      const completed = canonicalCompletionRange(concurrent, pendingSeq, persistedCompletion);
+      if (
+        refreshed.conflicts.length === 0 &&
+        refreshed.completed.has(pendingSeq) &&
+        completed !== undefined
+      ) {
+        return completed;
+      }
+      throw new SessionError(
+        'PROJECTION_MATERIALIZATION_CONFLICT',
+        '恢复期间会话流尾已变更，且新尾部不是同一份完成批次。',
+      );
+    }
+  }
+
+  read(fromSeq = 0): AsyncIterable<StoredRecord<SessionEvent>> {
+    return this.store.read(this.streamId, fromSeq);
+  }
+
+  records(recordsOptions: RecordsOptions = {}): Promise<readonly StoredRecord<SessionEvent>[]> {
+    return this.collect(recordsOptions.upToSeq ?? Number.POSITIVE_INFINITY);
+  }
+
+  lastSeq(): Promise<number> {
+    return this.store.lastSeq(this.streamId);
+  }
+}
+
+export function openSessionLog(options: SessionLogOptions): SessionLog {
+  assertSessionId(options.sessionId);
+  return new DefaultSessionLog(options);
 }
 
 export interface ForkSessionInput {

@@ -12,7 +12,6 @@ import {
 import { HostError } from './errors.js';
 
 export interface AssetPaths {
-  readonly skills: string;
   readonly experts: string;
   readonly workflows: string;
 }

@@ -83,8 +83,8 @@ describe('MCP 插件控制面', () => {
         extensionSlots: {
           consumers: () => [
             {
-              pluginId: '@topos/fixture',
-              value: {
+              owner: { id: '@topos/fixture', version: '1.0.0', generation: 1 },
+              value: () => ({
                 definition: {
                   id: 'fixture',
                   name: 'Fixture',
@@ -104,7 +104,8 @@ describe('MCP 插件控制面', () => {
                   command: 'topos-managed:fixture',
                   toolApproval: 'ask',
                 }),
-              },
+              }),
+              release() {},
             },
           ],
         },

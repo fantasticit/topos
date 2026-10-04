@@ -41,14 +41,11 @@
  * 说得出为什么。成员那一边相反（按停要连带掐），因为成员执行的是这次任务的一部分。
  */
 import { createBackgroundProcesses, type BackgroundProcesses } from '@topos/core';
-import { createMemberRegistryPool, type MemberRegistryPool } from '@topos/plugin-team';
 
 import {
   createMemoryProposalExecutionPool,
   type MemoryProposalExecutionPool,
-} from './memory-work.js';
-
-export type { MemberRegistryPool };
+} from '@topos/plugin-memory';
 
 export interface BackgroundPool {
   /** 这条会话的那一份。**同一条会话必须拿到同一个实例**，否则两边各记一本账。 */
@@ -70,7 +67,6 @@ export interface BackgroundPool {
 }
 
 export interface SessionPools {
-  readonly members: MemberRegistryPool;
   readonly background: BackgroundPool;
   readonly memoryProposals: MemoryProposalExecutionPool;
   close(): void;
@@ -81,7 +77,7 @@ export interface SessionPools {
  * 补了一边忘了另一边，而忘掉的那一边是静默的（成员继续烧钱，或进程继续占端口）。
  */
 export function dropSessionPools(pools: SessionPools, sessionId: string, reason: string): void {
-  pools.members.drop(sessionId, reason);
+  void reason;
   pools.background.drop(sessionId);
 }
 
@@ -89,21 +85,6 @@ export function createSessionPools(): SessionPools {
   const background = createBackgroundPool();
   const memoryProposals = createMemoryProposalExecutionPool();
   return Object.freeze({
-    members: createMemberRegistryPool({
-      /*
-       * 成员超时的留痕走 stderr，**不走帧**：墙钟上限到点的那一刻多半没有活着的运行，
-       * 借一个已经 `dropJournal` 掉的 journal 发帧，正是「迟到帧带着旧 `runId` 挤进
-       * 下一轮」那条已证实的泄漏。而这条痕不能省——收场条件改成「模型说完了且派出去
-       * 的人都回来了」之后，一个挂死的成员会把整条会话拖在"运行中"上，屏幕上只剩一个
-       * 转了很久的圈。
-       */
-      onTimeout: (sessionId, entry, timeoutMs) => {
-        process.stderr.write(
-          `[topos-host] 会话 ${sessionId} 的成员 ${entry.member}（工作项 ${entry.workId}）` +
-            `跑了超过 ${String(timeoutMs)}ms 还没收场，已按墙钟上限掐掉。\n`,
-        );
-      },
-    }),
     background,
     memoryProposals,
     close: () => {

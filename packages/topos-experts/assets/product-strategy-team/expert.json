@@ -119,7 +119,9 @@
     }
   ],
   "avatar": "avatars/team.png",
-  "skills": [
-    "./skills/product-playbook"
-  ]
+  "extensions": {
+    "@topos/plugin-skill": {
+      "directories": ["skills/product-playbook"]
+    }
+  }
 }

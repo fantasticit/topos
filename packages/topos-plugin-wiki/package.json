@@ -23,16 +23,56 @@
     "declares": {
       "tools": [
         {
-          "id": "wiki_init"
+          "id": "wiki_init",
+          "title": "建立知识库",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-tree"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
         },
         {
-          "id": "wiki_ingest"
+          "id": "wiki_ingest",
+          "title": "收录资料",
+          "icon": {
+            "kind": "symbol",
+            "name": "download"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
         },
         {
-          "id": "wiki_organize"
+          "id": "wiki_organize",
+          "title": "整理知识库",
+          "icon": {
+            "kind": "symbol",
+            "name": "notebook-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
         },
         {
-          "id": "wiki_status"
+          "id": "wiki_status",
+          "title": "查看知识库",
+          "icon": {
+            "kind": "symbol",
+            "name": "file-search"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
         }
       ],
       "prompts": [

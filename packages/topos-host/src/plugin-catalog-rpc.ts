@@ -4,6 +4,11 @@ import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 import type { ToposHost } from './host.js';
 
 const catalogs = new WeakMap<ToposHost, readonly PluginRuntimeCatalogEntry[]>();
+const activationControls = new WeakMap<ToposHost, PluginActivationControl>();
+
+export interface PluginActivationControl {
+  setEnabledPluginIds(pluginIds: ReadonlySet<string>): Promise<void>;
+}
 
 export function pluginCatalogOf(host: ToposHost): readonly PluginRuntimeCatalogEntry[] {
   return catalogs.get(host) ?? [];
@@ -13,8 +18,19 @@ export function pluginCatalogOf(host: ToposHost): readonly PluginRuntimeCatalogE
 export function installPluginCatalog(
   host: ToposHost,
   catalog: readonly PluginRuntimeCatalogEntry[],
+  activationControl?: PluginActivationControl,
 ): void {
   catalogs.set(host, catalog);
+  if (activationControl !== undefined) {
+    activationControls.set(host, activationControl);
+  }
+}
+
+export async function setCatalogPluginsEnabled(
+  host: ToposHost,
+  pluginIds: ReadonlySet<string>,
+): Promise<void> {
+  await activationControls.get(host)?.setEnabledPluginIds(pluginIds);
 }
 
 export type PluginCatalogSurfaceRow = Omit<PluginSurfaceDeclaration, 'entry'>;

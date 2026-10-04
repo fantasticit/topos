@@ -193,7 +193,15 @@ const withProviders = (
   ...context,
   extensionSlots: {
     consumers: () =>
-      providers.map((value) => ({ pluginId: `@fixture/${value.definition.id}`, value })),
+      providers.map((value) => ({
+        owner: {
+          id: `@fixture/${value.definition.id}`,
+          version: '1.0.0',
+          generation: 1,
+        },
+        value: () => value,
+        release() {},
+      })),
   } as never,
 });
 

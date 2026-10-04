@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { cardAvatarOf } from '@/features/skill-catalog/model/summon-catalog.js';
+import { cardAvatarOf } from '@/features/launchpad/model/summon-catalog.js';
 import { createAvatarSource } from '@/platform/host/avatar-source.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
@@ -46,7 +46,6 @@ const PACKAGED = {
   id: 'ui-designer',
   lead: 'ui-designer',
   members: [],
-  skills: [],
   source: 'package',
   avatar: 'avatars/expert.png',
 } as const;

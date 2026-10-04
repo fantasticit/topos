@@ -8,3 +8,4 @@ export {
   createStandaloneExternalRuntime,
   type StandaloneExternalRuntimeOptions,
 } from './standalone-runtime.js';
+export { createExternalOwnedRuntime, type ExternalOwnedRuntimeOptions } from './host-runtime.js';

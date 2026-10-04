@@ -6,7 +6,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { loadWorkspaceAssets } from '@/features/skill-catalog/data/catalog-commands.js';
+import { loadWorkspaceAssets } from '@/features/launchpad/data/catalog-commands.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {

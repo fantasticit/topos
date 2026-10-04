@@ -8,6 +8,7 @@ import { createProcessContext, openWorkspaceContext } from '@core/composition/in
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { handleSkillControl } from '@/control.js';
+import { USER_SKILLS_DIRNAME } from '@/source.js';
 
 import { makeTarGz } from './support/archive.js';
 
@@ -118,9 +119,9 @@ describe('技能插件控制面', () => {
         handleSkillControl(context, 'skill.read', { ...scope, name: '自建技能' }),
       ).resolves.toMatchObject({ body: expect.stringContaining('正文') });
       await handleSkillControl(context, 'skill.remove', { ...scope, name: '自建技能' });
-      expect(await readdir(path.join(workspace.scope.paths.skills)).catch(() => [])).not.toContain(
-        '自建技能',
-      );
+      expect(
+        await readdir(path.join(workspace.scope.dir, USER_SKILLS_DIRNAME)).catch(() => []),
+      ).not.toContain('自建技能');
       await expect(
         handleSkillControl(context, 'skill.remove', { ...scope, name: 'humanizer' }),
       ).rejects.toMatchObject({ code: 'ASSET_NOT_REMOVABLE' });
@@ -168,7 +169,13 @@ describe('技能插件控制面', () => {
     await writeFile(path.join(undeclared, 'SKILL.md'), '# 没声明的', 'utf8');
     const pkg = {
       root: path.join(home, 'expert'),
-      manifest: { id: 'fixture-expert', skillDirs: ['skills/product-playbook'] },
+      manifest: {
+        id: 'fixture-expert',
+        source: path.join(home, 'expert', 'expert.json'),
+        extensions: {
+          '@topos/plugin-skill': { directories: ['skills/product-playbook'] },
+        },
+      },
     } as unknown as LoadedExpertPackage;
 
     await expect(

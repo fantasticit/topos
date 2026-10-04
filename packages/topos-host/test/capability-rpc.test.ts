@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { readDisabledCapabilities } from '@/capability-state.js';
 import { dispatchControl } from '@/control.js';
 import { backgroundServiceContribution } from '@topos/plugin-node-api';
-import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+import {
+  activatePlugin,
+  createPluginContributionRegistry,
+  ScopeExpiredError,
+} from '@topos/plugin-runtime';
+
+import { openHostPluginSessionScope } from '@/plugin-data-scopes.js';
 
 import { withHost } from './support.js';
 import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
@@ -49,6 +55,12 @@ function rowOf(rows: readonly CapabilityRowShape[], id: string): CapabilityRowSh
   return found;
 }
 
+function lifecycleResource(kind: string, generation: number, opened: string[], closed: string[]) {
+  const key = `${kind}:${String(generation)}`;
+  opened.push(key);
+  return { close: () => void closed.push(key) };
+}
+
 describe('capability.list / capability.set', () => {
   it('目录中的插件全部列出且缺省启用', async () => {
     await withHost(
@@ -84,6 +96,7 @@ describe('capability.list / capability.set', () => {
     const registry = createPluginContributionRegistry();
     let starts = 0;
     let closes = 0;
+    const activationSets: string[][] = [];
     registry.register(
       { id: '@fixture/independent', version: '0.0.1', generation: 1 },
       'background-service',
@@ -112,8 +125,104 @@ describe('capability.list / capability.set', () => {
         });
         expect(starts).toBe(2);
       },
-      { pluginCatalog: PLUGIN_CATALOG, pluginContributions: registry },
+      {
+        pluginCatalog: PLUGIN_CATALOG,
+        pluginContributions: registry,
+        pluginActivationControl: {
+          setEnabledPluginIds(ids) {
+            activationSets.push([...ids].sort());
+            return Promise.resolve();
+          },
+        },
+      },
     );
+    expect(activationSets).toEqual([
+      ['@fixture/base', '@fixture/dependent', '@fixture/pinned'],
+      ['@fixture/base', '@fixture/dependent', '@fixture/independent', '@fixture/pinned'],
+    ]);
+  });
+
+  it('能力 RPC 停用立即排空旧 generation，重新启用后只留下新 generation', async () => {
+    const registry = createPluginContributionRegistry();
+    const pluginId = '@fixture/independent';
+    const manifest = syntheticPluginManifest({
+      id: pluginId,
+      key: 'independent',
+      controls: ['ping'],
+      lifecycles: [{ id: 'main' }],
+    });
+    const catalog = syntheticPluginCatalog([manifest]);
+    let generation = 1;
+    const opened: string[] = [];
+    const closed: string[] = [];
+    const activate = () =>
+      activatePlugin({
+        manifest,
+        generation,
+        contributionSink: registry,
+        activate(registrar) {
+          registrar.register('lifecycle', 'main', {
+            openUser: () => lifecycleResource('user', generation, opened, closed),
+            openWorkspace: () => lifecycleResource('workspace', generation, opened, closed),
+            openSession: () => lifecycleResource('session', generation, opened, closed),
+          });
+          registrar.register('control', 'ping', { generation });
+        },
+      });
+    let activation: Awaited<ReturnType<typeof activatePlugin>> | undefined = await activate();
+    const activationControl = {
+      async setEnabledPluginIds(ids: ReadonlySet<string>) {
+        if (!ids.has(pluginId) && activation !== undefined) {
+          await activation.revoke();
+          activation = undefined;
+          return;
+        }
+        if (ids.has(pluginId) && activation === undefined) {
+          generation += 1;
+          activation = await activate();
+        }
+      },
+    };
+    try {
+      await withHost(
+        async (host) => {
+          await host.createWorkspace('w', '工作空间');
+          await host.createSession('s', 'w');
+          const session = await openHostPluginSessionScope(host, 'w', 's');
+          const stale = session!.scopeOf(pluginId);
+          expect(opened).toEqual(['user:1', 'workspace:1', 'session:1']);
+
+          await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 22,
+            method: 'capability.set',
+            params: { id: 'independent', enabled: false },
+          });
+          expect(() => stale.assertActive()).toThrowError(ScopeExpiredError);
+          expect([...closed].sort()).toEqual(['session:1', 'user:1', 'workspace:1']);
+          expect(registry.list('control')).toEqual([]);
+
+          await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 23,
+            method: 'capability.set',
+            params: { id: 'independent', enabled: true },
+          });
+          const reattached = await openHostPluginSessionScope(host, 'w', 's');
+          expect(reattached).toBe(session);
+          expect(opened.slice(-3)).toEqual(['user:2', 'workspace:2', 'session:2']);
+          expect(reattached!.scopeOf(pluginId).assertActive().plugin.generation).toBe(2);
+          expect(registry.list('control')[0]?.plugin.generation).toBe(2);
+        },
+        {
+          pluginCatalog: catalog,
+          pluginContributions: registry,
+          pluginActivationControl: activationControl,
+        },
+      );
+    } finally {
+      await activation?.revoke();
+    }
   });
 
   it('停用地基时回执立即给出依赖阻断关系', async () => {

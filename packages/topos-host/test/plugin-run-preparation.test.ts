@@ -7,6 +7,12 @@ import { deferPluginRunPreparation, stopPluginRunPreparations } from '@/plugin-r
 import type { RunSubmit } from '@/types.js';
 
 import { openWorkspace, withHost } from './support.js';
+import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
+
+const FIXTURE_PLUGIN_ID = '@fixture/run-preparation';
+const FIXTURE_CATALOG = syntheticPluginCatalog([
+  syntheticPluginManifest({ id: FIXTURE_PLUGIN_ID, key: 'fixture-run-preparation' }),
+]);
 
 function submit(overrides: Partial<RunSubmit> = {}): RunSubmit {
   return {
@@ -23,7 +29,7 @@ function submit(overrides: Partial<RunSubmit> = {}): RunSubmit {
 function contributions(wait: (ask: InputResponder) => Promise<void>) {
   const registry = createPluginContributionRegistry();
   registry.register(
-    { id: '@topos/plugin-mcp', version: '0.0.1', generation: 1 },
+    { id: FIXTURE_PLUGIN_ID, version: '0.0.1', generation: 1 },
     'run',
     'fixture-preparation',
     runContribution({
@@ -66,7 +72,7 @@ describe('通用插件运行准备', () => {
           pluginPreparationComplete: true,
         });
       },
-      { pluginContributions: registry },
+      { pluginContributions: registry, pluginCatalog: FIXTURE_CATALOG },
     );
   });
 
@@ -114,7 +120,7 @@ describe('通用插件运行准备', () => {
         );
         expect(waiting).toHaveBeenCalledOnce();
       },
-      { pluginContributions: registry },
+      { pluginContributions: registry, pluginCatalog: FIXTURE_CATALOG },
     );
   });
 });

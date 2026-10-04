@@ -1,12 +1,7 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import {
-  assertSafePathSegment,
-  describeAsset,
-  USER_SKILLS_DIRNAME,
-  type WorkspaceContext,
-} from '@topos/core';
+import { assertSafePathSegment, describeAsset, type WorkspaceContext } from '@topos/core';
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
@@ -14,7 +9,7 @@ import { createUserSkills } from './assets.js';
 import { readSkillAvatar, skillDisplayOf, skillDisplaySource } from './display.js';
 import { dormantExpertSkills } from './expert-packages.js';
 import { workspaceSkillSource } from './runtime.js';
-import { createNodeSkillSource } from './source.js';
+import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
 
 export const SKILL_MANAGEMENT_METHODS = [
   'skill.list',
@@ -44,8 +39,10 @@ function removableLayers(context: PluginControlContext, workspace: WorkspaceCont
   return [
     {
       origin: 'workspace' as const,
-      root: workspace.scope.paths.skills,
-      source: createNodeSkillSource({ dir: workspace.scope.paths.skills }),
+      root: path.join(workspace.scope.dir, USER_SKILLS_DIRNAME),
+      source: createNodeSkillSource({
+        dir: path.join(workspace.scope.dir, USER_SKILLS_DIRNAME),
+      }),
     },
     { origin: 'user' as const, root: userRoot, source: createUserSkills(context.home) },
   ];
@@ -152,7 +149,7 @@ export async function handleSkillManagement(
   }
   const safe = assertSafePathSegment(name, 'skill');
   await workspace.process.docs.write(
-    path.join(workspace.scope.paths.skills, safe, 'SKILL.md'),
+    path.join(workspace.scope.dir, USER_SKILLS_DIRNAME, safe, 'SKILL.md'),
     requiredString(params, 'body'),
   );
   return { name };

@@ -424,7 +424,7 @@ describe('第二轮装配：已经在本进程里的那些不重装', () => {
 /**
  * **提示词目录写相对路径的插件，装得上。**
  *
- * `create-topos-plugin` 技能教插件作者写 `addPromptDirectory({ dir: 'prompts' })`，而
+ * 插件作者指南使用 `addPromptDirectory({ dir: 'prompts' })`，而
  * 路径形状那道闸拒收任何非绝对路径，拒法是在 `activate` 里当场抛。那一抛被加载器兜住，
  * 于是**整个插件 `plugin-load-failed`**——后果不是"少一节提示词"，是工具、专家、命令、
  * 事件、拦截器、提示词六类一样都不剩，用户看到的是一个装不上的包。
@@ -449,7 +449,7 @@ describe('提示词目录：相对路径由运行时拼到包根上', () => {
     }
   });
 
-  /** 六个注册方法各用一次的插件正文——`create-topos-plugin` 的示例就是这个形状。 */
+  /** 六个注册方法各用一次的插件正文——作者指南的示例就是这个形状。 */
   function sixWaySource(id: string, dir: string): string {
     return (
       'export function activate(registry) {\n' +

@@ -11,7 +11,7 @@ const ASK: SessionEvent = { type: 'user.message', text: '把超时改成 30s' };
 const ANSWER: SessionEvent = { type: 'assistant.message', text: '好的' };
 const FOLLOW_UP: SessionEvent = { type: 'user.message', text: '再跑一遍测试' };
 
-const METADATA = ['技能：write-tests, run-build', '工作项：3 项未完成'];
+const METADATA = ['扩展：write-tests, run-build', '工作项：3 项未完成'];
 
 describe('model/cache 前缀的三类段与稳定前缀', () => {
   it('前缀由系统提示词+工具模式、元数据、滚动历史三类段依序构成', () => {
@@ -149,7 +149,7 @@ describe('model/cache 追加式装配', () => {
     try {
       assembler.assemble({
         messages: messagesOf([SYSTEM, ASK]),
-        metadata: ['技能：write-tests', '工作项：3 项未完成'],
+        metadata: ['扩展：write-tests', '工作项：3 项未完成'],
       });
     } catch (error: unknown) {
       violation = (error as ModelError).violation;

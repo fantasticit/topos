@@ -58,3 +58,15 @@ it('初始化补齐工作区保留草稿与焦点，真正切换工作区或会�
     expect(document.querySelector('[data-composer-input]')?.textContent).toBe(''),
   );
 });
+
+it('会话展示物化待恢复时输入区不允许越过 pending 提交', async () => {
+  const user = userEvent.setup();
+  render(<ComposerDock {...props('workspace-a', 'session-a')} materializationPending />);
+  await waitFor(() => expect(document.querySelector('[data-composer-input]')).not.toBeNull());
+  await user.click(document.querySelector('[data-composer-input]')!);
+  await user.keyboard('继续执行');
+
+  expect(document.querySelector<HTMLButtonElement>('[data-composer-send="send"]')?.disabled).toBe(
+    true,
+  );
+});
