@@ -6,8 +6,5 @@ export {
   frameRunIdOf,
   mergeFrameBatch,
   seenKeyOf,
-} from './features/conversation/model/transcript/transcript-model.js';
-export type {
-  GuiRow,
-  TranscriptState,
-} from './features/conversation/model/transcript/transcript-types.js';
+} from './transcript-model.js';
+export type { GuiRow, TranscriptState } from './transcript-types.js';

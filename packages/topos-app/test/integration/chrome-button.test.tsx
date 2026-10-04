@@ -3,7 +3,6 @@
  * hover 的 `border:` shorthand 会把 1px 加回来，盒模型抖一下。
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,10 +17,11 @@ afterEach(() => {
 });
 
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
+const uiSrcDir = path.resolve(srcDir, '../../topos-ui/src');
 
 const CHROME_CSS = [
   'shared/ui/composer-menu.module.css',
-  'features/launchpad/ui/skill-picker.module.css',
+  'features/launchpad/ui/asset-picker.module.css',
   'features/conversation/ui/transcript/process-card.module.css',
   'features/conversation/ui/composer/app-composer.module.css',
   'app/shell/nav-item.module.css',
@@ -34,14 +34,15 @@ const CHROME_CSS = [
 /*
  * 这张表里的样式有一部分已经搬去 `@topos/ui`（本包只剩组件转出），按包内路径读会
  * ENOENT——**而那是"守的那份文件不在这儿了"，不是"这条规矩不用守了"**。先找本包，
- * 找不到就按包名解析到 `@topos/ui` 的同名文件，两边都由这一条守。
+ * 找不到就读取 `@topos/ui` 的同名源文件，两边都由这一条守。不能经 package exports
+ * 解析：那条路落到可过期的 `dist`，会让源码已改坏时这条审计仍然全绿。
  */
 function chromeCssPath(name: string): string {
   const local = path.join(srcDir, name);
   if (existsSync(local)) {
     return local;
   }
-  return createRequire(import.meta.url).resolve(`@topos/ui/${name}`);
+  return path.join(uiSrcDir, name);
 }
 
 function tsxFiles(dir: string): string[] {

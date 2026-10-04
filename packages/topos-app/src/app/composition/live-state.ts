@@ -1,6 +1,7 @@
 import {
   applyFrameWith,
   applyQueueEnvelope,
+  applySessionMaterializationFrame,
   emptyTranscript,
   emptyWorkTrees,
   foldWorkFrame,
@@ -28,7 +29,6 @@ import {
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
-import { applySessionMaterializationFrame } from '../../session-materialization.js';
 
 // 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
 import {

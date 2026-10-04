@@ -27,6 +27,10 @@ export { runInFlight } from '@/features/conversation/model/run-phase.js';
 export { latestArtifactOf } from '@/features/conversation/model/session-artifacts.js';
 export { titledSessions } from '@/features/conversation/model/session-title.js';
 export { type UiSession } from '@/features/conversation/model/session.js';
+export {
+  applySessionMaterializationFrame,
+  sessionMaterializationPending,
+} from '@/features/conversation/model/session-materialization.js';
 export { isMutedNotice } from '@/features/conversation/model/transcript/notice-fields.js';
 export { type SubagentLogPort } from '@/features/conversation/model/transcript/subagent-log.js';
 export {

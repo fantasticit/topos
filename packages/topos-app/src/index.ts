@@ -11,4 +11,3 @@ export { SANDBOX_CHOICES, buildPayload, resolveSlash } from './shared/lib/slash.
 export { THEME_ROLES, contrastPair, nextScheme } from './shared/theme/theme.js';
 
 export { launchpadEntries } from '@/features/launchpad/model/index.js';
-export { applyToolPresentationReceipt } from '@/features/conversation/model/transcript/tool-presentation-consumer.js';

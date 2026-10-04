@@ -72,14 +72,16 @@ import {
   useSessionQueue,
   useTeamBoardRefresh,
 } from '@/features/conversation/application/index.js';
-import { emptyTranscript } from '@/features/conversation/model/index.js';
+import {
+  emptyTranscript,
+  sessionMaterializationPending,
+} from '@/features/conversation/model/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
 import { useSummon, useTeamPicker } from '@/features/launchpad/application/index.js';
 import { avatarsByAgentOf } from '@/features/launchpad/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
 import { reportTo } from '@/shared/lib/report-error.js';
-import { sessionMaterializationPending } from '../../session-materialization.js';
 
 /**
  * 等多久才画那张启动过渡页。

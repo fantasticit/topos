@@ -11,12 +11,12 @@
       "import": "./dist/index.js"
     },
     "./transcript": {
-      "types": "./dist/transcript.d.ts",
-      "import": "./dist/transcript.js"
+      "types": "./dist/features/conversation/model/transcript/index.d.ts",
+      "import": "./dist/features/conversation/model/transcript/index.js"
     },
     "./session-materialization": {
-      "types": "./dist/session-materialization.d.ts",
-      "import": "./dist/session-materialization.js"
+      "types": "./dist/features/conversation/model/session-materialization.d.ts",
+      "import": "./dist/features/conversation/model/session-materialization.js"
     },
     "./package.json": "./package.json"
   },

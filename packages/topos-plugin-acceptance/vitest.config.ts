@@ -112,10 +112,13 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-app-theme/src/index.ts',
         ),
-        '@topos/app/transcript': path.resolve(__dirname, '../topos-app/src/transcript.ts'),
+        '@topos/app/transcript': path.resolve(
+          __dirname,
+          '../topos-app/src/features/conversation/model/transcript/index.ts',
+        ),
         '@topos/app/session-materialization': path.resolve(
           __dirname,
-          '../topos-app/src/session-materialization.ts',
+          '../topos-app/src/features/conversation/model/session-materialization.ts',
         ),
         '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
         '@topos/plugin-app-theme/plugin': path.resolve(

@@ -31,8 +31,19 @@ describe('mention token', () => {
     ]);
   });
 
-  it('非法 kind 与破括号当文本留下', () => {
-    const raw = '@foo{x} 尾巴 @expert{ok';
+  it('开放扩展 kind 按通用文法解析', () => {
+    const raw = '@foo{x} 尾巴';
+    expect(parseMentions(raw).map((span) => span.mention)).toEqual([
+      { kind: 'foo', id: 'x', label: 'x' },
+    ]);
+    expect(segmentsOf(raw)).toEqual([
+      { type: 'mention', mention: { kind: 'foo', id: 'x', label: 'x' } },
+      { type: 'text', text: ' 尾巴' },
+    ]);
+  });
+
+  it('非法 kind 语法与破括号当文本留下', () => {
+    const raw = '@Foo{x} 尾巴 @expert{ok';
     expect(parseMentions(raw)).toEqual([]);
     expect(segmentsOf(raw)).toEqual([{ type: 'text', text: raw }]);
   });
