@@ -31,6 +31,7 @@ import {
   type SurfaceOverlayPatch,
 } from './theme-pack.js';
 import { ThemePreview } from './theme-preview.js';
+import { saveAndInstallThemePack } from './theme-install.js';
 import './standalone.css';
 
 const TYPE_SIZES = [12, 14, 15, 16, 17, 18, 20, 22];
@@ -70,7 +71,7 @@ function AppearanceSurface(props: { readonly client: PluginSurfaceClient }) {
       .catch((reason: unknown) => setError(messageOf(reason, '外观设置未能保存。请稍后重试。')));
   };
   const install = async (pack: SurfaceThemePack) => {
-    await props.client.call('appearance.installThemePack', { pack });
+    await saveAndInstallThemePack(props.client, pack);
     setSnapshot((current) => (current === null ? current : installedThemePack(current, pack)));
   };
   if (snapshot === null) {

@@ -23,6 +23,9 @@
           "required": false
         }
       ],
+      "requires": [
+        "@topos/plugin-mcp"
+      ],
       "modelSlots": []
     },
     "declares": {

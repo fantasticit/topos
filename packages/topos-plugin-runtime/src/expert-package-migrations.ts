@@ -2,6 +2,7 @@ import type { PluginExpertPackageMigrationContribution } from '@topos/plugin-nod
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 
 import type { PluginContributionRegistry } from './contribution-registry.js';
+import { pluginProtocolIncompatibility } from './protocol-negotiation.js';
 
 export interface StaticExpertPackageMigrationSource {
   readonly manifest: ToposPluginManifest;
@@ -16,7 +17,10 @@ export function registerStaticExpertPackageMigrations(
   sources: readonly StaticExpertPackageMigrationSource[],
 ): () => void {
   const revokes = sources.flatMap((source) =>
-    (source.manifest.declares.expertPackageMigrations ?? []).map((declaration) => {
+    (pluginProtocolIncompatibility(source.manifest) === undefined
+      ? (source.manifest.declares.expertPackageMigrations ?? [])
+      : []
+    ).map((declaration) => {
       const identity = { id: source.manifest.id, version: source.manifest.version, generation: 0 };
       return registry.register(identity, 'expert-package-migration', declaration.id, {
         async migrate(manifestSource: string, text: string): Promise<string> {

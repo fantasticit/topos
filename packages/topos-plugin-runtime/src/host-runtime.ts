@@ -24,6 +24,7 @@ import {
 import { discoverInstalledPlugins } from './installed-discovery.js';
 import { registerStaticExpertPackageMigrations } from './expert-package-migrations.js';
 import { requiredPluginDependencyClosure, resolvePluginGraph } from './dependency-graph.js';
+import { pluginProtocolBlocks, protocolCatalogOf } from './protocol-negotiation.js';
 
 export interface PluginRuntimeDiagnostic {
   readonly source: PluginCandidateSource;
@@ -394,25 +395,6 @@ class RuntimeActivationControl {
   }
 }
 
-function discoveredCatalogOf(
-  candidates: readonly PluginCandidate[],
-): readonly PluginRuntimeCatalogEntry[] {
-  return Object.freeze(
-    candidates.map((candidate) =>
-      Object.freeze({
-        manifest: candidate.manifest,
-        source: candidate.source,
-        packageRoot: candidate.packageRoot,
-        digest: candidate.digest,
-        state: 'discovered' as const,
-        ...(candidate.loadMigration === undefined
-          ? {}
-          : { loadMigration: candidate.loadMigration.bind(candidate) }),
-      }),
-    ),
-  );
-}
-
 function selectCandidates(
   bundled: readonly PluginCandidate[],
   installed: readonly PluginCandidate[],
@@ -465,11 +447,15 @@ export async function startPluginRuntimeHost(
   );
   const enabled =
     options.enabled ?? ((manifest: ToposPluginManifest) => manifest.capability.defaultEnabled);
-  const blocks =
+  const protocolBlocks = pluginProtocolBlocks(selection.candidates);
+  const preActivationBlocks =
     options.beforeActivation === undefined
       ? []
-      : await options.beforeActivation(discoveredCatalogOf(selection.candidates));
-  const blocked = new Map(blocks.map((block) => [block.pluginId, block]));
+      : await options.beforeActivation(protocolCatalogOf(selection.candidates, protocolBlocks));
+  const blocked = new Map(preActivationBlocks.map((block) => [block.pluginId, block]));
+  for (const [pluginId, block] of protocolBlocks) {
+    blocked.set(pluginId, block);
+  }
   const requested = new Set(
     selection.candidates
       .filter(

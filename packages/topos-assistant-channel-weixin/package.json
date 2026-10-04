@@ -18,6 +18,9 @@
           "required": true
         }
       ],
+      "requires": [
+        "@topos/plugin-assistant-channels"
+      ],
       "modelSlots": []
     },
     "declares": {

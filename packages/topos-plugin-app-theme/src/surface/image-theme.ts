@@ -1,4 +1,5 @@
 import type { SurfaceThemePack } from './model.js';
+import { heroMediaOf } from '../hero-media.js';
 
 type Rgb = readonly [number, number, number];
 
@@ -77,12 +78,19 @@ export function readImageFile(file: File): Promise<string | undefined> {
   if (!file.type.startsWith('image/')) {
     return Promise.resolve(undefined);
   }
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : undefined);
-    reader.onerror = () => resolve(undefined);
-    reader.readAsDataURL(file);
-  });
+  return file.arrayBuffer().then((buffer) => dataUrlOf(new Uint8Array(buffer)));
+}
+
+function dataUrlOf(bytes: Uint8Array): string | undefined {
+  const media = heroMediaOf(bytes);
+  if (media === undefined) {
+    return undefined;
+  }
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.slice(offset, offset + 0x8000));
+  }
+  return `data:${media.mediaType};base64,${btoa(binary)}`;
 }
 
 async function pixelsFromDataUrl(url: string): Promise<PixelBuffer | undefined> {

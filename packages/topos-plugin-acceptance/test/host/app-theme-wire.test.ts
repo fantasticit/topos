@@ -14,7 +14,7 @@
  * 时消失掉的东西，而覆盖没有任何一处会报错。
  */
 
-import { readFileSync } from 'node:fs';
+import fs, { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,6 +42,7 @@ import { readDesktopConfig } from '@/desktop-config.js';
 import {
   APP_THEME_CHOICES,
   readUserSkin,
+  themesRoot,
   writeUserSkin,
   type StoredSkin,
 } from '@topos/plugin-app-theme';
@@ -145,6 +146,41 @@ async function seenByModel(
   };
 }
 
+/**
+ * 持续制造真改动，直到一条独立的 `fs.watch` 确认底层事件已经到达。
+ *
+ * tick 只是监视器武装前的轮询；判据是文件系统事件，不是等固定时间后断言。
+ * 一旦事件到达就停止写入，避免测试探针自己不断重置产线的 quiet gate。
+ */
+async function changeUntilFilesystemObserved(
+  home: string,
+  change: (attempt: number) => void,
+): Promise<void> {
+  let filesystemChanged = false;
+  let observer: fs.FSWatcher | undefined;
+  const observed = new Promise<void>((resolve) => {
+    observer = fs.watch(themesRoot(home), () => {
+      filesystemChanged = true;
+      resolve();
+    });
+    observer.unref();
+  });
+  try {
+    for (let attempt = 1; !filesystemChanged; attempt += 1) {
+      change(attempt);
+      await Promise.race([
+        observed,
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 25);
+        }),
+      ]);
+    }
+    await observed;
+  } finally {
+    observer?.close();
+  }
+}
+
 describe('桌面外观工具的接线', () => {
   it('四件套都在模型的工具表里', async () => {
     const { tools } = await seenByModel();
@@ -193,37 +229,69 @@ describe('外观插件后台服务', () => {
   it('用户手动放入主题后，通过通用后台服务向客户端广播刷新', async () => {
     await withHost(
       async (host: ToposHost, home: string) => {
-        await new Promise<void>((resolve, reject) => {
-          let attempt = 0;
-          let timer: ReturnType<typeof setTimeout> | undefined;
-          const stop = host.onEnvelope((envelope) => {
-            if (envelope.type !== 'desktop' || envelope.change !== 'appearance') {
-              return;
-            }
-            if (timer !== undefined) {
-              clearTimeout(timer);
-            }
-            stop();
-            resolve();
-          });
-          const writeNext = (): void => {
-            attempt += 1;
+        let appearanceChanged: (() => void) | undefined;
+        const changed = new Promise<void>((resolve) => {
+          appearanceChanged = resolve;
+        });
+        const stop = host.onEnvelope((envelope) => {
+          if (envelope.type === 'desktop' && envelope.change === 'appearance') {
+            appearanceChanged?.();
+          }
+        });
+        try {
+          await changeUntilFilesystemObserved(home, (attempt) => {
             writeUserSkin(home, {
               ...SKIN,
               id: `watched-${String(attempt)}`,
               name: `监听主题 ${String(attempt)}`,
             });
-            if (attempt >= 10) {
-              stop();
-              reject(new Error('主题目录连续变化后仍未收到客户端刷新广播。'));
-              return;
-            }
-            // 轮询 tick：每一轮都制造一份新改动，直到文件系统监视器确认已武装。
-            // 间隔大于插件自己的 150ms 静默期，避免下一次写入不断重置防抖。
-            timer = setTimeout(writeNext, 200);
-          };
-          writeNext();
+          });
+          await changed;
+        } finally {
+          stop();
+        }
+      },
+      { pluginContributions, pluginCatalog },
+    );
+  });
+
+  it('客户端不重连时，停用再启用后的新监视器仍会广播目录变化', async () => {
+    await withHost(
+      async (host: ToposHost, home: string) => {
+        let appearanceChanged: (() => void) | undefined;
+        const changed = new Promise<void>((resolve) => {
+          appearanceChanged = resolve;
         });
+        const stop = host.onEnvelope((envelope) => {
+          if (envelope.type === 'desktop' && envelope.change === 'appearance') {
+            appearanceChanged?.();
+          }
+        });
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'disable-theme',
+          method: 'capability.set',
+          params: { id: 'app-theme', enabled: false },
+        });
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'enable-theme',
+          method: 'capability.set',
+          params: { id: 'app-theme', enabled: true },
+        });
+
+        try {
+          await changeUntilFilesystemObserved(home, (attempt) => {
+            writeUserSkin(home, {
+              ...SKIN,
+              id: `re-enabled-${String(attempt)}`,
+              name: `Re-enabled ${String(attempt)}`,
+            });
+          });
+          await changed;
+        } finally {
+          stop();
+        }
       },
       { pluginContributions, pluginCatalog },
     );

@@ -66,6 +66,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
   private readonly handles = new Map<ServiceRecord, PluginBackgroundServiceHandle>();
   private readonly starts = new Map<ServiceRecord, Promise<void>>();
   private readonly processScopes = new Map<ServiceRecord, PluginProcessScope>();
+  private readonly leases = new Set<Map<ServiceRecord, () => void>>();
   private enabledPluginIds: Set<string>;
   private closed = false;
   private closing: Promise<void> | undefined;
@@ -115,7 +116,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
     try {
       const result = record.contribution.start(context);
       if (!isPromiseLike(result)) {
-        this.handles.set(record, result);
+        this.installHandle(record, result);
         return;
       }
       const pending = result
@@ -125,7 +126,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
             await this.closeProcessScope(record);
             return;
           }
-          this.handles.set(record, handle);
+          this.installHandle(record, handle);
         })
         .catch(async (error: unknown) => {
           this.report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
@@ -137,6 +138,16 @@ class BackgroundServiceController implements PluginBackgroundServices {
       this.report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
       const pending = this.closeProcessScope(record).finally(() => this.starts.delete(record));
       this.starts.set(record, pending);
+    }
+  }
+
+  private installHandle(record: ServiceRecord, handle: PluginBackgroundServiceHandle): void {
+    this.handles.set(record, handle);
+    for (const lease of this.leases) {
+      const release = this.retainOne(record, handle);
+      if (release !== undefined) {
+        lease.set(record, release);
+      }
     }
   }
 
@@ -157,6 +168,13 @@ class BackgroundServiceController implements PluginBackgroundServices {
       return;
     }
     this.handles.delete(record);
+    for (const lease of this.leases) {
+      const release = lease.get(record);
+      if (release !== undefined) {
+        lease.delete(record);
+        this.releaseAll([release]);
+      }
+    }
     await this.closeHandle(record, handle);
     await this.closeProcessScope(record);
   }
@@ -165,21 +183,38 @@ class BackgroundServiceController implements PluginBackgroundServices {
     if (this.closed) {
       return () => undefined;
     }
-    const releases = [...this.handles.entries()].flatMap(([record, handle]) =>
-      this.retainOne(record, handle),
-    );
-    return () => this.releaseAll(releases);
+    const releases = new Map<ServiceRecord, () => void>();
+    for (const [record, handle] of this.handles) {
+      const release = this.retainOne(record, handle);
+      if (release !== undefined) {
+        releases.set(record, release);
+      }
+    }
+    this.leases.add(releases);
+    let active = true;
+    return () => {
+      if (!active) {
+        return;
+      }
+      active = false;
+      this.leases.delete(releases);
+      this.releaseAll([...releases.values()]);
+      releases.clear();
+    };
   }
 
-  private retainOne(record: ServiceRecord, handle: PluginBackgroundServiceHandle): (() => void)[] {
+  private retainOne(
+    record: ServiceRecord,
+    handle: PluginBackgroundServiceHandle,
+  ): (() => void) | undefined {
     if (handle.retain === undefined) {
-      return [];
+      return undefined;
     }
     try {
-      return [handle.retain()];
+      return handle.retain();
     } catch (error: unknown) {
       this.report(`[topos-host] 插件 ${record.pluginId} 后台服务占用失败：${String(error)}`);
-      return [];
+      return undefined;
     }
   }
 
@@ -222,6 +257,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
     for (const record of [...this.records].reverse()) {
       await this.stop(record);
     }
+    this.leases.clear();
   }
 }
 

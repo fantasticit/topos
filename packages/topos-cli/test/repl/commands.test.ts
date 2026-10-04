@@ -253,7 +253,7 @@ describe('插件命令的两种动作', () => {
   });
 
   it('插件命令同样逐字匹配：名字对不上仍是"未注册"，不许被吞掉', () => {
-    expect(resolveInput('/acme_Wiki 拓扑斯', table)).toMatchObject({ kind: 'unregistered' });
+    expect(resolveInput('/acme_READER 拓扑斯', table)).toMatchObject({ kind: 'unregistered' });
   });
 });
 

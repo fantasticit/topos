@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { PathResolver } from '@topos/core';
 
 import { workspaceHeroSource } from '@/runtime.js';
-import { MAX_HERO_BYTES } from '@/store.js';
+import { MAX_HERO_BYTES, readUserSkin, writeUserSkin, type StoredSkin } from '@/store.js';
 
 const roots: string[] = [];
 const resolver: PathResolver = {
@@ -57,5 +57,33 @@ describe('主题插件的工作区壁纸来源', () => {
     truncateSync(target, MAX_HERO_BYTES + 1);
 
     await expect(hero('oversized.png')).rejects.toThrow(`超过壁纸上限 ${String(MAX_HERO_BYTES)}`);
+  });
+
+  it.each([
+    ['png', 'image/png', '89504e470d0a1a0a'],
+    ['jpg', 'image/jpeg', 'ffd8ff00'],
+    ['gif', 'image/gif', '474946383961'],
+    ['bmp', 'image/bmp', '424d0000'],
+    ['webp', 'image/webp', '524946460000000057454250'],
+  ])('%s 从工作区读取、持久化再读回时保持真实媒体类型', async (ext, mediaType, hex) => {
+    const { root, hero } = fixture();
+    const bytes = Buffer.from(hex, 'hex');
+    writeFileSync(path.join(root, `hero.${ext}`), bytes);
+    const source = await hero(`hero.${ext}`);
+    const skin: StoredSkin = {
+      schemaVersion: 1,
+      id: `theme-${ext}`,
+      name: `Theme ${ext}`,
+      origin: 'user',
+      appearance: 'dark',
+      hero: `data:${source?.mediaType ?? 'missing'};base64,${Buffer.from(source?.bytes ?? []).toString('base64')}`,
+      colors: { accent: '#336699', secondary: '#557799', surface: '#101820', text: '#F0F4F8' },
+    };
+
+    expect(source?.mediaType).toBe(mediaType);
+    writeUserSkin(root, skin);
+    expect(readUserSkin(root, skin.id)?.hero).toBe(
+      `data:${mediaType};base64,${bytes.toString('base64')}`,
+    );
   });
 });

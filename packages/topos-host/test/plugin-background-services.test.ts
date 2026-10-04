@@ -313,6 +313,39 @@ describe('通用插件后台服务', () => {
     expect(closed).toEqual(['one', 'two', 'one']);
   });
 
+  it('客户端不重连时，停用再启用的新服务继承既存占用并由原 lease 释放', async () => {
+    const handles: {
+      readonly retain: ReturnType<typeof vi.fn>;
+      readonly release: ReturnType<typeof vi.fn>;
+      readonly close: ReturnType<typeof vi.fn>;
+    }[] = [];
+    const services = startPluginBackgroundServices(
+      hostWith(
+        backgroundServiceContribution(() => {
+          const release = vi.fn();
+          const handle = { retain: vi.fn(() => release), release, close: vi.fn() };
+          handles.push(handle);
+          return handle;
+        }),
+      ),
+    );
+
+    const releaseClient = services.retain();
+    await services.setEnabledPluginIds(new Set());
+    await services.setEnabledPluginIds(new Set(['@fixture/background']));
+
+    expect(handles).toHaveLength(2);
+    expect(handles[0]?.retain).toHaveBeenCalledOnce();
+    expect(handles[0]?.release).toHaveBeenCalledOnce();
+    expect(handles[1]?.retain).toHaveBeenCalledOnce();
+
+    releaseClient();
+    expect(handles[1]?.release).toHaveBeenCalledOnce();
+    await services.close();
+    expect(handles[0]?.close).toHaveBeenCalledOnce();
+    expect(handles[1]?.close).toHaveBeenCalledOnce();
+  });
+
   it('等待异步启动完成后再收场，不把 Promise 当成服务句柄', async () => {
     let resolveStart: ((handle: { close(): void }) => void) | undefined;
     const close = vi.fn();

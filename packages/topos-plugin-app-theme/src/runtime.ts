@@ -16,7 +16,7 @@ import { resolveWithinWorkspace, type Tool, type ToolExtension } from '@topos/co
 import { pluginClientAppearanceAccessOf } from '@topos/plugin-node-api';
 
 import { type AppearanceSettings, type AppThemeConfig, type HeroSource } from './config.js';
-import { heroMediaTypeOf } from './hero-media.js';
+import { heroMediaOf } from './hero-media.js';
 import { MAX_HERO_BYTES } from './store.js';
 import { createAppThemeTools } from './tools.js';
 
@@ -38,8 +38,8 @@ export function workspaceHeroSource(
     } catch {
       return undefined;
     }
-    const mediaType = heroMediaTypeOf(bytes);
-    return mediaType === undefined ? undefined : { bytes, mediaType };
+    const media = heroMediaOf(bytes);
+    return media === undefined ? undefined : { bytes, mediaType: media.mediaType };
   };
 }
 

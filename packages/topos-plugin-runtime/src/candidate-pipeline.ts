@@ -16,6 +16,7 @@ import {
   PLUGIN_ACTIVATION_ROLLBACK_FAILED,
 } from './activation-failure.js';
 import { resolvePluginGraph, type PluginDependencyIssue } from './dependency-graph.js';
+import { pluginProtocolIncompatibility } from './protocol-negotiation.js';
 
 export type PluginCandidateSource = 'bundled' | 'installed';
 
@@ -31,7 +32,10 @@ export interface PluginCandidate {
 
 export interface PluginActivationOutcome {
   readonly pluginId: string;
-  readonly state: Extract<PluginState, 'active' | 'degraded' | 'failed' | 'unavailable'>;
+  readonly state: Extract<
+    PluginState,
+    'active' | 'degraded' | 'failed' | 'incompatible' | 'unavailable'
+  >;
   readonly contributionKeys: readonly string[];
   readonly code?: string;
   readonly reason?: string;
@@ -110,9 +114,24 @@ export async function activateCandidates(
   candidates: readonly PluginCandidate[],
   options: PluginPipelineOptions = {},
 ): Promise<PluginPipelineResult> {
-  const graph = resolvePluginGraph(candidates.map((one) => one.manifest));
-  const candidatesById = new Map(candidates.map((one) => [one.manifest.id, one]));
   const outcomes = new Map<string, PluginActivationOutcome>();
+  const compatibleCandidates = candidates.filter((candidate) => {
+    const incompatibility = pluginProtocolIncompatibility(candidate.manifest);
+    if (incompatibility === undefined) {
+      return true;
+    }
+    outcomes.set(
+      candidate.manifest.id,
+      Object.freeze({
+        pluginId: candidate.manifest.id,
+        ...incompatibility,
+        contributionKeys: Object.freeze([]),
+      }),
+    );
+    return false;
+  });
+  const graph = resolvePluginGraph(compatibleCandidates.map((one) => one.manifest));
+  const candidatesById = new Map(compatibleCandidates.map((one) => [one.manifest.id, one]));
   for (const blocked of graph.blocked) {
     outcomes.set(
       blocked.pluginId,

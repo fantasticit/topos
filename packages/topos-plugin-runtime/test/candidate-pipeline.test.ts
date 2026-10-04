@@ -54,6 +54,73 @@ function candidate(source: PluginCandidate['source'], dispose: () => void): Plug
 
 describe('统一插件候选管线', () => {
   it.each(['bundled', 'installed'] as const)(
+    '%s 来源在主版本不兼容时不加载任何行为入口',
+    async (source) => {
+      const load = vi.fn(candidate(source, vi.fn()).load);
+      const incompatible: PluginCandidate = {
+        ...candidate(source, vi.fn()),
+        manifest: { ...manifest, protocol: { major: 2, minor: 0 } },
+        load,
+      };
+
+      const result = await activateCandidates([incompatible]);
+
+      expect(result.outcomes).toEqual([
+        expect.objectContaining({
+          pluginId: manifest.id,
+          state: 'incompatible',
+          code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
+        }),
+      ]);
+      expect(load).not.toHaveBeenCalled();
+    },
+  );
+
+  it('相同主版本的更高次版本继续激活', async () => {
+    const load = vi.fn(candidate('bundled', vi.fn()).load);
+    const compatible: PluginCandidate = {
+      ...candidate('bundled', vi.fn()),
+      manifest: { ...manifest, protocol: { major: 1, minor: 99 } },
+      load,
+    };
+
+    const result = await activateCandidates([compatible]);
+
+    expect(result.outcomes).toEqual([
+      expect.objectContaining({ pluginId: manifest.id, state: 'active' }),
+    ]);
+    expect(load).toHaveBeenCalledTimes(1);
+    await result.revoke();
+  });
+
+  it('协议不兼容裁决早于依赖图裁决', async () => {
+    const load = vi.fn(candidate('bundled', vi.fn()).load);
+    const incompatible: PluginCandidate = {
+      ...candidate('bundled', vi.fn()),
+      manifest: {
+        ...manifest,
+        protocol: { major: 2, minor: 0 },
+        capability: {
+          ...manifest.capability,
+          dependencies: [{ id: '@scope/missing', range: '^1.0.0', required: true }],
+        },
+      },
+      load,
+    };
+
+    const result = await activateCandidates([incompatible]);
+
+    expect(result.outcomes).toEqual([
+      expect.objectContaining({
+        pluginId: manifest.id,
+        state: 'incompatible',
+        code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
+      }),
+    ]);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it.each(['bundled', 'installed'] as const)(
     '%s 来源产生同一贡献集合与回收行为',
     async (source) => {
       const dispose = vi.fn();

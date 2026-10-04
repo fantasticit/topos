@@ -4,6 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugin-contract';
+import { requiredPluginDependencyClosure } from '@topos/plugin-runtime';
+
+import { capabilityBlocksFromManifests, capabilityEnabledSet } from '@/host-capabilities.js';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PACKAGES_ROOT = path.join(WORKSPACE_ROOT, 'packages');
@@ -57,6 +60,13 @@ interface DistributionPolicy {
 interface ManifestRecord {
   readonly directory: string;
   readonly manifest: ToposPluginManifest;
+}
+
+function packageDependenciesOf(record: ManifestRecord): Readonly<Record<string, string>> {
+  const document = JSON.parse(
+    readFileSync(path.join(PACKAGES_ROOT, record.directory, 'package.json'), 'utf8'),
+  ) as { readonly dependencies?: Readonly<Record<string, string>> };
+  return document.dependencies ?? {};
 }
 
 function textFilesIn(root: string): readonly string[] {
@@ -136,6 +146,38 @@ function providerRecords(records: readonly ManifestRecord[]): readonly ManifestR
   );
   return records.filter(({ manifest }) =>
     contributionIds(manifest.declares.consumedSlots).some((id) => connectorSlots.has(id)),
+  );
+}
+
+interface ProviderSlotDependency {
+  readonly owner: ToposPluginManifest;
+  readonly provider: ManifestRecord;
+  readonly required: boolean;
+}
+
+function providerSlotDependencies(
+  records: readonly ManifestRecord[],
+): readonly ProviderSlotDependency[] {
+  const owners = new Map<string, ToposPluginManifest>();
+  for (const { manifest } of records) {
+    for (const slot of contributionIds(manifest.declares.providedSlots)) {
+      owners.set(slot, manifest);
+    }
+  }
+  return records.flatMap((provider) =>
+    contributionIds(provider.manifest.declares.consumedSlots).flatMap((slot) => {
+      const owner = owners.get(slot);
+      if (owner === undefined) {
+        return [];
+      }
+      const dependency = provider.manifest.capability.dependencies.find(
+        (candidate) => candidate.id === owner.id,
+      );
+      if (dependency === undefined) {
+        throw new Error(`provider ${provider.manifest.id} 未声明 slot owner ${owner.id} 依赖。`);
+      }
+      return [{ owner, provider, required: dependency.required }];
+    }),
   );
 }
 
@@ -244,6 +286,72 @@ describe('provider 的平台零侵入门禁', () => {
 
     expect(providers.length).toBeGreaterThanOrEqual(8);
     expect(platformLeaks(providerIdentifiers(providers))).toEqual([]);
+  });
+
+  it('required slot owner 同时进入 provider 的运行依赖，能力状态与装载闭包保持一致', () => {
+    const distributed = distributedManifests(workspaceManifests());
+    const manifests = distributed.map(({ manifest }) => manifest);
+    const relations = providerSlotDependencies(distributed).filter((relation) => relation.required);
+    const missing = relations.flatMap(({ owner, provider }) =>
+      provider.manifest.capability.requires.includes(owner.id)
+        ? []
+        : [`${provider.manifest.id} -> ${owner.id}`],
+    );
+
+    expect(relations.length).toBeGreaterThanOrEqual(8);
+    expect(missing).toEqual([]);
+    for (const { owner, provider } of relations) {
+      expect(packageDependenciesOf(provider)[owner.id]).toBe('workspace:*');
+    }
+
+    const blocks = capabilityBlocksFromManifests(manifests);
+    for (const owner of new Set(relations.map((relation) => relation.owner))) {
+      const dependents = relations.filter((relation) => relation.owner.id === owner.id);
+      const enabledCapabilities = capabilityEnabledSet({
+        blocks,
+        env: {},
+        disabled: new Set([owner.capability.key]),
+      });
+      const requested = new Set(
+        manifests
+          .filter((manifest) => enabledCapabilities.has(manifest.capability.key))
+          .map((manifest) => manifest.id),
+      );
+      const runnable = requiredPluginDependencyClosure(manifests, requested);
+
+      for (const { provider } of dependents) {
+        expect(requested.has(provider.manifest.id)).toBe(false);
+        expect(runnable.has(provider.manifest.id)).toBe(requested.has(provider.manifest.id));
+      }
+    }
+  });
+
+  it('optional slot owner 不会被误写成 provider 的运行依赖', () => {
+    const distributed = distributedManifests(workspaceManifests());
+    const manifests = distributed.map(({ manifest }) => manifest);
+    const optional = providerSlotDependencies(distributed).filter((relation) => !relation.required);
+    const blocks = capabilityBlocksFromManifests(manifests);
+
+    expect(optional.length).toBeGreaterThan(0);
+    for (const { owner, provider } of optional) {
+      expect(packageDependenciesOf(provider)[owner.id]).toBe('workspace:*');
+      expect(provider.manifest.capability.requires).not.toContain(owner.id);
+      const enabledCapabilities = capabilityEnabledSet({
+        blocks,
+        env: {},
+        disabled: new Set([owner.capability.key]),
+      });
+      const requested = new Set(
+        manifests
+          .filter((manifest) => enabledCapabilities.has(manifest.capability.key))
+          .map((manifest) => manifest.id),
+      );
+
+      expect(requested.has(provider.manifest.id)).toBe(true);
+      expect(requiredPluginDependencyClosure(manifests, requested).has(provider.manifest.id)).toBe(
+        true,
+      );
+    }
   });
 
   /**
