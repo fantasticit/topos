@@ -36,19 +36,69 @@
     "declares": {
       "tools": [
         {
-          "id": "blackboard_write"
+          "id": "blackboard_write",
+          "title": "写入黑板",
+          "icon": {
+            "kind": "symbol",
+            "name": "notebook-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
         },
         {
-          "id": "blackboard_read"
+          "id": "blackboard_read",
+          "title": "读取黑板",
+          "icon": {
+            "kind": "symbol",
+            "name": "notebook-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
         },
         {
-          "id": "team_start"
+          "id": "team_start",
+          "title": "召集团队",
+          "icon": {
+            "kind": "symbol",
+            "name": "users-round"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
         },
         {
-          "id": "team_create"
+          "id": "team_create",
+          "title": "组建团队",
+          "icon": {
+            "kind": "symbol",
+            "name": "user-round-plus"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
         },
         {
-          "id": "expert_create"
+          "id": "expert_create",
+          "title": "新建 Agent",
+          "icon": {
+            "kind": "symbol",
+            "name": "bot"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
         }
       ],
       "prompts": [

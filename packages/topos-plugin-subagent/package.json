@@ -31,13 +31,43 @@
     "declares": {
       "tools": [
         {
-          "id": "subagent_start"
+          "id": "subagent_start",
+          "title": "派出 Agent",
+          "icon": {
+            "kind": "symbol",
+            "name": "users-round"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         },
         {
-          "id": "subagent_wait"
+          "id": "subagent_wait",
+          "title": "等待 Agent",
+          "icon": {
+            "kind": "symbol",
+            "name": "hourglass"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         },
         {
-          "id": "subagent_experts"
+          "id": "subagent_experts",
+          "title": "查看可用 Agent",
+          "icon": {
+            "kind": "symbol",
+            "name": "telescope"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         }
       ],
       "prompts": [

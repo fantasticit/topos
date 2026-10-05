@@ -4,18 +4,7 @@ import type { PluginToolDeclaration } from '@topos/plugin-contract';
 
 import { workspacePluginManifests } from '../fixtures/workspace-plugin-manifests.js';
 
-const ALLOWED_MISSING_TOOL_DESCRIPTORS = {
-  '@topos/plugin-memory': ['memory_remove', 'memory_search', 'memory_update', 'memory_write'],
-  '@topos/plugin-subagent': ['subagent_experts', 'subagent_start', 'subagent_wait'],
-  '@topos/plugin-team': [
-    'blackboard_read',
-    'blackboard_write',
-    'expert_create',
-    'team_create',
-    'team_start',
-  ],
-  '@topos/plugin-work': ['work_create', 'work_query', 'work_update', 'work_waive'],
-} as const;
+const ALLOWED_MISSING_TOOL_DESCRIPTORS = {} as const;
 
 function hasCompleteDescriptor(tool: PluginToolDeclaration): boolean {
   return tool.title !== undefined && tool.icon !== undefined && tool.presentation !== undefined;
@@ -42,7 +31,13 @@ function missingDescriptorsByOwner(): Readonly<Record<string, readonly string[]>
 describe('插件工具展示描述迁移棘轮', () => {
   it('精确记录仍需迁回 owner manifest 的工具，不允许新增或偷换欠账', () => {
     expect(missingDescriptorsByOwner()).toEqual(ALLOWED_MISSING_TOOL_DESCRIPTORS);
-    expect(Object.keys(ALLOWED_MISSING_TOOL_DESCRIPTORS)).toHaveLength(4);
-    expect(Object.values(ALLOWED_MISSING_TOOL_DESCRIPTORS).flat()).toHaveLength(16);
+    expect(
+      workspacePluginManifests().reduce(
+        (count, { manifest }) => count + manifest.declares.tools.length,
+        0,
+      ),
+    ).toBe(48);
+    expect(Object.keys(ALLOWED_MISSING_TOOL_DESCRIPTORS)).toHaveLength(0);
+    expect(Object.values(ALLOWED_MISSING_TOOL_DESCRIPTORS).flat()).toHaveLength(0);
   });
 });

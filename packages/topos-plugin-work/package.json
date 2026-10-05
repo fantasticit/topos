@@ -23,16 +23,56 @@
     "declares": {
       "tools": [
         {
-          "id": "work_create"
+          "id": "work_create",
+          "title": "任务列表",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
         },
         {
-          "id": "work_update"
+          "id": "work_update",
+          "title": "任务列表",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
         },
         {
-          "id": "work_query"
+          "id": "work_query",
+          "title": "任务列表",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
         },
         {
-          "id": "work_waive"
+          "id": "work_waive",
+          "title": "任务列表",
+          "icon": {
+            "kind": "symbol",
+            "name": "list-checks"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
         }
       ],
       "prompts": [

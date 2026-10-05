@@ -87,16 +87,56 @@
     "declares": {
       "tools": [
         {
-          "id": "memory_write"
+          "id": "memory_write",
+          "title": "写入记忆",
+          "icon": {
+            "kind": "symbol",
+            "name": "database"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
         },
         {
-          "id": "memory_search"
+          "id": "memory_search",
+          "title": "检索记忆",
+          "icon": {
+            "kind": "symbol",
+            "name": "database"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
         },
         {
-          "id": "memory_update"
+          "id": "memory_update",
+          "title": "更新记忆",
+          "icon": {
+            "kind": "symbol",
+            "name": "square-pen"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
         },
         {
-          "id": "memory_remove"
+          "id": "memory_remove",
+          "title": "删除记忆",
+          "icon": {
+            "kind": "symbol",
+            "name": "eraser"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "teal"
+          }
         }
       ],
       "prompts": [

@@ -3,6 +3,33 @@ import path from 'node:path';
 
 import { expect, it } from 'vitest';
 
+it('四件工具都声明完整展示 descriptor', async () => {
+  const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+  const manifest = JSON.parse(text).toposPlugin as {
+    readonly declares: {
+      readonly tools: readonly {
+        readonly id: string;
+        readonly title?: string;
+        readonly icon?: unknown;
+        readonly presentation?: unknown;
+      }[];
+    };
+  };
+
+  expect(
+    manifest.declares.tools.map((tool) => ({
+      id: tool.id,
+      complete:
+        tool.title !== undefined && tool.icon !== undefined && tool.presentation !== undefined,
+    })),
+  ).toEqual([
+    { id: 'memory_write', complete: true },
+    { id: 'memory_search', complete: true },
+    { id: 'memory_update', complete: true },
+    { id: 'memory_remove', complete: true },
+  ]);
+});
+
 it('记忆把工作项执行器声明为可选依赖，缺席时仍可降级激活', async () => {
   const manifest = JSON.parse(await readFile(path.join(process.cwd(), 'package.json'), 'utf8')) as {
     readonly toposPlugin: {

@@ -127,6 +127,10 @@
         动态生成 job schema。Host/CLI 已删除 lifecycle、job 端口、工具/Agent/prompt 与空 catalog 静态
         fallback。Team assignee/gate 的旧平台窄桥已由执行槽原子协调贡献取代，见 6.3 子项；Core 冻结
         事件/codec、Host 工作项 RPC/运行胶水与 App 表现层仍待迁出，因此父项保持未完成。
+  - [x] Work 四件工具的新调用展示已由 owner manifest 的完整 descriptor 统一声明；真实 Host Wire 以
+        `work_query` 验证 live/persisted receipt、owner/digest、runtime 撤销及 replay/App/UI identity，
+        并把四份 descriptor 逐项与无 receipt 的旧 v1 identity 对账。旧 fallback 与其余平台所有权仍待迁出，
+        因此 3.11d、4.6a、4.6b、6.1 与 9.2 均保持未完成。
 - [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
   - [x] 子代理的运行装配已迁入 manifest `runs` + runtime `run` contribution：平台只提供通用专家来源、
         已授信专家包与派生可写根，插件原子物化配置口袋和提示词变量，并在附件阶段从 Work 读取 lifecycle、
@@ -134,6 +138,10 @@
         agent extension fallback，Team 的派生可写根需求也由自己的 run contribution 声明。provider 释放及
         Work attachment 关闭均中断在飞子代理。Core 冻结事件兼容、Host 会话胶水和 App transcript/UI
         仍待迁出，因此 6.2 保持未完成。
+  - [x] Subagent 三件工具的新调用展示已由 owner manifest 的完整 descriptor 统一声明；真实 Host Wire
+        覆盖实际工具调用、持久 receipt、runtime 撤销与 replay/App/UI identity，并逐项守住 descriptor 与旧
+        v1 fallback 的精确等价。其余平台 runtime/UI 债务仍未迁出，因此 3.11d、4.6a、4.6b、6.2 与 9.2
+        均保持未完成。
 - [ ] 6.3 迁移 `@topos/plugin-team`；团队约束、提示词、工具和界面全部回收到插件。
   - [x] Team 的成员执行体、模型可见 assignee 与操作 gate 由同一个 `WORK_EXECUTOR_SLOT` handle 原子贡献；
         Work owner 按槽顺序聚合、校验并保护 provider generation，纯空 provider 不形成运行依赖，关闭仍逆序
@@ -146,6 +154,10 @@
         ready 后分别 fail closed，运行期回调、槽租约与附件 drain 均绑定精确所有者代际。
         真实 Host/CLI Wire 覆盖选中、停用、空 catalog 与残留 Team 配置。Core member codec、
         Host team/session/RPC、App 页面/store/DTO 与配置兼容仍待迁出，因此父项保持未完成。
+  - [x] Team 五件工具的新调用展示已由 owner manifest 的完整 descriptor 统一声明；真实 Host Wire 以
+        `team_start` 验证 live/persisted receipt、owner/digest、runtime 撤销及 replay/App/UI identity，
+        五份 descriptor 均与旧 v1 identity 独立对账。旧 fallback 与其余平台所有权仍待迁出，因此
+        3.11d、4.6a、4.6b、6.3 与 9.2 均保持未完成。
 - [ ] 6.4 迁移 `@topos/plugin-workflow`；流程实例化与指派依赖通过插件槽解析。
   - [x] `workflow list/show` 已迁入插件 manifest `cliCommands` 与 `cli-command` 贡献；argv 解析、帮助、诊断和
         工作区读取均由 owner 实现，CLI 删除静态参数、分派、帮助和资产读取分支。真实 catalog Wire 证明
@@ -218,6 +230,11 @@
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法
         `UNKNOWN_METHOD`。Core event/projector/scope path、Host 模型端口/后台整理与持久化组合、App 页面/store、
         CLI/Host prompt/config 及 Desktop 产物引用仍待迁出，因此 6.5 保持未完成。
+  - [x] Memory 四件工具的新调用展示已由 owner manifest 的完整 descriptor 统一声明；真实 Host Wire 以
+        `memory_search` 验证 live/persisted receipt、owner/digest、runtime 撤销及 replay/App/UI identity，
+        四份 descriptor 均与旧 v1 identity 独立对账。至此真实 manifest 工具 descriptor 门禁由 4 个 owner、
+        16 件工具收紧为 0 个 owner、0 件工具；旧 fallback 与其余平台所有权仍待迁出，因此 3.11d、4.6a、
+        4.6b、6.5 与 9.2 均保持未完成。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
   - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
         `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，
