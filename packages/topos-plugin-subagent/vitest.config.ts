@@ -14,6 +14,10 @@ export default defineConfig({
     alias: {
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
+      '@topos/core/observability': path.resolve(
+        __dirname,
+        '../topos-core/src/observability/index.ts',
+      ),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
       '@topos/plugin-work/node': path.resolve(__dirname, '../topos-plugin-work/src/node/index.ts'),

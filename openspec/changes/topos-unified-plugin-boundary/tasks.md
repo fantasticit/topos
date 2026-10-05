@@ -158,6 +158,13 @@
         覆盖实际工具调用、持久 receipt、runtime 撤销与 replay/App/UI identity，并逐项守住 descriptor 与旧
         v1 fallback 的精确等价。其余平台 runtime/UI 债务仍未迁出，因此 3.11d、4.6a、4.6b、6.2 与 9.2
         均保持未完成。
+  - [x] `subagent.report` 的观察回放字段解释已迁回 Subagent owner：事件 descriptor 同时登记模型投影与
+        `replayEntry`，逐字搬运已记录的 `text/subagentId/status/expert`，不复制结构化 `locator`；Core 的
+        observability replay fold 删除专用 switch，owner 缺席时只保留 `other` 中性事实。真实 Host catalog
+        Wire 对同一形状日志验证空 catalog、active owner 与 runtime 撤销三态。删除 descriptor 的
+        `replayEntry` 后 `plugin-entry.test.ts` 1/1 精确变红；临时恢复 Core 旁路后 Acceptance 目标 Wire
+        1/1 精确变红，两处均逐字节恢复。Core 冻结 v1 事件类型/codec 与会话→AgentEvent 重放投影、Host
+        会话胶水、App 卡片/reducer、平台测试与三工具 legacy fallback 仍待迁出，因此 6.2 保持未完成。
 - [ ] 6.3 迁移 `@topos/plugin-team`；团队约束、提示词、工具和界面全部回收到插件。
   - [x] Team 的成员执行体、模型可见 assignee 与操作 gate 由同一个 `WORK_EXECUTOR_SLOT` handle 原子贡献；
         Work owner 按槽顺序聚合、校验并保护 provider generation，纯空 provider 不形成运行依赖，关闭仍逆序

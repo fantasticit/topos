@@ -385,15 +385,6 @@ function finalEntryOf(
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
 ): ReplayEntry {
   switch (event.type) {
-    case 'subagent.report':
-      return {
-        ...base,
-        kind: 'subagent-report',
-        text: event.text,
-        subagentId: event.subagentId,
-        status: event.status,
-        ...(event.expert === undefined ? {} : { expert: event.expert }),
-      };
     case 'member.wakeup':
       return {
         ...base,

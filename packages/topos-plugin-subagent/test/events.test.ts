@@ -19,7 +19,7 @@ import {
 import { isModelVisible } from '@core/session/types';
 import type { SubagentReportEvent } from '@core/session/types';
 
-import { SUBAGENT_REPORT_EVENT, projectSubagentReport } from '@/events';
+import { SUBAGENT_REPORT_EVENT, projectSubagentReport, subagentReportReplayEntry } from '@/events';
 import { renderSubagentReport } from '@/report';
 
 /** 一条**真实形状**的样本：正文由 `renderSubagentReport` 产出，与产线一模一样。 */
@@ -62,6 +62,42 @@ describe('子代理报告的投影规则', () => {
 
   it('纯函数：同一个事件投两次逐字相同', () => {
     expect(projectSubagentReport(SAMPLE)).toEqual(projectSubagentReport(SAMPLE));
+  });
+
+  it('观察面保留已落盘全文，但不把结构化定位符复制到诊断条目', () => {
+    const text = renderSubagentReport({
+      id: 's-1',
+      status: 'completed',
+      summary: '超时是 30 秒。',
+      expert: 'scout',
+      locator: 'blob:sha256:report',
+    });
+    const event: SubagentReportEvent = {
+      ...SAMPLE,
+      text,
+      locator: 'blob:sha256:report',
+    };
+
+    expect(subagentReportReplayEntry(event)).toEqual({
+      kind: 'subagent-report',
+      text,
+      subagentId: 's-1',
+      status: 'completed',
+      expert: 'scout',
+    });
+    const withoutExpert: SubagentReportEvent = {
+      type: event.type,
+      text: event.text,
+      subagentId: event.subagentId,
+      status: event.status,
+      ...(event.locator === undefined ? {} : { locator: event.locator }),
+    };
+    expect(subagentReportReplayEntry(withoutExpert)).toEqual({
+      kind: 'subagent-report',
+      text,
+      subagentId: 's-1',
+      status: 'completed',
+    });
   });
 
   it('没有 expert 时仍是一条模型可见的合法事件——专家本来就可以不点', () => {

@@ -13,6 +13,7 @@
  * 事件的 `text` 字段，这里一个字都不拼。
  */
 import type { ModelVisibleProjector, Projection, SubagentReportEvent } from '@topos/core/extension';
+import type { ReplayEntryContent } from '@topos/core/observability';
 
 /** 线上类型。**导出成常量**：注册点与用例引它，不各抄一遍字面量。 */
 export const SUBAGENT_REPORT_EVENT = 'subagent.report';
@@ -24,3 +25,14 @@ export const projectSubagentReport: ModelVisibleProjector<SubagentReportEvent> =
   role: 'user',
   content: [{ kind: 'text', text: event.text }],
 });
+
+/** 观察面搬运日志里的公开事实；定位符若已写进正文则保留，但不再复制结构化字段。 */
+export function subagentReportReplayEntry(event: SubagentReportEvent): ReplayEntryContent {
+  return {
+    kind: 'subagent-report',
+    text: event.text,
+    subagentId: event.subagentId,
+    status: event.status,
+    ...(event.expert === undefined ? {} : { expert: event.expert }),
+  };
+}

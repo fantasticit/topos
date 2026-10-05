@@ -966,14 +966,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       { kind: 'memory', seq: 2, scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
       { kind: 'other', seq: 3, eventType: 'work.injected' },
       { kind: 'user', seq: 4, text: '看这张图', attachments: 1 },
-      {
-        kind: 'subagent-report',
-        seq: 5,
-        text: '',
-        subagentId: 'a1',
-        status: 'failed',
-        expert: 'research',
-      },
+      { kind: 'other', seq: 5, eventType: 'subagent.report' },
     ]);
   });
 });
