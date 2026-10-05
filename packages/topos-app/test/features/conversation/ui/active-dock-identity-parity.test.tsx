@@ -116,23 +116,4 @@ describe('身份对拍：卡片与面板对同一行给出同一份图标 + 色�
     // 两位成员的身份不能撞车——否则"各有各的颜色"这句话本身就没有区分力。
     expect(cardA).not.toEqual(cardB);
   });
-
-  it('流程：与卡片同一份固定身份', () => {
-    const row: GuiRow = {
-      id: 'workflow-1',
-      kind: 'workflow',
-      seq: 1,
-      frozen: false,
-      name: '发布流程',
-      status: 'running',
-    };
-    const { container: cardRoot, unmount } = render(<ProcessCard row={row} />);
-    const cardIdentity = identityOf(cardRoot, '[data-row="workflow"]');
-    unmount();
-
-    const { container: dockRoot } = render(<ActiveDock rows={[row]} />);
-    const dockIdentity = identityOf(dockRoot, '[data-dock-row="workflow-1"]');
-
-    expect(dockIdentity).toEqual(cardIdentity);
-  });
 });

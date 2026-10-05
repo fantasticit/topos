@@ -42,8 +42,8 @@ function findRowAnchor(rowId: string): Element | null {
  * 内部每一行的 `data-dock-target` 跟着卸载（`ProcessShell.tsx` 的
  * `{open ? content : null}`），但卡片自己的节点不卸载，`TaskListCard.tsx` 在它
  * 的外层节点上留了一份 `data-dock-card-tasks`（这张卡装着哪些行标识，逗号分隔）。
- * `subagent`/`workflow` 的锚点直接挂在卡片自己的节点上（折叠只影响卡片内部详情
- * 区，锚点在外层不受影响），`TeamBoard` 干脆不折叠——三者都不需要这一档。
+ * `subagent` 的锚点直接挂在卡片自己的节点上（折叠只影响卡片内部详情区，锚点在
+ * 外层不受影响），`TeamBoard` 干脆不折叠——两者都不需要这一档。
  */
 function findTaskCardAnchor(rowId: string): Element | null {
   const cards = document.querySelectorAll('[data-dock-card-tasks]');

@@ -198,6 +198,13 @@
         四处官方包引用已换成带声明式展示身份的同形合成插件，原有 enabled/locked 行为继续由通用用例覆盖。该旧路由
         没有生产导航或动作入口，因此本片无可见界面变化，不新增 UX 初稿；App 转录与活动兼容仍待迁出，6.4 与
         3.11 均保持未完成。
+  - [x] App 已删除不可达的 `GuiRow.kind = 'workflow'` 类型、`work.focus` 过滤、ProcessCard/转录分组、活动面板、
+        身份与类别词分支，并清除只靠手工造行存在的测试和 Gallery 流程卡；递归门禁只禁止 conversation 生产源码中的
+        独立 `workflow` 字符串字面量，不误杀 `workflow_*` 工具或 `useExternalWorkflow`。实时帧覆盖
+        `workflow_list/load/start`，历史链从 `replayEvents` 经日志本、`applyFrame` 到 `ProcessCard`，均证明成功调用仍是
+        `frozen` 且无 `status` 的工具行。Work 的 `origin.kind = 'workflow'`、三枚工具的标题/图标/色调/摘要与
+        `AgentIcon.workflow` 均保留。该分支没有生产入口，本片无可见界面变化，不新增 UX 初稿；Core 历史迁移注释与
+        CLI 所有权门禁仍保留平台静态引用，因此 6.4 与 3.11 均保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法

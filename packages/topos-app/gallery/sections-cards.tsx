@@ -4,10 +4,10 @@ import { LIBRARY, row } from './fixtures.js';
 import { Pane, type Section } from './pane.js';
 
 const TASK_ROWS: readonly GuiRow[] = [
-  row('task', { id: 'task-1', preview: '读一遍 transcript-model 的九条投影分支', status: 'done' }),
+  row('task', { id: 'task-1', preview: '读一遍 transcript-model 的投影分支', status: 'done' }),
   row('task', {
     id: 'task-2',
-    preview: '把九类行的渲染路径列成矩阵',
+    preview: '把各类行的渲染路径列成矩阵',
     status: 'in_progress',
     focused: true,
     frozen: false,
@@ -29,7 +29,7 @@ const TASK_ROWS: readonly GuiRow[] = [
   }),
   row('task', {
     id: 'task-5',
-    preview: '确认要不要把 workflow 那条渲染分支删掉',
+    preview: '确认要不要补一条 replay 接线用例',
     status: 'blocked',
     blockedKind: 'awaiting-user',
     assignee: 'user',
@@ -84,13 +84,13 @@ const REQUEST_ROWS: readonly GuiRow[] = [
   row('request', {
     id: 'req-4',
     requestType: 'input',
-    preview: '这次要不要连带把 workflow 那条渲染分支删掉？',
+    preview: '这次要不要连带补一条 replay 接线用例？',
     choiceIds: ['keep', 'drop'],
   }),
   row('request', {
     id: 'req-5',
     requestType: 'input',
-    preview: '这次要不要连带把 workflow 那条渲染分支删掉？',
+    preview: '这次要不要连带补一条 replay 接线用例？',
     choiceIds: ['keep', 'drop'],
   }),
   row('request', { id: 'req-6', requestType: 'input', preview: '要我顺手把 e2e 也跑一遍吗？' }),
@@ -101,7 +101,7 @@ const REQUEST_ROWS: readonly GuiRow[] = [
 export function cardSections(): readonly Section[] {
   return [
     {
-      no: '08',
+      no: '07',
       id: 'tasks',
       title: '任务列表卡',
       note: (
@@ -119,7 +119,7 @@ export function cardSections(): readonly Section[] {
           node: (
             <Pane
               rows={[
-                row('task', { id: 'task-a', preview: '把九类行列成矩阵', status: 'done' }),
+                row('task', { id: 'task-a', preview: '把各类行列成矩阵', status: 'done' }),
                 row('task', { id: 'task-b', preview: '跑一遍变异检验', status: 'done' }),
                 row('task', {
                   id: 'task-c',
@@ -133,7 +133,7 @@ export function cardSections(): readonly Section[] {
       ],
     },
     {
-      no: '09',
+      no: '08',
       id: 'request',
       title: '请求卡 · 独立成行',
       note: (
@@ -150,7 +150,7 @@ export function cardSections(): readonly Section[] {
               pending={['req-1', 'req-2', 'req-4']}
               outcomes={{
                 'req-3': 'rejected',
-                'req-5': { status: 'answered', value: '先留着，等投影把 workflow 补上' },
+                'req-5': { status: 'answered', value: '一起补上 replay 接线用例' },
                 'req-6': 'unavailable',
                 'req-7': 'cancelled',
               }}
@@ -161,7 +161,7 @@ export function cardSections(): readonly Section[] {
       ],
     },
     {
-      no: '10',
+      no: '09',
       id: 'request-nested',
       title: '请求卡 · 挂在工具行下',
       note: (
@@ -200,7 +200,7 @@ export function cardSections(): readonly Section[] {
       ],
     },
     {
-      no: '11',
+      no: '10',
       id: 'notice',
       title: '提示与报错',
       note: (
@@ -253,7 +253,7 @@ export function cardSections(): readonly Section[] {
       ],
     },
     {
-      no: '12',
+      no: '11',
       id: 'artifact',
       title: '产物卡',
       note: (

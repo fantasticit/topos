@@ -1,9 +1,9 @@
 /**
- * **四类共用同一套卡片语法。**
+ * **三类共用同一套卡片语法。**
  *
- * 面板此前是一个扁平模板：图标、标题、徽章、状态词挤在同一行，四类套同一份。这一轮
- * 改成一条条目一张卡，四类填的是**同一组格子、位置恒定**——「扫一眼就知道去哪儿找
- * 状态」是这次的验收判据之一，而那句话只有在四类的槽位顺序一致时才成立。
+ * 面板此前是一个扁平模板：图标、标题、徽章、状态词挤在同一行，三类套同一份。这一轮
+ * 改成一条条目一张卡，三类填的是**同一组格子、位置恒定**——「扫一眼就知道去哪儿找
+ * 状态」是这次的验收判据之一，而那句话只有在三类的槽位顺序一致时才成立。
  *
  * 判据一律落在 `data-*` 与**结构顺序**上，不断言文案、不断言样式（CLAUDE.md；
  * `topos/no-presentation-assertion` 机检着这条）。措辞改动靠人读，不靠断言。
@@ -56,7 +56,7 @@ function cardsOf(): readonly Element[] {
   return [...document.querySelectorAll('[data-active-dock-list] > [data-dock-kind]')];
 }
 
-const fourKinds: readonly GuiRow[] = [
+const threeKinds: readonly GuiRow[] = [
   { id: 'task-t1', kind: 'task', seq: 1, frozen: false, preview: '注册插件', status: 'blocked' },
   {
     id: 'subagent-s1',
@@ -75,14 +75,6 @@ const fourKinds: readonly GuiRow[] = [
     expert: 'researcher',
     status: 'running',
   },
-  {
-    id: 'workflow-1',
-    kind: 'workflow',
-    seq: 4,
-    frozen: false,
-    name: '发布流程',
-    status: 'running',
-  },
 ];
 
 function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): WorkItemView {
@@ -95,25 +87,24 @@ function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): Wor
   };
 }
 
-describe('活动面板：四类共用一套卡片语法', () => {
-  it('四类各占一张卡，卡上标着自己是哪一类', () => {
-    render(<ActiveDock rows={fourKinds} />);
+describe('活动面板：三类共用一套卡片语法', () => {
+  it('三类各占一张卡，卡上标着自己是哪一类', () => {
+    render(<ActiveDock rows={threeKinds} />);
     expect(cardsOf().map((card) => card.getAttribute('data-dock-kind'))).toEqual([
       'task',
       'subagent',
       'member',
-      'workflow',
     ]);
   });
 
   /**
-   * **这条是本轮的主断言。** 四类的槽位顺序必须逐字相同——身份章、主标题、类别、
+   * **这条是本轮的主断言。** 三类的槽位顺序必须逐字相同——身份章、主标题、类别、
    * 状态。任何一类把状态挪到别处、或漏掉类别那一格，这里当场红。
    */
-  it('四类的槽位顺序完全一致，状态恒在同一处', () => {
-    render(<ActiveDock rows={fourKinds} />);
+  it('三类的槽位顺序完全一致，状态恒在同一处', () => {
+    render(<ActiveDock rows={threeKinds} />);
     const orders = cardsOf().map(slotOrderOf);
-    expect(orders).toHaveLength(4);
+    expect(orders).toHaveLength(3);
     for (const order of orders) {
       expect(order).toEqual([
         'data-dock-row-avatar',
@@ -125,7 +116,7 @@ describe('活动面板：四类共用一套卡片语法', () => {
   });
 
   it('执行者那枚徽章插在类别与状态之间，不打乱其余槽位', () => {
-    render(<ActiveDock rows={[{ ...(fourKinds[0] as GuiRow), assignee: 'job' }]} />);
+    render(<ActiveDock rows={[{ ...(threeKinds[0] as GuiRow), assignee: 'job' }]} />);
     expect(slotOrderOf(cardsOf()[0] as Element)).toEqual([
       'data-dock-row-avatar',
       'data-dock-row-title',
@@ -208,7 +199,7 @@ describe('活动面板：抬头与无障碍名', () => {
    * 十一份面板用例一条都不红。
    */
   it('面板有一个非空的抬头', () => {
-    render(<ActiveDock rows={fourKinds} />);
+    render(<ActiveDock rows={threeKinds} />);
     const heading = document.querySelector('[data-active-dock] [data-dock-heading]');
     expect(heading).not.toBeNull();
     expect((heading?.textContent ?? '').trim().length).toBeGreaterThan(0);
@@ -216,7 +207,7 @@ describe('活动面板：抬头与无障碍名', () => {
 
   /** 工作项树还没发来基线帧时进度那一格不摆，但抬头照样在——那一格答的不是进度。 */
   it('没有进度可报时抬头仍然在', () => {
-    render(<ActiveDock rows={fourKinds} />);
+    render(<ActiveDock rows={threeKinds} />);
     expect(document.querySelector('[data-dock-progress]')).toBeNull();
     expect(document.querySelector('[data-dock-heading]')).not.toBeNull();
   });
@@ -231,7 +222,7 @@ describe('活动面板：抬头与无障碍名', () => {
       configurable: true,
       value: 800,
     });
-    render(<ActiveDock rows={fourKinds} />);
+    render(<ActiveDock rows={threeKinds} />);
     const badge = document.querySelector('[data-active-dock-badge]');
     const label = badge?.getAttribute('aria-label') ?? '';
     expect(label.length).toBeGreaterThan(0);
@@ -244,7 +235,7 @@ describe('活动面板：抬头与无障碍名', () => {
       configurable: true,
       value: 800,
     });
-    render(<ActiveDock rows={fourKinds} />);
+    render(<ActiveDock rows={threeKinds} />);
     fireEvent.click(document.querySelector('[data-active-dock-badge]') as HTMLElement);
     const collapse = document.querySelector('[data-active-dock-collapse]');
     expect((collapse?.getAttribute('aria-label') ?? '').length).toBeGreaterThan(0);
@@ -256,7 +247,7 @@ describe('活动面板：抬头与无障碍名', () => {
       configurable: true,
       value: 1440,
     });
-    render(<ActiveDock rows={fourKinds} />);
+    render(<ActiveDock rows={threeKinds} />);
 
     const collapse = document.querySelector('[data-active-dock-collapse]');
     expect(collapse).not.toBeNull();

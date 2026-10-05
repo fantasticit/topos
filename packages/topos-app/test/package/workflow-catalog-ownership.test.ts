@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const sourceRoot = path.resolve(import.meta.dirname, '../../src');
 const packageRoot = path.resolve(import.meta.dirname, '../..');
+const conversationRoot = path.join(sourceRoot, 'features/conversation');
 const dataPlaneRoots = [
   path.join(sourceRoot, 'features/launchpad/data'),
   path.join(sourceRoot, 'features/launchpad/model/asset-types.ts'),
@@ -42,6 +43,16 @@ function matchingFiles(files: readonly string[], pattern: RegExp): readonly stri
 }
 
 describe('Workflow catalog 的 App 数据面所有权', () => {
+  it('conversation 生产源码不再保留 workflow 行分类或渲染分支', () => {
+    expect(
+      sourceFiles(conversationRoot).flatMap((file) =>
+        /(['"])workflow\1/u.test(readFileSync(file, 'utf8'))
+          ? [path.relative(sourceRoot, file)]
+          : [],
+      ),
+    ).toEqual([]);
+  });
+
   it('不再静态拥有 Workflow catalog、RPC 或状态投影', () => {
     expect(
       violationsOf(/workflow\.(?:list|read|write|remove)|\bworkflows\b|['"]workflow['"]/u),

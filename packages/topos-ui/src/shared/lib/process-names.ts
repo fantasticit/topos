@@ -108,7 +108,6 @@ export const TASK_LIST_LABEL = '任务列表';
 export const PROCESS_KIND_LABELS: Readonly<Record<string, string>> = {
   subagent: '子代理',
   member: '成员',
-  workflow: '流程',
 };
 
 /**

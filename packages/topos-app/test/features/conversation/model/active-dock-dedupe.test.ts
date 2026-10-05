@@ -20,10 +20,6 @@
  * 两行的**行标识本来就不同**（一个 `task-w1`、一个 `member::阿岚::w1`）——按它去重等于
  * 没去重。判据必须是它们指向的**工作项标识**。
  *
- * ## `workflow` 是刻意的例外
- *
- * 流程行不是工作项，`workIdOfRow` 对它回 `undefined`。拿 `undefined` 当键去重会把一屏
- * 流程合并成一条——那是比重复更糟的丢失。所以去重只对**认得出工作项标识**的行生效。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -51,17 +47,6 @@ function memberRow(member: string, workId: string, status: string): GuiRow {
     expert: 'researcher',
     preview: '核对财报口径',
     status,
-  } as GuiRow;
-}
-
-function workflowRow(id: string): GuiRow {
-  return {
-    id,
-    kind: 'workflow',
-    seq: 3,
-    frozen: false,
-    preview: '发布流程',
-    status: 'running',
   } as GuiRow;
 }
 
@@ -99,15 +84,6 @@ describe('面板对同一个工作项只出一条', () => {
 
   it('指向不同工作项的两行各自出一条', () => {
     const view = activeDockViewOf([taskRow('w1', 'in_progress'), taskRow('w2', 'in_progress')], []);
-
-    expect(view.items).toHaveLength(2);
-  });
-
-  /**
-   * **流程行不是工作项，不参与去重。** 拿 `undefined` 当键会把它们合并成一条。
-   */
-  it('多条流程行照旧各出一条', () => {
-    const view = activeDockViewOf([workflowRow('wf-1'), workflowRow('wf-2')], []);
 
     expect(view.items).toHaveLength(2);
   });

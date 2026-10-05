@@ -260,7 +260,7 @@ describe('产物跟着轮次走', () => {
 describe('任务清单跟着轮次走', () => {
   const item = (patch: Record<string, unknown> = {}) => ({
     id: 'w1',
-    title: '把九类行列成矩阵',
+    title: '把各类行列成矩阵',
     status: 'in_progress',
     ...patch,
   });

@@ -53,7 +53,7 @@ const DOCK_PANEL_NAME = '活动面板';
 /**
  * 一条活跃条目的图标 / 色调。
  *
- * `subagent` / `member` / `workflow` 走 `processIdentityOf`——与转录卡片同一个
+ * `subagent` / `member` 走 `processIdentityOf`——与转录卡片同一个
  * 函数、同一份输入（`name`/`expert` 从 `GuiRow` 原样透传到 `DockItem`），保证面板
  * 与卡片对同一行给出同一份身份（design.md D5）。此前按 `kind` 取一档固定身份，
  * 同一个「调研员」在面板上是 violet/users-round、卡片上是 cyan/telescope，
@@ -362,8 +362,7 @@ function DockProgressBar(props: { done: number; total: number }) {
  *
  *  - `tree` 是当前会话那棵**工作项树的完整投影**——进度的分母、依赖的两端、以及这条
  *    会话一行都没建过的项，只有它说得出。它不是「第二份渲染」，是**第一份事实**。
- *  - `rows` 仍然要：`workflow` 那一档不是工作项，而成员名与专家名刻意没有上线，
- *    身份（图标 / 色调）只有转录行手里有。
+ *  - `rows` 仍然要：成员名与专家名刻意没有上线，身份（图标 / 色调）只有转录行手里有。
  *
  * 仍然成立的两条：**自己不订阅任何东西**（纯派生，切会话换一份入参即可），
  * **不实现任何卡片内容**（黑板正文、`detail`、收场原因、产物一律只在转录里，D6）。
@@ -383,7 +382,7 @@ function GenericDock(props: {
   const tree = props.tree ?? NO_TREE;
   const view = useMemo(() => activeDockViewOf(props.rows, tree), [props.rows, tree]);
   const items = props.activeOnly
-    ? view.items.filter((item) => item.status === 'in_progress' || item.kind === 'workflow')
+    ? view.items.filter((item) => item.status === 'in_progress')
     : view.items;
   const narrow = useIsNarrowViewport(NARROW_BREAKPOINT_PX);
   const [expanded, setExpanded] = useExpandedDockState(items);

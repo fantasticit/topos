@@ -152,17 +152,6 @@ describe('活动面板：两个来源按工作项标识对齐，一项只出一�
     expect(byRowId(activeDockViewOf(rows, tree).items, 'task-t1')?.assignee).toBe('user');
   });
 
-  it('流程行不是工作项，树里没有它也照样进面板', () => {
-    const rows = [
-      rowOf({ id: 'workflow-1', kind: 'workflow', name: '发布流程', status: 'running' }),
-    ];
-    const items = activeDockViewOf(rows, [itemOf({ id: 't1' })]).items;
-    expect(items.map((item) => [item.kind, item.workId])).toEqual([
-      ['workflow', undefined],
-      ['task', 't1'],
-    ]);
-  });
-
   it('见过的按转录顺序在前，没见过的按树的顺序接在后面', () => {
     const tree = [itemOf({ id: 'w-1', scope: 'workspace' }), itemOf({ id: 't1' })];
     const rows = [rowOf({ id: 'task-t1', kind: 'task', preview: '本轮的活', status: 'pending' })];

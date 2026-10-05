@@ -1,7 +1,7 @@
 /**
  * 活跃条目从转录行**派生**，不是第二份状态（design.md D1）。
  *
- * 判据两条都要成立：`kind ∈ {task, subagent, member, workflow}`，且 `status` 不是
+ * 判据两条都要成立：`kind ∈ {task, subagent, member}`，且 `status` 不是
  * 终态（复用 `process-names.ts` 的 `isDoneStatus`，不另写状态表）。`status` 缺席
  * 算未完成——见 `openspec/changes/topos-active-dock/specs/topos-desktop/spec.md`
  * 「活跃条目从转录行派生」一节。
@@ -57,10 +57,9 @@ describe('活跃条目从转录行派生', () => {
     expect(activeDockItemsOf(rows)).toEqual([]);
   });
 
-  it('member 与 workflow 同样按这两条判据收录', () => {
+  it('member 同样按这两条判据收录', () => {
     const rows: readonly GuiRow[] = [
       rowOf({ id: 'member-1', kind: 'member', name: '侦查手', status: 'running' }),
-      rowOf({ id: 'workflow-1', kind: 'workflow', name: '发布流程', status: 'done' }),
     ];
     const items = activeDockItemsOf(rows);
     expect(items.map((item) => item.rowId)).toEqual(['member-1']);

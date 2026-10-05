@@ -76,11 +76,11 @@ function transcript(): TranscriptState {
     frame(7, {
       type: 'work.delta',
       added: [
-        { id: 'w1', title: '把九类行的渲染路径列成矩阵', status: 'in_progress', assignee: 'self' },
+        { id: 'w1', title: '把各类行的渲染路径列成矩阵', status: 'in_progress', assignee: 'self' },
         { id: 'w2', title: '夜里跑一遍完整 e2e', status: 'in_progress', assignee: 'job' },
         {
           id: 'w3',
-          title: '确认要不要删 workflow 分支',
+          title: '确认要不要补 replay 接线',
           status: 'blocked',
           assignee: 'user',
           blocked: { kind: 'awaiting-user' },
@@ -520,7 +520,7 @@ const SESSIONS: AppState['sessions'] = [
     workspaceId: WORKSPACE,
     phase: 'needs-input',
     pendingRequests: [],
-    title: '要不要删 workflow 分支',
+    title: '要不要补 replay 接线',
     createdAt: Date.parse('2026-09-07T20:58:00+08:00'),
   },
   {

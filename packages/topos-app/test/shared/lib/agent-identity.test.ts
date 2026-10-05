@@ -213,11 +213,9 @@ describe('行身份', () => {
     expect(AGENT_TONES).toContain(identity.tone);
   });
 
-  it('工具行走工具身份，思考与流程各有自己的一档', () => {
+  it('工具行走工具身份，思考有自己的一档', () => {
     expect(processIdentityOf({ kind: 'tool', name: 'Bash' })).toEqual(toolIdentityOf('Bash'));
-    expect(processIdentityOf({ kind: 'think' }).tone).not.toBe(
-      processIdentityOf({ kind: 'workflow' }).tone,
-    );
+    expect(processIdentityOf({ kind: 'think' }).tone).not.toBe(toolIdentityOf('Bash').tone);
   });
 });
 

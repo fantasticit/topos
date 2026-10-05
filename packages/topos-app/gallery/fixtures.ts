@@ -30,19 +30,17 @@ export function pendingOf(ids: readonly string[]): UiSession['pendingRequests'] 
   })) as UiSession['pendingRequests'];
 }
 
-export const MARKDOWN_BODY = `我把转录渲染层过了一遍，**三处**和设计文档对不上。
+export const MARKDOWN_BODY = `我把转录渲染层过了一遍，**两处**和设计文档对不上。
 
 ## 结论
 
-1. \`workflow\` 这一类行**全仓没有产生点**——类型、渲染分支、删除逻辑都在，就是没人造它。
-2. 工具行不带 \`status\`，于是「运行中」只对子代理与任务项生效。
-3. 提示合并只发生在**连续**的同码行之间，中间夹一段正文就会重新计数。
+1. 工具行不带 \`status\`，于是「运行中」只对子代理与任务项生效。
+2. 提示合并只发生在**连续**的同码行之间，中间夹一段正文就会重新计数。
 
 | 行类型 | 产生点 | 渲染 |
 | --- | --- | --- |
 | \`tool\` | \`upsertTool\` | ProcessCard |
 | \`subagent\` | \`applySubagent\` | ProcessCard |
-| \`workflow\` | 无 | ProcessCard |
 
 \`\`\`ts
 // 判据是行，不是相位：子代理跑在别处，父运行早早就收尾了。
@@ -93,9 +91,9 @@ sequenceDiagram
 
 细则见 \`openspec/changes/topos-core-foundation/design.md\`。`;
 
-export const THINK_BODY = `用户要的是"所有消息卡片"，那就得先把行的种类数清楚：\`text\` / \`think\` / \`tool\` / \`task\` / \`subagent\` / \`workflow\` / \`request\` / \`notice\` / \`unknown\`，九类。
+export const THINK_BODY = `用户要的是"所有消息卡片"，那就得先看清各类转录行怎样进入通用渲染链。
 
-但九类不等于九张卡：\`task\` 会被 \`groupTasks\` 收成一张清单卡，\`request\` 有挂在工具行下和独立成行两种位置，\`notice\` 按级别分块与行两种形态。真正要审查的是这些**组合**。`;
+行类型不等于卡片数量：\`task\` 会被 \`groupTasks\` 收成一张清单卡，\`request\` 有挂在工具行下和独立成行两种位置，\`notice\` 按级别分块与行两种形态。真正要审查的是这些**组合**。`;
 
 export const BASH_OUTPUT = `$ pnpm -C packages/topos-app test
  RUN  v2.1.9 /Users/dev/topos/packages/topos-app
@@ -109,9 +107,9 @@ export const BASH_OUTPUT = `$ pnpm -C packages/topos-app test
  Test Files  1 failed | 2 passed (3)
       Tests  1 failed | 53 passed (54)`;
 
-export const GREP_OUTPUT = `src/transcript-model.ts:9:  'text' | 'think' | 'tool' | 'task' | 'subagent' | 'workflow' | ...
-src/transcript-model.ts:429:    .filter((row) => row.kind !== 'workflow')
-src/ProcessCard.tsx:97:  if (row.kind === 'workflow') {`;
+export const GREP_OUTPUT = `src/transcript-types.ts:4:export type GuiRowKind =
+src/AppTranscript.tsx:1033:const PROCESS_KINDS = new Set(['think', 'tool', 'subagent']);
+src/ProcessCard.tsx:26:export function ProcessCard(props: {`;
 
 export const READ_OUTPUT = `\`\`\`ts
 export function defaultOpenOf(row: {
@@ -122,9 +120,8 @@ export function defaultOpenOf(row: {
 }
 \`\`\``;
 
-export const SUBAGENT_REPORT = `审完了。**转录层没有致命缺陷**，但有两笔欠账值得记：
+export const SUBAGENT_REPORT = `审完了。**转录层没有致命缺陷**，但有一笔欠账值得记：
 
-- \`workflow\` 行无产生点，那条渲染分支从来没被执行过；
 - 产物卡只挂在**最后一个**助手块上，中途产出的文件在历史里看不见。
 
 详细清单落在 \`review-transcript.md\`。`;
@@ -202,12 +199,6 @@ export const SKILLS: readonly ListedAsset[] = [
   },
   { name: 'research', description: '把一个模糊问题查清楚并给出有依据的结论。' },
   { name: 'no-desc-skill' },
-];
-
-export const WORKFLOWS: readonly ListedAsset[] = [
-  { name: 'release-check' },
-  { name: 'nightly-audit' },
-  { name: 'broken-template' },
 ];
 
 export const LIBRARY: readonly LibraryRow[] = [

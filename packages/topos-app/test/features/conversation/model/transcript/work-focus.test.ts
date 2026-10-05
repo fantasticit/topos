@@ -34,7 +34,7 @@ const workDeltaFrame = {
 } as ServerFrame;
 
 describe('work.focus 投影', () => {
-  it('work.focus 标在对应 task 上，不另开 workflow 行', () => {
+  it('work.focus 标在对应 task 上，行集合仍只有工作项', () => {
     let state = applyFrame(emptyTranscript(), workDeltaFrame);
     state = applyFrame(state, {
       v: 1,
@@ -44,7 +44,7 @@ describe('work.focus 投影', () => {
       kind: 'event',
       event: { type: 'work.focus', id: 't1' },
     } as ServerFrame);
-    expect(state.rows.filter((row) => row.kind === 'workflow')).toEqual([]);
+    expect(state.rows.map((row) => row.kind)).toEqual(['task', 'task']);
     expect(state.rows.find((row) => row.id === 'task-t1')?.focused).toBe(true);
   });
 
@@ -66,7 +66,7 @@ describe('work.focus 投影', () => {
       kind: 'event',
       event: { type: 'work.focus', id: 't2' },
     } as ServerFrame);
-    expect(state.rows.filter((row) => row.kind === 'workflow')).toEqual([]);
+    expect(state.rows.map((row) => row.kind)).toEqual(['task', 'task']);
     expect(state.rows.find((row) => row.id === 'task-t1')?.focused).not.toBe(true);
     expect(state.rows.find((row) => row.id === 'task-t2')?.focused).toBe(true);
   });
@@ -90,7 +90,7 @@ describe('work.focus 投影', () => {
       kind: 'event',
       event: { type: 'work.focus' },
     } as ServerFrame);
-    expect(state.rows.filter((row) => row.kind === 'workflow')).toEqual([]);
+    expect(state.rows.map((row) => row.kind)).toEqual(['task', 'task']);
     expect(state.rows.find((row) => row.id === 'task-t1')?.focused).not.toBe(true);
     expect(state.rows.find((row) => row.id === 'task-t2')?.focused).not.toBe(true);
   });

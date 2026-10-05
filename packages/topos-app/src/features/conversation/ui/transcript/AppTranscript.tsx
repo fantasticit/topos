@@ -1030,8 +1030,8 @@ function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
  * 成员行走 `TeamBoard`（一次派活一张卡，名册 + 黑板）。走到这里的成员行是漏网的，
  * 画成一张孤零零的过程卡只会让同一队人在屏幕上出现两次。
  */
-const PROCESS_KINDS = new Set(['think', 'tool', 'subagent', 'workflow']);
-const TURN_PROCESS_KINDS = new Set(['think', 'tool', 'task', 'subagent', 'member', 'workflow']);
+const PROCESS_KINDS = new Set(['think', 'tool', 'subagent']);
+const TURN_PROCESS_KINDS = new Set(['think', 'tool', 'task', 'subagent', 'member']);
 
 /**
  * 只有能确认成功、没有在飞过程、也没有待处理请求的轮次才能收进“已完成”。

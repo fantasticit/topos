@@ -254,34 +254,5 @@ export function rowSections(): readonly Section[] {
         },
       ],
     },
-    {
-      no: '07',
-      id: 'workflow',
-      title: '流程卡',
-      note: (
-        <>
-          带「流程」标签。<b>注意：全仓没有任何地方产生 kind 为 workflow 的行</b>——只有类型声明、
-          这条渲染分支，以及 <code>work.focus</code> 里把它删掉的那一句。下面两张是手工构造的，
-          线上看不到。而且 <code>detailBody</code> 对 workflow 恒返回空串，所以它永远不可展开。
-        </>
-      ),
-      stages: [
-        {
-          node: (
-            <Pane
-              rows={[
-                row('workflow', {
-                  id: 'wf-1',
-                  preview: 'release-check',
-                  status: 'running',
-                  frozen: false,
-                }),
-                row('workflow', { id: 'wf-2', preview: 'nightly-audit', status: 'done' }),
-              ]}
-            />
-          ),
-        },
-      ],
-    },
   ];
 }

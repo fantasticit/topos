@@ -84,9 +84,9 @@ export function ProcessCard(props: {
          */
         'data-fail-reason': row.reason,
         /*
-         * 活跃条目浮坞的锚点，**只给活跃四类里走这条渲染路径的两类**（`subagent` /
-         * `workflow`；`task` 走 `TaskListCard`、`member` 走 `TeamBoard`，各自在自己
-         * 那边挂）。`think` / `tool` 也走这张卡，但它们从不进面板，不必带这个属性。
+         * 活跃条目浮坞的锚点只给走这条渲染路径的 `subagent`。`task` 走
+         * `TaskListCard`、`member` 走 `TeamBoard`，各自在自己的节点上挂；`think` /
+         * `tool` 也走这张卡，但它们从不进面板，不必带这个属性。
          */
         'data-dock-target': dockTargetOf(row),
       }}
@@ -157,12 +157,12 @@ function processTag(row: GuiRow): string | undefined {
 }
 
 /**
- * 这一行该不该带活跃条目浮坞的锚点。**只有 `subagent` / `workflow`**——
- * `task` 走 `TaskListCard`、`member` 走 `TeamBoard`，各自在自己的行节点上挂，
- * 不经过这张卡；`think` / `tool` 不属于活跃四类，面板永远不会导航到它们。
+ * 这一行该不该带活跃条目浮坞的锚点。只有 `subagent` 经过这张卡；`task` 走
+ * `TaskListCard`、`member` 走 `TeamBoard`，各自在自己的行节点上挂。`think` / `tool`
+ * 不属于活跃条目，面板永远不会导航到它们。
  */
 function dockTargetOf(row: GuiRow): string | undefined {
-  return row.kind === 'subagent' || row.kind === 'workflow' ? row.id : undefined;
+  return row.kind === 'subagent' ? row.id : undefined;
 }
 
 /**

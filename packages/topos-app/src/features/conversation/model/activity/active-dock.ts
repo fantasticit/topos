@@ -18,9 +18,8 @@
  *
  *  - `LiveState.workTrees[sessionId]`（`work-tree.ts`）是**工作项的全集**：进度的
  *    分母、依赖的两端、以及那些这条会话一行都没建过的项，只有它说得出。
- *  - `TranscriptState.rows` 仍然要：`workflow` 那一档根本不是工作项，而工作项的
- *    **身份**（成员名、专家名）刻意没有上线（D5 裁决①：`publish.ts:32` 把 `params`
- *    丢掉），只有转录行手里有。
+ *  - `TranscriptState.rows` 仍然要：工作项的**身份**（成员名、专家名）刻意没有上线
+ *    （D5 裁决①：`publish.ts:32` 把 `params` 丢掉），只有转录行手里有。
  *
  * 两者按**工作项标识**对齐，一项只出一行。三类行的标识里都嵌着工作项标识
  * （见 `workIdOfRow`），这不是巧合——它们本来就是同一件事的两个投影。
@@ -47,10 +46,10 @@ import {
 import type { WorkItemView } from '@topos/core/protocol';
 
 /**
- * 会被面板收录的四类。**没有 `team` 这一档**——`TeamBoard` 是转录把连着的 member 行
- * 分组出来的一张卡（`transcript-groups.ts`），不是第五种行。
+ * 会被面板收录的三类。**没有 `team` 这一档**——`TeamBoard` 是转录把连着的 member 行
+ * 分组出来的一张卡（`transcript-groups.ts`），不是第四种行。
  */
-type ActiveDockKind = 'task' | 'subagent' | 'member' | 'workflow';
+type ActiveDockKind = 'task' | 'subagent' | 'member';
 
 /**
  * 依赖在面板上的那一格。**声明与运行时事实各取各的一半**（`topos-team-activity` D2）：
@@ -155,7 +154,6 @@ export interface DockItem {
   readonly expert?: string | undefined;
   /**
    * 这一行在树上是哪一项。**不上屏**（不透明串），只用于对齐两个来源。
-   * `workflow` 那一档没有——它不是工作项。
    */
   readonly workId?: string | undefined;
   /** 依赖那一格。前置全部满足、运行时也不再说它卡着时不写，见 `dependsOf`。 */
@@ -163,13 +161,12 @@ export interface DockItem {
 }
 
 /**
- * 四类各自的**类别词**。卡片上那一格「这是什么」。
+ * 三类各自的**类别词**。卡片上那一格「这是什么」。
  *
  * **一个字都不新造**：三档逐字取自已有的两张表，`task` 那一档取自
  * `rules/user-facing-copy.md` 术语表里 `work` 的正式名称（「工作项」）。
  *
- *  - `subagent` / `workflow` = `PROCESS_KIND_LABELS` 的同名档（转录里认不出名字时
- *    的退路用的也是这两个词）；
+ *  - `subagent` = `PROCESS_KIND_LABELS` 的同名档（转录里认不出名字时的退路也是这个词）；
  *  - `member` = `ASSIGNEE_LABELS['topos.team.member']`，**不是** `PROCESS_KIND_LABELS`
  *    的「成员」。理由是这一格与执行者那枚徽章要能**逐字比对去重**：一条成员项的
  *    执行者恒为「团队成员」，两格若一个写「成员」一个写「团队成员」，去重比不出来，
@@ -184,14 +181,12 @@ const DOCK_KIND_LABELS: Readonly<Record<ActiveDockKind, string>> = {
   task: '工作项',
   subagent: PROCESS_KIND_LABELS['subagent'] ?? '子代理',
   member: ASSIGNEE_LABELS['topos.team.member'] ?? '团队成员',
-  workflow: PROCESS_KIND_LABELS['workflow'] ?? '流程',
 };
 
 const ACTIVE_DOCK_KINDS: ReadonlySet<GuiRowKind> = new Set<GuiRowKind>([
   'task',
   'subagent',
   'member',
-  'workflow',
 ]);
 
 function isActiveDockRow(row: GuiRow): row is GuiRow & { kind: ActiveDockKind } {
@@ -227,7 +222,6 @@ function kindOfAssignee(assignee: string): ActiveDockKind {
  *    （`plugin-subagent/registry.ts` 的 `item.id = spec.id`，而
  *    `suite.ts` 发的 `subagent.started` 用的是同一个 `spec.id`）。
  *
- * `workflow` 不是工作项，回 `undefined`。
  */
 export function workIdOfRow(row: GuiRow): string | undefined {
   if (row.kind === 'task') {
@@ -440,10 +434,6 @@ export function activeDockViewOf(rows: readonly GuiRow[], tree: readonly WorkIte
       continue;
     }
     const next = dockItemOfRow(row, item, byId);
-    /*
-     * `workflow` 认不出工作项标识（它本来就不是工作项），**不参与去重**——拿
-     * `undefined` 当键会把一屏流程合并成一条，那比重复更糟。
-     */
     const at = workId === undefined ? undefined : seenAt.get(workId);
     if (at === undefined) {
       if (workId !== undefined) {
@@ -474,7 +464,7 @@ export function activeDockViewOf(rows: readonly GuiRow[], tree: readonly WorkIte
  *
  * **不是遗留兼容，是真实存在的一帧**：工作项的基线帧要等这一轮第一次碰工作项才发
  * （`publishingWorkStore`），在那之前 `workTrees` 里这条会话是空的，而转录里可能
- * 已经有子代理与流程在跑了。那时面板照样该显示它们。
+ * 已经有子代理在跑了。那时面板照样该显示它。
  */
 export function activeDockItemsOf(rows: readonly GuiRow[]): readonly DockItem[] {
   return activeDockViewOf(rows, []).items;

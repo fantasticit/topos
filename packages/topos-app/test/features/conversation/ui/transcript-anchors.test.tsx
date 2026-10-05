@@ -90,7 +90,7 @@ describe('团队卡内的 member 行按标识查得到', () => {
   });
 });
 
-describe('subagent / workflow 行走 ProcessCard，同样带着自己的锚点', () => {
+describe('subagent 行走 ProcessCard，带着自己的锚点', () => {
   it('子代理行带 data-dock-target', () => {
     render(
       <ProcessCard
@@ -108,23 +108,7 @@ describe('subagent / workflow 行走 ProcessCard，同样带着自己的锚点',
     expect(document.querySelector('[data-dock-target="subagent-child"]')).not.toBeNull();
   });
 
-  it('流程行带 data-dock-target', () => {
-    render(
-      <ProcessCard
-        row={{
-          id: 'workflow-1',
-          kind: 'workflow',
-          seq: 1,
-          frozen: false,
-          name: '发布流程',
-          status: 'running',
-        }}
-      />,
-    );
-    expect(document.querySelector('[data-dock-target="workflow-1"]')).not.toBeNull();
-  });
-
-  it('不属于活跃四类的行（如 tool）不带这个属性——面板本来就不会导航到它', () => {
+  it('不属于活跃三类的行（如 tool）不带这个属性——面板本来就不会导航到它', () => {
     render(
       <ProcessCard
         row={{

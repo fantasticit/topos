@@ -174,17 +174,15 @@ export function applyWorkFocus(
   event: Record<string, unknown>,
 ): TranscriptState {
   const focusId = typeof event.id === 'string' ? event.id : '';
-  const rows = state.rows
-    .filter((row) => row.kind !== 'workflow')
-    .map((row) => {
-      if (row.kind !== 'task') {
-        return row;
-      }
-      return {
-        ...row,
-        focused: focusId !== '' && row.id === `task-${focusId}`,
-      };
-    });
+  const rows = state.rows.map((row) => {
+    if (row.kind !== 'task') {
+      return row;
+    }
+    return {
+      ...row,
+      focused: focusId !== '' && row.id === `task-${focusId}`,
+    };
+  });
   return { rows, lastSeq: seq, seen };
 }
 

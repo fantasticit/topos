@@ -12,7 +12,6 @@ export type GuiRowKind =
    * 成员是团里的长期身份、受编排权约束。并成一类，界面就再也说不出这一行是哪一种。
    */
   | 'member'
-  | 'workflow'
   | 'artifact'
   /**
    * **本端不认识的东西自己说的那张卡**（`transcript-foreign.ts`）。

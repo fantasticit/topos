@@ -283,9 +283,6 @@ export function processIdentityOf(row: {
   if (row.kind === 'think') {
     return { label: '思考', tone: 'amber', icon: 'brain' };
   }
-  if (row.kind === 'workflow') {
-    return { label: row.name ?? '', tone: 'cyan', icon: 'workflow' };
-  }
   return toolIdentityOf(row.name, row.uiPresentation);
 }
 
@@ -309,7 +306,7 @@ export function firstNonEmpty(...parts: Array<string | undefined>): string {
  * "什么色调、什么图标"，这里回答"叫什么"，两者共用同一份回退顺序，因此放在同一个
  * 文件里：拆成两处，"专家名编不出来就退到类别词"这条判断迟早会在其中一处漂移。
  *
- * `ProcessCard.tsx`（转录里 `subagent` / `workflow` / `tool` / `think` 四类的渲染）
+ * `ProcessCard.tsx`（转录里 `subagent` / `tool` / `think` 三类的渲染）
  * 与 `active-dock.ts`（活跃条目浮坞的纯派生）都从这里取——面板与卡片必须说同一个
  * 标题，用词不一样会让用户以为是两件事。
  */
