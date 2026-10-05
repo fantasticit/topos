@@ -10,6 +10,7 @@
  * `text` 字段，这里一个字都不拼。凭空拼上去的那一段就是「模型可见却未被记录」。
  */
 import type { MemberWakeupEvent, ModelVisibleProjector, Projection } from '@topos/core/extension';
+import type { ReplayEntryContent } from '@topos/core/observability';
 
 /** 线上类型。**导出成常量**：注册点与用例引它，不各抄一遍字面量。 */
 export const MEMBER_WAKEUP_EVENT = 'member.wakeup';
@@ -21,3 +22,14 @@ export const projectMemberWakeup: ModelVisibleProjector<MemberWakeupEvent> = (
   role: 'user',
   content: [{ kind: 'text', text: event.text }],
 });
+
+/** 观察面逐项搬运已落盘的成员通知；不解析正文，也不补造团队状态。 */
+export function memberWakeupReplayEntry(event: MemberWakeupEvent): ReplayEntryContent {
+  return {
+    kind: 'member-wakeup',
+    text: event.text,
+    member: event.member,
+    workItemId: event.workItemId,
+    status: event.status,
+  };
+}

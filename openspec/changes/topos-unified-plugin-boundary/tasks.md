@@ -181,6 +181,13 @@
         `team_start` 验证 live/persisted receipt、owner/digest、runtime 撤销及 replay/App/UI identity，
         五份 descriptor 均与旧 v1 identity 独立对账。旧 fallback 与其余平台所有权仍待迁出，因此
         3.11d、4.6a、4.6b、6.3 与 9.2 均保持未完成。
+  - [x] `member.wakeup` 的观察回放字段解释已迁回 Team owner：事件 descriptor 同时登记模型投影与
+        `replayEntry`，逐项搬运已记录的 `text/member/workItemId/status`；Core 的 observability replay fold
+        删除专用 switch，owner 缺席时只保留 `other` 中性事实。真实 Host catalog Wire 验证空 catalog、
+        active owner 与 runtime 撤销三态。删除 descriptor 的 `replayEntry` 后 `plugin-entry.test.ts` 1/1
+        精确变红；临时恢复 Core 旁路后 Acceptance 目标 Wire 1/1 精确变红，两处均逐字节恢复。Core 冻结
+        member codec、Host team/session/RPC/executor、App 页面/store/DTO 与平台配置兼容仍待迁出，因此
+        6.3 保持未完成。
 - [ ] 6.4 迁移 `@topos/plugin-workflow`；流程实例化与指派依赖通过插件槽解析。
   - [x] `workflow list/show` 已迁入插件 manifest `cliCommands` 与 `cli-command` 贡献；argv 解析、帮助、诊断和
         工作区读取均由 owner 实现，CLI 删除静态参数、分派、帮助和资产读取分支。真实 catalog Wire 证明

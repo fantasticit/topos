@@ -9,7 +9,7 @@ import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
 import { AGENT_COLLABORATION_SURFACE } from './browser.js';
-import { MEMBER_WAKEUP_EVENT, projectMemberWakeup } from './events.js';
+import { MEMBER_WAKEUP_EVENT, memberWakeupReplayEntry, projectMemberWakeup } from './events.js';
 import {
   TEAM_ADMIN_PROMPT_FLAG,
   TEAM_MEMBER_PROMPT_FLAG,
@@ -39,7 +39,10 @@ const plugin: ToposPluginModule = Object.freeze({
         promptContribution({ ...teamPromptDir(), flagNames: [promptId] }),
       );
     }
-    registrar.register('event', MEMBER_WAKEUP_EVENT, projectMemberWakeup);
+    registrar.register('event', MEMBER_WAKEUP_EVENT, {
+      project: projectMemberWakeup,
+      replayEntry: memberWakeupReplayEntry,
+    });
     registrar.register(
       'interceptor',
       'team-agent-extension',

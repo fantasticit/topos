@@ -811,15 +811,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     });
   });
 
-  /**
-   * **逃生舱对新增的会话事件同样成立**（协议次版本 15 的 `member.wakeup`）。
-   *
-   * 这一条守的是"老端收到新事件不崩"那条兼容承诺：`entryOf` 没有为它开分支，
-   * 于是它落进 `default`，变成一条带类型名的 `other`——这正是一个**没听说过
-   * `member.wakeup` 的旧版本**会走的同一条路。断言写成整条条目而不是"不抛错"：
-   * 后者在这一档退化成"整条消失"时照样绿，而整条消失才是最难发现的那种坏。
-   */
-  it('member.wakeup 使用已知语义档，正文与协作状态不再丢失', () => {
+  it('owner 缺席时 member.wakeup 走逃生舱而不是由 Core 解释字段', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
       {
@@ -833,12 +825,9 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     );
 
     expect(entryAt(runAt(records, 0), 0)).toEqual({
-      kind: 'member-wakeup',
+      kind: 'other',
       seq: 2,
-      text: '成员「撰稿」已收场：工作项 w1 进了 done。',
-      member: '撰稿',
-      workItemId: 'w1',
-      status: 'completed',
+      eventType: 'member.wakeup',
     });
   });
 

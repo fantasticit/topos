@@ -18,7 +18,7 @@ import {
 import { isModelVisible } from '@core/session/types';
 import type { MemberWakeupEvent } from '@core/session/types';
 
-import { MEMBER_WAKEUP_EVENT, projectMemberWakeup } from '@/events';
+import { MEMBER_WAKEUP_EVENT, memberWakeupReplayEntry, projectMemberWakeup } from '@/events';
 import { memberWakeupEvent } from '@/member-claim';
 
 /** 一条**真实形状**的样本：正文由 `memberWakeupEvent` 产出，与产线一模一样。 */
@@ -51,5 +51,23 @@ describe('成员唤醒的投影规则', () => {
 
   it('纯函数：同一个事件投两次逐字相同', () => {
     expect(projectMemberWakeup(SAMPLE)).toEqual(projectMemberWakeup(SAMPLE));
+  });
+
+  it('观察面逐项搬运成员通知，不从正文猜成员或工作项', () => {
+    const failed: MemberWakeupEvent = {
+      ...SAMPLE,
+      text: '成员已失败，结论仍在黑板。',
+      member: '审阅',
+      workItemId: 'work-9',
+      status: 'failed',
+    };
+
+    expect(memberWakeupReplayEntry(failed)).toEqual({
+      kind: 'member-wakeup',
+      text: '成员已失败，结论仍在黑板。',
+      member: '审阅',
+      workItemId: 'work-9',
+      status: 'failed',
+    });
   });
 });

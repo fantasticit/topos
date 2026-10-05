@@ -377,15 +377,6 @@ function finalEntryOf(
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
 ): ReplayEntry {
   switch (event.type) {
-    case 'member.wakeup':
-      return {
-        ...base,
-        kind: 'member-wakeup',
-        text: event.text,
-        member: event.member,
-        workItemId: event.workItemId,
-        status: event.status,
-      };
     case 'session.notice':
       return {
         ...base,
