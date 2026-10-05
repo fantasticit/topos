@@ -313,6 +313,12 @@ registrar.lifecycle.onRun((run) => RunContribution | Promise<RunContribution>);
 会话层注册会话投影、会话状态和需要恢复的插件事实；运行层注册工具、拦截器、AgentExtension、
 模型端口和中止处理。每次运行的工具表仍由 `AgentConfig` 明确给出，禁止退化为进程级全局工具表。
 
+运行附件分成两个明确阶段：`attach(context)` 只能基于当时的运行事实变换配置并登记资源；组合根完成
+最终 `AgentConfig` 与 Agent 后，必须在模型请求开始前经通用 `PluginRunAttachment.ready(agent, config)`
+通知每个附件。`ready` 按附件顺序执行，任一步失败都 fail closed，并逆序释放已经建立的全部附件；
+正常结束、中止、`ready` 失败和并发 `close()` 共用同一个终结 Promise，不能双重释放，也不能在真实释放
+完成前返回。组合根只调用这条通用生命周期，不得为 Work 或其他插件保留专用 ready/fallback。
+
 平台给 context 和 capability handle 都附加 `{scopeId, epoch}`。调用方每次使用句柄时由宿主验证
 epoch；作用域关闭先递增 epoch，再运行 disposer，因此迟到回调只能得到稳定的 `SCOPE_EXPIRED`。
 这保证的是**失效引用不能继续行使平台能力**，不是同进程 JS 内存隔离。bundled 插件不得把下层
@@ -363,6 +369,7 @@ draining 有部署策略给出的硬 deadline。开始 draining 时，host 先�
 | app action descriptor         | 静态清单            | app 通用 action registry         | 只允许打开 surface 或调用声明过的 control                                 |
 | app effect                    | host 侧插件         | 连接作用域 AppEffectPort         | generation 失效后拒绝；持久状态可重放                                     |
 | diagnostic target             | 插件                | 通用诊断导出                     | 失败只影响本目标并留原因                                                  |
+| CLI command                   | 插件                | CLI 通用命令目录                 | 只从已启用且已注册贡献生成 argv/help/分派；停用后立即消失                 |
 | plugin service/slot           | 提供方插件          | 消费方插件                       | 提供方先启后停，按依赖逆序释放                                            |
 | process supervisor capability | host 组合根         | MCP/external-agent/pet companion | scope 结束按句柄终止；stdio、信号、健康与取消身份无关；不复用 exec.runner |
 
@@ -535,6 +542,10 @@ plugin.subscribe   { pluginId, topic, cursor? }
 - 订阅带有界游标、背压与取消，不允许插件持有裸 WebSocket。
 
 app 不再为 wiki、automation、team、MCP 等各建一套 host command 文件。
+
+Memory 控制方法已按这条边界由插件注册，App 只经目录发现所有者并调用 `plugin.call`，Host 不再保留
+`memory.*` 专用路由。Workflow 的 `list/show` 命令同理由插件声明 `cli-command` 贡献，CLI 只负责通用
+argv/help/分派；这两项只关闭各自的控制面与命令面，不代表对应插件的运行装配、投影或界面已迁完。
 
 ## 12. app surface
 

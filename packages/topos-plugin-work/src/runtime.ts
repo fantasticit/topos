@@ -22,7 +22,6 @@
  */
 import { AGENT_PRE_STEP, pluginPromptFlag } from '@topos/core';
 import type {
-  Agent,
   AgentConfig,
   AgentEventSink,
   BlobStore,
@@ -49,7 +48,6 @@ import {
   createWorkExecutorScopeFromSlots,
   type StalledWorkDispatch,
   type WorkExecutorAccess,
-  type WorkExecutorScope,
 } from './executors.js';
 import { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
 import { createJobManager } from './job.js';
@@ -133,8 +131,6 @@ export interface WorkConfig {
     | undefined;
   /** Work 自己的运行附件从消费槽汇总出的只读执行入口；平台不得具体化。 */
   readonly executorAccess?: WorkExecutorAccess | undefined;
-  /** Work owner 的运行期句柄；只供 agent 完成装配后的 ready 回填。 */
-  readonly executorScope?: WorkExecutorScope | undefined;
   /** 能力块贡献的执行者支（团队的 `member` 就是一条）。 */
   readonly assignees?: readonly WorkAssigneeContribution[] | undefined;
   /** 逐次操作的闸（编排权就是一条）。不给即不判。 */
@@ -152,12 +148,6 @@ export type WorkHostConfig = Pick<Partial<AgentConfig>, 'events' | 'extensions'>
 /** 取本次运行的工作项配置。**认不出即整块不装**，与 `preview.seam` 那条降级同形。 */
 export function workConfigOf(config: WorkHostConfig): WorkConfig | undefined {
   return config.extensions?.[WORK_CONFIG_KEY] as WorkConfig | undefined;
-}
-
-/** Agent 装配完成后，把最终工具表回填给确实依赖它的执行器 provider。 */
-export function readyWorkRuntime(agent: Agent, config: AgentConfig): Agent {
-  workConfigOf(config)?.executorScope?.ready(agent, config);
-  return agent;
 }
 
 function stalledNotice(
@@ -452,12 +442,14 @@ export function workRunContribution(): PluginRunContribution {
           [WORK_CONFIG_KEY]: {
             ...work,
             executorAccess: scope.registry,
-            executorScope: scope,
           },
         },
       };
       return {
         config: attachedConfig,
+        ready: (agent, finalConfig) => {
+          scope.ready(agent, finalConfig);
+        },
         close: async () => {
           await jobs?.close();
           await notices.drain();

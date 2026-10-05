@@ -4,7 +4,7 @@
  *
  * 形态照 `@topos/plugin-memory` 的 `MemoryError`（`plugin-memory/src/types.ts`）：一个
  * 自带 `code` 的 `Error`，翻成宿主那条线上的错由**宿主自己**做一层
- * （`host/src/automation-rpc.ts` 的 `asHostError()`，照 `memory-rpc.ts` 的先例）。
+ * （`host/src/automation-rpc.ts` 的 `asHostError()`）。
  *
  * ## 为什么 `code` 沿用宿主从前那三个字面量
  *

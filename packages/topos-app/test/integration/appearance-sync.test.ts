@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DESKTOP_PET } from '@topos/plugin-desktop-pet/browser';
 import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import type { SkinManifest } from '@/shared/theme/skin.js';
@@ -825,8 +825,9 @@ describe('读盘并发', () => {
       } as unknown as HostBridge;
       const sync = await import('@/features/preferences/data/appearance-sync.js');
       const done = sync[name](bridge, () => undefined);
-      await Promise.resolve();
-      await Promise.resolve();
+      await vi.waitFor(() => {
+        expect(asked).toContain('plugin.call');
+      });
       expect([...asked].sort()).toEqual([
         'appearance.theme-packs',
         'desktop.settings',

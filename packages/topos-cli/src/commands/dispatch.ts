@@ -11,7 +11,7 @@ import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ParsedCommand } from './args.js';
 import { artifactCommand, libraryCommand } from './artifact.js';
-import { expertCommand, workflowCommand } from './asset.js';
+import { expertCommand } from './asset.js';
 import { createInProcessConnector } from './connect.js';
 import { daemonCommand } from './daemon.js';
 import { doctorCommand } from './doctor.js';
@@ -64,9 +64,6 @@ export const USAGE = `topos ${CLI_VERSION}
   topos expert list             列出本工作区看得见的专家（**三层叠加后的那一份**：
                                 包自带 + <home>/experts + <ws>/experts）
   topos expert show <名>        打印这份专家的配置正文
-  topos workflow list           列出 <ws>/workflows 下的流程。**解析不了的也列出来**，
-                                并把它坏在哪儿写到标准错误——看不见就没法去改它
-  topos workflow show <名>      打印这份流程的模板正文（坏模板照样读得出来）
   topos daemon start            启动后台服务并**驻留在前台**（桌面应用与平台的开机
                                 自启机制走的是同一个程序）。同一台机器上只允许一个：
                                 已经有一个在运行时退出，并报出它的进程号。
@@ -259,16 +256,13 @@ function dispatchStandalone(
 }
 
 /**
- * 专家与流程那两组。**单独一个函数**，不是往 `dispatchStandalone` 里再塞两条分支：
+ * 专家命令。**单独一个函数**，不是往 `dispatchStandalone` 里再塞一条分支：
  * 那个函数的圈复杂度已经贴着上限（每条 `...(x === undefined ? {} : {…})` 都记一笔），
  * 再加两个 `if` 就会把它顶出去。切一刀比把上限调高诚实。
  */
 function dispatchAsset(command: ParsedCommand, deps: DispatchDeps): Promise<number> | undefined {
   if (command.kind === 'expert') {
     return expertCommand(command, hostedDepsOf(deps));
-  }
-  if (command.kind === 'workflow') {
-    return workflowCommand(command, hostedDepsOf(deps));
   }
   return undefined;
 }

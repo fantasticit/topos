@@ -60,7 +60,6 @@ import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { contextUsage } from './context-usage-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
-import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
 import {
   EXTERNAL_AGENT_METHODS,
   handleExternalAgent,
@@ -368,8 +367,6 @@ const METHODS: Record<string, MethodHandler> = {
    * 这里一行都不用改。
    */
   ...bindMethods(['capability.list', 'capability.set', 'capability.set-model'], handleCapability),
-  // 设置里的长期记忆管理：用户级与工作区级共用这一组读写入口。
-  ...bindMethods(MEMORY_METHODS, handleMemory),
   ...bindMethods(EXTERNAL_AGENT_METHODS, handleExternalAgent),
   ...bindMethods(SECURITY_METHODS, handleSecurity),
   /*

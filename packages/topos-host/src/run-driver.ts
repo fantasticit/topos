@@ -21,7 +21,6 @@ import {
   createPluginExtensionSlotAccess,
   type ActivePluginRunContributions,
 } from '@topos/plugin-runtime';
-import { readyWorkRuntime } from '@topos/plugin-work';
 import {
   buildAgentProcessEnv,
   defaultWritableRootsFor,
@@ -582,6 +581,7 @@ async function activateScopedPluginRun(
     );
     return {
       config: attached.config,
+      ready: (agent, config) => attached.ready(agent, config),
       async close() {
         await settleCleanup([() => attached.close(), () => dataRun?.close()], {
           message: 'Host 插件运行层未能完整释放。',
@@ -733,9 +733,10 @@ const startRun: RunDriver = async (host, submit) => {
       enabledPluginIds,
     );
     const attachedConfig = pluginRun.config as AgentConfig;
-    // 回填：成员执行体要这份配置，收尾器要**包过发布层的**那份工作项存储。
+    // 组合根完成宿主自己的回填后，再让每个插件按装配顺序看到最终 agent/config。
     ready(attachedConfig);
-    const agent = readyWorkRuntime(createAgent(run, attachedConfig), attachedConfig);
+    const agent = createAgent(run, attachedConfig);
+    await pluginRun.ready(agent, attachedConfig);
     startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
   } catch (error) {
     await settleCleanup(

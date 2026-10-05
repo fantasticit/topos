@@ -32,6 +32,14 @@ import {
   planPluginRunPreparations,
 } from '@/index.js';
 
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe('agent contributions', () => {
   it('没有贡献表时才允许组合根走旧装配', () => {
     expect(materializeAgentContributions(undefined)).toEqual({
@@ -341,6 +349,327 @@ describe('run contributions', () => {
     });
     await attached.close();
     expect(phases).toEqual(['@fixture/two', '@fixture/one']);
+  });
+
+  it('Agent 完成装配后按附件顺序 ready，收尾仍按逆序释放', async () => {
+    const registry = createPluginContributionRegistry();
+    const phases: string[] = [];
+    for (const id of ['@fixture/one', '@fixture/two']) {
+      registry.register(
+        { id, version: '1.0.0', generation: 1 },
+        'run',
+        'main',
+        runContribution({
+          materialize: async () => ({}),
+          attach: async ({ config }) => ({
+            config,
+            ready: async (agent, finalConfig) => {
+              phases.push(`ready:${id}:${String(agent.tools.length)}:${finalConfig.modelName}`);
+            },
+            close: async () => {
+              phases.push(`close:${id}`);
+            },
+          }),
+        }),
+      );
+    }
+
+    const attached = await activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: { modelName: 'ready-model' },
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+    });
+
+    await attached.ready(
+      { tools: [{ name: 'fixture-tool' }] } as never,
+      {
+        modelName: 'ready-model',
+      } as never,
+    );
+    await attached.close();
+
+    expect(phases).toEqual([
+      'ready:@fixture/one:1:ready-model',
+      'ready:@fixture/two:1:ready-model',
+      'close:@fixture/two',
+      'close:@fixture/one',
+    ]);
+  });
+
+  it('ready 失败时逆序释放全部附件，并保留首因与所有释放错误', async () => {
+    const registry = createPluginContributionRegistry();
+    const readyError = new Error('ready failed');
+    const closeErrors = [new Error('close one failed'), new Error('close two failed')];
+    const phases: string[] = [];
+    for (const [index, id] of ['@fixture/one', '@fixture/two'].entries()) {
+      registry.register(
+        { id, version: '1.0.0', generation: 1 },
+        'run',
+        'main',
+        runContribution({
+          materialize: async () => ({}),
+          attach: async ({ config }) => ({
+            config,
+            ready: () => {
+              phases.push(`ready:${id}`);
+              if (id === '@fixture/two') {
+                throw readyError;
+              }
+            },
+            close: () => {
+              phases.push(`close:${id}`);
+              throw closeErrors[index];
+            },
+          }),
+        }),
+      );
+    }
+    const attached = await activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: { modelName: 'ready-model' },
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+    });
+
+    await expect(
+      attached.ready({ tools: [] } as never, { modelName: 'ready-model' } as never),
+    ).rejects.toSatisfy((error: unknown) => {
+      expect(error).toBeInstanceOf(AggregateError);
+      const aggregate = error as AggregateError;
+      expect(aggregate.errors).toEqual([readyError, closeErrors[1], closeErrors[0]]);
+      expect(aggregate.cause).toBe(readyError);
+      return true;
+    });
+    await expect(attached.close()).resolves.toBeUndefined();
+    expect(phases).toEqual([
+      'ready:@fixture/one',
+      'ready:@fixture/two',
+      'close:@fixture/two',
+      'close:@fixture/one',
+    ]);
+  });
+
+  it('ready 只允许执行一次，附件关闭后也不得再就绪', async () => {
+    const registry = createPluginContributionRegistry();
+    let readyCalls = 0;
+    registry.register(
+      { id: '@fixture/plugin', version: '1.0.0', generation: 1 },
+      'run',
+      'main',
+      runContribution({
+        materialize: async () => ({}),
+        attach: async ({ config }) => ({
+          config,
+          ready: () => {
+            readyCalls += 1;
+          },
+          close() {},
+        }),
+      }),
+    );
+    const attached = await activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: { modelName: 'ready-model' },
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+    });
+    const agent = { tools: [] } as never;
+    const config = { modelName: 'ready-model' } as never;
+
+    await attached.ready(agent, config);
+    await expect(attached.ready(agent, config)).rejects.toThrow('PLUGIN_RUN_ALREADY_READY');
+    await attached.close();
+    await expect(attached.ready(agent, config)).rejects.toThrow('PLUGIN_RUN_ATTACHMENTS_CLOSED');
+    expect(readyCalls).toBe(1);
+  });
+
+  it('首个 ready 尚未完成时，第二个 ready 立即拒绝且不重复进入附件', async () => {
+    const registry = createPluginContributionRegistry();
+    const entered = deferred();
+    const release = deferred();
+    let readyCalls = 0;
+    registry.register(
+      { id: '@fixture/plugin', version: '1.0.0', generation: 1 },
+      'run',
+      'main',
+      runContribution({
+        materialize: async () => ({}),
+        attach: async ({ config }) => ({
+          config,
+          async ready() {
+            readyCalls += 1;
+            entered.resolve();
+            await release.promise;
+          },
+          close() {},
+        }),
+      }),
+    );
+    const attached = await activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: { modelName: 'ready-model' },
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+    });
+    const first = attached.ready(
+      { tools: [] } as never,
+      {
+        modelName: 'ready-model',
+      } as never,
+    );
+    await entered.promise;
+
+    await expect(
+      attached.ready({ tools: [] } as never, { modelName: 'ready-model' } as never),
+    ).rejects.toThrow('PLUGIN_RUN_ALREADY_READY');
+    release.resolve();
+    await first;
+    await attached.close();
+    expect(readyCalls).toBe(1);
+  });
+
+  it('ready 与 close 交错时先完成就绪，再执行一次真实释放', async () => {
+    const registry = createPluginContributionRegistry();
+    const entered = deferred();
+    const release = deferred();
+    const phases: string[] = [];
+    registry.register(
+      { id: '@fixture/plugin', version: '1.0.0', generation: 1 },
+      'run',
+      'main',
+      runContribution({
+        materialize: async () => ({}),
+        attach: async ({ config }) => ({
+          config,
+          async ready() {
+            phases.push('ready-enter');
+            entered.resolve();
+            await release.promise;
+            phases.push('ready-exit');
+          },
+          close() {
+            phases.push('physical-close');
+          },
+        }),
+      }),
+    );
+    const attached = await activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: { modelName: 'ready-model' },
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+    });
+    const ready = attached.ready(
+      { tools: [] } as never,
+      {
+        modelName: 'ready-model',
+      } as never,
+    );
+    await entered.promise;
+    const close = attached.close().then(() => phases.push('close-return'));
+    expect(phases).toEqual(['ready-enter']);
+
+    release.resolve();
+    await Promise.all([ready, close]);
+    expect(phases).toEqual(['ready-enter', 'ready-exit', 'physical-close', 'close-return']);
+  });
+
+  it('readying 期间两个 close 共享同一次真实释放', async () => {
+    const registry = createPluginContributionRegistry();
+    const entered = deferred();
+    const release = deferred();
+    let closeCalls = 0;
+    registry.register(
+      { id: '@fixture/plugin', version: '1.0.0', generation: 1 },
+      'run',
+      'main',
+      runContribution({
+        materialize: async () => ({}),
+        attach: async ({ config }) => ({
+          config,
+          async ready() {
+            entered.resolve();
+            await release.promise;
+          },
+          close() {
+            closeCalls += 1;
+          },
+        }),
+      }),
+    );
+    const attached = await activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: { modelName: 'ready-model' },
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+    });
+    const ready = attached.ready(
+      { tools: [] } as never,
+      {
+        modelName: 'ready-model',
+      } as never,
+    );
+    await entered.promise;
+    const firstClose = attached.close();
+    const secondClose = attached.close();
+
+    release.resolve();
+    await Promise.all([ready, firstClose, secondClose]);
+    expect(closeCalls).toBe(1);
+  });
+
+  it('ready 回滚期间的 close 等待真实释放完成而不是提前返回', async () => {
+    const registry = createPluginContributionRegistry();
+    const readyError = new Error('READY_FAILED');
+    const closeEntered = deferred();
+    const releaseClose = deferred();
+    const phases: string[] = [];
+    registry.register(
+      { id: '@fixture/plugin', version: '1.0.0', generation: 1 },
+      'run',
+      'main',
+      runContribution({
+        materialize: async () => ({}),
+        attach: async ({ config }) => ({
+          config,
+          ready() {
+            throw readyError;
+          },
+          async close() {
+            phases.push('close-enter');
+            closeEntered.resolve();
+            await releaseClose.promise;
+            phases.push('close-exit');
+          },
+        }),
+      }),
+    );
+    const attached = await activatePluginRunContributions(registry, {
+      run: {} as never,
+      config: { modelName: 'ready-model' },
+      environment: {},
+      input: async () => ({ outcome: 'unavailable' }),
+      events: () => undefined,
+    });
+    const ready = attached
+      .ready({ tools: [] } as never, { modelName: 'ready-model' } as never)
+      .catch((error: unknown) => error);
+    await closeEntered.promise;
+    const close = attached.close().then(() => phases.push('close-return'));
+    await Promise.resolve();
+    expect(phases).toEqual(['close-enter']);
+
+    releaseClose.resolve();
+    await expect(ready).resolves.toBe(readyError);
+    await close;
+    expect(phases).toEqual(['close-enter', 'close-exit', 'close-return']);
   });
 
   it('最终配置只暴露本轮扩展槽访问面，作用域关闭后既有租约失效', async () => {

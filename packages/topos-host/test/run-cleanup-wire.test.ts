@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 
-import type { ModelStreamChunk, ModelTransport, RunContext, TransportRequest } from '@topos/core';
+import type {
+  AgentConfig,
+  ModelStreamChunk,
+  ModelTransport,
+  RunContext,
+  Tool,
+  TransportRequest,
+} from '@topos/core';
 import type { PluginRunAttachmentContext } from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
@@ -55,9 +62,101 @@ function gatedTransport(): ModelTransport & {
   };
 }
 
+function recordingTransport(onRequest: (request: TransportRequest) => void): ModelTransport {
+  return {
+    id: 'ready-wire',
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      onRequest(request);
+      yield { type: 'message_start', messageId: 'm-ready' };
+      yield { type: 'text_delta', text: '好' };
+      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
 function leafErrors(error: unknown): readonly unknown[] {
   return error instanceof AggregateError ? error.errors.flatMap(leafErrors) : [error];
 }
+
+it('Host 在模型起跑前按通用运行附件协议完成 ready，并在结束后关闭', async () => {
+  const registry = createPluginContributionRegistry();
+  const phases: string[] = [];
+  let readyToolCount = 0;
+  registry.register(plugin, 'run', 'ready-wire', {
+    materialize: async () => ({}),
+    attach: async (context: PluginRunAttachmentContext) => ({
+      config: context.config,
+      ready(agent: { readonly tools: readonly Tool[] }, config: AgentConfig) {
+        readyToolCount = agent.tools.length;
+        phases.push(`ready:${config.modelName}`);
+      },
+      close() {
+        phases.push('closed');
+      },
+    }),
+  });
+  const transport = recordingTransport(() => phases.push('model'));
+
+  await withHost(
+    async (host) => {
+      await openWorkspace(host);
+      await provisionModel(host);
+      await host.createSession('cleanup-wire', 'w1');
+
+      await host.submit('cleanup-wire', '执行任务', 'workspace-write');
+      await waitFor('运行收场', () => host.sessions.require('cleanup-wire').phase === 'idle');
+
+      expect(readyToolCount).toBeGreaterThan(0);
+      expect(phases).toEqual(['ready:demo', 'model', 'closed']);
+    },
+    { pluginCatalog: catalog, pluginContributions: registry, transport },
+  );
+});
+
+it('Host 的通用 ready 失败时不启动 agent，并完整释放附件与数据作用域', async () => {
+  const registry = createPluginContributionRegistry();
+  const readyFailure = new Error('READY_FAILED');
+  let attachmentClosed = 0;
+  let dataClosed = 0;
+  let modelRequests = 0;
+  registry.register(plugin, 'lifecycle', 'ready-wire', {
+    openRun: () => ({ close: () => void (dataClosed += 1) }),
+  });
+  registry.register(plugin, 'run', 'ready-wire', {
+    materialize: async () => ({}),
+    attach: async (context: PluginRunAttachmentContext) => ({
+      config: context.config,
+      ready() {
+        throw readyFailure;
+      },
+      close() {
+        attachmentClosed += 1;
+      },
+    }),
+  });
+  const transport = recordingTransport(() => {
+    modelRequests += 1;
+  });
+
+  await withHost(
+    async (host) => {
+      await openWorkspace(host);
+      await provisionModel(host);
+      await host.createSession('cleanup-wire', 'w1');
+
+      await expect(host.submit('cleanup-wire', '执行任务', 'workspace-write')).rejects.toBe(
+        readyFailure,
+      );
+      expect(modelRequests).toBe(0);
+      expect(attachmentClosed).toBe(1);
+      expect(dataClosed).toBe(1);
+      expect(host.runBudget.active).toBe(0);
+      expect(host.sessions.require('cleanup-wire').phase).toBe('idle');
+    },
+    { pluginCatalog: catalog, pluginContributions: registry, transport },
+  );
+});
 
 it('附件装配与数据作用域关闭同时失败时保留首因并释放本轮资源', async () => {
   const registry = createPluginContributionRegistry();

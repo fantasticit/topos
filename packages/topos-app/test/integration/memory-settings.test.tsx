@@ -55,11 +55,28 @@ describe('设置里的记忆页', () => {
         if (method === 'desktop.settings') {
           return { displayName: '用户', workspaceId: 'ws1' };
         }
-        if (method === 'memory.list') {
+        if (method === 'plugin.list') {
+          return [
+            {
+              id: 'fixture.memory',
+              controls: ['memory.list', 'memory.update', 'memory.history', 'memory.proposals.list'],
+            },
+            { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
+          ];
+        }
+        if (method !== 'plugin.call') {
+          return inner(method, params);
+        }
+        const controlMethod = params?.method;
+        const controlParams = params?.params as Record<string, unknown> | undefined;
+        if (controlMethod === 'desktop-pet.pets.list') {
+          return [];
+        }
+        if (controlMethod === 'memory.list') {
           return {
-            records: params?.scope === 'user' ? [USER_MEMORY] : [WORKSPACE_MEMORY],
+            records: controlParams?.scope === 'user' ? [USER_MEMORY] : [WORKSPACE_MEMORY],
             problems:
-              params?.scope === 'user'
+              controlParams?.scope === 'user'
                 ? [
                     {
                       scope: 'user',
@@ -71,13 +88,13 @@ describe('设置里的记忆页', () => {
                 : [],
           };
         }
-        if (method === 'memory.proposals.list') {
+        if (controlMethod === 'memory.proposals.list') {
           return { proposals: [], problems: [] };
         }
-        if (method === 'memory.update') {
-          return { ...USER_MEMORY, ...params, revision: 2, source: 'user', updatedAt: 3 };
+        if (controlMethod === 'memory.update') {
+          return { ...USER_MEMORY, ...controlParams, revision: 2, source: 'user', updatedAt: 3 };
         }
-        if (method === 'memory.history') {
+        if (controlMethod === 'memory.history') {
           return {
             revisions: [{ operation: 'add', record: USER_MEMORY, at: 1 }],
             problems: [
@@ -137,7 +154,11 @@ describe('设置里的记忆页', () => {
     await user.click(document.querySelector('[data-memory-save]')!);
 
     await waitFor(() => {
-      expect(calls.find((call) => call.method === 'memory.update')?.params).toMatchObject({
+      expect(
+        calls.find(
+          (call) => call.method === 'plugin.call' && call.params?.method === 'memory.update',
+        )?.params?.params,
+      ).toMatchObject({
         id: 'user-1',
         expectedRevision: 1,
         scope: 'user',

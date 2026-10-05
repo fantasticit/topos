@@ -4,17 +4,25 @@ import path from 'node:path';
 
 import { expect, it } from 'vitest';
 
-import type { ModelStreamChunk, ModelTransport, RunContext, TransportRequest } from '@topos/core';
+import type {
+  AgentConfig,
+  ModelStreamChunk,
+  ModelTransport,
+  RunContext,
+  Tool,
+  TransportRequest,
+} from '@topos/core';
 import type { PluginRunAttachmentContext } from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { createAgentRunBody, createTurnRunBody } from '@/commands/runtime-run-body.js';
 import { openProcess, openSession, openWorkspace } from '@/commands/runtime-scopes.js';
 
-function sayingTransport(): ModelTransport {
+function sayingTransport(onRequest?: (request: TransportRequest) => void): ModelTransport {
   return {
     id: 'cleanup-wire',
-    async *stream(_request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      onRequest?.(request);
       yield { type: 'message_start', messageId: 'm1' };
       yield { type: 'text_delta', text: '好' };
       yield { type: 'stop', reason: 'end_turn' };
@@ -25,6 +33,60 @@ function sayingTransport(): ModelTransport {
     },
   };
 }
+
+it('命令行在模型起跑前按通用运行附件协议完成 ready，并在结束后关闭', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-run-ready-'));
+  const phases: string[] = [];
+  let readyToolCount = 0;
+  const registry = createPluginContributionRegistry();
+  const plugin = { id: '@fixture/run-ready', version: '1.0.0', generation: 1 };
+  registry.register(plugin, 'run', 'ready-wire', {
+    materialize: async () => ({}),
+    attach: async (context: PluginRunAttachmentContext) => ({
+      config: context.config,
+      ready(agent: { readonly tools: readonly Tool[] }, config: AgentConfig) {
+        readyToolCount = agent.tools.length;
+        phases.push(`ready:${config.modelName}`);
+      },
+      close() {
+        phases.push('closed');
+      },
+    }),
+  });
+  const runtime = openProcess({
+    home,
+    homedir: home,
+    env: {},
+    modelTransport: sayingTransport(() => phases.push('model')),
+  });
+  try {
+    const body = createAgentRunBody({
+      runtime,
+      userId: 'local',
+      workspaceId: 'default',
+      sessionId: 'ready-wire',
+      runId: 'run-1',
+      modelName: 'test-model',
+      prompt: '执行任务',
+      sandboxMode: 'read-only',
+      requiredEnforcement: 'full',
+      pluginContributions: registry,
+    });
+
+    await expect(
+      body({
+        signal: new AbortController().signal,
+        emit() {},
+        ask: async () => ({ type: 'input', outcome: 'cancelled' }),
+      }),
+    ).resolves.toMatchObject({ status: 'ok' });
+    expect(readyToolCount).toBeGreaterThan(0);
+    expect(phases).toEqual(['ready:test-model', 'model', 'closed']);
+  } finally {
+    runtime.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+});
 
 function leafErrors(error: unknown): readonly unknown[] {
   return error instanceof AggregateError ? error.errors.flatMap(leafErrors) : [error];

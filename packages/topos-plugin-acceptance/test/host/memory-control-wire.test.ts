@@ -96,7 +96,7 @@ function proposal(id: string, text: string, at: number): string {
 }
 
 describe('Memory 插件控制面装配', () => {
-  it('九个控制方法经真实目录和 plugin.call 兑现，旧路由只保留兼容入口', async () => {
+  it('九个控制方法经真实目录和 plugin.call 兑现，旧路由全部拒绝', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const workspace = await host.workspaceOf('w1');
@@ -205,15 +205,39 @@ describe('Memory 插件控制面装配', () => {
         resultOf(await pluginCall(host, 'memory.proposals.reject', { id: 'reject-me' }, 'reject')),
       ).toMatchObject({ id: 'reject-me', status: 'rejected' });
 
-      const legacyReply = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 'legacy-list',
-        method: 'memory.list',
-        params: { scope: 'workspace' },
-      });
-      expect(resultOf(legacyReply)).toEqual([
-        expect.objectContaining({ text: '接受后写入', source: 'organizer' }),
-      ]);
+      for (const method of METHODS) {
+        const legacyReply = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: `legacy-${method}`,
+          method,
+          params: {},
+        });
+        expect(legacyReply).toMatchObject({
+          error: { code: -32601, data: { code: 'UNKNOWN_METHOD' } },
+        });
+      }
     });
+  });
+
+  it('停用的 owner 与未声明方法经通用路由返回稳定错误', async () => {
+    await withHost(async (host) => {
+      expect(await pluginCall(host, 'memory.unknown', {}, 'unknown')).toMatchObject({
+        error: { code: -32601, data: { code: 'PLUGIN_CONTROL_UNDECLARED' } },
+      });
+    });
+
+    const disabledCatalog = plugins.host.catalog.map((entry) =>
+      entry.manifest.declares.controls.includes('memory.list')
+        ? { ...entry, state: 'disabled' as const }
+        : entry,
+    );
+    await platformWithHost(
+      async (host) => {
+        expect(await pluginCall(host, 'memory.list', { scope: 'user' }, 'disabled')).toMatchObject({
+          error: { data: { code: 'PLUGIN_DISABLED' } },
+        });
+      },
+      { pluginCatalog: disabledCatalog, pluginContributions: plugins.host.registry },
+    );
   });
 });

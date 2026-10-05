@@ -5,6 +5,7 @@ import type {
   InputResponder,
   LoadedExpertPackage,
   RunContext,
+  Tool,
   WorkspaceContext,
 } from '@topos/core';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
@@ -40,6 +41,8 @@ export interface PluginRunAttachmentContext {
 
 export interface PluginRunAttachment {
   readonly config: Readonly<Partial<AgentConfig>>;
+  /** Agent 已完成装配；需要最终工具表的附件在真正起跑前完成回填。 */
+  ready?(agent: { readonly tools: readonly Tool[] }, config: AgentConfig): void | Promise<void>;
   close(): void | Promise<void>;
 }
 

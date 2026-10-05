@@ -117,6 +117,11 @@
 ## 6. 基础插件迁移
 
 - [ ] 6.1 迁移 `@topos/plugin-work`；其执行者槽、账本扩展点与界面由插件自有。
+  - [x] 通用 `PluginRunAttachment.ready(agent, finalConfig)` 生命周期已闭环：插件可在最终 Agent 与配置形成后、
+        模型请求前完成回填；runtime 串行 ready、逆序 close，并以同一个终结 Promise 处理并发 ready/close、
+        ready 失败回滚和 cleanup 错误。Work 只在自己的附件内转发 executor scope ready，Host/CLI 已删除
+        `readyWorkRuntime` 与 `executorScope` fallback，只调用通用 `pluginRun.ready`。Core 冻结事件/codec、
+        Host 工作项 RPC/运行胶水、App 转录/活动和平台配置/测试仍待迁出，因此 6.1 保持未完成。
 - [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
   - [x] 子代理的运行装配已迁入 manifest `runs` + runtime `run` contribution：平台只提供通用专家来源、
         已授信专家包与派生可写根，插件原子物化配置口袋和提示词变量，并在附件阶段从 Work 读取 lifecycle、
@@ -126,7 +131,15 @@
         仍待迁出，因此 6.2 保持未完成。
 - [ ] 6.3 迁移 `@topos/plugin-team`；团队约束、提示词、工具和界面全部回收到插件。
 - [ ] 6.4 迁移 `@topos/plugin-workflow`；流程实例化与指派依赖通过插件槽解析。
+  - [x] `workflow list/show` 已迁入插件 manifest `cliCommands` 与 `cli-command` 贡献；argv 解析、帮助、诊断和
+        工作区读取均由 owner 实现，CLI 删除静态参数、分派、帮助和资产读取分支。真实 catalog Wire 证明
+        启用时命令出现、缺席或停用时不提供命令。Host/CLI 的运行期 source/prompt 装配、Core 遗留类型与
+        App 展示仍待迁出，因此 6.4 保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
+  - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
+        删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法
+        `UNKNOWN_METHOD`。Core event/projector/scope path、Host 模型端口/后台整理与持久化组合、App 页面/store、
+        CLI/Host prompt/config 及 Desktop 产物引用仍待迁出，因此 6.5 保持未完成。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
 - [ ] 6.7 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性与禁用回收验证。
 

@@ -4,7 +4,6 @@ import type { AgentConfig } from '@core/composition/agent';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
 import {
   createWorkStoreFor,
-  readyWorkRuntime,
   workConfigOf,
   workRunContribution,
   workStoreFor,
@@ -158,7 +157,10 @@ async function makeBench(
   }
   const config = runtime.config as AgentConfig;
   const agent = fixture.agent(config);
-  readyWorkRuntime(agent, config);
+  if (runtime.ready === undefined) {
+    throw new Error('Work 运行附件没有提供通用 ready 生命周期');
+  }
+  await runtime.ready(agent, config);
   const store = workStoreFor(fixture.run, config);
   const executors = workConfigOf(config)?.executorAccess;
   if (store === undefined || executors === undefined) {

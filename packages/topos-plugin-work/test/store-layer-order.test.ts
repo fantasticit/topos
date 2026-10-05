@@ -19,6 +19,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { AgentConfig, Tool } from '@topos/core';
 import type { AgentEvent } from '@core/protocol/events';
 import { beginRun, type RunContext } from '@core/composition/index';
 import type { PluginExtensionSlotAccess } from '@topos/plugin-node-api';
@@ -97,6 +98,7 @@ describe('工作项存储的装配顺序', () => {
   it('Work owner 从通用槽按运行物化执行体，附件关闭即撤销', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const started: string[] = [];
+    const readied: string[] = [];
     const disposed: string[] = [];
     const slots: PluginExtensionSlotAccess = {
       consumers: (slot: string) =>
@@ -109,6 +111,8 @@ describe('工作项存储的装配顺序', () => {
                     executors: {
                       job: { start: (item: WorkItem) => started.push(item.id) },
                     },
+                    ready: (agent: { readonly tools: readonly Tool[] }, config: AgentConfig) =>
+                      readied.push(`${String(agent.tools.length)}:${config.modelName}`),
                     dispose: () => disposed.push('disposed'),
                   }),
                 }),
@@ -133,11 +137,19 @@ describe('工作项存储的装配顺序', () => {
     if (store === undefined) {
       throw new Error('装配没给出存储');
     }
+    await attachment.ready?.(
+      { tools: [{ name: 'fixture-tool' }] } as never,
+      {
+        modelName: 'ready-model',
+      } as never,
+    );
 
     await store.apply([{ kind: 'create', item: ITEM }]);
     await store.apply([{ kind: 'update', id: ITEM.id, status: 'in_progress' }]);
 
     expect(started).toEqual([ITEM.id]);
+    expect(readied).toEqual(['1:ready-model']);
+    expect(workConfigOf(attachment.config)).not.toHaveProperty('executorScope');
     await attachment.close();
     await expect(store.load()).rejects.toMatchObject({ code: 'WORK_EXECUTOR_SCOPE_EXPIRED' });
     expect(disposed).toEqual(['disposed']);

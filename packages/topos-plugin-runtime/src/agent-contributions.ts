@@ -1,4 +1,11 @@
-import type { ProcessContext, SessionContext, ToolExtension, WorkspaceContext } from '@topos/core';
+import type {
+  AgentConfig,
+  ProcessContext,
+  SessionContext,
+  Tool,
+  ToolExtension,
+  WorkspaceContext,
+} from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import { PLUGIN_EXTENSION_SLOTS_CONFIG_KEY } from '@topos/plugin-node-api';
 import type {
@@ -20,6 +27,10 @@ import type {
 } from '@topos/plugin-node-api';
 
 import type { PluginContributionRegistry } from './contribution-registry.js';
+import {
+  closePluginRunAttachmentErrors,
+  managePluginRunAttachments,
+} from './run-attachment-lifecycle.js';
 
 interface ManifestToolDescriptor {
   readonly id: string;
@@ -67,6 +78,7 @@ export interface MaterializedPluginRunContributions {
 
 export interface ActivePluginRunContributions {
   readonly config: PluginRunAttachmentContext['config'];
+  ready(agent: { readonly tools: readonly Tool[] }, config: AgentConfig): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -249,7 +261,7 @@ export async function activatePluginRunContributions(
       config = attachment.config;
     }
   } catch (error) {
-    const rollbackErrors = await closeAttachmentErrors(attachments);
+    const rollbackErrors = await closePluginRunAttachmentErrors(attachments);
     if (rollbackErrors.length > 0) {
       throw new AggregateError(
         [error, ...rollbackErrors],
@@ -259,17 +271,7 @@ export async function activatePluginRunContributions(
     }
     throw error;
   }
-  let closed = false;
-  return Object.freeze({
-    config,
-    async close(): Promise<void> {
-      if (closed) {
-        return;
-      }
-      closed = true;
-      await closeAttachments(attachments);
-    },
-  });
+  return managePluginRunAttachments(config, attachments);
 }
 
 /** 先完成无交互的轻量规划，再由组合根决定是否把等待任务放到运行预算之外。 */
@@ -302,27 +304,6 @@ export async function planPluginRunPreparations(
       context.signal.throwIfAborted();
     },
   });
-}
-
-async function closeAttachments(attachments: readonly PluginRunAttachment[]): Promise<void> {
-  const errors = await closeAttachmentErrors(attachments);
-  if (errors.length > 0) {
-    throw new AggregateError(errors, `插件运行附件释放失败：${String(errors.length)} 项。`);
-  }
-}
-
-async function closeAttachmentErrors(
-  attachments: readonly PluginRunAttachment[],
-): Promise<readonly unknown[]> {
-  const errors: unknown[] = [];
-  for (const attachment of [...attachments].reverse()) {
-    try {
-      await attachment.close();
-    } catch (error) {
-      errors.push(error);
-    }
-  }
-  return errors;
 }
 
 /** 插件按工作区求自己的提示词变量；平台只合并所有权互不冲突的结果。 */

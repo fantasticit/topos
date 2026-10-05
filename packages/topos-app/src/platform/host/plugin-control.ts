@@ -2,7 +2,7 @@ import type { HostBridge } from './host-bridge.js';
 
 type ControlBridge = Pick<HostBridge, 'call'>;
 
-const owners = new WeakMap<ControlBridge, Map<string, string[]>>();
+const owners = new WeakMap<ControlBridge, Promise<Map<string, string[]>>>();
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -28,12 +28,23 @@ function indexOwners(value: unknown): Map<string, string[]> {
   return indexed;
 }
 
-async function ownerOf(bridge: ControlBridge, method: string): Promise<string> {
-  let indexed = owners.get(bridge);
-  if (indexed === undefined) {
-    indexed = indexOwners(await bridge.call('plugin.list'));
-    owners.set(bridge, indexed);
+function ownerIndexOf(bridge: ControlBridge): Promise<Map<string, string[]>> {
+  const existing = owners.get(bridge);
+  if (existing !== undefined) {
+    return existing;
   }
+  const pending = bridge.call('plugin.list').then(indexOwners);
+  owners.set(bridge, pending);
+  void pending.catch(() => {
+    if (owners.get(bridge) === pending) {
+      owners.delete(bridge);
+    }
+  });
+  return pending;
+}
+
+async function ownerOf(bridge: ControlBridge, method: string): Promise<string> {
+  const indexed = await ownerIndexOf(bridge);
   const matches = indexed.get(method) ?? [];
   if (matches.length !== 1) {
     throw new Error(

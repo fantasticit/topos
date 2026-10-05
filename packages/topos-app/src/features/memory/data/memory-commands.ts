@@ -10,6 +10,7 @@ import {
   type MemorySnapshot,
   type PersistentMemoryScope,
 } from '@/features/memory/model/memory-types.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 
 function malformedReply(): Error {
@@ -124,23 +125,25 @@ export async function readMemorySnapshot(
   bridge: HostBridge,
   workspaceId: string,
 ): Promise<MemorySnapshot> {
-  const user = bridge
-    .call('memory.list', {
-      scope: 'user',
-      includeProblems: true,
-      ...workspaceParam(workspaceId),
-    })
-    .then(recordScanOf);
+  const user = callPluginControl(bridge, 'memory.list', {
+    scope: 'user',
+    includeProblems: true,
+    ...workspaceParam(workspaceId),
+  }).then(recordScanOf);
   const workspace =
     workspaceId === ''
       ? Promise.resolve(null)
-      : bridge
-          .call('memory.list', { scope: 'workspace', workspaceId, includeProblems: true })
-          .then(recordScanOf);
+      : callPluginControl(bridge, 'memory.list', {
+          scope: 'workspace',
+          workspaceId,
+          includeProblems: true,
+        }).then(recordScanOf);
   const proposals =
     workspaceId === ''
       ? Promise.resolve({ proposals: [], problems: [] })
-      : bridge.call('memory.proposals.list', { workspaceId, status: 'pending' }).then(proposalsOf);
+      : callPluginControl(bridge, 'memory.proposals.list', { workspaceId, status: 'pending' }).then(
+          proposalsOf,
+        );
   const settings = bridge.call('desktop.settings');
   const [userScan, workspaceScan, proposalRecords, desktopSettings] = await Promise.all([
     user,
@@ -171,7 +174,12 @@ export async function createMemory(
     readonly tags: readonly string[];
   },
 ): Promise<EditableMemoryRecord> {
-  return recordOf(await bridge.call('memory.create', { ...draft, ...workspaceParam(workspaceId) }));
+  return recordOf(
+    await callPluginControl(bridge, 'memory.create', {
+      ...draft,
+      ...workspaceParam(workspaceId),
+    }),
+  );
 }
 
 export async function updateMemory(
@@ -181,7 +189,7 @@ export async function updateMemory(
 ): Promise<EditableMemoryRecord> {
   const { revision, ...rest } = draft;
   return recordOf(
-    await bridge.call('memory.update', {
+    await callPluginControl(bridge, 'memory.update', {
       ...rest,
       expectedRevision: revision,
       ...workspaceParam(workspaceId),
@@ -194,7 +202,7 @@ export async function removeMemory(
   workspaceId: string,
   record: Pick<EditableMemoryRecord, 'id' | 'revision' | 'scope'>,
 ): Promise<void> {
-  await bridge.call('memory.remove', {
+  await callPluginControl(bridge, 'memory.remove', {
     id: record.id,
     expectedRevision: record.revision,
     scope: record.scope,
@@ -207,7 +215,7 @@ export async function readMemoryHistory(
   workspaceId: string,
   record: Pick<EditableMemoryRecord, 'id' | 'scope'>,
 ): Promise<MemoryHistoryView> {
-  const value = await bridge.call('memory.history', {
+  const value = await callPluginControl(bridge, 'memory.history', {
     ...record,
     ...workspaceParam(workspaceId),
   });
@@ -242,7 +250,7 @@ export async function reviewMemoryProposal(
   id: string,
   decision: 'accept' | 'reject',
 ): Promise<void> {
-  await bridge.call(`memory.proposals.${decision}`, { id, workspaceId });
+  await callPluginControl(bridge, `memory.proposals.${decision}`, { id, workspaceId });
 }
 
 export async function setMemoryProposalFormation(

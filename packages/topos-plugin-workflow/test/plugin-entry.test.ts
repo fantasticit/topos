@@ -16,6 +16,7 @@ describe('流程插件入口', () => {
     await plugin.activate(registrar);
 
     expect(registered.sort()).toEqual([
+      'cli-command:workflow',
       'prompt:workflow',
       'tool:workflow_list',
       'tool:workflow_load',

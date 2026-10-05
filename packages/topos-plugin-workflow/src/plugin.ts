@@ -37,6 +37,7 @@ import {
 } from '@topos/plugin-node-api';
 import { workStoreFor, type WorkId } from '@topos/plugin-work';
 
+import { workflowCliCommand } from './node/cli-command.js';
 import { workflowPromptDir } from './node/prompts.js';
 import { createWorkflowTools, WORKFLOW_TOOL_NAMES } from './tools.js';
 import type { WorkflowSource } from './types.js';
@@ -104,6 +105,7 @@ export function workflowToolExtension(options?: WorkflowToolExtensionOptions): T
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    registrar.register('cli-command', WORKFLOW_PLUGIN_ID, workflowCliCommand);
     const tools = toolExtensionContribution(workflowToolExtension());
     for (const toolId of WORKFLOW_TOOL_NAMES) {
       registrar.register('tool', toolId, tools);

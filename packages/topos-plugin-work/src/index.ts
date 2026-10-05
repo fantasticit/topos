@@ -197,7 +197,6 @@ export {
   workConfigOf,
   workInjectionInterceptor,
   workPromptDir,
-  readyWorkRuntime,
   workRunContribution,
   workStoreFor,
   workToolExtension,

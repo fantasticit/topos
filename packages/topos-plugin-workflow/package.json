@@ -34,6 +34,13 @@
       "modelSlots": []
     },
     "declares": {
+      "cliCommands": [
+        {
+          "id": "workflow",
+          "title": "流程",
+          "description": "列出或查看工作区流程模板。"
+        }
+      ],
       "tools": [
         {
           "id": "workflow_load"

@@ -71,8 +71,8 @@ export type ParsedCommand =
     }
   | { readonly kind: 'doctor' }
   | { readonly kind: 'init' }
-  | { readonly kind: 'expert' | 'workflow'; readonly action: 'list' }
-  | { readonly kind: 'expert' | 'workflow'; readonly action: 'show'; readonly name: string }
+  | { readonly kind: 'expert'; readonly action: 'list' }
+  | { readonly kind: 'expert'; readonly action: 'show'; readonly name: string }
   | { readonly kind: 'artifact'; readonly action: 'list'; readonly filter: ArtifactFilter }
   | { readonly kind: 'artifact'; readonly action: 'show'; readonly id: string }
   | {
@@ -408,27 +408,23 @@ function parseLibrary(argv: readonly string[]): ParsedCommand {
 }
 
 /**
- * `expert|workflow list | show <名>`。
- *
- * 两者共用一个解析器**不是为了省几行**：它们的子命令面必须一模一样，各写一份的话，
- * 迟早出现「`expert show` 少给名字是参数错误，而 `workflow show` 列出了全部」这种
- * 只在一条路径上成立的行为。
- *
- * **没有 `add` / `remove`**：专家与流程是用户自己写的两种文件，没有"市场"这一说。
+ * `expert list | show <名>`。没有 `add` / `remove`：专家是用户自己写的文件。
  */
-function parseAsset(kind: 'expert' | 'workflow', argv: readonly string[]): ParsedCommand {
+function parseExpert(argv: readonly string[]): ParsedCommand {
   const action = argv[0];
   if (action === 'list') {
-    return argv.length > 1 ? usageError(`未知参数：${String(argv[1])}`) : { kind, action: 'list' };
+    return argv.length > 1
+      ? usageError(`未知参数：${String(argv[1])}`)
+      : { kind: 'expert', action: 'list' };
   }
   if (action !== 'show') {
-    return usageError(`${kind} 只有 list / show 两个子命令，收到：${action ?? '（空）'}`);
+    return usageError(`expert 只有 list / show 两个子命令，收到：${action ?? '（空）'}`);
   }
   const name = argv[1];
   // 缺名字**不退化成列出全部**：那会让一次手滑打出一屏东西，而用户以为自己在看某一份。
   return name === undefined || name.startsWith('-')
-    ? usageError(`${kind} show 需要一个名字`)
-    : { kind, action: 'show', name };
+    ? usageError('expert show 需要一个名字')
+    : { kind: 'expert', action: 'show', name };
 }
 
 export function parseArgs(argv: readonly string[]): ParsedCommand {
@@ -471,8 +467,8 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
 }
 
 function parseStructuredCommand(first: string, rest: readonly string[]): ParsedCommand {
-  if (first === 'expert' || first === 'workflow') {
-    return parseAsset(first, rest);
+  if (first === 'expert') {
+    return parseExpert(rest);
   }
   if (first === 'daemon') {
     return parseDaemon(rest);

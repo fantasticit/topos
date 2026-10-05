@@ -49,31 +49,43 @@ const CAPABILITIES = [
 ].map((capability) => ({ ...capability, enabled: true, selfEnabled: true }));
 
 const PLUGINS = [
-  { id: '@fixture/reviewer', route: 'reviewer', title: '审阅管理', icon: 'users-three' },
-  { id: '@fixture/reader', route: 'reader', title: '资料阅读', icon: 'book-open' },
-  { id: '@fixture/scheduler', route: 'planner', title: '计划管理', icon: 'clipboard-text' },
-].map((plugin) => ({
-  id: plugin.id,
-  version: '1.0.0',
-  digest: `sha256:${plugin.route}`,
-  source: 'bundled',
-  state: 'active',
-  capability: { title: plugin.title, description: plugin.title, icon: null },
-  controls: [],
-  surfaces: [
-    {
-      id: plugin.route,
-      title: plugin.title,
-      icon: plugin.icon,
-      slot: 'route',
-      layout: 'page',
-      lifecycle: 'runtime',
-    },
-  ],
-}));
+  ...[
+    { id: '@fixture/reviewer', route: 'reviewer', title: '审阅管理', icon: 'users-three' },
+    { id: '@fixture/reader', route: 'reader', title: '资料阅读', icon: 'book-open' },
+    { id: '@fixture/scheduler', route: 'planner', title: '计划管理', icon: 'clipboard-text' },
+  ].map((plugin) => ({
+    id: plugin.id,
+    version: '1.0.0',
+    digest: `sha256:${plugin.route}`,
+    source: 'bundled',
+    state: 'active',
+    capability: { title: plugin.title, description: plugin.title, icon: null },
+    controls: [],
+    surfaces: [
+      {
+        id: plugin.route,
+        title: plugin.title,
+        icon: plugin.icon,
+        slot: 'route',
+        layout: 'page',
+        lifecycle: 'runtime',
+      },
+    ],
+  })),
+  {
+    id: '@fixture/desktop-pet',
+    version: '1.0.0',
+    digest: 'sha256:desktop-pet',
+    source: 'bundled',
+    state: 'active',
+    capability: { title: '桌面伙伴', description: '桌面伙伴', icon: null },
+    controls: ['desktop-pet.pets.list'],
+    surfaces: [],
+  },
+];
 
 const bridge: HostBridge = {
-  async call(method) {
+  async call(method, params) {
     if (method === 'desktop.settings') {
       // 带上称呼：不带的话引导页会盖住整屏，而这一页要量的是外壳自己。
       return later({ appearance: { scheme }, displayName: '示例用户' });
@@ -83,6 +95,13 @@ const bridge: HostBridge = {
     }
     if (method === 'plugin.list') {
       return later(PLUGINS);
+    }
+    if (method === 'plugin.call') {
+      const call = params as Readonly<Record<string, unknown>> | undefined;
+      if (call?.pluginId !== '@fixture/desktop-pet' || call.method !== 'desktop-pet.pets.list') {
+        throw new Error('首屏夹具收到了未声明的插件控制调用。');
+      }
+      return later([]);
     }
     if (method === 'workspace.list') {
       return later([{ id: 'main', name: '示例工作区' }]);

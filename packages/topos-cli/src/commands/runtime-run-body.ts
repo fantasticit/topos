@@ -21,7 +21,6 @@ import {
 } from '@topos/core';
 import type { InputResponder, PermissionResponder } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
-import { readyWorkRuntime } from '@topos/plugin-work';
 import {
   activatePluginRunContributions,
   createPluginExtensionSlotAccess,
@@ -213,10 +212,9 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         enabledPluginIds,
       );
       await bindCliExternalAgent(run, pluginRun.config, options.env ?? {}, channel.emit);
-      const agent = readyWorkRuntime(
-        createAgent(run, pluginRun.config as AgentConfig),
-        pluginRun.config as AgentConfig,
-      );
+      const attachedConfig = pluginRun.config as AgentConfig;
+      const agent = createAgent(run, attachedConfig);
+      await pluginRun.ready(agent, attachedConfig);
       outcome = await agent.start({
         input: [{ type: 'user.message', text: options.prompt }],
       });

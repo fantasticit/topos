@@ -130,4 +130,29 @@ describe('插件顶层命令所有权', () => {
       platformSources: [],
     });
   });
+
+  it('Workflow 命令语法与行为不在 CLI 命令树保留静态 owner 或 fallback', () => {
+    const commands = path.join(srcRoot, 'commands');
+    const legacyOwners = ['workflow.ts', 'workflow-command.ts', 'workflow-args.ts'].filter((file) =>
+      existsSync(path.join(commands, file)),
+    );
+    const forbidden = [
+      /\bworkflowCommand\b/u,
+      /\bparseWorkflowTemplate\b/u,
+      /\bformatWorkflowDiagnostics\b/u,
+      /\btoWorkflowDiagnostic\b/u,
+      /\bWORKFLOW_FILE_NAME\b/u,
+      /kind\s*:\s*['"]workflow['"]/u,
+      /['"]expert['"]\s*\|\s*['"]workflow['"]/u,
+      /command\.kind\s*===\s*['"]workflow['"]/u,
+    ];
+    const offenders = sourcesIn('commands')
+      .filter((file) => path.basename(file.path) !== 'runtime-plugin-wiring.ts')
+      .flatMap((file) => {
+        const code = file.text.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '');
+        return forbidden.filter((pattern) => pattern.test(code)).map(() => file.path);
+      });
+
+    expect({ legacyOwners, offenders }).toEqual({ legacyOwners: [], offenders: [] });
+  });
 });
