@@ -22,14 +22,6 @@ describe('资产清单的取数', () => {
 
     expect(assets.experts).toEqual([{ name: 'researcher', description: '调研员，只读不改' }]);
   });
-
-  it('工作流仍是名字数组', async () => {
-    const bridge = fakeBridge({ 'workflow.list': ['走查'] });
-
-    const assets = await loadWorkspaceAssets(bridge, 'w1');
-
-    expect(assets.workflows).toEqual(['走查']);
-  });
 });
 
 describe('描述接到发射台条目上', () => {

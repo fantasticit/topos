@@ -12,6 +12,7 @@ import {
   createWorkspace,
   loadWorkspaceScope,
 } from '@/app/composition/host-commands.js';
+import { emptyLive, reduceLive } from '@/app/composition/live-state.js';
 
 import { createFakeHost } from '../fake-host.js';
 
@@ -33,6 +34,9 @@ function hostWithMemory(remembered?: string): ReturnType<typeof createFakeHost> 
     if (method === 'desktop.settings') {
       return remembered === undefined ? {} : { workspaceId: remembered };
     }
+    if (method === 'expert.list') {
+      return [{ name: 'memory-expert', description: '来自当前工作区' }];
+    }
     return inner(method, params);
   };
   return host;
@@ -46,6 +50,28 @@ describe('重开时回到上次那个工作区', () => {
 
     const select = host.calls.find((call) => call.method === 'workspace.select');
     expect(select?.params?.workspaceId).toBe('ws-c');
+  });
+
+  it('首轮打开只拉仍有消费者的工作区事实，不调用旧 Workflow RPC', async () => {
+    const host = hostWithMemory('ws-c');
+    const hydrates: Array<Record<string, unknown>> = [];
+    let state = emptyLive();
+
+    await bootstrapHost(host, (action) => {
+      state = reduceLive(state, action);
+      if (action.type === 'hydrate') {
+        hydrates.push(action);
+      }
+    });
+
+    const methods = host.calls.map((call) => call.method);
+    expect(methods).toContain('session.list');
+    expect(methods).toContain('expert.list');
+    expect(methods).not.toContain('workflow.list');
+    expect(methods).not.toContain('workflow.read');
+    expect(methods).not.toContain('workflow.write');
+    expect(hydrates.some((action) => Object.hasOwn(action, 'workflows'))).toBe(false);
+    expect(state.experts).toEqual([{ name: 'memory-expert', description: '来自当前工作区' }]);
   });
 
   it('没记过就开第一个——那是合理的开场，不是错误', async () => {

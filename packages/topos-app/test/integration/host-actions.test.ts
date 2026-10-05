@@ -37,6 +37,12 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
 import { LIBRARY_PAGE_LIMIT } from '@/features/library/data/library-commands.js';
 
 describe('把宿主能力接到当前工作区上', () => {
+  it('不暴露宿主没有实现的资产删除动作', () => {
+    const actions = createHostActions(fakeBridge({}), 'w1', () => undefined);
+
+    expect(actions).not.toHaveProperty('removeAsset');
+  });
+
   it('按类型检索产物走 library.search-all，结果灌进资料库', async () => {
     const row = {
       id: 'pic',

@@ -13,11 +13,12 @@
  * ## 判据
  *
  * 断言落在**发出去的 RPC** 上：切一次工作区，host 必须被告知，且该工作区的
- * 四类内容都要重新问一遍。少问哪一类，界面上那一块就还是旧工作区的。
+ * 仍有消费者的内容都要重新问一遍。少问哪一类，界面上那一块就还是旧工作区的。
  */
 import { describe, expect, it } from 'vitest';
 
 import { loadWorkspaceScope } from '@/app/composition/host-commands.js';
+import { emptyLive, reduceLive } from '@/app/composition/live-state.js';
 
 import { createFakeHost } from '../fake-host.js';
 
@@ -25,7 +26,17 @@ function methodsOf(host: ReturnType<typeof createFakeHost>): readonly string[] {
   return host.calls.map((call) => call.method);
 }
 
-const pluginAwareHost = createFakeHost;
+function pluginAwareHost(): ReturnType<typeof createFakeHost> {
+  const host = createFakeHost();
+  const call = host.call.bind(host);
+  host.call = async (method: string, params?: Record<string, unknown>) => {
+    const result = await call(method, params);
+    return method === 'expert.list'
+      ? [{ name: 'workspace-expert', description: '来自切换后的工作区' }]
+      : result;
+  };
+  return host;
+}
 
 describe('切换工作区', () => {
   it('先告诉 host 选了哪个——不说的话它后面按旧的那个答', async () => {
@@ -37,17 +48,26 @@ describe('切换工作区', () => {
     expect(select?.params?.workspaceId).toBe('ws-b');
   });
 
-  it('该工作区的会话、技能、专家都重新问一遍', async () => {
+  it('该工作区的会话、专家都重新问一遍，不再预取旧 Workflow catalog', async () => {
     const host = pluginAwareHost();
+    let state = emptyLive();
 
-    await loadWorkspaceScope(host, 'ws-b', () => undefined);
+    await loadWorkspaceScope(host, 'ws-b', (action) => {
+      state = reduceLive(state, action);
+    });
 
     const methods = methodsOf(host);
-    // 这三类**都随工作区变**，少问哪一类，界面上那一块就还是旧工作区的。
+    // 这些事实**都随工作区变**，少问哪一类，界面上那一块就还是旧工作区的。
     // 插件不在其中：它是进程级的。
     for (const method of ['session.list', 'expert.list']) {
       expect(methods).toContain(method);
     }
+    for (const method of ['workflow.list', 'workflow.read', 'workflow.write']) {
+      expect(methods).not.toContain(method);
+    }
+    expect(state.experts).toEqual([
+      { name: 'workspace-expert', description: '来自切换后的工作区' },
+    ]);
   });
 
   /**

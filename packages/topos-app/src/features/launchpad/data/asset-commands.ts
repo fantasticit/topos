@@ -4,7 +4,7 @@ import type { HostBridge } from '../../../platform/host/host-bridge.js';
 function callAsset(
   bridge: HostBridge,
   kind: AssetKind,
-  action: 'read' | 'write' | 'remove',
+  action: 'read' | 'write',
   params: Record<string, unknown>,
 ): Promise<unknown> {
   const method = `${kind}.${action}`;
@@ -51,16 +51,6 @@ export async function writeAsset(
   return callAsset(bridge, kind, 'write', { name, body, ...scopeOf(workspaceId) })
     .then(() => true)
     .catch(() => false);
-}
-
-/** 删除一份宿主已标记为可删除的资产。失败必须由上层说出口。 */
-export async function removeAsset(
-  bridge: HostBridge,
-  kind: AssetKind,
-  name: string,
-  workspaceId: string,
-): Promise<void> {
-  await callAsset(bridge, kind, 'remove', { name, ...scopeOf(workspaceId) });
 }
 
 /** 没有工作区标识时不带这个字段——那表示"用宿主选中的那个"，带个空串会被当成点名了一个不存在的空间。 */

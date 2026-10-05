@@ -143,13 +143,6 @@ export interface LiveState {
    * 这条指派在主模型配置上的两个具名字段，现在住在能力块自己那一行里
    * （`CapabilityRow.models`）——配置跟着插件走。
    */
-  /**
-   * 工作区里的流程模板。**含解析不了的那些**——用户得看得见才改得动。
-   *
-   * 仍是名字数组：它走 `listNamedDirs` 而不是 `workflows.list()`，那个来源会
-   * 整份校验并**过滤掉坏模板**，正好和"看得见才改得动"相反。
-   */
-  readonly workflows: readonly string[];
   /** 插件资产目录失效序号；每条 catalog 信封递增一次，驱动组合根重新读取。 */
   readonly catalogRevision: number;
   /** 各个能力块这一轮的处境。见 `CapabilityRow`。 */
@@ -235,7 +228,6 @@ export type LiveAction =
       readonly libraryOmitted?: number;
       readonly experts?: readonly ListedAsset[];
       readonly board?: TeamBoardData;
-      readonly workflows?: readonly string[];
       readonly capabilities?: readonly CapabilityRow[];
       readonly pluginCatalog?: readonly PluginCatalogRow[];
       readonly kernelPlugins?: KernelPluginListing;
@@ -243,11 +235,6 @@ export type LiveAction =
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
-  | {
-      readonly type: 'asset-removed';
-      readonly kind: 'expert' | 'workflow';
-      readonly name: string;
-    }
   | {
       readonly type: 'answered';
       readonly sessionId: string;
@@ -310,7 +297,6 @@ export function emptyLive(): LiveState {
     pagePreview: null,
     experts: [],
     board: emptyBoard(),
-    workflows: [],
     catalogRevision: 0,
     kernelPlugins: { plugins: [], rejected: [] },
     pluginCommands: NO_PLUGIN_COMMANDS,
@@ -380,12 +366,6 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
   }
   if (action.type === 'put-session') {
     return upsertSession(state, action.session);
-  }
-  if (action.type === 'asset-removed') {
-    if (action.kind === 'expert') {
-      return { ...state, experts: state.experts.filter((item) => item.name !== action.name) };
-    }
-    return { ...state, workflows: state.workflows.filter((name) => name !== action.name) };
   }
   if (action.type === 'local-user') {
     return {

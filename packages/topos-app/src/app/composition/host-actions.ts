@@ -29,7 +29,6 @@ import {
   removeSummon as deleteSummon,
   loadWorkspaceAssets,
   readAsset,
-  removeAsset,
   writeAsset,
 } from '@/features/launchpad/data/index.js';
 import { revealWorkspace } from '@/features/workspaces/data/index.js';
@@ -120,12 +119,11 @@ export interface HostActions {
    */
   setCapabilityModel(id: string, key: string, profileId: string | null): Promise<boolean>;
   readAsset(kind: PlatformAssetKind, name: string): Promise<string | undefined>;
-  removeAsset(kind: PlatformAssetKind, name: string): Promise<boolean>;
   removeSummon(ref: SummonRef): Promise<boolean>;
   writeAsset(kind: PlatformAssetKind, name: string, body: string): Promise<boolean>;
 }
 
-type PlatformAssetKind = 'expert' | 'workflow';
+type PlatformAssetKind = 'expert';
 
 export function createHostActions(
   bridge: HostBridge,
@@ -150,7 +148,6 @@ export function createHostActions(
     setCapabilityModel: (id, key, profileId) =>
       assignCapabilityModel(bridge, id, key, profileId, dispatch),
     readAsset: (kind, name) => readAsset(bridge, kind, name, workspaceId),
-    removeAsset: (kind, name) => deleteAsset(bridge, kind, name, workspaceId, dispatch),
     removeSummon: (ref) => deleteSummonEntry(bridge, ref, workspaceId, dispatch),
     writeAsset: (kind, name, body) => saveAsset(bridge, kind, name, body, workspaceId, dispatch),
   };
@@ -350,28 +347,6 @@ async function removeKernelPackage(
   }
   await refreshAfterRemoval(bridge, workspaceId, dispatch);
   return outcome;
-}
-
-async function deleteAsset(
-  bridge: HostBridge,
-  kind: PlatformAssetKind,
-  name: string,
-  workspaceId: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<boolean> {
-  try {
-    await removeAsset(bridge, kind, name, workspaceId);
-    /*
-     * 删除的结果是确定的，先只从当前目录移除这一项。文件监听器刷新期间，紧接着重读
-     * 三类目录可能短暂失败；`loadWorkspaceAssets` 会把失败降级成空表，若在这里整表
-     * hydrate，就会把毫不相关的资产一起清掉。后续正常的宿主刷新仍会带回完整目录。
-     */
-    dispatch({ type: 'asset-removed', kind, name });
-    return true;
-  } catch (error) {
-    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-    return false;
-  }
 }
 
 async function deleteSummonEntry(

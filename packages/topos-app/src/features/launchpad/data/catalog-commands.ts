@@ -3,33 +3,20 @@ import { asSummonCatalog } from '@/features/launchpad/model/summon-catalog.js';
 import { type TeamOption } from '@/features/launchpad/model/catalog-types.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { asStrings } from '@/shared/lib/parse-rows.js';
 
 /**
- * 一个工作区里仍由平台拥有的两类资产：专家、流程。
+ * 一个工作区里仍由 App 消费的资产目录：专家。
  *
- * **流程此前一次都没拉过**——宿主一直有 `workflow.list`，而界面从没调它：用户在
- * 工作区里放了流程模板，在 app 里遍寻不着，只能去命令行或文件管理器确认它还在。
- *
- * 某一类拉不回来时给空表而不是让整页崩掉：老版本的 sidecar 不认某个方法，
- * 代价至多是那一栏为空。
- *
- * 专家带描述，工作流只有名字——**这不是遗漏**：工作流那一路走的是扫目录，
- * 为的是让解析不了的坏模板也露面（用户得看得见才改得动）。
+ * 拉不回来时给空表而不是让整页崩掉：老版本的 sidecar 不认这个方法，代价至多是
+ * 发射台暂时没有专家条目。Workflow 的目录与控制面由插件自己拥有，App 不预取一份
+ * 没有消费者的影子状态。
  */
 export async function loadWorkspaceAssets(
   bridge: HostBridge,
   workspaceId: string,
-): Promise<{ experts: ListedAsset[]; workflows: string[] }> {
-  const scope = { workspaceId };
-  const [experts, workflows] = await Promise.all([
-    bridge.call('expert.list', scope).catch(() => []),
-    bridge.call('workflow.list', scope).catch(() => []),
-  ]);
-  return {
-    experts: asAssets(experts),
-    workflows: asStrings(workflows),
-  };
+): Promise<{ experts: ListedAsset[] }> {
+  const experts = await bridge.call('expert.list', { workspaceId }).catch(() => []);
+  return { experts: asAssets(experts) };
 }
 
 /**

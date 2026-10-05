@@ -19,9 +19,12 @@ function bridgeOf(call: ReturnType<typeof vi.fn>): HostBridge {
 
 describe('插件资产目录失效 Wire', () => {
   it.each(['user-skills', 'assets'])('收到兼容主题 %s 后真实重读当前工作区资产', async (change) => {
-    const call = vi.fn(async (method: string) =>
-      method === 'expert.list' ? [{ name: 'fresh', source: 'workspace' }] : ['fresh-flow'],
-    );
+    const call = vi.fn(async (method: string) => {
+      if (method === 'expert.list') {
+        return [{ name: 'fresh', source: 'workspace' }];
+      }
+      throw new Error(`不应调用 ${method}`);
+    });
     const bridge = bridgeOf(call);
     const { result } = renderHook(() => {
       const [state, dispatch] = useReducer(reduceLive, emptyLive());
@@ -37,8 +40,6 @@ describe('插件资产目录失效 Wire', () => {
     });
 
     await waitFor(() => expect(result.current.state.experts[0]?.name).toBe('fresh'));
-    expect(call).toHaveBeenCalledWith('expert.list', { workspaceId: 'w1' });
-    expect(call).toHaveBeenCalledWith('workflow.list', { workspaceId: 'w1' });
-    expect(result.current.state.workflows).toEqual(['fresh-flow']);
+    expect(call.mock.calls).toEqual([['expert.list', { workspaceId: 'w1' }]]);
   });
 });

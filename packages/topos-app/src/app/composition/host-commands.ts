@@ -177,7 +177,7 @@ export async function loadWorkspaceScope(
 ): Promise<void> {
   await bridge.call('workspace.select', { workspaceId });
   const sessions = await listAllSessions(bridge, workspaceId);
-  const { experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
+  const { experts } = await loadWorkspaceAssets(bridge, workspaceId);
   /*
    * **这里不拉资料库。**
    *
@@ -208,7 +208,6 @@ export async function loadWorkspaceScope(
     type: 'hydrate',
     sessions,
     experts,
-    workflows,
     openedWorkspaceId: workspaceId,
   });
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。

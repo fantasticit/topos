@@ -157,6 +157,11 @@
         仅保留脚手架测试使用的 devDependency/alias。真实模型请求可调用 `workflow_list` 并看到
         workspace 流程名；缺席或停用时无工具与提示词。Core 遗留类型/测试、App 展示与 CLI
         脚手架测试所有权仍待迁出，因此 6.4 保持未完成。
+  - [x] App 数据面已删除无人消费的 `workflow.list` 预取、`LiveState.workflows` 影子状态、Workflow
+        资产读写类型许可与旧 `workflows-pane` 测试；首轮启动、工作区切换与 catalog 失效现在只刷新
+        仍有消费者的专家目录。App 同时删除 Host 从未实现且全树零消费者的 `expert.remove` 调用链、
+        `HostActions.removeAsset` 与 `asset-removed` reducer，并以限定数据面的递归所有权门禁防止回流。
+        路由、转录、活动流、Core 兼容类型与插件自身控制面均未在本片迁移，因此 6.4 保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法
