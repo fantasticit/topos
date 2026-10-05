@@ -124,6 +124,15 @@ describe('Work 运行附件释放事务', () => {
         throw new Error('settlement-failed');
       },
     };
+    const provider = {
+      create: () => ({
+        executors: { fixture: { start() {} } },
+        dispose() {
+          timeline.push('scope-dispose');
+          throw new Error('scope-failed');
+        },
+      }),
+    };
     const contribution = workRunContribution();
     const attachment = await contribution.attach?.({
       run: fixture.run,
@@ -137,15 +146,7 @@ describe('Work 运行附件释放事务', () => {
             ? [
                 {
                   owner: { id: '@fixture/failing', version: '1.0.0', generation: 1 },
-                  value: () => ({
-                    create: () => ({
-                      executors: { fixture: { start() {} } },
-                      dispose() {
-                        timeline.push('scope-dispose');
-                        throw new Error('scope-failed');
-                      },
-                    }),
-                  }),
+                  value: () => provider,
                   release: () => timeline.push('scope-release'),
                 },
               ]

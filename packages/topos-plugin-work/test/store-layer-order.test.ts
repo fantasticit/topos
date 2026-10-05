@@ -26,7 +26,6 @@ import type { PluginExtensionSlotAccess, PluginRunContribution } from '@topos/pl
 
 import {
   WORK_CONFIG_KEY,
-  mergeWorkCoordinationContribution,
   workConfigOf,
   workRunContribution,
   workStoreFor,
@@ -57,6 +56,14 @@ async function materializedConfig(
     ...config,
     extensions: { ...config.extensions, ...projected.extensions },
   };
+}
+
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 /** 这条项指派给一个真有执行体的支，否则派发那一层根本不会被叫到。 */
@@ -107,25 +114,6 @@ async function makeTimeline(): Promise<readonly string[]> {
 }
 
 describe('工作项存储的装配顺序', () => {
-  it('只允许在 Work owner 基础快照上合并 Team 协调贡献', () => {
-    const gate = () => undefined;
-    const contribution = { assignees: [], gate };
-    expect(mergeWorkCoordinationContribution({ lifecycleId: 'owner' }, contribution)).toEqual({
-      lifecycleId: 'owner',
-      assignees: [],
-      gate,
-    });
-    expect(() => mergeWorkCoordinationContribution(undefined, contribution)).toThrowError(
-      expect.objectContaining({ code: 'WORK_COORDINATION_CONTRIBUTION_INVALID' }),
-    );
-    expect(() =>
-      mergeWorkCoordinationContribution({ lifecycleId: 'owner', job: {} }, contribution),
-    ).toThrowError(expect.objectContaining({ code: 'WORK_COORDINATION_CONTRIBUTION_INVALID' }));
-    expect(() =>
-      mergeWorkCoordinationContribution({ lifecycleId: 'owner', assignees: [] }, contribution),
-    ).toThrowError(expect.objectContaining({ code: 'WORK_COORDINATION_CONTRIBUTION_INVALID' }));
-  });
-
   it('拒绝跨 generation 的 materialize/attach 快照且不创建执行槽副作用', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const materializer = workRunContribution();
@@ -206,22 +194,23 @@ describe('工作项存储的装配顺序', () => {
     const started: string[] = [];
     const readied: string[] = [];
     const disposed: string[] = [];
+    const provider = {
+      create: () => ({
+        executors: {
+          job: { start: (item: WorkItem) => started.push(item.id) },
+        },
+        ready: (agent: { readonly tools: readonly Tool[] }, config: AgentConfig) =>
+          readied.push(`${String(agent.tools.length)}:${config.modelName}`),
+        dispose: () => disposed.push('disposed'),
+      }),
+    };
     const slots: PluginExtensionSlotAccess = {
       consumers: (slot: string) =>
         slot === WORK_EXECUTOR_SLOT
           ? [
               {
                 owner: { id: '@fixture/work-executor', version: '1.0.0', generation: 1 },
-                value: () => ({
-                  create: () => ({
-                    executors: {
-                      job: { start: (item: WorkItem) => started.push(item.id) },
-                    },
-                    ready: (agent: { readonly tools: readonly Tool[] }, config: AgentConfig) =>
-                      readied.push(`${String(agent.tools.length)}:${config.modelName}`),
-                    dispose: () => disposed.push('disposed'),
-                  }),
-                }),
+                value: () => provider,
                 release() {},
               },
             ]
@@ -348,6 +337,7 @@ describe('工作项存储的装配顺序', () => {
   it('job 的 owner 是 run：run close 中止并等待本轮 job，下一 run 可重新取得同一 dispatch key', async () => {
     const signals: AbortSignal[] = [];
     const releases: (() => void)[] = [];
+    const aborts = [deferred(), deferred()];
     let settled = 0;
     const runner: FakeRunner = {
       calls: [],
@@ -379,6 +369,7 @@ describe('工作项存储的装配顺序', () => {
                   outputTruncated: false,
                 });
               });
+              aborts[signals.length - 1]?.resolve();
             },
             { once: true },
           );
@@ -411,9 +402,7 @@ describe('工作项存储的装配顺序', () => {
     const closingFirst = Promise.resolve(first.close()).then(() => {
       firstClosed = true;
     });
-    for (let tick = 0; tick < 10; tick += 1) {
-      await Promise.resolve();
-    }
+    await aborts[0]?.promise;
     expect(signals[0]?.aborted).toBe(true);
     expect(firstClosed).toBe(false);
     releases[0]?.();
@@ -425,7 +414,7 @@ describe('工作项存储的装配顺序', () => {
     await workConfigOf(second.config)?.executorAccess?.dispatch(ITEM);
     expect(signals).toHaveLength(2);
     const closingSecond = second.close();
-    await Promise.resolve();
+    await aborts[1]?.promise;
     releases[1]?.();
     await closingSecond;
     nextRun.dispose();

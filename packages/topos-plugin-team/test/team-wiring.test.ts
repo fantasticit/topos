@@ -15,25 +15,28 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createAgent } from '@core/composition/agent';
 import { createToolSuite } from '@core/composition/tools';
 import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
-import { WORK_CONFIG_KEY } from '@topos/plugin-work';
+import { WORK_CONFIG_KEY, workRunContribution } from '@topos/plugin-work';
 import { resolveExpert } from '@topos/core';
 import type { Tool } from '@core/tools/types';
 
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
 import { memberAgentConfig } from '@/member';
-import { TEAM_MEMBER_PROMPT_FLAG, TEAM_PROMPT_FLAG } from '@/runtime';
+import { TEAM_MEMBER_PROMPT_FLAG, TEAM_PROMPT_FLAG, teamWorkContribution } from '@/runtime';
 import { TEAM_TOOL_NAMES } from '@/tools';
-import type { TeamConfig } from '@/types';
+import { MEMBER_ASSIGNEE_KIND, type TeamConfig } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { textStep } from './support/loop';
 import { wiring } from './support/wiring';
 
 let fixture: AgentFixture | undefined;
+let runtimeClose: (() => Promise<void> | void) | undefined;
 
 afterEach(async () => {
+  await runtimeClose?.();
   await fixture?.cleanup();
   fixture = undefined;
+  runtimeClose = undefined;
 });
 
 const TEAM: TeamConfig = {
@@ -87,10 +90,54 @@ function toolNamed(tools: readonly Tool[], name: string): Tool {
   return found;
 }
 
+async function attachedMemberConfig(): Promise<Record<string, unknown>> {
+  const base = memberConfig();
+  const contribution = workRunContribution();
+  const materialized = await contribution.materialize({
+    workspace: fixture!.workspace,
+    experts: fixture!.workspace.experts,
+    expertPackages: [],
+  });
+  const provider = {
+    create: () => ({
+      executors: { [MEMBER_ASSIGNEE_KIND]: { start() {} } },
+      coordination: teamWorkContribution({ actor: MEMBER_ACTOR, config: TEAM }),
+      dispose() {},
+    }),
+  };
+  const attachment = await contribution.attach?.({
+    run: fixture!.run,
+    config: {
+      ...base,
+      extensions: {
+        ...base.extensions,
+        ...materialized.extensions,
+      },
+    },
+    environment: {},
+    input: async () => ({ outcome: 'cancelled' }),
+    events: () => undefined,
+    extensionSlots: {
+      consumers: () => [
+        {
+          owner: { id: '@fixture/team', version: '1.0.0', generation: 1 },
+          value: () => provider,
+          release() {},
+        },
+      ],
+    },
+  });
+  if (attachment === undefined) {
+    throw new Error('Work 运行附件没有创建');
+  }
+  runtimeClose = attachment.close;
+  return attachment.config as Record<string, unknown>;
+}
+
 describe('团队身份真的走到了工具面', () => {
   it('成员经装配好的 work_create 指派他人 → 被编排权拒掉', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const suite = createToolSuite(fixture.run, memberConfig());
+    const suite = createToolSuite(fixture.run, (await attachedMemberConfig()) as never);
 
     const result = await toolNamed(suite.tools, 'work_create').execute(
       { id: 'out-1', title: '让后端去做', assignee: 'member', member: 'be' },

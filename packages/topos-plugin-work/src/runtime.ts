@@ -49,11 +49,8 @@ import { randomUUID } from 'node:crypto';
 
 import { claimingWorkStore } from './claim.js';
 import { dispatchingWorkStore } from './dispatch.js';
-import {
-  createWorkExecutorScopeFromSlots,
-  type StalledWorkDispatch,
-  type WorkExecutorAccess,
-} from './executors.js';
+import { createWorkExecutorScopeFromSlots } from './executor-provider-scope.js';
+import type { StalledWorkDispatch, WorkExecutorAccess } from './executors.js';
 import { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
 import { createJobManager, type JobManager } from './job.js';
 import { publishingWorkStore } from './publish.js';
@@ -511,17 +508,27 @@ async function attachWorkRun(
   const scope = await createRunExecutorScope(context, jobs, notices).catch((error: unknown) =>
     rollbackRunSetup(error, jobs, notices),
   );
+  const ownedWork: Record<string, unknown> = { ...work };
+  delete ownedWork.assignees;
+  delete ownedWork.gate;
   attachedConfig = {
     ...context.config,
     extensions: {
       ...context.config.extensions,
-      [WORK_CONFIG_KEY]: { ...work, executorAccess: scope.registry },
+      [WORK_CONFIG_KEY]: {
+        ...ownedWork,
+        executorAccess: scope.registry,
+        ...(scope.coordination?.assignees === undefined
+          ? {}
+          : { assignees: scope.coordination.assignees }),
+        ...(scope.coordination?.gate === undefined ? {} : { gate: scope.coordination.gate }),
+      },
     },
   };
   let closing: Promise<void> | undefined;
   return {
     config: attachedConfig,
-    ready: (agent, finalConfig) => scope.ready(agent, finalConfig),
+    ready: async (agent, finalConfig) => await scope.ready(agent, finalConfig),
     close: async () => {
       closing ??= closeWorkRuntimeResources({ scope, jobs, notices });
       await closing;

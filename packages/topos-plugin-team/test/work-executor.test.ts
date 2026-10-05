@@ -144,6 +144,7 @@ async function makeBench(
     experts: fixture.workspace.experts,
     expertPackages: [],
   });
+  const teamExecutorProvider = createTeamWorkExecutorProvider(() => members);
   const runtime = await contribution.attach?.({
     run: fixture.run,
     config: {
@@ -164,7 +165,7 @@ async function makeBench(
       consumers: () => [
         {
           owner: { id: '@topos/plugin-team', version: '0.0.1', generation: 1 },
-          value: () => createTeamWorkExecutorProvider(() => members),
+          value: () => teamExecutorProvider,
           release() {},
         },
       ],

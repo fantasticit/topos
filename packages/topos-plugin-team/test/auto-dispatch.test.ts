@@ -24,11 +24,13 @@ import { createLocalEventStore } from '@core/store/local/event-store';
 import type { EventStore } from '@core/store/types';
 import type { AgentConfig } from '@core/composition/agent';
 import {
+  WORK_EXECUTOR_SLOT,
   applyWorkOperation,
   createWorkExecutorRegistry,
   createWorkSettler,
   createWorkStore,
   dispatchingWorkStore,
+  workRunContribution,
   workStoreFor,
   type WorkItem,
   type WorkOperation,
@@ -43,6 +45,7 @@ import {
   AUTO_DISPATCH_DETAIL_PREFIX,
   autoDispatchFailedMessage,
   TEAM_AUTO_DISPATCH_FAILED_CODE,
+  teamWorkContribution,
   type MemberRegistryPool,
 } from '@/runtime';
 import { MEMBER_ASSIGNEE_KIND, memberAssignee, memberParamsOf, type TeamConfig } from '@/types';
@@ -760,68 +763,110 @@ async function makeWired(
   const members = createMemberRegistry();
   const handed: { id: string; tree: readonly WorkItem[] }[] = [];
   const gates = new Map<string, () => void>();
-
-  const executors = createWorkExecutorRegistry({
-    onStalled: (one) => {
-      throw new Error(`不该停摆：${one.kind} / ${one.workId}`);
-    },
-    executors: {
-      [MEMBER_ASSIGNEE_KIND]: {
-        /*
-         * `store` / `settler` 在下面才声明——**这不是笔误**：执行体要拿到的正是那一份
-         * 包过派发层的存储，而那一份只有在配置拼好之后才取得到，两者互相需要对方。
-         * 闭包体在装配之后才跑，因此引用一个后声明的 `const` 是安全的。
-         */
-        start: async (item) => {
-          handed.push({ id: item.id, tree: await store.load() });
-          const ticket = members.begin({
-            workId: item.id,
-            member: memberParamsOf(item.assignee) ?? '(不是成员)',
-          });
-          const done = new Promise<void>((resolve) => gates.set(item.id, resolve)).then(() => {
-            // **与 `member.ts` 的 finally 逐字同序**：划名册是最后一句。
-            ticket.settle({ status: 'completed' });
-          });
-          void done.then(() => settler.settleMember(item, { status: 'completed' }));
+  const team = {
+    actor: { team: TEAM.name, role: 'leader' as const },
+    config: TEAM,
+    members: poolOf(members),
+  };
+  const state = {} as {
+    store: WorkStore;
+    settler: ReturnType<typeof createWorkSettler>;
+  };
+  const provider = {
+    create: () => ({
+      executors: {
+        [MEMBER_ASSIGNEE_KIND]: {
+          /*
+           * `store` / `settler` 在下面才声明——**这不是笔误**：执行体要拿到的正是那一份
+           * 包过派发层的存储，而那一份只有在配置拼好之后才取得到，两者互相需要对方。
+           * 闭包体在装配之后才跑，因此引用一个后声明的 `const` 是安全的。
+           */
+          start: async (item: WorkItem) => {
+            handed.push({ id: item.id, tree: await state.store.load() });
+            const ticket = members.begin({
+              workId: item.id,
+              member: memberParamsOf(item.assignee) ?? '(不是成员)',
+            });
+            const done = new Promise<void>((resolve) => gates.set(item.id, resolve)).then(() => {
+              // **与 `member.ts` 的 finally 逐字同序**：划名册是最后一句。
+              ticket.settle({ status: 'completed' });
+            });
+            void done.then(() => state.settler.settleMember(item, { status: 'completed' }));
+          },
         },
       },
-    },
+      coordination: teamWorkContribution(team),
+      dispose() {},
+    }),
+  };
+  const contribution = workRunContribution();
+  const materialized = await contribution.materialize({
+    workspace: fixture.workspace,
+    experts: fixture.workspace.experts,
+    expertPackages: [],
   });
-
-  const config = {
+  const teamWiring = wiring({ team, work: false });
+  const base = {
     modelName: 'm',
     deploymentMode: 'workspace-write',
     requiredEnforcement: 'full',
-    ...wiring({
-      team: {
-        actor: { team: TEAM.name, role: 'leader' },
-        config: TEAM,
-        members: poolOf(members),
-      },
-      work: { executorAccess: executors },
-    }),
+    ...teamWiring,
+    extensions: {
+      ...teamWiring.extensions,
+      ...materialized.extensions,
+    },
   } as AgentConfig;
+  const attachment = await contribution.attach?.({
+    run: fixture.run,
+    config: base,
+    environment: {},
+    input: async () => ({ outcome: 'cancelled' }),
+    events: base.events ?? (() => undefined),
+    extensionSlots: {
+      consumers: (slot) =>
+        slot === WORK_EXECUTOR_SLOT
+          ? [
+              {
+                owner: { id: '@topos/plugin-team', version: '0.0.1', generation: 1 },
+                value: () => provider,
+                release() {},
+              },
+            ]
+          : [],
+    },
+  });
+  if (attachment === undefined) {
+    throw new Error('Work 运行贡献没有装配附件');
+  }
+  const config = attachment.config as AgentConfig;
   // **同一份存储**：`workStoreFor` 按运行记一份，扩展与本用例问到的是同一个实例。
   const resolved = workStoreFor(fixture.run, config);
   if (resolved === undefined) {
     throw new Error('这次装配没有工作项面');
   }
-  const store = resolved;
-  const settler = createWorkSettler({
-    store,
+  state.store = resolved;
+  state.settler = createWorkSettler({
+    store: state.store,
     onRejected: (rejection) => {
       throw new Error(`写回被拒：${rejection.message}`);
     },
   });
   const agent = fixture.agent(config);
+  await attachment.ready?.(agent, config);
   return {
-    store,
+    store: state.store,
     members,
     handed,
     release: (workId): void => {
       gates.get(workId)?.();
     },
-    start: () => agent.start({ input: [{ type: 'user.message', text: '开工' }] }),
+    start: async () => {
+      try {
+        return await agent.start({ input: [{ type: 'user.message', text: '开工' }] });
+      } finally {
+        await attachment.close();
+      }
+    },
   };
 }
 

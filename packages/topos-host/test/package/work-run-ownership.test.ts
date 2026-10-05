@@ -51,9 +51,8 @@ describe('工作项运行就绪归通用插件附件协议', () => {
     expect(tree).not.toMatch(/\[WORK_CONFIG_KEY\]\s*:/u);
     expect(tree).not.toContain('workRunContribution');
     expect(tree).not.toContain('createJobManager');
-    expect(tree.match(/extensions\[WORK_CONFIG_KEY\]\s*=/gu)).toHaveLength(1);
-    expect(tree).toMatch(
-      /extensions\[WORK_CONFIG_KEY\]\s*=\s*mergeWorkCoordinationContribution\(\s*pluginRun\.extensions\[WORK_CONFIG_KEY\]/u,
-    );
+    expect(tree).not.toContain('WORK_CONFIG_KEY');
+    expect(tree).not.toContain('mergeWorkCoordinationContribution');
+    expect(tree).not.toContain('teamWorkContribution');
   });
 });

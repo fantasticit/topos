@@ -423,9 +423,9 @@ function teamGate(team: TeamRuntimeConfig): WorkOperationGate {
 }
 
 /**
- * 团队要往**工作项面**加的那两样。组合根把它并进 `WorkConfig`。
+ * 团队要往**工作项面**加的那两样。成员执行槽 provider 把它们与执行体原子交给 Work owner。
  *
- * 做成一个函数而不是让组合根手拼，是因为上面那句：两样必须同进同出。
+ * 做成一个函数而不是让 provider 手拼，是因为上面那句：两样必须同进同出。
  */
 export function teamWorkContribution(team: TeamRuntimeConfig): {
   readonly assignees: readonly WorkAssigneeContribution[];

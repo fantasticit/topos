@@ -67,14 +67,9 @@ import {
   teamPromptFlags,
   teamPromptVarsOf,
   teamToolExtension,
-  teamWorkContribution,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import {
-  WORK_CONFIG_KEY,
-  mergeWorkCoordinationContribution,
-  workStoreFor,
-} from '@topos/plugin-work';
+import { workStoreFor } from '@topos/plugin-work';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { withExternalAgent } from './external-agent-wiring.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
@@ -605,12 +600,6 @@ async function pluginWiringOf(
     }
   }
   const extensions = { ...platformExtensions, ...pluginRun.extensions };
-  if (facts.team !== undefined) {
-    extensions[WORK_CONFIG_KEY] = mergeWorkCoordinationContribution(
-      pluginRun.extensions[WORK_CONFIG_KEY],
-      teamWorkContribution(facts.team),
-    );
-  }
   const catalog = materializeAgentContributions(
     input.host.pluginContributions,
     facts.enabledPluginIds,

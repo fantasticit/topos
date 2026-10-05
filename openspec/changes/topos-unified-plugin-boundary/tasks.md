@@ -125,9 +125,8 @@
   - [x] Work 运行贡献按 factory 生成 generation 级 lifecycle，并在 `materialize()` 阶段写入唯一基础
         配置；附件从最终通用运行配置与进程接缝自建 JobManager、存储和 executor scope，且按真实注册执行者
         动态生成 job schema。Host/CLI 已删除 lifecycle、job 端口、工具/Agent/prompt 与空 catalog 静态
-        fallback，只能通过 Work owner 的窄合并函数暂接 Team assignee/gate；缺少 owner base、字段冲突或夹带
-        字段均 fail closed。Team 过渡桥、Core 冻结事件/codec、Host 工作项 RPC/运行胶水与 App 表现层仍待迁出，
-        因此父项保持未完成。
+        fallback。Team assignee/gate 的旧平台窄桥已由执行槽原子协调贡献取代，见 6.3 子项；Core 冻结
+        事件/codec、Host 工作项 RPC/运行胶水与 App 表现层仍待迁出，因此父项保持未完成。
 - [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
   - [x] 子代理的运行装配已迁入 manifest `runs` + runtime `run` contribution：平台只提供通用专家来源、
         已授信专家包与派生可写根，插件原子物化配置口袋和提示词变量，并在附件阶段从 Work 读取 lifecycle、
@@ -136,6 +135,11 @@
         Work attachment 关闭均中断在飞子代理。Core 冻结事件兼容、Host 会话胶水和 App transcript/UI
         仍待迁出，因此 6.2 保持未完成。
 - [ ] 6.3 迁移 `@topos/plugin-team`；团队约束、提示词、工具和界面全部回收到插件。
+  - [x] Team 的成员执行体、模型可见 assignee 与操作 gate 由同一个 `WORK_EXECUTOR_SLOT` handle 原子贡献；
+        Work owner 按槽顺序聚合、校验并保护 provider generation，纯空 provider 不形成运行依赖，关闭仍逆序
+        dispose/release。Host/CLI 删除 `WORK_CONFIG_KEY`、`teamWorkContribution` 与协调合并桥；真实 CLI catalog
+        Wire 验证未选团队时无 `member`、选中后 schema 与内部执行键同时生效。Core member codec、Host
+        team/session/RPC、App 页面/store/DTO 与提示词兼容仍待迁出，因此父项保持未完成。
 - [ ] 6.4 迁移 `@topos/plugin-workflow`；流程实例化与指派依赖通过插件槽解析。
   - [x] `workflow list/show` 已迁入插件 manifest `cliCommands` 与 `cli-command` 贡献；argv 解析、帮助、诊断和
         工作区读取均由 owner 实现，CLI 删除静态参数、分派、帮助和资产读取分支。真实 catalog Wire 证明

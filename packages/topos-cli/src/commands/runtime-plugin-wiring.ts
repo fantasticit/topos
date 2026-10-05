@@ -39,10 +39,8 @@ import {
   teamPromptFlags,
   teamPromptVarsOf,
   teamToolExtension,
-  teamWorkContribution,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import { WORK_CONFIG_KEY, mergeWorkCoordinationContribution } from '@topos/plugin-work';
 import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
@@ -306,12 +304,6 @@ export function pluginWiringOf(
     }
   }
   const extensions: Record<string, unknown> = { ...platformExtensions, ...pluginRun.extensions };
-  if (team !== undefined) {
-    extensions[WORK_CONFIG_KEY] = mergeWorkCoordinationContribution(
-      pluginRun.extensions[WORK_CONFIG_KEY],
-      teamWorkContribution(team),
-    );
-  }
   return {
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
     toolExtensions: [

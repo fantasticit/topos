@@ -41,8 +41,8 @@
  *
  *  1. `extensions[TEAM_CONFIG_KEY]`（这一轮带着谁）与 `extensions[TEAM_ADMIN_CONFIG_KEY]`
  *     （能不能召集和组建）——两者**装配条件相反**，见 `runtime.ts` 的文件头；
- *  2. 把 `teamWorkContribution(team)` 并进 `@topos/plugin-work` 的配置
- *     （那一支执行者 + 那一道闸）；
+ *  2. 激活本包的 `WORK_EXECUTOR_SLOT` provider；它按运行原子贡献成员执行体、
+ *     模型可见的成员分支与编排权闸；
  *  3. `toolExtensions: [teamToolExtension()]`；
  *  4. `agentExtensions: [teamAgentExtension()]` —— 不给即成员回来时没人叫醒团长；
  *  5. `promptDirs` 加上 `teamPromptDir()`，`promptContext.flags` 并进
@@ -240,7 +240,6 @@ export {
   teamPromptFlags,
   teamPromptVarsOf,
   teamToolExtension,
-  teamWorkContribution,
   type MemberRegistryPool,
   type MemberRegistryPoolOptions,
   type TeamAdminRuntimeConfig,

@@ -106,7 +106,6 @@ export {
   DISPATCHABLE_ASSIGNEE_KINDS,
   WORK_EXECUTOR_SLOT,
   createWorkExecutorRegistry,
-  createWorkExecutorScopeFromSlots,
   decideWorkDispatch,
   dispatchKeyOf,
   isDispatchableAssignee,
@@ -121,13 +120,19 @@ export {
   type WorkExecutorAccess,
   type WorkExecutorRegistry,
   type WorkExecutorRegistryOptions,
+} from './executors.js';
+
+export type { WorkExecutorCoordination } from './executor-coordination.js';
+export {
+  createWorkExecutorScopeFromSlots,
   type WorkExecutorProvider,
   type WorkExecutorProviderContext,
   type WorkExecutorProviderHandle,
   type WorkExecutorScope,
   type WorkExecutorSlotOptions,
+  WorkExecutorProviderLeaseExpiredError,
   WorkExecutorScopeExpiredError,
-} from './executors.js';
+} from './executor-provider-scope.js';
 
 export { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
 
@@ -204,12 +209,6 @@ export {
   type WorkConfig,
   type WorkHostConfig,
 } from './runtime.js';
-
-export {
-  WorkCoordinationContributionError,
-  mergeWorkCoordinationContribution,
-  type WorkCoordinationContribution,
-} from './work-coordination.js';
 
 /**
  * 后台作业收场时转录里那条**扩展事件**（`topos-plugin-surface` D1 的 L0）。

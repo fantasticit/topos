@@ -13,7 +13,7 @@ import {
 import { createMemberStarter } from './member.js';
 import { memberOfRef } from './member-ref.js';
 import { MEMBER_ASSIGNEE_KIND, memberParamsOf } from './types.js';
-import { teamConfigOf } from './runtime.js';
+import { teamConfigOf, teamWorkContribution, type TeamRuntimeConfig } from './runtime.js';
 import type { MemberRegistry } from './member-registry.js';
 import { sameTeamWorkAttempt } from './work-attempt.js';
 
@@ -134,9 +134,9 @@ async function startMember(
 function createTeamExecutorHandle(
   context: WorkExecutorProviderContext,
   members: MemberRegistry,
+  runtime: TeamRuntimeConfig,
 ): WorkExecutorProviderHandle {
   const state: TeamExecutorState = { disposed: false };
-  const runtime = teamConfigOf(context.config);
   return {
     executors: {
       [MEMBER_ASSIGNEE_KIND]: {
@@ -149,6 +149,7 @@ function createTeamExecutorHandle(
         },
       },
     },
+    coordination: teamWorkContribution(runtime),
     ready(agent: { readonly tools: readonly Tool[] }, attachedConfig: AgentConfig) {
       state.config = attachedConfig;
       state.tools = agent.tools;
@@ -165,11 +166,15 @@ export function createTeamWorkExecutorProvider(
 ): WorkExecutorProvider {
   return Object.freeze({
     create(context: WorkExecutorProviderContext) {
+      const runtime = teamConfigOf(context.config);
+      if (runtime === undefined) {
+        return { executors: {}, dispose() {} };
+      }
       const members = membersFor(context.run);
       if (members === undefined) {
         throw new Error('团队成员执行器没有可用的会话名册。');
       }
-      return createTeamExecutorHandle(context, members);
+      return createTeamExecutorHandle(context, members, runtime);
     },
   });
 }

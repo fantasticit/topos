@@ -25,12 +25,14 @@ import type { AgentConfig } from '@core/composition/agent';
 import type { Tool } from '@core/tools/types';
 import { createLocalBlobStore } from '@core/store';
 import {
-  createWorkExecutorScopeFromSlots,
   createWorkExecutorRegistry,
   decideWorkDispatch,
-  WorkExecutorScopeExpiredError,
   type StalledWorkDispatch,
 } from '@/executors';
+import {
+  createWorkExecutorScopeFromSlots,
+  WorkExecutorScopeExpiredError,
+} from '@/executor-provider-scope';
 import type { PluginExtensionSlotAccess } from '@topos/plugin-node-api';
 import { createJobManager, type JobManager, type JobOutcome } from '@/job';
 import type { WorkAssignee, WorkItem } from '@/types';
@@ -136,7 +138,7 @@ describe('工作项执行体注册表', () => {
       itemWith({ kind: 'extension', extKind: 'member', params: {} }, 'from-slot'),
     );
     expect(seen).toEqual(['from-slot']);
-    scope.ready({ tools: [] }, { modelName: 'ready-model' } as AgentConfig);
+    await scope.ready({ tools: [] }, { modelName: 'ready-model' } as AgentConfig);
     expect(readied).toEqual(['0:ready-model', 'second']);
     await scope.close();
     await scope.close();
@@ -222,9 +224,8 @@ describe('工作项执行体注册表', () => {
     const timeline: string[] = [];
     const consumers: PluginExtensionSlotAccess = {
       consumers: () =>
-        ['first', 'second', 'third'].map((id, index) => ({
-          owner: { id: `@fixture/${id}`, version: '1.0.0', generation: 1 },
-          value: () => ({
+        ['first', 'second', 'third'].map((id, index) => {
+          const provider = {
             create: () => ({
               executors: { [`executor-${id}`]: { start() {} } },
               dispose() {
@@ -234,14 +235,18 @@ describe('工作项执行体注册表', () => {
                 }
               },
             }),
-          }),
-          release() {
-            timeline.push(`release-${id}`);
-            if (index === 1) {
-              throw new Error('release-second');
-            }
-          },
-        })),
+          };
+          return {
+            owner: { id: `@fixture/${id}`, version: '1.0.0', generation: 1 },
+            value: () => provider,
+            release() {
+              timeline.push(`release-${id}`);
+              if (index === 1) {
+                throw new Error('release-second');
+              }
+            },
+          };
+        }),
     };
     const scope = await createWorkExecutorScopeFromSlots(consumers, {
       run: {} as never,
@@ -271,25 +276,27 @@ describe('工作项执行体注册表', () => {
 
   it('构造中途失败保留首因，并继续回滚已创建 handle 与 lease', async () => {
     const released: string[] = [];
+    const first = {
+      create: () => ({
+        executors: { member: { start() {} } },
+        dispose() {
+          throw new Error('rollback-dispose');
+        },
+      }),
+    };
+    const duplicate = {
+      create: () => ({ executors: { member: { start() {} } }, dispose() {} }),
+    };
     const consumers: PluginExtensionSlotAccess = {
       consumers: () => [
         {
           owner: { id: '@fixture/first', version: '1.0.0', generation: 1 },
-          value: () => ({
-            create: () => ({
-              executors: { member: { start() {} } },
-              dispose() {
-                throw new Error('rollback-dispose');
-              },
-            }),
-          }),
+          value: () => first,
           release: () => released.push('first'),
         },
         {
           owner: { id: '@fixture/duplicate', version: '1.0.0', generation: 1 },
-          value: () => ({
-            create: () => ({ executors: { member: { start() {} } }, dispose() {} }),
-          }),
+          value: () => duplicate,
           release: () => released.push('duplicate'),
         },
       ],

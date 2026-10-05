@@ -29,7 +29,6 @@ import {
   TEAM_CONFIG_KEY,
   teamAgentExtension,
   teamToolExtension,
-  teamWorkContribution,
   type TeamAdminRuntimeConfig,
   type TeamRuntimeConfig,
 } from '@/runtime';
@@ -54,8 +53,6 @@ export function wiring(options: WiringOptions = {}) {
         : {
             [WORK_CONFIG_KEY]: {
               ...work,
-              // 团队那一支执行者与那一道闸**必须与工作项配置写在同一个键里**。
-              ...(options.team === undefined ? {} : teamWorkContribution(options.team)),
             },
           }),
       ...(options.team === undefined ? {} : { [TEAM_CONFIG_KEY]: options.team }),
