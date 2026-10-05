@@ -52,6 +52,55 @@ function run(userId: string, workspaceId: string, sessionId: string): RunContext
 }
 
 describe('外部 Agent 插件生命周期', () => {
+  it('run lease 与 workspace/session 关闭只作用于 owner runtime 的对应作用域', async () => {
+    const quiesce = vi.fn();
+    const closeSession = vi.fn();
+    const closeWorkspace = vi.fn();
+    const close = vi.fn();
+    const runtime = {
+      ready: Promise.resolve(),
+      quiesce,
+      closeSession,
+      closeWorkspace,
+      close,
+    };
+    const lifecycle = createExternalPluginLifecycle({
+      createStandaloneRuntime: () => runtime as never,
+    });
+    const user = scope('user', 'local');
+    const workspace = scope('workspace', 'default');
+    const session = scope('session', 'owner');
+    const currentRun = run('local', 'default', 'owner');
+    const userResource = await lifecycle.contribution.openUser?.(context('user', user));
+    const workspaceResource = await lifecycle.contribution.openWorkspace?.(
+      context('workspace', workspace, user),
+    );
+    const sessionResource = await lifecycle.contribution.openSession?.(
+      context('session', session, workspace),
+    );
+    const runResource = await lifecycle.contribution.openRun?.(
+      context('run', scope('run', 'run'), session, {
+        'run.context': { current: () => currentRun },
+      }),
+    );
+
+    expect(lifecycle.runtimeFor(currentRun)).toBeUndefined();
+    await expect(lifecycle.ensureRuntime(currentRun, {})).resolves.toBe(runtime);
+    expect(lifecycle.runtimeFor(currentRun)).toBe(runtime);
+
+    await userResource?.quiesce?.();
+    await runResource?.close();
+    expect(lifecycle.runtimeFor(currentRun)).toBeUndefined();
+    await sessionResource?.close();
+    await workspaceResource?.close();
+    await userResource?.close();
+
+    expect(quiesce).toHaveBeenCalledTimes(1);
+    expect(closeSession).toHaveBeenCalledWith('default', 'owner');
+    expect(closeWorkspace).toHaveBeenCalledWith('default');
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('CLI 两轮运行共用 user runtime，只有 user 关闭时才释放一次', async () => {
     const close = vi.fn();
     const runtime = { ready: Promise.resolve(), close };
