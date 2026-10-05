@@ -12,7 +12,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import type { AgentAvailability, ProcessSupervisor } from '@topos/plugin-external-agent';
+import {
+  readExternalConfig,
+  type AgentAvailability,
+  type ProcessSupervisor,
+} from '@topos/plugin-external-agent';
 import { ToposHost } from '@test/test-host.js';
 import { handleExternalAgent } from '@/external-agent-rpc.js';
 import { closeExternalRuntime } from '@/external-agent-runtime.js';
@@ -36,7 +40,7 @@ it('检查过的结论连同观测时刻落进配置，重新列出时仍在', a
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-check-'));
   const host = new ToposHost({ home, homedir: home, processSupervisor: missingSupervisor() });
   try {
-    const before = (await handleExternalAgent(host, 'external-agent.list', {})) as ListedConfig;
+    const before = (await readExternalConfig(host.process.docs)) as ListedConfig;
     expect(before.checks).toEqual([]);
 
     /*
@@ -55,7 +59,7 @@ it('检查过的结论连同观测时刻落进配置，重新列出时仍在', a
     })) as AgentAvailability;
     expect(checked).toMatchObject({ profileId: target, state: 'not-installed' });
 
-    const after = (await handleExternalAgent(host, 'external-agent.list', {})) as ListedConfig;
+    const after = (await readExternalConfig(host.process.docs)) as ListedConfig;
     expect(after.checks).toEqual([checked]);
     expect(after.checks[0]?.checkedAt).toBeGreaterThanOrEqual(at);
   } finally {

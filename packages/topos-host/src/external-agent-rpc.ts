@@ -1,23 +1,11 @@
 import { externalScopeFor } from './external-agent-scope.js';
-import {
-  readExternalBinding,
-  readExternalConfig,
-  upsertExternalProfile,
-  removeExternalProfile,
-  updateContinuationPolicy,
-  updateIncrementalContext,
-  continuationPolicyOf,
-  type ExternalSessionSelection,
-} from '@topos/plugin-external-agent';
+import { readExternalBinding, type ExternalSessionSelection } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
 import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { requiredString, optionalString } from './json-rpc.js';
 
 export const EXTERNAL_AGENT_METHODS = [
-  'external-agent.list',
-  'external-agent.upsert',
-  'external-agent.remove',
   'external-agent.check',
   'external-agent.tasks',
   'external-agent.inspect',
@@ -30,8 +18,6 @@ export const EXTERNAL_AGENT_METHODS = [
   'external-agent.read-conversation',
   'external-agent.resume-pending',
   'external-agent.handoffs-pause',
-  'external-agent.context-policy',
-  'external-agent.incremental-context',
   'external-agent.continuation-pause',
   'external-agent.monitor',
 ] as const;
@@ -52,17 +38,6 @@ export async function handleExternalAgent(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  if (
-    [
-      'external-agent.list',
-      'external-agent.upsert',
-      'external-agent.remove',
-      'external-agent.context-policy',
-      'external-agent.incremental-context',
-    ].includes(method)
-  ) {
-    return catalogAction(host, method, params);
-  }
   if (method === 'external-agent.binding') {
     return (
       (await readExternalBinding(
@@ -184,27 +159,6 @@ async function deliveryAction(
     ...(typeof params.afterId === 'string' ? { afterId: params.afterId } : {}),
     ...(typeof params.offset === 'number' ? { offset: params.offset } : {}),
   });
-}
-
-async function catalogAction(host: ToposHost, method: string, params: Record<string, unknown>) {
-  if (method === 'external-agent.list') {
-    const config = await readExternalConfig(host.process.docs);
-    return {
-      ...config,
-      continuation: continuationPolicyOf(config.continuation),
-      incrementalContext: config.incrementalContext !== false,
-    };
-  }
-  if (method === 'external-agent.upsert') {
-    return upsertExternalProfile(host.process.docs, params.profile);
-  }
-  if (method === 'external-agent.context-policy') {
-    return updateContinuationPolicy(host.process.docs, params.policy);
-  }
-  if (method === 'external-agent.incremental-context') {
-    return updateIncrementalContext(host.process.docs, params.enabled);
-  }
-  return removeExternalProfile(host.process.docs, requiredString(params, 'id'));
 }
 
 async function monitorSnapshot(

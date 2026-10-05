@@ -115,7 +115,13 @@
           "id": "external-agent"
         }
       ],
-      "controls": [],
+      "controls": [
+        "external-agent.list",
+        "external-agent.upsert",
+        "external-agent.remove",
+        "external-agent.context-policy",
+        "external-agent.incremental-context"
+      ],
       "surfaces": [],
       "appActions": [],
       "cliCommands": [

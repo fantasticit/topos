@@ -1,4 +1,5 @@
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 import { monitorPort } from './monitor-port.js';
 import type { ContextPolicy } from '../model/monitor.js';
 import type {
@@ -48,12 +49,12 @@ export function createExternalAgentPort(
             });
           },
         }),
-    list: () => readCatalog(call),
+    list: () => readCatalog(bridge),
     async upsert(profile) {
-      await call('external-agent.upsert', { profile });
+      await callPluginControl(bridge, 'external-agent.upsert', { profile });
     },
     async remove(id) {
-      await call('external-agent.remove', { id });
+      await callPluginControl(bridge, 'external-agent.remove', { id });
     },
     async check(id) {
       return (await call('external-agent.check', { id })) as Availability;
@@ -106,8 +107,8 @@ export function createExternalAgentPort(
   };
 }
 
-async function readCatalog(call: HostBridge['call']): Promise<ExternalAgentCatalog> {
-  const result = (await call('external-agent.list')) as {
+async function readCatalog(bridge: HostBridge): Promise<ExternalAgentCatalog> {
+  const result = (await callPluginControl(bridge, 'external-agent.list')) as {
     profiles?: unknown;
     checks?: unknown;
     continuation?: ContextPolicy;

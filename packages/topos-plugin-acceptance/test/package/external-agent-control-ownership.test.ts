@@ -1,0 +1,41 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
+const METHODS = [
+  'external-agent.list',
+  'external-agent.upsert',
+  'external-agent.remove',
+  'external-agent.context-policy',
+  'external-agent.incremental-context',
+] as const;
+
+describe('External Agent 配置 control 所有权', () => {
+  it('Host 不再声明五个旧顶层方法', async () => {
+    const source = await readFile(
+      path.join(ROOT, 'packages/topos-host/src/external-agent-rpc.ts'),
+      'utf8',
+    );
+    for (const method of METHODS) {
+      expect(source).not.toContain(`'${method}'`);
+    }
+  });
+
+  it('App 不得绕过动态 owner 直接调用五个方法', async () => {
+    const sources = await Promise.all(
+      ['port.ts', 'monitor-port.ts'].map((file) =>
+        readFile(
+          path.join(ROOT, 'packages/topos-app/src/features/external-agent/data', file),
+          'utf8',
+        ),
+      ),
+    );
+    for (const source of sources) {
+      for (const method of METHODS) {
+        expect(source).not.toMatch(new RegExp(`\\bcall\\(['"]${method}['"]`));
+      }
+    }
+  });
+});

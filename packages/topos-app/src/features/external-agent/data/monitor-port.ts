@@ -1,4 +1,5 @@
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 import type { MonitorSnapshot } from '../model/monitor.js';
 
@@ -22,7 +23,7 @@ export function monitorPort(bridge: HostBridge, workspaceId?: string): Partial<E
       : {}),
 
     async setIncrementalContext(enabled) {
-      await call('external-agent.incremental-context', { enabled });
+      await callPluginControl(bridge, 'external-agent.incremental-context', { enabled });
     },
     ...(workspaceId ? { scopeId: workspaceId } : {}),
     connected: () => connected,
@@ -70,7 +71,7 @@ export function monitorPort(bridge: HostBridge, workspaceId?: string): Partial<E
       };
     },
     async setContextPolicy(policy) {
-      await call('external-agent.context-policy', { policy });
+      await callPluginControl(bridge, 'external-agent.context-policy', { policy });
     },
     async pauseHandoffs(sessionId, taskId, paused) {
       await call('external-agent.handoffs-pause', { ...scope, sessionId, taskId, paused });

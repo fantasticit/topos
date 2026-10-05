@@ -2,7 +2,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import type { DuplexProcess, ProcessLaunch, ProcessSupervisor } from '@topos/plugin-external-agent';
+import {
+  readExternalConfig,
+  upsertExternalProfile,
+  type DuplexProcess,
+  type ProcessLaunch,
+  type ProcessSupervisor,
+} from '@topos/plugin-external-agent';
 import { ToposHost } from '@test/test-host.js';
 import { handleExternalAgent } from '@/external-agent-rpc.js';
 import { closeExternalRuntime } from '@/external-agent-runtime.js';
@@ -72,26 +78,20 @@ it('检查中换程序后，旧结果拒绝写回且新配置仍可重新检查'
     command: 'old-cli',
   };
   try {
-    await handleExternalAgent(host, 'external-agent.upsert', { profile });
+    await upsertExternalProfile(host.process.docs, profile);
     const checking = handleExternalAgent(host, 'external-agent.check', { id: profile.id }).then(
       (value) => ({ value, error: undefined }),
       (error: unknown) => ({ value: undefined, error }),
     );
     await inspecting;
-    await handleExternalAgent(host, 'external-agent.upsert', {
-      profile: { ...profile, command: 'new-cli' },
-    });
-    expect(
-      ((await handleExternalAgent(host, 'external-agent.list', {})) as ListedConfig).checks,
-    ).toEqual([]);
+    await upsertExternalProfile(host.process.docs, { ...profile, command: 'new-cli' });
+    expect(((await readExternalConfig(host.process.docs)) as ListedConfig).checks).toEqual([]);
     const fresh = await handleExternalAgent(host, 'external-agent.check', { id: profile.id });
     expect(fresh).toMatchObject({ state: 'auth-unknown' });
     release();
     const result = await checking;
     expect(result.error).toBeInstanceOf(Error);
-    expect(
-      ((await handleExternalAgent(host, 'external-agent.list', {})) as ListedConfig).checks,
-    ).toEqual([fresh]);
+    expect(((await readExternalConfig(host.process.docs)) as ListedConfig).checks).toEqual([fresh]);
   } finally {
     release?.();
     await closeExternalRuntime(host);

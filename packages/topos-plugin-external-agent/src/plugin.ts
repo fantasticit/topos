@@ -15,6 +15,7 @@ import { createExternalPluginLifecycle } from './plugin-lifecycle.js';
 import { externalAgentRunContribution } from './run-contribution.js';
 import { createExternalAgentWorkExecutorProvider } from './work-executor.js';
 import { externalAgentCliCommand } from './node/cli-command.js';
+import { EXTERNAL_AGENT_CONTROL_METHODS, externalAgentControl } from './control.js';
 import {
   EXTERNAL_CANCEL_TOOL_NAME,
   EXTERNAL_DISPATCH_TOOL_NAME,
@@ -60,6 +61,9 @@ const plugin: ToposPluginModule = Object.freeze({
       WORK_EXECUTOR_SLOT,
       createExternalAgentWorkExecutorProvider(lifecycle.runtimeFor),
     );
+    for (const method of EXTERNAL_AGENT_CONTROL_METHODS) {
+      registrar.register('control', method, externalAgentControl);
+    }
     registrar.register('cli-command', 'external-agent', externalAgentCliCommand);
   },
 });

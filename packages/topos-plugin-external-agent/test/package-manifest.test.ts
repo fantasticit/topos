@@ -4,6 +4,21 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('外部 Agent 插件清单', () => {
+  it('声明五个纯配置控制方法', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const manifest = JSON.parse(text).toposPlugin as {
+      readonly declares: { readonly controls?: readonly string[] };
+    };
+
+    expect(manifest.declares.controls).toEqual([
+      'external-agent.list',
+      'external-agent.upsert',
+      'external-agent.remove',
+      'external-agent.context-policy',
+      'external-agent.incremental-context',
+    ]);
+  });
+
   it('声明由插件拥有的顶层命令', async () => {
     const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
     const manifest = JSON.parse(text).toposPlugin as {

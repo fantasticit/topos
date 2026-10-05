@@ -1,0 +1,139 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { dispatchControl } from '@/control.js';
+import type { ToposHost } from '@/host.js';
+import { withHost as platformWithHost } from '@host-test/support.js';
+
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
+
+const METHODS = [
+  'external-agent.list',
+  'external-agent.upsert',
+  'external-agent.remove',
+  'external-agent.context-policy',
+  'external-agent.incremental-context',
+] as const;
+
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(
+    new Set(['@topos/plugin-external-agent', '@topos/plugin-work']),
+  );
+});
+
+afterAll(async () => {
+  await plugins?.dispose();
+});
+
+function withHost(
+  run: (host: ToposHost) => Promise<void>,
+  catalog = plugins.host.catalog,
+): Promise<void> {
+  return platformWithHost(run, {
+    pluginCatalog: catalog,
+    pluginContributions: plugins.host.registry,
+  });
+}
+
+function ownerId(): string {
+  const owner = plugins.host.catalog.find((entry) =>
+    entry.manifest.declares.controls.includes('external-agent.list'),
+  );
+  if (owner === undefined) {
+    throw new Error('External Agent control 未进入真实插件目录。');
+  }
+  expect(owner.manifest.declares.controls).toEqual(METHODS);
+  return owner.manifest.id;
+}
+
+function pluginCall(host: ToposHost, method: string, params: Record<string, unknown> = {}) {
+  return dispatchControl(host, {
+    jsonrpc: '2.0',
+    id: method,
+    method: 'plugin.call',
+    params: { pluginId: ownerId(), method, params },
+  });
+}
+
+describe('External Agent 配置控制面装配', () => {
+  it('真实目录中的 owner 兑现五个方法，旧顶层 RPC 全部退役', async () => {
+    await withHost(async (host) => {
+      const profile = {
+        id: 'fixture',
+        name: 'Fixture',
+        provider: 'gemini',
+        command: 'topos-nonexistent-runtime',
+        enabled: true,
+      };
+      expect(await pluginCall(host, 'external-agent.upsert', { profile })).toHaveProperty('result');
+      expect(
+        await pluginCall(host, 'external-agent.context-policy', {
+          policy: { enabled: true, warnRatio: 0.7, rotateRatio: 0.85, maxTurns: 3 },
+        }),
+      ).toHaveProperty('result');
+      expect(
+        await pluginCall(host, 'external-agent.incremental-context', { enabled: false }),
+      ).toHaveProperty('result');
+      expect(await pluginCall(host, 'external-agent.list')).toMatchObject({
+        result: {
+          profiles: expect.arrayContaining([profile]),
+          continuation: { enabled: true, warnRatio: 0.7, rotateRatio: 0.85, maxTurns: 3 },
+          incrementalContext: false,
+        },
+      });
+      const checked = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 'check',
+        method: 'external-agent.check',
+        params: { id: profile.id },
+      });
+      expect(checked).toMatchObject({
+        result: { profileId: profile.id, state: 'not-installed' },
+      });
+      expect(await pluginCall(host, 'external-agent.list')).toMatchObject({
+        result: {
+          checks: [expect.objectContaining({ profileId: profile.id, state: 'not-installed' })],
+        },
+      });
+      for (const params of [{}, { id: '  ' }]) {
+        expect(await pluginCall(host, 'external-agent.remove', params)).toMatchObject({
+          error: { code: -32602, data: { code: 'INVALID_PARAMS' } },
+        });
+      }
+      expect(await pluginCall(host, 'external-agent.remove', { id: profile.id })).toHaveProperty(
+        'result',
+      );
+
+      for (const method of METHODS) {
+        expect(
+          await dispatchControl(host, { jsonrpc: '2.0', id: `legacy-${method}`, method }),
+        ).toMatchObject({ error: { code: -32601, data: { code: 'UNKNOWN_METHOD' } } });
+      }
+    });
+  });
+
+  it('owner 停用与撤销后 plugin.call 均不可用', async () => {
+    const disabledCatalog = plugins.host.catalog.map((entry) =>
+      entry.manifest.declares.controls.includes('external-agent.list')
+        ? { ...entry, state: 'disabled' as const }
+        : entry,
+    );
+    await withHost(async (host) => {
+      expect(await pluginCall(host, 'external-agent.list')).toMatchObject({
+        error: { data: { code: 'PLUGIN_DISABLED' } },
+      });
+    }, disabledCatalog);
+
+    const activeCatalog = plugins.host.catalog.map((entry) => ({ ...entry }));
+    await plugins.host.revoke();
+    await withHost(async (host) => {
+      expect(await pluginCall(host, 'external-agent.list')).toMatchObject({
+        error: { data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
+      });
+    }, activeCatalog);
+  });
+});

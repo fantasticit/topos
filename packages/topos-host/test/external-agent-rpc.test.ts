@@ -14,11 +14,7 @@ import path from 'node:path';
  */
 import { expect, it, vi } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import {
-  ExternalManager,
-  type AgentProfile,
-  type ExternalAgentConfig,
-} from '@topos/plugin-external-agent';
+import { ExternalManager } from '@topos/plugin-external-agent';
 import { ToposHost } from '@test/test-host.js';
 import { dispatchControl } from '@/control.js';
 import { externalSelectionOf, handleExternalAgent } from '@/external-agent-rpc.js';
@@ -65,47 +61,6 @@ it('执行引擎选择只认「不给」与 topos 两种不选，其余形状一
   // 两项缺一不可：只有 agent 没有目录，起来之后不知道在哪儿跑。
   expect(() => externalSelectionOf({ agent: 'codex' })).toThrow();
   expect(() => externalSelectionOf({ project: 'project-dir' })).toThrow();
-});
-
-it('新增与删除的 Agent 档案落在同一份用户级配置上，列出读的是同一个真相源', async () => {
-  const home = await tempHome();
-  const host = new ToposHost({ home, homedir: home });
-  try {
-    const profile: AgentProfile = {
-      id: 'local-cli',
-      name: '本机命令行',
-      provider: 'codex',
-      command: 'local-cli',
-      enabled: true,
-    };
-    const upserted = (await handleExternalAgent(host, 'external-agent.upsert', {
-      profile,
-    })) as ExternalAgentConfig;
-    expect(upserted.profiles.map((one) => one.id)).toContain('local-cli');
-
-    const listed = (await handleExternalAgent(host, 'external-agent.list', {})) as {
-      readonly profiles: readonly AgentProfile[];
-    };
-    expect(listed.profiles.find((one) => one.id === 'local-cli')).toMatchObject({
-      command: 'local-cli',
-      name: '本机命令行',
-    });
-
-    const removed = (await handleExternalAgent(host, 'external-agent.remove', {
-      id: 'local-cli',
-    })) as ExternalAgentConfig;
-    expect(removed.profiles.map((one) => one.id)).not.toContain('local-cli');
-    expect(
-      ((await handleExternalAgent(host, 'external-agent.list', {})) as ExternalAgentConfig).profiles
-        .map((one) => one.id)
-        .includes('local-cli'),
-    ).toBe(false);
-
-    // 删哪一个是必须说清的：少了 id 只能拒收，不能把"删除"理解成"删掉一个空标识"。
-    expectDeliberate(await failureOf(handleExternalAgent(host, 'external-agent.remove', {})));
-  } finally {
-    await disposeTestHost(host, home);
-  }
 });
 
 it('会话绑定：没绑过回的是 null，绑过之后回的是这条会话自己那一份', async () => {

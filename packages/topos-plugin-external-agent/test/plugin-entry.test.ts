@@ -23,6 +23,11 @@ describe('外部 Agent 插件入口', () => {
       ['lifecycle', 'external-runtime'],
       ['run', 'external-runtime'],
       ['consumed-slot', '@topos/plugin-work.executors'],
+      ['control', 'external-agent.list'],
+      ['control', 'external-agent.upsert'],
+      ['control', 'external-agent.remove'],
+      ['control', 'external-agent.context-policy'],
+      ['control', 'external-agent.incremental-context'],
       ['cli-command', 'external-agent'],
     ]);
 

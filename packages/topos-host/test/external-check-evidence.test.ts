@@ -5,6 +5,8 @@ import { expect, it } from 'vitest';
 import {
   recordExternalCheck,
   recordExternalSuccess,
+  readExternalConfig,
+  upsertExternalProfile,
   type AgentAvailability,
   type AgentProfile,
   type ProcessSupervisor,
@@ -37,7 +39,7 @@ it('检查 RPC 返回持久化融合结果，未知探测不撤下已验证的�
     enabled: true,
   };
   try {
-    await handleExternalAgent(host, 'external-agent.upsert', { profile });
+    await upsertExternalProfile(host.process.docs, profile);
     await recordExternalCheck(
       host.process.docs,
       {
@@ -54,8 +56,8 @@ it('检查 RPC 返回持久化融合结果，未知探测不撤下已验证的�
       id: profile.id,
     })) as AgentAvailability;
     expect(checked).toMatchObject({ state: 'ready', evidence: 'execution', successfulAt: 2 });
-    const listed = (await handleExternalAgent(host, 'external-agent.list', {})) as {
-      checks: AgentAvailability[];
+    const listed = (await readExternalConfig(host.process.docs)) as {
+      readonly checks: readonly AgentAvailability[];
     };
     expect(listed.checks.find((one) => one.profileId === profile.id)).toEqual(checked);
   } finally {
