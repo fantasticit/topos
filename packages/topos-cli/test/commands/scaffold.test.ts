@@ -91,8 +91,8 @@ describe('铺下去的样例，core 真的读得出来', () => {
 });
 
 describe('铺设是幂等的', () => {
-  it('第一次只返回两个 Agent 与团队的精确路径，不创建扁平 workflow', async () => {
-    const { dir, written } = await scaffolded();
+  it('第一次只返回两个 Agent 与团队的精确路径', async () => {
+    const { written } = await scaffolded();
 
     expect([...written].sort()).toEqual(
       [
@@ -101,40 +101,6 @@ describe('铺设是幂等的', () => {
         path.join('teams', 'demo', 'TEAM.md'),
       ].sort(),
     );
-    expect(fs.existsSync(path.join(dir, 'workflows', 'look-first.md'))).toBe(false);
-  });
-
-  it('既有 legacy 与合法 workflow 的目录和字节都不删不覆', async () => {
-    const temp = home();
-    const env = temp.env();
-    const runtime = openProcess({ home: temp.home, env });
-    try {
-      const workspace = await openWorkspace(runtime, {
-        userId: 'local',
-        workspaceId: 'default',
-        createIfMissing: true,
-      });
-      try {
-        const legacy = path.join(workspace.scope.paths.workflows, 'look-first.md');
-        const owned = path.join(workspace.scope.paths.workflows, 'kept', 'WORKFLOW.md');
-        fs.mkdirSync(path.dirname(owned), { recursive: true });
-        fs.writeFileSync(legacy, 'legacy bytes\n', 'utf8');
-        fs.writeFileSync(owned, 'owned bytes\n', 'utf8');
-
-        await scaffoldWorkspace(workspace);
-
-        expect(fs.readFileSync(legacy, 'utf8')).toBe('legacy bytes\n');
-        expect(fs.readFileSync(owned, 'utf8')).toBe('owned bytes\n');
-        expect(fs.readdirSync(workspace.scope.paths.workflows).sort()).toEqual([
-          'kept',
-          'look-first.md',
-        ]);
-      } finally {
-        workspace.dispose();
-      }
-    } finally {
-      runtime.dispose();
-    }
   });
 
   it('已经存在的 Agent 文件不被覆盖，第二次一个都不写', async () => {

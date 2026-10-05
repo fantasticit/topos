@@ -31,4 +31,20 @@ describe('Workflow 路径归插件 owner', () => {
 
     expect(offenders).toEqual([]);
   });
+
+  it('Core 生产树不再定义 Workflow 工作区路径字段或读取旧字段', () => {
+    const forbidden = [
+      /readonly\s+workflows\s*:/u,
+      /\bworkflows\s*:\s*path\.join/u,
+      /\bpaths\.workflows\b/u,
+    ];
+    const offenders = sourceFiles(srcRoot)
+      .filter((file) => {
+        const source = readFileSync(file, 'utf8');
+        return forbidden.some((pattern) => pattern.test(source));
+      })
+      .map((file) => path.relative(srcRoot, file));
+
+    expect(offenders).toEqual([]);
+  });
 });

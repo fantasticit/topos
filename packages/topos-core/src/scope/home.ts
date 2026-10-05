@@ -9,7 +9,7 @@
  *     workspaces/<wsid>/
  *       workspace.json
  *       files/                  # ← 沙箱 workspace-write 的根
- *       workflows/ teams/ experts/ memory/ work/
+ *       teams/ experts/ memory/ work/
  *       sessions/<sid>/
  *         events-00000.jsonl    # 分片
  *         spans.jsonl
@@ -54,7 +54,6 @@ export interface WorkspacePaths {
   readonly manifest: string;
   /** 沙箱 workspace-write 的根。 */
   readonly files: string;
-  readonly workflows: string;
   readonly teams: string;
   readonly experts: string;
   readonly memory: string;
@@ -175,7 +174,6 @@ function buildWorkspacePaths(user: UserPaths, workspaceId: string): WorkspacePat
     dir,
     manifest: path.join(dir, 'workspace.json'),
     files: path.join(dir, 'files'),
-    workflows: path.join(dir, 'workflows'),
     teams: path.join(dir, 'teams'),
     experts: path.join(dir, 'experts'),
     memory: path.join(dir, 'memory'),

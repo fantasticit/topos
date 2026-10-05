@@ -29,10 +29,6 @@ export {
   type NodeExpertPackage,
 } from './expert-package.js';
 /*
- * 流程来源、子目录与正文命名归 `@topos/plugin-workflow/node`。Core 这里只为
- * `WorkspacePaths` 的兼容布局暂留 `workflows` 根字段；没有生产读取者。
- */
-/*
  * 团队来源的 Node 实现搬去了 `@topos/plugin-team/node`。目录布局
  * （`<ws>/teams/<name>/TEAM.md`）留在这里——它是运行时的地基，
  * 插件没装的时候那条路径照样存在（宿主的资产面读的就是它）。

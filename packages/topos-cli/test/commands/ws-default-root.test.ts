@@ -85,7 +85,7 @@ describe('topos ws new', () => {
     );
   });
 
-  it('真实 ws new 只创建两个 Agent 与团队，不写扁平 workflow', async () => {
+  it('真实 ws new 只创建两个 Agent 与团队', async () => {
     const temp = home();
     const fakeHomedir = home();
 
@@ -103,6 +103,5 @@ describe('topos ws new', () => {
         path.join('teams', 'demo', 'TEAM.md'),
       ].map((relative) => fs.existsSync(path.join(workspace, relative))),
     ).toEqual([true, true, true]);
-    expect(fs.existsSync(path.join(workspace, 'workflows', 'look-first.md'))).toBe(false);
   });
 });
