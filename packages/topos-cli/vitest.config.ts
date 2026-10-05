@@ -33,6 +33,10 @@ export default defineConfig({
       ),
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
+      '@topos/core/observability': path.resolve(
+        __dirname,
+        '../topos-core/src/observability/index.ts',
+      ),
       // 多个经源码别名进入测试图的插件仍会读取 core 扩展入口。
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),

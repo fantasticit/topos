@@ -34,13 +34,14 @@ const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core': coreSrc,
   '@topos/core/protocol': coreSrc,
   '@topos/core/deploy': coreSrc,
+  '@topos/core/observability': coreSrc,
   '@topos/doctor': doctorSrc,
   '@topos/doctor/node': doctorSrc,
 };
 
 /** 裸包名 → 它的子路径。子路径排后面就会被裸包名一并吃掉。 */
 const SUBPATHS_OF: Readonly<Record<string, readonly string[]>> = {
-  '@topos/core': ['@topos/core/protocol', '@topos/core/deploy'],
+  '@topos/core': ['@topos/core/protocol', '@topos/core/deploy', '@topos/core/observability'],
   '@topos/doctor': ['@topos/doctor/node'],
 };
 
