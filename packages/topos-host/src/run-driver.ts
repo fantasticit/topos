@@ -634,7 +634,7 @@ const startRun: RunDriver = async (host, submit) => {
       host,
       run,
       workspace,
-      exec,
+      env: exec.env,
       submit,
       journal,
       profile: parts.profile,

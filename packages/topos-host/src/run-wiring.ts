@@ -71,12 +71,9 @@ import {
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
 import {
-  APPROVAL_PROMPT_FLAG,
   WORK_CONFIG_KEY,
-  WORK_PROMPT_FLAG,
+  mergeWorkCoordinationContribution,
   workStoreFor,
-  workToolExtension,
-  type WorkConfig,
 } from '@topos/plugin-work';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { withExternalAgent } from './external-agent-wiring.js';
@@ -421,24 +418,12 @@ function extensionsOf(
   facts: WiringFacts,
   memory: MemoryConfig,
 ): Record<string, unknown> {
-  const { host, workspace, sessionId } = input;
-  /*
-   * **团队要往工作项面加两样**（那一支执行者 + 那一道闸），而它们必须写在工作项那个
-   * 键里——`WorkConfig` 是工作项那一块的形状，团队只是往里塞它那一份贡献。
-   * 两样一起给、由 `teamWorkContribution` 一处产出：只配了其中一样的部署会得到一棵
-   * **判不出归属**的树（见那个函数的注释）。
-   */
-  const workConfig = {
-    lifecycleId: host.lifecycleId,
-    job: input.job,
-    ...(facts.team === undefined ? {} : teamWorkContribution(facts.team)),
-  } satisfies WorkConfig & { readonly job: WiringInput['job'] };
+  const { workspace, sessionId } = input;
   return {
     [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: createPluginExtensionSlotAccess(
       input.host.pluginContributions,
     ),
     [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: facts.modelBindings,
-    ...(facts.work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     ...(facts.team === undefined ? {} : { [TEAM_CONFIG_KEY]: facts.team }),
     /*
      * **管理面与团队身份分开给**：它要在"还没有团队"的时候就在，否则模型永远召集
@@ -482,13 +467,12 @@ function extensionsOf(
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
     [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic?: string) => input.host.emitCatalog(topic) },
-    ...contextConfigOf(host, input.profile),
+    ...contextConfigOf(input.host, input.profile),
   };
 }
 
 /** 提示词标志：**每一条都由拥有它的那个包翻译**，这里只负责并起来。 */
 function promptFlagsOf(
-  facts: WiringFacts,
   extensions: Record<string, unknown>,
   /**
    * 三方内核插件那一批：**每个真的装上了的插件一个**（`kernelPluginPromptFlagsOf`）。
@@ -514,13 +498,6 @@ function promptFlagsOf(
      * **视觉与外观没有标志，因为它们没有提示词节。** 两个包只注册工具，
      * 「有什么可用」由模型自己从工具表里发现（见 `prompts.ts` 那张表末尾的说明）。
      */
-    [WORK_PROMPT_FLAG]: facts.work,
-    /*
-     * 审批那一节跟着工作项走（它讲的是"需要审批的工作项怎么登记"），而它还要求
-     * 这次部署真的有应答通道——桌面宿主两条都给。与 core 里那条
-     * `work && (permission || ask)` 逐字同义。
-     */
-    [APPROVAL_PROMPT_FLAG]: facts.work,
     /*
      * **这一节讲的是"运行时会替你压缩历史"**，因此判据是"这次装没装自动压缩"，
      * 不是"装没装这个插件"。`notify` 那一档只发提醒、历史一个字不动，
@@ -538,10 +515,7 @@ export async function runWiringOf(input: {
   readonly host: ToposHost;
   readonly run: RunContext;
   readonly workspace: WorkspaceContext;
-  readonly exec: {
-    readonly shell: readonly string[];
-    readonly env: Readonly<Record<string, string>>;
-  };
+  readonly env: Readonly<Record<string, string>>;
   readonly submit: { readonly sessionId: string };
   readonly journal: ReturnType<ToposHost['journalOf']>;
   readonly profile: ModelProfile;
@@ -556,13 +530,7 @@ export async function runWiringOf(input: {
     workspace: input.workspace,
     profile: input.profile,
     sessionId: input.submit.sessionId,
-    job: {
-      runner: input.host.process.runner,
-      blobs: input.host.process.blobs,
-      cwd: input.workspace.scope.root,
-      env: input.exec.env,
-      shell: input.exec.shell,
-    },
+    env: input.env,
     ask: input.ask,
     signal: input.run.signal,
   };
@@ -637,6 +605,12 @@ async function pluginWiringOf(
     }
   }
   const extensions = { ...platformExtensions, ...pluginRun.extensions };
+  if (facts.team !== undefined) {
+    extensions[WORK_CONFIG_KEY] = mergeWorkCoordinationContribution(
+      pluginRun.extensions[WORK_CONFIG_KEY],
+      teamWorkContribution(facts.team),
+    );
+  }
   const catalog = materializeAgentContributions(
     input.host.pluginContributions,
     facts.enabledPluginIds,
@@ -667,7 +641,6 @@ async function pluginWiringOf(
       ...(catalog.catalogActive
         ? []
         : [
-            ...(facts.work ? [workToolExtension()] : []),
             /*
              * **不按 `facts.teamAdmin` 再判一次**：这一支本来就是配置驱动的
              * （`teamConfigOf` / `teamAdminConfigOf` 读不到键就一个工具都不交），
@@ -709,7 +682,6 @@ async function pluginWiringOf(
     extensions,
     promptContext: {
       flags: promptFlagsOf(
-        facts,
         extensions,
         pluginFlags,
         catalogPluginPromptsOf(input.host, facts.enabledPluginIds).flags,

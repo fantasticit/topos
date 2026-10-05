@@ -17,6 +17,10 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
+      '@test-plugin/external-agent': path.resolve(
+        __dirname,
+        '../topos-plugin-external-agent/src/plugin.ts',
+      ),
       '@test-plugin/subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/plugin.ts'),
       '@test-plugin/work': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),

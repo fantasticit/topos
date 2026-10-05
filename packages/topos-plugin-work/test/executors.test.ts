@@ -218,6 +218,95 @@ describe('工作项执行体注册表', () => {
     ).rejects.toThrow(/@fixture\/invalid-probe.*member/u);
   });
 
+  it('释放失败仍逆序清理全部 provider 与 lease，诊断出口失败不覆盖真实错误', async () => {
+    const timeline: string[] = [];
+    const consumers: PluginExtensionSlotAccess = {
+      consumers: () =>
+        ['first', 'second', 'third'].map((id, index) => ({
+          owner: { id: `@fixture/${id}`, version: '1.0.0', generation: 1 },
+          value: () => ({
+            create: () => ({
+              executors: { [`executor-${id}`]: { start() {} } },
+              dispose() {
+                timeline.push(`dispose-${id}`);
+                if (id === 'third') {
+                  throw new Error('dispose-third');
+                }
+              },
+            }),
+          }),
+          release() {
+            timeline.push(`release-${id}`);
+            if (index === 1) {
+              throw new Error('release-second');
+            }
+          },
+        })),
+    };
+    const scope = await createWorkExecutorScopeFromSlots(consumers, {
+      run: {} as never,
+      config: {},
+      onStalled: neverStalls,
+      onDisposeFailed: () => {
+        throw new Error('diagnostic-sink');
+      },
+    });
+
+    const error = await scope.close().catch((reason: unknown) => reason);
+    expect(timeline).toEqual([
+      'dispose-third',
+      'release-third',
+      'dispose-second',
+      'release-second',
+      'dispose-first',
+      'release-first',
+    ]);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors.map((one) => (one as Error).message)).toEqual([
+      'dispose-third',
+      'release-second',
+    ]);
+    await expect(scope.close()).rejects.toBe(error);
+  });
+
+  it('构造中途失败保留首因，并继续回滚已创建 handle 与 lease', async () => {
+    const released: string[] = [];
+    const consumers: PluginExtensionSlotAccess = {
+      consumers: () => [
+        {
+          owner: { id: '@fixture/first', version: '1.0.0', generation: 1 },
+          value: () => ({
+            create: () => ({
+              executors: { member: { start() {} } },
+              dispose() {
+                throw new Error('rollback-dispose');
+              },
+            }),
+          }),
+          release: () => released.push('first'),
+        },
+        {
+          owner: { id: '@fixture/duplicate', version: '1.0.0', generation: 1 },
+          value: () => ({
+            create: () => ({ executors: { member: { start() {} } }, dispose() {} }),
+          }),
+          release: () => released.push('duplicate'),
+        },
+      ],
+    };
+
+    const error = await createWorkExecutorScopeFromSlots(consumers, {
+      run: {} as never,
+      config: {},
+      onStalled: neverStalls,
+    }).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).cause).toMatchObject({
+      message: expect.stringMatching(/member/u),
+    });
+    expect(released).toEqual(['duplicate', 'first']);
+  });
+
   it('指派给成员却没有登记成员执行体时，如实报出去，而不是让它安静停在进行中', async () => {
     const stalled: StalledWorkDispatch[] = [];
     const registry = createWorkExecutorRegistry({

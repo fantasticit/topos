@@ -300,7 +300,7 @@ export async function teamRuntimeOf(
                 workspace.workspaceId,
               ),
               cwd: workspace.scope.root,
-              env: input.job.env,
+              env: input.env,
               credentialEnv,
               fetcher: fetch,
             });

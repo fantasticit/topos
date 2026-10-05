@@ -333,14 +333,27 @@ async function disposeProviderHandles(
   handles: readonly OwnedProviderHandle[],
   onFailed: WorkExecutorSlotOptions['onDisposeFailed'],
 ): Promise<void> {
+  const errors: unknown[] = [];
   for (const owned of [...handles].reverse()) {
     try {
       await owned.handle.dispose();
     } catch (error) {
-      onFailed?.(owned.pluginId, error);
+      errors.push(error);
+      try {
+        onFailed?.(owned.pluginId, error);
+      } catch {
+        // 诊断出口不得中断其余 handle/release，也不得覆盖真正的 disposer 错误。
+      }
     } finally {
-      owned.lease.release();
+      try {
+        owned.lease.release();
+      } catch (releaseError) {
+        errors.push(releaseError);
+      }
     }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, `工作项执行体释放失败：${String(errors.length)} 项。`);
   }
 }
 
@@ -375,7 +388,15 @@ export async function createWorkExecutorScopeFromSlots(
   } catch (error) {
     closed = true;
     epoch += 1;
-    await disposeProviderHandles(handles, options.onDisposeFailed);
+    try {
+      await disposeProviderHandles(handles, options.onDisposeFailed);
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        '工作项执行体作用域创建失败，且回滚期间发生错误。',
+        { cause: error },
+      );
+    }
     throw error;
   }
   const registry: WorkExecutorAccess = Object.freeze({

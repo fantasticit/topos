@@ -23,6 +23,7 @@ import { registerStaticExpertPackageMigrations } from '@topos/plugin-runtime';
 import { skillPlugin } from '@topos/plugin-skill';
 import { migrateLegacyExpertSkills } from '@topos/plugin-skill';
 import subagentPlugin from '@test-plugin/subagent';
+import workPlugin from '@test-plugin/work';
 
 import type { ToposHost } from '@/host.js';
 import { dispatchControl } from '@/control.js';
@@ -135,6 +136,7 @@ interface Outcome {
 async function runWithExpertPackage(summon = false, skillBehavior = true): Promise<Outcome> {
   const transport = recordingTransport();
   const pluginContributions = await contributionsOf([
+    { id: '@topos/plugin-work', module: workPlugin },
     ...(skillBehavior ? [{ id: '@topos/plugin-skill', module: skillPlugin }] : []),
     { id: '@topos/plugin-subagent', module: subagentPlugin },
   ]);

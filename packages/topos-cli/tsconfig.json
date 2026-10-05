@@ -14,6 +14,7 @@
     "types": ["node"],
     "jsx": "react-jsx",
     "paths": {
+      "@test-plugin/external-agent": ["../topos-plugin-external-agent/src/plugin.ts"],
       "@test-plugin/subagent": ["../topos-plugin-subagent/src/plugin.ts"],
       "@test-plugin/work": ["../topos-plugin-work/src/plugin.ts"],
       "@/*": ["./src/*"],

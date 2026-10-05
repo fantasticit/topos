@@ -122,6 +122,12 @@
         ready 失败回滚和 cleanup 错误。Work 只在自己的附件内转发 executor scope ready，Host/CLI 已删除
         `readyWorkRuntime` 与 `executorScope` fallback，只调用通用 `pluginRun.ready`。Core 冻结事件/codec、
         Host 工作项 RPC/运行胶水、App 转录/活动和平台配置/测试仍待迁出，因此 6.1 保持未完成。
+  - [x] Work 运行贡献按 factory 生成 generation 级 lifecycle，并在 `materialize()` 阶段写入唯一基础
+        配置；附件从最终通用运行配置与进程接缝自建 JobManager、存储和 executor scope，且按真实注册执行者
+        动态生成 job schema。Host/CLI 已删除 lifecycle、job 端口、工具/Agent/prompt 与空 catalog 静态
+        fallback，只能通过 Work owner 的窄合并函数暂接 Team assignee/gate；缺少 owner base、字段冲突或夹带
+        字段均 fail closed。Team 过渡桥、Core 冻结事件/codec、Host 工作项 RPC/运行胶水与 App 表现层仍待迁出，
+        因此父项保持未完成。
 - [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
   - [x] 子代理的运行装配已迁入 manifest `runs` + runtime `run` contribution：平台只提供通用专家来源、
         已授信专家包与派生可写根，插件原子物化配置口袋和提示词变量，并在附件阶段从 Work 读取 lifecycle、

@@ -19,6 +19,7 @@ export default defineConfig({
     alias: {
       '@test-plugin/work': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
       '@test-plugin/team': path.resolve(__dirname, '../topos-plugin-team/src/plugin.ts'),
+      '@test-plugin/memory': path.resolve(__dirname, '../topos-plugin-memory/src/plugin.ts'),
       '@test-plugin/artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/plugin.ts'),
       '@test-plugin/subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/plugin.ts'),
       '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),

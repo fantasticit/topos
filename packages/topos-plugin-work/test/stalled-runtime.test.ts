@@ -57,11 +57,20 @@ async function attach(options: {
 }): Promise<{ readonly store: WorkStore; readonly notices: AgentEvent[] }> {
   fixture = await makeAgentFixture({ attempts: [] });
   const notices: AgentEvent[] = [];
-  const attachment = await workRunContribution().attach?.({
+  const contribution = workRunContribution();
+  const materialized = await contribution.materialize({
+    workspace: fixture.workspace,
+    experts: fixture.workspace.experts,
+    expertPackages: [],
+  });
+  const ownerConfig = materialized.extensions?.[WORK_CONFIG_KEY] as object;
+  const attachment = await contribution.attach?.({
     run: fixture.run,
     config: {
       extensions: {
-        [WORK_CONFIG_KEY]: options.store === undefined ? {} : { store: options.store },
+        ...materialized.extensions,
+        [WORK_CONFIG_KEY]:
+          options.store === undefined ? ownerConfig : { ...ownerConfig, store: options.store },
       },
     },
     environment: {},
@@ -249,15 +258,18 @@ describe('Work 运行时统一收口停摆派发', () => {
 
     await start(harness.store);
     await rollbackEntered;
-    const closing = Promise.resolve(close?.());
+    let closed = false;
+    const closing = Promise.resolve(close?.()).then(() => {
+      closed = true;
+    });
     close = undefined;
     await Promise.resolve();
-    expect(disposed).not.toHaveBeenCalled();
+    expect(disposed).toHaveBeenCalledOnce();
+    expect(closed).toBe(false);
 
     release();
     await closing;
     expect(items.find((entry) => entry.id === ITEM.id)?.status).toBe('failed');
-    expect(disposed).toHaveBeenCalledOnce();
   });
 
   it('取消已落盘后执行体停止失败，通知出口抛错不把成功写入伪报成失败', async () => {

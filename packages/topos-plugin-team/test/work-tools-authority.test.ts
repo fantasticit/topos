@@ -62,6 +62,7 @@ async function makeTools(actor: TeamActor | undefined): Promise<Harness> {
   });
   const [create, update] = createWorkTools({
     store: work,
+    registeredAssignees: ['job'],
     ...(actor === undefined ? {} : teamWorkContribution({ actor, config: TEAM })),
   });
   return { create: create as Tool, update: update as Tool, store: work };
@@ -291,6 +292,7 @@ describe('没有团队身份时不付任何代价', () => {
 function makeToolsOn(work: WorkStore, actor: TeamActor): Harness {
   const [create, update] = createWorkTools({
     store: work,
+    registeredAssignees: ['job'],
     ...teamWorkContribution({ actor, config: TEAM }),
   });
   return { create: create as Tool, update: update as Tool, store: work };

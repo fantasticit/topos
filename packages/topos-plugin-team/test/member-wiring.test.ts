@@ -120,11 +120,7 @@ describe('模型推进一条指派给成员的项，那个成员真的被叫起�
     expect(stalled).toEqual([]);
   });
 
-  /**
-   * **没注册执行体时要响。** 这正是本 change 之前的状态——那时它一声不吭，
-   * 一条指派出去的项安静地永远停在进行中。
-   */
-  it('后台作业没登记执行体时如实报停摆，而不是安静放过去', async () => {
+  it('后台作业没登记执行体时在工具入口拒绝且不进入派发', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const stalled: StalledWorkDispatch[] = [];
     const executorScope = await createWorkExecutorScopeFromSlots(
@@ -139,20 +135,15 @@ describe('模型推进一条指派给成员的项，那个成员真的被叫起�
         work: { executorAccess: executorScope.registry },
       }),
     } as never);
-    await toolNamed(suite.tools, 'work_create').execute(
+    const created = await toolNamed(suite.tools, 'work_create').execute(
       { id: 'w1', title: '跑测试', assignee: 'job', command: 'echo hi' },
       suite.context,
     );
-
-    await toolNamed(suite.tools, 'work_update').execute(
-      { id: 'w1', status: 'in_progress' },
-      suite.context,
-    );
-
-    expect(stalled.map((one) => one.workId)).toEqual(['w1']);
+    expect(created).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(stalled).toEqual([]);
   });
 
-  it('不给注册表就整块不派——与本 change 之前逐字同义，且不炸', async () => {
+  it('不给注册表时隐藏 job，但 self 仍可创建与推进', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const suite = createToolSuite(fixture.run, {
       modelName: 'm',
@@ -160,17 +151,27 @@ describe('模型推进一条指派给成员的项，那个成员真的被叫起�
       requiredEnforcement: 'full',
       ...wiring(),
     } as never);
-    await toolNamed(suite.tools, 'work_create').execute(
+    const rejected = await toolNamed(suite.tools, 'work_create').execute(
       { id: 'w1', title: '跑测试', assignee: 'job', command: 'echo hi' },
       suite.context,
     );
-
+    expect(rejected).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(
+      await toolNamed(suite.tools, 'work_create').execute(
+        { id: 'w2', title: '自己处理', assignee: 'self' },
+        suite.context,
+      ),
+    ).toMatchObject({ ok: true });
     const result = await toolNamed(suite.tools, 'work_update').execute(
+      { id: 'w2', status: 'in_progress' },
+      suite.context,
+    );
+    expect(result.ok).toBe(true);
+    const missing = await toolNamed(suite.tools, 'work_update').execute(
       { id: 'w1', status: 'in_progress' },
       suite.context,
     );
-
-    expect(result.ok).toBe(true);
+    expect(missing.ok).toBe(false);
   });
 });
 

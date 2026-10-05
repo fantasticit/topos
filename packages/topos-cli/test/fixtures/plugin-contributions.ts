@@ -6,17 +6,31 @@ import type {
   ToposPluginModule,
 } from '@topos/plugin-node-api';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
+import externalAgentPlugin from '@test-plugin/external-agent';
 import subagentPlugin from '@test-plugin/subagent';
 import workPlugin from '@test-plugin/work';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 /** CLI Wire 用例使用真实插件入口，只省略磁盘目录发现与授信交互。 */
 export async function subagentPluginContributions() {
-  const registry = createPluginContributionRegistry();
-  const plugins: readonly { readonly id: string; readonly module: ToposPluginModule }[] = [
+  return pluginContributions([
     { id: '@topos/plugin-work', module: workPlugin },
     { id: '@topos/plugin-subagent', module: subagentPlugin },
-  ];
+  ]);
+}
+
+/** External Agent 的真实 Work slot 组合根，不依赖 CLI 静态 Work fallback。 */
+export async function externalAgentPluginContributions() {
+  return pluginContributions([
+    { id: '@topos/plugin-work', module: workPlugin },
+    { id: '@topos/plugin-external-agent', module: externalAgentPlugin },
+  ]);
+}
+
+async function pluginContributions(
+  plugins: readonly { readonly id: string; readonly module: ToposPluginModule }[],
+) {
+  const registry = createPluginContributionRegistry();
   for (const [index, entry] of plugins.entries()) {
     const packageName = entry.id.slice('@topos/plugin-'.length);
     const manifest = parseToposPluginManifest(

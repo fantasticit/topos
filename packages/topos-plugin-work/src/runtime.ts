@@ -24,15 +24,19 @@ import { AGENT_PRE_STEP, pluginPromptFlag } from '@topos/core';
 import type {
   AgentConfig,
   AgentEventSink,
-  BlobStore,
   Disposer,
-  ProcessRunner,
   RunContext,
   SectionOrigin,
   Tool,
   ToolExtension,
 } from '@topos/core';
-import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
+import {
+  runContribution,
+  type PluginExtensionSlotAccess,
+  type PluginRunAttachment,
+  type PluginRunAttachmentContext,
+  type PluginRunContribution,
+} from '@topos/plugin-node-api';
 import { workFocusEvent } from '@topos/core/protocol';
 import {
   RUN_INTERCEPTOR_ORDERS,
@@ -41,6 +45,7 @@ import {
 } from '@topos/core/extension';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
 
 import { claimingWorkStore } from './claim.js';
 import { dispatchingWorkStore } from './dispatch.js';
@@ -50,7 +55,7 @@ import {
   type WorkExecutorAccess,
 } from './executors.js';
 import { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
-import { createJobManager } from './job.js';
+import { createJobManager, type JobManager } from './job.js';
 import { publishingWorkStore } from './publish.js';
 import { reclaimOrphanWork } from './reclaim.js';
 import { createWorkSettler } from './settle.js';
@@ -104,6 +109,15 @@ export const WORK_INJECT_FAILED_CODE = 'topos.work.inject-failed';
 /** 孤儿工作项回收失败的留痕码。 */
 export const ORPHAN_RECLAIM_FAILED_CODE = 'topos.work.orphan-reclaim-failed';
 
+export class WorkGenerationSnapshotMismatchError extends Error {
+  readonly code = 'WORK_GENERATION_SNAPSHOT_MISMATCH';
+
+  constructor() {
+    super('Work 运行贡献的物化快照不属于当前 generation。');
+    this.name = 'WorkGenerationSnapshotMismatchError';
+  }
+}
+
 /**
  * 本次运行的工作项面配置。**不给这个键即整块不装**——工作项会改变模型的行为方式
  * （它会开始拆解、标记、汇报），那是部署方要显式选择的东西。
@@ -119,16 +133,6 @@ export interface WorkConfig {
    * 空表（那正是本字段落地之前产线上的实况）。
    */
   readonly lifecycleId?: string | undefined;
-  /** 后台作业属于 Work；组合根只交运行进程所需的平台端口，不得创建执行器。 */
-  readonly job?:
-    | {
-        readonly runner: ProcessRunner;
-        readonly blobs: BlobStore;
-        readonly cwd: string;
-        readonly env: Readonly<Record<string, string>>;
-        readonly shell: readonly string[];
-      }
-    | undefined;
   /** Work 自己的运行附件从消费槽汇总出的只读执行入口；平台不得具体化。 */
   readonly executorAccess?: WorkExecutorAccess | undefined;
   /** 能力块贡献的执行者支（团队的 `member` 就是一条）。 */
@@ -237,6 +241,30 @@ function workExecutorNotices(
   };
 }
 
+export interface WorkRuntimeResources {
+  readonly scope: Awaited<ReturnType<typeof createWorkExecutorScopeFromSlots>>;
+  readonly jobs: ReturnType<typeof createJobManager> | undefined;
+  readonly notices: ReturnType<typeof workExecutorNotices>;
+}
+
+export async function closeWorkRuntimeResources(resources: WorkRuntimeResources): Promise<void> {
+  const errors: unknown[] = [];
+  for (const close of [
+    () => resources.scope.close(),
+    () => resources.jobs?.close(),
+    () => resources.notices.drain(),
+  ]) {
+    try {
+      await close();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, `Work 运行附件释放失败：${String(errors.length)} 项。`);
+  }
+}
+
 /**
  * 工作项存储：两条流都落在 `<ws>/work/` 下。**裸的那一份**（没包发布层、没包派发层）。
  *
@@ -286,6 +314,7 @@ function workCoordinatorFor(run: RunContext): WorkMutationCoordinator {
 }
 
 const stores = new WeakMap<RunContext, WorkStore>();
+const NO_EXTENSION_SLOTS: PluginExtensionSlotAccess = Object.freeze({ consumers: () => [] });
 
 function scopeGuardedWorkStore(
   store: WorkStore,
@@ -366,97 +395,146 @@ export function workStoreFor(run: RunContext, config: WorkHostConfig): WorkStore
   return scoped;
 }
 
-/** Work 是执行器消费槽的唯一聚合所有者；组合根只负责传递通用槽访问器。 */
-export function workRunContribution(): PluginRunContribution {
-  return runContribution({
-    materialize: () => ({}),
-    async attach(context) {
-      const work = workConfigOf(context.config);
-      if (work === undefined || context.extensionSlots === undefined) {
-        return { config: context.config, close() {} };
+function createRunJobs(
+  context: PluginRunAttachmentContext,
+  config: () => Readonly<Partial<AgentConfig>>,
+): JobManager | undefined {
+  const workspace = context.run.session.workspace;
+  const shell = context.config.shell;
+  if (context.config.bashTool === false || shell === undefined || shell.length === 0) {
+    return undefined;
+  }
+  return createJobManager({
+    runner: workspace.process.runner,
+    blobs: workspace.process.blobs,
+    cwd: workspace.scope.root,
+    env: context.config.env ?? {},
+    shell,
+    onFinished: async (outcome, attempt) => {
+      const active = config();
+      const store = workStoreFor(context.run, active);
+      if (store === undefined) {
+        safelyEmit(context.events, {
+          type: 'notice',
+          level: 'warn',
+          code: 'topos.work.settlement-rejected',
+          message: `工作项 ${outcome.workId} 的执行结果未能写回任务清单：任务清单未装配`,
+        });
+        return;
       }
-      let attachedConfig: Readonly<Partial<AgentConfig>> = context.config;
-      const notices = workExecutorNotices(context.events, () =>
-        workStoreFor(context.run, attachedConfig),
-      );
-      const jobs =
-        work.job === undefined
-          ? undefined
-          : createJobManager({
-              ...work.job,
-              onFinished: async (outcome, attempt) => {
-                const store = workStoreFor(context.run, attachedConfig);
-                if (store === undefined) {
-                  safelyEmit(context.events, {
-                    type: 'notice',
-                    level: 'warn',
-                    code: 'topos.work.settlement-rejected',
-                    message: `工作项 ${outcome.workId} 的执行结果未能写回任务清单：任务清单未装配`,
-                  });
-                  return;
-                }
-                await createWorkSettler({
-                  store,
-                  ...(attachedConfig.events === undefined ? {} : { emit: attachedConfig.events }),
-                  onRejected: (rejection) => {
-                    context.events({
-                      type: 'notice',
-                      level: 'warn',
-                      code: 'topos.work.settlement-rejected',
-                      message: `工作项 ${rejection.workId} 的执行结果未能写回任务清单：${rejection.message}`,
-                    });
-                  },
-                }).settleJob(attempt, outcome);
-              },
-            });
-      const scope = await createWorkExecutorScopeFromSlots(context.extensionSlots, {
-        run: context.run,
-        config: context.config,
-        ...(jobs === undefined
-          ? {}
-          : {
-              executors: {
-                job: {
-                  start: (item: WorkItem) => void jobs.start(item),
-                  isRunning: (item: WorkItem) => jobs.isRunning(item),
-                  cancel: (item: WorkItem) => {
-                    jobs.cancel(item);
-                  },
-                },
-              },
-            }),
-        ...notices,
-        onDisposeFailed: (pluginId, error) => {
+      await createWorkSettler({
+        store,
+        ...(active.events === undefined ? {} : { emit: active.events }),
+        onRejected: (rejection) => {
           context.events({
             type: 'notice',
             level: 'warn',
-            code: 'topos.work.executor-dispose-failed',
-            message: `插件 ${pluginId} 的工作项执行体未能释放：${messageOf(error)}`,
+            code: 'topos.work.settlement-rejected',
+            message: `工作项 ${rejection.workId} 的执行结果未能写回任务清单：${rejection.message}`,
           });
         },
-      });
-      attachedConfig = {
-        ...context.config,
-        extensions: {
-          ...context.config.extensions,
-          [WORK_CONFIG_KEY]: {
-            ...work,
-            executorAccess: scope.registry,
-          },
-        },
-      };
-      return {
-        config: attachedConfig,
-        ready: (agent, finalConfig) => {
-          scope.ready(agent, finalConfig);
-        },
-        close: async () => {
-          await jobs?.close();
-          await notices.drain();
-          await scope.close();
-        },
-      };
+      }).settleJob(attempt, outcome);
     },
+  });
+}
+
+async function createRunExecutorScope(
+  context: PluginRunAttachmentContext,
+  jobs: JobManager | undefined,
+  notices: ReturnType<typeof workExecutorNotices>,
+) {
+  return await createWorkExecutorScopeFromSlots(context.extensionSlots ?? NO_EXTENSION_SLOTS, {
+    run: context.run,
+    config: context.config,
+    ...(jobs === undefined
+      ? {}
+      : {
+          executors: {
+            job: {
+              start: (item: WorkItem) => void jobs.start(item),
+              isRunning: (item: WorkItem) => jobs.isRunning(item),
+              cancel: (item: WorkItem) => void jobs.cancel(item),
+            },
+          },
+        }),
+    ...notices,
+    onDisposeFailed: (pluginId, error) => {
+      context.events({
+        type: 'notice',
+        level: 'warn',
+        code: 'topos.work.executor-dispose-failed',
+        message: `插件 ${pluginId} 的工作项执行体未能释放：${messageOf(error)}`,
+      });
+    },
+  });
+}
+
+async function rollbackRunSetup(
+  error: unknown,
+  jobs: JobManager | undefined,
+  notices: ReturnType<typeof workExecutorNotices>,
+): Promise<never> {
+  const cleanupErrors: unknown[] = [];
+  for (const cleanup of [() => jobs?.close(), () => notices.drain()]) {
+    try {
+      await cleanup();
+    } catch (cleanupError) {
+      cleanupErrors.push(cleanupError);
+    }
+  }
+  if (cleanupErrors.length > 0) {
+    throw new AggregateError(
+      [error, ...cleanupErrors],
+      `Work 运行附件装配失败，且局部回滚期间发生 ${String(cleanupErrors.length)} 个错误。`,
+      { cause: error },
+    );
+  }
+  throw error;
+}
+
+async function attachWorkRun(
+  ownerId: string,
+  context: PluginRunAttachmentContext,
+): Promise<PluginRunAttachment> {
+  const work = workConfigOf(context.config);
+  if (work === undefined) {
+    return { config: context.config, close() {} };
+  }
+  if (work.lifecycleId !== ownerId) {
+    throw new WorkGenerationSnapshotMismatchError();
+  }
+  let attachedConfig: Readonly<Partial<AgentConfig>> = context.config;
+  const notices = workExecutorNotices(context.events, () =>
+    workStoreFor(context.run, attachedConfig),
+  );
+  const jobs = createRunJobs(context, () => attachedConfig);
+  const scope = await createRunExecutorScope(context, jobs, notices).catch((error: unknown) =>
+    rollbackRunSetup(error, jobs, notices),
+  );
+  attachedConfig = {
+    ...context.config,
+    extensions: {
+      ...context.config.extensions,
+      [WORK_CONFIG_KEY]: { ...work, executorAccess: scope.registry },
+    },
+  };
+  let closing: Promise<void> | undefined;
+  return {
+    config: attachedConfig,
+    ready: (agent, finalConfig) => scope.ready(agent, finalConfig),
+    close: async () => {
+      closing ??= closeWorkRuntimeResources({ scope, jobs, notices });
+      await closing;
+    },
+  };
+}
+
+/** Work 是执行器消费槽的唯一聚合所有者；组合根只负责传递通用槽访问器。 */
+export function workRunContribution(): PluginRunContribution {
+  const ownerId = randomUUID();
+  return runContribution({
+    materialize: () => ({ extensions: { [WORK_CONFIG_KEY]: { lifecycleId: ownerId } } }),
+    attach: (context) => attachWorkRun(ownerId, context),
   });
 }
 
@@ -475,6 +553,7 @@ export function workToolExtension(): ToolExtension {
     }
     return createWorkTools({
       store,
+      registeredAssignees: work.executorAccess?.registered() ?? [],
       ...(work.assignees === undefined ? {} : { assignees: work.assignees }),
       ...(work.gate === undefined ? {} : { gate: work.gate }),
     });

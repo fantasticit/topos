@@ -2,7 +2,8 @@
 
 > 本文件是 `tasks.md` 0.1/0.6/0.9 的逐项关闭账本，不是完成声明。当前计数取自
 > `2026-10-04` 的整树复扫，包含源码、测试、gallery、fixture、构建配置、类型声明和
-> `package.json`；`dist`、`node_modules`、Rust `target` 不计。任何一行只有在平台五包的
+> `package.json`；`dist`、`node_modules`、Rust `target` 不计。包名匹配使用右边界
+> `(?![a-z0-9-])`，避免把 `@topos/plugin-workflow` 算进 `@topos/plugin-work`。任何一行只有在平台五包的
 > 静态引用归零、对应行为已迁入所有者包、catalog 路径有 Wire 用例且旧文件已删除后才能
 > 改成“关闭”。
 
@@ -10,13 +11,13 @@
 
 保护集合为 `topos-core`、`topos-host`、`topos-app`、`topos-cli`、`topos-desktop`。基线扫描
 命令使用具体 manifest 包名的闭合集合执行 `rg -n`；2026-09-30 基线共命中 **1142** 行，
-当前 26 个 manifest 包的聚合复扫为 **494** 行（`98/175/129/88/4`），逐 owner
-累加为 **525** 行（同一行同时命中多个 owner 时分别计数）。表中 `C/H/A/L/D`
+当前 26 个 manifest 包的聚合复扫为 **499** 行（`98/177/129/91/4`），逐 owner
+累加为 **516** 行（同一行同时命中多个 owner 时分别计数）。表中 `C/H/A/L/D`
 依次表示 core/host/app/cli/desktop 的命中行数。数字不是工作量估算，只是防止引用在迁移中
 被漏掉或改名藏匿；最终验收值必须全部为 `0/0/0/0/0`。
 
 当前状态为 **26 = 17 个关闭 + 9 个待迁出**。本批 Context 门禁夹具、Artifact 八个
-control 与 Workflow 运行贡献三个边界切片没有把任何待迁插件整包关闭，因此状态变化仍为
+control、Workflow 运行贡献与 Work 运行自物化四个边界切片没有把任何待迁插件整包关闭，因此状态变化仍为
 **0 个待迁出 → 关闭**。
 
 状态含义：
@@ -30,11 +31,11 @@ control 与 Workflow 运行贡献三个边界切片没有把任何待迁插件�
 
 | 所有者                              | Manifest 贡献摘要                                                                                             |     C/H/A/L/D | 当前已迁原语                                                                                                                                   | 尚未关闭的旧所有权与删除证据                                                                                                  | 状态   |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------: | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `@topos/plugin-work`                | 4 tools · 2 prompts · event · 2 interceptors · executor slot · run                                            | 23/23/16/21/0 | 通用 tool/agent/interceptor descriptor；运行附件经通用 `ready` 完成 executor scope 最终回填，Host/CLI 无专用 fallback                          | core 工作事件/codec；host 工作项 RPC/运行胶水；app 转录与活动；CLI/host 配置拼装；对应平台测试迁回插件                        | 待迁出 |
+| `@topos/plugin-work`                | 4 tools · 2 prompts · event · 2 interceptors · executor slot · run                                            | 20/22/12/16/0 | 通用 tool/agent/interceptor descriptor；generation 配置、JobManager/store/executor scope 均由运行贡献自物化，Host/CLI 静态配置与 fallback 归零 | core 工作事件/codec；host 工作项 RPC/运行胶水；app 转录与活动；Team assignee/gate 过渡桥；对应平台测试迁回插件                | 待迁出 |
 | `@topos/plugin-subagent`            | 3 tools · prompt · event · agent interceptor · run                                                            |  14/12/18/9/0 | 通用 agent/run descriptor；专家事实、提示词变量、预算、生命周期与派生可写根由插件原子物化；Host/CLI 静态 fallback 已删除                       | core 事件与派生运行类型；host 会话胶水；app 卡片/reducer；平台 metadata 与测试                                                | 待迁出 |
-| `@topos/plugin-team`                | 5 tools · 3 prompts · surface · event · agent interceptor · run                                               | 16/29/42/11/0 | 通用 tool/agent/surface descriptor；派生可写根需求由 run contribution 声明                                                                     | core member codec；host team/session/RPC/executor；app 页面/store/DTO；CLI/host 配置与提示词；gallery/alias                   | 待迁出 |
+| `@topos/plugin-team`                | 5 tools · 3 prompts · surface · event · agent interceptor · run                                               | 16/31/42/11/0 | 通用 tool/agent/surface descriptor；派生可写根需求由 run contribution 声明；assignee/gate 仅经 Work owner 窄桥合入                             | core member codec；host team/session/RPC/executor；app 页面/store/DTO；CLI/host 过渡桥与提示词；gallery/alias                 | 待迁出 |
 | `@topos/plugin-workflow`            | 3 tools · prompt · CLI command · run                                                                          |     3/0/4/7/0 | tool/CLI/run descriptor；`list/show` 命令归 owner；run contribution 物化 workspace source/config 与真实 prompt flag；Host/CLI 运行静态装配归零 | core 遗留类型/测试；app 展示；CLI 脚手架测试 devDependency/alias                                                              | 待迁出 |
-| `@topos/plugin-memory`              | 4 tools · prompt · event · 2 interceptors · controls                                                          |  14/11/7/11/1 | tool/interceptor descriptor；配置自读；旧模型用途 claim 与九个 control 由插件迁移；App 经通用 `plugin.call` 调用                               | core event/projector/scope path；host 模型端口/后台整理与持久化组合；app 页面/store；CLI/host prompt/config；desktop 产物引用 | 待迁出 |
+| `@topos/plugin-memory`              | 4 tools · prompt · event · 2 interceptors · controls                                                          |  14/12/7/11/1 | tool/interceptor descriptor；配置自读；旧模型用途 claim 与九个 control 由插件迁移；App 经通用 `plugin.call` 调用                               | core event/projector/scope path；host 模型端口/后台整理与持久化组合；app 页面/store；CLI/host prompt/config；desktop 产物引用 | 待迁出 |
 | `@topos/plugin-context`             | tool · prompt · event · 3 interceptors                                                                        |    25/7/1/5/0 | tool/interceptor descriptor；compaction 故障夹具按底层能力原样转发原子追加、发布租约与回收口                                                   | core compaction/spill/event；host/CLI 策略与窗口配置；app 用量接口；平台测试                                                  | 待迁出 |
 | `@topos/plugin-artifact`            | 4 tools · prompt · interceptor · 8 controls                                                                   |  16/23/5/10/0 | tool/interceptor/control descriptor；App 八项操作只经通用 `plugin.call`；Host `library.*` legacy route、实现文件与 node alias 归零             | core artifact/library 类型与 scope path；host/CLI 运行配置；app 卡片/页面/DTO；平台测试与裸包 alias                           | 待迁出 |
 | `@topos/plugin-skill`               | 2 tools · prompt · diagnostic · controls · surface · CLI command                                              |     0/0/0/0/0 | 工具、提示词、诊断、控制面、运行投影、命令保留、输入转换、专家包迁移/投影与独立 route surface 均由插件拥有                                     | 五平台历史标识门禁归零；旧专家包/失效信封兼容、真实 Host Wire、当前插件创建资产与根开发文档门禁经独立六审批准                 | 关闭   |
@@ -47,7 +48,7 @@ control 与 Workflow 运行贡献三个边界切片没有把任何待迁插件�
 | `@topos/plugin-trajectory`          | conversation-overlay surface                                                                                  |     0/0/0/0/0 | manifest、会话句柄桥接、独立 surface 构建与目录驱动工作栏入口                                                                                  | 五平台整树 manifest 派生扫描归零；真实 desktop catalog 校验 runtime 与 surface 两个入口                                       | 关闭   |
 | `@topos/plugin-assistant-channels`  | provider slot · session projection · session policy · controls · tool · run · background · surfaces · catalog |     0/0/0/0/0 | 消息通道运行时、助理档案/路由、会话策略、远程分发、投递、主动外发工具、控制面、目录与两个隔离 surface 均归插件所有                             | core / runtime / contract 已改用中性合成 fixture                                                                              | 关闭   |
 | `@topos/plugin-desktop-pet`         | tool · control · run                                                                                          |    0/1/36/0/2 | tool/run descriptor；目录由 owner control 经通用 `plugin.call` 提供，Host 旧路由、依赖与 alias 已删除                                          | app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                                                   | 待迁出 |
-| `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor · CLI command                                                 |   0/70/5/26/1 | 通用 agent/CLI descriptor；argv/help/命令归 owner；长进程协议归 node-api；diff/merge 原子执行；Host 规范 WorkStore 租约归 owner provider       | host runtime/RPC/队列/会话/事件；app DTO/页面；CLI run/session 胶水与手动物化；desktop 产物；测试/alias                       | 待迁出 |
+| `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor · CLI command                                                 |   0/70/5/27/1 | 通用 agent/CLI descriptor；argv/help/命令归 owner；长进程协议归 node-api；diff/merge 原子执行；Host 规范 WorkStore 租约归 owner provider       | host runtime/RPC/队列/会话/事件；app DTO/页面；CLI run/session 胶水与手动物化；desktop 产物；测试/alias                       | 待迁出 |
 
 ## 8 个 provider
 
@@ -100,6 +101,14 @@ control 与 Workflow 运行贡献三个边界切片没有把任何待迁插件�
   终结 Promise。Work 只在 owner 附件中转发 executor scope ready，Host/CLI 删除 `readyWorkRuntime`
   与 `executorScope` fallback，只调用通用 `pluginRun.ready`。真实 Host/CLI Wire 证明 ready 先于模型请求、
   能看到最终 tools/config，失败不会启动 Agent 且完整收场；Core compat、工作项 RPC 与 App 表现层仍未迁完。
+- Work 运行自物化：每个 `workRunContribution()` factory 生成一份 generation lifecycle，先由
+  `materialize()` 写入唯一 owner base，再由附件从最终 `AgentConfig` 与 ProcessContext 的 runner/blobs/cwd
+  自建 JobManager、存储和 executor scope；同 generation 跨 run 稳定，不同 factory 隔离。job 工具 schema
+  只在执行者真实注册后出现，附件 generation 不一致在创建任何资源前结构化拒绝。Host/CLI 已删除 Work
+  lifecycle、job 端口、工具/Agent/prompt 与空 catalog fallback；Team 只可经 Work owner 的窄函数合入
+  assignee/gate，仍属待迁过渡桥。plugin-runtime 同时冻结并逐附件校验 env/shell/bashTool/platform/
+  shellDialect，违例逆序回滚且错误不含凭据值。Core compat、Host 工作项 RPC/运行胶水、App 表现层与 Team
+  过渡桥仍未迁完，故 Work 与 Team 两行继续保持“待迁出”。
 - Workflow CLI 命令归 owner：插件 manifest 声明 `cliCommands` 并注册 `cli-command`，`list/show` 的 argv、
   help、诊断和工作区读取均在插件包内；CLI 删除具体命令分支，只枚举启用且已注册的通用命令贡献。
   真实 catalog Wire 覆盖启用、缺席与停用三态；运行期 source/prompt 装配和 App 展示仍未迁完。

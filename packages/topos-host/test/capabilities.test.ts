@@ -11,7 +11,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import memoryPlugin from '@test-plugin/memory';
 import subagentPlugin from '@test-plugin/subagent';
+import teamPlugin from '@test-plugin/team';
 import workPlugin from '@test-plugin/work';
 
 import { ToposHost } from '@/host.js';
@@ -89,12 +91,12 @@ async function driveOnce(
   before?: (host: ToposHost) => Promise<void>,
   withSubagentCatalog = false,
 ): Promise<void> {
-  const pluginContributions = withSubagentCatalog
-    ? await contributionsOf([
-        { id: '@topos/plugin-work', module: workPlugin },
-        { id: '@topos/plugin-subagent', module: subagentPlugin },
-      ])
-    : undefined;
+  const pluginContributions = await contributionsOf([
+    { id: '@topos/plugin-work', module: workPlugin },
+    { id: '@topos/plugin-memory', module: memoryPlugin },
+    { id: '@topos/plugin-team', module: teamPlugin },
+    ...(withSubagentCatalog ? [{ id: '@topos/plugin-subagent', module: subagentPlugin }] : []),
+  ]);
   await withHost(
     async (host) => {
       await provisionModel(host);
@@ -112,7 +114,7 @@ async function driveOnce(
         });
       });
     },
-    { transport, env, ...(pluginContributions === undefined ? {} : { pluginContributions }) },
+    { transport, env, pluginContributions },
   );
 }
 

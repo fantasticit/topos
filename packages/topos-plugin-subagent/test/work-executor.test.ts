@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createWorkExecutorRegistry, type StalledWorkDispatch } from '@topos/plugin-work';
-import { WORK_CONFIG_KEY, WORK_EXECUTOR_SLOT, workRunContribution } from '@topos/plugin-work';
+import { WORK_EXECUTOR_SLOT, workRunContribution } from '@topos/plugin-work';
 
 import type { SubagentRegistry } from '@/registry.js';
 import { SUBAGENT_ASSIGNEE_KIND, subagentAssignee } from '@/types.js';
@@ -8,6 +8,7 @@ import {
   createSubagentWorkExecutorProvider,
   subagentWorkExecutorProvider,
 } from '@/work-executor.js';
+import { makeAgentFixture } from './support/agent-fixture.js';
 
 function item(expert = 'researcher', params = subagentAssignee(expert).params) {
   return {
@@ -109,14 +110,21 @@ describe('子代理工作项执行体贡献', () => {
   });
 
   it('Work 运行附件关闭纵向到达 Subagent provider 的全部中断', async () => {
-    const run = {} as never;
+    const fixture = await makeAgentFixture({ attempts: [] });
+    const run = fixture.run;
     const interruptAll = vi.fn(async () => []);
     const release = vi.fn();
     const registry = { interruptAll } as unknown as SubagentRegistry;
     const provider = createSubagentWorkExecutorProvider(() => registry);
-    const attachment = await workRunContribution().attach?.({
+    const contribution = workRunContribution();
+    const materialized = await contribution.materialize({
+      workspace: fixture.workspace,
+      experts: fixture.workspace.experts,
+      expertPackages: [],
+    });
+    const attachment = await contribution.attach?.({
       run,
-      config: { extensions: { [WORK_CONFIG_KEY]: {} } },
+      config: { extensions: materialized.extensions },
       environment: {},
       input: vi.fn() as never,
       events: vi.fn(),
@@ -142,6 +150,7 @@ describe('子代理工作项执行体贡献', () => {
     }
 
     await attachment.close();
+    await fixture.cleanup();
 
     expect(interruptAll).toHaveBeenCalledTimes(1);
     expect(interruptAll).toHaveBeenCalledWith('parent', '运行已关闭');

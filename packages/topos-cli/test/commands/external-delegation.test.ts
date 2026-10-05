@@ -7,6 +7,7 @@ import { openProcess, openWorkspace, openSession } from '@/commands/runtime-scop
 import { createTurnRunBody } from '@/commands/runtime-run-body.js';
 import { cliExternalRuntime, closeCliExternalRuntime } from '@/commands/external-runtime.js';
 import { externalWireFixture } from '@test/fixtures/external-wire.js';
+import { externalAgentPluginContributions } from '@test/fixtures/plugin-contributions.js';
 
 it('CLI 主运行经模型工具启动外部进程，释放运行层后任务继续并在下一轮投递结果', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-delegate-'));
@@ -20,6 +21,7 @@ it('CLI 主运行经模型工具启动外部进程，释放运行层后任务继
   });
   await mkdir(workspace.scope.root, { recursive: true });
   const session = openSession(workspace, 'owner');
+  const pluginContributions = await externalAgentPluginContributions();
   try {
     await upsertExternalProfile(context.docs, {
       id: 'codex',
@@ -37,6 +39,7 @@ it('CLI 主运行经模型工具启动外部进程，释放运行层后任务继
         sandboxMode: 'danger-full-access',
         requiredEnforcement: 'full',
         env,
+        pluginContributions,
       });
     const channel = {
       signal: new AbortController().signal,

@@ -104,6 +104,7 @@ export interface AgentFixture {
 
 export interface AgentFixtureOptions {
   readonly attempts: readonly ScriptedAttempt[];
+  readonly runner?: FakeRunner;
   readonly runId?: string;
   readonly sessionId?: string;
   readonly enforcement?: 'full' | 'partial';
@@ -116,7 +117,7 @@ export async function makeAgentFixture(options: AgentFixtureOptions): Promise<Ag
   // 与工具解析出来的路径差一个前缀，边界判定测的就不是边界了。
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(tmpdir(), 'topos-agent-')));
   const transport = createFakeTransport({ attempts: options.attempts });
-  const runner = fakeRunner();
+  const runner = options.runner ?? fakeRunner();
   const searchRunner = fakeRunner();
   const events: AgentEvent[] = [];
 

@@ -150,7 +150,6 @@ export async function capabilitiesOf(
       message: commandRemedyOf(commands.blocked, process.platform),
     });
   }
-  const work = capabilityEnabled(env, ENV_KEYS.work);
   /*
    * **专家来源与专家清单一起算，且只算一次**（`expertSuiteOf`）。
    *
@@ -186,16 +185,8 @@ export async function capabilitiesOf(
     ...pluginWiringOf(
       workspace,
       env,
-      work,
       team,
       options.lifecycleId ?? LIFECYCLE_ID,
-      {
-        runner: workspace.process.runner,
-        blobs: workspace.process.blobs,
-        cwd: workspace.scope.root,
-        env: agentEnv,
-        shell: shell.argv,
-      },
       // 配置口袋与提示词变量由同一次 run 贡献原子产出，不能分两条协议读取。
       pluginRun,
       options.pluginTools ?? [],

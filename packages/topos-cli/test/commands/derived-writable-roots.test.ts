@@ -26,6 +26,7 @@ import { defaultWritableRootsFor } from '@topos/core/deploy';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { SUBAGENT_CONFIG_KEY, subagentRunContribution } from '@topos/plugin-subagent';
 import { TEAM_CONFIG_KEY } from '@topos/plugin-team';
+import { workRunContribution } from '@topos/plugin-work';
 
 import { runCli } from '@/cli.js';
 import { ENV_KEYS } from '@/commands/config.js';
@@ -87,27 +88,28 @@ async function wiringOf(
     expertPackages: [],
     ...(derivedWritableRoots === undefined ? {} : { delegatedWritableRoots: derivedWritableRoots }),
   });
+  const workMaterialized = await workRunContribution().materialize({
+    workspace,
+    experts: workspace.experts,
+    expertPackages: [],
+  });
   const pluginRun =
     extra[ENV_KEYS.subagent] === '0'
-      ? { extensions: {}, promptVars: {}, optionalExpertToolNames: [] }
+      ? {
+          extensions: workMaterialized.extensions ?? {},
+          promptVars: {},
+          optionalExpertToolNames: [],
+        }
       : {
-          extensions: materialized.extensions ?? {},
+          extensions: { ...workMaterialized.extensions, ...materialized.extensions },
           promptVars: materialized.promptVars ?? {},
           optionalExpertToolNames: materialized.optionalExpertToolNames ?? [],
         };
   const wiring = pluginWiringOf(
     workspace,
     env,
-    true,
     team as never,
     'life-1',
-    {
-      runner: workspace.process.runner,
-      blobs: workspace.process.blobs,
-      cwd: workspace.scope.root,
-      env: {},
-      shell: ['/bin/sh', '-c'],
-    },
     pluginRun,
     [],
     { modelBindings: { resolve: () => undefined } },
@@ -134,16 +136,8 @@ async function disabledCatalogToolExtensionCount(): Promise<number> {
   const wiring = pluginWiringOf(
     workspace,
     env,
-    true,
     undefined,
     'life-disabled',
-    {
-      runner: workspace.process.runner,
-      blobs: workspace.process.blobs,
-      cwd: workspace.scope.root,
-      env: {},
-      shell: ['/bin/sh', '-c'],
-    },
     { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },
     [],
     { modelBindings: { resolve: () => undefined } },

@@ -14,8 +14,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import teamPlugin from '@test-plugin/team';
+import workPlugin from '@test-plugin/work';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { contributionsOf } from './plugin-contribution-fixture.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -58,6 +61,10 @@ function toolNamesOf(request: TransportRequest | undefined): readonly string[] {
 describe('模型召集团队之后，下一轮的工具表里才有黑板', () => {
   it('本轮召集、下一轮生效，且两轮的差别就是黑板', async () => {
     const transport = callsTeamStart('gpt-researcher-team');
+    const pluginContributions = await contributionsOf([
+      { id: '@topos/plugin-work', module: workPlugin },
+      { id: '@topos/plugin-team', module: teamPlugin },
+    ]);
 
     await withHost(
       async (host) => {
@@ -71,7 +78,7 @@ describe('模型召集团队之后，下一轮的工具表里才有黑板', () =
         await host.submit('s-team', '开始干活', 'workspace-write');
         await waitIdle(host);
       },
-      { transport },
+      { transport, pluginContributions },
     );
 
     // 第一轮开工时还没有团队：这一条同时排除了"黑板本来就一直在"。

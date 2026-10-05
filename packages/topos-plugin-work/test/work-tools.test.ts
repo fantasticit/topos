@@ -57,7 +57,9 @@ async function makeTools(gate?: WorkOperationGate): Promise<Harness> {
     applyOperation: applyWorkOperation,
   });
   const [create, update, query, waive] = createWorkTools(
-    gate === undefined ? { store } : { store, gate },
+    gate === undefined
+      ? { store, registeredAssignees: ['job'] }
+      : { store, gate, registeredAssignees: ['job'] },
   );
   return {
     create: create as Tool,

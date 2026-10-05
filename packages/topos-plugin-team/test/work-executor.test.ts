@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentConfig } from '@core/composition/agent';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
 import {
+  WORK_CONFIG_KEY,
   createWorkStoreFor,
   workConfigOf,
   workRunContribution,
@@ -74,6 +75,7 @@ interface Bench {
   readonly runtime: { close(): Promise<void> | void };
   readonly store: WorkStore;
   readonly executors: WorkExecutorAccess;
+  readonly lifecycleId: string;
   readonly members: MemberRegistry;
   readonly notices: { readonly code?: string; readonly level: string }[];
   readonly memberFailures: string[];
@@ -136,9 +138,25 @@ async function makeBench(
     },
     ...wiring({ team, work: { store: configuredStore } }),
   } as AgentConfig;
-  const runtime = await workRunContribution().attach?.({
+  const contribution = workRunContribution();
+  const materialized = await contribution.materialize({
+    workspace: fixture.workspace,
+    experts: fixture.workspace.experts,
+    expertPackages: [],
+  });
+  const runtime = await contribution.attach?.({
     run: fixture.run,
-    config: base,
+    config: {
+      ...base,
+      extensions: {
+        ...base.extensions,
+        ...materialized.extensions,
+        [WORK_CONFIG_KEY]: {
+          ...(materialized.extensions?.[WORK_CONFIG_KEY] as object),
+          ...(base.extensions?.[WORK_CONFIG_KEY] as object),
+        },
+      },
+    },
     environment: {},
     input: async () => ({ outcome: 'cancelled' }),
     events: base.events ?? (() => undefined),
@@ -162,13 +180,25 @@ async function makeBench(
   }
   await runtime.ready(agent, config);
   const store = workStoreFor(fixture.run, config);
-  const executors = workConfigOf(config)?.executorAccess;
-  if (store === undefined || executors === undefined) {
+  const work = workConfigOf(config);
+  const executors = work?.executorAccess;
+  const lifecycleId = work?.lifecycleId;
+  if (store === undefined || executors === undefined || lifecycleId === undefined) {
     await runtime.close();
     await fixture.cleanup();
     throw new Error('测试装配没有工作项存储');
   }
-  return { fixture, transport, runtime, store, executors, members, notices, memberFailures };
+  return {
+    fixture,
+    transport,
+    runtime,
+    store,
+    executors,
+    lifecycleId,
+    members,
+    notices,
+    memberFailures,
+  };
 }
 
 function deferred() {
@@ -430,7 +460,12 @@ describe('Team 成员工作执行体', () => {
 
   it('Team provider 用成员名册阻止 Work 覆盖仍在运行的同一项', async () => {
     bench = await makeBench(false);
-    const running = { ...item('w1', '撰稿'), status: 'in_progress', attempt: 1 } as WorkItem;
+    const running = {
+      ...item('w1', '撰稿'),
+      status: 'in_progress',
+      lifecycleId: bench.lifecycleId,
+      attempt: 1,
+    } as WorkItem;
     const ticket = bench.members.begin({ workId: 'w1', member: '撰稿' }, running);
     await seed(bench.store, item('w1', '撰稿'));
 

@@ -1,6 +1,5 @@
 import type { AgentExtension } from '@topos/core/extension';
 import { teamAgentExtension } from '@topos/plugin-team';
-import { workAgentExtension } from '@topos/plugin-work';
 
 /**
  * 桌面宿主装在一次运行上的扩展。
@@ -13,5 +12,5 @@ import { workAgentExtension } from '@topos/plugin-work';
  * 的假替身，那种替身今天没人读所以永远不会红）。
  */
 export function runAgentExtensionsFor(): readonly AgentExtension[] {
-  return [workAgentExtension(), teamAgentExtension()];
+  return [teamAgentExtension()];
 }

@@ -31,6 +31,7 @@ import {
   closePluginRunAttachmentErrors,
   managePluginRunAttachments,
 } from './run-attachment-lifecycle.js';
+import { restoreTrustedRunConfig, trustedRunConfig } from './run-config-invariants.js';
 
 interface ManifestToolDescriptor {
   readonly id: string;
@@ -244,7 +245,8 @@ export async function activatePluginRunContributions(
   context: PluginRunAttachmentContext,
   enabledPluginIds?: ReadonlySet<string>,
 ): Promise<ActivePluginRunContributions> {
-  let config = bindRunExtensionSlots(context.config, context.extensionSlots);
+  const trusted = trustedRunConfig(bindRunExtensionSlots(context.config, context.extensionSlots));
+  let config = trusted;
   const attachments: PluginRunAttachment[] = [];
   const records = (registry?.list('run') ?? []).filter(
     (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
@@ -258,7 +260,7 @@ export async function activatePluginRunContributions(
       const attachment = await contribution.attach({ ...context, config });
       attachments.push(attachment);
       assertRunExtensionSlotsPreserved(attachment.config, context.extensionSlots, record.plugin.id);
-      config = attachment.config;
+      config = restoreTrustedRunConfig(trusted, attachment.config, record.plugin.id);
     }
   } catch (error) {
     const rollbackErrors = await closePluginRunAttachmentErrors(attachments);

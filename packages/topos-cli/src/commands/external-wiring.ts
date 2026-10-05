@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentConfig, InputResponder, RunContext, AgentEventSink } from '@topos/core';
-import { WORK_CONFIG_KEY, workConfigOf, workStoreFor, type WorkConfig } from '@topos/plugin-work';
+import { workConfigOf, workStoreFor, type WorkConfig } from '@topos/plugin-work';
 import {
   EXTERNAL_AGENT_NAMESPACE,
   externalAgentExtension,
@@ -17,8 +17,8 @@ export async function withCliExternalAgent(
   ask: InputResponder,
   emit: AgentEventSink,
 ): Promise<Partial<AgentConfig>> {
-  const enabled =
-    capabilityEnabled(env, ENV_KEYS.work) && capabilityEnabled(env, ENV_KEYS.externalAgent);
+  const work = workConfigOf(base);
+  const enabled = work !== undefined && capabilityEnabled(env, ENV_KEYS.externalAgent);
   const result = {
     ...base,
     promptContext: {
@@ -32,10 +32,6 @@ export async function withCliExternalAgent(
   const workspace = run.session.workspace;
   const runtime = cliExternalRuntime(workspace.process, workspace.userId, env);
   await runtime.ready;
-  const work = workConfigOf(base);
-  if (work === undefined) {
-    throw new Error('Agent 运行时需要工作项能力。');
-  }
   const config: ExternalToolsOptions = {
     manager: runtime.manager,
     profiles: runtime.profiles,
@@ -58,7 +54,6 @@ export async function withCliExternalAgent(
     events: liveEmit,
     extensions: {
       ...base.extensions,
-      [WORK_CONFIG_KEY]: work,
       [EXTERNAL_AGENT_NAMESPACE]: config,
     },
     agentExtensions: [...(base.agentExtensions ?? []), externalAgentExtension(() => runtime)],

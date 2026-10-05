@@ -42,14 +42,7 @@ import {
   teamWorkContribution,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import {
-  APPROVAL_PROMPT_FLAG,
-  WORK_CONFIG_KEY,
-  WORK_PROMPT_FLAG,
-  workAgentExtension,
-  workToolExtension,
-  type WorkConfig,
-} from '@topos/plugin-work';
+import { WORK_CONFIG_KEY, mergeWorkCoordinationContribution } from '@topos/plugin-work';
 import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
@@ -75,9 +68,7 @@ export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
 function agentExtensionsWithCatalog(
   catalog: ReturnType<typeof materializeAgentContributions>,
 ): NonNullable<AgentConfig['agentExtensions']> {
-  return catalog.catalogActive
-    ? catalog.agentExtensions
-    : [workAgentExtension(), teamAgentExtension()];
+  return catalog.catalogActive ? catalog.agentExtensions : [teamAgentExtension()];
 }
 
 function memoryFactsOf(
@@ -106,7 +97,6 @@ interface PromptFlagInput {
   readonly catalogPromptFlags: Readonly<Record<string, boolean>>;
   /** 这次装配的配置口袋。半数标志问的就是"里面有没有这一块的键"。 */
   readonly extensions: Readonly<Record<string, unknown>>;
-  readonly work: boolean;
 }
 
 /**
@@ -132,13 +122,6 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
     ...input.catalogPromptFlags,
     externalAgent: false,
     [MEMORY_PROMPT_FLAG]: true,
-    [WORK_PROMPT_FLAG]: input.work,
-    /*
-     * 审批那一节跟着工作项走（它讲的是"需要审批的工作项怎么登记"），而它还要求
-     * 这次部署真的有应答通道——命令行的 `ask` 是无条件装的。与 core 里那条
-     * `work && (permission || ask)` 逐字同义。
-     */
-    [APPROVAL_PROMPT_FLAG]: input.work,
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
     /*
@@ -207,10 +190,8 @@ function materializedCatalogOf(
 export function pluginWiringOf(
   workspace: WorkspaceContext,
   env: EnvTable,
-  work: boolean,
   team: TeamRuntimeConfig | undefined,
   lifecycleId: string,
-  job: NonNullable<WorkConfig['job']>,
   /**
    * 这一次可发现的技能名称。**与专家那一栏同一条理由**（列表要 await，本函数是同步的）。
    *
@@ -263,20 +244,7 @@ export function pluginWiringOf(
    * 上下文管理却整块没装。
    */
   const { contextWindow, memory } = memoryFactsOf(workspace, env, modelPorts.embedding);
-  /*
-   * **团队要往工作项面加两样**（那一支执行者 + 那一道闸），而它们必须写在工作项那个
-   * 键里。两样一起给、由 `teamWorkContribution` 一处产出：只配了其中一样的部署会得到
-   * 一棵**判不出归属**的树。
-   *
-   * 后台作业由 Work owner 具体化；命令行只交进程、存储、工作目录、环境与壳这些平台端口。
-   */
-  const workConfig: WorkConfig = {
-    lifecycleId,
-    job,
-    ...(team === undefined ? {} : teamWorkContribution(team)),
-  };
   const platformExtensions = {
-    ...(work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     /*
      * 成员那一侧同一份（理由见上面子代理那一格）。这个宿主今天没有工作项执行体、
      * 因而不真的起成员，但配置该是对的那一份——等哪天接上执行体，缺的那一格
@@ -337,14 +305,19 @@ export function pluginWiringOf(
       throw new Error(`PLUGIN_RUN_EXTENSION_SHADOWS_PLATFORM：${key}`);
     }
   }
-  const extensions = { ...platformExtensions, ...pluginRun.extensions };
+  const extensions: Record<string, unknown> = { ...platformExtensions, ...pluginRun.extensions };
+  if (team !== undefined) {
+    extensions[WORK_CONFIG_KEY] = mergeWorkCoordinationContribution(
+      pluginRun.extensions[WORK_CONFIG_KEY],
+      teamWorkContribution(team),
+    );
+  }
   return {
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
     toolExtensions: [
       ...(catalog.catalogActive
         ? []
         : [
-            ...(work ? [workToolExtension()] : []),
             teamToolExtension(),
             /*
              * **记忆没有开关**，与从前那行 `memory: {}` 逐字同义。落点与寿命一并交给
@@ -410,7 +383,6 @@ export function pluginWiringOf(
         pluginPromptFlags,
         catalogPromptFlags: catalogPluginPromptsOf(pluginContributions, enabledPluginIds).flags,
         extensions,
-        work,
       }),
       /**
        * 团章三样 + 专家清单 + 技能清单。**核心闭集里已经没有它们了**，
