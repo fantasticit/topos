@@ -1,16 +1,69 @@
-import { APPROVAL_DECISIONS } from '../protocol/requests.js';
-import {
-  APPROVAL_DECISION_SOURCES,
-  APPROVAL_MODES,
-  APPROVAL_MODE_SOURCES,
-} from '../protocol/security.js';
-import { MEMORY_SCOPES } from '../session/types.js';
-import { TOOL_ERROR_CODES } from '../tools/types.js';
-
 import type { ReplayEntryContent, ReplayEntryKind } from './types.js';
 
 type RecordValue = Readonly<Record<string, unknown>>;
 type Guard = (value: unknown) => boolean;
+type EntryOf<Kind extends ReplayEntryKind> = Extract<ReplayEntryContent, { readonly kind: Kind }>;
+
+function enumValues<Value extends string>(values: Record<Value, true>): readonly string[] {
+  return Object.keys(values);
+}
+
+const MEMORY_SCOPES = enumValues({
+  run: true,
+  session: true,
+  workspace: true,
+  user: true,
+} satisfies Record<EntryOf<'memory'>['scope'], true>);
+const APPROVAL_MODES = enumValues({
+  standard: true,
+  strict: true,
+  autonomous: true,
+} satisfies Record<EntryOf<'approval-requested'>['mode'], true>);
+const APPROVAL_MODE_SOURCES = enumValues({
+  'user-default': true,
+  'workspace-override': true,
+} satisfies Record<EntryOf<'approval-requested'>['modeSource'], true>);
+const APPROVAL_DECISIONS = enumValues({
+  'allowed-once': true,
+  rejected: true,
+  cancelled: true,
+  unavailable: true,
+} satisfies Record<EntryOf<'approval-resolved'>['decision'], true>);
+const APPROVAL_DECISION_SOURCES = enumValues({
+  'hard-protection': true,
+  'deny-rule': true,
+  'allow-rule': true,
+  'task-preapproval': true,
+  'mode-policy': true,
+  user: true,
+  'no-channel': true,
+  'audit-failure': true,
+} satisfies Record<EntryOf<'approval-resolved'>['source'], true>);
+const TOOL_ERROR_CODES = enumValues({
+  'invalid-input': true,
+  'path-outside-workspace': true,
+  'file-not-read': true,
+  'no-match': true,
+  'multiple-matches': true,
+  'resource-not-found': true,
+  'artifact-not-found': true,
+  'artifact-cleaned': true,
+  'approval-target-changed': true,
+  'read-failed': true,
+  'write-failed': true,
+  'read-only-mode': true,
+  'sandbox-denied': true,
+  'sandbox-unavailable': true,
+  'sandbox-mode-not-confinable': true,
+  'enforcement-insufficient': true,
+  'sandbox-runner-failure': true,
+  'launch-failed': true,
+  timeout: true,
+  'command-failed': true,
+  'search-failed': true,
+  'external-tool-failed': true,
+  'external-tool-unavailable': true,
+} satisfies Record<NonNullable<EntryOf<'orphan-tool-result'>['code']>, true>);
 
 const isString: Guard = (value) => typeof value === 'string';
 const isNumber: Guard = (value) => typeof value === 'number' && Number.isFinite(value);
