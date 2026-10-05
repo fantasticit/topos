@@ -95,8 +95,8 @@ const APP_FRAMEWORK_BLACKLIST = [
  *   不规定应用怎么组织、不接管命令分发，换掉它只需重写 `src/render/`。
  * - `react`：ink 的宿主运行时。它随 ink 一同进来，不是独立的技术选择。
  * - `@topos/plugin-memory` / `@topos/plugin-context`：仍有组合根静态装配待迁的两块能力，
- *   暂时逐个点名。Workflow 已经只经发行目录与统一运行时进入；CLI 包内的脚手架测试
- *   仅通过 devDependency 复用它的解析契约，不再把实现带进运行时依赖表。
+ *   暂时逐个点名。Workflow 已经只经发行目录与统一运行时进入，CLI 的运行与测试清单
+ *   均不再依赖它的实现包。
  */
 const RUNTIME_ALLOWLIST = [
   '@topos/core',

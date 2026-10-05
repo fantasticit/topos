@@ -14,8 +14,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { parseExpertConfig } from '@topos/core';
 import { assertTeamExpertsExist, parseTeamConfig } from '@topos/plugin-team';
-// 流程的解析搬去了插件包；脚手架吐出来的那份样例模板仍要真解析得过。
-import { parseWorkflowTemplate } from '@topos/plugin-workflow';
 
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
 import { scaffoldWorkspace } from '@/commands/scaffold.js';
@@ -76,16 +74,6 @@ describe('铺下去的样例，core 真的读得出来', () => {
     expect(builder.tools).toContain('Write');
   });
 
-  it('流程模板解析得过，且带着一个真的约束标记', async () => {
-    const { dir } = await scaffolded();
-
-    const template = parseWorkflowTemplate(read(dir, 'workflows/look-first.md'), 'look-first');
-
-    expect(template.steps.length).toBeGreaterThan(1);
-    // 词法标记是约束的唯一来源：样例里必须真有一个，否则抄改的人不知道它长什么样。
-    expect(template.steps.some((step) => step.required === true)).toBe(true);
-  });
-
   it('团队配置解析得过，且它引用的专家都真的在', async () => {
     const { dir } = await scaffolded();
 
@@ -103,13 +91,53 @@ describe('铺下去的样例，core 真的读得出来', () => {
 });
 
 describe('铺设是幂等的', () => {
-  it('第一次报出铺了哪些文件', async () => {
-    const { written } = await scaffolded();
+  it('第一次只返回两个 Agent 与团队的精确路径，不创建扁平 workflow', async () => {
+    const { dir, written } = await scaffolded();
 
-    expect(written.length).toBeGreaterThan(0);
+    expect([...written].sort()).toEqual(
+      [
+        path.join('experts', 'reviewer.json'),
+        path.join('experts', 'builder.json'),
+        path.join('teams', 'demo', 'TEAM.md'),
+      ].sort(),
+    );
+    expect(fs.existsSync(path.join(dir, 'workflows', 'look-first.md'))).toBe(false);
   });
 
-  it('已经存在的文件不被覆盖，第二次一个都不写', async () => {
+  it('既有 legacy 与合法 workflow 的目录和字节都不删不覆', async () => {
+    const temp = home();
+    const env = temp.env();
+    const runtime = openProcess({ home: temp.home, env });
+    try {
+      const workspace = await openWorkspace(runtime, {
+        userId: 'local',
+        workspaceId: 'default',
+        createIfMissing: true,
+      });
+      try {
+        const legacy = path.join(workspace.scope.paths.workflows, 'look-first.md');
+        const owned = path.join(workspace.scope.paths.workflows, 'kept', 'WORKFLOW.md');
+        fs.mkdirSync(path.dirname(owned), { recursive: true });
+        fs.writeFileSync(legacy, 'legacy bytes\n', 'utf8');
+        fs.writeFileSync(owned, 'owned bytes\n', 'utf8');
+
+        await scaffoldWorkspace(workspace);
+
+        expect(fs.readFileSync(legacy, 'utf8')).toBe('legacy bytes\n');
+        expect(fs.readFileSync(owned, 'utf8')).toBe('owned bytes\n');
+        expect(fs.readdirSync(workspace.scope.paths.workflows).sort()).toEqual([
+          'kept',
+          'look-first.md',
+        ]);
+      } finally {
+        workspace.dispose();
+      }
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('已经存在的 Agent 文件不被覆盖，第二次一个都不写', async () => {
     const temp = home();
     const env = temp.env();
     const runtime = openProcess({ home: temp.home, env });
@@ -121,13 +149,13 @@ describe('铺设是幂等的', () => {
       });
       try {
         await scaffoldWorkspace(workspace);
-        const target = path.join(workspace.scope.paths.workflows, 'look-first.md');
-        fs.writeFileSync(target, '---\ndescription: 我自己改的\n---\n\n## 一步\n', 'utf8');
+        const target = path.join(workspace.scope.paths.experts, 'reviewer.json');
+        fs.writeFileSync(target, '{"name":"我自己改的"}\n', 'utf8');
 
         const second = await scaffoldWorkspace(workspace);
 
         expect(second).toEqual([]);
-        expect(fs.readFileSync(target, 'utf8')).toContain('我自己改的');
+        expect(fs.readFileSync(target, 'utf8')).toBe('{"name":"我自己改的"}\n');
       } finally {
         workspace.dispose();
       }

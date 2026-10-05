@@ -166,8 +166,12 @@
         `workflows/look-first.md`，保留两个 Agent 和一个团队样例，既有 workflow 字节不删不覆，重复初始化
         不再输出新增样例清单。该项只完成 HTML/亮暗窄三档初稿与规范记录，状态为待确认，未宣称用户
         确认，也不提前宣称后续实现完成，因此 6.4 保持未完成。
-  - [ ] 按 `S-WORKFLOW-CLI-01` 实施生产脚手架并完成对照验收：守住首次初始化、既有 workflow 字节保护与
-        幂等重跑；实现和 Wire 完成前不得勾选 6.4。
+  - [x] 已按 `S-WORKFLOW-CLI-01` 收敛生产脚手架：CLI 停止写入无法被目录发现的
+        `workflows/look-first.md`，保留两个 Agent 与演示团队，既有 legacy/合法 workflow 的目录和字节
+        不删不覆，重复初始化仍幂等。真实 `init` 与 `ws new` Wire 均检查最终文件树；CLI 同时删除 Workflow
+        测试依赖、Vitest alias 与 lock importer，并以递归所有权门禁防止回流。临时恢复 workflow 写入时
+        3 条用例变红，临时把 `wx` 改为覆盖写时 1 条用例变红，均已逐字节恢复。Core 遗留类型/测试与 App
+        路由、转录、活动兼容仍待迁出，因此 6.4 保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法

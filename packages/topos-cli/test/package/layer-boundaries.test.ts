@@ -142,6 +142,8 @@ describe('插件顶层命令所有权', () => {
       /\bformatWorkflowDiagnostics\b/u,
       /\btoWorkflowDiagnostic\b/u,
       /\bWORKFLOW_FILE_NAME\b/u,
+      /\bpaths\.workflows\b/u,
+      /\blook-first\.md\b/u,
       /kind\s*:\s*['"]workflow['"]/u,
       /['"]expert['"]\s*\|\s*['"]workflow['"]/u,
       /command\.kind\s*===\s*['"]workflow['"]/u,

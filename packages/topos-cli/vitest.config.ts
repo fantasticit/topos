@@ -37,11 +37,7 @@ export default defineConfig({
       ),
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
-      /*
-       * 扩展入口。**本包自己不引它**，是 `@topos/plugin-workflow` 引的——而插件的源码
-       * 经下面那条别名进了本包的模块图，于是它的依赖也得在这里解析得开。
-       * 漏一条的现象是整个 suite 加载失败，与用例本身无关。
-       */
+      // 多个经源码别名进入测试图的插件仍会读取 core 扩展入口。
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       /*
@@ -70,11 +66,6 @@ export default defineConfig({
       // 随仓预制的专家包：资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
       '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
       // 插件同理，且同一个陷阱：`/node` 子入口必须排在裸包名前面。
-      '@topos/plugin-workflow/node': path.resolve(
-        __dirname,
-        '../topos-plugin-workflow/src/node/index.ts',
-      ),
-      '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
       '@topos/plugin-memory/node': path.resolve(
         __dirname,
         '../topos-plugin-memory/src/node/index.ts',

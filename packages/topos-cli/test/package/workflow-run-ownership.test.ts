@@ -4,6 +4,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const packageRoot = path.resolve(import.meta.dirname, '../..');
+const workflowPackage = '@topos/plugin-workflow';
+const workflowDirectory = 'topos-plugin-workflow';
 
 describe('Workflow 运行装配归插件 owner', () => {
   it('CLI 拼装层不再手工物化 source、配置、工具或提示词标志', () => {
@@ -23,13 +25,21 @@ describe('Workflow 运行装配归插件 owner', () => {
     }
   });
 
-  it('CLI 运行时清单不再携带 Workflow，包内测试只经 devDependency 使用 owner 契约', () => {
+  it('CLI 运行时与测试清单都不再携带 Workflow owner 包', () => {
     const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
       readonly dependencies?: Readonly<Record<string, string>>;
       readonly devDependencies?: Readonly<Record<string, string>>;
     };
 
-    expect(manifest.dependencies).not.toHaveProperty('@topos/plugin-workflow');
-    expect(manifest.devDependencies?.['@topos/plugin-workflow']).toBe('workspace:*');
+    expect(manifest.dependencies).not.toHaveProperty(workflowPackage);
+    expect(manifest.devDependencies).not.toHaveProperty(workflowPackage);
+  });
+
+  it('CLI 测试配置不再为 Workflow owner 保留专用 alias', () => {
+    const vitest = readFileSync(path.join(packageRoot, 'vitest.config.ts'), 'utf8');
+
+    expect(vitest).not.toContain(`'${workflowPackage}'`);
+    expect(vitest).not.toContain(`'${workflowPackage}/node'`);
+    expect(vitest).not.toContain(workflowDirectory);
   });
 });

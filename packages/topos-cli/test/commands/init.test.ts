@@ -103,6 +103,52 @@ describe('topos init', () => {
     expect(fs.existsSync(path.join(temp.home, 'users', '小明'))).toBe(true);
   });
 
+  it('真实命令只创建两个 Agent 与团队，重跑不新增文件', async () => {
+    const temp = home();
+    const fakeHomedir = home().home;
+
+    const firstCode = await runCli(['init'], SILENT, {
+      env: { TOPOS_ASCII: '1' },
+      isTty: true,
+      homedir: fakeHomedir,
+      runWizard: scriptedWizard({ ...ANSWERS, home: temp.home }).run,
+    });
+
+    const workspace = path.join(
+      temp.home,
+      'users',
+      ANSWERS.userId,
+      'workspaces',
+      ANSWERS.workspaceId,
+    );
+    const expected = [
+      path.join('experts', 'reviewer.json'),
+      path.join('experts', 'builder.json'),
+      path.join('teams', 'demo', 'TEAM.md'),
+    ];
+    expect(firstCode).toBe(EXIT_CODES.OK);
+    expect(expected.map((relative) => fs.existsSync(path.join(workspace, relative)))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(fs.existsSync(path.join(workspace, 'workflows', 'look-first.md'))).toBe(false);
+
+    const existing = path.join(workspace, 'workflows', 'kept', 'WORKFLOW.md');
+    fs.mkdirSync(path.dirname(existing), { recursive: true });
+    fs.writeFileSync(existing, 'existing workflow bytes\n', 'utf8');
+
+    const secondCode = await runCli(['init'], SILENT, {
+      env: { TOPOS_ASCII: '1' },
+      isTty: true,
+      homedir: fakeHomedir,
+      runWizard: scriptedWizard({ ...ANSWERS, home: temp.home }).run,
+    });
+
+    expect(secondCode).toBe(EXIT_CODES.OK);
+    expect(fs.readFileSync(existing, 'utf8')).toBe('existing workflow bytes\n');
+  });
+
   it('引导文件落在用户主目录下，且只给属主读写', async () => {
     const temp = home();
     const fakeHomedir = home().home;

@@ -104,9 +104,8 @@ export async function runSetup(deps: InitDeps): Promise<number> {
   let scaffolded: readonly string[] = [];
   try {
     await applySetup(runtime, values);
-    // **顺手把工作区建出来并铺上样例**：子代理要专家配置、流程要模板、团队要定义，
-    // 一个都没有的话，模型第一次调 `subagent_start` 得到的是"没有这个专家"，
-    // 而用户看到的是"这功能好像坏了"。
+    // **顺手把工作区建出来并铺上仍保留的既有样例**：Agent 配置与演示团队维持
+    // 现有首次使用路径；CLI 不再写入流程目录无法发现的扁平文件。
     const workspace = await openWorkspace(runtime, {
       userId: values.userId,
       workspaceId: values.workspaceId,

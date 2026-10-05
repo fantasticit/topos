@@ -84,4 +84,25 @@ describe('topos ws new', () => {
       true,
     );
   });
+
+  it('真实 ws new 只创建两个 Agent 与团队，不写扁平 workflow', async () => {
+    const temp = home();
+    const fakeHomedir = home();
+
+    const code = await runCli(['ws', 'new', '我的空间'], SILENT, {
+      env: temp.env(),
+      homedir: fakeHomedir.home,
+    });
+
+    const workspace = path.join(temp.home, 'users', 'local', 'workspaces', '我的空间');
+    expect(code).toBe(0);
+    expect(
+      [
+        path.join('experts', 'reviewer.json'),
+        path.join('experts', 'builder.json'),
+        path.join('teams', 'demo', 'TEAM.md'),
+      ].map((relative) => fs.existsSync(path.join(workspace, relative))),
+    ).toEqual([true, true, true]);
+    expect(fs.existsSync(path.join(workspace, 'workflows', 'look-first.md'))).toBe(false);
+  });
 });

@@ -1,19 +1,17 @@
 /**
- * 新工作区的**预制样例**：一个只读专家、一个可写专家、一条流程、一个团队。
+ * 新工作区的**预制样例**：一个只读专家、一个可写专家、一个团队。
  *
- * 存在的理由很直接：这几块能力**装上了也用不起来**。子代理要一份专家配置回答
- * "以什么身份去干"，`workflow_start` 要 `<ws>/workflows/` 下真有模板，团队要
- * `<ws>/teams/<名>/TEAM.md`。目录布局早就留好了，而里面一个文件都没有——
- * 于是模型第一次调 `subagent_start` 得到的是"没有这个专家"，用户看到的是
- * "这功能好像坏了"。
+ * 存在的理由很直接：子代理要一份专家配置回答“以什么身份去做”，团队要
+ * `<ws>/teams/<名>/TEAM.md`。这两类既有样例继续维持首次使用路径；Workflow 目录只发现
+ * `<ws>/workflows/<名>/WORKFLOW.md`，所以 CLI 不再写入无法被发现的扁平文件。
  *
  * 三条纪律：
  *
  *  1. **不覆盖已有文件。** 用户改过的样例就是他的东西了，重跑一次 `init`
  *     不该把它抹回去。判据是文件在不在，不是内容像不像。
- *  2. **样例必须真的解析得过。** 铺一份 core 读不出来的样例比不铺更糟：
+ *  2. **样例必须真的解析得过。** 铺一份 owner 读不出来的样例比不铺更糟：
  *     用户会以为是运行时坏了。`test/commands/scaffold.test.ts` 用真正的
- *     `parseTeamConfig` / `parseWorkflowTemplate` / `parseExpertConfig` 验它们。
+ *     `parseTeamConfig` / `parseExpertConfig` 验它们。
  *  3. **领域无关。** 这些文件会被当成模板抄改，带进任何业务词汇都会被抄进去。
  *
  * ## 为什么这里直接用 `node:fs` 而不是 `DocStore`
@@ -52,30 +50,6 @@ const BUILDER = {
   optionalTools: [],
   mode: 'workspace-write',
 };
-
-/**
- * 一条能直接跑的流程。
- *
- * `[必经]` 是**词法标记**：正文里写"这一步很重要"不产生任何约束，
- * 只有方括号里的那个词算数。样例里留一个，是为了让抄改的人看见它长什么样。
- */
-const WORKFLOW = `---
-description: 先看清楚再动手的三步走
-whenToUse: 面对一个不熟悉的改动，且做错的代价高于多花一步的时候
----
-
-## 摸清现状 [必经]
-
-先把相关的东西读一遍，弄清它现在是怎么工作的。没读完不要往下走——这一步是必经的，跳过它的返工比省下的时间贵。
-
-## 动手改
-
-一次只推进一步，每步都要能独立验证。
-
-## 自查
-
-用工具确认结果确实如此，再说做完了。
-`;
 
 /**
  * 一个两人团队。**成员的专家必须真的存在**，否则装配时就会被拒——
@@ -133,7 +107,6 @@ export async function scaffoldWorkspace(workspace: WorkspaceContext): Promise<re
       root,
     );
   }
-  await put(path.join(paths.workflows, 'look-first.md'), WORKFLOW, written, root);
   await put(path.join(paths.teams, 'demo', 'TEAM.md'), TEAM, written, root);
   return written;
 }
