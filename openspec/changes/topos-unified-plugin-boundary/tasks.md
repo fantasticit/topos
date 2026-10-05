@@ -266,6 +266,16 @@
         owner contribution 进入。独立空目录验收同时守住两个组合根，临时恢复 CLI fallback 后精确
         1/4 变红为 `memory_write` 被复活，逐字节还原后 4/4 通过。模型端口、整理器、持久化配置与界面
         仍待迁出，因此 6.5 保持未完成。
+  - [x] 仅组合根持有的 `AuxiliaryModelBindingAccess` 已提供 `embedding(key, options)` 与
+        `completePrompt(key, options)`；`AuxiliaryModelTransportFactory` 只由两个组合根注入。allowlist 为
+        必填构造参数、构造时快照并缺省拒绝，未授权键返回 `undefined` 且 transport factory 零调用。
+        注入共享 `AgentConfig` 的仍是单独新建、frozen 且只含 `resolve` 的 legacy
+        `PluginModelBindingAccess`；它仍会暴露 apiKey，且尚未按 owner 隔离，因此不声称整个 access
+        已收口凭据或 Memory owner 已能安全消费。Host/CLI 在原子迁移前仍识别 Memory 槽键，
+        但只经组合根 auxiliary access 调用。独立 Acceptance 的源码结构门禁守住两个槽的能力对应，
+        synthetic 行为用例守住 legacy facade 不含新方法及未授权零 transport 调用；真实 Host/CLI
+        禁用、撤销与错误键的零 transport Wire 留待 owner 原子迁移。Memory owner、后台整理、持久化配置、界面与平台直接依赖
+        仍待迁出，因此 6.5 保持未完成。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
   - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
         `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，
@@ -297,6 +307,20 @@
         删除 owner 声明后精确 1 条变红，Core 静态门禁阻止旧特判回流。Context 当前为 pinned capability，
         因此反向验收使用真实缺席而不伪造可停用语义。Core 的 Context 专用拦截器座次/回放投影与 App
         用量、压力和诊断展示仍待迁出，因此 6.6 保持未完成。
+  - [x] 三种冻结 compaction 事件的回放字段解释已迁回 Context owner：Core 只保留领域无关的 projector/fold
+        契约与输出校验，不保存原生事件 owner 的进程全局状态；Runtime 从当前 Host 的 contribution registry
+        捕获一次 fold 使用的不可变 generation snapshot，按完整活动插件 identity 与 manifest 声明对账，
+        同 id 双活动 generation 或同 event 双 owner 均 fail closed。Host 每次 `sessionReplay` 只把该 snapshot
+        交给 fold，空 catalog Host 不会观察到同进程另一 runtime 的 owner。Context 完整声明并注册
+        summary/started/finished 三份 projector，Core 删除三条事件 switch；真实 Host Wire 验证 active、撤销及
+        同进程空 catalog 隔离。Core 先把 owner 输出深复制为平台快照，再按全部公开 kind 的字段白名单构造
+        新 DTO；私有字段、原数组/record/嵌套对象与 getter/Proxy 不会穿过 RPC。`seq`/`at`/`durationMs`
+        仍按 own key 拒绝，非法输出安全降级且平台信封最后覆盖。切断 Host snapshot 后目标 Wire精确红 1 条；
+        移除信封字段拒绝、绕过字段白名单、绕过深快照后 Core 各有目标用例精确红 1 条，均逐字节恢复。
+        此切片仍保留 App 依赖的
+        `compaction-summary`/`compaction-lock` 联合，不宣称通用展示 descriptor 已完成；installed manifest 对
+        冻结 native event 的自报声明仍非签名 ownership proof，3.11b/e 与诊断切片 B2/E 保持未完成，因此
+        6.6 继续保持未完成。
 - [ ] 6.7 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性与禁用回收验证。
 
 ## 7. 其余内置插件迁移

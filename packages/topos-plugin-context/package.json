@@ -56,6 +56,12 @@
       "events": [
         {
           "id": "compaction.summary"
+        },
+        {
+          "id": "compaction.started"
+        },
+        {
+          "id": "compaction.finished"
         }
       ],
       "interceptors": [

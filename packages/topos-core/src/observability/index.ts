@@ -8,7 +8,11 @@
 export { dayKeyOf, longestStreakOf, streakEndingOn } from './calendar.js';
 export { emptyStats, foldStats, mergeStats, rankOf, totalOf } from './stats.js';
 export { inspectRun } from './inspect.js';
-export { foldSessionReplay, type ExtensionReplayPayloadProjector } from './replay.js';
+export {
+  foldSessionReplay,
+  type EventReplayEntryProjector,
+  type ExtensionReplayPayloadProjector,
+} from './replay.js';
 export type {
   ChildAttribution,
   ChildRunUsage,
@@ -22,6 +26,7 @@ export type {
   ModelStat,
   RankEntry,
   ReplayEntry,
+  ReplayEntryContent,
   ReplayEntryKind,
   ReplayToolCall,
   RunDetail,

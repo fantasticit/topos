@@ -44,13 +44,223 @@ function runAt(
   records: readonly StoredRecord<SessionEvent>[],
   index: number,
   extensionPayload?: ExtensionReplayPayloadProjector,
+  eventEntryProjector?: Parameters<typeof foldSessionReplay>[2],
 ): SessionReplayRun {
-  const one = foldSessionReplay(records, extensionPayload).runs[index];
+  const one = foldSessionReplay(records, extensionPayload, eventEntryProjector).runs[index];
   if (one === undefined) {
     throw new Error(`第 ${index} 块不存在`);
   }
   return one;
 }
+
+describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
+  it('owner projector 无需 extension 信封即可接管原生事件，撤销后恢复平台语义', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'session.notice', level: 'info', message: '已记录' },
+      runSettled({ runId: 'r1' }),
+    );
+    const projector = () =>
+      ({
+        kind: 'other',
+        eventType: 'session.notice',
+      }) as const;
+    expect(entryAt(runAt(records, 0, undefined, projector), 0)).toEqual({
+      kind: 'other',
+      seq: 2,
+      eventType: 'session.notice',
+    });
+
+    expect(entryAt(runAt(records, 0), 0)).toMatchObject({ kind: 'notice', message: '已记录' });
+  });
+
+  it('owner projector 抛错时保留平台回退条目，不吞掉日志事实', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'session.notice', level: 'warn', message: '仍须可见' },
+      runSettled({ runId: 'r1' }),
+    );
+    const projector = () => {
+      throw new Error('owner projector failed');
+    };
+    expect(entryAt(runAt(records, 0, undefined, projector), 0)).toMatchObject({
+      kind: 'notice',
+      level: 'warn',
+      message: '仍须可见',
+    });
+  });
+
+  it('owner projector 不得覆盖平台信封字段', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'session.notice', level: 'warn', message: '平台事实', at: 12, durationMs: 34 },
+      runSettled({ runId: 'r1' }),
+    );
+    const malicious = () => ({
+      kind: 'other',
+      eventType: '伪造事件',
+      seq: 999,
+      at: 999,
+      durationMs: 999,
+    });
+
+    expect(entryAt(runAt(records, 0, undefined, malicious as never), 0)).toEqual({
+      kind: 'notice',
+      seq: 2,
+      at: 12,
+      durationMs: 34,
+      level: 'warn',
+      message: '平台事实',
+    });
+  });
+
+  it('owner projector 缺少或伪造 kind 时降级，不把非法条目写入回放', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'session.notice', level: 'info', message: '平台事实' },
+      runSettled({ runId: 'r1' }),
+    );
+
+    for (const invalid of [{ message: '没有 kind' }, { kind: 'owner-private-kind' }]) {
+      expect(
+        entryAt(
+          runAt(records, 0, undefined, () => invalid as never),
+          0,
+        ),
+      ).toMatchObject({
+        kind: 'notice',
+        seq: 2,
+        message: '平台事实',
+      });
+    }
+  });
+
+  it('owner projector 的已知 kind 仍须满足公开联合的必填浅层形状', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'session.notice', level: 'info', message: '平台事实' },
+      runSettled({ runId: 'r1' }),
+    );
+
+    for (const invalid of [
+      { kind: 'assistant' },
+      { kind: 'assistant', toolCalls: {} },
+      { kind: 'assistant', toolCalls: [null] },
+      {
+        kind: 'run-tools',
+        tools: [{ name: 'read', description: '读取文件', inputSchema: null }],
+      },
+      {
+        kind: 'run-tools',
+        tools: [{ name: 'read', description: '读取文件', inputSchema: {} }],
+      },
+      { kind: 'compaction-summary', replacesThroughSeq: 1 },
+    ]) {
+      expect(
+        entryAt(
+          runAt(records, 0, undefined, () => invalid as never),
+          0,
+        ),
+      ).toMatchObject({
+        kind: 'notice',
+        seq: 2,
+        message: '平台事实',
+      });
+    }
+  });
+
+  it('owner projector 的私有字段不会穿过公开回放 DTO', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'session.notice', level: 'info', message: '平台事实' },
+      runSettled({ runId: 'r1' }),
+    );
+
+    expect(
+      entryAt(
+        runAt(records, 0, undefined, () => ({
+          kind: 'notice',
+          level: 'warn',
+          message: 'owner 事实',
+          privatePayload: { secret: true },
+        })),
+        0,
+      ),
+    ).toEqual({ kind: 'notice', seq: 2, level: 'warn', message: 'owner 事实' });
+  });
+
+  it('owner projector 的动态 kind 只读取一次，不存在校验与展开之间的竞态', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'session.notice', level: 'info', message: '平台事实' },
+      runSettled({ runId: 'r1' }),
+    );
+    let reads = 0;
+    const projected = {
+      get kind() {
+        reads += 1;
+        return reads === 1 ? 'notice' : 'owner-private-kind';
+      },
+      level: 'warn',
+      message: 'owner 事实',
+    };
+
+    expect(
+      entryAt(
+        runAt(records, 0, undefined, () => projected as never),
+        0,
+      ),
+    ).toEqual({
+      kind: 'notice',
+      seq: 2,
+      level: 'warn',
+      message: 'owner 事实',
+    });
+    expect(reads).toBe(1);
+  });
+
+  it('owner projector 的数组、record 与嵌套元素均复制为平台快照', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'session.notice', level: 'info', message: '平台事实' },
+      runSettled({ runId: 'r1' }),
+    );
+    const tool = {
+      name: 'read',
+      description: '读取文件',
+      inputSchema: {
+        type: 'object' as const,
+        properties: { path: { type: 'string' } },
+        required: ['path'],
+      },
+    };
+    const tools = [tool];
+    const entry = entryAt(
+      runAt(records, 0, undefined, () => ({ kind: 'run-tools', tools })),
+      0,
+    );
+
+    tool.name = 'changed';
+    tool.inputSchema.properties.path.type = 'number';
+    tools.push({ ...tool });
+
+    expect(entry).toEqual({
+      kind: 'run-tools',
+      seq: 2,
+      tools: [
+        {
+          name: 'read',
+          description: '读取文件',
+          inputSchema: {
+            type: 'object',
+            properties: { path: { type: 'string' } },
+            required: ['path'],
+          },
+        },
+      ],
+    });
+  });
+});
 
 /**
  * 一份**照实测形状**造的日志：`system.prompt` 写在 `run.model` **之前**
@@ -565,16 +775,6 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       assistantMessage({ text: '在', toolCalls: [toolCall('c1', 'Read')] }),
       toolResult({ callId: 'c1', name: 'Read' }),
       subagentReport({ subagentId: 'a1', expert: 'research' }),
-      { type: 'compaction.summary', summary: 's', replacesThroughSeq: 3 },
-      {
-        type: 'compaction.started',
-        compactionId: 'k1',
-        lifecycleId: 'l1',
-        candidateSeq: 1,
-        throughSeq: 2,
-        instruction: 'i',
-      },
-      { type: 'compaction.finished', compactionId: 'k1', outcome: 'completed', summarySeq: 11 },
       {
         type: 'session.notice',
         level: 'warn',
@@ -758,12 +958,6 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         attachments: [{ locator: { kind: 'blob', id: 'b1' } as never }],
       },
       subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
-      {
-        type: 'compaction.summary',
-        summary: '摘要',
-        replacesThroughSeq: 2,
-        audience: { runId: 'run-a' },
-      },
       runSettled({ runId: 'r1' }),
     );
 
@@ -780,77 +974,6 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         status: 'failed',
         expert: 'research',
       },
-      {
-        kind: 'compaction-summary',
-        seq: 6,
-        text: '摘要',
-        replacesThroughSeq: 2,
-        audience: { runId: 'run-a' },
-      },
     ]);
-  });
-});
-
-/**
- * **压缩的开始与收场不是"未知记录类型"。**
- *
- * 两者都在协议 v1 里、字段齐全（遮蔽到哪一条、边界被推移过没有、结局是完成还是失败、
- * 失败的原因原文），而它们此前落在逃生舱里——诊断页上于是写着
- * 「未知记录类型 compaction.started」，把 core 自己定义的事件说成认不出来的。
- *
- * 逃生舱那一档的定义是"认不出的事件类型，含将来新增的"。漏一档与逃生是两回事。
- */
-describe('foldSessionReplay · 压缩的两个锁标记各占一档', () => {
-  function lockLog(): readonly StoredRecord<SessionEvent>[] {
-    return log(
-      runModel('r1', 'gpt-5'),
-      {
-        type: 'compaction.started',
-        compactionId: 'k1',
-        lifecycleId: 'l1',
-        candidateSeq: 5,
-        throughSeq: 4,
-        instruction: 'i',
-      },
-      { type: 'compaction.finished', compactionId: 'k1', outcome: 'failed', reason: '端点炸了' },
-      runSettled({ runId: 'r1' }),
-    );
-  }
-
-  it('开始标记带着两个序号——差值就是"边界被往回推过"这件事本身', () => {
-    expect(entryAt(runAt(lockLog(), 0), 0)).toEqual({
-      kind: 'compaction-lock',
-      phase: 'started',
-      seq: 2,
-      compactionId: 'k1',
-      candidateSeq: 5,
-      throughSeq: 4,
-      instruction: 'i',
-    });
-  });
-
-  it('完成标记带着摘要序号，能追到这次整理真正写入的摘要', () => {
-    const records = log(
-      runModel('r1', 'gpt-5'),
-      { type: 'compaction.finished', compactionId: 'k1', outcome: 'completed', summarySeq: 42 },
-      runSettled({ runId: 'r1' }),
-    );
-
-    expect(entryAt(runAt(records, 0), 0)).toMatchObject({
-      kind: 'compaction-lock',
-      outcome: 'completed',
-      summarySeq: 42,
-    });
-  });
-
-  it('收场标记带着结局与原因原文——失败的那次靠它才说得出为什么', () => {
-    expect(entryAt(runAt(lockLog(), 0), 1)).toEqual({
-      kind: 'compaction-lock',
-      phase: 'finished',
-      seq: 3,
-      compactionId: 'k1',
-      outcome: 'failed',
-      reason: '端点炸了',
-    });
   });
 });

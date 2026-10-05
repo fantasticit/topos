@@ -3,7 +3,15 @@ import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { extensionReplayPayloadOf, modelVisibleProjectorOf } from '@topos/core/extension';
 import { describe, expect, it, vi } from 'vitest';
 
-import { activatePlugin, createScopeEpoch, ScopeExpiredError } from '@/index.js';
+import {
+  activatePlugin,
+  capturePluginEventReplayEntrySnapshot,
+  createPluginContributionRegistry,
+  createScopeEpoch,
+  PluginContributionGenerationDriftError,
+  PluginEventReplayOwnerConflictError,
+  ScopeExpiredError,
+} from '@/index.js';
 
 const manifest: ToposPluginManifest = {
   id: '@scope/example-plugin',
@@ -130,6 +138,166 @@ describe('插件激活事务', () => {
     await activation.revoke();
     expect(modelVisibleProjectorOf(eventId)).toBeUndefined();
     expect(extensionReplayPayloadOf(event)).toBeUndefined();
+  });
+
+  it('只参与观察面的原生事件贡献无需伪造模型投影，撤销时一并摘除', async () => {
+    const eventId = 'session.notice';
+    const eventManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        events: [{ id: eventId }],
+      },
+    };
+    const registry = createPluginContributionRegistry();
+    const activation = await activatePlugin({
+      manifest: eventManifest,
+      generation: 1,
+      contributionSink: registry,
+      activate(registrar) {
+        registrar.register('event', eventId, {
+          replayEntry: () => ({ kind: 'other', eventType: eventId }),
+        });
+      },
+    });
+    const event = { type: 'session.notice' as const, level: 'info' as const, message: '已记录' };
+    const activeSnapshot = capturePluginEventReplayEntrySnapshot(registry);
+
+    expect(activeSnapshot(event)).toEqual({ kind: 'other', eventType: eventId });
+    expect(modelVisibleProjectorOf(eventId)).toBeUndefined();
+    await activation.revoke();
+    expect(capturePluginEventReplayEntrySnapshot(registry)(event)).toBeUndefined();
+    expect(activeSnapshot(event)).toEqual({ kind: 'other', eventType: eventId });
+  });
+
+  it('回放快照冻结一个 generation，重复活动代际 fail closed', async () => {
+    const eventId = 'session.notice';
+    const eventManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        events: [{ id: eventId }],
+      },
+    };
+    const registry = createPluginContributionRegistry();
+    const request = (generation: number, message: string) => ({
+      manifest: eventManifest,
+      generation,
+      contributionSink: registry,
+      activate(registrar: PluginRegistrar) {
+        registrar.register('event', eventId, {
+          replayEntry: () => ({ kind: 'notice', level: 'info', message }),
+        });
+      },
+    });
+    const event = { type: 'session.notice' as const, level: 'info' as const, message: '源事件' };
+    const first = await activatePlugin(request(1, '第一代'));
+    const firstSnapshot = capturePluginEventReplayEntrySnapshot(registry);
+    const second = await activatePlugin(request(2, '第二代'));
+
+    expect(() => capturePluginEventReplayEntrySnapshot(registry)).toThrow(
+      PluginContributionGenerationDriftError,
+    );
+    expect(firstSnapshot(event)).toMatchObject({ message: '第一代' });
+
+    await first.revoke();
+    expect(capturePluginEventReplayEntrySnapshot(registry)(event)).toMatchObject({
+      message: '第二代',
+    });
+    await second.revoke();
+  });
+
+  it('不同活动 owner 认领同一事件时快照 fail closed', async () => {
+    const eventId = 'session.notice';
+    const registry = createPluginContributionRegistry();
+    const request = (id: string) => ({
+      manifest: {
+        ...manifest,
+        id,
+        declares: { ...manifest.declares, tools: [], prompts: [], events: [{ id: eventId }] },
+      },
+      generation: 1,
+      contributionSink: registry,
+      activate(registrar: PluginRegistrar) {
+        registrar.register('event', eventId, {
+          replayEntry: () => ({ kind: 'notice', level: 'info', message: id }),
+        });
+      },
+    });
+    const first = await activatePlugin(request('@scope/first-plugin'));
+    const second = await activatePlugin(request('@scope/second-plugin'));
+
+    expect(() => capturePluginEventReplayEntrySnapshot(registry)).toThrow(
+      PluginEventReplayOwnerConflictError,
+    );
+
+    await second.revoke();
+    await first.revoke();
+  });
+
+  it('未在 manifest 声明的观察 projector 在进入 Host contribution snapshot 前就被拒绝', async () => {
+    const eventId = 'session.notice';
+    const dispose = vi.fn();
+    const registry = createPluginContributionRegistry();
+
+    await expect(
+      activatePlugin({
+        manifest: { ...manifest, declares: { ...manifest.declares, tools: [], prompts: [] } },
+        generation: 1,
+        contributionSink: registry,
+        activate(registrar) {
+          registrar.register(
+            'event',
+            eventId,
+            {
+              replayEntry: () => ({ kind: 'other', eventType: eventId }),
+            },
+            dispose,
+          );
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'PLUGIN_UNDECLARED' });
+
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(
+      capturePluginEventReplayEntrySnapshot(registry)({
+        type: 'session.notice',
+        level: 'info',
+        message: '源事件',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('同一未声明 key 重复登记仍按 contribution conflict 回滚', async () => {
+    const firstDispose = vi.fn();
+    const secondDispose = vi.fn();
+    const registry = createPluginContributionRegistry();
+
+    await expect(
+      activatePlugin({
+        manifest: { ...manifest, declares: { ...manifest.declares, tools: [], prompts: [] } },
+        generation: 1,
+        contributionSink: registry,
+        activate(registrar) {
+          registrar.register('event', 'session.notice', {}, firstDispose);
+          registrar.register('event', 'session.notice', {}, secondDispose);
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'PLUGIN_CONTRIBUTION_CONFLICT' });
+
+    expect(firstDispose).toHaveBeenCalledOnce();
+    expect(secondDispose).not.toHaveBeenCalled();
+    expect(
+      capturePluginEventReplayEntrySnapshot(registry)({
+        type: 'session.notice',
+        level: 'info',
+        message: '源事件',
+      }),
+    ).toBeUndefined();
   });
 
   it('将声明的消费插槽与提供插槽纳入贡献对账', async () => {

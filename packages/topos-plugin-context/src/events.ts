@@ -20,11 +20,14 @@
  * core 的 `maskBoundaryOf` 正是靠这个形态回答"日志遮蔽到哪了"，于是做幂等注入的
  * 那几块能力（记忆、工作项视图）**不必认识压缩**——它们问的是投影形态，不是事件名。
  */
-import type { CompactionSummaryEvent } from '@topos/core';
+import type { CompactionSummaryEvent, SessionEvent } from '@topos/core';
 import type { Projection } from '@topos/core/extension';
+import type { ReplayEntryContent } from '@topos/core/observability';
 
 /** 投影键 = 事件类型名。 */
 export const COMPACTION_SUMMARY_EVENT = 'compaction.summary';
+export const COMPACTION_STARTED_EVENT = 'compaction.started';
+export const COMPACTION_FINISHED_EVENT = 'compaction.finished';
 
 /**
  * 投影规则：**一次搬运，不拼任何东西**（`topos-pluggable-core` D3）。
@@ -40,5 +43,42 @@ export function projectCompactionSummary(event: CompactionSummaryEvent): Project
     replacesThroughSeq: event.replacesThroughSeq,
     ...(event.audience === undefined ? {} : { audience: event.audience }),
     content: [{ kind: 'text', text: event.summary }],
+  };
+}
+
+/** 观察面沿用现有闭合条目形状；字段解释只存在于 Context owner。 */
+export function compactionSummaryReplayEntry(event: CompactionSummaryEvent): ReplayEntryContent {
+  return {
+    kind: 'compaction-summary',
+    text: event.summary,
+    replacesThroughSeq: event.replacesThroughSeq,
+    ...(event.audience === undefined ? {} : { audience: event.audience }),
+  };
+}
+
+export function compactionStartedReplayEntry(
+  event: Extract<SessionEvent, { readonly type: 'compaction.started' }>,
+): ReplayEntryContent {
+  return {
+    kind: 'compaction-lock',
+    phase: 'started',
+    compactionId: event.compactionId,
+    throughSeq: event.throughSeq,
+    candidateSeq: event.candidateSeq,
+    instruction: event.instruction,
+    ...(event.audience === undefined ? {} : { audience: event.audience }),
+  };
+}
+
+export function compactionFinishedReplayEntry(
+  event: Extract<SessionEvent, { readonly type: 'compaction.finished' }>,
+): ReplayEntryContent {
+  return {
+    kind: 'compaction-lock',
+    phase: 'finished',
+    compactionId: event.compactionId,
+    outcome: event.outcome,
+    ...(event.reason === undefined ? {} : { reason: event.reason }),
+    ...(event.summarySeq === undefined ? {} : { summarySeq: event.summarySeq }),
   };
 }

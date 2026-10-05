@@ -35,8 +35,10 @@ import {
   type Segment,
 } from './segments.js';
 import { addUsage, ZERO_TOKENS } from './tokens.js';
+import { validReplayEntryContent } from './replay-entry-validation.js';
 import type {
   ReplayEntry,
+  ReplayEntryContent,
   ReplayToolCall,
   RunInspectWarning,
   SessionReplay,
@@ -49,6 +51,9 @@ import type {
 export type ExtensionReplayPayloadProjector = (
   event: ExtensionEvent,
 ) => Readonly<Record<string, unknown>> | undefined;
+
+/** 已声明 owner 把原生会话事件投成现有闭合回放条目；平台负责补齐日志身份。 */
+export type EventReplayEntryProjector = (event: SessionEvent) => ReplayEntryContent | undefined;
 
 /** 一块：从上一块结束之后到这次运行收场为止。`segment` 是严格按 D3 划的那一段。 */
 interface Block {
@@ -260,9 +265,18 @@ function baseOf(record: StoredRecord<SessionEvent>, includeDuration = true) {
 function entryOf(
   record: StoredRecord<SessionEvent>,
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+  eventEntryProjector: EventReplayEntryProjector | undefined,
 ): ReplayEntry {
   const event = record.value;
   const base = baseOf(record, event.type !== 'approval.resolved');
+  try {
+    const projected = validReplayEntryContent(eventEntryProjector?.(event));
+    if (projected !== undefined) {
+      return { ...projected, ...base } as ReplayEntry;
+    }
+  } catch {
+    // owner 投影失败不得吞掉日志事实；下面按平台已知语义或中性逃生舱继续。
+  }
   switch (event.type) {
     case 'system.prompt':
       return {
@@ -378,40 +392,6 @@ function finalEntryOf(
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
 ): ReplayEntry {
   switch (event.type) {
-    case 'compaction.summary':
-      return {
-        ...base,
-        kind: 'compaction-summary',
-        text: event.summary,
-        replacesThroughSeq: event.replacesThroughSeq,
-        ...(event.audience === undefined ? {} : { audience: event.audience }),
-      };
-    /*
-     * 锁的两半各占一条。**它们不属于逃生舱**：两者都在协议 v1 里、字段齐全，而
-     * 逃生舱那一档的定义是"认不出的事件类型"。落在那儿的现象是诊断页上写着
-     * 「未知记录类型 compaction.started」——把 core 自己定义的事件说成未知的。
-     */
-    case 'compaction.started':
-      return {
-        ...base,
-        kind: 'compaction-lock',
-        phase: 'started',
-        compactionId: event.compactionId,
-        throughSeq: event.throughSeq,
-        candidateSeq: event.candidateSeq,
-        instruction: event.instruction,
-        ...(event.audience === undefined ? {} : { audience: event.audience }),
-      };
-    case 'compaction.finished':
-      return {
-        ...base,
-        kind: 'compaction-lock',
-        phase: 'finished',
-        compactionId: event.compactionId,
-        outcome: event.outcome,
-        ...(event.reason === undefined ? {} : { reason: event.reason }),
-        ...(event.summarySeq === undefined ? {} : { summarySeq: event.summarySeq }),
-      };
     case 'subagent.report':
       return {
         ...base,
@@ -540,6 +520,7 @@ function entriesOf(
   records: SessionRecords,
   block: Block,
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+  eventEntryProjector: EventReplayEntryProjector | undefined,
 ): readonly ReplayEntry[] {
   const { byCallSeq, byCallId, pairedResultSeqs, approvalDurations } = pairingOf(records, block);
   const entries: ReplayEntry[] = [];
@@ -551,7 +532,7 @@ function entriesOf(
     if (record.value.type === 'tool.result' && pairedResultSeqs.has(record.seq)) {
       continue;
     }
-    const entry = entryOf(record, extensionPayloadProjector);
+    const entry = entryOf(record, extensionPayloadProjector, eventEntryProjector);
     entries.push(entryWithPairing(entry, byCallSeq, byCallId, approvalDurations));
   }
   const inheritedPrompt = inheritedPromptOf(records, block, entries);
@@ -575,7 +556,7 @@ function inheritedPromptOf(
     if (entries.some((entry) => entry.kind === 'system-prompt' && entry.seq === record.seq)) {
       return undefined;
     }
-    const entry = entryOf(record, undefined);
+    const entry = entryOf(record, undefined, undefined);
     return entry.kind === 'system-prompt' ? { ...entry, inherited: true } : undefined;
   }
   return undefined;
@@ -585,6 +566,7 @@ function runOf(
   records: SessionRecords,
   block: Block,
   extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+  eventEntryProjector: EventReplayEntryProjector | undefined,
 ): SessionReplayRun {
   const settled = tailOf(records, block);
   const counted = scanSegment(records, countedRangeOf(block));
@@ -594,7 +576,7 @@ function runOf(
     turns: counted.turns,
     ...settledFieldsOf(settled),
     ...spanOf(records, block),
-    entries: entriesOf(records, block, extensionPayloadProjector),
+    entries: entriesOf(records, block, extensionPayloadProjector, eventEntryProjector),
     warnings: warningsOf(records, block),
   };
 }
@@ -608,9 +590,12 @@ function runOf(
 export function foldSessionReplay(
   records: SessionRecords,
   extensionPayloadProjector?: ExtensionReplayPayloadProjector,
+  eventEntryProjector?: EventReplayEntryProjector,
 ): SessionReplay {
   return {
     events: records.length,
-    runs: blocksOf(records).map((block) => runOf(records, block, extensionPayloadProjector)),
+    runs: blocksOf(records).map((block) =>
+      runOf(records, block, extensionPayloadProjector, eventEntryProjector),
+    ),
   };
 }

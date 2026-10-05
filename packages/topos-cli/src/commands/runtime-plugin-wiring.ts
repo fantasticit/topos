@@ -108,7 +108,7 @@ function catalogPromptFlagsForRun(
   return Object.freeze(flags);
 }
 
-/** 本轮模型资源：插件通用只读绑定访问面，以及仍待迁移的记忆向量端口。 */
+/** 本轮模型资源：插件 legacy resolve facade，以及仍待迁移的记忆向量端口。 */
 export interface CapabilityModelPorts {
   readonly modelBindings: PluginModelBindingAccess;
   readonly embedding?: EmbeddingProvider | undefined;
@@ -172,7 +172,7 @@ export function pluginWiringOf(
    */
   pluginTools: readonly ToolExtension[],
   /**
-   * 调用方从同一份模型文档快照算好：生图插件拿通用绑定访问面，识图与记忆暂时仍拿旧端口。
+   * 调用方从同一份模型文档快照算好：模型型插件只拿 legacy resolve facade，记忆暂时仍拿旧端口。
    * 本函数保持同步，只负责把这些资源放进 AgentConfig。
    */
   modelPorts: CapabilityModelPorts,
@@ -235,7 +235,7 @@ export function pluginWiringOf(
      * 只会把每件事从头自己想一遍——而包里预制的那批做法说明一个字都用不上。
      */
     /*
-     * 模型资源：通用绑定访问面无条件存在，具体插件按自己的槽键决定是否贡献工具。
+     * 模型资源：legacy resolve facade 无条件存在，具体插件按自己的槽键决定是否贡献工具。
      *
      * 本包**不给第二个开关**（没有 `ENV_KEYS.image*` 这种东西）：那样一台机器上就有两个
      * 都能让扩展工具消失的地方，而命令行里没有任何一处说得出这次是哪一个在

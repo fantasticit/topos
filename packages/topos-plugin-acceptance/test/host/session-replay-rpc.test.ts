@@ -181,6 +181,89 @@ function replay(host: ToposHost, params: Record<string, unknown>): Promise<JsonR
 }
 
 describe('session.replay', () => {
+  it('Context owner 经真实 catalog 接管压缩回放，撤销后同一日志降级为中性记录', async () => {
+    const contextPlugins = await startOfficialPluginRuntimeFixture(
+      new Set(['@topos/plugin-context', '@topos/plugin-work']),
+    );
+    const events = [
+      { type: 'run.model', runId: 'r1', model: 'demo' },
+      {
+        type: 'compaction.started',
+        compactionId: 'cmp-1',
+        lifecycleId: 'life-1',
+        candidateSeq: 2,
+        throughSeq: 1,
+        instruction: '整理历史',
+      },
+      { type: 'compaction.summary', summary: '完整摘要', replacesThroughSeq: 1 },
+      {
+        type: 'compaction.finished',
+        compactionId: 'cmp-1',
+        outcome: 'completed',
+        summarySeq: 3,
+      },
+      { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(1), steps: 1 },
+    ] as const satisfies readonly SessionEvent[];
+    try {
+      await platformWithHost(
+        async (host) => {
+          await openWorkspace(host);
+          await writeSession(host, 'w1', 'empty-catalog-context-replay', events);
+
+          const replayed = resultOf<ReplayResult>(
+            await replay(host, { sessionId: 'empty-catalog-context-replay' }),
+          );
+          expect(
+            replayed.replay.runs[0]?.entries.map((entry) =>
+              entry.kind === 'other' ? [entry.kind, entry.eventType] : [entry.kind],
+            ),
+          ).toEqual([
+            ['other', 'compaction.started'],
+            ['other', 'compaction.summary'],
+            ['other', 'compaction.finished'],
+          ]);
+        },
+        { pluginCatalog: [] },
+      );
+
+      await platformWithHost(
+        async (host) => {
+          await openWorkspace(host);
+          await writeSession(host, 'w1', 'context-replay', events);
+
+          const active = resultOf<ReplayResult>(
+            await replay(host, { sessionId: 'context-replay' }),
+          );
+          expect(active.replay.runs[0]?.entries.map((entry) => entry.kind)).toEqual([
+            'compaction-lock',
+            'compaction-summary',
+            'compaction-lock',
+          ]);
+
+          await contextPlugins.host.revoke();
+          const revoked = resultOf<ReplayResult>(
+            await replay(host, { sessionId: 'context-replay' }),
+          );
+          expect(
+            revoked.replay.runs[0]?.entries.map((entry) =>
+              entry.kind === 'other' ? [entry.kind, entry.eventType] : [entry.kind],
+            ),
+          ).toEqual([
+            ['other', 'compaction.started'],
+            ['other', 'compaction.summary'],
+            ['other', 'compaction.finished'],
+          ]);
+        },
+        {
+          pluginCatalog: contextPlugins.host.catalog,
+          pluginContributions: contextPlugins.host.registry,
+        },
+      );
+    } finally {
+      await contextPlugins.dispose();
+    }
+  });
+
   it('新会话经真实宿主运行链持久化时间事实，历史日志保持缺失', async () => {
     await withHost(
       async (host) => {

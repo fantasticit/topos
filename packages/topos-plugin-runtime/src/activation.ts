@@ -159,22 +159,29 @@ function runtimeRegistrations(
   }
   const descriptor = objectOf(value);
   const project = typeof value === 'function' ? value : descriptor?.project;
-  if (typeof project !== 'function') {
-    throw new TypeError(`模型可见事件 ${contributionId} 的贡献必须是投影函数。`);
+  const replayEntry = descriptor?.replayEntry;
+  const replayPayload = descriptor?.replayPayload;
+  if (
+    typeof project !== 'function' &&
+    typeof replayEntry !== 'function' &&
+    typeof replayPayload !== 'function'
+  ) {
+    throw new TypeError(`事件 ${contributionId} 的贡献必须提供模型或观察投影函数。`);
   }
-  const projector = project as ModelVisibleProjector<unknown>;
-  const guarded = (event: unknown): Projection | undefined => {
-    const projection = projector(event);
-    return fabricatedStrings(event, projection).length === 0 ? projection : undefined;
-  };
-  const registrations = [
-    registerModelVisibleEvent(contributionId, guarded as unknown as ModelVisibleProjector),
-  ];
+  const registrations: (() => void)[] = [];
   try {
-    if (typeof descriptor?.replayPayload === 'function') {
+    if (typeof project === 'function') {
+      const projector = project as ModelVisibleProjector<unknown>;
+      const guarded = (event: unknown): Projection | undefined => {
+        const projection = projector(event);
+        return fabricatedStrings(event, projection).length === 0 ? projection : undefined;
+      };
       registrations.push(
-        registerExtensionReplayPayload(contributionId, descriptor.replayPayload as never),
+        registerModelVisibleEvent(contributionId, guarded as unknown as ModelVisibleProjector),
       );
+    }
+    if (typeof replayPayload === 'function') {
+      registrations.push(registerExtensionReplayPayload(contributionId, replayPayload as never));
     }
     return registrations;
   } catch (error) {
@@ -243,10 +250,19 @@ function identityOf(request: PluginActivationRequest): PluginIdentity {
   });
 }
 
+function missingDeclarationsOf(
+  declared: ReadonlySet<string>,
+  contributions: readonly PluginContribution[],
+): readonly string[] {
+  const registered = new Set(contributions.map((one) => `${one.kind}:${one.id}`));
+  return [...declared].filter((key) => !registered.has(key)).sort();
+}
+
 export async function activatePlugin(request: PluginActivationRequest): Promise<PluginActivation> {
   const plugin = identityOf(request);
   const handles: RegistrationHandle[] = [];
   const contributions: PluginContribution[] = [];
+  const declared = declaredKeys(request.manifest);
   const scope = createScopeEpoch('process', plugin.id);
   request.contributionSink?.beginActivation?.(plugin, request.manifest);
   const registrar: PluginRegistrar = Object.freeze({
@@ -265,6 +281,12 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
           'PLUGIN_CONTRIBUTION_CONFLICT',
           `插件 ${plugin.id} 重复注册贡献 ${key}。`,
         );
+      }
+      if (!declared.has(key)) {
+        const handle = registration(plugin, contributionKind, contributionId, revokeContribution);
+        handles.push(handle);
+        contributions.push(contributionOf(contributionKind, contributionId, value, undefined));
+        return handle;
       }
       let revokeFromRuntime: readonly (() => void)[] = [];
       let revokeFromSink: (() => void) | undefined;
@@ -296,7 +318,6 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
 
   try {
     await request.activate(registrar);
-    const declared = declaredKeys(request.manifest);
     const extra = contributions.find((one) => !declared.has(`${one.kind}:${one.id}`));
     if (extra !== undefined) {
       throw new PluginActivationError(
@@ -321,10 +342,7 @@ export async function activatePlugin(request: PluginActivationRequest): Promise<
   }
 
   let revoking: Promise<void> | undefined;
-  const registered = new Set(contributions.map((one) => `${one.kind}:${one.id}`));
-  const missingDeclarations = [...declaredKeys(request.manifest)]
-    .filter((key) => !registered.has(key))
-    .sort();
+  const missingDeclarations = missingDeclarationsOf(declared, contributions);
   return Object.freeze({
     plugin,
     registrations: Object.freeze([...handles]),

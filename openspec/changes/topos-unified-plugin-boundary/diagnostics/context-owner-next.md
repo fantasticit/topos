@@ -230,6 +230,29 @@ owner 缺席、未激活、版本不兼容时，Core 必须产出 `other`/通用
 - 让 owner 缺席仍产出 `compaction-*` 特殊 kind，静态/行为测试必须红；
 - 让 projector throw 后静默跳过事件，fallback 完整性测试必须红。
 
+#### B1 实施记录与未闭合边界（2026-10-05）
+
+第一刀只迁走了 Core 对三种 compaction 字段的直接解释，没有提前冒充 B/E 全部完成：Core 只保留通用
+native-event replay projector/fold 契约与运行时输出校验，不保存原生事件 owner 的进程全局 map；Context
+自己提供 summary/started/finished 三份 projector。Runtime 复用 contribution generation snapshot，按完整
+活动插件 identity 冻结当前 Host registry 中 manifest 已声明且实际注册的 event contribution，再生成一次
+fold 专用 resolver。Host 每次 `sessionReplay` 只捕获一次 snapshot，因此同一 fold 不会半旧半新；同 id
+双活动 generation 与同 event 双 owner 均 fail closed，runtime revoke 后新 snapshot 对同一日志全部回落
+中性条目。同进程另一 runtime 即使已激活 Context，空 catalog Host 仍只得到三条 `other`，证明 Host 间不串代。
+
+Core 的三条 compaction switch 已删除。projector 输出先经 `structuredClone` 收敛 getter 与嵌套引用；clone
+失败即降级。随后按 kind 校验浅层 schema，并从字段白名单构造平台拥有的新 DTO，未知私有字段不复制，
+数组、record 与嵌套工具元素均不保留 owner 引用。projector 抛错、返回非对象、缺少/伪造 kind，或携带
+`seq`/`at`/`durationMs` 平台信封 own key 时，都会继续走平台已知语义或中性 `other`，不吞日志；平台信封
+最后展开作为双保险。切断 Host snapshot、移除信封字段拒绝、绕过字段白名单、绕过深快照时，各自目标用例
+精确红 1 条并逐字节恢复。snapshot/generation 闭环已在本切片关闭，不再列为 B2 债务。
+
+此外，manifest 的 `declares.events` 仍是 installed plugin 的自报事实。Runtime 已保证未声明 contribution
+不会进入 Host contribution registry，重复 key 仍按 conflict 回滚；但这不等于已证明某个第三方 manifest 有权
+认领冻结 native event。签名 claim、受信 owner/tombstone 与 3.11b/e 的 installed ownership proof 尚未闭合。
+App 仍消费 `compaction-summary`/`compaction-lock` 专用联合，故 B 的通用闭合 descriptor 与 E 的展示迁移
+也都保持未完成。
+
 ### C. `context.usage` 改由 Context `composer-addon` surface 拥有
 
 #### 文件 / 符号

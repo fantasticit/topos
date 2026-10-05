@@ -54,6 +54,10 @@ export {
   type PluginContributionGenerationSnapshot,
 } from './contribution-generation-snapshot.js';
 export {
+  capturePluginEventReplayEntrySnapshot,
+  PluginEventReplayOwnerConflictError,
+} from './event-replay-entries.js';
+export {
   discoverInstalledPlugins,
   pluginPackageDigest,
   type InstalledPluginDiscovery,

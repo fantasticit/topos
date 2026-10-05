@@ -9,13 +9,11 @@
  * 混在一处的代价不是行数：探测的结果**每台机器不同**，拼装的规则**每台机器相同**，
  * 两者放一起时，一条"少了件工具"的报告没法一眼判断该往哪边查。
  */
+import { createOpenAITransport, isSandboxError, readSystemConfig } from '@topos/core';
 import {
-  createOpenAITransport,
-  embeddingProviderFor,
-  isSandboxError,
-  readSystemConfig,
-} from '@topos/core';
-import { createPluginModelBindingAccess } from '@topos/plugin-node-api';
+  createAuxiliaryModelBindingAccess,
+  createPluginModelBindingAccess,
+} from '@topos/plugin-node-api';
 import type {
   AgentConfig,
   AgentEventSink,
@@ -60,6 +58,7 @@ import { pluginWiringOf, type CapabilityModelPorts } from './runtime-plugin-wiri
 async function modelPortsOf(
   workspace: WorkspaceContext,
   signal: AbortSignal,
+  pluginBindingKeys: ReadonlySet<string>,
 ): Promise<CapabilityModelPorts> {
   const { models } = await readSystemConfig(workspace.process.docs);
   const transportFor: AuxiliaryModelTransportFactory = (profile, apiKey) =>
@@ -70,12 +69,41 @@ async function modelPortsOf(
       auth: profile.auth,
       fillUsage: profile.fillUsage as readonly UsageField[],
     });
+  const modelBindings = createPluginModelBindingAccess(models, pluginBindingKeys);
+  const auxiliaryBindings = createAuxiliaryModelBindingAccess(
+    models,
+    transportFor,
+    new Set([MEMORY_EMBEDDING_MODEL_SLOT.key]),
+  );
   return {
-    modelBindings: createPluginModelBindingAccess(models),
-    embedding: embeddingProviderFor(models, MEMORY_EMBEDDING_MODEL_SLOT.key, transportFor, {
+    modelBindings,
+    embedding: auxiliaryBindings.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key, {
       signal,
     }),
   };
+}
+
+function activePluginModelBindingKeys(
+  contributions: import('@topos/plugin-runtime').PluginContributionRegistry | undefined,
+  enabledPluginIds: ReadonlySet<string> | undefined,
+): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const plugin of contributions?.activePlugins() ?? []) {
+    if (enabledPluginIds !== undefined && !enabledPluginIds.has(plugin.id)) {
+      continue;
+    }
+    for (const slot of contributions?.manifestOf(plugin)?.capability.modelSlots ?? []) {
+      if (
+        typeof slot === 'object' &&
+        slot !== null &&
+        'key' in slot &&
+        typeof slot.key === 'string'
+      ) {
+        keys.add(slot.key);
+      }
+    }
+  }
+  return keys;
 }
 
 /**
@@ -198,7 +226,11 @@ export async function capabilitiesOf(
        * 生图插件从通用只读绑定资源解析自己的槽，并从 ToolExtensionContext 取得中止信号；
        * 命令行不再构造专用生图端口。识图与记忆端口仍待后续迁移。
        */
-      await modelPortsOf(workspace, run.signal),
+      await modelPortsOf(
+        workspace,
+        run.signal,
+        activePluginModelBindingKeys(contributions, enabledPluginIds),
+      ),
       /*
        * **插件的提示词标志**。它与那批插件的提示词目录同进同出，而目录已经在
        * `openWorkspace` 那一刻拼进 `promptDirs` 了——漏了这一行的现象不是"少一节

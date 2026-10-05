@@ -9,21 +9,22 @@ Memory 的提示词标志所有权已经迁回插件：`@topos/plugin-memory` �
 `flagNames: ['memory']`，run contribution 物化本轮真值，Host/CLI 的保留标志表不再 import
 `MEMORY_PROMPT_FLAG`。下一批不应再碰这条已闭合链。
 
-剩余断点集中在五处，而且有明确依赖顺序：
+诊断后的实施已经闭合两项：Host/CLI 的 registry 缺席 fallback 已删除；通用模型绑定访问面已增加
+`embedding(key, options)` 与 `completePrompt(key, options)`，具体 transport factory 只由组合根注入。剩余断点
+集中在四处，而且有明确依赖顺序：
 
-1. Host/CLI 在 registry 缺席时仍静态复活 Memory 工具；
-2. 两个组合根仍解析 Memory 私有模型槽并构造 embedding/organizer；
-3. 两个组合根仍构造 Memory 配置口袋、协调器与持久化；
-4. Host 仍持有候选整理的跨运行执行池、恢复器、生命周期 id 与设置；
-5. Host/CLI 的直接依赖、源码 alias 和 dependency-audit 白名单仍因此存在。
+1. 两个组合根暂时仍识别 Memory 私有模型槽并把通用 access 的端口写入旧配置；
+2. 两个组合根仍构造 Memory 配置口袋、协调器与持久化；
+3. Host 仍持有候选整理的跨运行执行池、恢复器、生命周期 id 与设置；
+4. Host/CLI 的直接依赖、源码 alias 和 dependency-audit 白名单仍因此存在。
 
-这里最重要的裁决是：**registry 缺席 fallback 现在可以、也必须删除。**生产 Host 与生产 CLI
+registry 缺席 fallback 已按原裁决删除。生产 Host 与生产 CLI
 都先启动统一插件运行时，再把一张 registry（即使是空表）交给组合根。`undefined` 只剩测试、嵌入式
-调用与低层构造器的兼容入口；它的正确语义应是“没有插件目录，因此零插件贡献”，而不是“平台暗中
-复活 Memory”。继续保留 fallback 会让停用、撤销、未安装和加载失败四种状态都存在绕过 owner 的旁路。
+调用与低层构造器的兼容入口；它的正确语义是“没有插件目录，因此零插件贡献”，而不是“平台暗中
+复活 Memory”。独立空 catalog 验收已经守住 Host/CLI，不再让停用、撤销、未安装和加载失败绕过 owner。
 
-删除 fallback 与删除组合根 `MemoryConfig` 是两刀，不能混为一谈。**fallback 可以现在先删**：生产路径
-已经有 registry，而当前 Host/CLI 仍会给 catalog 工具提供平台侧 MemoryConfig，所以真实 catalog 行为不受
+删除 fallback 与删除组合根 `MemoryConfig` 是两刀，不能混为一谈。前者已经完成：生产路径
+有 registry，而当前 Host/CLI 仍会给 catalog 工具提供平台侧 MemoryConfig，所以真实 catalog 行为不受
 影响。反过来，组合根配置不能先删；当前 catalog 工具贡献 `memoryToolExtension()` 会从
 `AgentConfig.extensions[MEMORY_CONFIG_KEY]` 读取配置，若 owner 尚未接管就删配置，目录虽登记四个工具扩展，
 求值后却得到空工具表。正确顺序是先独立删除 fallback，再建立通用模型契约，最后用一次原子运行时切换把
@@ -178,9 +179,9 @@ Wire：
 - 把 coordinator 改为每 run 新建且不共享：跨运行并发写/修订用例必须红；
 - 在 Host/CLI 重新写入静态 `MEMORY_CONFIG_KEY`：package boundary 测试必须红。
 
-## 4. 切片 B：删除 registry 缺席的静态 fallback
+## 4. 切片 B：删除 registry 缺席的静态 fallback（已完成）
 
-### 4.1 现状
+### 4.1 诊断时现状与当前结果
 
 Host：
 
@@ -193,13 +194,13 @@ CLI：
 - `packages/topos-cli/src/commands/runtime-plugin-wiring.ts:228` 取得 `catalog`；
 - `:272-295` 在 `catalog.catalogActive === false` 时调用 `memoryToolExtension(memory)`。
 
-这两条 fallback 不只是测试便利：它们直接绕过 manifest 对账、generation guard、enabled owner 集合、
+诊断时这两条 fallback 不只是测试便利：它们直接绕过 manifest 对账、generation guard、enabled owner 集合、
 停用/撤销生命周期和工具 presentation authority。静态工具还闭包了一份组合根创建的 MemoryConfig，因此
-同时保留了切片 A 的错误所有权。
+同时保留了切片 A 的错误所有权。当前两条分支与 import 均已删除，空目录验收覆盖 Host/CLI。
 
 ### 4.2 是否可安全删除
 
-结论：**产品路径现在可安全删除，且无 registry 的兼容行为必须有意改变。**
+结论：**产品路径已安全删除，无 registry 的兼容行为已经有意改为零插件贡献。**
 
 依据：
 
@@ -214,6 +215,8 @@ CLI：
 需要刻意接受的兼容变化只有一项：直接构造无 registry Host/connector 的调用从“暗带 Memory”变成“零插件”。
 
 ### 4.3 删除清单
+
+以下 Memory fallback 项均已完成；`catalogActive` 属于可另行清理的 runtime 字段，不是本切片完成前提：
 
 - Host `run-wiring.ts:617-618` 的 `catalogActive ? [] : [memoryToolExtension(memory)]`；
 - CLI `runtime-plugin-wiring.ts:272-285` 的同类分支；
@@ -243,28 +246,28 @@ run.tools`，不是直接把 `memoryToolExtension()` 塞给被测函数；
 - 让 disabled owner 仍进入 materializer：disabled Wire 变红；
 - 绕过 manifest tool declaration：descriptor authority 用例变红。
 
-## 5. 切片 C：模型资源只由 owner 解释槽键
+## 5. 切片 C：模型资源只由 owner 解释槽键（通用契约已完成，owner 消费待迁）
 
 ### 5.1 现状与调用链
 
-Host `packages/topos-host/src/run-wiring.ts:358-394#modelResourcesOf`：
+Host 当前 `modelResourcesOf`：
 
 ```text
 readModelDoc
-  ├─ createPluginModelBindingAccess(doc, enabled keys)        # 通用，正确
-  ├─ MEMORY_EMBEDDING_MODEL_SLOT.key → embeddingProviderFor   # Memory 私有
-  └─ MEMORY_ORGANIZER_MODEL_SLOT.key → promptCompletionFor
+  └─ createAuxiliaryModelBindingAccess(doc, transportFactory, Memory keys)
+       ├─ MEMORY_EMBEDDING_MODEL_SLOT.key → access.embedding
+       └─ MEMORY_ORGANIZER_MODEL_SLOT.key → access.completePrompt
        + desktopConfig.memoryProposals
        + MEMORY_ORGANIZER_PROMPT_FILE
        → createMemoryOrganizer
 ```
 
-CLI `packages/topos-cli/src/commands/runtime-capabilities.ts:64-82#modelPortsOf`：
+CLI 当前 `modelPortsOf`：
 
 ```text
 readSystemConfig.models
-  ├─ createPluginModelBindingAccess(models)                   # 通用，正确
-  └─ MEMORY_EMBEDDING_MODEL_SLOT.key → embeddingProviderFor   # Memory 私有
+  └─ createAuxiliaryModelBindingAccess(models, transportFactory, Memory embedding key)
+       └─ MEMORY_EMBEDDING_MODEL_SLOT.key → access.embedding
 ```
 
 真正 owner：Memory manifest 已在 `packages/topos-plugin-memory/package.json:52-91` 声明 embedding 与 organizer
@@ -272,9 +275,12 @@ readSystemConfig.models
 
 ### 5.2 所需通用平台契约
 
-当前 `PluginModelBindingAccess.resolve(key)` 返回 `{profile, apiKey}`，且已经通过
-`PLUGIN_MODEL_BINDINGS_CONFIG_KEY` 放进 AgentConfig。缺口是 run materialize 发生在平台 extensions 合并之前，
-Memory owner在 `materialize()` 阶段拿不到它。
+`AuxiliaryModelBindingAccess` 现在提供 `embedding(key, options)` 与
+`completePrompt(key, options)`，它只由组合根持有，必填 allowlist 在构造时快照且缺省拒绝。
+`PLUGIN_MODEL_BINDINGS_CONFIG_KEY` 中的是另行新建的 frozen legacy `PluginModelBindingAccess`，只含
+`resolve(key)`。该 legacy 方法仍暴露 apiKey，共享 AgentConfig 也尚未按 owner 隔离；因此
+本切片只封装了新的两种 transport 调用，没有声称整个 access 已收口凭据。Memory owner 在
+`materialize()` 阶段仍拿不到 auxiliary access。
 
 最小通用解法二选一，优先第一种：
 
@@ -286,9 +292,9 @@ Memory owner在 `materialize()` 阶段拿不到它。
 不要给 `PluginRunContext.model` 增加 `memoryEmbedding`/`organizer`，也不要把 `hostKind` 暴露给插件。主模型
 `contextWindowTokens` 与插件模型绑定是两件事：前者是本轮主模型事实，后者是 manifest 声明的辅助资源。
 
-Memory owner取得 binding 后，可用 core 的通用 transport factory/port helper 创建 embedding/completion。若
-不希望把 API key/profile交给插件，应把 access 提升为 `embedding(key, signal)`、`complete(key)` 这类通用
-能力端口；无论选哪种，契约不能含 Memory 字节。
+组合根 auxiliary access 已具备 `embedding(key, options)` 与 `completePrompt(key, options)`：
+Memory owner 后续不应自己创建 transport 或解释 OpenAI 协议。但在 runtime 能以不可伪造的 owner identity
+绑定 manifest 槽键之前，不得把这两个方法暴露给共享插件 config，也不得让插件自报 owner/key。
 
 ### 5.3 删除清单
 
@@ -296,7 +302,8 @@ Memory owner取得 binding 后，可用 core 的通用 transport factory/port he
   `MEMORY_ORGANIZER_PROMPT_FILE`、`createMemoryOrganizer`、`EmbeddingProvider`、`MemoryOrganizer` 的 import；
 - Host `WiringFacts.memoryEmbedding/memoryOrganizer` 与 `modelResourcesOf` 的两个 Memory 返回字段；
 - Host `enabled.has('memory')` 两处和 desktop setting 判定；
-- CLI `runtime-capabilities.ts` 对 `MEMORY_EMBEDDING_MODEL_SLOT`、`embeddingProviderFor` 的 Memory 专用调用；
+- CLI `runtime-capabilities.ts` 对 `MEMORY_EMBEDDING_MODEL_SLOT` 的临时识别仍待 owner 切换；对
+  `embeddingProviderFor` 的直接调用已经删除；
 - CLI `CapabilityModelPorts.embedding`；
 - CLI `runtime-plugin-wiring.ts#memoryEmbeddingConfigFor` 调用。
 
@@ -482,13 +489,13 @@ organizer scheduler 又是该配置的一部分；因此基础配置、模型资
 
 真正可独立提交的顺序如下：
 
-| 顺序 | 独立提交                                                                                                      | 前置                        | 允许保留的临时状态                                            |
-| ---- | ------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------- |
-| 1    | B：立即删除 Host/CLI registry 缺席 fallback                                                                   | 当前生产入口已恒有 registry | 组合根暂时继续提供 MemoryConfig，真实 catalog 行为不变        |
-| 2    | C-contract：只增加领域无关的 run model-binding access 与 synthetic 测试                                       | 无                          | Memory 暂不消费；Host/CLI 只传通用访问面                      |
-| 3    | E-owner：Memory settings doc/control/migration                                                                | 无，可与 2 并行             | App 与 Host 暂时仍走旧设置，owner control 已可独立 Wire       |
-| 4    | A+C-consumer+D+E-switch：原子迁移 MemoryConfig、模型、持久化、pool/recovery，并把 App/Host 设置读写切到 owner | 2、3                        | CLI 明确没有 organizer background service，但基础记忆必须可用 |
-| 5    | F：删除 Host/CLI 依赖、alias 与 allowlist                                                                     | 4                           | 测试可保留真实插件入口 alias                                  |
+| 顺序 | 独立提交                                                                                                      | 前置                        | 允许保留的临时状态                                                            |
+| ---- | ------------------------------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------- |
+| 1    | B：删除 Host/CLI registry 缺席 fallback（已完成）                                                             | 当前生产入口已恒有 registry | 组合根暂时继续提供 MemoryConfig，真实 catalog 行为不变                        |
+| 2    | C-contract：增加仅组合根持有的辅助模型绑定 access，并让 Host/CLI 只经该 access 消费（已完成）                 | 无                          | Memory owner 暂不消费；legacy resolve 仍共享且暴露 apiKey；组合根仍识别其槽键 |
+| 3    | E-owner：Memory settings doc/control/migration                                                                | 无，可与 2 并行             | App 与 Host 暂时仍走旧设置，owner control 已可独立 Wire                       |
+| 4    | A+C-consumer+D+E-switch：原子迁移 MemoryConfig、模型、持久化、pool/recovery，并把 App/Host 设置读写切到 owner | 2、3                        | CLI 明确没有 organizer background service，但基础记忆必须可用                 |
+| 5    | F：删除 Host/CLI 依赖、alias 与 allowlist                                                                     | 4                           | 测试可保留真实插件入口 alias                                                  |
 
 第 1 刀的 Red 应先固定“无 registry = 零 Memory”；它不等待 owner配置。第 2、3 刀只建立通用契约与 owner
 控制面，不改变现有 Memory 运行行为。第 4 刀虽然修改面较大，却是 extension key 单一所有权与设置即时生效

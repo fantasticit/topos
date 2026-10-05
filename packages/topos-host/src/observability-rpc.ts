@@ -14,6 +14,7 @@ import {
   inspectRun,
   mergeStats,
 } from '@topos/core/observability';
+import { capturePluginEventReplayEntrySnapshot } from '@topos/plugin-runtime';
 import type {
   FoldStatsOptions,
   RunDetail,
@@ -161,10 +162,11 @@ export async function sessionReplay(
 ): Promise<SessionReplayResult> {
   const workspaceId = workspaceIdOf(host, input.workspaceId);
   const records = await readSessionLog(host, workspaceId, input.sessionId);
+  const eventReplayEntries = capturePluginEventReplayEntrySnapshot(host.pluginContributions);
   return {
     sessionId: input.sessionId,
     workspaceId,
-    replay: foldSessionReplay(records, extensionReplayPayloadOf),
+    replay: foldSessionReplay(records, extensionReplayPayloadOf, eventReplayEntries),
   };
 }
 

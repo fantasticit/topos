@@ -20,8 +20,6 @@ import { readFile } from 'node:fs/promises';
 
 import {
   expertsWithPlugins,
-  embeddingProviderFor,
-  promptCompletionFor,
   type AgentConfig,
   type AgentDefinition,
   type ExpertSource,
@@ -31,6 +29,7 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 import {
+  createAuxiliaryModelBindingAccess,
   createPluginModelBindingAccess,
   PLUGIN_CATALOG_CHANGE_CONFIG_KEY,
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
@@ -335,7 +334,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     team,
     teamAdmin: enabled.has('team'),
     /*
-     * 模型文档的一次快照：通用绑定访问面交给 catalog 中的模型型插件，识图与记忆的旧
+     * 模型文档的一次快照：legacy resolve facade 交给 catalog 中的模型型插件，识图与记忆的旧
      * 平台端口仍在下方字段中，等待各自迁回所有者包。生图协议已经不在宿主/core。
      *
      * **每次装配读一次**，与能力块那份盘上偏好同一条纪律：本轮的工具表在
@@ -356,8 +355,8 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
  * 抽成一个函数而不是在 `factsOf` 里写两行，是因为**那份文档只该读一次**：读两次的话，
  * 四块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
- * 通用绑定访问面不替插件判定：catalog 决定插件是否 active，插件自己的槽解析决定对应工具
- * 是否出现。插件之间的协作同样走通用扩展槽，宿主不保留识图兼容事实。
+ * legacy resolve 由 catalog 的 active keys 裁窄；只有组合根内部的 auxiliary access
+ * 拥有 transport 封装方法。两者必须是不同的 frozen 对象，不能把后者放入共享 AgentConfig。
  */
 async function modelResourcesOf(
   input: WiringInput,
@@ -370,22 +369,24 @@ async function modelResourcesOf(
 }> {
   const doc = await readModelDoc(input.host.process.docs);
   const transport = { ...(input.signal === undefined ? {} : { signal: input.signal }) };
-  const complete = enabled.has('memory')
-    ? promptCompletionFor(doc, MEMORY_ORGANIZER_MODEL_SLOT.key, auxiliaryModelTransport)
-    : undefined;
-  const modelBindings = createPluginModelBindingAccess(
+  const activeKeys = enabledModelBindingKeys(blocks, enabled);
+  const modelBindings = createPluginModelBindingAccess(doc, activeKeys);
+  const auxiliaryBindings = createAuxiliaryModelBindingAccess(
     doc,
-    enabledModelBindingKeys(blocks, enabled),
+    auxiliaryModelTransport,
+    new Set(
+      enabled.has('memory')
+        ? [MEMORY_EMBEDDING_MODEL_SLOT.key, MEMORY_ORGANIZER_MODEL_SLOT.key]
+        : [],
+    ),
   );
+  const complete = enabled.has('memory')
+    ? auxiliaryBindings.completePrompt(MEMORY_ORGANIZER_MODEL_SLOT.key)
+    : undefined;
   return {
     modelBindings,
     memoryEmbedding: enabled.has('memory')
-      ? embeddingProviderFor(
-          doc,
-          MEMORY_EMBEDDING_MODEL_SLOT.key,
-          auxiliaryModelTransport,
-          transport,
-        )
+      ? auxiliaryBindings.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key, transport)
       : undefined,
     memoryOrganizer:
       complete === undefined || readDesktopConfig(input.host.process.home).memoryProposals !== true

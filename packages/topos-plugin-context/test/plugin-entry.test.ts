@@ -12,6 +12,8 @@ describe('上下文插件入口', () => {
       ['prompt', 'context'],
       ['run', 'context-runtime'],
       ['event', 'compaction.summary'],
+      ['event', 'compaction.started'],
+      ['event', 'compaction.finished'],
       ['interceptor', 'spill'],
       ['interceptor', 'context-compaction'],
       ['interceptor', 'context-pressure'],
@@ -20,5 +22,14 @@ describe('上下文插件入口', () => {
     expect(register.mock.calls.find(([kind]) => kind === 'prompt')?.[2]).toMatchObject({
       flagNames: [CONTEXT_PROMPT_FLAG],
     });
+    expect(
+      register.mock.calls
+        .filter(([kind]) => kind === 'event')
+        .map(([, id, contribution]) => [id, typeof contribution.replayEntry]),
+    ).toEqual([
+      ['compaction.summary', 'function'],
+      ['compaction.started', 'function'],
+      ['compaction.finished', 'function'],
+    ]);
   });
 });

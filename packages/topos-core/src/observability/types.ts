@@ -561,6 +561,13 @@ export type ReplayEntry =
       readonly extensionPayload?: Readonly<Record<string, unknown>> | undefined;
     });
 
+/** owner 只提供事件自身的展示语义；日志序号、时刻与耗时始终由平台信封补齐。 */
+export type ReplayEntryContent = ReplayEntry extends infer Entry
+  ? Entry extends ReplayEntry
+    ? Omit<Entry, keyof ReplayEntryBase>
+    : never
+  : never;
+
 /**
  * 一次运行在回放里的样子。**主分组是运行，不是轮次**——日常说的「一轮对话」
  * 对应的是一次运行（用户发一句话 → agent 跑到底），而 `topos.turn.*` 编号的那个
