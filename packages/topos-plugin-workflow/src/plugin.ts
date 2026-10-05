@@ -42,7 +42,7 @@ import { workStoreFor, type WorkId } from '@topos/plugin-work';
 
 import { workflowCliCommand } from './node/cli-command.js';
 import { workflowPromptDir } from './node/prompts.js';
-import { createNodeWorkflowSource } from './node/source.js';
+import { createNodeWorkflowSource, workflowRootOf } from './node/source.js';
 import { createWorkflowTools, WORKFLOW_TOOL_NAMES } from './tools.js';
 import type { WorkflowSource } from './types.js';
 
@@ -115,7 +115,7 @@ export function workflowRunContribution(): PluginRunContribution {
     materialize: ({ workspace }) => ({
       extensions: {
         [WORKFLOW_CONFIG_KEY]: {
-          source: createNodeWorkflowSource({ dir: workspace.scope.paths.workflows }),
+          source: createNodeWorkflowSource({ dir: workflowRootOf(workspace.scope.dir) }),
         } satisfies WorkflowToolExtensionOptions,
       },
     }),

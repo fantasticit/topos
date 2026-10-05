@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PluginCliCommandContext } from '@topos/plugin-node-api';
 
 import { parseWorkflowCommand, workflowCliCommand } from '@/node/cli-command.js';
+import { WORKFLOW_FILE_NAME, workflowRootOf } from '@/node/source.js';
 
 import { makeAgentFixture, type AgentFixture } from '../fixture/agent-fixture.js';
 
@@ -53,7 +54,7 @@ async function workflow(name: string, body: string): Promise<void> {
     throw new Error('测试夹具尚未建立');
   }
   await fixture.runtime.docs.write(
-    path.join(fixture.workspace.scope.paths.workflows, name, 'WORKFLOW.md'),
+    path.join(workflowRootOf(fixture.workspace.scope.dir), name, WORKFLOW_FILE_NAME),
     body,
   );
 }

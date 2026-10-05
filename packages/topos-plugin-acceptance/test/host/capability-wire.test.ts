@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY } from '@topos/plugin-team';
+import { WORKFLOW_FILE_NAME, workflowRootOf } from '@topos/plugin-workflow/node';
 
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import type { ToposHost } from '@/host.js';
@@ -155,10 +156,10 @@ describe('盘上那份能力块偏好真的进装配', () => {
     const transport = workflowListTransport();
     await runWithTransport(transport, async (host) => {
       const workspace = await host.workspaceOf('w1');
-      const root = path.join(workspace.scope.paths.workflows, 'release-check');
+      const root = path.join(workflowRootOf(workspace.scope.dir), 'release-check');
       await mkdir(root, { recursive: true });
       await writeFile(
-        path.join(root, 'WORKFLOW.md'),
+        path.join(root, WORKFLOW_FILE_NAME),
         '---\ndescription: 发布前检查\nwhenToUse: 准备发布时\n---\n\n## 构建\n',
         'utf8',
       );

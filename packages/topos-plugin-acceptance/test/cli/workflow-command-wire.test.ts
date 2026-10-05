@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { stageWorkspaceBundledPluginCatalog } from '@topos/plugin-runtime';
+import { WORKFLOW_FILE_NAME, workflowRootOf } from '@topos/plugin-workflow/node';
 
 import { runCli } from '@cli/cli.js';
 import { makeHome, type TempHome } from '@cli-test/fixtures/agent-home.js';
@@ -12,6 +13,7 @@ import { makeHome, type TempHome } from '@cli-test/fixtures/agent-home.js';
 let catalogRoot = '';
 let withoutWorkflowRoot = '';
 let home: TempHome;
+const WORKFLOW_BODY = '---\ndescription: 走查\n---\n\n## 一步 [必经]\n正文\n';
 
 async function stage(root: string, packages: readonly string[]): Promise<void> {
   const policy = JSON.stringify({
@@ -43,19 +45,11 @@ beforeAll(async () => {
   await stage(withoutWorkflowRoot, ['@topos/plugin-work']);
   home = makeHome();
   const workflowDir = path.join(
-    home.home,
-    'users',
-    'local',
-    'workspaces',
-    'default',
-    'workflows',
+    workflowRootOf(path.join(home.home, 'users', 'local', 'workspaces', 'default')),
     'review',
   );
   await mkdir(workflowDir, { recursive: true });
-  await writeFile(
-    path.join(workflowDir, 'WORKFLOW.md'),
-    '---\ndescription: 走查\n---\n\n## 一步 [必经]\n正文\n',
-  );
+  await writeFile(path.join(workflowDir, WORKFLOW_FILE_NAME), WORKFLOW_BODY);
 });
 
 afterAll(async () => {
@@ -82,13 +76,15 @@ async function invoke(
 }
 
 describe('Workflow 插件命令经真实目录进入 CLI', () => {
-  it('活跃插件从真实 catalog 贡献 list 命令与帮助摘要', async () => {
+  it('活跃插件从真实 catalog 贡献 list/show 命令与帮助摘要', async () => {
     const listed = await invoke(['workflow', 'list'], catalogRoot);
+    const shown = await invoke(['workflow', 'show', 'review'], catalogRoot);
     const help = await invoke(['--help'], catalogRoot);
 
     expect(listed.code).toBe(0);
     expect(listed.out).toContain('review');
     expect(listed.err).toEqual([]);
+    expect(shown).toEqual({ code: 0, out: [WORKFLOW_BODY.trimEnd()], err: [] });
     expect(help.out.join('\n')).toContain('topos workflow');
   });
 

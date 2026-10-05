@@ -18,6 +18,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { openSessionLog } from '@topos/core';
+import { WORKFLOW_FILE_NAME, workflowRootOf } from '@topos/plugin-workflow/node';
 
 import { runCli } from '@cli/cli.js';
 import { ENV_KEYS } from '@cli/commands/config.js';
@@ -126,16 +127,21 @@ describe('缺省装配：五块能力都在模型手上', () => {
     const env = temp.env();
     const runtime = openProcess({ home: temp.home, env });
     try {
+      const agentRoot = path.join(temp.home, 'checked-out-project');
+      await mkdir(agentRoot, { recursive: true });
       const workspace = await openWorkspace(runtime, {
         userId: 'local',
         workspaceId: 'default',
         createIfMissing: true,
+        root: agentRoot,
       });
       try {
-        const workflowDir = path.join(workspace.scope.paths.workflows, 'look-first');
+        expect(workspace.scope.root).toBe(agentRoot);
+        expect(workspace.scope.dir).not.toBe(agentRoot);
+        const workflowDir = path.join(workflowRootOf(workspace.scope.dir), 'look-first');
         await mkdir(workflowDir, { recursive: true });
         await writeFile(
-          path.join(workflowDir, 'WORKFLOW.md'),
+          path.join(workflowDir, WORKFLOW_FILE_NAME),
           [
             '---',
             'description: 先检查再行动',

@@ -13,6 +13,7 @@ import plugin, {
   WORKFLOW_PROMPT_FLAG,
   type WorkflowToolExtensionOptions,
 } from '@/plugin.js';
+import { workflowRootOf } from '@/node/source.js';
 
 const roots: string[] = [];
 
@@ -43,10 +44,10 @@ describe('Workflow 运行贡献', () => {
     expect(WORKFLOW_PROMPT_FLAG).toBe(pluginPromptFlag(WORKFLOW_PLUGIN_ID));
   });
 
-  it('从本轮 workspace 路径物化可读取的流程 source', async () => {
+  it('从 workspace metadata 根物化 source，不读取分离的 Agent 文件沙箱', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'topos-workflow-run-'));
     roots.push(root);
-    const workflows = path.join(root, 'workflows');
+    const workflows = workflowRootOf(root);
     await mkdir(path.join(workflows, 'release'), { recursive: true });
     await writeFile(
       path.join(workflows, 'release', 'WORKFLOW.md'),
@@ -56,7 +57,7 @@ describe('Workflow 运行贡献', () => {
     const contribution = await runContributionOf();
     const materialized = await contribution.materialize({
       workspace: {
-        scope: { paths: { workflows } },
+        scope: { dir: root, root: path.join(root, 'agent-files') },
       } as unknown as WorkspaceContext,
       experts: { list: async () => [], get: async () => undefined } as unknown as ExpertSource,
       expertPackages: [],

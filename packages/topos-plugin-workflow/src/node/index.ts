@@ -6,8 +6,10 @@
  * 规则守着。
  */
 export {
+  WORKFLOW_DIRECTORY_NAME,
   WORKFLOW_FILE_NAME,
   createNodeWorkflowSource,
+  workflowRootOf,
   type NodeWorkflowSource,
   type NodeWorkflowSourceOptions,
 } from './source.js';

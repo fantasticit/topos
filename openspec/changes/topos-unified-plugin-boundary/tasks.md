@@ -154,9 +154,8 @@
   - [x] Workflow 运行期 workspace source/config 已改由 manifest `runs` + runtime `run` 贡献物化，
         prompt flag 由真实插件 identity 派生。Host/CLI 删除 `WORKFLOW_CONFIG_KEY`、`WORKFLOW_PROMPT_FLAG`、
         `workflowToolExtension`、`createNodeWorkflowSource` 与静态 fallback；CLI 运行依赖同步归零，
-        仅保留脚手架测试使用的 devDependency/alias。真实模型请求可调用 `workflow_list` 并看到
-        workspace 流程名；缺席或停用时无工具与提示词。Core 遗留类型/测试、App 展示与 CLI
-        脚手架测试所有权仍待迁出，因此 6.4 保持未完成。
+        真实模型请求可调用 `workflow_list` 并看到 workspace 流程名；缺席或停用时无工具与提示词。
+        Core 遗留类型/测试与 App 展示仍待迁出，因此 6.4 保持未完成。
   - [x] App 数据面已删除无人消费的 `workflow.list` 预取、`LiveState.workflows` 影子状态、Workflow
         资产读写类型许可与旧 `workflows-pane` 测试；首轮启动、工作区切换与 catalog 失效现在只刷新
         仍有消费者的专家目录。App 同时删除 Host 从未实现且全树零消费者的 `expert.remove` 调用链、
@@ -172,6 +171,12 @@
         测试依赖、Vitest alias 与 lock importer，并以递归所有权门禁防止回流。临时恢复 workflow 写入时
         3 条用例变红，临时把 `wx` 改为覆盖写时 1 条用例变红，均已逐字节恢复。Core 遗留类型/测试与 App
         路由、转录、活动兼容仍待迁出，因此 6.4 保持未完成。
+  - [x] Workflow 工作区路径语义已归 owner：`@topos/plugin-workflow/node` 公开目录名、正文文件名与
+        `workflowRootOf(workspace.scope.dir)`，运行贡献与 CLI 命令均从 metadata 根派生，不再读取待删除的
+        `WorkspacePaths.workflows`，也不把 Agent 文件沙箱 `scope.root` 当资产根。CLI/Host 真实 catalog Wire
+        通过 owner 公共 API 落盘并覆盖 `list`、`show` 与模型运行链；插件递归门禁禁止 `scope.paths.workflows` 和 Core
+        文件名常量回流。Core 兼容字段/常量与 Host legacy workflow RPC 仍待后续 control 迁移后删除，故
+        6.4 与 3.11 均保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法

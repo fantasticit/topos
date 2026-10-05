@@ -23,7 +23,12 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { WORKFLOW_FILE_NAME, createNodeWorkflowSource } from '@/node/source';
+import {
+  WORKFLOW_DIRECTORY_NAME,
+  WORKFLOW_FILE_NAME,
+  createNodeWorkflowSource,
+  workflowRootOf,
+} from '@/node/source';
 import type { ToolContext } from '@topos/core';
 import { createWorkflowTools } from '@/tools';
 import type { WorkStore } from '@topos/plugin-work';
@@ -55,6 +60,12 @@ function longTemplate(): string {
 }
 
 describe('Node 流程来源', () => {
+  it('目录与正文文件名由 Workflow owner 统一派生', () => {
+    expect(WORKFLOW_DIRECTORY_NAME).toBe('workflows');
+    expect(WORKFLOW_FILE_NAME).toBe('WORKFLOW.md');
+    expect(workflowRootOf(root)).toBe(path.join(root, 'workflows'));
+  });
+
   it('启动只暴露元数据：正文三百行，列表里一个字都没有', async () => {
     await writeWorkflow('review', longTemplate());
     const source = createNodeWorkflowSource({ dir: workflowsDir });

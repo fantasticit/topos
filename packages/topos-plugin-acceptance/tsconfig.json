@@ -41,6 +41,7 @@
       "@topos/plugin-skill": ["../topos-plugin-skill/src/index.ts"],
       "@topos/plugin-work/plugin": ["../topos-plugin-work/src/plugin.ts"],
       "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
+      "@topos/plugin-workflow/node": ["../topos-plugin-workflow/src/node/index.ts"],
       "@topos/plugin-runtime": ["../topos-plugin-runtime/src/index.ts"],
       "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
       "@topos/plugin-automation": ["../topos-plugin-automation/src/index.ts"],

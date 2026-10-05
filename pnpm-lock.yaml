@@ -838,6 +838,9 @@ importers:
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
+      '@topos/plugin-workflow':
+        specifier: workspace:*
+        version: link:../topos-plugin-workflow
       '@topos/ui':
         specifier: workspace:*
         version: link:../topos-ui

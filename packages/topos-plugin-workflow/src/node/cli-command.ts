@@ -9,7 +9,7 @@ import {
 
 import { formatWorkflowDiagnostics, toWorkflowDiagnostic } from '../diagnostics.js';
 import { parseWorkflowTemplate } from '../parse.js';
-import { WORKFLOW_FILE_NAME } from './source.js';
+import { WORKFLOW_FILE_NAME, workflowRootOf } from './source.js';
 
 const EXIT_CODES = { OK: 0, USAGE: 2 } as const;
 
@@ -54,7 +54,7 @@ async function openCommand(context: PluginCliCommandContext): Promise<OpenedWork
   });
   return {
     context,
-    workflowsDir: workspace.scope.paths.workflows,
+    workflowsDir: workflowRootOf(workspace.scope.dir),
     close: () => workspace.dispose(),
   };
 }

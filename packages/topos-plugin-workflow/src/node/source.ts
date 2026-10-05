@@ -26,7 +26,6 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isSafePathSegment } from '@topos/core';
-import { WORKFLOW_FILE_NAME } from '@topos/core/protocol';
 
 import {
   mergeWorkflowDiagnostics,
@@ -36,17 +35,17 @@ import {
 import { parseWorkflowTemplate } from '../parse.js';
 import type { WorkflowMeta, WorkflowName, WorkflowSource } from '../types.js';
 
-/**
- * 流程正文的固定文件名。
- *
- * **名字的家仍在 `@topos/core/protocol`**，这里只是再转出一次：目录布局
- * （`<ws>/workflows/<name>/WORKFLOW.md`）是运行时的地基，不随插件走——插件没装的
- * 时候这条路径照样存在，宿主的资产面（`workflow.read` 一类）读的就是它。
- */
-export { WORKFLOW_FILE_NAME } from '@topos/core/protocol';
+/** Workflow owner 拥有的工作区目录与正文文件名；Core 中同名字节仅是 legacy 兼容。 */
+export const WORKFLOW_DIRECTORY_NAME = 'workflows';
+export const WORKFLOW_FILE_NAME = 'WORKFLOW.md';
+
+/** Workflow owner 由工作区根派生自己的模板目录。 */
+export function workflowRootOf(workspaceDir: string): string {
+  return path.join(workspaceDir, WORKFLOW_DIRECTORY_NAME);
+}
 
 export interface NodeWorkflowSourceOptions {
-  /** 流程根目录，通常是 `WorkspacePaths.workflows`。 */
+  /** 流程根目录，由 `workflowRootOf(workspace.scope.dir)` 派生。 */
   readonly dir: string;
   /** 正文文件名，缺省 `WORKFLOW.md`。 */
   readonly fileName?: string | undefined;
