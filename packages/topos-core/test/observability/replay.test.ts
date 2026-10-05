@@ -964,7 +964,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     const one = runAt(records, 0);
     expect(one.entries).toEqual([
       { kind: 'memory', seq: 2, scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
-      { kind: 'work', seq: 3, text: '待办', workIds: ['w1', 'w2'] },
+      { kind: 'other', seq: 3, eventType: 'work.injected' },
       { kind: 'user', seq: 4, text: '看这张图', attachments: 1 },
       {
         kind: 'subagent-report',

@@ -264,6 +264,45 @@ describe('session.replay', () => {
     }
   });
 
+  it('Work owner 经真实 catalog 接管工作项回放，撤销后同一日志降级为中性记录', async () => {
+    const workPlugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-work']));
+    const events = [
+      { type: 'run.model', runId: 'r1', model: 'demo' },
+      { type: 'work.injected', text: '当前工作项', workIds: ['work-1', 'work-2'] },
+      { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(1), steps: 1 },
+    ] as const satisfies readonly SessionEvent[];
+    try {
+      await platformWithHost(
+        async (host) => {
+          await openWorkspace(host);
+          await writeSession(host, 'w1', 'work-replay', events);
+
+          const active = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-replay' }));
+          expect(active.replay.runs[0]?.entries).toEqual([
+            {
+              kind: 'work',
+              seq: 2,
+              text: '当前工作项',
+              workIds: ['work-1', 'work-2'],
+            },
+          ]);
+
+          await workPlugins.host.revoke();
+          const revoked = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-replay' }));
+          expect(revoked.replay.runs[0]?.entries).toEqual([
+            { kind: 'other', seq: 2, eventType: 'work.injected' },
+          ]);
+        },
+        {
+          pluginCatalog: workPlugins.host.catalog,
+          pluginContributions: workPlugins.host.registry,
+        },
+      );
+    } finally {
+      await workPlugins.dispose();
+    }
+  });
+
   it('新会话经真实宿主运行链持久化时间事实，历史日志保持缺失', async () => {
     await withHost(
       async (host) => {

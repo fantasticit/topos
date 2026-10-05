@@ -6,7 +6,7 @@ import {
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
 
-import { WORK_INJECTED_EVENT, projectWorkInjected } from './events.js';
+import { WORK_INJECTED_EVENT, projectWorkInjected, workInjectedReplayEntry } from './events.js';
 import { WORK_EXECUTOR_SLOT } from './executors.js';
 import {
   APPROVAL_PROMPT_FLAG,
@@ -28,7 +28,10 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const promptId of [WORK_PROMPT_FLAG, APPROVAL_PROMPT_FLAG]) {
       registrar.register('prompt', promptId, workPromptDir());
     }
-    registrar.register('event', WORK_INJECTED_EVENT, projectWorkInjected);
+    registrar.register('event', WORK_INJECTED_EVENT, {
+      project: projectWorkInjected,
+      replayEntry: workInjectedReplayEntry,
+    });
     registrar.register(
       'interceptor',
       workInjectionInterceptor.id,

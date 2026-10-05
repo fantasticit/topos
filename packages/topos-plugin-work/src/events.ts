@@ -11,6 +11,7 @@
  */
 import type { ModelVisibleProjector, Projection } from '@topos/core/extension';
 import type { WorkInjectedEvent } from '@topos/core';
+import type { ReplayEntryContent } from '@topos/core/observability';
 
 /** 线上类型。**导出成常量**：注册点与用例引它，不各抄一遍字面量。 */
 export const WORK_INJECTED_EVENT = 'work.injected';
@@ -22,3 +23,12 @@ export const projectWorkInjected: ModelVisibleProjector<WorkInjectedEvent> = (
   role: 'user',
   content: [{ kind: 'text', text: event.text }],
 });
+
+/** 观察面只搬运事件里已经持久化的字段；字段解释归 Work owner。 */
+export function workInjectedReplayEntry(event: WorkInjectedEvent): ReplayEntryContent {
+  return {
+    kind: 'work',
+    text: event.text,
+    ...(event.workIds === undefined ? {} : { workIds: event.workIds }),
+  };
+}

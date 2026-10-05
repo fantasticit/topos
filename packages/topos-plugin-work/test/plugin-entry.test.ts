@@ -28,5 +28,13 @@ describe('工作项插件入口', () => {
       'tool:work_update',
       'tool:work_waive',
     ]);
+    expect(registrar.register).toHaveBeenCalledWith(
+      'event',
+      'work.injected',
+      expect.objectContaining({
+        project: expect.any(Function),
+        replayEntry: expect.any(Function),
+      }),
+    );
   });
 });

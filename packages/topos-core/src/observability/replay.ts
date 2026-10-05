@@ -294,13 +294,6 @@ function entryOf(
         text: event.text,
         ...(event.source === undefined ? {} : { source: event.source }),
       };
-    case 'work.injected':
-      return {
-        ...base,
-        kind: 'work',
-        text: event.text,
-        ...(event.workIds === undefined ? {} : { workIds: event.workIds }),
-      };
     case 'user.message':
       return {
         ...base,

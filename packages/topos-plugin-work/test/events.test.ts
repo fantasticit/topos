@@ -21,7 +21,7 @@ import {
 } from '@core/session/model-visible';
 import type { WorkInjectedEvent } from '@core/session/types';
 
-import { WORK_INJECTED_EVENT, projectWorkInjected } from '@/events';
+import { WORK_INJECTED_EVENT, projectWorkInjected, workInjectedReplayEntry } from '@/events';
 import { buildWorkView } from '@/view';
 import type { WorkItem } from '@/types';
 
@@ -50,6 +50,14 @@ beforeAll(() => {
 afterAll(() => unregister?.());
 
 describe('工作项注入的投影规则', () => {
+  it('观察回放由 Work owner 搬运完整正文与工作项标识', () => {
+    expect(workInjectedReplayEntry(SAMPLE)).toEqual({
+      kind: 'work',
+      text: SAMPLE.text,
+      workIds: ['w1'],
+    });
+  });
+
   it('标准激活所登记的投影键上取得到规则', () => {
     expect(projectionKeyOf(SAMPLE)).toBe(WORK_INJECTED_EVENT);
     expect(modelVisibleProjectorOf(WORK_INJECTED_EVENT)).toBeTypeOf('function');

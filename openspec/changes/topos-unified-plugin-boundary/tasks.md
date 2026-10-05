@@ -141,6 +141,12 @@
         `work_query` 验证 live/persisted receipt、owner/digest、runtime 撤销及 replay/App/UI identity，
         并把四份 descriptor 逐项与无 receipt 的旧 v1 identity 对账。旧 fallback 与其余平台所有权仍待迁出，
         因此 3.11d、4.6a、4.6b、6.1 与 9.2 均保持未完成。
+  - [x] `work.injected` 的观察回放字段解释已迁回 Work owner：事件贡献同时登记模型投影与
+        `replayEntry`，完整搬运已记录的 `text/workIds`；Core 删除专用 switch，owner 缺席时只保留
+        `other` 中性事实。真实 Host catalog Wire 对同一日志验证 active owner 的 `work` 条目与 runtime
+        撤销后的 `other` 降级。删除 `replayEntry`、丢弃 `workIds` 两个手工变异均精确杀死 1 条目标用例并
+        逐字节恢复。Core 冻结 v1 事件类型/codec、Host 工作项 RPC/运行胶水、App 转录/活动与平台测试仍待
+        迁出，因此 6.1 保持未完成。
 - [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
   - [x] 子代理的运行装配已迁入 manifest `runs` + runtime `run` contribution：平台只提供通用专家来源、
         已授信专家包与派生可写根，插件原子物化配置口袋和提示词变量，并在附件阶段从 Work 读取 lifecycle、
