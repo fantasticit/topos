@@ -80,7 +80,9 @@ describe('插件 contribution generation 调用期守卫', () => {
         settled += 1;
       },
     });
-    registry.register(PLUGIN, 'interceptor', 'agent', agentExtensionContribution(extension));
+    const contribution = agentExtensionContribution(extension);
+    registry.register(PLUGIN, 'tool', 'agent-write', contribution, { id: 'agent-write' });
+    registry.register(PLUGIN, 'interceptor', 'agent', contribution);
     const snapshot = capturePluginContributionGenerationSnapshot(registry, new Set([PLUGIN.id]));
     const projected = materializeAgentContributions(snapshot.registry);
     const installed = projected.agentExtensions[0]?.({} as never);

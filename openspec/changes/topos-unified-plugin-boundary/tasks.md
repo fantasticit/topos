@@ -348,6 +348,13 @@
         插件 runtime，`dispose` 精确归还；同作用域的并发租约按栈恢复，异步 fallback 的迟到成功或失败均
         不得覆盖已经进入的权威租约。Host 删除专用 binder、ready fallback 与 facade 注入口，并由递归所有权
         门禁和真实委派 Wire 防回流。CLI 的 run/session binder 与手动物化路径仍待迁移，故 7.11 保持未完成。
+  - [x] External Agent 六件工具的新调用展示已由 owner manifest 的完整 descriptor 统一声明；通用
+        AgentExtension materializer 核对 tool 注册记录、拒绝未声明工具及 runtime 自报不一致，并把 owner 与
+        descriptor 注入真实安装结果。真实 Host Wire 以空档案配置调用 `external_agent_list`，验证持久 receipt、
+        runtime 撤销、会话 replay、App reducer 与 UI identity 全链保持 manifest 权威事实；完整性门禁由
+        8 个 owner、28 件工具精确缩到 7 个 owner、22 件工具。无 receipt 的旧裸 v1 记录仍依赖 UI 六项
+        legacy fallback；External Agent 没有专用参数 summary，App 的专用事件/replay reducer 与其余平台
+        runtime/UI 债务仍未迁出，因此 3.11d、4.6a、4.6b、7.11 与 9.2 均保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

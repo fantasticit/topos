@@ -20,4 +20,33 @@ describe('外部 Agent 插件清单', () => {
       },
     ]);
   });
+
+  it('六件工具都声明完整展示 descriptor', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const manifest = JSON.parse(text).toposPlugin as {
+      readonly declares: {
+        readonly tools: readonly {
+          readonly id: string;
+          readonly title?: string;
+          readonly icon?: unknown;
+          readonly presentation?: unknown;
+        }[];
+      };
+    };
+
+    expect(
+      manifest.declares.tools.map((tool) => ({
+        id: tool.id,
+        complete:
+          tool.title !== undefined && tool.icon !== undefined && tool.presentation !== undefined,
+      })),
+    ).toEqual([
+      { id: 'external_agent_list', complete: true },
+      { id: 'external_agent_dispatch', complete: true },
+      { id: 'external_agent_send', complete: true },
+      { id: 'external_agent_inspect', complete: true },
+      { id: 'external_agent_wait', complete: true },
+      { id: 'external_agent_cancel', complete: true },
+    ]);
+  });
 });

@@ -18,11 +18,12 @@
 
 当前状态为 **26 = 17 个关闭 + 9 个待迁出**。本批 Context 门禁夹具、Artifact 八个
 control、Artifact CLI 命令、Workflow 运行贡献、脚手架、owner 路径投影、Host legacy 控制面删除、裸入口浏览器收窄、Core 工作区路径兼容字段删除、App 死路由/通用 fixture 与不可达转录行清理、Workflow 三工具 manifest 展示 descriptor、runtime 权威门禁与 receipt/replay Wire、Work 运行自物化、Team 执行槽协调与 Team
-catalog-only 运行投影这些边界切片没有把任何待迁插件整包关闭，因此状态变化仍为
+catalog-only 运行投影、External Agent 六工具 manifest 展示 descriptor、通用 AgentExtension 工具物化与
+receipt/replay Wire 这些边界切片没有把任何待迁插件整包关闭，因此状态变化仍为
 **0 个待迁出 → 关闭**。
 
-独立的工具展示 descriptor 完整性审计覆盖 48 件真实 manifest 工具；当前 20 件完整，
-剩余精确 allowlist 为 8 个 owner、28 件工具。
+独立的工具展示 descriptor 完整性审计覆盖 48 件真实 manifest 工具；当前 26 件完整，
+剩余精确 allowlist 为 7 个 owner、22 件工具。
 
 状态含义：
 
@@ -52,7 +53,7 @@ catalog-only 运行投影这些边界切片没有把任何待迁插件整包关�
 | `@topos/plugin-trajectory`          | conversation-overlay surface                                                                                  |     0/0/0/0/0 | manifest、会话句柄桥接、独立 surface 构建与目录驱动工作栏入口                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 五平台整树 manifest 派生扫描归零；真实 desktop catalog 校验 runtime 与 surface 两个入口                                                                                                                             | 关闭   |
 | `@topos/plugin-assistant-channels`  | provider slot · session projection · session policy · controls · tool · run · background · surfaces · catalog |     0/0/0/0/0 | 消息通道运行时、助理档案/路由、会话策略、远程分发、投递、主动外发工具、控制面、目录与两个隔离 surface 均归插件所有                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | core / runtime / contract 已改用中性合成 fixture                                                                                                                                                                    | 关闭   |
 | `@topos/plugin-desktop-pet`         | tool · control · run                                                                                          |    0/1/36/0/2 | tool/run descriptor；目录由 owner control 经通用 `plugin.call` 提供，Host 旧路由、依赖与 alias 已删除                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                                                                                                                                         | 待迁出 |
-| `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor · CLI command                                                 |   0/70/5/27/1 | 通用 agent/CLI descriptor；argv/help/命令归 owner；长进程协议归 node-api；diff/merge 原子执行；Host 规范 WorkStore 租约归 owner provider                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | host runtime/RPC/队列/会话/事件；app DTO/页面；CLI run/session 胶水与手动物化；desktop 产物；测试/alias                                                                                                             | 待迁出 |
+| `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor · CLI command                                                 |   0/70/5/27/1 | 通用 agent/CLI descriptor；六工具 title/icon/tone 由 manifest 权威声明，通用 AgentExtension 物化器注入 owner/descriptor，并有真实 list receipt/revoke/replay Wire；argv/help/命令归 owner；长进程协议归 node-api；diff/merge 原子执行；Host 规范 WorkStore 租约归 owner provider                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | host runtime/RPC/队列/会话/事件；app DTO/页面与六工具 legacy v1 fallback；CLI run/session 胶水与手动物化；desktop 产物；测试/alias                                                                                  | 待迁出 |
 
 ## 8 个 provider
 
@@ -201,6 +202,13 @@ catalog-only 运行投影这些边界切片没有把任何待迁插件整包关�
   当前租约为准，失败 fallback 可重试且不得击穿新租约。Host 已删除专用 binder、ready fallback 和 facade
   注入口，递归源码门禁阻止换文件回流；真实委派 Wire 证明运行中使用规范存储、收场后才回到自建存储。
   CLI run/session binder 与手动物化尚未迁移，因此 External Agent 行仍保持“待迁出”。
+- External Agent 工具展示纵切：六件工具的 title/icon/tone 已由 owner manifest 完整声明；通用
+  AgentExtension 物化器只接受该 owner 声明过的工具，并把 owner 与展示 descriptor 注入真实安装结果，
+  interceptor 注册记录不能冒充工具声明。纵切以空档案配置调用真实 `external_agent_list`，验证 receipt
+  持久化、运行贡献撤销、会话 replay、App reducer 与 UI identity 全链保持同一份 manifest 展示事实。
+  无 receipt 的旧裸 v1 工具记录仍依赖 UI 六项 legacy fallback；App 的外部任务事件与 replay-frame reducer、
+  Host runtime/RPC/会话、CLI run/session 胶水和 Desktop 产物仍在平台包。External Agent 没有专用工具参数
+  summary，本片不虚构迁移项，因此该行继续保持“待迁出”。
 - Automation CLI 纵切：插件 manifest 升到协议 1.1 并声明 `automation`，动作闭集、argv 解析、
   五个命令行为、格式化与健康探针全部归回插件；CLI 删除专用参数联合、帮助正文、分派分支、
   三个包装模块、运行装配、测试 alias、依赖与依赖审计白名单。插件的通用 tool extension 在

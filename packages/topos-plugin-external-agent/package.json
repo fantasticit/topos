@@ -32,22 +32,82 @@
     "declares": {
       "tools": [
         {
-          "id": "external_agent_list"
+          "id": "external_agent_list",
+          "title": "查看 Agent 运行时",
+          "icon": {
+            "kind": "symbol",
+            "name": "bot"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         },
         {
-          "id": "external_agent_dispatch"
+          "id": "external_agent_dispatch",
+          "title": "委派外部任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "bot"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         },
         {
-          "id": "external_agent_send"
+          "id": "external_agent_send",
+          "title": "追加外部指令",
+          "icon": {
+            "kind": "symbol",
+            "name": "messages-square"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         },
         {
-          "id": "external_agent_inspect"
+          "id": "external_agent_inspect",
+          "title": "查看外部进展",
+          "icon": {
+            "kind": "symbol",
+            "name": "telescope"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         },
         {
-          "id": "external_agent_wait"
+          "id": "external_agent_wait",
+          "title": "等待外部结果",
+          "icon": {
+            "kind": "symbol",
+            "name": "hourglass"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         },
         {
-          "id": "external_agent_cancel"
+          "id": "external_agent_cancel",
+          "title": "停止外部任务",
+          "icon": {
+            "kind": "symbol",
+            "name": "circle-stop"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         }
       ],
       "prompts": [

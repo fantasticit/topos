@@ -1,4 +1,4 @@
-import type { ToolExtension } from '@topos/core';
+import type { Tool, ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type { ToolExtensionContribution } from '@topos/plugin-node-api';
 
@@ -24,6 +24,11 @@ interface OwnedToolExtension {
   readonly owner: string;
   readonly declarations: Map<string, ManifestToolDescriptor | undefined>;
   readonly records: OwnedPluginContribution[];
+}
+
+interface ToolDescriptorAuthority {
+  readonly owner: string;
+  readonly declarations: ReadonlyMap<string, ManifestToolDescriptor | undefined>;
 }
 
 export interface MaterializedAgentContributions {
@@ -62,6 +67,26 @@ function descriptorMatches(
   );
 }
 
+function materializedTool(tool: Tool, authority: ToolDescriptorAuthority): Tool {
+  if (!authority.declarations.has(tool.name)) {
+    throw new Error(`插件 ${authority.owner} 注册了未在 manifest 对账的工具 ${tool.name}。`);
+  }
+  const presentation = manifestPresentationOf(authority.declarations.get(tool.name));
+  if (
+    tool.uiPresentation !== undefined &&
+    (presentation === undefined || !descriptorMatches(tool.uiPresentation, presentation))
+  ) {
+    throw new Error(
+      `PLUGIN_TOOL_DESCRIPTOR_MISMATCH：插件 ${authority.owner} 的工具 ${tool.name} 运行时展示描述与 manifest 不一致。`,
+    );
+  }
+  return Object.freeze({
+    ...tool,
+    owner: authority.owner,
+    ...(presentation === undefined ? {} : { uiPresentation: presentation }),
+  });
+}
+
 function toolExtensionsOf(
   registry: PluginContributionRegistry,
   records: readonly OwnedPluginContribution[],
@@ -90,28 +115,7 @@ function toolExtensionsOf(
   }
   return [...owned].map(([extension, declaration]) => {
     const guarded = guardedToolExtension(registry, declaration.records, extension);
-    return (context) =>
-      guarded(context).map((tool) => {
-        if (!declaration.declarations.has(tool.name)) {
-          throw new Error(
-            `插件 ${declaration.owner} 注册了未在 manifest 对账的工具 ${tool.name}。`,
-          );
-        }
-        const presentation = manifestPresentationOf(declaration.declarations.get(tool.name));
-        if (
-          tool.uiPresentation !== undefined &&
-          (presentation === undefined || !descriptorMatches(tool.uiPresentation, presentation))
-        ) {
-          throw new Error(
-            `PLUGIN_TOOL_DESCRIPTOR_MISMATCH：插件 ${declaration.owner} 的工具 ${tool.name} 运行时展示描述与 manifest 不一致。`,
-          );
-        }
-        return Object.freeze({
-          ...tool,
-          owner: declaration.owner,
-          ...(presentation === undefined ? {} : { uiPresentation: presentation }),
-        });
-      });
+    return (context) => guarded(context).map((tool) => materializedTool(tool, declaration));
   });
 }
 
@@ -128,6 +132,66 @@ function ownedCallbacks<T>(
     }
   }
   return owned;
+}
+
+function toolAuthorityOf(
+  records: readonly OwnedPluginContribution[],
+): ToolDescriptorAuthority | undefined {
+  const tools = records.filter((record) => record.kind === 'tool');
+  const first = tools[0];
+  if (first === undefined) {
+    return undefined;
+  }
+  if (tools.some((record) => record.plugin.id !== first.plugin.id)) {
+    throw new Error('同一 AgentExtension 的工具不能由多个插件共同注册。');
+  }
+  return {
+    owner: first.plugin.id,
+    declarations: new Map(
+      tools.map((record) => [record.id, record.declaration as ManifestToolDescriptor | undefined]),
+    ),
+  };
+}
+
+function agentExtensionOwnerOf(records: readonly OwnedPluginContribution[]) {
+  const first = records[0]?.plugin;
+  if (first === undefined) {
+    throw new Error('AgentExtension 缺少插件所有权记录。');
+  }
+  if (
+    records.some(
+      (record) =>
+        record.plugin.id !== first.id ||
+        record.plugin.version !== first.version ||
+        record.plugin.generation !== first.generation,
+    )
+  ) {
+    throw new Error('同一 AgentExtension 不能由多个插件 generation 共同注册。');
+  }
+  return first;
+}
+
+function materializedAgentExtension(
+  registry: PluginContributionRegistry,
+  records: readonly OwnedPluginContribution[],
+  extension: AgentExtension,
+): AgentExtension {
+  const owner = agentExtensionOwnerOf(records);
+  const guarded = guardedAgentExtension(registry, records, extension);
+  const authority = toolAuthorityOf(records);
+  return (context) => {
+    const installation = guarded(context);
+    if (installation?.tools === undefined || installation.tools.length === 0) {
+      return installation;
+    }
+    if (authority === undefined) {
+      throw new Error(`插件 ${owner.id} 的 AgentExtension 返回了工具，但没有 manifest 工具声明。`);
+    }
+    return Object.freeze({
+      ...installation,
+      tools: installation.tools.map((tool) => materializedTool(tool, authority)),
+    });
+  };
 }
 
 export function materializeAgentContributions(
@@ -166,7 +230,7 @@ export function materializeAgentContributions(
     catalogActive: true,
     toolExtensions: toolExtensionsOf(registry, records),
     agentExtensions: [...agentExtensions].map(([extension, owned]) =>
-      guardedAgentExtension(registry, owned, extension),
+      materializedAgentExtension(registry, owned, extension),
     ),
     runInterceptors: [...runInterceptors].map(([interceptor, owned]) =>
       guardedRunInterceptor(registry, owned, interceptor),

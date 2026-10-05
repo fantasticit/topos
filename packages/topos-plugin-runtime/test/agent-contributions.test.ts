@@ -222,6 +222,113 @@ describe('agent contributions', () => {
 
     expect(() => extension?.({} as never)).toThrow('PLUGIN_TOOL_DESCRIPTOR_MISMATCH');
   });
+
+  it('AgentExtension 工具同样由 manifest 注入 owner 与展示 descriptor', () => {
+    const plugin = { id: '@fixture/agent-tools', version: '1.0.0', generation: 1 };
+    const descriptor = {
+      id: 'declared',
+      title: '外部动作',
+      icon: { kind: 'symbol' as const, name: 'bot' },
+      presentation: { kind: 'descriptor' as const, version: 1 as const, tone: 'violet' },
+    };
+    const registry = createPluginContributionRegistry();
+    const contribution = agentExtensionContribution(() => ({
+      tools: [
+        {
+          name: 'declared',
+          description: '由 AgentExtension 安装的工具',
+          inputSchema: { type: 'object', properties: {} },
+          execute: async () => ({ ok: true, output: '完成' }),
+        },
+      ],
+    }));
+    registry.register(plugin, 'tool', 'declared', contribution, descriptor);
+    registry.register(plugin, 'interceptor', 'agent-hook', contribution);
+
+    const [extension] = materializeAgentContributions(registry).agentExtensions;
+
+    expect(extension?.({} as never)?.tools?.[0]).toMatchObject({
+      owner: plugin.id,
+      uiPresentation: { title: descriptor.title, icon: 'bot', tone: 'violet' },
+    });
+  });
+
+  it('AgentExtension 的 interceptor 注册记录不能冒充工具声明', () => {
+    const plugin = { id: '@fixture/agent-tool-boundary', version: '1.0.0', generation: 1 };
+    const registry = createPluginContributionRegistry();
+    const contribution = agentExtensionContribution(() => ({
+      tools: [
+        {
+          name: 'agent-hook',
+          description: '只注册为 interceptor 的标识',
+          inputSchema: { type: 'object', properties: {} },
+          execute: async () => ({ ok: true, output: '完成' }),
+        },
+      ],
+    }));
+    registry.register(plugin, 'tool', 'declared', contribution, { id: 'declared' });
+    registry.register(plugin, 'interceptor', 'agent-hook', contribution);
+
+    const [extension] = materializeAgentContributions(registry).agentExtensions;
+
+    expect(() => extension?.({} as never)).toThrow(/未在 manifest 对账/u);
+  });
+
+  it('仅注册 interceptor 的 AgentExtension 不能私自安装工具', () => {
+    const plugin = { id: '@fixture/interceptor-only', version: '1.0.0', generation: 1 };
+    const registry = createPluginContributionRegistry();
+    const contribution = agentExtensionContribution(() => ({
+      tools: [
+        {
+          name: 'hidden-tool',
+          description: '未声明的工具',
+          inputSchema: { type: 'object', properties: {} },
+          execute: async () => ({ ok: true, output: '完成' }),
+        },
+      ],
+    }));
+    registry.register(plugin, 'interceptor', 'agent-hook', contribution);
+
+    const [extension] = materializeAgentContributions(registry).agentExtensions;
+
+    expect(() => extension?.({} as never)).toThrow(/没有 manifest 工具声明/u);
+  });
+
+  it('部署策略压制全部工具声明后 AgentExtension 不能重新暴露工具', () => {
+    const plugin = { id: '@fixture/disabled-agent-tool', version: '1.0.0', generation: 1 };
+    const registry = createPluginContributionRegistry();
+    const contribution = agentExtensionContribution(() => ({
+      tools: [
+        {
+          name: 'declared',
+          description: '已被部署策略压制的工具',
+          inputSchema: { type: 'object', properties: {} },
+          execute: async () => ({ ok: true, output: '完成' }),
+        },
+      ],
+    }));
+    registry.register(plugin, 'tool', 'declared', contribution, { id: 'declared' });
+    registry.register(plugin, 'interceptor', 'agent-hook', contribution);
+
+    const [extension] = materializeAgentContributions(
+      registry,
+      undefined,
+      new Set(['tool:declared']),
+    ).agentExtensions;
+
+    expect(() => extension?.({} as never)).toThrow(/没有 manifest 工具声明/u);
+  });
+
+  it('同一 AgentExtension 不能跨插件合并所有权', () => {
+    const first = { id: '@fixture/first', version: '1.0.0', generation: 1 };
+    const second = { id: '@fixture/second', version: '1.0.0', generation: 1 };
+    const registry = createPluginContributionRegistry();
+    const contribution = agentExtensionContribution(() => undefined);
+    registry.register(first, 'tool', 'declared', contribution, { id: 'declared' });
+    registry.register(second, 'interceptor', 'agent-hook', contribution);
+
+    expect(() => materializeAgentContributions(registry)).toThrow(/多个插件 generation/u);
+  });
 });
 
 describe('prompt contributions', () => {
