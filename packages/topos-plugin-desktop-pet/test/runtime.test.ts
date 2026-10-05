@@ -11,6 +11,8 @@ describe('桌面宠物运行贡献', () => {
     const materialized = await desktopPetRunContribution.materialize({
       workspace: { process: { home: '/var/topos' } },
       expertPackages: [],
+      model: {},
+      policy: {},
     } as never);
 
     expect(materialized.extensions).toEqual({

@@ -281,6 +281,9 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
       ...(options.pluginPromptDirs === undefined
         ? {}
         : { pluginPromptDirs: options.pluginPromptDirs }),
+      ...(options.pluginPromptFlags === undefined
+        ? {}
+        : { pluginPromptFlags: options.pluginPromptFlags }),
       ...(options.pluginContributions === undefined
         ? {}
         : { pluginContributions: options.pluginContributions }),

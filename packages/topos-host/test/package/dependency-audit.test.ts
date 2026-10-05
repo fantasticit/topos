@@ -87,11 +87,7 @@ const DESKTOP_BLACKLIST = [
  * 用例把它钉住了：**声明了就必须有非测试的消费者**，否则它只是一份铺进产物的死重。
  */
 /**
- * - `@topos/plugin-memory` / `@topos/plugin-context`：两块尚由宿主静态装配的能力。
- *   它们此前住在 core 里，搬出去之后**装配它们是宿主的事**——桌面宿主是
- *   两个组合根之一，这两条依赖就是"这个部署装了记忆、上下文管理"这句话的落点。
- *   **逐个点名**，不许开 `@topos/plugin-*` 通配：否则"这个部署装了什么"就从一份
- *   可读的清单退化成一次 glob 匹配，而 `build-sidecar.mjs` 照着这份清单铺产物。
+ * - `@topos/plugin-memory`：仍由宿主静态装配的能力；Context 已只经统一运行时进入。
  */
 /**
  * - `@topos/experts`：随仓预制的专家与专家团（资产 + 一个读取函数）。**是依赖不是
@@ -103,7 +99,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/doctor',
   '@topos/experts',
   '@topos/plugin-artifact',
-  '@topos/plugin-context',
   // 组合根只读取清单契约，不读取具体插件实现。
   '@topos/plugin-contract',
   '@topos/plugin-memory',

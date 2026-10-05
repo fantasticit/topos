@@ -38,7 +38,6 @@
     "@topos/experts": "workspace:*",
     "@topos/doctor": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
-    "@topos/plugin-context": "workspace:*",
     "@topos/plugin-memory": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",

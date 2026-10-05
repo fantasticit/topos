@@ -102,7 +102,11 @@ describe('消息通道 activation 运行时', () => {
       },
     );
     await expect(
-      contributions.run.materialize({ workspace: { workspaceId: 'w1' } } as never),
+      contributions.run.materialize({
+        workspace: { workspaceId: 'w1' },
+        model: {},
+        policy: {},
+      } as never),
     ).resolves.toEqual({});
 
     await first.close();
@@ -274,6 +278,8 @@ describe('消息通道 activation 运行时', () => {
     });
     const materialized = await contributions.run.materialize({
       workspace: { workspaceId: 'w1' },
+      model: {},
+      policy: {},
     } as never);
     const tools = contributions.tool.toolExtension({
       run: {

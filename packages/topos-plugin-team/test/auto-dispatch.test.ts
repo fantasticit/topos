@@ -804,6 +804,8 @@ async function makeWired(
     workspace: fixture.workspace,
     experts: fixture.workspace.experts,
     expertPackages: [],
+    model: {},
+    policy: {},
   });
   const teamWiring = wiring({ team, work: false });
   const base = {

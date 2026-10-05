@@ -68,8 +68,8 @@ export interface TurnRunOptions extends Pick<
    * 把这句话变成 `AgentConfig` 的地方。
    */
   readonly env?: EnvTable | undefined;
-  /** 运行时实例标识。**测试注入的就是它**，生产用本进程那一个。 */
-  readonly lifecycleId?: string | undefined;
+  /** 本轮所用模型档案的上下文窗口；切换模型时必须与模型名一起更新。 */
+  readonly contextWindowTokens?: number | undefined;
   /** 统一插件运行时的通用贡献表。 */
   readonly pluginContributions?: PluginContributionRegistry | undefined;
   /**

@@ -1,6 +1,9 @@
 import { pluginPromptFlag, type PromptDirectory } from '@topos/core';
 import type { PluginCommandSource } from '@topos/core/plugin-commands';
+import { ARTIFACT_PROMPT_FLAG } from '@topos/plugin-artifact';
+import { MEMORY_PROMPT_FLAG } from '@topos/plugin-memory';
 import {
+  assertNoReservedPluginPromptFlags,
   materializePluginPromptFlagDeclarations,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
@@ -11,12 +14,50 @@ export interface PromptProjection {
   readonly owners: ReadonlyMap<string, string>;
 }
 
+export const CLI_RESERVED_PROMPT_FLAGS: Readonly<Record<string, boolean>> = Object.freeze({
+  [ARTIFACT_PROMPT_FLAG]: false,
+  [MEMORY_PROMPT_FLAG]: false,
+  externalAgent: false,
+});
+
 /** 标准目录贡献的提示词目录与标志一次投影；CLI 不枚举任何具体插件。 */
 export function catalogPluginPromptsOf(
   registry: PluginContributionRegistry | undefined,
   enabledPluginIds?: ReadonlySet<string>,
+  reservedFlags: Readonly<Record<string, boolean>> = CLI_RESERVED_PROMPT_FLAGS,
+  reservedConflict: 'throw' | 'omit' = 'throw',
 ): PromptProjection {
-  const records = registry?.list('prompt') ?? [];
+  const declarations = materializePluginPromptFlagDeclarations(registry);
+  const declaredFlags = Object.fromEntries(
+    [...declarations.owners.keys()].map((name) => [name, false]),
+  );
+  const conflicts = new Set(
+    Object.keys(declaredFlags).filter((name) => Object.hasOwn(reservedFlags, name)),
+  );
+  if (reservedConflict === 'throw') {
+    assertNoReservedPluginPromptFlags(
+      Object.fromEntries(
+        [...conflicts]
+          .filter((name) => {
+            const owner = declarations.owners.get(name);
+            return owner !== undefined && (enabledPluginIds?.has(owner) ?? true);
+          })
+          .map((name) => [name, false]),
+      ),
+      reservedFlags,
+    );
+  }
+  const rejectedOwners = new Set(
+    [...conflicts]
+      .map((name) => declarations.owners.get(name))
+      .filter((owner): owner is string => owner !== undefined),
+  );
+  const acceptedDeclarationOwners = new Map(
+    [...declarations.owners].filter(([, owner]) => !rejectedOwners.has(owner)),
+  );
+  const records = (registry?.list('prompt') ?? []).filter(
+    (record) => !rejectedOwners.has(record.plugin.id),
+  );
   const ownersByFlag = new Map<string, Set<string>>();
   for (const record of records) {
     const flag = pluginPromptFlag(record.plugin.id);
@@ -36,8 +77,12 @@ export function catalogPluginPromptsOf(
       accepted.add(owner);
     }
   }
-  const declarations = materializePluginPromptFlagDeclarations(registry);
-  Object.assign(flags, declarations.flags);
+  Object.assign(
+    flags,
+    Object.fromEntries(
+      Object.entries(declarations.flags).filter(([name]) => acceptedDeclarationOwners.has(name)),
+    ),
+  );
   const seen = new Set<string>();
   const dirs = records.flatMap((record) => {
     if (
@@ -63,7 +108,7 @@ export function catalogPluginPromptsOf(
   return Object.freeze({
     dirs: Object.freeze(dirs),
     flags: Object.freeze(flags),
-    owners: declarations.owners,
+    owners: acceptedDeclarationOwners,
   });
 }
 

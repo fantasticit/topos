@@ -101,6 +101,9 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         sessionId: spec.sessionId,
         runId: spec.runId,
         modelName: config.endpoint?.model ?? '',
+        ...(config.contextWindow === undefined
+          ? {}
+          : { contextWindowTokens: config.contextWindow }),
         ...config.chatModelDefaults,
         prompt: spec.prompt,
         sandboxMode: config.sandboxMode,

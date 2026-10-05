@@ -82,7 +82,7 @@ export const RUN_BUDGETS = {
  * 一层层传给子代理与成员的，一个显式的 `undefined` 会把上游那个真的闸**覆盖掉**——
  * 而那条展开链正是并发子代理共用同一份额度的唯一途径。
  *
- * 与 `contextConfigOf` 同一形状、同一理由：闸的实例由 `rate-limit-registry` 按
+ * 闸的实例由 `rate-limit-registry` 按
  * 「端点 + 凭证 + 额度」给，这里只负责挂上去。
  */
 export function rateLimitConfigOf(

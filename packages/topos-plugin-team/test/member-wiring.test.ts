@@ -86,6 +86,8 @@ async function makeSuite(events?: (event: AgentEvent) => void) {
     workspace: fixture.workspace,
     experts: fixture.workspace.experts,
     expertPackages: [],
+    model: {},
+    policy: {},
   });
   const attachment = await contribution.attach?.({
     run: fixture.run,

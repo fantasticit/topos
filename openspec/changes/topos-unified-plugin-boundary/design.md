@@ -319,6 +319,15 @@ registrar.lifecycle.onRun((run) => RunContribution | Promise<RunContribution>);
 正常结束、中止、`ready` 失败和并发 `close()` 共用同一个终结 Promise，不能双重释放，也不能在真实释放
 完成前返回。组合根只调用这条通用生命周期，不得为 Work 或其他插件保留专用 ready/fallback。
 
+运行物化只接收领域无关事实：`PluginRunContext.model` 描述当前主模型已知属性，
+`PluginRunContext.policy` 描述宿主明确选择的运行策略。插件只能把这些事实翻译到自己的配置命名空间；
+组合根不得替 Context、Memory 或其他 owner 构造私有配置。动态提示词标志由声明该标志的 owner 在同一次
+materialization 中与配置原子返回，runtime 校验声明、owner 与 generation 后再交给组合根合并。插件声明
+不得占用组合根既有的静态保留标志；冲突必须在模型请求前以稳定错误 fail closed，不能依赖对象展开顺序
+决定赢家。工作区打开时为保持其余插件可用，可以只从目录与快照中排除冲突 owner；但未接纳的名字不得
+写入 retained owner 表或工作区快照。运行阶段必须按当前 generation 重新严格校验，因此撤销冲突 owner 后
+下一轮可以恢复，不能要求重启宿主。
+
 平台给 context 和 capability handle 都附加 `{scopeId, epoch}`。调用方每次使用句柄时由宿主验证
 epoch；作用域关闭先递增 epoch，再运行 disposer，因此迟到回调只能得到稳定的 `SCOPE_EXPIRED`。
 这保证的是**失效引用不能继续行使平台能力**，不是同进程 JS 内存隔离。bundled 插件不得把下层

@@ -20,11 +20,6 @@ import {
   type ArtifactRuntimeConfig,
 } from '@topos/plugin-artifact';
 import {
-  CONTEXT_CONFIG_KEY,
-  CONTEXT_PROMPT_FLAG,
-  blobReadToolExtension,
-} from '@topos/plugin-context';
-import {
   MEMORY_CONFIG_KEY,
   MEMORY_PROMPT_FLAG,
   memoryEmbeddingConfigFor,
@@ -35,6 +30,7 @@ import {
 import { createFileMemoryMutationCoordinator } from '@topos/plugin-memory/node';
 import { TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import {
+  assertNoReservedPluginPromptFlags,
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
   PluginPromptFlagDeclarationError,
@@ -42,8 +38,11 @@ import {
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 
-import { contextWindowOf, type EnvTable } from './config.js';
-import { catalogPluginPromptsOf, type PromptProjection } from './catalog-plugin-contributions.js';
+import {
+  catalogPluginPromptsOf,
+  CLI_RESERVED_PROMPT_FLAGS,
+  type PromptProjection,
+} from './catalog-plugin-contributions.js';
 
 /**
  * **这台宿主给产物那一块的配置，只此一份。**
@@ -59,11 +58,9 @@ export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
 
 function memoryFactsOf(
   workspace: WorkspaceContext,
-  env: EnvTable,
   embedding: EmbeddingProvider | undefined,
-): { readonly contextWindow: number | undefined; readonly memory: MemoryConfig } {
-  const contextWindow = contextWindowOf(env);
-  return { contextWindow, memory: memoryConfigOf(workspace, contextWindow, embedding) };
+): MemoryConfig {
+  return memoryConfigOf(workspace, embedding);
 }
 
 function modelExtensionConfig(
@@ -83,6 +80,8 @@ interface PromptFlagInput {
   readonly catalogPromptFlags: Readonly<Record<string, boolean>>;
   /** 这次装配的配置口袋。半数标志问的就是"里面有没有这一块的键"。 */
   readonly extensions: Readonly<Record<string, unknown>>;
+  /** 本轮由各插件 owner 按通用事实物化的动态值。 */
+  readonly runFlags: Readonly<Record<string, boolean>>;
 }
 
 /**
@@ -98,29 +97,23 @@ interface PromptFlagInput {
  */
 function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>> {
   const { extensions } = input;
+  const reservedFlags = {
+    ...CLI_RESERVED_PROMPT_FLAGS,
+    ...input.pluginPromptFlags,
+    externalAgent: false,
+    [MEMORY_PROMPT_FLAG]: true,
+    ...artifactPromptFlags({ extensions }),
+  };
+  assertNoReservedPluginPromptFlags(input.catalogPromptFlags, reservedFlags);
   return {
     /*
      * **三方内核插件那一批排在最前面。** `plugin.` 前缀与下面这些名字不相交，
      * 顺序写下来的意思是"三方的压不掉自家的"；真撞上时 core 那一侧还有
      * `assertNoShadowedFlags` 兜着。
      */
-    ...input.pluginPromptFlags,
+    ...reservedFlags,
     ...input.catalogPromptFlags,
-    externalAgent: false,
-    [MEMORY_PROMPT_FLAG]: true,
-    ...artifactPromptFlags({ extensions }),
-    /*
-     * **恒假**：这一节讲的是"运行时会替你压缩历史"，而本包给的一律是
-     * `mode: 'notify'`——一条压缩策略都不装，说这句话就是骗模型。
-     * 装上上下文配置之后它仍然恒假，理由从"配置缺席"换成了"那一档不压缩"，
-     * 而两者对这一节是同一个答案。
-     *
-     * 如实记一笔已知欠账：同一节里还有一段讲的是溢出回读（"按定位符回读"），
-     * 而溢出**是装着的**。两件事共用一个标志，于是命令行上模型手里有 `blob_read`
-     * 却没被告知过它。这是搬家**之前就有**的形态（那时 `compaction` 的判据同样是
-     * `context?.mode === 'auto'`，而本包从不设 `context`），本次一字未改。
-     */
-    [CONTEXT_PROMPT_FLAG]: false,
+    ...input.runFlags,
   };
 }
 
@@ -156,12 +149,10 @@ export interface CapabilityModelPorts {
 
 function memoryConfigOf(
   workspace: WorkspaceContext,
-  contextWindow: number | undefined,
   embedding: EmbeddingProvider | undefined,
 ): MemoryConfig {
   return {
     coordinator: createFileMemoryMutationCoordinator({ root: workspace.process.home }),
-    ...(contextWindow === undefined ? {} : { contextWindowTokens: contextWindow }),
     ...memoryEmbeddingConfigFor(workspace, embedding),
   };
 }
@@ -198,9 +189,7 @@ function materializedCatalogOf(
  */
 export function pluginWiringOf(
   workspace: WorkspaceContext,
-  env: EnvTable,
   team: TeamRuntimeConfig | undefined,
-  lifecycleId: string,
   /**
    * 这一次可发现的技能名称。**与专家那一栏同一条理由**（列表要 await，本函数是同步的）。
    *
@@ -252,12 +241,7 @@ export function pluginWiringOf(
   }),
 ): Partial<AgentConfig> {
   const catalog = materializedCatalogOf(pluginContributions, enabledPluginIds);
-  /*
-   * 上下文窗口。**与状态栏、`/context` 读同一句解析**（`contextWindowOf`）：
-   * 各写一份的话，"什么算配了"会有两个答案，而分岔的现象是百分比显示得好好的、
-   * 上下文管理却整块没装。
-   */
-  const { contextWindow, memory } = memoryFactsOf(workspace, env, modelPorts.embedding);
+  const memory = memoryFactsOf(workspace, modelPorts.embedding);
   const platformExtensions = {
     /*
      * 成员那一侧同一份（理由见上面子代理那一格）。这个宿主今天没有工作项执行体、
@@ -292,27 +276,6 @@ export function pluginWiringOf(
      * 起作用。要临时关掉，取消对应模型指派即可。
      */
     ...modelExtensionConfig(modelPorts, pluginContributions),
-    /*
-     * **上下文管理：配了窗口就装，没配就整块不装。**
-     *
-     * 从前这里一个键都不给，理由是"本包不猜一个上限"——那一半今天仍然成立，
-     * 也仍然照办（见下面 `undefined` 那一支）。但它当初连**配了的那种情形**一起
-     * 挡掉了，而那是另一回事：用户把 `TOPOS_MODEL_CONTEXT_WINDOW` 填得明明白白，
-     * 得到的仍然是零，那个数只喂状态栏与 `/context` 的显示。**配了也没用 = 配置项
-     * 是摆设**，且没有任何一处说得出来。
-     *
-     * **不跟桌面那侧的假定值**（`ASSUMED_CONTEXT_WINDOW`，今天是 1M）。两个组合根的
-     * 装配本来就不必相同，而这里的差别有它自己的理由：桌面那侧当初必须假定，是因为
-     * 它对"没配窗口"的降级**看不见**；命令行早就有一种看得见的形态——状态栏与
-     * `/context` 不显示百分比。看得见的降级不需要用一个猜出来的数去补。
-     *
-     * **一律 `notify`，不装自动压缩。** 压缩改写模型看到的历史，那是宿主必须自己做的
-     * 决定，而本包**没有任何一处关得掉它**（桌面那侧有 `autoCompact` 那一格）。
-     * 在没有开关之前替用户选 `auto`，等于让他某天发现自己的对话被悄悄折叠了。
-     */
-    ...(contextWindow === undefined
-      ? {}
-      : { [CONTEXT_CONFIG_KEY]: { limitTokens: contextWindow, mode: 'notify', lifecycleId } }),
   };
   for (const key of Object.keys(pluginRun.extensions)) {
     if (Object.hasOwn(platformExtensions, key)) {
@@ -347,12 +310,6 @@ export function pluginWiringOf(
              * 走 `toolExtensions` 而不是 `extraTools`：来源缺省要从 `run` 上的工作区推
              * （三层叠加的第一层是工作区），而造 `extraTools` 的时候 `run` 还不存在。
              */
-            /*
-             * 溢出内容的回读（`blob_read`）。**跟着溢出策略走**，而溢出**默认装上**——
-             * 不装的话一次 `yes` 就能把上下文撑爆。本包不给 `SPILL_CONFIG_KEY`，
-             * 也就是要那个默认。
-             */
-            blobReadToolExtension(),
           ]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
@@ -368,25 +325,20 @@ export function pluginWiringOf(
     // Agent 扩展只来自本次 catalog 快照；缺席或禁用 owner 不得由平台静态复活。
     agentExtensions: catalog.agentExtensions,
     runInterceptors: catalog.runInterceptors,
-    /*
-     * 能力块自己的装配配置。core 一个键都不认识，只负责原样带到它该到的地方。
-     *
-     * **`CONTEXT_CONFIG_KEY` 跟着窗口走**（形状与理由见上面 `extensions` 里那一段）：
-     * 配了 `TOPOS_MODEL_CONTEXT_WINDOW` 就装临近提醒，没配就整块不装。
-     * "本包不猜一个上限"那条裁决没有变——变的只是"配了的时候也当没配"。
-     *
-     * **也没有 `TEAM_ADMIN_CONFIG_KEY`**：会话选择存哪是宿主的事，而命令行一次性
-     * 跑完就退，没有"下一轮"可言。同样与搬家之前一字不差。
-     */
+    /* 能力块自己的装配配置。core 一个键都不认识，只负责原样带到它该到的地方。 */
     extensions,
     promptContext: {
       flags: promptFlagsOf({
         pluginPromptFlags,
         catalogPromptFlags: catalogPromptFlagsForRun(
           workspaceCatalogPrompts,
-          catalogPluginPromptsOf(pluginContributions, enabledPluginIds),
+          catalogPluginPromptsOf(pluginContributions, enabledPluginIds, {
+            ...CLI_RESERVED_PROMPT_FLAGS,
+            ...pluginPromptFlags,
+          }),
         ),
         extensions,
+        runFlags: pluginRun.promptFlags,
       }),
       /**
        * 团章三样 + 专家清单 + 技能清单。**核心闭集里已经没有它们了**，

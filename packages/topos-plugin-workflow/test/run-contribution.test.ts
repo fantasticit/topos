@@ -61,6 +61,8 @@ describe('Workflow 运行贡献', () => {
       } as unknown as WorkspaceContext,
       experts: { list: async () => [], get: async () => undefined } as unknown as ExpertSource,
       expertPackages: [],
+      model: {},
+      policy: {},
     });
     const config = materialized.extensions?.[WORKFLOW_CONFIG_KEY] as
       WorkflowToolExtensionOptions | undefined;

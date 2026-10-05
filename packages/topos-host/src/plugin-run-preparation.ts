@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import { expertsWithPlugins, type InputResponder } from '@topos/core';
+import { currentModelProfile, expertsWithPlugins, type InputResponder } from '@topos/core';
 import { createPluginExtensionSlotAccess, planPluginRunPreparations } from '@topos/plugin-runtime';
 
 import { enabledPluginIdsOf } from './enabled-plugin-set.js';
+import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import type { ToposHost } from './host.js';
 import { kernelExpertPackagesOf, kernelPluginExpertsOf } from './kernel-plugins.js';
+import { readModelDoc } from './model-doc.js';
 import { drainAfterRun } from './run-queue.js';
 import { readSessionSummon } from './session-team.js';
 import type { RunSubmit } from './types.js';
@@ -32,11 +34,28 @@ export async function deferPluginRunPreparation(
   const controller = new AbortController();
   const ask = preparationResponder(host, submit.sessionId);
   const selected = await readSessionSummon(workspace, submit.sessionId, host.env);
+  const modelDoc = await readModelDoc(host.process.docs);
+  const profile = currentModelProfile({
+    ...modelDoc,
+    ...(submit.modelProfileId === undefined ? {} : { currentId: submit.modelProfileId }),
+  })?.profile;
+  const contextWindow =
+    typeof profile?.contextWindow === 'number' &&
+    Number.isInteger(profile.contextWindow) &&
+    profile.contextWindow > 0
+      ? profile.contextWindow
+      : undefined;
   const experts = expertsWithPlugins(workspace.experts, await kernelPluginExpertsOf(host));
   const preparation = await planPluginRunPreparations(
     host.pluginContributions,
     {
       workspace,
+      model: {
+        ...(contextWindow === undefined ? {} : { contextWindowTokens: contextWindow }),
+      },
+      policy: {
+        automaticModelHistoryRewrite: autoCompactEnabled(readDesktopConfig(host.process.home)),
+      },
       experts,
       expertPackages: await kernelExpertPackagesOf(host),
       ...(selected === undefined ? {} : { selectedExpertPackageId: selected.id }),

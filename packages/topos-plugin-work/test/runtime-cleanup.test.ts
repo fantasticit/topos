@@ -30,6 +30,8 @@ async function configWithStore(
     workspace: fixture!.workspace,
     experts: fixture!.workspace.experts,
     expertPackages: [],
+    model: {},
+    policy: {},
   });
   return {
     env: {},

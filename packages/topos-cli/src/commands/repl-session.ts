@@ -174,6 +174,7 @@ function workspaceOpenerOf(
   runtime: ProcessContext,
   userId: string,
   pluginPromptDirs: readonly PromptDirectory[],
+  pluginPromptFlags: Readonly<Record<string, boolean>>,
   pluginContributions: PluginContributionRegistry | undefined,
 ): (workspaceId: string, createIfMissing: boolean) => Promise<WorkspaceContext> {
   return async (workspaceId: string, createIfMissing: boolean) => {
@@ -182,6 +183,7 @@ function workspaceOpenerOf(
       workspaceId,
       createIfMissing,
       pluginPromptDirs,
+      pluginPromptFlags,
       ...(pluginContributions === undefined ? {} : { pluginContributions }),
     });
     await mkdir(workspace.scope.root, { recursive: true });
@@ -326,6 +328,7 @@ function turnRunBodyOf(input: {
   readonly counters: Counters;
   readonly session: SessionContext;
   readonly modelName: string;
+  readonly contextWindowTokens: number | undefined;
   readonly chatModelDefaults: ResolvedSettings['chatModelDefaults'];
   readonly spec: TurnSpec;
 }): ReturnType<typeof createTurnRunBody> {
@@ -334,6 +337,9 @@ function turnRunBodyOf(input: {
     session: input.session,
     runId: spec.runId,
     modelName: input.modelName,
+    ...(input.contextWindowTokens === undefined
+      ? {}
+      : { contextWindowTokens: input.contextWindowTokens }),
     ...input.chatModelDefaults,
     prompt: spec.prompt,
     sandboxMode: input.sandboxMode,
@@ -364,6 +370,24 @@ function turnRunBodyOf(input: {
   });
 }
 
+function modelSnapshot(
+  config: ResolvedSettings,
+  modelName: string,
+): {
+  readonly name: string;
+  readonly defaults: ResolvedSettings['chatModelDefaults'];
+  readonly contextWindowTokens: number | undefined;
+} {
+  const configured = config.endpoint?.model ?? '';
+  return modelName === configured
+    ? {
+        name: modelName,
+        defaults: config.chatModelDefaults,
+        contextWindowTokens: config.contextWindow,
+      }
+    : { name: modelName, defaults: {}, contextWindowTokens: undefined };
+}
+
 export async function openReplSession(
   deps: ReplSessionDeps,
 ): Promise<ReplSessionWithPluginCommands> {
@@ -382,6 +406,7 @@ export async function openReplSession(
     runtime,
     config.userId,
     plugins.promptDirectories,
+    plugins.promptFlags,
     deps.pluginContributions,
   );
   let workspace = await countOpenedWorkspace(() => openWorkspaceAt(workspaceId, true), counters);
@@ -391,8 +416,7 @@ export async function openReplSession(
     counters,
   );
   recoverOpenedSession(session, deps);
-  const configuredModelName = config.endpoint?.model ?? '';
-  let [modelName, chatModelDefaults] = [configuredModelName, config.chatModelDefaults];
+  let model = modelSnapshot(config, config.endpoint?.model ?? '');
   let pendingContextClose: Promise<void> = Promise.resolve();
   let disposing: Promise<void> | undefined;
 
@@ -416,7 +440,7 @@ export async function openReplSession(
       return workspaceId;
     },
     get modelName(): string {
-      return modelName;
+      return model.name;
     },
     get ledger(): ReplLedger {
       return { ...counters };
@@ -437,8 +461,9 @@ export async function openReplSession(
           plugins,
           counters,
           session,
-          modelName,
-          chatModelDefaults,
+          modelName: model.name,
+          contextWindowTokens: model.contextWindowTokens,
+          chatModelDefaults: model.defaults,
           spec,
         }),
       });
@@ -447,9 +472,8 @@ export async function openReplSession(
 
     renew,
     useModel(next: string): void {
-      modelName = next;
       // `/model` 换的是远端模型名，不是另一份模型档案；不得携带原档案的预设。
-      chatModelDefaults = next === configuredModelName ? config.chatModelDefaults : {};
+      model = modelSnapshot(config, next);
     },
     listWorkspaces(): Promise<readonly string[]> {
       return listWorkspaceIds(runtime, config.userId);

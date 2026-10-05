@@ -171,6 +171,11 @@
         }
       ],
       "backgroundServices": [],
+      "runs": [
+        {
+          "id": "memory-model-context"
+        }
+      ],
       "providedSlots": [],
       "consumedSlots": [
         {

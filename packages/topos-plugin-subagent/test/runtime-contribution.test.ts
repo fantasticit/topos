@@ -14,6 +14,8 @@ async function materialized() {
     workspace: { experts } as never,
     experts,
     expertPackages: [],
+    model: {},
+    policy: {},
     delegatedWritableRoots: ['/workspace/out', '/workspace/drafts'],
   });
 }

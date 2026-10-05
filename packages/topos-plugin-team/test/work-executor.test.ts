@@ -143,6 +143,8 @@ async function makeBench(
     workspace: fixture.workspace,
     experts: fixture.workspace.experts,
     expertPackages: [],
+    model: {},
+    policy: {},
   });
   const teamExecutorProvider = createTeamWorkExecutorProvider(() => members);
   const runtime = await contribution.attach?.({

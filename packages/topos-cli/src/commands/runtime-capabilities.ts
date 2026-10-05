@@ -9,8 +9,6 @@
  * 混在一处的代价不是行数：探测的结果**每台机器不同**，拼装的规则**每台机器相同**，
  * 两者放一起时，一条"少了件工具"的报告没法一眼判断该往哪边查。
  */
-import { randomUUID } from 'node:crypto';
-
 import {
   createOpenAITransport,
   embeddingProviderFor,
@@ -53,15 +51,6 @@ import {
   pluginWiringOf,
   type CapabilityModelPorts,
 } from './runtime-plugin-wiring.js';
-
-/**
- * 本进程的运行时实例标识。
- *
- * 孤儿作业回收靠它分辨「别的实例正握着这条作业」与「上一个实例死了没来得及收场」，
- * 而猜错的代价是杀掉正在干的活。**每进程一个、绝不复用**：拿 pid 会在系统回收
- * pid 之后指向另一个进程，那正是最难查的一类误杀。
- */
-const LIFECYCLE_ID = randomUUID();
 
 /**
  * 本轮模型资源。**读一次模型档案，答多个独立问题。**
@@ -181,6 +170,12 @@ export async function capabilitiesOf(
     contributions,
     {
       workspace,
+      model: {
+        ...(options.contextWindowTokens === undefined
+          ? {}
+          : { contextWindowTokens: options.contextWindowTokens }),
+      },
+      policy: { automaticModelHistoryRewrite: false },
       experts: experts.source,
       expertPackages: experts.packages,
       delegatedWritableRoots,
@@ -195,9 +190,7 @@ export async function capabilitiesOf(
      */
     ...pluginWiringOf(
       workspace,
-      env,
       team,
-      options.lifecycleId ?? LIFECYCLE_ID,
       // 配置口袋与提示词变量由同一次 run 贡献原子产出，不能分两条协议读取。
       pluginRun,
       options.pluginTools ?? [],

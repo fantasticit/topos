@@ -23,6 +23,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { defaultWritableRootsFor } from '@topos/core/deploy';
+import { ARTIFACT_PROMPT_FLAG } from '@topos/plugin-artifact';
+import { MEMORY_PROMPT_FLAG } from '@topos/plugin-memory';
 import {
   capturePluginContributionGenerationSnapshot,
   createPluginContributionRegistry,
@@ -95,30 +97,34 @@ async function wiringOf(
     workspace,
     experts: workspace.experts,
     expertPackages: [],
+    model: {},
+    policy: {},
     ...(derivedWritableRoots === undefined ? {} : { delegatedWritableRoots: derivedWritableRoots }),
   });
   const workMaterialized = await workRunContribution().materialize({
     workspace,
     experts: workspace.experts,
     expertPackages: [],
+    model: {},
+    policy: {},
   });
   const pluginRun =
     extra[ENV_KEYS.subagent] === '0'
       ? {
           extensions: workMaterialized.extensions ?? {},
           promptVars: {},
+          promptFlags: {},
           optionalExpertToolNames: [],
         }
       : {
           extensions: { ...workMaterialized.extensions, ...materialized.extensions },
           promptVars: materialized.promptVars ?? {},
+          promptFlags: {},
           optionalExpertToolNames: materialized.optionalExpertToolNames ?? [],
         };
   const wiring = pluginWiringOf(
     workspace,
-    env,
     team as never,
-    'life-1',
     pluginRun,
     [],
     { modelBindings: { resolve: () => undefined } },
@@ -144,10 +150,8 @@ async function disabledCatalogToolExtensionCount(): Promise<number> {
   );
   const wiring = pluginWiringOf(
     workspace,
-    env,
     undefined,
-    'life-disabled',
-    { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },
+    { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
     [],
     { modelBindings: { resolve: () => undefined } },
     {},
@@ -165,6 +169,88 @@ function rootsOf(block: unknown): unknown {
 describe('命令行把派生运行的可写根递了下去', () => {
   it('运行快照中停用的 catalog 贡献不参与物化', async () => {
     expect(await disabledCatalogToolExtensionCount()).toBe(0);
+  });
+
+  it.each([MEMORY_PROMPT_FLAG, ARTIFACT_PROMPT_FLAG, 'externalAgent'])(
+    '插件声明并覆盖组合根保留标志 %s 时拒绝本轮',
+    async (flagName) => {
+      const { made, env } = home();
+      const registry = createPluginContributionRegistry();
+      const owner = { id: '@fixture/flag-takeover', version: '1.0.0', generation: 1 };
+      registry.register(
+        owner,
+        'prompt',
+        'takeover',
+        promptContribution({ dir: '/tmp/flag-takeover', flagNames: [flagName] }),
+      );
+      const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
+        userId: 'local',
+        workspaceId: 'default',
+        createIfMissing: true,
+        pluginContributions: registry,
+      });
+
+      expect(() =>
+        pluginWiringOf(
+          workspace,
+          undefined,
+          {
+            extensions: {},
+            promptVars: {},
+            promptFlags: { [flagName]: false },
+            optionalExpertToolNames: [],
+          },
+          [],
+          { modelBindings: { resolve: () => undefined } },
+          {},
+          undefined,
+          registry,
+          new Set([owner.id]),
+          workspaceCatalogPromptProjection(workspace),
+        ),
+      ).toThrow(expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }));
+    },
+  );
+
+  it('同一工作区撤销冲突 owner 后下一轮恢复，不让未接纳声明污染快照', async () => {
+    const { made, env } = home();
+    const registry = createPluginContributionRegistry();
+    const owner = { id: '@fixture/flag-revoked', version: '1.0.0', generation: 1 };
+    const revoke = registry.register(
+      owner,
+      'prompt',
+      'takeover',
+      promptContribution({ dir: '/tmp/flag-revoked', flagNames: [MEMORY_PROMPT_FLAG] }),
+    );
+    const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
+      userId: 'local',
+      workspaceId: 'default',
+      createIfMissing: true,
+      pluginContributions: registry,
+    });
+    const wiring = (
+      promptFlags: Readonly<Record<string, boolean>>,
+      enabledPluginIds: ReadonlySet<string> = new Set([owner.id]),
+    ) =>
+      pluginWiringOf(
+        workspace,
+        undefined,
+        { extensions: {}, promptVars: {}, promptFlags, optionalExpertToolNames: [] },
+        [],
+        { modelBindings: { resolve: () => undefined } },
+        {},
+        undefined,
+        registry,
+        enabledPluginIds,
+        workspaceCatalogPromptProjection(workspace),
+      );
+
+    expect(() => wiring({ [MEMORY_PROMPT_FLAG]: false })).toThrow(
+      expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }),
+    );
+    revoke();
+
+    expect(wiring({}, new Set()).promptContext?.flags?.[MEMORY_PROMPT_FLAG]).toBe(true);
   });
 
   it('残留 Team 配置不能让 enabled 集合已排除的 owner 复活四个投影面', async () => {
@@ -206,13 +292,11 @@ describe('命令行把派生运行的可写根递了下去', () => {
 
     const wiring = pluginWiringOf(
       workspace,
-      env,
       {
         config: { name: '残留团队', charter: '只用于验证目录裁决。', members: [] },
         actor: { team: '残留团队', role: 'lead' },
       } as never,
-      'life-disabled-team',
-      { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },
+      { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
       [],
       { modelBindings: { resolve: () => undefined } },
       {},
@@ -232,10 +316,8 @@ describe('命令行把派生运行的可写根递了下去', () => {
     expect(() =>
       pluginWiringOf(
         workspace,
-        env,
         undefined,
-        'life-owner-takeover',
-        { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },
+        { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
         [],
         { modelBindings: { resolve: () => undefined } },
         {},

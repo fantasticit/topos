@@ -121,6 +121,8 @@ describe('子代理工作项执行体贡献', () => {
       workspace: fixture.workspace,
       experts: fixture.workspace.experts,
       expertPackages: [],
+      model: {},
+      policy: {},
     });
     const attachment = await contribution.attach?.({
       run,

@@ -29,6 +29,7 @@ import {
 } from './run-attachment-lifecycle.js';
 import { restoreTrustedRunConfig, trustedRunConfig } from './run-config-invariants.js';
 import { assertPluginContributionGenerationActive } from './contribution-generation-snapshot.js';
+import { materializePluginPromptFlagDeclarations } from './prompt-contributions.js';
 
 export {
   materializeAgentContributions,
@@ -38,6 +39,7 @@ export {
 export interface MaterializedPluginRunContributions {
   readonly extensions: Readonly<Record<string, unknown>>;
   readonly promptVars: Readonly<Record<string, string>>;
+  readonly promptFlags: Readonly<Record<string, boolean>>;
   readonly optionalExpertToolNames: readonly string[];
 }
 
@@ -167,9 +169,15 @@ export async function materializePluginRunContributions(
 ): Promise<MaterializedPluginRunContributions> {
   const extensions: Record<string, unknown> = {};
   const promptVars: Record<string, string> = {};
+  const promptFlags: Record<string, boolean> = {};
   const optionalExpertToolNames: string[] = [];
   const extensionOwners = new Map<string, string>();
   const promptVarOwners = new Map<string, string>();
+  const promptFlagOwners = new Map<string, string>();
+  const promptFlagDeclarations = materializePluginPromptFlagDeclarations(
+    registry,
+    enabledPluginIds,
+  );
   const records = (registry?.list('run') ?? []).filter(
     (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
   );
@@ -201,11 +209,36 @@ export async function materializePluginRunContributions(
       promptVarOwners.set(name, record.plugin.id);
       promptVars[name] = text;
     }
+    for (const [name, enabled] of Object.entries(resolved.promptFlags ?? {})) {
+      const declaredOwner = promptFlagDeclarations.owners.get(name);
+      if (
+        !Object.hasOwn(promptFlagDeclarations.flags, name) ||
+        declaredOwner !== record.plugin.id
+      ) {
+        throw new Error(
+          `PLUGIN_RUN_PROMPT_FLAG_UNDECLARED：插件 ${record.plugin.id} 不得给未由自己声明的提示词标志 ${name} 赋值。`,
+        );
+      }
+      const owner = promptFlagOwners.get(name);
+      if (owner !== undefined) {
+        throw new Error(
+          `DUPLICATE_PLUGIN_RUN_PROMPT_FLAG：${name} 同时由 ${owner} 与 ${record.plugin.id} 赋值`,
+        );
+      }
+      promptFlagOwners.set(name, record.plugin.id);
+      Object.defineProperty(promptFlags, name, {
+        value: enabled,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
     optionalExpertToolNames.push(...(resolved.optionalExpertToolNames ?? []));
   }
   return Object.freeze({
     extensions: Object.freeze(extensions),
     promptVars: Object.freeze(promptVars),
+    promptFlags: Object.freeze(promptFlags),
     optionalExpertToolNames: unique(optionalExpertToolNames),
   });
 }

@@ -21,11 +21,16 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { ARTIFACT_PROMPT_FLAG } from '@topos/plugin-artifact';
+import { MEMORY_PROMPT_FLAG } from '@topos/plugin-memory';
+import { promptContribution, runContribution } from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ToposHost } from '@/host.js';
 import { pluginPromptFlag } from '@topos/core';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -159,6 +164,110 @@ describe('桌面宿主组合根：每个装上了的插件一个提示词标志'
 
     expect(outcome.requests).toBeGreaterThan(0);
     expect(outcome.system).toContain(PROBE_BODY);
+  });
+});
+
+describe('桌面宿主组合根：插件不得接管组合根保留标志', () => {
+  it.each([MEMORY_PROMPT_FLAG, ARTIFACT_PROMPT_FLAG, 'externalAgent'])(
+    '插件声明并覆盖 %s 时在模型请求前拒绝本轮',
+    async (flagName) => {
+      const registry = createPluginContributionRegistry();
+      const owner = { id: '@fixture/flag-takeover', version: '1.0.0', generation: 1 };
+      const transport = recordingTransport();
+
+      await withHost(
+        async (host, home) => {
+          const promptDir = path.join(home, 'fixture-prompts');
+          mkdirSync(promptDir, { recursive: true });
+          registry.register(
+            owner,
+            'prompt',
+            'takeover',
+            promptContribution({ dir: promptDir, flagNames: [flagName] }),
+          );
+          registry.register(
+            owner,
+            'run',
+            'takeover',
+            runContribution({ materialize: () => ({ promptFlags: { [flagName]: false } }) }),
+          );
+          await provisionModel(host);
+          await openWorkspace(host);
+          await host.createSession('s-reserved-flag', 'w1');
+          await expect(
+            host.submit('s-reserved-flag', '干点活', 'workspace-write'),
+          ).rejects.toMatchObject({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' });
+        },
+        {
+          transport,
+          pluginContributions: registry,
+          pluginCatalog: syntheticPluginCatalog([
+            syntheticPluginManifest({ id: owner.id, key: 'flag-takeover' }),
+          ]),
+        },
+      );
+
+      expect(transport.requests).toHaveLength(0);
+    },
+  );
+
+  it('撤销冲突 owner 后下一轮恢复，不让未接纳声明污染 Host', async () => {
+    const registry = createPluginContributionRegistry();
+    const owner = { id: '@fixture/flag-revoked', version: '1.0.0', generation: 1 };
+    const transport = recordingTransport();
+
+    await withHost(
+      async (host, home) => {
+        const promptDir = path.join(home, 'fixture-revoked-prompts');
+        mkdirSync(promptDir, { recursive: true });
+        const revokePrompt = registry.register(
+          owner,
+          'prompt',
+          'takeover',
+          promptContribution({ dir: promptDir, flagNames: [MEMORY_PROMPT_FLAG] }),
+        );
+        const revokeRun = registry.register(
+          owner,
+          'run',
+          'takeover',
+          runContribution({
+            materialize: () => ({ promptFlags: { [MEMORY_PROMPT_FLAG]: false } }),
+          }),
+        );
+        await provisionModel(host);
+        await openWorkspace(host);
+        await host.createSession('s-conflicting-flag', 'w1');
+        await expect(
+          host.submit('s-conflicting-flag', '第一轮', 'workspace-write'),
+        ).rejects.toMatchObject({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' });
+
+        revokeRun();
+        revokePrompt();
+        await host.createSession('s-recovered-flag', 'w1');
+        await host.submit('s-recovered-flag', '第二轮', 'workspace-write');
+        await new Promise<void>((resolve) => {
+          const stop = host.onEnvelope((envelope) => {
+            if (
+              envelope.type === 'status' &&
+              envelope.sessionId === 's-recovered-flag' &&
+              envelope.phase === 'idle'
+            ) {
+              stop();
+              resolve();
+            }
+          });
+        });
+      },
+      {
+        transport,
+        pluginContributions: registry,
+        pluginCatalog: syntheticPluginCatalog([
+          syntheticPluginManifest({ id: owner.id, key: 'flag-revoked' }),
+        ]),
+      },
+    );
+
+    expect(transport.requests).toHaveLength(1);
   });
 });
 

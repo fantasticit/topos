@@ -51,6 +51,8 @@ async function materializedConfig(
     workspace: fixture!.workspace,
     experts: fixture!.workspace.experts,
     expertPackages: [],
+    model: {},
+    policy: {},
   });
   return {
     ...config,

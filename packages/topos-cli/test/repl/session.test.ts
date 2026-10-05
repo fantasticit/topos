@@ -10,6 +10,8 @@
  */
 import { openSessionLog, SYSTEM_CONFIG_KEY } from '@topos/core';
 import type { ModelMessage, ModelStreamChunk, TransportRequest } from '@topos/core';
+import { runContribution, type PluginRunContext } from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ENV_KEYS, readConfig } from '@/commands/config.js';
@@ -105,6 +107,7 @@ async function plantChatDefaults(temp: TempHome): Promise<void> {
                 topP: 0.8,
                 maxOutputTokens: 4096,
               },
+              contextWindow: 128_000,
               fillUsage: [],
             },
           ],
@@ -124,6 +127,7 @@ async function converse(
     readonly sessionId?: string;
     readonly temp?: TempHome;
     readonly pluginCommands?: SlashCompositionRequest;
+    readonly pluginContributions?: ReturnType<typeof createPluginContributionRegistry>;
   } = {},
 ): Promise<Conversation> {
   const temp = options.temp ?? home();
@@ -134,6 +138,9 @@ async function converse(
     sessionId: options.sessionId ?? 'sess-repl',
     now: () => FIXED_TS,
     modelTransport: model,
+    ...(options.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: options.pluginContributions }),
   });
   sessions.push(session);
   const out: string[] = [];
@@ -325,6 +332,35 @@ describe('`/model` 与 `/ws` 落在真的运行时上（tasks 2.5 / 2.7）', () 
     expect(model.requests[1]?.temperature).toBeUndefined();
     expect(model.requests[1]?.topP).toBeUndefined();
     expect(model.requests[1]?.maxOutputTokens).toBeUndefined();
+  });
+
+  it('`/model` 切换时上下文窗口与模型名取同一份快照，切回档案模型才恢复', async () => {
+    const temp = home();
+    await plantChatDefaults(temp);
+    const seen: PluginRunContext[] = [];
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      { id: '@fixture/model-snapshot', version: '1.0.0', generation: 1 },
+      'run',
+      'capture',
+      runContribution({
+        materialize(context) {
+          seen.push(context);
+          return {};
+        },
+      }),
+    );
+
+    await converse(['一', '/model model-b', '二', '/model test-model', '三'], [saysTurn('好')], {
+      temp,
+      pluginContributions: registry,
+    });
+
+    expect(seen.map((context) => context.model.contextWindowTokens)).toEqual([
+      128_000,
+      undefined,
+      128_000,
+    ]);
   });
 
   it('`/ws` 列出的是真实存在的工作区，并标出当前这个', async () => {

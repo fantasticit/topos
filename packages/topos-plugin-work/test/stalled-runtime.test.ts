@@ -62,6 +62,8 @@ async function attach(options: {
     workspace: fixture.workspace,
     experts: fixture.workspace.experts,
     expertPackages: [],
+    model: {},
+    policy: {},
   });
   const ownerConfig = materialized.extensions?.[WORK_CONFIG_KEY] as object;
   const attachment = await contribution.attach?.({

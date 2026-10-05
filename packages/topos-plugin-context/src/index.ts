@@ -15,14 +15,13 @@
  *
  * ## 装配
  *
- * 公共入口只导出 API，不改写全局注册表。标准插件入口统一登记投影、拦截器、工具与提示词；
- * 手工组合根若不走 catalog，则要显式装配以下三件事：
+ * 公共入口只导出 API，不改写全局注册表。标准插件入口统一登记运行贡献、投影、拦截器、
+ * 工具与提示词；组合根只提供本轮主模型事实与通用历史改写策略：
  *
- *  1. `extensions: { [CONTEXT_CONFIG_KEY]: { limitTokens, mode, lifecycleId } }`
- *     —— 不给即整块不装（**这正是今天的行为**：没填上下文窗口就没有任何一条策略会说话）；
- *  2. `toolExtensions: [blobReadToolExtension()]` —— 不给即模型读不回被截断的内容；
- *  3. `promptDirs` 加上 `CONTEXT_PROMPTS_DIR`、`promptContext.flags` 里给
- *     `[CONTEXT_PROMPT_FLAG]: mode === 'auto'`。
+ *  1. `model.contextWindowTokens` 是已知的真实窗口；缺席或非法时 owner 只按保守假定值提醒；
+ *  2. `policy.automaticModelHistoryRewrite === true` 才授权 owner 在真实窗口下自动压缩；
+ *  3. owner 在同一次 run materialization 中原子产出配置口袋与提示词标志，工具、拦截器
+ *     与提示词目录则全部来自 catalog。停用 owner 后没有静态兜底会把其中一半复活。
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,6 +106,7 @@ export {
 } from './runtime.js';
 
 export { CONTEXT_PLUGIN_ID, blobReadToolExtension } from './register.js';
+export { contextRunContribution } from './run-contribution.js';
 
 export {
   ASSUMED_CONTEXT_WINDOW,

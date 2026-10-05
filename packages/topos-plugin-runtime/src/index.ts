@@ -128,6 +128,7 @@ export {
 } from './agent-contributions.js';
 export { pluginRunNeedsDelegatedWritableRoots } from './run-platform-needs.js';
 export {
+  assertNoReservedPluginPromptFlags,
   materializePluginPromptFlagDeclarations,
   materializePluginPromptFlags,
   PluginPromptFlagDeclarationError,

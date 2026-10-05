@@ -97,6 +97,8 @@ async function attachedMemberConfig(): Promise<Record<string, unknown>> {
     workspace: fixture!.workspace,
     experts: fixture!.workspace.experts,
     expertPackages: [],
+    model: {},
+    policy: {},
   });
   const provider = {
     create: () => ({

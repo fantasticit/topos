@@ -120,6 +120,18 @@ function selectedChatDefaults(
     : chatDefaultsOf(profile, baseUrl === profile?.baseUrl);
 }
 
+function contextWindowForModel(
+  profile: ResolvedModelProfile | undefined,
+  stored: StoredModelSettings,
+  explicitModel: string | undefined,
+): number | undefined {
+  const matches = (candidate: string | undefined): boolean =>
+    explicitModel === undefined || explicitModel === candidate;
+  const sharedWindow = matches(profile?.remoteModelId) ? profile?.contextWindow : undefined;
+  const storedWindow = matches(stored.model) ? stored.contextWindow : undefined;
+  return sharedWindow ?? storedWindow;
+}
+
 function modelConfigurationWarnings(error: string | undefined): readonly string[] {
   return error === undefined ? [] : [error];
 }
@@ -377,7 +389,7 @@ export async function resolveSettings(
 
   // 用量三项：环境变量已由 `readConfig` 解析过；文件里的走同一个解析器补上，
   // **不在这里另写一份解析**——两份解析迟早对同一个 `cache` 给出不同答案。
-  const window = shared?.profile.contextWindow ?? stored.contextWindow;
+  const window = contextWindowForModel(shared?.profile, stored, explicitModel);
   const sharedFill = Array.isArray(shared?.profile.fillUsage) ? shared.profile.fillUsage : [];
   const fallback = readConfig({
     [ENV_KEYS.fillUsage]:

@@ -60,6 +60,7 @@
 - [ ] 3.1 先为通用 host pipeline 写红测，覆盖 register、activate、drain、dispose 与重启恢复。
 - [ ] 3.2 用统一注册器替换 `CAPABILITY_BLOCKS`、`run-wiring` 和各类 host 专用插件表。
 - [ ] 3.3 把工具、提示词节、模型/UI 投影、拦截器、执行体、后台任务、配置命名空间、模型绑定槽统一为带所有权贡献；tool 注册必须与 manifest display descriptor/presentation materializer 对账。
+  - [x] 动态提示词标志已纳入 owner/generation 校验，并在两个组合根接纳 catalog 目录前与静态保留名统一对账：冲突 owner 不进入目录、工作区快照或 retained owner 表，运行阶段按当前启用 generation 结构化拒绝；撤销后同一工作区下一轮恢复。Host/CLI 覆盖 `memory`、`artifacts`、`externalAgent` 与内核插件合成标志；普通对象特殊键 `__proto__` 以 own data property 物化，不触发原型 setter。其余贡献种类与平台旧装配尚未全部迁完，因此 3.3 保持未完成。
 - [ ] 3.3a 把 external-agent 当前拥有的 `ProcessSupervisor` 抽成 node-api 身份无关 process capability，host 组合根用 generic Node process backend 具体化并按 manifest/trust/deployment policy 裁 executable、env、cwd、network/GUI/signal；不修改/复用单次且穿沙箱的 `exec.runner`，删除 host 对 plugin-external-agent 类型 import，并用 MCP、external-agent、pet companion 三条真实 wiring/生命周期用例证明多消费者。
 - [ ] 3.4 实现插件到插件的 extension slot；槽由定义它的插件拥有，core 只负责类型无关的路由与生命周期。
 - [ ] 3.5 实现通用控制面：列出、启用、禁用、授权、撤权、移除、调用、订阅；不得增加插件专用 RPC。
@@ -235,6 +236,14 @@
         四份 descriptor 均与旧 v1 identity 独立对账。至此真实 manifest 工具 descriptor 门禁由 4 个 owner、
         16 件工具收紧为 0 个 owner、0 件工具；旧 fallback 与其余平台所有权仍待迁出，因此 3.11d、4.6a、
         4.6b、6.5 与 9.2 均保持未完成。
+  - [x] 主模型窗口已从两个组合根向 Memory 私有配置的专用注入迁到通用
+        `PluginRunContext.model.contextWindowTokens`：Memory manifest 声明 `memory-model-context` run
+        contribution，由 owner 只投影正整数真实窗口到自己的配置口袋；召回拦截器优先保留显式
+        `MemoryConfig.contextWindowTokens` 的兼容覆盖，窗口未知或损坏时继续使用既有 1024 预算，不误吃
+        Context 的 1M 假定值。Host/CLI 已删除 `MemoryConfig.contextWindowTokens` 专用写入；真实两端 Wire
+        均验证 20K 窗口落成 1000 预算、未知窗口落成 1024，且移除 Memory run contribution 后平台不会
+        静态复活 20K 窗口。Core event/projector/scope path、Host 模型端口/后台整理与持久化组合、App
+        页面/store、其余 CLI/Host prompt/config 及 Desktop 产物引用仍待迁出，因此 6.5 保持未完成。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
   - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
         `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，
@@ -250,6 +259,16 @@
         端口收窄为磁盘标识与 live 空会话的轻量合并，不再为一次用量统计触发展示清单。真实 catalog Wire
         覆盖非空/空会话、跨工作区、停用、撤销及旧 RPC `UNKNOWN_METHOD`。Core compaction/spill/event、
         Host/CLI 运行配置及 App 用量展示仍待迁出，因此 6.6 保持未完成。
+  - [x] Context 每轮运行装配已迁入 manifest `context-runtime` run contribution：owner 从通用
+        `PluginRunContext.model.contextWindowTokens` 与 `policy.automaticModelHistoryRewrite` 原子物化 Context
+        配置和动态 `compaction` 提示词标志；只有正整数真实窗口且策略明确允许时进入 `auto`，未知/损坏
+        窗口一律标成 `assumed` 并只提醒，生命周期 UUID 在同一 owner generation 内稳定、跨 generation
+        不复用。Host 只把当前模型档案的归一化窗口和既有桌面 `autoCompact` 选择映射为通用事实，CLI 从
+        `loadSettings`/当前模型快照传窗口并明确禁止自动改写，`/model` 切换不携带旧窗口、切回才恢复。
+        两端已删除 Context 私有 import/dependency/alias、`context-config.ts`、静态配置/生命周期/提示词标志和
+        `blob_read` fallback，只合并 catalog/run contribution；owner 单测与真实 Host/CLI Wire 覆盖已知/
+        未知/损坏窗口、自动压缩开关、假定值来源以及模型切换。Core compaction/spill/event、App 用量展示与
+        平台历史测试引用仍待迁出，因此 6.6 保持未完成。
 - [ ] 6.7 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性与禁用回收验证。
 
 ## 7. 其余内置插件迁移

@@ -368,6 +368,125 @@ describe('prompt contributions', () => {
 });
 
 describe('run contributions', () => {
+  it('只合并提示词贡献明确声明且由同一 owner 赋值的动态标志', async () => {
+    const registry = createPluginContributionRegistry();
+    for (const [id, flag] of [
+      ['@fixture/one', 'fixtureOne'],
+      ['@fixture/two', 'fixtureTwo'],
+    ] as const) {
+      const plugin = { id, version: '1.0.0', generation: 1 };
+      registry.register(
+        plugin,
+        'prompt',
+        'main',
+        promptContribution({ dir: `/${id}`, flagNames: [flag] }),
+      );
+      registry.register(
+        plugin,
+        'run',
+        'main',
+        runContribution({ materialize: () => ({ promptFlags: { [flag]: id.endsWith('one') } }) }),
+      );
+    }
+
+    await expect(
+      materializePluginRunContributions(registry, {
+        workspace: {} as never,
+        experts: {} as never,
+        expertPackages: [],
+        model: {},
+        policy: {},
+      }),
+    ).resolves.toMatchObject({ promptFlags: { fixtureOne: true, fixtureTwo: false } });
+  });
+
+  it('合法的 __proto__ 标志保留为自有布尔属性且不污染对象原型', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/proto-flag', version: '1.0.0', generation: 1 };
+    const prototypeDescriptor = Object.getOwnPropertyDescriptor(Object.prototype, '__proto__');
+    registry.register(
+      plugin,
+      'prompt',
+      'main',
+      promptContribution({ dir: '/fixture/proto-flag', flagNames: ['__proto__'] }),
+    );
+    registry.register(
+      plugin,
+      'run',
+      'main',
+      runContribution({ materialize: () => ({ promptFlags: { ['__proto__']: true } }) }),
+    );
+
+    const materialized = await materializePluginRunContributions(registry, {
+      workspace: {} as never,
+      experts: {} as never,
+      expertPackages: [],
+      model: {},
+      policy: {},
+    });
+
+    expect(Object.getOwnPropertyDescriptor(materialized.promptFlags, '__proto__')).toMatchObject({
+      value: true,
+      enumerable: true,
+    });
+    expect(Object.getOwnPropertyDescriptor(Object.prototype, '__proto__')).toEqual(
+      prototypeDescriptor,
+    );
+  });
+
+  it('拒绝运行贡献给未声明的提示词标志赋值', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/one', version: '1.0.0', generation: 1 };
+    registry.register(
+      plugin,
+      'run',
+      'main',
+      runContribution({ materialize: () => ({ promptFlags: { undeclared: true } }) }),
+    );
+
+    await expect(
+      materializePluginRunContributions(registry, {
+        workspace: {} as never,
+        experts: {} as never,
+        expertPackages: [],
+        model: {},
+        policy: {},
+      }),
+    ).rejects.toThrow('PLUGIN_RUN_PROMPT_FLAG_UNDECLARED');
+  });
+
+  it('同一 owner 的两个运行贡献也不得按顺序覆盖同名标志', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/one', version: '1.0.0', generation: 1 };
+    registry.register(
+      plugin,
+      'prompt',
+      'main',
+      promptContribution({ dir: '/fixture', flagNames: ['fixtureFlag'] }),
+    );
+    for (const [id, value] of [
+      ['one', true],
+      ['two', false],
+    ] as const) {
+      registry.register(
+        plugin,
+        'run',
+        id,
+        runContribution({ materialize: () => ({ promptFlags: { fixtureFlag: value } }) }),
+      );
+    }
+
+    await expect(
+      materializePluginRunContributions(registry, {
+        workspace: {} as never,
+        experts: {} as never,
+        expertPackages: [],
+        model: {},
+        policy: {},
+      }),
+    ).rejects.toThrow('DUPLICATE_PLUGIN_RUN_PROMPT_FLAG');
+  });
+
   it('插件按本轮通用事实同时产出配置口袋与提示词变量', async () => {
     const registry = createPluginContributionRegistry();
     const plugin = { id: '@fixture/one', version: '1.0.0', generation: 1 };
@@ -382,6 +501,8 @@ describe('run contributions', () => {
           selectedExpertPackageId,
           expertPackages,
           delegatedWritableRoots,
+          model,
+          policy,
         }) => ({
           extensions: {
             'fixture.runtime': {
@@ -390,6 +511,8 @@ describe('run contributions', () => {
               selectedExpertPackageId,
               packageCount: expertPackages.length,
               delegatedWritableRoots,
+              model,
+              policy,
             },
           },
           promptVars: { selected: selectedExpertPackageId ?? 'none' },
@@ -403,6 +526,8 @@ describe('run contributions', () => {
         workspace: { workspaceId: 'w1' } as never,
         experts: { list: async () => [] } as never,
         expertPackages: [{}] as never,
+        model: { contextWindowTokens: 128_000 },
+        policy: { automaticModelHistoryRewrite: true },
         selectedExpertPackageId: 'expert-one',
         delegatedWritableRoots: ['/workspace/out'],
       }),
@@ -414,9 +539,12 @@ describe('run contributions', () => {
           selectedExpertPackageId: 'expert-one',
           packageCount: 1,
           delegatedWritableRoots: ['/workspace/out'],
+          model: { contextWindowTokens: 128_000 },
+          policy: { automaticModelHistoryRewrite: true },
         },
       },
       promptVars: { selected: 'expert-one' },
+      promptFlags: {},
       optionalExpertToolNames: ['Inspect'],
     });
   });
@@ -442,6 +570,8 @@ describe('run contributions', () => {
         workspace: {} as never,
         experts: {} as never,
         expertPackages: [],
+        model: {},
+        policy: {},
       }),
     ).rejects.toThrow('DUPLICATE_PLUGIN_RUN_EXTENSION');
   });
@@ -949,6 +1079,8 @@ describe('run contributions', () => {
         workspace: {} as never,
         experts: {} as never,
         expertPackages: [],
+        model: {},
+        policy: {},
         sessionId: 's1',
         environment: {},
         input: async () => ({ outcome: 'unavailable' }),

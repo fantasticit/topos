@@ -181,7 +181,7 @@ const METHODS: Record<string, MethodHandler> = {
    */
   'desktop.remember-name': (host, params) => host.rememberName(requiredText(params, 'displayName')),
   /*
-   * **自动压缩这一档**：知道上下文窗口就压（`run-wiring.ts` 的 `contextConfigOf`），
+   * **自动压缩这一档**：本轮策略由 `run-wiring.ts` 作为通用运行事实交给插件 owner，
    * 这里是用户把它关掉的那条路。
    *
    * 它从前是环境变量 `TOPOS_CONTEXT_AUTO_COMPACT`、且不拨即关——桌面客户端的用户

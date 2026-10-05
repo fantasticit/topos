@@ -43,11 +43,6 @@ import {
   artifactToolExtension,
 } from '@topos/plugin-artifact';
 import {
-  CONTEXT_CONFIG_KEY,
-  CONTEXT_PROMPT_FLAG,
-  blobReadToolExtension,
-} from '@topos/plugin-context';
-import {
   MEMORY_CONFIG_KEY,
   MEMORY_EMBEDDING_MODEL_SLOT,
   MEMORY_ORGANIZER_MODEL_SLOT,
@@ -64,9 +59,10 @@ import { createNodeMemoryPersistence } from '@topos/plugin-memory/node';
 import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import { workStoreFor } from '@topos/plugin-work';
 import { withExternalAgent } from './external-agent-wiring.js';
-import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
+import { catalogPluginPromptsOf, HOST_RESERVED_PROMPT_FLAGS } from './catalog-plugin-prompts.js';
 
 import {
+  assertNoReservedPluginPromptFlags,
   capturePluginContributionGenerationSnapshot,
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
@@ -79,9 +75,8 @@ import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
 import { pluginIdsForEnabledCapabilities } from './enabled-plugin-set.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
-import { contextConfigOf } from './context-config.js';
 import { derivedWritableRootsOf, HOST_ARTIFACT_CONFIG } from './derived-writable-roots.js';
-import { readDesktopConfig } from './desktop-config.js';
+import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
 import {
   kernelExpertPackagesOf,
@@ -149,9 +144,6 @@ export const DEFAULT_TOOL_FAILURE_BUDGET = 200;
  */
 export const DEFAULT_RETRYABLE_FAILURE_BUDGET = 24;
 
-/** 兼容既有导出；完整裁决随实现放在 `context-config.ts`。 */
-export { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from './context-config.js';
-
 /**
  * 本次运行装哪些可选能力。**与命令行是同一套判断**，逐条同义。
  *
@@ -172,8 +164,8 @@ export { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from './context-config.js';
  * 的——同一个键写两处，后写的把前一处整个盖掉，且**没有任何一处会报错**。
  * 本文件已经为 `extraTools` 栽过一次（两个互斥分支各写一个，一类工具悄悄消失，
  * 见 `extraToolsOf` 的注释）。于是规矩是：**每个键只由一个函数产出**，插件之间的
- * 合并发生在这个函数体内，一眼看得全。上下文那一份也必须从这里出去，
- * 因此 `contextConfigOf` 交出来的是一段 `extensions` 片段而不是一个独立的键。
+ * 合并发生在这个函数体内，一眼看得全。各插件本轮的配置与动态标志由统一运行贡献
+ * 原子交回，宿主只合并结果，不解释任何 owner 的领域配置。
  *
  * ## 三条纪律，各自的失败形态
  *
@@ -463,7 +455,6 @@ function extensionsOf(
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
     [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic?: string) => input.host.emitCatalog(topic) },
-    ...contextConfigOf(input.host, input.profile),
   };
 }
 
@@ -483,24 +474,25 @@ function promptFlagsOf(
    */
   pluginFlags: Readonly<Record<string, boolean>>,
   catalogFlags: Readonly<Record<string, boolean>>,
+  runFlags: Readonly<Record<string, boolean>>,
 ): Record<string, boolean> {
-  return {
+  const reservedFlags = {
+    ...HOST_RESERVED_PROMPT_FLAGS,
     ...pluginFlags,
-    ...catalogFlags,
     [MEMORY_PROMPT_FLAG]: true,
     ...artifactPromptFlags({ extensions }),
-    /*
-     * **视觉与外观没有标志，因为它们没有提示词节。** 两个包只注册工具，
-     * 「有什么可用」由模型自己从工具表里发现（见 `prompts.ts` 那张表末尾的说明）。
-     */
-    /*
-     * **这一节讲的是"运行时会替你压缩历史"**，因此判据是"这次装没装自动压缩"，
-     * 不是"装没装这个插件"。`notify` 那一档只发提醒、历史一个字不动，
-     * 那时说这句话就是骗模型。与 `attachContextCompaction` 的装配条件逐字同义。
-     */
-    [CONTEXT_PROMPT_FLAG]:
-      (extensions[CONTEXT_CONFIG_KEY] as { readonly mode?: string } | undefined)?.mode === 'auto',
   };
+  assertNoReservedPluginPromptFlags(catalogFlags, reservedFlags);
+  return {
+    ...reservedFlags,
+    ...catalogFlags,
+    // 动态值只能由声明该标志的插件 owner 物化；平台只负责把结果并入本轮提示词。
+    ...runFlags,
+  };
+}
+
+function normalizedContextWindow(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 /**
@@ -559,9 +551,6 @@ export async function runWiringOf(input: {
   const memory: MemoryConfig = {
     repository: persistence.repository,
     coordinator: persistence.coordinator,
-    ...(input.profile.contextWindow === undefined
-      ? {}
-      : { contextWindowTokens: input.profile.contextWindow }),
     ...memoryEmbeddingConfigFor(input.workspace, facts.memoryEmbedding),
     ...(proposalRuntime.organizerEnabled ? { proposalScheduler: proposalRuntime.scheduler } : {}),
   };
@@ -583,10 +572,19 @@ async function pluginWiringOf(
   contributions: PluginContributionRegistry | undefined = input.host.pluginContributions,
 ): Promise<Partial<AgentConfig>> {
   const facts = suppliedFacts ?? (await wiringFactsOf(input));
+  const contextWindow = normalizedContextWindow(input.profile.contextWindow);
   const pluginRun = await materializePluginRunContributions(
     contributions,
     {
       workspace: input.workspace,
+      model: {
+        ...(contextWindow === undefined ? {} : { contextWindowTokens: contextWindow }),
+      },
+      policy: {
+        automaticModelHistoryRewrite: autoCompactEnabled(
+          readDesktopConfig(input.host.process.home),
+        ),
+      },
       experts: facts.experts,
       expertPackages: facts.expertPackages,
       delegatedWritableRoots: facts.derivedWritableRoots,
@@ -636,12 +634,6 @@ async function pluginWiringOf(
              * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
              */
             artifactToolExtension(),
-            /*
-             * 溢出内容的回读（`blob_read`）。跟着溢出策略走，而溢出**默认装上**——
-             * 不装的话一次 `yes` 就能把上下文撑爆。本宿主不给 `SPILL_CONFIG_KEY`，
-             * 也就是要那个默认。
-             */
-            blobReadToolExtension(),
           ]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
@@ -672,7 +664,9 @@ async function pluginWiringOf(
           facts.enabledPluginIds,
           contributions,
           new Set(facts.pluginGeneration.plugins.map((plugin) => plugin.id)),
+          Object.freeze({ ...HOST_RESERVED_PROMPT_FLAGS, ...pluginFlags }),
         ).flags,
+        pluginRun.promptFlags,
       ),
       /**
        * 团章三样 + 专家清单 + 技能清单。**核心闭集里已经没有它们了**，

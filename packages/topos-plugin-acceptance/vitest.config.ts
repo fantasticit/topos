@@ -19,6 +19,7 @@ export default defineConfig({
           '../topos-plugin-automation/src/plugin.ts',
         ),
         '@test-plugin/context': path.resolve(__dirname, '../topos-plugin-context/src/plugin.ts'),
+        '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
         '@test-plugin/memory': path.resolve(__dirname, '../topos-plugin-memory/src/plugin.ts'),
         '@test-plugin/skill': path.resolve(__dirname, '../topos-plugin-skill/src/plugin.ts'),
         '@test-plugin/subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/plugin.ts'),

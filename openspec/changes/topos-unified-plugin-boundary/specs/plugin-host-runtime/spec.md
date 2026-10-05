@@ -84,6 +84,29 @@ scope epoch，作用域失效后 fail-closed。平台不承诺检查同进程插
 - **THEN** 平台 SHALL 拒绝调用并返回 `SCOPE_EXPIRED`
 - **AND** 平台注册表 SHALL NOT 因该引用继续持有已关闭会话
 
+### Requirement: 运行事实由插件 owner 解释
+
+组合根 SHALL 只向运行贡献提供领域无关的模型属性与宿主策略事实。插件 SHALL 在自己的 run contribution
+中把这些事实原子物化为私有配置、扩展和动态提示词标志；组合根 SHALL NOT 重建插件私有配置。
+
+#### Scenario: 两个插件解释同一模型窗口
+
+- **GIVEN** 当前模型档案声明了正整数上下文窗口
+- **WHEN** Context 与 Memory 的运行贡献分别物化
+- **THEN** 两者 SHALL 读取同一 `PluginRunContext.model.contextWindowTokens` 事实
+- **AND** Context SHALL 自己决定 configured/assumed 与自动改写策略
+- **AND** Memory SHALL 只把真实正整数窗口投影到自己的配置口袋
+- **AND** Host 与 CLI SHALL NOT 写入任一插件的专用窗口字段
+
+#### Scenario: 动态提示词标志试图接管组合根保留名
+
+- **GIVEN** 插件在 prompt contribution 中声明了组合根已有的静态标志名
+- **WHEN** 运行时合并 catalog 与本轮动态标志
+- **THEN** 组合根 SHALL 在模型请求前以 `PLUGIN_PROMPT_FLAG_OWNER_CONFLICT` fail-closed
+- **AND** SHALL NOT 依赖对象展开顺序选择静态值或插件值
+- **AND** 未接纳声明 SHALL NOT 写入 retained owner 表或工作区提示词快照
+- **AND** 冲突 owner 被撤销后，下一轮 SHALL 不经宿主重启即可恢复
+
 ### Requirement: 原子激活与故障隔离
 
 单个插件激活 SHALL 是原子事务。一个插件失败 SHALL NOT 阻止与其无依赖关系的插件激活。

@@ -45,6 +45,8 @@ describe('Work 运行附件聚合执行槽协调贡献', () => {
       workspace: fixture.workspace,
       experts: fixture.workspace.experts,
       expertPackages: [],
+      model: {},
+      policy: {},
     });
     const attachment = await contribution.attach?.({
       run: fixture.run,
@@ -90,6 +92,8 @@ describe('Work 运行附件聚合执行槽协调贡献', () => {
       workspace: fixture.workspace,
       experts: fixture.workspace.experts,
       expertPackages: [],
+      model: {},
+      policy: {},
     });
     const attachment = await contribution.attach?.({
       run: fixture.run,

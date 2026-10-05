@@ -69,6 +69,11 @@
           "id": "context-pressure"
         }
       ],
+      "runs": [
+        {
+          "id": "context-runtime"
+        }
+      ],
       "backgroundServices": [],
       "providedSlots": [],
       "consumedSlots": []

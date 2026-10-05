@@ -13,6 +13,14 @@ import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 /** 一次 agent 运行向所有插件公开的领域无关事实；平台不解释插件如何使用这些资产。 */
 export interface PluginRunContext {
   readonly workspace: WorkspaceContext;
+  /** 本轮主模型的通用只读事实；空对象表示组合根不知道更多信息。 */
+  readonly model: {
+    readonly contextWindowTokens?: number | undefined;
+  };
+  /** 组合根对本轮模型行为的通用只读策略；空对象表示未授权可选行为。 */
+  readonly policy: {
+    readonly automaticModelHistoryRewrite?: boolean | undefined;
+  };
   /** 本轮可解析的专家来源；插件按需消费，平台不解释专家的领域语义。 */
   readonly experts: ExpertSource;
   readonly expertPackages: readonly LoadedExpertPackage[];
@@ -21,10 +29,12 @@ export interface PluginRunContext {
   readonly delegatedWritableRoots?: readonly string[] | undefined;
 }
 
-/** 插件对本轮配置口袋与提示词变量的原子投影。 */
+/** 插件对本轮配置口袋、提示词变量与动态标志的原子投影。 */
 export interface PluginRunMaterialization {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
   readonly promptVars?: Readonly<Record<string, string>> | undefined;
+  /** 只能给本插件的提示词贡献已声明的动态标志赋值。 */
+  readonly promptFlags?: Readonly<Record<string, boolean>> | undefined;
   /** 能力所有者声明可追加到专家白名单的只读/按需工具；未注册的名字会被忽略。 */
   readonly optionalExpertToolNames?: readonly string[] | undefined;
 }

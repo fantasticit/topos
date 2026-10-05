@@ -33,16 +33,11 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import { CONTEXT_CONFIG_KEY, CONTEXT_LIMIT_ASSUMED_CODE } from '@topos/plugin-context';
+import { ASSUMED_CONTEXT_WINDOW, CONTEXT_LIMIT_ASSUMED_CODE } from '@topos/plugin-context';
 
 import { dispatchControl } from '@/control.js';
-import {
-  DESKTOP_CONFIG_DIRNAME,
-  DESKTOP_CONFIG_FILENAME,
-  writeDesktopConfig,
-} from '@/desktop-config.js';
+import { writeDesktopConfig } from '@/desktop-config.js';
 import { ToposHost } from '@/host.js';
-import { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from '@/run-wiring.js';
 
 import { openWorkspace, withHost as platformWithHost } from '@host-test/support.js';
 
@@ -164,28 +159,39 @@ async function driveOnce(options: {
       // 建会话本身就发一条 `idle`：不先等到 `running`，这里会在运行开始之前
       // 就当作"跑完了"返回，随后 `withHost` 把作用域拆了，运行撞 `CONTEXT_DISPOSED`。
       let started = false;
-      let done = (): void => undefined;
+      let done = (_outcome: {
+        readonly phase: 'idle' | 'error';
+        readonly reason: string | undefined;
+      }): void => undefined;
       const listener = (envelope: unknown): void => {
         seen.push(envelope);
-        const status = envelope as { type?: string; phase?: string };
+        const status = envelope as { type?: string; phase?: string; reason?: string };
         if (status.type !== 'status') {
           return;
         }
         if (status.phase === 'running') {
           started = true;
         } else if (status.phase === 'idle' && started) {
-          done();
+          done({ phase: 'idle', reason: status.reason });
+        } else if (status.phase === 'error') {
+          done({ phase: 'error', reason: status.reason });
         }
       };
       host.onEnvelope(listener);
       host.attach(listener, 's-ctx', 0);
       for (const text of options.texts ?? ['干点活']) {
         started = false;
+        let outcome:
+          { readonly phase: 'idle' | 'error'; readonly reason: string | undefined } | undefined;
         const settled = new Promise<void>((resolve) => {
-          done = resolve;
+          done = (phase): void => {
+            outcome = phase;
+            resolve();
+          };
         });
         await host.submit('s-ctx', text, 'workspace-write');
         await settled;
+        expect(outcome).toEqual({ phase: 'idle', reason: undefined });
       }
     },
     {
@@ -194,7 +200,9 @@ async function driveOnce(options: {
       ...(options.seed === undefined ? {} : { seed: options.seed }),
     },
   );
-  return eventsOf(seen);
+  const events = eventsOf(seen);
+  expect(events.filter((event) => event.type === 'error')).toEqual([]);
+  return events;
 }
 
 describe('模型档案配了上下文窗口', () => {
@@ -404,127 +412,6 @@ describe('自动压缩', () => {
     expect(
       events.some((event) => event.code === 'topos.context.auto-compact-nothing-to-mask'),
     ).toBe(true);
-  });
-});
-
-/**
- * **两条路的分岔要在装配那一层判得出来，不能只看"这次提没提醒"。**
- *
- * 帧流分不出「上限是配来的」与「上限是猜的」——两者都发同一种 `context.pressure`。
- * 所以这一层直接看交给 `createAgent` 的那份配置：`limitSource` 与 `mode` 两个字段
- * 合起来才是那条裁决本身（**猜出来的数只许提醒，绝不许压缩**）。
- */
-describe('装配出来的那份上下文配置', () => {
-  const PLAIN = { ...PROFILE };
-
-  it('没配窗口也照装，但上限标着"这是猜的"，且只提醒不压缩', async () => {
-    await withHost(async (host: ToposHost) => {
-      expect(contextConfigOf(host, PLAIN)).toEqual({
-        [CONTEXT_CONFIG_KEY]: {
-          limitTokens: ASSUMED_CONTEXT_WINDOW,
-          limitSource: 'assumed',
-          mode: 'notify',
-          lifecycleId: host.lifecycleId,
-        },
-      });
-    });
-  });
-
-  it('非正整数一律按"没填"办，四种坏值给出同一份假定装配', async () => {
-    await withHost(async (host: ToposHost) => {
-      const modes = [0, -1, 1.5, Number.NaN].map(
-        (contextWindow) =>
-          contextConfigOf(host, { ...PLAIN, contextWindow })[CONTEXT_CONFIG_KEY]?.limitTokens,
-      );
-
-      expect(modes).toEqual([
-        ASSUMED_CONTEXT_WINDOW,
-        ASSUMED_CONTEXT_WINDOW,
-        ASSUMED_CONTEXT_WINDOW,
-        ASSUMED_CONTEXT_WINDOW,
-      ]);
-    });
-  });
-
-  /**
-   * **这一条是那条裁决的守卫。**
-   *
-   * 用户在设置里开着自动压缩（缺省就是开着），而窗口不知道——此时绝不能压。
-   * 把这两个条件写成 `known && autoCompactEnabled(...)` 很容易在某次重构里退化成
-   * 只判后者，而退化的现象是：用户的真实对话被一个猜出来的数折叠，转录里那条
-   * `topos.context.compacted` 说得出"压了"，却说不出"照着一个假数压的"。
-   */
-  it('自动压缩开着、但窗口是猜的时候，仍然只提醒', async () => {
-    await withHost(async (host: ToposHost) => {
-      const assumed = contextConfigOf(host, PLAIN)[CONTEXT_CONFIG_KEY];
-      const known = contextConfigOf(host, { ...PLAIN, contextWindow: 200_000 })[CONTEXT_CONFIG_KEY];
-
-      // 同一台机器、同一份桌面配置，差别只在"窗口知不知道"——两档必须分开。
-      expect([assumed?.mode, known?.mode]).toEqual(['notify', 'auto']);
-    });
-  });
-
-  /**
-   * **键名引常量，不抄字面量。**
-   *
-   * 上下文管理搬去了 `@topos/plugin-context`，那份配置因此不再是 `AgentConfig` 上的
-   * 一个具名字段，而是 `extensions` 口袋里一格——core 一个键都不认识，只负责原样
-   * 带过去。抄一遍 `'topos.context'` 的后果是：抄错了整块安静地不装，而现象只是
-   * 一次长任务照旧撞上限而死。
-   */
-  it('配了就原样给下去，缺省自动压缩，生命周期标识用宿主这一份', async () => {
-    await withHost(async (host: ToposHost) => {
-      expect(contextConfigOf(host, { ...PLAIN, contextWindow: 200_000 })).toEqual({
-        [CONTEXT_CONFIG_KEY]: {
-          limitTokens: 200_000,
-          // 配来的就说是配来的：这个数不该带着"这是猜的"那条附注去见用户。
-          limitSource: 'configured',
-          mode: 'auto',
-          lifecycleId: host.lifecycleId,
-        },
-      });
-    });
-  });
-
-  it('关掉之后退回 notify——两档都钉住，`mode` 写死哪一个都活不下来', async () => {
-    await withHost(
-      async (host: ToposHost) => {
-        expect(
-          contextConfigOf(host, { ...PLAIN, contextWindow: 200_000 })[CONTEXT_CONFIG_KEY]?.mode,
-        ).toBe('notify');
-      },
-      {
-        seed: (home) => {
-          writeDesktopConfig(home, { autoCompact: false });
-        },
-      },
-    );
-  });
-
-  /**
-   * **只有显式的 `false` 才算关过。**
-   *
-   * 这份配置是用户手改得到的（还与主题、称呼住同一个文件）。一个手滑的
-   * `"autoCompact": "no"` 若被当成"关"，用户会得到一个再也不压缩的客户端，
-   * 而界面上没有任何一处说得出为什么——方向必须是"当他没设过"。
-   */
-  it('配置里那一格坏掉时当作没设过，照压不误', async () => {
-    await withHost(
-      async (host: ToposHost) => {
-        expect(
-          contextConfigOf(host, { ...PLAIN, contextWindow: 200_000 })[CONTEXT_CONFIG_KEY]?.mode,
-        ).toBe('auto');
-      },
-      {
-        seed: (home) => {
-          fs.mkdirSync(path.join(home, DESKTOP_CONFIG_DIRNAME), { recursive: true });
-          fs.writeFileSync(
-            path.join(home, DESKTOP_CONFIG_DIRNAME, DESKTOP_CONFIG_FILENAME),
-            JSON.stringify({ autoCompact: 'no' }),
-          );
-        },
-      },
-    );
   });
 });
 

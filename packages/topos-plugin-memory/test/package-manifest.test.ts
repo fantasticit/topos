@@ -40,6 +40,7 @@ it('记忆把工作项执行器声明为可选依赖，缺席时仍可降级激�
       readonly declares: {
         readonly controls: readonly string[];
         readonly consumedSlots: readonly { readonly id: string }[];
+        readonly runs: readonly { readonly id: string }[];
       };
     };
   };
@@ -62,4 +63,5 @@ it('记忆把工作项执行器声明为可选依赖，缺席时仍可降级激�
   expect(manifest.toposPlugin.declares.consumedSlots).toEqual([
     { id: '@topos/plugin-work.executors' },
   ]);
+  expect(manifest.toposPlugin.declares.runs).toEqual([{ id: 'memory-model-context' }]);
 });

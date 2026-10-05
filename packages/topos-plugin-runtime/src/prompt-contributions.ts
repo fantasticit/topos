@@ -122,3 +122,24 @@ export function materializePluginPromptFlags(
 ): Readonly<Record<string, boolean>> {
   return materializePluginPromptFlagDeclarations(registry, availablePluginIds).flags;
 }
+
+/**
+ * 组合根自己的提示词标志不属于插件名字空间。插件目录若声明同名标志，必须在合并前
+ * fail closed；否则后写入的 catalog/run 值会悄悄接管宿主策略。
+ */
+export function assertNoReservedPluginPromptFlags(
+  pluginFlags: Readonly<Record<string, boolean>>,
+  reservedFlags: Readonly<Record<string, boolean>>,
+): void {
+  const conflict = Object.keys(pluginFlags).find((name) =>
+    Object.prototype.hasOwnProperty.call(reservedFlags, name),
+  );
+  if (conflict === undefined) {
+    return;
+  }
+  throw new PluginPromptFlagDeclarationError(
+    'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT',
+    `插件提示词标志 ${conflict} 与组合根保留标志重名。`,
+    conflict,
+  );
+}

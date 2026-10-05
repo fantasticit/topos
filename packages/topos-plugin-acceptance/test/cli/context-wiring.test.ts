@@ -9,14 +9,8 @@
  * 与 `/context` 的显示。这比"默认不装"坏一格：默认不装至少是一致的，而"配了也
  * 没用"是把一个配置项变成摆设，且没有任何一处说得出来。
  *
- * ## 保留下来的那条裁决：**本包仍然不猜**
- *
- * 桌面那侧在窗口未知时取一个保守假定值（`ASSUMED_CONTEXT_WINDOW`）；命令行**不跟**。
- * 两个组合根的装配本来就不必相同，而这里的差别有它自己的理由：命令行对"没配窗口"
- * 早就有一种**用户看得见**的降级形态——状态栏与 `/context` 不显示百分比（README 里
- * 那句"不配就不显示百分比"）。桌面那侧当初必须假定，正是因为它的降级**看不见**。
- * 于是本包的规矩仍是那一句：**给一个猜出来的数比不给更危险**，而"配了也没用"是另
- * 一回事，本文件治的是后者。
+ * 窗口未知时的保守假定与来源声明归 Context owner；CLI 只递本轮模型快照与禁止自动
+ * 改写历史的通用策略。这样两个组合根不再各自复制一套 Context 领域算法。
  *
  * ## 判据是结构化的码，不是文案
  *
@@ -24,11 +18,15 @@
  * 断言落在 `context.pressure` 这个码上：文案改一次就得改一次用例，而"用户到底
  * 有没有被提醒"这件事不许改。
  */
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { runCli } from '@cli/cli.js';
 import { ENV_KEYS } from '@cli/commands/config.js';
 import { createInProcessConnector } from '@cli/commands/connect.js';
+import { ASSUMED_CONTEXT_WINDOW, CONTEXT_LIMIT_ASSUMED_CODE } from '@topos/plugin-context';
 
 import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import type { TempHome } from '@cli-test/fixtures/agent-home.js';
@@ -62,23 +60,31 @@ afterEach(async () => {
  * 只替换模型传输层——工作区、会话日志、提示词装配、插件装配一律用真的。
  * 这条用例的全部价值就在"插件真的被装上了"，而装配错误只在真装配上显形。
  */
-async function runOnce(extra: Readonly<Record<string, string>>): Promise<readonly string[]> {
+async function runOnce(
+  extra: Readonly<Record<string, string>>,
+  prompt = '把这段话读一遍',
+  seed?: (home: string) => void,
+): Promise<readonly string[]> {
   const temp = makeHome();
   homes.push(temp);
+  seed?.(temp.home);
   const lines: string[] = [];
-  await runCli(
-    ['run', '把这段话读一遍', '--session', 'sess-ctx'],
+  const model = fakeModel([saysTurn('好')]);
+  const code = await runCli(
+    ['run', prompt, '--session', 'sess-ctx'],
     { out: (text: string) => lines.push(text), err: (text: string) => lines.push(text) },
     {
       env: temp.env(extra),
       now: () => FIXED_TS,
       connect: createInProcessConnector({
-        modelTransport: fakeModel([saysTurn('好')]),
+        modelTransport: model,
         now: () => FIXED_TS,
         pluginContributions: plugins.registry,
       }),
     },
   );
+  expect(code).toBe(0);
+  expect(model.requests.length).toBeGreaterThan(0);
   return lines;
 }
 
@@ -105,11 +111,45 @@ describe('命令行：配了上下文窗口就真的有上下文管理', () => {
     expect(pressureLines(lines)).toEqual([]);
   });
 
-  it('没配窗口就整块不装——本包不替用户猜一个上限', async () => {
-    // **这不是缺陷，是本包保留下来的那条裁决**：猜出来的上限会在换模型时静默过期，
-    // 而命令行对"没配"早有看得见的降级（不显示百分比）。
+  it('窗口只存在于共用模型档案时，仍从 loadSettings 的同一快照进入本轮插件上下文', async () => {
+    const lines = await runOnce({}, '把这段话读一遍', (home) => {
+      fs.writeFileSync(
+        path.join(home, 'config.json'),
+        JSON.stringify({
+          version: 1,
+          models: {
+            currentId: 'p1',
+            profiles: [
+              {
+                id: 'p1',
+                displayName: '测试档案',
+                baseUrl: 'http://127.0.0.1:9',
+                model: 'test-model',
+                contextWindow: 2_000,
+              },
+            ],
+            secrets: { p1: 'test-key' },
+          },
+          workspaces: [],
+        }),
+      );
+    });
+
+    expect(pressureLines(lines)).toHaveLength(1);
+  });
+
+  it('没配窗口且离假定上限还远时保持安静', async () => {
     const lines = await runOnce({});
 
     expect(pressureLines(lines)).toEqual([]);
+  });
+
+  it('没配窗口但逼近保守假定值时提醒，并声明这个上限不是模型档案事实', async () => {
+    const prompt = '一'.repeat(Math.ceil((ASSUMED_CONTEXT_WINDOW * 0.9) / 1.5));
+    const lines = await runOnce({}, prompt);
+
+    expect(pressureLines(lines)).toHaveLength(1);
+    expect(lines.filter((line) => line.includes(CONTEXT_LIMIT_ASSUMED_CODE))).toHaveLength(1);
+    expect(lines.some((line) => line.includes('topos.context.auto-compact'))).toBe(false);
   });
 });

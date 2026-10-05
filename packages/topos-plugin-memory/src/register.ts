@@ -28,9 +28,19 @@ import {
 import { MEMORY_TOOL_PROPOSAL_VERSION, createMemoryRepositoryTools } from './repository-tools.js';
 import { createMemoryProposalRepository, type MemoryProposalSource } from './proposals.js';
 import { attachMemoryOrganizer } from './organizer.js';
+import { MEMORY_MODEL_CONTEXT_KEY, type MemoryModelContext } from './run-contribution.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
 export const MEMORY_PLUGIN_ID = '@topos/plugin-memory';
+
+/** 兼容显式嵌入配置优先；否则消费 Memory owner 从通用运行事实投影的真实窗口。 */
+export function memoryContextWindowTokensOf(
+  config: RunInterceptorContext['config'],
+  memory: MemoryConfig,
+): number | undefined {
+  const runModel = config.extensions?.[MEMORY_MODEL_CONTEXT_KEY] as MemoryModelContext | undefined;
+  return memory.contextWindowTokens ?? runModel?.contextWindowTokens;
+}
 
 function repositoryFor(run: RunInterceptorContext['run'], memory: MemoryConfig) {
   return (
@@ -53,13 +63,12 @@ function attachMemoryInject({ run, config }: RunInterceptorContext): Disposer | 
   if (memory === undefined || memory.inject === false) {
     return undefined;
   }
+  const contextWindowTokens = memoryContextWindowTokensOf(config, memory);
   return attachMemoryContext({
     run,
     repository: repositoryFor(run, memory),
     ...(memory.budgetTokens === undefined ? {} : { budgetTokens: memory.budgetTokens }),
-    ...(memory.contextWindowTokens === undefined
-      ? {}
-      : { contextWindowTokens: memory.contextWindowTokens }),
+    ...(contextWindowTokens === undefined ? {} : { contextWindowTokens }),
     ...(memory.embedding === undefined ? {} : { embedding: memory.embedding }),
     ...(memory.embeddingCache === undefined ? {} : { embeddingCache: memory.embeddingCache }),
     ...(memory.embeddingTimeoutMs === undefined

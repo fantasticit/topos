@@ -15,6 +15,7 @@ describe('记忆插件入口', () => {
       ['event', 'topos.memory.context'],
       ['interceptor', 'memory-injection'],
       ['interceptor', 'memory-organizer'],
+      ['run', 'memory-model-context'],
       ['consumed-slot', '@topos/plugin-work.executors'],
       ['control', 'memory.list'],
       ['control', 'memory.create'],

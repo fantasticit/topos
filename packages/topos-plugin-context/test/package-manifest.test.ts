@@ -15,6 +15,7 @@ describe('上下文插件清单', () => {
           readonly presentation?: unknown;
         }[];
         readonly controls: readonly string[];
+        readonly runs: readonly { readonly id: string }[];
       };
     };
 
@@ -26,5 +27,6 @@ describe('上下文插件清单', () => {
       })),
     ).toEqual([{ id: 'blob_read', complete: true }]);
     expect(manifest.declares.controls).toEqual(['context.usage']);
+    expect(manifest.declares.runs).toEqual([{ id: 'context-runtime' }]);
   });
 });
