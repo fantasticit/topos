@@ -27,7 +27,7 @@ describe('子代理运行装配归插件 owner', () => {
     expect(capabilities).not.toContain('teamDerivesRuns');
     expect(capabilities).not.toContain('enabledCapabilityWithEnvironmentKey');
     expect(capabilities).toMatch(
-      /materializePluginRunPlatformNeeds\(\s*contributions,\s*enabledPluginIds,\s*\)/,
+      /materializePluginRunPlatformNeeds\(\s*contributions,\s*enabledPluginIds\s*,?\s*\)/,
     );
     expect(capabilities).not.toMatch(
       /materializePluginRunPlatformNeeds\(\s*options\.pluginContributions/u,
