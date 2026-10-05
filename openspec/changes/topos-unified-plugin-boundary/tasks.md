@@ -162,6 +162,12 @@
         仍有消费者的专家目录。App 同时删除 Host 从未实现且全树零消费者的 `expert.remove` 调用链、
         `HostActions.removeAsset` 与 `asset-removed` reducer，并以限定数据面的递归所有权门禁防止回流。
         路由、转录、活动流、Core 兼容类型与插件自身控制面均未在本片迁移，因此 6.4 保持未完成。
+  - [x] 已归档 `S-WORKFLOW-CLI-01` UX 初稿 v1，锁定下一片脚手架验收边界：停止新建不可发现的
+        `workflows/look-first.md`，保留两个 Agent 和一个团队样例，既有 workflow 字节不删不覆，重复初始化
+        不再输出新增样例清单。该项只完成 HTML/亮暗窄三档初稿与规范记录，状态为待确认，未宣称用户
+        确认，也不提前宣称后续实现完成，因此 6.4 保持未完成。
+  - [ ] 按 `S-WORKFLOW-CLI-01` 实施生产脚手架并完成对照验收：守住首次初始化、既有 workflow 字节保护与
+        幂等重跑；实现和 Wire 完成前不得勾选 6.4。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法

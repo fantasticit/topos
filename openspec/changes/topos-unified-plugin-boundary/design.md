@@ -547,6 +547,30 @@ Memory 控制方法已按这条边界由插件注册，App 只经目录发现所
 `memory.*` 专用路由。Workflow 的 `list/show` 命令同理由插件声明 `cli-command` 贡献，CLI 只负责通用
 argv/help/分派；这两项只关闭各自的控制面与命令面，不代表对应插件的运行装配、投影或界面已迁完。
 
+### 11.1 Workflow 工作区脚手架 UX 基线
+
+`S-WORKFLOW-CLI-01` 是 2026-10-05 归档的 UX 初稿 v1，状态为待确认，作为后续实现的对照，不表示
+实现已经完成，也未宣称用户确认。可编辑源文件为
+[`assets/workflow-cli-scaffold-v1.html`](./assets/workflow-cli-scaffold-v1.html)，渲染脚本为
+[`assets/render-workflow-cli-scaffold.mjs`](./assets/render-workflow-cli-scaffold.mjs)。从仓库根目录使用 App
+工作区已安装的 Playwright 可复现三张初稿：
+
+```bash
+PLAYWRIGHT_MODULE="$(pwd)/packages/topos-app/node_modules/playwright" \
+  node openspec/changes/topos-unified-plugin-boundary/assets/render-workflow-cli-scaffold.mjs
+```
+
+本片只收敛 `topos init` 已有输出结构里的脚手架清单，不新增终端文案：首次初始化继续列出两个 Agent 和
+一个团队，停止新建插件 owner 无法发现的扁平文件 `workflows/look-first.md`；重复执行继续只显示配置
+路径和下一步，不重新列样例。既有工作区中的 workflow 字节不删除、不覆盖。本片只归档 UX 基线，
+不提前完成后续实现裁决。
+
+| 视口             | 初稿                                                                            | 验收重点                                              |
+| ---------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| 亮色桌面         | ![Workflow CLI 脚手架亮色初稿](./assets/ux-workflow-cli-scaffold-v1-light.png)  | 首次清单只含两个 Agent 与一个团队；重复执行无新增清单 |
+| 暗色桌面         | ![Workflow CLI 脚手架暗色初稿](./assets/ux-workflow-cli-scaffold-v1-dark.png)   | 使用真实主题 token，信息层级与亮色一致                |
+| 390px 窄屏终端页 | ![Workflow CLI 脚手架窄屏初稿](./assets/ux-workflow-cli-scaffold-v1-narrow.png) | 内容单列、无横向溢出，终端输出字节结构不变            |
+
 ## 12. app surface
 
 ### 12.1 为什么不用主 realm 动态 import

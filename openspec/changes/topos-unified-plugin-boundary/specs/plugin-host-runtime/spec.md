@@ -30,6 +30,41 @@ CLI 与桌面 host SHALL 只选择插件来源、提供平台接缝并执行部�
 - **AND** SHALL NOT 注册任何插件工具、RPC、后台服务或领域事件 projector
 - **AND** SHALL NOT 因缺少官方插件包而构建或启动失败
 
+### Requirement: 工作区脚手架不得创建无 owner 资产
+
+CLI 的工作区初始化脚手架 SHALL 只创建当前宿主能够交付且后续能够发现的样例资产。脚手架范围与
+插件领域目录归属 SHALL 分离；组合根不得为插件预写 owner 无法发现的领域文件。
+
+`S-WORKFLOW-CLI-01`（v1，2026-10-05）是待确认、待实现对照的 UX 初稿，未宣称用户确认。可编辑 HTML 源为
+[`../../assets/workflow-cli-scaffold-v1.html`](../../assets/workflow-cli-scaffold-v1.html)。
+
+![Workflow CLI 脚手架亮色初稿](../../assets/ux-workflow-cli-scaffold-v1-light.png)
+
+![Workflow CLI 脚手架暗色初稿](../../assets/ux-workflow-cli-scaffold-v1-dark.png)
+
+![Workflow CLI 脚手架窄屏初稿](../../assets/ux-workflow-cli-scaffold-v1-narrow.png)
+
+#### Scenario: 首次初始化工作区
+
+- **GIVEN** 用户初始化一个尚未包含 Topos 样例资产的工作区
+- **WHEN** CLI 写入缺省脚手架
+- **THEN** 它 SHALL 保留两个 Agent 样例与一个团队样例
+- **AND** SHALL NOT 新建扁平路径 `workflows/look-first.md`
+- **AND** SHALL 保持现有初始化结果的输出结构
+
+#### Scenario: 已有 workflow 字节
+
+- **GIVEN** 工作区已经包含 workflow 目录或文件
+- **WHEN** 用户首次初始化或重复执行初始化
+- **THEN** CLI SHALL NOT 删除或覆盖任何既有 workflow 字节
+
+#### Scenario: 重复初始化
+
+- **GIVEN** 工作区脚手架已经完成初始化
+- **WHEN** 用户再次运行初始化
+- **THEN** CLI SHALL 幂等完成
+- **AND** SHALL NOT 再输出新增样例清单
+
 ### Requirement: 四层激活作用域
 
 宿主 SHALL 支持进程、工作区、会话、运行四层插件 activation scope。平台签发的句柄 SHALL 绑定
