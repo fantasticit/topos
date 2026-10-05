@@ -14,6 +14,7 @@ describe('上下文插件清单', () => {
           readonly icon?: unknown;
           readonly presentation?: unknown;
         }[];
+        readonly controls: readonly string[];
       };
     };
 
@@ -24,5 +25,6 @@ describe('上下文插件清单', () => {
           tool.title !== undefined && tool.icon !== undefined && tool.presentation !== undefined,
       })),
     ).toEqual([{ id: 'blob_read', complete: true }]);
+    expect(manifest.declares.controls).toEqual(['context.usage']);
   });
 });

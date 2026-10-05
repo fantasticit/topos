@@ -7,6 +7,7 @@ import {
 
 import { COMPACTION_SUMMARY_EVENT, projectCompactionSummary } from './events.js';
 import { contextPromptDir } from './index.js';
+import { CONTEXT_USAGE_METHODS, contextUsageControl } from './context-usage-control.js';
 import { blobReadToolExtension, CONTEXT_RUN_INTERCEPTORS } from './register.js';
 
 const plugin: ToposPluginModule = Object.freeze({
@@ -16,6 +17,9 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('event', COMPACTION_SUMMARY_EVENT, projectCompactionSummary);
     for (const interceptor of CONTEXT_RUN_INTERCEPTORS) {
       registrar.register('interceptor', interceptor.id, runInterceptorContribution(interceptor));
+    }
+    for (const method of CONTEXT_USAGE_METHODS) {
+      registrar.register('control', method, contextUsageControl);
     }
   },
 });

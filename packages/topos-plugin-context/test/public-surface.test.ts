@@ -37,6 +37,7 @@ describe('产线代码的 import 面', () => {
     expect(external.sort()).toEqual([
       '@topos/core',
       '@topos/core/extension',
+      '@topos/core/plugin-control',
       '@topos/core/thinking',
       '@topos/core/tool-guard',
       '@topos/plugin-node-api',

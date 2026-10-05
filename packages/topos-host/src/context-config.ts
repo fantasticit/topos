@@ -1,4 +1,10 @@
-import { CONTEXT_CONFIG_KEY, type ContextConfig } from '@topos/plugin-context';
+import {
+  ASSUMED_CONTEXT_WINDOW,
+  CONTEXT_CONFIG_KEY,
+  type ContextConfig,
+} from '@topos/plugin-context';
+
+export { ASSUMED_CONTEXT_WINDOW };
 
 import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import type { ToposHost } from './host.js';
@@ -38,8 +44,6 @@ import type { ToposHost } from './host.js';
  * **正解始终是把窗口填进模型档案**（设置 → 模型 → 上下文窗口），填了就走
  * `limitSource: 'configured'`，这个数一次都不会被用到。
  */
-export const ASSUMED_CONTEXT_WINDOW = 1_000_000;
-
 /**
  * 上下文管理装不装、怎么装。**现在总是装**，分岔在上限是谁给的。
  *

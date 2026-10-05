@@ -57,7 +57,6 @@ import { workspaceBrowserMethods } from './workspace-browser-rpc.js';
 import { browseDirectoriesFor } from './directory-browse.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
-import { contextUsage } from './context-usage-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import {
   EXTERNAL_AGENT_METHODS,
@@ -388,11 +387,6 @@ const METHODS: Record<string, MethodHandler> = {
     sessionReplay(host, {
       sessionId: requiredString(params, 'sessionId'),
       workspaceId: optionalString(params, 'workspaceId'),
-    }),
-  'session.context-usage': (host, params) =>
-    contextUsage(host, {
-      sessionId: requiredString(params, 'sessionId'),
-      workspaceId: requiredString(params, 'workspaceId'),
     }),
   /*
    * **召唤四条**（`topos-expert-market` 第 8 步）：列出可召唤的 / 召唤一个 /

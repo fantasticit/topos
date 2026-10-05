@@ -3,7 +3,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { RpcError } from '@/platform/host/rpc-client.js';
 
 function rejectRemovedLegacyMethod(method: string): void {
-  if (method === 'desktop.pet.list' || method.startsWith('library.')) {
+  if (method.startsWith('library.')) {
     throw new RpcError(-32601, 'unknown method', { code: 'UNKNOWN_METHOD' });
   }
 }
@@ -22,6 +22,7 @@ const ARTIFACT_CONTROLS = [
 const FAKE_PLUGINS = [
   { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
   { id: 'fixture.artifact', controls: ARTIFACT_CONTROLS },
+  { id: 'fixture.context', controls: ['context.usage'] },
 ];
 
 function assertPluginControlOwner(params: Record<string, unknown> | undefined): void {
@@ -38,6 +39,28 @@ function assertPluginControlOwner(params: Record<string, unknown> | undefined): 
       code: 'PLUGIN_CONTROL_OWNER_MISMATCH',
     });
   }
+}
+
+function fakePluginControlResponse(
+  params: Record<string, unknown> | undefined,
+): unknown | undefined {
+  if (params?.method === 'context.usage') {
+    return {
+      estimatedTokens: 0,
+      limitTokens: 1_000_000,
+      limitSource: 'assumed',
+      unsizedBlobs: 0,
+      parts: [],
+    };
+  }
+  if (
+    params?.method === 'desktop-pet.pets.list' ||
+    params?.method === 'library.search' ||
+    params?.method === 'library.search-all'
+  ) {
+    return [];
+  }
+  return undefined;
 }
 
 export function createFakeHost(): HostBridge & {
@@ -82,12 +105,9 @@ export function createFakeHost(): HostBridge & {
       }
       if (method === 'plugin.call') {
         assertPluginControlOwner(params);
-        if (
-          params?.method === 'desktop-pet.pets.list' ||
-          params?.method === 'library.search' ||
-          params?.method === 'library.search-all'
-        ) {
-          return [];
+        const response = fakePluginControlResponse(params);
+        if (response !== undefined) {
+          return response;
         }
       }
       if (method === 'model.list') {

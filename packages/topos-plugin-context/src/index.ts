@@ -108,6 +108,14 @@ export {
 
 export { CONTEXT_PLUGIN_ID, blobReadToolExtension } from './register.js';
 
+export {
+  ASSUMED_CONTEXT_WINDOW,
+  CONTEXT_USAGE_METHODS,
+  contextUsageControl,
+  type ContextUsagePart,
+  type ContextUsageResult,
+} from './context-usage-control.js';
+
 /**
  * 本包自带的提示词节所在目录（`70-context.md`）。
  *

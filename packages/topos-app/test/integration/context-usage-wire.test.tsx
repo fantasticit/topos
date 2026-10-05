@@ -21,7 +21,9 @@ import { createFakeHost } from '../fake-host.js';
 afterEach(cleanup);
 
 function usageCalls(host: ReturnType<typeof createFakeHost>): number {
-  return host.calls.filter((call) => call.method === 'session.context-usage').length;
+  return host.calls.filter(
+    (call) => call.method === 'plugin.call' && call.params?.method === 'context.usage',
+  ).length;
 }
 
 async function openedSession(): Promise<ReturnType<typeof createFakeHost>> {
@@ -42,6 +44,21 @@ describe('上下文用量接在 App 上', () => {
     const host = await openedSession();
 
     await waitFor(() => expect(usageCalls(host)).toBeGreaterThan(0));
+    const catalogIndex = host.calls.findIndex((call) => call.method === 'plugin.list');
+    const usageIndex = host.calls.findIndex(
+      (call) => call.method === 'plugin.call' && call.params?.method === 'context.usage',
+    );
+    expect(catalogIndex).toBeGreaterThanOrEqual(0);
+    expect(usageIndex).toBeGreaterThan(catalogIndex);
+    expect(host.calls[usageIndex]).toEqual({
+      method: 'plugin.call',
+      params: {
+        pluginId: 'fixture.context',
+        method: 'context.usage',
+        params: { workspaceId: 'main', sessionId: 'sa' },
+      },
+    });
+    expect(host.calls.some((call) => call.method === 'session.context-usage')).toBe(false);
   });
 
   /**
@@ -95,7 +112,7 @@ describe('上下文用量接在 App 上', () => {
  * 三十个需要审批的工具调用 = 六十多次重算。
  *
  * 那一问不便宜：服务端每次 `readSessionLog` 重读整份日志、`deriveMessages` 重投影一遍，
- * 再逐条估算，全在 sidecar 主线程上（`context-usage-rpc.ts`）。一轮之内日志只增不减，
+ * 再逐条估算，全在 sidecar 主线程上（`context.usage`）。一轮之内日志只增不减，
  * 所以按原始相位重复调用在一轮里是 O(n²)——而且正好压在流式输出的同一个事件循环上。
  *
  * 收窄之后一轮固定两次：开跑一次（"我刚发的这句占了多少"），收场一次（"这轮完了多少"）。

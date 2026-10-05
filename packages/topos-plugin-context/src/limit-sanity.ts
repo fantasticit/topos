@@ -101,7 +101,7 @@ function singleRequestInputOf(
  */
 export function limitContradictionMessage(found: LimitContradiction, assumed = false): string {
   /*
-   * **没填的时候不许说"填的是"**：缺省窗口是宿主假定的（`ASSUMED_CONTEXT_WINDOW`），
+   * **没填的时候不许说"填的是"**：缺省窗口是上下文插件假定的（`ASSUMED_CONTEXT_WINDOW`），
    * 对一个从没碰过这一栏的用户说"您填的是 1,000,000"，对方只会去找一个不存在的配置。
    */
   const subject = assumed

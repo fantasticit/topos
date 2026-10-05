@@ -12,6 +12,7 @@ function fixture() {
     searchAll: ['all'],
     retrieve: { bytes: 'body' },
     thumbnail: { state: 'ready' },
+    contextUsage: { estimatedTokens: 58_000 },
   });
 }
 
@@ -45,6 +46,18 @@ describe('整壳预览的插件控制分派', () => {
     for (const call of rejected) {
       expect(() => fixture().call(call)).toThrow('拒绝未声明的预览插件控制调用');
     }
+  });
+
+  it('上下文用量由目录中的中性 owner 声明并经通用 control 返回', () => {
+    const plugins = fixture();
+    const owners = plugins.catalog.filter((plugin) =>
+      plugin.controls.some((control) => control === 'context.usage'),
+    );
+
+    expect(owners.map((owner) => owner.id)).toEqual(['fixture.context']);
+    expect(
+      plugins.call({ pluginId: 'fixture.context', method: 'context.usage', params: {} }),
+    ).toEqual({ estimatedTokens: 58_000 });
   });
 
   it('真实 fixture 的八个操作都可调用，添加到工作区带有可用路径', () => {

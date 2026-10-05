@@ -13,6 +13,7 @@ describe('上下文插件入口', () => {
       ['interceptor', 'spill'],
       ['interceptor', 'context-compaction'],
       ['interceptor', 'context-pressure'],
+      ['control', 'context.usage'],
     ]);
   });
 });

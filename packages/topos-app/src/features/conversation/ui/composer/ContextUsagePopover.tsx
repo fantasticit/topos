@@ -112,7 +112,7 @@ export function ContextUsagePopover(props: {
    * **"该重算了"的信号**，由上层给（今天是会话相位，见 `App.tsx`）。变了就重拉一次。
    *
    * 为什么不由这一层自己定时轮询：服务端那一问要读整份会话日志、再投影一遍
-   * （`context-usage-rpc.ts`），按帧或按秒拉会把它变成一个持续的重活。什么时候值得
+   * （`context.usage`），按帧或按秒拉会把它变成一个持续的重活。什么时候值得
    * 重算是上层才知道的事——一轮跑完了，用量才真的变了。
    */
   readonly revision?: string | number | undefined;

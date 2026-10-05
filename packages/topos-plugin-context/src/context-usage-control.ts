@@ -1,17 +1,20 @@
 import {
   deriveMessages,
+  openSessionContext,
+  readSystemConfig,
   type ModelMessage,
   type ModelProfile,
   type SessionEvent,
   type StoredRecord,
 } from '@topos/core';
-import { estimateContextTokens } from '@topos/plugin-context';
+import { ControlError, requiredString } from '@topos/core/plugin-control';
 import { replaysReasoning } from '@topos/core/thinking';
+import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
-import { ASSUMED_CONTEXT_WINDOW } from './context-config.js';
-import type { ToposHost } from './host.js';
-import { readModelDoc } from './model-doc.js';
-import { readSessionLog } from './session-logs.js';
+import { estimateContextTokens } from './estimate.js';
+
+export const CONTEXT_USAGE_METHODS = ['context.usage'] as const;
+export const ASSUMED_CONTEXT_WINDOW = 1_000_000;
 
 export type ContextUsagePart = 'system' | 'conversation' | 'tools' | 'injected';
 
@@ -85,14 +88,66 @@ function latestRecord(
   return undefined;
 }
 
-export async function contextUsage(
-  host: ToposHost,
-  input: { readonly workspaceId: string; readonly sessionId: string },
+function requirePorts(context: PluginControlContext) {
+  const workspaceContextOf = context.workspace?.contextOf;
+  const listSessions = context.sessions?.list;
+  if (
+    context.runtime === undefined ||
+    workspaceContextOf === undefined ||
+    listSessions === undefined
+  ) {
+    throw new ControlError(
+      'CONTEXT_RUNTIME_UNAVAILABLE',
+      '当前宿主未提供上下文用量统计所需的运行时、工作区与会话能力。',
+    );
+  }
+  return {
+    runtime: context.runtime,
+    workspaceContextOf,
+    listSessions,
+  };
+}
+
+async function readRecords(context: PluginControlContext, workspaceId: string, sessionId: string) {
+  const ports = requirePorts(context);
+  const workspace = await ports.workspaceContextOf(workspaceId);
+  if (workspace.workspaceId !== workspaceId) {
+    throw new ControlError(
+      'CONTEXT_WORKSPACE_MISMATCH',
+      '宿主返回的工作区与请求不一致，无法读取上下文用量。',
+    );
+  }
+  const sessions = await ports.listSessions(workspaceId);
+  if (
+    !sessions.some(
+      (candidate) => candidate.workspaceId === workspaceId && candidate.sessionId === sessionId,
+    )
+  ) {
+    throw new ControlError(
+      'CONTEXT_SESSION_NOT_FOUND',
+      '找不到这条会话，或它不属于指定工作区。请刷新会话列表后重试。',
+      { rpcCode: -32602 },
+    );
+  }
+  const session = openSessionContext(workspace, { sessionId });
+  try {
+    return await session.log.records();
+  } finally {
+    session.dispose();
+  }
+}
+
+async function contextUsage(
+  context: PluginControlContext,
+  params: Record<string, unknown>,
 ): Promise<ContextUsageResult> {
-  const records = await readSessionLog(host, input.workspaceId, input.sessionId);
+  const workspaceId = requiredString(params, 'workspaceId');
+  const sessionId = requiredString(params, 'sessionId');
+  const { runtime } = requirePorts(context);
+  const records = await readRecords(context, workspaceId, sessionId);
   const latestModel = latestRecord(records, (event) => event.type === 'run.model');
   const runId = latestModel?.value.type === 'run.model' ? latestModel.value.runId : undefined;
-  const history = deriveMessages(input.sessionId, records, {
+  const history = deriveMessages(sessionId, records, {
     ...(runId === undefined ? {} : { audience: { runId } }),
   });
   const estimated = estimateMessages(
@@ -108,7 +163,7 @@ export async function contextUsage(
   const tools =
     latestTools?.value.type === 'run.tools' ? toolDefinitionTokens(latestTools.value.tools) : 0;
   estimated.totals.tools += tools;
-  const modelDoc = await readModelDoc(host.process.docs);
+  const modelDoc = (await readSystemConfig(runtime.docs)).models;
   const profile = profileOf(
     modelDoc.profiles,
     latestModel?.value.type === 'run.model' ? latestModel.value.profileId : undefined,
@@ -126,3 +181,8 @@ export async function contextUsage(
     parts,
   };
 }
+
+export const contextUsageControl = controlContribution(
+  CONTEXT_USAGE_METHODS,
+  async (context, _method, params) => contextUsage(context, params),
+);

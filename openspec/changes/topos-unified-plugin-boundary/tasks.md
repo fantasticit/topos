@@ -244,6 +244,12 @@
         live/persisted receipt、runtime 撤销穿到 replay/App/UI identity。无 receipt 的旧裸 v1 记录仍保留
         legacy fallback；Core compaction/spill/event、Host/CLI 策略与窗口配置及 App 用量接口仍待迁出，
         因此 3.11d、4.6a、4.6b、6.6 与 9.2 均保持未完成。
+  - [x] 上下文用量已迁入 owner control `context.usage`：模型可见历史、思考重放、同运行工具定义、
+        configured/assumed 窗口与损坏配置降级均由 Context 插件计算；App 只经动态 owner discovery 与
+        `plugin.call` 调用。Host 删除 `session.context-usage`、专用实现及领域行为测试，并把通用插件会话
+        端口收窄为磁盘标识与 live 空会话的轻量合并，不再为一次用量统计触发展示清单。真实 catalog Wire
+        覆盖非空/空会话、跨工作区、停用、撤销及旧 RPC `UNKNOWN_METHOD`。Core compaction/spill/event、
+        Host/CLI 运行配置及 App 用量展示仍待迁出，因此 6.6 保持未完成。
 - [ ] 6.7 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性与禁用回收验证。
 
 ## 7. 其余内置插件迁移
@@ -355,6 +361,10 @@
         仍保持同一份 manifest 事实。本批 descriptor 完整性门禁从 7 个 owner、22 件工具精确缩到
         4 个 owner、16 件工具；旧裸 v1 记录仍保留 legacy fallback，App/Desktop 专用实现仍待迁出，
         因此 3.11d、4.6a、4.6b、7.10 与 9.2 均保持未完成。
+  - [x] Host 内最后一份 Desktop Pet 所有权测试已迁到独立 Acceptance 包，从包外扫描 Host 源码与配置；
+        App fake host 同步删除旧 `desktop.pet.list` 专用拒绝和重复测试，真实 Host Wire 继续保留
+        `UNKNOWN_METHOD` 反证。Host 对该插件的包名/旧方法/实现符号命中归零；App/Desktop 原生实现仍待
+        迁出，因此 7.10 保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
   - [x] 长活双向进程协议已从外部 Agent 插件提升到 `@topos/plugin-node-api`；Host/CLI 的注入口统一改名为领域无关的 `processSupervisor`，外部 Agent 仅兼容转出公共类型。平台所有权门禁新增旧领域命名扫描并由 26 处 Red 收敛到零，四包类型检查通过。实现与作用域回收见后续两项；插件 runtime 仍待迁移，因此 7.11 保持未完成。
   - [x] 后台贡献不再取得可关闭全局资源的 `ProcessSupervisor`，Node API 只暴露当前插件的 `PluginProcessAccess.launch`；Host 为每次启用建立独占进程作用域，停用、重载或收场时先等待服务 disposer，再兜底终止该作用域全部句柄，重新启用不复用旧作用域。两条隔离/重启生命周期红测与既有后台服务回归通过；external-agent 自有 runtime 仍待迁出，因此 7.11 保持未完成。

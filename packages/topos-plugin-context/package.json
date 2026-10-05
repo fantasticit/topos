@@ -48,7 +48,9 @@
           "id": "context"
         }
       ],
-      "controls": [],
+      "controls": [
+        "context.usage"
+      ],
       "surfaces": [],
       "appActions": [],
       "events": [
