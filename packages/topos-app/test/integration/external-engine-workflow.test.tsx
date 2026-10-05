@@ -67,8 +67,14 @@ it('外部目录被宿主拒绝时，原正文和重试所需目录都保留', a
 });
 
 it('从当前输入框选择外部执行者，无主模型也通过原会话提交入口下发正文与目录', async () => {
-  const call = vi.fn(async (method: string) => {
-    if (method === 'external-agent.list') {
+  const call = vi.fn(async (method: string, params?: unknown) => {
+    if (method === 'plugin.list') {
+      return [{ id: '@fixture/external-agent', controls: ['external-agent.list'] }];
+    }
+    if (
+      method === 'plugin.call' &&
+      (params as { readonly method?: string } | undefined)?.method === 'external-agent.list'
+    ) {
       return {
         profiles: [
           { id: 'codex', provider: 'codex', name: 'Codex', command: 'codex', enabled: true },

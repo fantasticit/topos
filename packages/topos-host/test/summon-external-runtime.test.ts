@@ -36,7 +36,11 @@ import type {
   TransportRequest,
   WorkspaceContext,
 } from '@topos/core';
-import { readExternalBinding } from '@topos/plugin-external-agent';
+import {
+  readExternalBinding,
+  readExternalConfig,
+  removeExternalProfile,
+} from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { describe, expect, it } from 'vitest';
 
@@ -570,11 +574,9 @@ describe('召唤：外部运行方式的自建 Agent', () => {
     await withRig(async (rig) => {
       await writeProfile(rig.workspace, EXTERNAL_PROFILE);
       /* 把那一档清空：这正是"用户还没配过任何运行时"的形态。 */
-      const listed = (await rig.call('external-agent.list', {})) as {
-        result: { profiles: readonly { id: string }[] };
-      };
-      for (const profile of listed.result.profiles) {
-        await rig.call('external-agent.remove', { id: profile.id });
+      const listed = await readExternalConfig(rig.host.process.docs);
+      for (const profile of listed.profiles) {
+        await removeExternalProfile(rig.host.process.docs, profile.id);
       }
 
       const reply = await rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id));
