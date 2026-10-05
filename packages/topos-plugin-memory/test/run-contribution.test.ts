@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import plugin from '@/plugin.js';
 import { MEMORY_MODEL_CONTEXT_KEY } from '@/run-contribution.js';
+import { MEMORY_PROMPT_FLAG } from '@/runtime.js';
 
 async function contributionOf(): Promise<PluginRunContribution> {
   let contribution: PluginRunContribution | undefined;
@@ -47,7 +48,9 @@ describe('Memory 模型上下文运行贡献', () => {
     expect(known.extensions?.[MEMORY_MODEL_CONTEXT_KEY]).toEqual({
       contextWindowTokens: 20_000,
     });
+    expect(known.promptFlags).toEqual({ [MEMORY_PROMPT_FLAG]: true });
     expect(unknown.extensions?.[MEMORY_MODEL_CONTEXT_KEY]).toEqual({});
+    expect(unknown.promptFlags).toEqual({ [MEMORY_PROMPT_FLAG]: true });
   });
 
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(

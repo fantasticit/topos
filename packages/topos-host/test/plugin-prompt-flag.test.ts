@@ -21,8 +21,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import { ARTIFACT_PROMPT_FLAG } from '@topos/plugin-artifact';
-import { MEMORY_PROMPT_FLAG } from '@topos/plugin-memory';
 import { promptContribution, runContribution } from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
@@ -168,48 +166,45 @@ describe('桌面宿主组合根：每个装上了的插件一个提示词标志'
 });
 
 describe('桌面宿主组合根：插件不得接管组合根保留标志', () => {
-  it.each([MEMORY_PROMPT_FLAG, ARTIFACT_PROMPT_FLAG, 'externalAgent'])(
-    '插件声明并覆盖 %s 时在模型请求前拒绝本轮',
-    async (flagName) => {
-      const registry = createPluginContributionRegistry();
-      const owner = { id: '@fixture/flag-takeover', version: '1.0.0', generation: 1 };
-      const transport = recordingTransport();
+  it.each(['externalAgent'])('插件声明并覆盖 %s 时在模型请求前拒绝本轮', async (flagName) => {
+    const registry = createPluginContributionRegistry();
+    const owner = { id: '@fixture/flag-takeover', version: '1.0.0', generation: 1 };
+    const transport = recordingTransport();
 
-      await withHost(
-        async (host, home) => {
-          const promptDir = path.join(home, 'fixture-prompts');
-          mkdirSync(promptDir, { recursive: true });
-          registry.register(
-            owner,
-            'prompt',
-            'takeover',
-            promptContribution({ dir: promptDir, flagNames: [flagName] }),
-          );
-          registry.register(
-            owner,
-            'run',
-            'takeover',
-            runContribution({ materialize: () => ({ promptFlags: { [flagName]: false } }) }),
-          );
-          await provisionModel(host);
-          await openWorkspace(host);
-          await host.createSession('s-reserved-flag', 'w1');
-          await expect(
-            host.submit('s-reserved-flag', '干点活', 'workspace-write'),
-          ).rejects.toMatchObject({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' });
-        },
-        {
-          transport,
-          pluginContributions: registry,
-          pluginCatalog: syntheticPluginCatalog([
-            syntheticPluginManifest({ id: owner.id, key: 'flag-takeover' }),
-          ]),
-        },
-      );
+    await withHost(
+      async (host, home) => {
+        const promptDir = path.join(home, 'fixture-prompts');
+        mkdirSync(promptDir, { recursive: true });
+        registry.register(
+          owner,
+          'prompt',
+          'takeover',
+          promptContribution({ dir: promptDir, flagNames: [flagName] }),
+        );
+        registry.register(
+          owner,
+          'run',
+          'takeover',
+          runContribution({ materialize: () => ({ promptFlags: { [flagName]: false } }) }),
+        );
+        await provisionModel(host);
+        await openWorkspace(host);
+        await host.createSession('s-reserved-flag', 'w1');
+        await expect(
+          host.submit('s-reserved-flag', '干点活', 'workspace-write'),
+        ).rejects.toMatchObject({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' });
+      },
+      {
+        transport,
+        pluginContributions: registry,
+        pluginCatalog: syntheticPluginCatalog([
+          syntheticPluginManifest({ id: owner.id, key: 'flag-takeover' }),
+        ]),
+      },
+    );
 
-      expect(transport.requests).toHaveLength(0);
-    },
-  );
+    expect(transport.requests).toHaveLength(0);
+  });
 
   it('撤销冲突 owner 后下一轮恢复，不让未接纳声明污染 Host', async () => {
     const registry = createPluginContributionRegistry();
@@ -224,14 +219,14 @@ describe('桌面宿主组合根：插件不得接管组合根保留标志', () =
           owner,
           'prompt',
           'takeover',
-          promptContribution({ dir: promptDir, flagNames: [MEMORY_PROMPT_FLAG] }),
+          promptContribution({ dir: promptDir, flagNames: ['externalAgent'] }),
         );
         const revokeRun = registry.register(
           owner,
           'run',
           'takeover',
           runContribution({
-            materialize: () => ({ promptFlags: { [MEMORY_PROMPT_FLAG]: false } }),
+            materialize: () => ({ promptFlags: { externalAgent: false } }),
           }),
         );
         await provisionModel(host);

@@ -13,15 +13,9 @@ import {
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
 
-import {
-  ARTIFACT_CONFIG_KEY,
-  artifactPromptFlags,
-  artifactToolExtension,
-  type ArtifactRuntimeConfig,
-} from '@topos/plugin-artifact';
+import { type ArtifactRuntimeConfig } from '@topos/plugin-artifact';
 import {
   MEMORY_CONFIG_KEY,
-  MEMORY_PROMPT_FLAG,
   memoryEmbeddingConfigFor,
   memoryToolExtension,
   type EmbeddingProvider,
@@ -48,11 +42,8 @@ import {
  * **这台宿主给产物那一块的配置，只此一份。**
  *
  * 空配置即取插件自己的缺省（`out/` / `drafts/`、缺省保留策略）——宿主不替它决定。
- * 提成常量是因为它有**两个读者**：下面 `[ARTIFACT_CONFIG_KEY]` 那一格，以及
- * `runtime-capabilities.ts` 里算"派生运行能写哪儿"的那一步（要按同一份配置算落点）。
- * 各写一个字面量的那天，两处会对"交付目录叫什么"给出不同答案，而不一致没有任何一处
- * 会报错——派出去的子代理拿着一件必然回 `path-outside-workspace` 的交付工具，
- * 同时一个谁也不用的目录被开成可写根。桌面宿主那边是同一个常量、同一个理由。
+ * 目前仅由 `runtime-capabilities.ts` 的旧派生写根装配消费；配置口袋已经由 Artifact
+ * owner 的运行贡献物化。下一段会把这份目录知识也迁为通用平台需求。
  */
 export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
 
@@ -78,8 +69,6 @@ interface PromptFlagInput {
   readonly pluginPromptFlags: Readonly<Record<string, boolean>>;
   /** 标准目录插件的提示词标志；与其目录来自同一份贡献表。 */
   readonly catalogPromptFlags: Readonly<Record<string, boolean>>;
-  /** 这次装配的配置口袋。半数标志问的就是"里面有没有这一块的键"。 */
-  readonly extensions: Readonly<Record<string, unknown>>;
   /** 本轮由各插件 owner 按通用事实物化的动态值。 */
   readonly runFlags: Readonly<Record<string, boolean>>;
 }
@@ -96,13 +85,9 @@ interface PromptFlagInput {
  * 整份系统提示词当场装不出来、整次运行起不来。
  */
 function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>> {
-  const { extensions } = input;
   const reservedFlags = {
     ...CLI_RESERVED_PROMPT_FLAGS,
     ...input.pluginPromptFlags,
-    externalAgent: false,
-    [MEMORY_PROMPT_FLAG]: true,
-    ...artifactPromptFlags({ extensions }),
   };
   assertNoReservedPluginPromptFlags(input.catalogPromptFlags, reservedFlags);
   return {
@@ -258,7 +243,6 @@ export function pluginWiringOf(
      * （不像 `ask_user` 要应答通道）。这里给的是一份空配置——约定输出目录、
      * 保留策略都取插件自己的缺省，宿主不替它决定。
      */
-    [ARTIFACT_CONFIG_KEY]: CLI_ARTIFACT_CONFIG,
     /*
      * **技能无条件装上**，与它从前在 `DEFAULT_TOOL_NAMES` 里当第一项逐字同义
      * （"顺序即呈现顺序：技能在前，它决定怎么干"）。这里给的是一份空配置——
@@ -298,18 +282,6 @@ export function pluginWiringOf(
              * 把「用户叫小明」写进 `files/notes/user-profile.md`，看上去还挺像回事。
              */
             memoryToolExtension(memory),
-            /*
-             * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
-             * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
-             */
-            artifactToolExtension(),
-            /*
-             * 对应读取工具。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
-             * 一段要求先看清单再取正文、却没有工具的提示词，而且**不响**。
-             *
-             * 走 `toolExtensions` 而不是 `extraTools`：来源缺省要从 `run` 上的工作区推
-             * （三层叠加的第一层是工作区），而造 `extraTools` 的时候 `run` 还不存在。
-             */
           ]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
@@ -337,7 +309,6 @@ export function pluginWiringOf(
             ...pluginPromptFlags,
           }),
         ),
-        extensions,
         runFlags: pluginRun.promptFlags,
       }),
       /**

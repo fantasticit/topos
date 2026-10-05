@@ -1,6 +1,7 @@
-import type { PluginRegistrar } from '@topos/plugin-node-api';
+import type { PluginRegistrar, PluginRunContribution } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 import plugin from '@/plugin.js';
+import { ARTIFACT_CONFIG_KEY, ARTIFACT_PROMPT_FLAG } from '@/runtime.js';
 
 describe('产物插件入口', () => {
   it('显式注册工具、提示词、命令与收录拦截器', async () => {
@@ -23,6 +24,31 @@ describe('产物插件入口', () => {
       ['cli-command', 'artifact'],
       ['cli-command', 'library'],
       ['interceptor', 'output-collector'],
+      ['run', 'artifact-runtime'],
     ]);
+  });
+
+  it('由 owner 的运行贡献开启自己的提示词标志', async () => {
+    let contribution: PluginRunContribution | undefined;
+    const register = vi.fn((kind: string, id: string, value: unknown) => {
+      if (kind === 'run' && id === 'artifact-runtime') {
+        contribution = value as PluginRunContribution;
+      }
+    });
+    await plugin.activate({ register } as unknown as PluginRegistrar);
+
+    expect(contribution).toBeDefined();
+    const materialized = await contribution?.materialize({
+      workspace: {} as never,
+      experts: {} as never,
+      expertPackages: [],
+      model: {},
+      policy: {},
+    });
+    expect(materialized).toMatchObject({
+      extensions: { [ARTIFACT_CONFIG_KEY]: {} },
+      promptFlags: { [ARTIFACT_PROMPT_FLAG]: true },
+      optionalExpertToolNames: ['artifact_publish', 'artifact_draft'],
+    });
   });
 });

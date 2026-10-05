@@ -1,7 +1,5 @@
 import { pluginPromptFlag, type PromptDirectory } from '@topos/core';
 import type { PluginCommandSource } from '@topos/core/plugin-commands';
-import { ARTIFACT_PROMPT_FLAG } from '@topos/plugin-artifact';
-import { MEMORY_PROMPT_FLAG } from '@topos/plugin-memory';
 import {
   assertNoReservedPluginPromptFlags,
   materializePluginPromptFlagDeclarations,
@@ -15,8 +13,6 @@ export interface PromptProjection {
 }
 
 export const CLI_RESERVED_PROMPT_FLAGS: Readonly<Record<string, boolean>> = Object.freeze({
-  [ARTIFACT_PROMPT_FLAG]: false,
-  [MEMORY_PROMPT_FLAG]: false,
   externalAgent: false,
 });
 

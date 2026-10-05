@@ -243,7 +243,12 @@
         Context 的 1M 假定值。Host/CLI 已删除 `MemoryConfig.contextWindowTokens` 专用写入；真实两端 Wire
         均验证 20K 窗口落成 1000 预算、未知窗口落成 1024，且移除 Memory run contribution 后平台不会
         静态复活 20K 窗口。Core event/projector/scope path、Host 模型端口/后台整理与持久化组合、App
-        页面/store、其余 CLI/Host prompt/config 及 Desktop 产物引用仍待迁出，因此 6.5 保持未完成。
+        页面/store、其余 CLI/Host config 及 Desktop 产物引用仍待迁出，因此 6.5 保持未完成。
+  - [x] Memory 提示词动态标志已由自己的 prompt contribution 声明，并由同一 owner 的 run
+        contribution 赋真；Host/CLI 不再 import 或静态保留 `MEMORY_PROMPT_FLAG`，owner 缺席或撤销后
+        标志不会被平台复活。真实 registry Wire 覆盖启用与撤销，删除 owner 声明后精确以
+        `PLUGIN_RUN_PROMPT_FLAG_UNDECLARED` 变红。Host 模型端口、后台整理/持久化、App 页面与其余配置
+        仍待迁出，因此 6.5 保持未完成。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
   - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
         `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，
@@ -269,6 +274,12 @@
         `blob_read` fallback，只合并 catalog/run contribution；owner 单测与真实 Host/CLI Wire 覆盖已知/
         未知/损坏窗口、自动压缩开关、假定值来源以及模型切换。Core compaction/spill/event、App 用量展示与
         平台历史测试引用仍待迁出，因此 6.6 保持未完成。
+  - [x] 专家白名单中的 `blob_read` 已迁回 Context owner：run contribution 通过通用
+        `optionalExpertToolNames` 追加工具，Core 删除 `CONTEXT_TOOL_NAMES` / `ContextToolName` 与专用豁免，
+        只合并平台无关的可选工具表。真实 Host/CLI catalog Wire 均验证 owner 存在时有、空 catalog 缺席时无；
+        删除 owner 声明后精确 1 条变红，Core 静态门禁阻止旧特判回流。Context 当前为 pinned capability，
+        因此反向验收使用真实缺席而不伪造可停用语义。Core 的 Context 专用拦截器座次/回放投影与 App
+        用量、压力和诊断展示仍待迁出，因此 6.6 保持未完成。
 - [ ] 6.7 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性与禁用回收验证。
 
 ## 7. 其余内置插件迁移
@@ -290,6 +301,12 @@
         `artifact_search` 调用验证 live/persisted receipt、runtime 撤销、replay/App/UI identity。无 receipt 的
         旧裸 v1 记录仍保留四项 legacy fallback；Core artifact/library 类型与 scope path、Host/CLI 运行配置、
         App 卡片/页面/DTO 及平台测试仍待迁出，因此 3.11d、4.6a、4.6b、7.1 与 9.2 均保持未完成。
+  - [x] Artifact manifest 新增 `artifact-runtime` run contribution；同一 owner 的 prompt contribution
+        声明 `artifacts` 动态标志，运行贡献原子物化缺省配置、标志和 `artifact_publish` / `artifact_draft`
+        两件专家可选工具。Host/CLI 删除静态配置口袋、工具 fallback 与提示词标志，Host 专家缺省也不再
+        import Artifact。真实 registry Wire 覆盖启用、撤销和无静态复活；删除 prompt 声明后精确以
+        `PLUGIN_RUN_PROMPT_FLAG_UNDECLARED` 变红。派生写根、Host external-agent 文件集成、App/CLI 展示与
+        Core 冻结协议兼容仍待迁出，因此 7.1 保持未完成。
 - [x] 7.2 迁移 `@topos/plugin-skill`。
   - [x] CLI 的 `skill list/add/remove` 已由插件 manifest 与 `cli-command` 贡献拥有；CLI 参数联合、分派分支、帮助文案和实现文件已删除。真实 catalog 纵切 2 条通过；把贡献类型改坏并重建后纵切红 1 条，逐字节恢复后转绿。其余 host/app/CLI 运行装配与界面仍待迁出，因此本项保持未完成。
   - [x] Skill 的标准运行装配已改由目录贡献自给：工具贡献不再要求组合根注入 `SKILL_CONFIG_KEY`，动态提示词变量和命令名称保留由通用物化器按工作区合并，安装后的目录刷新走通用平台资源。CLI 已删除 Skill 工具、提示词、变量、三层来源与 `TOPOS_SKILL_INSTALL` 接线；Host 已删除 `skill_install` 构造与同名环境开关。官方插件验收 25 文件 125 条、Host 282 文件 1630 条通过。Host 的专家包技能叠加、控制面与 App 页面仍待物理迁出。

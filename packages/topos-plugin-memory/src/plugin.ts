@@ -1,4 +1,5 @@
 import {
+  promptContribution,
   runInterceptorContribution,
   toolExtensionContribution,
   type PluginRegistrar,
@@ -10,6 +11,7 @@ import { MEMORY_CONTEXT_EVENT, projectMemoryContext } from './events.js';
 import type { MemoryContextEvent } from './events.js';
 import { memoryPromptDir } from './index.js';
 import { MEMORY_RUN_INTERCEPTORS, memoryToolExtension } from './register.js';
+import { MEMORY_PROMPT_FLAG } from './runtime.js';
 import { MEMORY_TOOL_NAMES } from './repository-tools.js';
 import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 import { memoryProposalWorkExecutorProvider } from './work-executor.js';
@@ -22,7 +24,11 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const toolId of MEMORY_TOOL_NAMES) {
       registrar.register('tool', toolId, tools);
     }
-    registrar.register('prompt', 'memory', memoryPromptDir());
+    registrar.register(
+      'prompt',
+      'memory',
+      promptContribution({ ...memoryPromptDir(), flagNames: [MEMORY_PROMPT_FLAG] }),
+    );
     registrar.register(
       'event',
       MEMORY_CONTEXT_EVENT,

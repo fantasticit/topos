@@ -54,7 +54,7 @@ import type { RunContext } from './run.js';
 import { createToolSuite, type ToolSuite, type ToolSuiteConfig } from './tools.js';
 import { instantiateExpertTools, personaOverrideOf } from '../expert/index.js';
 import type { AgentDefinition } from '../expert/index.js';
-import { CONTEXT_TOOL_NAMES, type Tool } from '../tools/index.js';
+import type { Tool } from '../tools/index.js';
 
 import { assembleAgentPrompt } from './prompt-sections.js';
 import { promptFlagsOf } from './prompt-flags.js';
@@ -69,7 +69,7 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly retry?: RetryOptions | undefined;
   /**
    * 模型请求的限流闸。**不给即不限流**（撞了仍走重试，行为与从前一字不差）——
-   * 本包不猜额度，理由与上下文上限一字不差（那一条现在住在 `@topos/plugin-context`）：不同端点、
+   * 本包不猜额度，理由与模型上下文上限一字不差：不同端点、
    * 不同套餐的 RPM 不同，且只写在各家文档里，猜出来的表换端点那天会静默过期。
    *
    * 收的是**一个实例**而不是一个数字，这一点是整条机制的要害：额度是端点上的一份
@@ -514,21 +514,7 @@ function finalizeAgentTools(
   return Object.freeze([...finalized]);
 }
 
-/**
- * 按专家白名单裁最终工具表。没给白名单（父代理那一档）就原样返回。
- *
- * **上下文回读是唯一的豁免**，而且必须是豁免：`blob_read` 装不装取决于**部署方**
- * 开没开溢出（`contextTools` 的门是 `spill === false`），而 `resolveExpertConfig`
- * 对未注册的工具名是**抛错**不是过滤——于是专家配置里写上它，在关掉溢出的部署里
- * 整个专家当场解析失败。也就是说专家**没有办法安全地声明它**，按白名单裁掉就等于
- * 「谁都别想读回自己被换走的输出」，而溢出是默认开着的。
- *
- * 它也确实不给任何新能力：读回的是这次运行自己产出、被策略换成预览的那段内容，
- * 白名单里的工具本来就已经把它拿到过一次。
- *
- * **豁免只此一处、且点名**——原来那个缺口正是"没点名的豁免"：白名单只裁了第一个槽，
- * 其余八类顺带全被放行，而没有任何地方写着它们被放行了。
- */
+/** 按专家白名单裁最终工具表。没给白名单（父代理那一档）就原样返回。 */
 function expertScoped(
   suite: ToolSuite,
   toolNames: readonly string[] | undefined,
@@ -541,11 +527,7 @@ function expertScoped(
   const optional = (optionalToolNames ?? []).filter(
     (name) => available.has(name) && !toolNames.includes(name),
   );
-  const allowed = [
-    ...toolNames,
-    ...optional,
-    ...CONTEXT_TOOL_NAMES.filter((name) => !toolNames.includes(name) && !optional.includes(name)),
-  ];
+  const allowed = [...toolNames, ...optional];
   return Object.freeze({
     ...suite,
     tools: instantiateExpertTools({ toolNames: allowed }, suite.tools),

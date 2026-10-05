@@ -23,8 +23,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { defaultWritableRootsFor } from '@topos/core/deploy';
-import { ARTIFACT_PROMPT_FLAG } from '@topos/plugin-artifact';
-import { MEMORY_PROMPT_FLAG } from '@topos/plugin-memory';
 import {
   capturePluginContributionGenerationSnapshot,
   createPluginContributionRegistry,
@@ -171,46 +169,43 @@ describe('命令行把派生运行的可写根递了下去', () => {
     expect(await disabledCatalogToolExtensionCount()).toBe(0);
   });
 
-  it.each([MEMORY_PROMPT_FLAG, ARTIFACT_PROMPT_FLAG, 'externalAgent'])(
-    '插件声明并覆盖组合根保留标志 %s 时拒绝本轮',
-    async (flagName) => {
-      const { made, env } = home();
-      const registry = createPluginContributionRegistry();
-      const owner = { id: '@fixture/flag-takeover', version: '1.0.0', generation: 1 };
-      registry.register(
-        owner,
-        'prompt',
-        'takeover',
-        promptContribution({ dir: '/tmp/flag-takeover', flagNames: [flagName] }),
-      );
-      const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
-        userId: 'local',
-        workspaceId: 'default',
-        createIfMissing: true,
-        pluginContributions: registry,
-      });
+  it.each(['externalAgent'])('插件声明并覆盖组合根保留标志 %s 时拒绝本轮', async (flagName) => {
+    const { made, env } = home();
+    const registry = createPluginContributionRegistry();
+    const owner = { id: '@fixture/flag-takeover', version: '1.0.0', generation: 1 };
+    registry.register(
+      owner,
+      'prompt',
+      'takeover',
+      promptContribution({ dir: '/tmp/flag-takeover', flagNames: [flagName] }),
+    );
+    const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
+      userId: 'local',
+      workspaceId: 'default',
+      createIfMissing: true,
+      pluginContributions: registry,
+    });
 
-      expect(() =>
-        pluginWiringOf(
-          workspace,
-          undefined,
-          {
-            extensions: {},
-            promptVars: {},
-            promptFlags: { [flagName]: false },
-            optionalExpertToolNames: [],
-          },
-          [],
-          { modelBindings: { resolve: () => undefined } },
-          {},
-          undefined,
-          registry,
-          new Set([owner.id]),
-          workspaceCatalogPromptProjection(workspace),
-        ),
-      ).toThrow(expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }));
-    },
-  );
+    expect(() =>
+      pluginWiringOf(
+        workspace,
+        undefined,
+        {
+          extensions: {},
+          promptVars: {},
+          promptFlags: { [flagName]: false },
+          optionalExpertToolNames: [],
+        },
+        [],
+        { modelBindings: { resolve: () => undefined } },
+        {},
+        undefined,
+        registry,
+        new Set([owner.id]),
+        workspaceCatalogPromptProjection(workspace),
+      ),
+    ).toThrow(expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }));
+  });
 
   it('同一工作区撤销冲突 owner 后下一轮恢复，不让未接纳声明污染快照', async () => {
     const { made, env } = home();
@@ -220,7 +215,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
       owner,
       'prompt',
       'takeover',
-      promptContribution({ dir: '/tmp/flag-revoked', flagNames: [MEMORY_PROMPT_FLAG] }),
+      promptContribution({ dir: '/tmp/flag-revoked', flagNames: ['externalAgent'] }),
     );
     const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
       userId: 'local',
@@ -245,12 +240,12 @@ describe('命令行把派生运行的可写根递了下去', () => {
         workspaceCatalogPromptProjection(workspace),
       );
 
-    expect(() => wiring({ [MEMORY_PROMPT_FLAG]: false })).toThrow(
+    expect(() => wiring({ externalAgent: false })).toThrow(
       expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }),
     );
     revoke();
 
-    expect(wiring({}, new Set()).promptContext?.flags?.[MEMORY_PROMPT_FLAG]).toBe(true);
+    expect(wiring({}, new Set()).promptContext?.flags?.externalAgent).toBe(false);
   });
 
   it('残留 Team 配置不能让 enabled 集合已排除的 owner 复活四个投影面', async () => {

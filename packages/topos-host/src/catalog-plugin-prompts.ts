@@ -1,6 +1,4 @@
 import { pluginPromptFlag, type PromptDirectory } from '@topos/core';
-import { ARTIFACT_PROMPT_FLAG } from '@topos/plugin-artifact';
-import { MEMORY_PROMPT_FLAG } from '@topos/plugin-memory';
 import {
   assertNoReservedPluginPromptFlags,
   materializePluginPromptFlagDeclarations,
@@ -37,8 +35,6 @@ interface CatalogPromptProjection {
 const retainedFlagOwners = new WeakMap<ToposHost, Map<string, string>>();
 
 export const HOST_RESERVED_PROMPT_FLAGS: Readonly<Record<string, boolean>> = Object.freeze({
-  [ARTIFACT_PROMPT_FLAG]: false,
-  [MEMORY_PROMPT_FLAG]: false,
   externalAgent: false,
 });
 

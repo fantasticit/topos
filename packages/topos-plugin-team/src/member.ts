@@ -336,7 +336,7 @@ async function executionFor(
 /**
  * 成员**永远拿得到**的那几个工具，不受专家白名单裁剪。
  *
- * **点名的豁免，且只此一处**（与 `agent.ts` 的 `CONTEXT_TOOL_NAMES` 同一形状）。
+ * **点名的豁免，且只此一处**。
  * 理由不是"黑板很重要"，而是**专家没有办法安全地声明它**：黑板两件套只在
  * `config.team !== undefined` 时才注册（`composition/tools.ts` 的 `teamTools`），
  * 而 `resolveExpertConfig` 对未注册的工具名是**抛错**不是过滤——一份写了

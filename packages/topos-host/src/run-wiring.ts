@@ -38,16 +38,10 @@ import {
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
 import {
-  ARTIFACT_CONFIG_KEY,
-  artifactPromptFlags,
-  artifactToolExtension,
-} from '@topos/plugin-artifact';
-import {
   MEMORY_CONFIG_KEY,
   MEMORY_EMBEDDING_MODEL_SLOT,
   MEMORY_ORGANIZER_MODEL_SLOT,
   MEMORY_ORGANIZER_PROMPT_FILE,
-  MEMORY_PROMPT_FLAG,
   createMemoryOrganizer,
   memoryEmbeddingConfigFor,
   memoryToolExtension,
@@ -75,7 +69,7 @@ import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
 import { pluginIdsForEnabledCapabilities } from './enabled-plugin-set.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
-import { derivedWritableRootsOf, HOST_ARTIFACT_CONFIG } from './derived-writable-roots.js';
+import { derivedWritableRootsOf } from './derived-writable-roots.js';
 import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
 import {
@@ -451,7 +445,6 @@ function extensionsOf(
      * 而那边仍按缺省算——派出去的成员拿着一件必然回 `path-outside-workspace` 的交付工具，
      * 同时一个谁也不用的目录被开成可写根。
      */
-    [ARTIFACT_CONFIG_KEY]: HOST_ARTIFACT_CONFIG,
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
     [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic?: string) => input.host.emitCatalog(topic) },
@@ -460,7 +453,6 @@ function extensionsOf(
 
 /** 提示词标志：**每一条都由拥有它的那个包翻译**，这里只负责并起来。 */
 function promptFlagsOf(
-  extensions: Record<string, unknown>,
   /**
    * 三方内核插件那一批：**每个真的装上了的插件一个**（`kernelPluginPromptFlagsOf`）。
    *
@@ -479,8 +471,6 @@ function promptFlagsOf(
   const reservedFlags = {
     ...HOST_RESERVED_PROMPT_FLAGS,
     ...pluginFlags,
-    [MEMORY_PROMPT_FLAG]: true,
-    ...artifactPromptFlags({ extensions }),
   };
   assertNoReservedPluginPromptFlags(catalogFlags, reservedFlags);
   return {
@@ -625,16 +615,7 @@ async function pluginWiringOf(
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
     toolExtensions: [
-      ...(catalog.catalogActive
-        ? []
-        : [
-            memoryToolExtension(memory),
-            /*
-             * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
-             * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
-             */
-            artifactToolExtension(),
-          ]),
+      ...(catalog.catalogActive ? [] : [memoryToolExtension(memory)]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
        * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
@@ -657,7 +638,6 @@ async function pluginWiringOf(
     extensions,
     promptContext: {
       flags: promptFlagsOf(
-        extensions,
         pluginFlags,
         catalogPluginPromptsOf(
           input.host,

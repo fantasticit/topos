@@ -8,6 +8,7 @@ describe('产物插件清单', () => {
     const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
     const manifest = JSON.parse(text).toposPlugin as {
       readonly declares: {
+        readonly runs: readonly { readonly id: string }[];
         readonly tools: readonly {
           readonly id: string;
           readonly title?: string;
@@ -29,5 +30,6 @@ describe('产物插件清单', () => {
       { id: 'artifact_search', complete: true },
       { id: 'artifact_read', complete: true },
     ]);
+    expect(manifest.declares.runs).toEqual([{ id: 'artifact-runtime' }]);
   });
 });

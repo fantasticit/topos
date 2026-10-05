@@ -122,6 +122,27 @@ async function sectionsOf(env: Readonly<Record<string, string>>): Promise<readon
 }
 
 describe('缺省装配：五块能力都在模型手上', () => {
+  it('Context owner 存在时把回读工具交给真实 CLI 运行', async () => {
+    const temp = home();
+
+    const { model } = await runOnce(temp);
+
+    expect(toolNames(model)).toContain('blob_read');
+  });
+
+  it('Context owner 缺席时 CLI 没有静态回退复活回读工具', async () => {
+    const withoutContext = await createOfficialPluginRuntimeFixture([]);
+    try {
+      const temp = home();
+
+      const { model } = await runOnce(temp, {}, withoutContext.registry);
+
+      expect(toolNames(model)).not.toContain('blob_read');
+    } finally {
+      await withoutContext.revoke();
+    }
+  });
+
   it('workflow_list 读取工作区真实模板，并把名字写进下一轮模型历史', async () => {
     const temp = home();
     const env = temp.env();

@@ -33,10 +33,8 @@
  *
  * ## 输出不在这里截断
  *
- * 与所有工具同规矩：**一律返回全文**，超阈时改写成预览是 `tools.post-execute` 上那条
- * 溢出策略的事（`@topos/plugin-context` 的 `spill-policy.ts`）。于是长驻进程那段可能
- * 很长的日志，与命令输出走的是**同一条**溢出路径与同一个 `blob_read` 回读口——
- * 这正是"别另起一套"。
+ * 与所有工具同规矩：**一律返回全文**，是否在 `tools.post-execute`
+ * 改写由运行期拦截器决定。长驻进程不自建截断或回读机制。
  */
 import type {
   BackgroundProcesses,

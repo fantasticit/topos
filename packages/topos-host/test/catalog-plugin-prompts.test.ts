@@ -113,7 +113,7 @@ describe('插件提示词目录投影', () => {
     const plugin = { id: '@fixture/conflicting', version: '1.0.0', generation: 1 };
     const revoke = registry.register(plugin, 'prompt', 'conflicting', {
       dir: '/fixture/conflicting',
-      flagNames: ['memory'],
+      flagNames: ['externalAgent'],
     });
     const host = { pluginContributions: registry } as unknown as ToposHost;
     installPluginCatalog(
@@ -126,7 +126,7 @@ describe('插件提示词目录投影', () => {
     );
     revoke();
 
-    expect(catalogPluginPromptsOf(host, new Set()).flags).not.toHaveProperty('memory');
+    expect(catalogPluginPromptsOf(host, new Set()).flags).not.toHaveProperty('externalAgent');
   });
 
   it('catalog 不可用 owner 的非法声明不影响活动 owner', () => {

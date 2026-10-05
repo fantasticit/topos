@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { contextRunContribution } from '@/run-contribution.js';
-import { ASSUMED_CONTEXT_WINDOW, CONTEXT_CONFIG_KEY, CONTEXT_PROMPT_FLAG } from '@/index.js';
+import {
+  ASSUMED_CONTEXT_WINDOW,
+  BLOB_READ_TOOL_NAME,
+  CONTEXT_CONFIG_KEY,
+  CONTEXT_PROMPT_FLAG,
+} from '@/index.js';
 
 function runContext(
   contextWindowTokens: number | undefined,
@@ -18,6 +23,12 @@ function runContext(
 }
 
 describe('Context owner 运行贡献', () => {
+  it('把回读工具声明为专家可选能力', async () => {
+    const materialized = await contextRunContribution().materialize(runContext(200_000, true));
+
+    expect(materialized.optionalExpertToolNames).toEqual([BLOB_READ_TOOL_NAME]);
+  });
+
   it.each([
     { policy: true, mode: 'auto' },
     { policy: false, mode: 'notify' },

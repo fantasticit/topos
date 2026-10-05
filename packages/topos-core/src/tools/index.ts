@@ -73,8 +73,8 @@ export { defaultToolNamesFor } from './registry.js';
 export { createPowerShellTool } from './bash.js';
 export { createWorkspaceSearchEngine } from './search-fs.js';
 
-export type { ContextToolName, DefaultToolName, DefaultToolsOptions } from './registry.js';
-export { CONTEXT_TOOL_NAMES, DEFAULT_TOOL_NAMES, createDefaultTools } from './registry.js';
+export type { DefaultToolName, DefaultToolsOptions } from './registry.js';
+export { DEFAULT_TOOL_NAMES, createDefaultTools } from './registry.js';
 
 /*
  * 长驻进程：注册表 + 两个配套工具。**注册表按会话建**（宿主那边有池子），
@@ -108,13 +108,6 @@ export { BACKGROUND_TOOL_NAMES, createBackgroundTools } from './background-tools
  * 团队两套（黑板 / 管理面）、子代理三件套、工作项四件套**分别搬去了
  * `@topos/plugin-team` / `-subagent` / `-work`**，装配一律走 `toolExtensions`。
  * core 因此不再认识 `WorkStore`、`Blackboard`、`SubagentRegistry` 这几个类型。
- */
-
-/*
- * 溢出内容的回读（`blob_read`）**搬去了 `@topos/plugin-context`**：它与产生溢出的
- * 那条策略是同一块能力的两半，分开住等于让"截断了"与"读得回来"由两个包各自决定。
- * 名字仍留在 `CONTEXT_TOOL_NAMES` 里——那张表回答的是"专家白名单要放行谁"，
- * 是 core 的判定，与谁实现它无关。
  */
 
 /*

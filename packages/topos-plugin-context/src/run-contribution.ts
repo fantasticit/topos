@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
 
+import { BLOB_READ_TOOL_NAME } from './blob-read.js';
 import { ASSUMED_CONTEXT_WINDOW } from './context-usage-control.js';
 import { CONTEXT_CONFIG_KEY, CONTEXT_PROMPT_FLAG, type ContextConfig } from './runtime.js';
 
@@ -26,6 +27,7 @@ export function contextRunContribution(): PluginRunContribution {
       return {
         extensions: { [CONTEXT_CONFIG_KEY]: config },
         promptFlags: { [CONTEXT_PROMPT_FLAG]: automatic },
+        optionalExpertToolNames: [BLOB_READ_TOOL_NAME],
       };
     },
   });

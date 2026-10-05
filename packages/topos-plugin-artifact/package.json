@@ -113,6 +113,11 @@
         }
       ],
       "backgroundServices": [],
+      "runs": [
+        {
+          "id": "artifact-runtime"
+        }
+      ],
       "providedSlots": [],
       "consumedSlots": []
     }

@@ -1,5 +1,7 @@
 import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
 
+import { MEMORY_PROMPT_FLAG } from './runtime.js';
+
 /** Memory owner 在运行期保存主模型真实窗口的内部配置口袋。 */
 export const MEMORY_MODEL_CONTEXT_KEY = 'topos.memory.model';
 
@@ -22,6 +24,7 @@ export function memoryModelRunContribution(): PluginRunContribution {
             contextWindowTokens === undefined ? {} : { contextWindowTokens },
           ),
         },
+        promptFlags: { [MEMORY_PROMPT_FLAG]: true },
       };
     },
   });

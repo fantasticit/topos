@@ -154,12 +154,7 @@ describe('专家白名单管住最终工具表', () => {
     const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY);
     const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
 
-    /*
-     * `blob_read` 那条**点名的豁免**（`expertScoped` 里的 `CONTEXT_TOOL_NAMES`）
-     * 还在，但它现在只是一句放行：工具本身随溢出一起搬去了 `@topos/plugin-context`，
-     * 由那个包经 `toolExtensions` 贡献。core 单独跑时父代理手里就没有它，
-     * 裁剪的入参里没有的东西自然不会出现在子代理手里。
-     */
+    // 本用例没有 owner 贡献的专家可选工具，因此最终表只剩显式白名单。
     expect(names).toEqual(['Read']);
   });
 

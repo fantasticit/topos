@@ -1,4 +1,5 @@
 import {
+  promptContribution,
   runInterceptorContribution,
   toolExtensionContribution,
   type PluginRegistrar,
@@ -6,10 +7,11 @@ import {
 } from '@topos/plugin-node-api';
 
 import { ARTIFACT_RUN_INTERCEPTOR } from './register.js';
-import { artifactPromptDir, artifactToolExtension } from './runtime.js';
+import { ARTIFACT_PROMPT_FLAG, artifactPromptDir, artifactToolExtension } from './runtime.js';
 import { ARTIFACT_TOOL_NAMES } from './tools/index.js';
 import { ARTIFACT_CONTROL_METHODS, artifactControl } from './node/control.js';
 import { artifactCliCommand, libraryCliCommand } from './node/cli-command.js';
+import { artifactRunContribution } from './run-contribution.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -17,7 +19,11 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const toolId of ARTIFACT_TOOL_NAMES) {
       registrar.register('tool', toolId, tools);
     }
-    registrar.register('prompt', 'artifacts', artifactPromptDir());
+    registrar.register(
+      'prompt',
+      'artifacts',
+      promptContribution({ ...artifactPromptDir(), flagNames: [ARTIFACT_PROMPT_FLAG] }),
+    );
     for (const method of ARTIFACT_CONTROL_METHODS) {
       registrar.register('control', method, artifactControl);
     }
@@ -28,6 +34,7 @@ const plugin: ToposPluginModule = Object.freeze({
       ARTIFACT_RUN_INTERCEPTOR.id,
       runInterceptorContribution(ARTIFACT_RUN_INTERCEPTOR),
     );
+    registrar.register('run', 'artifact-runtime', artifactRunContribution());
   },
 });
 

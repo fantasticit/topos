@@ -14,6 +14,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY } from '@topos/plugin-team';
 import { WORKFLOW_FILE_NAME, workflowRootOf } from '@topos/plugin-workflow/node';
 
@@ -139,6 +140,33 @@ async function toolsSeenByModel(
   return ((await requestSeenByModel(before, env))?.tools ?? []).map((tool) => tool.name);
 }
 
+/** 用真实 Host 组合根跑一次空插件目录，排除任何静态回退。 */
+async function toolsSeenWithoutPluginCatalog(): Promise<readonly string[]> {
+  const transport = recordingTransport();
+  await withHost(
+    async (host) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      await host.createSession('s-no-plugins', 'w1');
+      await host.submit('s-no-plugins', '干点活', 'workspace-write');
+      await new Promise<void>((resolve) => {
+        const stop = host.onEnvelope((envelope) => {
+          if (envelope.type === 'status' && envelope.phase === 'idle') {
+            stop();
+            resolve();
+          }
+        });
+      });
+    },
+    {
+      transport,
+      pluginCatalog: [],
+      pluginContributions: createPluginContributionRegistry(),
+    },
+  );
+  return (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
+}
+
 /**
  * 那一份请求里的**系统消息正文**。
  *
@@ -152,6 +180,14 @@ async function systemSeenByModel(before?: (host: ToposHost) => Promise<void>): P
 }
 
 describe('盘上那份能力块偏好真的进装配', () => {
+  it('Context owner 启用时把回读工具交给真实 Host 运行', async () => {
+    expect(await toolsSeenByModel()).toContain('blob_read');
+  });
+
+  it('Context owner 缺席时 Host 没有静态回退复活回读工具', async () => {
+    expect(await toolsSeenWithoutPluginCatalog()).not.toContain('blob_read');
+  });
+
   it('Workflow owner 从工作区物化 source，workflow_list 结果进入模型历史', async () => {
     const transport = workflowListTransport();
     await runWithTransport(transport, async (host) => {
