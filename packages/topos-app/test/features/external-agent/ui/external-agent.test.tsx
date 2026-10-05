@@ -8,8 +8,31 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 afterEach(cleanup);
 
+const CONTROL_OWNER = '@fixture/external-agent';
+const CONTROL_METHODS = [
+  'external-agent.list',
+  'external-agent.upsert',
+  'external-agent.remove',
+] as const;
+
+function ownerCall(catalog: unknown) {
+  return vi.fn(async (method: string, params?: unknown) => {
+    if (method === 'plugin.list') {
+      return [{ id: CONTROL_OWNER, controls: [...CONTROL_METHODS] }];
+    }
+    if (method === 'plugin.call') {
+      const request = params as { readonly method: string };
+      return request.method === 'external-agent.list' ? catalog : { state: 'ready' };
+    }
+    if (method === 'external-agent.check') {
+      return { state: 'ready' };
+    }
+    throw new Error(`非预期调用：${method}`);
+  });
+}
+
 it('独立会话不可提交已检测不兼容的引擎，但可返回内置引擎', async () => {
-  const call = vi.fn().mockResolvedValue({
+  const call = ownerCall({
     profiles: [profile],
     checks: [{ profileId: 'codex', state: 'incompatible' }],
   });
@@ -30,9 +53,7 @@ it('独立会话不可提交已检测不兼容的引擎，但可返回内置引�
 
 const profile = { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true };
 function fixture() {
-  const call = vi.fn(async (method: string) =>
-    method === 'external-agent.list' ? { profiles: [profile] } : { state: 'ready' },
-  );
+  const call = ownerCall({ profiles: [profile] });
   return { call, port: createExternalAgentPort({ call } as unknown as HostBridge)! };
 }
 it('选择外部引擎时提交明确的档案、目录和首条任务', async () => {
@@ -59,11 +80,15 @@ it('配置页检查并保存程序路径和可选模型，未收集模型密钥'
   fireEvent.change(screen.getByLabelText('Codex 模型'), { target: { value: 'local-model' } });
   await userEvent.click(screen.getByRole('button', { name: '保存 Codex 配置' }));
   await waitFor(() =>
-    expect(call).toHaveBeenCalledWith('external-agent.upsert', {
-      profile: {
-        ...profile,
-        command: 'D:/Tools/codex.exe',
-        model: 'local-model',
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: CONTROL_OWNER,
+      method: 'external-agent.upsert',
+      params: {
+        profile: {
+          ...profile,
+          command: 'D:/Tools/codex.exe',
+          model: 'local-model',
+        },
       },
     }),
   );
@@ -76,13 +101,17 @@ it('已有配置可添加Gemini档案并选择，模型沿用CLI配置', async (
   const view = render(<ExternalAgentCenter port={port} />);
   await userEvent.click(await screen.findByRole('button', { name: '恢复 Gemini CLI 档案' }));
   await waitFor(() =>
-    expect(call).toHaveBeenCalledWith('external-agent.upsert', {
-      profile: {
-        id: 'gemini',
-        provider: 'gemini',
-        name: 'Gemini CLI',
-        command: 'gemini',
-        enabled: true,
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: CONTROL_OWNER,
+      method: 'external-agent.upsert',
+      params: {
+        profile: {
+          id: 'gemini',
+          provider: 'gemini',
+          name: 'Gemini CLI',
+          command: 'gemini',
+          enabled: true,
+        },
       },
     }),
   );
@@ -117,11 +146,20 @@ it('更多菜单的移除必须确认，取消不删除配置', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Codex 更多操作' }));
   await userEvent.click(await screen.findByRole('menuitem', { name: /移除配置/ }));
   await userEvent.click(await screen.findByRole('button', { name: /取\s*消/ }));
-  expect(call).not.toHaveBeenCalledWith('external-agent.remove', expect.anything());
+  expect(call).not.toHaveBeenCalledWith(
+    'plugin.call',
+    expect.objectContaining({ method: 'external-agent.remove' }),
+  );
   await userEvent.click(screen.getByRole('button', { name: 'Codex 更多操作' }));
   await userEvent.click(await screen.findByRole('menuitem', { name: /移除配置/ }));
   await userEvent.click(await screen.findByRole('button', { name: /移\s*除/ }));
-  await waitFor(() => expect(call).toHaveBeenCalledWith('external-agent.remove', { id: 'codex' }));
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: CONTROL_OWNER,
+      method: 'external-agent.remove',
+      params: { id: 'codex' },
+    }),
+  );
   await waitFor(() => expect(screen.queryByLabelText('Codex 程序路径')).toBeNull());
 });
 
@@ -144,13 +182,17 @@ it('已有配置可添加Antigravity档案并选择，模型沿用CLI配置', as
   const view = render(<ExternalAgentCenter port={port} />);
   await userEvent.click(await screen.findByRole('button', { name: '恢复 Antigravity CLI 档案' }));
   await waitFor(() =>
-    expect(call).toHaveBeenCalledWith('external-agent.upsert', {
-      profile: {
-        id: 'antigravity',
-        provider: 'antigravity',
-        name: 'Antigravity CLI',
-        command: 'agy',
-        enabled: true,
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: CONTROL_OWNER,
+      method: 'external-agent.upsert',
+      params: {
+        profile: {
+          id: 'antigravity',
+          provider: 'antigravity',
+          name: 'Antigravity CLI',
+          command: 'agy',
+          enabled: true,
+        },
       },
     }),
   );

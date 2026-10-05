@@ -22,14 +22,29 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 afterEach(cleanup);
 
 const CHECKED_AT = 1_760_000_000_000;
+const CONTROL_OWNER = '@fixture/external-agent';
 const profile = { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true };
 
 function fixture(checks: readonly unknown[]) {
-  const call = vi.fn(async (method: string) => {
-    if (method === 'external-agent.list') {
-      return { profiles: [profile], checks };
+  const call = vi.fn(async (method: string, params?: unknown) => {
+    if (method === 'plugin.list') {
+      return [
+        {
+          id: CONTROL_OWNER,
+          controls: ['external-agent.list', 'external-agent.upsert'],
+        },
+      ];
     }
-    return { profileId: 'codex', state: 'ready', version: '0.58.0', checkedAt: CHECKED_AT };
+    if (method === 'plugin.call') {
+      const request = params as { readonly method: string };
+      return request.method === 'external-agent.list'
+        ? { profiles: [profile], checks }
+        : { state: 'ready' };
+    }
+    if (method === 'external-agent.check') {
+      return { profileId: 'codex', state: 'ready', version: '0.58.0', checkedAt: CHECKED_AT };
+    }
+    throw new Error(`非预期调用：${method}`);
   });
   return { call, port: createExternalAgentPort({ call } as unknown as HostBridge)! };
 }
@@ -51,8 +66,10 @@ it('修改模型并保存后撤下旧观测，重新检查才显示新结果', a
       true,
     ),
   );
-  expect(call).toHaveBeenCalledWith('external-agent.upsert', {
-    profile: { ...profile, model: 'new-model' },
+  expect(call).toHaveBeenCalledWith('plugin.call', {
+    pluginId: CONTROL_OWNER,
+    method: 'external-agent.upsert',
+    params: { profile: { ...profile, model: 'new-model' } },
   });
   expect(timeCell()).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: '检查 Codex 状态' }));
