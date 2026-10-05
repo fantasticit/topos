@@ -1,6 +1,7 @@
 import { asBoard } from '@/features/conversation/data/activity/board-parse.js';
 import type { TeamBoardData } from '@/features/conversation/model/activity/team-board-data.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 
 /**
  * 读一块黑板。**失败往上抛，不吞成一块空板**——理由与上面的 `listTeamOptions` 一字
@@ -15,15 +16,11 @@ export async function readTeamBoard(
   query: { team: string; workspaceId?: string; topic?: string; sinceSeq?: number },
 ): Promise<TeamBoardData> {
   return asBoard(
-    await bridge.call('plugin.call', {
-      pluginId: '@topos/plugin-team',
-      method: 'team.blackboard.read',
-      params: {
-        team: query.team,
-        ...(query.workspaceId === undefined ? {} : { workspaceId: query.workspaceId }),
-        ...(query.topic === undefined ? {} : { topic: query.topic }),
-        ...(query.sinceSeq === undefined ? {} : { sinceSeq: query.sinceSeq }),
-      },
+    await callPluginControl(bridge, 'team.blackboard.read', {
+      team: query.team,
+      ...(query.workspaceId === undefined ? {} : { workspaceId: query.workspaceId }),
+      ...(query.topic === undefined ? {} : { topic: query.topic }),
+      ...(query.sinceSeq === undefined ? {} : { sinceSeq: query.sinceSeq }),
     }),
   );
 }

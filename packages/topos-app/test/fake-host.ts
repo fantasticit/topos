@@ -23,6 +23,7 @@ const FAKE_PLUGINS = [
   { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
   { id: 'fixture.artifact', controls: ARTIFACT_CONTROLS },
   { id: 'fixture.context', controls: ['context.usage'] },
+  { id: 'fixture.team', controls: ['team.blackboard.read'] },
 ];
 
 function assertPluginControlOwner(params: Record<string, unknown> | undefined): void {
