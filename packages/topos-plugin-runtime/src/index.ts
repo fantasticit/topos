@@ -49,6 +49,11 @@ export {
   type PluginGenerationState,
 } from './contribution-registry.js';
 export {
+  capturePluginContributionGenerationSnapshot,
+  PluginContributionGenerationDriftError,
+  type PluginContributionGenerationSnapshot,
+} from './contribution-generation-snapshot.js';
+export {
   discoverInstalledPlugins,
   pluginPackageDigest,
   type InstalledPluginDiscovery,
@@ -122,6 +127,13 @@ export {
   type PlannedPluginRunPreparations,
 } from './agent-contributions.js';
 export { pluginRunNeedsDelegatedWritableRoots } from './run-platform-needs.js';
+export {
+  materializePluginPromptFlagDeclarations,
+  materializePluginPromptFlags,
+  PluginPromptFlagDeclarationError,
+  type MaterializedPluginPromptFlagDeclarations,
+  type PluginPromptFlagDeclarationErrorCode,
+} from './prompt-contributions.js';
 export {
   createPluginExtensionSlotAccess,
   PluginSlotLeaseExpiredError,

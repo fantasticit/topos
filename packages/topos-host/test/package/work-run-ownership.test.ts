@@ -23,19 +23,13 @@ describe('工作项运行就绪归通用插件附件协议', () => {
 
     expect(driver).not.toContain('readyWorkRuntime');
     expect(driver).toMatch(
-      /const agent = createAgent\(run, attachedConfig\);\s*await pluginRun\.ready\(agent, attachedConfig\);\s*startPreparedAgent/u,
+      /const agent = createAgent\(run, attachedConfig\);\s*await pluginRun\.ready\(agent, attachedConfig\);\s*pluginGeneration\.assertCurrent\(\);\s*startPreparedAgent/u,
     );
   });
 
   it('Host 不再静态具体化 Work 基础配置、工具、扩展或提示词', () => {
     const tree = sourceTree(path.join(packageRoot, 'src'));
-    const sources = [
-      'run-wiring.ts',
-      'run-wiring-types.ts',
-      'run-wiring-team.ts',
-      'run-agent-extensions.ts',
-      'run-driver.ts',
-    ]
+    const sources = ['run-wiring.ts', 'run-wiring-types.ts', 'run-wiring-team.ts', 'run-driver.ts']
       .map((file) => readFileSync(path.join(packageRoot, 'src', file), 'utf8'))
       .join('\n');
     for (const token of [
@@ -54,5 +48,8 @@ describe('工作项运行就绪归通用插件附件协议', () => {
     expect(tree).not.toContain('WORK_CONFIG_KEY');
     expect(tree).not.toContain('mergeWorkCoordinationContribution');
     expect(tree).not.toContain('teamWorkContribution');
+    expect(() =>
+      readFileSync(path.join(packageRoot, 'src', 'run-agent-extensions.ts'), 'utf8'),
+    ).toThrow();
   });
 });

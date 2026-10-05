@@ -28,7 +28,16 @@ import type {
 
 import type { ModelEndpointConfig } from './config.js';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
-import { catalogPluginPromptsOf } from './catalog-plugin-contributions.js';
+import { catalogPluginPromptsOf, type PromptProjection } from './catalog-plugin-contributions.js';
+
+const catalogPromptsByWorkspace = new WeakMap<WorkspaceContext, PromptProjection>();
+
+export function workspaceCatalogPromptProjection(workspace: WorkspaceContext): PromptProjection {
+  return (
+    catalogPromptsByWorkspace.get(workspace) ??
+    Object.freeze({ dirs: Object.freeze([]), flags: Object.freeze({}), owners: new Map() })
+  );
+}
 
 export interface ProcessOptions {
   readonly home: string | undefined;
@@ -109,11 +118,12 @@ export interface WorkspaceOptions {
 }
 
 /** 开工作区时只合并运行时发现的目录；本模块不枚举任何官方插件。 */
-export function openWorkspace(
+export async function openWorkspace(
   runtime: ProcessContext,
   options: WorkspaceOptions,
 ): Promise<WorkspaceContext> {
-  return openWorkspaceContext(runtime, {
+  const catalogPrompts = catalogPluginPromptsOf(options.pluginContributions);
+  const workspace = await openWorkspaceContext(runtime, {
     userId: options.userId,
     workspaceId: options.workspaceId,
     createIfMissing: options.createIfMissing,
@@ -129,10 +139,21 @@ export function openWorkspace(
        * 插件提示词只从运行时发现的贡献进入，来源已在注册面那一层改写过。
        */
       ...(options.pluginPromptDirs ?? []),
-      ...catalogPluginPromptsOf(options.pluginContributions).dirs,
+      ...catalogPrompts.dirs,
     ],
     ...(options.root === undefined ? {} : { root: options.root }),
   });
+  catalogPromptsByWorkspace.set(
+    workspace,
+    Object.freeze({
+      dirs: catalogPrompts.dirs,
+      flags: Object.freeze(
+        Object.fromEntries(Object.keys(catalogPrompts.flags).map((name) => [name, false])),
+      ),
+      owners: new Map(catalogPrompts.owners),
+    }),
+  );
+  return workspace;
 }
 
 /** 开一个会话上下文。持续会话把它**跨轮持有**，一次性模式开完就关。 */

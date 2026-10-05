@@ -139,6 +139,7 @@ export async function openHostPluginRunScope(
   runId: string,
   run?: RunContext,
   enabledPluginIds?: ReadonlySet<string>,
+  contributions?: import('@topos/plugin-runtime').PluginContributionRegistry,
 ): Promise<PluginRunScope | undefined> {
   if (host.pluginContributions === undefined) {
     return undefined;
@@ -148,6 +149,7 @@ export async function openHostPluginRunScope(
     session.openRun({
       id: runId,
       ...(enabledPluginIds === undefined ? {} : { enabledPluginIds }),
+      ...(contributions === undefined ? {} : { contributions }),
       platform:
         run === undefined
           ? NO_PLATFORM_CAPABILITIES

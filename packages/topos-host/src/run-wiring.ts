@@ -61,24 +61,19 @@ import {
   type MemoryOrganizer,
 } from '@topos/plugin-memory';
 import { createNodeMemoryPersistence } from '@topos/plugin-memory/node';
-import {
-  TEAM_ADMIN_CONFIG_KEY,
-  TEAM_CONFIG_KEY,
-  teamPromptFlags,
-  teamPromptVarsOf,
-  teamToolExtension,
-  type TeamRuntimeConfig,
-} from '@topos/plugin-team';
+import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import { workStoreFor } from '@topos/plugin-work';
-import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { withExternalAgent } from './external-agent-wiring.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 import {
+  capturePluginContributionGenerationSnapshot,
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
   materializePluginRunContributions,
   pluginRunNeedsDelegatedWritableRoots,
+  type PluginContributionGenerationSnapshot,
+  type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 import { pluginClientAppearanceExtension } from './plugin-client-appearance.js';
 import { pluginIdsForEnabledCapabilities } from './enabled-plugin-set.js';
@@ -203,6 +198,7 @@ interface WiringFacts {
   readonly modelBindings: PluginModelBindingAccess;
   /** 当前能力裁决允许进入 agent 的插件所有者；不含任何具体插件标识。 */
   readonly enabledPluginIds: ReadonlySet<string>;
+  readonly pluginGeneration: PluginContributionGenerationSnapshot;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
   readonly memoryOrganizer: MemoryOrganizer | undefined;
   /**
@@ -300,6 +296,10 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    */
   const models = await modelResourcesOf(input, blocks, enabled);
   const enabledPluginIds = pluginIdsForEnabledCapabilities(input.host, enabled);
+  const pluginGeneration = capturePluginContributionGenerationSnapshot(
+    input.host.pluginContributions,
+    enabledPluginIds,
+  );
   /*
    * **同一次装配算一次**，子代理与团队成员共用这一份：各算各的那天，两种派生运行会拿到
    * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
@@ -318,7 +318,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * 不是入参）。同一件事在两个组合根上写成两种形状，才是下一次分叉的入口。
    */
   const derivesRuns = pluginRunNeedsDelegatedWritableRoots(
-    input.host.pluginContributions,
+    pluginGeneration.registry,
     enabledPluginIds,
   );
   const derivedWritableRoots = derivesRuns
@@ -356,6 +356,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      */
     ...models,
     enabledPluginIds,
+    pluginGeneration,
   };
 }
 
@@ -487,7 +488,6 @@ function promptFlagsOf(
     ...pluginFlags,
     ...catalogFlags,
     [MEMORY_PROMPT_FLAG]: true,
-    ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
     /*
      * **视觉与外观没有标志，因为它们没有提示词节。** 两个包只注册工具，
@@ -519,6 +519,7 @@ export async function runWiringOf(input: {
   readonly ready: (config: AgentConfig) => void;
   readonly wiring: Partial<AgentConfig>;
   readonly enabledPluginIds: ReadonlySet<string>;
+  readonly pluginGeneration: PluginContributionGenerationSnapshot;
 }> {
   const wiringInput: WiringInput = {
     host: input.host,
@@ -530,6 +531,7 @@ export async function runWiringOf(input: {
     signal: input.run.signal,
   };
   const facts = await wiringFactsOf(wiringInput);
+  const pluginGeneration = facts.pluginGeneration;
   const proposalDir = `${input.workspace.scope.paths.memory}/proposals`;
   const persistence = createNodeMemoryPersistence(input.run);
   let activeConfig: AgentConfig | undefined;
@@ -564,24 +566,25 @@ export async function runWiringOf(input: {
     ...(proposalRuntime.organizerEnabled ? { proposalScheduler: proposalRuntime.scheduler } : {}),
   };
   const memoryWiring = withMemoryProposalRecovery(
-    await pluginWiringOf(wiringInput, facts, memory),
+    await pluginWiringOf(wiringInput, facts, memory, pluginGeneration.registry),
     proposalRuntime,
   );
   const wiring = await withExternalAgent(input.host, input.run, memoryWiring, input.ask);
   const ready = (config: AgentConfig): void => {
     activeConfig = config;
   };
-  return { ready, wiring, enabledPluginIds: facts.enabledPluginIds };
+  return { ready, wiring, enabledPluginIds: facts.enabledPluginIds, pluginGeneration };
 }
 
 async function pluginWiringOf(
   input: WiringInput,
   suppliedFacts?: WiringFacts,
   memory: MemoryConfig = {},
+  contributions: PluginContributionRegistry | undefined = input.host.pluginContributions,
 ): Promise<Partial<AgentConfig>> {
   const facts = suppliedFacts ?? (await wiringFactsOf(input));
   const pluginRun = await materializePluginRunContributions(
-    input.host.pluginContributions,
+    contributions,
     {
       workspace: input.workspace,
       experts: facts.experts,
@@ -600,10 +603,7 @@ async function pluginWiringOf(
     }
   }
   const extensions = { ...platformExtensions, ...pluginRun.extensions };
-  const catalog = materializeAgentContributions(
-    input.host.pluginContributions,
-    facts.enabledPluginIds,
-  );
+  const catalog = materializeAgentContributions(contributions, facts.enabledPluginIds);
   // 名称索引、正文来源与提示词变量由各插件从上面的通用事实原子物化。
   /*
    * **三方插件那一批标志**。与上面那两问走同一个 `state.full` 承诺，因此这一行不多
@@ -630,12 +630,6 @@ async function pluginWiringOf(
       ...(catalog.catalogActive
         ? []
         : [
-            /*
-             * **不按 `facts.teamAdmin` 再判一次**：这一支本来就是配置驱动的
-             * （`teamConfigOf` / `teamAdminConfigOf` 读不到键就一个工具都不交），
-             * 而两处判定必然漂移。开关只在 `extensionsOf` 那一处兑现。
-             */
-            teamToolExtension(),
             memoryToolExtension(memory),
             /*
              * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
@@ -666,21 +660,25 @@ async function pluginWiringOf(
      * 顺序逐字照搬（收孤儿 → 子代理面 → 成员名册）：三条今天在工具表上不重叠、
      * 在收场上都只是 `await`，但把顺序写下来比让它随 import 漂移强。
      */
-    agentExtensions: catalog.catalogActive ? catalog.agentExtensions : runAgentExtensionsFor(),
+    agentExtensions: catalog.agentExtensions,
     runInterceptors: catalog.runInterceptors,
     extensions,
     promptContext: {
       flags: promptFlagsOf(
         extensions,
         pluginFlags,
-        catalogPluginPromptsOf(input.host, facts.enabledPluginIds).flags,
+        catalogPluginPromptsOf(
+          input.host,
+          facts.enabledPluginIds,
+          contributions,
+          new Set(facts.pluginGeneration.plugins.map((plugin) => plugin.id)),
+        ).flags,
       ),
       /**
        * 团章三样 + 专家清单 + 技能清单。**核心闭集里已经没有它们了**，
        * 重名闸保证不会被兜底值压掉。
        */
       vars: {
-        ...teamPromptVarsOf({ extensions }),
         ...pluginRun.promptVars,
       },
     },

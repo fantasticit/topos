@@ -33,23 +33,17 @@ import {
   type MemoryConfig,
 } from '@topos/plugin-memory';
 import { createFileMemoryMutationCoordinator } from '@topos/plugin-memory/node';
-import {
-  TEAM_CONFIG_KEY,
-  teamAgentExtension,
-  teamPromptFlags,
-  teamPromptVarsOf,
-  teamToolExtension,
-  type TeamRuntimeConfig,
-} from '@topos/plugin-team';
+import { TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
+  PluginPromptFlagDeclarationError,
   type MaterializedPluginRunContributions,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 
 import { contextWindowOf, type EnvTable } from './config.js';
-import { catalogPluginPromptsOf } from './catalog-plugin-contributions.js';
+import { catalogPluginPromptsOf, type PromptProjection } from './catalog-plugin-contributions.js';
 
 /**
  * **这台宿主给产物那一块的配置，只此一份。**
@@ -62,12 +56,6 @@ import { catalogPluginPromptsOf } from './catalog-plugin-contributions.js';
  * 同时一个谁也不用的目录被开成可写根。桌面宿主那边是同一个常量、同一个理由。
  */
 export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
-
-function agentExtensionsWithCatalog(
-  catalog: ReturnType<typeof materializeAgentContributions>,
-): NonNullable<AgentConfig['agentExtensions']> {
-  return catalog.catalogActive ? catalog.agentExtensions : [teamAgentExtension()];
-}
 
 function memoryFactsOf(
   workspace: WorkspaceContext,
@@ -120,7 +108,6 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
     ...input.catalogPromptFlags,
     externalAgent: false,
     [MEMORY_PROMPT_FLAG]: true,
-    ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
     /*
      * **恒假**：这一节讲的是"运行时会替你压缩历史"，而本包给的一律是
@@ -135,6 +122,30 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
      */
     [CONTEXT_PROMPT_FLAG]: false,
   };
+}
+
+function catalogPromptFlagsForRun(
+  workspace: PromptProjection,
+  current: PromptProjection,
+): Readonly<Record<string, boolean>> {
+  const flags: Record<string, boolean> = { ...workspace.flags };
+  for (const [name, owner] of current.owners) {
+    const workspaceOwner = workspace.owners.get(name);
+    if (workspaceOwner === undefined) {
+      continue;
+    }
+    if (workspaceOwner !== owner) {
+      throw new PluginPromptFlagDeclarationError(
+        'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT',
+        `提示词标志 ${name} 不能从 ${workspaceOwner} 转交给 ${owner}。`,
+        name,
+      );
+    }
+    if (Object.hasOwn(current.flags, name)) {
+      flags[name] = current.flags[name] as boolean;
+    }
+  }
+  return Object.freeze(flags);
 }
 
 /** 本轮模型资源：插件通用只读绑定访问面，以及仍待迁移的记忆向量端口。 */
@@ -234,6 +245,11 @@ export function pluginWiringOf(
   derivedWritableRoots: readonly string[] | undefined,
   pluginContributions?: PluginContributionRegistry,
   enabledPluginIds?: ReadonlySet<string>,
+  workspaceCatalogPrompts: PromptProjection = Object.freeze({
+    dirs: Object.freeze([]),
+    flags: Object.freeze({}),
+    owners: new Map(),
+  }),
 ): Partial<AgentConfig> {
   const catalog = materializedCatalogOf(pluginContributions, enabledPluginIds);
   /*
@@ -310,7 +326,6 @@ export function pluginWiringOf(
       ...(catalog.catalogActive
         ? []
         : [
-            teamToolExtension(),
             /*
              * **记忆没有开关**，与从前那行 `memory: {}` 逐字同义。落点与寿命一并交给
              * 标准布局（`<ws>/memory`、`<home>/users/<uid>/memory`）：宿主另给一份目录，
@@ -350,14 +365,8 @@ export function pluginWiringOf(
       ...pluginTools,
       ...catalog.toolExtensions,
     ],
-    /*
-     * **派生运行那一层的三条**。顺序逐字照搬 core 从前那份 `BUILTIN_AGENT_EXTENSIONS`
-     * （收孤儿 → 子代理面 → 成员名册）。
-     *
-     * 命令行不给成员名册的池子（`TEAM_CONFIG_KEY` 里没有 `members`），因此第三条这次
-     * 整块不装——与搬家之前一字不差：本包从来没有过 `members`。
-     */
-    agentExtensions: agentExtensionsWithCatalog(catalog),
+    // Agent 扩展只来自本次 catalog 快照；缺席或禁用 owner 不得由平台静态复活。
+    agentExtensions: catalog.agentExtensions,
     runInterceptors: catalog.runInterceptors,
     /*
      * 能力块自己的装配配置。core 一个键都不认识，只负责原样带到它该到的地方。
@@ -373,7 +382,10 @@ export function pluginWiringOf(
     promptContext: {
       flags: promptFlagsOf({
         pluginPromptFlags,
-        catalogPromptFlags: catalogPluginPromptsOf(pluginContributions, enabledPluginIds).flags,
+        catalogPromptFlags: catalogPromptFlagsForRun(
+          workspaceCatalogPrompts,
+          catalogPluginPromptsOf(pluginContributions, enabledPluginIds),
+        ),
         extensions,
       }),
       /**
@@ -381,7 +393,6 @@ export function pluginWiringOf(
        * 重名闸保证不会被兜底值压掉。
        */
       vars: {
-        ...teamPromptVarsOf({ extensions }),
         ...pluginRun.promptVars,
       },
     },

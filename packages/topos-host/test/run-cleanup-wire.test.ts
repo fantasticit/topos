@@ -24,6 +24,14 @@ const plugin = { id: manifest.id, version: manifest.version, generation: 1 };
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 async function waitFor(label: string, ready: () => boolean): Promise<void> {
   const started = Date.now();
   while (!ready()) {
@@ -153,6 +161,52 @@ it('Host 的通用 ready 失败时不启动 agent，并完整释放附件与数�
       expect(dataClosed).toBe(1);
       expect(host.runBudget.active).toBe(0);
       expect(host.sessions.require('cleanup-wire').phase).toBe('idle');
+    },
+    { pluginCatalog: catalog, pluginContributions: registry, transport },
+  );
+});
+
+it('Host 在 attachment ready 期间 generation 漂移时回滚且不请求模型', async () => {
+  const registry = createPluginContributionRegistry();
+  const entered = deferred();
+  const finish = deferred();
+  const closed = { attachment: 0, data: 0 };
+  let modelRequests = 0;
+  registry.register(plugin, 'lifecycle', 'ready-wire', {
+    openRun: () => ({ close: () => void (closed.data += 1) }),
+  });
+  registry.register(plugin, 'run', 'ready-wire', {
+    materialize: async () => ({}),
+    attach: async (context: PluginRunAttachmentContext) => ({
+      config: context.config,
+      async ready() {
+        entered.resolve();
+        await finish.promise;
+      },
+      close: () => void (closed.attachment += 1),
+    }),
+  });
+  const transport = recordingTransport(() => {
+    modelRequests += 1;
+  });
+
+  await withHost(
+    async (host) => {
+      await openWorkspace(host);
+      await provisionModel(host);
+      await host.createSession('cleanup-wire', 'w1');
+      const running = host.submit('cleanup-wire', '执行任务', 'workspace-write');
+      await entered.promise;
+      const draining = registry.drain(plugin);
+      finish.resolve();
+      await draining;
+
+      await expect(running).rejects.toMatchObject({
+        code: 'PLUGIN_CONTRIBUTION_GENERATION_DRIFT',
+      });
+      expect(closed).toEqual({ attachment: 1, data: 1 });
+      expect(modelRequests).toBe(0);
+      expect(host.runBudget.active).toBe(0);
     },
     { pluginCatalog: catalog, pluginContributions: registry, transport },
   );

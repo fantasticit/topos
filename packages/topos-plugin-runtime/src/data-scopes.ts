@@ -26,6 +26,8 @@ export interface OpenScopeOptions {
   readonly id: string;
   readonly platform: PluginPlatformCapabilities;
   readonly enabledPluginIds?: ReadonlySet<string>;
+  /** 本轮不可变贡献视图；只用于 run scope，live registry 仍负责 generation 失效。 */
+  readonly contributions?: PluginContributionRegistry | undefined;
 }
 
 type ScopedHandle = ReturnType<typeof createScopedDataHandle>;
@@ -140,10 +142,11 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
   releaseParent?: () => void,
 ): Promise<OpenedScope> {
   const { registry } = coordinator;
+  const contributions = options.contributions ?? registry;
   const handles = new Map<string, ScopedHandle>();
   const resources: ManagedScopeResource[] = [];
   try {
-    const plugins = pluginsFor(registry, options.enabledPluginIds);
+    const plugins = pluginsFor(contributions, options.enabledPluginIds);
     for (const plugin of plugins.values()) {
       const parent = parents.get(plugin.id)?.get(parentKind(kind) ?? '');
       if (kind !== 'user' && parent === undefined) {
@@ -154,7 +157,7 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
     const lineages = childLineages(parents, handles, kind);
     const enabled = new Set(handles.keys());
     const pluginOrder = new Map([...plugins.keys()].map((id, index) => [id, index]));
-    const lifecycles = [...registry.list('lifecycle')].sort(
+    const lifecycles = [...contributions.list('lifecycle')].sort(
       (left, right) =>
         (pluginOrder.get(left.plugin.id) ?? Number.MAX_SAFE_INTEGER) -
         (pluginOrder.get(right.plugin.id) ?? Number.MAX_SAFE_INTEGER),
@@ -173,7 +176,7 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
         scope: scoped.handle,
         parent: parents.get(record.plugin.id)?.get(parentKind(kind) ?? ''),
         platform: platformAccess(kind, scoped.handle, options.platform),
-        slots: createPluginExtensionSlotAccess(registry, lineages, {
+        slots: createPluginExtensionSlotAccess(contributions, lineages, {
           kind,
           enabledPluginIds: enabled,
         }),
@@ -298,10 +301,14 @@ class OpenedScope implements PluginOpenedDataScope {
         // 已失效 generation 不得阻断同一 scope 内仍然 active 的其他插件。
       }
     }
-    return createPluginExtensionSlotAccess(this.coordinator.registry, this.lineages, {
-      kind: this.kind,
-      enabledPluginIds: enabled,
-    });
+    return createPluginExtensionSlotAccess(
+      this.options.contributions ?? this.coordinator.registry,
+      this.lineages,
+      {
+        kind: this.kind,
+        enabledPluginIds: enabled,
+      },
+    );
   }
 
   scopeOf(pluginId: string): PluginDataScopeHandle {
@@ -343,7 +350,11 @@ class OpenedScope implements PluginOpenedDataScope {
   }
 
   private async attachPluginOnce(plugin: PluginIdentity): Promise<void> {
-    if (!this.#acceptingChildren || this.options.enabledPluginIds?.has(plugin.id) === false) {
+    if (
+      !this.#acceptingChildren ||
+      this.options.contributions !== undefined ||
+      this.options.enabledPluginIds?.has(plugin.id) === false
+    ) {
       return;
     }
     const current = this.handles.get(plugin.id);

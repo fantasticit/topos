@@ -164,6 +164,12 @@ export function createPluginExtensionSlotAccess(
                   throw new PluginSlotLeaseExpiredError();
                 }
                 scope?.assertActive();
+                if (
+                  registry?.generationState(slot.owner) !== 'active' ||
+                  registry.generationState(consumer.plugin) !== 'active'
+                ) {
+                  throw new PluginSlotLeaseExpiredError();
+                }
                 const active = registry
                   ?.list('consumed-slot')
                   .some(

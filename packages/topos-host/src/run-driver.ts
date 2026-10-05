@@ -20,6 +20,7 @@ import {
   activatePluginRunContributions,
   createPluginExtensionSlotAccess,
   type ActivePluginRunContributions,
+  type PluginContributionGenerationSnapshot,
 } from '@topos/plugin-runtime';
 import {
   buildAgentProcessEnv,
@@ -560,6 +561,7 @@ async function activateScopedPluginRun(
   runId: string,
   context: Parameters<typeof activatePluginRunContributions>[1],
   enabledPluginIds: ReadonlySet<string>,
+  pluginGeneration: PluginContributionGenerationSnapshot,
 ): Promise<ActivePluginRunContributions> {
   const dataRun = await openHostPluginRunScope(
     host,
@@ -568,28 +570,32 @@ async function activateScopedPluginRun(
     runId,
     context.run,
     enabledPluginIds,
+    pluginGeneration.registry,
   );
+  let attached: ActivePluginRunContributions | undefined;
   try {
-    const attached = await activatePluginRunContributions(
-      host.pluginContributions,
+    attached = await activatePluginRunContributions(
+      pluginGeneration.registry,
       {
         ...context,
         extensionSlots:
-          dataRun?.extensionSlots ?? createPluginExtensionSlotAccess(host.pluginContributions),
+          dataRun?.extensionSlots ?? createPluginExtensionSlotAccess(pluginGeneration.registry),
       },
       enabledPluginIds,
     );
+    pluginGeneration.assertCurrent();
+    const completed = attached;
     return {
-      config: attached.config,
-      ready: (agent, config) => attached.ready(agent, config),
+      config: completed.config,
+      ready: (agent, config) => completed.ready(agent, config),
       async close() {
-        await settleCleanup([() => attached.close(), () => dataRun?.close()], {
+        await settleCleanup([() => attached?.close(), () => dataRun?.close()], {
           message: 'Host 插件运行层未能完整释放。',
         });
       },
     };
   } catch (error) {
-    await settleCleanup([() => dataRun?.close()], {
+    await settleCleanup([() => attached?.close(), () => dataRun?.close()], {
       primary: error,
       message: 'Host 插件运行附件装配失败，且数据作用域未能完整释放。',
     });
@@ -630,7 +636,7 @@ const startRun: RunDriver = async (host, submit) => {
     const ask = askResponderOf(host, submit, journal);
     const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
     emitRunNotices(host, submit, journal, exec.notice);
-    const { ready, wiring, enabledPluginIds } = await runWiringOf({
+    const { ready, wiring, enabledPluginIds, pluginGeneration } = await runWiringOf({
       host,
       run,
       workspace,
@@ -731,12 +737,15 @@ const startRun: RunDriver = async (host, submit) => {
         events,
       },
       enabledPluginIds,
+      pluginGeneration,
     );
     const attachedConfig = pluginRun.config as AgentConfig;
     // 组合根完成宿主自己的回填后，再让每个插件按装配顺序看到最终 agent/config。
+    pluginGeneration.assertCurrent();
     ready(attachedConfig);
     const agent = createAgent(run, attachedConfig);
     await pluginRun.ready(agent, attachedConfig);
+    pluginGeneration.assertCurrent();
     startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
   } catch (error) {
     await settleCleanup(

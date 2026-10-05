@@ -4,7 +4,13 @@ import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { runCli } from '@cli/cli.js';
+import { ENV_KEYS } from '@cli/commands/config.js';
 import { createInProcessConnector } from '@cli/commands/connect.js';
+import {
+  openProcess as openCliProcess,
+  openWorkspace as openCliWorkspace,
+} from '@cli/commands/runtime.js';
+import { scaffoldWorkspace } from '@cli/commands/scaffold.js';
 import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import { ToposHost } from '@/host.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
@@ -13,6 +19,7 @@ const STATIC_PLUGIN_TOOLS = [
   'work_create',
   'subagent_spawn',
   'team_create',
+  'blackboard_write',
   'workflow_create',
   'memory_write',
   'artifact_publish',
@@ -48,12 +55,28 @@ describe('空插件目录', () => {
   it('CLI 把空目录视为权威输入，不回退安装任何官方插件', async () => {
     const temp = makeHome();
     try {
+      const env = temp.env({ [ENV_KEYS.team]: 'demo' });
+      const runtime = openCliProcess({ home: temp.home, env });
+      try {
+        const workspace = await openCliWorkspace(runtime, {
+          userId: 'local',
+          workspaceId: 'default',
+          createIfMissing: true,
+        });
+        try {
+          await scaffoldWorkspace(workspace);
+        } finally {
+          workspace.dispose();
+        }
+      } finally {
+        runtime.dispose();
+      }
       const model = fakeModel([saysTurn('好')]);
       const code = await runCli(
         ['run', '验证空插件目录'],
         { out: () => {}, err: () => {} },
         {
-          env: temp.env(),
+          env,
           homedir: temp.home,
           connect: createInProcessConnector({
             modelTransport: model,
@@ -64,6 +87,7 @@ describe('空插件目录', () => {
 
       expect(code).toBe(0);
       expectNoStaticPluginTools(model.requests[0]?.tools?.map((tool) => tool.name) ?? []);
+      expect(JSON.stringify(model.requests[0]?.messages ?? [])).not.toContain('blackboard_write');
     } finally {
       await temp.cleanup();
     }
@@ -98,5 +122,6 @@ describe('空插件目录', () => {
     );
 
     expectNoStaticPluginTools(transport.requests[0]?.tools?.map((tool) => tool.name) ?? []);
+    expect(JSON.stringify(transport.requests[0]?.messages ?? [])).not.toContain('blackboard_write');
   });
 });

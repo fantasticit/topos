@@ -23,7 +23,15 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { defaultWritableRootsFor } from '@topos/core/deploy';
-import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+import {
+  capturePluginContributionGenerationSnapshot,
+  createPluginContributionRegistry,
+} from '@topos/plugin-runtime';
+import {
+  agentExtensionContribution,
+  promptContribution,
+  toolExtensionContribution,
+} from '@topos/plugin-node-api';
 import { SUBAGENT_CONFIG_KEY, subagentRunContribution } from '@topos/plugin-subagent';
 import { TEAM_CONFIG_KEY } from '@topos/plugin-team';
 import { workRunContribution } from '@topos/plugin-work';
@@ -33,6 +41,7 @@ import { ENV_KEYS } from '@/commands/config.js';
 import { createInProcessConnector } from '@/commands/connect.js';
 import { pluginWiringOf } from '@/commands/runtime-plugin-wiring.js';
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
+import { workspaceCatalogPromptProjection } from '@/commands/runtime-scopes.js';
 
 import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
@@ -156,6 +165,86 @@ function rootsOf(block: unknown): unknown {
 describe('命令行把派生运行的可写根递了下去', () => {
   it('运行快照中停用的 catalog 贡献不参与物化', async () => {
     expect(await disabledCatalogToolExtensionCount()).toBe(0);
+  });
+
+  it('残留 Team 配置不能让 enabled 集合已排除的 owner 复活四个投影面', async () => {
+    const { made, env } = home();
+    const registry = createPluginContributionRegistry();
+    const owner = { id: '@fixture/team-owner', version: '1.0.0', generation: 1 };
+    registry.register(
+      owner,
+      'tool',
+      'team_probe',
+      toolExtensionContribution(() => []),
+    );
+    registry.register(
+      owner,
+      'interceptor',
+      'team_probe',
+      agentExtensionContribution(() => ({})),
+    );
+    registry.register(
+      owner,
+      'prompt',
+      'team_probe',
+      promptContribution({ dir: '/tmp/team-prompt', flagNames: ['teamLeader', 'teamAdmin'] }),
+    );
+    const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
+      userId: 'local',
+      workspaceId: 'default',
+      createIfMissing: true,
+      pluginContributions: registry,
+    });
+    const lateOwner = { id: '@fixture/late-disabled', version: '1.0.0', generation: 1 };
+    registry.register(
+      lateOwner,
+      'prompt',
+      'late',
+      promptContribution({ dir: '/tmp/late-prompt', flagNames: ['teamLeader'] }),
+    );
+    const disabledSnapshot = capturePluginContributionGenerationSnapshot(registry, new Set());
+
+    const wiring = pluginWiringOf(
+      workspace,
+      env,
+      {
+        config: { name: '残留团队', charter: '只用于验证目录裁决。', members: [] },
+        actor: { team: '残留团队', role: 'lead' },
+      } as never,
+      'life-disabled-team',
+      { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },
+      [],
+      { modelBindings: { resolve: () => undefined } },
+      {},
+      undefined,
+      disabledSnapshot.registry,
+      new Set(),
+      workspaceCatalogPromptProjection(workspace),
+    );
+
+    expect(wiring.extensions?.[TEAM_CONFIG_KEY]).toBeDefined();
+    expect(wiring.toolExtensions).toHaveLength(0);
+    expect(wiring.agentExtensions).toEqual([]);
+    expect(wiring.promptContext?.flags).toMatchObject({ teamLeader: false, teamAdmin: false });
+    expect(wiring.promptContext?.vars).not.toHaveProperty('teamName');
+
+    const takeover = capturePluginContributionGenerationSnapshot(registry, new Set([lateOwner.id]));
+    expect(() =>
+      pluginWiringOf(
+        workspace,
+        env,
+        undefined,
+        'life-owner-takeover',
+        { extensions: {}, promptVars: {}, optionalExpertToolNames: [] },
+        [],
+        { modelBindings: { resolve: () => undefined } },
+        {},
+        undefined,
+        takeover.registry,
+        new Set([lateOwner.id]),
+        workspaceCatalogPromptProjection(workspace),
+      ),
+    ).toThrow(expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }));
   });
 
   it('子代理那一格拿到了这次算好的可写根——不给它，子代理连 npm install 都跑不了', async () => {

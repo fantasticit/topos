@@ -74,6 +74,7 @@ export async function openCliPluginRunScope(
   registry: PluginContributionRegistry | undefined,
   run?: RunContext,
   enabledPluginIds?: ReadonlySet<string>,
+  contributions?: PluginContributionRegistry,
 ): Promise<PluginRunScope | undefined> {
   if (registry === undefined) {
     return undefined;
@@ -87,6 +88,7 @@ export async function openCliPluginRunScope(
         ? NO_PLATFORM_CAPABILITIES
         : { 'run.context': Object.freeze({ current: () => run }) },
     ...(enabledPluginIds === undefined ? {} : { enabledPluginIds }),
+    ...(contributions === undefined ? {} : { contributions }),
   });
 }
 

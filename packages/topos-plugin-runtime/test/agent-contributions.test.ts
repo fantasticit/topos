@@ -73,9 +73,9 @@ describe('agent contributions', () => {
     const materialized = materializeAgentContributions(registry);
     expect(materialized).toMatchObject({
       catalogActive: true,
-      agentExtensions: [agent],
-      runInterceptors: [interceptor],
     });
+    expect(materialized.agentExtensions).toHaveLength(1);
+    expect(materialized.runInterceptors).toHaveLength(1);
     expect(materialized.toolExtensions).toHaveLength(1);
   });
 

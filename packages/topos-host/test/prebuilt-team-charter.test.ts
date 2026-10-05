@@ -19,7 +19,7 @@
  *  2. `expertPackageTeams` 只收 `expertType: team` 的那些，翻成 `TeamConfig`；
  *  3. `teamSourceOf` 把它叠在 `<ws>/teams/` 下面；
  *  4. `run-wiring.ts` 的 `teamRuntimeOf` 按会话上那个 `{ kind: 'team', id }` 取出来；
- *  5. `teamPromptVarsOf` → `{{teamCharter}}` → `68-team.md` → 渲染进系统提示词；
+ *  5. Team 运行附件投影 `{{teamCharter}}` → `68-team.md` → 渲染进系统提示词；
  *  6. Team 经 Work 执行槽原子贡献成员分支与执行体，`createMemberStarter` 真的起一次运行。
  *
  * 断在任何一处，用户看到的都是「选了团队但它没照团队的方式干活」——那句话本仓已经

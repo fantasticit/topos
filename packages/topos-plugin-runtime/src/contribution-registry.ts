@@ -69,7 +69,9 @@ function activePluginsOf(
 ): readonly PluginIdentity[] {
   const plugins = new Map<string, PluginIdentity>();
   for (const record of records.values()) {
-    if (states.get(generationKey(record.plugin)) === 'active') {
+    // generation 0 专用于停用行为后仍常驻的静态兼容入口，
+    // 它不是可被运行装配、排空或热更新的插件 generation。
+    if (record.plugin.generation > 0 && states.get(generationKey(record.plugin)) === 'active') {
       plugins.set(generationKey(record.plugin), record.plugin);
     }
   }
@@ -78,10 +80,14 @@ function activePluginsOf(
       continue;
     }
     const separator = key.lastIndexOf('\0');
+    const generation = Number(key.slice(separator + 1));
+    if (generation === 0) {
+      continue;
+    }
     plugins.set(key, {
       id: manifest.id,
       version: manifest.version,
-      generation: Number(key.slice(separator + 1)),
+      generation,
     });
   }
   return Object.freeze(

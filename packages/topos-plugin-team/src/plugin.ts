@@ -1,6 +1,6 @@
 import {
   agentExtensionContribution,
-  runContribution,
+  promptContribution,
   toolExtensionContribution,
   type PluginRegistrar,
   type ToposPluginModule,
@@ -21,6 +21,7 @@ import {
 import { TEAM_TOOL_NAMES } from './tools.js';
 import { createTeamPluginLifecycle } from './plugin-lifecycle.js';
 import { createTeamWorkExecutorProvider } from './work-executor.js';
+import { teamRunContribution } from './run-contribution.js';
 import { AGENT_CONTROL_METHODS, agentControl } from './node/agent-control.js';
 import { TEAM_CONTROL_METHODS, teamControl } from './node/team-control.js';
 
@@ -32,7 +33,11 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('tool', toolId, tools);
     }
     for (const promptId of [TEAM_PROMPT_FLAG, TEAM_MEMBER_PROMPT_FLAG, TEAM_ADMIN_PROMPT_FLAG]) {
-      registrar.register('prompt', promptId, teamPromptDir());
+      registrar.register(
+        'prompt',
+        promptId,
+        promptContribution({ ...teamPromptDir(), flagNames: [promptId] }),
+      );
     }
     registrar.register('event', MEMBER_WAKEUP_EVENT, projectMemberWakeup);
     registrar.register(
@@ -47,14 +52,7 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('control', method, teamControl);
     }
     registrar.register('lifecycle', 'team-session', lifecycle.contribution);
-    registrar.register(
-      'run',
-      'team-runtime',
-      runContribution({
-        platformNeeds: { delegatedWritableRoots: true },
-        materialize: () => ({}),
-      }),
-    );
+    registrar.register('run', 'team-runtime', teamRunContribution());
     registrar.register(
       'consumed-slot',
       WORK_EXECUTOR_SLOT,

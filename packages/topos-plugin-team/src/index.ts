@@ -3,7 +3,8 @@
  *
  * 它此前是 `@topos/core` 的 `src/team/` + `src/tools/team-tools.ts` +
  * `src/tools/team-admin-tools.ts` + `src/composition/{member,member-claim,team,team-prompt}.ts`
- * + `src/node/team-source.ts` + `prompts/33-team-admin.md` + `prompts/35-team.md`
+ * + `src/node/team-source.ts` + `prompts/64-team-admin.md` + `prompts/68-team.md`
+ * + `prompts/69-team-member.md`
  * + `assets/teams/`，一共九处。外置之后 core 那边留下的只有**词汇表**：
  * `MemberWakeupEvent`（会话事件，协议次版本 15）已经冻进 v1、已经写进历史会话日志；
  * 协议层的成员三帧同理留在 `@topos/core/protocol`——webview 引的正是它。
@@ -37,16 +38,15 @@
  * ## 装配
  *
  * 公共入口只导出 API，不改写全局注册表。标准插件入口统一登记投影、工具、控制面与界面；
- * 手工组合根若不走 catalog，则要显式装配以下五件事：
+ * 手工组合根若不走 catalog，则不能获得 Team 的工具、agent 与提示词投影。标准路径会装配：
  *
  *  1. `extensions[TEAM_CONFIG_KEY]`（这一轮带着谁）与 `extensions[TEAM_ADMIN_CONFIG_KEY]`
  *     （能不能召集和组建）——两者**装配条件相反**，见 `runtime.ts` 的文件头；
  *  2. 激活本包的 `WORK_EXECUTOR_SLOT` provider；它按运行原子贡献成员执行体、
  *     模型可见的成员分支与编排权闸；
- *  3. `toolExtensions: [teamToolExtension()]`；
- *  4. `agentExtensions: [teamAgentExtension()]` —— 不给即成员回来时没人叫醒团长；
- *  5. `promptDirs` 加上 `teamPromptDir()`，`promptContext.flags` 并进
- *     `teamPromptFlags(config)`、`promptContext.vars` 并进 `teamPromptVarsOf(config)`。
+ *  3. catalog 贡献的工具与 agent 扩展；
+ *  4. catalog 贡献的提示词目录及其静态标志声明；
+ *  5. Team 运行附件按最终配置投影本轮提示词标志与变量。
  *
  * 另外还要给工作项的执行体注册表登记一条 `MEMBER_ASSIGNEE_KIND` 的执行体
  * （`createMemberStarter` 造的那个），否则派给成员的项会停在进行中。

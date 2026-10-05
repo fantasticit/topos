@@ -130,6 +130,8 @@ export interface PluginPromptContext {
 
 export interface PluginPromptContribution {
   readonly dir: string;
+  /** 本贡献会在运行附件中按本轮事实赋值的提示词标志；目录装配先将它们声明为 false。 */
+  readonly flagNames?: readonly string[] | undefined;
   readonly vars?:
     | ((
         context: PluginPromptContext,
@@ -140,7 +142,11 @@ export interface PluginPromptContribution {
 export function promptContribution(
   contribution: PluginPromptContribution,
 ): PluginPromptContribution {
-  return Object.freeze(contribution);
+  const flagNames = contribution.flagNames;
+  return Object.freeze({
+    ...contribution,
+    ...(Array.isArray(flagNames) ? { flagNames: Object.freeze([...flagNames]) } : {}),
+  });
 }
 
 /** 插件把专家包投影成面向客户端的附加字段；平台只合并字段，不解释字段语义。 */

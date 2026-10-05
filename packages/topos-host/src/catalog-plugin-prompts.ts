@@ -1,4 +1,9 @@
 import { pluginPromptFlag, type PromptDirectory } from '@topos/core';
+import {
+  materializePluginPromptFlagDeclarations,
+  PluginPromptFlagDeclarationError,
+} from '@topos/plugin-runtime';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
@@ -26,13 +31,39 @@ interface CatalogPromptProjection {
   readonly flags: Readonly<Record<string, boolean>>;
 }
 
+const retainedFlagOwners = new WeakMap<ToposHost, Map<string, string>>();
+
+function declaredFlagsOf(
+  host: ToposHost,
+  active: ReadonlySet<string>,
+  contributions: PluginContributionRegistry | undefined,
+) {
+  const retained = retainedFlagOwners.get(host) ?? new Map<string, string>();
+  const declarations = materializePluginPromptFlagDeclarations(contributions, active);
+  for (const [name, owner] of declarations.owners) {
+    const knownOwner = retained.get(name);
+    if (knownOwner !== undefined && knownOwner !== owner) {
+      throw new PluginPromptFlagDeclarationError(
+        'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT',
+        `提示词标志 ${name} 不能从 ${knownOwner} 转交给 ${owner}。`,
+        name,
+      );
+    }
+    retained.set(name, owner);
+  }
+  retainedFlagOwners.set(host, retained);
+  return Object.fromEntries([...retained.keys()].sort().map((name) => [name, false]));
+}
+
 /** 目录与标志同一次投影，杜绝只接上一半导致提示词静默消失或装配失败。 */
 export function catalogPluginPromptsOf(
   host: ToposHost,
   enabledPluginIds: ReadonlySet<string> = activePluginIds(host),
+  contributions: PluginContributionRegistry | undefined = host.pluginContributions,
+  availablePluginIds: ReadonlySet<string> = activePluginIds(host),
 ): CatalogPromptProjection {
-  const active = activePluginIds(host);
-  const records = (host.pluginContributions?.list('prompt') ?? []).filter((record) =>
+  const active = availablePluginIds;
+  const records = (contributions?.list('prompt') ?? []).filter((record) =>
     active.has(record.plugin.id),
   );
   const ownersByFlag = new Map<string, Set<string>>();
@@ -42,7 +73,7 @@ export function catalogPluginPromptsOf(
     owners.add(record.plugin.id);
     ownersByFlag.set(flag, owners);
   }
-  const flags: Record<string, boolean> = {};
+  const flags: Record<string, boolean> = { ...declaredFlagsOf(host, active, contributions) };
   const accepted = new Set<string>();
   for (const [flag, owners] of ownersByFlag) {
     const owner = [...owners][0];

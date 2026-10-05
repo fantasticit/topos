@@ -38,11 +38,14 @@ import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
 import {
+  capturePluginContributionGenerationSnapshot,
   materializePluginRunContributions,
   pluginRunNeedsDelegatedWritableRoots,
+  type PluginContributionGenerationSnapshot,
 } from '@topos/plugin-runtime';
 
 import { ENV_KEYS, capabilityEnabled } from './config.js';
+import { workspaceCatalogPromptProjection } from './runtime-scopes.js';
 import { expertSuiteOf, teamSuiteOf } from './expert-team.js';
 import type { TurnRunOptions } from './runtime-options.js';
 import {
@@ -112,9 +115,17 @@ export async function capabilitiesOf(
   options: TurnRunOptions,
   emit: AgentEventSink,
   enabledPluginIds?: ReadonlySet<string>,
-): Promise<Partial<AgentConfig>> {
+  pluginGeneration?: PluginContributionGenerationSnapshot,
+): Promise<{
+  readonly config: Partial<AgentConfig>;
+  readonly pluginGeneration: PluginContributionGenerationSnapshot;
+}> {
   const env = options.env ?? {};
   const workspace = run.session.workspace;
+  const snapshot =
+    pluginGeneration ??
+    capturePluginContributionGenerationSnapshot(options.pluginContributions, enabledPluginIds);
+  const contributions = snapshot.registry;
   /*
    * **壳由宿主解析**（`topos-windows-runnable` D-W1），一次算好给下面两处用。
    *
@@ -162,12 +173,12 @@ export async function capabilitiesOf(
     ? await teamSuiteOf(workspace, env, experts.source)
     : undefined;
   const contributionDerivesRuns = pluginRunNeedsDelegatedWritableRoots(
-    options.pluginContributions,
+    contributions,
     enabledPluginIds,
   );
   const delegatedWritableRoots = await derivedWritableRootsOf(workspace, contributionDerivesRuns);
   const pluginRun = await materializePluginRunContributions(
-    options.pluginContributions,
+    contributions,
     {
       workspace,
       experts: experts.source,
@@ -176,7 +187,7 @@ export async function capabilitiesOf(
     },
     enabledPluginIds,
   );
-  return {
+  const config: Partial<AgentConfig> = {
     extraTools: [],
     /*
      * **七个能力块插件的装配**：工具贡献 · 派生运行扩展 · 配置口袋 · 提示词标志与变量，
@@ -216,8 +227,9 @@ export async function capabilitiesOf(
        * source 直接 `die()`，那一轮的每条命令都起不来）。
        */
       delegatedWritableRoots,
-      options.pluginContributions,
+      contributions,
       enabledPluginIds,
+      workspaceCatalogPromptProjection(workspace),
     ),
     /*
      * **壳由宿主解析**（`topos-windows-runnable` D-W1）。
@@ -242,6 +254,7 @@ export async function capabilitiesOf(
      */
     env: agentEnv,
   };
+  return Object.freeze({ config, pluginGeneration: snapshot });
 }
 
 /**

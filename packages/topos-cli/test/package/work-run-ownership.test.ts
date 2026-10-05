@@ -26,7 +26,7 @@ describe('工作项运行就绪归通用插件附件协议', () => {
 
     expect(body).not.toContain('readyWorkRuntime');
     expect(body).toMatch(
-      /const agent = createAgent\(run, attachedConfig\);\s*await pluginRun\.ready\(agent, attachedConfig\);\s*outcome = await agent\.start/u,
+      /const agent = createAgent\(run, attachedConfig\);\s*await pluginRun\.ready\(agent, attachedConfig\);\s*capturedGeneration\.assertCurrent\(\);\s*outcome = await agent\.start/u,
     );
   });
 

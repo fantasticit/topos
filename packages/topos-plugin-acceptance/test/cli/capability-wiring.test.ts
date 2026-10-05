@@ -73,7 +73,7 @@ async function runOnce(
 ): Promise<{ model: FakeModel; env: Readonly<Record<string, string>> }> {
   const env = temp.env(extra);
   const model = fakeModel([saysTurn('好')]);
-  await runCli(['run', '干点活', '--session', SESSION_ID], SILENT, {
+  const code = await runCli(['run', '干点活', '--session', SESSION_ID], SILENT, {
     env,
     now: () => FIXED_TS,
     connect: createInProcessConnector({
@@ -82,6 +82,7 @@ async function runOnce(
       pluginContributions: registry,
     }),
   });
+  expect(code).toBe(0);
   return { model, env };
 }
 
@@ -302,7 +303,10 @@ describe('团队要一个真的定义，不凭空造身份', () => {
     const { model, env } = await runOnce(temp);
 
     expect(toolNames(model)).not.toContain('blackboard_write');
-    expect(await sectionsOf(env)).not.toContain('35-team.md');
+    const sections = await sectionsOf(env);
+    for (const section of ['64-team-admin.md', '68-team.md', '69-team-member.md']) {
+      expect(sections).not.toContain(section);
+    }
   });
 
   it('点名了一个工作区里并不存在的团队：**如实报错**，不是静默退回单人', async () => {
@@ -319,6 +323,16 @@ describe('团队要一个真的定义，不凭空造身份', () => {
 
     // 静默退回单人会话的话，用户会以为自己在带队，而黑板上一个字都不会有。
     expect(code).not.toBe(0);
+  });
+
+  it('catalog 快照停用 Team 时运行成功，工具与提示词节都不复活', async () => {
+    const temp = home();
+
+    const { model, env } = await runOnce(temp, { [ENV_KEYS.team]: '0' });
+
+    expect(toolNames(model)).not.toContain('team_start');
+    expect(toolNames(model)).not.toContain('blackboard_write');
+    expect(await sectionsOf(env)).not.toContain('68-team.md');
   });
 });
 
@@ -356,6 +370,9 @@ describe('样例铺好之后，团队与专家真的用得上', () => {
 
     expect(toolNames(model)).toContain('blackboard_write');
     expect(await sectionsOf(env)).toContain('68-team.md');
+    expect(JSON.stringify(model.requests[0]?.messages ?? [])).toContain(
+      '目标：把交给这个团队的事做完',
+    );
   });
 });
 

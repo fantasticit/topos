@@ -140,6 +140,12 @@
         dispose/release。Host/CLI 删除 `WORK_CONFIG_KEY`、`teamWorkContribution` 与协调合并桥；真实 CLI catalog
         Wire 验证未选团队时无 `member`、选中后 schema 与内部执行键同时生效。Core member codec、Host
         team/session/RPC、App 页面/store/DTO 与提示词兼容仍待迁出，因此父项保持未完成。
+  - [x] Team 工具、Agent 与三枚动态提示词标志只从 catalog 与自身 run contribution
+        投影；Host/CLI 删除 `teamToolExtension`、`teamAgentExtension`、`teamPromptFlags`、
+        `teamPromptVarsOf` 及静态补位。runtime 对本轮贡献记录建立不可变快照，在装配与
+        ready 后分别 fail closed，运行期回调、槽租约与附件 drain 均绑定精确所有者代际。
+        真实 Host/CLI Wire 覆盖选中、停用、空 catalog 与残留 Team 配置。Core member codec、
+        Host team/session/RPC、App 页面/store/DTO 与配置兼容仍待迁出，因此父项保持未完成。
 - [ ] 6.4 迁移 `@topos/plugin-workflow`；流程实例化与指派依赖通过插件槽解析。
   - [x] `workflow list/show` 已迁入插件 manifest `cliCommands` 与 `cli-command` 贡献；argv 解析、帮助、诊断和
         工作区读取均由 owner 实现，CLI 删除静态参数、分派、帮助和资产读取分支。真实 catalog Wire 证明

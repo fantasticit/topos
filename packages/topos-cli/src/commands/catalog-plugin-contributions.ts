@@ -1,10 +1,14 @@
 import { pluginPromptFlag, type PromptDirectory } from '@topos/core';
 import type { PluginCommandSource } from '@topos/core/plugin-commands';
-import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import {
+  materializePluginPromptFlagDeclarations,
+  type PluginContributionRegistry,
+} from '@topos/plugin-runtime';
 
-interface PromptProjection {
+export interface PromptProjection {
   readonly dirs: readonly PromptDirectory[];
   readonly flags: Readonly<Record<string, boolean>>;
+  readonly owners: ReadonlyMap<string, string>;
 }
 
 /** 标准目录贡献的提示词目录与标志一次投影；CLI 不枚举任何具体插件。 */
@@ -32,6 +36,8 @@ export function catalogPluginPromptsOf(
       accepted.add(owner);
     }
   }
+  const declarations = materializePluginPromptFlagDeclarations(registry);
+  Object.assign(flags, declarations.flags);
   const seen = new Set<string>();
   const dirs = records.flatMap((record) => {
     if (
@@ -54,7 +60,11 @@ export function catalogPluginPromptsOf(
       }),
     ];
   });
-  return Object.freeze({ dirs: Object.freeze(dirs), flags: Object.freeze(flags) });
+  return Object.freeze({
+    dirs: Object.freeze(dirs),
+    flags: Object.freeze(flags),
+    owners: declarations.owners,
+  });
 }
 
 /** 标准 app-action 贡献按所有者合并成核心命令裁决器的输入。 */

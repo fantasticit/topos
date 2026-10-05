@@ -250,6 +250,9 @@ describe('通用插件 host runtime', () => {
     expect(runtime.registry.list('control')).toEqual([
       expect.objectContaining({ id: 'ping', value: { ok: true } }),
     ]);
+    expect(runtime.registry.activePlugins()).toEqual([
+      expect.objectContaining({ id: '@fixture/runtime-host', generation: 1 }),
+    ]);
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -283,6 +286,7 @@ describe('通用插件 host runtime', () => {
     expect(runtime.registry.list()).toEqual([
       expect.objectContaining({ kind: 'expert-package-migration', id: 'legacy-expert' }),
     ]);
+    expect(runtime.registry.activePlugins()).toEqual([]);
     await expect(
       materializeExpertPackageManifest(runtime.registry, {
         source: '/tmp/expert.json',

@@ -23,8 +23,10 @@ import type { InputResponder, PermissionResponder } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
 import {
   activatePluginRunContributions,
+  capturePluginContributionGenerationSnapshot,
   createPluginExtensionSlotAccess,
   type ActivePluginRunContributions,
+  type PluginContributionGenerationSnapshot,
 } from '@topos/plugin-runtime';
 
 import { capabilitiesOf } from './runtime-capabilities.js';
@@ -48,6 +50,20 @@ import {
 
 interface PrimaryFailure {
   readonly error: unknown;
+}
+
+function captureTurnPluginGeneration(options: TurnRunOptions): {
+  readonly enabledPluginIds: ReadonlySet<string>;
+  readonly snapshot: PluginContributionGenerationSnapshot;
+} {
+  const enabledPluginIds = enabledCliPluginIds(options.pluginContributions, options.env ?? {});
+  return {
+    enabledPluginIds,
+    snapshot: capturePluginContributionGenerationSnapshot(
+      options.pluginContributions,
+      enabledPluginIds,
+    ),
+  };
 }
 
 function closeTurnRun(
@@ -139,22 +155,32 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
       ...(options.now === undefined ? {} : { now: options.now }),
     });
     const responders = respondersOf(channel);
-    const enabledPluginIds = enabledCliPluginIds(options.pluginContributions, options.env ?? {});
     let pluginRun: ActivePluginRunContributions | undefined;
     let pluginDataRun: Awaited<ReturnType<typeof openCliPluginRunScope>>;
     let outcome: Awaited<ReturnType<ReturnType<typeof createAgent>['start']>>;
     try {
       options.observeRun?.('opened', run);
+      const { enabledPluginIds, snapshot: capturedGeneration } =
+        captureTurnPluginGeneration(options);
+      const materialized = await capabilitiesOf(
+        run,
+        options,
+        channel.emit,
+        enabledPluginIds,
+        capturedGeneration,
+      );
+      capturedGeneration.assertCurrent();
       pluginDataRun = await openCliPluginRunScope(
         options.session,
         options.runId,
         options.pluginContributions,
         run,
         enabledPluginIds,
+        capturedGeneration.registry,
       );
       const capabilities = await withCliExternalAgent(
         run,
-        await capabilitiesOf(run, options, channel.emit, enabledPluginIds),
+        materialized.config,
         options.env ?? {},
         responders.ask,
         channel.emit,
@@ -198,7 +224,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         ...(options.now === undefined ? {} : { now: options.now }),
       };
       pluginRun = await activatePluginRunContributions(
-        options.pluginContributions,
+        capturedGeneration.registry,
         {
           run,
           config: baseConfig,
@@ -207,19 +233,23 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
           events: channel.emit,
           extensionSlots:
             pluginDataRun?.extensionSlots ??
-            createPluginExtensionSlotAccess(options.pluginContributions),
+            createPluginExtensionSlotAccess(capturedGeneration.registry),
         },
         enabledPluginIds,
       );
+      capturedGeneration.assertCurrent();
       await bindCliExternalAgent(run, pluginRun.config, options.env ?? {}, channel.emit);
       const attachedConfig = pluginRun.config as AgentConfig;
       const agent = createAgent(run, attachedConfig);
       await pluginRun.ready(agent, attachedConfig);
+      capturedGeneration.assertCurrent();
       outcome = await agent.start({
         input: [{ type: 'user.message', text: options.prompt }],
       });
     } catch (error) {
-      await closeTurnRun(run, options.observeRun, pluginRun, pluginDataRun, { error });
+      await closeTurnRun(run, options.observeRun, pluginRun, pluginDataRun, {
+        error,
+      });
       throw error;
     }
     await closeTurnRun(run, options.observeRun, pluginRun, pluginDataRun);

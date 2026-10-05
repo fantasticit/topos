@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  capturePluginContributionGenerationSnapshot,
   createPluginContributionRegistry,
   createPluginExtensionSlotAccess,
   createScopeEpoch,
@@ -72,6 +73,30 @@ describe('plugin extension slots', () => {
       expect.objectContaining({ code: 'SCOPE_EXPIRED' }),
     );
     expect(access.consumers('fixture.providers')).toEqual([]);
+  });
+
+  it('快照记录不会让 process 槽租约跨过 live generation draining', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.beginActivation(owner);
+    registry.register(owner, 'provided-slot', 'fixture.providers', {
+      cardinality: 'many',
+      scope: 'process',
+    });
+    registry.register(first, 'consumed-slot', 'fixture.providers', { enabled: true });
+    await registry.completeActivation(owner);
+    const snapshot = capturePluginContributionGenerationSnapshot(
+      registry,
+      new Set([owner.id, first.id]),
+    );
+    const lease = createPluginExtensionSlotAccess(snapshot.registry)
+      .consumers('fixture.providers')
+      .at(0);
+
+    const draining = registry.drain(first);
+
+    expect(registry.generationState(first)).toBe('draining');
+    expect(() => lease?.value()).toThrowError(expect.objectContaining({ code: 'SCOPE_EXPIRED' }));
+    await draining;
   });
 
   it('拒绝单实现槽出现多个消费者', () => {

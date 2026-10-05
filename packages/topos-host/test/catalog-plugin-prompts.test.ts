@@ -37,7 +37,11 @@ describe('插件提示词目录投影', () => {
     const host = hostOf(
       [{ id: '@fixture/active' }, { id: '@fixture/disabled', state: 'disabled' }],
       [
-        { pluginId: '@fixture/active', id: 'one', value: { dir: '/fixture/one' } },
+        {
+          pluginId: '@fixture/active',
+          id: 'one',
+          value: { dir: '/fixture/one', flagNames: ['dynamicFlag'] },
+        },
         { pluginId: '@fixture/active', id: 'duplicate', value: { dir: '/fixture/one' } },
         { pluginId: '@fixture/active', id: 'invalid-null', value: null },
         { pluginId: '@fixture/active', id: 'invalid-dir', value: { dir: 42 } },
@@ -52,14 +56,20 @@ describe('插件提示词目录投影', () => {
           origin: { kind: 'plugin', plugin: '@fixture/active' },
         },
       ],
-      flags: { 'plugin.fixture_active': true },
+      flags: { 'plugin.fixture_active': true, dynamicFlag: false },
     });
   });
 
   it('能力关闭时保留目录来源但关闭对应提示词标志', () => {
     const host = hostOf(
       [{ id: '@fixture/active' }],
-      [{ pluginId: '@fixture/active', id: 'one', value: { dir: '/fixture/one' } }],
+      [
+        {
+          pluginId: '@fixture/active',
+          id: 'one',
+          value: { dir: '/fixture/one', flagNames: ['dynamicFlag'] },
+        },
+      ],
     );
 
     expect(catalogPluginPromptsOf(host, new Set())).toEqual({
@@ -69,8 +79,106 @@ describe('插件提示词目录投影', () => {
           origin: { kind: 'plugin', plugin: '@fixture/active' },
         },
       ],
-      flags: { 'plugin.fixture_active': false },
+      flags: { 'plugin.fixture_active': false, dynamicFlag: false },
     });
+  });
+
+  it('插件停用撤销贡献后，已打开目录所需的动态标志仍声明为 false', () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/active', version: '1.0.0', generation: 1 };
+    const revoke = registry.register(plugin, 'prompt', 'one', {
+      dir: '/fixture/one',
+      flagNames: ['dynamicFlag'],
+    });
+    const host = { pluginContributions: registry } as unknown as ToposHost;
+    installPluginCatalog(
+      host,
+      syntheticPluginCatalog([syntheticPluginManifest({ id: plugin.id, key: 'active' })]),
+    );
+
+    expect(catalogPluginPromptsOf(host).flags).toMatchObject({
+      'plugin.fixture_active': true,
+      dynamicFlag: false,
+    });
+    revoke();
+
+    expect(catalogPluginPromptsOf(host, new Set()).flags).toMatchObject({
+      'plugin.fixture_active': false,
+      dynamicFlag: false,
+    });
+  });
+
+  it('catalog 不可用 owner 的非法声明不影响活动 owner', () => {
+    const host = hostOf(
+      [{ id: '@fixture/active' }, { id: '@fixture/disabled', state: 'disabled' }],
+      [
+        {
+          pluginId: '@fixture/active',
+          id: 'active',
+          value: { dir: '/fixture/active', flagNames: ['dynamicFlag'] },
+        },
+        {
+          pluginId: '@fixture/disabled',
+          id: 'disabled',
+          value: { dir: '/fixture/disabled', flagNames: null },
+        },
+      ],
+    );
+
+    expect(catalogPluginPromptsOf(host).flags.dynamicFlag).toBe(false);
+  });
+
+  it('目录已加载后不允许新 owner 接管旧动态标志', () => {
+    const registry = createPluginContributionRegistry();
+    const first = { id: '@fixture/first', version: '1.0.0', generation: 1 };
+    const second = { id: '@fixture/second', version: '1.0.0', generation: 1 };
+    const revoke = registry.register(first, 'prompt', 'first', {
+      dir: '/fixture/first',
+      flagNames: ['dynamicFlag'],
+    });
+    const host = { pluginContributions: registry } as unknown as ToposHost;
+    installPluginCatalog(
+      host,
+      syntheticPluginCatalog([
+        syntheticPluginManifest({ id: first.id, key: 'first' }),
+        syntheticPluginManifest({ id: second.id, key: 'second' }),
+      ]),
+    );
+    catalogPluginPromptsOf(host);
+    revoke();
+    registry.register(second, 'prompt', 'second', {
+      dir: '/fixture/second',
+      flagNames: ['dynamicFlag'],
+    });
+
+    expect(() => catalogPluginPromptsOf(host)).toThrow(
+      expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }),
+    );
+  });
+
+  it('目录已加载后不允许新 owner 的合成标志接管旧动态标志', () => {
+    const registry = createPluginContributionRegistry();
+    const first = { id: '@fixture/first', version: '1.0.0', generation: 1 };
+    const second = { id: '@fixture/second', version: '1.0.0', generation: 1 };
+    const revoke = registry.register(first, 'prompt', 'first', {
+      dir: '/fixture/first',
+      flagNames: ['plugin.fixture_second'],
+    });
+    const host = { pluginContributions: registry } as unknown as ToposHost;
+    installPluginCatalog(
+      host,
+      syntheticPluginCatalog([
+        syntheticPluginManifest({ id: first.id, key: 'first' }),
+        syntheticPluginManifest({ id: second.id, key: 'second' }),
+      ]),
+    );
+    catalogPluginPromptsOf(host);
+    revoke();
+    registry.register(second, 'prompt', 'second', { dir: '/fixture/second' });
+
+    expect(() => catalogPluginPromptsOf(host)).toThrow(
+      expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }),
+    );
   });
 
   it('标志名碰撞时两个插件都拒收，不让目录枚举顺序决定赢家', () => {
@@ -86,5 +194,33 @@ describe('插件提示词目录投影', () => {
       dirs: [],
       flags: { 'plugin.acme_thing': false },
     });
+  });
+
+  it('歧义合成标志不锁定伪 owner，撤销一方后剩余 owner 可被接纳', () => {
+    const registry = createPluginContributionRegistry();
+    const scoped = { id: '@acme/thing', version: '1.0.0', generation: 1 };
+    const plain = { id: 'acme-thing', version: '1.0.0', generation: 1 };
+    registry.register(scoped, 'prompt', 'scoped', { dir: '/fixture/scoped' });
+    const revokePlain = registry.register(plain, 'prompt', 'plain', {
+      dir: '/fixture/plain',
+    });
+    const host = { pluginContributions: registry } as unknown as ToposHost;
+    installPluginCatalog(
+      host,
+      syntheticPluginCatalog([
+        syntheticPluginManifest({ id: scoped.id, key: 'scoped' }),
+        syntheticPluginManifest({ id: plain.id, key: 'plain' }),
+      ]),
+    );
+
+    expect(catalogPluginPromptsOf(host).dirs).toEqual([]);
+    revokePlain();
+
+    expect(catalogPluginPromptsOf(host).dirs).toEqual([
+      {
+        dir: '/fixture/scoped',
+        origin: { kind: 'plugin', plugin: scoped.id },
+      },
+    ]);
   });
 });

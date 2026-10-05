@@ -3,13 +3,10 @@ import type {
   ProcessContext,
   SessionContext,
   Tool,
-  ToolExtension,
   WorkspaceContext,
 } from '@topos/core';
-import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import { PLUGIN_EXTENSION_SLOTS_CONFIG_KEY } from '@topos/plugin-node-api';
 import type {
-  AgentExtensionContribution,
   PluginAppActionContribution,
   PluginDiagnosticContribution,
   PluginDiagnosticResult,
@@ -22,54 +19,21 @@ import type {
   PluginRunContribution,
   PluginRunPreparation,
   PluginRunPreparationContext,
-  RunInterceptorContribution,
-  ToolExtensionContribution,
 } from '@topos/plugin-node-api';
 
 import type { PluginContributionRegistry } from './contribution-registry.js';
 import {
+  acquirePluginRunAttachmentGeneration,
   closePluginRunAttachmentErrors,
   managePluginRunAttachments,
 } from './run-attachment-lifecycle.js';
 import { restoreTrustedRunConfig, trustedRunConfig } from './run-config-invariants.js';
+import { assertPluginContributionGenerationActive } from './contribution-generation-snapshot.js';
 
-interface ManifestToolDescriptor {
-  readonly id: string;
-  readonly title?: string | undefined;
-  readonly icon?: { readonly kind: 'symbol'; readonly name: string } | undefined;
-  readonly presentation?:
-    { readonly kind: 'descriptor'; readonly version: 1; readonly tone: string } | undefined;
-}
-
-function manifestPresentationOf(manifest: ManifestToolDescriptor | undefined) {
-  return manifest?.title === undefined ||
-    manifest.icon === undefined ||
-    manifest.presentation === undefined
-    ? undefined
-    : {
-        title: manifest.title,
-        icon: manifest.icon.name,
-        tone: manifest.presentation.tone,
-      };
-}
-
-function descriptorMatches(
-  runtime: { readonly title: string; readonly icon: string; readonly tone: string },
-  manifest: { readonly title: string; readonly icon: string; readonly tone: string },
-): boolean {
-  return (
-    runtime.title === manifest.title &&
-    runtime.icon === manifest.icon &&
-    runtime.tone === manifest.tone
-  );
-}
-
-export interface MaterializedAgentContributions {
-  readonly catalogActive: boolean;
-  readonly toolExtensions: readonly ToolExtension[];
-  readonly agentExtensions: readonly AgentExtension[];
-  readonly runInterceptors: readonly RunInterceptor[];
-}
+export {
+  materializeAgentContributions,
+  type MaterializedAgentContributions,
+} from './agent-materialization.js';
 
 export interface MaterializedPluginRunContributions {
   readonly extensions: Readonly<Record<string, unknown>>;
@@ -136,7 +100,10 @@ export async function materializeExpertPackageProjection(
     if (typeof value?.project !== 'function') {
       continue;
     }
-    for (const [field, resolved] of Object.entries(await value.project(expertPackage))) {
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
+    const projected = await value.project(expertPackage);
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
+    for (const [field, resolved] of Object.entries(projected)) {
       const owner = owners.get(field);
       if (owner !== undefined) {
         throw new Error(
@@ -175,7 +142,9 @@ export async function materializePluginExternalInput(
     );
   let text = sourceText;
   for (const entry of records) {
+    assertPluginContributionGenerationActive(registry, entry.record.plugin, entry.record);
     text = await entry.value.transform(context, text);
+    assertPluginContributionGenerationActive(registry, entry.record.plugin, entry.record);
   }
   return text;
 }
@@ -209,7 +178,9 @@ export async function materializePluginRunContributions(
     if (typeof value?.materialize !== 'function') {
       continue;
     }
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
     const resolved = await value.materialize(context);
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
     for (const [key, extension] of Object.entries(resolved.extensions ?? {})) {
       const owner = extensionOwners.get(key);
       if (owner !== undefined) {
@@ -257,8 +228,27 @@ export async function activatePluginRunContributions(
       if (typeof contribution?.attach !== 'function') {
         continue;
       }
-      const attachment = await contribution.attach({ ...context, config });
-      attachments.push(attachment);
+      const attach = contribution.attach;
+      assertPluginContributionGenerationActive(registry, record.plugin, record);
+      const attachment = await acquirePluginRunAttachmentGeneration(registry, record.plugin, () =>
+        attach({ ...context, config }),
+      );
+      attachments.push(
+        Object.freeze({
+          ...attachment,
+          close: () => attachment.close(),
+          ...(attachment.ready === undefined
+            ? {}
+            : {
+                async ready(...args: Parameters<NonNullable<PluginRunAttachment['ready']>>) {
+                  assertPluginContributionGenerationActive(registry, record.plugin, record);
+                  await attachment.ready?.(...args);
+                  assertPluginContributionGenerationActive(registry, record.plugin, record);
+                },
+              }),
+        }),
+      );
+      assertPluginContributionGenerationActive(registry, record.plugin, record);
       assertRunExtensionSlotsPreserved(attachment.config, context.extensionSlots, record.plugin.id);
       config = restoreTrustedRunConfig(trusted, attachment.config, record.plugin.id);
     }
@@ -291,9 +281,19 @@ export async function planPluginRunPreparations(
     if (typeof contribution?.prepare !== 'function') {
       continue;
     }
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
     const preparation = await contribution.prepare(context);
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
     if (preparation !== undefined) {
-      preparations.push(preparation);
+      preparations.push(
+        Object.freeze({
+          async wait() {
+            assertPluginContributionGenerationActive(registry, record.plugin, record);
+            await preparation.wait();
+            assertPluginContributionGenerationActive(registry, record.plugin, record);
+          },
+        }),
+      );
     }
   }
   return Object.freeze({
@@ -324,7 +324,9 @@ export async function materializePluginPromptVars(
     if (typeof value?.vars !== 'function') {
       continue;
     }
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
     const resolved = await value.vars({ workspace });
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
     for (const [name, text] of Object.entries(resolved)) {
       const owner = owners.get(name);
       if (owner !== undefined) {
@@ -354,7 +356,10 @@ export async function materializePluginCommandReservations(
     if (typeof value?.reservedCommandNames !== 'function') {
       continue;
     }
-    for (const name of await value.reservedCommandNames({ workspace })) {
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
+    const reserved = await value.reservedCommandNames({ workspace });
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
+    for (const name of reserved) {
       names.add(name);
     }
   }
@@ -376,7 +381,10 @@ export async function materializePluginProcessCommandReservations(
     if (typeof value?.reservedProcessCommandNames !== 'function') {
       continue;
     }
-    for (const name of await value.reservedProcessCommandNames(context)) {
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
+    const reserved = await value.reservedProcessCommandNames(context);
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
+    for (const name of reserved) {
       names.add(name);
     }
   }
@@ -408,7 +416,10 @@ export async function materializePluginDiagnostics(
           };
         }
         try {
-          return await value.probe(context);
+          assertPluginContributionGenerationActive(registry, record.plugin, record);
+          const result = await value.probe(context);
+          assertPluginContributionGenerationActive(registry, record.plugin, record);
+          return result;
         } catch (error: unknown) {
           return {
             title: record.id,
@@ -419,99 +430,4 @@ export async function materializePluginDiagnostics(
       }),
     ),
   );
-}
-
-export function materializeAgentContributions(
-  registry: PluginContributionRegistry | undefined,
-  enabledPluginIds?: ReadonlySet<string>,
-  disabledContributionKeys?: ReadonlySet<string>,
-): MaterializedAgentContributions {
-  if (registry === undefined) {
-    return Object.freeze({
-      catalogActive: false,
-      toolExtensions: [],
-      agentExtensions: [],
-      runInterceptors: [],
-    });
-  }
-  const records = registry
-    .list()
-    .filter((record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id))
-    .filter(
-      (record) =>
-        disabledContributionKeys === undefined ||
-        !disabledContributionKeys.has(`${record.kind}:${record.id}`),
-    );
-  const values = records.map((record) => objectOf(record.value));
-  const ownedToolExtensions = new Map<
-    ToolExtensionContribution['toolExtension'],
-    {
-      readonly owner: string;
-      readonly declarations: Map<string, ManifestToolDescriptor | undefined>;
-    }
-  >();
-  for (const record of records) {
-    const extension = (objectOf(record.value) as ToolExtensionContribution | undefined)
-      ?.toolExtension;
-    if (record.kind !== 'tool' || typeof extension !== 'function') {
-      continue;
-    }
-    const known = ownedToolExtensions.get(extension);
-    if (known !== undefined && known.owner !== record.plugin.id) {
-      throw new Error('同一工具扩展不能由多个插件共同注册。');
-    }
-    const manifestDeclaration = record.declaration as ManifestToolDescriptor | undefined;
-    known?.declarations.set(record.id, manifestDeclaration);
-    if (known === undefined) {
-      ownedToolExtensions.set(extension, {
-        owner: record.plugin.id,
-        declarations: new Map([[record.id, manifestDeclaration]]),
-      });
-    }
-  }
-  return Object.freeze({
-    // 贡献表是否存在与它当前是否有条目是两件事。空表代表组合根已经明确加载了
-    // “零插件”目录；若按条目数判断，会误走旧静态装配，把所有内置插件重新装回来。
-    catalogActive: true,
-    toolExtensions: [...ownedToolExtensions].map(
-      ([extension, declaration]) =>
-        (context: Parameters<ToolExtension>[0]) =>
-          extension(context).map((tool) => {
-            if (!declaration.declarations.has(tool.name)) {
-              throw new Error(
-                `插件 ${declaration.owner} 注册了未在 manifest 对账的工具 ${tool.name}。`,
-              );
-            }
-            const manifest = declaration.declarations.get(tool.name);
-            const presentation = manifestPresentationOf(manifest);
-            if (
-              presentation !== undefined &&
-              tool.uiPresentation !== undefined &&
-              !descriptorMatches(tool.uiPresentation, presentation)
-            ) {
-              throw new Error(
-                `PLUGIN_TOOL_DESCRIPTOR_MISMATCH：插件 ${declaration.owner} 的工具 ${tool.name} 运行时展示描述与 manifest 不一致。`,
-              );
-            }
-            return Object.freeze({
-              ...tool,
-              owner: declaration.owner,
-              ...(presentation === undefined ? {} : { uiPresentation: presentation }),
-            });
-          }),
-    ),
-    agentExtensions: unique(
-      values.flatMap((value) => {
-        const extension = value?.agentExtension as AgentExtensionContribution['agentExtension'];
-        return typeof extension === 'function' ? [extension] : [];
-      }),
-    ),
-    runInterceptors: unique(
-      values.flatMap((value) => {
-        const interceptor = value?.runInterceptor as
-          RunInterceptorContribution['runInterceptor'] | undefined;
-        return interceptor === undefined ? [] : [interceptor];
-      }),
-    ),
-  });
 }

@@ -14,6 +14,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY } from '@topos/plugin-team';
 
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import type { ToposHost } from '@/host.js';
@@ -205,13 +206,49 @@ describe('盘上那份能力块偏好真的进装配', () => {
    * 本条的主张与那次召唤无关，去掉之后一字未减：**这一块关掉就连管理面也不装**。
    */
   it('停用团队之后，连团队管理面都不装——第一个团队也召集不了', async () => {
-    const names = await toolsSeenByModel(async (host) => {
+    const request = await requestSeenByModel(async (host) => {
       await writeDisabledCapabilities(host.process.docs, new Set(['team']));
     });
+    const names = (request?.tools ?? []).map((tool) => tool.name);
 
     expect(names).not.toContain('team_start');
     expect(names).not.toContain('blackboard_write');
     expect(names).toContain('work_create');
+    expect(JSON.stringify(request?.messages ?? [])).not.toContain('blackboard_write');
+  });
+
+  it('停用 Team owner 后残留配置口袋不能复活工具、agent 或提示词投影', async () => {
+    let revoke = (): void => undefined;
+    try {
+      const request = await requestSeenByModel(async (host) => {
+        await writeDisabledCapabilities(host.process.docs, new Set(['team']));
+        const work = plugins.host.registry
+          .activePlugins()
+          .find((identity) => identity.id === '@topos/plugin-work');
+        if (work === undefined) {
+          throw new Error('缺少 Work fixture identity。');
+        }
+        revoke = plugins.host.registry.register(work, 'run', 'residual-team-config', {
+          materialize: async () => ({
+            extensions: {
+              [TEAM_CONFIG_KEY]: {
+                config: { name: '残留团队', charter: 'RESIDUAL_TEAM_CHARTER', members: [] },
+                actor: { team: '残留团队', role: 'lead' },
+              },
+              [TEAM_ADMIN_CONFIG_KEY]: { teams: {}, select: () => undefined },
+            },
+          }),
+        });
+      });
+      const names = (request?.tools ?? []).map((tool) => tool.name);
+
+      expect(names).not.toContain('team_start');
+      expect(names).not.toContain('blackboard_write');
+      expect(JSON.stringify(request?.messages ?? [])).not.toContain('RESIDUAL_TEAM_CHARTER');
+      expect(JSON.stringify(request?.messages ?? [])).not.toContain('blackboard_write');
+    } finally {
+      revoke();
+    }
   });
 
   it('停用工作项时依赖它的三块一并消失，而记忆与技能照旧', async () => {
