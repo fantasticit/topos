@@ -1,28 +1,11 @@
 /**
  * 工作区里**哪个目录放什么**，模型必须在提示词里被告知，而目录名只许有一个家。
  *
- * 三条约定：
- *
- *  - `drafts/`：中间产物（草稿、脚本、日志、缓存）。交付完成后由模型自己清掉。
- *  - `out/`：交付物。每轮结束被收录成产物（快照留存）。
- *  - `uploads/`：**用户**放进来的东西。模型不写它——那是别人的输入，不是它的工作面。
- *
- * 为什么这一节必须**恒启用**：它说的是工作区的形状，与装没装产物工具无关。
- * 挂在 `when: artifacts` 上的话，关掉产物工具的部署里模型就不知道 `drafts/` 是什么，
- * 而中间文件照样得往某处写——它会写在工作区根上，然后被输出目录收录器无视，
- * 用户看到一地散落的临时文件。
- *
- * 目录名只许有一个家：宿主要用 `uploads` 去落用户上传的文件、提示词要把三个名字
- * 写给模型、收录器要扫 `out`。抄成三份的后果不报错——改了名字，一半的代码还用旧的。
+ * Core 只拥有用户输入目录；产出目录与语义归对应插件 owner。
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  BUILTIN_PROMPTS_DIR,
-  DEFAULT_DRAFTS_DIRNAME,
-  DEFAULT_OUTPUT_DIRNAME,
-  DEFAULT_UPLOADS_DIRNAME,
-} from '@/composition';
+import { BUILTIN_PROMPTS_DIR, DEFAULT_UPLOADS_DIRNAME } from '@/composition';
 import { promptFlagsOf } from '@/composition';
 import { assemblePrompt, loadPromptSections } from '@/prompt';
 import { createNodePromptFileSystem } from '@/node/prompt-fs';
@@ -55,20 +38,16 @@ function sentencesAbout(text: string, needle: string): readonly string[] {
 }
 
 describe('工作区目录约定', () => {
-  it('三个名字都从一个地方来', () => {
-    expect([DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME, DEFAULT_UPLOADS_DIRNAME]).toEqual([
-      'drafts',
-      'out',
-      'uploads',
-    ]);
+  it('用户输入目录名来自 core 协议', () => {
+    expect(DEFAULT_UPLOADS_DIRNAME).toBe('uploads');
   });
 
-  it('恒启用的提示词里点名了这三个目录', async () => {
+  it('恒启用的提示词只点名 core 拥有的用户输入目录', async () => {
     const text = await alwaysOnText();
 
-    for (const dir of [DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME, DEFAULT_UPLOADS_DIRNAME]) {
-      expect(text).toContain(`${dir}/`);
-    }
+    expect(text).toContain(`${DEFAULT_UPLOADS_DIRNAME}/`);
+    expect(text).not.toContain('drafts/');
+    expect(text).not.toContain('out/');
   });
 
   /**

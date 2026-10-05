@@ -126,7 +126,10 @@ export {
   type MaterializedPluginRunContributions,
   type PlannedPluginRunPreparations,
 } from './agent-contributions.js';
-export { pluginRunNeedsDelegatedWritableRoots } from './run-platform-needs.js';
+export {
+  materializePluginRunPlatformNeeds,
+  type MaterializedPluginRunPlatformNeeds,
+} from './run-platform-needs.js';
 export {
   assertNoReservedPluginPromptFlags,
   materializePluginPromptFlagDeclarations,

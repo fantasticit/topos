@@ -227,8 +227,8 @@ export async function teamRuntimeOf(
    * 否则一个成员写着插件带来的专家名时会被判成"没有这个专家"，而它明明在。
    */
   experts: ExpertSource,
-  /** 这次交给成员的全部额外可写根，由装配点算好（见 `ensureDerivedWritableRoots`）。 */
-  derivedWritableRoots: readonly string[] | undefined,
+  /** 这次按沙箱权限档位交给成员的额外可写根，由装配点统一算好。 */
+  derivedWritableRoots: import('@topos/core/deploy').DerivedWritableRootsByMode | undefined,
 ): Promise<TeamRuntimeConfig | undefined> {
   if (summon.ref?.kind !== 'team') {
     return undefined;
@@ -308,10 +308,10 @@ export async function teamRuntimeOf(
       instructions: async (member) => (await profileOf(member))?.instructions,
     },
     /*
-     * **只读的成员也要交得出产出**（整段理由在 `MemberStarterOptions.extraWritableRoots` 上）。
+     * **只读的成员也要交得出产出**（理由见 `MemberStarterOptions.extraWritableRootsByMode`）。
      * 与子代理那一侧共用 `facts.derivedWritableRoots`——**同一次装配算一次**，各算各的
      * 那天两种派生运行会拿到不同的落点，而不一致没有任何一处会报错。
      */
-    extraWritableRoots: derivedWritableRoots,
+    extraWritableRootsByMode: derivedWritableRoots,
   };
 }

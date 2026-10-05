@@ -60,11 +60,9 @@ describe('组合根接线：按能力装配系统提示词', () => {
     }
     // 可复用指令节的指纹已随能力所有者走；这条用例守的是
     // 「系统提示词整份落进了会话日志」，不是「某一节在不在」。
-    /*
-     * 判据是 `artifact_publish` 而不是 `out/`：目录约定住在**恒启用**的工作区节里，
-     * 拿 `out/` 当产物节的指纹会永远为真。不是放宽断言，是挪到有区分力的那一层。
-     */
+    // Artifact owner 没装时，core 不得静态复活它的工具或目录语义。
     expect(prompt.text).not.toContain('artifact_publish');
+    expect(prompt.text).not.toContain('out/');
   });
 
   it('核心那几节逐节有内容，且顺序就是安全约束节在最后一节之前的那一份', async () => {

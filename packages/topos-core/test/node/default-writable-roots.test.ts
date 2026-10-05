@@ -10,7 +10,10 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { defaultWritableRootsFor, ensureDerivedWritableRoots } from '@/node/writable-roots.js';
+import {
+  defaultWritableRootsFor,
+  ensureDerivedWritableRootsByMode,
+} from '@/node/writable-roots.js';
 
 const HOME = '/Users/someone';
 
@@ -51,14 +54,15 @@ describe('派生运行的额外可写根', () => {
   });
 
   it('落点在前、这台机器的缺省在后——两部分缺一不可', async () => {
-    const roots = await ensureDerivedWritableRoots({
+    const roots = await ensureDerivedWritableRootsByMode({
       workspaceRoot: workspace,
       homedir: base,
       platform: 'darwin',
       landingDirnames: ['out', 'drafts'],
     });
 
-    expect(roots).toEqual([path.join(workspace, 'out'), path.join(workspace, 'drafts'), base]);
+    expect(roots.readOnly).toEqual([path.join(workspace, 'out'), path.join(workspace, 'drafts')]);
+    expect(roots.workspaceWrite).toEqual([...roots.readOnly, base]);
   });
 
   /**
@@ -67,27 +71,28 @@ describe('派生运行的额外可写根', () => {
    * ——也就是说这条回归在本机跑不出来，只能靠断言。
    */
   it('目录真的被建出来了——可写根不许指向一个不存在的地方', async () => {
-    const roots = await ensureDerivedWritableRoots({
+    const roots = await ensureDerivedWritableRootsByMode({
       workspaceRoot: workspace,
       homedir: base,
       platform: 'linux',
       landingDirnames: ['out', 'drafts'],
     });
 
-    for (const root of roots.slice(0, 2)) {
+    for (const root of roots.readOnly) {
       expect(fs.statSync(root).isDirectory()).toBe(true);
     }
   });
 
   it('目录名由调用方给——宿主配了别的名字，落点跟着走', async () => {
-    const roots = await ensureDerivedWritableRoots({
+    const roots = await ensureDerivedWritableRootsByMode({
       workspaceRoot: workspace,
       homedir: base,
       platform: 'linux',
       landingDirnames: ['deliverables'],
     });
 
-    expect(roots[0]).toBe(path.join(workspace, 'deliverables'));
+    expect(roots.readOnly).toEqual([path.join(workspace, 'deliverables')]);
+    expect(roots.workspaceWrite).toEqual([path.join(workspace, 'deliverables'), base]);
     expect(fs.existsSync(path.join(workspace, 'deliverables'))).toBe(true);
     expect(fs.existsSync(path.join(workspace, 'out'))).toBe(false);
   });
@@ -96,29 +101,31 @@ describe('派生运行的额外可写根', () => {
    * 工作区根被用户挪走时**一个目录都不建**：`recursive: true` 会把根一路建回来，
    * 而那只会让这一轮看着正常地跑起来，然后在别处以说不清的方式失败。
    */
-  it('工作区根不在盘上时不把它重建出来——路径照给，目录不建', async () => {
+  it('工作区根不在盘上时不重建，也不发布不存在的可写根', async () => {
     const missing = path.join(base, 'moved-away');
 
-    const roots = await ensureDerivedWritableRoots({
+    const roots = await ensureDerivedWritableRootsByMode({
       workspaceRoot: missing,
       homedir: base,
       platform: 'linux',
       landingDirnames: ['out'],
     });
 
-    expect(roots[0]).toBe(path.join(missing, 'out'));
+    expect(roots.readOnly).toEqual([]);
+    expect(roots.workspaceWrite).toEqual([base]);
     expect(fs.existsSync(missing)).toBe(false);
   });
 
   it('Windows 上只有落点，主目录那条照旧进不来', async () => {
-    const roots = await ensureDerivedWritableRoots({
+    const roots = await ensureDerivedWritableRootsByMode({
       workspaceRoot: workspace,
       homedir: base,
       platform: 'win32',
       landingDirnames: ['out', 'drafts'],
     });
 
-    expect(roots).toEqual([path.join(workspace, 'out'), path.join(workspace, 'drafts')]);
+    expect(roots.readOnly).toEqual([path.join(workspace, 'out'), path.join(workspace, 'drafts')]);
+    expect(roots.workspaceWrite).toEqual(roots.readOnly);
   });
 
   /**
@@ -132,16 +139,103 @@ describe('派生运行的额外可写根', () => {
   it('落点被同名文件占着：丢掉那个根，其余照常，不抛', async () => {
     fs.writeFileSync(path.join(workspace, 'out'), 'build artifact');
 
-    const roots = await ensureDerivedWritableRoots({
+    const roots = await ensureDerivedWritableRootsByMode({
       workspaceRoot: workspace,
       homedir: base,
       platform: 'linux',
       landingDirnames: ['out', 'drafts'],
     });
 
-    expect(roots).toEqual([path.join(workspace, 'drafts'), base]);
+    expect(roots.readOnly).toEqual([path.join(workspace, 'drafts')]);
+    expect(roots.workspaceWrite).toEqual([path.join(workspace, 'drafts'), base]);
     // 用户那个文件一个字节都没动。
     expect(fs.readFileSync(path.join(workspace, 'out'), 'utf8')).toBe('build artifact');
+  });
+
+  it('落点符号链接逃出工作区时丢掉该根，不授权链接目标，也不阻断整轮', async () => {
+    const outside = path.join(base, 'outside');
+    fs.mkdirSync(outside);
+    fs.symlinkSync(outside, path.join(workspace, 'out'));
+
+    const roots = await ensureDerivedWritableRootsByMode({
+      workspaceRoot: workspace,
+      homedir: base,
+      platform: 'linux',
+      landingDirnames: ['out', 'drafts'],
+    });
+
+    expect(roots.readOnly).toEqual([path.join(workspace, 'drafts')]);
+    expect(roots.workspaceWrite).toEqual([path.join(workspace, 'drafts'), base]);
+    expect(roots.readOnly).not.toContain(outside);
+  });
+
+  it('落点符号链接改指工作区内其他目录时也丢掉，不把只读授权转给源码目录', async () => {
+    const source = path.join(workspace, 'src');
+    fs.mkdirSync(source);
+    fs.symlinkSync(source, path.join(workspace, 'out'), 'dir');
+
+    const roots = await ensureDerivedWritableRootsByMode({
+      workspaceRoot: workspace,
+      homedir: base,
+      platform: 'linux',
+      landingDirnames: ['out'],
+    });
+
+    expect(roots.readOnly).toEqual([]);
+    expect(roots.workspaceWrite).toEqual([base]);
+  });
+
+  it('落点的既有父段逃出工作区时不在链接目标里创建任何目录', async () => {
+    const outside = path.join(base, 'outside');
+    fs.mkdirSync(outside);
+    fs.symlinkSync(outside, path.join(workspace, 'linked'));
+
+    const roots = await ensureDerivedWritableRootsByMode({
+      workspaceRoot: workspace,
+      homedir: base,
+      platform: 'linux',
+      landingDirnames: ['linked/nested'],
+    });
+
+    expect(roots.readOnly).toEqual([]);
+    expect(roots.workspaceWrite).toEqual([base]);
+    expect(fs.existsSync(path.join(outside, 'nested'))).toBe(false);
+  });
+
+  it('父段在校验后、创建前被替换时不授权，并回滚本次在工作区外新建的空目录', async () => {
+    const parent = path.join(workspace, 'parent');
+    const parked = path.join(workspace, 'parent-parked');
+    const outside = path.join(base, 'outside');
+    fs.mkdirSync(parent);
+    fs.mkdirSync(outside);
+    let swapped = false;
+
+    const roots = await ensureDerivedWritableRootsByMode(
+      {
+        workspaceRoot: workspace,
+        homedir: base,
+        platform: 'linux',
+        landingDirnames: ['parent/nested'],
+      },
+      {
+        beforeCreate: async (candidate) => {
+          if (!swapped && candidate === path.join(parent, 'nested')) {
+            swapped = true;
+            await fs.promises.rename(parent, parked);
+            await fs.promises.symlink(
+              outside,
+              parent,
+              process.platform === 'win32' ? 'junction' : 'dir',
+            );
+          }
+        },
+      },
+    );
+
+    expect(swapped).toBe(true);
+    expect(roots.readOnly).toEqual([]);
+    expect(roots.workspaceWrite).toEqual([base]);
+    expect(fs.existsSync(path.join(outside, 'nested'))).toBe(false);
   });
 
   /**
@@ -168,7 +262,7 @@ describe('派生运行的额外可写根', () => {
       fs.mkdirSync(locked, { recursive: true });
       fs.chmodSync(locked, 0o500);
       try {
-        const roots = await ensureDerivedWritableRoots({
+        const roots = await ensureDerivedWritableRootsByMode({
           workspaceRoot: locked,
           homedir: base,
           platform: 'linux',
@@ -176,7 +270,8 @@ describe('派生运行的额外可写根', () => {
         });
 
         // 两个落点都建不出来 → 都不在表里；这台机器的缺省根照常给。
-        expect(roots).toEqual([base]);
+        expect(roots.readOnly).toEqual([]);
+        expect(roots.workspaceWrite).toEqual([base]);
       } finally {
         fs.chmodSync(locked, 0o700);
       }
@@ -190,10 +285,31 @@ describe('派生运行的额外可写根', () => {
       platform: 'linux',
       landingDirnames: ['out'],
     } as const;
-    await ensureDerivedWritableRoots(input);
+    await ensureDerivedWritableRootsByMode(input);
 
-    const roots = await ensureDerivedWritableRoots(input);
+    const roots = await ensureDerivedWritableRootsByMode(input);
 
-    expect(fs.existsSync(roots[0] as string)).toBe(true);
+    expect(fs.existsSync(roots.readOnly[0] as string)).toBe(true);
+  });
+
+  it.each([
+    ['主目录内', (root: string) => path.join(root, 'home', 'workspace')],
+    ['主目录外', (root: string) => path.join(root, 'workspace')],
+  ] as const)('无论工作区在%s，只读档都不继承主目录，写入档才继承', async (_label, rootOf) => {
+    const homedir = path.join(base, 'home');
+    const workspaceRoot = rootOf(base);
+    fs.mkdirSync(homedir, { recursive: true });
+    fs.mkdirSync(workspaceRoot, { recursive: true });
+
+    const roots = await ensureDerivedWritableRootsByMode({
+      workspaceRoot,
+      homedir,
+      platform: 'linux',
+      landingDirnames: ['out'],
+    });
+
+    expect(roots.readOnly).toEqual([path.join(workspaceRoot, 'out')]);
+    expect(roots.readOnly).not.toContain(homedir);
+    expect(roots.workspaceWrite).toEqual([path.join(workspaceRoot, 'out'), homedir]);
   });
 });

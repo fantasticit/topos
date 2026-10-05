@@ -11,6 +11,7 @@ import { EXTERNAL_RESULT_EVENT, projectExternalResult } from './delivery.js';
 import { externalAgentExtension, externalPromptDir } from './runtime.js';
 import { externalAgentInputTransform } from './input-transform.js';
 import { createExternalPluginLifecycle } from './plugin-lifecycle.js';
+import { externalAgentRunContribution } from './run-contribution.js';
 import { createExternalAgentWorkExecutorProvider } from './work-executor.js';
 import { externalAgentCliCommand } from './node/cli-command.js';
 import {
@@ -44,6 +45,11 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('interceptor', EXTERNAL_AGENT_NAMESPACE, agent);
     registrar.register('input-transform', 'external-agent-mention', externalAgentInputTransform);
     registrar.register('lifecycle', 'external-runtime', lifecycle.contribution);
+    registrar.register(
+      'run',
+      'external-runtime',
+      externalAgentRunContribution(lifecycle.ensureRuntime),
+    );
     registrar.register(
       'consumed-slot',
       WORK_EXECUTOR_SLOT,

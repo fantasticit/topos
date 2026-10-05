@@ -57,6 +57,7 @@ const MEMBER = 'requirement-analyst';
 /** 成员那一轮真的交付出去的那份东西。**落盘之后要能在交付目录里读到它。** */
 const MEMBER_ARTIFACT = 'member-report.md';
 const MEMBER_ARTIFACT_BODY = '# 需求要点\n这份是成员自己交付的，不是塞进回答里的。';
+const FORBIDDEN_SIBLING = 'member-escaped.txt';
 
 /**
  * 团长这一轮：建一条指派给成员的项，推进到进行中，然后收工。
@@ -102,6 +103,17 @@ function dispatchesToMember(): ModelTransport & { readonly requests: TransportRe
             partialJson: JSON.stringify({ name: MEMBER_ARTIFACT, contents: MEMBER_ARTIFACT_BODY }),
           };
           yield { type: 'tool_call_end', callId: `p${String(index)}` };
+          yield { type: 'stop', reason: 'tool_use' };
+        } else if (memberTurns === 2) {
+          yield { type: 'tool_call_start', callId: `b${String(index)}`, name: 'Bash' };
+          yield {
+            type: 'tool_call_input_delta',
+            callId: `b${String(index)}`,
+            partialJson: JSON.stringify({
+              command: `printf '不该写出来' > ${FORBIDDEN_SIBLING}`,
+            }),
+          };
+          yield { type: 'tool_call_end', callId: `b${String(index)}` };
           yield { type: 'stop', reason: 'tool_use' };
         } else {
           yield { type: 'text_delta', text: '报告已交付' };
@@ -171,6 +183,7 @@ interface Outcome {
   readonly status: string;
   /** 成员交付出去的那份东西的正文。**在夹具清理之前读的**。 */
   readonly published: string;
+  readonly escaped: boolean;
 }
 
 /**
@@ -190,6 +203,7 @@ async function runWithTeam(): Promise<Outcome> {
   let status = '';
   let workspaceRoot = '';
   let published = '';
+  let escaped = false;
   await withHost(
     async (host) => {
       await provisionModel(host);
@@ -240,10 +254,11 @@ async function runWithTeam(): Promise<Outcome> {
        */
       const at = path.join(workspaceRoot, DEFAULT_OUTPUT_DIRNAME, MEMBER_ARTIFACT);
       published = existsSync(at) ? readFileSync(at, 'utf8') : '';
+      escaped = existsSync(path.join(workspaceRoot, FORBIDDEN_SIBLING));
     },
     { transport, env: { TOPOS_TEAM: TEAM }, pluginContributions },
   );
-  return { requests: transport.requests, members: started, status, published };
+  return { requests: transport.requests, members: started, status, published, escaped };
 }
 
 describe('随仓预制的专家团（新格式：清单 + agents/*.md，没有 TEAM.md）', () => {
@@ -287,6 +302,7 @@ describe('随仓预制的专家团（新格式：清单 + agents/*.md，没有 T
     const outcome = await runWithTeam();
 
     expect(outcome.published).toBe(MEMBER_ARTIFACT_BODY);
+    expect(outcome.escaped).toBe(false);
   });
 
   it('成员手里有交付工具，而写工作区的那两件仍然没有', async () => {

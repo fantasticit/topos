@@ -56,11 +56,18 @@ describe('运行结局的映射', () => {
   });
 
   it('run.finished 携带的用量原样进摘要', () => {
-    expect(translateEvent({ type: 'run.finished', status: 'max_turns', usage: USAGE })).toEqual({
+    expect(
+      translateEvent(
+        { type: 'run.finished', status: 'max_turns', usage: USAGE },
+        { runId: 'run-a' },
+      ),
+    ).toEqual({
       kind: 'run-finished',
+      runId: 'run-a',
       outcome: 'max-turns',
       summary: USAGE,
       detail: undefined,
+      code: undefined,
     });
   });
 
@@ -172,6 +179,33 @@ describe('前向兼容', () => {
       level: 'info',
       text: '收到本端不认识的事件：plugin.custom',
       code: 'plugin.custom',
+    });
+  });
+
+  it('通用工具展示回执翻成元数据更新，不冒充未知业务通知', () => {
+    const view = translateEvent(
+      {
+        type: '$unknown',
+        unknownType: 'topos.presentation.materialized',
+        payload: {
+          type: 'topos.presentation.materialized',
+          callId: 'synthetic-call',
+          runId: 'synthetic-run',
+          uiPresentation: {
+            title: 'Synthetic title',
+            tone: 'neutral',
+            icon: 'spark',
+          },
+        },
+      },
+      { runId: 'synthetic-run' },
+    );
+
+    expect(view).toEqual({
+      kind: 'tool-presentation',
+      runId: 'synthetic-run',
+      callId: 'synthetic-call',
+      identity: { title: 'Synthetic title', tone: 'neutral', icon: 'spark' },
     });
   });
 

@@ -9,7 +9,7 @@
  *     `~/.npm`、pip 要写 `~/.cache`，全部当场 `EPERM`。那正是
  *     `defaultWritableRootsFor` 的文件头记着的那个故障（用户原话「沙箱的机制导致
  *     正常的任务都无法执行」）。
- *  2. 一个**只读**的子代理拿不到交付落点，手里那两件交付工具于是**调用了必然失败**。
+ *  2. 一个**只读**的子代理拿不到 owner 声明的落点，手里的 owner 写入工具于是必然失败。
  *
  * 桌面宿主接了，命令行没接——而这正是 `defaultWritableRootsFor` 上那句「各写一份的
  * 下场是命令行与桌面在同一台机器上对『能写哪儿』给出不同答案」说的那种分叉。
@@ -55,7 +55,10 @@ afterEach(async () => {
   await Promise.all(homes.splice(0).map((each) => each.cleanup()));
 });
 
-const ROOTS = ['/tmp/topos-probe/out', '/tmp/topos-probe/drafts', '/tmp/topos-probe/home'] as const;
+const ROOTS = {
+  readOnly: ['/tmp/topos-probe/out', '/tmp/topos-probe/drafts'],
+  workspaceWrite: ['/tmp/topos-probe/out', '/tmp/topos-probe/drafts', '/tmp/topos-probe/home'],
+} as const;
 
 function home(extra: Readonly<Record<string, string>> = {}): {
   readonly made: TempHome;
@@ -82,7 +85,9 @@ async function workspaceRootOf(
 /** 装配一次，只关心 `extensions` 那几格。专家与工具面在这条用例里都不参与判定。 */
 async function wiringOf(
   extra: Readonly<Record<string, string>>,
-  derivedWritableRoots: readonly string[] | undefined,
+  derivedWritableRoots:
+    | { readonly readOnly: readonly string[]; readonly workspaceWrite: readonly string[] }
+    | undefined,
   team?: unknown,
 ): Promise<Readonly<Record<string, unknown>>> {
   const { made, env } = home(extra);
@@ -97,7 +102,9 @@ async function wiringOf(
     expertPackages: [],
     model: {},
     policy: {},
-    ...(derivedWritableRoots === undefined ? {} : { delegatedWritableRoots: derivedWritableRoots }),
+    ...(derivedWritableRoots === undefined
+      ? {}
+      : { delegatedWritableRootsByMode: derivedWritableRoots }),
   });
   const workMaterialized = await workRunContribution().materialize({
     workspace,
@@ -161,7 +168,8 @@ async function disabledCatalogToolExtensionCount(): Promise<number> {
 }
 
 function rootsOf(block: unknown): unknown {
-  return (block as { readonly extraWritableRoots?: unknown } | undefined)?.extraWritableRoots;
+  return (block as { readonly extraWritableRootsByMode?: unknown } | undefined)
+    ?.extraWritableRootsByMode;
 }
 
 describe('命令行把派生运行的可写根递了下去', () => {
@@ -169,7 +177,8 @@ describe('命令行把派生运行的可写根递了下去', () => {
     expect(await disabledCatalogToolExtensionCount()).toBe(0);
   });
 
-  it.each(['externalAgent'])('插件声明并覆盖组合根保留标志 %s 时拒绝本轮', async (flagName) => {
+  it('插件声明并覆盖组合根传入的保留标志时拒绝本轮', async () => {
+    const flagName = 'platformReserved';
     const { made, env } = home();
     const registry = createPluginContributionRegistry();
     const owner = { id: '@fixture/flag-takeover', version: '1.0.0', generation: 1 };
@@ -184,6 +193,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
       workspaceId: 'default',
       createIfMissing: true,
       pluginContributions: registry,
+      pluginPromptFlags: { [flagName]: false },
     });
 
     expect(() =>
@@ -193,12 +203,12 @@ describe('命令行把派生运行的可写根递了下去', () => {
         {
           extensions: {},
           promptVars: {},
-          promptFlags: { [flagName]: false },
+          promptFlags: {},
           optionalExpertToolNames: [],
         },
         [],
         { modelBindings: { resolve: () => undefined } },
-        {},
+        { [flagName]: false },
         undefined,
         registry,
         new Set([owner.id]),
@@ -208,6 +218,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
   });
 
   it('同一工作区撤销冲突 owner 后下一轮恢复，不让未接纳声明污染快照', async () => {
+    const flagName = 'platformReserved';
     const { made, env } = home();
     const registry = createPluginContributionRegistry();
     const owner = { id: '@fixture/flag-revoked', version: '1.0.0', generation: 1 };
@@ -215,37 +226,35 @@ describe('命令行把派生运行的可写根递了下去', () => {
       owner,
       'prompt',
       'takeover',
-      promptContribution({ dir: '/tmp/flag-revoked', flagNames: ['externalAgent'] }),
+      promptContribution({ dir: '/tmp/flag-revoked', flagNames: [flagName] }),
     );
     const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
       userId: 'local',
       workspaceId: 'default',
       createIfMissing: true,
       pluginContributions: registry,
+      pluginPromptFlags: { [flagName]: false },
     });
-    const wiring = (
-      promptFlags: Readonly<Record<string, boolean>>,
-      enabledPluginIds: ReadonlySet<string> = new Set([owner.id]),
-    ) =>
+    const wiring = (enabledPluginIds: ReadonlySet<string> = new Set([owner.id])) =>
       pluginWiringOf(
         workspace,
         undefined,
-        { extensions: {}, promptVars: {}, promptFlags, optionalExpertToolNames: [] },
+        { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
         [],
         { modelBindings: { resolve: () => undefined } },
-        {},
+        { [flagName]: false },
         undefined,
         registry,
         enabledPluginIds,
         workspaceCatalogPromptProjection(workspace),
       );
 
-    expect(() => wiring({ externalAgent: false })).toThrow(
+    expect(() => wiring()).toThrow(
       expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }),
     );
     revoke();
 
-    expect(wiring({}, new Set()).promptContext?.flags?.externalAgent).toBe(false);
+    expect(wiring(new Set()).promptContext?.flags?.[flagName]).toBe(false);
   });
 
   it('残留 Team 配置不能让 enabled 集合已排除的 owner 复活四个投影面', async () => {
@@ -369,15 +378,11 @@ describe('命令行把派生运行的可写根递了下去', () => {
  * `runtime-capabilities.ts` 里、不导出。少了这一组，把那次调用整个删掉照样全绿——
  * 本仓 `orphanJobsOf` 那次栽的正是这个坑（有实现、有用例、有导出，全仓零调用者）。
  *
- * 判据落在**盘上**：跑完一轮真的 CLI 之后，工作区里 `out/` 与 `drafts/` 在不在。
- * 那两个目录此前要到首次交付才被建出来，因此它们的存在只可能来自这条接线。
- *
- * 它同时守着 Linux 上那个洞：bwrap 对不存在的 `--bind` source 直接 `die()`，载荷根本
- * 没被 exec，那一轮的每条命令都走 `never-ran`。macOS 的 seatbelt 不在乎，所以那条
- * 回归在本机跑不出来，只能靠"目录在不在"这一条守着。
+ * 这里用不含 Artifact 的真实 Subagent fixture 守反向：需要派生根不等于平台可以猜出
+ * 任一插件的领域落点。官方 Artifact owner 的正向 Wire 在独立 acceptance 包。
  */
-describe('真跑一轮命令行，落点就被建出来了', () => {
-  it('一轮普通对话之后，工作区里 out 与 drafts 都在', async () => {
+describe('真跑一轮命令行，落点只来自启用 owner', () => {
+  it('Subagent 需要派生根但 Artifact 缺席时，不创建 out 与 drafts', async () => {
     const { made, env } = home();
     const model = fakeModel([saysTurn('好')]);
     const pluginContributions = await subagentPluginContributions();
@@ -393,8 +398,8 @@ describe('真跑一轮命令行，落点就被建出来了', () => {
     });
 
     const root = await workspaceRootOf(made, env);
-    expect(fs.existsSync(path.join(root, 'out'))).toBe(true);
-    expect(fs.existsSync(path.join(root, 'drafts'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'out'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'drafts'))).toBe(false);
   });
 
   /**

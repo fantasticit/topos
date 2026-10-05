@@ -4,9 +4,13 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-import { DEFAULT_OUTPUT_DIRNAME, selectModelBinding } from '@topos/core';
+import { selectModelBinding } from '@topos/core';
 import type { ModelTransport, SandboxSelector } from '@topos/core';
-import { artifactLibraryFor, type ArtifactVia } from '@topos/plugin-artifact';
+import {
+  DEFAULT_OUTPUT_DIRNAME,
+  artifactLibraryFor,
+  type ArtifactVia,
+} from '@topos/plugin-artifact';
 import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';

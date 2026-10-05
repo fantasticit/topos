@@ -61,7 +61,7 @@ export type {
   CollectedDigest,
   DigestCache,
 } from './collect.js';
-export { DEFAULT_OUTPUT_DIRNAME, collectOutputDir, type CollectOutcome } from './collect.js';
+export { collectOutputDir, type CollectOutcome } from './collect.js';
 export {
   COLLECT_IGNORED_DIRS,
   COLLECT_IGNORED_NAMES,
@@ -70,12 +70,7 @@ export {
   isIgnoredCollectPath,
 } from './collect-policy.js';
 
-/**
- * 草稿目录名。**家在 `@topos/core/protocol`**（三个目录名同住一处），这里只是转出来
- * 摆在交付目录名旁边——两个工具的落点是一对，找一个就该看见另一个。
- * **不许在本包另写一份字面量。**
- */
-export { DEFAULT_DRAFTS_DIRNAME } from '@topos/core/protocol';
+export { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME } from './paths.js';
 
 export type { AutoSupersedesInput } from './version.js';
 export { headsOf, historyOf, resolveAutoSupersedes, supersededIds } from './version.js';

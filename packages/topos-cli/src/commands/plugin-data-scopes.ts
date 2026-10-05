@@ -118,7 +118,25 @@ export async function closeCliPluginDataScopes(runtime: ProcessContext): Promise
     return;
   }
   states.delete(runtime);
-  await Promise.all([...state.openedSessions].map(async (opened) => (await opened).close()));
-  await Promise.all([...state.openedWorkspaces].map(async (opened) => (await opened).close()));
-  await (await state.user).close();
+  const errors: unknown[] = [];
+  const sessions = await resolveScopes([...state.openedSessions], errors);
+  const workspaces = await resolveScopes([...state.openedWorkspaces], errors);
+  const users = await resolveScopes([state.user], errors);
+  for (const scopes of [sessions, workspaces, users]) {
+    const settled = await Promise.allSettled(scopes.map((scope) => scope.close()));
+    errors.push(
+      ...settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : [])),
+    );
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, 'CLI 插件数据作用域释放失败。');
+  }
+}
+
+async function resolveScopes<T>(pending: readonly Promise<T>[], errors: unknown[]): Promise<T[]> {
+  const settled = await Promise.allSettled(pending);
+  errors.push(
+    ...settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : [])),
+  );
+  return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
 }

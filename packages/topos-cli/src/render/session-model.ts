@@ -15,7 +15,7 @@
  * 而状态栏与 `/context` 要的只有一个数。真要看明细，会话日志里逐条都在。
  */
 import { EXCERPT_LINES, excerptLineCount } from './artifact.js';
-import { reduceTranscript } from './model.js';
+import { reduceTranscript, settledToolKey } from './model.js';
 import type { TranscriptLedger } from './model.js';
 import type {
   FrozenArtifact,
@@ -280,7 +280,7 @@ export function reduceRepl(
     event.kind === 'tool-finished' &&
     event.category === 'write' &&
     event.outcome === 'ok' &&
-    !ledger.settledCalls.has(event.callId);
+    !ledger.settledCalls.has(settledToolKey(event.runId ?? state.transcript.runId, event.callId));
   const transcript = reduceTranscript(state.transcript, event, ledger);
   if (transcript === state.transcript && !wrote) {
     return state;
@@ -306,6 +306,7 @@ function compactReplEvents(events: readonly ReplEvent[]): readonly ReplEvent[] {
       event.kind === 'tool-progress' &&
       previous !== undefined &&
       previous.kind === 'tool-progress' &&
+      previous.runId === event.runId &&
       previous.callId === event.callId
     ) {
       out[out.length - 1] = { ...previous, text: previous.text + event.text };

@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { toolPresentationReceiptEvent } from '@topos/core/protocol';
 
 import { EXIT_CODES } from '@/exit-codes.js';
 import { runCli } from '@/cli.js';
@@ -113,6 +114,67 @@ async function runWith(
 }
 
 describe('退出码端到端（tasks 5.2 / 5.3）', () => {
+  it('真实非交互 run 先输出 pending，started 再补充物化标题与摘要', async () => {
+    const body: RunBody = async (channel) => {
+      channel.emit({
+        type: 'tool.pending',
+        callId: 'synthetic-call',
+        name: 'synthetic.tool',
+        bytes: 18,
+      });
+      channel.emit(
+        toolPresentationReceiptEvent({
+          callId: 'synthetic-call',
+          uiPresentation: { title: 'Synthetic title', tone: 'neutral', icon: 'spark' },
+        }),
+      );
+      channel.emit({
+        type: 'tool.started',
+        callId: 'synthetic-call',
+        name: 'synthetic.tool',
+        kind: 'other',
+        input: { query: 'safe summary' },
+      });
+      channel.emit({
+        type: 'tool.finished',
+        callId: 'synthetic-call',
+        name: 'synthetic.tool',
+        kind: 'other',
+        status: 'ok',
+      });
+      return { status: 'ok', usage: USAGE };
+    };
+
+    const result = await runWith(['run', '执行合成工具'], body);
+    const output = result.out.join('\n');
+    expect(output).not.toContain('synthetic.tool');
+    expect(output.split('Synthetic title')).toHaveLength(3);
+    expect(output).toContain('safe summary');
+  });
+
+  it('断线续传只收到 receipt 与 finished 时，真实 run 仍不泄漏 raw tool id', async () => {
+    const body: RunBody = async (channel) => {
+      channel.emit(
+        toolPresentationReceiptEvent({
+          callId: 'synthetic-call',
+          uiPresentation: { title: 'Synthetic title', tone: 'neutral', icon: 'spark' },
+        }),
+      );
+      channel.emit({
+        type: 'tool.finished',
+        callId: 'synthetic-call',
+        name: 'synthetic.tool',
+        kind: 'other',
+        status: 'ok',
+      });
+      return { status: 'ok', usage: USAGE };
+    };
+
+    const output = (await runWith(['run', '继续合成工具'], body)).out.join('\n');
+    expect(output).not.toContain('synthetic.tool');
+    expect(output.split('Synthetic title')).toHaveLength(2);
+  });
+
   it('正常结束是 0', async () => {
     expect((await runWith(['run', '干点活'], finisher('ok'))).code).toBe(EXIT_CODES.OK);
   });

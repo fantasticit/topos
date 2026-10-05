@@ -27,6 +27,7 @@
  */
 import { supersededText } from './artifact.js';
 import { advanceProgress, sealProgress } from './collapse.js';
+import { isReplayRunFinished } from './types.js';
 import type {
   ActiveSegment,
   ActiveTool,
@@ -41,6 +42,7 @@ import type {
   TextEndView,
   TextView,
   ToolFinishedView,
+  ToolPresentationView,
   ToolProgressView,
   ToolStartedView,
   TranscriptState,
@@ -84,12 +86,18 @@ interface Counters {
   toolOrder: number;
 }
 
+export function settledToolKey(runId: string | undefined, callId: string): string {
+  return `${runId ?? ''}\u0000${callId}`;
+}
+
 /** 归约器持有的、不属于界面状态的簿记。放在状态外，界面因此不会为它重渲染。 */
 export interface TranscriptLedger {
-  /** 已冻结过的 `callId`：续传重发 `tool-finished` 时据它去重。 */
+  /** 已冻结过的 `runId + callId`：续传重发 `tool-finished` 时据它去重。 */
   readonly settledCalls: Set<string>;
   /** 已收场的请求 id：应答与运行收尾可能各触发一次收场，第二次必须无事发生。 */
   readonly settledPrompts: Set<string>;
+  /** 已物化的工具展示快照：可以早于 `tool.started` 到达。 */
+  readonly toolPresentations: Map<string, ToolPresentationView['identity']>;
   /**
    * 已经说过的通知。**持续会话的瞬时区据它去重**（见 `session-model.ts`）。
    *
@@ -105,6 +113,7 @@ export function createLedger(): TranscriptLedger {
   return {
     settledCalls: new Set<string>(),
     settledPrompts: new Set<string>(),
+    toolPresentations: new Map<string, ToolPresentationView['identity']>(),
     seenNotices: new Set<string>(),
     counters: { frozenId: 0, toolOrder: 0 },
   };
@@ -216,30 +225,35 @@ function applyToolStarted(
   event: ToolStartedView,
 ): TranscriptState {
   const withText = freezeAnonymousSegments(state, ledger);
+  const runId = event.runId ?? state.runId;
+  const presentation = ledger.toolPresentations.get(settledToolKey(runId, event.callId));
   // 同一个 callId 重复开始（续传重发）：更新已有那一行，绝不再追加一行。
-  const existing = withText.activeTools.find((tool) => tool.callId === event.callId);
+  const existing = withText.activeTools.find(
+    (tool) => tool.callId === event.callId && tool.runId === runId,
+  );
   if (existing !== undefined) {
     const updated: ActiveTool = {
       ...existing,
-      name: event.name,
+      name: presentation?.title ?? event.name,
       category: event.category,
       detail: event.detail,
     };
     return {
       ...withText,
       activeTools: withText.activeTools.map((tool) =>
-        tool.callId === event.callId ? updated : tool,
+        tool.callId === event.callId && tool.runId === runId ? updated : tool,
       ),
     };
   }
   // 已经结算过的调用不复活：续传把 started 补发回来，而它的 finished 我们早收过了。
-  if (ledger.settledCalls.has(event.callId)) {
+  if (ledger.settledCalls.has(settledToolKey(runId, event.callId))) {
     return withText;
   }
   ledger.counters.toolOrder += 1;
   const line: ActiveTool = {
+    runId,
     callId: event.callId,
-    name: event.name,
+    name: presentation?.title ?? event.name,
     category: event.category,
     detail: event.detail,
     progress: undefined,
@@ -259,7 +273,10 @@ function applyToolStarted(
  * 都是在界面上编造一个不存在的事实。
  */
 function applyToolProgress(state: TranscriptState, event: ToolProgressView): TranscriptState {
-  const active = state.activeTools.find((tool) => tool.callId === event.callId);
+  const runId = event.runId ?? state.runId;
+  const active = state.activeTools.find(
+    (tool) => tool.callId === event.callId && tool.runId === runId,
+  );
   if (active === undefined) {
     return state;
   }
@@ -278,7 +295,7 @@ function applyToolProgress(state: TranscriptState, event: ToolProgressView): Tra
   return {
     ...state,
     activeTools: state.activeTools.map((tool) =>
-      tool.callId === event.callId
+      tool.callId === event.callId && tool.runId === runId
         ? {
             ...tool,
             progress: next.line,
@@ -310,25 +327,34 @@ function applyToolFinished(
   ledger: TranscriptLedger,
   event: ToolFinishedView,
 ): TranscriptState {
+  const runId = event.runId ?? state.runId;
+  const key = settledToolKey(runId, event.callId);
   // 幂等：这一行已经冻结过了，续传再送一次不得产出第二条。
-  if (ledger.settledCalls.has(event.callId)) {
+  if (ledger.settledCalls.has(key)) {
     return state;
   }
-  const active = state.activeTools.find((tool) => tool.callId === event.callId);
-  ledger.settledCalls.add(event.callId);
+  const active = state.activeTools.find(
+    (tool) => tool.callId === event.callId && tool.runId === runId,
+  );
+  ledger.settledCalls.add(key);
   const trimmed = {
     ...state,
-    activeTools: state.activeTools.filter((tool) => tool.callId !== event.callId),
+    activeTools: state.activeTools.filter(
+      (tool) => tool.callId !== event.callId || tool.runId !== runId,
+    ),
   };
   // 没见过对应的 started（断线续传时很常见）：协议在 finished 上重复带了 kind
   // **与 name**，正是为了让这一行仍然渲染得出来——先前只重复了 kind，
   // 于是续传后的收尾行只能退回显示一串对人毫无意义的调用标识。
   // 本地记着的名字优先：它与收尾事件必然一致，而优先本地这一条同时保证了
   // 「开始那一行与收尾那一行写的是同一个名字」。
+  const presentation = ledger.toolPresentations.get(key);
+  ledger.toolPresentations.delete(key);
   return freeze(trimmed, ledger, 'tool', {
     kind: 'tool',
+    runId,
     callId: event.callId,
-    name: active?.name ?? event.name ?? event.callId,
+    name: presentation?.title ?? active?.name ?? event.name ?? event.callId,
     category: active?.category ?? event.category,
     outcome: event.outcome,
     durationMs: event.durationMs,
@@ -338,6 +364,31 @@ function applyToolFinished(
     // 收尾时把没换行的残段并进来——最后一行常常正是最要紧的那一行。
     ...sealedOutput(active),
   });
+}
+
+function applyToolPresentation(
+  state: TranscriptState,
+  ledger: TranscriptLedger,
+  event: ToolPresentationView,
+): TranscriptState {
+  const runId = event.runId ?? state.runId;
+  const key = settledToolKey(runId, event.callId);
+  if (ledger.settledCalls.has(key)) {
+    return state;
+  }
+  ledger.toolPresentations.set(key, event.identity);
+  const current = state.activeTools.find(
+    (tool) => tool.runId === runId && tool.callId === event.callId,
+  );
+  if (current === undefined) {
+    return state;
+  }
+  return {
+    ...state,
+    activeTools: state.activeTools.map((tool) =>
+      tool === current ? { ...tool, name: event.identity.title } : tool,
+    ),
+  };
 }
 
 // ── 产出（`topos-artifacts` tasks 9.3） ───────────────────────────────────
@@ -430,10 +481,15 @@ function applyRunFinished(
   event: RunFinishedView,
 ): TranscriptState {
   // 还在飞的工具按"被取消"冻结：留着"运行中"的行不动，看起来就是卡死。
-  const settled = state.activeTools.reduce(
+  const globalFinish = isReplayRunFinished(event);
+  const finishingTools = state.activeTools.filter(
+    (tool) => globalFinish || tool.runId === (event.runId ?? state.runId),
+  );
+  const settled = finishingTools.reduce(
     (acc, tool) =>
       applyToolFinished(acc, ledger, {
         kind: 'tool-finished',
+        runId: tool.runId,
         callId: tool.callId,
         name: tool.name,
         category: tool.category,
@@ -457,6 +513,12 @@ function applyRunFinished(
           outcome: 'cancelled',
           detail: undefined,
         });
+  const presentationPrefix = `${event.runId ?? state.runId ?? ''}\u0000`;
+  for (const key of ledger.toolPresentations.keys()) {
+    if (globalFinish || key.startsWith(presentationPrefix)) {
+      ledger.toolPresentations.delete(key);
+    }
+  }
   return { ...closed, run: event };
 }
 
@@ -484,6 +546,8 @@ export function reduceTranscript(
       return applyToolProgress(state, event);
     case 'tool-finished':
       return applyToolFinished(state, ledger, event);
+    case 'tool-presentation':
+      return applyToolPresentation(state, ledger, event);
     case 'artifact-published':
       return applyArtifactPublished(state, ledger, event);
     case 'artifact-superseded':
@@ -525,6 +589,7 @@ export function compactProgress(events: readonly ViewEvent[]): readonly ViewEven
       event.kind === 'tool-progress' &&
       previous !== undefined &&
       previous.kind === 'tool-progress' &&
+      previous.runId === event.runId &&
       previous.callId === event.callId
     ) {
       out[out.length - 1] = { ...previous, text: previous.text + event.text };

@@ -31,12 +31,13 @@ export {
  * 且同样必须两个宿主共用一份——各写一份的分叉形态是"命令行里装得上依赖、
  * 客户端里装不上"，而两边的代码都看不出哪儿错了。
  *
- * `ensureDerivedWritableRoots` 是同一件事的第二问：**派出去的那些（团队成员 / 子代理）
+ * `ensureDerivedWritableRootsByMode` 是同一件事的第二问：**派出去的运行按沙箱档位
  * 能写哪儿**。它同样两个宿主共用，分叉形态是"命令行里交得出产出、客户端里交不出"。
  */
 export {
   defaultWritableRootsFor,
-  ensureDerivedWritableRoots,
+  ensureDerivedWritableRootsByMode,
+  type DerivedWritableRootsByMode,
   type DefaultWritableRootsInput,
   type DerivedWritableRootsInput,
 } from './writable-roots.js';

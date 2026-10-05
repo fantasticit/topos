@@ -3,14 +3,15 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-const packageRoot = path.resolve(import.meta.dirname, '../..');
+const workspaceRoot = path.resolve(process.cwd(), '../..');
+const cliRoot = path.join(workspaceRoot, 'packages', 'topos-cli');
 const workflowPackage = '@topos/plugin-workflow';
 const workflowDirectory = 'topos-plugin-workflow';
 
 describe('Workflow 运行装配归插件 owner', () => {
   it('CLI 拼装层不再手工物化 source、配置、工具或提示词标志', () => {
     const wiring = readFileSync(
-      path.join(packageRoot, 'src', 'commands', 'runtime-plugin-wiring.ts'),
+      path.join(cliRoot, 'src', 'commands', 'runtime-plugin-wiring.ts'),
       'utf8',
     );
 
@@ -26,7 +27,7 @@ describe('Workflow 运行装配归插件 owner', () => {
   });
 
   it('CLI 运行时与测试清单都不再携带 Workflow owner 包', () => {
-    const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
+    const manifest = JSON.parse(readFileSync(path.join(cliRoot, 'package.json'), 'utf8')) as {
       readonly dependencies?: Readonly<Record<string, string>>;
       readonly devDependencies?: Readonly<Record<string, string>>;
     };
@@ -36,7 +37,7 @@ describe('Workflow 运行装配归插件 owner', () => {
   });
 
   it('CLI 测试配置不再为 Workflow owner 保留专用 alias', () => {
-    const vitest = readFileSync(path.join(packageRoot, 'vitest.config.ts'), 'utf8');
+    const vitest = readFileSync(path.join(cliRoot, 'vitest.config.ts'), 'utf8');
 
     expect(vitest).not.toContain(`'${workflowPackage}'`);
     expect(vitest).not.toContain(`'${workflowPackage}/node'`);

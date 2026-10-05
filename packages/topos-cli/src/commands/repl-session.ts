@@ -14,7 +14,7 @@
  */
 import { mkdir } from 'node:fs/promises';
 
-import { listWorkspaceIds, recoverPendingToolPresentations } from '@topos/core';
+import { listWorkspaceIds, recoverPendingToolPresentations, settleCleanup } from '@topos/core';
 import type {
   BoundaryGuard,
   ModelTransport,
@@ -53,7 +53,6 @@ import {
 } from './runtime.js';
 import { serveRun } from './serve.js';
 import { SELECTION_DOC_KEY } from './ws.js';
-import { closeCliExternalRuntime } from './external-runtime.js';
 import { catalogPluginCommandSourcesOf } from './catalog-plugin-contributions.js';
 import {
   closeCliPluginDataScopes,
@@ -65,17 +64,37 @@ async function closeReplContext(
   session: SessionContext,
   workspace: WorkspaceContext,
 ): Promise<void> {
-  await closeCliPluginSessionScope(session);
-  await closeCliPluginWorkspaceScope(workspace);
-  session.dispose();
-  workspace.dispose();
+  await settleCleanup(
+    [
+      () => closeCliPluginSessionScope(session),
+      () => closeCliPluginWorkspaceScope(workspace),
+      () => session.dispose(),
+      () => workspace.dispose(),
+    ],
+    { message: 'CLI 持续会话上下文收场失败。' },
+  );
 }
 
 function scheduleSessionClose(pending: Promise<void>, session: SessionContext): Promise<void> {
-  return pending.then(async () => {
-    await closeCliPluginSessionScope(session);
-    session.dispose();
-  });
+  return settleAfter(
+    pending,
+    [() => closeCliPluginSessionScope(session), () => session.dispose()],
+    'CLI 持续会话切换时收场失败。',
+  );
+}
+
+async function settleAfter(
+  pending: Promise<void>,
+  cleanup: readonly (() => void | PromiseLike<void>)[],
+  message: string,
+): Promise<void> {
+  try {
+    await pending;
+  } catch (primary) {
+    await settleCleanup(cleanup, { message, primary });
+    throw primary;
+  }
+  await settleCleanup(cleanup, { message });
 }
 
 function disposeReplRuntime(
@@ -84,16 +103,15 @@ function disposeReplRuntime(
   workspace: WorkspaceContext,
   runtime: ProcessContext,
 ): Promise<void> {
-  return pending
-    .then(() => closeReplContext(session, workspace))
-    .then(() => closeCliExternalRuntime(runtime))
-    .finally(async () => {
-      await closeCliPluginDataScopes(runtime);
-      runtime.dispose();
-    })
-    .catch((error) => {
-      process.stderr.write(`外部会话清理失败：${String(error)}\n`);
-    });
+  return settleAfter(
+    pending,
+    [
+      () => closeReplContext(session, workspace),
+      () => closeCliPluginDataScopes(runtime),
+      () => runtime.dispose(),
+    ],
+    'CLI 持续会话运行时收场失败。',
+  );
 }
 
 async function countOpenedWorkspace<T>(open: () => Promise<T>, counters: Counters): Promise<T> {

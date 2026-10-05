@@ -24,7 +24,7 @@
  * 把预置那一刀加回去、但**不**把团长的工具交下来时，这两条仍然是绿的——那时成员的
  * 工具表是空的，扩展照样会在成员这次运行里补出一对署名正确的黑板工具。要让旧形状
  * 真的复活，得先把 `inheritedTools` 加回 `memberAgentConfig` 第四个参数的类型——今天
- * 它是 `Pick<MemberStarterOptions, 'extraWritableRoots'>`，只收得下交付落点那一格，
+ * 它是 `Pick<MemberStarterOptions, 'extraWritableRootsByMode'>`，只收得下分档写根那一格，
  * 收不下工具表，而唯一那个生产调用点交下去的也只有那一格。第三条断的是**实例本身不是
  * 同一个对象**，那一条对"端了父运行的工具过来"这件事是直接的。
  */

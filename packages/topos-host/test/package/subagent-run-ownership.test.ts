@@ -32,10 +32,10 @@ describe('子代理运行装配归插件 owner', () => {
     expect(text).not.toContain("enabled.has('subagent')");
     expect(text).not.toContain("summon.ref?.kind === 'team'");
     expect(text).toMatch(
-      /pluginRunNeedsDelegatedWritableRoots\(\s*pluginGeneration\.registry,\s*enabledPluginIds,\s*\)/,
+      /materializePluginRunPlatformNeeds\(\s*pluginGeneration\.registry,\s*enabledPluginIds,\s*\)/,
     );
     expect(text).not.toMatch(
-      /pluginRunNeedsDelegatedWritableRoots\(\s*input\.host\.pluginContributions/u,
+      /materializePluginRunPlatformNeeds\(\s*input\.host\.pluginContributions/u,
     );
     expect(() =>
       readFileSync(path.join(packageRoot, 'src', 'run-agent-extensions.ts'), 'utf8'),

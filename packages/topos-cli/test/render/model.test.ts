@@ -18,6 +18,7 @@ import {
   progressText,
   reduceAll,
 } from '@/render/model.js';
+import { markReplayRunFinished } from '@/render/types.js';
 import type { ActiveTool, PromptOutcome, ToolCategory, ViewEvent } from '@/render/types.js';
 
 /** 活跃行上实际显示的那一行（已完成的行 + 尚未换行的残段合成一个结果）。 */
@@ -93,6 +94,139 @@ function run(events: readonly ViewEvent[]): ReturnType<typeof reduceAll> {
 }
 
 describe('并发工具按调用标识分组（tasks 3.1）', () => {
+  it('run-finished 只取消对应 run 的工具，不影响同 callId 的并行 run', () => {
+    const state = run([
+      { kind: 'run-started', runId: 'run-a', sessionId: 'session' },
+      {
+        kind: 'tool-started',
+        runId: 'run-a',
+        callId: 'shared-call',
+        name: 'A',
+        category: 'exec',
+        detail: undefined,
+      },
+      {
+        kind: 'tool-started',
+        runId: 'run-b',
+        callId: 'shared-call',
+        name: 'B',
+        category: 'exec',
+        detail: undefined,
+      },
+      { ...RUN_OK, runId: 'run-a' },
+    ]);
+
+    expect(state.activeTools).toMatchObject([{ runId: 'run-b', callId: 'shared-call' }]);
+    expect(
+      state.frozen.filter((entry) => entry.body.kind === 'tool').map((entry) => entry.body),
+    ).toMatchObject([{ runId: 'run-a', callId: 'shared-call', outcome: 'cancelled' }]);
+  });
+
+  it('replay 全局收场取消所有实际 run 的活跃工具', () => {
+    const state = run([
+      {
+        kind: 'tool-started',
+        runId: 'run-a',
+        callId: 'call-a',
+        name: 'A',
+        category: 'exec',
+        detail: undefined,
+      },
+      {
+        kind: 'tool-started',
+        runId: 'run-b',
+        callId: 'call-b',
+        name: 'B',
+        category: 'exec',
+        detail: undefined,
+      },
+      markReplayRunFinished({ ...RUN_OK }),
+    ]);
+
+    expect(state.activeTools).toEqual([]);
+    expect(state.frozen.filter((entry) => entry.body.kind === 'tool')).toHaveLength(2);
+  });
+
+  it('已结算调用的迟到展示回执不再进入 ledger', () => {
+    const ledger = createLedger();
+    const finished = reduceAll(
+      EMPTY_TRANSCRIPT,
+      [
+        { kind: 'run-started', runId: 'run-a', sessionId: 'session' },
+        toolStarted('shared-call', 'synthetic.tool'),
+        toolFinished('shared-call', 1),
+      ],
+      ledger,
+    );
+
+    reduceAll(
+      finished,
+      [
+        {
+          kind: 'tool-presentation',
+          runId: 'run-a',
+          callId: 'shared-call',
+          identity: { title: 'Too late', tone: 'neutral', icon: 'spark' },
+        },
+      ],
+      ledger,
+    );
+
+    expect(ledger.toolPresentations.size).toBe(0);
+  });
+
+  it('运行收尾清理本运行的孤儿展示快照，不影响另一运行', () => {
+    const ledger = createLedger();
+    const before = reduceAll(
+      EMPTY_TRANSCRIPT,
+      [
+        { kind: 'run-started', runId: 'run-a', sessionId: 'session' },
+        {
+          kind: 'tool-presentation',
+          runId: 'run-a',
+          callId: 'orphan-a',
+          identity: { title: 'Run A', tone: 'neutral', icon: 'spark' },
+        },
+        {
+          kind: 'tool-presentation',
+          runId: 'run-b',
+          callId: 'orphan-b',
+          identity: { title: 'Run B', tone: 'neutral', icon: 'spark' },
+        },
+      ],
+      ledger,
+    );
+
+    reduceAll(before, [RUN_OK], ledger);
+
+    expect([...ledger.toolPresentations.values()].map((identity) => identity.title)).toEqual([
+      'Run B',
+    ]);
+  });
+
+  it('按 runId 与 callId 应用闭合展示身份，另一运行的同名调用不被改写', () => {
+    const state = run([
+      { kind: 'run-started', runId: 'run-a', sessionId: 'session' },
+      toolStarted('shared-call', 'synthetic.tool'),
+      {
+        kind: 'tool-presentation',
+        runId: 'run-b',
+        callId: 'shared-call',
+        identity: { title: 'Wrong run', tone: 'neutral', icon: 'spark' },
+      },
+      {
+        kind: 'tool-presentation',
+        runId: 'run-a',
+        callId: 'shared-call',
+        identity: { title: 'Synthetic title', tone: 'neutral', icon: 'spark' },
+      },
+    ]);
+
+    expect(state.activeTools).toMatchObject([
+      { runId: 'run-a', callId: 'shared-call', name: 'Synthetic title' },
+    ]);
+  });
+
   it('两个工具交错开始时，活跃区是两行而不是四行', () => {
     const state = run([toolStarted('call-a', 'pnpm test'), toolStarted('call-b', 'grep confine')]);
 
@@ -374,6 +508,15 @@ describe('渲染侧节流：批内合并相邻进度（协议层不做节流）'
 
   it('不同调用的进度不互相合并', () => {
     const merged = compactProgress([progress('call-a', '一'), progress('call-b', '二')]);
+
+    expect(merged).toHaveLength(2);
+  });
+
+  it('同 callId 的不同 run 进度不互相合并', () => {
+    const merged = compactProgress([
+      { kind: 'tool-progress', runId: 'run-a', callId: 'shared-call', text: '甲' },
+      { kind: 'tool-progress', runId: 'run-b', callId: 'shared-call', text: '乙' },
+    ]);
 
     expect(merged).toHaveLength(2);
   });

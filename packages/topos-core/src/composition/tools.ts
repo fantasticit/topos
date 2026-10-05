@@ -134,6 +134,10 @@ export interface ToolSuiteConfig {
   readonly preapproval?: UnattendedPreapproval | undefined;
   /** 模式之外逐条列名的额外可写根（如受限子代理的状态目录）。 */
   readonly extraWritableRoots?: readonly string[] | undefined;
+  /** `extraWritableRoots` 中必须持续严格位于工作区内的 owner 派生落点子集。 */
+  readonly workspaceConstrainedWritableRoots?: readonly string[] | undefined;
+  /** owner 落点创建时冻结的 canonical 工作区身份。 */
+  readonly workspaceConstrainedRootIdentity?: string | undefined;
   /**
    * 数据根（`.topos`）里**开放给模型写**的那几个目录，如桌面宿主的主题目录。
    *
@@ -425,6 +429,12 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
     ...(config.extraWritableRoots === undefined
       ? {}
       : { extraWritableRoots: config.extraWritableRoots }),
+    ...(config.workspaceConstrainedWritableRoots === undefined
+      ? {}
+      : { workspaceConstrainedWritableRoots: config.workspaceConstrainedWritableRoots }),
+    ...(config.workspaceConstrainedRootIdentity === undefined
+      ? {}
+      : { workspaceConstrainedRootIdentity: config.workspaceConstrainedRootIdentity }),
     /*
      * **禁区由本层自己算，不问宿主要**（`runtimeCriticalPaths`）。
      *

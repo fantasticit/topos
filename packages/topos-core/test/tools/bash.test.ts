@@ -4,6 +4,9 @@
  * 「不加载登录 profile」用真进程另行证明，见 `bash-profile.test.ts`——
  * 断言 argv 里没有 `-l` 只是在测实现，证明不了 profile 真的没生效。
  */
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createBashTool } from '@/tools';
@@ -42,6 +45,129 @@ describe('Bash 经沙箱接缝包装后启动', () => {
 
     expect(sandbox.calls[0]?.policy.workspaceRoot).toBe(fixture.root);
     expect(sandbox.calls[0]?.policy.mode).toBe('workspace-write');
+  });
+
+  it('派生落点在装配后被替换成逃逸软链时，最终 confine 不授权它且保留普通额外根', async () => {
+    const landing = path.join(fixture.root, 'out');
+    const outside = path.join(fixture.base, 'outside');
+    const ordinary = path.join(fixture.base, 'cache');
+    fs.mkdirSync(landing);
+    fs.mkdirSync(outside);
+    fs.mkdirSync(ordinary);
+    const context = {
+      ...fixture.ctx,
+      policy: {
+        ...fixture.ctx.policy,
+        extraWritableRoots: [landing, ordinary],
+        workspaceConstrainedWritableRoots: [landing],
+        workspaceConstrainedRootIdentity: fixture.root,
+      },
+    };
+    fs.rmSync(landing, { recursive: true });
+    fs.symlinkSync(outside, landing, 'dir');
+    const sandbox = recordingSandbox();
+    const tool = createBashTool({
+      requiredEnforcement: 'full',
+      runner: scriptedRunner().runner,
+      sandbox,
+    });
+
+    await tool.execute({ command: 'true' }, context);
+
+    expect(sandbox.calls[0]?.policy.extraWritableRoots).toEqual([ordinary]);
+    expect(sandbox.calls[0]?.policy.workspaceConstrainedWritableRoots).toBeUndefined();
+  });
+
+  it('工作区根本身被替换成外部软链时不以新目标重设派生落点边界', async () => {
+    const landing = path.join(fixture.root, 'out');
+    const parked = path.join(fixture.base, 'workspace-parked');
+    const outside = path.join(fixture.base, 'outside-workspace');
+    const ordinary = path.join(fixture.base, 'cache');
+    fs.mkdirSync(landing);
+    fs.mkdirSync(path.join(outside, 'out'), { recursive: true });
+    fs.mkdirSync(ordinary);
+    const context = {
+      ...fixture.ctx,
+      policy: {
+        ...fixture.ctx.policy,
+        extraWritableRoots: [landing, ordinary],
+        workspaceConstrainedWritableRoots: [landing],
+        workspaceConstrainedRootIdentity: fixture.root,
+      },
+    };
+    fs.renameSync(fixture.root, parked);
+    fs.symlinkSync(outside, fixture.root, 'dir');
+    const sandbox = recordingSandbox();
+    const tool = createBashTool({
+      requiredEnforcement: 'full',
+      runner: scriptedRunner().runner,
+      sandbox,
+    });
+
+    await tool.execute({ command: 'true' }, context);
+
+    expect(sandbox.calls[0]?.policy.extraWritableRoots).toEqual([ordinary]);
+    expect(sandbox.calls[0]?.policy.workspaceConstrainedWritableRoots).toBeUndefined();
+  });
+
+  it('派生落点改指工作区内其他目录时，最终 confine 不把授权转给该目录', async () => {
+    const landing = path.join(fixture.root, 'out');
+    const source = path.join(fixture.root, 'src');
+    const ordinary = path.join(fixture.base, 'cache-sibling');
+    fs.mkdirSync(landing);
+    fs.mkdirSync(source);
+    fs.mkdirSync(ordinary);
+    const context = {
+      ...fixture.ctx,
+      policy: {
+        ...fixture.ctx.policy,
+        extraWritableRoots: [landing, ordinary],
+        workspaceConstrainedWritableRoots: [landing],
+        workspaceConstrainedRootIdentity: fixture.root,
+      },
+    };
+    fs.rmSync(landing, { recursive: true });
+    fs.symlinkSync(source, landing, 'dir');
+    const sandbox = recordingSandbox();
+    const tool = createBashTool({
+      requiredEnforcement: 'full',
+      runner: scriptedRunner().runner,
+      sandbox,
+    });
+
+    await tool.execute({ command: 'true' }, context);
+
+    expect(sandbox.calls[0]?.policy.extraWritableRoots).toEqual([ordinary]);
+    expect(sandbox.calls[0]?.policy.workspaceConstrainedWritableRoots).toBeUndefined();
+  });
+
+  it('最终重验剔除全部额外根时不留下值为 undefined 的授权字段', async () => {
+    const landing = path.join(fixture.root, 'out');
+    const outside = path.join(fixture.base, 'outside-only');
+    fs.mkdirSync(landing);
+    fs.mkdirSync(outside);
+    const context = {
+      ...fixture.ctx,
+      policy: {
+        ...fixture.ctx.policy,
+        extraWritableRoots: [landing],
+        workspaceConstrainedWritableRoots: [landing],
+        workspaceConstrainedRootIdentity: fixture.root,
+      },
+    };
+    fs.rmSync(landing, { recursive: true });
+    fs.symlinkSync(outside, landing, 'dir');
+    const sandbox = recordingSandbox();
+    const tool = createBashTool({
+      requiredEnforcement: 'full',
+      runner: scriptedRunner().runner,
+      sandbox,
+    });
+
+    await tool.execute({ command: 'true' }, context);
+
+    expect('extraWritableRoots' in (sandbox.calls[0]?.policy ?? {})).toBe(false);
+    expect('workspaceConstrainedWritableRoots' in (sandbox.calls[0]?.policy ?? {})).toBe(false);
   });
 
   it('沙箱不可用时该调用失败，且**进程根本没被启动**', async () => {

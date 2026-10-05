@@ -1,0 +1,178 @@
+import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterAll, beforeAll, expect, it } from 'vitest';
+
+import { upsertExternalProfile } from '@topos/plugin-external-agent';
+import {
+  stageWorkspaceBundledPluginCatalog,
+  startFilesystemPluginRuntimeHost,
+  type PluginRuntimeHost,
+} from '@topos/plugin-runtime';
+
+import { closeCliPluginDataScopes } from '@cli/commands/plugin-data-scopes.js';
+import { createTurnRunBody } from '@cli/commands/runtime-run-body.js';
+import { openProcess, openSession, openWorkspace } from '@cli/commands/runtime-scopes.js';
+import { fakeModel, saysTurn } from '@cli-test/fixtures/agent-home.js';
+import { externalWireFixture } from '@cli-test/fixtures/external-wire.js';
+
+let catalogRoot = '';
+let pluginHost: PluginRuntimeHost;
+
+async function persistentText(root: string): Promise<string> {
+  const parts: string[] = [];
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    const target = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      parts.push(await persistentText(target));
+    } else {
+      parts.push(await readFile(target, 'utf8').catch(() => ''));
+    }
+  }
+  return parts.join('\n');
+}
+
+beforeAll(async () => {
+  catalogRoot = await mkdtemp(path.join(os.tmpdir(), 'topos-external-cli-catalog-'));
+  const policy = JSON.stringify({
+    version: 1,
+    profiles: {
+      cli: {
+        plugins: ['@topos/plugin-work', '@topos/plugin-external-agent'].map((packageName) => ({
+          package: packageName,
+          trusted: true,
+          removable: false,
+          nativeCapabilities: [],
+        })),
+      },
+    },
+  });
+  const catalog = await stageWorkspaceBundledPluginCatalog(
+    path.resolve(process.cwd(), '../..'),
+    policy,
+    'cli',
+    catalogRoot,
+  );
+  await writeFile(path.join(catalogRoot, 'plugin-catalog.json'), `${JSON.stringify(catalog)}\n`);
+  pluginHost = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
+});
+
+afterAll(async () => {
+  await pluginHost.revoke();
+  await rm(catalogRoot, { recursive: true, force: true });
+});
+
+it('普通 CLI 主运行只经发行 catalog 启动外部进程，下一轮收到持久结果', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-delegate-'));
+  const fixture = await externalWireFixture(home);
+  const env = { ...process.env, TOPOS_HOME: home, TOPOS_API_KEY: 'TOPOS_SECRET_SENTINEL' };
+  const context = openProcess({ home, homedir: home, env, modelTransport: fixture.transport });
+  const workspace = await openWorkspace(context, {
+    userId: 'local',
+    workspaceId: 'default',
+    createIfMissing: true,
+  });
+  await mkdir(workspace.scope.root, { recursive: true });
+  const session = openSession(workspace, 'owner');
+  try {
+    await upsertExternalProfile(context.docs, {
+      id: 'codex',
+      name: 'Codex',
+      provider: 'codex',
+      enabled: true,
+      command: fixture.command,
+    });
+    const body = (runId: string) =>
+      createTurnRunBody({
+        session,
+        runId,
+        modelName: 'main',
+        prompt: '处理任务',
+        sandboxMode: 'danger-full-access',
+        requiredEnforcement: 'full',
+        env,
+        pluginContributions: pluginHost.registry,
+      });
+    const channel = {
+      signal: new AbortController().signal,
+      emit() {},
+      ask: async () => ({
+        type: 'input' as const,
+        outcome: 'answered' as const,
+        choiceId: 'authorize-task',
+      }),
+    };
+
+    expect((await body('first')(channel)).status).toBe('ok');
+    expect(fixture.requests[0]?.tools?.map((tool) => tool.name)).toContain(
+      'external_agent_dispatch',
+    );
+    await expect
+      .poll(
+        async () =>
+          access(path.join(fixture.project, 'started')).then(
+            () => true,
+            () => false,
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+    await writeFile(path.join(fixture.project, 'release'), '');
+    await expect
+      .poll(() => persistentText(home), { timeout: 10_000 })
+      .toContain('"status":"completed"');
+    expect((await body('second')(channel)).status).toBe('ok');
+    expect(JSON.stringify(fixture.requests.at(-1)?.messages)).toContain('EXTERNAL_RESULT_PROOF');
+    expect(await persistentText(home)).not.toContain('TOPOS_SECRET_SENTINEL');
+  } finally {
+    await closeCliPluginDataScopes(context);
+    session.dispose();
+    workspace.dispose();
+    context.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+}, 40_000);
+
+it('发行 catalog 中的 External Agent 被部署策略停用时不创建 runtime 或工具', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-external-disabled-'));
+  const env = { ...process.env, TOPOS_HOME: home, TOPOS_EXTERNAL_AGENT: '0' };
+  const model = fakeModel([saysTurn('已完成')]);
+  const context = openProcess({ home, homedir: home, env, modelTransport: model });
+  const workspace = await openWorkspace(context, {
+    userId: 'local',
+    workspaceId: 'default',
+    createIfMissing: true,
+  });
+  await mkdir(workspace.scope.root, { recursive: true });
+  const session = openSession(workspace, 'owner');
+  try {
+    const body = createTurnRunBody({
+      session,
+      runId: 'disabled',
+      modelName: 'main',
+      prompt: '处理任务',
+      sandboxMode: 'danger-full-access',
+      requiredEnforcement: 'full',
+      env,
+      pluginContributions: pluginHost.registry,
+    });
+    const channel = {
+      signal: new AbortController().signal,
+      emit() {},
+      ask: async () => ({ type: 'input' as const, outcome: 'cancelled' as const }),
+    };
+
+    expect((await body(channel)).status).toBe('ok');
+    expect(model.requests[0]?.tools?.map((tool) => tool.name)).not.toContain(
+      'external_agent_dispatch',
+    );
+    await expect(access(path.join(home, 'external-agent'))).rejects.toThrow();
+  } finally {
+    await closeCliPluginDataScopes(context);
+    session.dispose();
+    workspace.dispose();
+    context.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+});

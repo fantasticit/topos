@@ -13,11 +13,9 @@ import {
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
 
-import { type ArtifactRuntimeConfig } from '@topos/plugin-artifact';
 import {
   MEMORY_CONFIG_KEY,
   memoryEmbeddingConfigFor,
-  memoryToolExtension,
   type EmbeddingProvider,
   type MemoryConfig,
 } from '@topos/plugin-memory';
@@ -32,20 +30,7 @@ import {
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 
-import {
-  catalogPluginPromptsOf,
-  CLI_RESERVED_PROMPT_FLAGS,
-  type PromptProjection,
-} from './catalog-plugin-contributions.js';
-
-/**
- * **这台宿主给产物那一块的配置，只此一份。**
- *
- * 空配置即取插件自己的缺省（`out/` / `drafts/`、缺省保留策略）——宿主不替它决定。
- * 目前仅由 `runtime-capabilities.ts` 的旧派生写根装配消费；配置口袋已经由 Artifact
- * owner 的运行贡献物化。下一段会把这份目录知识也迁为通用平台需求。
- */
-export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
+import { catalogPluginPromptsOf, type PromptProjection } from './catalog-plugin-contributions.js';
 
 function memoryFactsOf(
   workspace: WorkspaceContext,
@@ -85,10 +70,7 @@ interface PromptFlagInput {
  * 整份系统提示词当场装不出来、整次运行起不来。
  */
 function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>> {
-  const reservedFlags = {
-    ...CLI_RESERVED_PROMPT_FLAGS,
-    ...input.pluginPromptFlags,
-  };
+  const reservedFlags = input.pluginPromptFlags;
   assertNoReservedPluginPromptFlags(input.catalogPromptFlags, reservedFlags);
   return {
     /*
@@ -207,7 +189,7 @@ export function pluginWiringOf(
   /**
    * **派生运行（子代理 / 团队成员）的额外可写根**，绝对路径，且目录已经建好。
    *
-   * 由调用方算好递进来，理由与上面几栏一字不差：算它要读盘（交付与草稿两个目录必须
+   * 由调用方算好递进来，理由与上面几栏一字不差：算它要读盘（owner 声明的工作区落点必须
    * 先存在，否则 Linux 的 bwrap 后端对不存在的 `--bind` source 直接 `die()`），
    * 而本函数是同步的、只做拼装。
    *
@@ -216,7 +198,7 @@ export function pluginWiringOf(
    * `[]` 产出的策略对象逐字节相同（`policy.ts` 里那句"空表与不声明不是一回事"说的是
    * 它的**输出**，不是入参）。
    */
-  derivedWritableRoots: readonly string[] | undefined,
+  derivedWritableRoots: import('@topos/core/deploy').DerivedWritableRootsByMode | undefined,
   pluginContributions?: PluginContributionRegistry,
   enabledPluginIds?: ReadonlySet<string>,
   workspaceCatalogPrompts: PromptProjection = Object.freeze({
@@ -235,7 +217,7 @@ export function pluginWiringOf(
      */
     ...(team === undefined
       ? {}
-      : { [TEAM_CONFIG_KEY]: { ...team, extraWritableRoots: derivedWritableRoots } }),
+      : { [TEAM_CONFIG_KEY]: { ...team, extraWritableRootsByMode: derivedWritableRoots } }),
     [MEMORY_CONFIG_KEY]: memory,
     /*
      * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
@@ -270,19 +252,6 @@ export function pluginWiringOf(
   return {
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
     toolExtensions: [
-      ...(catalog.catalogActive
-        ? []
-        : [
-            /*
-             * **记忆没有开关**，与从前那行 `memory: {}` 逐字同义。落点与寿命一并交给
-             * 标准布局（`<ws>/memory`、`<home>/users/<uid>/memory`）：宿主另给一份目录，
-             * 两份配置必然漂移。
-             *
-             * 不拨的后果**没有任何现象**：工具表里少三条，模型不报错，它会转头用 `Write`
-             * 把「用户叫小明」写进 `files/notes/user-profile.md`，看上去还挺像回事。
-             */
-            memoryToolExtension(memory),
-          ]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
        * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
@@ -304,10 +273,7 @@ export function pluginWiringOf(
         pluginPromptFlags,
         catalogPromptFlags: catalogPromptFlagsForRun(
           workspaceCatalogPrompts,
-          catalogPluginPromptsOf(pluginContributions, enabledPluginIds, {
-            ...CLI_RESERVED_PROMPT_FLAGS,
-            ...pluginPromptFlags,
-          }),
+          catalogPluginPromptsOf(pluginContributions, enabledPluginIds, pluginPromptFlags),
         ),
         runFlags: pluginRun.promptFlags,
       }),

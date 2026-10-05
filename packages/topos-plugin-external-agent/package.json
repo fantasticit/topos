@@ -149,6 +149,11 @@
           "id": "external-runtime"
         }
       ],
+      "runs": [
+        {
+          "id": "external-runtime"
+        }
+      ],
       "providedSlots": [],
       "consumedSlots": [
         {

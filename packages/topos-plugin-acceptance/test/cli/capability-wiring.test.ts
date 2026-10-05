@@ -454,6 +454,6 @@ describe('布尔开关那一档', () => {
 
     // 元断言：扫空了的话下面那条恒真，而这正是本轮抓到过的一次假绿。
     expect(switches.size).toBeGreaterThan(0);
-    expect([...switches].sort()).toEqual(['externalAgent', 'team']);
+    expect([...switches].sort()).toEqual(['team']);
   });
 });

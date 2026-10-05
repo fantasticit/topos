@@ -302,7 +302,7 @@ describe('应答方：串台的答复只许往安全的方向倒', () => {
 });
 
 describe('工作区目录', () => {
-  it('**沙箱根在起跑前就存在**，哪怕这次运行一个字节都没写', async () => {
+  it('沙箱根在起跑前存在，但落点 owner 缺席时不凭空创建目录', async () => {
     // 实测撞上的形态：目录此前只在有谁往里写东西时被顺带建出来，于是全新工作区上
     // 第一条 `Bash` 以 `spawn /usr/bin/env ENOENT` 失败——子进程以沙箱根为工作目录
     // 启动，目录不在，Node 报的却像是"这台机器没有 env 命令"。
@@ -317,19 +317,8 @@ describe('工作区目录', () => {
     runtime.dispose();
 
     expect(fs.existsSync(filesRoot)).toBe(true);
-    /*
-     * **交付与草稿两个落点也在起跑前就建好了**，与沙箱根同一条理由的第二例：
-     * 它们进派生运行的 `extraWritableRoots`，而 Linux 的 bwrap 后端对每个可写根无条件
-     * `--bind <root> <root>`、不做存在性过滤，对不存在的 source 直接 `die()` ——载荷
-     * 根本没被 exec。整段推导在 `@topos/core/deploy` 的 `ensureDerivedWritableRoots` 上。
-     *
-     * 这一条此前断的是"空的"。改成逐名列出而不是放宽成"随便有什么"：**这次运行仍然
-     * 一个字节都没写**，多出来的只该是这两个空目录，多一个都是有人在往用户的工作区里
-     * 塞东西。
-     */
-    expect(fs.readdirSync(filesRoot).sort()).toEqual(['drafts', 'out']);
-    expect(fs.readdirSync(path.join(filesRoot, 'out'))).toEqual([]);
-    expect(fs.readdirSync(path.join(filesRoot, 'drafts'))).toEqual([]);
+    // Subagent 只请求“需要派生根”；具体工作区落点必须由另一个启用 owner 声明。
+    expect(fs.readdirSync(filesRoot)).toEqual([]);
   });
 
   it('运行会把工作区建出来，沙箱根落在 `<wsid>/files` 之下', async () => {

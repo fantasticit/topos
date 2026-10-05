@@ -11,8 +11,10 @@
  *
  * 投影表逐条守：**漏掉一种事件，那段历史就在重放里凭空消失**，而消失是无声的。
  */
+import { createHash } from 'node:crypto';
+
 import { afterEach, describe, expect, it } from 'vitest';
-import { openSessionLog } from '@topos/core';
+import { openSessionLog, toolPresentationReceiptPayload } from '@topos/core';
 import type { SessionEvent, StoredRecord } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import { EXTERNAL_RESULT_EVENT } from '@topos/plugin-external-agent';
@@ -20,9 +22,10 @@ import { EXTERNAL_RESULT_EVENT } from '@topos/plugin-external-agent';
 import { runCli } from '@/cli.js';
 import { ENV_KEYS, readConfig } from '@/commands/config.js';
 import { createInProcessConnector } from '@/commands/connect.js';
-import { replayCommand, replayEvents } from '@/commands/replay.js';
+import { replayCommand, replayEvents, replayViewEvents } from '@/commands/replay.js';
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
 import { EXIT_CODES } from '@/exit-codes.js';
+import { isReplayRunFinished } from '@/render/types.js';
 
 import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { FakeModel, TempHome } from '../fixtures/agent-home.js';
@@ -71,10 +74,171 @@ function record(seq: number, value: SessionEvent): StoredRecord<SessionEvent> {
   return { seq, value };
 }
 
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonical);
+  }
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([, nested]) => nested !== undefined)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, nested]) => [key, canonical(nested)]),
+  );
+}
+
+function digest(value: unknown): string {
+  return createHash('sha256')
+    .update(JSON.stringify(canonical(value)))
+    .digest('hex');
+}
+
+async function appendEvents(
+  env: Readonly<Record<string, string>>,
+  sessionId: string,
+  events: readonly SessionEvent[],
+): Promise<void> {
+  const runtime = openProcess({ home: readConfig(env).home, env });
+  try {
+    const workspace = await openWorkspace(runtime, {
+      userId: 'local',
+      workspaceId: 'default',
+      createIfMissing: false,
+    });
+    try {
+      await openSessionLog({ store: workspace.events, sessionId }).append(events);
+    } finally {
+      workspace.dispose();
+    }
+  } finally {
+    runtime.dispose();
+  }
+}
+
 const CODES = (events: readonly AgentEvent[]): readonly string[] =>
   events.flatMap((event) => ('code' in event && event.code !== undefined ? [event.code] : []));
 
 describe('从日志重建一次运行', () => {
+  it('replay 追加的终态以对象身份标记全局收场语义', () => {
+    const views = replayViewEvents([
+      record(1, { type: 'session.started', sessionId: 'session' }),
+      record(2, { type: 'run.model', runId: 'actual-run', model: 'synthetic-model' }),
+    ]);
+    const terminal = views[views.length - 1];
+
+    expect(terminal?.kind).toBe('run-finished');
+    expect(terminal?.kind === 'run-finished' && isReplayRunFinished(terminal)).toBe(true);
+    expect(terminal?.kind === 'run-finished' ? terminal.summary.turns : undefined).toBe(2);
+  });
+
+  it('持久回放从 run.model 恢复真实运行归属，重复 callId 不串线', () => {
+    const records = [
+      record(1, { type: 'session.started', sessionId: 'session' }),
+      record(2, {
+        type: 'session.notice',
+        level: 'info',
+        message: '伪造边界',
+        code: 'topos.replay.run.model',
+      }),
+      record(3, { type: 'extension', extType: 'synthetic.boundary', payload: {} }),
+      record(4, { type: 'run.model', runId: 'actual-a', model: 'synthetic-model' }),
+      record(5, {
+        type: 'assistant.message',
+        toolCalls: [{ callId: 'shared-call', name: 'synthetic.tool' }],
+      }),
+      record(6, { type: 'tool.result', callId: 'shared-call', name: 'synthetic.tool', output: '' }),
+      record(7, { type: 'run.model', runId: 'actual-b', model: 'synthetic-model' }),
+      record(8, {
+        type: 'assistant.message',
+        toolCalls: [{ callId: 'shared-call', name: 'synthetic.tool' }],
+      }),
+      record(9, { type: 'tool.result', callId: 'shared-call', name: 'synthetic.tool', output: '' }),
+    ] satisfies readonly StoredRecord<SessionEvent>[];
+
+    expect(
+      replayViewEvents(records, {
+        projectExtension: (event) =>
+          event.extType === 'synthetic.boundary'
+            ? [
+                {
+                  type: 'notice',
+                  level: 'info',
+                  message: '伪造投影边界',
+                  code: 'topos.replay.run.model',
+                },
+              ]
+            : undefined,
+      }).flatMap((event) =>
+        event.kind === 'tool-started' || event.kind === 'tool-finished'
+          ? [`${event.runId}:${event.callId}`]
+          : [],
+      ),
+    ).toEqual([
+      'actual-a:shared-call',
+      'actual-a:shared-call',
+      'actual-b:shared-call',
+      'actual-b:shared-call',
+    ]);
+  });
+
+  it('真实 replay 命令消费持久展示回执，不输出 raw tool id 或回执通知', async () => {
+    const env = home().env();
+    await runCli(['ws', 'new', 'default'], capture().io, { env });
+    const sessionId = 'synthetic-presentation';
+    const owner = 'synthetic.owner';
+    const toolName = 'synthetic.tool';
+    const callId = 'synthetic-call';
+    const uiPresentation = { title: 'Synthetic title', tone: 'neutral', icon: 'spark' };
+    const assistant: SessionEvent = {
+      type: 'assistant.message',
+      toolCalls: [{ callId, name: toolName, input: { query: 'safe summary' } }],
+    };
+    const targetDigest = digest(assistant);
+    const descriptorDigest = digest({ owner, toolName, uiPresentation });
+    await appendEvents(env, sessionId, [
+      { type: 'session.started', sessionId },
+      { type: 'run.model', runId: 'actual-run', model: 'synthetic-model' },
+      assistant,
+      {
+        type: 'extension',
+        extType: 'topos.presentation.pending',
+        payload: {
+          type: 'topos.presentation.pending',
+          targetDigest,
+          calls: [{ callId, toolName, owner, uiPresentation, descriptorDigest }],
+        },
+      },
+      {
+        type: 'extension',
+        extType: 'topos.presentation.materialized',
+        payload: toolPresentationReceiptPayload({
+          callId,
+          toolName,
+          owner,
+          uiPresentation,
+          descriptorDigest,
+          targetSeq: 3,
+          targetDigest,
+        }),
+      },
+      {
+        type: 'extension',
+        extType: 'topos.presentation.completed',
+        payload: { type: 'topos.presentation.completed', pendingSeq: 4 },
+      },
+      { type: 'tool.result', callId, name: toolName, output: 'done' },
+    ]);
+
+    const shell = capture();
+    expect(await replayCommand(sessionId, { io: shell.io, env })).toBe(EXIT_CODES.OK);
+    const output = shell.out.join('\n');
+    expect(output).not.toContain(toolName);
+    expect(output).not.toContain('topos.presentation.materialized');
+    expect(output.split(uiPresentation.title)).toHaveLength(2);
+  });
+
   it('重放能把跑过的那次渲染出来，退出码 0', async () => {
     const env = home().env();
     await recordSession(env, 'sess-1');

@@ -52,12 +52,8 @@ describe('工作项运行就绪归通用插件附件协议', () => {
     expect(tree).not.toContain('mergeWorkCoordinationContribution');
     expect(tree).not.toContain('teamWorkContribution');
 
-    const external = readFileSync(
-      path.join(packageRoot, 'src', 'commands', 'external-wiring.ts'),
-      'utf8',
-    );
-    expect(external).not.toContain('WORK_CONFIG_KEY');
-    expect(external).toContain('workConfigOf');
-    expect(external).toContain('workStoreFor');
+    expect(() =>
+      readFileSync(path.join(packageRoot, 'src', 'commands', 'external-wiring.ts'), 'utf8'),
+    ).toThrow();
   });
 });

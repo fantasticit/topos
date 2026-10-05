@@ -33,9 +33,7 @@ import type {
   WorkspaceContext,
 } from '@topos/core';
 
-import { DEFAULT_DRAFTS_DIRNAME } from '@topos/core/protocol';
-
-import { DEFAULT_OUTPUT_DIRNAME } from './artifact/collect.js';
+import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME } from './artifact/paths.js';
 import type { ArtifactRecord } from './artifact/types.js';
 import { announcePublications } from './library/announce.js';
 import { createArtifactLibrary, type ArtifactLibrary } from './library/library.js';

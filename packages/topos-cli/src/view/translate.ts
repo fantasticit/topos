@@ -14,7 +14,7 @@
  * 但**必须按可能缺省处理**：增补之前版本发出的帧不带它，而解码器刻意不从帧头补齐——
  * 补齐会破坏「已知事件对象原样转发」这条更根本的性质。
  */
-import { isSuccessfulRun } from '@topos/core/protocol';
+import { isSuccessfulRun, toolPresentationReceiptOf } from '@topos/core/protocol';
 import type {
   AgentEvent,
   RunStatus,
@@ -23,6 +23,7 @@ import type {
   SubagentTerminalStatus,
   ToolKind,
   ToolStatus,
+  UnknownAgentEvent,
   Usage,
 } from '@topos/core/protocol';
 
@@ -36,6 +37,32 @@ import type {
   ViewChannel,
   ViewEvent,
 } from '../render/types.js';
+
+function unknownEventView(
+  event: UnknownAgentEvent,
+  runId: string | undefined,
+): ViewEvent | undefined {
+  const receipt = toolPresentationReceiptOf(event);
+  if (receipt !== undefined) {
+    // 实时运行的帧信封是归属权威；内层快照只为持久回放补位。
+    if (runId !== undefined && receipt.runId !== undefined && receipt.runId !== runId) {
+      return undefined;
+    }
+    const receiptRunId = runId ?? receipt.runId;
+    return {
+      kind: 'tool-presentation',
+      ...(receiptRunId === undefined ? {} : { runId: receiptRunId }),
+      callId: receipt.callId,
+      identity: receipt.uiPresentation,
+    };
+  }
+  return {
+    kind: 'note',
+    level: 'info',
+    text: `收到本端不认识的事件：${event.unknownType}`,
+    code: event.unknownType,
+  };
+}
 
 /** 入参摘要的长度上限。一行行内摘要，不是日志。 */
 export const DETAIL_LIMIT = 72;
@@ -217,9 +244,13 @@ function channelOf(channel: string): ViewChannel {
  * 上限，而这一支自己带着两个分叉（错误的详情与错误码各判一次"有没有错误"）。
  * 搬出来不改任何行为，只是让下一次增补协议事件时不必先跟 lint 打一架。
  */
-function runFinishedView(event: Extract<AgentEvent, { type: 'run.finished' }>): ViewEvent {
+function runFinishedView(
+  event: Extract<AgentEvent, { type: 'run.finished' }>,
+  runId: string | undefined,
+): ViewEvent {
   return {
     kind: 'run-finished',
+    ...(runId === undefined ? {} : { runId }),
     outcome: runOutcomeOf(event.status),
     summary: {
       ...summaryOf(event.usage),
@@ -341,7 +372,10 @@ function subagentStatusView(event: SubagentStatusEvent): ViewEvent | undefined {
  * 降级呈现、不得崩溃。悄悄丢弃在功能上等价于崩溃前的沉默——三方插件发来的东西
  * 会凭空消失，而现场没有任何线索。
  */
-export function translateEvent(event: AgentEvent): ViewEvent | undefined {
+export function translateEvent(
+  event: AgentEvent,
+  context: { readonly runId?: string | undefined } = {},
+): ViewEvent | undefined {
   switch (event.type) {
     case 'run.started':
       // `runId` 按**可能缺省**处理：类型上它是必填，但来自增补之前版本的帧里没有它，
@@ -374,16 +408,23 @@ export function translateEvent(event: AgentEvent): ViewEvent | undefined {
     case 'tool.pending':
       return {
         kind: 'tool-started',
+        runId: context.runId,
         callId: event.callId,
         name: event.name,
         category: 'other',
         detail: `接收入参 ${formatBytes(event.bytes)}`,
       };
     case 'tool.progress':
-      return { kind: 'tool-progress', callId: event.callId, text: event.text };
+      return {
+        kind: 'tool-progress',
+        runId: context.runId,
+        callId: event.callId,
+        text: event.text,
+      };
     case 'tool.started':
       return {
         kind: 'tool-started',
+        runId: context.runId,
         callId: event.callId,
         name: event.name,
         category: categoryOf(event.kind),
@@ -392,6 +433,7 @@ export function translateEvent(event: AgentEvent): ViewEvent | undefined {
     case 'tool.finished':
       return {
         kind: 'tool-finished',
+        runId: context.runId,
         callId: event.callId,
         // 同 `run.started.runId`：类型上必填，但增补之前的帧里没有，
         // 解码器也不替它补。按**可能缺省**处理，断言它一定在就会渲染出 `undefined`。
@@ -446,14 +488,9 @@ export function translateEvent(event: AgentEvent): ViewEvent | undefined {
         code: event.error.code,
       };
     case 'run.finished':
-      return runFinishedView(event);
+      return runFinishedView(event, context.runId);
     case '$unknown':
-      return {
-        kind: 'note',
-        level: 'info',
-        text: `收到本端不认识的事件：${event.unknownType}`,
-        code: event.unknownType,
-      };
+      return unknownEventView(event, context.runId);
   }
 }
 

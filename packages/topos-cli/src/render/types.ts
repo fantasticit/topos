@@ -229,6 +229,7 @@ export interface TextEndView {
 
 export interface ToolStartedView {
   readonly kind: 'tool-started';
+  readonly runId?: string | undefined;
   readonly callId: string;
   readonly name: string;
   readonly category: ToolCategory;
@@ -244,12 +245,14 @@ export interface ToolStartedView {
  */
 export interface ToolProgressView {
   readonly kind: 'tool-progress';
+  readonly runId?: string | undefined;
   readonly callId: string;
   readonly text: string;
 }
 
 export interface ToolFinishedView {
   readonly kind: 'tool-finished';
+  readonly runId?: string | undefined;
   readonly callId: string;
   /**
    * 工具名。**可能缺省**——协议把它定成必填是给新发送端的要求，
@@ -263,6 +266,18 @@ export interface ToolFinishedView {
   readonly outcome: ToolOutcome;
   readonly durationMs: number | undefined;
   readonly detail: string | undefined;
+}
+
+export interface ToolPresentationView {
+  readonly kind: 'tool-presentation';
+  /** 实时帧带真实运行标识；持久重放缺席时沿用当前 replay run。 */
+  readonly runId?: string | undefined;
+  readonly callId: string;
+  readonly identity: {
+    readonly title: string;
+    readonly tone: string;
+    readonly icon: string;
+  };
 }
 
 /**
@@ -306,6 +321,8 @@ export interface NoteView {
 
 export interface RunFinishedView {
   readonly kind: 'run-finished';
+  /** 普通实时运行的精确归属；历史版本或 replay 全局收场可以缺省。 */
+  readonly runId?: string | undefined;
   readonly outcome: RunOutcome;
   readonly summary: RunSummary;
   readonly detail: string | undefined;
@@ -314,6 +331,18 @@ export interface RunFinishedView {
    * 「沙箱不可用」有专属退出码，而它与一般运行错误的区别只在这个码上。
    */
   readonly code: string | undefined;
+}
+
+const REPLAY_RUN_FINISHES = new WeakSet<RunFinishedView>();
+
+/** 标记 replay 自己追加的全局收场；对象身份不可由会话日志字段伪造。 */
+export function markReplayRunFinished(event: RunFinishedView): RunFinishedView {
+  REPLAY_RUN_FINISHES.add(event);
+  return event;
+}
+
+export function isReplayRunFinished(event: RunFinishedView): boolean {
+  return REPLAY_RUN_FINISHES.has(event);
 }
 
 /** 一次请求进入待应答状态。**它不是一行输出**，而是一块要用户处置的活跃面板。 */
@@ -338,6 +367,7 @@ export type ViewEvent =
   | ToolStartedView
   | ToolProgressView
   | ToolFinishedView
+  | ToolPresentationView
   | ArtifactPublishedView
   | ArtifactSupersededView
   | NoteView
@@ -356,6 +386,7 @@ export interface FrozenText {
 
 export interface FrozenTool {
   readonly kind: 'tool';
+  readonly runId?: string | undefined;
   readonly callId: string;
   readonly name: string;
   readonly category: ToolCategory;
@@ -445,6 +476,7 @@ export interface FrozenEntry {
 
 /** 在飞的一次工具调用。渲染成一行，按 `callId` 就地更新——不是顺序追加。 */
 export interface ActiveTool {
+  readonly runId: string | undefined;
   readonly callId: string;
   readonly name: string;
   readonly category: ToolCategory;

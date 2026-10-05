@@ -50,5 +50,8 @@ describe('产物插件入口', () => {
       promptFlags: { [ARTIFACT_PROMPT_FLAG]: true },
       optionalExpertToolNames: ['artifact_publish', 'artifact_draft'],
     });
+    expect(contribution?.platformNeeds).toEqual({
+      delegatedWritableRootDirnames: ['out', 'drafts'],
+    });
   });
 });

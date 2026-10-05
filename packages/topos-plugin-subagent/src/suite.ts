@@ -84,6 +84,8 @@ export interface SubagentSuiteConfig {
    * 留着这个覆盖口是给用例用的（喂一份假存储），产线两个宿主都不传。
    */
   readonly workStore?: WorkStore | undefined;
+  /** 派生运行按权限档位取得的额外可写根。 */
+  readonly extraWritableRootsByMode?: ChildSessionStarterOptions['extraWritableRootsByMode'];
 }
 
 export interface SubagentSuite {
@@ -238,6 +240,9 @@ export function createSubagentSuite(
      * 取到 `undefined`，而现象是「派出去的专家用的仍是宿主的人格」——零报错。
      */
     ...(config.definitions === undefined ? {} : { definitions: config.definitions }),
+    ...(config.extraWritableRootsByMode === undefined
+      ? {}
+      : { extraWritableRootsByMode: config.extraWritableRootsByMode }),
   });
 
   /**

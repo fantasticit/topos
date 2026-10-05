@@ -55,15 +55,8 @@ export type { SandboxSelector } from './sandbox.js';
 /** 同理：只转出选择器的**配置形态**与自带目录常量，不转出选择器函数本身。 */
 export type { PromptFileSystemSelector, PromptWatcherSelector } from './prompts.js';
 export { BUILTIN_PROMPTS_DIR } from './prompts.js';
-/*
- * 工作区的三个目录名。**从协议那一处再导出**，不另写字面量：装配层是宿主拿它们
- * 最顺手的地方（落用户上传、扫输出目录），而名字的家只有 `protocol/paths.ts`。
- */
-export {
-  DEFAULT_DRAFTS_DIRNAME,
-  DEFAULT_OUTPUT_DIRNAME,
-  DEFAULT_UPLOADS_DIRNAME,
-} from '../protocol/paths.js';
+/** 用户上传目录是 core 的输入协议；插件自己的落点由各 owner 导出。 */
+export { DEFAULT_UPLOADS_DIRNAME } from '../protocol/paths.js';
 export {
   BUILTIN_ASSETS_DIR,
   BUILTIN_EXPERTS_DIR,

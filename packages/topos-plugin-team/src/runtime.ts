@@ -185,16 +185,22 @@ export interface TeamRuntimeConfig {
       }
     | undefined;
   /**
-   * **成员即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
+   * **按沙箱权限档位授权给成员的额外可写根**，绝对路径。
    *
-   * 由装配点给，理由与 `experts` 那一条同源：交付目录叫什么是产物那一块的部署约定，
-   * 而它的**绝对路径**要工作区根才算得出来——两样都不是本包认识的东西。
+   * 启用的 owner 声明相对落点，平台聚合、校验后由组合根按工作区物化为绝对路径。
+   * 组合根不识别 owner，本包也不解释目录语义。
    *
    * 完整的来龙去脉（为什么只读的成员也必须交得出产出、为什么不把它改成
-   * `workspace-write`）写在 `MemberStarterOptions.extraWritableRoots` 上。
+   * `workspace-write`）写在 `MemberStarterOptions.extraWritableRootsByMode` 上。
    * **不给就一个根都不开。**
    */
-  readonly extraWritableRoots?: readonly string[] | undefined;
+  readonly extraWritableRootsByMode?:
+    | {
+        readonly readOnly: readonly string[];
+        readonly workspaceWrite: readonly string[];
+        readonly workspaceRootIdentity?: string | undefined;
+      }
+    | undefined;
   /**
    * **每位成员实际由谁在跑**，按稳定专家标识索引（见 `prompt.ts` 的
    * `MemberRuntimeLabels`）。由组合根填：运行方式是 Agent 档案上的事实，本包只认识

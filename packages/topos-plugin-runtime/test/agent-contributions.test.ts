@@ -500,7 +500,7 @@ describe('run contributions', () => {
           experts,
           selectedExpertPackageId,
           expertPackages,
-          delegatedWritableRoots,
+          delegatedWritableRootsByMode,
           model,
           policy,
         }) => ({
@@ -510,7 +510,7 @@ describe('run contributions', () => {
               experts,
               selectedExpertPackageId,
               packageCount: expertPackages.length,
-              delegatedWritableRoots,
+              delegatedWritableRootsByMode,
               model,
               policy,
             },
@@ -529,7 +529,10 @@ describe('run contributions', () => {
         model: { contextWindowTokens: 128_000 },
         policy: { automaticModelHistoryRewrite: true },
         selectedExpertPackageId: 'expert-one',
-        delegatedWritableRoots: ['/workspace/out'],
+        delegatedWritableRootsByMode: {
+          readOnly: ['/workspace/out'],
+          workspaceWrite: ['/workspace/out', '/home/person'],
+        },
       }),
     ).resolves.toEqual({
       extensions: {
@@ -538,7 +541,10 @@ describe('run contributions', () => {
           experts: { list: expect.any(Function) },
           selectedExpertPackageId: 'expert-one',
           packageCount: 1,
-          delegatedWritableRoots: ['/workspace/out'],
+          delegatedWritableRootsByMode: {
+            readOnly: ['/workspace/out'],
+            workspaceWrite: ['/workspace/out', '/home/person'],
+          },
           model: { contextWindowTokens: 128_000 },
           policy: { automaticModelHistoryRewrite: true },
         },

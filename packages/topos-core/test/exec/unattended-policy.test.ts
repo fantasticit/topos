@@ -143,6 +143,8 @@ describe('收窄只收掉工作区之外的额外可写根', () => {
       resolver,
       deploymentMode: 'read-only',
       extraWritableRoots: [landing],
+      workspaceConstrainedWritableRoots: [landing],
+      workspaceConstrainedRootIdentity: workspace,
       preapproval: parseUnattendedPreapproval({
         approvedMode: 'read-only',
         allowedViolations: [],
@@ -152,6 +154,7 @@ describe('收窄只收掉工作区之外的额外可写根', () => {
 
     expect(resolved.policy.mode).toBe('read-only');
     expect(roots).toEqual([landing]);
+    expect(resolved.policy.workspaceConstrainedWritableRoots).toEqual([landing]);
   });
 
   it('同一次调用里，工作区之外的那个照样被收掉——两者互不影响', () => {

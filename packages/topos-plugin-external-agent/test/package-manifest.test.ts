@@ -21,6 +21,15 @@ describe('外部 Agent 插件清单', () => {
     ]);
   });
 
+  it('声明 owner 持有的运行贡献', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const manifest = JSON.parse(text).toposPlugin as {
+      readonly declares: { readonly runs?: readonly unknown[] };
+    };
+
+    expect(manifest.declares.runs).toEqual([{ id: 'external-runtime' }]);
+  });
+
   it('六件工具都声明完整展示 descriptor', async () => {
     const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
     const manifest = JSON.parse(text).toposPlugin as {

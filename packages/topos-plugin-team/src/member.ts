@@ -182,7 +182,7 @@ export interface MemberStarterOptions {
   /** 追加到工作项之前的 Agent 工作约定；它会与任务一起写入成员会话日志。 */
   readonly instructions?: ((member: TeamMember) => Promise<string | undefined>) | undefined;
   /**
-   * **成员即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
+   * **按沙箱权限档位授权给成员的额外可写根**，绝对路径。
    *
    * ## 为什么必须有这个口子
    *
@@ -203,41 +203,35 @@ export interface MemberStarterOptions {
    * 都再加上策略**显式列名**的额外可写根」，`read-only` 也不例外。这正是那个机制存在的
    * 理由，不是给沙箱开后门。
    *
-   * ## 为什么由组合根给
+   * ## 来源
    *
-   * 交付目录叫什么是 `@topos/plugin-artifact` 的部署约定，而它的**绝对路径**要工作区根
-   * 才算得出来——两样都不是本包认识的东西（`memberAgentConfig` 是纯函数，拿不到会话）。
-   * 知道这两件事的只有组合根。
+   * 启用的 owner 只声明可移植的相对落点，平台聚合、校验后由组合根按工作区物化为绝对
+   * 路径。组合根不识别 owner，也不解释目录语义；本包只按成员沙箱模式选择对应档位。
    *
    * **不给就一个根都不开**（fail-closed）：缺省给交付目录的实现，会在任何一个忘了接线的
    * 宿主上悄悄放开一个可写根。
    *
-   * ## 这一格带来的三个口子，如实记着
+   * ## 边界
    *
    *  1. **它同时是 `Bash` 的可写根**（`AgentConfig.extraWritableRoots` 那段写着「`Bash`
    *     里的 `rm` 走的是 `extraWritableRoots`」）。于是一个只读成员的 `rm -rf` 够得着
    *     交付目录，而那是**整个工作区、跨会话共享**的——它删得掉团长、别的成员与历史
    *     会话的产出。已发布的那些在内容寻址的资料库里有快照、捞得回来；**用户自己放进
    *     交付目录的文件与整个草稿目录捞不回来**。
-   *  2. **交付目录是软链时，realpath 之后开的是它指向的那个地方**（`resolveSandboxPolicy`
-   *     先 realpath）。有人把它摆成指向同步盘或共享目录的软链时，只读成员的 `Bash` 对
-   *     那片地方有完整的写与删。这条在本次改动之前不存在——`workspace-write` 下穿软链
-   *     出去的写本来就不在可写集合里。
-   *  3. **组合根交下来的那一份里还有整个 `$HOME`**（非 Windows；见 `@topos/core/deploy`
-   *     的 `ensureDerivedWritableRoots` 第 2 部分）。它不是为交付开的，是为
-   *     "`workspace-write` 的成员跑得动 `npm install`"开的——但可写根不分模式，
-   *     于是**一个只读成员的 `Bash` 同样够得着主目录**（`.topos` 那几个落点由
-   *     `createToolSuite` 无条件挖成禁区，仍然拦得住）。
+   *  2. owner 落点在组合根创建后先 realpath 并验证仍位于工作区；逃逸软链不会进入任一
+   *     档位。
+   *  3. 非 Windows 的平台缺省根只进入工作区写入档。只读成员只取得 owner 落点，不会
+   *     因工作区位于 `$HOME` 下而继承整个主目录。
    *
-   *     这条**不是这次引入的**：从前成员顺着 `...base` 拿到的是团长那一份，同样含
-   *     `$HOME`，而且可能被宿主放宽得更宽。这次把继承换成显式重算，口子收窄了一些，
-   *     **但没有堵掉**。真要堵，得让额外根按模式分档（只读的只给落点），而本仓今天
-   *     没有那个机制——那是另一次改动。
-   *
-   * 三条都取决于"谁在用、怎么摆目录"，不是每台机器都会踩到；但它们是这次放宽真实的代价，
-   * 不该只活在评审记录里。
+   * 两档由组合根一次算出，成员只按自己的沙箱模式选择，不能退回单数组。
    */
-  readonly extraWritableRoots?: readonly string[] | undefined;
+  readonly extraWritableRootsByMode?:
+    | {
+        readonly readOnly: readonly string[];
+        readonly workspaceWrite: readonly string[];
+        readonly workspaceRootIdentity?: string | undefined;
+      }
+    | undefined;
 }
 
 export interface MemberDelegateInput {
@@ -352,7 +346,7 @@ const MEMBER_ALWAYS_TOOL_NAMES: readonly string[] = TEAM_TOOL_NAMES;
  * 抽成纯函数是为了它能被真的断言到——留在闭包里，"只读成员在可写的团长运行里仍然只读"
  * 这条性质就只能靠"我传了什么"来间接推断，而那种断言永远不会红。
  *
- * 第四个参数**只收 `extraWritableRoots` 这一格**，不收整份 `MemberStarterOptions`。
+ * 第四个参数**只收 `extraWritableRootsByMode` 这一格**，不收整份 `MemberStarterOptions`。
  * 它曾经是整份，而里面的 `inheritedTools` 正是「派生运行端着团长那批工具对象」那个
  * 旧形状的入口；那一刀删掉之后，这里收窄成 `Pick`，于是旧形状要复活就得先改签名，
  * 藏不住（`test/member-blackboard-identity.test.ts` 的区分力就建在这句上）。
@@ -365,7 +359,7 @@ export function memberAgentConfig(
   base: AgentConfig,
   member: TeamMember,
   expert: ResolvedExpert,
-  options: Pick<MemberStarterOptions, 'extraWritableRoots'>,
+  options: Pick<MemberStarterOptions, 'extraWritableRootsByMode'>,
 ): AgentConfig {
   /*
    * **子代理那三个名字从白名单里剔掉**，与下面删掉子代理配置键是同一条禁令的两半。
@@ -468,7 +462,7 @@ export function memberAgentConfig(
      *
      * 与上面 `runtimeWritableRoots` 同源的一条：`...base` 会把团长的那一份原样带下来，
      * 而它是为**用户直接在对话的那个 agent** 开的，与成员无关。成员拿到的只能是这次
-     * 显式交给它的那些——交付与草稿两个落点（见 `extraWritableRoots`）。
+     * 显式交给它的对应权限档位（见 `extraWritableRootsByMode`）。
      *
      * 没给就是 `undefined`，原样透传调用方那一格——本函数不替它把"没给"翻译成空表。
      *
@@ -477,7 +471,12 @@ export function memberAgentConfig(
      * 不是一回事"说的是它的**输出**。这一格该是 `undefined`，理由是它就是调用方给的
      * 那个值，不是下游分得开。）
      */
-    extraWritableRoots: options.extraWritableRoots,
+    extraWritableRoots:
+      member.writable === true
+        ? options.extraWritableRootsByMode?.workspaceWrite
+        : options.extraWritableRootsByMode?.readOnly,
+    workspaceConstrainedWritableRoots: options.extraWritableRootsByMode?.readOnly,
+    workspaceConstrainedRootIdentity: options.extraWritableRootsByMode?.workspaceRootIdentity,
     /*
      * **身份换成这个成员，并且把子代理面整个撤掉**。两件事都在这一处，理由不同：
      *
@@ -678,7 +677,7 @@ export function createMemberStarter(
      * **根本没进过这个函数**，要拿到它得先改这里——那才是真的藏不住。
      */
     const config = memberAgentConfig(base, member, expert, {
-      extraWritableRoots: starterOptions.extraWritableRoots,
+      extraWritableRootsByMode: starterOptions.extraWritableRootsByMode,
     });
     const execution = await executionFor(delegate, member, starterOptions.execution);
     const instructions = await starterOptions.instructions?.(member);

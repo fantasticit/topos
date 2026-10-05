@@ -106,10 +106,10 @@ export interface ChildSessionStarterOptions {
    */
   readonly definitions?: ReadonlyMap<ExpertName, AgentDefinition> | undefined;
   /**
-   * **子代理即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
+   * **按沙箱权限档位授权给子代理的额外可写根**，绝对路径。
    *
    * 与团队成员那一侧同一条裁决（`@topos/plugin-team` 的
-   * `MemberStarterOptions.extraWritableRoots` 上写着整段理由）：专家缺省 `read-only` 是对的、
+   * `MemberStarterOptions.extraWritableRootsByMode` 上写着整段理由）：专家缺省 `read-only` 是对的、
    * 不该动；但「只读」的本意是**不许改别人的东西**，不是**不许产出**。一个交不出产出的
    * 子代理，长报告只有一条路能回来——塞进模型的输出，而那受单次输出上限管，长产出必然
    * 在半路断掉。
@@ -117,17 +117,19 @@ export interface ChildSessionStarterOptions {
    * 走 `extraWritableRoots`：`writableRootsFor` 明写「两种模式都再加上策略**显式列名**的
    * 额外可写根」，`read-only` 也不例外。
    *
-   * **由组合根给**：绝对路径要工作区根才算得出来，而目录名是产物那一块的部署约定——
-   * 两样都不是本包认识的东西。**不给就一个根都不开。**
+   * 启用的 owner 只声明可移植的相对落点，平台聚合、校验后由组合根按工作区物化为绝对
+   * 路径。组合根不识别 owner，本包也不解释目录语义。**不给就一个根都不开。**
    *
-   * **这一份比"交付落点"宽，那笔账记在成员那一侧**（`MemberStarterOptions`
-   * `.extraWritableRoots` 的「三个口子」小节，逐条对子代理同样成立）：组合根交下来的
-   * 里面还有整个 `$HOME`（非 Windows，见 `@topos/core/deploy` 的
-   * `ensureDerivedWritableRoots`），而可写根不分模式——一个只读的子代理，它的 `Bash`
-   * 同样够得着主目录。那不是这次引入的（从前顺着 `...base` 拿到的是父代理那一份），
-   * 但也没有被这次堵掉。
+   * 两档不能合并：只读专家只拿 owner 落点；工作区写入专家才额外取得平台缺省根。
+   * 这样只读专家可以交付结果，却不能因工作区位于 `$HOME` 下就写任意同级文件。
    */
-  readonly extraWritableRoots?: readonly string[] | undefined;
+  readonly extraWritableRootsByMode?:
+    | {
+        readonly readOnly: readonly string[];
+        readonly workspaceWrite: readonly string[];
+        readonly workspaceRootIdentity?: string | undefined;
+      }
+    | undefined;
 }
 
 /*
@@ -254,9 +256,14 @@ export function childAgentConfig(
      *
      * 与上面那条同源：`...base` 会把父代理的那一份原样带下来，而它是为**用户直接在对话
      * 的那个 agent** 开的。子代理拿到的只能是这次显式交给它的那些——交付与草稿两个落点
-     * （见 `extraWritableRoots`）。
+     * 并按专家沙箱模式从 `extraWritableRootsByMode` 选择对应档位。
      */
-    extraWritableRoots: options.extraWritableRoots,
+    extraWritableRoots:
+      expert.mode === 'read-only'
+        ? options.extraWritableRootsByMode?.readOnly
+        : options.extraWritableRootsByMode?.workspaceWrite,
+    workspaceConstrainedWritableRoots: options.extraWritableRootsByMode?.readOnly,
+    workspaceConstrainedRootIdentity: options.extraWritableRootsByMode?.workspaceRootIdentity,
     /*
      * **在飞成员名册不必在这里清。**
      *

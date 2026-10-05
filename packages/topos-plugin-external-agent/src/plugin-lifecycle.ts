@@ -1,4 +1,10 @@
-import type { RunContext } from '@topos/core';
+import {
+  openSessionContext,
+  openWorkspaceContext,
+  settleCleanup,
+  type AgentEventSink,
+  type RunContext,
+} from '@topos/core';
 import type {
   PluginDataScopeHandle,
   PluginLifecycleContribution,
@@ -11,6 +17,10 @@ import {
   type ExternalHostFacade,
   type ExternalOwnedRuntimeOptions,
 } from './node/host-runtime.js';
+import {
+  createStandaloneExternalRuntime,
+  type StandaloneExternalRuntimeOptions,
+} from './node/standalone-runtime.js';
 
 export const EXTERNAL_RUNTIME_PLATFORM_CAPABILITY = 'external-agent.runtime';
 
@@ -25,62 +35,200 @@ interface RunContextPort {
   current(): RunContext;
 }
 
+class UserScopeClosedDuringOpeningError extends Error {}
+
 export type ExternalOwnedRuntime = ReturnType<typeof createExternalOwnedRuntime>;
+type StandaloneExternalRuntime = ReturnType<typeof createStandaloneExternalRuntime>;
+
+/** AgentExtension 与 Work provider 真正消费的 owner runtime 最小形状。 */
+export interface ExternalRunRuntime {
+  readonly ready: Promise<void>;
+  readonly manager: ExternalOwnedRuntime['manager'];
+  readonly profiles: ExternalOwnedRuntime['profiles'];
+  readonly list: ExternalOwnedRuntime['list'];
+  useWorkStore: ExternalOwnedRuntime['useWorkStore'];
+  emitWork?(sessionId: string, workspaceId: string, emit: AgentEventSink): () => void;
+  quiesce?(): void | Promise<void>;
+  closeSession?(workspaceId: string, sessionId: string): void | Promise<void>;
+  closeWorkspace?(workspaceId: string): void | Promise<void>;
+  close(): Promise<void>;
+}
+
 export type { ExternalHostFacade } from './node/host-runtime.js';
+
+interface UserRecord {
+  readonly id: string;
+  closed: boolean;
+  runtime?: ExternalRunRuntime | undefined;
+  opening?: Promise<ExternalRunRuntime> | undefined;
+  unpublish?: (() => void) | undefined;
+}
+
+interface WorkspaceRecord {
+  readonly id: string;
+  readonly user: UserRecord;
+}
+
+interface SessionRecord {
+  readonly id: string;
+  readonly workspace: WorkspaceRecord;
+}
+
+interface RunRecord {
+  readonly session: SessionRecord;
+}
+
+interface ExternalPluginLifecycleDependencies {
+  readonly createStandaloneRuntime?: (
+    options: StandaloneExternalRuntimeOptions,
+  ) => StandaloneExternalRuntime;
+}
 
 export interface ExternalPluginLifecycle {
   readonly contribution: PluginLifecycleContribution;
-  runtimeFor(run: RunContext): ExternalOwnedRuntime | undefined;
+  ensureRuntime(
+    run: RunContext,
+    environment: Readonly<Record<string, string | undefined>>,
+  ): Promise<ExternalRunRuntime>;
+  runtimeFor(run: RunContext): ExternalRunRuntime | undefined;
 }
 
-/** generation 内的 user runtime 与 run lease；manager 不再由 AgentConfig 反向注入。 */
-export function createExternalPluginLifecycle(): ExternalPluginLifecycle {
-  const users = new WeakMap<PluginDataScopeHandle, ExternalOwnedRuntime>();
-  const workspaces = new WeakMap<
-    PluginDataScopeHandle,
-    { readonly id: string; readonly runtime: ExternalOwnedRuntime }
-  >();
-  const sessions = new WeakMap<
-    PluginDataScopeHandle,
-    {
-      readonly workspaceId: string;
-      readonly sessionId: string;
-      readonly runtime: ExternalOwnedRuntime;
+function matchesRun(run: RunContext, record: RunRecord): boolean {
+  const workspace = run.session.workspace;
+  return (
+    run.session.sessionId === record.session.id &&
+    workspace.workspaceId === record.session.workspace.id &&
+    workspace.userId === record.session.workspace.user.id
+  );
+}
+
+function closeOnce(task: () => void | Promise<void>): () => Promise<void> {
+  let closing: Promise<void> | undefined;
+  return () => (closing ??= Promise.resolve().then(task));
+}
+
+interface LifecycleRecords {
+  readonly users: WeakMap<PluginDataScopeHandle, UserRecord>;
+  readonly workspaces: WeakMap<PluginDataScopeHandle, WorkspaceRecord>;
+  readonly sessions: WeakMap<PluginDataScopeHandle, SessionRecord>;
+  readonly runs: WeakMap<RunContext, RunRecord>;
+}
+
+function runtimeFor(records: LifecycleRecords, run: RunContext): ExternalRunRuntime | undefined {
+  const record = records.runs.get(run);
+  return record !== undefined && matchesRun(run, record)
+    ? record.session.workspace.user.runtime
+    : undefined;
+}
+
+async function ensureRuntime(
+  records: LifecycleRecords,
+  createStandaloneRuntime: NonNullable<
+    ExternalPluginLifecycleDependencies['createStandaloneRuntime']
+  >,
+  run: RunContext,
+  environment: Readonly<Record<string, string | undefined>>,
+): Promise<ExternalRunRuntime> {
+  const record = records.runs.get(run);
+  if (record === undefined || !matchesRun(run, record)) {
+    throw new Error('外部 Agent 运行上下文与插件生命周期不匹配。');
+  }
+  const user = record.session.workspace.user;
+  if (user.closed) {
+    throw new Error('外部 Agent 用户作用域已经关闭。');
+  }
+  if (user.runtime !== undefined) {
+    const runtime = user.runtime;
+    await runtime.ready;
+    if (user.closed) {
+      throw new Error('外部 Agent 用户作用域已经关闭。');
     }
-  >();
-  const runs = new WeakMap<RunContext, ExternalOwnedRuntime>();
-  const contribution: PluginLifecycleContribution = Object.freeze({
+    return runtime;
+  }
+  if (user.opening === undefined) {
+    const workspace = run.session.workspace;
+    const opening = Promise.resolve().then(async () => {
+      const runtime = createStandaloneRuntime({
+        context: workspace.process,
+        userId: user.id,
+        env: environment,
+        openWorkspace: (workspaceId) =>
+          openWorkspaceContext(workspace.process, {
+            userId: user.id,
+            workspaceId,
+            createIfMissing: true,
+          }),
+        openSession: (opened, sessionId) => openSessionContext(opened, { sessionId }),
+      });
+      try {
+        await runtime.ready;
+        if (user.closed) {
+          throw new UserScopeClosedDuringOpeningError('外部 Agent 用户作用域已经关闭。');
+        }
+        user.runtime = runtime;
+        return runtime;
+      } catch (primary) {
+        await settleCleanup([() => runtime.close()], {
+          message: '外部 Agent 运行时启动回滚失败。',
+          primary,
+        });
+        throw primary;
+      }
+    });
+    user.opening = opening;
+    const clearOpening = (): void => {
+      if (user.opening === opening) {
+        user.opening = undefined;
+      }
+    };
+    void opening.then(clearOpening, clearOpening);
+  }
+  return await user.opening;
+}
+
+function lifecycleContribution(records: LifecycleRecords): PluginLifecycleContribution {
+  const { users, workspaces, sessions, runs } = records;
+  return Object.freeze({
     openUser(context: PluginScopeContext<'user'>) {
+      const user: UserRecord = { id: context.scope.assertActive().id, closed: false };
       const port = context.platform.capability<ExternalRuntimePlatformPort>(
         EXTERNAL_RUNTIME_PLATFORM_CAPABILITY,
       );
-      if (port === undefined) {
-        return { close() {} };
+      if (port !== undefined) {
+        const runtime = createExternalOwnedRuntime(port.open());
+        user.runtime = runtime;
+        user.unpublish = port.publish(createExternalHostFacade(runtime));
       }
-      const options = port.open();
-      const runtime = createExternalOwnedRuntime(options);
-      const unpublish = port.publish(createExternalHostFacade(runtime));
-      users.set(context.scope, runtime);
+      users.set(context.scope, user);
+      const close = closeOnce(async () => {
+        user.closed = true;
+        user.unpublish?.();
+        users.delete(context.scope);
+        try {
+          await user.opening;
+        } catch (error) {
+          if (!(error instanceof UserScopeClosedDuringOpeningError)) {
+            throw error;
+          }
+        }
+        await user.runtime?.close();
+      });
       return {
-        quiesce: () => runtime.quiesce(),
-        async close() {
-          unpublish();
-          users.delete(context.scope);
-          await runtime.close();
-        },
+        quiesce: () => user.runtime?.quiesce?.(),
+        close,
       };
     },
     openWorkspace(context: PluginScopeContext<'workspace'>) {
-      const runtime = context.parent === undefined ? undefined : users.get(context.parent);
-      if (runtime === undefined) {
+      const user = context.parent === undefined ? undefined : users.get(context.parent);
+      if (user === undefined) {
         return { close() {} };
       }
-      const id = context.scope.assertActive().id;
-      workspaces.set(context.scope, { id, runtime });
+      const record = { id: context.scope.assertActive().id, user };
+      workspaces.set(context.scope, record);
       return {
         async close() {
           workspaces.delete(context.scope);
-          await runtime.closeWorkspace(id);
+          await user.runtime?.closeWorkspace?.(record.id);
         },
       };
     },
@@ -89,27 +237,22 @@ export function createExternalPluginLifecycle(): ExternalPluginLifecycle {
       if (workspace === undefined) {
         return { close() {} };
       }
-      const sessionId = context.scope.assertActive().id;
-      sessions.set(context.scope, {
-        workspaceId: workspace.id,
-        sessionId,
-        runtime: workspace.runtime,
-      });
+      const record = { id: context.scope.assertActive().id, workspace };
+      sessions.set(context.scope, record);
       return {
         async close() {
           sessions.delete(context.scope);
-          await workspace.runtime.closeSession(workspace.id, sessionId);
+          await workspace.user.runtime?.closeSession?.(workspace.id, record.id);
         },
       };
     },
     openRun(context: PluginScopeContext<'run'>) {
       const session = context.parent === undefined ? undefined : sessions.get(context.parent);
       const run = context.platform.capability<RunContextPort>('run.context')?.current();
-      const runtime = session?.runtime;
-      if (runtime === undefined || run === undefined) {
+      if (session === undefined || run === undefined || !matchesRun(run, { session })) {
         return { close() {} };
       }
-      runs.set(run, runtime);
+      runs.set(run, { session });
       return {
         close() {
           runs.delete(run);
@@ -117,6 +260,25 @@ export function createExternalPluginLifecycle(): ExternalPluginLifecycle {
       };
     },
   });
+}
 
-  return Object.freeze({ contribution, runtimeFor: (run: RunContext) => runs.get(run) });
+/** generation 内的 user runtime 与 run lease；CLI 与 Host 共享同一份 owner 状态。 */
+export function createExternalPluginLifecycle(
+  dependencies: ExternalPluginLifecycleDependencies = {},
+): ExternalPluginLifecycle {
+  const createStandaloneRuntime =
+    dependencies.createStandaloneRuntime ?? createStandaloneExternalRuntime;
+  const records: LifecycleRecords = {
+    users: new WeakMap(),
+    workspaces: new WeakMap(),
+    sessions: new WeakMap(),
+    runs: new WeakMap(),
+  };
+
+  return Object.freeze({
+    contribution: lifecycleContribution(records),
+    ensureRuntime: (run: RunContext, environment: Readonly<Record<string, string | undefined>>) =>
+      ensureRuntime(records, createStandaloneRuntime, run, environment),
+    runtimeFor: (run: RunContext) => runtimeFor(records, run),
+  });
 }

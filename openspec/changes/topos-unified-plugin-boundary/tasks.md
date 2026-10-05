@@ -31,6 +31,15 @@
 - [ ] 1.11 给四个公共 API 包与 manifest-free 平台代码依赖闭包执行同等级所有权扫描；增加“把官方 reducer 搬入 shared/API 包”变异并确认门禁变红。
 - [ ] 1.11a 把构建脚本、package metadata 与发行 staging 可达/复制的 manifest-free 资产闭包纳入门禁；增加“把插件 prompt/schema/文案搬入 shared-assets 再复制”的变异。
 - [ ] 1.12 把 manifest `declares.tools` 升级为带本地化 title/icon/presentation mode 的 tool descriptor，并定义 owned tool presentation materializer；新 extension 事件内联封存 UI 判定，冻结 tool call/result 通过两阶段 receipt 封存，不依赖 app tool-name map。
+  - [x] CLI 的 plain/TUI/replay 已统一消费运行日志中封存的 owner presentation receipt，不再按工具名重建标题；
+        pending→receipt→started→finished、receipt→finished、finished-only、无 receipt 与跨 run 同 callId 均按
+        `runId + callId` 隔离。pending 跨微任务先输出后，迟到 started 会补充权威标题与安全摘要；普通
+        `run.finished` 只冲刷、取消和清理自己的运行，replay 追加的终态则以本地 WeakSet 对象身份执行全局
+        收场，伪造日志字段或插件投影不能取得该身份。合成 replay 边界不计入原始 `summary.turns`，并行运行的
+        pending、展示、进度与结算账本互不污染。针对跨运行冲刷、边界计数、迟到 started、进度合并等变异均
+        精确变红并逐字节恢复；独立复审的 P4 定向 183 条、CLI 全量 1097 条及 typecheck 全部通过且无遗留
+        Critical/Major/Minor。App 的 legacy v1 fallback 与持久 compat tombstone 仍待 3.11d/4.6a/4.6b 收口，
+        因此 1.12 保持未完成。
 
 ## 2. 目录、发现与打包
 
@@ -226,6 +235,10 @@
         31 件工具精确缩到 8 个 owner、28 件工具。无 receipt 的旧裸 v1 Workflow 工具记录仍依赖 UI 中三项 legacy
         title/tone/icon fallback；`workflow_load/start` 的参数 summary 仍由 App 的通用工具输入摘要表生成。因此
         1.12、3.11d、4.6a、4.6b、6.4 与 9.2 均保持未完成。
+  - [x] Workflow 在 Core 的历史搬迁注释与 CLI 内点名 owner 的所有权门禁已删除；同一门禁
+        迁至独立 Acceptance 包，仍守住 CLI 不可重新引入该 owner 依赖、alias 或静态运行装配。
+        恢复 CLI alias 后新门禁精确 1 条变红，还原后 3/3 通过。无 receipt 旧 v1 展示与
+        `workflow_load/start` summary 仍待通用历史物化机制迁出，因此 6.4 保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法
@@ -248,6 +261,10 @@
         contribution 赋真；Host/CLI 不再 import 或静态保留 `MEMORY_PROMPT_FLAG`，owner 缺席或撤销后
         标志不会被平台复活。真实 registry Wire 覆盖启用与撤销，删除 owner 声明后精确以
         `PLUGIN_RUN_PROMPT_FLAG_UNDECLARED` 变红。Host 模型端口、后台整理/持久化、App 页面与其余配置
+        仍待迁出，因此 6.5 保持未完成。
+  - [x] Host/CLI 在 registry 缺席或空 catalog 时不再静态追加 `memoryToolExtension`；Memory 工具只从
+        owner contribution 进入。独立空目录验收同时守住两个组合根，临时恢复 CLI fallback 后精确
+        1/4 变红为 `memory_write` 被复活，逐字节还原后 4/4 通过。模型端口、整理器、持久化配置与界面
         仍待迁出，因此 6.5 保持未完成。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
   - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
@@ -289,24 +306,43 @@
         动态发现 owner 并只走 `plugin.call`。Host 删除 legacy `library.*` 路由、`library-control.ts`、
         `library-rpc.ts`、`library-thumbnail.ts` 与 node 子入口 alias，旧 raw method 统一返回
         `UNKNOWN_METHOD`；停用 owner、未声明 control 与真实处理错误保留通用错误 identity。Core
-        artifact/library 类型与 scope path、Host/CLI 运行配置、App 卡片/页面/DTO 及平台测试
-        仍待迁出，因此 7.1 保持未完成。
+        artifact/library 类型与 scope path、Host external-agent 文件集成、App 卡片/页面/DTO、
+        CLI 事件展示、四工具 legacy v1 fallback、平台测试与裸包 alias 仍待迁出，因此 7.1
+        保持未完成。
   - [x] `artifact` 与 `library` 顶层命令已迁入 Artifact manifest `cliCommands` 与插件
         `cli-command` 贡献；argv、帮助、行为、格式化及工作区资源所有权均由 owner 实现。CLI 删除
         静态参数、分派、帮助、命令实现与领域行为测试，冻结产物事件只保留中性事实展示，不再给出
         可能失效的命令指引。真实 catalog Wire 覆盖启用、缺席、停用、激活失败与命令执行；owner
         行为用例守住 tombstone、筛选、跨工作区来源与资源关闭。Core artifact/library 类型与 scope path、
-        Host/CLI 运行配置、App 卡片/页面/DTO 及平台测试仍待迁出，因此 7.1 保持未完成。
+        Host external-agent 文件集成、App 卡片/页面/DTO、CLI 事件展示、四工具 legacy v1 fallback、
+        平台测试与裸包 alias 仍待迁出，因此 7.1 保持未完成。
   - [x] Artifact 四件工具的新调用展示已由 owner manifest 的完整 descriptor 统一声明；真实 Host Wire 以
         `artifact_search` 调用验证 live/persisted receipt、runtime 撤销、replay/App/UI identity。无 receipt 的
-        旧裸 v1 记录仍保留四项 legacy fallback；Core artifact/library 类型与 scope path、Host/CLI 运行配置、
-        App 卡片/页面/DTO 及平台测试仍待迁出，因此 3.11d、4.6a、4.6b、7.1 与 9.2 均保持未完成。
+        旧裸 v1 记录仍保留四项 legacy fallback；Core artifact/library 类型与 scope path、Host external-agent
+        文件集成、App 卡片/页面/DTO、CLI 事件展示、平台测试与裸包 alias 仍待迁出，因此 3.11d、
+        4.6a、4.6b、7.1 与 9.2 均保持未完成。
   - [x] Artifact manifest 新增 `artifact-runtime` run contribution；同一 owner 的 prompt contribution
         声明 `artifacts` 动态标志，运行贡献原子物化缺省配置、标志和 `artifact_publish` / `artifact_draft`
         两件专家可选工具。Host/CLI 删除静态配置口袋、工具 fallback 与提示词标志，Host 专家缺省也不再
         import Artifact。真实 registry Wire 覆盖启用、撤销和无静态复活；删除 prompt 声明后精确以
-        `PLUGIN_RUN_PROMPT_FLAG_UNDECLARED` 变红。派生写根、Host external-agent 文件集成、App/CLI 展示与
-        Core 冻结协议兼容仍待迁出，因此 7.1 保持未完成。
+        `PLUGIN_RUN_PROMPT_FLAG_UNDECLARED` 变红。Host external-agent 文件集成、App/CLI 展示与 Core
+        冻结协议兼容仍待迁出，因此 7.1 保持未完成。
+  - [x] Artifact 的 `out` / `drafts` 派生运行落点已由 owner 在通用 `platformNeeds`
+        中声明；plugin-runtime 只按最终启用 owner 校验、归一与去重工作区相对目录，Host/CLI
+        只物化通用的双档绝对写根；只读派生运行只得到 owner 落点，workspace-write 才另得平台缺省根。
+        Subagent/Team 独立决定是否需要派生根，Artifact 缺席时不再静态创建落点。Core 不再保存目录常量
+        或提示词语义。静态既存的越界或同级改指软链在逐段创建前即被拒绝；若父段在校验与单段 `mkdir`
+        之间被并发替换，越界根不会发布，本次新建且仍为空的目录会按 canonical 路径尽力回滚，但纯 Node
+        文件系统 API 不保证工作区外绝无短暂或残留的空目录副作用。缺失工作区不发布不存在的 bind source。
+        创建阶段冻结的 workspace 与 owner 落点 canonical identity 会沿 Host/CLI、Subagent/Team 传到最终
+        策略；策略组装会再次核对，Bash 在每次交给 `sandbox.confine` 前重验，Write/Edit 在每次调用时
+        重新解析目标。上述检查使已观察到的换链 fail-closed，但不宣称消除 `confine` 与进程启动或路径校验
+        与最终 I/O 之间需要目录句柄才能原子闭合的系统级竞态。两个组合根的真实官方 catalog Wire 覆盖
+        required/landing 四象限与真实只读 child：owner 落点可写、未声明同级文件拒绝。静态嵌套软链、
+        创建阶段并发换链、策略组装时 identity 漂移、策略组装后 Bash 换链和 Write 调用前换链均有分层
+        用例；AST 所有权门禁恢复真实常量或副作用 import 时精确变红。Host/CLI 的 Artifact 目录常量、
+        直接 import 与旧聚合函数已归零。
+        Core 冻结协议、Host external-agent 文件集成与 App/CLI 展示仍待迁出，因此 7.1 保持未完成。
 - [x] 7.2 迁移 `@topos/plugin-skill`。
   - [x] CLI 的 `skill list/add/remove` 已由插件 manifest 与 `cli-command` 贡献拥有；CLI 参数联合、分派分支、帮助文案和实现文件已删除。真实 catalog 纵切 2 条通过；把贡献类型改坏并重建后纵切红 1 条，逐字节恢复后转绿。其余 host/app/CLI 运行装配与界面仍待迁出，因此本项保持未完成。
   - [x] Skill 的标准运行装配已改由目录贡献自给：工具贡献不再要求组合根注入 `SKILL_CONFIG_KEY`，动态提示词变量和命令名称保留由通用物化器按工作区合并，安装后的目录刷新走通用平台资源。CLI 已删除 Skill 工具、提示词、变量、三层来源与 `TOPOS_SKILL_INSTALL` 接线；Host 已删除 `skill_install` 构造与同名环境开关。官方插件验收 25 文件 125 条、Host 282 文件 1630 条通过。Host 的专家包技能叠加、控制面与 App 页面仍待物理迁出。
@@ -401,6 +437,12 @@
         App fake host 同步删除旧 `desktop.pet.list` 专用拒绝和重复测试，真实 Host Wire 继续保留
         `UNKNOWN_METHOD` 反证。Host 对该插件的包名/旧方法/实现符号命中归零；App/Desktop 原生实现仍待
         迁出，因此 7.10 保持未完成。
+  - [x] Desktop 的原生依赖发行 Wire 不再点名 Desktop Pet 包、目录或素材路径：测试从 desktop 发行策略与
+        owner manifest 的 `topos.runtimeDependencies` 唯一发现 `sharp` 声明，穿过真实
+        `stagePluginCatalog → stageWorkspaceBundledPluginCatalog`，再从最终 catalog entry 建立 consumer，
+        加载 staged `sharp` 并解码 staged WebP。切断真实 catalog 依赖 staging 后精确 `1 failed / 12 skipped`，
+        逐字节还原并经独立复审无遗留问题。Desktop 包名命中由 2 降至 1；最后一处 owner 专用
+        catalog/sidecar 互斥门禁仍对应 6 个真实生产重叠，App/Desktop 原生实现继续待迁，因此 7.10 未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
   - [x] 长活双向进程协议已从外部 Agent 插件提升到 `@topos/plugin-node-api`；Host/CLI 的注入口统一改名为领域无关的 `processSupervisor`，外部 Agent 仅兼容转出公共类型。平台所有权门禁新增旧领域命名扫描并由 26 处 Red 收敛到零，四包类型检查通过。实现与作用域回收见后续两项；插件 runtime 仍待迁移，因此 7.11 保持未完成。
   - [x] 后台贡献不再取得可关闭全局资源的 `ProcessSupervisor`，Node API 只暴露当前插件的 `PluginProcessAccess.launch`；Host 为每次启用建立独占进程作用域，停用、重载或收场时先等待服务 disposer，再兜底终止该作用域全部句柄，重新启用不复用旧作用域。两条隔离/重启生命周期红测与既有后台服务回归通过；external-agent 自有 runtime 仍待迁出，因此 7.11 保持未完成。
@@ -414,8 +456,9 @@
   - [x] `external-agent` 顶层 CLI 命令的 manifest、argv 解析、帮助、执行与 standalone runtime 已迁回
         插件 `cli-command` contribution；CLI 删除专用参数联合、静态分派、帮助正文和实现文件，只展示
         manifest 声明与当前活跃注册表的交集。停用后命令与帮助同时消失，不回退静态路径；任务列表仍按
-        当前工作区过滤，共享进程上下文不由插件关闭，插件 runtime 收场错误与主错误均保留。Host runtime、
-        CLI run/session 胶水与 App 页面仍待迁出，因此 7.11 保持未完成。
+        当前工作区过滤，共享进程上下文不由插件关闭，插件 runtime 收场错误与主错误均保留。普通 CLI
+        run/session 的 catalog 生命周期见后续切片；Host runtime、显式 `run --agent`/replay 兼容边界与 App
+        页面仍待迁出，因此 7.11 保持未完成。
   - [x] 外部任务的 `diff` 与 `merge` 已统一进入插件 manager 的稳定工作区事务：先校验任务身份、owner、
         状态与 Git 元数据，再取得 workspace exclusive lock，并在 repository mutate 内二次读取和复核后才
         访问 Git；等待锁期间任务重新运行会拒绝，diff/merge 互斥且取消/超时释放锁。Host 只传任务身份，
@@ -423,7 +466,17 @@
   - [x] Host 运行期的规范 `WorkStore` 由 external-agent 的执行器 provider 在通用 `ready` 阶段取得并租给
         插件 runtime，`dispose` 精确归还；同作用域的并发租约按栈恢复，异步 fallback 的迟到成功或失败均
         不得覆盖已经进入的权威租约。Host 删除专用 binder、ready fallback 与 facade 注入口，并由递归所有权
-        门禁和真实委派 Wire 防回流。CLI 的 run/session binder 与手动物化路径仍待迁移，故 7.11 保持未完成。
+        门禁和真实委派 Wire 防回流。CLI 普通运行的 binder 与手动物化路径已在后续切片迁出；Host runtime
+        与平台展示仍待迁移，故 7.11 保持未完成。
+  - [x] CLI 普通运行已改由真实 filesystem catalog 激活 External Agent 的 owner lifecycle、run contribution
+        与 Work executor；组合根删除 `external-wiring`、静态 prompt flag、手工 activation/binder、专用数据
+        scope 收场和无调用 runtime 缓存，只保留显式 `run --agent` 固定会话与 replay 兼容边界。session、
+        workspace、user、core context 与 process runtime 的失败收场全部必达，主错误及 rollback 错误聚合保留；
+        同步创建失败可重试。独立 Acceptance 真实调用发布 catalog 的外部执行进程，停用时工具/runtime 同时
+        消失；AST 门禁精确限制 owner import/export，并从 `cli.ts`/`index.ts` 计算静态、barrel 与动态 import 的
+        传递可达路径，非字面量动态 import fail-closed。中性 barrel 与两跳 dynamic relay 变异均使门禁变红，
+        逐字节恢复后类型检查、lint 与定向用例通过。Host runtime、App 页面/DTO 与 legacy v1 展示仍待迁出，
+        因此 7.11 保持未完成。
   - [x] External Agent 六件工具的新调用展示已由 owner manifest 的完整 descriptor 统一声明；通用
         AgentExtension materializer 核对 tool 注册记录、拒绝未声明工具及 runtime 自报不一致，并把 owner 与
         descriptor 注入真实安装结果。真实 Host Wire 以空档案配置调用 `external_agent_list`，验证持久 receipt、

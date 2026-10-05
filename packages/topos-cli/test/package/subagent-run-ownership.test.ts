@@ -27,10 +27,10 @@ describe('子代理运行装配归插件 owner', () => {
     expect(capabilities).not.toContain('teamDerivesRuns');
     expect(capabilities).not.toContain('enabledCapabilityWithEnvironmentKey');
     expect(capabilities).toMatch(
-      /pluginRunNeedsDelegatedWritableRoots\(\s*contributions,\s*enabledPluginIds,\s*\)/,
+      /materializePluginRunPlatformNeeds\(\s*contributions,\s*enabledPluginIds,\s*\)/,
     );
     expect(capabilities).not.toMatch(
-      /pluginRunNeedsDelegatedWritableRoots\(\s*options\.pluginContributions/u,
+      /materializePluginRunPlatformNeeds\(\s*options\.pluginContributions/u,
     );
   });
 });

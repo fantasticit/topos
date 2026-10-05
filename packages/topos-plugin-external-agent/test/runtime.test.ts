@@ -45,12 +45,14 @@ function runFixture(overrides: { sessionId?: string; workspaceId?: string; userI
   };
   const context = {
     run: {
+      signal: new AbortController().signal,
       session: {
         sessionId: overrides.sessionId ?? 'owner',
         log,
         workspace: {
           workspaceId: overrides.workspaceId ?? 'workspace',
           userId: overrides.userId ?? 'local',
+          scope: { root: '/repo' },
           process: {
             registry: {
               events: {
@@ -99,11 +101,11 @@ describe('外部 Agent 运行时扩展', () => {
     expect(extend(runFixture({ userId: 'another-user' }).context)).toBe(undefined);
   });
 
-  it('没有配置这一块时整块不装，不留一张空的工具面', () => {
+  it('没有 Host 私有配置口袋时从真实运行上下文装出六件工具', () => {
     const fixture = runFixture();
     const context = { ...fixture.context, config: { extensions: {} } } as AgentExtensionContext;
 
-    expect(extensionFor(fixture)(context)).toBe(undefined);
+    expect(extensionFor(fixture)(context)?.tools?.map((tool) => tool.name)).toHaveLength(6);
   });
 
   it('装上之后带来外部 Agent 那张工具面', () => {

@@ -41,7 +41,6 @@ import { openSession, openWorkspace } from './runtime-scopes.js';
 import { enabledCliPluginIds } from './plugin-enabled-policy.js';
 import type { RunBody, RunChannel } from './serve.js';
 import { createCliApprovalPolicy } from './cli-security.js';
-import { bindCliExternalAgent, withCliExternalAgent } from './external-wiring.js';
 import {
   closeCliPluginSessionScope,
   closeCliPluginWorkspaceScope,
@@ -178,16 +177,9 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         enabledPluginIds,
         capturedGeneration.registry,
       );
-      const capabilities = await withCliExternalAgent(
-        run,
-        materialized.config,
-        options.env ?? {},
-        responders.ask,
-        channel.emit,
-      );
       const fallbackBoundary = options.boundary;
       const baseConfig: AgentConfig = {
-        ...capabilities,
+        ...materialized.config,
         modelName: options.modelName,
         ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
         ...(options.topP === undefined ? {} : { topP: options.topP }),
@@ -238,7 +230,6 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         enabledPluginIds,
       );
       capturedGeneration.assertCurrent();
-      await bindCliExternalAgent(run, pluginRun.config, options.env ?? {}, channel.emit);
       const attachedConfig = pluginRun.config as AgentConfig;
       const agent = createAgent(run, attachedConfig);
       await pluginRun.ready(agent, attachedConfig);

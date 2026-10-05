@@ -12,15 +12,11 @@ export interface PromptProjection {
   readonly owners: ReadonlyMap<string, string>;
 }
 
-export const CLI_RESERVED_PROMPT_FLAGS: Readonly<Record<string, boolean>> = Object.freeze({
-  externalAgent: false,
-});
-
 /** 标准目录贡献的提示词目录与标志一次投影；CLI 不枚举任何具体插件。 */
 export function catalogPluginPromptsOf(
   registry: PluginContributionRegistry | undefined,
   enabledPluginIds?: ReadonlySet<string>,
-  reservedFlags: Readonly<Record<string, boolean>> = CLI_RESERVED_PROMPT_FLAGS,
+  reservedFlags: Readonly<Record<string, boolean>> = Object.freeze({}),
   reservedConflict: 'throw' | 'omit' = 'throw',
 ): PromptProjection {
   const declarations = materializePluginPromptFlagDeclarations(registry);

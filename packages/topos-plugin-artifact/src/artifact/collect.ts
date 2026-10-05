@@ -31,6 +31,7 @@ import type { ArtifactFs } from './ports.js';
 import type { PublishArtifactInput } from './publish.js';
 import { headsOf } from './version.js';
 import type { Artifact, ArtifactId, ArtifactOrigin } from './types.js';
+export { DEFAULT_OUTPUT_DIRNAME } from './paths.js';
 
 /**
  * 约定输出目录的名字，相对工作区根。
@@ -38,9 +39,7 @@ import type { Artifact, ArtifactId, ArtifactOrigin } from './types.js';
  * 单一个约定目录而不是一组：多一个可选位置就多一次「我该写哪儿」的猜测，
  * 而猜错的后果是交付物没进资料库，且没有任何提示。
  */
-// 名字的家在 `protocol/paths.ts`（三个目录名同住一处）；这里只是把它摆在
-// 收录器旁边，方便消费者顺手拿到。**不许在这里另写一份字面量。**
-export { DEFAULT_OUTPUT_DIRNAME } from '@topos/core/protocol';
+// 名字的家在本插件的 `paths.ts`；这里只把它摆在收录器旁边，方便消费者顺手拿到。
 
 /**
  * 收录只需要资料库的两件事：知道已经有什么、把新的发布进去。

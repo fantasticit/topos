@@ -85,9 +85,9 @@ async function startMember(
     experts,
     ...(execution.delegate === undefined ? {} : { delegate: execution.delegate }),
     ...(execution.instructions === undefined ? {} : { instructions: execution.instructions }),
-    ...(runtime.extraWritableRoots === undefined
+    ...(runtime.extraWritableRootsByMode === undefined
       ? {}
-      : { extraWritableRoots: runtime.extraWritableRoots }),
+      : { extraWritableRootsByMode: runtime.extraWritableRootsByMode }),
   });
   let started;
   try {

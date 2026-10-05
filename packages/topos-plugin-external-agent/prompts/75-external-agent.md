@@ -1,7 +1,7 @@
 ---
 id: external-agent
 order: 75
-when: externalAgent
+when: plugin.topos_plugin_external_agent
 ---
 
 ## 外部 Agent

@@ -52,6 +52,27 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
 }
 
 describe('空插件目录', () => {
+  it('CLI 缺席 registry 时同样是零插件贡献，不静态复活 Memory', async () => {
+    const temp = makeHome();
+    try {
+      const model = fakeModel([saysTurn('好')]);
+      const code = await runCli(
+        ['run', '验证缺席插件目录'],
+        { out: () => {}, err: () => {} },
+        {
+          env: temp.env(),
+          homedir: temp.home,
+          connect: createInProcessConnector({ modelTransport: model }),
+        },
+      );
+
+      expect(code).toBe(0);
+      expectNoStaticPluginTools(model.requests[0]?.tools?.map((tool) => tool.name) ?? []);
+    } finally {
+      await temp.cleanup();
+    }
+  });
+
   it('CLI 把空目录视为权威输入，不回退安装任何官方插件', async () => {
     const temp = makeHome();
     try {
@@ -123,5 +144,37 @@ describe('空插件目录', () => {
 
     expectNoStaticPluginTools(transport.requests[0]?.tools?.map((tool) => tool.name) ?? []);
     expect(JSON.stringify(transport.requests[0]?.messages ?? [])).not.toContain('blackboard_write');
+  });
+
+  it('Host 缺席 registry 时同样是零插件贡献，不静态复活 Memory', async () => {
+    const transport = recordingTransport();
+    await withHost(
+      async (host: ToposHost) => {
+        await provisionModel(host);
+        await openWorkspace(host);
+        await host.createSession('s-no-catalog', 'w1');
+        await new Promise<void>((resolve, reject) => {
+          let running = false;
+          const stop = host.onEnvelope((envelope) => {
+            if (envelope.type !== 'status') {
+              return;
+            }
+            if (envelope.phase === 'running') {
+              running = true;
+            } else if (running && envelope.phase === 'error') {
+              stop();
+              reject(new Error('Host 缺席 registry 的运行失败。'));
+            } else if (running && envelope.phase === 'idle') {
+              stop();
+              resolve();
+            }
+          });
+          void host.submit('s-no-catalog', '验证缺席插件目录', 'workspace-write');
+        });
+      },
+      { transport, pluginCatalog: [] },
+    );
+
+    expectNoStaticPluginTools(transport.requests[0]?.tools?.map((tool) => tool.name) ?? []);
   });
 });

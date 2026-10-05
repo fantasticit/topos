@@ -96,11 +96,6 @@ export {
 export { BACKGROUND_TOOL_NAMES, createBackgroundTools } from './background-tools.js';
 
 /*
- * 流程两件套**搬去了 `@topos/plugin-workflow`**。它满足搬家的全部前提（零会话事件、
- * 零协议事件、零接缝、零 loop 钩子、零自有存储），装配走 `ToolSuiteConfig.toolExtensions`。
- */
-
-/*
  * 记忆三件套**搬去了 `@topos/plugin-memory`**，装配同样走 `toolExtensions`。
  */
 

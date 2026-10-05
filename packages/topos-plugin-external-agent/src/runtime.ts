@@ -1,8 +1,10 @@
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { AGENT_PRE_STEP, type SectionOrigin } from '@topos/core';
 import type { AgentExtension } from '@topos/core/extension';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
+import { inputTaskAuthorizer } from './authorization.js';
 import { createExternalTools, type ExternalToolsOptions } from './tools.js';
 import { deliverExternalInbox, registerExternalProjection } from './delivery.js';
 
@@ -33,16 +35,25 @@ export function externalAgentExtension(
       ExternalAgentHostRunPort | undefined;
     const runtime = runtimeFor(run);
     if (
-      host === undefined ||
       runtime === undefined ||
-      host.ownerSessionId !== run.session.sessionId ||
-      host.workspaceId !== run.session.workspace.workspaceId ||
+      (host !== undefined && host.ownerSessionId !== run.session.sessionId) ||
+      (host !== undefined && host.workspaceId !== run.session.workspace.workspaceId) ||
       runtime.manager.options.userId !== run.session.workspace.userId
     ) {
       return undefined;
     }
+    const workspace = run.session.workspace;
+    const runOptions: ExternalAgentHostRunPort = host ?? {
+      createSession: async () => randomUUID(),
+      ownerSessionId: run.session.sessionId,
+      workspaceId: workspace.workspaceId,
+      project: workspace.scope.root,
+      authorize: inputTaskAuthorizer(config.ask, run.signal),
+      log: run.session.log,
+      signal: run.signal,
+    };
     const options: ExternalToolsOptions = {
-      ...host,
+      ...runOptions,
       manager: runtime.manager,
       profiles: runtime.profiles,
       list: runtime.list,

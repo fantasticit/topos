@@ -44,7 +44,6 @@ import {
   MEMORY_ORGANIZER_PROMPT_FILE,
   createMemoryOrganizer,
   memoryEmbeddingConfigFor,
-  memoryToolExtension,
   type EmbeddingProvider,
   type MemoryConfig,
   type MemoryOrganizer,
@@ -61,7 +60,7 @@ import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
   materializePluginRunContributions,
-  pluginRunNeedsDelegatedWritableRoots,
+  materializePluginRunPlatformNeeds,
   type PluginContributionGenerationSnapshot,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
@@ -198,12 +197,13 @@ interface WiringFacts {
    */
   readonly experts: ExpertSource;
   /**
-   * **这次交给派生运行（团队成员 / 子代理）的全部额外可写根**，绝对路径，且目录已经建好。
+   * **这次按沙箱权限档位交给派生运行的额外可写根**，绝对路径，且目录已经建好。
    *
-   * 装配时算一次、两处共用（见 {@link ensureDerivedWritableRoots}）：各算各的那天，
+   * 装配时算一次、两处共用（见 `ensureDerivedWritableRootsByMode`）：各算各的那天，
    * 成员与子代理会拿到不同的落点，而不一致没有任何一处会报错。
    */
-  readonly derivedWritableRoots: readonly string[] | undefined;
+  readonly derivedWritableRoots:
+    import('@topos/core/deploy').DerivedWritableRootsByMode | undefined;
   /** 当前进程已经完成授信与校验的专家包；只作为通用插件运行事实下发。 */
   readonly expertPackages: readonly LoadedExpertPackage[];
   /** 当前会话选中的专家包标识；插件自行决定是否消费。 */
@@ -303,12 +303,16 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * 对象逐字节相同（`policy.ts` 里那句"空表与不声明不是一回事"说的是它的**输出**，
    * 不是入参）。同一件事在两个组合根上写成两种形状，才是下一次分叉的入口。
    */
-  const derivesRuns = pluginRunNeedsDelegatedWritableRoots(
+  const platformNeeds = materializePluginRunPlatformNeeds(
     pluginGeneration.registry,
     enabledPluginIds,
   );
-  const derivedWritableRoots = derivesRuns
-    ? await derivedWritableRootsOf(input.host.process.homedir, input.workspace.scope.root)
+  const derivedWritableRoots = platformNeeds.required
+    ? await derivedWritableRootsOf(
+        input.host.process.homedir,
+        input.workspace.scope.root,
+        platformNeeds.landingDirnames,
+      )
     : undefined;
   const team = enabled.has('team')
     ? await teamRuntimeOf(input, summon, experts, derivedWritableRoots)
@@ -434,17 +438,6 @@ function extensionsOf(
      * 宿主的产品形态本身，不是一个可选项。
      */
     [MEMORY_CONFIG_KEY]: memory,
-    /*
-     * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
-     * 桌面客户端的产出卡片、资料库面板与 `library.*` 那几条 RPC 全都建立在它上面，
-     * 关掉它等于把这个宿主的一半界面变成空的。空配置即取插件自己的缺省（`out/`、
-     * 缺省保留策略）——宿主不替它决定。
-     *
-     * **交的是那个共享常量而不是一个就地写的 `{}`**：`ensureDerivedWritableRoots` 要按同一份
-     * 配置算出"派生运行能写哪儿"。各写一个字面量的那天，宿主给这里配了别的 `outputDir`，
-     * 而那边仍按缺省算——派出去的成员拿着一件必然回 `path-outside-workspace` 的交付工具，
-     * 同时一个谁也不用的目录被开成可写根。
-     */
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
     [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic?: string) => input.host.emitCatalog(topic) },
@@ -577,7 +570,7 @@ async function pluginWiringOf(
       },
       experts: facts.experts,
       expertPackages: facts.expertPackages,
-      delegatedWritableRoots: facts.derivedWritableRoots,
+      delegatedWritableRootsByMode: facts.derivedWritableRoots,
       ...(facts.selectedExpertPackageId === undefined
         ? {}
         : { selectedExpertPackageId: facts.selectedExpertPackageId }),
@@ -615,7 +608,6 @@ async function pluginWiringOf(
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
     toolExtensions: [
-      ...(catalog.catalogActive ? [] : [memoryToolExtension(memory)]),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
        * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被

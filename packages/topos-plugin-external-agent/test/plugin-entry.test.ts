@@ -21,6 +21,7 @@ describe('外部 Agent 插件入口', () => {
       ['interceptor', 'topos.external-agent'],
       ['input-transform', 'external-agent-mention'],
       ['lifecycle', 'external-runtime'],
+      ['run', 'external-runtime'],
       ['consumed-slot', '@topos/plugin-work.executors'],
       ['cli-command', 'external-agent'],
     ]);

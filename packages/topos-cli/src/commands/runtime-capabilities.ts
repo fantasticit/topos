@@ -27,18 +27,18 @@ import type {
 import {
   buildAgentProcessEnv,
   commandCapabilityOf,
-  ensureDerivedWritableRoots,
+  ensureDerivedWritableRootsByMode,
+  type DerivedWritableRootsByMode,
   resolveAgentShell,
   type CommandBlocker,
 } from '@topos/core/deploy';
-import { draftsDirnameOf, outputDirnameOf } from '@topos/plugin-artifact';
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
 import {
   capturePluginContributionGenerationSnapshot,
   materializePluginRunContributions,
-  pluginRunNeedsDelegatedWritableRoots,
+  materializePluginRunPlatformNeeds,
   type PluginContributionGenerationSnapshot,
 } from '@topos/plugin-runtime';
 
@@ -46,11 +46,7 @@ import { ENV_KEYS, capabilityEnabled } from './config.js';
 import { workspaceCatalogPromptProjection } from './runtime-scopes.js';
 import { expertSuiteOf, teamSuiteOf } from './expert-team.js';
 import type { TurnRunOptions } from './runtime-options.js';
-import {
-  CLI_ARTIFACT_CONFIG,
-  pluginWiringOf,
-  type CapabilityModelPorts,
-} from './runtime-plugin-wiring.js';
+import { pluginWiringOf, type CapabilityModelPorts } from './runtime-plugin-wiring.js';
 
 /**
  * 本轮模型资源。**读一次模型档案，答多个独立问题。**
@@ -161,11 +157,8 @@ export async function capabilitiesOf(
   const team = capabilityEnabled(env, ENV_KEYS.team)
     ? await teamSuiteOf(workspace, env, experts.source)
     : undefined;
-  const contributionDerivesRuns = pluginRunNeedsDelegatedWritableRoots(
-    contributions,
-    enabledPluginIds,
-  );
-  const delegatedWritableRoots = await derivedWritableRootsOf(workspace, contributionDerivesRuns);
+  const platformNeeds = materializePluginRunPlatformNeeds(contributions, enabledPluginIds);
+  const delegatedWritableRootsByMode = await derivedWritableRootsOf(workspace, platformNeeds);
   const pluginRun = await materializePluginRunContributions(
     contributions,
     {
@@ -178,7 +171,7 @@ export async function capabilitiesOf(
       policy: { automaticModelHistoryRewrite: false },
       experts: experts.source,
       expertPackages: experts.packages,
-      delegatedWritableRoots,
+      delegatedWritableRootsByMode,
     },
     enabledPluginIds,
   );
@@ -219,7 +212,7 @@ export async function capabilitiesOf(
        * 读盘（两个落点必须先建出来，否则 Linux 的 bwrap 后端对不存在的 `--bind`
        * source 直接 `die()`，那一轮的每条命令都起不来）。
        */
-      delegatedWritableRoots,
+      delegatedWritableRootsByMode,
       contributions,
       enabledPluginIds,
       workspaceCatalogPromptProjection(workspace),
@@ -282,19 +275,18 @@ function sandboxUsableFor(run: RunContext, options: TurnRunOptions): boolean {
 export const COMMAND_STILL_AVAILABLE = '读写文件与检索不受影响。';
 
 /**
- * **这次交给派生运行（子代理 / 团队成员）的全部额外可写根**，绝对路径，且目录已建好。
+ * **这次按沙箱权限档位交给派生运行的额外可写根**，绝对路径，且目录已建好。
  *
- * 两部分，缺一不可，**与桌面宿主的 `ensureDerivedWritableRoots` 逐条同构**：
+ * 两部分，缺一不可，**与桌面宿主的 `ensureDerivedWritableRootsByMode` 逐条同构**：
  *
- *  1. **交付与草稿两个落点**——只读的那些也要交得出产出。算法在
- *     `@topos/plugin-artifact` 的 `ensureArtifactLandingRoots`，两个组合根共用一份。
+ *  1. **启用 owner 声明的工作区落点**——由 plugin-runtime 统一做可移植相对路径校验、
+ *     归一化与去重，组合根只负责创建并解析为绝对路径。
  *  2. **这台机器上父运行本来就开着的那些**（非 Windows 上是 `$HOME`）。少了它，一个
  *     `workspace-write` 的子代理跑 `npm install` 会当场 `EPERM`（`~/.npm` 写不了），
  *     正是 `defaultWritableRootsFor` 上记着的那个故障。
  *
- * **不靠继承拿第 2 部分**：`childAgentConfig` 把 `extraWritableRoots` 整个换掉、
- * 不继承父代理那一份（那一份是为"用户直接在对话的那个 agent"开的）。这里显式重算，
- * 于是"派生运行能写哪儿"只有这一个答案。
+ * 第 1 部分进入两档；第 2 部分只进入工作区写入档。派生运行不继承父代理那一份，
+ * 而是按自身沙箱模式选择组合根显式算出的档位。
  *
  * **没有 runnable owner 声明需求就返回 `undefined`**：这个函数会建目录，目录的出现
  * 必须能追溯到最终插件目录里的通用资源声明，不能由组合根猜测某个领域开关。
@@ -305,18 +297,19 @@ export const COMMAND_STILL_AVAILABLE = '读写文件与检索不受影响。';
  */
 async function derivedWritableRootsOf(
   workspace: WorkspaceContext,
-  derivesRuns: boolean,
-): Promise<readonly string[] | undefined> {
-  if (!derivesRuns) {
+  platformNeeds: {
+    readonly required: boolean;
+    readonly landingDirnames: readonly string[];
+  },
+): Promise<DerivedWritableRootsByMode | undefined> {
+  if (!platformNeeds.required) {
     return undefined;
   }
-  return ensureDerivedWritableRoots({
+  return ensureDerivedWritableRootsByMode({
     workspaceRoot: workspace.scope.root,
     homedir: workspace.process.homedir,
     platform: process.platform,
-    // 目录名从产物那一块自己来，**不抄一份缺省常量**：宿主哪天配了别的 `outputDir`，
-    // 抄的那份会与工具真正落盘的地方对不上。桌面宿主那边是同一份写法。
-    landingDirnames: [outputDirnameOf(CLI_ARTIFACT_CONFIG), draftsDirnameOf(CLI_ARTIFACT_CONFIG)],
+    landingDirnames: platformNeeds.landingDirnames,
   });
 }
 

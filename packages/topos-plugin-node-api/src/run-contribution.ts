@@ -25,8 +25,14 @@ export interface PluginRunContext {
   readonly experts: ExpertSource;
   readonly expertPackages: readonly LoadedExpertPackage[];
   readonly selectedExpertPackageId?: string | undefined;
-  /** 平台已授权给派生执行体的额外可写根；不给即没有额外授权。 */
-  readonly delegatedWritableRoots?: readonly string[] | undefined;
+  /** 平台按沙箱权限档位授权给派生执行体的额外可写根；不给即没有额外授权。 */
+  readonly delegatedWritableRootsByMode?:
+    | {
+        readonly readOnly: readonly string[];
+        readonly workspaceWrite: readonly string[];
+        readonly workspaceRootIdentity?: string | undefined;
+      }
+    | undefined;
 }
 
 /** 插件对本轮配置口袋、提示词变量与动态标志的原子投影。 */
@@ -75,6 +81,8 @@ export interface PluginRunContribution {
   readonly platformNeeds?:
     | {
         readonly delegatedWritableRoots?: boolean | undefined;
+        /** 派生执行体获准写入的工作区相对目录；平台负责校验并物化绝对路径。 */
+        readonly delegatedWritableRootDirnames?: readonly string[] | undefined;
       }
     | undefined;
   materialize(

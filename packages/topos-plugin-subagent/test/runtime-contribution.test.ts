@@ -16,7 +16,10 @@ async function materialized() {
     expertPackages: [],
     model: {},
     policy: {},
-    delegatedWritableRoots: ['/workspace/out', '/workspace/drafts'],
+    delegatedWritableRootsByMode: {
+      readOnly: ['/workspace/out', '/workspace/drafts'],
+      workspaceWrite: ['/workspace/out', '/workspace/drafts', '/home/person'],
+    },
   });
 }
 
@@ -27,7 +30,10 @@ describe('子代理运行贡献', () => {
     expect(result.promptVars).toEqual({ expertRoster: '2 位' });
     expect(result.extensions?.[SUBAGENT_CONFIG_KEY]).toMatchObject({
       experts,
-      extraWritableRoots: ['/workspace/out', '/workspace/drafts'],
+      extraWritableRootsByMode: {
+        readOnly: ['/workspace/out', '/workspace/drafts'],
+        workspaceWrite: ['/workspace/out', '/workspace/drafts', '/home/person'],
+      },
     });
   });
 
@@ -61,7 +67,10 @@ describe('子代理运行贡献', () => {
       maxToolFailures: 41,
       maxRetryableFailures: 17,
       ask: input,
-      extraWritableRoots: ['/workspace/out', '/workspace/drafts'],
+      extraWritableRootsByMode: {
+        readOnly: ['/workspace/out', '/workspace/drafts'],
+        workspaceWrite: ['/workspace/out', '/workspace/drafts', '/home/person'],
+      },
     });
     expect(own?.newId()).not.toBe(own?.newId());
   });

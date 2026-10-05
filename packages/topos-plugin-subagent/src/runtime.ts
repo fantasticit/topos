@@ -215,7 +215,7 @@ export function subagentPromptVars(expertCount?: number): Readonly<Record<string
 interface SubagentRunSeed {
   readonly experts: ExpertSource;
   readonly definitions: SubagentConfig['definitions'];
-  readonly extraWritableRoots?: readonly string[] | undefined;
+  readonly extraWritableRootsByMode?: SubagentConfig['extraWritableRootsByMode'];
 }
 
 function subagentRunSeedOf(config: SubagentHostConfig): SubagentRunSeed {
@@ -235,9 +235,9 @@ export function subagentRunContribution(): PluginRunContribution {
       const seed: SubagentRunSeed = {
         experts: context.experts,
         definitions: expertDefinitionsOf(context.expertPackages),
-        ...(context.delegatedWritableRoots === undefined
+        ...(context.delegatedWritableRootsByMode === undefined
           ? {}
-          : { extraWritableRoots: context.delegatedWritableRoots }),
+          : { extraWritableRootsByMode: context.delegatedWritableRootsByMode }),
       };
       return {
         extensions: { [SUBAGENT_CONFIG_KEY]: seed },

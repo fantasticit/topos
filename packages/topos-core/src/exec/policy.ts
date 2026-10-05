@@ -6,7 +6,7 @@
  * 含 `symlink/..` 的 cwd 会被解析成错误的目录，形成绕过；一套边界判定就该只有一份实现。
  */
 import type { PathResolver } from '../scope/paths.js';
-import { resolveWorkspaceRoot } from '../scope/paths.js';
+import { containsPath, resolveWorkspaceRoot } from '../scope/paths.js';
 import type { UnattendedPreapproval } from '../security/types.js';
 import type { SessionId } from '../session/types.js';
 
@@ -40,6 +40,10 @@ export interface ResolveSandboxPolicyInput {
    * 恰恰是最没有理由少检查一遍的路径。
    */
   readonly extraWritableRoots?: readonly string[] | undefined;
+  /** `extraWritableRoots` 中来源要求其始终严格位于工作区内的子集。 */
+  readonly workspaceConstrainedWritableRoots?: readonly string[] | undefined;
+  /** owner 落点创建时冻结的 canonical 工作区身份。 */
+  readonly workspaceConstrainedRootIdentity?: string | undefined;
   /**
    * 可写根内部挖掉的洞（`SandboxExecutionPolicy.deniedWritableRoots`）。
    *
@@ -117,7 +121,40 @@ export function resolveSandboxPolicy(input: ResolveSandboxPolicyInput): Resolved
   const resolveRoot = (root: string): string =>
     resolveWorkspaceRoot(root, { resolver: input.resolver, base: input.base });
   const workspaceRoot = resolveRoot(input.workspaceRoot);
-  const extra = (input.extraWritableRoots ?? []).map(resolveRoot);
+  const constrainedWorkspaceMatches =
+    input.workspaceConstrainedRootIdentity !== undefined &&
+    input.workspaceConstrainedRootIdentity === workspaceRoot;
+  const extraRoots = input.extraWritableRoots ?? [];
+  const constrainedExpected = new Set(input.workspaceConstrainedWritableRoots ?? []);
+  const missingConstrainedTargets = new Set(
+    [...constrainedExpected]
+      .filter((root) => !extraRoots.includes(root))
+      .map((root) => resolveRoot(root)),
+  );
+  const grantedConstrained = new Set<string>();
+  const constrained: string[] = [];
+  const extra = extraRoots.flatMap((root) => {
+    const resolved = resolveRoot(root);
+    const isConstrained = constrainedExpected.has(root);
+    if (!isConstrained && !missingConstrainedTargets.has(resolved)) {
+      return [resolved];
+    }
+    if (
+      !isConstrained ||
+      !constrainedWorkspaceMatches ||
+      resolved !== root ||
+      resolved === workspaceRoot ||
+      !containsPath(workspaceRoot, resolved)
+    ) {
+      return [];
+    }
+    if (grantedConstrained.has(resolved)) {
+      return [];
+    }
+    grantedConstrained.add(resolved);
+    constrained.push(resolved);
+    return [resolved];
+  });
   const denied = (input.deniedWritableRoots ?? []).map(resolveRoot);
 
   const policy: SandboxExecutionPolicy = {
@@ -126,6 +163,10 @@ export function resolveSandboxPolicy(input: ResolveSandboxPolicyInput): Resolved
     // 没声明就**没有这个字段**，而不是一个空数组：空数组读起来像「声明过、只是空的」，
     // 而这两件事在审策略时不是一回事。
     ...(extra.length === 0 ? {} : { extraWritableRoots: extra }),
+    ...(constrained.length === 0 ? {} : { workspaceConstrainedWritableRoots: constrained }),
+    ...(constrained.length === 0 || input.workspaceConstrainedRootIdentity === undefined
+      ? {}
+      : { workspaceConstrainedRootIdentity: input.workspaceConstrainedRootIdentity }),
     ...(denied.length === 0 ? {} : { deniedWritableRoots: denied }),
     ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
   };
@@ -136,6 +177,71 @@ export function resolveSandboxPolicy(input: ResolveSandboxPolicyInput): Resolved
     // 分支，就没有第二条路能绕过去；靠调用方自觉的话，忘了那一刻不会有任何地方报错。
     policy: input.preapproval === undefined ? policy : narrowPolicyForUnattended(policy),
     modeSource: source,
+  };
+}
+
+/**
+ * 在真正交给沙箱后端之前，按当前文件系统状态重验 owner 声明的工作区内可写根。
+ *
+ * 这一步不能只在装配时做：策略对象会活到每一次工具调用，期间目录可被换成软链。
+ * 普通额外根不参与重验；它们可能合法地位于工作区外（例如平台缺省的用户主目录）。
+ */
+export function revalidateWorkspaceConstrainedWritableRoots(
+  policy: SandboxExecutionPolicy,
+  resolver: PathResolver,
+): SandboxExecutionPolicy {
+  const constrained = policy.workspaceConstrainedWritableRoots ?? [];
+  if (constrained.length === 0) {
+    return policy;
+  }
+
+  const canonical = (target: string): string | null => {
+    try {
+      // owner 落点在创建阶段已经存在；先探测存在性，避免通用解析器保留不存在的尾段。
+      resolver.realpath(target);
+      return resolveWorkspaceRoot(target, { resolver });
+    } catch {
+      return null;
+    }
+  };
+  const currentWorkspace = canonical(policy.workspaceRoot);
+  const workspaceIdentity = policy.workspaceConstrainedRootIdentity;
+  // 以创建 owner 落点时冻结的身份为准；当前路径指向别处时不能用新目标重设边界。
+  const workspace = currentWorkspace === workspaceIdentity ? currentWorkspace : null;
+  const constrainedSet = new Set(constrained);
+  const safeByOriginal = new Map<string, string>();
+  if (workspace !== null) {
+    for (const root of constrained) {
+      const resolved = canonical(root);
+      if (resolved === root && resolved !== workspace && containsPath(workspace, resolved)) {
+        safeByOriginal.set(root, resolved);
+      }
+    }
+  }
+  const extra = (policy.extraWritableRoots ?? []).flatMap((root) => {
+    if (!constrainedSet.has(root)) {
+      return [root];
+    }
+    const safe = safeByOriginal.get(root);
+    return safe === undefined ? [] : [safe];
+  });
+  const safeConstrained = [...safeByOriginal.values()];
+  const {
+    extraWritableRoots: _extraWritableRoots,
+    workspaceConstrainedWritableRoots: _workspaceConstrainedWritableRoots,
+    workspaceConstrainedRootIdentity: _workspaceConstrainedRootIdentity,
+    ...basePolicy
+  } = policy;
+  void _extraWritableRoots;
+  void _workspaceConstrainedWritableRoots;
+  void _workspaceConstrainedRootIdentity;
+  return {
+    ...basePolicy,
+    ...(extra.length === 0 ? {} : { extraWritableRoots: extra }),
+    ...(safeConstrained.length === 0 ? {} : { workspaceConstrainedWritableRoots: safeConstrained }),
+    ...(safeConstrained.length === 0 || workspaceIdentity === undefined
+      ? {}
+      : { workspaceConstrainedRootIdentity: workspaceIdentity }),
   };
 }
 

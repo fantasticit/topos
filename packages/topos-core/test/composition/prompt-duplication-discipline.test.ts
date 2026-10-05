@@ -69,15 +69,15 @@ describe('重复与残留的提示词纪律', () => {
    * 不成立，「为假则一个字都不在」则永远成立。一半恒假、一半恒真，谁都不守。
    *
    * 记忆那一节自己的开关由 `packages/topos-plugin-memory/test/prompts.test.ts` 守。
-   * 本文件保留的三条（产物 / 草稿清理 / 子代理）与记忆无关，形态一字未动。
+   * 产物与草稿约定已经迁给 Artifact owner；本文件只守 core 自己拥有的用户输入区。
    */
 
-  it('草稿清理住在恒启用的工作区节里——它与装没装工具无关', async () => {
+  it('用户输入区住在恒启用的工作区节里——它与装没装插件无关', async () => {
     const closed = await assembleWith({});
 
     expect(closed.sections.some((section) => section.id === 'workspace')).toBe(true);
-    // 三个目录名是**约定**，不是文案：模型据此决定往哪写、清哪个、不碰哪个。
-    expect(closed.text).toContain('drafts/');
     expect(closed.text).toContain('uploads/');
+    expect(closed.text).not.toContain('drafts/');
+    expect(closed.text).not.toContain('out/');
   });
 });

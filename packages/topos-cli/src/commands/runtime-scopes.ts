@@ -28,11 +28,7 @@ import type {
 
 import type { ModelEndpointConfig } from './config.js';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
-import {
-  catalogPluginPromptsOf,
-  CLI_RESERVED_PROMPT_FLAGS,
-  type PromptProjection,
-} from './catalog-plugin-contributions.js';
+import { catalogPluginPromptsOf, type PromptProjection } from './catalog-plugin-contributions.js';
 
 const catalogPromptsByWorkspace = new WeakMap<WorkspaceContext, PromptProjection>();
 
@@ -131,10 +127,7 @@ export async function openWorkspace(
   const catalogPrompts = catalogPluginPromptsOf(
     options.pluginContributions,
     undefined,
-    {
-      ...CLI_RESERVED_PROMPT_FLAGS,
-      ...(options.pluginPromptFlags ?? {}),
-    },
+    options.pluginPromptFlags ?? {},
     'omit',
   );
   const workspace = await openWorkspaceContext(runtime, {
