@@ -85,6 +85,10 @@
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
     },
+    "./assignee": {
+      "types": "./dist/assignee.d.ts",
+      "import": "./dist/assignee.js"
+    },
     "./session-id": {
       "types": "./dist/session-id.d.ts",
       "import": "./dist/session-id.js"

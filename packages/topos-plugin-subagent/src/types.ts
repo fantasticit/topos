@@ -12,7 +12,9 @@
  *  2. **接缝背后默认是进程内的子会话**；"向别处委托"由换 provider 实现，不是第二套机制。
  */
 import type { ExpertName } from '@topos/core';
-import type { ExtensionAssignee, WorkAssignee, WorkId } from '@topos/plugin-work';
+import type { WorkId } from '@topos/plugin-work';
+
+export { SUBAGENT_ASSIGNEE_KIND, subagentAssignee, subagentParamsOf } from './assignee.js';
 
 /** 子代理实例标识。与工作项标识**同一个值**——子代理就是那条工作项。 */
 export type SubagentId = WorkId;
@@ -29,54 +31,6 @@ export type SubagentId = WorkId;
  * **今天每一个子代理都是一次性的**，因此这不是"少了一种能力"，是把一个从未存在过的
  * 选择项从模型手上收回。
  */
-
-/**
- * 子代理这一支执行者的**派发键**（`topos-pluggable-core` D5 的另一半）。
- *
- * `WorkAssignee` 此前有一支硬编码的 `{ kind: 'subagent', expert, mode }`，住在
- * `@topos/plugin-work` 的类型里——那等于让工作项那一块认识子代理。现在它是一个
- * `ExtensionAssignee` 信封：`extKind` 就是这个常量，`params` 是本包自己认识的字段。
- *
- * **这个字符串同时是三样东西的键**，且必须是同一个：执行体注册表的键、
- * `dispatchKeyOf` 的返回值（也就是 `WorkItemView.assignee` 的线上取值）、
- * 以及本包认自己那条记录的判据。分开写就等于让三处慢慢分叉。
- */
-export const SUBAGENT_ASSIGNEE_KIND = 'topos.subagent';
-
-/**
- * 造一支子代理执行者。**只此一处**——手拼信封的地方多一处就多一个拼错的机会。
- *
- * **不再写 `mode`**：形态已经删了（见上），新记录里不留一个没有任何人读的键。
- * 老记录里那个键照旧读得出来，理由见 `subagentParamsOf`。
- */
-export function subagentAssignee(expert: ExpertName): ExtensionAssignee {
-  return { kind: 'extension', extKind: SUBAGENT_ASSIGNEE_KIND, params: { expert } };
-}
-
-/**
- * 这一项是不是本包派出去的，是的话它的参数是什么。
- *
- * **认不出就返回 `undefined`**，不抛：一棵树上绝大多数项不是子代理，那是正常形态。
- * 参数逐字段校验类型而不是 `as`：`params` 是 `Record<string, unknown>`，
- * 一条被别的东西写坏的记录不该在这里被当成合法的子代理记录接着往下跑。
- *
- * ## 只校验认识的那些键，多出来的一律不管
- *
- * **工作项是持久数据**，盘上已经存在一批 `params: { expert, mode }` 的历史记录
- * （`mode` 是已经删掉的那个形态）。判据因此只有一条——`expert` 是不是字符串。
- * 顺手把"参数里有没有我不认识的键"也算进判据，等于让每一次删字段都变成一次
- * **静默的历史数据失效**：那些项会从此认不出是子代理，既不进枚举、也不算深度，
- * 而没有任何一处会报错。
- */
-export function subagentParamsOf(
-  assignee: WorkAssignee,
-): { readonly expert: ExpertName } | undefined {
-  if (assignee.kind !== 'extension' || assignee.extKind !== SUBAGENT_ASSIGNEE_KIND) {
-    return undefined;
-  }
-  const expert = assignee.params.expert;
-  return typeof expert === 'string' ? { expert } : undefined;
-}
 
 /** 谁有权中断一个在飞的子代理。 */
 export const INTERRUPT_AUTHORITIES = ['parent', 'user'] as const;

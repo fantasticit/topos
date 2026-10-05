@@ -182,6 +182,13 @@
         `WORKFLOW_FILE_NAME` 定义、协议/根入口导出与旧正契约；`WorkspacePaths.workflows` 仅作为兼容布局暂留，
         由既有 scope/home 测试钉住，本片不提前删除。Host/Core 递归门禁分别阻止旧控制面与文件名常量回流；App 零调用 Wire 保留。
         App 路由、转录、活动兼容与 Core 工作区路径字段仍待迁出，因此 6.4 与 3.11 均保持未完成。
+  - [x] Workflow 裸入口已收窄为浏览器安全的纯解析、实例化与诊断 API：根桶不再转出 Node 工具或插件运行时，
+        也不新增 `./plugin` 公共入口；catalog 继续从 manifest 的 `dist/plugin.js` 激活。Subagent 把指派信封拆成
+        纯 `./assignee` 子入口，根入口保持同一函数与常量引用，Workflow 实例化只依赖该窄入口。真实 Vite
+        源码模块图门禁拒绝 Node 内置模块、browser-external 与兼容降级警告；执行两包 `build` 后，由虚拟浏览器消费者
+        导入真实 `dist/index.js`，并以 namespace 全局赋值强制保留导出，再用 `vite.build({ write: false })` 复验；真实 CLI/Host staged catalog Wire 继续覆盖
+        命令、模型工具与旧 RPC 拒绝。Core 工作区路径字段与 App 路由、转录、活动兼容仍待迁出，
+        因此 6.4 保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法

@@ -141,6 +141,10 @@ export default defineConfig({
         '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
         '@topos/plugin-work/plugin': path.resolve(__dirname, '../topos-plugin-work/src/plugin.ts'),
         '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
+        '@topos/plugin-subagent/assignee': path.resolve(
+          __dirname,
+          '../topos-plugin-subagent/src/assignee.ts',
+        ),
         '@topos/plugin-workflow/node': path.resolve(
           __dirname,
           '../topos-plugin-workflow/src/node/index.ts',
