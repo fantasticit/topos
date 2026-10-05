@@ -6,37 +6,10 @@ import {
   describeAsset,
   expertDisplayOf,
   parseExpertConfig,
-  WORKFLOW_FILE_NAME,
 } from '@topos/core';
-
-import { HostError } from './errors.js';
 
 export interface AssetPaths {
   readonly experts: string;
-  readonly workflows: string;
-}
-
-export async function listNamedDirs(
-  docs: DocStore,
-  root: string,
-  fileName: string,
-): Promise<readonly string[]> {
-  const keys = await docs.list(root);
-  const names = new Set<string>();
-  const suffix = `/${fileName}`;
-  for (const key of keys) {
-    if (!key.endsWith(suffix)) {
-      continue;
-    }
-    const relative = path.posix.normalize(key.replaceAll('\\', '/'));
-    const parts = relative.split('/');
-    const file = parts[parts.length - 1];
-    const name = parts[parts.length - 2];
-    if (file === fileName && name !== undefined) {
-      names.add(name);
-    }
-  }
-  return [...names].sort();
 }
 
 /**
@@ -102,18 +75,6 @@ function listedExpertOf(name: string, body: string): ListedExpert {
   };
 }
 
-export async function readAsset(docs: DocStore, filePath: string): Promise<string> {
-  const raw = await docs.read(filePath);
-  if (raw === null) {
-    throw new HostError(
-      'ASSET_NOT_FOUND',
-      `读不到这份文件，它已不在原来的位置：${filePath}。` +
-        '多半是被删除或移动了。请确认该文件仍在工作区中，或重新创建这份内容。',
-    );
-  }
-  return raw;
-}
-
 export async function writeExpert(
   docs: DocStore,
   paths: AssetPaths,
@@ -122,18 +83,4 @@ export async function writeExpert(
 ): Promise<void> {
   const safe = assertSafePathSegment(name, 'expert');
   await docs.write(path.join(paths.experts, `${safe}.json`), body);
-}
-
-export async function writeWorkflow(
-  docs: DocStore,
-  paths: AssetPaths,
-  name: string,
-  body: string,
-): Promise<void> {
-  const safe = assertSafePathSegment(name, 'workflow');
-  await docs.write(path.join(paths.workflows, safe, WORKFLOW_FILE_NAME), body);
-}
-
-export function workflowPath(paths: AssetPaths, name: string): string {
-  return path.join(paths.workflows, assertSafePathSegment(name, 'workflow'), WORKFLOW_FILE_NAME);
 }

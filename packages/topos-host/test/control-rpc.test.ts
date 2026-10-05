@@ -11,23 +11,18 @@ describe('控制面资产与资料库 RPC', () => {
   it('缺失资产按种类返回面向用户的名称，不泄露内部路由键', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
-      for (const [method, label] of [
-        ['expert.read', 'Agent'],
-        ['workflow.read', '流程'],
-      ] as const) {
-        const reply = await dispatchControl(host, {
-          jsonrpc: '2.0',
-          id: 2,
-          method,
-          params: { name: 'missing' },
-        });
-        expect(reply).toMatchObject({ error: { data: { code: 'ASSET_MISSING' } } });
-        expect(JSON.stringify(reply)).toContain(label);
-      }
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'expert.read',
+        params: { name: 'missing' },
+      });
+      expect(reply).toMatchObject({ error: { data: { code: 'ASSET_MISSING' } } });
+      expect(JSON.stringify(reply)).toContain('Agent');
     });
   });
 
-  it('expert/workflow 的读写枚举走约定目录', async () => {
+  it('expert 的读写枚举走约定目录', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       await dispatchControl(host, {
@@ -43,34 +38,13 @@ describe('控制面资产与资料库 RPC', () => {
         method: 'expert.read',
         params: { name: 'demo' },
       });
-      await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 6,
-        method: 'workflow.write',
-        params: { name: 'flow', body: '# flow' },
-      });
-      const workflows = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 7,
-        method: 'workflow.list',
-      });
-      const workflow = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 8,
-        method: 'workflow.read',
-        params: { name: 'flow' },
-      });
       expect([
         // 专家清单是 `{name, description?}`——界面要看得见描述，不是只有模型看得见。
         'result' in experts &&
           Array.isArray(experts.result) &&
           experts.result.some((row: { name?: string }) => row.name === 'demo'),
         'result' in expert,
-        'result' in workflows &&
-          Array.isArray(workflows.result) &&
-          workflows.result.includes('flow'),
-        'result' in workflow,
-      ]).toEqual([true, true, true, true]);
+      ]).toEqual([true, true]);
     });
   });
 

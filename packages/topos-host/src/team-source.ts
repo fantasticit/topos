@@ -16,7 +16,7 @@
  *
  * 团队搬去了 `@topos/plugin-team`，而 `WorkspaceContext` 是 core 的类型——留一个
  * `teams: TeamSource` 硬字段等于让 core 为了一个插件的资产去认识它的类型。
- * 流程那一块外置时已经走过同一条路（`WorkspaceContext.workflows` 当时就删掉了）。
+ * 其他领域来源外置时已经走过同一条路：组合根不应保留第二份领域来源。
  *
  * **目录布局仍是 core 的**：`workspace.scope.paths.teams`（`<ws>/teams/`）是运行时的
  * 地基，插件没装的时候那条路径照样存在。搬走的是"怎么解释这个目录"，不是"它在哪"。

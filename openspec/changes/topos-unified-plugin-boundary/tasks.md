@@ -175,8 +175,13 @@
         `workflowRootOf(workspace.scope.dir)`，运行贡献与 CLI 命令均从 metadata 根派生，不再读取待删除的
         `WorkspacePaths.workflows`，也不把 Agent 文件沙箱 `scope.root` 当资产根。CLI/Host 真实 catalog Wire
         通过 owner 公共 API 落盘并覆盖 `list`、`show` 与模型运行链；插件递归门禁禁止 `scope.paths.workflows` 和 Core
-        文件名常量回流。Core 兼容字段/常量与 Host legacy workflow RPC 仍待后续 control 迁移后删除，故
+        文件名常量回流。Core 兼容字段与 Host legacy workflow RPC 仍待后续 control 迁移后删除，故
         6.4 与 3.11 均保持未完成。
+  - [x] Host 已删除 `workflow.list/read/write` 三条 legacy RPC、目录扫描、正文读写与路径 helper；真实
+        Workflow catalog 活跃时，三条旧方法仍逐项返回 `UNKNOWN_METHOD`，不会形成第二套 owner。Core 同时删除
+        `WORKFLOW_FILE_NAME` 定义、协议/根入口导出与旧正契约；`WorkspacePaths.workflows` 仅作为兼容布局暂留，
+        由既有 scope/home 测试钉住，本片不提前删除。Host/Core 递归门禁分别阻止旧控制面与文件名常量回流；App 零调用 Wire 保留。
+        App 路由、转录、活动兼容与 Core 工作区路径字段仍待迁出，因此 6.4 与 3.11 均保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法

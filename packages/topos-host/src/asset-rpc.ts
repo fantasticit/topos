@@ -1,44 +1,11 @@
-/**
- * 宿主仍拥有的专家与流程资产控制面：`<kind>.list|read|write`。
- *
- * ## 为什么它从 `control.ts` 里搬了出来
- *
- * `control.ts` 的活是**路由**：把方法名认出来，交给对应的处理器。这一块是本仓最后
- * 一个还内联在那里的大块处理器（近百行判断），而它旁边每一组方法都早已各有各的
- * 各类 `*-rpc.ts`
- * / Artifact 插件控制面……）。留在路由表里的唯一后果是那个文件顶着 500 行的上限，
- * 于是**下一次新增任何一组方法都会被行数卡住**——而被卡住的那个人只能选择把自己的
- * 注释删掉，或者把别人的代码搬走。这次搬的就是它。
- *
- * 搬的是位置，一个字的行为都没动。
- *
- * ## 三条种类共用一套路由
- *
- * 方法名的形状是 `<kind>.<action>`，因此这里按动作先分，再按种类分。
- */
-import { WORKFLOW_FILE_NAME, type WorkspaceContext } from '@topos/core';
-
-import {
-  listExpertsForUi,
-  listNamedDirs,
-  readAsset,
-  workflowPath,
-  writeExpert,
-  writeWorkflow,
-} from './assets.js';
+/** Host 暂时保留的 Agent 资产控制面；Workflow 控制面已经由插件 owner 接管。 */
+import { listExpertsForUi, writeExpert } from './assets.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
 
 /** 在册的方法名。`control.ts` 用它注册，用例用它保证注册表与实现对得上。 */
-export const ASSET_METHODS = [
-  'expert.list',
-  'expert.read',
-  'expert.write',
-  'workflow.list',
-  'workflow.read',
-  'workflow.write',
-] as const;
+export const ASSET_METHODS = ['expert.list', 'expert.read', 'expert.write'] as const;
 
 export async function handleAsset(
   host: ToposHost,
@@ -48,23 +15,8 @@ export async function handleAsset(
   const workspace = await host.workspaceOf(
     optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
   );
-  const paths = workspace.scope.paths;
-  const [kind, action] = method.split('.') as [string, string];
+  const action = method.split('.')[1];
   if (action === 'list') {
-    if (kind === 'workflow') {
-      /*
-       * **工作流仍然扫目录，不走 `workflows.list()`。**
-       *
-       * 两条理由，都不是随手定的：
-       *
-       *  1. 那个来源返回 `{ diagnostics, metas }` 而不是名字数组——它是给模型准备的；
-       *  2. 它**整份校验并过滤掉坏模板**。对模型那是对的（选中一个坏的只会在
-       *     `workflow_start` 才炸），对界面正好相反：**用户得看得见那份坏的才能去修它**。
-       *
-       * 工作流也没有三层叠加的问题（只有工作区一层），所以扫目录这条路仍然成立。
-       */
-      return listNamedDirs(host.process.docs, paths.workflows, WORKFLOW_FILE_NAME);
-    }
     /*
      * **专家不走 `describedList`**：它抠的是 `description`，而那是**模型面**
      * （`topos-expert-market` D1）——「只读，不改动任何文件」这句要写清边界给模型看，
@@ -75,7 +27,7 @@ export async function handleAsset(
   }
   const name = requiredString(params, 'name');
   if (action === 'read') {
-    const body = await loadAsset(workspace, kind, name);
+    const body = await workspace.experts.load(name);
     if (body === null) {
       /*
        * 三段式（`rules/user-facing-copy.md`）。此前这里只有第一段，而且把 `kind`
@@ -84,46 +36,13 @@ export async function handleAsset(
        */
       throw new HostError(
         'ASSET_MISSING',
-        `找不到名为 ${name} 的${assetKindLabelOf(kind)}，无法打开它的正文。` +
+        `找不到名为 ${name} 的 Agent，无法打开它的正文。` +
           '它可能已被删除或改名。请返回列表刷新后重新选择。',
       );
     }
     return { name, body };
   }
   const body = requiredString(params, 'body');
-  if (kind === 'expert') {
-    await writeExpert(host.process.docs, paths, name, body);
-  } else {
-    await writeWorkflow(host.process.docs, paths, name, body);
-  }
+  await writeExpert(host.process.docs, workspace.scope.paths, name, body);
   return { name };
-}
-
-/**
- * 资产种类的**中文名**。`expert` / `workflow` 是路由键，不是产品词汇
- * （`rules/user-facing-copy.md` 第一条禁令）。
- *
- * 认不出的落回「资产」而不是原样吐那个键：这条路由只有这三种，多出第四种时用户读到
- * 一个笼统但读得懂的词，比读到一个英文标识强。
- */
-function assetKindLabelOf(kind: string): string {
-  if (kind === 'expert') {
-    return 'Agent';
-  }
-  return kind === 'workflow' ? '流程' : '资产';
-}
-
-/** 按种类取正文。**三者共用同一批来源**，与模型看到的是同一份。 */
-async function loadAsset(
-  workspace: WorkspaceContext,
-  kind: string,
-  name: string,
-): Promise<string | null> {
-  if (kind === 'expert') {
-    return workspace.experts.load(name);
-  }
-  // 工作流按路径读：坏模板也要读得出来，用户才改得动它。
-  return readAsset(workspace.process.docs, workflowPath(workspace.scope.paths, name)).catch(
-    () => null,
-  );
 }

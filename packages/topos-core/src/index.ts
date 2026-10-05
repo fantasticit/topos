@@ -39,17 +39,6 @@ export * from './protocol/index.js';
 export * from './composition/index.js';
 
 /**
- * 流程正文的固定文件名。
- *
- * **转出的是常量，不是工厂**：宿主要往 `<ws>/workflows/` 里装东西，
- * 就得知道运行时按什么名字去读它，否则它只能自己抄一份字面量，而抄错的后果是
- * 装完了模型看不见。两个名字都在 `protocol/paths.ts` 里——它们是**布局**，
- * 与"哪个包在解释这个目录"无关（具体能力已经外置，
- * 流程已经搬去 `@topos/plugin-workflow`，而两条路径照样在这里）。
- */
-export { WORKFLOW_FILE_NAME } from './protocol/paths.js';
-
-/**
  * 引导文件：**数据根在哪**，跨宿主的一句话。
  *
  * 转出的是常量与纯读写，不是装配函数：每个宿主都要在**开任何东西之前**知道

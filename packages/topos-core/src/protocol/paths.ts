@@ -50,15 +50,6 @@ export const AGENT_SHELL_ENV = 'TOPOS_SHELL';
  */
 export const SYSTEM_CONFIG_DAMAGED_KEY = 'config.damaged.json';
 
-/**
- * 资产正文的固定文件名。
- *
- * 宿主要往资产目录里装东西、要扫目录列清单，就得知道运行时按什么名字去读它。
- * 不转出的话它只能自己抄一份字面量——而抄错的后果**不报错**：装完了模型看不见，
- * 或者流程一条都列不出来。这两个名字此前正是这样被抄了四份。
- */
-export const WORKFLOW_FILE_NAME = 'WORKFLOW.md';
-
 /** 用户级专家的目录名，相对数据根。安装新的就落在这里。 */
 export const USER_EXPERTS_DIRNAME = 'experts';
 

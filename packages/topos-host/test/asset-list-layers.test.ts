@@ -99,22 +99,4 @@ describe('清单带描述', () => {
       host.dispose();
     }
   });
-
-  /*
-   * **工作流仍然是名字数组。** 它走 `listNamedDirs` 而不是 `workflows.list()`——
-   * 那个来源会整份校验并过滤掉坏模板，对模型是对的，对界面正好相反：
-   * 用户得看得见那份坏的才改得动它。
-   */
-  it('工作流清单不跟着改，仍是名字数组', async () => {
-    const { host } = await openHost();
-    try {
-      await rpc(host, 'workflow.write', { name: '走查', body: '# 走查\n' });
-
-      const listed = await rpc(host, 'workflow.list');
-
-      expect(listed).toEqual(['走查']);
-    } finally {
-      host.dispose();
-    }
-  });
 });

@@ -35,7 +35,7 @@ import {
 import { parseWorkflowTemplate } from '../parse.js';
 import type { WorkflowMeta, WorkflowName, WorkflowSource } from '../types.js';
 
-/** Workflow owner 拥有的工作区目录与正文文件名；Core 中同名字节仅是 legacy 兼容。 */
+/** Workflow owner 拥有的工作区目录与正文文件名；既有工作区继续沿用这份稳定磁盘格式。 */
 export const WORKFLOW_DIRECTORY_NAME = 'workflows';
 export const WORKFLOW_FILE_NAME = 'WORKFLOW.md';
 
