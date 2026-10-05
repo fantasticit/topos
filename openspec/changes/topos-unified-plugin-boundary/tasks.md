@@ -205,6 +205,14 @@
         `frozen` 且无 `status` 的工具行。Work 的 `origin.kind = 'workflow'`、三枚工具的标题/图标/色调/摘要与
         `AgentIcon.workflow` 均保留。该分支没有生产入口，本片无可见界面变化，不新增 UX 初稿；Core 历史迁移注释与
         CLI 所有权门禁仍保留平台静态引用，因此 6.4 与 3.11 均保持未完成。
+  - [x] Workflow 三件真实工具的新调用展示已由 owner manifest 的完整 tool descriptor 统一声明；通用 agent
+        materializer 拒绝 manifest 未声明而 runtime 私带 `uiPresentation`，并继续拒绝两侧不一致。真实 Host Wire
+        以 `workflow_list` 真实模型调用从 activation 与两阶段持久 receipt 穿到插件 runtime 撤销后的 replay/App
+        identity，且以刻意不同的 `row.uiPresentation` 快照证明持久展示优先于旧静态回退。真实 package.json
+        派生的完整性门禁随本片从 9 个 owner、
+        31 件工具精确缩到 8 个 owner、28 件工具。无 receipt 的旧裸 v1 Workflow 工具记录仍依赖 UI 中三项 legacy
+        title/tone/icon fallback；`workflow_load/start` 的参数 summary 仍由 App 的通用工具输入摘要表生成。因此
+        1.12、3.11d、4.6a、4.6b、6.4 与 9.2 均保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法

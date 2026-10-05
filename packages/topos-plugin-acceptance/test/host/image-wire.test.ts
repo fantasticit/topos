@@ -106,21 +106,27 @@ function imagePluginContributions() {
     version: '0.0.1',
     generation: 1,
   } as const;
+  const manifestOf = (id: string) =>
+    IMAGE_PLUGIN_CATALOG.find((entry) => entry.manifest.id === id)?.manifest;
+  const declarationOf = (id: string, toolId: string) =>
+    manifestOf(id)?.declares.tools.find((tool) => tool.id === toolId);
   registry.register(
     { id: '@topos/plugin-image-generation', version: '0.0.1', generation: 1 },
     'tool',
     IMAGE_GEN_TOOL,
     toolExtensionContribution(imageGenerationToolExtension()),
+    declarationOf('@topos/plugin-image-generation', IMAGE_GEN_TOOL),
   );
   registry.register(
     understanding,
     'tool',
     VISION_TOOL,
     toolExtensionContribution(imageUnderstandingToolExtension()),
+    declarationOf('@topos/plugin-image-understanding', VISION_TOOL),
   );
   const wikiTools = toolExtensionContribution(wikiToolExtension());
   for (const toolId of ['wiki_init', 'wiki_ingest', 'wiki_organize', 'wiki_status']) {
-    registry.register(wiki, 'tool', toolId, wikiTools);
+    registry.register(wiki, 'tool', toolId, wikiTools, declarationOf('@topos/plugin-wiki', toolId));
   }
   registry.register(
     wiki,

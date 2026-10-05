@@ -99,9 +99,8 @@ function toolExtensionsOf(
         }
         const presentation = manifestPresentationOf(declaration.declarations.get(tool.name));
         if (
-          presentation !== undefined &&
           tool.uiPresentation !== undefined &&
-          !descriptorMatches(tool.uiPresentation, presentation)
+          (presentation === undefined || !descriptorMatches(tool.uiPresentation, presentation))
         ) {
           throw new Error(
             `PLUGIN_TOOL_DESCRIPTOR_MISMATCH：插件 ${declaration.owner} 的工具 ${tool.name} 运行时展示描述与 manifest 不一致。`,

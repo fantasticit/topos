@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { AGENT_ICON_KEYS, toolIdentityOf } from '@/shared/lib/agent-identity.js';
+import { AGENT_ICON_KEYS, processIdentityOf, toolIdentityOf } from '@/shared/lib/agent-identity.js';
 import { PROCESS_KIND_LABELS, toolLabelOf } from '@/shared/lib/process-names.js';
 
 const WORKFLOW_TOOLS = ['workflow_list', 'workflow_load', 'workflow_start'] as const;
@@ -17,6 +17,16 @@ describe('Workflow 工具保留自己的展示身份', () => {
       expect(identity.tone).toBe('cyan');
     }
     expect(AGENT_ICON_KEYS).toContain('workflow');
+  });
+
+  it('行上的持久展示快照优先于同名工具的 legacy v1 fallback', () => {
+    expect(
+      processIdentityOf({
+        kind: 'tool',
+        name: 'workflow_list',
+        uiPresentation: { title: '历史快照', tone: 'blue', icon: 'puzzle' },
+      }),
+    ).toEqual({ label: '历史快照', tone: 'blue', icon: 'puzzle' });
   });
 });
 

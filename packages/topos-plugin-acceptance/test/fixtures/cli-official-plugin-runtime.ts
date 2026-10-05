@@ -82,7 +82,9 @@ function registrarFor(
     plugin,
     manifest,
     register(kind, id, value, revoke): RegistrationHandle {
-      const release = registry.register(plugin, kind, id, value);
+      const declaration =
+        kind === 'tool' ? manifest.declares.tools.find((tool) => tool.id === id) : undefined;
+      const release = registry.register(plugin, kind, id, value, declaration);
       const event = kind === 'event' ? eventDescriptorOf(value) : undefined;
       const releaseProjector = event?.project
         ? registerModelVisibleEvent(id, event.project)

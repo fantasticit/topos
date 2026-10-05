@@ -48,13 +48,43 @@
       ],
       "tools": [
         {
-          "id": "workflow_load"
+          "id": "workflow_load",
+          "title": "装载流程",
+          "icon": {
+            "kind": "symbol",
+            "name": "workflow"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan"
+          }
         },
         {
-          "id": "workflow_start"
+          "id": "workflow_start",
+          "title": "启动流程",
+          "icon": {
+            "kind": "symbol",
+            "name": "workflow"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan"
+          }
         },
         {
-          "id": "workflow_list"
+          "id": "workflow_list",
+          "title": "查看可用流程",
+          "icon": {
+            "kind": "symbol",
+            "name": "workflow"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan"
+          }
         }
       ],
       "prompts": [

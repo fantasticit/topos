@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -7,6 +7,11 @@ import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugi
 import { requiredPluginDependencyClosure } from '@topos/plugin-runtime';
 
 import { capabilityBlocksFromManifests, capabilityEnabledSet } from '@/host-capabilities.js';
+
+import {
+  workspacePluginManifests,
+  type WorkspacePluginManifestRecord,
+} from '../fixtures/workspace-plugin-manifests.js';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PACKAGES_ROOT = path.join(WORKSPACE_ROOT, 'packages');
@@ -57,10 +62,7 @@ interface DistributionPolicy {
   >;
 }
 
-interface ManifestRecord {
-  readonly directory: string;
-  readonly manifest: ToposPluginManifest;
-}
+type ManifestRecord = WorkspacePluginManifestRecord;
 
 function packageDependenciesOf(record: ManifestRecord): Readonly<Record<string, string>> {
   const document = JSON.parse(
@@ -87,24 +89,6 @@ function textFilesIn(root: string): readonly string[] {
     }
   }
   return files;
-}
-
-function workspaceManifests(): readonly ManifestRecord[] {
-  return readdirSync(PACKAGES_ROOT, { withFileTypes: true }).flatMap((entry) => {
-    if (!entry.isDirectory()) {
-      return [];
-    }
-    const packageFile = path.join(PACKAGES_ROOT, entry.name, 'package.json');
-    if (!existsSync(packageFile)) {
-      return [];
-    }
-    const text = readFileSync(packageFile, 'utf8');
-    const packageJson = JSON.parse(text) as Readonly<Record<string, unknown>>;
-    if (typeof packageJson.toposPlugin !== 'object' || packageJson.toposPlugin === null) {
-      return [];
-    }
-    return [{ directory: entry.name, manifest: parseToposPluginManifest(text) }];
-  });
 }
 
 function distributedManifests(records: readonly ManifestRecord[]): readonly ManifestRecord[] {
@@ -274,7 +258,7 @@ function syntheticManifest(
 
 describe('provider 的平台零侵入门禁', () => {
   it('扫描所有发行 profile，并按真实 manifest id 映射而不是猜目录名', () => {
-    const records = workspaceManifests();
+    const records = workspacePluginManifests();
     const distributed = distributedManifests(records);
 
     expect(distributed.length).toBeGreaterThan(0);
@@ -282,14 +266,14 @@ describe('provider 的平台零侵入门禁', () => {
   });
 
   it('所有 workspace provider 的 manifest 稳定标识不回流五平台、四 API 与共享 UI', () => {
-    const providers = providerRecords(workspaceManifests());
+    const providers = providerRecords(workspacePluginManifests());
 
     expect(providers.length).toBeGreaterThanOrEqual(8);
     expect(platformLeaks(providerIdentifiers(providers))).toEqual([]);
   });
 
   it('required slot owner 同时进入 provider 的运行依赖，能力状态与装载闭包保持一致', () => {
-    const distributed = distributedManifests(workspaceManifests());
+    const distributed = distributedManifests(workspacePluginManifests());
     const manifests = distributed.map(({ manifest }) => manifest);
     const relations = providerSlotDependencies(distributed).filter((relation) => relation.required);
     const missing = relations.flatMap(({ owner, provider }) =>
@@ -327,7 +311,7 @@ describe('provider 的平台零侵入门禁', () => {
   });
 
   it('optional slot owner 不会被误写成 provider 的运行依赖', () => {
-    const distributed = distributedManifests(workspaceManifests());
+    const distributed = distributedManifests(workspacePluginManifests());
     const manifests = distributed.map(({ manifest }) => manifest);
     const optional = providerSlotDependencies(distributed).filter((relation) => !relation.required);
     const blocks = capabilityBlocksFromManifests(manifests);

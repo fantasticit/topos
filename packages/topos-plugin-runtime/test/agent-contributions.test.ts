@@ -198,6 +198,30 @@ describe('agent contributions', () => {
     const [forgedExtension] = materializeAgentContributions(forged).toolExtensions;
     expect(() => forgedExtension?.({} as never)).toThrow('PLUGIN_TOOL_DESCRIPTOR_MISMATCH');
   });
+
+  it('manifest 没声明 descriptor 时拒绝 runtime 工具私带展示身份', () => {
+    const plugin = { id: '@fixture/undeclared-presentation', version: '1.0.0', generation: 1 };
+    const registry = createPluginContributionRegistry();
+    registry.register(
+      plugin,
+      'tool',
+      'declared',
+      toolExtensionContribution(() => [
+        {
+          name: 'declared',
+          description: '已声明工具，未声明展示身份',
+          inputSchema: { type: 'object', properties: {} },
+          uiPresentation: { title: '越权标题', icon: 'plug', tone: 'indigo' },
+          execute: async () => ({ ok: true, output: '完成' }),
+        },
+      ]),
+      { id: 'declared' },
+    );
+
+    const [extension] = materializeAgentContributions(registry).toolExtensions;
+
+    expect(() => extension?.({} as never)).toThrow('PLUGIN_TOOL_DESCRIPTOR_MISMATCH');
+  });
 });
 
 describe('prompt contributions', () => {
