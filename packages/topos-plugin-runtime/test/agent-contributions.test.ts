@@ -1,5 +1,6 @@
 import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
+import type { ToposPluginManifest } from '@topos/plugin-contract';
 import {
   agentExtensionContribution,
   appActionContribution,
@@ -10,11 +11,14 @@ import {
   promptContribution,
   runContribution,
   runInterceptorContribution,
+  ownerBoundModelToolExtensionContribution,
+  type PluginResolvedModelBinding,
   toolExtensionContribution,
 } from '@topos/plugin-node-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  capturePluginContributionGenerationSnapshot,
   createPluginContributionRegistry,
   createPluginDataScopeRuntime,
   createPluginExtensionSlotAccess,
@@ -26,6 +30,7 @@ import {
   materializePluginProcessCommandReservations,
   materializePluginDiagnostics,
   materializePluginExternalInput,
+  materializePluginModelBindingSlots,
   materializePluginPromptVars,
   materializePluginRunContributions,
   activatePluginRunContributions,
@@ -38,6 +43,40 @@ function deferred(): { readonly promise: Promise<void>; readonly resolve: () => 
     resolve = done;
   });
   return { promise, resolve };
+}
+
+function modelToolManifest(
+  id: string,
+  tool: string,
+  slots: readonly string[],
+): ToposPluginManifest {
+  return {
+    id,
+    version: '1.0.0',
+    protocol: { major: 1, minor: 0 },
+    runtime: { entry: 'dist/plugin.js' },
+    capability: {
+      key: id,
+      title: id,
+      description: id,
+      defaultEnabled: true,
+      dependencies: [],
+      requires: [],
+      modelSlots: slots.map((key) => ({ key })),
+    },
+    declares: {
+      tools: [{ id: tool }],
+      prompts: [],
+      controls: [],
+      surfaces: [],
+      appActions: [],
+      events: [],
+      interceptors: [],
+      backgroundServices: [],
+      providedSlots: [],
+      consumedSlots: [],
+    },
+  };
 }
 
 describe('agent contributions', () => {
@@ -77,6 +116,257 @@ describe('agent contributions', () => {
     expect(materialized.agentExtensions).toHaveLength(1);
     expect(materialized.runInterceptors).toHaveLength(1);
     expect(materialized.toolExtensions).toHaveLength(1);
+  });
+
+  it('owner-bound 工具各自只收到本 owner 声明槽的精确绑定', async () => {
+    const registry = createPluginContributionRegistry();
+    const first = { id: '@fixture/first-model', version: '1.0.0', generation: 1 };
+    const second = { id: '@fixture/second-model', version: '1.0.0', generation: 1 };
+    const firstBinding = { profile: { id: 'first-profile' }, apiKey: 'first-secret' } as never;
+    const secondBinding = { profile: { id: 'second-profile' }, apiKey: 'second-secret' } as never;
+    const firstFactory = vi.fn(
+      (_binding: PluginResolvedModelBinding | undefined): ToolExtension =>
+        () => [],
+    );
+    const secondFactory = vi.fn(
+      (_binding: PluginResolvedModelBinding | undefined): ToolExtension =>
+        () => [],
+    );
+    registry.beginActivation(first, modelToolManifest(first.id, 'first_tool', ['first.slot']));
+    registry.register(
+      first,
+      'tool',
+      'first_tool',
+      ownerBoundModelToolExtensionContribution('first.slot', firstFactory),
+      { id: 'first_tool' },
+    );
+    await registry.completeActivation(first);
+    registry.beginActivation(second, modelToolManifest(second.id, 'second_tool', ['second.slot']));
+    registry.register(
+      second,
+      'tool',
+      'second_tool',
+      ownerBoundModelToolExtensionContribution('second.slot', secondFactory),
+      { id: 'second_tool' },
+    );
+    await registry.completeActivation(second);
+    const bindings = new Map([
+      ['first.slot', firstBinding],
+      ['second.slot', secondBinding],
+    ]);
+    const resolve = vi.fn((key: string) => bindings.get(key));
+
+    materializeAgentContributions(registry, undefined, undefined, { resolve });
+
+    expect(resolve.mock.calls).toEqual([['first.slot'], ['second.slot']]);
+    expect(firstFactory).toHaveBeenCalledWith(firstBinding);
+    expect(secondFactory).toHaveBeenCalledWith(secondBinding);
+  });
+
+  it('owner-bound 工具请求别的 owner 的槽时先拒绝且不解析凭据', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/wrong-slot', version: '1.0.0', generation: 1 };
+    const resolve = vi.fn(() => undefined);
+    const factory = vi.fn(
+      (_binding: PluginResolvedModelBinding | undefined): ToolExtension =>
+        () => [],
+    );
+    registry.beginActivation(plugin, modelToolManifest(plugin.id, 'wrong_tool', ['own.slot']));
+    registry.register(
+      plugin,
+      'tool',
+      'wrong_tool',
+      ownerBoundModelToolExtensionContribution('foreign.slot', factory),
+      { id: 'wrong_tool' },
+    );
+    await registry.completeActivation(plugin);
+
+    expect(() =>
+      materializeAgentContributions(registry, undefined, undefined, { resolve }),
+    ).toThrow('PLUGIN_MODEL_SLOT_NOT_OWNED');
+    expect(resolve).not.toHaveBeenCalled();
+    expect(factory).not.toHaveBeenCalled();
+  });
+
+  it('两个 owner 声明同一 owner-bound 槽时在解析任何凭据前拒绝', async () => {
+    const registry = createPluginContributionRegistry();
+    const first = { id: '@fixture/first-collision', version: '1.0.0', generation: 1 };
+    const second = { id: '@fixture/second-collision', version: '1.0.0', generation: 1 };
+    const firstFactory = vi.fn(
+      (_binding: PluginResolvedModelBinding | undefined): ToolExtension =>
+        () => [],
+    );
+    const secondFactory = vi.fn(
+      (_binding: PluginResolvedModelBinding | undefined): ToolExtension =>
+        () => [],
+    );
+    for (const [plugin, tool, factory] of [
+      [first, 'first_collision_tool', firstFactory],
+      [second, 'second_collision_tool', secondFactory],
+    ] as const) {
+      registry.beginActivation(plugin, modelToolManifest(plugin.id, tool, ['shared.slot']));
+      registry.register(
+        plugin,
+        'tool',
+        tool,
+        ownerBoundModelToolExtensionContribution('shared.slot', factory),
+        { id: tool },
+      );
+      await registry.completeActivation(plugin);
+    }
+    const resolve = vi.fn(() => undefined);
+
+    expect(() => materializePluginModelBindingSlots(registry)).toThrow(
+      'PLUGIN_MODEL_SLOT_OWNER_CONFLICT',
+    );
+    expect(() =>
+      materializeAgentContributions(registry, undefined, undefined, { resolve }),
+    ).toThrow('PLUGIN_MODEL_SLOT_OWNER_CONFLICT');
+    expect(resolve).not.toHaveBeenCalled();
+    expect(firstFactory).not.toHaveBeenCalled();
+    expect(secondFactory).not.toHaveBeenCalled();
+
+    await registry.drain(first);
+    const onlyImpostorEnabled = new Set([second.id]);
+    expect(() => materializePluginModelBindingSlots(registry, onlyImpostorEnabled)).toThrow(
+      'PLUGIN_MODEL_SLOT_OWNER_CONFLICT',
+    );
+    expect(() =>
+      materializeAgentContributions(registry, onlyImpostorEnabled, undefined, { resolve }),
+    ).toThrow('PLUGIN_MODEL_SLOT_OWNER_CONFLICT');
+    expect(resolve).not.toHaveBeenCalled();
+    expect(firstFactory).not.toHaveBeenCalled();
+    expect(secondFactory).not.toHaveBeenCalled();
+  });
+
+  it('完整目录里从未激活的原 owner 仍阻止启用插件冒领同名槽', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.declareManifest(
+      modelToolManifest('@fixture/disabled-original', 'original_tool', ['reserved.slot']),
+    );
+    const impostor = { id: '@fixture/enabled-impostor', version: '1.0.0', generation: 1 };
+    const factory = vi.fn(
+      (_binding: PluginResolvedModelBinding | undefined): ToolExtension =>
+        () => [],
+    );
+    registry.beginActivation(
+      impostor,
+      modelToolManifest(impostor.id, 'impostor_tool', ['reserved.slot']),
+    );
+    registry.register(
+      impostor,
+      'tool',
+      'impostor_tool',
+      ownerBoundModelToolExtensionContribution('reserved.slot', factory),
+      { id: 'impostor_tool' },
+    );
+    await registry.completeActivation(impostor);
+    const resolve = vi.fn(() => undefined);
+
+    expect(() => materializePluginModelBindingSlots(registry, new Set([impostor.id]))).toThrow(
+      'PLUGIN_MODEL_SLOT_OWNER_CONFLICT',
+    );
+    expect(() =>
+      materializeAgentContributions(registry, new Set([impostor.id]), undefined, { resolve }),
+    ).toThrow('PLUGIN_MODEL_SLOT_OWNER_CONFLICT');
+    expect(resolve).not.toHaveBeenCalled();
+    expect(factory).not.toHaveBeenCalled();
+
+    const snapshot = capturePluginContributionGenerationSnapshot(registry, new Set([impostor.id]));
+    expect(() => materializePluginModelBindingSlots(snapshot.registry)).toThrow(
+      'PLUGIN_MODEL_SLOT_OWNER_CONFLICT',
+    );
+    expect(() =>
+      materializeAgentContributions(snapshot.registry, undefined, undefined, { resolve }),
+    ).toThrow('PLUGIN_MODEL_SLOT_OWNER_CONFLICT');
+    expect(resolve).not.toHaveBeenCalled();
+    expect(factory).not.toHaveBeenCalled();
+  });
+
+  it('未启用 owner 不投影槽、不解析凭据也不调 factory', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/disabled-model-owner', version: '1.0.0', generation: 1 };
+    const resolve = vi.fn(() => undefined);
+    const factory = vi.fn(
+      (_binding: PluginResolvedModelBinding | undefined): ToolExtension =>
+        () => [],
+    );
+    registry.beginActivation(plugin, modelToolManifest(plugin.id, 'disabled_tool', ['own.slot']));
+    registry.register(
+      plugin,
+      'tool',
+      'disabled_tool',
+      ownerBoundModelToolExtensionContribution('own.slot', factory),
+      { id: 'disabled_tool' },
+    );
+    await registry.completeActivation(plugin);
+    const enabled = new Set<string>();
+
+    expect(
+      materializeAgentContributions(registry, enabled, undefined, { resolve }).toolExtensions,
+    ).toEqual([]);
+    expect(materializePluginModelBindingSlots(registry, enabled)).toEqual({
+      ownerBound: new Set(),
+      legacy: new Set(),
+    });
+    expect(resolve).not.toHaveBeenCalled();
+    expect(factory).not.toHaveBeenCalled();
+  });
+
+  it('旧 generation 撤销后不再解析凭据，同 id 新 generation 也不会把它复活', async () => {
+    const registry = createPluginContributionRegistry();
+    const first = { id: '@fixture/reloaded-model-owner', version: '1.0.0', generation: 1 };
+    const second = { id: first.id, version: '2.0.0', generation: 2 };
+    const resolve = vi.fn(() => undefined);
+    const factory = vi.fn(
+      (_binding: PluginResolvedModelBinding | undefined): ToolExtension =>
+        () => [],
+    );
+    registry.beginActivation(first, modelToolManifest(first.id, 'old_tool', ['old.slot']));
+    registry.register(
+      first,
+      'tool',
+      'old_tool',
+      ownerBoundModelToolExtensionContribution('old.slot', factory),
+      { id: 'old_tool' },
+    );
+    await registry.completeActivation(first);
+    await registry.drain(first);
+    registry.beginActivation(second, modelToolManifest(second.id, 'new_tool', ['new.slot']));
+    await registry.completeActivation(second);
+
+    const enabled = new Set([first.id]);
+    expect(
+      materializeAgentContributions(registry, enabled, undefined, { resolve }).toolExtensions,
+    ).toEqual([]);
+    expect(materializePluginModelBindingSlots(registry, enabled)).toEqual({
+      ownerBound: new Set(),
+      legacy: new Set(['new.slot']),
+    });
+    expect(resolve).not.toHaveBeenCalled();
+    expect(factory).not.toHaveBeenCalled();
+  });
+
+  it('legacy 槽投影排除 owner-bound 槽且不识别插件包名', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/arbitrary-model-owner', version: '1.0.0', generation: 1 };
+    registry.beginActivation(
+      plugin,
+      modelToolManifest(plugin.id, 'owned_tool', ['owned.slot', 'legacy.slot']),
+    );
+    registry.register(
+      plugin,
+      'tool',
+      'owned_tool',
+      ownerBoundModelToolExtensionContribution('owned.slot', () => () => []),
+      { id: 'owned_tool' },
+    );
+    await registry.completeActivation(plugin);
+
+    const slots = materializePluginModelBindingSlots(registry);
+
+    expect([...slots.ownerBound]).toEqual(['owned.slot']);
+    expect([...slots.legacy]).toEqual(['legacy.slot']);
   });
 
   it('组合根给出启用所有者集合时，停用插件的全部 agent 贡献都不可见', () => {

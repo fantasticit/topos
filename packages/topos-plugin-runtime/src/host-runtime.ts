@@ -472,6 +472,9 @@ export async function startPluginRuntimeHost(
     (candidate) => !blocked.has(candidate.manifest.id) && runnable.has(candidate.manifest.id),
   );
   const registry = createPluginContributionRegistry();
+  for (const candidate of selection.candidates) {
+    registry.declareManifest(candidate.manifest);
+  }
   const revokeCompatibility = registerStaticExpertPackageMigrations(registry, selection.candidates);
   const pipeline = await activateCandidates(active, { contributionSink: registry });
   const control = new RuntimeActivationControl(

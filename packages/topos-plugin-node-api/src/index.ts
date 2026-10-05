@@ -32,6 +32,7 @@ export * from './data-scope.js';
 export * from './run-contribution.js';
 export * from './process-supervisor.js';
 export * from './model-binding-access.js';
+export * from './owner-bound-model-tool.js';
 export type {
   PluginDiagnosticsAccess,
   PluginDiagnosticsSessionIndex,

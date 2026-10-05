@@ -28,40 +28,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { PRESENTATION_FIELD } from '@topos/core/extension';
-import { parseToposPluginManifest } from '@topos/plugin-contract';
 import {
   IMAGE_GENERATED_EVENT_TYPE,
   IMAGE_GENERATION_MODEL_SLOT,
-  imageGenerationToolExtension,
 } from '@topos/plugin-image-generation';
-import {
-  IMAGE_UNDERSTANDING_MODEL_SLOT,
-  imageUnderstandingToolExtension,
-} from '@topos/plugin-image-understanding';
-import {
-  pluginModelBindingAccessOf,
-  toolExtensionContribution,
-  type PluginPlatformHostConfig,
-} from '@topos/plugin-node-api';
-import { createPluginContributionRegistry } from '@topos/plugin-runtime';
-import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
-import {
-  WIKI_IMAGE_NOT_UNDERSTOOD_NOTE,
-  WIKI_IMAGE_UNDERSTOOD_NOTE,
-  wikiToolExtension,
-} from '@topos/plugin-wiki';
-import {
-  WIKI_IMAGE_UNDERSTANDING_SLOT,
-  type WikiImageUnderstandingProvider,
-} from '@topos/plugin-wiki/image-understanding-slot';
+import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
+import { WIKI_IMAGE_NOT_UNDERSTOOD_NOTE, WIKI_IMAGE_UNDERSTOOD_NOTE } from '@topos/plugin-wiki';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import { ToposHost } from '@/host.js';
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { assignModel, openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -69,81 +53,27 @@ const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteT
 const VISION_TOOL = 'image_describe';
 const IMAGE_GEN_TOOL = 'image_generate';
 
-const IMAGE_PACKAGE_DIRS = [
-  'topos-plugin-image-understanding',
-  'topos-plugin-image-generation',
-  'topos-plugin-wiki',
-] as const;
-const IMAGE_PLUGIN_CATALOG: readonly PluginRuntimeCatalogEntry[] = IMAGE_PACKAGE_DIRS.map(
-  (directory) => {
-    const packageRoot = path.resolve(process.cwd(), '..', directory);
-    const manifest = parseToposPluginManifest(
-      fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'),
-    );
-    return {
-      manifest,
-      source: 'bundled',
-      packageRoot,
-      digest: `fixture:${manifest.id}`,
-      state: 'active',
-    };
-  },
-);
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(
+    new Set([
+      '@topos/plugin-image-understanding',
+      '@topos/plugin-image-generation',
+      '@topos/plugin-wiki',
+    ]),
+  );
+});
+
+afterAll(async () => {
+  await plugins.dispose();
+});
 
 /** 用户在「插件」页上为哪几块指派了模型。**两块互不蕴含**，所以是两个布尔。 */
 interface Configured {
   readonly vision?: boolean;
   readonly imageGen?: boolean;
   readonly disabled?: readonly string[];
-}
-
-/** 这条纵切只装两块图像插件；宿主只看统一贡献表。 */
-function imagePluginContributions() {
-  const registry = createPluginContributionRegistry();
-  const wiki = { id: '@topos/plugin-wiki', version: '0.0.1', generation: 1 } as const;
-  const understanding = {
-    id: '@topos/plugin-image-understanding',
-    version: '0.0.1',
-    generation: 1,
-  } as const;
-  const manifestOf = (id: string) =>
-    IMAGE_PLUGIN_CATALOG.find((entry) => entry.manifest.id === id)?.manifest;
-  const declarationOf = (id: string, toolId: string) =>
-    manifestOf(id)?.declares.tools.find((tool) => tool.id === toolId);
-  registry.register(
-    { id: '@topos/plugin-image-generation', version: '0.0.1', generation: 1 },
-    'tool',
-    IMAGE_GEN_TOOL,
-    toolExtensionContribution(imageGenerationToolExtension()),
-    declarationOf('@topos/plugin-image-generation', IMAGE_GEN_TOOL),
-  );
-  registry.register(
-    understanding,
-    'tool',
-    VISION_TOOL,
-    toolExtensionContribution(imageUnderstandingToolExtension()),
-    declarationOf('@topos/plugin-image-understanding', VISION_TOOL),
-  );
-  const wikiTools = toolExtensionContribution(wikiToolExtension());
-  for (const toolId of ['wiki_init', 'wiki_ingest', 'wiki_organize', 'wiki_status']) {
-    registry.register(wiki, 'tool', toolId, wikiTools, declarationOf('@topos/plugin-wiki', toolId));
-  }
-  registry.register(
-    wiki,
-    'provided-slot',
-    WIKI_IMAGE_UNDERSTANDING_SLOT,
-    Object.freeze({ cardinality: 'many', scope: 'run' }),
-  );
-  const wikiProvider: WikiImageUnderstandingProvider = Object.freeze({
-    isAvailable(config: PluginPlatformHostConfig) {
-      return (
-        pluginModelBindingAccessOf(config)?.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key) !==
-        undefined
-      );
-    },
-  });
-  registry.register(understanding, 'consumed-slot', WIKI_IMAGE_UNDERSTANDING_SLOT, wikiProvider);
-  return registry;
 }
 
 /** 一个不联网的端点：说一句话就收工，并把收到的请求留下来。 */
@@ -202,8 +132,8 @@ async function requestSeenByModel(configured: Configured): Promise<TransportRequ
     },
     {
       transport,
-      pluginContributions: imagePluginContributions(),
-      pluginCatalog: IMAGE_PLUGIN_CATALOG,
+      pluginContributions: plugins.host.registry,
+      pluginCatalog: plugins.host.catalog,
     },
   );
   return transport.requests[0];
@@ -351,8 +281,8 @@ async function wikiImageResult(vision: boolean): Promise<string> {
     },
     {
       transport,
-      pluginContributions: imagePluginContributions(),
-      pluginCatalog: IMAGE_PLUGIN_CATALOG,
+      pluginContributions: plugins.host.registry,
+      pluginCatalog: plugins.host.catalog,
     },
   );
   return JSON.stringify(transport.requests);
@@ -506,8 +436,8 @@ async function drawOnce(): Promise<DrawnRun> {
     },
     {
       transport: drawsThenStops(),
-      pluginContributions: imagePluginContributions(),
-      pluginCatalog: IMAGE_PLUGIN_CATALOG,
+      pluginContributions: plugins.host.registry,
+      pluginCatalog: plugins.host.catalog,
     },
   );
   return { cards, onDisk, urls: endpoint.urls };

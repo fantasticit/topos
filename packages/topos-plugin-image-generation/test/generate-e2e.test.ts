@@ -30,10 +30,10 @@ import type { AgentEvent } from '@core/protocol/events';
 import type { EventFrame } from '@core/protocol/frames';
 
 import { PRESENTATION_FIELD } from '@topos/core/extension';
-import { PLUGIN_MODEL_BINDINGS_CONFIG_KEY } from '@topos/plugin-node-api';
+import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
 import { IMAGE_GENERATED_EVENT_TYPE } from '@/events.js';
-import { IMAGE_GENERATION_CONFIG_KEY, imageGenerationToolExtension } from '@/runtime.js';
+import { imageGenerationToolExtension } from '@/runtime.js';
 import type { ImageBytes } from '@/types.js';
 
 import {
@@ -61,6 +61,23 @@ const WEBP: ImageBytes = {
 };
 
 const PROMPT = '一只坐在窗台上的橘猫，逆光，胶片颗粒';
+
+const BINDING: PluginResolvedModelBinding = {
+  profile: {
+    id: 'image-model',
+    channelId: 'image-channel',
+    displayName: 'Image model',
+    baseUrl: 'http://127.0.0.1:4010/v1',
+    remoteModelId: 'image-model',
+    auth: 'bearer',
+    purpose: 'image-generation',
+    inputModalities: ['text'],
+    outputModalities: ['image'],
+    defaults: { purpose: 'image-generation' },
+    fillUsage: [],
+  },
+  apiKey: 'secret',
+};
 
 /** 模型这一轮做的事：调一次生图，然后收尾。 */
 const SCRIPT = [
@@ -106,30 +123,7 @@ async function runOnce(options: { readonly wireEvents?: boolean } = {}): Promise
   const made = await makeAgentFixture(SCRIPT);
   fixture = made;
   const agent = made.agent({
-    extensions: {
-      [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: {
-        resolve: (key: string) =>
-          key === IMAGE_GENERATION_CONFIG_KEY
-            ? {
-                profile: {
-                  id: 'image-model',
-                  channelId: 'image-channel',
-                  displayName: 'Image model',
-                  baseUrl: 'http://127.0.0.1:4010/v1',
-                  remoteModelId: 'image-model',
-                  auth: 'bearer',
-                  purpose: 'image-generation',
-                  inputModalities: ['text'],
-                  outputModalities: ['image'],
-                  defaults: { purpose: 'image-generation' },
-                  fillUsage: [],
-                },
-                apiKey: 'secret',
-              }
-            : undefined,
-      },
-    },
-    toolExtensions: [imageGenerationToolExtension()],
+    toolExtensions: [imageGenerationToolExtension(BINDING)],
     // 事件出口断掉那一条要的正是"组合根没给"，因此只有它显式抹掉 `events`。
     ...(options.wireEvents === false ? { events: undefined } : {}),
   });

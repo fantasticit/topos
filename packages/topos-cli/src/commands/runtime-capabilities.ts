@@ -35,6 +35,7 @@ import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
 import {
   capturePluginContributionGenerationSnapshot,
+  materializePluginModelBindingSlots,
   materializePluginRunContributions,
   materializePluginRunPlatformNeeds,
   type PluginContributionGenerationSnapshot,
@@ -58,7 +59,8 @@ import { pluginWiringOf, type CapabilityModelPorts } from './runtime-plugin-wiri
 async function modelPortsOf(
   workspace: WorkspaceContext,
   signal: AbortSignal,
-  pluginBindingKeys: ReadonlySet<string>,
+  contributions: import('@topos/plugin-runtime').PluginContributionRegistry | undefined,
+  enabledPluginIds: ReadonlySet<string> | undefined,
 ): Promise<CapabilityModelPorts> {
   const { models } = await readSystemConfig(workspace.process.docs);
   const transportFor: AuxiliaryModelTransportFactory = (profile, apiKey) =>
@@ -69,7 +71,9 @@ async function modelPortsOf(
       auth: profile.auth,
       fillUsage: profile.fillUsage as readonly UsageField[],
     });
-  const modelBindings = createPluginModelBindingAccess(models, pluginBindingKeys);
+  const slots = materializePluginModelBindingSlots(contributions, enabledPluginIds);
+  const modelBindings = createPluginModelBindingAccess(models, slots.legacy);
+  const ownerModelBindings = createPluginModelBindingAccess(models, slots.ownerBound);
   const auxiliaryBindings = createAuxiliaryModelBindingAccess(
     models,
     transportFor,
@@ -77,33 +81,11 @@ async function modelPortsOf(
   );
   return {
     modelBindings,
+    ownerModelBindings,
     embedding: auxiliaryBindings.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key, {
       signal,
     }),
   };
-}
-
-function activePluginModelBindingKeys(
-  contributions: import('@topos/plugin-runtime').PluginContributionRegistry | undefined,
-  enabledPluginIds: ReadonlySet<string> | undefined,
-): ReadonlySet<string> {
-  const keys = new Set<string>();
-  for (const plugin of contributions?.activePlugins() ?? []) {
-    if (enabledPluginIds !== undefined && !enabledPluginIds.has(plugin.id)) {
-      continue;
-    }
-    for (const slot of contributions?.manifestOf(plugin)?.capability.modelSlots ?? []) {
-      if (
-        typeof slot === 'object' &&
-        slot !== null &&
-        'key' in slot &&
-        typeof slot.key === 'string'
-      ) {
-        keys.add(slot.key);
-      }
-    }
-  }
-  return keys;
 }
 
 /**
@@ -226,11 +208,7 @@ export async function capabilitiesOf(
        * 生图插件从通用只读绑定资源解析自己的槽，并从 ToolExtensionContext 取得中止信号；
        * 命令行不再构造专用生图端口。识图与记忆端口仍待后续迁移。
        */
-      await modelPortsOf(
-        workspace,
-        run.signal,
-        activePluginModelBindingKeys(contributions, enabledPluginIds),
-      ),
+      await modelPortsOf(workspace, run.signal, contributions, enabledPluginIds),
       /*
        * **插件的提示词标志**。它与那批插件的提示词目录同进同出，而目录已经在
        * `openWorkspace` 那一刻拼进 `promptDirs` 了——漏了这一行的现象不是"少一节

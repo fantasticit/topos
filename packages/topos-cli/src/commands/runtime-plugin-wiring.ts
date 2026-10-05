@@ -111,6 +111,7 @@ function catalogPromptFlagsForRun(
 /** 本轮模型资源：插件 legacy resolve facade，以及仍待迁移的记忆向量端口。 */
 export interface CapabilityModelPorts {
   readonly modelBindings: PluginModelBindingAccess;
+  readonly ownerModelBindings?: PluginModelBindingAccess | undefined;
   readonly embedding?: EmbeddingProvider | undefined;
 }
 
@@ -127,8 +128,14 @@ function memoryConfigOf(
 function materializedCatalogOf(
   contributions: PluginContributionRegistry | undefined,
   enabledPluginIds: ReadonlySet<string> | undefined,
+  ownerModelBindings: PluginModelBindingAccess | undefined,
 ) {
-  return materializeAgentContributions(contributions, enabledPluginIds);
+  return materializeAgentContributions(
+    contributions,
+    enabledPluginIds,
+    undefined,
+    ownerModelBindings,
+  );
 }
 
 /**
@@ -207,7 +214,11 @@ export function pluginWiringOf(
     owners: new Map(),
   }),
 ): Partial<AgentConfig> {
-  const catalog = materializedCatalogOf(pluginContributions, enabledPluginIds);
+  const catalog = materializedCatalogOf(
+    pluginContributions,
+    enabledPluginIds,
+    modelPorts.ownerModelBindings,
+  );
   const memory = memoryFactsOf(workspace, modelPorts.embedding);
   const platformExtensions = {
     /*
@@ -235,7 +246,8 @@ export function pluginWiringOf(
      * 只会把每件事从头自己想一遍——而包里预制的那批做法说明一个字都用不上。
      */
     /*
-     * 模型资源：legacy resolve facade 无条件存在，具体插件按自己的槽键决定是否贡献工具。
+     * 模型资源：AgentConfig 中只注入排除 owner-bound 槽后的 legacy facade；
+     * owner-bound 精确绑定只交给上方 catalog 物化器，不进这个共享口袋。
      *
      * 本包**不给第二个开关**（没有 `ENV_KEYS.image*` 这种东西）：那样一台机器上就有两个
      * 都能让扩展工具消失的地方，而命令行里没有任何一处说得出这次是哪一个在

@@ -13,6 +13,9 @@ export interface OwnedPluginContribution {
 }
 
 export interface PluginContributionRegistry {
+  /** 记录完整受信目录中的 manifest；停用或撤销不得释放其槽所有权。 */
+  declareManifest(manifest: ToposPluginManifest): void;
+  manifests(): readonly ToposPluginManifest[];
   register(
     plugin: PluginIdentity,
     kind: string,
@@ -184,6 +187,49 @@ function failGenerationActivation(
   states.set(key, failedState);
 }
 
+function drainGeneration(
+  plugin: PluginIdentity,
+  options: PluginGenerationDrainOptions,
+  states: Map<string, PluginGenerationState>,
+  drains: Map<string, Promise<PluginGenerationDrainResult>>,
+  handlers: ReadonlySet<PluginGenerationDrainHandler>,
+): Promise<PluginGenerationDrainResult> {
+  const key = generationKey(plugin);
+  const existing = drains.get(key);
+  if (existing !== undefined) {
+    return existing;
+  }
+  states.set(key, 'draining');
+  const work = Promise.allSettled(
+    [...handlers].map((handler) => {
+      try {
+        return Promise.resolve(handler(plugin));
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    }),
+  );
+  const deadlineMs = options.deadlineMs ?? 5_000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), Math.max(0, deadlineMs));
+  });
+  const draining = Promise.race([work, timeout]).then((result) => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+    const errors =
+      result === 'timeout'
+        ? [new Error(`插件 ${plugin.id} 的 generation 排空超过 ${deadlineMs}ms。`)]
+        : result.flatMap((settled) => (settled.status === 'rejected' ? [settled.reason] : []));
+    const state = errors.length === 0 ? 'disabled' : 'disabled-with-leaks';
+    states.set(key, state);
+    return Object.freeze({ plugin, state, errors: Object.freeze(errors) });
+  });
+  drains.set(key, draining);
+  return draining;
+}
+
 export function createPluginContributionRegistry(): PluginContributionRegistry {
   const records = new Map<string, OwnedPluginContribution>();
   const states = new Map<string, PluginGenerationState>();
@@ -191,7 +237,16 @@ export function createPluginContributionRegistry(): PluginContributionRegistry {
   const activateHandlers = new Set<PluginGenerationActivateHandler>();
   const handlers = new Set<PluginGenerationDrainHandler>();
   const manifests = new Map<string, ToposPluginManifest>();
+  const catalogManifests = new Map<string, ToposPluginManifest>();
   return Object.freeze({
+    declareManifest(manifest: ToposPluginManifest) {
+      catalogManifests.set(manifest.id, manifest);
+    },
+    manifests() {
+      return Object.freeze(
+        [...catalogManifests.values()].sort((left, right) => left.id.localeCompare(right.id)),
+      );
+    },
     register(
       plugin: PluginIdentity,
       kind: string,
@@ -213,6 +268,7 @@ export function createPluginContributionRegistry(): PluginContributionRegistry {
     },
     beginActivation(plugin: PluginIdentity, manifest?: ToposPluginManifest) {
       if (manifest !== undefined) {
+        catalogManifests.set(manifest.id, manifest);
         manifests.set(generationKey(plugin), manifest);
       }
       states.set(generationKey(plugin), 'activating');
@@ -245,40 +301,7 @@ export function createPluginContributionRegistry(): PluginContributionRegistry {
       return () => handlers.delete(handler);
     },
     drain(plugin: PluginIdentity, options: PluginGenerationDrainOptions = {}) {
-      const key = generationKey(plugin);
-      const existing = drains.get(key);
-      if (existing !== undefined) {
-        return existing;
-      }
-      states.set(key, 'draining');
-      const work = Promise.allSettled(
-        [...handlers].map((handler) => {
-          try {
-            return Promise.resolve(handler(plugin));
-          } catch (error) {
-            return Promise.reject(error);
-          }
-        }),
-      );
-      const deadlineMs = options.deadlineMs ?? 5_000;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const timeout = new Promise<'timeout'>((resolve) => {
-        timer = setTimeout(() => resolve('timeout'), Math.max(0, deadlineMs));
-      });
-      const draining = Promise.race([work, timeout]).then((result) => {
-        if (timer !== undefined) {
-          clearTimeout(timer);
-        }
-        const errors =
-          result === 'timeout'
-            ? [new Error(`插件 ${plugin.id} 的 generation 排空超过 ${deadlineMs}ms。`)]
-            : result.flatMap((settled) => (settled.status === 'rejected' ? [settled.reason] : []));
-        const state = errors.length === 0 ? 'disabled' : 'disabled-with-leaks';
-        states.set(key, state);
-        return Object.freeze({ plugin, state, errors: Object.freeze(errors) });
-      });
-      drains.set(key, draining);
-      return draining;
+      return drainGeneration(plugin, options, states, drains, handlers);
     },
   });
 }

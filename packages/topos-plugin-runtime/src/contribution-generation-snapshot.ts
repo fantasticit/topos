@@ -58,10 +58,13 @@ function immutableRegistry(
   records: readonly OwnedPluginContribution[],
 ): PluginContributionRegistry {
   const manifests = new Map(plugins.map((plugin) => [plugin, source.manifestOf(plugin)] as const));
+  const catalogManifests = source.manifests();
   const readonlyError = (): never => {
     throw new Error('PLUGIN_CONTRIBUTION_SNAPSHOT_READ_ONLY');
   };
   const view = Object.freeze({
+    declareManifest: readonlyError,
+    manifests: () => catalogManifests,
     register: readonlyError,
     list: (kind?: string) =>
       Object.freeze(records.filter((record) => kind === undefined || record.kind === kind)),

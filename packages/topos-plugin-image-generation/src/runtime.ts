@@ -6,11 +6,11 @@
  * 每一轮都发，工具描述也是——同一句话写两遍，付两遍钱。判据与守它的用例在
  * `test/no-prompt-section.test.ts`。
  *
- * 平台只交一份通用只读模型绑定资源；本包按自己的槽键解析档案并拥有生图协议适配器。
- * 新增模型型插件不需要组合根再造一份专用端口。
+ * 运行时先对贡献 owner 与 manifest 模型槽，再只解析那一格绑定；本包的
+ * factory 只收到绑定结果，看不到可查其它槽的 resolver。
  */
 import type { AgentEventSink, ModelBindingSlot, Tool, ToolExtension } from '@topos/core';
-import { pluginModelBindingAccessOf, type PluginPlatformHostConfig } from '@topos/plugin-node-api';
+import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
 import { createGenerateTool } from './generate.js';
 import { createImageGenerator } from './model-adapter.js';
@@ -30,7 +30,7 @@ export const IMAGE_GENERATION_CONFIG_KEY = IMAGE_GENERATION_NAMESPACE;
  * **本包要一个模型，这里是它对宿主说的那句话。**
  *
  * 声明写在插件包与 manifest 里而不是宿主装配代码里。绑定表、RPC 与界面只认识
- * 「这一块声明了几个模型槽」，运行期组合根也只注入一份通用模型绑定资源。
+ * 「这一块声明了几个模型槽」，运行时按 owner 对账后把精确绑定闭进工具扩展。
  *
  * **与图像理解那一格是两次不同的指派**，不是同一格的别名：用户往往只配其中一样，
  * 而合成一格的后果很具体——能力页显示「已配置」，第一次生图返回 404。
@@ -47,8 +47,8 @@ export const IMAGE_GENERATION_MODEL_SLOT: ModelBindingSlot = {
   },
 };
 
-/** 带 `extensions` 口袋的配置。core 一个键都不解释，能力块自己来取。 */
-export interface ImageGenerationHostConfig extends PluginPlatformHostConfig {
+/** 本工具在求值时仍从运行配置取的宿主事件出口。 */
+export interface ImageGenerationHostConfig {
   /**
    * 宿主可见事件的出口（`ToolSuiteConfig.events`）。**由组合根给，本包不造。**
    *
@@ -61,8 +61,8 @@ export interface ImageGenerationHostConfig extends PluginPlatformHostConfig {
 /**
  * 交给 `ToolSuiteConfig.toolExtensions` 的那一条。
  *
- * **走 `toolExtensions` 而不是 `extraTools`**：它要在求值时读取本轮的通用模型绑定资源与
- * `RunContext.signal`，缺少绑定就返回空表。
+ * **走 `toolExtensions` 而不是 `extraTools`**：factory 已闭包 owner 的精确绑定，扩展
+ * 求值时再取本轮 `RunContext.signal` 与事件出口；缺少绑定就返回空表。
  *
  * **本包没有 `register.ts`，因为它没有一处进程级注册**：不投影任何会话事件（生成的结果
  * 以工具返回值进历史，「模型可见即已记录」由那条路保证）、不挂任何运行拦截器。别的插件包
@@ -71,22 +71,22 @@ export interface ImageGenerationHostConfig extends PluginPlatformHostConfig {
  *
  * ## 事件出口顺着**同一份配置**取，不另开一个参数
  *
- * `config.events` 与 `config.extensions` 是同一个对象上的两个字段，而这条贡献本来就
- * 拿得到它。做成 `imageGenerationToolExtension(emit)` 的话，组合根就得在装配之外再记一次
+ * 这条工具扩展本来就拿得到 `config.events`。做成第二个 factory 参数的话，
+ * 组合根就得在装配之外再记一次
  * 「这次运行的事件发到哪」——于是同一个问题有了两个答案，而不一致的那天没有任何一处会红。
  * `@topos/plugin-work` 与 `@topos/plugin-artifact` 取的是同一个字段。
  *
  * **一件都装不上是合法状态**：用户没为这一块指派模型时，这里返回空表。
  * 装一条问了必然失败的路比没有更糟——模型会反复重试直到把步数耗光。
  */
-export function imageGenerationToolExtension(): ToolExtension {
+export function imageGenerationToolExtension(
+  binding: PluginResolvedModelBinding | undefined,
+): ToolExtension {
   return ({ config, run }): readonly Tool[] => {
-    const bindings = pluginModelBindingAccessOf(config as ImageGenerationHostConfig);
-    const bound = bindings?.resolve(IMAGE_GENERATION_MODEL_SLOT.key);
-    if (bound === undefined) {
+    if (binding === undefined) {
       return [];
     }
-    const generate = createImageGenerator(bound.profile, bound.apiKey, {
+    const generate = createImageGenerator(binding.profile, binding.apiKey, {
       fetchImpl: fetch,
       signal: run.signal,
     });

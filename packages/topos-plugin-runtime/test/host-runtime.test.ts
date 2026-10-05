@@ -287,6 +287,7 @@ describe('通用插件 host runtime', () => {
       expect.objectContaining({ kind: 'expert-package-migration', id: 'legacy-expert' }),
     ]);
     expect(runtime.registry.activePlugins()).toEqual([]);
+    expect(runtime.registry.manifests()).toEqual([fixture.catalog.entries[0]?.manifest]);
     await expect(
       materializeExpertPackageManifest(runtime.registry, {
         source: '/tmp/expert.json',
@@ -305,6 +306,7 @@ describe('通用插件 host runtime', () => {
       cleanup: [],
     });
     await runtime.revoke();
+    expect(runtime.registry.manifests()).toEqual([fixture.catalog.entries[0]?.manifest]);
   });
 
   it('能力开关排空旧 generation，重新启用时注册全新的 generation', async () => {

@@ -1,6 +1,10 @@
 import type { Tool, ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
-import type { ToolExtensionContribution } from '@topos/plugin-node-api';
+import type {
+  OwnerBoundModelToolExtensionContribution,
+  PluginModelBindingAccess,
+  ToolExtensionContribution,
+} from '@topos/plugin-node-api';
 
 import type {
   OwnedPluginContribution,
@@ -11,6 +15,12 @@ import {
   guardedRunInterceptor,
   guardedToolExtension,
 } from './generation-invocation-guards.js';
+import {
+  assertOwnerBoundModelSlot,
+  assertUniqueModelSlotOwners,
+  isActivePluginContribution,
+  ownerBoundModelToolContributionOf,
+} from './model-binding-slots.js';
 
 interface ManifestToolDescriptor {
   readonly id: string;
@@ -119,6 +129,45 @@ function toolExtensionsOf(
   });
 }
 
+function ownerBoundToolExtensionsOf(
+  registry: PluginContributionRegistry,
+  records: readonly OwnedPluginContribution[],
+  modelBindings: PluginModelBindingAccess | undefined,
+): readonly ToolExtension[] {
+  assertUniqueModelSlotOwners(registry);
+  const owned = new Map<OwnerBoundModelToolExtensionContribution, OwnedToolExtension>();
+  for (const record of records) {
+    if (!isActivePluginContribution(registry, record)) {
+      continue;
+    }
+    const contribution =
+      record.kind === 'tool' ? ownerBoundModelToolContributionOf(record.value) : undefined;
+    if (contribution === undefined) {
+      continue;
+    }
+    assertOwnerBoundModelSlot(registry, record, contribution.slot);
+    const known = owned.get(contribution);
+    if (known !== undefined && known.owner !== record.plugin.id) {
+      throw new Error('同一 owner-bound 工具扩展不能由多个插件共同注册。');
+    }
+    const declaration = record.declaration as ManifestToolDescriptor | undefined;
+    known?.declarations.set(record.id, declaration);
+    known?.records.push(record);
+    if (known === undefined) {
+      owned.set(contribution, {
+        owner: record.plugin.id,
+        declarations: new Map([[record.id, declaration]]),
+        records: [record],
+      });
+    }
+  }
+  return [...owned].map(([contribution, authority]) => {
+    const extension = contribution.create(modelBindings?.resolve(contribution.slot));
+    const guarded = guardedToolExtension(registry, authority.records, extension);
+    return (context) => guarded(context).map((tool) => materializedTool(tool, authority));
+  });
+}
+
 function ownedCallbacks<T>(
   records: readonly OwnedPluginContribution[],
   field: 'agentExtension' | 'runInterceptor',
@@ -198,6 +247,7 @@ export function materializeAgentContributions(
   registry: PluginContributionRegistry | undefined,
   enabledPluginIds?: ReadonlySet<string>,
   disabledContributionKeys?: ReadonlySet<string>,
+  modelBindings?: PluginModelBindingAccess,
 ): MaterializedAgentContributions {
   if (registry === undefined) {
     return Object.freeze({
@@ -228,7 +278,10 @@ export function materializeAgentContributions(
   return Object.freeze({
     // 空表仍代表组合根明确加载了“零插件”目录，不得误走静态 fallback。
     catalogActive: true,
-    toolExtensions: toolExtensionsOf(registry, records),
+    toolExtensions: [
+      ...toolExtensionsOf(registry, records),
+      ...ownerBoundToolExtensionsOf(registry, records, modelBindings),
+    ],
     agentExtensions: [...agentExtensions].map(([extension, owned]) =>
       materializedAgentExtension(registry, owned, extension),
     ),

@@ -131,6 +131,10 @@ export {
   type PlannedPluginRunPreparations,
 } from './agent-contributions.js';
 export {
+  materializePluginModelBindingSlots,
+  type MaterializedPluginModelBindingSlots,
+} from './model-binding-slots.js';
+export {
   materializePluginRunPlatformNeeds,
   type MaterializedPluginRunPlatformNeeds,
 } from './run-platform-needs.js';

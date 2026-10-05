@@ -58,6 +58,7 @@ import {
   capturePluginContributionGenerationSnapshot,
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
+  materializePluginModelBindingSlots,
   materializePluginRunContributions,
   materializePluginRunPlatformNeeds,
   type PluginContributionGenerationSnapshot,
@@ -76,7 +77,7 @@ import {
   kernelPluginPromptFlagsOf,
   kernelPluginToolsOf,
 } from './kernel-plugins.js';
-import { capabilityBlocksOf, capabilityEnabledSet, enabledModelBindingKeys } from './host.js';
+import { capabilityBlocksOf, capabilityEnabledSet } from './host.js';
 import type { ToposHost } from './host.js';
 import { summonOf, teamRuntimeOf } from './run-wiring-team.js';
 import { writeSessionSummon } from './session-team.js';
@@ -178,8 +179,10 @@ interface WiringFacts {
    * 就在，因此它不能拿 `team === undefined` 当判据——那样模型永远召集不了第一个团队。
    */
   readonly teamAdmin: boolean;
-  /** 所有模型型插件共用的只读绑定资源；组合根不解释各插件的端点协议。 */
+  /** 仅含未迁移模型槽的 legacy facade；组合根不解释各插件的端点协议。 */
   readonly modelBindings: PluginModelBindingAccess;
+  /** 仅交给 owner-bound 物化器，不进入共享 AgentConfig。 */
+  readonly ownerModelBindings: PluginModelBindingAccess;
   /** 当前能力裁决允许进入 agent 的插件所有者；不含任何具体插件标识。 */
   readonly enabledPluginIds: ReadonlySet<string>;
   readonly pluginGeneration: PluginContributionGenerationSnapshot;
@@ -276,11 +279,11 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    */
   await assertSummonCapable(input.host, summon.ref);
   /*
-   * **模型文档只读一次**：识图与记忆仍由平台通用端口消费，插件模型槽共用一份只读
-   * 绑定资源。分开读取会让同一轮装配落在不同快照上。
+   * **模型文档只读一次**：legacy、owner-bound 与记忆辅助端口共用同一快照。
+   * 分开读取会让同一轮装配落在不同快照上。
    */
-  const models = await modelResourcesOf(input, blocks, enabled);
   const enabledPluginIds = pluginIdsForEnabledCapabilities(input.host, enabled);
+  const models = await modelResourcesOf(input, enabled, enabledPluginIds);
   const pluginGeneration = capturePluginContributionGenerationSnapshot(
     input.host.pluginContributions,
     enabledPluginIds,
@@ -334,8 +337,9 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     team,
     teamAdmin: enabled.has('team'),
     /*
-     * 模型文档的一次快照：legacy resolve facade 交给 catalog 中的模型型插件，识图与记忆的旧
-     * 平台端口仍在下方字段中，等待各自迁回所有者包。生图协议已经不在宿主/core。
+     * 模型文档的一次快照：legacy resolve facade 只包未迁移槽；owner-bound
+     * facade 只交给运行时物化器，不进共享 AgentConfig。识图与记忆的旧平台端口
+     * 仍在下方字段中，等待各自迁回所有者包。生图协议已经不在宿主/core。
      *
      * **每次装配读一次**，与能力块那份盘上偏好同一条纪律：本轮的工具表在
      * `createAgent` 那一刻定死，用户中途换档案影响的是下一轮。
@@ -355,22 +359,28 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
  * 抽成一个函数而不是在 `factsOf` 里写两行，是因为**那份文档只该读一次**：读两次的话，
  * 四块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
- * legacy resolve 由 catalog 的 active keys 裁窄；只有组合根内部的 auxiliary access
- * 拥有 transport 封装方法。两者必须是不同的 frozen 对象，不能把后者放入共享 AgentConfig。
+ * manifest-slot 投影把槽分成 legacy 与 owner-bound 两组；只有组合根内部的
+ * auxiliary access 拥有 transport 封装方法。三者必须是不同的 frozen 对象，
+ * 共享 AgentConfig 只能看到 legacy 那一份。
  */
 async function modelResourcesOf(
   input: WiringInput,
-  blocks: readonly import('./host-capabilities.js').CapabilityBlock[],
   enabled: ReadonlySet<string>,
+  enabledPluginIds: ReadonlySet<string>,
 ): Promise<{
   readonly modelBindings: PluginModelBindingAccess;
+  readonly ownerModelBindings: PluginModelBindingAccess;
   readonly memoryEmbedding: EmbeddingProvider | undefined;
   readonly memoryOrganizer: MemoryOrganizer | undefined;
 }> {
   const doc = await readModelDoc(input.host.process.docs);
   const transport = { ...(input.signal === undefined ? {} : { signal: input.signal }) };
-  const activeKeys = enabledModelBindingKeys(blocks, enabled);
-  const modelBindings = createPluginModelBindingAccess(doc, activeKeys);
+  const slots = materializePluginModelBindingSlots(
+    input.host.pluginContributions,
+    enabledPluginIds,
+  );
+  const modelBindings = createPluginModelBindingAccess(doc, slots.legacy);
+  const ownerModelBindings = createPluginModelBindingAccess(doc, slots.ownerBound);
   const auxiliaryBindings = createAuxiliaryModelBindingAccess(
     doc,
     auxiliaryModelTransport,
@@ -385,6 +395,7 @@ async function modelResourcesOf(
     : undefined;
   return {
     modelBindings,
+    ownerModelBindings,
     memoryEmbedding: enabled.has('memory')
       ? auxiliaryBindings.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key, transport)
       : undefined,
@@ -585,7 +596,12 @@ async function pluginWiringOf(
     }
   }
   const extensions = { ...platformExtensions, ...pluginRun.extensions };
-  const catalog = materializeAgentContributions(contributions, facts.enabledPluginIds);
+  const catalog = materializeAgentContributions(
+    contributions,
+    facts.enabledPluginIds,
+    undefined,
+    facts.ownerModelBindings,
+  );
   // 名称索引、正文来源与提示词变量由各插件从上面的通用事实原子物化。
   /*
    * **三方插件那一批标志**。与上面那两问走同一个 `state.full` 承诺，因此这一行不多
