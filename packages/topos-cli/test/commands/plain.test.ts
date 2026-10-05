@@ -24,6 +24,20 @@ function printed(events: readonly ViewEvent[], ascii = true): readonly string[] 
   return lines;
 }
 
+it('历史产物只陈述事实，不嵌入可能已经不可用的命令', () => {
+  const event: ViewEvent = {
+    kind: 'artifact-published',
+    id: 'a1',
+    name: 'report.md',
+    category: 'document',
+    bytes: 3,
+    labels: [],
+    excerpt: undefined,
+  };
+
+  expect(plainLine(event, true)).not.toContain('topos artifact get');
+});
+
 const SUMMARY = {
   inputTokens: 3,
   outputTokens: 4,
@@ -297,13 +311,13 @@ describe('产出行', () => {
     };
   }
 
-  it('产出行里有名称、大小，以及可原样粘进终端的取回命令', () => {
+  it('产出行保留名称与大小，但不嵌入可能失效的插件命令', () => {
     const lines = printed([artifact('a3f9c1', 'report.md', 2_517_000)]);
 
     const text = lines.join('\n');
     expect(text).toContain('report.md');
     expect(text).toContain('2.4 MB');
-    expect(text).toContain('topos artifact get a3f9c1 -o .');
+    expect(text).not.toContain('topos artifact get');
   });
 
   it('取代事件也留下一行，不会被悄悄丢掉', () => {

@@ -35,13 +35,6 @@ const COMMAND_SURFACE = [
   'SANDBOX_UNAVAILABLE_CODE',
   'SELECTION_DOC_KEY',
   'TRANSPORTS',
-  // 产物命令面（`topos-artifacts` tasks 9）：命令本身，加上排版里那条
-  // 「已过期清理 ≠ 不存在」的落点——Web 宿主自己画资料库页时不该重新发现它。
-  'EMPTY_LIST_HINT',
-  'EMPTY_SEARCH_HINT',
-  'artifactCommand',
-  'artifactDetail',
-  'artifactLine',
   'collectDoctorFacts',
   'createInProcessConnector',
   'createPlainPrinter',
@@ -54,7 +47,6 @@ const COMMAND_SURFACE = [
   'formatReport',
   // 状态栏上的"我在哪儿"：读 `.git/HEAD`，不起子进程。
   'gitBranchOf',
-  'libraryCommand',
   'mountInkTui',
   // 持续会话的界面宿主。与 `mountInkTui` 同一个理由在这儿：换渲染库要动的接缝。
   'mountReplUi',
@@ -128,8 +120,7 @@ describe('包入口', () => {
       'ANSWER_LIMIT',
       'APPROVAL_CHOICES',
       'APPROVAL_KEYS',
-      // 产出行（design D10）：取回命令的字面量与大小算式，命令面与非交互打印器共用。
-      'ARTIFACT_GET_COMMAND',
+      // 产出行（design D10）：冻结事件的事实投影与交互展示共用。
       'ActivePromptPanel',
       'ActiveSegmentBlock',
       'ActiveStreamPanel',
@@ -181,7 +172,6 @@ describe('包入口', () => {
       'advanceProgress',
       'applyInputKey',
       'applyPromptKey',
-      'artifactGetCommand',
       'artifactHeadline',
       'asciiMode',
       'collapseOutput',

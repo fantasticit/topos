@@ -14,3 +14,11 @@ export {
 } from './library-query.js';
 export { revealArtifact } from './library-reveal.js';
 export { thumbnailArtifact, type ArtifactThumbnail } from './library-thumbnail.js';
+export {
+  ARTIFACT_GET_COMMAND,
+  artifactGetCommand,
+  artifactHeadline,
+  excerptLines,
+  formatBytes,
+  supersededText,
+} from '../cli-format.js';

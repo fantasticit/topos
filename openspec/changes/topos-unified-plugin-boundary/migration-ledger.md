@@ -11,14 +11,14 @@
 
 保护集合为 `topos-core`、`topos-host`、`topos-app`、`topos-cli`、`topos-desktop`。基线扫描
 命令使用具体 manifest 包名的闭合集合执行 `rg -n`；2026-09-30 基线共命中 **1142** 行，
-当前 26 个 manifest 包的聚合复扫为 **495** 行（`98/174/129/90/4`），逐 owner
-累加为 **512** 行（同一行同时命中多个 owner 时分别计数）。表中 `C/H/A/L/D`
+当前 26 个 manifest 包的聚合复扫为 **492** 行（`98/174/129/87/4`），逐 owner
+累加为 **509** 行（同一行同时命中多个 owner 时分别计数）。表中 `C/H/A/L/D`
 依次表示 core/host/app/cli/desktop 的命中行数。数字不是工作量估算，只是防止引用在迁移中
 被漏掉或改名藏匿；最终验收值必须全部为 `0/0/0/0/0`。
 
 当前状态为 **26 = 17 个关闭 + 9 个待迁出**。本批 Context 门禁夹具、Artifact 八个
-control、Workflow 运行贡献、Work 运行自物化、Team 执行槽协调与 Team catalog-only
-运行投影六个边界切片没有把任何待迁插件整包关闭，因此状态变化仍为
+control、Artifact CLI 命令、Workflow 运行贡献、Work 运行自物化、Team 执行槽协调与 Team
+catalog-only 运行投影七个边界切片没有把任何待迁插件整包关闭，因此状态变化仍为
 **0 个待迁出 → 关闭**。
 
 状态含义：
@@ -38,7 +38,7 @@ control、Workflow 运行贡献、Work 运行自物化、Team 执行槽协调与
 | `@topos/plugin-workflow`            | 3 tools · prompt · CLI command · run                                                                          |     3/0/4/7/0 | tool/CLI/run descriptor；`list/show` 命令归 owner；run contribution 物化 workspace source/config 与真实 prompt flag；Host/CLI 运行静态装配归零                           | core 遗留类型/测试；app 展示；CLI 脚手架测试 devDependency/alias                                                              | 待迁出 |
 | `@topos/plugin-memory`              | 4 tools · prompt · event · 2 interceptors · controls                                                          |  14/12/7/11/1 | tool/interceptor descriptor；配置自读；旧模型用途 claim 与九个 control 由插件迁移；App 经通用 `plugin.call` 调用                                                         | core event/projector/scope path；host 模型端口/后台整理与持久化组合；app 页面/store；CLI/host prompt/config；desktop 产物引用 | 待迁出 |
 | `@topos/plugin-context`             | tool · prompt · event · 3 interceptors                                                                        |    25/7/1/5/0 | tool/interceptor descriptor；compaction 故障夹具按底层能力原样转发原子追加、发布租约与回收口                                                                             | core compaction/spill/event；host/CLI 策略与窗口配置；app 用量接口；平台测试                                                  | 待迁出 |
-| `@topos/plugin-artifact`            | 4 tools · prompt · interceptor · 8 controls                                                                   |  16/23/5/10/0 | tool/interceptor/control descriptor；App 八项操作只经通用 `plugin.call`；Host `library.*` legacy route、实现文件与 node alias 归零                                       | core artifact/library 类型与 scope path；host/CLI 运行配置；app 卡片/页面/DTO；平台测试与裸包 alias                           | 待迁出 |
+| `@topos/plugin-artifact`            | 4 tools · prompt · interceptor · 8 controls · 2 CLI commands                                                  |   16/23/5/7/0 | tool/interceptor/control/CLI descriptor；App 八项操作只经通用 `plugin.call`；`artifact`/`library` 命令归 owner；Host legacy route 与 CLI 静态命令归零                    | core artifact/library 类型与 scope path；host/CLI 运行配置；app 卡片/页面/DTO；平台测试与裸包 alias                           | 待迁出 |
 | `@topos/plugin-skill`               | 2 tools · prompt · diagnostic · controls · surface · CLI command                                              |     0/0/0/0/0 | 工具、提示词、诊断、控制面、运行投影、命令保留、输入转换、专家包迁移/投影与独立 route surface 均由插件拥有                                                               | 五平台历史标识门禁归零；旧专家包/失效信封兼容、真实 Host Wire、当前插件创建资产与根开发文档门禁经独立六审批准                 | 关闭   |
 | `@topos/plugin-app-theme`           | 4 tools · 3 controls · catalog projection · surface · background service                                      |     0/0/0/0/0 | 工具、主题存取、owner-owned catalog、主视觉媒体识别、目录监听与完整 settings surface 均归插件所有                                                                        | 平台只按 manifest `projectionTarget` 聚合通用 catalog；公共 API 与平台不保存主题 owner 标识                                   | 关闭   |
 | `@topos/plugin-image-understanding` | tool · consumes wiki image-understanding slot                                                                 |     0/0/0/0/0 | 工具、模型槽、迁移、媒体判断、协议适配器、Wiki 可选槽与全部行为均由插件拥有                                                                                              | 五平台整树 manifest 派生扫描归零；真实 Host/CLI catalog 纵切与禁用降级均在独立验收包                                          | 关闭   |
@@ -175,8 +175,13 @@ control、Workflow 运行贡献、Work 运行自物化、Team 执行槽协调与
   不再要求新命令进入自己的参数联合或分派表。`test/plugin-cli-wire.test.ts` 从真实临时 catalog 激活一个
   CLI 从未见过的 `hello` 命令，验证参数尾部、用户身份、输出与插件退出码全部穿透。将通用路由故意
   多吞一个参数后，该纵切 1/1 精确变红为 `local:two`，逐字节恢复后重新通过。此项只关闭贡献基础设施；
-  Automation、Skill、Artifact、MCP、External Agent 等现有静态命令仍须逐个迁回所属插件，相关 ledger
-  行与总体任务保持“待迁出”。
+  具体命令的所有权与迁移证据由各插件子项分别记录，不以通用 seam 的存在替代 owner 迁移。
+- Artifact CLI 纵切：插件 manifest 升至协议 1.1 并声明 `artifact`、`library`，命令解析、帮助、
+  工作区访问、产物格式和执行体全部归 owner；CLI 删除静态参数联合、帮助正文、分派分支、实现文件及
+  领域行为夹具。冻结产物事件只展示已记录事实，不再输出可能失效的命令指引。真实发行 catalog Wire
+  发布命名产物后验证 list/show/get/library；缺席、停用或激活失败时两命令与帮助同时消失。
+  `library --all` 的跨工作区来源前缀、tombstone、筛选与工作区关闭语义由 owner 行为测试守住。
+  Core 类型、Host/CLI 运行配置及 App 展示仍未归零，因此 Artifact 行保持“待迁出”。
 - External Agent CLI 与工作树审阅：`external-agent` 的 manifest 声明、argv 解析、帮助、命令实现和
   standalone runtime 已迁回插件，CLI 只按“manifest 声明 ∩ 当前活跃注册表”展示和分派命令；停用时命令
   与帮助同时消失，不回退静态路径。`diff` 与 `merge` 统一经任务身份、工作区 exclusive lock 和锁内

@@ -34,6 +34,11 @@ async function sources(): Promise<readonly string[]> {
 }
 
 describe('产线代码的 import 面', () => {
+  it('浏览器安全根入口不反向引用 Node 命令实现', async () => {
+    const entry = await readFile(path.join(srcDir, 'index.ts'), 'utf8');
+    expect(entry).not.toContain("'./node/");
+  });
+
   it('src/ 一处都不用测试专用的 @core 别名', async () => {
     const files = await sources();
     expect(files.length).toBeGreaterThan(20);
@@ -54,6 +59,7 @@ describe('产线代码的 import 面', () => {
       '@topos/core/tool-guard',
       '@topos/plugin-node-api',
       'node:fs',
+      'node:fs/promises',
       'node:path',
       'node:url',
     ]);

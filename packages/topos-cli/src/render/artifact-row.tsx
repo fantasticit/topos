@@ -3,13 +3,12 @@
  *
  * ```
  * ◫ 已产出  report.md  2.4 MB
- *    › topos artifact get a3f9c1 -o .
  *    <!DOCTYPE html>
  *    …
  *    ⋯ 另隐藏 N 行，Ctrl+O 展开
  * ```
  *
- * 取回命令独占一行以便整行复制。摘录默认只露几行；超出的用 Ctrl+O 在活跃区摊开，
+ * 摘录默认只露几行；超出的用 Ctrl+O 在活跃区摊开，
  * 不改静态区（与工具输出折叠同一套键）。
  */
 import { Box, Text } from 'ink';
@@ -18,13 +17,12 @@ import type { ReactElement } from 'react';
 import {
   EXCERPT_EXPAND_LINES,
   EXCERPT_LINES,
-  artifactGetCommand,
   excerptLineCount,
   excerptLines,
   formatBytes,
 } from './artifact.js';
 import { MainRow } from './meta-row.js';
-import { ARTIFACT_BADGE, INPUT_GLYPHS, LAYOUT, PROGRESS_GLYPH, badgeSymbol } from './theme.js';
+import { ARTIFACT_BADGE, INPUT_GLYPHS, LAYOUT, badgeSymbol } from './theme.js';
 import type { FrozenArtifact } from './types.js';
 
 export { EXCERPT_EXPAND_LINES, EXCERPT_LINES } from './artifact.js';
@@ -36,7 +34,6 @@ export function FrozenArtifactRow({
   readonly artifact: FrozenArtifact;
   readonly ascii: boolean;
 }): ReactElement {
-  const arrow = ascii ? PROGRESS_GLYPH.ascii : PROGRESS_GLYPH.glyph;
   const collapse = ascii ? INPUT_GLYPHS.collapsed.ascii : INPUT_GLYPHS.collapsed.glyph;
   const labels = artifact.labels.length === 0 ? null : ` [${artifact.labels.join(' ')}]`;
   const preview = excerptLines(artifact.excerpt, EXCERPT_LINES);
@@ -54,12 +51,6 @@ export function FrozenArtifactRow({
           {'  '}
           {formatBytes(artifact.bytes)} · {artifact.category}
           {labels}
-        </Text>
-      </MainRow>
-      <MainRow>
-        <Text color={ARTIFACT_BADGE.color}>
-          {'  '}
-          {arrow} {artifactGetCommand(artifact.id)}
         </Text>
       </MainRow>
       {preview.map((line, index) => (

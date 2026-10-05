@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import plugin from '@/plugin.js';
 
 describe('产物插件入口', () => {
-  it('显式注册工具、提示词与收录拦截器', async () => {
+  it('显式注册工具、提示词、命令与收录拦截器', async () => {
     const register = vi.fn();
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
@@ -20,6 +20,8 @@ describe('产物插件入口', () => {
       ['control', 'library.attach'],
       ['control', 'library.reveal'],
       ['control', 'library.delete'],
+      ['cli-command', 'artifact'],
+      ['cli-command', 'library'],
       ['interceptor', 'output-collector'],
     ]);
   });

@@ -121,14 +121,9 @@ export { FrozenTurnRow } from './turn.js';
 export { ActiveToolPanel, ActiveToolRow, ExpandedOutputPanel, FrozenToolRow } from './tools.js';
 export { ActiveStreamPanel, ActiveSegmentBlock, FrozenNoteRow, FrozenTextBlock } from './stream.js';
 
-/**
- * 产出行：措辞与算式（三处共用）在 `artifact.ts`，ink 那一半在 `artifact-row.tsx`。
- * 分成两个文件不是洁癖——命令面与非交互打印器都要用前者，而它们没有终端。
- */
+/** 冻结产物事件的共享投影与 Ink 展示组件。 */
 export {
-  ARTIFACT_GET_COMMAND,
   EXCERPT_EXPAND_LINES,
-  artifactGetCommand,
   artifactHeadline,
   excerptLineCount,
   excerptLines,

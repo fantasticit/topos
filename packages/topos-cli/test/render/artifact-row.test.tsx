@@ -1,15 +1,12 @@
 /**
  * 产出行的形态（`topos-artifacts` tasks 9.3）。
  *
- * 只验一件事，且它就是这一节的验收点：**取回命令必须独占一行，且能被整行复制走。**
- * 挤进产出那一行的话，用户选中复制到的是「已产出 report.md 2.4 MB topos artifact
- * get a3f9c1 -o .」——粘进终端是一条跑不动的命令，而"跑不动"这件事他要试过才知道。
+ * 历史产出只呈现事实；插件命令可能已停用，不能留下死指引。
  */
 import { describe, expect, it } from 'vitest';
 import { render } from 'ink-testing-library';
 
 import { ExpandedArtifactPanel, FrozenArtifactRow } from '@/render/artifact-row.js';
-import { artifactGetCommand } from '@/render/artifact.js';
 import type { FrozenArtifact } from '@/render/types.js';
 
 function artifact(overrides: Partial<FrozenArtifact> = {}): FrozenArtifact {
@@ -33,13 +30,9 @@ function framed(body: FrozenArtifact): readonly string[] {
 }
 
 describe('产出行', () => {
-  it('取回命令独占一行，整行复制走就能跑', () => {
+  it('不嵌入可能已经不可用的插件命令', () => {
     const lines = framed(artifact());
-
-    const command = lines.find((line) => line.includes(artifactGetCommand('a3f9c1')));
-    expect(command).toBeTypeOf('string');
-    // 行内除了缩进与引导符，不该再混进别的内容——否则整行复制就废了。
-    expect((command ?? '').trim().replace(/^\S+\s/u, '')).toBe(artifactGetCommand('a3f9c1'));
+    expect(lines.join('\n')).not.toContain('topos artifact get');
   });
 
   it('产出行自己带名称与可读大小：**这两样决定要不要取回它**', () => {
@@ -56,8 +49,8 @@ describe('产出行', () => {
     expect(lines.some((line) => line.includes('另隐藏') && line.includes('2'))).toBe(true);
   });
 
-  it('没有摘录时只有两行：产出 + 取回。降级形态不留空行', () => {
-    expect(framed(artifact()).filter((line) => line.trim() !== '')).toHaveLength(2);
+  it('没有摘录时只有产出事实，不留空行', () => {
+    expect(framed(artifact()).filter((line) => line.trim() !== '')).toHaveLength(1);
   });
 
   it('标签跟在大小后面，没有标签时不留一对空方括号', () => {

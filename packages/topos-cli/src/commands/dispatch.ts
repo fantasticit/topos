@@ -10,7 +10,6 @@ import { CLI_VERSION } from '../version.js';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ParsedCommand } from './args.js';
-import { artifactCommand, libraryCommand } from './artifact.js';
 import { expertCommand } from './asset.js';
 import { createInProcessConnector } from './connect.js';
 import { daemonCommand } from './daemon.js';
@@ -71,16 +70,6 @@ export const USAGE = `topos ${CLI_VERSION}
   topos daemon stop             停这一次，**不动**开机自启注册
   topos daemon uninstall        停掉**且**撤销开机自启注册
   topos ws list|use <id>|new <id>
-  topos artifact list           列出本工作区的产物（交付物，不是工作区里的所有文件）
-    --run <id>                  只看某次运行产出的
-    --kind <k>                  按粗分类筛（document / image / archive / data / code / report / other）
-    --label <l>                 按标签筛
-    --history                   展开版本链的历史环节（缺省只列每条链的最新一环）
-  topos artifact show <id>      详情：溯源、大小、摘要、取回命令，以及可得的摘录
-  topos artifact get <id>       取回内容到本地
-    -o <目录>                   落点，缺省当前目录
-  topos library [--search <q>]  资料库浏览。**含已过期清理的墓碑**——「东西去哪了」要答得上来
-    --all                       跨**所有**工作空间列举（缺省只看当前那个）
   topos --version / --help
 
 退出码：
@@ -245,12 +234,6 @@ function dispatchStandalone(
       // 缺省落点从  算，测试必须能把它指到临时目录。
       ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     });
-  }
-  if (command.kind === 'artifact') {
-    return artifactCommand(command, hostedDepsOf(deps));
-  }
-  if (command.kind === 'library') {
-    return libraryCommand(command.search, hostedDepsOf(deps), command.all);
   }
   return undefined;
 }

@@ -1,21 +1,11 @@
 /**
  * 产出的行内呈现（`topos-artifacts` tasks 9.3）。
  *
- * 这一节的全部要求就一句话：**产出时立刻给出可直接复制的取回命令，用户不必查文档。**
- * 一行"已产出 report.pdf"看起来友好，但它把"然后呢"留给了用户——而"然后"的答案
- * 是一条他从没见过的子命令。因此这里守两条：
- *
- *  1. 取回命令必须带**这一件产物的标识**，且必须是能原样粘进终端跑的形状；
- *  2. 产出行必须进**静态区**（冻结）——它是一件已经发生的事，不该随下一帧被覆盖。
+ * 历史事件只呈现已记录事实，不嵌入可能已经停用的插件命令。
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  artifactGetCommand,
-  excerptLines,
-  formatBytes,
-  supersededText,
-} from '@/render/artifact.js';
+import { excerptLines, formatBytes, supersededText } from '@/render/artifact.js';
 import { EMPTY_TRANSCRIPT, createLedger, reduceAll } from '@/render/model.js';
 import type { ViewEvent } from '@/render/types.js';
 
@@ -34,16 +24,6 @@ function published(id: string, name: string, bytes: number, excerpt?: string): V
 function reduced(events: readonly ViewEvent[]): ReturnType<typeof reduceAll> {
   return reduceAll(EMPTY_TRANSCRIPT, events, createLedger());
 }
-
-describe('取回命令', () => {
-  it('带上这一件产物的标识，缺省取回到当前目录', () => {
-    expect(artifactGetCommand('a3f9c1')).toBe('topos artifact get a3f9c1 -o .');
-  });
-
-  it('可以指定落点——同一条命令的两个用法不分成两种写法', () => {
-    expect(artifactGetCommand('a3f9c1', 'dist')).toBe('topos artifact get a3f9c1 -o dist');
-  });
-});
 
 describe('大小的可读形态', () => {
   it('小于一千字节时按字节原样给出，不四舍五入成 0.0 KB', () => {

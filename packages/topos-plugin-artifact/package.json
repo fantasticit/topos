@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 交付面：产物的快照与版本链、工作区级资料库，含产物三件套与约定输出目录的收录",
   "toposPlugin": {
-    "protocol": "1.0",
+    "protocol": "1.1",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -16,6 +16,7 @@
         "name": "package"
       },
       "defaultEnabled": true,
+      "environmentKey": "TOPOS_ARTIFACT",
       "dependencies": [],
       "requires": [],
       "pinnedReason": "对话中的产物卡片与「资料库」页均依赖此项，停用后这两处将没有任何内容可显示。",
@@ -50,6 +51,18 @@
         "library.attach",
         "library.reveal",
         "library.delete"
+      ],
+      "cliCommands": [
+        {
+          "id": "artifact",
+          "title": "产物",
+          "description": "列出、查看或取回工作区产物"
+        },
+        {
+          "id": "library",
+          "title": "资料库",
+          "description": "浏览当前或全部工作区的资料库"
+        }
       ],
       "surfaces": [],
       "appActions": [],

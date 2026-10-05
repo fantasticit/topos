@@ -125,6 +125,7 @@ export { ARTIFACT_INDEX_STREAM, createArtifactLibrary } from './library/library.
 
 export type { AnnouncePublicationsOptions, ArtifactAnnouncer } from './library/announce.js';
 export { announcePublications } from './library/announce.js';
+export { artifactHeadline, excerptLines, formatBytes, supersededText } from './cli-format.js';
 
 /**
  * 产物四件套的工具工厂。**装配点要它们**：它们各要一份工作区级的资料库、或一个由
