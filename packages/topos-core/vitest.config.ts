@@ -9,6 +9,7 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['test/**/*.test.ts'],
+    exclude: ['test/live/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],

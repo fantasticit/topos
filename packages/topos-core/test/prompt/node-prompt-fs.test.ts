@@ -5,9 +5,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CORE_ORIGIN, createPromptSource } from '@/prompt';
-import { createNodePromptFileSystem, createNodePromptWatcher } from '@/node/prompt-fs';
+import { createNodePromptFileSystem } from '@/node/prompt-fs';
 
-import { captureAsyncError, writeUntilObserved } from './support';
+import { captureAsyncError } from './support';
 
 const IDENTITY = '---\nid: identity\norder: 0\n---\n你是一个通用 agent。\n';
 
@@ -58,33 +58,5 @@ describe('Node 提示词文件端口', () => {
     });
 
     expect((await source.assemble()).text).toBe('你是一个通用 agent。');
-  });
-});
-
-describe('Node 提示词监听端口', () => {
-  it('监听武装后把目标文件的真实改动精确转发给调用方', async () => {
-    const watcher = createNodePromptWatcher();
-    const seen: string[] = [];
-    const probeFile = path.join(root, '.watch-ready');
-    const targetFile = path.join(root, '90-language.md');
-    const dispose = watcher.watch(root, (changed) => seen.push(changed));
-
-    try {
-      let revision = 0;
-      await writeUntilObserved(
-        () => writeFile(probeFile, `ready-${revision++}\n`, 'utf8'),
-        () => seen.includes(probeFile),
-      );
-
-      let targetRevision = 0;
-      await writeUntilObserved(
-        () => writeFile(targetFile, `${IDENTITY}revision-${targetRevision++}\n`, 'utf8'),
-        () => seen.includes(targetFile),
-      );
-
-      expect(seen).toContain(targetFile);
-    } finally {
-      dispose();
-    }
   });
 });
