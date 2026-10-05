@@ -97,6 +97,7 @@ describe('产线代码的 import 面', () => {
     ).toEqual([
       '@topos/core',
       '@topos/core/extension',
+      '@topos/core/observability',
       '@topos/plugin-node-api',
       '@topos/plugin-work',
     ]);

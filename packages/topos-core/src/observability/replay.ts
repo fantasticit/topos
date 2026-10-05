@@ -286,14 +286,6 @@ function entryOf(
         ...(event.sections === undefined ? {} : { sections: event.sections }),
         ...(event.promptHash === undefined ? {} : { promptHash: event.promptHash }),
       };
-    case 'memory.injected':
-      return {
-        ...base,
-        kind: 'memory',
-        scope: event.scope,
-        text: event.text,
-        ...(event.source === undefined ? {} : { source: event.source }),
-      };
     case 'user.message':
       return {
         ...base,

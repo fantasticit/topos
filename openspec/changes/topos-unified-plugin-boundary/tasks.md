@@ -262,6 +262,15 @@
         四份 descriptor 均与旧 v1 identity 独立对账。至此真实 manifest 工具 descriptor 门禁由 4 个 owner、
         16 件工具收紧为 0 个 owner、0 件工具；旧 fallback 与其余平台所有权仍待迁出，因此 3.11d、4.6a、
         4.6b、6.5 与 9.2 均保持未完成。
+  - [x] Memory 两代会话事件的 observability replay 解释已归 owner：已冻结的
+        `memory.injected` 由 owner 搬运 `scope/text/source`，当前 `topos.memory.context` 由同一
+        event descriptor 仅物化 `records[].text/degraded`，不再把查询、标识、修订、来源、理由、
+        预算与检索证据注册到进程全局 replay payload 表。Core 删除旧事件专用 switch，
+        owner 缺席或撤销后两者均只保留 `other` 中性事实。真实 Host catalog Wire 在同一进程
+        覆盖空目录、active 与 revoke，并对当前快照字段做 denylist。删除当前事件 `replayEntry`
+        与恢复 Core 旧事件旁路两项手工变异均精确杀死 1 条目标用例，逐字节还原后通过。
+        Core 冻结类型/codec、App/Trajectory 的 Memory 展示解释与其余平台所有权仍待迁，
+        因此 3.11、4.10a 与 6.5 保持未完成。
   - [x] 主模型窗口已从两个组合根向 Memory 私有配置的专用注入迁到通用
         `PluginRunContext.model.contextWindowTokens`：Memory manifest 声明 `memory-model-context` run
         contribution，由 owner 只投影正整数真实窗口到自己的配置口袋；召回拦截器优先保留显式

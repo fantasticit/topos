@@ -160,6 +160,9 @@
       "events": [
         {
           "id": "topos.memory.context"
+        },
+        {
+          "id": "memory.injected"
         }
       ],
       "interceptors": [

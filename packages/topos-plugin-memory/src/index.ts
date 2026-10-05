@@ -139,10 +139,13 @@ export {
 } from './search.js';
 
 export {
+  LEGACY_MEMORY_INJECTED_EVENT,
   MEMORY_CONTEXT_EVENT,
   MEMORY_CONTEXT_SLOT,
   MEMORY_RECALL_REASONS,
+  legacyMemoryInjectedReplayEntry,
   memoryContextEvent,
+  memoryContextReplayEntry,
   projectMemoryContext,
   type MemoryContextBudget,
   type MemoryContextRetrieval,

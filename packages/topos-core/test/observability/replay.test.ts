@@ -457,7 +457,7 @@ describe('foldSessionReplay · 主分组是运行', () => {
       'session-started',
       'system-prompt',
       'user',
-      'memory',
+      'other',
       'assistant',
     ]);
   });
@@ -947,7 +947,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     expect(extensionReplayPayloadOf(failure)).toEqual({ text: failure.payload.text });
   });
 
-  it('各类消息的正文与要点都带得出来', () => {
+  it('平台消息保留正文，缺席 owner 的事件只保留中性事实', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
       { type: 'memory.injected', scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
@@ -963,7 +963,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
 
     const one = runAt(records, 0);
     expect(one.entries).toEqual([
-      { kind: 'memory', seq: 2, scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
+      { kind: 'other', seq: 2, eventType: 'memory.injected' },
       { kind: 'other', seq: 3, eventType: 'work.injected' },
       { kind: 'user', seq: 4, text: '看这张图', attachments: 1 },
       { kind: 'other', seq: 5, eventType: 'subagent.report' },
