@@ -30,7 +30,17 @@
     "declares": {
       "tools": [
         {
-          "id": "blob_read"
+          "id": "blob_read",
+          "title": "读取附件",
+          "icon": {
+            "kind": "symbol",
+            "name": "paperclip"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "blue"
+          }
         }
       ],
       "prompts": [

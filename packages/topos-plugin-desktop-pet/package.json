@@ -24,7 +24,17 @@
     "declares": {
       "tools": [
         {
-          "id": "desktop_pet_install"
+          "id": "desktop_pet_install",
+          "title": "安装桌面宠物",
+          "icon": {
+            "kind": "symbol",
+            "name": "package-check"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "violet"
+          }
         }
       ],
       "prompts": [],

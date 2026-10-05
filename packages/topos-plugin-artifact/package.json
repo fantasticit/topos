@@ -25,16 +25,56 @@
     "declares": {
       "tools": [
         {
-          "id": "artifact_draft"
+          "id": "artifact_draft",
+          "title": "创建草稿",
+          "icon": {
+            "kind": "symbol",
+            "name": "pen-line"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "amber"
+          }
         },
         {
-          "id": "artifact_publish"
+          "id": "artifact_publish",
+          "title": "产物交付",
+          "icon": {
+            "kind": "symbol",
+            "name": "package-check"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
         },
         {
-          "id": "artifact_search"
+          "id": "artifact_search",
+          "title": "检索产物",
+          "icon": {
+            "kind": "symbol",
+            "name": "package-search"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
         },
         {
-          "id": "artifact_read"
+          "id": "artifact_read",
+          "title": "取回产物",
+          "icon": {
+            "kind": "symbol",
+            "name": "package-open"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "green"
+          }
         }
       ],
       "prompts": [

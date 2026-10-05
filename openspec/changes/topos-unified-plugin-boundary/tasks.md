@@ -223,6 +223,10 @@
         `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，
         避免夹具伪造能力掩盖真实 compaction 路径。Core compaction/spill/event、Host/CLI 策略与窗口配置、
         App 用量接口仍待迁出，因此 6.6 保持未完成。
+  - [x] `blob_read` 的新调用展示已由 Context manifest 的完整 descriptor 统一声明；真实 Host Wire 从工具调用、
+        live/persisted receipt、runtime 撤销穿到 replay/App/UI identity。无 receipt 的旧裸 v1 记录仍保留
+        legacy fallback；Core compaction/spill/event、Host/CLI 策略与窗口配置及 App 用量接口仍待迁出，
+        因此 3.11d、4.6a、4.6b、6.6 与 9.2 均保持未完成。
 - [ ] 6.7 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性与禁用回收验证。
 
 ## 7. 其余内置插件迁移
@@ -240,6 +244,10 @@
         可能失效的命令指引。真实 catalog Wire 覆盖启用、缺席、停用、激活失败与命令执行；owner
         行为用例守住 tombstone、筛选、跨工作区来源与资源关闭。Core artifact/library 类型与 scope path、
         Host/CLI 运行配置、App 卡片/页面/DTO 及平台测试仍待迁出，因此 7.1 保持未完成。
+  - [x] Artifact 四件工具的新调用展示已由 owner manifest 的完整 descriptor 统一声明；真实 Host Wire 以
+        `artifact_search` 调用验证 live/persisted receipt、runtime 撤销、replay/App/UI identity。无 receipt 的
+        旧裸 v1 记录仍保留四项 legacy fallback；Core artifact/library 类型与 scope path、Host/CLI 运行配置、
+        App 卡片/页面/DTO 及平台测试仍待迁出，因此 3.11d、4.6a、4.6b、7.1 与 9.2 均保持未完成。
 - [x] 7.2 迁移 `@topos/plugin-skill`。
   - [x] CLI 的 `skill list/add/remove` 已由插件 manifest 与 `cli-command` 贡献拥有；CLI 参数联合、分派分支、帮助文案和实现文件已删除。真实 catalog 纵切 2 条通过；把贡献类型改坏并重建后纵切红 1 条，逐字节恢复后转绿。其余 host/app/CLI 运行装配与界面仍待迁出，因此本项保持未完成。
   - [x] Skill 的标准运行装配已改由目录贡献自给：工具贡献不再要求组合根注入 `SKILL_CONFIG_KEY`，动态提示词变量和命令名称保留由通用物化器按工作区合并，安装后的目录刷新走通用平台资源。CLI 已删除 Skill 工具、提示词、变量、三层来源与 `TOPOS_SKILL_INSTALL` 接线；Host 已删除 `skill_install` 构造与同名环境开关。官方插件验收 25 文件 125 条、Host 282 文件 1630 条通过。Host 的专家包技能叠加、控制面与 App 页面仍待物理迁出。
@@ -325,6 +333,11 @@
         `desktop.pet.list`、专用 RPC、实例方法、包依赖与测试 alias，旧路由稳定返回 `UNKNOWN_METHOD`。
         App composer/preferences/localStorage、gallery 与 Desktop 原生 companion/command/window 仍待迁出，
         因此 7.10 保持未完成。
+  - [x] `desktop_pet_install` 的新调用展示已由 owner manifest 的完整 descriptor 统一声明；真实 Host Wire
+        验证安装调用即使进入领域校验失败结果，live/persisted receipt、runtime 撤销与 replay/App/UI identity
+        仍保持同一份 manifest 事实。本批 descriptor 完整性门禁从 7 个 owner、22 件工具精确缩到
+        4 个 owner、16 件工具；旧裸 v1 记录仍保留 legacy fallback，App/Desktop 专用实现仍待迁出，
+        因此 3.11d、4.6a、4.6b、7.10 与 9.2 均保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
   - [x] 长活双向进程协议已从外部 Agent 插件提升到 `@topos/plugin-node-api`；Host/CLI 的注入口统一改名为领域无关的 `processSupervisor`，外部 Agent 仅兼容转出公共类型。平台所有权门禁新增旧领域命名扫描并由 26 处 Red 收敛到零，四包类型检查通过。实现与作用域回收见后续两项；插件 runtime 仍待迁移，因此 7.11 保持未完成。
   - [x] 后台贡献不再取得可关闭全局资源的 `ProcessSupervisor`，Node API 只暴露当前插件的 `PluginProcessAccess.launch`；Host 为每次启用建立独占进程作用域，停用、重载或收场时先等待服务 disposer，再兜底终止该作用域全部句柄，重新启用不复用旧作用域。两条隔离/重启生命周期红测与既有后台服务回归通过；external-agent 自有 runtime 仍待迁出，因此 7.11 保持未完成。

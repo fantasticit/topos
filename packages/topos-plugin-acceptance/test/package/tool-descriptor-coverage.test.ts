@@ -5,14 +5,6 @@ import type { PluginToolDeclaration } from '@topos/plugin-contract';
 import { workspacePluginManifests } from '../fixtures/workspace-plugin-manifests.js';
 
 const ALLOWED_MISSING_TOOL_DESCRIPTORS = {
-  '@topos/plugin-artifact': [
-    'artifact_draft',
-    'artifact_publish',
-    'artifact_read',
-    'artifact_search',
-  ],
-  '@topos/plugin-context': ['blob_read'],
-  '@topos/plugin-desktop-pet': ['desktop_pet_install'],
   '@topos/plugin-memory': ['memory_remove', 'memory_search', 'memory_update', 'memory_write'],
   '@topos/plugin-subagent': ['subagent_experts', 'subagent_start', 'subagent_wait'],
   '@topos/plugin-team': [
@@ -50,7 +42,7 @@ function missingDescriptorsByOwner(): Readonly<Record<string, readonly string[]>
 describe('插件工具展示描述迁移棘轮', () => {
   it('精确记录仍需迁回 owner manifest 的工具，不允许新增或偷换欠账', () => {
     expect(missingDescriptorsByOwner()).toEqual(ALLOWED_MISSING_TOOL_DESCRIPTORS);
-    expect(Object.keys(ALLOWED_MISSING_TOOL_DESCRIPTORS)).toHaveLength(7);
-    expect(Object.values(ALLOWED_MISSING_TOOL_DESCRIPTORS).flat()).toHaveLength(22);
+    expect(Object.keys(ALLOWED_MISSING_TOOL_DESCRIPTORS)).toHaveLength(4);
+    expect(Object.values(ALLOWED_MISSING_TOOL_DESCRIPTORS).flat()).toHaveLength(16);
   });
 });
