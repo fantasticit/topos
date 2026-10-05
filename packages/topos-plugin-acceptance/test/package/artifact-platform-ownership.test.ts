@@ -63,6 +63,33 @@ function privateDirectoryLiteralsIn(source: ts.SourceFile): readonly string[] {
   return literals;
 }
 
+function libraryPathDeclarationsIn(source: ts.SourceFile): readonly string[] {
+  const declarations: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isPropertySignature(node) &&
+      ts.isInterfaceDeclaration(node.parent) &&
+      node.parent.name.text === 'WorkspacePaths' &&
+      node.name !== undefined &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === 'library'
+    ) {
+      declarations.push('WorkspacePaths.library');
+    }
+    if (
+      ts.isPropertyAssignment(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === 'library' &&
+      node.initializer.getText(source).includes("path.join(dir, 'library')")
+    ) {
+      declarations.push('workspace layout library');
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return declarations;
+}
+
 describe('Artifact owner 私有目录知识不侵入 Core', () => {
   it('Core 生产源码不引用 owner 包、目录常量或缺省目录', () => {
     const leaks = sourceFilesIn(coreSourceRoot).flatMap((file) => {
@@ -80,7 +107,11 @@ describe('Artifact owner 私有目录知识不侵入 Core', () => {
         file: relativeFile,
         identifier: `${identifier} directory literal`,
       }));
-      return [...identifierLeaks, ...importLeaks, ...directoryLeaks];
+      const pathLeaks = libraryPathDeclarationsIn(source).map((identifier) => ({
+        file: relativeFile,
+        identifier,
+      }));
+      return [...identifierLeaks, ...importLeaks, ...directoryLeaks, ...pathLeaks];
     });
 
     expect(leaks).toEqual([]);

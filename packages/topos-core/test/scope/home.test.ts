@@ -94,7 +94,6 @@ describe('scope/home 目录布局', () => {
       memory: path.join(dir, 'memory'),
       work: path.join(dir, 'work'),
       sessions: path.join(dir, 'sessions'),
-      library: path.join(dir, 'library'),
       security: path.join(dir, 'security'),
     });
   });

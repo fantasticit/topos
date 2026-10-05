@@ -192,11 +192,12 @@ describe('只读那条路开放哪些根', () => {
 
   it('派生结果不含可写的工作区根、不含资料库、不含 AGENT_HOME 根', () => {
     const scope = scopeOf();
+    const artifactLibrary = under('library');
 
     const roots = runtimeReadableRoots(scope, [under('desktop', 'themes')]);
 
     expect(roots).not.toContain(scope.root);
-    expect(roots).not.toContain(scope.paths.library);
+    expect(roots).not.toContain(artifactLibrary);
     expect(roots).not.toContain(HOME);
   });
 });

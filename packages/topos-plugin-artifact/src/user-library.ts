@@ -20,6 +20,7 @@ import { listWorkspaceIds, type ProcessContext } from '@topos/core';
 
 import type { ArtifactRecord } from './artifact/types.js';
 import { createArtifactLibrary } from './library/library.js';
+import { artifactLibraryDirOf } from './library/paths.js';
 import type { ArtifactEntry } from './library/records.js';
 import type { ArtifactQuery } from './library/search.js';
 
@@ -54,7 +55,7 @@ export async function searchUserArtifacts(
         const paths = parent.layout.workspace(userId, workspaceId);
         const library = createArtifactLibrary({
           workspaceId,
-          index: parent.storage.createEventStore<ArtifactRecord>(paths.library),
+          index: parent.storage.createEventStore<ArtifactRecord>(artifactLibraryDirOf(paths.dir)),
           blobs: parent.blobs,
         });
         const found = await library.search(query);

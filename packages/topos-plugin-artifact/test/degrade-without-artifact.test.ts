@@ -19,6 +19,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
+import { artifactLibraryDirOf } from '@/library/paths';
 import { artifactPromptFlags } from '@/runtime';
 
 import { textStep, toolStep, userInput } from './support/loop';
@@ -75,7 +76,7 @@ describe('组合根没装交付面时的降级', () => {
 
     await fixture.agent().start({ input: userInput('干活') });
 
-    expect(fs.existsSync(fixture.workspace.scope.paths.library)).toBe(false);
+    expect(fs.existsSync(artifactLibraryDirOf(fixture.workspace.scope.dir))).toBe(false);
     expect(fixture.events.filter((event) => event.type.startsWith('artifact.'))).toEqual([]);
   });
 
@@ -120,7 +121,7 @@ describe('组合根没装交付面时的降级', () => {
 
     expect(result.status).toBe('ok');
     expect(agent.tools.filter((tool) => tool.name.startsWith('artifact_'))).toEqual([]);
-    expect(fs.existsSync(fixture.workspace.scope.paths.library)).toBe(false);
+    expect(fs.existsSync(artifactLibraryDirOf(fixture.workspace.scope.dir))).toBe(false);
     expect(fixture.events.filter((event) => event.type.startsWith('artifact.'))).toEqual([]);
   });
 });

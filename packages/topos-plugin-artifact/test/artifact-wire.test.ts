@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 import { ARTIFACT_TOOL_NAMES } from '@/tools';
 import { artifactLibraryFor } from '@/runtime';
+import { artifactLibraryDirOf } from '@/library/paths';
 import { collectFailedMessageOf } from '@/register';
 
 import { wiring } from './support/wiring';
@@ -337,7 +338,7 @@ describe('资料库在工作区层', () => {
   it('资料库落在工作区目录之下、但在沙箱边界之外——受限进程够不着', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
 
-    const libraryDir = fixture.workspace.scope.paths.library;
+    const libraryDir = artifactLibraryDirOf(fixture.workspace.scope.dir);
 
     expect(libraryDir.startsWith(fixture.workspace.scope.paths.dir)).toBe(true);
     expect(libraryDir.startsWith(fixture.workspace.scope.root)).toBe(false);

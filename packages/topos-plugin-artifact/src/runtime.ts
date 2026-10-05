@@ -37,6 +37,7 @@ import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME } from './artifact/paths
 import type { ArtifactRecord } from './artifact/types.js';
 import { announcePublications } from './library/announce.js';
 import { createArtifactLibrary, type ArtifactLibrary } from './library/library.js';
+import { artifactLibraryDirOf } from './library/paths.js';
 import type { RetentionPolicy } from './library/retention.js';
 import { createArtifactDraftTool } from './tools/artifact-draft.js';
 import { createArtifactPublishTool } from './tools/artifact-publish.js';
@@ -139,7 +140,7 @@ export function artifactLibraryFor(
     workspaceId: workspace.workspaceId,
     // 与会话日志走同一个提供方：产物索引不是第二条落盘路径，只是第二条流。
     index: workspace.process.storage.createEventStore<ArtifactRecord>(
-      workspace.scope.paths.library,
+      artifactLibraryDirOf(workspace.scope.dir),
     ),
     blobs: workspace.process.blobs,
     ...(config.retention === undefined ? {} : { retention: config.retention }),

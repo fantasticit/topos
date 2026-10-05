@@ -7,6 +7,7 @@ import type { PluginControlContext } from '@topos/plugin-node-api';
 import { DEFAULT_OUTPUT_DIRNAME } from '../artifact/index.js';
 import { isArtifactKind, type Artifact } from '../artifact/types.js';
 import { createArtifactLibrary, type ArtifactLibrary } from '../library/library.js';
+import { artifactLibraryDirOf } from '../library/paths.js';
 import type { ArtifactEntry } from '../library/records.js';
 import type { ArtifactQuery } from '../library/search.js';
 import { explainLookup } from '../library/tombstone.js';
@@ -88,7 +89,7 @@ export function libraryForControl(
   const paths = runtime.layout.workspace(userId, workspaceId);
   return createArtifactLibrary({
     workspaceId,
-    index: runtime.storage.createEventStore(paths.library),
+    index: runtime.storage.createEventStore(artifactLibraryDirOf(paths.dir)),
     blobs: runtime.blobs,
   });
 }

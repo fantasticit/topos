@@ -59,14 +59,6 @@ export interface WorkspacePaths {
   readonly memory: string;
   readonly work: string;
   readonly sessions: string;
-  /**
-   * 资料库：产物索引所在的目录。
-   *
-   * 在 `<wsid>/` 之下而**不在 `<wsid>/files/` 之内**，与会话日志同一条理由：
-   * 它必须在 agent 可写范围之外，否则受限进程可以篡改已发布的产物记录，
-   * 而「发布即快照、此后不可变」正是靠这条边界成立的。
-   */
-  readonly library: string;
   /** 工作区审批模式与一条规则一个文档的治理目录。 */
   readonly security: string;
 }
@@ -179,7 +171,6 @@ function buildWorkspacePaths(user: UserPaths, workspaceId: string): WorkspacePat
     memory: path.join(dir, 'memory'),
     work: path.join(dir, 'work'),
     sessions: path.join(dir, 'sessions'),
-    library: path.join(dir, 'library'),
     security: path.join(dir, 'security'),
   });
 }
