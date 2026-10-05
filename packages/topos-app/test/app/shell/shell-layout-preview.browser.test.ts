@@ -283,30 +283,17 @@ describe('跨平台桌面框架', () => {
 
   it('设置弹窗的命中层高于文件预览渲染器的固定高层', async () => {
     const page = await open('macos', { modal: 'open' });
-    await page.waitForFunction(() => {
-      const modal = document.querySelector<HTMLElement>('.ant-modal');
-      const preview = document.querySelector<HTMLElement>('[data-preview-sdk-layer]');
-      if (modal === null || preview === null || getComputedStyle(modal).transform !== 'none') {
-        return false;
-      }
-      const modalBounds = modal.getBoundingClientRect();
-      const previewBounds = preview.getBoundingClientRect();
-      return (
-        modalBounds.width > 0 &&
-        modalBounds.height > 0 &&
-        previewBounds.width > 0 &&
-        previewBounds.height > 0 &&
-        Math.max(modalBounds.left, previewBounds.left) <
-          Math.min(modalBounds.right, previewBounds.right) &&
-        Math.max(modalBounds.top, previewBounds.top) <
-          Math.min(modalBounds.bottom, previewBounds.bottom)
-      );
-    });
-    const result = await page.evaluate(() => {
+    const snapshot = await page.waitForFunction(() => {
       const dialog = document.querySelector<HTMLElement>('.ant-modal');
       const preview = document.querySelector<HTMLElement>('[data-preview-sdk-layer]');
-      if (dialog === null || preview === null) {
-        throw new Error('桌面框架夹具缺少弹窗或文件预览高层');
+      const motionSettled = dialog !== null && !/-(appear|enter|leave)/u.test(dialog.className);
+      if (
+        dialog === null ||
+        preview === null ||
+        !motionSettled ||
+        getComputedStyle(dialog).transform !== 'none'
+      ) {
+        return false;
       }
       const bounds = dialog.getBoundingClientRect();
       const previewBounds = preview.getBoundingClientRect();
@@ -320,6 +307,7 @@ describe('跨平台桌面框架', () => {
       const sampleY = (overlap.top + overlap.bottom) / 2;
       const hit = document.elementFromPoint(sampleX, sampleY);
       return {
+        motionSettled,
         layersOverlap: overlap.left < overlap.right && overlap.top < overlap.bottom,
         previewCoversPoint:
           sampleX >= previewBounds.left &&
@@ -330,8 +318,11 @@ describe('跨平台桌面框架', () => {
         previewOwnsPoint: hit === preview || preview.contains(hit),
       };
     });
+    const result = await snapshot.jsonValue();
+    await snapshot.dispose();
 
     expect(result).toEqual({
+      motionSettled: true,
       layersOverlap: true,
       previewCoversPoint: true,
       modalOwnsPoint: true,
