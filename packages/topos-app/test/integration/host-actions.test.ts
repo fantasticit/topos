@@ -19,7 +19,11 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
     calls,
     call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
       calls.push(params === undefined ? { method } : { method, params });
-      const reply = rows[method];
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture.artifact', controls: Object.keys(rows) }];
+      }
+      const controlMethod = typeof params?.method === 'string' ? params.method : method;
+      const reply = rows[controlMethod];
       if (reply instanceof Error) {
         throw reply;
       }
@@ -56,7 +60,17 @@ describe('把宿主能力接到当前工作区上', () => {
      * 而屏幕上那句「共 N 份，此处显示最近 M 份」是靠回来的总数说的。
      */
     expect([bridge.calls, actions]).toEqual([
-      [{ method: 'library.search-all', params: { limit: LIBRARY_PAGE_LIMIT, kind: 'image' } }],
+      [
+        { method: 'plugin.list' },
+        {
+          method: 'plugin.call',
+          params: {
+            pluginId: 'fixture.artifact',
+            method: 'library.search-all',
+            params: { limit: LIBRARY_PAGE_LIMIT, kind: 'image' },
+          },
+        },
+      ],
       [{ type: 'hydrate', library: [row], libraryOmitted: 0 }],
     ]);
   });
@@ -68,7 +82,10 @@ describe('把宿主能力接到当前工作区上', () => {
 
     await createHostActions(bridge, 'w1', () => undefined).explainArtifact('a1', undefined);
 
-    expect(bridge.calls[0]?.params).toEqual({ id: 'a1', workspaceId: 'w1' });
+    expect(bridge.calls[1]?.params).toMatchObject({
+      method: 'library.explain',
+      params: { id: 'a1', workspaceId: 'w1' },
+    });
   });
 
   /*
@@ -82,6 +99,9 @@ describe('把宿主能力接到当前工作区上', () => {
 
     await createHostActions(bridge, 'w1', () => undefined).explainArtifact('a1', 'w2');
 
-    expect(bridge.calls[0]?.params).toEqual({ id: 'a1', workspaceId: 'w2' });
+    expect(bridge.calls[1]?.params).toMatchObject({
+      method: 'library.explain',
+      params: { id: 'a1', workspaceId: 'w2' },
+    });
   });
 });

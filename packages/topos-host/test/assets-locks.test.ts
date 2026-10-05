@@ -4,19 +4,18 @@ import { dispatchControl } from '@/control.js';
 import { quotaToolResult } from '@/budget.js';
 import { classifyToolFailure, countsAgainstBudget, isFatalFailure } from '@topos/core';
 
+import { artifactControlRequest, withArtifactHost } from './artifact-control-fixture.js';
 import { openWorkspace, provisionModel, withHost } from './support.js';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 
 describe('资料库契约', () => {
   it('library.explain 对已清理 vs 从未存在给出两种结局；retrieve 契约无 URL 字段', async () => {
-    await withHost(async (host) => {
+    await withArtifactHost(async (host) => {
       await openWorkspace(host);
-      const missing = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'library.explain',
-        params: { id: 'never-id' },
-      });
+      const missing = await dispatchControl(
+        host,
+        artifactControlRequest(1, 'library.explain', { id: 'never-id' }),
+      );
       expect(missing).toMatchObject({ result: { lookup: { kind: 'missing' } } });
       const workspace = await host.workspaceOf('w1');
       const origin = { sessionId: 's1', runId: 'r1', via: 'publish' as const };
@@ -34,19 +33,15 @@ describe('资料库契约', () => {
         now: Date.now() + 10,
         policy: { maxAgeMs: 1, supersededMaxAgeMs: 1, maxCount: 1, maxBytes: 4 },
       });
-      const cleaned = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 2,
-        method: 'library.explain',
-        params: { id: artifact.id },
-      });
+      const cleaned = await dispatchControl(
+        host,
+        artifactControlRequest(2, 'library.explain', { id: artifact.id }),
+      );
       expect(cleaned).toMatchObject({ result: { lookup: { kind: 'cleaned' } } });
-      const retrieve = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 3,
-        method: 'library.retrieve',
-        params: { id: artifact.id },
-      });
+      const retrieve = await dispatchControl(
+        host,
+        artifactControlRequest(3, 'library.retrieve', { id: artifact.id }),
+      );
       expect(retrieve).toMatchObject({ error: { data: { code: 'LIBRARY_CLEANED' } } });
     });
   });

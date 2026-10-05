@@ -369,9 +369,9 @@ function previewBridge() {
 }
 
 /**
- * 当前工作区那一档（`library.search`）答的行**不带 `workspaceId`**——宿主知道问的是哪个
- * 空间，行里不重复写（`library-rpc.ts` 的 `artifactRowOf`）；跨空间那一档（`-all`）逐行写
- * （同文件的 `userArtifactRowsOf`）。照着这个形状答，界面那一步"自己把出处盖上"才演得到。
+ * 当前工作区那一档（`library.search`）按 Artifact owner 的 control 契约答**不带
+ * `workspaceId`**的行；跨空间那一档（`library.search-all`）逐行写出处。照着这个形状答，
+ * 界面那一步“自己把出处盖上”才演得到。
  */
 function hereRows(): readonly LibraryRow[] {
   return LIBRARY.filter((row) => row.workspaceId === WORKSPACE).map(

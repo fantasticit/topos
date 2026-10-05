@@ -59,6 +59,9 @@ describe('按会话那一问带着上限', () => {
     const bridge = {
       call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
         calls.push(params === undefined ? { method } : { method, params });
+        if (method === 'plugin.list') {
+          return [{ id: 'fixture.artifact', controls: ['library.search-all'] }];
+        }
         return { items: [], total: 0 };
       }),
       attach: vi.fn(),
@@ -68,9 +71,14 @@ describe('按会话那一问带着上限', () => {
     await loadAllArtifacts(bridge, { sessionId: 's1', limit: SESSION_LIBRARY_LIMIT });
 
     expect(calls).toEqual([
+      { method: 'plugin.list' },
       {
-        method: 'library.search-all',
-        params: { sessionId: 's1', limit: SESSION_LIBRARY_LIMIT },
+        method: 'plugin.call',
+        params: {
+          pluginId: 'fixture.artifact',
+          method: 'library.search-all',
+          params: { sessionId: 's1', limit: SESSION_LIBRARY_LIMIT },
+        },
       },
     ]);
   });

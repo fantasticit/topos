@@ -85,12 +85,7 @@ export default defineConfig({
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
       // 随仓预制的专家包：它是资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
       '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
-      // 三个能力块插件同理，且同一个陷阱：`/node` 子入口必须排在裸包名前面。
-      '@topos/plugin-workflow/node': path.resolve(
-        __dirname,
-        '../topos-plugin-workflow/src/node/index.ts',
-      ),
-      '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
+      // 能力块插件同理，且同一个陷阱：`/node` 子入口必须排在裸包名前面。
       '@topos/plugin-memory/node': path.resolve(
         __dirname,
         '../topos-plugin-memory/src/node/index.ts',
@@ -101,10 +96,6 @@ export default defineConfig({
       '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
       '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
       '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
-      '@topos/plugin-artifact/node': path.resolve(
-        __dirname,
-        '../topos-plugin-artifact/src/node/index.ts',
-      ),
       '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
       // 通用激活与数据作用域是 Host 的生产 Wire；不得让测试悄悄落回过期 dist。
       '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),

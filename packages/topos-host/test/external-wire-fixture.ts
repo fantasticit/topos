@@ -15,7 +15,8 @@ const controlFile = name => require('node:path').join(__dirname, name);
 const readline = require('node:readline');
 const emit = value => process.stdout.write(JSON.stringify(value) + '\\n');
 if (process.env.TOPOS_API_KEY) throw new Error('凭证泄漏');
-readline.createInterface({input:process.stdin}).on('line', line => {
+const input=readline.createInterface({input:process.stdin});
+input.on('line', line => {
   const r=JSON.parse(line);
   if(r.method==='model/list') emit({id:r.id,result:{data:[]}});
   if(r.method==='initialize') emit({id:r.id,result:{}});
@@ -23,11 +24,15 @@ readline.createInterface({input:process.stdin}).on('line', line => {
   if(r.method==='turn/start') {
     emit({id:r.id,result:{turn:{id:'external-turn'}}});
     let done=false;
-    const finish=()=>{ if(done || !fs.existsSync(controlFile('release'))) return; done=true; watcher.close();
+    let retry;
+    const finish=()=>{ if(done) return; if(!fs.existsSync(controlFile('release'))) {
+      retry=setTimeout(finish,10); return;
+    } done=true; if(retry!==undefined) clearTimeout(retry); retry=undefined;
       emit({method:'item/agentMessage/delta',params:{itemId:'answer',delta:'EXTERNAL_RESULT_PROOF'}});
       emit({method:'turn/completed',params:{turn:{id:'external-turn',status:'completed'}}});
     };
-    const watcher=fs.watch(__dirname,finish); fs.writeFileSync(controlFile('started'),'started'); finish();
+    input.once('close',()=>{ done=true; if(retry!==undefined) clearTimeout(retry); });
+    fs.writeFileSync(controlFile('started'),'started'); finish();
   }
 });
 `,

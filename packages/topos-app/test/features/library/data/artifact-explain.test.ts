@@ -21,6 +21,9 @@ function fakeBridge(reply: unknown): HostBridge & {
     calls,
     call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
       calls.push(params === undefined ? { method } : { method, params });
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture.artifact', controls: ['library.explain'] }];
+      }
       return reply;
     }),
     attach: vi.fn(),
@@ -42,7 +45,17 @@ describe('产物详情', () => {
 
     await explainArtifact(bridge, 'a1');
 
-    expect(bridge.calls).toEqual([{ method: 'library.explain', params: { id: 'a1' } }]);
+    expect(bridge.calls).toEqual([
+      { method: 'plugin.list' },
+      {
+        method: 'plugin.call',
+        params: {
+          pluginId: 'fixture.artifact',
+          method: 'library.explain',
+          params: { id: 'a1' },
+        },
+      },
+    ]);
   });
 
   it('带工作区标识时一起问过去——问的是哪个空间要自己说清', async () => {
@@ -53,7 +66,10 @@ describe('产物详情', () => {
 
     await explainArtifact(bridge, 'a1', 'w1');
 
-    expect(bridge.calls[0]?.params).toEqual({ id: 'a1', workspaceId: 'w1' });
+    expect(bridge.calls[1]?.params).toMatchObject({
+      method: 'library.explain',
+      params: { id: 'a1', workspaceId: 'w1' },
+    });
   });
 
   it('可用：结局与说法一并带回来', async () => {
@@ -91,7 +107,10 @@ describe('产物详情', () => {
 
   it('宿主还不认这个方法时给不出解释，而不是让整页崩掉', async () => {
     const bridge = {
-      call: vi.fn(async () => {
+      call: vi.fn(async (method: string) => {
+        if (method === 'plugin.list') {
+          return [{ id: 'fixture.artifact', controls: ['library.explain'] }];
+        }
         throw new Error('未知方法 library.explain');
       }),
       attach: vi.fn(),

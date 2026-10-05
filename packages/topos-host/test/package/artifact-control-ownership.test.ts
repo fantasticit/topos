@@ -1,48 +1,35 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
-const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const packageRoot = path.resolve(import.meta.dirname, '../..');
 const srcRoot = path.join(packageRoot, 'src');
 
-function filesUnder(dir: string): readonly string[] {
-  return readdirSync(dir).flatMap((entry) => {
-    const full = path.join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      return filesUnder(full);
-    }
-    return entry.endsWith('.ts') ? [full] : [];
+function filesUnder(root: string): string[] {
+  return readdirSync(root).flatMap((entry) => {
+    const file = path.join(root, entry);
+    return statSync(file).isDirectory() ? filesUnder(file) : [file];
   });
 }
 
-const ARTIFACT_OWNER_SYMBOLS = [
-  'artifactRowOf',
-  'retrieveArtifact',
-  'revealArtifact',
-  'deleteArtifactFile',
-  'thumbnailArtifact',
-  'deliveredPathOf',
-  'revealTargetOf',
-  'RevealSource',
-  'artifactQueryOf',
-  'searchAllLibraries',
-  'lookupAvailableArtifact',
-] as const;
+it('Host 不保留 Artifact 专用控制路由、实现文件或绑定', () => {
+  const control = readFileSync(path.join(srcRoot, 'control.ts'), 'utf8');
+  const packageConfig = [
+    readFileSync(path.join(packageRoot, 'tsconfig.json'), 'utf8'),
+    readFileSync(path.join(packageRoot, 'vitest.config.ts'), 'utf8'),
+  ].join('\n');
+  const artifactDomainSymbols =
+    /artifactRowOf|retrieveArtifact|revealArtifact|deleteArtifactFile|thumbnailArtifact|deliveredPathOf|revealTargetOf|RevealSource|artifactQueryOf|searchAllLibraries|lookupAvailableArtifact/u;
+  const offenders = filesUnder(srcRoot)
+    .filter((file) => /\.(?:ts|tsx)$/u.test(file))
+    .filter((file) => artifactDomainSymbols.test(readFileSync(file, 'utf8')))
+    .map((file) => path.relative(packageRoot, file));
 
-describe('产物控制面所有权', () => {
-  it('Host 只保留 legacy route 薄委托，不再实现产物领域操作', () => {
-    const offenders = filesUnder(srcRoot).flatMap((file) => {
-      const relative = path.relative(packageRoot, file);
-      const text = readFileSync(file, 'utf8');
-      return ARTIFACT_OWNER_SYMBOLS.filter((symbol) => text.includes(symbol)).map(
-        (symbol) => `${relative}: ${symbol}`,
-      );
-    });
-
-    expect(offenders).toEqual([]);
-    expect(existsSync(path.join(srcRoot, 'library-rpc.ts'))).toBe(false);
-    expect(existsSync(path.join(srcRoot, 'library-thumbnail.ts'))).toBe(false);
-  });
+  expect(offenders).toEqual([]);
+  expect(existsSync(path.join(srcRoot, 'library-rpc.ts'))).toBe(false);
+  expect(existsSync(path.join(srcRoot, 'library-thumbnail.ts'))).toBe(false);
+  expect(existsSync(path.join(srcRoot, 'library-control.ts'))).toBe(false);
+  expect(control).not.toMatch(/library-control|ARTIFACT_CONTROL_METHODS|handleLibrary/u);
+  expect(packageConfig).not.toContain('@topos/plugin-artifact/node');
 });

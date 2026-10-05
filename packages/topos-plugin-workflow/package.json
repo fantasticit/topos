@@ -34,6 +34,11 @@
       "modelSlots": []
     },
     "declares": {
+      "runs": [
+        {
+          "id": "workflow-runtime"
+        }
+      ],
       "cliCommands": [
         {
           "id": "workflow",

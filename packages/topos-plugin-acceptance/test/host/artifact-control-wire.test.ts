@@ -63,10 +63,6 @@ function legacyCall(host: ToposHost, method: string, params: Record<string, unkn
   });
 }
 
-function outcomeOf(reply: Awaited<ReturnType<typeof dispatchControl>>): unknown {
-  return 'result' in reply ? { result: reply.result } : { error: reply.error };
-}
-
 describe('产物插件控制面装配', () => {
   it('清单、激活目录与贡献注册表对同一组八个方法保持一致', () => {
     const owner = plugins.host.catalog.find((entry) => entry.manifest.id === ownerId());
@@ -134,35 +130,35 @@ describe('产物插件控制面装配', () => {
     });
   });
 
-  it('legacy library 路由与 plugin.call 对同一输入返回同一结果', async () => {
+  it('八个 legacy library 路由全部拒绝，不保留第二套 owner', async () => {
     await withHost(async (host) => {
-      await openWorkspace(host, 'source');
-      const artifact = await publishDelivered(host, 'source', 'same.txt');
-      const params = { workspaceId: 'source', id: artifact.id };
-
-      expect(
-        outcomeOf(await legacyCall(host, 'library.search', { workspaceId: 'source' })),
-      ).toEqual(outcomeOf(await call(host, 'library.search', { workspaceId: 'source' })));
-      expect(outcomeOf(await legacyCall(host, 'library.explain', params))).toEqual(
-        outcomeOf(await call(host, 'library.explain', params)),
-      );
-      expect(outcomeOf(await legacyCall(host, 'library.retrieve', params))).toEqual(
-        outcomeOf(await call(host, 'library.retrieve', params)),
-      );
+      for (const method of ARTIFACT_CONTROL_METHODS) {
+        expect(await legacyCall(host, method)).toMatchObject({
+          error: { code: -32601, data: { code: 'UNKNOWN_METHOD' } },
+        });
+      }
     });
   });
 
-  it('legacy library 路由与 plugin.call 保留相同结构化错误', async () => {
+  it('停用 owner 与未声明方法经通用路由返回稳定错误', async () => {
     await withHost(async (host) => {
-      await openWorkspace(host, 'source');
-      const params = { workspaceId: 'source', id: 'missing' };
-
-      expect(outcomeOf(await legacyCall(host, 'library.retrieve', params))).toEqual(
-        outcomeOf(await call(host, 'library.retrieve', params)),
-      );
-      expect(outcomeOf(await legacyCall(host, 'library.search-all', { limit: 0 }))).toEqual(
-        outcomeOf(await call(host, 'library.search-all', { limit: 0 })),
-      );
+      expect(await call(host, 'library.unknown')).toMatchObject({
+        error: { code: -32601, data: { code: 'PLUGIN_CONTROL_UNDECLARED' } },
+      });
     });
+
+    const disabledCatalog = plugins.host.catalog.map((entry) =>
+      entry.manifest.declares.controls.includes('library.search')
+        ? { ...entry, state: 'disabled' as const }
+        : entry,
+    );
+    await platformWithHost(
+      async (host) => {
+        expect(await call(host, 'library.search')).toMatchObject({
+          error: { data: { code: 'PLUGIN_DISABLED' } },
+        });
+      },
+      { pluginCatalog: disabledCatalog, pluginContributions: plugins.host.registry },
+    );
   });
 });

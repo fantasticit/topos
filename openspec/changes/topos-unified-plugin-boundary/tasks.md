@@ -133,19 +133,35 @@
 - [ ] 6.4 迁移 `@topos/plugin-workflow`；流程实例化与指派依赖通过插件槽解析。
   - [x] `workflow list/show` 已迁入插件 manifest `cliCommands` 与 `cli-command` 贡献；argv 解析、帮助、诊断和
         工作区读取均由 owner 实现，CLI 删除静态参数、分派、帮助和资产读取分支。真实 catalog Wire 证明
-        启用时命令出现、缺席或停用时不提供命令。Host/CLI 的运行期 source/prompt 装配、Core 遗留类型与
-        App 展示仍待迁出，因此 6.4 保持未完成。
+        启用时命令出现、缺席或停用时不提供命令。运行期 source/prompt 装配见下一条；Core 遗留类型、
+        App 展示与 CLI 脚手架测试所有权仍待迁出，因此 6.4 保持未完成。
+  - [x] Workflow 运行期 workspace source/config 已改由 manifest `runs` + runtime `run` 贡献物化，
+        prompt flag 由真实插件 identity 派生。Host/CLI 删除 `WORKFLOW_CONFIG_KEY`、`WORKFLOW_PROMPT_FLAG`、
+        `workflowToolExtension`、`createNodeWorkflowSource` 与静态 fallback；CLI 运行依赖同步归零，
+        仅保留脚手架测试使用的 devDependency/alias。真实模型请求可调用 `workflow_list` 并看到
+        workspace 流程名；缺席或停用时无工具与提示词。Core 遗留类型/测试、App 展示与 CLI
+        脚手架测试所有权仍待迁出，因此 6.4 保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法
         `UNKNOWN_METHOD`。Core event/projector/scope path、Host 模型端口/后台整理与持久化组合、App 页面/store、
         CLI/Host prompt/config 及 Desktop 产物引用仍待迁出，因此 6.5 保持未完成。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
+  - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
+        `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，
+        避免夹具伪造能力掩盖真实 compaction 路径。Core compaction/spill/event、Host/CLI 策略与窗口配置、
+        App 用量接口仍待迁出，因此 6.6 保持未完成。
 - [ ] 6.7 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性与禁用回收验证。
 
 ## 7. 其余内置插件迁移
 
 - [ ] 7.1 迁移 `@topos/plugin-artifact`。
+  - [x] 八个 `library.*` 操作已迁入 Artifact manifest `controls` 与插件 control 贡献；App 按 manifest
+        动态发现 owner 并只走 `plugin.call`。Host 删除 legacy `library.*` 路由、`library-control.ts`、
+        `library-rpc.ts`、`library-thumbnail.ts` 与 node 子入口 alias，旧 raw method 统一返回
+        `UNKNOWN_METHOD`；停用 owner、未声明 control 与真实处理错误保留通用错误 identity。Core
+        artifact/library 类型与 scope path、Host/CLI 运行配置、App 卡片/页面/DTO 及平台测试
+        仍待迁出，因此 7.1 保持未完成。
 - [x] 7.2 迁移 `@topos/plugin-skill`。
   - [x] CLI 的 `skill list/add/remove` 已由插件 manifest 与 `cli-command` 贡献拥有；CLI 参数联合、分派分支、帮助文案和实现文件已删除。真实 catalog 纵切 2 条通过；把贡献类型改坏并重建后纵切红 1 条，逐字节恢复后转绿。其余 host/app/CLI 运行装配与界面仍待迁出，因此本项保持未完成。
   - [x] Skill 的标准运行装配已改由目录贡献自给：工具贡献不再要求组合根注入 `SKILL_CONFIG_KEY`，动态提示词变量和命令名称保留由通用物化器按工作区合并，安装后的目录刷新走通用平台资源。CLI 已删除 Skill 工具、提示词、变量、三层来源与 `TOPOS_SKILL_INSTALL` 接线；Host 已删除 `skill_install` 构造与同名环境开关。官方插件验收 25 文件 125 条、Host 282 文件 1630 条通过。Host 的专家包技能叠加、控制面与 App 页面仍待物理迁出。

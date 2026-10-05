@@ -6,14 +6,17 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import type { ServerFrame } from '@topos/core/protocol';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import type { ExternalTask } from '@topos/plugin-external-agent';
+import { externalAgentPlugin, type ExternalTask } from '@topos/plugin-external-agent';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
+import artifactPlugin from '@test-plugin/artifact';
 import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import { publishExternalFile } from '@/external-output-files.js';
 import { handleExternalAgent } from '@/external-agent-rpc.js';
 import { mixedSupervisor } from '@test/external-conversation-fixture.js';
+import { artifactControlRequest } from '@test/artifact-control-fixture.js';
+import { contributionsOf } from '@test/plugin-contribution-fixture.js';
 
 it('真实宿主在执行结束前提供工具过程与可取回文件，刷新后只保留父任务并重放文件', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-live-'));
@@ -87,7 +90,14 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
 
 it('只预览已核验目录内的文件，拒绝父目录和目录链接越界，快照不修改源文件', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-file-scope-'));
-  const host = new ToposHost({ home, homedir: home });
+  const host = new ToposHost({
+    home,
+    homedir: home,
+    pluginContributions: await contributionsOf([
+      { id: '@topos/plugin-external-agent', module: externalAgentPlugin },
+      { id: '@topos/plugin-artifact', module: artifactPlugin },
+    ]),
+  });
   try {
     await host.createWorkspace('workspace');
     const owner = await externalRuntimeFor(host).openSession('workspace', 'parent');
@@ -95,12 +105,14 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
     const task = { id: 'task', ownerSessionId: 'parent', directory: { cwd: root } } as ExternalTask;
     await writeFile(path.join(root, 'index.html'), 'FIRST_SNAPSHOT');
     const first = (await publishExternalFile(owner, task, 'turn', 'index.html'))!;
-    const refused = await dispatchControl(host, {
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'library.delete',
-      params: { workspaceId: 'workspace', id: first.id, confirmed: true },
-    });
+    const refused = await dispatchControl(
+      host,
+      artifactControlRequest(1, 'library.delete', {
+        workspaceId: 'workspace',
+        id: first.id,
+        confirmed: true,
+      }),
+    );
     expect(refused).toMatchObject({ error: { data: { code: 'DELETE_EXTERNAL_FILE' } } });
     expect((await publishExternalFile(owner, task, 'turn', 'index.html'))?.id).toBe(first.id);
     await writeFile(path.join(root, 'index.html'), 'SECOND_SNAPSHOT');
@@ -116,12 +128,13 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
       },
     );
     expect(versions).toContainEqual({ type: 'artifact.superseded', id: first.id, by: second.id });
-    const retrieved = await dispatchControl(host, {
-      jsonrpc: '2.0',
-      id: 2,
-      method: 'library.retrieve',
-      params: { workspaceId: 'workspace', id: first.id },
-    });
+    const retrieved = await dispatchControl(
+      host,
+      artifactControlRequest(2, 'library.retrieve', {
+        workspaceId: 'workspace',
+        id: first.id,
+      }),
+    );
     expect(retrieved).toMatchObject({ result: { name: 'index.html' } });
     expect(await readFile(path.join(root, 'index.html'), 'utf8')).toBe('SECOND_SNAPSHOT');
     await mkdir(path.join(root, 'a'));

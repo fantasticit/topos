@@ -24,9 +24,10 @@ import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 
-import { publishFromSession, withHost } from './support.js';
+import { artifactControlRequest, withArtifactHost } from './artifact-control-fixture.js';
+import { publishFromSession } from './support.js';
 
-type Host = Parameters<Parameters<typeof withHost>[0]>[0];
+type Host = Parameters<Parameters<typeof withArtifactHost>[0]>[0];
 
 interface LibraryPageResult {
   readonly items: readonly { readonly name: string; readonly createdAt: number }[];
@@ -34,12 +35,12 @@ interface LibraryPageResult {
 }
 
 async function searchAll(host: Host, params?: Record<string, unknown>): Promise<LibraryPageResult> {
-  const response = await dispatchControl(host, {
-    jsonrpc: '2.0',
-    id: '1',
-    method: 'library.search-all',
-    ...(params === undefined ? {} : { params }),
-  });
+  const response = await dispatchControl(
+    host,
+    params === undefined
+      ? artifactControlRequest('1', 'library.search-all')
+      : artifactControlRequest('1', 'library.search-all', params),
+  );
   return (response as { result: LibraryPageResult }).result;
 }
 
@@ -52,7 +53,7 @@ async function seed(host: Host, count: number): Promise<void> {
 
 describe('资料库列举的上限与总数', () => {
   it('给了上限就只回那么多行，总数仍是这一档本来会列出来的件数', async () => {
-    await withHost(async (host) => {
+    await withArtifactHost(async (host) => {
       await seed(host, 7);
 
       const page = await searchAll(host, { limit: 3 });
@@ -63,7 +64,7 @@ describe('资料库列举的上限与总数', () => {
   });
 
   it('截断取的是最近的那几件，不是遍历撞见的头几件', async () => {
-    await withHost(async (host) => {
+    await withArtifactHost(async (host) => {
       await seed(host, 6);
 
       const page = await searchAll(host, { limit: 2 });
@@ -78,7 +79,7 @@ describe('资料库列举的上限与总数', () => {
   });
 
   it('上限与会话一起给时两条都算数：总数只数这条会话的', async () => {
-    await withHost(async (host) => {
+    await withArtifactHost(async (host) => {
       await host.createWorkspace('w1', 'w1');
       await publishFromSession(host, 'w1', 'a-1.md', 'session-a');
       await publishFromSession(host, 'w1', 'a-2.md', 'session-a');
@@ -93,7 +94,7 @@ describe('资料库列举的上限与总数', () => {
   });
 
   it('不给上限就一件不少，总数与行数相等', async () => {
-    await withHost(async (host) => {
+    await withArtifactHost(async (host) => {
       await seed(host, 4);
 
       const page = await searchAll(host);
@@ -104,15 +105,13 @@ describe('资料库列举的上限与总数', () => {
   });
 
   it('上限拼错时当场拒绝，不静默塌成一页空白', async () => {
-    await withHost(async (host) => {
+    await withArtifactHost(async (host) => {
       await seed(host, 2);
 
-      const response = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: '1',
-        method: 'library.search-all',
-        params: { limit: 0 },
-      });
+      const response = await dispatchControl(
+        host,
+        artifactControlRequest('1', 'library.search-all', { limit: 0 }),
+      );
 
       expect('error' in response).toBe(true);
     });

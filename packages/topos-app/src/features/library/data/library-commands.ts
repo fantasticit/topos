@@ -8,6 +8,7 @@ import {
   type LibraryRow,
 } from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 
 /**
  * 这个用户**所有**工作空间里的产物。
@@ -24,8 +25,8 @@ export async function loadAllArtifacts(
   const params = searchAllParamsOf(query);
   const raw = await (
     params === undefined
-      ? bridge.call('library.search-all')
-      : bridge.call('library.search-all', params)
+      ? callPluginControl(bridge, 'library.search-all')
+      : callPluginControl(bridge, 'library.search-all', params)
   ).catch(() => []);
   return asLibraryPage(raw);
 }
@@ -151,7 +152,7 @@ export async function loadWorkspaceArtifacts(
   bridge: HostBridge,
   workspaceId: string,
 ): Promise<LibraryRow[]> {
-  return asLibrary(await bridge.call('library.search', { workspaceId }));
+  return asLibrary(await callPluginControl(bridge, 'library.search', { workspaceId }));
 }
 
 /**
@@ -165,7 +166,7 @@ export async function revealArtifact(
   id: string,
   workspaceId: string,
 ): Promise<void> {
-  await bridge.call('library.reveal', { id, workspaceId });
+  await callPluginControl(bridge, 'library.reveal', { id, workspaceId });
 }
 
 export async function deleteArtifactFile(
@@ -173,5 +174,5 @@ export async function deleteArtifactFile(
   id: string,
   workspaceId: string,
 ): Promise<void> {
-  await bridge.call('library.delete', { id, workspaceId, confirmed: true });
+  await callPluginControl(bridge, 'library.delete', { id, workspaceId, confirmed: true });
 }

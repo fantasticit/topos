@@ -88,9 +88,13 @@ describe('当前打开的那条会话', () => {
 
     await waitFor(() => {
       expect(host.calls).toContainEqual({
-        method: 'library.search-all',
-        // 上限一起带过去：按会话筛之后仍可能是几万条（实测一条会话 61,094 件）。
-        params: { sessionId: 'a', limit: SESSION_LIBRARY_LIMIT },
+        method: 'plugin.call',
+        params: {
+          pluginId: 'fixture.artifact',
+          method: 'library.search-all',
+          // 上限一起带过去：按会话筛之后仍可能是几万条（实测一条会话 61,094 件）。
+          params: { sessionId: 'a', limit: SESSION_LIBRARY_LIMIT },
+        },
       });
     });
   });
@@ -119,8 +123,11 @@ describe('当前打开的那条会话', () => {
    */
   it('宿主截掉了几件，那个数落进状态', async () => {
     const host = createFakeHost();
-    host.call = async (method: string) =>
-      method === 'library.search-all' ? { items: [], total: 61_094 } : [];
+    const original = host.call.bind(host);
+    host.call = async (method, params) =>
+      method === 'plugin.call' && params?.method === 'library.search-all'
+        ? { items: [], total: 61_094 }
+        : original(method, params);
     const omitted: (number | undefined)[] = [];
 
     renderHook(() => {
@@ -153,8 +160,13 @@ describe('当前打开的那条会话', () => {
 
     await waitFor(() => {
       const asked = host.calls
-        .filter((call: Call) => call.method === 'library.search-all')
-        .map((call: Call) => call.params?.sessionId);
+        .filter(
+          (call: Call) =>
+            call.method === 'plugin.call' && call.params?.method === 'library.search-all',
+        )
+        .map(
+          (call: Call) => (call.params?.params as Record<string, unknown> | undefined)?.sessionId,
+        );
       expect(asked).toEqual(['a', 'b', 'a']);
     });
   });

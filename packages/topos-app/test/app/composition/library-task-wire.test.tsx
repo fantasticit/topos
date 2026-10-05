@@ -46,11 +46,16 @@ it('我的文件入口经 App 创建新任务并在输入框显示两枚可发�
     if (method === 'workspace.list') {
       return [{ id: 'main', name: 'main' }];
     }
-    if (method === 'library.search-all') {
+    const controlMethod = method === 'plugin.call' ? params?.method : undefined;
+    const controlParams =
+      method === 'plugin.call' && typeof params?.params === 'object' && params.params !== null
+        ? (params.params as Record<string, unknown>)
+        : undefined;
+    if (controlMethod === 'library.search-all') {
       return rows;
     }
-    if (method === 'library.attach') {
-      return { path: `uploads/${params?.id}.md` };
+    if (controlMethod === 'library.attach') {
+      return { path: `uploads/${controlParams?.id}.md` };
     }
     return reply;
   };

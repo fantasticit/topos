@@ -111,7 +111,9 @@ describe('接线：宿主说的那一位一路到行上', () => {
     };
     host.call = async (method, params) => {
       const reply = await original(method, params);
-      return method in answers ? answers[method] : reply;
+      const answerMethod =
+        method === 'plugin.call' && typeof params?.method === 'string' ? params.method : method;
+      return answerMethod in answers ? answers[answerMethod] : reply;
     };
 
     render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);

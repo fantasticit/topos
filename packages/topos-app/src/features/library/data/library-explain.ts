@@ -1,4 +1,5 @@
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 import { explanationOf, type ArtifactExplanation } from '../model/library-explain.js';
 
 /**
@@ -12,11 +13,9 @@ export async function explainArtifact(
   id: string,
   workspaceId?: string,
 ): Promise<ArtifactExplanation | undefined> {
-  const raw = await bridge
-    .call('library.explain', {
-      id,
-      ...(workspaceId === undefined || workspaceId === '' ? {} : { workspaceId }),
-    })
-    .catch(() => undefined);
+  const raw = await callPluginControl(bridge, 'library.explain', {
+    id,
+    ...(workspaceId === undefined || workspaceId === '' ? {} : { workspaceId }),
+  }).catch(() => undefined);
   return explanationOf(id, raw);
 }

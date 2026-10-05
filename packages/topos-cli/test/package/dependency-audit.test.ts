@@ -94,11 +94,9 @@ const APP_FRAMEWORK_BLACKLIST = [
  * - `ink`：**渲染库**（design D2.5）。它提供的是 flexbox 布局与声明式重绘，
  *   不规定应用怎么组织、不接管命令分发，换掉它只需重写 `src/render/`。
  * - `react`：ink 的宿主运行时。它随 ink 一同进来，不是独立的技术选择。
- * - `@topos/plugin-workflow` / `@topos/plugin-memory` / `@topos/plugin-context`：
- *   三块能力。它们此前住在 core 里，搬出去之后**装配它们是宿主的事**——命令行是
- *   组合根之一，这三条依赖就是"这个部署装了流程、记忆、上下文管理"这句话的落点。
- *   尚未迁完的能力块逐个点名；完成迁移的插件只经发行目录与统一运行时进入，
- *   不再回到组合根依赖表。
+ * - `@topos/plugin-memory` / `@topos/plugin-context`：仍有组合根静态装配待迁的两块能力，
+ *   暂时逐个点名。Workflow 已经只经发行目录与统一运行时进入；CLI 包内的脚手架测试
+ *   仅通过 devDependency 复用它的解析契约，不再把实现带进运行时依赖表。
  */
 const RUNTIME_ALLOWLIST = [
   '@topos/core',
@@ -118,7 +116,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-team',
   '@topos/plugin-external-agent',
   '@topos/plugin-work',
-  '@topos/plugin-workflow',
   'ink',
   'react',
 ];

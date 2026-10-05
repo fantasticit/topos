@@ -2,7 +2,7 @@
  * **「我的文件」是跨工作区的一页，行上每一条问路都必须带着出处走。**
  *
  * 宿主在分派任何 `library.*` 之前先取工作区：参数里没有 `workspaceId` 时它落到
- * 当前选中的那个（`topos-host/src/library-control.ts`），于是拿 A 的资料库去查
+ * 当前选中的那个，于是拿 A 的资料库去查
  * B 的产物 id——查不到，抛 `LIBRARY_MISSING`，而界面上这一路一个字都不说。
  * 用户看到的就是"点了没反应"，且只有别处的那几行没反应。
  *
@@ -113,12 +113,17 @@ describe('接线：整条链把出处一路送到宿主', () => {
     fireEvent.click(document.querySelector('[data-library-reveal="far"]') as Element);
 
     await waitFor(() => {
-      expect(host.calls.some((entry) => entry.method === 'library.reveal')).toBe(true);
+      expect(
+        host.calls.some(
+          (entry) => entry.method === 'plugin.call' && entry.params?.method === 'library.reveal',
+        ),
+      ).toBe(true);
     });
-    expect(host.calls.find((entry) => entry.method === 'library.reveal')?.params).toEqual({
-      id: 'far',
-      workspaceId: 'other',
-    });
+    expect(
+      host.calls.find(
+        (entry) => entry.method === 'plugin.call' && entry.params?.method === 'library.reveal',
+      )?.params?.params,
+    ).toEqual({ id: 'far', workspaceId: 'other' });
   });
 
   it('别的工作区那一行，library.retrieve 带的也是它自己的出处', async () => {
@@ -131,12 +136,17 @@ describe('接线：整条链把出处一路送到宿主', () => {
     fireEvent.click(document.querySelector('[data-library-id="far"]') as Element);
 
     await waitFor(() => {
-      expect(host.calls.some((entry) => entry.method === 'library.retrieve')).toBe(true);
+      expect(
+        host.calls.some(
+          (entry) => entry.method === 'plugin.call' && entry.params?.method === 'library.retrieve',
+        ),
+      ).toBe(true);
     });
-    expect(host.calls.find((entry) => entry.method === 'library.retrieve')?.params).toEqual({
-      id: 'far',
-      workspaceId: 'other',
-    });
+    expect(
+      host.calls.find(
+        (entry) => entry.method === 'plugin.call' && entry.params?.method === 'library.retrieve',
+      )?.params?.params,
+    ).toEqual({ id: 'far', workspaceId: 'other' });
   });
 });
 
@@ -153,7 +163,9 @@ function stubbedHost(): ReturnType<typeof createFakeHost> {
   };
   host.call = async (method, params) => {
     const reply = await original(method, params);
-    return method in answers ? answers[method] : reply;
+    const answerMethod =
+      method === 'plugin.call' && typeof params?.method === 'string' ? params.method : method;
+    return answerMethod in answers ? answers[answerMethod] : reply;
   };
   return host;
 }

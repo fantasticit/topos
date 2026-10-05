@@ -18,6 +18,9 @@ function fakeBridge(rows: unknown): HostBridge & { readonly calls: string[] } {
     calls,
     call: vi.fn(async (method: string) => {
       calls.push(method);
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture.artifact', controls: ['library.search-all'] }];
+      }
       return rows;
     }),
     attach: vi.fn(),
@@ -44,7 +47,7 @@ describe('跨工作空间的资料库', () => {
 
     await loadAllArtifacts(bridge);
 
-    expect(bridge.calls).toContain('library.search-all');
+    expect(bridge.calls).toEqual(['plugin.list', 'plugin.call']);
   });
 
   it('给了类型就把 kind 带给宿主——切筛选不能只在本地滤一份过期快照', async () => {
@@ -52,6 +55,9 @@ describe('跨工作空间的资料库', () => {
     const bridge = {
       call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
         calls.push(params === undefined ? { method } : { method, params });
+        if (method === 'plugin.list') {
+          return [{ id: 'fixture.artifact', controls: ['library.search-all'] }];
+        }
         return [];
       }),
       attach: vi.fn(),
@@ -60,7 +66,17 @@ describe('跨工作空间的资料库', () => {
 
     await loadAllArtifacts(bridge, { kind: 'image' });
 
-    expect(calls).toEqual([{ method: 'library.search-all', params: { kind: 'image' } }]);
+    expect(calls).toEqual([
+      { method: 'plugin.list' },
+      {
+        method: 'plugin.call',
+        params: {
+          pluginId: 'fixture.artifact',
+          method: 'library.search-all',
+          params: { kind: 'image' },
+        },
+      },
+    ]);
   });
 
   it('每行带着出处——总览里同名文件得分得清', async () => {
@@ -85,7 +101,10 @@ describe('跨工作空间的资料库', () => {
     const bridge = {
       call: vi.fn(async (method: string) => {
         calls.push(method);
-        if (method === 'library.search-all') {
+        if (method === 'plugin.list') {
+          return [{ id: 'fixture.artifact', controls: ['library.search-all'] }];
+        }
+        if (method === 'plugin.call') {
           return [ROW];
         }
         return method.endsWith('.list') ? [] : {};
@@ -96,12 +115,15 @@ describe('跨工作空间的资料库', () => {
     await loadWorkspaceScope(bridge, 'w1', () => undefined);
     await loadAllArtifacts(bridge);
     expect(calls.filter((method) => method === 'library.search')).toEqual([]);
-    expect(calls).toContain('library.search-all');
+    expect(calls).toContain('plugin.call');
   });
 
   it('宿主还不认这个方法时给空表，不是让整页崩掉', async () => {
     const bridge = {
-      call: vi.fn(async () => {
+      call: vi.fn(async (method: string) => {
+        if (method === 'plugin.list') {
+          return [{ id: 'fixture.artifact', controls: ['library.search-all'] }];
+        }
         throw new Error('未知方法 library.search-all');
       }),
       attach: vi.fn(),

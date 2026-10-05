@@ -51,19 +51,13 @@ import {
   type WorkConfig,
 } from '@topos/plugin-work';
 import {
-  WORKFLOW_CONFIG_KEY,
-  WORKFLOW_PROMPT_FLAG,
-  workflowToolExtension,
-} from '@topos/plugin-workflow';
-import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
-import {
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
   type MaterializedPluginRunContributions,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 
-import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
+import { contextWindowOf, type EnvTable } from './config.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-contributions.js';
 
 /**
@@ -86,14 +80,6 @@ function agentExtensionsWithCatalog(
     : [workAgentExtension(), teamAgentExtension()];
 }
 
-function capabilitySwitches(env: EnvTable): {
-  readonly workflow: boolean;
-} {
-  return {
-    workflow: capabilityEnabled(env, ENV_KEYS.workflow),
-  };
-}
-
 function memoryFactsOf(
   workspace: WorkspaceContext,
   env: EnvTable,
@@ -101,19 +87,6 @@ function memoryFactsOf(
 ): { readonly contextWindow: number | undefined; readonly memory: MemoryConfig } {
   const contextWindow = contextWindowOf(env);
   return { contextWindow, memory: memoryConfigOf(workspace, contextWindow, embedding) };
-}
-
-function workflowExtensionConfig(
-  enabled: boolean,
-  workspace: WorkspaceContext,
-): Readonly<Record<string, unknown>> {
-  return enabled
-    ? {
-        [WORKFLOW_CONFIG_KEY]: {
-          source: createNodeWorkflowSource({ dir: workspace.scope.paths.workflows }),
-        },
-      }
-    : {};
 }
 
 function modelExtensionConfig(
@@ -134,7 +107,6 @@ interface PromptFlagInput {
   /** 这次装配的配置口袋。半数标志问的就是"里面有没有这一块的键"。 */
   readonly extensions: Readonly<Record<string, unknown>>;
   readonly work: boolean;
-  readonly workflow: boolean;
 }
 
 /**
@@ -159,7 +131,6 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
     ...input.pluginPromptFlags,
     ...input.catalogPromptFlags,
     externalAgent: false,
-    [WORKFLOW_PROMPT_FLAG]: input.work && input.workflow,
     [MEMORY_PROMPT_FLAG]: true,
     [WORK_PROMPT_FLAG]: input.work,
     /*
@@ -286,7 +257,6 @@ export function pluginWiringOf(
   enabledPluginIds?: ReadonlySet<string>,
 ): Partial<AgentConfig> {
   const catalog = materializedCatalogOf(pluginContributions, enabledPluginIds);
-  const { workflow } = capabilitySwitches(env);
   /*
    * 上下文窗口。**与状态栏、`/context` 读同一句解析**（`contextWindowOf`）：
    * 各写一份的话，"什么算配了"会有两个答案，而分岔的现象是百分比显示得好好的、
@@ -307,7 +277,6 @@ export function pluginWiringOf(
   };
   const platformExtensions = {
     ...(work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
-    ...workflowExtensionConfig(workflow, workspace),
     /*
      * 成员那一侧同一份（理由见上面子代理那一格）。这个宿主今天没有工作项执行体、
      * 因而不真的起成员，但配置该是对的那一份——等哪天接上执行体，缺的那一格
@@ -378,17 +347,6 @@ export function pluginWiringOf(
             ...(work ? [workToolExtension()] : []),
             teamToolExtension(),
             /*
-             * "没有工作项就整块不装"这条判定**在插件那一侧**（拿不到存储即返回空表），
-             * 因此这里只判部署开关，不再重复一遍 `work &&`。
-             */
-            ...(workflow
-              ? [
-                  workflowToolExtension({
-                    source: createNodeWorkflowSource({ dir: workspace.scope.paths.workflows }),
-                  }),
-                ]
-              : []),
-            /*
              * **记忆没有开关**，与从前那行 `memory: {}` 逐字同义。落点与寿命一并交给
              * 标准布局（`<ws>/memory`、`<home>/users/<uid>/memory`）：宿主另给一份目录，
              * 两份配置必然漂移。
@@ -453,7 +411,6 @@ export function pluginWiringOf(
         catalogPromptFlags: catalogPluginPromptsOf(pluginContributions, enabledPluginIds).flags,
         extensions,
         work,
-        workflow,
       }),
       /**
        * 团章三样 + 专家清单 + 技能清单。**核心闭集里已经没有它们了**，

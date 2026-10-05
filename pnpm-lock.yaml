@@ -283,9 +283,6 @@ importers:
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
-      '@topos/plugin-workflow':
-        specifier: workspace:*
-        version: link:../topos-plugin-workflow
       ink:
         specifier: ^7.1.1
         version: 7.1.1(@types/react@19.2.18)(react@19.2.8)
@@ -293,6 +290,9 @@ importers:
         specifier: 19.2.8
         version: 19.2.8
     devDependencies:
+      '@topos/plugin-workflow':
+        specifier: workspace:*
+        version: link:../topos-plugin-workflow
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1
@@ -747,9 +747,6 @@ importers:
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
-      '@topos/plugin-workflow':
-        specifier: workspace:*
-        version: link:../topos-plugin-workflow
     devDependencies:
       '@types/node':
         specifier: ^22.7.4

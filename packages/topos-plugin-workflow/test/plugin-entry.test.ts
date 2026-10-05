@@ -18,6 +18,7 @@ describe('流程插件入口', () => {
     expect(registered.sort()).toEqual([
       'cli-command:workflow',
       'prompt:workflow',
+      'run:workflow-runtime',
       'tool:workflow_list',
       'tool:workflow_load',
       'tool:workflow_start',

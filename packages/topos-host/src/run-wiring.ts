@@ -80,12 +80,6 @@ import {
 } from '@topos/plugin-work';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { readyExternalWorkRuntime, withExternalAgent } from './external-agent-wiring.js';
-import {
-  WORKFLOW_CONFIG_KEY,
-  WORKFLOW_PROMPT_FLAG,
-  workflowToolExtension,
-} from '@topos/plugin-workflow';
-import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 import {
@@ -207,7 +201,6 @@ export { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from './context-config.js';
 /** 这一轮开了哪几块，以及带着哪个团队。**判据只此一处**，三个产出都读它。 */
 interface WiringFacts {
   readonly work: boolean;
-  readonly workflow: boolean;
   readonly team: TeamRuntimeConfig | undefined;
   /**
    * 团队这一块装不装。**与 `team` 分开是必需的**：管理面要在"还没有团队"的时候
@@ -266,11 +259,8 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
   /*
    * **这一轮开了哪几块，只问一处**（`host-capabilities.ts`）。
    *
-   * 从前这里逐条 `capabilityEnabled(env, ...)`，并在旁边手写一句
-   * `workflow: work && ...` 表达依赖。那一句是全仓唯一表达这条依赖的地方，
-   * 而界面上多出一个开关之后它就必须再写一遍——**同一件事两份实现然后漂移**，
-   * 正是本仓反复吃亏的形态。现在依赖写在 `CAPABILITY_BLOCKS.requires` 里，
-   * 级联由解析器算，本文件只读结论。
+   * 从前这里逐条 `capabilityEnabled(env, ...)`，并在旁边手写能力依赖。那会让同一件事
+   * 出现两份实现然后漂移。现在依赖由清单与能力解析器裁决，本文件只读最终结论。
    *
    * 用户偏好从盘上读（`capabilities/disabled.json`）：**这是「下次运行生效」
    * 落地的那一行**——每次装配读一次，本轮的工具表在 `createAgent` 那一刻定死，
@@ -352,7 +342,6 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     ...(summon.ref === undefined ? {} : { selectedExpertPackageId: summon.ref.id }),
     ...(summon.persona === undefined ? {} : { persona: summon.persona }),
     work: enabled.has('work'),
-    workflow: enabled.has('workflow'),
     /*
      * 团队还多三层：块开着、这次会话真的点了名、**且点的是一个团队**。关掉这一块时
      * 连管理面（`team_create` / `expert_create`）也不装——只关黑板、留着管理面的话，
@@ -450,13 +439,6 @@ function extensionsOf(
     ),
     [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: facts.modelBindings,
     ...(facts.work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
-    ...(facts.workflow
-      ? {
-          [WORKFLOW_CONFIG_KEY]: {
-            source: createNodeWorkflowSource({ dir: workspace.scope.paths.workflows }),
-          },
-        }
-      : {}),
     ...(facts.team === undefined ? {} : { [TEAM_CONFIG_KEY]: facts.team }),
     /*
      * **管理面与团队身份分开给**：它要在"还没有团队"的时候就在，否则模型永远召集
@@ -525,7 +507,6 @@ function promptFlagsOf(
   return {
     ...pluginFlags,
     ...catalogFlags,
-    [WORKFLOW_PROMPT_FLAG]: facts.workflow,
     [MEMORY_PROMPT_FLAG]: true,
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
@@ -688,15 +669,6 @@ async function pluginWiringOf(
         ? []
         : [
             ...(facts.work ? [workToolExtension()] : []),
-            ...(facts.workflow
-              ? [
-                  workflowToolExtension({
-                    source: createNodeWorkflowSource({
-                      dir: input.workspace.scope.paths.workflows,
-                    }),
-                  }),
-                ]
-              : []),
             /*
              * **不按 `facts.teamAdmin` 再判一次**：这一支本来就是配置驱动的
              * （`teamConfigOf` / `teamAdminConfigOf` 读不到键就一个工具都不交），

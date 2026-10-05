@@ -5,8 +5,8 @@ import { asRows } from '@/shared/lib/parse-rows.js';
  * 一页产物：**行 + 宿主按上限没回的件数**。
  *
  * 实测事故：一条会话下面躺着 61,094 件产物，`library.search-all { sessionId }` 答出
- * 38.5 MB，整份进 webview、进 React 状态——打开那条会话就是白屏。上限因此在宿主
- * 那一侧生效（`topos-host/src/library-rpc.ts` 的 `libraryPageOf`）。
+ * 38.5 MB，整份进 webview、进 React 状态——打开那条会话就是白屏。上限因此由
+ * Artifact owner 的 `library.search-all` control 在返回前执行。
  *
  * **没回的那几件必须有个落点**：截断之后界面要说得出「共 N 件，此处显示最近 M 件」。
  * 少了它，降级就成了静默少显示，而用户会以为产物丢了。

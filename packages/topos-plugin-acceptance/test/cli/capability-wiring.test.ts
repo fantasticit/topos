@@ -14,6 +14,8 @@
  *     而那样的用例只会拖着人不敢改提示词。
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import { openSessionLog } from '@topos/core';
 
@@ -23,7 +25,7 @@ import { createInProcessConnector } from '@cli/commands/connect.js';
 import { openProcess, openWorkspace } from '@cli/commands/runtime.js';
 import { scaffoldWorkspace } from '@cli/commands/scaffold.js';
 
-import { fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
+import { callsToolTurn, fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import type { FakeModel, TempHome } from '@cli-test/fixtures/agent-home.js';
 import {
   createOfficialPluginRuntimeFixture,
@@ -67,6 +69,7 @@ afterEach(async () => {
 async function runOnce(
   temp: TempHome,
   extra: Readonly<Record<string, string>> = {},
+  registry = plugins.registry,
 ): Promise<{ model: FakeModel; env: Readonly<Record<string, string>> }> {
   const env = temp.env(extra);
   const model = fakeModel([saysTurn('好')]);
@@ -76,7 +79,7 @@ async function runOnce(
     connect: createInProcessConnector({
       modelTransport: model,
       now: () => FIXED_TS,
-      pluginContributions: plugins.registry,
+      pluginContributions: registry,
     }),
   });
   return { model, env };
@@ -117,6 +120,57 @@ async function sectionsOf(env: Readonly<Record<string, string>>): Promise<readon
 }
 
 describe('缺省装配：五块能力都在模型手上', () => {
+  it('workflow_list 读取工作区真实模板，并把名字写进下一轮模型历史', async () => {
+    const temp = home();
+    const env = temp.env();
+    const runtime = openProcess({ home: temp.home, env });
+    try {
+      const workspace = await openWorkspace(runtime, {
+        userId: 'local',
+        workspaceId: 'default',
+        createIfMissing: true,
+      });
+      try {
+        const workflowDir = path.join(workspace.scope.paths.workflows, 'look-first');
+        await mkdir(workflowDir, { recursive: true });
+        await writeFile(
+          path.join(workflowDir, 'WORKFLOW.md'),
+          [
+            '---',
+            'description: 先检查再行动',
+            'whenToUse: 需要先核对现状的任务',
+            '---',
+            '',
+            '## 检查',
+            '',
+            '[必经] 先核对输入。',
+            '',
+          ].join('\n'),
+          'utf8',
+        );
+      } finally {
+        workspace.dispose();
+      }
+    } finally {
+      runtime.dispose();
+    }
+    const model = fakeModel([
+      callsToolTurn('workflow-list', 'workflow_list', {}),
+      saysTurn('完成'),
+    ]);
+    await runCli(['run', '列出流程', '--session', SESSION_ID], SILENT, {
+      env,
+      now: () => FIXED_TS,
+      connect: createInProcessConnector({
+        modelTransport: model,
+        now: () => FIXED_TS,
+        pluginContributions: plugins.registry,
+      }),
+    });
+
+    expect(JSON.stringify(model.requests[1]?.messages ?? [])).toContain('look-first');
+  });
+
   it('工具表里有工作项、子代理、流程、记忆与技能五组', async () => {
     const temp = home();
 
@@ -217,7 +271,7 @@ describe('每块都关得掉', () => {
     expect(names).not.toContain('workflow_load');
     const sections = await sectionsOf(env);
     expect(sections).not.toContain('24-work.md');
-    expect(sections).not.toContain('30-workflow.md');
+    expect(sections).not.toContain('60-workflow.md');
   });
 
   it('关掉子代理，只有子代理消失', async () => {
@@ -233,10 +287,11 @@ describe('每块都关得掉', () => {
   it('关掉流程，工作项还在', async () => {
     const temp = home();
 
-    const { model } = await runOnce(temp, { [ENV_KEYS.workflow]: '0' });
+    const { model, env } = await runOnce(temp, { [ENV_KEYS.workflow]: '0' });
 
     expect(toolNames(model)).not.toContain('workflow_load');
     expect(toolNames(model)).toContain('work_create');
+    expect(await sectionsOf(env)).not.toContain('60-workflow.md');
   });
 });
 
@@ -327,7 +382,7 @@ describe('技能安装工具接到了模型手上', () => {
  * 漏掉下一个新开关时同样不报错，而这正是那次误用的形态本身。
  */
 describe('布尔开关那一档', () => {
-  it('走 capabilityEnabled 的恰好是五个正式插件环境门闩', async () => {
+  it('只有尚未迁移的组合根兼容路径直接读取插件环境门闩', async () => {
     const { readFile, readdir } = await import('node:fs/promises');
     const path = await import('node:path');
 
@@ -355,6 +410,6 @@ describe('布尔开关那一档', () => {
 
     // 元断言：扫空了的话下面那条恒真，而这正是本轮抓到过的一次假绿。
     expect(switches.size).toBeGreaterThan(0);
-    expect([...switches].sort()).toEqual(['externalAgent', 'subagent', 'team', 'work', 'workflow']);
+    expect([...switches].sort()).toEqual(['externalAgent', 'team', 'work']);
   });
 });

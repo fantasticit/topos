@@ -117,13 +117,17 @@ async function driveOnce(
 }
 
 describe('桌面宿主的缺省装配', () => {
-  it('旧静态兜底只保留仍待迁移的能力，不再偷偷具体化子代理', async () => {
-    const names = await toolsSeenByModel();
+  it('旧静态兜底不再具体化已迁移的子代理或流程', async () => {
+    const transport = recordingTransport();
+    await driveOnce(transport);
+    const request = transport.requests[0];
+    const names = (request?.tools ?? []).map((tool) => tool.name);
 
     expect(names).toContain('memory_write');
     expect(names).toContain('work_create');
     expect(names).not.toContain('subagent_start');
-    expect(names).toContain('workflow_load');
+    expect(names).not.toContain('workflow_load');
+    expect(JSON.stringify(request?.messages ?? [])).not.toContain('workflow_list');
   });
 
   it('真实插件目录把子代理运行贡献接到模型工具表', async () => {

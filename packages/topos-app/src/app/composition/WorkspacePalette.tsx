@@ -95,8 +95,8 @@ export function WorkspacePalette(props: {
           return;
         }
         /*
-         * **出处要自己盖上。** 单空间那一档（`library.search`）的行**不带 `workspaceId`**
-         * ——宿主知道问的是哪个空间，行里不重复写（`library-rpc.ts` 的 `artifactRowOf`）。
+         * **出处要自己盖上。** 单空间那一档（`library.search`）按 Artifact owner 的
+         * control 契约答**不带 `workspaceId`**的行：调用参数已经限定了工作区，不重复写出处。
          * 而面板按范围过滤时逐行比对这个字段：不盖的话每一行都是 `undefined`，
          * 与当前工作区比不上，**整批被静默滤掉**，「我的文件」那一格恒为 0。
          *
@@ -283,8 +283,8 @@ async function loadWider(bridge: HostBridge): Promise<{
 /**
  * 给单空间那一档的产物行**盖上出处**。
  *
- * `library.search` 的行不带 `workspaceId`——宿主知道问的是哪个空间，行里不重复写
- * （`library-rpc.ts` 的 `artifactRowOf`）。而面板按范围过滤时逐行比对这个字段：不盖的话
+ * `library.search` 按 Artifact owner 的 control 契约答不带 `workspaceId` 的行：调用参数
+ * 已经限定了工作区，不重复写出处。而面板按范围过滤时逐行比对这个字段：不盖的话
  * 每一行都是 `undefined`，与当前工作区比不上，**整批被静默滤掉**，「我的文件」那一格
  * 恒为 0——而它看起来只是"这个工作区没有文件"，不像一处接线断了。
  *

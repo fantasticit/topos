@@ -4,6 +4,7 @@ import { parseMentions } from '@/shared/lib/mention';
 
 it('跨区文件先准备，再创建新会话，引用进入新输入框且不提交模型运行', async () => {
   const calls: [string, unknown][] = [];
+  let attachments = 0;
   const bridge = {
     attach: vi.fn(),
     subscribe: () => () => undefined,
@@ -11,8 +12,12 @@ it('跨区文件先准备，再创建新会话，引用进入新输入框且不�
     closed: Promise.resolve(),
     call: vi.fn(async (method: string, params: unknown) => {
       calls.push([method, params]);
-      if (method === 'library.attach') {
-        return { path: `uploads/file-${calls.length}.md` };
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture.artifact', controls: ['library.attach'] }];
+      }
+      if (method === 'plugin.call') {
+        attachments += 1;
+        return { path: `uploads/file-${attachments}.md` };
       }
       if (method === 'session.create') {
         return { sessionId: 'new', workspaceId: 'target' };
@@ -35,8 +40,23 @@ it('跨区文件先准备，再创建新会话，引用进入新输入框且不�
   }));
   await composeLibraryTask(rows, bridge, 'target', dispatch, live);
   expect(calls).toEqual([
-    ['library.attach', { id: 'a', workspaceId: 'a', targetWorkspaceId: 'target' }],
-    ['library.attach', { id: 'b', workspaceId: 'b', targetWorkspaceId: 'target' }],
+    ['plugin.list', undefined],
+    [
+      'plugin.call',
+      {
+        pluginId: 'fixture.artifact',
+        method: 'library.attach',
+        params: { id: 'a', workspaceId: 'a', targetWorkspaceId: 'target' },
+      },
+    ],
+    [
+      'plugin.call',
+      {
+        pluginId: 'fixture.artifact',
+        method: 'library.attach',
+        params: { id: 'b', workspaceId: 'b', targetWorkspaceId: 'target' },
+      },
+    ],
     ['session.create', { workspaceId: 'target' }],
   ]);
   expect(dispatch.mock.calls[0]).toEqual([
@@ -56,7 +76,10 @@ it('创建失败不切离文件页，也不把引用预填到旧任务', async (
     close: vi.fn(),
     closed: Promise.resolve(),
     call: vi.fn(async (method: string) => {
-      if (method === 'library.attach') {
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture.artifact', controls: ['library.attach'] }];
+      }
+      if (method === 'plugin.call') {
         return { path: 'uploads/a.md' };
       }
       throw new Error('新任务创建失败');
@@ -94,7 +117,11 @@ it('准备期间离开文件页，迟到的复制结果不创建任务或改写�
     subscribe: () => () => undefined,
     close: vi.fn(),
     closed: Promise.resolve(),
-    call: vi.fn(() => copied),
+    call: vi.fn((method: string) =>
+      method === 'plugin.list'
+        ? Promise.resolve([{ id: 'fixture.artifact', controls: ['library.attach'] }])
+        : copied,
+    ),
   };
   const dispatch = vi.fn();
   const live = vi.fn();
@@ -116,7 +143,7 @@ it('准备期间离开文件页，迟到的复制结果不创建任务或改写�
   controller.abort();
   complete({ path: 'uploads/a.md' });
   await expect(pending).rejects.toThrow();
-  expect(bridge.call).toHaveBeenCalledTimes(1);
+  expect(bridge.call).toHaveBeenCalledTimes(2);
   expect(dispatch).not.toHaveBeenCalled();
   expect(live).not.toHaveBeenCalled();
 });
@@ -136,7 +163,10 @@ it('创建新任务期间离开，不消费迟到的任务和文件引用', asyn
     close: vi.fn(),
     closed: Promise.resolve(),
     call: vi.fn(async (method: string) => {
-      if (method === 'library.attach') {
+      if (method === 'plugin.list') {
+        return [{ id: 'fixture.artifact', controls: ['library.attach'] }];
+      }
+      if (method === 'plugin.call') {
         return { path: 'uploads/a.md' };
       }
       created();

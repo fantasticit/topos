@@ -35,7 +35,7 @@ it('图出来之后，后续每一帧都不再重取缩略图', async () => {
     if (method === 'session.list' || method === 'session.list-all') {
       return [{ sessionId: 's1', workspaceId: 'main', phase: 'running' }];
     }
-    if (method === 'library.thumbnail') {
+    if (method === 'plugin.call' && params?.method === 'library.thumbnail') {
       return { state: 'ready', mediaType: 'image/png', bytes: 'AAAA' };
     }
     return original(method, params);
@@ -67,7 +67,10 @@ it('图出来之后，后续每一帧都不再重取缩略图', async () => {
       document.querySelector('[data-image-tile="img-1"]')?.getAttribute('data-image-tile-state'),
     ).toBe('ready'),
   );
-  const thumbnails = () => host.calls.filter((call) => call.method === 'library.thumbnail').length;
+  const thumbnails = () =>
+    host.calls.filter(
+      (call) => call.method === 'plugin.call' && call.params?.method === 'library.thumbnail',
+    ).length;
   const before = thumbnails();
   for (let seq = 3; seq <= 8; seq += 1) {
     emit(seq, { type: 'message.delta', channel: 'answer', text: '这是', messageId: 'm1' });

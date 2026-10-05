@@ -8,6 +8,9 @@
  * 同时钉住裁决一：**停用是下次运行生效**。这一轮的工具表在 `createAgent` 那一刻
  * 就定死了，中途热插会让「模型可见即已记录」当场断掉（与 `teamAdmin.select` 同源）。
  */
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
@@ -59,12 +62,38 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
   };
 }
 
-/** 起一次真运行，把**模型真正收到的那一份请求**交出来。`before` 在提交之前跑。 */
-async function requestSeenByModel(
+function workflowListTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  return {
+    id: 'workflow-list',
+    requests,
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      const index = requests.length;
+      requests.push(request);
+      yield { type: 'message_start', messageId: `m${String(index)}` };
+      if (index === 0) {
+        yield { type: 'tool_call_start', callId: 'workflow-list-call', name: 'workflow_list' };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: 'workflow-list-call',
+          partialJson: '{}',
+        };
+        yield { type: 'tool_call_end', callId: 'workflow-list-call' };
+        yield { type: 'stop', reason: 'tool_use' };
+      } else {
+        yield { type: 'text_delta', text: '做完了' };
+        yield { type: 'stop', reason: 'end_turn' };
+      }
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+async function runWithTransport(
+  transport: ModelTransport,
   before?: (host: ToposHost) => Promise<void>,
   env: Readonly<Record<string, string>> = {},
-): Promise<TransportRequest | undefined> {
-  const transport = recordingTransport();
+): Promise<void> {
   await withHost(
     async (host) => {
       await provisionModel(host);
@@ -88,6 +117,15 @@ async function requestSeenByModel(
       pluginContributions: plugins.host.registry,
     },
   );
+}
+
+/** 起一次真运行，把**模型真正收到的那一份请求**交出来。`before` 在提交之前跑。 */
+async function requestSeenByModel(
+  before?: (host: ToposHost) => Promise<void>,
+  env: Readonly<Record<string, string>> = {},
+): Promise<TransportRequest | undefined> {
+  const transport = recordingTransport();
+  await runWithTransport(transport, before, env);
   return transport.requests[0];
 }
 
@@ -112,6 +150,38 @@ async function systemSeenByModel(before?: (host: ToposHost) => Promise<void>): P
 }
 
 describe('盘上那份能力块偏好真的进装配', () => {
+  it('Workflow owner 从工作区物化 source，workflow_list 结果进入模型历史', async () => {
+    const transport = workflowListTransport();
+    await runWithTransport(transport, async (host) => {
+      const workspace = await host.workspaceOf('w1');
+      const root = path.join(workspace.scope.paths.workflows, 'release-check');
+      await mkdir(root, { recursive: true });
+      await writeFile(
+        path.join(root, 'WORKFLOW.md'),
+        '---\ndescription: 发布前检查\nwhenToUse: 准备发布时\n---\n\n## 构建\n',
+        'utf8',
+      );
+    });
+
+    expect(JSON.stringify(transport.requests[1]?.messages ?? [])).toContain('release-check');
+  });
+
+  it('环境关闭 Workflow 时工具与提示词同时消失', async () => {
+    const request = await requestSeenByModel(undefined, { TOPOS_WORKFLOW: '0' });
+
+    expect((request?.tools ?? []).map((tool) => tool.name)).not.toContain('workflow_list');
+    expect(JSON.stringify(request?.messages ?? [])).not.toContain('workflow_list');
+  });
+
+  it('盘上停用 Workflow 时工具与提示词同时消失', async () => {
+    const request = await requestSeenByModel(async (host) => {
+      await writeDisabledCapabilities(host.process.docs, new Set(['workflow']));
+    });
+
+    expect((request?.tools ?? []).map((tool) => tool.name)).not.toContain('workflow_list');
+    expect(JSON.stringify(request?.messages ?? [])).not.toContain('workflow_list');
+  });
+
   it('停用子代理之后，下一次运行的工具表里没有 subagent_start', async () => {
     const names = await toolsSeenByModel(async (host) => {
       await writeDisabledCapabilities(host.process.docs, new Set(['subagent']));

@@ -115,7 +115,9 @@ describe('接线：App 把揭示能力接到宿主上', () => {
     };
     host.call = async (method, params) => {
       const reply = await original(method, params);
-      return method in answers ? answers[method] : reply;
+      const answerMethod =
+        method === 'plugin.call' && typeof params?.method === 'string' ? params.method : method;
+      return answerMethod in answers ? answers[answerMethod] : reply;
     };
 
     render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
@@ -126,8 +128,16 @@ describe('接线：App 把揭示能力接到宿主上', () => {
     fireEvent.click(document.querySelector('[data-library-reveal="b"]') as Element);
 
     await waitFor(() => {
-      expect(host.calls.some((entry) => entry.method === 'library.reveal')).toBe(true);
+      expect(
+        host.calls.some(
+          (entry) => entry.method === 'plugin.call' && entry.params?.method === 'library.reveal',
+        ),
+      ).toBe(true);
     });
-    expect(host.calls.find((entry) => entry.method === 'library.reveal')?.params?.id).toBe('b');
+    expect(
+      host.calls.find(
+        (entry) => entry.method === 'plugin.call' && entry.params?.method === 'library.reveal',
+      )?.params?.params,
+    ).toEqual({ id: 'b', workspaceId: '测试' });
   });
 });

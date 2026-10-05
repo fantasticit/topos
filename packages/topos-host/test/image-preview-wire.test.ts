@@ -16,6 +16,11 @@ import { decodePng } from '@/png-thumbnail.js';
 import { THUMBNAIL_MAX_EDGE, THUMBNAIL_PASSTHROUGH_BYTES } from '@/image-preview.js';
 
 import { disposeTestHost, publishDelivered, tempHome } from '@/../test/support.js';
+import {
+  artifactControlRequest,
+  artifactPluginContributions,
+  installArtifactPluginCatalog,
+} from '@/../test/artifact-control-fixture.js';
 
 function chunk(type: string, body: Uint8Array): Buffer {
   const head = Buffer.alloc(8);
@@ -128,7 +133,13 @@ describe('桌面宿主的图片缩略图装配', () => {
 
   it('`library.thumbnail` 一路通到提供方；不是图片的产物答「没有这一档」', async () => {
     const home = await tempHome();
-    const host = new ToposHost({ home, homedir: home, env: {} });
+    const host = new ToposHost({
+      home,
+      homedir: home,
+      env: {},
+      pluginContributions: await artifactPluginContributions(),
+    });
+    installArtifactPluginCatalog(host);
     try {
       await host.createWorkspace('ws', 'ws');
       // 小图走原样透传：这一条同时证明取件口回的就是那份内容本身。
@@ -139,18 +150,14 @@ describe('桌面宿主的图片缩略图装配', () => {
       });
       const notes = await publishDelivered(host, 'ws', 'notes.txt');
 
-      const ofImage = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 0,
-        method: 'library.thumbnail',
-        params: { workspaceId: 'ws', id: shot.id },
-      });
-      const ofText = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'library.thumbnail',
-        params: { workspaceId: 'ws', id: notes.id },
-      });
+      const ofImage = await dispatchControl(
+        host,
+        artifactControlRequest(0, 'library.thumbnail', { workspaceId: 'ws', id: shot.id }),
+      );
+      const ofText = await dispatchControl(
+        host,
+        artifactControlRequest(1, 'library.thumbnail', { workspaceId: 'ws', id: notes.id }),
+      );
 
       expect(ofImage).toMatchObject({
         result: {

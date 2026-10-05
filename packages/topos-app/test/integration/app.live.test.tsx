@@ -392,7 +392,7 @@ describe('控制面响应解析', () => {
           ],
         };
       }
-      if (method === 'library.search-all') {
+      if (method === 'plugin.call' && params?.method === 'library.search-all') {
         return [
           { id: 'a1', name: 'n', kind: 'blob', status: 'cleaned', bytes: 3, createdAt: 1 },
           9,
@@ -473,13 +473,19 @@ describe('会话订阅与产物接在 App 上', () => {
 
     await waitUntil(() =>
       host.calls.some(
-        (item) => item.method === 'library.search-all' && item.params?.sessionId === 'sa',
+        (item) =>
+          item.method === 'plugin.call' &&
+          item.params?.method === 'library.search-all' &&
+          (item.params.params as Record<string, unknown> | undefined)?.sessionId === 'sa',
       ),
     );
     // 开场那次不带条件的全量必须仍然不发——它才是那 13.4 MB。
     expect(
       host.calls.filter(
-        (item) => item.method === 'library.search-all' && item.params?.sessionId === undefined,
+        (item) =>
+          item.method === 'plugin.call' &&
+          item.params?.method === 'library.search-all' &&
+          (item.params.params as Record<string, unknown> | undefined)?.sessionId === undefined,
       ),
     ).toEqual([]);
   });

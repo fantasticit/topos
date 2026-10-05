@@ -131,12 +131,17 @@ describe('几组能力接到了宿主上', () => {
     await user.click(
       document.querySelector('[data-preview-id="report"] [aria-label="打开文件位置"]')!,
     );
-    await waitUntil(() => host.calls.some((one) => one.method === 'library.reveal'));
+    await waitUntil(() =>
+      host.calls.some(
+        (one) => one.method === 'plugin.call' && one.params?.method === 'library.reveal',
+      ),
+    );
 
-    expect(host.calls.find((one) => one.method === 'library.reveal')?.params).toEqual({
-      id: 'report',
-      workspaceId: 'main',
-    });
+    expect(
+      host.calls.find(
+        (one) => one.method === 'plugin.call' && one.params?.method === 'library.reveal',
+      )?.params?.params,
+    ).toEqual({ id: 'report', workspaceId: 'main' });
   });
 
   it('资料库切类型会再问一句 library.search-all，带着 kind', async () => {
@@ -146,22 +151,29 @@ describe('几组能力接到了宿主上', () => {
     });
     render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
     await waitUntil(() => document.querySelector('[data-host="up"]') !== null);
-    await waitUntil(() => host.calls.some((one) => one.method === 'library.search-all'));
+    await waitUntil(() =>
+      host.calls.some(
+        (one) => one.method === 'plugin.call' && one.params?.method === 'library.search-all',
+      ),
+    );
 
     await user.click(document.querySelector('[data-library-kind-filter] [role="combobox"]')!);
     await user.click(document.querySelector('[data-kind-option="image"]')!);
     await waitUntil(() =>
       host.calls.some(
         (one) =>
-          one.method === 'library.search-all' &&
-          one.params !== undefined &&
-          one.params.kind === 'image',
+          one.method === 'plugin.call' &&
+          one.params?.method === 'library.search-all' &&
+          (one.params.params as Record<string, unknown> | undefined)?.kind === 'image',
       ),
     );
 
     expect(
       host.calls.filter(
-        (one) => one.method === 'library.search-all' && one.params?.kind === 'image',
+        (one) =>
+          one.method === 'plugin.call' &&
+          one.params?.method === 'library.search-all' &&
+          (one.params.params as Record<string, unknown> | undefined)?.kind === 'image',
       ),
     ).toHaveLength(1);
   });
@@ -175,9 +187,17 @@ describe('几组能力接到了宿主上', () => {
     await waitUntil(() => document.querySelector('[data-library-id="gone"]') !== null);
 
     await user.click(document.querySelector('[data-library-id="gone"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'library.explain'));
+    await waitUntil(() =>
+      host.calls.some(
+        (one) => one.method === 'plugin.call' && one.params?.method === 'library.explain',
+      ),
+    );
 
-    expect(host.calls.find((one) => one.method === 'library.explain')?.params?.id).toBe('gone');
+    expect(
+      host.calls.find(
+        (one) => one.method === 'plugin.call' && one.params?.method === 'library.explain',
+      )?.params?.params,
+    ).toMatchObject({ id: 'gone' });
   });
 
   it('侧栏点归档会问一句 session.archive', async () => {

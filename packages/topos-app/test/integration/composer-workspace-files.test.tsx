@@ -128,7 +128,7 @@ describe('工作区文件进 @ 选择器', () => {
     });
     const original = host.call.bind(host);
     host.call = async (method, params) => {
-      if (method === 'library.search-all') {
+      if (method === 'plugin.call' && params?.method === 'library.search-all') {
         return [
           {
             id: 'a-other',

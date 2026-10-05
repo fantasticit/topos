@@ -1,0 +1,69 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import type { ExpertSource, WorkspaceContext } from '@topos/core';
+import { pluginPromptFlag } from '@topos/core';
+import type { PluginRegistrar, PluginRunContribution } from '@topos/plugin-node-api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import plugin, {
+  WORKFLOW_CONFIG_KEY,
+  WORKFLOW_PLUGIN_ID,
+  WORKFLOW_PROMPT_FLAG,
+  type WorkflowToolExtensionOptions,
+} from '@/plugin.js';
+
+const roots: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
+
+async function runContributionOf(): Promise<PluginRunContribution> {
+  let contribution: PluginRunContribution | undefined;
+  const registrar = {
+    register: vi.fn((kind: string, id: string, value: unknown) => {
+      if (kind === 'run' && id === 'workflow-runtime') {
+        contribution = value as PluginRunContribution;
+      }
+      return { revoke: vi.fn() };
+    }),
+  } as unknown as PluginRegistrar;
+  await plugin.activate(registrar);
+  if (contribution === undefined) {
+    throw new Error('Workflow 未注册运行贡献。');
+  }
+  return contribution;
+}
+
+describe('Workflow 运行贡献', () => {
+  it('使用真实插件 identity 派生标准提示词 flag', () => {
+    expect(WORKFLOW_PLUGIN_ID).toBe('@topos/plugin-workflow');
+    expect(WORKFLOW_PROMPT_FLAG).toBe(pluginPromptFlag(WORKFLOW_PLUGIN_ID));
+  });
+
+  it('从本轮 workspace 路径物化可读取的流程 source', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'topos-workflow-run-'));
+    roots.push(root);
+    const workflows = path.join(root, 'workflows');
+    await mkdir(path.join(workflows, 'release'), { recursive: true });
+    await writeFile(
+      path.join(workflows, 'release', 'WORKFLOW.md'),
+      '---\nname: release\ndescription: 发布检查\nwhenToUse: 准备发布时\n---\n\n# 发布检查\n\n## 构建\n',
+      'utf8',
+    );
+    const contribution = await runContributionOf();
+    const materialized = await contribution.materialize({
+      workspace: {
+        scope: { paths: { workflows } },
+      } as unknown as WorkspaceContext,
+      experts: { list: async () => [], get: async () => undefined } as unknown as ExpertSource,
+      expertPackages: [],
+    });
+    const config = materialized.extensions?.[WORKFLOW_CONFIG_KEY] as
+      WorkflowToolExtensionOptions | undefined;
+
+    expect((await config?.source.list())?.map((item) => item.name)).toEqual(['release']);
+  });
+});

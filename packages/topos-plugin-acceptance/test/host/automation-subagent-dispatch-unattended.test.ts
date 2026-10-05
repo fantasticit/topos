@@ -25,7 +25,7 @@
  * 外加一条**负控制**：交互式提交那条路一个字都不许变，那道题照旧摆到人面前。少了它，
  * 上面三条在"确认闸被整块拆掉"时同样全绿——那样它守的就不是这一档。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { SUBAGENT_DISPATCH_CHOICES } from '@topos/plugin-subagent';
@@ -38,7 +38,37 @@ import type { ToposHost } from '@/host.js';
 import { createPluginPlatformContext } from '@/plugin-platform-context.js';
 import type { AgentEnvelope } from '@/types.js';
 
-import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+import { openWorkspace, provisionModel, withHost as platformWithHost } from '@host-test/support.js';
+
+import {
+  startOfficialPluginRuntimeFixture,
+  type OfficialPluginRuntimeFixture,
+} from '../fixtures/official-plugin-runtime.js';
+
+let plugins: OfficialPluginRuntimeFixture;
+
+beforeAll(async () => {
+  plugins = await startOfficialPluginRuntimeFixture(
+    new Set(['@topos/plugin-subagent', '@topos/plugin-work']),
+  );
+});
+
+afterAll(async () => {
+  await plugins?.dispose();
+});
+
+type TestHostOptions = NonNullable<Parameters<typeof platformWithHost>[1]>;
+
+function withHost<T>(
+  run: (host: ToposHost, home: string) => Promise<T>,
+  options: TestHostOptions = {},
+): Promise<T> {
+  return platformWithHost(run, {
+    ...options,
+    pluginCatalog: plugins.host.catalog,
+    pluginContributions: plugins.host.registry,
+  });
+}
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -198,6 +228,7 @@ describe('无人值守的运行派子代理', () => {
 
         // 一条请求帧都没有：这台机器上从头到尾没有过一个能回答的人。
         expect(watched.askedIds).toEqual([]);
+        expect(transport.requests[0]?.tools?.map((tool) => tool.name)).toContain('subagent_start');
         const settled = dispatchResultOf(transport.requests);
         // 先证明那次调用真的回来过：找不到的话下面那条会对着 `undefined` 成立。
         expect(settled).not.toBe(undefined);

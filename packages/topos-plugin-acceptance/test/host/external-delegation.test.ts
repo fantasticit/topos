@@ -83,6 +83,9 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
     const task = (await runtime.listTasks('owner'))[0]!;
     expect(task.status).toBe('running');
     await writeFile(path.join(fixture.project, 'release'), '');
+    await expect
+      .poll(async () => (await runtime.listTasks('owner'))[0]?.status, { timeout: 10000 })
+      .toBe('completed');
     expect((await runtime.waitTask(task.id, 'owner')).status).toBe('completed');
     expect((await runtime.readInbox('owner', 'workspace')).length).toBe(1);
     await host.submit('owner', '读取结果', 'danger-full-access');

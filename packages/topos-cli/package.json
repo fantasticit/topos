@@ -42,7 +42,6 @@
     "@topos/plugin-memory": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-workflow": "workspace:*",
     "@topos/plugin-work": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-team": "workspace:*",
@@ -52,6 +51,7 @@
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {
+    "@topos/plugin-workflow": "workspace:*",
     "@types/node": "^22.7.4",
     "@types/react": "^19.2.0",
     "@typescript-eslint/eslint-plugin": "^8.8.0",

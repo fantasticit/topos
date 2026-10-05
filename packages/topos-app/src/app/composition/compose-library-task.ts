@@ -3,6 +3,7 @@ import type { LiveAction } from './live-state.js';
 import { startSession } from '@/features/conversation/data/index.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { callPluginControl } from '@/platform/host/plugin-control.js';
 import { serializeMention } from '@/shared/lib/mention.js';
 
 /** 文件准备与创建失败均留在文件页，只有新会话建立成功才消费引用。 */
@@ -30,7 +31,7 @@ export async function composeLibraryTask(
     if (row.workspaceId === undefined || row.status === 'cleaned') {
       throw new Error(`${row.name} 已不可用，请刷新文件列表后重试。`);
     }
-    const saved = await bridge.call('library.attach', {
+    const saved = await callPluginControl(bridge, 'library.attach', {
       id: row.id,
       workspaceId: row.workspaceId,
       targetWorkspaceId: target,

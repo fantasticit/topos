@@ -21,24 +21,25 @@ import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 
-import { publishFromSession, withHost } from './support.js';
+import { artifactControlRequest, withArtifactHost } from './artifact-control-fixture.js';
+import { publishFromSession } from './support.js';
 
 /** 照客户端真正走的那条路问一次。 */
 async function searchAll(
-  host: Parameters<Parameters<typeof withHost>[0]>[0],
+  host: Parameters<Parameters<typeof withArtifactHost>[0]>[0],
   params?: Record<string, unknown>,
 ): Promise<readonly { readonly name: string }[]> {
-  const response = await dispatchControl(host, {
-    jsonrpc: '2.0',
-    id: '1',
-    method: 'library.search-all',
-    ...(params === undefined ? {} : { params }),
-  });
+  const response = await dispatchControl(
+    host,
+    params === undefined
+      ? artifactControlRequest('1', 'library.search-all')
+      : artifactControlRequest('1', 'library.search-all', params),
+  );
   // 这一档回的是**信封**（行 + 总数）：截断之后界面要说得出"其实有多少件"。
   return (response as { result: { items: readonly { name: string }[] } }).result.items;
 }
 
-async function seed(host: Parameters<Parameters<typeof withHost>[0]>[0]): Promise<void> {
+async function seed(host: Parameters<Parameters<typeof withArtifactHost>[0]>[0]): Promise<void> {
   await host.createWorkspace('w1', 'w1');
   await publishFromSession(host, 'w1', 'a-甲.md', 'session-a');
   await publishFromSession(host, 'w1', 'a-乙.md', 'session-a');
@@ -54,7 +55,7 @@ describe('按会话检索产物', () => {
    * 后者本来就是绿的，测它证明不了客户端带上参数会不会有用。
    */
   it('只答这条会话产出的那些', async () => {
-    await withHost(async (host) => {
+    await withArtifactHost(async (host) => {
       await seed(host);
 
       const found = await searchAll(host, { sessionId: 'session-a' });
@@ -64,7 +65,7 @@ describe('按会话检索产物', () => {
   });
 
   it('不给会话就照旧答全部——总览那一页要的正是这一份', async () => {
-    await withHost(async (host) => {
+    await withArtifactHost(async (host) => {
       await seed(host);
 
       expect(await searchAll(host)).toHaveLength(3);
@@ -72,7 +73,7 @@ describe('按会话检索产物', () => {
   });
 
   it('会话与类别一起给时两条都算数', async () => {
-    await withHost(async (host) => {
+    await withArtifactHost(async (host) => {
       await seed(host);
 
       const found = await searchAll(host, { sessionId: 'session-a', kind: 'image' });

@@ -3,8 +3,40 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { RpcError } from '@/platform/host/rpc-client.js';
 
 function rejectRemovedLegacyMethod(method: string): void {
-  if (method === 'desktop.pet.list') {
+  if (method === 'desktop.pet.list' || method.startsWith('library.')) {
     throw new RpcError(-32601, 'unknown method', { code: 'UNKNOWN_METHOD' });
+  }
+}
+
+const ARTIFACT_CONTROLS = [
+  'library.search',
+  'library.search-all',
+  'library.reveal',
+  'library.delete',
+  'library.explain',
+  'library.retrieve',
+  'library.thumbnail',
+  'library.attach',
+];
+
+const FAKE_PLUGINS = [
+  { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
+  { id: 'fixture.artifact', controls: ARTIFACT_CONTROLS },
+];
+
+function assertPluginControlOwner(params: Record<string, unknown> | undefined): void {
+  const method = params?.method;
+  const owners =
+    typeof method === 'string'
+      ? FAKE_PLUGINS.filter((plugin) => plugin.controls.includes(method))
+      : [];
+  if (owners.length === 0) {
+    return;
+  }
+  if (owners.length !== 1 || params?.pluginId !== owners[0]?.id) {
+    throw new RpcError(-32602, 'invalid plugin control owner', {
+      code: 'PLUGIN_CONTROL_OWNER_MISMATCH',
+    });
   }
 }
 
@@ -46,13 +78,17 @@ export function createFakeHost(): HostBridge & {
         return [];
       }
       if (method === 'plugin.list') {
-        return [{ id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] }];
+        return FAKE_PLUGINS;
       }
-      if (method === 'plugin.call' && params?.method === 'desktop-pet.pets.list') {
-        return [];
-      }
-      if (method === 'library.search' || method === 'library.search-all') {
-        return [];
+      if (method === 'plugin.call') {
+        assertPluginControlOwner(params);
+        if (
+          params?.method === 'desktop-pet.pets.list' ||
+          params?.method === 'library.search' ||
+          params?.method === 'library.search-all'
+        ) {
+          return [];
+        }
       }
       if (method === 'model.list') {
         return { currentId: null, profiles: [] };

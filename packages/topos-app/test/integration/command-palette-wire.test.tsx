@@ -17,8 +17,18 @@ const SESSIONS = [
 ];
 
 function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
-  const call = vi.fn(async (method: string) => {
-    if (method === 'library.search' && options.searchFails === true) {
+  const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    if (method === 'plugin.list') {
+      return [
+        {
+          id: 'fixture.artifact',
+          controls: ['library.search', 'library.search-all', 'library.retrieve', 'library.reveal'],
+        },
+      ];
+    }
+    const controlMethod =
+      method === 'plugin.call' && typeof params?.method === 'string' ? params.method : method;
+    if (controlMethod === 'library.search' && options.searchFails === true) {
       throw new Error('后台服务未响应');
     }
     if (method === 'session.list') {
@@ -34,10 +44,10 @@ function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
     if (method === 'model.list') {
       return { currentId: null, profiles: [] };
     }
-    if (method === 'library.search') {
+    if (controlMethod === 'library.search') {
       /*
-       * **按宿主的真实形状答：单空间那一档不带 `workspaceId`**
-       *（`library-rpc.ts` 的 `artifactRowOf` 不写这个字段）。界面要自己把出处盖上，
+       * **按 Artifact owner 的 control 契约答：单空间那一档不带 `workspaceId`**。
+       * 界面要自己把出处盖上，
        * 否则整批被范围过滤静默滤掉——这条用例守的就是那一下。
        */
       return [
@@ -53,7 +63,7 @@ function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
         },
       ];
     }
-    if (method === 'library.retrieve') {
+    if (controlMethod === 'library.retrieve') {
       /*
        * **别用 `btoa` 编中文**：它只吃 Latin-1，遇到中文抛 `InvalidCharacterError`，
        * 而这一条异常会被取内容那一路的 `void` 吞掉——面板收起、预览不出现、零报错。
@@ -67,7 +77,7 @@ function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
        */
       return { mediaType: 'application/octet-stream', bytes: btoa('# calibration') };
     }
-    if (method === 'library.search-all') {
+    if (controlMethod === 'library.search-all') {
       // 跨工作区那一档：宿主**会**写出处，界面要原样用它（别拿当前工作区去查）。
       return [
         {
@@ -138,7 +148,11 @@ it('面板打开时把当前工作区的产物拉进来——「我的文件」�
   fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
 
   await waitFor(() =>
-    expect(bridge.call).toHaveBeenCalledWith('library.search', { workspaceId: 'w' }),
+    expect(bridge.call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: 'fixture.artifact',
+      method: 'library.search',
+      params: { workspaceId: 'w' },
+    }),
   );
 
   /*
@@ -206,7 +220,10 @@ it('动作表里那条「打开预览」按下去出的是预览，不是在文�
    * 出过一次；这一格守的是文件那一档别再出第二次。
    */
   await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
-  expect(bridge.call).not.toHaveBeenCalledWith('library.reveal', expect.anything());
+  expect(bridge.call).not.toHaveBeenCalledWith(
+    'plugin.call',
+    expect.objectContaining({ method: 'library.reveal' }),
+  );
 });
 
 it('别处工作区的文件，取内容时也把出处一起交出去', async () => {
@@ -233,9 +250,10 @@ it('别处工作区的文件，取内容时也把出处一起交出去', async (
    * 就收不到 `w-2`。夹具里那件文件在别处、当前工作区是 `w`——两个不同，才有区分力。
    */
   await waitFor(() =>
-    expect(bridge.call).toHaveBeenCalledWith('library.retrieve', {
-      id: 'a9',
-      workspaceId: 'w-2',
+    expect(bridge.call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: 'fixture.artifact',
+      method: 'library.retrieve',
+      params: { id: 'a9', workspaceId: 'w-2' },
     }),
   );
 });
@@ -281,7 +299,11 @@ it('别处工作区的文件，定位时把出处一起交出去', async () => {
    * 才守得住"出处真的传下去了"。
    */
   await waitFor(() =>
-    expect(bridge.call).toHaveBeenCalledWith('library.reveal', { id: 'a9', workspaceId: 'w-2' }),
+    expect(bridge.call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: 'fixture.artifact',
+      method: 'library.reveal',
+      params: { id: 'a9', workspaceId: 'w-2' },
+    }),
   );
 });
 

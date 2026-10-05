@@ -54,8 +54,11 @@ export {
 
 export {
   WORKFLOW_PLUGIN_ID,
+  WORKFLOW_COMMAND_ID,
   WORKFLOW_CONFIG_KEY,
+  WORKFLOW_PROMPT_ID,
   WORKFLOW_PROMPT_FLAG,
+  workflowRunContribution,
   workflowToolExtension,
   type WorkflowToolExtensionOptions,
 } from './plugin.js';
