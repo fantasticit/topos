@@ -4,6 +4,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     alias: {
+      '@topos/core/observability': path.resolve(
+        __dirname,
+        '../topos-core/src/observability/index.ts',
+      ),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/plugin-node-api/node': path.resolve(
         __dirname,

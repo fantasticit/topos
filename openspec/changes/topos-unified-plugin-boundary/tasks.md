@@ -545,6 +545,13 @@
         8 个 owner、28 件工具精确缩到 7 个 owner、22 件工具。无 receipt 的旧裸 v1 记录仍依赖 UI 六项
         legacy fallback；External Agent 没有专用参数 summary，App 的专用事件/replay reducer 与其余平台
         runtime/UI 债务仍未迁出，因此 3.11d、4.6a、4.6b、7.11 与 9.2 均保持未完成。
+  - [x] `topos.external-agent.message/result` 的会话观察回放已迁入 owner event descriptor；两类事件只从
+        冻结事件读取模型实际消费的 `payload.text`，不再把任务标识、展示文本或其它结构字段带入 replay。
+        插件手工模型投影删除了进程全局 `replayPayload` 注册副作用；真实 Host catalog Wire 覆盖 owner
+        缺席、激活与撤销，并以字段 denylist 防止私有载荷泄漏。删除 descriptor 的 `replayEntry` 使 Wire
+        精确红 1 条，改读 `bodyText` 使 owner projector 精确红 1 条，恢复全局注册使包内回归精确红 1 条；
+        三次逐字节还原后源码哈希一致。冻结事件字节未改；Host 历史/展示恢复、CLI replay、App transcript、
+        trajectory 静态事件解释，以及模型投影的手工生命周期仍待迁出，因此 4.10a 与 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

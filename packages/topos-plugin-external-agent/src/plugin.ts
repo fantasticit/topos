@@ -8,6 +8,7 @@ import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { EXTERNAL_MESSAGE_EVENT } from './conversation-message.js';
 import { EXTERNAL_RESULT_EVENT, projectExternalResult } from './delivery.js';
+import { externalAgentReplayEntry } from './event-replay.js';
 import { externalAgentExtension, externalPromptDir } from './runtime.js';
 import { externalAgentInputTransform } from './input-transform.js';
 import { createExternalPluginLifecycle } from './plugin-lifecycle.js';
@@ -40,8 +41,12 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('tool', toolId, agent);
     }
     registrar.register('prompt', 'external-agent', externalPromptDir());
-    registrar.register('event', EXTERNAL_MESSAGE_EVENT, projectExternalResult);
-    registrar.register('event', EXTERNAL_RESULT_EVENT, projectExternalResult);
+    const externalEvent = Object.freeze({
+      project: projectExternalResult,
+      replayEntry: externalAgentReplayEntry,
+    });
+    registrar.register('event', EXTERNAL_MESSAGE_EVENT, externalEvent);
+    registrar.register('event', EXTERNAL_RESULT_EVENT, externalEvent);
     registrar.register('interceptor', EXTERNAL_AGENT_NAMESPACE, agent);
     registrar.register('input-transform', 'external-agent-mention', externalAgentInputTransform);
     registrar.register('lifecycle', 'external-runtime', lifecycle.contribution);

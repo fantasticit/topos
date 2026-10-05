@@ -25,5 +25,27 @@ describe('外部 Agent 插件入口', () => {
       ['consumed-slot', '@topos/plugin-work.executors'],
       ['cli-command', 'external-agent'],
     ]);
+
+    for (const eventType of ['topos.external-agent.message', 'topos.external-agent.result']) {
+      const descriptor = register.mock.calls.find(
+        (call) => call[0] === 'event' && call[1] === eventType,
+      )?.[2] as {
+        project(value: unknown): unknown;
+        replayEntry(value: unknown): unknown;
+      };
+      expect(descriptor.project).toBeTypeOf('function');
+      expect(
+        descriptor.replayEntry({
+          type: 'extension',
+          extType: eventType,
+          payload: { text: '只暴露模型已读正文', taskId: 'private-task' },
+        }),
+      ).toEqual({
+        kind: 'other',
+        eventType: 'extension',
+        extType: eventType,
+        extensionPayload: { text: '只暴露模型已读正文' },
+      });
+    }
   });
 });

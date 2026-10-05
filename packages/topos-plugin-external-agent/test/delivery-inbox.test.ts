@@ -191,7 +191,7 @@ describe('结论的模型可见投影注册', () => {
     expect(modelVisibleKeys().filter((key) => key === EXTERNAL_RESULT_EVENT)).toHaveLength(1);
   });
 
-  it('模型可见的外部消息同时登记最小重放正文，不向观察面透传私有载荷', () => {
+  it('手工模型投影不再向进程全局注册观察回放解析器', () => {
     registerExternalProjection();
 
     expect(
@@ -200,13 +200,13 @@ describe('结论的模型可见投影注册', () => {
         extType: EXTERNAL_MESSAGE_EVENT,
         payload: { text: '外部消息', instructionId: 'private-message-id' },
       }),
-    ).toEqual({ text: '外部消息' });
+    ).toBeUndefined();
     expect(
       extensionReplayPayloadOf({
         type: 'extension',
         extType: EXTERNAL_RESULT_EVENT,
         payload: { text: '外部结论', instructionId: 'private-result-id' },
       }),
-    ).toEqual({ text: '外部结论' });
+    ).toBeUndefined();
   });
 });

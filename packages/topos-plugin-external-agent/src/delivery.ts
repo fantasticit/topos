@@ -1,7 +1,6 @@
 import { workspacePrefix, scopeKey } from './scope.js';
 import type { SessionLog } from '@topos/core';
 import {
-  registerExtensionReplayPayload,
   modelVisibleKeys,
   registerModelVisibleEvent,
   type ExtensionEvent,
@@ -36,21 +35,6 @@ export function projectExternalResult(event: ExtensionEvent): Projection {
   };
 }
 
-let replayPayloadsRegistered = false;
-
-function registerExternalReplayPayloads(): void {
-  if (replayPayloadsRegistered) {
-    return;
-  }
-  const replayText = (event: ExtensionEvent) => {
-    const text = event.payload.text;
-    return typeof text === 'string' ? { text } : undefined;
-  };
-  registerExtensionReplayPayload(EXTERNAL_MESSAGE_EVENT, replayText);
-  registerExtensionReplayPayload(EXTERNAL_RESULT_EVENT, replayText);
-  replayPayloadsRegistered = true;
-}
-
 export function registerExternalProjection(): void {
   if (!modelVisibleKeys().includes(EXTERNAL_MESSAGE_EVENT)) {
     registerModelVisibleEvent(EXTERNAL_MESSAGE_EVENT, projectExternalResult);
@@ -58,7 +42,6 @@ export function registerExternalProjection(): void {
   if (!modelVisibleKeys().includes(EXTERNAL_RESULT_EVENT)) {
     registerModelVisibleEvent(EXTERNAL_RESULT_EVENT, projectExternalResult);
   }
-  registerExternalReplayPayloads();
 }
 
 export async function deliverExternalInbox(
