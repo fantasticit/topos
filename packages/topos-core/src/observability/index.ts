@@ -10,6 +10,8 @@ export { emptyStats, foldStats, mergeStats, rankOf, totalOf } from './stats.js';
 export { inspectRun } from './inspect.js';
 export {
   foldSessionReplay,
+  isReplayProjectionConflictError,
+  ReplayProjectionConflictError,
   type EventReplayEntryProjector,
   type ExtensionReplayPayloadProjector,
 } from './replay.js';

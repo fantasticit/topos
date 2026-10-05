@@ -233,9 +233,16 @@ describe('插件激活事务', () => {
     const second = await activatePlugin(request('@scope/second-plugin'));
 
     const snapshot = capturePluginEventReplayEntrySnapshot(registry);
-    expect(() => snapshot({ type: 'session.notice', level: 'info', message: '源事件' })).toThrow(
-      PluginEventReplayOwnerConflictError,
-    );
+    expect(() =>
+      foldSessionReplay(
+        [
+          { seq: 1, value: { type: 'run.model', runId: 'r1', model: 'demo' } },
+          { seq: 2, value: { type: 'session.notice', level: 'info', message: '源事件' } },
+        ],
+        undefined,
+        snapshot,
+      ),
+    ).toThrow(PluginEventReplayOwnerConflictError);
 
     await second.revoke();
     await first.revoke();

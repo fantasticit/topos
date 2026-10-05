@@ -55,6 +55,29 @@ export type ExtensionReplayPayloadProjector = (
 /** 已声明 owner 把原生会话事件投成现有闭合回放条目；平台负责补齐日志身份。 */
 export type EventReplayEntryProjector = (event: SessionEvent) => ReplayEntryContent | undefined;
 
+/** owner 选择本身不可信时必须终止回放，不能伪装成普通 projector 故障后静默降级。 */
+export class ReplayProjectionConflictError extends Error {
+  readonly code = 'REPLAY_PROJECTION_CONFLICT' as const;
+  readonly eventType: string;
+
+  constructor(eventType: string, message = `事件回放类型 ${eventType} 的 owner 存在冲突。`) {
+    super(message);
+    this.name = 'ReplayProjectionConflictError';
+    this.eventType = eventType;
+  }
+}
+
+/** 跨包识别 fail-closed 冲突，不依赖 Core 反向导入具体插件运行时。 */
+export function isReplayProjectionConflictError(
+  error: unknown,
+): error is ReplayProjectionConflictError {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as Readonly<Record<string, unknown>>).code === 'REPLAY_PROJECTION_CONFLICT'
+  );
+}
+
 /** 一块：从上一块结束之后到这次运行收场为止。`segment` 是严格按 D3 划的那一段。 */
 interface Block {
   readonly runId?: string;
@@ -319,7 +342,10 @@ function entryOf(
     if (projected !== undefined) {
       return { ...projected, ...base } as ReplayEntry;
     }
-  } catch {
+  } catch (error) {
+    if (isReplayProjectionConflictError(error)) {
+      throw error;
+    }
     // owner 投影失败不得吞掉日志事实；下面按平台已知语义或中性逃生舱继续。
   }
   switch (event.type) {

@@ -1,17 +1,17 @@
 import type { SessionEvent } from '@topos/core';
-import type { EventReplayEntryProjector, ReplayEntryContent } from '@topos/core/observability';
+import {
+  ReplayProjectionConflictError,
+  type EventReplayEntryProjector,
+  type ReplayEntryContent,
+} from '@topos/core/observability';
 
 import { capturePluginContributionGenerationSnapshot } from './contribution-generation-snapshot.js';
 import type { PluginContributionRegistry } from './contribution-registry.js';
 
-export class PluginEventReplayOwnerConflictError extends Error {
-  readonly code = 'PLUGIN_EVENT_REPLAY_OWNER_CONFLICT' as const;
-  readonly eventType: string;
-
+export class PluginEventReplayOwnerConflictError extends ReplayProjectionConflictError {
   constructor(eventType: string) {
-    super(`事件回放类型 ${eventType} 同时存在多个活动 owner，无法安全选择。`);
+    super(eventType, `事件回放类型 ${eventType} 同时存在多个活动 owner，无法安全选择。`);
     this.name = 'PluginEventReplayOwnerConflictError';
-    this.eventType = eventType;
   }
 }
 
