@@ -118,11 +118,10 @@ receipt/replay Wire 这些边界切片没有把任何待迁插件整包关闭，
   shellDialect，违例逆序回滚且错误不含凭据值。Core compat、Host 工作项 RPC/运行胶水、App 表现层与 Team
   其余平台领域实现仍未迁完，故 Work 与 Team 两行继续保持“待迁出”。
 - Work 观察回放 owner 化：`work.injected` 的事件贡献在同一 manifest 声明下同时登记模型投影与
-  `replayEntry`，owner 逐字段搬运已持久化的 `text/workIds`；Core 删除事件名专用 switch，owner 缺席时
-  沿统一逃生舱保留为 `other`。独立验收以真实 Work catalog 和同一份持久日志验证 active owner 输出
-  `work`，runtime revoke 后立即降级为 `other`。删除 descriptor 的 `replayEntry` 与丢弃 `workIds` 两个
-  手工变异分别精确杀死 1 条目标用例，SHA-256 复核逐字节恢复。冻结 v1 事件类型/codec、Host RPC/运行
-  胶水、App 转录/活动及平台测试仍未迁完，故 Work 行继续保持“待迁出”。
+  `replayEntry`，owner 与 Core canonical fallback 逐字段等价。2.3a/3.11b 的签名 ownership proof 与受信
+  compat capsule 尚未落地，因此 Core 对裸 v1 历史优先解释，manifest 自报 owner 不得覆盖；空 catalog、
+  active 与 revoke 后均保持结构化 `work`。fallback 只在完整 proof 导入后删除。冻结 v1 事件类型/codec、
+  Host RPC/运行胶水、App 转录/活动及平台测试仍未迁完，故 Work 行继续保持“待迁出”。
 - Workflow CLI 命令归 owner：插件 manifest 声明 `cliCommands` 并注册 `cli-command`，`list/show` 的 argv、
   help、诊断和工作区读取均在插件包内；CLI 删除具体命令分支，只枚举启用且已注册的通用命令贡献。目录名、
   正文文件名与路径派生由 `@topos/plugin-workflow/node` 统一提供，运行贡献和 CLI 命令都从
@@ -135,12 +134,13 @@ receipt/replay Wire 这些边界切片没有把任何待迁插件整包关闭，
 - Memory 控制面归 owner：九个 `memory.*` 方法由插件 control 注册，App 按 manifest 发现所有者后只走
   `plugin.call`；Host 删除 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时覆盖九个方法及
   旧方法 `UNKNOWN_METHOD`；模型端口、后台整理、持久化组合、投影与界面仍未迁完。
-- Memory 事件回放归 owner：`memory.injected` 与 `topos.memory.context` 同时由 Memory
-  manifest/event contribution 声明 `replayEntry`，Core 不再解释旧事件，当前快照也不再注册进程全局
-  `replayPayload`。真实 Host catalog Wire 用同一日志验证 absent/active/revoke；active 仅暴露
+- Memory 事件回放边界：`memory.injected` 与 `topos.memory.context` 同时由 Memory
+  manifest/event contribution 声明 `replayEntry`，当前快照不再注册进程全局 `replayPayload`。其中裸 v1
+  `memory.injected` 在签名 ownership proof 与受信 compat capsule 落地前仍由 Core canonical fallback
+  优先解释，空 catalog、active 与 revoke 后结构不变；扩展事件只在 active 时暴露
   `records[].text/degraded`，查询、标识、修订、来源、理由、预算与检索证据均有 denylist。
-  删除当前事件 projector 与恢复 Core 旧 switch 的两项手工变异均精确令 1 条 Wire 变红，
-  逐字节还原后通过。冻结类型/codec与 App/Trajectory 呈现属于后续独立切片，本行仍待迁出。
+  Core fallback 待 2.3a/3.11b 完整落地后删除。冻结类型/codec与 App/Trajectory 呈现属于后续独立切片，
+  本行仍待迁出。
 - 公共入口副作用收口：Artifact、Context、Memory、Subagent、Team 的根入口均不再注册 core
   全局投影或拦截器；行为只由统一 catalog 激活事务登记并撤销，包内行为用例则由各自测试
   组合根显式装配。plugin-runtime 同时支持带 `project`/`replayPayload` 的事件贡献并按事务
@@ -261,25 +261,16 @@ receipt/replay Wire 这些边界切片没有把任何待迁插件整包关闭，
   App 的两个 Context 专用 ReplayEntry kind 与 installed manifest 的签名 native-event ownership proof 尚未
   完成，因此 Context 行仍为“待迁出”。
 - Subagent 原生事件回放纵切：`subagent.report` 的模型投影与观察回放投影由同一 owner event descriptor
-  注册，Core 的 observability replay fold 不再按事件名解释 `text/subagentId/status/expert`。独立 Host Wire
-  用真实发行 catalog 与持久会话日志验证空 catalog 回落 `other`、active generation 生成
-  `subagent-report`，以及撤销后同一日志重新回落 `other`；结构化 `locator` 不复制进诊断 DTO，但事件正文
-  里已经持久化的 locator 文本逐字保留。删除 descriptor 的 `replayEntry` 后
-  `plugin-entry.test.ts` 1/1 精确变红；临时恢复 Core observability 旁路后 Acceptance 目标 Wire 1/1
-  精确变红。恢复后 `plugin.ts` 与 Core `replay.ts` 的 SHA-256 分别为
-  `873a5b0a7ddd4e2773bcfd081b9ccd35cc907d99736dafcc0c8b732369026a55`、
-  `d3b50d112846bfc3f1c05f95dbddd2ab19d2a439f3d9ead8181b76fd75cfa8f2`。冻结 v1 event 类型、Core
-  会话→AgentEvent 重放投影、Host 会话胶水与 App 专用展示仍未迁出，因此 Subagent 行与 task 6.2
-  保持未关闭。
+  注册并与 Core canonical fallback 等价；结构化 `locator` 不复制进诊断 DTO，但事件正文里已经持久化的
+  locator 文本逐字保留。2.3a/3.11b 尚未建立签名 ownership proof，故 Core 对裸 v1 历史优先解释，
+  空 catalog、active、撤销与错误 owner 投影均保持同一 `subagent-report`，fallback 待受信 compat capsule
+  导入后删除。冻结 v1 event 类型、Core 会话→AgentEvent 重放投影、Host 会话胶水与 App 专用展示仍未
+  迁出，因此 Subagent 行与 task 6.2 保持未关闭。
 - Team 原生事件回放纵切：`member.wakeup` 的模型投影与观察回放投影由同一 owner event descriptor 注册，
-  Core 的 observability replay fold 不再解释 `text/member/workItemId/status`。独立 Host Wire 用真实发行
-  catalog 与持久会话日志验证空 catalog 回落 `other`、active generation 生成 `member-wakeup`，以及撤销后
-  同一日志重新回落 `other`。删除 descriptor 的 `replayEntry` 后 `plugin-entry.test.ts` 1/1 精确变红；
-  临时恢复 Core observability 旁路后 Acceptance 目标 Wire 1/1 精确变红。恢复后 `plugin.ts` 与 Core
-  `replay.ts` 的 SHA-256 分别为
-  `b3e94827795d5c89921ea1e014ebbd8fe8380cd9e0b71fda9fbd21f049bd6bd3`、
-  `93e5bf1aecdc84818c27123336d4272a3944de175b6621fbeb0b81bc6a86062b`。冻结 member codec、Host
-  team/session/RPC/executor 与 App 实时成员展示仍未迁出，因此 Team 行与 task 6.3 保持未关闭。
+  并与 Core canonical fallback 等价。2.3a/3.11b 尚未建立签名 ownership proof，故 Core 对裸 v1 历史
+  优先解释，空 catalog、active、撤销与错误 owner 投影均保持同一 `member-wakeup`；fallback 待受信
+  compat capsule 导入后删除。冻结 member codec、Host team/session/RPC/executor 与 App 实时成员展示仍未
+  迁出，因此 Team 行与 task 6.3 保持未关闭。
 - Automation CLI 纵切：插件 manifest 升到协议 1.1 并声明 `automation`，动作闭集、argv 解析、
   五个命令行为、格式化与健康探针全部归回插件；CLI 删除专用参数联合、帮助正文、分派分支、
   三个包装模块、运行装配、测试 alias、依赖与依赖审计白名单。插件的通用 tool extension 在

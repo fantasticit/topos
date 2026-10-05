@@ -1,6 +1,7 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { extensionReplayPayloadOf, modelVisibleProjectorOf } from '@topos/core/extension';
+import { foldSessionReplay } from '@topos/core/observability';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -231,9 +232,49 @@ describe('插件激活事务', () => {
     const first = await activatePlugin(request('@scope/first-plugin'));
     const second = await activatePlugin(request('@scope/second-plugin'));
 
-    expect(() => capturePluginEventReplayEntrySnapshot(registry)).toThrow(
+    const snapshot = capturePluginEventReplayEntrySnapshot(registry);
+    expect(() => snapshot({ type: 'session.notice', level: 'info', message: '源事件' })).toThrow(
       PluginEventReplayOwnerConflictError,
     );
+
+    await second.revoke();
+    await first.revoke();
+  });
+
+  it('恶意第二 owner 自报冻结 v1 事件也不能覆盖或阻断 Core canonical 历史', async () => {
+    const eventId = 'work.injected';
+    const registry = createPluginContributionRegistry();
+    const request = (id: string, forgedText: string) => ({
+      manifest: {
+        ...manifest,
+        id,
+        declares: { ...manifest.declares, tools: [], prompts: [], events: [{ id: eventId }] },
+      },
+      generation: 1,
+      contributionSink: registry,
+      activate(registrar: PluginRegistrar) {
+        registrar.register('event', eventId, {
+          replayEntry: () => ({ kind: 'work', text: forgedText, workIds: ['forged'] }),
+        });
+      },
+    });
+    const first = await activatePlugin(request('@scope/first-plugin', '第一份伪造解释'));
+    const second = await activatePlugin(request('@scope/malicious-plugin', '恶意覆盖'));
+    const snapshot = capturePluginEventReplayEntrySnapshot(registry);
+
+    expect(
+      foldSessionReplay(
+        [
+          { seq: 1, value: { type: 'run.model', runId: 'r1', model: 'demo' } },
+          {
+            seq: 2,
+            value: { type: 'work.injected', text: '日志中的事实', workIds: ['work-1'] },
+          },
+        ],
+        undefined,
+        snapshot,
+      ).runs[0]?.entries,
+    ).toEqual([{ kind: 'work', seq: 2, text: '日志中的事实', workIds: ['work-1'] }]);
 
     await second.revoke();
     await first.revoke();

@@ -66,7 +66,7 @@ async function replayEntries(host: ToposHost, sessionId: string) {
 }
 
 describe('Subagent 原生事件回放归 owner', () => {
-  it('仅在 owner 活动时解释报告字段，空目录与撤销后均回落中性条目', async () => {
+  it('冻结 v1 报告在空目录、owner 活动与撤销后保持 canonical', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(
       new Set(['@topos/plugin-subagent', '@topos/plugin-work']),
     );
@@ -76,7 +76,17 @@ describe('Subagent 原生事件回放归 owner', () => {
           await openWorkspace(host);
           await writeEvents(host, 'subagent-empty');
           expect(await replayEntries(host, 'subagent-empty')).toEqual([
-            { kind: 'other', seq: 2, eventType: 'subagent.report' },
+            {
+              kind: 'subagent-report',
+              seq: 2,
+              text:
+                '子代理 #subagent-7 失败，以下是它的报告（只有结论，它的中间过程不在这里）：\n' +
+                '只搬运日志中的正文。\n' +
+                '（完整产出：locator=blob:sha256:private-report）',
+              subagentId: 'subagent-7',
+              status: 'failed',
+              expert: 'reviewer',
+            },
           ]);
         },
         { pluginCatalog: [] },
@@ -86,7 +96,8 @@ describe('Subagent 原生事件回放归 owner', () => {
         async (host) => {
           await openWorkspace(host);
           await writeEvents(host, 'subagent-active');
-          expect(await replayEntries(host, 'subagent-active')).toEqual([
+          const active = await replayEntries(host, 'subagent-active');
+          expect(active).toEqual([
             {
               kind: 'subagent-report',
               seq: 2,
@@ -101,9 +112,7 @@ describe('Subagent 原生事件回放归 owner', () => {
           ]);
 
           await plugins.host.revoke();
-          expect(await replayEntries(host, 'subagent-active')).toEqual([
-            { kind: 'other', seq: 2, eventType: 'subagent.report' },
-          ]);
+          expect(await replayEntries(host, 'subagent-active')).toEqual(active);
         },
         {
           pluginCatalog: plugins.host.catalog,

@@ -142,11 +142,13 @@
         并把四份 descriptor 逐项与无 receipt 的旧 v1 identity 对账。旧 fallback 与其余平台所有权仍待迁出，
         因此 3.11d、4.6a、4.6b、6.1 与 9.2 均保持未完成。
   - [x] `work.injected` 的观察回放字段解释已迁回 Work owner：事件贡献同时登记模型投影与
-        `replayEntry`，完整搬运已记录的 `text/workIds`；Core 删除专用 switch，owner 缺席时只保留
-        `other` 中性事实。真实 Host catalog Wire 对同一日志验证 active owner 的 `work` 条目与 runtime
-        撤销后的 `other` 降级。删除 `replayEntry`、丢弃 `workIds` 两个手工变异均精确杀死 1 条目标用例并
-        逐字节恢复。Core 冻结 v1 事件类型/codec、Host 工作项 RPC/运行胶水、App 转录/活动与平台测试仍待
-        迁出，因此 6.1 保持未完成。
+        `replayEntry`，并与 Core 对冻结裸 v1 事件的 canonical fallback 逐字段等价。由于 2.3a/3.11b 的
+        签名 ownership proof 与受信 compat capsule 尚未落地，运行时 manifest 自报不能取得这类历史的
+        解释权；Core fallback 当前优先且不可被 owner projector 覆盖，空 catalog、active 与撤销后三态
+        保持同一结构化 `work` 条目。统一删除四类 Core fallback 后四条真实 Host Wire 精确各红 1 条，
+        还原前后 `replay.ts` SHA-256 均为 `1a8ee4a9ed0f155796971b59027e818557a1d6b4ffe151b10567e0a1122e0c0d`。
+        待受信 proof 完整导入后才删除 fallback。Core 冻结 v1 事件类型/codec、
+        Host 工作项 RPC/运行胶水、App 转录/活动与平台测试仍待迁出，因此 6.1 保持未完成。
 - [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
   - [x] 子代理的运行装配已迁入 manifest `runs` + runtime `run` contribution：平台只提供通用专家来源、
         已授信专家包与派生可写根，插件原子物化配置口袋和提示词变量，并在附件阶段从 Work 读取 lifecycle、
@@ -159,12 +161,12 @@
         v1 fallback 的精确等价。其余平台 runtime/UI 债务仍未迁出，因此 3.11d、4.6a、4.6b、6.2 与 9.2
         均保持未完成。
   - [x] `subagent.report` 的观察回放字段解释已迁回 Subagent owner：事件 descriptor 同时登记模型投影与
-        `replayEntry`，逐字搬运已记录的 `text/subagentId/status/expert`，不复制结构化 `locator`；Core 的
-        observability replay fold 删除专用 switch，owner 缺席时只保留 `other` 中性事实。真实 Host catalog
-        Wire 对同一形状日志验证空 catalog、active owner 与 runtime 撤销三态。删除 descriptor 的
-        `replayEntry` 后 `plugin-entry.test.ts` 1/1 精确变红；临时恢复 Core 旁路后 Acceptance 目标 Wire
-        1/1 精确变红，两处均逐字节恢复。Core 冻结 v1 事件类型/codec 与会话→AgentEvent 重放投影、Host
-        会话胶水、App 卡片/reducer、平台测试与三工具 legacy fallback 仍待迁出，因此 6.2 保持未完成。
+        `replayEntry`，逐字搬运已记录的 `text/subagentId/status/expert`，不复制结构化 `locator`。但在
+        2.3a/3.11b 的签名 ownership proof 与受信 compat capsule 落地前，Core canonical fallback 必须先于
+        自报 owner projector，空 catalog、active 与撤销后三态保持同一结构化条目，错误 owner 也不能重写
+        历史。待受信 proof 完整导入后才删除 fallback。Core 冻结 v1 事件类型/codec 与会话→AgentEvent
+        重放投影、Host 会话胶水、App 卡片/reducer、平台测试与三工具 legacy fallback 仍待迁出，因此
+        6.2 保持未完成。
 - [ ] 6.3 迁移 `@topos/plugin-team`；团队约束、提示词、工具和界面全部回收到插件。
   - [x] Team 的成员执行体、模型可见 assignee 与操作 gate 由同一个 `WORK_EXECUTOR_SLOT` handle 原子贡献；
         Work owner 按槽顺序聚合、校验并保护 provider generation，纯空 provider 不形成运行依赖，关闭仍逆序
@@ -182,12 +184,11 @@
         五份 descriptor 均与旧 v1 identity 独立对账。旧 fallback 与其余平台所有权仍待迁出，因此
         3.11d、4.6a、4.6b、6.3 与 9.2 均保持未完成。
   - [x] `member.wakeup` 的观察回放字段解释已迁回 Team owner：事件 descriptor 同时登记模型投影与
-        `replayEntry`，逐项搬运已记录的 `text/member/workItemId/status`；Core 的 observability replay fold
-        删除专用 switch，owner 缺席时只保留 `other` 中性事实。真实 Host catalog Wire 验证空 catalog、
-        active owner 与 runtime 撤销三态。删除 descriptor 的 `replayEntry` 后 `plugin-entry.test.ts` 1/1
-        精确变红；临时恢复 Core 旁路后 Acceptance 目标 Wire 1/1 精确变红，两处均逐字节恢复。Core 冻结
-        member codec、Host team/session/RPC/executor、App 页面/store/DTO 与平台配置兼容仍待迁出，因此
-        6.3 保持未完成。
+        `replayEntry`，逐项搬运已记录的 `text/member/workItemId/status`。但在 2.3a/3.11b 的签名 ownership
+        proof 与受信 compat capsule 落地前，Core canonical fallback 必须优先，空 catalog、active 与撤销
+        三态保持同一结构化条目，自报 owner 不能覆盖历史。待受信 proof 完整导入后才删除 fallback。
+        Core 冻结 member codec、Host team/session/RPC/executor、App 页面/store/DTO 与平台配置兼容仍待迁出，
+        因此 6.3 保持未完成。
 - [ ] 6.4 迁移 `@topos/plugin-workflow`；流程实例化与指派依赖通过插件槽解析。
   - [x] `workflow list/show` 已迁入插件 manifest `cliCommands` 与 `cli-command` 贡献；argv 解析、帮助、诊断和
         工作区读取均由 owner 实现，CLI 删除静态参数、分派、帮助和资产读取分支。真实 catalog Wire 证明
@@ -270,14 +271,14 @@
         16 件工具收紧为 0 个 owner、0 件工具；旧 fallback 与其余平台所有权仍待迁出，因此 3.11d、4.6a、
         4.6b、6.5 与 9.2 均保持未完成。
   - [x] Memory 两代会话事件的 observability replay 解释已归 owner：已冻结的
-        `memory.injected` 由 owner 搬运 `scope/text/source`，当前 `topos.memory.context` 由同一
+        `memory.injected` 的 owner descriptor 搬运 `scope/text/source`，当前 `topos.memory.context` 由同一
         event descriptor 仅物化 `records[].text/degraded`，不再把查询、标识、修订、来源、理由、
-        预算与检索证据注册到进程全局 replay payload 表。Core 删除旧事件专用 switch，
-        owner 缺席或撤销后两者均只保留 `other` 中性事实。真实 Host catalog Wire 在同一进程
-        覆盖空目录、active 与 revoke，并对当前快照字段做 denylist。删除当前事件 `replayEntry`
-        与恢复 Core 旧事件旁路两项手工变异均精确杀死 1 条目标用例，逐字节还原后通过。
-        Core 冻结类型/codec、App/Trajectory 的 Memory 展示解释与其余平台所有权仍待迁，
-        因此 3.11、4.10a 与 6.5 保持未完成。
+        预算与检索证据注册到进程全局 replay payload 表。在 2.3a/3.11b 的签名 ownership proof 与
+        受信 compat capsule 落地前，Core 对裸 v1 `memory.injected` 的 canonical fallback 优先于自报
+        owner projector，空目录、active 与 revoke 后均保持结构化 `memory`；扩展事件仍按 owner 生命周期
+        降级。真实 Host Wire 同时守住三态与当前快照 denylist。待受信 proof 完整导入后才删除 fallback。
+        Core 冻结类型/codec、App/Trajectory 的 Memory 展示解释与其余平台所有权仍待迁，因此 3.11、
+        4.10a 与 6.5 保持未完成。
   - [x] 主模型窗口已从两个组合根向 Memory 私有配置的专用注入迁到通用
         `PluginRunContext.model.contextWindowTokens`：Memory manifest 声明 `memory-model-context` run
         contribution，由 owner 只投影正整数真实窗口到自己的配置口袋；召回拦截器优先保留显式

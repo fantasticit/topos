@@ -264,7 +264,7 @@ describe('session.replay', () => {
     }
   });
 
-  it('Work owner 经真实 catalog 接管工作项回放，撤销后同一日志降级为中性记录', async () => {
+  it('Work 的冻结 v1 回放在空 catalog、owner 活动与撤销后保持 canonical', async () => {
     const workPlugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-work']));
     const events = [
       { type: 'run.model', runId: 'r1', model: 'demo' },
@@ -272,6 +272,23 @@ describe('session.replay', () => {
       { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(1), steps: 1 },
     ] as const satisfies readonly SessionEvent[];
     try {
+      await platformWithHost(
+        async (host) => {
+          await openWorkspace(host);
+          await writeSession(host, 'w1', 'work-empty', events);
+          const empty = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-empty' }));
+          expect(empty.replay.runs[0]?.entries).toEqual([
+            {
+              kind: 'work',
+              seq: 2,
+              text: '当前工作项',
+              workIds: ['work-1', 'work-2'],
+            },
+          ]);
+        },
+        { pluginCatalog: [] },
+      );
+
       await platformWithHost(
         async (host) => {
           await openWorkspace(host);
@@ -289,9 +306,7 @@ describe('session.replay', () => {
 
           await workPlugins.host.revoke();
           const revoked = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-replay' }));
-          expect(revoked.replay.runs[0]?.entries).toEqual([
-            { kind: 'other', seq: 2, eventType: 'work.injected' },
-          ]);
+          expect(revoked.replay.runs[0]?.entries).toEqual(active.replay.runs[0]?.entries);
         },
         {
           pluginCatalog: workPlugins.host.catalog,

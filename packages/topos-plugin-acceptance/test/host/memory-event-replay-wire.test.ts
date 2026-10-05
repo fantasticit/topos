@@ -101,11 +101,13 @@ async function replayEntries(host: ToposHost, sessionId: string) {
 
 const FALLBACK_ENTRIES = [
   {
-    kind: 'other',
+    kind: 'memory',
     seq: 2,
     at: 101,
     durationMs: 7,
-    eventType: 'memory.injected',
+    scope: 'workspace',
+    text: '旧日志中的记忆正文',
+    source: 'MEMORY.md',
   },
   {
     kind: 'other',
@@ -117,7 +119,7 @@ const FALLBACK_ENTRIES = [
 ] as const;
 
 describe('Memory 会话事件回放归 owner', () => {
-  it('仅在 owner 活动时解释两代事件，空目录与撤销后均回落中性条目', async () => {
+  it('冻结 v1 事件始终 canonical，扩展事件只在 owner 活动时提供最小展示载荷', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-memory']));
     try {
       await withHost(

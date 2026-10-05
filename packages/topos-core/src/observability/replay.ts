@@ -257,6 +257,49 @@ function baseOf(record: StoredRecord<SessionEvent>, includeDuration = true) {
 }
 
 /**
+ * 冻结进 v1 的四类裸原生事件仍由 Core 保留 canonical 兼容解释。
+ *
+ * 在签名 ownership proof 与受信 compat capsule 落地前，manifest 的自报声明不能证明
+ * 历史所有权；因此这些事件必须先于运行时 owner projector 解释，避免错误或恶意插件
+ * 抢占同名事件并重写既有日志。owner descriptor 目前只用于等价性对账，不能覆盖这里。
+ */
+function legacyNativeEntryOf(event: SessionEvent): ReplayEntryContent | undefined {
+  switch (event.type) {
+    case 'memory.injected':
+      return {
+        kind: 'memory',
+        scope: event.scope,
+        text: event.text,
+        ...(event.source === undefined ? {} : { source: event.source }),
+      };
+    case 'work.injected':
+      return {
+        kind: 'work',
+        text: event.text,
+        ...(event.workIds === undefined ? {} : { workIds: event.workIds }),
+      };
+    case 'subagent.report':
+      return {
+        kind: 'subagent-report',
+        text: event.text,
+        subagentId: event.subagentId,
+        status: event.status,
+        ...(event.expert === undefined ? {} : { expert: event.expert }),
+      };
+    case 'member.wakeup':
+      return {
+        kind: 'member-wakeup',
+        text: event.text,
+        member: event.member,
+        workItemId: event.workItemId,
+        status: event.status,
+      };
+    default:
+      return undefined;
+  }
+}
+
+/**
  * 一条记录 → 一条条目。
  *
  * `assistant.message` 的工具调用由调用方回填（配对判据在 `scanSegment` 里，只此一份），
@@ -270,7 +313,9 @@ function entryOf(
   const event = record.value;
   const base = baseOf(record, event.type !== 'approval.resolved');
   try {
-    const projected = validReplayEntryContent(eventEntryProjector?.(event));
+    const projected = validReplayEntryContent(
+      legacyNativeEntryOf(event) ?? eventEntryProjector?.(event),
+    );
     if (projected !== undefined) {
       return { ...projected, ...base } as ReplayEntry;
     }

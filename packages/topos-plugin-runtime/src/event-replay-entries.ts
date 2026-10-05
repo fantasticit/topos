@@ -40,13 +40,15 @@ function declarationIdOf(value: unknown): string | undefined {
  *
  * generation 与记录闭集由通用 contribution snapshot 冻结；这里仅按已声明 event id
  * 建立纯 projector 表。resolver 不再读取进程全局状态，因此同一 fold 不会半旧半新，
- * 同进程中没有该 registry 的另一个 Host 也不会借到 owner。
+ * 同进程中没有该 registry 的另一个 Host 也不会借到 owner。重复 owner 的冲突按实际查询
+ * 的事件类型惰性报错：未被查询的自报 key 不得阻断 Core 自己的冻结兼容解释。
  */
 export function capturePluginEventReplayEntrySnapshot(
   registry: PluginContributionRegistry | undefined,
 ): EventReplayEntryProjector {
   const generation = capturePluginContributionGenerationSnapshot(registry);
   const projectors = new Map<string, EventReplayEntryProjector>();
+  const conflicts = new Set<string>();
   for (const record of generation.registry?.list('event') ?? []) {
     const declared = generation.registry
       ?.manifestOf(record.plugin)
@@ -56,10 +58,16 @@ export function capturePluginEventReplayEntrySnapshot(
       continue;
     }
     if (projectors.has(record.id)) {
-      throw new PluginEventReplayOwnerConflictError(record.id);
+      conflicts.add(record.id);
+      continue;
     }
     projectors.set(record.id, projector);
   }
-  return (event: SessionEvent): ReplayEntryContent | undefined =>
-    projectors.get(eventTypeOf(event))?.(event);
+  return (event: SessionEvent): ReplayEntryContent | undefined => {
+    const eventType = eventTypeOf(event);
+    if (conflicts.has(eventType)) {
+      throw new PluginEventReplayOwnerConflictError(eventType);
+    }
+    return projectors.get(eventType)?.(event);
+  };
 }
