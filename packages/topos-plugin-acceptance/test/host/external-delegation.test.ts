@@ -8,6 +8,7 @@ import { externalRuntimeFor, externalRuntimeIfOpen } from '@/external-agent-runt
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
 import { externalWireFixture } from '@host-test/external-wire-fixture.js';
+import type { TransportContext, TransportRequest } from '@topos/core';
 
 import {
   startOfficialPluginRuntimeFixture,
@@ -15,6 +16,14 @@ import {
 } from '../fixtures/official-plugin-runtime.js';
 
 let plugins: OfficialPluginRuntimeFixture;
+
+function deferred() {
+  let resolve = (): void => undefined;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 beforeAll(async () => {
   plugins = await startOfficialPluginRuntimeFixture(
@@ -29,10 +38,27 @@ afterAll(async () => {
 it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮读取持久收件箱', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-delegate-wire-'));
   const fixture = await externalWireFixture(home);
+  const secondRequestEntered = deferred();
+  const releaseSecondRequest = deferred();
+  let requestIndex = 0;
+  const baseStream = fixture.transport.stream;
+  if (baseStream === undefined) {
+    throw new Error('测试传输必须支持流式请求。');
+  }
+  const transport = {
+    ...fixture.transport,
+    async *stream(request: TransportRequest, context: TransportContext) {
+      if (requestIndex++ === 1) {
+        secondRequestEntered.resolve();
+        await releaseSecondRequest.promise;
+      }
+      yield* baseStream(request, context);
+    },
+  } satisfies typeof fixture.transport;
   const host = new ToposHost({
     home,
     homedir: home,
-    transport: fixture.transport,
+    transport,
     processSupervisor: fixture.supervisor(),
     pluginContributions: plugins.host.registry,
     env: { ...process.env, TOPOS_API_KEY: 'TOPOS_SECRET_SENTINEL' },
@@ -68,8 +94,15 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
       outcome: 'answered',
       choiceId: 'authorize-task',
     });
-    await expect.poll(() => host.sessions.require('owner').phase, { timeout: 10000 }).toBe('idle');
+    await secondRequestEntered.promise;
     const runtime = externalRuntimeFor(host);
+    const task = (await runtime.listTasks('owner'))[0]!;
+    const leasedWork = await runtime.workForTask(task);
+    releaseSecondRequest.resolve();
+    await expect.poll(() => host.sessions.require('owner').phase, { timeout: 10000 }).toBe('idle');
+    const fallbackWork = await runtime.workForTask(task);
+    expect(fallbackWork).not.toBe(leasedWork);
+    await expect(fallbackWork.load()).resolves.toEqual(expect.any(Array));
     await expect
       .poll(
         async () =>
@@ -80,7 +113,6 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
         { timeout: 10000 },
       )
       .toBe(true);
-    const task = (await runtime.listTasks('owner'))[0]!;
     expect(task.status).toBe('running');
     await writeFile(path.join(fixture.project, 'release'), '');
     await expect
@@ -93,6 +125,7 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
     expect(JSON.stringify(fixture.requests.at(-1)?.messages)).toContain('EXTERNAL_RESULT_PROOF');
     expect(JSON.stringify(await runtime.readTaskLog(task))).not.toContain('TOPOS_SECRET_SENTINEL');
   } finally {
+    releaseSecondRequest.resolve();
     await host.closeExternalAgents();
     await host.releaseSessionLocks();
     await host.dispose();

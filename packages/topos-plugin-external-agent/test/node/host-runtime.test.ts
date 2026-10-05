@@ -165,6 +165,7 @@ it('Host facade 的差异审阅保留任务身份并进入 manager 原子入口'
   try {
     const facade = createExternalHostFacade(rig.runtime);
 
+    expect(facade).not.toHaveProperty('useWorkStore');
     await expect(facade.diffTask('task-1', 'owner', 'main', 'workspace')).resolves.toBe(preview);
     expect(diff).toHaveBeenCalledWith('task-1', 'owner', 'main', 'workspace');
   } finally {

@@ -47,7 +47,7 @@ control 与 Workflow 运行贡献三个边界切片没有把任何待迁插件�
 | `@topos/plugin-trajectory`          | conversation-overlay surface                                                                                  |     0/0/0/0/0 | manifest、会话句柄桥接、独立 surface 构建与目录驱动工作栏入口                                                                                  | 五平台整树 manifest 派生扫描归零；真实 desktop catalog 校验 runtime 与 surface 两个入口                                       | 关闭   |
 | `@topos/plugin-assistant-channels`  | provider slot · session projection · session policy · controls · tool · run · background · surfaces · catalog |     0/0/0/0/0 | 消息通道运行时、助理档案/路由、会话策略、远程分发、投递、主动外发工具、控制面、目录与两个隔离 surface 均归插件所有                             | core / runtime / contract 已改用中性合成 fixture                                                                              | 关闭   |
 | `@topos/plugin-desktop-pet`         | tool · control · run                                                                                          |    0/1/36/0/2 | tool/run descriptor；目录由 owner control 经通用 `plugin.call` 提供，Host 旧路由、依赖与 alias 已删除                                          | app 窗口/设置/composer/localStorage；desktop 原生窗口/command；gallery/测试                                                   | 待迁出 |
-| `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor · CLI command                                                 |   0/70/5/26/1 | 通用 agent/CLI descriptor；argv/help/命令归 owner；长进程协议归 node-api；diff/merge 经稳定任务与工作区锁原子执行                              | host runtime/RPC/队列/会话/事件；app DTO/页面；CLI run/session 胶水；desktop 产物；测试/alias                                 | 待迁出 |
+| `@topos/plugin-external-agent`      | 6 tools · prompt · 2 events · agent interceptor · CLI command                                                 |   0/70/5/26/1 | 通用 agent/CLI descriptor；argv/help/命令归 owner；长进程协议归 node-api；diff/merge 原子执行；Host 规范 WorkStore 租约归 owner provider       | host runtime/RPC/队列/会话/事件；app DTO/页面；CLI run/session 胶水与手动物化；desktop 产物；测试/alias                       | 待迁出 |
 
 ## 8 个 provider
 
@@ -171,6 +171,11 @@ control 与 Workflow 运行贡献三个边界切片没有把任何待迁插件�
   与帮助同时消失，不回退静态路径。`diff` 与 `merge` 统一经任务身份、工作区 exclusive lock 和锁内
   repository 二次校验后才访问 Git，等待锁期间任务重新运行会明确拒绝。Host runtime/RPC/会话与展示、
   CLI run/session 胶水和 App 页面仍在平台包，因此 External Agent 行保持“待迁出”。
+- External Agent 规范工作项存储：插件执行器 provider 在通用 run `ready` 阶段从最终配置取得 `WorkStore`，
+  以可恢复的 token 租约交给自身 runtime，并在附件撤销时幂等释放；异步 fallback 与租约进入交错时始终以
+  当前租约为准，失败 fallback 可重试且不得击穿新租约。Host 已删除专用 binder、ready fallback 和 facade
+  注入口，递归源码门禁阻止换文件回流；真实委派 Wire 证明运行中使用规范存储、收场后才回到自建存储。
+  CLI run/session binder 与手动物化尚未迁移，因此 External Agent 行仍保持“待迁出”。
 - Automation CLI 纵切：插件 manifest 升到协议 1.1 并声明 `automation`，动作闭集、argv 解析、
   五个命令行为、格式化与健康探针全部归回插件；CLI 删除专用参数联合、帮助正文、分派分支、
   三个包装模块、运行装配、测试 alias、依赖与依赖审计白名单。插件的通用 tool extension 在

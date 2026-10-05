@@ -39,12 +39,21 @@ function memoryEventStore<T>() {
   } as unknown as EventStore<T>;
 }
 
-function serviceFixture() {
+function deferred() {
+  let resolve = (): void => undefined;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function serviceFixture(options: { readonly beforeOpenSession?: () => Promise<void> } = {}) {
   const base = managerFixture();
   const opened: string[] = [];
   const sessionEvents = new Map<string, SessionEvent[]>();
   const workStorage = memoryEventStore<unknown>();
   const openSession = async (workspaceId: string, sessionId: string) => {
+    await options.beforeOpenSession?.();
     opened.push(`${workspaceId}/${sessionId}`);
     const rows = sessionEvents.get(sessionId) ?? [];
     sessionEvents.set(sessionId, rows);
@@ -237,6 +246,83 @@ describe('工作项存储的装配与缓存', () => {
     releaseFirst();
 
     expect(await fixture.service.manager.options.work(task())).toBe(second);
+  });
+
+  it('后进入的租约释放后恢复仍存活的前一份，而不是提前退回自建存储', async () => {
+    const fixture = serviceFixture();
+    const fallback = await fixture.service.manager.options.work(task());
+    const first = { load: async () => [] } as unknown as WorkStore;
+    const second = { load: async () => [] } as unknown as WorkStore;
+
+    const releaseFirst = fixture.service.useWorkStore('workspace', 'owner', first);
+    const releaseSecond = fixture.service.useWorkStore('workspace', 'owner', second);
+    expect(await fixture.service.manager.options.work(task())).toBe(second);
+
+    releaseSecond();
+    expect(await fixture.service.manager.options.work(task())).toBe(first);
+
+    releaseFirst();
+    expect(await fixture.service.manager.options.work(task())).toBe(fallback);
+  });
+
+  it('异步构造自建存储期间进入的租约优先，迟到的构造结果不得覆盖它', async () => {
+    const entered = deferred();
+    const resume = deferred();
+    const fixture = serviceFixture({
+      beforeOpenSession: async () => {
+        entered.resolve();
+        await resume.promise;
+      },
+    });
+    const pending = fixture.service.manager.options.work(task());
+    await entered.promise;
+    const injected = { load: async () => [] } as unknown as WorkStore;
+
+    fixture.service.useWorkStore('workspace', 'owner', injected);
+    resume.resolve();
+
+    await expect(pending).resolves.toBe(injected);
+    expect(await fixture.service.manager.options.work(task())).toBe(injected);
+  });
+
+  it('自建存储构造失败不缓存拒绝结果，下一次访问可以干净重试', async () => {
+    let attempts = 0;
+    const fixture = serviceFixture({
+      beforeOpenSession: async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw new Error('OPEN_SESSION_FAILED');
+        }
+      },
+    });
+
+    await expect(fixture.service.manager.options.work(task())).rejects.toThrow(
+      'OPEN_SESSION_FAILED',
+    );
+    const recovered = await fixture.service.manager.options.work(task());
+    await expect(recovered.load()).resolves.toEqual([]);
+    expect(attempts).toBe(2);
+  });
+
+  it('异步自建存储失败前进入的租约接管当前访问，不受迟到失败牵连', async () => {
+    const entered = deferred();
+    const resume = deferred();
+    const fixture = serviceFixture({
+      beforeOpenSession: async () => {
+        entered.resolve();
+        await resume.promise;
+        throw new Error('LATE_FALLBACK_FAILURE');
+      },
+    });
+    const pending = fixture.service.manager.options.work(task());
+    await entered.promise;
+    const injected = { load: async () => [] } as unknown as WorkStore;
+
+    fixture.service.useWorkStore('workspace', 'owner', injected);
+    resume.resolve();
+
+    await expect(pending).resolves.toBe(injected);
+    expect(await fixture.service.manager.options.work(task())).toBe(injected);
   });
 
   it('显式释放后回到自建的那一份', async () => {

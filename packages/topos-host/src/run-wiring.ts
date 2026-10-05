@@ -79,7 +79,7 @@ import {
   type WorkConfig,
 } from '@topos/plugin-work';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
-import { readyExternalWorkRuntime, withExternalAgent } from './external-agent-wiring.js';
+import { withExternalAgent } from './external-agent-wiring.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 import {
@@ -607,7 +607,6 @@ export async function runWiringOf(input: {
   const wiring = await withExternalAgent(input.host, input.run, memoryWiring, input.ask);
   const ready = (config: AgentConfig): void => {
     activeConfig = config;
-    readyExternalWorkRuntime(input.host, input.run, config);
   };
   return { ready, wiring, enabledPluginIds: facts.enabledPluginIds };
 }

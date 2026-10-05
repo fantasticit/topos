@@ -266,6 +266,10 @@
         状态与 Git 元数据，再取得 workspace exclusive lock，并在 repository mutate 内二次读取和复核后才
         访问 Git；等待锁期间任务重新运行会拒绝，diff/merge 互斥且取消/超时释放锁。Host 只传任务身份，
         不再裸调 `workspace.diff(directory)`。展示、监控与 Host runtime 主体仍待迁出，故 7.11 保持未完成。
+  - [x] Host 运行期的规范 `WorkStore` 由 external-agent 的执行器 provider 在通用 `ready` 阶段取得并租给
+        插件 runtime，`dispose` 精确归还；同作用域的并发租约按栈恢复，异步 fallback 的迟到成功或失败均
+        不得覆盖已经进入的权威租约。Host 删除专用 binder、ready fallback 与 facade 注入口，并由递归所有权
+        门禁和真实委派 Wire 防回流。CLI 的 run/session binder 与手动物化路径仍待迁移，故 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

@@ -1,4 +1,9 @@
-import type { WorkExecutorProvider, WorkExecutorProviderContext } from '@topos/plugin-work';
+import type { AgentConfig, Tool } from '@topos/core';
+import {
+  workStoreFor,
+  type WorkExecutorProvider,
+  type WorkExecutorProviderContext,
+} from '@topos/plugin-work';
 
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import type { createExternalOwnedRuntime } from './node/host-runtime.js';
@@ -15,10 +20,29 @@ export function createExternalAgentWorkExecutorProvider(
       if (runtime === undefined) {
         return Object.freeze({ executors: Object.freeze({}), dispose() {} });
       }
+      let releaseWorkStore: (() => void) | undefined;
       return Object.freeze({
         executors: Object.freeze({ [EXTERNAL_AGENT_NAMESPACE]: runtime.manager.executor }),
+        ready(_agent: { readonly tools: readonly Tool[] }, config: AgentConfig) {
+          if (releaseWorkStore !== undefined) {
+            return;
+          }
+          const store = workStoreFor(context.run, config);
+          if (store === undefined) {
+            throw new Error('外部执行者无法取得工作项存储。');
+          }
+          releaseWorkStore = runtime.useWorkStore(
+            context.run.session.workspace.workspaceId,
+            context.run.session.sessionId,
+            store,
+          );
+        },
         // manager 是 user 级资源，不归一次 run 的执行体句柄关闭。
-        dispose() {},
+        dispose() {
+          const release = releaseWorkStore;
+          releaseWorkStore = undefined;
+          release?.();
+        },
       });
     },
   });

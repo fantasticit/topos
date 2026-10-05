@@ -241,8 +241,6 @@ export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
       runtime.submitConversation(...args),
     memberTaskRunner: (...args: Parameters<typeof runtime.memberTaskRunner>) =>
       runtime.memberTaskRunner(...args),
-    useWorkStore: (...args: Parameters<typeof runtime.useWorkStore>) =>
-      runtime.useWorkStore(...args),
     changeQueue(
       taskId: string,
       ownerSessionId: string,

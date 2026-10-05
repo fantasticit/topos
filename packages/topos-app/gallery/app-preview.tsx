@@ -23,6 +23,7 @@ import 'antd/dist/reset.css';
 import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
 import { PREVIEW_PETS } from './preview-pets.js';
+import { createPreviewPluginFixture } from './preview-plugin-dispatch.js';
 
 /**
  * **整壳预览**：用假数据把真实的 `App` 跑起来（侧栏、顶栏、转录、输入区、设置、
@@ -234,6 +235,13 @@ const MODELS: readonly ListedModel[] = [
  * 那几样全部由上面的 props 喂。
  */
 function previewBridge() {
+  const plugins = createPreviewPluginFixture({
+    pets: PREVIEW_PETS,
+    search: hereRows(),
+    searchAll: LIBRARY,
+    retrieve: { mediaType: 'text/markdown', bytes: PREVIEW_MD },
+    thumbnail: { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
+  });
   /*
    * 首轮拉取（`bootstrapHost`）问的就是这两条，而它们的答案决定了引导页判不判成
    * "还没配过"。答空的话预览页会被引导页盖住——那一屏本身没错，只是这一页要看的是
@@ -259,18 +267,7 @@ function previewBridge() {
     },
     // 引导页的第三步判的是「怎么称呼你」，答不上来它就还会拦在预览前面。
     'desktop.settings': { displayName: '赵旭', rememberedWorkspaceId: WORKSPACE },
-    'plugin.list': [
-      {
-        id: 'fixture.desktop-pet',
-        version: '0.0.1',
-        digest: 'sha256:desktop-pet',
-        source: 'bundled',
-        state: 'active',
-        capability: { title: '桌面宠物', description: '桌面宠物目录', icon: null },
-        controls: ['desktop-pet.pets.list'],
-        surfaces: [],
-      },
-    ],
+    'plugin.list': plugins.catalog,
     /*
      * **任务与产物也要答。** 连上之后界面用的是 live 那一份，答不上来它就是空表——
      * 侧栏写着「任务 (0)」、命令面板搜什么都搜不到，而这一页要看的恰恰是**有东西**
@@ -292,8 +289,6 @@ function previewBridge() {
      * **取件口那两条也要答**：缩略图答不上来，图片产物会退回内嵌文件行（那是刻意的
      * 降级，但这一页要看的是接上之后的样子）；原件答不上来，卡片展开是一片骨架。
      */
-    'library.thumbnail': { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
-    'library.retrieve': { mediaType: 'text/markdown', bytes: PREVIEW_MD },
     /* 上下文用量那个浮层：不答就只剩一圈空环，那一档的版式看不见。 */
     'session.context-usage': {
       estimatedTokens: 58_000,
@@ -337,11 +332,8 @@ function previewBridge() {
   };
   return {
     call: async (method: string, params?: unknown) => {
-      if (
-        method === 'plugin.call' &&
-        (params as { method?: unknown } | undefined)?.method === 'desktop-pet.pets.list'
-      ) {
-        return PREVIEW_PETS;
+      if (method === 'plugin.call') {
+        return plugins.call(params);
       }
       if (method === 'workspace.browser.list') {
         const path = (params as { path?: string } | undefined)?.path ?? '';
