@@ -381,7 +381,14 @@ const CAPABILITIES: readonly CapabilityRow[] = [
   { id: 'work', packageName: '@topos/plugin-work', enabled: true, selfEnabled: true },
   { id: 'subagent', packageName: '@topos/plugin-subagent', enabled: true, selfEnabled: true },
   { id: 'team', packageName: '@topos/plugin-team', enabled: true, selfEnabled: true },
-  { id: 'workflow', packageName: '@topos/plugin-workflow', enabled: true, selfEnabled: true },
+  {
+    id: 'fixture-planner',
+    packageName: '@fixture/plugin-planner',
+    title: '任务规划',
+    description: '为当前任务提供结构化规划能力。',
+    enabled: true,
+    selfEnabled: true,
+  },
   {
     id: 'memory',
     packageName: '@topos/plugin-memory',

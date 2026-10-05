@@ -170,7 +170,7 @@
         不删不覆，重复初始化仍幂等。真实 `init` 与 `ws new` Wire 均检查最终文件树；CLI 同时删除 Workflow
         测试依赖、Vitest alias 与 lock importer，并以递归所有权门禁防止回流。临时恢复 workflow 写入时
         3 条用例变红，临时把 `wx` 改为覆盖写时 1 条用例变红，均已逐字节恢复。Core 遗留类型/测试与 App
-        路由、转录、活动兼容仍待迁出，因此 6.4 保持未完成。
+        转录、活动兼容仍待迁出，因此 6.4 保持未完成。
   - [x] Workflow 工作区路径语义已归 owner：`@topos/plugin-workflow/node` 公开目录名、正文文件名与
         `workflowRootOf(workspace.scope.dir)`，运行贡献与 CLI 命令均从 metadata 根派生，不再读取待删除的
         `WorkspacePaths.workflows`，也不把 Agent 文件沙箱 `scope.root` 当资产根。CLI/Host 真实 catalog Wire
@@ -180,19 +180,24 @@
   - [x] Host 已删除 `workflow.list/read/write` 三条 legacy RPC、目录扫描、正文读写与路径 helper；真实
         Workflow catalog 活跃时，三条旧方法仍逐项返回 `UNKNOWN_METHOD`，不会形成第二套 owner。Core 同时删除
         `WORKFLOW_FILE_NAME` 定义、协议/根入口导出与旧正契约。Host/Core 递归门禁分别阻止旧控制面与文件名常量回流；App 零调用 Wire 保留。
-        App 路由、转录与活动兼容仍待迁出，因此 6.4 与 3.11 均保持未完成。
+        App 转录与活动兼容仍待迁出，因此 6.4 与 3.11 均保持未完成。
   - [x] Workflow 裸入口已收窄为浏览器安全的纯解析、实例化与诊断 API：根桶不再转出 Node 工具或插件运行时，
         也不新增 `./plugin` 公共入口；catalog 继续从 manifest 的 `dist/plugin.js` 激活。Subagent 把指派信封拆成
         纯 `./assignee` 子入口，根入口保持同一函数与常量引用，Workflow 实例化只依赖该窄入口。真实 Vite
         源码模块图门禁拒绝 Node 内置模块、browser-external 与兼容降级警告；执行两包 `build` 后，由虚拟浏览器消费者
         导入真实 `dist/index.js`，并以 namespace 全局赋值强制保留导出，再用 `vite.build({ write: false })` 复验；真实 CLI/Host staged catalog Wire 继续覆盖
-        命令、模型工具与旧 RPC 拒绝。App 路由、转录与活动兼容仍待迁出，
+        命令、模型工具与旧 RPC 拒绝。App 转录与活动兼容仍待迁出，
         因此 6.4 保持未完成。
   - [x] Core 已删除零生产消费者的 `WorkspacePaths.workflows` 与布局构造值，工作区路径精确形状不再为
         Workflow 预留字段；CLI 的旧扁平模板缺席、合法 owner 目录与历史扁平文件字节保护断言迁入
         `@topos/plugin-acceptance`，并统一以 `workflowRootOf(workspace.scope.dir)` 定位。真实 `init`、`ws new`
-        与重跑脚手架 Wire 均通过，CLI 自身测试不再保存 Workflow 路径知识。App 路由、转录与活动兼容仍待
+        与重跑脚手架 Wire 均通过，CLI 自身测试不再保存 Workflow 路径知识。App 转录与活动兼容仍待
         迁出，因此 6.4 与 3.11 均保持未完成。
+  - [x] App 已删除生产零入口的 `workflows` 兼容路由：路由表、页面组合、侧栏选中态、工作栏标题与死样式不再保留
+        Workflow 身份；真实插件页面及其 route surface 仍只由动态 catalog 驱动。画廊、插件卡预览与能力面板测试中的
+        四处官方包引用已换成带声明式展示身份的同形合成插件，原有 enabled/locked 行为继续由通用用例覆盖。该旧路由
+        没有生产导航或动作入口，因此本片无可见界面变化，不新增 UX 初稿；App 转录与活动兼容仍待迁出，6.4 与
+        3.11 均保持未完成。
 - [ ] 6.5 迁移 `@topos/plugin-memory`；配置、投影、存储使用与界面均由插件声明和注册。
   - [x] 九个 `memory.*` 控制方法已迁入插件 control；App 按 manifest 发现所有者并只走 `plugin.call`，Host
         删除专用 `memory-rpc`、旧路由和领域行为测试。真实 catalog Wire 同时守住九个方法与旧方法

@@ -176,12 +176,9 @@ describe('沉浸式工作栏说得出当前状态', () => {
     );
   });
 
-  it('插件页及兼容路由发布同一工作栏页面语义', () => {
-    for (const route of ['plugins', 'workflows'] as const) {
-      cleanup();
-      render(<AppWorkbar route={route} connected={true} />);
-      expect(screen.getByTestId('workbar').getAttribute('data-workbar-surface')).toBe('plugins');
-    }
+  it('插件页发布插件工作栏页面语义', () => {
+    render(<AppWorkbar route="plugins" connected={true} />);
+    expect(screen.getByTestId('workbar').getAttribute('data-workbar-surface')).toBe('plugins');
 
     cleanup();
     render(<AppWorkbar route="plugin-page" routeTitle="插件页面" connected={true} />);
@@ -226,7 +223,7 @@ describe('只呈现有真实能力的信息', () => {
       screen.getByTestId('workbar').querySelectorAll('[data-window-controls-balance]'),
     ).toHaveLength(0);
 
-    for (const route of ['library', 'plugins', 'workflows', 'fixture-planner'] as const) {
+    for (const route of ['library', 'plugins', 'fixture-planner'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
 

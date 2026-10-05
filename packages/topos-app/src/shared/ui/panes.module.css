@@ -186,10 +186,6 @@
   color: hsl(var(--tone));
 }
 
-.workflows {
-  height: 100%;
-}
-
 .empty {
   display: flex;
   flex-direction: column;

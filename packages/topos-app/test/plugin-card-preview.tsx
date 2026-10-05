@@ -35,7 +35,10 @@ const capabilities: CapabilityRow[] = [
   row('document-reader', '@acme/plugin-document-reader', { models: [reader] }),
   row('work', '@topos/plugin-work'),
   row('team', '@topos/plugin-team'),
-  row('workflow', '@topos/plugin-workflow'),
+  row('fixture-planner', '@fixture/plugin-planner', {
+    title: '任务规划',
+    description: '为当前任务提供结构化规划能力。',
+  }),
 ];
 const models = [
   {

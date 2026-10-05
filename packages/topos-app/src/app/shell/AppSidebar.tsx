@@ -464,13 +464,6 @@ function selectWorkspaceSession(
 }
 
 function navActive(id: PrimaryNavId, route: MainRoute): boolean {
-  /*
-   * 插件入口同时认通用流程兼容路由。落在这一页上就该亮这一格，否则用户会看到一页
-   * 内容、而侧栏上一个亮的都没有。
-   */
-  if (id === 'catalog') {
-    return route === 'plugins' || route === 'workflows';
-  }
   return routeForNav(id) === route;
 }
 

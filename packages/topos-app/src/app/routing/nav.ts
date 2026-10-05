@@ -12,7 +12,7 @@
 export const PRIMARY_NAV = ['library', 'catalog'] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
-export const MAIN_ROUTES = ['launchpad', 'transcript', 'library', 'plugins', 'workflows'] as const;
+export const MAIN_ROUTES = ['launchpad', 'transcript', 'library', 'plugins'] as const;
 export type MainRoute = (typeof MAIN_ROUTES)[number] | (string & {});
 
 export const FORBIDDEN_NAV = ['craft', 'plan', 'ask'] as const;

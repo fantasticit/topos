@@ -70,10 +70,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const shared = useSurfaceShared(props);
   const catalogRoutes = activeCatalogSurfaces(props.pluginCatalog ?? [], 'route');
   const currentWorkspace = props.workspaces.find((workspace) => workspace.id === state.workspaceId);
-  /*
-   * 插件页保留通用流程兼容路由；具体插件的历史领域路由不进入 App 闭集。
-   */
-  const pluginPage = state.route === 'plugins' || state.route === 'workflows';
+  const pluginPage = state.route === 'plugins';
   const pluginRouteHandles = Object.fromEntries(
     catalogRoutes.map((surface) => [surface.id, `plugin-route:${surface.pluginId}:${surface.id}`]),
   );

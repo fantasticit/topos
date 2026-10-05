@@ -128,7 +128,6 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
-    expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
     expect(document.querySelector('[data-nav="plugins"]')).toBeNull();
     /*
      * **侧栏真按这张表摆**（Wire）。`data-nav="new"` 是「新建任务」那枚，住在导航区
@@ -1116,19 +1115,6 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-model-channel-save]')).toBeNull();
     await user.click(document.querySelector('[data-model-channel-add]')!);
     expect(document.querySelector('[data-model-channel-save]')).not.toBeNull();
-  });
-
-  it('工作流旧路由落到通用插件页，且不再打开流程档', () => {
-    render(<App initial={{ ...initialState(), route: 'workflows' }} />);
-
-    expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
-    // 落在这一页上就该亮「插件」那一格，否则用户看到一页内容、而侧栏上一个亮的都没有。
-    expect(document.querySelector('[data-nav="catalog"]')?.getAttribute('data-active')).toBe(
-      'true',
-    );
-    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
-    expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
-    expect(document.querySelector('[data-asset-empty="workflow"]')).toBeNull();
   });
 
   it('工作区与权限在输入卡页脚，不在卡外', async () => {

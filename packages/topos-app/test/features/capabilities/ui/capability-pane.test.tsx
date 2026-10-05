@@ -41,12 +41,14 @@ const WIRE = [
     requires: ['work'],
   },
   {
-    id: 'workflow',
-    packageName: '@topos/plugin-workflow',
+    id: 'fixture-locked',
+    packageName: '@fixture/plugin-locked',
+    title: '受管能力',
+    description: '由部署策略统一管理的扩展能力。',
     enabled: true,
     selfEnabled: true,
     requires: ['work'],
-    lockedBy: 'TOPOS_WORKFLOW',
+    lockedBy: 'TOPOS_FIXTURE_LOCKED',
   },
   {
     id: 'memory',
@@ -100,7 +102,7 @@ describe('宿主发来的能力块清单', () => {
       'work',
       'subagent',
       'team',
-      'workflow',
+      'fixture-locked',
       'memory',
       'fixture',
     ]);
@@ -160,7 +162,7 @@ describe('能力块列表', () => {
       '@topos/plugin-work',
       '@topos/plugin-subagent',
       '@topos/plugin-team',
-      '@topos/plugin-workflow',
+      '@fixture/plugin-locked',
       '@topos/plugin-memory',
     ]);
   });
@@ -218,8 +220,10 @@ describe('能力块列表', () => {
   it('由环境变量锁住的那一块不给开关，并指出是哪个变量', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={() => undefined} />);
 
-    expect(document.querySelector('[data-capability-toggle="workflow"]')).toBeNull();
-    expect(rowOf('workflow')?.getAttribute('data-capability-locked-by')).toBe('TOPOS_WORKFLOW');
+    expect(document.querySelector('[data-capability-toggle="fixture-locked"]')).toBeNull();
+    expect(rowOf('fixture-locked')?.getAttribute('data-capability-locked-by')).toBe(
+      'TOPOS_FIXTURE_LOCKED',
+    );
   });
 
   /**
