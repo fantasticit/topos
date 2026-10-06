@@ -1,5 +1,5 @@
 import { externalScopeFor } from './external-agent-scope.js';
-import { readExternalBinding, type ExternalSessionSelection } from '@topos/plugin-external-agent';
+import type { ExternalSessionSelection } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
 import { openHostPluginUserScope } from './plugin-data-scopes.js';
@@ -14,7 +14,6 @@ export const EXTERNAL_AGENT_METHODS = [
   'external-agent.diff',
   'external-agent.merge',
   'external-agent.cancel',
-  'external-agent.binding',
   'external-agent.read-conversation',
   'external-agent.resume-pending',
   'external-agent.handoffs-pause',
@@ -38,19 +37,6 @@ export async function handleExternalAgent(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  if (method === 'external-agent.binding') {
-    return (
-      (await readExternalBinding(
-        host.process.docs,
-        requiredString(params, 'sessionId'),
-        externalScopeFor(
-          host,
-          requiredString(params, 'sessionId'),
-          optionalString(params, 'workspaceId'),
-        ),
-      )) ?? null
-    );
-  }
   await openHostPluginUserScope(host);
   const runtime = externalRuntimeFor(host);
   await runtime.ready;

@@ -9,6 +9,7 @@ import {
   updateIncrementalContext,
   upsertExternalProfile,
 } from './config.js';
+import { readExternalBinding } from './session-binding.js';
 
 export const EXTERNAL_AGENT_CONTROL_METHODS = [
   'external-agent.list',
@@ -16,6 +17,7 @@ export const EXTERNAL_AGENT_CONTROL_METHODS = [
   'external-agent.remove',
   'external-agent.context-policy',
   'external-agent.incremental-context',
+  'external-agent.binding',
 ] as const;
 
 function docsOf(context: PluginControlContext) {
@@ -23,6 +25,27 @@ function docsOf(context: PluginControlContext) {
     throw new Error('当前宿主没有提供插件配置存储，无法管理外部 Agent。');
   }
   return context.runtime.docs;
+}
+
+async function externalBinding(
+  context: PluginControlContext,
+  params: Record<string, unknown>,
+): Promise<unknown> {
+  if (context.userId === undefined) {
+    throw new Error('当前宿主没有提供用户作用域，无法读取外部 Agent 会话绑定。');
+  }
+  const sessionId = requiredString(params, 'sessionId');
+  const workspaceId =
+    params.workspaceId === undefined ? context.workspaceId : requiredString(params, 'workspaceId');
+  if (workspaceId === undefined) {
+    return null;
+  }
+  return (
+    (await readExternalBinding(docsOf(context), sessionId, {
+      userId: context.userId,
+      workspaceId,
+    })) ?? null
+  );
 }
 
 async function handleExternalAgentControl(
@@ -48,7 +71,13 @@ async function handleExternalAgentControl(
   if (method === 'external-agent.context-policy') {
     return updateContinuationPolicy(docs, params.policy);
   }
-  return updateIncrementalContext(docs, params.enabled);
+  if (method === 'external-agent.incremental-context') {
+    return updateIncrementalContext(docs, params.enabled);
+  }
+  if (method === 'external-agent.binding') {
+    return externalBinding(context, params);
+  }
+  throw new Error('不支持的外部 Agent 插件操作。');
 }
 
 export const externalAgentControl = controlContribution(

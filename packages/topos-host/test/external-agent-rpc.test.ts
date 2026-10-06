@@ -16,7 +16,6 @@ import { expect, it, vi } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { ExternalManager } from '@topos/plugin-external-agent';
 import { ToposHost } from '@test/test-host.js';
-import { dispatchControl } from '@/control.js';
 import { externalSelectionOf, handleExternalAgent } from '@/external-agent-rpc.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { mixedSupervisor } from '@test/external-conversation-fixture.js';
@@ -61,39 +60,6 @@ it('执行引擎选择只认「不给」与 topos 两种不选，其余形状一
   // 两项缺一不可：只有 agent 没有目录，起来之后不知道在哪儿跑。
   expect(() => externalSelectionOf({ agent: 'codex' })).toThrow();
   expect(() => externalSelectionOf({ project: 'project-dir' })).toThrow();
-});
-
-it('会话绑定：没绑过回的是 null，绑过之后回的是这条会话自己那一份', async () => {
-  const home = await tempHome();
-  const host = new ToposHost({ home, homedir: home });
-  try {
-    await host.createWorkspace('workspace', '工作区');
-    host.selectWorkspace('workspace');
-    await host.createSession('plain', 'workspace');
-    /*
-     * **null 不是可有可无的形状。** RPC 回 `undefined` 在信封里就是"没有 result"，
-     * 界面区分不出"这条会话没绑执行引擎"与"这次查询没答上来"。
-     */
-    expect(await handleExternalAgent(host, 'external-agent.binding', { sessionId: 'plain' })).toBe(
-      null,
-    );
-
-    await dispatchControl(host, {
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'session.create',
-      params: { sessionId: 'engine', engine: { agent: 'codex', project: home } },
-    });
-    expect(
-      await handleExternalAgent(host, 'external-agent.binding', { sessionId: 'engine' }),
-    ).toMatchObject({ engine: 'external', sessionId: 'engine', agent: 'codex' });
-    // 绑定是按会话存的，另一条会话不该读到它。
-    expect(await handleExternalAgent(host, 'external-agent.binding', { sessionId: 'plain' })).toBe(
-      null,
-    );
-  } finally {
-    await disposeTestHost(host, home);
-  }
 });
 
 it('没有工作区可推导时，任务类操作是一次说得出的拒绝，不是崩在空作用域上', async () => {

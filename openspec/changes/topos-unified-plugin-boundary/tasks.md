@@ -553,6 +553,13 @@
         精确红 1 条，改读 `bodyText` 使 owner projector 精确红 1 条，恢复全局注册使包内回归精确红 1 条；
         三次逐字节还原后源码哈希一致。冻结事件字节未改；Host 历史/展示恢复、CLI replay、App transcript、
         trajectory 静态事件解释，以及模型投影的手工生命周期仍待迁出，因此 4.10a 与 7.11 保持未完成。
+  - [x] `external-agent.binding` 已从 Host 专用 RPC 迁入插件 control；App 先从真实目录发现 owner，再经
+        `plugin.call` 读取绑定，Host 删除方法表条目、专用分支和值导入。真实 catalog Wire 同时覆盖
+        `session.create(engine)` 写入后读取、缺省工作区、显式工作区优先、同会话跨工作区隔离、未绑定
+        显式 `null`、停用、撤销及旧顶层 RPC 的 `UNKNOWN_METHOD`。删除 manifest 声明、忽略显式工作区、
+        把 `null` 退回 `undefined` 三项变异均精确变红并已还原；四包目标 28 条、typecheck 与 lint 通过。
+        冻结的 `topos.external-agent.binding` 会话事件未改。Host 其余 13 个专用方法与 runtime 主体仍待迁出，
+        因此 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

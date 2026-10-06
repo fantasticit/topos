@@ -10,10 +10,11 @@ const METHODS = [
   'external-agent.remove',
   'external-agent.context-policy',
   'external-agent.incremental-context',
+  'external-agent.binding',
 ] as const;
 
 describe('External Agent 配置 control 所有权', () => {
-  it('Host 不再声明五个旧顶层方法', async () => {
+  it('Host 不再声明 owner 已接管的旧顶层方法', async () => {
     const source = await readFile(
       path.join(ROOT, 'packages/topos-host/src/external-agent-rpc.ts'),
       'utf8',
@@ -23,7 +24,7 @@ describe('External Agent 配置 control 所有权', () => {
     }
   });
 
-  it('App 不得绕过动态 owner 直接调用五个方法', async () => {
+  it('App 不得绕过动态 owner 直接调用这些方法', async () => {
     const sources = await Promise.all(
       ['port.ts', 'monitor-port.ts'].map((file) =>
         readFile(

@@ -27,11 +27,18 @@ it.each(['session', 'port', 'disabled'] as const)(
         queue: [],
       },
     ];
-    const call = vi.fn(async (method: string) => {
+    const call = vi.fn(async (method: string, params?: unknown) => {
       if (fail) {
         throw new Error('连接中断');
       }
-      return method === 'external-agent.binding' ? binding : tasks;
+      if (method === 'plugin.list') {
+        return [{ id: '@fixture/external-agent', controls: ['external-agent.binding'] }];
+      }
+      if (method === 'plugin.call') {
+        expect(params).toMatchObject({ method: 'external-agent.binding' });
+        return binding;
+      }
+      return tasks;
     });
     const bridge = { call } as unknown as HostBridge;
     const port = createExternalAgentPort(bridge, 'workspace-a');
@@ -68,7 +75,16 @@ it('原生空闲会话不周期查询，宿主事件合并刷新并在卸载后�
   vi.useFakeTimers();
   let listener!: Parameters<HostBridge['subscribe']>[0];
   const unsubscribe = vi.fn();
-  const call = vi.fn(async (method: string) => (method === 'external-agent.binding' ? null : []));
+  const call = vi.fn(async (method: string, params?: unknown) => {
+    if (method === 'plugin.list') {
+      return [{ id: '@fixture/external-agent', controls: ['external-agent.binding'] }];
+    }
+    if (method === 'plugin.call') {
+      expect(params).toMatchObject({ method: 'external-agent.binding' });
+      return null;
+    }
+    return [];
+  });
   const bridge = {
     call,
     subscribe: (next: typeof listener) => {
@@ -81,11 +97,11 @@ it('原生空闲会话不周期查询，宿主事件合并刷新并在卸载后�
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
-  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenCalledTimes(3);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(60000);
   });
-  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenCalledTimes(3);
   act(() => {
     listener({ type: 'status', sessionId: 'other', phase: 'running' });
     listener({ type: 'queue', sessionId: 'native', items: [] });
@@ -94,7 +110,7 @@ it('原生空闲会话不周期查询，宿主事件合并刷新并在卸载后�
   await act(async () => {
     await vi.advanceTimersByTimeAsync(100);
   });
-  expect(call).toHaveBeenCalledTimes(4);
+  expect(call).toHaveBeenCalledTimes(5);
   view.unmount();
   expect(unsubscribe).toHaveBeenCalledTimes(1);
 });

@@ -120,7 +120,8 @@
         "external-agent.upsert",
         "external-agent.remove",
         "external-agent.context-policy",
-        "external-agent.incremental-context"
+        "external-agent.incremental-context",
+        "external-agent.binding"
       ],
       "surfaces": [],
       "appActions": [],

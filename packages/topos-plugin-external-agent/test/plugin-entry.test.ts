@@ -28,6 +28,7 @@ describe('外部 Agent 插件入口', () => {
       ['control', 'external-agent.remove'],
       ['control', 'external-agent.context-policy'],
       ['control', 'external-agent.incremental-context'],
+      ['control', 'external-agent.binding'],
       ['cli-command', 'external-agent'],
     ]);
 

@@ -4,6 +4,7 @@ import type { DocKey, DocStore } from '@topos/core';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 
 import { externalAgentControl } from '@/control.js';
+import { bindExternalSession } from '@/session-binding.js';
 
 function memoryDocs(): DocStore {
   const values = new Map<string, string>();
@@ -13,13 +14,18 @@ function memoryDocs(): DocStore {
     exists: async (key) => values.has(key as string),
     delete: async (key) => values.delete(key as string),
     list: async () => [...values.keys()] as DocKey[],
+    runExclusive: async (_key, task) => task(),
   };
 }
 
-function contextOf(docs: DocStore): PluginControlContext {
+function contextOf(
+  docs: DocStore,
+  scope: { readonly userId?: string; readonly workspaceId?: string } = {},
+): PluginControlContext {
   return {
     home: '/tmp/topos-external-agent-control-test',
     runtime: { docs } as NonNullable<PluginControlContext['runtime']>,
+    ...scope,
   };
 }
 
@@ -59,6 +65,70 @@ describe('外部 Agent 插件配置控制面', () => {
     await expect(
       externalAgentControl.handle({ home: '/tmp' }, 'external-agent.list', {}),
     ).rejects.toThrow('插件配置存储');
+  });
+
+  it('按显式用户、工作区与会话读取绑定，未绑定时显式返回 null', async () => {
+    const docs = memoryDocs();
+    const context = contextOf(docs, { userId: 'tenant-42', workspaceId: 'workspace-a' });
+    await bindExternalSession(docs, {
+      engine: 'external',
+      userId: 'tenant-42',
+      workspaceId: 'workspace-a',
+      sessionId: 'shared',
+      agent: 'codex',
+      project: '/workspace-a',
+    });
+    await bindExternalSession(docs, {
+      engine: 'external',
+      userId: 'tenant-42',
+      workspaceId: 'workspace-b',
+      sessionId: 'shared',
+      agent: 'claude',
+      project: '/workspace-b',
+    });
+
+    await expect(
+      externalAgentControl.handle(context, 'external-agent.binding', {
+        workspaceId: 'workspace-a',
+        sessionId: 'shared',
+      }),
+    ).resolves.toMatchObject({ agent: 'codex', workspaceId: 'workspace-a' });
+    await expect(
+      externalAgentControl.handle(context, 'external-agent.binding', {
+        sessionId: 'shared',
+      }),
+    ).resolves.toMatchObject({ agent: 'codex', workspaceId: 'workspace-a' });
+    await expect(
+      externalAgentControl.handle(context, 'external-agent.binding', {
+        workspaceId: 'workspace-b',
+        sessionId: 'shared',
+      }),
+    ).resolves.toMatchObject({ agent: 'claude', workspaceId: 'workspace-b' });
+    await expect(
+      externalAgentControl.handle(context, 'external-agent.binding', {
+        workspaceId: 'workspace-a',
+        sessionId: 'missing',
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      externalAgentControl.handle(context, 'external-agent.binding', {
+        workspaceId: 'workspace-a',
+      }),
+    ).rejects.toThrow();
+    await expect(
+      externalAgentControl.handle(
+        contextOf(docs, { workspaceId: 'workspace-a' }),
+        'external-agent.binding',
+        { sessionId: 'shared' },
+      ),
+    ).rejects.toThrow('用户作用域');
+    await expect(
+      externalAgentControl.handle(
+        contextOf(docs, { userId: 'tenant-42' }),
+        'external-agent.binding',
+        {},
+      ),
+    ).rejects.toThrow();
   });
 
   it('拒绝缺失或非法配置参数且不污染已保存策略', async () => {

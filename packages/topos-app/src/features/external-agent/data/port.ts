@@ -60,7 +60,7 @@ export function createExternalAgentPort(
       return (await call('external-agent.check', { id })) as Availability;
     },
     async binding(sessionId) {
-      return (await call('external-agent.binding', {
+      return (await callPluginControl(bridge, 'external-agent.binding', {
         ...scope,
         sessionId,
       })) as ExternalBinding | null;

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 import { withHost as platformWithHost } from '@host-test/support.js';
+import { bindExternalSession } from '@topos/plugin-external-agent';
 
 import {
   startOfficialPluginRuntimeFixture,
@@ -15,6 +16,7 @@ const METHODS = [
   'external-agent.remove',
   'external-agent.context-policy',
   'external-agent.incremental-context',
+  'external-agent.binding',
 ] as const;
 
 let plugins: OfficialPluginRuntimeFixture;
@@ -60,8 +62,63 @@ function pluginCall(host: ToposHost, method: string, params: Record<string, unkn
 }
 
 describe('External Agent 配置控制面装配', () => {
-  it('真实目录中的 owner 兑现五个方法，旧顶层 RPC 全部退役', async () => {
+  it('真实目录中的 owner 兑现控制方法，绑定按工作区隔离且旧顶层 RPC 全部退役', async () => {
     await withHost(async (host) => {
+      await host.createWorkspace('workspace-a', '工作区 A');
+      await host.createWorkspace('workspace-b', '工作区 B');
+      host.selectWorkspace('workspace-a');
+      expect(
+        await pluginCall(host, 'external-agent.binding', {
+          workspaceId: 'workspace-a',
+          sessionId: 'missing',
+        }),
+      ).toMatchObject({ result: null });
+      expect(
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 'create-external-session',
+          method: 'session.create',
+          params: {
+            workspaceId: 'workspace-a',
+            sessionId: 'engine',
+            engine: { agent: 'codex', project: host.process.home },
+          },
+        }),
+      ).toHaveProperty('result');
+      expect(
+        await pluginCall(host, 'external-agent.binding', { sessionId: 'engine' }),
+      ).toMatchObject({
+        result: {
+          engine: 'external',
+          agent: 'codex',
+          workspaceId: 'workspace-a',
+          sessionId: 'engine',
+        },
+      });
+      await bindExternalSession(host.process.docs, {
+        engine: 'external',
+        userId: host.userId,
+        workspaceId: 'workspace-a',
+        sessionId: 'shared',
+        agent: 'codex',
+        project: '/workspace-a',
+      });
+      await bindExternalSession(host.process.docs, {
+        engine: 'external',
+        userId: host.userId,
+        workspaceId: 'workspace-b',
+        sessionId: 'shared',
+        agent: 'claude',
+        project: '/workspace-b',
+      });
+      expect(
+        await pluginCall(host, 'external-agent.binding', {
+          workspaceId: 'workspace-b',
+          sessionId: 'shared',
+        }),
+      ).toMatchObject({
+        result: { agent: 'claude', workspaceId: 'workspace-b', sessionId: 'shared' },
+      });
       const profile = {
         id: 'fixture',
         name: 'Fixture',
@@ -110,7 +167,15 @@ describe('External Agent 配置控制面装配', () => {
 
       for (const method of METHODS) {
         expect(
-          await dispatchControl(host, { jsonrpc: '2.0', id: `legacy-${method}`, method }),
+          await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: `legacy-${method}`,
+            method,
+            params:
+              method === 'external-agent.binding'
+                ? { workspaceId: 'workspace-a', sessionId: 'engine' }
+                : {},
+          }),
         ).toMatchObject({ error: { code: -32601, data: { code: 'UNKNOWN_METHOD' } } });
       }
     });
@@ -123,16 +188,26 @@ describe('External Agent 配置控制面装配', () => {
         : entry,
     );
     await withHost(async (host) => {
-      expect(await pluginCall(host, 'external-agent.list')).toMatchObject({
-        error: { data: { code: 'PLUGIN_DISABLED' } },
+      expect(
+        await pluginCall(host, 'external-agent.binding', {
+          workspaceId: 'workspace',
+          sessionId: 'session',
+        }),
+      ).toMatchObject({
+        error: { code: -32000, data: { code: 'PLUGIN_DISABLED' } },
       });
     }, disabledCatalog);
 
     const activeCatalog = plugins.host.catalog.map((entry) => ({ ...entry }));
     await plugins.host.revoke();
     await withHost(async (host) => {
-      expect(await pluginCall(host, 'external-agent.list')).toMatchObject({
-        error: { data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
+      expect(
+        await pluginCall(host, 'external-agent.binding', {
+          workspaceId: 'workspace',
+          sessionId: 'session',
+        }),
+      ).toMatchObject({
+        error: { code: -32000, data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
       });
     }, activeCatalog);
   });
