@@ -1,6 +1,8 @@
 import type {
   AgentConfig,
   AgentEventSink,
+  AuxiliaryModelPortOptions,
+  EmbeddingCallPort,
   ExpertSource,
   InputResponder,
   LoadedExpertPackage,
@@ -10,9 +12,24 @@ import type {
 } from '@topos/core';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 
+/**
+ * 运行贡献可用的 owner-scoped 辅助模型调用面。
+ *
+ * 平台只允许访问当前插件 manifest 声明的槽；档案、协议与密钥都不进入插件 API。
+ */
+export interface PluginAuxiliaryModelAccess {
+  embedding(key: string, options?: AuxiliaryModelPortOptions): EmbeddingCallPort | undefined;
+  completePrompt(
+    key: string,
+    options?: AuxiliaryModelPortOptions,
+  ): ((prompt: string, signal?: AbortSignal) => Promise<string>) | undefined;
+}
+
 /** 一次 agent 运行向所有插件公开的领域无关事实；平台不解释插件如何使用这些资产。 */
 export interface PluginRunContext {
   readonly workspace: WorkspaceContext;
+  /** 当前 contribution owner 的 manifest 槽所能使用的辅助模型端口。 */
+  readonly auxiliaryModels?: PluginAuxiliaryModelAccess | undefined;
   /** 本轮主模型的通用只读事实；空对象表示组合根不知道更多信息。 */
   readonly model: {
     readonly contextWindowTokens?: number | undefined;

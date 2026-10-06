@@ -5,7 +5,10 @@ import type {
   Tool,
   WorkspaceContext,
 } from '@topos/core';
-import { PLUGIN_EXTENSION_SLOTS_CONFIG_KEY } from '@topos/plugin-node-api';
+import {
+  PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
+  type AuxiliaryModelBindingAccess,
+} from '@topos/plugin-node-api';
 import type {
   PluginAppActionContribution,
   PluginDiagnosticContribution,
@@ -30,6 +33,7 @@ import {
 import { restoreTrustedRunConfig, trustedRunConfig } from './run-config-invariants.js';
 import { assertPluginContributionGenerationActive } from './contribution-generation-snapshot.js';
 import { materializePluginPromptFlagDeclarations } from './prompt-contributions.js';
+import { ownerAuxiliaryModelAccess } from './owner-auxiliary-model-access.js';
 
 export {
   materializeAgentContributions,
@@ -166,6 +170,7 @@ export async function materializePluginRunContributions(
   registry: PluginContributionRegistry | undefined,
   context: PluginRunContext,
   enabledPluginIds?: ReadonlySet<string>,
+  auxiliaryModels?: AuxiliaryModelBindingAccess,
 ): Promise<MaterializedPluginRunContributions> {
   const extensions: Record<string, unknown> = {};
   const promptVars: Record<string, string> = {};
@@ -187,7 +192,12 @@ export async function materializePluginRunContributions(
       continue;
     }
     assertPluginContributionGenerationActive(registry, record.plugin, record);
-    const resolved = await value.materialize(context);
+    const resolved = await value.materialize({
+      ...context,
+      ...(registry === undefined
+        ? {}
+        : { auxiliaryModels: ownerAuxiliaryModelAccess(registry, record, auxiliaryModels) }),
+    });
     assertPluginContributionGenerationActive(registry, record.plugin, record);
     for (const [key, extension] of Object.entries(resolved.extensions ?? {})) {
       const owner = extensionOwners.get(key);
@@ -304,6 +314,7 @@ export async function planPluginRunPreparations(
   registry: PluginContributionRegistry | undefined,
   context: PluginRunPreparationContext,
   enabledPluginIds?: ReadonlySet<string>,
+  auxiliaryModels?: AuxiliaryModelBindingAccess,
 ): Promise<PlannedPluginRunPreparations> {
   const preparations: PluginRunPreparation[] = [];
   const records = (registry?.list('run') ?? []).filter(
@@ -315,7 +326,12 @@ export async function planPluginRunPreparations(
       continue;
     }
     assertPluginContributionGenerationActive(registry, record.plugin, record);
-    const preparation = await contribution.prepare(context);
+    const preparation = await contribution.prepare({
+      ...context,
+      ...(registry === undefined
+        ? {}
+        : { auxiliaryModels: ownerAuxiliaryModelAccess(registry, record, auxiliaryModels) }),
+    });
     assertPluginContributionGenerationActive(registry, record.plugin, record);
     if (preparation !== undefined) {
       preparations.push(

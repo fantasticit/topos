@@ -1,6 +1,10 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { runContribution, type PluginRunContext } from '@/index.js';
+import {
+  runContribution,
+  type PluginAuxiliaryModelAccess,
+  type PluginRunContext,
+} from '@/index.js';
 
 const MODEL_FACTS: PluginRunContext['model'] = { contextWindowTokens: 128_000 };
 const POLICY_FACTS: PluginRunContext['policy'] = { automaticModelHistoryRewrite: true };
@@ -14,6 +18,13 @@ function assertReadonly(context: PluginRunContext): void {
   context.policy.automaticModelHistoryRewrite = false;
 }
 
+function assertNoCredentialSurface(access: PluginAuxiliaryModelAccess): void {
+  // @ts-expect-error owner-scoped 调用面不允许插件解析模型档案或密钥。
+  void access.resolve;
+  // @ts-expect-error 调用面自身不携带凭据。
+  void access.apiKey;
+}
+
 describe('插件通用运行上下文', () => {
   it('公共入口暴露最小模型与策略事实', async () => {
     expectTypeOf<PluginRunContext['model']>().toEqualTypeOf<{
@@ -22,6 +33,9 @@ describe('插件通用运行上下文', () => {
     expectTypeOf<PluginRunContext['policy']>().toEqualTypeOf<{
       readonly automaticModelHistoryRewrite?: boolean | undefined;
     }>();
+    expectTypeOf<PluginRunContext['auxiliaryModels']>().toEqualTypeOf<
+      PluginAuxiliaryModelAccess | undefined
+    >();
 
     const contribution = runContribution({
       materialize: ({ model, policy }) => ({
@@ -70,5 +84,6 @@ describe('插件通用运行上下文', () => {
     void missingFacts;
     void forbiddenHostKind;
     void assertReadonly;
+    void assertNoCredentialSurface;
   });
 });
