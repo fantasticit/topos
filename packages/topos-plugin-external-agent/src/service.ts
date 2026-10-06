@@ -9,6 +9,7 @@ import {
   dispatchingWorkStore,
   publishingWorkStore,
   type WorkStore,
+  workRootOf,
 } from '@topos/plugin-work';
 import type { ExternalManagerOptions, ExternalTask, TaskEvent, TaskJournal } from './task-types.js';
 import { createExternalManager, type ExternalManager } from './task-manager.js';
@@ -285,7 +286,7 @@ async function bareWork(
 ): Promise<WorkStore> {
   const session = await options.openSession(task.workspaceId, task.ownerSessionId);
   const storage = session.workspace.process.storage.createEventStore(
-    session.workspace.scope.paths.work,
+    workRootOf(session.workspace.scope.dir),
   );
   let coordinator = coordinators.get(task.workspaceId);
   if (coordinator === undefined) {

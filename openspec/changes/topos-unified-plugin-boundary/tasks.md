@@ -173,6 +173,13 @@
         `runCli` 总是注入 catalog；公开嵌入式 `runCommand` 未注入 registry 时保留既有兼容路径，
         不恢复 `TOPOS_WORK` 私有判定。CLI 定向 40 条、Acceptance 定向 39 条与三包
         typecheck 通过；Core/Host/App 旧所有权仍待迁出，故 6.1 保持未完成。
+  - [x] Work 工作区持久化路径已归 owner：`workRootOf(workspace.scope.dir)` 统一派生既有
+        `<workspace>/work` 目录，并把同一根同时交给 EventStore 与 mutation coordinator；Team 黑板、
+        External Agent 独立账本及真实 Host/Acceptance 读侧均只消费 owner helper。Core 已删除
+        `WorkspacePaths.work` 与布局构造值；AST 所有权门禁阻止 Core 字段、`scope.paths.work`、存储与
+        coordinator 分根以及 External 回退旧路径。真实 catalog Wire 在重建 Work/Team 发行字节后通过，
+        没有扩张运行上下文 ABI 或增加 fallback。Core 冻结事件/codec 与 App 转录/活动仍待迁出，故
+        6.1 与 3.11 保持未完成。
 - [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
   - [x] 子代理的运行装配已迁入 manifest `runs` + runtime `run` contribution：平台只提供通用专家来源、
         已授信专家包与派生可写根，插件原子物化配置口袋和提示词变量，并在附件阶段从 Work 读取 lifecycle、

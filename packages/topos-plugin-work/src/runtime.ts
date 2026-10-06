@@ -53,6 +53,7 @@ import { createWorkExecutorScopeFromSlots } from './executor-provider-scope.js';
 import type { StalledWorkDispatch, WorkExecutorAccess } from './executors.js';
 import { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
 import { createJobManager, type JobManager } from './job.js';
+import { workRootOf } from './path.js';
 import { publishingWorkStore } from './publish.js';
 import { reclaimOrphanWork } from './reclaim.js';
 import { createWorkSettler } from './settle.js';
@@ -277,7 +278,8 @@ export async function closeWorkRuntimeResources(resources: WorkRuntimeResources)
  */
 export function createWorkStoreFor(run: RunContext): WorkStore {
   const workspace = run.session.workspace;
-  const store = workspace.process.storage.createEventStore(workspace.scope.paths.work);
+  const root = workRootOf(workspace.scope.dir);
+  const store = workspace.process.storage.createEventStore(root);
   return createWorkStore({
     session: {
       sessionId: run.session.sessionId,
@@ -286,20 +288,17 @@ export function createWorkStoreFor(run: RunContext): WorkStore {
     },
     workspaceStore: store,
     applyOperation: applyWorkOperation,
-    coordinator: workCoordinatorFor(run),
+    coordinator: workCoordinatorFor(run, root),
   });
 }
 
 const workCoordinators = new WeakMap<object, Map<string, WorkMutationCoordinator>>();
 
-function workCoordinatorFor(run: RunContext): WorkMutationCoordinator {
-  const workspace = run.session.workspace;
-  let byRoot = workCoordinators.get(workspace.process);
-  if (byRoot === undefined) {
-    byRoot = new Map();
-    workCoordinators.set(workspace.process, byRoot);
-  }
-  const resolved = path.resolve(workspace.scope.paths.work);
+function workCoordinatorFor(run: RunContext, root: string): WorkMutationCoordinator {
+  const processContext = run.session.workspace.process;
+  const byRoot = workCoordinators.get(processContext) ?? new Map<string, WorkMutationCoordinator>();
+  workCoordinators.set(processContext, byRoot);
+  const resolved = path.resolve(root);
   const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
   const found = byRoot.get(key);
   if (found !== undefined) {

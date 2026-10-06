@@ -38,7 +38,7 @@ export const BLACKBOARD_RECORD_TYPE = 'team.blackboard';
  * 这里此前写着「与 design §2 的布局对齐：store 根取 `<ws>/teams/<name>`，落盘即
  * `<ws>/teams/<name>/blackboard/…`」。**那句话是假的**，而且三处调用点从来没那么传过：
  * 装配（`runtime.ts` 的 `blackboardFor`）、成员收尾（`member.ts` 的 `postToBoard`）、
- * 宿主的控制面（`topos-host` 的 `team-rpc.ts`）都传 `scope.paths.work`。
+ * 本插件的控制面（`node/team-control.ts`）都传 `workRootOf(scope.dir)`。
  * design 里也找不到它引的那条布局。
  *
  * **裁决：不是行为缺陷，是一条过期的注释。** 判据是下面 `readAll` 里那一行——

@@ -6,7 +6,7 @@ import type {
   SessionEvent,
   StoredRecord,
 } from '@topos/core';
-import type { WorkStore } from '@topos/plugin-work';
+import { workRootOf, type WorkStore } from '@topos/plugin-work';
 import { createExternalService } from '@/service.js';
 import type { ExternalTask, TaskEvent } from '@/task-types.js';
 import { CONVERSATION_CONTEXT_INSTRUCTION } from '@/conversation-context.js';
@@ -52,6 +52,7 @@ function serviceFixture(options: { readonly beforeOpenSession?: () => Promise<vo
   const opened: string[] = [];
   const sessionEvents = new Map<string, SessionEvent[]>();
   const workStorage = memoryEventStore<unknown>();
+  const workStorageRoots: string[] = [];
   const openSession = async (workspaceId: string, sessionId: string) => {
     await options.beforeOpenSession?.();
     opened.push(`${workspaceId}/${sessionId}`);
@@ -71,8 +72,15 @@ function serviceFixture(options: { readonly beforeOpenSession?: () => Promise<vo
         },
       },
       workspace: {
-        scope: { paths: { work: `/work/${workspaceId}` } },
-        process: { storage: { createEventStore: () => workStorage } },
+        scope: { dir: `/workspace/${workspaceId}` },
+        process: {
+          storage: {
+            createEventStore(root: string) {
+              workStorageRoots.push(root);
+              return workStorage;
+            },
+          },
+        },
       },
     } as unknown as SessionContext;
   };
@@ -98,7 +106,7 @@ function serviceFixture(options: { readonly beforeOpenSession?: () => Promise<vo
       readyCalls.push(task.id);
     },
   });
-  return { base, service, opened, sessionEvents, readyCalls };
+  return { base, service, opened, sessionEvents, readyCalls, workStorageRoots };
 }
 
 const task = (overrides: Partial<ExternalTask> = {}): ExternalTask =>
@@ -196,6 +204,14 @@ describe('对话上下文快照', () => {
 });
 
 describe('工作项存储的装配与缓存', () => {
+  it('工作项 owner 从工作区目录推导自己的存储根，不读取 Core 路径表', async () => {
+    const fixture = serviceFixture();
+
+    await fixture.service.manager.options.work(task());
+
+    expect(fixture.workStorageRoots).toEqual([workRootOf('/workspace/workspace')]);
+  });
+
   it('同一派活会话共用一份存储，换一条会话就换一份', async () => {
     const fixture = serviceFixture();
     const work = fixture.service.manager.options.work;

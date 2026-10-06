@@ -9,7 +9,7 @@
  *     workspaces/<wsid>/
  *       workspace.json
  *       files/                  # ← 沙箱 workspace-write 的根
- *       teams/ experts/ memory/ work/
+ *       teams/ experts/ memory/
  *       sessions/<sid>/
  *         events-00000.jsonl    # 分片
  *         spans.jsonl
@@ -57,7 +57,6 @@ export interface WorkspacePaths {
   readonly teams: string;
   readonly experts: string;
   readonly memory: string;
-  readonly work: string;
   readonly sessions: string;
   /** 工作区审批模式与一条规则一个文档的治理目录。 */
   readonly security: string;
@@ -169,7 +168,6 @@ function buildWorkspacePaths(user: UserPaths, workspaceId: string): WorkspacePat
     teams: path.join(dir, 'teams'),
     experts: path.join(dir, 'experts'),
     memory: path.join(dir, 'memory'),
-    work: path.join(dir, 'work'),
     sessions: path.join(dir, 'sessions'),
     security: path.join(dir, 'security'),
   });

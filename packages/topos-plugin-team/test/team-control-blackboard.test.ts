@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { workRootOf } from '@topos/plugin-work';
 
 import { openBlackboard } from '@/blackboard.js';
 import { blackboardReaderOf, openBlackboardCursors } from '@/blackboard-cursor.js';
@@ -16,17 +17,16 @@ describe('团队插件的黑板控制面', () => {
       workspaceOf: async () => fixture.workspace,
     };
     try {
+      const workRoot = workRootOf(fixture.workspace.scope.dir);
       const board = openBlackboard({
         team: 'quality-team',
-        store: fixture.workspace.process.storage.createEventStore(
-          fixture.workspace.scope.paths.work,
-        ),
+        store: fixture.workspace.process.storage.createEventStore(workRoot),
       });
       await board.write({ by: 'lead', topic: 'scope', content: '先读' });
       await board.write({ by: 'reviewer', topic: 'risk', content: '后写' });
       const cursors = openBlackboardCursors({
         docs: fixture.workspace.process.docs,
-        root: fixture.workspace.scope.paths.work,
+        root: workRoot,
         team: 'quality-team',
       });
       await cursors.advance(

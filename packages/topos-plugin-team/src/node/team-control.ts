@@ -15,6 +15,7 @@ import {
   requiredString,
   type ControlContribution,
 } from '@topos/core/plugin-control';
+import { workRootOf } from '@topos/plugin-work';
 
 import { teamDisplayOf } from '../display.js';
 import {
@@ -171,13 +172,14 @@ async function readBlackboard(
   cursor: BlackboardCursor;
 }> {
   const team = requiredString(params, 'team');
-  const store = workspace.process.storage.createEventStore(workspace.scope.paths.work, {
+  const workRoot = workRootOf(workspace.scope.dir);
+  const store = workspace.process.storage.createEventStore(workRoot, {
     recoverDuplicateSequences: ['blackboard'],
   });
   const blackboard = openBlackboard({ team, store });
   const cursors = openBlackboardCursors({
     docs: workspace.process.docs,
-    root: workspace.scope.paths.work,
+    root: workRoot,
     team,
   });
   const topic = optionalString(params, 'topic');

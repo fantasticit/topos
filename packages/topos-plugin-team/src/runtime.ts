@@ -39,7 +39,7 @@ import type {
 } from '@topos/core';
 import { PLUGIN_INTERCEPTOR_ORDER_RANGE } from '@topos/core/extension';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
-import { workStoreFor } from '@topos/plugin-work';
+import { workRootOf, workStoreFor } from '@topos/plugin-work';
 import type {
   WorkAssignee,
   WorkAssigneeContribution,
@@ -324,11 +324,12 @@ export function teamAdminConfigOf(config: TeamHostConfig): TeamAdminRuntimeConfi
  */
 export function blackboardFor(run: RunContext, team: TeamRuntimeConfig): Blackboard {
   const workspace = run.session.workspace;
+  const workRoot = workRootOf(workspace.scope.dir);
   return (
     team.blackboard ??
     openBlackboard({
       team: team.actor.team,
-      store: workspace.process.storage.createEventStore(workspace.scope.paths.work, {
+      store: workspace.process.storage.createEventStore(workRoot, {
         recoverDuplicateSequences: ['blackboard'],
       }),
     })
@@ -355,7 +356,7 @@ export function blackboardCursorsFor(
   const workspace = run.session.workspace;
   return openBlackboardCursors({
     docs: workspace.process.docs,
-    root: workspace.scope.paths.work,
+    root: workRootOf(workspace.scope.dir),
     team: team.actor.team,
   });
 }

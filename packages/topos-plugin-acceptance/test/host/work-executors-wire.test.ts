@@ -12,7 +12,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import { applyWorkOperation, createWorkStore } from '@topos/plugin-work';
+import { applyWorkOperation, createWorkStore, workRootOf } from '@topos/plugin-work';
 import { openBlackboard } from '@topos/plugin-team';
 
 import type { ToposHost } from '@/host.js';
@@ -253,7 +253,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
          * （`composition/tools.ts` 的 `createWorkStoreFor`）。读错一份的现象是
          * "树上什么都没有"，而那与"活根本没派出去"不可分辨——我第一次就读错了。
          */
-        const events = workspace.process.storage.createEventStore(workspace.scope.paths.work);
+        const events = workspace.process.storage.createEventStore(workRootOf(workspace.scope.dir));
         const store = createWorkStore({
           session: { sessionId: 's1', streamId: 'session-s1', store: events },
           workspaceStore: events,
@@ -300,7 +300,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
 
         const board = openBlackboard({
           team: 'solo',
-          store: workspace.process.storage.createEventStore(workspace.scope.paths.work),
+          store: workspace.process.storage.createEventStore(workRootOf(workspace.scope.dir)),
         });
         const posted = await board.read({});
         // 结论只走黑板：`by` 是成员名、`topic` 是工作项标识。

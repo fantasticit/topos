@@ -8,6 +8,7 @@ import {
   applyWorkOperation,
   type WorkItem,
   type WorkOperation,
+  workRootOf,
 } from '@topos/plugin-work';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -148,7 +149,7 @@ function runToIdle(host: ToposHost, sessionId: string, text: string): Promise<vo
 
 async function memoryWorkItems(host: ToposHost): Promise<readonly WorkItem[]> {
   const workspace = await host.workspaceOf('w1');
-  const events = workspace.process.storage.createEventStore(workspace.scope.paths.work);
+  const events = workspace.process.storage.createEventStore(workRootOf(workspace.scope.dir));
   let items: readonly WorkItem[] = [];
   for await (const record of events.read(DEFAULT_WORK_STREAM_ID)) {
     const value = record.value as { readonly type?: unknown; readonly op?: unknown };

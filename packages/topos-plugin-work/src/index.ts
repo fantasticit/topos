@@ -87,6 +87,8 @@ export {
 
 export { isTerminalStatus } from './terminal.js';
 
+export { WORK_DIRECTORY_NAME, workRootOf } from './path.js';
+
 export { sameWorkAssignee } from './work-assignee.js';
 
 export {

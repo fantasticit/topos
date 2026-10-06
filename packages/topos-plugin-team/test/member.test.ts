@@ -35,7 +35,7 @@ import { wiring } from './support/wiring';
 import type { AgentEvent } from '@core/protocol/index';
 import { openSessionContext, type Tool } from '@topos/core';
 import { memberAssignee, type TeamConfig } from '@/types';
-import { workStoreFor, type WorkItem } from '@topos/plugin-work';
+import { workRootOf, workStoreFor, type WorkItem } from '@topos/plugin-work';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { textStep } from './support/loop';
@@ -228,7 +228,9 @@ describe('外部 Agent 成员的通信', () => {
     } as never;
     const board = openBlackboard({
       team: TEAM.name,
-      store: fixture.workspace.process.storage.createEventStore(fixture.workspace.scope.paths.work),
+      store: fixture.workspace.process.storage.createEventStore(
+        workRootOf(fixture.workspace.scope.dir),
+      ),
     });
     await board.write({ by: '撰稿', topic: 'w-前置', content: '初稿已完成，重点在第三节。' });
     const leader = fixture.agent(base);
@@ -668,7 +670,7 @@ describe('成员执行体', () => {
     const workspace = fixture?.run.session.workspace;
     const board = openBlackboard({
       team: 'delivery',
-      store: workspace!.process.storage.createEventStore(workspace!.scope.paths.work),
+      store: workspace!.process.storage.createEventStore(workRootOf(workspace!.scope.dir)),
     });
     const posted = await board.read({});
 
@@ -825,7 +827,7 @@ describe('改派之后，旧成员的结论不进入黑板', () => {
     const workspace = fixture.run.session.workspace;
     const board = openBlackboard({
       team: 'delivery',
-      store: workspace.process.storage.createEventStore(workspace.scope.paths.work),
+      store: workspace.process.storage.createEventStore(workRootOf(workspace.scope.dir)),
     });
     return board.read({});
   }

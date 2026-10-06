@@ -33,7 +33,7 @@ import { describe, expect, it } from 'vitest';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { DEFAULT_OUTPUT_DIRNAME } from '@topos/plugin-artifact';
 import artifactPlugin from '@test-plugin/artifact';
-import { applyWorkOperation, createWorkStore } from '@topos/plugin-work';
+import { applyWorkOperation, createWorkStore, workRootOf } from '@topos/plugin-work';
 import workPlugin from '@test-plugin/work';
 import teamPlugin from '@test-plugin/team';
 
@@ -231,7 +231,7 @@ async function runWithTeam(): Promise<Outcome> {
        * （`composition/tools.ts` 的 `createWorkStoreFor`）。读错一份的现象是
        * "树上什么都没有"，而那与"活根本没派出去"不可分辨。
        */
-      const events = workspace.process.storage.createEventStore(workspace.scope.paths.work);
+      const events = workspace.process.storage.createEventStore(workRootOf(workspace.scope.dir));
       const store = createWorkStore({
         session: { sessionId: 's-team', streamId: 'session-s-team', store: events },
         workspaceStore: events,
