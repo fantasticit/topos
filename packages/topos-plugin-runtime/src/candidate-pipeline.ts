@@ -27,7 +27,7 @@ export interface PluginCompatArtifactIdentity {
   readonly digest: string;
 }
 
-export interface PluginCandidate {
+interface PluginCandidateBase {
   readonly manifest: ToposPluginManifest;
   readonly source: PluginCandidateSource;
   readonly packageRoot: string;
@@ -37,10 +37,26 @@ export interface PluginCandidate {
   /** 发行 profile 提供的只读原生能力 ceiling；不得从 manifest 推导。 */
   readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
   readonly compatArtifact?: PluginCompatArtifactIdentity | undefined;
+}
+
+export interface InstalledPluginCandidate extends PluginCandidateBase {
+  readonly source: 'installed';
+}
+
+export interface BundledExecutablePluginCandidate extends PluginCandidateBase {
+  readonly source: 'bundled';
   loadCompat?(): Promise<unknown>;
   load(): Promise<ToposPluginModule>;
   loadMigration?(): Promise<ToposPluginMigrationModule>;
   loadExpertPackageMigration?(entry: string): Promise<PluginExpertPackageMigrationContribution>;
+}
+
+export type PluginCandidate = InstalledPluginCandidate | BundledExecutablePluginCandidate;
+
+export function isBundledExecutablePluginCandidate(
+  candidate: PluginCandidate,
+): candidate is BundledExecutablePluginCandidate {
+  return candidate.source === 'bundled';
 }
 
 export interface PluginActivationOutcome {
@@ -67,6 +83,14 @@ export interface PluginPipelineOptions {
 
 function unavailable(pluginId: string, code: string, reason: string): PluginActivationOutcome {
   return Object.freeze({ pluginId, state: 'unavailable', code, reason, contributionKeys: [] });
+}
+
+export function installedExecutorUnavailable(pluginId: string): PluginActivationOutcome {
+  return unavailable(
+    pluginId,
+    'PLUGIN_INSTALLED_EXECUTOR_UNAVAILABLE',
+    '用户安装插件尚未建立受控执行器，不能在主进程执行。',
+  );
 }
 
 function nativeEligibleCandidates(
@@ -137,6 +161,17 @@ function activated(outcome: PluginActivationOutcome | undefined): boolean {
   return outcome?.state === 'active' || outcome?.state === 'degraded';
 }
 
+function blocksInstalledCandidate(
+  candidate: PluginCandidate,
+  outcomes: Map<string, PluginActivationOutcome>,
+): candidate is InstalledPluginCandidate {
+  if (isBundledExecutablePluginCandidate(candidate)) {
+    return false;
+  }
+  outcomes.set(candidate.manifest.id, installedExecutorUnavailable(candidate.manifest.id));
+  return true;
+}
+
 export async function activateCandidates(
   candidates: readonly PluginCandidate[],
   options: PluginPipelineOptions = {},
@@ -189,6 +224,9 @@ export async function activateCandidates(
         manifest.id,
         unavailable(manifest.id, 'PLUGIN_CANDIDATE_MISSING', '候选入口不存在。'),
       );
+      continue;
+    }
+    if (blocksInstalledCandidate(candidate, outcomes)) {
       continue;
     }
     try {

@@ -14,6 +14,8 @@ import {
 } from './activation-failure.js';
 import {
   activateCandidates,
+  installedExecutorUnavailable,
+  isBundledExecutablePluginCandidate,
   type PluginActivationOutcome,
   type PluginCandidate,
   type PluginPipelineResult,
@@ -23,8 +25,6 @@ import {
   type PluginContributionRegistry,
 } from './contribution-registry.js';
 import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
-import { registerStaticExpertPackageMigrations } from './expert-package-migrations.js';
-import { assertLegacyCliCompatibilityDeclarations } from './legacy-cli-compatibilities.js';
 import type {
   PluginPreActivationBlock,
   PluginRuntimeCatalogEntry,
@@ -42,6 +42,7 @@ import {
   installedDiscoveryOf,
   type InstalledDiscoveryProvider,
 } from './runtime-installed-discovery.js';
+import { registerStaticCompatibilities } from './static-compatibilities.js';
 
 export type {
   PluginPreActivationBlock,
@@ -110,11 +111,14 @@ function catalogOf(
           get reason(): string | undefined {
             return control?.verdictOf(candidate.manifest.id, initialVerdict).reason;
           },
-          ...(candidate.loadMigration === undefined || block !== undefined
+          ...(!isBundledExecutablePluginCandidate(candidate) ||
+          candidate.loadMigration === undefined ||
+          block !== undefined
             ? {}
             : { loadMigration: candidate.loadMigration.bind(candidate) }),
           ...(!compatAuthorityEstablished ||
           block !== undefined ||
+          !isBundledExecutablePluginCandidate(candidate) ||
           candidate.loadCompat === undefined
             ? {}
             : { loadCompat: candidate.loadCompat.bind(candidate) }),
@@ -320,6 +324,10 @@ class RuntimeActivationControl {
     if (candidate === undefined) {
       return;
     }
+    if (!isBundledExecutablePluginCandidate(candidate)) {
+      this.#dynamicVerdicts.set(pluginId, installedExecutorUnavailable(pluginId));
+      return;
+    }
     const dependencyMissing = candidate.manifest.capability.dependencies.some(
       (dependency) => dependency.required && !this.#activations.has(dependency.id),
     );
@@ -410,14 +418,6 @@ function selectCandidates(
   });
 }
 
-function registerStaticCompatibilities(
-  registry: PluginContributionRegistry,
-  candidates: readonly PluginCandidate[],
-): () => void {
-  assertLegacyCliCompatibilityDeclarations(candidates);
-  return registerStaticExpertPackageMigrations(registry, candidates);
-}
-
 export async function startPluginRuntimeHostWithInstalledDiscovery(
   options: PluginRuntimeHostOptions,
   installedDiscovery?: InstalledDiscoveryProvider | undefined,
@@ -433,11 +433,7 @@ export async function startPluginRuntimeHostWithInstalledDiscovery(
       : await loadBundled(options.bundled.catalog, options.bundled.root, {
           importModule: options.bundled.importModule,
         });
-  const installed = await installedDiscoveryOf(
-    options,
-    compatAuthorityEstablished,
-    installedDiscovery,
-  );
+  const installed = await installedDiscoveryOf(options, installedDiscovery);
   const selection = selectCandidates(
     bundled.candidates,
     installed.candidates,

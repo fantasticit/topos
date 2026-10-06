@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { ToposPluginModule } from '@topos/plugin-node-api';
 
 import type { BundledPluginCatalog, BundledPluginCatalogEntry } from './bundled-catalog.js';
-import type { PluginCandidate } from './candidate-pipeline.js';
+import type { BundledExecutablePluginCandidate } from './candidate-pipeline.js';
 import { captureCompatCapsule } from './compat-capsule.js';
 import { pluginPackageDigest } from './installed-discovery.js';
 import {
@@ -31,7 +31,7 @@ export interface RejectedBundledPlugin {
 }
 
 export interface BundledPluginLoadResult {
-  readonly candidates: readonly PluginCandidate[];
+  readonly candidates: readonly BundledExecutablePluginCandidate[];
   readonly rejected: readonly RejectedBundledPlugin[];
 }
 
@@ -72,7 +72,7 @@ async function candidateOf(
   runtimeId: string,
   exposeCompatLoader: boolean,
   importModule: (entryPath: string) => Promise<unknown>,
-): Promise<PluginCandidate | RejectedBundledPlugin> {
+): Promise<BundledExecutablePluginCandidate | RejectedBundledPlugin> {
   const packageRoot = path.resolve(catalogRoot, entry.packageRoot);
   if (!within(catalogRoot, packageRoot)) {
     return rejected(entry, 'PLUGIN_CATALOG_ROOT_VIOLATION', '插件包不在发行目录根内。');
@@ -144,7 +144,9 @@ async function candidateOf(
   });
 }
 
-function isCandidate(value: PluginCandidate | RejectedBundledPlugin): value is PluginCandidate {
+function isCandidate(
+  value: BundledExecutablePluginCandidate | RejectedBundledPlugin,
+): value is BundledExecutablePluginCandidate {
   return 'manifest' in value;
 }
 

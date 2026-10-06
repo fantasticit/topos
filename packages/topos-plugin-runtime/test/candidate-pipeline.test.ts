@@ -6,6 +6,8 @@ import {
   activateCandidates,
   createPluginContributionRegistry,
   materializePluginSlots,
+  type BundledExecutablePluginCandidate,
+  type InstalledPluginCandidate,
   type PluginCandidate,
 } from '@/index.js';
 
@@ -37,7 +39,7 @@ const manifest: ToposPluginManifest = {
   },
 };
 
-function candidate(source: PluginCandidate['source'], dispose: () => void): PluginCandidate {
+function candidate(dispose: () => void): BundledExecutablePluginCandidate {
   const module: ToposPluginModule = {
     activate(registrar) {
       registrar.register('control', 'status', { handle: 'status' }, dispose);
@@ -45,41 +47,57 @@ function candidate(source: PluginCandidate['source'], dispose: () => void): Plug
   };
   return {
     manifest,
-    source,
-    packageRoot: `/plugins/${source}/fixture`,
+    source: 'bundled',
+    packageRoot: '/plugins/bundled/fixture',
     digest: 'sha256-fixture',
     load: async () => module,
   };
 }
 
 describe('统一插件候选管线', () => {
-  it.each(['bundled', 'installed'] as const)(
-    '%s 来源在主版本不兼容时不加载任何行为入口',
-    async (source) => {
-      const load = vi.fn(candidate(source, vi.fn()).load);
-      const incompatible: PluginCandidate = {
-        ...candidate(source, vi.fn()),
-        manifest: { ...manifest, protocol: { major: 2, minor: 0 } },
-        load,
-      };
+  it('bundled 来源在主版本不兼容时不加载任何行为入口', async () => {
+    const load = vi.fn(candidate(vi.fn()).load);
+    const incompatible: PluginCandidate = {
+      ...candidate(vi.fn()),
+      manifest: { ...manifest, protocol: { major: 2, minor: 0 } },
+      load,
+    };
 
-      const result = await activateCandidates([incompatible]);
+    const result = await activateCandidates([incompatible]);
 
-      expect(result.outcomes).toEqual([
-        expect.objectContaining({
-          pluginId: manifest.id,
-          state: 'incompatible',
-          code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
-        }),
-      ]);
-      expect(load).not.toHaveBeenCalled();
-    },
-  );
+    expect(result.outcomes).toEqual([
+      expect.objectContaining({
+        pluginId: manifest.id,
+        state: 'incompatible',
+        code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
+      }),
+    ]);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('installed 来源先执行协议裁决且没有可执行入口', async () => {
+    const incompatible: InstalledPluginCandidate = {
+      manifest: { ...manifest, protocol: { major: 2, minor: 0 } },
+      source: 'installed',
+      packageRoot: '/plugins/installed/fixture',
+      digest: 'sha256-installed-fixture',
+    };
+
+    const result = await activateCandidates([incompatible]);
+
+    expect(result.outcomes).toEqual([
+      expect.objectContaining({
+        pluginId: manifest.id,
+        state: 'incompatible',
+        code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
+      }),
+    ]);
+  });
 
   it('相同主版本的更高次版本继续激活', async () => {
-    const load = vi.fn(candidate('bundled', vi.fn()).load);
+    const load = vi.fn(candidate(vi.fn()).load);
     const compatible: PluginCandidate = {
-      ...candidate('bundled', vi.fn()),
+      ...candidate(vi.fn()),
       manifest: { ...manifest, protocol: { major: 1, minor: 99 } },
       load,
     };
@@ -94,9 +112,9 @@ describe('统一插件候选管线', () => {
   });
 
   it('协议不兼容裁决早于依赖图裁决', async () => {
-    const load = vi.fn(candidate('bundled', vi.fn()).load);
+    const load = vi.fn(candidate(vi.fn()).load);
     const incompatible: PluginCandidate = {
-      ...candidate('bundled', vi.fn()),
+      ...candidate(vi.fn()),
       manifest: {
         ...manifest,
         protocol: { major: 2, minor: 0 },
@@ -120,28 +138,25 @@ describe('统一插件候选管线', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it.each(['bundled', 'installed'] as const)(
-    '%s 来源产生同一贡献集合与回收行为',
-    async (source) => {
-      const dispose = vi.fn();
-      const result = await activateCandidates([candidate(source, dispose)]);
+  it('bundled 来源产生贡献集合并按逆序回收', async () => {
+    const dispose = vi.fn();
+    const result = await activateCandidates([candidate(dispose)]);
 
-      expect(result.outcomes).toEqual([
-        {
-          pluginId: manifest.id,
-          state: 'active',
-          contributionKeys: ['control:status'],
-        },
-      ]);
-      await result.revoke();
-      expect(dispose).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(result.outcomes).toEqual([
+      {
+        pluginId: manifest.id,
+        state: 'active',
+        contributionKeys: ['control:status'],
+      },
+    ]);
+    await result.revoke();
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
 
   it('单个插件入口失败不阻止无依赖插件激活', async () => {
-    const healthy = candidate('bundled', vi.fn());
+    const healthy = candidate(vi.fn());
     const broken: PluginCandidate = {
-      ...candidate('bundled', vi.fn()),
+      ...candidate(vi.fn()),
       manifest: { ...manifest, id: '@scope/broken-plugin' },
       load: async () => {
         throw new Error('入口损坏');
@@ -175,7 +190,7 @@ describe('统一插件候选管线', () => {
       },
     };
     const partial: PluginCandidate = {
-      ...candidate('bundled', vi.fn()),
+      ...candidate(vi.fn()),
       manifest: partialManifest,
     };
 
@@ -208,7 +223,7 @@ describe('统一插件候选管线', () => {
       },
     };
     const memory: PluginCandidate = {
-      ...candidate('bundled', vi.fn()),
+      ...candidate(vi.fn()),
       manifest: memoryManifest,
       load: async () => ({
         activate(registrar) {
@@ -250,7 +265,7 @@ describe('统一插件候选管线', () => {
       declares: { ...manifest.declares, controls: [], consumedSlots: [{ id: slot }] },
     };
     const work: PluginCandidate = {
-      ...candidate('bundled', vi.fn()),
+      ...candidate(vi.fn()),
       manifest: workManifest,
       load: async () => ({
         activate(registrar) {
@@ -270,7 +285,7 @@ describe('统一插件候选管线', () => {
       }),
     };
     const memory: PluginCandidate = {
-      ...candidate('bundled', vi.fn()),
+      ...candidate(vi.fn()),
       manifest: memoryManifest,
       load: async () => ({
         activate(registrar) {
@@ -307,7 +322,7 @@ describe('统一插件候选管线', () => {
     const registry = createPluginContributionRegistry();
     const result = await activateCandidates(
       [
-        candidate('bundled', () => {
+        candidate(() => {
           observed.push(registry.list().length);
         }),
       ],

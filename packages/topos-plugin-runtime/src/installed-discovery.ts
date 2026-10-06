@@ -4,14 +4,9 @@ import path from 'node:path';
 
 import { PluginManifestError, parseToposPluginManifest } from '@topos/plugin-contract';
 
-import type { PluginCandidate } from './candidate-pipeline.js';
+import type { InstalledPluginCandidate } from './candidate-pipeline.js';
 import { captureCompatCapsule } from './compat-capsule.js';
-import {
-  expertPackageMigrationModuleOf,
-  importPluginModule,
-  pluginMigrationModuleOf,
-  pluginModuleOf,
-} from './module-loader.js';
+import { importPluginModule } from './module-loader.js';
 
 export type PluginDiscoveryErrorCode =
   | 'PLUGIN_MANIFEST_INVALID'
@@ -34,12 +29,12 @@ export interface InstalledPluginDiscovery {
 }
 
 export type ObservedInstalledPlugin = Pick<
-  PluginCandidate,
+  InstalledPluginCandidate,
   'manifest' | 'source' | 'packageRoot' | 'digest' | 'nativeCapabilities' | 'compatArtifact'
 >;
 
-export interface ExecutableInstalledPluginDiscovery {
-  readonly candidates: readonly PluginCandidate[];
+export interface InstalledPluginRuntimeDiscovery {
+  readonly candidates: readonly InstalledPluginCandidate[];
   readonly rejected: readonly RejectedPluginCandidate[];
 }
 
@@ -111,9 +106,8 @@ async function readCandidate(
   packageRoot: string,
   directory: string,
   runtimeId: string,
-  exposeCompatLoader: boolean,
   importModule: (entryPath: string) => Promise<unknown>,
-): Promise<PluginCandidate | RejectedPluginCandidate | undefined> {
+): Promise<InstalledPluginCandidate | RejectedPluginCandidate | undefined> {
   try {
     if ((await readdir(packageRoot)).length === 0) {
       return undefined;
@@ -125,11 +119,6 @@ async function readCandidate(
       ...manifest,
       capability: Object.freeze({ ...manifest.capability, defaultEnabled: false }),
     });
-    const entryPath = path.join(packageRoot, installedManifest.runtime.entry);
-    const migrationPath =
-      installedManifest.migration === undefined
-        ? undefined
-        : path.join(packageRoot, installedManifest.migration.entry);
     const digest = await pluginPackageDigest(packageRoot);
     const compatCapsule =
       installedManifest.compat === undefined
@@ -151,20 +140,6 @@ async function readCandidate(
         ? {}
         : {
             compatArtifact: compatCapsule.identity,
-            ...(exposeCompatLoader ? { loadCompat: compatCapsule.load } : {}),
-          }),
-      async load() {
-        return pluginModuleOf(await importModule(entryPath));
-      },
-      async loadExpertPackageMigration(entry: string) {
-        return expertPackageMigrationModuleOf(await importModule(path.join(packageRoot, entry)));
-      },
-      ...(migrationPath === undefined
-        ? {}
-        : {
-            async loadMigration() {
-              return pluginMigrationModuleOf(await importModule(migrationPath));
-            },
           }),
     });
   } catch (error) {
@@ -178,8 +153,8 @@ async function readCandidate(
 }
 
 function isCandidate(
-  value: PluginCandidate | RejectedPluginCandidate | undefined,
-): value is PluginCandidate {
+  value: InstalledPluginCandidate | RejectedPluginCandidate | undefined,
+): value is InstalledPluginCandidate {
   return value !== undefined && 'manifest' in value;
 }
 
@@ -191,9 +166,8 @@ function safeDirectory(name: string): boolean {
 
 async function discoverInstalledPluginsInternal(
   parent: string,
-  exposeCompatLoader: boolean,
   options: InstalledPluginDiscoveryOptions = {},
-): Promise<ExecutableInstalledPluginDiscovery> {
+): Promise<InstalledPluginRuntimeDiscovery> {
   let entries;
   try {
     entries = await readdir(parent, { withFileTypes: true });
@@ -208,13 +182,7 @@ async function discoverInstalledPluginsInternal(
   const runtimeId = randomUUID();
   const discovered = await Promise.all(
     directories.map(async (directory) =>
-      readCandidate(
-        path.join(parent, directory),
-        directory,
-        runtimeId,
-        exposeCompatLoader,
-        importModule,
-      ),
+      readCandidate(path.join(parent, directory), directory, runtimeId, importModule),
     ),
   );
   return Object.freeze({
@@ -234,16 +202,15 @@ interface InstalledPackageRoot {
 
 async function discoverInstalledPackageRootsInternal(
   packages: readonly InstalledPackageRoot[],
-  exposeCompatLoader: boolean,
   options: InstalledPluginDiscoveryOptions = {},
-): Promise<ExecutableInstalledPluginDiscovery> {
+): Promise<InstalledPluginRuntimeDiscovery> {
   const importModule = options.importModule ?? importPluginModule;
   const runtimeId = randomUUID();
   const discovered = await Promise.all(
     [...packages]
       .sort((left, right) => left.directory.localeCompare(right.directory))
       .map(({ directory, packageRoot }) =>
-        readCandidate(packageRoot, directory, runtimeId, exposeCompatLoader, importModule),
+        readCandidate(packageRoot, directory, runtimeId, importModule),
       ),
   );
   return Object.freeze({
@@ -260,7 +227,7 @@ export async function discoverInstalledPlugins(
   parent: string,
   options: InstalledPluginDiscoveryOptions = {},
 ): Promise<InstalledPluginDiscovery> {
-  const discovery = await discoverInstalledPluginsInternal(parent, false, options);
+  const discovery = await discoverInstalledPluginsInternal(parent, options);
   return Object.freeze({
     candidates: Object.freeze(
       discovery.candidates.map((candidate) =>
@@ -281,8 +248,7 @@ export async function discoverInstalledPlugins(
 /** Filesystem host 的 staged roots 私有入口；不从包入口导出。 */
 export function discoverStagedInstalledPlugins(
   packages: readonly InstalledPackageRoot[],
-  exposeCompatLoader: boolean,
   options: InstalledPluginDiscoveryOptions = {},
-): Promise<ExecutableInstalledPluginDiscovery> {
-  return discoverInstalledPackageRootsInternal(packages, exposeCompatLoader, options);
+): Promise<InstalledPluginRuntimeDiscovery> {
+  return discoverInstalledPackageRootsInternal(packages, options);
 }

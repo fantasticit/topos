@@ -143,11 +143,9 @@ export async function startFilesystemPluginRuntimeHost(
       options.installedRoot,
       options.installedObjectRoot ?? `${options.installedRoot}.objects`,
     );
-    const discovered = await discoverStagedInstalledPlugins(
-      staged.staged,
-      options.legacyOwnership !== undefined,
-      { importModule: options.installedImportModule },
-    );
+    const discovered = await discoverStagedInstalledPlugins(staged.staged, {
+      importModule: options.installedImportModule,
+    });
     return Object.freeze({
       candidates: discovered.candidates,
       rejected: Object.freeze([...staged.rejected, ...discovered.rejected]),

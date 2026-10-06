@@ -1,4 +1,9 @@
-import type { PluginCandidate, PluginActivationOutcome } from './candidate-pipeline.js';
+import {
+  isBundledExecutablePluginCandidate,
+  type BundledExecutablePluginCandidate,
+  type PluginActivationOutcome,
+  type PluginCandidate,
+} from './candidate-pipeline.js';
 import type {
   PluginPreActivationBlock,
   PluginRuntimeHostOptions,
@@ -30,9 +35,10 @@ export function nativeCapabilityUnavailable(
 export function executableCompatibilityCandidatesOf(
   candidates: readonly PluginCandidate[],
   blocks: ReadonlyMap<string, PluginPreActivationBlock>,
-): readonly PluginCandidate[] {
+): readonly BundledExecutablePluginCandidate[] {
   return candidates.filter(
-    (candidate) =>
+    (candidate): candidate is BundledExecutablePluginCandidate =>
+      isBundledExecutablePluginCandidate(candidate) &&
       nativeCapabilityUnavailable(candidate) === undefined &&
       blocks.get(candidate.manifest.id)?.state !== 'approval-required',
   );

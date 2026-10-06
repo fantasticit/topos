@@ -4,7 +4,11 @@ import {
   type ToposPluginManifest,
 } from '@topos/plugin-contract';
 
-import type { PluginCandidate } from './candidate-pipeline.js';
+import {
+  isBundledExecutablePluginCandidate,
+  type BundledExecutablePluginCandidate,
+  type PluginCandidate,
+} from './candidate-pipeline.js';
 
 const SUPPORTED_PLUGIN_PROTOCOL: PluginProtocolVersion = Object.freeze({ major: 1, minor: 0 });
 
@@ -36,7 +40,7 @@ export interface PluginProtocolCatalogEntry {
   readonly state: 'discovered' | 'approval-required' | 'incompatible' | 'unavailable';
   readonly code?: string;
   readonly reason?: string;
-  readonly loadMigration?: PluginCandidate['loadMigration'];
+  readonly loadMigration?: BundledExecutablePluginCandidate['loadMigration'];
 }
 
 export function pluginProtocolIncompatibility(
@@ -94,7 +98,9 @@ export function protocolCatalogOf(
           : { compatArtifact: candidate.compatArtifact }),
         state: block?.state ?? ('discovered' as const),
         ...(block === undefined ? {} : { code: block.code, reason: block.reason }),
-        ...(block !== undefined || candidate.loadMigration === undefined
+        ...(block !== undefined ||
+        !isBundledExecutablePluginCandidate(candidate) ||
+        candidate.loadMigration === undefined
           ? {}
           : { loadMigration: candidate.loadMigration.bind(candidate) }),
       });

@@ -31,6 +31,8 @@ export {
 export { satisfiesSemver } from './semver.js';
 export {
   activateCandidates,
+  type BundledExecutablePluginCandidate,
+  type InstalledPluginCandidate,
   type PluginActivationOutcome,
   type PluginCandidate,
   type PluginCandidateSource,
