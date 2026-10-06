@@ -739,9 +739,12 @@
 
 ## 8. 提供方迁移与旧轨删除
 
-- [ ] 8.1 迁移 `@topos/connector-canva`、`@topos/connector-feishu`、`@topos/connector-github`；把 host `connectors/feishu-*` 的消息认证、接收、队列与投递物理迁入 `connector-feishu`，由它同时贡献 MCP connector 与 assistant-channel provider 槽。
-- [ ] 8.2 迁移 `@topos/connector-netease-mail`、`@topos/connector-notion`、`@topos/connector-tencent-meeting`。
-- [ ] 8.3 迁移 `@topos/assistant-channel-wecom` 与 `@topos/assistant-channel-weixin`。
+- [x] 8.1 迁移 `@topos/connector-canva`、`@topos/connector-feishu`、`@topos/connector-github`；把 host `connectors/feishu-*` 的消息认证、接收、队列与投递物理迁入 `connector-feishu`，由它同时贡献 MCP connector 与 assistant-channel provider 槽。
+- [x] 8.2 迁移 `@topos/connector-netease-mail`、`@topos/connector-notion`、`@topos/connector-tencent-meeting`。
+- [x] 8.3 迁移 `@topos/assistant-channel-wecom` 与 `@topos/assistant-channel-weixin`。
+  - 八个 provider 的 manifest、运行行为与真实槽 Wire 已归各自所有者；Host 的 builtin 清单、依赖、
+    alias、具体行为测试和 Desktop 静态产物引用均已删除。migration ledger 的五平台复扫均为
+    `0/0/0/0/0`，状态全部关闭。8.4 仍单独保留，直到逐 provider 的权限与全部故障/回收组合证据对齐。
 - [ ] 8.4 为每个 provider 验证统一 manifest、activation、依赖槽、权限、故障隔离和回收语义。
 - [ ] 8.5 删除旧 `toposKernel` provider 协议、host wrapper registry 与兼容适配器。
 - [ ] 8.6 删除 `CAPABILITY_BLOCKS`、静态 prompt 目录拼装和 app surface 表。
