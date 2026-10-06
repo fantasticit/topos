@@ -107,6 +107,13 @@
 - [ ] 3.11c 改造 session fork/import：建立完整 parent→child seq mapping，重绑定 receipt identity，并重基准化 receipt/内联 generic projection 中所有 seq-bearing 字段（至少 replace.replacesThroughSeq）；必要时重算新 extension digest，冻结插件 event value bytes 不改；用 compaction replace 对照验证模型历史与 mask boundary 等价。
 - [ ] 3.12 实现与 `activate()` 分离的受限 `migration.entry` 和可恢复迁移 saga：授信/启用分离、必需源齐全后再规划、逐源原子替换、输入摘要、source/总 receipt、失败保留、崩溃续跑、幂等重试与降级策略；migration result 可含仅命中 declared slot 的 secretWrites，完整 plan 对同 doc/path 或 secret slot 多源写做 canonical 冲突检查，vault 以 migration/plugin/slot/plan digest 幂等写且 receipt 不含明文。
 - [ ] 3.12a 把 legacy source 声明细化为 locator + JSON Pointer/数组成员 selector；全局归并跨 profile/proof claims，共享源清理只做带 digest/version CAS 的字段级 patch并经跨进程 coordinator 串行化，未知/未迁 consumer 永不删除，整源删除等待所有 consumer 总 receipt + retention barrier。
+  - [x] 通用 migration coordinator 已补齐本轮可恢复执行闭环：声明过的缺失目标文档可由根或嵌套
+        selector 创建；cleanup 只按 declaration 的 `sourceId` 与精确 selector 删除字段或整份来源，越权
+        cleanup fail-closed；原型链 selector、畸形元素与非 JSON 值在创建 journal 或改写目标前拒绝。计划先以
+        input/plan digest 写 durable journal，再执行目标写、cleanup 与 receipt；目标写后 cleanup 失败、cleanup
+        后 receipt 失败都从 journal 幂等续跑，且不重进插件迁移入口、不因已删除 required source 退回 pending。
+        `secretWrites` 的 vault 接入、多写者 canonical 冲突、共享源 digest/version CAS 与 retention barrier 尚未
+        完成，因此 3.12/3.12a 均保持未完成。
 - [ ] 3.13 迁移 `capabilities/disabled.json`、`topos.*` 配置、模型绑定、环境锁定、专用 DocStore/localStorage 与路由偏好；app-local 数据经通用 app→host digest/receipt 协议导入，app 离线时保持 migration-pending 并阻断 activation；验证曾停用插件不会重新启用。
 - [ ] 3.14 实现 generation/connection-epoch 绑定的 `AppEffectPort`：desired state 重放与 tombstone/reset、用户所有权转移、command 幂等/TTL/ack、无客户端和多窗口语义。
 
@@ -555,6 +562,13 @@
         加载 staged `sharp` 并解码 staged WebP。切断真实 catalog 依赖 staging 后精确 `1 failed / 12 skipped`，
         逐字节还原并经独立复审无遗留问题。Desktop 包名命中由 2 降至 1；最后一处 owner 专用
         catalog/sidecar 互斥门禁仍对应 6 个真实生产重叠，App/Desktop 原生实现继续待迁，因此 7.10 未完成。
+  - [x] 桌宠 13 个纯行为内核模块与 7 个配套测试文件已从 App 迁回 owner：clip player/timeline、director
+        ports/director、DOM surface、effects、gestures、stage、video director/player 与 WebGL
+        sampling/shaders/surface 均从插件 browser 窄入口导出；App 独立窗口的 atlas/video hooks 和 wrapper
+        真实构造 owner 的播放器、编排器、surface 与 stage，不是孤儿搬迁。所有权门禁同时要求 App 旧定义
+        物理消失、owner 内核不反向依赖 App 私有源码且 detached 生产链继续消费 owner API；DOM、CSS、资产、
+        动画参数和可见文案未改。composer 的剩余接线、preferences/localStorage 等 app-local 状态，以及
+        Desktop 原生 window/command 与 signed companion 仍未迁出，因此 7.10 保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
   - [x] External Agent 提示词已只依赖 owner 目录自动派生的
         `plugin.topos_plugin_external_agent` 通用 catalog 标志；Host 删除
