@@ -657,3 +657,74 @@ remote host / web profile / no GUI capability
 
 在这些条件之前，单纯把 `desktop_pet_*` command 改成 `overlay_*`、把 snapshot 改成 AppEffect、让
 Desktop 动态创建“任意插件窗口”，或让 companion 继续加载 App `index.html`，都只是伪迁移。
+
+## 10. 2026-10-06 App browser 入口复扫：当前没有可单独删除的旧链
+
+### 10.1 精确计数与生产可达性
+
+当前 App 生产源码共有 **15 条** `@topos/plugin-desktop-pet/browser` 静态 import，落在 14 个文件中；
+`features/preferences/model/index.ts` 有两条 import，所以“15 条”不能误写成“15 个文件”。逐条按真实
+消费者归并如下：
+
+| 组                          | import 条数 | 文件                                                                                                             | 当前生产 Wire                                                                                                                                                         |
+| --------------------------- | ----------: | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 独立窗口 transport/protocol |           3 | `main.tsx`、`use-current-session.ts`、`standalone-pet-window.ts`                                                 | Tauri 两份配置仍打开 `index.html?surface=desktop-pet`；主 App 经 `AppWorkspace → useCurrentSession → useStandalonePetSync` 写 snapshot、广播并调用 9 条 pet invoke    |
+| 独立窗口 renderer/行为      |           5 | `StandaloneDesktopPet.tsx`、`DesktopPet.tsx`、`PetShell.tsx`、`use-pet-director.ts`、`use-pet-video-director.ts` | standalone 分支真实渲染 `DesktopPet`，后者真实构造 owner player/director/surface/stage；不是未调用的旧 composer 组件                                                  |
+| 旧持久状态与首帧            |           2 | `first-paint.ts`、`app-state.ts`                                                                                 | `initialState()` 仍按 first-paint/snapshot 初始化四项旧状态；`useFirstPaintHint()` 仍写回三项 pet 字段；这些状态随后驱动 standalone 同步                              |
+| 目录、类型与外观 hydration  |           5 | `appearance-sync.ts`、`desktop-pet-control.ts`、`preferences-state.ts`、`preferences/model/index.ts`（两条）     | `useRootDerivations → useWorkspaceAppearance → useAppearanceSync` 仍读取旧 appearance、经通用 `plugin.call` 列目录并灌入 App reducer；结果由 standalone snapshot 消费 |
+
+复扫同时确认，应用内输入区已经走 catalog 驱动的 `PluginComposerAddons` 与 owner
+`desktop-pet-composer` surface。App 的 `DesktopPet.tsx` 已不再由主输入区渲染，但它仍是
+`StandaloneDesktopPet.tsx` 的真实下游。因此这里不存在一条可以只删而不改变行为的“旧内嵌 composer
+链”；剩余整条 App renderer 是尚未切走的独立窗口实现。
+
+不含 browser import、但与上述链同生共死的 `petIndependent` 也不是死状态：Host 启动设置仍经
+`host-commands.ts` hydrate 到 `LiveState`，`AppWorkspace` 再调用
+`useDesktopPetIndependentSynchronization()`，最终写入 Tauri `desktop_pet_independent` atomic；主窗口
+close policy 正在读取该 atomic。owner settings surface 目前只写插件偏好文档，没有把 revision 回推到
+这条旧链。这证明现状是双权威，不证明旧链可以提前删除。
+
+### 10.2 为什么本轮不能从中切一个“最小迁移”
+
+四组分别被已经裁决的完整纵切约束住：
+
+1. transport/protocol 与 renderer 必须一起进入按平台签名 companion。把
+   `standalone-pet-window.ts` 或 `__TAURI__.core.invoke` 搬进 owner browser，只是把 App 侵入挪进与主
+   webview 同 realm 的插件代码，并让插件直接持有被 §13 明令禁止的平台窗口能力；它既没有 executable
+   摘要/签名，也没有 generation/process scope/health/stop Wire。
+2. first-paint、snapshot、appearance hydration 与 owner preferences 必须经 §6“刀 1/刀 4”的 migration
+   saga 和 owner revision 一次切换。提前删任一读取会丢启动恢复；提前删任一写入会让仍在运行的 Tauri
+   standalone 状态无法持久化；只换常量、barrel 或 adapter 不减少状态所有权。
+3. `petIndependent` 必须与 application residency lease 和 companion 生命周期一起切换。提前删除会改变
+   当前关主窗口后的存活行为；把字段泛化改名则仍由平台解释宠物语义。
+4. 直接删除 standalone route/renderer 属于可见功能退化；引入 companion unavailable/degraded 状态又触及
+   §8.2 尚未补图的新 UI。现阶段唯一允许零视觉变化的是 parity companion 迁移，但它以签名 executable、
+   通用 process supervisor 与 owner 私有协议已经可用为前提。
+
+因此当前 15 条 import 中没有一条能形成“不新增旁路、保持真实 Wire、删除整段所有权”的独立 Green。
+单删 owner control 常量 import、再在 App 抄一份字符串，会倒退所有权；包一层 App adapter 或中性 barrel
+则只会藏住依赖；把 Tauri 能力放进插件 surface/browser 更违反既有设计。
+
+### 10.3 从当前共享分支继续实施的顺序
+
+当前 `@topos/plugin-node-api`、External Agent owner 与 CLI 的长进程/兼容链正在同一共享工作树修改，Desktop
+Pet 不应抢改这些文件。等该批稳定后，下一实施顺序是：
+
+1. **先完成 3.3a 的身份无关 process supervisor 平台半边。** 由 Host 组合根注入 generic Node backend，补齐
+   executable digest/signature、平台架构、GUI/网络/env/cwd、generation scope、ready/health、崩溃预算与
+   tree cleanup；先接通 MCP 与 External Agent 两个现有真实消费者。此时仍不切换 App standalone、不删旧
+   状态，3.3a 也仍保持未完成，直到第 3 步 pet companion 成为第三个真实消费者。
+2. **接通通用 app-local migration saga 与 application activation/residency lease。** 先让共享
+   `topos.first-paint.v2` 做 selector CAS，让 snapshot/Host legacy 有 receipt、保留期和幂等恢复；再让主壳
+   close policy 只消费 opaque lease，不出现 pet 字段。
+3. **建立 owner preferences runtime + signed companion。** control/background/surface 共用同一 activation
+   闭包与 revision；companion 自带 renderer/native window，只用 owner-private 协议，Desktop/App 不加载
+   companion 代码。缺能力时明确 unavailable，不回退 App/Tauri 专线；其真实 lifecycle Wire 与前两类消费
+   者共同闭合 3.3a 的非插件性证明。
+4. **一次切换生产 Wire，再整组删除 App。** 先用既有 UX 图完成 parity 验收，再按 §6 刀 6/刀 7 删除上表
+   四组、`petIndependent` 旧链与 App package dependency；禁止逐文件留两条同时可写的轨。
+5. **最后删除 Desktop/Host legacy。** Tauri pet window/command/pointer/atomics 全删；receipt 与保留期满足后
+   再删 Host legacy 字段。只有此时 App 的 15 条 import 才应一起归零。
+
+在第 1 步落地前，Desktop Pet 下一刀应停在此处；继续移动 browser/standalone 文件不会减少所有权，只会
+制造第二条尚无签名、监督和回收语义的过渡轨。
