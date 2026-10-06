@@ -779,8 +779,20 @@
   - 八个 provider 的 manifest、运行行为与真实槽 Wire 已归各自所有者；Host 的 builtin 清单、依赖、
     alias、具体行为测试和 Desktop 静态产物引用均已删除。migration ledger 的五平台复扫均为
     `0/0/0/0/0`，状态全部关闭。8.4 仍单独保留，直到逐 provider 的权限与全部故障/回收组合证据对齐。
-- [ ] 8.4 为每个 provider 验证统一 manifest、activation、依赖槽、权限、故障隔离和回收语义。
+- [x] 8.4 为每个 provider 验证统一 manifest、activation、依赖槽、权限、故障隔离和回收语义。
+  - 验收从 desktop 真实 catalog 的 provided/consumed slot 关系动态派生 8 个 provider，不维护
+    provider id 白名单；逐个对账 manifest、activation、必需/可选依赖与发行权限，逐个
+    disable/re-enable 并证明旧 generation lease 永久失效，逐个注入加载失败且不阻断无依赖
+    provider。权限变异把一个真实 provider 的 distribution eligibility 提升为 `process`
+    时精确红 1 条，已按 SHA-256 逐字节还原。
 - [ ] 8.5 删除旧 `toposKernel` provider 协议、host wrapper registry 与兼容适配器。
+  - [x] K1：删除 8 个 provider 包根的旧 `activate(registry)` 与两个专用 registry interface；
+        真实 staged MCP/assistant owner 消费真实 provider，双槽、禁用/恢复与旧 generation
+        失效 Wire 通过；root namespace + JS/d.ts AST 门禁可杀死改名导出与匿名旧 registry 壳。
+  - [x] K2：删除 Host 的 `kernelPluginPromptDirsOf` / `kernelPluginPromptDeferralsOf`
+        两个死查询出口；真实 `workspacePromptDirs` catalog/legacy 输入、冲突裁决与迟到 notice
+        仍由 Wire 与变异检验守住。K3–K8 与 Core/Host/CLI/App 仍在线的第二轨未完成，
+        8.5 保持未勾选。
 - [ ] 8.6 删除 `CAPABILITY_BLOCKS`、静态 prompt 目录拼装和 app surface 表。
 - [ ] 8.7 删除迁移期 feature flag 和双写；最终产物只保留一条插件路径。
 - [x] 8.8 更新 `create-topos-plugin` 内置技能、开发者文档与夹具：创建插件只需插件包内部文件、manifest 和测试；随发行物预装只改发行策略，不要求修改平台五包。
