@@ -199,6 +199,12 @@ export {
   materializePluginPromptCommandGeneration,
   type MaterializedPluginPromptCommandGeneration,
 } from './prompt-command-generation.js';
+export {
+  materializePluginExpertGeneration,
+  PluginExpertGenerationError,
+  type MaterializedPluginExpertGeneration,
+  type PluginExpertGenerationErrorCode,
+} from './expert-generation.js';
 export { materializePluginSessionPresentation } from './session-projections.js';
 export { materializePluginSessionPolicy } from './session-policies.js';
 export {

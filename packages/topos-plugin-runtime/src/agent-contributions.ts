@@ -13,7 +13,6 @@ import type {
   PluginAppActionContribution,
   PluginDiagnosticContribution,
   PluginDiagnosticResult,
-  PluginExpertPackageProjectionContribution,
   PluginExternalInputContribution,
   PluginPromptContribution,
   PluginRunContext,
@@ -31,7 +30,11 @@ import {
   managePluginRunAttachments,
 } from './run-attachment-lifecycle.js';
 import { restoreTrustedRunConfig, trustedRunConfig } from './run-config-invariants.js';
-import { assertPluginContributionGenerationActive } from './contribution-generation-snapshot.js';
+import {
+  assertPluginContributionGenerationActive,
+  capturePluginContributionGenerationSnapshot,
+} from './contribution-generation-snapshot.js';
+import { materializePluginExpertGeneration } from './expert-generation.js';
 import { materializePluginPromptFlagDeclarations } from './prompt-contributions.js';
 import { ownerAuxiliaryModelAccess } from './owner-auxiliary-model-access.js';
 
@@ -96,31 +99,8 @@ export async function materializeExpertPackageProjection(
   base: Readonly<Record<string, unknown>> = {},
   enabledPluginIds?: ReadonlySet<string>,
 ): Promise<Readonly<Record<string, unknown>>> {
-  const projection: Record<string, unknown> = { ...base };
-  const owners = new Map(Object.keys(base).map((field) => [field, 'platform']));
-  const records = (registry?.list('expert-package-projection') ?? []).filter(
-    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
-  );
-  for (const record of records) {
-    const value = objectOf(record.value) as PluginExpertPackageProjectionContribution | undefined;
-    if (typeof value?.project !== 'function') {
-      continue;
-    }
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    const projected = await value.project(expertPackage);
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    for (const [field, resolved] of Object.entries(projected)) {
-      const owner = owners.get(field);
-      if (owner !== undefined) {
-        throw new Error(
-          `DUPLICATE_EXPERT_PACKAGE_PROJECTION：${field} 同时由 ${owner} 与 ${record.plugin.id} 提供`,
-        );
-      }
-      owners.set(field, record.plugin.id);
-      projection[field] = resolved;
-    }
-  }
-  return Object.freeze(projection);
+  const snapshot = capturePluginContributionGenerationSnapshot(registry, enabledPluginIds);
+  return materializePluginExpertGeneration(snapshot).projectExpertPackage(expertPackage, base);
 }
 
 /** 外部运行时输入由已启用插件按声明顺序依次转换；平台不解释文本中的领域文法。 */
