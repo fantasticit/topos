@@ -11,6 +11,7 @@ import {
   migrationBlocksOf,
   runPluginMigrations,
   startFilesystemPluginRuntimeHost,
+  type LegacyOwnershipProofImported,
   type PluginRuntimeCatalogEntry,
   type PluginRuntimeHost,
 } from '@topos/plugin-runtime';
@@ -444,9 +445,23 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     unwind.push(restoreRoot);
     const catalogRoot =
       options.pluginCatalogRoot ?? nonBlank(options.env?.TOPOS_PLUGIN_CATALOG_ROOT);
+    const ownershipContext =
+      catalogRoot === undefined ? undefined : createProcessContext({ home: target.home });
+    if (ownershipContext !== undefined) {
+      unwind.push(() => ownershipContext.dispose());
+    }
     const plugins = await startFilesystemPluginRuntimeHost({
       ...(catalogRoot === undefined ? {} : { bundledRoot: catalogRoot }),
       installedRoot: path.join(target.home, 'plugins'),
+      ...(ownershipContext === undefined
+        ? {}
+        : {
+            legacyOwnership: {
+              store: ownershipContext.storage.createEventStore<LegacyOwnershipProofImported>(
+                path.join(ownershipContext.layout.user(target.userId).security, 'legacy-ownership'),
+              ),
+            },
+          }),
       beforeActivation: async (catalog) => {
         const migrationContext = createProcessContext({ home: target.home });
         try {

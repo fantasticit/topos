@@ -9,14 +9,20 @@
  *
  * 逐条对应 §6 与 §4 交回来的两份接线清单，外加 §2 自己那几件。
  */
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SYSTEM_CONFIG_KEY } from '@topos/core';
-import { pluginPackageDigest } from '@topos/plugin-runtime';
+import { createProcessContext, SYSTEM_CONFIG_KEY } from '@topos/core';
+import {
+  generateLegacyOwnershipCatalogPayload,
+  pluginPackageDigest,
+  signLegacyOwnershipCatalogPayload,
+  type LegacyOwnershipProofImported,
+} from '@topos/plugin-runtime';
 
 import { readDaemonEndpoint } from '@/daemon-endpoint.js';
 import { createRotatingLog, parseHeartbeat, readHealth } from '@/health/index.js';
@@ -168,6 +174,51 @@ async function syntheticPluginCatalog(): Promise<string> {
   return root;
 }
 
+async function writeSyntheticOwnershipRelease(root: string): Promise<void> {
+  const keyId = 'release-host-wire';
+  const keys = generateKeyPairSync('ed25519');
+  const payload = generateLegacyOwnershipCatalogPayload({
+    issuer: 'topos-release',
+    claims: [
+      {
+        kind: 'event',
+        id: 'legacy.host-wire.event',
+        owner: { kind: 'plugin', pluginId: '@fixture/host-wire' },
+        compatVersion: '1.0.0',
+        compatDigest: `sha256:${'a'.repeat(64)}`,
+      },
+    ],
+  });
+  const proof = signLegacyOwnershipCatalogPayload(Buffer.from(payload), keyId, keys.privateKey);
+  const compatRoot = path.join(root, 'compat');
+  await mkdir(compatRoot, { recursive: true });
+  await Promise.all([
+    writeFile(
+      path.join(compatRoot, 'legacy-ownership-trust-keys.json'),
+      JSON.stringify({
+        schema: 'topos.legacy-ownership-trust-keys',
+        version: 1,
+        keys: [
+          {
+            keyId,
+            algorithm: 'Ed25519',
+            publicKeyPem: keys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+          },
+        ],
+      }),
+    ),
+    writeFile(path.join(compatRoot, 'legacy-ownership-catalog.json'), payload),
+    writeFile(
+      path.join(compatRoot, 'legacy-ownership-catalog.sig.json'),
+      JSON.stringify({
+        algorithm: proof.algorithm,
+        keyId: proof.keyId,
+        signatureBase64url: proof.signatureBase64url,
+      }),
+    ),
+  ]);
+}
+
 describe('起来之后盘上留下的那几样', () => {
   it('组合根只给 catalog 根即可激活贡献，并在停止时全部回收', async () => {
     const pluginCatalogRoot = await syntheticPluginCatalog();
@@ -189,6 +240,24 @@ describe('起来之后盘上留下的那几样', () => {
     await daemon.stop();
 
     expect(daemon.plugins.registry.list()).toEqual([]);
+  });
+
+  it('组合根在插件发现前验签并持久化平台历史所有权发行资产', async () => {
+    const pluginCatalogRoot = await syntheticPluginCatalog();
+    await writeSyntheticOwnershipRelease(pluginCatalogRoot);
+    const home = await tempHome();
+    dirs.push(home);
+
+    const { daemon } = await start({ home, pluginCatalogRoot });
+    const process = createProcessContext({ home });
+    const store = process.storage.createEventStore<LegacyOwnershipProofImported>(
+      path.join(process.layout.user('local').security, 'legacy-ownership'),
+    );
+
+    expect(await store.lastSeq('claims-v1')).toBe(1);
+
+    process.dispose();
+    await daemon.stop();
   });
 
   it('心跳落在约定的落点上，写的是本进程', async () => {
