@@ -114,6 +114,7 @@ async function candidateOf(
     source: 'bundled' as const,
     packageRoot,
     digest: entry.digest,
+    nativeCapabilities: entry.policy.nativeCapabilities,
     ...(compatCapsule === undefined
       ? {}
       : {

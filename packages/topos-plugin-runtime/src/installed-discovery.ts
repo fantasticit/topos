@@ -132,6 +132,7 @@ async function readCandidate(
       source: 'installed' as const,
       packageRoot,
       digest,
+      nativeCapabilities: Object.freeze([]),
       ...(compatCapsule === undefined
         ? {}
         : {

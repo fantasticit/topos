@@ -85,6 +85,7 @@ function catalog(
     source: 'bundled',
     packageRoot: '/fixture',
     digest: 'sha256:fixture',
+    nativeCapabilities: [],
     state: 'disabled',
     loadMigration: async () => ({ migrate: async (input) => migrate(input) as never }),
   };

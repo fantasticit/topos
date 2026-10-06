@@ -41,7 +41,10 @@ export interface PluginRuntimeHostOptions {
 
 export interface PluginPreActivationBlock {
   readonly pluginId: string;
-  readonly state: Extract<PluginState, 'migration-pending' | 'failed' | 'incompatible'>;
+  readonly state: Extract<
+    PluginState,
+    'migration-pending' | 'failed' | 'incompatible' | 'unavailable'
+  >;
   readonly code: string;
   readonly reason: string;
 }
@@ -62,6 +65,8 @@ export interface PluginRuntimeCatalogEntry {
   readonly source: PluginCandidateSource;
   readonly packageRoot: string;
   readonly digest: string;
+  /** 候选来源的 eligibility；不等同于 Host executable grant。 */
+  readonly nativeCapabilities: readonly string[];
   readonly compatArtifact?: PluginCandidate['compatArtifact'];
   readonly state: PluginState;
   readonly code?: string | undefined;

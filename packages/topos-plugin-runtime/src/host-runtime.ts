@@ -37,7 +37,8 @@ import type {
   PluginRuntimeHostOptions,
 } from './host-runtime-contract.js';
 import { requiredPluginDependencyClosure, resolvePluginGraph } from './dependency-graph.js';
-import { pluginProtocolBlocks, protocolCatalogOf } from './protocol-negotiation.js';
+import { activationBlocksOf, nativeCapabilityUnavailable } from './native-capability-policy.js';
+import { pluginProtocolBlocks } from './protocol-negotiation.js';
 
 export type {
   PluginPreActivationBlock,
@@ -92,6 +93,7 @@ function catalogOf(
           source: candidate.source,
           packageRoot: candidate.packageRoot,
           digest: candidate.digest,
+          nativeCapabilities: candidate.nativeCapabilities ?? Object.freeze([]),
           ...(candidate.compatArtifact === undefined
             ? {}
             : { compatArtifact: candidate.compatArtifact }),
@@ -104,7 +106,7 @@ function catalogOf(
           get reason(): string | undefined {
             return control?.verdictOf(candidate.manifest.id, initialVerdict).reason;
           },
-          ...(candidate.loadMigration === undefined
+          ...(candidate.loadMigration === undefined || block !== undefined
             ? {}
             : { loadMigration: candidate.loadMigration.bind(candidate) }),
           ...(!compatAuthorityEstablished ||
@@ -443,14 +445,11 @@ export async function startPluginRuntimeHost(
   const enabled =
     options.enabled ?? ((manifest: ToposPluginManifest) => manifest.capability.defaultEnabled);
   const protocolBlocks = pluginProtocolBlocks(selection.candidates);
-  const preActivationBlocks =
-    options.beforeActivation === undefined
-      ? []
-      : await options.beforeActivation(protocolCatalogOf(selection.candidates, protocolBlocks));
-  const blocked = new Map(preActivationBlocks.map((block) => [block.pluginId, block]));
-  for (const [pluginId, block] of protocolBlocks) {
-    blocked.set(pluginId, block);
-  }
+  const blocked = await activationBlocksOf(
+    selection.candidates,
+    protocolBlocks,
+    options.beforeActivation,
+  );
   const requested = new Set(
     selection.candidates
       .filter(
@@ -470,7 +469,12 @@ export async function startPluginRuntimeHost(
   for (const candidate of selection.candidates) {
     registry.declareManifest(candidate.manifest);
   }
-  const revokeCompatibility = registerStaticCompatibilities(registry, selection.candidates);
+  const revokeCompatibility = registerStaticCompatibilities(
+    registry,
+    selection.candidates.filter(
+      (candidate) => nativeCapabilityUnavailable(candidate) === undefined,
+    ),
+  );
   const pipeline = await activateCandidates(active, { contributionSink: registry });
   const control = new RuntimeActivationControl(
     selection.candidates,

@@ -16,6 +16,7 @@ import {
 import { parsePluginCompatDeclaration } from './compat-declaration.js';
 import { parseLegacyCliCompatibilities } from './legacy-cli-compatibility.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
+import { parseProcessCapabilityRequests } from './process-capability.js';
 import { parseToolDeclarations } from './tool-declaration.js';
 
 const DECLARATION_KEYS = [
@@ -442,7 +443,7 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   const raw = objectOf(pkg.toposPlugin, 'toposPlugin');
   rejectUnknown(raw, DECLARATION_KEYS, 'toposPlugin');
   const runtime = objectOf(raw.runtime, 'toposPlugin.runtime');
-  rejectUnknown(runtime, ['entry'], 'toposPlugin.runtime');
+  rejectUnknown(runtime, ['entry', 'nativeCapabilities'], 'toposPlugin.runtime');
   const annotations = openObject(raw.annotations, 'toposPlugin.annotations');
   const extensions = openObject(raw.extensions, 'toposPlugin.extensions');
   if (extensions !== undefined) {
@@ -451,11 +452,15 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
   const migration = parsePluginMigrationDeclaration(raw.migration);
   const compat = parsePluginCompatDeclaration(raw.compat);
+  const nativeCapabilities = parseProcessCapabilityRequests(runtime.nativeCapabilities);
   return Object.freeze({
     id: stringOf(pkg.name, 'name'),
     version: stringOf(pkg.version, 'version'),
     protocol: protocolOf(raw.protocol),
-    runtime: Object.freeze({ entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry') }),
+    runtime: Object.freeze({
+      entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry'),
+      ...(runtime.nativeCapabilities === undefined ? {} : { nativeCapabilities }),
+    }),
     ...(compat === undefined ? {} : { compat }),
     ...(migration === undefined ? {} : { migration }),
     capability: capabilityOf(raw.capability, stringOf(pkg.name, 'name')),

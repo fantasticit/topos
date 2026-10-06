@@ -5,6 +5,57 @@ export interface PluginProtocolVersion {
 
 export interface PluginRuntimeDeclaration {
   readonly entry: string;
+  /** 插件请求的原生能力上限；缺省为空，不构成部署授权。 */
+  readonly nativeCapabilities?: readonly ProcessCapabilityRequestV1[] | undefined;
+}
+
+export type ProcessSignalV1 = 'terminate' | 'interrupt' | 'kill';
+export type ProcessCwdKindV1 = 'user-home' | 'workspace' | 'plugin-data' | 'user-selected';
+export type ProcessHealthV1 = 'none' | 'process' | 'owner-probe';
+export type ProcessSha256Digest = `sha256:${string}`;
+
+export interface ProcessPermissionsV1 {
+  readonly args: {
+    readonly fixedPrefixes: readonly (readonly string[])[];
+    readonly allowTrailing: boolean;
+    readonly maxCount: number;
+    readonly maxBytes: number;
+  };
+  readonly env: {
+    readonly inheritKeys: readonly string[];
+    readonly literalKeys: readonly string[];
+    readonly secretSlots: readonly string[];
+  };
+  readonly cwd: { readonly kinds: readonly ProcessCwdKindV1[] };
+  readonly network: boolean;
+  readonly gui: boolean;
+  readonly signals: readonly ProcessSignalV1[];
+  readonly readyDeadlineMs: number;
+  readonly health: ProcessHealthV1;
+  readonly restart: { readonly maxAttempts: number; readonly windowMs: number };
+}
+
+export type ProcessExecutableRequestV1 =
+  | {
+      readonly id: string;
+      readonly source: 'packaged';
+      readonly path: string;
+      readonly sha256: ProcessSha256Digest;
+      readonly permissions: ProcessPermissionsV1;
+    }
+  | {
+      readonly id: string;
+      readonly source: 'system';
+      readonly commandNames: readonly string[];
+      readonly userSelected?: true | undefined;
+      readonly permissions: ProcessPermissionsV1;
+    };
+
+export interface ProcessCapabilityRequestV1 {
+  readonly id: 'process';
+  readonly version: 1;
+  readonly requestId: string;
+  readonly executables: readonly ProcessExecutableRequestV1[];
 }
 
 /**

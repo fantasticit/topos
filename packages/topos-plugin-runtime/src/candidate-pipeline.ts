@@ -16,6 +16,7 @@ import {
   PLUGIN_ACTIVATION_ROLLBACK_FAILED,
 } from './activation-failure.js';
 import { resolvePluginGraph, type PluginDependencyIssue } from './dependency-graph.js';
+import { nativeCapabilityUnavailable } from './native-capability-policy.js';
 import { pluginProtocolIncompatibility } from './protocol-negotiation.js';
 
 export type PluginCandidateSource = 'bundled' | 'installed';
@@ -31,6 +32,8 @@ export interface PluginCandidate {
   readonly source: PluginCandidateSource;
   readonly packageRoot: string;
   readonly digest: string;
+  /** 部署来源允许继续请求的原生能力；不是 executable 执行授权。 */
+  readonly nativeCapabilities?: readonly string[] | undefined;
   readonly compatArtifact?: PluginCompatArtifactIdentity | undefined;
   loadCompat?(): Promise<unknown>;
   load(): Promise<ToposPluginModule>;
@@ -62,6 +65,20 @@ export interface PluginPipelineOptions {
 
 function unavailable(pluginId: string, code: string, reason: string): PluginActivationOutcome {
   return Object.freeze({ pluginId, state: 'unavailable', code, reason, contributionKeys: [] });
+}
+
+function nativeEligibleCandidates(
+  candidates: readonly PluginCandidate[],
+  outcomes: Map<string, PluginActivationOutcome>,
+): readonly PluginCandidate[] {
+  return candidates.filter((candidate) => {
+    const block = nativeCapabilityUnavailable(candidate);
+    if (block === undefined) {
+      return true;
+    }
+    outcomes.set(candidate.manifest.id, block);
+    return false;
+  });
 }
 
 function failed(pluginId: string, error: unknown): PluginActivationOutcome {
@@ -138,8 +155,9 @@ export async function activateCandidates(
     );
     return false;
   });
-  const graph = resolvePluginGraph(compatibleCandidates.map((one) => one.manifest));
-  const candidatesById = new Map(compatibleCandidates.map((one) => [one.manifest.id, one]));
+  const eligibleCandidates = nativeEligibleCandidates(compatibleCandidates, outcomes);
+  const graph = resolvePluginGraph(eligibleCandidates.map((one) => one.manifest));
+  const candidatesById = new Map(eligibleCandidates.map((one) => [one.manifest.id, one]));
   for (const blocked of graph.blocked) {
     outcomes.set(
       blocked.pluginId,

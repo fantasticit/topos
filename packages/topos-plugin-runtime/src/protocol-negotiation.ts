@@ -18,13 +18,21 @@ export interface PluginProtocolBlock extends PluginProtocolIncompatibility {
   readonly pluginId: string;
 }
 
+export interface PluginDiscoveryBlock {
+  readonly pluginId: string;
+  readonly state: 'incompatible' | 'unavailable';
+  readonly code: string;
+  readonly reason: string;
+}
+
 export interface PluginProtocolCatalogEntry {
   readonly manifest: ToposPluginManifest;
   readonly source: PluginCandidate['source'];
   readonly packageRoot: string;
   readonly digest: string;
+  readonly nativeCapabilities: readonly string[];
   readonly compatArtifact?: PluginCandidate['compatArtifact'];
-  readonly state: 'discovered' | 'incompatible';
+  readonly state: 'discovered' | 'incompatible' | 'unavailable';
   readonly code?: string;
   readonly reason?: string;
   readonly loadMigration?: PluginCandidate['loadMigration'];
@@ -66,7 +74,7 @@ export function pluginProtocolBlocks(
 
 export function protocolCatalogOf(
   candidates: readonly PluginCandidate[],
-  protocolBlocks: ReadonlyMap<string, PluginProtocolBlock>,
+  protocolBlocks: ReadonlyMap<string, PluginDiscoveryBlock>,
 ): readonly PluginProtocolCatalogEntry[] {
   return Object.freeze(
     candidates.map((candidate) => {
@@ -76,6 +84,7 @@ export function protocolCatalogOf(
         source: candidate.source,
         packageRoot: candidate.packageRoot,
         digest: candidate.digest,
+        nativeCapabilities: candidate.nativeCapabilities ?? Object.freeze([]),
         ...(candidate.compatArtifact === undefined
           ? {}
           : { compatArtifact: candidate.compatArtifact }),
