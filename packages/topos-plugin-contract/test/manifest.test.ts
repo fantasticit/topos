@@ -243,6 +243,42 @@ describe('统一插件清单', () => {
     expect(parsed.declares.expertPackageProjections).toEqual([{ id: 'catalog-items' }]);
   });
 
+  it('专家目录贡献只声明唯一的稳定标识', () => {
+    const source = JSON.parse(
+      manifest({
+        protocol: '1.6',
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [],
+          appActions: [],
+          experts: [{ id: 'workspace-experts' }],
+          events: [],
+          interceptors: [],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      }),
+    ) as { toposPlugin: { declares: { experts: unknown[] } } };
+
+    const experts = parseToposPluginManifest(JSON.stringify(source)).declares.experts;
+    expect(experts).toEqual([{ id: 'workspace-experts' }]);
+    expect(Object.isFrozen(experts)).toBe(true);
+    expect(Object.isFrozen(experts?.[0])).toBe(true);
+
+    source.toposPlugin.declares.experts = [{ id: 'duplicate' }, { id: 'duplicate' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrowError(
+      PluginManifestError,
+    );
+
+    source.toposPlugin.declares.experts = [{ id: 'workspace-experts', entry: 'forbidden.js' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrowError(
+      PluginManifestError,
+    );
+  });
+
   it('共享目录只声明稳定标识，目录内容由插件运行时贡献', () => {
     const parsed = parseToposPluginManifest(
       manifest({

@@ -526,6 +526,42 @@ describe('插件激活事务', () => {
     await activation.revoke();
   });
 
+  it('专家目录贡献必须与清单的稳定标识对账', async () => {
+    const expertManifest: ToposPluginManifest = {
+      ...manifest,
+      protocol: { major: 1, minor: 6 },
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        experts: [{ id: 'fixture-experts' }],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: expertManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('expert', 'fixture-experts', {
+          list: async () => [],
+          load: async () => null,
+        });
+      },
+    });
+
+    expect(activation.missingDeclarations).toEqual([]);
+    await activation.revoke();
+
+    await expect(
+      activatePlugin({
+        manifest,
+        generation: 1,
+        activate(registrar) {
+          registrar.register('expert', 'fixture-experts', {});
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'PLUGIN_UNDECLARED' });
+  });
+
   it('订阅主题贡献必须与清单声明对账', async () => {
     const topicManifest: ToposPluginManifest = {
       ...manifest,

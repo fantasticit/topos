@@ -180,6 +180,11 @@ export interface PluginExpertPackageMigrationDeclaration {
   readonly entry: string;
 }
 
+/** 插件在运行时提供的专家目录；实现只能由同一 owner 的受信入口注册。 */
+export interface PluginExpertDeclaration {
+  readonly id: string;
+}
+
 export interface PluginToolDeclaration {
   readonly id: string;
   readonly title?: string | undefined;
@@ -210,6 +215,7 @@ export interface PluginContributionDeclarations {
   readonly inputTransforms?: readonly unknown[] | undefined;
   readonly runs?: readonly unknown[] | undefined;
   readonly lifecycles?: readonly unknown[] | undefined;
+  readonly experts?: readonly PluginExpertDeclaration[] | undefined;
   readonly expertPackageMigrations?: readonly PluginExpertPackageMigrationDeclaration[] | undefined;
   readonly expertPackageProjections?: readonly unknown[] | undefined;
   readonly sessionProjections?: readonly unknown[] | undefined;

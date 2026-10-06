@@ -39,6 +39,7 @@ export {
   type PluginCompatDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
+  type PluginExpertDeclaration,
   type PluginLegacySourceDeclaration,
   type PluginLegacyCliCompatibilityDeclaration,
   type PluginMigrationDeclaration,

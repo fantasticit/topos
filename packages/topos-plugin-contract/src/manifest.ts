@@ -5,6 +5,7 @@ import {
   type PluginCliCommandDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
+  type PluginExpertDeclaration,
   type PluginExpertPackageMigrationDeclaration,
   type PluginProtocolVersion,
   type PluginSurfaceDeclaration,
@@ -59,6 +60,7 @@ const CONTRIBUTION_KEYS = [
   'inputTransforms',
   'runs',
   'lifecycles',
+  'experts',
   'expertPackageMigrations',
   'expertPackageProjections',
   'sessionProjections',
@@ -90,6 +92,7 @@ const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
 const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
+const EXPERT_KEYS = ['id'] as const;
 const EXPERT_PACKAGE_MIGRATION_KEYS = ['id', 'entry'] as const;
 
 function fail(message: string, cause?: unknown): never {
@@ -341,6 +344,7 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     ...(raw.lifecycles === undefined
       ? {}
       : { lifecycles: arrayOf(raw.lifecycles, 'toposPlugin.declares.lifecycles') }),
+    ...(raw.experts === undefined ? {} : { experts: expertsOf(raw.experts) }),
     ...(raw.expertPackageMigrations === undefined
       ? {}
       : {
@@ -371,6 +375,20 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),
   });
+}
+
+function expertsOf(value: unknown): readonly PluginExpertDeclaration[] {
+  const name = 'toposPlugin.declares.experts';
+  const experts = arrayOf(value, name).map((item, index) => {
+    const itemName = `${name}[${index}]`;
+    const raw = objectOf(item, itemName);
+    rejectUnknown(raw, EXPERT_KEYS, itemName);
+    return Object.freeze({ id: stringOf(raw.id, `${itemName}.id`) });
+  });
+  if (new Set(experts.map(({ id }) => id)).size !== experts.length) {
+    return fail(`${name} 的 id 不得重复。`);
+  }
+  return Object.freeze(experts);
 }
 
 function expertPackageMigrationsOf(
