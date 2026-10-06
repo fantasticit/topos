@@ -810,7 +810,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         `approval-required`；behavior、migration、expert migration、compat 四类可执行入口及动态
         enable 均保持零加载，宿主策略不能覆盖内建准入结论；bundled 四入口保持可达。K3 的不可变
         staging、持久 approval lifecycle 与完整状态机仍未完成。
-        K3–K8 与 Core/Host/CLI/App 仍在线的第二轨未完成，8.5 保持未勾选。
+  - K7/K8 当前生产链复审见
+    `diagnostics/kernel-k7-k8-current-audit.md`：App/Host 旧管理与同 realm 资源轨、Host 对 Core 旧
+    loader/registry 的真实运行消费者仍在线；统一 surface 尚未绑定真实 generation/staged object，
+    声明式 compat 到持久 receipt 的生产 materializer 也未闭合。文档给出依赖 DAG 与前三个非 UI
+    Green 切片；本说明不表示 K3、K5、K7、K8 或 8.5 已完成。
+    K3–K8 与 Core/Host/CLI/App 仍在线的第二轨未完成，8.5 保持未勾选。
 - [ ] 8.6 删除 `CAPABILITY_BLOCKS`、静态 prompt 目录拼装和 app surface 表。
 - [ ] 8.7 删除迁移期 feature flag 和双写；最终产物只保留一条插件路径。
 - [x] 8.8 更新 `create-topos-plugin` 内置技能、开发者文档与夹具：创建插件只需插件包内部文件、manifest 和测试；随发行物预装只改发行策略，不要求修改平台五包。
