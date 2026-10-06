@@ -234,7 +234,7 @@ describe('撤销句柄', () => {
      * 样本换成一条**当场造的运行级拦截器**。
      *
      * 此前用的是 `context: {...}`（临近提醒），后来换成 `work: {}`——两块能力现在
-     * 分别住在 `@topos/plugin-context` 与 `@topos/plugin-work`，core 单独跑时请求前
+     * 分别由自己的 owner 注册，core 单独跑时请求前
      * 拦截点上一条都不会挂上（core 自己只剩挂在轮次终止上的收录器）。
      *
      * 本用例问的是"`attachRunInterceptors` 跑完摘干净没有"，样本来自哪块能力无关

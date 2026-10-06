@@ -84,8 +84,8 @@ const MOVED_TO_PLUGINS = [
  * 就是为了它。
  *
  * **其余几条仍然是空的，且这不是退化。** `work.injected` / `subagent.report` /
- * `member.wakeup` 三条确实落地了，但落在 `@topos/plugin-work` / `-subagent` /
- * `-team`——与 `compaction.summary` 走的是同一条路，因此它们都挪进了
+ * `member.wakeup` 三条确实落地了，但由各自的能力 owner 注册——与
+ * `compaction.summary` 走的是同一条路，因此它们都挪进了
  * `MOVED_TO_PLUGINS`。core 的注册快照里于是只剩循环自己会写的那四种。
  *
  * 留着这个常量是为了让下面那条"注册快照的全集"断言的形状不变：**core 自己生产、

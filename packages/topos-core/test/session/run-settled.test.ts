@@ -55,8 +55,7 @@ describe('run.settled 是记账事件', () => {
          *
          * 这份清单取自 `CORE_MODEL_VISIBLE_KEYS`——core 注册完自己那**四条**投影规则
          * 之后的快照。那四个**类型**仍在 `ModelVisibleEvent` 联合里（冻进 v1、写进了
-         * 历史会话日志），但投影规则随实现搬去了 `@topos/plugin-work` / `-subagent` /
-         * `-team` / `-memory` / `-context`。D2 那段论证不受影响：它反驳的是"新增会话
+         * 历史会话日志），但投影规则随实现搬去了各自的能力 owner。D2 那段论证不受影响：它反驳的是"新增会话
          * 事件类型代价太大"，而这里少的五条恰恰证明了**加减一种模型可见事件不必再动
          * core 的骨架文件**。「每一支都有人给它注册过投影器」这条跨包不变量由
          * `test/session/model-visible.test.ts` 的静态扫描守着。

@@ -86,8 +86,8 @@ export interface RunInterceptor {
  * ## 为什么表还在 core，而其中八行的实现已经不在了
  *
  * `spill` / `context-compaction` / `memory-injection` / `context-pressure` 由
- * `@topos/plugin-context` 与 `@topos/plugin-memory` 注册，`work-injection` 由
- * `@topos/plugin-work` 注册，`output-collector` 由 `@topos/plugin-artifact` 注册，
+ * 上下文与记忆能力的 owner 注册，`work-injection` 由对应能力 owner 注册，
+ * `output-collector` 由产物能力 owner 注册，
  * `subagent-inbox` 由 `@topos/plugin-subagent` 在装配点交出来（见文件末），
  * **core 只自带与能力无关的那一条（`language-reminder`）**。
  * 但**它们之间的相对次序不是任何一个包自己的事**——那是一条跨包的约束（见下），
@@ -264,10 +264,8 @@ export function attachRunInterceptors(
 /*
  * **core 自己一条拦截器都不注册了。**
  *
- * 上面那张表因此纯粹是一份**公示**：七条的实现分别住在 `@topos/plugin-context`
- * （溢出、自动压缩、临近提醒）、`@topos/plugin-memory`（记忆注入）、
- * `@topos/plugin-work`（工作项注入）、`@topos/plugin-subagent`（收件箱，运行级）与
- * `@topos/plugin-artifact`（约定输出目录的收录）。最后那一条是本次搬走的——
+ * 上面那张表因此纯粹是一份**公示**：七条实现分别由上下文、记忆、工作项、派生运行与
+ * 产物能力的 owner 注册。最后那一条是本次搬走的——
  * 它此前是这个文件里唯一剩下的实现，随交付面整块进了产物插件。
  *
  * **座位留在这里不是遗留**：相对次序是一条**跨包**的约束（收录器排在最外层，

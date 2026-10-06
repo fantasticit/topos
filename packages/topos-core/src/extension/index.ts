@@ -49,7 +49,7 @@ export type { ExtensionEvent } from '../session/types.js';
  *
  * 它们留在 core 的理由与 `MemoryInjectedEvent` / `CompactionSummaryEvent` 一字不差：
  * 已经写进历史会话日志，改名或搬走都是一次线上契约变更（协调裁决一）。发它们的代码
- * 与投影它们的规则都在 `@topos/plugin-work` / `-subagent` / `-team`。
+ * 与投影它们的规则都由各自的能力 owner 提供。
  *
  * **转出在扩展面而不是主入口**，且这一条是被逼的而不是审美：`protocol/subagent.ts`
  * 里有一个同名的 `SubagentReportEvent`（那是 **agent 事件**，跑完就散了），
@@ -139,7 +139,7 @@ export {
 
 /*
  * **工作项执行体不在这里了。** `WorkExecutorRegistry` / `dispatchKeyOf` /
- * `ExtensionAssignee` 随工作项整块搬去了 `@topos/plugin-work`——D5 开放的那个键空间
+ * `ExtensionAssignee` 随领域能力整块搬给了它的 owner——D5 开放的那个键空间
  * 本来就属于工作项那一块，留在 core 的扩展面上等于让 core 认识一个它不再拥有的概念。
  * 要注册一种执行者的执行体，从那个包引 `createWorkExecutorRegistry`。
  */

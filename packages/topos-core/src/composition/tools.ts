@@ -72,8 +72,8 @@ import type { AgentEventSink } from '../loop/index.js';
  * ## `workStore` 这个字段去哪了
  *
  * 它此前在这里：core 在 `createToolSuite` 内部造出工作项存储、包两层，再顺着这张表
- * 递给贡献方。那条路要求 **core 认识 `WorkStore` 这个类型**，而工作项已经外置到
- * `@topos/plugin-work`——留着它等于让 core 为了一个字段依赖一个插件包，方向是反的。
+ * 递给贡献方。那条路要求 **core 认识 `WorkStore` 这个领域类型**；能力已经外置后，
+ * 留着它等于让 core 为了一个字段依赖具体 owner，方向是反的。
  *
  * 同一性的要求一个字没变，换了个人回答：`workStoreFor(run, config)` 由那个包**按运行
  * 记忆一份**，谁问都是同一个实例（理由写在它自己的文件头）。于是这张表上少一个字段，
@@ -212,8 +212,8 @@ export interface ToolSuiteConfig {
    * 为什么非要多这一个字段（`topos-pluggable-core` 第 1 期实测出来的）：`extraTools`
    * 是**入参**，组合根要造它就得在 `createToolSuite` 之前把工具全造出来，而一个要写
    * 工作项的工具此刻还拿不到 `run`——它能拿到的只有自己另造的一份存储，而两份存储
-   * 各写各的，后果不是报错：是 `work.delta` 少发一帧，界面上的任务列表要等下一次
-   * `work_*` 调用才追上（`@topos/plugin-work` 的 `publish.ts` 写的正是这件事）。
+   * 各写各的，后果不是报错：是领域增量少发一帧，界面上的任务列表要等下一次
+   * 领域工具调用才追上。发布增量的职责属于贡献方，core 不静态指向它的实现文件。
    *
    * 复用 `extraTools` 而不是新开一个字段也不行：`promptFlagsOf` 要**枚举**它的名字
    * 来判插件标志，把它变成函数就等于让那个判定当场瞎掉。两件事，两个字段。

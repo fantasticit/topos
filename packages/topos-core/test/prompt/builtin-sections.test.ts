@@ -37,8 +37,8 @@ const DOMAIN_WORDS = [
  * core 自己 `prompts/` 下那几份。
  *
  * **工作项(50) / 审批(51) / 产物(62) / 管理面(64) / 子代理(66) / 团队(68) 已经不在
- * 这里了**：它们跟着各自的实现搬进了 `@topos/plugin-work` / `-subagent` / `-team` /
- * `-artifact`，由各包的 `prompts.test.ts` 用同一套判据守着。留在这张表里的是
+ * 这里了**：它们跟着各自的实现搬给了对应能力 owner，由 owner 包的提示词行为用例
+ * 用同一套判据守着。留在这张表里的是
  * **恒启用的那几节**加一份插件能力节——那正是 core 收缩之后该有的样子。
  */
 const MAIN_FILES = [

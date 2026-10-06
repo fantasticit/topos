@@ -369,25 +369,24 @@ describe('三方插件目录：节 id 必须带前缀', () => {
 /**
  * **这条用例是那次裁决的现场。**
  *
- * 仓内十一个能力块贡献的目录，形态与三方插件只差一个字段：`origin` 同样是
+ * 随发行物打包的贡献目录，形态与三方插件只差一个字段：`origin` 同样是
  * `{ kind: 'plugin' }`，节 id 同样不带前缀，唯独没有 `thirdParty` 这个标记。
  * 前缀闸若判在 `origin.kind === 'plugin'` 上，下面这一条当场红——而红的方式是
  * 用户的系统提示词里少掉工作项、记忆、审批那几节，且模型不会说自己少看了什么。
  *
- * 用的是 `@topos/plugin-work` 的**真实**形态：两份节 `work`（order 50）与
- * `approval`（order 51），origin 是 `{ kind: 'plugin', plugin: '@topos/plugin-work' }`。
+ * 这里刻意只用中性 bundled fixture；具体 owner 的真实目录与激活入口由 owner 包自己验证。
  */
-describe('仓内能力块不受前缀闸约束——它们是编译期随仓发布的，不是运行时导入的', () => {
-  const WORK_ORIGIN = { kind: 'plugin', plugin: '@topos/plugin-work' } as const;
+describe('bundled 贡献不受前缀闸约束——它们随发行物发布，不是运行时导入的', () => {
+  const BUNDLED_ORIGIN = { kind: 'plugin', plugin: '@fixture/bundled' } as const;
 
   function builtinFs() {
     return createFakePromptFs({
       '/prompts/00-identity.md': IDENTITY,
       '/prompts/40-safety.md': SAFETY,
-      '/pkg/plugin-work/prompts/50-work.md':
-        '---\nid: work\norder: 50\nwhen: work\n---\n工作项是一棵树。\n',
-      '/pkg/plugin-work/prompts/51-approval.md':
-        '---\nid: approval\norder: 51\nwhen: work\n---\n越过边界前请求批准。\n',
+      '/pkg/bundled/prompts/50-guide.md':
+        '---\nid: guide\norder: 50\nwhen: fixture\n---\n遵循已登记的操作步骤。\n',
+      '/pkg/bundled/prompts/51-consent.md':
+        '---\nid: consent\norder: 51\nwhen: fixture\n---\n越过边界前请求批准。\n',
     });
   }
 
@@ -396,18 +395,17 @@ describe('仓内能力块不受前缀闸约束——它们是编译期随仓发�
       fs: builtinFs(),
       dirs: [
         { dir: '/prompts', origin: CORE_ORIGIN },
-        // 逐字对应 `workPromptDir()` 的返回值：它没有、也不该有 `thirdParty`。
-        { dir: '/pkg/plugin-work/prompts', origin: WORK_ORIGIN },
+        { dir: '/pkg/bundled/prompts', origin: BUNDLED_ORIGIN },
       ],
     });
 
-    const assembled = await source.assemble({ flags: { work: true } });
+    const assembled = await source.assemble({ flags: { fixture: true } });
 
     expect(assembled.sections.map((entry) => entry.id)).toEqual([
       'identity',
       'safety',
-      'work',
-      'approval',
+      'guide',
+      'consent',
     ]);
   });
 
@@ -420,12 +418,12 @@ describe('仓内能力块不受前缀闸约束——它们是编译期随仓发�
       fs: builtinFs(),
       dirs: [
         { dir: '/prompts', origin: CORE_ORIGIN },
-        { dir: '/pkg/plugin-work/prompts', origin: WORK_ORIGIN, thirdParty: false },
+        { dir: '/pkg/bundled/prompts', origin: BUNDLED_ORIGIN, thirdParty: false },
       ],
     });
 
     expect(
-      (await source.assemble({ flags: { work: true } })).sections.map((one) => one.id),
-    ).toEqual(['identity', 'safety', 'work', 'approval']);
+      (await source.assemble({ flags: { fixture: true } })).sections.map((one) => one.id),
+    ).toEqual(['identity', 'safety', 'guide', 'consent']);
   });
 });

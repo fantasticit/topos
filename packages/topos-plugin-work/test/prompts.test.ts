@@ -12,7 +12,8 @@
  *    它跟着工作项走而不是留在 core，理由写在 `APPROVAL_PROMPT_FLAG` 上——没有工作项面
  *    的部署读到它，得到的是一段关于自己没有的东西的指令。
  */
-import { describe, expect, it } from 'vitest';
+import type { PluginRegistrar } from '@topos/plugin-node-api';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   BUILTIN_PROMPTS_DIR,
@@ -21,9 +22,15 @@ import {
   type PromptFlags,
 } from '@core/composition';
 import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import { assemblePrompt, loadPromptSections } from '@core/prompt';
+import {
+  assemblePrompt,
+  createPromptSource,
+  loadPromptSections,
+  type PromptDirectory,
+} from '@core/prompt';
 
-import { WORK_CATALOG_PROMPT_FLAG, WORK_PROMPTS_DIR } from '@/runtime';
+import plugin from '@/plugin';
+import { WORK_CATALOG_PROMPT_FLAG, WORK_PROMPTS_DIR, workPromptDir } from '@/runtime';
 
 /*
  * **从 core 导出的闭集派生，不抄一份名单。**
@@ -64,6 +71,66 @@ async function assembleWith(patch: Readonly<Record<string, boolean>>) {
 }
 
 describe('本包的提示词节按标志开关', () => {
+  it('真实入口贡献的目录经文件系统装配两份 owner 提示词', async () => {
+    const registered: { readonly id: string; readonly value: unknown }[] = [];
+    const registrar = {
+      register: vi.fn((kind: string, id: string, value: unknown) => {
+        if (kind === 'prompt') {
+          registered.push({ id, value });
+        }
+        return { revoke: vi.fn() };
+      }),
+    } as unknown as PluginRegistrar;
+
+    await plugin.activate(registrar);
+
+    expect(registered.map(({ id }) => id).sort()).toEqual(['approval', 'work']);
+    expect(registered.map(({ value }) => value)).toEqual([workPromptDir(), workPromptDir()]);
+
+    const uniqueDirectories = [
+      ...new Map(
+        registered.map(({ value }) => {
+          const directory = value as PromptDirectory;
+          return [directory.dir, directory] as const;
+        }),
+      ).values(),
+    ];
+    const source = createPromptSource({
+      fs: createNodePromptFileSystem(),
+      dirs: [{ dir: BUILTIN_PROMPTS_DIR, origin: { kind: 'core' } }, ...uniqueDirectories],
+    });
+    try {
+      const closed = await source.assemble({
+        flags: { ...off(), [WORK_CATALOG_PROMPT_FLAG]: false },
+        vars: VARS,
+      });
+      const opened = await source.assemble({
+        flags: { ...off(), [WORK_CATALOG_PROMPT_FLAG]: true },
+        vars: VARS,
+      });
+
+      expect(closed.sections.some(({ id }) => id === 'work' || id === 'approval')).toBe(false);
+      expect(
+        opened.sections
+          .filter(({ id }) => id === 'work' || id === 'approval')
+          .map(({ id, order, source: sectionSource }) => ({ id, order, source: sectionSource })),
+      ).toEqual([
+        {
+          id: 'work',
+          order: 50,
+          source: `${WORK_PROMPTS_DIR}/50-work.md`,
+        },
+        {
+          id: 'approval',
+          order: 51,
+          source: `${WORK_PROMPTS_DIR}/51-approval.md`,
+        },
+      ]);
+    } finally {
+      source.dispose();
+    }
+  });
+
   it('work 为假则工作项节一个字都不在；为真则必在', async () => {
     const closed = await assembleWith({});
     const opened = await assembleWith({ [WORK_CATALOG_PROMPT_FLAG]: true });

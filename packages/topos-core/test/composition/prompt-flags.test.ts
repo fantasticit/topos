@@ -33,8 +33,7 @@ describe('组合根：提示词装配标志', () => {
   /*
    * **工作项 / 审批 / 子代理 / 团队那几条也搬走了**，与记忆同一条理由。
    *
-   * 它们现在分别由 `@topos/plugin-work`（`WORK_PROMPT_FLAG` / `APPROVAL_PROMPT_FLAG`）、
-   * `-subagent`（`subagentPromptFlags`）、`-team`（`teamPromptFlags`）翻译，经
+   * 它们现在分别由对应能力 owner 翻译，经
    * `promptContext.flags` 递进来。留在这里的用例会变成恒假——`promptFlagsOf({team: …})`
    * 里根本没有那个键，而恒假的用例比没有用例更糟：它看着像在守，实际什么都不守。
    *

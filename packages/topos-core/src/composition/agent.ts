@@ -393,7 +393,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * 只有这个点站得住——两个既有扩展面各自钉死在它的两侧。
    *
    * **core 自己一条都不带**：收孤儿、子代理面、成员名册三条已经分别搬进
-   * `@topos/plugin-work` / `-subagent` / `-team`，由组合根写进 `agentExtensions`。
+   * 对应能力的 owner，由组合根写进 `agentExtensions`。
    */
   const installed = installAgentExtensions({ run, config, suite }, config.agentExtensions ?? []);
   /**

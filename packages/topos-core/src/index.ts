@@ -481,9 +481,8 @@ export * from './plugin/index.js';
 export * from './expert/index.js';
 
 /*
- * **工作项、子代理、团队已经不在这里了**：它们住在 `@topos/plugin-work` /
- * `@topos/plugin-subagent` / `@topos/plugin-team`，各自经 `@topos/core/extension`
- * 把投影规则、拦截器、执行体与提示词节挂回来。宿主要装它们，引那三个包；
+ * **工作项、子代理、团队已经不在这里了**：它们由各自的能力 owner 经公开扩展面
+ * 把投影规则、拦截器、执行体与提示词节挂回来。宿主要装它们，应从目录激活贡献；
  * core 的这个入口从此不认识"工作项"、"子代理"与"团队"这三个词。
  *
  * 留在 core 的只有**词汇表**：`WorkInjectedEvent` / `SubagentReportEvent` /
