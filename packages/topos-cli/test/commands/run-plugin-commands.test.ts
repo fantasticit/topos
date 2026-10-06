@@ -7,10 +7,8 @@
  * `orphanJobsOf` 同一种事故形态）。本文件断的是"插件命令真的能被敲出来、真的
  * 展开成一次普通输入送进了会话"，不是"某个函数被调了"。
  *
- * 直接调 `runCommand`（不经 `runCli` → `dispatch`）：生产接线的最后一段——把
- * `bootCliKernelPlugins` 装出来的命令贡献接到 `RunCommandDeps.pluginCommands` 上——
- * 落在 `commands/repl-session.ts` 与 `commands/runtime-plugins.ts`，这两个文件此刻
- * 由另一个 agent 在改，不归本次改动。这里验的是 `RunCommandDeps.pluginCommands` →
+ * 直接调 `runCommand`（不经 `runCli` → `dispatch`）：这里验的是
+ * `RunCommandDeps.pluginCommands` →
  * `runReplLoop` 这一段：只要装配点把命令表递进来，`run.ts` 必须让它真的生效。
  */
 import { Readable, Writable } from 'node:stream';
@@ -129,8 +127,7 @@ describe('持续会话真的把插件命令接住了', () => {
    *
    * 产线上没有人往 `RunCommandDeps.pluginCommands` 里塞东西——`dispatch.ts` 那次
    * `runCommand(...)` 从不递它。真身挂在 `openReplSession` 交出来的**会话**上
-   * （插件按进程只装一次，`bootCliKernelPlugins` 明写着这一条，下游再装一次会因
-   * 全局注册重名当场抛）。所以 `run.ts` 必须从会话上把它取下来。
+   * （统一 generation 在会话边界只捕获一次）。所以 `run.ts` 必须从会话上把它取下来。
    *
    * 不取的现象是：命令行上插件命令一条都不出现，**而且没有任何一处报错**——
    * 与这条链从未接过一模一样。

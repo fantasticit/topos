@@ -1,6 +1,3 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { startFilesystemPluginRuntimeHost } from '@topos/plugin-runtime';
@@ -21,30 +18,6 @@ const homes: TempHome[] = [];
 afterEach(async () => {
   await Promise.all(homes.splice(0).map((home) => home.cleanup()));
 });
-
-function plantExpertPlugin(home: string, id: string, expert: string, about: string): void {
-  const root = path.join(home, 'plugins', id);
-  mkdirSync(root, { recursive: true });
-  writeFileSync(
-    path.join(root, 'package.json'),
-    JSON.stringify({
-      name: id,
-      version: '1.0.0',
-      toposKernel: { entry: 'index.mjs', registers: { experts: [expert] } },
-    }),
-  );
-  const config = JSON.stringify({ name: expert, description: about, tools: [] });
-  writeFileSync(
-    path.join(root, 'index.mjs'),
-    'export function activate(registry) {\n' +
-      `  const body = ${JSON.stringify(config)};\n` +
-      '  registry.addExpertSource({\n' +
-      `    load: async (name) => (name === '${expert}' ? body : null),\n` +
-      `    list: async () => ['${expert}'],\n` +
-      '  });\n' +
-      '}\n',
-  );
-}
 
 async function stageExpertPlugin(root: string, expert: string, about: string): Promise<string> {
   const config = JSON.stringify({ name: expert, description: about, tools: [] });
@@ -115,28 +88,5 @@ describe('官方 Subagent 经 Work 协作读取 CLI 专家目录', () => {
     expect(fetchedText(model)).toContain('requirement-analyst');
     expect(fetchedText(model)).toContain('ui-designer');
     expect(fetchedText(model)).not.toContain('product-strategy-team');
-  });
-
-  it('旧内核插件专家不会给 catalog 缺席项补位', async () => {
-    const home = makeHome();
-    homes.push(home);
-    plantExpertPlugin(home.home, 'acme-experts', 'acme-untrusted-expert', '只读地检查文件');
-    const plugins = await createOfficialPluginRuntimeFixture(['subagent', 'work']);
-    const model = fakeModel([callsToolTurn('c1', 'subagent_experts', {}), saysTurn('好')]);
-    try {
-      await runCli(['run', '查看可用专家', '--session', 'sess-expert-no'], SILENT, {
-        env: home.env(),
-        now: () => FIXED_TS,
-        connect: createInProcessConnector({
-          modelTransport: model,
-          now: () => FIXED_TS,
-          pluginContributions: plugins.registry,
-        }),
-      });
-    } finally {
-      await plugins.revoke();
-    }
-
-    expect(fetchedText(model)).not.toContain('acme-untrusted-expert');
   });
 });

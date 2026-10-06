@@ -1,6 +1,5 @@
 /**
- * **三方插件贡献的提示词节真的进了模型这一次的系统提示词**，以及两个插件的标识
- * 净化后撞车时**两边都不进**。
+ * **目录插件贡献的提示词节真的进了模型这一次的系统提示词**。
  *
  * 断言落在模型看得见的那一层，理由与 `kernel-plugin-wiring.test.ts` 一字不差：
  * 注册面收得下、清单读得出、插件页上有它，与「模型这一轮真的读到了那段字」之间
@@ -12,9 +11,6 @@
  *    `assemblePrompt` 抛 `UNKNOWN_FLAG`，**整次运行装不出系统提示词**；
  *  - **只并标志不并目录** → 标志在、正文永远不在，而没有任何一处报错。
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { pluginPromptFlag } from '@topos/core';
@@ -50,45 +46,6 @@ afterEach(async () => {
 /** 提示词 fixture 与生产路径共用同一份标志命名法，避免作用域包前缀漂移。 */
 function flagOf(pluginId: string): string {
   return pluginPromptFlag(pluginId);
-}
-
-/**
- * 在 `<home>/plugins/<id>/` 下种一个**贡献提示词目录**的内核插件。
- *
- * 入口引不到 `@topos/core`（真机上的形态），它拿到的一切都来自 `activate(registry)`
- * 那一个入参；目录路径由它自己按 `import.meta.url` 算出来。
- */
-function plantPromptPlugin(homeDir: string, id: string, body: string): void {
-  const root = path.join(homeDir, 'plugins', id);
-  const prompts = path.join(root, 'prompts');
-  mkdirSync(prompts, { recursive: true });
-  const flag = flagOf(id);
-  const sectionId = `${flag.slice('plugin.'.length)}.tips`;
-  writeFileSync(
-    path.join(root, 'package.json'),
-    JSON.stringify({
-      name: id,
-      version: '1.0.0',
-      toposKernel: {
-        entry: 'index.mjs',
-        registers: { prompts: [{ id: sectionId, order: 60, when: flag }] },
-      },
-    }),
-  );
-  // order 落在插件专用区间 [50, 89] 内；`when` 只引用本插件那个合成标志。
-  writeFileSync(
-    path.join(prompts, '60-tips.md'),
-    `---\nid: ${sectionId}\norder: 60\nwhen: ${flag}\n---\n\n${body}\n`,
-  );
-  writeFileSync(
-    path.join(root, 'index.mjs'),
-    "import path from 'node:path';\n" +
-      "import { fileURLToPath } from 'node:url';\n" +
-      'export function activate(registry) {\n' +
-      '  const here = path.dirname(fileURLToPath(import.meta.url));\n' +
-      "  registry.addPromptDirectory({ dir: path.join(here, 'prompts') });\n" +
-      '}\n',
-  );
 }
 
 async function stagePromptPlugin(root: string, id: string, body: string): Promise<string> {
@@ -158,56 +115,6 @@ describe('命令行组合根：插件贡献的提示词节进得了系统提示�
 
     expect(model.requests.length).toBeGreaterThan(0);
     expect(systemText(model)).toContain(ACME_BODY);
-  });
-
-  it('旧包提示词不会给 catalog 缺席项补位', async () => {
-    const temp = home();
-    plantPromptPlugin(temp.home, 'acme-search', ACME_BODY);
-
-    const model = await runOnce(temp, 'sess-prompt-no');
-
-    expect(model.requests.length).toBeGreaterThan(0);
-    expect(systemText(model)).not.toContain(ACME_BODY);
-  });
-});
-
-/**
- * **净化后撞车：两边都不装，并说清是哪两个。**
- *
- * `acme-thing` 与 `acme_thing` 映射到同一个标志。挑一个装等于让"谁生效"取决于目录
- * 枚举顺序——换台机器就变，且不报错。
- *
- * 两条断言各守一半：正文一个字都不在（"都不装"），留痕里两个 id 都点得出来
- * （"说清是哪两个"）。**断的是标识不是文案**：`PLUGIN_PROMPT_CONFLICT` 与两个包名
- * 都是结构，措辞怎么改都不影响这条。
- */
-describe('命令行组合根：两个旧插件的标识净化后撞车', () => {
-  it('旧轨停用后两边正文都不进系统提示词', async () => {
-    const temp = home();
-    plantPromptPlugin(temp.home, 'acme-thing', '连字符那一位说的话。');
-    plantPromptPlugin(temp.home, 'acme_thing', '下划线那一位说的话。');
-
-    const model = await runOnce(temp, 'sess-prompt-clash');
-
-    expect(model.requests.length).toBeGreaterThan(0);
-    expect(systemText(model)).not.toContain('连字符那一位说的话。');
-    expect(systemText(model)).not.toContain('下划线那一位说的话。');
-  });
-
-  /**
-   * **撞车不许把整次运行打死。** 处置是"这两个插件的节不装"，不是"装不出提示词"
-   * ——后者的现象是用户一次也跑不起来，而他装的那个插件本身完全正常。
-   */
-  it('撞车之后这一轮照样跑得起来：模型仍然收到了一份系统提示词', async () => {
-    const temp = home();
-    plantPromptPlugin(temp.home, 'acme-thing', '连字符那一位说的话。');
-    plantPromptPlugin(temp.home, 'acme_thing', '下划线那一位说的话。');
-
-    const model = await runOnce(temp, 'sess-prompt-clash-alive');
-
-    // 装配成功的判据是"这一轮真的发出去了、且带着一条系统消息"，不是它写了哪几个字。
-    expect(model.requests.length).toBeGreaterThan(0);
-    expect(model.requests[0]?.messages.some((one) => one.role === 'system')).toBe(true);
   });
 });
 

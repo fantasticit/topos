@@ -21,15 +21,12 @@ import type {
   RunPhase,
   TurnRunOptions,
   WorkspaceOptions,
-  CliKernelPluginContributions,
-  KernelPluginBootDeps,
 } from '@/commands/runtime';
 
 /** 拆分之前 `runtime.ts` 转出的**值**，一个不多一个不少。 */
 const EXPECTED_VALUE_EXPORTS = [
   'COMMAND_STILL_AVAILABLE',
   'DEFAULT_TURN_BUDGET',
-  'bootCliKernelPlugins',
   'commandRemedyOf',
   'createAgentRunBody',
   'createTurnRunBody',
@@ -41,14 +38,12 @@ const EXPECTED_VALUE_EXPORTS = [
 ];
 
 /**
- * 类型那一半的验收点：这个别名只要引得到全部七个名字就成立，
+ * 类型那一半的验收点：这个别名只要引得到全部五个名字就成立，
  * 引不到时 `tsc --noEmit` 报错，而不是靠某条断言。
  */
 type ExportedTypes = readonly [
   ProcessOptions,
   WorkspaceOptions,
-  KernelPluginBootDeps,
-  CliKernelPluginContributions,
   RunPhase,
   TurnRunOptions,
   AgentRunOptions,
@@ -67,7 +62,6 @@ describe('runtime.ts 仍是装配点的那一个入口', () => {
     expect(kinds).toEqual({
       COMMAND_STILL_AVAILABLE: 'string',
       DEFAULT_TURN_BUDGET: 'number',
-      bootCliKernelPlugins: 'function',
       commandRemedyOf: 'function',
       createAgentRunBody: 'function',
       createTurnRunBody: 'function',
@@ -79,9 +73,9 @@ describe('runtime.ts 仍是装配点的那一个入口', () => {
     });
   });
 
-  it('七个类型也都还在入口上——引不到时 typecheck 就红了', () => {
-    const arity: ExportedTypes['length'] = 7;
+  it('五个类型也都还在入口上——引不到时 typecheck 就红了', () => {
+    const arity: ExportedTypes['length'] = 5;
 
-    expect(arity).toBe(7);
+    expect(arity).toBe(5);
   });
 });

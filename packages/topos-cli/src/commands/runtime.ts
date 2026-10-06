@@ -11,7 +11,6 @@
  * 十几处 `import { openProcess } from './runtime.js'` 说的就是这句话。
  *
  *  - `runtime-scopes.ts` —— 进程 / 传输层 / 工作区 / 会话怎么开出来；
- *  - `runtime-plugins.ts` —— 外部内核级插件的授信与加载；
  *  - `runtime-options.ts` —— 一次运行的入参契约与缺省轮数预算；
  *  - `runtime-capabilities.ts` —— 探测「这台机器这一次能做什么」；
  *  - `runtime-plugin-wiring.ts` —— 把十一个随包能力块拼成 `AgentConfig` 的四个键；
@@ -23,9 +22,6 @@
  */
 export { openProcess, endpointTransport, openWorkspace, openSession } from './runtime-scopes.js';
 export type { ProcessOptions, WorkspaceOptions } from './runtime-scopes.js';
-
-export { bootCliKernelPlugins } from './runtime-plugins.js';
-export type { CliKernelPluginContributions, KernelPluginBootDeps } from './runtime-plugins.js';
 
 export { DEFAULT_TURN_BUDGET } from './runtime-options.js';
 export type { AgentRunOptions, RunPhase, TurnRunOptions } from './runtime-options.js';

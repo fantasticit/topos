@@ -119,8 +119,8 @@ export interface RunCommandDeps {
    * `send` 动作展开完也没有地方能让用户在发出去之前看一眼。**这是本次接线时刻意
    * 选定的答案，不是遗漏**：斜杠命令只在"能有来回"的持续会话里生效。
    *
-   * **由装配点给**：本命令层不知道"这台机器装了哪些内核插件"——那件事只有
-   * `bootCliKernelPlugins` 的调用方知道。缺省即"这一场没有插件命令"，
+   * **由装配点给**：本命令层不知道当前 generation 里有哪些插件命令。缺省即
+   * "这一场没有插件命令"，
    * 与此前（插件命令一条都装不上）的外部可见行为一致，不是新的降级。
    */
   readonly pluginCommands?: SlashCompositionRequest;
@@ -232,9 +232,8 @@ function replLoopOptionalDepsOf(
   /*
    * **插件命令的接线点，两个来源、会话优先。**
    *
-   * `openReplSession` 装完插件之后把命令贡献挂在它返回的会话上（那一次装配是
-   * **本进程唯一的一次**——`bootCliKernelPlugins` 明写"按进程只装一次"，下游再调
-   * 一次会因全局注册重名当场抛）。所以真身在会话上，而不是靠 `dispatch.ts` 再递一遍。
+   * `openReplSession` 从本次固定 generation 物化命令贡献后挂在返回的会话上。
+   * 所以真身在会话上，而不是靠 `dispatch.ts` 再递一遍。
    *
    * `deps.pluginCommands` 留着不是冗余：宿主自带 `openSession` 时（用例、以及将来
    * 别的嵌入方）会话上可能没有这一格，那时由调用方直接给。**会话优先**——它是
