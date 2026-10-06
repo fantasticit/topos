@@ -1,8 +1,9 @@
 import type { ProcessContext } from '@topos/core';
 import { createStandaloneExternalRuntime } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
-import type { EnvTable } from './config.js';
-import { openWorkspace, openSession } from './runtime-scopes.js';
+
+import { openSession, openWorkspace } from '@/commands/runtime-scopes.js';
+import type { EnvTable } from '@/commands/config.js';
 
 export function createCliExternalRuntime(
   context: ProcessContext,

@@ -148,6 +148,19 @@
           "description": "配置外部 Agent，并检查、审阅或管理其任务。"
         }
       ],
+      "legacyCliCompatibilities": [
+        {
+          "id": "external-run-v1",
+          "version": 1,
+          "command": "run",
+          "triggerOptions": [
+            "--agent",
+            "--project",
+            "--authorize-external-task"
+          ],
+          "removeIn": "2.0.0"
+        }
+      ],
       "events": [
         {
           "id": "topos.external-agent.message"
@@ -201,6 +214,10 @@
     "./node": {
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
+    },
+    "./legacy-run": {
+      "types": "./dist/node/legacy-run.d.ts",
+      "import": "./dist/node/legacy-run.js"
     }
   },
   "files": [

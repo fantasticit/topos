@@ -4,7 +4,7 @@ import os from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ExternalManager } from '@topos/plugin-external-agent';
 import { openProcess } from '@/commands/runtime-scopes.js';
-import { createCliExternalRuntime } from '@/commands/external-runtime.js';
+import { createCliExternalRuntime } from '@test/fixtures/external-runtime.js';
 import { externalAgentCommand } from '@test/fixtures/external-agent-command.js';
 import * as scopes from '@/commands/runtime-scopes.js';
 

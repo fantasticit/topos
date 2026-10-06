@@ -13,10 +13,12 @@ import path from 'node:path';
 
 import { createProcessContext } from '@topos/core';
 import {
+  dispatchLegacyPluginCliCompatibility,
   materializePluginCliCommands,
   migrationBlocksOf,
   runPluginMigrations,
   startFilesystemPluginRuntimeHost,
+  type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 
 import { dispatch, type DispatchDeps, USAGE } from './commands/dispatch.js';
@@ -25,7 +27,9 @@ import { dispatchPluginCliCommand, pluginCommandUsage } from './commands/plugin-
 import { openProcess } from './commands/runtime.js';
 import { resolveHome, resolveSettings } from './commands/settings.js';
 import { EXIT_CODES } from './exit-codes.js';
+import { CLI_VERSION } from './version.js';
 import { cliPluginEnabled } from './commands/plugin-enabled-policy.js';
+import { createLegacyPluginSessionHost } from './commands/legacy-session-host.js';
 import type { EnvTable } from './commands/config.js';
 
 export interface CliIo {
@@ -104,6 +108,56 @@ async function runPluginCommand(
   }
 }
 
+export async function runLegacyCompatibility(
+  argv: readonly string[],
+  io: CliIo,
+  env: Readonly<Record<string, string | undefined>>,
+  home: string,
+  registry: PluginContributionRegistry,
+  deps: CliDeps,
+): Promise<number | undefined> {
+  const runtime = openProcess({
+    home,
+    env,
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+  });
+  try {
+    const settings = await resolveSettings(
+      runtime,
+      env,
+      deps.homedir === undefined ? undefined : { homedir: deps.homedir },
+    );
+    return await dispatchLegacyPluginCliCompatibility(
+      argv,
+      registry,
+      {
+        io,
+        env,
+        runtime,
+        userId: settings.userId,
+        workspaceId: settings.workspaceId,
+        now: deps.now ?? Date.now,
+        isProcessAlive: processAlive,
+        sessionHost: createLegacyPluginSessionHost({
+          io,
+          env,
+          ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+          ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
+          ...(deps.mount === undefined ? {} : { mount: deps.mount }),
+          ...(deps.now === undefined ? {} : { now: deps.now }),
+          ...(deps.repl === undefined ? {} : { repl: deps.repl }),
+        }),
+        ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
+        ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
+        ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
+      },
+      CLI_VERSION,
+    );
+  } finally {
+    runtime.dispose();
+  }
+}
+
 /** 跑一次命令行。**返回退出码而不是调用 process.exit**，这样它是可测的。 */
 export async function runCli(
   argv: readonly string[],
@@ -132,6 +186,17 @@ export async function runCli(
     });
     try {
       const runEnv = runtimeEnvironment(resolvedEnv, plugins);
+      const legacyExit = await runLegacyCompatibility(
+        argv,
+        io,
+        runEnv,
+        home,
+        plugins.registry,
+        rest,
+      );
+      if (legacyExit !== undefined) {
+        return legacyExit;
+      }
       const pluginExit = await runPluginCommand(argv, io, runEnv, home, plugins, rest);
       if (pluginExit !== undefined) {
         return pluginExit;

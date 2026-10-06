@@ -47,9 +47,7 @@ import { openReplSession } from './repl-session.js';
 import { mountReplUi } from './repl-tui.js';
 import { mountInkTui, type MountTui } from './tui.js';
 import type { CliIo } from '../cli.js';
-import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
-import { tryExternalRun } from './external-run.js';
 
 /** 产品名。横幅上那一行，别处不重复写。 */
 export const PRODUCT_NAME = 'Topos';
@@ -83,7 +81,6 @@ export interface ConnectSpec {
 export type RunConnector = (spec: ConnectSpec) => Promise<RunConnection>;
 
 export interface RunCommandDeps {
-  readonly processSupervisor?: ProcessSupervisor;
   readonly io: CliIo;
   readonly env: EnvTable;
   readonly connect: RunConnector;
@@ -363,10 +360,6 @@ async function configureIfNeeded(
 }
 
 export async function runCommand(args: RunArgs, deps: RunCommandDeps): Promise<number> {
-  const external = await tryExternalRun(args, deps);
-  if (external !== undefined) {
-    return external;
-  }
   // **落盘设置也算数**：只认环境变量的话，一个刚跑完向导的用户第一条命令仍会
   // 撞上"缺少模型端点配置"，而他确实配过了。
   const first = await loadSettings(deps.env, { homedir: deps.homedir });

@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { ExternalManager } from '@topos/plugin-external-agent';
 import type { ProviderTurn } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import { openExternalSession } from '@/commands/external-session.js';
+import { openExternalSession } from '@test/fixtures/external-session.js';
 import { externalAgentCommand } from '@test/fixtures/external-agent-command.js';
 import { externalWireFixture } from '@test/fixtures/external-wire.js';
 

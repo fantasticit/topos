@@ -2,7 +2,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
-import { openExternalSession } from '@/commands/external-session.js';
+import { openExternalSession } from '@test/fixtures/external-session.js';
 import { externalAgentCommand } from '@test/fixtures/external-agent-command.js';
 import { externalWireFixture } from '@test/fixtures/external-wire.js';
 

@@ -46,11 +46,6 @@ export const USAGE = `topos ${CLI_VERSION}
     --max-turns <N>             轮数预算（一步 = 一次模型请求加上它发起的工具调用）。
                                 缺省 3000：不挡路，真正的刹车是失败预算与 Ctrl+C
     --session <id>              续用一个会话
-    --agent <档案> --project <目录>
-                                直接使用 Codex 或 Claude Code，无需配置 Topos 主模型。
-                                新建后固定执行引擎与目录；--session 可恢复已有外部会话。
-    --authorize-external-task   只授权本次明确提供的外部任务；非交互调用必须显式提供。
-                                外部程序完全访问，内部工具不逐项审批，工作树不是强制沙箱。
   topos replay <sessionId>      从会话日志重建并渲染一次运行
   topos report <runId>          把一次运行的现场打包成一个归档（已脱敏）
     --out <文件>                写到指定路径，缺省 ./topos-report-<runId>.json

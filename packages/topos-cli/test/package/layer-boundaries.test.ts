@@ -118,16 +118,26 @@ describe('唯一的编解码入口', () => {
 describe('插件顶层命令所有权', () => {
   it('External Agent 命令不在 CLI 静态 parser、分派器或帮助中保留 fallback', () => {
     const commands = path.join(srcRoot, 'commands');
-    const staticOwners = ['external-agent.ts', 'external-args.ts'].filter((file) =>
-      existsSync(path.join(commands, file)),
-    );
-    const platformSources = ['args.ts', 'dispatch.ts'].filter((file) =>
-      readFileSync(path.join(commands, file), 'utf8').includes('external-agent'),
-    );
+    const staticOwners = [
+      'external-agent.ts',
+      'external-args.ts',
+      'external-run.ts',
+      'external-runtime.ts',
+      'external-session.ts',
+    ].filter((file) => existsSync(path.join(commands, file)));
+    const platformSources = ['args.ts', 'dispatch.ts', 'run.ts'].filter((file) => {
+      const source = readFileSync(path.join(commands, file), 'utf8');
+      return /external-agent|--agent|--project|authorizeExternalTask/u.test(source);
+    });
+    const directImports = filesUnder(srcRoot)
+      .filter((file) => path.basename(file) !== 'replay.ts')
+      .filter((file) => mentions(readFileSync(file, 'utf8'), '@topos/plugin-external-agent'))
+      .map((file) => path.relative(packageRoot, file));
 
-    expect({ staticOwners, platformSources }).toEqual({
+    expect({ staticOwners, platformSources, directImports }).toEqual({
       staticOwners: [],
       platformSources: [],
+      directImports: [],
     });
   });
 

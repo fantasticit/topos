@@ -8,7 +8,7 @@ import {
   upsertExternalProfile,
 } from '@topos/plugin-external-agent';
 import { openProcess } from '@/commands/runtime-scopes.js';
-import { createCliExternalRuntime } from '@/commands/external-runtime.js';
+import { createCliExternalRuntime } from '@test/fixtures/external-runtime.js';
 import { externalWireFixture } from '@test/fixtures/external-wire.js';
 
 it('绑定发布后首次任务索引写失败，重建索引后能继续且不重放原指令', async () => {

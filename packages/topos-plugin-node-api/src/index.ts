@@ -16,6 +16,7 @@ import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type { PluginDiagnosticsAccess } from './diagnostics-access.js';
 import type { PluginDataScopeHandle } from './data-scope.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
+import type { PluginCliSessionHost } from './cli-session.js';
 
 export type {
   AgentRequest,
@@ -31,6 +32,7 @@ export * from './input-outcome.js';
 export * from './extension-slot-access.js';
 export * from './data-scope.js';
 export * from './run-contribution.js';
+export * from './cli-session.js';
 export * from './process-supervisor.js';
 export * from './model-binding-access.js';
 export * from './owner-bound-model-tool.js';
@@ -301,6 +303,8 @@ export interface PluginCliCommandContext {
   readonly isTty?: boolean | undefined;
   readonly readStdin?: (() => Promise<string>) | undefined;
   readonly readSecret?: ((label: string) => Promise<string>) | undefined;
+  /** 由 CLI 组合根提供的通用持续会话呈现器；插件只实现会话，不拥有终端 UI。 */
+  readonly sessionHost?: PluginCliSessionHost | undefined;
 }
 
 export interface PluginCliCommandContribution {

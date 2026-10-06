@@ -68,6 +68,18 @@ describe('外部 Agent 插件清单', () => {
         description: '配置外部 Agent，并检查、审阅或管理其任务。',
       },
     ]);
+    expect(
+      (manifest.declares as { readonly legacyCliCompatibilities?: readonly unknown[] })
+        .legacyCliCompatibilities,
+    ).toEqual([
+      {
+        id: 'external-run-v1',
+        version: 1,
+        command: 'run',
+        triggerOptions: ['--agent', '--project', '--authorize-external-task'],
+        removeIn: '2.0.0',
+      },
+    ]);
   });
 
   it('声明 owner 持有的运行贡献', async () => {

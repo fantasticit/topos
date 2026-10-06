@@ -3,8 +3,7 @@ import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { parseArgs } from '@/commands/args.js';
-import { runCommand } from '@/commands/run.js';
+import { openExternalSession } from '@test/fixtures/external-session.js';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
 it('CLI无主模型运行Gemini并从保存的绑定恢复，不重复创建CLI会话', async () => {
@@ -74,19 +73,20 @@ it('CLI无主模型运行Gemini并从保存的绑定恢复，不重复创建CLI�
       deps,
     );
     for (const extra of [['--agent', 'gemini', '--project', project], []]) {
-      const args = parseArgs([
-        'run',
-        'TASK',
-        '--session',
-        'gemini-session',
-        '--json',
-        '--authorize-external-task',
-        ...extra,
-      ]);
-      if (args.kind !== 'run') {
-        throw new Error('参数解析失败');
-      }
-      expect(await runCommand(args, deps)).toBe(0);
+      const session = await openExternalSession({
+        env: deps.env,
+        homedir: home,
+        sessionId: 'gemini-session',
+        ...(extra[1] === undefined ? {} : { agent: extra[1] }),
+        ...(extra[3] === undefined ? {} : { project: extra[3] }),
+        authorizeTask: true,
+        showAuthorization() {},
+        supervisor,
+      });
+      const turn = await session.beginTurn({ runId: 'run', prompt: 'TASK', maxTurns: undefined });
+      expect(((await turn.finished) as { status: string }).status).toBe('ok');
+      await turn.client.close();
+      await session.close();
     }
     expect(launches).toHaveLength(2);
     expect(launches[0]).not.toContain('--resume');
