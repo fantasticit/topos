@@ -10,6 +10,7 @@ import { resumeExternalDelivery } from '../delivery-resolution.js';
 import type { ExternalTask } from '../task-types.js';
 import { parseExternalAgentCommand, type ExternalAgentCommandInput } from './cli-arguments.js';
 import { createStandaloneExternalRuntime } from './standalone-runtime.js';
+import { createExternalProfileProcessSupervisor } from './profile-check-control.js';
 
 const EXIT_CODES = { OK: 0, ERROR: 1, USAGE: 2 } as const;
 
@@ -35,6 +36,9 @@ function defaultRuntime(context: PluginCliCommandContext): ExternalRuntime {
     context: context.runtime,
     userId: context.userId,
     env: context.env,
+    ...(context.processes === undefined
+      ? {}
+      : { processSupervisor: createExternalProfileProcessSupervisor(context.processes) }),
     openWorkspace: (workspaceId) =>
       openWorkspaceContext(context.runtime, {
         userId: context.userId,

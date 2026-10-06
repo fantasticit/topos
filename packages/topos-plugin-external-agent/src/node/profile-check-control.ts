@@ -65,9 +65,9 @@ function executableIdOf(command: string): string {
   return id;
 }
 
-function scopedSupervisor(
+export function createExternalProfileProcessSupervisor(
   processes: NonNullable<PluginBackgroundServiceContext['processes']>,
-  active: () => boolean,
+  active: () => boolean = () => true,
 ): ProcessSupervisor {
   const children = new Set<DuplexProcess>();
   let closed = false;
@@ -157,7 +157,7 @@ export function createExternalProfileCheckContributions(): ExternalProfileCheckC
       closed: false,
     };
     if (context.processes !== undefined) {
-      instance.supervisor = scopedSupervisor(
+      instance.supervisor = createExternalProfileProcessSupervisor(
         context.processes,
         () => active === instance && !instance.closed,
       );

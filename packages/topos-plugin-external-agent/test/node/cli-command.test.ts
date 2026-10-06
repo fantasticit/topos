@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { createProcessContext } from '@topos/core';
-import type { PluginCliCommandContext } from '@topos/plugin-node-api';
+import type { PluginCliCommandContext, PluginProcessAccess } from '@topos/plugin-node-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EXTERNAL_AGENT_USAGE, executeExternalAgentCliCommand } from '@/node/cli-command.js';
@@ -165,6 +165,26 @@ describe('外部 Agent 插件命令', () => {
       await expect(executeExternalAgentCliCommand(fixture.context)).resolves.toBe(0);
       await fixture.runtime.docs.write('shared-context-probe', 'still-open');
       await expect(fixture.runtime.docs.read('shared-context-probe')).resolves.toBe('still-open');
+    } finally {
+      fixture.runtime.dispose();
+    }
+  });
+
+  it('档案检查只消费 CLI 组合根签发的声明式进程 access', async () => {
+    const fixture = await commandContext(['check', 'codex']);
+    const launch = vi.fn<PluginProcessAccess['launch']>(async () =>
+      Promise.reject(new Error('POLICY_DENIED')),
+    );
+    try {
+      await expect(
+        executeExternalAgentCliCommand({ ...fixture.context, processes: { launch } }),
+      ).resolves.toBe(0);
+      expect(launch).toHaveBeenCalled();
+      expect(launch.mock.calls[0]?.[0]).toMatchObject({
+        requestId: 'external-profile-check',
+        executableId: 'codex',
+        cwdKind: 'user-home',
+      });
     } finally {
       fixture.runtime.dispose();
     }

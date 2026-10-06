@@ -377,3 +377,20 @@ CLI 已依赖同一 node 平台入口，后续可以用自己的 DocStore/catalo
 fallback、发行权限与 Runtime installed 路径均未改动。剩余平台所有权是 `host-process-policy.ts` 内的 active handle
 registry/launch orchestration；下一片若要让 CLI 真正复用完整 broker，应把该 lifecycle policy 也迁到 node 平台入口，
 再由两个组合根分别注入作用域与环境事实。
+
+### 9.6 CLI 组合根与 standalone fallback 退役
+
+active handle registry、授权到启动的复验以及 scope/revoke/close 回收编排已从 Host 下沉到
+`@topos/plugin-node-api/node`。`createNodeProcessPlatform()` 统一组合 ledger、resolver、policy、Node backend 与
+声明式 provider；Host 和 CLI 只注入各自的 DocStore、catalog、环境、deployment ceiling 与可选工作区解析事实。
+Host 不再拥有 `host-process-policy.ts`，CLI 的真实顶层插件命令入口会为每次 invocation 具体化并关闭同一平台。
+
+CLI 缺省 deployment ceiling 仍为空，且没有 grant issuance UX，因此任何请求都会在 resolver/backend 前拒绝。
+本片没有修改发行权限。External 顶层 `check` 命令只消费 CLI 签发的声明式 access；owner 内的
+`createStandaloneExternalRuntime()` 不再自行创建 Node supervisor，组合根未提供能力时改为明确拒绝。Host 的
+External owned runtime 继续消费 Host 注入的 legacy user-task scope，不受 CLI 缺省拒绝影响。
+
+仍未闭合的是普通 run lifecycle 与 legacy `run --agent` 的声明式进程 access 传递：它们当前没有可携带
+`PluginProcessAccess` 的 run attachment/legacy dispatch 端口，因此不会被本片偷偷接回 raw fallback，但外部任务
+启动在 CLI 下会 fail-closed。后续应先把 exact owner/run scope access 加入通用运行附件与 legacy invocation，再为
+任务 executable/cwd 声明单独裁决；不得把 profile-check 的窄授权扩成任意任务启动权限。

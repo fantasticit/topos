@@ -116,6 +116,12 @@ describe('唯一的编解码入口', () => {
 });
 
 describe('插件顶层命令所有权', () => {
+  it('CLI 进程入口具体化通用 Node process platform', () => {
+    const source = readFileSync(path.join(srcRoot, 'cli.ts'), 'utf8');
+
+    expect(source).toContain('createCliProcessPlatform');
+  });
+
   it('External Agent 命令不在 CLI 静态 parser、分派器或帮助中保留 fallback', () => {
     const commands = path.join(srcRoot, 'commands');
     const staticOwners = [

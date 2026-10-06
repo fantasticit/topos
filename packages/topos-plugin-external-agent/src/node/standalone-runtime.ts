@@ -10,7 +10,6 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
-import { createNodeProcessSupervisor } from '@topos/plugin-node-api/node';
 
 import { readExternalConfig } from '../config.js';
 import { createDirectSubmitter } from '../direct.js';
@@ -29,7 +28,6 @@ import { createExternalProfileQueries } from '../profile-queries.js';
 import { createNodeWorkspaceManager } from './workspace.js';
 import { openConfiguredMessageBridge } from './message-bridge-config.js';
 import { isExternalProcessAlive } from './process-alive.js';
-import { resolveProgram } from './program.js';
 
 export interface StandaloneExternalRuntimeOptions {
   readonly context: ProcessContext;
@@ -43,7 +41,7 @@ export interface StandaloneExternalRuntimeOptions {
 /** 为无插件后台控制器的宿主组装外部 Agent；工作区开启策略仍由组合根注入。 */
 export function createStandaloneExternalRuntime(options: StandaloneExternalRuntimeOptions) {
   const { context, userId } = options;
-  const supervisor = options.processSupervisor ?? createNodeProcessSupervisor({ resolveProgram });
+  const supervisor = options.processSupervisor ?? unavailableProcessSupervisor();
   const env = cleanEnvironment(options.env);
   const listeners = new Set<(task: ExternalTask, event?: ProviderEvent) => void>();
   const workListeners = new Map<string, AgentEventSink>();
@@ -126,6 +124,15 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
       return closing;
     },
   };
+}
+
+function unavailableProcessSupervisor(): ProcessSupervisor {
+  return Object.freeze({
+    async launch() {
+      throw new Error('当前组合根没有为外部 Agent 签发进程能力。');
+    },
+    async dispose() {},
+  });
 }
 
 function cleanEnvironment(env: StandaloneExternalRuntimeOptions['env']): Record<string, string> {

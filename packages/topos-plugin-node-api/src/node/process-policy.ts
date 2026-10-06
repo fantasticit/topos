@@ -4,41 +4,45 @@ import type {
   PluginIdentity,
   PluginProcessLaunch,
   ProcessLaunch,
-} from '@topos/plugin-node-api';
+} from '../index.js';
 import {
   authorizeProcessLaunch,
+  type ProcessAuthorizationCatalogEntryV1,
   type ProcessAuthorizationResultV1,
   type ProcessDeploymentCeilingV1,
   type ProcessExecutableGrantV1,
-  type ProcessExecutableResolver,
   type ProcessGrantIdentityV1,
-  type ProcessGrantLedger,
   type ProcessLaunchIntentV1,
-} from '@topos/plugin-node-api/node';
-import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+} from './process-policy-broker.js';
+import type { ProcessExecutableResolver } from './process-executable-resolver.js';
+import type { ProcessGrantLedger } from './process-grant-ledger.js';
 
 type AuthorizedLaunchV1 = Extract<
   ProcessAuthorizationResultV1,
   { readonly ok: true }
 >['authorized'];
 
-export interface HostProcessBackendPort {
-  launch(input: AuthorizedLaunchV1, launch: ProcessLaunch): Promise<HostProcessHandle>;
+export interface NodeProcessBackendPort {
+  launch(input: AuthorizedLaunchV1, launch: ProcessLaunch): Promise<NodeProcessHandle>;
   dispose?(): Promise<void>;
 }
 
-export type HostProcessHandle = DuplexProcess;
+export type NodeProcessHandle = DuplexProcess;
 
-export interface HostProcessLaunchRequestV1 {
+export interface NodeProcessLaunchRequestV1 {
   readonly plugin: PluginIdentity;
   readonly scope: PluginDataScopeHandle;
   readonly launch: PluginProcessLaunch;
   readonly resolveWorkspaceCwd?: (() => Promise<string>) | undefined;
 }
 
-export type HostProcessLaunchResultV1 =
+export type NodeProcessLaunchResultV1 =
   | { readonly ok: false; readonly code: string }
-  | { readonly ok: true; readonly handle: HostProcessHandle };
+  | { readonly ok: true; readonly handle: NodeProcessHandle };
+
+export interface NodeProcessCatalogEntryV1 extends ProcessAuthorizationCatalogEntryV1 {
+  readonly packageRoot: string;
+}
 
 function identityKey(identity: PluginIdentity): string {
   return `${identity.id}\0${identity.version}\0${String(identity.generation)}`;
@@ -51,19 +55,19 @@ function grantKey(identity: ProcessGrantIdentityV1): string {
 interface ActiveProcessRecord {
   readonly grantKey: string;
   invalidated: boolean;
-  handle?: HostProcessHandle;
+  handle?: NodeProcessHandle;
   release: () => void;
-  resolveLaunch: (handle: HostProcessHandle | undefined) => void;
-  readonly launched: Promise<HostProcessHandle | undefined>;
+  resolveLaunch: (handle: NodeProcessHandle | undefined) => void;
+  readonly launched: Promise<NodeProcessHandle | undefined>;
   stopping?: Promise<void>;
 }
 
-interface HostProcessPolicyDependencies {
+export interface NodeProcessPolicyDependencies {
   readonly ledger: ProcessGrantLedger;
   readonly resolver: ProcessExecutableResolver;
-  readonly backend: HostProcessBackendPort;
+  readonly backend: NodeProcessBackendPort;
   readonly deployment: ProcessDeploymentCeilingV1;
-  readonly catalogOf: (plugin: PluginIdentity) => PluginRuntimeCatalogEntry | undefined;
+  readonly catalogOf: (plugin: PluginIdentity) => NodeProcessCatalogEntryV1 | undefined;
   readonly pathValue?: string | undefined;
   readonly home: string;
   readonly environment: Readonly<Record<string, string | undefined>>;
@@ -73,8 +77,8 @@ class ActiveProcessRegistry {
   private readonly records = new Set<ActiveProcessRecord>();
 
   register(scope: PluginDataScopeHandle, key: string): ActiveProcessRecord {
-    let resolveLaunch!: (handle: HostProcessHandle | undefined) => void;
-    const launched = new Promise<HostProcessHandle | undefined>((resolve) => {
+    let resolveLaunch!: (handle: NodeProcessHandle | undefined) => void;
+    const launched = new Promise<NodeProcessHandle | undefined>((resolve) => {
       resolveLaunch = resolve;
     });
     const record: ActiveProcessRecord = {
@@ -92,7 +96,7 @@ class ActiveProcessRegistry {
     return record;
   }
 
-  attach(record: ActiveProcessRecord, handle: HostProcessHandle): void {
+  attach(record: ActiveProcessRecord, handle: NodeProcessHandle): void {
     record.handle = handle;
     record.resolveLaunch(handle);
   }
@@ -117,7 +121,7 @@ class ActiveProcessRegistry {
     return record.stopping;
   }
 
-  handle(record: ActiveProcessRecord): HostProcessHandle {
+  handle(record: ActiveProcessRecord): NodeProcessHandle {
     const handle = record.handle!;
     return Object.freeze({
       exited: handle.exited,
@@ -140,8 +144,8 @@ class ActiveProcessRegistry {
   }
 }
 
-export interface HostProcessPolicy {
-  launch(request: HostProcessLaunchRequestV1): Promise<HostProcessLaunchResultV1>;
+export interface NodeProcessPolicy {
+  launch(request: NodeProcessLaunchRequestV1): Promise<NodeProcessLaunchResultV1>;
   revoke(identity: ProcessGrantIdentityV1): Promise<void>;
   dispose(): Promise<void>;
 }
@@ -164,7 +168,7 @@ function intentOf(launch: PluginProcessLaunch): ProcessLaunchIntentV1 {
 
 async function resolveLaunchCwd(
   home: string,
-  request: HostProcessLaunchRequestV1,
+  request: NodeProcessLaunchRequestV1,
   cwdKind: ProcessLaunchIntentV1['cwdKind'],
   invalidated: () => boolean,
 ): Promise<
@@ -189,15 +193,15 @@ async function resolveLaunchCwd(
 }
 
 async function launchAuthorized(
-  options: HostProcessPolicyDependencies,
+  options: NodeProcessPolicyDependencies,
   registry: ActiveProcessRegistry,
-  request: HostProcessLaunchRequestV1,
-  catalog: PluginRuntimeCatalogEntry,
+  request: NodeProcessLaunchRequestV1,
+  catalog: NodeProcessCatalogEntryV1,
   scope: ReturnType<PluginDataScopeHandle['assertActive']>,
   intent: ProcessLaunchIntentV1,
   identity: ProcessGrantIdentityV1,
   grant: ProcessExecutableGrantV1,
-): Promise<HostProcessLaunchResultV1> {
+): Promise<NodeProcessLaunchResultV1> {
   const capability = catalog.manifest.runtime.nativeCapabilities?.find(
     (candidate) => candidate.id === 'process' && candidate.requestId === intent.requestId,
   );
@@ -289,7 +293,7 @@ async function launchAuthorized(
   return { ok: true, handle: registry.handle(record) };
 }
 
-export function createHostProcessPolicy(options: HostProcessPolicyDependencies): HostProcessPolicy {
+export function createNodeProcessPolicy(options: NodeProcessPolicyDependencies): NodeProcessPolicy {
   const registry = new ActiveProcessRegistry();
   return {
     async launch(request) {

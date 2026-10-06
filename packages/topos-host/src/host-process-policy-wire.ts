@@ -4,10 +4,11 @@ import type {
   PluginIdentity,
   PluginProcessAccessProvider,
 } from '@topos/plugin-node-api';
-import { createPluginProcessAccessProvider } from '@topos/plugin-node-api';
 import {
-  createNodeProcessExecutableResolver,
-  createProcessGrantLedger,
+  createNodeProcessPlatform,
+  type NodeProcessBackendPort,
+  type NodeProcessLaunchRequestV1,
+  type NodeProcessLaunchResultV1,
   type ProcessDeploymentCeilingV1,
   type ProcessExecutableResolver,
   type ProcessGrantIdentityV1,
@@ -16,16 +17,10 @@ import { createScopeEpoch } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
 import { createPluginProcessScope, type PluginProcessScope } from './plugin-process-scope.js';
-import {
-  createHostProcessPolicy,
-  type HostProcessBackendPort,
-  type HostProcessLaunchRequestV1,
-  type HostProcessLaunchResultV1,
-} from './host-process-policy.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 
 export interface HostProcessPolicyOptions {
-  readonly backend: HostProcessBackendPort;
+  readonly backend: NodeProcessBackendPort;
   readonly deployment: ProcessDeploymentCeilingV1;
   readonly resolver?: ProcessExecutableResolver | undefined;
   readonly now?: (() => Date) | undefined;
@@ -35,43 +30,39 @@ export interface HostProcessPolicyOptions {
 }
 
 interface InstalledHostProcessPolicy {
-  readonly policy: ReturnType<typeof createHostProcessPolicy>;
+  readonly policy: ReturnType<typeof createNodeProcessPlatform>['policy'];
   readonly provider: PluginProcessAccessProvider;
+  readonly close: () => Promise<void>;
 }
 
 const policies = new WeakMap<ToposHost, InstalledHostProcessPolicy>();
 
 export function installHostProcessPolicy(host: ToposHost, options: HostProcessPolicyOptions): void {
-  const policy = createHostProcessPolicy({
-    ledger: createProcessGrantLedger(host.process.docs, options.now),
-    resolver: options.resolver ?? createNodeProcessExecutableResolver(),
+  const platform = createNodeProcessPlatform({
+    docs: host.process.docs,
     backend: options.backend,
     deployment: options.deployment,
-    pathValue: host.env.PATH,
     home: host.process.home,
     environment: host.env,
+    ...(options.resolver === undefined ? {} : { resolver: options.resolver }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+    ...(options.workspaceRootOf === undefined ? {} : { workspaceRootOf: options.workspaceRootOf }),
     catalogOf: (plugin) =>
       pluginCatalogOf(host).find(
         (entry) => entry.manifest.id === plugin.id && entry.manifest.version === plugin.version,
       ),
   });
-  const provider = createPluginProcessAccessProvider({
-    ...(options.workspaceRootOf === undefined ? {} : { workspaceRootOf: options.workspaceRootOf }),
-    launcher: async ({ plugin, scope, launch, resolveWorkspaceCwd }) => {
-      const result = await policy.launch({ plugin, scope, launch, resolveWorkspaceCwd });
-      if (!result.ok) {
-        throw new Error(`process capability 拒绝启动：${result.code}`);
-      }
-      return result.handle;
-    },
+  policies.set(host, {
+    policy: platform.policy,
+    provider: platform.provider,
+    close: platform.close,
   });
-  policies.set(host, { policy, provider });
 }
 
 export async function launchHostPluginProcess(
   host: ToposHost,
-  request: HostProcessLaunchRequestV1,
-): Promise<HostProcessLaunchResultV1> {
+  request: NodeProcessLaunchRequestV1,
+): Promise<NodeProcessLaunchResultV1> {
   const policy = policies.get(host);
   return policy === undefined
     ? { ok: false, code: 'process-policy-unavailable' }
@@ -127,5 +118,5 @@ export function hostPluginProcessAccessProvider(
 export async function disposeHostProcessPolicy(host: ToposHost): Promise<void> {
   const policy = policies.get(host);
   policies.delete(host);
-  await policy?.policy.dispose();
+  await policy?.close();
 }

@@ -68,6 +68,7 @@ describe('legacy authority 尚未接入发行信任锚', () => {
 describe('插件 process capability 所有权', () => {
   it('Host 不再拥有 ledger、broker 或 executable resolver 实现', () => {
     const retired = [
+      'host-process-policy.ts',
       'process-grant-ledger.ts',
       'process-policy-broker.ts',
       'process-executable-resolver.ts',
@@ -95,7 +96,6 @@ describe('插件 process capability 所有权', () => {
   it('通用 process policy 文件不含具体插件 request 或 executable 名称', () => {
     const files = [
       'host-process-policy-wire.ts',
-      'host-process-policy.ts',
       'local-process-deployment.ts',
       'plugin-background-services.ts',
       'plugin-process-scope.ts',

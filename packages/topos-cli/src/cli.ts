@@ -35,6 +35,7 @@ import {
 } from './commands/plugin-generation.js';
 import { createLegacyPluginSessionHost } from './commands/legacy-session-host.js';
 import type { EnvTable } from './commands/config.js';
+import { createCliProcessPlatform } from './commands/cli-process-platform.js';
 
 export interface CliIo {
   readonly out: (text: string) => void;
@@ -78,6 +79,7 @@ async function runPluginCommand(
   env: Readonly<Record<string, string | undefined>>,
   home: string,
   generation: CliPluginGeneration,
+  catalog: Awaited<ReturnType<typeof startFilesystemPluginRuntimeHost>>['catalog'],
   deps: CliDeps,
 ): Promise<number | undefined> {
   const name = argv[0];
@@ -89,25 +91,32 @@ async function runPluginCommand(
     env,
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
   });
+  const processPlatform = createCliProcessPlatform({ runtime, catalog, environment: env });
   try {
     const settings = await resolveSettings(
       runtime,
       env,
       deps.homedir === undefined ? undefined : { homedir: deps.homedir },
     );
-    return await dispatchPluginCliCommand(argv, generation, {
-      io,
-      env,
-      runtime,
-      userId: settings.userId,
-      workspaceId: settings.workspaceId,
-      now: deps.now ?? Date.now,
-      isProcessAlive: processAlive,
-      ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
-      ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
-      ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
-    });
+    return await dispatchPluginCliCommand(
+      argv,
+      generation,
+      {
+        io,
+        env,
+        runtime,
+        userId: settings.userId,
+        workspaceId: settings.workspaceId,
+        now: deps.now ?? Date.now,
+        isProcessAlive: processAlive,
+        ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
+        ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
+        ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
+      },
+      { processAccessProvider: processPlatform.provider },
+    );
   } finally {
+    await processPlatform.close();
     runtime.dispose();
   }
 }
@@ -205,7 +214,15 @@ export async function runCli(
         plugins.registry,
         enabledCliPluginIds(plugins.registry, runEnv),
       );
-      const pluginExit = await runPluginCommand(argv, io, runEnv, home, pluginGeneration, rest);
+      const pluginExit = await runPluginCommand(
+        argv,
+        io,
+        runEnv,
+        home,
+        pluginGeneration,
+        plugins.catalog,
+        rest,
+      );
       if (pluginExit !== undefined) {
         return pluginExit;
       }
