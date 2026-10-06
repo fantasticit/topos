@@ -401,7 +401,7 @@ const CAPABILITIES: readonly CapabilityRow[] = [
     selfEnabled: true,
     pinned: '桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。',
   },
-  { id: 'context', packageName: '@topos/plugin-context', enabled: true, selfEnabled: true },
+  { id: 'fixture-budget', packageName: '@fixture/budget', enabled: true, selfEnabled: true },
   { id: 'artifact', packageName: '@topos/plugin-artifact', enabled: true, selfEnabled: true },
   { id: 'fixture', packageName: '@fixture/catalog', enabled: true, selfEnabled: true },
   {
