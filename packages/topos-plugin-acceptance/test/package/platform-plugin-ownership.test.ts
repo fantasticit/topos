@@ -1,4 +1,14 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -116,6 +126,7 @@ const IGNORED_DIRECTORIES = new Set([
   'sidecar',
   'target',
 ]);
+const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
 
 interface TextEntry {
   readonly packageName: (typeof IMAGE_PLUGIN_PLATFORM_PACKAGES)[number];
@@ -142,12 +153,13 @@ function isPluginCatalogPayloadPath(file: string): boolean {
 }
 
 function textOf(file: string): string | undefined {
-  const bytes = readFileSync(file);
+  const bytes = lstatSync(file).isSymbolicLink()
+    ? readlinkSync(file, { encoding: 'buffer' })
+    : readFileSync(file);
   if (bytes.includes(0)) {
     return undefined;
   }
-  const text = bytes.toString('utf8');
-  return text.includes('\uFFFD') ? undefined : text;
+  return UTF8_DECODER.decode(bytes);
 }
 
 function textFilesIn(root: string): readonly string[] {
@@ -158,7 +170,10 @@ function textFilesIn(root: string): readonly string[] {
     if (directory === undefined) {
       continue;
     }
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const entries = readdirSync(directory, { withFileTypes: true }).sort((left, right) =>
+      left.name.localeCompare(right.name),
+    );
+    for (const entry of entries) {
       const target = path.join(directory, entry.name);
       if (
         entry.isDirectory() &&
@@ -166,7 +181,7 @@ function textFilesIn(root: string): readonly string[] {
         !isPluginCatalogPayloadPath(target)
       ) {
         pending.push(target);
-      } else if (entry.isFile()) {
+      } else if (entry.isFile() || entry.isSymbolicLink()) {
         files.push(target);
       }
     }
@@ -543,6 +558,58 @@ describe('已迁移插件的平台零侵入门禁', () => {
         }))
         .sort((left, right) => left.file.localeCompare(right.file));
       expect(leaks).toEqual(expected);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('无 NUL 文件的非法 UTF-8 会令扫描失败，合法 replacement character 不会藏匿标识', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-image-history-utf8-'));
+    try {
+      const invalid = path.join(root, 'invalid.bin');
+      const replacement = path.join(root, 'replacement.txt');
+      writeFileSync(
+        invalid,
+        Buffer.concat([Buffer.from([0xff]), Buffer.from('pickImageGenModel', 'utf8')]),
+      );
+      writeFileSync(replacement, '\uFFFD pickImageGenModel', 'utf8');
+
+      expect(() => textOf(invalid)).toThrow();
+      expect(textOf(replacement)).toBe('\uFFFD pickImageGenModel');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('symlink 的名称与目标字符串会被审计，但不会跟随读取目标正文', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-image-history-symlink-'));
+    try {
+      const ignored = path.join(root, 'dist');
+      mkdirSync(ignored);
+      writeFileSync(path.join(ignored, 'owner.txt'), 'pickImageGenModel', 'utf8');
+      symlinkSync('dist/owner.txt', path.join(root, 'neutral-link'));
+      symlinkSync('neutral-target', path.join(root, 'vision-model-pick.test.tsx'));
+      symlinkSync('pickImageGenModel', path.join(root, 'owner-target'));
+
+      const entries = textFilesIn(root).map((file): TextEntry => ({
+        packageName: 'topos-core',
+        file: `packages/topos-core/${path.basename(file)}`,
+        packageRelativePath: path.basename(file),
+        text: textOf(file) ?? '',
+      }));
+
+      expect(imagePluginLeaksOf(entries)).toEqual([
+        {
+          file: 'packages/topos-core/owner-target',
+          source: 'text',
+          term: 'pickImageGenModel',
+        },
+        {
+          file: 'packages/topos-core/vision-model-pick.test.tsx',
+          source: 'path',
+          term: 'vision-model-pick.test.tsx',
+        },
+      ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
