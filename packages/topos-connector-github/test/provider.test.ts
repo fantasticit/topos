@@ -1,11 +1,8 @@
-import { expect, it, vi } from 'vitest';
-import { activate, connector } from '@/index.js';
+import { expect, it } from 'vitest';
+import { connector } from '@/index.js';
 import { upsertMcpServer } from '@topos/plugin-mcp';
 
 it('注册 GitHub 提供方并把访问令牌封装为官方远程 MCP 配置', () => {
-  const addMcpConnector = vi.fn();
-  activate({ addMcpConnector });
-  expect(addMcpConnector).toHaveBeenCalledWith(connector);
   const draft = connector.createDraft!({ token: 'github_pat_public-test-value' });
   const server = upsertMcpServer({ version: 1, servers: [] }, draft).servers[0]!;
   expect(server.enabled).toBe(false);

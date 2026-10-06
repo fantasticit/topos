@@ -1,8 +1,9 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ToposPluginManifest } from '@topos/plugin-contract';
@@ -25,6 +26,50 @@ interface ProviderRelation {
   readonly owner: CatalogEntry;
   readonly slot: string;
   readonly required: boolean;
+}
+
+const LEGACY_REGISTRY_INTERFACES = new Set(['McpConnectorRegistry', 'ConnectorProviderRegistry']);
+const LEGACY_REGISTRY_METHODS = new Set(['addMcpConnector', 'addConnectorProvider']);
+
+function legacyRegistrySyntax(source: string, file: string): readonly string[] {
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const matches: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isInterfaceDeclaration(node) && LEGACY_REGISTRY_INTERFACES.has(node.name.text)) {
+      matches.push(node.name.text);
+    }
+    if (ts.isIdentifier(node) && LEGACY_REGISTRY_METHODS.has(node.text)) {
+      matches.push(node.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+  return matches;
+}
+
+function exportedLegacyRegistryMethods(namespace: Readonly<Record<string, unknown>>): string[] {
+  return Object.values(namespace).flatMap((value) => {
+    if ((typeof value !== 'object' || value === null) && typeof value !== 'function') {
+      return [];
+    }
+    return Reflect.ownKeys(value).flatMap((key) =>
+      typeof key === 'string' && LEGACY_REGISTRY_METHODS.has(key) ? [key] : [],
+    );
+  });
+}
+
+async function typescriptFiles(root: string): Promise<readonly string[]> {
+  const entries = await readdir(root, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map(async (entry) => {
+      const target = path.join(root, entry.name);
+      if (entry.isDirectory()) {
+        return typescriptFiles(target);
+      }
+      return entry.isFile() && /\.tsx?$/u.test(entry.name) ? [target] : [];
+    }),
+  );
+  return nested.flat();
 }
 
 function declaredIds(values: readonly unknown[]): readonly string[] {
@@ -100,6 +145,61 @@ function manifestSlots(manifest: ToposPluginManifest): readonly string[] {
   return [...declaredIds(manifest.declares.consumedSlots)].sort();
 }
 
+async function materializeProviderOwners(
+  currentHost: PluginRuntimeHost,
+  currentRelations: readonly ProviderRelation[],
+  root: string,
+): Promise<void> {
+  const access = createPluginExtensionSlotAccess(currentHost.registry);
+  const relationsBySlot = new Map<string, ProviderRelation[]>();
+  for (const relation of currentRelations) {
+    const slotRelations = relationsBySlot.get(relation.slot) ?? [];
+    slotRelations.push(relation);
+    relationsBySlot.set(relation.slot, slotRelations);
+  }
+  for (const [slot, slotRelations] of relationsBySlot) {
+    const owner = slotRelations[0]?.owner;
+    if (owner === undefined) {
+      throw new Error(`slot ${slot} 没有 owner。`);
+    }
+    const leases = access.consumers(slot);
+    const values = leases.map((lease) => lease.value());
+    const packageRoot = path.join(root, owner.packageRoot);
+    if (
+      values.every((value) => typeof value === 'object' && value !== null && 'commands' in value)
+    ) {
+      const ownerModule = (await import(
+        pathToFileURL(path.join(packageRoot, 'dist/managed-client.js')).href
+      )) as {
+        connectorRegistryOf(context: { extensionSlots: typeof access }): {
+          list(): readonly unknown[];
+        };
+      };
+      expect(ownerModule.connectorRegistryOf({ extensionSlots: access }).list()).toEqual(values);
+      continue;
+    }
+    const ownerModule = (await import(
+      pathToFileURL(path.join(packageRoot, 'dist/provider.js')).href
+    )) as {
+      assertConnectorProvider(value: unknown): void;
+      createProviderAdapter(
+        value: unknown,
+        context: { documents: object; documentNamespace: string },
+      ): { readonly definition: { readonly id: string } };
+    };
+    for (const value of values) {
+      ownerModule.assertConnectorProvider(value);
+      const adapter = ownerModule.createProviderAdapter(value, {
+        documents: {},
+        documentNamespace: 'acceptance/provider-lifecycle',
+      });
+      expect(adapter.definition.id).toBe(
+        (value as { readonly definition: { readonly id: string } }).definition.id,
+      );
+    }
+  }
+}
+
 describe('desktop 发行目录的逐 provider 生命周期', () => {
   let catalogRoot = '';
   let catalog: BundledPluginCatalog;
@@ -129,7 +229,41 @@ describe('desktop 发行目录的逐 provider 生命周期', () => {
     await rm(catalogRoot, { recursive: true, force: true });
   });
 
-  it('从真实 slot 关系派生八个 provider，并逐一对账 manifest、activation 与发行权限', () => {
+  it('每个动态派生 provider 的 package root 都不再公开旧 registry activate', async () => {
+    for (const provider of providers) {
+      const packageRoot = path.join(catalogRoot, provider.packageRoot);
+      const packageDocument = JSON.parse(
+        await readFile(path.join(packageRoot, 'package.json'), 'utf8'),
+      ) as { readonly main?: unknown; readonly types?: unknown };
+      if (typeof packageDocument.main !== 'string' || typeof packageDocument.types !== 'string') {
+        throw new Error(`provider ${provider.manifest.id} 没有可验证的 package root export。`);
+      }
+      const mainFile = path.resolve(packageRoot, packageDocument.main);
+      const typesFile = path.resolve(packageRoot, packageDocument.types);
+      const namespace = (await import(pathToFileURL(mainFile).href)) as Readonly<
+        Record<string, unknown>
+      >;
+      const [implementation, declarations] = await Promise.all([
+        readFile(mainFile, 'utf8'),
+        readFile(typesFile, 'utf8'),
+      ]);
+
+      expect(Reflect.ownKeys(namespace)).not.toContain('activate');
+      expect(exportedLegacyRegistryMethods(namespace)).toEqual([]);
+      expect(legacyRegistrySyntax(implementation, mainFile)).toEqual([]);
+      expect(legacyRegistrySyntax(declarations, typesFile)).toEqual([]);
+    }
+
+    const owners = [...new Map(relations.map(({ owner }) => [owner.manifest.id, owner])).values()];
+    for (const owner of owners) {
+      const declarationRoot = path.join(catalogRoot, owner.packageRoot, 'dist');
+      for (const sourceFile of await typescriptFiles(declarationRoot)) {
+        expect(legacyRegistrySyntax(await readFile(sourceFile, 'utf8'), sourceFile)).toEqual([]);
+      }
+    }
+  });
+
+  it('从真实 slot 关系派生八个 provider，并由 owner 逐一读取真实贡献', async () => {
     expect(providers).toHaveLength(8);
     expect(relations.filter((relation) => relation.required)).toHaveLength(8);
     expect(relations.filter((relation) => !relation.required).length).toBeGreaterThan(0);
@@ -153,6 +287,8 @@ describe('desktop 发行目录的逐 provider 生命周期', () => {
         relation.provider.manifest.capability.requires.includes(relation.owner.manifest.id),
       ).toBe(relation.required);
     }
+
+    await materializeProviderOwners(host, relations, catalogRoot);
   });
 
   it('逐个 disable/re-enable 都回收旧注册，且旧 generation 的 slot lease 永久失效', async () => {

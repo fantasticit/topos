@@ -70,6 +70,3 @@ export interface McpConnectorProvider {
   readonly cleanup?: (root: string, server: McpServerConfig) => Promise<void>;
   readonly createSetup?: (root: string, save: SaveMcpConnector) => McpConnectorSetup;
 }
-export interface McpConnectorRegistry {
-  addMcpConnector(provider: McpConnectorProvider): void;
-}

@@ -8,11 +8,6 @@ export interface ConnectorProvider {
   createAdapter(context: ConnectorAdapterContext): ConnectorAdapter;
 }
 
-/** 插件 `activate` 所需的最小注册面。 */
-export interface ConnectorProviderRegistry {
-  addConnectorProvider(provider: ConnectorProvider): void;
-}
-
 /** 在执行插件代码的边界核对运行时形状，避免一份坏贡献拖垮整个连接器目录。 */
 export function assertConnectorProvider(value: unknown): asserts value is ConnectorProvider {
   const provider = value as Partial<ConnectorProvider> | null;

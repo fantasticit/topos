@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createSdkMcpClient, type McpServerConfig } from '@topos/plugin-mcp';
 import { FEISHU_ICON } from './icon.js';
-import type { McpConnectorProvider, McpConnectorRegistry } from '@topos/plugin-mcp/connectors';
+import type { McpConnectorProvider } from '@topos/plugin-mcp/connectors';
 import { openLarkClient, larkProfile } from './client.js';
 import { clearLarkProfile } from './cleanup.js';
 import { verifyFeishuApplication } from './preflight.js';
@@ -89,10 +89,6 @@ function field(fields: Record<string, unknown>, key: string) {
     value: { source: 'literal' as const, value: value.trim() },
   };
 }
-export function activate(registry: McpConnectorRegistry): void {
-  registry.addMcpConnector(connector);
-}
-
 export {
   createFeishuAdapter,
   FEISHU_CHANNEL_DEFINITION,
