@@ -15,7 +15,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { App } from '@/app/App.js';
 import { FIRST_PAINT_KEY } from '@/app/bootstrap/first-paint.js';
 import { initialState } from '@/app/composition/app-state.js';
-import { STANDALONE_PET_STORAGE_KEY } from '@/platform/desktop/standalone-pet-window.js';
+import { DESKTOP_PET_STANDALONE_STORAGE_KEY } from '@topos/plugin-desktop-pet/browser';
 import { createFakeHost } from '../../fake-host.js';
 
 afterEach(() => {
@@ -73,7 +73,7 @@ it('上一次选择的桌宠直接进入初始状态，不先画默认宠物', (
 it('旧版首帧缓存没有宠物字段时，从现有独立桌宠快照迁移', () => {
   remember('dark', []);
   localStorage.setItem(
-    STANDALONE_PET_STORAGE_KEY,
+    DESKTOP_PET_STANDALONE_STORAGE_KEY,
     JSON.stringify({
       visible: false,
       selectedPetId: 'mai-senpai',

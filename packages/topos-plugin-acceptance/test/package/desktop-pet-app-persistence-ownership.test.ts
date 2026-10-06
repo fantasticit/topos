@@ -28,4 +28,17 @@ describe('桌面宠物 App 偏好所有权', () => {
 
     expect(offenders).toEqual([]);
   });
+
+  it('App 不再定义独立窗口的 owner 运输字节', () => {
+    const ownerLiteral =
+      /(['"])(topos\.desktop-pet(?:\.snapshot)?|desktop-pet-visibility-request)\1/gu;
+    const offenders = sourceFiles(APP_SRC_ROOT).flatMap((file) => {
+      const source = readFileSync(file, 'utf8');
+      return [...source.matchAll(ownerLiteral)].map(
+        (match) => `${path.relative(APP_SRC_ROOT, file)}: ${match[2]}`,
+      );
+    });
+
+    expect(offenders).toEqual([]);
+  });
 });

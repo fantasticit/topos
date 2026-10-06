@@ -1,17 +1,17 @@
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import { useStandalonePetSync } from '@/features/conversation/application/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
+import { DESKTOP_PET_STANDALONE_CHANNEL } from '@topos/plugin-desktop-pet/browser';
 import { useCallback, useEffect } from 'react';
 import {
   connectStandalonePetVisibility,
   setStandalonePetVisible,
-  STANDALONE_PET_CHANNEL,
   writeStandalonePetSnapshot,
   type StandalonePetSnapshot,
 } from '@/platform/desktop/standalone-pet-window.js';
 
 const standalonePetPort = {
-  channelName: STANDALONE_PET_CHANNEL,
+  channelName: DESKTOP_PET_STANDALONE_CHANNEL,
   writeSnapshot: (snapshot: StandalonePetSnapshot) =>
     writeStandalonePetSnapshot(window.localStorage, snapshot),
   setVisible: (visible: boolean) => setStandalonePetVisible(window, visible),

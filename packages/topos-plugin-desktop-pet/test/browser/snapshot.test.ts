@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_DESKTOP_PET,
+  DESKTOP_PET_STANDALONE_CHANNEL,
+  DESKTOP_PET_STANDALONE_STORAGE_KEY,
+  DESKTOP_PET_VISIBILITY_REQUEST_EVENT,
   desktopPetSnapshotOf,
   petPhaseLabelOf,
   petPhaseOf,
@@ -9,6 +12,18 @@ import {
 } from '@/browser.js';
 
 describe('桌面宠物快照与任务视觉投影', () => {
+  it('由 owner 唯一定义旧独立窗口运输字节', () => {
+    expect({
+      channel: DESKTOP_PET_STANDALONE_CHANNEL,
+      storage: DESKTOP_PET_STANDALONE_STORAGE_KEY,
+      visibilityRequest: DESKTOP_PET_VISIBILITY_REQUEST_EVENT,
+    }).toEqual({
+      channel: 'topos.desktop-pet',
+      storage: 'topos.desktop-pet.snapshot',
+      visibilityRequest: 'desktop-pet-visibility-request',
+    });
+  });
+
   it('由 owner 解码完整跨窗口快照，未知阶段只降级该字段', () => {
     const snapshot = {
       visible: true,

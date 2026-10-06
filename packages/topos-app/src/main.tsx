@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { DESKTOP_PET_STANDALONE_CHANNEL } from '@topos/plugin-desktop-pet/browser';
 
 import 'antd/dist/reset.css';
 import { App } from './app/App.js';
@@ -12,7 +13,6 @@ import {
   showMainWindow,
   standalonePetSnapshotOf,
   standalonePetWindowPort,
-  STANDALONE_PET_CHANNEL,
 } from './platform/desktop/standalone-pet-window.js';
 import './shared/theme/tokens.css';
 // UI 层材质：只作用于导航架与浮层，内容层不接这一层。
@@ -32,7 +32,7 @@ if (root !== null) {
       <StandaloneDesktopPet
         initialSnapshot={readStandalonePetSnapshot(window.localStorage)}
         snapshotOf={standalonePetSnapshotOf}
-        channelName={STANDALONE_PET_CHANNEL}
+        channelName={DESKTOP_PET_STANDALONE_CHANNEL}
         onShowMain={() => showMainWindow(window)}
         windowPort={standalonePetWindowPort(window)}
         onHitRegion={(rect) => setStandalonePetHitRegion(window, rect)}

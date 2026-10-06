@@ -22,6 +22,7 @@ export * from './browser/physics.js';
 export * from './browser/roam.js';
 export * from './browser/scale.js';
 export * from './browser/snapshot.js';
+export * from './browser/standalone-protocol.js';
 export { BUILTIN_KEYFRAME_FIXES } from './browser/builtin-keyframe-fixes.js';
 export * from './browser/video.js';
 export * from './browser/video-choreography.js';

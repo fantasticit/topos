@@ -1,5 +1,7 @@
 import {
   DEFAULT_DESKTOP_PET_SNAPSHOT,
+  DESKTOP_PET_STANDALONE_STORAGE_KEY,
+  DESKTOP_PET_VISIBILITY_REQUEST_EVENT,
   desktopPetSnapshotOf,
   type AnimatedDesktopPet,
   type DesktopPetSnapshot,
@@ -34,17 +36,15 @@ interface SnapshotStorage extends SnapshotStorageReader {
 
 export type StandalonePetSnapshot = DesktopPetSnapshot;
 
-export const STANDALONE_PET_CHANNEL = 'topos.desktop-pet';
-export const STANDALONE_PET_STORAGE_KEY = 'topos.desktop-pet.snapshot';
-export const STANDALONE_PET_VISIBILITY_REQUEST = 'desktop-pet-visibility-request';
-
 function invokeOf(globals: StandalonePetGlobals): Invoke | undefined {
   return globals.__TAURI__?.core?.invoke ?? globals.__TAURI_INTERNALS__?.invoke;
 }
 
 export function readStandalonePetSnapshot(storage: SnapshotStorageReader): StandalonePetSnapshot {
   try {
-    const parsed = JSON.parse(storage.getItem(STANDALONE_PET_STORAGE_KEY) ?? 'null') as unknown;
+    const parsed = JSON.parse(
+      storage.getItem(DESKTOP_PET_STANDALONE_STORAGE_KEY) ?? 'null',
+    ) as unknown;
     return desktopPetSnapshotOf(parsed) ?? DEFAULT_DESKTOP_PET_SNAPSHOT;
   } catch {
     return DEFAULT_DESKTOP_PET_SNAPSHOT;
@@ -60,7 +60,7 @@ export function writeStandalonePetSnapshot(
   // 用户宠物的动作条带是 data URL，整包可达数十 MB，不能写进 WebView 的 localStorage。
   // 独立窗口启动时先恢复轻量状态，完整资源随后由 BroadcastChannel 实时送达。
   const persistent = snapshot.pet?.origin === 'user' ? { ...snapshot, pet: undefined } : snapshot;
-  storage.setItem(STANDALONE_PET_STORAGE_KEY, JSON.stringify(persistent));
+  storage.setItem(DESKTOP_PET_STANDALONE_STORAGE_KEY, JSON.stringify(persistent));
 }
 
 export async function setStandalonePetVisible(
@@ -89,7 +89,7 @@ export async function listenStandalonePetVisibilityRequests(
   if (listen === undefined) {
     return () => undefined;
   }
-  return listen(STANDALONE_PET_VISIBILITY_REQUEST, (event) => {
+  return listen(DESKTOP_PET_VISIBILITY_REQUEST_EVENT, (event) => {
     if (typeof event.payload === 'boolean') {
       onVisibilityChange(event.payload);
     }
