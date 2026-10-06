@@ -10,7 +10,7 @@ import { antigravityTool } from './antigravity-tool.js';
  * 认不出的一律交回 `undefined`，由调用方计入「已合并的流式分片」——**不是丢弃**：
  * 原始事件仍逐条留在每一步的「原始记录」里。
  *
- * 形态取自 `@topos/plugin-external-agent` 的 `presentation.ts`（那是同一份协议的另一个
+ * 形态取自运行时所有者的 `presentation.ts`（那是同一份协议的另一个
  * 消费者，投影进对话转录）。**不 import 它**：界面包不依赖插件包，而两边读的是同一份
  * 已经落盘的事件，各自解释是接缝的正常形态。
  */

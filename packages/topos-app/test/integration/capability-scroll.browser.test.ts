@@ -37,7 +37,7 @@ async function openPage(): Promise<Page> {
   page.setDefaultTimeout(8_000);
   page.on('pageerror', (error) => console.error(error));
   await page.goto(`${baseUrl}test/capability-scroll.html`, { timeout: 20_000 });
-  await page.locator('[data-capability="memory"]').waitFor();
+  await page.locator('[data-capability="fixture-pinned"]').waitFor();
   return page;
 }
 
@@ -45,7 +45,7 @@ describe('插件页滚轮接力', () => {
   it('鼠标停在没有溢出内容的卡片内部时仍能滚动页面', async () => {
     const page = await openPage();
     try {
-      const card = page.locator('[data-capability="memory"] .ant-card-body');
+      const card = page.locator('[data-capability="fixture-pinned"] .ant-card-body');
       const scroll = page.locator('[data-plugin-scroll]');
       expect(await card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
       expect(await scroll.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);

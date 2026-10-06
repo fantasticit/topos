@@ -1,10 +1,9 @@
 /**
  * **「Agent 运行时」那一档的档案 → 创建 Agent 时那张运行时表的候选。**
  *
- * 这一步是**两个插件的组合**发生的地方，而它发生在组合根（`@topos/app`）不在插件之间：
- * 运行时那份配置住在 `@topos/plugin-external-agent`，那张表住在 `@topos/plugin-team`，
- * 而 CLAUDE.md 只认三条横向依赖，`team → external-agent` 不在其中
- * （`openspec/changes/topos-agent-runtime/design.md` D3）。
+ * 这一步是两个 owner 的界面投影汇合处；它发生在应用侧适配层，而不是运行时组合根：
+ * 运行时配置与团队目录分别归各自所有者，
+ * 而两个所有者之间没有横向依赖（`openspec/changes/topos-agent-runtime/design.md` D3）。
  *
  * 抽成纯函数而不是留在钩子里：「停用的那个进没进候选」这条性质因此断言得到，
  * 不必先渲染半个应用。

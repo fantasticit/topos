@@ -395,8 +395,8 @@ const CAPABILITIES: readonly CapabilityRow[] = [
     selfEnabled: true,
   },
   {
-    id: 'memory',
-    packageName: '@topos/plugin-memory',
+    id: 'fixture-pinned',
+    packageName: '@fixture/plugin-pinned',
     enabled: true,
     selfEnabled: true,
     pinned: '桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。',

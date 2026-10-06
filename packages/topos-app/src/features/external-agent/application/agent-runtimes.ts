@@ -1,12 +1,11 @@
 /**
  * **「Agent 运行时」那一档的档案 → 创建 Agent 时那张运行时表的候选。**
  *
- * ## 这里就是「两个插件的组合」发生的地方
+ * ## 这里是两个 owner 的界面投影汇合处
  *
- * 运行时那份配置住在 `@topos/plugin-external-agent`（`topos.external-agent` 命名空间），
- * 创建 Agent 那张表住在 `@topos/plugin-team`。**组合发生在组合根，不发生在插件之间**
- * ——CLAUDE.md 只认三条横向依赖，`team → external-agent` 不在其中，加一条依赖会让
- * 「团队」从此认得外部 Agent 的全部形状。裁决与样板见
+ * 运行时那份配置住在外部任务所有者的私有命名空间，
+ * 创建 Agent 的目录归另一个所有者。这里目前只是应用侧适配层，并非运行时组合根；若为了
+ * 这次投影汇合增加横向依赖，目录所有者就会认得外部运行时的全部形状。裁决与样板见
  * `openspec/changes/topos-agent-runtime/design.md` D3（样板取自 `preview.seam`）。
  *
  * ## 为什么必须有这一步

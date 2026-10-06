@@ -25,7 +25,7 @@ const capabilities: CapabilityRow[] = [
   row('artifact', '@topos/plugin-artifact', {
     pinned: '对话中的产物与“我的文件”依赖此项。',
   }),
-  row('memory', '@topos/plugin-memory', {
+  row('fixture-index', '@fixture/plugin-index', {
     pinned: '桌面客户端的核心能力。',
     models: [
       { ...reader, key: 'acme.indexer', label: '索引模型' },

@@ -8,8 +8,8 @@ import shell from '@/shared/ui/layout.module.css';
 import 'antd/dist/reset.css';
 
 const capabilities: CapabilityRow[] = Array.from({ length: 18 }, (_, index) => ({
-  id: index === 0 ? 'memory' : `plugin-${String(index)}`,
-  packageName: `@topos/plugin-${String(index)}`,
+  id: index === 0 ? 'fixture-pinned' : `plugin-${String(index)}`,
+  packageName: index === 0 ? '@fixture/plugin-pinned' : `@topos/plugin-${String(index)}`,
   enabled: true,
   selfEnabled: true,
   ...(index === 1 ? { needsConfig: '需要完成模型配置。'.repeat(100) } : {}),

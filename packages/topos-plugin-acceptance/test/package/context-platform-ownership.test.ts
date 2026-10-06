@@ -192,7 +192,7 @@ describe('Context owner 身份不侵入平台包', () => {
       },
     ]);
     expect(rows.slice(fixtureIndex - 1, fixtureIndex + 2).map(({ id }) => id)).toEqual([
-      'memory',
+      'fixture-pinned',
       'fixture-budget',
       'artifact',
     ]);

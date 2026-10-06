@@ -57,8 +57,8 @@ const WIRE = [
     lockedBy: 'TOPOS_FIXTURE_LOCKED',
   },
   {
-    id: 'memory',
-    packageName: '@topos/plugin-memory',
+    id: 'fixture-pinned',
+    packageName: '@fixture/plugin-pinned',
     enabled: true,
     selfEnabled: true,
     requires: [],
@@ -109,7 +109,7 @@ describe('宿主发来的能力块清单', () => {
       'subagent',
       'team',
       'fixture-locked',
-      'memory',
+      'fixture-pinned',
       'fixture',
     ]);
     expect(rows.find((one) => one.id === 'subagent')?.blockedBy).toBe('fixture-foundation');
@@ -169,7 +169,7 @@ describe('能力块列表', () => {
       '@topos/plugin-subagent',
       '@topos/plugin-team',
       '@fixture/plugin-locked',
-      '@topos/plugin-memory',
+      '@fixture/plugin-pinned',
     ]);
   });
 
@@ -209,10 +209,10 @@ describe('能力块列表', () => {
   it('钉死的那一块根本不给开关，但说得出为什么', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={() => undefined} />);
 
-    expect(document.querySelector('[data-capability-toggle="memory"]')).toBeNull();
-    expect(rowOf('memory')?.getAttribute('data-capability-pinned')).toBe('true');
-    expect(rowOf('memory')?.textContent).toContain('这个宿主的产品形态本身。');
-    expect(rowOf('memory')?.querySelector('[tabindex="0"]')).not.toBeNull();
+    expect(document.querySelector('[data-capability-toggle="fixture-pinned"]')).toBeNull();
+    expect(rowOf('fixture-pinned')?.getAttribute('data-capability-pinned')).toBe('true');
+    expect(rowOf('fixture-pinned')?.textContent).toContain('这个宿主的产品形态本身。');
+    expect(rowOf('fixture-pinned')?.querySelector('[tabindex="0"]')).not.toBeNull();
   });
 
   it('被地基带着关掉的那一块不给开关，并指出是被谁带的', () => {

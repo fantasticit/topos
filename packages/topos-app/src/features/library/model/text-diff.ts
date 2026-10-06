@@ -4,7 +4,7 @@
  * 仓里没有现成的可复用件：应用侧唯一一处差异呈现是外部任务详情里的
  * `<pre>{preview.patch}</pre>`——那是宿主用 `git diff` 出的补丁原文，没有分类、没有行号、
  * 也拿不到（它只在隔离工作树那一档存在，而内嵌卡手上是两份**产物内容**，不是补丁）。
- * `@topos/plugin-external-agent` 的 `git-diff.ts` 同理，在 Node 侧、要真实 Git 仓库。
+ * 运行时所有者的 `git-diff.ts` 同理，在 Node 侧、要真实 Git 仓库。
  * 所以这一份是自己写的，放在 `features/library/model` 是因为「我的文件」的版本对照
  * 将来要的是同一件东西。
  *

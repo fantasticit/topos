@@ -71,8 +71,8 @@ const CAPS = [
     selfEnabled: true,
   },
   {
-    id: 'memory',
-    packageName: '@topos/plugin-memory',
+    id: 'fixture-pinned',
+    packageName: '@fixture/plugin-pinned',
     enabled: true,
     selfEnabled: true,
     pinned: '产品形态本身。',
@@ -159,8 +159,8 @@ describe('能力块那两条 RPC', () => {
         selfEnabled: true,
       },
       {
-        id: 'memory',
-        packageName: '@topos/plugin-memory',
+        id: 'fixture-pinned',
+        packageName: '@fixture/plugin-pinned',
         enabled: true,
         selfEnabled: true,
         pinned: '产品形态本身。',
@@ -174,7 +174,7 @@ describe('能力块那两条 RPC', () => {
 
     const rows = await setCapabilityEnabled(bridge, 'fixture-foundation', false);
 
-    expect(rows?.map((one) => one.id)).toEqual(['fixture-foundation', 'memory']);
+    expect(rows?.map((one) => one.id)).toEqual(['fixture-foundation', 'fixture-pinned']);
     expect(bridge.calls).toEqual([
       { method: 'capability.set', params: { id: 'fixture-foundation', enabled: false } },
     ]);
@@ -183,7 +183,7 @@ describe('能力块那两条 RPC', () => {
   it('宿主拒绝时给不出回执——界面据此不刷新，用户看到的仍是真实状态', async () => {
     const bridge = fakeBridge({ 'capability.set': new Error('停不掉') });
 
-    await expect(setCapabilityEnabled(bridge, 'memory', false)).resolves.toBeUndefined();
+    await expect(setCapabilityEnabled(bridge, 'fixture-pinned', false)).resolves.toBeUndefined();
   });
 
   it('模型保存失败通过接线返回 false，配置弹窗据此留在原处', async () => {

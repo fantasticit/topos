@@ -19,7 +19,12 @@ const ROWS = [
     enabled: true,
     selfEnabled: true,
   },
-  { id: 'memory', packageName: '@topos/plugin-memory', enabled: true, selfEnabled: true },
+  {
+    id: 'fixture-secondary',
+    packageName: '@fixture/plugin-secondary',
+    enabled: true,
+    selfEnabled: true,
+  },
 ];
 
 function hostWithCapabilities(): ReturnType<typeof createFakeHost> {
@@ -47,7 +52,7 @@ describe('首轮拉取带上能力块', () => {
     });
 
     expect(host.calls.some((call) => call.method === 'capability.list')).toBe(true);
-    expect(seen.map((one) => one.id)).toEqual(['fixture-foundation', 'memory']);
+    expect(seen.map((one) => one.id)).toEqual(['fixture-foundation', 'fixture-secondary']);
   });
 
   /**

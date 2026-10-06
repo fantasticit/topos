@@ -5,7 +5,7 @@
  * 那个边界**是安全事实，不是渲染细节**——它必须能被单独钉住，而不是藏在某个组件
  * 的 JSX 里跟着布局一起漂。
  *
- * 与 `@topos/plugin-external-agent` 的 `ExternalAccess` 同构，但**不 import 它**：
+ * 与运行时所有者的 `ExternalAccess` 同构，但**不 import 它**：
  * 界面包不依赖插件包（包边界），而这里要的只是三个字面量。两边多一档少一档时，
  * `external-grant.test.ts` 会红——它把两边的默认对到同一个断言上。
  */
