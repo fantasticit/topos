@@ -14,6 +14,8 @@ import type { EventStore, StoredRecord, StreamId } from '../store/types.js';
 import { StoreError } from '../store/types.js';
 import {
   TOOL_PRESENTATION_COMPLETED_TYPE,
+  TOOL_PRESENTATION_PENDING_TYPE,
+  TOOL_PRESENTATION_RECEIPT_TYPE,
   toolPresentationCompletedPendingSeqOf,
 } from '../protocol/tool-presentation.js';
 import type { EventBus, SerialEventDefinition } from '../registry/events.js';
@@ -30,6 +32,8 @@ export type SessionErrorCode =
   | 'FORK_TARGET_NOT_EMPTY'
   /** 派生位置超出来源会话的末尾。 */
   | 'FORK_SEQ_OUT_OF_RANGE'
+  /** 来源前缀含绝对序号引用；通用重基准化落地前禁止复制。 */
+  | 'FORK_REBASE_REQUIRED'
   /** 两阶段物化尚未补齐，禁止越过未发布事实继续追加。 */
   | 'PROJECTION_PENDING'
   /** pending、receipt 与 completed 的身份或摘要互相冲突。 */
@@ -438,6 +442,20 @@ export interface ForkSessionInput {
   readonly events?: EventBus;
 }
 
+const FORK_SEQ_BEARING_EXTENSION_TYPES = new Set([
+  TOOL_PRESENTATION_PENDING_TYPE,
+  TOOL_PRESENTATION_RECEIPT_TYPE,
+  TOOL_PRESENTATION_COMPLETED_TYPE,
+]);
+
+function requiresForkRebase(records: readonly StoredRecord<SessionEvent>[]): boolean {
+  return records.some(
+    ({ value }) =>
+      value.type === 'compaction.summary' ||
+      (value.type === 'extension' && FORK_SEQ_BEARING_EXTENSION_TYPES.has(value.extType)),
+  );
+}
+
 /**
  * 从既有会话派生新会话：**把来源事件当种子重新落盘**，而不是留一个指向父日志的指针。
  *
@@ -472,6 +490,12 @@ export async function forkSession(input: ForkSessionInput): Promise<SessionLog> 
   }
 
   const seed = await source.records({ upToSeq: atSeq });
+  if (requiresForkRebase(seed)) {
+    throw new SessionError(
+      'FORK_REBASE_REQUIRED',
+      '来源会话包含尚不支持重基准化的序号引用，无法安全派生；请选择更早的派生位置。',
+    );
+  }
   await child.append([
     {
       type: 'session.forked',

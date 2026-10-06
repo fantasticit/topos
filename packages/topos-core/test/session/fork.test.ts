@@ -4,11 +4,14 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { appendPresentedAssistantMessage } from '@/loop/presentation-materialization';
+import type { RunState } from '@/loop/state';
 import { deriveMessages } from '@/session/derive';
 import { SessionError, forkSession, openSessionLog, type SessionLog } from '@/session/log';
 import type { ModelMessage, SessionEvent } from '@/session/types';
 import { createLocalEventStore } from '@/store/local/event-store';
 import type { EventStore } from '@/store/types';
+import type { Tool } from '@/tools/types';
 
 const PARENT_TURNS: readonly SessionEvent[] = [
   { type: 'system.prompt', text: '你是 Topos。' },
@@ -24,6 +27,24 @@ function plain(messages: readonly ModelMessage[]): unknown[] {
 
 async function historyOf(log: SessionLog): Promise<unknown[]> {
   return plain(deriveMessages(log.sessionId, await log.records()).messages);
+}
+
+const PRESENTED_TOOL: Tool = {
+  name: 'fork-fixture-tool',
+  owner: '@fixture/fork-owner',
+  description: '派生守卫夹具',
+  inputSchema: { type: 'object', properties: {} },
+  uiPresentation: { title: '派生守卫', tone: 'indigo', icon: 'shield' },
+  execute: async () => ({ ok: true, output: '完成' }),
+};
+
+async function appendPresentedMessage(log: SessionLog): Promise<void> {
+  const message: SessionEvent = {
+    type: 'assistant.message',
+    toolCalls: [{ callId: 'fork-call', name: PRESENTED_TOOL.name }],
+  };
+  const state = { options: { log, tools: [PRESENTED_TOOL] } } as unknown as RunState;
+  await appendPresentedAssistantMessage(state, message, message.toolCalls ?? []);
 }
 
 let root = '';
@@ -138,5 +159,39 @@ describe('session/log 会话派生', () => {
     } finally {
       await rm(elsewhere, { recursive: true, force: true });
     }
+  });
+});
+
+describe('session/log 派生序号守卫', () => {
+  it('完整展示回执批次在重基准化落地前拒绝派生且目标流保持为空', async () => {
+    await appendPresentedMessage(parent);
+
+    await expect(forkSession({ source: parent, sessionId: 'child' })).rejects.toMatchObject({
+      code: 'FORK_REBASE_REQUIRED',
+    });
+    expect(await openSessionLog({ store, sessionId: 'child' }).lastSeq()).toBe(0);
+  });
+
+  it.each([
+    ['pending', 7],
+    ['receipt', 8],
+  ])('派生点截在展示批次的 %s 后时拒绝且目标流保持为空', async (_label, atSeq) => {
+    await appendPresentedMessage(parent);
+
+    await expect(forkSession({ source: parent, sessionId: 'child', atSeq })).rejects.toMatchObject({
+      code: 'FORK_REBASE_REQUIRED',
+    });
+    expect(await openSessionLog({ store, sessionId: 'child' }).lastSeq()).toBe(0);
+  });
+
+  it('包含压缩替换边界的来源在重基准化落地前拒绝派生', async () => {
+    await parent.append([
+      { type: 'compaction.summary', summary: '压缩摘要', replacesThroughSeq: 3 },
+    ]);
+
+    await expect(forkSession({ source: parent, sessionId: 'child' })).rejects.toMatchObject({
+      code: 'FORK_REBASE_REQUIRED',
+    });
+    expect(await openSessionLog({ store, sessionId: 'child' }).lastSeq()).toBe(0);
   });
 });
