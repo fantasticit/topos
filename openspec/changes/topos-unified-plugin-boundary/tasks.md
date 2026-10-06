@@ -791,8 +791,12 @@
         失效 Wire 通过；root namespace + JS/d.ts AST 门禁可杀死改名导出与匿名旧 registry 壳。
   - [x] K2：删除 Host 的 `kernelPluginPromptDirsOf` / `kernelPluginPromptDeferralsOf`
         两个死查询出口；真实 `workspacePromptDirs` catalog/legacy 输入、冲突裁决与迟到 notice
-        仍由 Wire 与变异检验守住。K3–K8 与 Core/Host/CLI/App 仍在线的第二轨未完成，
-        8.5 保持未勾选。
+        仍由 Wire 与变异检验守住。
+  - [x] K3.0：在 approval port 落地前先把所有 installed candidate 固定阻断为
+        `approval-required`；behavior、migration、expert migration、compat 四类可执行入口及动态
+        enable 均保持零加载，宿主策略不能覆盖内建准入结论；bundled 四入口保持可达。K3 的不可变
+        staging、持久 approval lifecycle 与完整状态机仍未完成。
+        K3–K8 与 Core/Host/CLI/App 仍在线的第二轨未完成，8.5 保持未勾选。
 - [ ] 8.6 删除 `CAPABILITY_BLOCKS`、静态 prompt 目录拼装和 app surface 表。
 - [ ] 8.7 删除迁移期 feature flag 和双写；最终产物只保留一条插件路径。
 - [x] 8.8 更新 `create-topos-plugin` 内置技能、开发者文档与夹具：创建插件只需插件包内部文件、manifest 和测试；随发行物预装只改发行策略，不要求修改平台五包。

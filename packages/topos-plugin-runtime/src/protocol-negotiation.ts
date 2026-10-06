@@ -20,7 +20,7 @@ export interface PluginProtocolBlock extends PluginProtocolIncompatibility {
 
 export interface PluginDiscoveryBlock {
   readonly pluginId: string;
-  readonly state: 'incompatible' | 'unavailable';
+  readonly state: 'approval-required' | 'incompatible' | 'unavailable';
   readonly code: string;
   readonly reason: string;
 }
@@ -32,7 +32,7 @@ export interface PluginProtocolCatalogEntry {
   readonly digest: string;
   readonly nativeCapabilities: readonly string[];
   readonly compatArtifact?: PluginCandidate['compatArtifact'];
-  readonly state: 'discovered' | 'incompatible' | 'unavailable';
+  readonly state: 'discovered' | 'approval-required' | 'incompatible' | 'unavailable';
   readonly code?: string;
   readonly reason?: string;
   readonly loadMigration?: PluginCandidate['loadMigration'];

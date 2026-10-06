@@ -37,7 +37,10 @@ import type {
   PluginRuntimeHostOptions,
 } from './host-runtime-contract.js';
 import { requiredPluginDependencyClosure, resolvePluginGraph } from './dependency-graph.js';
-import { activationBlocksOf, nativeCapabilityUnavailable } from './native-capability-policy.js';
+import {
+  activationBlocksOf,
+  executableCompatibilityCandidatesOf,
+} from './native-capability-policy.js';
 import { pluginProtocolBlocks } from './protocol-negotiation.js';
 
 export type {
@@ -471,9 +474,7 @@ export async function startPluginRuntimeHost(
   }
   const revokeCompatibility = registerStaticCompatibilities(
     registry,
-    selection.candidates.filter(
-      (candidate) => nativeCapabilityUnavailable(candidate) === undefined,
-    ),
+    executableCompatibilityCandidatesOf(selection.candidates, blocked),
   );
   const pipeline = await activateCandidates(active, { contributionSink: registry });
   const control = new RuntimeActivationControl(

@@ -43,7 +43,7 @@ export interface PluginPreActivationBlock {
   readonly pluginId: string;
   readonly state: Extract<
     PluginState,
-    'migration-pending' | 'failed' | 'incompatible' | 'unavailable'
+    'approval-required' | 'migration-pending' | 'failed' | 'incompatible' | 'unavailable'
   >;
   readonly code: string;
   readonly reason: string;

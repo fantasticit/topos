@@ -138,7 +138,7 @@ describe('native capability eligibility', () => {
     await runtime.revoke();
   });
 
-  it('installed 请求 process 但无显式 eligibility 时 load 计数保持 0', async () => {
+  it('installed 请求 process 时先停在 approval gate，入口执行计数保持 0', async () => {
     const installedRoot = await mkdtemp(path.join(os.tmpdir(), 'topos-native-installed-'));
     roots.push(installedRoot);
     const packageRoot = path.join(installedRoot, 'native-owner');
@@ -167,8 +167,8 @@ describe('native capability eligibility', () => {
 
     expect(runtime.catalog[0]).toMatchObject({
       source: 'installed',
-      state: 'unavailable',
-      code: 'PLUGIN_NATIVE_CAPABILITY_UNAVAILABLE',
+      state: 'approval-required',
+      code: 'PLUGIN_APPROVAL_REQUIRED',
       nativeCapabilities: [],
     });
     expect(importModule).not.toHaveBeenCalled();

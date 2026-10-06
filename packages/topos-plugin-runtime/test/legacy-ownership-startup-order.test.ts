@@ -209,8 +209,8 @@ describe('历史所有权启动顺序', () => {
 
     expect(runtime.catalog).toEqual([
       expect.objectContaining({
-        state: 'incompatible',
-        code: 'LEGACY_OWNERSHIP_UNPROVEN',
+        state: 'approval-required',
+        code: 'PLUGIN_APPROVAL_REQUIRED',
       }),
     ]);
     expect(Reflect.ownKeys(runtime.catalog[0] ?? {})).not.toContain('loadCompat');
@@ -219,7 +219,7 @@ describe('历史所有权启动顺序', () => {
     process.dispose();
   });
 
-  it('发行 proof 先建权，随后把 installed 冒名声明判为不兼容', async () => {
+  it('发行 proof 先建权，但不能越过 installed approval gate', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'topos-ownership-wire-'));
     const bundledRoot = path.join(root, 'bundled');
     const installedRoot = path.join(root, 'installed');
@@ -313,8 +313,8 @@ describe('历史所有权启动顺序', () => {
 
     expect(runtime.catalog).toEqual([
       expect.objectContaining({
-        state: 'incompatible',
-        code: 'LEGACY_OWNER_MISMATCH',
+        state: 'approval-required',
+        code: 'PLUGIN_APPROVAL_REQUIRED',
       }),
     ]);
     expect(runtime.catalog[0]?.loadCompat).toBeUndefined();
@@ -326,7 +326,7 @@ describe('历史所有权启动顺序', () => {
     process.dispose();
   });
 
-  it('同 owner/version 的 installed capsule 字节被替换时拒绝激活', async () => {
+  it('同 owner/version 的 installed capsule 仍不能越过 approval gate', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'topos-ownership-digest-wire-'));
     const bundledRoot = path.join(root, 'bundled');
     const installedRoot = path.join(root, 'installed');
@@ -430,8 +430,8 @@ describe('历史所有权启动顺序', () => {
 
     expect(runtime.catalog).toEqual([
       expect.objectContaining({
-        state: 'incompatible',
-        code: 'LEGACY_COMPAT_DIGEST_MISMATCH',
+        state: 'approval-required',
+        code: 'PLUGIN_APPROVAL_REQUIRED',
       }),
     ]);
     await runtime.revoke();
@@ -459,9 +459,11 @@ describe('历史所有权启动顺序', () => {
       'export default { lateReplacement: true };\n',
     );
 
-    await expect(snapshotRuntime.catalog[0]?.loadCompat?.()).resolves.toMatchObject({
-      default: { original: true },
+    expect(snapshotRuntime.catalog[0]).toMatchObject({
+      state: 'approval-required',
+      code: 'PLUGIN_APPROVAL_REQUIRED',
     });
+    expect(snapshotRuntime.catalog[0]?.loadCompat).toBeUndefined();
     await snapshotRuntime.revoke();
     snapshotProcess.dispose();
   });
