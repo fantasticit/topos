@@ -7,7 +7,7 @@ import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_ALIAS } from '@/../vitest.alias.js';
-import { PET_HOP_MS } from '@/features/conversation/ui/composer/pet-director.js';
+import { PET_HOP_MS } from '@topos/plugin-desktop-pet/browser';
 import { BUILT_IN_ANIMATED_PETS } from '@/features/preferences/model/index.js';
 
 /*

@@ -1,10 +1,6 @@
-import type {
-  PetClipSource,
-  PetSurface,
-  PetSurfaceLayer,
-} from '@/features/conversation/ui/composer/pet-clip-player.js';
-import { petTextureRegion } from '@/features/conversation/ui/composer/pet-webgl-sampling.js';
-import { createPetWebglProgram } from '@/features/conversation/ui/composer/pet-webgl-shaders.js';
+import type { PetClipSource, PetSurface, PetSurfaceLayer } from './clip-player.js';
+import { petTextureRegion } from './webgl-sampling.js';
+import { createPetWebglProgram } from './webgl-shaders.js';
 
 interface CachedTexture {
   readonly texture: WebGLTexture;

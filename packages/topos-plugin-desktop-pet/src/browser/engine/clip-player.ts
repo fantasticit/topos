@@ -1,6 +1,6 @@
-import type { PetClipId } from '@topos/plugin-desktop-pet/browser';
+import type { PetClipId } from '../choreography.js';
 
-import { PetClipTimeline } from '@/features/conversation/ui/composer/pet-clip-timeline.js';
+import { PetClipTimeline } from './clip-timeline.js';
 
 /** 一段片段的纹理：帧按行优先铺在 `columns × rows` 的网格里。 */
 export interface PetClipSource {

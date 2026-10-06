@@ -1,28 +1,21 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
-  type PetKeyframeFixes,
-  type DesktopPetMotionProfile,
-  type PetPhase,
-} from '@topos/plugin-desktop-pet/browser';
-
-import {
   browserPetClock,
-  PetClipPlayer,
-  type PetClipRequest,
-  type PetSurface,
-} from '@/features/conversation/ui/composer/pet-clip-player.js';
-import {
-  PetDirector,
-  type PetAtlas,
-  type PetPoint,
-} from '@/features/conversation/ui/composer/pet-director.js';
-import { petEffectsOf } from '@/features/conversation/ui/composer/pet-effects.js';
-import { PetDomSurface } from '@/features/conversation/ui/composer/pet-dom-surface.js';
-import {
   createPetStage,
+  PetClipPlayer,
+  PetDirector,
+  PetDomSurface,
+  petEffectsOf,
+  PetWebglSurface,
+  type DesktopPetMotionProfile,
+  type PetAtlas,
+  type PetClipRequest,
+  type PetKeyframeFixes,
+  type PetPhase,
+  type PetPoint,
+  type PetSurface,
   type PetWindowPort,
-} from '@/features/conversation/ui/composer/pet-stage.js';
-import { PetWebglSurface } from '@/features/conversation/ui/composer/pet-webgl-surface.js';
+} from '@topos/plugin-desktop-pet/browser';
 
 export interface PetDirectorRefs {
   readonly button: RefObject<HTMLButtonElement | null>;

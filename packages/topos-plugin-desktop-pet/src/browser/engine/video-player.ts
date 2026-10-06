@@ -1,4 +1,4 @@
-import type { DesktopPetVideoProfile, PetVideoClip } from '@topos/plugin-desktop-pet/browser';
+import type { DesktopPetVideoProfile, PetVideoClip } from '../video.js';
 
 export interface PetVideoRequest {
   readonly clip: string;

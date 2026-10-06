@@ -1,30 +1,21 @@
+import { petPhaseFinaleClip, type PetPhase, type PetTouchRegion } from '../choreography.js';
+import { PET_SQUASH_DEPTH } from '../physics.js';
+import type { PetFacing } from '../roam.js';
+import type { DesktopPetVideoProfile } from '../video.js';
 import {
-  PET_SQUASH_DEPTH,
-  petPhaseFinaleClip,
   petVideoMoveProgress,
   petVideoStatusOf,
   pickPetVideoClip,
   planPetVideoMove,
   rollPetVideoAmbient,
-  type DesktopPetVideoProfile,
-  type PetFacing,
-  type PetPhase,
-  type PetTouchRegion,
   type PetVideoMovePlan,
   type PetVideoStatus,
-} from '@topos/plugin-desktop-pet/browser';
+} from '../video-choreography.js';
 
-import type { PetClock } from '@/features/conversation/ui/composer/pet-clip-player.js';
-import {
-  PET_REDUCED_MOTION_HOLD_MS,
-  type PetPoint,
-  type PetStage,
-} from '@/features/conversation/ui/composer/pet-director-ports.js';
-import {
-  PetGestures,
-  type PetGestureHost,
-} from '@/features/conversation/ui/composer/pet-gestures.js';
-import type { PetVideoRequest } from '@/features/conversation/ui/composer/pet-video-player.js';
+import type { PetClock } from './clip-player.js';
+import { PET_REDUCED_MOTION_HOLD_MS, type PetPoint, type PetStage } from './director-ports.js';
+import { PetGestures, type PetGestureHost } from './gestures.js';
+import type { PetVideoRequest } from './video-player.js';
 
 /** 编排器眼里的视频播放器。 */
 export interface PetVideoPlayerPort {

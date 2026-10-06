@@ -1,12 +1,14 @@
+// @vitest-environment jsdom
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DesktopPetVideoProfile } from '@topos/plugin-desktop-pet/browser';
+import type { DesktopPetVideoProfile } from '@/browser.js';
 
 import {
   canPlayHevcAlpha,
   PET_VIDEO_CROSSFADE_MS,
   petVideoSourceOf,
   PetVideoPlayer,
-} from '@/features/conversation/ui/composer/pet-video-player.js';
+} from '@/browser/engine/video-player.js';
 
 const PROFILE = {
   clips: {

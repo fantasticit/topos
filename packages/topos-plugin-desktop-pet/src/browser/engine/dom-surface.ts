@@ -1,7 +1,4 @@
-import type {
-  PetSurface,
-  PetSurfaceLayer,
-} from '@/features/conversation/ui/composer/pet-clip-player.js';
+import type { PetSurface, PetSurfaceLayer } from './clip-player.js';
 
 /** 帧在网格里的背景定位：与 WebGL 路径同一套行优先排布。 */
 export function petFrameBackground(layer: Omit<PetSurfaceLayer, 'alpha'>) {

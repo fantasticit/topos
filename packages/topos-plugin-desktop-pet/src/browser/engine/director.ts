@@ -1,35 +1,29 @@
 import {
   PET_AMBIENT_ACTIONS,
   PET_CLICK_REACTIONS,
-  PET_SQUASH_DEPTH,
   petJumpApexFrame,
   petPhaseFinaleClip,
   petStatusClip,
   petStrokeClip,
   pickWeightedClip,
-  planPetRun,
   rollPetAmbient,
   type PetClipId,
   type PetPhase,
   type PetStatusClip,
   type PetTouchRegion,
-} from '@topos/plugin-desktop-pet/browser';
+} from '../choreography.js';
+import { PET_SQUASH_DEPTH } from '../physics.js';
+import { planPetRun } from '../roam.js';
 
-import type {
-  PetClipRequest,
-  PetClipSource,
-} from '@/features/conversation/ui/composer/pet-clip-player.js';
+import type { PetClipRequest, PetClipSource } from './clip-player.js';
 import {
   PET_HOP_MS,
   PET_REDUCED_MOTION_HOLD_MS,
   petClipSource,
   type PetDirectorOptions,
   type PetPoint,
-} from '@/features/conversation/ui/composer/pet-director-ports.js';
-import {
-  PetGestures,
-  type PetGestureHost,
-} from '@/features/conversation/ui/composer/pet-gestures.js';
+} from './director-ports.js';
+import { PetGestures, type PetGestureHost } from './gestures.js';
 
 export {
   PET_HOP_MS,
@@ -39,7 +33,7 @@ export {
   type PetPlayerPort,
   type PetPoint,
   type PetStage,
-} from '@/features/conversation/ui/composer/pet-director-ports.js';
+} from './director-ports.js';
 
 type Mode = 'ambient' | 'status' | 'reaction' | 'drag' | 'throw';
 

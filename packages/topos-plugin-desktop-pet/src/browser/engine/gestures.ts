@@ -1,19 +1,21 @@
 import {
-  estimatePetReleaseVelocity,
-  PET_DRAG_THRESHOLD,
   PET_STROKE_DISTANCE,
   PET_STROKE_GAP_MS,
+  petTouchRegion,
+  type PetTouchRegion,
+} from '../choreography.js';
+import {
+  estimatePetReleaseVelocity,
+  PET_DRAG_THRESHOLD,
   petLandingSquash,
   petSpringStep,
-  petTouchRegion,
   stepPetThrow,
   trimPetTrail,
   type PetDragSample,
-  type PetTouchRegion,
-} from '@topos/plugin-desktop-pet/browser';
+} from '../physics.js';
 
-import type { PetClock } from '@/features/conversation/ui/composer/pet-clip-player.js';
-import type { PetPoint, PetStage } from '@/features/conversation/ui/composer/pet-director-ports.js';
+import type { PetClock } from './clip-player.js';
+import type { PetPoint, PetStage } from './director-ports.js';
 
 /**
  * 手势对编排器的回调：手势只管「手在做什么、桌宠被移到哪」，播什么片段由编排器决定。

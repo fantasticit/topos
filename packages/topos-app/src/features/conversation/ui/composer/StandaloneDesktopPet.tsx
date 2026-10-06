@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   PET_SIDE_ALLOWANCE,
+  standalonePetContentSize,
+  type DesktopPetSnapshot,
   type PetWindowPort,
-} from '@/features/conversation/ui/composer/pet-stage.js';
+} from '@topos/plugin-desktop-pet/browser';
 
 import {
   DEFAULT_DESKTOP_PET,
@@ -13,10 +15,6 @@ import {
 } from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
-import {
-  standalonePetContentSize,
-  type DesktopPetSnapshot,
-} from '@topos/plugin-desktop-pet/browser';
 import styles from './standalone-desktop-pet.module.css';
 
 const TOOLBAR_TIMEOUT_MS = 4_000;

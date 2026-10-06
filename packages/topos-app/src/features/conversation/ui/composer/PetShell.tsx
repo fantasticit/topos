@@ -7,10 +7,10 @@ import {
   petTaskVisualStateOf,
   standalonePetContentSize,
   type PetPhase,
+  type PetPoint,
 } from '@topos/plugin-desktop-pet/browser';
 import { TASK_PARTICLES } from '@/features/conversation/ui/composer/desktop-pet-particles.js';
 import { PetThemeAura, themeAuraOf } from '@/features/conversation/ui/composer/PetThemeAura.js';
-import type { PetPoint } from '@/features/conversation/ui/composer/pet-director-ports.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
 
 export type PetPhaseProp = PetPhase;

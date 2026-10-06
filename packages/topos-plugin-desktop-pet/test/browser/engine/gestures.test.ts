@@ -1,13 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  PetGestures,
-  type PetGestureHost,
-} from '@/features/conversation/ui/composer/pet-gestures.js';
-import {
-  FakePetClock,
-  FakePetStage,
-} from '@/../test/features/conversation/ui/composer/pet-test-doubles.js';
+import { PetGestures, type PetGestureHost } from '@/browser/engine/gestures.js';
+import { FakePetClock, FakePetStage } from './test-doubles.js';
 
 function setup() {
   const clock = new FakePetClock();

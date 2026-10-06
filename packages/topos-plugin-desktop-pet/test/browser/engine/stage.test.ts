@@ -1,10 +1,8 @@
+// @vitest-environment jsdom
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  InlinePetStage,
-  WindowPetStage,
-  type PetWindowGeometry,
-} from '@/features/conversation/ui/composer/pet-stage.js';
+import { InlinePetStage, WindowPetStage, type PetWindowGeometry } from '@/browser/engine/stage.js';
 
 function rect(left: number, top: number, width: number, height: number): DOMRect {
   return {

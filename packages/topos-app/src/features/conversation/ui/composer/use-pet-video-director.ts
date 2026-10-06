@@ -1,19 +1,17 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import type { DesktopPetVideoProfile, PetPhase } from '@topos/plugin-desktop-pet/browser';
-
-import { browserPetClock } from '@/features/conversation/ui/composer/pet-clip-player.js';
-import type { PetPoint } from '@/features/conversation/ui/composer/pet-director-ports.js';
-import { petEffectsOf } from '@/features/conversation/ui/composer/pet-effects.js';
 import {
-  createPetStage,
-  type PetWindowPort,
-} from '@/features/conversation/ui/composer/pet-stage.js';
-import { PetVideoDirector } from '@/features/conversation/ui/composer/pet-video-director.js';
-import {
+  browserPetClock,
   canPlayHevcAlpha,
+  createPetStage,
+  petEffectsOf,
+  PetVideoDirector,
   PetVideoPlayer,
+  type DesktopPetVideoProfile,
+  type PetPhase,
+  type PetPoint,
   type PetVideoRequest,
-} from '@/features/conversation/ui/composer/pet-video-player.js';
+  type PetWindowPort,
+} from '@topos/plugin-desktop-pet/browser';
 
 export interface PetVideoRefs {
   readonly button: RefObject<HTMLButtonElement | null>;

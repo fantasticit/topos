@@ -1,16 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DesktopPetVideoProfile } from '@topos/plugin-desktop-pet/browser';
+import type { DesktopPetVideoProfile } from '@/browser.js';
 
-import {
-  PetVideoDirector,
-  type PetVideoPlayerPort,
-} from '@/features/conversation/ui/composer/pet-video-director.js';
-import type { PetVideoRequest } from '@/features/conversation/ui/composer/pet-video-player.js';
-import {
-  FakePetClock,
-  FakePetStage,
-  scriptedRandom,
-} from '@/../test/features/conversation/ui/composer/pet-test-doubles.js';
+import { PetVideoDirector, type PetVideoPlayerPort } from '@/browser/engine/video-director.js';
+import type { PetVideoRequest } from '@/browser/engine/video-player.js';
+import { FakePetClock, FakePetStage, scriptedRandom } from './test-doubles.js';
 
 const clip = (id: string) => ({ webm: `${id}.webm`, poster: `${id}.png`, duration: 10 });
 

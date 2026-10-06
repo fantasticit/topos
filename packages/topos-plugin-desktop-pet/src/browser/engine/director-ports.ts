@@ -1,17 +1,13 @@
 import {
   PET_CLIPS,
   petKeyframeSequence,
-  type DesktopPetMotionProfile,
-  type PetBounds,
   type PetClipId,
-} from '@topos/plugin-desktop-pet/browser';
+  type PetKeyframeFixes,
+} from '../choreography.js';
+import type { DesktopPetMotionProfile } from '../motion.js';
+import type { PetBounds } from '../roam.js';
 
-import type {
-  PetClipRequest,
-  PetClipSource,
-  PetClock,
-} from '@/features/conversation/ui/composer/pet-clip-player.js';
-import type { PetKeyframeFixes } from '@topos/plugin-desktop-pet/browser';
+import type { PetClipRequest, PetClipSource, PetClock } from './clip-player.js';
 
 /*
  * 编排器与外界的接口：舞台、播放器端口、图集，以及片段来源的计算。

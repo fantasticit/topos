@@ -1,3 +1,4 @@
+/** owner 内部着色器源码；App 只消费渲染表面。 */
 const VERTEX_SHADER = `
 attribute vec2 a_position;
 attribute vec2 a_uv;

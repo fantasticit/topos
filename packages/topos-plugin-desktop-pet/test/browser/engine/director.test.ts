@@ -1,22 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PetClipId } from '@topos/plugin-desktop-pet/browser';
+import type { PetClipId } from '@/browser.js';
 
-import {
-  PetClipPlayer,
-  type PetClipRequest,
-} from '@/features/conversation/ui/composer/pet-clip-player.js';
-import {
-  PET_HOP_MS,
-  PetDirector,
-  type PetPlayerPort,
-} from '@/features/conversation/ui/composer/pet-director.js';
-import { DEFAULT_DESKTOP_PET } from '@/features/preferences/model/index.js';
-import {
-  FakePetClock,
-  FakePetStage,
-  FakePetSurface,
-  scriptedRandom,
-} from '@/../test/features/conversation/ui/composer/pet-test-doubles.js';
+import { PetClipPlayer, type PetClipRequest } from '@/browser/engine/clip-player.js';
+import { PET_HOP_MS, PetDirector, type PetPlayerPort } from '@/browser/engine/director.js';
+import { DEFAULT_DESKTOP_PET } from '@/browser.js';
+import { FakePetClock, FakePetStage, FakePetSurface, scriptedRandom } from './test-doubles.js';
 
 class FakePlayer implements PetPlayerPort {
   readonly requests: PetClipRequest[] = [];

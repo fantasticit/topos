@@ -3,11 +3,11 @@ import { useMemo, useRef, type CSSProperties, type MouseEvent } from 'react';
 import {
   BUILTIN_KEYFRAME_FIXES,
   type DesktopPetVideoProfile,
+  type PetWindowPort,
 } from '@topos/plugin-desktop-pet/browser';
 
 import { DEFAULT_DESKTOP_PET, type DesktopPetChoice } from '@/features/preferences/model/index.js';
 import { petSpriteStyle } from '@/features/conversation/ui/composer/pet-sprite-style.js';
-import type { PetWindowPort } from '@/features/conversation/ui/composer/pet-stage.js';
 import {
   PET_PHASE_NONE_LABEL,
   PetShell,

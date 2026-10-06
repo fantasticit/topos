@@ -1,6 +1,6 @@
-import type { PetBounds } from '@topos/plugin-desktop-pet/browser';
+import type { PetBounds } from '../roam.js';
 
-import type { PetPoint, PetStage } from '@/features/conversation/ui/composer/pet-director.js';
+import type { PetPoint, PetStage } from './director-ports.js';
 
 /** 与容器或屏幕工作区边缘保留的最小距离。 */
 const STAGE_GUTTER = 8;

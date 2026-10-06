@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
-import { PET_SQUASH_MS, petSquashScale } from '@topos/plugin-desktop-pet/browser';
+import { PET_SQUASH_MS, petSquashScale } from '../physics.js';
 
-import { PET_HOP_MS } from '@/features/conversation/ui/composer/pet-director-ports.js';
+import { PET_HOP_MS } from './director-ports.js';
 
 /*
  * 桌宠整体的挤压与程序化跳跃：只动视觉容器的纵向缩放与位移，画面仍是当前片段。

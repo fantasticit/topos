@@ -1,3 +1,4 @@
+/** `@topos/plugin-desktop-pet` 拥有的纹理采样规则。 */
 export function petTextureRegion(source: {
   readonly columns: number;
   readonly rows: number;

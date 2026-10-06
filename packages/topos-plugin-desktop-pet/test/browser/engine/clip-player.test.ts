@@ -1,12 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { PetClipPlayer } from '@/features/conversation/ui/composer/pet-clip-player.js';
-import { PetClipTimeline } from '@/features/conversation/ui/composer/pet-clip-timeline.js';
-import {
-  FakePetClock,
-  FakePetSurface,
-  fakeSource,
-} from '@/../test/features/conversation/ui/composer/pet-test-doubles.js';
+import { PetClipPlayer } from '@/browser/engine/clip-player.js';
+import { PetClipTimeline } from '@/browser/engine/clip-timeline.js';
+import { FakePetClock, FakePetSurface, fakeSource } from './test-doubles.js';
 
 const FRAME = 1000 / 24;
 

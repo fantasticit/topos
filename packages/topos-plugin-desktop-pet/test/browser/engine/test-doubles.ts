@@ -1,12 +1,12 @@
-import type { PetBounds } from '@topos/plugin-desktop-pet/browser';
+import type { PetBounds } from '@/browser.js';
 
 import type {
   PetClipSource,
   PetClock,
   PetSurface,
   PetSurfaceLayer,
-} from '@/features/conversation/ui/composer/pet-clip-player.js';
-import type { PetPoint, PetStage } from '@/features/conversation/ui/composer/pet-director.js';
+} from '@/browser/engine/clip-player.js';
+import type { PetPoint, PetStage } from '@/browser/engine/director.js';
 
 /** 手动推进的时钟：`advance` 逐帧（16ms）推进并执行到期的帧回调与定时器。 */
 export class FakePetClock implements PetClock {
