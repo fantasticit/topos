@@ -11,6 +11,7 @@ export {
   type DesktopPetChoice,
   type InstalledDesktopPet,
 } from './browser/catalog.js';
+export { DESKTOP_PET_LIST_CONTROL_METHOD } from './control-methods.js';
 export {
   DESKTOP_PET_ACTION_IDS,
   desktopPetMotionProfileOf,

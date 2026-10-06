@@ -41,4 +41,16 @@ describe('桌面宠物 App 偏好所有权', () => {
 
     expect(offenders).toEqual([]);
   });
+
+  it('App 不再定义桌面宠物 owner control 方法', () => {
+    const ownerLiteral = /(['"])desktop-pet\.(?:preferences\.(?:read|write)|pets\.list)\1/gu;
+    const offenders = sourceFiles(APP_SRC_ROOT).flatMap((file) => {
+      const source = readFileSync(file, 'utf8');
+      return [...source.matchAll(ownerLiteral)].map(
+        (match) => `${path.relative(APP_SRC_ROOT, file)}: ${match[0]}`,
+      );
+    });
+
+    expect(offenders).toEqual([]);
+  });
 });

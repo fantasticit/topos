@@ -603,9 +603,11 @@
   - [x] App 读取宠物目录时不再私自定义 `desktop-pet.pets.list`：三项 control 方法集中到 owner 的纯常量
         模块，Node control 与 browser 窄入口消费同一引用，App 只经 owner 出口调用既有通用
         `plugin.call`。Acceptance 门禁递归扫描 App 生产源码，禁止桌宠私有 control 字节回流；Red 阶段
-        精确 `1 failed / 2 passed`。此片不新增 Tauri/窗口能力，也不把 companion 代码搬进 browser；App
-        对 owner browser 的直接依赖、composer/settings surface、Desktop 原生 command/window、signed
-        companion 与 residency lease 仍待整体迁出，因此 7.10 与 5.4a 保持未完成。
+        精确 `1 failed / 2 passed`。改坏目录方法的手工变异使 owner 用例精确 `2 failed / 9 passed`，已逐
+        字节还原；owner 14 条、App 目录 Wire 42 条与所有权门禁 3 条通过，两包类型检查、定向 lint、
+        Prettier 与 owner 生产构建通过。此片不新增 Tauri/窗口能力，也不把 companion 代码搬进 browser；
+        App 对 owner browser 的直接依赖、composer/settings surface、Desktop 原生 command/window、
+        signed companion 与 residency lease 仍待整体迁出，因此 7.10 与 5.4a 保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
   - [x] External Agent 提示词已只依赖 owner 目录自动派生的
         `plugin.topos_plugin_external_agent` 通用 catalog 标志；Host 删除

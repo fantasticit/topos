@@ -2,19 +2,14 @@ import { controlContribution, type PluginControlContext } from '@topos/plugin-no
 
 import { readUserPets } from './store.js';
 import { readDesktopPetPreferences, writeDesktopPetPreferences } from './preferences.js';
-
-export const DESKTOP_PET_CONTROL_METHODS = [
-  'desktop-pet.preferences.read',
-  'desktop-pet.preferences.write',
-  'desktop-pet.pets.list',
-] as const;
+import { DESKTOP_PET_CONTROL_METHODS, DESKTOP_PET_LIST_CONTROL_METHOD } from './control-methods.js';
 
 async function handleDesktopPetControl(
   context: PluginControlContext,
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  if (method === 'desktop-pet.pets.list') {
+  if (method === DESKTOP_PET_LIST_CONTROL_METHOD) {
     return readUserPets(context.home);
   }
   if (context.runtime === undefined) {
@@ -30,3 +25,5 @@ export const desktopPetControl = controlContribution(
   DESKTOP_PET_CONTROL_METHODS,
   handleDesktopPetControl,
 );
+
+export { DESKTOP_PET_CONTROL_METHODS } from './control-methods.js';

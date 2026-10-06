@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BUILT_IN_ANIMATED_PETS,
+  DESKTOP_PET_LIST_CONTROL_METHOD,
   DESKTOP_PET_SCALE_MAX,
   DESKTOP_PET_SCALE_MIN,
   DEFAULT_DESKTOP_PET,
@@ -14,6 +15,10 @@ import {
 } from '../src/browser.js';
 
 describe('桌面宠物插件内置目录', () => {
+  it('浏览器入口公开 owner 的目录控制方法', () => {
+    expect(DESKTOP_PET_LIST_CONTROL_METHOD).toBe('desktop-pet.pets.list');
+  });
+
   it('由插件统一裁决宿主、偏好与设置面使用的缩放范围', () => {
     expect([DESKTOP_PET_SCALE_MIN, DESKTOP_PET_SCALE_MAX]).toEqual([0.7, 4]);
     expect([
