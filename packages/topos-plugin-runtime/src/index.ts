@@ -171,9 +171,11 @@ export {
 } from './run-platform-needs.js';
 export {
   assertNoReservedPluginPromptFlags,
+  materializePluginPromptGeneration,
   materializePluginPromptFlagDeclarations,
   materializePluginPromptFlags,
   PluginPromptFlagDeclarationError,
+  type MaterializedPluginPromptGeneration,
   type MaterializedPluginPromptFlagDeclarations,
   type PluginPromptFlagDeclarationErrorCode,
 } from './prompt-contributions.js';
@@ -187,9 +189,16 @@ export {
   type PluginSlotDescriptor,
 } from './extension-slots.js';
 export {
+  materializePluginCommandGeneration,
   materializePluginCliCommandListings,
   materializePluginCliCommands,
+  type MaterializedPluginCliCommandGeneration,
+  type MaterializedPluginCommandGeneration,
 } from './cli-commands.js';
+export {
+  materializePluginPromptCommandGeneration,
+  type MaterializedPluginPromptCommandGeneration,
+} from './prompt-command-generation.js';
 export { materializePluginSessionPresentation } from './session-projections.js';
 export { materializePluginSessionPolicy } from './session-policies.js';
 export {

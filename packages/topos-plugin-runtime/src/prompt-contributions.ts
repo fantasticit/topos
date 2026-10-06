@@ -1,7 +1,11 @@
 import type { PluginPromptContribution } from '@topos/plugin-node-api';
-import { pluginPromptFlag } from '@topos/core';
+import { pluginPromptFlag, type PromptDirectory } from '@topos/core';
 
-import type { PluginContributionRegistry } from './contribution-registry.js';
+import type {
+  OwnedPluginContribution,
+  PluginContributionRegistry,
+} from './contribution-registry.js';
+import type { PluginContributionGenerationSnapshot } from './contribution-generation-snapshot.js';
 
 // 与 core `FLAG_CONDITION` 去掉可选 `!` 后的 bare-name 语法逐字一致。
 const FLAG_NAME = /^[A-Za-z_][A-Za-z0-9_.]*$/u;
@@ -22,6 +26,12 @@ export class PluginPromptFlagDeclarationError extends Error {
 }
 
 export interface MaterializedPluginPromptFlagDeclarations {
+  readonly flags: Readonly<Record<string, boolean>>;
+  readonly owners: ReadonlyMap<string, string>;
+}
+
+export interface MaterializedPluginPromptGeneration {
+  readonly dirs: readonly PromptDirectory[];
   readonly flags: Readonly<Record<string, boolean>>;
   readonly owners: ReadonlyMap<string, string>;
 }
@@ -63,13 +73,9 @@ function flagNamesOf(record: {
 }
 
 /** 动态提示标志先按声明全集置假；真正取值只能由 owner 的本轮运行附件覆盖。 */
-export function materializePluginPromptFlagDeclarations(
-  registry: PluginContributionRegistry | undefined,
-  availablePluginIds?: ReadonlySet<string>,
+function promptFlagDeclarationsOf(
+  records: readonly OwnedPluginContribution[],
 ): MaterializedPluginPromptFlagDeclarations {
-  const records = (registry?.list('prompt') ?? []).filter(
-    (record) => availablePluginIds === undefined || availablePluginIds.has(record.plugin.id),
-  );
   const owners = new Map<string, string>();
   const syntheticOwners = new Map<string, Set<string>>();
   for (const record of records) {
@@ -113,6 +119,49 @@ export function materializePluginPromptFlagDeclarations(
       .map((name) => [name, false]),
   );
   return Object.freeze({ flags: Object.freeze(flags), owners });
+}
+
+export function materializePluginPromptFlagDeclarations(
+  registry: PluginContributionRegistry | undefined,
+  availablePluginIds?: ReadonlySet<string>,
+): MaterializedPluginPromptFlagDeclarations {
+  const records = (registry?.list('prompt') ?? []).filter(
+    (record) => availablePluginIds === undefined || availablePluginIds.has(record.plugin.id),
+  );
+  return promptFlagDeclarationsOf(records);
+}
+
+/** 从一份 frozen generation 一次取得目录、origin 与声明标志，不再回读 live registry。 */
+export function materializePluginPromptGeneration(
+  snapshot: PluginContributionGenerationSnapshot,
+): MaterializedPluginPromptGeneration {
+  const records = snapshot.registry?.list('prompt') ?? [];
+  const declarations = promptFlagDeclarationsOf(records);
+  const syntheticFlags = new Set(records.map((record) => pluginPromptFlag(record.plugin.id)));
+  const flags = Object.fromEntries(
+    [...declarations.owners.keys()].sort().map((name) => [name, syntheticFlags.has(name)]),
+  );
+  const seen = new Set<string>();
+  const dirs = records.flatMap((record) => {
+    const value = objectOf(record.value) as PluginPromptContribution | undefined;
+    const dir = value?.dir;
+    const key = `${record.plugin.id}\0${String(dir)}`;
+    if (typeof dir !== 'string' || seen.has(key)) {
+      return [];
+    }
+    seen.add(key);
+    return [
+      Object.freeze({
+        dir,
+        origin: Object.freeze({ kind: 'plugin' as const, plugin: record.plugin.id }),
+      }),
+    ];
+  });
+  return Object.freeze({
+    dirs: Object.freeze(dirs),
+    flags: Object.freeze(flags),
+    owners: declarations.owners,
+  });
 }
 
 /** 动态提示标志先按声明全集置假；真正取值只能由 owner 的本轮运行附件覆盖。 */

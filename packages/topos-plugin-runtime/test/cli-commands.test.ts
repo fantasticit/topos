@@ -20,7 +20,11 @@ describe('插件 CLI 命令物化', () => {
     const registry = createPluginContributionRegistry();
     registry.register(first, 'cli-command', 'example', command);
 
-    expect(materializePluginCliCommands(registry).get('example')).toBe(command);
+    expect(
+      materializePluginCliCommands(registry)
+        .get('example')
+        ?.execute({} as never),
+    ).toBe(0);
   });
 
   it('两个插件抢同一个顶层命令时拒绝物化', () => {
@@ -38,7 +42,7 @@ describe('插件 CLI 命令物化', () => {
     expect(() => materializePluginCliCommands(registry)).toThrowError(/execute/u);
   });
 
-  it('帮助只列出清单声明且已实际注册的命令', () => {
+  it('帮助只列出清单声明且已实际注册的命令', async () => {
     const registry = createPluginContributionRegistry();
     registry.beginActivation(first, {
       id: first.id,
@@ -73,6 +77,7 @@ describe('插件 CLI 命令物化', () => {
       },
     });
     registry.register(first, 'cli-command', 'registered', command);
+    await registry.completeActivation(first);
 
     expect(materializePluginCliCommandListings(registry)).toEqual([
       { id: 'registered', title: '已注册', description: '实际可执行。' },
