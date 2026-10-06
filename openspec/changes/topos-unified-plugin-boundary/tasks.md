@@ -584,6 +584,12 @@
         类型后精确红 1 条，逐字节还原后 App 定向 7 条与门禁 1 条通过。App 启动同步与旧状态链、Host
         legacy 配置、Desktop 专用窗口/command、signed companion 与 residency lease 仍待迁出，因此 7.10
         保持未完成。
+  - [x] 独立桌宠窗口的 BroadcastChannel 名、快照 localStorage 键与原生可见性事件名已迁回 owner 的
+        browser 窄入口；App 的会话同步、窗口桥、standalone 启动与首帧兼容读取只消费 owner 常量，不再
+        复制三份协议字节。snapshot 读写、BroadcastChannel、native listener 与 standalone 分支仍是生产
+        Wire，未提前删除；Acceptance 门禁禁止 App 重新定义这些字节。owner 契约、App 定向 45 条与
+        所有权门禁通过，改坏 channel 的变异精确红 1 条。App 对 owner browser 的直接依赖将在完整
+        companion/surface 迁移时连同现有窗口实现一起删除，因此 7.10 与 5.4a 保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
   - [x] External Agent 提示词已只依赖 owner 目录自动派生的
         `plugin.topos_plugin_external_agent` 通用 catalog 标志；Host 删除
