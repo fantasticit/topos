@@ -47,6 +47,7 @@ const CONTRIBUTION_KEYS = [
   'tools',
   'prompts',
   'controls',
+  'topics',
   'surfaces',
   'appActions',
   'catalogs',
@@ -135,6 +136,14 @@ function stringArrayOf(value: unknown, name: string): readonly string[] {
     return fail(`${name} 必须是非空字符串数组。`);
   }
   return items as readonly string[];
+}
+
+function uniqueStringArrayOf(value: unknown, name: string): readonly string[] {
+  const items = stringArrayOf(value, name);
+  if (new Set(items).size !== items.length) {
+    return fail(`${name} 不得重复。`);
+  }
+  return items;
 }
 
 function selectorArrayOf(value: unknown, name: string): readonly string[] {
@@ -355,6 +364,10 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     tools: parseToolDeclarations(raw.tools),
     prompts: arrayOf(raw.prompts, 'toposPlugin.declares.prompts'),
     controls: stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
+    topics:
+      raw.topics === undefined
+        ? Object.freeze([])
+        : uniqueStringArrayOf(raw.topics, 'toposPlugin.declares.topics'),
     surfaces: surfacesOf(raw.surfaces),
     appActions: arrayOf(raw.appActions, 'toposPlugin.declares.appActions'),
     catalogs: catalogsOf(raw.catalogs),

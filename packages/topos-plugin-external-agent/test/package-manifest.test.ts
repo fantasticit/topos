@@ -24,6 +24,10 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.cancel',
       'external-agent.diff',
       'external-agent.merge',
+      'external-agent.read-conversation',
+      'external-agent.resume-pending',
+      'external-agent.handoffs-pause',
+      'external-agent.continuation-pause',
       'external-agent.check',
     ]);
   });

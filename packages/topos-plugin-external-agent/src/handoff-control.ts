@@ -6,12 +6,23 @@ export function handoffController(
   messaging: () => ReturnType<typeof conversationMessaging> | undefined,
 ) {
   return async (id: string, owner: string, workspaceId: string, paused: boolean) => {
-    const task = await manager.repository.get(id, owner, workspaceId);
-    manager.assertOwner(task);
-    if (task.origin === 'member') {
-      throw new Error('团队成员的交接由团队管理。');
-    }
-    const updated = await manager.repository.patch(id, { handoffsPaused: paused });
+    const updated = await manager.repository.mutateOwned(id, owner, workspaceId, async (task) => {
+      manager.assertOwner(task);
+      if (task.origin === 'member') {
+        throw new Error('团队成员的交接由团队管理。');
+      }
+      const next = {
+        ...task,
+        handoffsPaused: paused,
+        updatedAt: Date.now(),
+        revision: task.revision + 1,
+      };
+      return manager.repository.save(next, {
+        kind: 'state',
+        at: next.updatedAt,
+        data: next,
+      });
+    });
     if (!paused) {
       const instructions = new Set(
         (updated.handoffs ?? [])

@@ -168,6 +168,17 @@ export class TaskRepository {
     };
     return locked(0);
   }
+  public async mutateOwned(
+    id: string,
+    owner: string,
+    workspaceId: string,
+    update: (task: ExternalTask) => Promise<ExternalTask>,
+  ): Promise<ExternalTask> {
+    return this.mutate(id, async (task) => {
+      this.assertScope(task, owner, workspaceId);
+      return update(task);
+    });
+  }
   public async patch(id: string, patch: Partial<ExternalTask>): Promise<ExternalTask> {
     return this.mutate(id, async (task) => {
       const next = { ...task, ...patch, updatedAt: Date.now(), revision: task.revision + 1 };

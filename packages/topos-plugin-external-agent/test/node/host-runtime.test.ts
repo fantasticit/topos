@@ -173,3 +173,25 @@ it('Host facade 的差异审阅保留任务身份并进入 manager 原子入口'
     await rig.cleanup();
   }
 });
+
+it('续接暂停写入在任务锁内复验当前 manager 所有权', async () => {
+  const rig = await fixture();
+  try {
+    await rig.runtime.ready;
+    const task = await rig.runtime.manager.dispatch(request, async () => false);
+    vi.spyOn(rig.runtime.manager, 'assertOwner').mockImplementation(() => {
+      throw new Error('manager ownership changed');
+    });
+
+    const facade = createExternalHostFacade(rig.runtime);
+    await expect(facade.setContinuationPaused(task.id, 'owner', 'workspace', true)).rejects.toThrow(
+      'manager ownership changed',
+    );
+    expect(await rig.runtime.manager.repository.get(task.id)).not.toHaveProperty(
+      'continuationPaused',
+    );
+  } finally {
+    await rig.runtime.close();
+    await rig.cleanup();
+  }
+});

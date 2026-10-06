@@ -37,6 +37,10 @@ describe('外部 Agent 插件入口', () => {
       ['control', 'external-agent.cancel'],
       ['control', 'external-agent.diff'],
       ['control', 'external-agent.merge'],
+      ['control', 'external-agent.read-conversation'],
+      ['control', 'external-agent.resume-pending'],
+      ['control', 'external-agent.handoffs-pause'],
+      ['control', 'external-agent.continuation-pause'],
       ['control', 'external-agent.check'],
       ['cli-command', 'external-agent'],
     ]);

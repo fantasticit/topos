@@ -25,6 +25,10 @@ const METHODS = [
   'external-agent.cancel',
   'external-agent.diff',
   'external-agent.merge',
+  'external-agent.read-conversation',
+  'external-agent.resume-pending',
+  'external-agent.handoffs-pause',
+  'external-agent.continuation-pause',
   'external-agent.check',
 ] as const;
 
@@ -200,7 +204,7 @@ describe('External Agent 配置控制面装配', () => {
     );
     await withHost(async (host) => {
       expect(
-        await pluginCall(host, 'external-agent.diff', {
+        await pluginCall(host, 'external-agent.read-conversation', {
           sessionId: 'owner',
           workspaceId: 'workspace-a',
           taskId: 'task-a',
@@ -214,10 +218,11 @@ describe('External Agent 配置控制面装配', () => {
     await plugins.host.revoke();
     await withHost(async (host) => {
       expect(
-        await pluginCall(host, 'external-agent.cancel', {
+        await pluginCall(host, 'external-agent.continuation-pause', {
           sessionId: 'owner',
           workspaceId: 'workspace-a',
           taskId: 'task-a',
+          paused: true,
         }),
       ).toMatchObject({
         error: { code: -32000, data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },

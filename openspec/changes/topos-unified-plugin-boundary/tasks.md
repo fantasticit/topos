@@ -82,6 +82,11 @@
         16 条、plugin-runtime 270 条与 Acceptance 2 条通过；绕过 readiness barrier 或删除 opt-in 判据的
         变异均精确红 1 条并已逐字节还原。订阅、授权、安装与持久 lifecycle 协调仍未全部完成，因此 3.5
         保持未完成。
+  - [x] `plugin.subscribe` 已建立平台 Slice A：manifest 支持缺省为冻结空数组的
+        `declares.topics`，拒绝空或重复标识；Node API 提供 `topos.platform-topic.v1`
+        的游标事件流与用户作用域自述；runtime 以 `topic:<id>` 完成声明/注册对账。
+        本切片尚未实现连接 broker、背压/ACK、取消、App bridge，也不代表任何插件
+        monitor 已迁移，因此 3.5 保持未完成。
 - [ ] 3.6 实现禁用排空语义：先递增 generation/epoch 让旧句柄失效，再按 deadline 等待或取消；超时进入 `disabled-with-leaks`/`outcome-unknown`，不得无限等待。
 - [ ] 3.7 实现插件错误隔离和结构化诊断，单个插件失败不得阻止无依赖插件启动。
 - [ ] 3.8 保证进入模型的插件内容先写会话事实再投影；不得由 host 临时拼接不可重建文本。
@@ -660,6 +665,16 @@
         运行中错误优先级、停用/撤销及旧 RPC `UNKNOWN_METHOD`。Host 其余 5 个专用方法与
         runtime/展示仍待迁出，故 7.11 保持未完成。手工删除 queued 状态闸精确红 1 条，令关闭不再等待
         review done 精确红 2 条；两处均逐字节还原并以 SHA-256 核对。
+  - [x] `external-agent.read-conversation/resume-pending/handoffs-pause/continuation-pause`
+        已同片迁入同一个 user-scoped task control：四者在 runtime recovery、任务归属读取与 facade
+        异步调用后复验 scope epoch 与 facade identity；对话补读保留 `messageId/afterSeq/afterId/offset`
+        的旧参数兼容和错误优先级，恢复待执行指令仍要求显式确认。`TaskRepository.mutateOwned` 把
+        owner + workspace 复验移入任务锁；交接暂停、续接暂停与恢复写入同时在锁内复验当前 manager
+        所有权，消除“锁外读取后裸 patch”的 TOCTOU。App 三个动作只经动态 owner 的 `plugin.call`，
+        Host 删除四条旧路由；真实任务 Wire 覆盖对话分页、两类暂停、已完成任务拒绝恢复、停用/撤销
+        和旧 RPC `UNKNOWN_METHOD`。Host 只剩 `external-agent.monitor` 一条专用方法，订阅迁移由
+        `plugin.subscribe` 后续切片完成，故 7.11 保持未完成。手工删除 `offset` 转发后控制用例精确红
+        1 条，逐字节还原并以 SHA-256 核对。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
 import { buildContextPacket } from '@/context-packet.js';
 import type { ProviderTurn } from '@/ports.js';
@@ -158,4 +158,38 @@ it('请求已发出但没有接收证据时暂停追加指令，不在未知结�
     release();
     await manager.dispose();
   }
+});
+
+it('恢复授权等待结束后在任务锁内复验当前 manager 所有权', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => false);
+  const instructionId = 'uncertain-instruction';
+  await manager.repository.patch(task.id, {
+    deliveryBlocked: true,
+    turns: [
+      {
+        id: instructionId,
+        text: 'UNKNOWN',
+        at: Date.now(),
+        input: { locator: 'input', bytes: 5 },
+        status: 'failed',
+      },
+    ],
+  });
+  vi.spyOn(manager, 'authorize').mockResolvedValue(true);
+  vi.spyOn(manager, 'next').mockResolvedValue(undefined);
+  let ownershipChecks = 0;
+  vi.spyOn(manager, 'assertOwner').mockImplementation(() => {
+    ownershipChecks++;
+    if (ownershipChecks > 1) {
+      throw new Error('manager ownership changed');
+    }
+  });
+
+  await expect(
+    resumeExternalDelivery(manager, task.id, 'owner', 'workspace', instructionId, async () => true),
+  ).rejects.toThrow('manager ownership changed');
+  expect((await manager.repository.get(task.id)).deliveryBlocked).toBe(true);
+  await manager.dispose();
 });

@@ -249,6 +249,84 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
       }),
     );
     expect(input.length).toBeGreaterThan(0);
+    const conversation = resultOf<{
+      readonly messages: readonly { readonly id: string; readonly text: string }[];
+    }>(
+      await callTaskControl('read-conversation', 'external-agent.read-conversation', {
+        sessionId: 'owner',
+        workspaceId: 'workspace',
+        taskId: completed.id,
+      }),
+    );
+    const conversationMessage = conversation.messages.find((message) => message.text.length > 1);
+    if (conversationMessage === undefined) {
+      throw new Error('真实外部任务未留下可补读的对话消息。');
+    }
+    expect(
+      resultOf<{ readonly messages: readonly { readonly id: string; readonly text: string }[] }>(
+        await callTaskControl('read-conversation-offset', 'external-agent.read-conversation', {
+          sessionId: 'owner',
+          workspaceId: 'workspace',
+          taskId: completed.id,
+          messageId: conversationMessage.id,
+          offset: 1,
+        }),
+      ).messages,
+    ).toEqual([
+      expect.objectContaining({
+        id: conversationMessage.id,
+        text: conversationMessage.text.slice(1),
+      }),
+    ]);
+    for (const [method, field] of [
+      ['external-agent.continuation-pause', 'continuationPaused'],
+      ['external-agent.handoffs-pause', 'handoffsPaused'],
+    ] as const) {
+      expect(
+        await callTaskControl(`invalid-${method}`, method, {
+          sessionId: 'owner',
+          workspaceId: 'workspace',
+          taskId: completed.id,
+          paused: 'true',
+        }),
+      ).toHaveProperty('error');
+      resultOf(
+        await callTaskControl(`pause-${method}`, method, {
+          sessionId: 'owner',
+          workspaceId: 'workspace',
+          taskId: completed.id,
+          paused: true,
+        }),
+      );
+      expect(await runtime.getTask(completed.id)).toMatchObject({ [field]: true });
+      resultOf(
+        await callTaskControl(`resume-${method}`, method, {
+          sessionId: 'owner',
+          workspaceId: 'workspace',
+          taskId: completed.id,
+          paused: false,
+        }),
+      );
+      expect(await runtime.getTask(completed.id)).toMatchObject({ [field]: false });
+    }
+    expect(
+      await callTaskControl('resume-without-confirmation', 'external-agent.resume-pending', {
+        sessionId: 'owner',
+        workspaceId: 'workspace',
+        taskId: completed.id,
+        instructionId,
+      }),
+    ).toHaveProperty('error');
+    expect(
+      await callTaskControl('resume-completed', 'external-agent.resume-pending', {
+        sessionId: 'owner',
+        workspaceId: 'workspace',
+        taskId: completed.id,
+        instructionId,
+        confirmed: true,
+      }),
+    ).toHaveProperty('error');
+    expect(await runtime.getTask(completed.id)).toMatchObject({ status: 'completed', queue: [] });
     for (const [id, params] of [
       [
         'wrong-session',
@@ -283,6 +361,10 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
       'external-agent.cancel',
       'external-agent.diff',
       'external-agent.merge',
+      'external-agent.read-conversation',
+      'external-agent.resume-pending',
+      'external-agent.handoffs-pause',
+      'external-agent.continuation-pause',
     ]) {
       expect(
         await dispatchControl(host, {

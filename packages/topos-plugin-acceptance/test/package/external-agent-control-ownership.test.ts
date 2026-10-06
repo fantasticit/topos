@@ -19,6 +19,10 @@ const METHODS = [
   'external-agent.cancel',
   'external-agent.diff',
   'external-agent.merge',
+  'external-agent.read-conversation',
+  'external-agent.resume-pending',
+  'external-agent.handoffs-pause',
+  'external-agent.continuation-pause',
 ] as const;
 
 describe('External Agent 配置 control 所有权', () => {

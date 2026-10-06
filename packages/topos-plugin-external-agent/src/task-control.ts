@@ -15,6 +15,10 @@ export const EXTERNAL_AGENT_TASK_CONTROL_METHODS = [
   'external-agent.cancel',
   'external-agent.diff',
   'external-agent.merge',
+  'external-agent.read-conversation',
+  'external-agent.resume-pending',
+  'external-agent.handoffs-pause',
+  'external-agent.continuation-pause',
 ] as const;
 
 type ExternalTaskControlRuntime = Pick<
@@ -27,6 +31,10 @@ type ExternalTaskControlRuntime = Pick<
   | 'cancelTask'
   | 'diffTask'
   | 'mergeTask'
+  | 'readConversation'
+  | 'resumePending'
+  | 'setHandoffsPaused'
+  | 'setContinuationPaused'
 >;
 type RuntimeForScope = (scope: PluginDataScopeHandle) => ExternalTaskControlRuntime | undefined;
 
@@ -110,6 +118,60 @@ async function handleTaskChange(
   return merged;
 }
 
+function conversationRequest(params: Record<string, unknown>) {
+  return {
+    ...(typeof params.messageId === 'string' ? { id: params.messageId } : {}),
+    ...(typeof params.afterSeq === 'number' ? { afterSeq: params.afterSeq } : {}),
+    ...(typeof params.afterId === 'string' ? { afterId: params.afterId } : {}),
+    ...(typeof params.offset === 'number' ? { offset: params.offset } : {}),
+  };
+}
+
+async function handleTaskDelivery(
+  method: string,
+  params: Record<string, unknown>,
+  identity: { readonly taskId: string; readonly sessionId: string; readonly workspaceId: string },
+  scope: PluginDataScopeHandle,
+  runtime: ExternalTaskControlRuntime,
+  runtimeForScope: RuntimeForScope,
+): Promise<unknown> {
+  const { taskId, sessionId, workspaceId } = identity;
+  let result: unknown;
+  if (method === 'external-agent.read-conversation') {
+    result = await runtime.readConversation(
+      taskId,
+      sessionId,
+      workspaceId,
+      conversationRequest(params),
+    );
+  } else if (method === 'external-agent.resume-pending') {
+    if (params.confirmed !== true) {
+      throw new Error('请先核对执行结果，再确认继续尚未执行的指令。');
+    }
+    result = await runtime.resumePending(
+      taskId,
+      sessionId,
+      workspaceId,
+      requiredString(params, 'instructionId'),
+    );
+  } else {
+    if (typeof params.paused !== 'boolean') {
+      throw new Error(
+        method === 'external-agent.handoffs-pause'
+          ? '请指定是否暂停自动交接。'
+          : '请指定是否暂停自动续接。',
+      );
+    }
+    const change =
+      method === 'external-agent.handoffs-pause'
+        ? runtime.setHandoffsPaused
+        : runtime.setContinuationPaused;
+    result = await change(taskId, sessionId, workspaceId, params.paused);
+  }
+  assertRuntimeCurrent(scope, runtime, runtimeForScope);
+  return result;
+}
+
 export function createExternalTaskControl(runtimeForScope: RuntimeForScope) {
   return controlContribution(
     EXTERNAL_AGENT_TASK_CONTROL_METHODS,
@@ -150,6 +212,21 @@ export function createExternalTaskControl(runtimeForScope: RuntimeForScope) {
             params,
             { taskId, sessionId, workspaceId },
             task.status,
+            scope,
+            runtime,
+            runtimeForScope,
+          );
+        }
+        if (
+          method === 'external-agent.read-conversation' ||
+          method === 'external-agent.resume-pending' ||
+          method === 'external-agent.handoffs-pause' ||
+          method === 'external-agent.continuation-pause'
+        ) {
+          return handleTaskDelivery(
+            method,
+            params,
+            { taskId, sessionId, workspaceId },
             scope,
             runtime,
             runtimeForScope,

@@ -31,6 +31,7 @@ function manifest(
       tools: [],
       prompts: [],
       controls: [],
+      topics: [],
       surfaces: [],
       appActions: [],
       catalogs: [],

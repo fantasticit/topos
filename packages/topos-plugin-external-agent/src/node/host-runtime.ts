@@ -190,8 +190,6 @@ export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
       runtime.manager.repository.list(...args),
     getTask: (...args: Parameters<typeof runtime.manager.repository.get>) =>
       runtime.manager.repository.get(...args),
-    patchTask: (...args: Parameters<typeof runtime.manager.repository.patch>) =>
-      runtime.manager.repository.patch(...args),
     readTaskInput: (...args: Parameters<typeof runtime.manager.options.journal.text>) =>
       runtime.manager.options.journal.text(...args),
     readTaskLog: (...args: Parameters<typeof runtime.manager.options.journal.read>) =>
@@ -210,6 +208,32 @@ export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
       runtime.manager.merge(...args),
     setHandoffsPaused: (...args: Parameters<typeof runtime.setHandoffsPaused>) =>
       runtime.setHandoffsPaused(...args),
+    setContinuationPaused(
+      taskId: string,
+      ownerSessionId: string,
+      workspaceId: string,
+      paused: boolean,
+    ) {
+      return runtime.manager.repository.mutateOwned(
+        taskId,
+        ownerSessionId,
+        workspaceId,
+        async (task) => {
+          runtime.manager.assertOwner(task);
+          const next = {
+            ...task,
+            continuationPaused: paused,
+            updatedAt: Date.now(),
+            revision: task.revision + 1,
+          };
+          return runtime.manager.repository.save(next, {
+            kind: 'state',
+            at: next.updatedAt,
+            data: next,
+          });
+        },
+      );
+    },
     resumePending(
       taskId: string,
       ownerSessionId: string,

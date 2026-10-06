@@ -79,6 +79,52 @@ describe('统一插件清单', () => {
       activationDescription: '更改立即生效。',
     });
     expect(parsed.declares.cliCommands).toEqual([]);
+    expect(parsed.declares.topics).toEqual([]);
+    expect(Object.isFrozen(parsed.declares.topics)).toBe(true);
+  });
+
+  it('订阅主题只允许非空且唯一的稳定标识', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          topics: ['tasks.changed', 'tasks.progress'],
+          surfaces: [],
+          appActions: [],
+          events: [],
+          interceptors: [],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      }),
+    );
+
+    expect(parsed.declares.topics).toEqual(['tasks.changed', 'tasks.progress']);
+
+    for (const topics of [[''], ['tasks.changed', 'tasks.changed']]) {
+      expect(() =>
+        parseToposPluginManifest(
+          manifest({
+            declares: {
+              tools: [],
+              prompts: [],
+              controls: [],
+              topics,
+              surfaces: [],
+              appActions: [],
+              events: [],
+              interceptors: [],
+              backgroundServices: [],
+              providedSlots: [],
+              consumedSlots: [],
+            },
+          }),
+        ),
+      ).toThrowError(PluginManifestError);
+    }
   });
 
   it('命令行入口只声明稳定命令名与展示信息，不把宿主处理器写进清单', () => {

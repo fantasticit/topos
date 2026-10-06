@@ -134,6 +134,7 @@ export interface PluginContributionDeclarations {
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
   readonly controls: readonly string[];
+  readonly topics?: readonly string[] | undefined;
   readonly surfaces: readonly PluginSurfaceDeclaration[];
   readonly appActions: readonly unknown[];
   readonly catalogs?: readonly PluginCatalogDeclaration[] | undefined;

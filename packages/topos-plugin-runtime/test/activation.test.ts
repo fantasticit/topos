@@ -482,6 +482,41 @@ describe('插件激活事务', () => {
     await activation.revoke();
   });
 
+  it('订阅主题贡献必须与清单声明对账', async () => {
+    const topicManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        topics: ['tasks.changed'],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: topicManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('topic', 'tasks.changed', {
+          api: 'topos.platform-topic.v1',
+          subscribe: async function* () {},
+        });
+      },
+    });
+
+    expect(activation.missingDeclarations).toEqual([]);
+    await activation.revoke();
+
+    await expect(
+      activatePlugin({
+        manifest: topicManifest,
+        generation: 1,
+        activate(registrar) {
+          registrar.register('topic', 'tasks.undeclared', {});
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'PLUGIN_UNDECLARED' });
+  });
+
   it('后续注册失败时按逆序撤销本次已登记的贡献', async () => {
     const order: string[] = [];
 

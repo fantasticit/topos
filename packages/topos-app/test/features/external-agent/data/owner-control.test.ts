@@ -19,6 +19,9 @@ const METHODS = [
   'external-agent.diff',
   'external-agent.merge',
   'external-agent.cancel',
+  'external-agent.handoffs-pause',
+  'external-agent.continuation-pause',
+  'external-agent.resume-pending',
 ] as const;
 
 describe('外部 Agent 控制面由动态 owner 提供', () => {
@@ -66,6 +69,9 @@ describe('外部 Agent 控制面由动态 owner 提供', () => {
     await expect(port.diff('session', 'task', 'main')).resolves.toEqual({});
     await expect(port.merge('session', 'task', 'review', 'main')).resolves.toEqual({});
     await expect(port.cancel('session', 'task')).resolves.toBeUndefined();
+    await expect(port.pauseHandoffs?.('session', 'task', true)).resolves.toBeUndefined();
+    await expect(port.pauseContinuation?.('session', 'task', false)).resolves.toBeUndefined();
+    await expect(port.resumePending?.('session', 'task', 'instruction')).resolves.toBeUndefined();
 
     expect(call.mock.calls.filter(([method]) => method === 'plugin.list')).toHaveLength(1);
     expect(
@@ -108,6 +114,17 @@ describe('外部 Agent 控制面由动态 owner 提供', () => {
         sessionId: 'session',
         taskId: 'task',
         instructionId: 'instruction',
+      },
+    });
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: OWNER,
+      method: 'external-agent.resume-pending',
+      params: {
+        workspaceId: 'workspace',
+        sessionId: 'session',
+        taskId: 'task',
+        instructionId: 'instruction',
+        confirmed: true,
       },
     });
   });

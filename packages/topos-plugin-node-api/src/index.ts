@@ -34,6 +34,7 @@ export * from './run-contribution.js';
 export * from './process-supervisor.js';
 export * from './model-binding-access.js';
 export * from './owner-bound-model-tool.js';
+export * from './topic-contribution.js';
 export type {
   PluginDiagnosticsAccess,
   PluginDiagnosticsSessionIndex,
@@ -502,7 +503,7 @@ export interface PluginControlContext {
   readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
   readonly nativeReveal?: PluginNativeRevealAccess | undefined;
   readonly htmlPreview?: PluginHtmlPreviewAccess | undefined;
-  /** control 显式申请后，宿主注入与 owner lifecycle 同代的用户作用域句柄。 */
+  /** 贡献显式申请后，宿主注入与 owner lifecycle 同代的用户作用域句柄。 */
   readonly userScope?: PluginDataScopeHandle | undefined;
 }
 

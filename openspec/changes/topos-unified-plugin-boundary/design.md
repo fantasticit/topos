@@ -550,6 +550,12 @@ plugin.subscribe   { pluginId, topic, cursor? }
 - 停用、draining、依赖缺失分别返回稳定错误码；
 - 订阅带有界游标、背压与取消，不允许插件持有裸 WebSocket。
 
+订阅平台的静态基础与 broker 实现分层：manifest 以 `declares.topics` 列出非空、
+不重复的主题标识；受信 Node 入口以 `topos.platform-topic.v1` 贡献按游标交付的
+`AsyncIterable`，可显式申请用户作用域。激活事务对 `topic:<id>` 执行声明/注册对账。
+这一层只建立通用契约与所有权边界；连接绑定、游标上界、ACK 背压、取消和 App bridge
+必须由后续 broker 切片完成，不得从基础契约推导某个插件的 monitor 已迁移。
+
 app 不再为 wiki、automation、team、MCP 等各建一套 host command 文件。
 
 Memory 控制方法已按这条边界由插件注册，App 只经目录发现所有者并调用 `plugin.call`，Host 不再保留

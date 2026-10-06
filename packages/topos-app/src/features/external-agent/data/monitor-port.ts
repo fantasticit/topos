@@ -74,13 +74,23 @@ export function monitorPort(bridge: HostBridge, workspaceId?: string): Partial<E
       await callPluginControl(bridge, 'external-agent.context-policy', { policy });
     },
     async pauseHandoffs(sessionId, taskId, paused) {
-      await call('external-agent.handoffs-pause', { ...scope, sessionId, taskId, paused });
+      await callPluginControl(bridge, 'external-agent.handoffs-pause', {
+        ...scope,
+        sessionId,
+        taskId,
+        paused,
+      });
     },
     async pauseContinuation(sessionId, taskId, paused) {
-      await call('external-agent.continuation-pause', { ...scope, sessionId, taskId, paused });
+      await callPluginControl(bridge, 'external-agent.continuation-pause', {
+        ...scope,
+        sessionId,
+        taskId,
+        paused,
+      });
     },
     async resumePending(sessionId, taskId, instructionId) {
-      await call('external-agent.resume-pending', {
+      await callPluginControl(bridge, 'external-agent.resume-pending', {
         ...scope,
         sessionId,
         taskId,
