@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import type { EventStore } from '@topos/core';
 import {
   parseSignedLegacyOwnershipProof,
   type SignedLegacyOwnershipProof,
@@ -8,9 +9,11 @@ import {
 
 import { parseBundledPluginCatalog } from './bundled-catalog.js';
 import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
+import { bootstrapPlatformLegacyOwnershipAuthority } from './legacy-ownership-authority.js';
 import { reconcileLegacyOwnershipManifest } from './legacy-compat-reconciliation.js';
 import {
   assertLegacyOwnershipRegistry,
+  type LegacyOwnershipProofImported,
   type LegacyOwnershipRegistry,
 } from './legacy-ownership-registry.js';
 import {
@@ -28,9 +31,15 @@ export interface FilesystemPluginRuntimeHostOptions extends Omit<
   readonly bundledRoot?: string;
   readonly installedRoot?: string;
   readonly installedObjectRoot?: string;
-  readonly legacyOwnership?: {
-    readonly registry: LegacyOwnershipRegistry;
-  };
+  readonly legacyOwnership?:
+    | {
+        readonly registry: LegacyOwnershipRegistry;
+        readonly store?: never;
+      }
+    | {
+        readonly registry?: never;
+        readonly store: EventStore<LegacyOwnershipProofImported>;
+      };
 }
 
 async function optionalFile(file: string): Promise<Buffer | undefined> {
@@ -100,20 +109,30 @@ function ownershipBlocksOf(
 export async function startFilesystemPluginRuntimeHost(
   options: FilesystemPluginRuntimeHostOptions,
 ): Promise<PluginRuntimeHost> {
-  if (options.legacyOwnership !== undefined) {
+  let registry: LegacyOwnershipRegistry | undefined;
+  let releaseAlreadyImported = false;
+  if (options.legacyOwnership !== undefined && 'store' in options.legacyOwnership) {
+    if (options.bundledRoot === undefined) {
+      throw new Error('平台历史所有权 store 需要 bundledRoot 提供发行信任资产。');
+    }
+    const authority = await bootstrapPlatformLegacyOwnershipAuthority({
+      compatRoot: path.join(options.bundledRoot, 'compat'),
+      store: options.legacyOwnership.store,
+    });
+    registry = authority?.registry;
+    releaseAlreadyImported = authority !== undefined;
+  } else if (options.legacyOwnership !== undefined) {
     assertLegacyOwnershipRegistry(options.legacyOwnership.registry);
+    registry = options.legacyOwnership.registry;
   }
-  let ownership =
-    options.legacyOwnership === undefined
-      ? undefined
-      : await options.legacyOwnership.registry.snapshot();
+  let ownership = registry === undefined ? undefined : await registry.snapshot();
   const bootstrapOwnership = async (): Promise<void> => {
-    if (options.legacyOwnership === undefined) {
+    if (registry === undefined || releaseAlreadyImported) {
       return;
     }
     const releaseProof = await releaseProofOf(options.bundledRoot);
     if (releaseProof !== undefined) {
-      ownership = await options.legacyOwnership.registry.import(releaseProof);
+      ownership = await registry.import(releaseProof);
     }
   };
   const bundled =
@@ -161,9 +180,7 @@ export async function startFilesystemPluginRuntimeHost(
         ? {}
         : { allowInstalledOverride: options.allowInstalledOverride }),
       ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
-      ...(options.legacyOwnership === undefined
-        ? {}
-        : { [VERIFIED_LEGACY_COMPAT_AUTHORITY]: true as const }),
+      ...(registry === undefined ? {} : { [VERIFIED_LEGACY_COMPAT_AUTHORITY]: true as const }),
       beforeInstalledDiscovery: async () => {
         await bootstrapOwnership();
         await options.beforeInstalledDiscovery?.();

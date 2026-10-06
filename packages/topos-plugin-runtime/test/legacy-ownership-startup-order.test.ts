@@ -92,6 +92,79 @@ describe('历史所有权启动顺序', () => {
     expect(bootstrap).toHaveBeenCalledTimes(1);
   });
 
+  it('平台 store 路径从 bundled 三件套建 authority，并在 installed discovery 前持久导入 proof', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-ownership-store-wire-'));
+    const bundledRoot = path.join(root, 'bundled');
+    const compatRoot = path.join(bundledRoot, 'compat');
+    const installedRoot = path.join(root, 'installed');
+    await mkdir(compatRoot, { recursive: true });
+    await mkdir(path.join(installedRoot, 'broken'), { recursive: true });
+    await writeFile(
+      path.join(bundledRoot, 'plugin-catalog.json'),
+      JSON.stringify({ version: 1, profile: 'fixture', entries: [] }),
+    );
+    await writeFile(path.join(installedRoot, 'broken', 'package.json'), '{not-json');
+    const keys = generateKeyPairSync('ed25519');
+    const keyId = 'release-store-wire';
+    const payload = generateLegacyOwnershipCatalogPayload({
+      issuer: 'topos-release',
+      claims: [
+        {
+          kind: 'event',
+          id: 'legacy.store-wire.event',
+          owner: { kind: 'plugin', pluginId: '@fixture/store-wire' },
+          compatVersion: '1.0.0',
+          compatDigest: `sha256:${'d'.repeat(64)}`,
+        },
+      ],
+    });
+    await Promise.all([
+      writeFile(path.join(compatRoot, 'legacy-ownership-catalog.json'), payload),
+      writeFile(
+        path.join(compatRoot, 'legacy-ownership-catalog.sig.json'),
+        JSON.stringify({
+          algorithm: 'Ed25519',
+          keyId,
+          signatureBase64url: sign(null, Buffer.from(payload), keys.privateKey).toString(
+            'base64url',
+          ),
+        }),
+      ),
+      writeFile(
+        path.join(compatRoot, 'legacy-ownership-trust-keys.json'),
+        JSON.stringify({
+          schema: 'topos.legacy-ownership-trust-keys',
+          version: 1,
+          keys: [
+            {
+              keyId,
+              algorithm: 'Ed25519',
+              publicKeyPem: keys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+            },
+          ],
+        }),
+      ),
+    ]);
+    const process = createProcessContext({ home: path.join(root, 'home') });
+    const store = process.storage.createEventStore<LegacyOwnershipProofImported>(
+      path.join(process.layout.user('local').security, 'legacy-ownership'),
+    );
+
+    const runtime = await startFilesystemPluginRuntimeHost({
+      bundledRoot,
+      installedRoot,
+      legacyOwnership: { store },
+    });
+
+    expect(await store.lastSeq('claims-v1')).toBe(1);
+    expect(runtime.catalog).toEqual([]);
+    expect(runtime.diagnostics).toEqual([
+      expect.objectContaining({ code: 'PLUGIN_MANIFEST_INVALID' }),
+    ]);
+    await runtime.revoke();
+    process.dispose();
+  });
+
   it('未配置 legacy ownership 权威面时公共 catalog 不暴露 compat loader', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'topos-ownership-absent-'));
     const installedRoot = path.join(root, 'installed');
