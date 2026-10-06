@@ -128,7 +128,10 @@ function rebaseExtension(
 
 function rebaseEvent(event: SessionEvent, mapping: ReadonlyMap<number, number>): SessionEvent {
   if (event.type === 'compaction.summary') {
-    return fail('压缩替换边界尚未支持重基准化。');
+    return {
+      ...event,
+      replacesThroughSeq: mappedSeq(mapping, event.replacesThroughSeq, '压缩替换边界'),
+    };
   }
   return event.type === 'extension' ? rebaseExtension(event, mapping) : event;
 }
