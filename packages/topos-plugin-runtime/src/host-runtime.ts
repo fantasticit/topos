@@ -28,6 +28,7 @@ import {
   discoverInstalledPluginsWithCompatAuthority,
 } from './installed-discovery.js';
 import { registerStaticExpertPackageMigrations } from './expert-package-migrations.js';
+import { assertLegacyCliCompatibilityDeclarations } from './legacy-cli-compatibilities.js';
 import type {
   PluginPreActivationBlock,
   PluginRuntimeCatalogEntry,
@@ -403,6 +404,14 @@ function selectCandidates(
   });
 }
 
+function registerStaticCompatibilities(
+  registry: PluginContributionRegistry,
+  candidates: readonly PluginCandidate[],
+): () => void {
+  assertLegacyCliCompatibilityDeclarations(candidates);
+  return registerStaticExpertPackageMigrations(registry, candidates);
+}
+
 export async function startPluginRuntimeHost(
   options: PluginRuntimeHostOptions,
 ): Promise<PluginRuntimeHost> {
@@ -461,7 +470,7 @@ export async function startPluginRuntimeHost(
   for (const candidate of selection.candidates) {
     registry.declareManifest(candidate.manifest);
   }
-  const revokeCompatibility = registerStaticExpertPackageMigrations(registry, selection.candidates);
+  const revokeCompatibility = registerStaticCompatibilities(registry, selection.candidates);
   const pipeline = await activateCandidates(active, { contributionSink: registry });
   const control = new RuntimeActivationControl(
     selection.candidates,

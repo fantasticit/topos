@@ -313,6 +313,18 @@ export function cliCommandContribution(
   return Object.freeze(contribution);
 }
 
+/** 随 owner 行为激活的旧 CLI 兼容贡献；claim 只判断这次 argv 是否属于该所有者。 */
+export interface PluginLegacyCliCompatibilityContribution {
+  claim(context: PluginCliCommandContext): boolean | Promise<boolean>;
+  execute(context: PluginCliCommandContext): number | Promise<number>;
+}
+
+export function legacyCliCompatibilityContribution(
+  contribution: PluginLegacyCliCompatibilityContribution,
+): PluginLegacyCliCompatibilityContribution {
+  return Object.freeze(contribution);
+}
+
 export const PLUGIN_EXTENSION_SLOTS_CONFIG_KEY = 'topos.platform.extension-slots';
 export const PLUGIN_CLIENT_APPEARANCE_CONFIG_KEY = 'topos.platform.client-appearance';
 export const PLUGIN_CATALOG_CHANGE_CONFIG_KEY = 'topos.platform.catalog-change';

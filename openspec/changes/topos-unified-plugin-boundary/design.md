@@ -379,6 +379,7 @@ draining 有部署策略给出的硬 deadline。开始 draining 时，host 先�
 | app effect                    | host 侧插件         | 连接作用域 AppEffectPort         | generation 失效后拒绝；持久状态可重放                                     |
 | diagnostic target             | 插件                | 通用诊断导出                     | 失败只影响本目标并留原因                                                  |
 | CLI command                   | 插件                | CLI 通用命令目录                 | 只从已启用且已注册贡献生成 argv/help/分派；停用后立即消失                 |
+| legacy CLI compatibility      | 静态 alias + 插件   | CLI 可选兼容 overlay             | 静态声明只认领命令；行为随 owner generation 激活与撤销                    |
 | plugin service/slot           | 提供方插件          | 消费方插件                       | 提供方先启后停，按依赖逆序释放                                            |
 | process supervisor capability | host 组合根         | MCP/external-agent/pet companion | scope 结束按句柄终止；stdio、信号、健康与取消身份无关；不复用 exec.runner |
 
@@ -395,6 +396,14 @@ draining 有部署策略给出的硬 deadline。开始 draining 时，host 先�
 
 平台原语集合可以演进，但**新增插件不得通过扩大原语集合落地**。评审必须先回答“为什么现有原语
 表达不了”，不能因为组合根里写一条 import 更快就开新旁路。
+
+旧 CLI 兼容是可选 overlay，不是平台 `run` 的替代实现。manifest 只声明 inert alias：协议版本、顶层
+命令、`--` 前精确 raw token 的触发选项与退役版本；它不声明也不加载独立 executable entry。真正的
+`claim/execute` 只能由同一 owner 的正常 `runtime.entry` 激活并注册，调用前后都复验精确
+`{id, version, generation}` 与贡献记录。owner disabled、failed、blocked、revoked 或协议不兼容时，
+显式 alias 只返回 unavailable，动态 claim 不参与；静态 alias 重叠则在任何 owner 激活前整体拒绝。
+零插件或零 alias 时，平台原生 `run` 仍完整工作，因此该 overlay 走“零插件完整平台职责”分支，绝不
+引入默认 provider 或具体插件回退。
 
 新增原语还必须通过“非插件性”审查：零插件时仍是完整平台职责，或已有两个独立真实生产消费者；
 测试 fixture 不算消费者。`appearance` 属于 app 自身的用户主题引擎，notification 属于浏览器/操作

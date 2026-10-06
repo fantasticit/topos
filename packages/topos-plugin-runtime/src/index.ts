@@ -158,6 +158,11 @@ export {
   type MaterializedPluginModelBindingSlots,
 } from './model-binding-slots.js';
 export {
+  assertLegacyCliCompatibilityDeclarations,
+  dispatchLegacyPluginCliCompatibility,
+  type LegacyCliCompatibilityDeclarationSource,
+} from './legacy-cli-compatibilities.js';
+export {
   materializePluginRunPlatformNeeds,
   type MaterializedPluginRunPlatformNeeds,
 } from './run-platform-needs.js';

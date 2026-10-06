@@ -30,6 +30,34 @@ CLI 与桌面 host SHALL 只选择插件来源、提供平台接缝并执行部�
 - **AND** SHALL NOT 注册任何插件工具、RPC、后台服务或领域事件 projector
 - **AND** SHALL NOT 因缺少官方插件包而构建或启动失败
 
+### Requirement: 旧 CLI 兼容是 owner-scoped 可选 overlay
+
+旧 CLI 静态 alias SHALL 只声明命令、`--` 前精确 raw-token 触发选项与退役版本，不得含独立行为入口。
+`claim` 与 `execute` SHALL 只由同一 owner 的正常 runtime activation 注册，并在调用前后复验精确
+`{id, version, generation}`。零插件或零 alias 时，平台原生 `run` SHALL 保持完整可用。
+
+#### Scenario: owner 不可用
+
+- **GIVEN** 静态 alias 的 owner disabled、failed、blocked、revoked 或协议不兼容
+- **WHEN** 用户提交显式 alias 或可能由动态 claim 识别的调用
+- **THEN** 平台 SHALL NOT 加载或调用该 owner 的 `claim` 或 `execute`
+- **AND** 显式 alias SHALL 返回稳定 unavailable
+- **AND** 动态调用 SHALL 继续由平台原生命令处理，不得回退到主模型模拟 owner 行为
+
+#### Scenario: owner 在调用中换代
+
+- **GIVEN** 唯一活跃 owner 开始 `claim` 或 `execute`
+- **WHEN** 其 generation 在异步调用返回前进入 draining、被撤销或被替换
+- **THEN** 本次调用 SHALL fail-closed
+- **AND** SHALL NOT 把旧 generation 的 claim 或退出码作为当前结果
+
+#### Scenario: 静态 alias 冲突
+
+- **GIVEN** 两个 manifest 对同一命令声明重叠的精确 trigger token
+- **WHEN** 宿主建立插件目录
+- **THEN** 宿主 SHALL 在执行任一 owner 代码前整体拒绝该目录
+- **AND** SHALL NOT 先注册或执行任一 claimant
+
 ### Requirement: 工作区脚手架不得创建无 owner 资产
 
 CLI 的工作区初始化脚手架 SHALL 只创建当前宿主能够交付且后续能够发现的样例资产。脚手架范围与

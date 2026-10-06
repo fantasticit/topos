@@ -153,6 +153,45 @@ describe('统一插件清单', () => {
     expect(parsed.protocol).toEqual({ major: 1, minor: 1 });
   });
 
+  it('旧命令行 alias 声明精确命令、触发参数与退役版本', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        protocol: '1.2',
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [],
+          appActions: [],
+          legacyCliCompatibilities: [
+            {
+              id: 'legacy-run',
+              version: 1,
+              command: 'run',
+              triggerOptions: ['--fixture-profile', '--fixture-root', '--approve-fixture-task'],
+              removeIn: '2.0.0',
+            },
+          ],
+          events: [],
+          interceptors: [],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      }),
+    );
+
+    expect(parsed.declares.legacyCliCompatibilities).toEqual([
+      {
+        id: 'legacy-run',
+        version: 1,
+        command: 'run',
+        triggerOptions: ['--fixture-profile', '--fixture-root', '--approve-fixture-task'],
+        removeIn: '2.0.0',
+      },
+    ]);
+  });
+
   it('诊断目标只声明稳定标识，实现留在受信入口', () => {
     const parsed = parseToposPluginManifest(
       manifest({

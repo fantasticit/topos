@@ -436,6 +436,50 @@ describe('插件激活事务', () => {
     await activation.revoke();
   });
 
+  it('旧 CLI 行为贡献必须与静态 alias 声明对账', async () => {
+    const compatibilityManifest: ToposPluginManifest = {
+      ...manifest,
+      protocol: { major: 1, minor: 2 },
+      declares: {
+        ...manifest.declares,
+        tools: [],
+        prompts: [],
+        legacyCliCompatibilities: [
+          {
+            id: 'legacy-run',
+            version: 1,
+            command: 'run',
+            triggerOptions: ['--fixture-agent'],
+            removeIn: '2.0.0',
+          },
+        ],
+      },
+    };
+    const activation = await activatePlugin({
+      manifest: compatibilityManifest,
+      generation: 1,
+      activate(registrar) {
+        registrar.register('legacy-cli-compatibility', 'legacy-run', {
+          claim: () => true,
+          execute: () => 0,
+        });
+      },
+    });
+
+    expect(activation.missingDeclarations).toEqual([]);
+    await activation.revoke();
+
+    await expect(
+      activatePlugin({
+        manifest,
+        generation: 1,
+        activate(registrar) {
+          registrar.register('legacy-cli-compatibility', 'legacy-run', {});
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'PLUGIN_UNDECLARED' });
+  });
+
   it('只接受清单声明过的诊断贡献', async () => {
     const diagnosticManifest: ToposPluginManifest = {
       ...manifest,
