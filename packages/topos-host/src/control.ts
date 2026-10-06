@@ -58,11 +58,7 @@ import { browseDirectoriesFor } from './directory-browse.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
-import {
-  EXTERNAL_AGENT_METHODS,
-  handleExternalAgent,
-  externalSelectionOf,
-} from './external-agent-rpc.js';
+import { externalSelectionOf } from './external-agent-rpc.js';
 import { externalQueueControl } from './external-agent-queue.js';
 import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
@@ -357,7 +353,6 @@ const METHODS: Record<string, MethodHandler> = {
    * 这里一行都不用改。
    */
   ...bindMethods(['capability.list', 'capability.set', 'capability.set-model'], handleCapability),
-  ...bindMethods(EXTERNAL_AGENT_METHODS, handleExternalAgent),
   ...bindMethods(SECURITY_METHODS, handleSecurity),
   /*
    * 可观测性四件套（`topos-observability` §8）。

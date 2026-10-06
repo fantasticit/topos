@@ -26,12 +26,6 @@ import { sessionPresentationOf } from './session-presentation.js';
 export type SessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
 
 export type AgentEnvelope =
-  | {
-      readonly type: 'external-monitor';
-      readonly workspaceId: string;
-      readonly epoch: string;
-      readonly version: number;
-    }
   /**
    * **这条会话此刻排着哪些还没执行的话**，全量快照（形状与理由见 `session-queue.ts`）。
    *
@@ -163,10 +157,7 @@ function previewEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undef
 const notificationParsers = new Map<
   unknown,
   (body: Record<string, unknown>) => AgentEnvelope | undefined
->([
-  ['external-monitor', externalMonitorEnvelope],
-  ['catalog', catalogEnvelopeOf],
-]);
+>([['catalog', catalogEnvelopeOf]]);
 
 export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   if (typeof raw !== 'object' || raw === null) {
@@ -227,21 +218,6 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
    * 是这个架构下的合法拓扑，开发机上尤其容易撞到。
    */
   return dropped(body.type);
-}
-
-function externalMonitorEnvelope(body: Record<string, unknown>): AgentEnvelope | undefined {
-  return typeof body.workspaceId === 'string' &&
-    typeof body.epoch === 'string' &&
-    typeof body.version === 'number' &&
-    Number.isSafeInteger(body.version) &&
-    body.version >= 0
-    ? {
-        type: 'external-monitor',
-        workspaceId: body.workspaceId,
-        epoch: body.epoch,
-        version: body.version,
-      }
-    : undefined;
 }
 
 function catalogEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefined {

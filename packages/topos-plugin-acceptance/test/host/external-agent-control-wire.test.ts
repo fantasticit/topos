@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
+import { createPluginTopicSession } from '@/plugin-topic-session.js';
+import type { PluginTopicServerFrame } from '@/plugin-topic-wire.js';
 import { withHost as platformWithHost } from '@host-test/support.js';
 import { bindExternalSession } from '@topos/plugin-external-agent';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
@@ -29,8 +31,11 @@ const METHODS = [
   'external-agent.resume-pending',
   'external-agent.handoffs-pause',
   'external-agent.continuation-pause',
+  'external-agent.monitor',
   'external-agent.check',
 ] as const;
+
+const MONITOR_TOPIC = 'external-agent.monitor.changed';
 
 const MISSING_SUPERVISOR: ProcessSupervisor = Object.freeze({
   async launch(): Promise<never> {
@@ -70,7 +75,18 @@ function ownerId(): string {
     throw new Error('External Agent control 未进入真实插件目录。');
   }
   expect(owner.manifest.declares.controls).toEqual(METHODS);
+  expect(owner.manifest.declares.topics).toEqual([MONITOR_TOPIC]);
   return owner.manifest.id;
+}
+
+async function waitUntil(predicate: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (predicate()) {
+      return;
+    }
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  throw new Error('等待 External Agent 主题状态超时。');
 }
 
 function pluginCall(host: ToposHost, method: string, params: Record<string, unknown> = {}) {
@@ -163,6 +179,11 @@ describe('External Agent 配置控制面装配', () => {
           incrementalContext: false,
         },
       });
+      expect(
+        await pluginCall(host, 'external-agent.monitor', { workspaceId: 'workspace-a' }),
+      ).toMatchObject({
+        result: { epoch: expect.any(String), version: 0, reset: true, items: [], total: 0 },
+      });
       const checked = await pluginCall(host, 'external-agent.check', { id: profile.id });
       expect(checked).toMatchObject({
         result: { profileId: profile.id, state: 'not-installed' },
@@ -215,8 +236,24 @@ describe('External Agent 配置控制面装配', () => {
     }, disabledCatalog);
 
     const activeCatalog = plugins.host.catalog.map((entry) => ({ ...entry }));
-    await plugins.host.revoke();
     await withHost(async (host) => {
+      const sent: PluginTopicServerFrame[] = [];
+      const topics = createPluginTopicSession(host, (frame) => sent.push(frame));
+      topics.handle({
+        type: 'plugin-subscribe',
+        requestId: 'external-monitor',
+        pluginId: ownerId(),
+        topic: MONITOR_TOPIC,
+      });
+      await waitUntil(() => sent.some((frame) => frame.type === 'plugin-subscription-opened'));
+
+      await plugins.host.revoke();
+      await waitUntil(() =>
+        sent.some(
+          (frame) =>
+            frame.type === 'plugin-subscription-closed' && frame.code === 'plugin-unavailable',
+        ),
+      );
       expect(
         await pluginCall(host, 'external-agent.continuation-pause', {
           sessionId: 'owner',
@@ -227,6 +264,11 @@ describe('External Agent 配置控制面装配', () => {
       ).toMatchObject({
         error: { code: -32000, data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
       });
+      expect(sent.at(-1)).toMatchObject({
+        type: 'plugin-subscription-closed',
+        code: 'plugin-unavailable',
+      });
+      await topics.close();
     }, activeCatalog);
   });
 });

@@ -29,10 +29,6 @@ export function createExternalAgentPort(
       : {
           watch(sessionId: string, changed: () => void) {
             return bridge.subscribe((envelope) => {
-              if (envelope.type === 'external-monitor' && envelope.workspaceId === workspaceId) {
-                changed();
-                return;
-              }
               if (!('sessionId' in envelope) || envelope.sessionId !== sessionId) {
                 return;
               }

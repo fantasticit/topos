@@ -22,6 +22,7 @@ import { TOKEN_HEADER, TOKEN_QUERY } from './types.js';
 import { tokensEqual } from './token.js';
 import { attachWs, completeHandshake, type WsSocket } from './ws.js';
 import { servePluginSurface } from './plugin-surface.js';
+import { createPluginTopicSession } from './plugin-topic-session.js';
 
 export interface ListenOptions {
   readonly host: ToposHost;
@@ -522,6 +523,9 @@ function attachAgent(host: ToposHost, socket: Duplex): void {
     box.socket?.send(JSON.stringify(envelope));
   };
   const stop = host.onEnvelope(listener);
+  const topics = createPluginTopicSession(host, (frame) => {
+    box.socket?.send(JSON.stringify(frame));
+  });
   box.socket = attachWs(
     socket,
     async (text) => {
@@ -529,6 +533,9 @@ function attachAgent(host: ToposHost, socket: Duplex): void {
       try {
         raw = JSON.parse(text);
       } catch {
+        return;
+      }
+      if (topics.handle(raw)) {
         return;
       }
       const envelope = parseEnvelope(raw);
@@ -557,7 +564,12 @@ function attachAgent(host: ToposHost, socket: Duplex): void {
       );
     },
   );
-  socket.on('close', stop);
+  socket.on('close', () => {
+    stop();
+    void topics.close().catch((error: unknown) => {
+      process.stderr.write(`[agent] 关闭插件主题订阅失败：${String(error)}\n`);
+    });
+  });
 }
 
 export function boundAddresses(server: Server): readonly string[] {

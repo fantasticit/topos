@@ -47,6 +47,7 @@ export interface PluginCatalogRow {
     readonly icon: Readonly<Record<string, unknown>> | null;
   };
   readonly controls: readonly string[];
+  readonly topics: readonly string[];
   readonly surfaces: readonly PluginCatalogSurfaceRow[];
 }
 
@@ -66,6 +67,7 @@ export function listPluginCatalog(host: ToposHost): readonly PluginCatalogRow[] 
           icon: entry.manifest.capability.icon ?? null,
         }),
         controls: Object.freeze([...entry.manifest.declares.controls]),
+        topics: Object.freeze([...(entry.manifest.declares.topics ?? [])]),
         surfaces: Object.freeze(
           entry.manifest.declares.surfaces.map(({ entry: _entry, ...surface }) =>
             Object.freeze(surface),

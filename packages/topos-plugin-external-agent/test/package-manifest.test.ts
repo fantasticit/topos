@@ -28,8 +28,20 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.resume-pending',
       'external-agent.handoffs-pause',
       'external-agent.continuation-pause',
+      'external-agent.monitor',
       'external-agent.check',
     ]);
+  });
+
+  it('声明监控失效主题并抬高协议次版本', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const manifest = JSON.parse(text).toposPlugin as {
+      readonly protocol: string;
+      readonly declares: { readonly topics?: readonly string[] };
+    };
+
+    expect(manifest.protocol).toBe('1.2');
+    expect(manifest.declares.topics).toEqual(['external-agent.monitor.changed']);
   });
 
   it('声明档案检查所需的 owner 后台服务', async () => {
@@ -48,7 +60,7 @@ describe('外部 Agent 插件清单', () => {
       readonly declares: { readonly cliCommands?: readonly unknown[] };
     };
 
-    expect(manifest.protocol).toBe('1.1');
+    expect(manifest.protocol).toBe('1.2');
     expect(manifest.declares.cliCommands).toEqual([
       {
         id: 'external-agent',

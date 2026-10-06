@@ -305,10 +305,6 @@ export class ToposHost {
   readonly emitCatalog = (topic = 'assets'): void =>
     this.broadcast({ type: 'catalog', change: topic });
 
-  emitExternalMonitor(workspaceId: string, version: number): void {
-    this.broadcast({ type: 'external-monitor', workspaceId, version, epoch: this.lifecycleId });
-  }
-
   emitFrame(sessionId: string, frame: ServerFrame): void {
     /*
      * **这一帧是哪一轮的，由帧自己说了算。**

@@ -80,7 +80,6 @@ function externalRuntimeOptions(host: ToposHost): ExternalOwnedRuntimeOptions {
     observeExecution: presentation.observe,
     resultReady: presentation.complete,
     presentationRecovery: presentation,
-    emitMonitor: (workspaceId, version) => host.emitExternalMonitor(workspaceId, version),
     emitWork: (task) => workEventSink(host, workJournals, task),
     notify: (task, event) => {
       if (

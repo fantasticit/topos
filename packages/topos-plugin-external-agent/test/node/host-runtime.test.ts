@@ -35,7 +35,6 @@ async function fixture() {
       opened.set(`${workspaceId}/${sessionId}`, session);
       return session;
     },
-    emitMonitor: () => undefined,
     abortConversations: () => undefined,
     recoveryFailed: () => undefined,
     presentationRecovery: {

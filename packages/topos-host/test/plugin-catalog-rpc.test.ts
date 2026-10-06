@@ -25,6 +25,7 @@ const catalog: readonly PluginRuntimeCatalogEntry[] = [
         tools: [],
         prompts: [],
         controls: [],
+        topics: ['fixture.changed'],
         surfaces: [
           {
             id: 'fixture-workspace',
@@ -86,6 +87,7 @@ describe('plugin.list', () => {
                 icon: null,
               },
               controls: [],
+              topics: ['fixture.changed'],
               surfaces: [
                 {
                   id: 'fixture-workspace',

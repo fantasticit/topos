@@ -553,8 +553,13 @@ plugin.subscribe   { pluginId, topic, cursor? }
 订阅平台的静态基础与 broker 实现分层：manifest 以 `declares.topics` 列出非空、
 不重复的主题标识；受信 Node 入口以 `topos.platform-topic.v1` 贡献按游标交付的
 `AsyncIterable`，可显式申请用户作用域。激活事务对 `topic:<id>` 执行声明/注册对账。
-这一层只建立通用契约与所有权边界；连接绑定、游标上界、ACK 背压、取消和 App bridge
-必须由后续 broker 切片完成，不得从基础契约推导某个插件的 monitor 已迁移。
+Host broker 把每条连接绑定到 owner generation，游标上限为 512 字节、单条物化后的 payload
+上限为 1 MiB；每个订阅最多允许 16 条未确认投递，生产者结束后也必须等尾部 ACK 才发送
+`completed`。取消、连接关闭与 generation drain 都会中止来源、至多调用一次 iterator `return()`
+并清账；无 `dataScope` 的主题不打开用户作用域，只有显式 `user` 才等待 canonical scope。
+App bridge 串行执行 listener，成功后才 ACK，并校验 owner、topic、generation 与连续 delivery id；
+调用方每次订阅都从 `plugin.list` 动态发现唯一 active/degraded owner，owner 换代后受控重试，只有
+真实 Host 连接关闭才上报断连。
 
 app 不再为 wiki、automation、team、MCP 等各建一套 host command 文件。
 

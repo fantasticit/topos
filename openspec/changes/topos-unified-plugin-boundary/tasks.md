@@ -85,8 +85,12 @@
   - [x] `plugin.subscribe` 已建立平台 Slice A：manifest 支持缺省为冻结空数组的
         `declares.topics`，拒绝空或重复标识；Node API 提供 `topos.platform-topic.v1`
         的游标事件流与用户作用域自述；runtime 以 `topic:<id>` 完成声明/注册对账。
-        本切片尚未实现连接 broker、背压/ACK、取消、App bridge，也不代表任何插件
-        monitor 已迁移，因此 3.5 保持未完成。
+  - [x] `plugin.subscribe` Host broker 与 App bridge 已贯通：连接按 owner generation 绑定，游标
+        512 字节、payload 1 MiB、未确认窗口 16 条；尾部 ACK 前不提前 `completed`，取消、断连与
+        drain 至多 `return()` 一次并清账。App listener 串行 settle 后 ACK，校验 owner/topic/generation/
+        delivery 连续性，每次通过目录动态发现唯一 owner，换代后受控重订阅。External Agent monitor
+        已作为第一条真实 owner topic/control 迁移并删除 Host 专用信封/RPC。授权、安装与持久 lifecycle
+        协调仍未全部完成，因此 3.5 保持未完成。
 - [ ] 3.6 实现禁用排空语义：先递增 generation/epoch 让旧句柄失效，再按 deadline 等待或取消；超时进入 `disabled-with-leaks`/`outcome-unknown`，不得无限等待。
 - [ ] 3.7 实现插件错误隔离和结构化诊断，单个插件失败不得阻止无依赖插件启动。
 - [ ] 3.8 保证进入模型的插件内容先写会话事实再投影；不得由 host 临时拼接不可重建文本。
@@ -675,6 +679,13 @@
         和旧 RPC `UNKNOWN_METHOD`。Host 只剩 `external-agent.monitor` 一条专用方法，订阅迁移由
         `plugin.subscribe` 后续切片完成，故 7.11 保持未完成。手工删除 `offset` 转发后控制用例精确红
         1 条，逐字节还原并以 SHA-256 核对。
+  - [x] `external-agent.monitor` 快照已迁入第 19 个 owner control，失效通知迁入
+        `external-agent.monitor.changed` user-scoped topic；owner 维护有界历史与慢消费者合并队列，
+        cursor 失效明确拒绝。App 只经动态 `plugin.call` 与通用 topic bridge 读取/监听，generation 换代
+        自动重新发现 owner，真实 Host 断连才进入断连态；Host 的专用 monitor RPC、agent envelope 与
+        emitter 已删除。真实 Acceptance 覆盖 owner control、通用订阅、撤销关闭及旧 RPC
+        `UNKNOWN_METHOD`。队列/会话、历史 replay、presentation recovery 与页面仍待迁出，故 7.11
+        保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

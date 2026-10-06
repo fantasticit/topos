@@ -55,7 +55,6 @@ export interface ExternalOwnedRuntimeOptions extends ServicePorts {
       }
     | undefined;
   readonly openWorkspace: (workspaceId: string) => Promise<WorkspaceContext>;
-  readonly emitMonitor: (workspaceId: string, version: number) => void;
   readonly abortConversations: () => void | Promise<void>;
   readonly recoveryFailed: (taskId: string, error: unknown) => void;
   readonly presentationRecovery: ExternalPresentationRecoveryPort;
@@ -88,10 +87,8 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
   // monitor 的回调与 service.notify 相互引用，必须分两步结线。
   // eslint-disable-next-line prefer-const
   let service!: ReturnType<typeof createExternalService>;
-  const monitor = createExternalMonitor(
-    options.lifecycleId,
-    (workspaceId) => service.manager.repository.list(undefined, workspaceId),
-    options.emitMonitor,
+  const monitor = createExternalMonitor(options.lifecycleId, (workspaceId) =>
+    service.manager.repository.list(undefined, workspaceId),
   );
   service = createExternalService({
     context: options.context,
@@ -186,6 +183,8 @@ export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
     list: () => runtime.list(),
     readMonitor: (...args: Parameters<typeof runtime.monitor.read>) =>
       runtime.monitor.read(...args),
+    subscribeMonitor: (...args: Parameters<typeof runtime.monitor.subscribe>) =>
+      runtime.monitor.subscribe(...args),
     listTasks: (...args: Parameters<typeof runtime.manager.repository.list>) =>
       runtime.manager.repository.list(...args),
     getTask: (...args: Parameters<typeof runtime.manager.repository.get>) =>

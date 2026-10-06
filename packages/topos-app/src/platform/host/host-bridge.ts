@@ -3,7 +3,19 @@ import {
   type AgentEnvelope,
 } from '@/platform/host/contracts/client-envelope.js';
 import { agentUrl, controlUrl, type HostEndpoint } from './host-endpoint.js';
+import {
+  createPluginTopicClient,
+  type OpenPluginTopicRequest,
+  type PluginTopicSubscription,
+} from './plugin-topic-client.js';
 import { createRpcClient, type RpcClient } from './rpc-client.js';
+
+export type {
+  OpenPluginTopicRequest,
+  PluginTopicClosure,
+  PluginTopicEvent,
+  PluginTopicSubscription,
+} from './plugin-topic-client.js';
 
 export interface SocketLike {
   addEventListener(
@@ -45,6 +57,7 @@ export interface HostBridge {
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
   attach(sessionId: string, fromSeq?: number): void;
   subscribe(listener: (envelope: AgentEnvelope) => void): () => void;
+  openPluginTopic?(request: OpenPluginTopicRequest): Promise<PluginTopicSubscription>;
   close(): void;
   readonly closed: Promise<void>;
 }
@@ -72,6 +85,9 @@ export async function openHostBridge(
   return Promise.all([opened(control), opened(agent)]).then(
     () => {
       const rpc = bindRpc(control);
+      const topics = createPluginTopicClient((body) => {
+        agent.send(JSON.stringify(body));
+      });
       /*
        * 通道死了就把在飞的调用**结算掉**。
        *
@@ -84,8 +100,18 @@ export async function openHostBridge(
       };
       control.addEventListener('close', dropped);
       control.addEventListener('error', dropped);
+      agent.addEventListener('close', () => {
+        topics.disconnect();
+      });
+      agent.addEventListener('error', () => {
+        topics.disconnect();
+      });
       agent.addEventListener('message', (event) => {
-        const envelope = parseEnvelopeText(event.data);
+        const raw = parseSocketData(event.data);
+        if (topics.handle(raw)) {
+          return;
+        }
+        const envelope = parseClientEnvelope(raw);
         if (envelope !== undefined) {
           for (const listener of listeners) {
             listener(envelope);
@@ -108,7 +134,11 @@ export async function openHostBridge(
             listeners.delete(listener);
           };
         },
+        openPluginTopic(request) {
+          return topics.open(request);
+        },
         close() {
+          topics.disconnect();
           control.close();
           agent.close();
         },
@@ -162,12 +192,12 @@ function untilClose(socket: SocketLike): Promise<void> {
   });
 }
 
-function parseEnvelopeText(data: unknown): AgentEnvelope | undefined {
+function parseSocketData(data: unknown): unknown {
   if (typeof data !== 'string') {
-    return parseClientEnvelope(data);
+    return data;
   }
   try {
-    return parseClientEnvelope(JSON.parse(data) as unknown);
+    return JSON.parse(data) as unknown;
   } catch {
     return undefined;
   }

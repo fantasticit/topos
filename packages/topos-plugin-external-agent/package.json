@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Topos 外部 Agent：委派执行、持续会话与隔离开发",
   "toposPlugin": {
-    "protocol": "1.1",
+    "protocol": "1.2",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -133,7 +133,11 @@
         "external-agent.resume-pending",
         "external-agent.handoffs-pause",
         "external-agent.continuation-pause",
+        "external-agent.monitor",
         "external-agent.check"
+      ],
+      "topics": [
+        "external-agent.monitor.changed"
       ],
       "surfaces": [],
       "appActions": [],
