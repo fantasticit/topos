@@ -578,6 +578,12 @@
         物理消失、owner 内核不反向依赖 App 私有源码且 detached 生产链继续消费 owner API；DOM、CSS、资产、
         动画参数和可见文案未改。composer 的剩余接线、preferences/localStorage 等 app-local 状态，以及
         Desktop 原生 window/command 与 signed companion 仍未迁出，因此 7.10 保持未完成。
+  - [x] App 已删除无人消费的 `onSavePetIndependent` Host 偏好写入口、失败回滚与
+        `desktop.remember-pet-independent` 类型许可；桌宠独立窗口仍由既有启动恢复链同步，未改变当前可见
+        行为。独立 Acceptance 门禁递归扫描 App 源码，禁止旧设置键与回调符号回流；临时把设置键加回生产
+        类型后精确红 1 条，逐字节还原后 App 定向 7 条与门禁 1 条通过。App 启动同步与旧状态链、Host
+        legacy 配置、Desktop 专用窗口/command、signed companion 与 residency lease 仍待迁出，因此 7.10
+        保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
   - [x] External Agent 提示词已只依赖 owner 目录自动派生的
         `plugin.topos_plugin_external_agent` 通用 catalog 标志；Host 删除
