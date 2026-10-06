@@ -37,9 +37,14 @@ export function guardedToolExtension(
 ): ToolExtension {
   return (context) => {
     assertRecordsActive(registry, records);
-    const tools = extension(context).map((tool) => guardedTool(registry, records, tool));
-    assertRecordsActive(registry, records);
-    return tools;
+    try {
+      const tools = extension(context).map((tool) => guardedTool(registry, records, tool));
+      assertRecordsActive(registry, records);
+      return tools;
+    } catch (error) {
+      assertRecordsActive(registry, records);
+      throw error;
+    }
   };
 }
 

@@ -212,6 +212,13 @@ export {
   type MaterializedPluginEventInterceptorGeneration,
   type PluginEventInterceptorGenerationErrorCode,
 } from './event-interceptor-generation.js';
+export {
+  materializePluginExecutionGeneration,
+  PluginExecutionGenerationError,
+  type MaterializedPluginExecutionGeneration,
+  type PluginExecutionGenerationErrorCode,
+  type PluginExecutionGenerationOptions,
+} from './execution-generation.js';
 export { materializePluginSessionPresentation } from './session-projections.js';
 export { materializePluginSessionPolicy } from './session-policies.js';
 export {

@@ -23,7 +23,10 @@ import type {
   PluginRunPreparationContext,
 } from '@topos/plugin-node-api';
 
-import type { PluginContributionRegistry } from './contribution-registry.js';
+import type {
+  OwnedPluginContribution,
+  PluginContributionRegistry,
+} from './contribution-registry.js';
 import {
   acquirePluginRunAttachmentGeneration,
   closePluginRunAttachmentErrors,
@@ -128,9 +131,9 @@ export async function materializePluginExternalInput(
     );
   let text = sourceText;
   for (const entry of records) {
-    assertPluginContributionGenerationActive(registry, entry.record.plugin, entry.record);
-    text = await entry.value.transform(context, text);
-    assertPluginContributionGenerationActive(registry, entry.record.plugin, entry.record);
+    text = await invokeGuardedContribution(registry, entry.record, () =>
+      entry.value.transform(context, text),
+    );
   }
   return text;
 }
@@ -143,6 +146,24 @@ function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined
 
 function unique<T>(values: readonly T[]): readonly T[] {
   return Object.freeze([...new Set(values)]);
+}
+
+async function invokeGuardedContribution<T>(
+  registry: PluginContributionRegistry | undefined,
+  record: OwnedPluginContribution,
+  invoke: () => T | Promise<T>,
+): Promise<T> {
+  const assertCurrent = () =>
+    assertPluginContributionGenerationActive(registry, record.plugin, record);
+  assertCurrent();
+  try {
+    const value = await invoke();
+    assertCurrent();
+    return value;
+  } catch (error) {
+    assertCurrent();
+    throw error;
+  }
 }
 
 /** 插件按本轮事实投影自己的配置与提示词；同名所有权冲突一律拒绝。 */
@@ -171,14 +192,14 @@ export async function materializePluginRunContributions(
     if (typeof value?.materialize !== 'function') {
       continue;
     }
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    const resolved = await value.materialize({
-      ...context,
-      ...(registry === undefined
-        ? {}
-        : { auxiliaryModels: ownerAuxiliaryModelAccess(registry, record, auxiliaryModels) }),
-    });
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
+    const resolved = await invokeGuardedContribution(registry, record, () =>
+      value.materialize({
+        ...context,
+        ...(registry === undefined
+          ? {}
+          : { auxiliaryModels: ownerAuxiliaryModelAccess(registry, record, auxiliaryModels) }),
+      }),
+    );
     for (const [key, extension] of Object.entries(resolved.extensions ?? {})) {
       const owner = extensionOwners.get(key);
       if (owner !== undefined) {
@@ -253,9 +274,15 @@ export async function activatePluginRunContributions(
       }
       const attach = contribution.attach;
       assertPluginContributionGenerationActive(registry, record.plugin, record);
-      const attachment = await acquirePluginRunAttachmentGeneration(registry, record.plugin, () =>
-        attach({ ...context, config }),
-      );
+      let attachment: PluginRunAttachment;
+      try {
+        attachment = await acquirePluginRunAttachmentGeneration(registry, record.plugin, () =>
+          attach({ ...context, config }),
+        );
+      } catch (error) {
+        assertPluginContributionGenerationActive(registry, record.plugin, record);
+        throw error;
+      }
       attachments.push(
         Object.freeze({
           ...attachment,
@@ -264,9 +291,9 @@ export async function activatePluginRunContributions(
             ? {}
             : {
                 async ready(...args: Parameters<NonNullable<PluginRunAttachment['ready']>>) {
-                  assertPluginContributionGenerationActive(registry, record.plugin, record);
-                  await attachment.ready?.(...args);
-                  assertPluginContributionGenerationActive(registry, record.plugin, record);
+                  await invokeGuardedContribution(registry, record, () =>
+                    attachment.ready?.(...args),
+                  );
                 },
               }),
         }),
@@ -305,21 +332,19 @@ export async function planPluginRunPreparations(
     if (typeof contribution?.prepare !== 'function') {
       continue;
     }
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    const preparation = await contribution.prepare({
-      ...context,
-      ...(registry === undefined
-        ? {}
-        : { auxiliaryModels: ownerAuxiliaryModelAccess(registry, record, auxiliaryModels) }),
-    });
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
+    const preparation = await invokeGuardedContribution(registry, record, () =>
+      contribution.prepare?.({
+        ...context,
+        ...(registry === undefined
+          ? {}
+          : { auxiliaryModels: ownerAuxiliaryModelAccess(registry, record, auxiliaryModels) }),
+      }),
+    );
     if (preparation !== undefined) {
       preparations.push(
         Object.freeze({
           async wait() {
-            assertPluginContributionGenerationActive(registry, record.plugin, record);
-            await preparation.wait();
-            assertPluginContributionGenerationActive(registry, record.plugin, record);
+            await invokeGuardedContribution(registry, record, () => preparation.wait());
           },
         }),
       );
