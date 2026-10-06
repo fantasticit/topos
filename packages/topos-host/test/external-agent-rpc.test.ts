@@ -42,10 +42,6 @@ function expectDeliberate(failure: unknown): void {
   expect(failure).not.toBeInstanceOf(TypeError);
 }
 
-interface LogRow {
-  readonly seq: number;
-}
-
 it('执行引擎选择只认「不给」与 topos 两种不选，其余形状一律当调用方出错', () => {
   expect(externalSelectionOf(undefined)).toBeUndefined();
   expect(externalSelectionOf('topos')).toBeUndefined();
@@ -90,52 +86,6 @@ it('落定的任务：按会话与工作区筛选、日志游标、未记录的�
     const tasks = await runtime.listTasks('parent', 'workspace');
     expect(tasks).toHaveLength(1);
     const taskId = tasks[0]!.id;
-
-    expect(
-      await handleExternalAgent(host, 'external-agent.inspect', { ...scope, taskId }),
-    ).toMatchObject({
-      id: taskId,
-      status: 'completed',
-      ownerSessionId: 'parent',
-      workspaceId: 'workspace',
-    });
-
-    /*
-     * **`after` 是游标，不是装饰。** 界面靠它增量拉执行过程；被忽略的话每次轮询都把
-     * 整段日志重发一遍，而屏幕上看不出任何异常。
-     */
-    const all = (await handleExternalAgent(host, 'external-agent.logs', {
-      ...scope,
-      taskId,
-    })) as readonly LogRow[];
-    expect(all.length).toBeGreaterThan(1);
-    const after = (await handleExternalAgent(host, 'external-agent.logs', {
-      ...scope,
-      taskId,
-      after: all[0]!.seq,
-    })) as readonly LogRow[];
-    expect(after.map((row) => row.seq)).toEqual(all.slice(1).map((row) => row.seq));
-    // 非数字的游标当没给，而不是拿它去比较——比较的结果会是一段空日志。
-    expect(
-      (
-        (await handleExternalAgent(host, 'external-agent.logs', {
-          ...scope,
-          taskId,
-          after: String(all[0]!.seq),
-        })) as readonly LogRow[]
-      ).map((row) => row.seq),
-    ).toEqual(all.map((row) => row.seq));
-
-    // 没有这一轮就直说，不能拿别的轮次的交付内容顶上。
-    expectDeliberate(
-      await failureOf(
-        handleExternalAgent(host, 'external-agent.input', {
-          ...scope,
-          taskId,
-          instructionId: 'turn-that-never-existed',
-        }),
-      ),
-    );
 
     // 认不出的动作必须是拒绝：回 undefined 在界面上是"成功但没有数据"。
     expectDeliberate(

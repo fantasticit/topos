@@ -31,6 +31,9 @@ describe('外部 Agent 插件入口', () => {
       ['control', 'external-agent.incremental-context'],
       ['control', 'external-agent.binding'],
       ['control', 'external-agent.tasks'],
+      ['control', 'external-agent.inspect'],
+      ['control', 'external-agent.logs'],
+      ['control', 'external-agent.input'],
       ['control', 'external-agent.check'],
       ['cli-command', 'external-agent'],
     ]);

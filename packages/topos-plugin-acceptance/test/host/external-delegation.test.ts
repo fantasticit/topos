@@ -33,6 +33,13 @@ function taskIdsOf(response: unknown): readonly string[] {
   return result.map((task) => task.id);
 }
 
+function resultOf<T>(response: unknown): T {
+  if (typeof response !== 'object' || response === null || !('result' in response)) {
+    throw new Error(`插件控制调用失败：${JSON.stringify(response)}`);
+  }
+  return (response as { readonly result: T }).result;
+}
+
 beforeAll(async () => {
   plugins = await startOfficialPluginRuntimeFixture(
     new Set(['@topos/plugin-external-agent', '@topos/plugin-work']),
@@ -133,19 +140,108 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
     if (owner === undefined) {
       throw new Error('External Agent task control 未进入真实插件目录。');
     }
-    const listTasks = (id: string, sessionId: string, workspaceId: string) =>
+    const callTaskControl = (id: string, method: string, params: Record<string, unknown>) =>
       dispatchControl(host, {
         jsonrpc: '2.0',
         id,
         method: 'plugin.call',
         params: {
           pluginId: owner.manifest.id,
-          method: 'external-agent.tasks',
-          params: { sessionId, workspaceId },
+          method,
+          params,
         },
       });
+    const listTasks = (id: string, sessionId: string, workspaceId: string) =>
+      callTaskControl(id, 'external-agent.tasks', { sessionId, workspaceId });
     expect(taskIdsOf(await listTasks('owner-tasks', 'owner', 'workspace'))).toEqual([completed.id]);
     await host.createWorkspace('other-workspace', '其他工作空间');
+    expect(
+      resultOf<{ readonly id: string }>(
+        await callTaskControl('inspect-task', 'external-agent.inspect', {
+          sessionId: 'owner',
+          workspaceId: 'workspace',
+          taskId: completed.id,
+        }),
+      ).id,
+    ).toBe(completed.id);
+    const logs = resultOf<readonly { readonly seq: number }[]>(
+      await callTaskControl('task-logs', 'external-agent.logs', {
+        sessionId: 'owner',
+        workspaceId: 'workspace',
+        taskId: completed.id,
+      }),
+    );
+    expect(logs.length).toBeGreaterThan(1);
+    const after = resultOf<readonly { readonly seq: number }[]>(
+      await callTaskControl('task-logs-after', 'external-agent.logs', {
+        sessionId: 'owner',
+        workspaceId: 'workspace',
+        taskId: completed.id,
+        after: logs[0]!.seq,
+      }),
+    );
+    expect(after.map((row) => row.seq)).toEqual(logs.slice(1).map((row) => row.seq));
+    const fromStart = resultOf<readonly { readonly seq: number }[]>(
+      await callTaskControl('task-logs-invalid-after', 'external-agent.logs', {
+        sessionId: 'owner',
+        workspaceId: 'workspace',
+        taskId: completed.id,
+        after: String(logs[0]!.seq),
+      }),
+    );
+    expect(fromStart.map((row) => row.seq)).toEqual(logs.map((row) => row.seq));
+    const instructionId = completed.turns?.[0]?.id;
+    if (instructionId === undefined) {
+      throw new Error('真实外部任务未记录指令轮次。');
+    }
+    const input = resultOf<string>(
+      await callTaskControl('task-input', 'external-agent.input', {
+        sessionId: 'owner',
+        workspaceId: 'workspace',
+        taskId: completed.id,
+        instructionId,
+      }),
+    );
+    expect(input.length).toBeGreaterThan(0);
+    for (const [id, params] of [
+      [
+        'wrong-session',
+        { sessionId: 'other-owner', workspaceId: 'workspace', taskId: completed.id },
+      ],
+      [
+        'wrong-workspace',
+        { sessionId: 'owner', workspaceId: 'other-workspace', taskId: completed.id },
+      ],
+    ] as const) {
+      expect(await callTaskControl(id, 'external-agent.inspect', params)).toHaveProperty('error');
+    }
+    expect(
+      await callTaskControl('wrong-instruction', 'external-agent.input', {
+        sessionId: 'owner',
+        workspaceId: 'workspace',
+        taskId: completed.id,
+        instructionId: 'missing-instruction',
+      }),
+    ).toHaveProperty('error');
+    for (const method of [
+      'external-agent.inspect',
+      'external-agent.logs',
+      'external-agent.input',
+    ]) {
+      expect(
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: `legacy-${method}`,
+          method,
+          params: {
+            sessionId: 'owner',
+            workspaceId: 'workspace',
+            taskId: completed.id,
+            instructionId,
+          },
+        }),
+      ).toMatchObject({ error: { code: -32601, data: { code: 'UNKNOWN_METHOD' } } });
+    }
     const project = await realpath(fixture.project);
     const scopes = [
       { sessionId: 'scope-a', workspaceId: 'workspace', text: '目标任务' },

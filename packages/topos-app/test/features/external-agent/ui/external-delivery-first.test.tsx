@@ -59,7 +59,16 @@ function open(task: ExternalTaskView, onRetry?: (text: string) => void): HTMLEle
     'external-agent.inspect': task,
     'external-agent.list': { profiles: [task.profile], checks: [] },
   };
-  const call = vi.fn(async (method: string) => responses[method] ?? {});
+  const controls = Object.keys(responses);
+  const call = vi.fn(async (method: string, params?: unknown) => {
+    if (method === 'plugin.list') {
+      return [{ id: '@fixture/external-owner', controls }];
+    }
+    if (method === 'plugin.call') {
+      return responses[(params as { readonly method?: string }).method ?? ''] ?? {};
+    }
+    throw new Error(`出现旧顶层调用：${method}`);
+  });
   const port = createExternalAgentPort({ call } as unknown as HostBridge)!;
   render(
     <ExternalTaskDetails

@@ -13,7 +13,6 @@ import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import { publishExternalFile } from '@/external-output-files.js';
-import { handleExternalAgent } from '@/external-agent-rpc.js';
 import { mixedSupervisor } from '@test/external-conversation-fixture.js';
 import { artifactControlRequest } from '@test/artifact-control-fixture.js';
 import { contributionsOf } from '@test/plugin-contribution-fixture.js';
@@ -209,22 +208,6 @@ it('只有正文文件链接也发布原生产物并记录真实交付，宿主�
     );
     const [task] = await externalRuntimeFor(host).listTasks('parent', 'workspace');
     expect(task?.turns?.[0]?.status).toBe('completed');
-    expect(
-      await handleExternalAgent(host, 'external-agent.input', {
-        workspaceId: 'workspace',
-        sessionId: 'parent',
-        taskId: task!.id,
-        instructionId: task!.turns![0]!.id,
-      }),
-    ).toBe(fixture.prompts[0]);
-    await expect(
-      handleExternalAgent(host, 'external-agent.input', {
-        workspaceId: 'workspace',
-        sessionId: 'other',
-        taskId: task!.id,
-        instructionId: task!.turns![0]!.id,
-      }),
-    ).rejects.toThrow();
   } finally {
     await host.closePluginDataScopes();
     host.dispose();

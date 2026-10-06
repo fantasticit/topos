@@ -28,7 +28,7 @@ export function monitorPort(bridge: HostBridge, workspaceId?: string): Partial<E
     ...(workspaceId ? { scopeId: workspaceId } : {}),
     connected: () => connected,
     async inspect(sessionId, taskId) {
-      return (await call('external-agent.inspect', {
+      return (await callPluginControl(bridge, 'external-agent.inspect', {
         ...scope,
         sessionId,
         taskId,

@@ -118,8 +118,11 @@ it('选择合入目标会刷新指纹，审阅过期后清除确认，再次审�
   let revision = 0;
   let merges = 0;
   const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
-    if (method === 'external-agent.logs') {
-      return [];
+    if (method === 'plugin.list') {
+      return [{ id: '@fixture/external-owner', controls: ['external-agent.logs'] }];
+    }
+    if (method === 'plugin.call') {
+      return params?.method === 'external-agent.logs' ? [] : {};
     }
     if (method === 'external-agent.diff') {
       return {

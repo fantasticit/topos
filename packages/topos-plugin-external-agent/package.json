@@ -123,6 +123,9 @@
         "external-agent.incremental-context",
         "external-agent.binding",
         "external-agent.tasks",
+        "external-agent.inspect",
+        "external-agent.logs",
+        "external-agent.input",
         "external-agent.check"
       ],
       "surfaces": [],

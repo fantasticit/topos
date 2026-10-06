@@ -13,10 +13,13 @@ const METHODS = [
   'external-agent.binding',
   'external-agent.check',
   'external-agent.tasks',
+  'external-agent.inspect',
+  'external-agent.logs',
+  'external-agent.input',
 ] as const;
 
-describe('外部 Agent 配置由动态 owner 提供', () => {
-  it('配置与绑定查询只经 plugin.list 发现 owner 并走 plugin.call', async () => {
+describe('外部 Agent 控制面由动态 owner 提供', () => {
+  it('配置、绑定与任务读取只经 plugin.list 发现 owner 并走 plugin.call', async () => {
     const call = vi.fn(async (method: string, params?: unknown) => {
       if (method === 'plugin.list') {
         return [{ id: OWNER, controls: [...METHODS] }];
@@ -31,7 +34,7 @@ describe('外部 Agent 配置由动态 owner 提供', () => {
       throw new Error(`出现旧顶层调用：${method}`);
     });
     const port = createExternalAgentPort({ call } as unknown as HostBridge, 'workspace');
-    if (port === undefined) {
+    if (port === undefined || port.inspect === undefined || port.input === undefined) {
       throw new Error('测试 bridge 应创建 port。');
     }
 
@@ -54,6 +57,9 @@ describe('外部 Agent 配置由动态 owner 提供', () => {
     await expect(port.binding('session')).resolves.toBeNull();
     await expect(port.check('fixture')).resolves.toEqual({});
     await expect(port.tasks('session')).resolves.toEqual({});
+    await expect(port.inspect('session', 'task')).resolves.toEqual({});
+    await expect(port.logs('session', 'task', 3)).resolves.toEqual({});
+    await expect(port.input('session', 'task', 'instruction')).resolves.toEqual({});
 
     expect(call.mock.calls.filter(([method]) => method === 'plugin.list')).toHaveLength(1);
     expect(
@@ -66,6 +72,26 @@ describe('外部 Agent 配置由动态 owner 提供', () => {
       pluginId: OWNER,
       method: 'external-agent.tasks',
       params: { workspaceId: 'workspace', sessionId: 'session' },
+    });
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: OWNER,
+      method: 'external-agent.logs',
+      params: { workspaceId: 'workspace', sessionId: 'session', taskId: 'task', after: 3 },
+    });
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: OWNER,
+      method: 'external-agent.inspect',
+      params: { workspaceId: 'workspace', sessionId: 'session', taskId: 'task' },
+    });
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: OWNER,
+      method: 'external-agent.input',
+      params: {
+        workspaceId: 'workspace',
+        sessionId: 'session',
+        taskId: 'task',
+        instructionId: 'instruction',
+      },
     });
   });
 });

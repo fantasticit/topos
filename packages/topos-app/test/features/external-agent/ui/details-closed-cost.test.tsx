@@ -51,11 +51,21 @@ const TASK: ExternalTaskView = {
 };
 
 it('关上之后，父组件重渲不再画里面的内容', async () => {
-  const call = vi.fn(async (method: string) => {
-    if (method === 'external-agent.logs') {
-      return [];
+  const call = vi.fn(async (method: string, params?: unknown) => {
+    if (method === 'plugin.list') {
+      return [
+        {
+          id: '@fixture/external-owner',
+          controls: ['external-agent.logs', 'external-agent.input'],
+        },
+      ];
     }
-    return method === 'external-agent.input' ? '你好' : null;
+    if (method === 'plugin.call') {
+      return (params as { readonly method?: string }).method === 'external-agent.logs'
+        ? []
+        : '你好';
+    }
+    return null;
   });
   const port = createExternalAgentPort({ call } as unknown as HostBridge)!;
   let setOpen = (_open: boolean): void => undefined;

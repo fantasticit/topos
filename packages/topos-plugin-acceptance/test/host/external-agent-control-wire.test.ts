@@ -19,6 +19,9 @@ const METHODS = [
   'external-agent.incremental-context',
   'external-agent.binding',
   'external-agent.tasks',
+  'external-agent.inspect',
+  'external-agent.logs',
+  'external-agent.input',
   'external-agent.check',
 ] as const;
 
@@ -193,7 +196,13 @@ describe('External Agent 配置控制面装配', () => {
         : entry,
     );
     await withHost(async (host) => {
-      expect(await pluginCall(host, 'external-agent.check', { id: 'fixture' })).toMatchObject({
+      expect(
+        await pluginCall(host, 'external-agent.inspect', {
+          sessionId: 'owner',
+          workspaceId: 'workspace-a',
+          taskId: 'task-a',
+        }),
+      ).toMatchObject({
         error: { code: -32000, data: { code: 'PLUGIN_DISABLED' } },
       });
     }, disabledCatalog);
@@ -201,7 +210,14 @@ describe('External Agent 配置控制面装配', () => {
     const activeCatalog = plugins.host.catalog.map((entry) => ({ ...entry }));
     await plugins.host.revoke();
     await withHost(async (host) => {
-      expect(await pluginCall(host, 'external-agent.check', { id: 'fixture' })).toMatchObject({
+      expect(
+        await pluginCall(host, 'external-agent.input', {
+          sessionId: 'owner',
+          workspaceId: 'workspace-a',
+          taskId: 'task-a',
+          instructionId: 'instruction-a',
+        }),
+      ).toMatchObject({
         error: { code: -32000, data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
       });
     }, activeCatalog);

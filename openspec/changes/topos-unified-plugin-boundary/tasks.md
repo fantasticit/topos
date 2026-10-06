@@ -638,6 +638,17 @@
         canonical scope 打开/就绪/时代失效统一归一为 `PLUGIN_CONTROL_UNAVAILABLE`，owner handler
         异常仍原样上抛。联合定向 43 条、四包 typecheck 与独立评审通过；其余 11 个
         Host 专用方法与 runtime/展示仍待迁出，故 7.11 保持未完成。
+  - [x] `external-agent.inspect/logs/input` 已同片迁入现有 user-scoped task control：三者
+        与任务列表共用 runtime recovery，并在 `listTasks/getTask/readTaskLog/readTaskInput`
+        每次异步 I/O 返回后复验 scope epoch 与 facade identity，使关闭/换代期间的迟到结果
+        fail-closed。这不是在途 control 排空或取消契约；完整 drain 仍属未完成的 3.6。
+        `inspect` 只返回经会话+工作区授权的任务；`logs` 先取得该任务再读 journal，
+        保留非 number `after` 当 `0` 的旧语义；`input` 只读该任务 `turns` 内命中的
+        `turn.input`。App 三处读取均按 manifest 动态发现 owner 并走 `plugin.call`，Host 删除
+        三条旧方法与分支。真实任务 Wire 覆盖正向、增量游标、非数字游标兼容、
+        错误会话/工作区/指令、`inspect` 停用、`input` 撤销与旧 RPC
+        `UNKNOWN_METHOD`。其余 8 个 Host
+        专用方法与 runtime/展示仍待迁出，故 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

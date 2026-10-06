@@ -7,9 +7,17 @@ import {
 
 import type { ExternalHostFacade } from './plugin-lifecycle.js';
 
-export const EXTERNAL_AGENT_TASK_CONTROL_METHODS = ['external-agent.tasks'] as const;
+export const EXTERNAL_AGENT_TASK_CONTROL_METHODS = [
+  'external-agent.tasks',
+  'external-agent.inspect',
+  'external-agent.logs',
+  'external-agent.input',
+] as const;
 
-type ExternalTaskControlRuntime = Pick<ExternalHostFacade, 'ready' | 'listTasks'>;
+type ExternalTaskControlRuntime = Pick<
+  ExternalHostFacade,
+  'ready' | 'listTasks' | 'getTask' | 'readTaskLog' | 'readTaskInput'
+>;
 type RuntimeForScope = (scope: PluginDataScopeHandle) => ExternalTaskControlRuntime | undefined;
 
 function workspaceIdOf(
@@ -37,11 +45,22 @@ function runtimeOf(
   return [scope, runtime];
 }
 
+function assertRuntimeCurrent(
+  scope: PluginDataScopeHandle,
+  runtime: ExternalTaskControlRuntime,
+  runtimeForScope: RuntimeForScope,
+): void {
+  scope.assertActive();
+  if (runtimeForScope(scope) !== runtime) {
+    throw new Error('外部 Agent 任务运行时已换代。');
+  }
+}
+
 export function createExternalTaskControl(runtimeForScope: RuntimeForScope) {
   return controlContribution(
     EXTERNAL_AGENT_TASK_CONTROL_METHODS,
     async (context, method, params) => {
-      if (method !== 'external-agent.tasks') {
+      if (!EXTERNAL_AGENT_TASK_CONTROL_METHODS.includes(method as never)) {
         throw new Error('不支持的外部 Agent 任务操作。');
       }
       const sessionId = requiredString(params, 'sessionId');
@@ -51,11 +70,37 @@ export function createExternalTaskControl(runtimeForScope: RuntimeForScope) {
       }
       const [scope, runtime] = runtimeOf(context.userScope, runtimeForScope);
       await runtime.ready;
-      scope.assertActive();
-      if (runtimeForScope(scope) !== runtime) {
-        throw new Error('外部 Agent 任务运行时已换代。');
+      assertRuntimeCurrent(scope, runtime, runtimeForScope);
+      if (method !== 'external-agent.tasks') {
+        const task = await runtime.getTask(
+          requiredString(params, 'taskId'),
+          sessionId,
+          workspaceId,
+        );
+        assertRuntimeCurrent(scope, runtime, runtimeForScope);
+        if (method === 'external-agent.inspect') {
+          return task;
+        }
+        if (method === 'external-agent.logs') {
+          const logs = await runtime.readTaskLog(
+            task,
+            typeof params.after === 'number' ? params.after : 0,
+          );
+          assertRuntimeCurrent(scope, runtime, runtimeForScope);
+          return logs;
+        }
+        const instructionId = requiredString(params, 'instructionId');
+        const turn = task.turns?.find((item) => item.id === instructionId);
+        if (turn === undefined) {
+          throw new Error('该轮次尚未记录交付内容。');
+        }
+        const input = await runtime.readTaskInput(turn.input);
+        assertRuntimeCurrent(scope, runtime, runtimeForScope);
+        return input;
       }
-      return runtime.listTasks(sessionId, workspaceId);
+      const tasks = await runtime.listTasks(sessionId, workspaceId);
+      assertRuntimeCurrent(scope, runtime, runtimeForScope);
+      return tasks;
     },
     { dataScope: 'user' },
   );

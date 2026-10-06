@@ -303,7 +303,18 @@ describe('执行详情接线', () => {
   it('切到「执行日志」后拿到的是时间线，不是原始记录转储', async () => {
     seq = 0;
     const rows = [log('submitted', { text: '你好' }), ...tool('t1', false)];
-    const call = vi.fn(async (method: string) => (method === 'external-agent.logs' ? rows : {}));
+    const call = vi.fn(async (method: string, params?: unknown) => {
+      if (method === 'plugin.list') {
+        return [{ id: '@fixture/external-owner', controls: ['external-agent.logs'] }];
+      }
+      if (
+        method === 'plugin.call' &&
+        (params as { readonly method?: string } | undefined)?.method === 'external-agent.logs'
+      ) {
+        return rows;
+      }
+      return {};
+    });
     const port = createExternalAgentPort({ call } as unknown as HostBridge)!;
     render(<ExternalTaskDetails port={port} task={task} sessionId="owner" onClose={vi.fn()} />);
 

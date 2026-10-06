@@ -6,9 +6,6 @@ import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { requiredString, optionalString } from './json-rpc.js';
 
 export const EXTERNAL_AGENT_METHODS = [
-  'external-agent.inspect',
-  'external-agent.logs',
-  'external-agent.input',
   'external-agent.diff',
   'external-agent.merge',
   'external-agent.cancel',
@@ -57,20 +54,6 @@ export async function handleExternalAgent(
     ].includes(method)
   ) {
     return deliveryAction(runtime, method, params, id, owner, scope.workspaceId);
-  }
-  if (method === 'external-agent.inspect') {
-    return task;
-  }
-  if (method === 'external-agent.input') {
-    const turn = task.turns?.find((item) => item.id === requiredString(params, 'instructionId'));
-    if (!turn) {
-      throw new Error('该轮次尚未记录交付内容。');
-    }
-    return runtime.readTaskInput(turn.input);
-  }
-  if (method === 'external-agent.logs') {
-    const after = typeof params.after === 'number' ? params.after : 0;
-    return runtime.readTaskLog(task, after);
   }
   if (method === 'external-agent.cancel') {
     return runtime.cancelTask(id, owner, scope.workspaceId);
