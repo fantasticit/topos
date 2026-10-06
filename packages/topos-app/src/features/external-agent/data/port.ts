@@ -21,7 +21,6 @@ export function createExternalAgentPort(
   if (bridge === undefined) {
     return undefined;
   }
-  const call = bridge.call.bind(bridge);
   const scope = workspaceId === undefined || workspaceId === '' ? {} : { workspaceId };
   return {
     ...monitorPort(bridge, workspaceId),
@@ -88,7 +87,7 @@ export function createExternalAgentPort(
       })) as ExternalLog[];
     },
     async diff(sessionId, taskId, targetBranch) {
-      return (await call('external-agent.diff', {
+      return (await callPluginControl(bridge, 'external-agent.diff', {
         ...scope,
         sessionId,
         taskId,
@@ -96,7 +95,7 @@ export function createExternalAgentPort(
       })) as ExternalDiff;
     },
     async merge(sessionId, taskId, fingerprint, targetBranch) {
-      return (await call('external-agent.merge', {
+      return (await callPluginControl(bridge, 'external-agent.merge', {
         ...scope,
         sessionId,
         taskId,
@@ -105,7 +104,7 @@ export function createExternalAgentPort(
       })) as { conflict: boolean };
     },
     async cancel(sessionId, taskId) {
-      await call('external-agent.cancel', { ...scope, sessionId, taskId });
+      await callPluginControl(bridge, 'external-agent.cancel', { ...scope, sessionId, taskId });
     },
   };
 }

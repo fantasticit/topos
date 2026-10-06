@@ -22,6 +22,9 @@ const METHODS = [
   'external-agent.inspect',
   'external-agent.logs',
   'external-agent.input',
+  'external-agent.cancel',
+  'external-agent.diff',
+  'external-agent.merge',
   'external-agent.check',
 ] as const;
 
@@ -197,7 +200,7 @@ describe('External Agent 配置控制面装配', () => {
     );
     await withHost(async (host) => {
       expect(
-        await pluginCall(host, 'external-agent.inspect', {
+        await pluginCall(host, 'external-agent.diff', {
           sessionId: 'owner',
           workspaceId: 'workspace-a',
           taskId: 'task-a',
@@ -211,11 +214,10 @@ describe('External Agent 配置控制面装配', () => {
     await plugins.host.revoke();
     await withHost(async (host) => {
       expect(
-        await pluginCall(host, 'external-agent.input', {
+        await pluginCall(host, 'external-agent.cancel', {
           sessionId: 'owner',
           workspaceId: 'workspace-a',
           taskId: 'task-a',
-          instructionId: 'instruction-a',
         }),
       ).toMatchObject({
         error: { code: -32000, data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },

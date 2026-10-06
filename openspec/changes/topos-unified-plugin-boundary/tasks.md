@@ -649,6 +649,17 @@
         错误会话/工作区/指令、`inspect` 停用、`input` 撤销与旧 RPC
         `UNKNOWN_METHOD`。其余 8 个 Host
         专用方法与 runtime/展示仍待迁出，故 7.11 保持未完成。
+  - [x] `external-agent.cancel/diff/merge` 已同片迁入同一个 user-scoped task control：三者
+        共用会话、工作区、任务身份与 runtime recovery，并在 `getTask` 及每项 facade 异步调用后
+        复验 scope epoch 与 facade identity。`diff/merge` 对 `running|queued` 的状态闸先于专属参数，
+        保留运行中 merge 缺 fingerprint 时先报运行中；落定任务则由 diff 解析 targetBranch、merge
+        依次解析 fingerprint 与 targetBranch。App 只经动态 owner 的 `plugin.call` 调用，Host 删除三条
+        旧路由；manifest、入口、所有权门禁与真实目录 Wire 同步补齐。manager 的审阅租约由裸
+        `AbortController` 扩成 `abort+done`，关闭先中止再等待在途 diff/merge 排空，取消仍可中止等待
+        工作区锁的审阅。真实 Wire 覆盖运行任务队列取消与 settlement、真 Git diff+merge、错误作用域、
+        运行中错误优先级、停用/撤销及旧 RPC `UNKNOWN_METHOD`。Host 其余 5 个专用方法与
+        runtime/展示仍待迁出，故 7.11 保持未完成。手工删除 queued 状态闸精确红 1 条，令关闭不再等待
+        review done 精确红 2 条；两处均逐字节还原并以 SHA-256 核对。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

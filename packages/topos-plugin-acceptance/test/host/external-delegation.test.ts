@@ -1,4 +1,5 @@
-import { mkdtemp, writeFile, rm, access, realpath } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, writeFile, readFile, rm, access, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -53,6 +54,23 @@ afterAll(async () => {
 it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮读取持久收件箱', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-delegate-wire-'));
   const fixture = await externalWireFixture(home);
+  const gitEnvironment = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !/^GIT_/u.test(key)),
+  );
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', args, {
+      cwd,
+      env: gitEnvironment,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+      .toString()
+      .trim();
+  git(fixture.project, 'init', '-b', 'main');
+  git(fixture.project, 'config', 'user.name', 'Topos');
+  git(fixture.project, 'config', 'user.email', '***@***');
+  git(fixture.project, 'add', '.');
+  git(fixture.project, 'commit', '-m', '初始化验收仓库');
   const secondRequestEntered = deferred();
   const releaseSecondRequest = deferred();
   let requestIndex = 0;
@@ -151,6 +169,34 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
           params,
         },
       });
+    await rm(path.join(fixture.project, 'started'), { force: true });
+    await rm(path.join(fixture.project, 'release'), { force: true });
+    await writeFile(path.join(completed.directory.cwd, 'owner-change.txt'), 'owner control\n');
+    git(completed.directory.cwd, 'add', 'owner-change.txt');
+    git(completed.directory.cwd, 'commit', '-m', '写入 owner 控制面验收变更');
+    const preview = resultOf<{ readonly fingerprint: string; readonly patch: string }>(
+      await callTaskControl('task-diff', 'external-agent.diff', {
+        sessionId: 'owner',
+        workspaceId: 'workspace',
+        taskId: completed.id,
+        targetBranch: 'main',
+      }),
+    );
+    expect(preview.patch).toContain('owner-change.txt');
+    expect(
+      resultOf<{ readonly conflict: boolean }>(
+        await callTaskControl('task-merge', 'external-agent.merge', {
+          sessionId: 'owner',
+          workspaceId: 'workspace',
+          taskId: completed.id,
+          fingerprint: preview.fingerprint,
+          targetBranch: 'main',
+        }),
+      ),
+    ).toEqual({ conflict: false });
+    expect(await readFile(path.join(fixture.project, 'owner-change.txt'), 'utf8')).toBe(
+      'owner control\n',
+    );
     const listTasks = (id: string, sessionId: string, workspaceId: string) =>
       callTaskControl(id, 'external-agent.tasks', { sessionId, workspaceId });
     expect(taskIdsOf(await listTasks('owner-tasks', 'owner', 'workspace'))).toEqual([completed.id]);
@@ -216,6 +262,13 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
       expect(await callTaskControl(id, 'external-agent.inspect', params)).toHaveProperty('error');
     }
     expect(
+      await callTaskControl('wrong-scope-diff', 'external-agent.diff', {
+        sessionId: 'owner',
+        workspaceId: 'other-workspace',
+        taskId: completed.id,
+      }),
+    ).toHaveProperty('error');
+    expect(
       await callTaskControl('wrong-instruction', 'external-agent.input', {
         sessionId: 'owner',
         workspaceId: 'workspace',
@@ -227,6 +280,9 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
       'external-agent.inspect',
       'external-agent.logs',
       'external-agent.input',
+      'external-agent.cancel',
+      'external-agent.diff',
+      'external-agent.merge',
     ]) {
       expect(
         await dispatchControl(host, {
@@ -277,6 +333,53 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
         params: { sessionId: 'owner', workspaceId: 'workspace' },
       }),
     ).toMatchObject({ error: { code: -32601, data: { code: 'UNKNOWN_METHOD' } } });
+    await rm(path.join(fixture.project, 'release'), { force: true });
+    await host.createSession('cancel-owner', 'workspace');
+    await bindExternalSession(host.process.docs, {
+      engine: 'external',
+      userId: host.userId,
+      agent: 'codex',
+      project,
+      sessionId: 'cancel-owner',
+      workspaceId: 'workspace',
+    });
+    const cancellable = await runtime.submit(
+      'cancel-owner',
+      'workspace',
+      '第一条待取消指令',
+      async () => true,
+    );
+    await expect
+      .poll(async () => (await runtime.getTask(cancellable.id, 'cancel-owner')).status)
+      .toBe('running');
+    const queued = await runtime.submit(
+      'cancel-owner',
+      'workspace',
+      '第二条排队指令',
+      async () => true,
+    );
+    expect(queued.queue).toHaveLength(1);
+    const runningMerge = await callTaskControl('running-merge', 'external-agent.merge', {
+      sessionId: 'cancel-owner',
+      workspaceId: 'workspace',
+      taskId: cancellable.id,
+    });
+    expect(runningMerge).toHaveProperty('error');
+    expect(runningMerge).not.toMatchObject({ error: { data: { code: 'INVALID_PARAMS' } } });
+    const cancelled = resultOf<{
+      readonly status: string;
+      readonly queue: readonly unknown[];
+      readonly settlements?: readonly { readonly status: string }[];
+    }>(
+      await callTaskControl('cancel-task', 'external-agent.cancel', {
+        sessionId: 'cancel-owner',
+        workspaceId: 'workspace',
+        taskId: cancellable.id,
+      }),
+    );
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.queue).toEqual([]);
+    expect(cancelled.settlements?.map((entry) => entry.status)).toContain('cancelled');
     expect((await runtime.waitTask(task.id, 'owner')).status).toBe('completed');
     expect((await runtime.readInbox('owner', 'workspace')).length).toBe(1);
     await host.submit('owner', '读取结果', 'danger-full-access');

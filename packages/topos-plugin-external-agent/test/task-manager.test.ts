@@ -552,3 +552,62 @@ it('差异审阅等待目录锁期间任务重新运行时，二次校验拒绝�
   expect(git).not.toHaveBeenCalled();
   await manager.dispose();
 });
+
+it.each(['diff', 'merge'] as const)('关闭会等待在途 %s 操作排空', async (operation) => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => false);
+  await manager.repository.patch(task.id, {
+    directory: {
+      ...task.directory,
+      git: {
+        repository: '/repo',
+        commonDir: '/repo/.git',
+        worktree: '/tree',
+        head: 'head',
+        taskBranch: 'task',
+        targetBranch: 'main',
+        relativeProject: '',
+        dirtySource: false,
+      },
+    },
+  });
+  let entered!: () => void;
+  const inside = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let abort: AbortSignal | undefined;
+  vi.spyOn(fixture.options.workspace, 'exclusive').mockImplementation(
+    async (_directory, signal, action) => {
+      abort = signal;
+      entered();
+      await gate;
+      return action();
+    },
+  );
+
+  const pending =
+    operation === 'diff'
+      ? manager.diff(task.id, 'owner')
+      : manager.merge(task.id, 'owner', 'review');
+  await inside;
+  const order: string[] = [];
+  void pending.finally(() => order.push('operation-settled')).catch(() => undefined);
+  const closing = manager.dispose().then(() => {
+    order.push('close-settled');
+  });
+  expect(abort?.aborted).toBe(true);
+  for (let index = 0; index < 20; index += 1) {
+    await Promise.resolve();
+  }
+  const beforeRelease = [...order];
+  release();
+  await expect(pending).rejects.toThrow();
+  await closing;
+  expect(beforeRelease).toEqual([]);
+  expect(order).toEqual(['operation-settled', 'close-settled']);
+});

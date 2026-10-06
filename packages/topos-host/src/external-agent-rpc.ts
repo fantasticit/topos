@@ -6,9 +6,6 @@ import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { requiredString, optionalString } from './json-rpc.js';
 
 export const EXTERNAL_AGENT_METHODS = [
-  'external-agent.diff',
-  'external-agent.merge',
-  'external-agent.cancel',
   'external-agent.read-conversation',
   'external-agent.resume-pending',
   'external-agent.handoffs-pause',
@@ -44,7 +41,7 @@ export async function handleExternalAgent(
     throw new Error('请先选择工作区。');
   }
   const id = requiredString(params, 'taskId');
-  const task = await runtime.getTask(id, owner, scope.workspaceId);
+  await runtime.getTask(id, owner, scope.workspaceId);
   if (
     [
       'external-agent.resume-pending',
@@ -54,24 +51,6 @@ export async function handleExternalAgent(
     ].includes(method)
   ) {
     return deliveryAction(runtime, method, params, id, owner, scope.workspaceId);
-  }
-  if (method === 'external-agent.cancel') {
-    return runtime.cancelTask(id, owner, scope.workspaceId);
-  }
-  if (task.status === 'running' || task.status === 'queued') {
-    throw new Error('请先停止执行或等待任务完成，再审阅差异。');
-  }
-  if (method === 'external-agent.diff') {
-    return runtime.diffTask(id, owner, optionalString(params, 'targetBranch'), scope.workspaceId);
-  }
-  if (method === 'external-agent.merge') {
-    return runtime.mergeTask(
-      id,
-      owner,
-      requiredString(params, 'fingerprint'),
-      optionalString(params, 'targetBranch'),
-      scope.workspaceId,
-    );
   }
   throw new Error('不支持的外部任务操作。');
 }

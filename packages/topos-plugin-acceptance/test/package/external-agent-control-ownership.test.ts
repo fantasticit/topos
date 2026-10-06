@@ -16,6 +16,9 @@ const METHODS = [
   'external-agent.inspect',
   'external-agent.logs',
   'external-agent.input',
+  'external-agent.cancel',
+  'external-agent.diff',
+  'external-agent.merge',
 ] as const;
 
 describe('External Agent 配置 control 所有权', () => {

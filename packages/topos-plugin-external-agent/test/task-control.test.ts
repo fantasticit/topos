@@ -347,3 +347,129 @@ describe('External Agent 任务控制生命周期', () => {
     expect(runtimeForScope).not.toHaveBeenCalled();
   });
 });
+
+describe('External Agent 任务变更控制', () => {
+  it('取消先按会话与工作区取得任务，再经 facade 取消并复验 identity', async () => {
+    const scope = userScope();
+    const task = { id: 'task-a', status: 'queued' };
+    const getTask = vi.fn().mockResolvedValue(task);
+    const cancelTask = vi.fn().mockResolvedValue({ ...task, status: 'cancelled' });
+    const runtime = { ready: Promise.resolve(), getTask, cancelTask };
+    const control = createExternalTaskControl(() => runtime as never);
+
+    await expect(
+      control.handle(context(scope), 'external-agent.cancel', {
+        sessionId: 'owner',
+        workspaceId: 'workspace-a',
+        taskId: 'task-a',
+      }),
+    ).resolves.toMatchObject({ status: 'cancelled' });
+    expect(getTask).toHaveBeenCalledWith('task-a', 'owner', 'workspace-a');
+    expect(cancelTask).toHaveBeenCalledWith('task-a', 'owner', 'workspace-a');
+    expect(getTask.mock.invocationCallOrder[0]).toBeLessThan(
+      cancelTask.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it.each(['running', 'queued'] as const)(
+    '%s 任务审阅与合入在解析专属参数前拒绝',
+    async (status) => {
+      const scope = userScope();
+      const diffTask = vi.fn();
+      const mergeTask = vi.fn();
+      const runtime = {
+        ready: Promise.resolve(),
+        getTask: vi.fn().mockResolvedValue({ id: 'task-a', status }),
+        diffTask,
+        mergeTask,
+      };
+      const control = createExternalTaskControl(() => runtime as never);
+      const base = { sessionId: 'owner', workspaceId: 'workspace-a', taskId: 'task-a' };
+
+      const failures = await Promise.all(
+        [
+          control.handle(context(scope), 'external-agent.merge', base),
+          control.handle(context(scope), 'external-agent.diff', { ...base, targetBranch: 1 }),
+        ].map((pending) =>
+          pending.then(
+            () => undefined,
+            (error: unknown) => error,
+          ),
+        ),
+      );
+      for (const failure of failures) {
+        expect(failure).toBeInstanceOf(Error);
+        expect('code' in (failure as object)).toBe(false);
+      }
+      expect(diffTask).not.toHaveBeenCalled();
+      expect(mergeTask).not.toHaveBeenCalled();
+    },
+  );
+
+  it('落定任务按旧顺序解析参数并调用 facade', async () => {
+    const scope = userScope();
+    const task = { id: 'task-a', status: 'completed' };
+    const diffTask = vi.fn().mockResolvedValue({ fingerprint: 'review' });
+    const mergeTask = vi.fn().mockResolvedValue({ conflict: false });
+    const runtime = {
+      ready: Promise.resolve(),
+      getTask: vi.fn().mockResolvedValue(task),
+      diffTask,
+      mergeTask,
+    };
+    const control = createExternalTaskControl(() => runtime as never);
+    const base = { sessionId: 'owner', workspaceId: 'workspace-a', taskId: 'task-a' };
+
+    await control.handle(context(scope), 'external-agent.diff', { ...base, targetBranch: 'main' });
+    await control.handle(context(scope), 'external-agent.merge', {
+      ...base,
+      fingerprint: 'review',
+      targetBranch: 'main',
+    });
+
+    expect(diffTask).toHaveBeenCalledWith('task-a', 'owner', 'main', 'workspace-a');
+    expect(mergeTask).toHaveBeenCalledWith('task-a', 'owner', 'review', 'main', 'workspace-a');
+  });
+
+  it('变更操作在途时 scope 或 facade 换代均不返回旧结果', async () => {
+    let active = true;
+    const scope = userScope(() => {
+      if (!active) {
+        throw new Error('scope closed');
+      }
+      return {
+        plugin: { id: '@topos/plugin-external-agent', version: '0.0.1', generation: 1 },
+        kind: 'user',
+        id: 'local',
+        epoch: 1,
+      };
+    });
+    const cancelling = deferred<{ readonly status: string }>();
+    const merging = deferred<{ readonly conflict: boolean }>();
+    const oldRuntime = {
+      ready: Promise.resolve(),
+      getTask: vi.fn().mockResolvedValue({ id: 'task-a', status: 'completed' }),
+      cancelTask: vi.fn(() => cancelling.promise),
+      mergeTask: vi.fn(() => merging.promise),
+    };
+    let current = oldRuntime;
+    const control = createExternalTaskControl(() => current as never);
+    const base = { sessionId: 'owner', workspaceId: 'workspace-a', taskId: 'task-a' };
+
+    const cancel = control.handle(context(scope), 'external-agent.cancel', base);
+    await vi.waitFor(() => expect(oldRuntime.cancelTask).toHaveBeenCalledOnce());
+    active = false;
+    cancelling.resolve({ status: 'cancelled' });
+    await expect(cancel).rejects.toThrow('scope closed');
+
+    active = true;
+    const merge = control.handle(context(scope), 'external-agent.merge', {
+      ...base,
+      fingerprint: 'review',
+    });
+    await vi.waitFor(() => expect(oldRuntime.mergeTask).toHaveBeenCalledOnce());
+    current = { ...oldRuntime, mergeTask: vi.fn() };
+    merging.resolve({ conflict: false });
+    await expect(merge).rejects.toThrow();
+  });
+});

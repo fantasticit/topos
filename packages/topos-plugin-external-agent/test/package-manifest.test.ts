@@ -21,6 +21,9 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.inspect',
       'external-agent.logs',
       'external-agent.input',
+      'external-agent.cancel',
+      'external-agent.diff',
+      'external-agent.merge',
       'external-agent.check',
     ]);
   });

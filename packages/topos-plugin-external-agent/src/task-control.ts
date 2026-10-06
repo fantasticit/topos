@@ -12,11 +12,21 @@ export const EXTERNAL_AGENT_TASK_CONTROL_METHODS = [
   'external-agent.inspect',
   'external-agent.logs',
   'external-agent.input',
+  'external-agent.cancel',
+  'external-agent.diff',
+  'external-agent.merge',
 ] as const;
 
 type ExternalTaskControlRuntime = Pick<
   ExternalHostFacade,
-  'ready' | 'listTasks' | 'getTask' | 'readTaskLog' | 'readTaskInput'
+  | 'ready'
+  | 'listTasks'
+  | 'getTask'
+  | 'readTaskLog'
+  | 'readTaskInput'
+  | 'cancelTask'
+  | 'diffTask'
+  | 'mergeTask'
 >;
 type RuntimeForScope = (scope: PluginDataScopeHandle) => ExternalTaskControlRuntime | undefined;
 
@@ -56,6 +66,50 @@ function assertRuntimeCurrent(
   }
 }
 
+function optionalString(params: Record<string, unknown>, field: string): string | undefined {
+  return params[field] === undefined ? undefined : requiredString(params, field);
+}
+
+async function handleTaskChange(
+  method: string,
+  params: Record<string, unknown>,
+  identity: { readonly taskId: string; readonly sessionId: string; readonly workspaceId: string },
+  status: unknown,
+  scope: PluginDataScopeHandle,
+  runtime: ExternalTaskControlRuntime,
+  runtimeForScope: RuntimeForScope,
+): Promise<unknown> {
+  const { taskId, sessionId, workspaceId } = identity;
+  if (method === 'external-agent.cancel') {
+    const cancelled = await runtime.cancelTask(taskId, sessionId, workspaceId);
+    assertRuntimeCurrent(scope, runtime, runtimeForScope);
+    return cancelled;
+  }
+  if (status === 'running' || status === 'queued') {
+    throw new Error('请先停止执行或等待任务完成，再审阅差异。');
+  }
+  if (method === 'external-agent.diff') {
+    const diff = await runtime.diffTask(
+      taskId,
+      sessionId,
+      optionalString(params, 'targetBranch'),
+      workspaceId,
+    );
+    assertRuntimeCurrent(scope, runtime, runtimeForScope);
+    return diff;
+  }
+  const fingerprint = requiredString(params, 'fingerprint');
+  const merged = await runtime.mergeTask(
+    taskId,
+    sessionId,
+    fingerprint,
+    optionalString(params, 'targetBranch'),
+    workspaceId,
+  );
+  assertRuntimeCurrent(scope, runtime, runtimeForScope);
+  return merged;
+}
+
 export function createExternalTaskControl(runtimeForScope: RuntimeForScope) {
   return controlContribution(
     EXTERNAL_AGENT_TASK_CONTROL_METHODS,
@@ -72,11 +126,8 @@ export function createExternalTaskControl(runtimeForScope: RuntimeForScope) {
       await runtime.ready;
       assertRuntimeCurrent(scope, runtime, runtimeForScope);
       if (method !== 'external-agent.tasks') {
-        const task = await runtime.getTask(
-          requiredString(params, 'taskId'),
-          sessionId,
-          workspaceId,
-        );
+        const taskId = requiredString(params, 'taskId');
+        const task = await runtime.getTask(taskId, sessionId, workspaceId);
         assertRuntimeCurrent(scope, runtime, runtimeForScope);
         if (method === 'external-agent.inspect') {
           return task;
@@ -88,6 +139,21 @@ export function createExternalTaskControl(runtimeForScope: RuntimeForScope) {
           );
           assertRuntimeCurrent(scope, runtime, runtimeForScope);
           return logs;
+        }
+        if (
+          method === 'external-agent.cancel' ||
+          method === 'external-agent.diff' ||
+          method === 'external-agent.merge'
+        ) {
+          return handleTaskChange(
+            method,
+            params,
+            { taskId, sessionId, workspaceId },
+            task.status,
+            scope,
+            runtime,
+            runtimeForScope,
+          );
         }
         const instructionId = requiredString(params, 'instructionId');
         const turn = task.turns?.find((item) => item.id === instructionId);

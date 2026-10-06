@@ -16,6 +16,9 @@ const METHODS = [
   'external-agent.inspect',
   'external-agent.logs',
   'external-agent.input',
+  'external-agent.diff',
+  'external-agent.merge',
+  'external-agent.cancel',
 ] as const;
 
 describe('外部 Agent 控制面由动态 owner 提供', () => {
@@ -60,6 +63,9 @@ describe('外部 Agent 控制面由动态 owner 提供', () => {
     await expect(port.inspect('session', 'task')).resolves.toEqual({});
     await expect(port.logs('session', 'task', 3)).resolves.toEqual({});
     await expect(port.input('session', 'task', 'instruction')).resolves.toEqual({});
+    await expect(port.diff('session', 'task', 'main')).resolves.toEqual({});
+    await expect(port.merge('session', 'task', 'review', 'main')).resolves.toEqual({});
+    await expect(port.cancel('session', 'task')).resolves.toBeUndefined();
 
     expect(call.mock.calls.filter(([method]) => method === 'plugin.list')).toHaveLength(1);
     expect(
@@ -72,6 +78,17 @@ describe('外部 Agent 控制面由动态 owner 提供', () => {
       pluginId: OWNER,
       method: 'external-agent.tasks',
       params: { workspaceId: 'workspace', sessionId: 'session' },
+    });
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: OWNER,
+      method: 'external-agent.merge',
+      params: {
+        workspaceId: 'workspace',
+        sessionId: 'session',
+        taskId: 'task',
+        fingerprint: 'review',
+        targetBranch: 'main',
+      },
     });
     expect(call).toHaveBeenCalledWith('plugin.call', {
       pluginId: OWNER,

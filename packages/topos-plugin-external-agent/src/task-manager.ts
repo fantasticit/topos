@@ -29,6 +29,7 @@ import {
 } from './work-execution.js';
 import { scheduleInstruction } from './task-scheduling.js';
 import type { DifferencePreview } from './workspace.js';
+import { TaskReviewLeases } from './task-review-leases.js';
 
 export class ExternalManager {
   public readonly repository: TaskRepository;
@@ -38,7 +39,7 @@ export class ExternalManager {
   private readonly scheduled = new ExternalWorkExecutionMap<Promise<void>>();
   public readonly editing = new Map<string, string>();
   private disposed = false;
-  private readonly merges = new Map<string, AbortController>();
+  private readonly reviews = new TaskReviewLeases();
   public readonly executor: WorkExecutor = {
     start: (item) => {
       const identity = externalWorkExecution(item);
@@ -328,7 +329,7 @@ export class ExternalManager {
     const task = await this.repository.get(id, owner, workspaceId);
     this.assertOwner(task);
     this.editing.delete(id);
-    this.merges.get(id)?.abort();
+    this.reviews.abort(id);
     this.active.get(id)?.abort.abort();
     const cancelled = await this.repository.mutate(id, async (latest) => {
       this.assertOwner(latest);
@@ -420,7 +421,7 @@ export class ExternalManager {
     if (initial.directory.git === undefined) {
       throw new Error('当前任务没有 Git 工作树。');
     }
-    if (this.merges.has(id)) {
+    if (this.reviews.has(id)) {
       throw new Error('该任务正在审阅或合入，请等待完成。');
     }
     this.assertOwner(initial);
@@ -431,16 +432,15 @@ export class ExternalManager {
     ) {
       throw new Error('请先停止任务，再审阅或合入。');
     }
-    const abort = new AbortController();
-    this.merges.set(id, abort);
-    const timeout = setTimeout(() => abort.abort(), 30_000);
+    const review = this.reviews.open(id);
+    const timeout = setTimeout(() => review.abort(), 30_000);
     let result!: T;
     try {
-      await this.options.workspace.exclusive(initial.directory, abort.signal, async () => {
+      await this.options.workspace.exclusive(initial.directory, review.signal, async () => {
         await this.repository.mutate(id, async (task) => {
           this.assertOwner(task);
           if (
-            abort.signal.aborted ||
+            review.signal.aborted ||
             task.revision !== initial.revision ||
             this.active.has(id) ||
             task.queue.length > 0 ||
@@ -456,7 +456,7 @@ export class ExternalManager {
       });
     } finally {
       clearTimeout(timeout);
-      this.merges.delete(id);
+      review.finish();
     }
     return result;
   }
@@ -471,16 +471,17 @@ export class ExternalManager {
         '宿主已退出，未执行的指令已取消。请重新授权并提交后续指令。',
       );
     } finally {
-      await Promise.all([...this.active.values()].map((active) => active.done));
+      await Promise.all([
+        ...[...this.active.values()].map((active) => active.done),
+        ...this.reviews.pending(),
+      ]);
       this.grants.clear();
     }
   }
 
   public stopAccepting(): void {
     this.disposed = true;
-    for (const merge of this.merges.values()) {
-      merge.abort();
-    }
+    this.reviews.abortAll();
     for (const active of this.active.values()) {
       active.abort.abort();
     }
