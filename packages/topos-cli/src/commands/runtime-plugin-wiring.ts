@@ -17,13 +17,14 @@ import { TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import {
   assertNoReservedPluginPromptFlags,
   createPluginExtensionSlotAccess,
-  materializeAgentContributions,
   PluginPromptFlagDeclarationError,
+  type MaterializedPluginExecutionGeneration,
   type MaterializedPluginRunContributions,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 
-import { catalogPluginPromptsOf, type PromptProjection } from './catalog-plugin-contributions.js';
+import type { PromptProjection } from './catalog-plugin-contributions.js';
+import type { CliPluginGeneration } from './plugin-generation.js';
 
 function modelExtensionConfig(
   modelPorts: CapabilityModelPorts,
@@ -101,19 +102,6 @@ export interface CapabilityModelPorts {
   readonly auxiliaryBindings?: AuxiliaryModelBindingAccess | undefined;
 }
 
-function materializedCatalogOf(
-  contributions: PluginContributionRegistry | undefined,
-  enabledPluginIds: ReadonlySet<string> | undefined,
-  ownerModelBindings: PluginModelBindingAccess | undefined,
-) {
-  return materializeAgentContributions(
-    contributions,
-    enabledPluginIds,
-    undefined,
-    ownerModelBindings,
-  );
-}
-
 /**
  * 三个插件往这次运行里挂的东西：工具贡献 · 配置口袋 · 提示词标志。
  *
@@ -182,18 +170,18 @@ export function pluginWiringOf(
    * 它的**输出**，不是入参）。
    */
   derivedWritableRoots: import('@topos/core/deploy').DerivedWritableRootsByMode | undefined,
-  pluginContributions?: PluginContributionRegistry,
-  enabledPluginIds?: ReadonlySet<string>,
+  pluginGeneration: CliPluginGeneration,
+  catalog: MaterializedPluginExecutionGeneration,
   workspaceCatalogPrompts: PromptProjection = Object.freeze({
     dirs: Object.freeze([]),
     flags: Object.freeze({}),
     owners: new Map(),
   }),
 ): Partial<AgentConfig> {
-  const catalog = materializedCatalogOf(
-    pluginContributions,
-    enabledPluginIds,
-    modelPorts.ownerModelBindings,
+  const pluginContributions = pluginGeneration.snapshot.registry;
+  assertNoReservedPluginPromptFlags(
+    pluginGeneration.promptCommands.prompts.flags,
+    pluginPromptFlags,
   );
   const platformExtensions = {
     /*
@@ -251,7 +239,7 @@ export function pluginWiringOf(
     ],
     // Agent 扩展只来自本次 catalog 快照；缺席或禁用 owner 不得由平台静态复活。
     agentExtensions: catalog.agentExtensions,
-    runInterceptors: catalog.runInterceptors,
+    runInterceptors: pluginGeneration.events.interceptors,
     /* 能力块自己的装配配置。core 一个键都不认识，只负责原样带到它该到的地方。 */
     extensions,
     promptContext: {
@@ -259,7 +247,7 @@ export function pluginWiringOf(
         pluginPromptFlags,
         catalogPromptFlags: catalogPromptFlagsForRun(
           workspaceCatalogPrompts,
-          catalogPluginPromptsOf(pluginContributions, enabledPluginIds, pluginPromptFlags),
+          pluginGeneration.promptCommands.prompts,
         ),
         runFlags: pluginRun.promptFlags,
       }),

@@ -23,6 +23,7 @@ import type {
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { EnvTable } from './config.js';
+import type { CliPluginGeneration } from './plugin-generation.js';
 
 /** 运行层生命周期的两个时刻。**释放那一刻要能被看见**，否则漏掉释放不会有人发现。 */
 export type RunPhase = 'opened' | 'released';
@@ -72,6 +73,8 @@ export interface TurnRunOptions extends Pick<
   readonly contextWindowTokens?: number | undefined;
   /** 统一插件运行时的通用贡献表。 */
   readonly pluginContributions?: PluginContributionRegistry | undefined;
+  /** CLI 生命周期边界捕获的唯一插件 generation；存在时禁止从贡献表重新捕获。 */
+  readonly pluginGeneration?: CliPluginGeneration | undefined;
   /**
    * 这个进程装起来的**内核级插件**贡献的工具（`bootCliKernelPlugins` 的返回值）。
    *

@@ -29,6 +29,7 @@ import type {
 import type { ModelEndpointConfig } from './config.js';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 import { catalogPluginPromptsOf, type PromptProjection } from './catalog-plugin-contributions.js';
+import type { CliPluginGeneration } from './plugin-generation.js';
 
 const catalogPromptsByWorkspace = new WeakMap<WorkspaceContext, PromptProjection>();
 
@@ -117,6 +118,8 @@ export interface WorkspaceOptions {
   readonly pluginPromptFlags?: Readonly<Record<string, boolean>> | undefined;
   /** 标准插件运行时的贡献表；提示词目录只按这张表投影。 */
   readonly pluginContributions?: PluginContributionRegistry | undefined;
+  /** 已固定的 CLI generation；存在时不再读取 live registry。 */
+  readonly pluginGeneration?: CliPluginGeneration | undefined;
 }
 
 /** 开工作区时只合并运行时发现的目录；本模块不枚举任何官方插件。 */
@@ -124,12 +127,14 @@ export async function openWorkspace(
   runtime: ProcessContext,
   options: WorkspaceOptions,
 ): Promise<WorkspaceContext> {
-  const catalogPrompts = catalogPluginPromptsOf(
-    options.pluginContributions,
-    undefined,
-    options.pluginPromptFlags ?? {},
-    'omit',
-  );
+  const catalogPrompts =
+    options.pluginGeneration?.promptCommands.prompts ??
+    catalogPluginPromptsOf(
+      options.pluginContributions,
+      undefined,
+      options.pluginPromptFlags ?? {},
+      'omit',
+    );
   const workspace = await openWorkspaceContext(runtime, {
     userId: options.userId,
     workspaceId: options.workspaceId,

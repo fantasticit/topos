@@ -4,10 +4,14 @@ import path from 'node:path';
 
 import { expect, it } from 'vitest';
 
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import type { PluginRunAttachmentContext } from '@topos/plugin-node-api';
+import type { ModelStreamChunk, ModelTransport, Tool, TransportRequest } from '@topos/core';
+import { toolExtensionContribution, type PluginRunAttachmentContext } from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
+import {
+  captureCliPluginGeneration,
+  type CliPluginGeneration,
+} from '@/commands/plugin-generation.js';
 import { createTurnRunBody } from '@/commands/runtime-run-body.js';
 import { openProcess, openSession, openWorkspace } from '@/commands/runtime-scopes.js';
 
@@ -45,6 +49,7 @@ async function withRun(
     readonly run: ReturnType<typeof createTurnRunBody>;
     readonly transport: ReturnType<typeof recordingTransport>;
   }) => Promise<void>,
+  pluginGeneration?: CliPluginGeneration,
 ): Promise<void> {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-generation-'));
   const transport = recordingTransport();
@@ -66,6 +71,7 @@ async function withRun(
         sandboxMode: 'read-only',
         requiredEnforcement: 'full',
         pluginContributions: registry,
+        ...(pluginGeneration === undefined ? {} : { pluginGeneration }),
       }),
     });
   } finally {
@@ -74,6 +80,26 @@ async function withRun(
     process.dispose();
     await rm(home, { recursive: true, force: true });
   }
+}
+
+function fixtureTool(name: string): Tool {
+  return {
+    name,
+    description: name,
+    inputSchema: {} as Tool['inputSchema'],
+    execute: async () => ({ ok: true }) as never,
+  };
+}
+
+function userText(request: TransportRequest | undefined): string {
+  return (
+    request?.messages
+      .filter((message) => message.role === 'user')
+      .flatMap((message) =>
+        message.content.map((block) => (block.kind === 'text' ? block.text : '')),
+      )
+      .join('') ?? ''
+  );
 }
 
 function invoke(run: ReturnType<typeof createTurnRunBody>): Promise<unknown> {
@@ -166,4 +192,59 @@ it('CLI 在 attachment ready 等待期间 generation 漂移会完整回滚且不
     expect(closed).toEqual({ attachment: 2, data: 1 });
     expect(transport.requests).toHaveLength(0);
   });
+});
+
+it('CLI 真运行的工具与输入转换共用调用方固定的一份 generation', async () => {
+  const registry = createPluginContributionRegistry();
+  registry.register(
+    PLUGIN,
+    'tool',
+    'fixture.tool',
+    toolExtensionContribution(() => [fixtureTool('fixture.tool')]),
+  );
+  registry.register(PLUGIN, 'input-transform', 'fixture.input', {
+    order: 100,
+    transform: async (_context: unknown, text: string) => `${text}-fixed`,
+  });
+  const generation = captureCliPluginGeneration(registry);
+
+  await withRun(
+    registry,
+    async ({ run, transport }) => {
+      await expect(invoke(run)).resolves.toMatchObject({ status: 'ok' });
+      expect((transport.requests[0]?.tools ?? []).map(({ name }) => name)).toContain(
+        'fixture.tool',
+      );
+      expect(userText(transport.requests[0])).toContain('执行任务-fixed');
+    },
+    generation,
+  );
+});
+
+it('显式空 generation 不从同时传入的 live registry 回填执行面', async () => {
+  const registry = createPluginContributionRegistry();
+  registry.register(
+    PLUGIN,
+    'tool',
+    'live.tool',
+    toolExtensionContribution(() => [fixtureTool('live.tool')]),
+  );
+  registry.register(PLUGIN, 'input-transform', 'live.input', {
+    order: 100,
+    transform: async (_context: unknown, text: string) => `${text}-live`,
+  });
+  const empty = captureCliPluginGeneration(undefined);
+
+  await withRun(
+    registry,
+    async ({ run, transport }) => {
+      await expect(invoke(run)).resolves.toMatchObject({ status: 'ok' });
+      expect((transport.requests[0]?.tools ?? []).map(({ name }) => name)).not.toContain(
+        'live.tool',
+      );
+      expect(userText(transport.requests[0])).toContain('执行任务');
+      expect(userText(transport.requests[0])).not.toContain('-live');
+    },
+    empty,
+  );
 });

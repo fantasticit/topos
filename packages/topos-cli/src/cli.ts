@@ -14,7 +14,6 @@ import path from 'node:path';
 import { createProcessContext } from '@topos/core';
 import {
   dispatchLegacyPluginCliCompatibility,
-  materializePluginCliCommands,
   migrationBlocksOf,
   runPluginMigrations,
   startFilesystemPluginRuntimeHost,
@@ -29,6 +28,11 @@ import { resolveHome, resolveSettings } from './commands/settings.js';
 import { EXIT_CODES } from './exit-codes.js';
 import { CLI_VERSION } from './version.js';
 import { cliPluginEnabled } from './commands/plugin-enabled-policy.js';
+import { enabledCliPluginIds } from './commands/plugin-enabled-policy.js';
+import {
+  captureCliPluginGeneration,
+  type CliPluginGeneration,
+} from './commands/plugin-generation.js';
 import { createLegacyPluginSessionHost } from './commands/legacy-session-host.js';
 import type { EnvTable } from './commands/config.js';
 
@@ -73,11 +77,11 @@ async function runPluginCommand(
   io: CliIo,
   env: Readonly<Record<string, string | undefined>>,
   home: string,
-  plugins: Awaited<ReturnType<typeof startFilesystemPluginRuntimeHost>>,
+  generation: CliPluginGeneration,
   deps: CliDeps,
 ): Promise<number | undefined> {
   const name = argv[0];
-  if (name === undefined || !materializePluginCliCommands(plugins.registry).has(name)) {
+  if (name === undefined || !generation.promptCommands.cli.commands.has(name)) {
     return undefined;
   }
   const runtime = openProcess({
@@ -91,7 +95,7 @@ async function runPluginCommand(
       env,
       deps.homedir === undefined ? undefined : { homedir: deps.homedir },
     );
-    return await dispatchPluginCliCommand(argv, plugins.registry, {
+    return await dispatchPluginCliCommand(argv, generation, {
       io,
       env,
       runtime,
@@ -197,7 +201,11 @@ export async function runCli(
       if (legacyExit !== undefined) {
         return legacyExit;
       }
-      const pluginExit = await runPluginCommand(argv, io, runEnv, home, plugins, rest);
+      const pluginGeneration = captureCliPluginGeneration(
+        plugins.registry,
+        enabledCliPluginIds(plugins.registry, runEnv),
+      );
+      const pluginExit = await runPluginCommand(argv, io, runEnv, home, pluginGeneration, rest);
       if (pluginExit !== undefined) {
         return pluginExit;
       }
@@ -205,7 +213,8 @@ export async function runCli(
         io,
         env: runEnv,
         pluginContributions: plugins.registry,
-        usage: pluginCommandUsage(USAGE, plugins.registry),
+        pluginGeneration,
+        usage: pluginCommandUsage(USAGE, pluginGeneration),
         ...rest,
       });
     } finally {

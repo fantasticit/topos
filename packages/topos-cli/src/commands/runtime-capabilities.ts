@@ -33,11 +33,9 @@ import {
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import {
-  capturePluginContributionGenerationSnapshot,
   materializePluginModelBindingSlots,
-  materializePluginRunContributions,
   materializePluginRunPlatformNeeds,
-  type PluginContributionGenerationSnapshot,
+  type MaterializedPluginExecutionGeneration,
 } from '@topos/plugin-runtime';
 
 import { ENV_KEYS, capabilityEnabled } from './config.js';
@@ -45,6 +43,7 @@ import { workspaceCatalogPromptProjection } from './runtime-scopes.js';
 import { expertSuiteOf, teamSuiteOf } from './expert-team.js';
 import type { TurnRunOptions } from './runtime-options.js';
 import { pluginWiringOf, type CapabilityModelPorts } from './runtime-plugin-wiring.js';
+import { captureCliPluginGeneration, type CliPluginGeneration } from './plugin-generation.js';
 
 /**
  * 本轮模型资源。**读一次模型档案，答多个独立问题。**
@@ -102,17 +101,17 @@ export async function capabilitiesOf(
   options: TurnRunOptions,
   emit: AgentEventSink,
   enabledPluginIds?: ReadonlySet<string>,
-  pluginGeneration?: PluginContributionGenerationSnapshot,
+  pluginGeneration?: CliPluginGeneration,
 ): Promise<{
   readonly config: Partial<AgentConfig>;
-  readonly pluginGeneration: PluginContributionGenerationSnapshot;
+  readonly pluginGeneration: CliPluginGeneration;
+  readonly execution: MaterializedPluginExecutionGeneration;
 }> {
   const env = options.env ?? {};
   const workspace = run.session.workspace;
-  const snapshot =
-    pluginGeneration ??
-    capturePluginContributionGenerationSnapshot(options.pluginContributions, enabledPluginIds);
-  const contributions = snapshot.registry;
+  const generation =
+    pluginGeneration ?? captureCliPluginGeneration(options.pluginContributions, enabledPluginIds);
+  const contributions = generation.snapshot.registry;
   /*
    * **壳由宿主解析**（`topos-windows-runnable` D-W1），一次算好给下面两处用。
    *
@@ -155,15 +154,23 @@ export async function capabilitiesOf(
    * 是清单里有而取不到（模型照着清单派人，撞一句「没有这个专家」），或者团队校验
    * 用的名单少了插件带来的那些——两种都不响。
    */
-  const experts = await expertSuiteOf(workspace, options.pluginExperts ?? []);
+  const experts = await expertSuiteOf(
+    workspace,
+    options.pluginExperts ?? [],
+    generation.experts.experts,
+  );
   const team = capabilityEnabled(env, ENV_KEYS.team)
     ? await teamSuiteOf(workspace, env, experts.source)
     : undefined;
   const platformNeeds = materializePluginRunPlatformNeeds(contributions, enabledPluginIds);
   const delegatedWritableRootsByMode = await derivedWritableRootsOf(workspace, platformNeeds);
   const modelPorts = await modelPortsOf(workspace, contributions, enabledPluginIds);
-  const pluginRun = await materializePluginRunContributions(
-    contributions,
+  const execution = generation.execution(
+    modelPorts.ownerModelBindings === undefined
+      ? {}
+      : { modelBindings: modelPorts.ownerModelBindings },
+  );
+  const pluginRun = await execution.materializeRun(
     {
       workspace,
       model: {
@@ -176,7 +183,6 @@ export async function capabilitiesOf(
       expertPackages: experts.packages,
       delegatedWritableRootsByMode,
     },
-    enabledPluginIds,
     modelPorts.auxiliaryBindings,
   );
   const config: Partial<AgentConfig> = {
@@ -217,8 +223,8 @@ export async function capabilitiesOf(
        * source 直接 `die()`，那一轮的每条命令都起不来）。
        */
       delegatedWritableRootsByMode,
-      contributions,
-      enabledPluginIds,
+      generation,
+      execution,
       workspaceCatalogPromptProjection(workspace),
     ),
     /*
@@ -244,7 +250,7 @@ export async function capabilitiesOf(
      */
     env: agentEnv,
   };
-  return Object.freeze({ config, pluginGeneration: snapshot });
+  return Object.freeze({ config, pluginGeneration: generation, execution });
 }
 
 /**

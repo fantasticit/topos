@@ -22,6 +22,9 @@ import {
 import { serveRun } from './serve.js';
 import { closeCliPluginDataScopes } from './plugin-data-scopes.js';
 import { assertModelSettings, loadSettings, resolveHome, type BootstrapDeps } from './settings.js';
+import type { CliPluginGeneration } from './plugin-generation.js';
+import { captureCliPluginGeneration } from './plugin-generation.js';
+import { enabledCliPluginIds } from './plugin-enabled-policy.js';
 
 export interface InProcessConnectorDeps {
   /** 覆盖端点传输层。**测试注入的就是它**。 */
@@ -54,6 +57,8 @@ export interface InProcessConnectorDeps {
   readonly onPluginNotice?: ((line: string) => void) | undefined;
   /** 统一插件运行时已经激活并登记的贡献。 */
   readonly pluginContributions?: PluginContributionRegistry | undefined;
+  /** 进程入口已经固定的 generation；生产路径必须优先复用。 */
+  readonly pluginGeneration?: CliPluginGeneration | undefined;
 }
 
 async function finalizeConnectorRuntime<T>(
@@ -91,6 +96,12 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
       env: spec.env,
       ...(transport === undefined ? {} : { modelTransport: transport }),
     });
+    const pluginGeneration =
+      deps.pluginGeneration ??
+      captureCliPluginGeneration(
+        deps.pluginContributions,
+        enabledCliPluginIds(deps.pluginContributions, spec.env),
+      );
     /*
      * **内核级插件在造 agent 之前装**（它注册的工具要先在，模型才看得见），
      * 也在任何界面挂起之前问（`run.ts` 的一次性路径里，`connect` 早于 `mount`）——
@@ -144,6 +155,7 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
           ...(deps.pluginContributions === undefined
             ? {}
             : { pluginContributions: deps.pluginContributions }),
+          pluginGeneration,
           ...(deps.now === undefined ? {} : { now: deps.now }),
           ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
         }),

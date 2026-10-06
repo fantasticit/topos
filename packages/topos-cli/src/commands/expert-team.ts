@@ -94,6 +94,7 @@ export interface ExpertSuite {
 export async function expertSuiteOf(
   workspace: WorkspaceContext,
   pluginExperts: readonly KernelPluginExpertContribution[],
+  catalogExperts?: ExpertSource,
 ): Promise<ExpertSuite> {
   const builtin = await builtinExpertsOf();
   /*
@@ -103,6 +104,9 @@ export async function expertSuiteOf(
   const source = expertsWithPlugins(workspace.experts, [
     ...builtin.expertSources,
     ...pluginExperts,
+    ...(catalogExperts === undefined
+      ? []
+      : [{ pluginId: '@topos/runtime-catalog', source: catalogExperts }]),
   ]);
   return {
     source,

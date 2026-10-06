@@ -43,11 +43,12 @@ import { runSetup, type InitDeps } from './init.js';
 import { gitBranchOf, shortenPath } from './place.js';
 import { createPlainPrinter } from './plain.js';
 import { createPromptBridge } from './prompt-bridge.js';
-import { openReplSession } from './repl-session.js';
+import { openReplSession, type ReplSessionDeps } from './repl-session.js';
 import { mountReplUi } from './repl-tui.js';
 import { mountInkTui, type MountTui } from './tui.js';
 import type { CliIo } from '../cli.js';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import type { CliPluginGeneration } from './plugin-generation.js';
 
 /** 产品名。横幅上那一行，别处不重复写。 */
 export const PRODUCT_NAME = 'Topos';
@@ -93,6 +94,8 @@ export interface RunCommandDeps {
   readonly repl?: ReplHostDeps;
   /** 统一插件运行时已经激活并登记的贡献。 */
   readonly pluginContributions?: PluginContributionRegistry | undefined;
+  /** 进程入口固定的统一插件 generation。 */
+  readonly pluginGeneration?: CliPluginGeneration | undefined;
   /** 用户主目录。引导文件住在它下面；**测试注入的就是它**。 */
   readonly homedir?: string;
   /**
@@ -249,6 +252,17 @@ function replLoopOptionalDepsOf(
   };
 }
 
+function replPluginDepsOf(
+  deps: RunCommandDeps,
+): Pick<ReplSessionDeps, 'pluginContributions' | 'pluginGeneration'> {
+  return {
+    ...(deps.pluginContributions === undefined
+      ? {}
+      : { pluginContributions: deps.pluginContributions }),
+    ...(deps.pluginGeneration === undefined ? {} : { pluginGeneration: deps.pluginGeneration }),
+  };
+}
+
 /**
  * 持续会话形态（design D1 / D2）。
  *
@@ -267,9 +281,7 @@ export async function replMode(
     env: deps.env,
     ...(args.sessionId === undefined ? {} : { sessionId: args.sessionId }),
     ...(deps.now === undefined ? {} : { now: deps.now }),
-    ...(deps.pluginContributions === undefined
-      ? {}
-      : { pluginContributions: deps.pluginContributions }),
+    ...replPluginDepsOf(deps),
   });
   const ascii = asciiMode(deps.env as NodeJS.ProcessEnv);
   // **界面优先，按行读兜底**：`--interactive` 允许在管道上跑持续会话，

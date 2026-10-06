@@ -8,6 +8,7 @@ import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { describe, expect, it, vi } from 'vitest';
 
 import { dispatchPluginCliCommand } from '@/commands/plugin-command.js';
+import { captureCliPluginGeneration } from '@/commands/plugin-generation.js';
 
 const plugin = { id: '@fixture/example', version: '1.0.0', generation: 1 };
 const context = {
@@ -38,7 +39,9 @@ const launch: PluginProcessLaunch = {
 
 describe('插件顶层命令分派', () => {
   it('未知命令不截获，继续交给平台参数解析器', () => {
-    expect(dispatchPluginCliCommand(['unknown'], undefined, context)).toBeUndefined();
+    expect(
+      dispatchPluginCliCommand(['unknown'], captureCliPluginGeneration(undefined), context),
+    ).toBeUndefined();
   });
 
   it('只把命令名之后的参数交给拥有者，并原样返回退出码', async () => {
@@ -47,7 +50,11 @@ describe('插件顶层命令分派', () => {
     registry.register(plugin, 'cli-command', 'example', { execute });
 
     await expect(
-      dispatchPluginCliCommand(['example', 'one', 'two'], registry, context),
+      dispatchPluginCliCommand(
+        ['example', 'one', 'two'],
+        captureCliPluginGeneration(registry),
+        context,
+      ),
     ).resolves.toBe(7);
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ argv: ['one', 'two'] }));
   });
@@ -63,9 +70,9 @@ describe('插件顶层命令分派', () => {
       },
     });
 
-    await expect(dispatchPluginCliCommand(['example'], registry, context)).rejects.toThrow(
-      '默认拒绝',
-    );
+    await expect(
+      dispatchPluginCliCommand(['example'], captureCliPluginGeneration(registry), context),
+    ).rejects.toThrow('默认拒绝');
   });
 
   it('注入的通用 provider 绑定 exact owner 与 invocation scope，命令结束立即失效', async () => {
@@ -87,7 +94,9 @@ describe('插件顶层命令分派', () => {
     registry.register(plugin, 'cli-command', 'example', { execute: () => 7 });
 
     await expect(
-      dispatchPluginCliCommand(['example'], registry, context, { processAccessProvider: provider }),
+      dispatchPluginCliCommand(['example'], captureCliPluginGeneration(registry), context, {
+        processAccessProvider: provider,
+      }),
     ).resolves.toBe(7);
     expect(capturedIdentity).toMatchObject({ plugin, kind: 'run' });
     expect(() => capturedScope?.assertActive()).toThrow('已失效');

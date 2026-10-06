@@ -22,11 +22,8 @@ import {
 import type { InputResponder, PermissionResponder } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
 import {
-  activatePluginRunContributions,
-  capturePluginContributionGenerationSnapshot,
   createPluginExtensionSlotAccess,
   type ActivePluginRunContributions,
-  type PluginContributionGenerationSnapshot,
 } from '@topos/plugin-runtime';
 
 import { capabilitiesOf } from './runtime-capabilities.js';
@@ -39,6 +36,7 @@ import {
 } from './runtime-options.js';
 import { openSession, openWorkspace } from './runtime-scopes.js';
 import { enabledCliPluginIds } from './plugin-enabled-policy.js';
+import { captureCliPluginGeneration, type CliPluginGeneration } from './plugin-generation.js';
 import type { RunBody, RunChannel } from './serve.js';
 import { createCliApprovalPolicy } from './cli-security.js';
 import {
@@ -53,15 +51,18 @@ interface PrimaryFailure {
 
 function captureTurnPluginGeneration(options: TurnRunOptions): {
   readonly enabledPluginIds: ReadonlySet<string>;
-  readonly snapshot: PluginContributionGenerationSnapshot;
+  readonly generation: CliPluginGeneration;
 } {
+  if (options.pluginGeneration !== undefined) {
+    return {
+      enabledPluginIds: new Set(options.pluginGeneration.snapshot.plugins.map(({ id }) => id)),
+      generation: options.pluginGeneration,
+    };
+  }
   const enabledPluginIds = enabledCliPluginIds(options.pluginContributions, options.env ?? {});
   return {
     enabledPluginIds,
-    snapshot: capturePluginContributionGenerationSnapshot(
-      options.pluginContributions,
-      enabledPluginIds,
-    ),
+    generation: captureCliPluginGeneration(options.pluginContributions, enabledPluginIds),
   };
 }
 
@@ -159,23 +160,22 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
     let outcome: Awaited<ReturnType<ReturnType<typeof createAgent>['start']>>;
     try {
       options.observeRun?.('opened', run);
-      const { enabledPluginIds, snapshot: capturedGeneration } =
-        captureTurnPluginGeneration(options);
+      const { enabledPluginIds, generation } = captureTurnPluginGeneration(options);
       const materialized = await capabilitiesOf(
         run,
         options,
         channel.emit,
         enabledPluginIds,
-        capturedGeneration,
+        generation,
       );
-      capturedGeneration.assertCurrent();
+      generation.assertCurrent();
       pluginDataRun = await openCliPluginRunScope(
         options.session,
         options.runId,
         options.pluginContributions,
         run,
         enabledPluginIds,
-        capturedGeneration.registry,
+        generation.snapshot.registry,
       );
       const fallbackBoundary = options.boundary;
       const baseConfig: AgentConfig = {
@@ -213,27 +213,26 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         ...(fallbackBoundary === undefined ? {} : { boundaryForTools: () => fallbackBoundary }),
         ...(options.now === undefined ? {} : { now: options.now }),
       };
-      pluginRun = await activatePluginRunContributions(
-        capturedGeneration.registry,
-        {
-          run,
-          config: baseConfig,
-          environment: options.env ?? {},
-          input: responders.ask,
-          events: channel.emit,
-          extensionSlots:
-            pluginDataRun?.extensionSlots ??
-            createPluginExtensionSlotAccess(capturedGeneration.registry),
-        },
-        enabledPluginIds,
-      );
-      capturedGeneration.assertCurrent();
-      const attachedConfig = pluginRun.config as AgentConfig;
+      const activePluginRun = await materialized.execution.activateRun({
+        run,
+        config: baseConfig,
+        environment: options.env ?? {},
+        input: responders.ask,
+        events: channel.emit,
+        extensionSlots:
+          pluginDataRun?.extensionSlots ??
+          createPluginExtensionSlotAccess(generation.snapshot.registry),
+      });
+      pluginRun = activePluginRun;
+      generation.assertCurrent();
+      const attachedConfig = activePluginRun.config as AgentConfig;
       const agent = createAgent(run, attachedConfig);
-      await pluginRun.ready(agent, attachedConfig);
-      capturedGeneration.assertCurrent();
+      await activePluginRun.ready(agent, attachedConfig);
+      generation.assertCurrent();
+      const input = await materialized.execution.transformInput(options.session, options.prompt);
+      generation.assertCurrent();
       outcome = await agent.start({
-        input: [{ type: 'user.message', text: options.prompt }],
+        input: [{ type: 'user.message', text: input }],
       });
     } catch (error) {
       await closeTurnRun(run, options.observeRun, pluginRun, pluginDataRun, {
@@ -258,6 +257,12 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
  */
 export function createAgentRunBody(options: AgentRunOptions): RunBody {
   return async (channel: RunChannel) => {
+    const generation =
+      options.pluginGeneration ??
+      captureCliPluginGeneration(
+        options.pluginContributions,
+        enabledCliPluginIds(options.pluginContributions, options.env ?? {}),
+      );
     const workspace = await openWorkspace(options.runtime, {
       userId: options.userId,
       workspaceId: options.workspaceId,
@@ -276,6 +281,7 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
       ...(options.pluginContributions === undefined
         ? {}
         : { pluginContributions: options.pluginContributions }),
+      pluginGeneration: generation,
     });
     // **沙箱根必须先存在**，否则第一条 `Bash` 必然失败——而且是以一句指错方向的话
     // 失败：子进程以沙箱根为工作目录启动，目录不存在时 Node 报的是
@@ -299,7 +305,9 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
     try {
       await mkdir(workspace.scope.root, { recursive: true });
       session = openSession(workspace, options.sessionId);
-      outcome = await createTurnRunBody({ ...options, session })(channel);
+      outcome = await createTurnRunBody({ ...options, session, pluginGeneration: generation })(
+        channel,
+      );
     } catch (error) {
       await settleCleanup(
         [

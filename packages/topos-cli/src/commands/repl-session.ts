@@ -25,10 +25,7 @@ import type {
   WorkspaceContext,
 } from '@topos/core';
 import type { PluginCommandSource } from '@topos/core/plugin-commands';
-import {
-  materializePluginCommandReservations,
-  type PluginContributionRegistry,
-} from '@topos/plugin-runtime';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 import type { SlashCompositionRequest } from '../repl/commands.js';
@@ -53,7 +50,8 @@ import {
 } from './runtime.js';
 import { serveRun } from './serve.js';
 import { SELECTION_DOC_KEY } from './ws.js';
-import { catalogPluginCommandSourcesOf } from './catalog-plugin-contributions.js';
+import { captureCliPluginGeneration, type CliPluginGeneration } from './plugin-generation.js';
+import { enabledCliPluginIds } from './plugin-enabled-policy.js';
 import {
   closeCliPluginDataScopes,
   closeCliPluginSessionScope,
@@ -163,6 +161,8 @@ export interface ReplSessionDeps extends ReplSessionOptions {
   readonly onPluginNotice?: ((line: string) => void) | undefined;
   /** 统一插件运行时已激活的通用贡献表。 */
   readonly pluginContributions?: PluginContributionRegistry | undefined;
+  /** CLI 进程入口已固定的统一 generation。 */
+  readonly pluginGeneration?: CliPluginGeneration | undefined;
 }
 
 interface Counters {
@@ -194,6 +194,7 @@ function workspaceOpenerOf(
   pluginPromptDirs: readonly PromptDirectory[],
   pluginPromptFlags: Readonly<Record<string, boolean>>,
   pluginContributions: PluginContributionRegistry | undefined,
+  pluginGeneration: CliPluginGeneration,
 ): (workspaceId: string, createIfMissing: boolean) => Promise<WorkspaceContext> {
   return async (workspaceId: string, createIfMissing: boolean) => {
     const workspace = await openWorkspace(runtime, {
@@ -203,6 +204,7 @@ function workspaceOpenerOf(
       pluginPromptDirs,
       pluginPromptFlags,
       ...(pluginContributions === undefined ? {} : { pluginContributions }),
+      pluginGeneration,
     });
     await mkdir(workspace.scope.root, { recursive: true });
     return workspace;
@@ -271,15 +273,15 @@ function pluginCommandSourcesOf(
 async function pluginCommandsFor(
   plugins: CliKernelPluginContributions,
   workspace: WorkspaceContext,
-  pluginContributions: PluginContributionRegistry | undefined,
+  pluginGeneration: CliPluginGeneration,
 ): Promise<SlashCompositionRequest> {
   return {
     // 标准目录贡献排在动态模块贡献之前；撞名裁决与顺序无关，顺序只决定清单排列。
     sources: [
-      ...catalogPluginCommandSourcesOf(pluginContributions),
+      ...pluginGeneration.promptCommands.appCommandSources,
       ...pluginCommandSourcesOf(plugins.commands),
     ],
-    reservedNames: await materializePluginCommandReservations(pluginContributions, workspace),
+    reservedNames: await pluginGeneration.promptCommands.workspaceCommandReservations(workspace),
   };
 }
 
@@ -303,6 +305,7 @@ async function openReplRuntime(
   readonly runtime: ProcessContext;
   /** 工具与专家两样一起交出来：只接一半的现象是**不响**（插件页上有它，模型手上没有）。 */
   readonly plugins: CliKernelPluginContributions;
+  readonly pluginGeneration: CliPluginGeneration;
 }> {
   const runtime = openProcess({
     home: resolveHome(env, { homedir: deps.homedir }),
@@ -314,7 +317,25 @@ async function openReplRuntime(
     ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
     ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
   });
-  return { runtime, plugins };
+  const pluginGeneration =
+    deps.pluginGeneration ??
+    captureCliPluginGeneration(
+      deps.pluginContributions,
+      enabledCliPluginIds(deps.pluginContributions, env),
+    );
+  return { runtime, plugins, pluginGeneration };
+}
+
+function replTransportOf(
+  deps: ReplSessionDeps,
+  config: ResolvedSettings,
+): ModelTransport | undefined {
+  return (
+    deps.modelTransport ??
+    (config.endpoint === undefined
+      ? undefined
+      : endpointTransport(config.endpoint, config.fillUsage))
+  );
 }
 
 /**
@@ -349,6 +370,7 @@ function turnRunBodyOf(input: {
   readonly contextWindowTokens: number | undefined;
   readonly chatModelDefaults: ResolvedSettings['chatModelDefaults'];
   readonly spec: TurnSpec;
+  readonly pluginGeneration: CliPluginGeneration;
 }): ReturnType<typeof createTurnRunBody> {
   const { deps, plugins, counters, spec } = input;
   return createTurnRunBody({
@@ -372,6 +394,7 @@ function turnRunBodyOf(input: {
     ...(deps.pluginContributions === undefined
       ? {}
       : { pluginContributions: deps.pluginContributions }),
+    pluginGeneration: input.pluginGeneration,
     requiredEnforcement: input.requiredEnforcement,
     maxTurns: spec.maxTurns,
     ...(deps.now === undefined ? {} : { now: deps.now }),
@@ -412,12 +435,8 @@ export async function openReplSession(
   const env: EnvTable = deps.env;
   const config = await loadReplSettings(deps, env);
   const now = deps.now ?? Date.now;
-  const transport =
-    deps.modelTransport ??
-    (config.endpoint === undefined
-      ? undefined
-      : endpointTransport(config.endpoint, config.fillUsage));
-  const { runtime, plugins } = await openReplRuntime(deps, env, transport);
+  const transport = replTransportOf(deps, config);
+  const { runtime, plugins, pluginGeneration } = await openReplRuntime(deps, env, transport);
   const counters = createCounters();
   let workspaceId = config.workspaceId;
   const openWorkspaceAt = workspaceOpenerOf(
@@ -426,9 +445,10 @@ export async function openReplSession(
     plugins.promptDirectories,
     plugins.promptFlags,
     deps.pluginContributions,
+    pluginGeneration,
   );
   let workspace = await countOpenedWorkspace(() => openWorkspaceAt(workspaceId, true), counters);
-  const pluginCommands = await pluginCommandsFor(plugins, workspace, deps.pluginContributions);
+  const pluginCommands = await pluginCommandsFor(plugins, workspace, pluginGeneration);
   let session = countOpenedSession(
     () => openSession(workspace, deps.sessionId ?? `session-${now()}`),
     counters,
@@ -483,6 +503,7 @@ export async function openReplSession(
           contextWindowTokens: model.contextWindowTokens,
           chatModelDefaults: model.defaults,
           spec,
+          pluginGeneration,
         }),
       });
       return Promise.resolve({ client: pair.client, finished });

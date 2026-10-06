@@ -20,10 +20,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { defaultWritableRootsFor } from '@topos/core/deploy';
-import {
-  capturePluginContributionGenerationSnapshot,
-  createPluginContributionRegistry,
-} from '@topos/plugin-runtime';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import {
   agentExtensionContribution,
   promptContribution,
@@ -33,6 +30,7 @@ import { SUBAGENT_CONFIG_KEY } from '@topos/plugin-subagent';
 import { TEAM_CONFIG_KEY } from '@topos/plugin-team';
 
 import { pluginWiringOf } from '@/commands/runtime-plugin-wiring.js';
+import { captureCliPluginGeneration } from '@/commands/plugin-generation.js';
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
 import { workspaceCatalogPromptProjection } from '@/commands/runtime-scopes.js';
 
@@ -87,6 +85,7 @@ async function wiringOf(
     promptFlags: {},
     optionalExpertToolNames: [],
   };
+  const generation = captureCliPluginGeneration(undefined);
   const wiring = pluginWiringOf(
     workspace,
     team as never,
@@ -95,6 +94,8 @@ async function wiringOf(
     { modelBindings: { resolve: () => undefined } },
     {},
     derivedWritableRoots,
+    generation,
+    generation.execution(),
   );
   return (wiring.extensions ?? {}) as Readonly<Record<string, unknown>>;
 }
@@ -113,6 +114,7 @@ async function disabledCatalogToolExtensionCount(): Promise<number> {
     'disabled_probe',
     { toolExtension: () => [] },
   );
+  const generation = captureCliPluginGeneration(registry, new Set());
   const wiring = pluginWiringOf(
     workspace,
     undefined,
@@ -121,8 +123,8 @@ async function disabledCatalogToolExtensionCount(): Promise<number> {
     { modelBindings: { resolve: () => undefined } },
     {},
     undefined,
-    registry,
-    new Set(),
+    generation,
+    generation.execution(),
   );
   return wiring.toolExtensions?.length ?? 0;
 }
@@ -156,6 +158,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
       pluginPromptFlags: { [flagName]: false },
     });
 
+    const generation = captureCliPluginGeneration(registry, new Set([owner.id]));
     expect(() =>
       pluginWiringOf(
         workspace,
@@ -170,8 +173,8 @@ describe('命令行把派生运行的可写根递了下去', () => {
         { modelBindings: { resolve: () => undefined } },
         { [flagName]: false },
         undefined,
-        registry,
-        new Set([owner.id]),
+        generation,
+        generation.execution(),
         workspaceCatalogPromptProjection(workspace),
       ),
     ).toThrow(expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }));
@@ -195,8 +198,9 @@ describe('命令行把派生运行的可写根递了下去', () => {
       pluginContributions: registry,
       pluginPromptFlags: { [flagName]: false },
     });
-    const wiring = (enabledPluginIds: ReadonlySet<string> = new Set([owner.id])) =>
-      pluginWiringOf(
+    const wiring = (enabledPluginIds: ReadonlySet<string> = new Set([owner.id])) => {
+      const generation = captureCliPluginGeneration(registry, enabledPluginIds);
+      return pluginWiringOf(
         workspace,
         undefined,
         { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
@@ -204,10 +208,11 @@ describe('命令行把派生运行的可写根递了下去', () => {
         { modelBindings: { resolve: () => undefined } },
         { [flagName]: false },
         undefined,
-        registry,
-        enabledPluginIds,
+        generation,
+        generation.execution(),
         workspaceCatalogPromptProjection(workspace),
       );
+    };
 
     expect(() => wiring()).toThrow(
       expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }),
@@ -252,7 +257,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
       'late',
       promptContribution({ dir: '/tmp/late-prompt', flagNames: ['teamLeader'] }),
     );
-    const disabledSnapshot = capturePluginContributionGenerationSnapshot(registry, new Set());
+    const disabledGeneration = captureCliPluginGeneration(registry, new Set());
 
     const wiring = pluginWiringOf(
       workspace,
@@ -265,8 +270,8 @@ describe('命令行把派生运行的可写根递了下去', () => {
       { modelBindings: { resolve: () => undefined } },
       {},
       undefined,
-      disabledSnapshot.registry,
-      new Set(),
+      disabledGeneration,
+      disabledGeneration.execution(),
       workspaceCatalogPromptProjection(workspace),
     );
 
@@ -276,7 +281,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
     expect(wiring.promptContext?.flags).toMatchObject({ teamLeader: false, teamAdmin: false });
     expect(wiring.promptContext?.vars).not.toHaveProperty('teamName');
 
-    const takeover = capturePluginContributionGenerationSnapshot(registry, new Set([lateOwner.id]));
+    const takeover = captureCliPluginGeneration(registry, new Set([lateOwner.id]));
     expect(() =>
       pluginWiringOf(
         workspace,
@@ -286,8 +291,8 @@ describe('命令行把派生运行的可写根递了下去', () => {
         { modelBindings: { resolve: () => undefined } },
         {},
         undefined,
-        takeover.registry,
-        new Set([lateOwner.id]),
+        takeover,
+        takeover.execution(),
         workspaceCatalogPromptProjection(workspace),
       ),
     ).toThrow(expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }));
