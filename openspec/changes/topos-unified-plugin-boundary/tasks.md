@@ -372,6 +372,13 @@
         organizer、设置 RPC 与配置口袋写入，递归扫描为零；真实 Host/CLI/Acceptance Wire、Memory
         279 条全量与三项变异检验通过。Core 冻结事件/路径、App 页面/store/replay 解释及旧 v1 展示
         fallback 仍待迁出，故 6.5 保持未完成。
+  - [x] 插件迁移恢复协议已补齐声明快照与摘要：journal 持久保存当次规范化声明，恢复旧 generation 时
+        只按旧快照执行 writes/cleanup，并以版本、插件身份、声明摘要、输入摘要和计划摘要逐项对账 receipt；
+        已完成的 stale/legacy journal 不再重放旧计划覆盖用户后续修改，缺失或错配 receipt 仍恢复未完成计划，
+        无快照且带 cleanup 的旧 journal 保持 fail-closed。Memory 的私有设置迁移同时改为先解码 owner 文档，
+        损坏 owner 文档可从有效旧值恢复且不会误删唯一有效来源；每个 run contribution 取得的辅助模型槽
+        进一步收紧为 manifest 声明与该 contribution 自身声明的交集。Runtime 311 条、Contract 56 条、
+        Memory 定向 13 条、Acceptance 真实迁移 Wire 3 条及相关类型检查、lint 全部通过；独立审计无 blocker。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
   - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
         `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，
