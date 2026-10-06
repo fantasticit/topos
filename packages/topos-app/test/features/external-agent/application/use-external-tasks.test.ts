@@ -32,13 +32,24 @@ it.each(['session', 'port', 'disabled'] as const)(
         throw new Error('连接中断');
       }
       if (method === 'plugin.list') {
-        return [{ id: '@fixture/external-agent', controls: ['external-agent.binding'] }];
+        return [
+          {
+            id: '@fixture/external-agent',
+            controls: ['external-agent.binding', 'external-agent.tasks'],
+          },
+        ];
       }
       if (method === 'plugin.call') {
-        expect(params).toMatchObject({ method: 'external-agent.binding' });
-        return binding;
+        const request = params as { readonly method: string };
+        if (request.method === 'external-agent.binding') {
+          return binding;
+        }
+        if (request.method === 'external-agent.tasks') {
+          return tasks;
+        }
+        throw new Error(`出现未声明的插件调用：${request.method}`);
       }
-      return tasks;
+      throw new Error(`出现旧顶层调用：${method}`);
     });
     const bridge = { call } as unknown as HostBridge;
     const port = createExternalAgentPort(bridge, 'workspace-a');
@@ -77,13 +88,24 @@ it('原生空闲会话不周期查询，宿主事件合并刷新并在卸载后�
   const unsubscribe = vi.fn();
   const call = vi.fn(async (method: string, params?: unknown) => {
     if (method === 'plugin.list') {
-      return [{ id: '@fixture/external-agent', controls: ['external-agent.binding'] }];
+      return [
+        {
+          id: '@fixture/external-agent',
+          controls: ['external-agent.binding', 'external-agent.tasks'],
+        },
+      ];
     }
     if (method === 'plugin.call') {
-      expect(params).toMatchObject({ method: 'external-agent.binding' });
-      return null;
+      const request = params as { readonly method: string };
+      if (request.method === 'external-agent.binding') {
+        return null;
+      }
+      if (request.method === 'external-agent.tasks') {
+        return [];
+      }
+      throw new Error(`出现未声明的插件调用：${request.method}`);
     }
-    return [];
+    throw new Error(`出现旧顶层调用：${method}`);
   });
   const bridge = {
     call,
