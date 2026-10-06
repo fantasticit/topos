@@ -205,8 +205,8 @@ export async function capabilitiesOf(
        * 各存一份的下场是同一台机器上要配两遍，而配出来的东西结构还不一样。
        * **绑定键从插件包引，不抄字面量**：抄错一个字的后果是那一块安静地不装。
        *
-       * 生图插件从通用只读绑定资源解析自己的槽，并从 ToolExtensionContext 取得中止信号；
-       * 命令行不再构造专用生图端口。识图与记忆端口仍待后续迁移。
+       * 各插件从通用只读绑定资源解析自己的槽，并从 ToolExtensionContext 取得中止信号；
+       * 命令行不构造任何能力专用的模型端口。
        */
       await modelPortsOf(workspace, run.signal, contributions, enabledPluginIds),
       /*

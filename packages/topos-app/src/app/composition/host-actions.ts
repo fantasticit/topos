@@ -113,9 +113,8 @@ export interface HostActions {
   /**
    * 给一块能力指派（或取消指派）它要用的那个模型档案。
    *
-   * **这条取代了从前的 `pickVisionModel` / `pickImageGenModel` 两条。** 那两条各自
-   * 只认识一块能力，于是每多一块要模型的能力就得多一条动作、多一格状态、多一处接线；
-   * 这一条不认识任何一块——它只认识「哪一块、哪一格槽、指到哪个档案」。
+   * 这条动作不认识任何具体能力，只认识「哪一块、哪一格槽、指到哪个档案」；
+   * 因此新增模型消费者不需要扩展平台动作面。
    */
   setCapabilityModel(id: string, key: string, profileId: string | null): Promise<boolean>;
   readAsset(kind: PlatformAssetKind, name: string): Promise<string | undefined>;

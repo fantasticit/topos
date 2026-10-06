@@ -9,17 +9,6 @@ function filesUnder(root: string): readonly string[] {
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-it('模型中心不携带具体插件的用途、参数或展示文案', () => {
-  const root = path.join(source, 'features', 'models');
-  const files = filesUnder(root);
-  const leaks = files.flatMap((file) => {
-    const text = readFileSync(file, 'utf8');
-    return text.match(/defaultSize/g) ?? [];
-  });
-
-  expect(leaks).toEqual([]);
-});
-
 it('App 不携带消息通道插件的组件、控制方法或私有标识', () => {
   const forbidden =
     /@topos\/plugin-assistant-channels|\b(?:ChannelAssistants|ChannelPreferences|useConnectorPort|legacyAssistantId)\b|\b(?:connector\.list|assistant\.(?:local|open|list|remove|save))\b/g;

@@ -290,13 +290,6 @@ const METHODS: Record<string, MethodHandler> = {
     promoteQueued(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
   ...bindMethods(MODEL_METHODS, handleModel),
   /*
-   * **这里从前有四条 `model.vision` / `model.set-vision` / `model.image-gen` /
-   * `model.set-image-gen`。它们没了，换成了 `capability.set-model`。**
-   *
-   * 那四条把「哪一块能力用哪个模型」做成了**主模型配置的两个具名字段**，于是 core 的
-   * 模型档案结构里写着某个插件的名字，而第三方插件想要一个自己的模型时唯一的路是
-   * 回来改 core。现在那条指派住在通用绑定表里，键由声明它的那个包拥有。
-  /*
    * **不留一个半吊子的关停。**
    *
    * 从前它只 `dispose()`：不还锁、不关监听、不退出。真被调了的结果是运行时被拆、
@@ -359,7 +352,7 @@ const METHODS: Record<string, MethodHandler> = {
   /*
    * 能力块三条：列出来、拨一下、**给它指派一个模型**。
    *
-   * 第三条是「插件要用的模型，配置跟着插件走」的落点：它不认识「图像」这两个字，
+   * 第三条是「插件要用的模型，配置跟着插件走」的落点：它不认识具体能力，
    * 只认识「哪一块、哪一格槽、指到哪个档案」——因此再来一块要模型的能力时，
    * 这里一行都不用改。
    */

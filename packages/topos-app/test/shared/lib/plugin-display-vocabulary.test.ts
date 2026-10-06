@@ -100,7 +100,7 @@ describe('插件呈现描述里的图标与色调', () => {
   it('真的扫到了 L0 生产端——扫不到与全都合规在断言上分不开', () => {
     const usages = displayVocabulary();
 
-    // 今天有三块能力发呈现描述（生图、记忆注入、后台作业收场），每块至少一个图标 + 一档色调。
+    // 至少三块能力发呈现描述，每块至少一个图标 + 一档色调。
     expect(usages.filter((one) => one.key === 'icon').length).toBeGreaterThanOrEqual(3);
     expect(usages.filter((one) => one.key === 'tone').length).toBeGreaterThanOrEqual(3);
   });

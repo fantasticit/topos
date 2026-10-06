@@ -249,9 +249,9 @@ export function pluginWiringOf(
      * 模型资源：AgentConfig 中只注入排除 owner-bound 槽后的 legacy facade；
      * owner-bound 精确绑定只交给上方 catalog 物化器，不进这个共享口袋。
      *
-     * 本包**不给第二个开关**（没有 `ENV_KEYS.image*` 这种东西）：那样一台机器上就有两个
-     * 都能让扩展工具消失的地方，而命令行里没有任何一处说得出这次是哪一个在
-     * 起作用。要临时关掉，取消对应模型指派即可。
+     * 本包**不给第二个开关**：否则一台机器上就有两个都能让扩展工具消失的地方，
+     * 而命令行里没有任何一处说得出这次是哪一个在起作用。要临时关掉，取消对应
+     * 模型指派即可。
      */
     ...modelExtensionConfig(modelPorts, pluginContributions),
   };

@@ -445,14 +445,4 @@ describe('模型档案经控制面', () => {
       expect(row?.fillUsage).toEqual(['cacheWriteTokens']);
     });
   });
-
-  /*
-   * **这里从前有两条用例，测的是 `model.vision` / `model.set-vision` /
-   * `model.image-gen` / `model.set-image-gen` 四条 RPC。那四条整条退役了。**
-   *
-   * 「哪一块能力用哪个模型」不再是主模型配置上的两个具名字段，而是一张通用绑定表，
-   * 键由声明它的那个插件包拥有。取代它们的是 `capability.set-model`，用例在
-   * `capability-model-rpc.test.ts`——那份同时守着「两块互不干扰」这条原来由这两条
-   * 用例守着的判据。
-   */
 });

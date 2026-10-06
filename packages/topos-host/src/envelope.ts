@@ -148,7 +148,7 @@ export function deliverEnvelope(
  * 后果不是"少一层规范化"：插件用 `extensionDisplayEvent` 造的事件带着
  * `type: '$unknown'` 上线，对端不认识它于是**又包一层**，真正的类型与那份呈现描述
  * 被埋进内层 payload。用户看到的是「⚠ $unknown $unknown」，而 `PresentationCard`
- * 在桌面端从来没有生效过——任务清单、记忆、生图那几块画得最用心的卡片全是这两个词。
+ * 在桌面端从来没有生效过——所有扩展卡片最终都只剩这两个词。
  *
  * ## 为什么不是在 `emitFrame` 里做
  *

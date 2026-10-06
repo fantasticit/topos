@@ -337,9 +337,8 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     team,
     teamAdmin: enabled.has('team'),
     /*
-     * 模型文档的一次快照：legacy resolve facade 只包未迁移槽；owner-bound
-     * facade 只交给运行时物化器，不进共享 AgentConfig。识图与记忆的旧平台端口
-     * 仍在下方字段中，等待各自迁回所有者包。生图协议已经不在宿主/core。
+     * 模型文档的一次快照：legacy resolve facade 只包尚未迁移的通用消费者；owner-bound
+     * facade 只交给运行时物化器，不进共享 AgentConfig。
      *
      * **每次装配读一次**，与能力块那份盘上偏好同一条纪律：本轮的工具表在
      * `createAgent` 那一刻定死，用户中途换档案影响的是下一轮。

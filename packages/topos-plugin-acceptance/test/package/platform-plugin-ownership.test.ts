@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -23,6 +24,52 @@ const LEDGER_FILE = path.join(
   'openspec/changes/topos-unified-plugin-boundary/migration-ledger.md',
 );
 const EXTERNAL_AGENT_PLATFORM_IDENTIFIERS = ['externalSupervisor'] as const;
+const IMAGE_PLUGIN_PLATFORM_PACKAGES = PROTECTED_PACKAGES.slice(0, 5);
+const IMAGE_PLUGIN_IDENTIFIER_HISTORY = [
+  'pickVisionModel',
+  'pickImageGenModel',
+  'model.vision',
+  'model.set-vision',
+  'model.image-gen',
+  'model.set-image-gen',
+  'vision-model-pick.test.tsx',
+  'image-gen-model-pick.test.tsx',
+  'plugins/vision/',
+  'ENV_KEYS.image',
+  'topos.vision',
+] as const;
+const IMAGE_PLUGIN_TEXT_HISTORY = [
+  '图像插件',
+  '图像那两个包',
+  '生图插件',
+  '专用生图端口',
+  '识图与记忆的旧平台端口',
+  '设为视觉模型',
+  '设为生图模型',
+  '看图 / 生图各用哪个档案',
+  '图像能力是两个 workspace 包',
+  '生图那几块',
+  '生图、记忆注入、后台作业收场',
+  '生图要 `gpt-image-1`',
+] as const;
+const IMAGE_PLUGIN_PATH_HISTORY = [
+  'vision-model-pick.test.tsx',
+  'image-gen-model-pick.test.tsx',
+  'plugins/vision/',
+] as const;
+const IMAGE_PLUGIN_CONTEXTUAL_HISTORY = [
+  {
+    packageName: 'topos-app',
+    pathPrefix: 'src/features/models/',
+    identifier: 'defaultSize',
+  },
+] as const;
+const CORE_IMAGE_MEDIA_HISTORY = [
+  { term: 'imageMediaTypeOf', pattern: /\bimageMediaTypeOf\b/u },
+  { term: 'SUPPORTED_IMAGE_LABEL', pattern: /\bSUPPORTED_IMAGE_LABEL\b/u },
+  { term: 'image-signature-table', pattern: /PNG \/ JPEG \/ GIF \/ BMP \/ WebP/u },
+] as const;
+const PLUGIN_CATALOG_PAYLOAD_ROOTS = new Set(['packages/topos-desktop/src-tauri/plugin-catalog']);
 const SKILL_OWNER_DIRECTORY = 'topos-plugin-skill';
 const SKILL_IDENTIFIER_HISTORY = [
   'PLUGIN_DEV_SKILL',
@@ -61,30 +108,47 @@ const SKILL_TEXT_HISTORY = [
   },
 ] as const;
 const THIS_FILE = path.resolve(import.meta.filename);
-const TEXT_EXTENSIONS = new Set([
-  '.cjs',
-  '.css',
-  '.html',
-  '.js',
-  '.json',
-  '.md',
-  '.mjs',
-  '.rs',
-  '.toml',
-  '.ts',
-  '.tsx',
-  '.yaml',
-  '.yml',
-]);
 const IGNORED_DIRECTORIES = new Set([
   'binaries',
   'coverage',
   'dist',
   'node_modules',
-  'plugin-catalog',
   'sidecar',
   'target',
 ]);
+
+interface TextEntry {
+  readonly packageName: (typeof IMAGE_PLUGIN_PLATFORM_PACKAGES)[number];
+  readonly file: string;
+  readonly packageRelativePath: string;
+  readonly text: string;
+}
+
+interface ImageHistoryLeak {
+  readonly file: string;
+  readonly source: 'path' | 'text';
+  readonly term: string;
+}
+
+function normalizedRelativePath(root: string, target: string): string {
+  return path.relative(root, target).replaceAll('\\', '/');
+}
+
+function isPluginCatalogPayloadPath(file: string): boolean {
+  const relative = normalizedRelativePath(WORKSPACE_ROOT, file);
+  return [...PLUGIN_CATALOG_PAYLOAD_ROOTS].some(
+    (root) => relative === root || relative.startsWith(`${root}/`),
+  );
+}
+
+function textOf(file: string): string | undefined {
+  const bytes = readFileSync(file);
+  if (bytes.includes(0)) {
+    return undefined;
+  }
+  const text = bytes.toString('utf8');
+  return text.includes('\uFFFD') ? undefined : text;
+}
 
 function textFilesIn(root: string): readonly string[] {
   const files: string[] = [];
@@ -96,9 +160,13 @@ function textFilesIn(root: string): readonly string[] {
     }
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const target = path.join(directory, entry.name);
-      if (entry.isDirectory() && !IGNORED_DIRECTORIES.has(entry.name)) {
+      if (
+        entry.isDirectory() &&
+        !IGNORED_DIRECTORIES.has(entry.name) &&
+        !isPluginCatalogPayloadPath(target)
+      ) {
         pending.push(target);
-      } else if (entry.isFile() && TEXT_EXTENSIONS.has(path.extname(entry.name))) {
+      } else if (entry.isFile()) {
         files.push(target);
       }
     }
@@ -268,13 +336,62 @@ function containsIdentifier(text: string, identifier: string): boolean {
   return text.includes(identifier);
 }
 
+function pathContainsHistory(relativePath: string, term: string): boolean {
+  const normalized = `/${relativePath.replaceAll('\\', '/')}`;
+  if (term.endsWith('/')) {
+    return normalized.includes(`/${term}`);
+  }
+  return normalized.endsWith(`/${term}`) || normalized.includes(`/${term}/`);
+}
+
+function imagePluginLeaksOf(entries: readonly TextEntry[]): readonly ImageHistoryLeak[] {
+  const generalTerms = [...IMAGE_PLUGIN_IDENTIFIER_HISTORY, ...IMAGE_PLUGIN_TEXT_HISTORY];
+  return entries.flatMap((entry) => {
+    if (isPluginCatalogPayloadPath(path.join(WORKSPACE_ROOT, entry.file))) {
+      return [];
+    }
+    const pathLeaks = IMAGE_PLUGIN_PATH_HISTORY.filter((term) =>
+      pathContainsHistory(entry.packageRelativePath, term),
+    ).map((term) => ({ file: entry.file, source: 'path' as const, term }));
+    const textLeaks = generalTerms
+      .filter((term) => entry.text.includes(term))
+      .map((term) => ({ file: entry.file, source: 'text' as const, term }));
+    const contextualLeaks = IMAGE_PLUGIN_CONTEXTUAL_HISTORY.filter(
+      ({ packageName, pathPrefix, identifier }) =>
+        entry.packageName === packageName &&
+        entry.packageRelativePath.startsWith(pathPrefix) &&
+        containsIdentifier(entry.text, identifier),
+    ).map(({ identifier }) => ({
+      file: entry.file,
+      source: 'text' as const,
+      term: identifier,
+    }));
+    return [...pathLeaks, ...textLeaks, ...contextualLeaks];
+  });
+}
+
+function imagePluginPlatformEntries(): readonly TextEntry[] {
+  return IMAGE_PLUGIN_PLATFORM_PACKAGES.flatMap((packageName) => {
+    const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
+    return textFilesIn(root).map((file) => ({
+      packageName,
+      file: normalizedRelativePath(WORKSPACE_ROOT, file),
+      packageRelativePath: normalizedRelativePath(root, file),
+      text: textOf(file) ?? '',
+    }));
+  });
+}
+
 describe('已迁移插件的平台零侵入门禁', () => {
   it('五平台、四公共 API 与共享 UI 不复制 ledger 已关闭 owner 的 manifest 稳定标识', () => {
     const identifiers = ownedIdentifiers();
     const leaks = PROTECTED_PACKAGES.flatMap((packageName) => {
       const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
       return textFilesIn(root).flatMap((file) => {
-        const text = readFileSync(file, 'utf8');
+        const text = textOf(file);
+        if (text === undefined) {
+          return [];
+        }
         return identifiers
           .filter((identifier) => containsIdentifier(text, identifier))
           .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
@@ -296,7 +413,10 @@ describe('已迁移插件的平台零侵入门禁', () => {
     const leaks = PROTECTED_PACKAGES.flatMap((packageName) => {
       const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
       return textFilesIn(root).flatMap((file) => {
-        const text = readFileSync(file, 'utf8');
+        const text = textOf(file);
+        if (text === undefined) {
+          return [];
+        }
         return EXTERNAL_AGENT_PLATFORM_IDENTIFIERS.filter((identifier) =>
           containsIdentifier(text, identifier),
         ).map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
@@ -306,12 +426,159 @@ describe('已迁移插件的平台零侵入门禁', () => {
     expect(leaks).toEqual([]);
   });
 
+  it('五平台整树不保留图像插件的历史标识或领域语义', () => {
+    const leaks = imagePluginLeaksOf(imagePluginPlatformEntries());
+
+    expect(leaks, `共发现 ${leaks.length} 处图像插件历史语义残留。`).toEqual([]);
+  });
+
+  it('图像历史门禁同时检查规范化路径与正文，并只豁免精确 catalog payload root', () => {
+    const entries: readonly TextEntry[] = [
+      {
+        packageName: 'topos-app',
+        file: 'packages/topos-app/test/vision-model-pick.test.tsx',
+        packageRelativePath: 'test/vision-model-pick.test.tsx',
+        text: '',
+      },
+      {
+        packageName: 'topos-host',
+        file: 'packages/topos-host/plugins/vision/index.ts',
+        packageRelativePath: 'plugins/vision/index.ts',
+        text: '',
+      },
+      {
+        packageName: 'topos-cli',
+        file: 'packages/topos-cli/src/synthetic.ts',
+        packageRelativePath: 'src/synthetic.ts',
+        text: 'pickImageGenModel',
+      },
+      {
+        packageName: 'topos-desktop',
+        file: 'packages/topos-desktop/src-tauri/plugin-catalog/plugins/vision/index.ts',
+        packageRelativePath: 'src-tauri/plugin-catalog/plugins/vision/index.ts',
+        text: 'pickImageGenModel',
+      },
+    ];
+
+    expect(imagePluginLeaksOf(entries)).toEqual([
+      {
+        file: 'packages/topos-app/test/vision-model-pick.test.tsx',
+        source: 'path',
+        term: 'vision-model-pick.test.tsx',
+      },
+      {
+        file: 'packages/topos-host/plugins/vision/index.ts',
+        source: 'path',
+        term: 'plugins/vision/',
+      },
+      {
+        file: 'packages/topos-cli/src/synthetic.ts',
+        source: 'text',
+        term: 'pickImageGenModel',
+      },
+    ]);
+  });
+
+  it('defaultSize 只在旧模型中心结构中属于图像插件历史语义', () => {
+    const entries: readonly TextEntry[] = [
+      {
+        packageName: 'topos-app',
+        file: 'packages/topos-app/src/features/layout/geometry.ts',
+        packageRelativePath: 'src/features/layout/geometry.ts',
+        text: 'const defaultSize = 16;',
+      },
+      {
+        packageName: 'topos-app',
+        file: 'packages/topos-app/src/features/models/profile.ts',
+        packageRelativePath: 'src/features/models/profile.ts',
+        text: "const profile = { defaultSize: '1024x1024' };",
+      },
+      {
+        packageName: 'topos-app',
+        file: 'packages/topos-app/src/features/models/layout.ts',
+        packageRelativePath: 'src/features/models/layout.ts',
+        text: 'const defaultSized = true;',
+      },
+    ];
+
+    expect(imagePluginLeaksOf(entries)).toEqual([
+      {
+        file: 'packages/topos-app/src/features/models/profile.ts',
+        source: 'text',
+        term: 'defaultSize',
+      },
+    ]);
+  });
+
+  it('整树扫描读取常见文本资产而不依赖扩展名白名单', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-image-history-'));
+    const extensions = ['txt', 'jsonl', 'svg', 'plist', 'py', 'go'];
+    try {
+      for (const extension of extensions) {
+        writeFileSync(path.join(root, `fixture.${extension}`), 'pickImageGenModel', 'utf8');
+      }
+      writeFileSync(path.join(root, 'binary.bin'), Buffer.from([0, 1, 2, 3]));
+      const entries = textFilesIn(root).flatMap((file): readonly TextEntry[] => {
+        const text = textOf(file);
+        return text === undefined
+          ? []
+          : [
+              {
+                packageName: 'topos-core',
+                file: `packages/topos-core/${path.basename(file)}`,
+                packageRelativePath: path.basename(file),
+                text,
+              },
+            ];
+      });
+
+      const leaks = [...imagePluginLeaksOf(entries)].sort((left, right) =>
+        left.file.localeCompare(right.file),
+      );
+      const expected = extensions
+        .map((extension) => ({
+          file: `packages/topos-core/fixture.${extension}`,
+          source: 'text' as const,
+          term: 'pickImageGenModel',
+        }))
+        .sort((left, right) => left.file.localeCompare(right.file));
+      expect(leaks).toEqual(expected);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('Core 公开面与源码不接回图像媒体签名判定', () => {
+    const sourceRoot = path.join(WORKSPACE_ROOT, 'packages/topos-core/src');
+    const publicEntry = path.join(sourceRoot, 'index.ts');
+    const publicText = textOf(publicEntry) ?? '';
+    const exported = CORE_IMAGE_MEDIA_HISTORY.filter(({ pattern }) => pattern.test(publicText)).map(
+      ({ term }) => ({ file: normalizedRelativePath(WORKSPACE_ROOT, publicEntry), term }),
+    );
+    const sourceLeaks = textFilesIn(sourceRoot)
+      .filter((file) => /\.[cm]?tsx?$/u.test(file))
+      .flatMap((file) => {
+        const text = textOf(file);
+        if (text === undefined) {
+          return [];
+        }
+        return CORE_IMAGE_MEDIA_HISTORY.filter(({ pattern }) => pattern.test(text)).map(
+          ({ term }) => ({ file: normalizedRelativePath(WORKSPACE_ROOT, file), term }),
+        );
+      });
+
+    expect([...exported, ...sourceLeaks]).toEqual([]);
+  });
+
   it('Skill 尚待复审时，历史标识与注释/字符串领域语义仍保持零侵入', () => {
     const identifiers = skillOwnerIdentifiers();
     const identifierLeaks = PROTECTED_PACKAGES.flatMap((packageName) => {
       const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
       return textFilesIn(root).flatMap((file) => {
-        const text = readFileSync(file, 'utf8');
+        const text = textOf(file);
+        if (text === undefined) {
+          return [];
+        }
         return identifiers
           .filter((identifier) => containsIdentifier(text, identifier))
           .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
@@ -322,7 +589,10 @@ describe('已迁移插件的平台零侵入门禁', () => {
       return textFilesIn(root)
         .filter((file) => path.resolve(file) !== THIS_FILE)
         .flatMap((file) => {
-          const text = readFileSync(file, 'utf8');
+          const text = textOf(file);
+          if (text === undefined) {
+            return [];
+          }
           return terms
             .filter((term) => text.includes(term))
             .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
