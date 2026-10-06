@@ -31,6 +31,7 @@ export const TEST_PLUGIN_CATALOG: readonly PluginRuntimeCatalogEntry[] = MANIFES
   (manifest) => ({
     manifest,
     source: 'bundled',
+    nativeCapabilities: [],
     packageRoot: path.join(WORKSPACE_ROOT, 'packages', manifest.id.replace('@topos/', 'topos-')),
     digest: `fixture:${manifest.id}`,
     state: 'active',

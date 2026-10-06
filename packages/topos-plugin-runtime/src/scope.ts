@@ -17,6 +17,7 @@ export class ScopeExpiredError extends Error {
 
 export interface ScopeEpochHandle {
   assertActive(): ScopeEpochIdentity;
+  onInvalidate(listener: () => void): () => void;
 }
 
 export interface ScopeEpochController {
@@ -31,6 +32,7 @@ export function createScopeEpoch(
 ): ScopeEpochController {
   let epoch = 0;
   let active = true;
+  const listeners = new Set<() => void>();
 
   function identity(): ScopeEpochIdentity {
     return Object.freeze({ kind, id, epoch });
@@ -49,12 +51,29 @@ export function createScopeEpoch(
           }
           return captured;
         },
+        onInvalidate(listener: () => void) {
+          if (!active || captured.epoch !== epoch) {
+            listener();
+            return () => undefined;
+          }
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
       });
     },
     expire() {
       if (active) {
         active = false;
         epoch += 1;
+        const invalidations = [...listeners];
+        listeners.clear();
+        for (const listener of invalidations) {
+          try {
+            listener();
+          } catch {
+            // 失效通知只负责同步封口；一个消费者不得阻断其余平台资源失效。
+          }
+        }
       }
       return identity();
     },

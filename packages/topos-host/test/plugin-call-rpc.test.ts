@@ -54,6 +54,7 @@ function catalogOf(
         },
       },
       source: 'bundled',
+      nativeCapabilities: [],
       packageRoot: '/fixture/control-owner',
       digest: 'sha256:fixture',
       state,

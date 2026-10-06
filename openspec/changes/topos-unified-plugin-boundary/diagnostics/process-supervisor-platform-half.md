@@ -304,3 +304,29 @@ profile-check 非 replay Wire；CLI、MCP、Pet 各自另开后续独占切片�
 下一实施顺序固定为：**Host 平台半边 + External profile-check → CLI composition → MCP transport → signed
 Pet companion**。任何只搬文件、只改类型名、只新增 fake-supervisor 用例或把 Tauri/owner 能力塞进插件
 browser 的方案，都不减少平台所有权缺口。
+
+### 9.1 3.3a.4 的兼容隔离
+
+External profile-check 的 background context 只允许拿声明式 `PluginProcessAccess`：请求只含
+`requestId/executableId/args/env key/cwd kind` 与 stdio consumer，不含 executable path、环境值或 cwd
+实值；Host background controller 必须用 contribution 的 exact `PluginIdentity` 与 user-scope epoch 经 broker
+签发，禁止从 `host.processSupervisor` 回退。
+
+External user task runtime 现有的动态 workspace cwd 尚不能由上述 v1 schema 表达，因此它使用 raw
+`ProcessSupervisor/ProcessLaunch` 的路径仍是明确 legacy 债务，不得进入 background context、不得新增调用点，
+也不得冒充 3.3a.4 已迁消费者。后续 3.3a.5+ 先补 run/workspace-scoped cwd reference，再删除这条 raw
+路径；在此之前 3.3a 与 3.3a.5–3.3a.8 均保持未完成。
+
+### 9.2 当前停在发行 ceiling，而不是 Host broker
+
+Host 已只消费 catalog 中的版本化 `nativeCapabilityPolicies.process` 纯数据；解析时严格拒绝未知字段，
+并把每项绑定到 catalog 的 exact plugin id 与 package digest。Host 源码不再硬编码 External 的 request id 或
+四个程序名，也不会从 manifest 请求自动放大 deployment ceiling。没有发行 ceiling 时，生产缺省仍是空集合，
+因此在 resolver/backend 之前 fail-closed。
+
+External profile-check 已把 `agy` 显式映射到声明 id `antigravity`，只向声明端口提交固定的探测 argv，且 owner
+观察到的环境视图当前只含 `PATH`。但 desktop 发行 profile 尚未写入四个 system executable 的持久 ceiling：
+这一步是发行级权限扩张，当前执行环境要求人类用户在了解范围后显式批准，不能用 Host 硬编码、从 manifest
+推导或测试注入冒充。因此 `startDaemon → 默认 backend → External profile-check → real child` 的生产 Wire 仍未
+闭合，3.3a.4 保持未完成；下一步必须先取得该发行授权，再预置 explicit executable grant 完成真实 daemon
+用例，并另行裁决 CLI 登录发现所需的 `HOME/XDG_CONFIG_HOME/APPDATA/LOCALAPPDATA/USERPROFILE` 最小集合。

@@ -67,6 +67,7 @@ export interface PluginRuntimeCatalogEntry {
   readonly digest: string;
   /** 候选来源的 eligibility；不等同于 Host executable grant。 */
   readonly nativeCapabilities: readonly string[];
+  readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
   readonly compatArtifact?: PluginCandidate['compatArtifact'];
   readonly state: PluginState;
   readonly code?: string | undefined;

@@ -101,7 +101,10 @@ function memberOf<const T extends readonly string[]>(
     : fail(`${name} 必须是 ${choices.join('、')}。`);
 }
 
-function permissionsOf(value: unknown, name: string): ProcessPermissionsV1 {
+export function parseProcessPermissionsV1(
+  value: unknown,
+  name = 'processPermissions',
+): ProcessPermissionsV1 {
   const raw = objectOf(value, name);
   rejectUnknown(raw, PERMISSION_KEYS, name);
   const args = objectOf(raw.args, `${name}.args`);
@@ -191,7 +194,7 @@ function executableOf(value: unknown, name: string): ProcessExecutableRequestV1 
       source: 'packaged',
       path: packagePathOf(raw.path, `${name}.path`),
       sha256: digestOf(raw.sha256, `${name}.sha256`),
-      permissions: permissionsOf(raw.permissions, `${name}.permissions`),
+      permissions: parseProcessPermissionsV1(raw.permissions, `${name}.permissions`),
     });
   }
   if (raw.source === 'system') {
@@ -208,7 +211,7 @@ function executableOf(value: unknown, name: string): ProcessExecutableRequestV1 
       source: 'system',
       commandNames,
       ...(raw.userSelected === true ? { userSelected: true as const } : {}),
-      permissions: permissionsOf(raw.permissions, `${name}.permissions`),
+      permissions: parseProcessPermissionsV1(raw.permissions, `${name}.permissions`),
     });
   }
   return fail(`${name}.source 必须是 packaged 或 system。`);

@@ -16,6 +16,8 @@ import type { ConfiguredOfficePreviewOptions } from './office-preview.js';
 export interface HostOptions {
   readonly pluginContributions?: PluginContributionRegistry;
   readonly processSupervisor?: ProcessSupervisor;
+  /** 组合根需先安装原生能力 broker 时，延后后台贡献启动。 */
+  readonly deferPluginBackgroundServices?: boolean | undefined;
   readonly home: string;
   /**
    * 用户主目录（`~`）。新建工作空间的缺省落点 `~/topos/<id>` 从它算。

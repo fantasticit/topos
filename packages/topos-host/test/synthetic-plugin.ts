@@ -67,6 +67,7 @@ export function syntheticPluginCatalog(
   return manifests.map((manifest) => ({
     manifest,
     source: 'bundled',
+    nativeCapabilities: [],
     packageRoot: path.join(process.cwd(), '.synthetic-plugins', manifest.id),
     digest: `fixture:${manifest.id}`,
     state: 'active',

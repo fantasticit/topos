@@ -64,3 +64,33 @@ describe('legacy authority 尚未接入发行信任锚', () => {
     expect(source).not.toMatch(/createLegacyOwnershipRegistry|legacyOwnershipTrustKey/u);
   });
 });
+
+describe('插件 process capability 所有权', () => {
+  it('正式后台服务只注入声明式 PluginProcessAccess，不回退 raw supervisor', () => {
+    const source = readFileSync(path.join(srcRoot, 'plugin-background-services.ts'), 'utf8');
+
+    expect(source).toContain('createHostPluginProcessScope');
+    expect(source).not.toMatch(
+      /processSupervisor|ProcessSupervisor|ProcessLaunch|legacy-external-process-scope/u,
+    );
+  });
+
+  it('通用 process policy 文件不含具体插件 request 或 executable 名称', () => {
+    const files = [
+      'host-process-policy-wire.ts',
+      'host-process-policy.ts',
+      'local-process-deployment.ts',
+      'plugin-background-services.ts',
+      'plugin-process-scope.ts',
+    ];
+    const offenders = files.flatMap((file) => {
+      const source = readFileSync(path.join(srcRoot, file), 'utf8');
+      const hits = ['external-profile-check', 'codex', 'claude', 'gemini', 'antigravity'].filter(
+        (word) => source.includes(word),
+      );
+      return hits.length === 0 ? [] : [`${file}: ${hits.join(', ')}`];
+    });
+
+    expect(offenders).toEqual([]);
+  });
+});

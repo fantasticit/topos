@@ -5,7 +5,244 @@
   "toposPlugin": {
     "protocol": "1.2",
     "runtime": {
-      "entry": "dist/plugin.js"
+      "entry": "dist/plugin.js",
+      "nativeCapabilities": [
+        {
+          "id": "process",
+          "version": 1,
+          "requestId": "external-profile-check",
+          "executables": [
+            {
+              "id": "codex",
+              "source": "system",
+              "commandNames": [
+                "codex"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--version"
+                    ],
+                    [
+                      "auth",
+                      "status",
+                      "--json"
+                    ],
+                    [
+                      "app-server",
+                      "--help"
+                    ],
+                    [
+                      "app-server"
+                    ],
+                    [
+                      "--help"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "claude",
+              "source": "system",
+              "commandNames": [
+                "claude"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--version"
+                    ],
+                    [
+                      "auth",
+                      "status",
+                      "--json"
+                    ],
+                    [
+                      "app-server",
+                      "--help"
+                    ],
+                    [
+                      "app-server"
+                    ],
+                    [
+                      "--help"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "gemini",
+              "source": "system",
+              "commandNames": [
+                "gemini"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--version"
+                    ],
+                    [
+                      "auth",
+                      "status",
+                      "--json"
+                    ],
+                    [
+                      "app-server",
+                      "--help"
+                    ],
+                    [
+                      "app-server"
+                    ],
+                    [
+                      "--help"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            },
+            {
+              "id": "antigravity",
+              "source": "system",
+              "commandNames": [
+                "agy"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "--version"
+                    ],
+                    [
+                      "auth",
+                      "status",
+                      "--json"
+                    ],
+                    [
+                      "app-server",
+                      "--help"
+                    ],
+                    [
+                      "app-server"
+                    ],
+                    [
+                      "--help"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": false,
+                "gui": false,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 30000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              }
+            }
+          ]
+        }
+      ]
     },
     "capability": {
       "key": "external-agent",

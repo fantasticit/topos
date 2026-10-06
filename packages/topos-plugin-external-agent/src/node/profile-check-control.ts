@@ -8,6 +8,7 @@ import {
   type ProcessLaunch,
   type ProcessSupervisor,
 } from '@topos/plugin-node-api';
+import path from 'node:path';
 
 import { readExternalConfig, recordExternalCheck } from '../config.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
@@ -39,14 +40,29 @@ function requiredContext(context: PluginBackgroundServiceContext): RequiredConte
   return context as RequiredContext;
 }
 
+const PROFILE_ENVIRONMENT_KEYS = ['PATH'] as const;
+
 function environmentOf(
   environment: Readonly<Record<string, string | undefined>> | undefined,
 ): Readonly<Record<string, string>> {
   return Object.fromEntries(
-    Object.entries(environment ?? {}).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
+    PROFILE_ENVIRONMENT_KEYS.flatMap((key) => {
+      const value = environment?.[key];
+      return value === undefined ? [] : [[key, value] as const];
+    }),
   );
+}
+
+function executableIdOf(command: string): string {
+  const name = path
+    .basename(command)
+    .replace(/\.(?:cmd|exe)$/iu, '')
+    .toLowerCase();
+  const id = { codex: 'codex', claude: 'claude', gemini: 'gemini', agy: 'antigravity' }[name];
+  if (id === undefined) {
+    throw new Error('该外部 Agent 程序未在插件 process capability 中声明。');
+  }
+  return id;
 }
 
 function scopedSupervisor(
@@ -73,7 +89,22 @@ function scopedSupervisor(
       if (closed || !active()) {
         throw new Error('外部 Agent 档案检查服务已经停止。');
       }
-      const launched = await processes.launch(options);
+      const executableId = executableIdOf(options.command);
+      const launched = await processes.launch({
+        requestId: 'external-profile-check',
+        executableId,
+        args: options.args,
+        inheritEnvKeys: PROFILE_ENVIRONMENT_KEYS.filter((key) => key in options.env),
+        cwdKind: 'user-home',
+        network: false,
+        gui: false,
+        signals: ['terminate'],
+        readyDeadlineMs: 30_000,
+        health: 'process',
+        restart: { maxAttempts: 0, windowMs: 60_000 },
+        stdout: options.stdout,
+        stderr: options.stderr,
+      });
       let stopping: Promise<void> | undefined;
       const child: DuplexProcess = {
         exited: launched.exited,

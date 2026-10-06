@@ -121,30 +121,11 @@ describe('通用插件后台服务', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('只向插件暴露当前插件的进程作用域，停用时在服务关闭后兜底回收', async () => {
+  it('正式后台服务不从 legacy raw supervisor 静默取得进程能力', async () => {
     const fixture = processFixture();
     const order: string[] = [];
-    fixture.supervisor.launch = vi.fn(async () => {
-      const stop = vi.fn(async () => void order.push('process'));
-      fixture.stops.push(stop);
-      return {
-        exited: new Promise<ProcessExit>(() => undefined),
-        write: vi.fn(async () => undefined),
-        end: vi.fn(),
-        stop,
-      };
-    });
     const start = vi.fn(async (context: PluginBackgroundServiceContext) => {
-      expect(context.processes).toEqual({ launch: expect.any(Function) });
-      expect(context.processes).not.toHaveProperty('dispose');
-      await context.processes?.launch({
-        command: '/fixture/program',
-        args: [],
-        cwd: '/fixture-home',
-        env: {},
-        stdout: () => undefined,
-        stderr: () => undefined,
-      });
+      expect(context.processes).toBeUndefined();
       return { close: () => void order.push('service') };
     });
     const services = startPluginBackgroundServices(
@@ -153,32 +134,21 @@ describe('通用插件后台服务', () => {
 
     await services.setEnabledPluginIds(new Set());
 
-    expect(order).toEqual(['service', 'process']);
-    expect(fixture.stops[0]).toHaveBeenCalledOnce();
+    expect(order).toEqual(['service']);
+    expect(fixture.supervisor.launch).not.toHaveBeenCalled();
     expect(fixture.supervisor.dispose).not.toHaveBeenCalled();
   });
 
-  it('只回收被停用插件的进程，重新启用后建立新的进程作用域', async () => {
+  it('多个正式后台服务都不能复用 legacy raw supervisor', async () => {
     const fixture = processFixture();
     const registry = createPluginContributionRegistry();
-    const launches = new Map<string, () => Promise<DuplexProcess>>();
     for (const id of ['one', 'two'] as const) {
       registry.register(
         { id: `@fixture/${id}`, version: '1.0.0', generation: 1 },
         'background-service',
         id,
         backgroundServiceContribution(async (context) => {
-          launches.set(id, () =>
-            context.processes!.launch({
-              command: `/fixture/${id}`,
-              args: [],
-              cwd: '/fixture-home',
-              env: {},
-              stdout: () => undefined,
-              stderr: () => undefined,
-            }),
-          );
-          await launches.get(id)?.();
+          expect(context.processes).toBeUndefined();
           return { close: () => undefined };
         }),
       );
@@ -190,12 +160,9 @@ describe('通用插件后台服务', () => {
     const services = startPluginBackgroundServices(host);
 
     await services.setEnabledPluginIds(new Set(['@fixture/two']));
-    expect(fixture.stops.map((stop) => stop.mock.calls.length)).toEqual([1, 0]);
-
     await services.setEnabledPluginIds(new Set(['@fixture/one', '@fixture/two']));
-    expect(fixture.children).toHaveLength(3);
     await services.close();
-    expect(fixture.stops.map((stop) => stop.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(fixture.supervisor.launch).not.toHaveBeenCalled();
   });
 
   it('单个服务启动失败被隔离并留下诊断', async () => {

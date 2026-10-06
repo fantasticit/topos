@@ -1,0 +1,302 @@
+import type {
+  DuplexProcess,
+  PluginDataScopeHandle,
+  PluginIdentity,
+  PluginProcessLaunch,
+  ProcessLaunch,
+} from '@topos/plugin-node-api';
+import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+
+import type { ProcessGrantLedger } from './process-grant-ledger.js';
+import type { ProcessExecutableResolver } from './process-executable-resolver.js';
+import {
+  authorizeProcessLaunch,
+  type ProcessAuthorizationResultV1,
+  type ProcessDeploymentCeilingV1,
+  type ProcessExecutableGrantV1,
+  type ProcessGrantIdentityV1,
+  type ProcessLaunchIntentV1,
+} from './process-policy-broker.js';
+
+type AuthorizedLaunchV1 = Extract<
+  ProcessAuthorizationResultV1,
+  { readonly ok: true }
+>['authorized'];
+
+export interface HostProcessBackendPort {
+  launch(input: AuthorizedLaunchV1, launch: ProcessLaunch): Promise<HostProcessHandle>;
+  dispose?(): Promise<void>;
+}
+
+export type HostProcessHandle = DuplexProcess;
+
+export interface HostProcessLaunchRequestV1 {
+  readonly plugin: PluginIdentity;
+  readonly scope: PluginDataScopeHandle;
+  readonly launch: PluginProcessLaunch;
+}
+
+export type HostProcessLaunchResultV1 =
+  | { readonly ok: false; readonly code: string }
+  | { readonly ok: true; readonly handle: HostProcessHandle };
+
+function identityKey(identity: PluginIdentity): string {
+  return `${identity.id}\0${identity.version}\0${String(identity.generation)}`;
+}
+
+function grantKey(identity: import('./process-policy-broker.js').ProcessGrantIdentityV1): string {
+  return `${identity.plugin.id}\0${identity.plugin.packageDigest}\0${identity.requestId}\0${identity.executableId}`;
+}
+
+interface ActiveProcessRecord {
+  readonly grantKey: string;
+  invalidated: boolean;
+  handle?: HostProcessHandle;
+  release: () => void;
+  resolveLaunch: (handle: HostProcessHandle | undefined) => void;
+  readonly launched: Promise<HostProcessHandle | undefined>;
+  stopping?: Promise<void>;
+}
+
+interface HostProcessPolicyDependencies {
+  readonly ledger: ProcessGrantLedger;
+  readonly resolver: ProcessExecutableResolver;
+  readonly backend: HostProcessBackendPort;
+  readonly deployment: ProcessDeploymentCeilingV1;
+  readonly catalogOf: (plugin: PluginIdentity) => PluginRuntimeCatalogEntry | undefined;
+  readonly pathValue?: string | undefined;
+  readonly home: string;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+}
+
+class ActiveProcessRegistry {
+  private readonly records = new Set<ActiveProcessRecord>();
+
+  register(scope: PluginDataScopeHandle, key: string): ActiveProcessRecord {
+    let resolveLaunch!: (handle: HostProcessHandle | undefined) => void;
+    const launched = new Promise<HostProcessHandle | undefined>((resolve) => {
+      resolveLaunch = resolve;
+    });
+    const record: ActiveProcessRecord = {
+      grantKey: key,
+      invalidated: false,
+      release: () => undefined,
+      resolveLaunch,
+      launched,
+    };
+    this.records.add(record);
+    record.release = scope.onInvalidate(() => {
+      record.invalidated = true;
+      queueMicrotask(() => void this.stop(record).catch(() => undefined));
+    });
+    return record;
+  }
+
+  attach(record: ActiveProcessRecord, handle: HostProcessHandle): void {
+    record.handle = handle;
+    record.resolveLaunch(handle);
+  }
+
+  async abort(record: ActiveProcessRecord): Promise<void> {
+    record.resolveLaunch(undefined);
+    await this.stop(record);
+  }
+
+  stop(record: ActiveProcessRecord): Promise<void> {
+    record.invalidated = true;
+    record.stopping ??= (async () => {
+      try {
+        const handle = await record.launched;
+        await handle?.stop();
+      } finally {
+        record.release();
+        record.release = () => undefined;
+        this.records.delete(record);
+      }
+    })();
+    return record.stopping;
+  }
+
+  handle(record: ActiveProcessRecord): HostProcessHandle {
+    const handle = record.handle!;
+    return Object.freeze({
+      exited: handle.exited,
+      write: (data: string) => handle.write(data),
+      end: () => handle.end(),
+      stop: () => this.stop(record),
+    });
+  }
+
+  async revoke(key: string): Promise<void> {
+    await Promise.allSettled(
+      [...this.records]
+        .filter((record) => record.grantKey === key)
+        .map((record) => this.stop(record)),
+    );
+  }
+
+  async dispose(): Promise<void> {
+    await Promise.allSettled([...this.records].map((record) => this.stop(record)));
+  }
+}
+
+export interface HostProcessPolicy {
+  launch(request: HostProcessLaunchRequestV1): Promise<HostProcessLaunchResultV1>;
+  revoke(identity: import('./process-policy-broker.js').ProcessGrantIdentityV1): Promise<void>;
+  dispose(): Promise<void>;
+}
+
+function intentOf(launch: PluginProcessLaunch): ProcessLaunchIntentV1 {
+  return {
+    requestId: launch.requestId,
+    executableId: launch.executableId,
+    args: launch.args,
+    env: { inheritKeys: launch.inheritEnvKeys, literalKeys: [], secretSlots: [] },
+    cwdKind: launch.cwdKind,
+    network: launch.network,
+    gui: launch.gui,
+    signals: launch.signals,
+    readyDeadlineMs: launch.readyDeadlineMs,
+    health: launch.health,
+    restart: launch.restart,
+  };
+}
+
+async function launchAuthorized(
+  options: HostProcessPolicyDependencies,
+  registry: ActiveProcessRegistry,
+  request: HostProcessLaunchRequestV1,
+  catalog: PluginRuntimeCatalogEntry,
+  scope: ReturnType<PluginDataScopeHandle['assertActive']>,
+  intent: ProcessLaunchIntentV1,
+  identity: ProcessGrantIdentityV1,
+  grant: ProcessExecutableGrantV1,
+): Promise<HostProcessLaunchResultV1> {
+  const capability = catalog.manifest.runtime.nativeCapabilities?.find(
+    (candidate) => candidate.id === 'process' && candidate.requestId === intent.requestId,
+  );
+  const executable = capability?.executables.find(
+    (candidate) => candidate.id === intent.executableId,
+  );
+  if (executable === undefined) {
+    return { ok: false, code: 'manifest-request-missing' };
+  }
+  const preflight = authorizeProcessLaunch({
+    catalog,
+    deployment: options.deployment,
+    grant,
+    intent,
+    observed: grant.executable,
+    plugin: request.plugin,
+    scope,
+  });
+  if (!preflight.ok) {
+    return preflight;
+  }
+  const record = registry.register(request.scope, grantKey(identity));
+  let observed;
+  let activeScope;
+  try {
+    observed = await options.resolver.resolve({
+      packageRoot: catalog.packageRoot,
+      request: executable,
+      grant,
+      pathValue: options.pathValue,
+    });
+    activeScope = request.scope.assertActive();
+  } catch {
+    await registry.abort(record);
+    return {
+      ok: false,
+      code: record.invalidated ? 'scope-expired' : 'executable-resolution-failed',
+    };
+  }
+  const decision = authorizeProcessLaunch({
+    catalog,
+    deployment: options.deployment,
+    grant,
+    intent,
+    observed,
+    plugin: request.plugin,
+    scope: activeScope,
+  });
+  if (!decision.ok || record.invalidated) {
+    await registry.abort(record);
+    return decision.ok ? { ok: false, code: 'scope-expired' } : decision;
+  }
+  if (decision.authorized.intent.cwdKind !== 'user-home') {
+    await registry.abort(record);
+    return { ok: false, code: 'cwd-resolution-unavailable' };
+  }
+  const environment = Object.fromEntries(
+    decision.authorized.intent.env.inheritKeys.flatMap((key) => {
+      const value = options.environment[key];
+      return value === undefined ? [] : [[key, value] as const];
+    }),
+  );
+  try {
+    registry.attach(
+      record,
+      await options.backend.launch(decision.authorized, {
+        command: decision.authorized.executable.path,
+        args: decision.authorized.intent.args,
+        cwd: options.home,
+        env: environment,
+        stdout: request.launch.stdout,
+        stderr: request.launch.stderr,
+      }),
+    );
+  } catch {
+    await registry.abort(record);
+    return { ok: false, code: 'backend-launch-failed' };
+  }
+  if (record.invalidated) {
+    await registry.stop(record).catch(() => undefined);
+    return { ok: false, code: 'scope-expired' };
+  }
+  return { ok: true, handle: registry.handle(record) };
+}
+
+export function createHostProcessPolicy(options: HostProcessPolicyDependencies): HostProcessPolicy {
+  const registry = new ActiveProcessRegistry();
+  return {
+    async launch(request) {
+      const intent = intentOf(request.launch);
+      const catalog = options.catalogOf(request.plugin);
+      if (
+        catalog === undefined ||
+        catalog.manifest.id !== request.plugin.id ||
+        catalog.manifest.version !== request.plugin.version
+      ) {
+        return { ok: false, code: 'catalog-identity-mismatch' };
+      }
+      let scope;
+      try {
+        scope = request.scope.assertActive();
+      } catch {
+        return { ok: false, code: 'scope-expired' };
+      }
+      if (identityKey(scope.plugin) !== identityKey(request.plugin)) {
+        return { ok: false, code: 'scope-identity-mismatch' };
+      }
+      const identity = {
+        plugin: { id: request.plugin.id, packageDigest: catalog.digest as `sha256:${string}` },
+        requestId: intent.requestId,
+        executableId: intent.executableId,
+      };
+      const launched = await options.ledger.withGrant(identity, (grant) =>
+        launchAuthorized(options, registry, request, catalog, scope, intent, identity, grant),
+      );
+      return launched ?? { ok: false, code: 'grant-missing-or-revoked' };
+    },
+    async revoke(identity) {
+      await options.ledger.revoke(identity);
+      const key = grantKey(identity);
+      await registry.revoke(key);
+    },
+    async dispose() {
+      await registry.dispose();
+      await options.backend.dispose?.();
+    },
+  };
+}

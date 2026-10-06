@@ -95,6 +95,9 @@ function catalogOf(
           packageRoot: candidate.packageRoot,
           digest: candidate.digest,
           nativeCapabilities: candidate.nativeCapabilities ?? Object.freeze([]),
+          ...(candidate.nativeCapabilityPolicies === undefined
+            ? {}
+            : { nativeCapabilityPolicies: candidate.nativeCapabilityPolicies }),
           ...(candidate.compatArtifact === undefined
             ? {}
             : { compatArtifact: candidate.compatArtifact }),

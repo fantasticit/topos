@@ -34,6 +34,8 @@ export interface PluginCandidate {
   readonly digest: string;
   /** 部署来源允许继续请求的原生能力；不是 executable 执行授权。 */
   readonly nativeCapabilities?: readonly string[] | undefined;
+  /** 发行 profile 提供的只读原生能力 ceiling；不得从 manifest 推导。 */
+  readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
   readonly compatArtifact?: PluginCompatArtifactIdentity | undefined;
   loadCompat?(): Promise<unknown>;
   load(): Promise<ToposPluginModule>;

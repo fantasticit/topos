@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 import type { ProcessContext, WorkspaceContext } from '@topos/core';
-import type { PluginProcessAccess, ProcessSupervisor } from '@topos/plugin-node-api';
+import type { DuplexProcess, ProcessLaunch, ProcessSupervisor } from '@topos/plugin-node-api';
 
 import { createExternalAdapters } from '../adapters.js';
 import { readExternalConfig } from '../config.js';
@@ -47,10 +47,15 @@ type ServicePorts = Pick<
 export interface ExternalOwnedRuntimeOptions extends ServicePorts {
   readonly context: ProcessContext;
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** 组合根裁剪过的插件进程作用域；关闭只回收本插件启动的进程。 */
+  /**
+   * 仅供尚未迁完的 External user task runtime 使用的旧进程作用域。
+   * 后台 profile-check 不得取得本端口；它只走声明式 PluginProcessAccess。
+   */
   readonly processes?:
     | {
-        readonly access: PluginProcessAccess;
+        readonly access: {
+          launch(options: ProcessLaunch): Promise<DuplexProcess>;
+        };
         close(): void | Promise<void>;
       }
     | undefined;

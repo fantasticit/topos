@@ -115,6 +115,9 @@ async function candidateOf(
     packageRoot,
     digest: entry.digest,
     nativeCapabilities: entry.policy.nativeCapabilities,
+    ...(entry.policy.nativeCapabilityPolicies === undefined
+      ? {}
+      : { nativeCapabilityPolicies: entry.policy.nativeCapabilityPolicies }),
     ...(compatCapsule === undefined
       ? {}
       : {

@@ -12,6 +12,8 @@ export interface PluginDataScopeIdentity {
 
 export interface PluginDataScopeHandle {
   assertActive(): PluginDataScopeIdentity;
+  /** 先登记再启动资源；作用域失效时同步封口，回调负责异步回收。 */
+  onInvalidate(listener: () => void): () => void;
 }
 
 /** 组合根仅按能力名暴露窄端口；返回的代理在每次属性读取与方法调用前校验 scope epoch。 */

@@ -41,6 +41,7 @@ function catalogOf(state: PluginRuntimeCatalogEntry['state'] = 'active') {
         },
       },
       source: 'bundled' as const,
+      nativeCapabilities: [],
       packageRoot: '/fixture/catalog-owner',
       digest: 'sha256:fixture',
       state,

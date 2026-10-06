@@ -105,6 +105,7 @@ import {
 } from './plugin-data-scopes.js';
 import { createHostPresentationRecovery } from './presentation-recovery.js';
 import { workspaceContextForHost } from './host-workspace-context.js';
+import { disposeHostProcessPolicy } from './host-process-policy-wire.js';
 
 /*
  * `HostOptions` 搬到了 `host-options.ts`（本文件已到有效行上限）。**从这里转出一次**：
@@ -204,7 +205,9 @@ export class ToposHost {
     this.pluginContributions = options.pluginContributions;
     this.pluginBackgroundServices = createPluginBackgroundServices(this);
     // 先把控制器挂到实例上，再允许插件通过 Agent 订阅反向调用 `onEnvelope()`。
-    this.pluginBackgroundServices.start();
+    if (options.deferPluginBackgroundServices !== true) {
+      this.pluginBackgroundServices.start();
+    }
     this.heldLocks = new HeldLocks(this.process.docs, this.pid, this.lifecycleId);
     /*
      * **腾出一格就去看还有谁在排队。**
@@ -241,12 +244,15 @@ export class ToposHost {
     stopPluginRunPreparations(this);
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.close();
+    const closePluginProcesses = (async (): Promise<void> => {
+      try {
+        await this.pluginBackgroundServices.close();
+      } finally {
+        await disposeHostProcessPolicy(this);
+      }
+    })();
     this.disposing = finishHostDisposal(
-      [
-        this.presentationRecovery.dispose(),
-        closeHostPluginDataScopes(this),
-        this.pluginBackgroundServices.close(),
-      ],
+      [this.presentationRecovery.dispose(), closeHostPluginDataScopes(this), closePluginProcesses],
       this.workspaces.values(),
       this.process,
     );
@@ -259,6 +265,10 @@ export class ToposHost {
 
   setPluginBackgroundServicesEnabled(pluginIds: ReadonlySet<string>): Promise<void> {
     return this.pluginBackgroundServices.setEnabledPluginIds(pluginIds);
+  }
+
+  startPluginBackgroundServices(): void {
+    this.pluginBackgroundServices.start();
   }
 
   closePluginBackgroundServices(): Promise<void> {

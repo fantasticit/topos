@@ -36,6 +36,23 @@ export interface ProcessSupervisor {
   dispose(): Promise<void>;
 }
 
+/** 插件可见的声明式启动请求；不携带 executable path、cwd 实值或环境值。 */
+export interface PluginProcessLaunch {
+  readonly requestId: string;
+  readonly executableId: string;
+  readonly args: readonly string[];
+  readonly inheritEnvKeys: readonly string[];
+  readonly cwdKind: 'user-home' | 'workspace' | 'plugin-data' | 'user-selected';
+  readonly network: boolean;
+  readonly gui: boolean;
+  readonly signals: readonly ('terminate' | 'interrupt' | 'kill')[];
+  readonly readyDeadlineMs: number;
+  readonly health: 'none' | 'process' | 'owner-probe';
+  readonly restart: { readonly maxAttempts: number; readonly windowMs: number };
+  readonly stdout: (bytes: Uint8Array) => void;
+  readonly stderr: (bytes: Uint8Array) => void;
+}
+
 /**
  * 单个插件作用域内可见的长进程能力。
  *
@@ -43,5 +60,5 @@ export interface ProcessSupervisor {
  * 启动的全部句柄。
  */
 export interface PluginProcessAccess {
-  launch(options: ProcessLaunch): Promise<DuplexProcess>;
+  launch(options: PluginProcessLaunch): Promise<DuplexProcess>;
 }

@@ -16,6 +16,11 @@ import {
 } from '@topos/plugin-runtime';
 import { readDesktopConfig } from './desktop-config.js';
 import { installPluginCatalog } from './plugin-catalog-rpc.js';
+import {
+  installHostProcessPolicy,
+  type HostProcessPolicyOptions,
+} from './host-process-policy-wire.js';
+import { createLocalProcessPolicy } from './local-process-deployment.js';
 
 import { refreshPluginBackgroundServices } from './capability-rpc.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
@@ -266,6 +271,7 @@ export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () =
 export type DesktopHostOptions = Pick<HostOptions, 'officePreview' | 'pluginContributions'> & {
   readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[];
   readonly pluginActivationControl?: Pick<PluginRuntimeHost, 'setEnabledPluginIds'>;
+  readonly processPolicy?: HostProcessPolicyOptions | undefined;
 };
 
 export function createDesktopHost(
@@ -281,10 +287,15 @@ export function createDesktopHost(
       : { pluginContributions: options.pluginContributions }),
     // 闭包里取 `host`：它在这个箭头被调用时早已赋值（装配是惰性的，见 `kernel-plugins.ts`）。
     pluginTrust: (request) => confirmKernelPlugin(host, request),
+    deferPluginBackgroundServices: true,
   });
   if (options.pluginCatalog !== undefined) {
     installPluginCatalog(host, options.pluginCatalog, options.pluginActivationControl);
   }
+  if (options.processPolicy !== undefined) {
+    installHostProcessPolicy(host, options.processPolicy);
+  }
+  host.startPluginBackgroundServices();
   return host;
 }
 
@@ -338,6 +349,8 @@ export interface DaemonOptions {
   readonly pluginCatalogRoot?: string | undefined;
   /** 已由嵌入方验证的目录快照；测试与嵌入宿主可替代文件系统发现结果。 */
   readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
+  /** 测试或嵌入宿主可覆盖；生产缺省使用 desktop local-host 只读 ceiling。 */
+  readonly processPolicy?: HostProcessPolicyOptions | undefined;
 }
 
 export interface DaemonHandle {
@@ -454,6 +467,8 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
       pluginContributions: plugins.registry,
       pluginCatalog: options.pluginCatalog ?? plugins.catalog,
       pluginActivationControl: plugins,
+      processPolicy:
+        options.processPolicy ?? createLocalProcessPolicy(options.pluginCatalog ?? plugins.catalog),
     });
     hostRef.current = host;
     await refreshPluginBackgroundServices(host);

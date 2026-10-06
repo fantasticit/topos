@@ -22,6 +22,21 @@ export function createScopedDataHandle(
       const identity = local.assertActive();
       return Object.freeze({ plugin, id: identity.id, epoch: identity.epoch, kind });
     },
+    onInvalidate(listener: () => void) {
+      let called = false;
+      const once = () => {
+        if (!called) {
+          called = true;
+          listener();
+        }
+      };
+      const releaseLocal = local.onInvalidate(once);
+      const releaseParent = parent?.onInvalidate(once);
+      return () => {
+        releaseLocal();
+        releaseParent?.();
+      };
+    },
   });
   return { epoch, handle };
 }

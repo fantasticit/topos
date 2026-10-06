@@ -78,6 +78,39 @@ describe('bundled plugin catalog', () => {
     });
   });
 
+  it('发行 profile 的版本化原生能力 ceiling 原样进入 catalog policy', () => {
+    const one = manifest('@scope/process-owner');
+    const process = { version: 1, executables: [{ requestId: 'check' }] };
+    const policy = parsePluginDistributionPolicy(
+      JSON.stringify({
+        version: 1,
+        profiles: {
+          desktop: {
+            plugins: [
+              {
+                package: one.id,
+                trusted: true,
+                removable: false,
+                nativeCapabilities: ['process'],
+                nativeCapabilityPolicies: { process },
+              },
+            ],
+          },
+        },
+      }),
+    );
+
+    const catalog = generateBundledPluginCatalog(policy, 'desktop', [
+      {
+        manifest: one,
+        packageRoot: '/repo/process-owner',
+        digest: `sha256:${'a'.repeat(64)}`,
+      },
+    ]);
+
+    expect(catalog.entries[0]?.policy.nativeCapabilityPolicies).toEqual({ process });
+  });
+
   it('可选依赖缺席时仍生成消费方目录，存在时按提供方优先排序并记录闭包', () => {
     const work = manifest('@topos/plugin-work');
     const memory = manifest('@topos/plugin-memory', [

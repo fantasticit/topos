@@ -143,6 +143,7 @@ describe('plugin extension slots', () => {
     const runEpoch = createScopeEpoch('run', 'run-1').handle();
     const run = {
       assertActive: () => ({ ...runEpoch.assertActive(), kind: 'run' as const, plugin: first }),
+      onInvalidate: (listener: () => void) => runEpoch.onInvalidate(listener),
     };
     const scopes = new Map([[first.id, new Map([['run', run]])]]);
     expect(

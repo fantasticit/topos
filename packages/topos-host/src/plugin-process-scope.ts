@@ -1,8 +1,7 @@
 import type {
   DuplexProcess,
   PluginProcessAccess,
-  ProcessLaunch,
-  ProcessSupervisor,
+  PluginProcessLaunch,
 } from '@topos/plugin-node-api';
 
 export interface PluginProcessScope {
@@ -11,18 +10,18 @@ export interface PluginProcessScope {
 }
 
 /** 把组合根共享的监督器切成可独立回收、且不能反向关闭全局监督器的插件作用域。 */
-export function createPluginProcessScope(supervisor: ProcessSupervisor): PluginProcessScope {
+export function createPluginProcessScope(access: PluginProcessAccess): PluginProcessScope {
   const active = new Set<DuplexProcess>();
   const launching = new Set<Promise<void>>();
   let closed = false;
   let closing: Promise<void> | undefined;
 
-  const launch = async (options: ProcessLaunch): Promise<DuplexProcess> => {
+  const launch = async (options: PluginProcessLaunch): Promise<DuplexProcess> => {
     if (closed) {
       throw new Error('插件进程作用域已关闭。');
     }
     let child: DuplexProcess | undefined;
-    const pending = supervisor.launch(options).then(async (launched) => {
+    const pending = access.launch(options).then(async (launched) => {
       let stopping: Promise<void> | undefined;
       const scopedChild: DuplexProcess = {
         exited: launched.exited,

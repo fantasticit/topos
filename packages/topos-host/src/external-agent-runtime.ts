@@ -21,7 +21,7 @@ import {
   abortConversationSubmissions,
 } from './external-conversation.js';
 import { createExternalPresentation } from './external-presentation.js';
-import { createPluginProcessScope } from './plugin-process-scope.js';
+import { createLegacyExternalProcessScope } from './legacy-external-process-scope.js';
 
 const runtimes = new WeakMap<ToposHost, ExternalHostFacade>();
 
@@ -62,7 +62,7 @@ function externalRuntimeOptions(host: ToposHost): ExternalOwnedRuntimeOptions {
   const processScope =
     host.processSupervisor === undefined
       ? undefined
-      : createPluginProcessScope(host.processSupervisor);
+      : createLegacyExternalProcessScope(host.processSupervisor);
   return {
     context: host.process,
     userId: host.userId,

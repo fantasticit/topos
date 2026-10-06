@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { DuplexProcess, ProcessExit, ProcessSupervisor } from '@topos/plugin-node-api';
+import type { DuplexProcess, PluginProcessAccess, ProcessExit } from '@topos/plugin-node-api';
 
 import { createPluginProcessScope } from '@/plugin-process-scope.js';
 
@@ -23,22 +23,30 @@ function childProcess(): DuplexProcess {
   });
 }
 
+const launch = {
+  requestId: 'fixture',
+  executableId: 'program',
+  args: [],
+  inheritEnvKeys: [],
+  cwdKind: 'user-home' as const,
+  network: false,
+  gui: false,
+  signals: ['terminate' as const],
+  readyDeadlineMs: 1_000,
+  health: 'process' as const,
+  restart: { maxAttempts: 0, windowMs: 60_000 },
+  stdout: () => undefined,
+  stderr: () => undefined,
+};
+
 describe('插件进程作用域', () => {
   it('插件与作用域先后停止同一句柄时只调用底层 stop 一次', async () => {
     const child = childProcess();
-    const supervisor: ProcessSupervisor = {
+    const supervisor: PluginProcessAccess = {
       launch: vi.fn(async () => child),
-      dispose: vi.fn(async () => undefined),
     };
     const scope = createPluginProcessScope(supervisor);
-    const launched = await scope.access.launch({
-      command: '/fixture/program',
-      args: [],
-      cwd: '/fixture-home',
-      env: {},
-      stdout: () => undefined,
-      stderr: () => undefined,
-    });
+    const launched = await scope.access.launch(launch);
 
     await expect(launched.write('fixture')).resolves.toBeUndefined();
     expect(() => launched.end()).not.toThrow();
@@ -50,19 +58,11 @@ describe('插件进程作用域', () => {
 
   it('关闭与启动交错时回收刚创建的子进程，并拒绝把句柄交回已停用插件', async () => {
     const pending = deferred<DuplexProcess>();
-    const supervisor: ProcessSupervisor = {
+    const supervisor: PluginProcessAccess = {
       launch: vi.fn(() => pending.promise),
-      dispose: vi.fn(async () => undefined),
     };
     const scope = createPluginProcessScope(supervisor);
-    const launching = scope.access.launch({
-      command: '/fixture/program',
-      args: [],
-      cwd: '/fixture-home',
-      env: {},
-      stdout: () => undefined,
-      stderr: () => undefined,
-    });
+    const launching = scope.access.launch(launch);
 
     const closing = scope.close();
     const child = childProcess();
@@ -71,15 +71,10 @@ describe('插件进程作用域', () => {
     await expect(launching).rejects.toThrow('插件进程作用域已关闭。');
     await expect(closing).resolves.toBeUndefined();
     expect(child.stop).toHaveBeenCalledOnce();
-    expect(supervisor.dispose).not.toHaveBeenCalled();
     await expect(
       scope.access.launch({
-        command: '/fixture/another-program',
-        args: [],
-        cwd: '/fixture-home',
-        env: {},
-        stdout: () => undefined,
-        stderr: () => undefined,
+        ...launch,
+        executableId: 'another-program',
       }),
     ).rejects.toThrow('插件进程作用域已关闭。');
     expect(supervisor.launch).toHaveBeenCalledOnce();

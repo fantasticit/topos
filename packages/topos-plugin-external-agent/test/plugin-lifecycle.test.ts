@@ -16,6 +16,7 @@ function scope(kind: PluginDataScopeKind, id: string): PluginDataScopeHandle {
       id,
       epoch: 1,
     }),
+    onInvalidate: () => () => undefined,
   };
 }
 

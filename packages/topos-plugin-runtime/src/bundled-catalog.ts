@@ -10,7 +10,13 @@ import { resolvePluginGraph } from './dependency-graph.js';
 
 const POLICY_KEYS = ['version', 'profiles'] as const;
 const PROFILE_KEYS = ['plugins'] as const;
-const SELECTION_KEYS = ['package', 'trusted', 'removable', 'nativeCapabilities'] as const;
+const SELECTION_KEYS = [
+  'package',
+  'trusted',
+  'removable',
+  'nativeCapabilities',
+  'nativeCapabilityPolicies',
+] as const;
 const CATALOG_KEYS = ['version', 'profile', 'entries', 'runtimeDependencies'] as const;
 const CATALOG_ENTRY_KEYS = [
   'manifest',
@@ -38,6 +44,7 @@ export interface PluginDistributionSelection {
   readonly trusted: boolean;
   readonly removable: boolean;
   readonly nativeCapabilities: readonly string[];
+  readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
 }
 
 export interface PluginDistributionProfile {
@@ -146,6 +153,13 @@ function selectionOf(value: unknown, name: string): PluginDistributionSelection 
     trusted: booleanOf(raw.trusted, `${name}.trusted`),
     removable: booleanOf(raw.removable, `${name}.removable`),
     nativeCapabilities: stringArrayOf(raw.nativeCapabilities, `${name}.nativeCapabilities`),
+    ...(raw.nativeCapabilityPolicies === undefined
+      ? {}
+      : {
+          nativeCapabilityPolicies: Object.freeze({
+            ...objectOf(raw.nativeCapabilityPolicies, `${name}.nativeCapabilityPolicies`),
+          }),
+        }),
   });
 }
 
@@ -254,6 +268,9 @@ export function generateBundledPluginCatalog(
         trusted: selection.trusted,
         removable: selection.removable,
         nativeCapabilities: selection.nativeCapabilities,
+        ...(selection.nativeCapabilityPolicies === undefined
+          ? {}
+          : { nativeCapabilityPolicies: selection.nativeCapabilityPolicies }),
       }),
       dependencyClosure: dependencyClosureOf(manifest, manifests),
     });
@@ -289,11 +306,22 @@ function manifestOf(value: unknown, name: string): ToposPluginManifest {
 
 function catalogPolicyOf(value: unknown, name: string): BundledPluginCatalogEntry['policy'] {
   const raw = objectOf(value, name);
-  rejectUnknown(raw, ['trusted', 'removable', 'nativeCapabilities'], name);
+  rejectUnknown(
+    raw,
+    ['trusted', 'removable', 'nativeCapabilities', 'nativeCapabilityPolicies'],
+    name,
+  );
   return Object.freeze({
     trusted: booleanOf(raw.trusted, `${name}.trusted`),
     removable: booleanOf(raw.removable, `${name}.removable`),
     nativeCapabilities: stringArrayOf(raw.nativeCapabilities, `${name}.nativeCapabilities`),
+    ...(raw.nativeCapabilityPolicies === undefined
+      ? {}
+      : {
+          nativeCapabilityPolicies: Object.freeze({
+            ...objectOf(raw.nativeCapabilityPolicies, `${name}.nativeCapabilityPolicies`),
+          }),
+        }),
   });
 }
 

@@ -4,7 +4,7 @@ import type { DocKey, DocStore } from '@topos/core';
 import type {
   DuplexProcess,
   PluginBackgroundServiceContext,
-  ProcessLaunch,
+  PluginProcessLaunch,
 } from '@topos/plugin-node-api';
 
 import {
@@ -87,7 +87,7 @@ function exitedProcess(code = 0): DuplexProcess {
 
 function contextOf(
   docs: DocStore,
-  launch: (options: ProcessLaunch) => Promise<DuplexProcess>,
+  launch: (options: PluginProcessLaunch) => Promise<DuplexProcess>,
 ): PluginBackgroundServiceContext {
   return {
     home: '/tmp/topos-external-profile-check',
@@ -97,7 +97,7 @@ function contextOf(
   };
 }
 
-function geminiLaunch(options: ProcessLaunch, version = '0.9.1'): Promise<DuplexProcess> {
+function geminiLaunch(options: PluginProcessLaunch, version = '0.9.1'): Promise<DuplexProcess> {
   options.stdout(
     new TextEncoder().encode(
       options.args.includes('--version')
@@ -139,6 +139,51 @@ describe('外部 Agent 档案检查 owner control', () => {
         version: '0.9.1',
       });
       expect((await readExternalConfig(docs)).checks).toEqual([checked]);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it('默认 agy 映射到声明 id，且 owner 只看到声明允许的环境键', async () => {
+    const docs = memoryDocs();
+    await upsertExternalProfile(docs, {
+      id: 'antigravity',
+      name: 'Antigravity',
+      provider: 'antigravity',
+      command: 'agy',
+      enabled: true,
+    });
+    const launches: PluginProcessLaunch[] = [];
+    const contributions = createExternalProfileCheckContributions();
+    const handle = await contributions.background.start({
+      ...contextOf(docs, async (options) => {
+        launches.push(options);
+        options.stdout(
+          new TextEncoder().encode(
+            options.args[0] === '--version'
+              ? '1.2.3'
+              : '--input-format --output-format --conversation --dangerously-skip-permissions',
+          ),
+        );
+        return exitedProcess();
+      }),
+      environment: { PATH: '/usr/bin', TOPOS_SECRET: 'must-not-leak' },
+    });
+
+    try {
+      await contributions.control.handle({ home: '/tmp' }, 'external-agent.check', {
+        id: 'antigravity',
+      });
+      expect(
+        launches.map(({ executableId, inheritEnvKeys, args }) => ({
+          executableId,
+          inheritEnvKeys,
+          args,
+        })),
+      ).toEqual([
+        { executableId: 'antigravity', inheritEnvKeys: ['PATH'], args: ['--version'] },
+        { executableId: 'antigravity', inheritEnvKeys: ['PATH'], args: ['--help'] },
+      ]);
     } finally {
       await handle.close();
     }
@@ -186,7 +231,7 @@ describe('外部 Agent 档案检查 owner control', () => {
       id: 'gemini',
       name: 'Gemini',
       provider: 'gemini' as const,
-      command: 'old-cli',
+      command: 'gemini',
       enabled: true,
     };
     await upsertExternalProfile(docs, profile);
@@ -201,7 +246,7 @@ describe('外部 Agent 档案检查 owner control', () => {
     const contributions = createExternalProfileCheckContributions();
     const handle = await contributions.background.start(
       contextOf(docs, async (options) => {
-        if (options.command === 'old-cli' && options.args.includes('--help')) {
+        if (options.executableId === 'gemini' && options.args.includes('--help')) {
           started();
           options.stdout(new TextEncoder().encode('--output-format'));
           return {
@@ -225,7 +270,11 @@ describe('外部 Agent 档案检查 owner control', () => {
           (error: unknown) => ({ value: undefined, error }),
         );
       await inspecting;
-      await upsertExternalProfile(docs, { ...profile, command: 'new-cli' });
+      await upsertExternalProfile(docs, {
+        ...profile,
+        provider: 'claude',
+        command: 'claude',
+      });
       const fresh = await contributions.control.handle({ home: '/tmp' }, 'external-agent.check', {
         id: profile.id,
       });

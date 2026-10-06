@@ -55,6 +55,7 @@ const catalog: readonly PluginRuntimeCatalogEntry[] = [
       },
     },
     source: 'bundled',
+    nativeCapabilities: [],
     packageRoot: '/private/catalog/packages/fixture',
     digest: 'sha256:fixture',
     state: 'active',

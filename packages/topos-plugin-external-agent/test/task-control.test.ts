@@ -14,6 +14,7 @@ function userScope(
 ): PluginDataScopeHandle {
   return {
     assertActive,
+    onInvalidate: () => () => undefined,
   };
 }
 

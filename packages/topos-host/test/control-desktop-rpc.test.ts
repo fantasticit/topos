@@ -85,6 +85,7 @@ describe('桌面状态经控制面写下去', () => {
           },
         },
         source: 'bundled' as const,
+        nativeCapabilities: [],
         packageRoot: '/fixture/appearance-provider',
         digest: 'sha256:appearance-provider',
         state: 'active' as const,

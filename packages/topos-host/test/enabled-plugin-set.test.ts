@@ -46,6 +46,7 @@ function entry(
   return {
     manifest: value,
     source: 'bundled',
+    nativeCapabilities: [],
     packageRoot: `/fixture/${value.id.slice('@fixture/'.length)}`,
     digest: `sha256:${value.id}`,
     state,

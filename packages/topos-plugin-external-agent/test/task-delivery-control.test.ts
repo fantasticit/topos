@@ -12,7 +12,7 @@ function userScope(
     epoch: 1,
   }),
 ): PluginDataScopeHandle {
-  return { assertActive };
+  return { assertActive, onInvalidate: () => () => undefined };
 }
 
 function context(scope: PluginDataScopeHandle): PluginControlContext {

@@ -2,6 +2,7 @@ import type {
   PluginBackgroundServiceContribution,
   PluginBackgroundServiceContext,
   PluginBackgroundServiceHandle,
+  PluginIdentity,
 } from '@topos/plugin-node-api';
 import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
 
@@ -10,7 +11,8 @@ import { createPluginAgentAccess } from './plugin-agent-access.js';
 import { createPluginClientAppearanceAccess } from './plugin-client-appearance.js';
 import { createPluginSessionAccess } from './plugin-session-access.js';
 import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
-import { createPluginProcessScope, type PluginProcessScope } from './plugin-process-scope.js';
+import { createHostPluginProcessScope } from './host-process-policy-wire.js';
+import type { PluginProcessScope } from './plugin-process-scope.js';
 
 export interface PluginBackgroundServices {
   start(): void;
@@ -20,7 +22,7 @@ export interface PluginBackgroundServices {
 }
 
 interface ServiceRecord {
-  readonly pluginId: string;
+  readonly plugin: PluginIdentity;
   readonly contribution: PluginBackgroundServiceContribution;
 }
 
@@ -77,7 +79,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
     private readonly host: ToposHost,
     private readonly report: Report,
   ) {
-    this.enabledPluginIds = new Set(records.map((record) => record.pluginId));
+    this.enabledPluginIds = new Set(records.map((record) => record.plugin.id));
   }
 
   start(): void {
@@ -93,23 +95,20 @@ class BackgroundServiceController implements PluginBackgroundServices {
     try {
       await handle.close();
     } catch (error: unknown) {
-      this.report(`[topos-host] 插件 ${record.pluginId} 后台服务关闭失败：${String(error)}`);
+      this.report(`[topos-host] 插件 ${record.plugin.id} 后台服务关闭失败：${String(error)}`);
     }
   }
 
   private startOne(record: ServiceRecord): void {
     if (
       this.closed ||
-      !this.enabledPluginIds.has(record.pluginId) ||
+      !this.enabledPluginIds.has(record.plugin.id) ||
       this.starts.has(record) ||
       this.handles.has(record)
     ) {
       return;
     }
-    const processScope =
-      this.host.processSupervisor === undefined
-        ? undefined
-        : createPluginProcessScope(this.host.processSupervisor);
+    const processScope = createHostPluginProcessScope(this.host, record.plugin);
     if (processScope !== undefined) {
       this.processScopes.set(record, processScope);
     }
@@ -122,7 +121,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
       }
       const pending = result
         .then(async (handle) => {
-          if (this.closed || !this.enabledPluginIds.has(record.pluginId)) {
+          if (this.closed || !this.enabledPluginIds.has(record.plugin.id)) {
             await this.closeHandle(record, handle);
             await this.closeProcessScope(record);
             return;
@@ -130,13 +129,13 @@ class BackgroundServiceController implements PluginBackgroundServices {
           this.installHandle(record, handle);
         })
         .catch(async (error: unknown) => {
-          this.report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
+          this.report(`[topos-host] 插件 ${record.plugin.id} 后台服务启动失败：${String(error)}`);
           await this.closeProcessScope(record);
         })
         .finally(() => this.starts.delete(record));
       this.starts.set(record, pending);
     } catch (error: unknown) {
-      this.report(`[topos-host] 插件 ${record.pluginId} 后台服务启动失败：${String(error)}`);
+      this.report(`[topos-host] 插件 ${record.plugin.id} 后台服务启动失败：${String(error)}`);
       const pending = this.closeProcessScope(record).finally(() => this.starts.delete(record));
       this.starts.set(record, pending);
     }
@@ -214,7 +213,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
     try {
       return handle.retain();
     } catch (error: unknown) {
-      this.report(`[topos-host] 插件 ${record.pluginId} 后台服务占用失败：${String(error)}`);
+      this.report(`[topos-host] 插件 ${record.plugin.id} 后台服务占用失败：${String(error)}`);
       return undefined;
     }
   }
@@ -235,12 +234,12 @@ class BackgroundServiceController implements PluginBackgroundServices {
     }
     this.enabledPluginIds = new Set(ids);
     for (const record of [...this.records].reverse()) {
-      if (!ids.has(record.pluginId)) {
+      if (!ids.has(record.plugin.id)) {
         await this.stop(record);
       }
     }
     for (const record of this.records) {
-      if (ids.has(record.pluginId) && !this.handles.has(record)) {
+      if (ids.has(record.plugin.id) && !this.handles.has(record)) {
         this.startOne(record);
         await this.starts.get(record);
       }
@@ -267,7 +266,7 @@ function serviceRecordsOf(host: ToposHost): readonly ServiceRecord[] {
   for (const record of host.pluginContributions?.list('background-service') ?? []) {
     const contribution = contributionOf(record.value);
     if (contribution !== undefined) {
-      records.push({ pluginId: record.plugin.id, contribution });
+      records.push({ plugin: record.plugin, contribution });
     }
   }
   return records;

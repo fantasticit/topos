@@ -69,6 +69,7 @@ async function catalogOf(state: PluginRuntimeCatalogEntry['state']) {
       },
     },
     source: 'bundled',
+    nativeCapabilities: [],
     packageRoot,
     digest: await pluginPackageDigest(packageRoot),
     state,

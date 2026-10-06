@@ -31,6 +31,7 @@ export interface PluginProtocolCatalogEntry {
   readonly packageRoot: string;
   readonly digest: string;
   readonly nativeCapabilities: readonly string[];
+  readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
   readonly compatArtifact?: PluginCandidate['compatArtifact'];
   readonly state: 'discovered' | 'approval-required' | 'incompatible' | 'unavailable';
   readonly code?: string;
@@ -85,6 +86,9 @@ export function protocolCatalogOf(
         packageRoot: candidate.packageRoot,
         digest: candidate.digest,
         nativeCapabilities: candidate.nativeCapabilities ?? Object.freeze([]),
+        ...(candidate.nativeCapabilityPolicies === undefined
+          ? {}
+          : { nativeCapabilityPolicies: candidate.nativeCapabilityPolicies }),
         ...(candidate.compatArtifact === undefined
           ? {}
           : { compatArtifact: candidate.compatArtifact }),
