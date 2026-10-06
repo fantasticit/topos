@@ -321,16 +321,37 @@ describe('铺出来的包树', () => {
     ]).toEqual([true, true, true, true, true]);
   });
 
-  it('工作区包的外部运行时依赖按真实依赖树铺入 sidecar', () => {
-    const consumer = createRequire(
-      path.join(staged, 'node_modules/@topos/plugin-memory/package.json'),
-    );
-    const lock = consumer.resolve('proper-lockfile');
-    const dependencies = createRequire(lock);
-    expect(typeof dependencies('graceful-fs').readFile).toBe('function');
-    expect(typeof dependencies('retry').operation).toBe('function');
-    expect(dependencies('signal-exit')).toBeDefined();
-    expect(typeof consumer('proper-lockfile').lock).toBe('function');
+  it('发行插件的外部运行时依赖按真实依赖树铺入 catalog', () => {
+    const catalog = JSON.parse(
+      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
+    ) as {
+      entries: readonly {
+        manifest: { id: string };
+        packageRoot: string;
+      }[];
+    };
+    const selected = new Set(DESKTOP_CATALOG_PACKAGES);
+    const consumers = catalog.entries.flatMap((entry) => {
+      if (!selected.has(entry.manifest.id)) {
+        return [];
+      }
+      const manifestFile = path.join(PLUGIN_CATALOG_DIR, entry.packageRoot, 'package.json');
+      const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as {
+        dependencies?: Readonly<Record<string, string>>;
+      };
+      return Object.hasOwn(manifest.dependencies ?? {}, 'proper-lockfile') ? [manifestFile] : [];
+    });
+    expect(consumers.length).toBeGreaterThan(0);
+
+    for (const manifestFile of consumers) {
+      const consumer = createRequire(manifestFile);
+      const lock = consumer.resolve('proper-lockfile');
+      const dependencies = createRequire(lock);
+      expect(typeof dependencies('graceful-fs').readFile).toBe('function');
+      expect(typeof dependencies('retry').operation).toBe('function');
+      expect(dependencies('signal-exit')).toBeDefined();
+      expect(typeof consumer('proper-lockfile').lock).toBe('function');
+    }
   });
 
   it('发行策略选择的每个插件入口都能从独立 catalog 解析运行时依赖', async () => {
