@@ -57,7 +57,7 @@ export function createExternalAgentPort(
       await callPluginControl(bridge, 'external-agent.remove', { id });
     },
     async check(id) {
-      return (await call('external-agent.check', { id })) as Availability;
+      return (await callPluginControl(bridge, 'external-agent.check', { id })) as Availability;
     },
     async binding(sessionId) {
       return (await callPluginControl(bridge, 'external-agent.binding', {

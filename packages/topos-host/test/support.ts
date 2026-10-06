@@ -101,6 +101,8 @@ export async function withHost<T>(
     driver?: RunDriver;
     maxConcurrentRuns?: number;
     maxSubprocesses?: number;
+    /** 组合根持有的长进程监督器；插件后台服务 Wire 可注入确定性实现。 */
+    processSupervisor?: HostOptions['processSupervisor'];
     /** 覆盖传输层：验"发给模型的到底是什么"时用它，走的仍是真 `defaultDriver`。 */
     transport?: ModelTransport;
     /** 环境表。**不给即空表**——不能让宿主进程的 `TOPOS_*` 漏进用例。 */
@@ -148,6 +150,9 @@ export async function withHost<T>(
     homedir: home,
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     env: options.env ?? {},
+    ...(options.processSupervisor === undefined
+      ? {}
+      : { processSupervisor: options.processSupervisor }),
     ...(options.transport === undefined ? {} : { transport: options.transport }),
     ...(options.driver === undefined ? {} : { driver: options.driver }),
     ...(options.maxConcurrentRuns === undefined

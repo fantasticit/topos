@@ -11,6 +11,7 @@ const METHODS = [
   'external-agent.context-policy',
   'external-agent.incremental-context',
   'external-agent.binding',
+  'external-agent.check',
 ] as const;
 
 describe('外部 Agent 配置由动态 owner 提供', () => {
@@ -50,6 +51,7 @@ describe('外部 Agent 配置由动态 owner 提供', () => {
     });
     await port.setIncrementalContext?.(false);
     await expect(port.binding('session')).resolves.toBeNull();
+    await expect(port.check('fixture')).resolves.toEqual({});
 
     expect(call.mock.calls.filter(([method]) => method === 'plugin.list')).toHaveLength(1);
     expect(

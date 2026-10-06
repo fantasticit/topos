@@ -44,6 +44,7 @@ function backgroundContext(
 ): PluginBackgroundServiceContext {
   return Object.freeze({
     home: host.process.home,
+    environment: host.env,
     runtime: host.process,
     userId: host.userId,
     sessions: createPluginSessionAccess(host),

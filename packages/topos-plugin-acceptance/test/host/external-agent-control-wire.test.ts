@@ -4,6 +4,7 @@ import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 import { withHost as platformWithHost } from '@host-test/support.js';
 import { bindExternalSession } from '@topos/plugin-external-agent';
+import type { ProcessSupervisor } from '@topos/plugin-node-api';
 
 import {
   startOfficialPluginRuntimeFixture,
@@ -17,7 +18,15 @@ const METHODS = [
   'external-agent.context-policy',
   'external-agent.incremental-context',
   'external-agent.binding',
+  'external-agent.check',
 ] as const;
+
+const MISSING_SUPERVISOR: ProcessSupervisor = Object.freeze({
+  async launch(): Promise<never> {
+    throw Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' });
+  },
+  async dispose() {},
+});
 
 let plugins: OfficialPluginRuntimeFixture;
 
@@ -38,6 +47,7 @@ function withHost(
   return platformWithHost(run, {
     pluginCatalog: catalog,
     pluginContributions: plugins.host.registry,
+    processSupervisor: MISSING_SUPERVISOR,
   });
 }
 
@@ -142,12 +152,7 @@ describe('External Agent 配置控制面装配', () => {
           incrementalContext: false,
         },
       });
-      const checked = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 'check',
-        method: 'external-agent.check',
-        params: { id: profile.id },
-      });
+      const checked = await pluginCall(host, 'external-agent.check', { id: profile.id });
       expect(checked).toMatchObject({
         result: { profileId: profile.id, state: 'not-installed' },
       });
@@ -188,12 +193,7 @@ describe('External Agent 配置控制面装配', () => {
         : entry,
     );
     await withHost(async (host) => {
-      expect(
-        await pluginCall(host, 'external-agent.binding', {
-          workspaceId: 'workspace',
-          sessionId: 'session',
-        }),
-      ).toMatchObject({
+      expect(await pluginCall(host, 'external-agent.check', { id: 'fixture' })).toMatchObject({
         error: { code: -32000, data: { code: 'PLUGIN_DISABLED' } },
       });
     }, disabledCatalog);
@@ -201,12 +201,7 @@ describe('External Agent 配置控制面装配', () => {
     const activeCatalog = plugins.host.catalog.map((entry) => ({ ...entry }));
     await plugins.host.revoke();
     await withHost(async (host) => {
-      expect(
-        await pluginCall(host, 'external-agent.binding', {
-          workspaceId: 'workspace',
-          sessionId: 'session',
-        }),
-      ).toMatchObject({
+      expect(await pluginCall(host, 'external-agent.check', { id: 'fixture' })).toMatchObject({
         error: { code: -32000, data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
       });
     }, activeCatalog);

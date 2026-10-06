@@ -27,6 +27,7 @@ function hostWith(
   return {
     pluginContributions: registry,
     process: { home: '/fixture-home' },
+    env: { PATH: '/fixture-bin', TOPOS_FIXTURE: 'enabled' },
     userId: 'fixture-user',
     listWorkspaces: vi.fn(async () => []),
     listSessions: vi.fn(async () => []),
@@ -94,6 +95,7 @@ describe('通用插件后台服务', () => {
     expect(start).toHaveBeenCalledOnce();
     expect(start.mock.calls[0]?.[0]).toMatchObject({
       home: '/fixture-home',
+      environment: { PATH: '/fixture-bin', TOPOS_FIXTURE: 'enabled' },
       runtime: { home: '/fixture-home' },
       userId: 'fixture-user',
       sessions: expect.objectContaining({

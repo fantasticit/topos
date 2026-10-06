@@ -6,7 +6,6 @@ import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
 import {
   externalAuditEvent,
   externalMessageEvent,
-  recordExternalCheck,
   type ConversationCommand,
   type ExternalHostFacade,
   type ExternalRuntimePlatformPort,
@@ -98,10 +97,6 @@ function externalRuntimeOptions(host: ToposHost): ExternalOwnedRuntimeOptions {
       emitExternalTask(host, taskJournals, task, event);
     },
     audit: (task, action, outcome) => auditExternalTask(host, task, action, outcome),
-    recordAvailability: async (availability, profile) => {
-      const saved = await recordExternalCheck(host.process.docs, availability, profile);
-      return saved.checks.find((check) => check.profileId === profile.id) ?? availability;
-    },
     recoveryFailed: (taskId, error) =>
       process.stderr.write(`外部任务 ${taskId} 的文件与过程恢复未完成：${String(error)}\n`),
     createConversationChild,

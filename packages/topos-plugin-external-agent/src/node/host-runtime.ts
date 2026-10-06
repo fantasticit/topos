@@ -4,14 +4,12 @@ import type { ProcessContext, WorkspaceContext } from '@topos/core';
 import type { PluginProcessAccess, ProcessSupervisor } from '@topos/plugin-node-api';
 
 import { createExternalAdapters } from '../adapters.js';
-import type { AgentAvailability } from '../check.js';
 import { readExternalConfig } from '../config.js';
 import { createConversationSubmitter } from '../conversation.js';
 import { createDirectSubmitter } from '../direct.js';
 import { resumeExternalDelivery } from '../delivery-resolution.js';
 import { createExternalMemberTaskRunner } from '../member-task-runner.js';
 import { createExternalMonitor } from '../monitor.js';
-import type { AgentProfile } from '../ports.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
 import {
   recoverExternalPresentation,
@@ -59,10 +57,6 @@ export interface ExternalOwnedRuntimeOptions extends ServicePorts {
   readonly openWorkspace: (workspaceId: string) => Promise<WorkspaceContext>;
   readonly emitMonitor: (workspaceId: string, version: number) => void;
   readonly abortConversations: () => void | Promise<void>;
-  readonly recordAvailability?: (
-    availability: AgentAvailability,
-    profile: AgentProfile,
-  ) => Promise<AgentAvailability>;
   readonly recoveryFailed: (taskId: string, error: unknown) => void;
   readonly presentationRecovery: ExternalPresentationRecoveryPort;
   readonly createConversationChild: (request: ConversationCommand) => Promise<string>;
@@ -78,7 +72,6 @@ function externalProfileQueries(
     supervisor,
     environment,
     cwd: options.context.home,
-    ...(options.recordAvailability === undefined ? {} : { record: options.recordAvailability }),
   });
 }
 
@@ -191,7 +184,6 @@ export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
       return runtime.ready;
     },
     list: () => runtime.list(),
-    check: (profileId: string) => runtime.check(profileId),
     readMonitor: (...args: Parameters<typeof runtime.monitor.read>) =>
       runtime.monitor.read(...args),
     listTasks: (...args: Parameters<typeof runtime.manager.repository.list>) =>

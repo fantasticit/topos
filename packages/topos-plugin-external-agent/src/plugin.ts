@@ -15,6 +15,11 @@ import { createExternalPluginLifecycle } from './plugin-lifecycle.js';
 import { externalAgentRunContribution } from './run-contribution.js';
 import { createExternalAgentWorkExecutorProvider } from './work-executor.js';
 import { externalAgentCliCommand } from './node/cli-command.js';
+import {
+  createExternalProfileCheckContributions,
+  EXTERNAL_PROFILE_CHECK_METHOD,
+  EXTERNAL_PROFILE_CHECK_SERVICE,
+} from './node/profile-check-control.js';
 import { EXTERNAL_AGENT_CONTROL_METHODS, externalAgentControl } from './control.js';
 import {
   EXTERNAL_CANCEL_TOOL_NAME,
@@ -37,6 +42,7 @@ const TOOL_NAMES = [
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
     const lifecycle = createExternalPluginLifecycle();
+    const profileCheck = createExternalProfileCheckContributions();
     const agent = agentExtensionContribution(externalAgentExtension(lifecycle.runtimeFor));
     for (const toolId of TOOL_NAMES) {
       registrar.register('tool', toolId, agent);
@@ -61,9 +67,15 @@ const plugin: ToposPluginModule = Object.freeze({
       WORK_EXECUTOR_SLOT,
       createExternalAgentWorkExecutorProvider(lifecycle.runtimeFor),
     );
+    registrar.register(
+      'background-service',
+      EXTERNAL_PROFILE_CHECK_SERVICE,
+      profileCheck.background,
+    );
     for (const method of EXTERNAL_AGENT_CONTROL_METHODS) {
       registrar.register('control', method, externalAgentControl);
     }
+    registrar.register('control', EXTERNAL_PROFILE_CHECK_METHOD, profileCheck.control);
     registrar.register('cli-command', 'external-agent', externalAgentCliCommand);
   },
 });

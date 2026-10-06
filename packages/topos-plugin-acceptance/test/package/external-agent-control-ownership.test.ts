@@ -11,6 +11,7 @@ const METHODS = [
   'external-agent.context-policy',
   'external-agent.incremental-context',
   'external-agent.binding',
+  'external-agent.check',
 ] as const;
 
 describe('External Agent 配置 control 所有权', () => {

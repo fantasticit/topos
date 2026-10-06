@@ -31,18 +31,18 @@ function fixture(checks: readonly unknown[]) {
       return [
         {
           id: CONTROL_OWNER,
-          controls: ['external-agent.list', 'external-agent.upsert'],
+          controls: ['external-agent.list', 'external-agent.upsert', 'external-agent.check'],
         },
       ];
     }
     if (method === 'plugin.call') {
       const request = params as { readonly method: string };
-      return request.method === 'external-agent.list'
-        ? { profiles: [profile], checks }
+      if (request.method === 'external-agent.list') {
+        return { profiles: [profile], checks };
+      }
+      return request.method === 'external-agent.check'
+        ? { profileId: 'codex', state: 'ready', version: '0.58.0', checkedAt: CHECKED_AT }
         : { state: 'ready' };
-    }
-    if (method === 'external-agent.check') {
-      return { profileId: 'codex', state: 'ready', version: '0.58.0', checkedAt: CHECKED_AT };
     }
     throw new Error(`非预期调用：${method}`);
   });

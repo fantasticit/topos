@@ -121,7 +121,8 @@
         "external-agent.remove",
         "external-agent.context-policy",
         "external-agent.incremental-context",
-        "external-agent.binding"
+        "external-agent.binding",
+        "external-agent.check"
       ],
       "surfaces": [],
       "appActions": [],
@@ -150,7 +151,11 @@
           "id": "external-agent-mention"
         }
       ],
-      "backgroundServices": [],
+      "backgroundServices": [
+        {
+          "id": "external-agent.profile-check"
+        }
+      ],
       "lifecycles": [
         {
           "id": "external-runtime"

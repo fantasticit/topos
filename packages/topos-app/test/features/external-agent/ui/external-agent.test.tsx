@@ -13,6 +13,7 @@ const CONTROL_METHODS = [
   'external-agent.list',
   'external-agent.upsert',
   'external-agent.remove',
+  'external-agent.check',
 ] as const;
 
 function ownerCall(catalog: unknown) {
@@ -23,9 +24,6 @@ function ownerCall(catalog: unknown) {
     if (method === 'plugin.call') {
       const request = params as { readonly method: string };
       return request.method === 'external-agent.list' ? catalog : { state: 'ready' };
-    }
-    if (method === 'external-agent.check') {
-      return { state: 'ready' };
     }
     throw new Error(`非预期调用：${method}`);
   });
@@ -93,7 +91,13 @@ it('配置页检查并保存程序路径和可选模型，未收集模型密钥'
     }),
   );
   await userEvent.click(screen.getByRole('button', { name: '检查 Codex 状态' }));
-  await waitFor(() => expect(call).toHaveBeenCalledWith('external-agent.check', { id: 'codex' }));
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith('plugin.call', {
+      pluginId: CONTROL_OWNER,
+      method: 'external-agent.check',
+      params: { id: 'codex' },
+    }),
+  );
 });
 
 it('已有配置可添加Gemini档案并选择，模型沿用CLI配置', async () => {

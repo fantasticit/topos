@@ -506,6 +506,21 @@
         逐字节还原并经独立复审无遗留问题。Desktop 包名命中由 2 降至 1；最后一处 owner 专用
         catalog/sidecar 互斥门禁仍对应 6 个真实生产重叠，App/Desktop 原生实现继续待迁，因此 7.10 未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
+  - [x] `external-agent.check` 已迁入 owner 的 `platform-control.v1`，并与进程级
+        `background-service` 共用一次 activation 闭包；App 只经动态 owner 的 `plugin.call` 调用，Host 删除
+        旧顶层路由、runtime `recordAvailability` 注入口及三份重复 record/evidence/race 用例。缺少受监管
+        process access 时显式拒绝且不写假 availability；关闭先同步失效实例，再回收 once-wrapped 子进程并等待
+        在途调用；同档案 invocation sequence、旧实例 identity 与 `recordExternalCheck` 写事务内 validator 共同
+        阻止锁等待期间的迟到写。Node API 的后台上下文新增身份无关可选 `environment`，Host 从自身执行环境
+        原样注入，插件清理 `undefined` 后用于子进程，未读取全局 `process.env`。两层 process wrapper 显式
+        委托 prototype-backed 句柄且 memoize stop；background close/dispose 共享同一 outcome，失败仍必达在途
+        排空，无 process 实例关闭后可重启为有 process 实例，旧 handle 迟到关闭不影响新实例。owner 11 条、App 15 条、Host
+        process scope/通用后台 16 条与真实目录 Wire 通过；关键变异分别得到事务 guard 2 红、owner stop-once
+        1 红、平台 scope 双停 1 红、环境透传 1 红、Host 旧路由 1 红、App 旧调用 1 红，前五处临时改坏均逐字节
+        恢复并核对 SHA-256，平台双停以先 Red 后 Green 修复。冻结事件与 UI 布局/文案未改。
+        通用 background controller 仍缺 contribution generation/id、transition revision 与在途 control epoch guard，
+        因而端到端 generation/hot-reload 安全仍受 installed-lifecycle-safe 阻塞，本片只证明 owner 闭包内的
+        fail-closed 与写入线性化；其余 Host runtime/RPC 仍待迁出，故 7.11 保持未完成。
   - [x] 长活双向进程协议已从外部 Agent 插件提升到 `@topos/plugin-node-api`；Host/CLI 的注入口统一改名为领域无关的 `processSupervisor`，外部 Agent 仅兼容转出公共类型。平台所有权门禁新增旧领域命名扫描并由 26 处 Red 收敛到零，四包类型检查通过。实现与作用域回收见后续两项；插件 runtime 仍待迁移，因此 7.11 保持未完成。
   - [x] 后台贡献不再取得可关闭全局资源的 `ProcessSupervisor`，Node API 只暴露当前插件的 `PluginProcessAccess.launch`；Host 为每次启用建立独占进程作用域，停用、重载或收场时先等待服务 disposer，再兜底终止该作用域全部句柄，重新启用不复用旧作用域。两条隔离/重启生命周期红测与既有后台服务回归通过；external-agent 自有 runtime 仍待迁出，因此 7.11 保持未完成。
   - [x] 身份无关 Node backend、Windows Job、批处理参数防线及进程树 bootstrap 已从 external-agent 物理迁入 `@topos/plugin-node-api/node`；两个组合根只向它注入 external-agent 自有的 CLI 路径解析策略，不再从消费插件取得进程实现。实现所有权测试随代码迁入，Node API 10 条、external-agent 兼容入口 3 条及四包类型检查通过；external-agent runtime 本体仍在 Host/CLI，故 7.11 保持未完成。

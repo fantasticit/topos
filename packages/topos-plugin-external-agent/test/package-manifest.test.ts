@@ -17,7 +17,17 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.context-policy',
       'external-agent.incremental-context',
       'external-agent.binding',
+      'external-agent.check',
     ]);
+  });
+
+  it('声明档案检查所需的 owner 后台服务', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const manifest = JSON.parse(text).toposPlugin as {
+      readonly declares: { readonly backgroundServices?: readonly unknown[] };
+    };
+
+    expect(manifest.declares.backgroundServices).toEqual([{ id: 'external-agent.profile-check' }]);
   });
 
   it('声明由插件拥有的顶层命令', async () => {

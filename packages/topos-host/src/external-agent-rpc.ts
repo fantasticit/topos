@@ -6,7 +6,6 @@ import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { requiredString, optionalString } from './json-rpc.js';
 
 export const EXTERNAL_AGENT_METHODS = [
-  'external-agent.check',
   'external-agent.tasks',
   'external-agent.inspect',
   'external-agent.logs',
@@ -42,21 +41,6 @@ export async function handleExternalAgent(
   await runtime.ready;
   if (method === 'external-agent.monitor') {
     return monitorSnapshot(host, runtime, params);
-  }
-  if (method === 'external-agent.check') {
-    /*
-     * **查完就记下来。**
-     *
-     * 「这个命令行程序在本机装没装、登没登录」是一件会过期的事实，但它**不是每次打开
-     * 配置页都值得重新问一遍的事实**：一次检查要拉起 `--version`、`--help`，Codex 那一档
-     * 还要起一个 `app-server` 走完 JSON-RPC 握手。三张卡各来一遍，用户每次进这一页都得
-     * 等一串子进程。
-     *
-     * 所以记结论、连同 `checkedAt` 一起交给界面，由界面说清"这是什么时候看到的"，
-     * 要不要重查交给用户。由宿主 runtime.check 保留受检快照并在事务中写回，
-     * 配置已变化时拒收旧结论；这里不再按 id 二次无条件落盘。
-     */
-    return runtime.check(requiredString(params, 'id'));
   }
   const owner = requiredString(params, 'sessionId');
   const scope = externalScopeFor(host, owner, optionalString(params, 'workspaceId'));

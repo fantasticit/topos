@@ -23,13 +23,23 @@ export function createPluginProcessScope(supervisor: ProcessSupervisor): PluginP
     }
     let child: DuplexProcess | undefined;
     const pending = supervisor.launch(options).then(async (launched) => {
-      child = launched;
+      let stopping: Promise<void> | undefined;
+      const scopedChild: DuplexProcess = {
+        exited: launched.exited,
+        write: (data) => launched.write(data),
+        end: () => launched.end(),
+        stop() {
+          stopping ??= Promise.resolve().then(() => launched.stop());
+          return stopping;
+        },
+      };
+      child = scopedChild;
       if (closed) {
-        await launched.stop();
+        await scopedChild.stop();
         return;
       }
-      active.add(launched);
-      void launched.exited.finally(() => active.delete(launched));
+      active.add(scopedChild);
+      void scopedChild.exited.finally(() => active.delete(scopedChild));
     });
     launching.add(pending);
     try {
