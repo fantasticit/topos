@@ -132,7 +132,14 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
       `replace.replacesThroughSeq`；仓库尚无独立 portable import 写入路径，后续新增时必须复用该原语。
       五项变异分别杀死 last-wins、错误 `at` 摘要、live projector 覆盖、fork 不重基准与缺 receipt 当
       `none`；Core 全包 311 files/3426 tests 通过，3.11c 仍等 portable import 与整条历史管线完成后再勾选。
-  - [ ] R2 Contract/Runtime：实现只复制事件字段的声明式 compat DSL 与纯解释器；own-property JSON Pointer、显式 `none`、规则穷尽、资源上限与 fabricated-string 防线全部 fail-closed。
+  - [x] R2 Contract/Runtime：实现只复制事件字段的声明式 compat DSL 与纯解释器；own-property JSON Pointer、显式 `none`、规则穷尽、资源上限与 fabricated-string 防线全部 fail-closed。
+        Contract 的 v1 closed schema 要求权威 claim 集与 model/UI 规则逐项一一对应；分支必须显式
+        `else none`，输出模板只允许结构枚举、协议版本 1 与事件 JSON Pointer 复制，不能携带正文
+        literal。Runtime 在解释前把普通 JSON 规范化为稳定键序，拒绝 accessor、Proxy、原型对象、
+        循环、稀疏数组、非有限数及资源超限，并用 Core R1 的闭合 model/UI parser 复验结果；capsule
+        namespace 只接受唯一 default data 且再次过 schema。两包全量测试、类型、lint、build 通过；
+        危险 pointer、缺 claim、隐式 else、Proxy 与未知字段五项变异均精确变红并已还原。R2 不接
+        production replay，R3 authority 与 R4 materializer 仍保持未完成。
   - [ ] R3 Runtime/发行：把签名 ownership catalog、平台信任键、append-only registry 与 desktop/portable staging 真正 Wire；proof 先于 discovery，manifest 只能对账，installed 自报与卸载让出均拒绝。
   - [ ] R4 Runtime：实现与 enabled/activation/generation 分离的可恢复 materializer coordinator；每个被 claim 事件写 model/UI 两类 receipt，崩溃续跑、CAS/lease 与 publication gate 通过真实 SessionLog Wire。
   - [ ] R5 External owner：为 `topos.external-agent.message/result` 发布声明式 model/UI 规则、正式 capsule 与发行 claim；字段 denylist、显式 `none`、摘要篡改及 current-projector 漂移变异全部通过。

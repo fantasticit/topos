@@ -3,6 +3,18 @@ export { parseToposPluginManifest } from './manifest.js';
 export { parseProcessPermissionsV1 } from './process-capability.js';
 export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {
+  CompatProjectionSchemaError,
+  parseCompatJsonPointer,
+  parseCompatProjectionRulesV1,
+  type CompatConditionV1,
+  type CompatEventProjectionRulesV1,
+  type CompatJsonType,
+  type CompatProjectionRulesV1,
+  type CompatProjectionRuleV1,
+  type CompatStructuralEnum,
+  type CompatTemplateV1,
+} from './compat-projection.js';
+export {
   LegacyOwnershipProofError,
   parseLegacyOwnershipCatalogPayload,
   parseSignedLegacyOwnershipProof,

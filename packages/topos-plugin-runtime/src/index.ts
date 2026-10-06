@@ -193,6 +193,14 @@ export {
 export { materializePluginSessionPresentation } from './session-projections.js';
 export { materializePluginSessionPolicy } from './session-policies.js';
 export {
+  CompatProjectionError,
+  loadCompatProjectionRules,
+  projectCompatEvent,
+  type CompatProjectionCapsule,
+  type CompatProjectionEvent,
+  type CompatProjectionResult,
+} from './compat-projection.js';
+export {
   materializeExpertPackageManifest,
   registerStaticExpertPackageMigrations,
   type StaticExpertPackageMigrationSource,
