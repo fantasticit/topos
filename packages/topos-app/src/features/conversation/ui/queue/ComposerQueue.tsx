@@ -18,7 +18,6 @@ import { type ComposerQueueProps } from '@/features/conversation/model/queue/com
 import { Button } from 'antd';
 import { ArrowElbowDownRight, DotsSixVertical, Pencil, Trash } from '@phosphor-icons/react';
 import {
-  useEffect,
   useState,
   type DragEvent,
   type KeyboardEvent,
@@ -30,50 +29,6 @@ import styles from '@/features/conversation/ui/queue/composer-queue.module.css';
 import { type QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
 import { MentionText } from '@/shared/ui/MentionText.js';
-
-const DESKTOP_PET_CLEARANCE_VAR = '--desktop-pet-clearance';
-
-/**
- * 把队列实际占掉的高度交给同一输入坞里的桌宠。
- *
- * 这里量而不按行数推：队列有最大高度与滚动条，行高还会受缩放、字体和主题边框影响；
- * 推出来的常数迟早会让宠物重新落回操作按钮上。变量写在 dock 上，普通与外部会话里的
- * 输入框都能沿继承链读到同一份结果。
- */
-function useDesktopPetClearance(active: boolean): (node: HTMLDivElement | null) => void {
-  const [bar, setBar] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!active || bar === null) {
-      return undefined;
-    }
-    const dock = bar.closest<HTMLElement>('[data-composer-dock]');
-    if (dock === null) {
-      return undefined;
-    }
-    const publish = (): void => {
-      const margin = Number.parseFloat(window.getComputedStyle(bar).marginBottom);
-      const clearance = Math.ceil(
-        bar.getBoundingClientRect().height + (Number.isFinite(margin) ? margin : 0),
-      );
-      dock.style.setProperty(DESKTOP_PET_CLEARANCE_VAR, `${String(clearance)}px`);
-    };
-    const clear = (): void => {
-      dock.style.removeProperty(DESKTOP_PET_CLEARANCE_VAR);
-    };
-    publish();
-    const Observer = globalThis.ResizeObserver;
-    if (typeof Observer !== 'function') {
-      return clear;
-    }
-    const observer = new Observer(publish);
-    observer.observe(bar);
-    return () => {
-      observer.disconnect();
-      clear();
-    };
-  }, [active, bar]);
-  return setBar;
-}
 
 /** 把第 `index` 项与它的邻居对调，给出新的全量顺序。 */
 function swapped(items: readonly QueuedItem[], index: number, delta: number): readonly string[] {
@@ -91,12 +46,11 @@ function swapped(items: readonly QueuedItem[], index: number, delta: number): re
 
 export function ComposerQueue(props: ComposerQueueProps): ReactElement | null {
   const [dragging, setDragging] = useState<string | null>(null);
-  const barRef = useDesktopPetClearance(props.items.length > 0);
   if (props.items.length === 0) {
     return null;
   }
   return (
-    <div ref={barRef} className={styles.bar} data-queue-bar="" aria-label="排队中的任务">
+    <div className={styles.bar} data-queue-bar="" aria-label="排队中的任务">
       <ul className={styles.list}>
         {props.items.map((item, index) => (
           <QueueRow

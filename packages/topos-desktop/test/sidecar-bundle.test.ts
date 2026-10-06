@@ -279,12 +279,31 @@ describe('铺出来的包树', () => {
     expect(existsSync(path.join(staged, 'prompts', '05-persona.md'))).toBe(true);
   });
 
-  it('桌宠插件只进独立 catalog，不重复进入 sidecar', () => {
-    const pluginPackage = '@topos/plugin-desktop-pet';
+  it('声明不携带 sidecar 资产的发行插件只进独立 catalog', () => {
+    const catalog = JSON.parse(
+      readFileSync(path.join(PLUGIN_CATALOG_DIR, 'plugin-catalog.json'), 'utf8'),
+    ) as {
+      entries: readonly {
+        manifest: { id: string };
+        packageRoot: string;
+      }[];
+    };
+    const packages = catalog.entries.flatMap((entry) => {
+      const manifest = JSON.parse(
+        readFileSync(path.join(PLUGIN_CATALOG_DIR, entry.packageRoot, 'package.json'), 'utf8'),
+      ) as { name?: string; topos?: { sidecarAssets?: boolean } };
+      return manifest.topos?.sidecarAssets === false && manifest.name === entry.manifest.id
+        ? [entry.manifest.id]
+        : [];
+    });
 
-    expect(DESKTOP_CATALOG_PACKAGES).toContain(pluginPackage);
-    expect(SIDECAR_PACKAGES.map((entry) => entry.name)).not.toContain(pluginPackage);
-    expect(existsSync(path.join(staged, 'node_modules', ...pluginPackage.split('/')))).toBe(false);
+    expect(packages.length).toBeGreaterThan(0);
+    const sidecarPackages = SIDECAR_PACKAGES.map((entry) => entry.name);
+    for (const packageName of packages) {
+      expect(DESKTOP_CATALOG_PACKAGES).toContain(packageName);
+      expect(sidecarPackages).not.toContain(packageName);
+      expect(existsSync(path.join(staged, 'node_modules', ...packageName.split('/')))).toBe(false);
+    }
   });
 
   /**

@@ -1,7 +1,7 @@
 .pet {
   position: absolute;
   right: clamp(18px, 6cqi, 42px);
-  bottom: calc(100% - 20px + var(--desktop-pet-clearance, 0px));
+  bottom: calc(100% - 20px);
   z-index: var(--z-overlay);
   width: clamp(96px, 18cqi, 124px);
   height: auto;
