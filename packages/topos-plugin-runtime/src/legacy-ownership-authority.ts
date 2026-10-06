@@ -1,6 +1,9 @@
 import { createPublicKey, type KeyObject } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import type { EventStore } from '@topos/core';
+import { parseSignedLegacyOwnershipProof } from '@topos/plugin-contract';
 
 import {
   createLegacyOwnershipRegistry,
@@ -18,6 +21,10 @@ export interface PlatformLegacyOwnershipAuthority {
   readonly keyIds: readonly string[];
   readonly registry: LegacyOwnershipRegistry;
 }
+
+const trustAssetName = 'legacy-ownership-trust-keys.json';
+const catalogName = 'legacy-ownership-catalog.json';
+const signatureName = 'legacy-ownership-catalog.sig.json';
 
 export class LegacyOwnershipTrustAssetError extends Error {
   readonly code = 'LEGACY_OWNERSHIP_TRUST_ASSET_INVALID';
@@ -120,4 +127,57 @@ export function createPlatformLegacyOwnershipAuthority(options: {
     keyIds: Object.freeze([...keys.keys()].sort()),
     registry: createLegacyOwnershipRegistry(options.store, (keyId) => keys.get(keyId)),
   });
+}
+
+async function optionalFile(file: string): Promise<Buffer | undefined> {
+  try {
+    return await readFile(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+export async function bootstrapPlatformLegacyOwnershipAuthority(options: {
+  readonly compatRoot: string;
+  readonly store: EventStore<LegacyOwnershipProofImported>;
+}): Promise<PlatformLegacyOwnershipAuthority | undefined> {
+  const [trustAsset, payload, signatureBytes] = await Promise.all([
+    optionalFile(path.join(options.compatRoot, trustAssetName)),
+    optionalFile(path.join(options.compatRoot, catalogName)),
+    optionalFile(path.join(options.compatRoot, signatureName)),
+  ]);
+  const present = [trustAsset, payload, signatureBytes].filter(
+    (value) => value !== undefined,
+  ).length;
+  if (present === 0) {
+    return undefined;
+  }
+  if (
+    present !== 3 ||
+    trustAsset === undefined ||
+    payload === undefined ||
+    signatureBytes === undefined
+  ) {
+    return fail('历史所有权发行资产必须同时包含 trust keys、catalog 与 detached signature。');
+  }
+  let detachedSignature: unknown;
+  try {
+    detachedSignature = JSON.parse(signatureBytes.toString('utf8')) as unknown;
+  } catch (error) {
+    return fail('历史所有权 detached signature 不是有效 JSON。', error);
+  }
+  const signature = objectOf(detachedSignature, 'detachedSignature');
+  const authority = createPlatformLegacyOwnershipAuthority({
+    store: options.store,
+    trustAsset: trustAsset.toString('utf8'),
+  });
+  const proof = parseSignedLegacyOwnershipProof({
+    ...signature,
+    payloadBase64url: payload.toString('base64url'),
+  });
+  await authority.registry.import(proof);
+  return authority;
 }

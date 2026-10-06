@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -7,6 +7,7 @@ import { createProcessContext } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import {
+  bootstrapPlatformLegacyOwnershipAuthority,
   createPlatformLegacyOwnershipAuthority,
   generateLegacyOwnershipCatalogPayload,
   signLegacyOwnershipCatalogPayload,
@@ -40,7 +41,7 @@ async function fixture() {
   const store = process.storage.createEventStore<LegacyOwnershipProofImported>(
     path.join(process.layout.user('local').security, 'legacy-ownership'),
   );
-  return { process, store };
+  return { process, root, store };
 }
 
 describe('平台历史所有权 authority', () => {
@@ -120,6 +121,73 @@ describe('平台历史所有权 authority', () => {
 
     await expect(authority.registry.import(proof)).rejects.toThrow(/keyId|不受信任/u);
     expect(await authority.registry.eventCount()).toBe(0);
+    one.process.dispose();
+  });
+
+  it('发行三件套先验签入账；完全缺席保持未启用，任一残缺均 fail-closed', async () => {
+    const key = keyPair('release-bootstrap');
+    const one = await fixture();
+    const absentRoot = path.join(one.root, 'absent-compat');
+    await expect(
+      bootstrapPlatformLegacyOwnershipAuthority({
+        compatRoot: absentRoot,
+        store: one.store,
+      }),
+    ).resolves.toBeUndefined();
+
+    const partialRoot = path.join(one.root, 'partial-compat');
+    await mkdir(partialRoot, { recursive: true });
+    await writeFile(path.join(partialRoot, 'legacy-ownership-trust-keys.json'), trustAsset([key]));
+    await expect(
+      bootstrapPlatformLegacyOwnershipAuthority({
+        compatRoot: partialRoot,
+        store: one.store,
+      }),
+    ).rejects.toThrow(/同时包含/u);
+    expect(await one.store.lastSeq('claims-v1')).toBe(0);
+
+    const releaseRoot = path.join(one.root, 'release-compat');
+    await mkdir(releaseRoot, { recursive: true });
+    const payload = generateLegacyOwnershipCatalogPayload({
+      issuer: 'topos-release',
+      claims: [
+        {
+          kind: 'event',
+          id: 'legacy.bootstrap.event',
+          owner: { kind: 'plugin', pluginId: '@fixture/bootstrap' },
+          compatVersion: '1.0.0',
+          compatDigest: `sha256:${'c'.repeat(64)}`,
+        },
+      ],
+    });
+    const proof = signLegacyOwnershipCatalogPayload(
+      Buffer.from(payload),
+      key.keyId,
+      key.privateKey,
+    );
+    await Promise.all([
+      writeFile(path.join(releaseRoot, 'legacy-ownership-trust-keys.json'), trustAsset([key])),
+      writeFile(path.join(releaseRoot, 'legacy-ownership-catalog.json'), payload),
+      writeFile(
+        path.join(releaseRoot, 'legacy-ownership-catalog.sig.json'),
+        JSON.stringify({
+          algorithm: proof.algorithm,
+          keyId: proof.keyId,
+          signatureBase64url: proof.signatureBase64url,
+        }),
+      ),
+    ]);
+
+    const authority = await bootstrapPlatformLegacyOwnershipAuthority({
+      compatRoot: releaseRoot,
+      store: one.store,
+    });
+
+    await expect(authority?.registry.snapshot()).resolves.toMatchObject({});
+    expect(
+      (await authority?.registry.snapshot())?.claimOf('event', 'legacy.bootstrap.event'),
+    ).toBeDefined();
+    expect(await one.store.lastSeq('claims-v1')).toBe(1);
     one.process.dispose();
   });
 

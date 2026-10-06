@@ -135,6 +135,7 @@ export { importLegacyOwnershipProofsBefore } from './legacy-ownership-portable.j
 export { generateLegacyOwnershipCatalogPayload } from './legacy-ownership-catalog.js';
 export {
   LegacyOwnershipTrustAssetError,
+  bootstrapPlatformLegacyOwnershipAuthority,
   createPlatformLegacyOwnershipAuthority,
   type PlatformLegacyOwnershipAuthority,
 } from './legacy-ownership-authority.js';
