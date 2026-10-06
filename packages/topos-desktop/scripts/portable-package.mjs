@@ -15,6 +15,11 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
+import {
+  catalogRequiresLegacyOwnershipRelease,
+  LEGACY_OWNERSHIP_RELEASE_FILES,
+} from './stage-legacy-ownership-release.mjs';
+
 export const WINDOWS_X64_TRIPLE = 'x86_64-pc-windows-msvc';
 export const PORTABLE_CACHE_VERSION = 3;
 export const WINDOWS_RELEASE_BUILD_RECIPE = Object.freeze({
@@ -237,16 +242,25 @@ async function assertFile(file, label) {
 }
 
 export async function validatePortableTree(root) {
+  const catalogFile = path.join(root, 'plugin-catalog', 'plugin-catalog.json');
   const required = [
     ['主程序', path.join(root, '小搭.exe')],
     ['Node 宿主', path.join(root, 'topos-host.exe')],
     ['sidecar 入口', path.join(root, 'sidecar', 'bin', 'topos-host.mjs')],
     ['sidecar 构建信息', path.join(root, 'sidecar', 'sidecar.json')],
-    ['插件目录清单', path.join(root, 'plugin-catalog', 'plugin-catalog.json')],
+    ['插件目录清单', catalogFile],
     ['koffi 原生模块', path.join(root, KOFFI_RELATIVE_PATH)],
     ['使用说明', path.join(root, '使用说明.txt')],
   ];
   await Promise.all(required.map(([label, file]) => assertFile(file, label)));
+  const catalog = JSON.parse(await readFile(catalogFile, 'utf8'));
+  if (catalogRequiresLegacyOwnershipRelease(catalog)) {
+    await Promise.all(
+      LEGACY_OWNERSHIP_RELEASE_FILES.map((name) =>
+        assertFile(path.join(root, 'plugin-catalog', 'compat', name), `历史所有权发行资产 ${name}`),
+      ),
+    );
+  }
   const stamp = JSON.parse(await readFile(path.join(root, 'sidecar', 'sidecar.json'), 'utf8'));
   if (stamp.triple !== WINDOWS_X64_TRIPLE) {
     throw new Error(`sidecar 目标三元组应为 ${WINDOWS_X64_TRIPLE}，实际为 ${String(stamp.triple)}`);

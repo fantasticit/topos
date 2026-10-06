@@ -24,6 +24,7 @@ import {
   validatePortableTree,
   WINDOWS_RELEASE_BUILD_RECIPE,
 } from '../scripts/portable-package.mjs';
+import { LEGACY_OWNERSHIP_RELEASE_FILES } from '../scripts/stage-legacy-ownership-release.mjs';
 
 const temporaryDirectories: string[] = [];
 
@@ -484,7 +485,7 @@ describe('免安装目录组装', () => {
     const stagingRoot = path.join(directory, 'staging');
     const folderName = '小搭-1.2.3-windows-x64-portable';
     await mkdir(path.join(source, 'sidecar', 'bin'), { recursive: true });
-    await mkdir(path.join(source, 'plugin-catalog'), { recursive: true });
+    await mkdir(path.join(source, 'plugin-catalog', 'compat'), { recursive: true });
     await mkdir(
       path.join(source, 'sidecar', 'node_modules', '@koromix', 'koffi-win32-x64', 'win32_x64'),
       { recursive: true },
@@ -492,7 +493,15 @@ describe('免安装目录组装', () => {
     await writeFile(path.join(source, 'main.exe'), 'main');
     await writeFile(path.join(source, 'host.exe'), 'host');
     await writeFile(path.join(source, 'sidecar', 'bin', 'topos-host.mjs'), 'entry');
-    await writeFile(path.join(source, 'plugin-catalog', 'plugin-catalog.json'), '{}\n');
+    await writeFile(
+      path.join(source, 'plugin-catalog', 'plugin-catalog.json'),
+      `${JSON.stringify({ entries: [{ manifest: { compat: {} } }] })}\n`,
+    );
+    await Promise.all(
+      LEGACY_OWNERSHIP_RELEASE_FILES.map((name) =>
+        writeFile(path.join(source, 'plugin-catalog', 'compat', name), `${name}\n`),
+      ),
+    );
     await writeFile(
       path.join(
         source,
@@ -523,13 +532,18 @@ describe('免安装目录组装', () => {
     await validatePortableTree(staged);
     expect(await readFile(path.join(staged, '小搭.exe'), 'utf8')).toBe('main');
     expect(await readFile(path.join(staged, 'topos-host.exe'), 'utf8')).toBe('host');
-    expect(await readFile(path.join(staged, 'plugin-catalog', 'plugin-catalog.json'), 'utf8')).toBe(
-      '{}\n',
-    );
+    expect(
+      JSON.parse(
+        await readFile(path.join(staged, 'plugin-catalog', 'plugin-catalog.json'), 'utf8'),
+      ),
+    ).toMatchObject({ entries: [{ manifest: { compat: {} } }] });
     expect(await readFile(path.join(staged, 'sidecar', 'bin', 'topos-host.mjs'), 'utf8')).toBe(
       'entry',
     );
     expect((await stat(path.join(source, 'sidecar'))).isDirectory()).toBe(true);
+
+    await rm(path.join(source, 'plugin-catalog', 'compat', LEGACY_OWNERSHIP_RELEASE_FILES[2]!));
+    await expect(validatePortableTree(staged)).rejects.toThrow(/历史所有权发行资产/u);
   });
 
   test('sidecar 不是 Windows x64 时拒绝出包', async () => {

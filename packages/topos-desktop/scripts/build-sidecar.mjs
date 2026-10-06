@@ -40,6 +40,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { stageExternalRuntimeDependencies } from './stage-runtime-dependencies.mjs';
+import { stageCatalogLegacyOwnershipRelease } from './stage-legacy-ownership-release.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const desktopRoot = path.resolve(here, '..');
@@ -274,6 +275,11 @@ export async function stagePluginCatalog(target = PLUGIN_CATALOG_DIR) {
     await import('../../topos-plugin-runtime/dist/index.js');
   const policyText = await readFile(PLUGIN_POLICY_FILE, 'utf8');
   const catalog = await stageWorkspaceBundledPluginCatalog(repoRoot, policyText, 'desktop', target);
+  await stageCatalogLegacyOwnershipRelease(
+    catalog,
+    process.env.TOPOS_LEGACY_OWNERSHIP_RELEASE,
+    path.join(target, 'compat'),
+  );
   await writeFile(
     path.join(target, 'plugin-catalog.json'),
     `${JSON.stringify(catalog, undefined, 2)}\n`,
