@@ -363,6 +363,15 @@
         迁出的公共 embedding 过渡符号；Acceptance 用 TypeScript AST value-import allowlist 和真实 catalog
         Wire 防止持久化实现回流。Memory 定向 15 条、Acceptance 6 条、两包 typecheck 与独立
         评审通过；模型槽、整理模型、事件展示与页面仍待迁出，故 6.5 保持未完成。
+  - [x] Memory 的辅助模型、候选整理开关与最终运行配置已原子归 owner：run contribution 显式声明
+        同 owner manifest 中的 embedding/organizer 槽，runtime 只把已启用贡献实际声明且通过 owner
+        对账的槽交给 owner-scoped access；Memory 自行读取私有 `plugin-settings/memory.json`、构造
+        embedding 与后台 organizer，并在 generation 撤销跨越异步读取时拒绝装入旧 organizer。旧
+        `config.json#/memoryProposals` 经 migration saga 迁入私有文档并清理，App 设置读写只走动态
+        `plugin.call`。Host/CLI 已删除 Memory 的生产依赖、alias、模型槽判断、repository/coordinator、
+        organizer、设置 RPC 与配置口袋写入，递归扫描为零；真实 Host/CLI/Acceptance Wire、Memory
+        279 条全量与三项变异检验通过。Core 冻结事件/路径、App 页面/store/replay 解释及旧 v1 展示
+        fallback 仍待迁出，故 6.5 保持未完成。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
   - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
         `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，
