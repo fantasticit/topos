@@ -29,12 +29,7 @@ import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ToposHost } from '@/host.js';
-import {
-  kernelPluginPromptDeferralsOf,
-  kernelPluginPromptDirsOf,
-  kernelPluginPromptFlagsOf,
-  workspacePromptDirs,
-} from '@/kernel-plugins.js';
+import { kernelPluginPromptFlagsOf, workspacePromptDirs } from '@/kernel-plugins.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
@@ -115,9 +110,16 @@ function systemTextOf(requests: readonly TransportRequest[]): string {
   return JSON.stringify(requests[0]?.messages.find((message) => message.role === 'system') ?? {});
 }
 
-/** 这些目录里，哪些是本次那个插件贡献的。判据是路径，不是数组下标。 */
-function pluginDirsOf(host: ToposHost): readonly string[] {
-  return kernelPluginPromptDirsOf(host).map((one) => one.dir);
+/** 真实工作区装配结果里，哪些目录来自本次那个插件。判据是路径，不是数组下标。 */
+function pluginDirsOf(dirs: readonly { readonly dir: string }[]): readonly string[] {
+  const suffix = path.join('plugins', PLUGIN_ID, 'prompts');
+  return dirs.map((one) => one.dir).filter((dir) => dir.endsWith(suffix));
+}
+
+function promptDeferralMessages(notices: readonly string[]): readonly string[] {
+  return notices
+    .filter((line) => line.includes('PLUGIN_PROMPT_DEFERRED'))
+    .map((line) => line.slice(line.indexOf('：') + 1));
 }
 
 describe('装配之后才打开的工作区：插件的提示词目录拼得进去', () => {
@@ -150,8 +152,9 @@ describe('装配之后才打开的工作区：插件的提示词目录拼得进�
          * 问的就是 `host.ts` 两处落点调的那一个函数——那是 `promptDirs` 在整个桌面端
          * 唯一的出处，因此这里看到的与 `openWorkspaceContext` 收到的是同一份。
          */
-        const assembled = workspacePromptDirs(host, 'w1').map((one) => one.dir);
-        const contributed = pluginDirsOf(host);
+        const directories = workspacePromptDirs(host, 'w1');
+        const assembled = directories.map((one) => one.dir);
+        const contributed = pluginDirsOf(directories);
 
         // 防空头支票：这个插件确实贡献了目录，否则下面两条恒真。
         expect(contributed.length).toBeGreaterThan(0);
@@ -168,6 +171,25 @@ describe('装配之后才打开的工作区：插件的提示词目录拼得进�
 });
 
 describe('工作区提示词目录：内核插件标志保留权进入真实 caller 链', () => {
+  it('catalog 贡献的目录进入工作区实际装配结果', async () => {
+    const registry = createPluginContributionRegistry();
+    const owner = { id: '@fixture/catalog-prompt', version: '1.0.0', generation: 1 };
+    const catalogDir = '/fixture/catalog-prompt';
+    registry.register(owner, 'prompt', 'catalog', { dir: catalogDir });
+
+    await withHost(
+      async (host) => {
+        expect(workspacePromptDirs(host, 'w-catalog').map((one) => one.dir)).toContain(catalogDir);
+      },
+      {
+        pluginCatalog: syntheticPluginCatalog([
+          syntheticPluginManifest({ id: owner.id, key: 'catalog-prompt' }),
+        ]),
+        pluginContributions: registry,
+      },
+    );
+  });
+
   it('catalog 动态标志撞上内核插件合成标志时省略整个 catalog owner 目录', async () => {
     const registry = createPluginContributionRegistry();
     const owner = { id: '@fixture/catalog-prompt', version: '1.0.0', generation: 1 };
@@ -180,9 +202,10 @@ describe('工作区提示词目录：内核插件标志保留权进入真实 cal
     await withHost(
       async (host) => {
         await kernelPluginPromptFlagsOf(host);
-        const assembled = workspacePromptDirs(host, 'w-collision').map((one) => one.dir);
+        const directories = workspacePromptDirs(host, 'w-collision');
+        const assembled = directories.map((one) => one.dir);
 
-        expect(pluginDirsOf(host).length).toBeGreaterThan(0);
+        expect(pluginDirsOf(directories).length).toBeGreaterThan(0);
         expect(assembled).not.toContain(catalogDir);
       },
       {
@@ -209,7 +232,6 @@ describe('装配之前就开着的工作区：不生效，且宿主说得出这�
   it('正文没到模型手上，而这件事被报了出来，并点了那个包的名', async () => {
     const transport = recordingTransport();
     const notices: string[] = [];
-    let deferrals: readonly { readonly pluginId: string; readonly message: string }[] = [];
     await withHost(
       async (host) => {
         await provisionModel(host);
@@ -219,7 +241,6 @@ describe('装配之前就开着的工作区：不生效，且宿主说得出这�
          */
         await openWorkspace(host, 'w1');
         await runOnce(host, 's-before-boot', 'w1');
-        deferrals = kernelPluginPromptDeferralsOf(host);
       },
       {
         transport,
@@ -234,24 +255,24 @@ describe('装配之前就开着的工作区：不生效，且宿主说得出这�
     expect(systemTextOf(transport.requests)).not.toContain(BODY);
 
     // 而它被说了出来，且指得出是哪个包。
-    expect(deferrals.map((one) => one.pluginId)).toContain(PLUGIN_ID);
-    expect(
-      notices.filter((line) => line.includes('PLUGIN_PROMPT_DEFERRED')).length,
-    ).toBeGreaterThan(0);
+    expect(notices.some((line) => line.includes(`PLUGIN_PROMPT_DEFERRED ${PLUGIN_ID}`))).toBe(true);
   });
 
   it('那句话是三段式的：发生了什么 / 为什么 / 下一步', async () => {
-    let deferrals: readonly { readonly pluginId: string; readonly message: string }[] = [];
+    const notices: string[] = [];
     await withHost(
       async (host) => {
         await openWorkspace(host, 'w1');
         await kernelPluginPromptFlagsOf(host);
-        deferrals = kernelPluginPromptDeferralsOf(host);
       },
-      { seed: plantPromptPlugin, pluginTrust: async () => true },
+      {
+        seed: plantPromptPlugin,
+        pluginTrust: async () => true,
+        onPluginNotice: (line: string) => notices.push(line),
+      },
     );
 
-    const said = deferrals.find((one) => one.pluginId === PLUGIN_ID);
+    const said = promptDeferralMessages(notices).find((message) => message.includes(PLUGIN_ID));
     expect(said).toBeDefined();
     /*
      * **断结构不断文案**（`rules/user-facing-copy.md` 末节）：判据是"这三段各自在不在"，
@@ -261,7 +282,7 @@ describe('装配之前就开着的工作区：不生效，且宿主说得出这�
      *  - 为什么：说得出是"打开工作区"这个时刻定死的（不说，用户只会以为它坏了）；
      *  - 下一步：一个他此刻真的执行得了的动作（重新启动）。
      */
-    const message = said?.message ?? '';
+    const message = said ?? '';
     expect({
       named: message.includes(PLUGIN_ID),
       why: message.includes('工作区'),
@@ -281,14 +302,12 @@ describe('装配之前就开着的工作区：不生效，且宿主说得出这�
  */
 describe('一个工作区都没开过时：没有人错过任何东西', () => {
   it('装配跑完也不报"错过了"', async () => {
-    let deferrals: readonly { readonly pluginId: string }[] = [];
     let contributed: readonly string[] = [];
     const notices: string[] = [];
     await withHost(
       async (host) => {
         await kernelPluginPromptFlagsOf(host);
-        deferrals = kernelPluginPromptDeferralsOf(host);
-        contributed = pluginDirsOf(host);
+        contributed = pluginDirsOf(workspacePromptDirs(host, 'probe-after-boot'));
       },
       {
         seed: plantPromptPlugin,
@@ -299,7 +318,6 @@ describe('一个工作区都没开过时：没有人错过任何东西', () => {
 
     // 防空头支票：插件确实贡献了目录，否则"没人错过"只是因为压根没有东西可错过。
     expect(contributed.length).toBeGreaterThan(0);
-    expect(deferrals).toEqual([]);
     expect(notices.filter((line) => line.includes('PLUGIN_PROMPT_DEFERRED'))).toEqual([]);
   });
 });

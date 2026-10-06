@@ -577,7 +577,7 @@ export function kernelPluginCommandsOf(host: ToposHost): Promise<readonly Comman
 }
 
 /**
- * 这一刻**已经装起来的**那些插件贡献的提示词目录。
+ * 打开一个工作区时，取这一刻**已经装起来的**插件提示词目录并记进账本。
  *
  * ## 为什么是同步的，而且**刻意不触发装配**
  *
@@ -588,16 +588,8 @@ export function kernelPluginCommandsOf(host: ToposHost): Promise<readonly Comman
  *     同一条通道，等于把 `workspace.list` 的应答压在一个可能永不发生的事件上；
  *  2. sidecar 起来那一刻必须尽快答话，装配这条链从头到尾都是异步的（见文件头）。
  *
- * 于是这里的语义是"**这一刻装好了多少就带多少**"。差额不是被忽略了：它由
- * {@link kernelPluginPromptDeferralsOf} 算出来并被说出去。
- */
-export function kernelPluginPromptDirsOf(host: ToposHost): readonly PromptDirectory[] {
-  return Object.freeze(stateOf(host).promptDirs.map((one) => one.directory));
-}
-
-/**
- * 打开一个工作区时**实际带上**的那份提示词目录，并把它记进账本。
- *
+ * 于是这里的语义是"**这一刻装好了多少就带多少**"。差额不是被忽略了：装配完成时会经
+ * `PLUGIN_PROMPT_DEFERRED` notice 当场说出去。
  * **`host.ts` 的 `workspaceOf` / `createWorkspace` 两处调它，那是 `promptDirs` 在整个
  * 桌面端的唯一落点。**宿主自己那几个排在前面、插件贡献的排在后面：order 区间已经把
  * 三方圈在 [50, 89]，顺序只在同 order 撞上时才说话，而那时先来的该是仓内那几节。
@@ -628,27 +620,6 @@ export function workspacePromptDirs(
     dirs.map((one) => one.dir),
   );
   return dirs;
-}
-
-/**
- * 那些**没赶上**已开工作区那次装配的提示词目录，连同说给用户听的那一句。
- *
- * ## 它为什么必须存在
- *
- * `promptDirs` 在 `openWorkspaceContext` 那一刻就定死，此后往收集面里再加多少个目录，
- * 已开的那个工作区都不会重读——那个插件的提示词节对它**永远不生效，且不报错**。
- * 这是本轮唯一没能消掉的降级，裁决写在 `topos-plugin-open-surface` design 第五节：
- * **明说，不假装生效。**
- *
- * 让宿主自己去重开工作区是错的：重开会丢掉会话上下文与正在跑的运行，那不是一次
- * 装配有资格做的决定。因此这里交出去的是一件**事实**，不是一次修复。
- *
- * **今天的消费者只有留痕那一条**（`onPluginNotice`，与 `PLUGIN_PROMPT_CONFLICT` 同一条
- * 通道）。把它摆到插件页那张卡片上要动 `kernel-trust.ts` 的 `KernelPluginRow`，
- * 那一步还没做——这一格是**接上了但还没接到界面**，不是已完成。
- */
-export function kernelPluginPromptDeferralsOf(host: ToposHost): readonly PromptDeferral[] {
-  return Object.freeze([...stateOf(host).deferrals]);
 }
 
 /**

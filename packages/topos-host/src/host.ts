@@ -30,7 +30,7 @@ import { dropPromptCaches, rememberUserName } from './user-prompt.js';
  * **它是同步的、且刻意不触发插件装配**（整段理由写在那个函数上）：在这里 await 一轮
  * 装配，等于把授信确认顶到一个还没有人可问的时刻，而那一问要走客户端此刻正在等的
  * 同一条通道。于是"装配之前就打开的工作区带不上后装插件的目录"是一个**明知的降级**，
- * 由 `kernelPluginPromptDeferralsOf` 说出去，不假装它生效了。
+ * 由装配完成时的 `PLUGIN_PROMPT_DEFERRED` notice 说出去，不假装它生效了。
  */
 import {
   broadcastEnvelope,
