@@ -4,12 +4,15 @@
 
 ## 0. 基线与证伪用例
 
-- [ ] 0.1 用 AST/import 与领域字节扫描当前 18 个业务插件、8 个 provider 在 core、host、app、cli、desktop 的每个引用和影子实现，生成并签入 `migration-ledger.md`；逐行记录目标所有者、目标原语、行为用例、配置迁移和删除证据。
+- [x] 0.1 用 AST/import 与领域字节扫描当前 18 个业务插件、8 个 provider 在 core、host、app、cli、desktop 的每个引用和影子实现，生成并签入 `migration-ledger.md`；逐行记录目标所有者、目标原语、行为用例、配置迁移和删除证据。
 - [ ] 0.2 新增架构红测：平台五包整棵目录（源码、测试、gallery/story、fixture、构建脚本、Vitest alias、类型声明、package metadata）、四个公共插件 API 包及平台生产代码加载的 manifest-free workspace 代码依赖闭包，不得 direct/type-only/dynamic import、re-export、wrap 任一具体插件包，也不得静态包含官方插件 id、事件名、工具名、配置键、surface id、错误码或领域类型。
 - [ ] 0.3 新增夹具插件红测：仅增加一个插件包和发行策略输入，不改 core、host、app、cli、desktop，即可完成发现、启用、运行、禁用和卸载。
 - [ ] 0.4 新增双来源一致性红测：同一夹具分别作为 bundled 与 installed 来源时，激活后贡献集合一致。
 - [ ] 0.5 新增所有权红测：插件禁用或工作区关闭后，工具、提示词、事件监听、后台任务和界面面板均被回收。
-- [ ] 0.6 在 migration ledger 中逐个插件列出工具、提示词、事件、配置、模型绑定、界面、后台作业、原生能力和旧调用点；未逐行关闭不得宣告该插件迁移完成。
+- [x] 0.6 在 migration ledger 中逐个插件列出工具、提示词、事件、配置、模型绑定、界面、后台作业、原生能力和旧调用点；未逐行关闭不得宣告该插件迁移完成。
+  - `migration-ledger.md` 已覆盖 26 个 manifest owner，并以五平台包复扫计数、目标原语、行为/Wire
+    证据和待删除所有权持续对账；当前状态明确为 17 个关闭、9 个待迁出。此处勾选只表示台账机制与
+    逐 owner 基线已经建立，不表示剩余九个 owner 或最终零侵入验收完成。
 - [ ] 0.7 建立零插件基线：让全部 manifest-bearing 业务插件包不可解析，core/host/app 仍分别构建，host 以空 catalog 启动，app 只显示空插件 shell。
 - [ ] 0.8 建立平台产物扫描：从所有 manifest 与 ledger 生成领域字典，断言五个平台包、四 API 包及其代码/类型/构建/metadata/发行 staging 可达的 manifest-free 资产闭包不含对应静态字节；唯一例外是打包规范固定的精确 `plugin-catalog` payload root，不接受内容标签豁免。
 - [ ] 0.9 把平台包内引用官方插件的测试、Vitest alias 与 wiki/team/pet 等 gallery 逐项记入 ledger；通用 synthetic fixture 迁到独立架构验收包，官方 gallery/契约测试迁回各插件包。
@@ -597,6 +600,12 @@
         Wire，未提前删除；Acceptance 门禁禁止 App 重新定义这些字节。owner 契约、App 定向 45 条与
         所有权门禁通过，改坏 channel 的变异精确红 1 条。App 对 owner browser 的直接依赖将在完整
         companion/surface 迁移时连同现有窗口实现一起删除，因此 7.10 与 5.4a 保持未完成。
+  - [x] App 读取宠物目录时不再私自定义 `desktop-pet.pets.list`：三项 control 方法集中到 owner 的纯常量
+        模块，Node control 与 browser 窄入口消费同一引用，App 只经 owner 出口调用既有通用
+        `plugin.call`。Acceptance 门禁递归扫描 App 生产源码，禁止桌宠私有 control 字节回流；Red 阶段
+        精确 `1 failed / 2 passed`。此片不新增 Tauri/窗口能力，也不把 companion 代码搬进 browser；App
+        对 owner browser 的直接依赖、composer/settings surface、Desktop 原生 command/window、signed
+        companion 与 residency lease 仍待整体迁出，因此 7.10 与 5.4a 保持未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
   - [x] External Agent 提示词已只依赖 owner 目录自动派生的
         `plugin.topos_plugin_external_agent` 通用 catalog 标志；Host 删除
