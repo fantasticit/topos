@@ -6,7 +6,7 @@
  * （壳、沙箱、专家、技能名称、图像外发），把结论递进来；这边只做**纯粹的拼装**，
  * 不读盘、不探测、不 await——这也是本文件里所有入参都是算好的值的原因。
  */
-import type { AgentConfig, ToolExtension, WorkspaceContext } from '@topos/core';
+import type { AgentConfig, WorkspaceContext } from '@topos/core';
 import {
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
@@ -15,7 +15,6 @@ import {
 } from '@topos/plugin-node-api';
 import { TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import {
-  assertNoReservedPluginPromptFlags,
   createPluginExtensionSlotAccess,
   PluginPromptFlagDeclarationError,
   type MaterializedPluginExecutionGeneration,
@@ -37,8 +36,6 @@ function modelExtensionConfig(
 }
 
 interface PromptFlagInput {
-  /** 这个进程装起来的内核插件各自的标志。**排在最前面**，理由见下面。 */
-  readonly pluginPromptFlags: Readonly<Record<string, boolean>>;
   /** 标准目录插件的提示词标志；与其目录来自同一份贡献表。 */
   readonly catalogPromptFlags: Readonly<Record<string, boolean>>;
   /** 本轮由各插件 owner 按通用事实物化的动态值。 */
@@ -57,15 +54,7 @@ interface PromptFlagInput {
  * 整份系统提示词当场装不出来、整次运行起不来。
  */
 function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>> {
-  const reservedFlags = input.pluginPromptFlags;
-  assertNoReservedPluginPromptFlags(input.catalogPromptFlags, reservedFlags);
   return {
-    /*
-     * **三方内核插件那一批排在最前面。** `plugin.` 前缀与下面这些名字不相交，
-     * 顺序写下来的意思是"三方的压不掉自家的"；真撞上时 core 那一侧还有
-     * `assertNoShadowedFlags` 兜着。
-     */
-    ...reservedFlags,
     ...input.catalogPromptFlags,
     ...input.runFlags,
   };
@@ -138,25 +127,10 @@ export function pluginWiringOf(
    */
   pluginRun: MaterializedPluginRunContributions,
   /**
-   * 内核级插件贡献的工具。**接在这一个函数里**，与七个能力块共用同一个键——
-   * `toolExtensions` 只由本函数产出，写两处的话后写的把前一处整个盖掉且不报错。
-   */
-  pluginTools: readonly ToolExtension[],
-  /**
    * 调用方从同一份模型文档快照算好：模型型插件只拿 legacy resolve facade，记忆暂时仍拿旧端口。
    * 本函数保持同步，只负责把这些资源放进 AgentConfig。
    */
   modelPorts: CapabilityModelPorts,
-  /**
-   * 这个进程装起来的内核插件各自的**提示词标志**（`bootCliKernelPlugins` 算好递进来）。
-   *
-   * **它与那批插件的提示词目录同进同出**，而目录在 `openWorkspace` 那一刻就拼进
-   * `promptDirs` 了：目录进了而这里漏了，`assemblePrompt` 对 `when: plugin.<id>` 抛
-   * `UNKNOWN_FLAG`——**整份系统提示词当场装不出来**，一个第三方目录就能把整次运行
-   * 打死。两样在 `promptContributionsOf` 一处算出来，正是为了让"漏一样"没有发生的
-   * 余地；这里只负责并进去。
-   */
-  pluginPromptFlags: Readonly<Record<string, boolean>>,
   /**
    * **派生运行（子代理 / 团队成员）的额外可写根**，绝对路径，且目录已经建好。
    *
@@ -179,10 +153,6 @@ export function pluginWiringOf(
   }),
 ): Partial<AgentConfig> {
   const pluginContributions = pluginGeneration.snapshot.registry;
-  assertNoReservedPluginPromptFlags(
-    pluginGeneration.promptCommands.prompts.flags,
-    pluginPromptFlags,
-  );
   const platformExtensions = {
     /*
      * 成员那一侧同一份（理由见上面子代理那一格）。这个宿主今天没有工作项执行体、
@@ -225,18 +195,7 @@ export function pluginWiringOf(
   const extensions: Record<string, unknown> = { ...platformExtensions, ...pluginRun.extensions };
   return {
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
-    toolExtensions: [
-      /*
-       * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
-       * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
-       * 悄悄换掉，而工具表里看不出任何异样。
-       *
-       * 这一行就是这条链的落点：`bootKernelPlugins` 从前在各包的 `src` 下只命中
-       * core 自己，于是放进 `<home>/plugins/` 的包没有任何宿主会加载它。
-       */
-      ...pluginTools,
-      ...catalog.toolExtensions,
-    ],
+    toolExtensions: [...catalog.toolExtensions],
     // Agent 扩展只来自本次 catalog 快照；缺席或禁用 owner 不得由平台静态复活。
     agentExtensions: catalog.agentExtensions,
     runInterceptors: pluginGeneration.events.interceptors,
@@ -244,7 +203,6 @@ export function pluginWiringOf(
     extensions,
     promptContext: {
       flags: promptFlagsOf({
-        pluginPromptFlags,
         catalogPromptFlags: catalogPromptFlagsForRun(
           workspaceCatalogPrompts,
           pluginGeneration.promptCommands.prompts,

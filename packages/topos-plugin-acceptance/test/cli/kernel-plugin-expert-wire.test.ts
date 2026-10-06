@@ -65,10 +65,7 @@ async function stageExpertPlugin(root: string, expert: string, about: string): P
   ]);
 }
 
-async function runOnce(
-  pluginTrust: ((request: unknown) => Promise<boolean>) | undefined,
-  sessionId: string,
-): Promise<FakeModel> {
+async function runOnce(sessionId: string): Promise<FakeModel> {
   const home = makeHome();
   homes.push(home);
   const plugins = await createOfficialPluginRuntimeFixture(['subagent', 'work']);
@@ -81,7 +78,6 @@ async function runOnce(
         modelTransport: model,
         now: () => FIXED_TS,
         pluginContributions: plugins.registry,
-        ...(pluginTrust === undefined ? {} : { pluginTrust }),
       }),
     });
     return model;
@@ -114,14 +110,14 @@ describe('官方 Subagent 经 Work 协作读取 CLI 专家目录', () => {
   });
 
   it('随仓预制专家无需内核插件授信即可查询', async () => {
-    const model = await runOnce(undefined, 'sess-builtin');
+    const model = await runOnce('sess-builtin');
 
     expect(fetchedText(model)).toContain('requirement-analyst');
     expect(fetchedText(model)).toContain('ui-designer');
     expect(fetchedText(model)).not.toContain('product-strategy-team');
   });
 
-  it('未获授信的内核插件专家不会进入查询结果', async () => {
+  it('旧内核插件专家不会给 catalog 缺席项补位', async () => {
     const home = makeHome();
     homes.push(home);
     plantExpertPlugin(home.home, 'acme-experts', 'acme-untrusted-expert', '只读地检查文件');
@@ -135,7 +131,6 @@ describe('官方 Subagent 经 Work 协作读取 CLI 专家目录', () => {
           modelTransport: model,
           now: () => FIXED_TS,
           pluginContributions: plugins.registry,
-          pluginTrust: async () => false,
         }),
       });
     } finally {

@@ -154,11 +154,7 @@ export async function capabilitiesOf(
    * 是清单里有而取不到（模型照着清单派人，撞一句「没有这个专家」），或者团队校验
    * 用的名单少了插件带来的那些——两种都不响。
    */
-  const experts = await expertSuiteOf(
-    workspace,
-    options.pluginExperts ?? [],
-    generation.experts.experts,
-  );
+  const experts = await expertSuiteOf(workspace, generation.experts.experts);
   const team = capabilityEnabled(env, ENV_KEYS.team)
     ? await teamSuiteOf(workspace, env, experts.source)
     : undefined;
@@ -196,7 +192,6 @@ export async function capabilitiesOf(
       team,
       // 配置口袋与提示词变量由同一次 run 贡献原子产出，不能分两条协议读取。
       pluginRun,
-      options.pluginTools ?? [],
       /*
        * **三次外发都从共用的那份模型档案来**（`<home>/config.json` 的 `models.bindings`
        * 里，三个各自的键）。
@@ -209,12 +204,6 @@ export async function capabilitiesOf(
        * 命令行不构造任何能力专用的模型端口。
        */
       modelPorts,
-      /*
-       * **插件的提示词标志**。它与那批插件的提示词目录同进同出，而目录已经在
-       * `openWorkspace` 那一刻拼进 `promptDirs` 了——漏了这一行的现象不是"少一节
-       * 提示词"，是 `UNKNOWN_FLAG` 把整份系统提示词打死。
-       */
-      options.pluginPromptFlags ?? {},
       /*
        * **派生运行（子代理 / 团队成员）的额外可写根。**
        *

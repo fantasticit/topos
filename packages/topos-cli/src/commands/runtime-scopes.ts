@@ -20,7 +20,6 @@ import {
 import type {
   ModelTransport,
   ProcessContext,
-  PromptDirectory,
   SessionContext,
   UsageField,
   WorkspaceContext,
@@ -104,18 +103,6 @@ export interface WorkspaceOptions {
   readonly createIfMissing: boolean;
   /** 沙箱根。**新建时由 `ws new` 算出 `~/topos/<id>` 传进来**，其余命令不给。 */
   readonly root?: string | undefined;
-  /**
-   * 这个进程装起来的**内核插件贡献的提示词目录**（`bootCliKernelPlugins` 的返回值）。
-   *
-   * **只有真要跑模型的那两条路给**（一次性运行与持续会话）：`topos ws` / `artifact` /
-   * `report` 这些命令根本不装插件，给了反而要求它们先走一遍授信。
-   *
-   * `origin` 已在注册面那一层被改写成贡献者（因此区间是 [50, 89]），这里一个字节
-   * 都不动它。**标志那一半在 `pluginWiringOf`**——两者同进同出，理由见那边。
-   */
-  readonly pluginPromptDirs?: readonly PromptDirectory[] | undefined;
-  /** 与目录同一批内核插件标志；用于目录接纳前的保留名冲突校验。 */
-  readonly pluginPromptFlags?: Readonly<Record<string, boolean>> | undefined;
   /** 标准插件运行时的贡献表；提示词目录只按这张表投影。 */
   readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** 已固定的 CLI generation；存在时不再读取 live registry。 */
@@ -129,19 +116,14 @@ export async function openWorkspace(
 ): Promise<WorkspaceContext> {
   const catalogPrompts =
     options.pluginGeneration?.promptCommands.prompts ??
-    catalogPluginPromptsOf(
-      options.pluginContributions,
-      undefined,
-      options.pluginPromptFlags ?? {},
-      'omit',
-    );
+    catalogPluginPromptsOf(options.pluginContributions, undefined, {}, 'omit');
   const workspace = await openWorkspaceContext(runtime, {
     userId: options.userId,
     workspaceId: options.workspaceId,
     createIfMissing: options.createIfMissing,
     promptDirs: [
       /*
-       * **三方内核插件那一批排在最后**，与工具那一侧同一条理由：它们与 core 同权限，
+       * **标准目录插件那一批排在最后**：它们与 core 同权限，
        * 但排序是一句关于"谁先占住这个位置"的话。真撞上核心的节 id 时装配当场抛
        * （`DUPLICATE_SECTION_ID`），谁都顶不掉谁。
        *
@@ -150,7 +132,6 @@ export async function openWorkspace(
        *
        * 插件提示词只从运行时发现的贡献进入，来源已在注册面那一层改写过。
        */
-      ...(options.pluginPromptDirs ?? []),
       ...catalogPrompts.dirs,
     ],
     ...(options.root === undefined ? {} : { root: options.root }),

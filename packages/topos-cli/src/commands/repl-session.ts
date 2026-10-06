@@ -18,13 +18,10 @@ import { listWorkspaceIds, recoverPendingToolPresentations, settleCleanup } from
 import type {
   BoundaryGuard,
   ModelTransport,
-  PluginTrustPrompt,
   ProcessContext,
-  PromptDirectory,
   SessionContext,
   WorkspaceContext,
 } from '@topos/core';
-import type { PluginCommandSource } from '@topos/core/plugin-commands';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
@@ -40,13 +37,11 @@ import {
 } from './settings.js';
 import type { RunConnection } from './run.js';
 import {
-  bootCliKernelPlugins,
   createTurnRunBody,
   endpointTransport,
   openProcess,
   openSession,
   openWorkspace,
-  type CliKernelPluginContributions,
 } from './runtime.js';
 import { serveRun } from './serve.js';
 import { SELECTION_DOC_KEY } from './ws.js';
@@ -149,14 +144,6 @@ export interface ReplSessionDeps extends ReplSessionOptions {
   readonly boundary?: BoundaryGuard | undefined;
   /** 用户主目录（引导文件的落点）。**测试注入的就是它**，生产取 `os.homedir()`。 */
   readonly homedir?: string;
-  /**
-   * 内核级插件的确认通道。**测试注入的就是它**；生产在标准输入是终端时接一条
-   * 真的终端问答，不是终端就一条都不给（拒绝是默认）。
-   *
-   * 与一次性模式同一条时序：**问在界面挂起之前**——`replMode` 先 `openSession`
-   * 再 `mountReplUi`，而这一遭就在 `openSession` 里。
-   */
-  readonly pluginTrust?: PluginTrustPrompt | undefined;
   /** 插件加载留痕的去处。缺省写标准错误；**测试注入的就是它**。 */
   readonly onPluginNotice?: ((line: string) => void) | undefined;
   /** 统一插件运行时已激活的通用贡献表。 */
@@ -191,8 +178,6 @@ function createCounters(): Counters {
 function workspaceOpenerOf(
   runtime: ProcessContext,
   userId: string,
-  pluginPromptDirs: readonly PromptDirectory[],
-  pluginPromptFlags: Readonly<Record<string, boolean>>,
   pluginContributions: PluginContributionRegistry | undefined,
   pluginGeneration: CliPluginGeneration,
 ): (workspaceId: string, createIfMissing: boolean) => Promise<WorkspaceContext> {
@@ -201,8 +186,6 @@ function workspaceOpenerOf(
       userId,
       workspaceId,
       createIfMissing,
-      pluginPromptDirs,
-      pluginPromptFlags,
       ...(pluginContributions === undefined ? {} : { pluginContributions }),
       pluginGeneration,
     });
@@ -220,102 +203,46 @@ function workspaceOpenerOf(
  * 因此把它当 `ReplSessionOpener`（回填 `ReplHostDeps.openSession`）用，或者直接把
  * `session` 那部分递给 `runReplLoop`，两条路都不用另外转换。
  *
- * 装配点（把命令行真的接通插件命令的那一步）要的是这个类型：**先调一次本函数**
- * （唯一一次 `bootCliKernelPlugins`），把 `.pluginCommands` 转给
+ * 装配点（把命令行真的接通插件命令的那一步）把统一 generation 的命令快照转给
  * `RunCommandDeps.pluginCommands`，把 `session` 那部分包成一个"直接返回已开好的
- * 会话"的 `openSession` 传给 `repl` 那组依赖——这样才不会为了凑数据而二次装配插件。
+ * 会话"的 `openSession` 传给 `repl` 那组依赖。
  */
 export interface ReplSessionWithPluginCommands extends ReplSession {
   readonly pluginCommands: SlashCompositionRequest;
 }
 
 /**
- * 把「一条一条」的命令贡献（`registrar.commands` 那份原始清单，记在贡献者名下）
- * 按插件分桶，变成 `composeSlashCommands` 认得的 `PluginCommandSource[]`。
- *
- * 分桶必须在这里做，不在 `runtime-plugins.ts`：那边转出的是"谁贡献了什么"这个
- * 原始事实（与 `experts` 同一种形状，一条一个贡献者），按插件分组是"喂给合表
- * 函数"这一个特定消费者才要的形状——混进转出面，`CliKernelPluginContributions`
- * 就会绑死在唯一一个消费者的输入格式上。
- */
-function pluginCommandSourcesOf(
-  contributions: CliKernelPluginContributions['commands'],
-): readonly PluginCommandSource[] {
-  const byPlugin = new Map<string, unknown[]>();
-  for (const { pluginId, command } of contributions) {
-    const bucket = byPlugin.get(pluginId);
-    if (bucket === undefined) {
-      byPlugin.set(pluginId, [command]);
-    } else {
-      bucket.push(command);
-    }
-  }
-  return Object.freeze(
-    [...byPlugin.entries()].map(([pluginId, commands]) => ({
-      pluginId,
-      commands: Object.freeze(commands),
-    })),
-  );
-}
-
-/**
  * 命令与技能一起算，一次性算，跟着开场那次工作区走。
  *
- * 技能名单必须来自"这一轮真的打开的那个工作区"（撞名裁决要它），因此不能在
- * `bootCliKernelPlugins` 那一步算——那时候工作区还没开出来。装不上插件时
- * `plugins.commands` 本就是空数组（`bootCliKernelPlugins` 的既有纪律），这里
- * 原样落回一场没有插件命令的对话，不是新的降级。
+ * 技能名单必须来自"这一轮真的打开的那个工作区"（撞名裁决要它）。
  *
  * **不随 `/ws` 切换重算**：命令表在 `runReplLoop` 里只在循环开场合一次
  * （`composeSlashCommands` 那一句），本函数交出去的这份快照与它同一条时序——
  * 若某天要做到"切工作区之后命令表跟着换"，那是循环层的另一次改动，不在这里补。
  */
 async function pluginCommandsFor(
-  plugins: CliKernelPluginContributions,
   workspace: WorkspaceContext,
   pluginGeneration: CliPluginGeneration,
 ): Promise<SlashCompositionRequest> {
   return {
-    // 标准目录贡献排在动态模块贡献之前；撞名裁决与顺序无关，顺序只决定清单排列。
-    sources: [
-      ...pluginGeneration.promptCommands.appCommandSources,
-      ...pluginCommandSourcesOf(plugins.commands),
-    ],
+    sources: pluginGeneration.promptCommands.appCommandSources,
     reservedNames: await pluginGeneration.promptCommands.workspaceCommandReservations(workspace),
   };
 }
 
-/**
- * 进程层 + 这台机器上装着的内核插件贡献的工具与专家。**一起给**。
- *
- * 合成一个函数不是为了少写一行：插件**按进程装一次**（`import()` 的模块表按 URL
- * 缓存，而 `activate` 里那些注册大多重名即抛——装第二次的现象是所有插件集体
- * 加载失败，而它们其实都好好的），而持续会话的进程层也只在这里开一次。
- * 分两处的话，"开了进程却没装插件"是一次**不响的失败**：模型的工具表里少几条，
- * 它不报错，只会如实回答"我做不到"。
- *
- * 时序上它也必须在这里：**问在界面挂起之前**——`replMode` 先 `openSession`
- * 再 `mountReplUi`，一条终端问答与 ink 抢同一个屏幕是最费劲的那类现象。
- */
-async function openReplRuntime(
+function openReplRuntime(
   deps: ReplSessionDeps,
   env: EnvTable,
   transport: ModelTransport | undefined,
-): Promise<{
+): {
   readonly runtime: ProcessContext;
-  /** 工具与专家两样一起交出来：只接一半的现象是**不响**（插件页上有它，模型手上没有）。 */
-  readonly plugins: CliKernelPluginContributions;
   readonly pluginGeneration: CliPluginGeneration;
-}> {
+} {
   const runtime = openProcess({
     home: resolveHome(env, { homedir: deps.homedir }),
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env,
     ...(transport === undefined ? {} : { modelTransport: transport }),
-  });
-  const plugins = await bootCliKernelPlugins(runtime, {
-    ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
-    ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
   });
   const pluginGeneration =
     deps.pluginGeneration ??
@@ -323,7 +250,7 @@ async function openReplRuntime(
       deps.pluginContributions,
       enabledCliPluginIds(deps.pluginContributions, env),
     );
-  return { runtime, plugins, pluginGeneration };
+  return { runtime, pluginGeneration };
 }
 
 function replTransportOf(
@@ -363,7 +290,6 @@ function turnRunBodyOf(input: {
   // 会独立于它漂，而漂开的现象是这里编得过、传下去的档位却不是它认的那个。
   readonly sandboxMode: Parameters<typeof createTurnRunBody>[0]['sandboxMode'];
   readonly requiredEnforcement: Parameters<typeof createTurnRunBody>[0]['requiredEnforcement'];
-  readonly plugins: CliKernelPluginContributions;
   readonly counters: Counters;
   readonly session: SessionContext;
   readonly modelName: string;
@@ -372,7 +298,7 @@ function turnRunBodyOf(input: {
   readonly spec: TurnSpec;
   readonly pluginGeneration: CliPluginGeneration;
 }): ReturnType<typeof createTurnRunBody> {
-  const { deps, plugins, counters, spec } = input;
+  const { deps, counters, spec } = input;
   return createTurnRunBody({
     session: input.session,
     runId: spec.runId,
@@ -384,13 +310,6 @@ function turnRunBodyOf(input: {
     prompt: spec.prompt,
     sandboxMode: input.sandboxMode,
     env: input.env,
-    pluginTools: plugins.tools,
-    pluginExperts: plugins.experts,
-    /*
-     * 提示词标志。目录那一半在 `openWorkspaceAt` 里给——两者同进同出，
-     * 只给目录的话 `UNKNOWN_FLAG` 会把整份系统提示词打死。
-     */
-    pluginPromptFlags: plugins.promptFlags,
     ...(deps.pluginContributions === undefined
       ? {}
       : { pluginContributions: deps.pluginContributions }),
@@ -436,19 +355,17 @@ export async function openReplSession(
   const config = await loadReplSettings(deps, env);
   const now = deps.now ?? Date.now;
   const transport = replTransportOf(deps, config);
-  const { runtime, plugins, pluginGeneration } = await openReplRuntime(deps, env, transport);
+  const { runtime, pluginGeneration } = openReplRuntime(deps, env, transport);
   const counters = createCounters();
   let workspaceId = config.workspaceId;
   const openWorkspaceAt = workspaceOpenerOf(
     runtime,
     config.userId,
-    plugins.promptDirectories,
-    plugins.promptFlags,
     deps.pluginContributions,
     pluginGeneration,
   );
   let workspace = await countOpenedWorkspace(() => openWorkspaceAt(workspaceId, true), counters);
-  const pluginCommands = await pluginCommandsFor(plugins, workspace, pluginGeneration);
+  const pluginCommands = await pluginCommandsFor(workspace, pluginGeneration);
   let session = countOpenedSession(
     () => openSession(workspace, deps.sessionId ?? `session-${now()}`),
     counters,
@@ -496,7 +413,6 @@ export async function openReplSession(
           env,
           sandboxMode: config.sandboxMode,
           requiredEnforcement: config.requiredEnforcement,
-          plugins,
           counters,
           session,
           modelName: model.name,

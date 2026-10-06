@@ -90,7 +90,6 @@ describe('CLI 不再执行旧 toposKernel 包', () => {
       homedir: temp.home,
       connect: createInProcessConnector({
         modelTransport: fakeModel([saysTurn('好')]),
-        pluginTrust: async () => true,
       }),
     });
 
@@ -104,7 +103,6 @@ describe('CLI 不再执行旧 toposKernel 包', () => {
       env: temp.env(),
       homedir: temp.home,
       modelTransport: fakeModel([saysTurn('好')]),
-      pluginTrust: async () => true,
     });
     try {
       await runReplLoop({

@@ -11,7 +11,6 @@ import {
   type AgentDefinition,
   type ExpertPackageCollection,
   type ExpertSource,
-  type KernelPluginExpertContribution,
   type LoadedExpertPackage,
   type WorkspaceContext,
 } from '@topos/core';
@@ -81,10 +80,10 @@ export interface ExpertSuite {
 }
 
 /**
- * 叠出这一次的专家来源：**工作区 > 用户级 > 包自带 > 内核插件**。
+ * 叠出这一次的专家来源：**工作区 > 用户级 > 包自带 > catalog generation**。
  *
  * 前三层由 core 的 `openWorkspaceContext` 叠好（`workspace.experts`），这里只把
- * 插件那一层叠在最下面——顺序与撞车的处置写在 `composition/plugin-experts.ts` 上，
+ * catalog 那一层叠在最下面——顺序与撞车的处置写在 `composition/plugin-experts.ts` 上，
  * 两个组合根共用那一份，不在这里另判一遍。
  *
  * **这一行就是「插件的专家真能被召唤」的落点**：注册面收下来的东西若不叠进这条链，
@@ -93,7 +92,6 @@ export interface ExpertSuite {
  */
 export async function expertSuiteOf(
   workspace: WorkspaceContext,
-  pluginExperts: readonly KernelPluginExpertContribution[],
   catalogExperts?: ExpertSource,
 ): Promise<ExpertSuite> {
   const builtin = await builtinExpertsOf();
@@ -103,7 +101,6 @@ export async function expertSuiteOf(
    */
   const source = expertsWithPlugins(workspace.experts, [
     ...builtin.expertSources,
-    ...pluginExperts,
     ...(catalogExperts === undefined
       ? []
       : [{ pluginId: '@topos/runtime-catalog', source: catalogExperts }]),

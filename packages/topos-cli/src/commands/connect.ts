@@ -7,18 +7,13 @@
  * 这几件事只有解码器说了算，而直传函数调用一件都碰不到。
  */
 import { settleCleanup } from '@topos/core';
-import type { BoundaryGuard, ModelTransport, PluginTrustPrompt, ProcessContext } from '@topos/core';
+import type { BoundaryGuard, ModelTransport, ProcessContext } from '@topos/core';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 
 import type { ConnectSpec, RunConnection, RunConnector } from './run.js';
-import {
-  bootCliKernelPlugins,
-  createAgentRunBody,
-  endpointTransport,
-  openProcess,
-} from './runtime.js';
+import { createAgentRunBody, endpointTransport, openProcess } from './runtime.js';
 import { serveRun } from './serve.js';
 import { closeCliPluginDataScopes } from './plugin-data-scopes.js';
 import { assertModelSettings, loadSettings, resolveHome, type BootstrapDeps } from './settings.js';
@@ -45,16 +40,6 @@ export interface InProcessConnectorDeps {
    * 光跑 `topos run` 的用户仍然一次审批都不会遇到。
    */
   readonly boundary?: BoundaryGuard | undefined;
-  /**
-   * 内核级插件的确认通道。**测试注入的就是它**；生产在标准输入是终端时接一条
-   * 真的终端问答（见下），不是终端就一条都不给——**没有人可问，就没有人点过头**。
-   *
-   * 它刻意不是 agent 的 `ask`：那条通道此刻还不存在（要等运行的应答通道建起来），
-   * 而且这道闸防的正是模型自己。
-   */
-  readonly pluginTrust?: PluginTrustPrompt | undefined;
-  /** 插件加载留痕的去处。缺省写标准错误；**测试注入的就是它**。 */
-  readonly onPluginNotice?: ((line: string) => void) | undefined;
   /** 统一插件运行时已经激活并登记的贡献。 */
   readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** 进程入口已经固定的 generation；生产路径必须优先复用。 */
@@ -102,15 +87,6 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         deps.pluginContributions,
         enabledCliPluginIds(deps.pluginContributions, spec.env),
       );
-    /*
-     * **内核级插件在造 agent 之前装**（它注册的工具要先在，模型才看得见），
-     * 也在任何界面挂起之前问（`run.ts` 的一次性路径里，`connect` 早于 `mount`）——
-     * 一条终端问答与 ink 抢同一个屏幕是查起来最费劲的那类现象。
-     */
-    const plugins = await bootCliKernelPlugins(runtime, {
-      ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
-      ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
-    });
     const workspaceId = config.workspaceId;
     // 运行索引**不再由本包登记**：`@topos/core` 已经把它接了过去，
     // 由组合根在 `createAgent(...).start()` 的第一行写进 `AGENT_HOME` 的 `runs/`。
@@ -141,17 +117,6 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
           maxTurns: spec.maxTurns,
           // 可选能力的开关从环境表读，因此它必须一路穿到组合根。
           env: spec.env,
-          pluginTools: plugins.tools,
-          // 专家那一半与工具一起递：只递工具的话，插件页上有它、模型手上没有。
-          pluginExperts: plugins.experts,
-          /*
-           * 提示词那两样**必须一起递**：目录进 `promptDirs`、标志进
-           * `promptContext.flags`。只递目录的话，那几节的 `when: plugin.<id>` 引用了
-           * 一个未声明的标志，`UNKNOWN_FLAG` 把整份系统提示词打死；只递标志的话，
-           * 那几节永远不在而且不响。
-           */
-          pluginPromptFlags: plugins.promptFlags,
-          pluginPromptDirs: plugins.promptDirectories,
           ...(deps.pluginContributions === undefined
             ? {}
             : { pluginContributions: deps.pluginContributions }),

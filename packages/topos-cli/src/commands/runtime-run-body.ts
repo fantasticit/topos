@@ -272,12 +272,6 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
        * 由本函数现开。漏了这一行的现象是**不响**——`pluginWiringOf` 照样声明了那批
        * 标志，于是模型收到的提示词里那几节永远不在，一个字都不报。
        */
-      ...(options.pluginPromptDirs === undefined
-        ? {}
-        : { pluginPromptDirs: options.pluginPromptDirs }),
-      ...(options.pluginPromptFlags === undefined
-        ? {}
-        : { pluginPromptFlags: options.pluginPromptFlags }),
       ...(options.pluginContributions === undefined
         ? {}
         : { pluginContributions: options.pluginContributions }),

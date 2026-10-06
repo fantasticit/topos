@@ -1,20 +1,9 @@
-/**
- * **内核级插件真的被这个宿主装了起来**：磁盘上的一个包 → 当场确认 → import →
- * 它贡献的工具出现在**模型这一次请求的工具表里**。
- *
- * 这条用例存在的全部理由是本仓的一条旧账：`bootKernelPlugins` 与它下面那整条授信链
- * 在 core 里做得很完整、用例齐备、导出面也在，但**两个组合根一个都没调用它**——
- * 于是把一个内核插件包放进 `<home>/plugins/` 之后没有任何宿主会加载它。
- * 断言因此必须落在**模型看得见的那一层**：把组合根里那一行删掉，这条要当场红。
- *
- * 用真目录、真模块、真账本文件：上面几层的用例各自把接缝换成了替身，而"这条链
- * 到底接没接上"恰恰是替身证明不了的那件事。唯一的替身仍然只有模型端点。
- */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+/** CLI 组合根不再启动旧 loader；旧 loader 自身的隔离测试暂留到 G2 物理删除。 */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { modelVisibleProjectorOf } from '@topos/core/extension';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { runCli } from '@/cli.js';
 import { ENV_KEYS } from '@/commands/config.js';
@@ -76,11 +65,7 @@ function plantPlugin(homeDir: string, id: string, toolName: string): string {
 
 const said: string[] = [];
 
-async function runOnce(
-  temp: TempHome,
-  pluginTrust: ((request: unknown) => Promise<boolean>) | undefined,
-  sessionId: string,
-): Promise<FakeModel> {
+async function runOnce(temp: TempHome, sessionId: string): Promise<FakeModel> {
   const model = fakeModel([saysTurn('好')]);
   await runCli(['run', '干点活', '--session', sessionId], SILENT, {
     env: temp.env(),
@@ -88,8 +73,6 @@ async function runOnce(
     connect: createInProcessConnector({
       modelTransport: model,
       now: () => FIXED_TS,
-      onPluginNotice: (line: string) => said.push(line),
-      ...(pluginTrust === undefined ? {} : { pluginTrust }),
     }),
   });
   return model;
@@ -99,63 +82,33 @@ function toolNames(model: FakeModel): readonly string[] {
   return (model.requests[0]?.tools ?? []).map((one) => one.name);
 }
 
-describe('命令行组合根：内核插件装到模型面前', () => {
-  it('用户当场点头之后，插件贡献的工具出现在模型这一次的工具表里', async () => {
+describe('命令行组合根：旧内核插件不再进入模型面', () => {
+  it('即使旧确认回调点头，插件工具也不会进入本轮工具表', async () => {
     const temp = home();
     plantPlugin(temp.home, 'acme', 'acme_search');
 
-    const model = await runOnce(temp, async () => true, 'sess-plugin-yes');
+    const model = await runOnce(temp, 'sess-plugin-yes');
 
-    expect(toolNames(model)).toContain('acme_search');
+    expect(toolNames(model)).not.toContain('acme_search');
   });
 
   it('没人点头就一个字节都不加载：磁盘上放一个包不等于它能跑', async () => {
     const temp = home();
     plantPlugin(temp.home, 'acme', 'acme_search');
 
-    const model = await runOnce(temp, async () => false, 'sess-plugin-no');
+    const model = await runOnce(temp, 'sess-plugin-no');
 
     expect(toolNames(model)).not.toContain('acme_search');
   });
 
-  it('宿主给不出确认通道时同样不加载，且**说出为什么**——拒绝是默认', async () => {
+  it('宿主给不出旧确认通道时同样不加载', async () => {
     const temp = home();
     plantPlugin(temp.home, 'acme', 'acme_search');
 
-    const model = await runOnce(temp, undefined, 'sess-plugin-mute');
+    const model = await runOnce(temp, 'sess-plugin-mute');
 
     expect(toolNames(model)).not.toContain('acme_search');
-    expect(said).toEqual([expect.stringContaining('PLUGIN_UNTRUSTED')]);
-  });
-
-  /**
-   * **加载成功也逐次留痕**：「这次有一份三方代码拿到了 core 的全部权限」不该
-   * 只在第一次点头时说一遍——那句话此后每一次启动都成立。
-   */
-  it('装上了也留一条痕，且痕里指得出是哪一个包', async () => {
-    const temp = home();
-    plantPlugin(temp.home, 'acme', 'acme_search');
-
-    await runOnce(temp, async () => true, 'sess-plugin-trace');
-
-    expect(said).toEqual([expect.stringContaining('PLUGIN_KERNEL_LOADED acme')]);
-  });
-
-  it('点过的头落在保护区里的那个账本上，下一次启动不再问第二遍', async () => {
-    const temp = home();
-    plantPlugin(temp.home, 'acme', 'acme_search');
-    const confirm = vi.fn(async () => true);
-
-    await runOnce(temp, confirm, 'sess-plugin-first');
-    const ledger = path.join(temp.home, 'users', 'plugin-trust.json');
-    const recorded = JSON.parse(readFileSync(ledger, 'utf8')) as {
-      records: readonly { id: string; digest: string }[];
-    };
-    const model = await runOnce(temp, confirm, 'sess-plugin-second');
-
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(recorded.records.map((one) => one.id)).toEqual(['acme']);
-    expect(toolNames(model)).toContain('acme_search');
+    expect(said).toEqual([]);
   });
 
   it('同一个目录里的沙箱插件不会被当成一份坏清单报出来', async () => {
@@ -186,8 +139,6 @@ describe('命令行组合根：内核插件装到模型面前', () => {
       connect: createInProcessConnector({
         modelTransport: model,
         now: () => FIXED_TS,
-        pluginTrust: async () => true,
-        onPluginNotice: (line: string) => said.push(line),
       }),
     });
 
@@ -195,12 +146,9 @@ describe('命令行组合根：内核插件装到模型面前', () => {
   });
 });
 
-/**
- * **持续会话那条路也要接**：两条路各开一次进程层，漏掉任何一条的现象都是
- * "有的时候插件在，有的时候不在"，而用户分不出自己走的是哪条。
- */
-describe('持续会话：同一条链在这条路上也接着', () => {
-  it('插件贡献的工具进了持续会话第一轮的工具表', async () => {
+/** 持续会话与一次性运行使用同一条零旧轨策略。 */
+describe('持续会话：旧内核插件同样不再进入模型面', () => {
+  it('旧插件工具不会进入持续会话第一轮的工具表', async () => {
     const temp = home();
     plantPlugin(temp.home, 'acme', 'acme_search');
     const model = fakeModel([saysTurn('好')]);
@@ -209,7 +157,6 @@ describe('持续会话：同一条链在这条路上也接着', () => {
       sessionId: 'sess-repl-plugin',
       now: () => FIXED_TS,
       modelTransport: model,
-      pluginTrust: async () => true,
       onPluginNotice: () => undefined,
     });
 
@@ -227,7 +174,7 @@ describe('持续会话：同一条链在这条路上也接着', () => {
       session.dispose();
     }
 
-    expect(toolNames(model)).toContain('acme_search');
+    expect(toolNames(model)).not.toContain('acme_search');
   });
 });
 

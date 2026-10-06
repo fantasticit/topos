@@ -36,7 +36,6 @@ import { stageSyntheticPluginCatalog } from '../fixtures/synthetic-plugin-catalo
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
 const homes: TempHome[] = [];
-const said: string[] = [];
 
 function home(): TempHome {
   const made = makeHome();
@@ -45,7 +44,6 @@ function home(): TempHome {
 }
 
 afterEach(async () => {
-  said.length = 0;
   await Promise.all(homes.splice(0).map((each) => each.cleanup()));
 });
 
@@ -119,7 +117,6 @@ export function activate(registrar) {
 
 async function runOnce(
   temp: TempHome,
-  pluginTrust: ((request: unknown) => Promise<boolean>) | undefined,
   sessionId: string,
   pluginContributions?: PluginContributionRegistry,
 ): Promise<FakeModel> {
@@ -130,12 +127,10 @@ async function runOnce(
     connect: createInProcessConnector({
       modelTransport: model,
       now: () => FIXED_TS,
-      onPluginNotice: (line: string) => said.push(line),
       ...(pluginContributions === undefined ? {} : { pluginContributions }),
       ...(pluginContributions === undefined
         ? {}
         : { pluginGeneration: captureCliPluginGeneration(pluginContributions) }),
-      ...(pluginTrust === undefined ? {} : { pluginTrust }),
     }),
   });
   return model;
@@ -156,7 +151,7 @@ describe('命令行组合根：插件贡献的提示词节进得了系统提示�
 
     let model: FakeModel;
     try {
-      model = await runOnce(temp, undefined, 'sess-prompt-yes', plugins.registry);
+      model = await runOnce(temp, 'sess-prompt-yes', plugins.registry);
     } finally {
       await plugins.revoke();
     }
@@ -165,11 +160,11 @@ describe('命令行组合根：插件贡献的提示词节进得了系统提示�
     expect(systemText(model)).toContain(ACME_BODY);
   });
 
-  it('没人点头就一个字都不进：提示词这条路同样不绕开授信', async () => {
+  it('旧包提示词不会给 catalog 缺席项补位', async () => {
     const temp = home();
     plantPromptPlugin(temp.home, 'acme-search', ACME_BODY);
 
-    const model = await runOnce(temp, async () => false, 'sess-prompt-no');
+    const model = await runOnce(temp, 'sess-prompt-no');
 
     expect(model.requests.length).toBeGreaterThan(0);
     expect(systemText(model)).not.toContain(ACME_BODY);
@@ -186,21 +181,17 @@ describe('命令行组合根：插件贡献的提示词节进得了系统提示�
  * （"说清是哪两个"）。**断的是标识不是文案**：`PLUGIN_PROMPT_CONFLICT` 与两个包名
  * 都是结构，措辞怎么改都不影响这条。
  */
-describe('命令行组合根：两个插件的标识净化后撞车', () => {
-  it('撞车的两边正文都不进系统提示词，且两个包名都被点了名', async () => {
+describe('命令行组合根：两个旧插件的标识净化后撞车', () => {
+  it('旧轨停用后两边正文都不进系统提示词', async () => {
     const temp = home();
     plantPromptPlugin(temp.home, 'acme-thing', '连字符那一位说的话。');
     plantPromptPlugin(temp.home, 'acme_thing', '下划线那一位说的话。');
 
-    const model = await runOnce(temp, async () => true, 'sess-prompt-clash');
+    const model = await runOnce(temp, 'sess-prompt-clash');
 
     expect(model.requests.length).toBeGreaterThan(0);
     expect(systemText(model)).not.toContain('连字符那一位说的话。');
     expect(systemText(model)).not.toContain('下划线那一位说的话。');
-    const conflicts = said.filter((line) => line.includes('PLUGIN_PROMPT_CONFLICT'));
-    expect(conflicts.length).toBeGreaterThan(0);
-    expect(conflicts.join('\n')).toContain('acme-thing');
-    expect(conflicts.join('\n')).toContain('acme_thing');
   });
 
   /**
@@ -212,7 +203,7 @@ describe('命令行组合根：两个插件的标识净化后撞车', () => {
     plantPromptPlugin(temp.home, 'acme-thing', '连字符那一位说的话。');
     plantPromptPlugin(temp.home, 'acme_thing', '下划线那一位说的话。');
 
-    const model = await runOnce(temp, async () => true, 'sess-prompt-clash-alive');
+    const model = await runOnce(temp, 'sess-prompt-clash-alive');
 
     // 装配成功的判据是"这一轮真的发出去了、且带着一条系统消息"，不是它写了哪几个字。
     expect(model.requests.length).toBeGreaterThan(0);

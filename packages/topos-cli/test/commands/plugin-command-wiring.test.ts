@@ -19,10 +19,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { appActionContribution } from '@topos/plugin-node-api';
-import {
-  createPluginContributionRegistry,
-  startFilesystemPluginRuntimeHost,
-} from '@topos/plugin-runtime';
+import { startFilesystemPluginRuntimeHost } from '@topos/plugin-runtime';
 
 import { openReplSession } from '@/commands/repl-session.js';
 import { runReplLoop } from '@/repl/loop.js';
@@ -76,10 +73,10 @@ function plantCommandPlugin(homeDir: string, id: string): void {
   );
 }
 
-async function stageCommandPlugin(root: string): Promise<string> {
+async function stageCommandPlugin(root: string, id = '@fixture/repl-command'): Promise<string> {
   return stageSyntheticPluginCatalog(root, [
     {
-      id: '@fixture/repl-command',
+      id,
       key: 'repl-command',
       declares: { appActions: [{ id: 'commands' }] },
       source: `export function activate(registrar) {
@@ -138,7 +135,7 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
     expect(lastUserText(model)).not.toContain('/ping');
   });
 
-  it('没人点头就一条命令都装不上：/ping 认不出来，原样当普通输入发给模型', async () => {
+  it('旧包命令不会补位：/ping 认不出来，原样当普通输入发给模型', async () => {
     const temp = home();
     plantCommandPlugin(temp.home, 'demo-plugin');
     const model = fakeModel([saysTurn('好')]);
@@ -148,7 +145,6 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
       sessionId: 'sess-cmd-no',
       now: () => FIXED_TS,
       modelTransport: model,
-      pluginTrust: async () => false,
       onPluginNotice: () => undefined,
     });
 
@@ -182,9 +178,9 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
 
   it('目录贡献按当前工作区保留名称：与保留名撞名的插件命令不装', async () => {
     const temp = home();
-    plantCommandPlugin(temp.home, 'demo-plugin');
-    const contributions = createPluginContributionRegistry();
-    contributions.register(
+    const catalogRoot = await stageCommandPlugin(temp.home);
+    const plugins = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
+    const revokeReservations = plugins.registry.register(
       { id: '@fixture/reservations', version: '1.0.0', generation: 1 },
       'app-action',
       'reservations',
@@ -198,9 +194,7 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
       sessionId: 'sess-cmd-skill-clash',
       now: () => FIXED_TS,
       modelTransport: model,
-      pluginTrust: async () => true,
-      onPluginNotice: () => undefined,
-      pluginContributions: contributions,
+      pluginContributions: plugins.registry,
     });
 
     try {
@@ -218,11 +212,15 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
       });
     } finally {
       session.dispose();
+      revokeReservations();
+      await plugins.revoke();
     }
 
     // 撞名之后 `/ping` 在命令表里不存在，因此走"未注册的斜杠输入"那条路：
     // 原样（含斜杠）当普通话发给模型，且开场就说清是哪个插件的哪条命令被拦下。
     expect(lastUserText(model)).toContain('/ping 你好');
-    expect(out.some((line) => line.includes('demo-plugin') && line.includes('ping'))).toBe(true);
+    expect(
+      out.some((line) => line.includes('@fixture/repl-command') && line.includes('ping')),
+    ).toBe(true);
   });
 });

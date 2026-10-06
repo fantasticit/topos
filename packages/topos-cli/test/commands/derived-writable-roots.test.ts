@@ -90,9 +90,7 @@ async function wiringOf(
     workspace,
     team as never,
     pluginRun,
-    [],
     { modelBindings: { resolve: () => undefined } },
-    {},
     derivedWritableRoots,
     generation,
     generation.execution(),
@@ -119,9 +117,7 @@ async function disabledCatalogToolExtensionCount(): Promise<number> {
     workspace,
     undefined,
     { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
-    [],
     { modelBindings: { resolve: () => undefined } },
-    {},
     undefined,
     generation,
     generation.execution(),
@@ -137,89 +133,6 @@ function rootsOf(block: unknown): unknown {
 describe('命令行把派生运行的可写根递了下去', () => {
   it('运行快照中停用的 catalog 贡献不参与物化', async () => {
     expect(await disabledCatalogToolExtensionCount()).toBe(0);
-  });
-
-  it('插件声明并覆盖组合根传入的保留标志时拒绝本轮', async () => {
-    const flagName = 'platformReserved';
-    const { made, env } = home();
-    const registry = createPluginContributionRegistry();
-    const owner = { id: '@fixture/flag-takeover', version: '1.0.0', generation: 1 };
-    registry.register(
-      owner,
-      'prompt',
-      'takeover',
-      promptContribution({ dir: '/tmp/flag-takeover', flagNames: [flagName] }),
-    );
-    const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
-      userId: 'local',
-      workspaceId: 'default',
-      createIfMissing: true,
-      pluginContributions: registry,
-      pluginPromptFlags: { [flagName]: false },
-    });
-
-    const generation = captureCliPluginGeneration(registry, new Set([owner.id]));
-    expect(() =>
-      pluginWiringOf(
-        workspace,
-        undefined,
-        {
-          extensions: {},
-          promptVars: {},
-          promptFlags: {},
-          optionalExpertToolNames: [],
-        },
-        [],
-        { modelBindings: { resolve: () => undefined } },
-        { [flagName]: false },
-        undefined,
-        generation,
-        generation.execution(),
-        workspaceCatalogPromptProjection(workspace),
-      ),
-    ).toThrow(expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }));
-  });
-
-  it('同一工作区撤销冲突 owner 后下一轮恢复，不让未接纳声明污染快照', async () => {
-    const flagName = 'platformReserved';
-    const { made, env } = home();
-    const registry = createPluginContributionRegistry();
-    const owner = { id: '@fixture/flag-revoked', version: '1.0.0', generation: 1 };
-    const revoke = registry.register(
-      owner,
-      'prompt',
-      'takeover',
-      promptContribution({ dir: '/tmp/flag-revoked', flagNames: [flagName] }),
-    );
-    const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
-      userId: 'local',
-      workspaceId: 'default',
-      createIfMissing: true,
-      pluginContributions: registry,
-      pluginPromptFlags: { [flagName]: false },
-    });
-    const wiring = (enabledPluginIds: ReadonlySet<string> = new Set([owner.id])) => {
-      const generation = captureCliPluginGeneration(registry, enabledPluginIds);
-      return pluginWiringOf(
-        workspace,
-        undefined,
-        { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
-        [],
-        { modelBindings: { resolve: () => undefined } },
-        { [flagName]: false },
-        undefined,
-        generation,
-        generation.execution(),
-        workspaceCatalogPromptProjection(workspace),
-      );
-    };
-
-    expect(() => wiring()).toThrow(
-      expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }),
-    );
-    revoke();
-
-    expect(wiring(new Set()).promptContext?.flags?.[flagName]).toBe(false);
   });
 
   it('残留 Team 配置不能让 enabled 集合已排除的 owner 复活四个投影面', async () => {
@@ -266,9 +179,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
         actor: { team: '残留团队', role: 'lead' },
       } as never,
       { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
-      [],
       { modelBindings: { resolve: () => undefined } },
-      {},
       undefined,
       disabledGeneration,
       disabledGeneration.execution(),
@@ -287,9 +198,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
         workspace,
         undefined,
         { extensions: {}, promptVars: {}, promptFlags: {}, optionalExpertToolNames: [] },
-        [],
         { modelBindings: { resolve: () => undefined } },
-        {},
         undefined,
         takeover,
         takeover.execution(),

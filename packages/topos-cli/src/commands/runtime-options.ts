@@ -11,14 +11,11 @@
 import type {
   BoundaryGuard,
   ChatModelDefaults,
-  KernelPluginExpertContribution,
   ProcessContext,
-  PromptDirectory,
   RunContext,
   SandboxEnforcement,
   SandboxMode,
   SessionContext,
-  ToolExtension,
 } from '@topos/core';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
@@ -75,38 +72,6 @@ export interface TurnRunOptions extends Pick<
   readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** CLI 生命周期边界捕获的唯一插件 generation；存在时禁止从贡献表重新捕获。 */
   readonly pluginGeneration?: CliPluginGeneration | undefined;
-  /**
-   * 这个进程装起来的**内核级插件**贡献的工具（`bootCliKernelPlugins` 的返回值）。
-   *
-   * **按进程装一次，按运行递一次**：加载与 `activate` 发生在开进程之后、造 agent
-   * 之前（它注册的工具要先在，模型才看得见），而工具贡献本身要在**装配之后**
-   * 才求值——那时才拿得到这次运行的 `RunContext`。
-   *
-   * 不给即这个进程没装任何内核插件。**这不是缺省形态**，是"这台机器上没有插件"
-   * 或"没人点过头"——两者在这里的结果一样，理由在留痕里各自说得清。
-   */
-  readonly pluginTools?: readonly ToolExtension[] | undefined;
-  /**
-   * 同一批插件贡献的**专家来源**（`bootCliKernelPlugins` 的返回值的另一半）。
-   *
-   * 与工具分成两个字段而不是一个"插件贡献"对象：它们进的是 `AgentConfig` 上完全
-   * 不同的两处（工具进 `toolExtensions`，专家进子代理配置与那一节提示词的变量），
-   * 合成一个只会让漏接其中一样看起来像接上了。
-   *
-   * 不给即这个进程没有任何插件贡献专家。
-   */
-  readonly pluginExperts?: readonly KernelPluginExpertContribution[] | undefined;
-  /**
-   * 同一批插件各自的**提示词标志**（`bootCliKernelPlugins` 的返回值的第三样）。
-   *
-   * **它与插件的提示词目录必须同进同出**：目录在 `openWorkspace` 那一刻拼进
-   * `promptDirs`，标志在这里进 `promptContext.flags`。目录进了而标志没声明，
-   * `assemblePrompt` 对 `when: plugin.<id>` 抛 `UNKNOWN_FLAG`，**整份系统提示词当场
-   * 装不出来**；反过来只有标志没有目录不响，但那一节永远不在。
-   *
-   * 不给即这个进程没装任何内核插件（与 `pluginTools` 同一条理由）。
-   */
-  readonly pluginPromptFlags?: Readonly<Record<string, boolean>> | undefined;
 }
 
 export interface AgentRunOptions extends Omit<TurnRunOptions, 'session'> {
@@ -114,14 +79,6 @@ export interface AgentRunOptions extends Omit<TurnRunOptions, 'session'> {
   readonly userId: string;
   readonly workspaceId: string;
   readonly sessionId: string;
-  /**
-   * 同一批插件贡献的**提示词目录**。
-   *
-   * 它只出现在这一层而不在 `TurnRunOptions` 上，因为**提示词目录挂在工作区上**
-   * （`openWorkspaceContext` 的参数），而工作区由本层现开——持续会话那条路自己开
-   * 工作区，因此它在自己那一处递（`repl-session.ts`）。
-   */
-  readonly pluginPromptDirs?: readonly PromptDirectory[] | undefined;
 }
 
 /**
