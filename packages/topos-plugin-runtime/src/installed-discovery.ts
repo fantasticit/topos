@@ -98,9 +98,12 @@ async function readCandidate(
   runtimeId: string,
   exposeCompatLoader: boolean,
   importModule: (entryPath: string) => Promise<unknown>,
-): Promise<PluginCandidate | RejectedPluginCandidate> {
+): Promise<PluginCandidate | RejectedPluginCandidate | undefined> {
   const packageRoot = path.join(parent, directory);
   try {
+    if ((await readdir(packageRoot)).length === 0) {
+      return undefined;
+    }
     const manifest = parseToposPluginManifest(
       await readFile(path.join(packageRoot, 'package.json'), 'utf8'),
     );
@@ -159,8 +162,10 @@ async function readCandidate(
   }
 }
 
-function isCandidate(value: PluginCandidate | RejectedPluginCandidate): value is PluginCandidate {
-  return 'manifest' in value;
+function isCandidate(
+  value: PluginCandidate | RejectedPluginCandidate | undefined,
+): value is PluginCandidate {
+  return value !== undefined && 'manifest' in value;
 }
 
 function safeDirectory(name: string): boolean {
@@ -194,7 +199,9 @@ async function discoverInstalledPluginsInternal(
   return Object.freeze({
     candidates: Object.freeze(discovered.filter(isCandidate)),
     rejected: Object.freeze(
-      discovered.filter((one): one is RejectedPluginCandidate => !isCandidate(one)),
+      discovered.filter(
+        (one): one is RejectedPluginCandidate => one !== undefined && !isCandidate(one),
+      ),
     ),
   });
 }

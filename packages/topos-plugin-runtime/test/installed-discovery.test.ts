@@ -497,6 +497,28 @@ describe('installed 插件发现', () => {
     expect(missing).toEqual({ candidates: [], rejected: [] });
   });
 
+  it('忽略文档 cleanup 遗留的空目录，但非空无清单目录仍产生拒绝诊断', async () => {
+    const root = makeDirectory();
+    fs.mkdirSync(path.join(root, 'cleaned-owner-doc'));
+    fs.mkdirSync(path.join(root, 'orphan-directory', 'nested'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'orphan-file'));
+    fs.writeFileSync(path.join(root, 'orphan-file', 'preferences.json'), '{}');
+
+    const discovery = await discoverInstalledPlugins(root);
+
+    expect(discovery.candidates).toEqual([]);
+    expect(discovery.rejected).toEqual([
+      expect.objectContaining({
+        directory: 'orphan-directory',
+        code: 'PLUGIN_ENTRY_INVALID',
+      }),
+      expect.objectContaining({
+        directory: 'orphan-file',
+        code: 'PLUGIN_ENTRY_INVALID',
+      }),
+    ]);
+  });
+
   it('包树内有符号链接时拒绝摘要，避免未批准字节逃出摘要范围', async () => {
     const root = makeDirectory();
     const pluginRoot = putPlugin(root, 'linked', '@scope/linked');
