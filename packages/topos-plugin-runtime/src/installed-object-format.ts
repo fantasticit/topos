@@ -115,11 +115,24 @@ export function parseInstalledObjectSeal(source: string): InstalledObjectSeal {
     throw new TypeError('Installed object seal is not valid JSON.');
   }
   const value = recordOf(decoded);
+  let seal: InstalledObjectSeal;
   if (value.version === 1) {
-    return v1Of(value);
+    seal = v1Of(value);
+  } else if (value.version === 2) {
+    seal = v2Of(value);
+  } else {
+    throw new TypeError('Installed object seal version is unsupported.');
   }
-  if (value.version === 2) {
-    return v2Of(value);
+  if (JSON.stringify(seal) !== source) {
+    throw new TypeError('Installed object seal bytes are not canonical.');
   }
-  throw new TypeError('Installed object seal version is unsupported.');
+  return seal;
+}
+
+export function encodeInstalledObjectSeal(value: unknown): string {
+  return JSON.stringify(
+    typeof value === 'object' && value !== null && Reflect.get(value, 'version') === 1
+      ? v1Of(recordOf(value))
+      : v2Of(recordOf(value)),
+  );
 }

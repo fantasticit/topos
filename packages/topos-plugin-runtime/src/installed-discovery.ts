@@ -14,6 +14,7 @@ export type PluginDiscoveryErrorCode =
   | 'PLUGIN_ENTRY_INVALID'
   | 'PLUGIN_SOURCE_CHANGED_DURING_STAGE'
   | 'PLUGIN_STAGE_UNSAFE_ENTRY'
+  | 'PLUGIN_DEPENDENCY_CLOSURE_INVALID'
   | 'PLUGIN_OBJECT_PUBLISH_CONFLICT';
 
 export interface RejectedPluginCandidate {

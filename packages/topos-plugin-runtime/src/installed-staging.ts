@@ -1,25 +1,34 @@
 import { randomUUID } from 'node:crypto';
 import {
   chmod,
-  copyFile,
   lstat,
   mkdir,
   open,
   readFile,
   readdir,
-  realpath,
   rename,
   rm,
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
 
-import { pluginPackageDigest } from './installed-discovery.js';
-import { parseInstalledObjectSeal } from './installed-object-format.js';
+import {
+  prepareInstalledDependencyClosure,
+  verifyInstalledDependencyClosure,
+  type PreparedInstalledObject,
+} from './installed-dependency-closure.js';
+import {
+  encodeInstalledObjectSeal,
+  parseInstalledObjectSeal,
+  type InstalledObjectSealV2,
+  type InstalledObjectTarget,
+} from './installed-object-format.js';
 
 export type InstalledPluginStagingErrorCode =
+  | 'PLUGIN_MANIFEST_INVALID'
   | 'PLUGIN_SOURCE_CHANGED_DURING_STAGE'
   | 'PLUGIN_STAGE_UNSAFE_ENTRY'
+  | 'PLUGIN_DEPENDENCY_CLOSURE_INVALID'
   | 'PLUGIN_OBJECT_PUBLISH_CONFLICT';
 
 export class InstalledPluginStagingError extends Error {
@@ -86,24 +95,6 @@ async function validateTree(root: string, current = root): Promise<void> {
       continue;
     }
     if (!info.isFile() || info.nlink !== 1) {
-      throw stagingError('PLUGIN_STAGE_UNSAFE_ENTRY', `插件目录含不安全文件条目：${source}。`);
-    }
-  }
-}
-
-async function copyTree(sourceRoot: string, destinationRoot: string): Promise<void> {
-  await mkdir(destinationRoot, { recursive: true });
-  for (const entry of await readdir(sourceRoot, { withFileTypes: true })) {
-    const source = path.join(sourceRoot, entry.name);
-    const destination = path.join(destinationRoot, entry.name);
-    const info = await lstat(source);
-    if (info.isDirectory()) {
-      // eslint-disable-next-line no-await-in-loop -- 复制顺序与完整树复验保持确定。
-      await copyTree(source, destination);
-    } else if (info.isFile() && info.nlink === 1) {
-      // eslint-disable-next-line no-await-in-loop -- 每个文件复制后统一执行摘要与 fsync。
-      await copyFile(source, destination);
-    } else {
       throw stagingError('PLUGIN_STAGE_UNSAFE_ENTRY', `插件目录含不安全文件条目：${source}。`);
     }
   }
@@ -218,7 +209,7 @@ function objectDirectory(objectsRoot: string, digest: string): string {
   return path.join(objectsRoot, 'sha256', digest.slice('sha256:'.length));
 }
 
-async function committedDigest(objectRoot: string): Promise<string | undefined> {
+async function committedSeal(objectRoot: string): Promise<InstalledObjectSealV2 | undefined> {
   try {
     const seal = path.join(objectRoot, sealName);
     const info = await lstat(seal);
@@ -230,9 +221,9 @@ async function committedDigest(objectRoot: string): Promise<string | undefined> 
     }
     const value = parseInstalledObjectSeal(await readFile(seal, 'utf8'));
     if (value.version !== 1) {
-      throw new TypeError('Installed object seal is not executable by the v1 staging reader.');
+      return value;
     }
-    return value.digest;
+    throw new TypeError('Installed object seal v1 is not executable.');
   } catch (error) {
     if (errno(error) === 'ENOENT') {
       return undefined;
@@ -241,58 +232,32 @@ async function committedDigest(objectRoot: string): Promise<string | undefined> 
   }
 }
 
-async function verifyObject(objectRoot: string, digest: string): Promise<boolean> {
-  const packageRoot = path.join(objectRoot, 'package');
+async function verifyObject(objectRoot: string, seal: InstalledObjectSealV2): Promise<boolean> {
   try {
-    const [objectInfo, packageInfo, resolvedObject, resolvedPackage] = await Promise.all([
-      lstat(objectRoot),
-      lstat(packageRoot),
-      realpath(objectRoot),
-      realpath(packageRoot),
-    ]);
-    if (
-      !objectInfo.isDirectory() ||
-      !packageInfo.isDirectory() ||
-      !inside(resolvedObject, resolvedPackage)
-    ) {
-      return false;
-    }
-    await validateTree(packageRoot);
-    return (await pluginPackageDigest(packageRoot)) === digest;
+    await verifyInstalledDependencyClosure(objectRoot, seal);
+    return true;
   } catch {
     return false;
   }
 }
 
-async function writeSeal(objectRoot: string, digest: string): Promise<void> {
+async function writeSeal(objectRoot: string, seal: InstalledObjectSealV2): Promise<void> {
   const temporary = path.join(objectRoot, `.seal-${randomUUID()}`);
-  await writeFile(temporary, JSON.stringify({ version: 1, digest }));
+  await writeFile(temporary, encodeInstalledObjectSeal(seal));
   await fsyncFile(temporary);
   await rename(temporary, path.join(objectRoot, sealName));
   await fsyncDirectory(objectRoot);
   await fsyncDirectory(path.dirname(objectRoot));
 }
 
-async function sourceUnchanged(sourceRoot: string, digest: string): Promise<void> {
-  try {
-    await validateTree(sourceRoot);
-    if ((await pluginPackageDigest(sourceRoot)) === digest) {
-      return;
-    }
-  } catch {
-    // 下方统一给出稳定机器码。
-  }
-  throw stagingError(
-    'PLUGIN_SOURCE_CHANGED_DURING_STAGE',
-    '插件安装目录在不可变对象发布期间发生变化。',
-  );
-}
-
-async function reuseOrRecoverObject(objectRoot: string, digest: string): Promise<boolean> {
-  const sealDigest = await committedDigest(objectRoot);
-  const valid = await verifyObject(objectRoot, digest);
-  if (sealDigest !== undefined) {
-    if (sealDigest !== digest || !valid) {
+async function reuseOrRecoverObject(
+  objectRoot: string,
+  expected: InstalledObjectSealV2,
+): Promise<boolean> {
+  const observed = await committedSeal(objectRoot);
+  const valid = await verifyObject(objectRoot, observed ?? expected);
+  if (observed !== undefined) {
+    if (observed.objectDigest !== expected.objectDigest || !valid) {
       throw stagingError(
         'PLUGIN_OBJECT_PUBLISH_CONFLICT',
         '既有内容寻址插件对象与声明摘要不一致。',
@@ -302,7 +267,7 @@ async function reuseOrRecoverObject(objectRoot: string, digest: string): Promise
     return true;
   }
   if (valid) {
-    await writeSeal(objectRoot, digest);
+    await writeSeal(objectRoot, expected);
     await makeReadOnly(objectRoot);
     return true;
   }
@@ -321,47 +286,36 @@ async function reuseOrRecoverObject(objectRoot: string, digest: string): Promise
 }
 
 async function publishObject(
-  sourceRoot: string,
+  preparedRoot: string,
   objectsRoot: string,
-  digest: string,
+  prepared: PreparedInstalledObject,
   options: StageInstalledPackageOptions,
 ): Promise<string> {
-  const objectRoot = objectDirectory(objectsRoot, digest);
+  const objectRoot = objectDirectory(objectsRoot, prepared.objectDigest);
   const digestRoot = path.dirname(objectRoot);
-  const objectKey = path.basename(objectRoot);
   const lock = `${objectRoot}.lock`;
   await mkdir(digestRoot, { recursive: true });
   const release = await acquirePublicationLock(lock);
-  const stagingPrefix = `.staging-${objectKey}-`;
-  const temporary = path.join(digestRoot, `${stagingPrefix}${randomUUID()}`);
   try {
-    for (const entry of await readdir(digestRoot)) {
-      if (entry.startsWith(stagingPrefix)) {
-        // eslint-disable-next-line no-await-in-loop -- 仅持有同 digest publication lock 时清理残留。
-        await rm(path.join(digestRoot, entry), { recursive: true, force: true });
-      }
-    }
-    await sourceUnchanged(sourceRoot, digest);
-    if (await reuseOrRecoverObject(objectRoot, digest)) {
+    if (await reuseOrRecoverObject(objectRoot, prepared.seal)) {
       return path.join(objectRoot, 'package');
     }
-    const stagedPackage = path.join(temporary, 'package');
-    await copyTree(sourceRoot, stagedPackage);
-    await validateTree(stagedPackage);
-    await options.afterCopy?.(stagedPackage);
-    if ((await pluginPackageDigest(stagedPackage)) !== digest) {
-      throw stagingError('PLUGIN_SOURCE_CHANGED_DURING_STAGE', '插件复制结果与观察摘要不一致。');
+    await makeReadOnly(path.join(preparedRoot, 'package'));
+    try {
+      await makeReadOnly(path.join(preparedRoot, 'closure'));
+    } catch (error) {
+      if (errno(error) !== 'ENOENT') {
+        throw error;
+      }
     }
-    await options.afterCopiedDigest?.();
-    await sourceUnchanged(sourceRoot, digest);
-    await fsyncTree(temporary);
-    await rename(temporary, objectRoot);
+    await chmod(path.join(preparedRoot, 'RESOLUTION.json'), 0o444);
+    await fsyncTree(preparedRoot);
+    await rename(preparedRoot, objectRoot);
     await options.afterPublishBeforeSeal?.();
-    await writeSeal(objectRoot, digest);
+    await writeSeal(objectRoot, prepared.seal);
     await makeReadOnly(objectRoot);
     return path.join(objectRoot, 'package');
   } finally {
-    await rm(temporary, { recursive: true, force: true });
     await release();
   }
 }
@@ -380,10 +334,41 @@ export async function stageInstalledPackage(
     }
     throw stagingError('PLUGIN_STAGE_UNSAFE_ENTRY', String(error));
   }
-  const digest = await pluginPackageDigest(sourceRoot);
-  await options.afterSourceDigest?.();
-  const packageRoot = await publishObject(sourceRoot, objectsRoot, digest, options);
-  return Object.freeze({ directory: path.basename(sourceRoot), packageRoot, digest });
+  const target: InstalledObjectTarget = Object.freeze({
+    platform: process.platform,
+    arch: process.arch,
+    nodeVersion: process.versions.node,
+    modulesAbi: process.versions.modules,
+  });
+  const preparedRoot = path.join(objectsRoot, `.prepare-${randomUUID()}`);
+  await mkdir(preparedRoot, { recursive: true });
+  try {
+    const prepared = await prepareInstalledDependencyClosure(sourceRoot, preparedRoot, target, {
+      afterGraphCapture: options.afterSourceDigest,
+      afterCopy: options.afterCopy,
+      afterCopiedDigest: options.afterCopiedDigest,
+    });
+    const packageRoot = await publishObject(preparedRoot, objectsRoot, prepared, options);
+    return Object.freeze({
+      directory: path.basename(sourceRoot),
+      packageRoot,
+      digest: prepared.rootPackageDigest,
+    });
+  } catch (error) {
+    if (error instanceof InstalledPluginStagingError) {
+      throw error;
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    let code: InstalledPluginStagingErrorCode = 'PLUGIN_DEPENDENCY_CLOSURE_INVALID';
+    if (error instanceof SyntaxError) {
+      code = 'PLUGIN_MANIFEST_INVALID';
+    } else if (message.includes('changed while staging')) {
+      code = 'PLUGIN_SOURCE_CHANGED_DURING_STAGE';
+    }
+    throw stagingError(code, message);
+  } finally {
+    await rm(preparedRoot, { recursive: true, force: true });
+  }
 }
 
 export async function stageInstalledPackages(
