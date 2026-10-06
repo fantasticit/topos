@@ -20,11 +20,8 @@ export async function withExternalAgent(
     await openHostPluginUserScope(host);
   }
   const runtime = requested ? externalRuntimeIfOpen(host) : undefined;
-  const enabled = runtime !== undefined;
-  const flags = { ...base.promptContext?.flags, externalAgent: enabled };
-  const result = { ...base, promptContext: { ...base.promptContext, flags } };
   if (runtime === undefined) {
-    return result;
+    return base;
   }
   await runtime.ready;
   const workspace = run.session.workspace;
@@ -39,7 +36,7 @@ export async function withExternalAgent(
     signal: run.signal,
   };
   return {
-    ...result,
+    ...base,
     extensions: { ...base.extensions, [EXTERNAL_AGENT_NAMESPACE]: config },
   };
 }

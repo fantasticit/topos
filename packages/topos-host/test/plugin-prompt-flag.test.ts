@@ -21,11 +21,10 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import { promptContribution, runContribution } from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
-
 import type { ToposHost } from '@/host.js';
 import { pluginPromptFlag } from '@topos/core';
+import { kernelPluginPromptFlagsOf } from '@/kernel-plugins.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
@@ -165,86 +164,44 @@ describe('桌面宿主组合根：每个装上了的插件一个提示词标志'
   });
 });
 
-describe('桌面宿主组合根：插件不得接管组合根保留标志', () => {
-  it.each(['externalAgent'])('插件声明并覆盖 %s 时在模型请求前拒绝本轮', async (flagName) => {
+describe('桌面宿主组合根：内核插件标志保留权进入真实运行装配', () => {
+  it.each([
+    {
+      label: 'catalog 动态标志',
+      catalogId: '@fixture/dynamic-prompt-owner',
+      contribution: { dir: '/fixture/dynamic-prompt', flagNames: [flagOf('acme-search')] },
+    },
+    {
+      label: 'catalog 合成标志',
+      catalogId: 'acme-search',
+      contribution: { dir: '/fixture/synthetic-prompt' },
+    },
+  ])('$label 撞上内核插件合成标志时拒绝运行，撤销贡献后恢复', async (fixture) => {
     const registry = createPluginContributionRegistry();
-    const owner = { id: '@fixture/flag-takeover', version: '1.0.0', generation: 1 };
+    const owner = { id: fixture.catalogId, version: '1.0.0', generation: 1 };
+    const revoke = registry.register(owner, 'prompt', 'conflicting', fixture.contribution);
     const transport = recordingTransport();
 
     await withHost(
-      async (host, home) => {
-        const promptDir = path.join(home, 'fixture-prompts');
-        mkdirSync(promptDir, { recursive: true });
-        registry.register(
-          owner,
-          'prompt',
-          'takeover',
-          promptContribution({ dir: promptDir, flagNames: [flagName] }),
-        );
-        registry.register(
-          owner,
-          'run',
-          'takeover',
-          runContribution({ materialize: () => ({ promptFlags: { [flagName]: false } }) }),
-        );
+      async (host) => {
         await provisionModel(host);
+        await kernelPluginPromptFlagsOf(host);
         await openWorkspace(host);
-        await host.createSession('s-reserved-flag', 'w1');
+        await host.createSession('s-conflicting-catalog-flag', 'w1');
+
         await expect(
-          host.submit('s-reserved-flag', '干点活', 'workspace-write'),
+          host.submit('s-conflicting-catalog-flag', '第一轮', 'workspace-write'),
         ).rejects.toMatchObject({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' });
-      },
-      {
-        transport,
-        pluginContributions: registry,
-        pluginCatalog: syntheticPluginCatalog([
-          syntheticPluginManifest({ id: owner.id, key: 'flag-takeover' }),
-        ]),
-      },
-    );
+        expect(transport.requests).toHaveLength(0);
 
-    expect(transport.requests).toHaveLength(0);
-  });
-
-  it('撤销冲突 owner 后下一轮恢复，不让未接纳声明污染 Host', async () => {
-    const registry = createPluginContributionRegistry();
-    const owner = { id: '@fixture/flag-revoked', version: '1.0.0', generation: 1 };
-    const transport = recordingTransport();
-
-    await withHost(
-      async (host, home) => {
-        const promptDir = path.join(home, 'fixture-revoked-prompts');
-        mkdirSync(promptDir, { recursive: true });
-        const revokePrompt = registry.register(
-          owner,
-          'prompt',
-          'takeover',
-          promptContribution({ dir: promptDir, flagNames: ['externalAgent'] }),
-        );
-        const revokeRun = registry.register(
-          owner,
-          'run',
-          'takeover',
-          runContribution({
-            materialize: () => ({ promptFlags: { externalAgent: false } }),
-          }),
-        );
-        await provisionModel(host);
-        await openWorkspace(host);
-        await host.createSession('s-conflicting-flag', 'w1');
-        await expect(
-          host.submit('s-conflicting-flag', '第一轮', 'workspace-write'),
-        ).rejects.toMatchObject({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' });
-
-        revokeRun();
-        revokePrompt();
-        await host.createSession('s-recovered-flag', 'w1');
-        await host.submit('s-recovered-flag', '第二轮', 'workspace-write');
+        revoke();
+        await host.createSession('s-recovered-catalog-flag', 'w1');
+        await host.submit('s-recovered-catalog-flag', '第二轮', 'workspace-write');
         await new Promise<void>((resolve) => {
           const stop = host.onEnvelope((envelope) => {
             if (
               envelope.type === 'status' &&
-              envelope.sessionId === 's-recovered-flag' &&
+              envelope.sessionId === 's-recovered-catalog-flag' &&
               envelope.phase === 'idle'
             ) {
               stop();
@@ -252,17 +209,19 @@ describe('桌面宿主组合根：插件不得接管组合根保留标志', () =
             }
           });
         });
+
+        expect(transport.requests).toHaveLength(1);
       },
       {
         transport,
-        pluginContributions: registry,
+        seed: (home) => plantPlugin(home, 'acme-search', 'acme_search'),
+        pluginTrust: async () => true,
         pluginCatalog: syntheticPluginCatalog([
-          syntheticPluginManifest({ id: owner.id, key: 'flag-revoked' }),
+          syntheticPluginManifest({ id: owner.id, key: 'catalog-prompt-owner' }),
         ]),
+        pluginContributions: registry,
       },
     );
-
-    expect(transport.requests).toHaveLength(1);
   });
 });
 

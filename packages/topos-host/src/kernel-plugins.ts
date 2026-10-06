@@ -61,7 +61,7 @@ import { BRAND_NAME } from './brand.js';
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
 import { hostPromptDirs } from './user-prompt.js';
 import type { ToposHost } from './host.js';
-import { catalogPluginPromptsOf, HOST_RESERVED_PROMPT_FLAGS } from './catalog-plugin-prompts.js';
+import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 /**
  * 一次斜杠命令贡献，记在贡献者名下。
@@ -619,7 +619,7 @@ export function workspacePromptDirs(
       undefined,
       undefined,
       undefined,
-      Object.freeze({ ...HOST_RESERVED_PROMPT_FLAGS, ...promptFlagsFor(host, state) }),
+      promptFlagsFor(host, state),
       'omit',
     ).dirs,
   ];

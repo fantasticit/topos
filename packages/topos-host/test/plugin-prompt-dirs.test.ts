@@ -26,6 +26,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { ToposHost } from '@/host.js';
 import {
@@ -36,6 +37,7 @@ import {
 } from '@/kernel-plugins.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { syntheticPluginCatalog, syntheticPluginManifest } from './synthetic-plugin.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -161,6 +163,36 @@ describe('装配之后才打开的工作区：插件的提示词目录拼得进�
         expect(firstPlugin).toBeGreaterThan(lastOwn);
       },
       { seed: plantPromptPlugin, pluginTrust: async () => true },
+    );
+  });
+});
+
+describe('工作区提示词目录：内核插件标志保留权进入真实 caller 链', () => {
+  it('catalog 动态标志撞上内核插件合成标志时省略整个 catalog owner 目录', async () => {
+    const registry = createPluginContributionRegistry();
+    const owner = { id: '@fixture/catalog-prompt', version: '1.0.0', generation: 1 };
+    const catalogDir = '/fixture/catalog-prompt';
+    registry.register(owner, 'prompt', 'conflicting', {
+      dir: catalogDir,
+      flagNames: [PLUGIN_FLAG],
+    });
+
+    await withHost(
+      async (host) => {
+        await kernelPluginPromptFlagsOf(host);
+        const assembled = workspacePromptDirs(host, 'w-collision').map((one) => one.dir);
+
+        expect(pluginDirsOf(host).length).toBeGreaterThan(0);
+        expect(assembled).not.toContain(catalogDir);
+      },
+      {
+        seed: plantPromptPlugin,
+        pluginTrust: async () => true,
+        pluginCatalog: syntheticPluginCatalog([
+          syntheticPluginManifest({ id: owner.id, key: 'catalog-prompt' }),
+        ]),
+        pluginContributions: registry,
+      },
     );
   });
 });

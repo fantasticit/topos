@@ -36,6 +36,7 @@ beforeAll(async () => {
       '@topos/plugin-artifact',
       '@topos/plugin-automation',
       '@topos/plugin-context',
+      '@topos/plugin-external-agent',
       '@topos/plugin-memory',
       '@topos/plugin-skill',
       '@topos/plugin-subagent',
@@ -141,7 +142,7 @@ async function toolsSeenByModel(
 }
 
 /** 用真实 Host 组合根跑一次空插件目录，排除任何静态回退。 */
-async function toolsSeenWithoutPluginCatalog(): Promise<readonly string[]> {
+async function requestSeenWithoutPluginCatalog(): Promise<TransportRequest | undefined> {
   const transport = recordingTransport();
   await withHost(
     async (host) => {
@@ -164,7 +165,7 @@ async function toolsSeenWithoutPluginCatalog(): Promise<readonly string[]> {
       pluginContributions: createPluginContributionRegistry(),
     },
   );
-  return (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
+  return transport.requests[0];
 }
 
 /**
@@ -180,12 +181,53 @@ async function systemSeenByModel(before?: (host: ToposHost) => Promise<void>): P
 }
 
 describe('盘上那份能力块偏好真的进装配', () => {
+  it('External Agent owner 的工具与提示词只随真实 catalog 启停', async () => {
+    const active = await requestSeenByModel();
+    const activeMessages = JSON.stringify(active?.messages ?? []);
+    const promptToolNames = [
+      'external_agent_list',
+      'external_agent_dispatch',
+      'external_agent_cancel',
+    ];
+
+    expect((active?.tools ?? []).map((tool) => tool.name)).toContain('external_agent_list');
+    for (const name of promptToolNames) {
+      expect(activeMessages).toContain(name);
+    }
+
+    const disabled = await requestSeenByModel(async (host) => {
+      await writeDisabledCapabilities(host.process.docs, new Set(['external-agent']));
+    });
+    const disabledMessages = JSON.stringify(disabled?.messages ?? []);
+
+    expect((disabled?.tools ?? []).map((tool) => tool.name)).not.toContain('external_agent_list');
+    for (const name of promptToolNames) {
+      expect(disabledMessages).not.toContain(name);
+    }
+  });
+
+  it('External Agent catalog 缺席时 Host 不静态回填 owner 工具或提示词', async () => {
+    const request = await requestSeenWithoutPluginCatalog();
+    const messages = JSON.stringify(request?.messages ?? []);
+
+    expect(request).toBeDefined();
+    expect((request?.tools ?? []).map((tool) => tool.name)).not.toContain('external_agent_list');
+    for (const name of [
+      'external_agent_list',
+      'external_agent_dispatch',
+      'external_agent_cancel',
+    ]) {
+      expect(messages).not.toContain(name);
+    }
+  });
+
   it('Context owner 启用时把回读工具交给真实 Host 运行', async () => {
     expect(await toolsSeenByModel()).toContain('blob_read');
   });
 
   it('Context owner 缺席时 Host 没有静态回退复活回读工具', async () => {
-    expect(await toolsSeenWithoutPluginCatalog()).not.toContain('blob_read');
+    const request = await requestSeenWithoutPluginCatalog();
+    expect((request?.tools ?? []).map((tool) => tool.name)).not.toContain('blob_read');
   });
 
   it('Workflow owner 从工作区物化 source，workflow_list 结果进入模型历史', async () => {

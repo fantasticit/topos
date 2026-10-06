@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { AGENT_PRE_STEP, type SessionEvent, type SessionLog } from '@topos/core';
 import type { AgentExtensionContext } from '@topos/core/extension';
@@ -160,5 +160,12 @@ describe('外部 Agent 提示词节', () => {
     // 目录必须真的在包里，否则装配时这一节静默为空。
     await expect(access(declared.dir)).resolves.toBe(undefined);
     expect(path.basename(declared.dir)).toBe('prompts');
+  });
+
+  it('提示词节只依赖 owner 的通用 catalog 标志', async () => {
+    const source = await readFile(path.join(EXTERNAL_PROMPTS_DIR, '75-external-agent.md'), 'utf8');
+    const flag = /^when:\s*(.+)$/mu.exec(source)?.[1];
+
+    expect(flag).toBe('plugin.topos_plugin_external_agent');
   });
 });

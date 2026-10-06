@@ -34,9 +34,7 @@ interface CatalogPromptProjection {
 
 const retainedFlagOwners = new WeakMap<ToposHost, Map<string, string>>();
 
-export const HOST_RESERVED_PROMPT_FLAGS: Readonly<Record<string, boolean>> = Object.freeze({
-  externalAgent: false,
-});
+const NO_RESERVED_PROMPT_FLAGS: Readonly<Record<string, boolean>> = Object.freeze({});
 
 function declaredFlagsOf(
   host: ToposHost,
@@ -88,7 +86,7 @@ export function catalogPluginPromptsOf(
   enabledPluginIds: ReadonlySet<string> = activePluginIds(host),
   contributions: PluginContributionRegistry | undefined = host.pluginContributions,
   availablePluginIds: ReadonlySet<string> = activePluginIds(host),
-  reservedFlags: Readonly<Record<string, boolean>> = HOST_RESERVED_PROMPT_FLAGS,
+  reservedFlags: Readonly<Record<string, boolean>> = NO_RESERVED_PROMPT_FLAGS,
   reservedConflict: 'throw' | 'omit' = 'throw',
 ): CatalogPromptProjection {
   const active = availablePluginIds;

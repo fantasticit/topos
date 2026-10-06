@@ -108,25 +108,28 @@ describe('插件提示词目录投影', () => {
     });
   });
 
-  it('组合根保留名的未接纳声明不得在 owner 撤销后残留', () => {
+  it('调用方保留名的未接纳声明不得在 owner 撤销后残留', () => {
     const registry = createPluginContributionRegistry();
     const plugin = { id: '@fixture/conflicting', version: '1.0.0', generation: 1 };
     const revoke = registry.register(plugin, 'prompt', 'conflicting', {
       dir: '/fixture/conflicting',
-      flagNames: ['externalAgent'],
+      flagNames: ['platformFlag'],
     });
+    const reserved = Object.freeze({ platformFlag: false });
     const host = { pluginContributions: registry } as unknown as ToposHost;
     installPluginCatalog(
       host,
       syntheticPluginCatalog([syntheticPluginManifest({ id: plugin.id, key: 'conflicting' })]),
     );
 
-    expect(() => catalogPluginPromptsOf(host)).toThrow(
+    expect(() => catalogPluginPromptsOf(host, undefined, undefined, undefined, reserved)).toThrow(
       expect.objectContaining({ code: 'PLUGIN_PROMPT_FLAG_OWNER_CONFLICT' }),
     );
     revoke();
 
-    expect(catalogPluginPromptsOf(host, new Set()).flags).not.toHaveProperty('externalAgent');
+    expect(
+      catalogPluginPromptsOf(host, new Set(), undefined, undefined, reserved).flags,
+    ).not.toHaveProperty('platformFlag');
   });
 
   it('catalog 不可用 owner 的非法声明不影响活动 owner', () => {

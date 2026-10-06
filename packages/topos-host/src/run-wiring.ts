@@ -50,7 +50,7 @@ import {
 import { createNodeMemoryPersistence } from '@topos/plugin-memory/node';
 import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import { withExternalAgent } from './external-agent-wiring.js';
-import { catalogPluginPromptsOf, HOST_RESERVED_PROMPT_FLAGS } from './catalog-plugin-prompts.js';
+import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 import {
   assertNoReservedPluginPromptFlags,
@@ -470,13 +470,9 @@ function promptFlagsOf(
   catalogFlags: Readonly<Record<string, boolean>>,
   runFlags: Readonly<Record<string, boolean>>,
 ): Record<string, boolean> {
-  const reservedFlags = {
-    ...HOST_RESERVED_PROMPT_FLAGS,
-    ...pluginFlags,
-  };
-  assertNoReservedPluginPromptFlags(catalogFlags, reservedFlags);
+  assertNoReservedPluginPromptFlags(catalogFlags, pluginFlags);
   return {
-    ...reservedFlags,
+    ...pluginFlags,
     ...catalogFlags,
     // 动态值只能由声明该标志的插件 owner 物化；平台只负责把结果并入本轮提示词。
     ...runFlags,
@@ -622,7 +618,7 @@ async function pluginWiringOf(
           facts.enabledPluginIds,
           contributions,
           new Set(facts.pluginGeneration.plugins.map((plugin) => plugin.id)),
-          Object.freeze({ ...HOST_RESERVED_PROMPT_FLAGS, ...pluginFlags }),
+          pluginFlags,
         ).flags,
         pluginRun.promptFlags,
       ),
