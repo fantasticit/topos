@@ -117,6 +117,12 @@
 - [ ] 3.11e 禁止 installed manifest 单凭自报创建 legacy claim；只接受发行签名 catalog 或会话/备份携带的可验证 ownership proof，fresh import 先合并 proof 再解析事件/发现插件，未知无 proof 类型 fail-closed。
 - [ ] 3.11d 为冻结 tool call/result 的裸 legacy tool id 持久化 append-only toolId→owner/presentation-compat digest tombstone（core 工具记 platform owner）；卸载后不得由另一插件复用，晚导入只接受原 owner capsule。
 - [ ] 3.11c 改造 session fork/import：建立完整 parent→child seq mapping，重绑定 receipt identity，并重基准化 receipt/内联 generic projection 中所有 seq-bearing 字段（至少 replace.replacesThroughSeq）；必要时重算新 extension digest，冻结插件 event value bytes 不改；用 compaction replace 对照验证模型历史与 mask boundary 等价。
+  - [x] Fork 首批重基准已落地：一次建立完整 parent→child 映射，重绑已有 tool presentation
+        `targetSeq`/`pendingSeq`，拒绝截断 staged batch 与映射缺口；`compaction.summary`
+        的 `replacesThroughSeq` 已按同一映射重写，真实 `forkSession` 对照保证模型历史等价且
+        mask boundary 从父序号 3 重基准为子序号 4。保留未完成：通用 model/UI receipt
+        identity、内联 generic projection/digest cascade、import 共用路径。变异为“保留父边界”时精确红
+        3 条，已逐字节还原。
 - [ ] 3.11f 按 `diagnostics/external-agent-cli-replay-materialization.md` 完成受信 ownership/compat receipt 管线；六片必须按顺序单独提交，禁止用当前 generation 在线 projector 作为过渡实现。
   - [ ] R1 Core：闭合 model/UI 判定与 receipt schema；统一 canonical target digest、索引、pending/冲突、derive/replay 与 fork/import 重基准化；用 synthetic 事件完成 Red→Green→Wire 与变异，不改 External/CLI/Host/runtime。
   - [ ] R2 Contract/Runtime：实现只复制事件字段的声明式 compat DSL 与纯解释器；own-property JSON Pointer、显式 `none`、规则穷尽、资源上限与 fabricated-string 防线全部 fail-closed。
