@@ -11,6 +11,7 @@ import {
   createPluginContributionRegistry,
   type PluginRuntimeCatalogEntry,
 } from '@topos/plugin-runtime';
+import { createProcessGrantLedger } from '@topos/plugin-node-api/node';
 
 import {
   hostPluginProcessAccessProvider,
@@ -19,7 +20,6 @@ import {
 } from '@/host-process-policy-wire.js';
 import { processDeploymentCeilingOf } from '@/local-process-deployment.js';
 import { createDesktopHost } from '@/main.js';
-import { createProcessGrantLedger } from '@/process-grant-ledger.js';
 
 import { tempHome } from './support.js';
 

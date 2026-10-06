@@ -2,10 +2,10 @@ import { isAbsolute } from 'node:path';
 
 import { parseProcessPermissionsV1, type ProcessSha256Digest } from '@topos/plugin-contract';
 import { createNodeProcessSupervisor } from '@topos/plugin-node-api/node';
+import type { ProcessDeploymentCeilingV1 } from '@topos/plugin-node-api/node';
 import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import type { HostProcessPolicyOptions } from './host-process-policy-wire.js';
-import type { ProcessDeploymentCeilingV1 } from './process-policy-broker.js';
 
 function objectOf(value: unknown, name: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {

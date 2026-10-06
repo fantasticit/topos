@@ -97,13 +97,13 @@ async function systemExecutable(
           input.request.commandNames.flatMap((name) => pathCandidates(input.pathValue, name)),
         );
   if (resolved === undefined || !path.isAbsolute(resolved)) {
-    throw new Error('system executable 无法由 Host 解析。');
+    throw new Error('system executable 无法由组合根解析。');
   }
   await assertExecutableFile(resolved);
   return { source: 'system', path: resolved, sha256: digestOf(await readFile(resolved)) };
 }
 
-export function createHostProcessExecutableResolver(): ProcessExecutableResolver {
+export function createNodeProcessExecutableResolver(): ProcessExecutableResolver {
   return {
     resolve: (input) =>
       input.request.source === 'packaged' ? packagedExecutable(input) : systemExecutable(input),

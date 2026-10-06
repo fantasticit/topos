@@ -364,3 +364,16 @@ manifest、deployment、grant 与 executable 复核通过后调用该闭包，�
 executable resolver 的实现文件仍位于 Host 包；下一片需把三者迁到 Node 平台实现入口，并由 CLI 用自己的
 DocStore/catalog/deployment profile 具体化同一组合，在真实 CLI command Wire 成立后再退役 fallback。发行
 ceiling 与 executable grant 仍保持空集合，本片没有修改 distribution policy。
+
+### 9.5 ledger、broker 与 executable resolver 的平台归属
+
+严格授权决策、DocStore grant ledger 与 Node executable resolver 的实现及镜像测试已从 Host 迁入
+`@topos/plugin-node-api/node`。三者不 import Host、CLI、Runtime catalog 或任何消费插件类型；catalog、deployment
+ceiling、DocStore、PATH 与 backend 仍由组合根注入。Host 源码门禁要求原三份实现文件消失，且禁止通过相对
+路径重新引入同名模块；Host 现在只从 node 平台入口取通用实现并具体化桌面策略。
+
+CLI 已依赖同一 node 平台入口，后续可以用自己的 DocStore/catalog/deployment profile 具体化同一实现；本片没有
+在 CLI 创建 ledger、resolver 或 backend，缺省 provider 仍是零 grant/零 ceiling 的默认拒绝。External standalone
+fallback、发行权限与 Runtime installed 路径均未改动。剩余平台所有权是 `host-process-policy.ts` 内的 active handle
+registry/launch orchestration；下一片若要让 CLI 真正复用完整 broker，应把该 lifecycle policy 也迁到 node 平台入口，
+再由两个组合根分别注入作用域与环境事实。

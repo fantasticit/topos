@@ -8,7 +8,7 @@ import type {
   ProcessSignalV1,
 } from '@topos/plugin-contract';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
-import type { PluginDataScopeIdentity, PluginIdentity } from '@topos/plugin-node-api';
+import type { PluginDataScopeIdentity, PluginIdentity } from '../index.js';
 
 export interface ProcessAuthorizationCatalogEntryV1 {
   readonly manifest: ToposPluginManifest;

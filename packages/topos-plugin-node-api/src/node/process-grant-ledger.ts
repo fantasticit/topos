@@ -8,6 +8,7 @@ import type {
   ProcessGrantIdentityV1,
 } from './process-policy-broker.js';
 
+/** 两个组合根共用的持久授权账本键。 */
 export const PROCESS_GRANT_LEDGER_KEY = 'users/plugin-native-grants.json';
 
 interface ProcessGrantLedgerDocumentV1 {

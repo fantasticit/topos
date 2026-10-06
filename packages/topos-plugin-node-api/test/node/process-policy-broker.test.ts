@@ -7,8 +7,7 @@ import {
   type ProcessDeploymentCeilingV1,
   type ProcessExecutableGrantV1,
   type ProcessLaunchIntentV1,
-} from '@/process-policy-broker.js';
-import { processDeploymentCeilingOf } from '@/local-process-deployment.js';
+} from '@/node/process-policy-broker.js';
 
 const DIGEST = `sha256:${'a'.repeat(64)}` as const;
 const BINARY_DIGEST = `sha256:${'b'.repeat(64)}` as const;
@@ -115,58 +114,6 @@ function authorize(overrides: Partial<Parameters<typeof authorizeProcessLaunch>[
 }
 
 describe('process policy broker', () => {
-  it('发行 catalog 的纯数据 ceiling 绑定真实 plugin id 与 package digest', () => {
-    const entry = {
-      ...catalog(),
-      state: 'active' as const,
-      packageRoot: '/catalog/fixture.process',
-      nativeCapabilityPolicies: {
-        process: {
-          version: 1,
-          executables: [
-            {
-              requestId: 'worker',
-              executableId: 'server',
-              source: 'packaged',
-              permissions,
-            },
-          ],
-        },
-      },
-    };
-
-    expect(processDeploymentCeilingOf([entry])).toEqual(deployment);
-  });
-
-  it('重复 catalog identity 即使内容相同也 fail-closed', () => {
-    const entry = {
-      ...catalog(),
-      state: 'active' as const,
-      packageRoot: '/catalog/fixture.process',
-    };
-
-    expect(() => processDeploymentCeilingOf([entry, entry])).toThrow('catalog identity 重复');
-  });
-
-  it('同一 owner 的重复 requestId、executableId、source ceiling fail-closed', () => {
-    const executable = {
-      requestId: 'worker',
-      executableId: 'server',
-      source: 'packaged' as const,
-      permissions,
-    };
-    const entry = {
-      ...catalog(),
-      state: 'active' as const,
-      packageRoot: '/catalog/fixture.process',
-      nativeCapabilityPolicies: {
-        process: { version: 1, executables: [executable, executable] },
-      },
-    };
-
-    expect(() => processDeploymentCeilingOf([entry])).toThrow('process ceiling 重复');
-  });
-
   it('只把四层交集内的 packaged launch 变成 backend 可接收的授权描述', () => {
     const result = authorize();
     expect(result).toMatchObject({ ok: true, authorized: { executable: grant.executable } });

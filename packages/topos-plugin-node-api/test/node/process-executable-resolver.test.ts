@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { ProcessExecutableRequestV1 } from '@topos/plugin-contract';
 
-import { createHostProcessExecutableResolver } from '@/process-executable-resolver.js';
-import type { ProcessExecutableGrantV1 } from '@/process-policy-broker.js';
+import { createNodeProcessExecutableResolver } from '@/node/process-executable-resolver.js';
+import type { ProcessExecutableGrantV1 } from '@/node/process-policy-broker.js';
 
 const sha256 = (bytes: string) =>
   `sha256:${createHash('sha256').update(bytes).digest('hex')}` as const;
@@ -38,7 +38,7 @@ function grant(executable: ProcessExecutableGrantV1['executable']): ProcessExecu
   };
 }
 
-describe('Host process executable resolver', () => {
+describe('Node process executable resolver', () => {
   it('packaged executable 每次按真实字节复算摘要并拒绝路径中的 symlink', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'topos-process-package-'));
     await mkdir(path.join(root, 'bin'));
@@ -51,7 +51,7 @@ describe('Host process executable resolver', () => {
       sha256: sha256('first'),
       permissions,
     } satisfies ProcessExecutableRequestV1;
-    const resolver = createHostProcessExecutableResolver();
+    const resolver = createNodeProcessExecutableResolver();
     expect(
       await resolver.resolve({
         packageRoot: root,
@@ -95,7 +95,7 @@ describe('Host process executable resolver', () => {
       commandNames: ['fixture-server'],
       permissions,
     } satisfies ProcessExecutableRequestV1;
-    const resolver = createHostProcessExecutableResolver();
+    const resolver = createNodeProcessExecutableResolver();
     const firstPath = await realpath(path.join(first, 'fixture-server'));
     const secondPath = await realpath(path.join(second, 'fixture-server'));
     const expectedGrant = grant({

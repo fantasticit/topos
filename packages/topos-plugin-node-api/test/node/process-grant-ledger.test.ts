@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { DocKey, DocStore } from '@topos/core';
 
-import { createProcessGrantLedger, PROCESS_GRANT_LEDGER_KEY } from '@/process-grant-ledger.js';
-import type { ProcessExecutableGrantV1 } from '@/process-policy-broker.js';
+import { createProcessGrantLedger, PROCESS_GRANT_LEDGER_KEY } from '@/node/process-grant-ledger.js';
+import type { ProcessExecutableGrantV1 } from '@/node/process-policy-broker.js';
 
 function memoryDocs(): DocStore {
   const entries = new Map<DocKey, string>();

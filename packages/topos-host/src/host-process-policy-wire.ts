@@ -5,6 +5,13 @@ import type {
   PluginProcessAccessProvider,
 } from '@topos/plugin-node-api';
 import { createPluginProcessAccessProvider } from '@topos/plugin-node-api';
+import {
+  createNodeProcessExecutableResolver,
+  createProcessGrantLedger,
+  type ProcessDeploymentCeilingV1,
+  type ProcessExecutableResolver,
+  type ProcessGrantIdentityV1,
+} from '@topos/plugin-node-api/node';
 import { createScopeEpoch } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
@@ -16,15 +23,6 @@ import {
   type HostProcessLaunchResultV1,
 } from './host-process-policy.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
-import {
-  createHostProcessExecutableResolver,
-  type ProcessExecutableResolver,
-} from './process-executable-resolver.js';
-import { createProcessGrantLedger } from './process-grant-ledger.js';
-import type {
-  ProcessDeploymentCeilingV1,
-  ProcessGrantIdentityV1,
-} from './process-policy-broker.js';
 
 export interface HostProcessPolicyOptions {
   readonly backend: HostProcessBackendPort;
@@ -46,7 +44,7 @@ const policies = new WeakMap<ToposHost, InstalledHostProcessPolicy>();
 export function installHostProcessPolicy(host: ToposHost, options: HostProcessPolicyOptions): void {
   const policy = createHostProcessPolicy({
     ledger: createProcessGrantLedger(host.process.docs, options.now),
-    resolver: options.resolver ?? createHostProcessExecutableResolver(),
+    resolver: options.resolver ?? createNodeProcessExecutableResolver(),
     backend: options.backend,
     deployment: options.deployment,
     pathValue: host.env.PATH,

@@ -5,18 +5,17 @@ import type {
   PluginProcessLaunch,
   ProcessLaunch,
 } from '@topos/plugin-node-api';
-import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
-
-import type { ProcessGrantLedger } from './process-grant-ledger.js';
-import type { ProcessExecutableResolver } from './process-executable-resolver.js';
 import {
   authorizeProcessLaunch,
   type ProcessAuthorizationResultV1,
   type ProcessDeploymentCeilingV1,
   type ProcessExecutableGrantV1,
+  type ProcessExecutableResolver,
   type ProcessGrantIdentityV1,
+  type ProcessGrantLedger,
   type ProcessLaunchIntentV1,
-} from './process-policy-broker.js';
+} from '@topos/plugin-node-api/node';
+import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 type AuthorizedLaunchV1 = Extract<
   ProcessAuthorizationResultV1,
@@ -45,7 +44,7 @@ function identityKey(identity: PluginIdentity): string {
   return `${identity.id}\0${identity.version}\0${String(identity.generation)}`;
 }
 
-function grantKey(identity: import('./process-policy-broker.js').ProcessGrantIdentityV1): string {
+function grantKey(identity: ProcessGrantIdentityV1): string {
   return `${identity.plugin.id}\0${identity.plugin.packageDigest}\0${identity.requestId}\0${identity.executableId}`;
 }
 
@@ -143,7 +142,7 @@ class ActiveProcessRegistry {
 
 export interface HostProcessPolicy {
   launch(request: HostProcessLaunchRequestV1): Promise<HostProcessLaunchResultV1>;
-  revoke(identity: import('./process-policy-broker.js').ProcessGrantIdentityV1): Promise<void>;
+  revoke(identity: ProcessGrantIdentityV1): Promise<void>;
   dispose(): Promise<void>;
 }
 
