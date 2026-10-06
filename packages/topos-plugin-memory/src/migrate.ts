@@ -1,6 +1,7 @@
 import type { PluginMigrationPlan, ToposPluginMigrationModule } from '@topos/plugin-node-api';
 
 import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
+import { decodeMemorySettings } from './settings.js';
 
 const SOURCE_ID = 'legacy-model-bindings';
 const PROFILES_SELECTOR = '/models/profiles';
@@ -70,8 +71,10 @@ export function migrate(
   const legacySettings = selectedSourceOf(input, LEGACY_SETTINGS_SOURCE_ID);
   const ownerSettings = selectedSourceOf(input, OWNER_SETTINGS_SOURCE_ID);
   const legacyProposalFormation = legacySettings[LEGACY_PROPOSAL_FORMATION_SELECTOR];
-  const shouldClaimLegacySetting =
-    !Object.hasOwn(ownerSettings, '') && typeof legacyProposalFormation === 'boolean';
+  const ownerValue = Object.hasOwn(ownerSettings, '') ? ownerSettings[''] : undefined;
+  const decodedOwner = decodeMemorySettings(ownerValue);
+  const recoverableLegacy = typeof legacyProposalFormation === 'boolean';
+  const shouldClaimLegacySetting = decodedOwner === null && recoverableLegacy;
   const settingsWrites = shouldClaimLegacySetting
     ? [
         {
@@ -80,7 +83,10 @@ export function migrate(
         },
       ]
     : [];
-  const cleanup = Object.hasOwn(legacySettings, LEGACY_PROPOSAL_FORMATION_SELECTOR)
+  const canCleanupLegacy =
+    Object.hasOwn(legacySettings, LEGACY_PROPOSAL_FORMATION_SELECTOR) &&
+    (decodedOwner !== null || recoverableLegacy);
+  const cleanup = canCleanupLegacy
     ? [{ sourceId: LEGACY_SETTINGS_SOURCE_ID, selector: LEGACY_PROPOSAL_FORMATION_SELECTOR }]
     : [];
   return Object.freeze({

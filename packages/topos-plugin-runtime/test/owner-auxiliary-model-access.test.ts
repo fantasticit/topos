@@ -58,18 +58,88 @@ async function activateRun(
   slots: readonly string[],
   materialize: Parameters<typeof runContribution>[0]['materialize'],
   prepare?: Parameters<typeof runContribution>[0]['prepare'],
+  auxiliaryModelSlots: readonly string[] = slots,
 ): Promise<void> {
   registry.beginActivation(plugin, manifest(plugin.id, slots));
   registry.register(
     plugin,
     'run',
     'main',
-    runContribution({ materialize, ...(prepare === undefined ? {} : { prepare }) }),
+    runContribution({
+      materialize,
+      auxiliaryModelSlots,
+      ...(prepare === undefined ? {} : { prepare }),
+    }),
   );
   await registry.completeActivation(plugin);
 }
 
 describe('owner-scoped 辅助模型调用面', () => {
+  it('同一 owner 的每条 run contribution 只能访问自己显式消费的槽', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/shared-owner', version: '1.0.0', generation: 1 };
+    const seen = new Map<string, PluginAuxiliaryModelAccess | undefined>();
+    const prepared = new Map<string, PluginAuxiliaryModelAccess | undefined>();
+    registry.beginActivation(plugin, manifest(plugin.id, ['shared.first', 'shared.second']));
+    for (const [id, key] of [
+      ['first', 'shared.first'],
+      ['second', 'shared.second'],
+    ] as const) {
+      registry.register(
+        plugin,
+        'run',
+        id,
+        runContribution({
+          auxiliaryModelSlots: [key],
+          materialize({ auxiliaryModels }) {
+            seen.set(id, auxiliaryModels);
+            return {};
+          },
+          prepare({ auxiliaryModels }) {
+            prepared.set(id, auxiliaryModels);
+            return undefined;
+          },
+        }),
+      );
+    }
+    await registry.completeActivation(plugin);
+    const embedding = vi.fn((key: string) => ({
+      id: key,
+      embed: async (texts: readonly string[]) => texts.map(() => [1]),
+    }));
+    const access = {
+      resolve: vi.fn(),
+      embedding,
+      completePrompt: vi.fn(() => undefined),
+    } satisfies AuxiliaryModelBindingAccess;
+
+    await materializePluginRunContributions(registry, runContext(), undefined, access);
+
+    expect(seen.get('first')?.embedding('shared.second')).toBeUndefined();
+    expect(seen.get('second')?.embedding('shared.first')).toBeUndefined();
+    expect(embedding).not.toHaveBeenCalled();
+    expect(seen.get('first')?.embedding('shared.first')?.id).toBe('shared.first');
+    expect(seen.get('second')?.embedding('shared.second')?.id).toBe('shared.second');
+    expect(embedding.mock.calls.map(([key]) => key)).toEqual(['shared.first', 'shared.second']);
+
+    embedding.mockClear();
+    await planPluginRunPreparations(
+      registry,
+      {
+        ...runContext(),
+        sessionId: 's1',
+        environment: {},
+        input: async () => ({ outcome: 'unavailable' }),
+        signal: new AbortController().signal,
+      },
+      undefined,
+      access,
+    );
+    expect(prepared.get('first')?.embedding('shared.second')).toBeUndefined();
+    expect(prepared.get('second')?.embedding('shared.first')).toBeUndefined();
+    expect(embedding).not.toHaveBeenCalled();
+  });
+
   it('两个插件各自只看见 manifest 声明槽，运行时 facade 不泄漏 resolve 或密钥', async () => {
     const registry = createPluginContributionRegistry();
     const first = { id: '@fixture/first', version: '1.0.0', generation: 1 };

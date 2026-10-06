@@ -13,13 +13,19 @@ function ownerSlotKeys(
   registry: PluginContributionRegistry,
   record: OwnedPluginContribution,
 ): ReadonlySet<string> {
+  const contribution = record.value as Readonly<Record<string, unknown>>;
+  const declared = new Set(
+    Array.isArray(contribution.auxiliaryModelSlots)
+      ? contribution.auxiliaryModelSlots.filter((key): key is string => typeof key === 'string')
+      : [],
+  );
   return new Set(
     (registry.manifestOf(record.plugin)?.capability.modelSlots ?? []).flatMap((slot) => {
       if (typeof slot !== 'object' || slot === null || Array.isArray(slot)) {
         return [];
       }
       const key = (slot as Readonly<Record<string, unknown>>).key;
-      return typeof key === 'string' ? [key] : [];
+      return typeof key === 'string' && declared.has(key) ? [key] : [];
     }),
   );
 }
@@ -53,7 +59,7 @@ function guardPromptCompletion(
   };
 }
 
-/** 由不可伪造的 contribution owner 身份裁剪；插件不能自报 owner 或槽集合。 */
+/** 由不可伪造的 owner 与当前 run contribution 的显式消费声明共同裁剪。 */
 export function ownerAuxiliaryModelAccess(
   registry: PluginContributionRegistry,
   record: OwnedPluginContribution,

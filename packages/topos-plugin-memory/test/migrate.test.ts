@@ -91,12 +91,12 @@ describe('旧记忆候选设置迁移', () => {
     ).toEqual([{ sourceId: 'legacy-memory-settings', selector: '/memoryProposals' }]);
   });
 
-  it.each([false, 'broken'])('owner 设置已有 %p 时旧值不得覆盖', (current) => {
+  it('合法 owner 设置优先于旧值', () => {
     const plan = migrate({
       sources: {
         'legacy-memory-settings': { '/memoryProposals': true },
         'memory-owner-settings': {
-          '': { version: 1, proposalFormation: current },
+          '': { version: 1, proposalFormation: false },
         },
       },
     });
@@ -110,6 +110,43 @@ describe('旧记忆候选设置迁移', () => {
     expect(plan.cleanup).toEqual([
       { sourceId: 'legacy-memory-settings', selector: '/memoryProposals' },
     ]);
+  });
+
+  it('非法 owner 设置由合法旧值重建后才 cleanup', () => {
+    const plan = migrate({
+      sources: {
+        'legacy-memory-settings': { '/memoryProposals': true },
+        'memory-owner-settings': {
+          '': { version: 1, proposalFormation: 'broken' },
+        },
+      },
+    });
+
+    expect(plan.writes).toContainEqual({
+      target: { locator: 'doc:plugin-settings/memory.json', selector: '' },
+      value: { version: 1, proposalFormation: true },
+    });
+    expect(plan.cleanup).toEqual([
+      { sourceId: 'legacy-memory-settings', selector: '/memoryProposals' },
+    ]);
+  });
+
+  it('owner 与旧值均不可恢复时保留旧 selector', () => {
+    const plan = migrate({
+      sources: {
+        'legacy-memory-settings': { '/memoryProposals': 'broken' },
+        'memory-owner-settings': {
+          '': { version: 1, proposalFormation: 'broken' },
+        },
+      },
+    });
+
+    expect(plan.writes).not.toContainEqual(
+      expect.objectContaining({
+        target: expect.objectContaining({ locator: 'doc:plugin-settings/memory.json' }),
+      }),
+    );
+    expect(plan.cleanup).toEqual([]);
   });
 
   it('计划把创建私有目标与 cleanup 交给通用协调器，不伪造旧配置兼容层', () => {
