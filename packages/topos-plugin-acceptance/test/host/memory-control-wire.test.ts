@@ -20,6 +20,8 @@ const METHODS = [
   'memory.proposals.list',
   'memory.proposals.accept',
   'memory.proposals.reject',
+  'memory.settings.get',
+  'memory.settings.update',
 ] as const;
 
 let plugins: OfficialPluginRuntimeFixture;
@@ -96,7 +98,7 @@ function proposal(id: string, text: string, at: number): string {
 }
 
 describe('Memory 插件控制面装配', () => {
-  it('九个控制方法经真实目录和 plugin.call 兑现，旧路由全部拒绝', async () => {
+  it('十一个控制方法经真实目录和 plugin.call 兑现，旧路由全部拒绝', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const workspace = await host.workspaceOf('w1');
@@ -204,6 +206,19 @@ describe('Memory 插件控制面装配', () => {
       expect(
         resultOf(await pluginCall(host, 'memory.proposals.reject', { id: 'reject-me' }, 'reject')),
       ).toMatchObject({ id: 'reject-me', status: 'rejected' });
+      expect(resultOf(await pluginCall(host, 'memory.settings.get', {}, 'settings-get'))).toEqual({
+        proposalFormation: false,
+      });
+      expect(
+        resultOf(
+          await pluginCall(
+            host,
+            'memory.settings.update',
+            { proposalFormation: true },
+            'settings-update',
+          ),
+        ),
+      ).toEqual({ proposalFormation: true });
 
       for (const method of METHODS) {
         const legacyReply = await dispatchControl(host, {

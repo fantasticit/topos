@@ -16,7 +16,9 @@ afterEach(async () => {
 });
 
 const context = Object.freeze({
-  workspace: {} as WorkspaceContext,
+  workspace: {
+    process: { docs: { read: async () => null } },
+  } as unknown as WorkspaceContext,
   experts: {} as ExpertSource,
   expertPackages: [],
   model: {},

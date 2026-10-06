@@ -90,7 +90,7 @@ function waitForIdle(
   return { completion, stop: release };
 }
 
-async function limitTokensOf(host: ToposHost, sessionId: string): Promise<number> {
+async function limitTokensOf(host: ToposHost, sessionId: string): Promise<number | undefined> {
   const workspace = await host.workspaceOf(WORKSPACE_ID);
   const records = await openSessionLog({ store: workspace.events, sessionId }).records();
   const event = records
@@ -101,7 +101,7 @@ async function limitTokensOf(host: ToposHost, sessionId: string): Promise<number
         record.value.type === 'extension' && record.value.extType === MEMORY_CONTEXT_EVENT,
     )?.value;
   if (event?.type !== 'extension' || event.extType !== MEMORY_CONTEXT_EVENT) {
-    throw new Error('持久会话日志中没有 Memory 上下文事件。');
+    return undefined;
   }
   const budget = event.payload.budget;
   if (
@@ -118,9 +118,9 @@ async function limitTokensOf(host: ToposHost, sessionId: string): Promise<number
 async function runWithContextWindow(
   contextWindow: number | undefined,
   contributions: PluginContributionRegistry = plugins.host.registry,
-): Promise<number> {
+): Promise<number | undefined> {
   const sessionId = contextWindow === undefined ? 'memory-window-unknown' : 'memory-window-known';
-  let limitTokens = -1;
+  let limitTokens: number | undefined;
   await platformWithHost(
     async (host) => {
       await host.upsertModel(
@@ -165,6 +165,8 @@ describe('Memory 模型窗口经真实桌面宿主目录接线', () => {
   });
 
   it('Memory owner 的 run contribution 缺席时，Host 不得静态复活 20K 窗口', async () => {
-    expect(await runWithContextWindow(20_000, withoutMemoryRun(plugins.host.registry))).toBe(1_024);
+    expect(
+      await runWithContextWindow(20_000, withoutMemoryRun(plugins.host.registry)),
+    ).toBeUndefined();
   });
 });
