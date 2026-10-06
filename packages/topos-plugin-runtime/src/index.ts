@@ -69,6 +69,19 @@ export {
   type RejectedPluginCandidate,
 } from './installed-discovery.js';
 export {
+  createInstalledPluginLifecycle,
+  InstalledLifecycleError,
+  type InstalledLifecycleApproveRequest,
+  type InstalledLifecycleOptions,
+  type InstalledLifecycleObjectReference,
+  type InstalledLifecyclePersistence,
+  type InstalledLifecycleRequest,
+  type InstalledLifecycleSnapshot,
+  type InstalledLifecycleSnapshotRecord,
+  type InstalledLifecycleVerdict,
+  type InstalledPluginLifecycle,
+} from './installed-lifecycle.js';
+export {
   generateBundledPluginCatalog,
   parseBundledPluginCatalog,
   parsePluginDistributionPolicy,

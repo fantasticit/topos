@@ -28,7 +28,6 @@ import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
 import type {
   PluginPreActivationBlock,
   PluginRuntimeCatalogEntry,
-  PluginRuntimeDiagnostic,
   PluginRuntimeHost,
   PluginRuntimeHostOptions,
 } from './host-runtime-contract.js';
@@ -42,7 +41,12 @@ import {
   installedDiscoveryOf,
   type InstalledDiscoveryProvider,
 } from './runtime-installed-discovery.js';
+import {
+  createInstalledPluginLifecycle,
+  type InstalledPluginLifecycle,
+} from './installed-lifecycle.js';
 import { registerStaticCompatibilities } from './static-compatibilities.js';
+import { selectPluginCandidates } from './candidate-selection.js';
 
 export type {
   PluginPreActivationBlock,
@@ -72,6 +76,7 @@ function catalogOf(
   blocked: ReadonlyMap<string, PluginPreActivationBlock> = new Map(),
   control?: RuntimeActivationControl,
   compatAuthorityEstablished = false,
+  installedLifecycle?: InstalledPluginLifecycle,
 ): readonly PluginRuntimeCatalogEntry[] {
   const outcomesById = new Map(outcomes.map((outcome) => [outcome.pluginId, outcome]));
   const activeIds = new Set(active.map((candidate) => candidate.manifest.id));
@@ -90,6 +95,12 @@ function catalogOf(
           ...(initialCode === undefined ? {} : { code: initialCode }),
           ...(initialReason === undefined ? {} : { reason: initialReason }),
         };
+        const currentVerdict = (): PluginCatalogVerdict =>
+          (candidate.source === 'installed' && block?.code === 'PLUGIN_APPROVAL_REQUIRED'
+            ? installedLifecycle?.verdictOf(candidate.manifest.id, candidate.sealedObject)
+            : undefined) ??
+          control?.verdictOf(candidate.manifest.id, initialVerdict) ??
+          initialVerdict;
         return Object.freeze({
           manifest: candidate.manifest,
           source: candidate.source,
@@ -103,13 +114,13 @@ function catalogOf(
             ? {}
             : { compatArtifact: candidate.compatArtifact }),
           get state(): PluginState {
-            return control?.verdictOf(candidate.manifest.id, initialVerdict).state ?? initialState;
+            return currentVerdict().state;
           },
           get code(): string | undefined {
-            return control?.verdictOf(candidate.manifest.id, initialVerdict).code;
+            return currentVerdict().code;
           },
           get reason(): string | undefined {
-            return control?.verdictOf(candidate.manifest.id, initialVerdict).reason;
+            return currentVerdict().reason;
           },
           ...(!isBundledExecutablePluginCandidate(candidate) ||
           candidate.loadMigration === undefined ||
@@ -386,38 +397,6 @@ class RuntimeActivationControl {
   }
 }
 
-function selectCandidates(
-  bundled: readonly PluginCandidate[],
-  installed: readonly PluginCandidate[],
-  allowInstalledOverride: boolean,
-): {
-  readonly candidates: readonly PluginCandidate[];
-  readonly diagnostics: readonly PluginRuntimeDiagnostic[];
-} {
-  const selected = new Map(bundled.map((candidate) => [candidate.manifest.id, candidate]));
-  const diagnostics: PluginRuntimeDiagnostic[] = [];
-  for (const candidate of installed) {
-    const existing = selected.get(candidate.manifest.id);
-    if (existing !== undefined && !allowInstalledOverride) {
-      diagnostics.push(
-        Object.freeze({
-          source: 'installed' as const,
-          code: 'PLUGIN_INSTALLED_OVERRIDE_REJECTED',
-          reason: '用户安装插件不得覆盖随发行物提供的同名插件。',
-          pluginId: candidate.manifest.id,
-          packageRoot: candidate.packageRoot,
-        }),
-      );
-      continue;
-    }
-    selected.set(candidate.manifest.id, candidate);
-  }
-  return Object.freeze({
-    candidates: Object.freeze([...selected.values()]),
-    diagnostics: Object.freeze(diagnostics),
-  });
-}
-
 export async function startPluginRuntimeHostWithInstalledDiscovery(
   options: PluginRuntimeHostOptions,
   installedDiscovery?: InstalledDiscoveryProvider | undefined,
@@ -434,11 +413,18 @@ export async function startPluginRuntimeHostWithInstalledDiscovery(
           importModule: options.bundled.importModule,
         });
   const installed = await installedDiscoveryOf(options, installedDiscovery);
-  const selection = selectCandidates(
+  const selection = selectPluginCandidates(
     bundled.candidates,
     installed.candidates,
     options.allowInstalledOverride ?? false,
   );
+  const installedLifecycle =
+    options.installedLifecycle === undefined
+      ? undefined
+      : await createInstalledPluginLifecycle(
+          options.installedLifecycle,
+          selection.candidates.filter((candidate) => candidate.source === 'installed'),
+        );
   const enabled =
     options.enabled ?? ((manifest: ToposPluginManifest) => manifest.capability.defaultEnabled);
   const protocolBlocks = pluginProtocolBlocks(selection.candidates);
@@ -493,12 +479,14 @@ export async function startPluginRuntimeHostWithInstalledDiscovery(
       blocked,
       control,
       compatAuthorityEstablished,
+      installedLifecycle,
     ),
     outcomes: pipeline.outcomes,
     diagnostics: Object.freeze(diagnostics),
     get disabledPluginIds() {
       return control.disabledPluginIds();
     },
+    ...(installedLifecycle === undefined ? {} : { installedLifecycle }),
     setEnabledPluginIds(pluginIds: ReadonlySet<string>) {
       return control.setEnabledPluginIds(pluginIds);
     },

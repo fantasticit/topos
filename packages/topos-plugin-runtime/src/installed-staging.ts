@@ -22,6 +22,7 @@ import {
   parseInstalledObjectSeal,
   type InstalledObjectSealV2,
   type InstalledObjectTarget,
+  type InstalledSealedObjectReference,
 } from './installed-object-format.js';
 
 export type InstalledPluginStagingErrorCode =
@@ -45,6 +46,7 @@ export interface StagedInstalledPackage {
   readonly directory: string;
   readonly packageRoot: string;
   readonly digest: string;
+  readonly sealedObject: InstalledSealedObjectReference;
 }
 
 export interface InstalledStagingRejection {
@@ -353,6 +355,13 @@ export async function stageInstalledPackage(
       directory: path.basename(sourceRoot),
       packageRoot,
       digest: prepared.rootPackageDigest,
+      sealedObject: Object.freeze({
+        objectDigest: prepared.objectDigest,
+        rootPackageDigest: prepared.rootPackageDigest,
+        closureDigest: prepared.closureDigest,
+        resolutionReceiptDigest: prepared.resolutionReceiptDigest,
+        target: prepared.seal.target,
+      }),
     });
   } catch (error) {
     if (error instanceof InstalledPluginStagingError) {

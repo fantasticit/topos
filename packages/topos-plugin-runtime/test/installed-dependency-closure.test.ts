@@ -236,7 +236,14 @@ describe('installed dependency closure', () => {
     const one = await graphFixture();
     const staged = await stageInstalledPackage(one.source, one.objects);
 
-    expect(Reflect.ownKeys(staged)).toEqual(['directory', 'packageRoot', 'digest']);
+    expect(Reflect.ownKeys(staged)).toEqual(['directory', 'packageRoot', 'digest', 'sealedObject']);
+    expect(Reflect.ownKeys(staged.sealedObject)).toEqual([
+      'objectDigest',
+      'rootPackageDigest',
+      'closureDigest',
+      'resolutionReceiptDigest',
+      'target',
+    ]);
     expect(JSON.stringify(staged)).not.toContain(one.source);
   });
 });

@@ -22,6 +22,13 @@ export interface InstalledObjectSealV2 {
 
 export type InstalledObjectSeal = InstalledObjectSealV1 | InstalledObjectSealV2;
 
+export type InstalledSealedObjectReference = Readonly<
+  Pick<
+    InstalledObjectSealV2,
+    'objectDigest' | 'rootPackageDigest' | 'closureDigest' | 'resolutionReceiptDigest' | 'target'
+  >
+>;
+
 const digestPattern = /^sha256:[0-9a-f]{64}$/u;
 const modulesAbiPattern = /^[1-9][0-9]*$/u;
 

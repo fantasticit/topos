@@ -11,6 +11,7 @@ import type {
 import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
 import type { PluginContributionRegistry } from './contribution-registry.js';
 import type { InstalledPluginDiscoveryOptions } from './installed-discovery.js';
+import type { InstalledLifecycleOptions, InstalledPluginLifecycle } from './installed-lifecycle.js';
 
 export interface PluginRuntimeDiagnostic {
   readonly source: PluginCandidateSource;
@@ -28,6 +29,7 @@ export interface PluginRuntimeHostOptions {
   };
   readonly installedRoot?: string;
   readonly installedImportModule?: InstalledPluginDiscoveryOptions['importModule'];
+  readonly installedLifecycle?: InstalledLifecycleOptions;
   readonly [VERIFIED_LEGACY_COMPAT_AUTHORITY]?: true;
   /** 可信 proof 的验证与追加导入；必须先于任何 installed manifest 读取。 */
   readonly beforeInstalledDiscovery?: () => Promise<void>;
@@ -56,6 +58,7 @@ export interface PluginRuntimeHost {
   readonly outcomes: readonly PluginActivationOutcome[];
   readonly diagnostics: readonly PluginRuntimeDiagnostic[];
   readonly disabledPluginIds: readonly string[];
+  readonly installedLifecycle?: InstalledPluginLifecycle;
   setEnabledPluginIds(pluginIds: ReadonlySet<string>): Promise<void>;
   revoke(): Promise<void>;
 }

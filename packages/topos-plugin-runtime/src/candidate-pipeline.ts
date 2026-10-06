@@ -5,6 +5,8 @@ import type {
   ToposPluginModule,
 } from '@topos/plugin-node-api';
 
+import type { InstalledSealedObjectReference } from './installed-object-format.js';
+
 import {
   activatePlugin,
   type PluginActivation,
@@ -41,6 +43,7 @@ interface PluginCandidateBase {
 
 export interface InstalledPluginCandidate extends PluginCandidateBase {
   readonly source: 'installed';
+  readonly sealedObject?: InstalledSealedObjectReference | undefined;
 }
 
 export interface BundledExecutablePluginCandidate extends PluginCandidateBase {

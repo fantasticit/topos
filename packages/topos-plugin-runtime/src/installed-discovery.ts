@@ -7,6 +7,7 @@ import { PluginManifestError, parseToposPluginManifest } from '@topos/plugin-con
 import type { InstalledPluginCandidate } from './candidate-pipeline.js';
 import { captureCompatCapsule } from './compat-capsule.js';
 import { importPluginModule } from './module-loader.js';
+import type { InstalledSealedObjectReference } from './installed-object-format.js';
 
 export type PluginDiscoveryErrorCode =
   | 'PLUGIN_MANIFEST_INVALID'
@@ -108,6 +109,7 @@ async function readCandidate(
   directory: string,
   runtimeId: string,
   importModule: (entryPath: string) => Promise<unknown>,
+  sealedObject?: InstalledSealedObjectReference,
 ): Promise<InstalledPluginCandidate | RejectedPluginCandidate | undefined> {
   try {
     if ((await readdir(packageRoot)).length === 0) {
@@ -142,6 +144,7 @@ async function readCandidate(
         : {
             compatArtifact: compatCapsule.identity,
           }),
+      ...(sealedObject === undefined ? {} : { sealedObject }),
     });
   } catch (error) {
     return Object.freeze({
@@ -199,6 +202,7 @@ async function discoverInstalledPluginsInternal(
 interface InstalledPackageRoot {
   readonly directory: string;
   readonly packageRoot: string;
+  readonly sealedObject?: InstalledSealedObjectReference;
 }
 
 async function discoverInstalledPackageRootsInternal(
@@ -210,8 +214,8 @@ async function discoverInstalledPackageRootsInternal(
   const discovered = await Promise.all(
     [...packages]
       .sort((left, right) => left.directory.localeCompare(right.directory))
-      .map(({ directory, packageRoot }) =>
-        readCandidate(packageRoot, directory, runtimeId, importModule),
+      .map(({ directory, packageRoot, sealedObject }) =>
+        readCandidate(packageRoot, directory, runtimeId, importModule, sealedObject),
       ),
   );
   return Object.freeze({
