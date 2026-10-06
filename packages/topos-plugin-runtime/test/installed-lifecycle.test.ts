@@ -106,6 +106,35 @@ async function fixture(): Promise<{
 }
 
 describe('installed plugin lifecycle', () => {
+  it('approve 只发布新 revision，旧 runtime snapshot 保持 approval-required', async () => {
+    const one = await fixture();
+    const runtime = await startPluginRuntimeHost({
+      installedRoot: one.installedRoot,
+      installedLifecycle: { persistence: memoryPersistence(), objectsRoot: one.objectsRoot },
+    });
+    const lifecycle = runtime.installedLifecycle;
+    expect(lifecycle).toBeDefined();
+    if (lifecycle === undefined) {
+      throw new Error('installed lifecycle 未接线');
+    }
+    const before = runtime.snapshot();
+    const beforeEntry = before.catalog[0];
+
+    await lifecycle.approve({
+      pluginId: '@fixture/lifecycle',
+      expectedRevision: 0,
+      expectedDigest: beforeEntry?.digest ?? '',
+    });
+
+    const after = runtime.snapshot();
+    expect(before).toMatchObject({ revision: 0 });
+    expect(beforeEntry).toMatchObject({ state: 'approval-required' });
+    expect(after.revision).toBeGreaterThan(before.revision);
+    expect(after.catalog[0]).toMatchObject({ state: 'disabled' });
+    expect(runtime.snapshot()).toBe(after);
+    await runtime.revoke();
+  });
+
   it('approve 不启用；后续 enable、revoke、remove 只使用 sealed reference', async () => {
     const one = await fixture();
     const persistence = memoryPersistence();

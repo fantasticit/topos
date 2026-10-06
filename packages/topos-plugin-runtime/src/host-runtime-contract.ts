@@ -59,8 +59,15 @@ export interface PluginRuntimeHost {
   readonly diagnostics: readonly PluginRuntimeDiagnostic[];
   readonly disabledPluginIds: readonly string[];
   readonly installedLifecycle?: InstalledPluginLifecycle;
+  snapshot(): PluginRuntimeSnapshot;
   setEnabledPluginIds(pluginIds: ReadonlySet<string>): Promise<void>;
   revoke(): Promise<void>;
+}
+
+export interface PluginRuntimeSnapshot {
+  readonly revision: number;
+  readonly catalog: readonly PluginRuntimeCatalogEntry[];
+  readonly disabledPluginIds: readonly string[];
 }
 
 export interface PluginRuntimeCatalogEntry {

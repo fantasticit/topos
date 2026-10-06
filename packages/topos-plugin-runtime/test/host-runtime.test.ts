@@ -352,6 +352,33 @@ describe('通用插件 host runtime', () => {
     await runtime.revoke();
   });
 
+  it('bundled activation failure 只发布新 immutable snapshot，不改写旧引用', async () => {
+    const fixture = await bundledFixture({ failSecondActivation: true });
+    const runtime = await startPluginRuntimeHost({ bundled: fixture });
+    const pluginId = '@fixture/runtime-host';
+    const active = runtime.snapshot();
+    const activeEntry = active.catalog[0];
+
+    await runtime.setEnabledPluginIds(new Set());
+    const disabled = runtime.snapshot();
+    await expect(runtime.setEnabledPluginIds(new Set([pluginId]))).rejects.toThrow(
+      'SECOND_ACTIVATION_FAILED',
+    );
+    const failed = runtime.snapshot();
+
+    expect(activeEntry).toMatchObject({ state: 'active' });
+    expect(disabled.catalog[0]).toMatchObject({ state: 'disabled' });
+    expect(failed.catalog[0]).toMatchObject({
+      state: 'failed',
+      code: 'PLUGIN_LOAD_FAILED',
+      reason: 'SECOND_ACTIVATION_FAILED',
+    });
+    expect(active.revision).toBeLessThan(disabled.revision);
+    expect(disabled.revision).toBeLessThan(failed.revision);
+    expect(runtime.snapshot()).toBe(failed);
+    await runtime.revoke();
+  });
+
   it('动态重新启用加载失败时发布失败 generation 与诊断，且不复活旧贡献', async () => {
     const fixture = await bundledFixture({ failSecondLoad: true });
     const runtime = await startPluginRuntimeHost({ bundled: fixture });
@@ -418,7 +445,7 @@ describe('通用插件 host runtime', () => {
     await runtime.revoke();
   });
 
-  it('catalog 的动态状态与可选依赖诊断同源重算', async () => {
+  it('catalog snapshot 固定可选依赖诊断，下一 revision 才反映变化', async () => {
     const fixture = await dependencyFixture();
     const runtime = await startPluginRuntimeHost({ bundled: fixture });
     const optional = runtime.catalog.find((entry) => entry.manifest.id === fixture.ids.optional);
@@ -428,16 +455,20 @@ describe('通用插件 host runtime', () => {
     expect(optional?.reason).toBeUndefined();
 
     await runtime.setEnabledPluginIds(new Set([fixture.ids.optional]));
-    expect(optional).toMatchObject({
+    const degraded = runtime.catalog.find((entry) => entry.manifest.id === fixture.ids.optional);
+    expect(optional).toMatchObject({ state: 'active' });
+    expect(degraded).toMatchObject({
       state: 'degraded',
       code: 'PLUGIN_OPTIONAL_DEPENDENCY_MISSING',
     });
-    expect(optional?.reason).toContain(fixture.ids.provider);
+    expect(degraded?.reason).toContain(fixture.ids.provider);
 
     await runtime.setEnabledPluginIds(new Set([fixture.ids.provider, fixture.ids.optional]));
-    expect(optional).toMatchObject({ state: 'active' });
-    expect(optional?.code).toBeUndefined();
-    expect(optional?.reason).toBeUndefined();
+    expect(degraded).toMatchObject({ state: 'degraded' });
+    const restored = runtime.catalog.find((entry) => entry.manifest.id === fixture.ids.optional);
+    expect(restored).toMatchObject({ state: 'active' });
+    expect(restored?.code).toBeUndefined();
+    expect(restored?.reason).toBeUndefined();
     await runtime.revoke();
   });
 

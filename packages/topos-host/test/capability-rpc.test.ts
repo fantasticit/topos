@@ -182,6 +182,7 @@ describe('capability.list / capability.set', () => {
 
   it('能力 RPC 经真实 runtime 控制器动态投影 optional 消费方状态', async () => {
     const { root, runtime } = await optionalDependencyRuntime();
+    const initialCatalog = runtime.catalog;
     const pluginState = async (host: Parameters<typeof list>[0], pluginId: string) => {
       const reply = await dispatchControl(host, { jsonrpc: '2.0', id: 24, method: 'plugin.list' });
       if (!('result' in reply)) {
@@ -202,6 +203,9 @@ describe('capability.list / capability.set', () => {
             params: { id: 'provider', enabled: false },
           });
           expect(await pluginState(host, '@fixture/consumer')).toBe('degraded');
+          expect(
+            initialCatalog.find((entry) => entry.manifest.id === '@fixture/consumer')?.state,
+          ).toBe('active');
 
           await dispatchControl(host, {
             jsonrpc: '2.0',

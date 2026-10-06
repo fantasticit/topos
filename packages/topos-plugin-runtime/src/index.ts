@@ -117,6 +117,7 @@ export {
   type PluginRuntimeCatalogEntry,
   type PluginRuntimeHost,
   type PluginRuntimeHostOptions,
+  type PluginRuntimeSnapshot,
   type PluginPreActivationBlock,
 } from './host-runtime.js';
 export {

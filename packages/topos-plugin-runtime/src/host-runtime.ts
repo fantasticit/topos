@@ -1,4 +1,4 @@
-import type { PluginState, ToposPluginManifest } from '@topos/plugin-contract';
+import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginIdentity } from '@topos/plugin-node-api';
 
 import {
@@ -16,7 +16,6 @@ import {
   activateCandidates,
   installedExecutorUnavailable,
   isBundledExecutablePluginCandidate,
-  type PluginActivationOutcome,
   type PluginCandidate,
   type PluginPipelineResult,
 } from './candidate-pipeline.js';
@@ -27,7 +26,6 @@ import {
 import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
 import type {
   PluginPreActivationBlock,
-  PluginRuntimeCatalogEntry,
   PluginRuntimeHost,
   PluginRuntimeHostOptions,
 } from './host-runtime-contract.js';
@@ -47,6 +45,11 @@ import {
 } from './installed-lifecycle.js';
 import { registerStaticCompatibilities } from './static-compatibilities.js';
 import { selectPluginCandidates } from './candidate-selection.js';
+import {
+  initialRuntimeVerdictsOf,
+  RuntimeSnapshotPublisher,
+  type RuntimePluginVerdict,
+} from './runtime-snapshot.js';
 
 export type {
   PluginPreActivationBlock,
@@ -54,13 +57,8 @@ export type {
   PluginRuntimeDiagnostic,
   PluginRuntimeHost,
   PluginRuntimeHostOptions,
+  PluginRuntimeSnapshot,
 } from './host-runtime-contract.js';
-
-interface PluginCatalogVerdict {
-  readonly state: PluginState;
-  readonly code?: string;
-  readonly reason?: string;
-}
 
 function throwCleanupErrors(errors: readonly unknown[], message: string): void {
   if (errors.length === 0) {
@@ -69,83 +67,14 @@ function throwCleanupErrors(errors: readonly unknown[], message: string): void {
   throw errors.length === 1 ? errors[0] : new AggregateError(errors, message);
 }
 
-function catalogOf(
-  candidates: readonly PluginCandidate[],
-  active: readonly PluginCandidate[],
-  outcomes: readonly PluginActivationOutcome[],
-  blocked: ReadonlyMap<string, PluginPreActivationBlock> = new Map(),
-  control?: RuntimeActivationControl,
-  compatAuthorityEstablished = false,
-  installedLifecycle?: InstalledPluginLifecycle,
-): readonly PluginRuntimeCatalogEntry[] {
-  const outcomesById = new Map(outcomes.map((outcome) => [outcome.pluginId, outcome]));
-  const activeIds = new Set(active.map((candidate) => candidate.manifest.id));
-  return Object.freeze(
-    candidates
-      .map((candidate) => {
-        const outcome = outcomesById.get(candidate.manifest.id);
-        const block = blocked.get(candidate.manifest.id);
-        const initialCode = block?.code ?? outcome?.code;
-        const initialReason = block?.reason ?? outcome?.reason;
-        const initialState =
-          block?.state ??
-          (activeIds.has(candidate.manifest.id) ? (outcome?.state ?? 'failed') : 'disabled');
-        const initialVerdict: PluginCatalogVerdict = {
-          state: initialState,
-          ...(initialCode === undefined ? {} : { code: initialCode }),
-          ...(initialReason === undefined ? {} : { reason: initialReason }),
-        };
-        const currentVerdict = (): PluginCatalogVerdict =>
-          (candidate.source === 'installed' && block?.code === 'PLUGIN_APPROVAL_REQUIRED'
-            ? installedLifecycle?.verdictOf(candidate.manifest.id, candidate.sealedObject)
-            : undefined) ??
-          control?.verdictOf(candidate.manifest.id, initialVerdict) ??
-          initialVerdict;
-        return Object.freeze({
-          manifest: candidate.manifest,
-          source: candidate.source,
-          packageRoot: candidate.packageRoot,
-          digest: candidate.digest,
-          nativeCapabilities: candidate.nativeCapabilities ?? Object.freeze([]),
-          ...(candidate.nativeCapabilityPolicies === undefined
-            ? {}
-            : { nativeCapabilityPolicies: candidate.nativeCapabilityPolicies }),
-          ...(candidate.compatArtifact === undefined
-            ? {}
-            : { compatArtifact: candidate.compatArtifact }),
-          get state(): PluginState {
-            return currentVerdict().state;
-          },
-          get code(): string | undefined {
-            return currentVerdict().code;
-          },
-          get reason(): string | undefined {
-            return currentVerdict().reason;
-          },
-          ...(!isBundledExecutablePluginCandidate(candidate) ||
-          candidate.loadMigration === undefined ||
-          block !== undefined
-            ? {}
-            : { loadMigration: candidate.loadMigration.bind(candidate) }),
-          ...(!compatAuthorityEstablished ||
-          block !== undefined ||
-          !isBundledExecutablePluginCandidate(candidate) ||
-          candidate.loadCompat === undefined
-            ? {}
-            : { loadCompat: candidate.loadCompat.bind(candidate) }),
-        });
-      })
-      .sort((left, right) => left.manifest.id.localeCompare(right.manifest.id)),
-  );
-}
-
 class RuntimeActivationControl {
   readonly identities = new Map<string, PluginIdentity>();
   readonly #activations = new Map<string, PluginActivation>();
   readonly #candidatesById: ReadonlyMap<string, PluginCandidate>;
   readonly #orderedIds: readonly string[];
   readonly #generations: Map<string, number>;
-  readonly #dynamicVerdicts = new Map<string, PluginCatalogVerdict>();
+  readonly #currentVerdicts: Map<string, RuntimePluginVerdict>;
+  #revision = 0;
   #switching: Promise<void> = Promise.resolve();
   #pendingSwitches = 0;
   #closing: Promise<void> | undefined;
@@ -157,6 +86,7 @@ class RuntimeActivationControl {
     readonly registry: PluginContributionRegistry,
     readonly pipeline: PluginPipelineResult,
     readonly revokeCompatibility: () => void,
+    initialVerdicts: ReadonlyMap<string, RuntimePluginVerdict>,
   ) {
     this.#candidatesById = new Map(
       candidates.map((candidate) => [candidate.manifest.id, candidate]),
@@ -165,6 +95,7 @@ class RuntimeActivationControl {
       candidates.map((candidate) => candidate.manifest),
     ).ordered.map((manifest) => manifest.id);
     this.#generations = new Map(candidates.map((candidate) => [candidate.manifest.id, 0]));
+    this.#currentVerdicts = new Map(initialVerdicts);
     const outcomesById = new Map(pipeline.outcomes.map((outcome) => [outcome.pluginId, outcome]));
     for (const candidate of active) {
       if (outcomesById.get(candidate.manifest.id)?.state === 'failed') {
@@ -187,6 +118,11 @@ class RuntimeActivationControl {
       this.identities.set(candidate.manifest.id, activation.plugin);
       this.#activations.set(candidate.manifest.id, activation);
     }
+    this.#reconcileVerdicts(false);
+  }
+
+  get revision(): number {
+    return this.#revision;
   }
 
   disabledPluginIds(): readonly string[] {
@@ -195,23 +131,15 @@ class RuntimeActivationControl {
     );
   }
 
-  verdictOf(pluginId: string, fallback: PluginCatalogVerdict): PluginCatalogVerdict {
-    const dynamic = this.#dynamicVerdicts.get(pluginId);
-    if (dynamic !== undefined) {
-      return dynamic;
+  verdictOf(pluginId: string): RuntimePluginVerdict {
+    const verdict = this.#currentVerdicts.get(pluginId);
+    if (verdict === undefined) {
+      throw new Error(`插件 ${pluginId} 不在 runtime verdict 表中。`);
     }
-    const identity = this.identities.get(pluginId);
-    if (identity === undefined) {
-      return fallback;
-    }
-    const generationState = this.registry.generationState(identity);
-    if (generationState !== 'active') {
-      return { ...fallback, state: generationState };
-    }
-    const activation = this.#activations.get(pluginId);
-    if (activation === undefined) {
-      return fallback;
-    }
+    return verdict;
+  }
+
+  #activeVerdictOf(pluginId: string, activation: PluginActivation): RuntimePluginVerdict {
     const activeManifests = [...this.#activations.keys()].flatMap((id) => {
       const candidate = this.#candidatesById.get(id);
       return candidate === undefined ? [] : [candidate.manifest];
@@ -234,6 +162,47 @@ class RuntimeActivationControl {
       };
     }
     return { state: 'active' };
+  }
+
+  #setVerdict(pluginId: string, verdict: RuntimePluginVerdict, publish = true): void {
+    const previous = this.#currentVerdicts.get(pluginId);
+    if (
+      previous?.state === verdict.state &&
+      previous.code === verdict.code &&
+      previous.reason === verdict.reason
+    ) {
+      return;
+    }
+    this.#currentVerdicts.set(pluginId, Object.freeze(verdict));
+    if (publish) {
+      this.#revision += 1;
+    }
+  }
+
+  #reconcileVerdicts(publish = true): void {
+    for (const [pluginId] of this.#candidatesById) {
+      if (this.blocked.has(pluginId)) {
+        continue;
+      }
+      const activation = this.#activations.get(pluginId);
+      if (activation !== undefined) {
+        this.#setVerdict(pluginId, this.#activeVerdictOf(pluginId, activation), publish);
+        continue;
+      }
+      const current = this.verdictOf(pluginId);
+      const identity = this.identities.get(pluginId);
+      if (
+        identity !== undefined &&
+        this.registry.generationState(identity) === 'disabled-with-leaks'
+      ) {
+        this.#setVerdict(pluginId, { ...current, state: 'disabled-with-leaks' }, publish);
+        continue;
+      }
+      if (current.state === 'failed' || current.state === 'disabled-with-leaks') {
+        continue;
+      }
+      this.#setVerdict(pluginId, { state: 'disabled' }, publish);
+    }
   }
 
   setEnabledPluginIds(pluginIds: ReadonlySet<string>): Promise<void> {
@@ -281,12 +250,12 @@ class RuntimeActivationControl {
         }
       }
     }
+    this.#reconcileVerdicts();
     throwCleanupErrors(errors, `插件能力切换期间发生 ${String(errors.length)} 个错误。`);
   }
 
   async #disable(pluginId: string): Promise<void> {
     if (this.blocked.has(pluginId)) {
-      this.#dynamicVerdicts.delete(pluginId);
       return;
     }
     const activation = this.#activations.get(pluginId);
@@ -296,27 +265,29 @@ class RuntimeActivationControl {
         identity === undefined ||
         this.registry.generationState(identity) !== 'disabled-with-leaks'
       ) {
-        this.#dynamicVerdicts.set(pluginId, { state: 'disabled' });
+        this.#setVerdict(pluginId, { state: 'disabled' });
       }
       return;
     }
     let failure: unknown;
+    const revoking = activation.revoke();
+    this.#setVerdict(pluginId, { state: 'draining' });
     try {
-      await activation.revoke();
+      await revoking;
     } catch (error) {
       failure = error;
     } finally {
       this.#activations.delete(pluginId);
-      this.#dynamicVerdicts.delete(pluginId);
     }
     if (failure !== undefined) {
-      this.#dynamicVerdicts.set(pluginId, {
+      this.#setVerdict(pluginId, {
         state: 'disabled-with-leaks',
         code: 'PLUGIN_REVOKE_FAILED',
         reason: activationFailureReason(failure),
       });
       throw failure;
     }
+    this.#setVerdict(pluginId, { state: 'disabled' });
   }
 
   async #enable(pluginId: string): Promise<void> {
@@ -325,7 +296,7 @@ class RuntimeActivationControl {
     }
     const previousIdentity = this.identities.get(pluginId);
     const hasLeaks =
-      this.#dynamicVerdicts.get(pluginId)?.state === 'disabled-with-leaks' ||
+      this.#currentVerdicts.get(pluginId)?.state === 'disabled-with-leaks' ||
       (previousIdentity !== undefined &&
         this.registry.generationState(previousIdentity) === 'disabled-with-leaks');
     if (hasLeaks) {
@@ -336,7 +307,7 @@ class RuntimeActivationControl {
       return;
     }
     if (!isBundledExecutablePluginCandidate(candidate)) {
-      this.#dynamicVerdicts.set(pluginId, installedExecutorUnavailable(pluginId));
+      this.#setVerdict(pluginId, installedExecutorUnavailable(pluginId));
       return;
     }
     const dependencyMissing = candidate.manifest.capability.dependencies.some(
@@ -353,7 +324,7 @@ class RuntimeActivationControl {
     });
     this.#generations.set(pluginId, generation);
     this.identities.set(pluginId, identity);
-    this.#dynamicVerdicts.set(pluginId, { state: 'activating' });
+    this.#setVerdict(pluginId, { state: 'activating' });
     try {
       const module = await candidate.load();
       const activation = await activatePlugin({
@@ -364,12 +335,12 @@ class RuntimeActivationControl {
       });
       this.identities.set(pluginId, activation.plugin);
       this.#activations.set(pluginId, activation);
-      this.#dynamicVerdicts.delete(pluginId);
+      this.#setVerdict(pluginId, this.#activeVerdictOf(pluginId, activation));
     } catch (error) {
       const hasLeaks = activationFailureHasLeaks(error);
       this.registry.failActivation(identity, hasLeaks ? 'disabled-with-leaks' : 'failed');
       this.#activations.delete(pluginId);
-      this.#dynamicVerdicts.set(pluginId, {
+      this.#setVerdict(pluginId, {
         state: hasLeaks ? 'disabled-with-leaks' : 'failed',
         code: hasLeaks ? PLUGIN_ACTIVATION_ROLLBACK_FAILED : 'PLUGIN_LOAD_FAILED',
         reason: activationFailureReason(error),
@@ -395,6 +366,37 @@ class RuntimeActivationControl {
     }
     throwCleanupErrors(errors, `插件 runtime 回收期间发生 ${String(errors.length)} 个错误。`);
   }
+}
+
+function createRuntimeState(
+  candidates: readonly PluginCandidate[],
+  active: readonly PluginCandidate[],
+  blocked: ReadonlyMap<string, PluginPreActivationBlock>,
+  registry: PluginContributionRegistry,
+  pipeline: PluginPipelineResult,
+  revokeCompatibility: () => void,
+  compatAuthorityEstablished: boolean,
+  installedLifecycle: InstalledPluginLifecycle | undefined,
+) {
+  const control = new RuntimeActivationControl(
+    candidates,
+    active,
+    blocked,
+    registry,
+    pipeline,
+    revokeCompatibility,
+    initialRuntimeVerdictsOf(candidates, active, pipeline.outcomes, blocked),
+  );
+  return Object.freeze({
+    control,
+    snapshots: new RuntimeSnapshotPublisher(
+      candidates,
+      blocked,
+      control,
+      compatAuthorityEstablished,
+      installedLifecycle,
+    ),
+  });
 }
 
 export async function startPluginRuntimeHostWithInstalledDiscovery(
@@ -457,13 +459,15 @@ export async function startPluginRuntimeHostWithInstalledDiscovery(
     executableCompatibilityCandidatesOf(selection.candidates, blocked),
   );
   const pipeline = await activateCandidates(active, { contributionSink: registry });
-  const control = new RuntimeActivationControl(
+  const { control, snapshots } = createRuntimeState(
     selection.candidates,
     active,
     blocked,
     registry,
     pipeline,
     revokeCompatibility,
+    compatAuthorityEstablished,
+    installedLifecycle,
   );
   const diagnostics = [
     ...bundled.rejected.map((rejected) => ({ ...rejected, source: 'bundled' as const })),
@@ -472,21 +476,18 @@ export async function startPluginRuntimeHostWithInstalledDiscovery(
   ];
   const runtime: PluginRuntimeHost = {
     registry,
-    catalog: catalogOf(
-      selection.candidates,
-      active,
-      pipeline.outcomes,
-      blocked,
-      control,
-      compatAuthorityEstablished,
-      installedLifecycle,
-    ),
+    get catalog() {
+      return snapshots.snapshot().catalog;
+    },
     outcomes: pipeline.outcomes,
     diagnostics: Object.freeze(diagnostics),
     get disabledPluginIds() {
-      return control.disabledPluginIds();
+      return snapshots.snapshot().disabledPluginIds;
     },
     ...(installedLifecycle === undefined ? {} : { installedLifecycle }),
+    snapshot() {
+      return snapshots.snapshot();
+    },
     setEnabledPluginIds(pluginIds: ReadonlySet<string>) {
       return control.setEnabledPluginIds(pluginIds);
     },

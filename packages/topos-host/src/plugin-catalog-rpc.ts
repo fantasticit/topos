@@ -1,5 +1,5 @@
 import type { PluginSurfaceDeclaration } from '@topos/plugin-contract';
-import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import type { PluginRuntimeCatalogEntry, PluginRuntimeSnapshot } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
 
@@ -8,10 +8,11 @@ const activationControls = new WeakMap<ToposHost, PluginActivationControl>();
 
 export interface PluginActivationControl {
   setEnabledPluginIds(pluginIds: ReadonlySet<string>): Promise<void>;
+  snapshot?(): PluginRuntimeSnapshot;
 }
 
 export function pluginCatalogOf(host: ToposHost): readonly PluginRuntimeCatalogEntry[] {
-  return catalogs.get(host) ?? [];
+  return activationControls.get(host)?.snapshot?.().catalog ?? catalogs.get(host) ?? [];
 }
 
 /** 由组合根在构造 Host 后安装；目录不进入领域宿主自身的状态模型。 */
