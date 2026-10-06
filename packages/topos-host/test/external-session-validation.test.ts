@@ -16,7 +16,7 @@ it('引擎或目录无效时，不留下会话或会话锁', async () => {
     expect(host.sessions.get('invalid')).toBeUndefined();
     expect(await readLock(host.process.docs, 'invalid')).toBeNull();
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
     await rm(home, { recursive: true, force: true });

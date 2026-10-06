@@ -518,6 +518,26 @@
         逐字节还原并经独立复审无遗留问题。Desktop 包名命中由 2 降至 1；最后一处 owner 专用
         catalog/sidecar 互斥门禁仍对应 6 个真实生产重叠，App/Desktop 原生实现继续待迁，因此 7.10 未完成。
 - [ ] 7.11 迁移 `@topos/plugin-external-agent`。
+  - [x] External Agent 提示词已只依赖 owner 目录自动派生的
+        `plugin.topos_plugin_external_agent` 通用 catalog 标志；Host 删除
+        `external-agent-wiring.ts` 的 `promptContext.flags.externalAgent` 手工写入，以及
+        `catalog-plugin-prompts.ts`、`run-wiring.ts`、`kernel-plugins.ts` 中唯一的静态 reserved 名与
+        合并管道。owner 包测试逐字钉住 frontmatter，真实发行目录 Wire 同时验证启用时三件工具说明进入
+        模型系统消息、停用时工具与提示词一起消失；空 catalog 的真实 Host 运行仍正常完成，且三段 owner
+        提示词正文均不出现。Acceptance 递归扫描 Host `src/` 全树，禁止旧标识符、owner flag 字面量、提示词
+        API 与静态目录换文件回流。Green 前旧实现使所有权门禁精确 `2 failed / 0 passed`；回填 owner 字面量/API
+        的变异精确 `1 failed / 2 passed`。通用 caller 链另以合成 owner 验证内核插件合成标志与 catalog 动态/
+        合成标志冲突：workspace 省略冲突目录，run 在模型请求前拒绝，撤销贡献后恢复；切断 workspace/run 的
+        `pluginFlags` 传递分别得到 `1 failed / 5 skipped` 与 `2 failed / 4 skipped`，均已逐字节还原。Host runtime、RPC、
+        队列/会话与平台展示仍待迁出，因此 7.11 保持未完成。
+  - [x] Host 已删除 `closeExternalRuntime`、`closeExternalAgents` 这条 External Agent 专名收场链，统一由
+        `closePluginDataScopes()` 排空四层插件数据作用域；显式关闭、`dispose()` 与并发调用复用同一门闩。
+        `shutdownHost` 与真实 daemon 外层收场均改用保序串行 settle：插件后台、代际撤销、凭据封账、监听与
+        数据作用域、会话锁、心跳、端点、单实例锁和日志接管中任一步失败，都不阻断后续清理，最终聚合原错。
+        真实 owner Wire 验证旧 runtime 在通用关闭后失效；三类 daemon 失败 Wire 验证端点删除、锁释放和日志
+        复原；AST 门禁禁止 `ToposHost` 公共 API 或 daemon 调用重新出现领域专名收场。切断通用作用域关闭得到
+        `4 failed / 22 passed`，临时恢复 `ToposHost.closeExternalLifecycle` 得到精确 `1 failed`，均已逐字节还原。
+        其余 External Agent runtime facade 与十二项 RPC 仍待迁出，因此 7.11 保持未完成。
   - [x] `external-agent.check` 已迁入 owner 的 `platform-control.v1`，并与进程级
         `background-service` 共用一次 activation 闭包；App 只经动态 owner 的 `plugin.call` 调用，Host 删除
         旧顶层路由、runtime `recordAvailability` 注入口及三份重复 record/evidence/race 用例。缺少受监管

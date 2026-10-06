@@ -175,17 +175,17 @@ async function withRig(
       },
     });
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
     /*
      * **重试不是洁癖，是这一份夹具里有一条故意还活着的外部任务。**
      *
-     * 「重复召唤不清掉续接」那条要的正是一条在飞的任务，而 `closeExternalAgents()`
+     * 「重复召唤不清掉续接」那条要的正是一条在飞的任务，而 `closePluginDataScopes()`
      * 停得掉那个进程、停不住它那条任务日志的最后一次落盘。于是 `rm -rf` 撞上
      * `ENOTEMPTY`——`force` 只压 `ENOENT`，压不住这一个。满负载跑全仓时露过一次头。
      *
-     * **更深的那一层修法是让 `closeExternalAgents()` 等到日志真的落完**，那属于产品
+     * **更深的那一层修法是让 `closePluginDataScopes()` 等到日志真的落完**，那属于产品
      * 而不是这份夹具；在那之前，这几下重试挡住的是一次与被测的事情毫无关系的红。
      */
     await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 });

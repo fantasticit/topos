@@ -62,8 +62,8 @@ async function fixture(skill?: { name: string; body: string; layer?: 'workspace'
     ]),
   });
   cleanup = async () => {
-    // 收尾三步与 `external-file-references.test.ts` 同序：外部运行时先关，再弃宿主、删目录。
-    await host.closeExternalAgents();
+    // 收尾三步与 `external-file-references.test.ts` 同序：插件数据作用域先关，再弃宿主、删目录。
+    await host.closePluginDataScopes();
     await host.dispose();
     await rm(home, { recursive: true, force: true });
   };

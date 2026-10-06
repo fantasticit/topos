@@ -58,7 +58,7 @@ it('启动端口抛出异常时也在当前对话发送原因及终态，不遗�
       }),
     );
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
     await rm(home, { recursive: true, force: true });
@@ -98,7 +98,7 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
     await (
       await runtime.workForTask(task)
     ).apply([{ kind: 'reopen', id: `external-agents-${task.id}` }]);
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
     host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor() });
@@ -119,7 +119,7 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
       timeout: 10000,
     }).toBe('completed');
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
     await rm(home, { recursive: true, force: true });

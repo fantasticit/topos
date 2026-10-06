@@ -57,7 +57,7 @@ it('正式执行持久化后推送监控版本，工作区查询与宿主重建�
       }),
     ).toMatchObject({ reset: true, items: snapshot.items });
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await disposeTestHost(host, home);
   }
 });
@@ -121,7 +121,7 @@ it('正式 RPC 的暂停与补读受会话作用域约束，恢复不重放已�
     expect(fixture.starts).toHaveLength(1);
     expect((await runtime.getTask(task.id)).queue).toEqual([]);
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await disposeTestHost(host, home);
   }
 });

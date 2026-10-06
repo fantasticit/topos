@@ -13,7 +13,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SYSTEM_CONFIG_KEY } from '@topos/core';
 import { pluginPackageDigest } from '@topos/plugin-runtime';
@@ -21,6 +21,7 @@ import { pluginPackageDigest } from '@topos/plugin-runtime';
 import { readDaemonEndpoint } from '@/daemon-endpoint.js';
 import { createRotatingLog, parseHeartbeat, readHealth } from '@/health/index.js';
 import {
+  createDaemonStop,
   daemonHeartbeatPath,
   daemonLogPath,
   shutdownHost,
@@ -84,6 +85,7 @@ async function start(
     dirs.push(home);
   }
   const err = sink();
+  const originalWrite = err.stream.write;
   const daemon = await startDaemon({
     target: { home, userId: 'local' },
     argv: options.argv ?? [],
@@ -95,7 +97,7 @@ async function start(
     ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
   });
   running.push(daemon);
-  return { daemon, home, err };
+  return { daemon, home, err, originalWrite };
 }
 
 async function syntheticPluginCatalog(): Promise<string> {
@@ -261,6 +263,30 @@ describe('stderr 有落点了', () => {
 });
 
 describe('收场', () => {
+  it('外层七阶段并发只执行一次，严格复用同一 Promise', async () => {
+    const calls: string[] = [];
+    const stage = (name: string) => async (): Promise<void> => {
+      calls.push(name);
+    };
+    const stop = createDaemonStop({
+      closeBackgroundServices: stage('background'),
+      revokePlugins: stage('revoke'),
+      sealBook: stage('seal'),
+      shutdownHost: stage('host'),
+      restoreRoot: stage('root'),
+      releaseLock: stage('lock'),
+      stopLogging: stage('logging'),
+    });
+
+    const first = stop();
+    const second = stop();
+
+    expect(second).toBe(first);
+    await Promise.all([first, second]);
+    expect(stop()).toBe(first);
+    expect(calls).toEqual(['background', 'revoke', 'seal', 'host', 'root', 'lock', 'logging']);
+  });
+
   /**
    * 端点记录与会话锁一样不留，**心跳留一份终局记录**。
    *
@@ -328,15 +354,102 @@ describe('收场', () => {
     expect((await readDaemonEndpoint(home)).state).toBe('missing');
   });
 
-  it('收两次不抛——三条路会同时触发它', async () => {
+  it('并发收场共享同一门闩，收完再调仍复用同一结局', async () => {
     const { daemon } = await start();
     const handle = running.splice(running.indexOf(daemon), 1)[0];
 
-    await handle?.stop();
+    const first = handle?.stop();
+    const second = handle?.stop();
 
-    await expect(handle?.stop()).resolves.toBeUndefined();
+    expect(second).toBe(first);
+    await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);
+    expect(handle?.stop()).toBe(first);
+  });
+
+  it.each(['background', 'scopes'] as const)(
+    '%s 失败仍带走端点、释放 daemon 锁并撤销日志接管',
+    async (stage) => {
+      const { daemon, home, err, originalWrite } = await start();
+      running.splice(running.indexOf(daemon), 1);
+      const marker = new Error(`STOP_${stage.toUpperCase()}_FAILED`);
+      let restoreFailure = (): void => undefined;
+      if (stage === 'background') {
+        const spy = vi
+          .spyOn(daemon.host, 'closePluginBackgroundServices')
+          .mockRejectedValue(marker);
+        restoreFailure = () => spy.mockRestore();
+      } else {
+        const spy = vi.spyOn(daemon.host, 'closePluginDataScopes').mockRejectedValue(marker);
+        restoreFailure = () => spy.mockRestore();
+      }
+      try {
+        const failed = await daemon.stop().then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+
+        expect(failed).toBeInstanceOf(AggregateError);
+        expect(nestedErrors(failed)).toContain(marker);
+        expect((await readDaemonEndpoint(home)).state).toBe('missing');
+        const reacquired = await acquireSingleInstance({ home });
+        expect(reacquired.ok).toBe(true);
+        if (reacquired.ok) {
+          await reacquired.release();
+        }
+        expect(err.stream.write).toBe(originalWrite);
+        const closedLog = await readFile(daemonLogPath(home), 'utf8');
+        err.stream.write('[topos-host] 收场之后的一行\n');
+        expect(await readFile(daemonLogPath(home), 'utf8')).toBe(closedLog);
+      } finally {
+        restoreFailure();
+        await daemon.stop().catch(() => undefined);
+      }
+    },
+  );
+
+  it('plugin revoke 失败仍带走端点、释放 daemon 锁并撤销日志接管', async () => {
+    const pluginCatalogRoot = await syntheticPluginCatalog();
+    const home = await tempHome();
+    dirs.push(home);
+    await writeFile(
+      path.join(home, SYSTEM_CONFIG_KEY),
+      JSON.stringify({ version: 2, legacy: true, extensions: {} }),
+    );
+    const { daemon, err, originalWrite } = await start({ home, pluginCatalogRoot });
+    running.splice(running.indexOf(daemon), 1);
+    const marker = new Error('STOP_REVOKE_FAILED');
+    const releaseFailure = daemon.plugins.registry.onDrain(() => {
+      throw marker;
+    });
+    try {
+      const failed = await daemon.stop().then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+
+      expect(failed).toBeInstanceOf(AggregateError);
+      expect(nestedErrors(failed)).toContain(marker);
+      expect((await readDaemonEndpoint(home)).state).toBe('missing');
+      const reacquired = await acquireSingleInstance({ home });
+      expect(reacquired.ok).toBe(true);
+      if (reacquired.ok) {
+        await reacquired.release();
+      }
+      expect(err.stream.write).toBe(originalWrite);
+      const closedLog = await readFile(daemonLogPath(home), 'utf8');
+      err.stream.write('[topos-host] 收场之后的一行\n');
+      expect(await readFile(daemonLogPath(home), 'utf8')).toBe(closedLog);
+    } finally {
+      releaseFailure();
+    }
   });
 });
+
+function nestedErrors(error: unknown): readonly unknown[] {
+  return error instanceof AggregateError
+    ? error.errors.flatMap((nested) => [nested, ...nestedErrors(nested)])
+    : [];
+}
 
 /**
  * 收场那四步的**先后**。
@@ -349,6 +462,9 @@ function fakeParts() {
   return {
     calls,
     host: {
+      closePluginDataScopes: async () => {
+        calls.push('scopes');
+      },
       releaseSessionLocks: async () => {
         calls.push('release');
       },
@@ -390,7 +506,7 @@ describe('收场的先后', () => {
      *    不许排在还锁前面。它删不掉也不会把客户端引到死端口——端点记录自己带着
      *    "写它的进程还在不在"这条陈旧判定。
      */
-    expect(parts.calls).toEqual(['close', 'release', 'heartbeat', 'dispose', 'endpoint']);
+    expect(parts.calls).toEqual(['close', 'scopes', 'release', 'heartbeat', 'dispose', 'endpoint']);
   });
 
   it('不给心跳与端点也照常收场——命令行与用例这两样都没有', async () => {
@@ -398,7 +514,7 @@ describe('收场的先后', () => {
 
     await shutdownHost({ host: parts.host, listening: parts.listening });
 
-    expect(parts.calls).toEqual(['close', 'release', 'dispose']);
+    expect(parts.calls).toEqual(['close', 'scopes', 'release', 'dispose']);
   });
 });
 

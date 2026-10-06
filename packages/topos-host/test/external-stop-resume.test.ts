@@ -72,7 +72,7 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
     ]);
     expect(task.providerSessionId).toBe('external-thread');
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
     await rm(home, { recursive: true, force: true });

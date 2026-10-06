@@ -36,11 +36,6 @@ export function externalRuntimeFor(host: ToposHost) {
   }
   return runtime;
 }
-export async function closeExternalRuntime(host: ToposHost): Promise<void> {
-  const { closeHostPluginDataScopes } = await import('./plugin-data-scopes.js');
-  await closeHostPluginDataScopes(host);
-}
-
 export function externalRuntimePlatformPort(host: ToposHost): ExternalRuntimePlatformPort {
   return Object.freeze({
     open: () => externalRuntimeOptions(host),

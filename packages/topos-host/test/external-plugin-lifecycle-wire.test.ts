@@ -67,3 +67,41 @@ it('真实激活代际停用后排空外部 runtime，重新启用不复用旧 e
     await work.revoke();
   }
 });
+
+it('通用插件数据作用域关闭真实 owner runtime，dispose 复用同一门闩', async () => {
+  const home = await tempHome();
+  const registry = createPluginContributionRegistry();
+  const work = await activatePlugin({
+    manifest: await manifest('topos-plugin-work'),
+    generation: 1,
+    activate: workPlugin.activate,
+    contributionSink: registry,
+  });
+  const external = await activatePlugin({
+    manifest: await manifest('topos-plugin-external-agent'),
+    generation: 1,
+    activate: externalAgentPlugin.activate,
+    contributionSink: registry,
+  });
+  const host = new ToposHost({ home, homedir: home, env: {}, pluginContributions: registry });
+  try {
+    await host.createWorkspace('workspace', '工作空间');
+    await host.createSession('owner', 'workspace');
+    const runtime = externalRuntimeIfOpen(host);
+    expect(runtime).toBeDefined();
+    await runtime?.openSession('workspace', 'owner');
+
+    const closing = host.closePluginDataScopes();
+    expect(host.closePluginDataScopes()).toBe(closing);
+    const disposing = host.dispose();
+    expect(host.closePluginDataScopes()).toBe(closing);
+    await Promise.all([closing, disposing]);
+
+    expect(externalRuntimeIfOpen(host)).toBeUndefined();
+    await expect(runtime?.openSession('workspace', 'late')).rejects.toThrow('已关闭');
+  } finally {
+    await disposeTestHost(host, home);
+    await external.revoke();
+    await work.revoke();
+  }
+});

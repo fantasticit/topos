@@ -43,6 +43,9 @@ function fakeParts() {
   return {
     calls,
     host: {
+      closePluginDataScopes: async () => {
+        calls.push('scopes');
+      },
       releaseSessionLocks: async () => {
         calls.push('release');
       },
@@ -68,16 +71,34 @@ describe('重复收场', () => {
     await shutdownHost(parts);
     await shutdownHost(parts);
 
-    // 顺序不能换：先停止收连接，再还锁，最后拆运行时。
-    expect(parts.calls).toEqual(['close', 'release', 'dispose']);
+    // 顺序不能换：先停止收连接，再排空插件作用域、还锁，最后拆运行时。
+    expect(parts.calls).toEqual(['close', 'scopes', 'release', 'dispose']);
   });
 
   it('两条路同时收场也只走一遍', async () => {
     const parts = fakeParts();
 
-    await Promise.all([shutdownHost(parts), shutdownHost(parts)]);
+    const first = shutdownHost(parts);
+    const second = shutdownHost(parts);
+
+    expect(second).toBe(first);
+    await Promise.all([first, second]);
 
     expect(parts.calls.filter((one) => one === 'dispose')).toHaveLength(1);
+  });
+
+  it('插件作用域关闭失败仍继续还锁与拆宿主，并在最后报告失败', async () => {
+    const parts = fakeParts();
+    parts.host.closePluginDataScopes = async () => {
+      parts.calls.push('scopes');
+      throw new Error('SCOPE_CLOSE_FAILED');
+    };
+
+    await expect(shutdownHost(parts)).rejects.toMatchObject({
+      errors: [expect.objectContaining({ message: 'SCOPE_CLOSE_FAILED' })],
+    });
+
+    expect(parts.calls).toEqual(['close', 'scopes', 'release', 'dispose']);
   });
 
   it('等待宿主异步 disposer 完成后才报告关停结束', async () => {

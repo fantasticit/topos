@@ -67,7 +67,7 @@ it('切换执行目录时，文件引用仍指向用户选中的工作区内容�
       ),
     ).rejects.toThrow();
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }

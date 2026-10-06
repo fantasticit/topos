@@ -89,7 +89,7 @@ describe('桌面外部引擎接线', () => {
       const task = (await runtime.listTasks('direct-external'))[0]!;
       expect(await runtime.readTaskInput(task.result!)).toBe('执行结果');
     } finally {
-      await host.closeExternalAgents();
+      await host.closePluginDataScopes();
       host.dispose();
       await rm(home, { recursive: true, force: true });
     }

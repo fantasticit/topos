@@ -46,7 +46,7 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
       (await (await runtime.workForTask(task)).load()).every((item) => item.status === 'failed'),
     ).toBe(true);
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.dispose();
     await rm(home, { recursive: true, force: true });
   }
@@ -96,7 +96,7 @@ it('原生队列放行使用提交时的文件副本，公开快照只携带执�
     expect(match).not.toBeNull();
     expect(await readFile(JSON.parse(match![1]!) as string, 'utf8')).toBe('SUBMITTED_BYTES');
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.dispose();
     await rm(home, { recursive: true, force: true });
   }
@@ -137,7 +137,7 @@ it('停止后保留会话占用，直到 Provider 真实退出并完成结算', 
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
   } finally {
     release();
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }
@@ -167,7 +167,7 @@ it.each([false, true])('未另选目录时直接使用工作区文件根（自�
       await realpath(workspace.scope.root),
     );
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }
@@ -196,7 +196,7 @@ it('非法目录在提交应答前拒绝，保留客户端原请求用于修正�
     expect(fixture.starts).toEqual([]);
     expect(host.requests.list('parent')).toEqual([]);
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }
@@ -247,7 +247,7 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
     expect((await runtime.listTasks('parent'))[0]?.queue).toEqual([]);
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }
@@ -274,7 +274,7 @@ it('原生运行中收到 @ 指令只入原队列，不覆盖原生停止处理�
     expect(stopped).toBe(true);
     expect(host.sessions.queueOf('parent')).toEqual([]);
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }
@@ -411,7 +411,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     expect(JSON.stringify(envelopes)).toContain('CODEX_REPLY');
     expect(JSON.stringify(envelopes)).toContain('CLAUDE_REPLY');
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }

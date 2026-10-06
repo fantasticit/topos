@@ -213,7 +213,7 @@ it('落定的任务：按会话与工作区筛选、日志游标、未记录的�
       ),
     );
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await disposeTestHost(host, home);
   }
 }, 30_000);
@@ -275,7 +275,7 @@ it('任务还在跑时，审阅差异与合入先被拦下，取消则真的把�
     expect(cancelled.queue).toEqual([]);
     expect((await runtime.getTask(running.id, 'parent')).status).toBe('cancelled');
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await disposeTestHost(host, home);
   }
 }, 30_000);

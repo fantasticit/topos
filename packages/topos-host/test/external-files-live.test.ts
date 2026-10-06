@@ -82,7 +82,7 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     expect(result.value).toMatchObject({ payload: { presentationRecorded: true } });
   } finally {
     release();
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }
@@ -182,7 +182,7 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
     ).rejects.toThrow();
     await expect(publishExternalFile(owner, task, 'turn', 'linked/secret.txt')).rejects.toThrow();
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }
@@ -226,7 +226,7 @@ it('只有正文文件链接也发布原生产物并记录真实交付，宿主�
       }),
     ).rejects.toThrow();
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }

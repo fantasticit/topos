@@ -31,7 +31,7 @@ async function fixture(name: string) {
     owner,
     root: owner.workspace.scope.root,
     async close() {
-      await host.closeExternalAgents();
+      await host.closePluginDataScopes();
       host.dispose();
       await rm(home, { recursive: true, force: true });
     },

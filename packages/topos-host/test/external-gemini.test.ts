@@ -56,7 +56,7 @@ it('无主模型时在当前对话@Gemini、跨Agent共享历史、恢复同一C
       ).length,
     ).toBeGreaterThan(0);
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }

@@ -1,7 +1,12 @@
 import { stopAfterStartup } from './process-shutdown.js';
 import path, { resolve } from 'node:path';
 
-import { createProcessContext, readBootstrap, type BootstrapDeps } from '@topos/core';
+import {
+  createProcessContext,
+  readBootstrap,
+  settleCleanup,
+  type BootstrapDeps,
+} from '@topos/core';
 import {
   migrationBlocksOf,
   runPluginMigrations,
@@ -111,10 +116,12 @@ export function resolveStartup(
 }
 
 /**
- * 收场：**停止收连接 → 还锁 → 拆运行时**，顺序不能换。
+ * 收场：**停止收连接 → 排空插件数据作用域 → 还锁 → 拆运行时**，顺序不能换。
  *
  * 先关监听再还锁：反过来的话，一个刚进来的 `session.submit` 会在还锁之后
  * 重新取一把，而进程随即退出——那把锁就留在了盘上，冒充"上次崩了"。
+ * 插件作用域排在还锁之前：其中的 quiesce/close 仍可能结算需要会话资源的在途任务；
+ * 先还锁会让下一实例与旧插件收尾同时操作同一份账。
  *
  * 还锁这一步是**信噪比**的事，不是正确性：死持有者已经能被接管（`session-lock.ts`
  * 的存活性判定），所以不还锁也不会把会话锁死。但接管会往 stderr 留一行痕，
@@ -133,11 +140,11 @@ export function resolveStartup(
  */
 const shuttingDown = new WeakMap<object, Promise<void>>();
 
-export async function shutdownHost(parts: {
+export function shutdownHost(parts: {
   readonly host: {
+    closePluginDataScopes(): Promise<void>;
     releaseSessionLocks(): Promise<void>;
     dispose(): void | Promise<void>;
-    closeExternalAgents?(): Promise<void>;
   };
   readonly listening: Pick<ListeningHost, 'close'>;
   /**
@@ -152,30 +159,63 @@ export async function shutdownHost(parts: {
   if (started !== undefined) {
     return started;
   }
-  const running = (async () => {
-    await parts.listening.close();
-    await parts.host.closeExternalAgents?.();
-    await parts.host.releaseSessionLocks();
-    /*
-     * **心跳停在还锁之后。**
-     *
-     * 停表会往心跳文件里写一份 `lifecycle: 'closed'` 的终局记录（**不删文件**，理由写在
-     * 下次启动仍要用这份终局时刻判断停机窗口），而那份记录的意思就是"它没在跑"。排在
-     * 还锁之前的话，那段窗口里读方看到的是一个已经收了场的服务、**却仍然握着一把 pid
-     * 活着的会话锁**——那正是 `parent-watchdog.ts` 里那个最难查的孤儿形态换了个主语，
-     * 且这一次是我们自己造的。
-     */
-    parts.heartbeat?.stop();
-    await parts.host.dispose();
-    /*
-     * 端点记录排在最后：删文件是可能抛的动作（权限、IO），而任何可能抛的东西都不许
-     * 排在还锁前面——还不掉的锁会冒充"上次崩了"。删不掉也不至于把客户端引到一个死端口，
-     * 那份记录自己带着"写它的进程还在不在"这条陈旧判定。
-     */
-    await parts.endpoint?.();
-  })();
+  const running = settleCleanup(
+    [
+      () => parts.listening.close(),
+      () => parts.host.closePluginDataScopes(),
+      () => parts.host.releaseSessionLocks(),
+      /*
+       * **心跳停在还锁之后。**
+       *
+       * 停表会往心跳文件里写一份 `lifecycle: 'closed'` 的终局记录（**不删文件**，理由写在
+       * 下次启动仍要用这份终局时刻判断停机窗口），而那份记录的意思就是"它没在跑"。排在
+       * 还锁之前的话，那段窗口里读方看到的是一个已经收了场的服务、**却仍然握着一把 pid
+       * 活着的会话锁**——那正是 `parent-watchdog.ts` 里那个最难查的孤儿形态换了个主语，
+       * 且这一次是我们自己造的。
+       */
+      () => parts.heartbeat?.stop(),
+      () => parts.host.dispose(),
+      /*
+       * 端点记录排在最后：删文件是可能抛的动作（权限、IO），而任何可能抛的东西都不许
+       * 排在还锁前面——还不掉的锁会冒充"上次崩了"。删不掉也不至于把客户端引到一个死端口，
+       * 那份记录自己带着"写它的进程还在不在"这条陈旧判定。
+       */
+      () => parts.endpoint?.(),
+    ],
+    { message: 'Host 收场未能完整释放。' },
+  );
   shuttingDown.set(parts.host, running);
   return running;
+}
+
+interface DaemonStopTasks {
+  closeBackgroundServices(): void | Promise<void>;
+  revokePlugins(): void | Promise<void>;
+  sealBook(): void | Promise<void>;
+  shutdownHost(): void | Promise<void>;
+  restoreRoot(): void | Promise<void>;
+  releaseLock(): void | Promise<void>;
+  stopLogging(): void | Promise<void>;
+}
+
+/** 真实 daemon 外层收场门闩；分离出来让七阶段的顺序与 once 语义可直接验证。 */
+export function createDaemonStop(tasks: DaemonStopTasks): () => Promise<void> {
+  let stopping: Promise<void> | undefined;
+  return () => {
+    stopping ??= settleCleanup(
+      [
+        tasks.closeBackgroundServices,
+        tasks.revokePlugins,
+        tasks.sealBook,
+        tasks.shutdownHost,
+        tasks.restoreRoot,
+        tasks.releaseLock,
+        tasks.stopLogging,
+      ],
+      { message: '后台服务收场未能完整释放。' },
+    );
+    return stopping;
+  };
 }
 
 /**
@@ -612,48 +652,37 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * 那个"探针排在开端口之前"堵住，两处一起才是完整的。）
    */
   stderr.write(daemonReadyLine(listening));
+  const stop = createDaemonStop({
+    closeBackgroundServices: () => host.closePluginBackgroundServices(),
+    revokePlugins: () => plugins.revoke(),
+    sealBook: () => book.seal(),
+    shutdownHost: () =>
+      shutdownHost({
+        host,
+        listening,
+        heartbeat,
+        endpoint: () => removeDaemonEndpoint(target.home),
+      }),
+    restoreRoot,
+    releaseLock: () => lock.release(),
+    stopLogging: parts.stopLogging,
+  });
   return {
     host,
     plugins,
     listening,
     heartbeat,
-    stop: async () => {
+    stop: () => {
       /*
        * **所有插件后台贡献先停，排在关监听之前。** 其中可能有会主动发起新运行的贡献；
        * 通用生命周期会等待各贡献自己的 `close()`，插件负责在其中停表并等待在飞工作收场。
        * Host 不知道哪一个插件有循环，也不需要知道。
        */
-      await host.closePluginBackgroundServices();
-      await plugins.revoke();
       /*
-       * **封账排在关监听之前。**
-       *
-       * `listening.close()` 里 `socket.destroy()` 是同步发起的，`'close'` 却是异步
-       * emit 的——于是 `clientClosed()` 会在关监听**之后**才被调到，`mint()` 往盘上写
-       * 一份崭新的、可兑的引导凭据，与 `removeDaemonEndpoint()` 抢同一个文件名。
-       * 实测：壳连着时收场之后 `readDaemonEndpoint()` 读回 `live`——一份指向已关端口的
-       * 可兑凭据。封账之后那些迟到的 `'close'` 落到一本封了的账上，什么都不做。
+       * 封账排在 shutdownHost 前；daemon 锁与日志仍是最后两步。具体七阶段由
+       * `createDaemonStop` 固定，不能在这里再复制一条容易漂移的 await 链。
        */
-      await book.seal();
-      await shutdownHost({
-        host,
-        listening,
-        heartbeat,
-        endpoint: () => removeDaemonEndpoint(target.home),
-      });
-      restoreRoot();
-      /*
-       * **锁最后还，一步都不许提前。**
-       *
-       * 还得早了，下一个实例会在本进程还没收完的那段窗口里起来：那时会话锁还没交还、
-       * 端点记录还没删、心跳文件还在，而它会照着"上一次崩了"去接管——把一次正常重启
-       * 伪装成一次崩溃恢复，恰好毁掉 `shutdownHost` 那段注释里说的唯一线索。
-       *
-       * `SIGKILL` 走不到这一行，**而那正好不需要处理**：进程一没内核就把端口收回去，
-       * 盘上没有任何东西留给下一个人去判定。这是选端口而不是锁文件买到的全部东西。
-       */
-      await lock.release();
-      parts.stopLogging();
+      return stop();
     },
   };
 }

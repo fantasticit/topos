@@ -5,7 +5,6 @@ import { stopPluginRunPreparations } from './plugin-run-preparation.js';
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
-import { closeExternalRuntime } from './external-agent-runtime.js';
 import { finishHostDisposal } from './host-disposal.js';
 import { disposeUploads } from './upload-stream.js';
 import { configureExternalSession, withSessionEngine } from './external-agent-session.js';
@@ -254,8 +253,8 @@ export class ToposHost {
     return this.disposing;
   }
 
-  async closeExternalAgents(): Promise<void> {
-    await closeExternalRuntime(this);
+  closePluginDataScopes(): Promise<void> {
+    return closeHostPluginDataScopes(this);
   }
 
   setPluginBackgroundServicesEnabled(pluginIds: ReadonlySet<string>): Promise<void> {

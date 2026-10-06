@@ -73,7 +73,7 @@ it.each(['claude', 'codex', 'gemini', 'antigravity'] as const)(
       });
       expect(JSON.stringify(replayed)).toContain(diagnostic);
     } finally {
-      await host.closeExternalAgents();
+      await host.closePluginDataScopes();
       host.dispose();
       await rm(home, { recursive: true, force: true });
     }
@@ -126,7 +126,7 @@ it('手工输入 @ 不能绕过旧版能力检查，实际任务进程不得启�
     );
     await expect(access(marker)).rejects.toMatchObject({ code: 'ENOENT' });
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }

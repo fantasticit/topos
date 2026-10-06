@@ -171,7 +171,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     const task = (await runtime.listTasks('external'))[0]!;
     expect(task.queue).toHaveLength(1);
 
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     const taskKey = (await host.process.docs.list()).find((key) =>
       key.endsWith(`/tasks/${task.id}.json`),
     );
@@ -182,7 +182,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     };
     expect(persisted).toMatchObject({ status: 'interrupted', queue: [] });
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     await disposeTestHost(host, home);
   }
@@ -217,7 +217,7 @@ it('关闭外部运行时会中止运行中任务，并在会话资源释放前�
     );
     const task = (await runtime.listTasks('external'))[0]!;
 
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
 
     const taskKey = (await host.process.docs.list()).find((key) =>
       key.endsWith(`/tasks/${task.id}.json`),
@@ -228,7 +228,7 @@ it('关闭外部运行时会中止运行中任务，并在会话资源释放前�
     };
     expect(persisted.status).toBe('interrupted');
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     await disposeTestHost(host, home);
   }

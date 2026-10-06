@@ -126,7 +126,7 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
     expect(JSON.stringify(await runtime.readTaskLog(task))).not.toContain('TOPOS_SECRET_SENTINEL');
   } finally {
     releaseSecondRequest.resolve();
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     await host.dispose();
     await rm(home, { recursive: true, force: true });
@@ -168,7 +168,7 @@ it('真实发行目录经 capability.set 停用并重新启用后，现存 scope
     expect(next.openSession).not.toBe(first.openSession);
     await expect(next.openSession('workspace', 'owner')).resolves.toBeDefined();
   } finally {
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     await host.dispose();
     await rm(home, { recursive: true, force: true });
   }

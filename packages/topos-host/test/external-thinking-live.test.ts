@@ -81,7 +81,7 @@ it('真实宿主在正文前推送思考流，思考不混入最终结果和共�
     expect(await runtime.readTaskInput(task!.result!)).toBe('FINAL_REPLY');
   } finally {
     release();
-    await host.closeExternalAgents();
+    await host.closePluginDataScopes();
     host.dispose();
     await rm(home, { recursive: true, force: true });
   }
