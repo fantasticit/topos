@@ -22,6 +22,7 @@ describe('工作项运行就绪归通用插件附件协议', () => {
     const driver = readFileSync(path.join(packageRoot, 'src', 'run-driver.ts'), 'utf8');
 
     expect(driver).not.toContain('readyWorkRuntime');
+    expect(driver).not.toContain('ready(attachedConfig)');
     expect(driver).toMatch(
       /const agent = createAgent\(run, attachedConfig\);\s*await pluginRun\.ready\(agent, attachedConfig\);\s*pluginGeneration\.assertCurrent\(\);\s*startPreparedAgent/u,
     );
@@ -39,6 +40,7 @@ describe('工作项运行就绪归通用插件附件协议', () => {
       'WORK_PROMPT_FLAG',
       'APPROVAL_PROMPT_FLAG',
       'readonly job:',
+      'workStoreFor',
     ]) {
       expect(sources).not.toContain(token);
     }

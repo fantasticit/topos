@@ -1,5 +1,6 @@
-import type { RunContext } from '@topos/core';
+import type { AgentConfig, RunContext } from '@topos/core';
 import {
+  WORK_CONFIG_KEY,
   applyWorkOperation,
   type WorkItem,
   type WorkOperation,
@@ -15,6 +16,17 @@ import {
   type MemoryOrganizer,
   type MemoryProposalExecutionPool,
 } from '@/index.js';
+import {
+  createMemoryProposalOwnerCell,
+  withMemoryProposalOwnerCell,
+} from '@/proposal-owner-cell.js';
+import { publishMemoryProposalWorkRuntime } from '@/proposal-work-provider.js';
+
+function providerConfig(run: RunContext): Partial<AgentConfig> {
+  const cell = createMemoryProposalOwnerCell();
+  publishMemoryProposalWorkRuntime(cell, run);
+  return { extensions: withMemoryProposalOwnerCell({}, cell) };
+}
 
 function item(id = 'memory-work'): WorkItem {
   return {
@@ -60,7 +72,7 @@ function deferred<T = void>() {
 
 function executorFixture(options: {
   readonly organizer: MemoryOrganizer | undefined;
-  readonly store: (() => WorkStore | undefined) | undefined;
+  readonly store: WorkStore | undefined;
   readonly executions?: MemoryProposalExecutionPool;
   readonly onSettled?: () => void;
 }) {
@@ -68,23 +80,26 @@ function executorFixture(options: {
   const executions = options.executions ?? createMemoryProposalExecutionPool();
   createMemoryProposalWorkRuntime({
     run,
-    store: options.store ?? (() => undefined),
     organizer: options.organizer,
     proposals: { create: async () => undefined },
     lifecycleId: 'memory-life',
     executions,
     onSettled: options.onSettled,
   });
-  const executor = memoryProposalWorkExecutorProvider.create({ run, config: {} }).executors[
-    MEMORY_PROPOSAL_ASSIGNEE_KIND
-  ]!;
+  const handle = memoryProposalWorkExecutorProvider.create({ run, config: providerConfig(run) });
+  if (options.store !== undefined) {
+    void handle.ready?.({ tools: [] }, {
+      extensions: { [WORK_CONFIG_KEY]: { store: options.store } },
+    } as unknown as AgentConfig);
+  }
+  const executor = handle.executors[MEMORY_PROPOSAL_ASSIGNEE_KIND]!;
   return { executor, executions };
 }
 
 describe('Memory WorkExecutor 启动契约', () => {
   it('organizer 未配置时同步拒绝，且不伪报正在运行', () => {
     const current = item();
-    const fixture = executorFixture({ organizer: undefined, store: () => storeOf(current) });
+    const fixture = executorFixture({ organizer: undefined, store: storeOf(current) });
 
     expect(() => fixture.executor.start(current)).toThrow('未配置记忆候选整理器');
     expect(fixture.executor.isRunning?.(current)).toBe(false);
@@ -94,7 +109,7 @@ describe('Memory WorkExecutor 启动契约', () => {
     const current = item();
     const fixture = executorFixture({
       organizer: { organize: async () => [] },
-      store: () => undefined,
+      store: undefined,
     });
 
     expect(() => fixture.executor.start(current)).toThrow('找不到任务存储');
@@ -107,7 +122,7 @@ describe('Memory WorkExecutor 启动契约', () => {
     const occupied = executions.start(current)!;
     const fixture = executorFixture({
       organizer: { organize: async () => [] },
-      store: () => storeOf(current),
+      store: storeOf(current),
       executions,
     });
 
@@ -131,7 +146,7 @@ describe('Memory WorkExecutor 启动契约', () => {
     executions.cancel(previous, new Error('旧指派已取消'));
     const fixture = executorFixture({
       organizer: { organize: async () => [] },
-      store: () => storeOf(reassigned),
+      store: storeOf(reassigned),
       executions,
     });
 
@@ -175,7 +190,7 @@ describe('Memory WorkExecutor 启动契约', () => {
           return await organizerRelease.promise;
         },
       },
-      store: () => storeOf(current),
+      store: storeOf(current),
       onSettled: settled.resolve,
     });
 
@@ -193,7 +208,7 @@ describe('Memory WorkExecutor 启动契约', () => {
     const settled = deferred();
     const fixture = executorFixture({
       organizer: { organize: async () => Promise.reject(new Error('organizer failure')) },
-      store: () => store,
+      store,
       onSettled: settled.resolve,
     });
 
@@ -235,7 +250,7 @@ describe('Memory WorkExecutor 启动契约', () => {
     const settled = deferred();
     const fixture = executorFixture({
       organizer: { organize: async () => [] },
-      store: () => intercepted,
+      store: intercepted,
       onSettled: settled.resolve,
     });
 
@@ -290,7 +305,7 @@ describe('Memory WorkExecutor 启动契约', () => {
     };
     const fixture = executorFixture({
       organizer: { organize: async () => [] },
-      store: () => intercepted,
+      store: intercepted,
       onSettled: settled.resolve,
     });
 

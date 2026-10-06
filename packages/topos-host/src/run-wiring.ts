@@ -49,7 +49,6 @@ import {
 } from '@topos/plugin-memory';
 import { createNodeMemoryPersistence } from '@topos/plugin-memory/node';
 import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
-import { workStoreFor } from '@topos/plugin-work';
 import { withExternalAgent } from './external-agent-wiring.js';
 import { catalogPluginPromptsOf, HOST_RESERVED_PROMPT_FLAGS } from './catalog-plugin-prompts.js';
 
@@ -84,7 +83,6 @@ import { writeSessionSummon } from './session-team.js';
 import { assertSummonCapable } from './summon.js';
 import { teamSourceOf } from './team-source.js';
 import type { ModelProfile } from './types.js';
-import { createMemoryProposalWorkRuntime, withMemoryProposalRecovery } from '@topos/plugin-memory';
 import type { WiringInput } from './run-wiring-types.js';
 
 /**
@@ -502,7 +500,6 @@ export async function runWiringOf(input: {
   readonly profile: ModelProfile;
   readonly ask: InputResponder;
 }): Promise<{
-  readonly ready: (config: AgentConfig) => void;
   readonly wiring: Partial<AgentConfig>;
   readonly enabledPluginIds: ReadonlySet<string>;
   readonly pluginGeneration: PluginContributionGenerationSnapshot;
@@ -518,45 +515,18 @@ export async function runWiringOf(input: {
   };
   const facts = await wiringFactsOf(wiringInput);
   const pluginGeneration = facts.pluginGeneration;
-  const proposalDir = `${input.workspace.scope.paths.memory}/proposals`;
   const persistence = createNodeMemoryPersistence(input.run);
-  let activeConfig: AgentConfig | undefined;
-  const proposalRuntime = createMemoryProposalWorkRuntime({
-    run: input.run,
-    store: () => (activeConfig === undefined ? undefined : workStoreFor(input.run, activeConfig)),
-    organizer: facts.work ? facts.memoryOrganizer : undefined,
-    proposals: persistence.proposals,
-    lifecycleId: input.host.lifecycleId,
-    executions: input.host.memoryProposalExecutions,
-    coordinator: persistence.coordinator,
-    coordinationKey: proposalDir,
-    onProblem: (message) => {
-      input.host.emitFrame(
-        input.submit.sessionId,
-        input.journal.event({
-          type: 'notice',
-          level: 'warn',
-          code: 'MEMORY_ORGANIZER',
-          message,
-        }),
-      );
-    },
-  });
   const memory: MemoryConfig = {
     repository: persistence.repository,
     coordinator: persistence.coordinator,
     ...memoryEmbeddingConfigFor(input.workspace, facts.memoryEmbedding),
-    ...(proposalRuntime.organizerEnabled ? { proposalScheduler: proposalRuntime.scheduler } : {}),
+    ...(facts.work && facts.memoryOrganizer !== undefined
+      ? { proposalOrganizer: facts.memoryOrganizer }
+      : {}),
   };
-  const memoryWiring = withMemoryProposalRecovery(
-    await pluginWiringOf(wiringInput, facts, memory, pluginGeneration.registry),
-    proposalRuntime,
-  );
-  const wiring = await withExternalAgent(input.host, input.run, memoryWiring, input.ask);
-  const ready = (config: AgentConfig): void => {
-    activeConfig = config;
-  };
-  return { ready, wiring, enabledPluginIds: facts.enabledPluginIds, pluginGeneration };
+  const pluginWiring = await pluginWiringOf(wiringInput, facts, memory, pluginGeneration.registry);
+  const wiring = await withExternalAgent(input.host, input.run, pluginWiring, input.ask);
+  return { wiring, enabledPluginIds: facts.enabledPluginIds, pluginGeneration };
 }
 
 async function pluginWiringOf(

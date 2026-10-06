@@ -1,5 +1,6 @@
-import type { RunContext } from '@topos/core';
+import type { AgentConfig, RunContext } from '@topos/core';
 import {
+  WORK_CONFIG_KEY,
   applyWorkOperation,
   createWorkExecutorRegistry,
   dispatchingWorkStore,
@@ -19,6 +20,17 @@ import {
   type MemoryProposalWorkOptions,
   withMemoryProposalRecovery,
 } from '@/index.js';
+import {
+  createMemoryProposalOwnerCell,
+  withMemoryProposalOwnerCell,
+} from '@/proposal-owner-cell.js';
+import { publishMemoryProposalWorkRuntime } from '@/proposal-work-provider.js';
+
+function providerConfig(run: RunContext): Partial<AgentConfig> {
+  const cell = createMemoryProposalOwnerCell();
+  publishMemoryProposalWorkRuntime(cell, run);
+  return { extensions: withMemoryProposalOwnerCell({}, cell) };
+}
 
 const input: MemoryOrganizerInput = {
   userText: '用户事实',
@@ -71,7 +83,9 @@ function memoryStore() {
   return store;
 }
 
-type RuntimeOptions = Omit<MemoryProposalWorkOptions, 'run'>;
+type RuntimeOptions = Omit<MemoryProposalWorkOptions, 'run'> & {
+  readonly store?: WorkStore | undefined;
+};
 
 function proposal(text = '候选事实'): MemoryProposalInput {
   return {
@@ -109,7 +123,7 @@ describe('memory work 与 dispatching store 的协作', () => {
     const registry = createWorkExecutorRegistry({ onStalled: () => undefined });
     const store = dispatchingWorkStore({ store: raw, registry });
     const runtime = registerAgainst(registry, {
-      store: () => store,
+      store,
       executions: createMemoryProposalExecutionPool(),
       newId: () => 'timeout-work',
       lifecycleId: 'timeout-life',
@@ -140,7 +154,6 @@ describe('memory work 与 dispatching store 的协作', () => {
     const run = {} as RunContext;
     createMemoryProposalWorkRuntime({
       run,
-      store: () => store,
       executions: createMemoryProposalExecutionPool(),
       lifecycleId: 'cancel-life',
       organizer: {
@@ -152,7 +165,10 @@ describe('memory work 与 dispatching store 的协作', () => {
       proposals: { create: async () => undefined },
       onSettled: settled.resolve,
     });
-    const handle = memoryProposalWorkExecutorProvider.create({ run, config: {} });
+    const handle = memoryProposalWorkExecutorProvider.create({ run, config: providerConfig(run) });
+    void handle.ready?.({ tools: [] }, {
+      extensions: { [WORK_CONFIG_KEY]: { store } },
+    } as unknown as AgentConfig);
     registry.register(
       MEMORY_PROPOSAL_ASSIGNEE_KIND,
       handle.executors[MEMORY_PROPOSAL_ASSIGNEE_KIND]!,
@@ -195,7 +211,7 @@ describe('memory work 与 dispatching store 的协作', () => {
     };
     const created = vi.fn(async () => undefined);
     registerAgainst(registry, {
-      store: () => store,
+      store,
       lifecycleId: 'late-life',
       organizer: { organize: async () => [proposal()] },
       proposals: { create: created },
@@ -217,7 +233,7 @@ describe('memory work 与 dispatching store 的协作', () => {
     const settled = deferred();
     const ids: string[] = [];
     registerAgainst(registry, {
-      store: () => store,
+      store,
       lifecycleId: 'mid-life',
       organizer: { organize: async () => [proposal('one'), proposal('two')] },
       proposals: {
@@ -249,7 +265,7 @@ describe('memory work 与 dispatching store 的协作', () => {
     const writerStarted = deferred<AbortSignal>();
     const settled = deferred();
     registerAgainst(firstRegistry, {
-      store: () => firstStore,
+      store: firstStore,
       lifecycleId: 'shared-life',
       executions,
       organizer: { organize: async () => [proposal()] },
@@ -262,7 +278,7 @@ describe('memory work 与 dispatching store 的协作', () => {
       onSettled: settled.resolve,
     });
     registerAgainst(secondRegistry, {
-      store: () => secondStore,
+      store: secondStore,
       lifecycleId: 'shared-life',
       executions,
       organizer: undefined,
@@ -282,7 +298,6 @@ describe('memory work 与 dispatching store 的协作', () => {
   it('拒绝非正数超时配置', () => {
     expect(() =>
       registerAgainst(createWorkExecutorRegistry({ onStalled: () => undefined }), {
-        store: () => undefined,
         lifecycleId: 'invalid-life',
         organizerTimeoutMs: 0,
         organizer: { organize: async () => [] },
@@ -298,7 +313,7 @@ describe('memory work 与 dispatching store 的协作', () => {
     const settled = deferred();
     const created = vi.fn(async () => undefined);
     const runtime = registerAgainst(registry, {
-      store: () => store,
+      store,
       lifecycleId: 'happy-life',
       newId: () => 'happy',
       organizer: { organize: async () => [proposal()] },
@@ -319,7 +334,7 @@ describe('memory work 与 dispatching store 的协作', () => {
     await raw.apply([{ kind: 'create', item: workItem('orphan', 'in_progress') }]);
     const settled = deferred();
     const runtime = registerAgainst(createWorkExecutorRegistry({ onStalled: () => undefined }), {
-      store: () => raw,
+      store: raw,
       lifecycleId: 'recovery-life',
       organizer: { organize: async () => Promise.reject(new Error('failure')) },
       proposals: { create: async () => undefined },
@@ -343,7 +358,7 @@ describe('memory work 与 dispatching store 的协作', () => {
     const organize = vi.fn(async () => []);
     const create = vi.fn(async () => undefined);
     const runtime = registerAgainst(createWorkExecutorRegistry({ onStalled: () => undefined }), {
-      store: () => raw,
+      store: raw,
       lifecycleId: 'pending-life',
       organizer: { organize },
       proposals: { create },
@@ -382,14 +397,19 @@ function registerAgainst(
   },
 ) {
   const run = {} as RunContext;
+  const { store, ...runtimeOptions } = options;
   const runtime = createMemoryProposalWorkRuntime({
-    ...options,
+    ...runtimeOptions,
     run,
     executions: options.executions ?? createMemoryProposalExecutionPool(),
   });
-  const executor = memoryProposalWorkExecutorProvider.create({ run, config: {} }).executors[
-    MEMORY_PROPOSAL_ASSIGNEE_KIND
-  ];
+  const handle = memoryProposalWorkExecutorProvider.create({ run, config: providerConfig(run) });
+  if (store !== undefined) {
+    void handle.ready?.({ tools: [] }, {
+      extensions: { [WORK_CONFIG_KEY]: { store } },
+    } as unknown as AgentConfig);
+  }
+  const executor = handle.executors[MEMORY_PROPOSAL_ASSIGNEE_KIND];
   registry.register(MEMORY_PROPOSAL_ASSIGNEE_KIND, executor!);
   return runtime;
 }

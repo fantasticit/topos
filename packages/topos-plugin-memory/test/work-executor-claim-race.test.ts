@@ -1,5 +1,6 @@
-import type { RunContext } from '@topos/core';
+import type { AgentConfig, RunContext } from '@topos/core';
 import {
+  WORK_CONFIG_KEY,
   applyWorkOperation,
   type WorkApplyResult,
   type WorkItem,
@@ -15,6 +16,17 @@ import {
   memoryProposalWorkExecutorProvider,
   type MemoryOrganizerInput,
 } from '@/index.js';
+import {
+  createMemoryProposalOwnerCell,
+  withMemoryProposalOwnerCell,
+} from '@/proposal-owner-cell.js';
+import { publishMemoryProposalWorkRuntime } from '@/proposal-work-provider.js';
+
+function providerConfig(run: RunContext): Partial<AgentConfig> {
+  const cell = createMemoryProposalOwnerCell();
+  publishMemoryProposalWorkRuntime(cell, run);
+  return { extensions: withMemoryProposalOwnerCell({}, cell) };
+}
 
 const input: MemoryOrganizerInput = {
   userText: '用户事实',
@@ -79,7 +91,6 @@ function runtimeFor(store: WorkStore) {
   });
   const runtime = createMemoryProposalWorkRuntime({
     run,
-    store: () => store,
     organizer: { organize },
     proposals: { create: async () => undefined },
     newId: () => 'work-1',
@@ -89,9 +100,11 @@ function runtimeFor(store: WorkStore) {
     onProblem,
     onSettled: settle,
   });
-  const executor = memoryProposalWorkExecutorProvider.create({ run, config: {} }).executors[
-    MEMORY_PROPOSAL_ASSIGNEE_KIND
-  ]!;
+  const handle = memoryProposalWorkExecutorProvider.create({ run, config: providerConfig(run) });
+  void handle.ready?.({ tools: [] }, {
+    extensions: { [WORK_CONFIG_KEY]: { store } },
+  } as unknown as AgentConfig);
+  const executor = handle.executors[MEMORY_PROPOSAL_ASSIGNEE_KIND]!;
   return { runtime, executor, organize, onProblem, settled };
 }
 

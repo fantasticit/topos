@@ -306,6 +306,18 @@
         synthetic 行为用例守住 legacy facade 不含新方法及未授权零 transport 调用；真实 Host/CLI
         禁用、撤销与错误键的零 transport Wire 留待 owner 原子迁移。Memory owner、后台整理、持久化配置、界面与平台直接依赖
         仍待迁出，因此 6.5 保持未完成。
+  - [x] Memory 候选任务的运行所有权已从 Host 迁回 owner：插件 activation 建立 generation 级后台状态，
+        run contribution 用私有 per-run cell 发布候选 runtime，Work consumed-slot 只在通用 `ready(finalConfig)`
+        后解析最终 `WorkStore`；执行池、租约标识、恢复扩展、调度器与结构化告警均由 Memory 持有。
+        Host 已删除 `workStoreFor` 回填、候选 runtime、执行池和专用 ready/close 胶水，并把仅供 Host 测试的
+        Work 依赖降为开发依赖。真实 Host Wire 覆盖 run 收场时取消旧执行、下一 run 从持久工作项恢复，以及
+        Work 缺席时基础 Memory 继续可用；owner 用例覆盖两种 attachment 顺序、旧 handle/attachment 的迟到
+        动作隔离与 background generation 关闭。Host 仍临时提供 repository/coordinator、候选整理模型与设置，
+        Core/App/Trajectory 的事件展示和 Memory 页面也未迁完，因此 6.5 保持未完成。
+        变异检验逐项删除旧 handle `start` 守卫、把 attachment 自释放缩回 CAS 内、把 background `close`
+        退化成 `cancelAll`，分别精确红 1/1、1/5、1/6；删除 recovery 的 wait+重读后定向用例在 60 秒内
+        无法收场。四处均逐字节还原，最终 36 文件 260 条 Memory 用例、真实 Host Wire 2/2 与边界门禁 11/11
+        重新通过。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
   - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
         `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，

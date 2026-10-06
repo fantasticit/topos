@@ -636,7 +636,7 @@ const startRun: RunDriver = async (host, submit) => {
     const ask = askResponderOf(host, submit, journal);
     const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
     emitRunNotices(host, submit, journal, exec.notice);
-    const { ready, wiring, enabledPluginIds, pluginGeneration } = await runWiringOf({
+    const { wiring, enabledPluginIds, pluginGeneration } = await runWiringOf({
       host,
       run,
       workspace,
@@ -740,9 +740,7 @@ const startRun: RunDriver = async (host, submit) => {
       pluginGeneration,
     );
     const attachedConfig = pluginRun.config as AgentConfig;
-    // 组合根完成宿主自己的回填后，再让每个插件按装配顺序看到最终 agent/config。
     pluginGeneration.assertCurrent();
-    ready(attachedConfig);
     const agent = createAgent(run, attachedConfig);
     await pluginRun.ready(agent, attachedConfig);
     pluginGeneration.assertCurrent();

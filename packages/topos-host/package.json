@@ -41,13 +41,13 @@
     "@topos/plugin-memory": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-work": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-team": "workspace:*",
     "@topos/plugin-artifact": "workspace:*",
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {
+    "@topos/plugin-work": "workspace:*",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",

@@ -8,17 +8,17 @@ import {
 } from './organizer.js';
 import type { MemoryMutationCoordinator } from './repository.js';
 import type { MemoryProposalInput } from './proposals.js';
-import type { AgentConfig, AgentExtension, RunContext } from '@topos/core';
+import type { AgentConfig, RunContext } from '@topos/core';
 import {
+  workStoreFor,
   type WorkAssignee,
   type WorkExecutor,
-  type WorkExecutorProvider,
-  type WorkExecutorProviderContext,
   type WorkItem,
   type WorkStore,
 } from '@topos/plugin-work';
 
 import { sameMemoryWorkAttempt } from './memory-work-attempt.js';
+import type { MemoryProposalExecutionPool } from './proposal-execution-pool.js';
 
 interface ProposalWriter {
   create(input: MemoryProposalInput, signal?: AbortSignal): Promise<unknown>;
@@ -30,58 +30,8 @@ interface MemoryProposalExecution {
   release(): void;
 }
 
-export interface MemoryProposalExecutionPool {
-  start(item: WorkItem): MemoryProposalExecution | undefined;
-  /** 已占位即算运行中，直到异步执行的 finally 明确 release。 */
-  isRunning(item: WorkItem): boolean;
-  cancel(item: WorkItem, reason: Error): void;
-  cancelAll(reason: Error): void;
-}
-
-/** 同一宿主内所有运行共享，保证新一轮的取消能触达上一轮留下的后台整理。 */
-export function createMemoryProposalExecutionPool(): MemoryProposalExecutionPool {
-  const entries = new Map<
-    string,
-    { readonly item: WorkItem; readonly controller: AbortController }
-  >();
-  return {
-    start(item) {
-      if (entries.has(item.id)) {
-        return undefined;
-      }
-      const controller = new AbortController();
-      entries.set(item.id, { item: structuredClone(item), controller });
-      return {
-        signal: controller.signal,
-        abort: (reason) => controller.abort(reason),
-        release: () => {
-          if (entries.get(item.id)?.controller === controller) {
-            entries.delete(item.id);
-          }
-        },
-      };
-    },
-    isRunning: (item) => {
-      const entry = entries.get(item.id);
-      return entry !== undefined && sameMemoryWorkAttempt(entry.item, item);
-    },
-    cancel: (item, reason) => {
-      const entry = entries.get(item.id);
-      if (entry !== undefined && sameMemoryWorkAttempt(entry.item, item)) {
-        entry.controller.abort(reason);
-      }
-    },
-    cancelAll: (reason) => {
-      for (const entry of entries.values()) {
-        entry.controller.abort(reason);
-      }
-    },
-  };
-}
-
 export interface MemoryProposalWorkOptions {
   readonly run: RunContext;
-  readonly store: () => WorkStore | undefined;
   /** 未配置时仍注册取消执行体，但不调度或恢复整理任务。 */
   readonly organizer: MemoryOrganizer | undefined;
   readonly proposals: ProposalWriter;
@@ -96,6 +46,10 @@ export interface MemoryProposalWorkOptions {
   readonly onSettled?: (() => void) | undefined;
 }
 
+interface ReadyMemoryProposalWorkOptions extends MemoryProposalWorkOptions {
+  readonly store: () => WorkStore | undefined;
+}
+
 export const DEFAULT_MEMORY_ORGANIZER_TIMEOUT_MS = 60_000;
 
 export interface MemoryProposalWorkRuntime {
@@ -104,42 +58,29 @@ export interface MemoryProposalWorkRuntime {
   recover(): Promise<void>;
 }
 
-const runtimes = new WeakMap<RunContext, { readonly executor: WorkExecutor }>();
-
-/** Work 的执行体由 memory owner 从本轮持久调度资源物化。 */
-export const memoryProposalWorkExecutorProvider: WorkExecutorProvider = Object.freeze({
-  create({ run }: WorkExecutorProviderContext) {
-    const runtime = runtimes.get(run);
-    if (runtime === undefined) {
-      return { executors: {}, dispose() {} };
-    }
-    return {
-      executors: { [MEMORY_PROPOSAL_ASSIGNEE_KIND]: runtime.executor },
-      dispose() {
-        if (runtimes.get(run) === runtime) {
-          runtimes.delete(run);
-        }
-      },
-    };
-  },
-});
-
-function recoveryExtension(runtime: MemoryProposalWorkRuntime): AgentExtension {
-  return () => ({ prepare: () => runtime.recover() });
+export interface OwnedMemoryProposalRuntime {
+  readonly executor: WorkExecutor;
+  cancelAll(reason: Error): void;
+  claimBinding(): number;
+  bindStore(binding: number, config: AgentConfig): void;
+  releaseStore(binding: number): boolean;
 }
 
-/** 候选恢复必须排在通用孤儿回收之前，先改持有者再让回收器判定。 */
-export function withMemoryProposalRecovery(
-  config: Partial<AgentConfig>,
-  runtime: MemoryProposalWorkRuntime | undefined,
-): Partial<AgentConfig> {
-  if (runtime?.organizerEnabled !== true) {
-    return config;
+const runtimes = new WeakMap<RunContext, OwnedMemoryProposalRuntime>();
+
+export function ownedMemoryProposalRuntimeFor(
+  run: RunContext,
+): OwnedMemoryProposalRuntime | undefined {
+  return runtimes.get(run);
+}
+
+export function forgetOwnedMemoryProposalRuntime(
+  run: RunContext,
+  runtime: OwnedMemoryProposalRuntime,
+): void {
+  if (runtimes.get(run) === runtime) {
+    runtimes.delete(run);
   }
-  return {
-    ...config,
-    agentExtensions: [recoveryExtension(runtime), ...(config.agentExtensions ?? [])],
-  };
 }
 
 type Exclusive = <T>(task: () => Promise<T>) => Promise<T>;
@@ -170,7 +111,7 @@ function storedProposalsOf(item: WorkItem): readonly MemoryProposalInput[] | und
 }
 
 async function proposalsFor(
-  options: MemoryProposalWorkOptions,
+  options: ReadyMemoryProposalWorkOptions,
   store: WorkStore,
   item: WorkItem,
   signal: AbortSignal,
@@ -258,10 +199,11 @@ async function settleFailedIfCurrent(
 }
 
 async function scheduleWork(
-  options: MemoryProposalWorkOptions,
+  options: ReadyMemoryProposalWorkOptions,
   exclusive: Exclusive,
   input: MemoryOrganizerInput,
 ): Promise<void> {
+  options.executions.assertOpen();
   const store = options.store();
   if (store === undefined) {
     throw new Error('当前运行没有启用任务能力，无法持久调度记忆候选整理。');
@@ -310,7 +252,7 @@ async function scheduleWork(
 }
 
 async function recoverWork(
-  options: MemoryProposalWorkOptions,
+  options: ReadyMemoryProposalWorkOptions,
   exclusive: Exclusive,
   execute: (item: WorkItem) => Promise<void>,
   skipId?: string,
@@ -321,6 +263,7 @@ async function recoverWork(
   }
   try {
     const claimed: WorkItem[] = [];
+    const waiting: WorkItem[] = [];
     await exclusive(async () => {
       const candidates = (await store.load()).filter(
         (item) =>
@@ -375,11 +318,18 @@ async function recoverWork(
           if (current !== undefined) {
             claimed.push(current);
           }
+        } else if (options.executions.isRunning(item)) {
+          waiting.push(item);
         } else {
           claimed.push(item);
         }
       }
     });
+    if (waiting.length > 0) {
+      await Promise.all(waiting.map((item) => options.executions.wait(item)));
+      await recoverWork(options, exclusive, execute, skipId);
+      return;
+    }
     for (const item of claimed) {
       await execute(item);
     }
@@ -389,7 +339,7 @@ async function recoverWork(
 }
 
 async function executeWork(
-  options: MemoryProposalWorkOptions,
+  options: ReadyMemoryProposalWorkOptions,
   timeoutMs: number,
   recover: (skipId: string) => Promise<void>,
   item: WorkItem,
@@ -466,7 +416,7 @@ async function executeWork(
  * organizer/store 缺失或重复占位都会被伪报成 started。
  */
 function startWork(
-  options: MemoryProposalWorkOptions,
+  options: ReadyMemoryProposalWorkOptions,
   timeoutMs: number,
   recover: (skipId: string) => Promise<void>,
   item: WorkItem,
@@ -493,14 +443,30 @@ export function createMemoryProposalWorkRuntime(
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new TypeError('记忆候选整理超时必须是正数。');
   }
+  let readyStore: WorkStore | undefined;
+  let bindingEpoch = 0;
+  const ownedOptions: ReadyMemoryProposalWorkOptions = {
+    ...options,
+    store: () => readyStore,
+  };
   const exclusive = <T>(task: () => Promise<T>): Promise<T> =>
     options.coordinator === undefined
       ? task()
       : options.coordinator.runExclusive(options.coordinationKey ?? 'memory-proposal-work', task);
   let recover = async (_skipId?: string): Promise<void> => undefined;
   const executions = options.executions;
-  const execute = (item: WorkItem): Promise<void> =>
-    startWork(options, timeoutMs, (skipId) => recover(skipId), item);
+  const active = new Map<string, WorkItem>();
+  const execute = (item: WorkItem): Promise<void> => {
+    active.set(item.id, item);
+    try {
+      return startWork(ownedOptions, timeoutMs, (skipId) => recover(skipId), item).finally(() =>
+        active.delete(item.id),
+      );
+    } catch (error) {
+      active.delete(item.id);
+      throw error;
+    }
+  };
   const executor: WorkExecutor = {
     start: (item) => {
       void execute(item);
@@ -510,7 +476,36 @@ export function createMemoryProposalWorkRuntime(
       executions.cancel(item, new Error(`记忆候选整理已取消：${reason}`));
     },
   };
-  const owned = { executor };
+  const owned: OwnedMemoryProposalRuntime = {
+    executor,
+    cancelAll(reason) {
+      for (const item of active.values()) {
+        executions.cancel(item, reason);
+      }
+    },
+    claimBinding() {
+      bindingEpoch += 1;
+      readyStore = undefined;
+      return bindingEpoch;
+    },
+    bindStore(binding, config) {
+      if (binding !== bindingEpoch) {
+        throw new Error('记忆候选整理的工作项存储绑定已经失效。');
+      }
+      const store = workStoreFor(options.run, config);
+      if (store === undefined) {
+        throw new Error('记忆候选整理无法取得工作项存储。');
+      }
+      readyStore = store;
+    },
+    releaseStore(binding) {
+      if (binding !== bindingEpoch) {
+        return false;
+      }
+      readyStore = undefined;
+      return true;
+    },
+  };
   runtimes.set(options.run, owned);
 
   return {
@@ -520,13 +515,13 @@ export function createMemoryProposalWorkRuntime(
         if (options.organizer === undefined) {
           throw new Error('当前未配置记忆候选整理器。');
         }
-        return scheduleWork(options, exclusive, input);
+        return scheduleWork(ownedOptions, exclusive, input);
       },
     },
     recover:
       options.organizer === undefined
         ? async (): Promise<void> => undefined
         : (recover = (skipId?: string): Promise<void> =>
-            recoverWork(options, exclusive, execute, skipId)),
+            recoverWork(ownedOptions, exclusive, execute, skipId)),
   };
 }

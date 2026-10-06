@@ -1,11 +1,5 @@
 /**
- * 由宿主持有的长生命周期执行资源：长驻进程与记忆候选整理控制器。
- *
- * ## 为什么它们住在同一个文件里
- *
- * 不是为了省一个文件。两者都必须活过单次运行：长驻进程挂在会话上，记忆候选控制器
- * 挂在宿主上，使下一轮能取消上一轮留下的整理。把它们集中在宿主持有的资源集合中，
- * 收场时才不会留下没有任何调用方认得的后台活动。
+ * 由宿主持有的长生命周期执行资源：按会话索引的长驻进程。
  *
  * ## 长驻进程的**按会话**索引的池子
  *
@@ -31,11 +25,6 @@
  */
 import { createBackgroundProcesses, type BackgroundProcesses } from '@topos/core';
 
-import {
-  createMemoryProposalExecutionPool,
-  type MemoryProposalExecutionPool,
-} from '@topos/plugin-memory';
-
 export interface BackgroundPool {
   /** 这条会话的那一份。**同一条会话必须拿到同一个实例**，否则两边各记一本账。 */
   of(sessionId: string): BackgroundProcesses;
@@ -57,7 +46,6 @@ export interface BackgroundPool {
 
 export interface SessionPools {
   readonly background: BackgroundPool;
-  readonly memoryProposals: MemoryProposalExecutionPool;
   close(): void;
 }
 
@@ -71,13 +59,10 @@ export function dropSessionPools(pools: SessionPools, sessionId: string, reason:
 
 export function createSessionPools(): SessionPools {
   const background = createBackgroundPool();
-  const memoryProposals = createMemoryProposalExecutionPool();
   return Object.freeze({
     background,
-    memoryProposals,
     close: () => {
       background.dropAll();
-      memoryProposals.cancelAll(new Error('宿主已停止。'));
     },
   });
 }

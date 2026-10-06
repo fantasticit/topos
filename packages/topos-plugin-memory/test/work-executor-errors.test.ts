@@ -1,5 +1,6 @@
-import type { RunContext } from '@topos/core';
+import type { AgentConfig, RunContext } from '@topos/core';
 import {
+  WORK_CONFIG_KEY,
   applyWorkOperation,
   type WorkItem,
   type WorkOperation,
@@ -15,6 +16,17 @@ import {
   type MemoryOrganizerInput,
   type MemoryProposalWorkOptions,
 } from '@/index.js';
+import {
+  createMemoryProposalOwnerCell,
+  withMemoryProposalOwnerCell,
+} from '@/proposal-owner-cell.js';
+import { publishMemoryProposalWorkRuntime } from '@/proposal-work-provider.js';
+
+function providerConfig(run: RunContext): Partial<AgentConfig> {
+  const cell = createMemoryProposalOwnerCell();
+  publishMemoryProposalWorkRuntime(cell, run);
+  return { extensions: withMemoryProposalOwnerCell({}, cell) };
+}
 
 const input: MemoryOrganizerInput = {
   userText: '用户事实',
@@ -78,7 +90,6 @@ function executeFixture(current: WorkItem, overrides: Partial<MemoryProposalWork
   });
   createMemoryProposalWorkRuntime({
     run,
-    store: () => state.store,
     organizer: { organize: async () => [] },
     proposals: { create: async () => undefined },
     lifecycleId: 'edge-life',
@@ -86,7 +97,10 @@ function executeFixture(current: WorkItem, overrides: Partial<MemoryProposalWork
     onSettled: resolveSettled,
     ...overrides,
   });
-  const handle = memoryProposalWorkExecutorProvider.create({ run, config: {} });
+  const handle = memoryProposalWorkExecutorProvider.create({ run, config: providerConfig(run) });
+  void handle.ready?.({ tools: [] }, {
+    extensions: { [WORK_CONFIG_KEY]: { store: state.store } },
+  } as unknown as AgentConfig);
   return {
     ...state,
     settled,
@@ -137,8 +151,11 @@ describe('memory work 执行错误边界', () => {
       executions: {
         start: () => ({ signal: controller.signal, abort: vi.fn(), release }),
         isRunning: () => true,
+        wait: async () => undefined,
         cancel: vi.fn(),
         cancelAll: vi.fn(),
+        assertOpen: vi.fn(),
+        close: vi.fn(),
       },
     });
     fixture.executor.start(current);
@@ -150,9 +167,9 @@ describe('memory work 执行错误边界', () => {
   it('scheduler 缺省生成 id，并使用缺省协调键', async () => {
     const state = storeOf();
     const keys: string[] = [];
+    const run = {} as RunContext;
     const runtime = createMemoryProposalWorkRuntime({
-      run: {} as RunContext,
-      store: () => state.store,
+      run,
       organizer: { organize: async () => [] },
       proposals: { create: async () => undefined },
       lifecycleId: 'schedule-life',
@@ -164,6 +181,10 @@ describe('memory work 执行错误边界', () => {
         },
       },
     });
+    const handle = memoryProposalWorkExecutorProvider.create({ run, config: providerConfig(run) });
+    void handle.ready?.({ tools: [] }, {
+      extensions: { [WORK_CONFIG_KEY]: { store: state.store } },
+    } as unknown as AgentConfig);
     await runtime.scheduler.schedule(input);
     const create = state.operations[0]?.[0];
     expect(create?.kind).toBe('create');

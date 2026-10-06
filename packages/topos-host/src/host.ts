@@ -148,10 +148,8 @@ export class ToposHost {
   private readonly adoptIfOnDisk = createSessionAdopter((sessionId, force) =>
     this.adoptIfOnDiskOnce(sessionId, force),
   );
-  /** 宿主持有的长驻进程与跨运行记忆候选执行资源。 */
+  /** 宿主持有的会话级长驻进程。 */
   private readonly pools = createSessionPools();
-  /** 跨运行共享，使新一轮能取消上一轮仍在执行的记忆候选整理。 */
-  readonly memoryProposalExecutions = this.pools.memoryProposals;
   /** 用户与工作区共用的审批策略、长期规则和中央安全审计。 */
   readonly security: HostSecurity;
 

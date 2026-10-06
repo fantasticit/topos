@@ -76,6 +76,8 @@ export interface MemoryConfig {
   readonly embedding?: EmbeddingProvider | undefined;
   readonly embeddingCache?: EmbeddingVectorCache | undefined;
   readonly embeddingTimeoutMs?: number | undefined;
+  /** 候选整理模型；由尚未迁出的平台模型 access 临时提供，运行时所有权仍归 Memory。 */
+  readonly proposalOrganizer?: import('./organizer.js').MemoryOrganizer | undefined;
   /** 候选整理默认关闭；只有组合根提供持久调度器时才启用。 */
   readonly proposalScheduler?: MemoryProposalScheduler | undefined;
   /** 关闭自动召回，只留工具面。写得进读得出，但不主动形成上下文快照。 */

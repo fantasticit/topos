@@ -385,7 +385,7 @@ Red：
 - 同一 process 两轮共享 execution pool，新一轮能取消/接管上一轮同一 attempt；
 - 不同 process/lifecycle 不共享；旧 lifecycle 的 in-progress item被新 lifecycle安全接管；
 - revoke/disable/host close 会取消全部 owner execution，且无未处理 rejection；
-- run close 不误杀已持久化、应跨 run 完成的 organizer；
+- run close 取消本轮在途 organizer，但不删除持久工作项；下一 run 等旧 attempt 收场后重读并恢复；
 - Work 插件缺席时 Memory 基础能力仍工作，organizer明确降级，不把 Work改成 required dependency。
 
 Wire：

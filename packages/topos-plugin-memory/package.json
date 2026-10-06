@@ -173,7 +173,11 @@
           "id": "memory-organizer"
         }
       ],
-      "backgroundServices": [],
+      "backgroundServices": [
+        {
+          "id": "memory-proposal-owner"
+        }
+      ],
       "runs": [
         {
           "id": "memory-model-context"

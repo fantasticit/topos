@@ -18,12 +18,13 @@ import { MEMORY_RUN_INTERCEPTORS, memoryToolExtension } from './register.js';
 import { MEMORY_PROMPT_FLAG } from './runtime.js';
 import { MEMORY_TOOL_NAMES } from './repository-tools.js';
 import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
-import { memoryProposalWorkExecutorProvider } from './work-executor.js';
+import { memoryProposalWorkExecutorProvider } from './proposal-work-provider.js';
 import { MEMORY_CONTROL_METHODS, memoryControl } from './node/control.js';
-import { memoryModelRunContribution } from './run-contribution.js';
+import { createMemoryProposalOwner } from './proposal-owner.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
+    const proposalOwner = createMemoryProposalOwner();
     const tools = toolExtensionContribution(memoryToolExtension());
     for (const toolId of MEMORY_TOOL_NAMES) {
       registrar.register('tool', toolId, tools);
@@ -47,7 +48,8 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const interceptor of MEMORY_RUN_INTERCEPTORS) {
       registrar.register('interceptor', interceptor.id, runInterceptorContribution(interceptor));
     }
-    registrar.register('run', 'memory-model-context', memoryModelRunContribution());
+    registrar.register('run', 'memory-model-context', proposalOwner.run);
+    registrar.register('background-service', 'memory-proposal-owner', proposalOwner.background);
     registrar.register('consumed-slot', WORK_EXECUTOR_SLOT, memoryProposalWorkExecutorProvider);
     for (const method of MEMORY_CONTROL_METHODS) {
       registrar.register('control', method, memoryControl);

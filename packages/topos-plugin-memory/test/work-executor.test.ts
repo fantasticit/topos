@@ -1,5 +1,6 @@
 import type { AgentConfig, RunContext } from '@topos/core';
 import {
+  WORK_CONFIG_KEY,
   applyWorkOperation,
   type WorkApplyResult,
   type WorkItem,
@@ -18,6 +19,17 @@ import {
   type MemoryProposalInput,
   type MemoryProposalWorkOptions,
 } from '@/index.js';
+import {
+  createMemoryProposalOwnerCell,
+  withMemoryProposalOwnerCell,
+} from '@/proposal-owner-cell.js';
+import { publishMemoryProposalWorkRuntime } from '@/proposal-work-provider.js';
+
+function providerConfig(run: RunContext): Partial<AgentConfig> {
+  const cell = createMemoryProposalOwnerCell();
+  publishMemoryProposalWorkRuntime(cell, run);
+  return { extensions: withMemoryProposalOwnerCell({}, cell) };
+}
 
 const input: MemoryOrganizerInput = {
   userText: '用户事实',
@@ -99,6 +111,7 @@ function deferred<T = void>() {
 function runtimeFixture(
   overrides: Partial<MemoryProposalWorkOptions> = {},
   store = new MemoryWorkStore(),
+  bindStore = true,
 ) {
   const run = overrides.run ?? ({} as RunContext);
   const settled = deferred();
@@ -108,7 +121,6 @@ function runtimeFixture(
   const create = vi.fn(async () => undefined);
   const runtime = createMemoryProposalWorkRuntime({
     run,
-    store: () => store,
     organizer: { organize },
     proposals: { create },
     newId: () => 'work-1',
@@ -119,7 +131,12 @@ function runtimeFixture(
     onSettled,
     ...overrides,
   });
-  const handle = memoryProposalWorkExecutorProvider.create({ run, config: {} });
+  const handle = memoryProposalWorkExecutorProvider.create({ run, config: providerConfig(run) });
+  if (bindStore) {
+    void handle.ready?.({ tools: [] }, {
+      extensions: { [WORK_CONFIG_KEY]: { store } },
+    } as unknown as AgentConfig);
+  }
   return {
     runtime,
     run,
@@ -166,7 +183,7 @@ describe('memory proposal work scheduling', () => {
     expect(disabled.runtime.organizerEnabled).toBe(false);
     expect(() => disabled.runtime.scheduler.schedule(input)).toThrow(Error);
     await expect(disabled.runtime.recover()).resolves.toBeUndefined();
-    const missingStore = runtimeFixture({ store: () => undefined });
+    const missingStore = runtimeFixture({}, new MemoryWorkStore(), false);
     await expect(missingStore.runtime.scheduler.schedule(input)).rejects.toThrow(Error);
   });
 
@@ -463,7 +480,7 @@ describe('memory proposal recovery', () => {
     await busy.runtime.recover();
     expect(busy.onProblem).not.toHaveBeenCalled();
     await expect(
-      runtimeFixture({ store: () => undefined }).runtime.recover(),
+      runtimeFixture({}, new MemoryWorkStore(), false).runtime.recover(),
     ).resolves.toBeUndefined();
   });
 
@@ -495,26 +512,133 @@ describe('memory proposal recovery', () => {
       expect.objectContaining({ id: 'orphan-current', status: 'done' }),
     ]);
   });
+
+  it('下一轮 recovery 等同 attempt 从共享执行池释放后再接管', async () => {
+    const current = workItem({
+      id: 'settling-current',
+      status: 'in_progress',
+      lifecycleId: 'lifecycle-new',
+    });
+    const executions = createMemoryProposalExecutionPool();
+    const previous = executions.start(current)!;
+    const fixture = runtimeFixture({ executions }, new MemoryWorkStore([current]));
+
+    const recovery = fixture.runtime.recover();
+    await Promise.resolve();
+    expect(fixture.organize).not.toHaveBeenCalled();
+
+    previous.release();
+    await recovery;
+    await fixture.settled.promise;
+    expect(fixture.organize).toHaveBeenCalledOnce();
+  });
 });
 
 describe('memory proposal provider and recovery extension', () => {
-  it('provider 在无 runtime 时为空，旧 handle dispose 不删除新 runtime', () => {
+  it('仅在 ready 后使用最终配置的规范 WorkStore，不读取 provider 初始配置', async () => {
     const run = {} as RunContext;
-    expect(memoryProposalWorkExecutorProvider.create({ run, config: {} }).executors).toEqual({});
-    runtimeFixture({ run });
-    const stale = memoryProposalWorkExecutorProvider.create({ run, config: {} });
+    const initialStore = new MemoryWorkStore();
+    const finalStore = new MemoryWorkStore();
+    const runtime = createMemoryProposalWorkRuntime({
+      run,
+      organizer: { organize: async () => [proposal] },
+      proposals: { create: async () => undefined },
+      newId: () => 'ready-owned',
+      lifecycleId: 'ready-life',
+      executions: createMemoryProposalExecutionPool(),
+    });
+    const cell = createMemoryProposalOwnerCell();
+    publishMemoryProposalWorkRuntime(cell, run);
+    const handle = memoryProposalWorkExecutorProvider.create({
+      run,
+      config: {
+        extensions: withMemoryProposalOwnerCell(
+          { [WORK_CONFIG_KEY]: { store: initialStore } },
+          cell,
+        ),
+      },
+    });
+
+    await expect(runtime.scheduler.schedule(input)).rejects.toThrow();
+    await handle.ready?.({ tools: [] }, {
+      extensions: { [WORK_CONFIG_KEY]: { store: finalStore } },
+    } as unknown as AgentConfig);
+    await runtime.scheduler.schedule(input);
+
+    expect(initialStore.operations).toEqual([]);
+    expect(finalStore.operations).toHaveLength(2);
+  });
+
+  it('同一 runtime 的旧 handle dispose 不清除新 handle 已绑定的存储', async () => {
+    const run = {} as RunContext;
+    const store = new MemoryWorkStore();
+    const runtime = createMemoryProposalWorkRuntime({
+      run,
+      organizer: { organize: async () => [proposal] },
+      proposals: { create: async () => undefined },
+      newId: () => 'new-binding',
+      lifecycleId: 'binding-life',
+      executions: createMemoryProposalExecutionPool(),
+    });
+    const config = providerConfig(run);
+    const first = memoryProposalWorkExecutorProvider.create({ run, config });
+    await first.ready?.({ tools: [] }, {
+      extensions: { [WORK_CONFIG_KEY]: { store } },
+    } as unknown as AgentConfig);
+    const second = memoryProposalWorkExecutorProvider.create({ run, config });
+    await second.ready?.({ tools: [] }, {
+      extensions: { [WORK_CONFIG_KEY]: { store } },
+    } as unknown as AgentConfig);
+
+    await first.dispose();
+    const third = memoryProposalWorkExecutorProvider.create({ run, config });
+    expect(third.executors).not.toEqual({});
+    await third.ready?.({ tools: [] }, {
+      extensions: { [WORK_CONFIG_KEY]: { store } },
+    } as unknown as AgentConfig);
+    await runtime.scheduler.schedule(input);
+
+    expect(store.operations).toHaveLength(2);
+  });
+
+  it('同一 runtime 的新 handle 建立后拒绝旧 handle 迟到 ready', async () => {
+    const run = {} as RunContext;
+    const store = new MemoryWorkStore();
     createMemoryProposalWorkRuntime({
       run,
-      store: () => undefined,
+      organizer: { organize: async () => [proposal] },
+      proposals: { create: async () => undefined },
+      lifecycleId: 'late-ready-life',
+      executions: createMemoryProposalExecutionPool(),
+    });
+    const provider = providerConfig(run);
+    const first = memoryProposalWorkExecutorProvider.create({ run, config: provider });
+    const second = memoryProposalWorkExecutorProvider.create({ run, config: provider });
+    const finalConfig = {
+      extensions: { ...provider.extensions, [WORK_CONFIG_KEY]: { store } },
+    } as unknown as AgentConfig;
+    await second.ready?.({ tools: [] }, finalConfig);
+
+    expect(() => first.ready?.({ tools: [] }, finalConfig)).toThrow();
+  });
+
+  it('provider 在 attachment 前返回 lazy executor，旧 handle dispose 不删除新 runtime', () => {
+    const run = {} as RunContext;
+    const cell = createMemoryProposalOwnerCell();
+    const config = { extensions: withMemoryProposalOwnerCell({}, cell) };
+    const stale = memoryProposalWorkExecutorProvider.create({ run, config });
+    expect(stale.executors).not.toEqual({});
+    createMemoryProposalWorkRuntime({
+      run,
       organizer: undefined,
       proposals: { create: async () => undefined },
       lifecycleId: 'second',
       executions: createMemoryProposalExecutionPool(),
     });
+    publishMemoryProposalWorkRuntime(cell, run);
+    const current = memoryProposalWorkExecutorProvider.create({ run, config });
     stale.dispose();
-    expect(memoryProposalWorkExecutorProvider.create({ run, config: {} }).executors).not.toEqual(
-      {},
-    );
+    expect(current.executors).not.toEqual({});
   });
 
   it('仅 organizer enabled 时把 recover 放在既有 extension 之前', async () => {
