@@ -71,6 +71,29 @@ manifest request
 只有 policy broker 可以把插件请求变成 backend 内部的 authorized launch。插件侧公开类型不应继续把
 `ProcessLaunch` 描述成“组合根已经裁决过”，同时又允许插件直接构造全部字段。
 
+### 2.1 已裁决的 deployment policy
+
+实现不再猜测“system command 是否可以因 bundled/trusted 自动放行”。裁决已经写入 design §13.1：
+
+- manifest request 只是插件所求上限；distribution `nativeCapabilities` 只是部署 eligibility，二者都不是
+  executable 执行授权；
+- packaged executable 由 manifest 声明 catalog-relative path+sha256，并且仍须当前 deployment profile
+  的 packaged-process grant；每次启动前重验 package root、符号链接边界与摘要；
+- system executable 由 Host 解析成 canonical absolute path 并计算 sha256，必须有用户 grant 精确绑定
+  plugin id/package digest/capability/request/executable/path/digest；PATH 目标或 binary bytes 改变即失效，
+  不按命令名静默迁移；
+- args、env key、cwd kind、network、GUI、signals、ready、health 与 restart budget 分项取 manifest 与
+  deployment grant 的交集；任何未声明项缺省拒绝或为零；
+- grant 账本与插件代码 trust 分离，只保存身份、path/digest、权限 ceiling、revision 和审计时间；不保存
+  argv、cwd 实值、stdio、环境值或 secret 明文，secret 只保存允许引用的 opaque slot；
+- 撤销、策略收窄、package/binary digest 变化、generation 或 data-scope epoch 结束时，先令旧 handle
+  fail-closed，再终止该 exact identity/scope 的进程树。
+
+因此后续 Red 可以直接断言“缺任一交集项时 backend launch 为 0”，不再用 Host 按 PATH 放行或
+`trusted: true` 代替尚不存在的执行授权。system grant 以 DocStore 原子写入
+`<home>/users/plugin-native-grants.json`，desktop、remote-host 与 CLI 的只读 deployment ceiling 分别由各自
+组合根注入；grant 不跨数据根或部署 profile 复制。
+
 同进程可信 Node 插件技术上仍可直接 import `node:child_process`。3.3a 建立的是官方能力的权限裁决、
 可观测性和生命周期纪律，不是硬 sandbox；若要阻断任意 Node import，必须另做独立进程/realm 隔离，
 不得在本任务里虚报。
@@ -161,9 +184,10 @@ signal、检查 ready/health，并在 generation/scope 结束时终止整棵树�
 所以平台半边必须留在 plugin-node-api/runtime/Host/CLI，**不新增 core seam，不修改 Core，也不 import
 `PROCESS_RUNNER_SEAM` / `ProcessRunner` / `@topos/core/node`**。边界用例应直接扫描并钉住这条禁令。
 
-## 6. 最小平台半边实施切片
+## 6. 3.3a 实施分片
 
-这是一刀可独立验收的最小纵切，完成后仍不勾 3.3a：
+按 `tasks.md` 的 3.3a.0–3.3a.8 顺序实施；只有最后一片满足三消费者证据后才勾 3.3a。第一刀仍是可独立
+验收的 Host 最小纵切，完成后不勾 3.3a：
 
 1. **声明与传递安全事实**
    - manifest 增加身份无关的 native/process capability request；

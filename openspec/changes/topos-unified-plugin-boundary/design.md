@@ -1033,6 +1033,138 @@ scope 归属的 spawn/stdin/stdout/stderr/signal/health/cancel handle；host 不
 external-agent 与 pet companion 分别通过同一 capability handle 接入，三条 wiring 用例是它成为平台
 原语的证据。
 
+### 13.1 process capability 的显式 deployment policy
+
+process capability 使用三份彼此独立、只可收窄的事实，不能把其中任一份冒充另一份：
+
+1. manifest 的 `runtime.nativeCapabilities` 是插件请求的能力上限；
+2. distribution profile 的 `nativeCapabilities` 只表示该部署允许候选继续请求这个能力，**不是执行授权**；
+3. Host/CLI deployment policy 决定本次部署是否提供能力，并把 executable 与逐项权限裁成可执行 grant。
+
+有效权限是下面交集；任一项缺席或拒绝都 fail-closed，不按来源优先级回退，也不允许用户授权扩张前面
+任一层的上限：
+
+```text
+manifest request
+∩ trusted candidate source/package digest
+∩ distribution nativeCapabilities eligibility
+∩ deployment profile availability and ceilings
+∩ executable grant
+∩ live plugin identity/generation/data-scope epoch
+```
+
+manifest 请求采用版本化、身份无关的声明。下面是 v1 的规范形状；`requestId` 与 `executable.id` 只在
+owner 内稳定，不是平台已知插件或程序名：
+
+```ts
+interface ProcessPermissionsV1 {
+  readonly args: {
+    readonly fixedPrefixes: readonly (readonly string[])[];
+    readonly allowTrailing: boolean;
+    readonly maxCount: number;
+    readonly maxBytes: number;
+  };
+  readonly env: {
+    readonly inheritKeys: readonly string[];
+    readonly literalKeys: readonly string[];
+    readonly secretSlots: readonly string[];
+  };
+  readonly cwd: {
+    readonly kinds: readonly ('user-home' | 'workspace' | 'plugin-data' | 'user-selected')[];
+  };
+  readonly network: boolean;
+  readonly gui: boolean;
+  readonly signals: readonly ('terminate' | 'interrupt' | 'kill')[];
+  readonly readyDeadlineMs: number;
+  readonly health: 'none' | 'process' | 'owner-probe';
+  readonly restart: { readonly maxAttempts: number; readonly windowMs: number };
+}
+
+interface ProcessCapabilityRequestV1 {
+  readonly id: 'process';
+  readonly version: 1;
+  readonly requestId: string;
+  readonly executables: readonly (
+    | {
+        readonly id: string;
+        readonly source: 'packaged';
+        readonly path: string; // package-root-relative，禁止绝对路径、.. 与符号链接逃逸
+        readonly sha256: `sha256:${string}`;
+        readonly permissions: ProcessPermissionsV1;
+      }
+    | {
+        readonly id: string;
+        readonly source: 'system';
+        readonly commandNames: readonly string[]; // 裸名称；空数组只允许 userSelected=true
+        readonly userSelected?: true;
+        readonly permissions: ProcessPermissionsV1;
+      }
+  )[];
+}
+```
+
+`args` 的 fixed prefix、尾参许可与尺寸上限同时成立；没有 `allowTrailing` 就只能执行完整匹配的 argv。
+`cwd` 传递的是 Host 签发的 scope/root reference，不是插件自报任意绝对路径。`env.inheritKeys` 由 broker
+从 Host 环境取值，`literalKeys` 只允许本次调用携带的非 secret 值，`secretSlots` 只允许 opaque slot；
+插件不能取得完整 `process.env`。`network/gui/signals/ready/health/restart` 都必须显式声明，缺省值分别是
+false、false、空、拒绝启动、`none` 与零次重启，不以“字段没写”表示全开。
+
+deployment policy 使用同一组 permissions 字段表达 ceiling，并按 executable 形成 grant。持久 grant
+至少绑定：
+
+```ts
+interface ProcessExecutableGrantV1 {
+  readonly version: 1;
+  readonly plugin: { readonly id: string; readonly packageDigest: `sha256:${string}` };
+  readonly capability: 'process';
+  readonly requestId: string;
+  readonly executableId: string;
+  readonly executable:
+    | {
+        readonly source: 'packaged';
+        readonly path: string;
+        readonly sha256: `sha256:${string}`;
+      }
+    | {
+        readonly source: 'system';
+        readonly path: string; // Host 解析并 canonicalize 后的绝对路径
+        readonly sha256: `sha256:${string}`;
+      };
+  readonly permissions: ProcessPermissionsV1;
+  readonly revision: number;
+}
+```
+
+packaged executable 必须同时满足 manifest 的 catalog-relative path/sha256、已验证的插件包摘要与当前部署
+profile 的 packaged-process grant；distribution 的字符串许可不能替代这条 grant。Host 每次启动前重新
+检查路径仍在 catalog package root 内、没有符号链接逃逸、文件摘要仍匹配，然后只把该 canonical path
+交给 backend。
+
+system executable 只能由 Host 使用部署方 PATH/显式用户选择解析；插件提供的裸名称或路径不是授权事实。
+首次授权时 Host 展示 canonical absolute path 与 sha256，用户确认后把 grant 绑定到
+`{plugin id, package digest, capability, requestId, executableId, absolute path, sha256}`。每次启动前必须按
+同一规则重新解析并计算摘要；PATH 解析到另一文件、文件内容变化、插件包摘要变化或 grant 字段不再落在
+manifest/deployment ceiling 内，均立即失效并要求重新授权。旧 grant 不按文件名、插件版本范围或“同一
+供应商”自动迁移。
+
+deployment profile 是组合根只读配置：desktop local-host 随发行物提供本机 ceiling，remote-host 由服务
+部署方提供，CLI 由本次 invocation profile 提供。system grant 是用户级可变文档，以 DocStore 原子写入
+`<home>/users/plugin-native-grants.json`；它与插件代码授信账本分离，按 plugin package digest 精确绑定，
+不得因代码已 trusted 自动生成。installed 插件没有这份显式 grant 时一律拿不到 system executable；
+bundled 身份也不豁免。
+
+grant 文档只持久化 identity、path、digest、permission ceiling、revision 与审计时间，不保存 argv、cwd
+实值、stdin/stdout/stderr、环境变量值或 secret 明文。环境 secret 继续存于平台 secret store；grant
+只保存允许引用的 slot 名，broker 在 launch 时解析并直接注入 backend，值不返回插件、不写诊断。
+system absolute path 属于敏感本机元数据，文档继承用户配置目录的最小文件权限，跨用户、跨数据根或
+remote deployment 不复制。
+
+用户撤销、distribution/deployment policy 收窄、插件 disable/revoke/drain、package digest 变化、system
+binary digest 变化或 data-scope epoch 结束时，broker 先递增 grant/scope revision，使旧 handle 的
+launch/write/end/signal/health 同步 fail-closed，再只终止该 exact identity/scope 拥有的进程树。撤销和
+摘要失效不得只阻止下一次 launch；已经运行的 child 也必须进入受限 stop 流程。后台回收完成后才可为
+同一插件新 generation 签发新 handle。
+
 桌宠的 composer UI 位于插件 surface；现有独立透明窗口、命中区、
 cursor channel 与 input-busy 原生实现整体迁入 desktop-pet 包自带的按平台签名 companion executable，
 由上述通用进程监督能力按 manifest 资产摘要启动和回收。desktop/app 不提供 window/pet API，
@@ -1059,7 +1191,7 @@ catalog id 确定性聚合；只有运行贡献与静态声明一致才可调用
 零提供方时返回空清单。主题包的保存与删除仍由 owning surface 调用自身声明过的私有 control，
 app 只持久化所选主题的稳定 id，因而替换或移除 app-theme 插件不需要修改 app/host。
 
-### 13.1 两种完整部署 profile
+### 13.2 两种完整部署 profile
 
 | profile            | app 所在位置  | agent runtime  | 完整能力                         |
 | ------------------ | ------------- | -------------- | -------------------------------- |
@@ -1074,7 +1206,7 @@ app 只持久化所选主题的稳定 id，因而替换或移除 app-theme 插�
 上述接缝的等价实现。browser-only agent runtime 明确不在本 change 的实现、任务和验收范围；未来若
 需要，必须另立 change，并承认它是第三个组合根，而不是把它伪装成部署 profile。
 
-### 13.2 host 连接与鉴权
+### 13.3 host 连接与鉴权
 
 - app 启动时先进行 host protocol 版本协商，再取得 plugin catalog 与用户授权状态；
 - local-host 只监听 loopback 随机端口，票据单次使用、短期有效并绑定桌面实例；

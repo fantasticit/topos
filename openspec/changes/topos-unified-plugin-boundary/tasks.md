@@ -74,6 +74,15 @@
 - [ ] 3.3 把工具、提示词节、模型/UI 投影、拦截器、执行体、后台任务、配置命名空间、模型绑定槽统一为带所有权贡献；tool 注册必须与 manifest display descriptor/presentation materializer 对账。
   - [x] 动态提示词标志已纳入 owner/generation 校验，并在两个组合根接纳 catalog 目录前与静态保留名统一对账：冲突 owner 不进入目录、工作区快照或 retained owner 表，运行阶段按当前启用 generation 结构化拒绝；撤销后同一工作区下一轮恢复。Host/CLI 覆盖 `memory`、`artifacts`、`externalAgent` 与内核插件合成标志；普通对象特殊键 `__proto__` 以 own data property 物化，不触发原型 setter。其余贡献种类与平台旧装配尚未全部迁完，因此 3.3 保持未完成。
 - [ ] 3.3a 把 external-agent 当前拥有的 `ProcessSupervisor` 抽成 node-api 身份无关 process capability，host 组合根用 generic Node process backend 具体化并按 manifest/trust/deployment policy 裁 executable、env、cwd、network/GUI/signal；不修改/复用单次且穿沙箱的 `exec.runner`，删除 host 对 plugin-external-agent 类型 import，并用 MCP、external-agent、pet companion 三条真实 wiring/生命周期用例证明多消费者。
+  - [x] 3.3a.0 固化 deployment policy：manifest request、distribution eligibility、部署 ceiling 与 executable grant 只取交集；packaged executable 绑定 catalog-relative path+sha256，system executable 绑定用户确认的 absolute path+sha256；授权账本不持久化参数、环境值、stdio 或 secret 明文。
+  - [ ] 3.3a.1 Red：覆盖未请求/未列入 distribution、缺 deployment grant、installed 无 system grant、path/digest 变化、逐项 permissions 越权与撤销后旧 handle；backend launch 计数必须保持 0。
+  - [ ] 3.3a.2 Green：在 contract/runtime 传递版本化 process request 与 distribution eligibility，在 Host 实现显式 policy/grant broker；插件侧 request 与 backend authorized launch 使用不同类型。
+  - [ ] 3.3a.3 Scope：process handle 绑定 exact PluginIdentity、live generation 与既有 data-scope epoch；disable/revoke/drain/Host close 先失效后按 owner 回收，生产 backend 与测试注入 backend 的所有权分开。
+  - [ ] 3.3a.4 Host Wire：`startDaemon → createDesktopHost → broker/backend → External profile-check → real child → disable/close cleanup`，只改 External 非 replay 路径，不进入 CLI、MCP 或 Pet companion。
+  - [ ] 3.3a.5 CLI composition：按 invocation scope 具体化同一 broker/backend，删除 External standalone backend fallback。
+  - [ ] 3.3a.6 MCP Wire：stdio transport 改走 run-scoped process access，由 owner 保留 framing 与协议错误语义。
+  - [ ] 3.3a.7 Pet Wire：签名 companion 资产通过 user/background-scoped process access 启动，覆盖平台/架构、摘要、健康与窗口进程树回收。
+  - [ ] 3.3a.8 Refactor/验收：删除 Host/CLI 的消费插件类型与 resolver import，钉住不复用 Core runner，并完成三消费者生命周期、变异与打包 smoke 后才勾选 3.3a。
 - [ ] 3.4 实现插件到插件的 extension slot；槽由定义它的插件拥有，core 只负责类型无关的路由与生命周期。
 - [ ] 3.5 实现通用控制面：列出、启用、禁用、授权、撤权、移除、调用、订阅；不得增加插件专用 RPC。
   - [x] `platform-control.v1` 已增加显式 `dataScope: user` 契约：只有主动声明的 control 才打开
