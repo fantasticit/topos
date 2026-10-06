@@ -6,9 +6,6 @@ import {
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
   type PluginExpertPackageMigrationDeclaration,
-  type PluginLegacySourceDeclaration,
-  type PluginMigrationDeclaration,
-  type PluginMigrationTargetDeclaration,
   type PluginProtocolVersion,
   type PluginSurfaceDeclaration,
   type PluginSurfaceLayout,
@@ -18,6 +15,7 @@ import {
 } from './types.js';
 import { parsePluginCompatDeclaration } from './compat-declaration.js';
 import { parseLegacyCliCompatibilities } from './legacy-cli-compatibility.js';
+import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseToolDeclarations } from './tool-declaration.js';
 
 const DECLARATION_KEYS = [
@@ -92,9 +90,6 @@ const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
 const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
 const EXPERT_PACKAGE_MIGRATION_KEYS = ['id', 'entry'] as const;
-const MIGRATION_KEYS = ['entry', 'legacySources', 'targets'] as const;
-const LEGACY_SOURCE_KEYS = ['id', 'locator', 'selectors', 'required'] as const;
-const MIGRATION_TARGET_KEYS = ['locator', 'selectors'] as const;
 
 function fail(message: string, cause?: unknown): never {
   throw new PluginManifestError(message, cause === undefined ? undefined : { cause });
@@ -146,14 +141,6 @@ function uniqueStringArrayOf(value: unknown, name: string): readonly string[] {
     return fail(`${name} 不得重复。`);
   }
   return items;
-}
-
-function selectorArrayOf(value: unknown, name: string): readonly string[] {
-  const items = arrayOf(value, name);
-  if (items.length === 0 || items.some((item) => typeof item !== 'string')) {
-    return fail(`${name} 必须是非空字符串数组；选择整个已定位值时使用空字符串。`);
-  }
-  return items as readonly string[];
 }
 
 function dependencyOf(value: unknown, index: number): PluginDependencyDeclaration {
@@ -264,52 +251,6 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
 
 function surfacesOf(value: unknown): readonly PluginSurfaceDeclaration[] {
   return Object.freeze(arrayOf(value, 'toposPlugin.declares.surfaces').map(surfaceOf));
-}
-
-function legacySourceOf(value: unknown, index: number): PluginLegacySourceDeclaration {
-  const name = `toposPlugin.migration.legacySources[${index}]`;
-  const raw = objectOf(value, name);
-  rejectUnknown(raw, LEGACY_SOURCE_KEYS, name);
-  if (raw.required !== undefined && typeof raw.required !== 'boolean') {
-    return fail(`${name}.required 必须是布尔值。`);
-  }
-  return Object.freeze({
-    id: stringOf(raw.id, `${name}.id`),
-    locator: stringOf(raw.locator, `${name}.locator`),
-    selectors: selectorArrayOf(raw.selectors, `${name}.selectors`),
-    required: raw.required ?? true,
-  });
-}
-
-function migrationTargetOf(value: unknown, index: number): PluginMigrationTargetDeclaration {
-  const name = `toposPlugin.migration.targets[${index}]`;
-  const raw = objectOf(value, name);
-  rejectUnknown(raw, MIGRATION_TARGET_KEYS, name);
-  return Object.freeze({
-    locator: stringOf(raw.locator, `${name}.locator`),
-    selectors: selectorArrayOf(raw.selectors, `${name}.selectors`),
-  });
-}
-
-function migrationOf(value: unknown): PluginMigrationDeclaration | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  const raw = objectOf(value, 'toposPlugin.migration');
-  rejectUnknown(raw, MIGRATION_KEYS, 'toposPlugin.migration');
-  const legacySources = arrayOf(raw.legacySources, 'toposPlugin.migration.legacySources').map(
-    legacySourceOf,
-  );
-  const targets = arrayOf(raw.targets, 'toposPlugin.migration.targets').map(migrationTargetOf);
-  const ids = legacySources.map((source) => source.id);
-  if (new Set(ids).size !== ids.length) {
-    return fail('toposPlugin.migration.legacySources 的 id 不得重复。');
-  }
-  return Object.freeze({
-    entry: packagePathOf(raw.entry, 'toposPlugin.migration.entry'),
-    legacySources: Object.freeze(legacySources),
-    targets: Object.freeze(targets),
-  });
 }
 
 function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclaration {
@@ -508,7 +449,7 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
     rejectUnknown(extensions, ['metadata'], 'toposPlugin.extensions');
   }
   const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
-  const migration = migrationOf(raw.migration);
+  const migration = parsePluginMigrationDeclaration(raw.migration);
   const compat = parsePluginCompatDeclaration(raw.compat);
   return Object.freeze({
     id: stringOf(pkg.name, 'name'),

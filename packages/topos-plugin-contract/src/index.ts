@@ -1,5 +1,6 @@
 export { pluginIdOf, pluginKeyOf } from './identity.js';
 export { parseToposPluginManifest } from './manifest.js';
+export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {
   LegacyOwnershipProofError,
   parseLegacyOwnershipCatalogPayload,

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -112,6 +113,531 @@ function interceptDocs(
 }
 
 describe('插件迁移 coordinator', () => {
+  it('stale journal 已有匹配 receipt 时不重放旧 plan，只执行当前迁移且二次幂等', async () => {
+    const runtime = await fixture();
+    const journalKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json';
+    const receiptKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/receipt.json';
+    await runtime.docs.write(
+      SYSTEM_CONFIG_KEY,
+      JSON.stringify({
+        version: 1,
+        legacy: { enabled: true },
+        extensions: { fixture: { migrated: 'user-modified' } },
+      }),
+    );
+    await runtime.docs.write('legacy/old.json', JSON.stringify({ recreated: true }));
+    const staleDeclaration = {
+      entry: 'dist/migrate.js',
+      legacySources: [
+        {
+          id: 'legacy-root',
+          locator: 'doc:legacy/old.json',
+          selectors: [''],
+          required: true,
+        },
+      ],
+      targets: [
+        { locator: 'doc:config.json', selectors: ['/extensions/fixture'] },
+        { locator: 'doc:config.json', selectors: ['/extensions/current'] },
+      ],
+    };
+    const stalePlan = {
+      writes: [
+        {
+          target: { locator: 'doc:config.json', selector: '/extensions/fixture' },
+          value: { migrated: 'stale' },
+        },
+      ],
+      secretWrites: [],
+      cleanup: [{ sourceId: 'legacy-root', selector: '' }],
+    };
+    const staleDigest = createHash('sha256').update(JSON.stringify(staleDeclaration)).digest('hex');
+    const planDigest = createHash('sha256').update(JSON.stringify(stalePlan)).digest('hex');
+    const completed = {
+      version: 1,
+      pluginId: '@fixture/migrating',
+      pluginVersion: '1.0.0',
+      declaration: staleDeclaration,
+      declarationDigest: staleDigest,
+      inputDigest: 'completed-stale-input',
+      planDigest,
+    };
+    await runtime.docs.write(journalKey, JSON.stringify({ ...completed, plan: stalePlan }));
+    await runtime.docs.write(receiptKey, JSON.stringify(completed));
+    const migrate = vi.fn(() => ({
+      writes: [
+        {
+          target: { locator: 'doc:config.json', selector: '/extensions/current' },
+          value: { migrated: 'current' },
+        },
+      ],
+      secretWrites: [],
+      cleanup: [],
+    }));
+    const entry = catalog(migrate, {
+      sourceId: 'legacy-root',
+      sourceLocator: 'doc:legacy/old.json',
+      selectors: [''],
+      required: false,
+      targets: [
+        { locator: 'doc:config.json', selectors: ['/extensions/fixture'] },
+        { locator: 'doc:config.json', selectors: ['/extensions/current'] },
+      ],
+    });
+
+    await expect(runPluginMigrations(runtime.docs, [entry])).resolves.toEqual([
+      { pluginId: '@fixture/migrating', state: 'complete' },
+    ]);
+    expect(JSON.parse((await runtime.docs.read(SYSTEM_CONFIG_KEY)) ?? '')).toMatchObject({
+      extensions: {
+        fixture: { migrated: 'user-modified' },
+        current: { migrated: 'current' },
+      },
+    });
+    expect(JSON.parse((await runtime.docs.read('legacy/old.json')) ?? '')).toEqual({
+      recreated: true,
+    });
+    await expect(runPluginMigrations(runtime.docs, [entry])).resolves.toEqual([
+      { pluginId: '@fixture/migrating', state: 'complete' },
+    ]);
+    expect(migrate).toHaveBeenCalledTimes(1);
+    runtime.dispose();
+  });
+
+  it('带旧摘要的 journal 先收尾旧 receipt，再在同一轮完成扩展后的当前声明', async () => {
+    const runtime = await fixture();
+    const journalKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json';
+    const receiptKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/receipt.json';
+    const staleDeclaration = {
+      entry: 'dist/migrate.js',
+      legacySources: [
+        {
+          id: 'legacy-root',
+          locator: 'doc:legacy/root.json',
+          selectors: [''],
+          required: true,
+        },
+      ],
+      targets: [
+        { locator: 'doc:config.json', selectors: ['/extensions/fixture'] },
+        { locator: 'doc:config.json', selectors: ['/extensions/current'] },
+      ],
+    };
+    const oldDigest = createHash('sha256').update(JSON.stringify(staleDeclaration)).digest('hex');
+    const stalePlan = {
+      writes: [
+        {
+          target: { locator: 'doc:config.json', selector: '/extensions/fixture' },
+          value: { migrated: 'stale' },
+        },
+      ],
+      secretWrites: [],
+      cleanup: [{ sourceId: 'legacy-root', selector: '' }],
+    };
+    await runtime.docs.write(
+      journalKey,
+      JSON.stringify({
+        version: 1,
+        pluginId: '@fixture/migrating',
+        pluginVersion: '1.0.0',
+        declaration: staleDeclaration,
+        declarationDigest: oldDigest,
+        inputDigest: 'stale-required-source-before-cleanup',
+        planDigest: createHash('sha256').update(JSON.stringify(stalePlan)).digest('hex'),
+        plan: stalePlan,
+      }),
+    );
+    await runtime.docs.write(
+      receiptKey,
+      JSON.stringify({
+        version: 1,
+        pluginId: '@fixture/migrating',
+        pluginVersion: '1.0.0',
+        declaration: staleDeclaration,
+        declarationDigest: oldDigest,
+        inputDigest: 'stale-required-source-before-cleanup',
+        planDigest: 'receipt-does-not-match-journal',
+      }),
+    );
+    const migrate = vi.fn(() => ({
+      writes: [
+        {
+          target: { locator: 'doc:config.json', selector: '/extensions/current' },
+          value: { migrated: 'current' },
+        },
+      ],
+      secretWrites: [],
+      cleanup: [],
+    }));
+    const entry = catalog(migrate, {
+      sourceId: 'legacy-root',
+      sourceLocator: 'doc:legacy/root.json',
+      selectors: [''],
+      required: false,
+      targets: [
+        { locator: 'doc:config.json', selectors: ['/extensions/fixture'] },
+        { locator: 'doc:config.json', selectors: ['/extensions/current'] },
+      ],
+    });
+    const receiptDigests: unknown[] = [];
+    const docs = interceptDocs(runtime.docs, {
+      write(key, contents) {
+        if (key === receiptKey) {
+          receiptDigests.push((JSON.parse(contents) as Record<string, unknown>).declarationDigest);
+        }
+        return undefined;
+      },
+    });
+
+    await expect(runPluginMigrations(docs, [entry])).resolves.toEqual([
+      { pluginId: '@fixture/migrating', state: 'complete' },
+    ]);
+    expect(migrate).toHaveBeenCalledTimes(1);
+    expect(receiptDigests).toEqual([oldDigest, expect.stringMatching(/^[a-f0-9]{64}$/u)]);
+    expect(JSON.parse((await runtime.docs.read(SYSTEM_CONFIG_KEY)) ?? '')).toMatchObject({
+      extensions: {
+        fixture: { migrated: 'stale' },
+        current: { migrated: 'current' },
+      },
+    });
+    await expect(runPluginMigrations(docs, [entry])).resolves.toEqual([
+      { pluginId: '@fixture/migrating', state: 'complete' },
+    ]);
+    expect(migrate).toHaveBeenCalledTimes(1);
+    expect(receiptDigests).toHaveLength(2);
+    runtime.dispose();
+  });
+
+  it('旧摘要 journal 的 plan 不再属于当前声明时明确失败且不覆盖 journal', async () => {
+    const runtime = await fixture();
+    const journalKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json';
+    const stalePlan = {
+      writes: [
+        {
+          target: { locator: 'doc:config.json', selector: '/workspaces' },
+          value: [],
+        },
+      ],
+      secretWrites: [],
+      cleanup: [],
+    };
+    const staleDeclaration = catalog(() => undefined).manifest.migration!;
+    const journal = JSON.stringify({
+      version: 1,
+      pluginId: '@fixture/migrating',
+      pluginVersion: '1.0.0',
+      declaration: staleDeclaration,
+      declarationDigest: createHash('sha256')
+        .update(JSON.stringify(staleDeclaration))
+        .digest('hex'),
+      inputDigest: 'stale-input',
+      planDigest: createHash('sha256').update(JSON.stringify(stalePlan)).digest('hex'),
+      plan: stalePlan,
+    });
+    await runtime.docs.write(journalKey, journal);
+    const migrate = vi.fn(() => ({ writes: [], secretWrites: [], cleanup: [] }));
+
+    expect((await runPluginMigrations(runtime.docs, [catalog(migrate)]))[0]).toMatchObject({
+      state: 'failed',
+      code: 'MIGRATION_FAILED',
+      reason: expect.stringContaining('未声明目标'),
+    });
+    expect(migrate).not.toHaveBeenCalled();
+    expect(await runtime.docs.read(journalKey)).toBe(journal);
+    runtime.dispose();
+  });
+
+  it('stale journal 按自身声明快照清理旧 locator，不触碰当前声明复用 id 的新文档', async () => {
+    const runtime = await fixture();
+    const journalKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json';
+    await runtime.docs.write('legacy/old.json', JSON.stringify({ migrated: false }));
+    await runtime.docs.write('legacy/current.json', JSON.stringify({ protected: true }));
+    const staleDeclaration = {
+      entry: 'dist/migrate.js',
+      legacySources: [
+        {
+          id: 'legacy-root',
+          locator: 'doc:legacy/old.json',
+          selectors: [''],
+          required: true,
+        },
+      ],
+      targets: [{ locator: 'doc:config.json', selectors: ['/extensions/fixture'] }],
+    };
+    const stalePlan = {
+      writes: [],
+      secretWrites: [],
+      cleanup: [{ sourceId: 'legacy-root', selector: '' }],
+    };
+    await runtime.docs.write(
+      journalKey,
+      JSON.stringify({
+        version: 1,
+        pluginId: '@fixture/migrating',
+        pluginVersion: '1.0.0',
+        declaration: staleDeclaration,
+        declarationDigest: createHash('sha256')
+          .update(JSON.stringify(staleDeclaration))
+          .digest('hex'),
+        inputDigest: 'stale-old-locator',
+        planDigest: createHash('sha256').update(JSON.stringify(stalePlan)).digest('hex'),
+        plan: stalePlan,
+      }),
+    );
+    const migrate = vi.fn(() => ({ writes: [], secretWrites: [], cleanup: [] }));
+    const entry = catalog(migrate, {
+      sourceId: 'legacy-root',
+      sourceLocator: 'doc:legacy/current.json',
+      selectors: [''],
+      required: true,
+    });
+
+    await expect(runPluginMigrations(runtime.docs, [entry])).resolves.toEqual([
+      { pluginId: '@fixture/migrating', state: 'complete' },
+    ]);
+    expect(await runtime.docs.read('legacy/old.json')).toBeNull();
+    expect(JSON.parse((await runtime.docs.read('legacy/current.json')) ?? '')).toEqual({
+      protected: true,
+    });
+    expect(migrate).toHaveBeenCalledTimes(1);
+    runtime.dispose();
+  });
+
+  it('无声明快照的历史 journal 含 cleanup 时 fail-closed，locator remap 不会误删新文档', async () => {
+    const runtime = await fixture();
+    const journalKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json';
+    await runtime.docs.write('legacy/current.json', JSON.stringify({ protected: true }));
+    const legacyPlan = {
+      writes: [],
+      secretWrites: [],
+      cleanup: [{ sourceId: 'legacy-root', selector: '' }],
+    };
+    const journal = JSON.stringify({
+      version: 1,
+      pluginId: '@fixture/migrating',
+      pluginVersion: '1.0.0',
+      inputDigest: 'legacy-locator-unknown',
+      planDigest: createHash('sha256').update(JSON.stringify(legacyPlan)).digest('hex'),
+      plan: legacyPlan,
+    });
+    await runtime.docs.write(journalKey, journal);
+    const migrate = vi.fn(() => ({ writes: [], secretWrites: [], cleanup: [] }));
+    const entry = catalog(migrate, {
+      sourceId: 'legacy-root',
+      sourceLocator: 'doc:legacy/current.json',
+      selectors: [''],
+      required: true,
+    });
+
+    expect((await runPluginMigrations(runtime.docs, [entry]))[0]).toMatchObject({
+      state: 'failed',
+      code: 'MIGRATION_FAILED',
+      reason: expect.stringContaining('声明快照'),
+    });
+    expect(await runtime.docs.read(journalKey)).toBe(journal);
+    expect(JSON.parse((await runtime.docs.read('legacy/current.json')) ?? '')).toEqual({
+      protected: true,
+    });
+    expect(migrate).not.toHaveBeenCalled();
+    runtime.dispose();
+  });
+
+  it('journal 的声明摘要与快照不一致时拒绝恢复且不覆盖 journal', async () => {
+    const runtime = await fixture();
+    const journalKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json';
+    const declaration = catalog(() => undefined).manifest.migration!;
+    const plan = { writes: [], secretWrites: [], cleanup: [] };
+    const journal = JSON.stringify({
+      version: 1,
+      pluginId: '@fixture/migrating',
+      pluginVersion: '1.0.0',
+      declaration,
+      declarationDigest: 'c'.repeat(64),
+      inputDigest: 'tampered-declaration-snapshot',
+      planDigest: createHash('sha256').update(JSON.stringify(plan)).digest('hex'),
+      plan,
+    });
+    await runtime.docs.write(journalKey, journal);
+
+    expect((await runPluginMigrations(runtime.docs, [catalog(() => plan)]))[0]).toMatchObject({
+      state: 'failed',
+      code: 'MIGRATION_FAILED',
+      reason: expect.stringContaining('声明摘要'),
+    });
+    expect(await runtime.docs.read(journalKey)).toBe(journal);
+    runtime.dispose();
+  });
+
+  it('只有声明摘要而没有声明快照的 journal fail-closed 且字节不变', async () => {
+    const runtime = await fixture();
+    const journalKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json';
+    const plan = { writes: [], secretWrites: [], cleanup: [] };
+    const journal = JSON.stringify({
+      version: 1,
+      pluginId: '@fixture/migrating',
+      pluginVersion: '1.0.0',
+      declarationDigest: 'd'.repeat(64),
+      inputDigest: 'digest-without-snapshot',
+      planDigest: createHash('sha256').update(JSON.stringify(plan)).digest('hex'),
+      plan,
+    });
+    await runtime.docs.write(journalKey, journal);
+    const migrate = vi.fn(() => plan);
+
+    expect((await runPluginMigrations(runtime.docs, [catalog(migrate)]))[0]).toMatchObject({
+      state: 'failed',
+      code: 'MIGRATION_FAILED',
+      reason: expect.stringContaining('成对'),
+    });
+    expect(migrate).not.toHaveBeenCalled();
+    expect(await runtime.docs.read(journalKey)).toBe(journal);
+    runtime.dispose();
+  });
+
+  it.each([
+    [
+      '未知字段',
+      {
+        entry: 'dist/migrate.js',
+        legacySources: [],
+        targets: [],
+        unexpected: true,
+      },
+    ],
+    [
+      '重复来源 id',
+      {
+        entry: 'dist/migrate.js',
+        legacySources: [
+          { id: 'same', locator: 'doc:a.json', selectors: [''], required: false },
+          { id: 'same', locator: 'doc:b.json', selectors: [''], required: false },
+        ],
+        targets: [],
+      },
+    ],
+    [
+      '越界 locator',
+      {
+        entry: 'dist/migrate.js',
+        legacySources: [
+          { id: 'legacy', locator: 'doc:../secret.json', selectors: [''], required: false },
+        ],
+        targets: [],
+      },
+    ],
+  ])('journal 声明快照拒绝%s', async (_label, declaration) => {
+    const runtime = await fixture();
+    const journalKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json';
+    const plan = { writes: [], secretWrites: [], cleanup: [] };
+    const journal = JSON.stringify({
+      version: 1,
+      pluginId: '@fixture/migrating',
+      pluginVersion: '1.0.0',
+      declaration,
+      declarationDigest: createHash('sha256').update(JSON.stringify(declaration)).digest('hex'),
+      inputDigest: 'invalid-declaration-snapshot',
+      planDigest: createHash('sha256').update(JSON.stringify(plan)).digest('hex'),
+      plan,
+    });
+    await runtime.docs.write(journalKey, journal);
+
+    expect((await runPluginMigrations(runtime.docs, [catalog(() => plan)]))[0]).toMatchObject({
+      state: 'failed',
+      code: 'MIGRATION_FAILED',
+      reason: expect.stringContaining('声明快照'),
+    });
+    expect(await runtime.docs.read(journalKey)).toBe(journal);
+    runtime.dispose();
+  });
+
+  it('无声明摘要的旧 journal 收尾后仍在同一轮执行当前迁移声明', async () => {
+    const runtime = await fixture();
+    const journalKey = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json';
+    const legacyPlan = {
+      writes: [
+        {
+          target: { locator: 'doc:config.json', selector: '/extensions/fixture' },
+          value: { migrated: 'legacy' },
+        },
+      ],
+      secretWrites: [],
+      cleanup: [],
+    };
+    await runtime.docs.write(
+      journalKey,
+      JSON.stringify({
+        version: 1,
+        pluginId: '@fixture/migrating',
+        pluginVersion: '1.0.0',
+        inputDigest: 'legacy-input',
+        planDigest: createHash('sha256').update(JSON.stringify(legacyPlan)).digest('hex'),
+        plan: legacyPlan,
+      }),
+    );
+    const migrate = vi.fn(() => ({
+      writes: [
+        {
+          target: { locator: 'doc:config.json', selector: '/extensions/fixture' },
+          value: { migrated: 'current' },
+        },
+      ],
+      secretWrites: [],
+      cleanup: [],
+    }));
+
+    await expect(runPluginMigrations(runtime.docs, [catalog(migrate)])).resolves.toEqual([
+      { pluginId: '@fixture/migrating', state: 'complete' },
+    ]);
+    expect(migrate).toHaveBeenCalledTimes(1);
+    expect(JSON.parse((await runtime.docs.read(SYSTEM_CONFIG_KEY)) ?? '')).toMatchObject({
+      extensions: { fixture: { migrated: 'current' } },
+    });
+    expect(
+      JSON.parse(
+        (await runtime.docs.read('migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/receipt.json')) ?? '',
+      ),
+    ).toMatchObject({ declarationDigest: expect.stringMatching(/^[a-f0-9]{64}$/u) });
+    runtime.dispose();
+  });
+
+  it('同版本 manifest 扩充迁移声明时不会被旧 receipt 跳过', async () => {
+    const runtime = await fixture();
+    const receipt = 'migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/receipt.json';
+    await runtime.docs.write(
+      receipt,
+      JSON.stringify({
+        version: 1,
+        pluginId: '@fixture/migrating',
+        pluginVersion: '1.0.0',
+        inputDigest: 'legacy-receipt-before-declaration-expanded',
+        planDigest: 'legacy-plan',
+      }),
+    );
+    const migrate = vi.fn(() => ({
+      writes: [
+        {
+          target: { locator: 'doc:config.json', selector: '/extensions/fixture' },
+          value: { migrated: true },
+        },
+      ],
+      secretWrites: [],
+      cleanup: [],
+    }));
+
+    await expect(runPluginMigrations(runtime.docs, [catalog(migrate)])).resolves.toEqual([
+      { pluginId: '@fixture/migrating', state: 'complete' },
+    ]);
+    expect(migrate).toHaveBeenCalledTimes(1);
+    expect(JSON.parse((await runtime.docs.read(SYSTEM_CONFIG_KEY)) ?? '')).toMatchObject({
+      extensions: { fixture: { migrated: true } },
+    });
+    await expect(runPluginMigrations(runtime.docs, [catalog(migrate)])).resolves.toEqual([
+      { pluginId: '@fixture/migrating', state: 'complete' },
+    ]);
+    expect(migrate).toHaveBeenCalledTimes(1);
+    runtime.dispose();
+  });
+
   it('行为停用时仍按声明切片读取旧值、提交目标写并落 receipt', async () => {
     const runtime = await fixture();
     const migrate = vi.fn(() => ({
@@ -140,6 +666,13 @@ describe('插件迁移 coordinator', () => {
     expect(
       await runtime.docs.read('migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/receipt.json'),
     ).not.toBeNull();
+    const journal = JSON.parse(
+      (await runtime.docs.read('migrations/p_QGZpeHR1cmUvbWlncmF0aW5n/journal.json')) ?? '',
+    ) as Record<string, unknown>;
+    expect(journal.declaration).toEqual(entry.manifest.migration);
+    expect(journal.declarationDigest).toBe(
+      createHash('sha256').update(JSON.stringify(journal.declaration)).digest('hex'),
+    );
     expect(await runPluginMigrations(runtime.docs, [entry])).toEqual([
       { pluginId: '@fixture/migrating', state: 'complete' },
     ]);

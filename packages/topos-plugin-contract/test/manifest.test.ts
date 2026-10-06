@@ -573,6 +573,30 @@ describe('统一插件清单', () => {
       ],
       targets: [],
     },
+    {
+      entry: 'dist/migrate.js',
+      legacySources: [{ id: 'legacy', locator: 'doc:../secret.json', selectors: ['/one'] }],
+      targets: [],
+    },
+    {
+      entry: 'dist/migrate.js',
+      legacySources: [
+        {
+          id: 'legacy',
+          locator: 'doc:config.json',
+          selectors: ['/one', '/one'],
+        },
+      ],
+      targets: [],
+    },
+    {
+      entry: 'dist/migrate.js',
+      legacySources: [],
+      targets: [
+        { locator: 'doc:config.json', selectors: ['/one'] },
+        { locator: 'doc:config.json', selectors: ['/one'] },
+      ],
+    },
   ])('拒绝越界、不完整或来源标识冲突的迁移声明 %#', (migration) => {
     expect(() => parseToposPluginManifest(manifest({ migration }))).toThrowError(
       PluginManifestError,

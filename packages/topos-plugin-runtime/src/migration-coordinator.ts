@@ -1,10 +1,19 @@
-import { createHash } from 'node:crypto';
-
-import { pluginKeyOf, type PluginMigrationDeclaration } from '@topos/plugin-contract';
+import type { PluginMigrationDeclaration } from '@topos/plugin-contract';
 import { SYSTEM_CONFIG_KEY, type DocStore } from '@topos/core';
 import type { PluginMigrationPlan } from '@topos/plugin-node-api';
 
-import type { PluginPreActivationBlock, PluginRuntimeCatalogEntry } from './host-runtime.js';
+import type { PluginRuntimeCatalogEntry } from './host-runtime.js';
+import {
+  digestOf,
+  journalKey,
+  readMigrationState,
+  receiptCompletesJournal,
+  receiptKey,
+  resumableJournalOf,
+  type MigrationJournal,
+} from './migration-journal.js';
+
+export { migrationBlocksOf } from './migration-blocks.js';
 
 const MISSING = Symbol('missing');
 const FORBIDDEN_POINTER_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -24,18 +33,6 @@ export interface PluginMigrationCoordinatorOptions {
 }
 
 type LoadedDocument = Readonly<{ key: string; value: unknown }>;
-
-interface MigrationJournal {
-  readonly version: 1;
-  readonly pluginId: string;
-  readonly pluginVersion: string;
-  readonly inputDigest: string;
-  readonly planDigest: string;
-  readonly plan: PluginMigrationPlan;
-}
-
-const digestOf = (value: unknown): string =>
-  createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 const docKeyOf = (locator: string): string | undefined =>
   locator.startsWith('doc:') ? locator.slice('doc:'.length) : undefined;
@@ -327,9 +324,6 @@ async function inputsOf(
   return { ok: true, sources: Object.freeze(sources) };
 }
 
-const receiptKey = (pluginId: string): string => `migrations/${pluginKeyOf(pluginId)}/receipt.json`;
-const journalKey = (pluginId: string): string => `migrations/${pluginKeyOf(pluginId)}/journal.json`;
-
 async function applyWrites(
   docs: DocStore,
   plan: PluginMigrationPlan,
@@ -385,47 +379,15 @@ async function applyCleanup(
   }
 }
 
-async function readObject(
-  docs: DocStore,
-  key: string,
-): Promise<Record<string, unknown> | undefined> {
-  const raw = await docs.read(key);
-  if (raw === null) {
-    return undefined;
-  }
-  const value = JSON.parse(raw) as unknown;
-  if (!plainRecord(value)) {
-    throw new TypeError(`迁移状态文档格式无效：${key}。`);
-  }
-  return value;
-}
-
-async function journalOf(
-  docs: DocStore,
-  entry: PluginRuntimeCatalogEntry,
-): Promise<MigrationJournal | undefined> {
-  const value = await readObject(docs, journalKey(entry.manifest.id));
-  if (value === undefined || value.pluginVersion !== entry.manifest.version) {
-    return undefined;
-  }
-  if (
-    value.version !== 1 ||
-    value.pluginId !== entry.manifest.id ||
-    typeof value.inputDigest !== 'string' ||
-    typeof value.planDigest !== 'string' ||
-    digestOf(value.plan) !== value.planDigest
-  ) {
-    throw new TypeError('迁移 journal 校验失败。');
-  }
-  return value as unknown as MigrationJournal;
-}
-
 async function executePlan(
   docs: DocStore,
   entry: PluginRuntimeCatalogEntry,
   journal: MigrationJournal,
 ): Promise<void> {
-  const migration = entry.manifest.migration!;
+  if (journal.declaration === undefined && journal.plan.cleanup.length > 0) {
+    throw new TypeError('历史迁移 journal 缺少声明快照，无法证明 cleanup 的旧 locator。');
+  }
+  const migration = journal.declaration ?? entry.manifest.migration!;
   const checked = validPlan(migration, journal.plan);
   if (!checked.ok) {
     throw new TypeError(checked.reason);
@@ -447,17 +409,25 @@ async function runOne(
     return { pluginId: entry.manifest.id, state: 'skipped' };
   }
   try {
-    const previous = await readObject(docs, receiptKey(entry.manifest.id));
+    let previous = await readMigrationState(docs, receiptKey(entry.manifest.id));
+    const declarationDigest = digestOf(migration);
     if (
       previous?.pluginId === entry.manifest.id &&
-      previous.pluginVersion === entry.manifest.version
+      previous.pluginVersion === entry.manifest.version &&
+      previous.declarationDigest === declarationDigest
     ) {
       return { pluginId: entry.manifest.id, state: 'complete' };
     }
-    const resumed = await journalOf(docs, entry);
+    const resumed = await resumableJournalOf(docs, entry.manifest, declarationDigest);
     if (resumed !== undefined) {
-      await executePlan(docs, entry, resumed);
-      return { pluginId: entry.manifest.id, state: 'complete' };
+      const [journal, state] = resumed;
+      if (!receiptCompletesJournal(previous, journal)) {
+        await executePlan(docs, entry, journal);
+      }
+      if (state === 'current') {
+        return { pluginId: entry.manifest.id, state: 'complete' };
+      }
+      previous = await readMigrationState(docs, receiptKey(entry.manifest.id));
     }
     const cache = new Map<string, LoadedDocument>();
     const input = await inputsOf(docs, migration, cache);
@@ -470,7 +440,7 @@ async function runOne(
       };
     }
     const inputDigest = digestOf(input.sources);
-    if (previous?.inputDigest === inputDigest) {
+    if (previous?.declarationDigest === declarationDigest && previous.inputDigest === inputDigest) {
       return { pluginId: entry.manifest.id, state: 'complete' };
     }
     const module = await entry.loadMigration();
@@ -483,6 +453,8 @@ async function runOne(
       version: 1,
       pluginId: entry.manifest.id,
       pluginVersion: entry.manifest.version,
+      declaration: migration,
+      declarationDigest,
       inputDigest,
       planDigest: digestOf(plan),
       plan,
@@ -517,22 +489,4 @@ export async function runPluginMigrations(
     return Object.freeze(reports);
   };
   return docs.runExclusive === undefined ? task() : docs.runExclusive(SYSTEM_CONFIG_KEY, task);
-}
-
-export function migrationBlocksOf(
-  reports: readonly PluginMigrationReport[],
-): readonly PluginPreActivationBlock[] {
-  return reports.flatMap((report) =>
-    report.state === 'pending' || report.state === 'failed'
-      ? [
-          {
-            pluginId: report.pluginId,
-            state:
-              report.state === 'pending' ? ('migration-pending' as const) : ('failed' as const),
-            code: report.code ?? 'MIGRATION_FAILED',
-            reason: report.reason ?? '插件迁移未完成。',
-          },
-        ]
-      : [],
-  );
 }
