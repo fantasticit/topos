@@ -11,9 +11,8 @@ import {
   type PluginRuntimeHost,
 } from '@topos/plugin-runtime';
 
+import { runCli } from '@cli/cli.js';
 import { closeCliPluginDataScopes } from '@cli/commands/plugin-data-scopes.js';
-import { parseArgs } from '@cli/commands/args.js';
-import { runCommand } from '@cli/commands/run.js';
 import { createTurnRunBody } from '@cli/commands/runtime-run-body.js';
 import { openProcess, openSession, openWorkspace } from '@cli/commands/runtime-scopes.js';
 import { fakeModel, saysTurn } from '@cli-test/fixtures/agent-home.js';
@@ -67,38 +66,28 @@ afterAll(async () => {
 
 it('Work 在发行 catalog 策略中停用时，固定 External 命令在启动进程前被依赖闭包拒绝', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-disabled-'));
-  let starts = 0;
+  let modelConnections = 0;
   try {
-    const args = parseArgs([
-      'run',
-      '执行任务',
-      '--agent',
-      'codex',
-      '--project',
-      home,
-      '--authorize-external-task',
-    ]);
-    if (args.kind !== 'run') {
-      throw new Error('参数解析失败');
-    }
-    const result = await runCommand(args, {
-      io: { out() {}, err() {} },
-      env: { TOPOS_HOME: home, TOPOS_WORK: '0' },
-      pluginContributions: pluginHost.registry,
-      processSupervisor: {
-        async dispose() {},
-        async launch() {
-          starts += 1;
-          throw new Error('依赖停用后不得启动进程');
+    const result = await runCli(
+      ['run', '执行任务', '--agent', 'codex', '--project', home, '--authorize-external-task'],
+      { out() {}, err() {} },
+      {
+        homedir: home,
+        env: {
+          TOPOS_HOME: home,
+          TOPOS_WORK: '0',
+          TOPOS_PLUGIN_CATALOG_ROOT: catalogRoot,
+        },
+        connect: async () => {
+          modelConnections += 1;
+          throw new Error('外部会话不得调用原生连接器');
         },
       },
-      connect: async () => {
-        throw new Error('外部会话不得调用原生连接器');
-      },
-    });
+    );
 
     expect(result).not.toBe(0);
-    expect(starts).toBe(0);
+    expect(modelConnections).toBe(0);
+    await expect(access(path.join(home, 'external-agent'))).rejects.toThrow();
   } finally {
     await rm(home, { recursive: true, force: true });
   }

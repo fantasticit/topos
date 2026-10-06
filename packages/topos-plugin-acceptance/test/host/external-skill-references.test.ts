@@ -22,6 +22,7 @@ import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { bindExternalSession, externalAgentPlugin } from '@topos/plugin-external-agent';
 import { skillPlugin, USER_SKILLS_DIRNAME } from '@topos/plugin-skill';
+import workPlugin from '@test-plugin/work';
 
 import { prepareConversationInput } from '@/external-conversation-input.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
@@ -57,6 +58,7 @@ async function fixture(skill?: { name: string; body: string; layer?: 'workspace'
     home,
     homedir: home,
     pluginContributions: await contributionsOf([
+      { id: '@topos/plugin-work', module: workPlugin },
       { id: '@topos/plugin-skill', module: skillPlugin },
       { id: '@topos/plugin-external-agent', module: externalAgentPlugin },
     ]),

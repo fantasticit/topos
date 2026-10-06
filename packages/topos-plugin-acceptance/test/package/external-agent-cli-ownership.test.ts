@@ -12,66 +12,24 @@ const externalDomainToken =
 const externalDomainTokens = new RegExp(externalDomainToken.source, 'gu');
 const allowedDomainReferences = [
   'commands/config.ts:externalAgent',
-  'commands/external-run.ts:@topos/plugin-external-agent',
-  // `run --agent` 的迁移期固定入口仍需要从通用 CLI command 贡献定位 owner。
-  'commands/external-run.ts:external-agent',
-  'commands/external-run.ts:externalAgent',
-  'commands/external-runtime.ts:@topos/plugin-external-agent',
-  'commands/external-runtime.ts:createCliExternalRuntime',
-  'commands/external-runtime.ts:createStandaloneExternalRuntime',
-  'commands/external-runtime.ts:createStandaloneExternalRuntime',
-  'commands/external-session.ts:@topos/plugin-external-agent',
-  'commands/external-session.ts:@topos/plugin-external-agent',
-  'commands/external-session.ts:createCliExternalRuntime',
-  'commands/external-session.ts:createCliExternalRuntime',
-  'commands/external-session.ts:createCliExternalRuntime',
-  'commands/external-session.ts:createCliExternalRuntime',
-  'commands/external-session.ts:createCliExternalRuntime',
-  'commands/external-session.ts:createCliExternalRuntime',
   'commands/replay.ts:@topos/plugin-external-agent',
 ].sort();
 const allowedOwnerImports = [
-  'commands/external-run.ts -> @topos/plugin-external-agent#readExternalBinding',
-  'commands/external-runtime.ts -> @topos/plugin-external-agent/node#createStandaloneExternalRuntime',
-  'commands/external-session.ts -> @topos/plugin-external-agent#ExternalSessionBinding',
-  'commands/external-session.ts -> @topos/plugin-external-agent#bindExternalSession',
-  'commands/external-session.ts -> @topos/plugin-external-agent#externalAuthorizationRequest',
-  'commands/external-session.ts -> @topos/plugin-external-agent#inputTaskAuthorizer',
-  'commands/external-session.ts -> @topos/plugin-external-agent#readExternalBinding',
-  'commands/external-session.ts -> @topos/plugin-external-agent#waitExternalConversation',
   'commands/replay.ts -> @topos/plugin-external-agent#projectConversationTextReplay',
 ].sort();
 const retainedExports = new Map<string, readonly string[]>([
-  ['commands/external-run.ts', ['tryExternalRun']],
-  ['commands/external-runtime.ts', ['createCliExternalRuntime']],
-  ['commands/external-session.ts', ['ExternalSessionOptions', 'openExternalSession']],
   ['commands/replay.ts', ['ReplayDeps', 'replayCommand', 'replayEvents', 'replayViewEvents']],
 ]);
 const allowedReachableEdges = [
   'commands/dispatch.ts -> commands/replay.ts',
-  'commands/external-run.ts -> commands/external-session.ts',
-  'commands/external-session.ts -> commands/external-runtime.ts',
   'commands/index.ts -> commands/replay.ts',
-  'commands/run.ts -> commands/external-run.ts',
 ].sort();
 const ordinaryEntryPoints = ['cli.ts', 'index.ts'] as const;
 const allowedReachablePaths = [
   'cli.ts -> commands/dispatch.ts -> commands/replay.ts',
-  'cli.ts -> commands/dispatch.ts -> commands/run.ts -> commands/external-run.ts',
-  'cli.ts -> commands/dispatch.ts -> commands/run.ts -> commands/external-run.ts -> commands/external-session.ts',
-  'cli.ts -> commands/dispatch.ts -> commands/run.ts -> commands/external-run.ts -> commands/external-session.ts -> commands/external-runtime.ts',
   'index.ts -> cli.ts -> commands/dispatch.ts -> commands/replay.ts',
-  'index.ts -> cli.ts -> commands/dispatch.ts -> commands/run.ts -> commands/external-run.ts',
-  'index.ts -> cli.ts -> commands/dispatch.ts -> commands/run.ts -> commands/external-run.ts -> commands/external-session.ts',
-  'index.ts -> cli.ts -> commands/dispatch.ts -> commands/run.ts -> commands/external-run.ts -> commands/external-session.ts -> commands/external-runtime.ts',
   'index.ts -> commands/index.ts -> commands/replay.ts',
   'index.ts -> commands/index.ts -> commands/dispatch.ts -> commands/replay.ts',
-  'index.ts -> commands/index.ts -> commands/dispatch.ts -> commands/run.ts -> commands/external-run.ts',
-  'index.ts -> commands/index.ts -> commands/dispatch.ts -> commands/run.ts -> commands/external-run.ts -> commands/external-session.ts',
-  'index.ts -> commands/index.ts -> commands/dispatch.ts -> commands/run.ts -> commands/external-run.ts -> commands/external-session.ts -> commands/external-runtime.ts',
-  'index.ts -> commands/index.ts -> commands/run.ts -> commands/external-run.ts',
-  'index.ts -> commands/index.ts -> commands/run.ts -> commands/external-run.ts -> commands/external-session.ts',
-  'index.ts -> commands/index.ts -> commands/run.ts -> commands/external-run.ts -> commands/external-session.ts -> commands/external-runtime.ts',
 ].sort();
 
 function sourceFilesIn(root: string): readonly string[] {
@@ -324,7 +282,7 @@ function reachableBoundaryPaths(): readonly string[] {
 }
 
 describe('External Agent 普通 CLI 运行只消费通用 catalog 协议', () => {
-  it('领域 import 绑定到 --agent 与 replay 所需的精确符号', () => {
+  it('领域 import 只保留 replay 尚未迁出的精确符号', () => {
     const found = sourceFilesIn(sourceRoot).flatMap(ownerImportEdges).sort();
 
     expect(found).toEqual(allowedOwnerImports);
