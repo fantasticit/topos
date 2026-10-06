@@ -1,9 +1,10 @@
 import type {
   PluginDataScopeHandle,
+  PluginDataScopeIdentity,
   PluginIdentity,
-  PluginProcessAccess,
   PluginProcessAccessProvider,
 } from '@topos/plugin-node-api';
+import { createPluginProcessAccessProvider } from '@topos/plugin-node-api';
 import { createScopeEpoch } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
@@ -30,27 +31,43 @@ export interface HostProcessPolicyOptions {
   readonly deployment: ProcessDeploymentCeilingV1;
   readonly resolver?: ProcessExecutableResolver | undefined;
   readonly now?: (() => Date) | undefined;
+  /** 组合根按 run scope 解析的规范绝对工作区根；不接受插件提供路径。 */
+  readonly workspaceRootOf?:
+    ((scope: PluginDataScopeIdentity) => string | Promise<string>) | undefined;
 }
 
-const policies = new WeakMap<ToposHost, ReturnType<typeof createHostProcessPolicy>>();
+interface InstalledHostProcessPolicy {
+  readonly policy: ReturnType<typeof createHostProcessPolicy>;
+  readonly provider: PluginProcessAccessProvider;
+}
+
+const policies = new WeakMap<ToposHost, InstalledHostProcessPolicy>();
 
 export function installHostProcessPolicy(host: ToposHost, options: HostProcessPolicyOptions): void {
-  policies.set(
-    host,
-    createHostProcessPolicy({
-      ledger: createProcessGrantLedger(host.process.docs, options.now),
-      resolver: options.resolver ?? createHostProcessExecutableResolver(),
-      backend: options.backend,
-      deployment: options.deployment,
-      pathValue: host.env.PATH,
-      home: host.process.home,
-      environment: host.env,
-      catalogOf: (plugin) =>
-        pluginCatalogOf(host).find(
-          (entry) => entry.manifest.id === plugin.id && entry.manifest.version === plugin.version,
-        ),
-    }),
-  );
+  const policy = createHostProcessPolicy({
+    ledger: createProcessGrantLedger(host.process.docs, options.now),
+    resolver: options.resolver ?? createHostProcessExecutableResolver(),
+    backend: options.backend,
+    deployment: options.deployment,
+    pathValue: host.env.PATH,
+    home: host.process.home,
+    environment: host.env,
+    catalogOf: (plugin) =>
+      pluginCatalogOf(host).find(
+        (entry) => entry.manifest.id === plugin.id && entry.manifest.version === plugin.version,
+      ),
+  });
+  const provider = createPluginProcessAccessProvider({
+    ...(options.workspaceRootOf === undefined ? {} : { workspaceRootOf: options.workspaceRootOf }),
+    launcher: async ({ plugin, scope, launch, resolveWorkspaceCwd }) => {
+      const result = await policy.launch({ plugin, scope, launch, resolveWorkspaceCwd });
+      if (!result.ok) {
+        throw new Error(`process capability 拒绝启动：${result.code}`);
+      }
+      return result.handle;
+    },
+  });
+  policies.set(host, { policy, provider });
 }
 
 export async function launchHostPluginProcess(
@@ -60,7 +77,7 @@ export async function launchHostPluginProcess(
   const policy = policies.get(host);
   return policy === undefined
     ? { ok: false, code: 'process-policy-unavailable' }
-    : policy.launch(request);
+    : policy.policy.launch(request);
 }
 
 export async function revokeHostProcessGrant(
@@ -71,7 +88,7 @@ export async function revokeHostProcessGrant(
   if (policy === undefined) {
     throw new Error('process policy 未安装，不能撤销授权。');
   }
-  await policy.revoke(identity);
+  await policy.policy.revoke(identity);
 }
 
 export function createHostPluginProcessScope(
@@ -106,23 +123,11 @@ export function hostPluginProcessAccessProvider(
   if (!policies.has(host)) {
     return undefined;
   }
-  return Object.freeze({
-    access(plugin: PluginIdentity, scope: PluginDataScopeHandle): PluginProcessAccess {
-      return Object.freeze({
-        async launch(launch: Parameters<PluginProcessAccess['launch']>[0]) {
-          const result = await launchHostPluginProcess(host, { plugin, scope, launch });
-          if (!result.ok) {
-            throw new Error(`process capability 拒绝启动：${result.code}`);
-          }
-          return result.handle;
-        },
-      });
-    },
-  });
+  return policies.get(host)?.provider;
 }
 
 export async function disposeHostProcessPolicy(host: ToposHost): Promise<void> {
   const policy = policies.get(host);
   policies.delete(host);
-  await policy?.dispose();
+  await policy?.policy.dispose();
 }

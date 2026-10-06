@@ -4,6 +4,7 @@ import type { ProcessPermissionsV1, ToposPluginManifest } from '@topos/plugin-co
 import {
   backgroundServiceContribution,
   type PluginDataScopeHandle,
+  type PluginDataScopeIdentity,
   type PluginProcessLaunch,
 } from '@topos/plugin-node-api';
 import {
@@ -11,7 +12,11 @@ import {
   type PluginRuntimeCatalogEntry,
 } from '@topos/plugin-runtime';
 
-import { launchHostPluginProcess, revokeHostProcessGrant } from '@/host-process-policy-wire.js';
+import {
+  hostPluginProcessAccessProvider,
+  launchHostPluginProcess,
+  revokeHostProcessGrant,
+} from '@/host-process-policy-wire.js';
 import { processDeploymentCeilingOf } from '@/local-process-deployment.js';
 import { createDesktopHost } from '@/main.js';
 import { createProcessGrantLedger } from '@/process-grant-ledger.js';
@@ -22,7 +27,7 @@ const PACKAGE_DIGEST = `sha256:${'a'.repeat(64)}` as const;
 const BINARY_DIGEST = `sha256:${'b'.repeat(64)}` as const;
 const plugin = { id: 'fixture.process', version: '1.0.0', generation: 7 } as const;
 const scopeIdentity = { plugin, kind: 'user', id: 'local', epoch: 3 } as const;
-function controlledScope() {
+function controlledScope(identity: PluginDataScopeIdentity = scopeIdentity) {
   let active = true;
   const listeners = new Set<() => void>();
   const scope: PluginDataScopeHandle = {
@@ -30,7 +35,7 @@ function controlledScope() {
       if (!active) {
         throw new Error('scope expired');
       }
-      return scopeIdentity;
+      return identity;
     },
     onInvalidate(listener) {
       listeners.add(listener);
@@ -195,6 +200,68 @@ describe('Host process policy 生产 Wire', () => {
       launchHostPluginProcess(host, { plugin, scope: currentScope.scope, launch }),
     ).resolves.toEqual({ ok: false, code: 'deployment-denied' });
     expect({ resolves, launches }).toEqual({ resolves: 0, launches: 0 });
+    await host.dispose();
+  });
+
+  it('workspace cwd 只从当前 run scope 的受约束引用进入 backend', async () => {
+    const workspacePermissions = { ...permissions, cwd: { kinds: ['workspace'] as const } };
+    const workspaceCatalog = {
+      ...catalog,
+      manifest: {
+        ...catalog.manifest,
+        runtime: {
+          ...catalog.manifest.runtime,
+          nativeCapabilities: catalog.manifest.runtime.nativeCapabilities?.map((capability) => ({
+            ...capability,
+            executables: capability.executables.map((executable) => ({
+              ...executable,
+              permissions: workspacePermissions,
+            })),
+          })),
+        },
+      },
+    } as PluginRuntimeCatalogEntry;
+    const workspaceDeployment = {
+      ...deployment,
+      executables: deployment.executables.map((executable) => ({
+        ...executable,
+        permissions: workspacePermissions,
+      })),
+    };
+    const workspaceDraft = { ...draft, permissions: workspacePermissions };
+    const runScope = controlledScope({ ...scopeIdentity, kind: 'run' as const, id: 'run-1' });
+    let backendCwd: string | undefined;
+    const host = createDesktopHost(
+      { home: await tempHome(), userId: 'local' },
+      {
+        pluginCatalog: [workspaceCatalog],
+        processPolicy: {
+          deployment: workspaceDeployment,
+          workspaceRootOf: async (identity) => `/trusted/${identity.id}`,
+          resolver: { resolve: async () => workspaceDraft.executable },
+          backend: {
+            launch: async (_authorized, request) => {
+              backendCwd = request.cwd;
+              return stoppedProcess(async () => undefined);
+            },
+          },
+        },
+      },
+    );
+    await createProcessGrantLedger(host.process.docs).issue(workspaceDraft, 0);
+    const access = hostPluginProcessAccessProvider(host)?.access(plugin, runScope.scope);
+    if (access === undefined) {
+      throw new Error('Host process provider 未安装。');
+    }
+
+    await expect(
+      access.launch({
+        ...launch,
+        cwdKind: 'workspace',
+        cwdReference: access.workspaceCwd,
+      }),
+    ).resolves.toBeDefined();
+    expect(backendCwd).toBe('/trusted/run-1');
     await host.dispose();
   });
 

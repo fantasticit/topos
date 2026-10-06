@@ -34,6 +34,7 @@ export interface HostProcessLaunchRequestV1 {
   readonly plugin: PluginIdentity;
   readonly scope: PluginDataScopeHandle;
   readonly launch: PluginProcessLaunch;
+  readonly resolveWorkspaceCwd?: (() => Promise<string>) | undefined;
 }
 
 export type HostProcessLaunchResultV1 =
@@ -162,6 +163,32 @@ function intentOf(launch: PluginProcessLaunch): ProcessLaunchIntentV1 {
   };
 }
 
+async function resolveLaunchCwd(
+  home: string,
+  request: HostProcessLaunchRequestV1,
+  cwdKind: ProcessLaunchIntentV1['cwdKind'],
+  invalidated: () => boolean,
+): Promise<
+  { readonly ok: true; readonly cwd: string } | { readonly ok: false; readonly code: string }
+> {
+  try {
+    if (cwdKind === 'user-home') {
+      return { ok: true, cwd: home };
+    }
+    if (cwdKind !== 'workspace' || request.resolveWorkspaceCwd === undefined) {
+      return { ok: false, code: 'cwd-resolution-unavailable' };
+    }
+    const cwd = await request.resolveWorkspaceCwd();
+    request.scope.assertActive();
+    return invalidated() ? { ok: false, code: 'scope-expired' } : { ok: true, cwd };
+  } catch {
+    return {
+      ok: false,
+      code: invalidated() ? 'scope-expired' : 'cwd-resolution-failed',
+    };
+  }
+}
+
 async function launchAuthorized(
   options: HostProcessPolicyDependencies,
   registry: ActiveProcessRegistry,
@@ -224,9 +251,15 @@ async function launchAuthorized(
     await registry.abort(record);
     return decision.ok ? { ok: false, code: 'scope-expired' } : decision;
   }
-  if (decision.authorized.intent.cwdKind !== 'user-home') {
+  const cwd = await resolveLaunchCwd(
+    options.home,
+    request,
+    decision.authorized.intent.cwdKind,
+    () => record.invalidated,
+  );
+  if (!cwd.ok) {
     await registry.abort(record);
-    return { ok: false, code: 'cwd-resolution-unavailable' };
+    return cwd;
   }
   const environment = Object.fromEntries(
     decision.authorized.intent.env.inheritKeys.flatMap((key) => {
@@ -240,7 +273,7 @@ async function launchAuthorized(
       await options.backend.launch(decision.authorized, {
         command: decision.authorized.executable.path,
         args: decision.authorized.intent.args,
-        cwd: options.home,
+        cwd: cwd.cwd,
         env: environment,
         stdout: request.launch.stdout,
         stderr: request.launch.stderr,

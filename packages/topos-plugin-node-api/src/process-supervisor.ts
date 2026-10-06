@@ -1,6 +1,14 @@
 import type { PluginDataScopeHandle } from './data-scope.js';
 import type { PluginIdentity } from './index.js';
 
+declare const workspaceCwdReferenceBrand: unique symbol;
+
+/** 只由组合根签发并以对象身份校验；插件不能自行构造路径或可复用令牌。 */
+export interface PluginProcessWorkspaceCwdReference {
+  readonly kind: 'workspace';
+  readonly [workspaceCwdReferenceBrand]: true;
+}
+
 /** 长活子进程的终局；错误与退出码保持互斥但兼容异常启动。 */
 export interface ProcessExit {
   readonly code: number | null;
@@ -46,6 +54,7 @@ export interface PluginProcessLaunch {
   readonly args: readonly string[];
   readonly inheritEnvKeys: readonly string[];
   readonly cwdKind: 'user-home' | 'workspace' | 'plugin-data' | 'user-selected';
+  readonly cwdReference?: PluginProcessWorkspaceCwdReference | undefined;
   readonly network: boolean;
   readonly gui: boolean;
   readonly signals: readonly ('terminate' | 'interrupt' | 'kill')[];
@@ -63,6 +72,8 @@ export interface PluginProcessLaunch {
  * 启动的全部句柄。
  */
 export interface PluginProcessAccess {
+  /** 仅 invocation/run scope 且组合根能解析当前工作区时存在。 */
+  readonly workspaceCwd?: PluginProcessWorkspaceCwdReference | undefined;
   launch(options: PluginProcessLaunch): Promise<DuplexProcess>;
 }
 

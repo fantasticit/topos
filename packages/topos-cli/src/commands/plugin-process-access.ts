@@ -4,22 +4,12 @@ import type {
   PluginProcessAccess,
   PluginProcessAccessProvider,
 } from '@topos/plugin-node-api';
+import { createPluginProcessAccessProvider } from '@topos/plugin-node-api';
 import { createScopeEpoch } from '@topos/plugin-runtime';
 
 let invocationSequence = 0;
 
-const defaultDenyProvider: PluginProcessAccessProvider = Object.freeze({
-  access(_plugin: PluginIdentity, scope: PluginDataScopeHandle) {
-    return Object.freeze({
-      async launch() {
-        scope.assertActive();
-        throw new Error(
-          'process capability 默认拒绝：CLI 尚未配置 deployment ceiling 与 executable grant。',
-        );
-      },
-    });
-  },
-});
+const defaultDenyProvider = createPluginProcessAccessProvider();
 
 export interface CliPluginProcessInvocation {
   readonly access: PluginProcessAccess;

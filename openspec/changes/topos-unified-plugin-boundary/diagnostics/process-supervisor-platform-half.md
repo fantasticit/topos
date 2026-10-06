@@ -348,3 +348,19 @@ raw `ProcessSupervisor`，也不得直接 import/call External standalone runtim
 均可具体化的通用工厂，并为 workspace cwd 引入受 scope 约束的引用；完成真实 CLI command → broker → backend
 Wire 后，才能删除 External standalone fallback。此前不得把 raw supervisor 塞进命令 context，也不得用 owner 自建
 backend 绕过空 ceiling/grant。
+
+### 9.4 identity-neutral provider 工厂与 workspace cwd 引用
+
+`@topos/plugin-node-api` 现在提供身份无关的 `createPluginProcessAccessProvider()`：Host 与 CLI 都经该工厂
+把 exact owner、data-scope handle 与声明式 launch 组合成插件可见 access。工厂未注入 launcher 时代表零
+ceiling/零 grant，且会在 workspace root resolver 之前默认拒绝；它不创建 backend，也不复用 Core runner。
+
+workspace cwd 不接受字符串路径。工厂只在 invocation/run scope 上签发一个对象身份受 WeakMap 约束的
+`PluginProcessWorkspaceCwdReference`；引用跨 scope 重放、伪造、过期或用于非 workspace 请求都会在 launcher
+之前拒绝。真实工作区根由组合根闭包延迟解析，解析前后都复验同一 scope identity/epoch；Host policy 只在
+manifest、deployment、grant 与 executable 复核通过后调用该闭包，随后才把解析结果交给 backend。
+
+这仍只是 3.3a.5 的可替换接缝，不删除 External standalone fallback。当前 grant ledger、授权 broker 与
+executable resolver 的实现文件仍位于 Host 包；下一片需把三者迁到 Node 平台实现入口，并由 CLI 用自己的
+DocStore/catalog/deployment profile 具体化同一组合，在真实 CLI command Wire 成立后再退役 fallback。发行
+ceiling 与 executable grant 仍保持空集合，本片没有修改 distribution policy。

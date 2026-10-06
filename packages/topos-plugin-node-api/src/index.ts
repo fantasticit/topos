@@ -35,6 +35,7 @@ export * from './data-scope.js';
 export * from './run-contribution.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';
+export * from './process-capability-provider.js';
 export * from './model-binding-access.js';
 export * from './owner-bound-model-tool.js';
 export * from './topic-contribution.js';
