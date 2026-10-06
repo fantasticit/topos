@@ -6,9 +6,20 @@ import {
   toolPresentationReceiptOf,
 } from '../protocol/tool-presentation.js';
 import type { StoredRecord } from '../store/types.js';
+import {
+  MODEL_PROJECTION_RECEIPT_TYPE,
+  UI_PRESENTATION_RECEIPT_TYPE,
+  projectionReceiptOf,
+  type ModelProjectionV1,
+} from '../protocol/projection-materialization.js';
 
 import { inspectPresentationMaterialization } from './presentation-materialization.js';
 import type { SessionEvent } from './types.js';
+import {
+  ProjectionMaterializationError,
+  canonicalSessionEventDigest,
+  inspectProjectionMaterialization,
+} from './projection-materialization.js';
 
 export class ForkRebaseError extends Error {
   constructor(message: string) {
@@ -123,7 +134,57 @@ function rebaseExtension(
       },
     };
   }
+  if (event.modelProjection?.kind === 'operation') {
+    return { ...event, modelProjection: rebaseProjection(event.modelProjection, mapping) };
+  }
   return event;
+}
+
+function rebaseProjection(
+  projection: ModelProjectionV1,
+  mapping: ReadonlyMap<number, number>,
+): ModelProjectionV1 {
+  if (projection.kind !== 'operation' || projection.operation.kind !== 'replace') {
+    return projection;
+  }
+  return {
+    ...projection,
+    operation: {
+      ...projection.operation,
+      replacesThroughSeq: mappedSeq(
+        mapping,
+        projection.operation.replacesThroughSeq,
+        '持久替换边界',
+      ),
+    },
+  };
+}
+
+function rebaseProjectionReceipt(
+  event: Extract<SessionEvent, { type: 'extension' }>,
+  mapping: ReadonlyMap<number, number>,
+  targets: ReadonlyMap<number, SessionEvent>,
+  childSessionId: string | undefined,
+): SessionEvent {
+  const receipt = projectionReceiptOf(event.payload);
+  if (receipt === undefined) {
+    return fail('持久投影回执结构无效，无法重绑。');
+  }
+  const targetSeq = mappedSeq(mapping, receipt.targetSeq, '持久投影回执');
+  const target = targets.get(receipt.targetSeq) ?? fail('持久投影回执目标未复制。');
+  const common = {
+    ...receipt,
+    sessionId: childSessionId ?? receipt.sessionId,
+    targetSeq,
+    targetEventDigest: canonicalSessionEventDigest(target),
+  };
+  return {
+    ...event,
+    payload:
+      receipt.receiptKind === 'model-projection'
+        ? { ...common, projection: rebaseProjection(receipt.projection, mapping) }
+        : common,
+  };
 }
 
 function rebaseEvent(event: SessionEvent, mapping: ReadonlyMap<number, number>): SessionEvent {
@@ -150,11 +211,55 @@ function assertCompletePresentation(records: readonly StoredRecord<SessionEvent>
 export function rebaseForkRecords(
   records: readonly StoredRecord<SessionEvent>[],
   childFirstSeq: number,
+  options: { readonly childSessionId?: string } = {},
 ): readonly SessionEvent[] {
   assertCompletePresentation(records, '父会话前缀');
   const mapping = seqMappingOf(records, childFirstSeq);
-  const events = records.map((record) => rebaseEvent(record.value, mapping));
+  const firstReceipt = records.find(
+    (record) =>
+      record.value.type === 'extension' &&
+      (record.value.extType === MODEL_PROJECTION_RECEIPT_TYPE ||
+        record.value.extType === UI_PRESENTATION_RECEIPT_TYPE),
+  );
+  if (firstReceipt?.value.type === 'extension') {
+    const receipt = projectionReceiptOf(firstReceipt.value.payload);
+    try {
+      inspectProjectionMaterialization(receipt?.sessionId ?? '', records);
+    } catch (error) {
+      if (error instanceof ProjectionMaterializationError) {
+        fail(error.message);
+      }
+      throw error;
+    }
+  }
+  const initiallyRebased = records.map((record) => rebaseEvent(record.value, mapping));
+  const targets = new Map(records.map((record, index) => [record.seq, initiallyRebased[index]!]));
+  const events = records.map((_record, index) => {
+    const event = initiallyRebased[index]!;
+    return event.type === 'extension' &&
+      (event.extType === MODEL_PROJECTION_RECEIPT_TYPE ||
+        event.extType === UI_PRESENTATION_RECEIPT_TYPE)
+      ? rebaseProjectionReceipt(event, mapping, targets, options.childSessionId)
+      : event;
+  });
   const childRecords = events.map((value, offset) => ({ seq: childFirstSeq + offset, value }));
   assertCompletePresentation(childRecords, '子会话种子');
+  if (firstReceipt !== undefined) {
+    try {
+      inspectProjectionMaterialization(
+        options.childSessionId ??
+          projectionReceiptOf(
+            firstReceipt.value.type === 'extension' ? firstReceipt.value.payload : {},
+          )?.sessionId ??
+          '',
+        childRecords,
+      );
+    } catch (error) {
+      if (error instanceof ProjectionMaterializationError) {
+        fail(error.message);
+      }
+      throw error;
+    }
+  }
   return events;
 }

@@ -10,6 +10,7 @@ import {
   type ToolUiPresentation,
 } from '../protocol/tool-presentation.js';
 import { digestOf } from '../session/provenance.js';
+import { canonicalSessionEventDigest } from '../session/projection-materialization.js';
 import { inspectPresentationMaterialization } from '../session/presentation-materialization.js';
 import type { SessionEvent, ToolCallRecord } from '../session/types.js';
 import type { SessionLog } from '../session/log.js';
@@ -187,7 +188,7 @@ export async function appendPresentedAssistantMessage(
     await state.options.log.append([message]);
     return;
   }
-  const targetDigest = digestOf(message);
+  const targetDigest = canonicalSessionEventDigest(message);
   try {
     await state.options.log.appendStaged(
       [

@@ -21,6 +21,10 @@ import type {
   ApprovalModeSource,
 } from '../security/approval-policy.js';
 import type { BlobLocator } from '../store/types.js';
+import type {
+  ModelProjectionV1,
+  UiPresentationV1,
+} from '../protocol/projection-materialization.js';
 /*
  * **只取类型**。`tools/` 与本模块此前互相值引过（`memory-tools.ts` 值引 `MEMORY_SCOPES`，
  * 那条边随记忆外置一起没了）；type-only 在编译后整条擦除，运行时不会再长出环。
@@ -501,6 +505,9 @@ export interface ExtensionEvent extends SessionEventBase {
   readonly extType: string;
   /** 载荷。字段由扩展自己定义，core 一个都不认识。 */
   readonly payload: Readonly<Record<string, unknown>>;
+  /** 新事件可内联封存判定；冻结旧事件由独立 receipt 绑定。 */
+  readonly modelProjection?: ModelProjectionV1;
+  readonly uiPresentation?: UiPresentationV1;
 }
 
 export type BookkeepingEvent =

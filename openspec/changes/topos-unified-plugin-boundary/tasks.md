@@ -124,7 +124,14 @@
         identity、内联 generic projection/digest cascade、import 共用路径。变异为“保留父边界”时精确红
         3 条，已逐字节还原。
 - [ ] 3.11f 按 `diagnostics/external-agent-cli-replay-materialization.md` 完成受信 ownership/compat receipt 管线；六片必须按顺序单独提交，禁止用当前 generation 在线 projector 作为过渡实现。
-  - [ ] R1 Core：闭合 model/UI 判定与 receipt schema；统一 canonical target digest、索引、pending/冲突、derive/replay 与 fork/import 重基准化；用 synthetic 事件完成 Red→Green→Wire 与变异，不改 External/CLI/Host/runtime。
+  - [x] R1 Core：闭合 model/UI 判定与 receipt schema；统一 canonical target digest、索引、pending/冲突、derive/replay 与 fork/import 重基准化；用 synthetic 事件完成 Red→Green→Wire 与变异，不改 External/CLI/Host/runtime。
+    - 两类 receipt 已使用同一 canonical target digest 与 `{receiptKind, sessionId, targetSeq,
+targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex>`；derive/replay 只读内联判定
+      或受信 receipt，verified claim 缺任一判定即 pending。现存唯一复制生产路径
+      `forkSession → rebaseForkRecords` 会一次重绑 session/target/digest 及所有
+      `replace.replacesThroughSeq`；仓库尚无独立 portable import 写入路径，后续新增时必须复用该原语。
+      五项变异分别杀死 last-wins、错误 `at` 摘要、live projector 覆盖、fork 不重基准与缺 receipt 当
+      `none`；Core 全包 311 files/3426 tests 通过，3.11c 仍等 portable import 与整条历史管线完成后再勾选。
   - [ ] R2 Contract/Runtime：实现只复制事件字段的声明式 compat DSL 与纯解释器；own-property JSON Pointer、显式 `none`、规则穷尽、资源上限与 fabricated-string 防线全部 fail-closed。
   - [ ] R3 Runtime/发行：把签名 ownership catalog、平台信任键、append-only registry 与 desktop/portable staging 真正 Wire；proof 先于 discovery，manifest 只能对账，installed 自报与卸载让出均拒绝。
   - [ ] R4 Runtime：实现与 enabled/activation/generation 分离的可恢复 materializer coordinator；每个被 claim 事件写 model/UI 两类 receipt，崩溃续跑、CAS/lease 与 publication gate 通过真实 SessionLog Wire。

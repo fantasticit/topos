@@ -19,6 +19,7 @@ import type { StoredRecord } from '../store/types.js';
 
 import { modelVisibleProjectorOf, projectionKeyOf, type Projection } from './model-visible.js';
 import { PROVENANCE, digestOf, mintMessage } from './provenance.js';
+import { inspectProjectionMaterialization } from './projection-materialization.js';
 import type {
   ModelContentBlock,
   ModelMessage,
@@ -39,6 +40,8 @@ export interface DeriveOptions {
   readonly upToSeq?: number;
   /** 当前模型请求的受众属性；用于隔离同一会话内的并发快照。 */
   readonly audience?: Readonly<Record<string, string>>;
+  /** 已由调用方验证归属、因而必须有 model/UI 两类持久判定的旧事件标识。 */
+  readonly legacyOwnedEventTypes?: ReadonlySet<string>;
 }
 
 /** 投影过程中的可变草稿。系统提示词单独放，因为它永远排在最前且会被后来者顶替。 */
@@ -158,6 +161,23 @@ function matchesAudience(projection: Projection, options: DeriveOptions): boolea
   );
 }
 
+function projectionFor(
+  event: SessionEvent,
+  persistent: ReturnType<
+    typeof inspectProjectionMaterialization
+  >['modelByTarget'] extends ReadonlyMap<number, infer Decision>
+    ? Decision | undefined
+    : never,
+): Projection | undefined {
+  if (persistent?.kind === 'operation') {
+    return persistent.operation as Projection;
+  }
+  if (persistent?.kind === 'none') {
+    return undefined;
+  }
+  return modelVisibleProjectorOf(projectionKeyOf(event))?.(event);
+}
+
 /**
  * 从一段日志记录投影出模型历史。
  *
@@ -178,14 +198,23 @@ export function deriveMessages(
     deferred: [],
   };
   let throughSeq = 0;
+  const visibleRecords = records.filter((record) => record.seq <= limit);
+  const materialized = inspectProjectionMaterialization(
+    sessionId,
+    visibleRecords,
+    options.legacyOwnedEventTypes,
+  );
 
-  for (const record of records) {
+  for (const record of visibleRecords) {
     if (record.seq > limit) {
       break;
     }
     throughSeq = record.seq;
     const key = projectionKeyOf(record.value);
-    const projector = modelVisibleProjectorOf(key);
+    if (materialized.receiptSeqs.has(record.seq)) {
+      continue;
+    }
+    const persistent = materialized.modelByTarget.get(record.seq);
     /*
      * **两种"这一条不进模型历史"，走同一条出口**：
      *
@@ -196,7 +225,7 @@ export function deriveMessages(
      * 第 2 种若在这里被当成一份投影塞进去，`apply` 会 `build()` 出一条带出身戳的
      * **空消息**——那不是"跳过"，那是在模型历史里留下一条谁也解释不了的空白。
      */
-    const projection = projector?.(record.value);
+    const projection = projectionFor(record.value, persistent);
     if (projection !== undefined && matchesAudience(projection, options)) {
       apply(projection, key, { sessionId, seq: record.seq }, draft);
     }
@@ -230,11 +259,26 @@ export function deriveMessages(
 export function maskBoundaryOf(
   records: readonly StoredRecord<SessionEvent>[],
   audience?: Readonly<Record<string, string>>,
+  materialization?: {
+    readonly sessionId: SessionId;
+    readonly legacyOwnedEventTypes?: ReadonlySet<string>;
+  },
 ): number {
   let boundary = 0;
+  const persistent =
+    materialization === undefined
+      ? undefined
+      : inspectProjectionMaterialization(
+          materialization.sessionId,
+          records,
+          materialization.legacyOwnedEventTypes,
+        );
   for (const record of records) {
-    const projector = modelVisibleProjectorOf(projectionKeyOf(record.value));
-    const projection = projector?.(record.value);
+    if (persistent?.receiptSeqs.has(record.seq) === true) {
+      continue;
+    }
+    const decision = persistent?.modelByTarget.get(record.seq);
+    const projection = projectionFor(record.value, decision);
     const options = audience === undefined ? {} : { audience };
     if (projection?.kind === 'replace' && matchesAudience(projection, options)) {
       boundary = Math.max(boundary, projection.replacesThroughSeq);

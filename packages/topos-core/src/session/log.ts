@@ -27,6 +27,11 @@ import {
 } from './fork-rebase.js';
 import { inspectPresentationMaterialization } from './presentation-materialization.js';
 import { digestOf } from './provenance.js';
+import {
+  ProjectionMaterializationError,
+  canonicalSessionEventDigest,
+  inspectProjectionMaterialization,
+} from './projection-materialization.js';
 
 export type SessionErrorCode =
   /** 会话 id 非法（空、超长、含路径分隔符等）。 */
@@ -127,10 +132,6 @@ function assertSessionId(sessionId: SessionId): void {
   }
 }
 
-function canonicalEventDigest(event: SessionEvent): string {
-  return digestOf(Object.fromEntries(Object.entries(event).filter(([key]) => key !== 'at')));
-}
-
 function sameCanonicalBatch(
   records: readonly StoredRecord<SessionEvent>[],
   fromSeq: number,
@@ -142,7 +143,8 @@ function sameCanonicalBatch(
     actual.length === expected.length &&
     actual.every(
       (record, offset) =>
-        canonicalEventDigest(record.value) === canonicalEventDigest(expected[offset]!),
+        canonicalSessionEventDigest(record.value) ===
+        canonicalSessionEventDigest(expected[offset]!),
     )
   );
 }
@@ -182,6 +184,7 @@ class DefaultSessionLog implements SessionLog {
   }
 
   private assertPublishable(records: readonly StoredRecord<SessionEvent>[]): void {
+    this.assertProjectionReceipts(records);
     const state = inspectPresentationMaterialization(records);
     if (state.conflicts.length > 0) {
       throw new SessionError(
@@ -194,6 +197,17 @@ class DefaultSessionLog implements SessionLog {
         'PROJECTION_PENDING',
         '会话仍有尚未完成的投影物化，不能继续追加事实。',
       );
+    }
+  }
+
+  private assertProjectionReceipts(records: readonly StoredRecord<SessionEvent>[]): void {
+    try {
+      inspectProjectionMaterialization(this.sessionId, records);
+    } catch (error) {
+      if (!(error instanceof ProjectionMaterializationError)) {
+        throw error;
+      }
+      throw new SessionError(error.code, error.message);
     }
   }
 
@@ -321,6 +335,7 @@ class DefaultSessionLog implements SessionLog {
   }
 
   private assertCompleted(records: readonly StoredRecord<SessionEvent>[], label: string): void {
+    this.assertProjectionReceipts(records);
     const verified = inspectPresentationMaterialization(records);
     if (verified.conflicts.length > 0 || verified.unresolved.length > 0) {
       throw new SessionError(
@@ -486,7 +501,9 @@ export async function forkSession(input: ForkSessionInput): Promise<SessionLog> 
   let rebased: readonly SessionEvent[];
   try {
     assertForkPresentationBoundary(parentRecords, atSeq);
-    rebased = rebaseForkRecords(seed, FIRST_FORK_SEED_SEQ);
+    rebased = rebaseForkRecords(seed, FIRST_FORK_SEED_SEQ, {
+      childSessionId: input.sessionId,
+    });
   } catch (error) {
     if (!(error instanceof ForkRebaseError)) {
       throw error;

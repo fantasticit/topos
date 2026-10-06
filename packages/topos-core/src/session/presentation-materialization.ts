@@ -12,6 +12,7 @@ import {
 import type { StoredRecord } from '../store/types.js';
 
 import { digestOf } from './provenance.js';
+import { canonicalSessionEventDigest } from './projection-materialization.js';
 import type { SessionEvent } from './types.js';
 
 export interface PendingPresentationRecord {
@@ -186,7 +187,7 @@ export function inspectPresentationMaterialization(
     if (
       pending === undefined ||
       source?.value.type !== 'assistant.message' ||
-      digestOf(source.value) !== pending.targetDigest ||
+      canonicalSessionEventDigest(source.value) !== pending.targetDigest ||
       pending.calls.some((call) => descriptorDigestOf(call) !== call.descriptorDigest)
     ) {
       conflicts.push(`pending:${record.seq}`);

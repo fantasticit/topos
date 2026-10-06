@@ -27,7 +27,7 @@
  * 事。各自实现一份的下场是两边对同一段历史给出不同的呈现，而分歧只会在用户同时用了
  * 两个宿主时才暴露。
  */
-import { REPLAY_NOTICE_CODES } from '../protocol/events.js';
+import { REPLAY_NOTICE_CODES, unknownAgentEvent } from '../protocol/events.js';
 import type { AgentEvent } from '../protocol/events.js';
 import {
   TOOL_PRESENTATION_COMPLETED_TYPE,
@@ -39,9 +39,13 @@ import {
 import type { ApprovalDecision } from '../protocol/requests.js';
 import type { StoredRecord } from '../store/types.js';
 
-import { digestOf } from './provenance.js';
 import { inspectPresentationMaterialization } from './presentation-materialization.js';
 import type { SessionEvent, ToolCallRecord } from './types.js';
+import {
+  canonicalSessionEventDigest,
+  inspectProjectionMaterialization,
+} from './projection-materialization.js';
+import { PRESENTATION_FIELD } from '../protocol/presentation.js';
 
 /** 一条会话事实投影成的协议事件。空数组表示"这条不呈现"。 */
 function projectRecord(
@@ -218,83 +222,171 @@ function materializationState(records: readonly StoredRecord<SessionEvent>[]): {
   };
 }
 
+interface ReplayOptions {
+  readonly projectExtension?: (
+    event: Extract<SessionEvent, { type: 'extension' }>,
+    messageId: string,
+  ) => readonly AgentEvent[] | undefined;
+  readonly sessionId?: string;
+  readonly legacyOwnedEventTypes?: ReadonlySet<string>;
+}
+
+interface ReplayProjectionContext {
+  readonly approvals: Map<string, ApprovalDecision>;
+  readonly bySeq: ReadonlyMap<number, StoredRecord<SessionEvent>>;
+  readonly incompletePending: ReadonlySet<number>;
+  readonly conflictedPending: ReadonlySet<number>;
+  readonly verifiedReceiptSeqs: ReadonlySet<number>;
+  readonly hiddenSources: ReadonlySet<number>;
+  readonly materialized: ReturnType<typeof inspectProjectionMaterialization>;
+  readonly options: ReplayOptions;
+}
+
+function pendingReplayEvents(record: StoredRecord<SessionEvent>, ctx: ReplayProjectionContext) {
+  if (ctx.conflictedPending.has(record.seq)) {
+    return [
+      {
+        type: 'notice' as const,
+        level: 'warn' as const,
+        code: REPLAY_NOTICE_CODES.materializationConflict,
+        message: '这条会话记录的展示物化数据互相冲突，已停止投影。',
+      },
+    ];
+  }
+  return ctx.incompletePending.has(record.seq)
+    ? [
+        {
+          type: 'notice' as const,
+          level: 'warn' as const,
+          code: REPLAY_NOTICE_CODES.materializationPending,
+          message: '这条会话记录仍在恢复展示信息，完成前不会显示或继续处理。',
+        },
+      ]
+    : [];
+}
+
+function toolReceiptReplayEvents(
+  record: StoredRecord<Extract<SessionEvent, { type: 'extension' }>>,
+  ctx: ReplayProjectionContext,
+): readonly AgentEvent[] {
+  if (!ctx.verifiedReceiptSeqs.has(record.seq)) {
+    return [];
+  }
+  const receipt = toolPresentationReceiptOf(record.value.payload);
+  const target = receipt?.targetSeq === undefined ? undefined : ctx.bySeq.get(receipt.targetSeq);
+  if (
+    receipt === undefined ||
+    receipt.targetDigest === undefined ||
+    ctx.hiddenSources.has(receipt.targetSeq ?? -1) ||
+    target?.value.type !== 'assistant.message' ||
+    canonicalSessionEventDigest(target.value) !== receipt.targetDigest ||
+    target.value.toolCalls?.some((call) => call.callId === receipt.callId) !== true
+  ) {
+    return [];
+  }
+  return [
+    toolPresentationReceiptEvent({
+      callId: receipt.callId,
+      uiPresentation: receipt.uiPresentation,
+    }),
+  ];
+}
+
+function persistentUiEvents(
+  record: StoredRecord<Extract<SessionEvent, { type: 'extension' }>>,
+  ctx: ReplayProjectionContext,
+): readonly AgentEvent[] | undefined {
+  const persistent = ctx.materialized.uiByTarget.get(record.seq);
+  if (persistent?.kind === 'none') {
+    return [];
+  }
+  if (persistent?.kind === 'descriptor') {
+    return [
+      unknownAgentEvent(record.value.extType, {
+        type: record.value.extType,
+        [PRESENTATION_FIELD]: persistent.descriptor,
+      }),
+    ];
+  }
+  if (persistent?.kind === 'surface-instance') {
+    return [
+      unknownAgentEvent(record.value.extType, {
+        type: record.value.extType,
+        [PRESENTATION_FIELD]: persistent,
+      }),
+    ];
+  }
+  return ctx.options.projectExtension?.(record.value, `log-${record.seq}`);
+}
+
+function extensionReplayEvents(
+  record: StoredRecord<Extract<SessionEvent, { type: 'extension' }>>,
+  ctx: ReplayProjectionContext,
+): readonly AgentEvent[] | undefined {
+  if (record.value.extType === TOOL_PRESENTATION_PENDING_TYPE) {
+    return pendingReplayEvents(record, ctx);
+  }
+  if (record.value.extType === TOOL_PRESENTATION_COMPLETED_TYPE) {
+    return [];
+  }
+  if (record.value.extType === TOOL_PRESENTATION_RECEIPT_TYPE) {
+    return toolReceiptReplayEvents(record, ctx);
+  }
+  return persistentUiEvents(record, ctx);
+}
+
+function projectReplayRecord(
+  record: StoredRecord<SessionEvent>,
+  ctx: ReplayProjectionContext,
+): readonly AgentEvent[] {
+  if (ctx.materialized.receiptSeqs.has(record.seq) || ctx.hiddenSources.has(record.seq)) {
+    return [];
+  }
+  if (record.value.type === 'extension') {
+    const supplied = extensionReplayEvents(
+      record as StoredRecord<Extract<SessionEvent, { type: 'extension' }>>,
+      ctx,
+    );
+    if (supplied !== undefined) {
+      return supplied;
+    }
+  }
+  if (record.value.type === 'approval.resolved') {
+    ctx.approvals.set(record.value.approvalId, record.value.decision);
+  }
+  return projectRecord(record, ctx.approvals);
+}
+
 /** 把一整条会话日志投影成事件流。**末尾必有终态**，否则界面上永远没有收尾。 */
 export function replayEvents(
   records: readonly StoredRecord<SessionEvent>[],
-  options: {
-    projectExtension?: (
-      event: Extract<SessionEvent, { type: 'extension' }>,
-      messageId: string,
-    ) => readonly AgentEvent[] | undefined;
-  } = {},
+  options: ReplayOptions = {},
 ): readonly AgentEvent[] {
   const approvals = new Map<string, ApprovalDecision>();
   const bySeq = new Map(records.map((record) => [record.seq, record] as const));
   const { incompletePending, conflictedPending, verifiedReceiptSeqs, hiddenSources } =
     materializationState(records);
-  const projected = records.flatMap((record) => {
-    if (hiddenSources.has(record.seq)) {
-      return [];
-    }
-    if (record.value.type === 'extension') {
-      if (record.value.extType === TOOL_PRESENTATION_PENDING_TYPE) {
-        if (conflictedPending.has(record.seq)) {
-          return [
-            {
-              type: 'notice' as const,
-              level: 'warn' as const,
-              code: REPLAY_NOTICE_CODES.materializationConflict,
-              message: '这条会话记录的展示物化数据互相冲突，已停止投影。',
-            },
-          ];
-        }
-        return incompletePending.has(record.seq)
-          ? [
-              {
-                type: 'notice' as const,
-                level: 'warn' as const,
-                code: REPLAY_NOTICE_CODES.materializationPending,
-                message: '这条会话记录仍在恢复展示信息，完成前不会显示或继续处理。',
-              },
-            ]
-          : [];
-      }
-      if (record.value.extType === TOOL_PRESENTATION_COMPLETED_TYPE) {
-        return [];
-      }
-      if (record.value.extType === TOOL_PRESENTATION_RECEIPT_TYPE) {
-        if (!verifiedReceiptSeqs.has(record.seq)) {
-          return [];
-        }
-        const receipt = toolPresentationReceiptOf(record.value.payload);
-        const target = receipt?.targetSeq === undefined ? undefined : bySeq.get(receipt.targetSeq);
-        if (
-          receipt !== undefined &&
-          receipt.targetDigest !== undefined &&
-          !hiddenSources.has(receipt.targetSeq ?? -1) &&
-          target?.value.type === 'assistant.message' &&
-          digestOf(target.value) === receipt.targetDigest &&
-          target.value.toolCalls?.some((call) => call.callId === receipt.callId) === true
-        ) {
-          return [
-            toolPresentationReceiptEvent({
-              callId: receipt.callId,
-              uiPresentation: receipt.uiPresentation,
-            }),
-          ];
-        }
-        return [];
-      }
-      const supplied = options.projectExtension?.(record.value, `log-${record.seq}`);
-      if (supplied !== undefined) {
-        return supplied;
-      }
-    }
-    if (record.value.type === 'approval.resolved') {
-      approvals.set(record.value.approvalId, record.value.decision);
-    }
-    return projectRecord(record, approvals);
-  });
+  const started = records.find(
+    (record): record is StoredRecord<Extract<SessionEvent, { type: 'session.started' }>> =>
+      record.value.type === 'session.started',
+  );
+  const inferredSessionId = options.sessionId ?? started?.value.sessionId;
+  const materialized = inspectProjectionMaterialization(
+    inferredSessionId ?? '',
+    records,
+    options.legacyOwnedEventTypes,
+  );
+  const context: ReplayProjectionContext = {
+    approvals,
+    bySeq,
+    incompletePending,
+    conflictedPending,
+    verifiedReceiptSeqs,
+    hiddenSources,
+    materialized,
+    options,
+  };
+  const projected = records.flatMap((record) => projectReplayRecord(record, context));
   return [
     ...projected,
     {

@@ -99,6 +99,13 @@ export {
 } from './model-visible.js';
 
 export { replayEvents } from './replay.js';
+export {
+  ProjectionMaterializationError,
+  canonicalSessionEventDigest,
+  inspectProjectionMaterialization,
+  type ProjectionMaterializationErrorCode,
+  type ProjectionMaterializationIndex,
+} from './projection-materialization.js';
 export { createSessionApprovalRuleReader, foldSessionApprovalRules } from './approval.js';
 export type { DeriveOptions, ModelHistory } from './derive.js';
 export { deriveMessages, maskBoundaryOf } from './derive.js';
