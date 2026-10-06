@@ -17,9 +17,6 @@
  * 断言落在**装配的产物**上（`AgentConfig.extensions` 那两格）而不是"我传了什么"：
  * 后者测的是这一行代码存在，前者测的是它到得了消费者手里。
  */
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { defaultWritableRootsFor } from '@topos/core/deploy';
@@ -32,23 +29,16 @@ import {
   promptContribution,
   toolExtensionContribution,
 } from '@topos/plugin-node-api';
-import { SUBAGENT_CONFIG_KEY, subagentRunContribution } from '@topos/plugin-subagent';
+import { SUBAGENT_CONFIG_KEY } from '@topos/plugin-subagent';
 import { TEAM_CONFIG_KEY } from '@topos/plugin-team';
-import { workRunContribution } from '@topos/plugin-work';
 
-import { runCli } from '@/cli.js';
-import { ENV_KEYS } from '@/commands/config.js';
-import { createInProcessConnector } from '@/commands/connect.js';
 import { pluginWiringOf } from '@/commands/runtime-plugin-wiring.js';
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
 import { workspaceCatalogPromptProjection } from '@/commands/runtime-scopes.js';
 
-import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
+import { makeHome } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
-import { subagentPluginContributions } from '../fixtures/plugin-contributions.js';
 
-const FIXED_TS = 1_700_000_000_000;
-const SILENT = { out: () => undefined, err: () => undefined };
 const homes: TempHome[] = [];
 
 afterEach(async () => {
@@ -69,64 +59,34 @@ function home(extra: Readonly<Record<string, string>> = {}): {
   return { made, env: made.env(extra) };
 }
 
-/** 跑完一轮 CLI 之后，那个工作区的沙箱根。 */
-async function workspaceRootOf(
-  made: TempHome,
-  env: Readonly<Record<string, string>>,
-): Promise<string> {
-  const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
-    userId: 'local',
-    workspaceId: 'default',
-    createIfMissing: false,
-  });
-  return workspace.scope.root;
-}
-
 /** 装配一次，只关心 `extensions` 那几格。专家与工具面在这条用例里都不参与判定。 */
 async function wiringOf(
-  extra: Readonly<Record<string, string>>,
   derivedWritableRoots:
     | { readonly readOnly: readonly string[]; readonly workspaceWrite: readonly string[] }
     | undefined,
   team?: unknown,
+  includeDelegationOwner = true,
 ): Promise<Readonly<Record<string, unknown>>> {
-  const { made, env } = home(extra);
+  const { made, env } = home();
   const workspace = await openWorkspace(openProcess({ home: made.home, env }), {
     userId: 'local',
     workspaceId: 'default',
     createIfMissing: true,
   });
-  const materialized = await subagentRunContribution().materialize({
-    workspace,
-    experts: workspace.experts,
-    expertPackages: [],
-    model: {},
-    policy: {},
-    ...(derivedWritableRoots === undefined
-      ? {}
-      : { delegatedWritableRootsByMode: derivedWritableRoots }),
-  });
-  const workMaterialized = await workRunContribution().materialize({
-    workspace,
-    experts: workspace.experts,
-    expertPackages: [],
-    model: {},
-    policy: {},
-  });
-  const pluginRun =
-    extra[ENV_KEYS.subagent] === '0'
+  const pluginRun = {
+    extensions: includeDelegationOwner
       ? {
-          extensions: workMaterialized.extensions ?? {},
-          promptVars: {},
-          promptFlags: {},
-          optionalExpertToolNames: [],
+          [SUBAGENT_CONFIG_KEY]: {
+            ...(derivedWritableRoots === undefined
+              ? {}
+              : { extraWritableRootsByMode: derivedWritableRoots }),
+          },
         }
-      : {
-          extensions: { ...workMaterialized.extensions, ...materialized.extensions },
-          promptVars: materialized.promptVars ?? {},
-          promptFlags: {},
-          optionalExpertToolNames: materialized.optionalExpertToolNames ?? [],
-        };
+      : {},
+    promptVars: {},
+    promptFlags: {},
+    optionalExpertToolNames: [],
+  };
   const wiring = pluginWiringOf(
     workspace,
     team as never,
@@ -334,7 +294,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
   });
 
   it('子代理那一格拿到了这次算好的可写根——不给它，子代理连 npm install 都跑不了', async () => {
-    const extensions = await wiringOf({}, ROOTS);
+    const extensions = await wiringOf(ROOTS);
 
     expect(rootsOf(extensions[SUBAGENT_CONFIG_KEY])).toEqual(ROOTS);
   });
@@ -344,13 +304,13 @@ describe('命令行把派生运行的可写根递了下去', () => {
    * （空数组读起来像「声明过、只是空的」），而这里要说的确实是"这一次没有额外的根"。
    */
   it('调用方没算这份时，那一格是 undefined 而不是空表', async () => {
-    const extensions = await wiringOf({}, undefined);
+    const extensions = await wiringOf(undefined);
 
     expect(rootsOf(extensions[SUBAGENT_CONFIG_KEY])).toBeUndefined();
   });
 
   it('子代理整块关掉时，这一格连同那块一起不装', async () => {
-    const extensions = await wiringOf({ [ENV_KEYS.subagent]: '0' }, ROOTS);
+    const extensions = await wiringOf(ROOTS, undefined, false);
 
     expect(extensions[SUBAGENT_CONFIG_KEY]).toBeUndefined();
   });
@@ -360,7 +320,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
    * 对的那一份**——等哪天接上执行体，缺的那一格不会有任何一处提醒。
    */
   it('团队那一格也拿到了同一份，且团队本身的其余配置没被覆盖掉', async () => {
-    const extensions = await wiringOf({}, ROOTS, {
+    const extensions = await wiringOf(ROOTS, {
       config: { name: '调研组', charter: '把事情查清楚。', members: [] },
       actor: { team: '调研组', role: 'lead' },
     });
@@ -371,80 +331,7 @@ describe('命令行把派生运行的可写根递了下去', () => {
   });
 });
 
-/**
- * **接线那一段自己也要被测到。**
- *
- * 上面几条守的是"值到了配置里"，而算这份值的 `derivedWritableRootsOf` 在
- * `runtime-capabilities.ts` 里、不导出。少了这一组，把那次调用整个删掉照样全绿——
- * 本仓 `orphanJobsOf` 那次栽的正是这个坑（有实现、有用例、有导出，全仓零调用者）。
- *
- * 这里用不含 Artifact 的真实 Subagent fixture 守反向：需要派生根不等于平台可以猜出
- * 任一插件的领域落点。官方 Artifact owner 的正向 Wire 在独立 acceptance 包。
- */
-describe('真跑一轮命令行，落点只来自启用 owner', () => {
-  it('Subagent 需要派生根但 Artifact 缺席时，不创建 out 与 drafts', async () => {
-    const { made, env } = home();
-    const model = fakeModel([saysTurn('好')]);
-    const pluginContributions = await subagentPluginContributions();
-
-    await runCli(['run', '干点活', '--session', 'sess-roots'], SILENT, {
-      env,
-      now: () => FIXED_TS,
-      connect: createInProcessConnector({
-        modelTransport: model,
-        now: () => FIXED_TS,
-        pluginContributions,
-      }),
-    });
-
-    const root = await workspaceRootOf(made, env);
-    expect(fs.existsSync(path.join(root, 'out'))).toBe(false);
-    expect(fs.existsSync(path.join(root, 'drafts'))).toBe(false);
-  });
-
-  /**
-   * **两块都没装就一个目录都不建**：这条接线有副作用，而一次既不派子代理、也没有
-   * 团队的运行凭空多出两个空目录，是一件对着用户的工作区解释不了的事。
-   */
-  it('子代理与团队都关掉时，不凭空建出那两个目录', async () => {
-    const { made, env } = home({ [ENV_KEYS.subagent]: '0' });
-    const model = fakeModel([saysTurn('好')]);
-
-    await runCli(['run', '干点活', '--session', 'sess-noroots'], SILENT, {
-      env,
-      now: () => FIXED_TS,
-      connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
-    });
-
-    const root = await workspaceRootOf(made, env);
-    expect(fs.existsSync(path.join(root, 'out'))).toBe(false);
-    expect(fs.existsSync(path.join(root, 'drafts'))).toBe(false);
-  });
-
-  it('Work 关掉后 Subagent 被 required closure 剔除，不再凭环境开关建目录', async () => {
-    const { made, env } = home({ [ENV_KEYS.work]: '0' });
-    const model = fakeModel([saysTurn('好')]);
-    const pluginContributions = await subagentPluginContributions();
-
-    await runCli(['run', '干点活', '--session', 'sess-work-off'], SILENT, {
-      env,
-      now: () => FIXED_TS,
-      connect: createInProcessConnector({
-        modelTransport: model,
-        now: () => FIXED_TS,
-        pluginContributions,
-      }),
-    });
-
-    const root = await workspaceRootOf(made, env);
-    expect(fs.existsSync(path.join(root, 'out'))).toBe(false);
-    expect(fs.existsSync(path.join(root, 'drafts'))).toBe(false);
-  });
-
-  /**
-   * 第 2 部分是**这台机器上的缺省**（非 Windows 上是 `$HOME`），不是父运行那一份。
-   * 少了它就是那个 `EPERM`；靠继承拿它则会把宿主可能放宽过的那份一并带下去。
-   */
+describe('派生运行的宿主缺省可写根', () => {
   it('这台机器的缺省可写根算得出来——两个宿主在这件事上必须是同一个答案', () => {
     const defaults = defaultWritableRootsFor({
       platform: process.platform,

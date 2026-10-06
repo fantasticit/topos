@@ -1,14 +1,24 @@
 import { randomUUID } from 'node:crypto';
 
+import type { RunContext } from '@topos/core';
 import {
   backgroundServiceContribution,
   runContribution,
   type PluginRunContribution,
 } from '@topos/plugin-node-api';
 
+import { createFileMemoryMutationCoordinator } from './node/mutation-coordinator.js';
 import { createMemoryProposalRepository } from './proposals.js';
-import { createMemoryRepositoryFor, memoryConfigOf, MEMORY_CONFIG_KEY } from './runtime.js';
+import type { MemoryMutationCoordinator } from './repository.js';
 import { MEMORY_MODEL_CONTEXT_KEY } from './run-contribution.js';
+import {
+  createMemoryRepositoryPersistenceFor,
+  memoryConfigOf,
+  memoryRepositoryPersistenceOf,
+  MEMORY_CONFIG_KEY,
+  MEMORY_PROMPT_FLAG,
+  type MemoryConfig,
+} from './runtime.js';
 import {
   publishMemoryProposalWorkRuntime,
   withMemoryProposalRecovery,
@@ -23,11 +33,42 @@ import {
   memoryProposalOwnerCellOf,
   withMemoryProposalOwnerCell,
 } from './proposal-owner-cell.js';
-import { MEMORY_PROMPT_FLAG } from './runtime.js';
 
 interface OwnerState {
   readonly lifecycleId: string;
   readonly executions: MemoryProposalExecutionPool;
+}
+
+interface OwnerPersistence {
+  readonly coordinator?: MemoryMutationCoordinator | undefined;
+  readonly repository: NonNullable<MemoryConfig['repository']>;
+}
+
+const canonicalCoordinatorByProcess = new WeakMap<object, MemoryMutationCoordinator>();
+
+function persistenceFor(run: RunContext, memory: MemoryConfig): OwnerPersistence {
+  const bound = memoryRepositoryPersistenceOf(run);
+  if (bound !== undefined) {
+    return createMemoryRepositoryPersistenceFor(run, {
+      ...(memory.repository === undefined ? {} : { repository: memory.repository }),
+      ...(memory.coordinator === undefined ? {} : { coordinator: memory.coordinator }),
+    });
+  }
+  if (memory.repository !== undefined) {
+    return createMemoryRepositoryPersistenceFor(run, {
+      repository: memory.repository,
+      ...(memory.coordinator === undefined ? {} : { coordinator: memory.coordinator }),
+    });
+  }
+  let coordinator = memory.coordinator;
+  if (coordinator === undefined) {
+    const process = run.session.workspace.process;
+    coordinator =
+      canonicalCoordinatorByProcess.get(process) ??
+      createFileMemoryMutationCoordinator({ root: process.home });
+    canonicalCoordinatorByProcess.set(process, coordinator);
+  }
+  return createMemoryRepositoryPersistenceFor(run, { coordinator });
 }
 
 /** 每次插件 activation 都得到独立 generation state；不会与 Host 或另一份 staged 模块共享。 */
@@ -80,13 +121,7 @@ export function createMemoryProposalOwner(): {
       const process = context.run.session.workspace.process;
       const state = states.get(process);
       const memory = memoryConfigOf(context.config) ?? {};
-      const repository =
-        memory.repository ??
-        createMemoryRepositoryFor(
-          context.run,
-          memory.coordinator === undefined ? {} : { coordinator: memory.coordinator },
-        );
-      const coordinator = memory.coordinator;
+      const { coordinator, repository } = persistenceFor(context.run, memory);
       const runtime = createMemoryProposalWorkRuntime({
         run: context.run,
         organizer: state === undefined ? undefined : memory.proposalOrganizer,
@@ -106,6 +141,8 @@ export function createMemoryProposalOwner(): {
       const unpublish = publishMemoryProposalWorkRuntime(cell, context.run);
       const nextMemory = {
         ...memory,
+        ...(coordinator === undefined ? {} : { coordinator }),
+        repository,
         ...(runtime.organizerEnabled ? { proposalScheduler: runtime.scheduler } : {}),
       };
       const config = withMemoryProposalRecovery(

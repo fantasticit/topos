@@ -68,7 +68,7 @@ export const MEMORY_PROMPT_FLAG = 'memory';
 export interface MemoryConfig {
   /** 权威仓储。不给则由插件按四层作用域标准落点装配。 */
   readonly repository?: MemoryRepository | undefined;
-  /** 长期写入的宿主协调器；Node 组合根应提供跨进程实现。 */
+  /** 长期写入协调器；Node owner 缺省建立文件协调器，显式覆盖保持原样。 */
   readonly coordinator?: MemoryMutationCoordinator | undefined;
   /** 显式预算覆盖；缺省按模型窗口的 5% 计算。 */
   readonly budgetTokens?: number | undefined;
@@ -127,16 +127,45 @@ interface SessionMemoryState {
 }
 
 const repositoryStateByProcess = new WeakMap<object, Map<string, SessionMemoryState>>();
-const repositoriesByRun = new WeakMap<object, MemoryRepository>();
+export interface MemoryRepositoryPersistence {
+  readonly coordinator?: MemoryMutationCoordinator | undefined;
+  readonly repository: MemoryRepository;
+}
 
-/** 仓储按运行缓存；会话桶向上复用，运行桶由每个 `RunContext` 独占。 */
-export function createMemoryRepositoryFor(
+const persistenceByRun = new WeakMap<object, MemoryRepositoryPersistence>();
+
+/** 只读已绑定的运行持久化对；owner 重挂时必须先尊重既有原子绑定。 */
+export function memoryRepositoryPersistenceOf(
   run: RunContext,
-  options: { readonly coordinator?: MemoryMutationCoordinator | undefined } = {},
-): MemoryRepository {
-  const cached = repositoriesByRun.get(run);
+): MemoryRepositoryPersistence | undefined {
+  return persistenceByRun.get(run);
+}
+
+/** 持久化对按运行原子缓存；首次写协调器绑定不可替换。 */
+export function createMemoryRepositoryPersistenceFor(
+  run: RunContext,
+  options: {
+    readonly coordinator?: MemoryMutationCoordinator | undefined;
+    readonly repository?: MemoryRepository | undefined;
+  } = {},
+): MemoryRepositoryPersistence {
+  const cached = persistenceByRun.get(run);
   if (cached !== undefined) {
+    if (options.repository !== undefined && cached.repository !== options.repository) {
+      throw new Error('同一运行的记忆持久化对已经绑定另一份仓储。');
+    }
+    if (options.coordinator !== undefined && cached.coordinator !== options.coordinator) {
+      throw new Error('同一运行的记忆仓储已经绑定另一份写协调器。');
+    }
     return cached;
+  }
+  if (options.repository !== undefined) {
+    const persistence = {
+      repository: options.repository,
+      ...(options.coordinator === undefined ? {} : { coordinator: options.coordinator }),
+    };
+    persistenceByRun.set(run, persistence);
+    return persistence;
   }
   const session = run.session;
   const workspace = session.workspace;
@@ -159,8 +188,20 @@ export function createMemoryRepositoryFor(
     runHistory: new Map(),
     ...(options.coordinator === undefined ? {} : { coordinator: options.coordinator }),
   });
-  repositoriesByRun.set(run, repository);
-  return repository;
+  const persistence = {
+    repository,
+    ...(options.coordinator === undefined ? {} : { coordinator: options.coordinator }),
+  };
+  persistenceByRun.set(run, persistence);
+  return persistence;
+}
+
+/** 仓储按运行缓存；会话桶向上复用，运行桶由运行独占。 */
+export function createMemoryRepositoryFor(
+  run: RunContext,
+  options: { readonly coordinator?: MemoryMutationCoordinator | undefined } = {},
+): MemoryRepository {
+  return createMemoryRepositoryPersistenceFor(run, options).repository;
 }
 
 function contextEventOf(value: unknown): MemoryContextEvent | undefined {

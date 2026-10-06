@@ -23,9 +23,8 @@ import { openReplSession } from '@/commands/repl-session.js';
 import { bootCliKernelPlugins, openProcess } from '@/commands/runtime.js';
 import { runReplLoop } from '@/repl/loop.js';
 
-import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
-import type { FakeModel, ModelTurn, TempHome } from '../fixtures/agent-home.js';
-import { subagentPluginContributions } from '../fixtures/plugin-contributions.js';
+import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
+import type { FakeModel, TempHome } from '../fixtures/agent-home.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
@@ -81,75 +80,20 @@ async function runOnce(
   temp: TempHome,
   pluginTrust: ((request: unknown) => Promise<boolean>) | undefined,
   sessionId: string,
-  /**
-   * 这一轮的脚本。缺省是"说一句话就收工"。
-   *
-   * 要看专家名单的用例给的是"先调一次 `subagent_experts`，再说一句话"——名单已经
-   * 不在系统提示词里了（实测 7,762 字符、每轮必发），改成模型按需检索。
-   */
-  turns: readonly ModelTurn[] = [saysTurn('好')],
 ): Promise<FakeModel> {
-  const model = fakeModel(turns);
-  const pluginContributions = await subagentPluginContributions();
+  const model = fakeModel([saysTurn('好')]);
   await runCli(['run', '干点活', '--session', sessionId], SILENT, {
     env: temp.env(),
     now: () => FIXED_TS,
     connect: createInProcessConnector({
       modelTransport: model,
       now: () => FIXED_TS,
-      pluginContributions,
       onPluginNotice: (line: string) => said.push(line),
       ...(pluginTrust === undefined ? {} : { pluginTrust }),
     }),
   });
   return model;
 }
-
-/**
- * 在 `<home>/plugins/<id>/` 下种一个**只贡献专家**的内核插件。
- *
- * 它一个工具、一个事件、一个拦截器都不注册——从前这样的包连清单解析都过不去
- * （"三张表全空即拒"），而 `topos-expert-market` D2 的整条分发路径压在它身上。
- */
-function plantExpertPlugin(homeDir: string, id: string, expert: string, about: string): void {
-  const root = path.join(homeDir, 'plugins', id);
-  mkdirSync(root, { recursive: true });
-  writeFileSync(
-    path.join(root, 'package.json'),
-    JSON.stringify({
-      name: id,
-      version: '1.0.0',
-      toposKernel: { entry: 'index.mjs', registers: { experts: [expert] } },
-    }),
-  );
-  const config = JSON.stringify({ name: expert, description: about, tools: [] });
-  writeFileSync(
-    path.join(root, 'index.mjs'),
-    'export function activate(registry) {\n' +
-      `  const body = ${JSON.stringify(config)};\n` +
-      '  registry.addExpertSource({\n' +
-      `    load: async (name) => (name === '${expert}' ? body : null),\n` +
-      `    list: async () => ['${expert}'],\n` +
-      '  });\n' +
-      '}\n',
-  );
-}
-
-/** 模型这一次收到的系统提示词全文（专家清单插值在子代理那一节里）。 */
-function systemText(model: FakeModel): string {
-  return JSON.stringify(model.requests[0]?.messages.find((one) => one.role === 'system') ?? {});
-}
-
-/** 模型问过一次 `subagent_experts` 之后，它手上真正拿到的那些字节。 */
-function fetchedText(model: FakeModel): string {
-  return JSON.stringify(model.requests[1]?.messages ?? []);
-}
-
-/** 先问一次「有谁可派」，再说一句话收工。 */
-const ASKS_FOR_EXPERTS: readonly ModelTurn[] = [
-  callsToolTurn('c1', 'subagent_experts', {}),
-  saysTurn('好'),
-];
 
 function toolNames(model: FakeModel): readonly string[] {
   return (model.requests[0]?.tools ?? []).map((one) => one.name);
@@ -394,69 +338,5 @@ describe('没有终端就没有人可问', () => {
     } finally {
       runtime.dispose();
     }
-  });
-});
-
-/**
- * **判据是「它的专家真的出现在 `expertCatalogOf` 的输出里」**，不是「插件装得进」。
- *
- * 两者之间隔着整个注册面：清单解析放行、插件页上有它、确认卡片念得出它的名字，
- * 而模型手上一个专家都没有——那正是本轮评审点破的假判据。
- *
- * **断言落在模型问过一次 `subagent_experts` 之后它手上的那些字节上。** 名单已经不在
- * 系统提示词里了（实测 7,762 字符、每轮必发，而绝大多数轮次一个专家都不派），改成
- * 按需检索；把组合根里 `expertSuiteOf` 那一层叠加拆掉，这条照样当场红——观察点挪了，
- * 守的东西一个字没变。
- */
-describe('命令行组合根：只贡献专家的插件，它的专家进得了模型的专家清单', () => {
-  it('点过头之后，模型问一次 subagent_experts 就拿得到这个插件带来的专家', async () => {
-    const temp = home();
-    plantExpertPlugin(
-      temp.home,
-      'acme-experts',
-      'acme-untrusted-expert',
-      '只读地看图，不改任何文件',
-    );
-
-    const model = await runOnce(temp, async () => true, 'sess-expert-yes', ASKS_FOR_EXPERTS);
-
-    expect(fetchedText(model)).toContain('acme-untrusted-expert');
-    expect(fetchedText(model)).toContain('只读地看图，不改任何文件');
-    // 另一半：它不在每轮必发的那段文本里——名单没有消失，只是要了才发。
-    expect(systemText(model)).not.toContain('acme-untrusted-expert');
-  });
-
-  /**
-   * **随仓预制的那批与授信无关，一台没装任何插件的机器上它们也在。**
-   *
-   * 它们不走 `<home>/plugins/`、不过授信账本（理由在 `@topos/experts` 的文件头），
-   * 因此这条断言必须在**没有任何插件、也没有确认通道**的机器上成立——那正是绝大多数
-   * 机器的形态。少了它，把 `expertSuiteOf` 里那一层叠加拆掉不会有任何一条用例红
-   * （实测：变异掉那一行，本包 937 条全绿）。
-   */
-  it('随仓预制的专家在一台没装插件的机器上，模型也问得出来', async () => {
-    const temp = home();
-
-    const model = await runOnce(temp, undefined, 'sess-builtin', ASKS_FOR_EXPERTS);
-
-    // 一个团队成员与一个单专家包，各代表 `dispatchableOf` 的一支。
-    expect(fetchedText(model)).toContain('requirement-analyst');
-    expect(fetchedText(model)).toContain('ui-designer');
-    // 专家团的主理人不派出去：它是被召唤的那一位。
-    expect(fetchedText(model)).not.toContain('product-strategy-team');
-  });
-
-  it('没人点头就一个专家都不贡献：专家这条路不绕开授信', async () => {
-    const temp = home();
-    plantExpertPlugin(temp.home, 'acme-experts', 'acme-untrusted-expert', '只读地看图');
-
-    const model = await runOnce(temp, async () => false, 'sess-expert-no');
-
-    /*
-     * **标记词必须是这个插件独有的。** 它此前是 `pixel`，而随仓预制的 `ui-designer`
-     * 的描述里有 `pixel-perfect`——于是这条断言会对着一段与授信毫无关系的字节红，
-     * 把一条真门禁变成噪音。
-     */
-    expect(systemText(model)).not.toContain('acme-untrusted-expert');
   });
 });

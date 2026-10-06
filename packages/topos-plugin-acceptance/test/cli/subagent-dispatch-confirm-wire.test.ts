@@ -25,15 +25,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { SUBAGENT_DISPATCH_CHOICES } from '@topos/plugin-subagent';
 
-import { runCli } from '@/cli.js';
-import { createInProcessConnector } from '@/commands/connect.js';
-import type { MountTui, MountedTui } from '@/commands/tui.js';
-import { applyPromptKey } from '@/render/prompt.js';
-import type { InputPromptView, PromptAnswer, PromptView } from '@/render/types.js';
+import { runCli } from '@cli/cli.js';
+import { createInProcessConnector } from '@cli/commands/connect.js';
+import type { MountTui, MountedTui } from '@cli/commands/tui.js';
+import { applyPromptKey } from '@cli/render/prompt.js';
+import type { InputPromptView, PromptAnswer, PromptView } from '@cli/render/types.js';
 
-import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
-import type { TempHome } from '../fixtures/agent-home.js';
-import { subagentPluginContributions } from '../fixtures/plugin-contributions.js';
+import { callsToolTurn, fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
+import type { TempHome } from '@cli-test/fixtures/agent-home.js';
+import { createOfficialPluginRuntimeFixture } from '../fixtures/cli-official-plugin-runtime.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
@@ -72,17 +72,21 @@ describe('命令行没有可用的应答通道时', () => {
       callsToolTurn('c1', 'subagent_start', { expert: EXPERT, task: '把 A 模块读一遍' }),
       saysTurn('好'),
     ]);
-    const pluginContributions = await subagentPluginContributions();
+    const plugins = await createOfficialPluginRuntimeFixture(['subagent', 'work']);
 
-    await runCli(['run', '找个人去查', '--session', 'sess-dispatch'], SILENT, {
-      env: temp.env(),
-      now: () => FIXED_TS,
-      connect: createInProcessConnector({
-        modelTransport: model,
+    try {
+      await runCli(['run', '找个人去查', '--session', 'sess-dispatch'], SILENT, {
+        env: temp.env(),
         now: () => FIXED_TS,
-        pluginContributions,
-      }),
-    });
+        connect: createInProcessConnector({
+          modelTransport: model,
+          now: () => FIXED_TS,
+          pluginContributions: plugins.registry,
+        }),
+      });
+    } finally {
+      await plugins.revoke();
+    }
 
     const settled = dispatchResultOf(model.requests);
     // 先证明那次调用真的回来过：找不到的话下面那条会对着 `undefined` 成立。
@@ -94,17 +98,22 @@ describe('命令行没有可用的应答通道时', () => {
     const temp = makeHome();
     homes.push(temp);
     const model = fakeModel([saysTurn('好')]);
-    const pluginContributions = await subagentPluginContributions();
+    const plugins = await createOfficialPluginRuntimeFixture(['subagent', 'work']);
 
-    const code = await runCli(['run', '检查停用快照', '--session', 'sess-disabled'], SILENT, {
-      env: { ...temp.env(), TOPOS_SUBAGENT: '0' },
-      now: () => FIXED_TS,
-      connect: createInProcessConnector({
-        modelTransport: model,
+    let code: number;
+    try {
+      code = await runCli(['run', '检查停用快照', '--session', 'sess-disabled'], SILENT, {
+        env: { ...temp.env(), TOPOS_SUBAGENT: '0' },
         now: () => FIXED_TS,
-        pluginContributions,
-      }),
-    });
+        connect: createInProcessConnector({
+          modelTransport: model,
+          now: () => FIXED_TS,
+          pluginContributions: plugins.registry,
+        }),
+      });
+    } finally {
+      await plugins.revoke();
+    }
 
     expect(code).toBe(0);
     expect(model.requests).toHaveLength(1);
@@ -167,7 +176,7 @@ async function runInteractive(
     callsToolTurn('c1', 'subagent_start', { expert: EXPERT, task: '把 A 模块读一遍' }),
     saysTurn('好'),
   ]);
-  const pluginContributions = await subagentPluginContributions();
+  const plugins = await createOfficialPluginRuntimeFixture(['subagent', 'work']);
   const mount: MountTui = (options): MountedTui =>
     ({
       unmount: options.source.subscribe((event) => {
@@ -182,17 +191,21 @@ async function runInteractive(
       }),
     }) satisfies MountedTui;
 
-  await runCli(['run', '找个人去查', '--session', session], SILENT, {
-    env: temp.env(),
-    now: () => FIXED_TS,
-    isTty: true,
-    mount,
-    connect: createInProcessConnector({
-      modelTransport: model,
+  try {
+    await runCli(['run', '找个人去查', '--session', session], SILENT, {
+      env: temp.env(),
       now: () => FIXED_TS,
-      pluginContributions,
-    }),
-  });
+      isTty: true,
+      mount,
+      connect: createInProcessConnector({
+        modelTransport: model,
+        now: () => FIXED_TS,
+        pluginContributions: plugins.registry,
+      }),
+    });
+  } finally {
+    await plugins.revoke();
+  }
 
   return { asked, settled: dispatchResultOf(model.requests) };
 }

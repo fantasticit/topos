@@ -19,7 +19,6 @@ import {
   type EmbeddingProvider,
   type MemoryConfig,
 } from '@topos/plugin-memory';
-import { createFileMemoryMutationCoordinator } from '@topos/plugin-memory/node';
 import { TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import {
   assertNoReservedPluginPromptFlags,
@@ -119,10 +118,7 @@ function memoryConfigOf(
   workspace: WorkspaceContext,
   embedding: EmbeddingProvider | undefined,
 ): MemoryConfig {
-  return {
-    coordinator: createFileMemoryMutationCoordinator({ root: workspace.process.home }),
-    ...memoryEmbeddingConfigFor(workspace, embedding),
-  };
+  return memoryEmbeddingConfigFor(workspace, embedding);
 }
 
 function materializedCatalogOf(

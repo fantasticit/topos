@@ -4,10 +4,51 @@ import os from 'node:os';
 import { expect, it } from 'vitest';
 import { parseArgs } from '@/commands/args.js';
 import { runCommand } from '@/commands/run.js';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
 
-it('关闭工作项能力后，直接外部执行在任何进程启动前拒绝', async () => {
+async function externalOwnerRegistry() {
+  const registry = createPluginContributionRegistry();
+  const plugin = { id: '@fixture/external-owner', version: '1.0.0', generation: 1 };
+  const manifest = {
+    id: plugin.id,
+    version: plugin.version,
+    protocol: { major: 1, minor: 0 },
+    runtime: { entry: 'dist/plugin.js' },
+    capability: {
+      key: 'fixture-external',
+      title: '外部运行夹具',
+      description: '验证固定命令通过通用贡献 owner 查询可用性。',
+      defaultEnabled: true,
+      environmentKey: 'TOPOS_FIXTURE_EXTERNAL',
+      dependencies: [],
+      requires: [],
+      modelSlots: [],
+    },
+    declares: {
+      tools: [],
+      prompts: [],
+      controls: [],
+      surfaces: [],
+      appActions: [],
+      events: [],
+      interceptors: [],
+      backgroundServices: [],
+      lifecycles: [],
+      providedSlots: [],
+      consumedSlots: [],
+      cliCommands: [{ id: 'external-agent', summary: '外部运行夹具' }],
+    },
+  } as never;
+  registry.declareManifest(manifest);
+  registry.beginActivation(plugin, manifest);
+  registry.register(plugin, 'cli-command', 'external-agent', { execute() {} });
+  await registry.completeActivation(plugin);
+  return registry;
+}
+
+it('未注入 catalog 时仍尊重 External 自有的兼容部署门闩', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-disabled-'));
   let starts = 0;
   try {
@@ -25,18 +66,19 @@ it('关闭工作项能力后，直接外部执行在任何进程启动前拒绝'
     }
     const result = await runCommand(args, {
       io: { out() {}, err() {} },
-      env: { TOPOS_HOME: home, TOPOS_WORK: '0' },
+      env: { TOPOS_HOME: home, TOPOS_EXTERNAL_AGENT: '0' },
       processSupervisor: {
         async dispose() {},
         async launch() {
           starts += 1;
-          throw new Error('停用后不得启动进程');
+          throw new Error('关闭后不得启动进程');
         },
       },
       connect: async () => {
         throw new Error('外部会话不得调用原生连接器');
       },
     });
+
     expect(result).not.toBe(0);
     expect(starts).toBe(0);
   } finally {
@@ -96,11 +138,13 @@ it('CLI 经正式参数和提交入口，无主模型配置也能执行及恢复
   };
   const output: string[] = [];
   try {
+    const pluginContributions = await externalOwnerRegistry();
     const deps = {
       io: { out: (text: string) => output.push(text), err: (text: string) => output.push(text) },
       env: { AGENT_HOME: home },
       homedir: home,
       processSupervisor: supervisor,
+      pluginContributions,
       connect: async () => {
         throw new Error('外部会话不得调用原生连接器');
       },
@@ -123,24 +167,6 @@ it('CLI 经正式参数和提交入口，无主模型配置也能执行及恢复
     }
     expect(methods.filter((method) => method === 'thread/start')).toHaveLength(1);
     expect(methods.filter((method) => method === 'thread/resume')).toHaveLength(1);
-    const disabledResume = parseArgs([
-      'run',
-      '不得执行',
-      '--session',
-      'external-session',
-      '--authorize-external-task',
-    ]);
-    if (disabledResume.kind !== 'run') {
-      throw new Error('参数解析失败');
-    }
-    const before = [...methods];
-    expect(
-      await runCommand(disabledResume, {
-        ...deps,
-        env: { ...deps.env, TOPOS_WORK: '0' },
-      }),
-    ).not.toBe(0);
-    expect(methods).toEqual(before);
   } finally {
     await native.dispose();
     await rm(home, { recursive: true, force: true });

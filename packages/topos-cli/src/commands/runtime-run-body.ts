@@ -205,9 +205,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         approvalPolicy: createCliApprovalPolicy(options.session, options.unattended ?? false),
         permission: responders.permission,
         ask: responders.ask,
-        // 记忆**由本宿主显式拨开**（`@topos/core` 不给默认值是对的：记忆跨会话长期
-        // 有效，那是部署方要自己拍板的事）。它现在住在 `@topos/plugin-memory`，
-        // 因此那一拨发生在 `pluginWiringOf` 里——三个键必须一处产出，见那边的注释。
+        // 记忆持久层由目录中的插件 owner 装配；CLI 暂时只递入尚未迁出的向量模型端口。
         maxTurns: options.maxTurns ?? DEFAULT_TURN_BUDGET,
         // 与轮数同一条规矩：库的缺省（12）是替所有嵌入方做的保守选择，部署自己调。
         maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,

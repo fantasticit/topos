@@ -76,7 +76,278 @@ function finalConfig(run: RunContext, config: Partial<AgentConfig>): AgentConfig
   } as AgentConfig;
 }
 
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve = (): void => undefined;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe('Memory proposal owner', () => {
+  it('缺省持久层由 owner 建立，并把同一份仓储与协调器写回最终配置', async () => {
+    const fixture = await runFixture('owner-persistence');
+    const owner = createMemoryProposalOwner();
+    const base = await materializedConfig(owner, fixture.run);
+    const embedding = { id: 'owner-embedding', embed: async () => [[1]] };
+    const embeddingCache = { get: () => undefined, set: vi.fn() };
+    const config = {
+      ...base,
+      extensions: {
+        ...base.extensions,
+        [MEMORY_CONFIG_KEY]: {
+          proposalOrganizer: { organize: async () => [] },
+          embedding,
+          embeddingCache,
+        },
+      },
+    };
+    const attached = await attach(owner, fixture.run, config);
+    const memory = attached.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig | undefined;
+
+    expect(memory?.repository).toBeDefined();
+    expect(memory?.coordinator).toBeDefined();
+    expect(memory?.embedding).toBe(embedding);
+    expect(memory?.embeddingCache).toBe(embeddingCache);
+    await expect(
+      memory?.repository?.create({
+        id: 'owner-persistence',
+        scope: 'workspace',
+        text: '由记忆 owner 持有持久层',
+      }),
+    ).resolves.toMatchObject({ id: 'owner-persistence', revision: 1 });
+
+    await attached.close();
+  });
+
+  it('同一进程的并发运行复用 owner 协调器，并串行化同一长期记忆目录', async () => {
+    const home = await makeHome('memory-owner-concurrency');
+    homes.push(home);
+    const process = createProcessContext({ home });
+    const workspace = await openWorkspaceContext(process, { userId: 'u1', workspaceId: 'w1' });
+    const firstRun = beginRun(openSessionContext(workspace, { sessionId: 's1' }), {
+      runId: 'r1',
+    });
+    const secondRun = beginRun(openSessionContext(workspace, { sessionId: 's2' }), {
+      runId: 'r2',
+    });
+    const owner = createMemoryProposalOwner();
+    const first = await attach(owner, firstRun, await materializedConfig(owner, firstRun));
+    const second = await attach(owner, secondRun, await materializedConfig(owner, secondRun));
+    const firstMemory = first.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+    const secondMemory = second.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+
+    expect(secondMemory.coordinator).toBe(firstMemory.coordinator);
+    const entered = deferred();
+    const release = deferred();
+    let active = 0;
+    let maximum = 0;
+    const key = workspace.scope.paths.memory;
+    const firstWrite = firstMemory.coordinator!.runExclusive(key, async () => {
+      active += 1;
+      maximum = Math.max(maximum, active);
+      entered.resolve();
+      await release.promise;
+      active -= 1;
+    });
+    await entered.promise;
+    const secondWrite = secondMemory.coordinator!.runExclusive(key, async () => {
+      active += 1;
+      maximum = Math.max(maximum, active);
+      active -= 1;
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    release.resolve();
+    await Promise.all([firstWrite, secondWrite]);
+
+    expect(maximum).toBe(1);
+    await first.close();
+    await second.close();
+  });
+
+  it('同一运行跨 activation 重挂时复用原子的权威仓储与协调器 pair', async () => {
+    const fixture = await runFixture('owner-reactivation-pair');
+    const firstOwner = createMemoryProposalOwner();
+    const secondOwner = createMemoryProposalOwner();
+    const first = await attach(
+      firstOwner,
+      fixture.run,
+      await materializedConfig(firstOwner, fixture.run),
+    );
+    const second = await attach(
+      secondOwner,
+      fixture.run,
+      await materializedConfig(secondOwner, fixture.run),
+    );
+    const firstMemory = first.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+    const secondMemory = second.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+
+    expect(secondMemory.repository).toBe(firstMemory.repository);
+    expect(secondMemory.coordinator).toBe(firstMemory.coordinator);
+    await first.close();
+    await second.close();
+  });
+
+  it('同一运行先显式绑定 coordinator 后，空配置重挂复用已绑定的权威 pair', async () => {
+    const fixture = await runFixture('owner-explicit-coordinator-reattach');
+    const firstOwner = createMemoryProposalOwner();
+    const firstBase = await materializedConfig(firstOwner, fixture.run);
+    const coordinator = {
+      async runExclusive<T>(_key: string, task: () => Promise<T>): Promise<T> {
+        return task();
+      },
+    };
+    const first = await attach(firstOwner, fixture.run, {
+      ...firstBase,
+      extensions: {
+        ...firstBase.extensions,
+        [MEMORY_CONFIG_KEY]: { coordinator },
+      },
+    });
+    const secondOwner = createMemoryProposalOwner();
+    const second = await attach(
+      secondOwner,
+      fixture.run,
+      await materializedConfig(secondOwner, fixture.run),
+    );
+    const firstMemory = first.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+    const secondMemory = second.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+
+    expect(secondMemory.repository).toBe(firstMemory.repository);
+    expect(secondMemory.coordinator).toBe(coordinator);
+    await first.close();
+    await second.close();
+  });
+
+  it('显式持久层覆盖保持调用方提供的对象身份', async () => {
+    const fixture = await runFixture('owner-persistence-override');
+    const owner = createMemoryProposalOwner();
+    const base = await materializedConfig(owner, fixture.run);
+    const coordinator = {
+      async runExclusive<T>(_key: string, task: () => Promise<T>): Promise<T> {
+        return task();
+      },
+    };
+    const repository = { owner: 'explicit' } as unknown as NonNullable<MemoryConfig['repository']>;
+    const config = {
+      ...base,
+      extensions: {
+        ...base.extensions,
+        [MEMORY_CONFIG_KEY]: {
+          proposalOrganizer: { organize: async () => [] },
+          coordinator,
+          repository,
+        },
+      },
+    };
+    const attached = await attach(owner, fixture.run, config);
+    const memory = attached.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+
+    expect(memory.coordinator).toBe(coordinator);
+    expect(memory.repository).toBe(repository);
+
+    const reattachedOwner = createMemoryProposalOwner();
+    const reattached = await attach(
+      reattachedOwner,
+      fixture.run,
+      await materializedConfig(reattachedOwner, fixture.run),
+    );
+    const reattachedMemory = reattached.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+    expect(reattachedMemory.coordinator).toBe(coordinator);
+    expect(reattachedMemory.repository).toBe(repository);
+
+    await reattached.close();
+    await attached.close();
+  });
+
+  it('只显式提供 repository 时不伪造与它无关的 canonical coordinator', async () => {
+    const fixture = await runFixture('owner-repository-only-override');
+    const owner = createMemoryProposalOwner();
+    const base = await materializedConfig(owner, fixture.run);
+    const repository = { owner: 'repository-only' } as unknown as NonNullable<
+      MemoryConfig['repository']
+    >;
+    const config = {
+      ...base,
+      extensions: {
+        ...base.extensions,
+        [MEMORY_CONFIG_KEY]: {
+          proposalOrganizer: { organize: async () => [] },
+          repository,
+        },
+      },
+    };
+    const attached = await attach(owner, fixture.run, config);
+    const memory = attached.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+
+    expect(memory.repository).toBe(repository);
+    expect(memory.coordinator).toBeUndefined();
+
+    const reattachedOwner = createMemoryProposalOwner();
+    const reattached = await attach(
+      reattachedOwner,
+      fixture.run,
+      await materializedConfig(reattachedOwner, fixture.run),
+    );
+    const reattachedMemory = reattached.config.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig;
+    expect(reattachedMemory.repository).toBe(repository);
+    expect(reattachedMemory.coordinator).toBeUndefined();
+
+    await reattached.close();
+    await attached.close();
+  });
+
+  it('同一运行已绑定持久化对后拒绝换入另一份显式 repository', async () => {
+    const fixture = await runFixture('owner-repository-conflict');
+    const firstOwner = createMemoryProposalOwner();
+    const first = await attach(
+      firstOwner,
+      fixture.run,
+      await materializedConfig(firstOwner, fixture.run),
+    );
+    const secondOwner = createMemoryProposalOwner();
+    const base = await materializedConfig(secondOwner, fixture.run);
+    const repository = { owner: 'replacement' } as unknown as NonNullable<
+      MemoryConfig['repository']
+    >;
+
+    expect(() =>
+      attach(secondOwner, fixture.run, {
+        ...base,
+        extensions: {
+          ...base.extensions,
+          [MEMORY_CONFIG_KEY]: { repository },
+        },
+      }),
+    ).toThrow(/已经绑定另一份仓储/u);
+    await first.close();
+  });
+
+  it('同一运行已建立默认 pair 后拒绝换入不匹配的显式 coordinator', async () => {
+    const fixture = await runFixture('owner-coordinator-conflict');
+    const firstOwner = createMemoryProposalOwner();
+    const first = await attach(
+      firstOwner,
+      fixture.run,
+      await materializedConfig(firstOwner, fixture.run),
+    );
+    const secondOwner = createMemoryProposalOwner();
+    const base = await materializedConfig(secondOwner, fixture.run);
+    const config = {
+      ...base,
+      extensions: {
+        ...base.extensions,
+        [MEMORY_CONFIG_KEY]: {
+          proposalOrganizer: { organize: async () => [] },
+          coordinator: { runExclusive: async <T>(_key: string, task: () => Promise<T>) => task() },
+        },
+      },
+    };
+
+    expect(() => attach(secondOwner, fixture.run, config)).toThrow(/已经绑定另一份写协调器/u);
+    await first.close();
+  });
+
   it.each(['provider-first', 'attachment-first'] as const)(
     '不依赖 Work 与 Memory attachment 顺序：%s',
     async (order) => {

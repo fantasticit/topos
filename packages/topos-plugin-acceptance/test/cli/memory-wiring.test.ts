@@ -1,8 +1,8 @@
 /**
  * 记忆在**本宿主**上真的被装上了（`commands/runtime.ts` 的组合根）。
  *
- * 这条守的是 Wire 那一步，而不是 `@topos/core` 的实现：核心侧「不给 `memory` 配置
- * 即整块不装」是刻意的开关，于是宿主一旦忘了拨，现象是**没有任何现象**——
+ * 这条守的是 Wire 那一步，而不是 `@topos/core` 的实现：Memory owner 只经真实 catalog
+ * 进入运行；CLI 一旦漏装目录贡献，现象是**没有任何现象**——
  * 工具表少两条，模型不会报错，它会转头用 `Write` 把「用户叫小明」写进
  * `files/notes/user-profile.md`，看上去还挺像回事。实测就是这个形态。
  *
@@ -72,6 +72,66 @@ async function runOnce(
 }
 
 describe('记忆两件套在命令行宿主上真的装上了', () => {
+  it('真实 catalog attachment 把 owner 的权威仓储与协调器交给最终运行配置', async () => {
+    const temp = home();
+    const embedding = { id: 'catalog-embedding', embed: async () => [[1]] };
+    const embeddingCache = { get: () => undefined, set: () => undefined };
+    let observed: unknown;
+    const releaseInput = plugins.registry.register(
+      { id: '!fixture.memory-config-input', version: '1.0.0', generation: 1 },
+      'run',
+      'memory-config-input',
+      {
+        materialize: async () => ({}),
+        attach: async ({
+          config,
+        }: {
+          config: Readonly<{ extensions?: Record<string, unknown> }>;
+        }) => {
+          const memory = config.extensions?.['topos.memory'] as Record<string, unknown> | undefined;
+          return {
+            config: {
+              ...config,
+              extensions: {
+                ...config.extensions,
+                ['topos.memory']: { ...memory, embedding, embeddingCache },
+              },
+            },
+            close() {},
+          };
+        },
+      },
+    );
+    const releaseObserver = plugins.registry.register(
+      { id: 'zzzz.fixture.memory-config-observer', version: '1.0.0', generation: 1 },
+      'run',
+      'memory-config-observer',
+      {
+        materialize: async () => ({}),
+        attach: async ({
+          config,
+        }: {
+          config: Readonly<{ extensions?: Record<string, unknown> }>;
+        }) => {
+          observed = config.extensions?.['topos.memory'];
+          return { config, close() {} };
+        },
+      },
+    );
+
+    try {
+      await runOnce(temp, fakeModel([saysTurn('好')]), '读取记忆', 'sess-mem-owner-config');
+      expect(observed).toMatchObject({
+        repository: expect.objectContaining({ create: expect.any(Function) }),
+        coordinator: expect.objectContaining({ runExclusive: expect.any(Function) }),
+      });
+      expect(observed).toMatchObject({ embedding, embeddingCache });
+    } finally {
+      releaseObserver();
+      releaseInput();
+    }
+  });
+
   it('模型请求的工具表里有 `memory_write` / `memory_search`', async () => {
     const temp = home();
     const model = fakeModel([saysTurn('好')]);

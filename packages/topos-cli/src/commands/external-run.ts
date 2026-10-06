@@ -1,8 +1,9 @@
 import { readExternalBinding } from '@topos/plugin-external-agent';
 import { openProcess } from './runtime-scopes.js';
 import { resolveHome, resolveSettings } from './settings.js';
-import { readConfig, capabilityEnabled, ENV_KEYS } from './config.js';
+import { capabilityEnabled, ENV_KEYS, readConfig } from './config.js';
 import { openExternalSession } from './external-session.js';
+import { enabledCliPluginIds } from './plugin-enabled-policy.js';
 import {
   driveConnection,
   promptTextOf,
@@ -12,6 +13,20 @@ import {
 } from './run.js';
 import type { RunArgs } from './args.js';
 import { EXIT_CODES } from '../exit-codes.js';
+
+const EXTERNAL_COMMAND_ID = 'external-agent';
+
+function externalRuntimeAvailable(deps: RunCommandDeps): boolean {
+  if (deps.pluginContributions === undefined) {
+    return capabilityEnabled(deps.env, ENV_KEYS.externalAgent);
+  }
+  const owner = deps.pluginContributions
+    ?.list('cli-command')
+    .find((record) => record.id === EXTERNAL_COMMAND_ID)?.plugin;
+  return (
+    owner !== undefined && enabledCliPluginIds(deps.pluginContributions, deps.env).has(owner.id)
+  );
+}
 
 export async function tryExternalRun(
   args: RunArgs,
@@ -38,10 +53,7 @@ export async function tryExternalRun(
     }
     return undefined;
   }
-  if (
-    !capabilityEnabled(deps.env, ENV_KEYS.work) ||
-    !capabilityEnabled(deps.env, ENV_KEYS.externalAgent)
-  ) {
+  if (!externalRuntimeAvailable(deps)) {
     deps.io.err('Agent 运行时或其依赖能力已停用。请启用后重试。');
     return EXIT_CODES.USAGE;
   }

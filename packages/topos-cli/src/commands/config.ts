@@ -40,7 +40,6 @@ export const ENV_KEYS = {
   contextWindow: 'TOPOS_MODEL_CONTEXT_WINDOW',
   usageScope: 'TOPOS_MODEL_USAGE_SCOPE',
   /* 以下能力环境门闩都走 `capabilityEnabled`：`0`/`false`/`off`/空串算关。 */
-  work: 'TOPOS_WORK',
   subagent: 'TOPOS_SUBAGENT',
   memory: 'TOPOS_MEMORY',
   workflow: 'TOPOS_WORKFLOW',

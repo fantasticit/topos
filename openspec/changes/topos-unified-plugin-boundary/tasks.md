@@ -73,6 +73,15 @@
 - [ ] 3.3a 把 external-agent 当前拥有的 `ProcessSupervisor` 抽成 node-api 身份无关 process capability，host 组合根用 generic Node process backend 具体化并按 manifest/trust/deployment policy 裁 executable、env、cwd、network/GUI/signal；不修改/复用单次且穿沙箱的 `exec.runner`，删除 host 对 plugin-external-agent 类型 import，并用 MCP、external-agent、pet companion 三条真实 wiring/生命周期用例证明多消费者。
 - [ ] 3.4 实现插件到插件的 extension slot；槽由定义它的插件拥有，core 只负责类型无关的路由与生命周期。
 - [ ] 3.5 实现通用控制面：列出、启用、禁用、授权、撤权、移除、调用、订阅；不得增加插件专用 RPC。
+  - [x] `platform-control.v1` 已增加显式 `dataScope: user` 契约：只有主动声明的 control 才打开
+        Host 的 canonical 用户作用域，未声明的标准 control 与 legacy control 不触发生命周期。数据作用域
+        以 `readyScopeOf()` 等待动态 generation 附加完成，broker 随后按 handle 的完整 identity 精确重选
+        active contribution，并在调用前再次校验 epoch；failed、draining、等待期间撤销及 Host 关闭均稳定
+        返回 `PLUGIN_CONTROL_UNAVAILABLE`，不回退旧代，也不吞 owner handler 自身错误。canonical scope 保留
+        既有全图原子 fail-closed 语义，无关 lifecycle 失败不会影响未申请 scope 的配置 control。Host 定向
+        16 条、plugin-runtime 270 条与 Acceptance 2 条通过；绕过 readiness barrier 或删除 opt-in 判据的
+        变异均精确红 1 条并已逐字节还原。订阅、授权、安装与持久 lifecycle 协调仍未全部完成，因此 3.5
+        保持未完成。
 - [ ] 3.6 实现禁用排空语义：先递增 generation/epoch 让旧句柄失效，再按 deadline 等待或取消；超时进入 `disabled-with-leaks`/`outcome-unknown`，不得无限等待。
 - [ ] 3.7 实现插件错误隔离和结构化诊断，单个插件失败不得阻止无依赖插件启动。
 - [ ] 3.8 保证进入模型的插件内容先写会话事实再投影；不得由 host 临时拼接不可重建文本。
@@ -149,6 +158,12 @@
         还原前后 `replay.ts` SHA-256 均为 `1a8ee4a9ed0f155796971b59027e818557a1d6b4ffe151b10567e0a1122e0c0d`。
         待受信 proof 完整导入后才删除 fallback。Core 冻结 v1 事件类型/codec、
         Host 工作项 RPC/运行胶水、App 转录/活动与平台测试仍待迁出，因此 6.1 保持未完成。
+  - [x] CLI 已清零 Work 的包依赖、Vitest/TypeScript alias、源码分支、环境键与所有权
+        夹具；启用裁决只读 manifest 的部署策略和 required dependency closure。真实跨 owner
+        行为已迁入 Acceptance，递归门禁同时扫 CLI 整包与根 lockfile 的 CLI importer。生产
+        `runCli` 总是注入 catalog；公开嵌入式 `runCommand` 未注入 registry 时保留既有兼容路径，
+        不恢复 `TOPOS_WORK` 私有判定。CLI 定向 40 条、Acceptance 定向 39 条与三包
+        typecheck 通过；Core/Host/App 旧所有权仍待迁出，故 6.1 保持未完成。
 - [ ] 6.2 迁移 `@topos/plugin-subagent`；通过 work 定义的槽接入，不向 core/host 增加类型。
   - [x] 子代理的运行装配已迁入 manifest `runs` + runtime `run` contribution：平台只提供通用专家来源、
         已授信专家包与派生可写根，插件原子物化配置口袋和提示词变量，并在附件阶段从 Work 读取 lifecycle、
@@ -318,6 +333,13 @@
         退化成 `cancelAll`，分别精确红 1/1、1/5、1/6；删除 recovery 的 wait+重读后定向用例在 60 秒内
         无法收场。四处均逐字节还原，最终 36 文件 260 条 Memory 用例、真实 Host Wire 2/2 与边界门禁 11/11
         重新通过。
+  - [x] Memory 的默认文件写协调器与权威 repository 已回到 owner：process 级协调器与
+        run 级持久化 pair 由插件原子绑定，同 run 重挂复用，显式 repository/coordinator 首绑
+        后任意一半都不得替换；repository-only 不伪造无关协调器，最终配置保留 embedding/
+        cache/预算等原字段。CLI 删除 Memory Node 入口、协调器工厂与注入，只保留尚未
+        迁出的公共 embedding 过渡符号；Acceptance 用 TypeScript AST value-import allowlist 和真实 catalog
+        Wire 防止持久化实现回流。Memory 定向 15 条、Acceptance 6 条、两包 typecheck 与独立
+        评审通过；模型槽、整理模型、事件展示与页面仍待迁出，故 6.5 保持未完成。
 - [ ] 6.6 迁移 `@topos/plugin-context`；上下文预算与工作区界面不再由 host/app 手接。
   - [x] Context 压缩门禁的故障 EventStore 夹具已按底层能力保真：只在底层存在时转发
         `appendIfTail`、`withStreamPublicationLease` 与 `drop`，原样传递参数、返回值与任务执行次数，

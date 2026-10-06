@@ -292,7 +292,7 @@ describe('每块都关得掉', () => {
   it('关掉工作项，工作项与流程一起消失——流程没有可落的地方', async () => {
     const temp = home();
 
-    const { model, env } = await runOnce(temp, { [ENV_KEYS.work]: '0' });
+    const { model, env } = await runOnce(temp, { TOPOS_WORK: '0' });
     const names = toolNames(model);
 
     expect(names).not.toContain('work_create');

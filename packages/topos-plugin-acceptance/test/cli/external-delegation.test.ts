@@ -12,6 +12,8 @@ import {
 } from '@topos/plugin-runtime';
 
 import { closeCliPluginDataScopes } from '@cli/commands/plugin-data-scopes.js';
+import { parseArgs } from '@cli/commands/args.js';
+import { runCommand } from '@cli/commands/run.js';
 import { createTurnRunBody } from '@cli/commands/runtime-run-body.js';
 import { openProcess, openSession, openWorkspace } from '@cli/commands/runtime-scopes.js';
 import { fakeModel, saysTurn } from '@cli-test/fixtures/agent-home.js';
@@ -61,6 +63,45 @@ beforeAll(async () => {
 afterAll(async () => {
   await pluginHost.revoke();
   await rm(catalogRoot, { recursive: true, force: true });
+});
+
+it('Work 在发行 catalog 策略中停用时，固定 External 命令在启动进程前被依赖闭包拒绝', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-disabled-'));
+  let starts = 0;
+  try {
+    const args = parseArgs([
+      'run',
+      '执行任务',
+      '--agent',
+      'codex',
+      '--project',
+      home,
+      '--authorize-external-task',
+    ]);
+    if (args.kind !== 'run') {
+      throw new Error('参数解析失败');
+    }
+    const result = await runCommand(args, {
+      io: { out() {}, err() {} },
+      env: { TOPOS_HOME: home, TOPOS_WORK: '0' },
+      pluginContributions: pluginHost.registry,
+      processSupervisor: {
+        async dispose() {},
+        async launch() {
+          starts += 1;
+          throw new Error('依赖停用后不得启动进程');
+        },
+      },
+      connect: async () => {
+        throw new Error('外部会话不得调用原生连接器');
+      },
+    });
+
+    expect(result).not.toBe(0);
+    expect(starts).toBe(0);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });
 
 it('普通 CLI 主运行只经发行 catalog 启动外部进程，下一轮收到持久结果', async () => {

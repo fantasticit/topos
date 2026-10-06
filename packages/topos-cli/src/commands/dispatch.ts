@@ -89,9 +89,6 @@ export const USAGE = `topos ${CLI_VERSION}
                                 简写 cache = 缓存读写两项。**缺省不补零**：
                                 不声明就报错，免得"端点不支持缓存"与
                                 "这次没命中缓存"混成同一个 0。
-  TOPOS_WORK / TOPOS_SUBAGENT / TOPOS_WORKFLOW
-                                可选能力开关，**缺省全开**，设 0 关掉。
-                                关掉工作项会连带关掉流程（流程要落成工作项子树）。
   TOPOS_TEAM=<团队名>           点名才带队；工作区里读不出这个团队即报错，
                                 不静默退回单人会话。
   TOPOS_HOST_ENTRY              后台服务程序文件的完整路径。仅在自定义安装位置、

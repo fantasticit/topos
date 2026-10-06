@@ -13,6 +13,8 @@ const externalDomainTokens = new RegExp(externalDomainToken.source, 'gu');
 const allowedDomainReferences = [
   'commands/config.ts:externalAgent',
   'commands/external-run.ts:@topos/plugin-external-agent',
+  // `run --agent` 的迁移期固定入口仍需要从通用 CLI command 贡献定位 owner。
+  'commands/external-run.ts:external-agent',
   'commands/external-run.ts:externalAgent',
   'commands/external-runtime.ts:@topos/plugin-external-agent',
   'commands/external-runtime.ts:createCliExternalRuntime',

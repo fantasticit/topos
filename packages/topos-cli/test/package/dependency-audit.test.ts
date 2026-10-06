@@ -112,7 +112,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-subagent',
   '@topos/plugin-team',
   '@topos/plugin-external-agent',
-  '@topos/plugin-work',
   'ink',
   'react',
 ];

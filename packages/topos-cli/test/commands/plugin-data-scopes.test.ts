@@ -33,17 +33,18 @@ describe('CLI 插件四层生命周期', () => {
     });
     const session = openSessionContext(workspace, { sessionId: 's1' });
     const registry = createPluginContributionRegistry();
-    const work = { id: '@topos/plugin-work', version: '0.0.1', generation: 1 };
-    const external = { id: '@topos/plugin-external-agent', version: '0.0.1', generation: 1 };
-    registry.register(work, 'provided-slot', '@topos/plugin-work.executors', {
+    const provider = { id: '@fixture/provider', version: '0.0.1', generation: 1 };
+    const consumer = { id: '@fixture/consumer', version: '0.0.1', generation: 1 };
+    const slot = '@fixture/executors';
+    registry.register(provider, 'provided-slot', slot, {
       cardinality: 'many',
       scope: 'run',
     });
-    registry.register(external, 'consumed-slot', '@topos/plugin-work.executors', {
+    registry.register(consumer, 'consumed-slot', slot, {
       provider: true,
     });
     const run = await openCliPluginRunScope(session, 'r1', registry);
-    const lease = run?.extensionSlots.consumers('@topos/plugin-work.executors')[0];
+    const lease = run?.extensionSlots.consumers(slot)[0];
 
     const closingSession = closeCliPluginSessionScope(session);
     await Promise.resolve();
@@ -68,12 +69,13 @@ describe('CLI 插件四层生命周期', () => {
     });
     const session = openSessionContext(workspace, { sessionId: 's1' });
     const registry = createPluginContributionRegistry();
-    const work = { id: '@topos/plugin-work', version: '0.0.1', generation: 1 };
+    const provider = { id: '@fixture/provider', version: '0.0.1', generation: 1 };
+    const slot = '@fixture/executors';
     const disabled = ['@topos/plugin-team', '@topos/plugin-subagent', '@topos/plugin-memory'].map(
       (id) => ({ id, version: '0.0.1', generation: 1 }),
     );
     let opened = 0;
-    registry.register(work, 'provided-slot', '@topos/plugin-work.executors', {
+    registry.register(provider, 'provided-slot', slot, {
       cardinality: 'many',
       scope: 'run',
     });
@@ -84,7 +86,7 @@ describe('CLI 插件四层生命周期', () => {
           return { close: () => undefined };
         },
       });
-      registry.register(plugin, 'consumed-slot', '@topos/plugin-work.executors', {
+      registry.register(plugin, 'consumed-slot', slot, {
         pluginId: plugin.id,
       });
     }
@@ -94,10 +96,10 @@ describe('CLI 插件四层生命周期', () => {
       'r-disabled',
       registry,
       undefined,
-      new Set([work.id]),
+      new Set([provider.id]),
     );
     expect(opened).toBe(0);
-    expect(run?.extensionSlots.consumers('@topos/plugin-work.executors')).toEqual([]);
+    expect(run?.extensionSlots.consumers(slot)).toEqual([]);
 
     await run?.close();
     await closeCliPluginSessionScope(session);
