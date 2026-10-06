@@ -68,9 +68,21 @@ function processCeilingOf(entry: PluginRuntimeCatalogEntry) {
 export function processDeploymentCeilingOf(
   catalog: readonly PluginRuntimeCatalogEntry[],
 ): ProcessDeploymentCeilingV1 {
+  const catalogIdentities = catalog.map((entry) => `${entry.manifest.id}\0${entry.digest}`);
+  if (new Set(catalogIdentities).size !== catalogIdentities.length) {
+    throw new TypeError('process deployment catalog identity 重复，已 fail-closed。');
+  }
+  const executables = catalog.flatMap(processCeilingOf);
+  const ceilingIdentities = executables.map(
+    (entry) =>
+      `${entry.plugin.id}\0${entry.plugin.packageDigest}\0${entry.requestId}\0${entry.executableId}\0${entry.source}`,
+  );
+  if (new Set(ceilingIdentities).size !== ceilingIdentities.length) {
+    throw new TypeError('process ceiling 重复，已 fail-closed。');
+  }
   return Object.freeze({
     version: 1,
-    executables: Object.freeze(catalog.flatMap(processCeilingOf)),
+    executables: Object.freeze(executables),
   });
 }
 

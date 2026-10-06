@@ -111,6 +111,48 @@ describe('bundled plugin catalog', () => {
     expect(catalog.entries[0]?.policy.nativeCapabilityPolicies).toEqual({ process });
   });
 
+  it('发行 ceiling 进入 catalog 时递归快照且不可变', () => {
+    const one = manifest('@scope/process-owner');
+    const process = { version: 1, executables: [{ requestId: 'check' }] };
+    const policy = {
+      version: 1 as const,
+      profiles: {
+        desktop: {
+          plugins: [
+            {
+              package: one.id,
+              trusted: true,
+              removable: false,
+              nativeCapabilities: ['process'],
+              nativeCapabilityPolicies: { process },
+            },
+          ],
+        },
+      },
+    };
+
+    const catalog = generateBundledPluginCatalog(policy, 'desktop', [
+      {
+        manifest: one,
+        packageRoot: 'packages/process-owner',
+        digest: `sha256:${'a'.repeat(64)}`,
+      },
+    ]);
+    process.executables[0]!.requestId = 'mutated-after-generation';
+    const policies = catalog.entries[0]!.policy.nativeCapabilityPolicies!;
+    const catalogProcess = policies.process as {
+      readonly executables: readonly { readonly requestId: string }[];
+    };
+
+    expect(catalogProcess.executables[0]?.requestId).toBe('check');
+    expect([
+      Object.isFrozen(policies),
+      Object.isFrozen(catalogProcess),
+      Object.isFrozen(catalogProcess.executables),
+      Object.isFrozen(catalogProcess.executables[0]),
+    ]).toEqual([true, true, true, true]);
+  });
+
   it('可选依赖缺席时仍生成消费方目录，存在时按提供方优先排序并记录闭包', () => {
     const work = manifest('@topos/plugin-work');
     const memory = manifest('@topos/plugin-memory', [

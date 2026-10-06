@@ -132,6 +132,35 @@ function stringArrayOf(value: unknown, name: string): readonly string[] {
   return Object.freeze(value.map((item, index) => stringOf(item, `${name}[${index}]`)));
 }
 
+function jsonSnapshotOf(value: unknown, name: string): unknown {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+    return value;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : fail(`${name} 必须是有限 JSON 数字。`);
+  }
+  if (Array.isArray(value)) {
+    return Object.freeze(value.map((item, index) => jsonSnapshotOf(item, `${name}[${index}]`)));
+  }
+  const raw = objectOf(value, name);
+  const prototype = Object.getPrototypeOf(raw);
+  if (prototype !== Object.prototype && prototype !== null) {
+    return fail(`${name} 必须是普通 JSON 对象。`);
+  }
+  return Object.freeze(
+    Object.fromEntries(
+      Object.entries(raw).map(([key, item]) => [key, jsonSnapshotOf(item, `${name}.${key}`)]),
+    ),
+  );
+}
+
+function nativeCapabilityPoliciesOf(
+  value: unknown,
+  name: string,
+): Readonly<Record<string, unknown>> {
+  return jsonSnapshotOf(objectOf(value, name), name) as Readonly<Record<string, unknown>>;
+}
+
 function packagePathOf(value: unknown, name: string): string {
   const candidate = stringOf(value, name);
   const segments = candidate.split('/');
@@ -156,9 +185,10 @@ function selectionOf(value: unknown, name: string): PluginDistributionSelection 
     ...(raw.nativeCapabilityPolicies === undefined
       ? {}
       : {
-          nativeCapabilityPolicies: Object.freeze({
-            ...objectOf(raw.nativeCapabilityPolicies, `${name}.nativeCapabilityPolicies`),
-          }),
+          nativeCapabilityPolicies: nativeCapabilityPoliciesOf(
+            raw.nativeCapabilityPolicies,
+            `${name}.nativeCapabilityPolicies`,
+          ),
         }),
   });
 }
@@ -270,7 +300,12 @@ export function generateBundledPluginCatalog(
         nativeCapabilities: selection.nativeCapabilities,
         ...(selection.nativeCapabilityPolicies === undefined
           ? {}
-          : { nativeCapabilityPolicies: selection.nativeCapabilityPolicies }),
+          : {
+              nativeCapabilityPolicies: nativeCapabilityPoliciesOf(
+                selection.nativeCapabilityPolicies,
+                `${manifest.id}.nativeCapabilityPolicies`,
+              ),
+            }),
       }),
       dependencyClosure: dependencyClosureOf(manifest, manifests),
     });
@@ -318,9 +353,10 @@ function catalogPolicyOf(value: unknown, name: string): BundledPluginCatalogEntr
     ...(raw.nativeCapabilityPolicies === undefined
       ? {}
       : {
-          nativeCapabilityPolicies: Object.freeze({
-            ...objectOf(raw.nativeCapabilityPolicies, `${name}.nativeCapabilityPolicies`),
-          }),
+          nativeCapabilityPolicies: nativeCapabilityPoliciesOf(
+            raw.nativeCapabilityPolicies,
+            `${name}.nativeCapabilityPolicies`,
+          ),
         }),
   });
 }

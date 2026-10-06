@@ -12,6 +12,7 @@ import {
 } from '@topos/plugin-runtime';
 
 import { launchHostPluginProcess, revokeHostProcessGrant } from '@/host-process-policy-wire.js';
+import { processDeploymentCeilingOf } from '@/local-process-deployment.js';
 import { createDesktopHost } from '@/main.js';
 import { createProcessGrantLedger } from '@/process-grant-ledger.js';
 
@@ -163,6 +164,40 @@ const draft = {
 };
 
 describe('Host process policy 生产 Wire', () => {
+  it('默认空 ceiling 在 resolver/backend 前 fail-closed', async () => {
+    let resolves = 0;
+    let launches = 0;
+    const currentScope = controlledScope();
+    const host = createDesktopHost(
+      { home: await tempHome(), userId: 'local' },
+      {
+        pluginCatalog: [catalog],
+        processPolicy: {
+          deployment: processDeploymentCeilingOf([catalog]),
+          resolver: {
+            resolve: async () => {
+              resolves += 1;
+              return draft.executable;
+            },
+          },
+          backend: {
+            launch: async () => {
+              launches += 1;
+              return stoppedProcess(async () => undefined);
+            },
+          },
+        },
+      },
+    );
+    await createProcessGrantLedger(host.process.docs).issue(draft, 0);
+
+    await expect(
+      launchHostPluginProcess(host, { plugin, scope: currentScope.scope, launch }),
+    ).resolves.toEqual({ ok: false, code: 'deployment-denied' });
+    expect({ resolves, launches }).toEqual({ resolves: 0, launches: 0 });
+    await host.dispose();
+  });
+
   it('Host 关闭时先排空后台 owner，再 dispose process backend', async () => {
     const events: string[] = [];
     const contributions = createPluginContributionRegistry();
