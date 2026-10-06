@@ -19,6 +19,22 @@
             "/models/profiles"
           ],
           "required": false
+        },
+        {
+          "id": "legacy-memory-settings",
+          "locator": "doc:config.json",
+          "selectors": [
+            "/memoryProposals"
+          ],
+          "required": false
+        },
+        {
+          "id": "memory-owner-settings",
+          "locator": "doc:plugin-settings/memory.json",
+          "selectors": [
+            ""
+          ],
+          "required": false
         }
       ],
       "targets": [
@@ -26,6 +42,12 @@
           "locator": "doc:config.json",
           "selectors": [
             "/models/migrationClaims"
+          ]
+        },
+        {
+          "locator": "doc:plugin-settings/memory.json",
+          "selectors": [
+            ""
           ]
         }
       ]
@@ -153,7 +175,9 @@
         "memory.search",
         "memory.proposals.list",
         "memory.proposals.accept",
-        "memory.proposals.reject"
+        "memory.proposals.reject",
+        "memory.settings.get",
+        "memory.settings.update"
       ],
       "surfaces": [],
       "appActions": [],

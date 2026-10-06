@@ -17,6 +17,7 @@ import {
   type PersistentMemoryScope,
 } from '../index.js';
 import { createFileMemoryMutationCoordinator } from './mutation-coordinator.js';
+import { readMemorySettings, writeMemorySettings } from '../settings.js';
 
 export const MEMORY_CONTROL_METHODS = [
   'memory.list',
@@ -28,6 +29,8 @@ export const MEMORY_CONTROL_METHODS = [
   'memory.proposals.list',
   'memory.proposals.accept',
   'memory.proposals.reject',
+  'memory.settings.get',
+  'memory.settings.update',
 ] as const;
 
 function optionalString(params: Record<string, unknown>, field: string): string | undefined {
@@ -325,6 +328,21 @@ async function handleMemoryControl(
   params: Record<string, unknown>,
 ): Promise<unknown> {
   try {
+    if (method === 'memory.settings.get') {
+      const { process } = runtimeOf(context);
+      const settings = await readMemorySettings(process.docs);
+      return { proposalFormation: settings.proposalFormation };
+    }
+    if (method === 'memory.settings.update') {
+      if (typeof params.proposalFormation !== 'boolean') {
+        throw new ControlError('INVALID_PARAMS', '记忆候选设置格式无效。请重新切换该选项后重试。', {
+          rpcCode: -32602,
+        });
+      }
+      const { process } = runtimeOf(context);
+      const settings = await writeMemorySettings(process.docs, params.proposalFormation);
+      return { proposalFormation: settings.proposalFormation };
+    }
     return method.startsWith('memory.proposals.')
       ? await handleProposal(context, method, params)
       : await handleRecord(context, method, params);

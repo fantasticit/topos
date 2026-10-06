@@ -365,15 +365,17 @@ describe('CLI 插件 runtime Wire', () => {
     await expect(readFile(catalog.runOpened, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('已停用的 Team、Subagent、Memory 在下一次真实 CLI run 不打开 lifecycle 或附件', async () => {
+  it('已停用的插件在下一次真实 CLI run 不打开 lifecycle 或附件', async () => {
     const temp = makeHome();
     roots.push(temp.home);
     const registry = createPluginContributionRegistry();
     let lifecycleOpens = 0;
     let attachments = 0;
-    const disabled = ['@topos/plugin-team', '@topos/plugin-subagent', '@topos/plugin-memory'].map(
-      (id) => ({ id, version: '1.0.0', generation: 1 }),
-    );
+    const disabled = ['@fixture/one', '@fixture/two', '@fixture/three'].map((id) => ({
+      id,
+      version: '1.0.0',
+      generation: 1,
+    }));
     for (const plugin of disabled) {
       registry.register(plugin, 'lifecycle', 'main', {
         openRun: () => {

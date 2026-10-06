@@ -42,6 +42,17 @@ it('记忆把工作项执行器声明为可选依赖，缺席时仍可降级激�
         readonly consumedSlots: readonly { readonly id: string }[];
         readonly runs: readonly { readonly id: string }[];
       };
+      readonly migration: {
+        readonly legacySources: readonly {
+          readonly id: string;
+          readonly locator: string;
+          readonly selectors: readonly string[];
+        }[];
+        readonly targets: readonly {
+          readonly locator: string;
+          readonly selectors: readonly string[];
+        }[];
+      };
     };
   };
 
@@ -59,7 +70,29 @@ it('记忆把工作项执行器声明为可选依赖，缺席时仍可降级激�
     'memory.proposals.list',
     'memory.proposals.accept',
     'memory.proposals.reject',
+    'memory.settings.get',
+    'memory.settings.update',
   ]);
+  expect(manifest.toposPlugin.migration.legacySources).toEqual(
+    expect.arrayContaining([
+      {
+        id: 'legacy-memory-settings',
+        locator: 'doc:config.json',
+        selectors: ['/memoryProposals'],
+        required: false,
+      },
+      {
+        id: 'memory-owner-settings',
+        locator: 'doc:plugin-settings/memory.json',
+        selectors: [''],
+        required: false,
+      },
+    ]),
+  );
+  expect(manifest.toposPlugin.migration.targets).toContainEqual({
+    locator: 'doc:plugin-settings/memory.json',
+    selectors: [''],
+  });
   expect(manifest.toposPlugin.declares.consumedSlots).toEqual([
     { id: '@topos/plugin-work.executors' },
   ]);

@@ -10,15 +10,9 @@ import type { AgentConfig, ToolExtension, WorkspaceContext } from '@topos/core';
 import {
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  type AuxiliaryModelBindingAccess,
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
-
-import {
-  MEMORY_CONFIG_KEY,
-  memoryEmbeddingConfigFor,
-  type EmbeddingProvider,
-  type MemoryConfig,
-} from '@topos/plugin-memory';
 import { TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import {
   assertNoReservedPluginPromptFlags,
@@ -30,13 +24,6 @@ import {
 } from '@topos/plugin-runtime';
 
 import { catalogPluginPromptsOf, type PromptProjection } from './catalog-plugin-contributions.js';
-
-function memoryFactsOf(
-  workspace: WorkspaceContext,
-  embedding: EmbeddingProvider | undefined,
-): MemoryConfig {
-  return memoryConfigOf(workspace, embedding);
-}
 
 function modelExtensionConfig(
   modelPorts: CapabilityModelPorts,
@@ -111,14 +98,7 @@ function catalogPromptFlagsForRun(
 export interface CapabilityModelPorts {
   readonly modelBindings: PluginModelBindingAccess;
   readonly ownerModelBindings?: PluginModelBindingAccess | undefined;
-  readonly embedding?: EmbeddingProvider | undefined;
-}
-
-function memoryConfigOf(
-  workspace: WorkspaceContext,
-  embedding: EmbeddingProvider | undefined,
-): MemoryConfig {
-  return memoryEmbeddingConfigFor(workspace, embedding);
+  readonly auxiliaryBindings?: AuxiliaryModelBindingAccess | undefined;
 }
 
 function materializedCatalogOf(
@@ -158,7 +138,7 @@ function materializedCatalogOf(
  *     的组合，模型会照着说明去调一个不存在的工具。
  */
 export function pluginWiringOf(
-  workspace: WorkspaceContext,
+  _workspace: WorkspaceContext,
   team: TeamRuntimeConfig | undefined,
   /**
    * 这一次可发现的技能名称。**与专家那一栏同一条理由**（列表要 await，本函数是同步的）。
@@ -215,7 +195,6 @@ export function pluginWiringOf(
     enabledPluginIds,
     modelPorts.ownerModelBindings,
   );
-  const memory = memoryFactsOf(workspace, modelPorts.embedding);
   const platformExtensions = {
     /*
      * 成员那一侧同一份（理由见上面子代理那一格）。这个宿主今天没有工作项执行体、
@@ -225,7 +204,6 @@ export function pluginWiringOf(
     ...(team === undefined
       ? {}
       : { [TEAM_CONFIG_KEY]: { ...team, extraWritableRootsByMode: derivedWritableRoots } }),
-    [MEMORY_CONFIG_KEY]: memory,
     /*
      * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
      * 产出交付物是任务的正常组成部分，而资料库不需要任何外部通道

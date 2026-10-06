@@ -11,7 +11,6 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import memoryPlugin from '@test-plugin/memory';
 import subagentPlugin from '@test-plugin/subagent';
 import teamPlugin from '@test-plugin/team';
 import workPlugin from '@test-plugin/work';
@@ -43,7 +42,7 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
 /**
  * 连着调 `count` 次工具再收口。
  *
- * 用 `memory_search` 是刻意的：查不到也是**成功**，于是不会先撞上失败预算
+ * 用 `work_list` 是刻意的：空清单也是**成功**，于是不会先撞上失败预算
  * （那是 12 次，用会失败的工具就测不到轮数了）。
  */
 function busyTransport(count: number): ModelTransport & { readonly requests: TransportRequest[] } {
@@ -56,7 +55,7 @@ function busyTransport(count: number): ModelTransport & { readonly requests: Tra
       requests.push(request);
       yield { type: 'message_start', messageId: `m${String(index)}` };
       if (index < count) {
-        yield { type: 'tool_call_start', callId: `c${String(index)}`, name: 'memory_search' };
+        yield { type: 'tool_call_start', callId: `c${String(index)}`, name: 'work_list' };
         yield {
           type: 'tool_call_input_delta',
           callId: `c${String(index)}`,
@@ -93,7 +92,6 @@ async function driveOnce(
 ): Promise<void> {
   const pluginContributions = await contributionsOf([
     { id: '@topos/plugin-work', module: workPlugin },
-    { id: '@topos/plugin-memory', module: memoryPlugin },
     { id: '@topos/plugin-team', module: teamPlugin },
     ...(withSubagentCatalog ? [{ id: '@topos/plugin-subagent', module: subagentPlugin }] : []),
   ]);
@@ -125,7 +123,6 @@ describe('桌面宿主的缺省装配', () => {
     const request = transport.requests[0];
     const names = (request?.tools ?? []).map((tool) => tool.name);
 
-    expect(names).toContain('memory_write');
     expect(names).toContain('work_create');
     expect(names).not.toContain('subagent_start');
     expect(names).not.toContain('workflow_load');
@@ -144,8 +141,6 @@ describe('桌面宿主的缺省装配', () => {
     expect(names).not.toContain('work_create');
     expect(names).not.toContain('workflow_load');
     expect(names).not.toContain('subagent_start');
-    // 记忆不跟着工作项走——它是独立的一块。
-    expect(names).toContain('memory_write');
   });
 
   it('没点名团队即单人会话：没有黑板', async () => {

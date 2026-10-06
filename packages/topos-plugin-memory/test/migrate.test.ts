@@ -64,3 +64,74 @@ describe('旧记忆模型绑定迁移', () => {
     ).toEqual([]);
   });
 });
+
+describe('旧记忆候选设置迁移', () => {
+  it('仅在 owner 设置缺失时认领旧值', () => {
+    expect(
+      migrate({
+        sources: {
+          'legacy-memory-settings': { '/memoryProposals': true },
+          'memory-owner-settings': {},
+        },
+      }).writes,
+    ).toContainEqual({
+      target: {
+        locator: 'doc:plugin-settings/memory.json',
+        selector: '',
+      },
+      value: { version: 1, proposalFormation: true },
+    });
+    expect(
+      migrate({
+        sources: {
+          'legacy-memory-settings': { '/memoryProposals': true },
+          'memory-owner-settings': {},
+        },
+      }).cleanup,
+    ).toEqual([{ sourceId: 'legacy-memory-settings', selector: '/memoryProposals' }]);
+  });
+
+  it.each([false, 'broken'])('owner 设置已有 %p 时旧值不得覆盖', (current) => {
+    const plan = migrate({
+      sources: {
+        'legacy-memory-settings': { '/memoryProposals': true },
+        'memory-owner-settings': {
+          '': { version: 1, proposalFormation: current },
+        },
+      },
+    });
+    expect(plan.writes).not.toContainEqual(
+      expect.objectContaining({
+        target: expect.objectContaining({
+          locator: 'doc:plugin-settings/memory.json',
+        }),
+      }),
+    );
+    expect(plan.cleanup).toEqual([
+      { sourceId: 'legacy-memory-settings', selector: '/memoryProposals' },
+    ]);
+  });
+
+  it('计划把创建私有目标与 cleanup 交给通用协调器，不伪造旧配置兼容层', () => {
+    const plan = migrate({
+      sources: {
+        'legacy-memory-settings': { '/memoryProposals': false },
+        'memory-owner-settings': {},
+      },
+    });
+
+    expect(plan.writes).toContainEqual({
+      target: { locator: 'doc:plugin-settings/memory.json', selector: '' },
+      value: { version: 1, proposalFormation: false },
+    });
+    expect(plan.writes).not.toContainEqual(
+      expect.objectContaining({
+        target: expect.objectContaining({ locator: 'doc:config.json' }),
+        value: expect.objectContaining({ proposalFormation: expect.anything() }),
+      }),
+    );
+    expect(plan.cleanup).toEqual([
+      { sourceId: 'legacy-memory-settings', selector: '/memoryProposals' },
+    ]);
+  });
+});

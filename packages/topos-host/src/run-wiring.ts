@@ -16,8 +16,6 @@
  * `promptContext` 这四个键**各只由本文件的一个函数产出**，合并发生在函数体内，
  * 一眼看得全。
  */
-import { readFile } from 'node:fs/promises';
-
 import {
   expertsWithPlugins,
   type AgentConfig,
@@ -34,20 +32,9 @@ import {
   PLUGIN_CATALOG_CHANGE_CONFIG_KEY,
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
   PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  type AuxiliaryModelBindingAccess,
   type PluginModelBindingAccess,
 } from '@topos/plugin-node-api';
-import {
-  MEMORY_CONFIG_KEY,
-  MEMORY_EMBEDDING_MODEL_SLOT,
-  MEMORY_ORGANIZER_MODEL_SLOT,
-  MEMORY_ORGANIZER_PROMPT_FILE,
-  createMemoryOrganizer,
-  memoryEmbeddingConfigFor,
-  type EmbeddingProvider,
-  type MemoryConfig,
-  type MemoryOrganizer,
-} from '@topos/plugin-memory';
-import { createNodeMemoryPersistence } from '@topos/plugin-memory/node';
 import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import { withExternalAgent } from './external-agent-wiring.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
@@ -170,7 +157,6 @@ export const DEFAULT_RETRYABLE_FAILURE_BUDGET = 24;
  */
 /** 这一轮开了哪几块，以及带着哪个团队。**判据只此一处**，三个产出都读它。 */
 interface WiringFacts {
-  readonly work: boolean;
   readonly team: TeamRuntimeConfig | undefined;
   /**
    * 团队这一块装不装。**与 `team` 分开是必需的**：管理面要在"还没有团队"的时候
@@ -181,11 +167,11 @@ interface WiringFacts {
   readonly modelBindings: PluginModelBindingAccess;
   /** 仅交给 owner-bound 物化器，不进入共享 AgentConfig。 */
   readonly ownerModelBindings: PluginModelBindingAccess;
+  /** 按已启用 manifest 槽裁剪，只交给对应 owner 的调用面。 */
+  readonly auxiliaryBindings: AuxiliaryModelBindingAccess;
   /** 当前能力裁决允许进入 agent 的插件所有者；不含任何具体插件标识。 */
   readonly enabledPluginIds: ReadonlySet<string>;
   readonly pluginGeneration: PluginContributionGenerationSnapshot;
-  readonly memoryEmbedding: EmbeddingProvider | undefined;
-  readonly memoryOrganizer: MemoryOrganizer | undefined;
   /**
    * 这一次装配面对的那批专家：**工作区 > 用户级 > 包自带 > 内核插件**。
    *
@@ -281,7 +267,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * 分开读取会让同一轮装配落在不同快照上。
    */
   const enabledPluginIds = pluginIdsForEnabledCapabilities(input.host, enabled);
-  const models = await modelResourcesOf(input, enabled, enabledPluginIds);
+  const models = await modelResourcesOf(input, enabledPluginIds);
   const pluginGeneration = capturePluginContributionGenerationSnapshot(
     input.host.pluginContributions,
     enabledPluginIds,
@@ -323,7 +309,6 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     expertPackages: packages,
     ...(summon.ref === undefined ? {} : { selectedExpertPackageId: summon.ref.id }),
     ...(summon.persona === undefined ? {} : { persona: summon.persona }),
-    work: enabled.has('work'),
     /*
      * 团队还多三层：块开着、这次会话真的点了名、**且点的是一个团队**。关掉这一块时
      * 连管理面（`team_create` / `expert_create`）也不装——只关黑板、留着管理面的话，
@@ -362,16 +347,13 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
  */
 async function modelResourcesOf(
   input: WiringInput,
-  enabled: ReadonlySet<string>,
   enabledPluginIds: ReadonlySet<string>,
 ): Promise<{
   readonly modelBindings: PluginModelBindingAccess;
   readonly ownerModelBindings: PluginModelBindingAccess;
-  readonly memoryEmbedding: EmbeddingProvider | undefined;
-  readonly memoryOrganizer: MemoryOrganizer | undefined;
+  readonly auxiliaryBindings: AuxiliaryModelBindingAccess;
 }> {
   const doc = await readModelDoc(input.host.process.docs);
-  const transport = { ...(input.signal === undefined ? {} : { signal: input.signal }) };
   const slots = materializePluginModelBindingSlots(
     input.host.pluginContributions,
     enabledPluginIds,
@@ -381,38 +363,13 @@ async function modelResourcesOf(
   const auxiliaryBindings = createAuxiliaryModelBindingAccess(
     doc,
     auxiliaryModelTransport,
-    new Set(
-      enabled.has('memory')
-        ? [MEMORY_EMBEDDING_MODEL_SLOT.key, MEMORY_ORGANIZER_MODEL_SLOT.key]
-        : [],
-    ),
+    slots.ownerBound,
   );
-  const complete = enabled.has('memory')
-    ? auxiliaryBindings.completePrompt(MEMORY_ORGANIZER_MODEL_SLOT.key)
-    : undefined;
-  return {
-    modelBindings,
-    ownerModelBindings,
-    memoryEmbedding: enabled.has('memory')
-      ? auxiliaryBindings.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key, transport)
-      : undefined,
-    memoryOrganizer:
-      complete === undefined || readDesktopConfig(input.host.process.home).memoryProposals !== true
-        ? undefined
-        : createMemoryOrganizer({
-            instructions: await readFile(MEMORY_ORGANIZER_PROMPT_FILE, 'utf8'),
-            // 候选整理是持久后台工作，必须活过产生它的 RunContext 收尾。
-            complete,
-          }),
-  };
+  return { modelBindings, ownerModelBindings, auxiliaryBindings };
 }
 
 /** 配置口袋：**每个能力块一个键**，键名一律由各包导出，这里不抄字面量。 */
-function extensionsOf(
-  input: WiringInput,
-  facts: WiringFacts,
-  memory: MemoryConfig,
-): Record<string, unknown> {
+function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, unknown> {
   const { workspace, sessionId } = input;
   return {
     [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: createPluginExtensionSlotAccess(
@@ -442,11 +399,6 @@ function extensionsOf(
           },
         }
       : {}),
-    /*
-     * **记忆没有开关**：桌面客户端的用户期待"上次说过的事这次还记得"，那是这个
-     * 宿主的产品形态本身，不是一个可选项。
-     */
-    [MEMORY_CONFIG_KEY]: memory,
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
     [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic?: string) => input.host.emitCatalog(topic) },
@@ -511,16 +463,7 @@ export async function runWiringOf(input: {
   };
   const facts = await wiringFactsOf(wiringInput);
   const pluginGeneration = facts.pluginGeneration;
-  const persistence = createNodeMemoryPersistence(input.run);
-  const memory: MemoryConfig = {
-    repository: persistence.repository,
-    coordinator: persistence.coordinator,
-    ...memoryEmbeddingConfigFor(input.workspace, facts.memoryEmbedding),
-    ...(facts.work && facts.memoryOrganizer !== undefined
-      ? { proposalOrganizer: facts.memoryOrganizer }
-      : {}),
-  };
-  const pluginWiring = await pluginWiringOf(wiringInput, facts, memory, pluginGeneration.registry);
+  const pluginWiring = await pluginWiringOf(wiringInput, facts, pluginGeneration.registry);
   const wiring = await withExternalAgent(input.host, input.run, pluginWiring, input.ask);
   return { wiring, enabledPluginIds: facts.enabledPluginIds, pluginGeneration };
 }
@@ -528,7 +471,6 @@ export async function runWiringOf(input: {
 async function pluginWiringOf(
   input: WiringInput,
   suppliedFacts?: WiringFacts,
-  memory: MemoryConfig = {},
   contributions: PluginContributionRegistry | undefined = input.host.pluginContributions,
 ): Promise<Partial<AgentConfig>> {
   const facts = suppliedFacts ?? (await wiringFactsOf(input));
@@ -553,8 +495,9 @@ async function pluginWiringOf(
         : { selectedExpertPackageId: facts.selectedExpertPackageId }),
     },
     facts.enabledPluginIds,
+    facts.auxiliaryBindings,
   );
-  const platformExtensions = extensionsOf(input, facts, memory);
+  const platformExtensions = extensionsOf(input, facts);
   for (const key of Object.keys(pluginRun.extensions)) {
     if (Object.hasOwn(platformExtensions, key)) {
       throw new Error(`PLUGIN_RUN_EXTENSION_SHADOWS_PLATFORM：${key}`);

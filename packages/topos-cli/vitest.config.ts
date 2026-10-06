@@ -63,8 +63,7 @@ export default defineConfig({
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
       // 随仓预制的专家包：资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
       '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
-      // 插件同理；CLI 只消费 Memory 公共模型端口，不引用其 Node 私有持久层。
-      '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
+      // 插件同理。
       '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
       '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
       '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),

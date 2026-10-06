@@ -197,6 +197,7 @@ async function proposals(host: ToposHost): Promise<readonly { readonly id: strin
 
 describe('Memory 候选任务经 Work owner 的真实运行接线', () => {
   it('主运行关闭后的旧执行失败，由下一轮 recovery 接管并完成同一工作项', async () => {
+    const pluginNotices: string[] = [];
     const organizerEntered = deferred();
     const releaseFirstOrganizer = deferred();
     const firstOrganizerResponded = deferred();
@@ -236,11 +237,18 @@ describe('Memory 候选任务经 Work owner 的真实运行接线', () => {
             'wire-key',
           );
           await assignModel(host, MEMORY_ORGANIZER_MODEL_SLOT.key, 'memory-organizer-wire');
-          await dispatchControl(host, {
+          const settingsReply = await dispatchControl(host, {
             jsonrpc: '2.0',
             id: 'enable-memory-proposals',
-            method: 'desktop.remember-memory-proposals',
-            params: { enabled: true },
+            method: 'plugin.call',
+            params: {
+              pluginId: memoryOwnerId(),
+              method: 'memory.settings.update',
+              params: { proposalFormation: true },
+            },
+          });
+          expect(settingsReply).toMatchObject({
+            result: { proposalFormation: true },
           });
           await openWorkspace(host);
           await host.createSession(SESSION_ID, 'w1');
@@ -266,11 +274,13 @@ describe('Memory 候选任务经 Work owner 的真实运行接线', () => {
             .poll(async () => (await proposals(host)).map((proposal) => proposal.id))
             .toContain(`${String(firstItem?.id)}:0`);
           expect(organizerCalls).toBeGreaterThanOrEqual(2);
+          expect(pluginNotices.filter((line) => line.includes('PLUGIN_LOAD_FAILED'))).toEqual([]);
         },
         {
           transport: transport(),
           pluginCatalog: plugins.host.catalog,
           pluginContributions: plugins.host.registry,
+          onPluginNotice: (line) => pluginNotices.push(line),
         },
       );
     } finally {

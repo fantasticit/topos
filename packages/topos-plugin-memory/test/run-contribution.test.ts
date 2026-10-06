@@ -23,7 +23,9 @@ async function contributionOf(): Promise<PluginRunContribution> {
   return contribution;
 }
 
-const workspace = {} as WorkspaceContext;
+const workspace = {
+  process: { docs: { read: vi.fn(async () => null) } },
+} as unknown as WorkspaceContext;
 const experts = {} as ExpertSource;
 
 describe('Memory 模型上下文运行贡献', () => {

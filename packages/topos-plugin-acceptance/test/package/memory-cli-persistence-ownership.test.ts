@@ -19,11 +19,7 @@ const PRIVATE_PERSISTENCE_IDENTITIES = [
   /topos-plugin-memory\/src\/node/u,
   /\bcreateFileMemoryMutationCoordinator\b/u,
 ];
-const ALLOWED_MEMORY_VALUE_IMPORTS = new Set([
-  'MEMORY_CONFIG_KEY',
-  'MEMORY_EMBEDDING_MODEL_SLOT',
-  'memoryEmbeddingConfigFor',
-]);
+const ALLOWED_MEMORY_VALUE_IMPORTS = new Set<string>();
 
 function textFilesUnder(dir: string): readonly string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -107,13 +103,13 @@ describe('Memory 的 CLI 私有持久化所有权', () => {
           createMemoryRepositoryFor,
         } from '@topos/plugin-memory';`,
       }),
-    ).toEqual(['src/c.ts:createMemoryRepositoryFor']);
+    ).toEqual(['src/c.ts:MEMORY_CONFIG_KEY', 'src/c.ts:createMemoryRepositoryFor']);
     expect(
       disallowedMemoryValueImports({
         path: 'src/d.ts',
         text: "import { MEMORY_CONFIG_KEY, memoryEmbeddingConfigFor } from '@topos/plugin-memory';",
       }),
-    ).toEqual([]);
+    ).toEqual(['src/d.ts:MEMORY_CONFIG_KEY', 'src/d.ts:memoryEmbeddingConfigFor']);
     expect(
       disallowedMemoryValueImports({
         path: 'src/e.ts',

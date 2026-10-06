@@ -121,6 +121,17 @@ function workspaceParam(workspaceId: string): { workspaceId?: string } {
   return workspaceId === '' ? {} : { workspaceId };
 }
 
+function proposalFormationOf(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw malformedReply();
+  }
+  const proposalFormation = (value as { readonly proposalFormation?: unknown }).proposalFormation;
+  if (typeof proposalFormation !== 'boolean') {
+    throw malformedReply();
+  }
+  return proposalFormation;
+}
+
 export async function readMemorySnapshot(
   bridge: HostBridge,
   workspaceId: string,
@@ -144,8 +155,8 @@ export async function readMemorySnapshot(
       : callPluginControl(bridge, 'memory.proposals.list', { workspaceId, status: 'pending' }).then(
           proposalsOf,
         );
-  const settings = bridge.call('desktop.settings');
-  const [userScan, workspaceScan, proposalRecords, desktopSettings] = await Promise.all([
+  const settings = callPluginControl(bridge, 'memory.settings.get').then(proposalFormationOf);
+  const [userScan, workspaceScan, proposalRecords, proposalFormationEnabled] = await Promise.all([
     user,
     workspace,
     proposals,
@@ -157,10 +168,7 @@ export async function readMemorySnapshot(
     recordProblems: [...userScan.problems, ...(workspaceScan?.problems ?? [])],
     proposals: proposalRecords.proposals,
     proposalProblems: proposalRecords.problems,
-    proposalFormationEnabled:
-      typeof desktopSettings === 'object' &&
-      desktopSettings !== null &&
-      (desktopSettings as { memoryProposals?: unknown }).memoryProposals === true,
+    proposalFormationEnabled,
   };
 }
 
@@ -257,5 +265,5 @@ export async function setMemoryProposalFormation(
   bridge: HostBridge,
   enabled: boolean,
 ): Promise<void> {
-  await bridge.call('desktop.remember-memory-proposals', { enabled });
+  await callPluginControl(bridge, 'memory.settings.update', { proposalFormation: enabled });
 }

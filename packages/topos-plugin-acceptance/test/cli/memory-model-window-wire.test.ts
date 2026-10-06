@@ -63,7 +63,7 @@ async function persistedLimitTokens(
   temp: TempHome,
   env: Readonly<Record<string, string>>,
   sessionId: string,
-): Promise<number> {
+): Promise<number | undefined> {
   const runtime = openProcess({ home: temp.home, env });
   try {
     const workspace = await openWorkspace(runtime, {
@@ -82,7 +82,7 @@ async function persistedLimitTokens(
             record.value.type === 'extension' && record.value.extType === MEMORY_CONTEXT_EVENT,
         )?.value;
       if (event?.type !== 'extension' || event.extType !== MEMORY_CONTEXT_EVENT) {
-        throw new Error('持久会话日志中没有 Memory 上下文事件。');
+        return undefined;
       }
       const budget = event.payload.budget;
       if (
@@ -105,7 +105,7 @@ async function persistedLimitTokens(
 async function runWithContextWindow(
   contextWindow: number | undefined,
   contributions: PluginContributionRegistry = plugins.registry,
-): Promise<number> {
+): Promise<number | undefined> {
   const temp = home();
   const sessionId = contextWindow === undefined ? 'memory-window-unknown' : 'memory-window-known';
   const env = temp.env(
@@ -133,7 +133,7 @@ describe('Memory 模型窗口经真实命令行宿主目录接线', () => {
     expect(await runWithContextWindow(undefined)).toBe(1_024);
   });
 
-  it('Memory owner 的 run contribution 缺席时，CLI 不得静态复活 20K 窗口', async () => {
-    expect(await runWithContextWindow(20_000, withoutMemoryRun(plugins.registry))).toBe(1_024);
+  it('Memory owner 的 run contribution 缺席时，CLI 不得静态复活配置或上下文事件', async () => {
+    expect(await runWithContextWindow(20_000, withoutMemoryRun(plugins.registry))).toBeUndefined();
   });
 });

@@ -90,7 +90,6 @@ export interface DesktopConfig {
    */
   readonly autoCompact?: boolean | undefined;
   /** 后台只生成待审核候选；缺省关闭，只有显式 true 才启用。 */
-  readonly memoryProposals?: boolean | undefined;
   /** 锁屏后阻止设备因空闲进入睡眠。缺省关闭，只有显式 true 才启用。 */
   readonly keepAwake?: boolean | undefined;
   /** 关闭主窗口后是否保留后台服务与桌面宠物。 */
@@ -156,7 +155,6 @@ export function readDesktopConfig(home: string): DesktopConfig {
       appearance?: unknown;
       autoCompact?: unknown;
       composerSendShortcut?: unknown;
-      memoryProposals?: unknown;
       keepAwake?: unknown;
       petIndependent?: unknown;
       clientNotifications?: unknown;
@@ -178,9 +176,6 @@ export function readDesktopConfig(home: string): DesktopConfig {
       ...(parsed.composerSendShortcut === 'enter' ||
       parsed.composerSendShortcut === 'modifier-enter'
         ? { composerSendShortcut: parsed.composerSendShortcut }
-        : {}),
-      ...(typeof parsed.memoryProposals === 'boolean'
-        ? { memoryProposals: parsed.memoryProposals }
         : {}),
       ...(typeof parsed.keepAwake === 'boolean' ? { keepAwake: parsed.keepAwake } : {}),
       ...(typeof parsed.petIndependent === 'boolean'

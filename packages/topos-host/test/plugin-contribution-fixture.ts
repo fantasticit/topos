@@ -25,6 +25,9 @@ export async function contributionsOf(
   for (const [index, entry] of plugins.entries()) {
     const manifest = manifestOf(entry.id);
     const identity = { id: entry.id, version: manifest?.version ?? '0.0.1', generation: index + 1 };
+    if (manifest !== undefined) {
+      registry.beginActivation(identity, manifest);
+    }
     const scope = { kind: 'process' as const, id: identity.id, epoch: 1 };
     const registrar: PluginRegistrar = {
       plugin: identity,
@@ -37,6 +40,9 @@ export async function contributionsOf(
       },
     };
     await entry.module.activate(registrar);
+    if (manifest !== undefined) {
+      await registry.completeActivation(identity);
+    }
   }
   return registry;
 }

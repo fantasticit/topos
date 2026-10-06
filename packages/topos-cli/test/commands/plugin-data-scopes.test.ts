@@ -58,7 +58,7 @@ describe('CLI 插件四层生命周期', () => {
     process.dispose();
   });
 
-  it('同一轮启用集合同时裁掉 Team、Subagent、Memory 的 run lifecycle 与 executor slot', async () => {
+  it('同一轮启用集合同时裁掉多个插件的 run lifecycle 与 executor slot', async () => {
     const home = await mkdtemp(path.join(tmpdir(), 'topos-cli-plugin-enabled-'));
     roots.push(home);
     const process = createProcessContext({ home });
@@ -71,9 +71,11 @@ describe('CLI 插件四层生命周期', () => {
     const registry = createPluginContributionRegistry();
     const provider = { id: '@fixture/provider', version: '0.0.1', generation: 1 };
     const slot = '@fixture/executors';
-    const disabled = ['@topos/plugin-team', '@topos/plugin-subagent', '@topos/plugin-memory'].map(
-      (id) => ({ id, version: '0.0.1', generation: 1 }),
-    );
+    const disabled = ['@fixture/one', '@fixture/two', '@fixture/three'].map((id) => ({
+      id,
+      version: '0.0.1',
+      generation: 1,
+    }));
     let opened = 0;
     registry.register(provider, 'provided-slot', slot, {
       cardinality: 'many',

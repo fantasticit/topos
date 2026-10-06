@@ -4,6 +4,10 @@ import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './mode
 
 const SOURCE_ID = 'legacy-model-bindings';
 const PROFILES_SELECTOR = '/models/profiles';
+const LEGACY_SETTINGS_SOURCE_ID = 'legacy-memory-settings';
+const OWNER_SETTINGS_SOURCE_ID = 'memory-owner-settings';
+const LEGACY_PROPOSAL_FORMATION_SELECTOR = '/memoryProposals';
+const OWNER_SETTINGS_LOCATOR = 'doc:plugin-settings/memory.json';
 
 interface ClaimSpec {
   readonly key: string;
@@ -19,8 +23,11 @@ function pointerToken(value: string): string {
   return value.replaceAll('~', '~0').replaceAll('/', '~1');
 }
 
-function selectedOf(input: Parameters<ToposPluginMigrationModule['migrate']>[0]) {
-  const source = input.sources[SOURCE_ID];
+function selectedSourceOf(
+  input: Parameters<ToposPluginMigrationModule['migrate']>[0],
+  sourceId: string,
+) {
+  const source = input.sources[sourceId];
   return typeof source === 'object' && source !== null
     ? (source as Readonly<Record<string, unknown>>)
     : {};
@@ -39,9 +46,9 @@ function isLegacyProfile(profiles: readonly unknown[], profileId: string): boole
 export function migrate(
   input: Parameters<ToposPluginMigrationModule['migrate']>[0],
 ): PluginMigrationPlan {
-  const selected = selectedOf(input);
+  const selected = selectedSourceOf(input, SOURCE_ID);
   const profiles = Array.isArray(selected[PROFILES_SELECTOR]) ? selected[PROFILES_SELECTOR] : [];
-  const writes = CLAIMS.flatMap((claim) => {
+  const modelWrites = CLAIMS.flatMap((claim) => {
     const profileId = selected[`/models/bindings/${claim.key}`];
     if (typeof profileId !== 'string' || !isLegacyProfile(profiles, profileId)) {
       return [];
@@ -60,7 +67,27 @@ export function migrate(
       },
     ];
   });
-  return Object.freeze({ writes: Object.freeze(writes), secretWrites: [], cleanup: [] });
+  const legacySettings = selectedSourceOf(input, LEGACY_SETTINGS_SOURCE_ID);
+  const ownerSettings = selectedSourceOf(input, OWNER_SETTINGS_SOURCE_ID);
+  const legacyProposalFormation = legacySettings[LEGACY_PROPOSAL_FORMATION_SELECTOR];
+  const shouldClaimLegacySetting =
+    !Object.hasOwn(ownerSettings, '') && typeof legacyProposalFormation === 'boolean';
+  const settingsWrites = shouldClaimLegacySetting
+    ? [
+        {
+          target: { locator: OWNER_SETTINGS_LOCATOR, selector: '' },
+          value: { version: 1, proposalFormation: legacyProposalFormation },
+        },
+      ]
+    : [];
+  const cleanup = Object.hasOwn(legacySettings, LEGACY_PROPOSAL_FORMATION_SELECTOR)
+    ? [{ sourceId: LEGACY_SETTINGS_SOURCE_ID, selector: LEGACY_PROPOSAL_FORMATION_SELECTOR }]
+    : [];
+  return Object.freeze({
+    writes: Object.freeze([...modelWrites, ...settingsWrites]),
+    secretWrites: [],
+    cleanup: Object.freeze(cleanup),
+  });
 }
 
 export default { migrate } satisfies ToposPluginMigrationModule;

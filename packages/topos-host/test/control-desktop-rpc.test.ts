@@ -135,17 +135,17 @@ describe('桌面状态经控制面写下去', () => {
     });
   });
 
-  it('发送快捷键与记忆候选整理开关共用桌面配置且互不覆盖', async () => {
+  it('记忆设置不再由桌面专用 RPC 或桌面配置托管', async () => {
     await withHost(async (host, home) => {
       await call(host, 'desktop.remember-composer-shortcut', { shortcut: 'enter' });
-      await call(host, 'desktop.remember-memory-proposals', { enabled: true });
+      const refused = await call(host, 'desktop.remember-memory-proposals', { enabled: true });
 
       const config = readDesktopConfig(home);
-      expect([config.composerSendShortcut, config.memoryProposals]).toEqual(['enter', true]);
+      expect(config.composerSendShortcut).toBe('enter');
+      expect(config).not.toHaveProperty('memoryProposals');
+      expect('error' in refused).toBe(true);
       const loaded = await call(host, 'desktop.settings');
-      expect('result' in loaded ? loaded.result : null).toEqual(
-        expect.objectContaining({ composerSendShortcut: 'enter', memoryProposals: true }),
-      );
+      expect('result' in loaded ? loaded.result : null).not.toHaveProperty('memoryProposals');
     });
   });
 

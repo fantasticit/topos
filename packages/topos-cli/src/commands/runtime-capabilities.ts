@@ -32,7 +32,6 @@ import {
 } from '@topos/core/deploy';
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
-import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
 import {
   capturePluginContributionGenerationSnapshot,
   materializePluginModelBindingSlots,
@@ -58,7 +57,6 @@ import { pluginWiringOf, type CapabilityModelPorts } from './runtime-plugin-wiri
  */
 async function modelPortsOf(
   workspace: WorkspaceContext,
-  signal: AbortSignal,
   contributions: import('@topos/plugin-runtime').PluginContributionRegistry | undefined,
   enabledPluginIds: ReadonlySet<string> | undefined,
 ): Promise<CapabilityModelPorts> {
@@ -77,15 +75,9 @@ async function modelPortsOf(
   const auxiliaryBindings = createAuxiliaryModelBindingAccess(
     models,
     transportFor,
-    new Set([MEMORY_EMBEDDING_MODEL_SLOT.key]),
+    slots.ownerBound,
   );
-  return {
-    modelBindings,
-    ownerModelBindings,
-    embedding: auxiliaryBindings.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key, {
-      signal,
-    }),
-  };
+  return { modelBindings, ownerModelBindings, auxiliaryBindings };
 }
 
 /**
@@ -169,6 +161,7 @@ export async function capabilitiesOf(
     : undefined;
   const platformNeeds = materializePluginRunPlatformNeeds(contributions, enabledPluginIds);
   const delegatedWritableRootsByMode = await derivedWritableRootsOf(workspace, platformNeeds);
+  const modelPorts = await modelPortsOf(workspace, contributions, enabledPluginIds);
   const pluginRun = await materializePluginRunContributions(
     contributions,
     {
@@ -184,6 +177,7 @@ export async function capabilitiesOf(
       delegatedWritableRootsByMode,
     },
     enabledPluginIds,
+    modelPorts.auxiliaryBindings,
   );
   const config: Partial<AgentConfig> = {
     extraTools: [],
@@ -208,7 +202,7 @@ export async function capabilitiesOf(
        * 各插件从通用只读绑定资源解析自己的槽，并从 ToolExtensionContext 取得中止信号；
        * 命令行不构造任何能力专用的模型端口。
        */
-      await modelPortsOf(workspace, run.signal, contributions, enabledPluginIds),
+      modelPorts,
       /*
        * **插件的提示词标志**。它与那批插件的提示词目录同进同出，而目录已经在
        * `openWorkspace` 那一刻拼进 `promptDirs` 了——漏了这一行的现象不是"少一节

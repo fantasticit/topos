@@ -46,18 +46,18 @@ function boundModelDoc() {
 }
 
 describe('Memory 辅助模型经通用绑定访问面装配', () => {
-  it('Host 不绕过通用 access，并保持两个临时槽键各自对应正确能力', () => {
+  it('Host 只把通用 auxiliary access 交给 owner，不再识别 Memory 槽键', () => {
     const wiring = sourceOf('packages', 'topos-host', 'src', 'run-wiring.ts');
 
     expect(wiring).not.toContain('embeddingProviderFor');
     expect(wiring).not.toContain('promptCompletionFor');
-    expect(wiring).toContain('auxiliaryBindings.completePrompt(MEMORY_ORGANIZER_MODEL_SLOT.key)');
-    expect(wiring).toContain(
-      'auxiliaryBindings.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key, transport)',
-    );
+    expect(wiring).not.toContain('MEMORY_EMBEDDING_MODEL_SLOT');
+    expect(wiring).not.toContain('MEMORY_ORGANIZER_MODEL_SLOT');
+    expect(wiring).not.toContain('MEMORY_CONFIG_KEY');
+    expect(wiring).toContain('facts.auxiliaryBindings');
   });
 
-  it('CLI 不绕过通用 access，并只从 Memory 的向量槽取得向量端口', () => {
+  it('CLI 只把通用 auxiliary access 交给 owner，不写 Memory 配置口袋', () => {
     const capabilities = sourceOf(
       'packages',
       'topos-cli',
@@ -68,9 +68,9 @@ describe('Memory 辅助模型经通用绑定访问面装配', () => {
 
     expect(capabilities).not.toContain('embeddingProviderFor');
     expect(capabilities).not.toContain('promptCompletionFor');
-    expect(capabilities).toContain(
-      'auxiliaryBindings.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key, {',
-    );
+    expect(capabilities).not.toContain('MEMORY_EMBEDDING_MODEL_SLOT');
+    expect(capabilities).not.toContain('MEMORY_CONFIG_KEY');
+    expect(capabilities).toContain('modelPorts.auxiliaryBindings');
   });
 
   it('共享 AgentConfig 只能注入 legacy facade，未授权 auxiliary key 不会构造 transport', () => {

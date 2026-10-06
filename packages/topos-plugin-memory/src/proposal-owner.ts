@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 import type { RunContext } from '@topos/core';
 import {
   backgroundServiceContribution,
   runContribution,
+  type PluginRunContext,
   type PluginRunContribution,
 } from '@topos/plugin-node-api';
 
 import { createFileMemoryMutationCoordinator } from './node/mutation-coordinator.js';
+import { memoryEmbeddingConfigFor } from './embedding-cache-pool.js';
+import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
+import { createMemoryOrganizer, MEMORY_ORGANIZER_PROMPT_FILE } from './organizer-model.js';
 import { createMemoryProposalRepository } from './proposals.js';
 import type { MemoryMutationCoordinator } from './repository.js';
 import { MEMORY_MODEL_CONTEXT_KEY } from './run-contribution.js';
@@ -33,6 +38,7 @@ import {
   memoryProposalOwnerCellOf,
   withMemoryProposalOwnerCell,
 } from './proposal-owner-cell.js';
+import { readMemorySettings } from './settings.js';
 
 interface OwnerState {
   readonly lifecycleId: string;
@@ -45,6 +51,49 @@ interface OwnerPersistence {
 }
 
 const canonicalCoordinatorByProcess = new WeakMap<object, MemoryMutationCoordinator>();
+
+async function materializeMemoryRun(
+  states: WeakMap<object, OwnerState>,
+  { auxiliaryModels, model, workspace }: PluginRunContext,
+) {
+  const process = workspace.process;
+  const state = states.get(process);
+  const settings = await readMemorySettings(process.docs);
+  const embedding = auxiliaryModels?.embedding(MEMORY_EMBEDDING_MODEL_SLOT.key);
+  const complete =
+    state !== undefined && states.get(process) === state && settings.proposalFormation === true
+      ? auxiliaryModels?.completePrompt(MEMORY_ORGANIZER_MODEL_SLOT.key)
+      : undefined;
+  const organizer =
+    complete === undefined
+      ? undefined
+      : createMemoryOrganizer({
+          complete,
+          instructions: await readFile(MEMORY_ORGANIZER_PROMPT_FILE, 'utf8'),
+        });
+  const contextWindowTokens = model.contextWindowTokens;
+  const modelContext =
+    typeof contextWindowTokens === 'number' &&
+    Number.isInteger(contextWindowTokens) &&
+    contextWindowTokens > 0
+      ? { contextWindowTokens }
+      : {};
+  return {
+    extensions: withMemoryProposalOwnerCell(
+      {
+        [MEMORY_CONFIG_KEY]: Object.freeze({
+          ...memoryEmbeddingConfigFor(workspace, embedding),
+          ...(organizer !== undefined && states.get(process) === state
+            ? { proposalOrganizer: organizer }
+            : {}),
+        }),
+        [MEMORY_MODEL_CONTEXT_KEY]: Object.freeze(modelContext),
+      },
+      createMemoryProposalOwnerCell(),
+    ),
+    promptFlags: { [MEMORY_PROMPT_FLAG]: true },
+  };
+}
 
 function persistenceFor(run: RunContext, memory: MemoryConfig): OwnerPersistence {
   const bound = memoryRepositoryPersistenceOf(run);
@@ -97,22 +146,8 @@ export function createMemoryProposalOwner(): {
     };
   });
   const run = runContribution({
-    materialize: ({ model }) => {
-      const contextWindowTokens = model.contextWindowTokens;
-      const modelContext =
-        typeof contextWindowTokens === 'number' &&
-        Number.isInteger(contextWindowTokens) &&
-        contextWindowTokens > 0
-          ? { contextWindowTokens }
-          : {};
-      return {
-        extensions: withMemoryProposalOwnerCell(
-          { [MEMORY_MODEL_CONTEXT_KEY]: Object.freeze(modelContext) },
-          createMemoryProposalOwnerCell(),
-        ),
-        promptFlags: { [MEMORY_PROMPT_FLAG]: true },
-      };
-    },
+    auxiliaryModelSlots: [MEMORY_EMBEDDING_MODEL_SLOT.key, MEMORY_ORGANIZER_MODEL_SLOT.key],
+    materialize: (context) => materializeMemoryRun(states, context),
     attach(context) {
       const cell = memoryProposalOwnerCellOf(context.config);
       if (cell === undefined) {

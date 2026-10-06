@@ -59,7 +59,13 @@ describe('设置里的记忆页', () => {
           return [
             {
               id: 'fixture.memory',
-              controls: ['memory.list', 'memory.update', 'memory.history', 'memory.proposals.list'],
+              controls: [
+                'memory.list',
+                'memory.update',
+                'memory.history',
+                'memory.proposals.list',
+                'memory.settings.get',
+              ],
             },
             { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
           ];
@@ -90,6 +96,9 @@ describe('设置里的记忆页', () => {
         }
         if (controlMethod === 'memory.proposals.list') {
           return { proposals: [], problems: [] };
+        }
+        if (controlMethod === 'memory.settings.get') {
+          return { proposalFormation: false };
         }
         if (controlMethod === 'memory.update') {
           return { ...USER_MEMORY, ...controlParams, revision: 2, source: 'user', updatedAt: 3 };

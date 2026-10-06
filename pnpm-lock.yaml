@@ -262,9 +262,6 @@ importers:
       '@topos/plugin-external-agent':
         specifier: workspace:*
         version: link:../topos-plugin-external-agent
-      '@topos/plugin-memory':
-        specifier: workspace:*
-        version: link:../topos-plugin-memory
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api
@@ -717,9 +714,6 @@ importers:
       '@topos/plugin-external-agent':
         specifier: workspace:*
         version: link:../topos-plugin-external-agent
-      '@topos/plugin-memory':
-        specifier: workspace:*
-        version: link:../topos-plugin-memory
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api

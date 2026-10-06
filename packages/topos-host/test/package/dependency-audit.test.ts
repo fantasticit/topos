@@ -87,9 +87,6 @@ const DESKTOP_BLACKLIST = [
  * 用例把它钉住了：**声明了就必须有非测试的消费者**，否则它只是一份铺进产物的死重。
  */
 /**
- * - `@topos/plugin-memory`：仍由宿主静态装配的能力；Context 已只经统一运行时进入。
- */
-/**
  * - `@topos/experts`：随仓预制的专家与专家团（资产 + 一个读取函数）。**是依赖不是
  *   插件**——它一行运行时代码都不注册，`build-sidecar.mjs` 照着这份清单铺产物，
  *   漏铺的现象是「专家清单里少了 27 个人」而没有任何一处报错。
@@ -101,7 +98,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-artifact',
   // 组合根只读取清单契约，不读取具体插件实现。
   '@topos/plugin-contract',
-  '@topos/plugin-memory',
   // 组合根读取统一目录与贡献表，不从这里感知具体插件清单。
   '@topos/plugin-runtime',
   // 所有受信插件共用的平台运行资源协议；不是某个插件的实现。

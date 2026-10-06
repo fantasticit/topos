@@ -49,6 +49,71 @@ async function expectControlError(
 }
 
 describe('记忆插件控制面', () => {
+  it('设置缺省关闭，且只在当前 home 的 owner 文档中往返', async () => {
+    fixture = await makeAgentFixture();
+    const context = contextOf(fixture);
+
+    await expect(call(context, 'memory.settings.get', {})).resolves.toEqual({
+      proposalFormation: false,
+    });
+    await fixture.runtime.docs.write('plugin-settings/memory.json', '{');
+    await expect(call(context, 'memory.settings.get', {})).resolves.toEqual({
+      proposalFormation: false,
+    });
+    await expect(
+      call(context, 'memory.settings.update', { proposalFormation: true }),
+    ).resolves.toEqual({ proposalFormation: true });
+    await expect(call(context, 'memory.settings.get', {})).resolves.toEqual({
+      proposalFormation: true,
+    });
+    await expect(
+      call(context, 'memory.settings.update', { proposalFormation: false }),
+    ).resolves.toEqual({ proposalFormation: false });
+
+    const isolated = await makeAgentFixture();
+    try {
+      await expect(call(contextOf(isolated), 'memory.settings.get', {})).resolves.toEqual({
+        proposalFormation: false,
+      });
+    } finally {
+      await isolated.cleanup();
+    }
+  });
+
+  it('设置文档坏值 fail closed，更新参数也必须是布尔值', async () => {
+    fixture = await makeAgentFixture();
+    const context = contextOf(fixture);
+    await fixture.runtime.docs.write(
+      'plugin-settings/memory.json',
+      JSON.stringify({ version: 1, proposalFormation: 'yes' }),
+    );
+
+    await expect(call(context, 'memory.settings.get', {})).resolves.toEqual({
+      proposalFormation: false,
+    });
+    await expect(
+      call(context, 'memory.settings.update', { proposalFormation: 'yes' }),
+    ).rejects.toMatchObject({
+      code: 'INVALID_PARAMS',
+      rpcCode: -32602,
+      message: '记忆候选设置格式无效。请重新切换该选项后重试。',
+    });
+  });
+
+  it('更新私有设置不会读改写平台配置', async () => {
+    fixture = await makeAgentFixture();
+    const context = contextOf(fixture);
+    const platformConfig = JSON.stringify({ preserved: { value: 7 } });
+    await fixture.runtime.docs.write('config.json', platformConfig);
+
+    await call(context, 'memory.settings.update', { proposalFormation: true });
+
+    await expect(fixture.runtime.docs.read('config.json')).resolves.toBe(platformConfig);
+    await expect(fixture.runtime.docs.read('plugin-settings/memory.json')).resolves.toContain(
+      '"proposalFormation": true',
+    );
+  });
+
   it('在用户与工作区 scope 完成 CRUD、检索和历史，并保留修订 CAS 错误', async () => {
     fixture = await makeAgentFixture();
     const context = contextOf(fixture);

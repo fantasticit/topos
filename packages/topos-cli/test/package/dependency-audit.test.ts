@@ -94,7 +94,6 @@ const APP_FRAMEWORK_BLACKLIST = [
  * - `ink`：**渲染库**（design D2.5）。它提供的是 flexbox 布局与声明式重绘，
  *   不规定应用怎么组织、不接管命令分发，换掉它只需重写 `src/render/`。
  * - `react`：ink 的宿主运行时。它随 ink 一同进来，不是独立的技术选择。
- * - `@topos/plugin-memory`：仍有组合根静态装配待迁；Context 已只经统一运行时进入。
  */
 const RUNTIME_ALLOWLIST = [
   '@topos/core',
@@ -104,7 +103,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/experts',
   '@topos/plugin-contract',
   '@topos/plugin-artifact',
-  '@topos/plugin-memory',
   // 组合根只依赖统一插件运行时，不读取任何具体插件实现。
   '@topos/plugin-runtime',
   // 所有受信插件共用的平台运行资源协议；不是某个插件的实现。

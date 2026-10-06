@@ -11,10 +11,12 @@ import {
 import { WORK_CONFIG_KEY, createWorkStoreFor } from '@topos/plugin-work';
 
 import { MEMORY_PROPOSAL_ASSIGNEE_KIND } from '@/organizer.js';
+import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from '@/model-slots.js';
 import { createMemoryProposalOwner } from '@/proposal-owner.js';
 import { memoryProposalOwnerCellOf } from '@/proposal-owner-cell.js';
 import { memoryProposalWorkExecutorProvider } from '@/proposal-work-provider.js';
 import { MEMORY_CONFIG_KEY, type MemoryConfig } from '@/runtime.js';
+import { MEMORY_SETTINGS_KEY, writeMemorySettings } from '@/settings.js';
 
 import { dropHome, makeHome } from './support/composition.js';
 
@@ -85,6 +87,133 @@ function deferred(): { readonly promise: Promise<void>; readonly resolve: () => 
 }
 
 describe('Memory proposal owner', () => {
+  it('物化时由 owner 解释双槽：embedding 始终可选，organizer 缺省关闭', async () => {
+    const fixture = await runFixture('owner-model-slots-default');
+    const owner = createMemoryProposalOwner();
+    const embedding = { id: 'embedding', embed: vi.fn(async () => [[1]]) };
+    const auxiliaryModels = {
+      embedding: vi.fn(() => embedding),
+      completePrompt: vi.fn(() => vi.fn(async () => '[]')),
+    };
+
+    const materialized = await owner.run.materialize({
+      workspace: fixture.run.session.workspace,
+      auxiliaryModels,
+      model: { contextWindowTokens: 8192 },
+      policy: {},
+      experts: {} as never,
+      expertPackages: [],
+    });
+    const memory = materialized.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig | undefined;
+
+    expect(auxiliaryModels.embedding).toHaveBeenCalledWith(MEMORY_EMBEDDING_MODEL_SLOT.key);
+    expect(auxiliaryModels.completePrompt).not.toHaveBeenCalled();
+    expect(memory?.embedding).toBe(embedding);
+    expect(memory?.embeddingCache).toBeDefined();
+    expect(memory?.proposalOrganizer).toBeUndefined();
+  });
+
+  it('只有后台服务、私有开关和 organizer 槽同时存在才启用整理', async () => {
+    const fixture = await runFixture('owner-model-slots-enabled');
+    const owner = createMemoryProposalOwner();
+    const background = await owner.background.start({
+      home: fixture.home,
+      runtime: fixture.process,
+    });
+    await writeMemorySettings(fixture.process.docs, true);
+    const complete = vi.fn(async () => '[]');
+    const auxiliaryModels = {
+      embedding: vi.fn(() => undefined),
+      completePrompt: vi.fn(() => complete),
+    };
+
+    const materialized = await owner.run.materialize({
+      workspace: fixture.run.session.workspace,
+      auxiliaryModels,
+      model: {},
+      policy: {},
+      experts: {} as never,
+      expertPackages: [],
+    });
+    const memory = materialized.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig | undefined;
+
+    expect(auxiliaryModels.completePrompt).toHaveBeenCalledWith(MEMORY_ORGANIZER_MODEL_SLOT.key);
+    await expect(
+      memory?.proposalOrganizer?.organize({
+        userText: 'u',
+        assistantText: 'a',
+        relatedMemories: [],
+        source: {
+          sessionId: 's',
+          runId: 'r',
+          fromSeq: 1,
+          toSeq: 2,
+          promptVersion: 'v',
+        },
+      }),
+    ).resolves.toEqual([]);
+    expect(complete).toHaveBeenCalledOnce();
+    await background.close();
+  });
+
+  it('CLI 形态没有后台服务时，即使设置开启也不取 organizer 槽', async () => {
+    const fixture = await runFixture('owner-without-background');
+    const owner = createMemoryProposalOwner();
+    await writeMemorySettings(fixture.process.docs, true);
+    const completePrompt = vi.fn(() => vi.fn(async () => '[]'));
+
+    const materialized = await owner.run.materialize({
+      workspace: fixture.run.session.workspace,
+      auxiliaryModels: { embedding: () => undefined, completePrompt },
+      model: {},
+      policy: {},
+      experts: {} as never,
+      expertPackages: [],
+    });
+    const memory = materialized.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig | undefined;
+
+    expect(completePrompt).not.toHaveBeenCalled();
+    expect(memory?.proposalOrganizer).toBeUndefined();
+  });
+
+  it('设置读取跨 await 期间后台被撤销，旧 generation 不得重新挂回 organizer', async () => {
+    const fixture = await runFixture('owner-revoked-during-materialize');
+    const owner = createMemoryProposalOwner();
+    const background = await owner.background.start({
+      home: fixture.home,
+      runtime: fixture.process,
+    });
+    await writeMemorySettings(fixture.process.docs, true);
+    const originalRead = fixture.process.docs.read.bind(fixture.process.docs);
+    const entered = deferred();
+    const release = deferred();
+    fixture.process.docs.read = async (key) => {
+      if (key === MEMORY_SETTINGS_KEY) {
+        entered.resolve();
+        await release.promise;
+      }
+      return originalRead(key);
+    };
+    const completePrompt = vi.fn(() => vi.fn(async () => '[]'));
+    const pending = owner.run.materialize({
+      workspace: fixture.run.session.workspace,
+      auxiliaryModels: { embedding: () => undefined, completePrompt },
+      model: {},
+      policy: {},
+      experts: {} as never,
+      expertPackages: [],
+    });
+
+    await entered.promise;
+    await background.close();
+    release.resolve();
+    const materialized = await pending;
+    const memory = materialized.extensions?.[MEMORY_CONFIG_KEY] as MemoryConfig | undefined;
+
+    expect(completePrompt).not.toHaveBeenCalled();
+    expect(memory?.proposalOrganizer).toBeUndefined();
+  });
+
   it('缺省持久层由 owner 建立，并把同一份仓储与协调器写回最终配置', async () => {
     const fixture = await runFixture('owner-persistence');
     const owner = createMemoryProposalOwner();

@@ -28,6 +28,8 @@ describe('记忆插件入口', () => {
       ['control', 'memory.proposals.list'],
       ['control', 'memory.proposals.accept'],
       ['control', 'memory.proposals.reject'],
+      ['control', 'memory.settings.get'],
+      ['control', 'memory.settings.update'],
     ]);
     const context = register.mock.calls.find(
       (call) => call[0] === 'event' && call[1] === 'topos.memory.context',
