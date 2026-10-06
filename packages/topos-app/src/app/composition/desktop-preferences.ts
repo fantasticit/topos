@@ -30,7 +30,6 @@ export function desktopPreferencePortsOf(
   readonly desktopPetEnabled: boolean;
   readonly onSaveKeepAwake?: (enabled: boolean) => Promise<void>;
   readonly onSaveClientNotifications?: (enabled: boolean) => Promise<void>;
-  readonly onSavePetIndependent?: (enabled: boolean) => Promise<void>;
 } {
   const desktopPetEnabled = capabilities.some(
     (capability) => capability.id === 'desktop-pet' && capability.enabled,
@@ -45,20 +44,6 @@ export function desktopPreferencePortsOf(
       await rememberDesktopPreference(bridge, 'client-notifications', enabled);
       dispatch({ type: 'hydrate', clientNotifications: enabled });
     },
-    ...(canControlDesktopSystem(window)
-      ? {
-          onSavePetIndependent: async (enabled: boolean) => {
-            await setDesktopPetIndependent(window, enabled);
-            try {
-              await rememberDesktopPreference(bridge, 'pet-independent', enabled);
-            } catch (error) {
-              await setDesktopPetIndependent(window, !enabled).catch(() => undefined);
-              throw error;
-            }
-            dispatch({ type: 'hydrate', petIndependent: enabled });
-          },
-        }
-      : {}),
   };
 }
 
