@@ -14,6 +14,20 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { createAppearanceFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
+  it('不把宿主遗留外观里的越界数值消费为有效桌宠缩放', async () => {
+    const host = createAppearanceFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) =>
+      method === 'desktop.settings' ? { appearance: { petScale: 4.01 } } : original(method, params);
+    let state = initialState();
+
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.petScale).toBe(1);
+  });
+
   it('不把宿主返回的视频动作包误接成图集宠物', async () => {
     const host = createAppearanceFakeHost();
     const original = host.call.bind(host);

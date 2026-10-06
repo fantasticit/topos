@@ -23,10 +23,7 @@ export function appearancePatchOf(params: Record<string, unknown>): DesktopAppea
     ...text('selectedPetId'),
     ...number('typeSize'),
     ...number('codeSize'),
-    ...(typeof params.petScale === 'number' &&
-    Number.isFinite(params.petScale) &&
-    params.petScale >= 0.7 &&
-    params.petScale <= 4
+    ...(typeof params.petScale === 'number' && Number.isFinite(params.petScale)
       ? { petScale: params.petScale }
       : {}),
     ...(typeof params.fontSmoothing === 'boolean' ? { fontSmoothing: params.fontSmoothing } : {}),

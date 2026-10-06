@@ -76,4 +76,16 @@ describe('桌面端设置', () => {
       }
     });
   });
+
+  it('遗留外观只把桌宠缩放当作不透明有限数值保存', async () => {
+    await withHost(async (host, home) => {
+      await host.rememberAppearance({ petScale: 4.01 });
+      const again = new ToposHost({ home, homedir: home, env: {} });
+      try {
+        expect((await again.desktopSettings()).appearance?.petScale).toBe(4.01);
+      } finally {
+        again.dispose();
+      }
+    });
+  });
 });

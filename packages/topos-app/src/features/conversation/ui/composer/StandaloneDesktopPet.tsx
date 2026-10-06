@@ -13,18 +13,15 @@ import {
 } from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
-import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
+import {
+  standalonePetContentSize,
+  type DesktopPetSnapshot,
+} from '@topos/plugin-desktop-pet/browser';
 import styles from './standalone-desktop-pet.module.css';
 
 const TOOLBAR_TIMEOUT_MS = 4_000;
 
-export interface StandaloneDesktopPetSnapshot {
-  readonly visible: boolean;
-  readonly selectedPetId: string;
-  readonly petScale: number;
-  readonly phase: 'idle' | 'queued' | 'running' | 'needs-input' | 'error' | undefined;
-  readonly pet?: AnimatedDesktopPet | undefined;
-}
+export type StandaloneDesktopPetSnapshot = DesktopPetSnapshot;
 
 interface StandaloneDesktopPetProps {
   readonly initialSnapshot: StandaloneDesktopPetSnapshot;

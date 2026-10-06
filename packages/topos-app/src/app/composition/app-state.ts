@@ -11,7 +11,7 @@ import {
 import { readStandalonePetSnapshot } from '@/platform/desktop/standalone-pet-window.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
-import { clampDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
+import { clampDesktopPetScale } from '@topos/plugin-desktop-pet/browser';
 import type { SandboxChoice } from '../../shared/lib/slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from '../../shared/theme/skin.js';
 import type { MainRoute } from '../routing/nav.js';

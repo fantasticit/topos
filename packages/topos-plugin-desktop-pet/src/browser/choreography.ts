@@ -68,6 +68,41 @@ export function petKeyframeSequence(
 
 export type PetPhase = 'idle' | 'queued' | 'running' | 'needs-input' | 'error';
 
+export type PetTaskVisualState = 'idle' | 'working' | 'attention' | 'error';
+
+const PET_PHASE_LABELS: Readonly<Record<PetPhase | 'none', string>> = {
+  none: '随时待命',
+  idle: '随时待命',
+  queued: '任务正在排队',
+  running: '正在处理任务',
+  'needs-input': '正在等您确认',
+  error: '任务遇到问题',
+};
+
+export function petPhaseOf(value: unknown): PetPhase | undefined {
+  return value === 'idle' ||
+    value === 'queued' ||
+    value === 'running' ||
+    value === 'needs-input' ||
+    value === 'error'
+    ? value
+    : undefined;
+}
+
+export function petTaskVisualStateOf(phase: PetPhase | undefined): PetTaskVisualState {
+  if (phase === 'running' || phase === 'queued') {
+    return 'working';
+  }
+  if (phase === 'needs-input') {
+    return 'attention';
+  }
+  return phase === 'error' ? 'error' : 'idle';
+}
+
+export function petPhaseLabelOf(phase: PetPhase | undefined): string {
+  return PET_PHASE_LABELS[phase ?? 'none'];
+}
+
 export interface PetStatusClip {
   readonly clip: PetClipId;
   readonly loop: boolean;

@@ -2,32 +2,22 @@ import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState, type CSSProperties } from 'react';
 
-import { DESKTOP_PETS } from '../browser.js';
+import { DESKTOP_PETS, petPhaseOf, petStatusClip, type PetPhase } from '../browser.js';
 import type { DesktopPetPreferences } from '../preferences.js';
 import { readPreferences } from './model.js';
 import './surface.css';
 
-function phaseOf(value: unknown): string {
-  return typeof value === 'object' &&
-    value !== null &&
-    typeof (value as { phase?: unknown }).phase === 'string'
-    ? String((value as { phase: string }).phase)
-    : 'idle';
-}
-
-function actionIdOf(phase: string): 'working' | 'failed' | 'waiting' | 'idle' {
-  if (phase === 'running') {
-    return 'working';
-  }
-  if (phase === 'error') {
-    return 'failed';
-  }
-  return phase === 'needs-input' ? 'waiting' : 'idle';
+function phaseOf(value: unknown): PetPhase | undefined {
+  const phase =
+    typeof value === 'object' && value !== null
+      ? (value as { readonly phase?: unknown }).phase
+      : undefined;
+  return petPhaseOf(phase);
 }
 
 function ComposerPet(props: { readonly client: PluginSurfaceClient }) {
   const [preferences, setPreferences] = useState<DesktopPetPreferences | null>(null);
-  const [phase, setPhase] = useState('idle');
+  const [phase, setPhase] = useState<PetPhase | undefined>('idle');
   useEffect(() => {
     let disposed = false;
     const refresh = () =>
@@ -52,14 +42,14 @@ function ComposerPet(props: { readonly client: PluginSurfaceClient }) {
   }
   const pet =
     DESKTOP_PETS.find((item) => item.id === preferences.selectedPetId) ?? DESKTOP_PETS[0]!;
-  const actionId = actionIdOf(phase);
+  const actionId = petStatusClip(phase)?.clip ?? 'idle';
   const action = pet.motion.actions.find((item) => item.id === actionId) ?? pet.motion.actions[0]!;
   return (
     <button
       type="button"
       className="composer-pet"
       title={pet.name}
-      data-phase={phase}
+      data-phase={phase ?? 'idle'}
       style={
         {
           '--pet-scale': String(preferences.scale),

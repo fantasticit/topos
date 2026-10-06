@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { DESKTOP_PET_CELL_WIDTH } from './browser/scale.js';
 import { expectDecodableWebp, expectWebpSize } from './pet-media-validation.js';
 
 export const PET_ATLAS_COLUMNS = 8;
 export const PET_ATLAS_ROWS = 11;
-export const PET_CELL_WIDTH = 192;
+export const PET_CELL_WIDTH = DESKTOP_PET_CELL_WIDTH;
 export const PET_CELL_HEIGHT = 208;
 export const PET_ATLAS_WIDTH = PET_ATLAS_COLUMNS * PET_CELL_WIDTH;
 export const PET_ATLAS_HEIGHT = PET_ATLAS_ROWS * PET_CELL_HEIGHT;
@@ -101,7 +102,7 @@ export interface StoredDesktopPet {
   readonly origin: 'user';
   readonly columns: 8;
   readonly rows: 11;
-  readonly cellWidth: 192;
+  readonly cellWidth: typeof PET_CELL_WIDTH;
   readonly cellHeight: 208;
   readonly spritesheet: string;
   readonly motion: StoredPetMotion;
@@ -146,7 +147,7 @@ export function petManifestProblem(value: unknown): string | undefined {
     return '预览图集必须为 8 列 × 11 行。';
   }
   if (row.cellWidth !== PET_CELL_WIDTH || row.cellHeight !== PET_CELL_HEIGHT) {
-    return '预览图集每格必须为 192×208。';
+    return `预览图集每格必须为 ${String(PET_CELL_WIDTH)}×${String(PET_CELL_HEIGHT)}。`;
   }
   return undefined;
 }
@@ -226,7 +227,7 @@ export function motionManifestProblem(value: unknown): string | undefined {
     return 'motion.json 必须使用 topos-webgl。';
   }
   if (row.cellWidth !== PET_CELL_WIDTH || row.cellHeight !== PET_CELL_HEIGHT) {
-    return '动作逻辑格必须为 192×208。';
+    return `动作逻辑格必须为 ${String(PET_CELL_WIDTH)}×${String(PET_CELL_HEIGHT)}。`;
   }
   if (!positiveInteger(row.pixelRatio) || row.pixelRatio > 4) {
     return 'pixelRatio 必须是 1–4 的整数。';
@@ -261,7 +262,7 @@ function manifestOf(value: unknown, id?: string): Omit<StoredDesktopPet, 'sprite
     origin: 'user',
     columns: 8,
     rows: 11,
-    cellWidth: 192,
+    cellWidth: PET_CELL_WIDTH,
     cellHeight: 208,
   };
 }

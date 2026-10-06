@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
+import { isDesktopPetScale } from '@topos/plugin-desktop-pet/browser';
 import type { ColorScheme } from '@/shared/theme/theme.js';
 
 /**

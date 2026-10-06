@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import { DESKTOP_PET_INSTALL_TOOL_NAME } from '@topos/plugin-desktop-pet';
+import { DESKTOP_PET_INSTALL_TOOL_NAME, DESKTOP_PET_PLUGIN_ID } from '@topos/plugin-desktop-pet';
 
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { dispatchControl } from '@/control.js';
+import type { ToposHost } from '@/host.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
 import {
@@ -68,7 +69,71 @@ async function toolNames(disabled: boolean): Promise<readonly string[]> {
   return (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
 }
 
+function preferencesCall(
+  host: ToposHost,
+  method: 'desktop-pet.preferences.read' | 'desktop-pet.preferences.write',
+  params: Record<string, unknown> = {},
+) {
+  return dispatchControl(host, {
+    jsonrpc: '2.0',
+    id: method,
+    method: 'plugin.call',
+    params: { pluginId: DESKTOP_PET_PLUGIN_ID, method, params },
+  });
+}
+
 describe('桌面宠物插件经通用宿主边界接线', () => {
+  it('偏好控制面只随真实目录 owner 存在，并在 owner 撤销后立即退出', async () => {
+    const lifecycle = await startOfficialPluginRuntimeFixture(
+      new Set(['@topos/plugin-desktop-pet']),
+    );
+    try {
+      await withHost(
+        async (host) => {
+          expect(await preferencesCall(host, 'desktop-pet.preferences.read')).toMatchObject({
+            error: { data: { code: 'PLUGIN_NOT_FOUND' } },
+          });
+        },
+        { pluginCatalog: [], pluginContributions: lifecycle.host.registry },
+      );
+
+      await withHost(
+        async (host) => {
+          expect(
+            await preferencesCall(host, 'desktop-pet.preferences.write', {
+              visible: true,
+              independent: false,
+              selectedPetId: 'mai-senpai',
+              scale: 4.01,
+            }),
+          ).toMatchObject({ error: { code: -32000 } });
+          expect(
+            await preferencesCall(host, 'desktop-pet.preferences.write', {
+              visible: true,
+              independent: false,
+              selectedPetId: 'mai-senpai',
+              scale: 4,
+            }),
+          ).toMatchObject({ result: { scale: 4 } });
+          expect(await preferencesCall(host, 'desktop-pet.preferences.read')).toMatchObject({
+            result: { scale: 4 },
+          });
+
+          await lifecycle.host.revoke();
+          expect(await preferencesCall(host, 'desktop-pet.preferences.read')).toMatchObject({
+            error: { data: { code: 'PLUGIN_DISABLED' } },
+          });
+        },
+        {
+          pluginCatalog: lifecycle.host.catalog,
+          pluginContributions: lifecycle.host.registry,
+        },
+      );
+    } finally {
+      await lifecycle.dispose();
+    }
+  });
+
   it('目录只经真实 plugin.call 提供且 Host 不再暴露旧路由', async () => {
     const owner = plugins.host.catalog.find((entry) =>
       entry.manifest.declares.controls.includes('desktop-pet.pets.list'),

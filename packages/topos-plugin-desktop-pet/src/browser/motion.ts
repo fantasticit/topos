@@ -1,3 +1,5 @@
+import { DESKTOP_PET_CELL_WIDTH } from './scale.js';
+
 export const DESKTOP_PET_ACTION_IDS = [
   'idle',
   'run-right',
@@ -26,7 +28,7 @@ export interface DesktopPetMotionAction {
 
 export interface DesktopPetMotionProfile {
   readonly renderer: 'topos-webgl';
-  readonly cellWidth: 192;
+  readonly cellWidth: typeof DESKTOP_PET_CELL_WIDTH;
   readonly cellHeight: 208;
   readonly pixelRatio: number;
   readonly actions: readonly DesktopPetMotionAction[];
@@ -140,7 +142,7 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
   if (
     hasVersionField(profile) ||
     profile.renderer !== 'topos-webgl' ||
-    profile.cellWidth !== 192 ||
+    profile.cellWidth !== DESKTOP_PET_CELL_WIDTH ||
     profile.cellHeight !== 208 ||
     !positiveInteger(profile.pixelRatio) ||
     Number(profile.pixelRatio) > 4 ||
@@ -155,7 +157,7 @@ export function desktopPetMotionProfileOf(value: unknown): DesktopPetMotionProfi
   }
   return {
     renderer: 'topos-webgl',
-    cellWidth: 192,
+    cellWidth: DESKTOP_PET_CELL_WIDTH,
     cellHeight: 208,
     pixelRatio: Number(profile.pixelRatio),
     actions: actions as DesktopPetMotionAction[],

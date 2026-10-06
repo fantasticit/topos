@@ -2,7 +2,7 @@ import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui
 import { createRoot } from 'react-dom/client';
 import { useEffect, useState } from 'react';
 
-import { DESKTOP_PETS } from '../browser.js';
+import { DESKTOP_PETS, DESKTOP_PET_SCALE_MAX, DESKTOP_PET_SCALE_MIN } from '../browser.js';
 import type { DesktopPetPreferences } from '../preferences.js';
 import { messageOf, readPreferences, savePreferences } from './model.js';
 import './surface.css';
@@ -74,8 +74,8 @@ function PetSettings(props: { readonly client: PluginSurfaceClient }) {
         <input
           type="range"
           aria-label="桌面宠物大小"
-          min="70"
-          max="400"
+          min={DESKTOP_PET_SCALE_MIN * 100}
+          max={DESKTOP_PET_SCALE_MAX * 100}
           step="10"
           value={preferences.scale * 100}
           onChange={(event) => update({ scale: Number(event.target.value) / 100 })}

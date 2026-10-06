@@ -1,4 +1,9 @@
-import { DESKTOP_PET_ACTION_IDS, type DesktopPetMotionProfile } from './motion.js';
+import {
+  DESKTOP_PET_ACTION_IDS,
+  desktopPetMotionProfileOf,
+  type DesktopPetMotionProfile,
+} from './motion.js';
+import { DESKTOP_PET_CELL_WIDTH } from './scale.js';
 import { petVideoProfileOf, type DesktopPetVideoProfile } from './video.js';
 
 declare global {
@@ -99,7 +104,7 @@ function optionalPetAsset(suffix: string): string | undefined {
 function builtInMotion(id: string, pixelRatio: number): DesktopPetMotionProfile {
   return {
     renderer: 'topos-webgl',
-    cellWidth: 192,
+    cellWidth: DESKTOP_PET_CELL_WIDTH,
     cellHeight: 208,
     pixelRatio,
     actions: DESKTOP_PET_ACTION_IDS.map((actionId, row) => ({
@@ -130,7 +135,7 @@ export interface AnimatedDesktopPet {
   readonly origin: 'builtin' | 'user';
   readonly columns: 8;
   readonly rows: 11;
-  readonly cellWidth: 192;
+  readonly cellWidth: typeof DESKTOP_PET_CELL_WIDTH;
   readonly cellHeight: 208;
   readonly spritesheet: string;
   readonly hdSpritesheet?: string | undefined;
@@ -146,6 +151,52 @@ export interface InstalledDesktopPet extends AnimatedDesktopPet {
 
 export type DesktopPetChoice = AnimatedDesktopPet;
 
+function hasPetVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return false;
+  }
+  seen.add(value);
+  if (
+    !Array.isArray(value) &&
+    (Object.hasOwn(value, 'version') ||
+      Object.hasOwn(value, 'schemaVersion') ||
+      Object.hasOwn(value, 'spriteVersionNumber'))
+  ) {
+    return true;
+  }
+  return Object.values(value).some((one) => hasPetVersionField(one, seen));
+}
+
+function isDesktopPetAura(value: unknown): value is DesktopPetAura {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const aura = value as Record<string, unknown>;
+  return typeof aura.halo === 'string' && typeof aura.particles === 'string';
+}
+
+export function desktopPetChoiceOf(value: unknown): DesktopPetChoice | undefined {
+  if (typeof value !== 'object' || value === null || hasPetVersionField(value)) {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  const motion = desktopPetMotionProfileOf(row.motion);
+  const valid =
+    typeof row.id === 'string' &&
+    typeof row.name === 'string' &&
+    typeof row.description === 'string' &&
+    (row.origin === 'builtin' || row.origin === 'user') &&
+    typeof row.spritesheet === 'string' &&
+    (row.hdSpritesheet === undefined || typeof row.hdSpritesheet === 'string') &&
+    (row.aura === undefined || isDesktopPetAura(row.aura)) &&
+    motion !== undefined &&
+    row.columns === 8 &&
+    row.rows === 11 &&
+    row.cellWidth === DESKTOP_PET_CELL_WIDTH &&
+    row.cellHeight === 208;
+  return valid ? (value as DesktopPetChoice) : undefined;
+}
+
 function builtInPet(definition: BuiltInPetDefinition): AnimatedDesktopPet {
   const hdSpritesheet = optionalPetAsset(`hd/${definition.id}.webp`);
   const halo = optionalPetAsset(`aura/${definition.id}-halo.webp`);
@@ -155,7 +206,7 @@ function builtInPet(definition: BuiltInPetDefinition): AnimatedDesktopPet {
     origin: 'builtin',
     columns: 8,
     rows: 11,
-    cellWidth: 192,
+    cellWidth: DESKTOP_PET_CELL_WIDTH,
     cellHeight: 208,
     spritesheet: petAsset(`${definition.id}.webp`),
     ...(hdSpritesheet === undefined ? {} : { hdSpritesheet }),

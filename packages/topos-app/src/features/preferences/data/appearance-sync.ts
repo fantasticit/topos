@@ -14,10 +14,10 @@ import {
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
 import { listDesktopPets } from './desktop-pet-control.js';
 import {
-  desktopPetMotionProfileOf,
+  desktopPetChoiceOf,
+  isDesktopPetScale,
   type InstalledDesktopPet,
 } from '@topos/plugin-desktop-pet/browser';
-import { isDesktopPetScale } from '@/shared/lib/desktop-pet-scale.js';
 
 let composerShortcutHydrationRequestId = 0;
 
@@ -173,55 +173,10 @@ function asSettings(value: unknown): StoredAppearance {
   };
 }
 
-function hasPetVersionField(value: unknown, seen: Set<object> = new Set()): boolean {
-  if (typeof value !== 'object' || value === null || seen.has(value)) {
-    return false;
-  }
-  seen.add(value);
-  if (
-    !Array.isArray(value) &&
-    (Object.hasOwn(value, 'version') ||
-      Object.hasOwn(value, 'schemaVersion') ||
-      Object.hasOwn(value, 'spriteVersionNumber'))
-  ) {
-    return true;
-  }
-  return Object.values(value).some((one) => hasPetVersionField(one, seen));
-}
-
 function asPets(value: unknown): InstalledDesktopPet[] {
   return (Array.isArray(value) ? value : []).flatMap((entry) => {
-    if (typeof entry !== 'object' || entry === null) {
-      return [];
-    }
-    const row = entry as Record<string, unknown>;
-    if (
-      hasPetVersionField(row) ||
-      typeof row.id !== 'string' ||
-      typeof row.name !== 'string' ||
-      typeof row.description !== 'string' ||
-      typeof row.spritesheet !== 'string'
-    ) {
-      return [];
-    }
-    const motion = desktopPetMotionProfileOf(row.motion);
-    if (motion === undefined) {
-      return [];
-    }
-    return [
-      {
-        id: row.id,
-        name: row.name,
-        description: row.description,
-        spritesheet: row.spritesheet,
-        origin: 'user' as const,
-        columns: 8 as const,
-        rows: 11 as const,
-        cellWidth: 192 as const,
-        cellHeight: 208 as const,
-        motion,
-      },
-    ];
+    const pet = desktopPetChoiceOf(entry);
+    return pet?.origin === 'user' ? [{ ...pet, origin: 'user' }] : [];
   });
 }
 

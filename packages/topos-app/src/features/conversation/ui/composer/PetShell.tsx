@@ -2,35 +2,20 @@ import { Button } from 'antd';
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode, RefObject } from 'react';
 
 import type { DesktopPetChoice } from '@/features/preferences/model/index.js';
-import type { UiSession } from '@/features/conversation/model/session.js';
-import { standalonePetContentSize } from '@/shared/lib/desktop-pet-scale.js';
+import {
+  petPhaseLabelOf,
+  petTaskVisualStateOf,
+  standalonePetContentSize,
+  type PetPhase,
+} from '@topos/plugin-desktop-pet/browser';
 import { TASK_PARTICLES } from '@/features/conversation/ui/composer/desktop-pet-particles.js';
 import { PetThemeAura, themeAuraOf } from '@/features/conversation/ui/composer/PetThemeAura.js';
 import type { PetPoint } from '@/features/conversation/ui/composer/pet-director-ports.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
 
-export type PetPhaseProp = UiSession['phase'];
+export type PetPhaseProp = PetPhase;
 
-export const PHASE_LABEL: Readonly<Record<NonNullable<PetPhaseProp> | 'none', string>> = {
-  none: '随时待命',
-  idle: '随时待命',
-  queued: '任务正在排队',
-  running: '正在处理任务',
-  'needs-input': '正在等您确认',
-  error: '任务遇到问题',
-};
-
-export const PET_PHASE_NONE_LABEL = PHASE_LABEL.none;
-
-function taskStateOf(phase: PetPhaseProp | undefined): string {
-  if (phase === 'running' || phase === 'queued') {
-    return 'working';
-  }
-  if (phase === 'needs-input') {
-    return 'attention';
-  }
-  return phase === 'error' ? 'error' : 'idle';
-}
+export const PET_PHASE_NONE_LABEL = petPhaseLabelOf(undefined);
 
 /** 外壳把指针事件交给编排器：图集与视频两套引擎都实现这组方法。 */
 export interface PetController {
@@ -73,8 +58,8 @@ export function PetShell(props: {
   const petScale = props.scale ?? 1;
   const standaloneSize = props.standalone ? standalonePetContentSize(petScale) : undefined;
   const aura = themeAuraOf(pet, false);
-  const taskState = taskStateOf(props.phase);
-  const label = PHASE_LABEL[props.phase ?? 'none'];
+  const taskState = petTaskVisualStateOf(props.phase);
+  const label = petPhaseLabelOf(props.phase);
   // 键盘与读屏用户做不了双击，能用的是右键菜单（读屏里的「显示菜单」）；两种入口一起说明。
   const menuHint = props.onDoubleTap === undefined ? '' : '双击或右键打开快捷操作';
 

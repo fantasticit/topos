@@ -210,10 +210,7 @@ function appearanceOf(value: unknown): DesktopAppearance | undefined {
       ? input.typeSize
       : undefined;
   const petScale =
-    typeof input.petScale === 'number' &&
-    Number.isFinite(input.petScale) &&
-    input.petScale >= 0.7 &&
-    input.petScale <= 4
+    typeof input.petScale === 'number' && Number.isFinite(input.petScale)
       ? input.petScale
       : undefined;
   const appearance: DesktopAppearance = {

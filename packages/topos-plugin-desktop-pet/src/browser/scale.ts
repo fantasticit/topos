@@ -1,6 +1,7 @@
 export const DESKTOP_PET_SCALE_MIN = 0.7;
 export const DESKTOP_PET_SCALE_MAX = 4;
-export const STANDALONE_PET_BASE_SIZE = 192;
+export const DESKTOP_PET_CELL_WIDTH = 192;
+export const STANDALONE_PET_BASE_SIZE = DESKTOP_PET_CELL_WIDTH;
 
 export function isDesktopPetScale(value: unknown): value is number {
   return (

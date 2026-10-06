@@ -1,5 +1,7 @@
 import type { DocKey, DocStore } from '@topos/core';
 
+import { isDesktopPetScale } from './browser/scale.js';
+
 export const DESKTOP_PET_PREFERENCES_KEY = 'plugins/desktop-pet/preferences.json' as DocKey;
 
 export interface DesktopPetPreferences {
@@ -18,7 +20,7 @@ export const DEFAULT_DESKTOP_PET_PREFERENCES: DesktopPetPreferences = Object.fre
   scale: 1,
 });
 
-function preferencesOf(value: unknown): DesktopPetPreferences | null {
+export function decodeDesktopPetPreferences(value: unknown): DesktopPetPreferences | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null;
   }
@@ -28,10 +30,7 @@ function preferencesOf(value: unknown): DesktopPetPreferences | null {
     typeof row.independent === 'boolean' &&
     typeof row.selectedPetId === 'string' &&
     row.selectedPetId.trim() !== '' &&
-    typeof row.scale === 'number' &&
-    Number.isFinite(row.scale) &&
-    row.scale >= 0.7 &&
-    row.scale <= 4
+    isDesktopPetScale(row.scale)
     ? {
         version: 1,
         visible: row.visible,
@@ -46,7 +45,7 @@ function draftOf(value: unknown): DesktopPetPreferences | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null;
   }
-  return preferencesOf({ ...(value as Record<string, unknown>), version: 1 });
+  return decodeDesktopPetPreferences({ ...(value as Record<string, unknown>), version: 1 });
 }
 
 export async function readDesktopPetPreferences(docs: DocStore): Promise<DesktopPetPreferences> {
@@ -55,7 +54,7 @@ export async function readDesktopPetPreferences(docs: DocStore): Promise<Desktop
     return DEFAULT_DESKTOP_PET_PREFERENCES;
   }
   try {
-    return preferencesOf(JSON.parse(raw)) ?? DEFAULT_DESKTOP_PET_PREFERENCES;
+    return decodeDesktopPetPreferences(JSON.parse(raw)) ?? DEFAULT_DESKTOP_PET_PREFERENCES;
   } catch {
     return DEFAULT_DESKTOP_PET_PREFERENCES;
   }
