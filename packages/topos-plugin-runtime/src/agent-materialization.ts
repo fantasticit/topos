@@ -10,11 +10,8 @@ import type {
   OwnedPluginContribution,
   PluginContributionRegistry,
 } from './contribution-registry.js';
-import {
-  guardedAgentExtension,
-  guardedRunInterceptor,
-  guardedToolExtension,
-} from './generation-invocation-guards.js';
+import { guardedAgentExtension, guardedToolExtension } from './generation-invocation-guards.js';
+import { materializePluginRunInterceptors } from './event-interceptor-generation.js';
 import {
   assertOwnerBoundModelSlot,
   assertUniqueModelSlotOwners,
@@ -270,11 +267,6 @@ export function materializeAgentContributions(
     'agentExtension',
     (value): value is AgentExtension => typeof value === 'function',
   );
-  const runInterceptors = ownedCallbacks<RunInterceptor>(
-    records,
-    'runInterceptor',
-    (value): value is RunInterceptor => typeof value === 'object' && value !== null,
-  );
   return Object.freeze({
     // 空表仍代表组合根明确加载了“零插件”目录，不得误走静态 fallback。
     catalogActive: true,
@@ -285,8 +277,6 @@ export function materializeAgentContributions(
     agentExtensions: [...agentExtensions].map(([extension, owned]) =>
       materializedAgentExtension(registry, owned, extension),
     ),
-    runInterceptors: [...runInterceptors].map(([interceptor, owned]) =>
-      guardedRunInterceptor(registry, owned, interceptor),
-    ),
+    runInterceptors: materializePluginRunInterceptors(registry, records),
   });
 }

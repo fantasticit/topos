@@ -205,6 +205,13 @@ export {
   type MaterializedPluginExpertGeneration,
   type PluginExpertGenerationErrorCode,
 } from './expert-generation.js';
+export {
+  materializePluginEventInterceptorGeneration,
+  PluginEventInterceptorGenerationError,
+  type MaterializedPluginEventContribution,
+  type MaterializedPluginEventInterceptorGeneration,
+  type PluginEventInterceptorGenerationErrorCode,
+} from './event-interceptor-generation.js';
 export { materializePluginSessionPresentation } from './session-projections.js';
 export { materializePluginSessionPolicy } from './session-policies.js';
 export {
