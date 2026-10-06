@@ -10,11 +10,9 @@ import {
   type AuxiliaryModelBindingAccess,
 } from '@topos/plugin-node-api';
 import type {
-  PluginAppActionContribution,
   PluginDiagnosticContribution,
   PluginDiagnosticResult,
   PluginExternalInputContribution,
-  PluginPromptContribution,
   PluginRunContext,
   PluginRunAttachment,
   PluginRunAttachmentContext,
@@ -23,10 +21,7 @@ import type {
   PluginRunPreparationContext,
 } from '@topos/plugin-node-api';
 
-import type {
-  OwnedPluginContribution,
-  PluginContributionRegistry,
-} from './contribution-registry.js';
+import type { PluginContributionRegistry } from './contribution-registry.js';
 import {
   acquirePluginRunAttachmentGeneration,
   closePluginRunAttachmentErrors,
@@ -37,8 +32,13 @@ import {
   assertPluginContributionGenerationActive,
   capturePluginContributionGenerationSnapshot,
 } from './contribution-generation-snapshot.js';
+import { materializePluginCommandGeneration } from './cli-commands.js';
 import { materializePluginExpertGeneration } from './expert-generation.js';
-import { materializePluginPromptFlagDeclarations } from './prompt-contributions.js';
+import { invokeGuardedPluginContribution } from './generation-invocation-guards.js';
+import {
+  materializePluginPromptFlagDeclarations,
+  materializePluginPromptGeneration,
+} from './prompt-contributions.js';
 import { ownerAuxiliaryModelAccess } from './owner-auxiliary-model-access.js';
 
 export {
@@ -131,7 +131,7 @@ export async function materializePluginExternalInput(
     );
   let text = sourceText;
   for (const entry of records) {
-    text = await invokeGuardedContribution(registry, entry.record, () =>
+    text = await invokeGuardedPluginContribution(registry, entry.record, () =>
       entry.value.transform(context, text),
     );
   }
@@ -146,24 +146,6 @@ function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined
 
 function unique<T>(values: readonly T[]): readonly T[] {
   return Object.freeze([...new Set(values)]);
-}
-
-async function invokeGuardedContribution<T>(
-  registry: PluginContributionRegistry | undefined,
-  record: OwnedPluginContribution,
-  invoke: () => T | Promise<T>,
-): Promise<T> {
-  const assertCurrent = () =>
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-  assertCurrent();
-  try {
-    const value = await invoke();
-    assertCurrent();
-    return value;
-  } catch (error) {
-    assertCurrent();
-    throw error;
-  }
 }
 
 /** 插件按本轮事实投影自己的配置与提示词；同名所有权冲突一律拒绝。 */
@@ -192,7 +174,7 @@ export async function materializePluginRunContributions(
     if (typeof value?.materialize !== 'function') {
       continue;
     }
-    const resolved = await invokeGuardedContribution(registry, record, () =>
+    const resolved = await invokeGuardedPluginContribution(registry, record, () =>
       value.materialize({
         ...context,
         ...(registry === undefined
@@ -291,7 +273,7 @@ export async function activatePluginRunContributions(
             ? {}
             : {
                 async ready(...args: Parameters<NonNullable<PluginRunAttachment['ready']>>) {
-                  await invokeGuardedContribution(registry, record, () =>
+                  await invokeGuardedPluginContribution(registry, record, () =>
                     attachment.ready?.(...args),
                   );
                 },
@@ -332,7 +314,7 @@ export async function planPluginRunPreparations(
     if (typeof contribution?.prepare !== 'function') {
       continue;
     }
-    const preparation = await invokeGuardedContribution(registry, record, () =>
+    const preparation = await invokeGuardedPluginContribution(registry, record, () =>
       contribution.prepare?.({
         ...context,
         ...(registry === undefined
@@ -344,7 +326,7 @@ export async function planPluginRunPreparations(
       preparations.push(
         Object.freeze({
           async wait() {
-            await invokeGuardedContribution(registry, record, () => preparation.wait());
+            await invokeGuardedPluginContribution(registry, record, () => preparation.wait());
           },
         }),
       );
@@ -368,31 +350,8 @@ export async function materializePluginPromptVars(
   workspace: WorkspaceContext,
   enabledPluginIds?: ReadonlySet<string>,
 ): Promise<Readonly<Record<string, string>>> {
-  const vars: Record<string, string> = {};
-  const owners = new Map<string, string>();
-  const records = (registry?.list('prompt') ?? []).filter(
-    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
-  );
-  for (const record of records) {
-    const value = objectOf(record.value) as PluginPromptContribution | undefined;
-    if (typeof value?.vars !== 'function') {
-      continue;
-    }
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    const resolved = await value.vars({ workspace });
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    for (const [name, text] of Object.entries(resolved)) {
-      const owner = owners.get(name);
-      if (owner !== undefined) {
-        throw new Error(
-          `DUPLICATE_PLUGIN_PROMPT_VAR：${name} 同时由 ${owner} 与 ${record.plugin.id} 提供`,
-        );
-      }
-      owners.set(name, record.plugin.id);
-      vars[name] = text;
-    }
-  }
-  return Object.freeze(vars);
+  const snapshot = capturePluginContributionGenerationSnapshot(registry, enabledPluginIds);
+  return materializePluginPromptGeneration(snapshot).resolveVars(workspace);
 }
 
 /** 插件可保留平台命令共享的名称空间；调用方无需知道名称来自哪种领域资产。 */
@@ -401,23 +360,8 @@ export async function materializePluginCommandReservations(
   workspace: WorkspaceContext,
   enabledPluginIds?: ReadonlySet<string>,
 ): Promise<readonly string[]> {
-  const names = new Set<string>();
-  const records = (registry?.list('app-action') ?? []).filter(
-    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
-  );
-  for (const record of records) {
-    const value = objectOf(record.value) as PluginAppActionContribution | undefined;
-    if (typeof value?.reservedCommandNames !== 'function') {
-      continue;
-    }
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    const reserved = await value.reservedCommandNames({ workspace });
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    for (const name of reserved) {
-      names.add(name);
-    }
-  }
-  return Object.freeze([...names]);
+  const snapshot = capturePluginContributionGenerationSnapshot(registry, enabledPluginIds);
+  return materializePluginCommandGeneration(snapshot).workspaceCommandReservations(workspace);
 }
 
 /** 尚未打开工作区时，插件按进程根保留平台共享的命令名称空间。 */
@@ -426,23 +370,8 @@ export async function materializePluginProcessCommandReservations(
   context: { readonly home: string },
   enabledPluginIds?: ReadonlySet<string>,
 ): Promise<readonly string[]> {
-  const names = new Set<string>();
-  const records = (registry?.list('app-action') ?? []).filter(
-    (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
-  );
-  for (const record of records) {
-    const value = objectOf(record.value) as PluginAppActionContribution | undefined;
-    if (typeof value?.reservedProcessCommandNames !== 'function') {
-      continue;
-    }
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    const reserved = await value.reservedProcessCommandNames(context);
-    assertPluginContributionGenerationActive(registry, record.plugin, record);
-    for (const name of reserved) {
-      names.add(name);
-    }
-  }
-  return Object.freeze([...names]);
+  const snapshot = capturePluginContributionGenerationSnapshot(registry, enabledPluginIds);
+  return materializePluginCommandGeneration(snapshot).processCommandReservations(context);
 }
 
 /** 逐项隔离插件诊断失败；一个目标抛错不能吞掉平台自检或其它插件的结果。 */

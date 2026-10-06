@@ -1,5 +1,12 @@
-import type { PluginCliCommandContext, PluginCliCommandContribution } from '@topos/plugin-node-api';
+import type {
+  PluginAppActionContext,
+  PluginAppActionContribution,
+  PluginCliCommandContext,
+  PluginCliCommandContribution,
+  PluginProcessAppActionContext,
+} from '@topos/plugin-node-api';
 import type { PluginCliCommandDeclaration } from '@topos/plugin-contract';
+import type { WorkspaceContext } from '@topos/core';
 import type { PluginCommandSource } from '@topos/core/plugin-commands';
 
 import type {
@@ -11,6 +18,7 @@ import {
   capturePluginContributionGenerationSnapshot,
   type PluginContributionGenerationSnapshot,
 } from './contribution-generation-snapshot.js';
+import { invokeGuardedPluginContribution } from './generation-invocation-guards.js';
 
 function commandOf(value: unknown, id: string): PluginCliCommandContribution {
   if (
@@ -31,6 +39,36 @@ export interface MaterializedPluginCliCommandGeneration {
 export interface MaterializedPluginCommandGeneration {
   readonly cli: MaterializedPluginCliCommandGeneration;
   readonly appCommandSources: readonly PluginCommandSource[];
+  workspaceCommandReservations(workspace: WorkspaceContext): Promise<readonly string[]>;
+  processCommandReservations(context: PluginProcessAppActionContext): Promise<readonly string[]>;
+}
+
+async function commandReservations(
+  snapshot: PluginContributionGenerationSnapshot,
+  records: readonly OwnedPluginContribution[],
+  context: PluginAppActionContext | PluginProcessAppActionContext,
+  field: 'reservedCommandNames' | 'reservedProcessCommandNames',
+): Promise<readonly string[]> {
+  const names = new Set<string>();
+  for (const record of records) {
+    if (typeof record.value !== 'object' || record.value === null) {
+      continue;
+    }
+    const contribution = record.value as PluginAppActionContribution;
+    const reserve = contribution[field];
+    if (typeof reserve !== 'function') {
+      continue;
+    }
+    const reserved = await invokeGuardedPluginContribution(snapshot.registry, record, () =>
+      field === 'reservedCommandNames'
+        ? contribution.reservedCommandNames?.(context as PluginAppActionContext)
+        : contribution.reservedProcessCommandNames?.(context as PluginProcessAppActionContext),
+    );
+    for (const name of reserved ?? []) {
+      names.add(name);
+    }
+  }
+  return Object.freeze([...names]);
 }
 
 function guardedCommand(
@@ -91,7 +129,8 @@ export function materializePluginCommandGeneration(
     return declaration === undefined ? [] : [declaration];
   });
   const appCommands = new Map<string, unknown[]>();
-  for (const record of registry?.list('app-action') ?? []) {
+  const appActionRecords = registry?.list('app-action') ?? [];
+  for (const record of appActionRecords) {
     if (typeof record.value !== 'object' || record.value === null) {
       continue;
     }
@@ -110,6 +149,17 @@ export function materializePluginCommandGeneration(
       listings: Object.freeze(listings.sort((left, right) => left.id.localeCompare(right.id))),
     }),
     appCommandSources: Object.freeze(appCommandSources),
+    workspaceCommandReservations(workspace: WorkspaceContext) {
+      return commandReservations(snapshot, appActionRecords, { workspace }, 'reservedCommandNames');
+    },
+    processCommandReservations(context: PluginProcessAppActionContext) {
+      return commandReservations(
+        snapshot,
+        appActionRecords,
+        context,
+        'reservedProcessCommandNames',
+      );
+    },
   });
 }
 

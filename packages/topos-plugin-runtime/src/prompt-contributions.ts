@@ -1,11 +1,12 @@
 import type { PluginPromptContribution } from '@topos/plugin-node-api';
-import { pluginPromptFlag, type PromptDirectory } from '@topos/core';
+import { pluginPromptFlag, type PromptDirectory, type WorkspaceContext } from '@topos/core';
 
 import type {
   OwnedPluginContribution,
   PluginContributionRegistry,
 } from './contribution-registry.js';
 import type { PluginContributionGenerationSnapshot } from './contribution-generation-snapshot.js';
+import { invokeGuardedPluginContribution } from './generation-invocation-guards.js';
 
 // 与 core `FLAG_CONDITION` 去掉可选 `!` 后的 bare-name 语法逐字一致。
 const FLAG_NAME = /^[A-Za-z_][A-Za-z0-9_.]*$/u;
@@ -34,6 +35,7 @@ export interface MaterializedPluginPromptGeneration {
   readonly dirs: readonly PromptDirectory[];
   readonly flags: Readonly<Record<string, boolean>>;
   readonly owners: ReadonlyMap<string, string>;
+  resolveVars(workspace: WorkspaceContext): Promise<Readonly<Record<string, string>>>;
 }
 
 function objectOf(value: unknown): Readonly<Record<string, unknown>> | undefined {
@@ -121,6 +123,35 @@ function promptFlagDeclarationsOf(
   return Object.freeze({ flags: Object.freeze(flags), owners });
 }
 
+async function resolvePromptVars(
+  snapshot: PluginContributionGenerationSnapshot,
+  records: readonly OwnedPluginContribution[],
+  workspace: WorkspaceContext,
+): Promise<Readonly<Record<string, string>>> {
+  const vars: Record<string, string> = {};
+  const owners = new Map<string, string>();
+  for (const record of records) {
+    const contribution = objectOf(record.value) as PluginPromptContribution | undefined;
+    if (typeof contribution?.vars !== 'function') {
+      continue;
+    }
+    const resolved = await invokeGuardedPluginContribution(snapshot.registry, record, () =>
+      contribution.vars?.({ workspace }),
+    );
+    for (const [name, text] of Object.entries(resolved ?? {})) {
+      const owner = owners.get(name);
+      if (owner !== undefined) {
+        throw new Error(
+          `DUPLICATE_PLUGIN_PROMPT_VAR：${name} 同时由 ${owner} 与 ${record.plugin.id} 提供`,
+        );
+      }
+      owners.set(name, record.plugin.id);
+      vars[name] = text;
+    }
+  }
+  return Object.freeze(vars);
+}
+
 export function materializePluginPromptFlagDeclarations(
   registry: PluginContributionRegistry | undefined,
   availablePluginIds?: ReadonlySet<string>,
@@ -161,6 +192,9 @@ export function materializePluginPromptGeneration(
     dirs: Object.freeze(dirs),
     flags: Object.freeze(flags),
     owners: declarations.owners,
+    resolveVars(workspace: WorkspaceContext) {
+      return resolvePromptVars(snapshot, records, workspace);
+    },
   });
 }
 

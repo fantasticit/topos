@@ -51,15 +51,20 @@ function manifestOf(
 }
 
 describe('提示词与命令 generation 投影', () => {
-  it('空 generation snapshot 返回真正的空闭集', () => {
+  it('空 generation snapshot 返回真正的空闭集', async () => {
     const projection = materializePluginPromptCommandGeneration(
       capturePluginContributionGenerationSnapshot(undefined),
     );
 
-    expect(projection.prompts).toEqual({ dirs: [], flags: {}, owners: new Map() });
+    expect(projection.prompts).toMatchObject({ dirs: [], flags: {}, owners: new Map() });
+    await expect(projection.prompts.resolveVars({} as never)).resolves.toEqual({});
     expect([...projection.cli.commands]).toEqual([]);
     expect(projection.cli.listings).toEqual([]);
     expect(projection.appCommandSources).toEqual([]);
+    await expect(projection.workspaceCommandReservations({} as never)).resolves.toEqual([]);
+    await expect(
+      projection.processCommandReservations({ home: '/users/fixture' }),
+    ).resolves.toEqual([]);
   });
 
   it('从一次 snapshot 同代投影提示词目录、标志、CLI 与 App 命令来源', async () => {
@@ -73,10 +78,19 @@ describe('提示词与命令 generation 投影', () => {
       dir: '/fixture/z',
       flagNames: ['fixture.enabled'],
     });
-    registry.register(first, 'prompt', 'a-first', { dir: '/fixture/a' });
+    registry.register(first, 'prompt', 'a-first', {
+      dir: '/fixture/a',
+      vars: async ({ workspace }: { workspace: { workspaceId: string } }) => ({
+        workspace: workspace.workspaceId,
+      }),
+    });
     registry.register(first, 'cli-command', 'first', { execute });
     registry.register(first, 'app-action', 'second', { commands: [{ name: 'two' }] });
-    registry.register(first, 'app-action', 'first', { commands: [{ name: 'one' }] });
+    registry.register(first, 'app-action', 'first', {
+      commands: [{ name: 'one' }],
+      reservedCommandNames: async () => ['workspace-command'],
+      reservedProcessCommandNames: async () => ['process-command'],
+    });
     await registry.completeActivation(first);
 
     const projection = materializePluginPromptCommandGeneration(
@@ -105,6 +119,58 @@ describe('提示词与命令 generation 投影', () => {
     expect(projection.appCommandSources).toEqual([
       { pluginId: first.id, commands: [{ name: 'one' }, { name: 'two' }] },
     ]);
+    await expect(
+      projection.prompts.resolveVars({ workspaceId: 'workspace-one' } as never),
+    ).resolves.toEqual({ workspace: 'workspace-one' });
+    await expect(projection.workspaceCommandReservations({} as never)).resolves.toEqual([
+      'workspace-command',
+    ]);
+    await expect(
+      projection.processCommandReservations({ home: '/users/fixture' }),
+    ).resolves.toEqual(['process-command']);
+  });
+
+  it('动态 prompt vars 与命令保留名固定 snapshot，并校验原 record', async () => {
+    const registry = createPluginContributionRegistry();
+    const vars = vi.fn(async () => ({ current: 'yes' }));
+    const reservedCommandNames = vi.fn(async () => ['current']);
+    registry.register(first, 'prompt', 'first', { dir: '/fixture', vars });
+    const revoke = registry.register(first, 'app-action', 'first', { reservedCommandNames });
+    const projection = materializePluginPromptCommandGeneration(
+      capturePluginContributionGenerationSnapshot(registry),
+    );
+    registry.register(first, 'prompt', 'late', {
+      dir: '/late',
+      vars: async () => ({ late: 'no' }),
+    });
+
+    await expect(projection.prompts.resolveVars({} as never)).resolves.toEqual({ current: 'yes' });
+    revoke();
+    registry.register(first, 'app-action', 'first', {
+      reservedCommandNames: async () => ['replacement'],
+    });
+    await expect(projection.workspaceCommandReservations({} as never)).rejects.toMatchObject({
+      code: 'PLUGIN_CONTRIBUTION_GENERATION_DRIFT',
+    });
+    expect(reservedCommandNames).not.toHaveBeenCalled();
+  });
+
+  it('动态 prompt vars 在回调内漂移后优先报告 generation drift', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(first, 'prompt', 'first', {
+      dir: '/fixture',
+      async vars() {
+        void registry.drain(first);
+        throw new Error('PLUGIN_INTERNAL_FAILURE');
+      },
+    });
+    const projection = materializePluginPromptCommandGeneration(
+      capturePluginContributionGenerationSnapshot(registry),
+    );
+
+    await expect(projection.prompts.resolveVars({} as never)).rejects.toMatchObject({
+      code: 'PLUGIN_CONTRIBUTION_GENERATION_DRIFT',
+    });
   });
 
   it('CLI 执行前与异步执行后都校验原 owner generation', async () => {

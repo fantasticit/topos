@@ -16,6 +16,23 @@ function assertRecordsActive(
   }
 }
 
+export async function invokeGuardedPluginContribution<T>(
+  registry: PluginContributionRegistry | undefined,
+  record: OwnedPluginContribution,
+  invoke: () => T | Promise<T>,
+): Promise<T> {
+  const assertCurrent = () => assertRecordsActive(registry, [record]);
+  assertCurrent();
+  try {
+    const value = await invoke();
+    assertCurrent();
+    return value;
+  } catch (error) {
+    assertCurrent();
+    throw error;
+  }
+}
+
 function guardedTool(
   registry: PluginContributionRegistry | undefined,
   records: readonly OwnedPluginContribution[],

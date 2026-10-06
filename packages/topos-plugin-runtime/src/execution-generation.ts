@@ -1,4 +1,4 @@
-import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
+import type { AgentExtension } from '@topos/core/extension';
 import type { SessionContext, ToolExtension } from '@topos/core';
 import type {
   AuxiliaryModelBindingAccess,
@@ -46,7 +46,6 @@ export interface PluginExecutionGenerationOptions {
 export interface MaterializedPluginExecutionGeneration {
   readonly toolExtensions: readonly ToolExtension[];
   readonly agentExtensions: readonly AgentExtension[];
-  readonly runInterceptors: readonly RunInterceptor[];
   materializeRun(
     context: PluginRunContext,
     auxiliaryModels?: AuxiliaryModelBindingAccess,
@@ -117,7 +116,6 @@ export function materializePluginExecutionGeneration(
   return Object.freeze({
     toolExtensions: Object.freeze([...agent.toolExtensions]),
     agentExtensions: Object.freeze([...agent.agentExtensions]),
-    runInterceptors: Object.freeze([...agent.runInterceptors]),
     materializeRun(context: PluginRunContext, auxiliaryModels?: AuxiliaryModelBindingAccess) {
       return materializePluginRunContributions(registry, context, undefined, auxiliaryModels);
     },

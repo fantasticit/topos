@@ -22,7 +22,6 @@ export function materializePluginPromptCommandGeneration(
   const commands = materializePluginCommandGeneration(snapshot);
   return Object.freeze({
     prompts: materializePluginPromptGeneration(snapshot),
-    cli: commands.cli,
-    appCommandSources: commands.appCommandSources,
+    ...commands,
   });
 }
