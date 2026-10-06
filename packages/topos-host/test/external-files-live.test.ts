@@ -9,6 +9,7 @@ import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { externalAgentPlugin, type ExternalTask } from '@topos/plugin-external-agent';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 import artifactPlugin from '@test-plugin/artifact';
+import workPlugin from '@test-plugin/work';
 import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
@@ -93,6 +94,7 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
     home,
     homedir: home,
     pluginContributions: await contributionsOf([
+      { id: '@topos/plugin-work', module: workPlugin },
       { id: '@topos/plugin-external-agent', module: externalAgentPlugin },
       { id: '@topos/plugin-artifact', module: artifactPlugin },
     ]),
