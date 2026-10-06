@@ -134,6 +134,11 @@ export {
 export { importLegacyOwnershipProofsBefore } from './legacy-ownership-portable.js';
 export { generateLegacyOwnershipCatalogPayload } from './legacy-ownership-catalog.js';
 export {
+  LegacyOwnershipTrustAssetError,
+  createPlatformLegacyOwnershipAuthority,
+  type PlatformLegacyOwnershipAuthority,
+} from './legacy-ownership-authority.js';
+export {
   migrationBlocksOf,
   runPluginMigrations,
   type PluginMigrationCoordinatorOptions,
