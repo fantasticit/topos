@@ -66,7 +66,10 @@ export function createExternalAgentPort(
       })) as ExternalBinding | null;
     },
     async tasks(sessionId) {
-      return (await call('external-agent.tasks', { ...scope, sessionId })) as ExternalTaskView[];
+      return (await callPluginControl(bridge, 'external-agent.tasks', {
+        ...scope,
+        sessionId,
+      })) as ExternalTaskView[];
     },
     async input(sessionId, taskId, instructionId) {
       return (await call('external-agent.input', {

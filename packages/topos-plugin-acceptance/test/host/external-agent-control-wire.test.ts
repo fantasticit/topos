@@ -18,6 +18,7 @@ const METHODS = [
   'external-agent.context-policy',
   'external-agent.incremental-context',
   'external-agent.binding',
+  'external-agent.tasks',
   'external-agent.check',
 ] as const;
 
@@ -176,10 +177,9 @@ describe('External Agent 配置控制面装配', () => {
             jsonrpc: '2.0',
             id: `legacy-${method}`,
             method,
-            params:
-              method === 'external-agent.binding'
-                ? { workspaceId: 'workspace-a', sessionId: 'engine' }
-                : {},
+            params: ['external-agent.binding', 'external-agent.tasks'].includes(method)
+              ? { workspaceId: 'workspace-a', sessionId: 'engine' }
+              : {},
           }),
         ).toMatchObject({ error: { code: -32601, data: { code: 'UNKNOWN_METHOD' } } });
       }

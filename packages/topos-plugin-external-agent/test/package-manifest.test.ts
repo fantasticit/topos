@@ -17,6 +17,7 @@ describe('外部 Agent 插件清单', () => {
       'external-agent.context-policy',
       'external-agent.incremental-context',
       'external-agent.binding',
+      'external-agent.tasks',
       'external-agent.check',
     ]);
   });

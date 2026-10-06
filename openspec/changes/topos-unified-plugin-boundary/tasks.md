@@ -627,8 +627,17 @@
         `session.create(engine)` 写入后读取、缺省工作区、显式工作区优先、同会话跨工作区隔离、未绑定
         显式 `null`、停用、撤销及旧顶层 RPC 的 `UNKNOWN_METHOD`。删除 manifest 声明、忽略显式工作区、
         把 `null` 退回 `undefined` 三项变异均精确变红并已还原；四包目标 28 条、typecheck 与 lint 通过。
-        冻结的 `topos.external-agent.binding` 会话事件未改。Host 其余 13 个专用方法与 runtime 主体仍待迁出，
+        冻结的 `topos.external-agent.binding` 会话事件未改。Host 其余 11 个专用方法与 runtime 主体仍待迁出，
         因此 7.11 保持未完成。
+  - [x] `external-agent.tasks` 已迁入 owner 的 user-scoped control：插件 lifecycle 按
+        `PluginDataScopeHandle` 对象身份绑定同 generation facade，control 等待 runtime recovery，
+        并在等待后重新校验 scope epoch 与 facade 身份，防止关闭/换代后的迟到读取。App
+        经动态 owner discovery 只调 `plugin.call`，Host 删除旧顶层方法。真实 Wire 以同工作区
+        不同会话、不同工作区相同会话标识的三组持久任务证明双维隔离，旧 RPC 稳定
+        `UNKNOWN_METHOD`；丢失 session 或 workspace 参数的变异均精确变红。同时 Host 将
+        canonical scope 打开/就绪/时代失效统一归一为 `PLUGIN_CONTROL_UNAVAILABLE`，owner handler
+        异常仍原样上抛。联合定向 43 条、四包 typecheck 与独立评审通过；其余 11 个
+        Host 专用方法与 runtime/展示仍待迁出，故 7.11 保持未完成。
 - [ ] 7.12 对每个迁移执行 Red → Green → Refactor → Wire，并完成等价性、故障隔离与卸载验证。
 
 ## 8. 提供方迁移与旧轨删除

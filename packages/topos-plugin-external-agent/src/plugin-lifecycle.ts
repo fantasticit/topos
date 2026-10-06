@@ -60,6 +60,7 @@ interface UserRecord {
   readonly id: string;
   closed: boolean;
   runtime?: ExternalRunRuntime | undefined;
+  controlRuntime?: ExternalHostFacade | undefined;
   opening?: Promise<ExternalRunRuntime> | undefined;
   unpublish?: (() => void) | undefined;
 }
@@ -79,6 +80,8 @@ interface RunRecord {
 }
 
 interface ExternalPluginLifecycleDependencies {
+  readonly createOwnedRuntime?: typeof createExternalOwnedRuntime;
+  readonly createHostFacade?: typeof createExternalHostFacade;
   readonly createStandaloneRuntime?: (
     options: StandaloneExternalRuntimeOptions,
   ) => StandaloneExternalRuntime;
@@ -86,6 +89,7 @@ interface ExternalPluginLifecycleDependencies {
 
 export interface ExternalPluginLifecycle {
   readonly contribution: PluginLifecycleContribution;
+  controlRuntimeFor(scope: PluginDataScopeHandle): ExternalHostFacade | undefined;
   ensureRuntime(
     run: RunContext,
     environment: Readonly<Record<string, string | undefined>>,
@@ -186,7 +190,11 @@ async function ensureRuntime(
   return await user.opening;
 }
 
-function lifecycleContribution(records: LifecycleRecords): PluginLifecycleContribution {
+function lifecycleContribution(
+  records: LifecycleRecords,
+  createOwnedRuntime: typeof createExternalOwnedRuntime,
+  createHostFacade: typeof createExternalHostFacade,
+): PluginLifecycleContribution {
   const { users, workspaces, sessions, runs } = records;
   return Object.freeze({
     openUser(context: PluginScopeContext<'user'>) {
@@ -195,9 +203,11 @@ function lifecycleContribution(records: LifecycleRecords): PluginLifecycleContri
         EXTERNAL_RUNTIME_PLATFORM_CAPABILITY,
       );
       if (port !== undefined) {
-        const runtime = createExternalOwnedRuntime(port.open());
+        const runtime = createOwnedRuntime(port.open());
+        const controlRuntime = createHostFacade(runtime);
         user.runtime = runtime;
-        user.unpublish = port.publish(createExternalHostFacade(runtime));
+        user.controlRuntime = controlRuntime;
+        user.unpublish = port.publish(controlRuntime);
       }
       users.set(context.scope, user);
       const close = closeOnce(async () => {
@@ -266,6 +276,8 @@ function lifecycleContribution(records: LifecycleRecords): PluginLifecycleContri
 export function createExternalPluginLifecycle(
   dependencies: ExternalPluginLifecycleDependencies = {},
 ): ExternalPluginLifecycle {
+  const createOwnedRuntime = dependencies.createOwnedRuntime ?? createExternalOwnedRuntime;
+  const createHostFacade = dependencies.createHostFacade ?? createExternalHostFacade;
   const createStandaloneRuntime =
     dependencies.createStandaloneRuntime ?? createStandaloneExternalRuntime;
   const records: LifecycleRecords = {
@@ -276,7 +288,11 @@ export function createExternalPluginLifecycle(
   };
 
   return Object.freeze({
-    contribution: lifecycleContribution(records),
+    contribution: lifecycleContribution(records, createOwnedRuntime, createHostFacade),
+    controlRuntimeFor(scope: PluginDataScopeHandle) {
+      const user = records.users.get(scope);
+      return user === undefined || user.closed ? undefined : user.controlRuntime;
+    },
     ensureRuntime: (run: RunContext, environment: Readonly<Record<string, string | undefined>>) =>
       ensureRuntime(records, createStandaloneRuntime, run, environment),
     runtimeFor: (run: RunContext) => runtimeFor(records, run),

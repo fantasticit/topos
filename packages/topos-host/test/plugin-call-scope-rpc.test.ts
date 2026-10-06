@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
+import { callPluginControl } from '@/plugin-call-rpc.js';
 import { withHost } from '@test/support.js';
 import { syntheticPluginCatalog, syntheticPluginManifest } from '@test/synthetic-plugin.js';
 
@@ -72,6 +73,24 @@ function registerScopedControl(
 }
 
 describe('plugin.call user scope', () => {
+  it('Host 已关闭数据作用域后稳定返回 control unavailable', async () => {
+    const registry = createPluginContributionRegistry();
+    const handled: PluginDataScopeHandle[] = [];
+    registerScopedControl(registry, { id: OWNER_ID, version: '1.0.0', generation: 1 }, [], handled);
+
+    await withHost(
+      async (host) => {
+        await host.closePluginDataScopes();
+
+        expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
+          error: { code: -32000, data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
+        });
+        expect(handled).toEqual([]);
+      },
+      { pluginCatalog: catalogOf('active'), pluginContributions: registry },
+    );
+  });
+
   it('首次调用打开 owner user scope，后续调用复用同一份 handle', async () => {
     const registry = createPluginContributionRegistry();
     const plugin = { id: OWNER_ID, version: '1.0.0', generation: 1 };
@@ -273,8 +292,40 @@ describe('plugin.call user scope', () => {
 
     await withHost(
       async (host) => {
-        expect(await dispatchControl(host, request('fixture.read'))).toHaveProperty('error');
+        expect(await dispatchControl(host, request('fixture.read'))).toMatchObject({
+          error: { code: -32000, data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
+        });
         expect(handled).toEqual([]);
+      },
+      { pluginCatalog: catalogOf('active'), pluginContributions: registry },
+    );
+  });
+
+  it('owner handler 自身错误不归一化成 control unavailable', async () => {
+    const registry = createPluginContributionRegistry();
+    const ownerError = new Error('fixture owner failure');
+    const plugin = { id: OWNER_ID, version: '1.0.0', generation: 1 };
+    registry.register(plugin, 'lifecycle', 'fixture-user', {
+      openUser: () => ({ close() {} }),
+    });
+    registry.register(
+      plugin,
+      'control',
+      'fixture.read',
+      controlContribution(
+        ['fixture.read'],
+        async () => {
+          throw ownerError;
+        },
+        { dataScope: 'user' },
+      ),
+    );
+
+    await withHost(
+      async (host) => {
+        await expect(callPluginControl(host, request('fixture.read').params)).rejects.toBe(
+          ownerError,
+        );
       },
       { pluginCatalog: catalogOf('active'), pluginContributions: registry },
     );

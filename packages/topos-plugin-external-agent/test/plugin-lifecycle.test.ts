@@ -52,6 +52,32 @@ function run(userId: string, workspaceId: string, sessionId: string): RunContext
 }
 
 describe('外部 Agent 插件生命周期', () => {
+  it('control 只能用同一 user handle 取回同 generation 的已发布 runtime', async () => {
+    const runtime = { ready: Promise.resolve(), close: vi.fn() };
+    const facade = { listTasks: vi.fn() };
+    const unpublish = vi.fn();
+    const publish = vi.fn(() => unpublish);
+    const lifecycle = createExternalPluginLifecycle({
+      createOwnedRuntime: () => runtime as never,
+      createHostFacade: () => facade as never,
+    });
+    const owner = scope('user', 'local');
+    const anotherGeneration = scope('user', 'local');
+    const resource = await lifecycle.contribution.openUser?.(
+      context('user', owner, undefined, {
+        'external-agent.runtime': { open: () => ({}) as never, publish },
+      }),
+    );
+
+    expect(lifecycle.controlRuntimeFor(owner)).toBe(facade);
+    expect(lifecycle.controlRuntimeFor(anotherGeneration)).toBeUndefined();
+    expect(publish).toHaveBeenCalledWith(facade);
+
+    await resource?.close();
+    expect(lifecycle.controlRuntimeFor(owner)).toBeUndefined();
+    expect(unpublish).toHaveBeenCalledTimes(1);
+  });
+
   it('run lease 与 workspace/session 关闭只作用于 owner runtime 的对应作用域', async () => {
     const quiesce = vi.fn();
     const closeSession = vi.fn();

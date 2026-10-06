@@ -62,27 +62,6 @@ it('执行引擎选择只认「不给」与 topos 两种不选，其余形状一
   expect(() => externalSelectionOf({ project: 'project-dir' })).toThrow();
 });
 
-it('没有工作区可推导时，任务类操作是一次说得出的拒绝，不是崩在空作用域上', async () => {
-  const home = await tempHome();
-  const host = new ToposHost({ home, homedir: home });
-  try {
-    // 建了工作区但没选，会话也不存在：`externalScopeFor` 推不出任何工作区。
-    await host.createWorkspace('workspace', '工作区');
-    expectDeliberate(
-      await failureOf(handleExternalAgent(host, 'external-agent.tasks', { sessionId: 'nobody' })),
-    );
-    // 显式给了工作区就不该被这道闸拦住——它拦的是"推不出来"，不是"没选中"。
-    expect(
-      await handleExternalAgent(host, 'external-agent.tasks', {
-        sessionId: 'nobody',
-        workspaceId: 'workspace',
-      }),
-    ).toEqual([]);
-  } finally {
-    await disposeTestHost(host, home);
-  }
-});
-
 it('落定的任务：按会话与工作区筛选、日志游标、未记录的轮次与不支持的操作', async () => {
   const home = await tempHome();
   const project = path.join(home, 'project');
@@ -108,19 +87,9 @@ it('落定的任务：按会话与工作区筛选、日志游标、未记录的�
       'completed',
     );
     const scope = { sessionId: 'parent', workspaceId: 'workspace' };
-    const tasks = (await handleExternalAgent(host, 'external-agent.tasks', scope)) as readonly {
-      readonly id: string;
-    }[];
+    const tasks = await runtime.listTasks('parent', 'workspace');
     expect(tasks).toHaveLength(1);
     const taskId = tasks[0]!.id;
-
-    // 任务是按派发它的那条会话记账的，别人问不出来。
-    expect(
-      await handleExternalAgent(host, 'external-agent.tasks', {
-        sessionId: 'someone-else',
-        workspaceId: 'workspace',
-      }),
-    ).toEqual([]);
 
     expect(
       await handleExternalAgent(host, 'external-agent.inspect', { ...scope, taskId }),

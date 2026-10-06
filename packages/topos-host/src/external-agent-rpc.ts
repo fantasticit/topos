@@ -6,7 +6,6 @@ import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import { requiredString, optionalString } from './json-rpc.js';
 
 export const EXTERNAL_AGENT_METHODS = [
-  'external-agent.tasks',
   'external-agent.inspect',
   'external-agent.logs',
   'external-agent.input',
@@ -46,9 +45,6 @@ export async function handleExternalAgent(
   const scope = externalScopeFor(host, owner, optionalString(params, 'workspaceId'));
   if (scope === undefined) {
     throw new Error('请先选择工作区。');
-  }
-  if (method === 'external-agent.tasks') {
-    return runtime.listTasks(owner, scope.workspaceId);
   }
   const id = requiredString(params, 'taskId');
   const task = await runtime.getTask(id, owner, scope.workspaceId);

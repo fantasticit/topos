@@ -12,6 +12,7 @@ const METHODS = [
   'external-agent.incremental-context',
   'external-agent.binding',
   'external-agent.check',
+  'external-agent.tasks',
 ] as const;
 
 describe('外部 Agent 配置由动态 owner 提供', () => {
@@ -52,6 +53,7 @@ describe('外部 Agent 配置由动态 owner 提供', () => {
     await port.setIncrementalContext?.(false);
     await expect(port.binding('session')).resolves.toBeNull();
     await expect(port.check('fixture')).resolves.toEqual({});
+    await expect(port.tasks('session')).resolves.toEqual({});
 
     expect(call.mock.calls.filter(([method]) => method === 'plugin.list')).toHaveLength(1);
     expect(
@@ -62,7 +64,7 @@ describe('外部 Agent 配置由动态 owner 提供', () => {
     ).toEqual(METHODS.map((method) => ({ pluginId: OWNER, method })));
     expect(call).toHaveBeenCalledWith('plugin.call', {
       pluginId: OWNER,
-      method: 'external-agent.binding',
+      method: 'external-agent.tasks',
       params: { workspaceId: 'workspace', sessionId: 'session' },
     });
   });

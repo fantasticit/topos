@@ -137,7 +137,12 @@ async function scopedControl(
   readonly record: OwnedPluginContribution;
   readonly scope: PluginDataScopeHandle;
 }> {
-  const user = await openHostPluginUserScope(host);
+  let user;
+  try {
+    user = await openHostPluginUserScope(host);
+  } catch {
+    return unavailableControl();
+  }
   if (user === undefined) {
     return unavailableControl();
   }
