@@ -29,7 +29,7 @@ export function externalRuntimeIfOpen(host: ToposHost): ExternalHostFacade | und
   return runtimes.get(host);
 }
 
-export function externalRuntimeFor(host: ToposHost) {
+export function externalRuntimeFor(host: ToposHost): ExternalHostFacade {
   const runtime = externalRuntimeIfOpen(host);
   if (runtime === undefined) {
     throw new Error('插件运行时的 user lifecycle 尚未激活。');
