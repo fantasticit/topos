@@ -458,7 +458,7 @@ describe('installed 插件发现', () => {
     expect(Object.getOwnPropertySymbols(candidate)).toEqual([]);
     expect(
       Reflect.ownKeys(candidate).filter((key) => typeof Reflect.get(candidate, key) === 'function'),
-    ).toEqual(['load', 'loadExpertPackageMigration']);
+    ).toEqual([]);
     expect(importModule).not.toHaveBeenCalled();
   });
 
@@ -477,8 +477,10 @@ describe('installed 插件发现', () => {
       digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/u),
       manifest: { id: '@scope/example' },
     });
-    await discovery.candidates[0]?.load();
-    expect(importModule).toHaveBeenCalledTimes(1);
+    expect(Reflect.ownKeys(discovery.candidates[0] ?? {})).not.toEqual(
+      expect.arrayContaining(['load', 'loadMigration', 'loadExpertPackageMigration', 'loadCompat']),
+    );
+    expect(importModule).not.toHaveBeenCalled();
   });
 
   it('坏包只拒绝自己，目录缺失视为空集合', async () => {

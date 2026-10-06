@@ -23,10 +23,6 @@ import {
   type PluginContributionRegistry,
 } from './contribution-registry.js';
 import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
-import {
-  discoverInstalledPlugins,
-  discoverInstalledPluginsWithCompatAuthority,
-} from './installed-discovery.js';
 import { registerStaticExpertPackageMigrations } from './expert-package-migrations.js';
 import { assertLegacyCliCompatibilityDeclarations } from './legacy-cli-compatibilities.js';
 import type {
@@ -42,6 +38,10 @@ import {
   executableCompatibilityCandidatesOf,
 } from './native-capability-policy.js';
 import { pluginProtocolBlocks } from './protocol-negotiation.js';
+import {
+  installedDiscoveryOf,
+  type InstalledDiscoveryProvider,
+} from './runtime-installed-discovery.js';
 
 export type {
   PluginPreActivationBlock,
@@ -58,12 +58,10 @@ interface PluginCatalogVerdict {
 }
 
 function throwCleanupErrors(errors: readonly unknown[], message: string): void {
-  if (errors.length === 1) {
-    throw errors[0];
+  if (errors.length === 0) {
+    return;
   }
-  if (errors.length > 1) {
-    throw new AggregateError(errors, message);
-  }
+  throw errors.length === 1 ? errors[0] : new AggregateError(errors, message);
 }
 
 function catalogOf(
@@ -417,29 +415,26 @@ function registerStaticCompatibilities(
   return registerStaticExpertPackageMigrations(registry, candidates);
 }
 
-export async function startPluginRuntimeHost(
+export async function startPluginRuntimeHostWithInstalledDiscovery(
   options: PluginRuntimeHostOptions,
+  installedDiscovery?: InstalledDiscoveryProvider | undefined,
 ): Promise<PluginRuntimeHost> {
   await options.beforeInstalledDiscovery?.();
   const compatAuthorityEstablished = options[VERIFIED_LEGACY_COMPAT_AUTHORITY] === true;
   const loadBundled = compatAuthorityEstablished
     ? loadBundledPluginCandidatesWithCompatAuthority
     : loadBundledPluginCandidates;
-  const discoverInstalled = compatAuthorityEstablished
-    ? discoverInstalledPluginsWithCompatAuthority
-    : discoverInstalledPlugins;
   const bundled =
     options.bundled === undefined
       ? { candidates: [], rejected: [] }
       : await loadBundled(options.bundled.catalog, options.bundled.root, {
           importModule: options.bundled.importModule,
         });
-  const installed =
-    options.installedRoot === undefined
-      ? { candidates: [], rejected: [] }
-      : await discoverInstalled(options.installedRoot, {
-          importModule: options.installedImportModule,
-        });
+  const installed = await installedDiscoveryOf(
+    options,
+    compatAuthorityEstablished,
+    installedDiscovery,
+  );
   const selection = selectCandidates(
     bundled.candidates,
     installed.candidates,
@@ -514,3 +509,6 @@ export async function startPluginRuntimeHost(
   };
   return Object.freeze(runtime);
 }
+
+export const startPluginRuntimeHost = (options: PluginRuntimeHostOptions) =>
+  startPluginRuntimeHostWithInstalledDiscovery(options);

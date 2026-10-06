@@ -62,6 +62,7 @@ export {
   pluginPackageDigest,
   type InstalledPluginDiscovery,
   type InstalledPluginDiscoveryOptions,
+  type ObservedInstalledPlugin,
   type PluginDiscoveryErrorCode,
   type RejectedPluginCandidate,
 } from './installed-discovery.js';
