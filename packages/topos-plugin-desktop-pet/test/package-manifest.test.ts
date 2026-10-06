@@ -25,4 +25,34 @@ describe('桌面宠物插件清单', () => {
       })),
     ).toEqual([{ id: 'desktop_pet_install', complete: true }]);
   });
+
+  it('声明旧偏好文档到 owner 私有设置的迁移边界', async () => {
+    const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+    const manifest = JSON.parse(text).toposPlugin as {
+      readonly migration?: {
+        readonly entry: string;
+        readonly legacySources: readonly unknown[];
+        readonly targets: readonly unknown[];
+      };
+    };
+
+    expect(manifest.migration).toEqual({
+      entry: 'dist/migrate.js',
+      legacySources: [
+        {
+          id: 'legacy-desktop-pet-preferences',
+          locator: 'doc:plugins/desktop-pet/preferences.json',
+          selectors: [''],
+          required: false,
+        },
+        {
+          id: 'desktop-pet-owner-settings',
+          locator: 'doc:plugin-settings/desktop-pet.json',
+          selectors: [''],
+          required: false,
+        },
+      ],
+      targets: [{ locator: 'doc:plugin-settings/desktop-pet.json', selectors: [''] }],
+    });
+  });
 });

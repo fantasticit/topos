@@ -6,6 +6,35 @@
     "runtime": {
       "entry": "dist/plugin.js"
     },
+    "migration": {
+      "entry": "dist/migrate.js",
+      "legacySources": [
+        {
+          "id": "legacy-desktop-pet-preferences",
+          "locator": "doc:plugins/desktop-pet/preferences.json",
+          "selectors": [
+            ""
+          ],
+          "required": false
+        },
+        {
+          "id": "desktop-pet-owner-settings",
+          "locator": "doc:plugin-settings/desktop-pet.json",
+          "selectors": [
+            ""
+          ],
+          "required": false
+        }
+      ],
+      "targets": [
+        {
+          "locator": "doc:plugin-settings/desktop-pet.json",
+          "selectors": [
+            ""
+          ]
+        }
+      ]
+    },
     "capability": {
       "key": "desktop-pet",
       "title": "桌面宠物",

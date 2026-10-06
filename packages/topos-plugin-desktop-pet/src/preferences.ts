@@ -2,7 +2,7 @@ import type { DocKey, DocStore } from '@topos/core';
 
 import { isDesktopPetScale } from './browser/scale.js';
 
-export const DESKTOP_PET_PREFERENCES_KEY = 'plugins/desktop-pet/preferences.json' as DocKey;
+export const DESKTOP_PET_PREFERENCES_KEY = 'plugin-settings/desktop-pet.json' as DocKey;
 
 export interface DesktopPetPreferences {
   readonly version: 1;
@@ -66,9 +66,7 @@ export async function writeDesktopPetPreferences(
 ): Promise<DesktopPetPreferences> {
   const preferences = draftOf(value);
   if (preferences === null) {
-    throw new Error(
-      '桌面宠物偏好参数无效：visible、independent、selectedPetId 或 scale 不符合要求。',
-    );
+    throw new Error('桌面宠物设置无效：请检查显示状态、窗口模式、宠物选择和显示大小。');
   }
   await docs.write(DESKTOP_PET_PREFERENCES_KEY, `${JSON.stringify(preferences, null, 2)}\n`);
   return preferences;

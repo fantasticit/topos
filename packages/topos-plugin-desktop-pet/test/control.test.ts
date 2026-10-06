@@ -61,9 +61,15 @@ describe('桌面宠物插件控制面', () => {
         scale: 1.4,
       }),
     ).resolves.toMatchObject({ visible: false, independent: true, scale: 1.4 });
-    expect(await docs.read('plugins/desktop-pet/preferences.json' as DocKey)).toContain(
-      'urban-witch',
-    );
+    expect(await docs.read('plugin-settings/desktop-pet.json' as DocKey)).toContain('urban-witch');
+    await expect(
+      desktopPetControl.handle(context, 'desktop-pet.preferences.read', {}),
+    ).resolves.toMatchObject({
+      visible: false,
+      independent: true,
+      selectedPetId: 'urban-witch',
+      scale: 1.4,
+    });
   });
 
   it('拒绝越界缩放值，不污染已经保存的配置', async () => {
@@ -77,7 +83,7 @@ describe('桌面宠物插件控制面', () => {
         selectedPetId: 'mai-senpai',
         scale: 9,
       }),
-    ).rejects.toThrow('scale');
+    ).rejects.toThrow();
     await expect(
       desktopPetControl.handle(context, 'desktop-pet.preferences.read', {}),
     ).resolves.toMatchObject({

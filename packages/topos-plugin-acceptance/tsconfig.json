@@ -17,6 +17,7 @@
       "@test-plugin/artifact": ["../topos-plugin-artifact/src/plugin.ts"],
       "@test-plugin/automation": ["../topos-plugin-automation/src/plugin.ts"],
       "@test-plugin/context": ["../topos-plugin-context/src/plugin.ts"],
+      "@test-plugin/desktop-pet-migration": ["../topos-plugin-desktop-pet/src/migrate.ts"],
       "@test-plugin/memory": ["../topos-plugin-memory/src/plugin.ts"],
       "@test-plugin/skill": ["../topos-plugin-skill/src/plugin.ts"],
       "@test-plugin/subagent": ["../topos-plugin-subagent/src/plugin.ts"],
