@@ -1,4 +1,9 @@
 import type { ProcessContext } from '@topos/core';
+import type {
+  PluginDataScopeHandle,
+  PluginProcessAccessProvider,
+  PluginProcessLaunch,
+} from '@topos/plugin-node-api';
 import { createPluginContributionRegistry } from '@topos/plugin-runtime';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +20,22 @@ const context = {
   isProcessAlive: () => true,
 };
 
+const launch: PluginProcessLaunch = {
+  requestId: 'probe',
+  executableId: 'tool',
+  args: [],
+  inheritEnvKeys: [],
+  cwdKind: 'user-home',
+  network: false,
+  gui: false,
+  signals: ['terminate'],
+  readyDeadlineMs: 1_000,
+  health: 'process',
+  restart: { maxAttempts: 0, windowMs: 60_000 },
+  stdout: () => undefined,
+  stderr: () => undefined,
+};
+
 describe('插件顶层命令分派', () => {
   it('未知命令不截获，继续交给平台参数解析器', () => {
     expect(dispatchPluginCliCommand(['unknown'], undefined, context)).toBeUndefined();
@@ -29,5 +50,46 @@ describe('插件顶层命令分派', () => {
       dispatchPluginCliCommand(['example', 'one', 'two'], registry, context),
     ).resolves.toBe(7);
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ argv: ['one', 'two'] }));
+  });
+
+  it('缺省 ceiling/grant 为空时，插件命令拿到的 process access 始终拒绝', async () => {
+    const registry = createPluginContributionRegistry();
+    registry.register(plugin, 'cli-command', 'example', {
+      execute: async (invocation: {
+        processes?: { launch(input: PluginProcessLaunch): unknown };
+      }) => {
+        await invocation.processes?.launch(launch);
+        return 7;
+      },
+    });
+
+    await expect(dispatchPluginCliCommand(['example'], registry, context)).rejects.toThrow(
+      '默认拒绝',
+    );
+  });
+
+  it('注入的通用 provider 绑定 exact owner 与 invocation scope，命令结束立即失效', async () => {
+    const registry = createPluginContributionRegistry();
+    let capturedScope: PluginDataScopeHandle | undefined;
+    let capturedIdentity: ReturnType<PluginDataScopeHandle['assertActive']> | undefined;
+    const provider: PluginProcessAccessProvider = {
+      access(owner, scope) {
+        expect(owner).toEqual(plugin);
+        capturedScope = scope;
+        capturedIdentity = scope.assertActive();
+        return {
+          launch: async () => {
+            throw new Error('本用例不应启动 backend');
+          },
+        };
+      },
+    };
+    registry.register(plugin, 'cli-command', 'example', { execute: () => 7 });
+
+    await expect(
+      dispatchPluginCliCommand(['example'], registry, context, { processAccessProvider: provider }),
+    ).resolves.toBe(7);
+    expect(capturedIdentity).toMatchObject({ plugin, kind: 'run' });
+    expect(() => capturedScope?.assertActive()).toThrow('已失效');
   });
 });

@@ -167,6 +167,19 @@ describe('插件顶层命令所有权', () => {
 
     expect({ legacyOwners, offenders }).toEqual({ legacyOwners: [], offenders: [] });
   });
+
+  it('CLI 组合根不创建 raw supervisor，也不直接调用 External standalone runtime', () => {
+    const offenders = filesUnder(srcRoot)
+      .map((file) => ({ path: path.relative(packageRoot, file), text: readFileSync(file, 'utf8') }))
+      .filter((file) =>
+        /createNodeProcessSupervisor|createStandaloneExternalRuntime|\bProcessSupervisor\b/u.test(
+          file.text,
+        ),
+      )
+      .map((file) => file.path);
+
+    expect(offenders).toEqual([]);
+  });
 });
 
 describe('legacy authority 尚未接入发行信任锚', () => {

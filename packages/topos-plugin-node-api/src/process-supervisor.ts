@@ -1,3 +1,6 @@
+import type { PluginDataScopeHandle } from './data-scope.js';
+import type { PluginIdentity } from './index.js';
+
 /** 长活子进程的终局；错误与退出码保持互斥但兼容异常启动。 */
 export interface ProcessExit {
   readonly code: number | null;
@@ -61,4 +64,9 @@ export interface PluginProcessLaunch {
  */
 export interface PluginProcessAccess {
   launch(options: PluginProcessLaunch): Promise<DuplexProcess>;
+}
+
+/** 组合根按 exact owner 与既有 data-scope lease 签发声明式进程端口。 */
+export interface PluginProcessAccessProvider {
+  access(plugin: PluginIdentity, scope: PluginDataScopeHandle): PluginProcessAccess;
 }

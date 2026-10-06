@@ -330,3 +330,21 @@ External profile-check 已把 `agy` 显式映射到声明 id `antigravity`，只
 推导或测试注入冒充。因此 `startDaemon → 默认 backend → External profile-check → real child` 的生产 Wire 仍未
 闭合，3.3a.4 保持未完成；下一步必须先取得该发行授权，再预置 explicit executable grant 完成真实 daemon
 用例，并另行裁决 CLI 登录发现所需的 `HOME/XDG_CONFIG_HOME/APPDATA/LOCALAPPDATA/USERPROFILE` 最小集合。
+
+### 9.3 3.3a.5 的 CLI 组合根前置片
+
+CLI 的真实插件命令分派现在按 registry 中的 exact `PluginIdentity` 创建独立 run/invocation scope，并通过
+通用 `PluginProcessAccessProvider` 把声明式 `PluginProcessAccess` 放进命令 context。Host 现有 broker 也适配
+到同一 provider 接口；两边只共享 `owner + scope → access` 的组合契约，不共享 Host 实现或消费插件协议。
+
+CLI 缺省 provider 明确表示空 deployment ceiling 与空 executable grant：它不解析路径、不创建 backend，任意
+launch 都在作用域检查后 fail-closed。命令 settle 后 invocation scope 立即失效。源码门禁同时钉死 CLI 不得创建
+raw `ProcessSupervisor`，也不得直接 import/call External standalone runtime。这是可验证的 default-deny 组合原语，
+没有扩大任何系统可执行权限。
+
+3.3a.5 仍不能勾选。External standalone user-task runtime 需要动态 workspace cwd 与任务级命令，而当前 v1 声明式
+端口只能表达预声明的 `requestId/executableId` 和枚举 cwd kind；此外 policy broker、grant ledger 与 Node resolver
+目前仍由 Host 组合根拥有，CLI 尚无可复用的 identity-neutral 生产实现。下一片应先把这些平台部件抽成 Host/CLI
+均可具体化的通用工厂，并为 workspace cwd 引入受 scope 约束的引用；完成真实 CLI command → broker → backend
+Wire 后，才能删除 External standalone fallback。此前不得把 raw supervisor 塞进命令 context，也不得用 owner 自建
+backend 绕过空 ceiling/grant。

@@ -2,6 +2,7 @@ import type {
   PluginDataScopeHandle,
   PluginIdentity,
   PluginProcessAccess,
+  PluginProcessAccessProvider,
 } from '@topos/plugin-node-api';
 import { createScopeEpoch } from '@topos/plugin-runtime';
 
@@ -77,7 +78,8 @@ export function createHostPluginProcessScope(
   host: ToposHost,
   plugin: PluginIdentity,
 ): PluginProcessScope | undefined {
-  if (!policies.has(host)) {
+  const provider = hostPluginProcessAccessProvider(host);
+  if (provider === undefined) {
     return undefined;
   }
   const epoch = createScopeEpoch('user', host.userId);
@@ -86,21 +88,35 @@ export function createHostPluginProcessScope(
     assertActive: () => Object.freeze({ ...local.assertActive(), plugin, kind: 'user' as const }),
     onInvalidate: (listener: () => void) => local.onInvalidate(listener),
   });
-  const access: PluginProcessAccess = Object.freeze({
-    async launch(launch: Parameters<PluginProcessAccess['launch']>[0]) {
-      const result = await launchHostPluginProcess(host, { plugin, scope, launch });
-      if (!result.ok) {
-        throw new Error(`process capability 拒绝启动：${result.code}`);
-      }
-      return result.handle;
-    },
-  });
+  const access = provider.access(plugin, scope);
   const owned = createPluginProcessScope(access);
   return Object.freeze({
     access: owned.access,
     async close() {
       epoch.expire();
       await owned.close();
+    },
+  });
+}
+
+/** Host 与 CLI 共用同一 owner/scope→声明式 access 组合接口；策略实现仍由各组合根拥有。 */
+export function hostPluginProcessAccessProvider(
+  host: ToposHost,
+): PluginProcessAccessProvider | undefined {
+  if (!policies.has(host)) {
+    return undefined;
+  }
+  return Object.freeze({
+    access(plugin: PluginIdentity, scope: PluginDataScopeHandle): PluginProcessAccess {
+      return Object.freeze({
+        async launch(launch: Parameters<PluginProcessAccess['launch']>[0]) {
+          const result = await launchHostPluginProcess(host, { plugin, scope, launch });
+          if (!result.ok) {
+            throw new Error(`process capability 拒绝启动：${result.code}`);
+          }
+          return result.handle;
+        },
+      });
     },
   });
 }

@@ -17,6 +17,7 @@ import type { PluginDiagnosticsAccess } from './diagnostics-access.js';
 import type { PluginDataScopeHandle } from './data-scope.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginCliSessionHost } from './cli-session.js';
+import type { PluginProcessAccess } from './process-supervisor.js';
 
 export type {
   AgentRequest,
@@ -300,6 +301,8 @@ export interface PluginCliCommandContext {
   readonly workspaceId: string;
   readonly now: () => number;
   readonly isProcessAlive: (pid: number) => boolean;
+  /** CLI 组合根按 exact owner 与本次 invocation scope 签发；缺省没有任何 executable grant。 */
+  readonly processes?: PluginProcessAccess | undefined;
   readonly isTty?: boolean | undefined;
   readonly readStdin?: (() => Promise<string>) | undefined;
   readonly readSecret?: ((label: string) => Promise<string>) | undefined;
