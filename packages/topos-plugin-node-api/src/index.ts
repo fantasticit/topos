@@ -14,6 +14,7 @@ import type { SummonRef } from '@topos/core/protocol';
 import type { ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type { PluginDiagnosticsAccess } from './diagnostics-access.js';
+import type { PluginDataScopeHandle } from './data-scope.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 
 export type {
@@ -501,11 +502,14 @@ export interface PluginControlContext {
   readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
   readonly nativeReveal?: PluginNativeRevealAccess | undefined;
   readonly htmlPreview?: PluginHtmlPreviewAccess | undefined;
+  /** control 显式申请后，宿主注入与 owner lifecycle 同代的用户作用域句柄。 */
+  readonly userScope?: PluginDataScopeHandle | undefined;
 }
 
 export interface PluginControlContribution {
   readonly api: 'topos.platform-control.v1';
   readonly methods: readonly string[];
+  readonly dataScope?: 'user' | undefined;
   handle(
     context: PluginControlContext,
     method: string,
@@ -568,10 +572,12 @@ export function backgroundServiceContribution(
 export function controlContribution(
   methods: readonly string[],
   handle: PluginControlContribution['handle'],
+  options: Pick<PluginControlContribution, 'dataScope'> = {},
 ): PluginControlContribution {
   return Object.freeze({
     api: 'topos.platform-control.v1',
     methods: Object.freeze([...methods]),
     handle,
+    ...(options.dataScope === undefined ? {} : { dataScope: options.dataScope }),
   });
 }

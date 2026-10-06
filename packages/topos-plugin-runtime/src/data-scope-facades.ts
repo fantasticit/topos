@@ -16,6 +16,7 @@ interface ScopeFacadeSource extends PluginOpenedDataScope {
 function common(scope: ScopeFacadeSource) {
   return {
     scopeOf: (id: string): PluginDataScopeHandle => scope.scopeOf(id),
+    readyScopeOf: (id: string): Promise<PluginDataScopeHandle> => scope.readyScopeOf(id),
     quiesce: () => scope.quiesce(),
     close: () => scope.close(),
   };

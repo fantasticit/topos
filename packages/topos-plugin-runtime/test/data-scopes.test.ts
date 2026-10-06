@@ -635,6 +635,48 @@ describe('插件四层数据作用域', () => {
     expect(closed.slice(-3)).toEqual(['session:2', 'workspace:2', 'user:2']);
   });
 
+  it('readyScopeOf 等到新 generation 的 lifecycle 附加完成才发布 handle', async () => {
+    const registry = createPluginContributionRegistry();
+    const user = await createPluginDataScopeRuntime(registry).openUser({ id: 'u', platform: {} });
+    const pluginId = '@fixture/ready-barrier';
+    let entered!: () => void;
+    const hookEntered = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let release!: () => void;
+    const hookGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const activating = activatePlugin({
+      manifest: manifestOf(pluginId, []),
+      generation: 1,
+      contributionSink: registry,
+      activate(registrar) {
+        registrar.register('lifecycle', 'main', {
+          async openUser() {
+            entered();
+            await hookGate;
+            return { close() {} };
+          },
+        });
+      },
+    });
+    await hookEntered;
+
+    let published = false;
+    const ready = user.readyScopeOf(pluginId).then((handle) => {
+      published = true;
+      return handle;
+    });
+    await Promise.resolve();
+    expect(published).toBe(false);
+
+    release();
+    const activation = await activating;
+    expect((await ready).assertActive().plugin).toEqual(activation.plugin);
+    await user.close();
+  });
+
   it('现存层级补挂失败时回滚新 generation 已打开的资源', async () => {
     const registry = createPluginContributionRegistry();
     const runtime = createPluginDataScopeRuntime(registry);

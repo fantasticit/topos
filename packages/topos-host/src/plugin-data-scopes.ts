@@ -37,6 +37,7 @@ function trackedRunScope(scope: PluginRunScope, release: () => void): PluginRunS
       return scope.extensionSlots;
     },
     scopeOf: (pluginId: string) => scope.scopeOf(pluginId),
+    readyScopeOf: (pluginId: string) => scope.readyScopeOf(pluginId),
     quiesce: () => scope.quiesce(),
     close() {
       closing ??= scope.close().finally(release);

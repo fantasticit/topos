@@ -1,4 +1,4 @@
-import type { PluginControlContext } from '@topos/plugin-node-api';
+import type { PluginControlContext, PluginDataScopeHandle } from '@topos/plugin-node-api';
 import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
@@ -12,7 +12,10 @@ import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 import { createPluginPlatform } from './plugin-platform.js';
 
 /** control 与共享目录拿到同一组领域无关平台端口，避免两条 broker 路径逐渐漂移。 */
-export function createPluginPlatformContext(host: ToposHost): PluginControlContext {
+export function createPluginPlatformContext(
+  host: ToposHost,
+  userScope?: PluginDataScopeHandle,
+): PluginControlContext {
   const platform = createPluginPlatform(host);
   return Object.freeze({
     home: host.process.home,
@@ -36,5 +39,6 @@ export function createPluginPlatformContext(host: ToposHost): PluginControlConte
     extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
     nativeReveal: createPluginNativeRevealAccess(),
     htmlPreview: createPluginHtmlPreviewAccess(host),
+    ...(userScope === undefined ? {} : { userScope }),
   });
 }

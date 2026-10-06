@@ -54,6 +54,7 @@ export type PluginRunScope = PluginOpenedDataScope;
 export interface PluginOpenedDataScope {
   readonly extensionSlots: ReturnType<typeof createPluginExtensionSlotAccess>;
   scopeOf(pluginId: string): PluginDataScopeHandle;
+  readyScopeOf(pluginId: string): Promise<PluginDataScopeHandle>;
   quiesce(): Promise<void>;
   close(): Promise<void>;
 }
@@ -317,6 +318,10 @@ class OpenedScope implements PluginOpenedDataScope {
       throw new Error(`插件 ${pluginId} 在 ${this.kind} 作用域中未激活。`);
     }
     return handle;
+  }
+
+  readyScopeOf(pluginId: string): Promise<PluginDataScopeHandle> {
+    return this.coordinator.runExclusive(async () => this.scopeOf(pluginId));
   }
 
   async openChild<K extends PluginDataScopeKind>(
