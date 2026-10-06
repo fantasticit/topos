@@ -117,6 +117,14 @@
 - [ ] 3.11e 禁止 installed manifest 单凭自报创建 legacy claim；只接受发行签名 catalog 或会话/备份携带的可验证 ownership proof，fresh import 先合并 proof 再解析事件/发现插件，未知无 proof 类型 fail-closed。
 - [ ] 3.11d 为冻结 tool call/result 的裸 legacy tool id 持久化 append-only toolId→owner/presentation-compat digest tombstone（core 工具记 platform owner）；卸载后不得由另一插件复用，晚导入只接受原 owner capsule。
 - [ ] 3.11c 改造 session fork/import：建立完整 parent→child seq mapping，重绑定 receipt identity，并重基准化 receipt/内联 generic projection 中所有 seq-bearing 字段（至少 replace.replacesThroughSeq）；必要时重算新 extension digest，冻结插件 event value bytes 不改；用 compaction replace 对照验证模型历史与 mask boundary 等价。
+- [ ] 3.11f 按 `diagnostics/external-agent-cli-replay-materialization.md` 完成受信 ownership/compat receipt 管线；六片必须按顺序单独提交，禁止用当前 generation 在线 projector 作为过渡实现。
+  - [ ] R1 Core：闭合 model/UI 判定与 receipt schema；统一 canonical target digest、索引、pending/冲突、derive/replay 与 fork/import 重基准化；用 synthetic 事件完成 Red→Green→Wire 与变异，不改 External/CLI/Host/runtime。
+  - [ ] R2 Contract/Runtime：实现只复制事件字段的声明式 compat DSL 与纯解释器；own-property JSON Pointer、显式 `none`、规则穷尽、资源上限与 fabricated-string 防线全部 fail-closed。
+  - [ ] R3 Runtime/发行：把签名 ownership catalog、平台信任键、append-only registry 与 desktop/portable staging 真正 Wire；proof 先于 discovery，manifest 只能对账，installed 自报与卸载让出均拒绝。
+  - [ ] R4 Runtime：实现与 enabled/activation/generation 分离的可恢复 materializer coordinator；每个被 claim 事件写 model/UI 两类 receipt，崩溃续跑、CAS/lease 与 publication gate 通过真实 SessionLog Wire。
+  - [ ] R5 External owner：为 `topos.external-agent.message/result` 发布声明式 model/UI 规则、正式 capsule 与发行 claim；字段 denylist、显式 `none`、摘要篡改及 current-projector 漂移变异全部通过。
+  - [ ] R6 CLI：只消费内联判定/受信 receipts，删除 `projectConversationTextReplay` import、runtime dependency、alias 与临时 ownership 白名单；active/disabled/revoked/uninstalled-after-materialized 等价，未物化缺包/不可信/冲突均 fail-closed 后才删 fallback。
+  - [ ] R6 之后仍保持 EA-5 全局债务准确：Host/App online projector、transcript fallback、presentation facade 与 Artifact slot 未真实 Wire 前，3.8a/3.8b/3.11a/3.11b/3.11c/3.11e/4.6b/7.11 不得提前勾选。
 - [ ] 3.12 实现与 `activate()` 分离的受限 `migration.entry` 和可恢复迁移 saga：授信/启用分离、必需源齐全后再规划、逐源原子替换、输入摘要、source/总 receipt、失败保留、崩溃续跑、幂等重试与降级策略；migration result 可含仅命中 declared slot 的 secretWrites，完整 plan 对同 doc/path 或 secret slot 多源写做 canonical 冲突检查，vault 以 migration/plugin/slot/plan digest 幂等写且 receipt 不含明文。
 - [ ] 3.12a 把 legacy source 声明细化为 locator + JSON Pointer/数组成员 selector；全局归并跨 profile/proof claims，共享源清理只做带 digest/version CAS 的字段级 patch并经跨进程 coordinator 串行化，未知/未迁 consumer 永不删除，整源删除等待所有 consumer 总 receipt + retention barrier。
   - [x] 通用 migration coordinator 已补齐本轮可恢复执行闭环：声明过的缺失目标文档可由根或嵌套

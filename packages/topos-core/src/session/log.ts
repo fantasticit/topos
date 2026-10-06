@@ -14,14 +14,17 @@ import type { EventStore, StoredRecord, StreamId } from '../store/types.js';
 import { StoreError } from '../store/types.js';
 import {
   TOOL_PRESENTATION_COMPLETED_TYPE,
-  TOOL_PRESENTATION_PENDING_TYPE,
-  TOOL_PRESENTATION_RECEIPT_TYPE,
   toolPresentationCompletedPendingSeqOf,
 } from '../protocol/tool-presentation.js';
 import type { EventBus, SerialEventDefinition } from '../registry/events.js';
 import { defineEvent } from '../registry/events.js';
 
 import type { SessionEvent, SessionId } from './types.js';
+import {
+  assertForkPresentationBoundary,
+  ForkRebaseError,
+  rebaseForkRecords,
+} from './fork-rebase.js';
 import { inspectPresentationMaterialization } from './presentation-materialization.js';
 import { digestOf } from './provenance.js';
 
@@ -442,19 +445,8 @@ export interface ForkSessionInput {
   readonly events?: EventBus;
 }
 
-const FORK_SEQ_BEARING_EXTENSION_TYPES = new Set([
-  TOOL_PRESENTATION_PENDING_TYPE,
-  TOOL_PRESENTATION_RECEIPT_TYPE,
-  TOOL_PRESENTATION_COMPLETED_TYPE,
-]);
-
-function requiresForkRebase(records: readonly StoredRecord<SessionEvent>[]): boolean {
-  return records.some(
-    ({ value }) =>
-      value.type === 'compaction.summary' ||
-      (value.type === 'extension' && FORK_SEQ_BEARING_EXTENSION_TYPES.has(value.extType)),
-  );
-}
+/** 空目标的序号 1 由 `session.forked` 占用，来源种子从 2 开始。 */
+const FIRST_FORK_SEED_SEQ = 2;
 
 /**
  * 从既有会话派生新会话：**把来源事件当种子重新落盘**，而不是留一个指向父日志的指针。
@@ -480,7 +472,8 @@ export async function forkSession(input: ForkSessionInput): Promise<SessionLog> 
     );
   }
 
-  const parentLast = await source.lastSeq();
+  const parentRecords = await source.records();
+  const parentLast = parentRecords.at(-1)?.seq ?? 0;
   const atSeq = input.atSeq ?? parentLast;
   if (atSeq < 0 || atSeq > parentLast) {
     throw new SessionError(
@@ -489,11 +482,18 @@ export async function forkSession(input: ForkSessionInput): Promise<SessionLog> 
     );
   }
 
-  const seed = await source.records({ upToSeq: atSeq });
-  if (requiresForkRebase(seed)) {
+  const seed = parentRecords.filter((record) => record.seq <= atSeq);
+  let rebased: readonly SessionEvent[];
+  try {
+    assertForkPresentationBoundary(parentRecords, atSeq);
+    rebased = rebaseForkRecords(seed, FIRST_FORK_SEED_SEQ);
+  } catch (error) {
+    if (!(error instanceof ForkRebaseError)) {
+      throw error;
+    }
     throw new SessionError(
       'FORK_REBASE_REQUIRED',
-      '来源会话包含尚不支持重基准化的序号引用，无法安全派生；请选择更早的派生位置。',
+      `来源会话包含无法安全重基准化的序号引用：${error.message}`,
     );
   }
   await child.append([
@@ -503,7 +503,7 @@ export async function forkSession(input: ForkSessionInput): Promise<SessionLog> 
       parentSeq: atSeq,
       seedCount: seed.length,
     },
-    ...seed.map((record) => record.value),
+    ...rebased,
   ]);
   return child;
 }

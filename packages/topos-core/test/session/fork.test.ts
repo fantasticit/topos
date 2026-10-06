@@ -6,8 +6,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { appendPresentedAssistantMessage } from '@/loop/presentation-materialization';
 import type { RunState } from '@/loop/state';
+import {
+  TOOL_PRESENTATION_COMPLETED_TYPE,
+  TOOL_PRESENTATION_RECEIPT_TYPE,
+  toolPresentationCompletedPendingSeqOf,
+  toolPresentationReceiptOf,
+} from '@/protocol/tool-presentation';
 import { deriveMessages } from '@/session/derive';
 import { SessionError, forkSession, openSessionLog, type SessionLog } from '@/session/log';
+import { inspectPresentationMaterialization } from '@/session/presentation-materialization';
 import type { ModelMessage, SessionEvent } from '@/session/types';
 import { createLocalEventStore } from '@/store/local/event-store';
 import type { EventStore } from '@/store/types';
@@ -38,10 +45,13 @@ const PRESENTED_TOOL: Tool = {
   execute: async () => ({ ok: true, output: '完成' }),
 };
 
-async function appendPresentedMessage(log: SessionLog): Promise<void> {
+async function appendPresentedMessage(
+  log: SessionLog,
+  callIds: readonly string[] = ['fork-call'],
+): Promise<void> {
   const message: SessionEvent = {
     type: 'assistant.message',
-    toolCalls: [{ callId: 'fork-call', name: PRESENTED_TOOL.name }],
+    toolCalls: callIds.map((callId) => ({ callId, name: PRESENTED_TOOL.name })),
   };
   const state = { options: { log, tools: [PRESENTED_TOOL] } } as unknown as RunState;
   await appendPresentedAssistantMessage(state, message, message.toolCalls ?? []);
@@ -163,16 +173,46 @@ describe('session/log 会话派生', () => {
 });
 
 describe('session/log 派生序号守卫', () => {
-  it('完整展示回执批次在重基准化落地前拒绝派生且目标流保持为空', async () => {
+  it('完整展示回执批次按 parent→child 序号重绑并可继续追加', async () => {
     await appendPresentedMessage(parent);
 
-    await expect(forkSession({ source: parent, sessionId: 'child' })).rejects.toMatchObject({
-      code: 'FORK_REBASE_REQUIRED',
+    const child = await forkSession({ source: parent, sessionId: 'child' });
+    const records = await child.records();
+    const state = inspectPresentationMaterialization(records);
+    const receipt = records.find(
+      (record) =>
+        record.value.type === 'extension' &&
+        record.value.extType === TOOL_PRESENTATION_RECEIPT_TYPE,
+    );
+    const completed = records.find(
+      (record) =>
+        record.value.type === 'extension' &&
+        record.value.extType === TOOL_PRESENTATION_COMPLETED_TYPE,
+    );
+
+    expect(state.conflicts).toEqual([]);
+    expect(state.unresolved).toEqual([]);
+    expect(
+      receipt?.value.type === 'extension'
+        ? toolPresentationReceiptOf(receipt.value.payload)
+        : undefined,
+    ).toMatchObject({
+      callId: 'fork-call',
+      targetSeq: 7,
     });
-    expect(await openSessionLog({ store, sessionId: 'child' }).lastSeq()).toBe(0);
+    expect(
+      completed?.value.type === 'extension'
+        ? toolPresentationCompletedPendingSeqOf(completed.value.payload)
+        : undefined,
+    ).toBe(8);
+    expect(await historyOf(child)).toEqual(await historyOf(parent));
+
+    await child.append([{ type: 'user.message', text: '派生后继续' }]);
+    expect(await child.lastSeq()).toBe(11);
   });
 
   it.each([
+    ['source', 6],
     ['pending', 7],
     ['receipt', 8],
   ])('派生点截在展示批次的 %s 后时拒绝且目标流保持为空', async (_label, atSeq) => {
@@ -182,6 +222,29 @@ describe('session/log 派生序号守卫', () => {
       code: 'FORK_REBASE_REQUIRED',
     });
     expect(await openSessionLog({ store, sessionId: 'child' }).lastSeq()).toBe(0);
+  });
+
+  it('同一 source 的多份 receipt 共用映射后 identity 仍唯一', async () => {
+    await appendPresentedMessage(parent, ['fork-call-a', 'fork-call-b']);
+
+    const child = await forkSession({ source: parent, sessionId: 'child' });
+    const records = await child.records();
+    const receipts = records.flatMap((record) => {
+      if (
+        record.value.type !== 'extension' ||
+        record.value.extType !== TOOL_PRESENTATION_RECEIPT_TYPE
+      ) {
+        return [];
+      }
+      const receipt = toolPresentationReceiptOf(record.value.payload);
+      return receipt === undefined ? [] : [receipt];
+    });
+
+    expect(receipts.map((receipt) => [receipt.callId, receipt.targetSeq])).toEqual([
+      ['fork-call-a', 7],
+      ['fork-call-b', 7],
+    ]);
+    expect(inspectPresentationMaterialization(records).conflicts).toEqual([]);
   });
 
   it('包含压缩替换边界的来源在重基准化落地前拒绝派生', async () => {

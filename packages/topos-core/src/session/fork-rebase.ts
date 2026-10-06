@@ -1,0 +1,157 @@
+import {
+  TOOL_PRESENTATION_COMPLETED_TYPE,
+  TOOL_PRESENTATION_PENDING_TYPE,
+  TOOL_PRESENTATION_RECEIPT_TYPE,
+  toolPresentationCompletedPendingSeqOf,
+  toolPresentationReceiptOf,
+} from '../protocol/tool-presentation.js';
+import type { StoredRecord } from '../store/types.js';
+
+import { inspectPresentationMaterialization } from './presentation-materialization.js';
+import type { SessionEvent } from './types.js';
+
+export class ForkRebaseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ForkRebaseError';
+  }
+}
+
+function recordOf(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Readonly<Record<string, unknown>>)
+    : undefined;
+}
+
+function fail(message: string): never {
+  throw new ForkRebaseError(message);
+}
+
+function presentationBatchEnd(
+  records: readonly StoredRecord<SessionEvent>[],
+  pendingSeq: number,
+): number | undefined {
+  return records.find(
+    (record) =>
+      record.value.type === 'extension' &&
+      record.value.extType === TOOL_PRESENTATION_COMPLETED_TYPE &&
+      toolPresentationCompletedPendingSeqOf(record.value.payload) === pendingSeq,
+  )?.seq;
+}
+
+/** 派生点不能切在 source、pending、receipt、completed 组成的已发布批次中间。 */
+export function assertForkPresentationBoundary(
+  records: readonly StoredRecord<SessionEvent>[],
+  atSeq: number,
+): void {
+  for (const record of records) {
+    if (
+      record.value.type !== 'extension' ||
+      record.value.extType !== TOOL_PRESENTATION_PENDING_TYPE
+    ) {
+      continue;
+    }
+    const completedSeq = presentationBatchEnd(records, record.seq);
+    const sourceSeq = record.seq - 1;
+    if (atSeq >= sourceSeq && (completedSeq === undefined || atSeq < completedSeq)) {
+      fail(`派生位置 ${String(atSeq)} 截断了序号 ${String(sourceSeq)} 开始的展示物化批次。`);
+    }
+  }
+}
+
+function seqMappingOf(
+  records: readonly StoredRecord<SessionEvent>[],
+  childFirstSeq: number,
+): ReadonlyMap<number, number> {
+  if (!Number.isSafeInteger(childFirstSeq) || childFirstSeq < 1) {
+    return fail('子会话首个种子序号必须是正安全整数。');
+  }
+  const mapping = new Map<number, number>();
+  const childSeqs = new Set<number>();
+  let previous = 0;
+  records.forEach((record, offset) => {
+    if (!Number.isSafeInteger(record.seq) || record.seq < 1 || record.seq <= previous) {
+      fail(`父会话记录序号无效或重复：${String(record.seq)}。`);
+    }
+    const childSeq = childFirstSeq + offset;
+    if (!Number.isSafeInteger(childSeq) || childSeqs.has(childSeq)) {
+      fail(`子会话记录序号无效或重复：${String(childSeq)}。`);
+    }
+    mapping.set(record.seq, childSeq);
+    childSeqs.add(childSeq);
+    previous = record.seq;
+  });
+  return mapping;
+}
+
+function mappedSeq(mapping: ReadonlyMap<number, number>, parentSeq: number, label: string): number {
+  return mapping.get(parentSeq) ?? fail(`${label} 引用了未复制的父会话序号 ${String(parentSeq)}。`);
+}
+
+function rebaseExtension(
+  event: Extract<SessionEvent, { readonly type: 'extension' }>,
+  mapping: ReadonlyMap<number, number>,
+): SessionEvent {
+  const payload = recordOf(event.payload);
+  if (event.extType === TOOL_PRESENTATION_RECEIPT_TYPE) {
+    const receipt = toolPresentationReceiptOf(event.payload);
+    if (
+      payload === undefined ||
+      receipt?.targetSeq === undefined ||
+      receipt.targetDigest === undefined
+    ) {
+      return fail('展示回执缺少可重绑的 targetSeq/targetDigest。');
+    }
+    return {
+      ...event,
+      payload: {
+        ...payload,
+        targetSeq: mappedSeq(mapping, receipt.targetSeq, '展示回执'),
+      },
+    };
+  }
+  if (event.extType === TOOL_PRESENTATION_COMPLETED_TYPE) {
+    const pendingSeq = toolPresentationCompletedPendingSeqOf(event.payload);
+    if (payload === undefined || pendingSeq === undefined) {
+      return fail('展示完成标记缺少可重绑的 pendingSeq。');
+    }
+    return {
+      ...event,
+      payload: {
+        ...payload,
+        pendingSeq: mappedSeq(mapping, pendingSeq, '展示完成标记'),
+      },
+    };
+  }
+  return event;
+}
+
+function rebaseEvent(event: SessionEvent, mapping: ReadonlyMap<number, number>): SessionEvent {
+  if (event.type === 'compaction.summary') {
+    return fail('压缩替换边界尚未支持重基准化。');
+  }
+  return event.type === 'extension' ? rebaseExtension(event, mapping) : event;
+}
+
+function assertCompletePresentation(records: readonly StoredRecord<SessionEvent>[], label: string) {
+  const state = inspectPresentationMaterialization(records);
+  if (state.conflicts.length > 0 || state.unresolved.length > 0) {
+    fail(`${label}的展示物化批次不完整或互相冲突。`);
+  }
+}
+
+/**
+ * 先建立完整 parent→child 序号映射，再重绑已登记的序号引用。
+ * 转换不解释或改写插件 payload；当前只处理平台的展示物化协议。
+ */
+export function rebaseForkRecords(
+  records: readonly StoredRecord<SessionEvent>[],
+  childFirstSeq: number,
+): readonly SessionEvent[] {
+  assertCompletePresentation(records, '父会话前缀');
+  const mapping = seqMappingOf(records, childFirstSeq);
+  const events = records.map((record) => rebaseEvent(record.value, mapping));
+  const childRecords = events.map((value, offset) => ({ seq: childFirstSeq + offset, value }));
+  assertCompletePresentation(childRecords, '子会话种子');
+  return events;
+}

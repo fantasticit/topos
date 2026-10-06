@@ -1451,6 +1451,30 @@ receipt。映射缺口、重复 target、无法映射的 boundary 或 digest 不
 compat capsule 只含插件拥有的纯 codec/projector 与摘要，不含 host wrapper。禁用与“历史读兼容”是
 两条生命周期：前者控制新行为，后者只负责把已经记录的事实重建出来。
 
+### 15.2 受信历史物化的实施顺序
+
+§15.1 不允许以“当前 generation 的在线 projector”作为过渡层。实现必须按下面六片顺序推进；前一片的
+持久事实与失败语义未 Wire，后一片不得先删除 fallback：
+
+1. **R1 / Core 通用语义**：定义闭合的 `modelProjection`、`uiPresentation` 与两类 materialization
+   receipt，统一 target event canonical digest、索引、冲突、pending、回放和 fork/import 重基准化；
+   已物化记录不得查询 projector registry。
+2. **R2 / 声明式 compat 解释器**：capsule 继续只含数据；通用 DSL 只允许 exact event、own-property
+   JSON Pointer、闭合条件、字段复制与显式 `none`，禁止 import、函数、模板正文和任意代码。
+3. **R3 / 发行 authority**：离线签名 catalog 把 exact id 绑定到 owner/version/digest，平台在 discovery
+   前验签并追加到持久 registry；manifest 只对账，installed 自报不能创建 claim。
+4. **R4 / 可恢复 materializer**：在 enabled/activation/generation 之外，以 claim + capsule + SessionLog
+   生成 model/UI receipts；缺包、缺 proof、缺 receipt、摘要或 identity 冲突均 fail-closed，publication
+   只在整批 receipts 齐全后推进。
+5. **R5 / owner 资产**：各 owner 发布完整声明式规则与发行 claim；model 与 UI 规则分别穷尽每个旧事件，
+   包括显式 `none`，不得复用当前在线 projector。
+6. **R6 / 消费方收口**：CLI、Host、App 改为只读内联判定或持久 receipts；真实发行 Wire 覆盖
+   active/disabled/revoked/uninstalled 后，才删除 owner import、依赖和旧 fallback。
+
+External Agent CLI replay 是这条顺序的首个完整消费者，逐片文件、Red→Green→Wire、变异与删除终止
+判据见 `diagnostics/external-agent-cli-replay-materialization.md`。R1 是第一实现片，只改 Core 通用协议与
+会话层；不得同时改 External、CLI、Host 或 plugin runtime，也不得用在线 contribution 抢跑。
+
 ## 16. 依赖、启用与失败传播
 
 插件依赖图来自清单，不从 `package.json` 依赖照抄。每条依赖声明语义版本范围与 required/optional：
