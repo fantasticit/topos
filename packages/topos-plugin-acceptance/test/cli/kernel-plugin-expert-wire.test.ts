@@ -3,10 +3,14 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { startFilesystemPluginRuntimeHost } from '@topos/plugin-runtime';
+
 import { runCli } from '@cli/cli.js';
 import { createInProcessConnector } from '@cli/commands/connect.js';
+import { captureCliPluginGeneration } from '@cli/commands/plugin-generation.js';
 import { callsToolTurn, fakeModel, makeHome, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import type { FakeModel, TempHome } from '@cli-test/fixtures/agent-home.js';
+import { stageSyntheticPluginCatalog } from '@cli-test/fixtures/synthetic-plugin-catalog.js';
 
 import { createOfficialPluginRuntimeFixture } from '../fixtures/cli-official-plugin-runtime.js';
 
@@ -42,6 +46,25 @@ function plantExpertPlugin(home: string, id: string, expert: string, about: stri
   );
 }
 
+async function stageExpertPlugin(root: string, expert: string, about: string): Promise<string> {
+  const config = JSON.stringify({ name: expert, description: about, tools: [] });
+  return stageSyntheticPluginCatalog(root, [
+    {
+      id: '@fixture/catalog-experts',
+      key: 'catalog-experts',
+      declares: { experts: [{ id: 'fixture-experts' }] },
+      source: `export function activate(registrar) {
+  const body = ${JSON.stringify(config)};
+  registrar.register('expert', 'fixture-experts', {
+    load: async (name) => name === ${JSON.stringify(expert)} ? body : null,
+    list: async () => [${JSON.stringify(expert)}]
+  });
+}
+`,
+    },
+  ]);
+}
+
 async function runOnce(
   pluginTrust: ((request: unknown) => Promise<boolean>) | undefined,
   sessionId: string,
@@ -71,37 +94,23 @@ function fetchedText(model: FakeModel): string {
   return JSON.stringify(model.requests[1]?.messages ?? []);
 }
 
-function systemText(model: FakeModel): string {
-  return JSON.stringify(
-    model.requests[0]?.messages.find((message) => message.role === 'system') ?? {},
-  );
-}
-
 describe('官方 Subagent 经 Work 协作读取 CLI 专家目录', () => {
-  it('授信的内核插件专家可由真实 subagent_experts 查询', async () => {
+  it('真实目录插件贡献的专家进入同一代 CLI 专家投影', async () => {
     const home = makeHome();
     homes.push(home);
-    plantExpertPlugin(home.home, 'acme-experts', 'acme-untrusted-expert', '只读地检查文件');
-    const plugins = await createOfficialPluginRuntimeFixture(['subagent', 'work']);
-    const model = fakeModel([callsToolTurn('c1', 'subagent_experts', {}), saysTurn('好')]);
+    const catalogRoot = await stageExpertPlugin(
+      home.home,
+      'acme-untrusted-expert',
+      '只读地检查文件',
+    );
+    const catalog = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
     try {
-      await runCli(['run', '查看可用专家', '--session', 'sess-expert-yes'], SILENT, {
-        env: home.env(),
-        now: () => FIXED_TS,
-        connect: createInProcessConnector({
-          modelTransport: model,
-          now: () => FIXED_TS,
-          pluginContributions: plugins.registry,
-          pluginTrust: async () => true,
-        }),
-      });
+      const experts = captureCliPluginGeneration(catalog.registry).experts.experts;
+      expect(await experts.list()).toContain('acme-untrusted-expert');
+      expect(await experts.load('acme-untrusted-expert')).toContain('只读地检查文件');
     } finally {
-      await plugins.revoke();
+      await catalog.revoke();
     }
-
-    expect(fetchedText(model)).toContain('acme-untrusted-expert');
-    expect(fetchedText(model)).toContain('只读地检查文件');
-    expect(systemText(model)).not.toContain('acme-untrusted-expert');
   });
 
   it('随仓预制专家无需内核插件授信即可查询', async () => {

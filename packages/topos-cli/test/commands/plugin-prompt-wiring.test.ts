@@ -18,14 +18,20 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { pluginPromptFlag } from '@topos/core';
+import {
+  startFilesystemPluginRuntimeHost,
+  type PluginContributionRegistry,
+} from '@topos/plugin-runtime';
 
 import { runCli } from '@/cli.js';
 import { createInProcessConnector } from '@/commands/connect.js';
+import { captureCliPluginGeneration } from '@/commands/plugin-generation.js';
 import { openReplSession } from '@/commands/repl-session.js';
 import { runReplLoop } from '@/repl/loop.js';
 
 import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { FakeModel, TempHome } from '../fixtures/agent-home.js';
+import { stageSyntheticPluginCatalog } from '../fixtures/synthetic-plugin-catalog.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SILENT = { out: () => undefined, err: () => undefined };
@@ -43,9 +49,9 @@ afterEach(async () => {
   await Promise.all(homes.splice(0).map((each) => each.cleanup()));
 });
 
-/** 与 `pluginPromptFlag` 同一套净化：非 `[A-Za-z0-9_]` 一律换成下划线。 */
+/** 提示词 fixture 与生产路径共用同一份标志命名法，避免作用域包前缀漂移。 */
 function flagOf(pluginId: string): string {
-  return `plugin.${pluginId.replace(/[^A-Za-z0-9_]/g, '_')}`;
+  return pluginPromptFlag(pluginId);
 }
 
 /**
@@ -87,10 +93,35 @@ function plantPromptPlugin(homeDir: string, id: string, body: string): void {
   );
 }
 
+async function stagePromptPlugin(root: string, id: string, body: string): Promise<string> {
+  const flag = flagOf(id);
+  const sectionId = `${flag.slice('plugin.'.length)}.tips`;
+  return stageSyntheticPluginCatalog(root, [
+    {
+      id,
+      key: id.replace(/[^A-Za-z0-9_]/gu, '_'),
+      declares: { prompts: [{ id: sectionId }] },
+      assets: {
+        'prompts/60-tips.md': `---\nid: ${sectionId}\norder: 60\nwhen: ${flag}\n---\n\n${body}\n`,
+      },
+      source: `import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+export function activate(registrar) {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  registrar.register('prompt', ${JSON.stringify(sectionId)}, {
+    dir: path.join(here, '..', 'prompts')
+  });
+}
+`,
+    },
+  ]);
+}
+
 async function runOnce(
   temp: TempHome,
   pluginTrust: ((request: unknown) => Promise<boolean>) | undefined,
   sessionId: string,
+  pluginContributions?: PluginContributionRegistry,
 ): Promise<FakeModel> {
   const model = fakeModel([saysTurn('好')]);
   await runCli(['run', '干点活', '--session', sessionId], SILENT, {
@@ -100,6 +131,10 @@ async function runOnce(
       modelTransport: model,
       now: () => FIXED_TS,
       onPluginNotice: (line: string) => said.push(line),
+      ...(pluginContributions === undefined ? {} : { pluginContributions }),
+      ...(pluginContributions === undefined
+        ? {}
+        : { pluginGeneration: captureCliPluginGeneration(pluginContributions) }),
       ...(pluginTrust === undefined ? {} : { pluginTrust }),
     }),
   });
@@ -116,9 +151,15 @@ const ACME_BODY = '本机装了一台离线检索索引，检索前先确认索�
 describe('命令行组合根：插件贡献的提示词节进得了系统提示词', () => {
   it('点过头之后，那一节的正文出现在模型这一轮的系统提示词里', async () => {
     const temp = home();
-    plantPromptPlugin(temp.home, 'acme-search', ACME_BODY);
+    const catalogRoot = await stagePromptPlugin(temp.home, '@fixture/acme-search', ACME_BODY);
+    const plugins = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
 
-    const model = await runOnce(temp, async () => true, 'sess-prompt-yes');
+    let model: FakeModel;
+    try {
+      model = await runOnce(temp, undefined, 'sess-prompt-yes', plugins.registry);
+    } finally {
+      await plugins.revoke();
+    }
 
     expect(model.requests.length).toBeGreaterThan(0);
     expect(systemText(model)).toContain(ACME_BODY);
@@ -187,15 +228,16 @@ describe('命令行组合根：两个插件的标识净化后撞车', () => {
 describe('持续会话：插件的提示词节在这条路上也进得来', () => {
   it('插件那一节的正文进了持续会话第一轮的系统提示词', async () => {
     const temp = home();
-    plantPromptPlugin(temp.home, 'acme-search', ACME_BODY);
+    const catalogRoot = await stagePromptPlugin(temp.home, '@fixture/acme-search', ACME_BODY);
+    const plugins = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
     const model = fakeModel([saysTurn('好')]);
     const session = await openReplSession({
       env: temp.env(),
       sessionId: 'sess-repl-prompt',
       now: () => FIXED_TS,
       modelTransport: model,
-      pluginTrust: async () => true,
-      onPluginNotice: () => undefined,
+      pluginContributions: plugins.registry,
+      pluginGeneration: captureCliPluginGeneration(plugins.registry),
     });
 
     try {
@@ -210,6 +252,7 @@ describe('持续会话：插件的提示词节在这条路上也进得来', () =
       });
     } finally {
       session.dispose();
+      await plugins.revoke();
     }
 
     expect(systemText(model)).toContain(ACME_BODY);

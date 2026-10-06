@@ -19,13 +19,17 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { appActionContribution } from '@topos/plugin-node-api';
-import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+import {
+  createPluginContributionRegistry,
+  startFilesystemPluginRuntimeHost,
+} from '@topos/plugin-runtime';
 
 import { openReplSession } from '@/commands/repl-session.js';
 import { runReplLoop } from '@/repl/loop.js';
 
 import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { FakeModel, TempHome } from '../fixtures/agent-home.js';
+import { stageSyntheticPluginCatalog } from '../fixtures/synthetic-plugin-catalog.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const homes: TempHome[] = [];
@@ -72,6 +76,22 @@ function plantCommandPlugin(homeDir: string, id: string): void {
   );
 }
 
+async function stageCommandPlugin(root: string): Promise<string> {
+  return stageSyntheticPluginCatalog(root, [
+    {
+      id: '@fixture/repl-command',
+      key: 'repl-command',
+      declares: { appActions: [{ id: 'commands' }] },
+      source: `export function activate(registrar) {
+  registrar.register('app-action', 'commands', {
+    commands: [{ name: 'ping', summary: '回声测试', action: { kind: 'send', template: 'pong {args}' } }]
+  });
+}
+`,
+    },
+  ]);
+}
+
 /** 模型这一次收到的最后一条用户消息全文。 */
 function lastUserText(model: FakeModel): string {
   const request = model.requests[model.requests.length - 1];
@@ -82,7 +102,8 @@ function lastUserText(model: FakeModel): string {
 describe('命令行组合根：插件贡献的斜杠命令真的接通了持续会话', () => {
   it('装上的插件命令：/ping 展开成 send 模板，落进这一轮真正发给模型的那句话', async () => {
     const temp = home();
-    plantCommandPlugin(temp.home, 'demo-plugin');
+    const catalogRoot = await stageCommandPlugin(temp.home);
+    const plugins = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
     const model = fakeModel([saysTurn('好')]);
 
     const session = await openReplSession({
@@ -90,8 +111,7 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
       sessionId: 'sess-cmd-yes',
       now: () => FIXED_TS,
       modelTransport: model,
-      pluginTrust: async () => true,
-      onPluginNotice: () => undefined,
+      pluginContributions: plugins.registry,
     });
 
     try {
@@ -107,6 +127,7 @@ describe('命令行组合根：插件贡献的斜杠命令真的接通了持续�
       });
     } finally {
       session.dispose();
+      await plugins.revoke();
     }
 
     // 断的是"这一轮真正发给模型的那句话"：`/ping` 本身按铁律不该进模型历史，
