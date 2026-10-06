@@ -99,6 +99,11 @@ export default defineConfig({
           '../topos-plugin-node-api/src/node/index.ts',
         ),
         '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+        '@topos/plugin-memory/node': path.resolve(
+          __dirname,
+          '../topos-plugin-memory/src/node/index.ts',
+        ),
+        '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
         '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
         '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
         '@topos/plugin-external-agent/node': path.resolve(
