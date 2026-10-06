@@ -25,6 +25,7 @@ const MANIFEST_KEYS = [
   'version',
   'protocol',
   'runtime',
+  'compat',
   'migration',
   'capability',
   'declares',
@@ -275,6 +276,7 @@ function manifestOf(value: unknown, name: string): ToposPluginManifest {
       toposPlugin: {
         protocol: `${String(protocol.major)}.${String(protocol.minor)}`,
         runtime: raw.runtime,
+        ...(raw.compat === undefined ? {} : { compat: raw.compat }),
         ...(raw.migration === undefined ? {} : { migration: raw.migration }),
         capability: raw.capability,
         declares: raw.declares,

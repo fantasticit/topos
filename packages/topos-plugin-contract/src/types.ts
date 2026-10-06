@@ -7,6 +7,18 @@ export interface PluginRuntimeDeclaration {
   readonly entry: string;
 }
 
+/**
+ * 冻结历史协议的兼容入口与精确所有权自述；自述本身不构成权威 claim。
+ * v1 只有一个声明式数据单文件 compat capsule：event/tool 共用其 version 与规范入口路径+原始字节摘要。
+ */
+export interface PluginCompatDeclaration {
+  readonly entry: string;
+  readonly version: string;
+  readonly legacyEventVersions: readonly string[];
+  readonly ownedLegacyEventTypes: readonly string[];
+  readonly ownedLegacyToolIds: readonly string[];
+}
+
 export interface PluginLegacySourceDeclaration {
   /** 插件在迁移入口中引用该来源的稳定标识。 */
   readonly id: string;
@@ -154,6 +166,7 @@ export interface ToposPluginManifest {
   readonly version: string;
   readonly protocol: PluginProtocolVersion;
   readonly runtime: PluginRuntimeDeclaration;
+  readonly compat?: PluginCompatDeclaration | undefined;
   readonly migration?: PluginMigrationDeclaration | undefined;
   readonly capability: PluginCapabilityDeclaration;
   readonly declares: PluginContributionDeclarations;

@@ -1,7 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import {
+  parseSignedLegacyOwnershipProof,
+  type SignedLegacyOwnershipProof,
+} from '@topos/plugin-contract';
+
 import { parseBundledPluginCatalog } from './bundled-catalog.js';
+import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
+import { reconcileLegacyOwnershipManifest } from './legacy-compat-reconciliation.js';
+import {
+  assertLegacyOwnershipRegistry,
+  type LegacyOwnershipRegistry,
+} from './legacy-ownership-registry.js';
 import {
   startPluginRuntimeHost,
   type PluginRuntimeHost,
@@ -10,15 +21,98 @@ import {
 
 export interface FilesystemPluginRuntimeHostOptions extends Omit<
   PluginRuntimeHostOptions,
-  'bundled' | 'installedRoot'
+  'bundled' | 'installedRoot' | typeof VERIFIED_LEGACY_COMPAT_AUTHORITY
 > {
   readonly bundledRoot?: string;
   readonly installedRoot?: string;
+  readonly legacyOwnership?: {
+    readonly registry: LegacyOwnershipRegistry;
+  };
+}
+
+async function optionalFile(file: string): Promise<Buffer | undefined> {
+  try {
+    return await readFile(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+async function releaseProofOf(
+  bundledRoot: string | undefined,
+): Promise<SignedLegacyOwnershipProof | undefined> {
+  if (bundledRoot === undefined) {
+    return undefined;
+  }
+  const compatRoot = path.join(bundledRoot, 'compat');
+  const [payload, signatureBytes] = await Promise.all([
+    optionalFile(path.join(compatRoot, 'legacy-ownership-catalog.json')),
+    optionalFile(path.join(compatRoot, 'legacy-ownership-catalog.sig.json')),
+  ]);
+  if (payload === undefined && signatureBytes === undefined) {
+    return undefined;
+  }
+  if (payload === undefined || signatureBytes === undefined) {
+    throw new Error('历史所有权 catalog 与 detached signature 必须同时存在。');
+  }
+  const signature = JSON.parse(signatureBytes.toString('utf8')) as unknown;
+  if (typeof signature !== 'object' || signature === null || Array.isArray(signature)) {
+    throw new Error('历史所有权签名文件必须是对象。');
+  }
+  return parseSignedLegacyOwnershipProof({
+    ...(signature as Record<string, unknown>),
+    payloadBase64url: payload.toString('base64url'),
+  });
+}
+
+function ownershipBlocksOf(
+  catalog: readonly import('./host-runtime.js').PluginRuntimeCatalogEntry[],
+  ownership: import('./legacy-ownership-registry.js').LegacyOwnershipSnapshot | undefined,
+) {
+  if (ownership === undefined) {
+    return [];
+  }
+  return catalog.flatMap((entry) => {
+    const result = reconcileLegacyOwnershipManifest(
+      entry.manifest,
+      entry.compatArtifact,
+      ownership,
+    );
+    return result.compatible
+      ? []
+      : [
+          {
+            pluginId: entry.manifest.id,
+            state: 'incompatible' as const,
+            code: result.code,
+            reason: `插件的历史兼容声明未通过所有权对账：${result.kind}:${result.id}。`,
+          },
+        ];
+  });
 }
 
 export async function startFilesystemPluginRuntimeHost(
   options: FilesystemPluginRuntimeHostOptions,
 ): Promise<PluginRuntimeHost> {
+  if (options.legacyOwnership !== undefined) {
+    assertLegacyOwnershipRegistry(options.legacyOwnership.registry);
+  }
+  let ownership =
+    options.legacyOwnership === undefined
+      ? undefined
+      : await options.legacyOwnership.registry.snapshot();
+  const bootstrapOwnership = async (): Promise<void> => {
+    if (options.legacyOwnership === undefined) {
+      return;
+    }
+    const releaseProof = await releaseProofOf(options.bundledRoot);
+    if (releaseProof !== undefined) {
+      ownership = await options.legacyOwnership.registry.import(releaseProof);
+    }
+  };
   const bundled =
     options.bundledRoot === undefined
       ? undefined
@@ -28,15 +122,33 @@ export async function startFilesystemPluginRuntimeHost(
             await readFile(path.join(options.bundledRoot, 'plugin-catalog.json'), 'utf8'),
           ),
         };
+  let beforeActivation: PluginRuntimeHostOptions['beforeActivation'];
+  if (options.beforeActivation !== undefined) {
+    const configuredBeforeActivation = options.beforeActivation;
+    beforeActivation = async (catalog) => [
+      ...ownershipBlocksOf(catalog, ownership),
+      ...(await configuredBeforeActivation(catalog)),
+    ];
+  } else if (ownership !== undefined) {
+    beforeActivation = async (catalog) => ownershipBlocksOf(catalog, ownership);
+  }
   return startPluginRuntimeHost({
     ...(bundled === undefined ? {} : { bundled }),
     ...(options.installedRoot === undefined ? {} : { installedRoot: options.installedRoot }),
+    ...(options.installedImportModule === undefined
+      ? {}
+      : { installedImportModule: options.installedImportModule }),
     ...(options.allowInstalledOverride === undefined
       ? {}
       : { allowInstalledOverride: options.allowInstalledOverride }),
     ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
-    ...(options.beforeActivation === undefined
+    ...(options.legacyOwnership === undefined
       ? {}
-      : { beforeActivation: options.beforeActivation }),
+      : { [VERIFIED_LEGACY_COMPAT_AUTHORITY]: true as const }),
+    beforeInstalledDiscovery: async () => {
+      await bootstrapOwnership();
+      await options.beforeInstalledDiscovery?.();
+    },
+    ...(beforeActivation === undefined ? {} : { beforeActivation }),
   });
 }

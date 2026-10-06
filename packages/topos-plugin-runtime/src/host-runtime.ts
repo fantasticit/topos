@@ -1,8 +1,10 @@
 import type { PluginState, ToposPluginManifest } from '@topos/plugin-contract';
-import type { PluginIdentity, ToposPluginMigrationModule } from '@topos/plugin-node-api';
+import type { PluginIdentity } from '@topos/plugin-node-api';
 
-import type { BundledPluginCatalog } from './bundled-catalog.js';
-import { loadBundledPluginCandidates, type BundledPluginLoadOptions } from './bundled-loader.js';
+import {
+  loadBundledPluginCandidates,
+  loadBundledPluginCandidatesWithCompatAuthority,
+} from './bundled-loader.js';
 import { activatePlugin, type PluginActivation } from './activation.js';
 import {
   activationFailureHasLeaks,
@@ -14,70 +16,35 @@ import {
   activateCandidates,
   type PluginActivationOutcome,
   type PluginCandidate,
-  type PluginCandidateSource,
   type PluginPipelineResult,
 } from './candidate-pipeline.js';
 import {
   createPluginContributionRegistry,
   type PluginContributionRegistry,
 } from './contribution-registry.js';
-import { discoverInstalledPlugins } from './installed-discovery.js';
+import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
+import {
+  discoverInstalledPlugins,
+  discoverInstalledPluginsWithCompatAuthority,
+} from './installed-discovery.js';
 import { registerStaticExpertPackageMigrations } from './expert-package-migrations.js';
+import type {
+  PluginPreActivationBlock,
+  PluginRuntimeCatalogEntry,
+  PluginRuntimeDiagnostic,
+  PluginRuntimeHost,
+  PluginRuntimeHostOptions,
+} from './host-runtime-contract.js';
 import { requiredPluginDependencyClosure, resolvePluginGraph } from './dependency-graph.js';
 import { pluginProtocolBlocks, protocolCatalogOf } from './protocol-negotiation.js';
 
-export interface PluginRuntimeDiagnostic {
-  readonly source: PluginCandidateSource;
-  readonly code: string;
-  readonly reason: string;
-  readonly pluginId?: string;
-  readonly packageRoot: string;
-}
-
-export interface PluginRuntimeHostOptions {
-  readonly bundled?: {
-    readonly catalog: BundledPluginCatalog;
-    readonly root: string;
-    readonly importModule?: BundledPluginLoadOptions['importModule'];
-  };
-  readonly installedRoot?: string;
-  readonly allowInstalledOverride?: boolean;
-  readonly enabled?: (manifest: ToposPluginManifest, source: PluginCandidateSource) => boolean;
-  /** 发现与摘要校验之后、执行任何行为入口之前的通用迁移/策略门闩。 */
-  readonly beforeActivation?: (
-    catalog: readonly PluginRuntimeCatalogEntry[],
-  ) => Promise<readonly PluginPreActivationBlock[]>;
-}
-
-export interface PluginPreActivationBlock {
-  readonly pluginId: string;
-  readonly state: Extract<PluginState, 'migration-pending' | 'failed' | 'incompatible'>;
-  readonly code: string;
-  readonly reason: string;
-}
-
-export interface PluginRuntimeHost {
-  readonly registry: PluginContributionRegistry;
-  /** 已通过发现与摘要校验的权威目录；禁用项仍保留，供 management surface 使用。 */
-  readonly catalog: readonly PluginRuntimeCatalogEntry[];
-  readonly outcomes: readonly PluginActivationOutcome[];
-  readonly diagnostics: readonly PluginRuntimeDiagnostic[];
-  readonly disabledPluginIds: readonly string[];
-  setEnabledPluginIds(pluginIds: ReadonlySet<string>): Promise<void>;
-  revoke(): Promise<void>;
-}
-
-export interface PluginRuntimeCatalogEntry {
-  readonly manifest: ToposPluginManifest;
-  readonly source: PluginCandidateSource;
-  readonly packageRoot: string;
-  readonly digest: string;
-  readonly state: PluginState;
-  readonly code?: string | undefined;
-  readonly reason?: string | undefined;
-  /** 迁移入口与行为启用状态无关；调用方仍须先完成授信与来源所有权校验。 */
-  readonly loadMigration?: (() => Promise<ToposPluginMigrationModule>) | undefined;
-}
+export type {
+  PluginPreActivationBlock,
+  PluginRuntimeCatalogEntry,
+  PluginRuntimeDiagnostic,
+  PluginRuntimeHost,
+  PluginRuntimeHostOptions,
+} from './host-runtime-contract.js';
 
 interface PluginCatalogVerdict {
   readonly state: PluginState;
@@ -100,6 +67,7 @@ function catalogOf(
   outcomes: readonly PluginActivationOutcome[],
   blocked: ReadonlyMap<string, PluginPreActivationBlock> = new Map(),
   control?: RuntimeActivationControl,
+  compatAuthorityEstablished = false,
 ): readonly PluginRuntimeCatalogEntry[] {
   const outcomesById = new Map(outcomes.map((outcome) => [outcome.pluginId, outcome]));
   const activeIds = new Set(active.map((candidate) => candidate.manifest.id));
@@ -123,6 +91,9 @@ function catalogOf(
           source: candidate.source,
           packageRoot: candidate.packageRoot,
           digest: candidate.digest,
+          ...(candidate.compatArtifact === undefined
+            ? {}
+            : { compatArtifact: candidate.compatArtifact }),
           get state(): PluginState {
             return control?.verdictOf(candidate.manifest.id, initialVerdict).state ?? initialState;
           },
@@ -135,6 +106,11 @@ function catalogOf(
           ...(candidate.loadMigration === undefined
             ? {}
             : { loadMigration: candidate.loadMigration.bind(candidate) }),
+          ...(!compatAuthorityEstablished ||
+          block !== undefined ||
+          candidate.loadCompat === undefined
+            ? {}
+            : { loadCompat: candidate.loadCompat.bind(candidate) }),
         });
       })
       .sort((left, right) => left.manifest.id.localeCompare(right.manifest.id)),
@@ -430,16 +406,26 @@ function selectCandidates(
 export async function startPluginRuntimeHost(
   options: PluginRuntimeHostOptions,
 ): Promise<PluginRuntimeHost> {
+  await options.beforeInstalledDiscovery?.();
+  const compatAuthorityEstablished = options[VERIFIED_LEGACY_COMPAT_AUTHORITY] === true;
+  const loadBundled = compatAuthorityEstablished
+    ? loadBundledPluginCandidatesWithCompatAuthority
+    : loadBundledPluginCandidates;
+  const discoverInstalled = compatAuthorityEstablished
+    ? discoverInstalledPluginsWithCompatAuthority
+    : discoverInstalledPlugins;
   const bundled =
     options.bundled === undefined
       ? { candidates: [], rejected: [] }
-      : await loadBundledPluginCandidates(options.bundled.catalog, options.bundled.root, {
+      : await loadBundled(options.bundled.catalog, options.bundled.root, {
           importModule: options.bundled.importModule,
         });
   const installed =
     options.installedRoot === undefined
       ? { candidates: [], rejected: [] }
-      : await discoverInstalledPlugins(options.installedRoot);
+      : await discoverInstalled(options.installedRoot, {
+          importModule: options.installedImportModule,
+        });
   const selection = selectCandidates(
     bundled.candidates,
     installed.candidates,
@@ -492,7 +478,14 @@ export async function startPluginRuntimeHost(
   ];
   const runtime: PluginRuntimeHost = {
     registry,
-    catalog: catalogOf(selection.candidates, active, pipeline.outcomes, blocked, control),
+    catalog: catalogOf(
+      selection.candidates,
+      active,
+      pipeline.outcomes,
+      blocked,
+      control,
+      compatAuthorityEstablished,
+    ),
     outcomes: pipeline.outcomes,
     diagnostics: Object.freeze(diagnostics),
     get disabledPluginIds() {

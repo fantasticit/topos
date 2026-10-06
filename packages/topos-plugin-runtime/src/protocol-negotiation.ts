@@ -23,6 +23,7 @@ export interface PluginProtocolCatalogEntry {
   readonly source: PluginCandidate['source'];
   readonly packageRoot: string;
   readonly digest: string;
+  readonly compatArtifact?: PluginCandidate['compatArtifact'];
   readonly state: 'discovered' | 'incompatible';
   readonly code?: string;
   readonly reason?: string;
@@ -75,6 +76,9 @@ export function protocolCatalogOf(
         source: candidate.source,
         packageRoot: candidate.packageRoot,
         digest: candidate.digest,
+        ...(candidate.compatArtifact === undefined
+          ? {}
+          : { compatArtifact: candidate.compatArtifact }),
         state: block?.state ?? ('discovered' as const),
         ...(block === undefined ? {} : { code: block.code, reason: block.reason }),
         ...(block !== undefined || candidate.loadMigration === undefined

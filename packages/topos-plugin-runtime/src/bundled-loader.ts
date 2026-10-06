@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import type { ToposPluginModule } from '@topos/plugin-node-api';
 
 import type { BundledPluginCatalog, BundledPluginCatalogEntry } from './bundled-catalog.js';
 import type { PluginCandidate } from './candidate-pipeline.js';
+import { captureCompatCapsule } from './compat-capsule.js';
 import { pluginPackageDigest } from './installed-discovery.js';
 import {
   expertPackageMigrationModuleOf,
@@ -67,6 +69,8 @@ function rejected(
 async function candidateOf(
   entry: BundledPluginCatalogEntry,
   catalogRoot: string,
+  runtimeId: string,
+  exposeCompatLoader: boolean,
   importModule: (entryPath: string) => Promise<unknown>,
 ): Promise<PluginCandidate | RejectedBundledPlugin> {
   const packageRoot = path.resolve(catalogRoot, entry.packageRoot);
@@ -86,6 +90,21 @@ async function candidateOf(
   if (actualDigest !== entry.digest) {
     return rejected(entry, 'PLUGIN_DIGEST_MISMATCH', '插件包内容摘要与发行目录不一致。');
   }
+  let compatCapsule;
+  try {
+    compatCapsule =
+      entry.manifest.compat === undefined
+        ? undefined
+        : await captureCompatCapsule(
+            packageRoot,
+            entry.manifest.compat.entry,
+            entry.manifest.compat.version,
+            { ownerId: entry.manifest.id, runtimeId },
+            importModule,
+          );
+  } catch (error) {
+    return rejected(entry, 'PLUGIN_ENTRY_INVALID', messageOf(error));
+  }
   const migrationPath =
     entry.manifest.migration === undefined
       ? undefined
@@ -95,6 +114,12 @@ async function candidateOf(
     source: 'bundled' as const,
     packageRoot,
     digest: entry.digest,
+    ...(compatCapsule === undefined
+      ? {}
+      : {
+          compatArtifact: compatCapsule.identity,
+          ...(exposeCompatLoader ? { loadCompat: compatCapsule.load } : {}),
+        }),
     async load(): Promise<ToposPluginModule> {
       return pluginModuleOf(await importModule(entryPath));
     },
@@ -152,9 +177,10 @@ async function runtimeDependencyFailure(
       });
 }
 
-export async function loadBundledPluginCandidates(
+async function loadBundledPluginCandidatesInternal(
   catalog: BundledPluginCatalog,
   catalogRoot: string,
+  exposeCompatLoader: boolean,
   options: BundledPluginLoadOptions = {},
 ): Promise<BundledPluginLoadResult> {
   const dependencyFailure = await runtimeDependencyFailure(catalog, catalogRoot);
@@ -169,8 +195,11 @@ export async function loadBundledPluginCandidates(
     });
   }
   const importModule = options.importModule ?? importPluginModule;
+  const runtimeId = randomUUID();
   const loaded = await Promise.all(
-    catalog.entries.map(async (entry) => candidateOf(entry, catalogRoot, importModule)),
+    catalog.entries.map(async (entry) =>
+      candidateOf(entry, catalogRoot, runtimeId, exposeCompatLoader, importModule),
+    ),
   );
   return Object.freeze({
     candidates: Object.freeze(loaded.filter(isCandidate)),
@@ -178,4 +207,21 @@ export async function loadBundledPluginCandidates(
       loaded.filter((one): one is RejectedBundledPlugin => !isCandidate(one)),
     ),
   });
+}
+
+export async function loadBundledPluginCandidates(
+  catalog: BundledPluginCatalog,
+  catalogRoot: string,
+  options: BundledPluginLoadOptions = {},
+): Promise<BundledPluginLoadResult> {
+  return loadBundledPluginCandidatesInternal(catalog, catalogRoot, false, options);
+}
+
+/** 仅 Host 在已建立 legacy ownership authority 后使用；不从包入口导出。 */
+export async function loadBundledPluginCandidatesWithCompatAuthority(
+  catalog: BundledPluginCatalog,
+  catalogRoot: string,
+  options: BundledPluginLoadOptions = {},
+): Promise<BundledPluginLoadResult> {
+  return loadBundledPluginCandidatesInternal(catalog, catalogRoot, true, options);
 }

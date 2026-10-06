@@ -20,11 +20,19 @@ import { pluginProtocolIncompatibility } from './protocol-negotiation.js';
 
 export type PluginCandidateSource = 'bundled' | 'installed';
 
+/** 宿主从自包含 capsule 入口路径与原始字节计算的身份；event/tool 共用。 */
+export interface PluginCompatArtifactIdentity {
+  readonly version: string;
+  readonly digest: string;
+}
+
 export interface PluginCandidate {
   readonly manifest: ToposPluginManifest;
   readonly source: PluginCandidateSource;
   readonly packageRoot: string;
   readonly digest: string;
+  readonly compatArtifact?: PluginCompatArtifactIdentity | undefined;
+  loadCompat?(): Promise<unknown>;
   load(): Promise<ToposPluginModule>;
   loadMigration?(): Promise<ToposPluginMigrationModule>;
   loadExpertPackageMigration?(entry: string): Promise<PluginExpertPackageMigrationContribution>;

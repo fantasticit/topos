@@ -1,10 +1,11 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { PluginManifestError, parseToposPluginManifest } from '@topos/plugin-contract';
 
 import type { PluginCandidate } from './candidate-pipeline.js';
+import { captureCompatCapsule } from './compat-capsule.js';
 import {
   expertPackageMigrationModuleOf,
   importPluginModule,
@@ -94,6 +95,8 @@ function codeOf(error: unknown): PluginDiscoveryErrorCode {
 async function readCandidate(
   parent: string,
   directory: string,
+  runtimeId: string,
+  exposeCompatLoader: boolean,
   importModule: (entryPath: string) => Promise<unknown>,
 ): Promise<PluginCandidate | RejectedPluginCandidate> {
   const packageRoot = path.join(parent, directory);
@@ -111,11 +114,27 @@ async function readCandidate(
         ? undefined
         : path.join(packageRoot, installedManifest.migration.entry);
     const digest = await pluginPackageDigest(packageRoot);
+    const compatCapsule =
+      installedManifest.compat === undefined
+        ? undefined
+        : await captureCompatCapsule(
+            packageRoot,
+            installedManifest.compat.entry,
+            installedManifest.compat.version,
+            { ownerId: installedManifest.id, runtimeId },
+            importModule,
+          );
     return Object.freeze({
       manifest: installedManifest,
       source: 'installed' as const,
       packageRoot,
       digest,
+      ...(compatCapsule === undefined
+        ? {}
+        : {
+            compatArtifact: compatCapsule.identity,
+            ...(exposeCompatLoader ? { loadCompat: compatCapsule.load } : {}),
+          }),
       async load() {
         return pluginModuleOf(await importModule(entryPath));
       },
@@ -150,8 +169,9 @@ function safeDirectory(name: string): boolean {
   );
 }
 
-export async function discoverInstalledPlugins(
+async function discoverInstalledPluginsInternal(
   parent: string,
+  exposeCompatLoader: boolean,
   options: InstalledPluginDiscoveryOptions = {},
 ): Promise<InstalledPluginDiscovery> {
   let entries;
@@ -165,8 +185,11 @@ export async function discoverInstalledPlugins(
     .map((entry) => entry.name)
     .sort();
   const importModule = options.importModule ?? importPluginModule;
+  const runtimeId = randomUUID();
   const discovered = await Promise.all(
-    directories.map(async (directory) => readCandidate(parent, directory, importModule)),
+    directories.map(async (directory) =>
+      readCandidate(parent, directory, runtimeId, exposeCompatLoader, importModule),
+    ),
   );
   return Object.freeze({
     candidates: Object.freeze(discovered.filter(isCandidate)),
@@ -174,4 +197,19 @@ export async function discoverInstalledPlugins(
       discovered.filter((one): one is RejectedPluginCandidate => !isCandidate(one)),
     ),
   });
+}
+
+export async function discoverInstalledPlugins(
+  parent: string,
+  options: InstalledPluginDiscoveryOptions = {},
+): Promise<InstalledPluginDiscovery> {
+  return discoverInstalledPluginsInternal(parent, false, options);
+}
+
+/** 仅 Host 在已建立 legacy ownership authority 后使用；不从包入口导出。 */
+export async function discoverInstalledPluginsWithCompatAuthority(
+  parent: string,
+  options: InstalledPluginDiscoveryOptions = {},
+): Promise<InstalledPluginDiscovery> {
+  return discoverInstalledPluginsInternal(parent, true, options);
 }

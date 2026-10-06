@@ -16,11 +16,13 @@ import {
   type PluginSurfaceSlot,
   type ToposPluginManifest,
 } from './types.js';
+import { parsePluginCompatDeclaration } from './compat-declaration.js';
 import { parseToolDeclarations } from './tool-declaration.js';
 
 const DECLARATION_KEYS = [
   'protocol',
   'runtime',
+  'compat',
   'migration',
   'capability',
   'declares',
@@ -487,11 +489,13 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   }
   const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
   const migration = migrationOf(raw.migration);
+  const compat = parsePluginCompatDeclaration(raw.compat);
   return Object.freeze({
     id: stringOf(pkg.name, 'name'),
     version: stringOf(pkg.version, 'version'),
     protocol: protocolOf(raw.protocol),
     runtime: Object.freeze({ entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry') }),
+    ...(compat === undefined ? {} : { compat }),
     ...(migration === undefined ? {} : { migration }),
     capability: capabilityOf(raw.capability, stringOf(pkg.name, 'name')),
     declares: contributionsOf(raw.declares),

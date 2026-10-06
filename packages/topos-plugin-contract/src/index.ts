@@ -1,6 +1,15 @@
 export { pluginIdOf, pluginKeyOf } from './identity.js';
 export { parseToposPluginManifest } from './manifest.js';
 export {
+  LegacyOwnershipProofError,
+  parseLegacyOwnershipCatalogPayload,
+  parseSignedLegacyOwnershipProof,
+  type LegacyOwnershipCatalogPayload,
+  type LegacyOwnershipClaim,
+  type LegacyOwnershipOwner,
+  type SignedLegacyOwnershipProof,
+} from './legacy-ownership-proof.js';
+export {
   parseSurfacePlatformRequest,
   SURFACE_PLATFORM_CAPABILITIES,
   type SurfacePlatformCapability,
@@ -13,6 +22,7 @@ export {
   negotiatePluginProtocol,
   type PluginCapabilityDeclaration,
   type PluginCliCommandDeclaration,
+  type PluginCompatDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
   type PluginLegacySourceDeclaration,

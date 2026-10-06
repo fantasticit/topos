@@ -211,6 +211,71 @@ describe('统一插件清单', () => {
     ).toThrowError(/包根/u);
   });
 
+  it('严格解析历史兼容声明中的版本、入口与精确标识', () => {
+    const parsed = parseToposPluginManifest(
+      manifest({
+        compat: {
+          entry: 'dist/compat.js',
+          version: '1.0.0',
+          legacyEventVersions: ['1.0'],
+          ownedLegacyEventTypes: ['legacy.synthetic.event'],
+          ownedLegacyToolIds: ['legacy_synthetic_tool'],
+        },
+      }),
+    );
+
+    expect(parsed.compat).toEqual({
+      entry: 'dist/compat.js',
+      version: '1.0.0',
+      legacyEventVersions: ['1.0'],
+      ownedLegacyEventTypes: ['legacy.synthetic.event'],
+      ownedLegacyToolIds: ['legacy_synthetic_tool'],
+    });
+  });
+
+  it('历史兼容声明至少拥有一个事件或工具标识', () => {
+    expect(() =>
+      parseToposPluginManifest(
+        manifest({
+          compat: {
+            entry: 'dist/compat.js',
+            version: '1.0.0',
+            legacyEventVersions: [],
+            ownedLegacyEventTypes: [],
+            ownedLegacyToolIds: [],
+          },
+        }),
+      ),
+    ).toThrowError(PluginManifestError);
+  });
+
+  it.each([
+    { version: '', ownedLegacyEventTypes: ['legacy.synthetic.event'] },
+    { version: '1.0.0', entry: '../compat.js' },
+    { version: '1.0.0', ownedLegacyEventTypes: ['legacy.*'] },
+    { version: '1.0.0', ownedLegacyToolIds: ['/legacy_.+/'] },
+    { version: '1.0.0', ownedLegacyToolIds: [' legacy_synthetic_tool'] },
+    {
+      version: '1.0.0',
+      ownedLegacyEventTypes: ['legacy.synthetic.event', 'legacy.synthetic.event'],
+    },
+  ])('拒绝不精确或不闭合的历史兼容声明 %#', (override) => {
+    const compat = {
+      entry: 'dist/compat.js',
+      legacyEventVersions: ['1.0'],
+      ownedLegacyEventTypes: [],
+      ownedLegacyToolIds: [],
+      ...override,
+    };
+    expect(() =>
+      parseToposPluginManifest(
+        manifest({
+          compat,
+        }),
+      ),
+    ).toThrowError(PluginManifestError);
+  });
+
   it('解析带语义版本范围和可选性的依赖声明', () => {
     const parsed = parseToposPluginManifest(
       manifest({
