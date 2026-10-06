@@ -94,6 +94,8 @@ export interface PluginRunPreparation {
 }
 
 export interface PluginRunContribution {
+  /** 此运行贡献实际消费的 owner-scoped 辅助模型槽；每一项都必须由同 owner manifest 声明。 */
+  readonly auxiliaryModelSlots?: readonly string[] | undefined;
   /** 物化前就能裁决的平台资源需求；组合根只按最终启用贡献汇总，不识别插件 id。 */
   readonly platformNeeds?:
     | {

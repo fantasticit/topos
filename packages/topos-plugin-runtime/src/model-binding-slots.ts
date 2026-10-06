@@ -1,6 +1,7 @@
 import {
   OWNER_BOUND_MODEL_TOOL_API,
   type OwnerBoundModelToolExtensionContribution,
+  type PluginRunContribution,
 } from '@topos/plugin-node-api';
 
 import type {
@@ -23,6 +24,14 @@ export function ownerBoundModelToolContributionOf(
     typeof candidate.create === 'function'
     ? (candidate as unknown as OwnerBoundModelToolExtensionContribution)
     : undefined;
+}
+
+function runAuxiliaryModelSlotsOf(value: unknown): readonly string[] {
+  const candidate = objectOf(value) as PluginRunContribution | undefined;
+  return Array.isArray(candidate?.auxiliaryModelSlots) &&
+    candidate.auxiliaryModelSlots.every((slot) => typeof slot === 'string')
+    ? candidate.auxiliaryModelSlots
+    : [];
 }
 
 function modelSlotKeysOf(record: OwnedPluginContribution, registry: PluginContributionRegistry) {
@@ -124,6 +133,15 @@ export function materializePluginModelBindingSlots(
     if (contribution !== undefined) {
       assertOwnerBoundModelSlot(registry, record, contribution.slot);
       ownerBound.add(contribution.slot);
+    }
+  }
+  for (const record of registry.list('run')) {
+    if (!enabled.some((plugin) => samePlugin(plugin, record.plugin))) {
+      continue;
+    }
+    for (const slot of runAuxiliaryModelSlotsOf(record.value)) {
+      assertOwnerBoundModelSlot(registry, record, slot);
+      ownerBound.add(slot);
     }
   }
   return Object.freeze({

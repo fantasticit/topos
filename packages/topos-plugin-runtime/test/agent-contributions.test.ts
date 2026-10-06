@@ -369,6 +369,82 @@ describe('agent contributions', () => {
     expect([...slots.legacy]).toEqual(['legacy.slot']);
   });
 
+  it('运行贡献显式消费的 manifest 槽进入 owner-bound 而不再泄漏给 legacy facade', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/run-model-owner', version: '1.0.0', generation: 1 };
+    registry.beginActivation(
+      plugin,
+      modelToolManifest(plugin.id, 'unused_tool', [
+        'run.embedding',
+        'run.organizer',
+        'legacy.slot',
+      ]),
+    );
+    registry.register(
+      plugin,
+      'run',
+      'owner',
+      runContribution({
+        auxiliaryModelSlots: ['run.embedding', 'run.organizer'],
+        materialize: () => ({}),
+      }),
+    );
+    await registry.completeActivation(plugin);
+
+    const slots = materializePluginModelBindingSlots(registry);
+
+    expect([...slots.ownerBound]).toEqual(['run.embedding', 'run.organizer']);
+    expect([...slots.legacy]).toEqual(['legacy.slot']);
+  });
+
+  it('运行贡献不能把未由同 owner manifest 声明的槽放进辅助调用面', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/run-model-impostor', version: '1.0.0', generation: 1 };
+    registry.beginActivation(plugin, modelToolManifest(plugin.id, 'unused_tool', ['owned.slot']));
+    registry.register(
+      plugin,
+      'run',
+      'owner',
+      runContribution({ auxiliaryModelSlots: ['foreign.slot'], materialize: () => ({}) }),
+    );
+    await registry.completeActivation(plugin);
+
+    expect(() => materializePluginModelBindingSlots(registry)).toThrow(
+      'PLUGIN_MODEL_SLOT_NOT_OWNED',
+    );
+  });
+
+  it('停用或撤销的运行贡献不投影辅助槽，manifest 未被贡献消费的槽保持 legacy', async () => {
+    const registry = createPluginContributionRegistry();
+    const plugin = { id: '@fixture/run-model-disabled', version: '1.0.0', generation: 1 };
+    registry.beginActivation(
+      plugin,
+      modelToolManifest(plugin.id, 'unused_tool', ['consumed.slot', 'manifest-only.slot']),
+    );
+    registry.register(
+      plugin,
+      'run',
+      'owner',
+      runContribution({ auxiliaryModelSlots: ['consumed.slot'], materialize: () => ({}) }),
+    );
+    await registry.completeActivation(plugin);
+
+    expect(materializePluginModelBindingSlots(registry, new Set())).toEqual({
+      ownerBound: new Set(),
+      legacy: new Set(),
+    });
+    expect(materializePluginModelBindingSlots(registry)).toEqual({
+      ownerBound: new Set(['consumed.slot']),
+      legacy: new Set(['manifest-only.slot']),
+    });
+
+    await registry.drain(plugin);
+    expect(materializePluginModelBindingSlots(registry)).toEqual({
+      ownerBound: new Set(),
+      legacy: new Set(),
+    });
+  });
+
   it('组合根给出启用所有者集合时，停用插件的全部 agent 贡献都不可见', () => {
     const registry = createPluginContributionRegistry();
     const enabled = { id: '@fixture/enabled', version: '1.0.0', generation: 1 };
