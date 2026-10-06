@@ -64,7 +64,12 @@ const KERNEL = {
 };
 
 const CAPS = [
-  { id: 'work', packageName: '@topos/plugin-work', enabled: true, selfEnabled: true },
+  {
+    id: 'fixture-foundation',
+    packageName: '@fixture/plugin-foundation',
+    enabled: true,
+    selfEnabled: true,
+  },
   {
     id: 'memory',
     packageName: '@topos/plugin-memory',
@@ -136,9 +141,9 @@ describe('插件页把两组分开列', () => {
     const set = vi.fn();
     render(<PluginsPane defaultTab="plugins" capabilities={CAPS} onSetCapabilityEnabled={set} />);
 
-    await user.click(document.querySelector('[data-capability-toggle="work"]')!);
+    await user.click(document.querySelector('[data-capability-toggle="fixture-foundation"]')!);
 
-    expect(set.mock.calls).toEqual([['work', false]]);
+    expect(set.mock.calls).toEqual([['fixture-foundation', false]]);
   });
 });
 
@@ -147,7 +152,12 @@ describe('能力块那两条 RPC', () => {
     const bridge = fakeBridge({ 'capability.list': CAPS });
 
     await expect(loadCapabilities(bridge)).resolves.toEqual([
-      { id: 'work', packageName: '@topos/plugin-work', enabled: true, selfEnabled: true },
+      {
+        id: 'fixture-foundation',
+        packageName: '@fixture/plugin-foundation',
+        enabled: true,
+        selfEnabled: true,
+      },
       {
         id: 'memory',
         packageName: '@topos/plugin-memory',
@@ -162,11 +172,11 @@ describe('能力块那两条 RPC', () => {
   it('拨一下走 capability.set，且**回执就是整张表**——地基一关，别的块当场跟着变', async () => {
     const bridge = fakeBridge({ 'capability.set': CAPS });
 
-    const rows = await setCapabilityEnabled(bridge, 'work', false);
+    const rows = await setCapabilityEnabled(bridge, 'fixture-foundation', false);
 
-    expect(rows?.map((one) => one.id)).toEqual(['work', 'memory']);
+    expect(rows?.map((one) => one.id)).toEqual(['fixture-foundation', 'memory']);
     expect(bridge.calls).toEqual([
-      { method: 'capability.set', params: { id: 'work', enabled: false } },
+      { method: 'capability.set', params: { id: 'fixture-foundation', enabled: false } },
     ]);
   });
 

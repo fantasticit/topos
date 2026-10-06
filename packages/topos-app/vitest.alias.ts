@@ -82,8 +82,8 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    * 子代理那个插件包，**只有 `./session-id` 这一个窄入口在表上，裸包名不在**。
    *
    * 那份文件零依赖（`plugin-subagent/test/session-id.test.ts` 守着它一行 import 都
-   * 没有），因此 webview 引得动；而裸包名 `.` 那一半 import `@topos/core` 的根入口、
-   * `@topos/plugin-work`，还带 `register.js` 的副作用——界面一个字都不许引。
+   * 没有），因此 webview 引得动；而裸包名 `.` 那一半会引入运行时依赖与
+   * `register.js` 的副作用——界面一个字都不许引。
    *
    * **不给裸包名登记别名是刻意的**：真有人误引时，它会解析到 `node_modules` 里那份
    * `dist`（也就是完整的运行时），而不是安静地拿到半个模块。挡它的那道在

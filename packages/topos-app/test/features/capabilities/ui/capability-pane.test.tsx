@@ -24,21 +24,27 @@ afterEach(() => {
 });
 
 const WIRE = [
-  { id: 'work', packageName: '@topos/plugin-work', enabled: true, selfEnabled: true, requires: [] },
+  {
+    id: 'fixture-foundation',
+    packageName: '@fixture/plugin-foundation',
+    enabled: true,
+    selfEnabled: true,
+    requires: [],
+  },
   {
     id: 'subagent',
     packageName: '@topos/plugin-subagent',
     enabled: false,
     selfEnabled: true,
-    requires: ['work'],
-    blockedBy: 'work',
+    requires: ['fixture-foundation'],
+    blockedBy: 'fixture-foundation',
   },
   {
     id: 'team',
     packageName: '@topos/plugin-team',
     enabled: false,
     selfEnabled: false,
-    requires: ['work'],
+    requires: ['fixture-foundation'],
   },
   {
     id: 'fixture-locked',
@@ -47,7 +53,7 @@ const WIRE = [
     description: '由部署策略统一管理的扩展能力。',
     enabled: true,
     selfEnabled: true,
-    requires: ['work'],
+    requires: ['fixture-foundation'],
     lockedBy: 'TOPOS_FIXTURE_LOCKED',
   },
   {
@@ -99,14 +105,14 @@ describe('宿主发来的能力块清单', () => {
     ]);
 
     expect(rows.map((one) => one.id)).toEqual([
-      'work',
+      'fixture-foundation',
       'subagent',
       'team',
       'fixture-locked',
       'memory',
       'fixture',
     ]);
-    expect(rows.find((one) => one.id === 'subagent')?.blockedBy).toBe('work');
+    expect(rows.find((one) => one.id === 'subagent')?.blockedBy).toBe('fixture-foundation');
     /*
      * **老宿主不回 `selfEnabled` 时按"开着"算。** 反过来（缺省当关）的后果是：
      * 一台一切正常的机器上，八块全被画成"用户自己关掉的"，而开关摆的是「启用」
@@ -159,7 +165,7 @@ describe('能力块列表', () => {
         one.getAttribute('data-capability-package'),
       ),
     ).toEqual([
-      '@topos/plugin-work',
+      '@fixture/plugin-foundation',
       '@topos/plugin-subagent',
       '@topos/plugin-team',
       '@fixture/plugin-locked',
@@ -185,9 +191,9 @@ describe('能力块列表', () => {
     const set = vi.fn();
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={set} />);
 
-    await user.click(document.querySelector('[data-capability-toggle="work"]')!);
+    await user.click(document.querySelector('[data-capability-toggle="fixture-foundation"]')!);
 
-    expect(set.mock.calls).toEqual([['work', false]]);
+    expect(set.mock.calls).toEqual([['fixture-foundation', false]]);
   });
 
   it('自己那一档是关着的，点一下是开回来', async () => {
@@ -213,7 +219,9 @@ describe('能力块列表', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={() => undefined} />);
 
     expect(document.querySelector('[data-capability-toggle="subagent"]')).toBeNull();
-    expect(rowOf('subagent')?.getAttribute('data-capability-blocked-by')).toBe('work');
+    expect(rowOf('subagent')?.getAttribute('data-capability-blocked-by')).toBe(
+      'fixture-foundation',
+    );
     expect(rowOf('subagent')?.querySelector('[data-capability-footer]')).toBeNull();
   });
 
@@ -268,7 +276,7 @@ describe('能力块列表', () => {
 
     expect(rowOf('live-sync')?.getAttribute('data-capability-effect')).toBe('immediate');
     expect(rowOf('desktop-pet')?.getAttribute('data-capability-effect')).toBe('immediate');
-    expect(rowOf('work')?.getAttribute('data-capability-effect')).toBe('next-run');
+    expect(rowOf('fixture-foundation')?.getAttribute('data-capability-effect')).toBe('next-run');
   });
 
   it('不给开关的回调时一个开关都不摆——摆了就是邀请一次不会发生的交互', () => {

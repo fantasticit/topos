@@ -33,7 +33,7 @@ const capabilities: CapabilityRow[] = [
     ],
   }),
   row('document-reader', '@acme/plugin-document-reader', { models: [reader] }),
-  row('work', '@topos/plugin-work'),
+  row('fixture-foundation', '@fixture/plugin-foundation'),
   row('team', '@topos/plugin-team'),
   row('fixture-planner', '@fixture/plugin-planner', {
     title: '任务规划',

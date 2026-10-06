@@ -13,7 +13,12 @@ import { type CapabilityRow } from '@/platform/host/contracts/capability-listing
 import { createFakeHost } from '../fake-host.js';
 
 const ROWS = [
-  { id: 'work', packageName: '@topos/plugin-work', enabled: true, selfEnabled: true },
+  {
+    id: 'fixture-foundation',
+    packageName: '@fixture/plugin-foundation',
+    enabled: true,
+    selfEnabled: true,
+  },
   { id: 'memory', packageName: '@topos/plugin-memory', enabled: true, selfEnabled: true },
 ];
 
@@ -42,7 +47,7 @@ describe('首轮拉取带上能力块', () => {
     });
 
     expect(host.calls.some((call) => call.method === 'capability.list')).toBe(true);
-    expect(seen.map((one) => one.id)).toEqual(['work', 'memory']);
+    expect(seen.map((one) => one.id)).toEqual(['fixture-foundation', 'memory']);
   });
 
   /**

@@ -364,8 +364,8 @@ describe('要模型的那几块', () => {
       <CapabilityPane
         capabilities={capabilityRowsOf([
           {
-            id: 'work',
-            packageName: '@topos/plugin-work',
+            id: 'fixture-foundation',
+            packageName: '@fixture/plugin-foundation',
             enabled: true,
             selfEnabled: true,
             requires: [],

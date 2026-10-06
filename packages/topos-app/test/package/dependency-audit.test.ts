@@ -198,8 +198,8 @@ describe('依赖与层边界', () => {
      * `test/package/browser-safe-entries.test.ts`。**不许把 `@topos/core/plugin`
      * 或根入口加进来。**
      *
-     * `@topos/plugin-subagent/session-id` 在表上的是窄入口，裸包名不在。裸包名 `.` import `@topos/core`
-     * 的根入口与 `@topos/plugin-work`，还带 `register.js` 的注册副作用——它进 webview
+     * `@topos/plugin-subagent/session-id` 在表上的是窄入口，裸包名不在。裸包名 `.` 会引入
+     * 运行时依赖与 `register.js` 的注册副作用——它进 webview
      * 的失败形态与 `@topos/doctor/node` 一模一样，是白屏。窄入口那份零依赖，理由与
      * 它守着的那件事写在本文件头上。
      */

@@ -378,7 +378,12 @@ function hereRows(): readonly LibraryRow[] {
  * 只演得出一个形态。
  */
 const CAPABILITIES: readonly CapabilityRow[] = [
-  { id: 'work', packageName: '@topos/plugin-work', enabled: true, selfEnabled: true },
+  {
+    id: 'fixture-foundation',
+    packageName: '@fixture/plugin-foundation',
+    enabled: true,
+    selfEnabled: true,
+  },
   { id: 'subagent', packageName: '@topos/plugin-subagent', enabled: true, selfEnabled: true },
   { id: 'team', packageName: '@topos/plugin-team', enabled: true, selfEnabled: true },
   {
