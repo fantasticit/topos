@@ -15,6 +15,7 @@ import {
 import path from 'node:path';
 
 import { pluginPackageDigest } from './installed-discovery.js';
+import { parseInstalledObjectSeal } from './installed-object-format.js';
 
 export type InstalledPluginStagingErrorCode =
   | 'PLUGIN_SOURCE_CHANGED_DURING_STAGE'
@@ -227,10 +228,11 @@ async function committedDigest(objectRoot: string): Promise<string | undefined> 
         '插件对象的 committed seal 不是独占普通文件。',
       );
     }
-    const value = JSON.parse(await readFile(seal, 'utf8')) as {
-      readonly digest?: unknown;
-    };
-    return typeof value.digest === 'string' ? value.digest : undefined;
+    const value = parseInstalledObjectSeal(await readFile(seal, 'utf8'));
+    if (value.version !== 1) {
+      throw new TypeError('Installed object seal is not executable by the v1 staging reader.');
+    }
+    return value.digest;
   } catch (error) {
     if (errno(error) === 'ENOENT') {
       return undefined;

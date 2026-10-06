@@ -218,6 +218,49 @@ describe('installed content-addressed staging', () => {
     });
   });
 
+  it('既有 committed seal 含未声明字段时拒绝复用对象', async () => {
+    const one = await fixture();
+    const staged = await stageInstalledPackage(one.source, one.objects);
+    const seal = path.join(path.dirname(staged.packageRoot), 'COMMITTED.json');
+    await writable(seal);
+    await writeFile(
+      seal,
+      JSON.stringify({ version: 1, digest: staged.digest, executableEntry: 'dist/plugin.js' }),
+    );
+
+    await expect(stageInstalledPackage(one.source, one.objects)).rejects.toMatchObject({
+      code: 'PLUGIN_OBJECT_PUBLISH_CONFLICT',
+    });
+  });
+
+  it('v1 reader 在 closure 与 receipt 尚未复验前拒绝复用 v2 对象', async () => {
+    const one = await fixture();
+    const staged = await stageInstalledPackage(one.source, one.objects);
+    const seal = path.join(path.dirname(staged.packageRoot), 'COMMITTED.json');
+    await writable(seal);
+    await writeFile(
+      seal,
+      JSON.stringify({
+        version: 2,
+        algorithm: 'topos.installed-object.v2',
+        objectDigest: staged.digest,
+        rootPackageDigest: staged.digest,
+        closureDigest: staged.digest,
+        resolutionReceiptDigest: staged.digest,
+        target: {
+          platform: process.platform,
+          arch: process.arch,
+          nodeVersion: process.versions.node,
+          modulesAbi: process.versions.modules,
+        },
+      }),
+    );
+
+    await expect(stageInstalledPackage(one.source, one.objects)).rejects.toMatchObject({
+      code: 'PLUGIN_OBJECT_PUBLISH_CONFLICT',
+    });
+  });
+
   it('source 删除或修改后 manifest、entry 与资源仍来自同一 committed object', async () => {
     const one = await fixture();
     const staged = await stageInstalledPackage(one.source, one.objects);
