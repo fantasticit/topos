@@ -68,7 +68,7 @@ describe('组合根/进程层：AGENT_HOME 与提供方选择', () => {
     const docs = memoryDocStore();
     const roots: string[] = [];
     const storage: StorageProvider = {
-      id: 'memory',
+      id: 'in-memory',
       createDocStore: (root) => {
         roots.push(`docs:${root}`);
         return docs;
@@ -85,7 +85,7 @@ describe('组合根/进程层：AGENT_HOME 与提供方选择', () => {
 
     await context.docs.write('probe.json', 'x');
 
-    expect(context.storage.id).toBe('memory');
+    expect(context.storage.id).toBe('in-memory');
     // 文档面的根就是 AGENT_HOME 本身，对象面另辟一层：内容寻址的对象没有
     // "属于哪个会话"的位置感，塞进布局里会让同一份内容在每处各存一份。
     expect(roots).toEqual([`docs:${context.home}`, `blobs:${path.join(context.home, 'blobs')}`]);

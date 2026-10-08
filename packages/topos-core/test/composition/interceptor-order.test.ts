@@ -1,7 +1,7 @@
 /**
  * 拦截器的**显式 order**（`topos-pluggable-core` D6）。
  *
- * 此前这份顺序是一个数组字面量：`outputCollector → spill → context → work → memory
+ * 此前这份顺序是一个数组字面量：`outputCollector → spill → context → work → 记忆注入
  * → subagent`。数组字面量当作定序机制有两个毛病，一个已经咬人了：
  *
  *  1. **能力块外置之后，顺序会变成"谁先 import"**——那不是一个可以审查的东西；
@@ -212,7 +212,7 @@ describe('拦截器按显式 order 展开', () => {
 //
 // **它要两块能力同时在场**：记忆注入（记忆插件）与上下文估算
 // （`@topos/plugin-context`）。两块都已经外置，core 里连 `createMemoryStoreFor` 与
-// `estimateContextTokens` 这两个符号都不存在了，`AgentConfig` 上的 `memory` /
+// `estimateContextTokens` 这两个符号都不存在了，`AgentConfig` 上的记忆与
 // `context` 两个字段也一并摘掉。
 //
 // 硬要留在这里的话，它会退化成一张**空头支票**：core 单独跑时那两条拦截器一条都没

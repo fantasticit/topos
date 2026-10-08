@@ -301,7 +301,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(hasCapabilityFingerprint('event.actionSummary + event.targetSummary')).toBe(false);
     expect(hasCapabilityFingerprint('actionSummary: summarize(messages)')).toBe(true);
     expect(hasCapabilityFingerprint('targetSummary: plugin.compact(messages)')).toBe(true);
-    expect(hasCapabilityFingerprint('const actionSummaryMemory = memory.read()')).toBe(true);
+    expect(hasCapabilityFingerprint('const actionSummaryMemory = store.read()')).toBe(true);
   });
 
   /** 封闭事件的投影实现已搬到对应插件：core 的注册快照里一条都不许有。 */

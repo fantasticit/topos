@@ -320,8 +320,12 @@ function ownedIdentifiers(): readonly string[] {
     for (const slot of manifest.capability.modelSlots) {
       addStringField(identifiers, slot, 'key');
     }
-    for (const declarations of Object.values(manifest.declares)) {
-      if (!Array.isArray(declarations)) {
+    for (const [kind, declarations] of Object.entries(manifest.declares)) {
+      /*
+       * 消费的槽是**提供方**的标识（形如 `<提供方>.executors`），不是消费方自己的：关闭消费方
+       * 不该把提供方仍合法存在于平台里的样本算成消费方的残留。
+       */
+      if (kind === 'consumedSlots' || !Array.isArray(declarations)) {
         continue;
       }
       for (const declaration of declarations) {
@@ -374,6 +378,22 @@ function iconVocabulary(): ReadonlySet<string> {
     throw new Error('共享 UI 图标闭集的形状变了，豁免读取需要同步。');
   }
   return new Set([...list.matchAll(/'([a-z0-9-]+)'/gu)].map((match) => match[1] ?? ''));
+}
+
+/**
+ * 与 owner 稳定标识同形的**通用技术词**，只在列出的那一个文件里、只对那一个词豁免。
+ * 别处出现仍算残留；这张表只许为「这个词在这里不是那块能力」逐条举证地加。
+ */
+const GENERIC_WORD_EXEMPTIONS: readonly { readonly file: string; readonly word: string }[] = [
+  // 沙箱「不做资源配额」那条门禁列举的 cgroup 资源键（`memory=`），说的是内存配额，不是记忆能力。
+  { file: 'packages/topos-core/test/exec/no-network-or-quota.test.ts', word: 'memory' },
+];
+
+function genericWordExempt(relativePath: string, identifier: string): boolean {
+  const normalized = relativePath.replaceAll('\\', '/');
+  return GENERIC_WORD_EXEMPTIONS.some(
+    (entry) => entry.file === normalized && entry.word === identifier,
+  );
 }
 
 function iconVocabularyExempt(
@@ -454,6 +474,7 @@ describe('已迁移插件的平台零侵入门禁', () => {
         const relative = path.relative(WORKSPACE_ROOT, file);
         return identifiers
           .filter((identifier) => !iconVocabularyExempt(relative, identifier, iconKeys))
+          .filter((identifier) => !genericWordExempt(relative, identifier))
           .filter((identifier) => containsIdentifier(text, identifier))
           .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
       });
@@ -468,6 +489,19 @@ describe('已迁移插件的平台零侵入门禁', () => {
       };
     });
     expect(summary, `共发现 ${leaks.length} 处 ledger 已关闭 owner 标识残留。`).toEqual([]);
+  });
+
+  it('通用技术词豁免只在列出的文件里、只对列出的那个词生效', () => {
+    const [entry] = GENERIC_WORD_EXEMPTIONS;
+    expect(entry === undefined ? false : genericWordExempt(entry.file, entry.word)).toBe(true);
+    expect(entry === undefined ? true : genericWordExempt(entry.file, `${entry.word}_write`)).toBe(
+      false,
+    );
+    expect(
+      entry === undefined
+        ? true
+        : genericWordExempt('packages/topos-core/src/index.ts', entry.word),
+    ).toBe(false);
   });
 
   it('图标名豁免只在两份闭集文件里、只对图标名生效', () => {

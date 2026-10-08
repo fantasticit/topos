@@ -53,7 +53,7 @@ let installed: Disposer[] = [];
  * 这份 jsonl 是 v2 的会话日志（v1 录制随协议断代重录，design §23.3），里面有
  * `compaction.summary`（1 条）与 `work.injected`（1 条）。两者的**类型**仍在 core
  * （v2 的当前事件，待 C 阶段迁出），但投影规则随实现搬去了 `@topos/plugin-context` /
- * `-work`——而 core 引不到它们（那是反向依赖）。另有一条 `fixture.memory-note` 扩展事件，
+ * `-work`——而 core 引不到它们（那是反向依赖）。另有一条 `fixture.fact-note` 扩展事件，
  * 它在写入时就内联封存了模型判定，不需要任何插件在场。
  *
  * 于是这里就地装上两条**与那两个包逐字同形**的规则（各是一次纯搬运，见

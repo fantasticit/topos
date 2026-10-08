@@ -108,7 +108,7 @@ describe('本 change 未实现的五件事', () => {
       .filter(([, value]) => typeof value === 'function')
       .map(([name]) => name);
 
-    expect(functions.filter((name) => /memory/i.test(name))).toEqual([]);
+    expect(functions.filter((name) => /memor(?:y|ies)/i.test(name))).toEqual([]);
     expect(functions.filter((name) => /plugin/i.test(name)).sort()).toEqual(
       [...PLUGIN_MACHINERY].sort(),
     );
