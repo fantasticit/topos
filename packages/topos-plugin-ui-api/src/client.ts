@@ -1,3 +1,5 @@
+import type { SurfaceReport, SurfaceTopicPush } from '@topos/plugin-contract';
+
 import {
   PLUGIN_SURFACE_PROTOCOL,
   type PluginSurfaceHandshake,
@@ -17,10 +19,32 @@ export interface PluginSurfaceEnvironment {
   randomId(): string;
 }
 
+export interface PluginSurfaceTopicMessage {
+  readonly seq: number;
+  readonly payload: unknown;
+}
+
 export interface PluginSurfaceClient {
   call(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
   callControl(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
+  /**
+   * 订阅本插件清单声明过的主题；未声明或插件不可用时 App 拒绝并经 `onError` 告知。
+   * `onResync` 表示中间可能丢了事件，界面应重新取一次完整状态。
+   */
+  subscribe(
+    topic: string,
+    onMessage: (message: PluginSurfaceTopicMessage) => void,
+    onResync: () => void,
+    onError?: (error: Error) => void,
+  ): () => void;
+  /** 向 App 上报主体高度、计数与有无内容；标题行由 App 在 iframe 外绘制。 */
+  report(summary: SurfaceReport): Promise<void>;
   close(): void;
+}
+
+interface TopicListener {
+  readonly onMessage: (message: PluginSurfaceTopicMessage) => void;
+  readonly onResync: () => void;
 }
 
 interface ConnectionIdentity {
@@ -58,13 +82,46 @@ function responseOf(value: unknown): PluginSurfaceResponse | null {
     : null;
 }
 
+function topicPushOf(value: unknown): SurfaceTopicPush | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const row = value as Record<string, unknown>;
+  const event = row.event as Record<string, unknown> | null | undefined;
+  const validEvent =
+    typeof event === 'object' &&
+    event !== null &&
+    (event.type === 'resync' || (event.type === 'message' && typeof event.seq === 'number'));
+  return row.kind === 'topos.surface.topic' && typeof row.subscriptionId === 'string' && validEvent
+    ? (value as SurfaceTopicPush)
+    : null;
+}
+
+function deliverTopic(listeners: ReadonlyMap<string, TopicListener>, push: SurfaceTopicPush): void {
+  const listener = listeners.get(push.subscriptionId);
+  if (listener === undefined) {
+    return;
+  }
+  if (push.event.type === 'resync') {
+    listener.onResync();
+    return;
+  }
+  listener.onMessage({ seq: push.event.seq, payload: push.event.payload });
+}
+
 function clientOf(port: MessagePort, randomId: () => string): PluginSurfaceClient {
   const pending = new Map<
     string,
     { readonly resolve: (value: unknown) => void; readonly reject: (reason: Error) => void }
   >();
+  const topics = new Map<string, TopicListener>();
   let closed = false;
   port.onmessage = (event) => {
+    const push = topicPushOf(event.data);
+    if (push !== null) {
+      deliverTopic(topics, push);
+      return;
+    }
     const response = responseOf(event.data);
     const request = response === null ? undefined : pending.get(response.requestId);
     if (response === null || request === undefined) {
@@ -78,7 +135,7 @@ function clientOf(port: MessagePort, randomId: () => string): PluginSurfaceClien
     }
   };
   port.start();
-  return Object.freeze({
+  const client: PluginSurfaceClient = {
     call(method: string, params: Readonly<Record<string, unknown>> = {}) {
       if (closed || method.trim() === '') {
         return Promise.reject(new Error('插件界面连接不可用。'));
@@ -98,11 +155,29 @@ function clientOf(port: MessagePort, randomId: () => string): PluginSurfaceClien
     callControl(method: string, params: Readonly<Record<string, unknown>> = {}) {
       return this.call('control.call', { method, params });
     },
+    subscribe(topic, onMessage, onResync, onError) {
+      const subscriptionId = randomId();
+      topics.set(subscriptionId, { onMessage, onResync });
+      this.call('topic.subscribe', { subscriptionId, topic }).catch((error: unknown) => {
+        topics.delete(subscriptionId);
+        onError?.(error instanceof Error ? error : new Error('主题订阅未能建立。'));
+      });
+      return () => {
+        if (!topics.delete(subscriptionId) || closed) {
+          return;
+        }
+        this.call('topic.unsubscribe', { subscriptionId }).catch(() => undefined);
+      };
+    },
+    async report(summary) {
+      await this.call('surface.report', { ...summary });
+    },
     close() {
       if (closed) {
         return;
       }
       closed = true;
+      topics.clear();
       port.onmessage = null;
       port.close();
       for (const request of pending.values()) {
@@ -110,7 +185,8 @@ function clientOf(port: MessagePort, randomId: () => string): PluginSurfaceClien
       }
       pending.clear();
     },
-  });
+  };
+  return Object.freeze(client);
 }
 
 export function connectPluginSurface(

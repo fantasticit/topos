@@ -5,6 +5,8 @@ export type {
   PluginSurfaceLayout,
   PluginSurfaceLifecycle,
   PluginSurfaceSlot,
+  PluginSurfaceVisibility,
+  SurfaceReport,
 } from '@topos/plugin-contract';
 
 export interface PluginSurfaceHandshake {
@@ -33,5 +35,6 @@ export interface PluginSurfaceResponse {
 export {
   connectPluginSurface,
   type PluginSurfaceClient,
+  type PluginSurfaceTopicMessage,
   type PluginSurfaceEnvironment,
 } from './client.js';
