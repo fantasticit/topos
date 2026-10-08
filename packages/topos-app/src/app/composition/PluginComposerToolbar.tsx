@@ -1,0 +1,220 @@
+import { Button, Popover } from 'antd';
+import { X } from '@phosphor-icons/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SurfaceReport } from '@topos/plugin-contract';
+
+import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import {
+  activeCatalogSurfaces,
+  type PluginCatalogRow,
+  type PluginCatalogSurface,
+} from '@/features/capabilities/data/index.js';
+import { iconKeyOf } from '@/shared/lib/agent-identity.js';
+import { AgentIcon } from '@/shared/ui/AgentIcon.js';
+
+import styles from './plugin-composer-toolbar.module.css';
+
+interface ToolbarBridge {
+  readonly previewOrigin?: string | undefined;
+  call(method: string, params?: Record<string, unknown>): Promise<unknown>;
+}
+
+interface ToolbarConversation {
+  readonly sessionId: string;
+  readonly title: string;
+  readonly pulse: number;
+  readonly phase: string;
+}
+
+/** 首次上报之前给浮层正文留的高度：够插件画出自己的「正在计算…」一行。 */
+const FIRST_REPORT_HEIGHT = 64;
+
+/**
+ * 进度圆环：插件只报一个 0–1 的数，平台画。
+ *
+ * 不随进度变色（状态判据不只靠颜色，design §23.10 未决 2 的缺省）；减少动态效果时由样式
+ * 撤掉过渡。
+ */
+function ProgressRing(props: { readonly progress: number }) {
+  const value = Number((Math.min(Math.max(props.progress, 0), 1) * 100).toFixed(1));
+  return (
+    <svg
+      className={styles.ring}
+      viewBox="0 0 20 20"
+      aria-hidden="true"
+      data-addon-progress={String(value)}
+    >
+      <circle className={styles.ringTrack} cx="10" cy="10" r="8" pathLength="100" />
+      <circle
+        className={styles.ringProgress}
+        cx="10"
+        cy="10"
+        r="8"
+        pathLength="100"
+        strokeDasharray={`${String(value)} 100`}
+      />
+    </svg>
+  );
+}
+
+function ComposerPopoverAddon(props: {
+  readonly appearance?: AppearancePlatformPort | undefined;
+  readonly bridge: ToolbarBridge;
+  readonly conversation: ToolbarConversation;
+  readonly surface: PluginCatalogSurface;
+  readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
+}) {
+  const { surface } = props;
+  const [open, setOpen] = useState(false);
+  const [report, setReport] = useState<SurfaceReport>({});
+  const trigger = useRef<HTMLButtonElement>(null);
+  const sessionId = props.conversation.sessionId;
+  /*
+   * **换会话就把手上的上报清掉。** 那份数属于上一条会话，留着就是拿别人的数冒充这一条的；
+   * 新会话的数由插件自己重算后再报上来。
+   */
+  useEffect(() => {
+    setReport({});
+  }, [sessionId]);
+  const onReport = useCallback((next: SurfaceReport) => {
+    setReport((previous) => ({ ...previous, ...next }));
+  }, []);
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  const content = (
+    <div className={styles.panel} data-composer-popover={surface.id}>
+      <header className={styles.header}>
+        <strong>{surface.title}</strong>
+        <Button
+          type="text"
+          aria-label={`关闭${surface.title}`}
+          icon={<X size={17} />}
+          onClick={close}
+        />
+      </header>
+      <div
+        className={styles.body}
+        style={{ height: `${String(report.height ?? FIRST_REPORT_HEIGHT)}px` }}
+      >
+        <PluginSurfaceHost
+          active
+          appearance={props.appearance}
+          bridge={props.bridge}
+          conversation={props.conversation}
+          onReport={onReport}
+          surface={surface}
+          {...(props.workspace === undefined ? {} : { workspace: props.workspace })}
+        />
+      </div>
+    </div>
+  );
+  return (
+    <Popover
+      trigger="click"
+      placement="topRight"
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          trigger.current?.focus();
+        }
+      }}
+      /*
+       * **iframe 常驻**：关着的时候也要有人上报进度，否则触发钮上的圆环恒为 0。
+       * 浮层关闭只是把它藏起来（`forceRender` + 不随隐藏销毁），不卸载。
+       */
+      forceRender
+      destroyOnHidden={false}
+      content={content}
+    >
+      <Button
+        ref={trigger}
+        type="text"
+        htmlType="button"
+        data-composer-addon-trigger={surface.id}
+        aria-label={report.label ?? surface.title}
+        aria-expanded={open}
+        title={surface.title}
+        icon={
+          report.progress === undefined ? (
+            <AgentIcon icon={iconKeyOf(surface.icon)} size={18} />
+          ) : (
+            <ProgressRing progress={report.progress} />
+          )
+        }
+      />
+    </Popover>
+  );
+}
+
+/**
+ * 输入框工具条上的插件触发钮（`composer-addon` 槽、`popover` 布局，design §23.10）。
+ *
+ * 应用不识别插件标识、也不持有插件状态：插件 active、后台已连上、当前有会话时才画；
+ * 任何一条不满足都整枚不出、不占位，也不发起任何调用。
+ */
+export function PluginComposerToolbar(props: {
+  readonly appearance?: AppearancePlatformPort | undefined;
+  readonly bridge?: ToolbarBridge | undefined;
+  readonly catalog: readonly PluginCatalogRow[];
+  readonly conversation?: ToolbarConversation | undefined;
+  readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
+}) {
+  const { bridge, conversation } = props;
+  if (bridge === undefined || conversation === undefined) {
+    return null;
+  }
+  const surfaces = activeCatalogSurfaces(props.catalog, 'composer-addon').filter(
+    (surface) => surface.layout === 'popover',
+  );
+  if (surfaces.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      {surfaces.map((surface) => (
+        <ComposerPopoverAddon
+          key={`${surface.pluginId}:${surface.id}`}
+          appearance={props.appearance}
+          bridge={bridge}
+          conversation={conversation}
+          surface={surface}
+          workspace={props.workspace}
+        />
+      ))}
+    </>
+  );
+}
+
+/** 根组合只传会话与工作区事实；缺席分支在这里收口，与 `pluginComposerAddonsOf` 同形。 */
+export function pluginComposerToolbarOf(
+  appearance: AppearancePlatformPort,
+  bridge: ToolbarBridge | undefined,
+  catalog: readonly PluginCatalogRow[],
+  current:
+    | { readonly sessionId: string; readonly title?: string | undefined; readonly phase: string }
+    | undefined,
+  pulse: number,
+  workspace: Readonly<{ id: string; name: string }> | undefined,
+) {
+  return (
+    <PluginComposerToolbar
+      appearance={appearance}
+      bridge={bridge}
+      catalog={catalog}
+      conversation={
+        current === undefined
+          ? undefined
+          : {
+              sessionId: current.sessionId,
+              title: current.title ?? '',
+              pulse,
+              phase: current.phase,
+            }
+      }
+      workspace={workspace}
+    />
+  );
+}

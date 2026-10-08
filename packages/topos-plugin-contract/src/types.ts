@@ -120,7 +120,8 @@ export type PluginSurfaceSlot =
   | 'conversation-inspector';
 /** 会话检视分区何时占位：始终占位，或只在界面自报有内容时占位。 */
 export type PluginSurfaceVisibility = 'always' | 'when-active';
-export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline';
+/** `popover`：输入框工具条上的触发钮 + 平台浮层（只对 composer-addon 槽合法，design §23.10）。 */
+export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline' | 'popover';
 export type PluginSurfaceLifecycle = 'runtime' | 'management';
 export type PluginSettingsPlacement = 'plugin' | 'diagnostics';
 

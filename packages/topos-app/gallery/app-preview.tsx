@@ -43,19 +43,6 @@ const WORKSPACE = 'ws-demo';
 const PREVIEW_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAACZgbYnAAAAFklEQVQIHWNkYGD4z8DAwMgABYNHAAAeagIDG3H0gAAAAABJRU5ErkJggg==';
 const PREVIEW_MD = 'IyDku4rml6Xpl7LnrJQKCuS4gOihjOato+aWh+OAgg==';
-const CONTEXT_USAGE = {
-  estimatedTokens: 58_000,
-  limitTokens: 200_000,
-  limitSource: 'configured',
-  unsizedBlobs: 0,
-  parts: [
-    { kind: 'system', estimatedTokens: 12_000 },
-    { kind: 'conversation', estimatedTokens: 34_000 },
-    { kind: 'tools', estimatedTokens: 8000 },
-    { kind: 'injected', estimatedTokens: 4000 },
-  ],
-};
-
 /** `?team=1`：这一段带着一个团，右侧换成团队活动面板。 */
 const TEAM_MODE = new URLSearchParams(location.search).get('team') === '1';
 
@@ -254,7 +241,6 @@ function previewBridge() {
     searchAll: LIBRARY,
     retrieve: { mediaType: 'text/markdown', bytes: PREVIEW_MD },
     thumbnail: { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
-    contextUsage: CONTEXT_USAGE,
   });
   /*
    * 首轮拉取（`bootstrapHost`）问的就是这两条，而它们的答案决定了引导页判不判成

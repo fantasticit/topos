@@ -63,7 +63,7 @@ describe('全部官方插件激活后的拦截器座次', () => {
   it('展开顺序与座次键改名之前逐项一致', () => {
     expect(seatedOrder()).toEqual([
       ['output-collector', 10],
-      ['spill', 20],
+      ['tool-output-spill', 20],
       ['context-compaction', 25],
       ['work-injection', 30],
       ['memory-injection', 40],

@@ -13,6 +13,7 @@ export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {
   parseSurfacePlatformRequest,
   SURFACE_PLATFORM_CAPABILITIES,
+  SURFACE_REPORT_LABEL_MAX_LENGTH,
   SURFACE_REPORT_MAX_HEIGHT,
   SURFACE_SUBSCRIPTION_ID_MAX_LENGTH,
   type SurfacePlatformCapability,

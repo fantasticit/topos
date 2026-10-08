@@ -14,15 +14,16 @@ describe('上下文插件入口', () => {
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['tool', 'blob_read'],
-      ['prompt', 'context'],
+      ['prompt', 'context-management'],
       ['run', 'context-runtime'],
       ['event', COMPACTION_SUMMARY_EVENT],
       ['event', COMPACTION_STARTED_EVENT],
       ['event', COMPACTION_FINISHED_EVENT],
-      ['interceptor', 'spill'],
+      ['interceptor', 'tool-output-spill'],
       ['interceptor', 'context-compaction'],
       ['interceptor', 'context-pressure'],
       ['control', 'context.usage'],
+      ['surface', 'context-usage'],
     ]);
     expect(register.mock.calls.find(([kind]) => kind === 'prompt')?.[2]).toMatchObject({
       flagNames: [CONTEXT_PROMPT_FLAG],

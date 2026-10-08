@@ -60,7 +60,7 @@ function orderOf(id: string): number {
 
 describe('座次：本包三条拦截器', () => {
   it('注册用的就是 core 那张公示表，本包不自带第二份数字', () => {
-    expect(orderOf('spill')).toBe(RUN_INTERCEPTOR_ORDERS['output-transform']);
+    expect(orderOf('tool-output-spill')).toBe(RUN_INTERCEPTOR_ORDERS['output-transform']);
     expect(orderOf('context-compaction')).toBe(RUN_INTERCEPTOR_ORDERS['history-rewrite']);
     expect(orderOf('context-pressure')).toBe(RUN_INTERCEPTOR_ORDERS['request-observe']);
   });
@@ -74,10 +74,10 @@ describe('座次：本包三条拦截器', () => {
 
   it('展开顺序按 order 排，不按注册顺序——本包三条是先 20 后 25 再 60 注册的', () => {
     const mine = runInterceptors()
-      .filter((one) => one.id.startsWith('context-') || one.id === 'spill')
+      .filter((one) => one.id.startsWith('context-') || one.id === 'tool-output-spill')
       .map((one) => one.id);
 
-    expect(mine).toEqual(['spill', 'context-compaction', 'context-pressure']);
+    expect(mine).toEqual(['tool-output-spill', 'context-compaction', 'context-pressure']);
   });
 });
 
@@ -105,7 +105,7 @@ describe('降级：没给配置就不装，且不是错误', () => {
 
   it('溢出反过来：不给配置也装上——不装的话一次 yes 就能把上下文撑爆', () => {
     const off = runInterceptors()
-      .find((one) => one.id === 'spill')
+      .find((one) => one.id === 'tool-output-spill')
       ?.attach(contextOf({}));
     expect(off).toBeTypeOf('function');
     off?.();
@@ -115,7 +115,7 @@ describe('降级：没给配置就不装，且不是错误', () => {
     const context = contextOf({ [SPILL_CONFIG_KEY]: { enabled: false } });
     expect(
       runInterceptors()
-        .find((one) => one.id === 'spill')
+        .find((one) => one.id === 'tool-output-spill')
         ?.attach(context),
     ).toBeUndefined();
   });

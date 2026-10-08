@@ -22,7 +22,6 @@ const ARTIFACT_CONTROLS = [
 const FAKE_PLUGINS = [
   { id: 'fixture.desktop-pet', controls: ['desktop-pet.pets.list'] },
   { id: 'fixture.artifact', controls: ARTIFACT_CONTROLS },
-  { id: 'fixture.context', controls: ['context.usage'] },
   { id: 'fixture.team', controls: ['team.blackboard.read'] },
 ];
 
@@ -45,15 +44,6 @@ function assertPluginControlOwner(params: Record<string, unknown> | undefined): 
 function fakePluginControlResponse(
   params: Record<string, unknown> | undefined,
 ): unknown | undefined {
-  if (params?.method === 'context.usage') {
-    return {
-      estimatedTokens: 0,
-      limitTokens: 1_000_000,
-      limitSource: 'assumed',
-      unsizedBlobs: 0,
-      parts: [],
-    };
-  }
   if (
     params?.method === 'desktop-pet.pets.list' ||
     params?.method === 'library.search' ||

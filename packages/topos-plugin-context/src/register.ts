@@ -162,7 +162,7 @@ function attachContextPressureHook({ run, config }: RunInterceptorContext): Disp
 
 export const CONTEXT_RUN_INTERCEPTORS = Object.freeze([
   Object.freeze({
-    id: 'spill',
+    id: 'tool-output-spill',
     order: RUN_INTERCEPTOR_ORDERS['output-transform'],
     attach: attachSpill,
   }),

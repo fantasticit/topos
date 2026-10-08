@@ -9,6 +9,7 @@ import {
   COMPACTION_SUMMARY_EVENT,
   CONTEXT_PLUGIN_ID,
 } from '@/events';
+import { CONTEXT_USAGE_SURFACE } from '@/usage-method';
 
 describe('上下文插件清单', () => {
   it('blob_read 声明完整展示 descriptor', async () => {
@@ -24,6 +25,7 @@ describe('上下文插件清单', () => {
         }[];
         readonly controls: readonly string[];
         readonly events: readonly { readonly id: string }[];
+        readonly surfaces: readonly Record<string, unknown>[];
         readonly runs: readonly { readonly id: string }[];
       };
     };
@@ -39,6 +41,17 @@ describe('上下文插件清单', () => {
     expect(manifest.declares.runs).toEqual([{ id: 'context-runtime' }]);
     // 事件类型只由 `pluginEventType` 生成；清单里的字面量必须与它逐字一致。
     expect(pkg.name).toBe(CONTEXT_PLUGIN_ID);
+    expect(manifest.declares.surfaces).toEqual([
+      {
+        id: CONTEXT_USAGE_SURFACE.id,
+        title: CONTEXT_USAGE_SURFACE.title,
+        icon: CONTEXT_USAGE_SURFACE.icon,
+        slot: 'composer-addon',
+        layout: 'popover',
+        entry: 'dist/surface-app/composer/index.html',
+        lifecycle: 'runtime',
+      },
+    ]);
     expect(manifest.declares.events.map((event) => event.id)).toEqual([
       COMPACTION_SUMMARY_EVENT,
       COMPACTION_STARTED_EVENT,

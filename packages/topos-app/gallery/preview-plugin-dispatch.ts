@@ -30,16 +30,6 @@ export const PREVIEW_PLUGIN_CATALOG = [
     controls: PREVIEW_ARTIFACT_CONTROLS,
     surfaces: [],
   },
-  {
-    id: 'fixture.context',
-    version: '0.0.1',
-    digest: 'sha256:context',
-    source: 'bundled',
-    state: 'active',
-    capability: { title: '上下文', description: '上下文用量', icon: null },
-    controls: ['context.usage'],
-    surfaces: [],
-  },
 ] as const;
 
 export function createPreviewPluginFixture(input: {
@@ -48,7 +38,6 @@ export function createPreviewPluginFixture(input: {
   readonly searchAll: unknown;
   readonly retrieve: unknown;
   readonly thumbnail: unknown;
-  readonly contextUsage: unknown;
 }) {
   const artifactAnswers: Readonly<Record<string, unknown>> = {
     'library.search': input.search,
@@ -63,9 +52,6 @@ export function createPreviewPluginFixture(input: {
       const call = params as { pluginId?: unknown; method?: unknown; params?: unknown } | undefined;
       if (call?.pluginId === 'fixture.desktop-pet' && call.method === 'desktop-pet.pets.list') {
         return input.pets;
-      }
-      if (call?.pluginId === 'fixture.context' && call.method === 'context.usage') {
-        return input.contextUsage;
       }
       if (
         call?.pluginId === 'fixture.artifact' &&

@@ -28,7 +28,10 @@ export function PluginComposerAddons(props: {
   if (props.bridge === undefined) {
     return null;
   }
-  const surfaces = activeCatalogSurfaces(props.catalog, 'composer-addon');
+  // 浮层布局的那几块画在工具条上（`PluginComposerToolbar`），不在这一行里。
+  const surfaces = activeCatalogSurfaces(props.catalog, 'composer-addon').filter(
+    (surface) => surface.layout !== 'popover',
+  );
   if (surfaces.length === 0) {
     return null;
   }

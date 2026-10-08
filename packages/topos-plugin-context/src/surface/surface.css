@@ -1,0 +1,135 @@
+/*
+ * 用量浮层正文的样式。数值与搬迁之前的 App 组件（`context-usage-popover.module.css`）逐项相同；
+ * 配色是 App `tokens.css` 里同名 token 的亮 / 暗两档取值——iframe 读不到宿主的 CSS 变量，
+ * 只能各持一份（与轨迹页的做法相同），明暗由 `appearance.tokens` 的 `scheme` 决定。
+ *
+ * **不声明 `color-scheme`**：App 没有声明它，iframe 与宿主一旦不一致，浏览器会给 iframe 画
+ * 一块不透明底色（暗色下就是浮层里一块颜色不对的方块）。
+ */
+:root {
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', ui-sans-serif, system-ui, sans-serif;
+  --type-size: 14px;
+  --foreground: 240 6% 11%;
+  --danger: 3 79% 52%;
+  --tone-blue: 211 100% 44%;
+  --tone-violet: 265 60% 50%;
+  --tone-amber: 32 95% 38%;
+  --tone-green: 145 63% 32%;
+  --fs-2xs: 0.8rem;
+  --fs-xs: 0.8667rem;
+  --fs-xl: 1.3333rem;
+}
+
+:root[data-scheme='dark'] {
+  --foreground: 240 6% 96%;
+  --danger: 4 80% 66%;
+  --tone-blue: 211 100% 64%;
+  --tone-violet: 265 85% 76%;
+  --tone-amber: 38 92% 62%;
+  --tone-green: 150 55% 58%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-family: var(--font);
+  font-size: var(--type-size);
+  line-height: 1.5;
+}
+
+.summary,
+.part {
+  display: flex;
+  align-items: center;
+}
+
+.summary {
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.summary b {
+  font-size: var(--fs-xl);
+  letter-spacing: -0.03em;
+}
+
+.summary span,
+.note {
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-2xs);
+}
+
+.bar {
+  height: 8px;
+  display: flex;
+  overflow: hidden;
+  margin-bottom: 18px;
+  background: hsl(var(--foreground) / 0.1);
+  border-radius: 999px;
+}
+
+.bar > span {
+  min-width: 2px;
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.part {
+  gap: 8px;
+  font-size: var(--fs-xs);
+}
+
+.part small {
+  margin-left: auto;
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-2xs);
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.system {
+  background: hsl(var(--tone-green));
+}
+
+.conversation {
+  background: hsl(var(--tone-violet));
+}
+
+.tools {
+  background: hsl(var(--tone-amber));
+}
+
+.injected {
+  background: hsl(var(--tone-blue));
+}
+
+.note {
+  margin: 14px 0 0;
+  line-height: 1.55;
+}
+
+.state {
+  min-width: 260px;
+  padding: 20px;
+  color: hsl(var(--foreground) / 0.62);
+  text-align: center;
+}
+
+.state.error {
+  color: hsl(var(--danger));
+}

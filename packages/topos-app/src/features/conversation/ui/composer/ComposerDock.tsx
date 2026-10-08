@@ -18,7 +18,6 @@ import type {
   ComposerState,
   ComposerUploads,
 } from '@/features/conversation/model/composer/composer-state.js';
-import type { ContextUsage } from '@/features/conversation/model/composer/context-usage.js';
 import type { RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import { headRequest } from '@/features/conversation/model/requests/pending-request.js';
 import { runInFlight } from '@/features/conversation/model/run-phase.js';
@@ -74,7 +73,8 @@ export interface ComposerDockProps {
   readonly onCreateWorkspace: (workspaceId: string, root?: string) => void;
   readonly onSelectModel: (profileId: string) => void;
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
-  readonly onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
+  /** 插件贡献的工具条触发钮（design §23.10），原样交给输入框。 */
+  readonly toolbarAddons?: import('react').ReactNode;
   /**
    * 这条会话还排着的那些话。**不给即整条不渲染**（没连上后台服务、或者还没有当前
    * 会话时就是这一档）。
@@ -87,27 +87,6 @@ export interface ComposerDockProps {
    * 工作区时就是这一档），与 `summon` / `queue` 同一套待遇。
    */
   readonly workspaceFiles?: WorkspaceFilesPort | undefined;
-}
-
-/**
- * 「该重算上下文用量了」的信号（`ContextUsagePopover` 的 `revision`）。
- *
- * **收窄到「忙 / 停」两态，不直接给相位。** 相位有五档，而一轮里每遇到一次工具审批
- * 就是 `running ↔ needs-input` 一个来回**两个沿**：三十个需要审批的工具调用就是
- * 六十多次重算。
- *
- * 那一问不便宜——服务端每次重读整份会话日志、重投影一遍，再逐条估算，全在后台服务的
- * 主线程上（`context.usage`）；日志在一轮里只增不减，所以按原始相位重复调用在
- * 一轮里是 O(n²)，而且正好压在流式输出的同一个事件循环上。
- *
- * 收窄之后一轮固定两次：开跑一次（"我刚发的这句占了多少"），收场一次（"这轮完了多少"）。
- * 审批来回不再触发——`running` 那一刻的用量与上一次几乎一样，那几次本来就是白拉。
- */
-function contextUsageRevisionOf(phase: string | undefined): string | undefined {
-  if (phase === undefined) {
-    return undefined;
-  }
-  return phase === 'idle' || phase === 'error' ? 'settled' : 'busy';
 }
 
 export function ComposerDock(props: ComposerDockProps): ReactElement | null {
@@ -170,9 +149,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           props.dispatch({ type: 'composer-send-shortcut', shortcut });
           props.onSaveComposerSendShortcut?.(shortcut);
         }}
-        {...(props.onLoadContextUsage === undefined
-          ? {}
-          : { onLoadContextUsage: props.onLoadContextUsage })}
+        toolbarAddons={props.toolbarAddons}
         {...(props.assets === undefined ? {} : { assets: props.assets })}
         /*
          * **两类候选合成一张表，会话过滤只作用于产物那一半。**
@@ -209,7 +186,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           props.onSend(payload);
         }}
         busy={runInFlight(props.current?.phase)}
-        contextUsageRevision={contextUsageRevisionOf(props.current?.phase)}
         onStop={props.onStop}
         onSelectWorkspace={props.onSelectWorkspace}
         onCreateWorkspace={props.onCreateWorkspace}
