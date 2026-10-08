@@ -1,0 +1,228 @@
+/**
+ * **会话控制端口的宿主一半（U19）。**
+ *
+ * 一句输入被某个插件认领之后，这条会话的相位、提问、停止与（可选的）队列快照由认领者
+ * 经本端口汇报；宿主只记「这条会话此刻归谁」并照做，不认识认领者是谁、为什么认领。
+ *
+ * 规矩只有一条：**除 `adopt` 外，每个方法只对调用方自己持有的会话生效**——别的插件拿着
+ * 自己的端口改不了这条会话的相位、停不住它的提问、也接管不了它的队列。插件这一代排空时
+ * 它持有的会话一并交还平台（相位落回 idle、停着的提问撤掉、队列回到平台那一份）。
+ *
+ * 身份由插件运行时按贡献记录传进来，代是否仍在运行也由那一侧复验。
+ */
+import { randomUUID } from 'node:crypto';
+
+import type {
+  PluginIdentity,
+  PluginSessionControl,
+  PluginSessionQueueItem,
+  PluginSessionRef,
+} from '@topos/plugin-node-api';
+
+import type { ToposHost } from './host.js';
+import { drainAfterRun } from './run-queue.js';
+import type { QueuedItem } from './types.js';
+
+export class PluginSessionNotOwnedError extends Error {
+  readonly code = 'PLUGIN_SESSION_NOT_OWNED';
+
+  constructor(pluginId: string, sessionId: string) {
+    super(`插件 ${pluginId} 没有持有会话 ${sessionId}，不能改它的状态。`);
+    this.name = 'PluginSessionNotOwnedError';
+  }
+}
+
+export class PluginSessionUnavailableError extends Error {
+  readonly code = 'PLUGIN_SESSION_UNAVAILABLE';
+
+  constructor(sessionId: string, reason: string) {
+    super(`会话 ${sessionId} 此刻不能被接管：${reason}`);
+    this.name = 'PluginSessionUnavailableError';
+  }
+}
+
+interface SessionClaim {
+  readonly pluginId: string;
+  queue?: readonly QueuedItem[];
+  readonly stops: Set<(reason: string) => void>;
+  readonly asks: Set<string>;
+}
+
+interface ClaimTable {
+  readonly sessions: Map<string, SessionClaim>;
+}
+
+const tables = new WeakMap<ToposHost, ClaimTable>();
+
+function tableOf(host: ToposHost): ClaimTable {
+  let table = tables.get(host);
+  if (table === undefined) {
+    table = { sessions: new Map() };
+    tables.set(host, table);
+    // 插件这一代排空：它持有的会话一并交还平台。
+    host.pluginContributions?.onDrain((plugin) => releaseAll(host, plugin.id));
+  }
+  return table;
+}
+
+/** 这条会话此刻的认领者；没有即平台自己（或主模型）在管。 */
+export function sessionClaimantOf(host: ToposHost, sessionId: string): string | undefined {
+  return tables.get(host)?.sessions.get(sessionId)?.pluginId;
+}
+
+/** 认领者发布的队列快照；`undefined` 即平台队列。 */
+export function publishedQueueOf(
+  host: ToposHost,
+  sessionId: string,
+): readonly QueuedItem[] | undefined {
+  return tables.get(host)?.sessions.get(sessionId)?.queue;
+}
+
+/** 平台在一句输入被认领时记下认领者；不经插件端口，插件无从自报。 */
+export function recordSessionClaim(host: ToposHost, sessionId: string, pluginId: string): void {
+  const table = tableOf(host);
+  const current = table.sessions.get(sessionId);
+  if (current?.pluginId === pluginId) {
+    return;
+  }
+  if (current !== undefined) {
+    release(host, sessionId, current);
+  }
+  table.sessions.set(sessionId, { pluginId, stops: new Set(), asks: new Set() });
+}
+
+/** 认领者的 `start` 当场失败：平台收回这条会话，不留一个没人汇报的认领。 */
+export function releaseSessionClaim(host: ToposHost, sessionId: string): void {
+  const claim = tables.get(host)?.sessions.get(sessionId);
+  if (claim !== undefined) {
+    release(host, sessionId, claim);
+  }
+}
+
+function release(host: ToposHost, sessionId: string, claim: SessionClaim): void {
+  const table = tables.get(host);
+  if (table?.sessions.get(sessionId) !== claim) {
+    return;
+  }
+  table.sessions.delete(sessionId);
+  for (const id of claim.asks) {
+    host.requests.answer(sessionId, id, { type: 'input', outcome: 'cancelled' });
+  }
+  if (claim.queue !== undefined && host.sessions.get(sessionId) !== undefined) {
+    host.emitQueue(sessionId);
+  }
+}
+
+function releaseAll(host: ToposHost, pluginId: string): void {
+  for (const [sessionId, claim] of [...(tables.get(host)?.sessions ?? [])]) {
+    if (claim.pluginId !== pluginId) {
+      continue;
+    }
+    release(host, sessionId, claim);
+    if (host.sessions.get(sessionId) !== undefined) {
+      host.emitStatus(sessionId, 'idle', undefined, true);
+      drainAfterRun(host, sessionId);
+    }
+  }
+}
+
+function ownedClaim(host: ToposHost, pluginId: string, session: PluginSessionRef) {
+  const claim = tables.get(host)?.sessions.get(session.sessionId);
+  return claim?.pluginId === pluginId &&
+    host.sessions.get(session.sessionId)?.workspaceId === session.workspaceId
+    ? claim
+    : undefined;
+}
+
+function requireOwned(host: ToposHost, pluginId: string, session: PluginSessionRef): SessionClaim {
+  const claim = ownedClaim(host, pluginId, session);
+  if (claim === undefined) {
+    throw new PluginSessionNotOwnedError(pluginId, session.sessionId);
+  }
+  return claim;
+}
+
+function adopt(host: ToposHost, pluginId: string, session: PluginSessionRef): void {
+  if (ownedClaim(host, pluginId, session) !== undefined) {
+    return;
+  }
+  const record = host.sessions.get(session.sessionId);
+  if (record?.workspaceId !== session.workspaceId) {
+    throw new PluginSessionUnavailableError(session.sessionId, '会话不在这台宿主上。');
+  }
+  const claimant = sessionClaimantOf(host, session.sessionId);
+  if (claimant !== undefined) {
+    throw new PluginSessionNotOwnedError(pluginId, session.sessionId);
+  }
+  if (record.phase !== 'idle' && record.phase !== 'error') {
+    throw new PluginSessionUnavailableError(session.sessionId, '平台正在处理这条会话。');
+  }
+  recordSessionClaim(host, session.sessionId, pluginId);
+}
+
+function bindStops(host: ToposHost, sessionId: string, claim: SessionClaim): void {
+  host.sessions.bindAbort(sessionId, (reason) => {
+    // 先撤停着的提问，再通知认领者：它收场时不会再等一张没人能答的卡。
+    host.requests.dropSession(sessionId);
+    claim.asks.clear();
+    for (const listener of [...claim.stops]) {
+      listener(reason);
+    }
+  });
+}
+
+function publicItems(items: readonly PluginSessionQueueItem[]): readonly QueuedItem[] {
+  return Object.freeze(items.map(({ id, text, at }) => Object.freeze({ id, text, at })));
+}
+
+/** 按插件身份签发会话控制端口；插件运行时把它绑进生命周期上下文。 */
+export function createPluginSessionControl(
+  host: ToposHost,
+  plugin: PluginIdentity,
+): PluginSessionControl {
+  const pluginId = plugin.id;
+  return Object.freeze({
+    adopt: (session: PluginSessionRef) => adopt(host, pluginId, session),
+    owns: (session: PluginSessionRef) => ownedClaim(host, pluginId, session) !== undefined,
+    setPhase(session, phase, options = {}) {
+      requireOwned(host, pluginId, session);
+      host.emitStatus(session.sessionId, phase, options.error, options.cancelled);
+    },
+    async ask(session, request) {
+      const claim = requireOwned(host, pluginId, session);
+      const id = randomUUID();
+      const journal = host.journalOf(session.sessionId, randomUUID());
+      claim.asks.add(id);
+      const answer = host.requests.parkInput(session.sessionId, id, request);
+      host.emitFrame(session.sessionId, journal.request(id, request));
+      host.emitStatus(session.sessionId, 'needs-input');
+      try {
+        return await answer;
+      } finally {
+        claim.asks.delete(id);
+      }
+    },
+    onStop(session, listener) {
+      const claim = requireOwned(host, pluginId, session);
+      claim.stops.add(listener);
+      bindStops(host, session.sessionId, claim);
+      return () => {
+        claim.stops.delete(listener);
+      };
+    },
+    publishQueue(session, items) {
+      const claim = requireOwned(host, pluginId, session);
+      if (items === undefined) {
+        delete claim.queue;
+      } else {
+        claim.queue = publicItems(items);
+      }
+      host.emitQueue(session.sessionId);
+    },
+    settled(session) {
+      const claim = requireOwned(host, pluginId, session);
+      release(host, session.sessionId, claim);
+      drainAfterRun(host, session.sessionId);
+    },
+  } satisfies PluginSessionControl);
+}

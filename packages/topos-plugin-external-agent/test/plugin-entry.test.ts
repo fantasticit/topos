@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import plugin from '@/plugin.js';
 
 describe('外部 Agent 插件入口', () => {
-  it('注册工具、提示词、事件与运行拦截器', async () => {
+  it('注册工具、提示词、事件、运行拦截器与会话输入认领', async () => {
     const register = vi.fn();
     await plugin.activate({ register } as unknown as PluginRegistrar);
 
@@ -22,6 +22,8 @@ describe('外部 Agent 插件入口', () => {
       ['interceptor', 'topos.external-agent'],
       ['input-transform', 'external-agent-mention'],
       ['lifecycle', 'external-runtime'],
+      ['session-input', 'external-session-input'],
+      ['session-projection', 'external-session'],
       ['run', 'external-runtime'],
       ['consumed-slot', '@topos/plugin-work.executors'],
       ['background-service', 'external-agent.profile-check'],

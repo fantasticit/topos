@@ -2,11 +2,11 @@ import { EXTERNAL_MESSAGE_EVENT } from '@topos/plugin-external-agent';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '@host-test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
-import { mixedSupervisor } from '@test/external-conversation-fixture.js';
-import { pollExternal } from '@test/external-poll.js';
-import { disposeTestHost, tempHome } from '@test/support.js';
+import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
+import { pollExternal } from '@host-test/external-poll.js';
+import { disposeTestHost, tempHome } from '@host-test/support.js';
 import type { AgentEnvelope } from '@/types.js';
 
 it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入所属对话', async () => {

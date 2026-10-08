@@ -68,13 +68,20 @@ export interface ExternalOwnedRuntimeOptions extends ServicePorts {
   readonly createConversationChild: (request: ConversationCommand) => Promise<string>;
 }
 
-/**
- * 组合根交来的那一半：会话与工作区打开、授权、审计、状态推送等宿主 I/O。呈现相关的
- * 端口（过程帧、结论回显、恢复）由本插件经平台呈现端口自建，不再由宿主实现。
- */
-export type ExternalRuntimeHostOptions = Omit<
+/** 呈现之外的全部端口：本插件拼上会话输入（`session-input/`）之后交给呈现那一层。 */
+export type ExternalRuntimeBaseOptions = Omit<
   ExternalOwnedRuntimeOptions,
   'publishedMessage' | 'observeExecution' | 'resultReady' | 'presentationRecovery'
+>;
+
+/**
+ * 组合根交来的那一半：会话与工作区打开、审计、工作项帧等宿主 I/O。呈现（过程帧、结论
+ * 回显、恢复）经平台呈现端口自建；任务状态汇报、交接授权与对话收场经平台会话控制端口
+ * 自建（`session-input/`），都不再由宿主实现。
+ */
+export type ExternalRuntimeHostOptions = Omit<
+  ExternalRuntimeBaseOptions,
+  'notify' | 'authorizeHandoff' | 'abortConversations' | 'createConversationChild'
 >;
 
 function externalProfileQueries(

@@ -30,6 +30,7 @@ describe('Node 侧入口', () => {
       'createStandaloneExternalRuntime',
       'isExternalProcessAlive',
       'openConfiguredMessageBridge',
+      'prepareExternalInputReferences',
       'publishExternalFile',
       'resolveExternalProgram',
     ]);

@@ -3,9 +3,10 @@ import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '@host-test/test-host.js';
+import { externalProjectNote } from '../../fixtures/external-project-note.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
-import { externalWireFixture } from '@test/external-wire-fixture.js';
+import { externalWireFixture } from '@host-test/external-wire-fixture.js';
 import type { ServerFrame } from '@topos/core/protocol';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 
@@ -88,7 +89,7 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
       undefined,
       undefined,
       undefined,
-      fixture.project,
+      externalProjectNote(fixture.project),
     );
     const runtime = externalRuntimeFor(host);
     await pollExternal(async () => (await runtime.listTasks('old'))[0]?.status, {
@@ -113,7 +114,7 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
       undefined,
       undefined,
       undefined,
-      fixture.project,
+      externalProjectNote(fixture.project),
     );
     await pollExternal(async () => (await externalRuntimeFor(host).listTasks('new'))[0]?.status, {
       timeout: 10000,
@@ -125,4 +126,4 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
     await rm(home, { recursive: true, force: true });
   }
 }, 30000);
-import { pollExternal } from '@test/external-poll.js';
+import { pollExternal } from '@host-test/external-poll.js';

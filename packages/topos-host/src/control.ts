@@ -53,7 +53,7 @@ import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { externalSelectionOf } from './external-agent-rpc.js';
-import { externalQueueControl } from './external-agent-queue.js';
+import { forwardSessionQueue } from './session-input-claim.js';
 import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
@@ -352,9 +352,10 @@ function bindMethods(
 
 async function handle(host: ToposHost, method: string, rawParams: unknown): Promise<unknown> {
   const params = rawParams === undefined ? {} : asRecord(rawParams, 'params');
-  const external = await externalQueueControl(host, method, params);
-  if (external !== undefined) {
-    return external;
+  // 本会话的认领者自带队列时，队列控制面整个转给它；别的插件拿不到这条会话的队列。
+  const forwarded = await forwardSessionQueue(host, method, params);
+  if (forwarded !== undefined) {
+    return forwarded;
   }
   const run = METHODS[method];
   if (run === undefined) {

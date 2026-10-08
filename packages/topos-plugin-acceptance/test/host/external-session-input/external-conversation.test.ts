@@ -1,12 +1,13 @@
 import { EXTERNAL_RESULT_EVENT } from '@topos/plugin-external-agent';
-import { mixedSupervisor, promptBody } from '@test/external-conversation-fixture.js';
+import { mixedSupervisor, promptBody } from '@host-test/external-conversation-fixture.js';
+import { externalProjectNote } from '../../fixtures/external-project-note.js';
 import { mkdtemp, rm, mkdir, realpath, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
 import { readExternalBinding } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '@host-test/test-host.js';
 import { dispatchControl } from '@/control.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
@@ -72,21 +73,25 @@ it('原生队列放行使用提交时的文件副本，公开快照只携带执�
     host.onEnvelope(listener);
     host.attach(listener, 'parent');
     host.sessions.setPhase('parent', 'running');
+    const note = externalProjectNote(await realpath(workspace.scope.root));
     await host.submit(
       'parent',
       '@agent{codex} 检查 @file{uploads/input.txt|input.txt}',
       'read-only',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      note,
     );
     const queued = host.sessions.queueOf('parent')[0]!;
     const visible = envelopes.filter((event) => event.type === 'queue').at(-1);
+    // 公开快照只回显客户端自己交的附注；认领者排队时留的文件副本快照不出宿主。
     expect(visible?.type === 'queue' ? visible.items : undefined).toEqual([
-      {
-        id: queued.id,
-        at: queued.at,
-        text: queued.text,
-        externalProject: await realpath(workspace.scope.root),
-      },
+      { id: queued.id, at: queued.at, text: queued.text, annotations: note },
     ]);
+    expect(JSON.stringify(visible)).not.toContain('SUBMITTED_BYTES');
+    expect(JSON.stringify(visible)).not.toContain('deliveredText');
     await rm(source);
     host.sessions.clearQueue('parent');
     host.sessions.setPhase('parent', 'idle');
@@ -125,7 +130,7 @@ it('停止后保留会话占用，直到 Provider 真实退出并完成结算', 
       undefined,
       undefined,
       undefined,
-      project,
+      externalProjectNote(project),
     );
     expect(host.requests.list('parent')).toEqual([]);
     await pollExternal(() => fixture.starts.length).toBe(1);
@@ -189,7 +194,7 @@ it('非法目录在提交应答前拒绝，保留客户端原请求用于修正�
       params: {
         sessionId: 'parent',
         text: '@agent{codex} 不应丢失的正文',
-        externalProject: path.join(home, 'missing'),
+        annotations: externalProjectNote(path.join(home, 'missing')),
         sandboxMode: 'read-only',
       },
     });
@@ -221,7 +226,7 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
         params: {
           sessionId: 'parent',
           text: `@agent{codex} ${text}`,
-          externalProject: project,
+          annotations: externalProjectNote(project),
           sandboxMode: 'read-only',
         },
       });
@@ -317,7 +322,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
         params: {
           sessionId: 'parent',
           text: `@agent{${agent}} 指令 ${index}`,
-          externalProject: project,
+          annotations: externalProjectNote(project),
           sandboxMode: 'read-only',
         },
       });
@@ -416,4 +421,4 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     await rm(home, { recursive: true, force: true });
   }
 });
-import { pollExternal } from '@test/external-poll.js';
+import { pollExternal } from '@host-test/external-poll.js';

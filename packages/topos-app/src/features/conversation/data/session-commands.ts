@@ -1,6 +1,13 @@
 import { asSession } from '@/features/conversation/data/sessions-parse.js';
 import { type UiSession } from '@/features/conversation/model/session.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { pluginOwnerOf } from '@/platform/host/plugin-control.js';
+
+/**
+ * 执行目录写给哪个插件：声明了会话绑定 control 的那一个（动态发现，不写死插件标识）。
+ * 发现不了就当场失败——那正是「执行这一句的插件当前不可用」，草稿留在输入框里。
+ */
+const EXTERNAL_PROJECT_OWNER_CONTROL = 'external-agent.binding';
 
 /**
  * 开一条新会话。**不在这里订它**——订阅统一归 `use-session-attach.ts`。
@@ -45,7 +52,16 @@ export async function submitTurn(
     sessionId,
     text,
     sandboxMode,
-    ...(externalProject === undefined || externalProject.trim() === '' ? {} : { externalProject }),
+    // 执行目录是写给外部 Agent 插件的附注（U20）：宿主只按插件标识原样转交，不读内容。
+    ...(externalProject === undefined || externalProject.trim() === ''
+      ? {}
+      : {
+          annotations: {
+            [await pluginOwnerOf(bridge, EXTERNAL_PROJECT_OWNER_CONTROL)]: {
+              project: externalProject,
+            },
+          },
+        }),
     ...(thinkingValue === undefined ? {} : { thinkingValue }),
     ...(modelProfileId === undefined || modelProfileId === '' ? {} : { modelProfileId }),
   });

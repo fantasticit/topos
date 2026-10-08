@@ -4,38 +4,38 @@ import type { HostSession } from './types.js';
 import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js';
 import { isDerivedSessionId, titledSessions } from './session-logs.js';
 import { isSessionArchived } from './archived-sessions.js';
-import { withSessionEngine } from './external-agent-session.js';
-import { externalRuntimeFor, externalRuntimeIfOpen } from './external-agent-runtime.js';
-import { sessionCacheKey } from '@topos/plugin-external-agent';
+import { legacyExternalListing } from './legacy-external-session.js';
 import { openHostPluginUserScope } from './plugin-data-scopes.js';
+import { withPluginSessionPresentation } from './plugin-session-presentation.js';
+
+/** 插件投影说「不进列表」的会话（U20 `hidden`）；宿主不问是谁、为什么。 */
+const listed = (session: HostSession) => session.presentation?.hidden !== true;
+
+/** 不点名工作区那一路不带标题与展示字段，只按展示判定过滤隐藏会话。 */
+async function withoutHidden(
+  host: ToposHost,
+  sessions: readonly HostSession[],
+): Promise<readonly HostSession[]> {
+  const kept: HostSession[] = [];
+  for (const session of sessions) {
+    if (listed(await withPluginSessionPresentation(host, session))) {
+      kept.push(session);
+    }
+  }
+  return kept;
+}
+
 export async function listHostSessions(
   host: ToposHost,
   workspaceId?: string,
 ): Promise<readonly HostSession[]> {
   await openHostPluginUserScope(host);
-  const runtime = externalRuntimeIfOpen(host);
-  const tasks = runtime === undefined ? [] : await externalTasksForListing(runtime);
-  const externalOwners = new Set(
-    tasks
-      .filter((task) => task.delivery === 'conversation')
-      .map((task) => sessionCacheKey(task.workspaceId, task.ownerSessionId)),
-  );
-  const markOwner = (session: HostSession): HostSession =>
-    externalOwners.has(sessionCacheKey(session.workspaceId, session.sessionId))
-      ? { ...session, hasExternalTasks: true }
-      : session;
-  const hidden = new Set(
-    tasks
-      .filter((task) => task.delivery === 'conversation')
-      .map((task) => sessionCacheKey(task.workspaceId, task.sessionId)),
-  );
-  const visible = (one: HostSession) =>
-    !isDerivedSessionId(one.sessionId) &&
-    !hidden.has(sessionCacheKey(one.workspaceId, one.sessionId));
-  const all = host.sessions.list().filter(visible).map(markOwner);
+  const legacy = await legacyExternalListing(host);
+  const visible = (one: HostSession) => !isDerivedSessionId(one.sessionId);
+  const all = host.sessions.list().filter(visible).map(legacy.mark);
   const target = workspaceId ?? host.selectedWorkspaceId;
   if (target === null || target === undefined) {
-    return byRecency(all);
+    return byRecency(await withoutHidden(host, all));
   }
   /*
    * **内存里那一批也要按工作区收口。**
@@ -61,7 +61,7 @@ export async function listHostSessions(
   } catch {
     // 工作区打不开（被删了、还没建）时只报内存那一份：一次列表失败
     // 不该让整个客户端起不来。
-    return byRecency(live);
+    return byRecency(await withoutHidden(host, live));
   }
   const restored = await restoredSessionsOf({
     historical,
@@ -76,19 +76,10 @@ export async function listHostSessions(
    */
   const diskAt = new Map(historical.map((entry) => [entry.sessionId, entry.createdAt]));
   const dated = live.map((one) => withCreatedAt(one, diskAt.get(one.sessionId)));
-  return Promise.all(
-    (await titledSessions(host, target, byRecency([...dated, ...restored].filter(visible)))).map(
-      (session) => withSessionEngine(host, markOwner(session)),
-    ),
+  const titled = await titledSessions(
+    host,
+    target,
+    byRecency([...dated, ...restored].filter(visible)),
   );
-}
-
-async function externalTasksForListing(runtime: ReturnType<typeof externalRuntimeFor>) {
-  try {
-    await runtime.ready;
-    return await runtime.listTasks();
-  } catch (error) {
-    process.stderr.write(`外部任务索引暂不可用：${String(error)}\n`);
-    return [];
-  }
+  return Promise.all(titled.filter(listed).map((session) => legacy.decorate(session)));
 }

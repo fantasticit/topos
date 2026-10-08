@@ -418,6 +418,16 @@
           "id": "external-runtime"
         }
       ],
+      "sessionInputs": [
+        {
+          "id": "external-session-input"
+        }
+      ],
+      "sessionProjections": [
+        {
+          "id": "external-session"
+        }
+      ],
       "runs": [
         {
           "id": "external-runtime"

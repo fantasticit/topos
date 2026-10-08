@@ -1,12 +1,12 @@
-import { promptBody } from '@test/external-conversation-fixture.js';
+import { promptBody } from '@host-test/external-conversation-fixture.js';
 import { mkdtemp, writeFile, rm, access } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '@host-test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { upsertExternalProfile } from '@topos/plugin-external-agent';
-import { externalWireFixture } from '@test/external-wire-fixture.js';
+import { externalWireFixture } from '@host-test/external-wire-fixture.js';
 
 it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续指令不会滞留在取消状态', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-stop-resume-'));

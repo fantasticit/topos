@@ -81,6 +81,8 @@ function isUnused(session: UiSession): boolean {
     session.pendingRequests.length === 0 &&
     session.engine === undefined &&
     session.summon === undefined &&
+    // 插件说这条会话不能当空白会话复用（U20）；带着其它展示字段的会话同样不复用。
+    session.presentation?.reusable !== false &&
     session.presentation === undefined &&
     session.hasExternalTasks !== true
   );

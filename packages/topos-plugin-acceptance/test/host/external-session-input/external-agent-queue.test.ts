@@ -4,7 +4,8 @@
  * 同一个 `session.queue.*`，两条会话会落到两个完全不同的账本上：普通会话改的是宿主
  * 自己那张队列表（`run-queue.ts`），而绑了外部 Agent 的会话，那几句话排在**外部任务
  * 自己的队**里——它跨进程、跨重启存在，宿主那张表里根本没有它们。分岔就在
- * `externalQueueControl`：认领了就自己答，没认领才落回宿主。
+ * 宿主的通用转发（`session-input-claim.ts` 的 `forwardSessionQueue`）：这条会话的认领者
+ * 发布着自己的队列快照就转给它，否则落回宿主。
  *
  * 认领错的两种形态都不报错，只会让用户"点了没反应"：该认领的没认领（改到了一张空表
  * 上，外部那一句照发）、不该认领的认领了（普通会话的队列操作被一句 not-found 顶回去）。
@@ -14,19 +15,19 @@ import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '@host-test/test-host.js';
 import { dispatchControl } from '@/control.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import type { JsonRpcResponse } from '@/types.js';
-import { mixedSupervisor } from '@test/external-conversation-fixture.js';
-import { pollExternal } from '@test/external-poll.js';
+import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
+import { pollExternal } from '@host-test/external-poll.js';
 import {
   disposeTestHost,
   provisionModel,
   queueSink,
   queuedTextsOf,
   tempHome,
-} from '@test/support.js';
+} from '@host-test/support.js';
 
 function resultOf(response: JsonRpcResponse): unknown {
   if (!('result' in response)) {
@@ -60,13 +61,11 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     );
 
     /*
-     * **还没派出任务的绑定：认领了，但明确答"没有这一项"。**
+     * **还没有任何一句被认领：队列控制面落在平台自己那张表上。**
      *
-     * 探针用改序而不是撤项：宿主那张表的撤项对未知 id 同样答 `not-found`
-     *（`run-queue.ts` 的 `removeQueued` 走 `locate`），两条路同形，分不开。
-     * **改序才分得开**——宿主的改序压根没有"找不到"这一档（`control.ts` 上那段
-     * 注释：认不出的身份一律忽略），它无条件答 `{ ok: true }`。所以这里收到
-     * `not-found`，只可能是外部那条路自己认领并答的。
+     * 探针用改序：平台的改序没有"找不到"这一档（`control.ts` 上那段注释：认不出的身份
+     * 一律忽略），无条件答 `{ ok: true }`。外部那条路要等这条会话的第一句被认领、
+     * 并发布了自己的队列快照之后才接手。
      */
     expect(
       resultOf(
@@ -75,10 +74,24 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
           ids: ['nothing-queued-yet'],
         }),
       ),
-    ).toEqual({ ok: false, reason: 'not-found' });
+    ).toEqual({ ok: true });
 
     await host.submit('external', '第一句', 'danger-full-access');
     await pollExternal(() => host.requests.list('external').length).toBe(1);
+    /*
+     * **认领之后、授权之前：队列控制面转给外部任务，由它明确拒绝。**
+     *
+     * 同一个改序，这一次答的是外部任务账本上的「待授权不能改队」——平台那张表的改序
+     * 永远答 `{ ok: true }`，所以收到这一句只可能是认领者自己答的。
+     */
+    expect(
+      resultOf(
+        await queueControl(host, 'session.queue.reorder', {
+          sessionId: 'external',
+          ids: ['nothing-queued-yet'],
+        }),
+      ),
+    ).toEqual({ ok: false, reason: 'preapproved' });
     const approval = host.requests.list('external')[0]!;
     host.requests.answer('external', approval.id, {
       type: 'input',
@@ -128,8 +141,8 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     /*
      * **重新连上来时界面看到的那一份队列，来自外部任务。**
      *
-     * `attach` 会去刷新它（`host.ts` 的 `refreshExternalQueue`）；不刷的话，界面上是空的，
-     * 而那两句话仍会依次发给外部 Agent——用户看不到自己排了什么。
+     * 认领者发布的队列快照就是平台推给客户端的那一份（`host.ts` 的 `emitQueue`）；
+     * 不发布的话，界面上是空的，而那两句话仍会依次发给外部 Agent——用户看不到自己排了什么。
      */
     const sink = queueSink(host, 'external');
     await pollExternal(() => queuedTextsOf(sink)).toEqual([editedSource, '第三句']);

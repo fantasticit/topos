@@ -28,7 +28,7 @@ import {
 import type { ExternalFileProvenance } from './file-scope.js';
 import { publishExternalFile } from './output-files.js';
 import { externalMessageEvent } from '../conversation-message.js';
-import type { ExternalOwnedRuntimeOptions, ExternalRuntimeHostOptions } from './host-runtime.js';
+import type { ExternalOwnedRuntimeOptions, ExternalRuntimeBaseOptions } from './host-runtime.js';
 
 export interface ExternalSessionPresentationOptions {
   readonly openSession: (workspaceId: string, sessionId: string) => Promise<SessionContext>;
@@ -153,7 +153,7 @@ function previewSkippedNotice(file: string, error: unknown): AgentEvent {
  * （例如命令行）时原样返回：过程帧不呈现，结论仍经本插件的结论事件进对话。
  */
 export function withSessionPresentation(
-  host: ExternalRuntimeHostOptions,
+  host: ExternalRuntimeBaseOptions,
   presenter: PluginSessionPresenter | undefined,
   files: ExternalFileLibrary,
 ): ExternalOwnedRuntimeOptions {

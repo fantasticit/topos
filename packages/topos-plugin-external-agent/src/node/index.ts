@@ -18,3 +18,8 @@ export { createExternalCliSession, type ExternalCliRunArgs } from './cli-run.js'
 // 任务文件认领（读字节、判授权范围）与预览提示的稳定码：跨插件验收用例要直接驱动它们。
 export { publishExternalFile } from './output-files.js';
 export { EXTERNAL_FILE_NOTICE_CODE } from './file-notice.js';
+// 会话输入认领（U19）：交付文本准备（插件输入转换 + 文件引用副本），跨插件验收用例要直接驱动它。
+export {
+  prepareExternalInputReferences,
+  type ExternalInputSnapshot,
+} from './session-input/input-references.js';

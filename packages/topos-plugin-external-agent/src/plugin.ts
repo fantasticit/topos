@@ -11,6 +11,12 @@ import { externalAgentReplayEntry } from './event-replay.js';
 import { externalAgentExtension, externalPromptDir } from './runtime.js';
 import { externalAgentInputTransform } from './input-transform.js';
 import { createExternalPluginLifecycle } from './plugin-lifecycle.js';
+import {
+  EXTERNAL_SESSION_INPUT_ID,
+  EXTERNAL_SESSION_PROJECTION_ID,
+  externalSessionInputContribution,
+  externalSessionProjection,
+} from './node/session-input/index.js';
 import { externalAgentRunContribution } from './run-contribution.js';
 import { createExternalAgentWorkExecutorProvider } from './work-executor.js';
 import { externalAgentCliCommand } from './node/cli-command.js';
@@ -61,6 +67,16 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('interceptor', EXTERNAL_AGENT_NAMESPACE, agent);
     registrar.register('input-transform', 'external-agent-mention', externalAgentInputTransform);
     registrar.register('lifecycle', 'external-runtime', lifecycle.contribution);
+    registrar.register(
+      'session-input',
+      EXTERNAL_SESSION_INPUT_ID,
+      externalSessionInputContribution(lifecycle.currentSessionInputs),
+    );
+    registrar.register(
+      'session-projection',
+      EXTERNAL_SESSION_PROJECTION_ID,
+      externalSessionProjection(lifecycle.sessionInputsFor),
+    );
     registrar.register(
       'run',
       'external-runtime',

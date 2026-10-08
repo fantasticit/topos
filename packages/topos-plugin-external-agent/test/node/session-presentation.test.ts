@@ -12,7 +12,7 @@ import {
   createExternalSessionPresentation,
   withSessionPresentation,
 } from '@/node/session-presentation.js';
-import type { ExternalRuntimeHostOptions } from '@/node/host-runtime.js';
+import type { ExternalRuntimeBaseOptions } from '@/node/host-runtime.js';
 import { memoryFileLibrary } from './file-library-fixture.js';
 
 interface Presented {
@@ -97,7 +97,7 @@ describe('拼装宿主端口与插件自建呈现', () => {
   const host = {
     openSession: async () => owner,
     notify: vi.fn(),
-  } as unknown as ExternalRuntimeHostOptions;
+  } as unknown as ExternalRuntimeBaseOptions;
 
   it('组合根没签发呈现端口时原样返回：不呈现过程帧，也不声称已呈现', () => {
     const options = withSessionPresentation(host, undefined, memoryFileLibrary());
