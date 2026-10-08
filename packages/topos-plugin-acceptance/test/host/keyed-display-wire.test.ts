@@ -8,15 +8,14 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  parseServerFrame,
-  unknownAgentEvent,
-  type ModelStreamChunk,
-  type ModelTransport,
-  type ServerFrame,
-  type TransportRequest,
-} from '@topos/core/protocol';
-import type { Tool, ToolSuiteConfig } from '@topos/core';
+import { parseServerFrame, unknownAgentEvent, type ServerFrame } from '@topos/core/protocol';
+import type {
+  ModelStreamChunk,
+  ModelTransport,
+  Tool,
+  ToolSuiteConfig,
+  TransportRequest,
+} from '@topos/core';
 import { applyFrame, emptyTranscript, surfaceRows } from '@topos/app/transcript';
 import { parseToposPluginManifest, pluginEventType } from '@topos/plugin-contract';
 import { toolExtensionContribution } from '@topos/plugin-node-api';

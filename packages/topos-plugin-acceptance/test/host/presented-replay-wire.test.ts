@@ -28,6 +28,7 @@ const USAGE = {
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
   turns: 1,
+  wallMs: 1,
 };
 
 const manifest = parseToposPluginManifest(
