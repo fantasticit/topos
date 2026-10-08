@@ -372,6 +372,11 @@ export const WORK_REJECTION_CODES = [
    * 的话，调用方会以为换个写法再试一次就能过，于是原地打转。
    */
   'not-waivable',
+  /**
+   * 盘上的记录用的是改造前的裸执行者（`subagent` / `member`）。design §23.4 裁决不兼容：
+   * 读到即报错、不执行、不迁移（`legacy-assignee.ts`）。出路只有一条——删掉重建。
+   */
+  'legacy-assignee',
 ] as const;
 export type WorkRejectionCode = (typeof WORK_REJECTION_CODES)[number];
 

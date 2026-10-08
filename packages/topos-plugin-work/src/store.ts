@@ -30,6 +30,7 @@
 import type { SessionId } from '@topos/core';
 import type { EventStore, StreamId } from '@topos/core';
 
+import { assertNoLegacyAssignee } from './legacy-assignee.js';
 import {
   WorkError,
   type WorkApplyResult,
@@ -209,6 +210,7 @@ async function readStream(
       throw corrupt(`工作区流 ${stream} 第 ${entry.seq} 条不是工作项记录。`);
     }
     assertShape(entry.value, stream, entry.seq);
+    assertNoLegacyAssignee(entry.value, stream, entry.seq);
     if (entry.value.stream !== expected) {
       throw corrupt(
         `流 ${stream} 第 ${entry.seq} 条记录标着 ${entry.value.stream} 流，与它所在的 ${expected} 流不符——两条流串了。`,
