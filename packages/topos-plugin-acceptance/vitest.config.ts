@@ -135,6 +135,10 @@ export default defineConfig({
           __dirname,
           '../topos-app/src/features/capabilities/data/plugin-catalog.ts',
         ),
+        '@topos/app/settings-nav': path.resolve(
+          __dirname,
+          '../topos-app/src/app/composition/settings-nav.ts',
+        ),
         '@topos/app/inspector-sections-model': path.resolve(
           __dirname,
           '../topos-app/src/app/composition/inspector-sections-model.ts',

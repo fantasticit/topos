@@ -3,7 +3,6 @@ import { registerWindowShortcut } from '../../platform/desktop/native-shortcuts.
 
 import { type DiagnosticsPort } from '@/features/diagnostics/model/index.js';
 import { type ArchivedPort } from '@/features/archived/model/index.js';
-import { type MemoryPort } from '@/features/memory/model/index.js';
 import { saveAppShortcuts } from '@/features/preferences/data/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { type AppShortcuts } from '@/features/preferences/model/index.js';
@@ -107,7 +106,6 @@ export function settingsPanelPropsOf(
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
     readonly diagnosticsExtensions?: ReactNode;
-    readonly memory?: MemoryPort | undefined;
     readonly archived?: ArchivedPort | undefined;
     readonly workspaces?: readonly ListedWorkspace[] | undefined;
     readonly security?: SecurityPort | undefined;
@@ -160,7 +158,6 @@ export function settingsPanelPropsOf(
            */
           replaySessions: state.sessions,
         }),
-    ...(shell.memory === undefined ? {} : { memory: shell.memory }),
     /*
      * 归档页要三样：端口、工作区名册（把标识画成名字）和"当前工作区是哪一个"。
      * 后两样从状态里取，不另问一次宿主——第二份真相迟早与侧栏那份对不上。

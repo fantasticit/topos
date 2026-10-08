@@ -36,6 +36,7 @@
       "@topos/app/plugin-catalog": [
         "../topos-app/src/features/capabilities/data/plugin-catalog.ts"
       ],
+      "@topos/app/settings-nav": ["../topos-app/src/app/composition/settings-nav.ts"],
       "@topos/app/inspector-sections-model": [
         "../topos-app/src/app/composition/inspector-sections-model.ts"
       ],

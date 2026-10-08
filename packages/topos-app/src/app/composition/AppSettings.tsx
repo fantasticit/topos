@@ -15,8 +15,6 @@ import type { ReplaySessionRef } from '@/features/diagnostics/index.js';
 import { DiagnosticsCenter, ProfileCenter } from '@/features/diagnostics/index.js';
 import type { RunRecord } from '@/features/diagnostics/model/index.js';
 import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/model/index.js';
-import { MemoryCenter } from '@/features/memory/index.js';
-import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
 import { AppShortcutSettings, GeneralCenter } from '@/features/preferences/index.js';
@@ -82,7 +80,6 @@ function availablePanes(props: {
   readonly onCheckDoctor?: (() => Promise<DoctorReport>) | undefined;
   readonly onInspectRun?:
     ((query: { sessionId: string; runId: string }) => Promise<RunDetail>) | undefined;
-  readonly memory?: MemoryPort | undefined;
   readonly security?: SecurityPort | undefined;
 }): readonly PlatformSettingsPane[] {
   return [
@@ -97,7 +94,6 @@ function availablePanes(props: {
      * `openspec/changes/topos-archived-tasks/design.md` 的 v2 裁决。
      */
     ...(props.archived === undefined ? [] : (['archived'] as const)),
-    ...(props.memory === undefined ? [] : (['memory'] as const)),
     ...(props.security === undefined ? [] : (['security'] as const)),
     ...(props.onCheckDoctor === undefined || props.onInspectRun === undefined
       ? []
@@ -191,8 +187,6 @@ export function AppSettings(props: {
   /** 回放那一段挑得出来的会话，按宿主给的顺序。 */
   replaySessions?: readonly ReplaySessionRef[] | undefined;
   diagnosticsExtensions?: ReactNode;
-  /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
-  memory?: MemoryPort | undefined;
   /** 已归档任务那一格。**不给即不摆那一格**（`availablePanes`）。 */
   archived?: ArchivedPort | undefined;
   /** 归档页要它把工作区标识画成名字，也要它知道"当前工作区"是哪一个。 */
@@ -399,14 +393,8 @@ function archivedPane(
 
 function governancePane(
   pane: SettingsPane,
-  props: Pick<
-    Parameters<typeof AppSettings>[0],
-    'memory' | 'security' | 'sandboxMode' | 'dispatch'
-  >,
+  props: Pick<Parameters<typeof AppSettings>[0], 'security' | 'sandboxMode' | 'dispatch'>,
 ) {
-  if (pane === 'memory' && props.memory !== undefined) {
-    return <MemoryCenter port={props.memory} />;
-  }
   if (pane !== 'security') {
     return null;
   }

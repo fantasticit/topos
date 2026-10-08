@@ -333,7 +333,7 @@ export function AppWorkspace(props: AppProps) {
   const appearance = useMemo(() => appearanceSurfacePortOf(state, dispatch), [state, dispatch]);
   const diagnosticSurfaces = pluginDiagnosticsSurfacesOf(appearance, bridge, live.pluginCatalog);
   const conversationOverlays = useConversationOverlays(live.pluginCatalog, current, dispatch);
-  // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
+  // 安全、归档这几格与诊断一样由设置页按需读取。
   const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
 
   const liveAssets = useLaunchpadAssets(live.experts, workspaceId);

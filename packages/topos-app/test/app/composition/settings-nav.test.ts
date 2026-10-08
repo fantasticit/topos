@@ -37,7 +37,8 @@ describe('设置弹窗的分组表', () => {
     expect(groupIdOf('user')).toBe('preferences');
     expect(groupIdOf('shortcuts')).toBe('preferences');
     expect(groupIdOf('model')).toBe('model');
-    expect(groupIdOf('memory')).toBe('model');
+    // 模型与能力组里平台只剩模型一格；其余由插件经 pane 放置进来（design §23.11）。
+    expect(SETTINGS_NAV.find((group) => group.id === 'model')?.panes).toEqual(['model']);
     expect(groupIdOf('profile')).toBe('data-security');
     expect(groupIdOf('security')).toBe('data-security');
     expect(groupIdOf('diagnostics')).toBe('data-security');

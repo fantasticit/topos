@@ -5,9 +5,9 @@
  * 环境门闩、control 方法、退役的桌面设置键——任何一个出现在平台包的源码或用例里，都说明平台
  * 仍在替 Memory 说话。泛义的 memory（`InMemory` 存储、沙箱 `--memory` 参数）不在模式里。
  *
- * **待迁出名单只许缩**：设置页迁入 owner 隔离 surface（C2-7）在等 S-MEMORY-01 的放置裁决
- * （design §23.11），在那之前这几处是唯一允许的命中。名单里的每一项都必须仍然命中——
- * 迁走了却不删名单，用例就红，名单因此不会悄悄变成永久豁免。
+ * **待迁出名单只许缩，现已清空**：设置页已迁入 owner 隔离 surface（C2-7，design §23.11 方案 A，
+ * `@topos/plugin-memory` 的 `memory-settings`）。名单与「每一项都必须仍然命中」那条机制保留：
+ * 将来若再有一处不得不暂留，必须先写进名单、迁走即删，名单不会悄悄变成永久豁免。
  */
 import {
   lstatSync,
@@ -71,17 +71,10 @@ export const MEMORY_DOMAIN_PATTERN = new RegExp(
 );
 
 /**
- * 等 S-MEMORY-01 裁决的设置页（C2-7）。前缀以 `/` 结尾表示整棵目录。
- * **只许缩**：迁走一项就删一项，迁完整张表应为空。
+ * 等待迁出的平台文件。前缀以 `/` 结尾表示整棵目录。
+ * **只许缩**：C2-7 已把设置页迁出，整张表为空；再出现命中就是回归，不是待办。
  */
-export const PENDING_SETTINGS_SURFACE = [
-  'packages/topos-app/src/features/memory/',
-  'packages/topos-app/test/features/memory/',
-  'packages/topos-app/test/integration/memory-settings.test.tsx',
-  'packages/topos-app/src/app/composition/AppSettings.tsx',
-  'packages/topos-app/src/app/composition/settings-panel.ts',
-  'packages/topos-app/src/app/composition/use-settings-ports.ts',
-] as const;
+export const PENDING_SETTINGS_SURFACE: readonly string[] = [];
 
 interface DomainHit {
   readonly file: string;

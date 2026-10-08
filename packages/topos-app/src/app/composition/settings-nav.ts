@@ -1,9 +1,13 @@
+/*
+ * 直引目录模型那一个无依赖文件、走相对路径：验收包经 `@topos/app/settings-nav` 拿这份推导去
+ * 对真实 Host 目录（Wire），而那边的 `@/` 指的是 Host 的源码树。
+ */
 import {
   activeCatalogSurfaces,
   type PluginCatalogRow,
   type PluginCatalogSettingsGroup as PluginSettingsGroup,
   type PluginCatalogSurface,
-} from '@/features/capabilities/data/index.js';
+} from '../../features/capabilities/data/plugin-catalog.js';
 
 /**
  * 设置弹窗左侧那份导航的**唯一真相来源**：有哪几格、每一格叫什么、它归在哪一组、
@@ -25,7 +29,6 @@ export type PlatformSettingsPane =
   | 'profile'
   | 'archived'
   | 'diagnostics'
-  | 'memory'
   | 'security';
 
 /** 插件那一格的键：`plugin:<插件 id>:<界面 id>`。平台只拿它作身份，不解释里面的字。 */
@@ -77,7 +80,6 @@ export const PANE_TITLES: Readonly<Record<PlatformSettingsPane, string>> = {
   profile: '使用概览',
   archived: '已归档任务',
   diagnostics: '诊断',
-  memory: '记忆',
   security: '安全中心',
 };
 
@@ -89,7 +91,6 @@ export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> =
   profile: '本机任务与用量统计',
   archived: '恢复已归档的任务，或彻底删除它的对话记录',
   diagnostics: '环境、运行与故障检查',
-  memory: '长期记忆与工作偏好',
   security: '审批规则、运行防护与审计日志',
 };
 
@@ -112,7 +113,7 @@ export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> =
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'work-mode', title: '工作方式', panes: ['agent-conversation'] },
   { id: 'preferences', title: '偏好设置', panes: ['user', 'shortcuts'] },
-  { id: 'model', title: '模型与能力', panes: ['model', 'memory'] },
+  { id: 'model', title: '模型与能力', panes: ['model'] },
   { id: 'data-security', title: '数据与安全', panes: ['profile', 'security', 'diagnostics'] },
   { id: 'archived', title: '已归档', panes: ['archived'] },
 ];
