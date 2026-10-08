@@ -12,9 +12,13 @@
  *  2. **撞名时先来的赢，并且与 `expertsWithPlugins` 同向**：那一侧撞名会抛，
  *     这一侧要么同抛要么有一个说得出口的顺序——挑一个"随机"的顺序才是事故。
  */
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-import { expertDefinitionsOf } from '@/composition/expert-packages';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { collectExpertPackages, expertDefinitionsOf } from '@/composition/expert-packages';
 import { parseExpertPackage } from '@/expert/package';
 import { loadExpertRoster } from '@/expert/roster';
 
@@ -54,6 +58,30 @@ const SOLO = packageOf(
   { 'ui-designer': '你是 UI 设计师。' },
 );
 
+const packageRoots: string[] = [];
+
+function writePackage(manifest?: unknown): string {
+  const root = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'topos-expert-collect-')),
+  );
+  packageRoots.push(root);
+  if (manifest !== undefined) {
+    fs.writeFileSync(path.join(root, 'expert.json'), JSON.stringify(manifest));
+    fs.mkdirSync(path.join(root, 'agents'));
+    fs.writeFileSync(
+      path.join(root, 'agents', 'ui-designer.md'),
+      agentFile('ui-designer', '你设计界面。'),
+    );
+  }
+  return root;
+}
+
+afterEach(() => {
+  for (const root of packageRoots.splice(0)) {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 describe('专家包的正文表', () => {
   it('几个包合成一张表，单专家包那一位与团队成员都在里面', () => {
     const definitions = expertDefinitionsOf([TEAM, SOLO]);
@@ -74,5 +102,45 @@ describe('专家包的正文表', () => {
     const definitions = expertDefinitionsOf([SOLO, other]);
 
     expect(definitions.get('ui-designer')?.body).toBe('你是 UI 设计师。');
+  });
+});
+
+describe('已装载插件中的专家包收集', () => {
+  it('只收专家包，并把名册投影成带所有者的专家来源', async () => {
+    const expertRoot = writePackage({
+      name: 'ui-designer',
+      expertType: 'agent',
+      agentName: 'ui-designer',
+    });
+    const ordinaryRoot = writePackage();
+
+    const collected = await collectExpertPackages({
+      packages: [
+        { id: 'expert-owner', root: expertRoot },
+        { id: 'ordinary-owner', root: ordinaryRoot },
+      ],
+      defaults: { tools: ['Read'] },
+    });
+
+    expect(collected.packages.map((one) => one.pluginId)).toEqual(['expert-owner']);
+    expect(collected.expertSources.map((one) => one.pluginId)).toEqual(['expert-owner']);
+    expect(await collected.expertSources[0]?.source.list()).toEqual(['ui-designer']);
+    expect(collected.rejected).toEqual([]);
+  });
+
+  it('一份坏清单只留下自己的拒绝记录，不拖垮同批普通插件', async () => {
+    const brokenRoot = writePackage();
+    fs.writeFileSync(path.join(brokenRoot, 'expert.json'), '{ 不是 JSON');
+
+    const collected = await collectExpertPackages({
+      packages: [{ id: 'broken-owner', root: brokenRoot }],
+      defaults: { tools: [] },
+    });
+
+    expect(collected.packages).toEqual([]);
+    expect(collected.expertSources).toEqual([]);
+    expect(collected.rejected).toHaveLength(1);
+    expect(collected.rejected[0]?.pluginId).toBe('broken-owner');
+    expect(collected.rejected[0]?.reason).toContain('expert.json');
   });
 });
