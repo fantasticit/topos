@@ -54,6 +54,7 @@
       "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
       "@topos/plugin-workflow/node": ["../topos-plugin-workflow/src/node/index.ts"],
       "@topos/plugin-runtime": ["../topos-plugin-runtime/src/index.ts"],
+      "@topos/plugin-node-api/node": ["../topos-plugin-node-api/src/node/index.ts"],
       "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
       "@topos/plugin-automation": ["../topos-plugin-automation/src/index.ts"],
       "@topos/plugin-automation/node": ["../topos-plugin-automation/src/node/index.ts"],
