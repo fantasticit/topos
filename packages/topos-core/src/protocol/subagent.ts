@@ -120,7 +120,7 @@ interface SubagentRef {
 export interface SubagentStartedEvent extends SubagentRef {
   readonly type: 'subagent.started';
   /**
-   * 专家名。**不透明字符串**，理由与 `ArtifactView.kind` 一字不差：取值集合归专家模块
+   * 专家名。**不透明字符串**，理由与插件事件里的粗分类字段一字不差：取值集合归专家模块
    * 所有，协议照抄一份两边迟早漂移；而部署方多配一个专家时，枚举会让整条帧当场被拒。
    */
   readonly expert: string;

@@ -41,8 +41,7 @@ export function defaultToolNamesFor(dialect: ShellDialect): readonly string[] {
 }
 
 /*
- * 产物三件套的名字表**搬去了 `@topos/plugin-artifact`**（那里的 `tools/index.ts`）。
- * 它从来就不在 `DEFAULT_TOOL_NAMES` 里：只认进程级端口的工具才进默认表。
+ * 插件贡献的工具名字表归各自的 owner。只认进程级端口的工具才进 `DEFAULT_TOOL_NAMES`。
  */
 
 export interface DefaultToolsOptions {

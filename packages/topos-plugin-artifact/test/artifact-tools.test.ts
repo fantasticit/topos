@@ -272,9 +272,9 @@ describe('artifact_read 取回到工作区', () => {
     const cleaned = await read.execute({ id: 'art-001' }, fixture.ctx);
     const missing = await read.execute({ id: 'art-nope' }, fixture.ctx);
 
-    expect(cleaned.code).toBe('artifact-cleaned');
+    expect(cleaned.code).toBe('resource-removed');
     expect(cleaned.output).toContain('已过期清理');
-    expect(missing.code).toBe('artifact-not-found');
+    expect(missing.code).toBe('resource-not-found');
     expect(missing.output).toContain('不存在');
   });
 });

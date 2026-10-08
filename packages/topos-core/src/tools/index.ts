@@ -106,8 +106,7 @@ export { BACKGROUND_TOOL_NAMES, createBackgroundTools } from './background-tools
  */
 
 /*
- * 产物三件套（发布 / 检索 / 取回）**搬去了 `@topos/plugin-artifact`**，装配同样走
- * `toolExtensions`——它们各要一份工作区级的资料库，而那本来就不在默认工具表能拿到的
- * 东西里（`ARTIFACT_TOOL_NAMES` 从前刻意不在 `DEFAULT_TOOL_NAMES` 里，正是这个理由）。
- * 工具类别也由插件工具自身声明；core 不再按这些名字维护映射。
+ * 需要工作区级索引的交付类工具归各自的插件 owner，装配走 `toolExtensions`——那份索引
+ * 本来就不在默认工具表能拿到的东西里。工具类别也由插件工具自身声明；core 不再按这些
+ * 名字维护映射。
  */

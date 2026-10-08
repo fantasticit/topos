@@ -487,14 +487,9 @@ export * from './expert/index.js';
  */
 
 /*
- * **交付面（产物与资料库）已经不在这里了**：它住在 `@topos/plugin-artifact`——
- * 快照与版本链、工作区级索引、三件套工具、约定输出目录的收录、跨工作空间的总览，
- * 全部跟着走了，连同 `WorkspaceContext.artifacts` 这个硬字段。宿主要装它，引那个包。
- *
- * 留在 core 的只有**词汇表**：`ArtifactView` / `ArtifactPublishedEvent` /
- * `ArtifactSupersededEvent`（协议次版本 6 就是为它们抬的，已经冻进 v1）住在
- * `@topos/core/protocol`，而 webview 引的正是它。工具类别由插件工具自身声明；
- * core 不再按产物工具的名字维护映射。
+ * **交付面不在这里**：快照、版本链、索引、工具与它们的线上事件全部归各自的插件 owner，
+ * 事件走 `plugin.<pluginKey>.<local>` 命名空间。core 不认识任何交付面的事件形状，
+ * 也不按插件工具的名字维护映射。
  */
 
 // ── 预览：接缝与降级形态（**核心不认识任何具体格式**） ─────────────────────
@@ -505,7 +500,7 @@ export * from './expert/index.js';
  * 认识格式的代码从此都在宿主那一侧，这正是 D9 要的形状。
  */
 export type {
-  ArtifactPreview,
+  FilePreview,
   PreviewDegradeReason,
   PreviewDescriptor,
   PreviewInput,

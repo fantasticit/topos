@@ -8,7 +8,7 @@
  * 判定"是不是文本"用的是**媒体类型**而不是内容嗅探：嗅探要认识字节分布，
  * 那已经是格式知识了。
  */
-import type { ArtifactPreview, PreviewInput, PreviewProvider } from './types.js';
+import type { FilePreview, PreviewInput, PreviewProvider } from './types.js';
 
 /** 二十行。够看出这是什么，又不至于把一份日志灌满整个界面。 */
 export const DEFAULT_EXCERPT_LINES = 20;
@@ -84,7 +84,7 @@ export function createTextExcerptProvider(options: TextExcerptOptions = {}): Pre
   return Object.freeze({
     name: 'text-excerpt',
     supports: isTextualMediaType,
-    async generate(input: PreviewInput): Promise<ArtifactPreview> {
+    async generate(input: PreviewInput): Promise<FilePreview> {
       const excerpt = excerptText(decoder.decode(await input.read()), maxLines, maxChars);
       // 空文件不产出摘要：接缝会据此判降级，而空摘要与没摘要对界面本来就是一回事。
       return excerpt === '' ? {} : { excerpt };
