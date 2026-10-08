@@ -23,7 +23,7 @@ import type {
   WorkspaceContext,
 } from '@topos/core';
 import type { PluginContributionRegistry, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
-import type { PluginProcessRunAttachmentFactory } from '@topos/plugin-node-api';
+import type { PluginIdentity, PluginProcessRunAttachmentFactory } from '@topos/plugin-node-api';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 import type { SlashCompositionRequest } from '../repl/commands.js';
@@ -265,7 +265,10 @@ function openReplRuntime(
   return {
     runtime,
     pluginGeneration,
-    processRunAttachments: Object.freeze({ forPlugin: processPlatform.runs }),
+    processRunAttachments: Object.freeze({
+      forPlugin: (plugin: PluginIdentity) =>
+        processPlatform.runs(plugin, pluginGeneration.snapshot.registry),
+    }),
     closeProcessPlatform: processPlatform.close,
   };
 }

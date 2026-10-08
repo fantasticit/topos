@@ -1,7 +1,7 @@
 # `@topos/plugin-work` 下一轮迁移诊断
 
-> 日期：2026-10-06  
-> 范围：只读扫描 `core / host / app / cli / desktop`，并追到直接依赖 Work 落点的官方插件与 Acceptance。  
+> 日期：2026-10-06<br>
+> 范围：只读扫描 `core / host / app / cli / desktop`，并追到直接依赖 Work 落点的官方插件与 Acceptance。<br>
 > 本文不修改业务代码，不把“包名归零”误写成“领域归零”。
 
 ## 结论

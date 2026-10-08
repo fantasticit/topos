@@ -8,6 +8,7 @@
  */
 import { settleCleanup } from '@topos/core';
 import type { BoundaryGuard, ModelTransport, ProcessContext } from '@topos/core';
+import type { PluginIdentity } from '@topos/plugin-node-api';
 import type { PluginContributionRegistry, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
@@ -100,7 +101,10 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
       catalog: deps.pluginCatalog ?? [],
       environment: spec.env,
     });
-    const processRunAttachments = Object.freeze({ forPlugin: processPlatform.runs });
+    const processRunAttachments = Object.freeze({
+      forPlugin: (plugin: PluginIdentity) =>
+        processPlatform.runs(plugin, pluginGeneration.snapshot.registry),
+    });
     const workspaceId = config.workspaceId;
     // 运行索引**不再由本包登记**：`@topos/core` 已经把它接了过去，
     // 由组合根在 `createAgent(...).start()` 的第一行写进 `AGENT_HOME` 的 `runs/`。

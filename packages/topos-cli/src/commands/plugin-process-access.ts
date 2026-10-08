@@ -29,6 +29,15 @@ function samePlugin(left: PluginIdentity, right: PluginIdentity): boolean {
   );
 }
 
+function assertGenerationActive(
+  registry: PluginContributionRegistry,
+  plugin: PluginIdentity,
+): void {
+  if (registry.generationState(plugin) !== 'active') {
+    throw new Error(`插件 ${plugin.id} 的 generation 已更新或不再 active。`);
+  }
+}
+
 /** CLI 命令调用只活在本次 invocation；缺省 provider 不解析路径、不创建 backend。 */
 export function openCliPluginProcessInvocation(
   plugin: PluginIdentity,
@@ -36,6 +45,9 @@ export function openCliPluginProcessInvocation(
   provider: PluginProcessAccessProvider = defaultDenyProvider,
   lifecycle: CliPluginProcessInvocationLifecycle = {},
 ): CliPluginProcessInvocation {
+  if (lifecycle.registry !== undefined) {
+    assertGenerationActive(lifecycle.registry, plugin);
+  }
   invocationSequence += 1;
   const epoch = createScopeEpoch('run', `cli:${commandId}:${String(invocationSequence)}`);
   const local = epoch.handle();
@@ -62,6 +74,9 @@ export function openCliPluginProcessInvocation(
           await close();
         }
       }) ?? stopDrain;
+    if (lifecycle.registry !== undefined) {
+      assertGenerationActive(lifecycle.registry, plugin);
+    }
     return Object.freeze({ access, scope, close });
   } catch (error) {
     epoch.expire();

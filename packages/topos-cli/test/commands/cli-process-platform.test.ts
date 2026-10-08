@@ -193,6 +193,9 @@ describe('CLI process capability 组合根', () => {
     await expect(registry.drain(plugin)).resolves.toMatchObject({ state: 'disabled' });
     expect(stop).toHaveBeenCalledOnce();
     await expect(attachment.processes.launch(launch)).rejects.toThrow(/失效|过期/u);
+    await expect(
+      platform.runs(plugin, registry).open({ runId: 'late', workspaceRoot: home }),
+    ).rejects.toThrow(/更新|运行状态/u);
 
     await attachment.close();
     await platform.close();

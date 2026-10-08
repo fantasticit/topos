@@ -122,6 +122,16 @@ describe('插件顶层命令所有权', () => {
     expect(source).toContain('createCliProcessPlatform');
   });
 
+  it('普通运行与持续会话的进程附件都绑定本轮 generation registry', () => {
+    const attachmentBinding =
+      /forPlugin:\s*\(plugin:\s*PluginIdentity\)\s*=>\s*processPlatform\.runs\(\s*plugin,\s*pluginGeneration\.snapshot\.registry\s*\)/u;
+    const sources = ['connect.ts', 'repl-session.ts'].map((file) =>
+      readFileSync(path.join(srcRoot, 'commands', file), 'utf8'),
+    );
+
+    expect(sources.every((source) => attachmentBinding.test(source))).toBe(true);
+  });
+
   it('External Agent 命令不在 CLI 静态 parser、分派器或帮助中保留 fallback', () => {
     const commands = path.join(srcRoot, 'commands');
     const staticOwners = [
