@@ -10,9 +10,12 @@ export {
   catalogInspectorSurfaces,
   loadPluginCatalog,
   pluginCatalogRowsOf,
+  pluginSettingsPanesOf,
   type PluginCatalogRow,
   type PluginCatalogSettingsGroup,
   type PluginCatalogSlot,
   type PluginCatalogSurface,
+  type PluginSettingsPaneEntry,
+  type PluginSettingsPaneKey,
   type PluginInspectorSurface,
 } from '@/features/capabilities/data/plugin-catalog.js';

@@ -1,13 +1,12 @@
-/*
- * 直引目录模型那一个无依赖文件、走相对路径：验收包经 `@topos/app/settings-nav` 拿这份推导去
- * 对真实 Host 目录（Wire），而那边的 `@/` 指的是 Host 的源码树。
- */
 import {
-  activeCatalogSurfaces,
-  type PluginCatalogRow,
   type PluginCatalogSettingsGroup as PluginSettingsGroup,
   type PluginCatalogSurface,
-} from '../../features/capabilities/data/plugin-catalog.js';
+  type PluginSettingsPaneEntry,
+  type PluginSettingsPaneKey,
+} from '@/features/capabilities/data/index.js';
+
+export { pluginSettingsPanesOf } from '@/features/capabilities/data/index.js';
+export type { PluginSettingsPaneEntry, PluginSettingsPaneKey };
 
 /**
  * 设置弹窗左侧那份导航的**唯一真相来源**：有哪几格、每一格叫什么、它归在哪一组、
@@ -31,9 +30,6 @@ export type PlatformSettingsPane =
   | 'diagnostics'
   | 'security';
 
-/** 插件那一格的键：`plugin:<插件 id>:<界面 id>`。平台只拿它作身份，不解释里面的字。 */
-export type PluginSettingsPaneKey = `plugin:${string}`;
-
 export type SettingsPane = PlatformSettingsPane | PluginSettingsPaneKey;
 
 /**
@@ -41,15 +37,6 @@ export type SettingsPane = PlatformSettingsPane | PluginSettingsPaneKey;
  * 用例钉住与契约一致）；「已归档」只放平台自己的内容，插件进不来。
  */
 export type SettingsGroupId = PluginSettingsGroup | 'archived';
-
-/** 目录里声明了 `settingsPlacement: 'pane'` 的一个插件设置界面，已归好组。 */
-export interface PluginSettingsPaneEntry {
-  readonly key: PluginSettingsPaneKey;
-  readonly group: PluginSettingsGroup;
-  readonly title: string;
-  readonly description: string;
-  readonly surface: PluginCatalogSurface;
-}
 
 export interface SettingsNavItem {
   readonly key: SettingsPane;
@@ -117,30 +104,6 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
   { id: 'data-security', title: '数据与安全', panes: ['profile', 'security', 'diagnostics'] },
   { id: 'archived', title: '已归档', panes: ['archived'] },
 ];
-
-/**
- * 目录里能进设置弹窗的插件界面：活动插件的 settings 槽、`settingsPlacement: 'pane'`。
- * 停用的插件不在其中——那一格因此整格撤下，不留一个点进去才报错的入口。
- */
-export function pluginSettingsPanesOf(
-  catalog: readonly PluginCatalogRow[],
-): readonly PluginSettingsPaneEntry[] {
-  return activeCatalogSurfaces(catalog, 'settings').flatMap((surface) =>
-    surface.settingsPlacement === 'pane' &&
-    surface.settingsGroup !== undefined &&
-    surface.description !== undefined
-      ? [
-          {
-            key: `plugin:${surface.pluginId}:${surface.id}` as const,
-            group: surface.settingsGroup,
-            title: surface.title,
-            description: surface.description,
-            surface,
-          },
-        ]
-      : [],
-  );
-}
 
 /**
  * 把「这一刻摆得出来的那几格」摊成左侧的分组。

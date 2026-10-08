@@ -9,8 +9,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { pluginCatalogRowsOf } from '@topos/app/plugin-catalog';
-import { pluginSettingsPanesOf } from '@topos/app/settings-nav';
+import { pluginCatalogRowsOf, pluginSettingsPanesOf } from '@topos/app/plugin-catalog';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';

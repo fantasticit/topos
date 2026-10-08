@@ -260,3 +260,39 @@ export function catalogInspectorSurfaces(
     ),
   );
 }
+
+/** 设置弹窗里插件那一格的键：`plugin:<插件 id>:<界面 id>`。平台只拿它作身份，不解释里面的字。 */
+export type PluginSettingsPaneKey = `plugin:${string}`;
+
+/** 目录里声明了 `settingsPlacement: 'pane'` 的一个插件设置界面，已归好组。 */
+export interface PluginSettingsPaneEntry {
+  readonly key: PluginSettingsPaneKey;
+  readonly group: PluginCatalogSettingsGroup;
+  readonly title: string;
+  readonly description: string;
+  readonly surface: PluginCatalogSurface;
+}
+
+/**
+ * 目录里能进设置弹窗的插件界面：活动插件的 settings 槽、`settingsPlacement: 'pane'`。
+ * 停用的插件不在其中——那一格因此整格撤下，不留一个点进去才报错的入口。
+ */
+export function pluginSettingsPanesOf(
+  catalog: readonly PluginCatalogRow[],
+): readonly PluginSettingsPaneEntry[] {
+  return activeCatalogSurfaces(catalog, 'settings').flatMap((surface) =>
+    surface.settingsPlacement === 'pane' &&
+    surface.settingsGroup !== undefined &&
+    surface.description !== undefined
+      ? [
+          {
+            key: `plugin:${surface.pluginId}:${surface.id}` as const,
+            group: surface.settingsGroup,
+            title: surface.title,
+            description: surface.description,
+            surface,
+          },
+        ]
+      : [],
+  );
+}
