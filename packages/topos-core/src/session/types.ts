@@ -175,13 +175,6 @@ export interface ToolResultEvent extends SessionEventBase {
 export const MEMORY_SCOPES = ['run', 'session', 'workspace', 'user'] as const;
 export type MemoryScope = (typeof MEMORY_SCOPES)[number];
 
-/** 工作项注入（todo 提醒等）。 */
-export interface WorkInjectedEvent extends SessionEventBase {
-  readonly type: 'work.injected';
-  readonly text: string;
-  readonly workIds?: readonly string[];
-}
-
 /**
  * 压缩摘要。它**顶掉** `replacesThroughSeq` 及之前派生出的全部消息，
  * 因此压缩同样只是投影规则的一部分，而不是"另存一份被裁剪的历史"。
@@ -199,12 +192,12 @@ export interface CompactionSummaryEvent extends SessionEventBase {
 /**
  * 子代理的报告。
  *
- * **专用事件而不是骑在 `work.injected` 上**，三条理由：
+ * **专用事件而不是骑在别的能力块的注入事件上**，三条理由：
  *
  *  1. design §7 的推论就是「新增一种模型可见输入 = 新增一个会话事件」——骑在别的
  *     事件上省下的是一次类型改动，付出的是"这条记录到底是什么"从此要靠猜；
- *  2. 工作项视图的幂等指纹取自"最近一条仍然可见的 `work.injected` 正文"，报告混进去
- *     会顶替它，让下一步的工作项视图白白重发一遍；
+ *  2. 注入类能力块的幂等指纹取自"最近一条仍然可见的那类注入正文"，报告混进去
+ *     会顶替它，让下一步的注入白白重发一遍；
  *  3. 溢出的定位符需要**结构化落点**（与 `ToolResultEvent` 同一条规矩）——写在正文里
  *     的定位符，枚举时只能靠解析文案。
  *
@@ -236,10 +229,9 @@ export interface SubagentReportEvent extends SessionEventBase {
  * 重开一遍（`topos-team-runtime` D5：成员的结论不走父子直连通道）。
  *
  * **专用事件而不是骑在 `user.message` 上**：那会让一条运行时通知在转录里长得像
- * 用户说的话，而按 `role === 'user'` 分块的界面会据此另起一块。也不骑在
- * `work.injected` 上——工作项视图的幂等指纹取自"最近一条仍然可见的 `work.injected`
- * 正文"，混进去会顶替它、让下一步的工作项视图白白重发一遍（`subagent.report`
- * 为同一条理由也开了自己的事件）。
+ * 用户说的话，而按 `role === 'user'` 分块的界面会据此另起一块。也不骑在别的能力块的
+ * 注入事件上——注入的幂等指纹取自"最近一条仍然可见的那类注入正文"，混进去会顶替它
+ * （`subagent.report` 为同一条理由也开了自己的事件）。
  *
  * `text` 是进模型上下文的**全文**：投影只做搬运，不拼任何东西（design §7）。
  */
@@ -256,7 +248,6 @@ export type ModelVisibleEvent =
   | UserMessageEvent
   | AssistantMessageEvent
   | ToolResultEvent
-  | WorkInjectedEvent
   | CompactionSummaryEvent
   | SubagentReportEvent
   | MemberWakeupEvent;

@@ -1,6 +1,5 @@
 import { registerModelVisibleEvent, registerRunInterceptor } from '@topos/core/extension';
 
-import { WORK_INJECTED_EVENT, projectWorkInjected } from '@work/events';
 import { workInjectionInterceptor } from '@work/runtime';
 
 import { COMPACTION_SUMMARY_EVENT, projectCompactionSummary } from '@/events';
@@ -15,5 +14,5 @@ for (const interceptor of CONTEXT_RUN_INTERCEPTORS) {
 
 registerModelVisibleEvent<RunSlotEvent>(RUN_SLOT_EVENT, projectRunSlot);
 
-registerModelVisibleEvent(WORK_INJECTED_EVENT, projectWorkInjected);
+// 工作项注入写入时内联封存模型投影（硬切 C4），不需要再登记投影器。
 registerRunInterceptor(workInjectionInterceptor);

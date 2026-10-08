@@ -45,7 +45,8 @@
  */
 export type { ExtensionEvent } from '../session/types.js';
 /**
- * **仍有当前写入方的三条会话事件的类型**，给搬走了实现的那三个包用。
+ * **仍有当前写入方的两条会话事件的类型**，给搬走了实现的那两个包用（工作项的注入事件已在 C4
+ * 迁成插件命名空间下的扩展事件）。
  *
  * 它们暂留在 core 的理由与 `CompactionSummaryEvent` 一字不差：v2 的当前事件仍由 core
  * 承载，待 C 阶段各 owner 迁成 `plugin.<pluginKey>.*` 扩展事件后再删（design §23.3）。
@@ -56,11 +57,7 @@ export type { ExtensionEvent } from '../session/types.js';
  * 而主入口 `export * from './protocol/index.js'`。两者同名不同物，摆在同一个入口上
  * 就是一次重名冲突；分在两个入口，引的人也被逼着说清自己要的是哪一个。
  */
-export type {
-  MemberWakeupEvent,
-  SubagentReportEvent,
-  WorkInjectedEvent,
-} from '../session/types.js';
+export type { MemberWakeupEvent, SubagentReportEvent } from '../session/types.js';
 
 /**
  * 从一次派生运行自己的日志里取**最后一段助手文本**当作它的结论。

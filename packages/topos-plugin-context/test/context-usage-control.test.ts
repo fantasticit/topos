@@ -7,6 +7,7 @@ import {
   type SessionEvent,
 } from '@topos/core';
 import type { PluginControlContext } from '@topos/plugin-node-api';
+import { workInjectedEvent } from '@topos/plugin-work';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { contextUsageControl } from '@/context-usage-control.js';
@@ -200,7 +201,7 @@ describe('上下文用量控制贡献', () => {
       },
       { type: 'assistant.message', text: '正在分析' },
       { type: 'tool.result', callId: 'c1', name: 'Read', output: '资料内容'.repeat(40) },
-      { type: 'work.injected', text: '当前工作项'.repeat(20) },
+      workInjectedEvent({ text: '当前工作项'.repeat(20) }),
     ] as const satisfies readonly SessionEvent[];
     await fixture.session.log.append(events);
 

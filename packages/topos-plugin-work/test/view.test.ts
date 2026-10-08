@@ -17,13 +17,12 @@ import {
   lastVisibleWorkInjection,
   type WorkInjectionPort,
 } from '@/view';
-import { WORK_INJECTED_EVENT, projectWorkInjected } from '@/events';
+import { WORK_INJECTED_EVENT, workInjectedEvent, workInjectedTextOf } from '@/events';
 
 import type { WorkItem } from '@/types';
 
 const MASK_EVENT = 'topos-test.work-mask';
 let unregisterMask: (() => void) | undefined;
-let unregisterWork: (() => void) | undefined;
 
 function mask(replacesThroughSeq: number, runId?: string): ExtensionEvent {
   return {
@@ -34,7 +33,6 @@ function mask(replacesThroughSeq: number, runId?: string): ExtensionEvent {
 }
 
 beforeAll(() => {
-  unregisterWork = registerModelVisibleEvent(WORK_INJECTED_EVENT, projectWorkInjected);
   unregisterMask = registerModelVisibleEvent<ExtensionEvent>(MASK_EVENT, (event) => ({
     kind: 'replace',
     role: 'user',
@@ -48,7 +46,6 @@ beforeAll(() => {
 
 afterAll(() => {
   unregisterMask?.();
-  unregisterWork?.();
 });
 
 function item(id: string, patch: Partial<WorkItem> = {}): WorkItem {
@@ -136,7 +133,9 @@ function memoryLog(seed: readonly SessionEvent[] = []): WorkInjectionPort & {
 }
 
 function injectedEvents(log: { readonly stored: StoredRecord<SessionEvent>[] }): SessionEvent[] {
-  return log.stored.map((record) => record.value).filter((one) => one.type === 'work.injected');
+  return log.stored
+    .map((record) => record.value)
+    .filter((one) => workInjectedTextOf(one) !== undefined);
 }
 
 describe('work/view 裁剪范围', () => {
@@ -398,14 +397,14 @@ describe('work/view 注入落事件', () => {
     const events = injectedEvents(log);
     expect(events).toHaveLength(1);
     const event = events[0];
-    if (event?.type !== 'work.injected') {
-      throw new Error('应当落下一条 work.injected 事件');
+    if (event?.type !== 'extension') {
+      throw new Error('应当落下一条工作项注入事件');
     }
     // 事件正文 === 视图文本：投影不得在派生时再拼任何前缀（design §7 推论一）。
-    expect(event.text).toBe(result.view.text);
+    expect(workInjectedTextOf(event)).toBe(result.view.text);
 
     const history = deriveMessages('sess-1', log.stored);
-    const message = history.messages.find((one) => one.origin.sourceType === 'work.injected');
+    const message = history.messages.find((one) => one.origin.sourceType === WORK_INJECTED_EVENT);
     expect(message?.content).toEqual([{ kind: 'text', text: result.view.text }]);
   });
 
@@ -414,10 +413,10 @@ describe('work/view 注入落事件', () => {
     const result = await injectWorkView({ log, items: fixture(), focusId: 'f' });
     const event = injectedEvents(log)[0];
 
-    if (event?.type !== 'work.injected') {
-      throw new Error('应当落下一条 work.injected 事件');
+    if (event?.type !== 'extension') {
+      throw new Error('应当落下一条工作项注入事件');
     }
-    expect(event.workIds).toEqual(ids(result.view.items));
+    expect(event.payload.workIds).toEqual(ids(result.view.items));
   });
 
   it('空树不注入——不往上下文里塞一句"当前没有工作项"', async () => {
@@ -556,9 +555,9 @@ describe('work/view 幂等', () => {
 
   it('lastVisibleWorkInjection 只认压缩边界之后那条注入', () => {
     const records: StoredRecord<SessionEvent>[] = [
-      { seq: 1, value: { type: 'work.injected', text: '旧的' } },
+      { seq: 1, value: workInjectedEvent({ text: '旧的' }) },
       { seq: 2, value: mask(1) },
-      { seq: 3, value: { type: 'work.injected', text: '新的' } },
+      { seq: 3, value: workInjectedEvent({ text: '新的' }) },
     ];
 
     expect(lastVisibleWorkInjection(records)).toBe('新的');

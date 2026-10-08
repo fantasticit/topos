@@ -9,7 +9,7 @@
  *
  * ## 断言的对象必须选对，否则当场误红
  *
- * - `memory.injected` / `work.injected` / `compaction.summary` 三种**会话事件类型**
+ * - `memory.injected` / 工作项注入 / `compaction.summary` 三种**会话事件类型**
  *   P1 就已经有了，`session/derive.ts` 里也有对应的投影规则——design 明说
  *   「新增一种模型可见输入 = 新增一个会话事件」，类型面先行是刻意的。
  *   所以这里断言的**不是「这三个类型不存在」**，而是「本阶段没有任何**产生**它们的机制」：
@@ -51,7 +51,7 @@ import {
  * 旧记忆机制留下的事件名。
  *
  * 逐阶段摘除，**每摘一条都要有落地的生产者**：`compaction.summary` 于 P4、
- * `work.injected` 于 P5（`work/view.ts`）。剩下这一条随 v1 断代连类型一并删除
+ * 工作项注入于 P5（硬切 C4 后是工作项插件的扩展事件）。剩下这一条随 v1 断代连类型一并删除
  * （design §23.3）；名单留着是为了下面那条源码扫描：当前记忆只使用扩展快照事件，
  * 循环层与审批层永远不该再认识这个名字。
  */
@@ -68,12 +68,7 @@ const UNSTAGED_EVENT_TYPES = ['memory.injected'] as const;
  * "做完了，且做在别处"。往里加一条等于宣告又外置了一块能力——那必须是一次
  * 显式的设计决定，而不是某次搬家里多写的一行。
  */
-const MOVED_TO_PLUGINS = [
-  'compaction.summary',
-  'work.injected',
-  'subagent.report',
-  'member.wakeup',
-] as const;
+const MOVED_TO_PLUGINS = ['compaction.summary', 'subagent.report', 'member.wakeup'] as const;
 
 /**
  * P4 之后落地、因而从"没有产生机制"名单里摘掉的那些。
@@ -83,8 +78,7 @@ const MOVED_TO_PLUGINS = [
  * 自己写的，也没有外置——正是下面那段说的"由 core 的别的层生产"那一档，这个常量留着
  * 就是为了它。
  *
- * **其余几条仍然是空的，且这不是退化。** `work.injected` / `subagent.report` /
- * `member.wakeup` 三条确实落地了，但由各自的能力 owner 注册——与
+ * **其余几条仍然是空的，且这不是退化。** `subagent.report` / `member.wakeup` 两条确实落地了，但由各自的能力 owner 注册——与
  * `compaction.summary` 走的是同一条路，因此它们都挪进了
  * `MOVED_TO_PLUGINS`。core 的注册快照里于是只剩循环自己会写的那四种。
  *

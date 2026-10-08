@@ -40,6 +40,8 @@ import {
   type WorkStore,
 } from '@/index';
 
+import { workInjectedTextOf } from '@/events';
+
 import { dropHome, makeHome } from './support/composition';
 
 const homes: string[] = [];
@@ -102,7 +104,7 @@ describe('工作项视图的注入器只管自己那次运行', () => {
     await fireStep(runtime, { runId: 'r1', sessionId: 's1' });
 
     const records = await session.log.records();
-    expect(records.map((record) => record.value.type)).toEqual(['work.injected']);
+    expect(records.map((record) => workInjectedTextOf(record.value) !== undefined)).toEqual([true]);
     detach?.();
     run.dispose();
   });

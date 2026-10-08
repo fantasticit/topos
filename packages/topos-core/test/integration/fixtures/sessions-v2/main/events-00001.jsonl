@@ -1,7 +1,7 @@
 {"seq":13,"value":{"type":"session.notice","level":"warn","message":"校验器不可用，已跳过","code":"TOOL_UNAVAILABLE","at":1730000000012}}
 {"seq":14,"value":{"type":"system.prompt","text":"你是一个通用助手。回答要简短。","promptHash":"h2","sections":["prompts/20-tools.md","prompts/90-language.md"],"at":1730000000013}}
 {"seq":15,"value":{"type":"user.message","text":"这是原始记录，你看一下。","attachments":[{"locator":"9f2c1a7b4e6d8035c9a1be47f0d23a5691c8ef40b7263d95a8104fce7b3d62a1","mediaType":"text/plain"}],"at":1730000000014}}
-{"seq":16,"value":{"type":"work.injected","text":"待办：1. 复核数量 2. 修复校验器","workIds":["w1","w2"],"at":1730000000015}}
+{"seq":16,"value":{"type":"extension","extType":"fixture.todo-note","payload":{"text":"待办：1. 复核数量 2. 修复校验器"},"modelProjection":{"version":1,"kind":"operation","operation":{"kind":"message","role":"user","content":[{"kind":"text","text":"待办：1. 复核数量 2. 修复校验器"}]}},"uiPresentation":{"version":1,"kind":"none"},"at":1730000000015}}
 {"seq":17,"value":{"type":"assistant.message","text":"收到，我按这两项来。","at":1730000000016}}
 {"seq":18,"value":{"type":"compaction.summary","summary":"前情提要：两次统计都得到 42 条；校验器不可用。","replacesThroughSeq":12,"at":1730000000017}}
 {"seq":19,"value":{"type":"user.message","text":"那就先修校验器。","at":1730000000018}}

@@ -9,7 +9,7 @@
  *  - 而 `emitConversationFrame` 先取 `states(host).get(ownerSessionId)`，那张表**只有**
  *    `routeConversationInput` 一个写入点，它要求用户在这条会话里亲手 `@` 过某位外部
  *    Agent。团队派活从不建它，于是每一帧当场被丢掉；
- *  - 同一条日志里 `work.injected` 走的是 `emitWork` 那条不带这道闸的出口，30 条全上了屏
+ *  - 同一条日志里工作项注入走的是 `emitWork` 那条不带这道闸的出口，30 条全上了屏
  *    ——用户看得见「任务列表」、看不见思考，正是这道闸的形状。
  *
  * 用例直接打这一个函数，不去搭整条对话链路：这道闸就是一个 `if`，从整条链路上找它

@@ -313,7 +313,7 @@ function journalFor(store: Map<string, ServerJournal>, runId: string): ServerJou
  *
  * 实测字节：团长会话 `47161a2a…/events-00000.jsonl` 共 9839 条，其中 **9195 条**是
  * `topos.external-agent.frame`——成员的思考与命令**已经落盘**（`record()` 先写日志、
- * 后 `emit()`），只是一帧都没上屏。同一条日志里 `work.injected` 走的是
+ * 后 `emit()`），只是一帧都没上屏。同一条日志里工作项注入走的是
  * `emitWork` 那条**不带这道闸**的出口，30 条全都上了屏——用户看得见「任务列表」、
  * 看不见思考，正是这道闸的形状。
  *

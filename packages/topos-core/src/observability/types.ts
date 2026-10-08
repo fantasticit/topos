@@ -333,7 +333,6 @@ export const REPLAY_ENTRY_KINDS = [
   'system-prompt',
   /** 首个模型请求前冻结的本轮工具清单。 */
   'run-tools',
-  'work',
   'user',
   'assistant',
   /** 一次等待裁决的审批请求；参数从同一日志内具有相同 callId 的工具调用关联。 */
@@ -435,11 +434,6 @@ export type ReplayEntry =
   | (ReplayEntryBase & {
       readonly kind: 'run-tools';
       readonly tools: readonly RunToolDefinition[];
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'work';
-      readonly text: string;
-      readonly workIds?: readonly string[];
     })
   | (ReplayEntryBase & {
       readonly kind: 'user';

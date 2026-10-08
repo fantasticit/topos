@@ -187,7 +187,13 @@ export {
 export { publishingWorkStore, workItemViewOf, type PublishingStoreOptions } from './publish.js';
 export { dispatchingWorkStore, type DispatchingStoreOptions } from './dispatch.js';
 
-export { WORK_INJECTED_EVENT, projectWorkInjected } from './events.js';
+export {
+  WORK_INJECTED_EVENT,
+  workInjectedEvent,
+  workInjectedTextOf,
+  type WorkInjectedEvent,
+  type WorkInjectedPayload,
+} from './events.js';
 
 export {
   APPROVAL_PROMPT_FLAG,

@@ -276,8 +276,7 @@ export function guardModelVisibleProjector<E = SessionEvent>(
 /*
  * ── core 自带的四条投影规则 ───────────────────────────────────────────────
  *
- * 另外四种（`compaction.summary` / `work.injected` / `subagent.report` /
- * `member.wakeup`）的**类型**仍在 `types.ts`（v2 的当前事件仍由 core 承载，待 C 阶段
+ * 另外三种（`compaction.summary` / `subagent.report` / `member.wakeup`）的**类型**仍在 `types.ts`（v2 的当前事件仍由 core 承载，待 C 阶段
  * 各 owner 迁成 `plugin.<pluginKey>.*` 扩展事件），但**投影规则跟着实现搬去了各自的插件包**。
  */
 

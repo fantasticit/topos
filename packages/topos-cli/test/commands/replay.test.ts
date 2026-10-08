@@ -384,7 +384,6 @@ describe('投影表：每一种会话事实都留下痕迹', () => {
   it('模型可见的输入类事件**一条都不丢**，降级成带码的提示而不是消失', () => {
     const inputs: readonly SessionEvent[] = [
       { type: 'system.prompt', text: '规矩' },
-      { type: 'work.injected', text: '待办' },
       { type: 'compaction.summary', summary: '压缩过', replacesThroughSeq: 3 },
     ];
     const events = replayEvents(inputs.map((value, index) => record(index + 1, value)));

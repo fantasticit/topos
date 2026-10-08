@@ -274,7 +274,6 @@ export type {
   ToolResultEvent,
   ToolUseBlock,
   UserMessageEvent,
-  WorkInjectedEvent,
 } from './session/index.js';
 export {
   INVARIANT_MODES,
@@ -480,10 +479,10 @@ export * from './expert/index.js';
  * 把投影规则、拦截器、执行体与提示词节挂回来。宿主要装它们，应从目录激活贡献；
  * core 的这个入口从此不认识"工作项"、"子代理"与"团队"这三个词。
  *
- * 留在 core 的只有**词汇表**：`WorkInjectedEvent` / `SubagentReportEvent` /
- * `MemberWakeupEvent` 三条会话事件的类型（已冻进 v1、已写进历史会话日志），
- * 以及 `@topos/core/protocol` 里那一整套线上形状——`protocol/` 零运行时依赖是它
- * 存在的全部理由，而 webview 引的正是它。
+ * 工作项连词汇表也收回了 owner（硬切 C4：注入事件是插件命名空间下的扩展事件，线上形状
+ * 住在工作项插件的 `./wire` 子入口）。仍留在 core 的是 `SubagentReportEvent` /
+ * `MemberWakeupEvent` 两条会话事件的类型与 `@topos/core/protocol` 里它们的线上形状，
+ * 待 C5 / C6 各自迁出。
  */
 
 /*
