@@ -32,7 +32,7 @@
  * 「模型可见即已记录」是**单向**的（模型可见 ⇒ 已记录），因此它对 `display` 一无要求。
  * 反过来也不该把它写进会话日志：那会把一堆渲染细节变成不可变的已录事实，而它描述的
  * 那个事实本身另有落点（工具结果、能力块自己的会话事件）。**代价是重放一条历史会话
- * 时看不见这些卡片**——与 `work.delta` / `subagent.*` 今天的处境逐字相同，那些也都是
+ * 时看不见这些卡片**——与能力块的增量帧 / `subagent.*` 今天的处境逐字相同，那些也都是
  * 跑完就散的 agent 事件。
  */
 import { extensionEventType, unknownAgentEvent, type UnknownAgentEvent } from './events.js';

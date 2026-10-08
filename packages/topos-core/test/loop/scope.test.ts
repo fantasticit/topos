@@ -136,8 +136,11 @@ const COMPACTION_FINGERPRINT = /compact|summariz|summary/i;
  */
 const WORK_FINGERPRINT = /work[-_ ]?item|workitem/i;
 
-/** P5 之后包入口里合法的工作项相关导出（被上面那条指纹逮到的那些）。 */
-const WORK_ENTRY_EXPORTS = ['diffWorkItemViews'];
+/**
+ * 包入口里合法的工作项相关导出。**一个都没有**：硬切 C4 把最后一个（`diffWorkItemViews`）
+ * 连同整份线上契约迁回了工作项插件的 `./wire` 子入口。
+ */
+const WORK_ENTRY_EXPORTS: readonly string[] = [];
 
 /**
  * 子代理那一份指纹，理由与压缩、工作项同：**P6 落地之后它在包入口里出现是合法的**。

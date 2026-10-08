@@ -1,13 +1,21 @@
 /**
- * 工作项在**线上**的形状，以及同步它所需的两个事件（协议次版本 8）。
+ * 工作项在**线上**的形状，以及同步它所需的两个事件。
  *
- * ## 为什么协议层自己声明一份工作项，而不引运行时的 `WorkItem`
+ * ## 住在 owner 里（硬切 C4，design §23.3）
  *
- * 两者是**两份刻意分开的契约**：`src/work/types.ts` 是运行时的真相（含持久化定位符、
+ * 这份契约此前住在 `@topos/core/protocol`，事件类型是内核认识的 `work.delta` / `work.focus`。
+ * 硬切之后它归工作项插件自己：事件改走插件命名空间（`plugin.<pluginKey>.delta|focus`，
+ * 见 `./events.ts`），内核把它们当作不认识的扩展帧原样转发。本目录是**浏览器安全的窄入口**
+ * （`@topos/plugin-work/wire`）：除了 `@topos/plugin-contract` 的纯函数，一行别的 import 都没有，
+ * 由 `test/wire/entry.test.ts` 守着。
+ *
+ * ## 为什么线上自己声明一份工作项，而不引运行时的 `WorkItem`
+ *
+ * 两者是**两份刻意分开的契约**：`../types.ts` 是运行时的真相（含持久化定位符、
  * 参与过的会话、并行标记这些只有运行时用得上的账），这里是**线上的形状**——
- * 只留呈现与定位需要的东西。合成一份的代价不是抽象洁癖：协议子模块是零运行时依赖的
- * （连 `node:*` 都禁），引运行时类型就等于把运行时的依赖树拖进浏览器侧；更要紧的是，
- * 运行时结构调整会当场变成一次**线上破坏性变更**，而线上形状一旦发布就只能靠版本号改。
+ * 只留呈现与定位需要的东西。合成一份的代价不是抽象洁癖：线上这一半要被界面引用，
+ * 引运行时类型就等于把运行时的依赖树（`node:*`）拖进浏览器侧；更要紧的是，
+ * 运行时结构调整会当场变成一次**线上破坏性变更**。
  *
  * ## 为什么同步必须是增量的
  *
@@ -27,6 +35,8 @@
  * 一个必须能被清掉的字段。真正贵的那笔开销（整棵树 × 每一步）在项级增量这里就已经
  * 消掉了，再往下换来的是一整类歧义。
  */
+
+import { WORK_DELTA_EVENT, WORK_FOCUS_EVENT } from './events.js';
 
 /** 工作项标识。协议层不解释其结构。 */
 export type WorkItemId = string;
@@ -85,7 +95,7 @@ export interface WorkBlockedView {
  * 又一次裁决，理应再走一次协议增补。
  *
  * 但闭集**只是编译期的承诺，不是拒帧的依据**：解码器对它不做任何校验（见
- * `test/protocol/work-waiver.test.ts`），否则"次版本不同则接受"当场作废。
+ * `test/wire/work-waiver.test.ts`），否则"次版本不同则接受"当场作废。
  */
 export const WORK_VIEW_WAIVED_CONSTRAINTS = [
   'required',
@@ -215,7 +225,7 @@ export interface WorkItemView {
  * 空的那几类**不写字段**——流式协议里每帧几个字节要乘以帧数。
  */
 export interface WorkDeltaEvent {
-  readonly type: 'work.delta';
+  readonly type: typeof WORK_DELTA_EVENT;
   /** 置位表示"先忘掉你手里的，再听我说"。不置位即在既有状态上叠加。 */
   readonly reset?: true;
   readonly added?: readonly WorkItemView[];
@@ -238,7 +248,7 @@ export interface WorkDeltaEvent {
  * 该做的是要一份基线，而不是从焦点帧里捡一份可能与增量矛盾的副本。
  */
 export interface WorkFocusEvent {
-  readonly type: 'work.focus';
+  readonly type: typeof WORK_FOCUS_EVENT;
   /**
    * 焦点所在的项。**缺省即没有焦点**。
    *
@@ -268,7 +278,7 @@ function withList<K extends string, T>(
 /** 组装一帧增量。三类都空时得到一个可被 `isEmptyWorkDelta` 判定的空增量。 */
 export function workDeltaEvent(input: WorkDeltaInput): WorkDeltaEvent {
   return {
-    type: 'work.delta',
+    type: WORK_DELTA_EVENT,
     ...withList('added', input.added),
     ...withList('changed', input.changed),
     ...withList('removed', input.removed),
@@ -280,12 +290,12 @@ export function workDeltaEvent(input: WorkDeltaInput): WorkDeltaEvent {
  * 写了反而会让消费者去想"是先删还是先清空"。
  */
 export function workSnapshotEvent(items: readonly WorkItemView[]): WorkDeltaEvent {
-  return { type: 'work.delta', reset: true, ...withList('added', items) };
+  return { type: WORK_DELTA_EVENT, reset: true, ...withList('added', items) };
 }
 
 /** 焦点帧。不传标识即"当前没有焦点"。 */
 export function workFocusEvent(id?: WorkItemId): WorkFocusEvent {
-  return id === undefined ? { type: 'work.focus' } : { type: 'work.focus', id };
+  return id === undefined ? { type: WORK_FOCUS_EVENT } : { type: WORK_FOCUS_EVENT, id };
 }
 
 /**

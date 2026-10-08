@@ -29,16 +29,10 @@ export type WorkStatus = (typeof WORK_STATUSES)[number];
 export const TERMINAL_WORK_STATUSES: readonly WorkStatus[] = ['done', 'failed', 'cancelled'];
 
 /**
- * **本包在两个命名空间里共用的那一个标识。**
+ * 装配配置口袋里的键（`WORK_CONFIG_KEY`）与通知码前缀。
  *
- * 它同时是：装配配置口袋里的键（`WORK_CONFIG_KEY`），以及扩展事件线上类型的前缀
- * （`topos.work.job-settled`）。**必须是同一个字符串**——那本来就是「这一块能力」的
- * 名字，两个名字会让「这条事件是谁发的」与「这份配置是谁的」在两张表里各答一次，
- * 而两次迟早不一样，且不一样的那天没有任何一处会红。
- *
- * 住在 `types.ts` 是因为它必须是**叶子**：`display.ts` 在模块求值期就要用它算线上
- * 类型，而 `runtime.ts` 那条链上已经有它——放在 `runtime.ts` 里再引回去就成了环，
- * 那条环的失败形态是模块初始化期的 TDZ 报错。
+ * 线上事件类型**不再**由它拼出：硬切 C4 起一律走插件命名空间
+ * `plugin.<pluginKey>.<local>`（`./wire/events.ts`），owner 由平台从类型里解析。
  */
 export const WORK_NAMESPACE = 'topos.work';
 

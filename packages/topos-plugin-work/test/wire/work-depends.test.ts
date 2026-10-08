@@ -12,46 +12,20 @@
  *  2. **增量同步认得它**。这一条是本次增补里最容易漏、漏了又最难查的一处：
  *     `sameWorkItemView` 是逐字段比较，漏比一个字段的表现不是报错，而是
  *     "只有依赖变了的项被判成没变、帧根本不发"，界面从此停在旧的依赖上。
- *  3. 它属**次版本**增补：`WorkItemView` 上多一个可选字段，老端按"未知字段一律忽略"
- *     处置；连 `work.delta` 都不认识的更老的一端经 `$unknown` 逃生舱原样接住。
- *     **主版本一个字不动。**
- *  4. 解码器**没有因此多出任何一条必填校验**——加了，"次版本不同则接受"当场作废。
+ *  3. 内核不认识工作项帧（硬切 C4 起它们是插件命名空间下的扩展帧）：经 `$unknown`
+ *     逃生舱原样转发，未知字段一律保留。
+ *  4. 解码器不为它做任何必填校验。
  */
 import { describe, expect, it } from 'vitest';
 
-import { decodeServerFrame, encodeFrame } from '@/protocol/codec';
-import { unknownAgentEvent } from '@/protocol/events';
-import type { EventFrame } from '@/protocol/frames';
-import { workDeltaEvent, workSnapshotEvent } from '@/protocol/work';
-import type { WorkDeltaEvent, WorkItemView } from '@/protocol/work';
-import { applyWorkDelta, diffWorkItemViews } from '@/protocol/work-sync';
-import { PROTOCOL_MAJOR_VERSION, PROTOCOL_MINOR_VERSION, versionFields } from '@/protocol/version';
+import { encodeFrame } from '@core/protocol/codec';
 
-const head = { v: PROTOCOL_MAJOR_VERSION, runId: 'run-1', seq: 1, ts: 1 } as const;
+import { WORK_DELTA_EVENT } from '@/wire/events';
+import { workDeltaEvent, workSnapshotEvent } from '@/wire/view';
+import type { WorkDeltaEvent, WorkItemView } from '@/wire/view';
+import { applyWorkDelta, diffWorkItemViews } from '@/wire/sync';
 
-const line = (raw: Record<string, unknown>): string => JSON.stringify(raw);
-
-const item = (overrides: Partial<WorkItemView> = {}): WorkItemView => ({
-  id: 'w-1',
-  title: '把导出改成流式',
-  status: 'pending',
-  scope: 'session',
-  assignee: 'self',
-  ...overrides,
-});
-
-function eventOf(wire: string): unknown {
-  const decoded = decodeServerFrame(wire);
-  if (!decoded.ok) {
-    throw new Error(`解码失败：${decoded.error.code}`);
-  }
-  if (decoded.frame.kind !== 'event') {
-    throw new Error(`不是事件帧：${decoded.frame.kind}`);
-  }
-  return decoded.frame.event;
-}
-
-const frameOf = (event: WorkDeltaEvent): EventFrame => ({ ...head, kind: 'event', event });
+import { eventOf, frameOf, head, item, line } from './frames';
 
 describe('依赖声明上线 · 一条项说得出它按设计要等谁', () => {
   it('视图带得动一组前置，往返之后逐字段相等', () => {
@@ -179,82 +153,35 @@ describe('增量同步认得它 · 漏比这一个字段，界面就永远收不
   });
 });
 
-describe('属次版本增补 · 主版本一个字不动，老端安全降级', () => {
-  it('抬的是次版本，主版本纹丝不动', () => {
-    // 次版本号的写死点全包只有 `increments.test.ts` 一处，这里不制造第二处；
-    // 但主版本必须在本次增补里被钉住：加字段一旦动了它，所有老端当场被拒。
-    expect(PROTOCOL_MAJOR_VERSION).toBe(2);
-    expect(versionFields()).toEqual(
-      PROTOCOL_MINOR_VERSION === 0 ? { v: 2 } : { v: 2, vMinor: PROTOCOL_MINOR_VERSION },
-    );
+describe('内核不认识工作项帧 · 经逃生舱原样转发', () => {
+  it('带依赖声明的增量帧转发回去逐字节一致', () => {
+    const payload = workDeltaEvent({ changed: [item({ id: 't3', dependsOn: ['t1', 't2'] })] });
+
+    expect(encodeFrame(frameOf(payload))).toBe(line({ ...head, kind: 'event', event: payload }));
   });
 
-  it('认识 work.delta 但不认识依赖声明的老端：帧照收，未知字段忽略而已', () => {
-    const wire = line({
-      ...head,
-      kind: 'event',
-      event: {
-        type: 'work.delta',
-        changed: [
-          {
-            id: 't3',
-            title: '合稿',
-            status: 'pending',
-            scope: 'session',
-            assignee: 'self',
-            dependsOn: ['t1', 't2'],
-          },
-        ],
-      },
-    });
-
-    expect(decodeServerFrame(wire).ok).toBe(true);
-  });
-
-  it('连 work.delta 都不认识的更老的一端：经逃生舱接住，转发回去逐字节一致', () => {
-    const payload = {
-      type: 'work.delta',
-      changed: [item({ id: 't3', dependsOn: ['t1', 't2'] })],
-    };
-
-    expect(
-      encodeFrame({ ...head, kind: 'event', event: unknownAgentEvent('work.delta', payload) }),
-    ).toBe(line({ ...head, kind: 'event', event: payload }));
-  });
-
-  it('新端收到不带依赖的老帧时，解码器不替它补一个空列表', () => {
+  it('收到不带依赖声明的帧时，解码器不替它补一个空列表', () => {
     const view = { id: 'w-1', title: 't', status: 'pending', scope: 'session', assignee: 'self' };
     const event = eventOf(
-      line({ ...head, kind: 'event', event: { type: 'work.delta', changed: [view] } }),
+      line({ ...head, kind: 'event', event: { type: WORK_DELTA_EVENT, changed: [view] } }),
     );
 
-    // 补齐会破坏"已知事件对象原样转发"这条更根本的性质，也会让"不依赖谁"
-    // 与"发送侧根本不发这个字段"在下游变得不可分。
-    expect(event).toEqual({ type: 'work.delta', changed: [view] });
+    expect(event).toEqual({ type: WORK_DELTA_EVENT, changed: [view] });
   });
 
-  it('增补没有给解码器加任何新的必填校验：畸形的依赖载荷一概照收', () => {
-    const malformed = [
-      // 指向一个不存在的项——悬空标识由运行时的不变量校验拒，解码器不替它把关。
-      ['w-404'],
-      // 根本不是列表、甚至不是字符串数组：这些都不构成拒收整条帧的理由。
-      [],
-      'nope',
-      42,
-      [{ id: 'w-1' }],
-    ];
+  it('解码器不做任何必填校验：畸形的依赖声明载荷一概照收', () => {
+    const malformed = [['w-404'], [], 'nope', 42, [{ id: 'w-1' }]];
 
-    const results = malformed.map(
-      (dependsOn) =>
-        decodeServerFrame(
-          line({
-            ...head,
-            kind: 'event',
-            event: { type: 'work.delta', changed: [{ id: 'w-1', dependsOn }] },
-          }),
-        ).ok,
+    const results = malformed.map((dependsOn) =>
+      eventOf(
+        line({
+          ...head,
+          kind: 'event',
+          event: { type: WORK_DELTA_EVENT, changed: [{ id: 'w-1', dependsOn }] },
+        }),
+      ),
     );
 
-    expect(results).toEqual([true, true, true, true, true]);
+    expect(results).toHaveLength(malformed.length);
   });
 });

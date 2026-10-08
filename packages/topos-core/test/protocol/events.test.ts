@@ -15,7 +15,6 @@ import {
 import type { AgentEvent, AgentEventType, ArtifactView, RunStatus, Usage } from '@/protocol/events';
 import type { MemberEvent } from '@/protocol/member';
 import type { SubagentEvent } from '@/protocol/subagent';
-import type { WorkItemView } from '@/protocol/work';
 
 describe('protocol/events 事件面', () => {
   it('覆盖运行、消息、工具、通知与错误五类事件', () => {
@@ -36,9 +35,6 @@ describe('protocol/events 事件面', () => {
       'artifact.superseded',
       // 事前的上下文临近提醒（次版本 7）：请求发出之前给宿主一个决策窗口。
       'context.pressure',
-      // 工作项树的增量同步与焦点（次版本 8）：全量重发是每步都要付的成本。
-      'work.delta',
-      'work.focus',
       // 子代理的三类事件（次版本 9）：开始 / 状态变更 / 报告，层级由 parentId 表达。
       'subagent.started',
       'subagent.status',
@@ -155,25 +151,6 @@ const sampleArtifactView: ArtifactView = {
   locator: 'l',
 };
 
-/** 一份最小的工作项视图。形状细节在 work-events 里钉，这里只关心判别与穷尽。 */
-const sampleWorkItemView: WorkItemView = {
-  id: 'w-1',
-  title: '写基准',
-  status: 'in_progress',
-  scope: 'session',
-  assignee: 'self',
-};
-
-/**
- * 两个只为摘要服务的小助手。
- *
- * 把 `??` 从下面那个 switch 里挪出来是有意的：那个函数的分支数**只会随协议增补
- * 继续涨**，而圈复杂度上限是硬的。缺省值的处理与"覆盖了哪些事件"无关，
- * 放在这里既不掩盖任何分支，也不占那份预算。
- */
-const countOf = (list: readonly unknown[] | undefined): number => (list ?? []).length;
-const labelOf = (id: string | undefined): string => id ?? '-';
-
 /**
  * 「起了一个 agent」那两组（子代理、成员）单独一支。
  *
@@ -243,10 +220,6 @@ function summarizeRest(event: Exclude<AgentEvent, CrewEvent>): string {
       return `artifact.superseded:${event.by}`;
     case 'context.pressure':
       return `context.pressure:${event.thresholdRatio}`;
-    case 'work.delta':
-      return `work.delta:${countOf(event.changed)}`;
-    case 'work.focus':
-      return `work.focus:${labelOf(event.id)}`;
     case 'notice':
       return `notice:${event.level}`;
     case 'error':
@@ -282,8 +255,6 @@ function summarizeStale(event: EventWithNewKind): string {
     case 'artifact.published':
     case 'artifact.superseded':
     case 'context.pressure':
-    case 'work.delta':
-    case 'work.focus':
     case 'subagent.started':
     case 'subagent.status':
     case 'subagent.report':
@@ -338,8 +309,6 @@ describe('protocol/events 未知事件逃生舱', () => {
         thresholdRatio: 0.8,
         thresholdTokens: 160_000,
       },
-      { type: 'work.delta', changed: [sampleWorkItemView] },
-      { type: 'work.focus', id: 'w-1' },
       // 根子代理不带 parentId，子代理带——层级就在帧里，界面不必反推。
       { type: 'subagent.started', id: 'sa-1', expert: 'researcher', mode: 'one-shot', task: 't' },
       { type: 'subagent.status', id: 'sa-2', parentId: 'sa-1', status: 'running' },
@@ -372,8 +341,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'artifact.published:art-2',
       'artifact.superseded:art-2',
       'context.pressure:0.8',
-      'work.delta:1',
-      'work.focus:w-1',
       'subagent.started:researcher',
       'subagent.status:running',
       'subagent.report:completed',
@@ -407,8 +374,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'artifact.published': '产物已发布',
       'artifact.superseded': '产物被取代',
       'context.pressure': '上下文临近上限',
-      'work.delta': '工作项增量',
-      'work.focus': '工作项焦点',
       'subagent.started': '子代理开始',
       'subagent.status': '子代理状态变更',
       'subagent.report': '子代理报告',

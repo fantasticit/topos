@@ -91,5 +91,11 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
     here,
     '../topos-plugin-subagent/src/session-id.ts',
   ),
+  /*
+   * 工作项插件的 `./wire` 线上契约窄入口（零运行时依赖，`plugin-work/test/wire/entry.test.ts`
+   * 守着）。**过渡入口，C6 删除**：硬切 C4 之后只剩团队活动面板仍直接折叠工作项树，
+   * 待 C6 把团队面板迁成 owner 描述符后，这一格与依赖一起删掉（台账 Work 行未关闭的原因）。
+   */
+  '@topos/plugin-work/wire': path.resolve(here, '../topos-plugin-work/src/wire/index.ts'),
   '@': path.resolve(here, 'src'),
 };

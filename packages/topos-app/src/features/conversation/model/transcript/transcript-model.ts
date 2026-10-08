@@ -5,6 +5,7 @@ import {
   type TranscriptState,
 } from './transcript-types.js';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT, WORK_FOCUS_EVENT } from '@topos/plugin-work/wire';
 import {
   REPLAY_NOTICE_CODES,
   UNKNOWN_EVENT_TYPE,
@@ -248,17 +249,17 @@ function applyEvent(
    * 它们，解码器一律收进 `$unknown`。落到下面的兜底分支的话，正文为空、随即被
    * `rowHasSurface` 滤掉——那正是"装了插件屏幕上什么都没有"的全部原因。
    */
+  if (event.type === UNKNOWN_EVENT_TYPE && event.unknownType === WORK_DELTA_EVENT) {
+    return applyWorkDelta(state, seq, seen, event.payload as Record<string, unknown>, runId);
+  }
+  if (event.type === UNKNOWN_EVENT_TYPE && event.unknownType === WORK_FOCUS_EVENT) {
+    return applyWorkFocus(state, seq, seen, event.payload as Record<string, unknown>);
+  }
   if (event.type === UNKNOWN_EVENT_TYPE) {
     return applyForeign(state, seq, seen, event, runId);
   }
   if (TOOL_EVENTS.has(event.type)) {
     return upsertTool(state, seq, seen, event, runId);
-  }
-  if (event.type === 'work.delta') {
-    return applyWorkDelta(state, seq, seen, event, runId);
-  }
-  if (event.type === 'work.focus') {
-    return applyWorkFocus(state, seq, seen, event);
   }
   if (event.type === 'artifact.superseded') {
     /*
@@ -602,7 +603,7 @@ function applyArtifact(
 const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(['notice', 'error', 'context.pressure']);
 
 function knownType(type: string): boolean {
-  return type.startsWith('run.') || type.startsWith('work.') || KNOWN_EVENT_TYPES.has(type);
+  return type.startsWith('run.') || KNOWN_EVENT_TYPES.has(type);
 }
 
 export function mergeFrameBatch(

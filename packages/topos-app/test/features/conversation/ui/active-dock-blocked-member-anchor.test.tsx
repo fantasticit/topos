@@ -23,7 +23,10 @@ import {
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-import type { ServerFrame, WorkItemView } from '@topos/core/protocol';
+import type { ServerFrame } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 afterEach(cleanup);
 
@@ -65,7 +68,7 @@ function rowsOfTree(): readonly GuiRow[] {
     seq: 1,
     ts: 1,
     kind: 'event',
-    event: { type: 'work.delta', added: TREE },
+    event: unknownAgentEvent(WORK_DELTA_EVENT, { type: WORK_DELTA_EVENT, added: TREE }),
   } as never as ServerFrame;
   return applyFrame(emptyTranscript(), frame).rows;
 }

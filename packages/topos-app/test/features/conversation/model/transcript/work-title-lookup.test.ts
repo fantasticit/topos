@@ -35,8 +35,10 @@ import {
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { workTitleOf } from '@/features/conversation/model/transcript/transcript-work.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
-function event(seq: number, body: Record<string, unknown>): ServerFrame {
+function event(seq: number, body: object): ServerFrame {
   return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
@@ -66,12 +68,15 @@ const MEMBER_REPORT = event(3, {
 describe('工作项标题回查', () => {
   it('成员报告之后，回查到的仍是它领的那件活', () => {
     const rows = feed([
-      event(1, {
-        type: 'work.delta',
-        added: [
-          { id: 'wi-9f3c21', title: TITLE, status: 'in_progress', assignee: 'topos.team.member' },
-        ],
-      }),
+      event(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [
+            { id: 'wi-9f3c21', title: TITLE, status: 'in_progress', assignee: 'topos.team.member' },
+          ],
+        }),
+      ),
       MEMBER_STARTED,
       MEMBER_REPORT,
     ]);
@@ -135,10 +140,13 @@ describe('工作项标题回查', () => {
    */
   it('自己做的项照旧查得到标题', () => {
     const rows = feed([
-      event(1, {
-        type: 'work.delta',
-        added: [{ id: 'w1', title: '记一笔', status: 'in_progress', assignee: 'self' }],
-      }),
+      event(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [{ id: 'w1', title: '记一笔', status: 'in_progress', assignee: 'self' }],
+        }),
+      ),
     ]);
 
     expect(workTitleOf(rows, 'w1')).toBe('记一笔');

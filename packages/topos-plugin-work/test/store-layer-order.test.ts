@@ -35,6 +35,7 @@ import { createWorkExecutorRegistry, WORK_EXECUTOR_SLOT } from '@/executors';
 import type { WorkItem } from '@/types';
 
 import { makeAgentFixture, type AgentFixture, type FakeRunner } from './support/agent-fixture';
+import { deltasOf } from './support/frames';
 
 let fixture: AgentFixture | undefined;
 
@@ -101,7 +102,7 @@ async function makeTimeline(): Promise<readonly string[]> {
   const store = workStoreFor(fixture.run, {
     extensions: { [WORK_CONFIG_KEY]: { executorAccess: executors, lifecycleId: 'life-1' } },
     events: (event: AgentEvent) => {
-      if (event.type.startsWith('work.')) {
+      if (deltasOf([event]).length > 0) {
         timeline.push('发帧');
       }
     },

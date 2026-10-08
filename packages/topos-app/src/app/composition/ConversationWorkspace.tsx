@@ -25,7 +25,7 @@ import type { SummonPort } from '@/features/launchpad/application/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { cx } from '@/shared/lib/cx.js';
 import styles from '@/shared/ui/layout.module.css';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';

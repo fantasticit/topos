@@ -1,6 +1,6 @@
 import { activeDockViewOf, type GuiRow } from '@/features/conversation/model/index.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 export type MonitorModuleId = 'tasks' | 'artifacts' | 'team';
 

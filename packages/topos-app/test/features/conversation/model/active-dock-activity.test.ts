@@ -14,7 +14,7 @@ import {
 } from '@/features/conversation/model/activity/active-dock.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { processState } from '@/shared/lib/process-names.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): WorkItemView {
   return {

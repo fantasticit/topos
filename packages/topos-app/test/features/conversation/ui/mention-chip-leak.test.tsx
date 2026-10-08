@@ -29,6 +29,8 @@ import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { TeamTaskChip } from '@/features/conversation/ui/activity/TeamTaskChip.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 afterEach(cleanup);
 
@@ -36,19 +38,22 @@ const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests:
 /** 用户引用专家之后派出去的工作项，标题里带着那个记号。 */
 const TITLE = '@expert{writer} 做个上海城市历史和旅游的 ppt';
 
-function frame(seq: number, event: Record<string, unknown>): ServerFrame {
+function frame(seq: number, event: object): ServerFrame {
   return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
 }
 
 function dispatched(): TranscriptState {
   return applyFrame(
     emptyTranscript(),
-    frame(1, {
-      type: 'work.delta',
-      added: [
-        { id: 'w1', title: TITLE, status: 'in_progress', scope: 'session', assignee: 'self' },
-      ],
-    }),
+    frame(
+      1,
+      unknownAgentEvent(WORK_DELTA_EVENT, {
+        type: WORK_DELTA_EVENT,
+        added: [
+          { id: 'w1', title: TITLE, status: 'in_progress', scope: 'session', assignee: 'self' },
+        ],
+      }),
+    ),
   );
 }
 

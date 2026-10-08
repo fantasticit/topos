@@ -22,7 +22,7 @@ import { teamWorkContribution } from '@/runtime';
 
 import { wiring } from './support/wiring';
 import type { Tool } from '@core/tools/types';
-import type { WorkItem } from '@topos/plugin-work';
+import { WORK_DELTA_EVENT, type WorkItem } from '@topos/plugin-work';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { textStep } from './support/loop';
@@ -229,7 +229,9 @@ describe('成员项在线上的执行者取值', () => {
     );
 
     const reported = frames
-      .filter((frame) => frame.type.startsWith('work.'))
+      .flatMap((frame) =>
+        frame.type === '$unknown' && frame.unknownType === WORK_DELTA_EVENT ? [frame.payload] : [],
+      )
       .flatMap((frame) => [
         ...((frame as { added?: { assignee?: string }[] }).added ?? []),
         ...((frame as { items?: { assignee?: string }[] }).items ?? []),

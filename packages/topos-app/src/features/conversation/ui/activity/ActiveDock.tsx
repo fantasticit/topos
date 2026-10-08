@@ -33,7 +33,7 @@ import {
 } from '@/shared/lib/agent-identity.js';
 import { assigneeLabelOf } from '@/shared/lib/process-names.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 /**
  * 面板的抬头，与它在 `aria-label` 里的自称。

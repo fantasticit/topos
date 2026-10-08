@@ -23,9 +23,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
-import type { ServerFrame, WorkItemView } from '@topos/core/protocol';
+import type { ServerFrame } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 import { createFakeHost } from '../fake-host.js';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 afterEach(cleanup);
 
@@ -47,7 +49,7 @@ function baselineFrame(items: readonly WorkItemView[]): ServerFrame {
     seq: 1,
     ts: 1,
     kind: 'event',
-    event: { type: 'work.delta', reset: true, added: items },
+    event: { type: WORK_DELTA_EVENT, reset: true, added: items },
   } as unknown as ServerFrame;
 }
 

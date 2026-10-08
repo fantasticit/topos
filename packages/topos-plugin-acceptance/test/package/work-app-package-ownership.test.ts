@@ -72,11 +72,54 @@ function ownershipLeaksIn(root: string): readonly OwnershipLeak[] {
   return filesIn(root).flatMap((file) => [...pathLeaksIn(root, file), ...textLeaksIn(root, file)]);
 }
 
+/**
+ * **过渡允许项（硬切 C4 引入，C6 / C8 删除）**：App 只许经 `@topos/plugin-work/wire` 这一个
+ * 浏览器安全窄入口取工作项的线上形状，消费者限于下表——团队活动面板（C6）与外部 Agent 任务
+ * 列表的刷新判据（C8）。台账 Work 行因此未关闭。表上每一项都必须仍然命中（不许留过期项），
+ * 表外任何一处出现 Work 包名都算泄漏。
+ */
+const TRANSITIONAL_WIRE_TOKEN = '@topos/plugin-work/wire';
+const TRANSITIONAL_DEPENDENCY_LINES: ReadonlyMap<string, string> = new Map([
+  ['package.json', '"@topos/plugin-work": "workspace:*",'],
+]);
+
+function allowedTransitional(leak: OwnershipLeak, lineText: string): boolean {
+  if (leak.source !== 'text') {
+    return false;
+  }
+  const dependency = TRANSITIONAL_DEPENDENCY_LINES.get(leak.file);
+  if (dependency !== undefined && lineText.trim() === dependency) {
+    return true;
+  }
+  return (
+    lineText.includes(TRANSITIONAL_WIRE_TOKEN) ||
+    leak.file === 'test/package/dependency-audit.test.ts'
+  );
+}
+
+function lineOf(root: string, leak: OwnershipLeak): string {
+  return readFileSync(path.join(root, leak.file), 'utf8').split('\n')[leak.line - 1] ?? '';
+}
+
 describe('Work owner 身份不侵入 App 包', () => {
-  it('App 整棵包目录不保存 Work 的包名或目录名', () => {
-    const leaks = ownershipLeaksIn(APP_ROOT);
+  it('App 整棵包目录除过渡窄入口外不保存 Work 的包名或目录名', () => {
+    const leaks = ownershipLeaksIn(APP_ROOT).filter(
+      (leak) => !allowedTransitional(leak, lineOf(APP_ROOT, leak)),
+    );
 
     expect(leaks).toEqual([]);
+  });
+
+  it('过渡允许项只认窄入口：裸包名 import 仍算泄漏', () => {
+    const leak: OwnershipLeak = {
+      file: 'src/x.ts',
+      line: 1,
+      source: 'text',
+      token: '@topos/plugin-work',
+    };
+
+    expect(allowedTransitional(leak, "import { x } from '@topos/plugin-work';")).toBe(false);
+    expect(allowedTransitional(leak, "import { x } from '@topos/plugin-work/wire';")).toBe(true);
   });
 
   it('目录路径中的 owner 名称也会被报告', () => {

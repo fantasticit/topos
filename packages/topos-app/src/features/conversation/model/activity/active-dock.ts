@@ -43,7 +43,7 @@ import {
   isDoneStatus,
   processState,
 } from '@/shared/lib/process-names.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 /**
  * 会被面板收录的三类。**没有 `team` 这一档**——`TeamBoard` 是转录把连着的 member 行

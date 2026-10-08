@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 import { conversationWorkTreeOf } from '@/features/conversation/model/activity/conversation-work-tree';
 import { activeDockViewOf } from '@/features/conversation/model/activity/active-dock';
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types';

@@ -14,7 +14,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { applyEnvelope, emptyLive, type LiveState } from '@/app/composition/live-state.js';
-import type { ServerFrame, WorkItemView } from '@topos/core/protocol';
+import type { ServerFrame } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
+import { WORK_DELTA_EVENT, WORK_FOCUS_EVENT } from '@topos/plugin-work/wire';
 
 function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): WorkItemView {
   return {
@@ -26,7 +28,7 @@ function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): Wor
   };
 }
 
-function frameOf(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
+function frameOf(seq: number, event: object, runId = 'r1'): ServerFrame {
   return { v: 2, runId, seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
 }
 
@@ -43,7 +45,7 @@ function treeOf(state: LiveState, sessionId: string): readonly WorkItemView[] {
 
 /** 基线帧：`reset` 置位 + 一份全量。发布器每轮第一次碰工作项就发它。 */
 function baseline(seq: number, items: readonly WorkItemView[], runId?: string): ServerFrame {
-  return frameOf(seq, { type: 'work.delta', reset: true, added: items }, runId);
+  return frameOf(seq, { type: WORK_DELTA_EVENT, reset: true, added: items }, runId);
 }
 
 describe('工作项树的完整投影', () => {
@@ -71,9 +73,9 @@ describe('工作项树的完整投影', () => {
   it('增量的三类各自落到树上：新增、变更、删除', () => {
     let state = feed(emptyLive(), 's1', [baseline(1, [itemOf({ id: 'w-1' })])]);
     state = feed(state, 's1', [
-      frameOf(2, { type: 'work.delta', added: [itemOf({ id: 'w-2' })] }),
+      frameOf(2, { type: WORK_DELTA_EVENT, added: [itemOf({ id: 'w-2' })] }),
       frameOf(3, {
-        type: 'work.delta',
+        type: WORK_DELTA_EVENT,
         changed: [itemOf({ id: 'w-1', status: 'done' })],
       }),
     ]);
@@ -83,7 +85,7 @@ describe('工作项树的完整投影', () => {
       ['w-2', 'pending'],
     ]);
 
-    state = feed(state, 's1', [frameOf(4, { type: 'work.delta', removed: ['w-1'] })]);
+    state = feed(state, 's1', [frameOf(4, { type: WORK_DELTA_EVENT, removed: ['w-1'] })]);
     expect(treeOf(state, 's1').map((item) => item.id)).toEqual(['w-2']);
   });
 
@@ -138,11 +140,11 @@ describe('工作项树的完整投影', () => {
    * 恰恰是应用得上的。折叠走的是转录那同一道去重闸，一个字不另写。
    */
   it('已经删掉的项，不会被一帧迟到的旧增量复活', () => {
-    const late = frameOf(2, { type: 'work.delta', added: [itemOf({ id: 'w-2' })] });
+    const late = frameOf(2, { type: WORK_DELTA_EVENT, added: [itemOf({ id: 'w-2' })] });
     let state = feed(emptyLive(), 's1', [
       baseline(1, [itemOf({ id: 'w-1' })]),
       late,
-      frameOf(3, { type: 'work.delta', removed: ['w-2'] }),
+      frameOf(3, { type: WORK_DELTA_EVENT, removed: ['w-2'] }),
     ]);
     expect(treeOf(state, 's1').map((item) => item.id)).toEqual(['w-1']);
 
@@ -161,7 +163,7 @@ describe('工作项树的完整投影', () => {
   it('收到一帧对不上的增量时，既有的树留着', () => {
     let state = feed(emptyLive(), 's1', [baseline(1, [itemOf({ id: 'w-1' })])]);
     state = feed(state, 's1', [
-      frameOf(2, { type: 'work.delta', changed: [itemOf({ id: 'w-404', status: 'done' })] }),
+      frameOf(2, { type: WORK_DELTA_EVENT, changed: [itemOf({ id: 'w-404', status: 'done' })] }),
     ]);
 
     expect(treeOf(state, 's1').map((item) => item.id)).toEqual(['w-1']);
@@ -172,7 +174,7 @@ describe('工作项树的完整投影', () => {
     const before = treeOf(state, 's1');
     state = feed(state, 's1', [
       frameOf(2, { type: 'message.delta', channel: 'answer', text: '在写', messageId: 'm1' }),
-      frameOf(3, { type: 'work.focus', id: 'w-1' }),
+      frameOf(3, { type: WORK_FOCUS_EVENT, id: 'w-1' }),
     ]);
 
     expect(treeOf(state, 's1')).toBe(before);

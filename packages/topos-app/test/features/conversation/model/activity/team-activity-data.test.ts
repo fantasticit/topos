@@ -16,7 +16,7 @@ import {
   teamChainOf,
 } from '@/features/conversation/model/activity/team-activity-data.js';
 import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 function card(overrides: Partial<SummonCard> = {}): SummonCard {
   return {

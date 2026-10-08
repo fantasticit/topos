@@ -162,7 +162,7 @@ export { extensionReplayPayloadOf, registerExtensionReplayPayload } from './repl
  *
  *  1. **`display` 不是模型可见的**。它只进帧流，不进模型请求，不登记投影器，
  *     也不写会话日志——「模型可见即已记录」是单向的，对它一无要求。代价是重放
- *     历史会话时看不见这些卡片，与 `work.delta` / `subagent.*` 今天的处境相同。
+ *     历史会话时看不见这些卡片，与能力块那些跑完就散的 agent 帧今天的处境相同。
  *  2. **协议不抬次版本**。走的是 `codec.ts` 早就有的 `$unknown` 逃生舱，
  *     一个字都没加。
  *  3. **给一句 `message`**。读不出描述的对端（命令行、更老的界面）退回那一行，

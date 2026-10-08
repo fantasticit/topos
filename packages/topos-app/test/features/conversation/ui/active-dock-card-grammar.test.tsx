@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { taskToneOf } from '@/shared/lib/agent-identity.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 const WIDE_VIEWPORT = 1600;
 

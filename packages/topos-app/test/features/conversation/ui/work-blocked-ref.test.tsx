@@ -24,6 +24,8 @@ import {
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 afterEach(cleanup);
 
@@ -34,7 +36,7 @@ function rowsOf(items: readonly Record<string, unknown>[]): readonly GuiRow[] {
     seq: 1,
     ts: 1,
     kind: 'event',
-    event: { type: 'work.delta', added: items },
+    event: unknownAgentEvent(WORK_DELTA_EVENT, { type: WORK_DELTA_EVENT, added: items }),
   } as never as ServerFrame;
   return applyFrame(emptyTranscript(), frame).rows;
 }

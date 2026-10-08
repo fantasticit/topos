@@ -130,6 +130,10 @@
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
     },
+    "./wire": {
+      "types": "./dist/wire/index.d.ts",
+      "import": "./dist/wire/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -151,6 +155,7 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-node-api": "workspace:*"
   },
   "devDependencies": {

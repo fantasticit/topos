@@ -14,7 +14,7 @@ import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js'
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 import { ConversationMonitor } from './ConversationMonitor.js';
 import type { InspectorSectionsInput } from './InspectorSections.js';

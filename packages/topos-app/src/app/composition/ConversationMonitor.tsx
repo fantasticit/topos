@@ -12,7 +12,7 @@ import {
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 import { monitorModelOf, type MonitorModuleId } from './conversation-monitor-model.js';
 import styles from './conversation-monitor.module.css';

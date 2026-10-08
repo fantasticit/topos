@@ -13,7 +13,7 @@ import { type GuiRow } from '@/features/conversation/model/transcript/transcript
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { assigneeToneOf } from '@/shared/lib/agent-identity.js';
 import { processState } from '@/shared/lib/process-names.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 const WIDE_VIEWPORT = 1600;
 const NARROW_VIEWPORT = 800;

@@ -38,7 +38,7 @@ import {
   placeOf,
 } from '@/features/conversation/model/activity/team-dag-geometry.js';
 import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 const CARD: SummonCard = {
   kind: 'team',

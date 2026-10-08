@@ -5,6 +5,8 @@ import {
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT, WORK_FOCUS_EVENT } from '@topos/plugin-work/wire';
 
 const workDeltaFrame = {
   v: 2,
@@ -12,8 +14,8 @@ const workDeltaFrame = {
   seq: 1,
   ts: 1,
   kind: 'event',
-  event: {
-    type: 'work.delta',
+  event: unknownAgentEvent(WORK_DELTA_EVENT, {
+    type: WORK_DELTA_EVENT,
     added: [
       {
         id: 't1',
@@ -30,7 +32,7 @@ const workDeltaFrame = {
         assignee: 'self',
       },
     ],
-  },
+  }),
 } as ServerFrame;
 
 describe('work.focus 投影', () => {
@@ -42,7 +44,7 @@ describe('work.focus 投影', () => {
       seq: 2,
       ts: 2,
       kind: 'event',
-      event: { type: 'work.focus', id: 't1' },
+      event: unknownAgentEvent(WORK_FOCUS_EVENT, { type: WORK_FOCUS_EVENT, id: 't1' }),
     } as ServerFrame);
     expect(state.rows.map((row) => row.kind)).toEqual(['task', 'task']);
     expect(state.rows.find((row) => row.id === 'task-t1')?.focused).toBe(true);
@@ -56,7 +58,7 @@ describe('work.focus 投影', () => {
       seq: 2,
       ts: 2,
       kind: 'event',
-      event: { type: 'work.focus', id: 't1' },
+      event: unknownAgentEvent(WORK_FOCUS_EVENT, { type: WORK_FOCUS_EVENT, id: 't1' }),
     } as ServerFrame);
     state = applyFrame(state, {
       v: 2,
@@ -64,7 +66,7 @@ describe('work.focus 投影', () => {
       seq: 3,
       ts: 3,
       kind: 'event',
-      event: { type: 'work.focus', id: 't2' },
+      event: unknownAgentEvent(WORK_FOCUS_EVENT, { type: WORK_FOCUS_EVENT, id: 't2' }),
     } as ServerFrame);
     expect(state.rows.map((row) => row.kind)).toEqual(['task', 'task']);
     expect(state.rows.find((row) => row.id === 'task-t1')?.focused).not.toBe(true);
@@ -79,7 +81,7 @@ describe('work.focus 投影', () => {
       seq: 2,
       ts: 2,
       kind: 'event',
-      event: { type: 'work.focus', id: 't1' },
+      event: unknownAgentEvent(WORK_FOCUS_EVENT, { type: WORK_FOCUS_EVENT, id: 't1' }),
     } as ServerFrame);
     expect(state.rows.find((row) => row.id === 'task-t1')?.focused).toBe(true);
     state = applyFrame(state, {
@@ -88,7 +90,7 @@ describe('work.focus 投影', () => {
       seq: 3,
       ts: 3,
       kind: 'event',
-      event: { type: 'work.focus' },
+      event: unknownAgentEvent(WORK_FOCUS_EVENT, { type: WORK_FOCUS_EVENT }),
     } as ServerFrame);
     expect(state.rows.map((row) => row.kind)).toEqual(['task', 'task']);
     expect(state.rows.find((row) => row.id === 'task-t1')?.focused).not.toBe(true);

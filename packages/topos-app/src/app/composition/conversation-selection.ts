@@ -1,6 +1,6 @@
 import type { WorkTrees } from '@/features/conversation/model/index.js';
 import { emptyTranscript, type TranscriptState } from '@/features/conversation/model/index.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 /**
  * 当前会话那棵工作项树。**与 `transcript` 同一个键空间、同一条取法**——两份记录分两处

@@ -1,5 +1,5 @@
 /**
- * **子代理账本的写入也要发 `work.delta`。**
+ * **子代理账本的写入也要发工作项增量帧。**
  *
  * `work-publish.ts` 的立论是：写工作项的入口不止一个（四个 `work_*` 工具、流程
  * 实例化、**子代理账本**、作业收尾），而 `WorkStore.apply` 是它们唯一的出口，
@@ -17,10 +17,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSubagentSuite } from '@/suite';
 import type { AgentEvent } from '@core/protocol/events';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work';
 import type { ModelStreamChunk, ModelTransport } from '@core/model/types';
 import type { SubagentSpec } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+
+const isWorkDelta = (event: AgentEvent): boolean =>
+  event.type === '$unknown' && event.unknownType === WORK_DELTA_EVENT;
 
 let fixture: AgentFixture | undefined;
 
@@ -106,16 +110,16 @@ describe('派一个子代理出去', () => {
   it('工作项上得了线——任务列表看得见它在跑', async () => {
     const seen = await startOne();
 
-    // 基线帧（`work.snapshot`）或增量帧（`work.delta`）都算：这条要的是
+    // 基线帧或增量帧都算：这条要的是
     // "账本的写入有没有一条能到界面"，不是它走的哪一种形状。
-    const published = seen.filter((event) => event.type.startsWith('work.'));
+    const published = seen.filter(isWorkDelta);
     expect(published.length).toBeGreaterThan(0);
   });
 
   it('那条工作项说得出是哪个子代理——空壳帧不算上线', async () => {
     const seen = await startOne();
 
-    const payloads = JSON.stringify(seen.filter((event) => event.type.startsWith('work.')));
+    const payloads = JSON.stringify(seen.filter(isWorkDelta));
     expect(payloads).toContain('sub-1');
   });
 });

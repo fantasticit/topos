@@ -23,10 +23,12 @@ import {
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 afterEach(cleanup);
 
-function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
+function frame(seq: number, event: object, runId = 'r1'): ServerFrame {
   return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
@@ -268,11 +270,19 @@ describe('任务清单跟着轮次走', () => {
   it('新一轮的基线帧不把上一轮的清单挪到最新一轮', () => {
     const state = fold([
       frame(1, { type: 'message.delta', channel: 'answer', text: '开工' }),
-      frame(2, { type: 'work.delta', added: [item()] }),
+      frame(2, unknownAgentEvent(WORK_DELTA_EVENT, { type: WORK_DELTA_EVENT, added: [item()] })),
       frame(3, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '接着做' }),
       frame(4, { type: 'message.delta', channel: 'answer', text: '继续' }, 'r2'),
       // 新一轮第一次读工作项 → 发一帧基线（`publishingWorkStore` 的 `baselineSent`）
-      frame(5, { type: 'work.delta', reset: true, added: [item()] }, 'r2'),
+      frame(
+        5,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          reset: true,
+          added: [item()],
+        }),
+        'r2',
+      ),
     ]);
 
     render(<TranscriptPane transcript={state} session={undefined} />);
@@ -284,8 +294,21 @@ describe('任务清单跟着轮次走', () => {
 
   it('基线帧仍然是基线：不在新集合里的项要消失', () => {
     const state = fold([
-      frame(1, { type: 'work.delta', added: [item(), item({ id: 'w2', title: '跑变异检验' })] }),
-      frame(2, { type: 'work.delta', reset: true, added: [item()] }),
+      frame(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [item(), item({ id: 'w2', title: '跑变异检验' })],
+        }),
+      ),
+      frame(
+        2,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          reset: true,
+          added: [item()],
+        }),
+      ),
     ]);
 
     const ids = state.rows.filter((row) => row.kind === 'task').map((row) => row.id);
@@ -294,8 +317,15 @@ describe('任务清单跟着轮次走', () => {
 
   it('基线帧带来的状态更新照旧生效——位置不动不等于内容不动', () => {
     const state = fold([
-      frame(1, { type: 'work.delta', added: [item()] }),
-      frame(2, { type: 'work.delta', reset: true, added: [item({ status: 'done' })] }),
+      frame(1, unknownAgentEvent(WORK_DELTA_EVENT, { type: WORK_DELTA_EVENT, added: [item()] })),
+      frame(
+        2,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          reset: true,
+          added: [item({ status: 'done' })],
+        }),
+      ),
     ]);
 
     // 断言投影层：全部干完的清单在界面上是收起的，DOM 里本来就没有那一项。

@@ -21,7 +21,7 @@ import {
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import type { SummonPort } from '@/features/launchpad/application/use-summon.js';
 import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 const WIDE_VIEWPORT = 1600;
 const NOW = 1_700_000_000_000;

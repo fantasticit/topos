@@ -13,7 +13,7 @@ import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { PresentationCard } from '@/features/conversation/ui/transcript/PresentationCard.js';
 import { presentationOf } from '@/shared/lib/presentation.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/antd-button.css';

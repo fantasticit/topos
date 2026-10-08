@@ -1,5 +1,5 @@
 /**
- * 增补八 · 工作项的增量同步帧与焦点帧（`topos-work-tree` tasks §6）。
+ * 工作项的增量同步帧与焦点帧（原协议增补八，`topos-work-tree` tasks §6；硬切 C4 起归 owner）。
  *
  * 四件事必须同时成立，缺一条这次增补就不该发生：
  *
@@ -10,54 +10,22 @@
  *     **基线**即可对齐——基线也只是同一个事件的退化形态，不是第三种机制。
  *  3. **焦点单独成帧**。焦点几乎每步都动，树结构很少动；捆在一起就等于每次移动焦点
  *     都要发一份空的结构增量，而那恰恰是最高频的那一类帧。
- *  4. 它属**次版本**增补：老端把两个新类型当未知，经 `$unknown` 原样接住并降级，
- *     且解码器没有因此多出任何新的必填校验。
+ *  4. 内核**不认识**这两个类型：它们是插件命名空间下的扩展帧，经 `$unknown` 原样转发，
+ *     解码器不为它们做任何必填校验。
  */
 import { describe, expect, it } from 'vitest';
 
-import { decodeServerFrame, encodeFrame } from '@/protocol/codec';
-import { isAgentEventType, isUnknownAgentEvent, unknownAgentEvent } from '@/protocol/events';
-import type { EventFrame } from '@/protocol/frames';
-import { createServerJournal } from '@/protocol/seq';
-import {
-  isEmptyWorkDelta,
-  workDeltaEvent,
-  workFocusEvent,
-  workSnapshotEvent,
-} from '@/protocol/work';
-import type { WorkDeltaEvent, WorkItemView } from '@/protocol/work';
-import { applyWorkDelta, diffWorkItemViews } from '@/protocol/work-sync';
-import { PROTOCOL_MAJOR_VERSION } from '@/protocol/version';
+import { encodeFrame } from '@core/protocol/codec';
+import { isAgentEventType } from '@core/protocol/events';
+import { createServerJournal } from '@core/protocol/seq';
+import { parsePluginEventType } from '@topos/plugin-contract';
 
-const head = { v: PROTOCOL_MAJOR_VERSION, runId: 'run-1', seq: 1, ts: 1 } as const;
+import { WORK_DELTA_EVENT, WORK_FOCUS_EVENT, WORK_PLUGIN_ID } from '@/wire/events';
+import { isEmptyWorkDelta, workDeltaEvent, workFocusEvent, workSnapshotEvent } from '@/wire/view';
+import type { WorkDeltaEvent, WorkItemView } from '@/wire/view';
+import { applyWorkDelta, diffWorkItemViews } from '@/wire/sync';
 
-const line = (raw: Record<string, unknown>): string => JSON.stringify(raw);
-
-const item = (overrides: Partial<WorkItemView> = {}): WorkItemView => ({
-  id: 'w-1',
-  title: '把导出改成流式',
-  status: 'pending',
-  scope: 'session',
-  assignee: 'self',
-  ...overrides,
-});
-
-function eventOf(wire: string): unknown {
-  const decoded = decodeServerFrame(wire);
-  if (!decoded.ok) {
-    throw new Error(`解码失败：${decoded.error.code}`);
-  }
-  if (decoded.frame.kind !== 'event') {
-    throw new Error(`不是事件帧：${decoded.frame.kind}`);
-  }
-  return decoded.frame.event;
-}
-
-const frameOf = (event: WorkDeltaEvent | ReturnType<typeof workFocusEvent>): EventFrame => ({
-  ...head,
-  kind: 'event',
-  event,
-});
+import { eventOf, frameOf, head, item, line } from './frames';
 
 /** 应用一批增量；任何一次失步都直接让用例红——静默 upsert 正是本设计要防的事。 */
 function replay(
@@ -82,7 +50,9 @@ describe('增量同步帧 · 编解码往返', () => {
     });
 
     expect(eventOf(encodeFrame(frameOf(event)))).toEqual(event);
-    expect(isAgentEventType('work.delta')).toBe(true);
+    // 内核不认识它：它是工作项插件命名空间下的扩展帧，owner 由平台从类型里解析。
+    expect(isAgentEventType(WORK_DELTA_EVENT)).toBe(false);
+    expect(parsePluginEventType(WORK_DELTA_EVENT)?.pluginId).toBe(WORK_PLUGIN_ID);
   });
 
   it('受阻项带得动"卡在什么上"与一个可定位的标识', () => {
@@ -229,7 +199,7 @@ describe('基线：消费者第一次连上时怎么拿到全量', () => {
   it('基线是同一个事件的退化形态（reset 的增量），不是第三种帧', () => {
     const snapshot = workSnapshotEvent([item(), item({ id: 'w-2' })]);
 
-    expect(snapshot.type).toBe('work.delta');
+    expect(snapshot.type).toBe(WORK_DELTA_EVENT);
     expect(snapshot.reset).toBe(true);
     expect(snapshot.added).toHaveLength(2);
   });
@@ -289,18 +259,20 @@ describe('落在既有的 seq / resume 机制里，不自建一套', () => {
   it('错过中间一帧：resume 补回的就是那几帧增量，按序应用后与服务端逐项相同', () => {
     const journal = createServerJournal({ runId: 'run-1', now: () => 1 });
     const server = [item({ id: 'w-1' }), item({ id: 'w-2' })];
-    const first = journal.event(workSnapshotEvent(server));
+    const first = journal.event(frameOf(workSnapshotEvent(server)).event);
     // 消费者只收到了第一帧，后两帧在断线期间发出。
-    journal.event(workDeltaEvent({ changed: [item({ id: 'w-1', status: 'in_progress' })] }));
-    journal.event(workDeltaEvent({ added: [item({ id: 'w-3' })] }));
+    journal.event(
+      frameOf(workDeltaEvent({ changed: [item({ id: 'w-1', status: 'in_progress' })] })).event,
+    );
+    journal.event(frameOf(workDeltaEvent({ added: [item({ id: 'w-3' })] })).event);
 
     const missed = journal.resume(first.seq);
 
     expect(missed.ok).toBe(true);
     const deltas = (missed.ok ? missed.frames : []).map((frame) =>
-      frame.kind === 'event' ? (frame.event as WorkDeltaEvent) : workDeltaEvent({}),
+      frame.kind === 'event' ? (eventOf(encodeFrame(frame)) as WorkDeltaEvent) : workDeltaEvent({}),
     );
-    const rebuilt = replay([first.event as WorkDeltaEvent, ...deltas]);
+    const rebuilt = replay([eventOf(encodeFrame(first)) as WorkDeltaEvent, ...deltas]);
     expect(rebuilt.map((one) => `${one.id}:${one.status}`)).toEqual([
       'w-1:in_progress',
       'w-2:pending',
@@ -310,15 +282,17 @@ describe('落在既有的 seq / resume 机制里，不自建一套', () => {
 
   it('补不回来（gap）时重发一份基线即可对齐，不需要第二套补偿机制', () => {
     const journal = createServerJournal({ runId: 'run-1', now: () => 1, retain: 1 });
-    journal.event(workSnapshotEvent([item({ id: 'w-1' })]));
-    journal.event(workDeltaEvent({ added: [item({ id: 'w-2' })] }));
+    journal.event(frameOf(workSnapshotEvent([item({ id: 'w-1' })])).event);
+    journal.event(frameOf(workDeltaEvent({ added: [item({ id: 'w-2' })] })).event);
 
     const stale = journal.resume(0);
 
     expect(stale).toEqual({ ok: false, reason: 'gap', earliestSeq: 2 });
-    // 服务端的答复就是一帧普通的 work.delta——只是 reset 置位。
+    // 服务端的答复就是一帧普通的增量帧——只是 reset 置位。
     const rebuilt = replay([
-      journal.event(workSnapshotEvent([item({ id: 'w-2' })])).event as WorkDeltaEvent,
+      eventOf(
+        encodeFrame(journal.event(frameOf(workSnapshotEvent([item({ id: 'w-2' })])).event)),
+      ) as WorkDeltaEvent,
     ]);
     expect(rebuilt.map((one) => one.id)).toEqual(['w-2']);
   });
@@ -362,9 +336,10 @@ describe('焦点帧', () => {
   it('焦点只报一个标识，不重复整份工作项——那一项对方手里已经有了', () => {
     const event = workFocusEvent('w-3');
 
-    expect(eventOf(encodeFrame(frameOf(event)))).toEqual({ type: 'work.focus', id: 'w-3' });
+    expect(eventOf(encodeFrame(frameOf(event)))).toEqual({ type: WORK_FOCUS_EVENT, id: 'w-3' });
     expect(Object.keys(event).sort()).toEqual(['id', 'type']);
-    expect(isAgentEventType('work.focus')).toBe(true);
+    expect(isAgentEventType(WORK_FOCUS_EVENT)).toBe(false);
+    expect(parsePluginEventType(WORK_FOCUS_EVENT)?.pluginId).toBe(WORK_PLUGIN_ID);
   });
 
   it('"没有焦点"只有一种表达：不带标识。"被清除"与"从未有过"是同一个状态', () => {
@@ -374,9 +349,9 @@ describe('焦点帧', () => {
     // 因此连"键在但值为空"都不行：断言到字节，`null` 与显式的 undefined 一起被挡住。
     expect(Object.hasOwn(cleared, 'id')).toBe(false);
     expect(encodeFrame(frameOf(cleared))).toBe(
-      line({ ...head, kind: 'event', event: { type: 'work.focus' } }),
+      line({ ...head, kind: 'event', event: { type: WORK_FOCUS_EVENT } }),
     );
-    expect(eventOf(encodeFrame(frameOf(cleared)))).toEqual({ type: 'work.focus' });
+    expect(eventOf(encodeFrame(frameOf(cleared)))).toEqual({ type: WORK_FOCUS_EVENT });
   });
 
   it('焦点与结构分开：移动焦点不产生任何结构增量', () => {
@@ -384,44 +359,39 @@ describe('焦点帧', () => {
 
     // 焦点从 w-1 挪到 w-2，树一个字节没动——捆在一起就得为此发一帧空增量。
     expect(isEmptyWorkDelta(diffWorkItemViews(tree, tree))).toBe(true);
-    expect(workFocusEvent('w-2')).toEqual({ type: 'work.focus', id: 'w-2' });
+    expect(workFocusEvent('w-2')).toEqual({ type: WORK_FOCUS_EVENT, id: 'w-2' });
   });
 });
 
-describe('属次版本增补 · 老端安全降级', () => {
-  it('老端把增量帧当未知类型接住，载荷原样保留、转发回去逐字节一致', () => {
-    const payload = {
-      type: 'work.delta',
-      changed: [item({ status: 'done' })],
-    };
-    const escaped = unknownAgentEvent('work.delta', payload);
+describe('内核不认识工作项帧 · 经逃生舱原样转发', () => {
+  it('增量帧的载荷原样保留、转发回去逐字节一致', () => {
+    const payload = workDeltaEvent({ changed: [item({ status: 'done' })] });
 
-    expect(isUnknownAgentEvent(escaped)).toBe(true);
-    expect(encodeFrame({ ...head, kind: 'event', event: escaped })).toBe(
-      line({ ...head, kind: 'event', event: payload }),
-    );
+    expect(encodeFrame(frameOf(payload))).toBe(line({ ...head, kind: 'event', event: payload }));
   });
 
   it('焦点帧同样经逃生舱原样转发', () => {
-    const payload = { type: 'work.focus', id: 'w-3' };
+    const payload = workFocusEvent('w-3');
 
-    expect(
-      encodeFrame({ ...head, kind: 'event', event: unknownAgentEvent('work.focus', payload) }),
-    ).toBe(line({ ...head, kind: 'event', event: payload }));
+    expect(encodeFrame(frameOf(payload))).toBe(line({ ...head, kind: 'event', event: payload }));
   });
 
-  it('增补没给解码器加任何新的必填校验：字段残缺的两个新帧照收不误', () => {
+  it('解码器不替工作项帧做任何必填校验：字段残缺或带未知字段的帧照收不误', () => {
     const wires = [
-      line({ ...head, kind: 'event', event: { type: 'work.delta' } }),
-      line({ ...head, kind: 'event', event: { type: 'work.focus' } }),
+      line({ ...head, kind: 'event', event: { type: WORK_DELTA_EVENT } }),
+      line({ ...head, kind: 'event', event: { type: WORK_FOCUS_EVENT } }),
       // 连"变更里塞了本端不认识的字段"也不该拒——未知字段一律忽略。
       line({
         ...head,
         kind: 'event',
-        event: { type: 'work.delta', changed: [{ id: 'w-1', hunch: true }] },
+        event: { type: WORK_DELTA_EVENT, changed: [{ id: 'w-1', hunch: true }] },
       }),
     ];
 
-    expect(wires.map((wire) => decodeServerFrame(wire).ok)).toEqual([true, true, true]);
+    expect(wires.map((wire) => eventOf(wire))).toEqual([
+      { type: WORK_DELTA_EVENT },
+      { type: WORK_FOCUS_EVENT },
+      { type: WORK_DELTA_EVENT, changed: [{ id: 'w-1', hunch: true }] },
+    ]);
   });
 });

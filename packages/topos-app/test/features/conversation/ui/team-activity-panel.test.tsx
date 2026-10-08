@@ -22,7 +22,10 @@ import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { SummonPort } from '@/features/launchpad/application/use-summon.js';
 import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
-import type { ServerFrame, WorkItemView } from '@topos/core/protocol';
+import type { ServerFrame } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 const WIDE_VIEWPORT = 1600;
 const NARROW_VIEWPORT = 800;
@@ -1015,7 +1018,7 @@ describe('选中项详情', () => {
  * 渲染（它内部就是 `TaskListCard` / `TeamBoard`），面板吃同一棵树。
  */
 describe('点一下滚到转录对应行', () => {
-  function frameOf(seq: number, event: Record<string, unknown>): ServerFrame {
+  function frameOf(seq: number, event: object): ServerFrame {
     return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never as ServerFrame;
   }
 
@@ -1024,7 +1027,10 @@ describe('点一下滚到转录对应行', () => {
     tree: readonly WorkItemView[],
     started: readonly { member: string; workItemId: string }[] = [],
   ) {
-    let state = applyFrame(emptyTranscript(), frameOf(1, { type: 'work.delta', added: tree }));
+    let state = applyFrame(
+      emptyTranscript(),
+      frameOf(1, unknownAgentEvent(WORK_DELTA_EVENT, { type: WORK_DELTA_EVENT, added: tree })),
+    );
     started.forEach((one, index) => {
       state = applyFrame(
         state,

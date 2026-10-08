@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 import { activeDockViewOf } from '@/features/conversation/model/activity/active-dock.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ASSIGNEE_LABELS, PROCESS_KIND_LABELS } from '@/shared/lib/process-names.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { WorkItemView } from '@topos/plugin-work/wire';
 
 function rowOf(overrides: Partial<GuiRow> & Pick<GuiRow, 'id' | 'kind'>): GuiRow {
   return { seq: 1, frozen: false, status: 'running', ...overrides };

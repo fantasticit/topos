@@ -6,8 +6,8 @@
  * "被删除"、新增与变更为何分开）属于**线上契约**——每个消费者自己写一份 diff/apply，
  * 那份语义就会有几份互不相同的解释。
  */
-import type { WorkDeltaEvent, WorkItemId, WorkItemView } from './work.js';
-import { workDeltaEvent } from './work.js';
+import type { WorkDeltaEvent, WorkItemId, WorkItemView } from './view.js';
+import { workDeltaEvent } from './view.js';
 
 /** 受阻视图的相等判定。两侧都没有也算相等——"没卡住"是一个状态，不是缺数据。 */
 function sameBlocked(a: WorkItemView['blocked'], b: WorkItemView['blocked']): boolean {
@@ -63,7 +63,7 @@ function sameDependsOn(a: WorkItemView['dependsOn'], b: WorkItemView['dependsOn'
  *
  * 用 `JSON.stringify` 对比看着省事，但它的结论取决于键的插入顺序——同一份内容
  * 换个组装顺序就会被判成"变了"，于是每步都发一帧假增量。逐字段的代价是新增字段时
- * 必须记得改这里，那条风险由 `test/protocol/work-events.test.ts` 的字段覆盖面自检钉住。
+ * 必须记得改这里，那条风险由 `test/wire/work-events.test.ts` 的字段覆盖面自检钉住。
  */
 function sameWorkItemView(a: WorkItemView, b: WorkItemView): boolean {
   return (

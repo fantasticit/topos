@@ -18,6 +18,8 @@ import { launchpadEntries } from '@/features/launchpad/model/launchpad-asset.js'
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { buildPayload, resolveSlash } from '@/shared/lib/slash.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 function frame(partial: object): ServerFrame {
   return {
@@ -429,8 +431,8 @@ describe('转录', () => {
       frame({
         kind: 'event',
         seq: 1,
-        event: {
-          type: 'work.delta',
+        event: unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
           added: [
             {
               id: 't1',
@@ -440,7 +442,7 @@ describe('转录', () => {
               assignee: 'self',
             },
           ],
-        },
+        }),
       }),
     );
     state = applyFrame(

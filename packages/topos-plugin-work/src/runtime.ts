@@ -37,7 +37,6 @@ import {
   type PluginRunAttachmentContext,
   type PluginRunContribution,
 } from '@topos/plugin-node-api';
-import { workFocusEvent } from '@topos/core/protocol';
 import {
   RUN_INTERCEPTOR_ORDERS,
   type AgentExtension,
@@ -54,6 +53,7 @@ import type { StalledWorkDispatch, WorkExecutorAccess } from './executors.js';
 import { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
 import { createJobManager, type JobManager } from './job.js';
 import { workRootOf } from './path.js';
+import { workFrame } from './frames.js';
 import { publishingWorkStore } from './publish.js';
 import { reclaimOrphanWork } from './reclaim.js';
 import { createWorkSettler } from './settle.js';
@@ -68,9 +68,9 @@ import type { WorkAssigneeContribution, WorkOperationGate } from './tools.js';
 import { WORK_NAMESPACE } from './types.js';
 import type { WorkId, WorkItem, WorkStore } from './types.js';
 import { injectWorkView } from './view.js';
-
-/** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
-export const WORK_PLUGIN_ID = '@topos/plugin-work';
+// 本包的 id 取自线上契约那一份：提示词目录的来源标识与事件类型用的是同一个字符串。
+import { WORK_PLUGIN_ID } from './wire/events.js';
+import { workFocusEvent } from './wire/view.js';
 
 /** 标准插件目录为本包合成的能力标志；两节提示词共享同一个开关。 */
 export const WORK_CATALOG_PROMPT_FLAG = pluginPromptFlag(WORK_PLUGIN_ID);
@@ -622,7 +622,7 @@ function attachWorkInjection({ run, config }: RunInterceptorContext): Disposer |
        */
       if (view.focusId !== lastFocus) {
         lastFocus = view.focusId;
-        config.events?.(workFocusEvent(lastFocus));
+        config.events?.(workFrame(workFocusEvent(lastFocus)));
       }
     } catch (error) {
       config.events?.({

@@ -26,12 +26,13 @@ import { emptyLive, reduceLive, type LiveState } from '@/app/composition/live-st
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { REPLAY_NOTICE_CODES, type ServerFrame } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 afterEach(cleanup);
 
 const SESSION = 's1';
 
-function frame(runId: string, seq: number, event: Record<string, unknown>): ServerFrame {
+function frame(runId: string, seq: number, event: object): ServerFrame {
   return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
@@ -117,7 +118,7 @@ describe('上一轮的迟到帧', () => {
   it('上一轮的人新建的工作项，归上一轮的清单，不在新一轮里冒出来', () => {
     let live = feed(emptyLive(), [
       frame('r1', 1, {
-        type: 'work.delta',
+        type: WORK_DELTA_EVENT,
         added: [{ id: 'w1', title: '查资料', status: 'in_progress' }],
       }),
     ]);
@@ -125,7 +126,7 @@ describe('上一轮的迟到帧', () => {
     live = feed(live, [
       frame('r2', 1, { type: 'message.delta', channel: 'answer', text: '好' }),
       frame('r1', 2, {
-        type: 'work.delta',
+        type: WORK_DELTA_EVENT,
         added: [{ id: 'w2', title: '核对引文', status: 'pending' }],
       }),
     ]);
@@ -225,7 +226,7 @@ describe('工作项的基线帧', () => {
     // 全新会话的第一轮：树上早就有跨会话的项，那是**状态**，不是这一轮发生的事。
     const live = feed(emptyLive(), [
       frame('r1', 1, { type: 'message.delta', channel: 'answer', text: '开工' }),
-      frame('r1', 2, { type: 'work.delta', reset: true, added: [item()] }),
+      frame('r1', 2, { type: WORK_DELTA_EVENT, reset: true, added: [item()] }),
     ]);
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
@@ -235,9 +236,9 @@ describe('工作项的基线帧', () => {
 
   it('这一轮真的建出来的项照旧上屏——基线不建行不等于任务列表消失', () => {
     const live = feed(emptyLive(), [
-      frame('r1', 1, { type: 'work.delta', reset: true, added: [item()] }),
+      frame('r1', 1, { type: WORK_DELTA_EVENT, reset: true, added: [item()] }),
       frame('r1', 2, {
-        type: 'work.delta',
+        type: WORK_DELTA_EVENT,
         added: [{ id: 'w-new', title: '这一轮的活', status: 'pending' }],
       }),
     ]);

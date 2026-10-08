@@ -14,8 +14,10 @@ import {
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
-function frame(seq: number, event: Record<string, unknown>): ServerFrame {
+function frame(seq: number, event: object): ServerFrame {
   return { v: 2, runId: 'r', seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
 }
 
@@ -27,18 +29,21 @@ describe('工具行摘要接到转录', () => {
   it('推进任务的摘要是标题与中文状态，不是模型起的标识', () => {
     let state = applyFrame(
       emptyTranscript(),
-      frame(1, {
-        type: 'work.delta',
-        added: [
-          {
-            id: 'cmsk-research',
-            title: '招商蛇口深度调研',
-            status: 'pending',
-            scope: 'session',
-            assignee: 'self',
-          },
-        ],
-      }),
+      frame(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [
+            {
+              id: 'cmsk-research',
+              title: '招商蛇口深度调研',
+              status: 'pending',
+              scope: 'session',
+              assignee: 'self',
+            },
+          ],
+        }),
+      ),
     );
     state = applyFrame(
       state,

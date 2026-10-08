@@ -25,6 +25,8 @@ import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
 import { PREVIEW_PETS } from './preview-pets.js';
 import { createPreviewPluginFixture } from './preview-plugin-dispatch.js';
 import { withInspectorSections } from './inspector-section-preview.js';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 /**
  * **整壳预览**：用假数据把真实的 `App` 跑起来（侧栏、顶栏、转录、输入区、设置、
@@ -59,7 +61,7 @@ const CONTEXT_USAGE = {
 /** `?team=1`：这一段带着一个团，右侧换成团队活动面板。 */
 const TEAM_MODE = new URLSearchParams(location.search).get('team') === '1';
 
-function frame(seq: number, event: Record<string, unknown>): ServerFrame {
+function frame(seq: number, event: object): ServerFrame {
   return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
 }
 
@@ -86,21 +88,29 @@ function transcript(): TranscriptState {
       expert: 'researcher',
       task: '查清 antd 6 的 Alert 认哪个属性',
     }),
-    frame(7, {
-      type: 'work.delta',
-      added: [
-        { id: 'w1', title: '把各类行的渲染路径列成矩阵', status: 'in_progress', assignee: 'self' },
-        { id: 'w2', title: '夜里跑一遍完整 e2e', status: 'in_progress', assignee: 'job' },
-        {
-          id: 'w3',
-          title: '确认要不要补 replay 接线',
-          status: 'blocked',
-          assignee: 'user',
-          blocked: { kind: 'awaiting-user' },
-        },
-        { id: 'w4', title: '读一遍投影分支', status: 'done', assignee: 'self' },
-      ],
-    }),
+    frame(
+      7,
+      unknownAgentEvent(WORK_DELTA_EVENT, {
+        type: WORK_DELTA_EVENT,
+        added: [
+          {
+            id: 'w1',
+            title: '把各类行的渲染路径列成矩阵',
+            status: 'in_progress',
+            assignee: 'self',
+          },
+          { id: 'w2', title: '夜里跑一遍完整 e2e', status: 'in_progress', assignee: 'job' },
+          {
+            id: 'w3',
+            title: '确认要不要补 replay 接线',
+            status: 'blocked',
+            assignee: 'user',
+            blocked: { kind: 'awaiting-user' },
+          },
+          { id: 'w4', title: '读一遍投影分支', status: 'done', assignee: 'self' },
+        ],
+      }),
+    ),
     frame(8, { type: 'message.delta', text: '\n\n结论在上面那张表里。', channel: 'answer' }),
     /*
      * **三件产物：两份不同类型的文件、一张图。**
@@ -175,15 +185,18 @@ const TEAM_LISTING = {
 function teamTranscript(): TranscriptState {
   const frames: readonly ServerFrame[] = [
     frame(1, { type: 'message.delta', text: MARKDOWN_BODY.slice(0, 900), channel: 'answer' }),
-    frame(2, {
-      type: 'work.delta',
-      reset: true,
-      added: [
-        { id: 't1', title: '梳理本周宏观数据', status: 'done', assignee: { ref: 'macro' } },
-        { id: 't2', title: '解读今日盘面', status: 'in_progress', assignee: { ref: 'market' } },
-        { id: 't3', title: '筛选重点个股', status: 'todo', assignee: { ref: 'single' } },
-      ],
-    }),
+    frame(
+      2,
+      unknownAgentEvent(WORK_DELTA_EVENT, {
+        type: WORK_DELTA_EVENT,
+        reset: true,
+        added: [
+          { id: 't1', title: '梳理本周宏观数据', status: 'done', assignee: { ref: 'macro' } },
+          { id: 't2', title: '解读今日盘面', status: 'in_progress', assignee: { ref: 'market' } },
+          { id: 't3', title: '筛选重点个股', status: 'todo', assignee: { ref: 'single' } },
+        ],
+      }),
+    ),
     frame(3, { type: 'message.delta', text: '\n\n上面三项已经分派下去。', channel: 'answer' }),
   ];
   return frames.reduce(applyFrame, emptyTranscript());

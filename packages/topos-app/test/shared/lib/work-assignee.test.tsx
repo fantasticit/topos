@@ -22,6 +22,8 @@ import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard
 import { assigneeToneOf } from '@/shared/lib/agent-identity.js';
 import { assigneeLabelOf, processState } from '@/shared/lib/process-names.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
 afterEach(cleanup);
 
@@ -32,7 +34,7 @@ function workFrame(items: readonly Record<string, unknown>[]): ServerFrame {
     seq: 1,
     ts: 1,
     kind: 'event',
-    event: { type: 'work.delta', added: items },
+    event: unknownAgentEvent(WORK_DELTA_EVENT, { type: WORK_DELTA_EVENT, added: items }),
   } as never;
 }
 

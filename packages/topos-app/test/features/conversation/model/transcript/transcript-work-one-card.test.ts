@@ -24,8 +24,10 @@ import {
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { unknownAgentEvent } from '@topos/core/protocol';
+import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
-function event(seq: number, body: Record<string, unknown>): ServerFrame {
+function event(seq: number, body: object): ServerFrame {
   return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
@@ -50,7 +52,13 @@ function memberItem(status: string): Record<string, unknown> {
  * （两个来源本来就不同步，这正是屏幕上两张卡说法打架的那一幕）。
  */
 const MEMBER_RUN: readonly ServerFrame[] = [
-  event(1, { type: 'work.delta', added: [memberItem('in_progress')] }),
+  event(
+    1,
+    unknownAgentEvent(WORK_DELTA_EVENT, {
+      type: WORK_DELTA_EVENT,
+      added: [memberItem('in_progress')],
+    }),
+  ),
   event(2, {
     type: 'member.started',
     member: '阿岚',
@@ -98,10 +106,13 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
 
   it('裸值 `member`（改造前落盘的老项）同样不另建任务行', () => {
     const rows = feed([
-      event(1, {
-        type: 'work.delta',
-        added: [{ ...memberItem('in_progress'), assignee: 'member' }],
-      }),
+      event(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [{ ...memberItem('in_progress'), assignee: 'member' }],
+        }),
+      ),
       event(2, {
         type: 'member.started',
         member: '阿岚',
@@ -116,13 +127,16 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
 
   it('子代理项两套键都不另建任务行——子代理卡代表它', () => {
     const rows = feed([
-      event(1, {
-        type: 'work.delta',
-        added: [
-          { id: 'sa1', title: '查端点定价', status: 'in_progress', assignee: 'topos.subagent' },
-          { id: 'sa2', title: '复核数据来源', status: 'in_progress', assignee: 'subagent' },
-        ],
-      }),
+      event(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [
+            { id: 'sa1', title: '查端点定价', status: 'in_progress', assignee: 'topos.subagent' },
+            { id: 'sa2', title: '复核数据来源', status: 'in_progress', assignee: 'subagent' },
+          ],
+        }),
+      ),
       event(2, { type: 'subagent.started', id: 'sa1', expert: 'researcher', task: '查端点定价' }),
       event(3, { type: 'subagent.started', id: 'sa2', expert: 'auditor', task: '复核数据来源' }),
     ]);
@@ -138,12 +152,15 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
   it('卡已经在了，后到的工作项帧不再另建任务行', () => {
     const rows = feed([
       event(1, { type: 'subagent.started', id: 'sa1', expert: 'researcher', task: '查端点定价' }),
-      event(2, {
-        type: 'work.delta',
-        added: [
-          { id: 'sa1', title: '查端点定价', status: 'in_progress', assignee: 'topos.subagent' },
-        ],
-      }),
+      event(
+        2,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [
+            { id: 'sa1', title: '查端点定价', status: 'in_progress', assignee: 'topos.subagent' },
+          ],
+        }),
+      ),
     ]);
 
     expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
@@ -172,10 +189,13 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
         expert: 'researcher',
         task: '把协议闸门核一遍',
       }),
-      event(2, {
-        type: 'work.delta',
-        added: [{ ...memberItem('in_progress'), assignee: 'member' }],
-      }),
+      event(
+        2,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [{ ...memberItem('in_progress'), assignee: 'member' }],
+        }),
+      ),
     ]);
 
     expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
@@ -184,10 +204,15 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
   it('裸值 `subagent`：卡先到时，后到的工作项帧不另建任务行', () => {
     const rows = feed([
       event(1, { type: 'subagent.started', id: 'sa2', expert: 'auditor', task: '复核数据来源' }),
-      event(2, {
-        type: 'work.delta',
-        added: [{ id: 'sa2', title: '复核数据来源', status: 'in_progress', assignee: 'subagent' }],
-      }),
+      event(
+        2,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [
+            { id: 'sa2', title: '复核数据来源', status: 'in_progress', assignee: 'subagent' },
+          ],
+        }),
+      ),
     ]);
 
     expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
@@ -200,15 +225,18 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
    */
   it('self / job / user 与没有执行者的项照旧各有自己的任务行', () => {
     const rows = feed([
-      event(1, {
-        type: 'work.delta',
-        added: [
-          { id: 'w1', title: '记一笔', status: 'in_progress', assignee: 'self' },
-          { id: 'w2', title: '跑构建', status: 'in_progress', assignee: 'job' },
-          { id: 'w3', title: '等你点头', status: 'blocked', assignee: 'user' },
-          { id: 'w4', title: '老项没写执行者', status: 'in_progress' },
-        ],
-      }),
+      event(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [
+            { id: 'w1', title: '记一笔', status: 'in_progress', assignee: 'self' },
+            { id: 'w2', title: '跑构建', status: 'in_progress', assignee: 'job' },
+            { id: 'w3', title: '等你点头', status: 'blocked', assignee: 'user' },
+            { id: 'w4', title: '老项没写执行者', status: 'in_progress' },
+          ],
+        }),
+      ),
     ]);
 
     expect(rows.filter((row) => row.kind === 'task').map((row) => row.id)).toEqual([
@@ -232,11 +260,20 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
         expert: 'researcher',
         task: '把协议闸门核一遍',
       }),
-      event(2, {
-        type: 'work.delta',
-        added: [{ id: 'wi-9f3c21', title: '把协议闸门核一遍', status: 'todo', assignee: 'self' }],
-      }),
-      event(3, { type: 'work.delta', changed: [memberItem('in_progress')] }),
+      event(
+        2,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [{ id: 'wi-9f3c21', title: '把协议闸门核一遍', status: 'todo', assignee: 'self' }],
+        }),
+      ),
+      event(
+        3,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          changed: [memberItem('in_progress')],
+        }),
+      ),
     ]);
 
     expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
@@ -269,13 +306,29 @@ describe('自己的卡还没到时，这一项仍然由任务行代表', () => {
   }
 
   it('卡在依赖上的成员项有一行，不是零行', () => {
-    const rows = feed([event(1, { type: 'work.delta', added: [blockedMemberItem()] })]);
+    const rows = feed([
+      event(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [blockedMemberItem()],
+        }),
+      ),
+    ]);
 
     expect(rows.map((row) => [row.kind, row.id])).toEqual([['task', 'task-wi-blocked']]);
   });
 
   it('那一行带着受阻的判据，用户看得出它为什么不动、在等谁', () => {
-    const rows = feed([event(1, { type: 'work.delta', added: [blockedMemberItem()] })]);
+    const rows = feed([
+      event(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [blockedMemberItem()],
+        }),
+      ),
+    ]);
 
     expect([rows[0]?.status, rows[0]?.blockedKind, rows[0]?.blockedRef]).toEqual([
       'blocked',
@@ -292,11 +345,20 @@ describe('自己的卡还没到时，这一项仍然由任务行代表', () => {
    */
   it('同一项再来一帧不会把已经建出来的那一行反噬掉', () => {
     const rows = feed([
-      event(1, { type: 'work.delta', added: [blockedMemberItem()] }),
-      event(2, {
-        type: 'work.delta',
-        changed: [{ ...blockedMemberItem(), title: '撰写第二稿（改）' }],
-      }),
+      event(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [blockedMemberItem()],
+        }),
+      ),
+      event(
+        2,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          changed: [{ ...blockedMemberItem(), title: '撰写第二稿（改）' }],
+        }),
+      ),
     ]);
 
     expect(rows.map((row) => [row.id, row.preview])).toEqual([
@@ -306,10 +368,13 @@ describe('自己的卡还没到时，这一项仍然由任务行代表', () => {
 
   it('子代理那一档同理——起手帧没来之前，它不许从记录里消失', () => {
     const rows = feed([
-      event(1, {
-        type: 'work.delta',
-        added: [{ id: 'sa9', title: '查端点定价', status: 'todo', assignee: 'topos.subagent' }],
-      }),
+      event(
+        1,
+        unknownAgentEvent(WORK_DELTA_EVENT, {
+          type: WORK_DELTA_EVENT,
+          added: [{ id: 'sa9', title: '查端点定价', status: 'todo', assignee: 'topos.subagent' }],
+        }),
+      ),
     ]);
 
     expect(rows.map((row) => row.id)).toEqual(['task-sa9']);
