@@ -859,6 +859,14 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 10.6 S1 模型绑定密钥隔离：删除共享 legacy `resolve` 与差集判定，image-understanding 改
       owner-bound（0.5–1 亿）。
 - [ ] 10.7 G 共享通用原语前置片（合并设计见 `diagnostics/hardcut-g-shared-primitives.md`，3–5 亿）。
+  - [x] 10.7.1 G1（不含 U3 `dataDir`）：U1 插件事件命名——contract `pluginEventType` /
+        `parsePluginEventType` / `PLUGIN_EVENT_TYPE_PREFIX`（`plugin.<pluginKeyOf(id)>.<local>`，local
+        `[a-z0-9-]{1,48}`，解析拒非规范键，可逆无碰撞）+ core/protocol `PLUGIN_EVENT_PREFIX` /
+        `isPluginEventType`（只判形状），验收包断言两份前缀一致；U2 拦截器座次键改为阶段名
+        （`output-observe` … `post-step`），九个数字一律不动，五个 owner 一次改完，验收包固定全部官方
+        插件激活后的 `(id, order)` 展开序列（改名前跑出基线、改名后逐项一致），core 新增座次表领域中性
+        门禁；plugin-context 去掉对 plugin-memory 的 devDependency，跨插件用例迁入验收包。
+  - [ ] 10.7.2 G1 余项 U3 `dataDir`（含 Memory 四处调用与路径逐字节等价回归）：等 B1 合入后另做。
 - [ ] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
@@ -875,6 +883,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 ### 已知口子（§10）
 
+- **U1 插件事件命名原语暂无生产调用者**（G1 引入）：`pluginEventType` / `parsePluginEventType` /
+  `isPluginEventType` 只有用例与验收一致性断言；首个 Wire 是 C 各片把仍在写入的领域事件迁成扩展事件，
+  以及 G2/G4 的 owner 解析。`extensionEventType` 是否删除仍归 D1。
+- **运行级拦截器（agent extension 交出的那几条）不在验收包的座次展开快照里**：它们随派生运行装配，
+  静态生成拿不到；座位由公示表数字集合断言与各 owner 自己的用例（如 subagent 的
+  `agent-extension-wiring.test.ts`）守着。
 - **插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级
   说出来的出口，随 `kernel-plugins.ts` 删除；新轨 `plugin-runtime/src/activation.ts` 的守卫降级是静默的。
   bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。

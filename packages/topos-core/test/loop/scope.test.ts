@@ -216,11 +216,17 @@ const PLUGIN_ENTRY_EXPORTS = [
 ];
 
 /**
- * 五项能力全部落地之后，沾边的导出里**不是机器**的就剩这两个：一份词汇表、
- * 一个数值区间。它们不在上面那份名单里单独列举，因为本用例对它们的断言更强——
- * 不只"报备过"，还要逐字钉住取值（见用例末尾）。
+ * 五项能力全部落地之后，沾边的导出里**不是机器**的就剩这几个：一份词汇表、
+ * 一个数值区间、插件事件命名空间的前缀常量与它的形状判据（G1/U1，经
+ * `@topos/core/protocol` 转出、纯字符串判定、不装载任何东西）。它们不在上面那份名单里
+ * 单独列举，因为本用例对它们的断言更强——不只"报备过"，还要逐字钉住取值（见用例末尾）。
  */
-const NOT_MACHINERY_EXPORTS = ['MEMORY_SCOPES', 'PLUGIN_ORDER_RANGE'];
+const NOT_MACHINERY_EXPORTS = [
+  'MEMORY_SCOPES',
+  'PLUGIN_EVENT_PREFIX',
+  'PLUGIN_ORDER_RANGE',
+  'isPluginEventType',
+];
 
 /**
  * 包入口里合法的压缩相关导出：**一个都没有**。
@@ -498,6 +504,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     // 「作用域四级：用户 / 工作区 / 会话 / 运行」，落地时据此补上了 `run`。
     // 顺序是从窄到宽，与 P1 留下的那三个一致——注入时越窄的越靠后，冲突时后说的赢。
     expect([...entry.MEMORY_SCOPES]).toEqual(['run', 'session', 'workspace', 'user']);
+    expect(entry.PLUGIN_EVENT_PREFIX).toBe('plugin.');
     expect(entry.PLUGIN_ORDER_RANGE).toEqual({ min: 50, max: 89 });
     expect(typeof entry.PLUGIN_ORDER_RANGE).not.toBe('function');
   });
