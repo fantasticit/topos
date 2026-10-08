@@ -135,17 +135,17 @@ describe('拦截器按显式 order 展开', () => {
      * 这条跳闸就会钉住一个**不存在的**不变量：哪天把提醒挪到 order 80（完全合法）会
      * 无理由地红。它真实存在的那条约束断在本用例末尾（必须排在三条注入之后）。
      */
-    const injections = ['work-injection', 'memory-injection', 'subagent-inbox'] as const;
+    const injections = ['inject-early', 'inject', 'inject-late'] as const;
 
     for (const injection of injections) {
       // 估算报的是"这一步即将发出去的历史有多大"，因此必须看得到本步的注入。
       expect(RUN_INTERCEPTOR_ORDERS[injection]).toBeLessThan(
-        RUN_INTERCEPTOR_ORDERS['context-pressure'],
+        RUN_INTERCEPTOR_ORDERS['request-observe'],
       );
       // 压缩反过来：它遮蔽历史，而注入的幂等判据是"这一行现在还看得见吗"。
       // 排在注入之后的话，一条刚判定"还看得见所以不重发"的记忆会被它当场遮蔽掉，
       // 这一步发给模型的历史里就没有它了。
-      expect(RUN_INTERCEPTOR_ORDERS['context-compaction']).toBeLessThan(
+      expect(RUN_INTERCEPTOR_ORDERS['history-rewrite']).toBeLessThan(
         RUN_INTERCEPTOR_ORDERS[injection],
       );
     }
@@ -180,7 +180,7 @@ describe('拦截器按显式 order 展开', () => {
      * 55→15 与 55→65 都红 0 条，而 55→15 会让提醒投影到工作项与记忆注入之前，
      * 再也不贴着用户消息，也就是把整条改动的意义抽掉。
      */
-    for (const injection of ['work-injection', 'memory-injection', 'subagent-inbox'] as const) {
+    for (const injection of injections) {
       expect(RUN_INTERCEPTOR_ORDERS['language-reminder']).toBeGreaterThan(
         RUN_INTERCEPTOR_ORDERS[injection],
       );
@@ -191,7 +191,7 @@ describe('拦截器按显式 order 展开', () => {
    * **整张表都必须留在插件区间之下。**
    *
    * 此前没有任何断言：独立评审实测把 `language-reminder` 改成 150 红 0 条，而那会让
-   * `kernel-plugin-contrib.ts` 拒插件时那句错误信息（「插件拦截器必须让出 order < 100
+   * `interceptors.ts` 拒插件时那句错误信息（「插件拦截器必须让出 order < 100
    * 给内置那几条」）当场变成假话——插件被拒的理由是"那一段留给内置"，而内置自己跑进了
    * 插件那一段。
    *
@@ -221,8 +221,8 @@ describe('拦截器按显式 order 展开', () => {
 // 断言拿 `-1` 去比，永远红；改成"有就比、没有就算了"则永远绿。两种写法都不再守着
 // 任何东西。
 //
-// 座次这一半（压缩 < 三条注入 < 估算）仍由上面第一节那条 order 断言、以及跨包的
-// `packages/topos-plugin-context/test/interceptor-seating.test.ts` 守着。
+// 座次这一半（改写历史 < 三个注入座位 < 估算请求）仍由上面第一节那条 order 断言、以及
+// 全部官方插件一起激活的 `packages/topos-plugin-acceptance/test/catalog/interceptor-seating.test.ts` 守着。
 
 // ── 三、撤销：跑完就摘，一个都不许留在总线上 ──────────────────────────────
 
@@ -274,7 +274,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
   it('内置八条不受这道闸约束——不传 origin（缺省即核心）时，order 落在 10–70 也照常注册', () => {
     const entry = {
       id: 'topos-test.builtin-like',
-      order: RUN_INTERCEPTOR_ORDERS['context-compaction'],
+      order: RUN_INTERCEPTOR_ORDERS['history-rewrite'],
       attach: () => createDisposer(() => undefined),
     };
 
@@ -285,7 +285,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
   it('内置八条不受这道闸约束——显式传 core 来源，order 落在 10–70 也照常注册', () => {
     const entry = {
       id: 'topos-test.builtin-explicit-core',
-      order: RUN_INTERCEPTOR_ORDERS['output-collector'],
+      order: RUN_INTERCEPTOR_ORDERS['output-observe'],
       attach: () => createDisposer(() => undefined),
     };
 

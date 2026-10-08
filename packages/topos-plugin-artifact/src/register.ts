@@ -153,6 +153,6 @@ export const ARTIFACT_RUN_INTERCEPTOR = Object.freeze({
    * 座位仍取自 core 那张**公示表**。相对次序不是本包一家的事：收录器排在最外层
    * （`await next()` 之后才扫），看到的必须是这一轮**所有**拦截器跑完之后的目录状态。
    */
-  order: RUN_INTERCEPTOR_ORDERS['output-collector'],
+  order: RUN_INTERCEPTOR_ORDERS['output-observe'],
   attach: attachOutputCollector,
 });

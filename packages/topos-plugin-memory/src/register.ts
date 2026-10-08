@@ -95,12 +95,12 @@ function attachOrganizer({ run, config }: RunInterceptorContext): Disposer | und
 export const MEMORY_RUN_INTERCEPTORS = Object.freeze([
   Object.freeze({
     id: 'memory-injection',
-    order: RUN_INTERCEPTOR_ORDERS['memory-injection'],
+    order: RUN_INTERCEPTOR_ORDERS.inject,
     attach: attachMemoryInject,
   }),
   Object.freeze({
     id: 'memory-organizer',
-    order: RUN_INTERCEPTOR_ORDERS['memory-organizer'],
+    order: RUN_INTERCEPTOR_ORDERS['post-step'],
     attach: attachOrganizer,
   }),
 ]);

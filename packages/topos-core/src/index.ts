@@ -463,18 +463,9 @@ export { createBackgroundProcesses } from './tools/index.js';
 
 // ── 插件：三方扩展 ────────────────────────────────────────────────────────
 /**
- * `plugin/index.ts` 是精挑清单。**转出的是清单解析与策略推导**，
- * 接的全是已装配好的接缝（`ProcessRunner`），自己不碰任何实现。
+ * `plugin/index.ts` 只剩插件标识与声明错误（旧 `toposKernel` 轨已按 design §23.1 删除）。
  */
 export * from './plugin/index.js';
-
-/*
- * 内核路的 Node 侧（发现 / 内容摘要 / 授信账本落盘）**刻意不在这里转出**：
- * `createNodePluginTrustStore` 是一个具体实现的工厂，转出它就等于在包外开了第二个
- * 装配点——`test/composition/seam-construction.test.ts` 那条跳闸正是为此存在，
- * 而它当场逮住了本轮第一版。宿主要的那一个是组合根的 `bootKernelPlugins`，
- * 随 `composition/index.js` 一起出去。
- */
 
 // ── 专家：一组能力的命名组合 ──────────────────────────────────────────────
 /**

@@ -1,4 +1,11 @@
 export { pluginIdOf, pluginKeyOf } from './identity.js';
+export {
+  PLUGIN_EVENT_TYPE_PREFIX,
+  parsePluginEventType,
+  pluginEventType,
+  type ParsedPluginEventType,
+  type PluginEventType,
+} from './event-type.js';
 export { parseToposPluginManifest } from './manifest.js';
 export { parseProcessPermissionsV1 } from './process-capability.js';
 export { parsePluginMigrationDeclaration } from './migration-declaration.js';

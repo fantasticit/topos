@@ -26,10 +26,7 @@
       "@topos/core": ["../topos-core/src/index.ts"],
       "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
       "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
-      "@work/*": ["../topos-plugin-work/src/*"],
-      // 座次表那条跨包不变量的用例要它，只在 test/ 里出现。
-      "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"],
-      "@memory/*": ["../topos-plugin-memory/src/*"]
+      "@work/*": ["../topos-plugin-work/src/*"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

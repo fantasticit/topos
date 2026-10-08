@@ -220,7 +220,7 @@ describe('目录来源必须显式声明', () => {
 /**
  * **前缀闸从前只装在 `register()` 上，而三方插件递的是一个目录。**
  *
- * `KernelPluginRegistry.addPromptDirectory` 收的是目录，目录里的节走
+ * 插件递的是目录，目录里的节走
  * `loadDirectory → loadPromptSections`，那条路上一节都不经过注册表。于是"插件节 id
  * 必须带前缀"这条规矩，恰好一条都没落在三方唯一在用的那条路上。
  *

@@ -176,21 +176,19 @@ const SUBAGENT_ENTRY_EXPORTS = [
  * 那是本次改造的**验收判据**：proposal 写得很清楚，「拆完 core 的 `index.ts`
  * 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
  *
- * **内核级插件加载与 D7 授信门禁留在 core**，因此它们仍在这里报备：装载插件是
- * 运行时本身的能力，不是某一块可外置的业务。
+ * 插件沾边的导出仍在这里逐项报备。旧 `toposKernel` 加载与 D7 授信轨已按
+ * design §23.1 从 core 删除，名单随之缩到只剩声明错误、提示词标志与专家叠加。
  *
  * **这份名单缩过一次**：沙箱插件那一路（`PLUGIN_CAPABILITIES` / `PLUGIN_CONTRIBUTIONS` /
  * `PLUGIN_ACTIVATIONS` / `PLUGIN_STATUSES` / `PLUGIN_MANIFEST_FIELD` /
  * `parsePluginManifest` / `auditPluginManifest` / `pluginPolicyOf` / `pluginEntryArgv` /
  * `callPluginTool` / `createPluginTools`，十一个）随「只有一种插件」的裁决整条退役。
+ * 第二次缩是旧 `toposKernel` 轨（`bootKernelPlugins` / `loadKernelPlugins` / 授信账本
+ * 一族，十二个）随 design §23.1 删除。
  * 这份名单只许缩不许长——长了就是 core 又往公开面上加了一样东西。
  */
 const PLUGIN_ENTRY_EXPORTS = [
   'PLUGIN_ERROR_CODES',
-  'PLUGIN_KERNEL_MANIFEST_FIELD',
-  'PLUGIN_NOTICE_CODES',
-  'PLUGIN_TRUST_LEDGER_FILE',
-  'PLUGIN_TRUST_LEDGER_VERSION',
   'PluginError',
 
   /*
@@ -208,7 +206,6 @@ const PLUGIN_ENTRY_EXPORTS = [
    */
 
   'pluginPromptFlag',
-  'bootKernelPlugins',
   /*
    * 把插件贡献的专家叠进那条叠加链（工作区 > 用户级 > 包自带 > 插件）。
    * **必须转出**：叠加发生在两个组合根里，而叠加顺序与"两个插件带来同名专家算不算
@@ -216,37 +213,20 @@ const PLUGIN_ENTRY_EXPORTS = [
    * 排位不同，而两边都不报错。它不是接缝实现（不落盘、不认识文件系统）。
    */
   'expertsWithPlugins',
-  /**
-   * 递给插件 `activate` 的那份注册面的工厂。**必须转出**：两个宿主都要造一份，
-   * 各造各的就等于同一个插件在命令行与桌面上收到两个形状不同的 `registry`。
-   * 它不是接缝实现（一个数组加一个 push，落不了任何盘）。
-   */
-  'createKernelPluginRegistry',
-  'loadKernelPlugins',
-  'parseKernelPluginManifest',
-  'pluginTrustLedgerPath',
-  'pluginTrustVerdict',
-  /*
-   * 发现 + 摘要 + 授信判定，**无副作用**。转出它是桌面那一屏的前提：待批列表要在
-   * 用户点头之前把机器事实摆出来，而那个过程一行插件代码都不能执行。
-   */
-  'surveyKernelPlugins',
-  /*
-   * 撤销一次授信，**与 `surveyKernelPlugins` 同族**。转出的是这个动作而不是
-   * `createNodePluginTrustStore` 那个工厂——转出工厂就等于在包外开了第二个写账本的
-   * 入口，而这份账本是整道闸的地基。宿主要的从来不是一个 store，是"把这条记录撤掉"。
-   *
-   * 它必须在这份名单上：没有它，一个与运行时同权限的包**装上了就再也拿不下来**。
-   */
-  'revokeKernelPluginTrust',
 ];
 
 /**
- * 五项能力全部落地之后，沾边的导出里**不是机器**的就剩这两个：一份词汇表、
- * 一个数值区间。它们不在上面那份名单里单独列举，因为本用例对它们的断言更强——
- * 不只"报备过"，还要逐字钉住取值（见用例末尾）。
+ * 五项能力全部落地之后，沾边的导出里**不是机器**的就剩这几个：一份词汇表、
+ * 一个数值区间、插件事件命名空间的前缀常量与它的形状判据（G1/U1，经
+ * `@topos/core/protocol` 转出、纯字符串判定、不装载任何东西）。它们不在上面那份名单里
+ * 单独列举，因为本用例对它们的断言更强——不只"报备过"，还要逐字钉住取值（见用例末尾）。
  */
-const NOT_MACHINERY_EXPORTS = ['MEMORY_SCOPES', 'PLUGIN_ORDER_RANGE'];
+const NOT_MACHINERY_EXPORTS = [
+  'MEMORY_SCOPES',
+  'PLUGIN_EVENT_PREFIX',
+  'PLUGIN_ORDER_RANGE',
+  'isPluginEventType',
+];
 
 /**
  * 包入口里合法的压缩相关导出：**一个都没有**。
@@ -524,6 +504,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     // 「作用域四级：用户 / 工作区 / 会话 / 运行」，落地时据此补上了 `run`。
     // 顺序是从窄到宽，与 P1 留下的那三个一致——注入时越窄的越靠后，冲突时后说的赢。
     expect([...entry.MEMORY_SCOPES]).toEqual(['run', 'session', 'workspace', 'user']);
+    expect(entry.PLUGIN_EVENT_PREFIX).toBe('plugin.');
     expect(entry.PLUGIN_ORDER_RANGE).toEqual({ min: 50, max: 89 });
     expect(typeof entry.PLUGIN_ORDER_RANGE).not.toBe('function');
   });

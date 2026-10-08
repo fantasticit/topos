@@ -16,7 +16,6 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { COMPACTION_SUMMARY_PREFIX, CONTEXT_TELEMETRY_KEYS, compactSession } from '@/compact';
-import { memoryContextEvent } from '@topos/plugin-memory';
 import { deriveMessages, type ModelHistory } from '@core/session/derive';
 import { createModelRequestAssembler } from '@core/session/request';
 import type {
@@ -32,6 +31,7 @@ import {
   seedHistory,
   type TempSession,
 } from './compaction-support.js';
+import { runSlotEvent } from './support/run-slot';
 
 const LIFECYCLE = 'proc-current';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,20 +85,10 @@ function options(current: TempSession, overrides: Record<string, unknown> = {}) 
 }
 
 describe('遮蔽结果：替换而不是追加', () => {
-  it('全局摘要不读取任何运行私有的记忆槽', async () => {
+  it('全局摘要不读取任何运行私有槽', async () => {
     session = await openTempSession();
     await seedHistory(session.log);
-    await session.log.append([
-      memoryContextEvent({
-        text: '只能给运行 B 看见的记忆',
-        query: '私有查询',
-        runId: 'run-b',
-        turnId: 'turn-b',
-        records: [],
-        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
-        fallback: [],
-      }),
-    ]);
+    await session.log.append([runSlotEvent('run-b', '只能给运行 B 看见的记忆')]);
     const llm = createFakeModelClient();
 
     await compactSession(options(session, { llm, candidateSeq: await session.log.lastSeq() }));
@@ -115,24 +105,8 @@ describe('遮蔽结果：替换而不是追加', () => {
     session = await openTempSession();
     await seedHistory(session.log);
     await session.log.append([
-      memoryContextEvent({
-        text: '只能给运行 A 看见的记忆',
-        query: '运行 A',
-        runId: 'run-a',
-        turnId: 'turn-a',
-        records: [],
-        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
-        fallback: [],
-      }),
-      memoryContextEvent({
-        text: '只能给运行 B 看见的记忆',
-        query: '运行 B',
-        runId: 'run-b',
-        turnId: 'turn-b',
-        records: [],
-        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
-        fallback: [],
-      }),
+      runSlotEvent('run-a', '只能给运行 A 看见的记忆'),
+      runSlotEvent('run-b', '只能给运行 B 看见的记忆'),
     ]);
     const llm = createFakeModelClient({ texts: ['摘要复述：只能给运行 A 看见的记忆'] });
 

@@ -131,7 +131,7 @@ export function subagentAgentExtension(): AgentExtension {
           id: 'subagent-inbox',
           // 座次由 core 的公示表给：它与 `work-injection`(30)、`memory-injection`(40)
           // 的相对次序是**跨包**约束，自带一个数字等于让它有两个出处。
-          order: RUN_INTERCEPTOR_ORDERS['subagent-inbox'],
+          order: RUN_INTERCEPTOR_ORDERS['inject-late'],
           // 钩子闭着**上面这一个** suite。座次没变，变的只是它从哪来。
           attach: () => subagents.attach(),
         },
