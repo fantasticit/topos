@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import ts from 'typescript';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { activateCandidates } from '@/candidate-pipeline.js';
 import type { InstalledPluginCandidate } from '@/candidate-pipeline.js';
@@ -74,11 +74,7 @@ async function installedPackage() {
 describe('installed 主进程执行边界', () => {
   it('即使 installed 候选误入激活管线也不携带 loader 且不会 import', async () => {
     const packageRoot = await installedPackage();
-    const importModule = vi.fn(async () => ({ activate() {} }));
-    const discovery = await discoverStagedInstalledPlugins(
-      [{ directory: 'fixture', packageRoot }],
-      { importModule },
-    );
+    const discovery = await discoverStagedInstalledPlugins([{ directory: 'fixture', packageRoot }]);
     const candidate = discovery.candidates[0]!;
 
     const pipeline = await activateCandidates(discovery.candidates);
@@ -96,7 +92,6 @@ describe('installed 主进程执行边界', () => {
         code: 'PLUGIN_INSTALLED_EXECUTOR_UNAVAILABLE',
       }),
     ]);
-    expect(importModule).not.toHaveBeenCalled();
     await pipeline.revoke();
   });
 

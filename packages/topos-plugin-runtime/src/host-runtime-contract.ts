@@ -3,14 +3,8 @@ import type { ToposPluginMigrationModule } from '@topos/plugin-node-api';
 
 import type { BundledPluginCatalog } from './bundled-catalog.js';
 import type { BundledPluginLoadOptions } from './bundled-loader.js';
-import type {
-  PluginActivationOutcome,
-  PluginCandidate,
-  PluginCandidateSource,
-} from './candidate-pipeline.js';
-import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
+import type { PluginActivationOutcome, PluginCandidateSource } from './candidate-pipeline.js';
 import type { PluginContributionRegistry } from './contribution-registry.js';
-import type { InstalledPluginDiscoveryOptions } from './installed-discovery.js';
 import type { InstalledLifecycleOptions, InstalledPluginLifecycle } from './installed-lifecycle.js';
 
 export interface PluginRuntimeDiagnostic {
@@ -28,9 +22,7 @@ export interface PluginRuntimeHostOptions {
     readonly importModule?: BundledPluginLoadOptions['importModule'];
   };
   readonly installedRoot?: string;
-  readonly installedImportModule?: InstalledPluginDiscoveryOptions['importModule'];
   readonly installedLifecycle?: InstalledLifecycleOptions;
-  readonly [VERIFIED_LEGACY_COMPAT_AUTHORITY]?: true;
   /** 可信 proof 的验证与追加导入；必须先于任何 installed manifest 读取。 */
   readonly beforeInstalledDiscovery?: () => Promise<void>;
   readonly allowInstalledOverride?: boolean;
@@ -78,12 +70,9 @@ export interface PluginRuntimeCatalogEntry {
   /** 候选来源的 eligibility；不等同于 Host executable grant。 */
   readonly nativeCapabilities: readonly string[];
   readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
-  readonly compatArtifact?: PluginCandidate['compatArtifact'];
   readonly state: PluginState;
   readonly code?: string | undefined;
   readonly reason?: string | undefined;
   /** 迁移入口与行为启用状态无关；调用方仍须先完成授信与来源所有权校验。 */
   readonly loadMigration?: (() => Promise<ToposPluginMigrationModule>) | undefined;
-  /** 只加载 discovery 捕获的声明式数据快照；不再访问原安装路径。 */
-  readonly loadCompat?: (() => Promise<unknown>) | undefined;
 }

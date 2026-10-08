@@ -1,12 +1,10 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { PluginManifestError, parseToposPluginManifest } from '@topos/plugin-contract';
 
 import type { InstalledPluginCandidate } from './candidate-pipeline.js';
-import { captureCompatCapsule } from './compat-capsule.js';
-import { importPluginModule } from './module-loader.js';
 import type { InstalledSealedObjectReference } from './installed-object-format.js';
 
 export type PluginDiscoveryErrorCode =
@@ -32,16 +30,12 @@ export interface InstalledPluginDiscovery {
 
 export type ObservedInstalledPlugin = Pick<
   InstalledPluginCandidate,
-  'manifest' | 'source' | 'packageRoot' | 'digest' | 'nativeCapabilities' | 'compatArtifact'
+  'manifest' | 'source' | 'packageRoot' | 'digest' | 'nativeCapabilities'
 >;
 
 export interface InstalledPluginRuntimeDiscovery {
   readonly candidates: readonly InstalledPluginCandidate[];
   readonly rejected: readonly RejectedPluginCandidate[];
-}
-
-export interface InstalledPluginDiscoveryOptions {
-  readonly importModule?: ((entryPath: string) => Promise<unknown>) | undefined;
 }
 
 class DigestError extends Error {}
@@ -107,8 +101,6 @@ function codeOf(error: unknown): PluginDiscoveryErrorCode {
 async function readCandidate(
   packageRoot: string,
   directory: string,
-  runtimeId: string,
-  importModule: (entryPath: string) => Promise<unknown>,
   sealedObject?: InstalledSealedObjectReference,
 ): Promise<InstalledPluginCandidate | RejectedPluginCandidate | undefined> {
   try {
@@ -123,27 +115,12 @@ async function readCandidate(
       capability: Object.freeze({ ...manifest.capability, defaultEnabled: false }),
     });
     const digest = await pluginPackageDigest(packageRoot);
-    const compatCapsule =
-      installedManifest.compat === undefined
-        ? undefined
-        : await captureCompatCapsule(
-            packageRoot,
-            installedManifest.compat.entry,
-            installedManifest.compat.version,
-            { ownerId: installedManifest.id, runtimeId },
-            importModule,
-          );
     return Object.freeze({
       manifest: installedManifest,
       source: 'installed' as const,
       packageRoot,
       digest,
       nativeCapabilities: Object.freeze([]),
-      ...(compatCapsule === undefined
-        ? {}
-        : {
-            compatArtifact: compatCapsule.identity,
-          }),
       ...(sealedObject === undefined ? {} : { sealedObject }),
     });
   } catch (error) {
@@ -170,7 +147,6 @@ function safeDirectory(name: string): boolean {
 
 async function discoverInstalledPluginsInternal(
   parent: string,
-  options: InstalledPluginDiscoveryOptions = {},
 ): Promise<InstalledPluginRuntimeDiscovery> {
   let entries;
   try {
@@ -182,12 +158,8 @@ async function discoverInstalledPluginsInternal(
     .filter((entry) => entry.isDirectory() && safeDirectory(entry.name))
     .map((entry) => entry.name)
     .sort();
-  const importModule = options.importModule ?? importPluginModule;
-  const runtimeId = randomUUID();
   const discovered = await Promise.all(
-    directories.map(async (directory) =>
-      readCandidate(path.join(parent, directory), directory, runtimeId, importModule),
-    ),
+    directories.map(async (directory) => readCandidate(path.join(parent, directory), directory)),
   );
   return Object.freeze({
     candidates: Object.freeze(discovered.filter(isCandidate)),
@@ -207,15 +179,12 @@ interface InstalledPackageRoot {
 
 async function discoverInstalledPackageRootsInternal(
   packages: readonly InstalledPackageRoot[],
-  options: InstalledPluginDiscoveryOptions = {},
 ): Promise<InstalledPluginRuntimeDiscovery> {
-  const importModule = options.importModule ?? importPluginModule;
-  const runtimeId = randomUUID();
   const discovered = await Promise.all(
     [...packages]
       .sort((left, right) => left.directory.localeCompare(right.directory))
       .map(({ directory, packageRoot, sealedObject }) =>
-        readCandidate(packageRoot, directory, runtimeId, importModule, sealedObject),
+        readCandidate(packageRoot, directory, sealedObject),
       ),
   );
   return Object.freeze({
@@ -228,11 +197,8 @@ async function discoverInstalledPackageRootsInternal(
   });
 }
 
-export async function discoverInstalledPlugins(
-  parent: string,
-  options: InstalledPluginDiscoveryOptions = {},
-): Promise<InstalledPluginDiscovery> {
-  const discovery = await discoverInstalledPluginsInternal(parent, options);
+export async function discoverInstalledPlugins(parent: string): Promise<InstalledPluginDiscovery> {
+  const discovery = await discoverInstalledPluginsInternal(parent);
   return Object.freeze({
     candidates: Object.freeze(
       discovery.candidates.map((candidate) =>
@@ -242,7 +208,6 @@ export async function discoverInstalledPlugins(
           packageRoot: candidate.packageRoot,
           digest: candidate.digest,
           nativeCapabilities: candidate.nativeCapabilities,
-          compatArtifact: candidate.compatArtifact,
         }),
       ),
     ),
@@ -253,7 +218,6 @@ export async function discoverInstalledPlugins(
 /** Filesystem host 的 staged roots 私有入口；不从包入口导出。 */
 export function discoverStagedInstalledPlugins(
   packages: readonly InstalledPackageRoot[],
-  options: InstalledPluginDiscoveryOptions = {},
 ): Promise<InstalledPluginRuntimeDiscovery> {
-  return discoverInstalledPackageRootsInternal(packages, options);
+  return discoverInstalledPackageRootsInternal(packages);
 }

@@ -157,11 +157,9 @@ describe('native capability eligibility', () => {
         },
       }),
     );
-    const importModule = vi.fn(async () => ({ activate() {} }));
 
     const runtime = await startPluginRuntimeHost({
       installedRoot,
-      installedImportModule: importModule,
       enabled: () => true,
     });
 
@@ -171,9 +169,7 @@ describe('native capability eligibility', () => {
       code: 'PLUGIN_APPROVAL_REQUIRED',
       nativeCapabilities: [],
     });
-    expect(importModule).not.toHaveBeenCalled();
     await runtime.setEnabledPluginIds(new Set(['@fixture/native-owner']));
-    expect(importModule).not.toHaveBeenCalled();
     await runtime.revoke();
   });
 });

@@ -20,23 +20,12 @@ afterEach(async () => {
   );
 });
 
-function manifest(withCompat = false): ToposPluginManifest {
+function manifest(): ToposPluginManifest {
   return {
     id: '@fixture/bundled',
     version: '1.0.0',
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
-    ...(withCompat
-      ? {
-          compat: {
-            entry: 'dist/compat.js',
-            version: '1.0.0',
-            legacyEventVersions: ['1.0'],
-            ownedLegacyEventTypes: ['legacy.fixture.event'],
-            ownedLegacyToolIds: [],
-          },
-        }
-      : {}),
     capability: {
       key: 'catalog-fixture',
       title: '目录夹具',
@@ -61,7 +50,7 @@ function manifest(withCompat = false): ToposPluginManifest {
   };
 }
 
-async function fixture(compatSource?: string): Promise<{
+async function fixture(): Promise<{
   readonly catalogRoot: string;
   readonly packageRoot: string;
   readonly catalog: BundledPluginCatalog;
@@ -72,9 +61,6 @@ async function fixture(compatSource?: string): Promise<{
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   await writeFile(path.join(packageRoot, 'package.json'), '{}');
   await writeFile(path.join(packageRoot, 'dist', 'plugin.js'), 'export default {};');
-  if (compatSource !== undefined) {
-    await writeFile(path.join(packageRoot, 'dist', 'compat.js'), compatSource);
-  }
   const digest = await pluginPackageDigest(packageRoot);
   return {
     catalogRoot,
@@ -84,7 +70,7 @@ async function fixture(compatSource?: string): Promise<{
       profile: 'desktop',
       entries: [
         {
-          manifest: manifest(compatSource !== undefined),
+          manifest: manifest(),
           packageRoot,
           digest,
           pluginKey: 'fixture',
@@ -141,41 +127,19 @@ describe('bundled plugin loader', () => {
     expect(importModule).not.toHaveBeenCalled();
   });
 
-  it('public bundled loader 只返回 capsule identity，不暴露未对账 loader', async () => {
-    const { catalogRoot, catalog } = await fixture('export default { trusted: true };\n');
+  it('bundled 候选只暴露行为入口，不再带任何历史兼容 loader', async () => {
+    const { catalogRoot, catalog } = await fixture();
     const importModule = vi.fn(async (specifier: string) => ({ specifier }));
 
     const result = await loadBundledPluginCandidates(catalog, catalogRoot, { importModule });
 
     expect(result.rejected).toEqual([]);
-    expect(result.candidates[0]?.compatArtifact).toEqual({
-      version: '1.0.0',
-      digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/u),
-    });
     const candidate = result.candidates[0]!;
-    expect(Reflect.ownKeys(candidate)).not.toContain('loadCompat');
+    expect(Reflect.ownKeys(candidate)).not.toContain('compatArtifact');
     expect(Object.getOwnPropertySymbols(candidate)).toEqual([]);
     expect(
       Reflect.ownKeys(candidate).filter((key) => typeof Reflect.get(candidate, key) === 'function'),
     ).toEqual(['load', 'loadExpertPackageMigration']);
-    expect(importModule).not.toHaveBeenCalled();
-  });
-
-  it('bundled capsule 的字符串代码攻击与 installed 一样在捕获期拒绝', async () => {
-    const { catalogRoot, catalog } = await fixture(
-      "export default globalThis.eval('({ trusted: false })');\n",
-    );
-    const importModule = vi.fn();
-
-    const result = await loadBundledPluginCandidates(catalog, catalogRoot, { importModule });
-
-    expect(result.candidates).toEqual([]);
-    expect(result.rejected).toEqual([
-      expect.objectContaining({
-        code: 'PLUGIN_ENTRY_INVALID',
-        reason: expect.stringMatching(/声明式数据/u),
-      }),
-    ]);
     expect(importModule).not.toHaveBeenCalled();
   });
 });

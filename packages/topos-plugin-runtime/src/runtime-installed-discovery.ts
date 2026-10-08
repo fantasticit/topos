@@ -17,17 +17,12 @@ export function installedDiscoveryOf(
   if (options.installedRoot === undefined) {
     return Promise.resolve({ candidates: [], rejected: [] });
   }
-  return stageAndDiscover(options, options.installedRoot);
+  return stageAndDiscover(options.installedRoot);
 }
 
-async function stageAndDiscover(
-  options: PluginRuntimeHostOptions,
-  installedRoot: string,
-): Promise<InstalledPluginRuntimeDiscovery> {
+async function stageAndDiscover(installedRoot: string): Promise<InstalledPluginRuntimeDiscovery> {
   const staged = await stageInstalledPackages(installedRoot, `${installedRoot}.objects`);
-  const discovered = await discoverStagedInstalledPlugins(staged.staged, {
-    importModule: options.installedImportModule,
-  });
+  const discovered = await discoverStagedInstalledPlugins(staged.staged);
   return Object.freeze({
     candidates: discovered.candidates,
     rejected: Object.freeze([...staged.rejected, ...discovered.rejected]),

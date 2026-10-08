@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   discoverInstalledPlugins,
@@ -339,11 +339,9 @@ describe('installed content-addressed staging', () => {
 
   it('Filesystem Host 只发现 staged root，source 变化后仍保持 approval-required 且零 load', async () => {
     const one = await fixture();
-    const importModule = vi.fn(async () => ({ activate() {} }));
     const runtime = await startFilesystemPluginRuntimeHost({
       installedRoot: path.dirname(one.source),
       installedObjectRoot: one.objects,
-      installedImportModule: importModule,
     });
     const catalog = runtime.catalog[0];
     await writeFile(
@@ -360,19 +358,16 @@ describe('installed content-addressed staging', () => {
     expect(catalog?.packageRoot.startsWith(path.dirname(one.source))).toBe(false);
     expect(JSON.stringify(catalog)).not.toContain(one.source);
     expect(Reflect.ownKeys(catalog ?? {})).not.toEqual(
-      expect.arrayContaining(['load', 'loadMigration', 'loadCompat']),
+      expect.arrayContaining(['load', 'loadMigration']),
     );
-    expect(importModule).not.toHaveBeenCalled();
     await runtime.setEnabledPluginIds(new Set(['@fixture/staged']));
-    expect(importModule).not.toHaveBeenCalled();
     await runtime.revoke();
   });
 
   it('其余公开 discovery 与 host API 也不能从 mutable source 取得 loader', async () => {
     const one = await fixture();
     const installedRoot = path.dirname(one.source);
-    const importModule = vi.fn(async () => ({ activate() {} }));
-    const observed = await discoverInstalledPlugins(installedRoot, { importModule });
+    const observed = await discoverInstalledPlugins(installedRoot);
     const observedCandidate = observed.candidates[0];
     expect(observedCandidate).toBeDefined();
     expect(
@@ -383,7 +378,6 @@ describe('installed content-addressed staging', () => {
 
     const runtime = await startPluginRuntimeHost({
       installedRoot,
-      installedImportModule: importModule,
       beforeActivation: async () => {
         await writeFile(
           path.join(one.source, 'dist', 'plugin.js'),
@@ -399,9 +393,8 @@ describe('installed content-addressed staging', () => {
       packageRoot: expect.stringContaining(`${path.basename(installedRoot)}.objects`),
     });
     expect(Reflect.ownKeys(runtime.catalog[0] ?? {})).not.toEqual(
-      expect.arrayContaining(['load', 'loadMigration', 'loadCompat']),
+      expect.arrayContaining(['load', 'loadMigration']),
     );
-    expect(importModule).not.toHaveBeenCalled();
     await runtime.revoke();
   });
 });

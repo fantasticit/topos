@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { startPluginRuntimeHost, type InstalledLifecyclePersistence } from '@/index.js';
 
@@ -138,10 +138,8 @@ describe('installed plugin lifecycle', () => {
   it('approve 不启用；后续 enable、revoke、remove 只使用 sealed reference', async () => {
     const one = await fixture();
     const persistence = memoryPersistence();
-    const importModule = vi.fn(async () => ({ activate() {} }));
     const runtime = await startPluginRuntimeHost({
       installedRoot: one.installedRoot,
-      installedImportModule: importModule,
       installedLifecycle: { persistence, objectsRoot: one.objectsRoot },
     });
     const lifecycle = runtime.installedLifecycle;
@@ -159,7 +157,6 @@ describe('installed plugin lifecycle', () => {
     });
     expect(approved).toMatchObject({ revision: 1 });
     expect(runtime.catalog[0]).toMatchObject({ state: 'disabled' });
-    expect(importModule).not.toHaveBeenCalled();
 
     await rm(one.source, { recursive: true });
     const enabled = await lifecycle.enable({
@@ -182,12 +179,10 @@ describe('installed plugin lifecycle', () => {
       expectedRevision: 3,
     });
     expect(removed).toMatchObject({ revision: 4 });
-    expect(importModule).not.toHaveBeenCalled();
     await runtime.revoke();
 
     const restored = await startPluginRuntimeHost({
       installedRoot: one.installedRoot,
-      installedImportModule: importModule,
       installedLifecycle: { persistence, objectsRoot: one.objectsRoot },
     });
     const restoredLifecycle = restored.installedLifecycle;
@@ -209,7 +204,6 @@ describe('installed plugin lifecycle', () => {
         },
       ],
     });
-    expect(importModule).not.toHaveBeenCalled();
     await restored.revoke();
   });
 

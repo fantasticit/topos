@@ -57,7 +57,6 @@ function catalogOf(
   candidates: readonly PluginCandidate[],
   blocked: ReadonlyMap<string, PluginPreActivationBlock>,
   verdicts: RuntimeVerdictSource,
-  compatAuthorityEstablished: boolean,
   installedLifecycle: InstalledPluginLifecycle | undefined,
 ): readonly PluginRuntimeCatalogEntry[] {
   return Object.freeze(
@@ -79,9 +78,6 @@ function catalogOf(
           ...(candidate.nativeCapabilityPolicies === undefined
             ? {}
             : { nativeCapabilityPolicies: candidate.nativeCapabilityPolicies }),
-          ...(candidate.compatArtifact === undefined
-            ? {}
-            : { compatArtifact: candidate.compatArtifact }),
           state: verdict.state,
           ...(verdict.code === undefined ? {} : { code: verdict.code }),
           ...(verdict.reason === undefined ? {} : { reason: verdict.reason }),
@@ -90,12 +86,6 @@ function catalogOf(
           block !== undefined
             ? {}
             : { loadMigration: candidate.loadMigration.bind(candidate) }),
-          ...(!compatAuthorityEstablished ||
-          block !== undefined ||
-          !isBundledExecutablePluginCandidate(candidate) ||
-          candidate.loadCompat === undefined
-            ? {}
-            : { loadCompat: candidate.loadCompat.bind(candidate) }),
         });
       })
       .sort((left, right) => left.manifest.id.localeCompare(right.manifest.id)),
@@ -111,7 +101,6 @@ export class RuntimeSnapshotPublisher {
     readonly candidates: readonly PluginCandidate[],
     readonly blocked: ReadonlyMap<string, PluginPreActivationBlock>,
     readonly verdicts: RuntimeVerdictSource,
-    readonly compatAuthorityEstablished: boolean,
     readonly installedLifecycle: InstalledPluginLifecycle | undefined,
   ) {}
 
@@ -133,13 +122,7 @@ export class RuntimeSnapshotPublisher {
     this.#lifecycleRevision = lifecycleRevision;
     this.#current = Object.freeze({
       revision,
-      catalog: catalogOf(
-        this.candidates,
-        this.blocked,
-        this.verdicts,
-        this.compatAuthorityEstablished,
-        this.installedLifecycle,
-      ),
+      catalog: catalogOf(this.candidates, this.blocked, this.verdicts, this.installedLifecycle),
       disabledPluginIds: this.verdicts.disabledPluginIds(),
     });
     return this.#current;
