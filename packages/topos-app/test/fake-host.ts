@@ -3,7 +3,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { RpcError } from '@/platform/host/rpc-client.js';
 
 function rejectRemovedLegacyMethod(method: string): void {
-  if (method.startsWith('library.')) {
+  if (method.startsWith('library.') || method.startsWith('plugin.kernel.')) {
     throw new RpcError(-32601, 'unknown method', { code: 'UNKNOWN_METHOD' });
   }
 }
@@ -103,6 +103,9 @@ export function createFakeHost(): HostBridge & {
       }
       if (method === 'plugin.list') {
         return FAKE_PLUGINS;
+      }
+      if (method === 'plugin.commands') {
+        return { commands: [], rejected: [] };
       }
       if (method === 'plugin.call') {
         assertPluginControlOwner(params);

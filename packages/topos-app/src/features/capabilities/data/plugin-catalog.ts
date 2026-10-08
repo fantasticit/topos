@@ -14,7 +14,8 @@ const STATES = [
   'draining',
   'disabled-with-leaks',
 ] as const;
-const SOURCES = ['bundled', 'installed'] as const;
+/** 插件来源只剩随应用发布这一种（design §23.2）；其它来源的行整条丢掉，不画展示分支。 */
+const SOURCES = ['bundled'] as const;
 const SLOTS = [
   'route',
   'settings',

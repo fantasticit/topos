@@ -261,39 +261,4 @@ describe('几组能力接到了宿主上', () => {
       workspaceId: 'main',
     });
   });
-
-  it('确认删除插件会问一句 plugin.kernel.remove', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-    const host = stub(createFakeHost(), {
-      'plugin.kernel.list': {
-        plugins: [
-          {
-            id: 'acme',
-            root: '/plugins/acme',
-            digest: `sha256:${'a'.repeat(64)}`,
-            registers: {},
-            state: 'unknown',
-            loaded: false,
-          },
-        ],
-        rejected: [],
-      },
-      'plugin.kernel.remove': {
-        id: 'acme',
-        removed: true,
-        wasLoaded: false,
-        restartRequired: false,
-      },
-    });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'plugins' }} />);
-    await waitUntil(() => document.querySelector('[data-kernel-remove="acme"]') !== null);
-
-    await user.click(document.querySelector('[data-kernel-remove="acme"]')!);
-    await user.click(document.querySelector('[data-kernel-remove-confirm="acme"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'plugin.kernel.remove'));
-
-    expect(host.calls.find((one) => one.method === 'plugin.kernel.remove')?.params).toEqual({
-      id: 'acme',
-    });
-  });
 });

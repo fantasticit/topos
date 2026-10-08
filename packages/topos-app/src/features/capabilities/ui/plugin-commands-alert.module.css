@@ -1,0 +1,53 @@
+/*
+ * 命令列表读取失败的那一条：细边 + 图标承担语义色，不做大面积彩色底
+ * （design §23.6「颜色与形状」）。窄窗口下「重试」换到正文下方。
+ */
+
+.alert {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border: 1px solid hsl(var(--border));
+  border-left: 3px solid hsl(var(--danger));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+
+.icon {
+  margin-top: 3px;
+  color: hsl(var(--danger));
+}
+
+.title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.body {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.retry {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+@media (max-width: 760px) {
+  .alert {
+    grid-template-columns: auto 1fr;
+  }
+
+  .retry {
+    grid-column: 2;
+    grid-row: auto;
+    justify-self: start;
+  }
+}

@@ -12,7 +12,7 @@ function catalogOf(state: PluginCatalogRow['state']): readonly PluginCatalogRow[
       id: '@fixture/composer-addon',
       version: '1.0.0',
       digest: 'sha256:fixture',
-      source: 'installed',
+      source: 'bundled',
       state,
       capability: { title: '输入区扩展', description: '测试夹具', icon: null },
       surfaces: [

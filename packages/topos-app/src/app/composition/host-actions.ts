@@ -1,20 +1,15 @@
 import type { SummonRef } from '@topos/core/protocol';
 
-import { archiveSession, unarchiveSession } from '@/app/composition/host-commands.js';
 import {
-  approveKernelPlugin,
-  removeKernelPlugin as deleteKernelPluginPackage,
+  archiveSession,
+  refreshPluginCommands,
+  unarchiveSession,
+} from '@/app/composition/host-commands.js';
+import {
   loadCapabilities,
-  loadKernelPlugins,
-  loadPluginCommands,
-  revokeKernelPlugin,
   setCapabilityEnabled,
   setCapabilityModel,
 } from '@/features/capabilities/data/index.js';
-import {
-  type KernelPluginRemoval,
-  type KernelPluginRevocation,
-} from '@/features/capabilities/model/index.js';
 import { uploadFile, uploadFilePath } from '@/features/conversation/data/index.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
 import {
@@ -94,20 +89,6 @@ export interface HostActions {
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   /** 把一条归档掉的任务放回任务列表。归档提示里的撤销用它。 */
   unarchiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
-  /**
-   * 批准并加载一个**内核级插件**。`digest` 是用户在卡片上看过的那一份，原样送回去
-   * 由宿主与磁盘上重算的对一遍——批准的是那一份内容，不是那个名字。
-   */
-  approveKernelPlugin(id: string, digest: string): Promise<void>;
-  /**
-   * 停用一个内核插件：撤销授权，并把它从本进程的能力面上摘掉。
-   *
-   * **只交标识，不交摘要**——撤的是这个包，不是某一份内容（宿主同一条裁决：
-   * 要求摘要一致的话，刚被改过内容的包反而撤不掉，而那正是最该撤的情形）。
-   */
-  revokeKernelPlugin(id: string): Promise<KernelPluginRevocation | undefined>;
-  /** 删除插件包本身，并刷新所有由插件贡献的目录。 */
-  removeKernelPlugin(id: string): Promise<KernelPluginRemoval | undefined>;
   /** 拨一个能力块。连接器即时启停，其余能力在下一次运行装配时生效。 */
   setCapabilityEnabled(id: string, enabled: boolean): Promise<void>;
   /**
@@ -140,9 +121,6 @@ export function createHostActions(
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     unarchiveSession: (sessionId) => unarchiveSession(bridge, sessionId, workspaceId, dispatch),
-    approveKernelPlugin: (id, digest) => trustKernelPlugin(bridge, id, digest, dispatch),
-    revokeKernelPlugin: (id) => untrustKernelPlugin(bridge, id, dispatch),
-    removeKernelPlugin: (id) => removeKernelPackage(bridge, id, workspaceId, dispatch),
     setCapabilityEnabled: (id, enabled) => toggleCapability(bridge, id, enabled, dispatch),
     setCapabilityModel: (id, key, profileId) =>
       assignCapabilityModel(bridge, id, key, profileId, dispatch),
@@ -259,93 +237,11 @@ async function toggleCapability(
     return;
   }
   dispatch({ type: 'hydrate', capabilities: rows });
-}
-
-/**
- * 批准一个内核级插件之后**重新拉一次那张表**。
- *
- * 不重拉的话卡片停在"待批"，用户以为没生效于是再批一次——而这一次批的是一份
- * 与 core 同权限的代码，重复的点头正是这道闸最不该培养的习惯。
- *
- * **宿主拒了就把它那句原话说出来，并且不刷新**：那句话是专门写给用户看的
- * （「内容已经不是你看到的那一份了」），换成一句通用的失败提示等于把它唯一有用
- * 的部分丢掉；而用一份没变的表盖上去，看起来像是"批了又弹回去"。
- */
-async function trustKernelPlugin(
-  bridge: HostBridge,
-  id: string,
-  digest: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<void> {
-  try {
-    await approveKernelPlugin(bridge, id, digest);
-  } catch (error) {
-    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-    return;
-  }
   /*
-   * **两张表一起重拉。** 刚批准的那个包可能带着斜杠命令，而命令表是拉取式的
-   * （不推送，理由在 `plugin-slash-commands.ts` 的文件头）——不在这里重问一次，
-   * 用户就得重启客户端才用得上他刚批准的那几条命令，而界面上说它"已批准"。
-   *
-   * 也正是这一次重拉让**被拒的理由**跟着更新：新装的包可能与已有的命令撞名，
-   * 那两条的处置是双双不装，而用户必须在插件页上看得到这件事。
+   * **启停成功后重读命令表**：宿主只为已启用的插件裁决命令，停用一块会让它的命令
+   * 消失、也可能让此前与它撞名的另一条命令生效。
    */
-  dispatch({
-    type: 'hydrate',
-    kernelPlugins: await loadKernelPlugins(bridge),
-    pluginCommands: await loadPluginCommands(bridge),
-  });
-}
-
-/**
- * 把一次点头收回去，然后**把两张表一起重拉**。
- *
- * 与 `trustKernelPlugin` 对称，两处都必须重拉的理由一字不差：命令表是拉取式的
- * （不推送），刚被停用的那个包带来的斜杠命令还留在输入框里；而它一让开，
- * 此前与它撞名、双双没装成的那两条可能有一条能上了——那件事同样只有重拉才看得见。
- *
- * **失败不刷新，且把宿主那句原话说出来。** 停用是一次安全动作，一个"点了没反应"
- * 的按钮会让用户以为一个与运行时同权限的包已经停用了。
- */
-async function untrustKernelPlugin(
-  bridge: HostBridge,
-  id: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<KernelPluginRevocation | undefined> {
-  let outcome: KernelPluginRevocation;
-  try {
-    outcome = await revokeKernelPlugin(bridge, id);
-  } catch (error) {
-    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-    // **失败就没有结局可报**：插件页据此不摆那条结果，屏幕上只留宿主那句原话。
-    return undefined;
-  }
-  dispatch({
-    type: 'hydrate',
-    kernelPlugins: await loadKernelPlugins(bridge),
-    pluginCommands: await loadPluginCommands(bridge),
-  });
-  return outcome;
-}
-
-async function removeKernelPackage(
-  bridge: HostBridge,
-  id: string,
-  workspaceId: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<KernelPluginRemoval | undefined> {
-  let outcome: KernelPluginRemoval;
-  try {
-    outcome = await deleteKernelPluginPackage(bridge, id);
-  } catch (error) {
-    // 删除失败仍可能已经撤销授权、摘掉运行时贡献；重新取事实，不能把旧状态留在卡片上。
-    await refreshAfterRemoval(bridge, workspaceId, dispatch).catch(() => undefined);
-    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-    return undefined;
-  }
-  await refreshAfterRemoval(bridge, workspaceId, dispatch);
-  return outcome;
+  await refreshPluginCommands(bridge, dispatch);
 }
 
 async function deleteSummonEntry(
@@ -359,7 +255,7 @@ async function deleteSummonEntry(
     await refreshAfterRemoval(bridge, workspaceId, dispatch);
     return true;
   } catch (error) {
-    // 专家包删除与插件删除共用一条链，失败时同样可能已完成安全侧的撤销。
+    // 删除失败时也可能已经部分生效；重新取事实，不把旧状态留在卡片上。
     await refreshAfterRemoval(bridge, workspaceId, dispatch).catch(() => undefined);
     dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
     return false;
@@ -371,12 +267,8 @@ async function refreshAfterRemoval(
   workspaceId: string,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  const [kernelPlugins, pluginCommands, assets] = await Promise.all([
-    loadKernelPlugins(bridge),
-    loadPluginCommands(bridge),
-    loadWorkspaceAssets(bridge, workspaceId),
-  ]);
-  dispatch({ type: 'hydrate', kernelPlugins, pluginCommands, ...assets });
+  const assets = await loadWorkspaceAssets(bridge, workspaceId);
+  dispatch({ type: 'hydrate', ...assets });
 }
 
 /**

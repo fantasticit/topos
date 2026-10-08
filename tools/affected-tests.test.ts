@@ -666,8 +666,7 @@ describe('推送涉及的测试范围', () => {
   test('删除控件变化只运行三份删除行为用例，不跑界面整包覆盖率', () => {
     const actual = repositoryWorkspaces();
     const files = [
-      'packages/topos-app/src/features/capabilities/ui/KernelPluginRemove.tsx',
-      'packages/topos-app/src/features/capabilities/ui/kernel-plugin-pane.module.css',
+      'packages/topos-app/src/shared/ui/RemoveControl.tsx',
       'packages/topos-app/src/shared/ui/remove-control.module.css',
     ];
     const affected = affectedWorkspaceNames(files, actual);
@@ -678,7 +677,6 @@ describe('推送涉及的测试范围', () => {
       packages: ['@topos/app'],
       tests: [
         'test/integration/asset-remove.test.tsx',
-        'test/features/capabilities/ui/kernel-plugin-revoke.test.tsx',
         'test/integration/summon-catalog-pane.test.tsx',
         'test/package/module-boundaries.test.ts',
       ].sort(),
@@ -859,7 +857,7 @@ describe('推送涉及的测试范围', () => {
   test('专项文件与未登记配置同时变化时回退到所属包全量', () => {
     const actual = repositoryWorkspaces();
     const files = [
-      'packages/topos-app/src/features/capabilities/ui/KernelPluginRemove.tsx',
+      'packages/topos-app/src/shared/ui/RemoveControl.tsx',
       'packages/topos-app/vitest.config.ts',
     ];
     const affected = affectedWorkspaceNames(files, actual);
@@ -932,7 +930,7 @@ describe('推送涉及的测试范围', () => {
       pnpmArgsForPlan({
         script: 'test:files',
         packages: ['@topos/app'],
-        tests: ['test/features/capabilities/ui/kernel-plugin-revoke.test.tsx'],
+        tests: ['test/integration/asset-remove.test.tsx'],
       }),
     ).toEqual([
       '--filter',
@@ -940,7 +938,7 @@ describe('推送涉及的测试范围', () => {
       'exec',
       'vitest',
       'run',
-      'test/features/capabilities/ui/kernel-plugin-revoke.test.tsx',
+      'test/integration/asset-remove.test.tsx',
     ]);
   });
 
@@ -1037,7 +1035,6 @@ describe('推送涉及的测试范围', () => {
       tests: [
         'test/shared/lib/tool-labels.test.ts',
         'test/shared/lib/plugin-display-vocabulary.test.ts',
-        'test/features/capabilities/ui/kernel-plugin-registers-parity.test.ts',
         'test/integration/user-stop-reason-single-source.test.ts',
         'test/integration/vite-plugin-host.test.ts',
       ],
@@ -1065,7 +1062,7 @@ describe('推送涉及的测试范围', () => {
     const actual = repositoryWorkspaces();
     const files = [
       'packages/topos-core/src/session/types.ts',
-      'packages/topos-app/src/features/capabilities/ui/KernelPluginRemove.tsx',
+      'packages/topos-app/src/shared/ui/RemoveControl.tsx',
     ];
     const affected = affectedWorkspaceNames(files, actual);
     const plans = testPlansForChanges(files, affected, actual, true);
@@ -2152,7 +2149,7 @@ describe('锁文件范围的保守回退', () => {
 
 describe('应用模块边界的推送接线', () => {
   test.each([
-    'packages/topos-app/src/features/capabilities/ui/KernelPluginRemove.tsx',
+    'packages/topos-app/src/shared/ui/RemoveControl.tsx',
     'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css',
   ])('精确行为回归同时运行架构门禁：%s', (file) => {
     const workspaces = repositoryWorkspaces();

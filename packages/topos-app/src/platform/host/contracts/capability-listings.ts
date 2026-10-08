@@ -1,15 +1,7 @@
 import { type ModelBindingRequirements } from '@/platform/host/contracts/model-listings.js';
 
-/*
- * **这里曾经有 `PluginRow`**：沙箱插件（一次工具调用起一个进程、清单声明权限、
- * `plugins/enabled.json` 白名单）在界面上的那一行。整条机制已经退役——「只有一种
- * 插件：内核级、与 core 同进程同信任级」那条裁决之后，它描述的是一个不存在的差别。
- * 运行时装进来的那些现在走 `KernelPluginListing`（授信门禁那一条）。
- */
-
 /**
- * 一个**能力块**（九个 `@topos/plugin-*`）。与运行时装进来的内核级插件
- * （`KernelPluginListing`）是两种东西，因此是两个类型：能力块编译期链接、缺省全开，
+ * 一个**能力块**（「内置插件」一组里的一张卡）。能力块编译期链接、缺省全开，
  * 「停用」的意思是**下次运行不装**且随时拨得回来。
  */
 export interface CapabilityRow {

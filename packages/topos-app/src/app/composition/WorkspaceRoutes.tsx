@@ -7,8 +7,8 @@ import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import {
-  type KernelPluginListing,
   type PluginCommandListing,
+  type PluginCommandsRead,
 } from '@/features/capabilities/model/index.js';
 import { LazyPluginsPane } from '@/app/composition/lazy-routes.js';
 import { LazyLibraryPane } from '@/features/library/index.js';
@@ -56,8 +56,10 @@ interface WorkspaceRoutesProps {
   capabilities: readonly CapabilityRow[];
   pluginCatalog?: readonly PluginCatalogRow[] | undefined;
   models: readonly ListedModel[];
-  kernelPlugins: KernelPluginListing;
   pluginCommands: PluginCommandListing;
+  pluginCommandsRead?: PluginCommandsRead | undefined;
+  /** 插件页错误提示里的「重试」。不依赖已打开的工作区：命令表是进程级的。 */
+  onRetryPluginCommands?: (() => Promise<void>) | undefined;
   dispatch: (action: AppAction) => void;
   summon?: SummonPort | undefined;
   onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
@@ -101,13 +103,14 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
            * 于是用户要在两个页面之间来回找同一件事。
            */
           models={props.models}
-          kernelPlugins={props.kernelPlugins}
           /*
            * **没生效的那些命令摆在插件页上。** 用户装了插件、命令
            * 没出现，他会来这一页找答案——把答案放在他不会去的地方
            * 等于没放。
            */
           commandRejections={props.pluginCommands.rejected}
+          pluginCommandsRead={props.pluginCommandsRead}
+          onRetryPluginCommands={props.onRetryPluginCommands}
           {...connectorHandlers(props.actions)}
         />
       ) : null}

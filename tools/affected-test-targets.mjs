@@ -338,7 +338,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
     [
       'test/integration/host-actions.test.ts',
       'test/integration/skill-install-wire.test.ts',
-      'test/integration/kernel-plugin-trust.test.tsx',
+      'test/integration/capability-wire.test.tsx',
       'test/integration/composer-attach-wire.test.tsx',
     ],
   ],
@@ -371,7 +371,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/integration/workspace-memory.test.ts',
       'test/integration/app.live.test.tsx',
       'test/integration/asset-descriptions.test.tsx',
-      'test/integration/kernel-plugin-trust.test.tsx',
+      'test/integration/plugin-slash-wire.test.tsx',
       'test/integration/session-archive.test.tsx',
       'test/integration/session-queue-wire.test.tsx',
       'test/integration/team-board.test.tsx',

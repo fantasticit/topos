@@ -198,7 +198,8 @@ export function discoveryMiddleware(
  *
  * 这条路本身不设门禁，与它在 Tauri 那侧的对应物（`invoke('mint_ticket')`）同级：
  * 能敲到它的就是这一页自己。它买到的是"页面上不驻留长期凭证"，**不是**"页面里的
- * 代码拿不到控制面"——后者需要一层真的隔离，本轮没做，裁决在 `plugin-surface.ts`。
+ * 代码拿不到控制面"——后者需要一层真的隔离，插件界面因此只走隔离的
+ * 插件 Surface（`PluginSurfaceHost`），不在本页同 realm 加载。
  */
 export function ticketMiddleware(helloOf: () => HostHello | undefined): Connect.NextHandleFunction {
   return (request, response, next) => {

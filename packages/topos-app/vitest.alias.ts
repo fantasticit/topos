@@ -42,10 +42,8 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    * **core 的根入口只给用例，`src/` 一律引不到它**（ESLint 的 `no-restricted-imports`
    * 与 `test/package/dependency-audit.test.ts` 的白名单两道各挡一遍）。
    *
-   * 它在这里，是为了让内核插件授信卡片那张标签表能**真的对着 core 的
-   * `KERNEL_REGISTER_KEYS` 数**。抄一份常量过来会把"两处必然漂移"重犯一遍——桌面端
-   * 那张卡漏掉 `prompts` / `commands` 两档、还把 `interceptors` 念成「（无）」，
-   * 正是这么坏的，而当时那句"有一条对账用例守着"的注释是假的。
+   * 它在这里，是为了让几份投影与转录用例能**真的拿 core 的实现去造事件**（会话日志
+   * 投影、工作区命令、子代理历史），而不是在界面这一侧抄一份会漂移的副本。
    *
    * **必须排在所有 `@topos/core/*` 子路径之后**：别名按「完全相等或前缀 + `/`」匹配，
    * 排前面会把那三个窄入口一并吃掉，而失败形态是一堆莫名其妙的 undefined。
