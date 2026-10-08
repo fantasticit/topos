@@ -122,7 +122,18 @@ export type PluginSurfaceSlot =
 export type PluginSurfaceVisibility = 'always' | 'when-active';
 export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline';
 export type PluginSurfaceLifecycle = 'runtime' | 'management';
-export type PluginSettingsPlacement = 'plugin' | 'diagnostics';
+export type PluginSettingsPlacement = 'plugin' | 'diagnostics' | 'pane';
+/**
+ * 设置弹窗左栏的平台分组（U16）。**平台闭集、不含任何能力名**：插件只能选组，不能起组名；
+ * 组标题由平台定。「已归档」不在其中——那一组放的是内容，不是设置。
+ */
+export const PLUGIN_SETTINGS_GROUPS = [
+  'work-mode',
+  'preferences',
+  'model',
+  'data-security',
+] as const;
+export type PluginSettingsGroup = (typeof PLUGIN_SETTINGS_GROUPS)[number];
 
 /** 插件自有的静态界面声明；实现入口始终相对插件包根。 */
 export interface PluginSurfaceDeclaration {
@@ -137,6 +148,10 @@ export interface PluginSurfaceDeclaration {
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
   /** 设置界面进入插件详情或平台诊断区；其他槽不得声明。 */
   readonly settingsPlacement?: PluginSettingsPlacement | undefined;
+  /** `settingsPlacement: 'pane'` 时必填：这一格进左栏的哪个平台分组；其它放置不得声明。 */
+  readonly settingsGroup?: PluginSettingsGroup | undefined;
+  /** `settingsPlacement: 'pane'` 时必填：左栏这一格与右栏表头下的一行说明；其它放置不得声明。 */
+  readonly description?: string | undefined;
   /** 会话检视分区的排序键（升序）；仅 conversation-inspector 槽声明且必填。 */
   readonly order?: number | undefined;
   /** 会话检视分区何时占位；仅 conversation-inspector 槽声明且必填。 */

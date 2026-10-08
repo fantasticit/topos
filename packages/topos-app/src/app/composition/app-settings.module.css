@@ -92,6 +92,7 @@
  * 会把外框顶开，定高等于白定。
  */
 .body {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;

@@ -1,0 +1,51 @@
+/*
+ * 插件那一格的正文。高度跟着设置右栏的滚动区走：iframe 自己报高度，表单在它内部滚动，
+ * 不被设置外框裁切（design §23.11 A-02）。
+ */
+.surface {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 失败态（A-04）：居中一块，三段式，色调只给那枚标记。 */
+.failed {
+  max-width: 460px;
+  margin: 40px auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.failed p {
+  margin: 0 0 4px;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+
+.glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid hsl(var(--danger));
+  border-radius: 50%;
+  color: hsl(var(--danger));
+  font-weight: 700;
+}
+
+/* 一次性提示（A-03）：贴在右栏底部居中，用户再点一格即消失。 */
+.notice {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  font-size: var(--fs-sm);
+}

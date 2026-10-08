@@ -37,7 +37,15 @@ type PluginCatalogSource = (typeof SOURCES)[number];
 export type PluginCatalogSlot = (typeof SLOTS)[number];
 type PluginCatalogLayout = (typeof LAYOUTS)[number];
 type PluginCatalogLifecycle = (typeof LIFECYCLES)[number];
-export type PluginCatalogSettingsPlacement = 'plugin' | 'diagnostics';
+export type PluginCatalogSettingsPlacement = 'plugin' | 'diagnostics' | 'pane';
+/** 与 `@topos/plugin-contract` 的 `PLUGIN_SETTINGS_GROUPS` 同一张闭集（用例钉住两边一致）。 */
+export const PLUGIN_CATALOG_SETTINGS_GROUPS = [
+  'work-mode',
+  'preferences',
+  'model',
+  'data-security',
+] as const;
+export type PluginCatalogSettingsGroup = (typeof PLUGIN_CATALOG_SETTINGS_GROUPS)[number];
 
 export interface PluginCatalogSurface {
   readonly pluginId: string;
@@ -50,6 +58,10 @@ export interface PluginCatalogSurface {
   readonly lifecycle: PluginCatalogLifecycle;
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
   readonly settingsPlacement?: PluginCatalogSettingsPlacement | undefined;
+  /** 只有 `pane` 放置带：进设置弹窗哪个平台分组。 */
+  readonly settingsGroup?: PluginCatalogSettingsGroup | undefined;
+  /** 只有 `pane` 放置带：左栏这一格与右栏表头下的一行说明。 */
+  readonly description?: string | undefined;
   /** 会话检视分区的排序键与占位判据；只有 conversation-inspector 槽带。 */
   readonly order?: number | undefined;
   readonly visibleWhen?: (typeof VISIBILITIES)[number] | undefined;
@@ -99,6 +111,26 @@ function inspectorPlacementOf(
     : null;
 }
 
+/**
+ * settings 槽的放置。`pane` 必须带闭集分组与非空说明，缺任何一样整条界面不认（fail-closed：
+ * 不把它悄悄降成插件页里的一张卡）。
+ */
+function settingsPlacementOf(
+  row: Record<string, unknown>,
+): Pick<PluginCatalogSurface, 'settingsPlacement' | 'settingsGroup' | 'description'> | null {
+  if (row.settingsPlacement === 'diagnostics') {
+    return { settingsPlacement: 'diagnostics' };
+  }
+  if (row.settingsPlacement !== 'pane') {
+    return {};
+  }
+  const settingsGroup = memberOf(row.settingsGroup, PLUGIN_CATALOG_SETTINGS_GROUPS);
+  const description = typeof row.description === 'string' ? row.description.trim() : '';
+  return settingsGroup === null || description === ''
+    ? null
+    : { settingsPlacement: 'pane', settingsGroup, description };
+}
+
 function surfaceOf(
   value: unknown,
   owner: { readonly id: string; readonly state: PluginCatalogState; readonly topics: string[] },
@@ -121,7 +153,8 @@ function surfaceOf(
     return null;
   }
   const placement = slot === 'conversation-inspector' ? inspectorPlacementOf(row) : {};
-  if (placement === null) {
+  const settings = slot === 'settings' ? settingsPlacementOf(row) : {};
+  if (placement === null || settings === null) {
     return null;
   }
   return {
@@ -135,9 +168,7 @@ function surfaceOf(
     lifecycle,
     conversationVisibility:
       slot === 'conversation-overlay' && row.conversationVisibility === 'pinned' ? 'pinned' : 'all',
-    ...(slot === 'settings' && row.settingsPlacement === 'diagnostics'
-      ? { settingsPlacement: 'diagnostics' as const }
-      : {}),
+    ...settings,
     ...placement,
     topics: owner.topics,
   };

@@ -16,6 +16,34 @@ import type { AppSettings } from '@/app/composition/AppSettings.js';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
+import type { PluginSettingsPlatform } from '@/app/composition/PluginSettingsPane.js';
+
+/** 插件那一格挂隔离界面要的平台口子：当前工作区与名册取界面本来那一份，不另问宿主。 */
+function pluginSettingsPropsOf(
+  state: AppState,
+  shell: {
+    readonly pluginCatalog?: readonly PluginCatalogRow[] | undefined;
+    readonly appearance?: PluginSettingsPlatform['appearance'];
+    readonly bridge?: PluginSettingsPlatform['bridge'];
+    readonly workspaces?: readonly ListedWorkspace[] | undefined;
+  },
+): Pick<ComponentProps<typeof AppSettings>, 'pluginCatalog' | 'pluginPlatform'> {
+  if (shell.pluginCatalog === undefined) {
+    return {};
+  }
+  const workspaces = (shell.workspaces ?? []).map((one) => ({ id: one.id, name: one.name }));
+  const current = workspaces.find((one) => one.id === state.workspaceId);
+  return {
+    pluginCatalog: shell.pluginCatalog,
+    pluginPlatform: {
+      appearance: shell.appearance,
+      bridge: shell.bridge,
+      workspaces,
+      ...(current === undefined ? {} : { workspace: current }),
+    },
+  };
+}
 
 function desktopPreferencePropsOf(shell: {
   readonly keepAwake: boolean;
@@ -83,6 +111,9 @@ export function settingsPanelPropsOf(
     readonly archived?: ArchivedPort | undefined;
     readonly workspaces?: readonly ListedWorkspace[] | undefined;
     readonly security?: SecurityPort | undefined;
+    readonly pluginCatalog?: readonly PluginCatalogRow[] | undefined;
+    readonly appearance?: PluginSettingsPlatform['appearance'];
+    readonly bridge?: PluginSettingsPlatform['bridge'];
   },
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
@@ -144,5 +175,6 @@ export function settingsPanelPropsOf(
     ...(shell.security === undefined
       ? {}
       : { security: shell.security, sandboxMode: state.sandboxMode }),
+    ...pluginSettingsPropsOf(state, shell),
   };
 }

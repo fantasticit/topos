@@ -1,0 +1,69 @@
+import { Button } from 'antd';
+import { useState } from 'react';
+
+import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
+import styles from '@/app/composition/plugin-settings-pane.module.css';
+
+type SurfaceHostProps = Parameters<typeof PluginSurfaceHost>[0];
+
+/** 设置弹窗里插件那一格要的平台口子：与插件页设置弹窗同一套，不认识任何插件。 */
+export interface PluginSettingsPlatform {
+  readonly appearance?: AppearancePlatformPort | undefined;
+  readonly bridge?: SurfaceHostProps['bridge'];
+  readonly workspace?: SurfaceHostProps['workspace'];
+  readonly workspaces?: SurfaceHostProps['workspaces'];
+  readonly onWorkspace?: SurfaceHostProps['onWorkspace'];
+}
+
+/**
+ * 插件声明进设置弹窗的那一格（U16，design §23.11 方案 A）：右栏正文是 owner 的隔离界面，
+ * 表头由平台画。界面打不开时换成三段式失败态并给「重试」，表头与左栏不变（A-04）。
+ */
+export function PluginSettingsPane(props: {
+  readonly surface: PluginCatalogSurface;
+  readonly platform: PluginSettingsPlatform;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <section className={styles.failed} role="alert" data-plugin-settings-failed="true">
+        <span className={styles.glyph} aria-hidden="true">
+          !
+        </span>
+        <strong>{props.surface.title}设置未能加载</strong>
+        <p>
+          插件页面没有完成加载，已保存的数据不受影响。请重试；仍然失败时，在「设置 ›
+          诊断」导出诊断信息。
+        </p>
+        <Button
+          data-plugin-settings-retry="true"
+          onClick={() => {
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          }}
+        >
+          重试
+        </Button>
+      </section>
+    );
+  }
+  return (
+    <div className={styles.surface} data-plugin-settings-pane={props.surface.id}>
+      <PluginSurfaceHost
+        key={attempt}
+        active
+        surface={props.surface}
+        appearance={props.platform.appearance}
+        bridge={props.platform.bridge}
+        workspace={props.platform.workspace}
+        workspaces={props.platform.workspaces}
+        onWorkspace={props.platform.onWorkspace}
+        onFailure={() => {
+          setFailed(true);
+        }}
+      />
+    </div>
+  );
+}

@@ -505,6 +505,9 @@ export function AppWorkspace(props: AppProps) {
                     onSaveComposerSendShortcut: composerShortcutSaver,
                     // 设置端口与名册整体递过去，避免新增一格就拉长这份贴着 500 行上限的文件。
                     ...settingsPorts,
+                    pluginCatalog: live.pluginCatalog,
+                    appearance,
+                    bridge,
                   })}
                 />
               ) : null}

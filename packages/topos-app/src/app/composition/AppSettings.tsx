@@ -4,7 +4,7 @@ import {
   type ExternalAgentPort,
 } from '@/features/external-agent/index.js';
 import { X } from '@phosphor-icons/react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
 import { AppModal } from '../../shared/ui/AppOverlay.js';
@@ -32,11 +32,19 @@ import nav from '../shell/nav-item.module.css';
 import styles from '@/app/composition/app-settings.module.css';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import {
-  PANE_DESCRIPTIONS,
-  PANE_TITLES,
+  pluginSettingsPanesOf,
   settingsNavOf,
+  type PlatformSettingsPane,
+  type SettingsNavSection,
   type SettingsPane,
 } from '@/app/composition/settings-nav.js';
+import { useSettingsPane } from '@/app/composition/use-settings-pane.js';
+import {
+  PluginSettingsPane,
+  type PluginSettingsPlatform,
+} from '@/app/composition/PluginSettingsPane.js';
+import paneStyles from '@/app/composition/plugin-settings-pane.module.css';
+import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 
 /**
  * 诊断页那几格**可给可不给**的口子。
@@ -76,7 +84,7 @@ function availablePanes(props: {
     ((query: { sessionId: string; runId: string }) => Promise<RunDetail>) | undefined;
   readonly memory?: MemoryPort | undefined;
   readonly security?: SecurityPort | undefined;
-}): readonly SettingsPane[] {
+}): readonly PlatformSettingsPane[] {
   return [
     ...(props.externalAgents ? (['agent-conversation'] as const) : []),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
@@ -104,32 +112,32 @@ function availablePanes(props: {
  * 哪一组"这件事在结构上说不出来，只能去比组标题的文案——而文案改一个字就该照旧通过。
  */
 function SettingsNav(props: {
-  readonly panes: readonly SettingsPane[];
+  readonly nav: readonly SettingsNavSection[];
   readonly current: SettingsPane;
   readonly onPick: (pane: SettingsPane) => void;
 }) {
   return (
     <>
-      {settingsNavOf(props.panes).map((group) => (
+      {props.nav.map((group) => (
         <Fragment key={group.id}>
           <div className={styles.navGroup} data-settings-group={group.id}>
             {group.title}
           </div>
-          {group.panes.map((item) => (
+          {group.items.map((item) => (
             <Button
-              key={item}
+              key={item.key}
               type="text"
               block
               className={nav.item ?? ''}
-              data-settings-pane={item}
+              data-settings-pane={item.key}
               data-settings-pane-group={group.id}
-              data-active={String(props.current === item)}
+              data-active={String(props.current === item.key)}
               onClick={() => {
-                props.onPick(item);
+                props.onPick(item.key);
               }}
             >
               <span className={styles.navItem}>
-                <strong>{PANE_TITLES[item]}</strong>
+                <strong>{item.title}</strong>
               </span>
             </Button>
           ))}
@@ -194,14 +202,26 @@ export function AppSettings(props: {
   security?: SecurityPort | undefined;
   /** 当前运行沙箱，用于在安全概览中明确展示实际边界。 */
   sandboxMode?: AppState['sandboxMode'] | undefined;
+  /** 插件目录：其中 `settingsPlacement: 'pane'` 的界面各占一格（U16）。不给即一格都没有。 */
+  pluginCatalog?: readonly PluginCatalogRow[] | undefined;
+  /** 插件那一格挂隔离界面要的平台口子。 */
+  pluginPlatform?: PluginSettingsPlatform | undefined;
 }) {
   const models = props.models ?? [];
-  const [pane, setPane] = useState<SettingsPane>(() => props.initialPane ?? 'user');
   /*
    * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
    * 而判歪的那一次形态是：按钮在、点进去一片空白。
    */
-  const panes = availablePanes(props);
+  const navSections = settingsNavOf(
+    availablePanes(props),
+    pluginSettingsPanesOf(props.pluginCatalog ?? []),
+  );
+  const {
+    pane,
+    item: current,
+    notice,
+    pick,
+  } = useSettingsPane(props.initialPane ?? 'user', navSections);
   return (
     <AppModal
       open
@@ -259,7 +279,7 @@ export function AppSettings(props: {
            * 的名字，然后发现它下面直接跟着另一个组标题。
            */}
           <div className={styles.navDrag} data-tauri-drag-region />
-          <SettingsNav panes={panes} current={pane} onPick={setPane} />
+          <SettingsNav nav={navSections} current={pane} onPick={pick} />
         </aside>
         <section className={styles.body}>
           {/*
@@ -268,8 +288,8 @@ export function AppSettings(props: {
            */}
           <header className={styles.header} data-settings-header="true">
             <div className={styles.headerCopy}>
-              <strong>{PANE_TITLES[pane]}</strong>
-              <span>{PANE_DESCRIPTIONS[pane]}</span>
+              <strong>{current?.title}</strong>
+              <span>{current?.description}</span>
             </div>
             <Button
               type="text"
@@ -336,7 +356,19 @@ export function AppSettings(props: {
             ) : null}
             {archivedPane(pane, props)}
             {governancePane(pane, props)}
+            {current?.surface === undefined ? null : (
+              <PluginSettingsPane
+                key={current.key}
+                surface={current.surface}
+                platform={props.pluginPlatform ?? {}}
+              />
+            )}
           </div>
+          {notice === undefined ? null : (
+            <div className={paneStyles.notice} role="status" data-settings-notice="true">
+              {notice}
+            </div>
+          )}
         </section>
       </div>
     </AppModal>

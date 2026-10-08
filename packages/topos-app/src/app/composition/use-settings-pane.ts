@@ -1,0 +1,52 @@
+import { useEffect, useRef, useState } from 'react';
+
+import {
+  settledSettingsPane,
+  type SettingsNavItem,
+  type SettingsNavSection,
+  type SettingsPane,
+} from '@/app/composition/settings-nav.js';
+
+/** 一次性提示的措辞：标题由插件界面声明，平台不写能力名（design §23.11 裁决）。 */
+export function removedPaneNoticeOf(item: SettingsNavItem): string {
+  return `${item.title}已停用，相关设置已从此处移除。如需重新使用，请在「插件」页启用。`;
+}
+
+/**
+ * 设置弹窗当前停在哪一格，外加「那一格消失了」时的回落与一次性提示。
+ *
+ * 判据只读 `settledSettingsPane` 一处：导航变化（插件停用让一格整格撤下）时，右栏立刻按
+ * 回落后的那一格画，不等下一帧；提示留到用户自己再点一格为止。
+ */
+export function useSettingsPane(
+  initial: SettingsPane,
+  nav: readonly SettingsNavSection[],
+): {
+  readonly pane: SettingsPane;
+  readonly item: SettingsNavItem | undefined;
+  readonly notice: string | undefined;
+  pick(pane: SettingsPane): void;
+} {
+  const [picked, setPicked] = useState<SettingsPane>(initial);
+  const [notice, setNotice] = useState<string | undefined>(undefined);
+  const previous = useRef(nav);
+  const settled = settledSettingsPane(picked, previous.current, nav);
+  useEffect(() => {
+    previous.current = nav;
+    if (settled.pane !== picked) {
+      setPicked(settled.pane);
+      if (settled.removed !== undefined) {
+        setNotice(removedPaneNoticeOf(settled.removed));
+      }
+    }
+  }, [nav, picked, settled.pane, settled.removed]);
+  return {
+    pane: settled.pane,
+    item: nav.flatMap((group) => group.items).find((item) => item.key === settled.pane),
+    notice,
+    pick(pane) {
+      setNotice(undefined);
+      setPicked(pane);
+    },
+  };
+}

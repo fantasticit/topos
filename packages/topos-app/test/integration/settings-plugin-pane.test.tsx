@@ -1,0 +1,106 @@
+/**
+ * 设置弹窗里的插件那一格（U16，design §23.11 A-01 / A-03 / A-04）穿过真实的 `AppSettings`：
+ * 目录里声明 `pane` 的合成插件出现在指定分组；界面打不开时右栏换成失败态并可重试；
+ * 插件停用后整格撤下、回落到同组第一格并给出一次性提示，再点一格提示消失。
+ */
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AppSettings } from '@/app/composition/AppSettings.js';
+import { initialState } from '@/app/composition/app-state.js';
+import { pluginCatalogRowsOf } from '@/features/capabilities/data/index.js';
+
+afterEach(cleanup);
+
+const KEY = 'plugin:fixture.alpha:alpha-settings';
+
+function catalogIn(state: string) {
+  return pluginCatalogRowsOf([
+    {
+      id: 'fixture.alpha',
+      version: '0.0.1',
+      digest: 'fixture:alpha',
+      source: 'bundled',
+      state,
+      capability: { title: '甲', description: '夹具', icon: null },
+      surfaces: [
+        {
+          id: 'alpha-settings',
+          title: '甲能力',
+          icon: 'gear',
+          slot: 'settings',
+          layout: 'panel',
+          lifecycle: 'runtime',
+          settingsPlacement: 'pane',
+          settingsGroup: 'model',
+          description: '甲能力的一行说明',
+        },
+      ],
+    },
+  ]);
+}
+
+function settingsWith(state: string, call: (method: string) => Promise<unknown>) {
+  return (
+    <AppSettings
+      scheme={initialState().scheme}
+      dispatch={() => undefined}
+      models={[]}
+      onSaveName={() => undefined}
+      pluginCatalog={catalogIn(state)}
+      pluginPlatform={{ bridge: { call } }}
+    />
+  );
+}
+
+const paneButton = (key: string) =>
+  document.querySelector(`[data-settings-pane="${key}"]`) as HTMLElement | null;
+
+describe('设置弹窗里的插件那一格', () => {
+  it('进声明的平台分组，表头用界面自带的标题与说明', () => {
+    render(settingsWith('active', async () => new Promise(() => undefined)));
+
+    expect(paneButton(KEY)?.getAttribute('data-settings-pane-group')).toBe('model');
+    fireEvent.click(paneButton(KEY) as HTMLElement);
+    expect(document.querySelector('[data-settings-header]')?.textContent).toContain(
+      '甲能力的一行说明',
+    );
+    expect(document.querySelector('[data-plugin-settings-pane="alpha-settings"]')).not.toBeNull();
+  });
+
+  it('界面打不开：右栏换成失败态，重试再开一次', async () => {
+    const call = vi.fn(async () => {
+      throw new Error('unavailable');
+    });
+    render(settingsWith('active', call));
+    fireEvent.click(paneButton(KEY) as HTMLElement);
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-plugin-settings-failed]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-settings-header]')?.textContent).toContain('甲能力');
+    const opened = call.mock.calls.length;
+    fireEvent.click(document.querySelector('[data-plugin-settings-retry]') as HTMLElement);
+    await waitFor(() => {
+      expect(call.mock.calls.length).toBeGreaterThan(opened);
+    });
+  });
+
+  it('插件停用：整格撤下，回落到同组第一格并给一次性提示；再点一格提示消失', async () => {
+    const call = async () => new Promise(() => undefined);
+    const view = render(settingsWith('active', call));
+    fireEvent.click(paneButton(KEY) as HTMLElement);
+
+    view.rerender(settingsWith('disabled', call));
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-settings-notice]')?.textContent).toContain('甲能力');
+    });
+    expect(paneButton(KEY)).toBeNull();
+    expect(paneButton('model')?.getAttribute('data-active')).toBe('true');
+    expect(document.querySelector('[data-plugin-settings-pane]')).toBeNull();
+
+    fireEvent.click(paneButton('user') as HTMLElement);
+    expect(document.querySelector('[data-settings-notice]')).toBeNull();
+  });
+});
