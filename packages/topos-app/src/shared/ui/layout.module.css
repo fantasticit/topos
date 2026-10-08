@@ -581,6 +581,16 @@
     inset: 0;
     z-index: var(--z-overlay);
     border-left: 0;
+    /*
+     * **窄屏这一档不再是「同一张工作纸的第二列」，而是压在正文上的覆盖层。**
+     *
+     * 基础规则那句 `transparent` 只对并排的两列成立：那时右栏底下是 `.main` 那张纸。
+     * 这里 `inset: 0` 叠在对话列与输入坞之上，底下是**正文**——透明的结果是两段字叠在
+     * 一起、输入坞整块透出（v15 把两种几何当成了同一个判据）。所以它归 UI 层，取浮层档
+     * `--material-background`：默认主题下与工作纸同为 `--card`、看不出接缝；图片主题下
+     * 仍是实色——理由见 `tokens.css` 的 `--surface-content` 那段。
+     */
+    background: var(--material-background);
   }
 }
 

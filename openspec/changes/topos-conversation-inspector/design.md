@@ -32,6 +32,11 @@ Chromium 渲染）；四张局部截图取自真实应用壳 390×844 视口，�
 - **减少动态效果**：覆盖层本身没有位移动画，实色表面即时出现；标签内容的 `160ms` 淡入在
   `prefers-reduced-motion: reduce` 下取消（沿用既有规则）。
 
+![屏幕 S1：390px 窄窗口侧边栏覆盖层（亮色），v19，2026-10-08，实现验收](assets/conversation-inspector-v19-implemented-light.png)
+![屏幕 S1：390px 窄窗口侧边栏覆盖层（暗色），v19，2026-10-08，实现验收](assets/conversation-inspector-v19-implemented-dark.png)
+
+实现验收：真实应用壳 390×844 视口，与初稿「修改后」逐项一致；宽屏右栏外壳仍透明（v15 用例继续通过）。
+
 ### v18：少量目录使用固定紧凑节距（初稿）
 
 ![屏幕 S1 / S2：少量目录修复前后的锚点节奏，v18，2026-09-30，初稿](assets/conversation-inspector-v18-fixed-anchor-rhythm.png)

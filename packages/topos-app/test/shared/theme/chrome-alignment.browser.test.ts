@@ -102,6 +102,22 @@ async function surfaceOf(page: Page, selector: string) {
   });
 }
 
+/**
+ * 计算背景的不透明度（0–1）。**只取 alpha，不取色相**：判的是"这一层挡不挡得住底下"，
+ * 不是"它是什么颜色"。`color-mix` 的结果会序列化成 `color(srgb r g b / a)`，两种写法都收。
+ */
+async function opacityOf(page: Page, selector: string): Promise<number> {
+  return page.$eval(selector, (el) => {
+    const value = getComputedStyle(el).backgroundColor;
+    const slash = /\/\s*([\d.]+)\s*\)$/.exec(value);
+    if (slash !== null) {
+      return Number(slash[1]);
+    }
+    const rgba = /^rgba\((?:[\d.]+,\s*){3}([\d.]+)\)$/.exec(value);
+    return rgba === null ? 1 : Number(rgba[1]);
+  });
+}
+
 describe('浮层与分栏的几何', () => {
   /*
    * ── 一、图片灯箱里的提示条画在浮层之上 ───────────────────────────────
@@ -240,12 +256,47 @@ describe('浮层与分栏的几何', () => {
         header: getComputedStyle(header).backgroundColor,
       };
     });
-    expect(backgrounds).toEqual({
-      column: 'rgba(0, 0, 0, 0)',
-      header: 'rgba(0, 0, 0, 0)',
-    });
+    /*
+     * 窄屏下右栏不再是「第二列」而是压在正文上的覆盖层（v19）：外壳必须自带实底，
+     * 标题带仍让出、由外壳那一层统一画底。宽屏那一半（上面）不变。
+     */
+    expect(backgrounds?.header).toBe('rgba(0, 0, 0, 0)');
+    expect(await opacityOf(page, '[data-preview-column]')).toBe(1);
     await page.close();
   }, 180_000);
+
+  /*
+   * ── 窄屏覆盖层不透出底下的对话 ─────────────────────────────────────
+   *
+   * 390px 时右栏是 `inset: 0` 的覆盖层，压在对话列与输入坞之上。外壳透明的话两段字
+   * 叠在一起（v19 修的就是这一下）。判据只看「不透明」与「盖满对话列」，不比任何颜色。
+   */
+  it.each(['light', 'dark'] as const)(
+    '窄屏 %s 档侧边栏覆盖层不透明、盖满对话列，Esc 关闭后焦点回到开关',
+    async (scheme) => {
+      const page = await openShell();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.evaluate((value) => {
+        document.documentElement.dataset.scheme = value;
+      }, scheme);
+      const toggle = page.locator('[data-inspector-toggle]');
+      await toggle.click();
+      await page.locator('[data-preview-column]').waitFor();
+
+      expect(await opacityOf(page, '[data-preview-column]')).toBe(1);
+      const column = await frameOf(page, '[data-preview-column]');
+      const conversation = await frameOf(page, '[data-conversation-column]');
+      expect(column.left).toBeLessThanOrEqual(conversation.left);
+      expect(column.right).toBeGreaterThanOrEqual(conversation.right);
+
+      await page.keyboard.press('Escape');
+      await page.locator('[data-preview-column]').waitFor({ state: 'detached', timeout: 3_000 });
+      expect(await toggle.evaluate((el) => el === document.activeElement)).toBe(true);
+      await page.close();
+    },
+    180_000,
+  );
 
   it('图片主题下动态本地浏览器及其加载状态沿用透明内容面', async () => {
     const page = await browser.newPage({ viewport: { width: 720, height: 680 } });
