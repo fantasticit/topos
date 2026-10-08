@@ -5,7 +5,6 @@ import { PRESENTATION_FIELD } from '@topos/core/extension';
 import {
   MEMORY_CONTEXT_DISPLAY_TYPE,
   memoryContextDisplayEvent,
-  memoryContextReplayPayload,
   memoryContextShouldDisplay,
 } from '@/display';
 
@@ -161,13 +160,6 @@ describe('记忆上下文现场卡片', () => {
       tone: 'amber',
       blocks: [{ kind: 'text', format: 'prose' }],
     });
-    expect(memoryContextReplayPayload(payload)).toEqual({
-      records: [],
-      degraded: true,
-    });
-    expect(
-      memoryContextReplayPayload({ ...payload, budget: { ...payload.budget, truncated: true } }),
-    ).toEqual(memoryContextReplayPayload(payload));
   });
 
   it('空快照的呈现事件不制造空白文本块', () => {

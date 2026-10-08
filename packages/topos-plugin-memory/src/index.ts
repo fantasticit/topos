@@ -163,7 +163,6 @@ export {
   MEMORY_CONTEXT_DISPLAY_EVENT,
   MEMORY_CONTEXT_DISPLAY_TYPE,
   memoryContextDisplayEvent,
-  memoryContextReplayPayload,
 } from './display.js';
 
 export {

@@ -1,6 +1,7 @@
 import { openSessionLog, type SessionEvent } from '@topos/core';
 import type { SessionReplay } from '@topos/core/observability';
 import { MEMORY_CONTEXT_EVENT, memoryContextEvent } from '@topos/plugin-memory';
+import { pluginKeyOf } from '@topos/plugin-contract';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
@@ -102,7 +103,7 @@ const FALLBACK_ENTRIES = [
 ] as const;
 
 describe('Memory 会话事件回放归 owner', () => {
-  it('记忆扩展事件只在 owner 活动时提供最小展示载荷，owner 缺席时降为通用条目', async () => {
+  it('owner 活动时由 owner 产出 presented（标签「参考记忆」、owner 由平台填写），owner 缺席时降为通用条目', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-memory']));
     try {
       await withHost(
@@ -121,14 +122,16 @@ describe('Memory 会话事件回放归 owner', () => {
           const entries = await replayEntries(host, 'memory-active');
           expect(entries).toEqual([
             {
-              kind: 'other',
+              kind: 'presented',
               seq: 2,
               at: 102,
               eventType: 'extension',
               extType: MEMORY_CONTEXT_EVENT,
-              extensionPayload: {
-                records: [{ text: MEMORY_TEXT }],
-                degraded: false,
+              owner: pluginKeyOf('@topos/plugin-memory'),
+              display: {
+                tag: '参考记忆',
+                title: '本轮参考了 1 条记忆',
+                blocks: [{ kind: 'text', text: MEMORY_TEXT, format: 'prose' }],
               },
             },
           ]);

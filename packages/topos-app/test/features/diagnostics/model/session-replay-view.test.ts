@@ -171,46 +171,6 @@ describe('一条条目摊成界面要的形状', () => {
     expect(view.detail).not.toContain('extension');
   });
 
-  it('记忆快照回放沿用渐进披露，只把记忆正文放进可展开内容', () => {
-    const first = '第一条实际采用的记忆';
-    const second = '第二条实际采用的记忆';
-    const entry: ReplayEntry = {
-      kind: 'other',
-      seq: 12,
-      eventType: 'extension',
-      extType: 'topos.memory.context',
-      extensionPayload: {
-        records: [{ text: first }, { text: second }],
-        truncated: true,
-        degraded: true,
-      },
-    };
-    const view = replayEntryViewOf(entry);
-    const body = replayEntryBodyOf(entry);
-    const withoutTruncation = replayEntryViewOf({
-      ...entry,
-      extensionPayload: { ...entry.extensionPayload, truncated: false },
-    });
-    const truncatedOnly = replayEntryViewOf({
-      ...entry,
-      extensionPayload: { ...entry.extensionPayload, degraded: false },
-    });
-    const normal = replayEntryViewOf({
-      ...entry,
-      extensionPayload: { ...entry.extensionPayload, truncated: false, degraded: false },
-    });
-
-    expect(view.label).not.toBe(REPLAY_ENTRY_LABELS.other);
-    expect(view.detail).toContain('2');
-    expect(view.detail).toBe(withoutTruncation.detail);
-    expect(truncatedOnly.detail).toBe(normal.detail);
-    expect(view.detail).not.toMatch(
-      /\b(?:m1|m2|workspace|user|model|lexical|always|embedding-timeout)\b/u,
-    );
-    expect(replayEntryHasBody(entry)).toBe(true);
-    expect(body?.text).toBe(`${first}\n\n${second}`);
-  });
-
   /** 没有信封的那些（`session.started` 一类）一个字没变：仍然原样印事件类型。 */
   it('不是扩展的那些仍然原样印事件类型', () => {
     const view = replayEntryViewOf({ kind: 'other', seq: 12, eventType: 'session.forked' });

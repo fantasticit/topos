@@ -40,10 +40,15 @@ describe('记忆插件入口', () => {
         payload: { records: [{ text: '只暴露正文' }], fallback: [] },
       }),
     ).toEqual({
-      kind: 'other',
+      kind: 'presented',
       eventType: 'extension',
       extType: 'topos.memory.context',
-      extensionPayload: { records: [{ text: '只暴露正文' }], degraded: false },
+      owner: 'topos.memory',
+      display: {
+        tag: '参考记忆',
+        title: '本轮参考了 1 条记忆',
+        blocks: [{ kind: 'text', text: '只暴露正文', format: 'prose' }],
+      },
     });
   });
 });

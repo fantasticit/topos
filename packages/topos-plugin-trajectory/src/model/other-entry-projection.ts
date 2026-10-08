@@ -8,10 +8,7 @@ export interface OtherEntryProjection {
   readonly text: string;
   readonly status: 'completed' | 'incomplete';
   readonly projectionState:
-    | 'projected-extension'
-    | 'stale-known-event'
-    | 'private-extension'
-    | 'unknown-event';
+    'projected-extension' | 'stale-known-event' | 'private-extension' | 'unknown-event';
   readonly sourceMeaning: string;
   readonly recovery?: 'restart-desktop' | 'update-or-restart-desktop' | 'none';
 }
@@ -33,7 +30,6 @@ const STALE_CORE_EVENTS: Readonly<Record<string, KnownEvent>> = {
 };
 
 const STALE_EXTENSION_EVENTS: Readonly<Record<string, KnownEvent>> = {
-  'topos.memory.context': { fact: '记忆上下文', sourceMeaning: 'memory-context' },
   'topos.language.reminder': { fact: '运行提醒', sourceMeaning: 'language-reminder' },
   'topos.external-agent.message': {
     fact: '外部智能体消息',
@@ -49,17 +45,7 @@ function payloadTextOf(payload: Readonly<Record<string, unknown>> | undefined) {
   if (payload === undefined) {
     return undefined;
   }
-  if (typeof payload['text'] === 'string') {
-    return payload['text'].trim();
-  }
-  if (!Array.isArray(payload['records'])) {
-    return undefined;
-  }
-  const texts = payload['records'].flatMap((record) => {
-    const text = (record as { readonly text?: unknown }).text;
-    return typeof text === 'string' && text.trim() !== '' ? [text.trim()] : [];
-  });
-  return texts.length === 0 ? undefined : texts.join('\n\n');
+  return typeof payload['text'] === 'string' ? payload['text'].trim() : undefined;
 }
 
 function projectedExtension(entry: OtherEntry, text: string): OtherEntryProjection {
@@ -112,9 +98,6 @@ function unknownEvent(): OtherEntryProjection {
 
 export function otherEntryProjectionOf(entry: OtherEntry): OtherEntryProjection {
   const text = payloadTextOf(entry.extensionPayload);
-  if (entry.extType === 'topos.memory.context' && entry.extensionPayload !== undefined) {
-    return projectedExtension(entry, text ?? '本轮没有可用记忆');
-  }
   if (text !== undefined) {
     return projectedExtension(entry, text);
   }

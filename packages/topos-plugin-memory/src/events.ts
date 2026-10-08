@@ -1,7 +1,6 @@
 import type { ExtensionEvent, Projection } from '@topos/core/extension';
 import type { ReplayEntryContent } from '@topos/core/observability';
 
-import { memoryContextReplayPayload } from './display.js';
 import { MEMORY_NAMESPACE, type MemoryScope, type MemorySource } from './types.js';
 
 /** 当前记忆功能唯一的模型可见事件。 */
@@ -89,12 +88,31 @@ export function projectMemoryContext(event: MemoryContextEvent): Projection {
   };
 }
 
-/** 当前快照的回放仅暴露呈现所需字段；完整召回证据仍只留在审计日志。 */
+/** 诊断页标签与轨迹页标题共用的那一个说法（design §23.9 用户裁决）。 */
+export const MEMORY_REPLAY_TAG = '参考记忆';
+
+function replayTitleOf(payload: MemoryContextPayload): string {
+  const count = `本轮参考了 ${payload.records.length.toLocaleString('en-US')} 条记忆`;
+  return payload.fallback.length > 0 ? `记忆检索已降级，${count}` : count;
+}
+
+/**
+ * 回放条目用通用 `presented` 说话（G2 / U5）：标签、说明行与展开正文都出自 owner，
+ * 诊断页与轨迹页不再认这个事件类型。正文只取已采用记忆的文字；查询、标识、修订、
+ * 来源与预算这些召回证据仍只留在审计日志。
+ *
+ * `owner` 由平台按投影的注册者覆盖填写（插件自报不算），这里只占位。
+ */
 export function memoryContextReplayEntry(event: MemoryContextEvent): ReplayEntryContent {
+  const blocks = event.payload.records.flatMap((record) => {
+    const text = record.text.trim();
+    return text === '' ? [] : [{ kind: 'text' as const, text, format: 'prose' as const }];
+  });
   return {
-    kind: 'other',
+    kind: 'presented',
     eventType: 'extension',
     extType: MEMORY_CONTEXT_EVENT,
-    extensionPayload: memoryContextReplayPayload(event.payload),
+    owner: MEMORY_NAMESPACE,
+    display: { tag: MEMORY_REPLAY_TAG, title: replayTitleOf(event.payload), blocks },
   };
 }
