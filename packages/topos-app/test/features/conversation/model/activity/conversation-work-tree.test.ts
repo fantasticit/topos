@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkItemView } from '@topos/plugin-work/wire';
 import { conversationWorkTreeOf } from '@/features/conversation/model/activity/conversation-work-tree';
-import { activeDockViewOf } from '@/features/conversation/model/activity/active-dock';
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types';
 
 function item(id: string, rest: Partial<WorkItemView> = {}): WorkItemView {
   return { id, title: id, status: 'pending', scope: 'workspace', assignee: 'self', ...rest };
 }
-const rows: GuiRow[] = [{ id: 'task-child', kind: 'task', seq: 1, frozen: false }];
+// 过渡期只有成员 / 子代理行的标识里嵌着工作项标识（`workIdOfRow`）。
+const rows: GuiRow[] = [{ id: 'member::侦查手::child', kind: 'member', seq: 1, frozen: false }];
 describe('对话活动范围', () => {
   it('保留完整父子树及前置依赖，排除其他任务与反向依赖者', () => {
     const tree = [
@@ -20,7 +20,6 @@ describe('对话活动范围', () => {
     ];
     const scoped = conversationWorkTreeOf(rows, tree);
     expect(scoped.map(({ id }) => id)).toEqual(['parent', 'child', 'sibling', 'dependency']);
-    expect(activeDockViewOf(rows, scoped).progress).toEqual({ done: 1, total: 4 });
     expect(tree).toHaveLength(6);
   });
   it('仅工作区基线不代表当前会话参与；审批引用不作为任务依赖', () => {

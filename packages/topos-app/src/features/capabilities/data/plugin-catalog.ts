@@ -77,6 +77,8 @@ export interface PluginCatalogRow {
   readonly controls?: readonly string[] | undefined;
   readonly topics?: readonly string[] | undefined;
   readonly surfaces: readonly PluginCatalogSurface[];
+  /** 声明依赖的插件 id。缺席即没有（老宿主不发这一格）。 */
+  readonly dependencies?: readonly string[] | undefined;
 }
 
 function memberOf<const T extends readonly string[]>(value: unknown, values: T): T[number] | null {
@@ -190,6 +192,7 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
     controls,
     topics,
     surfaces,
+    dependencies: stringsOf(row.dependencies),
   };
 }
 

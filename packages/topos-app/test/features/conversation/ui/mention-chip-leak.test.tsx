@@ -15,22 +15,20 @@
  * `@expert{` 这种记号。将来谁新加一处渲染点忘了收，这条照样红。
  *
  * **属性也要扫**：`title` 与 `aria-label` 是只吃字符串的口子，画不出芯片；
- * 它们此前正是漏得最多的地方（任务清单卡的可见文本早就走芯片了，那两个口子却抄的原文）。
+ * 它们此前正是漏得最多的地方（清单卡的可见文本早就走芯片了，那两个口子却抄的原文）。
  */
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  applyFrame,
-  emptyTranscript,
-} from '@/features/conversation/model/transcript/transcript-model.js';
-import type { TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+import type {
+  GuiRow,
+  TranscriptState,
+} from '@/features/conversation/model/transcript/transcript-types.js';
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { TeamTaskChip } from '@/features/conversation/ui/activity/TeamTaskChip.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-import type { ServerFrame } from '@topos/core/protocol';
-import { unknownAgentEvent } from '@topos/core/protocol';
-import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
+
+import { activityRows, cardFrameOf, rowsOfFrames } from '../../../fixtures/plugin-activity.js';
 
 afterEach(cleanup);
 
@@ -38,23 +36,20 @@ const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests:
 /** 用户引用专家之后派出去的工作项，标题里带着那个记号。 */
 const TITLE = '@expert{writer} 做个上海城市历史和旅游的 ppt';
 
-function frame(seq: number, event: object): ServerFrame {
-  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
+/** 转录那一侧：owner 的键控清单卡，条目标题里带着那个记号。 */
+function dispatched(): TranscriptState {
+  return {
+    rows: rowsOfFrames([
+      cardFrameOf(1, { key: 'run:r1', items: [{ key: 'item:w1', label: TITLE, mark: 'running' }] }),
+    ]),
+    lastSeq: 1,
+    seen: new Set(),
+  };
 }
 
-function dispatched(): TranscriptState {
-  return applyFrame(
-    emptyTranscript(),
-    frame(
-      1,
-      unknownAgentEvent(WORK_DELTA_EVENT, {
-        type: WORK_DELTA_EVENT,
-        added: [
-          { id: 'w1', title: TITLE, status: 'in_progress', scope: 'session', assignee: 'self' },
-        ],
-      }),
-    ),
-  );
+/** 活动面板那一侧：owner 的活动描述符，标题里带着同一个记号。 */
+function activity(): readonly GuiRow[] {
+  return activityRows([{ key: 'item:w1', title: TITLE, status: 'running' }]);
 }
 
 /**
@@ -85,7 +80,7 @@ function everythingIn(root: ParentNode): string {
 }
 
 describe('工作项标题里的引用', () => {
-  it('任务清单卡上不出现内部文法，标题本身还在', () => {
+  it('插件清单卡上不出现内部文法，标题本身还在', () => {
     const { container } = render(<TranscriptPane transcript={dispatched()} session={IDLE} />);
 
     expect(everythingIn(document.body)).not.toContain('@expert{');
@@ -98,7 +93,7 @@ describe('工作项标题里的引用', () => {
    */
   it('活动卡片上不出现内部文法，而标题确实画出来了', () => {
     const { container } = render(
-      <ActiveDock rows={dispatched().rows} board={{ topics: [], entries: [], cursor: {} }} />,
+      <ActiveDock rows={activity()} board={{ topics: [], entries: [], cursor: {} }} />,
     );
     // 面板缺省收着，只摆一枚计数徽章——**不点开就什么都没渲染**，那正是上一版假绿的成因。
     fireEvent.click(container.querySelector('[data-active-dock-badge]') as Element);

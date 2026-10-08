@@ -73,12 +73,40 @@ function ownershipLeaksIn(root: string): readonly OwnershipLeak[] {
 }
 
 /**
- * **过渡允许项（硬切 C4 引入，C6 / C8 删除）**：App 只许经 `@topos/plugin-work/wire` 这一个
- * 浏览器安全窄入口取工作项的线上形状，消费者限于下表——团队活动面板（C6）与外部 Agent 任务
- * 列表的刷新判据（C8）。台账 Work 行因此未关闭。表上每一项都必须仍然命中（不许留过期项），
+ * **过渡允许项（硬切 C4 引入，C6 / C8 删除）**：App 只许经 `@topos/plugin-work/wire` 这一个浏览器安全
+ * 窄入口取工作项树的线上形状，消费者限于下表——团队活动面板 / 名册与其透传链（C6）、活动面板过渡期
+ * 子代理 / 成员行（C5 / C6）、外部 Agent 任务列表刷新判据（C8）、live-state 的工作项树折叠，以及
+ * 依赖配置。台账 Work 行因此未关闭。**表上每一项都必须仍然命中（不许留过期项）**，命中的行只许是窄入口；
  * 表外任何一处出现 Work 包名都算泄漏。
  */
 const TRANSITIONAL_WIRE_TOKEN = '@topos/plugin-work/wire';
+const TRANSITIONAL_FILES: ReadonlySet<string> = new Set([
+  'gallery/activity-mark-migrated.tsx',
+  'src/app/composition/conversation-monitor-model.ts',
+  'src/app/composition/conversation-selection.ts',
+  'src/app/composition/ConversationInspector.tsx',
+  'src/app/composition/ConversationMonitor.tsx',
+  'src/app/composition/ConversationWorkspace.tsx',
+  'src/features/conversation/model/activity/active-dock-legacy.ts',
+  'src/features/conversation/model/activity/active-dock.ts',
+  'src/features/conversation/model/activity/conversation-work-tree.ts',
+  'src/features/conversation/model/activity/team-activity-data.ts',
+  'src/features/conversation/model/activity/work-tree.ts',
+  'src/features/conversation/ui/activity/ActiveDock.tsx',
+  'src/features/conversation/ui/activity/TeamActivityPanel.tsx',
+  'src/features/external-agent/data/port.ts',
+  'test/features/conversation/model/active-dock-activity.test.ts',
+  'test/features/conversation/model/activity/conversation-work-tree.test.ts',
+  'test/features/conversation/model/activity/team-activity-data.test.ts',
+  'test/features/conversation/model/activity/team-dag-geometry.test.ts',
+  'test/features/conversation/ui/active-dock-activity-panel.test.tsx',
+  'test/features/conversation/ui/activity/background-in-both-panels.test.tsx',
+  'test/features/conversation/ui/team-activity-panel.test.tsx',
+  'test/integration/team-activity-wire.test.tsx',
+  'test/integration/work-tree.test.ts',
+  'tsconfig.json',
+  'vitest.alias.ts',
+]);
 const TRANSITIONAL_DEPENDENCY_LINES: ReadonlyMap<string, string> = new Map([
   ['package.json', '"@topos/plugin-work": "workspace:*",'],
 ]);
@@ -91,10 +119,12 @@ function allowedTransitional(leak: OwnershipLeak, lineText: string): boolean {
   if (dependency !== undefined && lineText.trim() === dependency) {
     return true;
   }
-  return (
-    lineText.includes(TRANSITIONAL_WIRE_TOKEN) ||
-    leak.file === 'test/package/dependency-audit.test.ts'
-  );
+  if (leak.file === 'test/package/dependency-audit.test.ts') {
+    return (
+      lineText.includes(TRANSITIONAL_WIRE_TOKEN) || lineText.trim() === "'@topos/plugin-work',"
+    );
+  }
+  return TRANSITIONAL_FILES.has(leak.file) && lineText.includes(TRANSITIONAL_WIRE_TOKEN);
 }
 
 function lineOf(root: string, leak: OwnershipLeak): string {
@@ -110,16 +140,30 @@ describe('Work owner 身份不侵入 App 包', () => {
     expect(leaks).toEqual([]);
   });
 
-  it('过渡允许项只认窄入口：裸包名 import 仍算泄漏', () => {
-    const leak: OwnershipLeak = {
-      file: 'src/x.ts',
+  it('过渡允许表没有过期项：表上每个文件都仍经窄入口引用', () => {
+    const hits = new Set(
+      ownershipLeaksIn(APP_ROOT)
+        .filter((leak) => lineOf(APP_ROOT, leak).includes(TRANSITIONAL_WIRE_TOKEN))
+        .map((leak) => leak.file),
+    );
+
+    expect([...TRANSITIONAL_FILES].filter((file) => !hits.has(file))).toEqual([]);
+  });
+
+  it('过渡允许项只认表上文件里的窄入口：裸包名与表外文件仍算泄漏', () => {
+    const leak = (file: string): OwnershipLeak => ({
+      file,
       line: 1,
       source: 'text',
       token: '@topos/plugin-work',
-    };
+    });
+    const listed = leak('src/features/conversation/model/activity/work-tree.ts');
 
-    expect(allowedTransitional(leak, "import { x } from '@topos/plugin-work';")).toBe(false);
-    expect(allowedTransitional(leak, "import { x } from '@topos/plugin-work/wire';")).toBe(true);
+    expect(allowedTransitional(listed, "import { x } from '@topos/plugin-work';")).toBe(false);
+    expect(allowedTransitional(listed, "import { x } from '@topos/plugin-work/wire';")).toBe(true);
+    expect(
+      allowedTransitional(leak('src/x.ts'), "import { x } from '@topos/plugin-work/wire';"),
+    ).toBe(false);
   });
 
   it('目录路径中的 owner 名称也会被报告', () => {

@@ -374,7 +374,7 @@ function RawOutputNote(props: { row: GuiRow }) {
 function detailBody(row: GuiRow): string {
   if (row.kind === 'subagent' || row.kind === 'member' || row.kind === 'tool') {
     /*
-     * 没有输出的工具（`subagent_start`、`work_update`）此前点开是空的——它们
+     * 没有输出的工具（`subagent_start` 一类）此前点开是空的——它们
      * 从头到尾一个字都不吐。入参正文因此是那一刻**唯一可看的东西**：
      * 派了什么任务、改的是哪一项。有输出之后就让位给输出。
      */
@@ -382,9 +382,6 @@ function detailBody(row: GuiRow): string {
   }
   if (row.kind === 'think') {
     return firstNonEmpty(row.text, row.preview);
-  }
-  if (row.kind === 'task') {
-    return row.text ?? '';
   }
   return '';
 }

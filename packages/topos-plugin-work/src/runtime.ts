@@ -53,8 +53,7 @@ import type { StalledWorkDispatch, WorkExecutorAccess } from './executors.js';
 import { rollbackStalledWorkDispatch, type StalledWorkRollback } from './stalled-dispatch.js';
 import { createJobManager, type JobManager } from './job.js';
 import { workRootOf } from './path.js';
-import { workFrame } from './frames.js';
-import { publishingWorkStore } from './publish.js';
+import { emitWorkFocus, presentedWorkStore } from './presenter.js';
 import { reclaimOrphanWork } from './reclaim.js';
 import { createWorkSettler } from './settle.js';
 import {
@@ -70,7 +69,6 @@ import type { WorkId, WorkItem, WorkStore } from './types.js';
 import { injectWorkView } from './view.js';
 // 本包的 id 取自线上契约那一份：提示词目录的来源标识与事件类型用的是同一个字符串。
 import { WORK_PLUGIN_ID } from './wire/events.js';
-import { workFocusEvent } from './wire/view.js';
 
 /** 标准插件目录为本包合成的能力标志；两节提示词共享同一个开关。 */
 export const WORK_CATALOG_PROMPT_FLAG = pluginPromptFlag(WORK_PLUGIN_ID);
@@ -369,8 +367,7 @@ export function workStoreFor(run: RunContext, config: WorkHostConfig): WorkStore
     return hit;
   }
   const raw = work.store ?? createWorkStoreFor(run);
-  const published =
-    config.events === undefined ? raw : publishingWorkStore({ store: raw, emit: config.events });
+  const published = presentedWorkStore(run, raw, config.events);
   const executors = work.executorAccess;
   const dispatching =
     executors === undefined
@@ -622,7 +619,7 @@ function attachWorkInjection({ run, config }: RunInterceptorContext): Disposer |
        */
       if (view.focusId !== lastFocus) {
         lastFocus = view.focusId;
-        config.events?.(workFrame(workFocusEvent(lastFocus)));
+        emitWorkFocus(run, config.events, lastFocus);
       }
     } catch (error) {
       config.events?.({

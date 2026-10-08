@@ -18,8 +18,8 @@ import { launchpadEntries } from '@/features/launchpad/model/launchpad-asset.js'
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { buildPayload, resolveSlash } from '@/shared/lib/slash.js';
 import type { ServerFrame } from '@topos/core/protocol';
-import { unknownAgentEvent } from '@topos/core/protocol';
-import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
+
+import { cardFrameOf, FIXTURE_OWNER, rowsOfFrames } from '../fixtures/plugin-activity.js';
 
 function frame(partial: object): ServerFrame {
   return {
@@ -424,25 +424,13 @@ describe('转录', () => {
     ]);
   });
 
-  it('工作项增量画成 task 行，子代理开始画成 subagent 行', () => {
+  it('插件清单卡帧画成 view 行（owner 由事件类型解析），子代理开始画成 subagent 行', () => {
     let state = emptyTranscript();
     state = applyFrame(
       state,
-      frame({
-        kind: 'event',
-        seq: 1,
-        event: unknownAgentEvent(WORK_DELTA_EVENT, {
-          type: WORK_DELTA_EVENT,
-          added: [
-            {
-              id: 't1',
-              title: '注册插件',
-              status: 'in_progress',
-              scope: 'session',
-              assignee: 'self',
-            },
-          ],
-        }),
+      cardFrameOf(1, {
+        key: 'run:r1',
+        items: [{ key: 'item:t1', label: '注册插件', mark: 'running' }],
       }),
     );
     state = applyFrame(
@@ -459,10 +447,13 @@ describe('转录', () => {
         },
       }),
     );
-    expect(state.rows.map((row) => [row.kind, row.id, row.preview, row.status])).toEqual([
-      ['task', 'task-t1', '注册插件', 'in_progress'],
-      ['subagent', 'subagent-sa-1', 'inspect', 'running'],
+    expect(state.rows.map((row) => [row.kind, row.pluginOwner, row.viewKey])).toEqual([
+      ['view', FIXTURE_OWNER, 'run:r1'],
+      ['subagent', undefined, undefined],
     ]);
+    expect(
+      state.rows.map((row) => (row.kind === 'subagent' ? [row.id, row.preview, row.status] : [])),
+    ).toEqual([[], ['subagent-sa-1', 'inspect', 'running']]);
     expect(state.rows.find((row) => row.id === 'subagent-sa-1')?.name).toBe('researcher');
   });
 
@@ -673,15 +664,12 @@ describe('转录呈现', () => {
               name: 'Read',
               preview: 'Read · path',
             },
-            {
-              id: 'task',
-              kind: 'task',
-              frozen: false,
-              seq: 3,
-              preview: '注册插件',
-              status: 'in_progress',
-              focused: true,
-            },
+            ...rowsOfFrames([
+              cardFrameOf(3, {
+                key: 'run:r1',
+                items: [{ key: 'item:t1', label: '注册插件', mark: 'running', focused: true }],
+              }),
+            ]),
             {
               id: 'sa',
               kind: 'subagent',
@@ -697,10 +685,10 @@ describe('转录呈现', () => {
     );
     expect(document.querySelector('[data-assistant-body] [data-row="think"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="tool"]')).not.toBeNull();
-    expect(document.querySelector('[data-assistant-body] [data-row="task"]')).not.toBeNull();
+    expect(document.querySelector('[data-assistant-body] [data-row="view"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="subagent"]')).not.toBeNull();
     expect(
-      document.querySelector('[data-assistant-body] [data-row="task"][data-work-focus="true"]'),
+      document.querySelector('[data-assistant-body] [data-row="view"] [data-item-focus="true"]'),
     ).not.toBeNull();
     unmount();
     render(
@@ -715,9 +703,9 @@ describe('转录呈现', () => {
     );
     expect(document.querySelector('[data-row="think"]')).toBeNull();
     expect(document.querySelector('[data-row="tool"]')).toBeNull();
-    expect(document.querySelector('[data-row="task"]')).toBeNull();
+    expect(document.querySelector('[data-row="view"]')).toBeNull();
     expect(document.querySelector('[data-row="subagent"]')).toBeNull();
-    expect(document.querySelector('[data-work-focus="true"]')).toBeNull();
+    expect(document.querySelector('[data-item-focus="true"]')).toBeNull();
   });
 });
 

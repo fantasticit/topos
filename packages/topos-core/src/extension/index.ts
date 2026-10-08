@@ -170,9 +170,18 @@ export type {
   DisplayChip,
   DisplayField,
   DisplayItem,
+  DisplayMark,
+  DisplayPlacement,
+  DisplayTag,
+  ExtensionActivity,
   ExtensionDisplay,
 } from '../protocol/presentation.js';
-export { PRESENTATION_FIELD, extensionDisplayEvent } from '../protocol/presentation.js';
+export {
+  DISPLAY_MARKS,
+  DISPLAY_PLACEMENTS,
+  PRESENTATION_FIELD,
+  extensionDisplayEvent,
+} from '../protocol/presentation.js';
 
 /**
  * **写一个工具要用的三个碎件**，以及溢出预览。

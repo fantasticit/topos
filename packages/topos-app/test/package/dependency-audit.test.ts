@@ -84,7 +84,7 @@ const ALLOW = [
   '@topos/plugin-subagent',
   '@topos/plugin-team',
   /*
-   * `@topos/plugin-work`：**过渡依赖，C6 删除**（硬切 C4，台账 Work 行）。只引 `./wire` 窄入口
+   * 工作项插件：**过渡依赖，C6 删除**（硬切 C4，台账 Work 行）。只引 `./wire` 窄入口
    * （线上形状与 diff/apply 纯函数，零运行时依赖），消费者只剩团队活动面板对工作项树的折叠；
    * C6 把团队面板迁成 owner 描述符后连同下面说明符白名单那一格一起删。
    */
@@ -231,7 +231,7 @@ describe('依赖与层边界', () => {
        * 断掉正是因为它没有唯一归属：造在运行时、解在界面自己拼的字符串里。
        */
       '@topos/plugin-team/member-ref',
-      /* 过渡窄入口，C6 删除（见上方运行时依赖白名单里 `@topos/plugin-work` 那一条）。 */
+      /* 过渡窄入口，C6 删除（见上方运行时依赖白名单里工作项插件那一条）。 */
       '@topos/plugin-work/wire',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {

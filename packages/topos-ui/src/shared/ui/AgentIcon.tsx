@@ -2,6 +2,8 @@ import {
   Binoculars,
   Brain,
   Bug,
+  Check,
+  CircleNotch,
   ChatCircleDots,
   Chats,
   ClipboardText,
@@ -86,6 +88,8 @@ const ICONS: Readonly<Record<AgentIconKey, Icon>> = {
   palette: Palette,
   paintbrush: PaintBrush,
   type: TextAa,
+  'circle-notch': CircleNotch,
+  check: Check,
 };
 
 export function AgentIcon(props: { icon: AgentIconKey; size?: number }) {

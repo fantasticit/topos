@@ -3,6 +3,7 @@ import { Button } from 'antd';
 import { useMemo, type ReactNode } from 'react';
 
 import { ActiveDock } from '@/features/conversation/index.js';
+import type { DockPluginInfo } from '@/features/conversation/index.js';
 import {
   conversationWorkTreeOf,
   type BackgroundProcessPort,
@@ -41,6 +42,8 @@ export function ConversationMonitor(props: {
   onOpenArtifact?: ((id: string) => void) | undefined;
   /** 插件贡献的会话检视分区；与 App 自带分区按同一条 order 轴排列。 */
   sections?: InspectorSectionsInput | undefined;
+  /** 插件的依赖图、停用态与插件名（活动行的去重、移除与说明）。 */
+  plugins?: DockPluginInfo | undefined;
 }) {
   const tree = useMemo(
     () => conversationWorkTreeOf(props.rows, props.tree),
@@ -59,10 +62,11 @@ export function ConversationMonitor(props: {
         tree,
         library: props.library,
         sessionId: props.sessionId,
+        plugins: props.plugins?.dock,
         hasBackgroundProcesses: processes.length > 0,
         hasTeam: team !== undefined,
       }),
-    [processes.length, props.library, props.rows, props.sessionId, team, tree],
+    [processes.length, props.library, props.plugins, props.rows, props.sessionId, team, tree],
   );
 
   const nodes: Record<MonitorModuleId, ReactNode> = {
@@ -77,6 +81,7 @@ export function ConversationMonitor(props: {
           tree={team === undefined ? tree : []}
           background={props.background}
           embedded
+          {...(props.plugins === undefined ? {} : { plugins: props.plugins })}
         />
       </section>
     ),

@@ -7,10 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  groupMembers,
-  groupTasks,
-} from '@/features/conversation/model/transcript/transcript-groups.js';
+import { groupMembers } from '@/features/conversation/model/transcript/transcript-groups.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 function row(id: string, kind: GuiRow['kind']): GuiRow {
@@ -36,22 +33,9 @@ describe('连着的成员并成一次派活', () => {
     expect(shapeOf(grouped)).toEqual([['m1', 'm2'], 't1', ['m3']]);
   });
 
-  it('成员不许并进旁边那堆任务里——两张卡画的是两件事', () => {
-    const grouped = groupMembers(groupTasks([row('w1', 'task'), row('m1', 'member')]));
+  it('成员不许并进旁边的插件卡里——两张卡画的是两件事', () => {
+    const grouped = groupMembers([row('v1', 'view'), row('m1', 'member'), row('m2', 'member')]);
 
-    expect(shapeOf(grouped)).toEqual([['w1'], ['m1']]);
-  });
-});
-
-describe('连着的任务并成一份清单', () => {
-  it('隔开的两段各是各的清单', () => {
-    const grouped = groupTasks([
-      row('w1', 'task'),
-      row('w2', 'task'),
-      row('n1', 'notice'),
-      row('w3', 'task'),
-    ]);
-
-    expect(shapeOf(grouped)).toEqual([['w1', 'w2'], 'n1', ['w3']]);
+    expect(shapeOf(grouped)).toEqual(['v1', ['m1', 'm2']]);
   });
 });

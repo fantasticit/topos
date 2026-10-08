@@ -1,9 +1,12 @@
 /**
- * 活动摘要与卡片标记（design §23.9，U6 `mark` / U7 `activity`）的**现状基线**夹具。
+ * 活动摘要与卡片标记（design §23.9，U6 `mark` / U7 `activity`）的**迁移后**夹具。
  *
- * 只渲染真实组件（`TranscriptPane` 里的任务清单卡与子代理卡、`PresentationCard`、
- * `ActiveDock`），不连宿主、不改任何组件。`?scheme=light|dark`；截图由
- * `openspec/changes/topos-unified-plugin-boundary/assets/render-activity-mark.mjs` 截取。
+ * 与现状基线（`assets/ux-activity-mark-v1-baseline-*.png`，截自 `ff816ed8b` 的同名基线夹具；
+ * 那份夹具随 `TaskListCard` 一起删除）同一份示例数据，只是清单卡与工作项活动行改由通用
+ * 描述符渲染。只渲染真实组件（`TranscriptPane`、`PresentationCard`、`ActiveDock`），不连
+ * 宿主。`?scheme=light|dark`；截图由
+ * `openspec/changes/topos-unified-plugin-boundary/assets/render-activity-mark.mjs` 以
+ * `MIGRATED=1` 截取。
  */
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
@@ -21,32 +24,29 @@ import '@/shared/ui/markdown.css';
 
 import { row } from './fixtures.js';
 import { Pane } from './pane.js';
+import { previewRows, type PreviewItem } from './plugin-cards.js';
 
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset['scheme'] = scheme;
 document.body.style.margin = '0';
 document.body.style.background = 'hsl(var(--background))';
 
-const TASKS: readonly GuiRow[] = [
-  row('task', { id: 'task-1', preview: '梳理发布清单的现有条目', status: 'done' }),
-  row('task', {
-    id: 'task-2',
-    preview: '核对三份发布说明的版本号',
-    status: 'in_progress',
-    focused: true,
-    frozen: false,
-  }),
-  row('task', {
-    id: 'task-3',
-    preview: '复核安装包签名',
-    status: 'blocked',
-    blockedKind: 'awaiting-approval',
-    assignee: 'subagent',
-    frozen: false,
-  }),
-  row('task', { id: 'task-4', preview: '整理待确认的变更项', status: 'pending', frozen: false }),
-  row('task', { id: 'task-5', preview: '在 Windows 上复跑安装流程', status: 'failed' }),
-  row('task', { id: 'task-6', preview: '归档上一版的评审记录', status: 'cancelled' }),
+const ITEMS: readonly PreviewItem[] = [
+  { id: '1', label: '梳理发布清单的现有条目', mark: 'done', state: '已完成' },
+  { id: '2', label: '核对三份发布说明的版本号', mark: 'running', state: '运行中', focused: true },
+  {
+    id: '3',
+    label: '复核安装包签名',
+    mark: 'blocked',
+    state: '受阻',
+    tags: [
+      { label: '子代理', tone: 'violet' },
+      { label: '等待审批', tone: 'amber' },
+    ],
+  },
+  { id: '4', label: '整理待确认的变更项', mark: 'pending', state: '待办' },
+  { id: '5', label: '在 Windows 上复跑安装流程', mark: 'failed', state: '失败' },
+  { id: '6', label: '归档上一版的评审记录', mark: 'stopped', state: '已取消' },
 ];
 
 const SUBAGENT: readonly GuiRow[] = [
@@ -71,37 +71,62 @@ const GENERIC = presentationOf({
       items: [
         { label: '读取上游目录', tone: 'green', state: '已完成' },
         { label: '比对本地副本', tone: 'blue', state: '进行中' },
-        { label: '写入差异报告', tone: 'amber', tag: '等待审批', state: '受阻' },
+        {
+          label: '写入差异报告',
+          tone: 'amber',
+          tags: [{ label: '等待审批', tone: 'amber' }],
+          state: '受阻',
+        },
         { label: '通知订阅者', state: '待办' },
       ],
     },
   ],
 });
 
+/** 过渡期的子代理 / 成员行仍读工作项树（C5 / C6 迁走）。 */
 const TREE: readonly WorkItemView[] = [
-  { id: '1', title: '梳理发布清单的现有条目', status: 'done', assignee: 'self' },
-  { id: '2', title: '核对三份发布说明的版本号', status: 'in_progress', assignee: 'self' },
-  {
-    id: '3',
-    title: '复核安装包签名',
-    status: 'blocked',
-    assignee: 'self',
-    dependsOn: ['2'],
-    blocked: { kind: 'awaiting-dependency', ref: '2' },
-  },
   {
     id: 'sa-1',
     title: '调研三家供应商的发布节奏',
     status: 'in_progress',
     assignee: 'topos.subagent',
   },
-  { id: '5', title: '在 Windows 上复跑安装流程', status: 'failed', assignee: 'self' },
 ] as unknown as readonly WorkItemView[];
 
 const DOCK_ROWS: readonly GuiRow[] = [
-  row('task', { id: 'task-1', preview: '梳理发布清单的现有条目', status: 'done' }),
-  row('task', { id: 'task-2', preview: '核对三份发布说明的版本号', status: 'in_progress' }),
-  row('task', { id: 'task-3', preview: '复核安装包签名', status: 'blocked' }),
+  ...previewRows({
+    activities: [
+      {
+        id: '1',
+        title: '梳理发布清单的现有条目',
+        kindLabel: '工作项',
+        status: 'done',
+        statusLabel: '已完成',
+      },
+      {
+        id: '2',
+        title: '核对三份发布说明的版本号',
+        kindLabel: '工作项',
+        status: 'running',
+        statusLabel: '运行中',
+      },
+      {
+        id: '3',
+        title: '复核安装包签名',
+        kindLabel: '工作项',
+        status: 'blocked',
+        statusLabel: '受阻',
+        detail: '需先完成「核对三份发布说明的版本号」',
+      },
+      {
+        id: 'sa-1',
+        title: '调研三家供应商的发布节奏',
+        kindLabel: '工作项',
+        status: 'running',
+        statusLabel: '运行中',
+      },
+    ],
+  }),
   ...SUBAGENT,
   row('member', {
     id: 'member::阿岚::wi-a1',
@@ -113,12 +138,17 @@ const DOCK_ROWS: readonly GuiRow[] = [
   }),
 ];
 
-function Baseline() {
+const CARD_ROWS: readonly GuiRow[] = [
+  ...previewRows({ cards: [{ key: 'run:preview', items: ITEMS }] }),
+  ...SUBAGENT,
+];
+
+function Migrated() {
   return (
     <ConfigProvider theme={antdTheme(scheme)}>
       <div style={{ display: 'flex', gap: 24, padding: 24, alignItems: 'flex-start' }}>
         <div data-capture="cards" style={{ width: 640, display: 'grid', gap: 12 }}>
-          <Pane rows={[...TASKS, ...SUBAGENT]} />
+          <Pane rows={CARD_ROWS} />
           {GENERIC === undefined ? null : <PresentationCard view={GENERIC} />}
         </div>
         <div
@@ -139,5 +169,5 @@ function Baseline() {
 
 const root = document.getElementById('root');
 if (root !== null) {
-  createRoot(root).render(<Baseline />);
+  createRoot(root).render(<Migrated />);
 }

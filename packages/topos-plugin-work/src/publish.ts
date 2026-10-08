@@ -127,6 +127,11 @@ export interface PublishingStoreOptions {
   readonly store: WorkStore;
   /** 事件出口。不给即不发——但那时压根不该包这一层。 */
   readonly emit: (event: AgentEvent) => void;
+  /**
+   * 每次发帧之后的视图全集（`baseline` 为真即对齐帧）。展示描述符的生产者（`presenter.ts`）
+   * 从这里取数，与增量帧同一个时刻、同一份视图——两处各算一遍迟早对不上。
+   */
+  readonly onPublished?: ((items: readonly WorkItemView[], baseline: boolean) => void) | undefined;
 }
 
 /**
@@ -156,6 +161,7 @@ export function publishingWorkStore(options: PublishingStoreOptions): WorkStore 
     if (items.length > 0) {
       options.emit(workFrame(workSnapshotEvent(items)));
     }
+    options.onPublished?.(items, true);
   };
 
   const publish = (items: readonly WorkItem[]): void => {
@@ -171,6 +177,7 @@ export function publishingWorkStore(options: PublishingStoreOptions): WorkStore 
       0
     ) {
       options.emit(workFrame(delta));
+      options.onPublished?.(next, false);
     }
   };
 

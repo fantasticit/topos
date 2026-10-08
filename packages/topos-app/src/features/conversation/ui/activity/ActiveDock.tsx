@@ -5,8 +5,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   activeDockViewOf,
-  type DockDepends,
+  NO_DOCK_PLUGINS,
   type DockItem,
+  type DockPlugins,
 } from '@/features/conversation/model/activity/active-dock.js';
 import type { BackgroundProcessPort } from '@/features/conversation/model/activity/background-processes.js';
 import type { TeamBoardData } from '@/features/conversation/model/activity/team-board-data.js';
@@ -19,20 +20,13 @@ import {
   navigateToDockTarget,
   useIsNarrowViewport,
 } from '@/features/conversation/ui/activity/dock-shell.js';
-import { mentionPlainText } from '@/shared/lib/mention.js';
-import { MentionText } from '@/shared/ui/MentionText.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { SummonCard } from '@/features/launchpad/model/index.js';
 import {
-  assigneeToneOf,
-  noticeToneOf,
-  processIdentityOf,
-  taskToneOf,
-  type AgentIconKey,
-  type AgentTone,
-} from '@/shared/lib/agent-identity.js';
-import { assigneeLabelOf } from '@/shared/lib/process-names.js';
-import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
+  DockDisabledNote,
+  DockOverflowNote,
+  DockRow,
+} from '@/features/conversation/ui/activity/DockRows.js';
 import type { WorkItemView } from '@topos/plugin-work/wire';
 
 /**
@@ -48,41 +42,6 @@ import type { WorkItemView } from '@topos/plugin-work/wire';
  */
 const DOCK_HEADING = '当前活动';
 const DOCK_PANEL_NAME = '活动面板';
-
-/**
- * 一条活跃条目的图标 / 色调。
- *
- * `subagent` / `member` 走 `processIdentityOf`——与转录卡片同一个
- * 函数、同一份输入（`name`/`expert` 从 `GuiRow` 原样透传到 `DockItem`），保证面板
- * 与卡片对同一行给出同一份身份（design.md D5）。此前按 `kind` 取一档固定身份，
- * 同一个「调研员」在面板上是 violet/users-round、卡片上是 cyan/telescope，
- * 两位不同的团队成员在卡片上各有各的颜色、在面板上却挤成同一种——两处对不上
- * （review finding）。
- *
- * `task` 是唯一的例外：转录里单条任务行走的是 `taskToneOf(status)` + 一枚状态
- * 图形（`TaskListCard.tsx` 的 `TaskMark`：勾 / 转圈 / 惊叹号 / 圆圈叹号），那两样
- * 都不在 `agent-identity.ts` 的 `AgentIconKey` 闭集里，`processIdentityOf` 对
- * `task` 也没有专门分支（落到"没有 name"的兜底，退成灰色扳手，比现在还差）。
- * 这里退而求其次，取代表"任务列表"这件事的一档本地常量（与 `TaskListCard` 外层
- * 卡片自己的 `data-tone="green"` 同源），不追求逐行状态着色——那是状态词
- * （`statusLabel`）已经在说的话，图标再重复一遍状态没有增量信息。这是一处已知、
- * 说得出口的不完美对拍，不是漏改。
- *
- * 从前借 `toolIdentityOf('work_create')` 取这一档；插件工具兜底表随 v1 断代删除后
- * 那条路会退成灰色扳手，所以改为本地常量。
- */
-const TASK_DOCK_IDENTITY: { readonly tone: AgentTone; readonly icon: AgentIconKey } = {
-  tone: 'green',
-  icon: 'list-checks',
-};
-
-function dockIdentityOf(item: DockItem): { tone: AgentTone; icon: AgentIconKey } {
-  if (item.kind === 'task') {
-    return { ...TASK_DOCK_IDENTITY };
-  }
-  const identity = processIdentityOf({ kind: item.kind, name: item.name, expert: item.expert });
-  return { tone: identity.tone, icon: identity.icon };
-}
 
 /**
  * 窄窗口下"用户点开过面板"这份状态，什么时候该收回去。
@@ -116,217 +75,6 @@ function useExpandedDockState(
 }
 
 /**
- * 依赖那一格该说哪句话。
- *
- * **数出来的是「还差几项」（`pending`）而不是「声明了几项」（`count`）**：面板答的是
- * 「现在该做什么」，已经满足的那几条不改变下一步。`count` 只决定这一格画成哪种形状
- * （单前置一条连线、多前置一次汇合），不进这句话。
- *
- * **等的那一项报的是它的标题，不是它的标识**——工作项标识按协议是不透明串，摆给用户
- * 看就是这个仓库修过两次的那个毛病本身（`process-names.ts` 的 `PROCESS_KIND_LABELS`
- * 上方记着两次实测原话）。派生层解析不到标题时就不写那个键，这里跟着少说一句。
- *
- * **措辞**（`rules/user-facing-copy.md`）：说的是「前置工作项」而不是「任务」——
- * 「任务」在这个产品里不是正式名称，术语表钉死的那个词是「工作项」；而「前置」是这句话
- * 真正的信息量所在（不是随便几项，是挡着它的那几项）。「当前在等」这种口语改成
- * 「当前等待」。
- */
-function dependsTextOf(depends: DockDepends): string {
-  const waiting = depends.waitingFor;
-  if (depends.pending === 1) {
-    // 这句最终既当可见正文也当 `title`，而 `waiting` 是**另一条工作项的标题**——同一批
-    // 数据、同一种泄漏（标题那一行收了，正下方这一行漏了，独立评审点名的就是这处）。
-    return waiting === undefined
-      ? '需先完成 1 项前置工作项'
-      : `需先完成「${mentionPlainText(waiting)}」`;
-  }
-  const counted = `需先完成 ${depends.pending} 项前置工作项`;
-  return waiting === undefined ? counted : `${counted}，当前等待「${waiting}」`;
-}
-
-/**
- * 依赖的呈现：**单前置一条连线，多前置一次汇合**。
- *
- * 两种形状分得开这件事本身有信息量——一条链上的下一环与一个多路汇合点，用户要做的
- * 判断不一样（前者盯住那一项，后者得看还差哪几项）。形状只出档位名
- * （`data-depends-shape`），怎么画在样式里，颜色一个字面量都不进组件
- * （`rules/frontend-theming.md`）。
- */
-function DockDependsRow(props: { depends: DockDepends }) {
-  const depends = props.depends;
-  const text = dependsTextOf(depends);
-  return (
-    <span
-      className={styles.rowDepends ?? ''}
-      data-dock-row-depends=""
-      data-depends-shape={depends.count > 1 ? 'join' : 'link'}
-      data-depends-count={depends.count}
-      data-depends-pending={depends.pending}
-      title={text}
-    >
-      <span className={styles.dependsMark ?? ''} aria-hidden="true" />
-      <span className={styles.dependsText ?? ''}>{text}</span>
-    </span>
-  );
-}
-
-/**
- * 元信息那一行：**「这是什么」在左，「谁在干」紧随其后**，四类位置一致。
- *
- * 两格问的是两个问题，所以是两格；但**它们偶尔说同一句话**——一条成员项的执行者恒为
- * 「团队成员」，与它的类别词逐字相同（`active-dock.ts` 的 `DOCK_KIND_LABELS` 特意让
- * 这两处对得上，就是为了这里比得出来）。同一张卡上把同一件事说两遍，读者会去找那个
- * 并不存在的差别，所以重了就只留类别那一格。
- *
- * `assignee` 的「该不该标、标成哪句话」仍然走 `process-names.ts` 的 `assigneeLabelOf`
- * ——与 `TaskListCard.tsx` 同一个函数，两处判据不会再各写一份而漂移（review finding：
- * 此前这里只对 `job` 标，`TaskListCard` 对任何非 `self` 都标，`assignee: 'user'`
- * ——正等着用户本人动手的那一条——在面板上和普通项长得一模一样）。
- */
-function DockMetaRow(props: { item: DockItem }) {
-  const item = props.item;
-  const assigneeLabel = assigneeLabelOf(item.assignee);
-  const assigneeTone = item.assignee === undefined ? undefined : assigneeToneOf(item.assignee);
-  const redundant = assigneeLabel === item.kindLabel;
-  return (
-    <span className={styles.rowMeta ?? ''} data-dock-row-meta="">
-      <span className={styles.rowKind ?? ''} data-dock-row-kind="">
-        {item.kindLabel}
-      </span>
-      {assigneeLabel === undefined || redundant ? null : (
-        <span className={styles.rowBadge ?? ''} data-dock-row-badge="" data-tone={assigneeTone}>
-          {assigneeLabel}
-        </span>
-      )}
-    </span>
-  );
-}
-
-/**
- * 卡片的头一行：身份章 + 主标题 + 状态徽章。**三格的位置在四类之间恒定**，
- * 扫一眼就知道去哪儿找状态（本轮的判据之一）。
- *
- * 状态那枚徽章的色调走 `taskToneOf`——与转录里任务行同一个函数，面板不新建一张
- * 「状态 → 颜色」的表。它吃的是**状态枚举**（`item.status`）而不是那个中文词：
- * 从措辞反查颜色的话，`processState` 一改字面量这里就静默退回中性档。
- */
-function DockCardHead(props: {
-  item: DockItem;
-  identity: { tone: AgentTone; icon: AgentIconKey };
-}) {
-  const { item, identity } = props;
-  return (
-    <>
-      <span className={styles.rowAvatar ?? ''} data-dock-row-avatar="" aria-hidden="true">
-        {/*
-         * **有头像就画那位的脸，没有就退回身份图标。** 名字来自 `item.expert`
-         * （事件里那个专家名），表由 `AgentAvatarProvider` 给——那两处此前都刻意
-         * 不上屏，理由是"面板不显示这两个字段"；显示的仍然不是那个字符串，
-         * 是它对应的那张脸。
-         */}
-        <AgentAvatar
-          {...(item.expert === undefined ? {} : { agent: item.expert })}
-          icon={identity.icon}
-          size={15}
-          fill
-        />
-      </span>
-      <span className={styles.rowText ?? ''}>
-        {/*
-         * **标题里有引用就画成芯片**，别把内部 mention 文法摆给
-         * 用户看（`rules/user-facing-copy.md` 禁令一）。工作项的标题来自用户那句话，
-         * 里面本来就可能挂着专家、文件等引用。
-         *
-         * 悬浮提示只吃字符串，因此走 `mentionPlainText`——那个函数的注释逐字写着
-         * 这个场景：花括号原样摆出去，读屏软件会一个字符一个字符念出来。
-         */}
-        <span
-          className={styles.rowTitle ?? ''}
-          data-dock-row-title=""
-          title={mentionPlainText(item.title)}
-        >
-          <MentionText text={item.title} />
-        </span>
-        <DockMetaRow item={item} />
-      </span>
-      {item.statusLabel === undefined ? null : (
-        <span
-          className={styles.rowStatus ?? ''}
-          data-dock-row-status=""
-          data-tone={taskToneOf(item.status)}
-        >
-          {item.statusLabel}
-        </span>
-      )}
-    </>
-  );
-}
-
-/**
- * 一条活跃条目**一张卡**（本轮改动的主体）。
- *
- * 此前四类共用的是一个**扁平模板**：图标、标题、徽章、状态词挤在同一行，靠字号与
- * 灰度区分。窄栏里那一行一挤就全是省略号，而"这条是什么、谁在干、卡在哪"三件事在
- * 视觉上没有层级差别——一屏扫过去只能一条条读。
- *
- * 现在四类共用同一套**卡片语法**，每类只填得出自己有的那几格（D5 那张表就是这么排的）：
- *
- * ```
- * ┌──────────────────────────────────┐
- * │ [章]  主标题（至多两行）    [状态] │  ← 身份 + 标题 + 状态，四类都有
- * │       类别 · 执行者              │  ← 元信息，四类都有（执行者可缺）
- * │ └─ 需先完成「安全审计结论」        │  ← 依赖，只有 task / member 有
- * │ ▁ 该条目不在当前对话记录中…       │  ← 定位失败，点过才有
- * └──────────────────────────────────┘
- * ```
- *
- * **结构上刻意保持的两条**（既有用例钉着它们，样式换了不该动那些用例）：
- * `data-dock-row` 仍在那个可点的按钮上、身份 `data-tone` 也仍在它上面（转录卡与面板
- * 的身份对拍用它）；依赖与定位失败两格仍是那个按钮的**兄弟节点**（`~` 选择器与
- * `parentElement` 查询都指着这层关系）。
- */
-function DockRow(props: { item: DockItem; missing: boolean; onNavigate: (rowId: string) => void }) {
-  const item = props.item;
-  const identity = dockIdentityOf(item);
-  return (
-    <li className={styles.card ?? ''} data-dock-kind={item.kind} data-tone={identity.tone}>
-      <Button
-        type="text"
-        className={styles.rowButton ?? ''}
-        data-dock-row={item.rowId}
-        data-tone={identity.tone}
-        onClick={() => props.onNavigate(item.rowId)}
-      >
-        <DockCardHead item={item} identity={identity} />
-      </Button>
-      {item.depends === undefined ? null : <DockDependsRow depends={item.depends} />}
-      {props.missing ? (
-        /*
-         * **看得见的反馈，不静默失败**（review finding 1）。不设定时消失的计时器：
-         * 一条留到下一次交互才收起的提示，比一条几秒后自己消失、用户没看清就没了
-         * 的提示更可靠——"看得见"这条要求，持续可见比短暂可见更稳妥。下一次点
-         * 任意一行（包括同一行再点一次）都会重新判定，成功就自然带走这条提示
-         * （见 `ActiveDock` 里 `handleNavigate` 的实现）。
-         *
-         * **措辞**：此前是「暂时无法定位到该条目」——「暂时」是句安慰话（它多半不会
-         * 自己好转），而整句没说出这是为什么。现在说清状态与原因两段。
-         * **第三段（下一步）故意空着**：`rules/user-facing-copy.md` 明令"不许指向一个
-         * 不存在的动作"，而这一刻界面上确实没有"跳到那条会话去看"的入口——编一句
-         * 「请到某处查看」比少说一句更糟。有了那个入口再补这一段。
-         */
-        <span
-          className={styles.rowMissing ?? ''}
-          data-dock-row-missing=""
-          data-tone={noticeToneOf('warn')}
-        >
-          该条目不在当前对话记录中，可能来自其他会话或已超出显示范围
-        </span>
-      ) : null}
-    </li>
-  );
-}
-
-/**
  * 全局进度那一格：整棵树 `done` / 全部，**不分人**。
  *
  * 「每位成员各自的 n/m」与「这位成员当前在做什么」两格**不做**
@@ -347,8 +95,8 @@ function DockProgressBar(props: { done: number; total: number }) {
       data-dock-progress=""
       data-progress-done={done}
       data-progress-total={total}
-      aria-label={`工作项进度 ${done} / ${total}`}
-      title={`工作项进度 ${done} / ${total}`}
+      aria-label={`活动进度 ${done} / ${total}`}
+      title={`活动进度 ${done} / ${total}`}
     >
       <span className={styles.progressTrack ?? ''} aria-hidden="true">
         <span className={styles.progressFill ?? ''} style={{ width: `${ratio}%` }} />
@@ -377,19 +125,126 @@ function DockProgressBar(props: { done: number; total: number }) {
  * **这条路在 `topos-team-orchestration` 二期里一个字都没改**：改的只是它上面多了一个
  * 判形态的壳（见 {@link ActiveDock}），以及断点与导航两件事搬去了 `dock-shell.ts`。
  */
+/**
+ * 面板要的插件那一半：依赖图与停用态（去重与移除用）、插件名（超出说明与停用脚注用）、
+ * 「管理插件」去处。宿主没接目录时取缺省：没有依赖、没有停用、名字退回「插件」。
+ */
+export interface DockPluginInfo {
+  readonly dock: DockPlugins;
+  readonly titleOf: (owner: string) => string;
+  readonly onManage?: (() => void) | undefined;
+}
+
+const NO_PLUGIN_INFO: DockPluginInfo = { dock: NO_DOCK_PLUGINS, titleOf: () => '插件' };
+
+/** 「运行中」那一档：嵌在检视列里只看此刻在跑的那些。 */
+function isRunning(item: DockItem): boolean {
+  return item.kind === 'activity' ? item.status === 'running' : item.status === 'in_progress';
+}
+
+/** 有过活动行的插件（不论停没停用）——停用脚注只给本次打开期间见过、随后停用的那几个。 */
+function ownersOf(rows: readonly GuiRow[]): readonly string[] {
+  return [
+    ...new Set(
+      rows.flatMap((row) =>
+        row.kind === 'view' && row.view?.activity !== undefined && row.pluginOwner !== undefined
+          ? [row.pluginOwner]
+          : [],
+      ),
+    ),
+  ];
+}
+
+/**
+ * 本次面板打开期间**刚停用**的插件。见过它在用、随后停用才记；面板卸载即清空
+ * （与 §23.7 裁定 4 同一条规则）。
+ */
+function useRecentlyDisabled(owners: readonly string[], plugins: DockPlugins): readonly string[] {
+  const seenEnabled = useRef(new Set<string>());
+  const [disabled, setDisabled] = useState<readonly string[]>([]);
+  useEffect(() => {
+    const newly = owners.filter(
+      (owner) => plugins.disabled(owner) && seenEnabled.current.has(owner),
+    );
+    for (const owner of owners) {
+      if (!plugins.disabled(owner)) {
+        seenEnabled.current.add(owner);
+      }
+    }
+    if (newly.some((owner) => !disabled.includes(owner))) {
+      setDisabled((current) => [...new Set([...current, ...newly])]);
+    }
+  }, [owners, plugins, disabled]);
+  return disabled.filter((owner) => plugins.disabled(owner));
+}
+
+/** 列表：每个插件最后一行之后跟它的超出说明。 */
+function DockList(props: {
+  items: readonly DockItem[];
+  overflow: ReadonlyMap<string, number>;
+  info: DockPluginInfo;
+  missingRowId: string | null;
+  onNavigate: (rowId: string) => void;
+}) {
+  const lastIndexOf = new Map<string, number>();
+  props.items.forEach((item, index) => {
+    if (item.kind === 'activity') {
+      lastIndexOf.set(item.owner, index);
+    }
+  });
+  return (
+    <ul className={styles.list ?? ''} data-active-dock-list="">
+      {props.items.flatMap((item, index) => {
+        const row = (
+          <DockRow
+            key={item.rowId}
+            item={item}
+            missing={props.missingRowId === item.rowId}
+            onNavigate={props.onNavigate}
+          />
+        );
+        const extra =
+          item.kind === 'activity' && lastIndexOf.get(item.owner) === index
+            ? props.overflow.get(item.owner)
+            : undefined;
+        return extra === undefined
+          ? [row]
+          : [
+              row,
+              <DockOverflowNote
+                key={`${item.rowId}::overflow`}
+                title={props.info.titleOf(item.kind === 'activity' ? item.owner : '')}
+                count={extra}
+              />,
+            ];
+      })}
+    </ul>
+  );
+}
+
 function GenericDock(props: {
   rows: readonly GuiRow[];
   tree?: readonly WorkItemView[];
   background?: BackgroundProcessPort | undefined;
   activeOnly?: boolean | undefined;
   embedded?: boolean | undefined;
+  plugins?: DockPluginInfo | undefined;
 }) {
   // 两遍都是对全部行的派生，按输入记住：面板随根组件每帧重渲，而行在别的会话来帧时不变。
   const tree = props.tree ?? NO_TREE;
-  const view = useMemo(() => activeDockViewOf(props.rows, tree), [props.rows, tree]);
-  const items = props.activeOnly
-    ? view.items.filter((item) => item.status === 'in_progress')
-    : view.items;
+  const info = props.plugins ?? NO_PLUGIN_INFO;
+  const view = useMemo(
+    () => activeDockViewOf(props.rows, tree, info.dock),
+    [props.rows, tree, info.dock],
+  );
+  const owners = useMemo(() => ownersOf(props.rows), [props.rows]);
+  const recentlyDisabled = useRecentlyDisabled(owners, info.dock);
+  const overflow = useMemo(
+    () => new Map(view.overflow.map((one) => [one.owner, one.count])),
+    [view.overflow],
+  );
+  const hidden = view.overflow.reduce((sum, one) => sum + one.count, 0);
+  const items = props.activeOnly ? view.items.filter(isRunning) : view.items;
   const narrow = useIsNarrowViewport(NARROW_BREAKPOINT_PX);
   const [expanded, setExpanded] = useExpandedDockState(items);
   const [wideCollapsed, setWideCollapsed] = useState(false);
@@ -405,7 +260,7 @@ function GenericDock(props: {
    * 徽章上那个数。**只数还没完的**：未完成的活跃条目，加上此刻还在跑的后台进程。
    * 已经收场的后台进程不进这个数——它们不指导任何下一步，而徽章问的正是"还欠什么"。
    */
-  const pendingCount = items.length + (background?.runningCount ?? 0);
+  const pendingCount = items.length + hidden + (background?.runningCount ?? 0);
 
   if (items.length === 0 && processes === 0) {
     /*
@@ -489,16 +344,13 @@ function GenericDock(props: {
           )}
         </div>
       ) : null}
-      <ul className={styles.list ?? ''} data-active-dock-list="">
-        {items.map((item) => (
-          <DockRow
-            key={item.rowId}
-            item={item}
-            missing={missingRowId === item.rowId}
-            onNavigate={handleNavigate}
-          />
-        ))}
-      </ul>
+      <DockList
+        items={items}
+        overflow={overflow}
+        info={info}
+        missingRowId={missingRowId}
+        onNavigate={handleNavigate}
+      />
       {/*
        * **后台进程那一节**。两种形态挂的是同一个组件（团队形态在
        * `TeamActivityPanel` 里挂同一份），不是各写一份渲染——两处各写一份的后果不是
@@ -508,6 +360,9 @@ function GenericDock(props: {
       {props.background === undefined ? null : (
         <BackgroundProcessList view={props.background.view} onStop={props.background.stop} />
       )}
+      {recentlyDisabled.map((owner) => (
+        <DockDisabledNote key={owner} title={info.titleOf(owner)} onManage={info.onManage} />
+      ))}
     </aside>
   );
 }
@@ -556,6 +411,8 @@ export function ActiveDock(props: {
   background?: BackgroundProcessPort | undefined;
   activeOnly?: boolean | undefined;
   embedded?: boolean | undefined;
+  /** 插件的依赖图、停用态、名字与「管理插件」去处（通用活动行的去重、移除与说明）。 */
+  plugins?: DockPluginInfo | undefined;
 }) {
   const given = props.tree ?? NO_TREE;
   const tree = useMemo(() => conversationWorkTreeOf(props.rows, given), [props.rows, given]);
@@ -578,6 +435,7 @@ export function ActiveDock(props: {
       activeOnly={props.activeOnly}
       embedded={props.embedded}
       {...(props.background === undefined ? {} : { background: props.background })}
+      {...(props.plugins === undefined ? {} : { plugins: props.plugins })}
     />
   );
 }

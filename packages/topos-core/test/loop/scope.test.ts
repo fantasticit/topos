@@ -131,7 +131,7 @@ const COMPACTION_FINGERPRINT = /compact|summariz|summary/i;
 const WORK_FINGERPRINT = /work[-_ ]?item|workitem/i;
 
 /**
- * 包入口里合法的工作项相关导出。**一个都没有**：硬切 C4 把最后一个（`diffWorkItemViews`）
+ * 包入口里合法的工作项相关导出。**一个都没有**：硬切 C4 把最后一个（工作项增量的 diff 纯函数）
  * 连同整份线上契约迁回了工作项插件的 `./wire` 子入口。
  */
 const WORK_ENTRY_EXPORTS: readonly string[] = [];

@@ -63,8 +63,8 @@ describe('工作项树的完整投影', () => {
     ];
     const state = feed(emptyLive(), 's1', [baseline(1, items)]);
 
-    // 转录那一半一个字都不动：没见过的项**仍然**不建行。
-    expect(state.transcripts.s1?.rows.filter((row) => row.kind === 'task')).toEqual([]);
+    // 转录那一半一个字都不动：工作项增量不在转录里建行（清单卡归 owner 的描述符）。
+    expect(state.transcripts.s1?.rows ?? []).toEqual([]);
     // 而树上一项不少——分母是 3，不是 0。
     expect(treeOf(state, 's1').map((item) => item.id)).toEqual(['w-1', 'w-2', 'w-3']);
     expect(treeOf(state, 's1').filter((item) => item.status === 'done')).toHaveLength(1);

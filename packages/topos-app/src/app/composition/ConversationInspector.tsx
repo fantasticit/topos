@@ -20,6 +20,7 @@ import { ConversationMonitor } from './ConversationMonitor.js';
 import type { InspectorSectionsInput } from './InspectorSections.js';
 import { useSidebarBrowser, type SidebarBrowserState } from './use-sidebar-browser.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
+import type { DockPluginInfo } from '@/features/conversation/index.js';
 
 const WorkspaceFileBrowser = lazy(() =>
   import('@/features/workspaces/index.js').then(({ WorkspaceFileBrowser }) => ({
@@ -190,6 +191,7 @@ export function ConversationInspector(props: {
   readonly onOpenExternally?: ((url: string) => void) | undefined;
   readonly agentActivity?: ReactNode;
   readonly sections?: InspectorSectionsInput | undefined;
+  readonly activityPlugins?: DockPluginInfo | undefined;
 }) {
   const tabs: InspectorTab[] = [
     {
@@ -206,6 +208,7 @@ export function ConversationInspector(props: {
           background={props.background}
           onOpenArtifact={props.view.openTranscriptArtifact}
           sections={props.sections}
+          {...(props.activityPlugins === undefined ? {} : { plugins: props.activityPlugins })}
         />
       ),
     },

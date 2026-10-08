@@ -27,6 +27,8 @@ import type { WorkItemView } from '@topos/plugin-work/wire';
 import { unknownAgentEvent } from '@topos/core/protocol';
 import { WORK_DELTA_EVENT } from '@topos/plugin-work/wire';
 
+import { activityRows } from '../../../fixtures/plugin-activity.js';
+
 const WIDE_VIEWPORT = 1600;
 const NARROW_VIEWPORT = 800;
 
@@ -92,14 +94,8 @@ const BOARD: TeamBoardData = {
   cursor: {},
 };
 
-const runningTask: GuiRow = {
-  id: 'task-1',
-  kind: 'task',
-  seq: 1,
-  frozen: false,
-  preview: '注册插件',
-  status: 'in_progress',
-};
+/** 没带团队时通用面板上的一条活动（中性合成 owner 的活动描述符）。 */
+const runningTask = activityRows([{ key: 'item:a', status: 'running' }])[0] as GuiRow;
 
 function renderTeamPanel(
   props: {
@@ -1069,34 +1065,6 @@ describe('点一下滚到转录对应行', () => {
     renderBoth(TREE, [{ member: 'researcher', workItemId: 'w1' }]);
     const scrollIntoView = watch('member::researcher::w1');
     fireEvent.click(document.querySelector('[data-team-member="researcher"]') as HTMLElement);
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
-  });
-
-  /**
-   * **还没开工的那一档：`member::…` 在 DOM 里根本不存在，而正确的锚点就在同一屏上。**
-   *
-   * `transcript-work.ts` 的 `representedByOwnCard` 专门为此保留了 `task-<id>` 行
-   * （"有就让位，没有就先由任务行替它站着"）。面板此前不去要那个锚点，于是三档降级
-   * 全部落空——而三期之后能长期停在 `pending` 的恰恰是「那个人正忙」与「被 `hold`
-   * 压着」两大类，是常态。
-   */
-  it('还没开工的成员项照样点得动——落在清单卡那一行上', () => {
-    renderBoth([item({ id: 'w1', title: '收集竞品端点', assigneeRef: 'researcher' })]);
-    // 契约本身：这一刻成员行**不存在**，此前的用例正是把它手工造了出来。
-    expect(document.querySelector('[data-dock-target="member::researcher::w1"]')).toBeNull();
-    const scrollIntoView = watch('task-w1');
-    fireEvent.click(document.querySelector('[data-team-member="researcher"]') as HTMLElement);
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
-    expect(document.querySelector('[data-team-missing]')).toBeNull();
-  });
-
-  it('点依赖图上还没开工的节点同样滚得到', () => {
-    renderBoth([
-      item({ id: 'w1', title: '收集竞品端点', assigneeRef: 'researcher' }),
-      item({ id: 'w2', title: '复核结论', assigneeRef: 'reviewer', dependsOn: ['w1'] }),
-    ]);
-    const scrollIntoView = watch('task-w2');
-    fireEvent.click(document.querySelector('[data-dag-node="w2"]') as HTMLElement);
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
   });
 

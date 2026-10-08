@@ -1,12 +1,17 @@
-import { Tag, Typography } from 'antd';
+import { Tag } from 'antd';
+import { CircleNotch } from '@phosphor-icons/react';
 
+import {
+  ItemsBlock,
+  hasUnsettledMark,
+  type ItemsContext,
+} from '@/features/conversation/ui/transcript/PresentationItems.js';
 import { ProcessShell } from '@/features/conversation/ui/transcript/ProcessShell.js';
 import processStyles from '@/features/conversation/ui/transcript/process-card.module.css';
 import type {
   Presentation,
   PresentationBlock,
   PresentationChip,
-  PresentationItem,
 } from '@/shared/lib/presentation.js';
 import { AgentIcon } from '@/shared/ui/AgentIcon.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
@@ -28,8 +33,60 @@ import styles from '@/shared/ui/presentation.module.css';
  *  3. **图标与色调只出档位名**。`AgentIcon` 与 `data-tone` 各自是闭集，认不出的在读取
  *     那一步就已经降级过了（`presentation.ts` → `agent-identity.ts`，降级只此一处定义）。
  */
-export function PresentationCard(props: { view: Presentation }) {
+/**
+ * 卡片在转录里的处境（U6，design §23.9）。缺省即「是该插件最新那张卡、插件在用、没有锚点」——
+ * 与接这一层之前逐字相同。
+ */
+export interface PresentationCardSituation {
+  readonly focusHonored?: boolean | undefined;
+  /** 所属插件已停用：`running` 停转，有未终结标记时卡底一行脚注。 */
+  readonly ownerDisabled?: boolean | undefined;
+  readonly anchorOf?: ((key: string) => string) | undefined;
+  /** 整张卡自己的锚点（活动面板里带活动摘要的转录卡，点那一行滚到这张卡）。 */
+  readonly cardAnchor?: string | undefined;
+}
+
+/** 卡头那枚图标。`circle-notch` 是「还在跑」，随运动偏好旋转；插件停用后停转。 */
+function CardIcon(props: { view: Presentation; stalled: boolean }) {
+  if (props.view.icon === 'circle-notch') {
+    return (
+      <CircleNotch
+        size={14}
+        aria-hidden="true"
+        data-agent-icon="circle-notch"
+        data-mark-motion={props.stalled ? 'still' : 'spin'}
+        className={props.stalled ? undefined : (processStyles.spin ?? '')}
+      />
+    );
+  }
+  return <AgentIcon icon={props.view.icon} />;
+}
+
+/** 条目键 → 锚点的清单，挂在卡片外层不随折叠卸载（活动面板的卡级降级靠它）。 */
+function cardTargetsOf(view: Presentation, anchorOf: ItemsContext['anchorOf']): string | undefined {
+  if (anchorOf === undefined) {
+    return undefined;
+  }
+  const keys = view.blocks.flatMap((block) =>
+    block.kind === 'items'
+      ? block.items.flatMap((item) => (item.key === undefined ? [] : [anchorOf(item.key)]))
+      : [],
+  );
+  return keys.length === 0 ? undefined : JSON.stringify(keys);
+}
+
+export function PresentationCard(props: { view: Presentation } & PresentationCardSituation) {
   const view = props.view;
+  const stalled = props.ownerDisabled === true;
+  const context: ItemsContext = {
+    focusHonored: props.focusHonored ?? true,
+    stalled,
+    anchorOf: props.anchorOf,
+  };
+  const targets = cardTargetsOf(view, props.anchorOf);
+  const unsettled = view.blocks.some(
+    (block) => block.kind === 'items' && hasUnsettledMark(block.items),
+  );
   return (
     <ProcessShell
       /*
@@ -39,7 +96,7 @@ export function PresentationCard(props: { view: Presentation }) {
       defaultOpen={view.initiallyExpanded ?? view.blocks.length > 0}
       expandable={view.blocks.length > 0}
       title={view.title}
-      icon={<AgentIcon icon={view.icon} />}
+      icon={<CardIcon view={view} stalled={stalled} />}
       {...(view.tag === undefined ? {} : { tag: view.tag })}
       {...(view.summary === undefined ? {} : { summary: view.summary })}
       {...(view.state === undefined ? {} : { state: view.state })}
@@ -49,18 +106,25 @@ export function PresentationCard(props: { view: Presentation }) {
         // 降级后落到哪一枚必须看得见：不然"降级了"和"崩了"在外面长得一样。
         'data-presentation-icon': view.icon,
         'data-presentation-blocks': String(view.blocks.length),
+        ...(targets === undefined ? {} : { 'data-dock-card-targets': targets }),
+        ...(props.cardAnchor === undefined ? {} : { 'data-dock-target': props.cardAnchor }),
       }}
     >
       <div className={styles.blocks}>
         {view.blocks.map((block, index) => (
-          <Block key={`${block.kind}-${String(index)}`} block={block} />
+          <Block key={`${block.kind}-${String(index)}`} block={block} context={context} />
         ))}
+        {stalled && unsettled ? (
+          <span className={styles.stalledNote} data-presentation-stalled="">
+            所属插件已停用，以上为停用前的最后状态。
+          </span>
+        ) : null}
       </div>
     </ProcessShell>
   );
 }
 
-function Block(props: { block: PresentationBlock }) {
+function Block(props: { block: PresentationBlock; context: ItemsContext }) {
   const block = props.block;
   if (block.kind === 'text') {
     return <TextBlock text={block.text} format={block.format} />;
@@ -86,13 +150,7 @@ function Block(props: { block: PresentationBlock }) {
       </div>
     );
   }
-  return (
-    <div className={styles.items} data-presentation-block="items">
-      {block.items.map((item, index) => (
-        <Item key={`${item.label}-${String(index)}`} item={item} />
-      ))}
-    </div>
-  );
+  return <ItemsBlock items={block.items} context={props.context} />;
 }
 
 /**
@@ -151,24 +209,5 @@ function Chip(props: { chip: PresentationChip }) {
     >
       {props.chip.label}
     </Tag>
-  );
-}
-
-function Item(props: { item: PresentationItem }) {
-  const item = props.item;
-  return (
-    <div className={styles.item} data-presentation-item={item.label} data-tone={item.tone}>
-      <span className={styles.itemLabel}>{item.label}</span>
-      {item.tag === undefined ? null : (
-        <Tag variant="filled" className={processStyles.taskTag ?? ''} data-tone={item.tone}>
-          {item.tag}
-        </Tag>
-      )}
-      {item.state === undefined ? null : (
-        <Typography.Text type="secondary" className={styles.itemState ?? ''}>
-          {item.state}
-        </Typography.Text>
-      )}
-    </div>
   );
 }

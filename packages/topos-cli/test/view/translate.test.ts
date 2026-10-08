@@ -652,6 +652,16 @@ describe('扩展帧的通用渲染（G2 / U6）', () => {
     expect(translateEvent(unknown(NAMESPACED, { internal: 1 }))).toBeUndefined();
   });
 
+  it('只喂活动面板的描述符（placement: activity）在终端里静默：它不是对话里的一件事', () => {
+    expect(
+      translateEvent(
+        unknown(NAMESPACED, {
+          display: { title: '核对版本号', placement: 'activity', activity: { kindLabel: '合成' } },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
   it('非命名空间且不带描述的未知事件维持现状', () => {
     expect(translateEvent(unknown('fixture.other', { message: '旧插件' }))).toEqual({
       kind: 'note',

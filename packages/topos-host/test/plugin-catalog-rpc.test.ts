@@ -17,7 +17,7 @@ const catalog: readonly PluginRuntimeCatalogEntry[] = [
         title: '目录夹具',
         description: '证明宿主只投影公共插件契约。',
         defaultEnabled: true,
-        dependencies: [],
+        dependencies: [{ id: '@fixture/base', range: '^1.0.0', required: false }],
         requires: [],
         modelSlots: [],
       },
@@ -107,6 +107,7 @@ describe('plugin.list', () => {
                   lifecycle: 'runtime',
                 },
               ],
+              dependencies: ['@fixture/base'],
             },
           ],
         });

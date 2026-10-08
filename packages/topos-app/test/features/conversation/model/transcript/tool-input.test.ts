@@ -39,9 +39,12 @@ describe('工具入参摘要', () => {
     expect(toolSummaryOf('ask_user', { prompt: '旧版问题' })).toBe('旧版问题');
   });
 
-  it('任务列表报出条目数或标题', () => {
-    expect(toolSummaryOf('work_create', { items: [{ title: 'a' }, { title: 'b' }] })).toBe('2 项');
-    expect(toolSummaryOf('work_update', { id: 'w-7', status: 'done' })).toBe('w-7 → 已完成');
+  /** 插件工具的摘要由 owner 在 manifest 里声明规格（G2 U4），平台这张表不认识它们。 */
+  it('插件自带的工具不在平台的摘要表里', () => {
+    expect(
+      toolSummaryOf('work_create', { items: [{ title: 'a' }, { title: 'b' }] }),
+    ).toBeUndefined();
+    expect(toolSummaryOf('work_update', { id: 'w-7', status: 'done' })).toBeUndefined();
   });
 
   it('认不出的工具不硬造摘要', () => {
@@ -54,22 +57,13 @@ describe('工具入参摘要', () => {
 /**
  * 标识是**写给模型看的**，摆在标题栏里等于让用户读接口。
  *
- * 实测原话：「界面渲染的是 id，不是名称，进度也没有翻译成对应的语言」——屏幕上是
- * 「任务列表 cmsk-research → in_progress」「等待专家 1391874d-6d2c-492a-b09e-f47ecf18f77a」。
- * 这两截都不是给人看的：前一截的名字模型早就起过（工作项的标题），后一截的名字
- * 在派出那一刻就有（专家名）。转录里两样都在，只是摘要没去查。
+ * 实测原话：「界面渲染的是 id，不是名称」——屏幕上是「等待专家
+ * 1391874d-6d2c-492a-b09e-f47ecf18f77a」。专家名在派出那一刻就有，转录里在，只是摘要没去查。
  */
 describe('摘要把标识换成名字', () => {
   const lookup = {
-    workTitle: (id: string) => (id === 'cmsk-research' ? '招商蛇口深度调研' : undefined),
     expertName: (id: string) => (id === '1391874d' ? 'researcher' : undefined),
   };
-
-  it('推进任务报出标题与中文状态，不报标识与英文枚举', () => {
-    expect(
-      toolSummaryOf('work_update', { id: 'cmsk-research', status: 'in_progress' }, lookup),
-    ).toBe('招商蛇口深度调研 → 运行中');
-  });
 
   /*
    * 原先只断言到「uuid → `researcher`」就收手了，而 `researcher` **仍然是标识**：
@@ -84,14 +78,7 @@ describe('摘要把标识换成名字', () => {
   });
 
   it('查不到名字就退回标识，不硬造', () => {
-    expect(toolSummaryOf('work_update', { id: '查无此项', status: 'done' }, lookup)).toBe(
-      '查无此项 → 已完成',
-    );
     expect(toolSummaryOf('subagent_wait', { id: '查无此人' }, lookup)).toBe('查无此人');
-  });
-
-  it('状态翻译不依赖查名字：没给查询函数也照翻', () => {
-    expect(toolSummaryOf('work_update', { id: 'w-7', status: 'in_progress' })).toBe('w-7 → 运行中');
   });
 });
 

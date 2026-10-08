@@ -17,5 +17,9 @@ export const WORK_DELTA_EVENT = pluginEventType(WORK_PLUGIN_ID, 'delta');
 export const WORK_FOCUS_EVENT = pluginEventType(WORK_PLUGIN_ID, 'focus');
 /** 每步注入的工作项视图（会话事件，内联封存模型投影）。 */
 export const WORK_INJECTED_EVENT = pluginEventType(WORK_PLUGIN_ID, 'injected');
+/** 转录里那张「任务列表」清单卡（键控描述符，键 `run:<运行标识>`）。 */
+export const WORK_CARD_EVENT = pluginEventType(WORK_PLUGIN_ID, 'card');
+/** 活动面板里每一项的那一行（键控描述符，`placement: 'activity'`，键 `item:<工作项标识>`）。 */
+export const WORK_ACTIVITY_EVENT = pluginEventType(WORK_PLUGIN_ID, 'activity');
 /** 后台作业收场时转录里那张卡。 */
 export const WORK_JOB_SETTLED_EVENT = pluginEventType(WORK_PLUGIN_ID, 'job-settled');

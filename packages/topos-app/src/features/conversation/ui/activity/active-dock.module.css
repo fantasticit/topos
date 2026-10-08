@@ -257,14 +257,13 @@
  * 整行撑出卡外，而这块面板明令不许出现横向滚动。
  */
 .rowTitle {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  display: block;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   line-height: 1.35;
   font-size: var(--fs-sm);
   font-weight: 560;
-  word-break: break-word;
 }
 
 /* 元信息那一行：类别在前，执行者紧随其后。装不下就换行，不横向滚。 */
@@ -361,6 +360,10 @@
  * 卡片本来就是可以长高的，这一句最多两行。
  */
 .dependsText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   min-width: 0;
   word-break: break-word;
 }
@@ -516,4 +519,64 @@
   .highlight {
     animation-duration: 0.01ms;
   }
+}
+
+/*
+ * ── 通用活动行的进出场与两行说明（U7，design §23.9 S-APP-08c/08d）─────────────────
+ *
+ * 进入：在列表中就位、高度自上沿向下展开 200ms，内容延迟 40ms 淡入 120ms；上方行全程不动。
+ * 离开为即时移除（实现差异，见 design §23.9「实现差异」）。减少动态效果下全部即时切换。
+ */
+.card {
+  animation: dockRowEnter 200ms cubic-bezier(0.2, 0, 0, 1);
+  transform-origin: top;
+}
+
+.card > * {
+  animation: dockRowContent 160ms linear;
+}
+
+@keyframes dockRowEnter {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes dockRowContent {
+  0%,
+  25% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card > * {
+    animation: none;
+  }
+}
+
+/* 单个插件超出上限时的说明：纯文字，不可点、不进 Tab 序列。 */
+.overflowNote {
+  padding: 2px 4px;
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
+  color: hsl(var(--foreground) / 0.5);
+}
+
+/* 本次打开期间刚停用的插件：底部一行低对比脚注 + 「管理插件」。 */
+.disabledNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 0;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.5);
 }

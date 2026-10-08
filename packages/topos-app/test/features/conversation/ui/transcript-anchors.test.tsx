@@ -2,7 +2,7 @@
  * 转录给可导航的行带上锚点（`data-dock-target`）。**行级，不是卡级**：
  * 见 `openspec/changes/topos-active-dock/design.md` D4。
  *
- * `TaskListCard` 把成段的 `task` 行聚合成一张清单卡、`TeamBoard` 把成段的
+ * 插件的键控清单卡（`PresentationCard`）把多条条目装进一张卡、`TeamBoard` 把成段的
  * `member` 行聚合成一张团队卡——锚点必须挂在**每一行自己渲染出来的节点**上，
  * 不能挂在聚合卡上，否则同一张卡里的每一行都会滚到同一处，面板的逐行导航
  * 当场失效（3.4 的变异检验就是钉这一条）。
@@ -14,30 +14,35 @@ import { emptyBoard } from '@/features/conversation/model/activity/team-board-da
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TeamBoard } from '@/features/conversation/ui/activity/TeamBoard.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
-import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
+import { PresentationCard } from '@/features/conversation/ui/transcript/PresentationCard.js';
+import { activityAnchorOf } from '@/features/conversation/ui/transcript/plugin-card-context.js';
+import { presentationOf, type Presentation } from '@/shared/lib/presentation.js';
 
 afterEach(cleanup);
 
-describe('同一张清单卡里的多条工作项行，各自查得到自己的锚点', () => {
-  it('两条未完成的工作项行按各自的行标识查到两个不同的节点', () => {
-    const rows: readonly GuiRow[] = [
-      { id: 'task-w1', kind: 'task', seq: 1, frozen: false, preview: '第一项', status: 'todo' },
-      {
-        id: 'task-w2',
-        kind: 'task',
-        seq: 1,
-        frozen: false,
-        preview: '第二项',
-        status: 'in_progress',
-      },
-    ];
-    render(<TaskListCard rows={rows} />);
+describe('同一张插件清单卡里的多条条目，各自查得到自己的锚点', () => {
+  it('两条带键的条目按平台生成的锚点查到两个不同的节点，都不是卡片本身', () => {
+    const view = presentationOf({
+      title: '合成清单',
+      blocks: [
+        {
+          kind: 'items',
+          items: [
+            { label: '第一项', mark: 'pending', key: 'item:w1' },
+            { label: '第二项', mark: 'running', key: 'item:w2' },
+          ],
+        },
+      ],
+    }) as Presentation;
+    const anchorOf = (key: string) => activityAnchorOf('@fixture/ledger', key);
+    render(<PresentationCard view={view} anchorOf={anchorOf} />);
 
-    const first = document.querySelector('[data-dock-target="task-w1"]');
-    const second = document.querySelector('[data-dock-target="task-w2"]');
+    const first = document.querySelector(`[data-dock-target="${anchorOf('item:w1')}"]`);
+    const second = document.querySelector(`[data-dock-target="${anchorOf('item:w2')}"]`);
     expect(first).not.toBeNull();
     expect(second).not.toBeNull();
     expect(first).not.toBe(second);
+    expect(first?.hasAttribute('data-dock-card-targets')).toBe(false);
   });
 });
 

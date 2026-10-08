@@ -5,7 +5,6 @@ import {
   type TranscriptState,
 } from './transcript-types.js';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
-import { WORK_DELTA_EVENT, WORK_FOCUS_EVENT } from '@topos/plugin-work/wire';
 import {
   REPLAY_NOTICE_CODES,
   UNKNOWN_EVENT_TYPE,
@@ -25,12 +24,6 @@ import { absorbedToolOf } from './transcript-namespaced.js';
 import { applyMember } from './transcript-member.js';
 import { insertRow, upsertNamed } from './transcript-rows.js';
 import { applySubagent } from './transcript-subagent.js';
-import {
-  applyWorkDelta,
-  applyWorkFocus,
-  withoutTaskRowOf,
-  workTitleOf,
-} from './transcript-work.js';
 import { seenWith } from './fold-batch.js';
 import { toolDetailKindOf } from '../../../../shared/lib/process-names.js';
 import { toolOutcomeFields } from './transcript-tool-outcome.js';
@@ -249,12 +242,6 @@ function applyEvent(
    * 它们，解码器一律收进 `$unknown`。落到下面的兜底分支的话，正文为空、随即被
    * `rowHasSurface` 滤掉——那正是"装了插件屏幕上什么都没有"的全部原因。
    */
-  if (event.type === UNKNOWN_EVENT_TYPE && event.unknownType === WORK_DELTA_EVENT) {
-    return applyWorkDelta(state, seq, seen, event.payload as Record<string, unknown>, runId);
-  }
-  if (event.type === UNKNOWN_EVENT_TYPE && event.unknownType === WORK_FOCUS_EVENT) {
-    return applyWorkFocus(state, seq, seen, event.payload as Record<string, unknown>);
-  }
   if (event.type === UNKNOWN_EVENT_TYPE) {
     return applyForeign(state, seq, seen, event, runId);
   }
@@ -290,18 +277,16 @@ function applyEvent(
     return applyArtifact(state, seq, seen, event, runId);
   }
   /*
-   * 这两支之后都要撤掉先前替这一项站着的任务行——**「一件事一张卡」横跨两个投影**，
-   * 判据写在 `transcript-work.ts` 的 `withoutTaskRowOf` 上方。子代理的工作项标识就是
-   * 它自己的 `id`（`plugin-subagent/registry.ts` 的 `item.id = spec.id`），成员那一支
-   * 的在 `workItemId` 上。
+   * 「一件事一张卡」的另一半由工作项 owner 自己守：派给能力块执行者的项开工即从清单卡上
+   * 撤下（硬切 C4，工作项插件的展示生产者），转录这一侧不再替两个插件对账。
    */
   if (SUBAGENT_EVENTS.has(event.type)) {
-    return withoutTaskRowOf(applySubagent(state, seq, seen, event, runId), event.id);
+    return applySubagent(state, seq, seen, event, runId);
   }
   // **成员走自己的一支**：两者的帧形状像，但子代理是一次性的上下文防火墙，
   // 成员是团里的长期身份——并进上面那一支，界面就再也分不出这一行是哪一种。
   if (MEMBER_EVENTS.has(event.type)) {
-    return withoutTaskRowOf(applyMember(state, seq, seen, event, runId), event.workItemId);
+    return applyMember(state, seq, seen, event, runId);
   }
   return {
     lastSeq: seq,
@@ -506,15 +491,6 @@ function upsertTool(
   const priorOmitted = index === -1 ? 0 : (rows[index]?.previewOmitted ?? 0);
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
   const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index], {
-    /*
-     * **回查走 `workTitleOf`，不在这里认 `task-` 一种形状。**
-     *
-     * 派给成员 / 子代理的工作项不建任务行（`transcript-work.ts` 的
-     * `REPRESENTED_BY_OWN_CARD`：同一件事只出一张卡），代表它的是成员行 / 子代理行。
-     * 只认任务行的话，那些项的 `work_update` 摘要会退回"查不到就摆标识"的兜底
-     * （`tool-input.ts` 的 `named`），屏幕上就是「wi-9f3c21 → 已完成」。
-     */
-    workTitle: (id) => workTitleOf(rows, id),
     expertName: (id) =>
       rows.find((row) => row.kind === 'subagent' && row.id === `subagent-${id}`)?.name,
   });
@@ -727,7 +703,8 @@ function rowHasSurface(row: GuiRow): boolean {
    * 情形反而整行消失——恰好与它存在的理由相反。
    */
   if (row.kind === 'view') {
-    return true;
+    // 只喂活动面板的描述符（`placement: 'activity'`）不是对话里的一件事，不上屏。
+    return row.view?.placement !== 'activity';
   }
   return (row.preview ?? row.text ?? '').trim() !== '';
 }

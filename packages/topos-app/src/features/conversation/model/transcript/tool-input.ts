@@ -12,16 +12,14 @@
  *  - **有上限。** 入参可以是几万字符的文件正文（`Write` 的 `content`），
  *    整段塞进标题栏或折叠区都会把界面顶垮。
  *
- * 第三条是后来实测逼出来的：**入参里的标识是写给模型看的**。`work_update` 传的是
- * 模型自己起的工作项标识、`subagent_wait` 传的是一串 uuid，原样摆进标题栏，用户
- * 读到的是「任务列表 cmsk-research → in_progress」——这一行里没有一个字是给他的。
- * 名字两样都在转录里（工作项有标题、子代理有专家名），摘要按标识回查即可；
- * **查不到就退回标识**，仍然是"认不出的不硬造"。
+ * 第三条是后来实测逼出来的：**入参里的标识是写给模型看的**。`subagent_wait` 传的是一串
+ * uuid，原样摆进标题栏，用户读到的那一行里没有一个字是给他的。名字在转录里（子代理有
+ * 专家名），摘要按标识回查即可；**查不到就退回标识**，仍然是"认不出的不硬造"。插件工具的
+ * 摘要一律由 owner 在 manifest 里声明规格（G2 U4），不在这张表里。
  */
 import { toolSubjectOf, toolSubjectSpecOf, type ToolSummarySpec } from '@topos/core/protocol';
 
 import { expertIdentityOf } from '../../../../shared/lib/agent-identity.js';
-import { processState } from '../../../../shared/lib/process-names.js';
 
 /**
  * 标识 → 名字。**由调用方给**：本模块是纯投影，手里没有转录。
@@ -31,7 +29,6 @@ import { processState } from '../../../../shared/lib/process-names.js';
  */
 export interface ToolNameLookup {
   /** 工作项标识 → 标题。 */
-  readonly workTitle?: ((id: string) => string | undefined) | undefined;
   /** 子代理标识 → 专家名。 */
   readonly expertName?: ((id: string) => string | undefined) | undefined;
 }
@@ -54,7 +51,7 @@ function expertLabelOf(name: string | undefined): string | undefined {
 
 function named(
   lookup: ToolNameLookup,
-  key: 'workTitle' | 'expertName',
+  key: 'expertName',
   id: string | undefined,
 ): string | undefined {
   if (id === undefined) {
@@ -102,14 +99,6 @@ function joined(...parts: Array<string | undefined>): string | undefined {
   return kept.length === 0 ? undefined : kept.join(' · ');
 }
 
-function countOf(input: unknown, key: string): number | undefined {
-  if (typeof input !== 'object' || input === null) {
-    return undefined;
-  }
-  const value = (input as Record<string, unknown>)[key];
-  return Array.isArray(value) ? value.length : undefined;
-}
-
 function clamp(value: string | undefined): string | undefined {
   if (value === undefined || value === '') {
     return undefined;
@@ -148,24 +137,6 @@ const SUMMARIES: Readonly<
   PowerShell: (input) => firstLine(textOf(input, 'command') ?? '') || undefined,
   Glob: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
   Grep: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
-  work_create: (input) => {
-    const count = countOf(input, 'items');
-    return count === undefined ? textOf(input, 'title') : `${String(count)} 项`;
-  },
-  work_update: (input, lookup) => {
-    const title = named(lookup, 'workTitle', textOf(input, 'id'));
-    const raw = textOf(input, 'status');
-    const status = raw === undefined ? undefined : processState(raw);
-    if (title !== undefined && status !== undefined) {
-      return `${title} → ${status}`;
-    }
-    return title ?? status;
-  },
-  work_query: (input) => {
-    const raw = textOf(input, 'status');
-    return raw === undefined ? textOf(input, 'id') : processState(raw);
-  },
-  work_waive: (input, lookup) => named(lookup, 'workTitle', textOf(input, 'id')),
   memory_write: (input) => textOf(input, 'title') ?? textOf(input, 'key'),
   memory_search: (input) => textOf(input, 'query'),
   memory_update: (input) => textOf(input, 'id'),
@@ -198,7 +169,7 @@ export function toolSummaryOf(
 /**
  * 折叠区里的入参正文。
  *
- * **没有输出的工具靠它才有得可展开**：`subagent_start`、`work_update` 这些从头到尾
+ * **没有输出的工具靠它才有得可展开**：`subagent_start` 这类从头到尾
  * 一个字的输出都没有，此前点开是空的。
  */
 export function toolArgsTextOf(input: unknown): string {

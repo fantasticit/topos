@@ -1,0 +1,289 @@
+/**
+ * 工作项展示描述符的**生产侧状态**：哪一项归哪张清单卡、焦点在哪、上一次发出去的是什么。
+ *
+ * ## 为什么按会话记、而存储按运行记
+ *
+ * 清单卡的归属是「这一项**第一次**在这条会话里被建出来（或改动）的那一轮」：上一轮建的项
+ * 在下一轮推进，更新落在上一轮那张卡上，不在新的一轮里另起一张（与现状转录「位置取首次
+ * 出现」一致）。这份归属跨运行存在，于是按会话对象记一份（`WeakMap`，会话没了跟着回收）。
+ * 进程重启后归属丢失：之后再动的旧项会落进新一轮的卡里——转录卡本来就不进会话日志，
+ * 重放时一张都看不见，丢的只是这一点连续性。
+ *
+ * ## 三条纪律
+ *
+ *  1. **基线不建卡**：跨轮次、跨会话的状态不是这一轮的事（与 `publish.ts` 的基线同一条），
+ *     基线只用来对齐——不在新集合里的项从卡上消失；
+ *  2. **派给能力块执行者的项一旦开工即由执行者自己呈现**：它们只在待办 / 受阻时留在卡上
+ *     （执行者的卡要等开工才到）。这替代了界面从前「看见执行者的卡才撤掉任务行」的判据——
+ *     owner 看不见别人的卡，但看得见自己的状态；
+ *  3. **焦点以该插件最新一张转录卡为准**（design §23.9 第二轮裁决 3）：每次发卡，持有焦点的
+ *     那张总是最后一个发。
+ */
+import type { AgentEvent } from '@topos/core/protocol';
+import { PRESENTATION_FIELD, type ExtensionDisplay } from '@topos/core/extension';
+
+import { workFrame } from './frames.js';
+import {
+  TASK_LIST_TITLE,
+  workActivityDisplayOf,
+  workActivityGoneOf,
+  workCardDisplayOf,
+  workCardKeyOf,
+} from './presentation.js';
+import { publishingWorkStore } from './publish.js';
+import type { WorkStore } from './types.js';
+import { WORK_ACTIVITY_EVENT, WORK_CARD_EVENT } from './wire/events.js';
+import { workFocusEvent, type WorkItemView } from './wire/view.js';
+
+/** 派给这几种执行者的项一律留在卡上（它们没有自己的卡）。 */
+const SELF_PRESENTED: ReadonlySet<string> = new Set(['self', 'job', 'user']);
+
+/** 外部 Agent 的会话容器项：它们由外部 Agent 自己的界面呈现，不进清单也不进面板。 */
+function isContainer(item: WorkItemView): boolean {
+  return item.id.startsWith('external-agents-') && item.assignee === 'self';
+}
+
+/** 这一项此刻该不该由清单卡代表。 */
+function representable(item: WorkItemView): boolean {
+  if (isContainer(item)) {
+    return false;
+  }
+  return (
+    SELF_PRESENTED.has(item.assignee) || item.status === 'pending' || item.status === 'blocked'
+  );
+}
+
+export interface WorkPresenter {
+  /** 一次发布：`baseline` 为真即对齐帧（不建卡）。 */
+  publish(runId: string, items: readonly WorkItemView[], baseline: boolean): void;
+  /** 焦点挪动（与注入正文里标的「当前焦点」同源）。 */
+  focus(runId: string, id: string | undefined): void;
+}
+
+interface SessionState {
+  tree: readonly WorkItemView[];
+  /** 工作项标识 → 它所在那张卡的运行标识。 */
+  readonly cardOf: Map<string, string>;
+  /** 运行标识 → 卡上的工作项标识（进卡先后）。 */
+  readonly cards: Map<string, string[]>;
+  focusId: string | undefined;
+  readonly sentCards: Map<string, string>;
+  readonly sentActivity: Map<string, string>;
+}
+
+const sessions = new WeakMap<object, SessionState>();
+
+function stateOf(session: object): SessionState {
+  const hit = sessions.get(session);
+  if (hit !== undefined) {
+    return hit;
+  }
+  const fresh: SessionState = {
+    tree: [],
+    cardOf: new Map(),
+    cards: new Map(),
+    focusId: undefined,
+    sentCards: new Map(),
+    sentActivity: new Map(),
+  };
+  sessions.set(session, fresh);
+  return fresh;
+}
+
+function displayFrame(type: string, display: ExtensionDisplay): AgentEvent {
+  return workFrame({ type, [PRESENTATION_FIELD]: display } as { readonly type: string });
+}
+
+function dropFromCard(state: SessionState, id: string, touched: Set<string>): void {
+  const runId = state.cardOf.get(id);
+  if (runId === undefined) {
+    return;
+  }
+  state.cardOf.delete(id);
+  const ids = state.cards.get(runId) ?? [];
+  state.cards.set(
+    runId,
+    ids.filter((one) => one !== id),
+  );
+  touched.add(runId);
+}
+
+/** 把一次发布折进归属表，返回动过的卡。 */
+function reconcile(
+  state: SessionState,
+  runId: string,
+  items: readonly WorkItemView[],
+  baseline: boolean,
+): Set<string> {
+  const touched = new Set<string>();
+  const previous = new Map(state.tree.map((item) => [item.id, item]));
+  const present = new Set(items.map((item) => item.id));
+  for (const id of [...state.cardOf.keys()]) {
+    if (!present.has(id)) {
+      dropFromCard(state, id, touched);
+    }
+  }
+  for (const item of items) {
+    const owner = state.cardOf.get(item.id);
+    if (!representable(item)) {
+      dropFromCard(state, item.id, touched);
+      continue;
+    }
+    if (owner !== undefined) {
+      if (JSON.stringify(previous.get(item.id)) !== JSON.stringify(item)) {
+        touched.add(owner);
+      }
+      continue;
+    }
+    const changed = JSON.stringify(previous.get(item.id)) !== JSON.stringify(item);
+    if (!baseline && changed) {
+      state.cardOf.set(item.id, runId);
+      state.cards.set(runId, [...(state.cards.get(runId) ?? []), item.id]);
+      touched.add(runId);
+    }
+  }
+  state.tree = items;
+  return touched;
+}
+
+/**
+ * 卡上一项都不剩了（都交给了执行者、或都离开了树）：**同键改发一张只喂活动面板的空描述符**，
+ * 平台据此把那张卡从转录撤下（`placement: 'activity'` 不画卡，没有活动摘要也不进面板）。
+ * 不发的话，屏幕上会留着一张写着「待办」、却再也不会更新的卡。
+ */
+function retractedCard(state: SessionState, runId: string): readonly AgentEvent[] {
+  const display: ExtensionDisplay = {
+    title: TASK_LIST_TITLE,
+    key: workCardKeyOf(runId),
+    placement: 'activity',
+  };
+  const wire = JSON.stringify(display);
+  if (!state.sentCards.has(runId) || state.sentCards.get(runId) === wire) {
+    return [];
+  }
+  state.sentCards.set(runId, wire);
+  return [displayFrame(WORK_CARD_EVENT, display)];
+}
+
+function cardFrames(state: SessionState, touched: ReadonlySet<string>): readonly AgentEvent[] {
+  const byId = new Map(state.tree.map((item) => [item.id, item]));
+  const focusCard = state.focusId === undefined ? undefined : state.cardOf.get(state.focusId);
+  // 持有焦点的那张排在最后：平台只认该插件最新一张卡上的焦点。
+  const order = [...touched].filter((runId) => runId !== focusCard);
+  if (focusCard !== undefined && (touched.size > 0 || touched.has(focusCard))) {
+    order.push(focusCard);
+  }
+  return order.flatMap((runId) => {
+    const items = (state.cards.get(runId) ?? []).flatMap((id) => {
+      const item = byId.get(id);
+      return item === undefined ? [] : [item];
+    });
+    if (items.length === 0) {
+      return retractedCard(state, runId);
+    }
+    const display = workCardDisplayOf({ runId, items, tree: state.tree, focusId: state.focusId });
+    const wire = JSON.stringify(display);
+    if (state.sentCards.get(runId) === wire && runId !== focusCard) {
+      return [];
+    }
+    state.sentCards.set(runId, wire);
+    return [displayFrame(WORK_CARD_EVENT, display)];
+  });
+}
+
+function activityFrames(
+  state: SessionState,
+  before: readonly WorkItemView[],
+): readonly AgentEvent[] {
+  const present = new Set(state.tree.map((item) => item.id));
+  const gone = before
+    .filter((item) => !present.has(item.id) && state.sentActivity.has(item.id))
+    .map((item) => {
+      state.sentActivity.delete(item.id);
+      return displayFrame(WORK_ACTIVITY_EVENT, workActivityGoneOf(item.id, item.title));
+    });
+  const live = state.tree.flatMap((item) => {
+    const display = isContainer(item)
+      ? workActivityGoneOf(item.id, item.title)
+      : workActivityDisplayOf(item, state.tree);
+    const wire = JSON.stringify(display);
+    if (
+      state.sentActivity.get(item.id) === wire ||
+      (isContainer(item) && !state.sentActivity.has(item.id))
+    ) {
+      return [];
+    }
+    state.sentActivity.set(item.id, wire);
+    return [displayFrame(WORK_ACTIVITY_EVENT, display)];
+  });
+  return [...gone, ...live];
+}
+
+/** 一条会话的展示生产者。事件出口按运行给（每次运行一个出口）。 */
+export function workPresenterFor(
+  session: object,
+  emit: (event: AgentEvent) => void,
+): WorkPresenter {
+  const state = stateOf(session);
+  const send = (events: readonly AgentEvent[]): void => {
+    for (const event of events) {
+      emit(event);
+    }
+  };
+  return {
+    publish(runId, items, baseline) {
+      const before = state.tree;
+      const touched = reconcile(state, runId, items, baseline);
+      send(activityFrames(state, before));
+      send(cardFrames(state, touched));
+    },
+    focus(_runId, id) {
+      if (state.focusId === id) {
+        return;
+      }
+      const previous = state.focusId === undefined ? undefined : state.cardOf.get(state.focusId);
+      state.focusId = id;
+      const touched = new Set<string>(previous === undefined ? [] : [previous]);
+      const next = id === undefined ? undefined : state.cardOf.get(id);
+      if (next !== undefined) {
+        touched.add(next);
+      }
+      send(cardFrames(state, touched));
+    },
+  };
+}
+
+interface RunLike {
+  readonly runId: string;
+  readonly session: object;
+}
+
+/** 包一层会发帧、会出展示描述符的存储。没有事件出口时原样返回（那时没人看得见）。 */
+export function presentedWorkStore(
+  run: RunLike,
+  store: WorkStore,
+  events: ((event: AgentEvent) => void) | undefined,
+): WorkStore {
+  if (events === undefined) {
+    return store;
+  }
+  const presenter = workPresenterFor(run.session, events);
+  return publishingWorkStore({
+    store,
+    emit: events,
+    onPublished: (items, baseline) => presenter.publish(run.runId, items, baseline),
+  });
+}
+
+/** 焦点挪动：先发线上焦点帧（团队面板等仍在读它），再让清单卡跟着换焦点。 */
+export function emitWorkFocus(
+  run: RunLike,
+  events: ((event: AgentEvent) => void) | undefined,
+  id: string | undefined,
+): void {
+  if (events === undefined) {
+    return;
+  }
+  events(workFrame(workFocusEvent(id)));
+  workPresenterFor(run.session, events).focus(run.runId, id);
+}

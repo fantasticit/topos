@@ -32,7 +32,13 @@
           "presentation": {
             "kind": "descriptor",
             "version": 1,
-            "tone": "green"
+            "tone": "green",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "title"
+              ]
+            }
           }
         },
         {

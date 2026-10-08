@@ -1,6 +1,7 @@
 export { SidebarSessionRow } from '@/features/conversation/ui/SidebarSessionRow.js';
 export { SubmitError, type SubmitErrorProps } from '@/features/conversation/ui/SubmitError.js';
-export { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
+export { ActiveDock, type DockPluginInfo } from '@/features/conversation/ui/activity/ActiveDock.js';
+export { PluginPresenceProvider } from '@/features/conversation/ui/transcript/plugin-card-context.js';
 export { ComposerDock } from '@/features/conversation/ui/composer/ComposerDock.js';
 export { type ComposerDockProps } from '@/features/conversation/ui/composer/ComposerDock.js';
 export { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
