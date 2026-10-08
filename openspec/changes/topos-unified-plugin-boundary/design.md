@@ -1718,3 +1718,46 @@ surface 和重连契约。browser-only 不在本 change 的实现或验收范围
   全部迁回所属插件，不留在 core。
 
 这些代价都比“每加一个插件就修改平台五包并维护多张中央表”更可控，并且能被明确测试。
+
+## 23. 硬切裁决（2026-10-07）
+
+迁移进行到 26 个对象关闭 17 个时，剩余工作量按原打法预估约 100–180 亿 token。拆解后发现最重的
+几块（旧 `toposKernel` 轨的平滑切流、v1 授信账本迁移、旧插件 compat 物化、冻结 v1 事件的历史回放）
+服务的是两类事实上不存在的使用者：全仓唯一的 `toposKernel` 包是测试夹具
+`packages/topos-core/test/node/fixtures/kernel-plugin-smoke`，没有任何第三方旧插件；产品方明确旧会话
+不需要继续可读。据此做出以下三条裁决，**凡与本节冲突的前文条款以本节为准**。
+
+### 23.1 旧 `toposKernel` 轨整块删除，不做迁移
+
+- 不实现 installed 批准状态机与通用 management RPC（原 K3.1 / N1、K7 / N2）；
+- Host 的 `kernel-plugins.ts`、`kernel-trust.ts`、旧命令来源、`/plugin-asset`、五条 `plugin.kernel.*`、
+  `pluginTrust` 注入，App 的 `KernelPlugin*` 一族与同 realm `loadPluginSurfaces()`，Core 的旧
+  manifest/trust/loader/discovery/registrar 与旧导出**直接删除**；`commands.ts`、`control.ts`、
+  prompt flag 校验、`registerModelVisibleEvent/registerRunInterceptor` 等纯原语保留稳定出口；
+- `<home>/users/plugin-trust.json` 不读、不迁移、不写。
+
+### 23.2 非内置插件安装路径暂停：只认发行 catalog
+
+- `<TOPOS_HOME>/plugins/` 不再参与 discovery；运行时只装 `distribution/topos-plugin-bundles.json`
+  选中的 bundled 插件。§9.3、§9.4 中 installed 授信/批准/启用分离的条款暂停执行；
+- 不变量 5「来源不改变能力语义」因只剩一个来源而自动成立；§19 第 5 阶段「一个 installed 夹具
+  插件端到端」改为只验 bundled；
+- 未来真有第三方插件时另立 change 设计安装与授信，不在本 change 预留半成品。
+
+### 23.3 协议主版本抬到 v2，旧会话拒收
+
+- `PROTOCOL_MAJOR_VERSION` 抬为 2；v1 会话走既有「主版本拒收」路径，给出明确的不可打开提示，
+  不做部分解析、不做降级重放；
+- 因此 §15 中「冻结 v1 插件事件写出完全相同 bytes / 不能删除、改名或改义 / legacy codec 直到下一
+  协议主版本」与 §15.1、§15.2 的受信历史物化（R2–R6、compat capsule、ownership proof 的历史用途）
+  **整体撤销**。各插件 v1 codec、canonical fallback、工具 legacy v1 展示 fallback、CLI `--agent` replay
+  兼容、External Agent 历史 replay 一并删除；
+- §15 中面向**当前会话**的规则继续有效：新事件走 `plugin.<pluginKey>.*` 命名空间并携带封存的
+  `modelProjection`；当前会话所需的 materialization receipt 与 publication gate 保留；
+- CLAUDE.md「协议 v1 已冻结」一句随 v2 落地的那个切片同步改写。
+
+### 23.4 关闭判据与流程
+
+台账一行改为「关闭」的判据收敛为四件：平台五包静态引用为零、删该插件包后全仓构建通过、
+空 catalog 用例通过、所有者包内行为用例通过。变异检验只用于新增的门禁与安全逻辑；纯删除切片以
+删包构建作为证据。切片顺序与预估见 `tasks.md` §10。

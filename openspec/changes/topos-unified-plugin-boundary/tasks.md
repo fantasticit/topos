@@ -840,3 +840,30 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 9.6 运行 CLI 与桌面真实 smoke test；桌面原生编译按仓库已知 SDK 绕法验证。
 - [ ] 9.7 运行同一 app 对 local-host 与 remote-host 的协议一致性、断线重连、surface 隔离与权限 smoke test。
 - [ ] 9.8 按独立评审流程审阅 proposal/design/specs/实现，处理所有 blocker 后再合并。
+
+## 10. 硬切切片（2026-10-07，裁决见 design §23）
+
+每片一个叠在 `feat/unified-plugin-boundary` 上的分支/worktree/PR；诊断与实现分两个代理，诊断结论写入
+`diagnostics/hardcut-<slice>.md`。括号内为预估总 token。
+
+- [x] 10.0 S0 记录裁决（design §23）与本切片表。
+- [ ] 10.1 A1 Host 删除旧 kernel 轨，运行/工作区/召唤只读 catalog generation（3–6 亿）。
+- [ ] 10.2 A2 App 删除旧管理面与同 realm loader，斜杠命令改读新来源；先出 UX 初稿（1.5–3 亿）。
+- [ ] 10.3 A3 Core 删除旧 parser/trust/loader/discovery/registrar 与旧导出，纯原语保留出口（1.5–3 亿）。
+- [ ] 10.4 B1 协议 v2 断代：旧会话拒收；删除 v1 codec/canonical fallback/工具 legacy 展示 fallback/
+      CLI replay 兼容/历史 compat 物化；改写 CLAUDE.md 协议条款（4–8 亿）。
+- [ ] 10.5 C1 Context（1–2 亿）。
+- [ ] 10.6 C2 Memory（3–5 亿）。
+- [ ] 10.7 C3 Artifact（2–3.5 亿）。
+- [ ] 10.8 C4 Work（3–5 亿）。
+- [ ] 10.9 C5 Subagent（2.5–4 亿）。
+- [ ] 10.10 C6 Team（5–9 亿）。
+- [ ] 10.11 C7 Workflow（0.3–0.6 亿）。
+- [ ] 10.12 C8 External Agent（6–11 亿）。
+- [ ] 10.13 C9 Desktop Pet：owner 身份迁出 + 原生窗口改通用插件窗口能力；signed companion 另立
+      change（4–8 亿）。
+- [ ] 10.14 D1 横切收尾：`CAPABILITY_BLOCKS`/`host-capabilities` 退役、静态 prompt 目录、App
+      `PLUGIN_SURFACES`/lazy route、Vitest alias 与包依赖、Tauri 插件 command；九个插件逐个删包构建 +
+      空 catalog 终验（3–5 亿）。
+
+依赖：A1→A2→A3 串行；B1 与 A 并行；C 各片依赖 A1 与 B1，彼此基本独立；D1 最后。
