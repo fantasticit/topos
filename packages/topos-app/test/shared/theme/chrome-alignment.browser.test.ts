@@ -563,6 +563,9 @@ describe('浮层与分栏的几何', () => {
     const [first, second] = narrow.cards;
     expect(Math.abs((first?.x ?? 0) - (second?.x ?? 0))).toBeLessThanOrEqual(1);
     expect(second?.y ?? 0).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0));
+    // 读不到文案或动作区时下面那条会空转成 0 <= 0，先钉住二者都在。
+    expect(narrow.copy).not.toBeNull();
+    expect(narrow.actions).not.toBeNull();
     expect((narrow.copy?.x ?? 0) + (narrow.copy?.width ?? 0)).toBeLessThanOrEqual(
       narrow.actions?.x ?? 0,
     );
