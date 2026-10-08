@@ -2414,3 +2414,65 @@ C1 要把输入框里的上下文用量入口（工具条右侧的圆环 + 点�
 1. 同一工具条上多个插件的 `popover` 触发钮是否需要上限（缺省：不设上限，按目录顺序并排；窄窗口随工具条换行）。
 2. `progress` 圆环是否需要按阈值变色（缺省：不变色，与现状同；状态判据不只靠颜色）。
 3. 平台标题行是否显示插件名（缺省：只显示 surface `title`，与现状同；内部标识不外露）。
+
+### 23.11 硬切 C1 Context 落地记录（2026-10-08）
+
+本节只记落地时的裁决、偏差与证据；UX 初稿见 §23.10。
+
+**事件**（design §23.3）。三条压缩事件改为 `plugin.<pluginKey>.compaction-{started,summary,finished}`（类型只由
+`pluginEventType` 生成，清单 `declares.events` 的字面量由 owner 用例逐字核对）。摘要事件**载荷为空**，替换边界、
+受众与正文只住在内联 `modelProjection` 的 `replace` 里——派生会话时平台只重绑通用 `replace`，载荷里若再抄一份边界
+就会悄悄指向父会话；Core 的 `compaction.summary` 派生重绑特判因此删除，由合成扩展事件的用例守通用路径。三条的
+`uiPresentation` 都封存为 `none`：搬迁前它们在转录里本来不出卡片，这里保持不变（若封存描述符，历史回放会凭空
+多出三张卡）。代价：owner 停用时诊断页只剩通用条目，不像 Memory 那样有封存描述可还原。
+
+**临近提醒**改发平台通用 `notice`（`level: warn`，码 `topos.context.pressure`，正文与搬迁前 App 那一行逐字相同），
+App 与 CLI 删除专用分支后按 `notice` 的既有规矩显示，App 行像素不变（同为 `notice` 行、同一 `status/text/name`）。
+**偏差**：CLI 此前印的是另一句（带阈值比例与折算值），现在与 App 同一句、不再带阈值；提醒本身仍带估算值与上限。
+
+**诊断页**（U5）：owner 把三条事件投影成 `presented`，标签「压缩摘要 / 压缩过程」、说明一行取「标题 · 摘要 · 状态」、
+摘要正文进文本块。同一组事件在切片前（专用条目 + 旧 App 代码）与切片后（owner 投影 + 通用渲染）各截一张，**亮 / 暗
+两帧 PNG 逐字节相同**（全部正文展开；`test/replay-entries.fixture.tsx` + `replay-entries.browser.test.ts`，条目经
+`TOPOS_REPLAY_ENTRIES_FILE` 传入，输入见 `assets/ux-c1-replay-entries-{before,after}.json`）：
+
+![C1 诊断页切片前（亮）](assets/ux-c1-replay-entries-before-light.png)
+![C1 诊断页切片后（亮）](assets/ux-c1-replay-entries-after-light.png)
+![C1 诊断页切片前（暗）](assets/ux-c1-replay-entries-before-dark.png)
+![C1 诊断页切片后（暗）](assets/ux-c1-replay-entries-after-dark.png)
+
+**偏差**：① 一行说明的截断由 owner 做（首行、超 96 字截到 95 字加 `…`），对不含 `@` 提及的正文与 App 旧截断逐字相同；
+含提及时 owner 不认识提及语法，可能切在提及中间（压缩摘要由模型生成，实际极少出现提及）。② 轨迹页随之改字：
+Trajectory 的专用投影删除后，压缩记录的标题取通用描述的标签（「压缩摘要 / 压缩过程」，原为「上下文摘要 / 上下文整理」），
+摘要取描述摘要——**属可见文案变化，待用户确认**（与 C2 Memory「参考记忆」同类）；Trajectory 不再按事件名认识
+Context 的两条锁事件。
+
+**用量入口**（U13，§23.10）落地：契约 `composer-addon` 槽增 `layout: 'popover'`（其它槽声明即拒收）、`surface.report` 增
+`progress`（0–1）与 `label`（≤ 60 字，`SURFACE_REPORT_LABEL_MAX_LENGTH`）；App `PluginComposerToolbar` 在工具条右侧、模型选择
+之前画通用触发钮，浮层 `forceRender` 常驻 iframe，标题行与关闭钮归平台；App 删除 `ContextUsagePopover`、两份
+`context-usage` 模块与重算信号，输入框只留通用 `toolbarAddons` 槽。Context 新增 vite 构建的界面包
+（`surface/composer`、`src/surface/*`）：轮询 `conversation.current`、按「忙 / 停」翻转与换会话重算、点开浮层（iframe 视口
+从 0 变为非 0）时补一次、迟到的旧响应丢弃、只在可见时上报高度。界面不声明 `color-scheme`（App 也没声明，二者不一致
+时浏览器会给 iframe 画不透明底色，实测暗色下即一块色差）。
+
+实现验收（「实现验收」，非设计；真实 Context 界面产物经 `test/composer-popover.fixture.tsx` +
+`composer-popover.browser.test.ts`，以 `TOPOS_COMPOSER_POPOVER_QUERY='surface=/@fs<仓库>/packages/<owner>/dist/surface-app/composer/index.html&surfaceId=context-usage&title=上下文用量&icon=database'`
+与 `TOPOS_COMPOSER_POPOVER_CONTROL=assets/ux-composer-popover-addon-v1-impl-control.json` 出图）：
+
+![S-APP-09 实现验收：点开（亮）](assets/ux-composer-popover-addon-v1-impl-open-light-720.png)
+![S-APP-09 实现验收：点开（暗）](assets/ux-composer-popover-addon-v1-impl-open-dark-720.png)
+![S-APP-09 实现验收：点开 390px（亮）](assets/ux-composer-popover-addon-v1-impl-open-light-390.png)
+![S-APP-09 实现验收：关着（亮）](assets/ux-composer-popover-addon-v1-impl-closed-light-720.png)
+
+与初稿 / 现状基线对照的偏差：正文逐项与现状基线一致（肉眼对照；夹具外框不同，未做逐像素比较）；关闭钮位置与现状重合；
+平台「载入中 / 打不开」两态与插件两态由用例断言，未截图；减少动态效果为 CSS 降级，未截图。
+
+**平台命名中性化**：CLI 状态栏窗口占用计量 `ContextUsage` → `WindowUsage`；Host 帧合并 `pending-compaction` →
+`pending-coalesce`；Core 删除零消费者的 `SessionPaths.spillDir/spillFile`。owner 的三个过于通用的稳定标识改名，
+免得台账关闭后的全仓标识门禁（`platform-plugin-ownership`）把平台里的普通单词当残留：能力键 `context` →
+`context-management`、提示词贡献 `context` → `context-management`、拦截器 `spill` → `tool-output-spill`（座次数字不变，
+验收包展开序列同步）。能力键改名不影响用户数据：该能力 `pinnedReason` 固定启用，持久化的停用集合对它不生效。
+
+**门禁**：`plugin-acceptance/test/package/context-platform-ownership.test.ts` 扩到平台五包整棵目录（豁免桌面构建的
+`plugin-catalog` / `gen` / `target`），按 Context 领域字节不分大小写扫描（包名、目录名、`compaction`、`context.pressure`、
+`context.usage`、`contextUsage`、`contextPressure`、`blob_read`、旧工具名单）；Core 里自带的 Context 归属自检
+（`context-tool-ownership.test.ts`）与 `@topos/ui` 的 `blob_read` 身份用例删除（前者由本门禁覆盖，后者已有合成工具的同款用例）。
