@@ -42,6 +42,7 @@
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
+  width: max-content;
   max-width: calc(100% - 32px);
   padding: 8px 14px;
   border-radius: var(--radius-control);

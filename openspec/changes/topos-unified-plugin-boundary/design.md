@@ -2408,3 +2408,32 @@ proposals.*/settings.update 经 surface session 落到 owner control」；A03/B0
 0 条记忆」（通用 `presented` 只有一份描述，两页取同一字段）。C2-5 只为 `memory_update/remove` 声明 `fields:['id']`；
 `memory_write/search` 的旧表键（`title`/`key`/`query`）从不在入参 schema 里、合法入参下从未出过摘要，故不声明，
 界面与现状逐字相同（若要为二者加 `text` 摘要，属可见变化，另走 UX）。
+
+**实现落地（2026-10-08）**：U16 契约与 App 通用一格见提交 `5e5685558`（契约 `settingsPlacement: 'pane'` +
+平台闭集 `settingsGroup` + 非空 `description`，pane 只许 runtime 生命周期；回落判据只在 `settledSettingsPane`
+一处）；Memory 设置页迁为 owner 隔离 surface `memory-settings`（`daa0d6770` / `3bbcb7f4f` / `963231c9a`），
+App 的 `features/memory` 与平台「记忆」格删除。会话事件同片改为插件命名空间 `plugin.<pluginKey>.context` 并内联
+封存模型投影与展示描述，owner 停用后回放由封存描述还原（`2419105a1`）。
+
+**实现验收（对照 A-01..A-04，标「实现验收」）**：截图由 `assets/render-memory-settings-impl.mjs` 生成——真实
+`AppSettings`（App `gallery/settings-pane-preview.html`，目录里一格合成 pane，标题 / 说明 / iframe 地址由查询参数
+递入，App 不写插件的字）里挂真实 owner 界面（`@topos/plugin-memory` 的 `vite.preview.config.ts`，假 surface
+client、虚构数据）。
+
+| 帧   | 实现验收图                                                         | 与初稿的差异                                                                                |
+| ---- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| A-01 | `assets/ux-memory-settings-v1-impl-a-pane-{light,dark,narrow}.png` | 无结构差异；记录卡片照现状 MemoryCenter（来源标签、时间、始终带入开关、修订号），初稿为示意 |
+| A-02 | `assets/ux-memory-settings-v1-impl-a-edit-{light,dark,narrow}.png` | 遮罩只盖 surface 矩形（与初稿一致）；弹层字段照现状（内容 / 标签 / 始终带入 + 说明）        |
+| A-03 | `assets/ux-memory-settings-v1-impl-a-disabled-{light,dark}.png`    | 无；提示文案为裁决文案（由 surface 标题拼出）                                               |
+| A-04 | `assets/ux-memory-settings-v1-impl-a-failed-{light,dark}.png`      | 标题为「记忆设置未能加载」（由 surface 标题拼出），正文同初稿                               |
+
+![A-01 实现验收（亮）](assets/ux-memory-settings-v1-impl-a-pane-light.png)
+
+![A-02 实现验收（暗）](assets/ux-memory-settings-v1-impl-a-edit-dark.png)
+
+![A-03 实现验收（暗）](assets/ux-memory-settings-v1-impl-a-disabled-dark.png)
+
+验收中发现并已修：①iframe 内 antd 无暗色算法与品牌主色，暗色下编辑弹层白底、主按钮默认蓝——改为经
+`appearance.tokens` 读平台配色写 `data-scheme`，antd 用对应算法、主色接 `--brand`；②一次性提示条被绝对定位收窄
+成两行——改 `width: max-content`。**已知偏差**：iframe 内的 token 是 owner 自带的一份（取值照 App `tokens.css`），
+主题包与用户字号不进入该页（与知识库等 surface 同一现状）；B 方案（插件页卡片）按裁决未实现。
