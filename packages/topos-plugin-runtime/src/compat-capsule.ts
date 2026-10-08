@@ -26,6 +26,8 @@ export interface CompatCapsuleInstanceIdentity {
 }
 
 export interface CapturedCompatCapsule {
+  /** 捕获时的 exact owner；不进入公开的 compat artifact identity。 */
+  readonly ownerId: string;
   readonly identity: PluginCompatArtifactIdentity;
   load(): Promise<unknown>;
 }
@@ -340,6 +342,7 @@ export async function captureCompatCapsule(
   const isolationKey = isolationKeyOf(instance);
   const snapshotUrl = `data:text/javascript;base64,${bytes.toString('base64')}#${digest}.${isolationKey}`;
   const capsule = Object.freeze({
+    ownerId: instance.ownerId,
     identity: Object.freeze({ version, digest }),
     load: () => importModule(snapshotUrl),
   });

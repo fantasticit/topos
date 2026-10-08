@@ -115,6 +115,9 @@ export async function prepareCompatMaterialization(
   if (input.ownerId === '' || input.ownerId !== input.ownerId.trim()) {
     return fail('COMPAT_MATERIALIZATION_INVALID', '历史兼容 owner identity 必须规范且非空。');
   }
+  if (input.capsule.ownerId !== input.ownerId) {
+    return fail('COMPAT_OWNER_MISMATCH', '历史兼容 capsule 的捕获 owner 与物化来源不一致。');
+  }
   const eventTypes = assertedEventTypes(input.claimedEventTypes);
   const ownership = await input.ownership.snapshot();
   for (const eventType of eventTypes) {

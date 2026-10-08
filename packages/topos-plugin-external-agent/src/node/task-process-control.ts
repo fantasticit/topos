@@ -80,14 +80,16 @@ export function createExternalTaskProcessSupervisor(options: {
           stdout: input.stdout,
           stderr: input.stderr,
         });
-        let closed = false;
-        const close = () => {
-          if (closed) {
-            return;
-          }
-          closed = true;
-          active.delete(handle);
-          attachment.close();
+        let closePromise: Promise<void> | undefined;
+        const close = (): Promise<void> => {
+          closePromise ??= (async () => {
+            try {
+              await attachment.close();
+            } finally {
+              active.delete(handle);
+            }
+          })();
+          return closePromise;
         };
         const handle: DuplexProcess = Object.freeze({
           exited: child.exited.finally(close),
@@ -97,14 +99,14 @@ export function createExternalTaskProcessSupervisor(options: {
             try {
               await child.stop();
             } finally {
-              close();
+              await close();
             }
           },
         });
         active.add(handle);
         return handle;
       } catch (error) {
-        attachment.close();
+        await attachment.close();
         throw error;
       }
     },

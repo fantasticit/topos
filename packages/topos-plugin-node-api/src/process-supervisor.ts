@@ -86,7 +86,7 @@ export interface PluginProcessAccessProvider {
 export interface PluginProcessRunAttachmentProvider {
   open(input: { readonly runId: string; readonly workspaceRoot: string }): Promise<{
     readonly processes: PluginProcessAccess;
-    close(): void;
+    close(): Promise<void>;
   }>;
 }
 

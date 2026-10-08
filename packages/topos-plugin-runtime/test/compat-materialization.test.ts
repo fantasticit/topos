@@ -224,6 +224,21 @@ describe('历史兼容持久物化', () => {
     },
   );
 
+  it('不能把一个 owner 捕获的 capsule 交给另一个 owner 的同摘要 claim', async () => {
+    const one = await fixture({ ownerId: '@fixture/other-owner' });
+
+    await expect(
+      prepareCompatMaterialization({
+        ownership: one.registry,
+        capsule: one.capsule,
+        ownerId: '@fixture/other-owner',
+        claimedEventTypes: [EVENT_TYPE],
+      }),
+    ).rejects.toMatchObject({ code: 'COMPAT_OWNER_MISMATCH' });
+    expect(one.importModule).toHaveBeenCalledTimes(0);
+    one.process.dispose();
+  });
+
   it('不匹配规则也持久化 model/UI 两份显式 none receipt', async () => {
     const one = await fixture();
     const prepared = await prepareCompatMaterialization({
@@ -288,6 +303,7 @@ describe('历史兼容持久物化', () => {
   it('结构相同但未经捕获的 capsule 不能伪造物化来源', async () => {
     const one = await fixture();
     const forged = {
+      ownerId: OWNER_ID,
       identity: one.capsule.identity,
       load: async () => ({ default: program() }),
     };
