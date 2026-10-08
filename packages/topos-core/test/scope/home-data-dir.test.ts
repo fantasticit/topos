@@ -36,14 +36,14 @@ function codeOf(run: () => unknown): unknown {
 describe('dataDir 物理路径', () => {
   it('用户层：<AGENT_HOME>/users/<uid>/<name>', () => {
     expect(user.dataDir('memory')).toBe(`${root}${path.sep}users${path.sep}u1${path.sep}memory`);
-    expect(user.dataDir('automation')).toBe(path.join(root, 'users', 'u1', 'automation'));
+    expect(user.dataDir('example-data')).toBe(path.join(root, 'users', 'u1', 'example-data'));
   });
 
   it('工作区层：<AGENT_HOME>/users/<uid>/workspaces/<wsid>/<name>', () => {
     expect(workspace.dataDir('memory')).toBe(
       `${root}${path.sep}users${path.sep}u1${path.sep}workspaces${path.sep}w1${path.sep}memory`,
     );
-    expect(workspace.dataDir('teams')).toBe(path.join(workspace.dir, 'teams'));
+    expect(workspace.dataDir('example-data')).toBe(path.join(workspace.dir, 'example-data'));
   });
 
   it('与旧的 Memory 专用字段逐字节同址（用户已有数据不搬家的证据）', () => {
