@@ -853,7 +853,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
       UX 初稿（2–3.3 亿）。与 A1 同日合并。
 - [ ] 10.3 A3 Core 删除旧 parser/trust/loader/discovery/registrar 与旧导出；`plugin/types.ts` 瘦身，
       `pluginPromptFlag` 与专家贡献类型迁出（1–1.8 亿）。
-- [ ] 10.4 A4 删除 plugin-runtime installed 管线（0.5–1 亿）。
+- [x] 10.4 A4 删除 plugin-runtime installed 管线（0.5–1 亿）。
 - [ ] 10.5 B1 协议 v2：新存储目录、删除 v1 解释层与历史 compat 物化链；改写 CLAUDE.md 协议条款
       （2–3.5 亿）。依赖 A1。
 - [ ] 10.6 S1 模型绑定密钥隔离：删除共享 legacy `resolve` 与差集判定，image-understanding 改
@@ -878,5 +878,6 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级
   说出来的出口，随 `kernel-plugins.ts` 删除；新轨 `plugin-runtime/src/activation.ts` 的守卫降级是静默的。
   bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。
-- **plugin-runtime 的 installed 管线无生产调用者**（A1 删掉两个 `installedRoot` 入口之后）：staging /
-  discovery / lifecycle / native policy 的 installed 分支留待 A4 删除。
+- **App 侧仍认 `installed` 来源字面量**（A4 只收敛到 runtime / node-api）：`topos-app/src/features/
+capabilities/data/plugin-catalog.ts` 的 `SOURCES` 与四份 App 用例夹具仍写 `'installed'`，
+  runtime 已不会产出它；归 A2 随旧管理面一并收敛。
