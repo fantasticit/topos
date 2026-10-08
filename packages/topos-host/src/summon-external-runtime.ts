@@ -137,7 +137,7 @@ export function runtimeCapabilityCopy(profile: ExternalSummonProfile): SummonRun
   return {
     what: `Agent「${profile.displayName}」的任务由外部运行时执行，当前无法召唤它。`,
     why: '「Agent 运行时」这项能力未启用，本会话无法把任务交给它指定的运行时执行。',
-    next: '请打开「插件」页的「插件」页签，在「能力」一组中启用「Agent 运行时」后重试。',
+    next: '请打开「插件」页的「插件」页签，在「内置插件」一组中启用「Agent 运行时」后重试。',
   };
 }
 

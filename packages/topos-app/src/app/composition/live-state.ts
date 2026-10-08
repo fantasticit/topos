@@ -33,8 +33,9 @@ import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/co
 // 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
 import {
   NO_PLUGIN_COMMANDS,
-  type KernelPluginListing,
+  failedReadAfter,
   type PluginCommandListing,
+  type PluginCommandsRead,
 } from '@/features/capabilities/model/index.js';
 import { emptyBoard, type TeamBoardData } from '@/features/conversation/model/index.js';
 import type { AgentEnvelope, SessionPhase } from '../../platform/host/contracts/client-envelope.js';
@@ -150,22 +151,14 @@ export interface LiveState {
   /** Host 已校验的通用插件目录；界面入口只从这里生成。 */
   readonly pluginCatalog: readonly PluginCatalogRow[];
   /**
-   * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开的字段，
-   * 因为它们的"开关"是两种动作：能力块是可来回拨的偏好，这一档是一次**不可逆**的
-   * 授信（点头即 `import`，而 ESM 没有卸载，收回要重启客户端）。
-   */
-  readonly kernelPlugins: KernelPluginListing;
-  /**
-   * 这些插件贡献的**斜杠命令**：生效的那张表，加上每一条没生效的理由。
-   *
-   * 与 `kernelPlugins` 分开的字段，因为它们答的不是同一个问题：那一份是「盘上有
-   * 哪些包、哪些我批过」（点头之前的那一屏，一行插件代码都不执行），这一份是
-   * 「批过的那些给我带来了哪几条命令」（宿主为了答它必须真的把包装起来）。
+   * 目录插件贡献的**斜杠命令**：生效的那张表，加上每一条没生效的记录。
    *
    * **被拒的那些也在这里**：不带的话，用户装了插件、命令没出现，而没有任何一处
-   * 说得出为什么。
+   * 说得出为什么。读取失败时**保留上一份**，失败本身记在 `pluginCommandsRead`。
    */
   readonly pluginCommands: PluginCommandListing;
+  /** 命令表最近一次读得怎么样；与「全部生效」（`ok` + 空表）是两个不同的值。 */
+  readonly pluginCommandsRead: PluginCommandsRead;
 
   /**
    * host 当前**真正打开**的那个工作区。
@@ -230,8 +223,9 @@ export type LiveAction =
       readonly board?: TeamBoardData;
       readonly capabilities?: readonly CapabilityRow[];
       readonly pluginCatalog?: readonly PluginCatalogRow[];
-      readonly kernelPlugins?: KernelPluginListing;
       readonly pluginCommands?: PluginCommandListing;
+      /** 只送 `ok` 或 `failed`；`failed` 在此前成功过时由 reducer 记成 `stale`。 */
+      readonly pluginCommandsRead?: 'ok' | 'failed';
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
@@ -298,8 +292,8 @@ export function emptyLive(): LiveState {
     experts: [],
     board: emptyBoard(),
     catalogRevision: 0,
-    kernelPlugins: { plugins: [], rejected: [] },
     pluginCommands: NO_PLUGIN_COMMANDS,
+    pluginCommandsRead: 'pending',
     capabilities: [],
     pluginCatalog: [],
     openedWorkspaceId: null,
@@ -358,7 +352,13 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     };
   }
   if (action.type === 'hydrate') {
-    const next = patched(state, action);
+    const next =
+      action.pluginCommandsRead === 'failed'
+        ? {
+            ...patched(state, action),
+            pluginCommandsRead: failedReadAfter(state.pluginCommandsRead),
+          }
+        : patched(state, action);
     if (action.sessions === undefined) {
       return next;
     }

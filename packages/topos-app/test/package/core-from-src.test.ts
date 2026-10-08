@@ -29,8 +29,7 @@ const teamSrc = path.resolve(packageRoot, '../topos-plugin-team/src');
  *
  * **`@topos/core` 裸包名是个例外，它只给用例**：`src/` 那一侧由 ESLint 的
  * `no-restricted-imports` 与 `dependency-audit.test.ts` 的白名单两道各挡一遍。它在这里
- * 是为了让内核插件授信卡片那张标签表能真的对着 core 的 `KERNEL_REGISTER_KEYS` 数
- * ——抄一份常量过来的话，两处漂开时没有任何一处会红，而那正是上一轮的缺陷形状。
+ * 是为了让几份投影与转录用例真的拿 core 的实现去造事件，而不是在界面这一侧抄一份副本。
  * 它同样要指到 `src`：对着一份过期构建对账，与不对账没有区别。
  *
  * `@topos/plugin-team/cursor` 是黑板未读游标那一个模块——**未读的判据全仓只有这一份**，

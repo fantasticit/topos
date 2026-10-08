@@ -1,28 +1,13 @@
 /**
- * Wire：**能力块那一组真的出现在插件页上，并且真的接到了宿主的两条 RPC。**
+ * Wire：**能力块那一组（「内置插件」）真的出现在插件页上，并且真的接到了宿主的 RPC。**
  *
  * `CapabilityPane` 自己那几条用例只证明它画得对，证明不了有人在用它——本仓为
  * 「有实现、有用例、零调用者」栽过（`orphanJobsOf`）。这里的判据因此落在
- * **同一屏上两组都在** 与 **点一下真的发出了 `capability.set`** 两件事上。
+ * **同一屏上两组都在**、**点一下真的发出了 `capability.set`**、**拨成功之后命令表
+ * 真的被重读** 三件事上。
  *
- * ## 「两组必须分开」这条裁决，前提换过一次
- *
- * 它原本挡的是**能力块 vs 沙箱插件**，理由那张表第一行写的是「同进程 / 独立进程」。
- * 沙箱那一路整条退役之后（「只有一种插件：内核级、与 core 同进程同信任级」），
- * 那一行连同「信任级不同」一起失效——今天同屏的两组进程相同、信任级也相同。
- *
- * **裁决仍然是分开，但理由换成了幸存下来的那两条：**
- *
- *  1. **两个"开关"不是同一种动作。** 能力块是一档可来回拨的偏好（拨错了拨回来，
- *     下一轮就好，`data-capability-scope="next-run"`）；内核插件那一档是一次
- *     **不可逆**的授信——点头即 `import()`，而 ESM 没有卸载，收回要重启客户端。
- *     摆成同一张表的两行，用户会用对待前者的随意去点后者。
- *  2. **可审计的对象只有一边有。** 内核插件卡片上是 id / 来源目录 / 内容摘要 /
- *     它声明要注册的名字——那是用户点头的全部依据；能力块没有这样的东西
- *     （它就是 core 的一部分，没有来源也没有摘要）。合成一张表，要么给能力块编一份
- *     它没有的材料，要么让内核插件那一栏空掉一半。
- *
- * 判据落在 `data-connector-kind` 上：同一屏、两种 kind、没有一张卡两边都算。
+ * 旧的「内核级插件」一组已随 `toposKernel` 轨删除（design §23.6）：页签正文只剩
+ * 「可配置的插件」与「内置插件」两组，判据落在两组各自的结构属性上。
  */
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -40,28 +25,18 @@ afterEach(() => {
   cleanup();
 });
 
-/** 一行待批的内核插件。卡片上那几样全是**机器事实**，插件自述一个字都没有。 */
-const KERNEL = {
-  plugins: [
-    {
-      id: '@me/demo-kernel',
-      root: '/home/u/.topos/plugins/demo-kernel',
-      digest: 'sha256-abc',
-      state: 'unknown' as const,
-      loaded: false,
-      registers: {
-        tools: ['demo_do'],
-        events: [],
-        interceptors: [],
-        experts: [],
-        ui: [],
-        prompts: [],
-        commands: [],
-      },
-    },
-  ],
-  rejected: [],
-};
+/** 一个带设置页面的目录插件：它进「可配置的插件」一组。 */
+const CATALOG = [
+  {
+    id: '@fixture/plugin-configurable',
+    version: '1.0.0',
+    digest: 'sha256-fixture',
+    source: 'bundled' as const,
+    state: 'active' as const,
+    capability: { title: '示例插件', description: '示例说明。', icon: null },
+    surfaces: [],
+  },
+];
 
 const CAPS = [
   {
@@ -99,39 +74,28 @@ function fakeBridge(replies: Readonly<Record<string, unknown>>): HostBridge & {
 }
 
 describe('插件页把两组分开列', () => {
-  it('能力块与内核级插件同屏，且各自带着自己的那一类标记', () => {
-    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} kernelPlugins={KERNEL} />);
+  it('「可配置的插件」与「内置插件」同屏，旧的内核级插件组不再出现', () => {
+    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} pluginCatalog={CATALOG} />);
 
+    expect(document.querySelectorAll('[data-plugin-catalog-group]').length).toBe(1);
+    expect(document.querySelectorAll('[data-capability-group]').length).toBe(1);
     const kinds = [...document.querySelectorAll('[data-connector-card]')].map((one) =>
       one.getAttribute('data-connector-kind'),
     );
-    expect(kinds.filter((one) => one === 'capability').length).toBe(2);
-    expect(kinds.filter((one) => one === 'kernel-plugin').length).toBe(1);
+    expect(kinds).toEqual(['capability', 'capability']);
+    expect(document.querySelectorAll('[data-kernel-plugin], [data-kernel-plugins]').length).toBe(0);
   });
 
-  /**
-   * **两组的"开关"不是同一种动作，这一点必须在结构上看得出来。**
-   *
-   * 能力块整组标着「下次运行生效」（可逆）；内核插件那一组没有这个标记，因为它那一下
-   * 不是"下次生效"，是**当场 import 且收不回来**。这条断言防的正是把两组合成一张表
-   * ——合了之后，那个标记要么骗了内核插件那几行，要么就得整个拿掉。
-   */
-  it('只有能力块那一组标着「下次运行生效」，内核插件那一组不标', () => {
-    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} kernelPlugins={KERNEL} />);
+  it('只有能力块那一组标着「下次运行生效」', () => {
+    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} pluginCatalog={CATALOG} />);
 
     const scoped = [...document.querySelectorAll('[data-capability-scope="next-run"]')];
     expect(scoped.length).toBe(1);
-    expect(scoped[0]?.querySelectorAll('[data-kernel-plugin]').length).toBe(0);
+    expect(scoped[0]?.querySelectorAll('[data-catalog-plugin]').length).toBe(0);
   });
 
-  it('一个内核插件都没装时能力块照样列出来——那一栏空着不等于整页空着', () => {
-    render(
-      <PluginsPane
-        defaultTab="plugins"
-        capabilities={CAPS}
-        kernelPlugins={{ plugins: [], rejected: [] }}
-      />,
-    );
+  it('目录为空时能力块照样列出来——那一组空着不等于整页空着', () => {
+    render(<PluginsPane defaultTab="plugins" capabilities={CAPS} />);
 
     expect(document.querySelectorAll('[data-capability]').length).toBe(2);
   });
@@ -198,5 +162,32 @@ describe('能力块那两条 RPC', () => {
       actions.setCapabilityModel('document-reader', 'acme.document-reader', 'missing'),
     ).resolves.toBe(false);
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+  });
+
+  it('启停成功后重读一次命令表，并把新表灌回界面', async () => {
+    const listing = { commands: [], rejected: [] };
+    const bridge = fakeBridge({ 'capability.set': CAPS, 'plugin.commands': listing });
+    const dispatch = vi.fn();
+    const actions = createHostActions(bridge, 'workspace-1', dispatch);
+
+    await actions.setCapabilityEnabled('fixture-foundation', false);
+
+    expect(bridge.calls.map((one) => one.method)).toEqual(['capability.set', 'plugin.commands']);
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'hydrate', pluginCommandsRead: 'ok' }),
+    );
+  });
+
+  it('宿主拒绝启停时不重读命令表——表没有变', async () => {
+    const bridge = fakeBridge({
+      'capability.set': new Error('停不掉'),
+      'capability.list': CAPS,
+      'plugin.commands': { commands: [], rejected: [] },
+    });
+    const actions = createHostActions(bridge, 'workspace-1', vi.fn());
+
+    await actions.setCapabilityEnabled('fixture-pinned', false);
+
+    expect(bridge.calls.some((one) => one.method === 'plugin.commands')).toBe(false);
   });
 });

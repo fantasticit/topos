@@ -201,27 +201,11 @@ export const APP_MANAGEMENT_TARGETS = [
   ],
   ['packages/topos-app/src/features/mcp/data/mcp-port.ts', ['test/integration/use-mcp.test.tsx']],
   [
-    'packages/topos-app/src/features/capabilities/ui/KernelPluginRemove.tsx',
-    ['test/features/capabilities/ui/kernel-plugin-revoke.test.tsx'],
-  ],
-  [
     'packages/topos-app/src/shared/ui/RemoveControl.tsx',
-    [
-      'test/integration/asset-remove.test.tsx',
-      'test/features/capabilities/ui/kernel-plugin-revoke.test.tsx',
-      'test/integration/summon-catalog-pane.test.tsx',
-    ],
-  ],
-  [
-    'packages/topos-app/src/features/capabilities/ui/kernel-plugin-pane.module.css',
-    ['test/features/capabilities/ui/kernel-plugin-revoke.test.tsx'],
+    ['test/integration/asset-remove.test.tsx', 'test/integration/summon-catalog-pane.test.tsx'],
   ],
   [
     'packages/topos-app/src/shared/ui/remove-control.module.css',
-    [
-      'test/integration/asset-remove.test.tsx',
-      'test/features/capabilities/ui/kernel-plugin-revoke.test.tsx',
-      'test/integration/summon-catalog-pane.test.tsx',
-    ],
+    ['test/integration/asset-remove.test.tsx', 'test/integration/summon-catalog-pane.test.tsx'],
   ],
 ];

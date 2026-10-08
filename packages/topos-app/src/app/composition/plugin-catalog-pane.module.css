@@ -24,6 +24,8 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  /* 卡片按各自内容取高：带「未生效的命令」的那张变高，不把同排的卡一起撑高。 */
+  align-items: start;
   gap: 16px;
 }
 
@@ -32,7 +34,7 @@
   gap: var(--card-section-gap);
 }
 
-.card p {
+.card :global(.ant-card-body) > p {
   min-height: 40px;
   margin: 0;
   color: hsl(var(--foreground) / 0.64);
@@ -40,7 +42,7 @@
   line-height: 1.6;
 }
 
-.card button {
+.card :global(.ant-card-body) > button {
   justify-self: end;
 }
 
@@ -60,4 +62,9 @@
   flex-shrink: 0;
   color: hsl(var(--foreground) / 0.56);
   font-size: var(--fs-2xs);
+}
+
+/* 组尾「未归属的命令」卡：虚线边与目录卡区分（design §23.6 S-PLUGIN-A2-02）。 */
+.orphan {
+  border-style: dashed;
 }

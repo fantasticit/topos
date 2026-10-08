@@ -91,6 +91,7 @@ interface CommandListing {
     readonly name: string;
     readonly code: string;
     readonly reason: string;
+    readonly counterparts: readonly string[];
   }[];
 }
 
@@ -268,5 +269,66 @@ describe('撞名裁决在宿主这一层做完，并把理由一起交出去', (
     expect(thirdPartyCommands(listing).map((one) => one.name)).toEqual(['brief']);
     expect(listing.rejected.map((one) => one.code)).toEqual(['invalid']);
     expect(listing.rejected[0]?.reason.length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * **被拒理由要指得出「对方是谁」**（design §23.6 已裁定 1）：core 的拒绝记录只带本方
+ * 插件 id，界面要写出「与「〈对方〉」冲突」「已由「〈占用方〉」保留」并指向能停用的那张
+ * 卡，宿主就得把对方的插件 id 一并交出去。显示名称由 App 按 catalog 解析，这里只交 id。
+ */
+describe('被拒记录带上冲突对方的插件 id', () => {
+  it('两个插件撞名：每一条各自指向对方', async () => {
+    const listing = await listWith([
+      { id: ACME, declarations: [DEPLOY] },
+      { id: GLOBEX, declarations: [DEPLOY] },
+    ]);
+
+    expect(listing.rejected.map((one) => [one.pluginId, one.counterparts])).toEqual([
+      [ACME, [GLOBEX]],
+      [GLOBEX, [ACME]],
+    ]);
+  });
+
+  it('进程级保留名：指向保留该名称的插件', async () => {
+    const listing = await listWith([{ id: ACME, declarations: [DEPLOY] }], ['deploy']);
+
+    expect(listing.rejected.map((one) => one.counterparts)).toEqual([[RESERVATION_PLUGIN_ID]]);
+  });
+
+  it('工作区级保留名：同样指向保留该名称的插件', async () => {
+    const plugins = [{ id: ACME, declarations: [DEPLOY] }];
+    const listing = await withHost(
+      async (host) => {
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'workspace.create',
+          params: { workspaceId: 'w1', name: 'one' },
+        });
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'workspace.select',
+          params: { workspaceId: 'w1' },
+        });
+        return askCommands(host);
+      },
+      await catalogOptions(plugins, [], ['deploy']),
+    );
+
+    expect(listing.rejected.map((one) => one.counterparts)).toEqual([[RESERVATION_PLUGIN_ID]]);
+  });
+
+  it('坏声明与同一插件重复声明没有对方', async () => {
+    const listing = await listWith([
+      { id: ACME, declarations: [{ name: '1bad', summary: '', action: {} }, BRIEF, BRIEF] },
+    ]);
+
+    expect(listing.rejected.map((one) => [one.code, one.counterparts])).toEqual([
+      ['invalid', []],
+      ['plugin-conflict', []],
+      ['plugin-conflict', []],
+    ]);
   });
 });

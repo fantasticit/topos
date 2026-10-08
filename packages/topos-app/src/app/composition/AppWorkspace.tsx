@@ -60,7 +60,7 @@ import {
   useWorkspaceDiagnostics,
 } from '@/app/composition/use-root-derivations.js';
 import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
-import { useHostActions } from '@/app/composition/use-host-actions.js';
+import { useHostActions, usePluginCommandsRetry } from '@/app/composition/use-host-actions.js';
 import { useCatalogInvalidation } from '@/app/composition/use-catalog-invalidation.js';
 import { useCurrentSession } from '@/app/composition/use-current-session.js';
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
@@ -164,6 +164,7 @@ export function AppWorkspace(props: AppProps) {
   const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive, live.capabilities);
   const petEnabled = desktopPreferences.desktopPetEnabled;
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
+  const retryPluginCommands = usePluginCommandsRetry(bridge, dispatchLive);
   useCatalogInvalidation(bridge, live.openedWorkspaceId ?? '', live.catalogRevision, dispatchLive);
   /*
    * 外观存不下去时**说出来**。走已有的 `SubmitError` 出口，不新造一处提示。
@@ -645,8 +646,9 @@ export function AppWorkspace(props: AppProps) {
                 capabilities={live.capabilities}
                 pluginCatalog={live.pluginCatalog}
                 models={models}
-                kernelPlugins={live.kernelPlugins}
                 pluginCommands={live.pluginCommands}
+                pluginCommandsRead={live.pluginCommandsRead}
+                onRetryPluginCommands={retryPluginCommands}
                 dispatch={dispatch}
                 summon={summon}
                 onSummonTask={summonTask}

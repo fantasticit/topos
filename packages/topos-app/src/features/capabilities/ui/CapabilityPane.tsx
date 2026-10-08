@@ -7,28 +7,21 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import grid from '@/shared/ui/panes.module.css';
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
+import type { ShownRejection } from '@/features/capabilities/model/command-rejection.js';
 import { CapabilityModelDialog } from './CapabilityModelDialog.js';
 import { CapabilityGlyph } from './capability-identity.js';
 import styles from './capability-pane.module.css';
+import { RejectedCommands } from './RejectedCommands.js';
 
 /**
- * **能力块**那一组。与运行时装进来的内核级插件（`KernelPluginPane.tsx`）分开画。
+ * **能力块**那一组，界面上叫「内置插件」。
  *
- * 这条裁决的前提换过一次：它原本挡的是**能力块 vs 沙箱插件**，第一条理由写的是
- * "同进程 vs 独立进程"。沙箱那一路整条退役之后（「只有一种插件」），两组同进程、
- * 同信任级——那一条连同"信任级不同"一起失效。**幸存下来的这两条各自单独就够**：
+ * 拨一下是一档**可逆**的偏好：一般在下次运行生效（本轮的工具表与团章在
+ * `createAgent` 那一刻就定死了，中途热插会让「模型可见即已记录」当场断掉），
+ * 拨错了拨回来就是。这一组的退役归 D1（design §23）。
  *
- *  1. **那两下不是同一种动作。** 这里拨一下是一档**可逆**的偏好：一般在下次运行生效
- *     （本轮的工具表与团章在 `createAgent` 那一刻就定死了，中途热插会让
- *     「模型可见即已记录」当场断掉——与 `teamAdmin.select` 那条既有裁决同源），
- *     拨错了拨回来就是。那边点一下是一次**不可逆**的授信：当场 `import`，
- *     而 ESM 没有卸载。摆成同一张表的两行，用户会用对待前者的随意去点后者。
- *  2. **可审计的对象只有那边有。** id、来源目录、内容摘要、它声明要注册的名字——
- *     那是用户点头的全部依据；能力块没有这样的东西（它就是 core 的一部分，
- *     没有来源也没有摘要）。合成一张表，要么给这边编一份它没有的材料，
- *     要么让那边的卡空掉一半。
- *
- * 顺带还有一条：**缺省的极性相反**——这边缺省全开，那边缺省不加载。
+ * 提供方只在这一组有卡的被拒命令挂在对应卡内（design §23.6 S-PLUGIN-A2-04），
+ * 位于说明之后、页脚动作之前。
  */
 export function CapabilityPane(props: {
   capabilities: readonly CapabilityRow[];
@@ -41,19 +34,14 @@ export function CapabilityPane(props: {
   /** 给一块能力指派（或取消指派）模型。**不给即只显示不给改**。 */
   onSetModel?:
     ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
+  /** 挂到各卡的被拒命令，键是包名。不给或没有条目即不画那一段。 */
+  commandRejections?: ReadonlyMap<string, readonly ShownRejection[]> | undefined;
 }) {
   return (
     <section className={styles.group} data-capability-group="true" data-capability-scope="next-run">
       {/*
-       * **组头**：这一组在屏幕上叫什么。
-       *
-       * 多处失败提示会把用户往这里指。指路要指到界面上真有的那个位置
-       * （`rules/user-facing-copy.md`），而在这之前这一组是个**一个标题字都没有**
-       * 的 `<section>`：旁边的内核级插件那一组有组头，这一组没有，于是它读起来
-       * 像是上一组的续篇，而三处指路指向的那四个字屏幕上根本不存在。
-       *
-       * 与 `KernelPluginPane` 的组头**同一个形状**（图标 + 名字 + 一句限定），
-       * 不共用样式的理由与那两张卡不共用是同一条：那一组的重心是"它要什么权限"。
+       * **组头**：这一组在屏幕上叫什么。多处失败提示会把用户往这里指，指路要指到
+       * 界面上真有的那个位置（`rules/user-facing-copy.md`）。
        */}
       <header className={styles.groupHead}>
         <span className={styles.groupIcon} aria-hidden="true">
@@ -73,6 +61,7 @@ export function CapabilityPane(props: {
             block={block}
             capabilities={props.capabilities}
             models={props.models ?? []}
+            rejections={props.commandRejections?.get(block.packageName) ?? []}
             {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
             {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
           />
@@ -86,6 +75,7 @@ function CapabilityCard(props: {
   block: CapabilityRow;
   capabilities: readonly CapabilityRow[];
   models: readonly ListedModel[];
+  rejections: readonly ShownRejection[];
   onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
   onSetModel?:
     ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
@@ -125,6 +115,7 @@ function CapabilityCard(props: {
         </header>
         <p className={styles.description}>{block.description ?? '扩展当前任务可以使用的能力。'}</p>
         <CapabilityReason block={block} capabilities={props.capabilities} />
+        <RejectedCommands items={props.rejections} />
         {(block.models?.length ?? 0) > 0 || showActions ? (
           <div className={styles.footer} data-capability-footer="true">
             <CapabilityModelSummary

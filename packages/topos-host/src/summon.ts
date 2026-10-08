@@ -203,8 +203,6 @@ export interface SummonListing {
   readonly workspaceId?: string;
   /** 只有用户工作区资产可删除；专家包来源的条目一律不可删。 */
   readonly removable?: true;
-  /** 包资产删除的是整个提供方插件；它可能与专家包 id 不同。旧安装来源删除后无写入者，留给 App 侧收尾（A2）。 */
-  readonly providerId?: string;
 }
 
 export interface SummonCatalog {
@@ -656,7 +654,7 @@ export async function assertSummonCapable(
     'SUMMON_NEEDS_CAPABILITY',
     'Agent 小队需要「团队」与「工作项」两项能力才能协同工作，当前「团队」未启用。' +
       '未启用时召唤只会得到主理人一人独立完成全部工作。' +
-      '请打开「插件」页的「插件」页签，在「能力」一组中启用「团队」后重试。',
+      '请打开「插件」页的「插件」页签，在「内置插件」一组中启用「团队」后重试。',
   );
 }
 

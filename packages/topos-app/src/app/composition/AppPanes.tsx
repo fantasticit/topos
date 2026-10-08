@@ -1,12 +1,10 @@
 import { Tabs } from 'antd';
 import { PuzzlePiece } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { CapabilityPane, KernelPluginPane } from '@/features/capabilities/index.js';
+import { CapabilityPane, PluginCommandsAlert } from '@/features/capabilities/index.js';
 import {
-  type KernelPluginListing,
-  type KernelPluginRemoval,
-  type KernelPluginRevocation,
+  type PluginCommandsRead,
   type RejectedSlashCommand,
 } from '@/features/capabilities/model/index.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
@@ -14,14 +12,13 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import styles from '../../shared/ui/panes.module.css';
 import { PluginCatalogPane, type CatalogSurfaceBridge } from './PluginCatalogPane.js';
+import { placeRejections } from './plugin-command-placement.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 
 // eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
 export function PluginsPane(props: {
   appearance?: AppearancePlatformPort | undefined;
-  /**
-   * 各个能力块。**与内核级插件分开的字段**，不是同一张表的两半——见 `CapabilityPane`。
-   */
+  /** 各个能力块（「内置插件」一组）。 */
   capabilities?: readonly CapabilityRow[];
   pluginCatalog?: readonly PluginCatalogRow[];
   bridge?: CatalogSurfaceBridge | undefined;
@@ -34,28 +31,16 @@ export function PluginsPane(props: {
   onSetCapabilityModel?:
     ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
   /**
-   * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开
-   * （见 `KernelPluginPane`），它唯一的闸是用户的一次点头。**空表即整组不出现**。
-   */
-  kernelPlugins?: KernelPluginListing | undefined;
-  /**
-   * 插件带来了、但**没生效**的那些斜杠命令，各带一句宿主写的理由。
+   * 插件带来了、但**没生效**的那些斜杠命令。
    *
-   * **摆在这一页而不是输入框旁边**：用户装了插件、命令没出现，他来的是这一页；
-   * 而输入框旁边那条提示只有一格，几条被拒会互相盖掉，最后只剩一条。
-   * **不给即那一组不出现**，不是摆一块"暂无"。
+   * **摆在这一页、挂在提供方那张卡里**：用户装了插件、命令没出现，他来的是这一页
+   * （design §23.6）。归属与理由由 `placeRejections` 一处算出。
    */
   commandRejections?: readonly RejectedSlashCommand[] | undefined;
-  /** 批准并加载一个内核插件。**不给即只能看不能批**——那正是"拒绝是默认"。 */
-  onApproveKernelPlugin?: ((id: string, digest: string) => void) | undefined;
-  /**
-   * 停用一个内核插件：把一次点头收回去。
-   *
-   * 与上面那条分成两个字段而不是一个开关：两者的后果完全不对称（一个是授予 core
-   * 的全部权限，一个是撤销），措辞、确认文案与失败时该说的话都不一样。
-   */
-  onRevokeKernelPlugin?: ((id: string) => Promise<KernelPluginRevocation | undefined>) | undefined;
-  onRemoveKernelPlugin?: ((id: string) => Promise<KernelPluginRemoval | undefined>) | undefined;
+  /** 命令表读得怎么样。`failed` / `stale` 时页签正文顶部出现错误提示。 */
+  pluginCommandsRead?: PluginCommandsRead | undefined;
+  /** 重新读一次命令表。不给即错误提示里没有「重试」。 */
+  onRetryPluginCommands?: (() => Promise<void>) | undefined;
   /** 拨一个能力块。**不给即整组只读**——摆一个点了没反应的开关比不摆更糟。 */
   onSetCapabilityEnabled?: ((id: string, enabled: boolean) => void) | undefined;
   defaultTab?: 'plugins';
@@ -63,10 +48,18 @@ export function PluginsPane(props: {
   page?: 'all' | 'plugins';
 }) {
   const [tab, setTab] = useState<string>(props.defaultTab ?? 'plugins');
-  const removeKernelPlugin =
-    props.onRemoveKernelPlugin === undefined
-      ? undefined
-      : (id: string): Promise<KernelPluginRemoval | undefined> => props.onRemoveKernelPlugin!(id);
+  const canToggle = props.onSetCapabilityEnabled !== undefined;
+  const placed = useMemo(
+    () =>
+      placeRejections({
+        rejected: props.commandRejections ?? [],
+        catalog: props.pluginCatalog ?? [],
+        capabilities: props.capabilities ?? [],
+        canToggle,
+      }),
+    [props.commandRejections, props.pluginCatalog, props.capabilities, canToggle],
+  );
+  const readFailed = props.pluginCommandsRead === 'failed' || props.pluginCommandsRead === 'stale';
   return (
     <section data-view="plugins" className={styles.pluginPage}>
       <Tabs
@@ -83,10 +76,8 @@ export function PluginsPane(props: {
               </span>
             ),
             /*
-             * **两组，不是一张表。** 上面是待批的内核级插件（运行时从
-             * `<home>/plugins/` 发现，批一次即 `import`，**收不回来**），下面是随
-             * Topos 一起编译进来的能力块（停用 = 下次运行不装，随时拨得回来）。
-             * 两者同进程、同信任级，分开画的理由写在 `CapabilityPane` 的头上。
+             * **两组，不是一张表**（design §23.6）：上面是带设置页面的「可配置的插件」，
+             * 下面是随应用发布的「内置插件」（启用与停用都在这一组）。
              */
             children:
               (
@@ -97,22 +88,12 @@ export function PluginsPane(props: {
                  * 决定，而页签线到正文是 16px。
                  */
                 <div className={styles.tabBody ?? ''} data-tab-body="plugins">
-                  {/*
-                   * **内核级插件排在最前**：它是这一页上唯一一组"点一下就获得
-                   * core 全部权限"的东西，而待批的那些正是用户来这一页要处理的事。
-                   */}
-                  <KernelPluginPane
-                    plugins={props.kernelPlugins?.plugins ?? []}
-                    rejected={props.kernelPlugins?.rejected ?? []}
-                    commandRejections={props.commandRejections ?? []}
-                    {...(props.onApproveKernelPlugin === undefined
-                      ? {}
-                      : { onApprove: props.onApproveKernelPlugin })}
-                    {...(props.onRevokeKernelPlugin === undefined
-                      ? {}
-                      : { onRevoke: props.onRevokeKernelPlugin })}
-                    {...(removeKernelPlugin === undefined ? {} : { onRemove: removeKernelPlugin })}
-                  />
+                  {readFailed ? (
+                    <PluginCommandsAlert
+                      stale={props.pluginCommandsRead === 'stale'}
+                      onRetry={props.onRetryPluginCommands}
+                    />
+                  ) : null}
                   <PluginCatalogPane
                     appearance={props.appearance}
                     bridge={props.bridge}
@@ -120,10 +101,13 @@ export function PluginsPane(props: {
                     knownPackageNames={(props.capabilities ?? []).map(
                       (capability) => capability.packageName,
                     )}
+                    commandRejections={placed.catalog}
+                    orphanRejections={placed.orphan}
                   />
                   <CapabilityPane
                     capabilities={props.capabilities ?? []}
                     models={props.models ?? []}
+                    commandRejections={placed.capability}
                     {...(props.onSetCapabilityEnabled === undefined
                       ? {}
                       : { onSetEnabled: props.onSetCapabilityEnabled })}

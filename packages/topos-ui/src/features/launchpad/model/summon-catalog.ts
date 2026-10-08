@@ -66,7 +66,6 @@ export interface SummonCard {
   readonly members: readonly string[];
   readonly source: 'package' | 'team-md';
   readonly removable?: true | undefined;
-  readonly providerId?: string | undefined;
   readonly displayName?: string | undefined;
   readonly profession?: string | undefined;
   readonly displayDescription?: string | undefined;
@@ -255,7 +254,6 @@ function cardOf(raw: unknown, kind: SummonKind): SummonCard | undefined {
     members,
     source: item.source === 'team-md' ? 'team-md' : 'package',
     ...(item.removable === true ? { removable: true as const } : {}),
-    ...(textOf(item.providerId) === undefined ? {} : { providerId: textOf(item.providerId) }),
     ...(textOf(item.description) === undefined ? {} : { description: textOf(item.description) }),
     ...(textOf(item.displayName) === undefined ? {} : { displayName: textOf(item.displayName) }),
     ...(textOf(item.profession) === undefined ? {} : { profession: textOf(item.profession) }),

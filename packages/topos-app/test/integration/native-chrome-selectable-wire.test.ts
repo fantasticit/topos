@@ -121,8 +121,10 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/conversation/ui/queue/ComposerQueue.tsx': 1,
   /** 失败归因三段：发生了什么、谁掐的、下一步——逐个补在三个元素上，见文件内注释。 */
   'features/diagnostics/ui/AdviceBlock.tsx': 3,
-  /** 内核插件卡整卡：来源目录与内容摘要，批准前要照着这个路径去读代码。 */
-  'features/capabilities/ui/KernelPluginPane.tsx': 1,
+  /** 未生效的命令：命令名与理由，用户下一步多半是抄去问人。 */
+  'features/capabilities/ui/RejectedCommands.tsx': 1,
+  /** 命令表读取失败那一句：排障的起点，要抄得进报障里。 */
+  'features/capabilities/ui/PluginCommandsAlert.tsx': 1,
   /** 回放正文 + 工具入参两份 `<pre>`——排障要照着它复现。 */
   'features/diagnostics/ui/ReplayEntryRow.tsx': 2,
   /** 环境自检失败、运行明细读取失败、每一项探测的详情——诊断页存在的全部理由。 */
