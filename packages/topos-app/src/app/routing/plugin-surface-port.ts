@@ -1,0 +1,131 @@
+import type { SurfacePlatformRequest, SurfaceReport } from '@topos/plugin-contract';
+
+import type { SurfaceTopicBridge } from './plugin-surface-topics.js';
+
+const MAX_IN_FLIGHT = 8;
+
+export interface SurfacePortRequest {
+  readonly requestId: string;
+  readonly capability: string;
+  readonly input: Record<string, unknown>;
+}
+
+function requestOf(value: unknown): SurfacePortRequest | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const row = value as Record<string, unknown>;
+  return row.kind === 'topos.surface.request' &&
+    typeof row.requestId === 'string' &&
+    row.requestId.trim() !== '' &&
+    typeof row.capability === 'string' &&
+    row.capability.trim() !== '' &&
+    typeof row.input === 'object' &&
+    row.input !== null &&
+    !Array.isArray(row.input)
+    ? {
+        requestId: row.requestId,
+        capability: row.capability,
+        input: row.input as Record<string, unknown>,
+      }
+    : null;
+}
+
+function failure(port: MessagePort, requestId: string, code: string, message: string): void {
+  port.postMessage({
+    kind: 'topos.surface.response',
+    requestId,
+    outcome: { ok: false, code, message },
+  });
+}
+
+/** 把独占端口上的请求逐条交给 `perform`，限并发、限重复，并在关闭后丢弃迟到的应答。 */
+export function bindSurfacePort(
+  port: MessagePort,
+  perform: (request: SurfacePortRequest) => Promise<unknown>,
+  onClose?: () => void,
+): () => void {
+  const inFlight = new Set<string>();
+  let closed = false;
+  port.onmessage = (event) => {
+    const request = requestOf(event.data);
+    if (request === null) {
+      return;
+    }
+    if (inFlight.has(request.requestId) || inFlight.size >= MAX_IN_FLIGHT) {
+      failure(
+        port,
+        request.requestId,
+        'PLUGIN_SURFACE_RATE_LIMITED',
+        '请求过于频繁。请等待当前操作完成后重试。',
+      );
+      return;
+    }
+    inFlight.add(request.requestId);
+    void perform(request)
+      .then(
+        (value) => {
+          if (!closed) {
+            port.postMessage({
+              kind: 'topos.surface.response',
+              requestId: request.requestId,
+              outcome: { ok: true, value },
+            });
+          }
+        },
+        () => {
+          if (!closed) {
+            failure(
+              port,
+              request.requestId,
+              'PLUGIN_SURFACE_REQUEST_FAILED',
+              '该操作未能完成。请检查插件状态后重试。',
+            );
+          }
+        },
+      )
+      .finally(() => {
+        inFlight.delete(request.requestId);
+      });
+  };
+  port.start();
+  return () => {
+    closed = true;
+    inFlight.clear();
+    port.onmessage = null;
+    onClose?.();
+    port.close();
+  };
+}
+
+type ChannelRequest = Extract<
+  SurfacePlatformRequest,
+  { readonly capability: `topic.${string}` | 'surface.report' }
+>;
+
+export interface SurfaceChannel {
+  readonly topics: SurfaceTopicBridge;
+  readonly report?: ((report: SurfaceReport) => void) | undefined;
+}
+
+export function isChannelRequest(request: SurfacePlatformRequest): request is ChannelRequest {
+  return request.capability.startsWith('topic.') || request.capability === 'surface.report';
+}
+
+/** 主题订阅与摘要上报：只作用于这一个端口，不经过宿主的 control 面。 */
+export function performChannelRequest(
+  channel: SurfaceChannel,
+  request: ChannelRequest,
+): Promise<unknown> {
+  if (request.capability === 'topic.subscribe') {
+    return channel.topics.subscribe(request.input.subscriptionId, request.input.topic);
+  }
+  if (request.capability === 'topic.unsubscribe') {
+    return Promise.resolve(channel.topics.unsubscribe(request.input.subscriptionId));
+  }
+  if (channel.report === undefined) {
+    return Promise.reject(new Error('此位置不接收界面摘要。'));
+  }
+  channel.report(request.input);
+  return Promise.resolve({ accepted: true });
+}

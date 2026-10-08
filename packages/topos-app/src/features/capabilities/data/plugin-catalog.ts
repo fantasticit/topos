@@ -1,4 +1,7 @@
-import type { HostBridge } from '@/platform/host/host-bridge.js';
+/** 目录只需要一条只读调用；不引宿主桥类型，好让验收用例跨包复用这份解析。 */
+interface CatalogSource {
+  call(method: string, params?: Record<string, unknown>): Promise<unknown>;
+}
 
 const STATES = [
   'discovered',
@@ -23,7 +26,9 @@ const SLOTS = [
   'composer-addon',
   'conversation-overlay',
   'input-request',
+  'conversation-inspector',
 ] as const;
+const VISIBILITIES = ['always', 'when-active'] as const;
 const LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const LIFECYCLES = ['runtime', 'management'] as const;
 
@@ -45,7 +50,18 @@ export interface PluginCatalogSurface {
   readonly lifecycle: PluginCatalogLifecycle;
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
   readonly settingsPlacement?: PluginCatalogSettingsPlacement | undefined;
+  /** 会话检视分区的排序键与占位判据；只有 conversation-inspector 槽带。 */
+  readonly order?: number | undefined;
+  readonly visibleWhen?: (typeof VISIBILITIES)[number] | undefined;
+  /** 所属插件清单声明的主题；界面只能订阅这里列出的，缺省即一个都不能订阅。 */
+  readonly topics?: readonly string[] | undefined;
 }
+
+export type PluginInspectorSurface = PluginCatalogSurface & {
+  readonly slot: 'conversation-inspector';
+  readonly order: number;
+  readonly visibleWhen: (typeof VISIBILITIES)[number];
+};
 
 export interface PluginCatalogRow {
   readonly id: string;
@@ -59,6 +75,7 @@ export interface PluginCatalogRow {
     readonly icon: Readonly<Record<string, unknown>> | null;
   };
   readonly controls?: readonly string[] | undefined;
+  readonly topics?: readonly string[] | undefined;
   readonly surfaces: readonly PluginCatalogSurface[];
 }
 
@@ -72,10 +89,19 @@ function recordOf(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
+function inspectorPlacementOf(
+  row: Record<string, unknown>,
+): Pick<PluginInspectorSurface, 'order' | 'visibleWhen'> | null {
+  const visibleWhen = memberOf(row.visibleWhen, VISIBILITIES);
+  const order = row.order;
+  return typeof order === 'number' && Number.isSafeInteger(order) && order >= 0 && visibleWhen
+    ? { order, visibleWhen }
+    : null;
+}
+
 function surfaceOf(
   value: unknown,
-  pluginId: string,
-  pluginState: PluginCatalogState,
+  owner: { readonly id: string; readonly state: PluginCatalogState; readonly topics: string[] },
 ): PluginCatalogSurface | null {
   const row = recordOf(value);
   if (row === null) {
@@ -94,9 +120,13 @@ function surfaceOf(
   ) {
     return null;
   }
+  const placement = slot === 'conversation-inspector' ? inspectorPlacementOf(row) : {};
+  if (placement === null) {
+    return null;
+  }
   return {
-    pluginId,
-    pluginState,
+    pluginId: owner.id,
+    pluginState: owner.state,
     id: row.id,
     title: row.title,
     icon: row.icon,
@@ -108,7 +138,15 @@ function surfaceOf(
     ...(slot === 'settings' && row.settingsPlacement === 'diagnostics'
       ? { settingsPlacement: 'diagnostics' as const }
       : {}),
+    ...placement,
+    topics: owner.topics,
   };
+}
+
+function stringsOf(value: unknown): string[] {
+  return (Array.isArray(value) ? value : []).filter(
+    (item): item is string => typeof item === 'string' && item.trim() !== '',
+  );
 }
 
 function catalogRowOf(value: unknown): PluginCatalogRow | null {
@@ -129,8 +167,10 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
   ) {
     return null;
   }
+  const topics = stringsOf(row.topics);
+  const owner = { id: row.id, state, topics };
   const surfaces = (Array.isArray(row.surfaces) ? row.surfaces : []).flatMap((surface) => {
-    const parsed = surfaceOf(surface, row.id as string, state);
+    const parsed = surfaceOf(surface, owner);
     return parsed === null ? [] : [parsed];
   });
   const controls = (Array.isArray(row.controls) ? row.controls : []).filter(
@@ -148,6 +188,7 @@ function catalogRowOf(value: unknown): PluginCatalogRow | null {
       icon: recordOf(capability.icon),
     },
     controls,
+    topics,
     surfaces,
   };
 }
@@ -159,7 +200,7 @@ export function pluginCatalogRowsOf(value: unknown): PluginCatalogRow[] {
   });
 }
 
-export async function loadPluginCatalog(bridge: HostBridge): Promise<PluginCatalogRow[]> {
+export async function loadPluginCatalog(bridge: CatalogSource): Promise<PluginCatalogRow[]> {
   return pluginCatalogRowsOf(await bridge.call('plugin.list').catch(() => []));
 }
 
@@ -174,6 +215,17 @@ export function activeCatalogSurfaces(
         (surface.lifecycle === 'management' ||
           plugin.state === 'active' ||
           plugin.state === 'degraded'),
+    ),
+  );
+}
+
+/** 会话检视分区：连同停用插件的一并列出，是否挂载由检视列按插件状态决定。 */
+export function catalogInspectorSurfaces(
+  catalog: readonly PluginCatalogRow[],
+): readonly PluginInspectorSurface[] {
+  return catalog.flatMap((plugin) =>
+    plugin.surfaces.filter(
+      (surface): surface is PluginInspectorSurface => surface.slot === 'conversation-inspector',
     ),
   );
 }
