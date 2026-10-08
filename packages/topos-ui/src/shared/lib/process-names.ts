@@ -4,18 +4,11 @@
  * `ask_user` 这种是**写给模型看的标识**，把它原样摆在转录里等于让用户读接口。
  * 但**认不出的一律原样显示**：硬造一个中文名比露出标识更糟——用户至少还能拿
  * 原名去搜，编出来的名字连查都没法查。
+ *
+ * **只收平台工具**：插件工具的名字由 owner 在写入时随展示回执落盘（`uiPresentation`），
+ * v1 的插件工具兜底表随协议断代删除（design §23.3）。平台工具不带回执，所以留在这里。
  */
 const TOOL_LABELS: Readonly<Record<string, string>> = {
-  conversation_read: '读取对话',
-  agent_list_participants: '查看协作参与者',
-  agent_post_message: '发布消息',
-  agent_handoff: '交接任务',
-  external_agent_list: '查看 Agent 运行时',
-  external_agent_dispatch: '委派外部任务',
-  external_agent_send: '追加外部指令',
-  external_agent_inspect: '查看外部进展',
-  external_agent_wait: '等待外部结果',
-  external_agent_cancel: '停止外部任务',
   ask_user: '向用户提问',
   Read: '读取文件',
   Write: '写入文件',
@@ -28,31 +21,6 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   BackgroundKill: '终止后台进程',
   Glob: '按名字找文件',
   Grep: '搜索内容',
-  work_create: '任务列表',
-  work_update: '任务列表',
-  work_query: '任务列表',
-  work_waive: '任务列表',
-  blackboard_read: '读取黑板',
-  blackboard_write: '写入黑板',
-  team_start: '召集团队',
-  team_create: '组建团队',
-  expert_create: '新建 Agent',
-  memory_write: '写入记忆',
-  memory_search: '检索记忆',
-  memory_update: '更新记忆',
-  memory_remove: '删除记忆',
-  artifact_draft: '创建草稿',
-  artifact_publish: '产物交付',
-  artifact_read: '取回产物',
-  artifact_search: '检索产物',
-  blob_read: '读取附件',
-  desktop_pet_install: '安装桌面宠物',
-  subagent_start: '派出 Agent',
-  subagent_wait: '等待 Agent',
-  subagent_experts: '查看可用 Agent',
-  workflow_load: '装载流程',
-  workflow_start: '启动流程',
-  workflow_list: '查看可用流程',
 };
 
 /**

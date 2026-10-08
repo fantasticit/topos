@@ -4,14 +4,14 @@ import { processIdentityOf, toolIdentityOf } from '@/shared/lib/agent-identity.j
 import { toolLabelOf } from '@/shared/lib/process-names.js';
 
 describe('桌面宠物工具展示身份', () => {
-  it('无回执的 v1 历史仍走安装工具 legacy fallback', () => {
-    const name = 'desktop_pet_install';
-
-    expect(toolLabelOf(name)).not.toBe(name);
-    expect(toolIdentityOf(name)).toMatchObject({ tone: 'violet', icon: 'package-check' });
+  it('无回执时插件工具原样显示名字、退成通用扳手，不再走 v1 兜底表', () => {
+    for (const name of ['desktop_pet_install']) {
+      expect(toolLabelOf(name)).toBe(name);
+      expect(toolIdentityOf(name)).toMatchObject({ tone: 'slate', icon: 'wrench' });
+    }
   });
 
-  it('行上的持久展示快照优先于安装工具的 legacy v1 fallback', () => {
+  it('行上的持久展示快照决定工具身份', () => {
     expect(
       processIdentityOf({
         kind: 'tool',

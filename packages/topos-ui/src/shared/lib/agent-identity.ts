@@ -177,18 +177,13 @@ export function memberIdentityOf(member: string, expert: string): AgentIdentity 
   return { label: member, tone: toneOfName(member), icon: expertIdentityOf(expert).icon };
 }
 
-/** 这些工具是**同一件事**的不同动作，必须共用一个身份。 */
+/**
+ * 这些工具是**同一件事**的不同动作，必须共用一个身份。
+ *
+ * **只收平台工具**：插件工具的标题、色调与图标由 owner 写进展示回执，v1 的插件工具
+ * 兜底表随协议断代删除（design §23.3）；没有回执的插件工具原样显示名字、退成灰色扳手。
+ */
 const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
-  conversation_read: { tone: 'violet', icon: 'messages-square' },
-  agent_list_participants: { tone: 'violet', icon: 'messages-square' },
-  agent_post_message: { tone: 'violet', icon: 'messages-square' },
-  agent_handoff: { tone: 'violet', icon: 'messages-square' },
-  external_agent_list: { tone: 'violet', icon: 'bot' },
-  external_agent_dispatch: { tone: 'violet', icon: 'bot' },
-  external_agent_send: { tone: 'violet', icon: 'messages-square' },
-  external_agent_inspect: { tone: 'violet', icon: 'telescope' },
-  external_agent_wait: { tone: 'violet', icon: 'hourglass' },
-  external_agent_cancel: { tone: 'violet', icon: 'circle-stop' },
   Read: { tone: 'blue', icon: 'file-text' },
   Write: { tone: 'amber', icon: 'file-pen' },
   Edit: { tone: 'amber', icon: 'square-pen' },
@@ -199,48 +194,6 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   BackgroundKill: { tone: 'violet', icon: 'circle-stop' },
   Glob: { tone: 'cyan', icon: 'file-search' },
   Grep: { tone: 'cyan', icon: 'search' },
-  work_create: { tone: 'green', icon: 'list-checks' },
-  work_update: { tone: 'green', icon: 'list-checks' },
-  work_query: { tone: 'green', icon: 'list-checks' },
-  work_waive: { tone: 'green', icon: 'list-checks' },
-  blackboard_read: { tone: 'teal', icon: 'notebook-pen' },
-  blackboard_write: { tone: 'teal', icon: 'notebook-pen' },
-  // 召集与组建与黑板同色：它们是同一件事的三个面（带上谁、写给谁看）。
-  team_start: { tone: 'teal', icon: 'users-round' },
-  team_create: { tone: 'teal', icon: 'user-round-plus' },
-  /*
-   * 建专家与组队同属"编排前的准备"那一档，因此同色；图标另给一个，因为它造出来的
-   * 不是一个团而是**一份能力**——建完还得写进成员表才用得上（core 的 `expert_create`
-   * 描述原话）。同形同色会让这两步在一屏过程里读成同一件事。
-   */
-  expert_create: { tone: 'teal', icon: 'bot' },
-  memory_write: { tone: 'teal', icon: 'database' },
-  memory_search: { tone: 'teal', icon: 'database' },
-  memory_update: { tone: 'teal', icon: 'square-pen' },
-  /*
-   * 与另外三件同一档色（都是记忆那一摊），但**图标换成 `eraser`**：它是四件里唯一
-   * 会让盘上少一行的，而且删掉的东西没有第二份。同形同色会让它在一屏过程里混进
-   * 「又记了一条」的队列——那正是最不该看漏的一条。
-   */
-  memory_remove: { tone: 'teal', icon: 'eraser' },
-  /*
-   * 草稿与另外三件**刻意不同色**，跟的是 `Write` 那一档暖色：它做的事就是一次工作区
-   * 写入，只是落点由运行时定，与"交付"无关。同色的话，一屏里「写下草稿」会混进交付
-   * 那一队绿色，用户扫一眼数出来的"产出了几件"就是错的——而那正是他判断活干完了没有的
-   * 依据。图标与 `Write` 再分开一枚：两者的标题栏摘要长得很像（都是一个名字）。
-   */
-  artifact_draft: { tone: 'amber', icon: 'pen-line' },
-  artifact_publish: { tone: 'green', icon: 'package-check' },
-  artifact_read: { tone: 'green', icon: 'package-open' },
-  artifact_search: { tone: 'green', icon: 'package-search' },
-  blob_read: { tone: 'blue', icon: 'paperclip' },
-  desktop_pet_install: { tone: 'violet', icon: 'package-check' },
-  subagent_start: { tone: 'violet', icon: 'users-round' },
-  subagent_wait: { tone: 'violet', icon: 'hourglass' },
-  subagent_experts: { tone: 'violet', icon: 'telescope' },
-  workflow_load: { tone: 'cyan', icon: 'workflow' },
-  workflow_start: { tone: 'cyan', icon: 'workflow' },
-  workflow_list: { tone: 'cyan', icon: 'workflow' },
   ask_user: { tone: 'amber', icon: 'message-question' },
 };
 

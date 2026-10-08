@@ -8,18 +8,19 @@ import { PROCESS_KIND_LABELS, toolLabelOf } from '@/shared/lib/process-names.js'
 
 const WORKFLOW_TOOLS = ['workflow_list', 'workflow_load', 'workflow_start'] as const;
 
-describe('Workflow 工具保留自己的展示身份', () => {
-  it('三件工具都有标题、固定图标与色调，不退回原始标识或通用扳手', () => {
+describe('Workflow 工具的展示身份只来自回执', () => {
+  it('无回执时插件工具原样显示名字、退成通用扳手，不再走 v1 兜底表', () => {
     for (const name of WORKFLOW_TOOLS) {
-      const identity = toolIdentityOf(name);
-      expect(toolLabelOf(name)).not.toBe(name);
-      expect(identity.icon).toBe('workflow');
-      expect(identity.tone).toBe('cyan');
+      expect(toolLabelOf(name)).toBe(name);
+      expect(toolIdentityOf(name)).toMatchObject({ tone: 'slate', icon: 'wrench' });
     }
+  });
+
+  it('owner 回执要用的 workflow 图标仍在图标闭集里', () => {
     expect(AGENT_ICON_KEYS).toContain('workflow');
   });
 
-  it('行上的持久展示快照优先于同名工具的 legacy v1 fallback', () => {
+  it('行上的持久展示快照决定工具身份', () => {
     expect(
       processIdentityOf({
         kind: 'tool',

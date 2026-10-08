@@ -3,22 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { processIdentityOf, toolIdentityOf } from '@/shared/lib/agent-identity.js';
 import { toolLabelOf } from '@/shared/lib/process-names.js';
 
-const LEGACY_IDENTITIES = {
-  memory_write: { tone: 'teal', icon: 'database' },
-  memory_search: { tone: 'teal', icon: 'database' },
-  memory_update: { tone: 'teal', icon: 'square-pen' },
-  memory_remove: { tone: 'teal', icon: 'eraser' },
-} as const;
+const TOOL_NAMES = ['memory_write', 'memory_search', 'memory_update', 'memory_remove'] as const;
 
 describe('Memory 工具展示身份', () => {
-  it('无回执的 v1 历史仍走四项 legacy fallback', () => {
-    for (const [name, expected] of Object.entries(LEGACY_IDENTITIES)) {
-      expect(toolLabelOf(name)).not.toBe(name);
-      expect(toolIdentityOf(name)).toMatchObject(expected);
+  it('无回执时插件工具原样显示名字、退成通用扳手，不再走 v1 兜底表', () => {
+    for (const name of TOOL_NAMES) {
+      expect(toolLabelOf(name)).toBe(name);
+      expect(toolIdentityOf(name)).toMatchObject({ tone: 'slate', icon: 'wrench' });
     }
   });
 
-  it('行上的持久展示快照优先于同名工具的 legacy v1 fallback', () => {
+  it('行上的持久展示快照决定工具身份', () => {
     expect(
       processIdentityOf({
         kind: 'tool',
