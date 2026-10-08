@@ -571,27 +571,35 @@
     inset: 0 auto 0 0;
     z-index: calc(var(--z-overlay) + 1);
   }
+}
 
-  .workArea[data-inspector-open='true'] {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/*
+ * **窄屏覆盖层的几何读 React 写下的 `data-inspector-overlay`，不读媒体查询。**
+ *
+ * 同一个判据还决定了对话列挂不挂 `inert`（`use-inspector-overlay-focus.ts`）。两边各判
+ * 一次的下场在断点那一像素上：媒体查询读小数视口宽、`innerWidth` 取整，浏览器缩放到
+ * 760.4px 时 React 判窄、CSS 判宽——对话列被 `inert` 摘掉却仍然看得见、点不动。
+ * 与上面 `data-transcript-preview-resizable` 是同一条纪律：判据只有一份，在 React 里。
+ */
+.workArea[data-inspector-overlay='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
 
-  .previewColumn {
-    position: absolute;
-    inset: 0;
-    z-index: var(--z-overlay);
-    border-left: 0;
-    /*
-     * **窄屏这一档不再是「同一张工作纸的第二列」，而是压在正文上的覆盖层。**
-     *
-     * 基础规则那句 `transparent` 只对并排的两列成立：那时右栏底下是 `.main` 那张纸。
-     * 这里 `inset: 0` 叠在对话列与输入坞之上，底下是**正文**——透明的结果是两段字叠在
-     * 一起、输入坞整块透出（v15 把两种几何当成了同一个判据）。所以它归 UI 层，取浮层档
-     * `--material-background`：默认主题下与工作纸同为 `--card`、看不出接缝；图片主题下
-     * 仍是实色——理由见 `tokens.css` 的 `--surface-content` 那段。
-     */
-    background: var(--material-background);
-  }
+.workArea[data-inspector-overlay='true'] .previewColumn {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-overlay);
+  border-left: 0;
+  /*
+   * **这一档不再是「同一张工作纸的第二列」，而是压在正文上的覆盖层。**
+   *
+   * 基础规则那句 `transparent` 只对并排的两列成立：那时右栏底下是 `.main` 那张纸。
+   * 这里 `inset: 0` 叠在对话列与输入坞之上，底下是**正文**——透明的结果是两段字叠在
+   * 一起、输入坞整块透出（v15 把两种几何当成了同一个判据）。所以它归 UI 层，取浮层档
+   * `--material-background`：默认主题下与工作纸同为 `--card`、看不出接缝；图片主题下
+   * 仍是实色——理由见 `tokens.css` 的 `--surface-content` 那段。
+   */
+  background: var(--material-background);
 }
 
 @media (prefers-reduced-motion: reduce) {

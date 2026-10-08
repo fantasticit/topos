@@ -342,6 +342,64 @@ describe('浮层与分栏的几何', () => {
     await page.close();
   }, 180_000);
 
+  /*
+   * ── 断点那一像素上 React 与 CSS 不得分叉 ────────────────────────────
+   *
+   * 浏览器缩放到 760.4px 时，媒体查询读小数视口宽（判宽）、`innerWidth` 取整成 760
+   * （判窄）。对话列挂不挂 `inert` 由 React 判；覆盖层的几何若另读媒体查询，就会出现
+   * 「对话列被摘出键盘序列，却仍并排看得见」。
+   *
+   * **Playwright 的 Chromium 造不出小数 CSS 视口**（实测 iframe 宽度与 deviceScaleFactor
+   * 都会把视口取整），所以这里在 761px 视口上把 `innerWidth` 钉成 760，复现的是同一种
+   * 分叉：CSS 侧判宽、React 侧判窄。反方向（760px 视口、`innerWidth` 761）一并量。
+   * 判据：对话列不 `inert`，或者预览列盖满对话列——二者必居其一。
+   */
+  it.each([
+    { viewport: 761, reported: 760 },
+    { viewport: 760, reported: 761 },
+  ])(
+    '断点分叉（视口 $viewport、innerWidth $reported）时被摘出的对话列必被盖住',
+    async ({ viewport, reported }) => {
+      const page = await browser.newPage({ viewport: { width: viewport, height: 844 } });
+      page.setDefaultTimeout(20_000);
+      await page.addInitScript((width) => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => width });
+      }, reported);
+      await page.goto(`${baseUrl}app.html`);
+      await page.locator('[data-composer-dock]').waitFor();
+      await page.locator('[data-inspector-toggle]').click();
+      await page.locator('[data-preview-column]').waitFor();
+
+      const inert = await page.$eval('[data-conversation-column]', (el) =>
+        el.hasAttribute('inert'),
+      );
+      const column = await frameOf(page, '[data-preview-column]');
+      const conversation = await frameOf(page, '[data-conversation-column]');
+      const covers = column.left <= conversation.left + 1 && column.right >= conversation.right - 1;
+      expect(!inert || covers).toBe(true);
+      await page.close();
+    },
+    180_000,
+  );
+
+  it('窄屏覆盖层打开时放宽到 1440px，对话列恢复可聚焦、焦点回到开关', async () => {
+    const page = await openShell();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('[data-inspector-toggle]').click();
+    await page.locator('[data-preview-column]').waitFor();
+    expect(await focusInside(page, '[data-preview-column]')).toBe(true);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForFunction(
+      () => document.querySelector('[data-conversation-column]')?.hasAttribute('inert') === false,
+    );
+    expect(
+      await page.locator('[data-inspector-toggle]').evaluate((el) => el === document.activeElement),
+    ).toBe(true);
+    expect(await focusableInside(page, '[data-conversation-column]')).toBe(true);
+    await page.close();
+  }, 180_000);
+
   it('宽屏两列并排时对话列仍在键盘序列里', async () => {
     const page = await openShell();
     await page.locator('[data-inspector-toggle]').click();
