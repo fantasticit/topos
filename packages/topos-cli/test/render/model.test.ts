@@ -199,9 +199,9 @@ describe('并发工具按调用标识分组（tasks 3.1）', () => {
 
     reduceAll(before, [RUN_OK], ledger);
 
-    expect([...ledger.toolPresentations.values()].map((identity) => identity.title)).toEqual([
-      'Run B',
-    ]);
+    expect(
+      [...ledger.toolPresentations.values()].map((presentation) => presentation.identity.title),
+    ).toEqual(['Run B']);
   });
 
   it('按 runId 与 callId 应用闭合展示身份，另一运行的同名调用不被改写', () => {

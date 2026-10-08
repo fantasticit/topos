@@ -10,6 +10,7 @@
  * 因此这一层里**没有一个字是给人看的文案**：所有失败都以码计数，措辞留给消费者。
  */
 import type { RunStatus } from '../protocol/events.js';
+import type { ExtensionDisplay } from '../protocol/presentation.js';
 import type { RunToolDefinition, SessionEvent, SessionEventType } from '../session/types.js';
 import type { StoredRecord } from '../store/types.js';
 import type { ToolErrorCode } from '../tools/types.js';
@@ -358,6 +359,11 @@ export const REPLAY_ENTRY_KINDS = [
   /** 配不上任何调用的工具结果。**它必须看得见**，见 `OrphanToolResult`。 */
   'orphan-tool-result',
   /**
+   * owner 解释得出来的扩展事件（G2 / U5）。载荷就是转录同一闭集的呈现描述，不是第二套
+   * 展示词汇。来源依次是活动 owner 的投影、事件上封存的描述符；都没有才落 `other`。
+   */
+  'presented',
+  /**
    * 上面已知类型都不是的那些（主要是**将来新增的事件类型**与未登记扩展）。
    *
    * 这一档是**逃生舱**，不是垃圾桶：认不出的事件仍然占一条、仍然带着 `seq` 与
@@ -529,6 +535,14 @@ export type ReplayEntry =
       readonly outputChars: number;
       readonly outputPreview?: string;
       readonly outputTruncated?: boolean;
+    })
+  | (ReplayEntryBase & {
+      readonly kind: 'presented';
+      readonly eventType: SessionEventType;
+      readonly extType?: string;
+      /** 事件 owner 的 pluginKey，由平台填写（解析事件类型或按投影的注册者），插件自报不算。 */
+      readonly owner: string;
+      readonly display: ExtensionDisplay;
     })
   | (ReplayEntryBase & {
       readonly kind: 'other';

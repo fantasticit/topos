@@ -738,3 +738,56 @@ describe('多行正文的提示', () => {
     expect(line.endsWith(CODE)).toBe(true);
   });
 });
+
+describe('纯文本模式的回执摘要规格', () => {
+  const subjectOf = (input: unknown) =>
+    typeof input === 'object' && input !== null && 'alpha' in input
+      ? String((input as { alpha: unknown }).alpha)
+      : undefined;
+  const presentation: ViewEvent = {
+    kind: 'tool-presentation',
+    runId: 'run-a',
+    callId: 'spec-call',
+    identity: { title: 'Spec title', tone: 'neutral', icon: 'spark' },
+    subjectOf,
+  };
+  const started: ViewEvent = {
+    kind: 'tool-started',
+    runId: 'run-a',
+    callId: 'spec-call',
+    name: 'synthetic.tool',
+    category: 'other',
+    detail: 'generic detail',
+    subjectInput: { alpha: 'owner subject' },
+  };
+  const finished: ViewEvent = {
+    kind: 'tool-finished',
+    runId: 'run-a',
+    callId: 'spec-call',
+    name: 'synthetic.tool',
+    category: 'other',
+    outcome: 'ok',
+    durationMs: undefined,
+    detail: undefined,
+  };
+  const runStarted: ViewEvent = { kind: 'run-started', runId: 'run-a', sessionId: 'session' };
+
+  it('回执先到：开始行按规格摆摘要，不用通用摘要', () => {
+    const lines = printed([runStarted, presentation, started, finished]);
+
+    expect(lines).toContain('▶ Spec title  owner subject');
+    expect(lines.join('\n')).not.toContain('generic detail');
+  });
+
+  it('开始行已落后回执才到：补的那一行带上规格摘要', async () => {
+    const lines: string[] = [];
+    const printer = createPlainPrinter((line) => lines.push(line), true);
+    printer.handle(runStarted);
+    printer.handle(started);
+    await Promise.resolve();
+    printer.handle(presentation);
+    printer.handle(finished);
+
+    expect(lines).toContain('▶ Spec title  owner subject');
+  });
+});

@@ -2083,3 +2083,75 @@ v1 七条未决问题的裁定：理由按显示名称展示、下一步只指�
 逐帧对照：06a 标题行、计数位置与分隔线同现状；06b 三条静态占位条、无旋转器；06c 三段式失败卡与
 两个动作同初稿；06d 分区移除、底部一行脚注与「管理插件」同初稿。断连态（06c 下卡）与整页签首次占位
 无预览档，由 `test/app/composition/inspector-sections.test.tsx` 覆盖。
+
+### 23.8 共享展示原语 G2（U4–U6；U7 未开放，2026-10-08）
+
+合并设计见 `diagnostics/hardcut-g-shared-primitives.md`（下称 G 文档）§1.3 与冲突裁定 K2–K4；本节只记
+落地时的裁决与偏差。
+
+**U4 工具调用摘要规格（K2）**。manifest 工具 descriptor v1 增可选
+`presentation.summary: { from: 'input', fields: [1–4 个顶层键] }`；contract 严格解析（未知键、空、超过四个、
+重复、带层级的键整份清单拒收），core `ToolUiPresentation.summary` 防御性读取（非法规格整条丢弃，身份其余照常）。
+规格随 descriptor 进入 `descriptorDigest` 与持久回执；plugin-runtime `descriptorMatches` 把规格逐字段纳入比对，
+运行时自报与 manifest 不一致即 `PLUGIN_TOOL_DESCRIPTOR_MISMATCH`。**否决**插件回调与「回执存结果串」：
+实时回执在一次调用的第一帧（流式时是 `tool.pending`，入参未到）之后立即发出。
+
+- 计算：core/protocol `toolSubjectOf(spec, input, limit = 80)`——取首个非空字符串字段，去首尾空白、取首行、
+  超限截断并以 `…` 收尾；一个都取不到即无摘要。App 转录与 CLI（富渲染与纯文本两条）共用这一个函数，
+  CLI 渲染层不得引 core，规格由翻译层绑成纯函数随视图事件交下去。
+- 帧序：回执先到时，入参一到即按规格计算；入参先到时，行上留存入参顶层短字符串的有界副本（每字段
+  ≤200 字，先去前导空白），回执晚到时重算。**规格是 owner 的权威**：有规格就不再落到 App 内置摘要表或
+  CLI 通用短字段，算不出即无摘要。
+- 回放：持久回执原样携带规格，回放从「封存规格 + 已记录入参」重算，owner 停用后结果不变；不查询在线
+  投影器。「模型可见即已记录」不受影响——摘要只用于界面，且只由已记录事件计算。
+- 偏差：Workflow 声明 `fields: ['name']`，未照搬 App 旧表的 `name ?? id`——`id` 不在其入参 schema 里，
+  owner 用例断言规格字段 ⊂ 入参顶层键。合法入参下界面摘要与现状逐字相同。
+
+**C7 Workflow 并入 G2 作首个 Wire**：App 摘要表 `workflow_load/start` 两行删除，CLI 零消费者的
+`TOPOS_WORKFLOW` 映射删除（门闩由 manifest `environmentKey` 通用读取）；平台各包内的 Workflow 自检与样本名
+移入 Acceptance 或换中性名，台账行关闭。共享 UI 图标闭集的 `workflow` 是图标库自身的图标名（通用视觉词汇，
+C7 诊断已裁定保留），`platform-plugin-ownership` 门禁只在两份闭集文件里对「与图标名同形的 owner 标识」豁免。
+
+**前后截图等价（U4 / C7）**：同一份帧链（装载走流式入参、回执先于入参；启动一次给全、入参先于回执；
+两者都带 owner 回执）分别在切片前的 App 转录代码（靠内置表出摘要）与切片后（只认回执规格）下渲染，
+`test/tool-summary.fixture.tsx` + `tool-summary.browser.test.ts`。平台包里不写插件工具名，对照时由命令行传入：
+`TOPOS_TOOL_SUMMARY_QUERY='names=workflow_load,workflow_start&icon=workflow' TOPOS_TOOL_SUMMARY_SHOTS=<目录>
+pnpm --filter @topos/app exec vitest run --config vitest.browser.config.ts test/integration/tool-summary.browser.test.ts`；
+切片前一侧把 `tool-input.ts` / `tool-presentation-consumer.ts` / `transcript-types.ts` 换回基线 `236c111f5` 后同命令出图。
+亮/暗两帧 PNG 逐字节相同，无需 UX 初稿。
+
+![U4 切片前（亮）](assets/ux-g2-tool-summary-before-light.png)
+![U4 切片后（亮）](assets/ux-g2-tool-summary-after-light.png)
+![U4 切片前（暗）](assets/ux-g2-tool-summary-before-dark.png)
+![U4 切片后（暗）](assets/ux-g2-tool-summary-after-dark.png)
+
+**U6 带键描述符与命名空间帧渲染规则（K4）**。`ExtensionDisplay` 增 `key?`、`absorbsToolCallId?`（封存校验：缺席或
+非空字符串）。规则只对 `plugin.<pluginKey>.<local>` 帧生效，owner 由平台用 contract `parsePluginEventType` 从类型解析：
+
+1. App：不带描述 → 只记序号不出行；带 `key` → 同 (owner, key) 后到者整张替换、位置取首帧，跨运行生效；
+   带 `absorbsToolCallId` → 只隐藏同一轮里**回执 owner 与本帧 owner 相同**的工具卡，在上屏时（`surfaceRows`）计算，
+   与帧序无关。为此实时回执增带 `owner`（与持久回执同一字段），App 行上记为 `toolOwner`。
+2. CLI：任何带描述的扩展帧（不限命名空间）打 `标题 · 摘要 · 状态`，`tone:'warn'` 升 warn 级，**不印内部类型码**；
+   命名空间帧不带描述时有 `message` 按 `level` 打一行、否则静默；其余未知事件维持现状。终端只追加，键控替换与
+   吸收不适用，每帧照实一行（偏差，已知）。
+3. 生产 Wire：现网 Memory 每轮开场的带描述扩展帧在 CLI 由「收到本端不认识的事件」变为 owner 写给人看的一行；
+   App 键控与吸收由 acceptance 两个合成插件穿真实 Host 验证（首个生产键控生产者是 C4）。
+
+**未做、需另立 UX 初稿（停在这里报告）**：G 文档 U6 的 `DisplayItem.mark` 与 U7 `ExtensionActivity`。二者都是
+现有卡片上**没有的可见态**——`mark` 要在通用条目行里画出 `TaskMark` 的五态（条目行与任务行版式不同，左侧色带、
+内边距都不一致）；`activity` 要让活动坞的身份色与状态徽章改由 owner 给的 tone 决定，并新增逐项进度。没有生产者、
+也没有可对照的现状，按 `rules/ux-design-workflow.md` 须先出初稿，故本片协议里不开放这两格（封存校验拒收）。
+
+**U5 回放条目 `presented`（K3）**。`ReplayEntry` 新增 `{kind:'presented', eventType, extType?, owner, display}`，`display`
+与转录同一闭集（core `extensionDisplayOf`，即封存描述符的同一份严格判据）。校验上限：标签 ≤16、摘要 ≤96、标题 ≤120 字；
+越界降为 `other`。来源优先级：活动 owner 的 `replayEntry` 投影 → 命名空间事件写入期封存的
+`uiPresentation.kind:'descriptor'` → `other`。第二级只读事件自身，不查询在线投影器，也不按类型猜；`owner` 是
+pluginKey——第一级由 plugin-runtime 按投影注册者填写（插件自报一律覆盖），第二级取类型里的 key 段。
+observability 因此多两条指向 `protocol/` 的值引用（白名单与理由在 `no-runtime-dependency.test.ts`）。
+App 诊断页：标签取 `display.tag`（缺席时「能力记录」），说明一行取「标题 · 摘要 · 状态」，展开区只取文本块；
+trajectory 插件同样只读通用字段。Wire：acceptance 合成插件穿真实 Host `session.replay`（owner 在 / 撤销两态）。
+
+**未做：Memory 改产 `presented`（C2-2）**。现状同一条记忆快照在两页上的措辞并不出自同一组字段——诊断页标签「记忆」、
+说明「本轮参考了 N 条记忆」，轨迹页标题「记忆上下文」、摘要是记忆正文。通用 `presented` 只有一份描述：诊断页标签与
+轨迹页标题都取 `tag`，两页必有一页改字（「记忆」或「记忆上下文」）。属于可见文案变化，须先由 UX 定一个说法，
+故 Memory 的投影与 App/轨迹里 `topos.memory.context` 的特判都原样保留，归 C2。

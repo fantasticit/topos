@@ -65,3 +65,31 @@ describe('持久投影协议', () => {
     ).toBeUndefined();
   });
 });
+
+describe('封存描述符的键控与吸收字段（G2 / U6）', () => {
+  const sealed = (descriptor: Record<string, unknown>) =>
+    uiPresentationOf({ version: 1, kind: 'descriptor', descriptor });
+
+  it('合法的 key、absorbsToolCallId 原样封存', () => {
+    const descriptor = {
+      title: '合成卡片',
+      key: 'board-1',
+      absorbsToolCallId: 'call-1',
+    };
+
+    expect(sealed(descriptor)).toEqual({ version: 1, kind: 'descriptor', descriptor });
+  });
+
+  it.each([
+    ['key 不是字符串', { key: 3 }],
+    ['key 为空', { key: '' }],
+    ['absorbsToolCallId 为空', { absorbsToolCallId: '' }],
+    ['含未开放的 activity', { activity: { kindLabel: '合成' } }],
+    [
+      '条目带未开放的 mark',
+      { blocks: [{ kind: 'items', items: [{ label: '一', mark: 'done' }] }] },
+    ],
+  ])('非法字段（%s）整份描述符拒收', (_label, extra) => {
+    expect(sealed({ title: '合成卡片', ...extra })).toBeUndefined();
+  });
+});

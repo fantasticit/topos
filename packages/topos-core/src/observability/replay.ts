@@ -35,6 +35,8 @@ import {
   type Segment,
 } from './segments.js';
 import { addUsage, ZERO_TOKENS } from './tokens.js';
+import { isPluginEventType } from '../protocol/plugin-event.js';
+
 import { validReplayEntryContent } from './replay-entry-validation.js';
 import type {
   ReplayEntry,
@@ -397,6 +399,25 @@ function tailEntryOf(
 }
 
 /** `tailEntryOf` 再拆一半，只为守住复杂度与函数行数门禁。 */
+/**
+ * 第二级来源（G2 / U5）：命名空间扩展事件写入时封存的描述符。
+ *
+ * 只读事件自己带着的那一份——owner 停用后也还原得出结构化条目，**不查询任何在线投影器**，
+ * 也不按事件类型猜。owner 取类型里的 pluginKey 段（只判形状；规范性由写入侧 contract 保证）。
+ */
+function sealedPresentedOf(event: ExtensionEvent): ReplayEntryContent | undefined {
+  if (event.uiPresentation?.kind !== 'descriptor' || !isPluginEventType(event.extType)) {
+    return undefined;
+  }
+  return validReplayEntryContent({
+    kind: 'presented',
+    eventType: 'extension',
+    extType: event.extType,
+    owner: event.extType.split('.')[1],
+    display: event.uiPresentation.descriptor,
+  });
+}
+
 function finalEntryOf(
   event: SessionEvent,
   base: ReturnType<typeof baseOf>,
@@ -422,6 +443,10 @@ function finalEntryOf(
         ...toolOutputFieldsOf(event.output),
       };
     default: {
+      const presented = event.type === 'extension' ? sealedPresentedOf(event) : undefined;
+      if (presented !== undefined) {
+        return { ...presented, ...base } as ReplayEntry;
+      }
       /*
        * 逃生舱。**扩展事件多带一栏 `extType`**：`type` 对那一支恒等于字符串
        * `extension`（信封的名字），十个能力块落下的记录只带 `type` 就长成同一条，

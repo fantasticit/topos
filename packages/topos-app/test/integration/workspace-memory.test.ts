@@ -67,9 +67,6 @@ describe('重开时回到上次那个工作区', () => {
     const methods = host.calls.map((call) => call.method);
     expect(methods).toContain('session.list');
     expect(methods).toContain('expert.list');
-    expect(methods).not.toContain('workflow.list');
-    expect(methods).not.toContain('workflow.read');
-    expect(methods).not.toContain('workflow.write');
     expect(hydrates.some((action) => Object.hasOwn(action, 'workflows'))).toBe(false);
     expect(state.experts).toEqual([{ name: 'memory-expert', description: '来自当前工作区' }]);
   });

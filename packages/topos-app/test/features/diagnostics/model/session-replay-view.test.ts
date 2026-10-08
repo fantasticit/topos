@@ -354,3 +354,44 @@ describe('长入参：截了就要承认截过', () => {
     expect(toolInputViewOf({ callId: 'c1', name: 'Read', seq: 2 })).toBeUndefined();
   });
 });
+
+describe('presented 条目（G2 / U5）', () => {
+  const entry = (display: Extract<ReplayEntry, { kind: 'presented' }>['display']): ReplayEntry => ({
+    seq: 7,
+    kind: 'presented',
+    eventType: 'extension',
+    extType: 'plugin.p_eA.card',
+    owner: 'p_eA',
+    display,
+  });
+
+  it('标签取描述的 tag，说明一行取标题 · 摘要 · 状态，正文只取文本块', () => {
+    const presented = entry({
+      title: '合成卡片',
+      tag: '合成',
+      summary: '三项',
+      state: '完成',
+      blocks: [
+        { kind: 'text', text: '第一段' },
+        { kind: 'fields', fields: [{ key: 'k', value: 'v' }] },
+        { kind: 'text', text: '第二段' },
+      ],
+    });
+
+    expect(replayEntryViewOf(presented)).toMatchObject({
+      kind: 'presented',
+      label: '合成',
+      detail: '合成卡片 · 三项 · 完成',
+    });
+    expect(replayEntryHasBody(presented)).toBe(true);
+    expect(replayEntryBodyOf(presented)?.text).toBe('第一段\n\n第二段');
+  });
+
+  it('没有 tag 时退回这一档的通用标签；没有文本块就没有展开区', () => {
+    const presented = entry({ title: '合成卡片' });
+
+    expect(replayEntryViewOf(presented).label).toBe(REPLAY_ENTRY_LABELS.presented);
+    expect(replayEntryHasBody(presented)).toBe(false);
+    expect(replayEntryBodyOf(presented)).toBeUndefined();
+  });
+});

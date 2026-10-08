@@ -116,6 +116,8 @@ export interface GuiRow {
   readonly summary?: string | undefined;
   /** 入参正文（JSON）。没有输出的工具靠它才有得可展开。 */
   readonly argsText?: string | undefined;
+  /** 入参顶层短字符串的有界副本：回执晚到时按摘要规格重算用（`tool-input.ts`）。 */
+  readonly subjectInput?: Readonly<Record<string, string>> | undefined;
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
   /**
@@ -235,6 +237,12 @@ export interface GuiRow {
   readonly view?: Presentation | undefined;
   /** 工具所有者随事件封存的展示数据；渲染时按 UI 闭集校验与降级。 */
   readonly uiPresentation?: unknown;
+  /** 工具行：回执里的 owner（插件标识）。只用于「同 owner 才可吸收」的判定（G2 / U6）。 */
+  readonly toolOwner?: string | undefined;
+  /** 命名空间卡片行：平台从事件类型解析出的 owner（插件标识），插件自报不算。 */
+  readonly pluginOwner?: string | undefined;
+  /** 命名空间卡片行：它替哪一次工具调用说话（同一轮、同 owner 才生效）。 */
+  readonly absorbs?: { readonly callId: string; readonly runId: string | undefined } | undefined;
 }
 
 export interface TranscriptState {

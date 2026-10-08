@@ -6,6 +6,7 @@
  * 过了这里就是渲染，而渲染已经不认识协议了。
  */
 import { describe, expect, it } from 'vitest';
+import { pluginEventType } from '@topos/plugin-contract';
 import { RUN_STATUSES, TOOL_KINDS } from '@topos/core/protocol';
 import type { AgentEvent, Usage } from '@topos/core/protocol';
 
@@ -614,5 +615,49 @@ describe('子代理怎么收的尾', () => {
   it('在飞与正常收尾都不占一行', () => {
     expect(translateEvent(status('running'))).toBe(undefined);
     expect(translateEvent(status('completed'))).toBe(undefined);
+  });
+});
+
+describe('扩展帧的通用渲染（G2 / U6）', () => {
+  const NAMESPACED = pluginEventType('@fixture/owner-a', 'board');
+  const unknown = (unknownType: string, payload: Record<string, unknown>): AgentEvent => ({
+    type: '$unknown',
+    unknownType,
+    payload: { type: unknownType, ...payload },
+  });
+
+  it('带描述的扩展帧（不限命名空间）打一行「标题 · 摘要 · 状态」', () => {
+    for (const type of [NAMESPACED, 'fixture.legacy-card']) {
+      expect(
+        translateEvent(
+          unknown(type, { display: { title: '合成卡片', summary: '三项', state: '进行中' } }),
+        ),
+      ).toEqual({ kind: 'note', level: 'info', text: '合成卡片 · 三项 · 进行中', code: undefined });
+    }
+  });
+
+  it('描述的 tone 为 warn 时升为 warn 级；缺席的格子不留分隔符', () => {
+    expect(
+      translateEvent(unknown(NAMESPACED, { display: { title: '降级', tone: 'warn' } })),
+    ).toEqual({ kind: 'note', level: 'warn', text: '降级', code: undefined });
+  });
+
+  it('命名空间帧不带描述：有 message 按 level 打一行，否则静默', () => {
+    expect(translateEvent(unknown(NAMESPACED, { message: '已同步', level: 'warn' }))).toEqual({
+      kind: 'note',
+      level: 'warn',
+      text: '已同步',
+      code: undefined,
+    });
+    expect(translateEvent(unknown(NAMESPACED, { internal: 1 }))).toBeUndefined();
+  });
+
+  it('非命名空间且不带描述的未知事件维持现状', () => {
+    expect(translateEvent(unknown('fixture.other', { message: '旧插件' }))).toEqual({
+      kind: 'note',
+      level: 'info',
+      text: '收到本端不认识的事件：fixture.other',
+      code: 'fixture.other',
+    });
   });
 });

@@ -1,4 +1,4 @@
-import type { ToolExtension } from '@topos/core';
+import type { Tool, ToolExtension } from '@topos/core';
 import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import {
@@ -581,6 +581,47 @@ describe('agent contributions', () => {
     const [extension] = materializeAgentContributions(registry).toolExtensions;
 
     expect(() => extension?.({} as never)).toThrow('PLUGIN_TOOL_DESCRIPTOR_MISMATCH');
+  });
+
+  it('摘要规格随 manifest descriptor 封进工具展示，运行时自报不一致即拒绝', () => {
+    const plugin = { id: '@fixture/summary', version: '1.0.0', generation: 1 };
+    const summary = { from: 'input' as const, fields: ['alpha', 'beta'] as [string, ...string[]] };
+    const descriptor = {
+      id: 'declared',
+      title: '合成工具',
+      icon: { kind: 'symbol' as const, name: 'plug' },
+      presentation: { kind: 'descriptor' as const, version: 1 as const, tone: 'cyan', summary },
+    };
+    const extensionOf = (uiPresentation?: Tool['uiPresentation']) => {
+      const registry = createPluginContributionRegistry();
+      registry.register(
+        plugin,
+        'tool',
+        'declared',
+        toolExtensionContribution(() => [
+          {
+            name: 'declared',
+            description: '已声明',
+            inputSchema: { type: 'object', properties: {} },
+            ...(uiPresentation === undefined ? {} : { uiPresentation }),
+            execute: async () => ({ ok: true, output: '完成' }),
+          },
+        ]),
+        descriptor,
+      );
+      const [extension] = materializeAgentContributions(registry).toolExtensions;
+      return () => extension?.({} as never)[0];
+    };
+    const base = { title: descriptor.title, icon: 'plug', tone: 'cyan' };
+
+    expect(extensionOf()()).toMatchObject({ uiPresentation: { ...base, summary } });
+    expect(extensionOf({ ...base, summary })()).toMatchObject({
+      uiPresentation: { ...base, summary },
+    });
+    expect(extensionOf({ ...base, summary: { from: 'input', fields: ['beta', 'alpha'] } })).toThrow(
+      'PLUGIN_TOOL_DESCRIPTOR_MISMATCH',
+    );
+    expect(extensionOf(base)).toThrow('PLUGIN_TOOL_DESCRIPTOR_MISMATCH');
   });
 
   it('AgentExtension 工具同样由 manifest 注入 owner 与展示 descriptor', () => {

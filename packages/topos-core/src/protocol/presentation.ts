@@ -106,6 +106,13 @@ export interface ExtensionDisplay {
   /** 右侧那个状态词。**界面原样显示**，不翻译插件自己的状态枚举。 */
   readonly state?: string | undefined;
   readonly blocks?: readonly DisplayBlock[] | undefined;
+  /**
+   * 键控（G2 / U6）：只对 `plugin.<pluginKey>.<local>` 命名空间帧生效。同一 owner 的同一键，
+   * 后到者整张替换先到者，位置取首帧。
+   */
+  readonly key?: string | undefined;
+  /** 隐藏同一 owner 的这一次工具调用卡（卡片替它说话）。跨 owner 一律不生效。 */
+  readonly absorbsToolCallId?: string | undefined;
 }
 
 export interface ExtensionDisplayEventInput {

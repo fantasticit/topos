@@ -228,6 +228,36 @@ function formatOf(value: unknown): 'markdown' | 'plain' | 'prose' {
   return 'plain';
 }
 
+/** 键与工具调用标识的长度上限：它们是标识，不是正文。 */
+const CONTROL_LIMIT = 128;
+
+/**
+ * 描述里**改变行为、不上屏**的两格（G2 / U6）：键控替换与吸收工具卡。
+ *
+ * 与 `Presentation` 分开读：那一份是渲染数据，这两格只决定「这张卡替换谁、藏谁」，
+ * 且只对命名空间帧生效（判据在 `transcript-namespaced.ts`）。超长或非字符串即视为缺席。
+ */
+export interface PresentationControl {
+  readonly key?: string | undefined;
+  readonly absorbsToolCallId?: string | undefined;
+}
+
+function controlOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' && value.length <= CONTROL_LIMIT
+    ? value
+    : undefined;
+}
+
+export function presentationControlOf(value: unknown): PresentationControl {
+  const record = recordOf(value);
+  const key = controlOf(record?.key);
+  const absorbsToolCallId = controlOf(record?.absorbsToolCallId);
+  return {
+    ...(key === undefined ? {} : { key }),
+    ...(absorbsToolCallId === undefined ? {} : { absorbsToolCallId }),
+  };
+}
+
 /**
  * 把一份外来的值读成呈现描述。**读不出就 `undefined`**，由调用方退回通用提示行。
  *

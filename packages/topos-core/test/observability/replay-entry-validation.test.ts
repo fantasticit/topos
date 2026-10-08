@@ -126,6 +126,13 @@ const VALID_ENTRY_BY_KIND = {
     outputPreview: '文件不存在',
     outputTruncated: false,
   },
+  presented: {
+    kind: 'presented',
+    eventType: 'extension',
+    extType: 'plugin.p_eA.card',
+    owner: 'p_eA',
+    display: { title: '合成卡片', tag: '合成' },
+  },
   other: {
     kind: 'other',
     eventType: 'extension',
@@ -166,5 +173,30 @@ describe('validReplayEntryContent', () => {
       validReplayEntryContent({ kind: 'notice', level: 'info', message: () => '动态值' }),
     ).toBeUndefined();
     expect(validReplayEntryContent(['notice'])).toBeUndefined();
+  });
+});
+
+describe('presented 条目校验（G2 / U5）', () => {
+  const valid = {
+    kind: 'presented',
+    eventType: 'extension',
+    extType: 'plugin.p_eA.card',
+    owner: 'p_eA',
+    display: { title: '合成', tag: '合成', summary: '一行', state: '完成' },
+  };
+
+  it('合法条目原样通过，多余字段丢弃', () => {
+    expect(validReplayEntryContent({ ...valid, secret: 1 })).toEqual(valid);
+  });
+
+  it.each([
+    ['owner 为空', { owner: '' }],
+    ['display 缺标题', { display: { tag: '合成' } }],
+    ['display 含未知键', { display: { title: '合成', html: '<b>' } }],
+    ['标签超过 16 字', { display: { title: '合成', tag: '一'.repeat(17) } }],
+    ['摘要超过 96 字', { display: { title: '合成', summary: '一'.repeat(97) } }],
+    ['标题超过 120 字', { display: { title: '一'.repeat(121) } }],
+  ])('%s 时拒收', (_label, patch) => {
+    expect(validReplayEntryContent({ ...valid, ...patch })).toBeUndefined();
   });
 });

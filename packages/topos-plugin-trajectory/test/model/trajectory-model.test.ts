@@ -413,3 +413,51 @@ describe('轨迹投影', () => {
     });
   });
 });
+
+describe('presented 条目（G2 / U5）', () => {
+  it('按描述生成上下文记录：标题取标签，摘要取描述摘要，详情取文本块', () => {
+    const replay: SessionReplay = {
+      events: 1,
+      runs: [
+        {
+          runId: 'run-presented',
+          turns: 1,
+          warnings: [],
+          entries: [
+            {
+              kind: 'presented',
+              seq: 1,
+              eventType: 'extension',
+              extType: 'plugin.p_eA.card',
+              owner: 'p_eA',
+              display: {
+                title: '合成卡片',
+                tag: '合成',
+                summary: '一行摘要',
+                blocks: [
+                  { kind: 'text', text: '正文一' },
+                  { kind: 'text', text: '正文二' },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    const [record] = trajectoryOf(replay).records;
+
+    expect(record).toMatchObject({
+      lane: 'input',
+      kind: 'presented',
+      title: '合成',
+      status: 'completed',
+    });
+    expect(record?.summary).toBe('一行摘要');
+    expect(record?.detail).toMatchObject({
+      text: '正文一\n\n正文二',
+      projectionState: 'projected-extension',
+      sourceMeaning: 'extension-event',
+    });
+  });
+});

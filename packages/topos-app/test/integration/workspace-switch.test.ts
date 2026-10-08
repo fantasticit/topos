@@ -62,9 +62,6 @@ describe('切换工作区', () => {
     for (const method of ['session.list', 'expert.list']) {
       expect(methods).toContain(method);
     }
-    for (const method of ['workflow.list', 'workflow.read', 'workflow.write']) {
-      expect(methods).not.toContain(method);
-    }
     expect(state.experts).toEqual([
       { name: 'workspace-expert', description: '来自切换后的工作区' },
     ]);

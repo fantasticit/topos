@@ -362,7 +362,9 @@ function presentedEventSink(
   }
   const presentations = new Map(
     tools.flatMap((tool) =>
-      tool.uiPresentation === undefined ? [] : [[tool.name, tool.uiPresentation] as const],
+      tool.uiPresentation === undefined
+        ? []
+        : [[tool.name, { uiPresentation: tool.uiPresentation, owner: tool.owner }] as const],
     ),
   );
   const presented = new Set<string>();
@@ -374,10 +376,17 @@ function presentedEventSink(
         event.type === 'tool.finished') &&
       !presented.has(event.callId)
     ) {
-      const uiPresentation = presentations.get(event.name);
-      if (uiPresentation !== undefined) {
+      const presentation = presentations.get(event.name);
+      if (presentation !== undefined) {
         presented.add(event.callId);
-        sink(toolPresentationReceiptEvent({ callId: event.callId, uiPresentation }));
+        // owner 随实时回执下发：界面据此判定「同 owner 的卡片才可吸收这张工具卡」（G2 / U6）。
+        sink(
+          toolPresentationReceiptEvent({
+            callId: event.callId,
+            uiPresentation: presentation.uiPresentation,
+            ...(presentation.owner === undefined ? {} : { owner: presentation.owner }),
+          }),
+        );
       }
     }
   };

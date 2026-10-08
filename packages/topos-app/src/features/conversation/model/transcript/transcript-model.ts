@@ -20,6 +20,7 @@ import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js'
 import { clampOutput } from './tool-output.js';
 import { toolInputFieldsOf } from './tool-input.js';
 import { applyForeign } from './transcript-foreign.js';
+import { absorbedToolOf } from './transcript-namespaced.js';
 import { applyMember } from './transcript-member.js';
 import { insertRow, upsertNamed } from './transcript-rows.js';
 import { applySubagent } from './transcript-subagent.js';
@@ -119,6 +120,7 @@ export function applyFrameWith(
       receipt.callId,
       receipt.uiPresentation,
       typeof envelope.payload?.runId === 'string' ? envelope.payload.runId : runId,
+      receipt.owner,
     );
   }
   return applyEvent(
@@ -633,7 +635,8 @@ export function windowRows(rows: readonly GuiRow[], windowSize: number): readonl
 }
 
 export function surfaceRows(rows: readonly GuiRow[]): readonly GuiRow[] {
-  return rows.filter(rowHasSurface);
+  const absorbed = absorbedToolOf(rows);
+  return rows.filter((row) => rowHasSurface(row) && !absorbed(row));
 }
 
 export function projectRequestRow(

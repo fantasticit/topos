@@ -201,7 +201,7 @@ describe('会话级的「这一段带着谁」', () => {
     await withHost({}, async (host) => {
       const workspace = await host.workspaceOf('w1');
 
-      await writeDoc(workspace, 's1', '{"summoned":{"kind":"workflow","id":"x"}}');
+      await writeDoc(workspace, 's1', '{"summoned":{"kind":"synthetic-kind","id":"x"}}');
 
       expect(await readSessionSummon(workspace, 's1', host.env)).toBeUndefined();
     });

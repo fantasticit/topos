@@ -18,6 +18,8 @@
  * 名字两样都在转录里（工作项有标题、子代理有专家名），摘要按标识回查即可；
  * **查不到就退回标识**，仍然是"认不出的不硬造"。
  */
+import { toolSubjectOf, toolSubjectSpecOf, type ToolSummarySpec } from '@topos/core/protocol';
+
 import { expertIdentityOf } from '../../../../shared/lib/agent-identity.js';
 import { processState } from '../../../../shared/lib/process-names.js';
 
@@ -175,8 +177,6 @@ const SUMMARIES: Readonly<
   memory_remove: (input) => textOf(input, 'id'),
   blackboard_read: (input) => textOf(input, 'team'),
   blackboard_write: (input) => joined(textOf(input, 'team'), textOf(input, 'title')),
-  workflow_load: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
-  workflow_start: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
   ask_user: (input) => firstLine(textOrFirstOf(input, 'prompt') ?? '') || undefined,
 };
 
@@ -209,10 +209,53 @@ export function toolArgsTextOf(input: unknown): string {
   return text.length <= ARGS_LIMIT ? text : `${text.slice(0, ARGS_LIMIT - 1)}…`;
 }
 
-/** 一行工具行里与入参有关的那两个字段。 */
+/** 一行工具行里与入参有关的字段。 */
 export interface ToolInputFields {
   readonly summary?: string | undefined;
   readonly argsText?: string | undefined;
+  /** 入参里的顶层短字符串，留给晚到的摘要规格重算（`subjectInputOf`）。 */
+  readonly subjectInput?: Readonly<Record<string, string>> | undefined;
+}
+
+/** 每个顶层字符串字段在行上最多留这么多字——远大于摘要上限，重算结果与直接算一致。 */
+const SUBJECT_INPUT_LIMIT = 200;
+
+/**
+ * 已记录入参 → 行上留存的有界副本。
+ *
+ * 回执可能晚于 `tool.started` 到达（回放里它总是晚到），那时入参帧已经过去；整份入参
+ * 留在行上会把 `Write` 的整篇正文压进内存，于是只留顶层字符串、每个截到有界长度。
+ * 先去掉开头空白再截：摘要本来就去首尾空白，不去的话一段前导空白能把真名字截没。
+ */
+export function subjectInputOf(input: unknown): Readonly<Record<string, string>> | undefined {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return undefined;
+  }
+  const kept = Object.entries(input as Record<string, unknown>).flatMap(([key, value]) =>
+    typeof value === 'string' && value.trim() !== ''
+      ? [[key, value.trimStart().slice(0, SUBJECT_INPUT_LIMIT)] as const]
+      : [],
+  );
+  return kept.length === 0 ? undefined : Object.fromEntries(kept);
+}
+
+/** 行上封存的展示（回执原样）里的摘要规格；没有或不合法就 `undefined`。 */
+export function summarySpecOf(uiPresentation: unknown): ToolSummarySpec | undefined {
+  return typeof uiPresentation === 'object' && uiPresentation !== null
+    ? toolSubjectSpecOf((uiPresentation as { readonly summary?: unknown }).summary)
+    : undefined;
+}
+
+/** 有 owner 规格就只听规格（平台纯函数）；没有才落到本表。 */
+function summaryWith(
+  spec: ToolSummarySpec | undefined,
+  name: string | undefined,
+  input: unknown,
+  lookup: ToolNameLookup,
+): string | undefined {
+  return spec === undefined
+    ? toolSummaryOf(name, input, lookup)
+    : toolSubjectOf(spec, input, SUMMARY_LIMIT);
 }
 
 /**
@@ -224,17 +267,37 @@ export interface ToolInputFields {
  */
 export function toolInputFieldsOf(
   event: Record<string, unknown>,
-  previous: ToolInputFields | undefined,
+  previous: (ToolInputFields & { readonly uiPresentation?: unknown }) | undefined,
   lookup: ToolNameLookup = NO_LOOKUP,
 ): ToolInputFields {
   const carried = 'input' in event;
+  const name = typeof event.name === 'string' ? event.name : undefined;
   const summary =
     (carried
-      ? toolSummaryOf(typeof event.name === 'string' ? event.name : undefined, event.input, lookup)
+      ? summaryWith(summarySpecOf(previous?.uiPresentation), name, event.input, lookup)
       : undefined) ?? previous?.summary;
   const argsText = (carried ? toolArgsTextOf(event.input) : '') || (previous?.argsText ?? '');
+  const subjectInput =
+    (carried ? subjectInputOf(event.input) : undefined) ?? previous?.subjectInput;
   return {
     ...(summary === undefined ? {} : { summary }),
     ...(argsText === '' ? {} : { argsText }),
+    ...(subjectInput === undefined ? {} : { subjectInput }),
   };
+}
+
+/**
+ * 回执晚于入参到达：按回执里的规格，从行上留存的入参副本重算摘要。
+ *
+ * 规格是 owner 的权威：算不出就是没有摘要，不回落到表内那一份。
+ * 回执不带规格时原样返回，行为与增补之前一致。
+ */
+export function summaryAfterReceipt(
+  row: ToolInputFields,
+  uiPresentation: unknown,
+): string | undefined {
+  const spec = summarySpecOf(uiPresentation);
+  return spec === undefined || row.subjectInput === undefined
+    ? row.summary
+    : toolSubjectOf(spec, row.subjectInput, SUMMARY_LIMIT);
 }

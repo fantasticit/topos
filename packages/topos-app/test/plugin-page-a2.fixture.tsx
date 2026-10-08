@@ -31,7 +31,7 @@ const NOTES = '@fixture/plugin-notes';
 const SCHEDULE = '@fixture/plugin-schedule';
 const CHANNELS = '@fixture/plugin-channels';
 const MEMORY = '@fixture/plugin-memory';
-const WORKFLOW = '@fixture/plugin-workflow';
+const PIPELINE = '@fixture/plugin-pipeline';
 const WORK = '@fixture/plugin-work';
 
 function catalogRow(
@@ -93,8 +93,8 @@ const capabilities: CapabilityRow[] = [
     icon: { kind: 'symbol', name: 'brain' },
   }),
   capability(
-    'workflow',
-    WORKFLOW,
+    'pipeline',
+    PIPELINE,
     '工作流',
     '按预先定义的步骤编排多段任务，并在每一步之间保留结果。',
     {
@@ -129,7 +129,7 @@ const REJECTED: Record<string, readonly RejectedSlashCommand[]> = {
       'invalid',
     ),
   ],
-  builtin: [rejection(MEMORY, 'plan', 'reserved-conflict', [WORKFLOW])],
+  builtin: [rejection(MEMORY, 'plan', 'reserved-conflict', [PIPELINE])],
 };
 
 const read: PluginCommandsRead = frame === 'error' ? 'failed' : 'ok';

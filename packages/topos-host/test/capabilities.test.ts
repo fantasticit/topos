@@ -117,7 +117,7 @@ async function driveOnce(
 }
 
 describe('桌面宿主的缺省装配', () => {
-  it('旧静态兜底不再具体化已迁移的子代理或流程', async () => {
+  it('旧静态兜底不再具体化已迁移的子代理', async () => {
     const transport = recordingTransport();
     await driveOnce(transport);
     const request = transport.requests[0];
@@ -125,8 +125,6 @@ describe('桌面宿主的缺省装配', () => {
 
     expect(names).toContain('work_create');
     expect(names).not.toContain('subagent_start');
-    expect(names).not.toContain('workflow_load');
-    expect(JSON.stringify(request?.messages ?? [])).not.toContain('workflow_list');
   });
 
   it('真实插件目录把子代理运行贡献接到模型工具表', async () => {
@@ -135,11 +133,10 @@ describe('桌面宿主的缺省装配', () => {
     expect(names).toContain('subagent_start');
   });
 
-  it('每块都关得掉，且关掉工作项时流程一并消失', async () => {
+  it('每块都关得掉', async () => {
     const names = await toolsSeenByModel({ TOPOS_WORK: '0', TOPOS_SUBAGENT: '0' });
 
     expect(names).not.toContain('work_create');
-    expect(names).not.toContain('workflow_load');
     expect(names).not.toContain('subagent_start');
   });
 

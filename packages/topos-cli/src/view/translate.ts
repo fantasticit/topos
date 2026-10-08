@@ -14,7 +14,7 @@
  * 但**必须按可能缺省处理**：增补之前版本发出的帧不带它，而解码器刻意不从帧头补齐——
  * 补齐会破坏「已知事件对象原样转发」这条更根本的性质。
  */
-import { isSuccessfulRun, toolPresentationReceiptOf } from '@topos/core/protocol';
+import { isSuccessfulRun, toolPresentationReceiptOf, toolSubjectOf } from '@topos/core/protocol';
 import type {
   AgentEvent,
   RunStatus,
@@ -28,6 +28,7 @@ import type {
 } from '@topos/core/protocol';
 
 import { formatBytes } from '../render/artifact.js';
+import { extensionNoteOf } from './extension-display.js';
 import { TOOL_CATEGORIES, TOOL_OUTCOMES } from '../render/types.js';
 import type {
   RunOutcome,
@@ -49,12 +50,22 @@ function unknownEventView(
       return undefined;
     }
     const receiptRunId = runId ?? receipt.runId;
+    const { summary, ...identity } = receipt.uiPresentation;
     return {
       kind: 'tool-presentation',
       ...(receiptRunId === undefined ? {} : { runId: receiptRunId }),
       callId: receipt.callId,
-      identity: receipt.uiPresentation,
+      identity,
+      // 渲染层不认协议：规格在这里绑成一个纯函数交下去，与 App 共用 core 那一份计算。
+      ...(summary === undefined
+        ? {}
+        : { subjectOf: (input: unknown) => toolSubjectOf(summary, input, DETAIL_LIMIT) }),
     };
+  }
+  const note = extensionNoteOf(event.unknownType, recordOf(event.payload));
+  if (note !== null) {
+    // 不带类型码：那是写给机器的内部标识，这一行是 owner 写给人看的话。
+    return note === undefined ? undefined : { kind: 'note', ...note, code: undefined };
   }
   return {
     kind: 'note',
@@ -62,6 +73,12 @@ function unknownEventView(
     text: `收到本端不认识的事件：${event.unknownType}`,
     code: event.unknownType,
   };
+}
+
+function recordOf(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Readonly<Record<string, unknown>>)
+    : undefined;
 }
 
 /** 入参摘要的长度上限。一行行内摘要，不是日志。 */
@@ -365,6 +382,22 @@ function subagentStatusView(event: SubagentStatusEvent): ViewEvent | undefined {
   };
 }
 
+/** 入参原样随视图事件带下去（不透明），只交给回执里的摘要规格；渲染层自己不读。 */
+function toolStartedView(
+  event: Extract<AgentEvent, { type: 'tool.started' }>,
+  runId: string | undefined,
+): ViewEvent {
+  return {
+    kind: 'tool-started',
+    runId,
+    callId: event.callId,
+    name: event.name,
+    category: categoryOf(event.kind),
+    detail: summarizeInput(event.input),
+    ...(event.input === undefined ? {} : { subjectInput: event.input }),
+  };
+}
+
 /**
  * 翻译一个协议事件。返回 `undefined` 表示"这个事件没有呈现意图"。
  *
@@ -422,14 +455,7 @@ export function translateEvent(
         text: event.text,
       };
     case 'tool.started':
-      return {
-        kind: 'tool-started',
-        runId: context.runId,
-        callId: event.callId,
-        name: event.name,
-        category: categoryOf(event.kind),
-        detail: summarizeInput(event.input),
-      };
+      return toolStartedView(event, context.runId);
     case 'tool.finished':
       return {
         kind: 'tool-finished',

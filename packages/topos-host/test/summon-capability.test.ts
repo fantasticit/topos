@@ -92,7 +92,7 @@ describe('协同所需的能力未启用时不许把专家团召唤下去', () =
      */
     const message = reply.error?.message ?? '';
     expect(message).not.toBe('');
-    for (const id of ['team', 'work', 'subagent', 'workflow']) {
+    for (const id of ['team', 'work', 'subagent']) {
       expect(message).not.toContain(id);
     }
   });

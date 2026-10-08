@@ -987,3 +987,77 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     ]);
   });
 });
+
+describe('foldSessionReplay · presented 条目（G2 / U5）', () => {
+  /** `plugin.<pluginKey>.<local>`；pluginKey 用一个形状合法的合成键，core 只判形状。 */
+  const PLUGIN_TYPE = 'plugin.p_Zml4dHVyZQ.card';
+  const DISPLAY = {
+    title: '合成卡片',
+    tag: '合成',
+    blocks: [{ kind: 'text' as const, text: '正文', format: 'prose' as const }],
+  };
+  const sealed = (
+    extType: string,
+    descriptor: Record<string, unknown> = DISPLAY,
+  ): SessionEvent => ({
+    type: 'extension',
+    extType,
+    payload: { secret: '不得透传' },
+    uiPresentation: { version: 1, kind: 'descriptor', descriptor: descriptor as never },
+  });
+
+  it('owner 缺席时，命名空间事件上封存的描述符还原成 presented，owner 取自类型', () => {
+    const records = log(runModel('r1', 'gpt-5'), sealed(PLUGIN_TYPE), runSettled({ runId: 'r1' }));
+
+    expect(entryAt(runAt(records, 0), 0)).toMatchObject({
+      kind: 'presented',
+      eventType: 'extension',
+      extType: PLUGIN_TYPE,
+      owner: 'p_Zml4dHVyZQ',
+      display: DISPLAY,
+    });
+    expect(JSON.stringify(entryAt(runAt(records, 0), 0))).not.toContain('不得透传');
+  });
+
+  it('封存描述符优先于登记过的展示载荷投影；非命名空间事件不走这一级', () => {
+    const payload: ExtensionReplayPayloadProjector = () => ({ shown: true });
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      sealed(PLUGIN_TYPE),
+      sealed('fixture.legacy'),
+      runSettled({ runId: 'r1' }),
+    );
+    const run = runAt(records, 0, payload);
+
+    expect(entryAt(run, 0).kind).toBe('presented');
+    expect(entryAt(run, 1)).toMatchObject({ kind: 'other', extType: 'fixture.legacy' });
+  });
+
+  it('活动 owner 的投影优先于封存描述符', () => {
+    const records = log(runModel('r1', 'gpt-5'), sealed(PLUGIN_TYPE), runSettled({ runId: 'r1' }));
+    const owner = () => ({
+      kind: 'presented' as const,
+      eventType: 'extension' as const,
+      extType: PLUGIN_TYPE,
+      owner: 'p_Zml4dHVyZQ',
+      display: { title: 'owner 投影' },
+    });
+
+    expect(entryAt(runAt(records, 0, undefined, owner), 0)).toMatchObject({
+      kind: 'presented',
+      display: { title: 'owner 投影' },
+    });
+  });
+
+  it('越界的描述符不进 presented，降为 other', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      sealed(PLUGIN_TYPE, { title: '合成', tag: '一个超过十六个字的标签一个超过十六个字' }),
+      sealed(PLUGIN_TYPE, { title: '合成', summary: 'x'.repeat(97) }),
+      sealed(PLUGIN_TYPE, { title: 'x'.repeat(121) }),
+      runSettled({ runId: 'r1' }),
+    );
+
+    expect(kindsOf(runAt(records, 0))).toEqual(['other', 'other', 'other']);
+  });
+});

@@ -149,7 +149,7 @@ type ToolBoundary = Extract<ViewEvent, { kind: 'tool-started' | 'tool-finished' 
 
 interface PlainState {
   readonly buffers: Map<string, string>;
-  readonly presentations: Map<string, string>;
+  readonly presentations: Map<string, PlainPresentation>;
   readonly pendingStarts: Map<string, ToolStarted>;
   readonly announcedStarts: Map<string, ToolStarted>;
   readonly announcedPresentations: Set<string>;
@@ -158,9 +158,26 @@ interface PlainState {
   runId: string | undefined;
 }
 
+/** 一份回执在纯文本模式里留下的东西：标题 + 可选的摘要规格（翻译层已绑成纯函数）。 */
+interface PlainPresentation {
+  readonly title: string;
+  readonly subjectOf?: ((input: unknown) => string | undefined) | undefined;
+}
+
+/** owner 规格存在且入参已记录：开始行的摘要只听规格（与 App、富渲染同一条规矩）。 */
+function subjectDetail(presentation: PlainPresentation, event: ToolBoundary): string | undefined {
+  return event.kind === 'tool-started' &&
+    presentation.subjectOf !== undefined &&
+    event.subjectInput !== undefined
+    ? presentation.subjectOf(event.subjectInput)
+    : event.detail;
+}
+
 function presentedTool<T extends ToolBoundary>(state: PlainState, event: T): T {
-  const title = state.presentations.get(toolKey(event.runId ?? state.runId, event.callId));
-  return title === undefined ? event : { ...event, name: title };
+  const presentation = state.presentations.get(toolKey(event.runId ?? state.runId, event.callId));
+  return presentation === undefined
+    ? event
+    : { ...event, name: presentation.title, detail: subjectDetail(presentation, event) };
 }
 
 function flushStart(
@@ -225,11 +242,21 @@ function captureToolStart(
     const key = toolKey(eventRunId, event.callId);
     state.observedToolRunIds.add(eventRunId);
     if (!state.settledTools.has(key)) {
-      state.presentations.set(key, event.identity.title);
+      const presentation = {
+        title: event.identity.title,
+        ...(event.subjectOf === undefined ? {} : { subjectOf: event.subjectOf }),
+      };
+      state.presentations.set(key, presentation);
+      const announced = state.announcedStarts.get(key);
       if (state.pendingStarts.has(key)) {
         flushStart(state, key, write, ascii);
-      } else if (state.announcedStarts.has(key) && !state.announcedPresentations.has(key)) {
-        write(`▶ ${event.identity.title}`);
+      } else if (announced !== undefined && !state.announcedPresentations.has(key)) {
+        // 没有规格时只补一行标题（与增补之前逐字相同）；有规格才带上按规格算出的摘要。
+        write(
+          presentation.subjectOf === undefined || announced.subjectInput === undefined
+            ? `▶ ${event.identity.title}`
+            : withDetail(`▶ ${event.identity.title}`, subjectDetail(presentation, announced)),
+        );
         state.announcedPresentations.add(key);
       }
     }
@@ -324,7 +351,7 @@ function finishTool(
 function createPlainState(): PlainState {
   return {
     buffers: new Map<string, string>(),
-    presentations: new Map<string, string>(),
+    presentations: new Map<string, PlainPresentation>(),
     pendingStarts: new Map<string, ToolStarted>(),
     announcedStarts: new Map<string, ToolStarted>(),
     announcedPresentations: new Set<string>(),
