@@ -28,6 +28,7 @@ import type {
 } from '@topos/core/protocol';
 
 import { formatBytes } from '../render/artifact.js';
+import { extensionNoteOf } from './extension-display.js';
 import { TOOL_CATEGORIES, TOOL_OUTCOMES } from '../render/types.js';
 import type {
   RunOutcome,
@@ -61,12 +62,23 @@ function unknownEventView(
         : { subjectOf: (input: unknown) => toolSubjectOf(summary, input, DETAIL_LIMIT) }),
     };
   }
+  const note = extensionNoteOf(event.unknownType, recordOf(event.payload));
+  if (note !== null) {
+    // 不带类型码：那是写给机器的内部标识，这一行是 owner 写给人看的话。
+    return note === undefined ? undefined : { kind: 'note', ...note, code: undefined };
+  }
   return {
     kind: 'note',
     level: 'info',
     text: `收到本端不认识的事件：${event.unknownType}`,
     code: event.unknownType,
   };
+}
+
+function recordOf(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Readonly<Record<string, unknown>>)
+    : undefined;
 }
 
 /** 入参摘要的长度上限。一行行内摘要，不是日志。 */
