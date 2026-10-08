@@ -1,12 +1,13 @@
+import { externalAgentCommand } from '../../fixtures/cli-external/external-agent-command.js';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { openExternalSession } from '@test/fixtures/external-session.js';
+import { openExternalSession } from '../../fixtures/cli-external/external-session.js';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
-it('CLI无主模型运行Antigravity并从保存的绑定恢复，不重复创建CLI会话', async () => {
-  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-antigravity-cli-'));
+it('CLI无主模型运行Gemini并从保存的绑定恢复，不重复创建CLI会话', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-gemini-cli-'));
   const project = path.join(home, 'project');
   await mkdir(project);
   const native = createNodeProcessSupervisor();
@@ -14,13 +15,13 @@ it('CLI无主模型运行Antigravity并从保存的绑定恢复，不重复创�
   const supervisor: ProcessSupervisor = {
     dispose: () => native.dispose(),
     launch: async (options) => {
-      if (options.command !== 'agy') {
+      if (options.command !== 'gemini') {
         return native.launch(options);
       }
-      if (options.args[0] === '--help') {
+      if (options.args.length === 1 && options.args[0] === '--help') {
         options.stdout(
           Buffer.from(
-            '--input-format --output-format --conversation --dangerously-skip-permissions --add-dir --model --effort',
+            '--output-format --approval-mode --skip-trust --resume --model --include-directories',
           ),
         );
         return {
@@ -40,28 +41,42 @@ it('CLI无主模型运行Antigravity并从保存的绑定恢复，不重复创�
         stop: async () => finish({ code: 0 }),
         end: () => finish({ code: 0 }),
         write: async () => {
-          emit({ event: 'init', conversation_id: 'same-session' });
-          emit({
-            event: 'step_update',
-            step_update: {
-              conversation_id: 'same-session',
-              step_index: 1,
-              state: 'DONE',
-              step_type: 'agent_response',
-              text_delta: 'REPLY',
-            },
-          });
-          emit({ event: 'result', result: { conversation_id: 'same-session', status: 'SUCCESS' } });
+          emit({ type: 'init', session_id: 'same-session', model: 'gemini' });
+          emit({ type: 'message', role: 'assistant', content: 'REPLY', delta: true });
+          emit({ type: 'result', status: 'success' });
         },
       };
     },
   };
   try {
-    for (const extra of [['--agent', 'antigravity', '--project', project], []]) {
+    const deps = {
+      io: { out: (_text: string) => {}, err: (_text: string) => {} },
+      env: { AGENT_HOME: home },
+      homedir: home,
+      processSupervisor: supervisor,
+      connect: async () => {
+        throw new Error('不能依赖主模型');
+      },
+    };
+    await externalAgentCommand(
+      {
+        kind: 'external-agent',
+        action: 'upsert',
+        profile: {
+          id: 'gemini',
+          name: 'Gemini CLI',
+          provider: 'gemini',
+          command: 'gemini',
+          enabled: true,
+        },
+      },
+      deps,
+    );
+    for (const extra of [['--agent', 'gemini', '--project', project], []]) {
       const session = await openExternalSession({
-        env: { AGENT_HOME: home },
+        env: deps.env,
         homedir: home,
-        sessionId: 'antigravity-session',
+        sessionId: 'gemini-session',
         ...(extra[1] === undefined ? {} : { agent: extra[1] }),
         ...(extra[3] === undefined ? {} : { project: extra[3] }),
         authorizeTask: true,
@@ -74,7 +89,7 @@ it('CLI无主模型运行Antigravity并从保存的绑定恢复，不重复创�
       await session.close();
     }
     expect(launches).toHaveLength(2);
-    expect(launches[0]).not.toContain('--conversation');
+    expect(launches[0]).not.toContain('--resume');
     expect(launches[1]).toContain('same-session');
   } finally {
     await native.dispose();

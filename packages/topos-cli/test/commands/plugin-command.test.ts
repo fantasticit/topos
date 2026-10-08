@@ -59,6 +59,27 @@ describe('插件顶层命令分派', () => {
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ argv: ['one', 'two'] }));
   });
 
+  it('每轮工作目录的进程附件只按命令的 exact owner 签发；不提供签发器时命令拿不到它', async () => {
+    const registry = createPluginContributionRegistry();
+    const seen: unknown[] = [];
+    registry.register(plugin, 'cli-command', 'example', {
+      execute: (invocation: { processRuns?: unknown }) => {
+        seen.push(invocation.processRuns);
+        return 0;
+      },
+    });
+    const provider = { open: vi.fn() };
+    const processRunsFor = vi.fn(() => provider);
+
+    await dispatchPluginCliCommand(['example'], captureCliPluginGeneration(registry), context, {
+      processRunsFor,
+    });
+    await dispatchPluginCliCommand(['example'], captureCliPluginGeneration(registry), context);
+
+    expect(processRunsFor.mock.calls).toEqual([[plugin]]);
+    expect(seen).toEqual([provider, undefined]);
+  });
+
   it('缺省 ceiling/grant 为空时，插件命令拿到的 process access 始终拒绝', async () => {
     const registry = createPluginContributionRegistry();
     registry.register(plugin, 'cli-command', 'example', {

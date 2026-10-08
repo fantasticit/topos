@@ -306,7 +306,7 @@ export interface PluginCliCommandContext {
   readonly isProcessAlive: (pid: number) => boolean;
   /** CLI 组合根按 exact owner 与本次 invocation scope 签发；缺省没有任何 executable grant。 */
   readonly processes?: PluginProcessAccess | undefined;
-  /** 旧持续会话按 exact owner 绑定；每轮工作目录产生独立、可回收的 run scope。 */
+  /** 插件持续会话按 exact owner 绑定；每轮工作目录产生独立、可回收的 run scope。 */
   readonly processRuns?: import('./process-supervisor.js').PluginProcessRunAttachmentProvider;
   readonly isTty?: boolean | undefined;
   readonly readStdin?: (() => Promise<string>) | undefined;
@@ -326,18 +326,6 @@ export interface PluginCliCommandContribution {
 export function cliCommandContribution(
   contribution: PluginCliCommandContribution,
 ): PluginCliCommandContribution {
-  return Object.freeze(contribution);
-}
-
-/** 随 owner 行为激活的旧 CLI 兼容贡献；claim 只判断这次 argv 是否属于该所有者。 */
-export interface PluginLegacyCliCompatibilityContribution {
-  claim(context: PluginCliCommandContext): boolean | Promise<boolean>;
-  execute(context: PluginCliCommandContext): number | Promise<number>;
-}
-
-export function legacyCliCompatibilityContribution(
-  contribution: PluginLegacyCliCompatibilityContribution,
-): PluginLegacyCliCompatibilityContribution {
   return Object.freeze(contribution);
 }
 

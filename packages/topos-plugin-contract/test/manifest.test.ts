@@ -153,43 +153,35 @@ describe('统一插件清单', () => {
     expect(parsed.protocol).toEqual({ major: 1, minor: 1 });
   });
 
-  it('旧命令行 alias 声明精确命令、触发参数与退役版本', () => {
-    const parsed = parseToposPluginManifest(
-      manifest({
-        protocol: '1.2',
-        declares: {
-          tools: [],
-          prompts: [],
-          controls: [],
-          surfaces: [],
-          appActions: [],
-          legacyCliCompatibilities: [
-            {
-              id: 'legacy-run',
-              version: 1,
-              command: 'run',
-              triggerOptions: ['--fixture-profile', '--fixture-root', '--approve-fixture-task'],
-              removeIn: '2.0.0',
-            },
-          ],
-          events: [],
-          interceptors: [],
-          backgroundServices: [],
-          providedSlots: [],
-          consumedSlots: [],
-        },
-      }),
-    );
-
-    expect(parsed.declares.legacyCliCompatibilities).toEqual([
-      {
-        id: 'legacy-run',
-        version: 1,
-        command: 'run',
-        triggerOptions: ['--fixture-profile', '--fixture-root', '--approve-fixture-task'],
-        removeIn: '2.0.0',
-      },
-    ]);
+  it('旧命令行兼容声明随协议 v2 删除：清单里出现即整份拒收，不静默忽略', () => {
+    expect(() =>
+      parseToposPluginManifest(
+        manifest({
+          protocol: '1.2',
+          declares: {
+            tools: [],
+            prompts: [],
+            controls: [],
+            surfaces: [],
+            appActions: [],
+            legacyCliCompatibilities: [
+              {
+                id: 'legacy-run',
+                version: 1,
+                command: 'run',
+                triggerOptions: ['--fixture-profile'],
+                removeIn: '2.0.0',
+              },
+            ],
+            events: [],
+            interceptors: [],
+            backgroundServices: [],
+            providedSlots: [],
+            consumedSlots: [],
+          },
+        }),
+      ),
+    ).toThrowError(PluginManifestError);
   });
 
   it('诊断目标只声明稳定标识，实现留在受信入口', () => {

@@ -150,18 +150,6 @@ export interface PluginCliCommandDeclaration {
   readonly description: string;
 }
 
-/**
- * 插件所有的旧 CLI alias；宿主只静态认领，行为由同一 owner 的活跃运行贡献提供。
- * triggerOptions 按 `--` 前的完整原始 token 匹配；`--option=value` 不等同于 `--option`。
- */
-export interface PluginLegacyCliCompatibilityDeclaration {
-  readonly id: string;
-  readonly version: 1;
-  readonly command: string;
-  readonly triggerOptions: readonly string[];
-  readonly removeIn: string;
-}
-
 /** 多个插件界面可读取的只读目录；内容由唯一插件所有者在运行时提供。 */
 export interface PluginCatalogDeclaration {
   readonly id: string;
@@ -205,8 +193,6 @@ export interface PluginContributionDeclarations {
   readonly appActions: readonly unknown[];
   readonly catalogs?: readonly PluginCatalogDeclaration[] | undefined;
   readonly cliCommands?: readonly PluginCliCommandDeclaration[] | undefined;
-  readonly legacyCliCompatibilities?:
-    readonly PluginLegacyCliCompatibilityDeclaration[] | undefined;
   readonly diagnostics?: readonly unknown[] | undefined;
   readonly events: readonly unknown[];
   readonly interceptors: readonly unknown[];

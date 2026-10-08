@@ -62,7 +62,7 @@ async function executeInvocation(
   const runDeps: RunCommandDeps = {
     ...deps,
     connect: async () => {
-      throw new Error('旧会话兼容层不得调用主模型连接器。');
+      throw new Error('插件持续会话不得调用主模型连接器。');
     },
   };
   try {
@@ -73,7 +73,7 @@ async function executeInvocation(
         readConfig(deps.env),
       );
     }
-    const runId = `legacy-${deps.now?.() ?? Date.now()}`;
+    const runId = `plugin-session-${deps.now?.() ?? Date.now()}`;
     deps.io.err(`会话：${session.sessionId}`);
     return await driveConnection(
       args,
@@ -90,7 +90,11 @@ async function executeInvocation(
   }
 }
 
-export function createLegacyPluginSessionHost(deps: HostDeps): PluginCliSessionHost {
+/**
+ * 通用持续会话呈现器：插件只实现会话（`PluginCliSession`），终端 REPL、单轮驱动与
+ * 帧渲染都在 CLI 这一侧。插件命令经 `PluginCliCommandContext.sessionHost` 拿到它。
+ */
+export function createPluginSessionHost(deps: HostDeps): PluginCliSessionHost {
   return Object.freeze({
     execute: (invocation: PluginCliSessionInvocation) => executeInvocation(invocation, deps),
   });

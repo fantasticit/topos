@@ -7,10 +7,10 @@ import {
   readExternalBinding,
   upsertExternalProfile,
 } from '@topos/plugin-external-agent';
-import { openProcess } from '@/commands/runtime-scopes.js';
-import { createCliExternalRuntime } from '@test/fixtures/external-runtime.js';
-import { externalWireFixture } from '@test/fixtures/external-wire.js';
-import { createExternalProcessPlatformFixture } from '@test/fixtures/external-process-platform.js';
+import { openProcess } from '@cli/commands/runtime-scopes.js';
+import { createCliExternalRuntime } from '../../fixtures/cli-external/external-runtime.js';
+import { externalWireFixture } from '../../fixtures/cli-external/external-wire.js';
+import { createExternalProcessPlatformFixture } from '../../fixtures/cli-external/external-process-platform.js';
 
 it('绑定发布后首次任务索引写失败，重建索引后能继续且不重放原指令', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-index-'));

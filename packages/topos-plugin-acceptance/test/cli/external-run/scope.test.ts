@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
-import { openExternalSession } from '@test/fixtures/external-session.js';
+import { openExternalSession } from '../../fixtures/cli-external/external-session.js';
 
 it('同名外部会话按用户与工作区隔离，不能恢复别的作用域的绑定', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-scope-'));

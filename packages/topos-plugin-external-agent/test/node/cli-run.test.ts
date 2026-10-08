@@ -15,12 +15,13 @@ vi.mock('@/node/standalone-runtime.js', () => ({
   createStandaloneExternalRuntime: runtimeFactory,
 }));
 
-import { createExternalLegacySession, externalLegacyRunCompatibility } from '@/node/legacy-run.js';
+import { createExternalCliSession, parseExternalCliRun } from '@/node/cli-run.js';
+import { executeExternalAgentCliCommand } from '@/node/cli-command.js';
 
 const roots: string[] = [];
 
 async function context(argv: readonly string[]) {
-  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-legacy-run-'));
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-cli-run-'));
   roots.push(home);
   const runtime = createProcessContext({ home });
   const execute = vi.fn(async () => 7);
@@ -42,7 +43,7 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-describe('旧 run 兼容贡献', () => {
+describe('外部 Agent 的 run 子命令', () => {
   it('把 exact owner 的 run-scope 进程能力交给外部会话运行时', async () => {
     const fixture = await context([]);
     const processRuns = { open: vi.fn() } as unknown as PluginProcessRunAttachmentProvider;
@@ -76,7 +77,7 @@ describe('旧 run 兼容贡献', () => {
       close,
     });
     try {
-      const session = await createExternalLegacySession(
+      const session = await createExternalCliSession(
         { ...fixture.value, processRuns },
         {
           prompt: undefined,
@@ -130,19 +131,10 @@ describe('旧 run 兼容贡献', () => {
     }
   });
 
-  it('接受旧 transport 选项并把会话交给通用 CLI 宿主', async () => {
-    const fixture = await context([
-      '执行任务',
-      '--agent',
-      'fixture',
-      '--project',
-      '/tmp',
-      '--transport',
-      'stdio',
-    ]);
+  it('run 子命令把会话交给通用 CLI 宿主，其余子命令不受影响', async () => {
+    const fixture = await context(['run', '执行任务', '--agent', 'fixture', '--project', '/tmp']);
     try {
-      await expect(externalLegacyRunCompatibility.claim(fixture.value)).resolves.toBe(true);
-      await expect(externalLegacyRunCompatibility.execute(fixture.value)).resolves.toBe(7);
+      await expect(executeExternalAgentCliCommand(fixture.value)).resolves.toBe(7);
       expect(fixture.execute).toHaveBeenCalledWith(
         expect.objectContaining({ prompt: '执行任务', json: false }),
       );
@@ -151,34 +143,48 @@ describe('旧 run 兼容贡献', () => {
     }
   });
 
-  it('不把等号选项或 -- 后面的 token 当成旧入口', async () => {
+  it('续用只需 --session；授权开关拼作 --authorize-task', () => {
+    expect(parseExternalCliRun(['继续', '--session', 's1', '--authorize-task'])).toMatchObject({
+      prompt: '继续',
+      sessionId: 's1',
+      authorizeTask: true,
+      agent: undefined,
+      project: undefined,
+    });
+  });
+
+  it('旧拼写、未知选项、缺值与任务文件并存一律按用法错误拒绝', async () => {
     for (const argv of [
+      ['执行任务', '--authorize-external-task'],
+      ['执行任务', '--transport', 'stdio'],
       ['执行任务', '--agent=fixture'],
-      ['执行任务', '--', '--agent', 'fixture'],
+      ['执行任务', '--agent'],
+      ['执行任务', '-p', '/tmp/task.txt', '--agent', 'fixture', '--project', '/tmp'],
+      ['一', '二'],
     ]) {
-      const fixture = await context(argv);
+      expect(parseExternalCliRun(argv)).toBeUndefined();
+      const fixture = await context(['run', ...argv]);
       try {
-        await expect(externalLegacyRunCompatibility.claim(fixture.value)).resolves.toBe(false);
+        await expect(executeExternalAgentCliCommand(fixture.value)).resolves.toBe(2);
+        expect(fixture.execute).not.toHaveBeenCalled();
       } finally {
         fixture.runtime.dispose();
       }
     }
   });
 
-  it('任务参数与任务文件同时出现时 fail closed', async () => {
-    const fixture = await context([
-      '执行任务',
-      '-p',
-      '/tmp/task.txt',
-      '--agent',
-      'fixture',
-      '--project',
-      '/tmp',
-    ]);
+  it('没有通用会话宿主的命令行明确报错，不退回任何主模型路径', async () => {
+    const fixture = await context(['run', '执行任务', '--agent', 'fixture', '--project', '/tmp']);
+    const err = vi.fn();
     try {
-      await expect(externalLegacyRunCompatibility.claim(fixture.value)).resolves.toBe(false);
-      await expect(externalLegacyRunCompatibility.execute(fixture.value)).resolves.toBe(2);
-      expect(fixture.execute).not.toHaveBeenCalled();
+      await expect(
+        executeExternalAgentCliCommand({
+          ...fixture.value,
+          sessionHost: undefined,
+          io: { out() {}, err },
+        }),
+      ).resolves.toBe(2);
+      expect(err).toHaveBeenCalledOnce();
     } finally {
       fixture.runtime.dispose();
     }

@@ -15,7 +15,6 @@ import { createExternalPluginLifecycle } from './plugin-lifecycle.js';
 import { externalAgentRunContribution } from './run-contribution.js';
 import { createExternalAgentWorkExecutorProvider } from './work-executor.js';
 import { externalAgentCliCommand } from './node/cli-command.js';
-import { externalLegacyRunCompatibility } from './node/legacy-run.js';
 import {
   createExternalProfileCheckContributions,
   EXTERNAL_PROFILE_CHECK_METHOD,
@@ -89,11 +88,6 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('control', EXTERNAL_PROFILE_CHECK_METHOD, profileCheck.control);
     registrar.register('topic', EXTERNAL_MONITOR_TOPIC, monitorTopic);
     registrar.register('cli-command', 'external-agent', externalAgentCliCommand);
-    registrar.register(
-      'legacy-cli-compatibility',
-      'external-run-v1',
-      externalLegacyRunCompatibility,
-    );
   },
 });
 

@@ -1,10 +1,10 @@
 import { externalAgentPlugin, type AgentProfile } from '@topos/plugin-external-agent';
 import type { PluginCliCommandContribution, PluginRegistrar } from '@topos/plugin-node-api';
 
-import type { CliIo } from '@/cli.js';
-import type { EnvTable } from '@/commands/config.js';
-import { openProcess } from '@/commands/runtime-scopes.js';
-import { resolveHome, resolveSettings } from '@/commands/settings.js';
+import type { CliIo } from '@cli/cli.js';
+import type { EnvTable } from '@cli/commands/config.js';
+import { openProcess } from '@cli/commands/runtime-scopes.js';
+import { resolveHome, resolveSettings } from '@cli/commands/settings.js';
 
 export type ExternalArgs = { readonly kind: 'external-agent' } & (
   | { readonly action: 'list' | 'tasks' }

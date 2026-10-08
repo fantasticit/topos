@@ -5,9 +5,9 @@ import { expect, it, vi } from 'vitest';
 import { ExternalManager } from '@topos/plugin-external-agent';
 import type { ProviderTurn } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import { openExternalSession } from '@test/fixtures/external-session.js';
-import { externalAgentCommand } from '@test/fixtures/external-agent-command.js';
-import { externalWireFixture } from '@test/fixtures/external-wire.js';
+import { openExternalSession } from '../../fixtures/cli-external/external-session.js';
+import { externalAgentCommand } from '../../fixtures/cli-external/external-agent-command.js';
+import { externalWireFixture } from '../../fixtures/cli-external/external-wire.js';
 
 it('CLI 执行中追加的指令持久入队，中断后队列清空且不启动下一轮', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-queue-'));

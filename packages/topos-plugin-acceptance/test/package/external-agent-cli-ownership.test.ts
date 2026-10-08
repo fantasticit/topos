@@ -10,10 +10,7 @@ const sourceRoot = path.join(cliRoot, 'src');
 const externalDomainToken =
   /@topos\/plugin-external-agent|external[_-]agent|ExternalAgent|externalAgent|closeCliExternalRuntime|createCliExternalRuntime|createStandaloneExternalRuntime|ExternalToolsOptions/u;
 const externalDomainTokens = new RegExp(externalDomainToken.source, 'gu');
-const allowedDomainReferences = [
-  'commands/config.ts:externalAgent',
-  'commands/replay.ts:@topos/plugin-external-agent',
-].sort();
+const allowedDomainReferences = ['commands/replay.ts:@topos/plugin-external-agent'].sort();
 const allowedOwnerImports = [
   'commands/replay.ts -> @topos/plugin-external-agent#projectConversationTextReplay',
 ].sort();
@@ -297,6 +294,20 @@ describe('External Agent 普通 CLI 运行只消费通用 catalog 协议', () =>
 
     expect(leaks.sort()).toEqual(allowedDomainReferences);
     expect(existsSync(path.join(sourceRoot, 'commands', 'external-wiring.ts'))).toBe(false);
+  });
+
+  it('旧顶层 run 兼容轨整条删除：CLI 源码零兼容符号、零兼容会话宿主', () => {
+    const leaks = sourceFilesIn(sourceRoot).flatMap((file) => {
+      const text = readFileSync(file, 'utf8');
+      return [
+        ...text.matchAll(
+          /legacyCliCompat|LegacyCliCompat|legacy-cli-compat|runLegacyCompatibility|LegacyPluginSessionHost/gu,
+        ),
+      ].map((match) => `${relative(file)}:${match[0]}`);
+    });
+
+    expect(leaks).toEqual([]);
+    expect(existsSync(path.join(sourceRoot, 'commands', 'legacy-session-host.ts'))).toBe(false);
   });
 
   it('保留边界只暴露固定入口，只有允许的源码边可达', () => {

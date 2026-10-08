@@ -14,7 +14,6 @@ import {
   type PluginSurfaceSlot,
   type ToposPluginManifest,
 } from './types.js';
-import { parseLegacyCliCompatibilities } from './legacy-cli-compatibility.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
 import { parseToolDeclarations } from './tool-declaration.js';
@@ -51,7 +50,6 @@ const CONTRIBUTION_KEYS = [
   'appActions',
   'catalogs',
   'cliCommands',
-  'legacyCliCompatibilities',
   'diagnostics',
   'events',
   'interceptors',
@@ -350,11 +348,6 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
         : Object.freeze(
             arrayOf(raw.cliCommands, 'toposPlugin.declares.cliCommands').map(cliCommandOf),
           ),
-    ...(raw.legacyCliCompatibilities === undefined
-      ? {}
-      : {
-          legacyCliCompatibilities: parseLegacyCliCompatibilities(raw.legacyCliCompatibilities),
-        }),
     diagnostics:
       raw.diagnostics === undefined
         ? Object.freeze([])

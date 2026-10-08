@@ -3,10 +3,10 @@ import path from 'node:path';
 import os from 'node:os';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ExternalManager } from '@topos/plugin-external-agent';
-import { openProcess } from '@/commands/runtime-scopes.js';
-import { createCliExternalRuntime } from '@test/fixtures/external-runtime.js';
-import { externalAgentCommand } from '@test/fixtures/external-agent-command.js';
-import * as scopes from '@/commands/runtime-scopes.js';
+import { openProcess } from '@cli/commands/runtime-scopes.js';
+import { createCliExternalRuntime } from '../../fixtures/cli-external/external-runtime.js';
+import { externalAgentCommand } from '../../fixtures/cli-external/external-agent-command.js';
+import * as scopes from '@cli/commands/runtime-scopes.js';
 
 afterEach(() => vi.restoreAllMocks());
 

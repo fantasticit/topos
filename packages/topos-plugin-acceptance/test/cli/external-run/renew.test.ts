@@ -2,9 +2,9 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
-import { openExternalSession } from '@test/fixtures/external-session.js';
-import { externalAgentCommand } from '@test/fixtures/external-agent-command.js';
-import { externalWireFixture } from '@test/fixtures/external-wire.js';
+import { openExternalSession } from '../../fixtures/cli-external/external-session.js';
+import { externalAgentCommand } from '../../fixtures/cli-external/external-agent-command.js';
+import { externalWireFixture } from '../../fixtures/cli-external/external-wire.js';
 
 it('恢复后新建会话不继承旧任务标识，并创建新的 Provider 会话', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-new-'));

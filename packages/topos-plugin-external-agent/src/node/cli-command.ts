@@ -10,11 +10,16 @@ import { resumeExternalDelivery } from '../delivery-resolution.js';
 import type { ExternalTask } from '../task-types.js';
 import { parseExternalAgentCommand, type ExternalAgentCommandInput } from './cli-arguments.js';
 import { createStandaloneExternalRuntime } from './standalone-runtime.js';
+import { executeExternalCliRun } from './cli-run.js';
 import { createExternalProfileProcessSupervisor } from './profile-check-control.js';
 
 const EXIT_CODES = { OK: 0, ERROR: 1, USAGE: 2 } as const;
 
 export const EXTERNAL_AGENT_USAGE = `用法：
+  topos external-agent run [任务] --agent <档案> --project <目录>
+    [--session <会话>] [--authorize-task] [-p <文件>] [--json]
+    [--interactive|--no-interactive] [--max-turns <N>]
+    新建或续用一个固定执行引擎与项目目录的外部会话；续用时只需 --session
   topos external-agent list|tasks
   topos external-agent upsert <档案> --provider codex|claude|gemini|antigravity
     --name <名称> --command <程序> --model <模型> --enabled true|false
@@ -177,6 +182,9 @@ export async function executeExternalAgentCliCommand(
   context: PluginCliCommandContext,
   dependencies: ExternalAgentCliDependencies = {},
 ): Promise<number> {
+  if (context.argv[0] === 'run') {
+    return executeExternalCliRun({ ...context, argv: context.argv.slice(1) }, EXTERNAL_AGENT_USAGE);
+  }
   const parsed = parseExternalAgentCommand(context.argv);
   if ('error' in parsed) {
     context.io.err(`${parsed.error}\n\n${EXTERNAL_AGENT_USAGE}`);

@@ -1,15 +1,15 @@
 import type { PluginCliCommandContext, PluginCliSession } from '@topos/plugin-node-api';
 import {
-  createExternalLegacySession,
-  type ExternalLegacyRunArgs,
-} from '@topos/plugin-external-agent/legacy-run';
+  createExternalCliSession,
+  type ExternalCliRunArgs,
+} from '@topos/plugin-external-agent/node';
 
-import { createInProcessTransportPair } from '@/transport/inproc.js';
-import { openProcess } from '@/commands/runtime-scopes.js';
-import { resolveHome, resolveSettings } from '@/commands/settings.js';
-import { serveRun } from '@/commands/serve.js';
-import type { EnvTable } from '@/commands/config.js';
-import type { ReplSession } from '@/repl/types.js';
+import { createInProcessTransportPair } from '@cli/transport/inproc.js';
+import { openProcess } from '@cli/commands/runtime-scopes.js';
+import { resolveHome, resolveSettings } from '@cli/commands/settings.js';
+import { serveRun } from '@cli/commands/serve.js';
+import type { EnvTable } from '@cli/commands/config.js';
+import type { ReplSession } from '@cli/repl/types.js';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
 import { readExternalBinding, readExternalConfig } from '@topos/plugin-external-agent';
 import { createExternalProcessPlatformFixture } from './external-process-platform.js';
@@ -97,7 +97,7 @@ export async function openExternalSession(options: Options) {
     isProcessAlive: () => true,
     ...(processPlatform === undefined ? {} : { processRuns: processPlatform.runs }),
   };
-  const args: ExternalLegacyRunArgs = {
+  const args: ExternalCliRunArgs = {
     prompt: undefined,
     promptFile: undefined,
     json: false,
@@ -110,7 +110,7 @@ export async function openExternalSession(options: Options) {
     processSupervisor: options.supervisor,
   };
   try {
-    const session = adapt(await createExternalLegacySession(commandContext, args));
+    const session = adapt(await createExternalCliSession(commandContext, args));
     const close = session.close;
     return {
       ...session,

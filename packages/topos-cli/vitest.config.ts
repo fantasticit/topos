@@ -21,10 +21,6 @@ export default defineConfig({
 
       '@test': path.resolve(__dirname, './test'),
       '@cli': path.resolve(__dirname, './src'),
-      '@topos/plugin-external-agent/legacy-run': path.resolve(
-        __dirname,
-        '../topos-plugin-external-agent/src/node/legacy-run.ts',
-      ),
       '@topos/plugin-external-agent/node': path.resolve(
         __dirname,
         '../topos-plugin-external-agent/src/node/index.ts',

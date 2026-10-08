@@ -1,7 +1,9 @@
 import type {
   PluginCliCommandContext,
   PluginDataScopeIdentity,
+  PluginIdentity,
   PluginProcessAccessProvider,
+  PluginProcessRunAttachmentProvider,
 } from '@topos/plugin-node-api';
 import {
   type OwnedPluginContribution,
@@ -17,6 +19,9 @@ import { openCliPluginProcessInvocation } from './plugin-process-access.js';
 export interface PluginCliCommandDispatchOptions {
   readonly processAccessProvider?: PluginProcessAccessProvider | undefined;
   readonly closeProcessScope?: ((scope: PluginDataScopeIdentity) => Promise<void>) | undefined;
+  /** 按命令所属插件签发每轮工作目录的进程附件；缺省不签发（插件拿不到 `processRuns`）。 */
+  readonly processRunsFor?:
+    ((plugin: PluginIdentity) => PluginProcessRunAttachmentProvider) | undefined;
 }
 
 function commandOwner(
@@ -44,7 +49,7 @@ export function pluginCommandUsage(usage: string, generation: CliPluginGeneratio
 export function dispatchPluginCliCommand(
   argv: readonly string[],
   generation: CliPluginGeneration,
-  context: Omit<PluginCliCommandContext, 'argv' | 'processes' | 'peers'>,
+  context: Omit<PluginCliCommandContext, 'argv' | 'processes' | 'processRuns' | 'peers'>,
   options: PluginCliCommandDispatchOptions = {},
 ): Promise<number> | undefined {
   const name = argv[0];
@@ -76,6 +81,8 @@ export function dispatchPluginCliCommand(
     },
     owner.record.plugin,
   );
+  // 进程附件只按命令的 exact owner 签发：调用方无法替别的插件申请工作目录 scope。
+  const processRuns = options.processRunsFor?.(owner.record.plugin);
   // 经在途账本执行：所属插件代排空时命令收到 signal，排空后兑现的退出码改报「结果未知」。
   return pluginInvocationLedgerOf(owner.registry)
     .invoke(owner.record, (signal) =>
@@ -83,6 +90,7 @@ export function dispatchPluginCliCommand(
         ...context,
         argv: argv.slice(1),
         processes: invocation.access,
+        ...(processRuns === undefined ? {} : { processRuns }),
         peers,
         signal,
       }),

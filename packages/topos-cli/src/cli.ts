@@ -13,11 +13,9 @@ import path from 'node:path';
 
 import { createProcessContext } from '@topos/core';
 import {
-  dispatchLegacyPluginCliCompatibility,
   migrationBlocksOf,
   runPluginMigrations,
   startFilesystemPluginRuntimeHost,
-  type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
 
 import { dispatch, type DispatchDeps, USAGE } from './commands/dispatch.js';
@@ -26,14 +24,13 @@ import { dispatchPluginCliCommand, pluginCommandUsage } from './commands/plugin-
 import { openProcess } from './commands/runtime.js';
 import { resolveHome, resolveSettings } from './commands/settings.js';
 import { EXIT_CODES } from './exit-codes.js';
-import { CLI_VERSION } from './version.js';
 import { cliPluginEnabled } from './commands/plugin-enabled-policy.js';
 import { enabledCliPluginIds } from './commands/plugin-enabled-policy.js';
 import {
   captureCliPluginGeneration,
   type CliPluginGeneration,
 } from './commands/plugin-generation.js';
-import { createLegacyPluginSessionHost } from './commands/legacy-session-host.js';
+import { createPluginSessionHost } from './commands/plugin-session-host.js';
 import type { EnvTable } from './commands/config.js';
 import { createCliProcessPlatform } from './commands/cli-process-platform.js';
 
@@ -109,56 +106,8 @@ async function runPluginCommand(
         workspaceId: settings.workspaceId,
         now: deps.now ?? Date.now,
         isProcessAlive: processAlive,
-        ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
-        ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
-        ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
-      },
-      {
-        processAccessProvider: processPlatform.provider,
-        closeProcessScope: processPlatform.closeScope,
-      },
-    );
-  } finally {
-    await processPlatform.close();
-    runtime.dispose();
-  }
-}
-
-export async function runLegacyCompatibility(
-  argv: readonly string[],
-  io: CliIo,
-  env: Readonly<Record<string, string | undefined>>,
-  home: string,
-  registry: PluginContributionRegistry,
-  deps: CliDeps,
-  catalog: readonly Awaited<
-    ReturnType<typeof startFilesystemPluginRuntimeHost>
-  >['catalog'][number][] = [],
-): Promise<number | undefined> {
-  const runtime = openProcess({
-    home,
-    env,
-    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
-  });
-  const processPlatform = createCliProcessPlatform({ runtime, catalog, environment: env });
-  try {
-    const settings = await resolveSettings(
-      runtime,
-      env,
-      deps.homedir === undefined ? undefined : { homedir: deps.homedir },
-    );
-    return await dispatchLegacyPluginCliCompatibility(
-      argv,
-      registry,
-      {
-        io,
-        env,
-        runtime,
-        userId: settings.userId,
-        workspaceId: settings.workspaceId,
-        now: deps.now ?? Date.now,
-        isProcessAlive: processAlive,
-        sessionHost: createLegacyPluginSessionHost({
+        // 通用持续会话呈现器：插件只实现会话，终端交互与帧渲染留在 CLI。
+        sessionHost: createPluginSessionHost({
           io,
           env,
           ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
@@ -171,8 +120,12 @@ export async function runLegacyCompatibility(
         ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
         ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
       },
-      CLI_VERSION,
-      (owner) => ({ processRuns: processPlatform.runs(owner, registry) }),
+      {
+        processAccessProvider: processPlatform.provider,
+        closeProcessScope: processPlatform.closeScope,
+        // 每轮工作目录的进程附件按命令所属插件这一代签发，授权仍走 catalog 与 grant。
+        processRunsFor: (plugin) => processPlatform.runs(plugin, generation.snapshot.registry),
+      },
     );
   } finally {
     await processPlatform.close();
@@ -207,18 +160,6 @@ export async function runCli(
     });
     try {
       const runEnv = runtimeEnvironment(resolvedEnv, plugins);
-      const legacyExit = await runLegacyCompatibility(
-        argv,
-        io,
-        runEnv,
-        home,
-        plugins.registry,
-        rest,
-        plugins.catalog,
-      );
-      if (legacyExit !== undefined) {
-        return legacyExit;
-      }
       const pluginGeneration = captureCliPluginGeneration(
         plugins.registry,
         enabledCliPluginIds(plugins.registry, runEnv),

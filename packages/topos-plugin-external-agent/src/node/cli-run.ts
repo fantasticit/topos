@@ -7,10 +7,8 @@ import type {
   PluginCliCommandContext,
   PluginCliRunChannel,
   PluginCliSession,
-  PluginLegacyCliCompatibilityContribution,
   ProcessSupervisor,
 } from '@topos/plugin-node-api';
-import { legacyCliCompatibilityContribution } from '@topos/plugin-node-api';
 
 import { externalAuthorizationRequest, inputTaskAuthorizer } from '../authorization.js';
 import { bindExternalSession, readExternalBinding } from '../session-binding.js';
@@ -26,7 +24,12 @@ const NO_USAGE = {
   wallMs: 0,
 };
 
-export interface ExternalLegacyRunArgs {
+/**
+ * `topos external-agent run` 的参数：固定会话归本插件所有，CLI 只提供通用会话宿主
+ * （`PluginCliCommandContext.sessionHost`）与按本插件签发的进程附件（`processRuns`）。
+ * 旧的顶层 `topos run --agent` 兼容轨随协议 v2 删除，这里不再认它的任何拼写。
+ */
+export interface ExternalCliRunArgs {
   readonly prompt: string | undefined;
   readonly promptFile: string | undefined;
   readonly json: boolean;
@@ -39,13 +42,17 @@ export interface ExternalLegacyRunArgs {
   readonly processSupervisor?: ProcessSupervisor | undefined;
 }
 
+const VALUE_OPTIONS = ['-p', '--prompt-file', '--max-turns', '--session', '--agent', '--project'];
+
 function valueAt(argv: readonly string[], index: number): string | undefined {
   const value = argv[index];
   return value === undefined || value.startsWith('-') ? undefined : value;
 }
 
-function parseLegacyRun(argv: readonly string[]): ExternalLegacyRunArgs | undefined {
-  const values: Record<string, string | boolean | undefined> = { authorizeTask: false };
+function readRunTokens(
+  argv: readonly string[],
+): { values: Record<string, string | boolean | undefined>; prompt?: string } | undefined {
+  const values: Record<string, string | boolean | undefined> = {};
   let prompt: string | undefined;
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index]!;
@@ -54,43 +61,32 @@ function parseLegacyRun(argv: readonly string[]): ExternalLegacyRunArgs | undefi
         return undefined;
       }
       prompt = token;
-      continue;
-    }
-    if (token === '--json' || token === '--authorize-external-task') {
+    } else if (token === '--json' || token === '--authorize-task') {
       values[token] = true;
-      continue;
-    }
-    if (token === '--interactive' || token === '--no-interactive') {
+    } else if (token === '--interactive' || token === '--no-interactive') {
       values.interactive = token === '--interactive';
-      continue;
+    } else {
+      const value = VALUE_OPTIONS.includes(token) ? valueAt(argv, index + 1) : undefined;
+      if (value === undefined) {
+        return undefined;
+      }
+      values[token] = value;
+      index += 1;
     }
-    if (
-      ![
-        '-p',
-        '--prompt-file',
-        '--max-turns',
-        '--session',
-        '--agent',
-        '--project',
-        '--transport',
-      ].includes(token)
-    ) {
-      return undefined;
-    }
-    const value = valueAt(argv, index + 1);
-    if (value === undefined) {
-      return undefined;
-    }
-    values[token] = value;
-    index += 1;
   }
+  return prompt === undefined ? { values } : { values, prompt };
+}
+
+/** 未知选项、缺值、重复任务或任务与任务文件并存一律返回 `undefined`（用法错误）。 */
+export function parseExternalCliRun(argv: readonly string[]): ExternalCliRunArgs | undefined {
+  const tokens = readRunTokens(argv);
+  if (tokens === undefined) {
+    return undefined;
+  }
+  const { values, prompt } = tokens;
   const maxTurnsRaw = values['--max-turns'];
   const maxTurns = typeof maxTurnsRaw === 'string' ? Number.parseInt(maxTurnsRaw, 10) : undefined;
   if (maxTurns !== undefined && (!Number.isInteger(maxTurns) || maxTurns <= 0)) {
-    return undefined;
-  }
-  const transport = values['--transport'];
-  if (transport !== undefined && transport !== 'inproc' && transport !== 'stdio') {
     return undefined;
   }
   const promptFile = (values['-p'] ?? values['--prompt-file']) as string | undefined;
@@ -106,7 +102,7 @@ function parseLegacyRun(argv: readonly string[]): ExternalLegacyRunArgs | undefi
     sessionId: values['--session'] as string | undefined,
     agent: values['--agent'] as string | undefined,
     project: values['--project'] as string | undefined,
-    authorizeTask: values['--authorize-external-task'] === true,
+    authorizeTask: values['--authorize-task'] === true,
   };
 }
 
@@ -214,9 +210,9 @@ async function executeTurn(
   }
 }
 
-export async function createExternalLegacySession(
+export async function createExternalCliSession(
   context: PluginCliCommandContext,
-  args: ExternalLegacyRunArgs,
+  args: ExternalCliRunArgs,
 ): Promise<PluginCliSession> {
   const runtime = createRuntime(context, args.processSupervisor);
   await runtime.ready;
@@ -299,7 +295,7 @@ export async function createExternalLegacySession(
 async function resolveBinding(
   runtime: ExternalRuntime,
   context: PluginCliCommandContext,
-  args: ExternalLegacyRunArgs,
+  args: ExternalCliRunArgs,
   sessionId: string,
 ) {
   let binding = await readExternalBinding(context.runtime.docs, sessionId, {
@@ -338,33 +334,27 @@ async function resolveBinding(
   return binding;
 }
 
-async function claim(context: PluginCliCommandContext): Promise<boolean> {
-  const args = parseLegacyRun(context.argv);
-  if (args?.agent !== undefined || args?.project !== undefined || args?.authorizeTask === true) {
-    return true;
+/**
+ * `topos external-agent run …`：新建（需 `--agent` 与 `--project`）或按 `--session` 续用一个
+ * 绑定会话。`--session` 是否已绑定由本插件自己读 binding 判定，不经平台。
+ */
+export async function executeExternalCliRun(
+  context: PluginCliCommandContext,
+  usage: string,
+): Promise<number> {
+  const args = parseExternalCliRun(context.argv);
+  if (args === undefined) {
+    context.io.err(`run 参数无效。\n\n${usage}`);
+    return 2;
   }
-  const delimiter = context.argv.indexOf('--');
-  const tokens = context.argv.slice(0, delimiter < 0 ? undefined : delimiter);
-  const sessionIndex = tokens.indexOf('--session');
-  const sessionId = sessionIndex < 0 ? undefined : valueAt(tokens, sessionIndex + 1);
-  return (
-    sessionId !== undefined &&
-    (await readExternalBinding(context.runtime.docs, sessionId, {
-      userId: context.userId,
-      workspaceId: context.workspaceId,
-    })) !== undefined
-  );
-}
-
-async function execute(context: PluginCliCommandContext): Promise<number> {
-  const args = parseLegacyRun(context.argv);
-  if (args === undefined || context.sessionHost === undefined) {
-    context.io.err('旧会话参数无效，或当前 CLI 不支持持续会话宿主。');
+  if (context.sessionHost === undefined) {
+    context.io.err('当前命令行宿主不支持持续会话，请更新 Topos 命令行后重试。');
     return 2;
   }
   const prompt =
     args.promptFile === undefined ? args.prompt : await readFile(args.promptFile, 'utf8');
   if ((prompt === undefined || prompt.trim() === '') && args.authorizeTask) {
+    context.io.err('--authorize-task 只授权本次给出的任务，请同时给出任务内容。');
     return 2;
   }
   return context.sessionHost.execute({
@@ -373,9 +363,6 @@ async function execute(context: PluginCliCommandContext): Promise<number> {
     interactive: args.interactive,
     maxTurns: args.maxTurns,
     sessionId: args.sessionId,
-    openSession: () => createExternalLegacySession(context, args),
+    openSession: () => createExternalCliSession(context, args),
   });
 }
-
-export const externalLegacyRunCompatibility: PluginLegacyCliCompatibilityContribution =
-  legacyCliCompatibilityContribution({ claim, execute });

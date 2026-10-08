@@ -45,7 +45,6 @@ describe('外部 Agent 插件入口', () => {
       ['control', 'external-agent.check'],
       ['topic', 'external-agent.monitor.changed'],
       ['cli-command', 'external-agent'],
-      ['legacy-cli-compatibility', 'external-run-v1'],
     ]);
 
     for (const eventType of ['topos.external-agent.message', 'topos.external-agent.result']) {
