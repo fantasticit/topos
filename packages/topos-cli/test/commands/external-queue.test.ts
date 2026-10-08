@@ -70,7 +70,7 @@ it('CLI 执行中追加的指令持久入队，中断后队列清空且不启动
     await externalAgentCommand({ kind: 'external-agent', action: 'tasks' }, deps);
     const task = JSON.parse(result.join(''))[0];
     expect(task.queue.map((item: { text: string }) => item.text)).toEqual(['追加任务']);
-    connection.client.send({ v: 1, runId: 'queue-run', kind: 'interrupt', seq: 1, ts: Date.now() });
+    connection.client.send({ v: 2, runId: 'queue-run', kind: 'interrupt', seq: 1, ts: Date.now() });
     await connection.finished;
     await connection.client.close();
     result.length = 0;
@@ -133,7 +133,7 @@ it('中止期间cancel读取失败仍结束CLI轮次并由close清理，不产�
       )
       .toBe(true);
     connection.client.send({
-      v: 1,
+      v: 2,
       runId: 'cancel-run',
       kind: 'interrupt',
       seq: 1,
@@ -222,7 +222,7 @@ it('正常取消等待旧Provider退出，尾部输出不会串入紧接的新�
     const SPAWN_TIMEOUT = 15_000;
 
     await expect.poll(() => started, { timeout: SPAWN_TIMEOUT }).toBe(true);
-    first.client.send({ v: 1, runId: 'first', kind: 'interrupt', seq: 1, ts: Date.now() });
+    first.client.send({ v: 2, runId: 'first', kind: 'interrupt', seq: 1, ts: Date.now() });
     await expect.poll(() => draining, { timeout: SPAWN_TIMEOUT }).toBe(true);
     expect(finished).toBe(false);
     release();

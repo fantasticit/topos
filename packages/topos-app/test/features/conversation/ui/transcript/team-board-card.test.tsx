@@ -39,7 +39,7 @@ const MAN_WORK = 'wi-77ab04';
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 function frame(seq: number, event: Record<string, unknown>): never {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
 }
 
 function feed(...events: readonly Record<string, unknown>[]): TranscriptState {

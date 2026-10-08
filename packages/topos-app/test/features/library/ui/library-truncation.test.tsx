@@ -39,7 +39,7 @@ function rowOf(id: string): LibraryRow {
 
 function transcriptOf(): ReturnType<typeof emptyTranscript> {
   const one: ServerFrame = {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,

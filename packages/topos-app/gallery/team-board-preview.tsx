@@ -52,7 +52,7 @@ const ASSIGNMENT = [
 const REVIEW_ASSIGNMENT = '从代码侧定位 pptx 导入导出问题的根因与修复面';
 
 function frame(runId: string, seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
 /** 成员执行那一侧发的一条具名消息（成员与 `@` 走的是同一种帧）。 */

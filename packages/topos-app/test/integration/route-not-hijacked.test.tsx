@@ -59,7 +59,7 @@ function frame(sessionId: string, seq: number) {
     type: 'frame' as const,
     sessionId,
     frame: {
-      v: 1,
+      v: 2,
       runId: 'r1',
       seq,
       ts: seq,

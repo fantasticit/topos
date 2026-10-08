@@ -450,7 +450,7 @@ describe('与那张「派出专家」的工具卡怎么共处', () => {
    */
   it('实时那条链上（有 `subagent.started`）工具卡照旧让位', () => {
     const frame = (seq: number, event: Record<string, unknown>): never =>
-      ({ kind: 'event', v: 1, ts: seq, runId: 'r1', seq, event }) as never;
+      ({ kind: 'event', v: 2, ts: seq, runId: 'r1', seq, event }) as never;
     const live = [
       {
         type: 'tool.started',

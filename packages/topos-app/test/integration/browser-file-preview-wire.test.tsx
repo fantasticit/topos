@@ -14,7 +14,7 @@ afterEach(cleanup);
 
 it('网页推来后打开文件会切到文件预览，并保留浏览器地址', async () => {
   const transcript = applyFrame(emptyTranscript(), {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,

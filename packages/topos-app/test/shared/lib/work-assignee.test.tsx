@@ -27,7 +27,7 @@ afterEach(cleanup);
 
 function workFrame(items: readonly Record<string, unknown>[]): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,

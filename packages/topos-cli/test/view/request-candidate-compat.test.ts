@@ -4,7 +4,7 @@ import { admitRequest, replyPayloadOf } from '@/view/requests.js';
 
 function request(candidates: readonly ApprovalCandidate[]): RequestFrame {
   return {
-    v: 1,
+    v: 2,
     vMinor: 99,
     runId: 'r',
     seq: 1,

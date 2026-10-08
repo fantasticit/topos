@@ -42,7 +42,7 @@ function feed(events: readonly Record<string, unknown>[]): TranscriptState {
   return events.reduce<TranscriptState>(
     (state, event, index) =>
       applyFrame(state, {
-        v: 1,
+        v: 2,
         runId: 'replay-s1',
         seq: index + 1,
         ts: 0,

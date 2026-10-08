@@ -93,7 +93,7 @@ function emitFailedRun(
     type: 'frame',
     sessionId: 's1',
     frame: {
-      v: 1,
+      v: 2,
       runId,
       seq: 1,
       ts,
@@ -114,7 +114,7 @@ function emitInterruptedRun(host: ReturnType<typeof createFakeHost>, by: string)
     type: 'frame',
     sessionId: 's1',
     frame: {
-      v: 1,
+      v: 2,
       runId: 'r1',
       seq: 1,
       ts: 1,
@@ -490,7 +490,7 @@ describe('设置里的诊断页', () => {
       type: 'frame',
       sessionId: 's1',
       frame: {
-        v: 1,
+        v: 2,
         runId: 'r9',
         seq: 1,
         ts: 1,

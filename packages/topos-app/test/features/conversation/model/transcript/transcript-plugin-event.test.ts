@@ -17,7 +17,7 @@ import {
  */
 function pluginFrame(seq: number, event: Record<string, unknown>) {
   const decoded = parseServerFrame({
-    v: 1,
+    v: 2,
     vMinor: 15,
     seq,
     ts: seq,

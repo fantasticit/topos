@@ -102,7 +102,7 @@ describe('本机网页一路走到预览区', () => {
       type: 'frame',
       sessionId,
       frame: {
-        v: 1,
+        v: 2,
         runId: 'link-run',
         seq: 1,
         ts: 1,

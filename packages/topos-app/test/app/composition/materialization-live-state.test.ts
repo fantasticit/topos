@@ -12,7 +12,7 @@ function notice(code: string, seq: number) {
     type: 'frame' as const,
     sessionId: 's-materialization',
     frame: {
-      v: 1 as const,
+      v: 2 as const,
       vMinor: 35,
       runId: 'run-materialization',
       seq,

@@ -111,7 +111,7 @@ describe('stdio 跨进程传输', () => {
     await waitForFrames(seen.frames, framesOf('scenario').length);
 
     client.send({
-      v: 1,
+      v: 2,
       runId: SCRIPT_RUN_ID,
       seq: 1,
       ts: FIXED_TS,
@@ -143,7 +143,7 @@ describe('stdio 跨进程传输', () => {
     await waitForFrames(seen.frames, framesOf('scenario').length);
 
     client.send({
-      v: 1,
+      v: 2,
       runId: SCRIPT_RUN_ID,
       seq: 1,
       ts: FIXED_TS,

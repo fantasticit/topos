@@ -37,7 +37,7 @@ const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests:
 const TITLE = '@expert{writer} 做个上海城市历史和旅游的 ppt';
 
 function frame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
 }
 
 function dispatched(): TranscriptState {

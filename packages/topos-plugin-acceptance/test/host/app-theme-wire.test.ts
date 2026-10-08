@@ -502,7 +502,7 @@ async function runScripted(options: {
         );
       const replayed = replayEvents(records);
       const frames = replayed.map((event, index) => ({
-        v: 1 as const,
+        v: 2 as const,
         vMinor: 35,
         runId: 'replay-app-theme',
         seq: index + 1,

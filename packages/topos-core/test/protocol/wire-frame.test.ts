@@ -14,9 +14,14 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { parseServerFrame, wireFrameOf, UNKNOWN_EVENT_TYPE } from '@/protocol/index.js';
+import {
+  parseServerFrame,
+  PROTOCOL_MAJOR_VERSION,
+  wireFrameOf,
+  UNKNOWN_EVENT_TYPE,
+} from '@/protocol/index.js';
 
-const HEAD = { v: 1, runId: 'r1', seq: 1, ts: 1 } as const;
+const HEAD = { v: PROTOCOL_MAJOR_VERSION, runId: 'r1', seq: 1, ts: 1 } as const;
 
 function eventFrame(event: unknown): Record<string, unknown> {
   return { ...HEAD, kind: 'event', event };

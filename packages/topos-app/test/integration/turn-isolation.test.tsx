@@ -32,7 +32,7 @@ afterEach(cleanup);
 const SESSION = 's1';
 
 function frame(runId: string, seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
 /** 走真实那条路：帧进 reducer——用户那一句也是一帧（见下面的 `saidBy`）。 */
@@ -61,7 +61,7 @@ function saidBy(state: LiveState, text: string): LiveState {
   userTurns += 1;
   return feed(state, [
     {
-      v: 1,
+      v: 2,
       runId: `user-${String(userTurns)}`,
       seq: 1,
       ts: userTurns,

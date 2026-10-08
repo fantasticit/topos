@@ -46,7 +46,7 @@ const SUB = 'e3c80b25-52c0-49c6-a55b-45bd7c0750b9';
 const TASK = '调研竞品定价';
 
 function frame(seq: number, event: Record<string, unknown>): never {
-  return { kind: 'event', v: 1, ts: seq, runId: 'r1', seq, event } as never;
+  return { kind: 'event', v: 2, ts: seq, runId: 'r1', seq, event } as never;
 }
 
 function feed(...events: readonly Record<string, unknown>[]): TranscriptState {

@@ -16,7 +16,7 @@ import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 function frame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r', seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
+  return { v: 2, runId: 'r', seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
 }
 
 function summaryOf(state: TranscriptState, callId: string): string | undefined {

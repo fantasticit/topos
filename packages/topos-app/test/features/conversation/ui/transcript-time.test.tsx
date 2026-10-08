@@ -43,7 +43,7 @@ const SENT_AT = TODAY - 3 * 60_000;
 
 function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
   // 帧头的 `ts` 刻意给一个**离谱的此刻**：任何照抄它的实现都会当场露出来。
-  return { v: 1, runId, seq, ts: TODAY, kind: 'event', event } as never;
+  return { v: 2, runId, seq, ts: TODAY, kind: 'event', event } as never;
 }
 
 function finished(seq: number, wallMs: number): ServerFrame {

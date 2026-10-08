@@ -12,7 +12,7 @@ afterEach(cleanup);
 
 function permissionFrame(id: string): RequestFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r',
     seq: 1,
     ts: 1,
@@ -27,7 +27,7 @@ function permissionFrame(id: string): RequestFrame {
 
 function inputFrame(id: string): RequestFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r',
     seq: 1,
     ts: 1,
@@ -210,7 +210,7 @@ describe('转录请求卡片', () => {
   it('有 callId 的 permission 保留关联但按事件时序呈现', () => {
     const tool = (seq: number, callId: string): ServerFrame =>
       ({
-        v: 1,
+        v: 2,
         runId: 'r',
         seq,
         ts: seq,
@@ -261,7 +261,7 @@ describe('转录请求卡片', () => {
   it('有 callId 的 permission 独立展示并保留关联', () => {
     const toolThenPermission = applyFrame(
       applyFrame(emptyTranscript(), {
-        v: 1,
+        v: 2,
         runId: 'r',
         seq: 1,
         ts: 1,

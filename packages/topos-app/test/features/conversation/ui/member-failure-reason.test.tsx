@@ -66,7 +66,7 @@ const REASON = '成员以 max_turns 收场';
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 function frame(seq: number, event: MemberEvent): never {
-  return { kind: 'event', v: 1, ts: seq, runId: 'r1', seq, event } as never;
+  return { kind: 'event', v: 2, ts: seq, runId: 'r1', seq, event } as never;
 }
 
 function project(...events: readonly MemberEvent[]): TranscriptState {

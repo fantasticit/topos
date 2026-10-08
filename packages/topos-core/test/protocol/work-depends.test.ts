@@ -183,8 +183,10 @@ describe('属次版本增补 · 主版本一个字不动，老端安全降级', 
   it('抬的是次版本，主版本纹丝不动', () => {
     // 次版本号的写死点全包只有 `increments.test.ts` 一处，这里不制造第二处；
     // 但主版本必须在本次增补里被钉住：加字段一旦动了它，所有老端当场被拒。
-    expect(PROTOCOL_MAJOR_VERSION).toBe(1);
-    expect(versionFields()).toEqual({ v: 1, vMinor: PROTOCOL_MINOR_VERSION });
+    expect(PROTOCOL_MAJOR_VERSION).toBe(2);
+    expect(versionFields()).toEqual(
+      PROTOCOL_MINOR_VERSION === 0 ? { v: 2 } : { v: 2, vMinor: PROTOCOL_MINOR_VERSION },
+    );
   });
 
   it('认识 work.delta 但不认识依赖声明的老端：帧照收，未知字段忽略而已', () => {

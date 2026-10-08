@@ -186,7 +186,6 @@ describe('protocol/requests 结构化边界信息', () => {
       },
     };
 
-    expect(PROTOCOL_MINOR_VERSION).toBeGreaterThanOrEqual(25);
     expect(decodeServerFrame(encodeFrame(request))).toMatchObject({
       ok: true,
       frame: { request: { candidates: [{ id: 'once' }, { id: 'workspace-command' }] } },
@@ -358,8 +357,6 @@ describe('protocol/requests 拒绝的来源（design D13）', () => {
       access: 'write',
       enforcedBy: 'kernel',
     });
-    // 次版本被抬到 1：本端多发了 enforcedBy，老端忽略它即可。
-    expect(PROTOCOL_MINOR_VERSION).toBeGreaterThanOrEqual(1);
   });
 
   it('内核拒绝可以出现在别的边界类型上，不是 path.outside 专属', () => {

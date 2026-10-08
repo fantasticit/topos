@@ -60,7 +60,7 @@ const TREE: readonly WorkItemView[] = [DEP, BLOCKED_MEMBER];
 /** 线上真实形状：树先发一帧增量，`member.started` 因为前置没就绪而始终不发。 */
 function rowsOfTree(): readonly GuiRow[] {
   const frame = {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,

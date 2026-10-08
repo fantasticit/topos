@@ -10,7 +10,7 @@
  *       workspace.json
  *       files/                  # ← 沙箱 workspace-write 的根
  *       teams/ experts/ memory/
- *       sessions/<sid>/
+ *       sessions-v2/<sid>/      # 目录名随协议主版本走，见 SESSIONS_DIRNAME
  *         events-00000.jsonl    # 分片
  *         spans.jsonl
  *         spill/<callId>.txt
@@ -24,6 +24,8 @@
 import os from 'node:os';
 import path from 'node:path';
 
+import { PROTOCOL_MAJOR_VERSION } from '../protocol/version.js';
+
 import { ScopeError } from './errors.js';
 import {
   type PathResolver,
@@ -34,6 +36,18 @@ import {
 
 export const AGENT_HOME_DIRNAME = '.topos';
 export const AGENT_HOME_ENV_VAR = 'TOPOS_HOME';
+
+/**
+ * 工作区下会话日志所在的目录名，**随协议主版本走**（design §23.3）。
+ *
+ * 会话日志本身没有版本字段（主版本拒收只发生在线上帧解码），所以断代不靠在日志里
+ * 写版本头，而靠换目录：主版本抬一次，会话就换一个家。旧主版本的目录留在盘上不删，
+ * 但布局不再给出它的路径——两个组合根（CLI 与 Host）列会话、开会话、追加事件都只经
+ * 这里取路径，于是「旧会话不再被列出、读取或写入」只有这一处判据。
+ *
+ * v1 时代的目录名是 `sessions`；v2 起统一为 `sessions-v<major>`。
+ */
+export const SESSIONS_DIRNAME = `sessions-v${PROTOCOL_MAJOR_VERSION}`;
 
 /** 事件分片文件名的前缀与最小位宽。 */
 export const EVENT_SEGMENT_PREFIX = 'events-';
@@ -168,7 +182,7 @@ function buildWorkspacePaths(user: UserPaths, workspaceId: string): WorkspacePat
     teams: path.join(dir, 'teams'),
     experts: path.join(dir, 'experts'),
     memory: path.join(dir, 'memory'),
-    sessions: path.join(dir, 'sessions'),
+    sessions: path.join(dir, SESSIONS_DIRNAME),
     security: path.join(dir, 'security'),
   });
 }

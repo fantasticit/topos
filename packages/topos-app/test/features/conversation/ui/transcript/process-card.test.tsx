@@ -16,7 +16,7 @@ import type { ServerFrame } from '@topos/core/protocol';
 afterEach(cleanup);
 
 function eventFrame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r', seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId: 'r', seq, ts: seq, kind: 'event', event } as never;
 }
 
 const startedRoot = eventFrame(1, {

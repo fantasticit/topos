@@ -14,7 +14,7 @@ function frameOf(runId: string, seq: number, event: Record<string, unknown>): Ag
   return {
     type: 'frame',
     sessionId: 's1',
-    frame: { v: 1, ts: seq, kind: 'event', seq, runId, event },
+    frame: { v: 2, ts: seq, kind: 'event', seq, runId, event },
   } as unknown as AgentEnvelope;
 }
 

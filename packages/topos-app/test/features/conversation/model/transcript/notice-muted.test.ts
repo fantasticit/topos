@@ -23,7 +23,7 @@ import type { ServerFrame } from '@topos/core/protocol';
 
 function notice(seq: number, code: string, message: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,
@@ -76,7 +76,7 @@ describe('用量补零那条提示', () => {
    */
   it('同一个码出现在报错里时照常显示——静音按的是顶层码', () => {
     const state = applyFrame(emptyTranscript(), {
-      v: 1,
+      v: 2,
       runId: 'r1',
       seq: 1,
       ts: 1,

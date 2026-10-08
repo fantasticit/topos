@@ -64,7 +64,7 @@ const TASK = '把上季度的转化率拆到渠道';
 const REASON = '子代理以 max_turns 收场';
 
 function frame(seq: number, event: SubagentEvent): never {
-  return { kind: 'event', v: 1, ts: seq, runId: 'r1', seq, event } as never;
+  return { kind: 'event', v: 2, ts: seq, runId: 'r1', seq, event } as never;
 }
 
 /** 把一串协议事件走真正的投影，取出子代理那一行。 */

@@ -40,7 +40,7 @@ const { emptyBoard } = await import('@/features/conversation/model/activity/team
 type Frame = Parameters<typeof applyFrame>[1];
 
 function event(seq: number, body: Record<string, unknown>): Frame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
 /** 交给渲染器的每一段正文。 */

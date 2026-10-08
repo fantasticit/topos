@@ -31,7 +31,7 @@ import {
   memberStatusEvent,
 } from '@/protocol/member';
 import type { MemberEvent, MemberStartedEvent } from '@/protocol/member';
-import { PROTOCOL_MAJOR_VERSION, PROTOCOL_MINOR_VERSION } from '@/protocol/version';
+import { PROTOCOL_MAJOR_VERSION } from '@/protocol/version';
 
 const head = { v: PROTOCOL_MAJOR_VERSION, runId: 'run-1', seq: 1, ts: 1 } as const;
 
@@ -86,8 +86,6 @@ describe('三类事件 · 编解码往返', () => {
       type: 'member.started',
       execution: { kind: 'local-cli', provider: 'claude-code' },
     });
-    // 这一格是次版本 30 的增补；号码本身由 increments.test.ts 单独钉住。
-    expect(PROTOCOL_MINOR_VERSION).toBeGreaterThanOrEqual(30);
     expect(
       memberStartedEvent({ member: '旧成员', workItemId: 'w-old', expert: 'writer', task: '写' }),
     ).not.toHaveProperty('execution');

@@ -22,7 +22,7 @@ function publishEnvelope() {
     type: 'frame',
     sessionId: 's1',
     frame: {
-      v: 1,
+      v: 2,
       runId: 'r1',
       seq: 1,
       ts: 1,

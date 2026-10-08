@@ -90,7 +90,7 @@ if (pending.request.type === 'input' && pending.request.multiple) {
   };
 }
 const frame = {
-  v: 1,
+  v: 2,
   runId: 'r',
   seq: 2,
   ts: 2,
@@ -100,7 +100,7 @@ const frame = {
 } as RequestFrame;
 const transcript = applyFrame(
   applyFrame(emptyTranscript(), {
-    v: 1,
+    v: 2,
     runId: 'r',
     seq: 1,
     ts: 1,

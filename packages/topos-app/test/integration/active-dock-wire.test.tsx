@@ -80,7 +80,7 @@ describe('活跃条目浮坞接进对话页', () => {
  */
 function baselineFrame(items: readonly WorkItemView[]): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,
@@ -166,7 +166,7 @@ describe('活动面板接的是工作项树', () => {
         type: 'frame',
         sessionId: 'a',
         frame: {
-          v: 1,
+          v: 2,
           runId: 'r1',
           seq: 2,
           ts: 2,

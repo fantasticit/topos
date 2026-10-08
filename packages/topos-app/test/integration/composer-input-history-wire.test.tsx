@@ -20,7 +20,7 @@ afterEach(cleanup);
 
 function said(seq: number, message: string) {
   return {
-    v: 1,
+    v: 2,
     runId: `r${String(seq)}`,
     seq,
     ts: seq,

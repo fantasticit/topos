@@ -38,7 +38,7 @@ const SESSION = 's1';
 
 function requestFrame(id: string, seq: number): unknown {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,
@@ -208,7 +208,7 @@ describe('信封解析那一关', () => {
     const parsed = parseClientEnvelope({
       type: 'frame',
       sessionId: SESSION,
-      frame: { v: 1 },
+      frame: { v: 2 },
       replay: true,
     });
 

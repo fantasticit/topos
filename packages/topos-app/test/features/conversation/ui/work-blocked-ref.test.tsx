@@ -29,7 +29,7 @@ afterEach(cleanup);
 
 function rowsOf(items: readonly Record<string, unknown>[]): readonly GuiRow[] {
   const frame = {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,
