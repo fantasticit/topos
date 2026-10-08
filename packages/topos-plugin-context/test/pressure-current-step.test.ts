@@ -20,12 +20,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { estimateContextTokens } from '@/estimate';
-import { attachContextPressure } from '@/pressure';
+import { CONTEXT_PRESSURE_CODE, attachContextPressure, pressureNotice } from '@/pressure';
 import { runAgentLoop } from '@core/loop/run';
 import type { AgentEvent } from '@core/protocol/events';
 import { deriveMessages } from '@core/session/derive';
 
 import { makeLoopFixture, textStep, userInput, type LoopFixture } from './support/loop';
+
+function isPressure(event: AgentEvent): boolean {
+  return event.type === 'notice' && event.code === CONTEXT_PRESSURE_CODE;
+}
 
 /**
  * 一句很长的话，**逐字复刻实测那次粘贴的量级**：78,644 个汉字。
@@ -68,7 +72,7 @@ describe('本步认领的输入必须算进本步的估算', () => {
       input: userInput(HUGE_INPUT),
     });
 
-    const pressure = events.filter((event) => event.type === 'context.pressure');
+    const pressure = events.filter(isPressure);
     expect(pressure).toHaveLength(1);
 
     /*
@@ -77,8 +81,8 @@ describe('本步认领的输入必须算进本步的估算', () => {
      * 而"报的与发的是同一份"这条性质不该跟着任何系数走。
      */
     const sent = fixture.transport.requests[0]?.messages ?? [];
-    expect((pressure[0] as { estimatedTokens: number }).estimatedTokens).toBe(
-      estimateContextTokens(sent).estimatedTokens,
+    expect(pressure[0]).toEqual(
+      pressureNotice(estimateContextTokens(sent).estimatedTokens, ASSUMED_WINDOW),
     );
   });
 
@@ -103,6 +107,6 @@ describe('本步认领的输入必须算进本步的估算', () => {
       input: userInput('你好'),
     });
 
-    expect(events.filter((event) => event.type === 'context.pressure')).toEqual([]);
+    expect(events.filter(isPressure)).toEqual([]);
   });
 });

@@ -1,5 +1,10 @@
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  COMPACTION_FINISHED_EVENT,
+  COMPACTION_STARTED_EVENT,
+  COMPACTION_SUMMARY_EVENT,
+} from '@/events.js';
 import plugin from '@/plugin.js';
 import { CONTEXT_PROMPT_FLAG } from '@/runtime.js';
 
@@ -11,9 +16,9 @@ describe('上下文插件入口', () => {
       ['tool', 'blob_read'],
       ['prompt', 'context'],
       ['run', 'context-runtime'],
-      ['event', 'compaction.summary'],
-      ['event', 'compaction.started'],
-      ['event', 'compaction.finished'],
+      ['event', COMPACTION_SUMMARY_EVENT],
+      ['event', COMPACTION_STARTED_EVENT],
+      ['event', COMPACTION_FINISHED_EVENT],
       ['interceptor', 'spill'],
       ['interceptor', 'context-compaction'],
       ['interceptor', 'context-pressure'],
@@ -25,11 +30,16 @@ describe('上下文插件入口', () => {
     expect(
       register.mock.calls
         .filter(([kind]) => kind === 'event')
-        .map(([, id, contribution]) => [id, typeof contribution.replayEntry]),
+        .map(([, id, contribution]) => [
+          id,
+          typeof contribution.replayEntry,
+          // 模型判定内联封存在事件里：不再登记在线投影器。
+          typeof contribution.project,
+        ]),
     ).toEqual([
-      ['compaction.summary', 'function'],
-      ['compaction.started', 'function'],
-      ['compaction.finished', 'function'],
+      [COMPACTION_SUMMARY_EVENT, 'function', 'undefined'],
+      [COMPACTION_STARTED_EVENT, 'function', 'undefined'],
+      [COMPACTION_FINISHED_EVENT, 'function', 'undefined'],
     ]);
   });
 });

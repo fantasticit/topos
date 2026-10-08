@@ -9,7 +9,7 @@
  *
  * ## 断言的对象必须选对，否则当场误红
  *
- * - `memory.injected` / `work.injected` / `compaction.summary` 三种**会话事件类型**
+ * - `memory.injected` / `work.injected` 与历史摘要这几种**会话事件类型**
  *   P1 就已经有了，`session/derive.ts` 里也有对应的投影规则——design 明说
  *   「新增一种模型可见输入 = 新增一个会话事件」，类型面先行是刻意的。
  *   所以这里断言的**不是「这三个类型不存在」**，而是「本阶段没有任何**产生**它们的机制」：
@@ -50,8 +50,8 @@ import {
 /**
  * 旧记忆机制留下的事件名。
  *
- * 逐阶段摘除，**每摘一条都要有落地的生产者**：`compaction.summary` 于 P4、
- * `work.injected` 于 P5（`work/view.ts`）。剩下这一条随 v1 断代连类型一并删除
+ * 逐阶段摘除，**每摘一条都要有落地的生产者**：历史摘要于 P4（如今是插件命名空间下
+ * 内联判定的扩展事件，core 里连类型都没有）、`work.injected` 于 P5（`work/view.ts`）。剩下这一条随 v1 断代连类型一并删除
  * （design §23.3）；名单留着是为了下面那条源码扫描：当前记忆只使用扩展快照事件，
  * 循环层与审批层永远不该再认识这个名字。
  */
@@ -68,12 +68,7 @@ const UNSTAGED_EVENT_TYPES = ['memory.injected'] as const;
  * "做完了，且做在别处"。往里加一条等于宣告又外置了一块能力——那必须是一次
  * 显式的设计决定，而不是某次搬家里多写的一行。
  */
-const MOVED_TO_PLUGINS = [
-  'compaction.summary',
-  'work.injected',
-  'subagent.report',
-  'member.wakeup',
-] as const;
+const MOVED_TO_PLUGINS = ['work.injected', 'subagent.report', 'member.wakeup'] as const;
 
 /**
  * P4 之后落地、因而从"没有产生机制"名单里摘掉的那些。
@@ -84,8 +79,7 @@ const MOVED_TO_PLUGINS = [
  * 就是为了它。
  *
  * **其余几条仍然是空的，且这不是退化。** `work.injected` / `subagent.report` /
- * `member.wakeup` 三条确实落地了，但由各自的能力 owner 注册——与
- * `compaction.summary` 走的是同一条路，因此它们都挪进了
+ * `member.wakeup` 三条确实落地了，但由各自的能力 owner 注册，因此它们都挪进了
  * `MOVED_TO_PLUGINS`。core 的注册快照里于是只剩循环自己会写的那四种。
  *
  * 留着这个常量是为了让下面那条"注册快照的全集"断言的形状不变：**core 自己生产、
@@ -117,14 +111,13 @@ const CAPABILITY_FINGERPRINT =
   /compact|summariz|summary|memor|work[-_ ]?item|workitem|todo[-_ ]?(?:list|item|read|write)|todos|sub[-_ ]?agent|subagent|spawn|delegat|plugin/i;
 
 /**
- * 压缩那一份指纹，**单独拎出来**。
+ * 历史摘要那一份指纹，**单独拎出来**。
  *
- * 压缩已于 P4（`topos-context`）落地，因此它在包入口里出现是合法的。处理方式是把它
- * 从「一个都不许有」挪进一份**逐项列举的名单**，而不是把上面那条正则改松——
- * 放松过的正则会连带放行 `createSubagentPool` 这类真越界，且没有任何东西会报错。
- * 新增一个压缩导出仍然会让用例变红，逼作者来这里承认它。
+ * 历史摘要已于 P4 落地，处理方式是把它从「一个都不许有」挪进一份**逐项列举的名单**，
+ * 而不是把上面那条正则改松——放松过的正则会连带放行 `createSubagentPool` 这类真越界，
+ * 且没有任何东西会报错。新增一个摘要导出仍然会让用例变红，逼作者来这里承认它。
  */
-const COMPACTION_FINGERPRINT = /compact|summariz|summary/i;
+const SUMMARY_FINGERPRINT = /compact|summariz|summary/i;
 
 /**
  * 工作项那一份指纹，理由与压缩同。
@@ -229,14 +222,12 @@ const NOT_MACHINERY_EXPORTS = [
 ];
 
 /**
- * 包入口里合法的压缩相关导出：**一个都没有**。
+ * 包入口里合法的历史摘要相关导出：**一个都没有**。
  *
- * P4 落地时这里曾有九个（`compactSession` / `attachAutoCompaction` /
- * `COMPACTION_SUMMARY_PREFIX` …）。整块搬去 `@topos/plugin-context` 之后，
- * core 的公开面上一条都不剩——空表比删掉这个常量更有用：它把"这里本来有九个"
- * 这件事留在原地，谁想往回加一个都会撞上这条断言。
+ * P4 落地时这里曾有九个。整块搬进插件之后，core 的公开面上一条都不剩——空表比删掉
+ * 这个常量更有用：它把"这里本来有九个"这件事留在原地，谁想往回加一个都会撞上这条断言。
  */
-const COMPACTION_ENTRY_EXPORTS: readonly string[] = [];
+const SUMMARY_ENTRY_EXPORTS: readonly string[] = [];
 
 /**
  * 包入口里合法的记忆相关导出：**只剩词汇表那一个**（`MEMORY_SCOPES`，
@@ -461,8 +452,8 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
    *
    * proposal 写死了本次改造的验收判据——「判据是 core 的**公开导出面**。拆完
    * core 的 `index.ts` 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
-   * 记忆与压缩这两块搬走之后，它们在包入口上的机器（`createMemoryStore` /
-   * `compactSession` / `attachAutoCompaction` …二十多个符号）必须**一个不剩**，
+   * 记忆与历史摘要这两块搬走之后，它们在包入口上的机器（`createMemoryStore` /
+   * `injectMemories` …二十多个符号）必须**一个不剩**，
    * 只留两个词汇表常量。这条用例就是那句验收判据的机检形态。
    *
    * 留在核心的插件加载与授信门禁仍走逐项报备（`PLUGIN_ENTRY_EXPORTS`）：
@@ -473,7 +464,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     //  - MEMORY_SCOPES：记忆事件的作用域枚举（词汇表，冻进 v1），core 里没有任何东西产生它；
     //  - PLUGIN_ORDER_RANGE：提示词分节给插件预留的 order 区间，是个冻结的数值区间，不是加载器。
     const landed = (name: string): boolean =>
-      COMPACTION_FINGERPRINT.test(name) ||
+      SUMMARY_FINGERPRINT.test(name) ||
       WORK_FINGERPRINT.test(name) ||
       SUBAGENT_FINGERPRINT.test(name) ||
       PLUGIN_ENTRY_EXPORTS.includes(name);
@@ -497,9 +488,9 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(fingerprintedExports(entry).filter((name) => WORK_FINGERPRINT.test(name))).toEqual(
       [...WORK_ENTRY_EXPORTS].sort(),
     );
-    expect(fingerprintedExports(entry).filter((name) => COMPACTION_FINGERPRINT.test(name))).toEqual(
-      [...COMPACTION_ENTRY_EXPORTS],
-    );
+    expect(fingerprintedExports(entry).filter((name) => SUMMARY_FINGERPRINT.test(name))).toEqual([
+      ...SUMMARY_ENTRY_EXPORTS,
+    ]);
     // **四级，不是三级**：P1 留位时只写了三级，`topos-memory-plugins` 的 spec 明写
     // 「作用域四级：用户 / 工作区 / 会话 / 运行」，落地时据此补上了 `run`。
     // 顺序是从窄到宽，与 P1 留下的那三个一致——注入时越窄的越靠后，冲突时后说的赢。

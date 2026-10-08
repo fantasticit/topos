@@ -41,7 +41,7 @@ import { contextConfigOf, spillConfigOf } from './runtime.js';
 import { attachSpillPolicy } from './spill-policy.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
-export const CONTEXT_PLUGIN_ID = '@topos/plugin-context';
+export { CONTEXT_PLUGIN_ID } from './events.js';
 
 /**
  * 溢出策略：注册在进程级总线上，一次运行一份，跑完就摘。

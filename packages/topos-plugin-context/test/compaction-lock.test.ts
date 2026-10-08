@@ -9,9 +9,17 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import {
+  COMPACTION_FINISHED_EVENT,
+  COMPACTION_STARTED_EVENT,
+  COMPACTION_SUMMARY_EVENT,
+  compactionFinishedEvent,
+  compactionStartedEvent,
+  compactionSummaryEvent,
+} from '@/events';
 import { compactSession } from '@/compact';
 import { reapOrphanCompactions, scanCompactionLocks } from '@/lock';
-import type { CompactionFinishedEvent, SessionEvent } from '@core/session/types';
+import type { SessionEvent } from '@core/session/types';
 import type { StoredRecord } from '@core/store/types';
 
 import {
@@ -50,14 +58,14 @@ function baseOptions(current: TempSession) {
 
 describe('压缩锁：写入顺序与可检测的中断', () => {
   it('崩溃在结束标记之前：摘要已落盘，日志里留下未闭合的开始标记', async () => {
-    session = await openTempSession('sess-1', failingOn(contains('compaction.finished')));
+    session = await openTempSession('sess-1', failingOn(contains(COMPACTION_FINISHED_EVENT)));
     await seedHistory(session.log);
 
     await expect(compactSession(baseOptions(session))).rejects.toThrow('模拟写入故障');
 
     const types = await eventTypes(session.log);
-    expect(types.slice(-2)).toEqual(['compaction.started', 'compaction.summary']);
-    expect(types).not.toContain('compaction.finished');
+    expect(types.slice(-2)).toEqual([COMPACTION_STARTED_EVENT, COMPACTION_SUMMARY_EVENT]);
+    expect(types).not.toContain(COMPACTION_FINISHED_EVENT);
 
     const open = scanCompactionLocks(await recordsOf(session.log), LIFECYCLE);
     expect(open).toHaveLength(1);
@@ -66,16 +74,16 @@ describe('压缩锁：写入顺序与可检测的中断', () => {
   });
 
   it('崩溃在写摘要那一刻：日志里一个结束标记也没有——绝不会有谎称完成的标记', async () => {
-    session = await openTempSession('sess-1', failingOn(contains('compaction.summary')));
+    session = await openTempSession('sess-1', failingOn(contains(COMPACTION_SUMMARY_EVENT)));
     await seedHistory(session.log);
 
     await expect(compactSession(baseOptions(session))).rejects.toThrow('模拟写入故障');
 
     const types = await eventTypes(session.log);
     // 结束标记若在摘要之前写，这一行当场变红——这正是"结束标记最后写入"的判据。
-    expect(types).not.toContain('compaction.finished');
-    expect(types).not.toContain('compaction.summary');
-    expect(types.at(-1)).toBe('compaction.started');
+    expect(types).not.toContain(COMPACTION_FINISHED_EVENT);
+    expect(types).not.toContain(COMPACTION_SUMMARY_EVENT);
+    expect(types.at(-1)).toBe(COMPACTION_STARTED_EVENT);
 
     const open = scanCompactionLocks(await recordsOf(session.log), LIFECYCLE);
     expect(open).toHaveLength(1);
@@ -83,13 +91,19 @@ describe('压缩锁：写入顺序与可检测的中断', () => {
   });
 
   it('写入失败之后不再补写任何记录：store 刚证明自己写不了，再写只会得到一条不可信的记录', async () => {
-    session = await openTempSession('sess-1', failingOn(contains('compaction.summary')));
+    session = await openTempSession('sess-1', failingOn(contains(COMPACTION_SUMMARY_EVENT)));
     await seedHistory(session.log);
 
     await expect(compactSession(baseOptions(session))).rejects.toThrow('模拟写入故障');
 
     const types = await eventTypes(session.log);
-    expect(types.filter((type) => type.startsWith('compaction.'))).toEqual(['compaction.started']);
+    expect(
+      types.filter((type) =>
+        [COMPACTION_STARTED_EVENT, COMPACTION_SUMMARY_EVENT, COMPACTION_FINISHED_EVENT].includes(
+          type as never,
+        ),
+      ),
+    ).toEqual([COMPACTION_STARTED_EVENT]);
   });
 });
 
@@ -98,14 +112,13 @@ describe('压缩锁：未闭合的锁拦住新的压缩', () => {
     session = await openTempSession();
     await seedHistory(session.log);
     await session.log.append([
-      {
-        type: 'compaction.started',
+      compactionStartedEvent({
         compactionId: 'cmp-1',
         lifecycleId: LIFECYCLE,
         candidateSeq: 6,
         throughSeq: 6,
         instruction: '摘要一下',
-      },
+      }),
     ]);
     const before = await eventTypes(session.log);
 
@@ -120,14 +133,13 @@ describe('压缩锁：未闭合的锁拦住新的压缩', () => {
     session = await openTempSession();
     await seedHistory(session.log);
     await session.log.append([
-      {
-        type: 'compaction.started',
+      compactionStartedEvent({
         compactionId: 'cmp-old',
         lifecycleId: 'proc-dead',
         candidateSeq: 5,
         throughSeq: 5,
         instruction: '摘要一下',
-      },
+      }),
     ]);
 
     const result = await compactSession(baseOptions(session));
@@ -139,16 +151,15 @@ describe('压缩锁：未闭合的锁拦住新的压缩', () => {
     const open = scanCompactionLocks(
       recorded([
         { type: 'user.message', text: '开始' },
-        {
-          type: 'compaction.started',
+        compactionStartedEvent({
           compactionId: 'cmp-1',
           lifecycleId: LIFECYCLE,
           candidateSeq: 1,
           throughSeq: 1,
           instruction: 'i',
-        },
-        { type: 'compaction.summary', summary: '摘要', replacesThroughSeq: 1 },
-        { type: 'compaction.finished', compactionId: 'cmp-1', outcome: 'completed' },
+        }),
+        compactionSummaryEvent({ text: '摘要', replacesThroughSeq: 1 }),
+        compactionFinishedEvent({ compactionId: 'cmp-1', outcome: 'completed' }),
       ]),
       LIFECYCLE,
     );
@@ -162,14 +173,13 @@ describe('压缩锁：孤儿锁的处理', () => {
     session = await openTempSession();
     await seedHistory(session.log);
     await session.log.append([
-      {
-        type: 'compaction.started',
+      compactionStartedEvent({
         compactionId: 'cmp-old',
         lifecycleId: 'proc-dead',
         candidateSeq: 5,
         throughSeq: 5,
         instruction: '摘要一下',
-      },
+      }),
     ]);
 
     const reaped = await reapOrphanCompactions({
@@ -182,14 +192,13 @@ describe('压缩锁：孤儿锁的处理', () => {
     // 留痕：不是把锁悄悄删掉（日志也删不掉），而是补一条写明"被谁、以什么理由放弃"的结束标记。
     const trace = (await recordsOf(session.log))
       .map((record) => record.value)
-      .filter((event): event is CompactionFinishedEvent => event.type === 'compaction.finished');
+      .filter((event) => event.type === 'extension' && event.extType === COMPACTION_FINISHED_EVENT);
     expect(trace).toEqual([
-      {
-        type: 'compaction.finished',
+      compactionFinishedEvent({
         compactionId: 'cmp-old',
         outcome: 'abandoned',
         reason: '进程 proc-dead 已不在',
-      },
+      }),
     ]);
 
     const result = await compactSession(baseOptions(session));
@@ -199,19 +208,18 @@ describe('压缩锁：孤儿锁的处理', () => {
   it('回收只碰孤儿锁：当前生命周期的锁可能正在进行中，谁也不许替它宣布结束', async () => {
     session = await openTempSession();
     await session.log.append([
-      {
-        type: 'compaction.started',
+      compactionStartedEvent({
         compactionId: 'cmp-live',
         lifecycleId: LIFECYCLE,
         candidateSeq: 1,
         throughSeq: 1,
         instruction: 'i',
-      },
+      }),
     ]);
 
     const reaped = await reapOrphanCompactions({ log: session.log, lifecycleId: LIFECYCLE });
 
     expect(reaped).toEqual([]);
-    expect(await eventTypes(session.log)).toEqual(['compaction.started']);
+    expect(await eventTypes(session.log)).toEqual([COMPACTION_STARTED_EVENT]);
   });
 });

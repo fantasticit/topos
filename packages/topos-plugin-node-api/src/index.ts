@@ -30,6 +30,9 @@ export type {
   ToolExtension,
 } from '@topos/core';
 export { resolveWithinWorkspace } from '@topos/core';
+// 插件事件类型的唯一生成出口（G1 / U1）：插件作者从这里取，不另行依赖契约包。
+export { parsePluginEventType, pluginEventType } from '@topos/plugin-contract';
+export type { ParsedPluginEventType, PluginEventType } from '@topos/plugin-contract';
 export * from './input-outcome.js';
 export * from './extension-slot-access.js';
 export * from './data-scope.js';

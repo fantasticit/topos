@@ -17,7 +17,6 @@ export type {
   AssistantMessageEvent,
   BlobBlock,
   BookkeepingEvent,
-  CompactionSummaryEvent,
   ExtensionEvent,
   InvariantMode,
   InvariantReport,

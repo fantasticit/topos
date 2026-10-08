@@ -1,9 +1,8 @@
 /**
  * 会话压缩的**操作**那一半：持锁、生成摘要、写替换事件。
  *
- * 投影那一半在同包的 `events.ts` 里（`projectCompactionSummary`），本模块不碰它——
- * 压缩之所以是"替换而非另存一份裁剪过的历史"，靠的正是那条 `replace` 规则。
- * 事件**类型**仍然是 core 的（已冻进 v1），搬过来的是发它的代码与投影它的规则。
+ * 事件的形状在同包的 `events.ts` 里：摘要事件内联封存一条 `replace` 模型判定——
+ * 压缩之所以是"替换而非另存一份裁剪过的历史"，靠的正是那条通用 `replace`。
  *
  * 三条形状上的决定，都是为了不违反 design §7：
  *
@@ -29,6 +28,11 @@ import {
 } from '@topos/core';
 
 import { resolveMaskBoundary } from './boundary.js';
+import {
+  compactionFinishedEvent,
+  compactionStartedEvent,
+  compactionSummaryEvent,
+} from './events.js';
 import { scanCompactionLocks, type OpenCompaction } from './lock.js';
 
 /**
@@ -111,7 +115,7 @@ export interface CompactSessionOptions {
    * 生成摘要时读取受限槽位所使用的当前运行受众。
    *
    * 它只决定本次摘要调用能读取什么，不决定摘要自身的寿命：摘要替换的是会话历史，
-   * 因此落盘的 `compaction.summary` 必须对该会话的后续运行持续可见。
+   * 因此落盘的摘要事件必须对该会话的后续运行持续可见。
    */
   readonly audience?: Readonly<Record<string, string>> | undefined;
   readonly instruction?: string | undefined;
@@ -132,7 +136,7 @@ export interface CompactSessionOptions {
  *
  * 取 `MAX_SAFE_INTEGER` 是为了让它**一眼可辨不是日志里的记录**：这条记录不写日志
  * （写了就会污染会话历史，而且压缩失败时还撤不回来），它的内容原样存在
- * `compaction.started.instruction` 里，因此那次调用的输入仍然可以从日志逐字重建。
+ * 开始标记的 `instruction` 里，因此那次调用的输入仍然可以从日志逐字重建。
  */
 const INSTRUCTION_SEQ = Number.MAX_SAFE_INTEGER;
 
@@ -206,14 +210,6 @@ function projectedHistory(
   return deriveMessages(sessionId, records, audience === undefined ? {} : { audience });
 }
 
-function compactionSummaryEvent(summary: string, replacesThroughSeq: number): SessionEvent {
-  return {
-    type: 'compaction.summary',
-    summary,
-    replacesThroughSeq,
-  };
-}
-
 function report(
   sink: ContextTelemetrySink | undefined,
   fields: Record<string, string | number>,
@@ -250,12 +246,11 @@ interface FailureInput {
  */
 async function finishFailed(input: FailureInput): Promise<CompactionResult> {
   await input.log.append([
-    {
-      type: 'compaction.finished',
+    compactionFinishedEvent({
       compactionId: input.compactionId,
       outcome: 'failed',
       reason: input.message,
-    },
+    }),
   ]);
   report(input.telemetry, {
     'topos.context.tokens_before': input.tokensBefore,
@@ -309,15 +304,14 @@ export async function compactSession(options: CompactSessionOptions): Promise<Co
   const tokensBefore = estimate(projectedHistory(log.sessionId, records, options.audience));
 
   await log.append([
-    {
-      type: 'compaction.started',
+    compactionStartedEvent({
       compactionId,
       lifecycleId,
       candidateSeq: options.candidateSeq,
       throughSeq,
       instruction,
       ...(options.audience === undefined ? {} : { audience: options.audience }),
-    },
+    }),
   ]);
 
   const failureBase = {
@@ -360,16 +354,13 @@ export async function compactSession(options: CompactSessionOptions): Promise<Co
   }
 
   const summary = `${options.summaryPrefix ?? COMPACTION_SUMMARY_PREFIX}${text}`;
-  const written = await log.append([compactionSummaryEvent(summary, throughSeq)]);
+  const written = await log.append([
+    compactionSummaryEvent({ text: summary, replacesThroughSeq: throughSeq }),
+  ]);
   // 结束标记**最后**写：崩在这一行之前，留下的是"有摘要、无结束标记"的未闭合锁，
   // 而不是一条声称压缩已完成的记录。
   await log.append([
-    {
-      type: 'compaction.finished',
-      compactionId,
-      outcome: 'completed',
-      summarySeq: written.from,
-    },
+    compactionFinishedEvent({ compactionId, outcome: 'completed', summarySeq: written.from }),
   ]);
 
   const tokensAfter = estimate(

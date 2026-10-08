@@ -69,8 +69,6 @@ const isRecord: Guard = (value) =>
 const isUnknown: Guard = () => true;
 const isStringArray: Guard = (value) =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
-const isStringRecord: Guard = (value) =>
-  isRecord(value) && Object.values(value as RecordValue).every((item) => typeof item === 'string');
 
 function arrayOf(itemGuard: Guard): Guard {
   return (value) => Array.isArray(value) && value.every(itemGuard);
@@ -198,26 +196,6 @@ const entryValidators = {
         ruleActive: isBoolean,
       },
     ),
-  'compaction-summary': (record) =>
-    hasShape(
-      record,
-      { text: isString, replacesThroughSeq: isNumber },
-      { audience: isStringRecord },
-    ),
-  'compaction-lock': (record) =>
-    hasShape(
-      record,
-      { phase: oneOf(['started', 'finished']), compactionId: isString },
-      {
-        throughSeq: isNumber,
-        candidateSeq: isNumber,
-        instruction: isString,
-        audience: isStringRecord,
-        outcome: oneOf(['completed', 'failed', 'abandoned']),
-        reason: isString,
-        summarySeq: isNumber,
-      },
-    ),
   'subagent-report': (record) =>
     hasShape(
       record,
@@ -291,18 +269,6 @@ const entryFields = {
     'actualScope',
     'ruleScope',
     'ruleActive',
-  ],
-  'compaction-summary': ['text', 'replacesThroughSeq', 'audience'],
-  'compaction-lock': [
-    'phase',
-    'compactionId',
-    'throughSeq',
-    'candidateSeq',
-    'instruction',
-    'audience',
-    'outcome',
-    'reason',
-    'summarySeq',
   ],
   'subagent-report': ['text', 'subagentId', 'status', 'expert'],
   'member-wakeup': ['text', 'member', 'workItemId', 'status'],

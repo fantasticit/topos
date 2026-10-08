@@ -55,13 +55,13 @@
       "appActions": [],
       "events": [
         {
-          "id": "compaction.summary"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-summary"
         },
         {
-          "id": "compaction.started"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-started"
         },
         {
-          "id": "compaction.finished"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-finished"
         }
       ],
       "interceptors": [

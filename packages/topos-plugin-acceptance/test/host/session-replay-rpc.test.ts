@@ -9,6 +9,15 @@ import { appendFile } from 'node:fs/promises';
 import { openSessionLog } from '@topos/core';
 import type { ModelStreamChunk, ModelTransport, SessionEvent, TransportRequest } from '@topos/core';
 import type { SessionReplay } from '@topos/core/observability';
+import { pluginKeyOf } from '@topos/plugin-contract';
+import {
+  COMPACTION_FINISHED_EVENT,
+  COMPACTION_STARTED_EVENT,
+  COMPACTION_SUMMARY_EVENT,
+  compactionFinishedEvent,
+  compactionStartedEvent,
+  compactionSummaryEvent,
+} from '@topos/plugin-context';
 import { MEMORY_CONTEXT_EVENT, memoryContextEvent } from '@topos/plugin-memory';
 import { childSessionIdOf } from '@topos/plugin-subagent';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -185,25 +194,28 @@ describe('session.replay', () => {
     const contextPlugins = await startOfficialPluginRuntimeFixture(
       new Set(['@topos/plugin-context', '@topos/plugin-work']),
     );
-    const events = [
+    const events: readonly SessionEvent[] = [
       { type: 'run.model', runId: 'r1', model: 'demo' },
-      {
-        type: 'compaction.started',
+      compactionStartedEvent({
         compactionId: 'cmp-1',
         lifecycleId: 'life-1',
         candidateSeq: 2,
         throughSeq: 1,
         instruction: '整理历史',
-      },
-      { type: 'compaction.summary', summary: '完整摘要', replacesThroughSeq: 1 },
-      {
-        type: 'compaction.finished',
-        compactionId: 'cmp-1',
-        outcome: 'completed',
-        summarySeq: 3,
-      },
+      }),
+      compactionSummaryEvent({ text: '完整摘要', replacesThroughSeq: 1 }),
+      compactionFinishedEvent({ compactionId: 'cmp-1', outcome: 'completed', summarySeq: 3 }),
       { type: 'run.settled', runId: 'r1', status: 'ok', usage: usageOf(1), steps: 1 },
-    ] as const satisfies readonly SessionEvent[];
+    ];
+    const neutral = [
+      ['other', COMPACTION_STARTED_EVENT],
+      ['other', COMPACTION_SUMMARY_EVENT],
+      ['other', COMPACTION_FINISHED_EVENT],
+    ];
+    const neutralOf = (entries: SessionReplay['runs'][number]['entries'] | undefined) =>
+      entries?.map((entry) =>
+        entry.kind === 'other' ? [entry.kind, entry.extType] : [entry.kind],
+      );
     try {
       await platformWithHost(
         async (host) => {
@@ -213,15 +225,7 @@ describe('session.replay', () => {
           const replayed = resultOf<ReplayResult>(
             await replay(host, { sessionId: 'empty-catalog-context-replay' }),
           );
-          expect(
-            replayed.replay.runs[0]?.entries.map((entry) =>
-              entry.kind === 'other' ? [entry.kind, entry.eventType] : [entry.kind],
-            ),
-          ).toEqual([
-            ['other', 'compaction.started'],
-            ['other', 'compaction.summary'],
-            ['other', 'compaction.finished'],
-          ]);
+          expect(neutralOf(replayed.replay.runs[0]?.entries)).toEqual(neutral);
         },
         { pluginCatalog: [] },
       );
@@ -234,25 +238,36 @@ describe('session.replay', () => {
           const active = resultOf<ReplayResult>(
             await replay(host, { sessionId: 'context-replay' }),
           );
-          expect(active.replay.runs[0]?.entries.map((entry) => entry.kind)).toEqual([
-            'compaction-lock',
-            'compaction-summary',
-            'compaction-lock',
+          const owned = active.replay.runs[0]?.entries ?? [];
+          expect(owned.map((entry) => entry.kind)).toEqual(['presented', 'presented', 'presented']);
+          // owner 由平台按注册者填写；诊断页说明一行取「标题 · 摘要 · 状态」，正文取文本块。
+          expect(
+            owned.map((entry) =>
+              entry.kind === 'presented'
+                ? [entry.owner, entry.display.tag, entry.display.title, entry.display.summary]
+                : [],
+            ),
+          ).toEqual([
+            [
+              pluginKeyOf('@topos/plugin-context'),
+              '压缩过程',
+              '开始',
+              '折叠第 1 条及之前的对话（原定第 2 条，为不切断工具调用而回退）',
+            ],
+            [
+              pluginKeyOf('@topos/plugin-context'),
+              '压缩摘要',
+              '取代了第 1 条之前的对话',
+              '完整摘要',
+            ],
+            [pluginKeyOf('@topos/plugin-context'), '压缩过程', '结束', '完成'],
           ]);
 
           await contextPlugins.host.revoke();
           const revoked = resultOf<ReplayResult>(
             await replay(host, { sessionId: 'context-replay' }),
           );
-          expect(
-            revoked.replay.runs[0]?.entries.map((entry) =>
-              entry.kind === 'other' ? [entry.kind, entry.eventType] : [entry.kind],
-            ),
-          ).toEqual([
-            ['other', 'compaction.started'],
-            ['other', 'compaction.summary'],
-            ['other', 'compaction.finished'],
-          ]);
+          expect(neutralOf(revoked.replay.runs[0]?.entries)).toEqual(neutral);
         },
         {
           pluginCatalog: contextPlugins.host.catalog,

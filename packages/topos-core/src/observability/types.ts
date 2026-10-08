@@ -339,20 +339,6 @@ export const REPLAY_ENTRY_KINDS = [
   /** 一次等待裁决的审批请求；参数从同一日志内具有相同 callId 的工具调用关联。 */
   'approval-requested',
   'approval-resolved',
-  'compaction-summary',
-  /**
-   * 一次压缩的**开始与收场**（`compaction.started` / `compaction.finished`）。
-   *
-   * 它们此前落在逃生舱里，于是诊断页上写着「未知记录类型 compaction.started」——
-   * 而它们**不是**未知类型：两者都在协议 v1 里，字段齐全（遮蔽到哪一条、边界被推移
-   * 过没有、结局是完成还是失败、失败的原因原文）。逃生舱里那一档的定义是"认不出的
-   * 事件类型，含将来新增的"，把两个 core 自己定义的事件放进去是漏了一档，不是逃生。
-   *
-   * 摆出来的价值很具体：一次压缩的三条记录（开始 → 摘要 → 收场）连起来才回答得了
-   * 「这段历史是什么时候、按什么边界、被换成了哪一段摘要」，而那正是用户翻这一页
-   * 要找的东西。
-   */
-  'compaction-lock',
   'subagent-report',
   'member-wakeup',
   'notice',
@@ -477,34 +463,6 @@ export type ReplayEntry =
       readonly actualScope?: Extract<SessionEvent, { type: 'approval.resolved' }>['actualScope'];
       readonly ruleScope?: 'user' | 'workspace' | 'session';
       readonly ruleActive?: boolean;
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'compaction-summary';
-      readonly text: string;
-      readonly replacesThroughSeq: number;
-      readonly audience?: Readonly<Record<string, string>>;
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'compaction-lock';
-      /** 开始标记还是收场标记。 */
-      readonly phase: 'started' | 'finished';
-      /** 同一次压缩的两条记录靠它配对。 */
-      readonly compactionId: string;
-      /** `started`：实际遮蔽到的日志序号（已按工具调用与结果的配对推移过）。 */
-      readonly throughSeq?: number;
-      /**
-       * `started`：调用方给出的候选序号。**与 `throughSeq` 不同即说明边界被推移过**
-       * ——那件事本身要看得见，否则"为什么少压了两条"在事后是答不出来的。
-       */
-      readonly candidateSeq?: number;
-      readonly instruction?: string;
-      readonly audience?: Readonly<Record<string, string>>;
-      /** `finished`：完成 / 失败 / 孤儿锁被回收。 */
-      readonly outcome?: 'completed' | 'failed' | 'abandoned';
-      /** `finished` 且非 `completed` 时的原因原文。 */
-      readonly reason?: string;
-      /** `finished` 且完成时，对应摘要事件的日志序号。 */
-      readonly summarySeq?: number;
     })
   | (ReplayEntryBase & {
       readonly kind: 'subagent-report';

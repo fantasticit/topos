@@ -232,7 +232,6 @@ export type {
   AssistantMessageEvent,
   BlobBlock,
   BookkeepingEvent,
-  CompactionSummaryEvent,
   ExtensionEvent,
   DeriveOptions,
   ForkSessionInput,
@@ -457,10 +456,9 @@ export type { BackgroundProcesses, BackgroundSnapshot } from './tools/index.js';
 export { createBackgroundProcesses } from './tools/index.js';
 
 /*
- * **上下文管理（溢出 / 压缩 / 临近提醒）与分级记忆已经不在这里了**：
- * 它们住在 `@topos/plugin-context` 与 `@topos/plugin-memory`，各自经
- * `@topos/core/extension` 把投影规则、拦截器与提示词节挂回来。宿主要装它们，
- * 引那两个包；core 的这个入口从此不认识"压缩"与"记忆"这两个词。
+ * **能力块自带的历史改写、注入与提示词节不在这里**：它们各自住在自己的插件包里，经
+ * `@topos/core/extension` 把投影规则、拦截器与提示词节挂回来，或在写入事件时内联封存
+ * 模型判定。core 的这个入口不认识任何一个能力块的领域词。
  */
 
 // ── 插件：三方扩展 ────────────────────────────────────────────────────────

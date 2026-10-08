@@ -18,12 +18,13 @@
  */
 import type { SessionEvent, SessionLog, StoredRecord } from '@topos/core';
 
-/**
- * 开始标记那一支。**从 `SessionEvent` 里按字面量收窄取出来**，而不是让 core 的主入口
- * 多转出一个类型名——`CompactionStartedEvent` 是冻结词汇表的一部分，本来就在那个联合里，
- * 为了少写一行 `Extract` 去撑大 core 的公开导出面，与本次改造的判据正好相反。
- */
-type CompactionStartedEvent = Extract<SessionEvent, { readonly type: 'compaction.started' }>;
+import {
+  compactionFinishedEvent,
+  compactionFinishedOf,
+  compactionStartedOf,
+  compactionSummaryOf,
+  type CompactionStarted,
+} from './events.js';
 
 /** 一把还没闭合的锁。 */
 export interface OpenCompaction {
@@ -43,7 +44,7 @@ export interface OpenCompaction {
 }
 
 interface Pending {
-  readonly event: CompactionStartedEvent;
+  readonly event: CompactionStarted;
   readonly startedSeq: number;
   summaryWritten: boolean;
 }
@@ -59,12 +60,17 @@ export function scanCompactionLocks(
 ): readonly OpenCompaction[] {
   const pending = new Map<string, Pending>();
   for (const record of records) {
-    const event = record.value;
-    if (event.type === 'compaction.started') {
-      pending.set(event.compactionId, { event, startedSeq: record.seq, summaryWritten: false });
-    } else if (event.type === 'compaction.finished') {
-      pending.delete(event.compactionId);
-    } else if (event.type === 'compaction.summary') {
+    const started = compactionStartedOf(record.value);
+    const finished = compactionFinishedOf(record.value);
+    if (started !== undefined) {
+      pending.set(started.compactionId, {
+        event: started,
+        startedSeq: record.seq,
+        summaryWritten: false,
+      });
+    } else if (finished !== undefined) {
+      pending.delete(finished.compactionId);
+    } else if (compactionSummaryOf(record.value) !== undefined) {
       // 摘要事件不带压缩标识（它是**模型可见**事件，多一个只有记账才用得上的字段
       // 就等于让模型历史替记账背书）。同一时刻至多一把锁，因此按"开始标记之后出现的
       // 摘要"归属即可。
@@ -113,12 +119,9 @@ export async function reapOrphanCompactions(
   }
   const reason = input.reason ?? DEFAULT_REAP_REASON;
   await input.log.append(
-    orphans.map((lock) => ({
-      type: 'compaction.finished' as const,
-      compactionId: lock.compactionId,
-      outcome: 'abandoned' as const,
-      reason,
-    })),
+    orphans.map((lock) =>
+      compactionFinishedEvent({ compactionId: lock.compactionId, outcome: 'abandoned', reason }),
+    ),
   );
   return orphans;
 }

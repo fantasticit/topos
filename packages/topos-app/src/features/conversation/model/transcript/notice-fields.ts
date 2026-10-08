@@ -94,35 +94,7 @@ export function noticeFields(event: Record<string, unknown>): Partial<GuiRow> {
       ...(typeof event.code === 'string' ? { name: event.code } : {}),
     };
   }
-  if (event.type === 'context.pressure') {
-    return contextPressureFields(event);
-  }
   return {};
-}
-
-/**
- * 上下文快满了。
- *
- * **必须带数字**：只说「快满了」而不说还剩多少，用户没法判断是"马上收尾"还是"还早"。
- * 用量是**估计值**（`context/estimate.ts` 明说量级正确、方向偏高），所以摆的是千分位
- * 的近似而不是精确到个位——把估计值印成精确数字，读的人会当它是精确的。
- *
- * 走 `warn` 而不是 `error`：它是提前预警，这一刻什么都还没坏。染成红色会让用户
- * 学会无视整类提示（本文件开头那条实测记着）。
- */
-function contextPressureFields(event: Record<string, unknown>): Partial<GuiRow> {
-  const used = typeof event.estimatedTokens === 'number' ? event.estimatedTokens : undefined;
-  const limit = typeof event.limitTokens === 'number' ? event.limitTokens : undefined;
-  if (used === undefined || limit === undefined) {
-    return {};
-  }
-  const text = `上下文已使用约 ${kilo(used)} / ${kilo(limit)} token，接近上限。`;
-  return { status: 'warn', name: 'topos.context.pressure', text, preview: text };
-}
-
-/** 千分位，估计值不必精确到个位。 */
-function kilo(value: number): string {
-  return value.toLocaleString('en-US');
 }
 
 /**

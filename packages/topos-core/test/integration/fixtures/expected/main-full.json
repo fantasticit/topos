@@ -16,7 +16,7 @@
     },
     {
       "role": "user",
-      "sourceType": "compaction.summary",
+      "sourceType": "fixture.history-rewrite",
       "seq": 18,
       "content": [
         {

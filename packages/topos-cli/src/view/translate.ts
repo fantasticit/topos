@@ -6,7 +6,7 @@
  *
  * 此前记在这里的两个协议缺口（没有"消息结束"事件、没有工具进度事件）**已由协议增补填上**，
  * 翻译层因此多了两条直译分支。协议次版本 6 又增补了产物发布与取代两个事件，
- * 再往后 `context.pressure` 同样加分支——**加分支，不是把类型放宽**：逃生舱那一支仍旧只接
+ * 往后的增补同样是加分支——**加分支，不是把类型放宽**：逃生舱那一支仍旧只接
  * `$unknown` 这个保留字面量，于是下一次增补照样会在编译期把每一处漏改点名出来。
  * 反过来，若把 `default` 的入参放宽成"任何带 type 的东西"，报警会消失，
  * 而下一个新事件会安静地退回一行通用提示，没有任何人会发现。
@@ -489,21 +489,6 @@ export function translateEvent(
       return subagentReportView(event);
     case 'subagent.status':
       return subagentStatusView(event);
-    case 'context.pressure':
-      /**
-       * 上下文逼近上限。**给数不给形容词**：只说"快满了"，用户没法判断该收尾、
-       * 该压缩还是该忽略；把估算值与上限一起摆出来，这个判断才做得了。
-       *
-       * 用 `warn` 而不是 `info`：它是一件要人做决定的事，混进普通信息流里会被划过去。
-       */
-      return {
-        kind: 'note',
-        level: 'warn',
-        text:
-          `上下文用量约 ${event.estimatedTokens} token，已达上限 ${event.limitTokens} 的 ` +
-          `${Math.round(event.thresholdRatio * 100)}%（阈值 ${event.thresholdTokens}）。`,
-        code: 'context.pressure',
-      };
     case 'notice':
       return { kind: 'note', level: event.level, text: event.message, code: event.code };
     case 'error':

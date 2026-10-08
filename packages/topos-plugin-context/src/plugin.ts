@@ -13,7 +13,6 @@ import {
   compactionFinishedReplayEntry,
   compactionStartedReplayEntry,
   compactionSummaryReplayEntry,
-  projectCompactionSummary,
 } from './events.js';
 import { contextPromptDir } from './index.js';
 import { CONTEXT_USAGE_METHODS, contextUsageControl } from './context-usage-control.js';
@@ -30,8 +29,8 @@ const plugin: ToposPluginModule = Object.freeze({
       promptContribution({ ...contextPromptDir(), flagNames: [CONTEXT_PROMPT_FLAG] }),
     );
     registrar.register('run', 'context-runtime', contextRunContribution());
+    // 模型判定内联封存在摘要事件里（`events.ts`），这里只登记诊断页的通用条目。
     registrar.register('event', COMPACTION_SUMMARY_EVENT, {
-      project: projectCompactionSummary,
       replayEntry: compactionSummaryReplayEntry,
     });
     registrar.register('event', COMPACTION_STARTED_EVENT, {

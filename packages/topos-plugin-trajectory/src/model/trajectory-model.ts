@@ -209,14 +209,12 @@ type ContextEntry = Extract<
   {
     kind:
       | 'work'
-      | 'compaction-summary'
       | 'session-started'
       | 'session-forked'
       | 'approval-resolved'
       | 'subagent-report'
       | 'member-wakeup'
       | 'notice'
-      | 'compaction-lock'
       | 'presented'
       | 'other';
   }
@@ -247,16 +245,12 @@ function contextEntryRecord(
       );
     case 'work':
       return contextRecord(common, entry.kind, '工作上下文', entry.text, entry);
-    case 'compaction-summary':
-      return contextRecord(common, entry.kind, '上下文摘要', entry.text, entry);
     case 'subagent-report':
       return contextRecord(common, entry.kind, '协作结果', entry.text, entry);
     case 'member-wakeup':
       return contextRecord(common, entry.kind, '协作通知', entry.text, entry);
     case 'notice':
       return contextRecord(common, entry.kind, '运行通知', entry.message, entry);
-    case 'compaction-lock':
-      return compactionRecord(common, entry);
     case 'presented':
       return presentedRecord(common, entry);
     case 'other': {
@@ -278,27 +272,6 @@ function approvalDecisionSummary(
     case 'unavailable':
       return '审批通道不可用';
   }
-}
-
-function compactionRecord(
-  common: { readonly id: string; readonly runKey: string; readonly sourceSeq: number },
-  entry: Extract<ReplayEntry, { kind: 'compaction-lock' }>,
-): TrajectoryRecord {
-  if (entry.phase === 'started') {
-    const summary =
-      entry.throughSeq === undefined
-        ? '开始整理上下文'
-        : `开始整理上下文 · 实际整理至记录 #${String(entry.throughSeq)}`;
-    const record = contextRecord(common, entry.kind, '上下文整理', summary, entry);
-    return entry.instruction === undefined
-      ? record
-      : { ...record, detail: { ...record.detail, text: entry.instruction } };
-  }
-  const summary =
-    entry.outcome === 'completed' && entry.summarySeq !== undefined
-      ? `已完成 · 摘要写入记录 #${String(entry.summarySeq)}`
-      : (entry.reason ?? '上下文整理结束');
-  return contextRecord(common, entry.kind, '上下文整理', summary, entry);
 }
 
 function entryRecord(runKey: string, entry: ReplayEntry): TrajectoryRecord {

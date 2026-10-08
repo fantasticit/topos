@@ -359,43 +359,6 @@ export interface ArtifactSupersededEvent {
   readonly by: string;
 }
 
-/**
- * 上下文用量临近上限（`topos-context` 的「上下文临近上限时提醒」）。
- *
- * **这是事前的估算，不是端点的回执。** 端点从不在请求前告诉你还剩多少，撞上限时给的
- * 也只是一句措辞各异的错误（识别它是 `model/overflow.ts` 的活）。本事件由本端在发出
- * 请求之前算出来，好让宿主还来得及压缩或者问用户。
- *
- * 三个数一个都不能少：
- *
- *  - **缺 `estimatedTokens`**，宿主只能显示一句"快满了"，既不能画进度条也不能定策略；
- *  - **缺 `limitTokens`**，估算值就是个没有分母的数字——20 万在两百万的窗口里毫无意义；
- *  - **缺阈值**，宿主分不清这是"刚过第一档"还是"已经踩到最后一档"，而两者的处置
- *    （提示一句 vs 立刻压缩）完全不同。
- *
- * `thresholdTokens` 与 `thresholdRatio` **都带**，看似冗余，其实不然：比例是配置里写的
- * 那个数，绝对值是本端实际拿去比较的那个数，两者之间隔着一次取整。接收方自己再算一遍
- * 就等于复制本端的取整规则，而那条规则将来一改，两端的判断就会在边界上分岔。
- *
- * **`limitTokens` 是配置来的**：兼容端点普遍不报自己的上下文窗口，这个数只能由宿主按
- * 模型名配置。事件如实把它带上，正是为了让"它是谁说的"这件事在事后可查。
- *
- * 新增本事件属**次版本**变更：老端把它当未知类型经 `$unknown` 逃生舱接住，
- * 降级成一行通用提示或干脆不显示——它不改变任何既有判定，最坏也只是回到增补之前
- * 「没有提醒」的状态。
- */
-export interface ContextPressureEvent {
-  readonly type: 'context.pressure';
-  /** 估算的用量。**是估计不是精确值**，量级正确、方向偏高（见 `context/estimate.ts`）。 */
-  readonly estimatedTokens: number;
-  /** 本端认定的上下文上限，来自配置而非端点。 */
-  readonly limitTokens: number;
-  /** 触发的阈值，占上限的比例。 */
-  readonly thresholdRatio: number;
-  /** 该阈值折成的绝对 token 数——本端实际拿来比较的就是它。 */
-  readonly thresholdTokens: number;
-}
-
 export interface NoticeEvent {
   readonly type: 'notice';
   readonly level: NoticeLevel;
@@ -422,7 +385,6 @@ export type KnownAgentEvent =
   | ToolFinishedEvent
   | ArtifactPublishedEvent
   | ArtifactSupersededEvent
-  | ContextPressureEvent
   // 工作项的两个事件定义在 `./work.js`：协议层要**自己声明**一份工作项的线上形状
   // （不引运行时的 `WorkItem`），那份形状连同增量语义的理由塞进本文件会撑破行数上限，
   // 且它本就是一个独立的契约单元，与"发生了什么"这一层不是一回事。
@@ -488,7 +450,6 @@ const KNOWN_EVENT_TYPES: Readonly<Record<KnownAgentEventType, true>> = {
   'tool.finished': true,
   'artifact.published': true,
   'artifact.superseded': true,
-  'context.pressure': true,
   'work.delta': true,
   'work.focus': true,
   'subagent.started': true,
