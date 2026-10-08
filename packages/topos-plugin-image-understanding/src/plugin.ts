@@ -1,6 +1,6 @@
 import {
-  pluginModelBindingAccessOf,
-  toolExtensionContribution,
+  ownerBoundModelToolExtensionContribution,
+  pluginModelBindingStatusOf,
   type PluginPlatformHostConfig,
   type PluginRegistrar,
   type ToposPluginModule,
@@ -32,9 +32,9 @@ function consumedImageUnderstandingSlotOf(registrar: PluginRegistrar): string {
 const imageUnderstandingAvailabilityProvider: ImageUnderstandingAvailabilityProvider =
   Object.freeze({
     isAvailable(config: PluginPlatformHostConfig) {
+      // 只问「绑没绑」：共享口袋里没有、也不该有能交出密钥的东西。
       return (
-        pluginModelBindingAccessOf(config)?.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key) !==
-        undefined
+        pluginModelBindingStatusOf(config)?.isBound(IMAGE_UNDERSTANDING_MODEL_SLOT.key) === true
       );
     },
   });
@@ -45,7 +45,10 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register(
       'tool',
       IMAGE_UNDERSTANDING_TOOL_NAME,
-      toolExtensionContribution(imageUnderstandingToolExtension()),
+      ownerBoundModelToolExtensionContribution(
+        IMAGE_UNDERSTANDING_MODEL_SLOT.key,
+        imageUnderstandingToolExtension,
+      ),
     );
     registrar.register('consumed-slot', consumedSlot, imageUnderstandingAvailabilityProvider);
   },

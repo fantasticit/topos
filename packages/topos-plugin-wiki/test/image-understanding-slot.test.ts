@@ -1,7 +1,7 @@
 import type { PluginPlatformHostConfig } from '@topos/plugin-node-api';
 import {
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
-  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY,
 } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -53,18 +53,18 @@ describe('知识库图像理解扩展槽', () => {
   });
 
   it('只把平台配置交给提供方，不要求知识库解释模型槽', () => {
-    const modelAccess = Object.freeze({ resolve: vi.fn() });
+    const modelAccess = Object.freeze({ isBound: vi.fn(() => true) });
     const config = configWith([
       { isAvailable: (host: PluginPlatformHostConfig) => host === config },
     ]);
     const withModels = {
       extensions: {
         ...config.extensions,
-        [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: modelAccess,
+        [PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY]: modelAccess,
       },
     };
 
     expect(wikiImageUnderstandingAvailable(withModels)).toBe(false);
-    expect(modelAccess.resolve).not.toHaveBeenCalled();
+    expect(modelAccess.isBound).not.toHaveBeenCalled();
   });
 });

@@ -46,6 +46,7 @@ import {
   startOfficialPluginRuntimeFixture,
   type OfficialPluginRuntimeFixture,
 } from '../fixtures/official-plugin-runtime.js';
+import { modelSecretLeaksOf, spyOnSharedExtensions } from '../fixtures/model-secret-probe.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -217,6 +218,37 @@ describe('两格都没指定的机器', () => {
     expect(toolNames(request).filter((name) => name.startsWith('image_'))).toEqual([]);
     // 整轮照常跑完（拿得到请求），不是装配崩了。
     expect(systemText(request)).not.toContain(VISION_TOOL);
+  });
+});
+
+/**
+ * **共享配置口袋不是权限边界，因此里面一把密钥都不许有。**
+ *
+ * 同进程插件的工具扩展都拿到同一份 `AgentConfig.extensions`。从前那里有一个
+ * `resolve(槽键) → { profile, apiKey }`，且「哪些槽进它」是用「全部已启用槽减去声明了
+ * owner-bound 贡献的槽」算的——图像理解恰好没登记 owner-bound 贡献，于是它的明文
+ * apiKey 静默落进了任何插件都摸得到的口袋。这里以图像生成插件的身份去摸图像理解的槽。
+ */
+describe('别的插件经共享配置拿不到图像理解的模型密钥', () => {
+  it('两块都绑定时，共享口袋里任何数据与函数都交不出明文 apiKey，而识图工具仍在', async () => {
+    const spy = spyOnSharedExtensions(plugins.host.registry, '@topos/plugin-image-generation');
+    try {
+      const request = await requestSeenByModel({ vision: true, imageGen: true });
+
+      expect(toolNames(request)).toContain(VISION_TOOL);
+      expect(spy.seen.length).toBeGreaterThan(0);
+      for (const extensions of spy.seen) {
+        expect(
+          await modelSecretLeaksOf(
+            extensions,
+            [IMAGE_UNDERSTANDING_MODEL_SLOT.key, IMAGE_GENERATION_MODEL_SLOT.key],
+            'secret-key',
+          ),
+        ).toEqual([]);
+      }
+    } finally {
+      spy.revoke();
+    }
   });
 });
 

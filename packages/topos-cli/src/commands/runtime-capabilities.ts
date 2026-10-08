@@ -13,6 +13,7 @@ import { createOpenAITransport, isSandboxError, readSystemConfig } from '@topos/
 import {
   createAuxiliaryModelBindingAccess,
   createPluginModelBindingAccess,
+  createPluginModelBindingStatus,
 } from '@topos/plugin-node-api';
 import type {
   AgentConfig,
@@ -69,14 +70,15 @@ async function modelPortsOf(
       fillUsage: profile.fillUsage as readonly UsageField[],
     });
   const slots = materializePluginModelBindingSlots(contributions, enabledPluginIds);
-  const modelBindings = createPluginModelBindingAccess(models, slots.legacy);
+  // 三份都只覆盖 owner-bound 槽；共享 AgentConfig 只拿布尔状态面，明文只交给 owner 物化器。
+  const modelBindingStatus = createPluginModelBindingStatus(models, slots.ownerBound);
   const ownerModelBindings = createPluginModelBindingAccess(models, slots.ownerBound);
   const auxiliaryBindings = createAuxiliaryModelBindingAccess(
     models,
     transportFor,
     slots.ownerBound,
   );
-  return { modelBindings, ownerModelBindings, auxiliaryBindings };
+  return { modelBindingStatus, ownerModelBindings, auxiliaryBindings };
 }
 
 /**

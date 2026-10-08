@@ -6,11 +6,11 @@
  * 每一轮都发，工具描述也是——同一句话写两遍，付两遍钱。判据与守它的用例在
  * `test/no-prompt-section.test.ts`。
  *
- * 本模块只从平台通用资源取得已经解析好的模型绑定；不读配置存储，也不要求宿主认识
- * 图像理解协议。协议适配器与工具都由本包自己装配。
+ * 本模块只接收平台按 owner 交来的那一份已解析绑定（`ownerBoundModelToolExtensionContribution`）；
+ * 不读配置存储、不读共享配置口袋，也不要求宿主认识图像理解协议。协议适配器与工具都由本包自己装配。
  */
 import type { ModelBindingSlot, Tool, ToolExtension } from '@topos/core';
-import { pluginModelBindingAccessOf, type PluginPlatformHostConfig } from '@topos/plugin-node-api';
+import type { PluginPlatformHostConfig, PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
 import { createDescribeTool } from './describe.js';
 import { createImageDescriber } from './model-adapter.js';
@@ -49,7 +49,8 @@ export type ImageUnderstandingHostConfig = PluginPlatformHostConfig;
  * 交给 `ToolSuiteConfig.toolExtensions` 的那一条。
  *
  * **走 `toolExtensions` 而不是 `extraTools`**：后者会迫使组合根在 `createToolSuite` 前认识
- * 这件工具；这里在求值时读取平台统一注入的模型绑定资源，插件自行完成协议装配。
+ * 这件工具。绑定由 owner-bound 物化器只交给声明了本槽的本插件——它从前从所有插件共享的
+ * 配置口袋里 `resolve`，那等于把明文 apiKey 摆在同进程任一插件面前。
  *
  * **本包没有 `register.ts`，因为它没有一处进程级注册**：不投影任何会话事件（识图的结果
  * 以工具返回值进历史，「模型可见即已记录」由那条路保证）、不挂任何运行拦截器。别的插件包
@@ -59,10 +60,10 @@ export type ImageUnderstandingHostConfig = PluginPlatformHostConfig;
  * **一件都装不上是合法状态**：用户没为这一块指派模型时，这里返回空表。
  * 装一条问了必然失败的路比没有更糟——模型会反复重试直到把步数耗光。
  */
-export function imageUnderstandingToolExtension(): ToolExtension {
-  return ({ config, run }): readonly Tool[] => {
-    const bindings = pluginModelBindingAccessOf(config as ImageUnderstandingHostConfig);
-    const bound = bindings?.resolve(IMAGE_UNDERSTANDING_MODEL_SLOT.key);
+export function imageUnderstandingToolExtension(
+  bound: PluginResolvedModelBinding | undefined,
+): ToolExtension {
+  return ({ run }): readonly Tool[] => {
     if (bound === undefined) {
       return [];
     }
