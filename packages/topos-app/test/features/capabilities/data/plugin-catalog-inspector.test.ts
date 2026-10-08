@@ -48,6 +48,18 @@ describe('目录里的会话检视分区', () => {
     ]);
   });
 
+  it('分区只带所属插件自己的主题，别的插件声明的主题不串进来', () => {
+    const rows = pluginCatalogRowsOf([
+      row('@fixture/section-owner', 'active', [SECTION], ['fixture.updates']),
+      row('@fixture/other-owner', 'active', [{ ...SECTION, id: 'other' }], ['fixture.foreign']),
+    ]);
+
+    expect(catalogInspectorSurfaces(rows).map((surface) => [surface.id, surface.topics])).toEqual([
+      ['fixture-section', ['fixture.updates']],
+      ['other', ['fixture.foreign']],
+    ]);
+  });
+
   it('停用插件的分区仍列出（供停用脚注取标题），并保留其状态', () => {
     const rows = pluginCatalogRowsOf([row('@fixture/section-owner', 'disabled', [SECTION])]);
 
