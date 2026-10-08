@@ -31,6 +31,7 @@ beforeAll(async () => {
     source: 'bundled',
     packageRoot,
     digest: 'fixture-work',
+    nativeCapabilities: [],
     state: 'active',
   });
   activation = await activatePlugin({

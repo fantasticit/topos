@@ -27,6 +27,7 @@ async function catalog(loadMigration: PluginRuntimeCatalogEntry['loadMigration']
     source: 'bundled',
     packageRoot,
     digest: 'sha256:desktop-pet-settings-owner-test',
+    nativeCapabilities: [],
     state: 'disabled',
     loadMigration,
   } satisfies PluginRuntimeCatalogEntry;

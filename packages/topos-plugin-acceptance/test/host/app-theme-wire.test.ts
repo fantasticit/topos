@@ -71,6 +71,7 @@ beforeAll(async () => {
       source: 'bundled',
       packageRoot,
       digest: `fixture-${directory}`,
+      nativeCapabilities: [],
       state: 'active',
     });
     activations.push(
