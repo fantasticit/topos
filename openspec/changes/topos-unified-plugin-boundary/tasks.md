@@ -843,27 +843,32 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 ## 10. 硬切切片（2026-10-07，裁决见 design §23）
 
-每片一个叠在 `feat/unified-plugin-boundary` 上的分支/worktree/PR；诊断与实现分两个代理，诊断结论写入
-`diagnostics/hardcut-<slice>.md`。括号内为预估总 token。
+每片一个叠在 `feat/unified-plugin-boundary` 上的分支/worktree/PR；诊断与实现分两个代理，诊断结论在
+`diagnostics/hardcut-*.md`。括号内为修正后的预估总 token。
 
-- [x] 10.0 S0 记录裁决（design §23）与本切片表。
-- [ ] 10.1 A1 Host 删除旧 kernel 轨，运行/工作区/召唤只读 catalog generation（3–6 亿）。
-- [ ] 10.2 A2 App 删除旧管理面与同 realm loader，斜杠命令改读新来源；先出 UX 初稿（1.5–3 亿）。
-- [ ] 10.3 A3 Core 删除旧 parser/trust/loader/discovery/registrar 与旧导出，纯原语保留出口（1.5–3 亿）。
-- [ ] 10.4 B1 协议 v2 断代：旧会话拒收；删除 v1 codec/canonical fallback/工具 legacy 展示 fallback/
-      CLI replay 兼容/历史 compat 物化；改写 CLAUDE.md 协议条款（4–8 亿）。
-- [ ] 10.5 C1 Context（1–2 亿）。
-- [ ] 10.6 C2 Memory（3–5 亿）。
-- [ ] 10.7 C3 Artifact（2–3.5 亿）。
-- [ ] 10.8 C4 Work（3–5 亿）。
-- [ ] 10.9 C5 Subagent（2.5–4 亿）。
-- [ ] 10.10 C6 Team（5–9 亿）。
-- [ ] 10.11 C7 Workflow（0.3–0.6 亿）。
-- [ ] 10.12 C8 External Agent（6–11 亿）。
-- [ ] 10.13 C9 Desktop Pet：owner 身份迁出 + 原生窗口改通用插件窗口能力；signed companion 另立
-      change（4–8 亿）。
-- [ ] 10.14 D1 横切收尾：`CAPABILITY_BLOCKS`/`host-capabilities` 退役、静态 prompt 目录、App
-      `PLUGIN_SURFACES`/lazy route、Vitest alias 与包依赖、Tauri 插件 command；九个插件逐个删包构建 +
-      空 catalog 终验（3–5 亿）。
+- [x] 10.0 S0 记录裁决（design §23）、切片表与八份诊断。
+- [ ] 10.1 A1 Host 删除旧 kernel 轨，预制专家包改由 Host 专家包来源接手，删除两个 installedRoot
+      生产入口，斜杠命令改为 `plugin.commands`（2.5–4.5 亿）。
+- [ ] 10.2 A2 App 删除旧管理面与同 realm loader，斜杠命令切新来源并在目录/开关变更后重拉；先出
+      UX 初稿（2–3.3 亿）。与 A1 同日合并。
+- [ ] 10.3 A3 Core 删除旧 parser/trust/loader/discovery/registrar 与旧导出；`plugin/types.ts` 瘦身，
+      `pluginPromptFlag` 与专家贡献类型迁出（1–1.8 亿）。
+- [ ] 10.4 A4 删除 plugin-runtime installed 管线（0.5–1 亿）。
+- [ ] 10.5 B1 协议 v2：新存储目录、删除 v1 解释层与历史 compat 物化链；改写 CLAUDE.md 协议条款
+      （2–3.5 亿）。依赖 A1。
+- [ ] 10.6 S1 模型绑定密钥隔离：删除共享 legacy `resolve` 与差集判定，image-understanding 改
+      owner-bound（0.5–1 亿）。
+- [ ] 10.7 G 共享通用原语前置片（合并设计见 `diagnostics/hardcut-g-shared-primitives.md`，3–5 亿）。
+- [ ] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
+- [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
+      surface（7–12 亿）。
+- [ ] 10.10 C2 Memory（2.5–4 亿）。
+- [ ] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
+- [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
+- [ ] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
+- [ ] 10.14 C9 Desktop Pet —— **本轮延后**（design §23.4），保持已知欠账。
+- [ ] 10.15 D1 横切收尾：`host-capabilities` 启用判定迁入 plugin-runtime、`capability.*` 并入
+      `plugin.*`、文案表插件行、平台包依赖与 alias、Tauri `topos-plugin` scheme/CSP；
+      `tools/verify-plugin-removal.mjs` 按依赖闭包逐个删包 + 空 catalog 终验（Desktop Pet 除外，2–4 亿）。
 
-依赖：A1→A2→A3 串行；B1 与 A 并行；C 各片依赖 A1 与 B1，彼此基本独立；D1 最后。
+依赖：A1→{A2,A3,A4,B1}；G 依赖 A1、B1；C 各片依赖 G；D1 最后。合计约 49–80 亿（不含 C9）。

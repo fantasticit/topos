@@ -1744,19 +1744,35 @@ surface 和重连契约。browser-only 不在本 change 的实现或验收范围
   插件端到端」改为只验 bundled；
 - 未来真有第三方插件时另立 change 设计安装与授信，不在本 change 预留半成品。
 
-### 23.3 协议主版本抬到 v2，旧会话拒收
+### 23.3 协议主版本抬到 v2，旧会话不再读取
 
-- `PROTOCOL_MAJOR_VERSION` 抬为 2；v1 会话走既有「主版本拒收」路径，给出明确的不可打开提示，
-  不做部分解析、不做降级重放；
+- `PROTOCOL_MAJOR_VERSION` 抬为 2。会话日志本身没有版本字段（拒收只发生在线上帧解码），因此
+  **v2 会话改写入新的存储目录，旧目录不再被列出或读取**：不写版本头事件、不改 seq，App 不新增
+  界面状态；旧数据留在磁盘上不删除（2026-10-07 用户裁决，见 `diagnostics/hardcut-b1-protocol-v2.md`）；
+- 堆叠分支上的开发期会话可丢：v2 不必等 C 阶段各插件事件迁完再生效；
 - 因此 §15 中「冻结 v1 插件事件写出完全相同 bytes / 不能删除、改名或改义 / legacy codec 直到下一
   协议主版本」与 §15.1、§15.2 的受信历史物化（R2–R6、compat capsule、ownership proof 的历史用途）
-  **整体撤销**。各插件 v1 codec、canonical fallback、工具 legacy v1 展示 fallback、CLI `--agent` replay
-  兼容、External Agent 历史 replay 一并删除；
+  **整体撤销**。
+- 各插件 v1 解释层（v1 codec、canonical fallback `legacyNativeEntryOf`、插件工具的 legacy v1 展示
+  fallback、`memory.injected`、历史 compat 物化链）一并删除。**仍有当前写入方的领域事件**
+  （`work.*`、`subagent.*`、`member.*`、`compaction.*`、`context.pressure`、`artifact.*`）不在 B1 删，
+  由 C 阶段各 owner 改写成 `plugin.<pluginKey>.*` 扩展事件后再删 Core 类型；External Agent 当前事件的
+  回放解释与 `run --agent` 归 C8；平台工具（`Read`/`Bash` 等）的展示 fallback 保留；
 - §15 中面向**当前会话**的规则继续有效：新事件走 `plugin.<pluginKey>.*` 命名空间并携带封存的
   `modelProjection`；当前会话所需的 materialization receipt 与 publication gate 保留；
 - CLAUDE.md「协议 v1 已冻结」一句随 v2 落地的那个切片同步改写。
 
-### 23.4 关闭判据与流程
+### 23.4 其余裁决（2026-10-07 用户裁决）
+
+- **Desktop Pet（C9）本轮延后**：台账该行保持「待迁出」并列入已知欠账；D1 的删包终验跳过它。
+  通用插件窗口能力、透明叠加实证与 signed companion 留待另立 change；
+- **`<ws>/work/` 旧工作项**中的裸 `subagent`/`member` assignee 不兼容：读到即给出明确错误、不执行、
+  不迁移；
+- **CLI `TOPOS_TEAM` 删除**，不改名；召唤改由插件经开放召唤引用提供；
+- 专家包格式的 `expertType: team` 保留为资产格式，进白名单，理由补记 §18；
+- 安装路径删除后 `plugin-runtime` 的 installed 管线（staging/discovery/lifecycle/policy）随 A4 删除。
+
+### 23.5 关闭判据与流程
 
 台账一行改为「关闭」的判据收敛为四件：平台五包静态引用为零、删该插件包后全仓构建通过、
 空 catalog 用例通过、所有者包内行为用例通过。变异检验只用于新增的门禁与安全逻辑；纯删除切片以
