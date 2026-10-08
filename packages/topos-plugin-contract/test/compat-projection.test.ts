@@ -98,6 +98,33 @@ describe('声明式历史投影规则 schema', () => {
     ).toThrow(/深度/u);
   });
 
+  it('分别限制 pointer 深度、规则数量与程序字符串总量', () => {
+    const deepPointer = rule();
+    deepPointer.model.cases[0]!.when[0]!.pointer = `/${Array.from(
+      { length: 40 },
+      () => 'payload',
+    ).join('/')}`;
+    expect(() =>
+      parseCompatProjectionRulesV1({ version: 1, events: [deepPointer] }, ['fixture.message']),
+    ).toThrow(/pointer.*深度/u);
+
+    const tooManyCases = rule();
+    tooManyCases.model.cases = Array.from({ length: 600 }, () => tooManyCases.model.cases[0]!);
+    expect(() =>
+      parseCompatProjectionRulesV1({ version: 1, events: [tooManyCases] }, ['fixture.message']),
+    ).toThrow(/规则数量/u);
+
+    const oversized = rule();
+    oversized.model.cases[0]!.when = Array.from({ length: 8 }, (_, index) => ({
+      op: 'equals',
+      pointer: `/payload/${String(index)}/${'x'.repeat(40_000)}`,
+      value: 'value',
+    })) as never;
+    expect(() =>
+      parseCompatProjectionRulesV1({ version: 1, events: [oversized] }, ['fixture.message']),
+    ).toThrow(/程序.*字节/u);
+  });
+
   it('schema 不读取 accessor 数组项', () => {
     let read = false;
     const events: unknown[] = [];

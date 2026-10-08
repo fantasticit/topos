@@ -81,6 +81,41 @@ describe('声明式历史投影解释器', () => {
     ).toEqual({ version: 1, kind: 'none' });
   });
 
+  it('结构枚举不得制造源事件中不存在的模型文本', () => {
+    const fabricated = structuredClone(document());
+    const root = fabricated.events[0]!.model.cases[0]!.then;
+    if (root.op !== 'object') {
+      throw new Error('测试夹具的模型模板必须是 object。');
+    }
+    const operation = root.fields.find((field) => field.key === 'operation')?.value;
+    if (operation?.op !== 'object') {
+      throw new Error('测试夹具的 operation 模板必须是 object。');
+    }
+    const content = operation.fields.find((field) => field.key === 'content')?.value;
+    if (content?.op !== 'array') {
+      throw new Error('测试夹具的 content 模板必须是 array。');
+    }
+    const block = content.items[0];
+    if (block?.op !== 'object') {
+      throw new Error('测试夹具的内容块模板必须是 object。');
+    }
+    const text = block.fields.find((field) => field.key === 'text');
+    if (text === undefined) {
+      throw new Error('测试夹具必须包含 text 模板。');
+    }
+    (text as { value: unknown }).value = enumeration('事件中没有的正文');
+
+    expect(() => parseCompatProjectionRulesV1(fabricated, ['fixture.message'])).toThrow(
+      /模板不得携带 literal 正文/u,
+    );
+    expect(() =>
+      projectCompatEvent(fabricated as unknown as ReturnType<typeof document>, {
+        extType: 'fixture.message',
+        payload: { delivery: 'conversation', text: '真实正文' },
+      }),
+    ).toThrow(/事件中不存在的模型文本/u);
+  });
+
   it('JSON Pointer 只读取 own data property，并拒绝 getter、Proxy 与数组越界', () => {
     const inherited = Object.create({ text: '原型链正文' }) as Record<string, unknown>;
     inherited.delivery = 'conversation';
@@ -126,6 +161,78 @@ describe('声明式历史投影解释器', () => {
     ).toThrow(/没有规则/u);
   });
 
+  it('拒绝闭合投影之外的字段，并分别限制输出字节与内容块数量', () => {
+    const unknownKind = structuredClone(document());
+    const unknownKindRoot = unknownKind.events[0]!.model.cases[0]!.then;
+    if (unknownKindRoot.op !== 'object') {
+      throw new Error('测试夹具的模型模板必须是 object。');
+    }
+    const kind = unknownKindRoot.fields.find((field) => field.key === 'kind');
+    if (kind === undefined) {
+      throw new Error('测试夹具必须包含 kind 模板。');
+    }
+    (kind as { value: unknown }).value = enumeration('future-operation');
+    expect(() => parseCompatProjectionRulesV1(unknownKind, ['fixture.message'])).toThrow(
+      /结构枚举/u,
+    );
+    expect(() =>
+      projectCompatEvent(unknownKind as unknown as ReturnType<typeof document>, {
+        extType: 'fixture.message',
+        payload: { delivery: 'conversation', text: '正文' },
+      }),
+    ).toThrow(/闭合协议/u);
+
+    const unknownOutput = structuredClone(document());
+    const unknownThen = unknownOutput.events[0]!.model.cases[0]!.then;
+    if (unknownThen.op !== 'object') {
+      throw new Error('测试夹具的模型模板必须是 object。');
+    }
+    (unknownThen.fields as { key: string; value: unknown }[]).push({
+      key: 'unknown',
+      value: copy('/payload/text'),
+    });
+    expect(() =>
+      projectCompatEvent(parseCompatProjectionRulesV1(unknownOutput, ['fixture.message']), {
+        extType: 'fixture.message',
+        payload: { delivery: 'conversation', text: '正文' },
+      }),
+    ).toThrow(/闭合协议/u);
+
+    expect(() =>
+      projectCompatEvent(document(), {
+        extType: 'fixture.message',
+        payload: { delivery: 'conversation', text: 'x'.repeat(300_000) },
+      }),
+    ).toThrow(/输出.*字节/u);
+
+    const tooManyBlocks = structuredClone(document());
+    const root = tooManyBlocks.events[0]!.model.cases[0]!.then;
+    if (root.op !== 'object') {
+      throw new Error('测试夹具的模型模板必须是 object。');
+    }
+    const operation = root.fields.find((field) => field.key === 'operation')?.value;
+    if (operation?.op !== 'object') {
+      throw new Error('测试夹具的 operation 模板必须是 object。');
+    }
+    const content = operation.fields.find((field) => field.key === 'content')?.value;
+    if (content?.op !== 'array') {
+      throw new Error('测试夹具的 content 模板必须是 array。');
+    }
+    (content.items as unknown[]).splice(
+      0,
+      1,
+      ...Array.from({ length: 160 }, () =>
+        object({ kind: enumeration('text'), text: copy('/payload/text') }),
+      ),
+    );
+    expect(() =>
+      projectCompatEvent(parseCompatProjectionRulesV1(tooManyBlocks, ['fixture.message']), {
+        extType: 'fixture.message',
+        payload: { delivery: 'conversation', text: '正文' },
+      }),
+    ).toThrow(/内容块/u);
+  });
+
   it('相同 capsule 数据与事件数据得到 canonical 字节一致的结果', () => {
     const first = projectCompatEvent(document(), {
       payload: { text: '正文', delivery: 'conversation' },
@@ -142,6 +249,16 @@ describe('声明式历史投影解释器', () => {
     const parsed = document();
     await expect(
       loadCompatProjectionRules({ load: async () => ({ default: parsed }) }, ['fixture.message']),
+    ).resolves.toEqual(parsed);
+    const moduleNamespace = Object.create(null) as Record<PropertyKey, unknown>;
+    Object.defineProperty(moduleNamespace, 'default', { enumerable: true, value: parsed });
+    Object.defineProperty(moduleNamespace, Symbol.toStringTag, {
+      configurable: false,
+      enumerable: false,
+      value: 'Module',
+    });
+    await expect(
+      loadCompatProjectionRules({ load: async () => moduleNamespace }, ['fixture.message']),
     ).resolves.toEqual(parsed);
     await expect(
       loadCompatProjectionRules(

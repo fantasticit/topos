@@ -14,6 +14,7 @@ import {
   type ModelProjectionV1,
   type UiPresentationV1,
 } from '@topos/core/protocol';
+import { fabricatedStrings, type Projection } from '@topos/core/extension';
 
 export class CompatProjectionError extends Error {
   readonly code = 'PLUGIN_COMPAT_PROJECTION_FAILED';
@@ -26,7 +27,6 @@ export class CompatProjectionError extends Error {
 
 export interface CompatProjectionEvent {
   readonly extType: string;
-  readonly [key: string]: unknown;
 }
 
 export interface CompatProjectionResult {
@@ -41,6 +41,8 @@ export interface CompatProjectionCapsule {
 const MAX_EVENT_DEPTH = 32;
 const MAX_EVENT_NODES = 8_192;
 const MAX_EVENT_STRING_BYTES = 1_048_576;
+const MAX_OUTPUT_BYTES = 262_144;
+const MAX_OUTPUT_BLOCKS = 128;
 const missing = Symbol('missing');
 type Missing = typeof missing;
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -244,24 +246,86 @@ function applyRule(rule: CompatProjectionRuleV1, event: Json): Json {
     : materialize(branch.then, event);
 }
 
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonical);
+  }
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
+  const raw = value as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.keys(raw)
+      .sort()
+      .map((key) => [key, canonical(raw[key])]),
+  );
+}
+
+function canonicalBytes(value: unknown): string {
+  return JSON.stringify(canonical(value));
+}
+
+function contentBlockCount(model: ModelProjectionV1, ui: UiPresentationV1): number {
+  const modelBlocks = model.kind === 'operation' ? model.operation.content.length : 0;
+  if (ui.kind === 'descriptor') {
+    return modelBlocks + (ui.descriptor.blocks?.length ?? 0);
+  }
+  if (ui.kind === 'surface-instance') {
+    return modelBlocks + (ui.fallback.blocks?.length ?? 0);
+  }
+  return modelBlocks;
+}
+
+function assertClosedOutput(raw: Json, parsed: ModelProjectionV1 | UiPresentationV1): void {
+  if (canonicalBytes(raw) !== canonicalBytes(parsed)) {
+    fail('历史兼容投影输出含闭合协议之外的字段。');
+  }
+}
+
+function assertOutputBudget(model: ModelProjectionV1, ui: UiPresentationV1): void {
+  const bytes = Buffer.byteLength(canonicalBytes({ model, ui }));
+  if (bytes > MAX_OUTPUT_BYTES) {
+    fail(`历史兼容投影输出超过最大字节数 ${String(MAX_OUTPUT_BYTES)}。`);
+  }
+  if (contentBlockCount(model, ui) > MAX_OUTPUT_BLOCKS) {
+    fail(`历史兼容投影输出超过最大内容块数量 ${String(MAX_OUTPUT_BLOCKS)}。`);
+  }
+}
+
+function assertRecordedModelText(event: Json, model: ModelProjectionV1): void {
+  if (model.kind !== 'operation') {
+    return;
+  }
+  const fabricated = fabricatedStrings(event, model.operation as Projection);
+  if (fabricated.length > 0) {
+    fail(`历史兼容投影制造了事件中不存在的模型文本：${fabricated.join('、')}。`);
+  }
+}
+
 /** 纯解释 exact event rule；不读取 activation registry，也不执行 owner 代码。 */
-export function projectCompatEvent(
+export function projectCompatEvent<Event extends CompatProjectionEvent>(
   document: CompatProjectionRulesV1,
-  event: CompatProjectionEvent,
+  event: Event,
 ): CompatProjectionResult {
   const normalized = normalizeEvent(event);
   const rule = document.events.find((candidate) => candidate.eventType === normalized.extType);
   if (rule === undefined) {
     return fail(`历史事件 ${normalized.extType} 没有规则。`);
   }
-  const model = modelProjectionOf(applyRule(rule.model, normalized));
+  const rawModel = applyRule(rule.model, normalized);
+  const model = modelProjectionOf(rawModel);
   if (model === undefined) {
     return fail(`历史事件 ${normalized.extType} 的模型投影不符合闭合协议。`);
   }
-  const ui = uiPresentationOf(applyRule(rule.ui, normalized));
+  assertClosedOutput(rawModel, model);
+  assertRecordedModelText(normalized, model);
+  const rawUi = applyRule(rule.ui, normalized);
+  const ui = uiPresentationOf(rawUi);
   if (ui === undefined) {
     return fail(`历史事件 ${normalized.extType} 的界面投影不符合闭合协议。`);
   }
+  assertClosedOutput(rawUi, ui);
+  assertOutputBudget(model, ui);
   return Object.freeze({ model, ui });
 }
 
@@ -276,8 +340,20 @@ export async function loadCompatProjectionRules(
     return fail('历史兼容 capsule 必须返回模块 namespace。');
   }
   const descriptors = Object.getOwnPropertyDescriptors(loaded);
+  const ownKeys = Reflect.ownKeys(descriptors);
+  const stringKeys = ownKeys.filter((key): key is string => typeof key === 'string');
+  const symbolKeys = ownKeys.filter((key): key is symbol => typeof key === 'symbol');
+  const moduleTag = Reflect.getOwnPropertyDescriptor(loaded, Symbol.toStringTag);
+  const validModuleTag =
+    symbolKeys.length === 0 ||
+    (symbolKeys.length === 1 &&
+      symbolKeys[0] === Symbol.toStringTag &&
+      moduleTag?.value === 'Module' &&
+      moduleTag.enumerable === false);
   if (
-    Reflect.ownKeys(descriptors).length !== 1 ||
+    stringKeys.length !== 1 ||
+    stringKeys[0] !== 'default' ||
+    !validModuleTag ||
     !Object.hasOwn(descriptors, 'default') ||
     !Object.hasOwn(descriptors.default!, 'value')
   ) {

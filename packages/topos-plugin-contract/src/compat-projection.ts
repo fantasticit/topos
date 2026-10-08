@@ -54,6 +54,10 @@ export class CompatProjectionSchemaError extends Error {
 const MAX_DEPTH = 24;
 const MAX_NODES = 2_048;
 const MAX_STRING_BYTES = 65_536;
+const MAX_PROGRAM_STRING_BYTES = 262_144;
+const MAX_EVENT_RULES = 256;
+const MAX_CASE_RULES = 512;
+const MAX_POINTER_SEGMENTS = 32;
 const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
 const JSON_TYPES = ['null', 'boolean', 'number', 'string', 'array', 'object'] as const;
 
@@ -85,6 +89,8 @@ const COMPAT_STRUCTURAL_ENUMS = [
 
 interface Budget {
   nodes: number;
+  stringBytes: number;
+  cases: number;
 }
 
 type Raw = Record<string, unknown>;
@@ -157,9 +163,19 @@ function utf8Length(value: string): number {
   return new TextEncoder().encode(value).byteLength;
 }
 
-function string(value: unknown, name: string): string {
-  if (typeof value !== 'string' || value === '' || utf8Length(value) > MAX_STRING_BYTES) {
+function string(value: unknown, name: string, budget?: Budget): string {
+  if (typeof value !== 'string' || value === '') {
     return fail(`${name} 必须是大小受限的非空字符串。`);
+  }
+  const bytes = utf8Length(value);
+  if (bytes > MAX_STRING_BYTES) {
+    return fail(`${name} 必须是大小受限的非空字符串。`);
+  }
+  if (budget !== undefined) {
+    budget.stringBytes += bytes;
+    if (budget.stringBytes > MAX_PROGRAM_STRING_BYTES) {
+      return fail(`历史兼容投影程序字符串超过最大字节数 ${String(MAX_PROGRAM_STRING_BYTES)}。`);
+    }
   }
   return value;
 }
@@ -169,20 +185,21 @@ export function parseCompatJsonPointer(value: unknown, name = 'pointer'): readon
   if (!pointer.startsWith('/')) {
     return fail(`${name} 必须是以 / 开头的 JSON pointer。`);
   }
+  const encodedSegments = pointer.slice(1).split('/');
+  if (encodedSegments.length > MAX_POINTER_SEGMENTS) {
+    return fail(`${name} pointer 超过最大深度 ${String(MAX_POINTER_SEGMENTS)}。`);
+  }
   return Object.freeze(
-    pointer
-      .slice(1)
-      .split('/')
-      .map((encoded) => {
-        if (/~(?:[^01]|$)/u.test(encoded)) {
-          return fail(`${name} 含非法转义。`);
-        }
-        const segment = encoded.replaceAll('~1', '/').replaceAll('~0', '~');
-        if (FORBIDDEN_SEGMENTS.has(segment)) {
-          return fail(`${name} 不得访问 ${segment}。`);
-        }
-        return segment;
-      }),
+    encodedSegments.map((encoded) => {
+      if (/~(?:[^01]|$)/u.test(encoded)) {
+        return fail(`${name} 含非法转义。`);
+      }
+      const segment = encoded.replaceAll('~1', '/').replaceAll('~0', '~');
+      if (FORBIDDEN_SEGMENTS.has(segment)) {
+        return fail(`${name} 不得访问 ${segment}。`);
+      }
+      return segment;
+    }),
   );
 }
 
@@ -196,7 +213,7 @@ function conditionOf(value: unknown, name: string, budget: Budget): CompatCondit
     if (!(JSON_TYPES as readonly unknown[]).includes(type)) {
       return fail(`${name}.value 不是受支持的 JSON 类型。`);
     }
-    const pointer = string(own(raw, 'pointer', name), `${name}.pointer`);
+    const pointer = string(own(raw, 'pointer', name), `${name}.pointer`, budget);
     parseCompatJsonPointer(pointer, `${name}.pointer`);
     return Object.freeze({ op, pointer, value: type as CompatJsonType });
   }
@@ -211,7 +228,10 @@ function conditionOf(value: unknown, name: string, budget: Budget): CompatCondit
     )) {
       return fail(`${name}.value 必须是有限 JSON 标量。`);
     }
-    const pointer = string(own(raw, 'pointer', name), `${name}.pointer`);
+    if (typeof compared === 'string') {
+      string(compared, `${name}.value`, budget);
+    }
+    const pointer = string(own(raw, 'pointer', name), `${name}.pointer`, budget);
     parseCompatJsonPointer(pointer, `${name}.pointer`);
     return Object.freeze({ op, pointer, value: compared });
   }
@@ -224,7 +244,7 @@ function templateOf(value: unknown, name: string, budget: Budget, depth = 0): Co
   const op = own(raw, 'op', name);
   if (op === 'copy') {
     exact(raw, ['op', 'pointer'], name);
-    const pointer = string(own(raw, 'pointer', name), `${name}.pointer`);
+    const pointer = string(own(raw, 'pointer', name), `${name}.pointer`, budget);
     parseCompatJsonPointer(pointer, `${name}.pointer`);
     return Object.freeze({ op, pointer });
   }
@@ -234,6 +254,7 @@ function templateOf(value: unknown, name: string, budget: Budget, depth = 0): Co
     if (!(COMPAT_STRUCTURAL_ENUMS as readonly unknown[]).includes(enumValue)) {
       return fail(`${name}.value 不是受支持的结构枚举；模板不得携带 literal 正文。`);
     }
+    string(enumValue, `${name}.value`, budget);
     return Object.freeze({ op, value: enumValue as CompatStructuralEnum });
   }
   if (op === 'one') {
@@ -263,7 +284,7 @@ function templateOf(value: unknown, name: string, budget: Budget, depth = 0): Co
           const fieldName = `${name}.fields[${String(index)}]`;
           const item = rawObject(field, fieldName);
           exact(item, ['key', 'value'], fieldName);
-          const key = string(own(item, 'key', fieldName), `${fieldName}.key`);
+          const key = string(own(item, 'key', fieldName), `${fieldName}.key`, budget);
           if (FORBIDDEN_SEGMENTS.has(key) || seen.has(key)) {
             return fail(`${fieldName}.key 非法或重复。`);
           }
@@ -293,6 +314,10 @@ function ruleOf(value: unknown, name: string, budget: Budget): CompatProjectionR
     return fail(`${name}.else 必须显式为 none。`);
   }
   const cases = arrayValues(own(raw, 'cases', name), `${name}.cases`);
+  budget.cases += cases.length;
+  if (budget.cases > MAX_CASE_RULES) {
+    fail(`历史兼容投影规则数量超过最大值 ${String(MAX_CASE_RULES)}。`);
+  }
   return Object.freeze({
     cases: Object.freeze(
       cases.map((branch, index) => {
@@ -317,8 +342,8 @@ function ruleOf(value: unknown, name: string, budget: Budget): CompatProjectionR
   });
 }
 
-function eventTypeOf(value: unknown, name: string): string {
-  const eventType = string(value, name);
+function eventTypeOf(value: unknown, name: string, budget?: Budget): string {
+  const eventType = string(value, name, budget);
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u.test(eventType)) {
     return fail(`${name} 必须是精确事件标识。`);
   }
@@ -341,13 +366,16 @@ export function parseCompatProjectionRulesV1(
     fail('claimedEventTypes 不得重复。');
   }
   const events = arrayValues(own(raw, 'events', 'compatProjection'), 'compatProjection.events');
-  const budget: Budget = { nodes: 0 };
+  if (events.length > MAX_EVENT_RULES) {
+    fail(`历史兼容投影事件规则数量超过最大值 ${String(MAX_EVENT_RULES)}。`);
+  }
+  const budget: Budget = { nodes: 0, stringBytes: 0, cases: 0 };
   const parsed = events.map((event, index): CompatEventProjectionRulesV1 => {
     const name = `compatProjection.events[${String(index)}]`;
     const item = rawObject(event, name);
     exact(item, ['eventType', 'model', 'ui'], name);
     return Object.freeze({
-      eventType: eventTypeOf(own(item, 'eventType', name), `${name}.eventType`),
+      eventType: eventTypeOf(own(item, 'eventType', name), `${name}.eventType`, budget),
       model: ruleOf(own(item, 'model', name), `${name}.model`, budget),
       ui: ruleOf(own(item, 'ui', name), `${name}.ui`, budget),
     });

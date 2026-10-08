@@ -184,6 +184,22 @@ describe('installed 插件发现', () => {
     ).resolves.toMatchObject({ identity: { version: '1.0.0' } });
   });
 
+  it('声明式 capsule 在解析前拒绝超过程序字节上限的来源', async () => {
+    const root = makeDirectory();
+    const pluginRoot = putPlugin(root, 'oversized-program', '@scope/oversized-program');
+    fs.writeFileSync(
+      path.join(pluginRoot, 'compat.mjs'),
+      `export default { trusted: true };/*${'x'.repeat(1_100_000)}*/\n`,
+    );
+
+    await expect(
+      captureCompatCapsule(pluginRoot, 'compat.mjs', '1.0.0', {
+        ownerId: '@scope/oversized-program',
+        runtimeId: 'runtime-a',
+      }),
+    ).rejects.toThrow(/程序.*字节/u);
+  });
+
   it.each([
     ['export default `text`;\n', 'template'],
     ['export default 1n;\n', 'bigint'],

@@ -30,6 +30,16 @@ export interface CapturedCompatCapsule {
   load(): Promise<unknown>;
 }
 
+const capturedCompatCapsules = new WeakSet<object>();
+
+export function assertCapturedCompatCapsule(
+  capsule: CapturedCompatCapsule,
+): asserts capsule is CapturedCompatCapsule {
+  if (!capturedCompatCapsules.has(capsule)) {
+    throw new CompatCapsuleError('历史兼容 capsule 必须来自不可变捕获入口。');
+  }
+}
+
 export interface CompatCapsuleCaptureHooks {
   /** 仅供竞态测试在初始路径身份快照之后制造替换。 */
   readonly afterPathInspection?: () => void | Promise<void>;
@@ -43,6 +53,8 @@ export class CompatCapsuleError extends Error {
     this.name = 'CompatCapsuleError';
   }
 }
+
+const MAX_CAPSULE_PROGRAM_BYTES = 1_048_576;
 
 function capsuleDigest(entry: string, bytes: Uint8Array): string {
   const hash = createHash('sha256');
@@ -318,12 +330,19 @@ export async function captureCompatCapsule(
 ): Promise<CapturedCompatCapsule> {
   const canonicalEntry = canonicalEntryOf(entry);
   const bytes = await readCapturedBytes(packageRoot, canonicalEntry, hooks);
+  if (bytes.byteLength > MAX_CAPSULE_PROGRAM_BYTES) {
+    throw new CompatCapsuleError(
+      `历史兼容 capsule 程序超过最大字节数 ${String(MAX_CAPSULE_PROGRAM_BYTES)}。`,
+    );
+  }
   assertDeclarativeCapsule(bytes.toString('utf8'), canonicalEntry);
   const digest = capsuleDigest(canonicalEntry, bytes);
   const isolationKey = isolationKeyOf(instance);
   const snapshotUrl = `data:text/javascript;base64,${bytes.toString('base64')}#${digest}.${isolationKey}`;
-  return Object.freeze({
+  const capsule = Object.freeze({
     identity: Object.freeze({ version, digest }),
     load: () => importModule(snapshotUrl),
   });
+  capturedCompatCapsules.add(capsule);
+  return capsule;
 }

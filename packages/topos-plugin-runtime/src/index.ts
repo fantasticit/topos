@@ -250,6 +250,17 @@ export {
   type CompatProjectionResult,
 } from './compat-projection.js';
 export {
+  CompatMaterializationError,
+  appendCompatMaterializedEvent,
+  createCompatMaterializationPlan,
+  prepareCompatMaterialization,
+  type CompatMaterializationErrorCode,
+  type CompatMaterializationPlan,
+  type CompatMaterializationTarget,
+  type PrepareCompatMaterializationInput,
+  type PreparedCompatMaterialization,
+} from './compat-materialization.js';
+export {
   materializeExpertPackageManifest,
   registerStaticExpertPackageMigrations,
   type StaticExpertPackageMigrationSource,
