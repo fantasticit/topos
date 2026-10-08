@@ -137,7 +137,11 @@ describe('Artifact 工具展示描述的持久纵切', () => {
               icon: declaration.icon.name,
             },
           }),
-        ).toEqual(processIdentityOf({ kind: 'tool', name: declaration.id }));
+        ).toEqual({
+          label: declaration.title,
+          tone: declaration.presentation.tone,
+          icon: declaration.icon.name,
+        });
       }
       const searchDeclaration = declarations.find((tool) => tool.id === 'artifact_search');
       if (
