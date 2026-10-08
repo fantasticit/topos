@@ -25,7 +25,6 @@ import type { AgentEvent } from '@core/protocol/events';
 import { createRegistry } from '@core/registry/index';
 import { deriveMessages } from '@core/session/derive';
 import type { SessionEvent } from '@core/session/types';
-import { memoryContextEvent } from '@topos/plugin-memory';
 
 import {
   createFakeModelClient,
@@ -33,6 +32,7 @@ import {
   seedHistory,
   type TempSession,
 } from './compaction-support';
+import { runSlotEvent } from './support/run-slot';
 
 let session: TempSession | undefined;
 
@@ -119,19 +119,11 @@ describe('自动压缩：越阈就在发请求之前压一段', () => {
     }
   });
 
-  it('触发估算包含当前运行可见的记忆槽', async () => {
+  it('触发估算包含当前运行可见的私有槽', async () => {
     session = await openTempSession();
     await session.log.append([
       { type: 'user.message', text: '短消息' },
-      memoryContextEvent({
-        text: '本轮记忆'.repeat(160),
-        query: '短消息',
-        runId: 'r1',
-        turnId: 'r1:0',
-        records: [],
-        budget: { limitTokens: 512, usedTokens: 160, truncated: false },
-        fallback: [],
-      }),
+      runSlotEvent('r1', '本轮记忆'.repeat(160)),
       { type: 'assistant.message', text: '上一条回答', toolCalls: [] },
     ]);
     const registry = createRegistry();

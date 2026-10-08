@@ -17,13 +17,6 @@ export default defineConfig({
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
-      /*
-       * **仅供用例**：座次表那条不变量是**跨包**的（压缩 25 < 记忆注入 40 < 估算 60），
-       * 中间那一条住在 `@topos/plugin-memory`。放在任一包内都测不全它，
-       * 所以由本包（拥有两端）把两个包一起装起来断言，devDependency 只为这一条。
-       */
-      '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
-      '@memory': path.resolve(__dirname, '../topos-plugin-memory/src'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
