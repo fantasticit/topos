@@ -153,8 +153,7 @@ describe('拦截器按显式 order 展开', () => {
      * **core 自己不装任何一块能力。**
      *
      * 表有九行，其中八行的实现分属五个插件包：`spill` / `context-compaction` /
-     * `context-pressure`（`@topos/plugin-context`）、`memory-injection` / `memory-organizer`
-     * （`-memory`）、`work-injection`（`-work`）、`output-collector`（`-artifact`）、
+     * `context-pressure`（`@topos/plugin-context`）、记忆的注入与整理两条（记忆插件）、`work-injection`（`-work`）、`output-collector`（`-artifact`）、
      * `subagent-inbox`（`-subagent`，且它是一条**运行级**拦截器，由派生运行扩展在
      * 安装时交出来）。表留在 core 是因为**上面那两条相对次序是跨包约束**，
      * 放进任一包都会立刻变成几份可以各自漂移的真相。
@@ -211,7 +210,7 @@ describe('拦截器按显式 order 展开', () => {
 // 写一条记忆 → 跑一次请求前拦截点 → 断言 `context.pressure` 报出来的用量等于
 // **注入之后**那份历史的估算，而不是注入之前那份。
 //
-// **它要两块能力同时在场**：记忆注入（`@topos/plugin-memory`）与上下文估算
+// **它要两块能力同时在场**：记忆注入（记忆插件）与上下文估算
 // （`@topos/plugin-context`）。两块都已经外置，core 里连 `createMemoryStoreFor` 与
 // `estimateContextTokens` 这两个符号都不存在了，`AgentConfig` 上的 `memory` /
 // `context` 两个字段也一并摘掉。

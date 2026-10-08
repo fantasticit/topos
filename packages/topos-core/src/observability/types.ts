@@ -386,7 +386,7 @@ export interface ReplayEntryBase {
  * 一次工具调用在回放里的样子。
  *
  * 与 `RunToolCall` 同源（两者都由 `segments.ts` 的 `scanSegment` 扫出来），
- * 只是这一侧多带了入参与结果字数——`memory_search ✓ 312 字`、`Inspect ✓ catalog`
+ * 只是这一侧多带了入参与结果字数——`Grep ✓ 312 字`、`Inspect ✓ catalog`
  * 这两栏没有它们就写不出来。
  */
 export interface ReplayToolCall {

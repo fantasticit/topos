@@ -35,7 +35,7 @@ function capabilityRow(id: string, packageName: string, title: string): Capabili
 
 const NOTES = '@fixture/plugin-notes';
 const SCHEDULE = '@fixture/plugin-schedule';
-const MEMORY = '@fixture/plugin-memory';
+const MEMORY = '@fixture/plugin-recall';
 const PIPELINE = '@fixture/plugin-pipeline';
 const STRANGER = '@fixture/plugin-stranger';
 

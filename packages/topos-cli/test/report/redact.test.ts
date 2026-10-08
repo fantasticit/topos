@@ -173,13 +173,13 @@ describe('会话事件的登记表', () => {
       9,
       {
         type: 'extension',
-        extType: 'topos-memory.recalled',
+        extType: 'acme-notes.recalled',
         payload: { note: `顺手带了 ${FAKE_CREDENTIAL}`, count: 3 },
       },
       redactor,
     );
 
-    expect(applied.value?.event['extType']).toBe('topos-memory.recalled');
+    expect(applied.value?.event['extType']).toBe('acme-notes.recalled');
     // 载荷仍在（否则一份现场里这条事实整个消失），但凭证原值被抹掉了。
     expect(String(applied.value?.event['payload'])).toContain('count');
     expect(String(applied.value?.event['payload'])).not.toContain(FAKE_CREDENTIAL);

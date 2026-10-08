@@ -231,7 +231,7 @@ describe('跳闸：工具贡献上下文的字段表', () => {
    *
    * 这条看着像废话，但它正是判据表里 `run` 那一行的内容：作用域句柄的同一性是有
    * 语义的——`run.signal`、`run.dispose`、以及按 `run.session` 做 `WeakMap` 缓存的
-   * 那几处（`@topos/plugin-memory` 的 `createMemoryStoreFor` 就是），换一个包装对象
+   * 那几处（插件里按运行缓存仓储的写法就是），换一个包装对象
    * 就全部失灵，而且一处都不会报错。
    */
   it('递的 run 与调用方手里那个是同一个对象', async () => {

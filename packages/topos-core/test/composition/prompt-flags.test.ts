@@ -23,7 +23,7 @@ describe('组合根：提示词装配标志', () => {
    *
    * 记忆此前根本不在这张表里：工具装上了、描述也写清楚了，而系统提示词从头到尾
    * 没提过"你有记忆"，于是"记住我叫小明"得到的是一次 `Write`——实测撞到的形态。
-   * 那条教训现在守在 `@topos/plugin-memory` 的 `MEMORY_PROMPT_FLAG` 上：能力块
+   * 那条教训现在守在记忆插件自己的提示词标志上：能力块
    * 搬走之后 `promptFlagsOf` 不再认识 `memory`，标志由插件经 `promptContext.flags` 递。
    *
    * **留在这里会变成一条恒假的用例**（`promptFlagsOf({memory:{}})` 里没有那个键），

@@ -235,7 +235,7 @@ export function deriveMessages(
  * 工作项视图各写了一遍同样的循环，两遍写的都是
  * `record.value.type === 'compaction.summary'`——那句话把两个互不相干的能力块
  * **钉死在第三个能力块的事件类型上**。压缩搬进 `@topos/plugin-context` 之后，
- * 记忆（`@topos/plugin-memory` 的 `inject.ts`）改问这个函数，两个插件包之间因此
+ * 做幂等注入的插件改问这个函数，插件包之间因此
  * 没有任何一条边。
  *
  * 判据的**真实形态**从来不是"有没有那种事件"，而是"投影里有没有一条 `replace`"——

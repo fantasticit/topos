@@ -101,7 +101,7 @@ const FULL_RUN = {
       seq: 4,
       text: '我先查一下已有的记忆、产物',
       toolCalls: [
-        { callId: 'c1', name: 'memory_search', seq: 4, outcome: 'ok', outputChars: 312 },
+        { callId: 'c1', name: 'Grep', seq: 4, outcome: 'ok', outputChars: 312 },
         { callId: 'c2', name: 'Glob', seq: 4, outcome: 'error', code: 'search-failed' },
         // 调了没结果：运行被掐在中途，或者进程崩了。**它必须看得见。**
         { callId: 'c3', name: 'Bash', seq: 4, input: { command: 'ls' } },
@@ -261,7 +261,7 @@ describe('诊断页的对话回放', () => {
       node.getAttribute('data-outcome'),
     ]);
     expect(outcomes).toEqual([
-      ['memory_search', 'ok'],
+      ['Grep', 'ok'],
       ['Glob', 'error'],
       ['Bash', 'pending'],
     ]);

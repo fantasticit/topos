@@ -30,7 +30,7 @@ document.body.style.background = 'hsl(var(--background))';
 const NOTES = '@fixture/plugin-notes';
 const SCHEDULE = '@fixture/plugin-schedule';
 const CHANNELS = '@fixture/plugin-channels';
-const MEMORY = '@fixture/plugin-memory';
+const MEMORY = '@fixture/plugin-recall';
 const PIPELINE = '@fixture/plugin-pipeline';
 const WORK = '@fixture/plugin-work';
 

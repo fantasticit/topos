@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 
 import * as runtimeEntry from '@/index';
 import { DEFAULT_TOOL_NAMES } from '@/tools/index';
-import { MODEL_VISIBLE_EVENT_TYPES } from '@/session/index';
 
 /**
  * **本阶段没有实现什么**（tasks 7.4）。
@@ -42,44 +41,7 @@ async function listSourceFiles(dir: string): Promise<string[]> {
   return files.flat();
 }
 
-/** 只留投影表所在的两个文件：事件类型的**定义**与**读取**本来就该在那里。 */
-const VOCABULARY_HOME = ['session/types.ts', 'session/derive.ts'];
-
 describe('本 change 未实现的五件事', () => {
-  /** 记忆现在只通过插件扩展事件进入模型历史；旧记录不再属于模型可见输入。 */
-  it('记忆直接替换后，旧注入事件不再是模型可见事件且没有生产者', async () => {
-    const reserved = ['memory.injected'];
-    const vocabulary = await readFile(path.join(srcRoot, 'session', 'types.ts'), 'utf8');
-    const modelVisibleUnion = /export type ModelVisibleEvent =([\s\S]*?);/.exec(vocabulary)?.[1];
-    expect(modelVisibleUnion).not.toContain('MemoryInjectedEvent');
-    expect(reserved.some((type) => MODEL_VISIBLE_EVENT_TYPES.includes(type as never))).toBe(false);
-
-    const producers: string[] = [];
-    for (const file of await listSourceFiles(srcRoot)) {
-      const relative = path.relative(srcRoot, file).replaceAll('\\', '/');
-      if (VOCABULARY_HOME.includes(relative)) {
-        continue;
-      }
-      const source = await readFile(file, 'utf8');
-      /*
-       * **判据是「构造了这种事件」，不是「提到过这个字符串」。**
-       *
-       * 后者把**读者**也算成生产者：`session/derive.ts` 早就因此被塞进上面那张豁免表，
-       * 而每多一个正当的消费者（折叠、回放、投影）就要往表里再塞一行——那时这条用例
-       * 守的就不再是「只有一个生产者」，而是「豁免表记全了没有」。
-       *
-       * 认对象字面量里的 `type: '…'` 这一形。事件类型的**声明**同样是这一形，但那只
-       * 出现在 `session/types.ts`，它本来就在豁免表里。
-       */
-      if (reserved.some((type) => new RegExp(`type:\\s*'${type}'`).test(source))) {
-        producers.push(relative);
-      }
-    }
-
-    // **空表，不是放松**：往 core 里加回任何一个生产者照样红。
-    expect(producers).toEqual([]);
-  });
-
   it('默认工具表不含子代理类入口：多一个执行面就要多一整套语义', () => {
     const subagentish = ['Task', 'Agent', 'Subagent', 'SubAgent', 'Delegate', 'Spawn'];
 

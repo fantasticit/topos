@@ -456,7 +456,7 @@ export { createBackgroundProcesses } from './tools/index.js';
 
 /*
  * **上下文管理（溢出 / 压缩 / 临近提醒）与分级记忆已经不在这里了**：
- * 它们住在 `@topos/plugin-context` 与 `@topos/plugin-memory`，各自经
+ * 它们住在 `@topos/plugin-context` 与记忆插件里，各自经
  * `@topos/core/extension` 把投影规则、拦截器与提示词节挂回来。宿主要装它们，
  * 引那两个包；core 的这个入口从此不认识"压缩"与"记忆"这两个词。
  */
