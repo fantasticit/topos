@@ -144,6 +144,7 @@ export type {
 export {
   AGENT_HOME_DIRNAME,
   AGENT_HOME_ENV_VAR,
+  CORE_RESERVED_DATA_DIR_NAMES,
   EVENT_SEGMENT_PREFIX,
   EVENT_SEGMENT_SUFFIX,
   SCOPE_ERROR_CODES,
@@ -151,6 +152,7 @@ export {
   ScopeError,
   WORKSPACE_MANIFEST_VERSION,
   WorkspaceBoundaryError,
+  assertDataDirName,
   assertSafePathSegment,
   assertSessionCwd,
   containsPath,
