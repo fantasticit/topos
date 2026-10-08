@@ -2398,3 +2398,10 @@ proposals.*/settings.update 经 surface session 落到 owner control」；A03/B0
 提示」；A04 → surface 失败态；M01 → 键盘焦点进出与减少动态效果；亮 / 暗、390px 各帧见上表。
 
 **未决（待裁决）**：①选 A 还是 B；②A 的组名「模型与能力」是否接受（备选「模型与资料」）；③A03 的一次性提示文案。
+
+**C2 落地记录（2026-10-08，与本初稿同片）**：C2-2 Memory 回放改产 `presented`——`tag`「参考记忆」、`title` 为
+「本轮参考了 N 条记忆」（降级时前置「记忆检索已降级，」）、文本块逐条为已采用记忆；App 诊断页与轨迹插件的
+`topos.memory.context` 特判删除。**偏差**：轨迹页空快照的摘要由「本轮没有可用记忆」变为与诊断页一致的「本轮参考了
+0 条记忆」（通用 `presented` 只有一份描述，两页取同一字段）。C2-5 只为 `memory_update/remove` 声明 `fields:['id']`；
+`memory_write/search` 的旧表键（`title`/`key`/`query`）从不在入参 schema 里、合法入参下从未出过摘要，故不声明，
+界面与现状逐字相同（若要为二者加 `text` 摘要，属可见变化，另走 UX）。

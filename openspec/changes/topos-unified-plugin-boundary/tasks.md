@@ -983,6 +983,13 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 10.10 C2 Memory（2.5–4 亿）。
   - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.10 就绪（两种放置对比，推荐方案 A）；**待用户裁决**，裁决前不开始
         设置页界面实现（C2-6 契约 / C2-7 迁 surface）。
+  - [x] C2-1 Core 记忆作用域表与 `memoryDir`/`paths.memory` 删除（原子提交）；C2-2 回放 `presented`「参考记忆」；
+        C2-5 工具摘要规格；C2-8 非设置部分（CLI `TOPOS_MEMORY`、Host/CLI/Core/App/UI 点名用例与注释）；
+        验收领域字节门禁 `memory-platform-domain-bytes`（含只许缩的待迁出名单，变异三处各精确红 1 条）；
+        acceptance 补声明 `@topos/plugin-memory`、`@topos/plugin-context` devDependency。
+  - [ ] C2-6 / C2-7 设置页迁 owner surface（等 S-MEMORY-01 裁决）；迁完清空门禁待迁出名单，台账行改「关闭」。
+  - 已知口子：`topos.memory.context` 仍是旧式 `<owner>.<name>` 扩展事件类型，未改为 `plugin.<pluginKey>.*`
+    （owner 停用后回放走 `other` 而非封存描述符第二级）；改名属事件契约变化，未在本片做。
 - [ ] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
 - [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
 - [ ] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
