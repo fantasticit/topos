@@ -2335,3 +2335,82 @@ interface ExtensionActivity {
    到达时消失。按此定稿；C4 实现时若不可行再回改本节。
 
 本节当前无仍未决问题。
+
+### 23.10 输入框工具条浮层扩展 UX 初稿（U13 / 硬切 C1 用量入口）
+
+> 编号说明：§23.1–§23.9 不动，本节在末尾顺延。G 文档 §1.2 把 U13（composer addon `popover` 布局 + 上报）留给 C1。
+
+C1 要把输入框里的上下文用量入口（工具条右侧的圆环 + 点开的用量浮层）从 App 搬给 Context owner。现有通用
+`composer-addon` 槽只有一种画法——输入框**上方独立一行**的 inline iframe（桌面宠物即如此），把圆环挪过去等于改了入口
+位置，而浮层也会被困在一行高的 iframe 里。因此本节新增一种**通用**画法，屏幕 **S-APP-09**，**UX 初稿 v1，2026-10-08，
+状态：初稿（未经用户确认，不得写成「已确认」）**。设计源 `assets/composer-popover-addon-v1.html`（`<link>` 引真实
+`tokens.css`，零颜色字面量），PNG 由 `assets/render-composer-popover-addon.mjs` 经 Playwright 无头 Chromium 真渲染；
+内容均为示例数据。
+
+**通用原语（U13，最小形状）**——平台不认识「上下文」，只认下面两样：
+
+1. manifest：`slot: 'composer-addon'` 的 surface 可声明 `layout: 'popover'`（`popover` 只对这个槽合法，其它槽声明即整份
+   清单拒收）。App 在**工具条右侧、模型选择之前**（即现状圆环的位置）画一枚通用触发钮，标题取 surface `title`；
+   点开后在平台浮层里装这个 surface 的 iframe。同一时刻可有多个插件声明，按插件目录顺序并排。
+2. 上报：沿用 G5 的 `surface.report`（不新立 `surface.badge`），增两个可选字段——`progress`（0–1 的有限数，平台据此把
+   触发钮画成圆环；缺席时画 surface `icon`）与 `label`（≤ 60 字，触发钮的读屏名；缺席时用 `title`）。越界即整条上报拒收。
+   **iframe 常驻**（浮层关着时隐藏而不卸载），否则关着的时候没人上报、圆环恒为 0——这正是现状修过的那个缺陷
+   （`ContextUsagePopover` 注释里「关着也要有数」）。
+3. 会话：iframe 经既有 `conversation.current`（`sessionId` / `phase`）知道当前会话与相位，经既有 `control.call` 调本插件的
+   control；**何时重算由插件决定**（Context 沿用现状判据：只在「忙 / 停」两态翻转与换会话时重算，点开浮层时补一次）。
+   换会话时插件丢弃迟到的旧响应。平台不新增推送通道。
+
+现状基线（2026-10-08，基于 `5026ce78d`；真实 `ContextUsagePopover` 组件经临时夹具点开后截取）：
+
+![S-APP-09 现状：用量浮层（亮）](assets/ux-composer-popover-addon-v1-baseline-wide-light.png)
+![S-APP-09 现状：用量浮层（暗）](assets/ux-composer-popover-addon-v1-baseline-wide-dark.png)
+![S-APP-09 现状：用量浮层 390px（亮）](assets/ux-composer-popover-addon-v1-baseline-narrow-light.png)
+
+设计 v1：
+
+![S-APP-09a 常态触发钮（亮）](assets/ux-composer-popover-addon-v1-closed-light.png)
+![S-APP-09a 常态触发钮（暗）](assets/ux-composer-popover-addon-v1-closed-dark.png)
+![S-APP-09b 点开：平台浮层 + 插件正文（亮）](assets/ux-composer-popover-addon-v1-open-light.png)
+![S-APP-09b 点开：平台浮层 + 插件正文（暗）](assets/ux-composer-popover-addon-v1-open-dark.png)
+![S-APP-09c 四种非常态（亮）](assets/ux-composer-popover-addon-v1-states-light.png)
+![S-APP-09c 四种非常态（暗）](assets/ux-composer-popover-addon-v1-states-dark.png)
+![S-APP-09d 插件停用（亮）](assets/ux-composer-popover-addon-v1-absent-light.png)
+![S-APP-09d 插件停用（暗）](assets/ux-composer-popover-addon-v1-absent-dark.png)
+![S-APP-09e 运动三帧（亮）](assets/ux-composer-popover-addon-v1-motion-light.png)
+![S-APP-09e 运动三帧（暗）](assets/ux-composer-popover-addon-v1-motion-dark.png)
+![S-APP-09b 窄窗口 390px（亮）](assets/ux-composer-popover-addon-v1-narrow-light.png)
+![S-APP-09b 窄窗口 390px（暗）](assets/ux-composer-popover-addon-v1-narrow-dark.png)
+
+交互约定：
+
+- **入口**：触发钮在插件 active、后台已连上、当前有会话时出现；任一条件不满足即整枚不出、不占位（S-APP-09d）。
+  外部会话或已选收件人时与现状一样随原生控件组一起隐藏。
+- **主流程**：点触发钮 → 平台浮层在钮上方右对齐弹出（`topRight`），标题行（surface `title` + 关闭钮）归平台，正文是插件
+  iframe，高度随插件经 `surface.report.height` 上报（G5 既有通道），宽 `min(340px, 100vw - 36px)`（与现状同）。
+- **关闭与返回**：关闭钮、Esc、点浮层外、再点触发钮均关闭；关闭后焦点回到触发钮。插件在浮层打开时被停用：浮层随即关闭、
+  触发钮消失，焦点回到输入框。
+- **状态**（S-APP-09c）：界面未连上 →「正在载入插件界面…」；界面打不开 →「插件界面未能打开。请返回插件页检查状态后
+  重试。」（两句均为平台既有说法）；插件自己的「正在计算上下文用量…」「暂时无法读取上下文用量，请稍后重试。」与现状逐字
+  相同。换会话时圆环先回到未上报态（画图标或空环），新数到达后再画，不拿上一条会话的数冒充。
+- **运动**（S-APP-09e）：圆环进度 180ms 缓出（与现状同）；减少动态效果时直接落到终值。浮层开合沿用平台浮层既有动效。
+- **键盘**：触发钮可 Tab 聚焦、Enter/Space 打开；读屏名取 `label`（Context 上报「查看上下文用量，已使用 62.5%」，与现状同）。
+
+可见变化（相对现状）：关闭钮从插件正文挪到平台标题行（位置重合）；浮层正文改在 iframe 里渲染（像素层面与现状逐项对照，
+差异记入实现验收）；新增两种平台态（载入中 / 打不开）；插件停用时入口消失（现状是入口仍在、点开报错）。
+
+验收映射：
+
+| 场景                       | 屏幕      | 亮/暗 | 宽/窄    | 证据与键盘                                                        |
+| -------------------------- | --------- | ----- | -------- | ----------------------------------------------------------------- |
+| 常态触发钮位置与圆环       | S-APP-09a | 亮/暗 | 1440     | 与现状同位；`progress` 缺席画图标；读屏名取 `label`               |
+| 点开与正文                 | S-APP-09b | 亮/暗 | 1440/390 | 正文与现状基线逐项对照；Esc/点外/再点关闭，焦点回触发钮           |
+| 平台两态与插件两态         | S-APP-09c | 亮/暗 | 宽       | 平台态由用例断言状态属性；插件态文案与现状同                      |
+| 插件停用 / 未连上 / 无会话 | S-APP-09d | 亮/暗 | 宽       | 不出钮、不占位、无 control 调用；打开中被停用即关闭               |
+| 运动与减少动态效果         | S-APP-09e | 亮/暗 | —        | 180ms 缓出；减少动态效果即时                                      |
+| 换会话与迟到响应           | —（行为） | —     | —        | 旧会话响应被丢弃；新会话 control 参数带正确 owner / 工作区 / 会话 |
+
+未决问题（实现时按缺省落地，用户确认前不视为已确认）：
+
+1. 同一工具条上多个插件的 `popover` 触发钮是否需要上限（缺省：不设上限，按目录顺序并排；窄窗口随工具条换行）。
+2. `progress` 圆环是否需要按阈值变色（缺省：不变色，与现状同；状态判据不只靠颜色）。
+3. 平台标题行是否显示插件名（缺省：只显示 surface `title`，与现状同；内部标识不外露）。

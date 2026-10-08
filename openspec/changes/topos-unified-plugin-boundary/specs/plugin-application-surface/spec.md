@@ -307,6 +307,20 @@ SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` �
 - **AND** 停用插件的活动行 SHALL 被移除并在本次打开期间以一行说明给出「管理插件」；转录中的卡片 SHALL 保留且停止旋转
 - **AND** 亮色、暗色、1440px、390px、键盘焦点、长文本与减少动态效果 SHALL 分别对照验证
 
+#### Scenario: 输入框工具条浮层扩展的新增可见态
+
+- **GIVEN** 插件声明 `slot: 'composer-addon'`、`layout: 'popover'` 的 surface（design §23.10，屏幕 S-APP-09，UX 初稿 v1，
+  2026-10-08，状态：初稿；设计源 `assets/composer-popover-addon-v1.html`）
+- **WHEN** 插件 active、后台已连上且当前有会话
+- **THEN** App SHALL 在输入框工具条右侧（模型选择之前）画一枚通用触发钮：有 `surface.report.progress` 时画成圆环、否则画
+  surface 图标，读屏名取 `surface.report.label` 或 surface 标题
+- **AND** 点开后 App SHALL 在平台浮层里装该 surface 的常驻 iframe（关着时隐藏而不卸载），标题行与关闭钮归平台，
+  Esc / 点外 / 再点触发钮关闭且焦点回到触发钮
+- **AND** 插件停用、后台未连上或无会话时 SHALL NOT 画触发钮、SHALL NOT 发起任何 control 调用；打开中被停用即关闭浮层
+- **AND** `popover` 布局只对 `composer-addon` 槽合法，`progress` 越出 0–1 或 `label` 超过 60 字的上报整条拒收
+
+![S-APP-09b 点开（亮）](../../assets/ux-composer-popover-addon-v1-open-light.png)
+
 #### Scenario: 消息通道 surface 行为等价迁移
 
 - **GIVEN** `S-CHANNEL-01` 已先于消息通道界面代码提交
