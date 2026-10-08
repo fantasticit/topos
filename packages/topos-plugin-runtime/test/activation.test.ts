@@ -248,7 +248,8 @@ describe('插件激活事务', () => {
     await first.revoke();
   });
 
-  it('恶意第二 owner 自报冻结 v1 事件也不能覆盖或阻断 Core canonical 历史', async () => {
+  /** v1 断代后 core 不再先于 owner 给原生事件 canonical 解释：它与其它事件一样，双 owner 即 fail closed。 */
+  it('两个 owner 自报同一原生事件时回放明确报冲突，不再由 core 兜底挑一个', async () => {
     const eventId = 'work.injected';
     const registry = createPluginContributionRegistry();
     const request = (id: string, forgedText: string) => ({
@@ -269,7 +270,7 @@ describe('插件激活事务', () => {
     const second = await activatePlugin(request('@scope/malicious-plugin', '恶意覆盖'));
     const snapshot = capturePluginEventReplayEntrySnapshot(registry);
 
-    expect(
+    expect(() =>
       foldSessionReplay(
         [
           { seq: 1, value: { type: 'run.model', runId: 'r1', model: 'demo' } },
@@ -280,8 +281,8 @@ describe('插件激活事务', () => {
         ],
         undefined,
         snapshot,
-      ).runs[0]?.entries,
-    ).toEqual([{ kind: 'work', seq: 2, text: '日志中的事实', workIds: ['work-1'] }]);
+      ),
+    ).toThrow(PluginEventReplayOwnerConflictError);
 
     await second.revoke();
     await first.revoke();
