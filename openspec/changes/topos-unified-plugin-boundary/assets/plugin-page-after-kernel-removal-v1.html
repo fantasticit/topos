@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>插件页初稿 S-PLUGIN-A2</title>
+    <!--
+      S-PLUGIN-A2 · v1 · 2026-10-07 · UX 初稿（未确认）
+      切片 A2（tasks §10.2）：删除旧管理面后「插件」页签只剩「已安装插件」与「内置插件」两组；
+      未生效的斜杠命令挂进提供它的那张插件卡。
+
+      配色只取真实的 tokens.css（零颜色字面量）。暗色档由 :root[data-scheme='dark'] 承担，
+      与产品同一个开关，不在亮色页里画一块假暗色区。
+
+      用法（无头 Chrome 截图）：
+        plugin-page-after-kernel-removal-v1.html?frame=empty|rejected|compare&theme=light|dark
+      示例数据全部虚构，不含真实插件标识、路径或凭据。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      (function () {
+        var q = new URLSearchParams(location.search);
+        var root = document.documentElement;
+        root.dataset.scheme = q.get('theme') === 'dark' ? 'dark' : 'light';
+        root.dataset.frame = q.get('frame') || 'rejected';
+        if (q.get('width') === 'narrow') root.dataset.width = 'narrow';
+      })();
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      p,
+      h1,
+      h2,
+      ul {
+        margin: 0;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+
+      /* ── 图注带：屏幕编号 / 版本 / 状态。不属于界面本身。 ── */
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px 16px;
+        padding: 14px var(--space-page-inline);
+        border-bottom: 1px dashed hsl(var(--border));
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.6);
+      }
+      .meta strong {
+        color: hsl(var(--foreground));
+        font-size: var(--fs-sm);
+      }
+      .meta .draft {
+        padding: 1px 8px;
+        border: 1px solid hsl(var(--tone-amber) / 0.6);
+        border-radius: var(--radius-pill);
+        color: hsl(var(--tone-amber));
+      }
+
+      /* ── 页面：标题 + 页签线 + 单列栈（行距 --space-tab-body） ── */
+      .page {
+        padding: 28px var(--space-page-inline) 40px;
+        background: hsl(var(--workspace-surface));
+        min-height: 100vh;
+      }
+      .title {
+        font-size: var(--fs-2xl);
+        font-weight: 640;
+        letter-spacing: -0.022em;
+        line-height: 1.3;
+        margin-bottom: 14px;
+      }
+      .tabs {
+        display: flex;
+        gap: 24px;
+        border-bottom: 1px solid hsl(var(--border));
+        margin-bottom: var(--space-tab-body);
+      }
+      .tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 0 10px;
+        font-size: var(--fs-sm);
+        border-bottom: 2px solid hsl(var(--foreground));
+        margin-bottom: -1px;
+        font-weight: 600;
+      }
+      .tabBody {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-tab-body);
+      }
+      .group {
+        display: grid;
+        gap: var(--space-tab-body);
+      }
+      .groupHead {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        min-height: calc(var(--space-tab-body) * 2);
+      }
+      .groupHead svg {
+        color: hsl(var(--foreground) / 0.55);
+      }
+      .groupHead strong {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+      .groupHead span {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.5);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        align-items: start;
+        gap: 16px;
+      }
+
+      /* ── 卡片（对应 antd Card：card 底、主边框、radius-card、16px 内边距） ── */
+      .card {
+        display: grid;
+        gap: var(--card-section-gap);
+        padding: 16px;
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+      }
+      .heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .heading strong {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+      .heading .state {
+        flex-shrink: 0;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.56);
+      }
+      .card > p {
+        min-height: 40px;
+        font-size: var(--fs-xs);
+        line-height: 1.6;
+        color: hsl(var(--foreground) / 0.64);
+      }
+      .btn {
+        justify-self: end;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 10px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+        font: inherit;
+        font-size: var(--fs-xs);
+      }
+      .btn.primary {
+        background: hsl(var(--foreground));
+        color: hsl(var(--card));
+        border-color: hsl(var(--foreground));
+      }
+      .btn.danger {
+        color: hsl(var(--danger));
+        border-color: hsl(var(--danger) / 0.5);
+      }
+      .btn.focus {
+        outline: 2px solid hsl(var(--tone-blue));
+        outline-offset: 2px;
+      }
+
+      /* ── 新增：卡内「未生效的命令」段 ── */
+      .rejects {
+        display: grid;
+        gap: 8px;
+        padding-top: var(--card-section-gap);
+        border-top: 1px solid hsl(var(--border));
+      }
+      .rejectsHead {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+      }
+      .rejectsHead svg {
+        flex-shrink: 0;
+        color: hsl(var(--tone-amber));
+      }
+      .rejectsHead .count {
+        font-weight: 400;
+        color: hsl(var(--foreground) / 0.56);
+      }
+      .rejects ul {
+        display: grid;
+        gap: 10px;
+      }
+      .rejects li {
+        display: grid;
+        gap: 2px;
+        padding-left: 20px;
+      }
+      .rejects code {
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        overflow-wrap: anywhere;
+      }
+      .rejects li p {
+        font-size: var(--fs-2xs);
+        line-height: 1.6;
+        color: hsl(var(--foreground) / 0.64);
+      }
+      .orphan {
+        border-style: dashed;
+      }
+
+      /* ── 旧组（仅在对照图「修改前」出现） ── */
+      .removed {
+        position: relative;
+        border-radius: var(--radius-card);
+        outline: 2px dashed hsl(var(--danger) / 0.7);
+        outline-offset: 6px;
+      }
+      .kernelHead svg {
+        color: hsl(var(--tone-amber));
+      }
+      .facts {
+        display: grid;
+        gap: 4px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.64);
+      }
+      .facts b {
+        font-weight: 500;
+        color: hsl(var(--foreground) / 0.8);
+        margin-right: 8px;
+      }
+      .mono {
+        font-family: var(--font-mono);
+      }
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      .broken {
+        display: grid;
+        gap: 4px;
+        padding: 12px 14px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.64);
+      }
+      .added {
+        outline: 2px solid hsl(var(--tone-green) / 0.75);
+        outline-offset: 4px;
+        border-radius: var(--radius-chip);
+      }
+
+      /* ── 对照图版式 ── */
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0;
+      }
+      .compare > section {
+        padding: 24px 32px 40px;
+        border-right: 1px dashed hsl(var(--border));
+        background: hsl(var(--workspace-surface));
+      }
+      .compare > section:last-child {
+        border-right: 0;
+      }
+      .compare .grid {
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      }
+      .side {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 16px;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+      .note {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        border-radius: var(--radius-pill);
+        font-size: var(--fs-2xs);
+        font-weight: 700;
+        color: hsl(var(--card));
+        background: hsl(var(--danger));
+        flex-shrink: 0;
+      }
+      .note.add {
+        background: hsl(var(--tone-green));
+      }
+      .legend {
+        display: grid;
+        gap: 6px;
+        padding: 16px var(--space-page-inline) 24px;
+        font-size: var(--fs-xs);
+        color: hsl(var(--foreground) / 0.8);
+        border-top: 1px dashed hsl(var(--border));
+        background: hsl(var(--background));
+      }
+      .legend div {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+      }
+      .pin {
+        position: absolute;
+        top: -14px;
+        right: -10px;
+      }
+      .rel {
+        position: relative;
+      }
+
+      /*
+       * 窄窗口档：无头 Chrome 的最小视口宽于 390px，因此把文档本身钉在 390px，
+       * 并取产品在 760px 以下那一档的页边距（tokens.css 同值）。
+       */
+      :root[data-width='narrow'],
+      :root[data-width='narrow'] body {
+        width: 390px;
+        overflow-x: hidden;
+        --space-page-inline: 16px;
+      }
+
+      /* 帧切换：不属于本帧的元素整块移除，不改变其余元素自己的 display。 */
+      :root[data-frame='empty'] [data-show]:not([data-show~='empty']),
+      :root[data-frame='rejected'] [data-show]:not([data-show~='rejected']),
+      :root[data-frame='compare'] [data-show]:not([data-show~='compare']) {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="puzzle" viewBox="0 0 256 256">
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="16"
+          stroke-linejoin="round"
+          d="M64 216a8 8 0 0 1-8-8v-42.7a36 36 0 1 1 0-58.6V64a8 8 0 0 1 8-8h46.7a36 36 0 1 1 58.6 0H216a8 8 0 0 1 8 8v42.7a36 36 0 1 0 0 58.6V208a8 8 0 0 1-8 8Z"
+        />
+      </symbol>
+      <symbol id="warn" viewBox="0 0 256 256">
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="18"
+          stroke-linejoin="round"
+          d="M128 32 20 216h216Z"
+        />
+        <path stroke="currentColor" stroke-width="18" stroke-linecap="round" d="M128 104v48" />
+        <circle cx="128" cy="184" r="12" fill="currentColor" />
+      </symbol>
+      <symbol id="shield" viewBox="0 0 256 256">
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="16"
+          stroke-linejoin="round"
+          d="M40 56h176v56c0 84-88 104-88 104S40 196 40 112Z"
+        />
+        <path stroke="currentColor" stroke-width="16" stroke-linecap="round" d="M128 96v40" />
+      </symbol>
+      <symbol id="sliders" viewBox="0 0 256 256">
+        <path
+          stroke="currentColor"
+          stroke-width="16"
+          stroke-linecap="round"
+          d="M64 40v176M128 40v176M192 40v176"
+        />
+        <circle cx="64" cy="168" r="18" style="fill: hsl(var(--card))" stroke="currentColor" stroke-width="16" />
+        <circle cx="128" cy="88" r="18" style="fill: hsl(var(--card))" stroke="currentColor" stroke-width="16" />
+        <circle cx="192" cy="144" r="18" style="fill: hsl(var(--card))" stroke="currentColor" stroke-width="16" />
+      </symbol>
+    </svg>
+
+    <!-- 图注带 -->
+    <div class="meta">
+      <strong>S-PLUGIN-A2</strong>
+      <span data-show="empty">S-PLUGIN-A2-01 · 无未生效命令（缺省态）</span>
+      <span data-show="rejected">S-PLUGIN-A2-02 · 有未生效命令</span>
+      <span data-show="compare">S-PLUGIN-A2-03 · 修改前后局部对照</span>
+      <span>v1 · 2026-10-07</span>
+      <span class="draft">UX 初稿 · 未确认</span>
+      <span>设计源 assets/plugin-page-after-kernel-removal-v1.html · 示例数据为虚构 · 「内置插件」组为示意，本切片不改</span>
+    </div>
+
+    <!-- ════════ S-PLUGIN-A2-01 / -02：修改后的「插件」页签 ════════ -->
+    <main class="page" data-show="empty rejected">
+      <h1 class="title">插件</h1>
+      <nav class="tabs" aria-label="插件页签">
+        <span class="tab"><svg width="14" height="14"><use href="#puzzle" /></svg>插件</span>
+      </nav>
+      <div class="tabBody">
+        <section class="group" aria-labelledby="g-catalog">
+          <header class="groupHead">
+            <svg width="14" height="14" aria-hidden="true"><use href="#puzzle" /></svg>
+            <strong id="g-catalog">已安装插件</strong>
+            <span>由插件目录提供，无需应用内注册</span>
+          </header>
+          <div class="grid">
+            <article class="card">
+              <div class="heading"><strong>知识库</strong><span class="state">可用</span></div>
+              <p>在工作区中维护由模型整理、供您阅读的资料页，并提供检索与摘要命令。</p>
+              <section class="rejects" data-show="rejected" aria-labelledby="r-wiki">
+                <div class="rejectsHead">
+                  <svg width="14" height="14" aria-hidden="true"><use href="#warn" /></svg>
+                  <span id="r-wiki">未生效的命令</span><span class="count">2 条</span>
+                </div>
+                <ul>
+                  <li>
+                    <code>/search</code>
+                    <p>
+                      插件「知识库」提供的命令「/search」未启用：该名称已由另一项启用的功能保留，系统无法可靠判断应当执行哪一项。请停用占用该名称的功能，或联系该插件的提供方更换命令名称，之后此命令即可生效。
+                    </p>
+                  </li>
+                  <li>
+                    <code>/summary</code>
+                    <p>
+                      命令「/summary」未启用：插件「知识库」、「定时任务」都提供了同名命令，无法确定应当执行哪一个。请停用其中一个插件，另一个插件提供的该命令即可生效。
+                    </p>
+                  </li>
+                </ul>
+              </section>
+              <button class="btn" type="button">
+                <svg width="14" height="14" aria-hidden="true"><use href="#sliders" /></svg>打开设置
+              </button>
+            </article>
+            <article class="card">
+              <div class="heading"><strong>定时任务</strong><span class="state">可用</span></div>
+              <p>按计划在指定工作区中自动执行任务，并保留每一次运行的记录。</p>
+              <section class="rejects" data-show="rejected" aria-labelledby="r-auto">
+                <div class="rejectsHead">
+                  <svg width="14" height="14" aria-hidden="true"><use href="#warn" /></svg>
+                  <span id="r-auto">未生效的命令</span><span class="count">1 条</span>
+                </div>
+                <ul>
+                  <li>
+                    <code>/summary</code>
+                    <p>
+                      命令「/summary」未启用：插件「知识库」、「定时任务」都提供了同名命令，无法确定应当执行哪一个。请停用其中一个插件，另一个插件提供的该命令即可生效。
+                    </p>
+                  </li>
+                </ul>
+              </section>
+              <button class="btn focus" type="button">
+                <svg width="14" height="14" aria-hidden="true"><use href="#sliders" /></svg>打开设置
+              </button>
+            </article>
+            <article class="card">
+              <div class="heading"><strong>消息通道</strong><span class="state">已停用</span></div>
+              <p>把企业即时通讯中的对话接入固定任务会话。</p>
+            </article>
+            <article class="card orphan" data-show="rejected" aria-labelledby="r-orphan">
+              <div class="heading"><strong id="r-orphan">未归属的命令</strong></div>
+              <p>以下命令的提供方未出现在当前插件目录中，因此无法归入某一张插件卡。</p>
+              <section class="rejects">
+                <div class="rejectsHead">
+                  <svg width="14" height="14" aria-hidden="true"><use href="#warn" /></svg>
+                  <span>未生效的命令</span><span class="count">1 条</span>
+                </div>
+                <ul>
+                  <li>
+                    <code>/export-report-with-a-deliberately-long-command-name</code>
+                    <p>
+                      插件「报表导出」提供的第 2 条命令未启用：命令说明不能为空。请联系该插件的提供方修正后重新安装。
+                    </p>
+                  </li>
+                </ul>
+              </section>
+            </article>
+          </div>
+        </section>
+
+        <section class="group" aria-labelledby="g-builtin">
+          <header class="groupHead">
+            <svg width="14" height="14" aria-hidden="true"><use href="#puzzle" /></svg>
+            <strong id="g-builtin">内置插件</strong>
+            <span>随 小搭 一同发布，缺省全部启用；多数更改在下一次运行时生效</span>
+          </header>
+          <div class="grid">
+            <article class="card">
+              <div class="heading"><strong>工作项</strong><span class="state">已启用</span></div>
+              <p>记录清单、后台作业与跨会话任务的执行进度。</p>
+            </article>
+            <article class="card">
+              <div class="heading"><strong>子代理</strong><span class="state">已启用</span></div>
+              <p>允许主 Agent 把一部分任务交给独立上下文中的子代理执行。</p>
+            </article>
+            <article class="card">
+              <div class="heading"><strong>团队</strong><span class="state">已启用</span></div>
+              <p>让 Agent 小队中的成员协同工作。依赖「工作项」与「子代理」。</p>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ════════ S-PLUGIN-A2-03：修改前后对照 ════════ -->
+    <div class="compare" data-show="compare">
+      <section aria-label="修改前">
+        <div class="side">修改前（现状）</div>
+        <div class="tabBody">
+          <section class="group removed rel">
+            <span class="note pin">1</span>
+            <header class="groupHead kernelHead">
+              <svg width="14" height="14" aria-hidden="true"><use href="#shield" /></svg>
+              <strong>内核级插件</strong>
+              <span>与运行时同进程、同权限，不受沙箱约束；唯一的控制点是这一次人工批准</span>
+            </header>
+            <div class="grid">
+              <article class="card rel">
+                <span class="note pin">2</span>
+                <div class="heading"><strong class="mono">sample-plugin</strong></div>
+                <div class="facts">
+                  <div><b>来源目录</b><span class="mono">…/plugins/sample-plugin</span></div>
+                  <div><b>内容摘要</b><span class="mono">sha256:0f3a…</span></div>
+                  <div><b>工具</b>无　<b>命令</b>report</div>
+                </div>
+                <div class="actions">
+                  <span class="btn primary">批准并加载</span><span class="btn">停用</span
+                  ><span class="btn danger">删除</span>
+                </div>
+              </article>
+              <div class="broken rel">
+                <span class="note pin">3</span>
+                <code class="mono">/summary</code>
+                <span>命令「/summary」未启用：……请停用其中一个插件，另一个插件提供的该命令即可生效。</span>
+              </div>
+            </div>
+          </section>
+          <section class="group">
+            <header class="groupHead">
+              <svg width="14" height="14" aria-hidden="true"><use href="#puzzle" /></svg>
+              <strong>已安装插件</strong><span>由插件目录提供，无需应用内注册</span>
+            </header>
+            <div class="grid">
+              <article class="card">
+                <div class="heading"><strong>知识库</strong><span class="state">可用</span></div>
+                <p>在工作区中维护由模型整理、供您阅读的资料页。</p>
+                <span class="btn">打开设置</span>
+              </article>
+            </div>
+          </section>
+          <section class="group">
+            <header class="groupHead">
+              <svg width="14" height="14" aria-hidden="true"><use href="#puzzle" /></svg>
+              <strong>内置插件</strong><span>随 小搭 一同发布，缺省全部启用</span>
+            </header>
+          </section>
+        </div>
+      </section>
+      <section aria-label="修改后">
+        <div class="side">修改后（本初稿）</div>
+        <div class="tabBody">
+          <section class="group">
+            <header class="groupHead">
+              <svg width="14" height="14" aria-hidden="true"><use href="#puzzle" /></svg>
+              <strong>已安装插件</strong><span>由插件目录提供，无需应用内注册</span>
+            </header>
+            <div class="grid">
+              <article class="card">
+                <div class="heading"><strong>知识库</strong><span class="state">可用</span></div>
+                <p>在工作区中维护由模型整理、供您阅读的资料页。</p>
+                <section class="rejects added rel">
+                  <span class="note add pin">4</span>
+                  <div class="rejectsHead">
+                    <svg width="14" height="14" aria-hidden="true"><use href="#warn" /></svg>
+                    <span>未生效的命令</span><span class="count">1 条</span>
+                  </div>
+                  <ul>
+                    <li>
+                      <code>/summary</code>
+                      <p>命令「/summary」未启用：……请停用其中一个插件，另一个插件提供的该命令即可生效。</p>
+                    </li>
+                  </ul>
+                </section>
+                <span class="btn">打开设置</span>
+              </article>
+              <article class="card orphan added rel">
+                <span class="note add pin">5</span>
+                <div class="heading"><strong>未归属的命令</strong></div>
+                <p>提供方未出现在当前插件目录中的命令落在组尾这一张卡里。</p>
+              </article>
+            </div>
+          </section>
+          <section class="group">
+            <header class="groupHead">
+              <svg width="14" height="14" aria-hidden="true"><use href="#puzzle" /></svg>
+              <strong>内置插件</strong><span>随 小搭 一同发布，缺省全部启用</span>
+            </header>
+          </section>
+        </div>
+      </section>
+    </div>
+    <div class="legend" data-show="compare">
+      <div><span class="note">1</span>整组删除：组头、警示图标与说明。§23.2 之后只剩随应用发布的插件，没有需要人工批准的来源。</div>
+      <div><span class="note">2</span>删除：批准并加载 / 停用 / 删除三个动作及其二次确认、「需要重新启动」结果条、无法读取的插件卡。</div>
+      <div><span class="note">3</span>迁出：未生效的命令不再以散卡挂在旧组里（旧组一旦为空，它们会随整组一起消失）。</div>
+      <div><span class="note add">4</span>新增：提供方插件卡内的「未生效的命令」段；缺省态（全部生效）不出现任何标记。</div>
+      <div><span class="note add">5</span>新增：提供方不在当前目录中的命令落在「已安装插件」组尾的一张虚线卡里，不丢弃。</div>
+    </div>
+  </body>
+</html>

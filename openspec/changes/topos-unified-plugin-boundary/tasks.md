@@ -851,6 +851,14 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
       生产入口，斜杠命令改为 `plugin.commands`（2.5–4.5 亿）。
 - [ ] 10.2 A2 App 删除旧管理面与同 realm loader，斜杠命令切新来源并在目录/开关变更后重拉；先出
       UX 初稿（2–3.3 亿）。与 A1 同日合并。
+  - [x] 10.2.1 UX 初稿与 spec 已就绪（2026-10-07，**初稿，未经用户确认**）：design §23.5 `S-PLUGIN-A2-01/02/02N/03`，
+        图片 `assets/ux-plugin-page-a2-v1-*.png`，设计源 `assets/plugin-page-after-kernel-removal-v1.html`；
+        `specs/plugin-application-surface/spec.md` 已引用并加验收场景。
+  - [ ] 10.2.2 未决问题待裁决（详见 design §23.5「未决问题」）：①理由文案嵌插件标识；②「修正后重新安装」
+        已不可执行；③只在「内置插件」组有卡的提供方落到哪里；④撞名理由两卡各显示一次；⑤命令表读取失败静默；
+        ⑥规则里「能力」组名与界面「内置插件」不符；⑦目录组组头说明措辞。
+  - [ ] 10.2.3 界面实现（Red→Green→Refactor→Wire），在 10.2.1 的提交之后。
+  - [ ] 10.2.4 对照验收：亮/暗、1440px/390px、键盘焦点，截图标「实现验收」并记录与初稿的偏差。
 - [ ] 10.3 A3 Core 删除旧 parser/trust/loader/discovery/registrar 与旧导出；`plugin/types.ts` 瘦身，
       `pluginPromptFlag` 与专家贡献类型迁出（1–1.8 亿）。
 - [ ] 10.4 A4 删除 plugin-runtime installed 管线（0.5–1 亿）。
