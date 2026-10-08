@@ -99,16 +99,14 @@ describe('scope/home 目录布局', () => {
     });
   });
 
-  it('会话层：分片事件日志、span 与 spill', () => {
+  it('会话层：分片事件日志与 span', () => {
     const session = layout.session('u1', 'w1', 's1');
     const dir = path.join(root, 'users', 'u1', 'workspaces', 'w1', 'sessions-v2', 's1');
 
     expect(session.dir).toBe(dir);
     expect(session.spans).toBe(path.join(dir, 'spans.jsonl'));
-    expect(session.spillDir).toBe(path.join(dir, 'spill'));
     expect(session.eventsSegment(0)).toBe(path.join(dir, 'events-00000.jsonl'));
     expect(session.eventsSegment(12)).toBe(path.join(dir, 'events-00012.jsonl'));
-    expect(session.spillFile('call-7')).toBe(path.join(dir, 'spill', 'call-7.txt'));
   });
 
   it('分片序号按五位补零，溢出时不截断', () => {
@@ -140,12 +138,6 @@ describe('scope/home 目录布局', () => {
     expect(() => layout.user(bad)).toThrow(/userId/);
     expect(() => layout.workspace('u1', bad)).toThrow(/workspaceId/);
     expect(() => layout.session('u1', 'w1', bad)).toThrow(/sessionId/);
-  });
-
-  it('spill 文件名同样校验，callId 不得穿越目录', () => {
-    const session = layout.session('u1', 'w1', 's1');
-
-    expect(() => session.spillFile('../../etc/passwd')).toThrow(/callId/);
   });
 
   it('根路径与 users / plugins 两个顶层目录', () => {

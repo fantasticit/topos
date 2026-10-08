@@ -34,7 +34,7 @@ export interface UsageSettings {
   readonly window: number | undefined;
 }
 
-export interface ContextUsage {
+export interface WindowUsage {
   /** 这一场对话读进去的 token 合计。**口径未声明时缺省**。 */
   readonly used: number | undefined;
   readonly inputTokens: number;
@@ -61,7 +61,7 @@ function usedTokensOf(usage: RunSummary, scope: UsageScope | undefined): number 
   return scope === 'cache-included' ? usage.inputTokens : undefined;
 }
 
-export function contextUsage(usage: RunSummary, settings: UsageSettings): ContextUsage {
+export function windowUsage(usage: RunSummary, settings: UsageSettings): WindowUsage {
   const used = usedTokensOf(usage, settings.scope);
   const window = settings.window;
   const occupied = usage.peakInputTokens;
@@ -91,7 +91,7 @@ export function groupDigits(value: number): string {
  *  - 只有口径 → `12,345 token`（累计，**没有百分比**）
  *  - 连口径都没有 → `入 12,345 · 缓存读 98,765（口径未声明）`
  */
-export function formatContextUsage(usage: ContextUsage): string {
+export function formatWindowUsage(usage: WindowUsage): string {
   if (usage.used === undefined) {
     return (
       `入 ${groupDigits(usage.inputTokens)} · 缓存读 ${groupDigits(usage.cacheReadTokens)}` +
