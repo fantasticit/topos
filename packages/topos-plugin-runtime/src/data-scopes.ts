@@ -6,7 +6,6 @@ import type {
 
 import type { PluginContributionRegistry } from './contribution-registry.js';
 import { PluginActivationRollbackError } from './activation-failure.js';
-import { resolvePluginGraph } from './dependency-graph.js';
 import { createScopedDataHandle, platformAccess } from './data-scope-access.js';
 import { drainPluginScopes } from './data-scope-drain.js';
 import { userScope } from './data-scope-facades.js';
@@ -19,6 +18,9 @@ import {
   rollbackScopeResources,
 } from './data-scope-resources.js';
 import { createPluginExtensionSlotAccess } from './extension-slots.js';
+import { scopePeersOf, type PluginDataScopeRuntimeOptions } from './data-scope-peers.js';
+import { pluginsFor } from './data-scope-plugins.js';
+import type { PluginPeerControlInvoker } from './plugin-peer-access.js';
 
 export type PluginPlatformCapabilities = Readonly<Record<string, object>>;
 
@@ -57,32 +59,6 @@ export interface PluginOpenedDataScope {
   readyScopeOf(pluginId: string): Promise<PluginDataScopeHandle>;
   quiesce(): Promise<void>;
   close(): Promise<void>;
-}
-
-function pluginsFor(
-  registry: PluginContributionRegistry,
-  enabledPluginIds?: ReadonlySet<string>,
-): ReadonlyMap<string, PluginIdentity> {
-  const active = registry
-    .activePlugins()
-    .filter((plugin) => enabledPluginIds === undefined || enabledPluginIds.has(plugin.id));
-  const manifested = active.flatMap((plugin) => {
-    const manifest = registry.manifestOf(plugin);
-    return manifest === undefined ? [] : [manifest];
-  });
-  const graph = resolvePluginGraph(manifested);
-  if (graph.blocked.length > 0) {
-    const issue = graph.blocked[0]!;
-    throw new Error(
-      `插件 ${issue.pluginId} 的数据作用域依赖无效：${issue.code} (${issue.dependencyId})。`,
-    );
-  }
-  const byId = new Map(active.map((plugin) => [plugin.id, plugin]));
-  const ordered = [
-    ...graph.ordered.map((manifest) => byId.get(manifest.id)!),
-    ...active.filter((plugin) => registry.manifestOf(plugin) === undefined),
-  ];
-  return new Map(ordered.map((plugin) => [plugin.id, plugin]));
 }
 
 function assertOpeningGenerationsActive(
@@ -181,6 +157,7 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
           kind,
           enabledPluginIds: enabled,
         }),
+        ...scopePeersOf(registry, coordinator.peerInvoker, record.plugin),
       });
       resources.push(manageScopeResource(record.plugin, resource));
       assertOpeningGenerationsActive(registry, handles);
@@ -216,6 +193,7 @@ class ScopeCoordinator {
   readonly scopes = new Set<OpenedScope>();
   #operations: Promise<void> | undefined;
 
+  peerInvoker: PluginPeerControlInvoker | undefined;
   constructor(readonly registry: PluginContributionRegistry) {
     registry.onActivate((plugin) => this.attachGeneration(plugin));
     registry.onDrain((plugin) => this.drainGeneration(plugin));
@@ -400,6 +378,7 @@ class OpenedScope implements PluginOpenedDataScope {
           parent,
           platform: platformAccess(this.kind, scoped.handle, this.options.platform),
           slots: this.extensionSlots,
+          ...scopePeersOf(this.coordinator.registry, this.coordinator.peerInvoker, record.plugin),
         });
         opened.push(manageScopeResource(plugin, resource));
         scoped.handle.assertActive();
@@ -525,8 +504,10 @@ class OpenedScope implements PluginOpenedDataScope {
 
 export function createPluginDataScopeRuntime(
   registry: PluginContributionRegistry,
+  options: PluginDataScopeRuntimeOptions = {},
 ): PluginDataScopeRuntime {
   const coordinator = new ScopeCoordinator(registry);
+  coordinator.peerInvoker = options.peerInvoker;
   return Object.freeze({
     async openUser(options: OpenScopeOptions): Promise<PluginUserScope> {
       return userScope(await openScope(coordinator, 'user', options, new Map()));

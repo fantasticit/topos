@@ -1,5 +1,6 @@
 import type { PluginIdentity } from './index.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
+import type { PluginPeerAccess } from './peer-access.js';
 
 export type PluginDataScopeKind = 'user' | 'workspace' | 'session' | 'run';
 
@@ -28,6 +29,11 @@ export interface PluginScopeContext<K extends PluginDataScopeKind> {
   readonly platform: PluginPlatformAccess<K>;
   readonly slots: PluginExtensionSlotAccess;
   readonly kind: K;
+  /**
+   * 按本插件确切 generation 签发的插件间 control 调用端口（G3 / U10）。授权与
+   * `PluginControlContext.peers` 同一判据；组合根未接目标侧执行体时缺省。
+   */
+  readonly peers?: PluginPeerAccess | undefined;
 }
 
 export interface PluginScopeResource {

@@ -315,6 +315,8 @@ export interface PluginCliCommandContext {
   readonly sessionHost?: PluginCliSessionHost | undefined;
   /** 命令所属插件代开始排空时中止；语义同 `PluginControlContext.signal`。 */
   readonly signal?: AbortSignal | undefined;
+  /** 按命令所属插件 generation 签发的插件间 control 调用端口；授权同 `PluginControlContext.peers`。 */
+  readonly peers?: PluginPeerAccess | undefined;
 }
 
 export interface PluginCliCommandContribution {
