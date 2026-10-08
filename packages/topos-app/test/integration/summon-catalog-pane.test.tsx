@@ -105,7 +105,7 @@ describe('卡片', () => {
   it('第三方专家经过二次确认才删除，内置专家没有删除入口', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const onRemoveSummon = vi.fn(async () => true);
-    const removable = { ...DESIGNER, removable: true as const, providerId: 'designer-plugin' };
+    const removable = { ...DESIGNER, removable: true as const };
     const builtin = { ...DESIGNER, id: 'builtin-designer' };
     renderCatalog(portOf({ experts: [removable, builtin] }), 'expert', {
       onRemove: onRemoveSummon,

@@ -374,7 +374,7 @@ function AutomationCapabilityNotice(props: { readonly disabled: boolean }) {
       </span>
       <p className={styles.noticeDetail}>
         「定时任务」当前已停用，下面这些任务都不会被执行。停用期间不会产生任何触发，
-        重新启用后也不会补上这段时间内错过的触发。若需要它们继续按时执行，请打开「插件」页的「插件」页签，在「能力」一组中启用「定时任务」。
+        重新启用后也不会补上这段时间内错过的触发。若需要它们继续按时执行，请打开「插件」页的「插件」页签，在「内置插件」一组中启用「定时任务」。
       </p>
     </div>
   );

@@ -22,8 +22,11 @@
  * ## 被拒的那些一定要吐出去
  *
  * 不吐的后果是：用户装了插件、命令没出现、**没有任何一处说得出为什么**。
- * `rejected` 每一条都带一句 core 写好的、三段式的话，本层**一个字都不改写**——
- * 再包一层通用文案等于把它唯一有用的部分丢掉。
+ * `rejected` 每一条照旧带着 core 写的 `reason`（命令行这类没有页面的宿主读它），
+ * 并由本层补上 `counterparts`：撞名时是同名命令的其它提供方，撞保留名时是保留该
+ * 名称的插件。core 的那句话里写的是包级标识，界面不得原样展示（design §23.6
+ * 已裁定 1）——App 拿 `code` + `counterparts` 按 catalog 解析出显示名称后自己组句，
+ * 才写得出「与「〈对方〉」冲突」并指向页面上真实存在的那个「停用」。
  */
 /*
  * **走窄入口 `@topos/core/plugin-commands`**，不是根入口：那一批刻意不从
@@ -34,6 +37,7 @@ import {
   resolvePluginCommands,
   type PluginCommandResolution,
   type PluginCommandSource,
+  type RejectedPluginCommand,
 } from '@topos/core/plugin-commands';
 import {
   materializePluginCommandReservations,
@@ -72,12 +76,81 @@ function catalogSourcesOf(
   return [...byPlugin].map(([pluginId, commands]) => ({ pluginId, commands }));
 }
 
+/** 被拒的一条，外加冲突对方的插件 id（理由见文件头「被拒的那些一定要吐出去」）。 */
+export interface RejectedPluginCommandWithCounterparts extends RejectedPluginCommand {
+  readonly counterparts: readonly string[];
+}
+
+export interface PluginCommandListing extends Omit<PluginCommandResolution, 'rejected'> {
+  readonly rejected: readonly RejectedPluginCommandWithCounterparts[];
+}
+
+type ReservationOwners = ReadonlyMap<string, readonly string[]>;
+
+/**
+ * 每个保留名由哪几个插件保留。
+ *
+ * plugin-runtime 的保留名查询只回名字（命令行只需要名字）。这里**逐个插件各问一次**，
+ * 用的是同一条按启用集过滤的入口：每个插件的保留函数仍只被调用一次，宿主也不必
+ * 绕过 runtime 的世代守卫去直接调插件代码。
+ */
+async function reservationOwnersOf(
+  host: ToposHost,
+  enabledPluginIds: ReadonlySet<string>,
+): Promise<ReservationOwners> {
+  const owners = new Map<string, string[]>();
+  const candidates = new Set(
+    (host.pluginContributions?.list('app-action') ?? [])
+      .map((record) => record.plugin.id)
+      .filter((id) => enabledPluginIds.has(id)),
+  );
+  for (const pluginId of candidates) {
+    const only = new Set([pluginId]);
+    const names = [
+      ...(await materializePluginProcessCommandReservations(
+        host.pluginContributions,
+        { home: host.process.home },
+        only,
+      )),
+      ...(host.selectedWorkspaceId === null || host.selectedWorkspaceId === undefined
+        ? []
+        : await materializePluginCommandReservations(
+            host.pluginContributions,
+            await host.workspaceOf(host.selectedWorkspaceId),
+            only,
+          )),
+    ];
+    for (const name of new Set(names)) {
+      owners.set(name, [...(owners.get(name) ?? []), pluginId]);
+    }
+  }
+  return owners;
+}
+
+function counterpartsOf(
+  one: RejectedPluginCommand,
+  all: readonly RejectedPluginCommand[],
+  reservedBy: ReservationOwners,
+): readonly string[] {
+  if (one.code === 'reserved-conflict') {
+    return (reservedBy.get(one.name) ?? []).filter((id) => id !== one.pluginId);
+  }
+  if (one.code === 'plugin-conflict') {
+    const others = all
+      .filter((other) => other.code === 'plugin-conflict' && other.name === one.name)
+      .map((other) => other.pluginId)
+      .filter((id) => id !== one.pluginId);
+    return [...new Set(others)];
+  }
+  return [];
+}
+
 /**
  * 这台机器上**此刻生效的**插件命令表，以及每一条没生效的理由。
  *
  * 拉取式：能力开关与工作区切换都会改变这张表，客户端在那之后重问一次。
  */
-export async function listPluginCommands(host: ToposHost): Promise<PluginCommandResolution> {
+export async function listPluginCommands(host: ToposHost): Promise<PluginCommandListing> {
   const disabled = await readDisabledCapabilities(host.process.docs);
   const enabled = capabilityEnabledSet({
     blocks: capabilityBlocksOf(host),
@@ -85,22 +158,21 @@ export async function listPluginCommands(host: ToposHost): Promise<PluginCommand
     disabled,
   });
   const enabledPluginIds = resolveEnabledPlugins(host, enabled).runnable;
-  const processReserved = await materializePluginProcessCommandReservations(
-    host.pluginContributions,
-    { home: host.process.home },
-    enabledPluginIds,
-  );
-  const workspaceReserved =
-    host.selectedWorkspaceId === null || host.selectedWorkspaceId === undefined
-      ? []
-      : await materializePluginCommandReservations(
-          host.pluginContributions,
-          await host.workspaceOf(host.selectedWorkspaceId),
-          enabledPluginIds,
-        );
-  return resolvePluginCommands({
+  const reservedBy = await reservationOwnersOf(host, enabledPluginIds);
+  const resolution = resolvePluginCommands({
     builtins: DESKTOP_BUILTIN_COMMANDS,
-    reservedNames: [...new Set([...processReserved, ...workspaceReserved])],
+    reservedNames: [...reservedBy.keys()],
     sources: catalogSourcesOf(host, enabledPluginIds),
+  });
+  return Object.freeze({
+    commands: resolution.commands,
+    rejected: Object.freeze(
+      resolution.rejected.map((one) =>
+        Object.freeze({
+          ...one,
+          counterparts: Object.freeze(counterpartsOf(one, resolution.rejected, reservedBy)),
+        }),
+      ),
+    ),
   });
 }
