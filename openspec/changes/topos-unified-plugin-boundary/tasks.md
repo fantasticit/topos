@@ -968,8 +968,11 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         ④描述符 `avatar: {seed}`（主会话）；⑤`correlation.key` 去重只留依赖方，互不依赖两行都保留（安全约束，主会话）；
         ⑥总进度由平台按 `status` 汇总，读屏名「活动进度」（主会话）；⑦窄窗口带标签条目折第二行，接受（主会话）；
         ⑨Memory 回放条目统一为「参考记忆」，诊断页与轨迹页都改，交 C2-2（用户）。当前无仍未决问题。
-  - [ ] U6 mark / U7 activity 界面实现与对照验收：待上述未决裁决后，协议开放 `mark` / `activity`（封存校验放行闭集），
-        App 通用条目与活动面板投影实现，C4/C5/C6 各自提供前后截图等价。
+  - [x] U6 mark / U7 activity 界面实现与对照验收（随 C4 落地，2026-10-08，design §23.9「实现记录」）：协议开放
+        `mark`（六值闭集）/ `tags`（≤2）/ `focused` / 条目 `key` 与 `avatar` / `correlation` / `activity` / `placement`，封存校验严格、
+        App 解码防御性；App 通用条目标记渲染（`PresentationItems.tsx`）、插件卡处境（焦点只认该插件最新一张卡、停用停转与脚注、
+        平台生成锚点）、活动面板通用投影（首帧排序、依赖方去重、互不依赖两行都留、终态离开计入总进度、停用移除与脚注、每插件 12 行
+        上限）；CLI 对 `placement: activity` 静默。首个生产者 C4 Work 已提供前后截图对照；C5/C6 迁移时各自对照。
 - [ ] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
   - [x] C7 Workflow（并入 G2，2026-10-08）：`load/start` 摘要由 owner manifest 声明，App 摘要表两行与 CLI 零消费者的
         `TOPOS_WORKFLOW` 映射删除；Host/App/CLI/UI 包内的 Workflow 自检与样本名移入
@@ -982,6 +985,17 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
       surface（7–12 亿）。
 - [ ] 10.10 C2 Memory（2.5–4 亿）。
 - [ ] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
+  - [x] C4 Work（分支 `feat/plugin-hardcut-work`，2026-10-08）：①线上契约 `protocol/work.ts` / `work-sync.ts` 整份迁入 owner 的
+        浏览器安全窄入口 `@topos/plugin-work/wire`，`work.delta` / `work.focus` / `job-settled` 改 `pluginEventType`，core 已知事件表与
+        导出删去；②`work.injected` 改为 `plugin.<key>.injected` 扩展事件，内联封存模型投影、`uiPresentation: none`，owner `replayEntry`
+        产通用 `presented`，core `WorkInjectedEvent` 与观察面 `work` 档、CLI 脱敏条目删除；③§23.4 旧工作项裸 `subagent` / `member`
+        执行者读到即 `legacy-assignee` 明确报错、不执行、不迁移；④U6/U7 首个生产者：owner 按会话维护清单卡归属与焦点，发键控清单卡
+        与每项活动行，App 删除 `TaskListCard` / `transcript-work.ts` / `'task'` 行种类 / `work_*` 摘要表 / 活动面板工作项分支，
+        `work_create` 摘要改由 manifest 声明；⑤Host 的 Work 用例迁入验收包、Host 依赖与别名删除；Wire：验收包
+        `work-cards-wire`（真 catalog → 真 Host → 描述符帧 → App 转录）与 `session-replay-rpc`（presented / 撤销降级）。
+        变异：旧执行者闸 4/2/1/1、封存闭集（mark/status/标签上限）各 1、App 标记闭集 2、owner 生产者（开工不撤/空卡不撤/基线建卡/焦点不排后）
+        1/2/1/1、CLI 活动帧不静默 1，活动面板去重见下方已知口子前的记录；均逐字节还原。**Work 行未关闭**：App 仍经
+        `@topos/plugin-work/wire` 过渡窄入口给团队活动面板（C6）与外部 Agent 任务列表刷新判据（C8）取类型，见已知口子。
 - [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
 - [ ] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
 - [ ] 10.14 C9 Desktop Pet —— **本轮延后**（design §23.4），保持已知欠账。
@@ -993,10 +1007,16 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 ### 已知口子（§10）
 
-- **G2 的 U6 `mark` 与 U7 `activity` 未开放**（G2 引入，待 UX 初稿）：通用条目行的五态记号与活动坞的通用活动条目
-  都是现有卡片上没有的可见态，按规则须先出初稿；C4/C5/C6 迁移时若需要，先在本 change 补 §23.8 的初稿与裁决。
-- **`presented` 与命名空间键控 / 吸收暂无生产写入者**（G2 引入）：平台原语只有 acceptance 合成插件覆盖；首个
-  生产写入者为 C1/C4/C5（封存描述符）与 C4.4（键控），Memory 改产 `presented` 归 C2。
+- **App 仍经 `@topos/plugin-work/wire` 过渡窄入口取工作项类型**（C4 引入，C6 / C8 删除）：团队活动面板与名册（C6）、
+  活动面板过渡期子代理 / 成员行（`active-dock-legacy.ts`，C5 / C6）、外部 Agent 任务列表刷新判据（C8）、`live-state` 的工作项树
+  折叠只剩这几个消费者。Work 归属门禁对这一个窄入口登记了允许项，依赖门禁同。Work 台账行因此未关闭。
+- **会话检视列「任务」分区保留为 App 原生的通用活动分区**（C4，偏离 G 文档 K9，待主会话确认，design §23.9 实现记录）。
+- **清单卡归属只活在进程内存**（C4）：进程重启后再动的旧项落进新一轮的卡；转录卡本就不进会话日志。
+- **活动行离开无收起动画、活动行不再显示执行者徽章、`work_update` / `work_waive` / `work_query` 无工具卡摘要**（C4 实现差异，
+  design §23.9 已记）；CLI 清单卡帧按 G2 规则每帧一行。
+- **轨迹页工作项注入条目标题由「工作上下文」改为「任务清单」**（C4，待确认，与 C2-2 同类）。
+- **命名空间吸收（`absorbsToolCallId`）与封存描述符型 `presented` 暂无生产写入者**（G2 引入）：键控已由 C4 清单卡、
+  `presented` 已由 C4 注入事件（owner 投影一级来源）首次生产；吸收与封存描述符二级来源仍只有 acceptance 合成插件覆盖，归 C1/C5。
 - **CLI 终端只追加，键控替换与吸收工具卡不适用**（G2 偏差）：每一帧照实打一行，design §23.8 已记。
 - **U1 插件事件命名原语暂无生产调用者**（G1 引入）：`pluginEventType` / `parsePluginEventType` /
   `isPluginEventType` 只有用例与验收一致性断言；首个 Wire 是 C 各片把仍在写入的领域事件迁成扩展事件，
@@ -1004,8 +1024,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **运行级拦截器（agent extension 交出的那几条）不在验收包的座次展开快照里**：它们随派生运行装配，
   静态生成拿不到；座位由公示表数字集合断言与各 owner 自己的用例（如 subagent 的
   `agent-extension-wiring.test.ts`）守着。
-- **会话检视分区槽生产零插件贡献**（G5 引入，C4 关闭）：平台原语与合成夹具 Wire 已就绪，但任务 / 产出 /
-  团队三个分区仍由 App 自带绘制（占 order 100/200/300），由 C3c / C4 / C6-5 各自迁移。
+- **会话检视分区槽生产零插件贡献**（G5 引入）：平台原语与合成夹具 Wire 已就绪，但任务 / 产出 / 团队三个分区仍由 App
+  自带绘制（占 order 100/200/300）。C4 判定「任务」分区已是通用活动投影、不再迁（见上），产出 / 团队由 C3c / C6-5 迁移。
 - **surface 槽没有加载超时**（G5 核查）：一个握手后永不上报的分区会一直停在加载占位；需作为全部 surface
   槽共用的平台常量另行裁决，见 design §23.7 裁定 6。
 - **插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级

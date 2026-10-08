@@ -2335,3 +2335,62 @@ interface ExtensionActivity {
    到达时消失。按此定稿；C4 实现时若不可行再回改本节。
 
 本节当前无仍未决问题。
+
+**实现记录（硬切 C4 Work，2026-10-08）**。U6 `mark` 与 U7 `activity` 以工作项为首个生产者落地，API 以本节
+上方的修订为准，另补三格（下列「实现补充」），均领域中性。
+
+- **协议（core `protocol/presentation.ts`）**：`DISPLAY_MARKS = done | running | pending | blocked | failed | stopped`；
+  `DisplayItem { label; tone?; state?; tags?(≤2，string | {label, tone?}); mark?; focused?; key? }`（单枚 `tag` 删去）；
+  `ExtensionDisplay` 增 `avatar?: {seed}`、`correlation?: {key}`、`activity?: ExtensionActivity`、`placement?: 'activity'`；
+  `ExtensionActivity { kindLabel; status?: DisplayMark; statusLabel?; progress?: {done, total}; detail? }`（无 `tone`）。
+  封存校验（`projection-materialization.ts`）严格：闭集外的 `mark` / `status`、三枚标签、非布尔焦点、带 `tone` 的活动、
+  非法进度、空种子 / 空关联键、闭集外的放置一律整份拒收；App 解码器防御性读取（闭集外当缺席、截断加「…」、非法进度整格不出）。
+- **实现补充（不改变上方任何可见约定）**：①条目 `key`——活动面板导航锚点由平台按 (owner, key) 生成，同 owner 的活动行键与
+  条目键相同时点那一行滚到清单卡里那一条；卡片外层留 `data-dock-card-targets`（JSON）供折叠时卡级降级。②`placement: 'activity'`
+  ——这张键控描述符只喂活动面板、不在转录里画卡（清单卡里每一项各自的活动行就是这样）；同键改发一张不带 `activity` 的
+  `placement: 'activity'` 描述符即从转录撤下那张卡、也从面板移除那一行（键控替换无删除语义，这是唯一不新增字段的撤下方式）。
+  ③图标闭集增 `circle-notch` / `check` 两枚状态图形：清单卡卡头「还在跑 / 都收场了」沿用卡片级 `icon`（不由标记推导），
+  `circle-notch` 在呈现卡里随运动偏好旋转，所属插件停用即停转。
+- **焦点**：同一插件以「最新一张转录卡」（按到达次序 `viewArrival`，帧序号按运行计数、跨运行不可比）里文档序第一条为准；
+  只喂活动面板的描述符不算卡。owner 侧保证持有焦点的那张卡总是最后一个发。
+- **插件卡并入过程摘要**：命名空间插件的转录卡与工具卡同属「过程」，轮次收场后收进过程摘要；卡上仍有未终结标记时该轮
+  不收（与现状任务清单卡一致）。
+- **活动面板**：通用投影见 `active-dock.ts`；依赖图来自目录行新增的 `dependencies`（Host `plugin.list` 投影
+  `capability.dependencies` 的 id）。过渡期子代理 / 成员两类仍由 App 从转录行与工作项树算（`active-dock-legacy.ts`，C5 / C6
+  删除），与通用行同关联键时一律留过渡行、且仅在替下通用行时计进总进度。
+- **实现差异（如实记录）**：活动行离开为即时移除（160ms 收起未实现，与 §23.7 G5 的处置一致）；活动行上不再有执行者徽章
+  （本节 API 没有这一格，执行者仍在清单卡条目的标签里）；`work_update` / `work_waive` / `work_query` 的工具卡摘要要查表或
+  翻译，超出 U4 声明式能力，不再出摘要（工具卡标题「任务列表」照常，状态变化由清单卡说），`work_create` 改由 manifest 声明
+  `summary: {from: 'input', fields: ['title']}`；终端（CLI）对 `placement: 'activity'` 帧静默，清单卡帧按 G2 规则每帧一行。
+- **会话检视列「任务」分区不迁 iframe（偏离 K9）**：G 文档 K9 裁定 C4 把该分区迁到 U12，前提是它是工作项的模块；U7 落地后
+  它渲染的是**通用活动投影**（任意插件的活动行 + 平台自己的后台进程），已无工作项词汇。迁成工作项插件的 iframe 会把通用
+  渲染复制一份到插件里，并丢掉其它插件的活动与后台进程。因此保留为 App 原生的通用分区（order 100 不变），tasks §10 已知口子
+  「会话检视分区槽生产零插件贡献」顺延给 C3c / C6-5。**需主会话确认。**
+- **可见文案变化（需确认）**：工作项注入的回放条目改走通用 `presented`，诊断页标签沿用「任务清单」，轨迹页标题由「工作上下文」
+  变为同一个「任务清单」（同一份描述只有一个 `tag`，与 C2-2 记忆条目同一处境）；面板总进度读屏名改为「活动进度」（第二轮裁决 2）。
+
+实现验收截图（2026-10-08，`assets/render-activity-mark.mjs` 以 `MIGRATED=1` / `STATES=1` 截取
+`packages/topos-app/gallery/activity-mark-{migrated,states}.html`，真实组件、不连宿主、中性合成插件）：
+
+![S-APP-07b 实现：清单卡（亮）](assets/ux-activity-mark-v2-impl-cards-light.png)
+![S-APP-07b 实现：清单卡（暗）](assets/ux-activity-mark-v2-impl-cards-dark.png)
+![S-APP-08a 实现：活动面板（亮）](assets/ux-activity-mark-v2-impl-dock-light.png)
+![S-APP-08a 实现：活动面板（暗）](assets/ux-activity-mark-v2-impl-dock-dark.png)
+![S-APP-07c 实现：未知标记、插件停用、长文本与焦点（亮）](assets/ux-activity-mark-v2-impl-states-cards-light.png)
+![S-APP-07c 实现：未知标记、插件停用、长文本与焦点（暗）](assets/ux-activity-mark-v2-impl-states-cards-dark.png)
+![S-APP-08b/08c 实现：停用脚注、未知状态、无效进度、逐项进度、去重、超限（亮）](assets/ux-activity-mark-v2-impl-states-dock-light.png)
+![S-APP-08b/08c 实现：停用脚注、未知状态、无效进度、逐项进度、去重、超限（暗）](assets/ux-activity-mark-v2-impl-states-dock-dark.png)
+![S-APP-07/08 实现：390px 窄窗口清单卡（亮）](assets/ux-activity-mark-v2-impl-states-cards-narrow-light.png)
+![S-APP-07/08 实现：390px 窄窗口清单卡（暗）](assets/ux-activity-mark-v2-impl-states-cards-narrow-dark.png)
+![S-APP-08 实现：390px 窄窗口活动面板（亮）](assets/ux-activity-mark-v2-impl-states-dock-narrow-light.png)
+![S-APP-08 实现：390px 窄窗口活动面板（暗）](assets/ux-activity-mark-v2-impl-states-dock-narrow-dark.png)
+
+逐像素对照（同一份示例数据，现状基线 `ux-activity-mark-v1-baseline-*` vs 实现 `ux-activity-mark-v2-impl-{cards,dock}-*`）：
+清单卡亮 / 暗的差异像素只落在标记那一列的四行——卡头与「运行中」两枚旋转图形（截图时刻的旋转相位不同）、「待办」
+（静态虚线圆，07d 修正）与「已取消」（禁止圆，07d 修正）；其余（行高、内边距、焦点色带、两枚标签、状态字、淡化、
+子代理卡、无标记的通用条目块）逐像素一致。活动面板差异只在第一行标题末尾的省略号（07d 修正）；身份章、类别词、状态徽章、
+依赖说明行、总进度条与「1/4」逐像素一致。07c / 08b / 08c 与 390px 窄窗口为新增态，按本节交互约定逐项核对：闭集外标记留空
+且对齐、无标记块与现状相同、停用插件卡停转且有脚注、标题两行省略、窄卡标签与状态字整组折到第二行；面板未知状态中性档、
+无状态无徽章、非法进度不出、「· 12/40」逐项进度、有依赖的同键只留依赖方、互不依赖同键两行都在、单插件超 12 行报数、
+停用插件行移除并出脚注与「管理插件」；单插件超 12 行的超出说明在面板内滚动区下方，截图未露出，由 App 用例
+（`active-dock.test.ts` 的上限与位置断言）守住。运动三帧与减少动态效果为 CSS 实现，未截图。
