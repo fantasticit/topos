@@ -2083,3 +2083,31 @@ v1 七条未决问题的裁定：理由按显示名称展示、下一步只指�
 逐帧对照：06a 标题行、计数位置与分隔线同现状；06b 三条静态占位条、无旋转器；06c 三段式失败卡与
 两个动作同初稿；06d 分区移除、底部一行脚注与「管理插件」同初稿。断连态（06c 下卡）与整页签首次占位
 无预览档，由 `test/app/composition/inspector-sections.test.tsx` 覆盖。
+
+### 23.8 共享展示原语 G2（U4–U7，2026-10-08）
+
+合并设计见 `diagnostics/hardcut-g-shared-primitives.md`（下称 G 文档）§1.3 与冲突裁定 K2–K4；本节只记
+落地时的裁决与偏差。
+
+**U4 工具调用摘要规格（K2）**。manifest 工具 descriptor v1 增可选
+`presentation.summary: { from: 'input', fields: [1–4 个顶层键] }`；contract 严格解析（未知键、空、超过四个、
+重复、带层级的键整份清单拒收），core `ToolUiPresentation.summary` 防御性读取（非法规格整条丢弃，身份其余照常）。
+规格随 descriptor 进入 `descriptorDigest` 与持久回执；plugin-runtime `descriptorMatches` 把规格逐字段纳入比对，
+运行时自报与 manifest 不一致即 `PLUGIN_TOOL_DESCRIPTOR_MISMATCH`。**否决**插件回调与「回执存结果串」：
+实时回执在一次调用的第一帧（流式时是 `tool.pending`，入参未到）之后立即发出。
+
+- 计算：core/protocol `toolSubjectOf(spec, input, limit = 80)`——取首个非空字符串字段，去首尾空白、取首行、
+  超限截断并以 `…` 收尾；一个都取不到即无摘要。App 转录与 CLI（富渲染与纯文本两条）共用这一个函数，
+  CLI 渲染层不得引 core，规格由翻译层绑成纯函数随视图事件交下去。
+- 帧序：回执先到时，入参一到即按规格计算；入参先到时，行上留存入参顶层短字符串的有界副本（每字段
+  ≤200 字，先去前导空白），回执晚到时重算。**规格是 owner 的权威**：有规格就不再落到 App 内置摘要表或
+  CLI 通用短字段，算不出即无摘要。
+- 回放：持久回执原样携带规格，回放从「封存规格 + 已记录入参」重算，owner 停用后结果不变；不查询在线
+  投影器。「模型可见即已记录」不受影响——摘要只用于界面，且只由已记录事件计算。
+- 偏差：Workflow 声明 `fields: ['name']`，未照搬 App 旧表的 `name ?? id`——`id` 不在其入参 schema 里，
+  owner 用例断言规格字段 ⊂ 入参顶层键。合法入参下界面摘要与现状逐字相同。
+
+**C7 Workflow 并入 G2 作首个 Wire**：App 摘要表 `workflow_load/start` 两行删除，CLI 零消费者的
+`TOPOS_WORKFLOW` 映射删除（门闩由 manifest `environmentKey` 通用读取）；平台各包内的 Workflow 自检与样本名
+移入 Acceptance 或换中性名，台账行关闭。共享 UI 图标闭集的 `workflow` 是图标库自身的图标名（通用视觉词汇，
+C7 诊断已裁定保留），`platform-plugin-ownership` 门禁只在两份闭集文件里对「与图标名同形的 owner 标识」豁免。
