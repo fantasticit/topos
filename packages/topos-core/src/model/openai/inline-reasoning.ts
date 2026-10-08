@@ -60,7 +60,10 @@ export class InlineReasoningSplitter {
     this.buffer += text;
     const candidate = this.buffer.trimStart();
     const withinPrefix = this.buffer.length - candidate.length <= 64;
-    if (withinPrefix && OPEN.startsWith(candidate) && candidate.length < OPEN.length) {
+    const incomplete = [OPEN, CLOSE].some(
+      (tag) => tag.startsWith(candidate) && candidate.length < tag.length,
+    );
+    if (withinPrefix && incomplete) {
       return [];
     }
     const buffered = this.buffer;
@@ -71,6 +74,9 @@ export class InlineReasoningSplitter {
       return this.reasoning(whitespace + candidate.slice(OPEN.length));
     }
     this.phase = 'answer';
+    if (withinPrefix && candidate.startsWith(CLOSE)) {
+      return emit('text_delta', candidate.slice(CLOSE.length));
+    }
     return emit('text_delta', buffered);
   }
 

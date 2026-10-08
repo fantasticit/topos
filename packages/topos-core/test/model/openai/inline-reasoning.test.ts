@@ -242,3 +242,69 @@ it('副思考来源的重复流在收尾之前中止', () => {
     expect(consumed).toBeLessThan(100);
   }
 });
+
+it('工具轮次中的独立闭标签在所有切点均不进入正文', () => {
+  for (const suffix of ['', '最终答复']) {
+    const raw = `</mm:think>${suffix}`;
+    const variants = Array.from({ length: raw.length + 1 }, (_, cut) => [
+      raw.slice(0, cut),
+      raw.slice(cut),
+    ]);
+    variants.push([...raw]);
+    for (const parts of variants) {
+      const chunks = translated(parts);
+      expect(channel(chunks, 'text_delta')).toBe(suffix);
+      expect(channel(chunks, 'reasoning_delta')).toBe('');
+    }
+  }
+  for (const raw of ['示例：</mm:think>', '```xml\n</mm:think>\n```', '</mm:thi']) {
+    expect(channel(translated([...raw]), 'text_delta')).toBe(raw);
+  }
+});
+
+it('独立闭标签的流式和非流式响应保留原生思考、工具调用与用量', async () => {
+  const tool = { id: 'call-1', type: 'function', function: { name: 'inspect', arguments: '{}' } };
+  const fetch = fakeFetch([
+    {
+      chunks: [
+        chunkOf({ reasoning_content: '原生思考' }),
+        chunkOf({ content: '</mm:' }),
+        chunkOf(
+          { content: 'think>', tool_calls: [{ index: 0, ...tool }] },
+          { finishReason: 'tool_calls' },
+        ),
+        { choices: [], usage: wireUsage() },
+      ],
+    },
+    {
+      json: {
+        choices: [
+          {
+            message: { content: '</mm:think>', reasoning_content: '原生思考', tool_calls: [tool] },
+            finish_reason: 'tool_calls',
+          },
+        ],
+        usage: wireUsage(),
+      },
+    },
+  ]);
+  const transport = createOpenAITransport({
+    baseUrl: 'http://127.0.0.1:1/v1',
+    apiKey: '',
+    fetch: fetch as unknown as typeof globalThis.fetch,
+  });
+  const streamed = await readModelStream(
+    transport.stream!({ model: 'MiniMax-M3', messages: [], stream: true }, { attempt: 1 }),
+  );
+  const completed = await transport.complete!(
+    { model: 'MiniMax-M3', messages: [], stream: false },
+    { attempt: 1 },
+  );
+  for (const result of [streamed, completed]) {
+    expect(result.text).toBe('');
+    expect(result.reasoning).toBe('原生思考');
+    expect(result.toolCalls).toHaveLength(1);
+    expect(result.stopReason).toBe('tool_use');
+    expect(result.usage).toMatchObject({ outputTokens: 20 });
+  }
+});
