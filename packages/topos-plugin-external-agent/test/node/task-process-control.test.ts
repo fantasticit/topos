@@ -112,4 +112,41 @@ describe('外部任务进程的 run attachment 生命周期', () => {
     expect(one.attachment.close).toHaveBeenCalledOnce();
     await expect(one.supervisor.dispose()).resolves.toBeUndefined();
   });
+  it('启动失败且附件释放也失败时，以 AggregateError 同时保留原始错误与清理错误', async () => {
+    const one = fixture();
+    const launchError = new Error('LAUNCH_FAILED');
+    const cleanupError = new Error('CLOSE_FAILED');
+    one.attachment.processes.launch.mockRejectedValueOnce(launchError);
+    one.attachmentClose.reject(cleanupError);
+
+    const failure = await one.supervisor
+      .launch({ command: 'codex', args: [], cwd: '/tmp', env: {}, stdout() {}, stderr() {} })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect((failure as AggregateError).cause).toBe(launchError);
+    expect((failure as AggregateError).errors).toEqual([launchError, cleanupError]);
+  });
+
+  it('仅启动失败时原样抛出原始错误', async () => {
+    const one = fixture();
+    const launchError = new Error('LAUNCH_FAILED');
+    one.attachment.processes.launch.mockRejectedValueOnce(launchError);
+    one.attachmentClose.resolve();
+
+    await expect(
+      one.supervisor.launch({
+        command: 'codex',
+        args: [],
+        cwd: '/tmp',
+        env: {},
+        stdout() {},
+        stderr() {},
+      }),
+    ).rejects.toBe(launchError);
+    expect(one.attachment.close).toHaveBeenCalledOnce();
+  });
 });
