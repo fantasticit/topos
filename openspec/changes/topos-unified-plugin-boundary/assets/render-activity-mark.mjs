@@ -2,7 +2,7 @@
  * S-APP-07（U6 `mark`）/ S-APP-08（U7 `activity`）UX 初稿的确定性渲染。
  *
  * 用法：PLAYWRIGHT_MODULE=<playwright 模块目录> node render-activity-mark.mjs
- * 设计图：渲染同目录 activity-mark-v1.html（直接 <link> 引真实 tokens.css）。
+ * 设计图：渲染同目录 activity-mark-<VERSION>.html（直接 <link> 引真实 tokens.css）。
  * 现状基线：另需在 packages/topos-app 下 `pnpm exec vite --port 5392 --strictPort`，
  * 设 BASELINE=1 时截取 gallery/activity-mark-baseline.html（真实组件、不连宿主）。
  */
@@ -15,11 +15,14 @@ if (playwrightModule === undefined) {
 }
 const { chromium } = require(playwrightModule);
 const here = new URL('./', import.meta.url);
-const source = new URL('activity-mark-v1.html', import.meta.url);
+/** 设计稿版本：缺省 v2（替代 v1）；`VERSION=v1` 可重渲 v1 存档。现状基线文件名固定为 v1-baseline。 */
+const version = process.env.VERSION ?? 'v2';
+const source = new URL(`activity-mark-${version}.html`, import.meta.url);
 const out = (name) => new URL(name, here).pathname;
 const CAPTURES = [
   'mark',
   'mark-degrade',
+  ...(version === 'v1' ? [] : ['fixes']),
   'activity',
   'activity-degrade',
   'activity-stack',
@@ -67,11 +70,14 @@ try {
     await page.goto(`${source.href}?scheme=${scheme}`);
     await page.evaluate(() => globalThis.document.fonts.ready);
     await assertNoOverflow(page, scheme);
-    await page.screenshot({ path: out(`ux-activity-mark-v1-${scheme}.png`), fullPage: true });
+    await page.screenshot({
+      path: out(`ux-activity-mark-${version}-${scheme}.png`),
+      fullPage: true,
+    });
     for (const capture of CAPTURES) {
       await page
         .locator(`[data-capture="${capture}"]`)
-        .screenshot({ path: out(`ux-activity-mark-v1-${capture}-${scheme}.png`) });
+        .screenshot({ path: out(`ux-activity-mark-${version}-${capture}-${scheme}.png`) });
     }
     await page.close();
   }
@@ -84,7 +90,7 @@ try {
     await narrow.evaluate(() => globalThis.document.fonts.ready);
     await assertNoOverflow(narrow, `窄窗口 ${scheme}`);
     await narrow.screenshot({
-      path: out(`ux-activity-mark-v1-narrow-${scheme}.png`),
+      path: out(`ux-activity-mark-${version}-narrow-${scheme}.png`),
       fullPage: true,
     });
     await narrow.close();

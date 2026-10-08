@@ -255,15 +255,19 @@ SHALL 与现状截图视觉等价，由各 owner 切片自行对照。
 ![S-APP-06 会话检视分区槽（暗）](../../assets/ux-inspector-slots-v1-dark.png)
 
 条目标记与活动摘要（U6 `mark` / U7 `activity`）基线为 `S-APP-07` 与 `S-APP-08`（全板
-`assets/ux-activity-mark-v1-{light,dark}.png`，逐屏 `assets/ux-activity-mark-v1-{mark,mark-degrade,activity,activity-degrade,activity-stack,motion}-{light,dark}.png`，
-窄窗口 `assets/ux-activity-mark-v1-narrow-{light,dark}.png`；现状对照 `assets/ux-activity-mark-v1-baseline-*.png`），状态为
-“UX 初稿 v1 / 2026-10-08 / 初稿”，可编辑源为 `assets/activity-mark-v1.html`，交互约定、建议闭集与未决问题见 design §23.9。
-它 SHALL 约束描述符条目标记的闭集取值与视觉、活动面板对带 `activity` 描述符的通用投影，以及插件停用、未知取值、
-多插件并存、长文本与无障碍下的表现；Work / Subagent / Team 现有卡片与活动行 SHALL 与现状截图视觉等价。
+`assets/ux-activity-mark-v2-{light,dark}.png`，逐屏 `assets/ux-activity-mark-v2-{mark,mark-degrade,fixes,activity,activity-degrade,activity-stack,motion}-{light,dark}.png`，
+窄窗口 `assets/ux-activity-mark-v2-narrow-{light,dark}.png`；现状对照 `assets/ux-activity-mark-v1-baseline-*.png`），状态为
+“UX 初稿 v2 / 2026-10-08 / 初稿”（替代同日 v1），可编辑源为 `assets/activity-mark-v2.html`，交互约定、闭集、裁决记录与
+仍未决问题见 design §23.9。它 SHALL 约束描述符条目标记的闭集取值与视觉、活动面板对带 `activity` 描述符的通用投影，
+以及插件停用、未知取值、多插件并存与跨插件去重、长文本与无障碍下的表现；Work / Subagent / Team 现有卡片与活动行
+SHALL 与现状截图视觉等价，`S-APP-07d` 所列三处修正（`pending` 静态图形、`stopped` 独立图形、活动标题省略号）除外，
+这三处 SHALL 以 `S-APP-07d` 设计图而非前后截图逐像素一致为验收证据。
 
-![S-APP-07a/b 条目标记闭集与迁移后清单卡（亮）](../../assets/ux-activity-mark-v1-mark-light.png)
+![S-APP-07a/b 条目标记闭集与迁移后清单卡（亮）](../../assets/ux-activity-mark-v2-mark-light.png)
 
-![S-APP-08a 迁移后活动面板与字段来源（暗）](../../assets/ux-activity-mark-v1-activity-dark.png)
+![S-APP-07d 借迁移修正的三处现状画法（暗）](../../assets/ux-activity-mark-v2-fixes-dark.png)
+
+![S-APP-08a 迁移后活动面板与字段来源（暗）](../../assets/ux-activity-mark-v2-activity-dark.png)
 
 #### Scenario: 尚无 UX 初稿
 
@@ -293,11 +297,13 @@ SHALL 与现状截图视觉等价，由各 owner 切片自行对照。
 
 #### Scenario: 条目标记与活动摘要的新增可见态
 
-- **GIVEN** `S-APP-07` 与 `S-APP-08` 已先于 `mark` / `activity` 界面代码提交
+- **GIVEN** `S-APP-07` 与 `S-APP-08`（v2）已先于 `mark` / `activity` 界面代码提交
 - **WHEN** 两个插件各上报带 `activity` 的键控描述符，其中一个随后停用，且某条目的 `mark` 不在闭集内
 - **THEN** 标记的图形、色调与读屏名 SHALL 只由闭集取值决定，插件 SHALL NOT 能指定标记或状态徽章的颜色
 - **AND** 闭集外的 `mark` SHALL 按缺席处理：标记位留空、状态字照常显示，SHALL NOT 落到任何缺省图形
 - **AND** 活动行 SHALL 按各 (owner, key) 首帧先后平铺排列、原位替换，单个插件超出上限时 SHALL 以一行文字说明省略的数量
+- **AND** 带相同 `correlation.key` 的多行 SHALL 只保留依赖方插件那一行，方向 SHALL 只取平台已知的插件依赖图
+- **AND** 面板总进度 SHALL 由平台按活动条目 `status` 汇总，SHALL NOT 由任何插件提供
 - **AND** 停用插件的活动行 SHALL 被移除并在本次打开期间以一行说明给出「管理插件」；转录中的卡片 SHALL 保留且停止旋转
 - **AND** 亮色、暗色、1440px、390px、键盘焦点、长文本与减少动态效果 SHALL 分别对照验证
 

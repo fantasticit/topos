@@ -2163,11 +2163,13 @@ trajectory 插件同样只读通用字段。Wire：acceptance 合成插件穿真
 
 G2（§23.8）把 U6 `DisplayItem.mark` 与 U7 `ExtensionActivity` 留在协议之外：二者都是现有卡片上**没有的可见态**，
 须先出初稿。首批消费者是 C4 Work（清单卡条目标记、活动行）、C5 Subagent（活动行）、C6 Team（成员活动行）。
-目标是迁移后三类现有卡片与活动行**视觉等价**；本节只定义通用化后新增的状态。屏幕 **S-APP-07**（条目标记）与
-**S-APP-08**（活动摘要），**UX 初稿 v1，2026-10-08，状态：初稿**（未经用户确认，不得写成「已确认」）。设计源
-`assets/activity-mark-v1.html`（直接 `<link>` 引 `packages/topos-app/src/shared/theme/tokens.css`，零颜色字面量；
-图标为 `@phosphor-icons/react` regular 字重原始路径），PNG 由 `assets/render-activity-mark.mjs` 经 Playwright 无头
-Chromium 真渲染；内容均为示例数据。
+目标是迁移后三类现有卡片与活动行**视觉等价**，**三处按用户裁决修正的现状画法除外**（见 S-APP-07d）；本节另定义
+通用化后新增的状态。屏幕 **S-APP-07**（条目标记）与 **S-APP-08**（活动摘要），**UX 初稿 v2，2026-10-08，状态：初稿**
+（替代同日 v1；v2 并入用户裁决与主会话 API 裁定，仍未经用户确认整稿，不得写成「已确认」）。设计源
+`assets/activity-mark-v2.html`（直接 `<link>` 引 `packages/topos-app/src/shared/theme/tokens.css`，零颜色字面量；图标为
+`@phosphor-icons/react` regular 字重原始路径），PNG 由 `assets/render-activity-mark.mjs` 经 Playwright 无头 Chromium
+真渲染（缺省渲 v2，`VERSION=v1` 重渲存档）；内容均为示例数据。v1 设计源 `assets/activity-mark-v1.html` 与
+`assets/ux-activity-mark-v1-*.png`（基线除外）保留为被替代版本，不再作验收依据。
 
 现状基线（2026-10-08，基于 `ff816ed8b`；`packages/topos-app/gallery/activity-mark-baseline.html` 离线夹具渲染真实
 `TranscriptPane` / `PresentationCard` / `ActiveDock`，不连宿主、不改组件；同一脚本 `BASELINE=1` 截取）：
@@ -2177,80 +2179,114 @@ Chromium 真渲染；内容均为示例数据。
 ![S-APP-08 现状：活动面板（亮）](assets/ux-activity-mark-v1-baseline-dock-light.png)
 ![S-APP-08 现状：活动面板（暗）](assets/ux-activity-mark-v1-baseline-dock-dark.png)
 
-设计（全板 × 亮/暗，逐屏 × 亮/暗，窄窗口 × 亮/暗）：
+设计 v2（全板 × 亮/暗，逐屏 × 亮/暗，窄窗口 × 亮/暗）：
 
-![S-APP-07/08 全板（亮）](assets/ux-activity-mark-v1-light.png)
-![S-APP-07/08 全板（暗）](assets/ux-activity-mark-v1-dark.png)
-![S-APP-07a/b 闭集与迁移后清单卡（亮）](assets/ux-activity-mark-v1-mark-light.png)
-![S-APP-07a/b 闭集与迁移后清单卡（暗）](assets/ux-activity-mark-v1-mark-dark.png)
-![S-APP-07c 标记降级、长文本、减少动态效果（亮）](assets/ux-activity-mark-v1-mark-degrade-light.png)
-![S-APP-07c 标记降级、长文本、减少动态效果（暗）](assets/ux-activity-mark-v1-mark-degrade-dark.png)
-![S-APP-08a 迁移后活动面板与字段来源（亮）](assets/ux-activity-mark-v1-activity-light.png)
-![S-APP-08a 迁移后活动面板与字段来源（暗）](assets/ux-activity-mark-v1-activity-dark.png)
-![S-APP-08b 活动降级（亮）](assets/ux-activity-mark-v1-activity-degrade-light.png)
-![S-APP-08b 活动降级（暗）](assets/ux-activity-mark-v1-activity-degrade-dark.png)
-![S-APP-08c 多插件并存、上限与长文本（亮）](assets/ux-activity-mark-v1-activity-stack-light.png)
-![S-APP-08c 多插件并存、上限与长文本（暗）](assets/ux-activity-mark-v1-activity-stack-dark.png)
-![S-APP-08d 运动三帧（亮）](assets/ux-activity-mark-v1-motion-light.png)
-![S-APP-08d 运动三帧（暗）](assets/ux-activity-mark-v1-motion-dark.png)
-![S-APP-07/08 窄窗口 390px（亮）](assets/ux-activity-mark-v1-narrow-light.png)
-![S-APP-07/08 窄窗口 390px（暗）](assets/ux-activity-mark-v1-narrow-dark.png)
+![S-APP-07/08 全板（亮）](assets/ux-activity-mark-v2-light.png)
+![S-APP-07/08 全板（暗）](assets/ux-activity-mark-v2-dark.png)
+![S-APP-07a/b 闭集与迁移后清单卡（亮）](assets/ux-activity-mark-v2-mark-light.png)
+![S-APP-07a/b 闭集与迁移后清单卡（暗）](assets/ux-activity-mark-v2-mark-dark.png)
+![S-APP-07c 标记降级、长文本、减少动态效果（亮）](assets/ux-activity-mark-v2-mark-degrade-light.png)
+![S-APP-07c 标记降级、长文本、减少动态效果（暗）](assets/ux-activity-mark-v2-mark-degrade-dark.png)
+![S-APP-07d 借迁移修正的三处现状画法（亮）](assets/ux-activity-mark-v2-fixes-light.png)
+![S-APP-07d 借迁移修正的三处现状画法（暗）](assets/ux-activity-mark-v2-fixes-dark.png)
+![S-APP-08a 迁移后活动面板与字段来源（亮）](assets/ux-activity-mark-v2-activity-light.png)
+![S-APP-08a 迁移后活动面板与字段来源（暗）](assets/ux-activity-mark-v2-activity-dark.png)
+![S-APP-08b 活动降级（亮）](assets/ux-activity-mark-v2-activity-degrade-light.png)
+![S-APP-08b 活动降级（暗）](assets/ux-activity-mark-v2-activity-degrade-dark.png)
+![S-APP-08c 多插件并存、上限与长文本（亮）](assets/ux-activity-mark-v2-activity-stack-light.png)
+![S-APP-08c 多插件并存、上限与长文本（暗）](assets/ux-activity-mark-v2-activity-stack-dark.png)
+![S-APP-08d 运动三帧（亮）](assets/ux-activity-mark-v2-motion-light.png)
+![S-APP-08d 运动三帧（暗）](assets/ux-activity-mark-v2-motion-dark.png)
+![S-APP-07/08 窄窗口 390px（亮）](assets/ux-activity-mark-v2-narrow-light.png)
+![S-APP-07/08 窄窗口 390px（暗）](assets/ux-activity-mark-v2-narrow-dark.png)
 
-屏幕编号：`S-APP-07a` 标记闭集；`S-APP-07b` 迁移后清单卡（等价）；`S-APP-07c` 标记降级、插件停用、长文本与减少
-动态效果；`S-APP-08a` 迁移后活动面板（等价）、逐项进度与字段来源；`S-APP-08b` 活动降级；`S-APP-08c` 多插件并存、
-上限与长文本；`S-APP-08d` 三帧运动与减少动态效果；`S-APP-07/08` 窄窗口。
+屏幕编号：`S-APP-07a` 标记闭集；`S-APP-07b` 迁移后清单卡；`S-APP-07c` 标记降级、插件停用、长文本与减少动态效果；
+`S-APP-07d` 借迁移修正的三处现状画法（v2 新增）；`S-APP-08a` 迁移后活动面板、逐项进度与字段来源；`S-APP-08b` 活动
+降级；`S-APP-08c` 多插件并存、上限与长文本；`S-APP-08d` 三帧运动与减少动态效果；`S-APP-07/08` 窄窗口。
 
-**建议闭集 `DisplayMark`（六个取值，缺席 = 不画标记）**。图形与色调逐项复刻现状 `TaskMark`
-（`TaskListCard.tsx`）与 `.task[data-status]` 样式，插件**不能**指定标记或状态徽章的颜色：
+**裁决记录（2026-10-08）**
 
-| 取值      | 图形（等价现状）         | 色调              | 缺省读屏名 / 缺省词 | 标题 | 建议修正（待裁决）   |
-| --------- | ------------------------ | ----------------- | ------------------- | ---- | -------------------- |
-| `done`    | `Check`                  | green             | 已完成              | 淡化 | —                    |
-| `running` | `CircleNotch`，1.2s 旋转 | blue              | 运行中              | 常规 | —                    |
-| `pending` | `CircleNotch`，1.2s 旋转 | slate             | 待办                | 常规 | `CircleDashed` 静止  |
-| `blocked` | `Warning`                | amber，状态字同色 | 受阻                | 常规 | —                    |
-| `failed`  | `WarningCircle`          | rose，状态字同色  | 失败                | 淡化 | —                    |
-| `stopped` | `Check`，前景 45%        | 前景 45%          | 已停止              | 淡化 | `Prohibit`，前景 45% |
+- 用户裁决：①`pending` 改为静态图形、`stopped` 改为独立图形、活动标题过长加省略号，三处借迁移一并修正（对应 v1
+  未决 3、8）；②Memory 回放条目统一为「参考记忆」，诊断页与轨迹页都改（对应 v1 未决 9），交 C2-2 落地——诊断页标签
+  「记忆」→「参考记忆」、轨迹页标题「记忆上下文」→「参考记忆」，说明行「本轮参考了 N 条记忆」不变。
+- 主会话 API 裁定：`mark` 闭集采用下表六值；U7 删 `tone`，徽章色调由同一闭集的 `status` 决定，新增 `detail`；条目
+  `tag` 改为 `tags`（≤ 2，执行者、受阻原因）；条目新增可选 `focused: boolean`，每个插件同一时刻至多一项；描述符新增
+  `avatar: { seed }`，平台用现有算法从 seed 算头像与色调、不认 Agent 名；跨插件去重用 `correlation.key`，同 key 只留
+  依赖方插件那一行，方向取平台已知的插件依赖图；面板总进度由平台按活动条目 `status` 汇总，不归任何插件；窄窗口
+  带标签条目折第二行，接受（对应 v1 未决 1、2、4、5、6、7）。
 
-G 文档 U6 草案只有五值，缺 `stopped`：现状 `cancelled` / `interrupted` 两档在清单卡上是灰色对勾，没有这一值 C4
-画不出等价画面。
+**对 G 文档（`diagnostics/hardcut-g-shared-primitives.md`）U6 / U7 草案的修订**（以本节为准，G 文档原文不改）：
+
+```ts
+type DisplayMark = 'done' | 'running' | 'pending' | 'blocked' | 'failed' | 'stopped'; // 草案五值，补 stopped
+interface DisplayItem {
+  readonly label: string;
+  readonly tone?: string;                 // 有 mark 时只作用于标签，不作用于标记、不画色带
+  readonly state?: string;
+  readonly tags?: readonly (string | { readonly label: string; readonly tone?: string })[]; // 取代 tag，≤ 2
+  readonly mark?: DisplayMark;
+  readonly focused?: boolean;             // 每个插件同一时刻至多一项
+}
+interface ExtensionDisplay { …; readonly avatar?: { readonly seed: string };
+  readonly correlation?: { readonly key: string }; readonly activity?: ExtensionActivity }
+interface ExtensionActivity {
+  readonly kindLabel: string;             // ≤ 8 字
+  readonly status?: DisplayMark;          // 决定徽章色调与是否留在面板；草案的 tone 删去
+  readonly statusLabel?: string;          // ≤ 6 字；缺席取闭集缺省词
+  readonly progress?: { readonly done: number; readonly total: number }; // 非负整数、done ≤ total、total ≥ 1
+  readonly detail?: string;               // ≤ 80 字，最多两行
+}
+```
+
+`correlation` 放在描述符上而不是 `activity` 里，与 K7 的 `correlation: {key}` 同形；平台不解释 key 的含义。
+
+**闭集 `DisplayMark`（已采纳）**。插件**不能**指定标记或状态徽章的颜色：
+
+| 取值      | 图形                     | 色调              | 缺省读屏名 / 缺省词 | 标题 | 相对现状                         |
+| --------- | ------------------------ | ----------------- | ------------------- | ---- | -------------------------------- |
+| `done`    | `Check`                  | green             | 已完成              | 淡化 | 不变                             |
+| `running` | `CircleNotch`，1.2s 旋转 | blue              | 运行中              | 常规 | 不变                             |
+| `pending` | `CircleDashed`，静止     | slate             | 待办                | 常规 | **修正**：原为旋转 `CircleNotch` |
+| `blocked` | `Warning`                | amber，状态字同色 | 受阻                | 常规 | 不变                             |
+| `failed`  | `WarningCircle`          | rose，状态字同色  | 失败                | 淡化 | 不变                             |
+| `stopped` | `Prohibit`               | 前景 45%          | 已停止              | 淡化 | **修正**：原为灰色 `Check`       |
+
+六档图形两两不同，减少动态效果下（缺口圆静止）也不靠颜色区分。
 
 交互约定：
 
 - **入口**：不新增入口。标记只出现在描述符 `items` 块的条目上；活动行只出现在既有活动面板（`ActiveDock`，标题
   「当前活动」）里。点击活动行、收起/展开、窄窗口徽章全部沿用现状。
 - **标记的唯一判据**：图形、色调、状态字颜色、标题是否淡化、读屏名都由 `mark` 一个值查表得出（§2.1）。条目自带的
-  `tone` 在有 `mark` 时只作用于条目标签，不作用于标记，且**不画左侧色带**（现状清单卡条目无色带，通用条目有）。
-  状态字仍由插件写在 `state` 里、原样显示。
+  `tone` 在有 `mark` 时只作用于条目标签，不作用于标记，且**不画左侧色带**。状态字仍由插件写在 `state` 里、原样显示。
+- **标签与焦点**：`tags` 至多两枚，按数组顺序排在标题后（执行者在前、受阻原因在后），各自取自身 `tone`（闭集，认不出
+  落中性档）。`focused: true` 的条目加粗并带左侧 2px 色带，色带色调取该条 `mark` 的色调（无 `mark` 时取中性档）；同一
+  插件同一时刻至多一项，多报时以该插件最新一帧里文档序第一条为准，其余忽略。
 - **缺省态不摆标记**：不带 `mark` 的条目不画标记；同一 `items` 块里只要有一条带标记，整块预留 13px 标记位使标题
   左缘对齐；整块都没有标记时版式与现状通用条目完全相同。
 - **未知取值**：解码器把闭集外的 `mark` 当作缺席——标记位留空，状态字照常显示；不画问号、不落到任何缺省图形。
   活动的 `status` 同理：认不出但有 `statusLabel` → 中性档徽章原样显示文字；都没有 → 不画徽章。
-- **插件停用**：转录卡是已记录的历史，不因停用而消失；卡上 `running` / `pending` 标记停止旋转（图形不变）。仅当所属
-  插件处于停用、且卡上仍有未终结标记（`running` / `pending` / `blocked`）时，卡片底部一行低对比脚注「所属插件已停用，
-  以上为停用前的最后状态。」，不提供按钮、不执行插件代码。活动面板里停用插件的行即时移除、其余合拢，面板底部一行
+- **插件停用**：转录卡是已记录的历史，不因停用而消失；卡上 `running` 标记停止旋转（图形不变）。仅当所属插件处于
+  停用、且卡上仍有未终结标记（`running` / `pending` / `blocked`）时，卡片底部一行低对比脚注「所属插件已停用，以上为
+  停用前的最后状态。」，不提供按钮、不执行插件代码。活动面板里停用插件的行即时移除、其余合拢，面板底部一行
   「「<插件名>」已停用，其活动不再显示。」+「管理插件」（打开「插件」页的「插件」页签）；脚注只在本次面板打开期间刚
   发生停用时显示，面板卸载即清空（与 §23.7 裁定 4 同一规则）；面板因此再无行时整块不显示。
-- **活动行字段**（建议形状，取代 G 文档 U7 草案）：
-
-  ```ts
-  interface ExtensionActivity {
-    readonly kindLabel: string; // ≤ 8 字：「这是什么」，现状「工作项 / 子代理 / 团队成员」由各 owner 写
-    readonly status?: DisplayMark; // 与条目标记同一闭集；决定徽章色调与是否留在面板
-    readonly statusLabel?: string; // ≤ 6 字；缺席取闭集缺省词
-    readonly progress?: { readonly done: number; readonly total: number }; // 非负整数、done ≤ total、total ≥ 1
-    readonly detail?: string; // ≤ 80 字，最多两行：承载现状依赖那一格的文字
-  }
-  ```
-
-  **删去草案里的 `tone`**：徽章色调只由 `status` 决定。身份章取描述符既有的 `icon` / `tone`（图标闭集 + 九档色调，
-  认不出落中性档）。逐项进度只写成「完成数/总数」文字，放在类别词后以「·」隔开，读屏名「进度 n / m」；不画逐行进度条。
-  `progress` 不合法整格不出，不夹取、不显示 0/0。
-
+- **身份章**：描述符带 `avatar.seed` 时，平台用现有身份算法（`processIdentityOf` 所用的同一套哈希与头像查找）从 seed
+  算出头像与色调；seed 是不透明串，平台不认 Agent 名。无 `avatar` 时取描述符 `icon` / `tone`（既有闭集）。现状子代理
+  按专家名、成员按成员名取色，迁移后由 owner 把同一个名字作 seed 交来即与现状等价。
+- **活动行字段**：`kindLabel`（类别词，现状「工作项 / 子代理 / 团队成员」由各 owner 写）、`status`（徽章色调）、
+  `statusLabel`、`progress`（「完成数/总数」文字，放在类别词后以「·」隔开，读屏名「进度 n / m」；不画逐行进度条；
+  不合法整格不出，不夹取、不显示 0/0）、`detail`（说明行，承载现状依赖那一格的文字；单前置 / 多前置折线形状归 C6）。
 - **行何时离开面板**：该键最新描述符不再带 `activity`；或 `status ∈ {done, failed, stopped}`（与现状「终态即离开」
-  一致——现状失败项也不留在面板里）；或所属插件停用；或切换会话。
+  一致）；或所属插件停用；或切换会话。
 - **排序**：一张平铺列表，按每个 (owner, key) 首帧先后排列，后续帧原位替换（与 U6 键控「位置取首帧」同一规则）；
-  跨插件交错，不按插件分组、不置顶受阻行（置顶会让行在每次状态变化时跳走）。
+  跨插件交错，不按插件分组、不置顶受阻行。
+- **跨插件去重**：多个插件的活动带相同 `correlation.key` 时，只保留**依赖方**插件那一行（依赖方向取平台已知的插件
+  依赖图：A 依赖 B 则留 A；子代理依赖工作项，于是派给子代理的工作项只留子代理那一行，与现状「留带身份的那条」等价），
+  位置取被合并各行中最早的首帧。两插件间无依赖关系时两行都保留（见未决 1）。
+- **总进度**：面板顶部进度条由平台按本会话全部活动条目的 `status` 汇总——分子是 `status = done` 的条目数，分母是
+  条目总数（去重后计；已因终态离开面板的条目仍计入；停用插件的条目移出）；无任何条目带 `status` 时不显示进度条。
+  不归任何插件，读屏名沿用现状格式「<标题> 进度 n / m」，标题由平台给出（见未决 2）。
 - **上限**：每个插件最多 12 行（按首帧先后取前 12），超出的不画，在该插件最后一行之后放一行纯文字
   「「<插件名>」另有 N 项活动未显示，可在对话记录中查看。」（不可点：对话记录就在左侧）。面板总行数不设上限，列表在
   面板内纵向滚动（沿用现状）。收起徽章的数字计入未显示的项。
@@ -2260,55 +2296,39 @@ G 文档 U6 草案只有五值，缺 `stopped`：现状 `cancelled` / `interrupt
   出声）→ 标题 → 标签 → 状态字。活动面板 Tab 顺序：收起按钮 → 各行按列表顺序 → 停用脚注的「管理插件」；说明行与
   超出说明不进 Tab 序列。活动行按钮读屏名 =「标题，类别，进度 n / m，状态」。
 - **窄窗口（≤1200px 收起为徽章，沿用现状；卡片宽 <420px）**：活动面板展开后占满宽度，脚注与超出说明照常；清单卡里
-  **带标签的条目**把标签与状态字整组折到第二行、与标题左缘对齐，只有状态字的条目仍单行（相对现状是变化，见未决 7）。
-- **长文本**：条目标题至多两行后省略、标签与状态字不收缩；活动标题至多两行后省略，`kindLabel` 超 8 字、`statusLabel`
-  超 6 字由解码器截断并以「…」收尾，`detail` 最多两行；所有截断处悬浮提示与读屏名给全文。
+  **带标签的条目**把标签与状态字整组折到第二行、与标题左缘对齐，只有状态字的条目仍单行。这是相对现状的可见变化，
+  已裁定接受。
+- **长文本**：条目标题至多两行后省略、标签与状态字不收缩；**活动标题单行、过长以省略号收尾**（修正现状无省略号的
+  硬裁，行高不变）；`kindLabel` 超 8 字、`statusLabel` 超 6 字由解码器截断并以「…」收尾，`detail` 最多两行；所有截断处
+  悬浮提示与读屏名给全文。
 - **运动**：活动行进入——在列表中就位、高度自上沿向下展开 200ms `cubic-bezier(.2,0,0,1)`，内容延迟 40ms 淡入 120ms；
   离开——内容先淡出 80ms、高度收起 160ms `cubic-bezier(.4,0,1,1)`，下方行上移；徽章换档只换文字与色调不位移；
   条目标记换档即时替换图形。上方行与卡头全程钉住。**减少动态效果**下全部即时切换，缺口圆停止旋转；状态由图形、
   徽章文字与说明行表达，不写 0ms 过渡冒充动画。（现状活动行进出为即时切换，这是新增运动。）
 
-验收映射：
+验收映射（**「等价」指与现状基线截图逐项一致；S-APP-07d 的三处——`pending` 图形、`stopped` 图形、活动标题省略号——
+不再以前后截图逐像素一致为证，改以 07d 设计图对照验收；其余部分仍要求等价**）：
 
-| 场景                               | 屏幕                    | 亮/暗 | 宽/窄 | 键盘与长文本                                          |
-| ---------------------------------- | ----------------------- | ----- | ----- | ----------------------------------------------------- |
-| 清单卡改由通用条目渲染，视觉等价   | S-APP-07b + baseline    | 亮/暗 | 1440  | 六档标记逐项对照基线；焦点行色带与两枚标签见未决 1、2 |
-| 未知 `mark`、混合块、无标记块      | S-APP-07c 左            | 亮/暗 | 宽    | 标记位留空且对齐；无标记块与现状通用条目逐像素一致    |
-| 插件停用后的转录卡                 | S-APP-07c 中            | 亮/暗 | 宽    | 标记停转；脚注只在有未终结标记时出现；无按钮          |
-| 条目长标题与减少动态效果           | S-APP-07c 右            | 亮/暗 | 宽    | 两行省略、全文在悬浮与读屏名；缺口圆静止              |
-| 活动面板迁移后视觉等价             | S-APP-08a 左 + baseline | 亮/暗 | 1440  | 四行逐项对照；类别词由 owner 提供                     |
-| 逐项进度                           | S-APP-08a 中            | 亮/暗 | 宽/窄 | 读屏名「进度 n / m」；非法进度整格不出                |
-| 插件停用、未知状态、找不到对应记录 | S-APP-08b               | 亮/暗 | 宽/窄 | 「管理插件」可聚焦且指向真实页签；无状态时不画徽章    |
-| 多插件交错、单插件超限、长文本     | S-APP-08c               | 亮/暗 | 宽    | 首帧顺序稳定；超出说明含插件名与数量；截断给全文      |
-| 三帧与减少动态效果                 | S-APP-08d               | 亮/暗 | 宽    | 上方行不动；减少动态效果即时切换                      |
-| 窄窗口                             | S-APP-07/08 窄窗口      | 亮/暗 | 390   | 无横向滚动；带标签条目折行                            |
+| 场景                                 | 屏幕                    | 亮/暗 | 宽/窄 | 证据与键盘、长文本                                                    |
+| ------------------------------------ | ----------------------- | ----- | ----- | --------------------------------------------------------------------- |
+| 清单卡改由通用条目渲染               | S-APP-07b + baseline    | 亮/暗 | 1440  | 除「待办」「已取消」两行标记外逐项等价；两枚标签与焦点色带等价        |
+| 三处现状画法修正                     | S-APP-07d               | 亮/暗 | 1440  | **不以逐像素等价为证**，对照 07d；减少动态效果下六档图形两两可分      |
+| 未知 `mark`、混合块、无标记块        | S-APP-07c 左            | 亮/暗 | 宽    | 标记位留空且对齐；无标记块与现状通用条目逐像素一致                    |
+| 插件停用后的转录卡                   | S-APP-07c 中            | 亮/暗 | 宽    | `running` 停转；脚注只在有未终结标记时出现；无按钮                    |
+| 条目长标题与减少动态效果             | S-APP-07c 右            | 亮/暗 | 宽    | 两行省略、全文在悬浮与读屏名；缺口圆静止                              |
+| 活动面板迁移后                       | S-APP-08a 左 + baseline | 亮/暗 | 1440  | 除标题省略号外逐项等价；身份章由 `avatar.seed` 算出与现状同色同头像   |
+| 逐项进度与总进度                     | S-APP-08a、08c          | 亮/暗 | 宽/窄 | 读屏名「进度 n / m」；非法进度整格不出；总进度按 `status` 汇总        |
+| 插件停用、未知状态、找不到对应记录   | S-APP-08b               | 亮/暗 | 宽/窄 | 「管理插件」可聚焦且指向真实页签；无状态时不画徽章                    |
+| 多插件交错、跨插件去重、超限、长文本 | S-APP-08c               | 亮/暗 | 宽    | 首帧顺序稳定；同 `correlation.key` 只留依赖方；超出说明含插件名与数量 |
+| 三帧与减少动态效果                   | S-APP-08d               | 亮/暗 | 宽    | 上方行不动；减少动态效果即时切换                                      |
+| 窄窗口                               | S-APP-07/08 窄窗口      | 亮/暗 | 390   | 无横向滚动；带标签条目折第二行                                        |
+| Memory 回放条目（C2-2）              | —（文案）               | —     | —     | 诊断页标签与轨迹页标题同为「参考记忆」，取同一个 `tag`                |
 
-未决问题（实现前需裁决）：
+仍未决（实现前需裁决）：
 
-1. **条目需要两枚标签**：现状清单卡受阻条目同时有执行者标签（「子代理」）与受阻原因标签（「等待审批」/「等待「X」」），
-   `DisplayItem` 只有一个 `tag`。建议 `tag` 之外加 `chips?: (string | DisplayChip)[]`（≤ 2）或把 `tag` 改为数组；否则 C4 无法
-   视觉等价。
-2. **焦点项**：现状 `work.focus` 让当前项加粗并带左侧色带；C4.4 说「owner 在描述符里标记焦点项」，但 `DisplayItem` 无对应
-   字段。建议 `current?: true`（每块至多一条，色带取 `mark` 的色调）。
-3. **两处现状缺陷是否借迁移修正**：`pending` 转圈（「待办」不在运行，减少动态效果下与 `running` 只剩颜色和文字可分）与
-   `stopped` 用对勾（「已取消」不是「已完成」）。修正即改变现状画面，等价验收需另记偏差。建议修正（`CircleDashed` /
-   `Prohibit`）。
-4. **按 Agent 取头像与色调**：现状子代理与成员行的身份章由 `processIdentityOf` 按专家名 / 成员名算色调并取头像
-   （`AgentAvatar agent=…`）；描述符只有 `icon` / `tone`，插件自己复算哈希必然漂移。建议 `activity` 增 `agent?: string`
-   （不透明的身份种子，App 用同一函数取头像与色调），或接受迁移后身份章改为 owner 固定色。
-5. **跨插件去重**：现状面板按工作项标识合并「工作项行」与「子代理 / 成员行」并保留带身份的那条；通用化后平台只按
-   (owner, key) 去重，派给子代理的工作项会被工作项与子代理各报一行。建议 `activity.correlation?: string`（K7 的
-   `correlation: {key}` 同义），同关联键跨插件只留一行（有 `agent` 者优先），否则由 C4 不为外派项上报活动。
-6. **顶部总进度归谁**：现状「当前活动」下的进度条是工作项树全集 n/m。建议由描述符声明 `activity.summary: true`
-   的那一个来源提供；恰有一个来源声明时显示，多于一个时不显示（平台不跨插件相加）。
-7. **窄窗口折行**：带标签条目在卡片宽 <420px 时折行，是相对现状的可见变化（现状同一行硬挤）。若要求严格等价，则
-   窄窗口不改、标题会被挤到一两个字。
-8. **活动标题截断**：`.rowTitle` 设计意图是至多两行，但现状基线里长标题在一行内被硬裁且无省略号（antd 按钮内不换行），
-   本稿按两行省略绘制；是既有缺陷随 C4.5 修复，还是保持一行硬裁以求等价，需裁决。
-9. **Memory 回放条目的统一说法**（G2 遗留，§23.8「未做：Memory 改产 presented」）：通用 `presented` 只有一个 `tag`，诊断页
-   标签与轨迹页标题必须取同一个词。按 `rules/user-facing-copy.md` 的判据（第一次打开产品的企业用户读完知不知道这条
-   记录是什么），建议统一为 **「参考记忆」**：它与相邻条目「工具清单」「审批请求」「压缩摘要」「子代理回报」同为
-   「对象 + 记录」式名词短语，直接说出「本轮参考了哪些记忆」；诊断页说明行「本轮参考了 N 条记忆」不变。否决
-   「记忆上下文」——「上下文」是模型侧概念，用户要知道的是用了哪些记忆而不是它进了哪个窗口；次选「记忆」——与插件名
-   同字、改动最小（只改轨迹页），但在轨迹页夹在一列记录名中读成能力名而不是一条记录。两页都会改字（诊断页
-   「记忆」→「参考记忆」，轨迹页「记忆上下文」→「参考记忆」），属可见文案变化，须用户确认后由 C2-2 落地。
+1. **无依赖关系的跨插件同 key**：两个互不依赖的插件报了相同 `correlation.key`，本稿两行都保留（不猜）；若要求只留一行，
+   需另定判据（例如先到者），且须确认这不会让一个插件借撞 key 藏掉另一个插件的行（与 U6 吸收的同 owner 闸同一类风险）。
+2. **总进度的标题**：现状读屏名是「工作项进度 n / m」，平台汇总后不再只数工作项；建议改为「活动进度 n / m」（可见与可读
+   文案变化），或保持「工作项进度」直到 C6 前只有 Work 报 `status`。
+3. **`focused` 跨卡**：同一插件同一时刻至多一项，但同一插件可能有多张卡（多个 run）；本稿取最新一帧里文档序第一条，
+   旧卡上的焦点随之失效——是否接受「旧卡焦点在新帧到达时消失」，需 C4 确认。
