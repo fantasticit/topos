@@ -16,6 +16,10 @@ import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';
 import { mutateModelDoc } from '@/model-doc.js';
 import { installPluginCatalog, type PluginActivationControl } from '@/plugin-catalog-rpc.js';
+import {
+  installHostProcessPolicy,
+  type HostProcessPolicyOptions,
+} from '@/host-process-policy-wire.js';
 import { drainAfterRun } from '@/run-queue.js';
 import { singleInstancePort } from '@/single-instance.js';
 
@@ -135,6 +139,8 @@ export async function withHost<T>(
     pluginCatalog?: readonly PluginRuntimeCatalogEntry[];
     /** 组合根持有的插件 generation 控制器。 */
     pluginActivationControl?: PluginActivationControl;
+    /** 组合根声明式进程策略；测试必须显式安装，缺省仍是拒绝。 */
+    processPolicy?: HostProcessPolicyOptions;
   } = {},
 ): Promise<T> {
   const home = await tempHome();
@@ -164,12 +170,17 @@ export async function withHost<T>(
     ...(options.pluginContributions === undefined
       ? {}
       : { pluginContributions: options.pluginContributions }),
+    deferPluginBackgroundServices: true,
   });
+  if (options.processPolicy !== undefined) {
+    installHostProcessPolicy(host, options.processPolicy);
+  }
   installPluginCatalog(
     host,
     options.pluginCatalog ?? TEST_PLUGIN_CATALOG,
     options.pluginActivationControl,
   );
+  host.startPluginBackgroundServices();
   try {
     return await run(host, home);
   } finally {

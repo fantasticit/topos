@@ -189,7 +189,7 @@ describe('Artifact owner 私有资料库路径', () => {
           expect(await exists(path.join(revoked.scope.dir, 'library'))).toBe(false);
           expect(await exists(activeLibrary)).toBe(true);
           expect(await search(host, 'revoked')).toMatchObject({
-            error: { data: { code: 'PLUGIN_DISABLED' } },
+            error: { data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
           });
         },
         {

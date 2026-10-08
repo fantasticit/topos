@@ -1,12 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
+import type { HostProcessPolicyOptions } from '@/host-process-policy-wire.js';
 import type { ToposHost } from '@/host.js';
 import { createPluginTopicSession } from '@/plugin-topic-session.js';
 import type { PluginTopicServerFrame } from '@/plugin-topic-wire.js';
 import { withHost as platformWithHost } from '@host-test/support.js';
 import { bindExternalSession } from '@topos/plugin-external-agent';
-import type { ProcessSupervisor } from '@topos/plugin-node-api';
+import {
+  createProcessGrantLedger,
+  type ProcessExecutableGrantDraftV1,
+} from '@topos/plugin-node-api/node';
+import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import {
   startOfficialPluginRuntimeFixture,
@@ -37,12 +42,13 @@ const METHODS = [
 
 const MONITOR_TOPIC = 'external-agent.monitor.changed';
 
-const MISSING_SUPERVISOR: ProcessSupervisor = Object.freeze({
-  async launch(): Promise<never> {
-    throw Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' });
-  },
-  async dispose() {},
+const MISSING_PROCESS = Object.freeze({
+  exited: Promise.resolve({ code: null, error: 'spawn ENOENT' }),
+  async write() {},
+  end() {},
+  async stop() {},
 });
+const TEST_BINARY_DIGEST = `sha256:${'b'.repeat(64)}` as const;
 
 let plugins: OfficialPluginRuntimeFixture;
 
@@ -63,8 +69,54 @@ function withHost(
   return platformWithHost(run, {
     pluginCatalog: catalog,
     pluginContributions: plugins.host.registry,
-    processSupervisor: MISSING_SUPERVISOR,
+    processPolicy: profileCheckProcessPolicy(catalog),
   });
+}
+
+function profileCheckGrant(
+  catalog: readonly PluginRuntimeCatalogEntry[],
+): ProcessExecutableGrantDraftV1 {
+  const owner = catalog.find((entry) =>
+    entry.manifest.declares.controls.includes('external-agent.check'),
+  );
+  const capability = owner?.manifest.runtime.nativeCapabilities?.find(
+    (candidate) => candidate.id === 'process' && candidate.requestId === 'external-profile-check',
+  );
+  const executable = capability?.executables.find((candidate) => candidate.id === 'gemini');
+  if (owner === undefined || capability === undefined || executable === undefined) {
+    throw new Error('External Agent profile-check 的声明式进程清单不完整。');
+  }
+  return Object.freeze({
+    version: 1,
+    plugin: { id: owner.manifest.id, packageDigest: owner.digest as `sha256:${string}` },
+    capability: 'process',
+    requestId: capability.requestId,
+    executableId: executable.id,
+    executable: { source: 'system', path: '/missing/gemini', sha256: TEST_BINARY_DIGEST },
+    permissions: executable.permissions,
+  } satisfies ProcessExecutableGrantDraftV1);
+}
+
+function profileCheckProcessPolicy(
+  catalog: readonly PluginRuntimeCatalogEntry[],
+): HostProcessPolicyOptions {
+  const grant = profileCheckGrant(catalog);
+  return {
+    deployment: {
+      version: 1,
+      executables: [
+        {
+          plugin: grant.plugin,
+          requestId: grant.requestId,
+          executableId: grant.executableId,
+          source: grant.executable.source,
+          permissions: grant.permissions,
+        },
+      ],
+    },
+    resolver: { resolve: async () => grant.executable },
+    backend: { launch: async () => MISSING_PROCESS },
+  };
 }
 
 function ownerId(): string {
@@ -160,7 +212,7 @@ describe('External Agent 配置控制面装配', () => {
         id: 'fixture',
         name: 'Fixture',
         provider: 'gemini',
-        command: 'topos-nonexistent-runtime',
+        command: 'gemini',
         enabled: true,
       };
       expect(await pluginCall(host, 'external-agent.upsert', { profile })).toHaveProperty('result');
@@ -184,6 +236,10 @@ describe('External Agent 配置控制面装配', () => {
       ).toMatchObject({
         result: { epoch: expect.any(String), version: 0, reset: true, items: [], total: 0 },
       });
+      await createProcessGrantLedger(host.process.docs).issue(
+        profileCheckGrant(plugins.host.catalog),
+        0,
+      );
       const checked = await pluginCall(host, 'external-agent.check', { id: profile.id });
       expect(checked).toMatchObject({
         result: { profileId: profile.id, state: 'not-installed' },

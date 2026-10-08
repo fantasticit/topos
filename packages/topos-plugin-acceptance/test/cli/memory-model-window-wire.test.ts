@@ -42,8 +42,14 @@ function home(): TempHome {
   return created;
 }
 
-function withoutMemoryRun(owner: PluginContributionRegistry): PluginContributionRegistry {
+async function withoutMemoryRun(
+  owner: PluginContributionRegistry,
+): Promise<PluginContributionRegistry> {
   const filtered = createPluginContributionRegistry();
+  const plugins = owner.activePlugins();
+  for (const plugin of plugins) {
+    filtered.beginActivation(plugin, owner.manifestOf(plugin));
+  }
   for (const contribution of owner.list()) {
     if (contribution.plugin.id === '@topos/plugin-memory' && contribution.kind === 'run') {
       continue;
@@ -55,6 +61,9 @@ function withoutMemoryRun(owner: PluginContributionRegistry): PluginContribution
       contribution.value,
       contribution.declaration,
     );
+  }
+  for (const plugin of plugins) {
+    await filtered.completeActivation(plugin);
   }
   return filtered;
 }
@@ -134,6 +143,8 @@ describe('Memory 模型窗口经真实命令行宿主目录接线', () => {
   });
 
   it('Memory owner 的 run contribution 缺席时，CLI 不得静态复活配置或上下文事件', async () => {
-    expect(await runWithContextWindow(20_000, withoutMemoryRun(plugins.registry))).toBeUndefined();
+    expect(
+      await runWithContextWindow(20_000, await withoutMemoryRun(plugins.registry)),
+    ).toBeUndefined();
   });
 });
