@@ -232,7 +232,7 @@ export function KernelPluginPane(props: {
   );
 }
 
-/** 八张注册表在卡片上的中文名。**顺序即念给用户听的顺序**，与命令行那张卡一致。 */
+/** 七张注册表在卡片上的中文名。**顺序即念给用户听的顺序**，与 core 声明一致。 */
 /*
  * **写成映射类型，漏一档当场编译不过。**
  *
@@ -245,8 +245,7 @@ export function KernelPluginPane(props: {
  * 全集的是 `test/kernel-plugin-registers-parity.test.ts`——它直接 import core 的
  * `KERNEL_REGISTER_KEYS` 来数下面这张表。
  *
- * 顺序即渲染顺序（字符串键按插入序），与 core 的 `KERNEL_REGISTER_KEYS`、命令行那张
- * 卡逐档同序：同一道授信闸，两个宿主念的顺序不一样只会让人以为看的是两样东西。
+ * 顺序即渲染顺序（字符串键按插入序），与 core 的 `KERNEL_REGISTER_KEYS` 逐档同序。
  */
 const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
   tools: '工具',
@@ -269,18 +268,18 @@ const REGISTER_ROWS = Object.entries(REGISTER_LABELS) as readonly (readonly [
 ])[];
 
 /**
- * 结构化那两档在卡片上的**相对位置**分界，与命令行那张卡同一个数
- * （core 的 `SAFETY_SECTION_ORDER`，`prompt/section.ts`）。
+ * 结构化那两档在卡片上的**相对位置**分界，取 core 的 `SAFETY_SECTION_ORDER`
+ * （`prompt/section.ts`）。
  *
  * **不念裸的 order 数字**：屏幕上出现一行 `acme.guide: 58` 对用户等于没说。念的是
  * 它插在安全约束的哪一侧——那是这个数字唯一有意义的部分，也是用户此刻要判断的事。
  *
- * 写成一个判断而不是一句写死的话，理由与命令行那一侧一字不差：插件区间（50–89）
- * 整段都在安全约束节之后，所以今天这句话恒为"之后"；而区间是配置出来的，一句写死的
+ * 写成一个判断而不是一句写死的话：插件区间（50–89）整段都在安全约束节之后，
+ * 所以今天这句话恒为"之后"；而区间是配置出来的，一句写死的
  * 保证会在区间改动的那天变成谎话，且没有任何一处会报错。
  *
- * **命令行那一侧直接从 `@topos/core` 引这个数，这一侧引不动**：core 的根入口带着
- * 一整条读盘的路，webview 里碰不得（层边界与 ESLint 各挡一道），而
+ * **这一侧不能在生产代码里直接从 `@topos/core` 引这个数**：core 的根入口带着
+ * 一整条读盘的路，webview 里碰不得（层边界与 ESLint 各挡一道）；而
  * `SAFETY_SECTION_ORDER` 今天不在任何一个浏览器安全的窄入口上。因此这里留一份，
  * 而**对账用例真的把 core 那个常量 import 进来比一遍**
  * （`test/kernel-plugin-registers-parity.test.ts`）：core 把它挪走或改值的那天，

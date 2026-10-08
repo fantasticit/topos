@@ -24,10 +24,6 @@
  * `no-restricted-imports` 与 `test/package/dependency-audit.test.ts` 两道各挡一遍），
  * 而 `vitest.alias.ts` 把它指到 core 的 `src`，所以对账对的是源码不是过期构建。
  */
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
 import { KERNEL_REGISTER_KEYS, SAFETY_SECTION_ORDER } from '@topos/core';
@@ -38,14 +34,11 @@ import {
   KERNEL_REGISTER_CARD_KEYS,
 } from '@/features/capabilities/ui/KernelPluginPane.js';
 
-const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-
 describe('卡片念的档位 = core 声明的档位', () => {
   /**
    * **逐档同序，不只是同集合。**
    *
-   * 顺序也是契约：同一道授信闸，两个宿主念的顺序不一样，用户会以为看的是两样东西。
-   * 命令行那张卡（`topos-cli` 的 `PLUGIN_TRUST_CARD_KEYS`）用的也是这个顺序。
+   * 顺序也是契约：调整 core 的声明顺序后，桌面端必须同步调整展示顺序。
    */
   it('桌面端那张卡逐档同序地念完了 KERNEL_REGISTER_KEYS', () => {
     expect([...KERNEL_REGISTER_CARD_KEYS]).toEqual([...KERNEL_REGISTER_KEYS]);
@@ -80,40 +73,8 @@ describe('卡片念的档位 = core 声明的档位', () => {
     );
   });
 });
-
-/**
- * **两个宿主对"它插在哪"说的是同一句话。**
- *
- * 界面引不动 `@topos/cli`（层边界），因此那个分界值与那两句话在桌面端各留了一份。
- * 代价如实记：命令行那边改一个字，这边在用户同时打开两个客户端之前不会有任何一处
- * 报错——而那一刻他读到的是同一个插件的两种说法。
- *
- * 这条用例读命令行那份**源码**逐字比对，与 `vite-plugin-host.test.ts` 守跨包名字契约
- * 是同一个手法。
- */
-describe('位置那句话与命令行那张卡同源', () => {
-  const cliSource = readFileSync(
-    path.resolve(packageRoot, '../topos-cli/src/commands/plugin-trust.ts'),
-    'utf8',
-  );
-  const paneSource = readFileSync(
-    path.join(packageRoot, 'src/features/capabilities/ui/KernelPluginPane.tsx'),
-    'utf8',
-  );
-
-  /**
-   * **分界值对着 core 那个真常量比**，不是对着命令行那份源码的字面量比：命令行已经
-   * 直接从 `@topos/core` 引它，而这一侧引不动（core 根入口带着读盘的路），所以这里
-   * 留的那一份是唯一会漂的东西——漂了就是把"之后"念成"之前"。
-   */
+describe('卡片的位置分界 = core 的安全约束位置', () => {
   it('分界值就是 core 的 SAFETY_SECTION_ORDER，一个字面量都不许自己定', () => {
     expect(CARD_SAFETY_ORDER).toBe(SAFETY_SECTION_ORDER);
-  });
-
-  it('两侧那一句的措辞逐字一致', () => {
-    for (const said of ['排在安全约束之后', '排在安全约束之前']) {
-      expect(cliSource).toContain(said);
-      expect(paneSource).toContain(said);
-    }
   });
 });
