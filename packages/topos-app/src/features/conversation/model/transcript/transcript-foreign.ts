@@ -18,7 +18,10 @@
  * 此前这两种都落进同一个兜底分支：正文为空、随后被 `rowHasSurface` 滤掉——装了插件、
  * 它发了事件、屏幕上一个字都没有，而没有任何一处会报错。
  */
+import { parsePluginEventType } from '@topos/plugin-contract';
+
 import { insertRow } from './transcript-rows.js';
+import { applyNamespaced } from './transcript-namespaced.js';
 import { type GuiRow, type TranscriptState } from './transcript-types.js';
 import { PRESENTATION_FIELD, presentationOf } from '../../../../shared/lib/presentation.js';
 import { applyExternalMessage } from './transcript-external-message.js';
@@ -129,6 +132,10 @@ export function applyForeign(
     if (message !== undefined) {
       return message;
     }
+  }
+  const plugin = parsePluginEventType(type);
+  if (plugin !== undefined) {
+    return applyNamespaced(state, seq, seen, { type, payload, runId, owner: plugin });
   }
   const view = presentationOf(payload[PRESENTATION_FIELD]);
   const id = `${runId === undefined ? '' : `${runId}-`}foreign-${String(seq)}`;

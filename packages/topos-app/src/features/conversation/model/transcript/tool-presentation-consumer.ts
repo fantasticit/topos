@@ -15,6 +15,7 @@ export function applyToolPresentationReceipt<
   callId: string,
   uiPresentation: unknown,
   runId: string | undefined,
+  owner?: string | undefined,
 ): State {
   const id = `${runId ?? ''}::${callId}`;
   return {
@@ -23,7 +24,12 @@ export function applyToolPresentationReceipt<
     seen,
     rows: state.rows.map((row) =>
       row.kind === 'tool' && row.id === id
-        ? { ...row, summary: summaryAfterReceipt(row, uiPresentation), uiPresentation }
+        ? {
+            ...row,
+            summary: summaryAfterReceipt(row, uiPresentation),
+            uiPresentation,
+            ...(owner === undefined ? {} : { toolOwner: owner }),
+          }
         : row,
     ),
   };

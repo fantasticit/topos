@@ -1,0 +1,100 @@
+/**
+ * **命名空间扩展帧**（`plugin.<pluginKey>.<local>`）进转录的通用规则（G2 / U6，design §23.8）。
+ *
+ * owner 由平台从事件类型解析（`parsePluginEventType`），载荷里自报的任何身份都不算。
+ * 规则只对这一类帧生效；非命名空间的扩展帧维持 `transcript-foreign.ts` 的旧路：
+ *
+ *  1. 不带呈现描述 → 只记序号，不出行（命名空间帧是 owner 的私有通道，摆一行原始
+ *     载荷只会把内部结构甩给用户）；
+ *  2. 带 `key` → 同 (owner, key) 后到者整张替换先到者，**位置取首帧**，跨运行同样生效；
+ *  3. 带 `absorbsToolCallId` → 藏起同一轮里**回执 owner 与本帧 owner 相同**的那张工具卡。
+ *     owner 不同一律不藏：否则插件 A 能藏掉插件 B 的调用，这是安全闸，不是排版偏好。
+ */
+import type { ParsedPluginEventType } from '@topos/plugin-contract';
+
+import {
+  PRESENTATION_FIELD,
+  presentationControlOf,
+  presentationOf,
+} from '../../../../shared/lib/presentation.js';
+import { insertRow } from './transcript-rows.js';
+import type { GuiRow, TranscriptState } from './transcript-types.js';
+
+interface NamespacedFrame {
+  readonly type: string;
+  readonly payload: Readonly<Record<string, unknown>>;
+  readonly runId: string | undefined;
+  readonly owner: ParsedPluginEventType;
+}
+
+/** 键控行的标识与运行无关：同一会话里后一轮的快照要替换前一轮那张。 */
+function keyedRowId(owner: ParsedPluginEventType, key: string): string {
+  return `plugin-view::${owner.pluginKey}::${key}`;
+}
+
+export function applyNamespaced(
+  state: TranscriptState,
+  seq: number,
+  seen: ReadonlySet<string>,
+  frame: NamespacedFrame,
+): TranscriptState {
+  const raw = frame.payload[PRESENTATION_FIELD];
+  const view = presentationOf(raw);
+  if (view === undefined) {
+    return { ...state, lastSeq: seq, seen };
+  }
+  const control = presentationControlOf(raw);
+  const id =
+    control.key === undefined
+      ? `${frame.runId === undefined ? '' : `${frame.runId}-`}foreign-${String(seq)}`
+      : keyedRowId(frame.owner, control.key);
+  const row: GuiRow = {
+    id,
+    kind: 'view',
+    seq,
+    frozen: true,
+    name: frame.type,
+    view,
+    pluginOwner: frame.owner.pluginId,
+    ...(control.absorbsToolCallId === undefined
+      ? {}
+      : { absorbs: { callId: control.absorbsToolCallId, runId: frame.runId } }),
+  };
+  const index = control.key === undefined ? -1 : state.rows.findIndex((one) => one.id === id);
+  if (index === -1) {
+    return { lastSeq: seq, seen, rows: insertRow(state.rows, row, frame.runId) };
+  }
+  const rows = [...state.rows];
+  // 整张替换：旧卡上的任何字段都不残留；归属（runId）留在首帧那一轮，位置不动。
+  rows[index] = {
+    ...row,
+    ...(rows[index]?.runId === undefined ? {} : { runId: rows[index]?.runId }),
+  };
+  return { lastSeq: seq, seen, rows };
+}
+
+function absorbKeyOf(owner: string, runId: string | undefined, callId: string): string {
+  return `${owner}\u0000${runId ?? ''}\u0000${callId}`;
+}
+
+/**
+ * 哪些工具行已被同 owner 的卡片吸收。**在上屏那一刻算**，与帧序无关：卡片先于回执
+ * 到达时，回执一到、owner 对上，工具行即隐藏。
+ */
+export function absorbedToolOf(rows: readonly GuiRow[]): (row: GuiRow) => boolean {
+  const absorbed = new Set(
+    rows.flatMap((row) =>
+      row.kind === 'view' && row.pluginOwner !== undefined && row.absorbs !== undefined
+        ? [absorbKeyOf(row.pluginOwner, row.absorbs.runId, row.absorbs.callId)]
+        : [],
+    ),
+  );
+  if (absorbed.size === 0) {
+    return () => false;
+  }
+  return (row) =>
+    row.kind === 'tool' &&
+    row.toolOwner !== undefined &&
+    row.callId !== undefined &&
+    absorbed.has(absorbKeyOf(row.toolOwner, row.runId, row.callId));
+}
