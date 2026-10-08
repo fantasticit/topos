@@ -121,6 +121,7 @@ function createRuntime(
     userId: context.userId,
     env: context.env,
     processSupervisor,
+    ...(context.processRuns === undefined ? {} : { processRuns: context.processRuns }),
     openWorkspace: (workspaceId) =>
       openWorkspaceContext(context.runtime, {
         userId: context.userId,

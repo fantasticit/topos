@@ -81,3 +81,11 @@ export interface PluginProcessAccess {
 export interface PluginProcessAccessProvider {
   access(plugin: PluginIdentity, scope: PluginDataScopeHandle): PluginProcessAccess;
 }
+
+/** 组合根预先绑定 exact owner；插件只能为单次运行附着一个经平台复核的工作目录。 */
+export interface PluginProcessRunAttachmentProvider {
+  open(input: { readonly runId: string; readonly workspaceRoot: string }): Promise<{
+    readonly processes: PluginProcessAccess;
+    close(): void;
+  }>;
+}

@@ -10,15 +10,16 @@ import {
 import { openProcess } from '@/commands/runtime-scopes.js';
 import { createCliExternalRuntime } from '@test/fixtures/external-runtime.js';
 import { externalWireFixture } from '@test/fixtures/external-wire.js';
+import { createExternalProcessPlatformFixture } from '@test/fixtures/external-process-platform.js';
 
 it('绑定发布后首次任务索引写失败，重建索引后能继续且不重放原指令', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-index-'));
   const fixture = await externalWireFixture(home);
   const context = openProcess({ home, homedir: home, env: process.env });
-  const runtime = createCliExternalRuntime(context, 'local', process.env);
+  let runtime: ReturnType<typeof createCliExternalRuntime> | undefined;
+  let processPlatform: Awaited<ReturnType<typeof createExternalProcessPlatformFixture>> | undefined;
   const scope = { userId: 'local', workspaceId: 'default' };
   try {
-    await runtime.ready;
     await upsertExternalProfile(context.docs, {
       id: 'codex',
       name: 'Codex',
@@ -26,6 +27,19 @@ it('绑定发布后首次任务索引写失败，重建索引后能继续且不�
       command: fixture.command,
       enabled: true,
     });
+    processPlatform = await createExternalProcessPlatformFixture(
+      context,
+      process.env,
+      fixture.command,
+    );
+    runtime = createCliExternalRuntime(
+      context,
+      'local',
+      process.env,
+      undefined,
+      processPlatform.runs,
+    );
+    await runtime.ready;
     /*
      * **绑定里的项目目录必须是 realpath**，与两个宿主的绑定入口一致
      * （`external-session.ts` 的 `resolveBinding`、`external-agent-session.ts` 都先
@@ -81,7 +95,8 @@ it('绑定发布后首次任务索引写失败，重建索引后能继续且不�
     expect(delivered[0]?.startsWith('retry')).toBe(true);
     expect(delivered.some((text) => text.includes('first'))).toBe(false);
   } finally {
-    await runtime.close();
+    await runtime?.close();
+    await processPlatform?.close();
     context.dispose();
     await rm(home, { recursive: true, force: true });
   }

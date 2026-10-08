@@ -80,6 +80,7 @@
   - [ ] 3.3a.3 Scope：process handle 绑定 exact PluginIdentity、live generation 与既有 data-scope epoch；disable/revoke/drain/Host close 先失效后按 owner 回收，生产 backend 与测试注入 backend 的所有权分开。
   - [ ] 3.3a.4 Host Wire：`startDaemon → createDesktopHost → broker/backend → External profile-check → real child → disable/close cleanup`，只改 External 非 replay 路径，不进入 CLI、MCP 或 Pet companion。
   - [ ] 3.3a.5 CLI composition：按 invocation scope 具体化同一 broker/backend，删除 External standalone backend fallback。
+    - 当前仅接通 exact legacy owner 与逐次 run/workspace attachment；CLI 生产 deployment/grant 仍为空，`run --agent` 任务启动保持 fail-closed。生命周期回归只用测试专属最小 policy/grant 证明 broker/backend 通路，不代表发行授权；未完成授权 UX 与发行 policy 前不得勾选本项。
   - [ ] 3.3a.6 MCP Wire：stdio transport 改走 run-scoped process access，由 owner 保留 framing 与协议错误语义。
   - [ ] 3.3a.7 Pet Wire：签名 companion 资产通过 user/background-scoped process access 启动，覆盖平台/架构、摘要、健康与窗口进程树回收。
   - [ ] 3.3a.8 Refactor/验收：删除 Host/CLI 的消费插件类型与 resolver import，钉住不复用 Core runner，并完成三消费者生命周期、变异与打包 smoke 后才勾选 3.3a。

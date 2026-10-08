@@ -28,6 +28,7 @@ it('恢复后新建会话不继承旧任务标识，并创建新的 Provider 会
     sessionId: 'original',
     authorizeTask: true,
     showAuthorization() {},
+    declarativeProcesses: true,
   };
   try {
     await externalAgentCommand(

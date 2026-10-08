@@ -128,12 +128,17 @@ export async function runLegacyCompatibility(
   home: string,
   registry: PluginContributionRegistry,
   deps: CliDeps,
+  catalog: readonly Awaited<
+    ReturnType<typeof startFilesystemPluginRuntimeHost>
+  >['catalog'][number][] = [],
 ): Promise<number | undefined> {
   const runtime = openProcess({
     home,
     env,
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
   });
+  const owner = legacyProcessOwner(argv, registry);
+  const processPlatform = createCliProcessPlatform({ runtime, catalog, environment: env });
   try {
     const settings = await resolveSettings(
       runtime,
@@ -151,6 +156,7 @@ export async function runLegacyCompatibility(
         workspaceId: settings.workspaceId,
         now: deps.now ?? Date.now,
         isProcessAlive: processAlive,
+        ...(owner === undefined ? {} : { processRuns: processPlatform.runs(owner) }),
         sessionHost: createLegacyPluginSessionHost({
           io,
           env,
@@ -167,8 +173,31 @@ export async function runLegacyCompatibility(
       CLI_VERSION,
     );
   } finally {
+    await processPlatform.close();
     runtime.dispose();
   }
+}
+
+function legacyProcessOwner(argv: readonly string[], registry: PluginContributionRegistry) {
+  const command = argv[0];
+  const declared = new Set(
+    registry
+      .manifests()
+      .filter((manifest) =>
+        manifest.declares.legacyCliCompatibilities?.some((item) => item.command === command),
+      )
+      .map((manifest) => `${manifest.id}\0${manifest.version}`),
+  );
+  const owners = registry
+    .list('legacy-cli-compatibility')
+    .map((record) => record.plugin)
+    .filter(
+      (plugin) =>
+        declared.has(`${plugin.id}\0${plugin.version}`) &&
+        registry.generationState(plugin) === 'active',
+    );
+  const unique = [...new Map(owners.map((plugin) => [JSON.stringify(plugin), plugin])).values()];
+  return unique.length === 1 ? unique[0] : undefined;
 }
 
 /** 跑一次命令行。**返回退出码而不是调用 process.exit**，这样它是可测的。 */
@@ -206,6 +235,7 @@ export async function runCli(
         home,
         plugins.registry,
         rest,
+        plugins.catalog,
       );
       if (legacyExit !== undefined) {
         return legacyExit;

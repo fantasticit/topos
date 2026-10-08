@@ -394,3 +394,15 @@ External owned runtime 继续消费 Host 注入的 legacy user-task scope，不�
 `PluginProcessAccess` 的 run attachment/legacy dispatch 端口，因此不会被本片偷偷接回 raw fallback，但外部任务
 启动在 CLI 下会 fail-closed。后续应先把 exact owner/run scope access 加入通用运行附件与 legacy invocation，再为
 任务 executable/cwd 声明单独裁决；不得把 profile-check 的窄授权扩成任意任务启动权限。
+
+### 9.7 legacy run attachment 的安全边界
+
+CLI legacy 分派现在从 active compatibility contribution 取得 exact `PluginIdentity`，只向该 owner 提供
+`PluginProcessRunAttachmentProvider`。External 每次 Git/provider launch 都以实际工作目录打开独立 run scope，
+随后只提交 `external-task-runtime` 的声明式 request；child settle、stop 或 runtime close 会失效该 scope。
+standalone runtime 没有恢复自建 Node supervisor，也没有把 raw executable/cwd/env value 注入命令 context。
+
+本片**没有**向产品 manifest 或 distribution 增加 External task executable 权限。CLI 生产 deployment ceiling 与
+grant 仍为空，因此 legacy `run --agent` 的真实任务启动继续在 resolver/backend 前 fail-closed；3.3a.5 仍未完成。
+四条既有 CLI 生命周期用例使用测试目录内的最小发行 profile：只声明 `git rev-parse` 与 fixture Codex
+`app-server`，并通过真实 ledger、resolver、broker、backend 与 run scope，不能被产品代码或发行资产加载。

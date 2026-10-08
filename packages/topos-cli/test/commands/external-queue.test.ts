@@ -46,6 +46,7 @@ it('CLI 执行中追加的指令持久入队，中断后队列清空且不启动
     sessionId: 'queue-session',
     authorizeTask: true,
     showAuthorization() {},
+    declarativeProcesses: true,
   });
   try {
     const connection = await session.beginTurn({
@@ -110,6 +111,7 @@ it('中止期间cancel读取失败仍结束CLI轮次并由close清理，不产�
     sessionId: 'cancel-failure',
     authorizeTask: true,
     showAuthorization() {},
+    declarativeProcesses: true,
   });
   const cancellation = vi
     .spyOn(ExternalManager.prototype, 'cancel')

@@ -7,7 +7,7 @@ import type { PluginCliCommandContext } from '@topos/plugin-node-api';
 import { runLegacyCompatibility } from '@/cli.js';
 
 async function externalOwnerRegistry(
-  execute: (context: PluginCliCommandContext) => number = () => 0,
+  execute: (context: PluginCliCommandContext) => number | Promise<number> = () => 0,
 ) {
   const registry = createPluginContributionRegistry();
   const plugin = { id: '@fixture/external-owner', version: '1.0.0', generation: 1 };
@@ -84,8 +84,29 @@ it('CLI 把旧 argv 只交给精确 active owner，并提供通用会话宿主',
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-cli-'));
   let sawSessionHost = false;
   try {
-    const registry = await externalOwnerRegistry((context) => {
+    const registry = await externalOwnerRegistry(async (context) => {
       sawSessionHost = context.sessionHost !== undefined;
+      const run = await context.processRuns?.open({ runId: 'fixture', workspaceRoot: home });
+      expect(run).toBeDefined();
+      await expect(
+        run!.processes.launch({
+          requestId: 'fixture',
+          executableId: 'fixture',
+          args: [],
+          inheritEnvKeys: [],
+          cwdKind: 'workspace',
+          cwdReference: run!.processes.workspaceCwd,
+          network: false,
+          gui: false,
+          signals: ['terminate'],
+          readyDeadlineMs: 1,
+          health: 'process',
+          restart: { maxAttempts: 0, windowMs: 60_000 },
+          stdout() {},
+          stderr() {},
+        }),
+      ).rejects.toThrow(/catalog-identity-mismatch|grant-missing/u);
+      run?.close();
       return 7;
     });
     await expect(

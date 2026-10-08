@@ -11,6 +11,8 @@ import { serveRun } from '@/commands/serve.js';
 import type { EnvTable } from '@/commands/config.js';
 import type { ReplSession } from '@/repl/types.js';
 import type { ProcessSupervisor } from '@topos/plugin-node-api';
+import { readExternalBinding, readExternalConfig } from '@topos/plugin-external-agent';
+import { createExternalProcessPlatformFixture } from './external-process-platform.js';
 
 interface Options {
   readonly env: EnvTable;
@@ -21,6 +23,7 @@ interface Options {
   readonly authorizeTask?: boolean;
   readonly showAuthorization: (text: string) => void;
   readonly supervisor?: ProcessSupervisor;
+  readonly declarativeProcesses?: boolean;
 }
 
 function adapt(session: PluginCliSession): ReplSession & { close(): Promise<void> } {
@@ -67,6 +70,22 @@ export async function openExternalSession(options: Options) {
     homedir: options.homedir,
   });
   const settings = await resolveSettings(context, options.env);
+  const restored =
+    options.sessionId === undefined
+      ? undefined
+      : await readExternalBinding(context.docs, options.sessionId, {
+          userId: settings.userId,
+          workspaceId: settings.workspaceId,
+        });
+  const profileId = options.agent ?? restored?.agent;
+  const profile =
+    profileId === undefined
+      ? undefined
+      : (await readExternalConfig(context.docs)).profiles.find((item) => item.id === profileId);
+  const processPlatform =
+    options.declarativeProcesses === true && profile !== undefined
+      ? await createExternalProcessPlatformFixture(context, options.env, profile.command)
+      : undefined;
   const commandContext: PluginCliCommandContext = {
     argv: [],
     io: { out() {}, err: options.showAuthorization },
@@ -76,6 +95,7 @@ export async function openExternalSession(options: Options) {
     workspaceId: settings.workspaceId,
     now: Date.now,
     isProcessAlive: () => true,
+    ...(processPlatform === undefined ? {} : { processRuns: processPlatform.runs }),
   };
   const args: ExternalLegacyRunArgs = {
     prompt: undefined,
@@ -96,10 +116,12 @@ export async function openExternalSession(options: Options) {
       ...session,
       close: async () => {
         await close();
+        await processPlatform?.close();
         context.dispose();
       },
     };
   } catch (error) {
+    await processPlatform?.close();
     context.dispose();
     throw error;
   }

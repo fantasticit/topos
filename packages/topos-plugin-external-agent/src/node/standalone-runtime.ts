@@ -9,7 +9,7 @@ import {
   type SessionContext,
   type WorkspaceContext,
 } from '@topos/core';
-import type { ProcessSupervisor } from '@topos/plugin-node-api';
+import type { PluginProcessRunAttachmentProvider, ProcessSupervisor } from '@topos/plugin-node-api';
 
 import { readExternalConfig } from '../config.js';
 import { createDirectSubmitter } from '../direct.js';
@@ -28,12 +28,14 @@ import { createExternalProfileQueries } from '../profile-queries.js';
 import { createNodeWorkspaceManager } from './workspace.js';
 import { openConfiguredMessageBridge } from './message-bridge-config.js';
 import { isExternalProcessAlive } from './process-alive.js';
+import { createExternalTaskProcessSupervisor } from './task-process-control.js';
 
 export interface StandaloneExternalRuntimeOptions {
   readonly context: ProcessContext;
   readonly userId: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly processSupervisor?: ProcessSupervisor | undefined;
+  readonly processRuns?: PluginProcessRunAttachmentProvider | undefined;
   readonly openWorkspace: (workspaceId: string) => Promise<WorkspaceContext>;
   readonly openSession: (workspace: WorkspaceContext, sessionId: string) => SessionContext;
 }
@@ -41,8 +43,17 @@ export interface StandaloneExternalRuntimeOptions {
 /** 为无插件后台控制器的宿主组装外部 Agent；工作区开启策略仍由组合根注入。 */
 export function createStandaloneExternalRuntime(options: StandaloneExternalRuntimeOptions) {
   const { context, userId } = options;
-  const supervisor = options.processSupervisor ?? unavailableProcessSupervisor();
   const env = cleanEnvironment(options.env);
+  const profiles = async () => (await readExternalConfig(context.docs)).profiles;
+  const supervisor =
+    options.processSupervisor ??
+    (options.processRuns === undefined
+      ? unavailableProcessSupervisor()
+      : createExternalTaskProcessSupervisor({
+          runs: options.processRuns,
+          profiles,
+          environment: options.env,
+        }));
   const listeners = new Set<(task: ExternalTask, event?: ProviderEvent) => void>();
   const workListeners = new Map<string, AgentEventSink>();
   const authorizers = createHandoffAuthorizers();
@@ -77,7 +88,6 @@ export function createStandaloneExternalRuntime(options: StandaloneExternalRunti
     },
     audit: auditAppender(audit),
   });
-  const profiles = async () => (await readExternalConfig(context.docs)).profiles;
   const recovery = createExternalRecovery(() => service.manager.recover());
   let closing: Promise<void> | undefined;
   return {
