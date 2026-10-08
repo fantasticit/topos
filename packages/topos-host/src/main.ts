@@ -47,7 +47,6 @@ import {
 } from './health/index.js';
 import { ToposHost } from './host.js';
 import type { HostOptions } from './host-options.js';
-import { confirmKernelPlugin } from './kernel-trust.js';
 import { daemonReadyLine, startListening, type ListeningHost } from './listen.js';
 import { exitWhenParentPipeCloses, outliveParent } from './parent-watchdog.js';
 import { sweepStaleTemporaries } from './stale-temp.js';
@@ -251,21 +250,7 @@ export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () =
 }
 
 /**
- * 桌面宿主的**组合根那一行**：这里是内核级插件的确认通道被接上的唯一位置。
- *
- * ## 为什么注入的不是"弹个窗等用户答"
- *
- * 这个进程起来的那一刻**一个客户端都还没连上**——daemon 化之后这一条只会更强：
- * 开机自启那一路上，它起来时用户可能连应用都没打开。此刻没有人可问；而阻塞着等
- * 第一个客户端会把启动挂在一个**可能永远不发生**的事件上。
- *
- * 于是这条通道是「**兑现一次已经点过的头**」：用户在插件页上按下批准之后，
- * `plugin.kernel.approve` 记下"哪个 id、哪一份摘要"并当场再装一轮，装配走到授信闸
- * 时这条通道把那次点头兑现掉。没有对应的一次批准就是 `false`——**拒绝是默认**。
- * 完整的三条时序裁决与理由写在 `kernel-trust.ts` 的文件头。
- *
- * **它刻意不是 agent 的 `ask`**：那条通道要等一次运行的应答通道建起来才存在，
- * 而插件加载必须在造 agent 之前；更根本的是这道闸防的正是"模型给自己装了个插件"。
+ * 桌面宿主的**组合根那一行**：catalog 贡献、Office 预览与后台服务延后启动在这里接上。
  *
  * 抽成转出的函数是为了让"这条线真的接上了"测得出来——`startFromArgv` 会真的去开端口。
  */
@@ -279,15 +264,13 @@ export function createDesktopHost(
   target: StartupTarget,
   options: DesktopHostOptions = {},
 ): ToposHost {
-  const host: ToposHost = new ToposHost({
+  const host = new ToposHost({
     home: target.home,
     userId: target.userId,
     ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
     ...(options.pluginContributions === undefined
       ? {}
       : { pluginContributions: options.pluginContributions }),
-    // 闭包里取 `host`：它在这个箭头被调用时早已赋值（装配是惰性的，见 `kernel-plugins.ts`）。
-    pluginTrust: (request) => confirmKernelPlugin(host, request),
     deferPluginBackgroundServices: true,
   });
   if (options.pluginCatalog !== undefined) {

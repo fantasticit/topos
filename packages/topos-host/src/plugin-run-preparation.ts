@@ -6,7 +6,7 @@ import { createPluginExtensionSlotAccess, planPluginRunPreparations } from '@top
 import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import type { ToposHost } from './host.js';
-import { kernelExpertPackagesOf, kernelPluginExpertsOf } from './kernel-plugins.js';
+import { hostExpertPackagesOf, hostPackagedExpertsOf } from './host-expert-packages.js';
 import { readModelDoc } from './model-doc.js';
 import { drainAfterRun } from './run-queue.js';
 import { readSessionSummon } from './session-team.js';
@@ -45,7 +45,7 @@ export async function deferPluginRunPreparation(
     profile.contextWindow > 0
       ? profile.contextWindow
       : undefined;
-  const experts = expertsWithPlugins(workspace.experts, await kernelPluginExpertsOf(host));
+  const experts = expertsWithPlugins(workspace.experts, await hostPackagedExpertsOf(host));
   const preparation = await planPluginRunPreparations(
     host.pluginContributions,
     {
@@ -57,7 +57,7 @@ export async function deferPluginRunPreparation(
         automaticModelHistoryRewrite: autoCompactEnabled(readDesktopConfig(host.process.home)),
       },
       experts,
-      expertPackages: await kernelExpertPackagesOf(host),
+      expertPackages: await hostExpertPackagesOf(host),
       ...(selected === undefined ? {} : { selectedExpertPackageId: selected.id }),
       sessionId: submit.sessionId,
       environment: host.env,

@@ -54,7 +54,7 @@ import { externalRuntimeFor } from './external-agent-runtime.js';
 import { externalScopeFor } from './external-agent-scope.js';
 import type { ToposHost } from './host.js';
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
-import { kernelExpertPackagesOf } from './kernel-plugins.js';
+import { hostExpertPackagesOf } from './host-expert-packages.js';
 
 /** 「Agent 运行时」那一块在能力清单上的键。界面上它叫「Agent 运行时」。 */
 const RUNTIME_CAPABILITY = 'external-agent';
@@ -180,7 +180,7 @@ export async function externalSummonProfileOf(
   if (ref?.kind !== 'expert') {
     return undefined;
   }
-  const packages = await kernelExpertPackagesOf(host);
+  const packages = await hostExpertPackagesOf(host);
   if (packages.some((one) => one.manifest.id === ref.id)) {
     return undefined;
   }

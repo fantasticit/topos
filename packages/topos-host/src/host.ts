@@ -159,8 +159,8 @@ export class ToposHost {
   /** 见 `HostOptions.transport`：不给即按当前模型档案现造。 */
   readonly transport: ModelTransport | undefined;
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** 见 `HostOptions.pluginTrust`：**不给就一个未授信的内核插件都不加载**。 */
-  readonly pluginTrust: HostOptions['pluginTrust'];
+  /** 见 `HostOptions.expertPackages`：不给即收随仓预制那一批。 */
+  readonly expertPackages: HostOptions['expertPackages'];
   /** 见 `HostOptions.onPluginNotice`：不给即写 `stderr`。 */
   readonly onPluginNotice: HostOptions['onPluginNotice'];
   readonly pluginContributions: HostOptions['pluginContributions'];
@@ -200,7 +200,7 @@ export class ToposHost {
     this.driver = options.driver ?? defaultDriver;
     this.transport = options.transport;
     this.env = options.env ?? process.env;
-    this.pluginTrust = options.pluginTrust;
+    this.expertPackages = options.expertPackages;
     this.onPluginNotice = options.onPluginNotice;
     this.pluginContributions = options.pluginContributions;
     this.pluginBackgroundServices = createPluginBackgroundServices(this);

@@ -3,10 +3,6 @@ export { ToposHost } from './host.js';
 export { startListening } from './listen.js';
 export { mintToken, tokensEqual } from './token.js';
 export { dispatchControl } from './control.js';
-export {
-  materializeHostPluginGeneration,
-  type HostPluginGenerationProjection,
-} from './plugin-generation-projection.js';
 /**
  * 后台服务这一层的公开面。
  *

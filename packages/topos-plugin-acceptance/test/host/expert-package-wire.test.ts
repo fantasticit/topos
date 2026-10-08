@@ -15,11 +15,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
-import { registerStaticExpertPackageMigrations } from '@topos/plugin-runtime';
+import {
+  materializeExpertPackageManifest,
+  registerStaticExpertPackageMigrations,
+} from '@topos/plugin-runtime';
 import { skillPlugin } from '@topos/plugin-skill';
 import { migrateLegacyExpertSkills } from '@topos/plugin-skill';
 import subagentPlugin from '@test-plugin/subagent';
@@ -28,6 +31,7 @@ import workPlugin from '@test-plugin/work';
 import type { ToposHost } from '@/host.js';
 import { dispatchControl } from '@/control.js';
 
+import { builtinPlus } from '@host-test/expert-package-fixture.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 
@@ -76,27 +80,20 @@ function agentFile(name: string, body: string): string {
   return ['---', `name: ${name}`, `description: ${name} 干这个`, '---', '', body, ''].join('\n');
 }
 
+/** 包种在临时 home 下的普通目录里，经 `HostOptions.expertPackages` 注入。 */
+function packageRoot(home: string): string {
+  return path.join(home, 'expert-fixtures', PLUGIN_ID);
+}
+
 /**
- * 在 `<home>/plugins/<id>/` 下种一个**专家包**：内核清单 + `expert.json` +
- * 一个 `agents` 目录 + 一个 `skills` 目录。
+ * 种一个**专家包**：`expert.json` + 一个 `agents` 目录 + 一个 `skills` 目录。
  *
  * `agents/` 里刻意多躺一份**清单没点名**的草稿，`skills/` 里刻意多躺一个
  * **清单没声明**的技能目录——两处都是实物里真有的形态。
  */
 function plantExpertPackage(home: string): void {
-  const root = path.join(home, 'plugins', PLUGIN_ID);
+  const root = packageRoot(home);
   mkdirSync(path.join(root, 'agents'), { recursive: true });
-  writeFileSync(
-    path.join(root, 'package.json'),
-    JSON.stringify({
-      name: PLUGIN_ID,
-      version: '1.0.0',
-      toposKernel: { entry: 'index.mjs', registers: { experts: ['pkg-analyst'] } },
-    }),
-  );
-  // 一个纯数据的专家包也得有入口（内核清单要求），而它什么都不注册：
-  // 专家与技能全从 `expert.json` 来。
-  writeFileSync(path.join(root, 'index.mjs'), 'export function activate() {}\n');
   writeFileSync(
     path.join(root, 'expert.json'),
     JSON.stringify({
@@ -149,6 +146,7 @@ async function runWithExpertPackage(summon = false, skillBehavior = true): Promi
       loadExpertPackageMigration: async () => ({ migrate: migrateLegacyExpertSkills }),
     },
   ]);
+  let planted = '';
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
@@ -179,8 +177,14 @@ async function runWithExpertPackage(summon = false, skillBehavior = true): Promi
     },
     {
       transport,
-      seed: plantExpertPackage,
-      pluginTrust: vi.fn(async (): Promise<boolean> => true),
+      seed: (home: string): void => {
+        planted = home;
+        plantExpertPackage(home);
+      },
+      expertPackages: builtinPlus(
+        () => [{ id: PLUGIN_ID, root: packageRoot(planted) }],
+        (source, text) => materializeExpertPackageManifest(pluginContributions, { source, text }),
+      ),
       pluginContributions,
     },
   );

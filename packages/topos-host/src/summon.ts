@@ -65,12 +65,11 @@ import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js
 import { readDisabledCapabilities } from './capability-state.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
-import { kernelExpertPackagesOf } from './kernel-plugins.js';
+import { hostExpertPackagesOf } from './host-expert-packages.js';
 import { readSessionSummon, writeSessionSummon } from './session-team.js';
 import { recordSummon } from './summon-log.js';
 import { syncSummonBinding } from './summon-external-runtime.js';
 import { teamSourceOf } from './team-source.js';
-import { isManagedDirectory } from './asset-remove-rpc.js';
 
 const localSummonTransitions = new WeakMap<object, Map<string, Promise<void>>>();
 
@@ -202,9 +201,9 @@ export interface SummonListing {
    * 那一栏的两个值问的本来就是"团的哪一半表示"，而自建 Agent 不是团。
    */
   readonly workspaceId?: string;
-  /** 只有用户工作区资产与第三方插件资产可删除。 */
+  /** 只有用户工作区资产可删除；专家包来源的条目一律不可删。 */
   readonly removable?: true;
-  /** 包资产删除的是整个提供方插件；它可能与专家包 id 不同。 */
+  /** 包资产删除的是整个提供方插件；它可能与专家包 id 不同。旧安装来源删除后无写入者，留给 App 侧收尾（A2）。 */
   readonly providerId?: string;
 }
 
@@ -383,7 +382,6 @@ function packageTeamOf(pkg: LoadedExpertPackage): TeamConfig | null {
 
 async function listingOf(host: ToposHost, pkg: LoadedExpertPackage): Promise<SummonListing> {
   const { manifest, roster } = pkg;
-  const removable = isManagedDirectory(host.process.layout.pluginsDir, pkg.root);
   const base: SummonListing = {
     kind: kindOf(manifest),
     id: manifest.id,
@@ -406,7 +404,6 @@ async function listingOf(host: ToposHost, pkg: LoadedExpertPackage): Promise<Sum
     members: membersOf(packageTeamOf(pkg), manifest.people),
     source: 'package',
     ...(manifest.avatar === undefined ? {} : { avatar: manifest.avatar }),
-    ...(removable ? { removable: true as const, providerId: pkg.pluginId } : {}),
   };
   return materializeExpertPackageProjection(
     host.pluginContributions,
@@ -525,7 +522,7 @@ export async function summonableExperts(
   workspace: WorkspaceContext,
 ): Promise<readonly SummonListing[]> {
   const [packages, profiles] = await Promise.all([
-    kernelExpertPackagesOf(host),
+    hostExpertPackagesOf(host),
     workspaceAgentProfiles(workspace),
   ]);
   const fromPackages = (await Promise.all(packages.map((one) => listingOf(host, one)))).filter(
@@ -545,7 +542,7 @@ export async function summonableTeams(
   host: ToposHost,
   workspace: WorkspaceContext,
 ): Promise<readonly SummonListing[]> {
-  const packages = await kernelExpertPackagesOf(host);
+  const packages = await hostExpertPackagesOf(host);
   const packageTeams = (await Promise.all(packages.map((one) => listingOf(host, one)))).filter(
     (one) => one.kind === 'team',
   );

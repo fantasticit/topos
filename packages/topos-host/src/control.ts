@@ -39,12 +39,6 @@ import { handleCapability } from './capability-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { handleModel, MODEL_METHODS } from './model-rpc.js';
 import { foldOptionsOf, runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
-import {
-  approveKernelPlugin,
-  listKernelPlugins,
-  removeKernelPlugin,
-  revokeKernelPlugin,
-} from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { listPluginCatalog } from './plugin-catalog-rpc.js';
 import { readPluginSharedCatalog } from './plugin-shared-catalog-rpc.js';
@@ -86,6 +80,8 @@ type MethodHandler = (
 
 const METHODS: Record<string, MethodHandler> = {
   'plugin.list': (host) => listPluginCatalog(host),
+  // 插件贡献的斜杠命令：生效的那张表，加上每一条没生效的理由（`plugin-command-rpc.ts`）。
+  'plugin.commands': (host) => listPluginCommands(host),
   'plugin.catalog.read': readPluginSharedCatalog,
   'plugin.call': callPluginControl,
   'plugin.surface.open': (host, params) =>
@@ -300,50 +296,6 @@ const METHODS: Record<string, MethodHandler> = {
     return { ok: true };
   },
   ...bindMethods(ASSET_METHODS, handleAsset),
-  /*
-   * **内核级插件的授信门禁**（D7 在桌面上的那一屏）。
-   *
-   * 这里曾经还有四条 `plugin.list` / `plugin.audit` / `plugin.enable` / `plugin.disable`
-   * ——沙箱插件（独立进程、按能力声明关着跑，「启用」是开一个开关）那一路。整条机制
-   * 已经退役：「只有一种插件」的裁决之后，那四条描述的是一个不存在的差别。
-   *
-   * 列与批分成两条方法，因为它们的副作用差着量级：列**一行插件代码都不执行**
-   * （发现与 import 是两件事，这正是门禁存在的前提），批则会把一份三方代码
-   * 拉进本进程。合成一条"带 approve 参数的方法"等于让那个区别取决于一个布尔。
-   *
-   * 它**不是** agent 的 `ask`：那条通道要等一次运行的应答通道建起来才存在，而加载
-   * 必须在造 agent 之前；更根本的是这道闸防的正是模型自己（`kernel-trust.ts` 文件头）。
-   */
-  'plugin.kernel.list': (host) => listKernelPlugins(host),
-  'plugin.kernel.approve': (host, params) =>
-    approveKernelPlugin(host, requiredString(params, 'id'), requiredString(params, 'digest')),
-  /*
-   * **停用**：与 `approve` 对称的那一半，此前整条链上一处都没有。
-   *
-   * **不收 `digest`**，与批准刻意不同：批准针对的是用户看着卡片点头的那一份内容，
-   * 而停用针对的是这个包——他要收回的是「这个东西能在我的运行时里跑」这件事。
-   * 要求摘要一致的话，一个刚被改过内容的包反而撤不掉，而那正是最该撤的情形。
-   */
-  'plugin.kernel.revoke': (host, params) => revokeKernelPlugin(host, requiredString(params, 'id')),
-  'plugin.kernel.remove': (host, params) => removeKernelPlugin(host, requiredString(params, 'id')),
-  /*
-   * **插件贡献的斜杠命令**：生效的那张表，加上每一条没生效的理由。
-   *
-   * 与上面两条又是不同的副作用等级：`list` 一行插件代码都不执行，`approve` 把一份
-   * 三方代码拉进本进程，而这一条**要装**（命令是插件在 `activate` 里注册的），
-   * 走的却是同一轮装配（`state.full`）——因此它既不多问一次授信，也不多 `import`
-   * 一遍。全文与三个裁决（内置名单为空、技能名单取进程级两层、被拒的一并吐出）
-   * 写在 `plugin-command-rpc.ts` 的文件头上。
-   *
-   * **批准之后要再问一次**：第二轮装上的包带来的命令只能这么拿到（拉取式，不推送）。
-   */
-  'plugin.kernel.commands': (host) => listPluginCommands(host),
-  /*
-   * 能力块那一半。**与 `plugin.kernel.*` 分开**：极性相反（缺省全开 vs 缺省不加载）、
-   * 装载方式不同（编译期链接 vs 运行时发现），而最要紧的是**那两下不是同一种动作**
-   * ——拨一个能力块是可来回拨的偏好（下次运行生效），批一个内核插件是一次不可逆的
-   * 授信（当场 `import`，而 ESM 没有卸载）。理由写在 `capability-rpc.ts` 的文件头。
-   */
   /*
    * 能力块三条：列出来、拨一下、**给它指派一个模型**。
    *

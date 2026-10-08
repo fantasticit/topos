@@ -129,8 +129,8 @@ export async function withHost<T>(
      * 那是 `withHost` 唯一控得住、且离开流最远的一个点。
      */
     seed?: (home: string) => void | Promise<void>;
-    /** 内核级插件的确认通道。**不给即一个未授信的插件都不加载**（拒绝是默认）。 */
-    pluginTrust?: HostOptions['pluginTrust'];
+    /** 专家包来源。不给即收随仓预制那一批。 */
+    expertPackages?: HostOptions['expertPackages'];
     /** 插件加载留痕的去处。不给即写 `stderr`。 */
     onPluginNotice?: HostOptions['onPluginNotice'];
     /** 组合根 catalog 的通用贡献表；Wire 用例用它证明宿主不依赖具体插件包。 */
@@ -165,7 +165,7 @@ export async function withHost<T>(
       ? {}
       : { maxConcurrentRuns: options.maxConcurrentRuns }),
     ...(options.maxSubprocesses === undefined ? {} : { maxSubprocesses: options.maxSubprocesses }),
-    ...(options.pluginTrust === undefined ? {} : { pluginTrust: options.pluginTrust }),
+    ...(options.expertPackages === undefined ? {} : { expertPackages: options.expertPackages }),
     ...(options.onPluginNotice === undefined ? {} : { onPluginNotice: options.onPluginNotice }),
     ...(options.pluginContributions === undefined
       ? {}

@@ -40,7 +40,6 @@ import { withExternalAgent } from './external-agent-wiring.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
 import {
-  assertNoReservedPluginPromptFlags,
   capturePluginContributionGenerationSnapshot,
   createPluginExtensionSlotAccess,
   materializeAgentContributions,
@@ -57,12 +56,7 @@ import { readDisabledCapabilities } from './capability-state.js';
 import { derivedWritableRootsOf } from './derived-writable-roots.js';
 import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
-import {
-  kernelExpertPackagesOf,
-  kernelPluginExpertsOf,
-  kernelPluginPromptFlagsOf,
-  kernelPluginToolsOf,
-} from './kernel-plugins.js';
+import { hostExpertPackagesOf, hostPackagedExpertsOf } from './host-expert-packages.js';
 import { capabilityBlocksOf, capabilityEnabledSet } from './host.js';
 import type { ToposHost } from './host.js';
 import { summonOf, teamRuntimeOf } from './run-wiring-team.js';
@@ -190,7 +184,7 @@ interface WiringFacts {
    */
   readonly derivedWritableRoots:
     import('@topos/core/deploy').DerivedWritableRootsByMode | undefined;
-  /** 当前进程已经完成授信与校验的专家包；只作为通用插件运行事实下发。 */
+  /** 当前进程已经完成校验的专家包；只作为通用插件运行事实下发。 */
   readonly expertPackages: readonly LoadedExpertPackage[];
   /** 当前会话选中的专家包标识；插件自行决定是否消费。 */
   readonly selectedExpertPackageId?: string | undefined;
@@ -233,22 +227,15 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     disabled: await readDisabledCapabilities(input.host.process.docs),
   });
   /*
-   * **插件贡献的专家叠在这里，一次**。这一行就是「插件的专家真能被召唤」的落点：
-   * 收集面收下来的东西若不叠进这条链，插件页上照样有它、卡片上照样念它的名字，
-   * 而模型手上一个都没有。
-   *
-   * 它与 `kernelPluginToolsOf` 走同一轮装配（同一个承诺），因此不多一次 `import()`、
-   * 也不多问一次授信。
+   * **专家包贡献的专家叠在这里，一次**。这一行就是「预制专家真能被召唤」的落点：
+   * 收集面收下来的东西若不叠进这条链，卡片上照样念它的名字，而模型手上一个都没有。
    */
   const experts = expertsWithPlugins(
     input.workspace.experts,
-    await kernelPluginExpertsOf(input.host),
+    await hostPackagedExpertsOf(input.host),
   );
-  /*
-   * **专家包与它们的正文只取一次**：`kernelExpertPackagesOf` 与上面那两问走同一个
-   * 承诺，因此这里不会多起一遍 `import()`、也不会多问一次授信。
-   */
-  const packages = await kernelExpertPackagesOf(input.host);
+  // 专家包与它们的正文只取一次：两问共用 `host-expert-packages.ts` 里同一个承诺。
+  const packages = await hostExpertPackagesOf(input.host);
   const summon = await summonOf(input, packages);
   /*
    * **带着一个专家团、而派活那一块关着时，这一轮不跑。**
@@ -407,24 +394,10 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
 
 /** 提示词标志：**每一条都由拥有它的那个包翻译**，这里只负责并起来。 */
 function promptFlagsOf(
-  /**
-   * 三方内核插件那一批：**每个真的装上了的插件一个**（`kernelPluginPromptFlagsOf`）。
-   *
-   * 它必须与那批插件的提示词目录同进同出——目录进了而标志没声明，`assemblePrompt`
-   * 对 `when: plugin.<id>` 抛 `UNKNOWN_FLAG`，**整份系统提示词当场装不出来**，
-   * 一个第三方目录就能把整次运行打死。反过来只有标志没有目录不响，但那一节永远不在。
-   *
-   * **排在最前面**：底下那几行是核心与随包能力块的，`plugin.` 前缀与它们的名字空间
-   * 不相交，但顺序写下来的意思是"三方的压不掉自家的"。真撞上时 core 那一侧还有
-   * `assertNoShadowedFlags` 兜着。
-   */
-  pluginFlags: Readonly<Record<string, boolean>>,
   catalogFlags: Readonly<Record<string, boolean>>,
   runFlags: Readonly<Record<string, boolean>>,
 ): Record<string, boolean> {
-  assertNoReservedPluginPromptFlags(catalogFlags, pluginFlags);
   return {
-    ...pluginFlags,
     ...catalogFlags,
     // 动态值只能由声明该标志的插件 owner 物化；平台只负责把结果并入本轮提示词。
     ...runFlags,
@@ -511,11 +484,6 @@ async function pluginWiringOf(
     facts.ownerModelBindings,
   );
   // 名称索引、正文来源与提示词变量由各插件从上面的通用事实原子物化。
-  /*
-   * **三方插件那一批标志**。与上面那两问走同一个 `state.full` 承诺，因此这一行不多
-   * 起一遍 `import()`、也不多问一次授信。
-   */
-  const pluginFlags = await kernelPluginPromptFlagsOf(input.host);
   return {
     /*
      * **被召唤那一位的正文**（`topos-expert-market` 第 8 步）。它由 core 的
@@ -532,19 +500,7 @@ async function pluginWiringOf(
      */
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     optionalExpertToolNames: pluginRun.optionalExpertToolNames,
-    toolExtensions: [
-      /*
-       * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
-       * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
-       * 悄悄换掉，而工具表里看不出任何异样。
-       *
-       * 这一行是这条链在桌面宿主上的**唯一**落点：`bootKernelPlugins` 与它下面
-       * 那整条授信链此前在 core 里完整、有用例、有导出，而两个组合根一个都没调用
-       * 它——于是放进 `<home>/plugins/` 的包没有任何宿主会加载它。
-       */
-      ...(await kernelPluginToolsOf(input.host)),
-      ...catalog.toolExtensions,
-    ],
+    toolExtensions: catalog.toolExtensions,
     /*
      * **派生运行那一层的三条**。它们此前是 core 的 `BUILTIN_AGENT_EXTENSIONS`，
      * 顺序逐字照搬（收孤儿 → 子代理面 → 成员名册）：三条今天在工具表上不重叠、
@@ -555,13 +511,11 @@ async function pluginWiringOf(
     extensions,
     promptContext: {
       flags: promptFlagsOf(
-        pluginFlags,
         catalogPluginPromptsOf(
           input.host,
           facts.enabledPluginIds,
           contributions,
           new Set(facts.pluginGeneration.plugins.map((plugin) => plugin.id)),
-          pluginFlags,
         ).flags,
         pluginRun.promptFlags,
       ),

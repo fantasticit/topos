@@ -36,7 +36,6 @@ import { readSessionSummon } from './session-team.js';
 import { readSummonAvatar, readWorkspaceAvatar } from './summon-avatar.js';
 import { applySummon, listSummonable } from './summon.js';
 import { removeManagedDirectory } from './asset-remove-rpc.js';
-import { removeKernelPlugin } from './kernel-trust.js';
 
 export const SUMMON_METHODS = [
   'summon.list',
@@ -106,13 +105,6 @@ async function removeSummon(
       'SUMMON_NOT_REMOVABLE',
       `无法删除${kind === 'expert' ? 'Agent' : 'Agent 小队'} ${id}。它可能已被移除，或属于随应用提供的内置资产。请返回目录刷新后，只删除自行安装或创建的内容。`,
     );
-  }
-  if (listing.source === 'package') {
-    if (listing.providerId === undefined) {
-      throw new HostError('CONTRACT', `${id} 没有可用于卸载的插件提供方。`);
-    }
-    const result = await removeKernelPlugin(host, listing.providerId);
-    return { id, kind, removed: true, restartRequired: result.restartRequired };
   }
   await removeManagedDirectory(
     workspace.scope.paths.teams,
