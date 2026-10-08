@@ -9,7 +9,7 @@ import { expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
 import { externalRuntimeIfOpen } from '@/external-agent-runtime.js';
-import { disposeTestHost, tempHome } from '@test/support.js';
+import { disposeTestHost, tempHome } from '@host-test/support.js';
 
 async function manifest(packageName: string) {
   const source = await readFile(

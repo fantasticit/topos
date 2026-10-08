@@ -34,8 +34,8 @@ import workPlugin from '@test-plugin/work';
 import type { ToposHost } from '@/host.js';
 import type { AgentEnvelope } from '@/types.js';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
-import { contributionsOf } from './plugin-contribution-fixture.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 import { BRAND_NAME } from '@/brand.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };

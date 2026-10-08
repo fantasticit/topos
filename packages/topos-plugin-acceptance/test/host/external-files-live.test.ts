@@ -10,13 +10,13 @@ import { externalAgentPlugin, type ExternalTask } from '@topos/plugin-external-a
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 import artifactPlugin from '@test-plugin/artifact';
 import workPlugin from '@test-plugin/work';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '@host-test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import { publishExternalFile } from '@/external-output-files.js';
-import { mixedSupervisor } from '@test/external-conversation-fixture.js';
-import { artifactControlRequest } from '@test/artifact-control-fixture.js';
-import { contributionsOf } from '@test/plugin-contribution-fixture.js';
+import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
+import { artifactControlRequest } from '@host-test/artifact-control-fixture.js';
+import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 
 it('真实宿主在执行结束前提供工具过程与可取回文件，刷新后只保留父任务并重放文件', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-live-'));
@@ -216,4 +216,4 @@ it('只有正文文件链接也发布原生产物并记录真实交付，宿主�
     await rm(home, { recursive: true, force: true });
   }
 });
-import { pollExternal } from '@test/external-poll.js';
+import { pollExternal } from '@host-test/external-poll.js';

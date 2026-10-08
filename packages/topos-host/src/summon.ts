@@ -618,7 +618,7 @@ const TEAM_NEEDS = 'team';
  * 实测的失败形态（`summon-capability.test.ts` 头注释里有复现步骤）：`work` 关掉 →
  * 级联把 `team` 也关掉 → `teamRuntimeOf` 返回 `undefined`，**而主理人正文照样进
  * 系统提示词**。模型于是读到一份写着"这份研究由成员瑞思做"的团章，手里却没有
- * `work_create` / `subagent_start`，只能在正文里道歉。整条路上一个字都不响。
+ * 派发类工具与 `subagent_start`，只能在正文里道歉。整条路上一个字都不响。
  *
  * 拒在这里而不是让它跑完：用户此刻正在做「召唤」这个动作，错误落在动作上才可行动。
  */

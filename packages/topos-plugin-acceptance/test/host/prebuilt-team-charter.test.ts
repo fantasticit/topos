@@ -37,8 +37,8 @@ import { applyWorkOperation, createWorkStore, workRootOf } from '@topos/plugin-w
 import workPlugin from '@test-plugin/work';
 import teamPlugin from '@test-plugin/team';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
-import { contributionsOf } from './plugin-contribution-fixture.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 

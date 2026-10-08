@@ -137,13 +137,13 @@ describe('Host 插件四层生命周期', () => {
 
   it('同一产品会话复用 session 层，run 独立；关闭会话会排空仍打开的 run', async () => {
     const registry = createPluginContributionRegistry();
-    const work = { id: '@topos/plugin-work', version: '0.0.1', generation: 1 };
+    const provider = { id: '@fixture/provider', version: '0.0.1', generation: 1 };
     const team = { id: '@topos/plugin-team', version: '0.0.1', generation: 1 };
-    registry.register(work, 'provided-slot', '@topos/plugin-work.executors', {
+    registry.register(provider, 'provided-slot', '@fixture/provider.executors', {
       cardinality: 'many',
       scope: 'run',
     });
-    registry.register(team, 'consumed-slot', '@topos/plugin-work.executors', { provider: true });
+    registry.register(team, 'consumed-slot', '@fixture/provider.executors', { provider: true });
     const host = {
       pluginContributions: registry,
       userId: 'u1',
@@ -152,8 +152,8 @@ describe('Host 插件四层生命周期', () => {
 
     const first = await openHostPluginRunScope(host, 'w1', 's1', 'r1');
     const second = await openHostPluginRunScope(host, 'w1', 's1', 'r2');
-    const firstLease = first?.extensionSlots.consumers('@topos/plugin-work.executors')[0];
-    const secondLease = second?.extensionSlots.consumers('@topos/plugin-work.executors')[0];
+    const firstLease = first?.extensionSlots.consumers('@fixture/provider.executors')[0];
+    const secondLease = second?.extensionSlots.consumers('@fixture/provider.executors')[0];
     await first?.close();
     expect(() => firstLease?.value()).toThrowError(ScopeExpiredError);
     expect(secondLease?.value()).toEqual({ provider: true });
@@ -189,13 +189,13 @@ describe('Host 插件四层生命周期', () => {
 
   it('run scope 只签发本轮启用插件的执行槽，停用者下一轮立即消失', async () => {
     const registry = createPluginContributionRegistry();
-    const work = { id: '@topos/plugin-work', version: '0.0.1', generation: 1 };
+    const provider = { id: '@fixture/provider', version: '0.0.1', generation: 1 };
     const team = { id: '@topos/plugin-team', version: '0.0.1', generation: 1 };
-    registry.register(work, 'provided-slot', '@topos/plugin-work.executors', {
+    registry.register(provider, 'provided-slot', '@fixture/provider.executors', {
       cardinality: 'many',
       scope: 'run',
     });
-    registry.register(team, 'consumed-slot', '@topos/plugin-work.executors', { provider: true });
+    registry.register(team, 'consumed-slot', '@fixture/provider.executors', { provider: true });
     const host = { pluginContributions: registry, userId: 'u1', process: {} } as ToposHost;
 
     const enabled = await openHostPluginRunScope(
@@ -204,9 +204,9 @@ describe('Host 插件四层生命周期', () => {
       's1',
       'r1',
       undefined,
-      new Set([work.id, team.id]),
+      new Set([provider.id, team.id]),
     );
-    expect(enabled?.extensionSlots.consumers('@topos/plugin-work.executors')).toHaveLength(1);
+    expect(enabled?.extensionSlots.consumers('@fixture/provider.executors')).toHaveLength(1);
     await enabled?.close();
 
     const disabled = await openHostPluginRunScope(
@@ -215,9 +215,9 @@ describe('Host 插件四层生命周期', () => {
       's1',
       'r2',
       undefined,
-      new Set([work.id]),
+      new Set([provider.id]),
     );
-    expect(disabled?.extensionSlots.consumers('@topos/plugin-work.executors')).toEqual([]);
+    expect(disabled?.extensionSlots.consumers('@fixture/provider.executors')).toEqual([]);
     await disabled?.close();
     await closeHostPluginDataScopes(host);
   });

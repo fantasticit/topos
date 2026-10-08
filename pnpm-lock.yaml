@@ -731,9 +731,6 @@ importers:
         specifier: workspace:*
         version: link:../topos-plugin-team
     devDependencies:
-      '@topos/plugin-work':
-        specifier: workspace:*
-        version: link:../topos-plugin-work
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1

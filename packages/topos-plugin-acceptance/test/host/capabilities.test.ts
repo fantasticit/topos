@@ -18,8 +18,8 @@ import workPlugin from '@test-plugin/work';
 import { ToposHost } from '@/host.js';
 import { writeSessionSummon } from '@/session-team.js';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
-import { contributionsOf } from './plugin-contribution-fixture.js';
+import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
+import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
