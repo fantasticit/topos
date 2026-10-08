@@ -1,8 +1,8 @@
 import { pluginIdOf, pluginKeyOf } from './identity.js';
 
 /**
- * 插件事件线上类型的前缀。core 的 `@topos/core/protocol` 有一份同值的
- * `PLUGIN_EVENT_PREFIX`（core 不依赖本包，故各持一份字面量）；两份一致由验收包断言。
+ * 插件事件线上类型的前缀。运行时内核的协议层有一份同值的 `PLUGIN_EVENT_PREFIX`
+ * （两边互不依赖，故各持一份字面量）；两份一致由验收包断言。
  */
 export const PLUGIN_EVENT_TYPE_PREFIX = 'plugin.';
 
