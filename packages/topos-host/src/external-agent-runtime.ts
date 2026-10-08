@@ -8,6 +8,7 @@ import {
   externalMessageEvent,
   type ConversationCommand,
   type ExternalHostFacade,
+  type ExternalRuntimeOpenAccess,
   type ExternalRuntimePlatformPort,
   type ExternalTask,
   type ProviderEvent,
@@ -38,7 +39,7 @@ export function externalRuntimeFor(host: ToposHost): ExternalHostFacade {
 }
 export function externalRuntimePlatformPort(host: ToposHost): ExternalRuntimePlatformPort {
   return Object.freeze({
-    open: () => externalRuntimeOptions(host),
+    open: (access: ExternalRuntimeOpenAccess) => externalRuntimeOptions(host, access),
     publish(runtime: ExternalHostFacade) {
       runtimes.set(host, runtime);
       return () => {
@@ -50,7 +51,10 @@ export function externalRuntimePlatformPort(host: ToposHost): ExternalRuntimePla
   });
 }
 
-function externalRuntimeOptions(host: ToposHost): ExternalOwnedRuntimeOptions {
+function externalRuntimeOptions(
+  host: ToposHost,
+  access: ExternalRuntimeOpenAccess,
+): ExternalOwnedRuntimeOptions {
   const workJournals = new Map<string, ServerJournal>();
   const taskJournals = new Map<string, ServerJournal>();
   const openSession = async (workspaceId: string, sessionId: string) =>
@@ -58,6 +62,7 @@ function externalRuntimeOptions(host: ToposHost): ExternalOwnedRuntimeOptions {
   const presentation = createExternalPresentation({
     openSession,
     emit: (task, event) => emitConversationFrame(host, task, event),
+    files: access.files,
   });
   const processScope =
     host.processSupervisor === undefined

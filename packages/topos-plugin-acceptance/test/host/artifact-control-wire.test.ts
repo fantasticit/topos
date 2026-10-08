@@ -7,11 +7,9 @@ import { ARTIFACT_CONTROL_METHODS } from '@topos/plugin-artifact/node';
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 
-import {
-  openWorkspace,
-  publishDelivered,
-  withHost as platformWithHost,
-} from '@host-test/support.js';
+import { openWorkspace, withHost as platformWithHost } from '@host-test/support.js';
+
+import { publishDelivered } from '../fixtures/artifact-host.js';
 
 import {
   startOfficialPluginRuntimeFixture,

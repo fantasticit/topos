@@ -22,6 +22,7 @@ import {
   type ExternalHostFacade,
   type ExternalOwnedRuntimeOptions,
 } from './node/host-runtime.js';
+import { createExternalFileLibrary, type ExternalFileLibrary } from './file-library.js';
 import {
   createStandaloneExternalRuntime,
   type StandaloneExternalRuntimeOptions,
@@ -29,9 +30,14 @@ import {
 
 export const EXTERNAL_RUNTIME_PLATFORM_CAPABILITY = 'external-agent.runtime';
 
+/** 插件交给组合根的端口：组合根实现会话与文件 I/O 时，入库一律经它走插件间调用。 */
+export interface ExternalRuntimeOpenAccess {
+  readonly files: ExternalFileLibrary;
+}
+
 export interface ExternalRuntimePlatformPort {
   /** 返回组合根拥有的原始窄端口；调用本身受 user scope epoch guard。 */
-  open(): ExternalOwnedRuntimeOptions;
+  open(access: ExternalRuntimeOpenAccess): ExternalOwnedRuntimeOptions;
   /** 只发布 Host 真正消费的用例端口；领域对象与关闭权不越过插件边界。 */
   publish(runtime: ExternalHostFacade): () => void;
 }
@@ -210,8 +216,10 @@ function lifecycleContribution(
         EXTERNAL_RUNTIME_PLATFORM_CAPABILITY,
       );
       if (port !== undefined) {
-        const runtime = createOwnedRuntime(port.open());
-        const controlRuntime = createHostFacade(runtime);
+        // 入库经插件间调用，端口按本插件这一代签发；资料库插件缺席时明确降级。
+        const files = createExternalFileLibrary(context.peers);
+        const runtime = createOwnedRuntime(port.open({ files }));
+        const controlRuntime = createHostFacade(runtime, files);
         user.runtime = runtime;
         user.controlRuntime = controlRuntime;
         user.unpublish = port.publish(controlRuntime);

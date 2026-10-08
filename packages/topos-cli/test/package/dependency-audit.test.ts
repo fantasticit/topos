@@ -102,7 +102,6 @@ const RUNTIME_ALLOWLIST = [
   // 代码都不注册）。漏声明的现象是「专家清单里少了 27 个人」，而没有一处会报错。
   '@topos/experts',
   '@topos/plugin-contract',
-  '@topos/plugin-artifact',
   // 组合根只依赖统一插件运行时，不读取任何具体插件实现。
   '@topos/plugin-runtime',
   // 所有受信插件共用的平台运行资源协议；不是某个插件的实现。

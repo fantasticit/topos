@@ -7,6 +7,7 @@ import {
   upsertSession,
 } from '@/app/composition/live-state.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { publishedFileWireEvent } from '@/../test/fixtures/file-frames';
 
 function eventFrame(seq: number, type: string, extra: Record<string, unknown> = {}): ServerFrame {
   return {
@@ -55,8 +56,9 @@ describe('直播状态', () => {
       pendingRequests: [],
     });
     const published = (seq: number, id: string, name: string): ServerFrame =>
-      eventFrame(seq, 'artifact.published', {
-        artifact: {
+      ({
+        ...eventFrame(seq, 'notice'),
+        event: publishedFileWireEvent({
           id,
           name,
           kind: 'document',
@@ -67,8 +69,8 @@ describe('直播状态', () => {
           labels: [],
           origin: { runId: 'r1' },
           locator: `artifact://${id}`,
-        },
-      });
+        }),
+      }) as unknown as ServerFrame;
 
     state = applyEnvelope(state, {
       type: 'frame',

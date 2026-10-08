@@ -4,12 +4,12 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import { ToposHost } from '@/host.js';
 import { dispatchControl } from '@/control.js';
-import { publishDelivered } from '@/../test/support.js';
 import {
   artifactControlRequest,
   artifactPluginContributions,
   installArtifactPluginCatalog,
-} from '@/../test/artifact-control-fixture.js';
+  publishDelivered,
+} from '../../fixtures/artifact-host.js';
 
 it('跨工作区添加原始快照，同名附件不覆盖且不返回内容字节', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-attach-'));

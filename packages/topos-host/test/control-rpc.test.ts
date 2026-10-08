@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 
-import { artifactControlRequest, withArtifactHost } from './artifact-control-fixture.js';
-import { openWorkspace, provisionModel, publishDelivered, withHost } from './support.js';
+import { openWorkspace, provisionModel, withHost } from './support.js';
 
 const EXPERT = JSON.stringify({ name: 'demo', description: 'd' });
 
-describe('控制面资产与资料库 RPC', () => {
+describe('控制面资产 RPC', () => {
   it('缺失资产按种类返回面向用户的名称，不泄露内部路由键', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
@@ -45,47 +44,6 @@ describe('控制面资产与资料库 RPC', () => {
           experts.result.some((row: { name?: string }) => row.name === 'demo'),
         'result' in expert,
       ]).toEqual([true, true]);
-    });
-  });
-
-  it('library.search 列出可用项，retrieve 成功返回无 URL 载荷', async () => {
-    await withArtifactHost(async (host) => {
-      await openWorkspace(host);
-      const published = await publishDelivered(host, 'w1', 'keep.bin', {
-        content: new Uint8Array([1, 2, 3]),
-      });
-      const search = await dispatchControl(host, artifactControlRequest(1, 'library.search'));
-      const retrieve = await dispatchControl(
-        host,
-        artifactControlRequest(2, 'library.retrieve', { id: published.id }),
-      );
-      expect([
-        'result' in search && Array.isArray(search.result) && search.result.length > 0,
-        'result' in search &&
-          Array.isArray(search.result) &&
-          search.result.some((row: { runId?: string }) => row.runId === 'r1'),
-        'result' in retrieve && !JSON.stringify(retrieve.result).includes('http'),
-      ]).toEqual([true, true, true]);
-    });
-  });
-
-  it('library.search-all 带着 kind 只回该类型', async () => {
-    await withArtifactHost(async (host) => {
-      await openWorkspace(host);
-      await publishDelivered(host, 'w1', 'notes.md', {
-        content: new TextEncoder().encode('# n'),
-      });
-      await publishDelivered(host, 'w1', 'chart.png', {
-        content: new Uint8Array([1, 2, 3, 4]),
-        mediaType: 'image/png',
-      });
-      const filtered = await dispatchControl(
-        host,
-        artifactControlRequest(1, 'library.search-all', { kind: 'image' }),
-      );
-      const page =
-        'result' in filtered ? (filtered.result as { items: { name?: string }[] }) : undefined;
-      expect(page?.items.map((row) => row.name)).toEqual(['chart.png']);
     });
   });
 

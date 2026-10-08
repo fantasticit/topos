@@ -47,6 +47,16 @@ export {
 export { externalFileMessage, externalFilePaths } from './file-message.js';
 export { presentationRunId } from './presentation-frame.js';
 export {
+  EXTERNAL_FILE_SOURCE,
+  ExternalFileLibraryUnavailableError,
+  FILE_LIBRARY_PLUGIN_ID,
+  createExternalFileLibrary,
+  type ExternalFileLibrary,
+  type ExternalFilePublishInput,
+  type ExternalFilePublished,
+} from './file-library.js';
+export { restoreExternalFileVersions } from './file-versions.js';
+export {
   createExternalPresentation,
   type ExternalPresentationOptions,
 } from './live-presentation.js';
@@ -102,5 +112,6 @@ export {
   createExternalPluginLifecycle,
   EXTERNAL_RUNTIME_PLATFORM_CAPABILITY,
   type ExternalHostFacade,
+  type ExternalRuntimeOpenAccess,
   type ExternalRuntimePlatformPort,
 } from './plugin-lifecycle.js';

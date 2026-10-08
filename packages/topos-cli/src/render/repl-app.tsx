@@ -28,7 +28,6 @@ import { useCallback, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { FrozenRow } from './app.js';
-import { ExpandedArtifactPanel } from './artifact-row.js';
 import { ReplInput } from './input.js';
 import { orderedActiveTools } from './model.js';
 import { NoticePanel } from './notice.js';
@@ -74,25 +73,6 @@ function urgentOf(event: ReplEvent): boolean {
     event.kind === 'turn-ended' ||
     event.kind === 'run-finished' ||
     ((event.kind === 'note' || event.kind === 'receipt') && event.level === 'error')
-  );
-}
-
-/**
- * 展开区（Ctrl+O）画哪一个面板。
- *
- * **产物优先于工具输出**：产物是这次运行留下来的东西，用户按下展开键最可能是要
- * 看它；工具输出是过程，翻不到产物时才退回它。两者同时存在时只画一个——展开区
- * 在输入框上方，它长高多少输入框就被顶走多少。
- *
- * 单独成一个组件而不是就地写三元：嵌套三元由 ESLint 挡着（`no-nested-ternary`），
- * 而这里的两层判断本来就是两件事——「要不要展开」是界面状态，「展开什么」是内容
- * 选择。混在一处读的时候要同时在脑子里维持两个条件。
- */
-function ExpandedPanel({ state }: { readonly state: ReplViewState }): ReactElement {
-  return state.lastArtifact === undefined ? (
-    <ExpandedOutputPanel tool={state.lastCollapsed} />
-  ) : (
-    <ExpandedArtifactPanel artifact={state.lastArtifact} />
   );
 }
 
@@ -177,7 +157,7 @@ export function ReplApp(props: ReplAppProps): ReactElement {
         ascii={props.ascii}
       />
       <ActiveToolPanel tools={orderedActiveTools(transcript)} ascii={props.ascii} />
-      {expanded ? <ExpandedPanel state={state} /> : null}
+      {expanded ? <ExpandedOutputPanel tool={state.lastCollapsed} /> : null}
       <PromptSlot prompt={transcript.prompt} onAnswer={props.onAnswer} ascii={props.ascii} />
 
       {/* ── 瞬时区：对话区之下、输入框之上。这里的一切都不进历史。 ── */}

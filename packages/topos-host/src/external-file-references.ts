@@ -4,7 +4,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { resolveWithinWorkspace, type SessionContext } from '@topos/core';
 import { DEFAULT_UPLOADS_DIRNAME } from '@topos/core/protocol';
-import { artifactLibraryFor } from '@topos/plugin-artifact';
+import {
+  ExternalFileLibraryUnavailableError,
+  type ExternalFileLibrary,
+} from '@topos/plugin-external-agent';
 import { uploadNameOf } from './uploads.js';
 
 const MAX_REFERENCE_BYTES = 64 * 1024 * 1024;
@@ -15,6 +18,7 @@ export async function externalFileReferences(
   owner: SessionContext,
   text: string,
   userId: string,
+  files: ExternalFileLibrary | undefined,
 ): Promise<string> {
   const matches = [...text.matchAll(/@file\{([^{}|]+)(?:\|([^{}]*))?\}/gu)];
   if (matches.length === 0) {
@@ -43,7 +47,7 @@ export async function externalFileReferences(
   let totalBytes = 0;
   for (const matched of matches) {
     const id = matched[1]!;
-    const bytes = await referenceBytes(owner, id);
+    const bytes = await referenceBytes(owner, id, files);
     totalBytes += bytes.length;
     if (totalBytes > MAX_REFERENCE_BYTES) {
       throw new Error('本次引用文件合计超过 64 MiB，请分批发送。');
@@ -69,7 +73,13 @@ export async function externalFileReferences(
   return result;
 }
 
-async function referenceBytes(owner: SessionContext, id: string): Promise<Uint8Array> {
+const UNAVAILABLE_REFERENCE = '引用的文件已不可用，请在资料库中确认或重新上传。';
+
+async function referenceBytes(
+  owner: SessionContext,
+  id: string,
+  files: ExternalFileLibrary | undefined,
+): Promise<Uint8Array> {
   if (id.startsWith(`${DEFAULT_UPLOADS_DIRNAME}/`)) {
     const file = resolveWithinWorkspace(
       owner.workspace.scope.root,
@@ -88,17 +98,24 @@ async function referenceBytes(owner: SessionContext, id: string): Promise<Uint8A
     }
     return Buffer.concat(chunks);
   }
-  const library = artifactLibraryFor(owner.workspace);
-  const found = await library.get(id);
-  if (found.kind !== 'available') {
-    throw new Error('引用的文件已不可用，请在资料库中确认或重新上传。');
+  /*
+   * 不是上传目录里的路径，就是资料库里的一份文件：经插件交来的入库端口取字节
+   * （插件间调用到资料库插件），大小上限交给对方判断。对方缺席即明确不可用。
+   */
+  if (files === undefined) {
+    throw new Error(UNAVAILABLE_REFERENCE);
   }
-  if (found.entry.artifact.bytes > MAX_REFERENCE_BYTES) {
-    throw new Error('引用文件超过 64 MiB，请缩小文件或提供明确的文件路径。');
+  try {
+    const fetched = await files.fetchReference({
+      workspaceId: owner.workspace.workspaceId,
+      id,
+      maxBytes: MAX_REFERENCE_BYTES,
+    });
+    return fetched.content;
+  } catch (error) {
+    if (error instanceof ExternalFileLibraryUnavailableError) {
+      throw new Error(UNAVAILABLE_REFERENCE, { cause: error });
+    }
+    throw error;
   }
-  const bytes = await library.fetch(id);
-  if (bytes.length > MAX_REFERENCE_BYTES) {
-    throw new Error('引用文件超过 64 MiB，无法交付。');
-  }
-  return bytes;
 }

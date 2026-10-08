@@ -8,7 +8,9 @@ import { DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 import { wiring } from './support/wiring';
 import { beginRun, createAgent } from '@core/composition/index';
 import { createTextExcerptProvider } from '@core/preview/index';
-import type { AgentEvent, ArtifactPublishedEvent } from '@core/protocol/events';
+import type { AgentEvent } from '@core/protocol/events';
+
+import { artifactFrameOf, type ArtifactView } from '@/artifact/view';
 
 import { textStep, toolStep, userInput } from './support/loop';
 import type { ScriptedAttempt } from './support/model';
@@ -44,14 +46,15 @@ function writesOutput(relative: string, contents: string): readonly ScriptedAtte
   ];
 }
 
-function publishedIn(events: readonly AgentEvent[]): readonly ArtifactPublishedEvent[] {
-  return events.filter(
-    (event): event is ArtifactPublishedEvent => event.type === 'artifact.published',
-  );
+function publishedIn(events: readonly AgentEvent[]): readonly { artifact: ArtifactView }[] {
+  return events.flatMap((event) => {
+    const frame = artifactFrameOf(event);
+    return frame?.kind === 'published' ? [{ artifact: frame.artifact }] : [];
+  });
 }
 
 describe('约定输出目录的收录会上线', () => {
-  it('一次运行收录到的产物，逐件发出 artifact.published', async () => {
+  it('一次运行收录到的产物，逐件发出发布帧', async () => {
     fixture = await makeAgentFixture({ attempts: writesOutput('report.md', '# 结论') });
 
     await fixture.agent(wiring()).start({ input: userInput('把结论写进 out/report.md') });
@@ -108,8 +111,8 @@ describe('约定输出目录的收录会上线', () => {
 
     const republished = publishedIn(events)[0]?.artifact.id;
     expect(republished).toBeDefined();
-    expect(events).toContainEqual({
-      type: 'artifact.superseded',
+    expect(events.map((event) => artifactFrameOf(event))).toContainEqual({
+      kind: 'superseded',
       id: first,
       by: republished,
     });
@@ -117,7 +120,7 @@ describe('约定输出目录的收录会上线', () => {
 });
 
 describe('显式发布会上线', () => {
-  it('模型调用 artifact_publish 之后，同样发出 artifact.published', async () => {
+  it('模型调用 artifact_publish 之后，同样发出发布帧', async () => {
     fixture = await makeAgentFixture({
       attempts: [
         toolStep([

@@ -1,8 +1,9 @@
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
-import type { ArtifactView, ServerFrame } from '@topos/core/protocol';
+import type { ServerFrame } from '@topos/core/protocol';
+import { fileFrameOf, type PublishedFileView } from '@/shared/lib/artifact-frames.js';
 
 function libraryRowOfArtifact(
-  artifact: ArtifactView,
+  artifact: PublishedFileView,
   sessionId: string,
   workspaceId: string | undefined,
 ): LibraryRow {
@@ -38,10 +39,13 @@ export function publishedLibraryRowOf(
   sessionId: string,
   workspaceId?: string | undefined,
 ): LibraryRow | undefined {
-  if (frame.kind !== 'event' || frame.event.type !== 'artifact.published') {
+  if (frame.kind !== 'event') {
     return undefined;
   }
-  return libraryRowOfArtifact(frame.event.artifact, sessionId, workspaceId);
+  const published = fileFrameOf(frame.event);
+  return published?.kind === 'published' && typeof published.file.id === 'string'
+    ? libraryRowOfArtifact(published.file as unknown as PublishedFileView, sessionId, workspaceId)
+    : undefined;
 }
 
 /** 实时事件只补新条目；资料库 RPC 给出的清理状态、交付状态仍是当前事实。 */

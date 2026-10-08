@@ -44,8 +44,9 @@ import { createArtifactPublishTool } from './tools/artifact-publish.js';
 import { createArtifactReadTool } from './tools/artifact-read.js';
 import { createArtifactSearchTool } from './tools/artifact-search.js';
 
-/** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
-export const ARTIFACT_PLUGIN_ID = '@topos/plugin-artifact';
+import { ARTIFACT_PLUGIN_ID } from './identity.js';
+
+export { ARTIFACT_PLUGIN_ID };
 
 /** 「这个部署要不要交付物」。**不给即整块不装**：没有工具、没有收录、没有那一节。 */
 export const ARTIFACT_CONFIG_KEY = 'topos.artifact';

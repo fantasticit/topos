@@ -7,26 +7,6 @@ import { externalReplayFrame, presentationRunId } from '@/presentation-frame.js'
  * 而屏幕上没有任何一处说得出为什么。
  */
 describe('回放帧的运行标识', () => {
-  it('产物事件的归属来自它自己的溯源，不从名称或定位符里猜', () => {
-    const event: AgentEvent = {
-      type: 'artifact.published',
-      artifact: {
-        id: 'artifact-1',
-        name: 'note.md',
-        kind: 'file',
-        mediaType: 'text/markdown',
-        bytes: 12,
-        digest: 'sha256-abc',
-        createdAt: 1,
-        labels: [],
-        origin: { runId: 'instruction-7' },
-        locator: 'blob:instruction-9',
-      },
-    };
-
-    expect(presentationRunId(event)).toBe('instruction-7');
-  });
-
   it('工具调用标识按本插件构造的 instructionId:localId 取前一段', () => {
     const event = {
       type: 'tool.call.begin',

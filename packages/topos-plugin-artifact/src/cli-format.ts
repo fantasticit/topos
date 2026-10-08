@@ -1,5 +1,9 @@
+import { formatBytes } from './artifact/format.js';
+import { supersededMessageOf } from './artifact/view.js';
 import type { ArtifactEntry } from './library/records.js';
 import type { UserArtifactEntry } from './user-library.js';
+
+export { formatBytes };
 
 export const ARTIFACT_GET_COMMAND = 'topos artifact get';
 export const EMPTY_LIST_HINT = '本工作区的资料库里还没有产物。';
@@ -9,26 +13,12 @@ export function artifactGetCommand(id: string, out = '.'): string {
   return `${ARTIFACT_GET_COMMAND} ${id} -o ${out}`;
 }
 
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) {
-    return '大小未知';
-  }
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return unit === 0 ? `${value} ${units[0]}` : `${value.toFixed(1)} ${units[unit]}`;
-}
-
 export function artifactHeadline(name: string, bytes: number): string {
   return `${name}  ${formatBytes(bytes)}`;
 }
 
 export function supersededText(id: string, by: string): string {
-  return `产物 ${by} 取代了 ${id}（资料库默认只列每条链的最新一环，旧版本仍可按标识查看）`;
+  return supersededMessageOf(id, by);
 }
 
 export function excerptLines(excerpt: string | undefined, limit: number): readonly string[] {

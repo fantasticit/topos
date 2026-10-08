@@ -1,20 +1,30 @@
+/**
+ * 外部 Agent 对话纵切（硬切 C3a 自宿主包迁入）：产出文件经插件间调用进真实资料库。
+ */
 import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
-import { ToposHost } from '@test/test-host.js';
+import { ToposHost } from '@host-test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
-import { mixedSupervisor } from '@test/external-conversation-fixture.js';
+import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
 
-it('无主模型时在当前对话@Antigravity、跨Agent共享历史、恢复同一CLI会话并交付文件', async () => {
+import { externalWithArtifactContributions } from '../fixtures/artifact-host.js';
+
+it('无主模型时在当前对话@Antigravity、跨Agent共享历史、恢复同一CLI会话并经资料库插件交付文件', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-antigravity-wire-'));
   const fixture = mixedSupervisor(createNodeProcessSupervisor(), false, undefined, undefined, {
     name: 'proof.txt',
     content: 'PROOF',
   });
-  const host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor });
+  const host = new ToposHost({
+    home,
+    homedir: home,
+    processSupervisor: fixture.supervisor,
+    pluginContributions: await externalWithArtifactContributions(),
+  });
   try {
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');

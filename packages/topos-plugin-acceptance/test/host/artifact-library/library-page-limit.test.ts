@@ -24,8 +24,11 @@ import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 
-import { artifactControlRequest, withArtifactHost } from './artifact-control-fixture.js';
-import { publishFromSession } from './support.js';
+import {
+  artifactControlRequest,
+  withArtifactHost,
+  publishFromSession,
+} from '../../fixtures/artifact-host.js';
 
 type Host = Parameters<Parameters<typeof withArtifactHost>[0]>[0];
 

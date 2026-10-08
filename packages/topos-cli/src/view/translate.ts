@@ -5,8 +5,7 @@
  * 有一个合法落点：翻译必须存在，但它属于协议消费路径，不属于渲染。
  *
  * 此前记在这里的两个协议缺口（没有"消息结束"事件、没有工具进度事件）**已由协议增补填上**，
- * 翻译层因此多了两条直译分支。协议次版本 6 又增补了产物发布与取代两个事件，
- * 再往后 `context.pressure` 同样加分支——**加分支，不是把类型放宽**：逃生舱那一支仍旧只接
+ * 翻译层因此多了两条直译分支。再往后 `context.pressure` 同样加分支——**加分支，不是把类型放宽**：逃生舱那一支仍旧只接
  * `$unknown` 这个保留字面量，于是下一次增补照样会在编译期把每一处漏改点名出来。
  * 反过来，若把 `default` 的入参放宽成"任何带 type 的东西"，报警会消失，
  * 而下一个新事件会安静地退回一行通用提示，没有任何人会发现。
@@ -27,7 +26,7 @@ import type {
   Usage,
 } from '@topos/core/protocol';
 
-import { formatBytes } from '../render/artifact.js';
+import { formatBytes } from './format-bytes.js';
 import { extensionNoteOf } from './extension-display.js';
 import { TOOL_CATEGORIES, TOOL_OUTCOMES } from '../render/types.js';
 import type {
@@ -469,20 +468,6 @@ export function translateEvent(
         durationMs: event.durationMs,
         detail: event.error === undefined ? undefined : event.error.message,
       };
-    case 'artifact.published':
-      // `kind` 在协议上刻意是**不透明字符串**，这里原样带过去：对端多出一档新分类时，
-      // 界面显示一个没见过的词就够了，而枚举会让这一整行渲染成空白。
-      return {
-        kind: 'artifact-published',
-        id: event.artifact.id,
-        name: event.artifact.name,
-        category: event.artifact.kind,
-        bytes: event.artifact.bytes,
-        labels: event.artifact.labels,
-        excerpt: event.artifact.preview?.excerpt,
-      };
-    case 'artifact.superseded':
-      return { kind: 'artifact-superseded', id: event.id, by: event.by };
     // `subagent.started` 在命令行上刻意不打：工具行已经带着专家名与任务说明打过
     // 这次派出了。另外两支各有各的用处，理由分别写在两个 view 函数上。
     case 'subagent.report':

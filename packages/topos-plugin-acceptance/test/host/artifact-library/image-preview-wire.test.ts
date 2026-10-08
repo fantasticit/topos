@@ -15,12 +15,13 @@ import { ToposHost } from '@/host.js';
 import { decodePng } from '@/png-thumbnail.js';
 import { THUMBNAIL_MAX_EDGE, THUMBNAIL_PASSTHROUGH_BYTES } from '@/image-preview.js';
 
-import { disposeTestHost, publishDelivered, tempHome } from '@/../test/support.js';
+import { disposeTestHost, tempHome } from '@host-test/support.js';
 import {
   artifactControlRequest,
   artifactPluginContributions,
   installArtifactPluginCatalog,
-} from '@/../test/artifact-control-fixture.js';
+  publishDelivered,
+} from '../../fixtures/artifact-host.js';
 
 function chunk(type: string, body: Uint8Array): Buffer {
   const head = Buffer.alloc(8);

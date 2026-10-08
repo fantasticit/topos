@@ -9,6 +9,7 @@
  *
  * 这里的每一句都按三段式写：发生了什么 / 为什么 / 接下来做什么。
  */
+import { ExternalFileLibraryUnavailableError } from '@topos/plugin-external-agent';
 import type { ExternalFileProvenance } from './external-file-scope.js';
 
 /**
@@ -68,6 +69,12 @@ export function externalFileNoticeOf(file: string, error: unknown): string {
       `未生成「${leaf}」的预览：该文件不在您为这位 Agent 授权的可访问目录范围内。` +
       '如需在对话中预览它，请打开「智能体」页，在这位 Agent 的档案里把它所在的目录' +
       '填进「额外可访问目录」，然后重新执行本次任务。'
+    );
+  }
+  if (error instanceof ExternalFileLibraryUnavailableError) {
+    return (
+      `未生成「${leaf}」的预览：资料库功能当前未启用或暂不可用，文件没有收入资料库。` +
+      '如需在对话中预览它，请在「插件」页启用资料库相关功能，然后让这位 Agent 重新执行这一步。'
     );
   }
   if (error instanceof ExternalFileTooLargeError) {

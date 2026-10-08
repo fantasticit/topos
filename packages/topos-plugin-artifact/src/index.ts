@@ -4,10 +4,9 @@
  * 它此前是 `@topos/core` 的 `src/artifact/` + `src/library/` +
  * `src/tools/artifact-{publish,read,search}.ts` + `src/composition/artifacts.ts` +
  * `src/composition/user-library.ts` + `src/composition/interceptors.ts` 里那条收录器 +
- * `prompts/32-artifacts.md`，一共七处。外置之后 core 那边留下的只有**词汇表**：
- * `ArtifactView` / `ArtifactPublishedEvent` / `ArtifactSupersededEvent`
- * （协议次版本 6 就是为它们抬的，已经冻进 v1）仍住在 `@topos/core/protocol`——
- * `protocol/` 零运行时依赖是它存在的全部理由，而 webview 引的正是它。
+ * `prompts/32-artifacts.md`，一共七处。硬切 C3a 之后连线上词汇表也归本包：发布与取代
+ * 两种帧是本插件命名空间（`plugin.<pluginKey>.published|superseded`）下的 agent 事件，
+ * 视图形状在 `artifact/view.ts`，平台协议不再声明它们。
  *
  * **一个装配字段都没留下**：`WorkspaceContext.artifacts`、`WorkspaceConfig.retention`、
  * `ToolSuiteConfig.artifactTools`、`ToolSuiteConfig.workItemId`、`AgentConfig.outputDir`、
@@ -86,9 +85,17 @@ export type { AutoSupersedesInput } from './artifact/version.js';
 export { headsOf, historyOf, resolveAutoSupersedes, supersededIds } from './artifact/version.js';
 
 export {
+  ARTIFACT_PUBLISHED_EVENT,
+  ARTIFACT_SUPERSEDED_EVENT,
+  artifactFrameOf,
   artifactPublishedEvent,
   artifactSupersededEvent,
   artifactViewOf,
+  type ArtifactFrame,
+  type ArtifactPreviewView,
+  type ArtifactPublishedPayload,
+  type ArtifactSupersededPayload,
+  type ArtifactView,
 } from './artifact/view.js';
 
 export type {

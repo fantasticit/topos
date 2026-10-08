@@ -2,8 +2,11 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import type { ExternalTask } from '@topos/plugin-external-agent';
-import { artifactLibraryFor } from '@topos/plugin-artifact';
+import {
+  ExternalFileLibraryUnavailableError,
+  type ExternalTask,
+} from '@topos/plugin-external-agent';
+import { memoryFileLibrary } from './external-file-library-fixture.js';
 import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { publishExternalFile } from '@/external-output-files.js';
@@ -21,9 +24,11 @@ async function fixture(name: string) {
   const host = new ToposHost({ home, homedir: home });
   await host.createWorkspace('workspace');
   const owner = await externalRuntimeFor(host).openSession('workspace', 'parent');
+  const files = memoryFileLibrary();
   return {
     home,
     owner,
+    files,
     root: owner.workspace.scope.root,
     async close() {
       await host.closePluginDataScopes();
@@ -54,14 +59,23 @@ it('用户点过完全访问时，Agent 在执行目录之外真写过的文件�
     const task = taskOf({ project: box.root, cwd: box.root });
     const target = path.join(elsewhere, 'shape-cache.ts');
 
-    const published = await publishExternalFile(box.owner, task, 'turn', target, 'write');
-    expect(published?.source).toBe(await realpath(target));
-    const entry = (
-      await artifactLibraryFor(box.owner.workspace).search({ sessionId: 'parent' })
-    )[0]!.artifact;
-    expect(Buffer.from(await box.owner.workspace.process.blobs.get(entry.locator)).toString()).toBe(
-      'EDITED_OUTSIDE',
+    const published = await publishExternalFile(
+      box.owner,
+      task,
+      'turn',
+      target,
+      'write',
+      box.files,
     );
+    expect(published?.source).toBe(await realpath(target));
+    const entry = box.files.published[0]!;
+    expect(Buffer.from(entry.content).toString()).toBe('EDITED_OUTSIDE');
+    expect(entry).toMatchObject({
+      workspaceId: 'workspace',
+      sessionId: 'parent',
+      runId: 'turn',
+      sourcePath: await realpath(target),
+    });
     // 产物名保留足以认人的末几段，但不把用户主目录整条写进去。
     expect(entry.name).toBe('sdk/src/shape-cache.ts');
     expect(entry.name.startsWith('/')).toBe(false);
@@ -79,15 +93,16 @@ it('同一个文件只在正文里被提到时不认领，模型写一句链接�
     const task = taskOf({ project: box.root, cwd: box.root });
 
     await expect(
-      publishExternalFile(box.owner, task, 'turn', path.join(outside, 'secret.txt'), 'mention'),
+      publishExternalFile(
+        box.owner,
+        task,
+        'turn',
+        path.join(outside, 'secret.txt'),
+        'mention',
+        box.files,
+      ),
     ).rejects.toBeInstanceOf(ExternalFileOutOfScopeError);
-    // 缺省来源就是最严那一档。
-    await expect(
-      publishExternalFile(box.owner, task, 'turn', path.join(outside, 'secret.txt')),
-    ).rejects.toBeInstanceOf(ExternalFileOutOfScopeError);
-    expect(await artifactLibraryFor(box.owner.workspace).search({ sessionId: 'parent' })).toEqual(
-      [],
-    );
+    expect(box.files.published).toEqual([]);
   } finally {
     await box.close();
   }
@@ -116,10 +131,18 @@ it('未交出整台机器时，认领范围只到额外可访问目录为止，�
       'turn',
       path.join(granted, 'note.md'),
       'write',
+      box.files,
     );
     expect(published?.source).toBe(await realpath(path.join(granted, 'note.md')));
     await expect(
-      publishExternalFile(box.owner, task, 'turn', path.join(ungranted, 'note.md'), 'write'),
+      publishExternalFile(
+        box.owner,
+        task,
+        'turn',
+        path.join(ungranted, 'note.md'),
+        'write',
+        box.files,
+      ),
     ).rejects.toBeInstanceOf(ExternalFileOutOfScopeError);
   } finally {
     await box.close();
@@ -142,6 +165,7 @@ it('隔离执行时项目目录本身也在认领范围内，工作树与源仓�
       'turn',
       path.join(project, 'input.txt'),
       'write',
+      box.files,
     );
     expect(published?.source).toBe(await realpath(path.join(project, 'input.txt')));
   } finally {
@@ -164,4 +188,17 @@ it('预览没生成时那句话不含异常前缀与内部判据，且说得出�
   const failure = externalFileNoticeOf('/tmp/a/b.ts', new Error('ENOENT: no such file'));
   expect(failure.includes('Error:')).toBe(false);
   expect(failure.includes('ENOENT')).toBe(true);
+});
+
+it('资料库这一侧够不着时，提示说得出是哪个文件、为什么、下一步做什么', () => {
+  const message = externalFileNoticeOf(
+    '/tmp/whatever/report.md',
+    new ExternalFileLibraryUnavailableError(),
+  );
+  expect(message.includes('report.md')).toBe(true);
+  expect(message.includes('Error')).toBe(false);
+  expect(
+    message.split(/[：。]/u).filter((part) => part.trim() !== '').length,
+  ).toBeGreaterThanOrEqual(3);
+  expect(message).not.toBe(externalFileNoticeOf('/tmp/whatever/report.md', new Error('x')));
 });

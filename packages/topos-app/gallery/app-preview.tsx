@@ -6,6 +6,7 @@ import {
   applyFrame,
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
+import { PUBLISHED_FRAME_TYPE } from '@/shared/lib/artifact-frames.js';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { type LaunchpadAsset } from '@/features/launchpad/model/launchpad-asset.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
@@ -63,6 +64,15 @@ function frame(seq: number, event: Record<string, unknown>): ServerFrame {
   return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
 }
 
+/** 资料库插件的发布帧（命名空间事件，解码后落在逃生舱里）。 */
+function published(artifact: Record<string, unknown>): Record<string, unknown> {
+  return {
+    type: '$unknown',
+    unknownType: PUBLISHED_FRAME_TYPE,
+    payload: { type: PUBLISHED_FRAME_TYPE, artifact },
+  };
+}
+
 function transcript(): TranscriptState {
   const frames: readonly ServerFrame[] = [
     frame(1, {
@@ -109,22 +119,16 @@ function transcript(): TranscriptState {
      * 唯一带"右侧预览"入口的行。少了它们，输入坞与预览列的分栏、卡片右侧那枚
      * 图标的对齐、图片灯箱的工具条，在验收台上一个都看不见。
      */
-    frame(9, {
-      type: 'artifact.published',
-      artifact: {
+    frame(
+      9,
+      published({
         id: 'p1',
         name: '2026-第三季度经营复盘与下一阶段行动方案.pptx',
         bytes: 2_416_000,
-      },
-    }),
-    frame(10, {
-      type: 'artifact.published',
-      artifact: { id: 'p2', name: '项目交付验收记录.pdf', bytes: 842_000 },
-    }),
-    frame(11, {
-      type: 'artifact.published',
-      artifact: { id: 'p3', name: '界面验收截图.png', bytes: 23_456 },
-    }),
+      }),
+    ),
+    frame(10, published({ id: 'p2', name: '项目交付验收记录.pdf', bytes: 842_000 })),
+    frame(11, published({ id: 'p3', name: '界面验收截图.png', bytes: 23_456 })),
     frame(12, {
       type: 'tool.started',
       callId: 'inspect-1',

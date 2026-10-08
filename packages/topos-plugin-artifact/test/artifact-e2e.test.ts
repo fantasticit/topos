@@ -15,6 +15,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_OUTPUT_DIRNAME, artifactPublishedEvent, exportArtifact } from '@/artifact';
+import { artifactFrameOf } from '@/artifact/view';
 import { artifactLibraryFor } from '@/runtime';
 
 import { wiring } from './support/wiring';
@@ -178,7 +179,12 @@ describe('产物端到端', () => {
     const wire = JSON.stringify(events);
     expect(/[a-z][a-z0-9+.-]*:\/\//i.test(wire)).toBe(false);
     // 定位符在，且每一个都是不透明的定长十六进制串。
-    expect(events.every((event) => /^[0-9a-f]{64}$/.test(event.artifact.locator))).toBe(true);
+    expect(
+      events.every((event) => {
+        const frame = artifactFrameOf(event);
+        return frame?.kind === 'published' && /^[0-9a-f]{64}$/.test(frame.artifact.locator);
+      }),
+    ).toBe(true);
   });
 
   it('把产出的东西导出到工作区之外要审批，拒绝则工作区外一个文件都不多', async () => {

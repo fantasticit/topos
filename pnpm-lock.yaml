@@ -253,9 +253,6 @@ importers:
       '@topos/experts':
         specifier: workspace:*
         version: link:../topos-experts
-      '@topos/plugin-artifact':
-        specifier: workspace:*
-        version: link:../topos-plugin-artifact
       '@topos/plugin-contract':
         specifier: workspace:*
         version: link:../topos-plugin-contract
@@ -705,9 +702,6 @@ importers:
       '@topos/experts':
         specifier: workspace:*
         version: link:../topos-experts
-      '@topos/plugin-artifact':
-        specifier: workspace:*
-        version: link:../topos-plugin-artifact
       '@topos/plugin-contract':
         specifier: workspace:*
         version: link:../topos-plugin-contract
@@ -938,6 +932,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-contract':
+        specifier: workspace:*
+        version: link:../topos-plugin-contract
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api

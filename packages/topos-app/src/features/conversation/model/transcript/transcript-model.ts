@@ -19,6 +19,7 @@ import {
 import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
 import { clampOutput } from './tool-output.js';
 import { toolInputFieldsOf } from './tool-input.js';
+import { fileFrameOf } from '../../../../shared/lib/artifact-frames.js';
 import { applyForeign } from './transcript-foreign.js';
 import { absorbedToolOf } from './transcript-namespaced.js';
 import { applyMember } from './transcript-member.js';
@@ -248,6 +249,13 @@ function applyEvent(
    * 它们，解码器一律收进 `$unknown`。落到下面的兜底分支的话，正文为空、随即被
    * `rowHasSurface` 滤掉——那正是"装了插件屏幕上什么都没有"的全部原因。
    */
+  const fileFrame = fileFrameOf(event);
+  if (fileFrame?.kind === 'superseded') {
+    return applySuperseded(state, seq, seen, fileFrame);
+  }
+  if (fileFrame?.kind === 'published') {
+    return applyArtifact(state, seq, seen, { artifact: fileFrame.file }, runId);
+  }
   if (event.type === UNKNOWN_EVENT_TYPE) {
     return applyForeign(state, seq, seen, event, runId);
   }
@@ -259,34 +267,6 @@ function applyEvent(
   }
   if (event.type === 'work.focus') {
     return applyWorkFocus(state, seq, seen, event);
-  }
-  if (event.type === 'artifact.superseded') {
-    /*
-     * **两行都要改，不是一行。**
-     *
-     * 被顶替的那一行标成旧版（`status`），顶替它的那一行记下它顶替了谁
-     * （`supersedes`）——后者决定折叠行上写「新增」还是「修改」，也是内嵌卡片能给出
-     * 「改前 / 改后」两版的唯一依据。少了它，一次内容替换在屏幕上与凭空多出一个文件
-     * 长得一模一样。
-     *
-     * 顺序上站得住：发布帧先于顶替帧落库（`external-presentation.ts` 的 `files()`
-     * 就是这么写的），所以这一刻两行都已在场。
-     */
-    return {
-      rows: state.rows.map((row) => {
-        if (row.id === `artifact-${String(event.id)}`) {
-          return { ...row, status: 'superseded' };
-        }
-        return row.id === `artifact-${String(event.by)}`
-          ? { ...row, supersedes: String(event.id) }
-          : row;
-      }),
-      lastSeq: seq,
-      seen,
-    };
-  }
-  if (event.type === 'artifact.published') {
-    return applyArtifact(state, seq, seen, event, runId);
   }
   /*
    * 这两支之后都要撤掉先前替这一项站着的任务行——**「一件事一张卡」横跨两个投影**，
@@ -552,6 +532,37 @@ function upsertTool(
   return { rows, lastSeq: seq, seen };
 }
 
+function applySuperseded(
+  state: TranscriptState,
+  seq: number,
+  seen: ReadonlySet<string>,
+  event: { readonly id: string; readonly by: string },
+): TranscriptState {
+  /*
+   * **两行都要改，不是一行。**
+   *
+   * 被顶替的那一行标成旧版（`status`），顶替它的那一行记下它顶替了谁
+   * （`supersedes`）——后者决定折叠行上写「新增」还是「修改」，也是内嵌卡片能给出
+   * 「改前 / 改后」两版的唯一依据。少了它，一次内容替换在屏幕上与凭空多出一个文件
+   * 长得一模一样。
+   *
+   * 顺序上站得住：发布帧先于顶替帧落库（`external-presentation.ts` 的 `files()`
+   * 就是这么写的），所以这一刻两行都已在场。
+   */
+  return {
+    rows: state.rows.map((row) => {
+      if (row.id === `artifact-${String(event.id)}`) {
+        return { ...row, status: 'superseded' };
+      }
+      return row.id === `artifact-${String(event.by)}`
+        ? { ...row, supersedes: String(event.id) }
+        : row;
+    }),
+    lastSeq: seq,
+    seen,
+  };
+}
+
 /**
  * 一件产物落成转录里的一行。**位置即归属**：它出现在产出它的那一轮里。
  *
@@ -559,7 +570,7 @@ function upsertTool(
  * 整批挂到最后一个助手块上——那按定义就是"永远跟着最新一轮"，用户看到的是上一轮的
  * 文件在这一轮又出现一遍。
  *
- * 行标识取产物标识：**同一件只一行**。重连重放会把同一条 `artifact.published` 再送
+ * 行标识取产物标识：**同一件只一行**。重连重放会把同一条发布帧再送
  * 一遍，而按 `seq` 去重挡不住它（重放帧走的是另一个 `runId`）。
  */
 function applyArtifact(

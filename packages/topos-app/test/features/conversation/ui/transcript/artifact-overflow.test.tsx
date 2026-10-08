@@ -23,6 +23,7 @@ import { TURN_ARTIFACT_LIMIT } from '@/features/conversation/model/transcript/tr
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { publishedFileFrame, supersededFileFrame } from '@/../test/fixtures/file-frames';
 
 afterEach(cleanup);
 
@@ -31,9 +32,9 @@ function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): Serve
 }
 
 function artifactFrame(seq: number, index: number): ServerFrame {
-  return frame(seq, {
-    type: 'artifact.published',
-    artifact: {
+  return frame(
+    seq,
+    publishedFileFrame({
       id: `a${String(index)}`,
       name: `pkg/node_modules/dep-${String(index)}/index.js`,
       kind: 'other',
@@ -44,8 +45,8 @@ function artifactFrame(seq: number, index: number): ServerFrame {
       labels: [],
       origin: { runId: 'r1' },
       locator: `blob://a${String(index)}`,
-    },
-  });
+    }),
+  );
 }
 
 /** 一轮里灌进 `count` 件产物，正文在最前面。 */
@@ -400,7 +401,7 @@ describe('一轮的产物列表有上限', () => {
 
 it('被替代版本不会从滞后的资料库列表重新补回卡片', () => {
   let state = floodedTurn(2);
-  state = applyFrame(state, frame(9, { type: 'artifact.superseded', id: 'a0', by: 'a1' }));
+  state = applyFrame(state, frame(9, supersededFileFrame('a0', 'a1')));
   const library = [
     {
       id: 'a0',

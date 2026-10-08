@@ -81,6 +81,36 @@ describe('外部 Agent 插件生命周期', () => {
     expect(unpublish).toHaveBeenCalledTimes(1);
   });
 
+  it('入库端口由本代的插件间调用端口构造，同一份交给组合根与宿主门面', async () => {
+    const call = vi.fn(async () => ({ name: 'a.md', content: '' }));
+    const open = vi.fn(() => ({}) as never);
+    const createHostFacade = vi.fn((_runtime: unknown, files: unknown) => ({ files }) as never);
+    const lifecycle = createExternalPluginLifecycle({
+      createOwnedRuntime: () => ({ ready: Promise.resolve(), close: vi.fn() }) as never,
+      createHostFacade,
+    });
+    const owner = scope('user', 'local');
+    await lifecycle.contribution.openUser?.({
+      ...context('user', owner, undefined, {
+        'external-agent.runtime': { open, publish: vi.fn(() => vi.fn()) },
+      }),
+      peers: { call } as never,
+    });
+
+    const files = (
+      open.mock.calls[0] as unknown as [
+        { files: { fetchReference(input: Record<string, unknown>): Promise<unknown> } },
+      ]
+    )[0].files;
+    expect(createHostFacade.mock.calls[0]?.[1]).toBe(files);
+    await files.fetchReference({ workspaceId: 'w', id: 'a', maxBytes: 1 });
+    expect(call).toHaveBeenCalledWith('@topos/plugin-artifact', 'library.fetch-reference', {
+      workspaceId: 'w',
+      id: 'a',
+      maxBytes: 1,
+    });
+  });
+
   it('run lease 与 workspace/session 关闭只作用于 owner runtime 的对应作用域', async () => {
     const quiesce = vi.fn();
     const closeSession = vi.fn();

@@ -21,8 +21,11 @@ import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 
-import { artifactControlRequest, withArtifactHost } from './artifact-control-fixture.js';
-import { publishFromSession } from './support.js';
+import {
+  artifactControlRequest,
+  withArtifactHost,
+  publishFromSession,
+} from '../../fixtures/artifact-host.js';
 
 /** 照客户端真正走的那条路问一次。 */
 async function searchAll(

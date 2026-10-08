@@ -2,6 +2,7 @@ import type { SessionContext } from '@topos/core';
 import { materializePluginExternalInput } from '@topos/plugin-runtime';
 import type { ToposHost } from './host.js';
 import type { QueuedInput } from './types.js';
+import { externalRuntimeIfOpen } from './external-agent-runtime.js';
 import { externalFileReferences } from './external-file-references.js';
 
 export interface ExternalInputReferences {
@@ -33,7 +34,12 @@ export async function prepareExternalInputReferences(
     previous.workspaceId === owner.workspace.workspaceId &&
     previous.sourceText === sourceText
       ? previous.deliveredText
-      : await externalFileReferences(owner, transformed, userId);
+      : await externalFileReferences(
+          owner,
+          transformed,
+          userId,
+          externalRuntimeIfOpen(host)?.files,
+        );
   return {
     deliveredText,
     snapshot: {

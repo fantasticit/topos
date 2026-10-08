@@ -1,9 +1,8 @@
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { artifactLibraryFor, artifactPublishedEvent } from '@topos/plugin-artifact';
 import type { AgentEvent } from '@topos/core/protocol';
 import type { SessionContext } from '@topos/core';
-import type { ExternalTask } from '@topos/plugin-external-agent';
+import type { ExternalFileLibrary, ExternalTask } from '@topos/plugin-external-agent';
 import { ExternalFileOutOfScopeError, ExternalFileTooLargeError } from './external-file-notice.js';
 import {
   claimNameOf,
@@ -22,15 +21,22 @@ const PREVIEW_LIMIT = PREVIEW_LIMIT_MIB * 1024 * 1024;
  * `external-file-scope.ts`，为什么必须这样改在
  * `openspec/changes/topos-external-agent/diagnosis-file-echo.md`。
  *
- * `provenance` **缺省最严**（`mention`）：模型正文里提到的路径永远只在授权目录内认领。
+ * `provenance` 由调用方显式给出（展示层缺省最严的 `mention`）：模型正文里提到的路径
+ * 永远只在授权目录内认领。
+ *
+ * **入库不在这里**：认领过的字节交给插件交来的入库端口（经插件间调用到资料库插件），
+ * 同源去重与版本链由对方负责；资料库插件缺席时以可识别的不可用错误失败。
  */
 export async function publishExternalFile(
   owner: SessionContext,
   task: ExternalTask,
   instructionId: string,
   file: string,
-  provenance: ExternalFileProvenance = 'mention',
-): Promise<{ source: string; id: string; event: AgentEvent; supersedes?: string } | undefined> {
+  provenance: ExternalFileProvenance,
+  files: ExternalFileLibrary,
+): Promise<
+  { source: string; id: string; frames: readonly AgentEvent[]; supersedes?: string } | undefined
+> {
   const scope = await externalFileScopeOf(task);
   const target = await realpath(path.resolve(scope.base, file));
   if (!claimableFile(scope, target, provenance)) {
@@ -48,42 +54,20 @@ export async function publishExternalFile(
   if (content.length > PREVIEW_LIMIT) {
     throw new ExternalFileTooLargeError(target, PREVIEW_LIMIT_MIB);
   }
-  const library = artifactLibraryFor(owner.workspace);
-  const previous = (await library.search({ sessionId: task.ownerSessionId })).find(
-    (entry) => entry.artifact.origin.sourcePath === target && entry.status !== 'cleaned',
-  );
-  if (
-    previous &&
-    previous.artifact.origin.runId === instructionId &&
-    previous.artifact.bytes === content.length
-  ) {
-    const stored = await owner.workspace.process.blobs.get(previous.artifact.locator);
-    if (Buffer.from(stored).equals(content)) {
-      return {
-        source: target,
-        id: previous.artifact.id,
-        event: artifactPublishedEvent(previous.artifact),
-        ...(previous.artifact.supersedes ? { supersedes: previous.artifact.supersedes } : {}),
-      };
-    }
-  }
-  const artifact = await library.publish({
+  // 同源去重与版本链归资料库插件：宿主只交出认领过的字节。
+  const published = await files.publish({
+    workspaceId: owner.workspace.workspaceId,
+    sessionId: task.ownerSessionId,
+    runId: instructionId,
     name: relative,
+    sourcePath: target,
     content,
-    origin: {
-      sessionId: task.ownerSessionId,
-      runId: instructionId,
-      via: 'publish',
-      sourcePath: target,
-      tool: 'external_agent',
-      ...(task.current?.workId ? { workItemId: task.current.workId } : {}),
-    },
-    ...(previous ? { supersedes: previous.artifact.id } : {}),
+    ...(task.current?.workId ? { workItemId: task.current.workId } : {}),
   });
   return {
     source: target,
-    id: artifact.id,
-    event: artifactPublishedEvent(artifact),
-    ...(artifact.supersedes ? { supersedes: artifact.supersedes } : {}),
+    id: published.id,
+    frames: published.frames,
+    ...(published.supersedes === undefined ? {} : { supersedes: published.supersedes }),
   };
 }

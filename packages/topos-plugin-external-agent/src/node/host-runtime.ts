@@ -4,6 +4,7 @@ import type { ProcessContext, WorkspaceContext } from '@topos/core';
 import type { DuplexProcess, ProcessLaunch, ProcessSupervisor } from '@topos/plugin-node-api';
 
 import { createExternalAdapters } from '../adapters.js';
+import { createExternalFileLibrary, type ExternalFileLibrary } from '../file-library.js';
 import { readExternalConfig } from '../config.js';
 import { createConversationSubmitter } from '../conversation.js';
 import { createDirectSubmitter } from '../direct.js';
@@ -180,8 +181,13 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
 export type ExternalOwnedRuntime = ReturnType<typeof createExternalOwnedRuntime>;
 
 /** Host 只拿用例级端口；领域 manager、adapter 与资源关闭权留在插件生命周期内。 */
-export function createExternalHostFacade(runtime: ExternalOwnedRuntime) {
+export function createExternalHostFacade(
+  runtime: ExternalOwnedRuntime,
+  files: ExternalFileLibrary = createExternalFileLibrary(undefined),
+) {
   return Object.freeze({
+    /** 文件入库端口（经插件间调用到资料库插件）；宿主准备外部输入引用时同样走它。 */
+    files,
     get ready() {
       return runtime.ready;
     },

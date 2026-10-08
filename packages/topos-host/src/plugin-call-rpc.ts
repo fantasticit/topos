@@ -229,8 +229,11 @@ function controlContextOf(
   });
 }
 
-/** 插件间调用的目标侧执行：只接受标准 control，user 作用域必须与选定目标同代。 */
-async function invokePeerControl(
+/**
+ * 插件间调用的目标侧执行：只接受标准 control，user 作用域必须与选定目标同代。
+ * control 上下文与生命周期上下文（`plugin-data-scopes.ts`）签发的端口共用这一份。
+ */
+export async function invokePeerControl(
   host: ToposHost,
   record: OwnedPluginContribution,
   method: string,

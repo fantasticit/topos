@@ -20,6 +20,7 @@ import { ToposHost } from '@test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { createExternalPresentation, presentationIo } from '@/external-presentation.js';
 import { EXTERNAL_FILE_NOTICE_CODE } from '@/external-file-notice.js';
+import { memoryFileLibrary } from './external-file-library-fixture.js';
 
 async function fixture(name: string) {
   const home = await mkdtemp(path.join(os.tmpdir(), `topos-${name}-`));
@@ -74,6 +75,7 @@ it('授权目录之外的同一个文件，跨轮只播报一次', async () => {
     const io = presentationIo({
       openSession: async () => box.owner,
       emit: (_task, event) => seen.push(event),
+      files: memoryFileLibrary(),
     });
     const task = taskOf(box.root);
 
@@ -104,6 +106,7 @@ it('组合根在轮次完成时回收可重试文件提示状态', async () => {
     const presentation = createExternalPresentation({
       openSession: async () => box.owner,
       emit: (_task, event) => seen.push(event),
+      files: memoryFileLibrary(),
     });
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -140,6 +143,7 @@ it('超限的文件被裁小后又写大，重新播报而不是永久沉默', a
     const io = presentationIo({
       openSession: async () => box.owner,
       emit: (_task, event) => seen.push(event),
+      files: memoryFileLibrary(),
     });
     const task = taskOf(box.root);
 
@@ -183,6 +187,7 @@ it('同一个越界文件先写后提及，跨三轮仍然只说一次', async (
     const io = presentationIo({
       openSession: async () => box.owner,
       emit: (_task, event) => seen.push(event),
+      files: memoryFileLibrary(),
     });
     const task = taskOf(box.root);
 
@@ -222,6 +227,7 @@ it('同叶子名不同目录的三个文件，三条通知彼此可区分', asyn
     const io = presentationIo({
       openSession: async () => box.owner,
       emit: (_task, event) => seen.push(event),
+      files: memoryFileLibrary(),
     });
 
     await io.files(taskOf(box.root), 'turn-1', targets);

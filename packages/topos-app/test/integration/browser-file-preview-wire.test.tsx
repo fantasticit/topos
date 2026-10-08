@@ -9,6 +9,7 @@ import {
   emptyTranscript,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { createFakeHost } from '../fake-host.js';
+import { publishedFileFrame } from '@/../test/fixtures/file-frames';
 
 afterEach(cleanup);
 
@@ -19,21 +20,18 @@ it('网页推来后打开文件会切到文件预览，并保留浏览器地址'
     seq: 1,
     ts: 1,
     kind: 'event',
-    event: {
-      type: 'artifact.published',
-      artifact: {
-        id: 'a1',
-        name: 'src/answer.ts',
-        kind: 'code',
-        mediaType: 'text/plain',
-        bytes: 18,
-        digest: 'sha256-a1',
-        createdAt: 1,
-        labels: [],
-        origin: { runId: 'r1' },
-        locator: 'blob://a1',
-      },
-    },
+    event: publishedFileFrame({
+      id: 'a1',
+      name: 'src/answer.ts',
+      kind: 'code',
+      mediaType: 'text/plain',
+      bytes: 18,
+      digest: 'sha256-a1',
+      createdAt: 1,
+      labels: [],
+      origin: { runId: 'r1' },
+      locator: 'blob://a1',
+    }),
   } as never);
   const host = createFakeHost();
   render(

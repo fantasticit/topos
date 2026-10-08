@@ -5,22 +5,20 @@ import {
   emptyTranscript,
   surfaceRows,
 } from '@/features/conversation/model/transcript/transcript-model.js';
+import { publishedFileFrame, supersededFileFrame } from '@/../test/fixtures/file-frames';
 function published(id: string): AgentEvent {
-  return {
-    type: 'artifact.published',
-    artifact: {
-      id,
-      name: 'index.html',
-      kind: 'code',
-      mediaType: 'text/html',
-      bytes: 1,
-      digest: id,
-      createdAt: 1,
-      labels: [],
-      origin: { runId: 'turn' },
-      locator: id,
-    },
-  };
+  return publishedFileFrame({
+    id,
+    name: 'index.html',
+    kind: 'code',
+    mediaType: 'text/html',
+    bytes: 1,
+    digest: id,
+    createdAt: 1,
+    labels: [],
+    origin: { runId: 'turn' },
+    locator: id,
+  });
 }
 it('版本替代隐藏旧卡片，重放旧发布不能复活，同名独立文件仍保留', () => {
   const journal = createServerJournal({ runId: 'turn' });
@@ -28,7 +26,7 @@ it('版本替代隐藏旧卡片，重放旧发布不能复活，同名独立文�
   for (const event of [
     published('old'),
     published('new'),
-    { type: 'artifact.superseded', id: 'old', by: 'new' } as AgentEvent,
+    supersededFileFrame('old', 'new') as AgentEvent,
     published('old'),
     published('independent'),
   ]) {

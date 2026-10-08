@@ -1,12 +1,12 @@
-import { artifactSupersededEvent } from '@topos/plugin-artifact';
 import type { SessionContext } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import {
   createExternalPresentation as createOwnedPresentation,
   presentationRunId,
+  restoreExternalFileVersions,
+  type ExternalFileLibrary,
   type ExternalTask,
 } from '@topos/plugin-external-agent';
-import { restoreExternalFileVersions } from './external-file-versions.js';
 import {
   EXTERNAL_FILE_NOTICE_CODE,
   createFileNoticeGate,
@@ -18,9 +18,11 @@ import type { ExternalFileProvenance } from './external-file-scope.js';
 interface Options {
   readonly openSession: (workspaceId: string, sessionId: string) => Promise<SessionContext>;
   readonly emit: (task: ExternalTask, event: AgentEvent) => void;
+  /** 插件交来的入库端口：入库与版本链经插件间调用归资料库插件，宿主不认识它。 */
+  readonly files: ExternalFileLibrary;
 }
 
-/** Host 只具体化会话、文件发布、artifact supersede 与实时帧端口。 */
+/** Host 只具体化会话、文件读取与实时帧端口；入库经插件交来的端口。 */
 export function createExternalPresentation(options: Options) {
   const io = presentationIo(options);
   const presentation = createOwnedPresentation({
@@ -32,13 +34,13 @@ export function createExternalPresentation(options: Options) {
   return {
     ...presentation,
     restoreVersions: (task: ExternalTask) =>
-      restoreExternalFileVersions(task, options.openSession, io.record),
+      restoreExternalFileVersions(task, options.openSession, io.record, options.files),
   };
 }
 
 /** Host 文件 I/O 适配器；TaskEvent 的解释与轮次状态均由插件拥有。 */
 export function presentationIo(options: Options) {
-  async function record(task: ExternalTask, events: readonly AgentEvent[]) {
+  async function record(task: ExternalTask, events: readonly AgentEvent[], instructionId?: string) {
     if (events.length === 0) {
       return;
     }
@@ -50,7 +52,7 @@ export function presentationIo(options: Options) {
         at: Date.now(),
         payload: {
           taskId: task.id,
-          instructionId: task.current?.id ?? presentationRunId(event),
+          instructionId: instructionId ?? task.current?.id ?? presentationRunId(event),
           event,
         },
       })),
@@ -71,17 +73,20 @@ export function presentationIo(options: Options) {
     const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
     for (const file of new Set(paths)) {
       try {
-        const published = await publishExternalFile(owner, task, instruction, file, provenance);
+        const published = await publishExternalFile(
+          owner,
+          task,
+          instruction,
+          file,
+          provenance,
+          options.files,
+        );
         if (published === undefined) {
           continue;
         }
         notices.forgetFile(task.id, published.source, provenance);
-        await record(task, [
-          published.event,
-          ...(published.supersedes
-            ? [artifactSupersededEvent(published.supersedes, published.id)]
-            : []),
-        ]);
+        // 帧由资料库插件造好随入库结果返回；归属显式记为这一轮，不从帧里猜。
+        await record(task, published.frames, instruction);
       } catch (error) {
         succeeded = false;
         if (!notices.shouldWarn(task.id, instruction, file, error, provenance)) {
