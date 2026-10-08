@@ -254,6 +254,17 @@ SHALL 与现状截图视觉等价，由各 owner 切片自行对照。
 
 ![S-APP-06 会话检视分区槽（暗）](../../assets/ux-inspector-slots-v1-dark.png)
 
+条目标记与活动摘要（U6 `mark` / U7 `activity`）基线为 `S-APP-07` 与 `S-APP-08`（全板
+`assets/ux-activity-mark-v1-{light,dark}.png`，逐屏 `assets/ux-activity-mark-v1-{mark,mark-degrade,activity,activity-degrade,activity-stack,motion}-{light,dark}.png`，
+窄窗口 `assets/ux-activity-mark-v1-narrow-{light,dark}.png`；现状对照 `assets/ux-activity-mark-v1-baseline-*.png`），状态为
+“UX 初稿 v1 / 2026-10-08 / 初稿”，可编辑源为 `assets/activity-mark-v1.html`，交互约定、建议闭集与未决问题见 design §23.9。
+它 SHALL 约束描述符条目标记的闭集取值与视觉、活动面板对带 `activity` 描述符的通用投影，以及插件停用、未知取值、
+多插件并存、长文本与无障碍下的表现；Work / Subagent / Team 现有卡片与活动行 SHALL 与现状截图视觉等价。
+
+![S-APP-07a/b 条目标记闭集与迁移后清单卡（亮）](../../assets/ux-activity-mark-v1-mark-light.png)
+
+![S-APP-08a 迁移后活动面板与字段来源（暗）](../../assets/ux-activity-mark-v1-activity-dark.png)
+
 #### Scenario: 尚无 UX 初稿
 
 - **GIVEN** 界面实现任务准备开始
@@ -279,6 +290,16 @@ SHALL 与现状截图视觉等价，由各 owner 切片自行对照。
 - **AND** 停用插件的分区 SHALL 被移除，页签底部 SHALL 以一行说明并给出「管理插件」，不执行插件代码
 - **AND** 仍有分区未答复时 SHALL NOT 显示「当前会话尚无可监控内容。」
 - **AND** 亮色、暗色、1440px、390px、键盘焦点与减少动态效果 SHALL 分别对照验证
+
+#### Scenario: 条目标记与活动摘要的新增可见态
+
+- **GIVEN** `S-APP-07` 与 `S-APP-08` 已先于 `mark` / `activity` 界面代码提交
+- **WHEN** 两个插件各上报带 `activity` 的键控描述符，其中一个随后停用，且某条目的 `mark` 不在闭集内
+- **THEN** 标记的图形、色调与读屏名 SHALL 只由闭集取值决定，插件 SHALL NOT 能指定标记或状态徽章的颜色
+- **AND** 闭集外的 `mark` SHALL 按缺席处理：标记位留空、状态字照常显示，SHALL NOT 落到任何缺省图形
+- **AND** 活动行 SHALL 按各 (owner, key) 首帧先后平铺排列、原位替换，单个插件超出上限时 SHALL 以一行文字说明省略的数量
+- **AND** 停用插件的活动行 SHALL 被移除并在本次打开期间以一行说明给出「管理插件」；转录中的卡片 SHALL 保留且停止旋转
+- **AND** 亮色、暗色、1440px、390px、键盘焦点、长文本与减少动态效果 SHALL 分别对照验证
 
 #### Scenario: 消息通道 surface 行为等价迁移
 
