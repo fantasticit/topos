@@ -1,11 +1,13 @@
 /**
  * 设置弹窗「记忆」那一格由本插件声明（C2-7，design §23.11 方案 A）：清单那一行、vite 的页面入口、
- * iframe 里握手用的界面 id 三处必须对得上——任何一处漂了，那一格要么不出现，要么点进去连不上。
+ * iframe 里握手用的界面 id 与运行时注册的贡献四处必须对得上——任何一处漂了，那一格要么不出现，要么点进去连不上。
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
+
+import { MEMORY_SETTINGS_SURFACE } from '@/settings-surface.js';
 
 interface SurfaceRow {
   readonly id: string;
@@ -52,6 +54,7 @@ describe('记忆设置界面的清单声明', () => {
     const html = await readFile(path.join(process.cwd(), 'surface/index.html'), 'utf8');
 
     expect(standalone).toContain(`connectPluginSurface('${row?.id ?? ''}')`);
+    expect(MEMORY_SETTINGS_SURFACE.id).toBe(row?.id);
     expect(html).toContain('src="../src/surface/standalone.tsx"');
   });
 });

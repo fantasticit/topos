@@ -29,6 +29,7 @@ describe('记忆插件入口', () => {
       ['control', 'memory.proposals.reject'],
       ['control', 'memory.settings.get'],
       ['control', 'memory.settings.update'],
+      ['surface', 'memory-settings'],
     ]);
     const context = register.mock.calls.find(
       (call) => call[0] === 'event' && call[1] === 'plugin.p_QHRvcG9zL3BsdWdpbi1tZW1vcnk.context',

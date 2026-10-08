@@ -15,6 +15,7 @@ import { WORK_EXECUTOR_SLOT } from '@topos/plugin-work';
 import { memoryProposalWorkExecutorProvider } from './proposal-work-provider.js';
 import { MEMORY_CONTROL_METHODS, memoryControl } from './node/control.js';
 import { createMemoryProposalOwner } from './proposal-owner.js';
+import { MEMORY_SETTINGS_SURFACE } from './settings-surface.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -45,6 +46,15 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of MEMORY_CONTROL_METHODS) {
       registrar.register('control', method, memoryControl);
     }
+    registrar.register(
+      'surface',
+      MEMORY_SETTINGS_SURFACE.id,
+      Object.freeze({
+        definition: MEMORY_SETTINGS_SURFACE,
+        entry: './surface/standalone.js',
+        export: 'mount',
+      }),
+    );
   },
 });
 
