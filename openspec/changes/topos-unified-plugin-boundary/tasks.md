@@ -859,6 +859,17 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 10.6 S1 模型绑定密钥隔离：删除共享 legacy `resolve` 与差集判定，image-understanding 改
       owner-bound（0.5–1 亿）。
 - [ ] 10.7 G 共享通用原语前置片（合并设计见 `diagnostics/hardcut-g-shared-primitives.md`，3–5 亿）。
+  - [x] G3 运行期生命周期与跨插件调用（U8/U9/U10，分支 `feat/plugin-hardcut-control-drain`）：
+        plugin-runtime `PluginInvocationLedger` 挂 `registry.onDrain`，Host `plugin.call` 与 CLI 插件顶层命令
+        经同一账本（排空先 abort 再等结束、不设第二个定时器、排空后 begin 拒绝、迟到兑现报
+        `PLUGIN_CONTROL_OUTCOME_UNKNOWN`）；Host 后台服务按 `id@version#generation/contributionId` 建槽、
+        串行 reconcile 现读注册表、revision 三重比对、迟到实例关闭不安装；`PluginControlContext.peers`
+        插件间 control 调用以调用方 `capability.dependencies` + 目标 `declares.controls` 声明式授权，未声明
+        fail-closed，经目标侧账本。Wire：External Agent 档案检查后台服务经真实 Host 停用/启用两轮；插件间
+        调用以 acceptance 合成依赖对穿真实 Host。另修 External 启动失败时清理错误覆盖原错误（AggregateError）。
+        变异：U8 删 abort/删 await settled/删 begin 状态检查各红 2/2/1 条；U9 去 revision 比对/改回快照/去三重比对/
+        drain 不等待各红 1/1/2/2 条；U10 放过未声明目标/已换代调用方/未声明方法/目标排空不中止各红 2/1/1/1 条；
+        清理错误覆盖原错误红 1 条；均逐字节还原。
 - [ ] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
@@ -878,5 +889,9 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级
   说出来的出口，随 `kernel-plugins.ts` 删除；新轨 `plugin-runtime/src/activation.ts` 的守卫降级是静默的。
   bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。
+- **插件间 control 调用 CLI 未接**（G3 引入）：CLI 没有任何 control 平台上下文，`PluginCliCommandContext`
+  不签发 `peers`；生产首消费者 C3a 若需 CLI 侧调用，由 C3a 自带 CLI 的 control 上下文时一并接上。
+- **后台服务启用集合仍由 Host 外部推送**（G3）：`setEnabledPluginIds` 的 `runnable` 集合与 registry
+  的 active 状态双轨并存，D1 把启用判定迁入 plugin-runtime 时收成一处。
 - **plugin-runtime 的 installed 管线无生产调用者**（A1 删掉两个 `installedRoot` 入口之后）：staging /
   discovery / lifecycle / native policy 的 installed 分支留待 A4 删除。
