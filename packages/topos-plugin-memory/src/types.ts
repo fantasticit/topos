@@ -25,21 +25,17 @@ export const MEMORY_SCOPES = ['run', 'session', 'workspace', 'user'] as const;
 export type MemoryScope = (typeof MEMORY_SCOPES)[number];
 
 /**
- * **本包在两个命名空间里共用的那一个标识。**
+ * 本包的运行时命名空间：装配配置口袋里的键（`MEMORY_CONFIG_KEY`）、投影槽名与模型绑定
+ * 槽键的前缀都用它。
  *
- * 它同时是：装配配置口袋里的键（`MEMORY_CONFIG_KEY`），以及扩展事件线上类型的前缀
- * （例如 `topos.memory.context`）。**必须是同一个字符串**——那本来就是「这一块能力」的
- * 名字，两个名字会让「这条事件是谁发的」与「这份配置是谁的」在两张表里各答一次，
- * 而两次迟早不一样，且不一样的那天没有任何一处会红。
- *
- * 住在 `types.ts` 是因为它必须是**叶子**：`display.ts` 在模块求值期就要用它算线上
- * 类型，而 `runtime.ts → display.ts` 已经是一条边——把它放在 `runtime.ts` 里再由
- * `display.ts` 引回去就成了环，那条环的失败形态是模块初始化期的 TDZ 报错。
- *
- * **与包名 `@topos/plugin-memory` 刻意不是同一个串**：那个是 npm 上的名字，用在提示词
- * 来源标识上（`MEMORY_PLUGIN_ID`）；这个是运行时命名空间。
+ * **会话事件与实时帧不再用它**：那两者走平台的插件命名空间 `plugin.<pluginKey>.*`，由
+ * `pluginEventType(MEMORY_PLUGIN_ID, …)` 生成（design §23.3）。住在 `types.ts` 是因为它必须是
+ * **叶子**：`display.ts` / `events.ts` 在模块求值期就要用到，放进 `runtime.ts` 会成环。
  */
 export const MEMORY_NAMESPACE = 'topos.memory';
+
+/** 插件身份（包名）。事件类型与提示词来源都从它派生；放在叶子模块里，免得事件模块引注册模块成环。 */
+export const MEMORY_PLUGIN_ID = '@topos/plugin-memory';
 
 /** 长期落盘的两级。其余两级随作用域消亡。 */
 export const PERSISTENT_MEMORY_SCOPES = [

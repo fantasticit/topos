@@ -58,7 +58,7 @@ describe('记忆快照的回放条目', () => {
     expect(entryOf(PAYLOAD)).toMatchObject({
       kind: 'presented',
       eventType: 'extension',
-      extType: 'topos.memory.context',
+      extType: 'plugin.p_QHRvcG9zL3BsdWdpbi1tZW1vcnk.context',
       display: {
         tag: '参考记忆',
         title: '本轮参考了 3 条记忆',

@@ -1,10 +1,19 @@
-import type { ExtensionEvent, Projection } from '@topos/core/extension';
+import type { ExtensionDisplay, ExtensionEvent, Projection } from '@topos/core/extension';
 import type { ReplayEntryContent } from '@topos/core/observability';
+import { pluginEventType } from '@topos/plugin-node-api';
 
-import { MEMORY_NAMESPACE, type MemoryScope, type MemorySource } from './types.js';
+import {
+  MEMORY_NAMESPACE,
+  MEMORY_PLUGIN_ID,
+  type MemoryScope,
+  type MemorySource,
+} from './types.js';
 
-/** 当前记忆功能唯一的模型可见事件。 */
-export const MEMORY_CONTEXT_EVENT = `${MEMORY_NAMESPACE}.context`;
+/**
+ * 当前记忆功能唯一的模型可见事件：插件命名空间类型 `plugin.<pluginKey>.context`，
+ * 由平台唯一出口生成（design §23.3，新事件一律走插件命名空间）。
+ */
+export const MEMORY_CONTEXT_EVENT = pluginEventType(MEMORY_PLUGIN_ID, 'context');
 /** 投影槽与插件配置命名空间同名，避免另造一份身份。 */
 export const MEMORY_CONTEXT_SLOT = MEMORY_NAMESPACE;
 
@@ -67,24 +76,34 @@ export type MemoryContextEvent = Omit<ExtensionEvent, 'extType' | 'payload'> & {
   readonly payload: MemoryContextPayload;
 };
 
-/** 构造一条可审计的上下文快照事件。 */
+/** 投影只搬运已记录正文；空正文通过空内容清除本插件的命名槽。 */
+export function projectMemoryContext(event: Pick<MemoryContextEvent, 'payload'>): Projection {
+  return slotProjectionOf(event.payload);
+}
+
+function slotProjectionOf(payload: MemoryContextPayload) {
+  return {
+    kind: 'slot' as const,
+    slot: MEMORY_CONTEXT_SLOT,
+    role: 'user' as const,
+    audience: { runId: payload.runId },
+    content: payload.text.length === 0 ? [] : [{ kind: 'text' as const, text: payload.text }],
+  };
+}
+
+/**
+ * 构造一条可审计的上下文快照事件，并**在写入时内联封存**模型投影与展示描述：owner 停用
+ * 或不在场时，模型历史与诊断回放都只读日志字节就能还原，不依赖在线投影器。两份封存都只由
+ * 载荷算出，与在线投影器、owner 回放条目逐字节同源。
+ */
 export function memoryContextEvent(payload: MemoryContextPayload, at?: number): MemoryContextEvent {
   return {
     type: 'extension',
     extType: MEMORY_CONTEXT_EVENT,
     payload,
+    modelProjection: { version: 1, kind: 'operation', operation: slotProjectionOf(payload) },
+    uiPresentation: { version: 1, kind: 'descriptor', descriptor: replayDisplayOf(payload) },
     ...(at === undefined ? {} : { at }),
-  };
-}
-
-/** 投影只搬运已记录正文；空正文通过空内容清除本插件的命名槽。 */
-export function projectMemoryContext(event: MemoryContextEvent): Projection {
-  return {
-    kind: 'slot',
-    slot: MEMORY_CONTEXT_SLOT,
-    role: 'user',
-    audience: { runId: event.payload.runId },
-    content: event.payload.text.length === 0 ? [] : [{ kind: 'text', text: event.payload.text }],
   };
 }
 
@@ -104,15 +123,19 @@ function replayTitleOf(payload: MemoryContextPayload): string {
  * `owner` 由平台按投影的注册者覆盖填写（插件自报不算），这里只占位。
  */
 export function memoryContextReplayEntry(event: MemoryContextEvent): ReplayEntryContent {
-  const blocks = event.payload.records.flatMap((record) => {
-    const text = record.text.trim();
-    return text === '' ? [] : [{ kind: 'text' as const, text, format: 'prose' as const }];
-  });
   return {
     kind: 'presented',
     eventType: 'extension',
     extType: MEMORY_CONTEXT_EVENT,
     owner: MEMORY_NAMESPACE,
-    display: { tag: MEMORY_REPLAY_TAG, title: replayTitleOf(event.payload), blocks },
+    display: replayDisplayOf(event.payload),
   };
+}
+
+function replayDisplayOf(payload: MemoryContextPayload): ExtensionDisplay {
+  const blocks = payload.records.flatMap((record) => {
+    const text = record.text.trim();
+    return text === '' ? [] : [{ kind: 'text' as const, text, format: 'prose' as const }];
+  });
+  return { tag: MEMORY_REPLAY_TAG, title: replayTitleOf(payload), blocks };
 }

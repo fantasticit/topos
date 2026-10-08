@@ -92,25 +92,35 @@ async function replayEntries(host: ToposHost, sessionId: string) {
   return resultOf(response).replay.runs[0]?.entries;
 }
 
-const FALLBACK_ENTRIES = [
+/**
+ * owner 在、撤销后、空 catalog 三态得到同一个条目：owner 在时由投影产出（owner 由平台按注册者
+ * 填写），不在时由事件写入期封存的描述还原（owner 取类型里的键）——不再降为「其他记录」。
+ */
+const PRESENTED_ENTRIES = [
   {
-    kind: 'other',
+    kind: 'presented',
     seq: 2,
     at: 102,
     eventType: 'extension',
     extType: MEMORY_CONTEXT_EVENT,
+    owner: pluginKeyOf('@topos/plugin-memory'),
+    display: {
+      tag: '参考记忆',
+      title: '本轮参考了 1 条记忆',
+      blocks: [{ kind: 'text', text: MEMORY_TEXT, format: 'prose' }],
+    },
   },
 ] as const;
 
 describe('Memory 会话事件回放归 owner', () => {
-  it('owner 活动时由 owner 产出 presented（标签「参考记忆」、owner 由平台填写），owner 缺席时降为通用条目', async () => {
+  it('owner 在、撤销后与空 catalog 三态都是同一个 presented：缺席时由封存描述还原', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-memory']));
     try {
       await withHost(
         async (host) => {
           await openWorkspace(host);
           await writeEvents(host, 'memory-empty');
-          expect(await replayEntries(host, 'memory-empty')).toEqual(FALLBACK_ENTRIES);
+          expect(await replayEntries(host, 'memory-empty')).toEqual(PRESENTED_ENTRIES);
         },
         { pluginCatalog: [] },
       );
@@ -120,27 +130,13 @@ describe('Memory 会话事件回放归 owner', () => {
           await openWorkspace(host);
           await writeEvents(host, 'memory-active');
           const entries = await replayEntries(host, 'memory-active');
-          expect(entries).toEqual([
-            {
-              kind: 'presented',
-              seq: 2,
-              at: 102,
-              eventType: 'extension',
-              extType: MEMORY_CONTEXT_EVENT,
-              owner: pluginKeyOf('@topos/plugin-memory'),
-              display: {
-                tag: '参考记忆',
-                title: '本轮参考了 1 条记忆',
-                blocks: [{ kind: 'text', text: MEMORY_TEXT, format: 'prose' }],
-              },
-            },
-          ]);
+          expect(entries).toEqual(PRESENTED_ENTRIES);
           expect(JSON.stringify(entries?.[0])).not.toMatch(
             /private-|query|runId|turnId|revision|scope|recall|source|reasons|budget|retrieval/,
           );
 
           await plugins.host.revoke();
-          expect(await replayEntries(host, 'memory-active')).toEqual(FALLBACK_ENTRIES);
+          expect(await replayEntries(host, 'memory-active')).toEqual(PRESENTED_ENTRIES);
         },
         {
           pluginCatalog: plugins.host.catalog,

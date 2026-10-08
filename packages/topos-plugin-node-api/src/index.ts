@@ -30,6 +30,11 @@ export type {
   ToolExtension,
 } from '@topos/core';
 export { resolveWithinWorkspace } from '@topos/core';
+/**
+ * 插件事件类型的唯一生成出口与插件键（G1 / U1）。插件经本包取用，不各自拼
+ * `plugin.<pluginKey>.<local>`——拼错的类型在平台眼里就不再是插件事件。
+ */
+export { pluginEventType, pluginKeyOf } from '@topos/plugin-contract';
 export * from './input-outcome.js';
 export * from './extension-slot-access.js';
 export * from './data-scope.js';

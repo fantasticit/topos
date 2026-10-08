@@ -2,12 +2,17 @@ import { extensionDisplayEvent } from '@topos/core/extension';
 import type { AgentEvent } from '@topos/core';
 
 import type { MemoryContextPayload } from './events.js';
-import { MEMORY_NAMESPACE } from './types.js';
+import { pluginKeyOf } from '@topos/plugin-node-api';
+
+import { MEMORY_PLUGIN_ID } from './types.js';
+
+/** 实时帧与会话事件同一个插件命名空间：`plugin.<pluginKey>`。 */
+const MEMORY_EVENT_OWNER = `plugin.${pluginKeyOf(MEMORY_PLUGIN_ID)}`;
 
 export const MEMORY_CONTEXT_DISPLAY_EVENT = 'context';
 
 export const MEMORY_CONTEXT_DISPLAY_TYPE = extensionDisplayEvent({
-  pluginId: MEMORY_NAMESPACE,
+  pluginId: MEMORY_EVENT_OWNER,
   name: MEMORY_CONTEXT_DISPLAY_EVENT,
   display: { title: '' },
 }).unknownType;
@@ -43,7 +48,7 @@ export function memoryContextShouldDisplay(payload: MemoryContextPayload): boole
 export function memoryContextDisplayEvent(payload: MemoryContextPayload): AgentEvent {
   const content = userVisibleContent(payload);
   return extensionDisplayEvent({
-    pluginId: MEMORY_NAMESPACE,
+    pluginId: MEMORY_EVENT_OWNER,
     name: MEMORY_CONTEXT_DISPLAY_EVENT,
     display: {
       title: content.title,

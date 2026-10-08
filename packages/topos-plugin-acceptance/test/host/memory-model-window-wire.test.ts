@@ -3,6 +3,7 @@ import {
   createPluginContributionRegistry,
   type PluginContributionRegistry,
 } from '@topos/plugin-runtime';
+import { pluginEventType } from '@topos/plugin-contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ToposHost } from '@/host.js';
@@ -14,7 +15,7 @@ import {
   type OfficialPluginRuntimeFixture,
 } from '../fixtures/official-plugin-runtime.js';
 
-const MEMORY_CONTEXT_EVENT = 'topos.memory.context';
+const MEMORY_CONTEXT_EVENT = pluginEventType('@topos/plugin-memory', 'context');
 const WORKSPACE_ID = 'w1';
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
