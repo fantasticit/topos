@@ -1,7 +1,9 @@
 /**
  * 工具调用摘要的前后对照页（design §23.8，G2 / U4）。
  *
- * `?scheme=light|dark`。两张卡用真实帧链喂出来：装载走流式入参（回执先于入参），
+ * `?scheme=light|dark&names=<装载名>,<启动名>&icon=<图标键>`；名字与图标缺省为合成值——
+ * 平台包里不写任何插件的工具名，做前后对照时由命令行经 `TOPOS_TOOL_SUMMARY_QUERY`
+ * 传入真实 owner 的工具名与图标（命令见 design §23.8）。两张卡用真实帧链喂出来：装载走流式入参（回执先于入参），
  * 启动走一次给全（入参先于回执）。帧里同时带着 owner 的展示回执——切片之前的代码
  * 不认回执里的摘要规格、靠 App 内置表出摘要；切片之后只认规格。同一份帧在两边各截
  * 一张图，像素一致即等价。`tool-summary.browser.test.ts` 在设了
@@ -26,9 +28,13 @@ document.body.style.margin = '0';
 document.body.style.background = 'hsl(var(--background))';
 
 const SUMMARY = { from: 'input', fields: ['name'] };
+const [loadName = 'synthetic_load', startName = 'synthetic_start'] = (query.get('names') ?? '')
+  .split(',')
+  .filter(Boolean);
+const icon = query.get('icon') ?? 'puzzle';
 const TOOLS = [
-  { callId: 'load', name: 'workflow_load', title: '装载流程', kind: 'read', streamed: true },
-  { callId: 'start', name: 'workflow_start', title: '启动流程', kind: 'write', streamed: false },
+  { callId: 'load', name: loadName, title: '装载流程', kind: 'read', streamed: true },
+  { callId: 'start', name: startName, title: '启动流程', kind: 'write', streamed: false },
 ] as const;
 
 function frame(seq: number, event: Record<string, unknown>): ServerFrame {
@@ -42,7 +48,7 @@ function framesOf(): readonly ServerFrame[] {
     const receipt = frame(base + 1, {
       ...toolPresentationReceiptPayload({
         callId: tool.callId,
-        uiPresentation: { title: tool.title, tone: 'cyan', icon: 'workflow', summary: SUMMARY },
+        uiPresentation: { title: tool.title, tone: 'cyan', icon, summary: SUMMARY },
       } as never),
     });
     const started = frame(base + 2, {

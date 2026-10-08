@@ -13,6 +13,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const shots = process.env['TOPOS_TOOL_SUMMARY_SHOTS'];
+/** 前后对照时传入真实 owner 的工具名与图标（`names=…&icon=…`），平台包里不写死。 */
+const extraQuery = process.env['TOPOS_TOOL_SUMMARY_QUERY'] ?? '';
 let server: ViteDevServer;
 let browser: Browser;
 let baseUrl: string;
@@ -44,7 +46,8 @@ describe('工具调用摘要', () => {
     const page = await browser.newPage({ viewport: { width: 720, height: 240 } });
     try {
       page.on('pageerror', (error) => console.error(error));
-      await page.goto(`${baseUrl}test/tool-summary.html?scheme=${scheme}`, { timeout: 20_000 });
+      const url = `${baseUrl}test/tool-summary.html?scheme=${scheme}${extraQuery === '' ? '' : `&${extraQuery}`}`;
+      await page.goto(url, { timeout: 20_000 });
       const shot = page.locator('[data-tool-summary-shot]');
       await shot.waitFor();
       expect(await page.locator('[data-row="tool"]').count()).toBe(2);

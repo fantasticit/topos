@@ -2114,10 +2114,30 @@ C7 诊断已裁定保留），`platform-plugin-ownership` 门禁只在两份闭�
 
 **前后截图等价（U4 / C7）**：同一份帧链（装载走流式入参、回执先于入参；启动一次给全、入参先于回执；
 两者都带 owner 回执）分别在切片前的 App 转录代码（靠内置表出摘要）与切片后（只认回执规格）下渲染，
-`test/tool-summary.fixture.tsx` + `tool-summary.browser.test.ts`（`TOPOS_TOOL_SUMMARY_SHOTS=<目录>` 出图）。
+`test/tool-summary.fixture.tsx` + `tool-summary.browser.test.ts`。平台包里不写插件工具名，对照时由命令行传入：
+`TOPOS_TOOL_SUMMARY_QUERY='names=workflow_load,workflow_start&icon=workflow' TOPOS_TOOL_SUMMARY_SHOTS=<目录>
+pnpm --filter @topos/app exec vitest run --config vitest.browser.config.ts test/integration/tool-summary.browser.test.ts`；
+切片前一侧把 `tool-input.ts` / `tool-presentation-consumer.ts` / `transcript-types.ts` 换回基线 `236c111f5` 后同命令出图。
 亮/暗两帧 PNG 逐字节相同，无需 UX 初稿。
 
 ![U4 切片前（亮）](assets/ux-g2-tool-summary-before-light.png)
 ![U4 切片后（亮）](assets/ux-g2-tool-summary-after-light.png)
 ![U4 切片前（暗）](assets/ux-g2-tool-summary-before-dark.png)
 ![U4 切片后（暗）](assets/ux-g2-tool-summary-after-dark.png)
+
+**U6 带键描述符与命名空间帧渲染规则（K4）**。`ExtensionDisplay` 增 `key?`、`absorbsToolCallId?`（封存校验：缺席或
+非空字符串）。规则只对 `plugin.<pluginKey>.<local>` 帧生效，owner 由平台用 contract `parsePluginEventType` 从类型解析：
+
+1. App：不带描述 → 只记序号不出行；带 `key` → 同 (owner, key) 后到者整张替换、位置取首帧，跨运行生效；
+   带 `absorbsToolCallId` → 只隐藏同一轮里**回执 owner 与本帧 owner 相同**的工具卡，在上屏时（`surfaceRows`）计算，
+   与帧序无关。为此实时回执增带 `owner`（与持久回执同一字段），App 行上记为 `toolOwner`。
+2. CLI：任何带描述的扩展帧（不限命名空间）打 `标题 · 摘要 · 状态`，`tone:'warn'` 升 warn 级，**不印内部类型码**；
+   命名空间帧不带描述时有 `message` 按 `level` 打一行、否则静默；其余未知事件维持现状。终端只追加，键控替换与
+   吸收不适用，每帧照实一行（偏差，已知）。
+3. 生产 Wire：现网 Memory 每轮开场的带描述扩展帧在 CLI 由「收到本端不认识的事件」变为 owner 写给人看的一行；
+   App 键控与吸收由 acceptance 两个合成插件穿真实 Host 验证（首个生产键控生产者是 C4）。
+
+**未做、需另立 UX 初稿（停在这里报告）**：G 文档 U6 的 `DisplayItem.mark` 与 U7 `ExtensionActivity`。二者都是
+现有卡片上**没有的可见态**——`mark` 要在通用条目行里画出 `TaskMark` 的五态（条目行与任务行版式不同，左侧色带、
+内边距都不一致）；`activity` 要让活动坞的身份色与状态徽章改由 owner 给的 tone 决定，并新增逐项进度。没有生产者、
+也没有可对照的现状，按 `rules/ux-design-workflow.md` 须先出初稿，故本片协议里不开放这两格（封存校验拒收）。
