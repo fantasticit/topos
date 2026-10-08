@@ -720,13 +720,13 @@ importers:
       '@topos/plugin-runtime':
         specifier: workspace:*
         version: link:../topos-plugin-runtime
-      '@topos/plugin-subagent':
-        specifier: workspace:*
-        version: link:../topos-plugin-subagent
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
     devDependencies:
+      '@topos/plugin-subagent':
+        specifier: workspace:*
+        version: link:../topos-plugin-subagent
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work

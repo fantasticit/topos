@@ -40,12 +40,14 @@ import {
 } from '@topos/core';
 import { lastAssistantText } from '@topos/core/extension';
 import {
+  derivedSessionIdOf,
   memberProgressEvent,
   memberReportEvent,
   memberStartedEvent,
   memberStatusEvent,
   type MemberExecutionRuntime,
   type MemberTerminalStatus,
+  parseDerivedSessionId,
 } from '@topos/core/protocol';
 import { workStoreFor, type WorkId, type WorkItem } from '@topos/plugin-work';
 import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
@@ -65,11 +67,13 @@ import { TEAM_TOOL_NAMES } from './tools.js';
 import { memberParamsOf, type TeamMember } from './types.js';
 
 /**
- * 成员会话标识的分隔记号。**与子代理的 `--sub-` 分开**：两者的日志住在同一个
- * `<ws>/sessions/` 目录里，而任何一处"把这个目录列出来"的地方都要分得清它们不是
- * 用户开的对话（`composition/subagent.ts` 的 `isChildSessionId` 讲的就是这件事）。
+ * 本插件登记的派生会话记号（与 `package.json` 的 `toposPlugin.declares.derivedSessions`
+ * 一致，由用例逐字比对）。成员会话是**一种派生会话**，标识由平台的 `derivedSessionIdOf`
+ * 生成（design §23.10）；宿主按目录把这个记号归给本插件，不再 import 本包去认成员会话。
+ * 与子代理的记号分开：两者的日志住在同一个会话目录里，任何一处"把这个目录列出来"的地方
+ * 都要分得清它们不是用户开的对话。
  */
-const MEMBER_SESSION_MARK = '--member-';
+export const MEMBER_SESSION_MARK = 'member';
 
 /**
  * 会话标识的字符集是**封闭的**：`[A-Za-z0-9][A-Za-z0-9._-]{0,127}`（`session/log.ts`）。
@@ -92,15 +96,21 @@ function safeSegment(value: string): string {
     .join('');
 }
 
-/** 成员会话标识：从成员名与工作项派生，两者都逐字节转义过（见 `safeSegment`）。 */
+/**
+ * 成员会话标识：从成员名与工作项派生，两者都逐字节转义过（见 `safeSegment`），以 `.` 相连
+ * 作本地标识。转义段是 `-` 加两位十六进制，永远拼不出 `--`，也拼不出合文法的记号。
+ */
 export function memberSessionIdOf(parentSessionId: string, member: string, workId: string): string {
-  return `${parentSessionId}${MEMBER_SESSION_MARK}${safeSegment(member)}.${safeSegment(workId)}`;
+  return derivedSessionIdOf(
+    parentSessionId,
+    MEMBER_SESSION_MARK,
+    `${safeSegment(member)}.${safeSegment(workId)}`,
+  );
 }
 
-/** 这条会话**是不是某个成员的**。判的是格式，两侧都得有东西。 */
+/** 这条会话**是不是某个成员的**（最外一层派生出自本插件）。判的是格式，两侧都得有东西。 */
 export function isMemberSessionId(sessionId: string): boolean {
-  const at = sessionId.indexOf(MEMBER_SESSION_MARK);
-  return at > 0 && at + MEMBER_SESSION_MARK.length < sessionId.length;
+  return parseDerivedSessionId(sessionId)?.mark === MEMBER_SESSION_MARK;
 }
 
 export interface MemberExecution {

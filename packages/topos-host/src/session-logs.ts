@@ -9,18 +9,10 @@
  */
 import { listSessionEntries, listWorkspaceIds, openSessionLog } from '@topos/core';
 import type { SessionEntry } from '@topos/core';
-/*
- * 两种派生会话的**标识格式与它的反向判定**，各自从拥有它的那个包引。
- *
- * 它们此前都在 `@topos/core`；两块外置之后格式跟着走了，而"任何一处把
- * `<ws>/sessions/` 列出来的地方都得分得清用户的对话与派生的日志"这条需求一字未变。
- * 抄一份字面量过来的话，改格式那天两端会悄悄不认——症状是用户的任务列表里凭空多出
- * 几条他没开过的对话。
- */
-import { childSessionIdOf, isChildSessionId } from '@topos/plugin-subagent';
-import { isMemberSessionId, memberSessionIdOf } from '@topos/plugin-team';
 import type { ChildSessionLog, SessionRecords } from '@topos/core/observability';
+import type { DerivedSessionOwners } from '@topos/core/protocol';
 
+import { derivedSessionOwnersOfHost } from './derived-sessions.js';
 import type { ToposHost } from './host.js';
 import { readSessionSummon } from './session-team.js';
 import type { HostSession } from './types.js';
@@ -56,21 +48,13 @@ export interface WorkspaceSessions {
 }
 
 /**
- * 两个派生记号**不在这里抄字面量**。
+ * 这条会话是**派生**出来的，不是用户开的对话。
  *
- * 格式只在 core 里定义一次（`composition/subagent.ts` 与 `member.ts` 的注释都写着
- * 这件事）。抄一份过来的下场是改格式那天两端悄悄不认，而现象只是「子会话的 token
- * 忽然不算了」——一个不会报错、看着也完全正常的数字。
- *
- * 两侧都给空串，拿回来的就是纯记号本身；成员那一路多一个分隔用的 `.`，去掉它。
+ * **只判格式**（core 的 `isDerivedSessionId`，design §23.10），不看记号登记给了谁：任务列表、
+ * 统计与诊断要挡住的是「用户没开过的对话」，而一个已被卸载的插件留下的派生日志同样不是用户的。
+ * 宿主这里不点名任何插件——哪种派生会话都走这一条。
  */
-const SUB_MARK = childSessionIdOf('', '');
-const MEMBER_MARK = memberSessionIdOf('', '', '').slice(0, -1);
-
-/** 这条会话是**派生**出来的（子代理 / 成员），不是用户开的对话。 */
-export function isDerivedSessionId(sessionId: string): boolean {
-  return isChildSessionId(sessionId) || isMemberSessionId(sessionId);
-}
+export { isDerivedSessionId } from '@topos/core/protocol';
 
 /**
  * 列出这个用户所有工作区里的会话。**沿用跨工作区资料检索的先例**：
@@ -255,34 +239,29 @@ export async function readSessionRecords(
 }
 
 /**
- * `sessionId` 是不是 `parentId` 的**直接**孩子；是的话顺带把子代理标识抠出来。
+ * `sessionId` 是不是 `parentId` 的**直接**派生会话；是的话按归属决定要不要带本地标识。
  *
- * 判「直接」而不只是「前缀对得上」：孙子辈（`p--sub-a--sub-b`）的前缀同样以
- * `p--sub-` 打头，不排除的话它会既算作 `p` 的孩子、又算作 `p--sub-a` 的孩子，
- * 于是**同一份 token 被汇总两次**——而那个数字看着只是偏大，没有任何东西会报错。
+ * 判「直接」而不只是「前缀对得上」：孙子辈（`p--sub-a--sub-b`）的前缀同样以 `p--sub-` 打头，
+ * 不排除的话它会既算作 `p` 的孩子、又算作 `p--sub-a` 的孩子，于是**同一份 token 被汇总两次**
+ * ——而那个数字看着只是偏大，没有任何东西会报错。core 的解析按最右一个记号切分，父会话
+ * 只能是紧挨着的那一层，所以这件事由 `parentId` 相等一步判完。
  *
- * 成员那一路抠不出子代理标识（父日志里根本没有指向它的结构化链接，结论走黑板），
- * 因此按调用方担保归属，`inspectRun` 会把它标成 `attribution: 'caller'`。
+ * **只认有唯一登记者的记号**：格式上像派生会话、却没有插件认领的（未安装、或两个插件撞了
+ * 记号），它的用量无从核对归属，不算进任何一次运行。
+ *
+ * 登记了 `attested` 的插件在父日志里为每条派生会话作证，带上本地标识让 `inspectRun` 按作证
+ * 过滤；其余按调用方担保归属（`attribution: 'caller'`）。
  */
 function directChildOf(
+  owners: DerivedSessionOwners,
   sessionId: string,
   parentId: string,
-): { readonly subagentId?: string } | undefined {
-  if (!sessionId.startsWith(parentId) || sessionId.length === parentId.length) {
+): { readonly localId?: string } | undefined {
+  const owned = owners.resolve(sessionId);
+  if (owned === undefined || owned.parentId !== parentId) {
     return undefined;
   }
-  const rest = sessionId.slice(parentId.length);
-  for (const mark of [SUB_MARK, MEMBER_MARK]) {
-    if (!rest.startsWith(mark)) {
-      continue;
-    }
-    const tail = rest.slice(mark.length);
-    if (tail.length === 0 || tail.includes(SUB_MARK) || tail.includes(MEMBER_MARK)) {
-      return undefined;
-    }
-    return mark === SUB_MARK ? { subagentId: tail } : {};
-  }
-  return undefined;
+  return owned.attested ? { localId: owned.localId } : {};
 }
 
 /**
@@ -292,7 +271,7 @@ function directChildOf(
  * 子会话里，只报父运行的 usage 等于在骗人。
  *
  * 递归层数不限，形状按 `ChildSessionLog` 交给 `inspectRun` ——**归属过滤在它那边**
- * （声明了 `subagentId` 的必须在这一段里被报告过），这里只负责把字节读上来。
+ * （声明了 `localId` 的必须在这一段里被作证过），这里只负责把字节读上来。
  *
  * **子会话读不出来时按空日志算，且这件事今天报不出去**：`RunDetail.warnings` 的
  * issue 是 core 的闭集，宿主加不进去。后果是「含派出去的」那个数字会偏小而没有提示。
@@ -305,17 +284,33 @@ export async function childLogsOf(
   parentSessionId: string,
   candidates: readonly string[],
 ): Promise<readonly ChildSessionLog[]> {
+  return await childLogsUnder(
+    host,
+    derivedSessionOwnersOfHost(host),
+    workspaceId,
+    parentSessionId,
+    candidates,
+  );
+}
+
+async function childLogsUnder(
+  host: ToposHost,
+  owners: DerivedSessionOwners,
+  workspaceId: string,
+  parentSessionId: string,
+  candidates: readonly string[],
+): Promise<readonly ChildSessionLog[]> {
   const logs: ChildSessionLog[] = [];
   for (const sessionId of candidates) {
-    const link = directChildOf(sessionId, parentSessionId);
+    const link = directChildOf(owners, sessionId, parentSessionId);
     if (link === undefined) {
       continue;
     }
     logs.push({
       sessionId,
       records: (await readSessionRecords(host, workspaceId, sessionId)) ?? [],
-      ...(link.subagentId === undefined ? {} : { subagentId: link.subagentId }),
-      children: await childLogsOf(host, workspaceId, sessionId, candidates),
+      ...(link.localId === undefined ? {} : { localId: link.localId }),
+      children: await childLogsUnder(host, owners, workspaceId, sessionId, candidates),
     });
   }
   return logs;

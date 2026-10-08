@@ -236,16 +236,17 @@ export interface RunToolCall {
 
 /** 归属的依据。用于说清「这份子会话为什么算在这次运行头上」。 */
 export const CHILD_ATTRIBUTIONS = [
-  /** 段内有一条 `subagent.report` 的 `subagentId` 与它对得上。**精确**。 */
-  'report',
-  /** 调用方直说它属于这次运行。成员那一路只能这样：父日志里没有指向成员会话的结构化链接。 */
+  /** 段内有一条作证事件与它的 `localId` 对得上（今天是 `subagent.report`）。**精确**。 */
+  'attested',
+  /** 调用方直说它属于这次运行。不在父日志里作证的插件只能这样。 */
   'caller',
 ] as const;
 export type ChildAttribution = (typeof CHILD_ATTRIBUTIONS)[number];
 
 export interface ChildRunUsage {
   readonly sessionId: string;
-  readonly subagentId?: string;
+  /** 派生会话的本地标识（`parseDerivedSessionId(sessionId).localId`）；只对作证型插件给出。 */
+  readonly localId?: string;
   readonly attribution: ChildAttribution;
   /**
    * 这份子会话**自己烧的**。缺席即它一条 `run.settled` 都没有——「没有数据」不是 0。
@@ -270,13 +271,14 @@ export interface ChildSessionLog {
   readonly sessionId: string;
   readonly records: SessionRecords;
   /**
-   * 派它出去时的子代理标识（`subagent.report.subagentId` 那个值）。
+   * 派生会话的本地标识（`parseDerivedSessionId(sessionId).localId`）。宿主只对登记了
+   * `attested` 的插件给出（design §23.10）。
    *
-   * 给了就**必须在段内被报告过**才算这次运行的——同一个会话的两次运行各派了一个
-   * 子代理时，这是唯一能把它们分开的东西。不给则按 `caller` 归属，即调用方自己
+   * 给了就**必须在段内被作证过**才算这次运行的——同一个会话的两次运行各派生了一条
+   * 会话时，这是唯一能把它们分开的东西。不给则按 `caller` 归属，即调用方自己
    * 担保它属于这次运行。
    */
-  readonly subagentId?: string;
+  readonly localId?: string;
   readonly children?: readonly ChildSessionLog[];
 }
 

@@ -1,3 +1,5 @@
+import { SUBAGENT_PLUGIN_ID } from '@topos/plugin-subagent/session-id';
+
 import { type SubagentLogPort } from '@/features/conversation/model/index.js';
 import { readSessionReplay } from '@/features/diagnostics/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
@@ -25,7 +27,12 @@ export function subagentLogPortOf(
        * 两下，这一问可能落在另一个工作区上，而回来的是一句"没有这条会话"。
        */
       load: (childSessionId: string) =>
-        readSessionReplay(bridge, { sessionId: childSessionId, workspaceId }),
+        readSessionReplay(bridge, {
+          sessionId: childSessionId,
+          workspaceId,
+          // 执行记录入口：声明父会话与所属插件，由宿主核对（design §23.10）。
+          derivedFrom: { parentSessionId: sessionId, ownerPluginId: SUBAGENT_PLUGIN_ID },
+        }),
     },
   };
 }

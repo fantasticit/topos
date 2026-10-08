@@ -1,7 +1,12 @@
 /**
- * **子代理的会话不是一条任务，不许出现在任务列表里。**
+ * **派生会话不是一条任务，不许出现在任务列表里。**
  *
- * 子代理跑在自己的会话上（`childSessionIdOf` → `${父会话}--sub-${子代理}`），而那份
+ * 宿主只认派生会话的**格式**（core `derivedSessionIdOf` → `${父会话}--${记号}-${本地标识}`，
+ * design §23.10），不认具体插件，所以这里的记号一律是合成的 `alpha` / `beta`——它们在目录里
+ * 无人登记，照样要挡：一个已被卸载的插件留下的派生日志同样不是用户开的对话。产线插件的真实
+ * 标识由 `plugin-acceptance` 的 `derived-session-wire` 穿真实目录验证。
+ *
+ * 以下是这条判据的来由：子代理跑在自己的会话上，而那份
  * 日志与用户的对话**住在同一个 `<ws>/sessions/` 目录**。`listSessions` 把盘上的目录
  * 一律列出来，于是 sidecar 一重启、界面一刷新，用户的任务列表里就多出几条裸 UUID：
  * 他从来没开过这些对话，点进去是一段他没说过的话。
@@ -19,9 +24,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { openSessionLog } from '@topos/core';
-import { childSessionIdOf } from '@topos/plugin-subagent';
-import { memberSessionIdOf } from '@topos/plugin-team';
+import { derivedSessionIdOf, openSessionLog } from '@topos/core';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -55,28 +58,28 @@ async function hostWithWorkspace(home: string): Promise<ToposHost> {
 }
 
 describe('任务列表只列用户的对话', () => {
-  it('盘上的子代理会话不进列表，父会话照常在', async () => {
+  it('盘上的派生会话不进列表，父会话照常在', async () => {
     const home = await tempHome();
     const host = await hostWithWorkspace(home);
     try {
       await plant(host, 'parent-1');
-      await plant(host, childSessionIdOf('parent-1', 'sa-9'));
+      await plant(host, derivedSessionIdOf('parent-1', 'alpha', 'sa-9'));
 
       const listed = (await host.listSessions('w1')).map((one) => one.sessionId);
 
       expect(listed).toContain('parent-1');
-      expect(listed).not.toContain(childSessionIdOf('parent-1', 'sa-9'));
+      expect(listed).not.toContain(derivedSessionIdOf('parent-1', 'alpha', 'sa-9'));
     } finally {
       host.dispose();
     }
   });
 
-  it('内存里跑着的子代理会话同样不进列表', async () => {
+  it('内存里跑着的派生会话同样不进列表', async () => {
     const home = await tempHome();
     const host = await hostWithWorkspace(home);
     try {
       await host.createSession('parent-1', 'w1');
-      await host.createSession(childSessionIdOf('parent-1', 'sa-9'), 'w1');
+      await host.createSession(derivedSessionIdOf('parent-1', 'alpha', 'sa-9'), 'w1');
 
       const listed = (await host.listSessions('w1')).map((one) => one.sessionId);
 
@@ -89,40 +92,36 @@ describe('任务列表只列用户的对话', () => {
   });
 
   /**
-   * **成员会话与子代理会话是同一件事的两种形态，只挡一种等于没挡。**
+   * **另一种派生会话同样要挡，只挡一种等于没挡。**
    *
-   * 团队成员跑在 `${父会话}--member-${成员}.${工作项}` 上（`composition/member.ts`），
-   * 由 `work-executors.ts` 在宿主这一侧真的开出来，日志与用户的对话**住在同一个
-   * `<ws>/sessions/` 目录**。`member.ts` 的注释把话说死了：「任何一处『把这个目录
-   * 列出来』的地方都要分得清它们不是用户开的对话」。
-   *
-   * 只挡 `--sub-` 的后果与当初子代理那次一字不差——派了一次团队之后，任务列表里
-   * 多出几条以父会话标识打头的记录，侧栏一截断就是几行看着一模一样的东西。
-   * 而统计那一侧（`session-logs.ts` 的 `isDerivedSessionId`）两种都挡，
-   * 于是同一个宿主的两处对"这是不是用户的对话"给出相反答案。
+   * 本地标识以转义段开头（`-e6…`，逐字节转义的中文名就是这样）时，拼出来的标识里会多一个
+   * `--e6-` 形状的伪记号；解析必须跳过它认出真正的记号。从前只挡一种派生会话的后果是：
+   * 派了一次团队之后，任务列表里多出几条以父会话标识打头的记录，而统计那一侧
+   * （`session-logs.ts` 的 `isDerivedSessionId`）两种都挡，同一个宿主的两处对
+   * "这是不是用户的对话"给出相反答案。
    */
-  it('盘上的成员会话不进列表——与子代理同一条判据', async () => {
+  it('本地标识以转义段开头的派生会话同样不进列表——同一条判据', async () => {
     const home = await tempHome();
     const host = await hostWithWorkspace(home);
     try {
       await plant(host, 'parent-2');
-      await plant(host, memberSessionIdOf('parent-2', '撰稿', 'k1'));
+      await plant(host, derivedSessionIdOf('parent-2', 'beta', '-e6-92-b0.k1'));
 
       const listed = (await host.listSessions('w1')).map((one) => one.sessionId);
 
       expect(listed).toContain('parent-2');
-      expect(listed).not.toContain(memberSessionIdOf('parent-2', '撰稿', 'k1'));
+      expect(listed).not.toContain(derivedSessionIdOf('parent-2', 'beta', '-e6-92-b0.k1'));
     } finally {
       host.dispose();
     }
   });
 
-  it('内存里跑着的成员会话同样不进列表', async () => {
+  it('内存里跑着的、本地标识以转义段开头的派生会话同样不进列表', async () => {
     const home = await tempHome();
     const host = await hostWithWorkspace(home);
     try {
       await host.createSession('parent-2', 'w1');
-      await host.createSession(memberSessionIdOf('parent-2', '撰稿', 'k1'), 'w1');
+      await host.createSession(derivedSessionIdOf('parent-2', 'beta', '-e6-92-b0.k1'), 'w1');
 
       const listed = (await host.listSessions('w1')).map((one) => one.sessionId);
 

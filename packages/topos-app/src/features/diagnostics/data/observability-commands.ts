@@ -59,7 +59,15 @@ export async function readRunDetail(
  */
 export async function readSessionReplay(
   bridge: HostBridge,
-  query: { readonly sessionId: string; readonly workspaceId?: string },
+  query: {
+    readonly sessionId: string;
+    readonly workspaceId?: string;
+    /**
+     * 读派生会话的执行记录时**声明它从哪来**：父会话与发起它的插件。宿主逐项核对，
+     * 对不上即拒绝（design §23.10）；读普通会话时不给。
+     */
+    readonly derivedFrom?: { readonly parentSessionId: string; readonly ownerPluginId: string };
+  },
 ): Promise<SessionReplay> {
   return asSessionReplay(
     await bridge.call('session.replay', {
@@ -67,6 +75,12 @@ export async function readSessionReplay(
       ...(query.workspaceId === undefined || query.workspaceId === ''
         ? {}
         : { workspaceId: query.workspaceId }),
+      ...(query.derivedFrom === undefined
+        ? {}
+        : {
+            parentSessionId: query.derivedFrom.parentSessionId,
+            ownerPluginId: query.derivedFrom.ownerPluginId,
+          }),
     }),
   );
 }

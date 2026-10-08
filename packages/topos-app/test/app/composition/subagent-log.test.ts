@@ -10,7 +10,7 @@
  * （`@topos/plugin-subagent/session-id`），抄一份 `--sub-` 过来的话，这条用例会在
  * 格式改动那天继续绿着。
  */
-import { childSessionIdOf } from '@topos/plugin-subagent/session-id';
+import { childSessionIdOf, SUBAGENT_PLUGIN_ID } from '@topos/plugin-subagent/session-id';
 import { describe, expect, it, vi } from 'vitest';
 
 import { subagentLogPortOf } from '@/app/composition/subagent-log.js';
@@ -44,7 +44,7 @@ describe('子代理卡片指向哪条日志', () => {
 });
 
 describe('组合根装配这个入口', () => {
-  it('回读时带上工作区，不让宿主靠"当前选中哪个"去猜', async () => {
+  it('回读时带上工作区与来处，不让宿主靠"当前选中哪个"去猜', async () => {
     const call = vi.fn(async () => ({ replay: { events: 0, runs: [] } }));
     const bridge = { call } as unknown as HostBridge;
 
@@ -57,7 +57,16 @@ describe('组合根装配这个入口', () => {
      * "没有这条会话"（`use-observability.ts` 上写着一字不差的理由）。
      */
     expect(call.mock.calls).toEqual([
-      ['session.replay', { sessionId: childSessionIdOf(PARENT, SUBAGENT), workspaceId: 'w2' }],
+      [
+        'session.replay',
+        {
+          sessionId: childSessionIdOf(PARENT, SUBAGENT),
+          workspaceId: 'w2',
+          // 执行记录入口声明来处：宿主据此核对它确是这条对话派生出的、归这个插件的会话。
+          parentSessionId: PARENT,
+          ownerPluginId: SUBAGENT_PLUGIN_ID,
+        },
+      ],
     ]);
   });
 

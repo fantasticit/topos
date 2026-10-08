@@ -22,6 +22,7 @@ import type {
   SessionStats,
 } from '@topos/core/observability';
 
+import { assertDerivedSessionClaim, type DerivedSessionClaim } from './derived-sessions.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import {
@@ -133,6 +134,9 @@ function workspaceIdOf(host: ToposHost, given: string | undefined): string {
   return workspaceId;
 }
 
+/** 回放一条会话；读派生会话的执行记录时须声明它从哪来（见 `assertDerivedSessionClaim`）。 */
+export interface SessionReplayInput extends SessionScopeInput, DerivedSessionClaim {}
+
 export interface SessionReplayResult {
   readonly sessionId: string;
   readonly workspaceId: string;
@@ -158,8 +162,9 @@ export interface SessionReplayResult {
  */
 export async function sessionReplay(
   host: ToposHost,
-  input: SessionScopeInput,
+  input: SessionReplayInput,
 ): Promise<SessionReplayResult> {
+  assertDerivedSessionClaim(host, input);
   const workspaceId = workspaceIdOf(host, input.workspaceId);
   const records = await readSessionLog(host, workspaceId, input.sessionId);
   const eventReplayEntries = capturePluginEventReplayEntrySnapshot(host.pluginContributions);
@@ -174,7 +179,7 @@ export async function sessionReplay(
  * 按 `runId` 回一次运行的明细。
  *
  * 子会话的日志**由这一层读好了传进去**（design D4）：`inspectRun` 不碰 IO，而不读
- * 子会话的话「含派出去的」那个数字是假的。归属过滤仍在 core——声明了 `subagentId`
+ * 子会话的话「含派出去的」那个数字是假的。归属过滤仍在 core——声明了 `localId`
  * 的必须在这一段里被报告过，否则同一个会话两次运行各派的子代理会互相串。
  *
  * 日志里根本没有这个 `runId` 时报错而不是回一份全零：「没有这次运行」与「有但没

@@ -326,6 +326,9 @@ const METHODS: Record<string, MethodHandler> = {
     sessionReplay(host, {
       sessionId: requiredString(params, 'sessionId'),
       workspaceId: optionalString(params, 'workspaceId'),
+      // 读派生会话的执行记录时由入口声明来处，宿主据此做结构校验（design §23.10）。
+      parentSessionId: optionalString(params, 'parentSessionId'),
+      ownerPluginId: optionalString(params, 'ownerPluginId'),
     }),
   /*
    * **召唤四条**（`topos-expert-market` 第 8 步）：列出可召唤的 / 召唤一个 /

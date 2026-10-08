@@ -200,8 +200,8 @@ describe('依赖与层边界', () => {
      *
      * `@topos/plugin-subagent/session-id` 在表上的是窄入口，裸包名不在。裸包名 `.` 会引入
      * 运行时依赖与 `register.js` 的注册副作用——它进 webview
-     * 的失败形态与 `@topos/doctor/node` 一模一样，是白屏。窄入口那份零依赖，理由与
-     * 它守着的那件事写在本文件头上。
+     * 的失败形态与 `@topos/doctor/node` 一模一样，是白屏。窄入口只引浏览器安全的
+     * `@topos/core/protocol`（派生会话格式的唯一定义处），由该包自己的用例守着。
      */
     const allowed = new Set([
       '@topos/core/protocol',
