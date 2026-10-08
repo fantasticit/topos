@@ -980,6 +980,32 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [ ] C1 Context。
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
+  - [x] C3a Core/Host/CLI/External 集成层迁出（分支 `feat/plugin-hardcut-artifact-core`，2026-10-08）：
+        发布 / 取代改由 owner 以 `pluginEventType('@topos/plugin-artifact', 'published' | 'superseded')` 的
+        命名空间 agent 帧发出，视图形状（`ArtifactView` 等）迁入 owner `artifact/view.ts`，发布帧内联通用
+        `display` + `message`、取代帧带 `message`（**偏差**：二者是跑完即散的 agent 帧，不进会话日志、从不进模型
+        请求，无 `modelProjection` 可封存；「封存」落在帧内联的通用描述上）；Core 删四个类型与已知事件登记，
+        `artifact-not-found` / `artifact-cleaned` 并为中性 `resource-not-found` / `resource-removed`，预览接缝
+        `ArtifactPreview` 改名 `FilePreview`，注释中性化。Artifact 新增三个可被调用的 control
+        `library.publish-file` / `library.restore-versions` / `library.fetch-reference`（版本事务、取代帧补齐、按
+        标识交付字节，内容 base64 往返）；External 以**可选依赖**声明 Artifact，`createExternalFileLibrary(peers)`
+        是唯一调用半边，`restoreExternalFileVersions` 迁入 External；Host 的 `external-output-files` 只剩认领与
+        读字节、`external-file-versions` 删除、引用取字节经 External 门面的 `files`，Host / CLI 的
+        `@topos/plugin-artifact` 生产 import、vitest alias、`package.json` 依赖归零。U10 运行期一半：
+        `PluginScopeContext.peers` 由 `createPluginDataScopeRuntime(registry, { peerInvoker })` 按生命周期贡献的
+        确切 generation 签发（授权与账本同 `createPluginPeerAccess`）；Host 与 CLI 两个组合根都接上，CLI 另给
+        `PluginCliCommandContext.peers`（`topos-cli/src/commands/plugin-peer-control.ts`，目标侧只给通用运行资源，
+        `dataScope: 'user'` 的 control 在 CLI fail-closed）。CLI 产物专用 view / frozen 行 / 展开面板删除，改走 G2
+        通用渲染。进程授权 `authorizeProcessLaunch` 把 `degraded`（可选依赖缺席仍在跑的那一代）视同 `active`，
+        否则停用 Artifact 会连带拒绝 External 的档案检查进程。App 只做最小适配：`shared/lib/artifact-frames.ts`
+        认回两种帧，转录产物行与资料库实时补行视觉不变（转录用例断言逐条不改）。Host 依赖真实 Artifact 的 11 份
+        用例迁入 acceptance（`test/host/artifact-library/**`、`external-*-files-wire`、`fixtures/artifact-host.ts`），
+        Host 侧认领用例改用合成入库端口。门禁 `artifact-platform-ownership` 扩到五包按领域字节扫描，App 残留按
+        C3b / C3c 逐文件棘轮清单（61 份）。Wire：真实 Host + External + Artifact 入库/取代/回放/降级四条、真实 CLI
+        组合下 External 清单授权到 Artifact 与 CLI 数据作用域签发两条、CLI 通用渲染一条。变异（均逐字节还原）：
+        门禁 Host/CLI/Core/App 清单外注入各红 1、清单多一项红 1、删 `library.` 判据红 2；U10 放过未声明依赖红
+        runtime 3 / CLI 1 / 验收 2，放过未声明方法红 runtime 2 / CLI 1，CLI 端口绕过平台授权与账本红 CLI 3，
+        CLI / Host 数据作用域不接执行体各红验收 2 / 5；进程授权放过未运行状态红 1。
 - [ ] 10.10 C2 Memory（2.5–4 亿）。
 - [ ] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
 - [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
@@ -1016,8 +1042,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   `session/model-visible.ts`），节 id 前缀闸因此无人触发；删闸还是给发行目录打标记、以及新轨
   `plugin-runtime/src/activation.ts` 是否改用该守卫，交 D1 决定。
 - **`scope/home.ts` 的 `pluginsDir` / `plugin()` 在 A1 之后零生产消费者**，A3 未删（不在本片文件清单内），交 D1。
-- **插件间 control 调用 CLI 未接**（G3 引入）：CLI 没有任何 control 平台上下文，`PluginCliCommandContext`
-  不签发 `peers`；生产首消费者 C3a 若需 CLI 侧调用，由 C3a 自带 CLI 的 control 上下文时一并接上。
+- ~~**插件间 control 调用 CLI 未接**~~（G3 引入，C3a 已接）：CLI 插件命令与生命周期都签发 `peers`。残留：
+  CLI 的目标侧上下文只有通用运行资源（无工作区/揭示/HTML 预览端口），`dataScope: 'user'` 的 control 在 CLI
+  fail-closed；CLI 目前没有外部 Agent 运行时，External→Artifact 在 CLI 下没有生产调用点，只有验收 Wire。
+- **Artifact 三个文件 control 对 `plugin.call` 同样开放**（C3a 引入）：manifest 声明的 control 没有「仅限插件间
+  调用」这一档，App 理论上也能经 `plugin.call` 调 `library.publish-file`（只能写入调用方给的字节，不读路径）。
+  需要时另立「调用方限定」的声明位。
 - **后台服务启用集合仍由 Host 外部推送**（G3）：`setEnabledPluginIds` 的 `runnable` 集合与 registry
   的 active 状态双轨并存，D1 把启用判定迁入 plugin-runtime 时收成一处。
 - **v1 会话与历史所有权账本留在盘上**（B1 引入）：`<ws>/sessions/` 下的 v1 会话不再被列出、读取或写入，
