@@ -1080,8 +1080,10 @@ describe('推送涉及的测试范围', () => {
   test('产线包变化会运行通过开发依赖导入它的跨包集成测试', () => {
     const actual = repositoryWorkspaces();
 
-    expect(affectedWorkspaceNames(['packages/topos-plugin-memory/src/store.ts'], actual)).toContain(
-      '@topos/plugin-context',
+    // 样本：验收包只经 devDependencies 引用技能插件（它没有任何生产依赖），
+    // 因此技能插件变化能扩散到验收包，只可能来自开发依赖这条边。
+    expect(affectedWorkspaceNames(['packages/topos-plugin-skill/src/tool.ts'], actual)).toContain(
+      '@topos/plugin-acceptance',
     );
   });
 
