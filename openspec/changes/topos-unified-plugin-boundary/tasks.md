@@ -943,18 +943,18 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] G5 对照验收（2026-10-08）：`assets/ux-inspector-slots-v1-impl-*.png` 亮/暗 × 1440 与 390；
         不注入分区时与现状基线逐像素一致。断连态与键盘焦点由用例覆盖，无截图；减少动态效果为 CSS 降级未截图。
         分区主体前后截图等价仍由 C3c/C4/C6-5 各自提供。
-  - [x] U6 mark / U7 activity UX 初稿就绪：`S-APP-07`（条目标记）/ `S-APP-08`（活动摘要），UX 初稿 v1、2026-10-08、
-        状态「初稿」（未经用户确认）；design §23.9（§23.8 已被 G2 落地记录占用，故顺延）、
-        `specs/plugin-application-surface/spec.md`「条目标记与活动摘要的新增可见态」；设计源 `assets/activity-mark-v1.html`，
-        渲染 `assets/render-activity-mark.mjs`；现状基线 `assets/ux-activity-mark-v1-baseline-*.png`（夹具
-        `packages/topos-app/gallery/activity-mark-baseline.html`，真实组件、不连宿主）。建议闭集
-        `done | running | pending | blocked | failed | stopped`，插件不能指定标记与状态徽章颜色；U7 草案的 `tone` 建议删去，
-        改由 `status`（同一闭集）决定徽章色调，另增 `detail`。
-        未决（详见 §23.9）：①条目需两枚标签（执行者 + 受阻原因），`DisplayItem` 只有一个 `tag`；②焦点项无字段；
-        ③`pending` 转圈与 `stopped` 用对勾两处现状缺陷是否借迁移修正；④子代理 / 成员身份章按 Agent 名取头像与色调，
-        描述符表达不了；⑤跨插件去重（派给子代理的工作项会被两个插件各报一行）需关联键；⑥顶部总进度归哪个来源；
-        ⑦窄窗口带标签条目折行是相对现状的变化；⑧活动标题现状在一行内硬裁无省略号；⑨Memory 回放条目统一说法，
-        建议「参考记忆」（诊断页「记忆」与轨迹页「记忆上下文」两页都改字，须用户确认后由 C2-2 落地）。
+  - [x] U6 mark / U7 activity UX 初稿就绪（v2，2026-10-08，状态「初稿」，替代同日 v1）：`S-APP-07`（条目标记）/
+        `S-APP-08`（活动摘要）；design §23.9（§23.8 已被 G2 落地记录占用，故顺延）、
+        `specs/plugin-application-surface/spec.md`「条目标记与活动摘要的新增可见态」；设计源 `assets/activity-mark-v2.html`，
+        渲染 `assets/render-activity-mark.mjs`（缺省 v2）；现状基线 `assets/ux-activity-mark-v1-baseline-*.png`（夹具
+        `packages/topos-app/gallery/activity-mark-baseline.html`，真实组件、不连宿主）；v1 保留为被替代版本。
+        v1 九条未决与 v2 三条均已裁决（详见 §23.9 裁决记录）：闭集 `done | running | pending | blocked | failed | stopped`
+        采纳，插件不能指定标记与徽章颜色，U7 删 `tone`、徽章色调由同一闭集 `status` 决定、增 `detail`（主会话）；
+        ①条目 `tag` 改 `tags`（≤2）（主会话）；②增 `focused`，同插件以最新一帧为准、旧卡焦点消失（主会话，C4 不可行再回改）；
+        ③⑧`pending` 静态虚线圆、`stopped` 禁止圆、活动标题加省略号，借迁移修正，三处不再以逐像素等价为证（用户）；
+        ④描述符 `avatar: {seed}`（主会话）；⑤`correlation.key` 去重只留依赖方，互不依赖两行都保留（安全约束，主会话）；
+        ⑥总进度由平台按 `status` 汇总，读屏名「活动进度」（主会话）；⑦窄窗口带标签条目折第二行，接受（主会话）；
+        ⑨Memory 回放条目统一为「参考记忆」，诊断页与轨迹页都改，交 C2-2（用户）。当前无仍未决问题。
   - [ ] U6 mark / U7 activity 界面实现与对照验收：待上述未决裁决后，协议开放 `mark` / `activity`（封存校验放行闭集），
         App 通用条目与活动面板投影实现，C4/C5/C6 各自提供前后截图等价。
 - [ ] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
