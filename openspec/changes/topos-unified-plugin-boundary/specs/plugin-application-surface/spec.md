@@ -232,13 +232,16 @@ MCP 服务迁移基线为 `S-MCP-01`（`assets/ux-mcp-surface-parity-v1-light.pn
 固定目录、搜索、添加、导入、编辑、测试后启用、查看工具、取消和凭据不回显的既有行为；App SHALL NOT
 保留 MCP DTO、组件、业务文案、图标、control 调用或专用 RPC。
 
-硬切 A2 的插件页基线为 `S-PLUGIN-A2`（design §23.5；`assets/ux-plugin-page-a2-v1-empty-light.png`、
-`…-empty-dark.png`、`…-rejected-light.png`、`…-rejected-dark.png`、`…-rejected-narrow.png` 与局部对照图
-`assets/ux-plugin-page-a2-v1-compare.png`），状态为“UX 初稿 v1 / 2026-10-07 / 未确认”，可编辑源为
-`assets/plugin-page-after-kernel-removal-v1.html`。它 SHALL 约束旧管理面删除后「插件」页签只剩
-「已安装插件」与「内置插件」两组，以及未生效斜杠命令在提供方插件卡内的呈现。
+硬切 A2 的插件页基线为 `S-PLUGIN-A2`（design §23.6；`assets/ux-plugin-page-a2-v2-empty-light.png`、
+`…-empty-dark.png`、`…-rejected-light.png`、`…-rejected-dark.png`、`…-rejected-narrow.png`、
+`…-builtin-light.png`、`…-error-light.png`、`…-error-dark.png` 与局部对照图
+`assets/ux-plugin-page-a2-v2-compare.png`），状态为“UX 初稿 v2 / 2026-10-07 / 未确认”（替代同日 v1），
+可编辑源为 `assets/plugin-page-after-kernel-removal-v2.html`。它 SHALL 约束旧管理面删除后「插件」页签只剩
+「可配置的插件」与「内置插件」两组、未生效斜杠命令在提供方插件卡内的呈现，以及命令列表读取失败的错误态。
 
-![S-PLUGIN-A2-02 亮色：未生效命令挂在提供方插件卡内](../../assets/ux-plugin-page-a2-v1-rejected-light.png)
+![S-PLUGIN-A2-02 亮色：未生效命令挂在提供方插件卡内](../../assets/ux-plugin-page-a2-v2-rejected-light.png)
+
+![S-PLUGIN-A2-05 亮色：命令列表读取失败](../../assets/ux-plugin-page-a2-v2-error-light.png)
 
 #### Scenario: 尚无 UX 初稿
 
@@ -287,13 +290,22 @@ MCP 服务迁移基线为 `S-MCP-01`（`assets/ux-mcp-surface-parity-v1-light.pn
 #### Scenario: 删除旧管理面后未生效命令挂到提供方插件卡
 
 - **GIVEN** `S-PLUGIN-A2` 已先于 A2 界面代码提交
-- **WHEN** 「插件」页签渲染且宿主返回的命令表含被拒条目
-- **THEN** 页签正文 SHALL 只含「已安装插件」与「内置插件」两组，不得出现批准、停用或删除旧来源插件的动作
-- **AND** 每条被拒命令 SHALL 出现在其提供方插件卡内；提供方不在该组时 SHALL 落入组尾一张卡，不得丢弃
-- **AND** 无被拒命令时卡内 SHALL NOT 出现任何标记
-- **AND** 理由 SHALL 完整显示、不截断不折叠，且不得包含内部插件标识
+- **WHEN** 「插件」页签渲染且宿主返回的有效命令表含被拒条目
+- **THEN** 页签正文 SHALL 只含「可配置的插件」与「内置插件」两组，不得出现批准、停用或删除旧来源插件的动作
+- **AND** 每条被拒命令 SHALL 按「可配置的插件」卡 →「内置插件」卡 → 组尾「未归属的命令」卡的顺序归入恰好一张卡，不得丢弃或重复
+- **AND** 理由中的插件 SHALL 以 catalog 解析出的显示名称呈现；解析不到时 SHALL 写「未识别的插件」，不得回落成插件 id
+- **AND** 两插件撞名时每张卡 SHALL 指出各自的对方，下一步 SHALL 只指向页面上真实存在的动作
+- **AND** 无被拒命令时卡内 SHALL NOT 出现任何标记；理由 SHALL 完整显示、不截断不折叠
 - **AND** 目录变更或能力启用/停用成功后 SHALL 重新读取命令表并原位更新
 - **AND** 亮色、暗色、1440px、390px 与键盘焦点 SHALL 分别对照验证
+
+#### Scenario: 命令列表读取失败不得冒充全部生效
+
+- **GIVEN** `plugin.commands` 读取失败或返回无法解析的结果
+- **WHEN** 「插件」页签渲染
+- **THEN** 页签正文顶部 SHALL 出现三段式错误提示与「重试」动作，App 状态 SHALL 区分“读取失败”与“有效且为空”
+- **AND** 已有上一次成功结果时 SHALL 保留并标明其为上一次读取的结果，不得以空表覆盖
+- **AND** 重试 SHALL 再次调用 `plugin.commands`；成功后提示 SHALL 消失
 
 ### Requirement: app effect 不依赖 surface
 

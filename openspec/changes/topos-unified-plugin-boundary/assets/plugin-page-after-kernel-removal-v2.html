@@ -5,15 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>插件页初稿 S-PLUGIN-A2</title>
     <!--
-      S-PLUGIN-A2 · v1 · 2026-10-07 · UX 初稿（未确认）
-      切片 A2（tasks §10.2）：删除旧管理面后「插件」页签只剩「已安装插件」与「内置插件」两组；
-      未生效的斜杠命令挂进提供它的那张插件卡。
+      S-PLUGIN-A2 · v2 · 2026-10-07 · UX 初稿（未确认）· 替代 v1（同日，按主会话对七条未决问题的裁定修订）
+      切片 A2（tasks §10.2）：删除旧管理面后「插件」页签只剩「可配置的插件」与「内置插件」两组；
+      未生效的斜杠命令挂进提供它的那张插件卡；命令表读取失败有明确错误态。
 
       配色只取真实的 tokens.css（零颜色字面量）。暗色档由 :root[data-scheme='dark'] 承担，
       与产品同一个开关，不在亮色页里画一块假暗色区。
 
       用法（无头 Chrome 截图）：
-        plugin-page-after-kernel-removal-v1.html?frame=empty|rejected|compare&theme=light|dark
+        plugin-page-after-kernel-removal-v2.html?frame=empty|rejected|builtin|error|compare&theme=light|dark[&width=narrow]
       示例数据全部虚构，不含真实插件标识、路径或凭据。
     -->
     <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
@@ -364,6 +364,92 @@
       :root[data-frame='compare'] [data-show]:not([data-show~='compare']) {
         display: none;
       }
+
+      :root[data-frame='builtin'] [data-show]:not([data-show~='builtin']),
+      :root[data-frame='error'] [data-show]:not([data-show~='error']) {
+        display: none;
+      }
+
+      /* ── 内置插件卡（对应 CapabilityPane：图标框 + 名称 + 状态文字 + 说明 + 页脚动作） ── */
+      .capHead {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--card-section-gap);
+      }
+      .capIcon {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: var(--radius-control);
+        background: hsl(var(--tone) / 0.14);
+        color: hsl(var(--tone));
+      }
+      .capHead strong {
+        flex: 1;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        padding-top: 7px;
+      }
+      .capHead .state {
+        padding-top: 8px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.56);
+      }
+      .capFoot {
+        display: flex;
+        justify-content: flex-end;
+        padding-top: var(--card-section-gap);
+        border-top: 1px solid hsl(var(--border));
+      }
+      .capFoot .state {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.56);
+      }
+
+      /* ── 错误态：页签正文顶部一条，细边 + 图标承担语义色，不做大面积彩色底 ── */
+      .alert {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: start;
+        gap: 4px 12px;
+        padding: 14px 16px;
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-left: 3px solid hsl(var(--danger));
+        border-radius: var(--radius-card);
+      }
+      .alert svg {
+        margin-top: 3px;
+        color: hsl(var(--danger));
+      }
+      .alert strong {
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+      .alert p {
+        grid-column: 2;
+        font-size: var(--fs-xs);
+        line-height: 1.6;
+        color: hsl(var(--foreground) / 0.72);
+      }
+      .alert .btn {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+        align-self: center;
+      }
+      @media (max-width: 760px) {
+        .alert {
+          grid-template-columns: auto 1fr;
+        }
+        .alert .btn {
+          grid-column: 2;
+          grid-row: auto;
+          justify-self: start;
+        }
+      }
     </style>
   </head>
   <body>
@@ -409,31 +495,55 @@
         <circle cx="128" cy="88" r="18" style="fill: hsl(var(--card))" stroke="currentColor" stroke-width="16" />
         <circle cx="192" cy="144" r="18" style="fill: hsl(var(--card))" stroke="currentColor" stroke-width="16" />
       </symbol>
+      <symbol id="xcircle" viewBox="0 0 256 256">
+        <circle cx="128" cy="128" r="96" fill="none" stroke="currentColor" stroke-width="18" />
+        <path stroke="currentColor" stroke-width="18" stroke-linecap="round" d="M96 96l64 64M160 96l-64 64" />
+      </symbol>
+      <symbol id="brain" viewBox="0 0 256 256">
+        <circle cx="128" cy="128" r="80" fill="none" stroke="currentColor" stroke-width="16" />
+        <path stroke="currentColor" stroke-width="16" stroke-linecap="round" d="M128 56v144M88 104h80M88 152h80" />
+      </symbol>
+      <symbol id="flow" viewBox="0 0 256 256">
+        <rect x="40" y="40" width="64" height="64" rx="12" fill="none" stroke="currentColor" stroke-width="16" />
+        <rect x="152" y="152" width="64" height="64" rx="12" fill="none" stroke="currentColor" stroke-width="16" />
+        <path fill="none" stroke="currentColor" stroke-width="16" d="M104 72h48a32 32 0 0 1 32 32v48" />
+      </symbol>
     </svg>
 
     <!-- 图注带 -->
     <div class="meta">
       <strong>S-PLUGIN-A2</strong>
-      <span data-show="empty">S-PLUGIN-A2-01 · 无未生效命令（缺省态）</span>
-      <span data-show="rejected">S-PLUGIN-A2-02 · 有未生效命令</span>
+      <span data-show="empty">S-PLUGIN-A2-01 · 全部生效（缺省态）</span>
+      <span data-show="rejected">S-PLUGIN-A2-02 · 有未生效命令（提供方在「可配置的插件」组）</span>
+      <span data-show="builtin">S-PLUGIN-A2-04 · 有未生效命令（提供方只在「内置插件」组）</span>
+      <span data-show="error">S-PLUGIN-A2-05 · 命令列表读取失败</span>
       <span data-show="compare">S-PLUGIN-A2-03 · 修改前后局部对照</span>
-      <span>v1 · 2026-10-07</span>
+      <span>v2 · 2026-10-07 · 替代 v1</span>
       <span class="draft">UX 初稿 · 未确认</span>
-      <span>设计源 assets/plugin-page-after-kernel-removal-v1.html · 示例数据为虚构 · 「内置插件」组为示意，本切片不改</span>
+      <span>设计源 assets/plugin-page-after-kernel-removal-v2.html · 示例数据为虚构</span>
     </div>
 
-    <!-- ════════ S-PLUGIN-A2-01 / -02：修改后的「插件」页签 ════════ -->
-    <main class="page" data-show="empty rejected">
+    <main class="page" data-show="empty rejected builtin error">
       <h1 class="title">插件</h1>
       <nav class="tabs" aria-label="插件页签">
         <span class="tab"><svg width="14" height="14"><use href="#puzzle" /></svg>插件</span>
       </nav>
       <div class="tabBody">
+        <!-- S-PLUGIN-A2-05：读取失败。位于页签正文顶部，与「全部生效」在结构上不同。 -->
+        <div class="alert" role="alert" data-show="error">
+          <svg width="16" height="16" aria-hidden="true"><use href="#xcircle" /></svg>
+          <strong>无法确认插件命令是否生效</strong>
+          <p>
+            读取插件命令列表时未收到有效响应，因此本页暂时无法列出未生效的命令，输入框中的插件命令也暂不可用。请点击「重试」；如仍失败，请重新启动 小搭。
+          </p>
+          <button class="btn" type="button">重试</button>
+        </div>
+
         <section class="group" aria-labelledby="g-catalog">
           <header class="groupHead">
             <svg width="14" height="14" aria-hidden="true"><use href="#puzzle" /></svg>
-            <strong id="g-catalog">已安装插件</strong>
-            <span>由插件目录提供，无需应用内注册</span>
+            <strong id="g-catalog">可配置的插件</strong>
+            <span>以下插件提供单独的设置页面；启用与停用请在下方「内置插件」一组中操作</span>
           </header>
           <div class="grid">
             <article class="card">
@@ -446,16 +556,14 @@
                 </div>
                 <ul>
                   <li>
-                    <code>/search</code>
+                    <code>/summary</code>
                     <p>
-                      插件「知识库」提供的命令「/search」未启用：该名称已由另一项启用的功能保留，系统无法可靠判断应当执行哪一项。请停用占用该名称的功能，或联系该插件的提供方更换命令名称，之后此命令即可生效。
+                      与「定时任务」冲突：两个插件提供了同名命令，因此都未生效。在下方「内置插件」一组中停用其中一个后，另一个插件的此命令即可生效。
                     </p>
                   </li>
                   <li>
-                    <code>/summary</code>
-                    <p>
-                      命令「/summary」未启用：插件「知识库」、「定时任务」都提供了同名命令，无法确定应当执行哪一个。请停用其中一个插件，另一个插件提供的该命令即可生效。
-                    </p>
+                    <code>/help</code>
+                    <p>与内置命令重名，因此未生效。内置的「/help」不受影响，仍可正常使用，无需处理。</p>
                   </li>
                 </ul>
               </section>
@@ -475,7 +583,7 @@
                   <li>
                     <code>/summary</code>
                     <p>
-                      命令「/summary」未启用：插件「知识库」、「定时任务」都提供了同名命令，无法确定应当执行哪一个。请停用其中一个插件，另一个插件提供的该命令即可生效。
+                      与「知识库」冲突：两个插件提供了同名命令，因此都未生效。在下方「内置插件」一组中停用其中一个后，另一个插件的此命令即可生效。
                     </p>
                   </li>
                 </ul>
@@ -490,7 +598,7 @@
             </article>
             <article class="card orphan" data-show="rejected" aria-labelledby="r-orphan">
               <div class="heading"><strong id="r-orphan">未归属的命令</strong></div>
-              <p>以下命令的提供方未出现在当前插件目录中，因此无法归入某一张插件卡。</p>
+              <p>以下命令的提供方未能在当前插件目录中识别，因此无法归入某一张插件卡。</p>
               <section class="rejects">
                 <div class="rejectsHead">
                   <svg width="14" height="14" aria-hidden="true"><use href="#warn" /></svg>
@@ -499,9 +607,7 @@
                 <ul>
                   <li>
                     <code>/export-report-with-a-deliberately-long-command-name</code>
-                    <p>
-                      插件「报表导出」提供的第 2 条命令未启用：命令说明不能为空。请联系该插件的提供方修正后重新安装。
-                    </p>
+                    <p>由「未识别的插件」提供。该命令的声明不完整（缺少说明），因此未生效；该插件的其余功能不受影响。</p>
                   </li>
                 </ul>
               </section>
@@ -517,16 +623,42 @@
           </header>
           <div class="grid">
             <article class="card">
-              <div class="heading"><strong>工作项</strong><span class="state">已启用</span></div>
+              <div class="capHead">
+                <span class="capIcon" data-tone="teal" aria-hidden="true"><svg width="18" height="18"><use href="#brain" /></svg></span>
+                <strong>记忆</strong><span class="state">已启用</span>
+              </div>
+              <p>在会话之间保留您确认过的偏好与事实，供后续任务参考。</p>
+              <section class="rejects" data-show="builtin" aria-labelledby="r-mem">
+                <div class="rejectsHead">
+                  <svg width="14" height="14" aria-hidden="true"><use href="#warn" /></svg>
+                  <span id="r-mem">未生效的命令</span><span class="count">1 条</span>
+                </div>
+                <ul>
+                  <li>
+                    <code>/plan</code>
+                    <p>
+                      该名称已由「工作流」保留，系统无法判断应执行哪一项，因此未生效。如需使用此命令，请在本组中停用「工作流」。
+                    </p>
+                  </li>
+                </ul>
+              </section>
+              <div class="capFoot"><button class="btn" type="button">停用</button></div>
+            </article>
+            <article class="card">
+              <div class="capHead">
+                <span class="capIcon" data-tone="indigo" aria-hidden="true"><svg width="18" height="18"><use href="#flow" /></svg></span>
+                <strong>工作流</strong><span class="state">已启用</span>
+              </div>
+              <p>按预先定义的步骤编排多段任务，并在每一步之间保留结果。</p>
+              <div class="capFoot"><button class="btn" type="button">停用</button></div>
+            </article>
+            <article class="card">
+              <div class="capHead">
+                <span class="capIcon" data-tone="blue" aria-hidden="true"><svg width="18" height="18"><use href="#puzzle" /></svg></span>
+                <strong>工作项</strong><span class="state">已启用</span>
+              </div>
               <p>记录清单、后台作业与跨会话任务的执行进度。</p>
-            </article>
-            <article class="card">
-              <div class="heading"><strong>子代理</strong><span class="state">已启用</span></div>
-              <p>允许主 Agent 把一部分任务交给独立上下文中的子代理执行。</p>
-            </article>
-            <article class="card">
-              <div class="heading"><strong>团队</strong><span class="state">已启用</span></div>
-              <p>让 Agent 小队中的成员协同工作。依赖「工作项」与「子代理」。</p>
+              <div class="capFoot"><span class="state">固定启用</span></div>
             </article>
           </div>
         </section>
@@ -562,11 +694,11 @@
               <div class="broken rel">
                 <span class="note pin">3</span>
                 <code class="mono">/summary</code>
-                <span>命令「/summary」未启用：……请停用其中一个插件，另一个插件提供的该命令即可生效。</span>
+                <span>插件「sample-plugin」提供的命令……请联系该插件的提供方修正后重新安装。</span>
               </div>
             </div>
           </section>
-          <section class="group">
+          <section class="group rel">
             <header class="groupHead">
               <svg width="14" height="14" aria-hidden="true"><use href="#puzzle" /></svg>
               <strong>已安装插件</strong><span>由插件目录提供，无需应用内注册</span>
@@ -591,9 +723,10 @@
         <div class="side">修改后（本初稿）</div>
         <div class="tabBody">
           <section class="group">
-            <header class="groupHead">
+            <header class="groupHead added rel">
+              <span class="note add pin" style="right: auto; left: -10px">6</span>
               <svg width="14" height="14" aria-hidden="true"><use href="#puzzle" /></svg>
-              <strong>已安装插件</strong><span>由插件目录提供，无需应用内注册</span>
+              <strong>可配置的插件</strong><span>以下插件提供单独的设置页面；启用与停用请在下方「内置插件」一组中操作</span>
             </header>
             <div class="grid">
               <article class="card">
@@ -608,7 +741,7 @@
                   <ul>
                     <li>
                       <code>/summary</code>
-                      <p>命令「/summary」未启用：……请停用其中一个插件，另一个插件提供的该命令即可生效。</p>
+                      <p>与「定时任务」冲突：……在下方「内置插件」一组中停用其中一个后，另一个插件的此命令即可生效。</p>
                     </li>
                   </ul>
                 </section>
@@ -617,7 +750,7 @@
               <article class="card orphan added rel">
                 <span class="note add pin">5</span>
                 <div class="heading"><strong>未归属的命令</strong></div>
-                <p>提供方未出现在当前插件目录中的命令落在组尾这一张卡里。</p>
+                <p>提供方未能在当前目录中识别的命令落在组尾这一张卡里；只在「内置插件」组有卡的提供方，命令挂到那张卡里。</p>
               </article>
             </div>
           </section>
@@ -631,11 +764,12 @@
       </section>
     </div>
     <div class="legend" data-show="compare">
-      <div><span class="note">1</span>整组删除：组头、警示图标与说明。§23.2 之后只剩随应用发布的插件，没有需要人工批准的来源。</div>
+      <div><span class="note">1</span>整组删除：组头、警示图标与说明。只剩随应用发布的插件，没有需要人工批准的来源。</div>
       <div><span class="note">2</span>删除：批准并加载 / 停用 / 删除三个动作及其二次确认、「需要重新启动」结果条、无法读取的插件卡。</div>
-      <div><span class="note">3</span>迁出：未生效的命令不再以散卡挂在旧组里（旧组一旦为空，它们会随整组一起消失）。</div>
-      <div><span class="note add">4</span>新增：提供方插件卡内的「未生效的命令」段；缺省态（全部生效）不出现任何标记。</div>
-      <div><span class="note add">5</span>新增：提供方不在当前目录中的命令落在「已安装插件」组尾的一张虚线卡里，不丢弃。</div>
+      <div><span class="note">3</span>迁出并改写：未生效的命令不再以散卡挂在旧组里；理由不再含包级标识，不再指向已不存在的「重新安装」。</div>
+      <div><span class="note add">4</span>新增：提供方插件卡内的「未生效的命令」段，写明与哪一个插件冲突、在哪里停用；全部生效时不出现任何标记。</div>
+      <div><span class="note add">5</span>新增：提供方未能识别的命令落在组尾虚线卡；只在「内置插件」组有卡的提供方见 S-PLUGIN-A2-04。</div>
+      <div><span class="note add">6</span>改写：组头「已安装插件 · 由插件目录提供，无需应用内注册」→「可配置的插件」，说明改为用户能据以行动的一句。</div>
     </div>
   </body>
 </html>
