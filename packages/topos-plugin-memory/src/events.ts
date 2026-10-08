@@ -1,9 +1,8 @@
-import type { MemoryScope } from '@topos/core';
 import type { ExtensionEvent, Projection } from '@topos/core/extension';
 import type { ReplayEntryContent } from '@topos/core/observability';
 
 import { memoryContextReplayPayload } from './display.js';
-import { MEMORY_NAMESPACE, type MemorySource } from './types.js';
+import { MEMORY_NAMESPACE, type MemoryScope, type MemorySource } from './types.js';
 
 /** 当前记忆功能唯一的模型可见事件。 */
 export const MEMORY_CONTEXT_EVENT = `${MEMORY_NAMESPACE}.context`;

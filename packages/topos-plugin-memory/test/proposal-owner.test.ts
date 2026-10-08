@@ -271,7 +271,7 @@ describe('Memory proposal owner', () => {
     const release = deferred();
     let active = 0;
     let maximum = 0;
-    const key = workspace.scope.paths.memory;
+    const key = workspace.scope.paths.dataDir('memory');
     const firstWrite = firstMemory.coordinator!.runExclusive(key, async () => {
       active += 1;
       maximum = Math.max(maximum, active);

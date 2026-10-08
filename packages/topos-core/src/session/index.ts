@@ -23,7 +23,6 @@ export type {
   InvariantReport,
   InvariantViolation,
   InvariantViolationCode,
-  MemoryScope,
   MessageAttachment,
   MessageOrigin,
   ModelContentBlock,
@@ -53,7 +52,6 @@ export type {
 export {
   INVARIANT_MODES,
   INVARIANT_VIOLATION_CODES,
-  MEMORY_SCOPES,
   MODEL_ROLES,
   MODEL_VISIBLE_EVENT_TYPES,
   isModelVisible,

@@ -5,11 +5,10 @@
  * <AGENT_HOME>/
  *   users/<uid>/
  *     profile.json
- *     memory/*.jsonl
  *     workspaces/<wsid>/
  *       workspace.json
  *       files/                  # ← 沙箱 workspace-write 的根
- *       teams/ experts/ memory/
+ *       teams/ experts/
  *       sessions-v2/<sid>/      # 目录名随协议主版本走，见 SESSIONS_DIRNAME
  *         events-00000.jsonl    # 分片
  *         spans.jsonl
@@ -110,7 +109,6 @@ function dataDirOf(scopeDir: string, name: string): string {
 export interface UserPaths {
   readonly dir: string;
   readonly profile: string;
-  readonly memoryDir: string;
   readonly security: string;
   readonly workspacesDir: string;
   /** 用户层插件数据目录 `users/<uid>/<name>`；`name` 经 `assertDataDirName`。 */
@@ -125,7 +123,6 @@ export interface WorkspacePaths {
   readonly files: string;
   readonly teams: string;
   readonly experts: string;
-  readonly memory: string;
   readonly sessions: string;
   /** 工作区审批模式与一条规则一个文档的治理目录。 */
   readonly security: string;
@@ -224,7 +221,6 @@ function buildUserPaths(usersDir: string, userId: string): UserPaths {
   return Object.freeze({
     dir,
     profile: path.join(dir, 'profile.json'),
-    memoryDir: path.join(dir, 'memory'),
     security: path.join(dir, 'security'),
     workspacesDir: path.join(dir, 'workspaces'),
     dataDir: (name: string) => dataDirOf(dir, name),
@@ -239,7 +235,6 @@ function buildWorkspacePaths(user: UserPaths, workspaceId: string): WorkspacePat
     files: path.join(dir, 'files'),
     teams: path.join(dir, 'teams'),
     experts: path.join(dir, 'experts'),
-    memory: path.join(dir, 'memory'),
     sessions: path.join(dir, SESSIONS_DIRNAME),
     security: path.join(dir, 'security'),
     dataDir: (name: string) => dataDirOf(dir, name),

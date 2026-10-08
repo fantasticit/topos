@@ -216,17 +216,12 @@ const PLUGIN_ENTRY_EXPORTS = [
 ];
 
 /**
- * 五项能力全部落地之后，沾边的导出里**不是机器**的就剩这几个：一份词汇表、
+ * 五项能力全部落地之后，沾边的导出里**不是机器**的就剩这几个：
  * 一个数值区间、插件事件命名空间的前缀常量与它的形状判据（G1/U1，经
  * `@topos/core/protocol` 转出、纯字符串判定、不装载任何东西）。它们不在上面那份名单里
  * 单独列举，因为本用例对它们的断言更强——不只"报备过"，还要逐字钉住取值（见用例末尾）。
  */
-const NOT_MACHINERY_EXPORTS = [
-  'MEMORY_SCOPES',
-  'PLUGIN_EVENT_PREFIX',
-  'PLUGIN_ORDER_RANGE',
-  'isPluginEventType',
-];
+const NOT_MACHINERY_EXPORTS = ['PLUGIN_EVENT_PREFIX', 'PLUGIN_ORDER_RANGE', 'isPluginEventType'];
 
 /**
  * 包入口里合法的压缩相关导出：**一个都没有**。
@@ -239,9 +234,10 @@ const NOT_MACHINERY_EXPORTS = [
 const COMPACTION_ENTRY_EXPORTS: readonly string[] = [];
 
 /**
- * 包入口里合法的记忆相关导出：**只剩词汇表那一个**（`MEMORY_SCOPES`，
- * 由 `NOT_MACHINERY_EXPORTS` 单独钉住取值）。
+ * 包入口里合法的记忆相关导出：**一个都没有**。
  *
+ * 最后一个词汇表常量 `MEMORY_SCOPES` 也已随 C2-1 归还 `@topos/plugin-memory`
+ * （design §23）——core 不认识记忆，作用域表的主人是记忆插件自己。
  * 与压缩同一条：`createMemoryStore` / `injectMemories` / `searchMemory` /
  * `MemoryError` 那十几个符号全部离开了 core。这份空表就是「记忆这块能力
  * 不再由 core 的公开面表达」这句话的机检形态。
@@ -463,14 +459,13 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
    * core 的 `index.ts` 该变小；如果为了让扩展能用而变大，这次改造就是失败的」。
    * 记忆与压缩这两块搬走之后，它们在包入口上的机器（`createMemoryStore` /
    * `compactSession` / `attachAutoCompaction` …二十多个符号）必须**一个不剩**，
-   * 只留两个词汇表常量。这条用例就是那句验收判据的机检形态。
+   * 词汇表常量也不留。这条用例就是那句验收判据的机检形态。
    *
    * 留在核心的插件加载与授信门禁仍走逐项报备（`PLUGIN_ENTRY_EXPORTS`）：
    * 装载插件是运行时本身的能力，不是某一块可外置的业务。
    */
   it('两块能力外置之后，包入口里的记忆与压缩机器一个都不剩', () => {
     // 白名单逐项说明为什么允许存在：
-    //  - MEMORY_SCOPES：记忆事件的作用域枚举（词汇表，冻进 v1），core 里没有任何东西产生它；
     //  - PLUGIN_ORDER_RANGE：提示词分节给插件预留的 order 区间，是个冻结的数值区间，不是加载器。
     const landed = (name: string): boolean =>
       COMPACTION_FINGERPRINT.test(name) ||
@@ -480,7 +475,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     const others = fingerprintedExports(entry).filter((name) => !landed(name));
 
     expect(others).toEqual(NOT_MACHINERY_EXPORTS);
-    // **正着断言"搬空了"**：只剩词汇表那一个，机器一个不剩。
+    // **正着断言"搬空了"**：记忆相关的导出一个不剩，连词汇表也没有。
     expect(
       fingerprintedExports(entry).filter(
         (name) => /memor/i.test(name) && !NOT_MACHINERY_EXPORTS.includes(name),
@@ -500,10 +495,6 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     expect(fingerprintedExports(entry).filter((name) => COMPACTION_FINGERPRINT.test(name))).toEqual(
       [...COMPACTION_ENTRY_EXPORTS],
     );
-    // **四级，不是三级**：P1 留位时只写了三级，`topos-memory-plugins` 的 spec 明写
-    // 「作用域四级：用户 / 工作区 / 会话 / 运行」，落地时据此补上了 `run`。
-    // 顺序是从窄到宽，与 P1 留下的那三个一致——注入时越窄的越靠后，冲突时后说的赢。
-    expect([...entry.MEMORY_SCOPES]).toEqual(['run', 'session', 'workspace', 'user']);
     expect(entry.PLUGIN_EVENT_PREFIX).toBe('plugin.');
     expect(entry.PLUGIN_ORDER_RANGE).toEqual({ min: 50, max: 89 });
     expect(typeof entry.PLUGIN_ORDER_RANGE).not.toBe('function');

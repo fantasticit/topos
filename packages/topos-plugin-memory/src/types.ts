@@ -11,14 +11,18 @@
  * **零外部服务是硬要求**：本地 JSON + BM25 是完整基线；embedding 只是一项可选增强。
  * 本地记录始终是唯一真相，词法索引、向量和融合排序都是可删除、可重建的派生结果。
  */
-import { MEMORY_SCOPES, type MemoryScope } from '@topos/core';
 
-/*
- * **作用域表留在 core**：它同时约束会话协议与插件记录。本包只转出同一份常量，
- * 让消费者无需维护第二张可能漂移的作用域表。
+/**
+ * 记忆的作用域。**四级**：运行 / 会话 / 工作区 / 用户。
+ *
+ * 寿命分两档：`user` / `workspace` 落盘长期存活且**只由显式写入产生**；
+ * `session` / `run` 只活在对应作用域的生命周期里——它们的生存期就是那个作用域本身。
+ *
+ * **这张表的主人是本包**：core 不认识记忆，会话协议里也没有任何一处约束它
+ * （design §23，C2-1）。消费者一律从这里取，不另抄一份。
  */
-export { MEMORY_SCOPES };
-export type { MemoryScope };
+export const MEMORY_SCOPES = ['run', 'session', 'workspace', 'user'] as const;
+export type MemoryScope = (typeof MEMORY_SCOPES)[number];
 
 /**
  * **本包在两个命名空间里共用的那一个标识。**

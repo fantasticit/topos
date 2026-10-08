@@ -69,14 +69,15 @@ describe('scope/home 目录布局', () => {
   const root = path.join(path.sep, 'srv', 'topos');
   const layout = createAgentHomeLayout(root);
 
-  it('用户层：profile / memory / workspaces', () => {
+  it('用户层：profile / security / workspaces，不含任何插件的目录', () => {
     const user = layout.user('u1');
 
-    expect(user).toMatchObject({
+    expect(user).toEqual({
       dir: path.join(root, 'users', 'u1'),
       profile: path.join(root, 'users', 'u1', 'profile.json'),
-      memoryDir: path.join(root, 'users', 'u1', 'memory'),
+      security: path.join(root, 'users', 'u1', 'security'),
       workspacesDir: path.join(root, 'users', 'u1', 'workspaces'),
+      dataDir: expect.any(Function),
     });
   });
 
@@ -92,7 +93,6 @@ describe('scope/home 目录布局', () => {
       files: path.join(dir, 'files'),
       teams: path.join(dir, 'teams'),
       experts: path.join(dir, 'experts'),
-      memory: path.join(dir, 'memory'),
       sessions: path.join(dir, 'sessions-v2'),
       security: path.join(dir, 'security'),
       dataDir: expect.any(Function),
