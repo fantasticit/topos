@@ -9,6 +9,9 @@
  *
  * 顺带钉住第二件事：浏览器安全的主体只依赖 core；`src/node/` 可使用清单中明确声明的
  * 文件锁依赖。审计必须递归，否则恰好会漏掉这条唯一的第三方运行时依赖。
+ *
+ * 第三件：`src/surface/` 是设置弹窗里那一格的 iframe 界面（C2-7），它的依赖单列——
+ * 只许界面库与插件界面协议，不许回头引运行时本体。
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -31,7 +34,7 @@ async function sources(dir = srcDir): Promise<readonly Source[]> {
       if (entry.isDirectory()) {
         return sources(at);
       }
-      return entry.name.endsWith('.ts')
+      return /\.tsx?$/u.test(entry.name)
         ? [
             {
               name: path.relative(srcDir, at).split(path.sep).join('/'),
@@ -69,7 +72,11 @@ describe('产线代码的 import 面', () => {
     const packageNamesOf = (specifiers: readonly string[]) =>
       specifiers
         .filter((name) => !name.startsWith('.') && !name.startsWith('node:'))
-        .map((name) => (name.startsWith('@') ? name.split('/').slice(0, 2).join('/') : name));
+        .map((name) =>
+          name.startsWith('@')
+            ? name.split('/').slice(0, 2).join('/')
+            : (name.split('/')[0] ?? name),
+        );
 
     const runtimePackages = packageNamesOf(external);
     const manifest = JSON.parse(await readFile(packageFile, 'utf8')) as {
@@ -89,7 +96,9 @@ describe('产线代码的 import 面', () => {
       [
         ...new Set(
           imports
-            .filter((entry) => !entry.source.startsWith('node/'))
+            .filter(
+              (entry) => !entry.source.startsWith('node/') && !entry.source.startsWith('surface/'),
+            )
             .map((entry) => entry.specifier)
             .filter((name) => !name.startsWith('.') && !name.startsWith('node:')),
         ),
@@ -110,6 +119,36 @@ describe('产线代码的 import 面', () => {
         ),
       ),
     ]).toEqual(['@topos/core', '@topos/plugin-node-api', 'proper-lockfile']);
+    expect(
+      [
+        ...new Set(
+          packageNamesOf(
+            imports
+              .filter((entry) => entry.source.startsWith('surface/'))
+              .map((entry) => entry.specifier),
+          ),
+        ),
+      ].sort(),
+    ).toEqual([
+      '@phosphor-icons/react',
+      '@topos/plugin-ui-api',
+      '@topos/ui',
+      'antd',
+      'react',
+      'react-dom',
+    ]);
+  });
+
+  it('设置界面不引运行时本体：只经 surface client 与本插件 control 对话', async () => {
+    const surface = (await sources()).filter((source) => source.name.startsWith('surface/'));
+    expect(surface.length).toBeGreaterThan(5);
+    expect(
+      surface.filter((source) =>
+        /from\s+'(?:@topos\/core|@topos\/plugin-node-api|@topos\/plugin-work|node:)/u.test(
+          source.text,
+        ),
+      ),
+    ).toEqual([]);
   });
 });
 
