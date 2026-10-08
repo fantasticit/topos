@@ -617,6 +617,14 @@ PLAYWRIGHT_MODULE="$(pwd)/packages/topos-app/node_modules/playwright" \
 - `transcript-card`：插件事件的专用呈现；
 - `composer-addon`：输入区附属交互；
 - `conversation-overlay`：当前会话的工作栏观察入口与模态工作面，不替换会话正文。
+- `conversation-inspector`：会话检视列「任务监控」页签里的一个分区（G5 裁决，2026-10-08，见 §23.7）。
+  只允许 `lifecycle: runtime` + `layout: inline`，且必须声明非负整数 `order`（升序；App 自带而尚未迁移
+  的分区占 100 / 200 / 300）与 `visibleWhen: always | when-active`；其它槽声明这两格即拒绝。标题行与
+  计数由 App 在 iframe 外绘制；计数、主体高度与「有无内容」由界面经 `surface.report` 上报。界面可经
+  `topic.subscribe` 订阅**本插件**清单 `topics` 内的主题：身份取签发会话时的插件，未声明或目录未给出
+  主题清单一律拒绝（fail-closed），宿主再按插件所有权核一次；端口关闭或界面撤销即关掉全部订阅；
+  宿主一侧结束订阅时推一次 `resync` 并续订。两个分区之间的关系（如「有团队时任务行交给团队分区」）
+  不由平台裁决，平台只提供分区自报 inactive。
 
 需要占主工作区的页面仍是 `route`，使用 app 自身会话页也在使用的 `layout: workspace`，不另造
 单消费者 workbench slot。`conversation-overlay` 不是为具体插件命名的临时口子：它表达“依附当前
@@ -2016,3 +2024,46 @@ v1 七条未决问题的裁定：理由按显示名称展示、下一步只指�
    刚发生停用时显示。
 5. 390px 透明叠层是既有缺陷，是否由 G5 顺带修复（会让「主体等价」的窄窗基线改变）还是另立任务。
 6. 10 秒超时取值暂定，未与 `PluginSurfaceHost` 其它槽统一。
+
+主会话裁定（2026-10-08，G5 实现据此落地）：
+
+1. 计数由 surface 经桥（`surface.report`）上报，App 绘制标题行与计数；iframe 不画自己框外的东西。
+2. `when-active` 判据同样由 surface 上报（`active`），不由 host topic 判定。
+3. 任务分区与团队分区的互斥不在平台裁决，留给 C6；平台只提供「分区自报 inactive」。
+4. 停用脚注只在本次打开期间刚停用时显示（检视列卸载即清空），不常驻；缺省态不摆标记。
+5. 390px 窄窗口检视列透明缺陷由独立分支 `fix/inspector-narrow-overlay` 修复，G5 不处理。
+6. 加载超时与其它 surface 槽统一、复用既有常量、不新造 10 秒。**实现核查：既有 surface 槽
+   （route / settings / transcript-card / composer-addon / conversation-overlay / input-request）
+   均无任何加载超时常量**，因此 G5 不设加载超时，失败态原因只有「打开时出错」；上文「未在 10 秒内
+   完成加载」与「运行中出错 / 已停止响应」两条原因随之未实现（运行中出错另需 `diagnostics.reportSurfaceError`
+   能力，见 §12.7，尚无实现）。若要超时，应作为全部 surface 槽共用的一个平台常量另行裁决。
+7. §12.2 slot 清单已由 G5 实现提交补写本槽裁决。
+
+实现差异（如实记录）：
+
+- 初稿「iframe 高度复用既有 resize 通道」——仓内并无该通道；高度改由 `surface.report.height` 上报
+  （上限 20000px）。
+- 移除时的 160ms 收起动画未实现：插件停用即卸载分区、`when-active` 自报无内容即不占版面，二者都即时
+  切换；载入 → 就绪的高度生长（200ms）与内容淡入（延迟 40ms、120ms）已实现，减少动态效果下即时。
+- 首版只接通 App 内的分区；`plugin.list` 在启停与目录失效后重读（此前只在首轮读一次，停用插件的
+  runtime 界面会一直挂着）。
+
+实现截图（2026-10-08，整壳预览 `?inspector=<档>` 注入合成分区，App 零改动；
+`assets/render-inspector-slots-impl.mjs` 渲染）。未加 `?inspector` 时检视列与现状基线
+`ux-inspector-slots-v1-baseline-tasks-light.png` / `-team-dark.png` **逐像素一致**（差异像素 0），
+即现有三个分区的行为与外观未变：
+
+![S-APP-06a 实现：正常态（亮）](assets/ux-inspector-slots-v1-impl-ready-light.png)
+![S-APP-06a 实现：正常态（暗）](assets/ux-inspector-slots-v1-impl-ready-dark.png)
+![S-APP-06a 实现：与团队分区交错排序](assets/ux-inspector-slots-v1-impl-team-light.png)
+![S-APP-06b 实现：加载中（亮）](assets/ux-inspector-slots-v1-impl-loading-light.png)
+![S-APP-06b 实现：加载中（暗）](assets/ux-inspector-slots-v1-impl-loading-dark.png)
+![S-APP-06c 实现：加载失败（亮）](assets/ux-inspector-slots-v1-impl-failed-light.png)
+![S-APP-06c 实现：加载失败（暗）](assets/ux-inspector-slots-v1-impl-failed-dark.png)
+![S-APP-06d 实现：插件停用（亮）](assets/ux-inspector-slots-v1-impl-disabled-light.png)
+![S-APP-06d 实现：插件停用（暗）](assets/ux-inspector-slots-v1-impl-disabled-dark.png)
+![S-APP-06 实现：390px 窄窗口（透明叠层为既有缺陷，见裁定 5）](assets/ux-inspector-slots-v1-impl-narrow-light.png)
+
+逐帧对照：06a 标题行、计数位置与分隔线同现状；06b 三条静态占位条、无旋转器；06c 三段式失败卡与
+两个动作同初稿；06d 分区移除、底部一行脚注与「管理插件」同初稿。断连态（06c 下卡）与整页签首次占位
+无预览档，由 `test/app/composition/inspector-sections.test.tsx` 覆盖。
