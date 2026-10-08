@@ -177,11 +177,16 @@ function executableMatches(
   );
 }
 
+/** 目录里「这一代正在运行」的两种状态；与宿主 `plugin.call` 的可调用判据一致。 */
+const RUNNABLE_CATALOG_STATES: ReadonlySet<string> = new Set(['active', 'degraded']);
+
 /** 只做授权决策；不加载插件、不解析 PATH，也不接触 process backend。 */
 export function authorizeProcessLaunch(
   input: ProcessAuthorizationInputV1,
 ): ProcessAuthorizationResultV1 {
-  if (input.catalog.state !== 'active') {
+  // `degraded` 仍是在跑的那一代（例如可选依赖缺席，硬切 C3a 起外部 Agent 以可选依赖声明
+  // 资料库）；它与 `active` 一样可调用，进程授权不另起一条更严的判据。
+  if (!RUNNABLE_CATALOG_STATES.has(input.catalog.state)) {
     return denied('plugin-inactive');
   }
   if (!input.catalog.nativeCapabilities.includes('process')) {

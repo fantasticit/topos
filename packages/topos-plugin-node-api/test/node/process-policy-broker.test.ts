@@ -119,6 +119,16 @@ describe('process policy broker', () => {
     expect(result).toMatchObject({ ok: true, authorized: { executable: grant.executable } });
   });
 
+  it('可选依赖缺席而降级运行的那一代照常授权；未运行的状态一律 fail-closed', () => {
+    expect(authorize({ catalog: { ...catalog(), state: 'degraded' } }).ok).toBe(true);
+    for (const state of ['disabled', 'failed', 'unavailable', 'incompatible', 'pending']) {
+      expect(authorize({ catalog: { ...catalog(), state } })).toMatchObject({
+        ok: false,
+        code: 'plugin-inactive',
+      });
+    }
+  });
+
   it.each([
     ['distribution eligibility', { catalog: { ...catalog(), nativeCapabilities: [] } }],
     ['deployment ceiling', { deployment: { version: 1, executables: [] } }],
