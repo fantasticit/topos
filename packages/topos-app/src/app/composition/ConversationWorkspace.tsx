@@ -33,6 +33,7 @@ import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
 import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
+import type { InspectorSectionsInput } from './InspectorSections.js';
 import { ConversationOverlays } from './ConversationOverlays.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
@@ -87,6 +88,7 @@ export interface ConversationWorkspaceProps {
         readonly appearance?: AppearancePlatformPort | undefined;
         readonly bridge?: HostBridge | undefined;
         readonly surfaces: readonly PluginCatalogSurface[];
+        readonly inspector?: Omit<InspectorSectionsInput, 'bridge' | 'conversation'> | undefined;
       }
     | undefined;
   readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
@@ -165,6 +167,24 @@ function routeIsTranscript(route: MainRoute): boolean {
 
 function inspectorIsVisible(route: MainRoute, visible: boolean): boolean {
   return routeIsTranscript(route) && visible;
+}
+
+/** 检视分区要的三样：目录分区、宿主桥与当前会话；不给目录即不挂任何插件分区。 */
+function inspectorSectionsOf(
+  props: Pick<ConversationWorkspaceProps, 'overlays' | 'sessionId' | 'current' | 'transcript'>,
+): InspectorSectionsInput | undefined {
+  const inspector = props.overlays?.inspector;
+  return inspector === undefined
+    ? undefined
+    : {
+        ...inspector,
+        bridge: props.overlays?.bridge,
+        conversation: {
+          sessionId: props.sessionId ?? '',
+          title: props.current?.preview ?? '',
+          pulse: props.transcript.lastSeq,
+        },
+      };
 }
 
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
@@ -363,6 +383,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 actions={props.actions}
                 onOpenExternally={props.onOpenExternally}
                 agentActivity={props.agentActivity}
+                sections={inspectorSectionsOf(props)}
               />
             ) : null}
           </div>

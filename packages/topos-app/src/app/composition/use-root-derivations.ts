@@ -163,13 +163,6 @@ export function useWorkspaceDiagnostics(
   );
 }
 
-export function useConversationOverlaySurfaces(
-  catalog: readonly PluginCatalogRow[],
-  pinned: boolean,
-) {
-  return useMemo(() => conversationOverlaySurfaces(catalog, pinned), [catalog, pinned]);
-}
-
 export function conversationOverlaySurfaces(catalog: readonly PluginCatalogRow[], pinned: boolean) {
   return activeCatalogSurfaces(catalog, 'conversation-overlay').filter(
     (surface) => surface.conversationVisibility !== 'pinned' || pinned,

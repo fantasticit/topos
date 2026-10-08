@@ -44,11 +44,11 @@ import {
   useDesktopPreferenceSynchronization,
 } from '@/app/composition/desktop-preferences.js';
 import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
+import { useConversationOverlays } from '@/app/composition/use-conversation-overlays.js';
 import {
   useAppearanceFailure,
   useAppServices,
   useComposeHandlers,
-  useConversationOverlaySurfaces,
   useHistoricalColumns,
   useInputHistory,
   useLaunchpadAssets,
@@ -332,10 +332,7 @@ export function AppWorkspace(props: AppProps) {
   const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
   const appearance = useMemo(() => appearanceSurfacePortOf(state, dispatch), [state, dispatch]);
   const diagnosticSurfaces = pluginDiagnosticsSurfacesOf(appearance, bridge, live.pluginCatalog);
-  const conversationOverlays = useConversationOverlaySurfaces(
-    live.pluginCatalog,
-    current?.presentation?.pinned === true,
-  );
+  const conversationOverlays = useConversationOverlays(live.pluginCatalog, current, dispatch);
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
   const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
 
@@ -544,7 +541,7 @@ export function AppWorkspace(props: AppProps) {
             libraryOmitted={libraryOmitted}
             board={live.board}
             conversationService={conversationService}
-            overlays={{ appearance, bridge, surfaces: conversationOverlays }}
+            overlays={{ appearance, bridge, ...conversationOverlays }}
             onRetrieve={handleRetrieve}
             onThumbnail={handleThumbnail}
             {...subagentLog}
