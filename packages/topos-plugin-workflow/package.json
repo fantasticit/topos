@@ -57,7 +57,13 @@
           "presentation": {
             "kind": "descriptor",
             "version": 1,
-            "tone": "cyan"
+            "tone": "cyan",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "name"
+              ]
+            }
           }
         },
         {
@@ -70,7 +76,13 @@
           "presentation": {
             "kind": "descriptor",
             "version": 1,
-            "tone": "cyan"
+            "tone": "cyan",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "name"
+              ]
+            }
           }
         },
         {

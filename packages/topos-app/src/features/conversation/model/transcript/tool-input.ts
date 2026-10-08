@@ -177,8 +177,6 @@ const SUMMARIES: Readonly<
   memory_remove: (input) => textOf(input, 'id'),
   blackboard_read: (input) => textOf(input, 'team'),
   blackboard_write: (input) => joined(textOf(input, 'team'), textOf(input, 'title')),
-  workflow_load: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
-  workflow_start: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
   ask_user: (input) => firstLine(textOrFirstOf(input, 'prompt') ?? '') || undefined,
 };
 

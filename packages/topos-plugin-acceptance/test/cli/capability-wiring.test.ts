@@ -315,7 +315,8 @@ describe('每块都关得掉', () => {
   it('关掉流程，工作项还在', async () => {
     const temp = home();
 
-    const { model, env } = await runOnce(temp, { [ENV_KEYS.workflow]: '0' });
+    // 门闩名由 owner manifest 的 `environmentKey` 声明，CLI 通用读取，不再有平台映射。
+    const { model, env } = await runOnce(temp, { TOPOS_WORKFLOW: '0' });
 
     expect(toolNames(model)).not.toContain('workflow_load');
     expect(toolNames(model)).toContain('work_create');
