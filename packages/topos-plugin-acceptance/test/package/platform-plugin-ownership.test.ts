@@ -34,6 +34,15 @@ const LEDGER_FILE = path.join(
   'openspec/changes/topos-unified-plugin-boundary/migration-ledger.md',
 );
 const EXTERNAL_AGENT_PLATFORM_IDENTIFIERS = ['externalSupervisor'] as const;
+/**
+ * 共享 UI 的图标闭集：键是图标库自己的图标名（`workflow` 就是图标库里那枚流程箭头），
+ * 属于通用视觉词汇。owner 的 manifest 稳定标识恰好与某个图标名同形时，只在这两份
+ * 闭集文件里豁免；别处出现仍算残留。
+ */
+const ICON_VOCABULARY_FILES = [
+  'packages/topos-ui/src/shared/lib/agent-identity.ts',
+  'packages/topos-ui/src/shared/ui/AgentIcon.tsx',
+] as const;
 const IMAGE_PLUGIN_PLATFORM_PACKAGES = PROTECTED_PACKAGES.slice(0, 5);
 const IMAGE_PLUGIN_IDENTIFIER_HISTORY = [
   'pickVisionModel',
@@ -344,6 +353,27 @@ function escaped(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
+/** 图标闭集从源码字面量读出，不 import 共享 UI（门禁不该依赖被检查的那一方）。 */
+function iconVocabulary(): ReadonlySet<string> {
+  const source = readFileSync(path.join(WORKSPACE_ROOT, ICON_VOCABULARY_FILES[0]), 'utf8');
+  const list = /export const AGENT_ICON_KEYS = \[([\s\S]*?)\] as const;/u.exec(source)?.[1];
+  if (list === undefined) {
+    throw new Error('共享 UI 图标闭集的形状变了，豁免读取需要同步。');
+  }
+  return new Set([...list.matchAll(/'([a-z0-9-]+)'/gu)].map((match) => match[1] ?? ''));
+}
+
+function iconVocabularyExempt(
+  relativePath: string,
+  identifier: string,
+  iconKeys: ReadonlySet<string>,
+): boolean {
+  const normalized = relativePath.replaceAll('\\', '/');
+  return (
+    (ICON_VOCABULARY_FILES as readonly string[]).includes(normalized) && iconKeys.has(identifier)
+  );
+}
+
 function containsIdentifier(text: string, identifier: string): boolean {
   if (/^[A-Za-z0-9_-]+$/u.test(identifier)) {
     return new RegExp(`(?<![A-Za-z0-9_@-])${escaped(identifier)}(?![A-Za-z0-9_-])`, 'u').test(text);
@@ -400,6 +430,7 @@ function imagePluginPlatformEntries(): readonly TextEntry[] {
 describe('已迁移插件的平台零侵入门禁', () => {
   it('五平台、四公共 API 与共享 UI 不复制 ledger 已关闭 owner 的 manifest 稳定标识', () => {
     const identifiers = ownedIdentifiers();
+    const iconKeys = iconVocabulary();
     const leaks = PROTECTED_PACKAGES.flatMap((packageName) => {
       const root = path.join(WORKSPACE_ROOT, 'packages', packageName);
       return textFilesIn(root).flatMap((file) => {
@@ -407,7 +438,9 @@ describe('已迁移插件的平台零侵入门禁', () => {
         if (text === undefined) {
           return [];
         }
+        const relative = path.relative(WORKSPACE_ROOT, file);
         return identifiers
+          .filter((identifier) => !iconVocabularyExempt(relative, identifier, iconKeys))
           .filter((identifier) => containsIdentifier(text, identifier))
           .map((identifier) => ({ file: path.relative(WORKSPACE_ROOT, file), identifier }));
       });
@@ -422,6 +455,22 @@ describe('已迁移插件的平台零侵入门禁', () => {
       };
     });
     expect(summary, `共发现 ${leaks.length} 处 ledger 已关闭 owner 标识残留。`).toEqual([]);
+  });
+
+  it('图标名豁免只在两份闭集文件里、只对图标名生效', () => {
+    const iconKeys = iconVocabulary();
+    const [identityFile] = ICON_VOCABULARY_FILES;
+
+    expect(iconKeys.has('workflow')).toBe(true);
+    expect(iconVocabularyExempt(identityFile, 'workflow', iconKeys)).toBe(true);
+    expect(iconVocabularyExempt(identityFile, 'workflow_load', iconKeys)).toBe(false);
+    expect(
+      iconVocabularyExempt(
+        'packages/topos-ui/src/shared/lib/process-names.ts',
+        'workflow',
+        iconKeys,
+      ),
+    ).toBe(false);
   });
 
   it('通用进程监管注入口不以外部 Agent 领域命名', () => {

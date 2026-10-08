@@ -36,14 +36,14 @@ function capabilityRow(id: string, packageName: string, title: string): Capabili
 const NOTES = '@fixture/plugin-notes';
 const SCHEDULE = '@fixture/plugin-schedule';
 const MEMORY = '@fixture/plugin-memory';
-const WORKFLOW = '@fixture/plugin-workflow';
+const PIPELINE = '@fixture/plugin-pipeline';
 const STRANGER = '@fixture/plugin-stranger';
 
 /** 知识库与定时任务只在目录组有卡；记忆、工作流只在能力组有卡。 */
 const CATALOG = [catalogRow(NOTES, '知识库'), catalogRow(SCHEDULE, '定时任务')];
 const CAPABILITIES = [
   capabilityRow('memory', MEMORY, '记忆'),
-  capabilityRow('workflow', WORKFLOW, '工作流'),
+  capabilityRow('pipeline', PIPELINE, '工作流'),
 ];
 
 function rejection(
@@ -92,7 +92,7 @@ describe('未生效的命令按提供方归属', () => {
   });
 
   it('提供方只在「内置插件」组有卡 → 挂进那张能力卡', () => {
-    renderPane([rejection(MEMORY, 'plan', 'reserved-conflict', [WORKFLOW])]);
+    renderPane([rejection(MEMORY, 'plan', 'reserved-conflict', [PIPELINE])]);
 
     expect(rejectedIn(`[data-capability-package="${MEMORY}"]`)).toEqual(['plan']);
     expect(rejectedIn('[data-plugin-catalog-group] [data-catalog-plugin]')).toEqual([]);
