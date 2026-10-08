@@ -4,11 +4,7 @@ import {
   type ToposPluginManifest,
 } from '@topos/plugin-contract';
 
-import {
-  isBundledExecutablePluginCandidate,
-  type BundledExecutablePluginCandidate,
-  type PluginCandidate,
-} from './candidate-pipeline.js';
+import type { BundledExecutablePluginCandidate, PluginCandidate } from './candidate-pipeline.js';
 
 const SUPPORTED_PLUGIN_PROTOCOL: PluginProtocolVersion = Object.freeze({ major: 1, minor: 0 });
 
@@ -98,9 +94,7 @@ export function protocolCatalogOf(
           : { compatArtifact: candidate.compatArtifact }),
         state: block?.state ?? ('discovered' as const),
         ...(block === undefined ? {} : { code: block.code, reason: block.reason }),
-        ...(block !== undefined ||
-        !isBundledExecutablePluginCandidate(candidate) ||
-        candidate.loadMigration === undefined
+        ...(block !== undefined || candidate.loadMigration === undefined
           ? {}
           : { loadMigration: candidate.loadMigration.bind(candidate) }),
       });

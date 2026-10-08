@@ -6,7 +6,7 @@ import type { ToposPluginModule } from '@topos/plugin-node-api';
 import type { BundledPluginCatalog, BundledPluginCatalogEntry } from './bundled-catalog.js';
 import type { BundledExecutablePluginCandidate } from './candidate-pipeline.js';
 import { captureCompatCapsule } from './compat-capsule.js';
-import { pluginPackageDigest } from './installed-discovery.js';
+import { pluginPackageDigest } from './package-digest.js';
 import {
   expertPackageMigrationModuleOf,
   importPluginModule,

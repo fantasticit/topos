@@ -1,16 +1,11 @@
 import type { PluginState } from '@topos/plugin-contract';
 
-import {
-  isBundledExecutablePluginCandidate,
-  type PluginActivationOutcome,
-  type PluginCandidate,
-} from './candidate-pipeline.js';
+import type { PluginActivationOutcome, PluginCandidate } from './candidate-pipeline.js';
 import type {
   PluginPreActivationBlock,
   PluginRuntimeCatalogEntry,
   PluginRuntimeSnapshot,
 } from './host-runtime-contract.js';
-import type { InstalledPluginLifecycle } from './installed-lifecycle.js';
 
 export interface RuntimePluginVerdict {
   readonly state: PluginState;
@@ -58,18 +53,12 @@ function catalogOf(
   blocked: ReadonlyMap<string, PluginPreActivationBlock>,
   verdicts: RuntimeVerdictSource,
   compatAuthorityEstablished: boolean,
-  installedLifecycle: InstalledPluginLifecycle | undefined,
 ): readonly PluginRuntimeCatalogEntry[] {
   return Object.freeze(
     candidates
       .map((candidate) => {
         const block = blocked.get(candidate.manifest.id);
-        const runtimeVerdict = verdicts.verdictOf(candidate.manifest.id);
-        const verdict =
-          candidate.source === 'installed' && block?.code === 'PLUGIN_APPROVAL_REQUIRED'
-            ? (installedLifecycle?.verdictOf(candidate.manifest.id, candidate.sealedObject) ??
-              runtimeVerdict)
-            : runtimeVerdict;
+        const verdict = verdicts.verdictOf(candidate.manifest.id);
         return Object.freeze({
           manifest: candidate.manifest,
           source: candidate.source,
@@ -85,14 +74,11 @@ function catalogOf(
           state: verdict.state,
           ...(verdict.code === undefined ? {} : { code: verdict.code }),
           ...(verdict.reason === undefined ? {} : { reason: verdict.reason }),
-          ...(!isBundledExecutablePluginCandidate(candidate) ||
-          candidate.loadMigration === undefined ||
-          block !== undefined
+          ...(candidate.loadMigration === undefined || block !== undefined
             ? {}
             : { loadMigration: candidate.loadMigration.bind(candidate) }),
           ...(!compatAuthorityEstablished ||
           block !== undefined ||
-          !isBundledExecutablePluginCandidate(candidate) ||
           candidate.loadCompat === undefined
             ? {}
             : { loadCompat: candidate.loadCompat.bind(candidate) }),
@@ -105,32 +91,24 @@ function catalogOf(
 export class RuntimeSnapshotPublisher {
   #current: PluginRuntimeSnapshot | undefined;
   #controlRevision = -1;
-  #lifecycleRevision = -1;
 
   constructor(
     readonly candidates: readonly PluginCandidate[],
     readonly blocked: ReadonlyMap<string, PluginPreActivationBlock>,
     readonly verdicts: RuntimeVerdictSource,
     readonly compatAuthorityEstablished: boolean,
-    readonly installedLifecycle: InstalledPluginLifecycle | undefined,
   ) {}
 
   snapshot(): PluginRuntimeSnapshot {
     const controlRevision = this.verdicts.revision;
-    const lifecycleRevision = this.installedLifecycle?.snapshot().revision ?? 0;
-    if (
-      this.#current !== undefined &&
-      controlRevision === this.#controlRevision &&
-      lifecycleRevision === this.#lifecycleRevision
-    ) {
+    if (this.#current !== undefined && controlRevision === this.#controlRevision) {
       return this.#current;
     }
     const revision =
       this.#current === undefined
-        ? Math.max(controlRevision, lifecycleRevision)
-        : Math.max(this.#current.revision + 1, controlRevision, lifecycleRevision);
+        ? controlRevision
+        : Math.max(this.#current.revision + 1, controlRevision);
     this.#controlRevision = controlRevision;
-    this.#lifecycleRevision = lifecycleRevision;
     this.#current = Object.freeze({
       revision,
       catalog: catalogOf(
@@ -138,7 +116,6 @@ export class RuntimeSnapshotPublisher {
         this.blocked,
         this.verdicts,
         this.compatAuthorityEstablished,
-        this.installedLifecycle,
       ),
       disabledPluginIds: this.verdicts.disabledPluginIds(),
     });

@@ -17,20 +17,16 @@ import {
   type LegacyOwnershipRegistry,
 } from './legacy-ownership-registry.js';
 import {
-  startPluginRuntimeHostWithInstalledDiscovery,
+  startPluginRuntimeHost,
   type PluginRuntimeHost,
   type PluginRuntimeHostOptions,
 } from './host-runtime.js';
-import { discoverStagedInstalledPlugins } from './installed-discovery.js';
-import { stageInstalledPackages } from './installed-staging.js';
 
 export interface FilesystemPluginRuntimeHostOptions extends Omit<
   PluginRuntimeHostOptions,
-  'bundled' | 'installedRoot' | typeof VERIFIED_LEGACY_COMPAT_AUTHORITY
+  'bundled' | typeof VERIFIED_LEGACY_COMPAT_AUTHORITY
 > {
   readonly bundledRoot?: string;
-  readonly installedRoot?: string;
-  readonly installedObjectRoot?: string;
   readonly legacyOwnership?:
     | {
         readonly registry: LegacyOwnershipRegistry;
@@ -154,39 +150,14 @@ export async function startFilesystemPluginRuntimeHost(
   } else if (ownership !== undefined) {
     beforeActivation = async (catalog) => ownershipBlocksOf(catalog, ownership);
   }
-  const discoverInstalled = async () => {
-    if (options.installedRoot === undefined) {
-      return Object.freeze({ candidates: Object.freeze([]), rejected: Object.freeze([]) });
-    }
-    const staged = await stageInstalledPackages(
-      options.installedRoot,
-      options.installedObjectRoot ?? `${options.installedRoot}.objects`,
-    );
-    const discovered = await discoverStagedInstalledPlugins(staged.staged, {
-      importModule: options.installedImportModule,
-    });
-    return Object.freeze({
-      candidates: discovered.candidates,
-      rejected: Object.freeze([...staged.rejected, ...discovered.rejected]),
-    });
-  };
-  return startPluginRuntimeHostWithInstalledDiscovery(
-    {
-      ...(bundled === undefined ? {} : { bundled }),
-      ...(options.installedImportModule === undefined
-        ? {}
-        : { installedImportModule: options.installedImportModule }),
-      ...(options.allowInstalledOverride === undefined
-        ? {}
-        : { allowInstalledOverride: options.allowInstalledOverride }),
-      ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
-      ...(registry === undefined ? {} : { [VERIFIED_LEGACY_COMPAT_AUTHORITY]: true as const }),
-      beforeInstalledDiscovery: async () => {
-        await bootstrapOwnership();
-        await options.beforeInstalledDiscovery?.();
-      },
-      ...(beforeActivation === undefined ? {} : { beforeActivation }),
+  return startPluginRuntimeHost({
+    ...(bundled === undefined ? {} : { bundled }),
+    ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
+    ...(registry === undefined ? {} : { [VERIFIED_LEGACY_COMPAT_AUTHORITY]: true as const }),
+    beforeDiscovery: async () => {
+      await bootstrapOwnership();
+      await options.beforeDiscovery?.();
     },
-    discoverInstalled,
-  );
+    ...(beforeActivation === undefined ? {} : { beforeActivation }),
+  });
 }
