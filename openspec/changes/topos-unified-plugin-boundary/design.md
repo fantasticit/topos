@@ -2336,13 +2336,13 @@ interface ExtensionActivity {
 
 本节当前无仍未决问题。
 
-### 23.10 记忆设置页放置 UX 初稿（S-MEMORY-01，v1，2026-10-08，初稿 · 待裁决）
+### 23.11 记忆设置页放置 UX 初稿（S-MEMORY-01，v1，2026-10-08，已裁决：方案 A）
 
 C2-7 把 App 的 `features/memory`（记忆设置页）迁入 `@topos/plugin-memory` 的隔离 surface 后，App 不得再
 写「记忆」这一格与「模型与记忆」组名。诊断（`diagnostics/hardcut-c2-memory.md` §4.5）给了两种放置，本节两种
-都画出对比，**推荐方案 A，等待裁决；裁决前不开始设置页的界面实现**。
+都画出对比，推荐方案 A；**用户已裁决采用方案 A**（见本节末「裁决记录」）。
 
-状态：**UX 初稿 v1 · 2026-10-08 · 未经用户确认**。设计源 `assets/memory-settings-surface-v1.html`（`<link>` 真实
+状态：**UX 初稿 v1 · 2026-10-08 · 已裁决（方案 A，2026-10-08 用户裁决）**。设计源 `assets/memory-settings-surface-v1.html`（`<link>` 真实
 `tokens.css`，零颜色字面量；`?frame=…&scheme=light|dark[&narrow=1]`），PNG 由 `assets/render-memory-settings.mjs`
 以无头 Chromium 在 1280×800（窄窗口 390×844@2x）下渲染。示例记忆、插件与模型名均为虚构。
 
@@ -2397,7 +2397,10 @@ C2-7 把 App 的 `features/memory`（记忆设置页）迁入 `@topos/plugin-mem
 proposals.*/settings.update 经 surface session 落到 owner control」；A03/B03 → 「停用后入口撤下，已打开的页面关闭并
 提示」；A04 → surface 失败态；M01 → 键盘焦点进出与减少动态效果；亮 / 暗、390px 各帧见上表。
 
-**未决（待裁决）**：①选 A 还是 B；②A 的组名「模型与能力」是否接受（备选「模型与资料」）；③A03 的一次性提示文案。
+**裁决记录（2026-10-08，用户裁决）**：①采用**方案 A**（新增 `'pane'` 放置 + 平台闭集分组）；②组名定为
+「**模型与能力**」；③A03 停用一次性提示文案定为「记忆已停用，相关设置已从此处移除。如需重新使用，请在「插件」页
+启用。」（初稿源与 PNG 已按此文案重渲）。平台实现里该提示由 surface 标题拼出，不写能力名：
+「{标题}已停用，相关设置已从此处移除。如需重新使用，请在「插件」页启用。」本节无未决问题。
 
 **C2 落地记录（2026-10-08，与本初稿同片）**：C2-2 Memory 回放改产 `presented`——`tag`「参考记忆」、`title` 为
 「本轮参考了 N 条记忆」（降级时前置「记忆检索已降级，」）、文本块逐条为已采用记忆；App 诊断页与轨迹插件的

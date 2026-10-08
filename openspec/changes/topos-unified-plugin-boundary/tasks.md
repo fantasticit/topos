@@ -981,8 +981,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
 - [ ] 10.10 C2 Memory（2.5–4 亿）。
-  - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.10 就绪（两种放置对比，推荐方案 A）；**待用户裁决**，裁决前不开始
-        设置页界面实现（C2-6 契约 / C2-7 迁 surface）。
+  - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.11 就绪（两种放置对比，推荐方案 A）；**2026-10-08 用户裁决采用方案 A**，
+        组名「模型与能力」，停用提示文案见 design §23.11。
   - [x] C2-1 Core 记忆作用域表与 `memoryDir`/`paths.memory` 删除（原子提交）；C2-2 回放 `presented`「参考记忆」；
         C2-5 工具摘要规格；C2-8 非设置部分（CLI `TOPOS_MEMORY`、Host/CLI/Core/App/UI 点名用例与注释）；
         验收领域字节门禁 `memory-platform-domain-bytes`（含只许缩的待迁出名单，变异三处各精确红 1 条）；
