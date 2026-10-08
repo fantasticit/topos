@@ -8,9 +8,10 @@
 import type { AgentConfig, WorkspaceContext } from '@topos/core';
 import {
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
-  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY,
   type AuxiliaryModelBindingAccess,
   type PluginModelBindingAccess,
+  type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
 import { TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import {
@@ -30,7 +31,7 @@ function modelExtensionConfig(
 ): Readonly<Record<string, unknown>> {
   return {
     [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: createPluginExtensionSlotAccess(pluginContributions),
-    [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: modelPorts.modelBindings,
+    [PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY]: modelPorts.modelBindingStatus,
   };
 }
 
@@ -83,9 +84,11 @@ function catalogPromptFlagsForRun(
   return Object.freeze(flags);
 }
 
-/** 本轮模型资源：插件 legacy resolve facade，以及仍待迁移的记忆向量端口。 */
+/** 本轮模型资源：共享口袋的布尔状态面，以及只交给 owner 的明文解析面与辅助调用面。 */
 export interface CapabilityModelPorts {
-  readonly modelBindings: PluginModelBindingAccess;
+  /** 进共享 AgentConfig 的只有这一份；不含任何凭据。 */
+  readonly modelBindingStatus: PluginModelBindingStatus;
+  /** 仅交给 owner-bound 物化器，不进入共享 AgentConfig。 */
   readonly ownerModelBindings?: PluginModelBindingAccess | undefined;
   readonly auxiliaryBindings?: AuxiliaryModelBindingAccess | undefined;
 }
@@ -126,8 +129,7 @@ export function pluginWiringOf(
    */
   pluginRun: MaterializedPluginRunContributions,
   /**
-   * 调用方从同一份模型文档快照算好：模型型插件只拿 legacy resolve facade，记忆暂时仍拿旧端口。
-   * 本函数保持同步，只负责把这些资源放进 AgentConfig。
+   * 调用方从同一份模型文档快照算好。本函数保持同步，只把其中不含凭据的状态面放进 AgentConfig。
    */
   modelPorts: CapabilityModelPorts,
   /**
@@ -177,8 +179,8 @@ export function pluginWiringOf(
      * 只会把每件事从头自己想一遍——而包里预制的那批做法说明一个字都用不上。
      */
     /*
-     * 模型资源：AgentConfig 中只注入排除 owner-bound 槽后的 legacy facade；
-     * owner-bound 精确绑定只交给上方 catalog 物化器，不进这个共享口袋。
+     * 模型资源：AgentConfig 中只注入 owner-bound 槽的布尔状态面；明文绑定只交给
+     * catalog 物化器按 owner 分发，不进这个所有插件共享的口袋。
      *
      * 本包**不给第二个开关**：否则一台机器上就有两个都能让扩展工具消失的地方，
      * 而命令行里没有任何一处说得出这次是哪一个在起作用。要临时关掉，取消对应

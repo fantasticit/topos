@@ -29,11 +29,13 @@ import {
 import {
   createAuxiliaryModelBindingAccess,
   createPluginModelBindingAccess,
+  createPluginModelBindingStatus,
   PLUGIN_CATALOG_CHANGE_CONFIG_KEY,
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
-  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY,
   type AuxiliaryModelBindingAccess,
   type PluginModelBindingAccess,
+  type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
 import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import { withExternalAgent } from './external-agent-wiring.js';
@@ -157,8 +159,8 @@ interface WiringFacts {
    * 就在，因此它不能拿 `team === undefined` 当判据——那样模型永远召集不了第一个团队。
    */
   readonly teamAdmin: boolean;
-  /** 仅含未迁移模型槽的 legacy facade；组合根不解释各插件的端点协议。 */
-  readonly modelBindings: PluginModelBindingAccess;
+  /** 共享 AgentConfig 里只有这一份：owner-bound 槽绑没绑，布尔，不含任何凭据。 */
+  readonly modelBindingStatus: PluginModelBindingStatus;
   /** 仅交给 owner-bound 物化器，不进入共享 AgentConfig。 */
   readonly ownerModelBindings: PluginModelBindingAccess;
   /** 按已启用 manifest 槽裁剪，只交给对应 owner 的调用面。 */
@@ -328,15 +330,15 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
  * 抽成一个函数而不是在 `factsOf` 里写两行，是因为**那份文档只该读一次**：读两次的话，
  * 四块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
- * manifest-slot 投影把槽分成 legacy 与 owner-bound 两组；只有组合根内部的
- * auxiliary access 拥有 transport 封装方法。三者必须是不同的 frozen 对象，
- * 共享 AgentConfig 只能看到 legacy 那一份。
+ * 三份都只覆盖 owner-bound 槽（manifest 声明且被 owner 贡献认领），没有「其余的槽」：
+ * 明文解析面只交给 owner-bound 物化器，auxiliary access 只交给 run owner，
+ * 共享 AgentConfig 只看得到布尔状态面。三者是不同的 frozen 对象。
  */
 async function modelResourcesOf(
   input: WiringInput,
   enabledPluginIds: ReadonlySet<string>,
 ): Promise<{
-  readonly modelBindings: PluginModelBindingAccess;
+  readonly modelBindingStatus: PluginModelBindingStatus;
   readonly ownerModelBindings: PluginModelBindingAccess;
   readonly auxiliaryBindings: AuxiliaryModelBindingAccess;
 }> {
@@ -345,14 +347,14 @@ async function modelResourcesOf(
     input.host.pluginContributions,
     enabledPluginIds,
   );
-  const modelBindings = createPluginModelBindingAccess(doc, slots.legacy);
+  const modelBindingStatus = createPluginModelBindingStatus(doc, slots.ownerBound);
   const ownerModelBindings = createPluginModelBindingAccess(doc, slots.ownerBound);
   const auxiliaryBindings = createAuxiliaryModelBindingAccess(
     doc,
     auxiliaryModelTransport,
     slots.ownerBound,
   );
-  return { modelBindings, ownerModelBindings, auxiliaryBindings };
+  return { modelBindingStatus, ownerModelBindings, auxiliaryBindings };
 }
 
 /** 配置口袋：**每个能力块一个键**，键名一律由各包导出，这里不抄字面量。 */
@@ -362,7 +364,7 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
     [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: createPluginExtensionSlotAccess(
       input.host.pluginContributions,
     ),
-    [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: facts.modelBindings,
+    [PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY]: facts.modelBindingStatus,
     ...(facts.team === undefined ? {} : { [TEAM_CONFIG_KEY]: facts.team }),
     /*
      * **管理面与团队身份分开给**：它要在"还没有团队"的时候就在，否则模型永远召集

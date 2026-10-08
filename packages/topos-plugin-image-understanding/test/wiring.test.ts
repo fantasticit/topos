@@ -11,11 +11,8 @@
  * 少一件工具，**界面上一切正常、一处都不报错**。因此这里同时钉住两头——给了就有、
  * 没给就没有——以及那个键**必须来自常量**：抄错一个字的后果同样是整块安静地不装。
  */
-import { describe, expect, it } from 'vitest';
-import {
-  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
-  type PluginModelBindingAccess,
-} from '@topos/plugin-node-api';
+import { describe, expect, it, vi } from 'vitest';
+import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
 import {
   IMAGE_UNDERSTANDING_CONFIG_KEY,
@@ -24,42 +21,37 @@ import {
 } from '@/runtime.js';
 import { IMAGE_UNDERSTANDING_TOOL_NAME } from '@/types.js';
 
-function toolsOf(config: unknown) {
-  return imageUnderstandingToolExtension()({
+function toolsOf(binding: PluginResolvedModelBinding | undefined, config: unknown = {}) {
+  return imageUnderstandingToolExtension(binding)({
     config,
     run: { signal: new AbortController().signal },
   } as never);
 }
 
-function namesOf(config: unknown): readonly string[] {
-  return toolsOf(config).map((tool) => tool.name);
+function namesOf(binding: PluginResolvedModelBinding | undefined): readonly string[] {
+  return toolsOf(binding).map((tool) => tool.name);
 }
 
-const BINDING_ACCESS: PluginModelBindingAccess = {
-  resolve: (key) =>
-    key === IMAGE_UNDERSTANDING_CONFIG_KEY
-      ? {
-          profile: {
-            id: 'vision-model',
-            channelId: 'channel-1',
-            displayName: 'Vision model',
-            baseUrl: 'http://127.0.0.1:4010/v1',
-            remoteModelId: 'vision-model',
-            auth: 'bearer',
-            purpose: 'chat',
-            fillUsage: [],
-            inputModalities: ['text', 'image'],
-            outputModalities: ['text'],
-            defaults: { purpose: 'chat' },
-          },
-          apiKey: 'secret',
-        }
-      : undefined,
+const BINDING: PluginResolvedModelBinding = {
+  profile: {
+    id: 'vision-model',
+    channelId: 'channel-1',
+    displayName: 'Vision model',
+    baseUrl: 'http://127.0.0.1:4010/v1',
+    remoteModelId: 'vision-model',
+    auth: 'bearer',
+    purpose: 'chat',
+    fillUsage: [],
+    inputModalities: ['text', 'image'],
+    outputModalities: ['text'],
+    defaults: { purpose: 'chat' },
+  },
+  apiKey: 'secret',
 };
 
 describe('装不装那件工具', () => {
-  it('只凭平台通用模型绑定资源自行装配，不要求宿主注入本插件端口', () => {
-    const tools = toolsOf({ extensions: { [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: BINDING_ACCESS } });
+  it('只凭平台交给 owner 的那一份绑定自行装配，不读共享配置口袋', () => {
+    const tools = toolsOf(BINDING, {});
     expect(tools.map((tool) => tool.name)).toEqual([IMAGE_UNDERSTANDING_TOOL_NAME]);
     expect(tools[0]?.uiPresentation).toEqual({
       title: '理解图像',
@@ -68,14 +60,18 @@ describe('装不装那件工具', () => {
     });
   });
 
-  it('平台资源里没有本插件声明的绑定时不装工具', () => {
-    const access: PluginModelBindingAccess = { resolve: () => undefined };
-    expect(namesOf({ extensions: { [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: access } })).toEqual([]);
+  it('没有交来绑定即一件都不装——装一条问了必然失败的路比没有更糟', () => {
+    expect(namesOf(undefined)).toEqual([]);
   });
 
-  it('没给平台资源即一件都不装——装一条问了必然失败的路比没有更糟', () => {
-    expect(namesOf({})).toEqual([]);
-    expect(namesOf({ extensions: {} })).toEqual([]);
+  it('共享配置口袋里放着可解析的东西也不读它', () => {
+    const resolve = vi.fn(() => BINDING);
+    const tools = toolsOf(undefined, {
+      extensions: { 'topos.platform.model-bindings': { resolve } },
+    });
+
+    expect(tools).toEqual([]);
+    expect(resolve).not.toHaveBeenCalled();
   });
 });
 

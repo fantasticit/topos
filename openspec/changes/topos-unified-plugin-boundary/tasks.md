@@ -378,13 +378,19 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] 仅组合根持有的 `AuxiliaryModelBindingAccess` 已提供 `embedding(key, options)` 与
         `completePrompt(key, options)`；`AuxiliaryModelTransportFactory` 只由两个组合根注入。allowlist 为
         必填构造参数、构造时快照并缺省拒绝，未授权键返回 `undefined` 且 transport factory 零调用。
-        注入共享 `AgentConfig` 的仍是单独新建、frozen 且只含 `resolve` 的 legacy
-        `PluginModelBindingAccess`；它仍会暴露 apiKey，且尚未按 owner 隔离，因此不声称整个 access
-        已收口凭据或 Memory owner 已能安全消费。Host/CLI 在原子迁移前仍识别 Memory 槽键，
+        注入共享 `AgentConfig` 的曾是只含 `resolve` 的 legacy `PluginModelBindingAccess`（会交出 apiKey、
+        未按 owner 隔离）；它已由下方 C2-0 一条撤销。Host/CLI 在原子迁移前仍识别 Memory 槽键，
         但只经组合根 auxiliary access 调用。独立 Acceptance 的源码结构门禁守住两个槽的能力对应，
         synthetic 行为用例守住 legacy facade 不含新方法及未授权零 transport 调用；真实 Host/CLI
         禁用、撤销与错误键的零 transport Wire 留待 owner 原子迁移。Memory owner、后台整理、持久化配置、界面与平台直接依赖
         仍待迁出，因此 6.5 保持未完成。
+  - [x] C2-0 安全：撤销共享 legacy `resolve`（诊断 `diagnostics/hardcut-c2-memory.md` §3 C2-0）。
+        图像理解改用 `ownerBoundModelToolExtensionContribution`；共享口袋换成只含 `isBound` 的
+        `topos.platform.model-binding-status`；删除 `PLUGIN_MODEL_BINDINGS_CONFIG_KEY`、
+        `pluginModelBindingAccessOf` 与 `MaterializedPluginModelBindingSlots.legacy`，三份访问面的
+        allowlist 只取 owner-bound 槽，未认领槽 fail-closed；`AuxiliaryModelBindingAccess` 不再带 `resolve`。
+        Host/CLI 真实 catalog Wire 以图像生成插件身份探测共享口袋的全部数据与函数，交不出图像理解的
+        明文 apiKey 且识图工具仍在。
   - [x] Memory 候选任务的运行所有权已从 Host 迁回 owner：插件 activation 建立 generation 级后台状态，
         run contribution 用私有 per-run cell 发布候选 runtime，Work consumed-slot 只在通用 `ready(finalConfig)`
         后解析最终 `WorkStore`；执行池、租约标识、恢复扩展、调度器与结构化告警均由 Memory 持有。

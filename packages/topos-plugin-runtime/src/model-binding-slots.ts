@@ -101,30 +101,27 @@ export function assertUniqueModelSlotOwners(registry: PluginContributionRegistry
 }
 
 export interface MaterializedPluginModelBindingSlots {
+  /**
+   * 由活动 owner 的 owner-bound 贡献显式认领、且在它自己 manifest 里声明过的槽。
+   *
+   * **这是唯一的集合，没有「其余的槽」那一份。** manifest 声明了却没有贡献认领的槽
+   * （加载失败、贡献改名、某个产品形态没装）不进入任何可解析面，也不在状态面上答「已绑定」：
+   * fail-closed，而不是缺省放行进共享口袋。
+   */
   readonly ownerBound: ReadonlySet<string>;
-  readonly legacy: ReadonlySet<string>;
 }
 
-/** 将活动 manifest 的模型槽按运行时贡献形态投影；不识别任何官方包名。 */
+/** 将活动 owner 的模型槽认领投影出来；不识别任何官方包名。 */
 export function materializePluginModelBindingSlots(
   registry: PluginContributionRegistry | undefined,
   enabledPluginIds?: ReadonlySet<string>,
 ): MaterializedPluginModelBindingSlots {
   const ownerBound = new Set<string>();
-  const all = new Set<string>();
   if (registry === undefined) {
-    return Object.freeze({ ownerBound, legacy: all });
+    return Object.freeze({ ownerBound });
   }
   assertUniqueModelSlotOwners(registry);
   const enabled = enabledPluginsOf(registry, enabledPluginIds);
-  for (const plugin of enabled) {
-    for (const slot of registry.manifestOf(plugin)?.capability.modelSlots ?? []) {
-      const key = objectOf(slot)?.key;
-      if (typeof key === 'string') {
-        all.add(key);
-      }
-    }
-  }
   for (const record of registry.list('tool')) {
     if (!enabled.some((plugin) => samePlugin(plugin, record.plugin))) {
       continue;
@@ -144,8 +141,5 @@ export function materializePluginModelBindingSlots(
       ownerBound.add(slot);
     }
   }
-  return Object.freeze({
-    ownerBound,
-    legacy: new Set([...all].filter((key) => !ownerBound.has(key))),
-  });
+  return Object.freeze({ ownerBound });
 }

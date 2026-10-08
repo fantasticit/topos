@@ -9,7 +9,7 @@ import {
 } from '@topos/core';
 import {
   createAuxiliaryModelBindingAccess,
-  createPluginModelBindingAccess,
+  createPluginModelBindingStatus,
 } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -73,14 +73,16 @@ describe('Memory 辅助模型经通用绑定访问面装配', () => {
     expect(capabilities).toContain('modelPorts.auxiliaryBindings');
   });
 
-  it('共享 AgentConfig 只能注入 legacy facade，未授权 auxiliary key 不会构造 transport', () => {
+  it('共享 AgentConfig 只注入布尔状态面，没有 resolve；未授权 auxiliary key 不会构造 transport', () => {
     const doc = boundModelDoc();
     const transportFor = vi.fn(() => ({ id: 'unused' }));
-    const legacy = createPluginModelBindingAccess(doc, new Set(['fixture.allowed']));
+    const status = createPluginModelBindingStatus(doc, new Set(['fixture.allowed']));
     const auxiliary = createAuxiliaryModelBindingAccess(doc, transportFor, new Set());
 
-    expect(Object.keys(legacy)).toEqual(['resolve']);
-    expect(legacy.resolve('fixture.allowed')?.apiKey).toBe('secret');
+    expect(Object.keys(status)).toEqual(['isBound']);
+    expect(status.isBound('fixture.allowed')).toBe(true);
+    expect(JSON.stringify(status)).not.toContain('secret');
+    expect('resolve' in auxiliary).toBe(false);
     expect(auxiliary.embedding('fixture.allowed')).toBeUndefined();
     expect(auxiliary.completePrompt('fixture.allowed')).toBeUndefined();
     expect(transportFor).not.toHaveBeenCalled();

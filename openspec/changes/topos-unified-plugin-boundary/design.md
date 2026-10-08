@@ -1220,10 +1220,25 @@ app 只持久化所选主题的稳定 id，因而替换或移除 app-theme 插�
 ### 14.0 运行期模型绑定资源
 
 模型槽是插件声明，绑定文档仍是平台统一保管的用户配置；两者之间不得再由组合根逐插件造
-`ImageGenerationPort` 一类专用端口。Node 插件统一从 `@topos/plugin-node-api` 取得
-`topos.platform.model-bindings` 只读资源，按 manifest 中自己声明的槽键解析
-`ResolvedModelProfile + apiKey`。组合根每轮只读取一次模型文档、只注入一次通用资源；新增模型型
-插件不修改 core、host 或 CLI 的运行装配。
+`ImageGenerationPort` 一类专用端口。组合根每轮只读取一次模型文档，按 owner-bound 认领把绑定
+分发出去；新增模型型插件不修改 core、host 或 CLI 的运行装配。分发只有两条路，且**都只交给在
+自己 manifest 里声明了该槽的那一个 owner**：
+
+- 工具：`ownerBoundModelToolExtensionContribution(slot, (bound) => ToolExtension)`，物化器经
+  `assertOwnerBoundModelSlot` 校验归属后把 `ResolvedModelProfile + apiKey` 交给 factory；
+- 运行贡献：`auxiliaryModelSlots` 声明的槽只经封装好 transport 的 auxiliary access 调用，插件拿不到
+  apiKey。
+
+所有插件共享的 `AgentConfig.extensions` **不是**权限边界，因此里面不放任何凭据：唯一与模型绑定
+有关的键是 `topos.platform.model-binding-status`，值只有 `isBound(key): boolean`，供知识库这类
+「另一个插件有没有可用」的可用性事实使用。旧键 `topos.platform.model-bindings` 及其
+`resolve(key) → { profile, apiKey }` 已删除；换键而不是原键换形状，残留的旧读者拿到 `undefined`
+即 fail-closed。
+
+三份访问面（明文解析面、auxiliary access、状态面）的 allowlist 都**只**是 owner-bound 槽集合。
+不存在「全部已启用槽减去 owner-bound 槽」的兼容集合：manifest 声明了却没有贡献认领的槽（加载失败、
+贡献改名、某个产品形态没装该贡献）不进入任何可解析面，状态面也答「未绑定」——缺省拒绝，而不是
+静默落进共享口袋。
 
 这不是第十一个 core seam。它不替换 `model.transport`，也不由 core 解释某个插件要调用的协议：
 
@@ -1234,7 +1249,8 @@ app 只持久化所选主题的稳定 id，因而替换或移除 app-theme 插�
 - 没有绑定时插件贡献返回空表，不能装一件调用必败的工具；
 - `AbortSignal` 从通用 `ToolExtensionContext.run` 取得，不为每个插件另加组合根参数。
 
-当前 Node 内核插件与 host 同进程、同信任级；只读访问面减少耦合，不冒充进程内安全边界。未来若
+当前 Node 内核插件与 host 同进程、同信任级；按 owner 分发撤掉的是平台**主动递给**每个插件的那条
+密钥通道，不冒充进程内安全边界（同进程代码仍可绕开平台去读盘）。未来若
 安装插件降到低信任级，必须用进程隔离、manifest 槽授权和受限 broker 另行实现，不能靠 JavaScript
 对象包装宣称密钥隔离。
 

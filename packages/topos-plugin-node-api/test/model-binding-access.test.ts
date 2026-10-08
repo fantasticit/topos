@@ -7,13 +7,15 @@ import {
 import type { AuxiliaryModelTransportFactory } from '@topos/core';
 import { describe, expect, it, vi } from 'vitest';
 
+import * as nodeApi from '@/index.js';
 import {
   PLUGIN_EXTENSION_SLOTS_CONFIG_KEY,
-  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY,
   createAuxiliaryModelBindingAccess,
   createPluginModelBindingAccess,
+  createPluginModelBindingStatus,
   pluginExtensionSlotAccessOf,
-  pluginModelBindingAccessOf,
+  pluginModelBindingStatusOf,
 } from '@/index.js';
 
 function modelDoc() {
@@ -45,7 +47,7 @@ function modelDoc() {
 const unsupportedTransport: AuxiliaryModelTransportFactory = () => ({ id: 'unsupported' });
 
 describe('插件通用模型绑定资源', () => {
-  it('legacy access 按槽键解析档案与密钥，但不暴露新的 transport 封装方法', () => {
+  it('组合根内部的解析面按槽键解析档案与密钥，但不暴露 transport 封装方法', () => {
     const access = createPluginModelBindingAccess(modelDoc(), new Set(['fixture.image']));
 
     expect(access.resolve('fixture.image')).toMatchObject({
@@ -62,17 +64,10 @@ describe('插件通用模型绑定资源', () => {
     const transportFor = vi.fn(unsupportedTransport);
     const allowedKeys = new Set<string>();
     const denied = createAuxiliaryModelBindingAccess(modelDoc(), transportFor, allowedKeys);
-    const allowed = createAuxiliaryModelBindingAccess(
-      modelDoc(),
-      transportFor,
-      new Set(['fixture.image']),
-    );
     allowedKeys.add('fixture.image');
 
-    expect(denied.resolve('fixture.image')).toBeUndefined();
     expect(denied.embedding('fixture.image')).toBeUndefined();
     expect(denied.completePrompt('fixture.image')).toBeUndefined();
-    expect(allowed.resolve('fixture.image')?.profile.id).toBe('image-1');
     expect(transportFor).not.toHaveBeenCalled();
   });
 
@@ -102,15 +97,58 @@ describe('插件通用模型绑定资源', () => {
     expect(access.completePrompt('fixture.missing')).toBeUndefined();
   });
 
-  it('从 AgentConfig 的通用口袋读取，缺失时明确降级', () => {
-    const access = createPluginModelBindingAccess(modelDoc(), new Set(['fixture.image']));
+  it('辅助模型调用面不再带明文解析方法', () => {
+    const access = createAuxiliaryModelBindingAccess(
+      modelDoc(),
+      unsupportedTransport,
+      new Set(['fixture.image']),
+    );
 
-    expect(pluginModelBindingAccessOf({})).toBeUndefined();
+    expect(Object.keys(access).sort()).toEqual(['completePrompt', 'embedding']);
+  });
+
+  it('共享口袋的状态面只回答布尔，按本轮槽键快照收窄，交不出任何密钥', () => {
+    const allowedKeys = new Set(['fixture.image']);
+    const status = createPluginModelBindingStatus(modelDoc(), allowedKeys);
+    allowedKeys.clear();
+
+    expect(Object.keys(status)).toEqual(['isBound']);
+    expect(Object.isFrozen(status)).toBe(true);
+    expect(status.isBound('fixture.image')).toBe(true);
+    expect(status.isBound('fixture.missing')).toBe(false);
+    expect(JSON.stringify([status.isBound('fixture.image'), status])).not.toContain('secret');
+    expect(createPluginModelBindingStatus(modelDoc(), new Set()).isBound('fixture.image')).toBe(
+      false,
+    );
+  });
+
+  it('只从新键读取状态面；旧键与形状不符的值一律当作没有', () => {
+    const status = createPluginModelBindingStatus(modelDoc(), new Set(['fixture.image']));
+
+    expect(pluginModelBindingStatusOf({})).toBeUndefined();
     expect(
-      pluginModelBindingAccessOf({
-        extensions: { [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: access },
+      pluginModelBindingStatusOf({
+        extensions: { [PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY]: status },
       }),
-    ).toBe(access);
+    ).toBe(status);
+    expect(
+      pluginModelBindingStatusOf({
+        extensions: {
+          'topos.platform.model-bindings': { resolve: () => ({ profile: {}, apiKey: 'x' }) },
+        },
+      }),
+    ).toBeUndefined();
+    expect(
+      pluginModelBindingStatusOf({
+        extensions: { [PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY]: { resolve: () => undefined } },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('包入口不再导出共享明文解析口袋的键与读取器', () => {
+    expect(PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY).toBe('topos.platform.model-binding-status');
+    expect('PLUGIN_MODEL_BINDINGS_CONFIG_KEY' in nodeApi).toBe(false);
+    expect('pluginModelBindingAccessOf' in nodeApi).toBe(false);
   });
 
   it('从 AgentConfig 的通用口袋读取扩展槽访问面', () => {

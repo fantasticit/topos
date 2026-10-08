@@ -1,11 +1,13 @@
 import {
-  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
+  OWNER_BOUND_MODEL_TOOL_API,
+  PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY,
   type PluginRegistrar,
   type RegistrationHandle,
 } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import plugin from '@/plugin.js';
+import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@/runtime.js';
 import { IMAGE_UNDERSTANDING_TOOL_NAME } from '@/types.js';
 
 const FIXTURE_SLOT = '@fixture/optional-image-understanding';
@@ -39,22 +41,38 @@ describe('统一插件入口', () => {
 
     expect(register).toHaveBeenCalledTimes(2);
     expect(register.mock.calls[0]?.slice(0, 2)).toEqual(['tool', IMAGE_UNDERSTANDING_TOOL_NAME]);
+    // 工具按 owner-bound 形态登记：绑定只由平台交给声明该槽的 owner，不经共享口袋。
     expect(register.mock.calls[0]?.[2]).toEqual({
-      toolExtension: expect.any(Function),
+      api: OWNER_BOUND_MODEL_TOOL_API,
+      slot: IMAGE_UNDERSTANDING_MODEL_SLOT.key,
+      create: expect.any(Function),
     });
     expect(register.mock.calls[1]?.slice(0, 2)).toEqual(['consumed-slot', FIXTURE_SLOT]);
     expect(register.mock.calls[1]?.[2]).toEqual({ isAvailable: expect.any(Function) });
     const provider = register.mock.calls[1]?.[2] as {
       isAvailable: (config: unknown) => boolean;
     };
+    const isBound = vi.fn((key: string) => key === IMAGE_UNDERSTANDING_MODEL_SLOT.key);
     expect(provider.isAvailable({})).toBe(false);
     expect(
       provider.isAvailable({
-        extensions: {
-          [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: { resolve: () => ({ profile: {}, apiKey: '' }) },
-        },
+        extensions: { [PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY]: { isBound } },
       }),
     ).toBe(true);
+    expect(isBound).toHaveBeenCalledWith(IMAGE_UNDERSTANDING_MODEL_SLOT.key);
+    expect(
+      provider.isAvailable({
+        extensions: { [PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY]: { isBound: () => false } },
+      }),
+    ).toBe(false);
+    // 旧键上的明文解析面不再被当成「已绑定」的证据。
+    expect(
+      provider.isAvailable({
+        extensions: {
+          'topos.platform.model-bindings': { resolve: () => ({ profile: {}, apiKey: '' }) },
+        },
+      }),
+    ).toBe(false);
   });
 
   it.each([

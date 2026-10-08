@@ -10,12 +10,16 @@ import {
 } from '@topos/core';
 
 /**
- * 同进程插件读取模型绑定与辅助模型端口的唯一平台资源键。
+ * 共享 `AgentConfig.extensions` 里唯一与模型绑定有关的平台资源键：只回答「这个槽本轮有没有绑定」。
  *
- * 它不是某个插件的配置键：兼容期组合根每次运行注入一份仅含 `resolve`
- * 的 legacy facade。它尚未按 owner 隔离，不得向这个共享口袋暴露新的辅助模型调用面。
+ * 这个口袋所有同进程插件都读得到，因此它**不是**权限边界，里面不许有任何凭据。
+ * 明文绑定只经 owner-bound 贡献（`ownerBoundModelToolExtensionContribution` /
+ * run contribution 的 `auxiliaryModelSlots`）交给在 manifest 里声明了该槽的那一个 owner。
+ *
+ * 换键而不是在旧键上换形状：仍按旧键 `topos.platform.model-bindings` 读 `resolve` 的
+ * 读者拿到的是 `undefined`，即 fail-closed。
  */
-export const PLUGIN_MODEL_BINDINGS_CONFIG_KEY = 'topos.platform.model-bindings';
+export const PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY = 'topos.platform.model-binding-status';
 
 export interface PluginResolvedModelBinding {
   readonly profile: ResolvedModelProfile;
@@ -23,17 +27,22 @@ export interface PluginResolvedModelBinding {
 }
 
 /**
- * 兼容期的受信 Node 插件模型绑定读取面。
+ * 组合根内部的明文绑定解析面：`resolve` 会交出 apiKey。
  *
- * `resolve` 仍会把 apiKey 交给调用者，且共享 AgentConfig 尚不是 per-owner 权限边界。
- * 它只供现有模型型插件兼容；新的辅助模型消费必须留在组合根的封装调用面。
+ * **只许交给 owner-bound 物化器**（它按 manifest 声明把某个槽的绑定交给唯一的 owner），
+ * 绝不许放进任何插件共享的配置口袋。
  */
 export interface PluginModelBindingAccess {
   resolve(key: string): PluginResolvedModelBinding | undefined;
 }
 
+/** 共享配置口袋里的绑定状态面：只有布尔，没有档案、端点或密钥。 */
+export interface PluginModelBindingStatus {
+  isBound(key: string): boolean;
+}
+
 /** 仅组合根持有的辅助模型调用面；两个方法把协议与凭据封装在 transport 后。 */
-export interface AuxiliaryModelBindingAccess extends PluginModelBindingAccess {
+export interface AuxiliaryModelBindingAccess {
   embedding(key: string, options?: AuxiliaryModelPortOptions): EmbeddingCallPort | undefined;
   completePrompt(
     key: string,
@@ -49,13 +58,27 @@ function modelBindingResolver(
   return (key) => (allowed.has(key) ? boundModelProfile(doc, key) : undefined);
 }
 
-/** legacy access 每次都新建 frozen facade，不会把组合根的新方法泄漏到 AgentConfig。 */
+/** 组合根内部解析面；allowlist 在构造时快照。只交给 owner-bound 物化器。 */
 export function createPluginModelBindingAccess(
   doc: ModelProfileDoc,
   allowedKeys: ReadonlySet<string>,
 ): PluginModelBindingAccess {
   const resolve = modelBindingResolver(doc, allowedKeys);
   return Object.freeze({ resolve });
+}
+
+/**
+ * 可放进共享口袋的状态面：返回值只有 `true` / `false`。
+ *
+ * 组合根传入的 allowlist 应当只含 owner-bound 槽——owner 没登记认领贡献的槽一律答「未绑定」，
+ * 与它的工具此刻确实不在一致（fail-closed），而不是把它当成某种兼容槽放行。
+ */
+export function createPluginModelBindingStatus(
+  doc: ModelProfileDoc,
+  allowedKeys: ReadonlySet<string>,
+): PluginModelBindingStatus {
+  const resolve = modelBindingResolver(doc, allowedKeys);
+  return Object.freeze({ isBound: (key: string): boolean => resolve(key) !== undefined });
 }
 
 /** 一份模型文档只闭包一次；allowlist 在构造时快照且没有缺省放行路径。 */
@@ -66,7 +89,6 @@ export function createAuxiliaryModelBindingAccess(
 ): AuxiliaryModelBindingAccess {
   const resolve = modelBindingResolver(doc, allowedKeys);
   return Object.freeze({
-    resolve,
     embedding(key: string, options?: AuxiliaryModelPortOptions): EmbeddingCallPort | undefined {
       return resolve(key) === undefined
         ? undefined
@@ -83,9 +105,14 @@ export function createAuxiliaryModelBindingAccess(
   });
 }
 
-export function pluginModelBindingAccessOf(config: {
+/** 从共享口袋读取状态面；缺失或形状不符时明确降级为 `undefined`。 */
+export function pluginModelBindingStatusOf(config: {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
-}): PluginModelBindingAccess | undefined {
-  return config.extensions?.[PLUGIN_MODEL_BINDINGS_CONFIG_KEY] as
-    PluginModelBindingAccess | undefined;
+}): PluginModelBindingStatus | undefined {
+  const candidate = config.extensions?.[PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY];
+  return typeof candidate === 'object' &&
+    candidate !== null &&
+    typeof (candidate as Readonly<Record<string, unknown>>).isBound === 'function'
+    ? (candidate as PluginModelBindingStatus)
+    : undefined;
 }

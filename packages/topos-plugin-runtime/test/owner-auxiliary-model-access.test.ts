@@ -108,7 +108,6 @@ describe('owner-scoped 辅助模型调用面', () => {
       embed: async (texts: readonly string[]) => texts.map(() => [1]),
     }));
     const access = {
-      resolve: vi.fn(),
       embedding,
       completePrompt: vi.fn(() => undefined),
     } satisfies AuxiliaryModelBindingAccess;
@@ -158,13 +157,12 @@ describe('owner-scoped 辅助模型调用面', () => {
       seen.set(second.id, auxiliaryModels);
       return {};
     });
-    const resolve = vi.fn();
     const embedding = vi.fn((key: string) => ({
       id: `embedding:${key}`,
       embed: async (texts: readonly string[]) => texts.map(() => [1]),
     }));
     const completePrompt = vi.fn((key: string) => async (prompt: string) => `${key}:${prompt}`);
-    const access: AuxiliaryModelBindingAccess = { resolve, embedding, completePrompt };
+    const access: AuxiliaryModelBindingAccess = { embedding, completePrompt };
 
     await materializePluginRunContributions(registry, runContext(), undefined, access);
 
@@ -181,7 +179,6 @@ describe('owner-scoped 辅助模型调用面', () => {
       'first.prompt:整理',
     );
     expect(secondAccess.embedding('second.embedding')?.id).toBe('embedding:second.embedding');
-    expect(resolve).not.toHaveBeenCalled();
     expect(embedding.mock.calls.map(([key]) => key)).toEqual([
       'first.embedding',
       'second.embedding',
@@ -205,7 +202,6 @@ describe('owner-scoped 辅助模型调用面', () => {
       },
     );
     const access = {
-      resolve: vi.fn(),
       embedding,
       completePrompt: vi.fn(() => undefined),
     } satisfies AuxiliaryModelBindingAccess;
@@ -225,7 +221,6 @@ describe('owner-scoped 辅助模型调用面', () => {
 
     expect(embedding).toHaveBeenCalledTimes(1);
     expect(embedding).toHaveBeenCalledWith('preparation.embedding', undefined);
-    expect(access.resolve).not.toHaveBeenCalled();
   });
 
   it('旧 facade 与已取得的端口在 revoke 后失效，跨 await 漂移也在返回前拒绝', async () => {
@@ -241,7 +236,6 @@ describe('owner-scoped 辅助模型调用面', () => {
       finishEmbedding = resolve;
     });
     const access = {
-      resolve: vi.fn(),
       embedding: vi.fn(() => ({
         id: 'generation',
         async embed() {

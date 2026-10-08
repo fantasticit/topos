@@ -12,10 +12,7 @@
  * 没给就没有——以及那个键**必须来自常量**：抄错一个字的后果同样是整块安静地不装。
  */
 import { describe, expect, it } from 'vitest';
-import {
-  PLUGIN_MODEL_BINDINGS_CONFIG_KEY,
-  type PluginResolvedModelBinding,
-} from '@topos/plugin-node-api';
+import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
 import {
   IMAGE_GENERATION_CONFIG_KEY,
@@ -67,11 +64,11 @@ describe('装不装那件工具', () => {
     expect(namesOf(undefined)).toEqual([]);
   });
 
-  it('legacy 共享 facade 即使能解析本槽也不能再给本插件装工具', () => {
+  it('共享配置口袋里放着可解析的东西也不能再给本插件装工具', () => {
     expect(
       namesOf(undefined, {
         extensions: {
-          [PLUGIN_MODEL_BINDINGS_CONFIG_KEY]: { resolve: () => BINDING },
+          'topos.platform.model-bindings': { resolve: () => BINDING },
         },
       }),
     ).toEqual([]);
