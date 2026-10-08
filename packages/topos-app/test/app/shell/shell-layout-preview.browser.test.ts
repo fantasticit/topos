@@ -283,9 +283,22 @@ describe('跨平台桌面框架', () => {
 
   it('设置弹窗的命中层高于文件预览渲染器的固定高层', async () => {
     const page = await open('macos', { modal: 'open' });
+    /*
+     * **等的是「入场动效走完」，不是「此刻没有 transform」。** antd 的 zoom 入场先经过
+     * `-appear-prepare` / `-appear-start` 两帧（约 20ms，此时 transform 还是 `none`、
+     * 弹窗是原尺寸），之后才挂上 `scale(0.2)` 起步的动画。只判 transform 会在那两帧上
+     * 提前放行，随后量到的是缩成 144×80 的弹窗，采样点落到预览层左边去
+     *（实测失败样本：弹窗 `[653,414,787,486]`、采样点 x=754、预览层左沿 835）。
+     * 所以要等动效类名撤掉、元素上也没有在跑的动画。
+     */
     await page.waitForFunction(() => {
       const modal = document.querySelector<HTMLElement>('.ant-modal');
-      return modal !== null && getComputedStyle(modal).transform === 'none';
+      return (
+        modal !== null &&
+        !/-(appear|enter)\b/.test(modal.className) &&
+        modal.getAnimations().length === 0 &&
+        getComputedStyle(modal).transform === 'none'
+      );
     });
     const result = await page.locator('[data-preview-layer-modal]').evaluate((modal) => {
       const bounds = modal.getBoundingClientRect();
