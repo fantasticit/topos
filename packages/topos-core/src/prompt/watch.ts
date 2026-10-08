@@ -67,9 +67,11 @@ export interface PromptDirectory {
    * ## 为什么是可选的
    *
    * 缺省（不写）= 不是三方 = 不受前缀闸约束，这样十一个能力块的 `xxxPromptDir()` 一个
-   * 都不必改，宿主自己那几个目录也不必改。**放宽的一方必须是缺省**，因为这个字段真正
-   * 的写入点只有一个：`composition/kernel-plugin-contrib.ts` 的 `pluginPromptDirectory`。
-   * 那里与 `origin` 一样是**一律改写而不是校验**——插件自称"我不是三方"正好豁免掉这道闸。
+   * 都不必改，宿主自己那几个目录也不必改。**放宽的一方必须是缺省**：写入点必须由组合根
+   * 一律改写而不是校验——插件自称"我不是三方"正好豁免掉这道闸。
+   *
+   * 它唯一的写入点曾是旧 `toposKernel` 轨的注册面，随 design §23.1 删除；如今这个字段
+   * 无人写入，是一个保留的纯提示词原语，去留交 D1 裁决。
    */
   readonly thirdParty?: boolean;
 }
@@ -131,8 +133,7 @@ function assertOriginDeclared(dirs: readonly PromptDirectory[]): void {
  *    `memory` / `approval`，一个都不带前缀，无差别加闸会让这十份当场全灭。
  *
  * 前缀闸从前只装在 `createPromptRegistry().register()` 上，而**三方插件递的是一个目录**
- * （`KernelPluginRegistry.addPromptDirectory`）——也就是说那道闸装在了一条三方根本不走的
- * 路上。这里补的就是那一半。
+ * ——也就是说那道闸装在了一条三方根本不走的路上。这里补的就是那一半。
  */
 async function loadDirectory(
   fs: PromptFileSystem,

@@ -371,7 +371,7 @@ describe('推送涉及的测试范围', () => {
   test('测试夹具里的 Markdown 仍按测试文件处理', () => {
     expect(
       affectedWorkspaceNames(
-        ['packages/topos-core/test/node/fixtures/kernel-plugin-smoke/prompts/smoke-usage.md'],
+        ['packages/topos-core/test/prompt/fixtures/sample-section.md'],
         workspaces,
       ),
     ).toEqual(['@topos/core']);
@@ -1037,7 +1037,6 @@ describe('推送涉及的测试范围', () => {
       tests: [
         'test/shared/lib/tool-labels.test.ts',
         'test/shared/lib/plugin-display-vocabulary.test.ts',
-        'test/features/capabilities/ui/kernel-plugin-registers-parity.test.ts',
         'test/integration/user-stop-reason-single-source.test.ts',
         'test/integration/vite-plugin-host.test.ts',
       ],

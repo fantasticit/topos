@@ -95,9 +95,8 @@ describe('本 change 未实现的五件事', () => {
    * `attachMemoryInjection` …）随实现一起离开了 core，这条用例把"离开了"钉住——
    * 谁想为了省事把其中任何一个转回来，都会撞上这里。
    *
-   * **插件加载与授信门禁留下**，因此仍走逐项报备：装载插件是运行时本身的能力，
-   * 不是一块可外置的业务。名单一旦写死，下一个没报备的机器照样红，
-   * 而放松正则会连带放行它。
+   * 插件沾边的导出仍走逐项报备（旧 `toposKernel` 加载与授信轨已按 design §23.1 删除，
+   * 名单随之缩小）。名单一旦写死，下一个没报备的机器照样红，而放松正则会连带放行它。
    *
    * 逐项列举的权威名单在 `test/loop/scope.test.ts`（连类型带常量一起扫）；
    * 这里只扫**函数**，因此是那份名单的一个子集，两处必须对得上。
@@ -105,7 +104,9 @@ describe('本 change 未实现的五件事', () => {
   /*
    * **这份名单缩过一次**：沙箱插件那一路（`parsePluginManifest` / `auditPluginManifest` /
    * `pluginPolicyOf` / `pluginEntryArgv` / `callPluginTool` / `createPluginTools`）随
-   * 「只有一种插件：内核级、与 core 同进程同信任级」的裁决整条退役。只许缩不许长。
+   * 「只有一种插件：内核级、与 core 同进程同信任级」的裁决整条退役；第二次是旧
+   * `toposKernel` 轨（`bootKernelPlugins` / `loadKernelPlugins` / 授信账本一族）随
+   * design §23.1 删除。只许缩不许长。
    */
   const PLUGIN_MACHINERY = [
     'PluginError',
@@ -125,7 +126,6 @@ describe('本 change 未实现的五件事', () => {
      */
 
     'pluginPromptFlag',
-    'bootKernelPlugins',
     /*
      * 把插件贡献的专家叠进那条叠加链（工作区 > 用户级 > 包自带 > 插件）。
      * **必须转出**：叠加发生在两个组合根里，而叠加顺序与"两个插件带来同名专家算不算
@@ -133,27 +133,6 @@ describe('本 change 未实现的五件事', () => {
      * 排位不同，而两边都不报错。它不是接缝实现（不落盘、不认识文件系统）。
      */
     'expertsWithPlugins',
-    // **转出的是组合根的装配函数**，不是它内部那些工厂——
-    // `createNodePluginTrustStore` / `discoverKernelPlugins` 刻意留在包内。
-    // 插件 `activate` 收到的那份注册面的工厂：两个宿主共用一份形状。
-    'createKernelPluginRegistry',
-    'loadKernelPlugins',
-    'parseKernelPluginManifest',
-    'pluginTrustLedgerPath',
-    'pluginTrustVerdict',
-    /*
-     * 「盘上有什么、哪些批过」这一问。**必须转出**：宿主要在用户点头之前把机器
-     * 事实摆到界面上（桌面那一屏），而摆出这些的过程**一行插件代码都不能执行**。
-     * 只有加载那一条路时，"确认在 import 之前"就没有对象——`import()` 会跑插件的
-     * 顶层代码，那句话在物理上等同于"跑完了再问"。
-     */
-    'surveyKernelPlugins',
-    /*
-     * 撤销一次授信。**与上面那条同族、同理由**：转出的是这个动作，不是写账本的那个
-     * 工厂。少了它，一个与运行时同权限的包装上了就再也拿不下来——而这道闸存在的
-     * 全部意义就是让"能不能在我的运行时里跑"这件事由人说了算。
-     */
-    'revokeKernelPluginTrust',
   ];
 
   it('包的公开面上：插件机器逐项报备过，记忆机器一个都不剩', () => {

@@ -146,7 +146,7 @@ const PLUGIN_ID_LEADING_UNDERSCORE = /^_+/;
 /**
  * 把插件 id 净化成一个**以字母或数字开头、只含 `[A-Za-z0-9_]`** 的形态。
  *
- * **这是全仓那一套净化规则的唯一定义**，`composition/kernel-plugin-contrib.ts` 的
+ * **这是全仓那一套净化规则的唯一定义**，`composition/plugin-prompt-flag.ts` 的
  * `pluginPromptFlag`（合成提示词标志）与本文件的 `pluginSectionIdPrefix`（节 id 前缀）
  * 都从这里长出来。两处各抄一遍会分叉，而分叉的形态是：插件作者按标志的拼法写 `when`、
  * 按前缀的另一种拼法写 id，其中一处对、另一处错，且错的那一处才报错。
@@ -407,10 +407,10 @@ export function assertOrderAllowed(
  *
  * 第二条上那个条件不是权宜：仓内能力块贡献的也是目录、origin 也是 `plugin`，
  * 而它们的节使用各自声明的标识，一个都不带第三方前缀——那是对的，它们是
- * **编译期**随仓发布、id 早与 core 协调过的东西。要拦的是**运行时**从
- * `<TOPOS_HOME>/plugins/` 动态导入、没有人审过它 id 的那一拨。判据写在
- * `PromptDirectory.thirdParty` 上，标记由 `composition/kernel-plugin-contrib.ts` 的
- * `pluginPromptDirectory` 一律改写着打上，插件自己说了不算。
+ * **编译期**随仓发布、id 早与 core 协调过的东西。判据写在 `PromptDirectory.thirdParty`
+ * 上。它唯一的写入点曾是旧 `toposKernel` 轨的注册面，随 design §23.1 删除；如今没有任何
+ * 来源打这个标记，这一判暂时无人触发——删闸还是给发行目录打标记，交 D1 裁决
+ * （`topos-unified-plugin-boundary` tasks §10「已知口子」）。
  *
  * **带作用域的包名从前在这里是一条死路**（`@acme/thing` → 前缀 `_acme_thing.`，而 `ID`
  * 首字符不许是下划线），已修：`sanitizePluginId` 现在保证产出以字母或数字开头，于是

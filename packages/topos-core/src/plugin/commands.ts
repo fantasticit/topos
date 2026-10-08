@@ -11,7 +11,7 @@
  * 都是"用户输入"，那本来就该进模型历史、该写会话日志——被拦下的是命令本身，
  * 发出去的是它展开的文本，铁律的两个"不"因此不受影响。
  *
- * 名字的字符集与工具名同一套（`manifest.ts` 的 `TOOL_NAME`）。这里刻意**不引**那个常量：
+ * 名字的字符集与工具名同一套。这里刻意**不引**工具名那边的常量：
  * 它是清单解析的私有物，而两处的判据将来完全可能分头演化（工具名要进模型的工具表，
  * 命令名要能在一行清单里被扫读）。同一套字面量在两处各写一份并各自测，好过把一处的
  * 放宽悄悄传染到另一处。
@@ -207,14 +207,13 @@ function commandOf(input: unknown): PluginCommand {
 }
 
 /**
- * 读一条命令声明，**读不出来就抛**（与 `manifest.ts` 同一条规矩：不填缺省、不兜底）。
+ * 读一条命令声明，**读不出来就抛**（不填缺省、不兜底）。
  *
  * 给注册面（`addSlashCommand`）用：那里收下的是一条一条的声明，一条坏的当场拒掉、
  * 把插件 id 写进错误，比放它进去然后在某张清单上显示成一行空白强得多。
  * 批量装配走 `resolvePluginCommands`，那里不抛。
  *
- * 错误码借 `manifest-invalid`：这就是一份读不出来的声明，与清单里那些属同一类，
- * 而错误码是个闭集，不为它单开一个。
+ * 错误码是 `manifest-invalid`：这就是一份读不出来的声明；错误码是个闭集，不为它单开一个。
  */
 export function parsePluginCommand(input: unknown, pluginId: PluginId): PluginCommand {
   const problem = commandProblem(input);

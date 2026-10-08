@@ -29,7 +29,6 @@ export const SOURCE_AUDIT_TESTS = new Map([
     [
       'test/shared/lib/tool-labels.test.ts',
       'test/shared/lib/plugin-display-vocabulary.test.ts',
-      'test/features/capabilities/ui/kernel-plugin-registers-parity.test.ts',
       'test/integration/user-stop-reason-single-source.test.ts',
       'test/integration/vite-plugin-host.test.ts',
     ],
