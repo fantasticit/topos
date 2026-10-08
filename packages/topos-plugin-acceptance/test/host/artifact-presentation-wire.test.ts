@@ -180,7 +180,11 @@ describe('Artifact 工具展示描述的持久纵切', () => {
               .filter((frame) => frame.kind === 'event')
               .map((frame) => toolPresentationReceiptOf(frame.event))
               .filter((receipt) => receipt?.callId === CALL_ID),
-          ).toContainEqual({ callId: CALL_ID, uiPresentation: expectedPresentation });
+          ).toContainEqual({
+            callId: CALL_ID,
+            owner: '@topos/plugin-artifact',
+            uiPresentation: expectedPresentation,
+          });
 
           const workspace = await host.workspaceOf('w1');
           const records = await openSessionLog({

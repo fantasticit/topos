@@ -270,6 +270,13 @@ function displayBlockOf(value: unknown): boolean {
   return false;
 }
 
+/** 键控两格（G2 / U6）：缺席或非空字符串。 */
+function keyedValid(raw: Raw): boolean {
+  return ['key', 'absorbsToolCallId'].every(
+    (key) => own(raw, key) === undefined || nonEmpty(own(raw, key)),
+  );
+}
+
 function displayOf(value: unknown): ExtensionDisplay | undefined {
   const raw = ownRecord(value);
   if (
@@ -283,8 +290,11 @@ function displayOf(value: unknown): ExtensionDisplay | undefined {
       'summary',
       'state',
       'blocks',
+      'key',
+      'absorbsToolCallId',
     ]) ||
     !nonEmpty(own(raw, 'title')) ||
+    !keyedValid(raw) ||
     ['icon', 'tone', 'tag', 'summary', 'state'].some(
       (key) => own(raw, key) !== undefined && typeof own(raw, key) !== 'string',
     ) ||
