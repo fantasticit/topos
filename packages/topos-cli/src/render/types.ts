@@ -235,6 +235,8 @@ export interface ToolStartedView {
   readonly category: ToolCategory;
   /** 一行以内的入参摘要。渲染层不解析它，只截断。 */
   readonly detail: string | undefined;
+  /** 已记录的入参原样（不透明）：只交给回执里的 `subjectOf`，渲染层自己不读。 */
+  readonly subjectInput?: unknown;
 }
 
 /**
@@ -278,6 +280,11 @@ export interface ToolPresentationView {
     readonly tone: string;
     readonly icon: string;
   };
+  /**
+   * owner 声明了摘要规格时，由翻译层绑好的纯函数：入参 → 一行摘要。
+   * 有它就只听它（算不出即无摘要），不再用通用摘要。
+   */
+  readonly subjectOf?: ((input: unknown) => string | undefined) | undefined;
 }
 
 /**
@@ -481,6 +488,8 @@ export interface ActiveTool {
   readonly name: string;
   readonly category: ToolCategory;
   readonly detail: string | undefined;
+  /** 已记录的入参（不透明）：回执晚到时按规格重算 `detail` 用。 */
+  readonly subjectInput?: unknown;
   /**
    * 最近一条**已完成**的进度行（以换行收尾的那一行）。
    *

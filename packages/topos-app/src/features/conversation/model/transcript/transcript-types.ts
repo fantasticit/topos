@@ -116,6 +116,8 @@ export interface GuiRow {
   readonly summary?: string | undefined;
   /** 入参正文（JSON）。没有输出的工具靠它才有得可展开。 */
   readonly argsText?: string | undefined;
+  /** 入参顶层短字符串的有界副本：回执晚到时按摘要规格重算用（`tool-input.ts`）。 */
+  readonly subjectInput?: Readonly<Record<string, string>> | undefined;
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
   /**

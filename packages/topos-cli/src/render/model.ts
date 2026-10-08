@@ -97,7 +97,7 @@ export interface TranscriptLedger {
   /** 已收场的请求 id：应答与运行收尾可能各触发一次收场，第二次必须无事发生。 */
   readonly settledPrompts: Set<string>;
   /** 已物化的工具展示快照：可以早于 `tool.started` 到达。 */
-  readonly toolPresentations: Map<string, ToolPresentationView['identity']>;
+  readonly toolPresentations: Map<string, ToolPresentation>;
   /**
    * 已经说过的通知。**持续会话的瞬时区据它去重**（见 `session-model.ts`）。
    *
@@ -113,7 +113,7 @@ export function createLedger(): TranscriptLedger {
   return {
     settledCalls: new Set<string>(),
     settledPrompts: new Set<string>(),
-    toolPresentations: new Map<string, ToolPresentationView['identity']>(),
+    toolPresentations: new Map<string, ToolPresentation>(),
     seenNotices: new Set<string>(),
     counters: { frozenId: 0, toolOrder: 0 },
   };
@@ -227,6 +227,9 @@ function applyToolStarted(
   const withText = freezeAnonymousSegments(state, ledger);
   const runId = event.runId ?? state.runId;
   const presentation = ledger.toolPresentations.get(settledToolKey(runId, event.callId));
+  const subjectInput = event.subjectInput ?? undefined;
+  const input = subjectInput === undefined ? {} : { subjectInput };
+  const detail = detailWith(presentation, subjectInput, event.detail);
   // 同一个 callId 重复开始（续传重发）：更新已有那一行，绝不再追加一行。
   const existing = withText.activeTools.find(
     (tool) => tool.callId === event.callId && tool.runId === runId,
@@ -234,9 +237,10 @@ function applyToolStarted(
   if (existing !== undefined) {
     const updated: ActiveTool = {
       ...existing,
-      name: presentation?.title ?? event.name,
+      name: presentation?.identity.title ?? event.name,
       category: event.category,
-      detail: event.detail,
+      detail,
+      ...input,
     };
     return {
       ...withText,
@@ -253,9 +257,10 @@ function applyToolStarted(
   const line: ActiveTool = {
     runId,
     callId: event.callId,
-    name: presentation?.title ?? event.name,
+    name: presentation?.identity.title ?? event.name,
     category: event.category,
-    detail: event.detail,
+    detail,
+    ...input,
     progress: undefined,
     progressTail: '',
     outputLines: 0,
@@ -354,7 +359,7 @@ function applyToolFinished(
     kind: 'tool',
     runId,
     callId: event.callId,
-    name: presentation?.title ?? active?.name ?? event.name ?? event.callId,
+    name: presentation?.identity.title ?? active?.name ?? event.name ?? event.callId,
     category: active?.category ?? event.category,
     outcome: event.outcome,
     durationMs: event.durationMs,
@@ -376,7 +381,11 @@ function applyToolPresentation(
   if (ledger.settledCalls.has(key)) {
     return state;
   }
-  ledger.toolPresentations.set(key, event.identity);
+  const presentation = {
+    identity: event.identity,
+    ...(event.subjectOf === undefined ? {} : { subjectOf: event.subjectOf }),
+  };
+  ledger.toolPresentations.set(key, presentation);
   const current = state.activeTools.find(
     (tool) => tool.runId === runId && tool.callId === event.callId,
   );
@@ -386,9 +395,37 @@ function applyToolPresentation(
   return {
     ...state,
     activeTools: state.activeTools.map((tool) =>
-      tool === current ? { ...tool, name: event.identity.title } : tool,
+      tool === current
+        ? {
+            ...tool,
+            name: event.identity.title,
+            detail: detailWith(presentation, tool.subjectInput, tool.detail),
+          }
+        : tool,
     ),
   };
+}
+
+/** 账本里记着的一份回执：身份 + 可选的摘要规格（已由翻译层绑成纯函数）。 */
+interface ToolPresentation {
+  readonly identity: ToolPresentationView['identity'];
+  readonly subjectOf?: ((input: unknown) => string | undefined) | undefined;
+}
+
+/**
+ * 这一行该摆的入参摘要。
+ *
+ * owner 声明了规格、且入参已记录：只听规格，算不出就是没有——与 App 同一条规矩。
+ * 入参还没到（`tool.pending` 那一档的字节数行）时沿用原值，不把进度行冲掉。
+ */
+function detailWith(
+  presentation: ToolPresentation | undefined,
+  subjectInput: unknown,
+  fallback: string | undefined,
+): string | undefined {
+  return presentation?.subjectOf === undefined || subjectInput === undefined
+    ? fallback
+    : presentation.subjectOf(subjectInput);
 }
 
 // ── 产出（`topos-artifacts` tasks 9.3） ───────────────────────────────────
