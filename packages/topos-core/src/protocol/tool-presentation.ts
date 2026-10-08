@@ -28,7 +28,7 @@ export interface ToolUiPresentation {
   readonly summary?: ToolSummarySpec | undefined;
 }
 
-export const TOOL_SUMMARY_MAX_FIELDS = 4;
+export const TOOL_SUBJECT_MAX_FIELDS = 4;
 /** 摘要一行的缺省上限；App 与 CLI 未另给上限时都用它。 */
 export const TOOL_SUBJECT_LIMIT = 80;
 
@@ -75,14 +75,14 @@ function recordOf(value: unknown): Readonly<Record<string, unknown>> | undefined
 }
 
 /** 防御性读取：不合法的规格整条丢弃，不影响回执其余的展示身份。 */
-export function toolSummarySpecOf(value: unknown): ToolSummarySpec | undefined {
+export function toolSubjectSpecOf(value: unknown): ToolSummarySpec | undefined {
   const spec = recordOf(value);
   const fields = spec?.fields;
   if (
     spec?.from !== 'input' ||
     !Array.isArray(fields) ||
     fields.length === 0 ||
-    fields.length > TOOL_SUMMARY_MAX_FIELDS ||
+    fields.length > TOOL_SUBJECT_MAX_FIELDS ||
     fields.some((field) => typeof field !== 'string' || field === '') ||
     new Set(fields).size !== fields.length
   ) {
@@ -102,7 +102,7 @@ function presentationOf(value: unknown): ToolUiPresentation | undefined {
   ) {
     return undefined;
   }
-  const summary = toolSummarySpecOf(ui.summary);
+  const summary = toolSubjectSpecOf(ui.summary);
   return {
     title: ui.title,
     tone: ui.tone,

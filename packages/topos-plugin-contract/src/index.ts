@@ -7,7 +7,7 @@ export {
   type PluginEventType,
 } from './event-type.js';
 export { parseToposPluginManifest } from './manifest.js';
-export { TOOL_SUMMARY_MAX_FIELDS } from './tool-declaration.js';
+export { TOOL_SUBJECT_MAX_FIELDS } from './tool-declaration.js';
 export { parseProcessPermissionsV1 } from './process-capability.js';
 export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {

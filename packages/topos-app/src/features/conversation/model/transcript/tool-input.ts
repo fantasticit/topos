@@ -18,7 +18,7 @@
  * 名字两样都在转录里（工作项有标题、子代理有专家名），摘要按标识回查即可；
  * **查不到就退回标识**，仍然是"认不出的不硬造"。
  */
-import { toolSubjectOf, toolSummarySpecOf, type ToolSummarySpec } from '@topos/core/protocol';
+import { toolSubjectOf, toolSubjectSpecOf, type ToolSummarySpec } from '@topos/core/protocol';
 
 import { expertIdentityOf } from '../../../../shared/lib/agent-identity.js';
 import { processState } from '../../../../shared/lib/process-names.js';
@@ -242,7 +242,7 @@ export function subjectInputOf(input: unknown): Readonly<Record<string, string>>
 /** 行上封存的展示（回执原样）里的摘要规格；没有或不合法就 `undefined`。 */
 export function summarySpecOf(uiPresentation: unknown): ToolSummarySpec | undefined {
   return typeof uiPresentation === 'object' && uiPresentation !== null
-    ? toolSummarySpecOf((uiPresentation as { readonly summary?: unknown }).summary)
+    ? toolSubjectSpecOf((uiPresentation as { readonly summary?: unknown }).summary)
     : undefined;
 }
 
