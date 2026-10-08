@@ -12,7 +12,7 @@ import type { PluginDataScopeIdentity, PluginIdentity } from '../index.js';
 
 export interface ProcessAuthorizationCatalogEntryV1 {
   readonly manifest: ToposPluginManifest;
-  readonly source: 'bundled' | 'installed';
+  readonly source: 'bundled';
   readonly state: string;
   readonly digest: string;
   readonly nativeCapabilities: readonly string[];

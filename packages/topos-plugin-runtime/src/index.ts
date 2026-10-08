@@ -32,7 +32,6 @@ export { satisfiesSemver } from './semver.js';
 export {
   activateCandidates,
   type BundledExecutablePluginCandidate,
-  type InstalledPluginCandidate,
   type PluginActivationOutcome,
   type PluginCandidate,
   type PluginCandidateSource,
@@ -59,28 +58,7 @@ export {
   capturePluginEventReplayEntrySnapshot,
   PluginEventReplayOwnerConflictError,
 } from './event-replay-entries.js';
-export {
-  discoverInstalledPlugins,
-  pluginPackageDigest,
-  type InstalledPluginDiscovery,
-  type InstalledPluginDiscoveryOptions,
-  type ObservedInstalledPlugin,
-  type PluginDiscoveryErrorCode,
-  type RejectedPluginCandidate,
-} from './installed-discovery.js';
-export {
-  createInstalledPluginLifecycle,
-  InstalledLifecycleError,
-  type InstalledLifecycleApproveRequest,
-  type InstalledLifecycleOptions,
-  type InstalledLifecycleObjectReference,
-  type InstalledLifecyclePersistence,
-  type InstalledLifecycleRequest,
-  type InstalledLifecycleSnapshot,
-  type InstalledLifecycleSnapshotRecord,
-  type InstalledLifecycleVerdict,
-  type InstalledPluginLifecycle,
-} from './installed-lifecycle.js';
+export { pluginPackageDigest } from './package-digest.js';
 export {
   generateBundledPluginCatalog,
   parseBundledPluginCatalog,

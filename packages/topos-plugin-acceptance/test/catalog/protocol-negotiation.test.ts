@@ -59,16 +59,13 @@ async function writeEntry(packageRoot: string, file: string, marker: string): Pr
   );
 }
 
-async function fixture(source: 'bundled' | 'installed'): Promise<{
+async function fixture(): Promise<{
   readonly options: PluginRuntimeHostOptions;
   readonly markers: readonly string[];
 }> {
-  const root = await mkdtemp(path.join(os.tmpdir(), `topos-acceptance-protocol-${source}-`));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-acceptance-protocol-bundled-'));
   roots.push(root);
-  const packageRoot = path.join(
-    root,
-    source === 'bundled' ? 'packages/protocol-v2' : 'protocol-v2',
-  );
+  const packageRoot = path.join(root, 'packages/protocol-v2');
   await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
   const markers = ['plugin', 'migration', 'expert'].map((name) =>
     path.join(root, `${name}.loaded`),
@@ -78,24 +75,6 @@ async function fixture(source: 'bundled' | 'installed'): Promise<{
     writeEntry(packageRoot, 'migrate.js', markers[1]!),
     writeEntry(packageRoot, 'expert-compat.js', markers[2]!),
   ]);
-  if (source === 'installed') {
-    const declaration = manifest();
-    await writeFile(
-      path.join(packageRoot, 'package.json'),
-      JSON.stringify({
-        name: declaration.id,
-        version: declaration.version,
-        toposPlugin: {
-          protocol: '2.0',
-          runtime: declaration.runtime,
-          migration: declaration.migration,
-          capability: declaration.capability,
-          declares: declaration.declares,
-        },
-      }),
-    );
-    return { options: { installedRoot: root, enabled: () => true }, markers };
-  }
   const catalog: BundledPluginCatalog = {
     version: 1,
     profile: 'fixture',
@@ -121,34 +100,31 @@ async function missing(pathname: string): Promise<boolean> {
 }
 
 describe('候选来源的协议门闩', () => {
-  it.each(['bundled', 'installed'] as const)(
-    '%s 不兼容候选在行为、迁移与兼容入口前停止',
-    async (source) => {
-      const setup = await fixture(source);
-      const runtime = await startPluginRuntimeHost({
-        ...setup.options,
-        beforeActivation: async (catalog) => {
-          expect(catalog[0]).toMatchObject({
-            state: 'incompatible',
-            code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
-          });
-          expect(catalog[0]?.loadMigration).toBeUndefined();
-          return [];
-        },
-      });
-      try {
-        expect(runtime.catalog[0]).toMatchObject({
+  it('bundled 不兼容候选在行为、迁移与兼容入口前停止', async () => {
+    const setup = await fixture();
+    const runtime = await startPluginRuntimeHost({
+      ...setup.options,
+      beforeActivation: async (catalog) => {
+        expect(catalog[0]).toMatchObject({
           state: 'incompatible',
           code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
         });
-        await materializeExpertPackageManifest(runtime.registry, {
-          source: '/tmp/expert.json',
-          text: '{}',
-        });
-        await expect(Promise.all(setup.markers.map(missing))).resolves.toEqual([true, true, true]);
-      } finally {
-        await runtime.revoke();
-      }
-    },
-  );
+        expect(catalog[0]?.loadMigration).toBeUndefined();
+        return [];
+      },
+    });
+    try {
+      expect(runtime.catalog[0]).toMatchObject({
+        state: 'incompatible',
+        code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
+      });
+      await materializeExpertPackageManifest(runtime.registry, {
+        source: '/tmp/expert.json',
+        text: '{}',
+      });
+      await expect(Promise.all(setup.markers.map(missing))).resolves.toEqual([true, true, true]);
+    } finally {
+      await runtime.revoke();
+    }
+  });
 });

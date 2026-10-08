@@ -1,9 +1,4 @@
-import {
-  isBundledExecutablePluginCandidate,
-  type BundledExecutablePluginCandidate,
-  type PluginActivationOutcome,
-  type PluginCandidate,
-} from './candidate-pipeline.js';
+import type { PluginActivationOutcome, PluginCandidate } from './candidate-pipeline.js';
 import type {
   PluginPreActivationBlock,
   PluginRuntimeHostOptions,
@@ -35,10 +30,9 @@ export function nativeCapabilityUnavailable(
 export function executableCompatibilityCandidatesOf(
   candidates: readonly PluginCandidate[],
   blocks: ReadonlyMap<string, PluginPreActivationBlock>,
-): readonly BundledExecutablePluginCandidate[] {
+): readonly PluginCandidate[] {
   return candidates.filter(
-    (candidate): candidate is BundledExecutablePluginCandidate =>
-      isBundledExecutablePluginCandidate(candidate) &&
+    (candidate) =>
       nativeCapabilityUnavailable(candidate) === undefined &&
       blocks.get(candidate.manifest.id)?.state !== 'approval-required',
   );
@@ -50,15 +44,6 @@ export function builtInBlocksOf(
 ): ReadonlyMap<string, PluginDiscoveryBlock> {
   const blocks = new Map<string, PluginDiscoveryBlock>(protocolBlocks);
   for (const candidate of candidates) {
-    if (candidate.source === 'installed' && !blocks.has(candidate.manifest.id)) {
-      blocks.set(candidate.manifest.id, {
-        pluginId: candidate.manifest.id,
-        state: 'approval-required',
-        code: 'PLUGIN_APPROVAL_REQUIRED',
-        reason: '用户安装的插件必须先批准当前内容摘要，才能执行任何入口。',
-      });
-      continue;
-    }
     const block = nativeCapabilityUnavailable(candidate);
     if (block !== undefined && !blocks.has(candidate.manifest.id)) {
       blocks.set(candidate.manifest.id, {

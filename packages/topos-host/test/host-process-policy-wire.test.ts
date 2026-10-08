@@ -140,7 +140,7 @@ const catalog: PluginRuntimeCatalogEntry = {
       surfaces: [],
     },
   } as unknown as ToposPluginManifest,
-  source: 'installed',
+  source: 'bundled',
   packageRoot: '/catalog/fixture.process',
   digest: PACKAGE_DIGEST,
   nativeCapabilities: ['process'],
@@ -301,7 +301,7 @@ describe('Host process policy 生产 Wire', () => {
     expect(events).toEqual(['background-close', 'backend-dispose']);
   });
 
-  it('installed catalog 可达；缺 grant/撤权/部署拒绝均在 resolver/backend 前 fail-closed', async () => {
+  it('catalog 可达；缺 grant/撤权/部署拒绝均在 resolver/backend 前 fail-closed', async () => {
     let resolves = 0;
     let launches = 0;
     const currentScope = controlledScope();

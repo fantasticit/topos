@@ -5,16 +5,8 @@ import path from 'node:path';
 import { migrate } from '@test-plugin/desktop-pet-migration';
 import { createProcessContext, type DocStore } from '@topos/core';
 import { parseToposPluginManifest, pluginKeyOf } from '@topos/plugin-contract';
-import {
-  DESKTOP_PET_PREFERENCES_KEY,
-  readDesktopPetPreferences,
-  writeDesktopPetPreferences,
-} from '@topos/plugin-desktop-pet';
-import {
-  discoverInstalledPlugins,
-  runPluginMigrations,
-  type PluginRuntimeCatalogEntry,
-} from '@topos/plugin-runtime';
+import { DESKTOP_PET_PREFERENCES_KEY, readDesktopPetPreferences } from '@topos/plugin-desktop-pet';
+import { runPluginMigrations, type PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const homes: string[] = [];
@@ -64,25 +56,6 @@ function failFirstReceipt(docs: DocStore, receiptKey: string): DocStore {
 }
 
 describe('桌面宠物 owner 设置命名空间', () => {
-  it('真实偏好写入不在 installed plugin 根制造伪候选或拒绝诊断', async () => {
-    const home = await mkdtemp(path.join(os.tmpdir(), 'topos-pet-settings-owner-'));
-    homes.push(home);
-    const runtime = createProcessContext({ home });
-
-    await writeDesktopPetPreferences(runtime.docs, {
-      visible: true,
-      independent: false,
-      selectedPetId: 'mai-senpai',
-      scale: 1,
-    });
-    const discovery = await discoverInstalledPlugins(path.join(home, 'plugins'));
-
-    expect(discovery.rejected).toEqual([]);
-    expect(discovery.candidates).toEqual([]);
-    expect(DESKTOP_PET_PREFERENCES_KEY).toBe('plugin-settings/desktop-pet.json');
-    runtime.dispose();
-  });
-
   it('旧文档 cleanup 后 receipt 失败仍从 journal 恢复', async () => {
     const home = await mkdtemp(path.join(os.tmpdir(), 'topos-pet-settings-migration-'));
     homes.push(home);
@@ -109,10 +82,6 @@ describe('桌面宠物 owner 设置命名空间', () => {
     ]);
     expect(loadMigration).toHaveBeenCalledTimes(1);
     expect(await readDesktopPetPreferences(runtime.docs)).toEqual(legacy);
-    await expect(discoverInstalledPlugins(path.join(home, 'plugins'))).resolves.toMatchObject({
-      candidates: [],
-      rejected: [],
-    });
     runtime.dispose();
   });
 });

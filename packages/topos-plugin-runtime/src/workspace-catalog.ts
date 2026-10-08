@@ -9,7 +9,7 @@ import {
   type BundledPluginCatalog,
   type BundledPluginPackage,
 } from './bundled-catalog.js';
-import { pluginPackageDigest } from './installed-discovery.js';
+import { pluginPackageDigest } from './package-digest.js';
 import { stageRuntimeDependencies } from './runtime-dependencies.js';
 
 async function workspacePluginPackages(

@@ -137,43 +137,4 @@ describe('native capability eligibility', () => {
     expect(importModule).not.toHaveBeenCalled();
     await runtime.revoke();
   });
-
-  it('installed 请求 process 时先停在 approval gate，入口执行计数保持 0', async () => {
-    const installedRoot = await mkdtemp(path.join(os.tmpdir(), 'topos-native-installed-'));
-    roots.push(installedRoot);
-    const packageRoot = path.join(installedRoot, 'native-owner');
-    await mkdir(path.join(packageRoot, 'dist'), { recursive: true });
-    await writeFile(path.join(packageRoot, 'dist', 'plugin.js'), 'export function activate() {}\n');
-    await writeFile(
-      path.join(packageRoot, 'package.json'),
-      JSON.stringify({
-        name: '@fixture/native-owner',
-        version: '1.0.0',
-        toposPlugin: {
-          protocol: '1.0',
-          runtime: { entry: 'dist/plugin.js', nativeCapabilities: [processRequest] },
-          capability: manifest().capability,
-          declares: manifest().declares,
-        },
-      }),
-    );
-    const importModule = vi.fn(async () => ({ activate() {} }));
-
-    const runtime = await startPluginRuntimeHost({
-      installedRoot,
-      installedImportModule: importModule,
-      enabled: () => true,
-    });
-
-    expect(runtime.catalog[0]).toMatchObject({
-      source: 'installed',
-      state: 'approval-required',
-      code: 'PLUGIN_APPROVAL_REQUIRED',
-      nativeCapabilities: [],
-    });
-    expect(importModule).not.toHaveBeenCalled();
-    await runtime.setEnabledPluginIds(new Set(['@fixture/native-owner']));
-    expect(importModule).not.toHaveBeenCalled();
-    await runtime.revoke();
-  });
 });

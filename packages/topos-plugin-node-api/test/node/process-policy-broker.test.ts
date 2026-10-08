@@ -26,7 +26,7 @@ const permissions: ProcessPermissionsV1 = {
   restart: { maxAttempts: 1, windowMs: 60_000 },
 };
 
-function catalog(source: 'bundled' | 'installed' = 'bundled'): ProcessAuthorizationCatalogEntryV1 {
+function catalog(): ProcessAuthorizationCatalogEntryV1 {
   return {
     manifest: {
       id: 'fixture.process',
@@ -54,7 +54,7 @@ function catalog(source: 'bundled' | 'installed' = 'bundled'): ProcessAuthorizat
       },
       contributions: {},
     } as unknown as ToposPluginManifest,
-    source,
+    source: 'bundled',
     digest: DIGEST,
     nativeCapabilities: ['process'],
     state: 'active',
@@ -298,7 +298,7 @@ describe('process policy broker', () => {
   });
 
   it('system executable 只接受用户确认的绝对路径和摘要精确绑定', () => {
-    const systemCatalog = catalog('installed');
+    const systemCatalog = catalog();
     const request = systemCatalog.manifest.runtime.nativeCapabilities?.[0];
     const systemManifest = {
       ...systemCatalog.manifest,

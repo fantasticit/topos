@@ -7,7 +7,6 @@ import {
   createPluginContributionRegistry,
   materializePluginSlots,
   type BundledExecutablePluginCandidate,
-  type InstalledPluginCandidate,
   type PluginCandidate,
 } from '@/index.js';
 
@@ -73,25 +72,6 @@ describe('统一插件候选管线', () => {
       }),
     ]);
     expect(load).not.toHaveBeenCalled();
-  });
-
-  it('installed 来源先执行协议裁决且没有可执行入口', async () => {
-    const incompatible: InstalledPluginCandidate = {
-      manifest: { ...manifest, protocol: { major: 2, minor: 0 } },
-      source: 'installed',
-      packageRoot: '/plugins/installed/fixture',
-      digest: 'sha256-installed-fixture',
-    };
-
-    const result = await activateCandidates([incompatible]);
-
-    expect(result.outcomes).toEqual([
-      expect.objectContaining({
-        pluginId: manifest.id,
-        state: 'incompatible',
-        code: 'PLUGIN_PROTOCOL_MAJOR_UNSUPPORTED',
-      }),
-    ]);
   });
 
   it('相同主版本的更高次版本继续激活', async () => {
