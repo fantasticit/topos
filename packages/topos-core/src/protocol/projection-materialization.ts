@@ -1,8 +1,5 @@
 import type { ExtensionDisplay } from './presentation.js';
 
-export const MODEL_PROJECTION_RECEIPT_TYPE = 'topos.projection.model-materialized';
-export const UI_PRESENTATION_RECEIPT_TYPE = 'topos.projection.ui-materialized';
-
 export type ProjectionContentBlock =
   | { readonly kind: 'text' | 'reasoning'; readonly text: string }
   | { readonly kind: 'blob'; readonly locator: string; readonly mediaType?: string }
@@ -59,27 +56,6 @@ export type UiPresentationV1 =
     }
   | { readonly version: 1; readonly kind: 'none' };
 
-interface ReceiptIdentityV1 {
-  readonly version: 1;
-  readonly sessionId: string;
-  readonly targetSeq: number;
-  readonly targetEventDigest: string;
-  readonly projectorVersion: string;
-  readonly compatDigest: `sha256:${string}`;
-}
-
-export type ProjectionReceiptV1 =
-  | (ReceiptIdentityV1 & {
-      readonly type: typeof MODEL_PROJECTION_RECEIPT_TYPE;
-      readonly receiptKind: 'model-projection';
-      readonly projection: ModelProjectionV1;
-    })
-  | (ReceiptIdentityV1 & {
-      readonly type: typeof UI_PRESENTATION_RECEIPT_TYPE;
-      readonly receiptKind: 'ui-presentation';
-      readonly presentation: UiPresentationV1;
-    });
-
 type Raw = Readonly<Record<string, unknown>>;
 type ModelRole = 'system' | 'user' | 'assistant' | 'tool';
 
@@ -100,10 +76,6 @@ function nonEmpty(value: unknown): value is string {
 
 function digest(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
-}
-
-function artifactDigest(value: unknown): value is `sha256:${string}` {
-  return typeof value === 'string' && /^sha256:[a-f0-9]{64}$/.test(value);
 }
 
 function onlyKeys(raw: Raw, allowed: readonly string[]): boolean {
@@ -374,57 +346,4 @@ export function uiPresentationOf(value: unknown): UiPresentationV1 | undefined {
         payloadRef,
         fallback,
       };
-}
-
-export function projectionReceiptOf(value: unknown): ProjectionReceiptV1 | undefined {
-  const raw = ownRecord(value);
-  if (
-    raw === undefined ||
-    own(raw, 'version') !== 1 ||
-    !nonEmpty(own(raw, 'sessionId')) ||
-    !Number.isSafeInteger(own(raw, 'targetSeq')) ||
-    Number(own(raw, 'targetSeq')) < 1 ||
-    !digest(own(raw, 'targetEventDigest')) ||
-    !nonEmpty(own(raw, 'projectorVersion')) ||
-    !artifactDigest(own(raw, 'compatDigest'))
-  ) {
-    return undefined;
-  }
-  const identity = {
-    version: 1 as const,
-    sessionId: own(raw, 'sessionId') as string,
-    targetSeq: Number(own(raw, 'targetSeq')),
-    targetEventDigest: own(raw, 'targetEventDigest') as string,
-    projectorVersion: own(raw, 'projectorVersion') as string,
-    compatDigest: own(raw, 'compatDigest') as `sha256:${string}`,
-  };
-  if (
-    own(raw, 'type') === MODEL_PROJECTION_RECEIPT_TYPE &&
-    own(raw, 'receiptKind') === 'model-projection'
-  ) {
-    const projection = modelProjectionOf(own(raw, 'projection'));
-    return projection === undefined
-      ? undefined
-      : {
-          ...identity,
-          type: MODEL_PROJECTION_RECEIPT_TYPE,
-          receiptKind: 'model-projection',
-          projection,
-        };
-  }
-  if (
-    own(raw, 'type') === UI_PRESENTATION_RECEIPT_TYPE &&
-    own(raw, 'receiptKind') === 'ui-presentation'
-  ) {
-    const presentation = uiPresentationOf(own(raw, 'presentation'));
-    return presentation === undefined
-      ? undefined
-      : {
-          ...identity,
-          type: UI_PRESENTATION_RECEIPT_TYPE,
-          receiptKind: 'ui-presentation',
-          presentation,
-        };
-  }
-  return undefined;
 }

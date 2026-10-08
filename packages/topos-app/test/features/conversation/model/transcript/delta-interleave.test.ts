@@ -29,7 +29,7 @@ import { type TranscriptState } from '@/features/conversation/model/transcript/t
 import type { ServerFrame } from '@topos/core/protocol';
 
 function frame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r', seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
+  return { v: 2, runId: 'r', seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
 }
 
 function delta(seq: number, channel: 'reasoning' | 'answer', text: string): ServerFrame {

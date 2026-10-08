@@ -5,7 +5,7 @@
 {"seq":5,"value":{"type":"tool.result","callId":"c1","name":"count","output":"42","at":1730000000004}}
 {"seq":6,"value":{"type":"assistant.message","text":"一共 42 条。","at":1730000000005}}
 {"seq":7,"value":{"type":"user.message","text":"再确认一次，顺便看看有没有异常。","at":1730000000006}}
-{"seq":8,"value":{"type":"memory.injected","scope":"workspace","text":"已知事实：上一次统计得到 42 条。","source":"memory/facts.jsonl","at":1730000000007}}
+{"seq":8,"value":{"type":"extension","extType":"fixture.memory-note","payload":{"scope":"workspace","source":"memory/facts.jsonl"},"modelProjection":{"version":1,"kind":"operation","operation":{"kind":"message","role":"user","content":[{"kind":"text","text":"已知事实：上一次统计得到 42 条。"}]}},"uiPresentation":{"version":1,"kind":"none"},"at":1730000000007}}
 {"seq":9,"value":{"type":"assistant.message","toolCalls":[{"callId":"c2","name":"count","input":{"target":"records"}},{"callId":"c3","name":"validate"}],"at":1730000000008}}
 {"seq":10,"value":{"type":"tool.result","callId":"c2","name":"count","output":"42","at":1730000000009}}
 {"seq":11,"value":{"type":"tool.result","callId":"c3","name":"validate","output":"校验器不可用","isError":true,"at":1730000000010}}

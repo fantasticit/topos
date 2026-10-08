@@ -31,7 +31,7 @@ import { openSessionLog, type WorkspaceContext } from '@topos/core';
 import type { SummonRef } from '@topos/core/protocol';
 
 /**
- * 投影键。形态与其余扩展事件一致（`memory.injected` / `work.injected` / `subagent.report`）。
+ * 投影键。形态与其余扩展事件一致（`work.injected` / `subagent.report`）。
  *
  * **拎成常量**：用例按它过滤，写入按它落盘，两处各写一遍字面量的话，改错的那一次
  * 的现象是「日志里查不到召唤记录」——而那不报错。

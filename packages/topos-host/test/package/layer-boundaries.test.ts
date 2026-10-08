@@ -57,14 +57,6 @@ describe('层边界', () => {
   });
 });
 
-describe('legacy authority 尚未接入发行信任锚', () => {
-  it('Host 组合根不创建占位 ownership registry', () => {
-    const source = readFileSync(path.join(srcRoot, 'main.ts'), 'utf8');
-
-    expect(source).not.toMatch(/createLegacyOwnershipRegistry|legacyOwnershipTrustKey/u);
-  });
-});
-
 describe('插件 process capability 所有权', () => {
   it('Host 不再拥有 ledger、broker 或 executable resolver 实现', () => {
     const retired = [

@@ -10,7 +10,7 @@ import type { ServerFrame } from '@topos/core/protocol';
 
 function eventFrame(seq: number, type: string, extra: Record<string, unknown> = {}): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,
@@ -21,7 +21,7 @@ function eventFrame(seq: number, type: string, extra: Record<string, unknown> = 
 
 function permissionFrame(id: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,
@@ -36,7 +36,7 @@ function permissionFrame(id: string): ServerFrame {
 
 function inputFrame(id: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,

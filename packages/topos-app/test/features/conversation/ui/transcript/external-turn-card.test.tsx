@@ -24,7 +24,7 @@ afterEach(cleanup);
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
 function externalTranscript(): TranscriptState {

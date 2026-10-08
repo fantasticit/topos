@@ -61,7 +61,7 @@ function recordingDriver(spawnOnFirstRun = false): { driver: RunDriver; started:
 }
 
 function subagentFrame(seq: number, event: Record<string, unknown>) {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
 }
 
 async function hostWith(driver: RunDriver): Promise<ToposHost> {

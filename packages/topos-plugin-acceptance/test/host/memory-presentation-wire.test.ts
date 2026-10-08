@@ -105,7 +105,7 @@ async function runToIdle(host: ToposHost, seen: AgentEnvelope[]): Promise<void> 
 }
 
 describe('Memory 工具展示描述的持久纵切', () => {
-  it('四件 descriptor 对齐旧身份，真实调用的回执在撤销后仍从日志恢复', async () => {
+  it('四件 descriptor 原样落到身份上，真实调用的回执在撤销后仍从日志恢复', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(
       new Set(['@topos/plugin-memory', '@topos/plugin-work']),
     );
@@ -144,7 +144,11 @@ describe('Memory 工具展示描述的持久纵切', () => {
               icon: declaration.icon.name,
             },
           }),
-        ).toEqual(processIdentityOf({ kind: 'tool', name: declaration.id }));
+        ).toEqual({
+          label: declaration.title,
+          tone: declaration.presentation.tone,
+          icon: declaration.icon.name,
+        });
       }
       const searchDeclaration = declarations.find((tool) => tool.id === TOOL_NAME);
       if (

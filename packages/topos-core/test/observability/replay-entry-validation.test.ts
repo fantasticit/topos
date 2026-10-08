@@ -32,7 +32,6 @@ const VALID_ENTRY_BY_KIND = {
       },
     ],
   },
-  memory: { kind: 'memory', scope: 'workspace', text: '已记录的事实', source: 'MEMORY.md' },
   work: { kind: 'work', text: '处理迁移', workIds: ['work-1'] },
   user: { kind: 'user', text: '继续', attachments: 2 },
   assistant: {

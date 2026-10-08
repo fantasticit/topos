@@ -66,7 +66,7 @@ const { applyFrame, emptyTranscript } =
 afterEach(cleanup);
 
 function frame(seq: number, event: Record<string, unknown>, runId = 'r1') {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
 }
 
 const HISTORY = [

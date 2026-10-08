@@ -23,12 +23,12 @@ import type { ServerFrame } from '@topos/core/protocol';
 afterEach(cleanup);
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
 function ask(seq: number, id: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,
@@ -45,7 +45,7 @@ function ask(seq: number, id: string): ServerFrame {
  */
 function approval(seq: number, id: string, callId: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,

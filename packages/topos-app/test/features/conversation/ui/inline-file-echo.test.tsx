@@ -21,7 +21,7 @@ import type { ServerFrame } from '@topos/core/protocol';
 afterEach(cleanup);
 
 function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
 function fold(frames: readonly ServerFrame[]): TranscriptState {

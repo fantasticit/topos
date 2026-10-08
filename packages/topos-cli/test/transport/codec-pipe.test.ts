@@ -30,7 +30,7 @@ describe('服务端方向', () => {
     // 应答载荷的 type 不是协议已知的两类之一：串台的应答比没有审批更危险，
     // 因此这里必须是拒收而不是逃生舱。
     pair.client.send({
-      v: 1,
+      v: 2,
       runId: 'r1',
       seq: 1,
       ts: 1,
@@ -109,7 +109,7 @@ describe('服务端方向', () => {
 
     pair.server.send(journal.event({ type: 'run.started', runId: 'r1' }));
     pair.client.send({
-      v: 1,
+      v: 2,
       runId: 'r1',
       seq: 1,
       ts: 1,

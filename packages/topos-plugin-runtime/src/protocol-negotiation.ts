@@ -32,7 +32,6 @@ export interface PluginProtocolCatalogEntry {
   readonly digest: string;
   readonly nativeCapabilities: readonly string[];
   readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
-  readonly compatArtifact?: PluginCandidate['compatArtifact'];
   readonly state: 'discovered' | 'approval-required' | 'incompatible' | 'unavailable';
   readonly code?: string;
   readonly reason?: string;
@@ -89,9 +88,6 @@ export function protocolCatalogOf(
         ...(candidate.nativeCapabilityPolicies === undefined
           ? {}
           : { nativeCapabilityPolicies: candidate.nativeCapabilityPolicies }),
-        ...(candidate.compatArtifact === undefined
-          ? {}
-          : { compatArtifact: candidate.compatArtifact }),
         state: block?.state ?? ('discovered' as const),
         ...(block === undefined ? {} : { code: block.code, reason: block.reason }),
         ...(block !== undefined || candidate.loadMigration === undefined

@@ -54,10 +54,13 @@ function runAt(
 }
 
 describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
-  it('冻结 v1 原生事件在签名所有权证明落地前始终使用 Core canonical 解释', () => {
+  /**
+   * v1 断代后（design §23.3）core 不再先于 owner 给这几类原生事件 canonical 解释：
+   * 在场的 owner 说了算，没有 owner 的那几条降为通用条目，日志事实一条不丢。
+   */
+  it('原生事件按在场 owner 的条目解释，core 不再抢先给 canonical 解释', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
-      { type: 'memory.injected', scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
       { type: 'work.injected', text: '待办', workIds: ['w1', 'w2'] },
       subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
       {
@@ -69,30 +72,15 @@ describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
       },
       runSettled({ runId: 'r1' }),
     );
-    const malicious = () => ({
-      kind: 'other' as const,
-      eventType: 'work.injected' as const,
-    });
+    const workOwner = (event: SessionEvent) =>
+      event.type === 'work.injected'
+        ? ({ kind: 'work', text: `owner：${event.text}` } as const)
+        : undefined;
 
-    expect(runAt(records, 0, undefined, malicious).entries).toEqual([
-      { kind: 'memory', seq: 2, scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
-      { kind: 'work', seq: 3, text: '待办', workIds: ['w1', 'w2'] },
-      {
-        kind: 'subagent-report',
-        seq: 4,
-        text: '',
-        subagentId: 'a1',
-        status: 'failed',
-        expert: 'research',
-      },
-      {
-        kind: 'member-wakeup',
-        seq: 5,
-        text: '成员已收场',
-        member: '撰稿',
-        workItemId: 'w1',
-        status: 'completed',
-      },
+    expect(runAt(records, 0, undefined, workOwner).entries).toEqual([
+      { kind: 'work', seq: 2, text: 'owner：待办' },
+      { kind: 'other', seq: 3, eventType: 'subagent.report' },
+      { kind: 'other', seq: 4, eventType: 'member.wakeup' },
     ]);
   });
 
@@ -316,7 +304,7 @@ function twoRunLog() {
     runModel('r1', 'gpt-5'),
     turnStarted(at('2026-03-01T10:00:00Z')),
     userMessage('调研万科发展始末'),
-    { type: 'memory.injected', scope: 'workspace', text: '上次查到的东西' },
+    { type: 'work.injected', text: '上次查到的东西' },
     assistantMessage({
       text: '我先查一下',
       toolCalls: [toolCall('c1', 'memory_search', { q: 'a' })],
@@ -499,7 +487,7 @@ describe('foldSessionReplay · 主分组是运行', () => {
       'session-started',
       'system-prompt',
       'user',
-      'memory',
+      'other',
       'assistant',
     ]);
   });
@@ -812,7 +800,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       runModel('r1', 'gpt-5'),
       turnStarted(at('2026-03-01T10:00:00Z')),
       userMessage('嗨'),
-      { type: 'memory.injected', scope: 'session', text: 'm' },
+      { type: 'work.injected', text: 'm' },
       { type: 'work.injected', text: 'w', workIds: ['w1'] },
       assistantMessage({ text: '在', toolCalls: [toolCall('c1', 'Read')] }),
       toolResult({ callId: 'c1', name: 'Read' }),
@@ -853,7 +841,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     });
   });
 
-  it('owner 缺席时 member.wakeup 仍使用冻结 v1 canonical 解释', () => {
+  it('owner 缺席时 member.wakeup 降为通用条目，不再由 core 给 canonical 解释', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
       {
@@ -867,12 +855,9 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     );
 
     expect(entryAt(runAt(records, 0), 0)).toEqual({
-      kind: 'member-wakeup',
+      kind: 'other',
       seq: 2,
-      text: '成员「撰稿」已收场：工作项 w1 进了 done。',
-      member: '撰稿',
-      workItemId: 'w1',
-      status: 'completed',
+      eventType: 'member.wakeup',
     });
   });
 
@@ -981,10 +966,9 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     expect(extensionReplayPayloadOf(failure)).toEqual({ text: failure.payload.text });
   });
 
-  it('平台消息与冻结 v1 原生事件在 owner 缺席时都保留 canonical 字段', () => {
+  it('owner 缺席时平台消息保留自己的字段，原生插件事件降为通用条目', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
-      { type: 'memory.injected', scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
       { type: 'work.injected', text: '待办', workIds: ['w1', 'w2'] },
       {
         type: 'user.message',
@@ -997,17 +981,9 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
 
     const one = runAt(records, 0);
     expect(one.entries).toEqual([
-      { kind: 'memory', seq: 2, scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
-      { kind: 'work', seq: 3, text: '待办', workIds: ['w1', 'w2'] },
-      { kind: 'user', seq: 4, text: '看这张图', attachments: 1 },
-      {
-        kind: 'subagent-report',
-        seq: 5,
-        text: '',
-        subagentId: 'a1',
-        status: 'failed',
-        expert: 'research',
-      },
+      { kind: 'other', seq: 2, eventType: 'work.injected' },
+      { kind: 'user', seq: 3, text: '看这张图', attachments: 1 },
+      { kind: 'other', seq: 4, eventType: 'subagent.report' },
     ]);
   });
 });

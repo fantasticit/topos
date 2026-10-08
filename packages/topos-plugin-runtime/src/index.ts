@@ -119,35 +119,6 @@ export {
   type FilesystemPluginRuntimeHostOptions,
 } from './filesystem-host.js';
 export {
-  signLegacyOwnershipCatalogPayload,
-  verifyLegacyOwnershipProof,
-  type LegacyOwnershipTrustKey,
-  type VerifiedLegacyOwnershipProof,
-} from './legacy-ownership-proof.js';
-export {
-  LegacyOwnershipConflictError,
-  LegacyOwnershipRegistryCorruptError,
-  createLegacyOwnershipRegistry,
-  exportLegacyOwnershipProofs,
-  type LegacyOwnershipProofImported,
-  type LegacyOwnershipReference,
-  type LegacyOwnershipRegistry,
-  type LegacyOwnershipSnapshot,
-} from './legacy-ownership-registry.js';
-export { type PluginCompatArtifactIdentity } from './candidate-pipeline.js';
-export {
-  reconcileLegacyOwnershipManifest,
-  type LegacyCompatReconciliation,
-} from './legacy-compat-reconciliation.js';
-export { importLegacyOwnershipProofsBefore } from './legacy-ownership-portable.js';
-export { generateLegacyOwnershipCatalogPayload } from './legacy-ownership-catalog.js';
-export {
-  LegacyOwnershipTrustAssetError,
-  bootstrapPlatformLegacyOwnershipAuthority,
-  createPlatformLegacyOwnershipAuthority,
-  type PlatformLegacyOwnershipAuthority,
-} from './legacy-ownership-authority.js';
-export {
   migrationBlocksOf,
   runPluginMigrations,
   type PluginMigrationCoordinatorOptions,
@@ -235,25 +206,6 @@ export {
 } from './execution-generation.js';
 export { materializePluginSessionPresentation } from './session-projections.js';
 export { materializePluginSessionPolicy } from './session-policies.js';
-export {
-  CompatProjectionError,
-  loadCompatProjectionRules,
-  projectCompatEvent,
-  type CompatProjectionCapsule,
-  type CompatProjectionEvent,
-  type CompatProjectionResult,
-} from './compat-projection.js';
-export {
-  CompatMaterializationError,
-  appendCompatMaterializedEvent,
-  createCompatMaterializationPlan,
-  prepareCompatMaterialization,
-  type CompatMaterializationErrorCode,
-  type CompatMaterializationPlan,
-  type CompatMaterializationTarget,
-  type PrepareCompatMaterializationInput,
-  type PreparedCompatMaterialization,
-} from './compat-materialization.js';
 export {
   materializeExpertPackageManifest,
   registerStaticExpertPackageMigrations,

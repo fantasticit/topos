@@ -52,7 +52,6 @@ function catalogOf(
   candidates: readonly PluginCandidate[],
   blocked: ReadonlyMap<string, PluginPreActivationBlock>,
   verdicts: RuntimeVerdictSource,
-  compatAuthorityEstablished: boolean,
 ): readonly PluginRuntimeCatalogEntry[] {
   return Object.freeze(
     candidates
@@ -68,20 +67,12 @@ function catalogOf(
           ...(candidate.nativeCapabilityPolicies === undefined
             ? {}
             : { nativeCapabilityPolicies: candidate.nativeCapabilityPolicies }),
-          ...(candidate.compatArtifact === undefined
-            ? {}
-            : { compatArtifact: candidate.compatArtifact }),
           state: verdict.state,
           ...(verdict.code === undefined ? {} : { code: verdict.code }),
           ...(verdict.reason === undefined ? {} : { reason: verdict.reason }),
           ...(candidate.loadMigration === undefined || block !== undefined
             ? {}
             : { loadMigration: candidate.loadMigration.bind(candidate) }),
-          ...(!compatAuthorityEstablished ||
-          block !== undefined ||
-          candidate.loadCompat === undefined
-            ? {}
-            : { loadCompat: candidate.loadCompat.bind(candidate) }),
         });
       })
       .sort((left, right) => left.manifest.id.localeCompare(right.manifest.id)),
@@ -96,7 +87,6 @@ export class RuntimeSnapshotPublisher {
     readonly candidates: readonly PluginCandidate[],
     readonly blocked: ReadonlyMap<string, PluginPreActivationBlock>,
     readonly verdicts: RuntimeVerdictSource,
-    readonly compatAuthorityEstablished: boolean,
   ) {}
 
   snapshot(): PluginRuntimeSnapshot {
@@ -111,12 +101,7 @@ export class RuntimeSnapshotPublisher {
     this.#controlRevision = controlRevision;
     this.#current = Object.freeze({
       revision,
-      catalog: catalogOf(
-        this.candidates,
-        this.blocked,
-        this.verdicts,
-        this.compatAuthorityEstablished,
-      ),
+      catalog: catalogOf(this.candidates, this.blocked, this.verdicts),
       disabledPluginIds: this.verdicts.disabledPluginIds(),
     });
     return this.#current;

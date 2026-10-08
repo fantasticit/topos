@@ -37,7 +37,7 @@ import { workTitleOf } from '@/features/conversation/model/transcript/transcript
 import type { ServerFrame } from '@topos/core/protocol';
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
 function feed(frames: readonly ServerFrame[]): readonly GuiRow[] {

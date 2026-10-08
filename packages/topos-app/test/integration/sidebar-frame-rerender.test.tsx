@@ -78,7 +78,7 @@ it('展开全部任务后，别的会话每来一帧，任务行都不重画', a
         type: 'frame',
         sessionId: 's5',
         frame: {
-          v: 1,
+          v: 2,
           runId: 'r1',
           seq,
           ts: 0,

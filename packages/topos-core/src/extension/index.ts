@@ -45,11 +45,11 @@
  */
 export type { ExtensionEvent } from '../session/types.js';
 /**
- * **已经冻进 v1 的三条会话事件的类型**，给搬走了实现的那三个包用。
+ * **仍有当前写入方的三条会话事件的类型**，给搬走了实现的那三个包用。
  *
- * 它们留在 core 的理由与 `MemoryInjectedEvent` / `CompactionSummaryEvent` 一字不差：
- * 已经写进历史会话日志，改名或搬走都是一次线上契约变更（协调裁决一）。发它们的代码
- * 与投影它们的规则都由各自的能力 owner 提供。
+ * 它们暂留在 core 的理由与 `CompactionSummaryEvent` 一字不差：v2 的当前事件仍由 core
+ * 承载，待 C 阶段各 owner 迁成 `plugin.<pluginKey>.*` 扩展事件后再删（design §23.3）。
+ * 发它们的代码与投影它们的规则都由各自的能力 owner 提供。
  *
  * **转出在扩展面而不是主入口**，且这一条是被逼的而不是审美：`protocol/subagent.ts`
  * 里有一个同名的 `SubagentReportEvent`（那是 **agent 事件**，跑完就散了），

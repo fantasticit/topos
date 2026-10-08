@@ -59,7 +59,7 @@ const CONTEXT_USAGE = {
 const TEAM_MODE = new URLSearchParams(location.search).get('team') === '1';
 
 function frame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
 }
 
 function transcript(): TranscriptState {

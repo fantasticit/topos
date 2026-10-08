@@ -34,7 +34,7 @@ const WORK_ITEM_ID = 'wi-1391874d-6d2c';
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
 function transcript(): TranscriptState {

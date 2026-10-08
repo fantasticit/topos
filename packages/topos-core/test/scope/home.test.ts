@@ -93,14 +93,14 @@ describe('scope/home 目录布局', () => {
       teams: path.join(dir, 'teams'),
       experts: path.join(dir, 'experts'),
       memory: path.join(dir, 'memory'),
-      sessions: path.join(dir, 'sessions'),
+      sessions: path.join(dir, 'sessions-v2'),
       security: path.join(dir, 'security'),
     });
   });
 
   it('会话层：分片事件日志、span 与 spill', () => {
     const session = layout.session('u1', 'w1', 's1');
-    const dir = path.join(root, 'users', 'u1', 'workspaces', 'w1', 'sessions', 's1');
+    const dir = path.join(root, 'users', 'u1', 'workspaces', 'w1', 'sessions-v2', 's1');
 
     expect(session.dir).toBe(dir);
     expect(session.spans).toBe(path.join(dir, 'spans.jsonl'));

@@ -27,7 +27,7 @@ function itemOf(overrides: Partial<WorkItemView> & { readonly id: string }): Wor
 }
 
 function frameOf(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
 }
 
 function feed(state: LiveState, sessionId: string, frames: readonly ServerFrame[]): LiveState {

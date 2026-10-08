@@ -28,7 +28,6 @@ import {
   noticeToneOf,
   processIdentityOf,
   taskToneOf,
-  toolIdentityOf,
   type AgentIconKey,
   type AgentTone,
 } from '@/shared/lib/agent-identity.js';
@@ -64,15 +63,22 @@ const DOCK_PANEL_NAME = '活动面板';
  * 图形（`TaskListCard.tsx` 的 `TaskMark`：勾 / 转圈 / 惊叹号 / 圆圈叹号），那两样
  * 都不在 `agent-identity.ts` 的 `AgentIconKey` 闭集里，`processIdentityOf` 对
  * `task` 也没有专门分支（落到"没有 name"的兜底，退成灰色扳手，比现在还差）。
- * 这里退而求其次，取 `TOOL_IDENTITY` 里代表"任务列表"这件事的那一档
- * （`work_create`，与 `TaskListCard` 外层卡片自己的 `data-tone="green"` 同源），
- * 不追求逐行状态着色——那是状态词（`statusLabel`）已经在说的话，图标再重复一遍
- * 状态没有增量信息。这是一处已知、说得出口的不完美对拍，不是漏改。
+ * 这里退而求其次，取代表"任务列表"这件事的一档本地常量（与 `TaskListCard` 外层
+ * 卡片自己的 `data-tone="green"` 同源），不追求逐行状态着色——那是状态词
+ * （`statusLabel`）已经在说的话，图标再重复一遍状态没有增量信息。这是一处已知、
+ * 说得出口的不完美对拍，不是漏改。
+ *
+ * 从前借 `toolIdentityOf('work_create')` 取这一档；插件工具兜底表随 v1 断代删除后
+ * 那条路会退成灰色扳手，所以改为本地常量。
  */
+const TASK_DOCK_IDENTITY: { readonly tone: AgentTone; readonly icon: AgentIconKey } = {
+  tone: 'green',
+  icon: 'list-checks',
+};
+
 function dockIdentityOf(item: DockItem): { tone: AgentTone; icon: AgentIconKey } {
   if (item.kind === 'task') {
-    const identity = toolIdentityOf('work_create');
-    return { tone: identity.tone, icon: identity.icon };
+    return { ...TASK_DOCK_IDENTITY };
   }
   const identity = processIdentityOf({ kind: item.kind, name: item.name, expert: item.expert });
   return { tone: identity.tone, icon: identity.icon };

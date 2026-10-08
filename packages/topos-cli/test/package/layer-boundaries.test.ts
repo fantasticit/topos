@@ -197,11 +197,3 @@ describe('插件顶层命令所有权', () => {
     expect(offenders).toEqual([]);
   });
 });
-
-describe('legacy authority 尚未接入发行信任锚', () => {
-  it('CLI 组合根不创建占位 ownership registry', () => {
-    const source = readFileSync(path.join(srcRoot, 'cli.ts'), 'utf8');
-
-    expect(source).not.toMatch(/createLegacyOwnershipRegistry|legacyOwnershipTrustKey/u);
-  });
-});

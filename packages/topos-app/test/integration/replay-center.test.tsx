@@ -94,7 +94,7 @@ const FULL_RUN = {
   warnings: [],
   entries: [
     { kind: 'system-prompt', seq: 1, text: 'x'.repeat(4_102) },
-    { kind: 'memory', seq: 2, scope: 'workspace', text: '记着这件事' },
+    { kind: 'work', seq: 2, text: '记着这件事' },
     { kind: 'user', seq: 3, text: '调研万科发展始末', attachments: 0 },
     {
       kind: 'assistant',

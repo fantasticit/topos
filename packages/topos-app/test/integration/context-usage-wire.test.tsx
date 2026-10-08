@@ -75,7 +75,7 @@ describe('上下文用量接在 App 上', () => {
         type: 'frame',
         sessionId: 'sa',
         frame: {
-          v: 1,
+          v: 2,
           runId: 'r1',
           seq,
           ts: seq,

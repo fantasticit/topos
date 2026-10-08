@@ -34,7 +34,7 @@ afterEach(() => {
 
 function foreignFrame(event: Record<string, unknown>): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,

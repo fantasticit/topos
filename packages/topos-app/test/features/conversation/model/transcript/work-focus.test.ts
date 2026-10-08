@@ -7,7 +7,7 @@ import {
 import type { ServerFrame } from '@topos/core/protocol';
 
 const workDeltaFrame = {
-  v: 1,
+  v: 2,
   runId: 'r',
   seq: 1,
   ts: 1,
@@ -37,7 +37,7 @@ describe('work.focus 投影', () => {
   it('work.focus 标在对应 task 上，行集合仍只有工作项', () => {
     let state = applyFrame(emptyTranscript(), workDeltaFrame);
     state = applyFrame(state, {
-      v: 1,
+      v: 2,
       runId: 'r',
       seq: 2,
       ts: 2,
@@ -51,7 +51,7 @@ describe('work.focus 投影', () => {
   it('焦点挪到另一项时只留后一个', () => {
     let state = applyFrame(emptyTranscript(), workDeltaFrame);
     state = applyFrame(state, {
-      v: 1,
+      v: 2,
       runId: 'r',
       seq: 2,
       ts: 2,
@@ -59,7 +59,7 @@ describe('work.focus 投影', () => {
       event: { type: 'work.focus', id: 't1' },
     } as ServerFrame);
     state = applyFrame(state, {
-      v: 1,
+      v: 2,
       runId: 'r',
       seq: 3,
       ts: 3,
@@ -74,7 +74,7 @@ describe('work.focus 投影', () => {
   it('id 为空则清掉所有 task 焦点', () => {
     let state = applyFrame(emptyTranscript(), workDeltaFrame);
     state = applyFrame(state, {
-      v: 1,
+      v: 2,
       runId: 'r',
       seq: 2,
       ts: 2,
@@ -83,7 +83,7 @@ describe('work.focus 投影', () => {
     } as ServerFrame);
     expect(state.rows.find((row) => row.id === 'task-t1')?.focused).toBe(true);
     state = applyFrame(state, {
-      v: 1,
+      v: 2,
       runId: 'r',
       seq: 3,
       ts: 3,

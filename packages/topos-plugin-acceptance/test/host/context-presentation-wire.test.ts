@@ -138,7 +138,11 @@ describe('Context 工具展示描述的持久纵切', () => {
               icon: declaration.icon.name,
             },
           }),
-        ).toEqual(processIdentityOf({ kind: 'tool', name: declaration.id }));
+        ).toEqual({
+          label: declaration.title,
+          tone: declaration.presentation.tone,
+          icon: declaration.icon.name,
+        });
       }
       const declaration = declarations.find((tool) => tool.id === 'blob_read');
       if (

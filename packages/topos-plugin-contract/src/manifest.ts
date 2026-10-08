@@ -14,7 +14,6 @@ import {
   type PluginSurfaceSlot,
   type ToposPluginManifest,
 } from './types.js';
-import { parsePluginCompatDeclaration } from './compat-declaration.js';
 import { parseLegacyCliCompatibilities } from './legacy-cli-compatibility.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
@@ -23,7 +22,6 @@ import { parseToolDeclarations } from './tool-declaration.js';
 const DECLARATION_KEYS = [
   'protocol',
   'runtime',
-  'compat',
   'migration',
   'capability',
   'declares',
@@ -469,7 +467,6 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   }
   const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
   const migration = parsePluginMigrationDeclaration(raw.migration);
-  const compat = parsePluginCompatDeclaration(raw.compat);
   const nativeCapabilities = parseProcessCapabilityRequests(runtime.nativeCapabilities);
   return Object.freeze({
     id: stringOf(pkg.name, 'name'),
@@ -479,7 +476,6 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
       entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry'),
       ...(runtime.nativeCapabilities === undefined ? {} : { nativeCapabilities }),
     }),
-    ...(compat === undefined ? {} : { compat }),
     ...(migration === undefined ? {} : { migration }),
     capability: capabilityOf(raw.capability, stringOf(pkg.name, 'name')),
     declares: contributionsOf(raw.declares),

@@ -20,7 +20,7 @@ afterEach(cleanup);
 
 it('转录里的产物行拿到了取件口，因此画的是可展开的内嵌文件卡', async () => {
   const transcript = applyFrame(emptyTranscript(), {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,
@@ -76,7 +76,7 @@ it('转录里的产物行拿到了取件口，因此画的是可展开的内嵌�
  */
 it('点开内嵌卡再放大，屏幕上只有一份预览，收起后列宽回得去', async () => {
   const transcript = applyFrame(emptyTranscript(), {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq: 1,
     ts: 1,

@@ -18,7 +18,7 @@ const WORKFLOW_TOOLS = ['workflow_list', 'workflow_load', 'workflow_start'] as c
 afterEach(cleanup);
 
 function frame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: RUN_ID, seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
+  return { v: 2, runId: RUN_ID, seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
 }
 
 function toolFrames(): readonly ServerFrame[] {

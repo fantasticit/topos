@@ -54,7 +54,7 @@ function liveTranslated(events: readonly AgentEvent[]): readonly ViewEvent[] {
   const view = createSessionView();
   return events.flatMap((event, index) =>
     view.ingest({
-      v: 1,
+      v: 2,
       runId: RUN_ID,
       seq: index + 1,
       ts: index,
@@ -127,7 +127,7 @@ describe('CLI 通用工具展示回执 Wire', () => {
   it('实时帧的 runId 是权威，回执内层归属冲突时拒绝投影', () => {
     const view = createSessionView();
     const events = view.ingest({
-      v: 1,
+      v: 2,
       runId: RUN_ID,
       seq: 1,
       ts: 0,

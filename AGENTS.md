@@ -69,7 +69,11 @@
 - **三个事件域**：会话事件（持久事实）、agent 事件（瀑布式拦截点）、能力事件。
 - **「模型可见即已记录」**：凡是进入模型请求的东西，都必须能从会话日志重建。**投影不得凭空拼接**——包裹文本必须写在事件里，不能在投影时拼上去。
 - **存储三个面**：`EventStore`（只追加）、`BlobStore`（内容寻址）、`DocStore`（可变的具名小文档，原子写）。
-- **协议 v1 已冻结**：主版本拒收、次版本照收、未知事件走逃生舱。加东西只准抬次版本。
+- **协议 v2**：会话日志与线上帧共用一个主版本（`protocol/version.ts`）。主版本拒收——帧在 codec 拒收；
+  会话日志没有版本字段，断代靠目录：会话目录名随主版本派生（`scope/home.ts` 的 `SESSIONS_DIRNAME`，
+  v2 是 `<ws>/sessions-v2/`），两个组合根只经布局取路径，旧主版本目录不再被列出、读取或写入，也不删除。
+  次版本照收；未知事件走逃生舱。加东西只准抬次版本。v1 已于 2026-10 断代（design §23.3），不再为历史
+  回放保留冻结 codec、canonical fallback 或 compat 物化。
 - **工作项树**是清单、后台作业、跨会话任务的**同一个机制**，不是三套。它住在 `@topos/plugin-work`；`assignee` 是 `self | job | user | ExtensionAssignee`，能力块自带的执行者一律走信封，`dispatchKeyOf` 是执行体注册表的键空间。
 
 设计的完整论证在 `openspec/changes/topos-core-foundation/design.md`（这是总体架构，改动之前先读它）。

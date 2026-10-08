@@ -22,12 +22,6 @@ import { pluginProtocolIncompatibility } from './protocol-negotiation.js';
 /** 插件只认发行 catalog（design §23.2）；非内置安装来源已删除。 */
 export type PluginCandidateSource = 'bundled';
 
-/** 宿主从自包含 capsule 入口路径与原始字节计算的身份；event/tool 共用。 */
-export interface PluginCompatArtifactIdentity {
-  readonly version: string;
-  readonly digest: string;
-}
-
 interface PluginCandidateBase {
   readonly manifest: ToposPluginManifest;
   readonly source: PluginCandidateSource;
@@ -37,12 +31,10 @@ interface PluginCandidateBase {
   readonly nativeCapabilities?: readonly string[] | undefined;
   /** 发行 profile 提供的只读原生能力 ceiling；不得从 manifest 推导。 */
   readonly nativeCapabilityPolicies?: Readonly<Record<string, unknown>> | undefined;
-  readonly compatArtifact?: PluginCompatArtifactIdentity | undefined;
 }
 
 export interface BundledExecutablePluginCandidate extends PluginCandidateBase {
   readonly source: 'bundled';
-  loadCompat?(): Promise<unknown>;
   load(): Promise<ToposPluginModule>;
   loadMigration?(): Promise<ToposPluginMigrationModule>;
   loadExpertPackageMigration?(entry: string): Promise<PluginExpertPackageMigrationContribution>;

@@ -19,14 +19,6 @@ const MEMORY_TEXT = '发布之前先核对迁移脚本';
 
 const EVENTS = [
   { type: 'run.model', runId: 'run-1', model: 'demo' },
-  {
-    type: 'memory.injected',
-    scope: 'workspace',
-    text: '旧日志中的记忆正文',
-    source: 'MEMORY.md',
-    at: 101,
-    durationMs: 7,
-  },
   memoryContextEvent(
     {
       text: `<topos-memory-context>${MEMORY_TEXT}</topos-memory-context>`,
@@ -101,17 +93,8 @@ async function replayEntries(host: ToposHost, sessionId: string) {
 
 const FALLBACK_ENTRIES = [
   {
-    kind: 'memory',
-    seq: 2,
-    at: 101,
-    durationMs: 7,
-    scope: 'workspace',
-    text: '旧日志中的记忆正文',
-    source: 'MEMORY.md',
-  },
-  {
     kind: 'other',
-    seq: 3,
+    seq: 2,
     at: 102,
     eventType: 'extension',
     extType: MEMORY_CONTEXT_EVENT,
@@ -119,7 +102,7 @@ const FALLBACK_ENTRIES = [
 ] as const;
 
 describe('Memory 会话事件回放归 owner', () => {
-  it('冻结 v1 事件始终 canonical，扩展事件只在 owner 活动时提供最小展示载荷', async () => {
+  it('记忆扩展事件只在 owner 活动时提供最小展示载荷，owner 缺席时降为通用条目', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-memory']));
     try {
       await withHost(
@@ -138,17 +121,8 @@ describe('Memory 会话事件回放归 owner', () => {
           const entries = await replayEntries(host, 'memory-active');
           expect(entries).toEqual([
             {
-              kind: 'memory',
-              seq: 2,
-              at: 101,
-              durationMs: 7,
-              scope: 'workspace',
-              text: '旧日志中的记忆正文',
-              source: 'MEMORY.md',
-            },
-            {
               kind: 'other',
-              seq: 3,
+              seq: 2,
               at: 102,
               eventType: 'extension',
               extType: MEMORY_CONTEXT_EVENT,
@@ -158,7 +132,7 @@ describe('Memory 会话事件回放归 owner', () => {
               },
             },
           ]);
-          expect(JSON.stringify(entries?.[1])).not.toMatch(
+          expect(JSON.stringify(entries?.[0])).not.toMatch(
             /private-|query|runId|turnId|revision|scope|recall|source|reasons|budget|retrieval/,
           );
 

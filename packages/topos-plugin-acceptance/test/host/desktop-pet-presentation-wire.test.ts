@@ -133,7 +133,11 @@ describe('桌面宠物工具展示描述的持久纵切', () => {
               icon: declaration.icon.name,
             },
           }),
-        ).toEqual(processIdentityOf({ kind: 'tool', name: declaration.id }));
+        ).toEqual({
+          label: declaration.title,
+          tone: declaration.presentation.tone,
+          icon: declaration.icon.name,
+        });
       }
       const installDeclaration = declarations.find((tool) => tool.id === TOOL_NAME);
       if (

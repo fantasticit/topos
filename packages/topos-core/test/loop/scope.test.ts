@@ -35,7 +35,7 @@ import * as entry from '@/index';
 import * as security from '@/security';
 import type { InputResponder } from '@/security/types';
 import { MODEL_VISIBLE_EVENT_TYPES } from '@/session/types';
-import type { ModelMessage, SessionEvent, SessionEventType } from '@/session/types';
+import type { ModelMessage, SessionEvent } from '@/session/types';
 
 import { messagesOf } from '../model/support';
 import {
@@ -48,12 +48,12 @@ import {
 } from './support';
 
 /**
- * 旧记忆机制留下的只读事件类型。
+ * 旧记忆机制留下的事件名。
  *
  * 逐阶段摘除，**每摘一条都要有落地的生产者**：`compaction.summary` 于 P4、
- * `work.injected` 于 P5（`work/view.ts`）。剩下这一条**在 core 里仍然没有任何
- * 地方生产它**——而且此后也不会有了**。当前记忆只使用扩展快照事件；旧类型仅供
- * 观察层读取，不得再进入模型历史，循环层与审批层也永远不该认识它。
+ * `work.injected` 于 P5（`work/view.ts`）。剩下这一条随 v1 断代连类型一并删除
+ * （design §23.3）；名单留着是为了下面那条源码扫描：当前记忆只使用扩展快照事件，
+ * 循环层与审批层永远不该再认识这个名字。
  */
 const UNSTAGED_EVENT_TYPES = ['memory.injected'] as const;
 
@@ -324,8 +324,8 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
   /**
    * **这条门禁被外置改了一次锚点，没被放松。**
    *
-   * 当前快照只认新的插件扩展事件；旧 `memory.injected` 即使仍能作为日志记录读取，
-   * 也不再是模型可见事件。其余四种封闭事件的投影实现则已搬到对应插件。
+   * 当前快照只认新的插件扩展事件；旧 `memory.injected` 已随 v1 断代删除，
+   * 不再是任何会话事件。其余四种封闭事件的投影实现则已搬到对应插件。
    *
    * 放宽了吗？没有。下面那条源码扫描（循环层与审批层里这个名字一次都不许出现）
    * 一字未动，而它才是这组用例真正的牙齿。
@@ -534,7 +534,3 @@ function trimmedOrFail(messages: readonly ModelMessage[]): readonly ModelMessage
   }
   return trimmed;
 }
-
-/** 类型侧的守卫：旧类型仍只是可观察的会话记录，写错一个字母立即编译失败。 */
-const _typeCheck: readonly SessionEventType[] = UNSTAGED_EVENT_TYPES;
-void _typeCheck;

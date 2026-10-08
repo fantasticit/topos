@@ -24,7 +24,7 @@ import { openWorkspace, withHost } from './support.js';
  * 去重分桶的依据——去掉它，这里造的就不是一帧真帧了。
  */
 function frameAt(runId: string, seq: number): never {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event: { type: 'run.started' } } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event: { type: 'run.started' } } as never;
 }
 
 describe('第二次运行的帧', () => {

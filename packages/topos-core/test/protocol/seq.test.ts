@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentEvent } from '@/protocol/events';
 import type { ServerFrame } from '@/protocol/frames';
 import { createClientFrames, createSeqCounter, createServerJournal } from '@/protocol/seq';
-import { PROTOCOL_MINOR_VERSION } from '@/protocol/version';
+import { PROTOCOL_MAJOR_VERSION, PROTOCOL_MINOR_VERSION, versionFields } from '@/protocol/version';
 
 const delta = (text: string): AgentEvent => ({ type: 'message.delta', channel: 'answer', text });
 
@@ -44,9 +44,15 @@ describe('protocol/seq 序号分配', () => {
 
     const frame = journal.event({ type: 'run.started', runId: 'run-7' });
 
-    expect(frame).toMatchObject({ runId: 'run-7', seq: 1, ts: 555, v: 1, kind: 'event' });
-    // 缺省即本端次版本：本端多发了什么，就如实声明什么
-    expect(frame.vMinor).toBe(PROTOCOL_MINOR_VERSION);
+    expect(frame).toMatchObject({
+      runId: 'run-7',
+      seq: 1,
+      ts: 555,
+      v: PROTOCOL_MAJOR_VERSION,
+      kind: 'event',
+    });
+    // 缺省即本端次版本：本端多发了什么，就如实声明什么（为 0 时不写出）
+    expect(frame.vMinor ?? 0).toBe(PROTOCOL_MINOR_VERSION);
   });
 
   it('次版本为 0 时不写出 vMinor：缺省即 0，每帧省下几个字节', () => {
@@ -122,8 +128,7 @@ describe('protocol/seq 客户端帧工厂', () => {
 
     expect([reply.seq, interrupt.seq, resume.seq]).toEqual([1, 2, 3]);
     expect(resume).toEqual({
-      v: 1,
-      vMinor: PROTOCOL_MINOR_VERSION,
+      ...versionFields(),
       runId: 'run-1',
       seq: 3,
       ts: 9,
@@ -137,8 +142,7 @@ describe('protocol/seq 客户端帧工厂', () => {
     const client = createClientFrames({ runId: 'run-1', now: () => 9 });
 
     expect(client.interrupt()).toEqual({
-      v: 1,
-      vMinor: PROTOCOL_MINOR_VERSION,
+      ...versionFields(),
       runId: 'run-1',
       seq: 1,
       ts: 9,

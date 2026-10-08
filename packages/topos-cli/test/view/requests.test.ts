@@ -32,7 +32,7 @@ import { PROMPT_OUTCOMES } from '@/render/types.js';
 import type { PromptBody } from '@/render/types.js';
 import { applyPromptKey } from '@/render/prompt.js';
 
-const HEAD = { v: 1, vMinor: 3, runId: 'r1', seq: 1, ts: 1_700_000_000_000 } as const;
+const HEAD = { v: 2, vMinor: 3, runId: 'r1', seq: 1, ts: 1_700_000_000_000 } as const;
 
 function frame(request: RequestFrame['request'], id = 'req-1'): RequestFrame {
   return { ...HEAD, kind: 'request', id, request };

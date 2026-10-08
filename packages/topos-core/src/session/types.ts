@@ -166,28 +166,14 @@ export interface ToolResultEvent extends SessionEventBase {
  * 记忆的作用域。**四级**：运行 / 会话 / 工作区 / 用户。
  *
  * `run` 是 P8 补上的第四级——P1 只留了三级，而 spec 与 design §12 一直说的是四级。
- * 两个独立实施者各自撞到同一处后补齐：少了它，`memory.injected` 表达不出运行级注入，
+ * 两个独立实施者各自撞到同一处后补齐：少了它，记忆表达不出运行级注入，
  * 而"这条记忆活到什么时候"就只能靠调用方自己记着。
  *
  * 寿命分两档：`user` / `workspace` 落盘长期存活且**只由显式写入产生**；
  * `session` / `run` 只活在对应作用域的生命周期里——它们的生存期就是那个作用域本身。
- *
- * **它留在 core 只为描述已经写入日志的旧记录**。当前记忆实现拥有自己的记录模型，
- * 不再生产 `memory.injected`，也不再把它投影进模型历史。
  */
 export const MEMORY_SCOPES = ['run', 'session', 'workspace', 'user'] as const;
 export type MemoryScope = (typeof MEMORY_SCOPES)[number];
-
-/**
- * 旧记忆注入记录。当前记忆机制已由 `topos.memory.context` 扩展事件直接替换；
- * 这条旧记录仅供观察层读取，不属于模型可见输入，也没有生产者或投影器。
- */
-export interface MemoryInjectedEvent extends SessionEventBase {
-  readonly type: 'memory.injected';
-  readonly scope: MemoryScope;
-  readonly text: string;
-  readonly source?: string;
-}
 
 /** 工作项注入（todo 提醒等）。 */
 export interface WorkInjectedEvent extends SessionEventBase {
@@ -519,7 +505,6 @@ export type BookkeepingEvent =
   | SessionNoticeEvent
   | ApprovalRequestedEvent
   | ApprovalResolvedEvent
-  | MemoryInjectedEvent
   | CompactionStartedEvent
   | CompactionFinishedEvent;
 

@@ -50,7 +50,7 @@ const RUNNING = {
 } as never;
 
 function frame(runId: string, seq: number, body: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId, seq, ts: seq, kind: 'event', event: body } as never;
+  return { v: 2, runId, seq, ts: seq, kind: 'event', event: body } as never;
 }
 
 /** 外部 Agent 那一侧发的一条具名消息（成员与 `@` 走的是同一种帧）。 */

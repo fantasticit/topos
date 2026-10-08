@@ -162,7 +162,7 @@ describe('界面接线宿主', () => {
       type: 'frame',
       sessionId,
       frame: {
-        v: 1,
+        v: 2,
         runId: 'r1',
         seq: 1,
         ts: 1,
@@ -223,7 +223,7 @@ describe('界面接线宿主', () => {
       type: 'frame',
       sessionId: 's1',
       frame: {
-        v: 1,
+        v: 2,
         runId: 'r1',
         seq: 1,
         ts: 1,

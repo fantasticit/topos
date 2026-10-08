@@ -28,7 +28,7 @@ afterEach(cleanup);
 
 function delta(seq: number, text: string): ServerFrame {
   return {
-    v: 1,
+    v: 2,
     runId: 'r1',
     seq,
     ts: seq,
@@ -52,7 +52,7 @@ function longTranscript() {
      */
     state = applyFrame(state, delta(i * 2 - 1, `第 ${String(i)} 句`));
     state = applyFrame(state, {
-      v: 1,
+      v: 2,
       runId: 'r1',
       seq: i * 2,
       ts: i * 2,
@@ -112,7 +112,7 @@ describe('对话长过窗口之后', () => {
     // 先塞一批**不会显示**的行，再塞两条会显示的。
     for (let i = 1; i <= 60; i += 1) {
       state = applyFrame(state, {
-        v: 1,
+        v: 2,
         runId: 'r1',
         seq: i,
         ts: i,

@@ -62,7 +62,7 @@ async function replayEntries(host: ToposHost, sessionId: string) {
 }
 
 describe('Team 原生事件回放归 owner', () => {
-  it('冻结 v1 成员通知在空 catalog、owner 活动与撤销后保持 canonical', async () => {
+  it('成员通知只在 owner 活动时按 owner 解释，空 catalog 与撤销后降为通用条目', async () => {
     const plugins = await startOfficialPluginRuntimeFixture(
       new Set(['@topos/plugin-team', '@topos/plugin-work']),
     );
@@ -72,14 +72,7 @@ describe('Team 原生事件回放归 owner', () => {
           await openWorkspace(host);
           await writeEvents(host, 'team-empty');
           expect(await replayEntries(host, 'team-empty')).toEqual([
-            {
-              kind: 'member-wakeup',
-              seq: 2,
-              text: WAKEUP.text,
-              member: '审阅',
-              workItemId: 'work-9',
-              status: 'failed',
-            },
+            { kind: 'other', seq: 2, eventType: 'member.wakeup' },
           ]);
         },
         { pluginCatalog: [] },
@@ -102,7 +95,9 @@ describe('Team 原生事件回放归 owner', () => {
           ]);
 
           await plugins.host.revoke();
-          expect(await replayEntries(host, 'team-active')).toEqual(active);
+          expect(await replayEntries(host, 'team-active')).toEqual([
+            { kind: 'other', seq: 2, eventType: 'member.wakeup' },
+          ]);
         },
         {
           pluginCatalog: plugins.host.catalog,

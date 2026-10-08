@@ -227,8 +227,6 @@ interface ReplayOptions {
     event: Extract<SessionEvent, { type: 'extension' }>,
     messageId: string,
   ) => readonly AgentEvent[] | undefined;
-  readonly sessionId?: string;
-  readonly legacyOwnedEventTypes?: ReadonlySet<string>;
 }
 
 interface ReplayProjectionContext {
@@ -339,7 +337,7 @@ function projectReplayRecord(
   record: StoredRecord<SessionEvent>,
   ctx: ReplayProjectionContext,
 ): readonly AgentEvent[] {
-  if (ctx.materialized.receiptSeqs.has(record.seq) || ctx.hiddenSources.has(record.seq)) {
+  if (ctx.hiddenSources.has(record.seq)) {
     return [];
   }
   if (record.value.type === 'extension') {
@@ -366,16 +364,7 @@ export function replayEvents(
   const bySeq = new Map(records.map((record) => [record.seq, record] as const));
   const { incompletePending, conflictedPending, verifiedReceiptSeqs, hiddenSources } =
     materializationState(records);
-  const started = records.find(
-    (record): record is StoredRecord<Extract<SessionEvent, { type: 'session.started' }>> =>
-      record.value.type === 'session.started',
-  );
-  const inferredSessionId = options.sessionId ?? started?.value.sessionId;
-  const materialized = inspectProjectionMaterialization(
-    inferredSessionId ?? '',
-    records,
-    options.legacyOwnedEventTypes,
-  );
+  const materialized = inspectProjectionMaterialization(records);
   const context: ReplayProjectionContext = {
     approvals,
     bySeq,

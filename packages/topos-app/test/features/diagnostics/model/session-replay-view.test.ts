@@ -15,7 +15,6 @@ import { REPLAY_ENTRY_KINDS } from '@topos/core/observability';
 import { describe, expect, it } from 'vitest';
 
 import {
-  MEMORY_SCOPE_LABELS,
   REPLAY_ENTRY_LABELS,
   SUBAGENT_STATUS_LABELS,
   TOOL_ERROR_LABELS,
@@ -81,9 +80,8 @@ describe('回放条目的措辞表', () => {
   });
 
   /** 别的几张闭集表同一条规矩：漏一档，屏幕上就是一段空白或一个英文码。 */
-  it('作用域、结果、子代理状态、工具错误码四张表也全是中文', () => {
+  it('结果、子代理状态、工具错误码三张表也全是中文', () => {
     const values = [
-      ...Object.values(MEMORY_SCOPE_LABELS),
       ...Object.values(TOOL_OUTCOME_LABELS),
       ...Object.values(SUBAGENT_STATUS_LABELS),
       ...Object.values(TOOL_ERROR_LABELS),
@@ -98,7 +96,7 @@ describe('一条条目摊成界面要的形状', () => {
   it('每一档都给得出中文档名，正文里不掺那个码', () => {
     const entries: readonly ReplayEntry[] = [
       { kind: 'system-prompt', seq: 1, text: 'x'.repeat(4_102) },
-      { kind: 'memory', seq: 2, scope: 'workspace', text: '记着这件事' },
+      { kind: 'run-tools', seq: 2, tools: [] },
       { kind: 'work', seq: 3, text: '清单', workIds: ['w1', 'w2'] },
       userEntry('调研万科发展始末', 4),
       { kind: 'assistant', seq: 5, text: '我先查一下', toolCalls: [] },
@@ -211,18 +209,6 @@ describe('一条条目摊成界面要的形状', () => {
     );
     expect(replayEntryHasBody(entry)).toBe(true);
     expect(body?.text).toBe(`${first}\n\n${second}`);
-  });
-
-  it('旧版记忆注入在产品回放中明确标为仅供历史核对', () => {
-    const view = replayEntryViewOf({
-      kind: 'memory',
-      seq: 8,
-      scope: 'user',
-      source: 'model',
-      text: '旧版记忆正文',
-    });
-
-    expect(view.contextEffect).toBe('historical-only');
   });
 
   /** 没有信封的那些（`session.started` 一类）一个字没变：仍然原样印事件类型。 */

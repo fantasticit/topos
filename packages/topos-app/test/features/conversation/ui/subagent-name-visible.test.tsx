@@ -41,7 +41,7 @@ const SUBAGENT_ID = '1391874d-6d2c-492a-b09e-f47ecf18f77a';
 
 /** 帧的形状由协议定；这里只关心投影看见了什么。 */
 function frame(seq: number, event: Record<string, unknown>): never {
-  return { kind: 'event', v: 1, ts: seq, runId: 'r1', seq, event } as never;
+  return { kind: 'event', v: 2, ts: seq, runId: 'r1', seq, event } as never;
 }
 
 function feed(...events: readonly Record<string, unknown>[]): TranscriptState {

@@ -1,12 +1,10 @@
-import type { MemoryInjectedEvent, MemoryScope } from '@topos/core';
+import type { MemoryScope } from '@topos/core';
 import type { ExtensionEvent, Projection } from '@topos/core/extension';
 import type { ReplayEntryContent } from '@topos/core/observability';
 
 import { memoryContextReplayPayload } from './display.js';
 import { MEMORY_NAMESPACE, type MemorySource } from './types.js';
 
-/** 已冻结在 v1 日志中的旧记忆事件；仅保留观察回放归属。 */
-export const LEGACY_MEMORY_INJECTED_EVENT = 'memory.injected';
 /** 当前记忆功能唯一的模型可见事件。 */
 export const MEMORY_CONTEXT_EVENT = `${MEMORY_NAMESPACE}.context`;
 /** 投影槽与插件配置命名空间同名，避免另造一份身份。 */
@@ -89,16 +87,6 @@ export function projectMemoryContext(event: MemoryContextEvent): Projection {
     role: 'user',
     audience: { runId: event.payload.runId },
     content: event.payload.text.length === 0 ? [] : [{ kind: 'text', text: event.payload.text }],
-  };
-}
-
-/** 观察面只搬运旧日志里已持久化的公开字段。 */
-export function legacyMemoryInjectedReplayEntry(event: MemoryInjectedEvent): ReplayEntryContent {
-  return {
-    kind: 'memory',
-    scope: event.scope,
-    text: event.text,
-    ...(event.source === undefined ? {} : { source: event.source }),
   };
 }
 

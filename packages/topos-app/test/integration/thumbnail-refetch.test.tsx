@@ -22,7 +22,7 @@ import { createFakeHost } from '../fake-host.js';
 afterEach(cleanup);
 
 function frame(seq: number, event: Record<string, unknown>) {
-  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event };
+  return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event };
 }
 
 it('图出来之后，后续每一帧都不再重取缩略图', async () => {

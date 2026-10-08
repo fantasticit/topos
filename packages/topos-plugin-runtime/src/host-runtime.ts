@@ -1,10 +1,7 @@
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginIdentity } from '@topos/plugin-node-api';
 
-import {
-  loadBundledPluginCandidates,
-  loadBundledPluginCandidatesWithCompatAuthority,
-} from './bundled-loader.js';
+import { loadBundledPluginCandidates } from './bundled-loader.js';
 import { activatePlugin, type PluginActivation } from './activation.js';
 import {
   activationFailureHasLeaks,
@@ -21,7 +18,6 @@ import {
   createPluginContributionRegistry,
   type PluginContributionRegistry,
 } from './contribution-registry.js';
-import { VERIFIED_LEGACY_COMPAT_AUTHORITY } from './compat-authority.js';
 import type {
   PluginPreActivationBlock,
   PluginRuntimeHost,
@@ -360,7 +356,6 @@ function createRuntimeState(
   registry: PluginContributionRegistry,
   pipeline: PluginPipelineResult,
   revokeCompatibility: () => void,
-  compatAuthorityEstablished: boolean,
 ) {
   const control = new RuntimeActivationControl(
     candidates,
@@ -373,12 +368,7 @@ function createRuntimeState(
   );
   return Object.freeze({
     control,
-    snapshots: new RuntimeSnapshotPublisher(
-      candidates,
-      blocked,
-      control,
-      compatAuthorityEstablished,
-    ),
+    snapshots: new RuntimeSnapshotPublisher(candidates, blocked, control),
   });
 }
 
@@ -386,14 +376,10 @@ export async function startPluginRuntimeHost(
   options: PluginRuntimeHostOptions,
 ): Promise<PluginRuntimeHost> {
   await options.beforeDiscovery?.();
-  const compatAuthorityEstablished = options[VERIFIED_LEGACY_COMPAT_AUTHORITY] === true;
-  const loadBundled = compatAuthorityEstablished
-    ? loadBundledPluginCandidatesWithCompatAuthority
-    : loadBundledPluginCandidates;
   const bundled =
     options.bundled === undefined
       ? { candidates: [], rejected: [] }
-      : await loadBundled(options.bundled.catalog, options.bundled.root, {
+      : await loadBundledPluginCandidates(options.bundled.catalog, options.bundled.root, {
           importModule: options.bundled.importModule,
         });
   const candidates = bundled.candidates;
@@ -432,7 +418,6 @@ export async function startPluginRuntimeHost(
     registry,
     pipeline,
     revokeCompatibility,
-    compatAuthorityEstablished,
   );
   const diagnostics = bundled.rejected.map((rejected) => ({
     ...rejected,

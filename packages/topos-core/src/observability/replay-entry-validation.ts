@@ -8,12 +8,6 @@ function enumValues<Value extends string>(values: Record<Value, true>): readonly
   return Object.keys(values);
 }
 
-const MEMORY_SCOPES = enumValues({
-  run: true,
-  session: true,
-  workspace: true,
-  user: true,
-} satisfies Record<EntryOf<'memory'>['scope'], true>);
 const APPROVAL_MODES = enumValues({
   standard: true,
   strict: true,
@@ -148,8 +142,6 @@ const entryValidators = {
       { sections: isStringArray, promptHash: isString, inherited: isBoolean },
     ),
   'run-tools': (record) => hasShape(record, { tools: arrayOf(isRunToolDefinition) }),
-  memory: (record) =>
-    hasShape(record, { scope: oneOf(MEMORY_SCOPES), text: isString }, { source: isString }),
   work: (record) => hasShape(record, { text: isString }, { workIds: isStringArray }),
   user: (record) => hasShape(record, { text: isString, attachments: isNumber }),
   assistant: (record) =>
@@ -252,7 +244,6 @@ const entryFields = {
   'session-forked': ['parentSessionId', 'parentSeq', 'seedCount'],
   'system-prompt': ['text', 'sections', 'promptHash', 'inherited'],
   'run-tools': ['tools'],
-  memory: ['scope', 'text', 'source'],
   work: ['text', 'workIds'],
   user: ['text', 'attachments'],
   assistant: ['text', 'reasoning', 'toolCalls'],
