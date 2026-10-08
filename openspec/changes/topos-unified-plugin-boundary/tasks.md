@@ -50,7 +50,7 @@
 - [ ] 2.2 新增唯一发行策略 `distribution/topos-plugin-bundles.json`，只选择 CLI/desktop 的 bundled 集合、信任与 native allowlist，不复制插件贡献事实。
 - [ ] 2.3 从发行策略与插件 manifest 生成 bundled plugin catalog；不再从 host 的 `package.json` 依赖闭包猜插件集合。
 - [x] 2.3b 发行 staging 必须携带每个插件的生产依赖闭包；隔离目录中不得依赖工作区 Vitest alias 或原包 `node_modules` 才能激活。
-- [ ] 2.3a 从 migration ledger/既有受信 manifest 生成并签名 `plugin-catalog/compat/legacy-ownership-catalog.json`，覆盖 frozen v1 event/tool owner 与 compat digest；fresh profile 在 installed discovery 前验证导入，备份/会话导出携带所需 proof。
+- [x] 2.3a **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~从 migration ledger/既有受信 manifest 生成并签名 `plugin-catalog/compat/legacy-ownership-catalog.json`，覆盖 frozen v1 event/tool owner 与 compat digest；fresh profile 在 installed discovery 前验证导入，备份/会话导出携带所需 proof。~~
 - [ ] 2.4 实现 installed plugin discovery、完整性校验、信任状态和禁用态加载。
 - [ ] 2.5 统一 bundled/installed 的排序、依赖解析、权限裁决和激活顺序。
 - [ ] 2.6 打包阶段校验各平台插件入口及静态资源均进入产物；缺失时构建失败。
@@ -113,11 +113,11 @@
 - [ ] 3.9a 物理迁出 host 的 `external-*`、`team-*`、`work-*`、`memory-*`、`mcp-*`、`connectors/**`、`assistants/**`、`library-*`、`skill-*`、`app-theme-*` 及自动化诊断实现；不保留 thin wrapper/re-export。
 - [ ] 3.10 Wire：CLI 与桌面组合根只注入平台接缝、策略和来源，不再组装具体插件内部贡献。
 - [ ] 3.11 把 core 中所有 manifest 插件领域 codec、类型、联合成员、闭合枚举、路径字段、具名模型端口与投影分支迁回所属插件；ledger 至少覆盖 work/subagent/team/context、`memory.injected`、`artifact.*`、MCP requirement/configuration、skill/team/image-generation kind、image describe/generate port 与 scope/home 的 memory/work/skills/workflows/teams/library 字段；冻结 v1 事件名和 wire bytes 不变。
-- [ ] 3.11a 为缺少内嵌判定的每个旧插件事件实现插件自有 `compat.entry` 与追加式 `projection.materialized(operation|none)` receipt；任一未知旧事件缺 receipt 时 fail-closed，不能只物化有文本的事件；同 target identity 非字节相同 receipt 冲突必须 fail-closed。
-- [ ] 3.11b 给 compat manifest 增加无 glob 的 `ownedLegacyEventTypes`；先验证/导入发行 catalog 或 portable proof 的 append-only event-type→plugin/capsule digest claim，随后 manifest 只能对账并提供 capsule、不能创建 claim；当前引用清零或卸载都不得删除/让出，至少保留到未来主版本终止 v1 导入；源码不保留官方映射。
-- [ ] 3.11e 禁止 installed manifest 单凭自报创建 legacy claim；只接受发行签名 catalog 或会话/备份携带的可验证 ownership proof，fresh import 先合并 proof 再解析事件/发现插件，未知无 proof 类型 fail-closed。
-- [ ] 3.11d 为冻结 tool call/result 的裸 legacy tool id 持久化 append-only toolId→owner/presentation-compat digest tombstone（core 工具记 platform owner）；卸载后不得由另一插件复用，晚导入只接受原 owner capsule。
-- [ ] 3.11c 改造 session fork/import：建立完整 parent→child seq mapping，重绑定 receipt identity，并重基准化 receipt/内联 generic projection 中所有 seq-bearing 字段（至少 replace.replacesThroughSeq）；必要时重算新 extension digest，冻结插件 event value bytes 不改；用 compaction replace 对照验证模型历史与 mask boundary 等价。
+- [x] 3.11a **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~为缺少内嵌判定的每个旧插件事件实现插件自有 `compat.entry` 与追加式 `projection.materialized(operation|none)` receipt；任一未知旧事件缺 receipt 时 fail-closed，不能只物化有文本的事件；同 target identity 非字节相同 receipt 冲突必须 fail-closed。~~
+- [x] 3.11b **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~给 compat manifest 增加无 glob 的 `ownedLegacyEventTypes`；先验证/导入发行 catalog 或 portable proof 的 append-only event-type→plugin/capsule digest claim，随后 manifest 只能对账并提供 capsule、不能创建 claim；当前引用清零或卸载都不得删除/让出，至少保留到未来主版本终止 v1 导入；源码不保留官方映射。~~
+- [x] 3.11e **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~禁止 installed manifest 单凭自报创建 legacy claim；只接受发行签名 catalog 或会话/备份携带的可验证 ownership proof，fresh import 先合并 proof 再解析事件/发现插件，未知无 proof 类型 fail-closed。~~
+- [x] 3.11d **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~为冻结 tool call/result 的裸 legacy tool id 持久化 append-only toolId→owner/presentation-compat digest tombstone（core 工具记 platform owner）；卸载后不得由另一插件复用，晚导入只接受原 owner capsule。~~
+- [ ] 3.11c **receipt 部分 §23.3 撤销**（B1 删除投影回执重绑；内联 `modelProjection` 的 replace 边界重基准保留）：改造 session fork/import：建立完整 parent→child seq mapping，重绑定 receipt identity，并重基准化 receipt/内联 generic projection 中所有 seq-bearing 字段（至少 replace.replacesThroughSeq）；必要时重算新 extension digest，冻结插件 event value bytes 不改；用 compaction replace 对照验证模型历史与 mask boundary 等价。
   - [x] Fork 首批重基准已落地：一次建立完整 parent→child 映射，重绑已有 tool presentation
         `targetSeq`/`pendingSeq`，拒绝截断 staged batch 与映射缺口；`compaction.summary`
         的 `replacesThroughSeq` 已按同一映射重写，真实 `forkSession` 对照保证模型历史等价且
@@ -133,7 +133,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
       `replace.replacesThroughSeq`；仓库尚无独立 portable import 写入路径，后续新增时必须复用该原语。
       五项变异分别杀死 last-wins、错误 `at` 摘要、live projector 覆盖、fork 不重基准与缺 receipt 当
       `none`；Core 全包 311 files/3426 tests 通过，3.11c 仍等 portable import 与整条历史管线完成后再勾选。
-  - [x] R2 Contract/Runtime：实现只复制事件字段的声明式 compat DSL 与纯解释器；own-property JSON Pointer、显式 `none`、规则穷尽、资源上限与 fabricated-string 防线全部 fail-closed。
+  - [x] R2 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~Contract/Runtime：实现只复制事件字段的声明式 compat DSL 与纯解释器；own-property JSON Pointer、显式 `none`、规则穷尽、资源上限与 fabricated-string 防线全部 fail-closed。~~
         Contract 的 v1 closed schema 要求权威 claim 集与 model/UI 规则逐项一一对应；分支必须显式
         `else none`，输出模板只允许结构枚举、协议版本 1 与事件 JSON Pointer 复制，不能携带正文
         literal。Runtime 在解释前把普通 JSON 规范化为稳定键序，拒绝 accessor、Proxy、原型对象、
@@ -141,10 +141,10 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         namespace 只接受唯一 default data 且再次过 schema。两包全量测试、类型、lint、build 通过；
         危险 pointer、缺 claim、隐式 else、Proxy 与未知字段五项变异均精确变红并已还原。R2 不接
         production replay，R3 authority 与 R4 materializer 仍保持未完成。
-  - [ ] R3 Runtime/发行：把签名 ownership catalog、平台信任键、append-only registry 与 desktop/portable staging 真正 Wire；proof 先于 discovery，manifest 只能对账，installed 自报与卸载让出均拒绝。
-  - [ ] R4 Runtime：实现与 enabled/activation/generation 分离的可恢复 materializer coordinator；每个被 claim 事件写 model/UI 两类 receipt，崩溃续跑、CAS/lease 与 publication gate 通过真实 SessionLog Wire。
-  - [ ] R5 External owner：为 `topos.external-agent.message/result` 发布声明式 model/UI 规则、正式 capsule 与发行 claim；字段 denylist、显式 `none`、摘要篡改及 current-projector 漂移变异全部通过。
-  - [ ] R6 CLI：只消费内联判定/受信 receipts，删除 `projectConversationTextReplay` import、runtime dependency、alias 与临时 ownership 白名单；active/disabled/revoked/uninstalled-after-materialized 等价，未物化缺包/不可信/冲突均 fail-closed 后才删 fallback。
+  - [x] R3 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~Runtime/发行：把签名 ownership catalog、平台信任键、append-only registry 与 desktop/portable staging 真正 Wire；proof 先于 discovery，manifest 只能对账，installed 自报与卸载让出均拒绝。~~
+  - [x] R4 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除，不再实现）：~~Runtime：实现与 enabled/activation/generation 分离的可恢复 materializer coordinator；每个被 claim 事件写 model/UI 两类 receipt，崩溃续跑、CAS/lease 与 publication gate 通过真实 SessionLog Wire。~~
+  - [x] R5 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除；External 当前事件回放与 `run --agent` 归 C8）：~~External owner：为 `topos.external-agent.message/result` 发布声明式 model/UI 规则、正式 capsule 与发行 claim；字段 denylist、显式 `none`、摘要篡改及 current-projector 漂移变异全部通过。~~
+  - [x] R6 **§23.3 撤销**（v1 断代，历史物化链于 B1 删除；External 当前事件回放与 `run --agent` 归 C8）：~~CLI：只消费内联判定/受信 receipts，删除 `projectConversationTextReplay` import、runtime dependency、alias 与临时 ownership 白名单；active/disabled/revoked/uninstalled-after-materialized 等价，未物化缺包/不可信/冲突均 fail-closed 后才删 fallback。~~
   - [ ] R6 之后仍保持 EA-5 全局债务准确：Host/App online projector、transcript fallback、presentation facade 与 Artifact slot 未真实 Wire 前，3.8a/3.8b/3.11a/3.11b/3.11c/3.11e/4.6b/7.11 不得提前勾选。
 - [ ] 3.12 实现与 `activate()` 分离的受限 `migration.entry` 和可恢复迁移 saga：授信/启用分离、必需源齐全后再规划、逐源原子替换、输入摘要、source/总 receipt、失败保留、崩溃续跑、幂等重试与降级策略；migration result 可含仅命中 declared slot 的 secretWrites，完整 plan 对同 doc/path 或 secret slot 多源写做 canonical 冲突检查，vault 以 migration/plugin/slot/plan digest 幂等写且 receipt 不含明文。
 - [ ] 3.12a 把 legacy source 声明细化为 locator + JSON Pointer/数组成员 selector；全局归并跨 profile/proof claims，共享源清理只做带 digest/version CAS 的字段级 patch并经跨进程 coordinator 串行化，未知/未迁 consumer 永不删除，整源删除等待所有 consumer 总 receipt + retention barrier。
@@ -854,7 +854,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 10.3 A3 Core 删除旧 parser/trust/loader/discovery/registrar 与旧导出；`plugin/types.ts` 瘦身，
       `pluginPromptFlag` 与专家贡献类型迁出（1–1.8 亿）。
 - [ ] 10.4 A4 删除 plugin-runtime installed 管线（0.5–1 亿）。
-- [ ] 10.5 B1 协议 v2：新存储目录、删除 v1 解释层与历史 compat 物化链；改写 CLAUDE.md 协议条款
+- [x] 10.5 B1 协议 v2：新存储目录、删除 v1 解释层与历史 compat 物化链；改写 CLAUDE.md 协议条款
       （2–3.5 亿）。依赖 A1。
 - [ ] 10.6 S1 模型绑定密钥隔离：删除共享 legacy `resolve` 与差集判定，image-understanding 改
       owner-bound（0.5–1 亿）。
@@ -880,3 +880,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。
 - **plugin-runtime 的 installed 管线无生产调用者**（A1 删掉两个 `installedRoot` 入口之后）：staging /
   discovery / lifecycle / native policy 的 installed 分支留待 A4 删除。
+- **v1 会话与历史所有权账本留在盘上**（B1 引入）：`<ws>/sessions/` 下的 v1 会话不再被列出、读取或写入，
+  `<home>/users/<u>/security/legacy-ownership` 也不再被创建或读取；两处都不删除用户数据，也没有任何迁移
+  或"打开旧会话"的入口。会话统计与列表从 v2 起重新计数。
+- **owner 缺席时原生事件回放降为通用条目**（B1 引入）：canonical fallback 删除后，`work.injected` /
+  `subagent.report` / `member.wakeup` 在 owner 停用的会话回放里不再是结构化条目；无回执的插件工具原样
+  显示名字。这是 §15 允许的降级，C 阶段各 owner 改写成携带内联判定的扩展事件后消失。
+- **installed 发现的 `importModule` 选项已随 compat capsule 删除**（B1）：installed 候选本来就不可执行，
+  原先那几条"importer 未被调用"的断言随选项删除，准入用例改由入口文件的全局副作用标记守住"未执行"；
+  整条 installed 管线仍待 A4 删除。
