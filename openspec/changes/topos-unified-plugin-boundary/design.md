@@ -2335,3 +2335,30 @@ interface ExtensionActivity {
    到达时消失。按此定稿；C4 实现时若不可行再回改本节。
 
 本节当前无仍未决问题。
+
+### 23.10 C8 第一阶段的平台原语（U18 / U19 / U20，2026-10-08）
+
+合并设计见 G 文档 §1.2 U18–U20 与 C8 诊断 §6–§7；本节记落地签名与偏差。
+
+**U18 会话呈现**。core `UiPresentationV1` 增 `{kind:'agent-events', events, runId?, correlation?:{key}, portable?}`：
+帧须带类型、不得冒充 `run.started/finished`、≤64 帧，`portable` 只许协议已知事件；`replayEvents` 原样展开，带 `runId`
+时套中性包裹帧 `topos.replay.run-scoped-frame`（`runScopedReplayFrame/Of`，App 转录与 core 共用），`agentEvents:
+'portable'` 供终端取标准等价呈现。端口为 node-api `PluginSessionPresenter.present(target, events, options)`，由生命周期
+上下文 `presentation` 按贡献记录身份签发（代非 active 拒绝 `PLUGIN_PRESENTATION_UNAVAILABLE`），Host 以
+`pluginEventType(<调用方>,'presentation')` 落盘、封存 agent-events + `none`，**先写后发**。
+偏差：①端口挂在生命周期上下文而非 `PluginSessionAccess`（后者在 Host 不带插件身份，无法绑定命名空间）；
+②`target` 显式带 `workspaceId`；③core 不把 `agent-events` 与模型判定 `none` 绑死——插件自己的模型可见事件
+（External 的 message/result）可以同时封存 `operation` 与 `agent-events`，`present()` 写的事件一律 `none`；
+④增 `portable` 与 `delivery: 'both'|'record'|'live'`（流式过程帧只推送不落盘）。`projectExtension` 保留为宿主本地钩子
+（命令行运行边界标记），注释禁止回调插件投影器。
+
+**U19 会话输入认领**。manifest `declares.sessionInputs`，贡献 `claim(ctx) → unclaimed | {claimed,start,abandon?} |
+{queued,state}`，可选 `queue.act`；runtime `claimPluginSessionInput` 按注册序问 active 代、至多一个认领（双认领
+`DUPLICATE_SESSION_INPUT_CLAIM`，两边 abandon、都不 start），认领抛错原样上抛不回落主模型；生命周期上下文
+`sessionControl {adopt, owns, setPhase, ask, onStop, publishQueue, settled}` 只对本插件认领/接管的会话生效。
+Host：直接提交在 `submitUserInput`（`requireModel` 之前）认领，队列放行在 `dispatchInput` 再认领；`session.queue.*`
+只转给认领者；插件排空时交还会话。
+
+**U20**。`PluginSessionPresentation` 增 `hidden?: true` / `reusable?: false`（其它值整份投影拒收），Host 列表按 `hidden`
+过滤；`session.submit.annotations`（键为插件 id、≤8 项、≤16 KiB）只交给对应认领者，公开队列项原样回显。App 不写死
+插件包名：附注键经 `pluginOwnerOf` 动态发现。

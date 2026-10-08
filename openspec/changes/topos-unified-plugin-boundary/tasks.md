@@ -1010,6 +1010,30 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
 - [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
 - [ ] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。
+  - [x] 10.13.1 第一阶段·非界面层（分支 `feat/plugin-hardcut-external-agent`，2026-10-08，裁决 design §23.10）：
+        C8-1 删 contract/runtime/node-api/CLI 四处 `legacyCliCompatibilities` 全轨，固定会话改 owner 子命令
+        `topos external-agent run --agent <档案> --project <目录> [--session] [--authorize-task]`，CLI 插件命令统一给通用
+        `sessionHost` 与按 exact owner 签发的 `processRuns`，删零读取的 `TOPOS_EXTERNAL_AGENT`，CLI 帮助/README 同步，
+        依赖真实 External 的 CLI 用例迁入 acceptance `test/cli/external-run/`；C8-2 U18 会话呈现原语，External
+        message/result/files-restored 改 `pluginEventType` 并写入时内联封存模型与展示判定，删除进程全局投影登记，过程帧经
+        `present()`，Host 历史/恢复重放与 CLI `topos replay` 不再借 owner 投影器，trajectory 删两行静态表；C8-5 Host 的
+        external-presentation / output-files / file-scope / file-notice 迁入 owner；C8-3 U19 会话输入认领与 U20
+        hidden/reusable/annotations，Host 外部输入路由、`@` 直接指挥、固定引擎会话、队列镜像、输入与文件引用、交接授权迁回
+        owner。变异（均逐字节还原）：CLI 替他人签发 processRuns 红 2、不传 processRuns 红 2（不带 registry 签发 0 红，
+        registry 只管代存活，由 cli-process-platform 单测覆盖）；U18 先发后写红 1、重放不展开红 3、不复验代红 1、终端不取
+        portable 红 1、结论不封存模型判定红 3；U19/U20 双认领 红 runtime 2 / Host 1、附注广播 红 1/1、control 不校验认领者
+        红 Host 1 + 验收 1、队列转给非认领者 红 1、claim 抛错回落主模型 红 2、hidden 不过滤 红 Host 1 + 验收 1、排空不交还
+        红 1、owner 丢 hidden 投影 红 1/1；`forwardSessionQueue` 的 `claimant === undefined` 判据杀不死（与快照判据冗余）。
+  - [ ] 10.13.2 C8-4 Team 成员委托与召唤（等 C6 slot）：`member-external-delegate.ts`、`summon-external-runtime.ts`、
+        `run-wiring-team.ts`、`agent-delegate.ts` 的 external 分支、`external-agent-scope.ts`，及 Host 侧对应用例与
+        `external-conversation-fixture.ts` / `external-poll.ts` / `external-wire-fixture.ts`。
+  - [ ] 10.13.3 C8-6 App owner surfaces（先出 UX 初稿）：`features/external-agent/**`、实时帧类型
+        `topos.external-agent.message`（App 按它画具名回复）、Host `legacy-external-session.ts`（`session.create.engine` /
+        列表 `engine` / `hasExternalTasks` / `configureExternalSession`）、`external-agent-rpc.ts`、App 附注读回约定；插件停用时
+        `@` 与固定引擎会话落主模型，需由界面说明。
+  - [ ] 10.13.4 C8-7 收口：删 `external-agent-runtime.ts` 门面、`legacy-external-process-scope.ts`、`plugin-data-scopes.ts`
+        的 `external-agent.runtime` 能力、owner `ExternalRuntimePlatformPort`，Host/CLI 依赖与 alias、Desktop 测试，
+        `test/test-host.ts` 仍装真实 External 的 Host 用例迁出，删包终验。
 - [ ] 10.14 C9 Desktop Pet —— **本轮延后**（design §23.4），保持已知欠账。
 - [ ] 10.15 D1 横切收尾：`host-capabilities` 启用判定迁入 plugin-runtime、`capability.*` 并入
       `plugin.*`、文案表插件行、平台包依赖与 alias、Tauri `topos-plugin` scheme/CSP；
