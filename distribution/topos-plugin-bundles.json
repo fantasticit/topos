@@ -85,7 +85,7 @@
           "package": "@topos/plugin-external-agent",
           "trusted": true,
           "removable": false,
-          "nativeCapabilities": []
+          "nativeCapabilities": ["process"]
         }
       ]
     },
@@ -197,7 +197,7 @@
           "package": "@topos/plugin-external-agent",
           "trusted": true,
           "removable": false,
-          "nativeCapabilities": []
+          "nativeCapabilities": ["process"]
         },
         {
           "package": "@topos/assistant-channel-weixin",
