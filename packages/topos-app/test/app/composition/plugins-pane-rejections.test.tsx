@@ -33,14 +33,14 @@ function capabilityRow(id: string, packageName: string, title: string): Capabili
   return { id, packageName, title, enabled: true, selfEnabled: true };
 }
 
-const WIKI = '@fixture/plugin-wiki';
-const AUTOMATION = '@fixture/plugin-automation';
+const NOTES = '@fixture/plugin-notes';
+const SCHEDULE = '@fixture/plugin-schedule';
 const MEMORY = '@fixture/plugin-memory';
 const WORKFLOW = '@fixture/plugin-workflow';
 const STRANGER = '@fixture/plugin-stranger';
 
 /** 知识库与定时任务只在目录组有卡；记忆、工作流只在能力组有卡。 */
-const CATALOG = [catalogRow(WIKI, '知识库'), catalogRow(AUTOMATION, '定时任务')];
+const CATALOG = [catalogRow(NOTES, '知识库'), catalogRow(SCHEDULE, '定时任务')];
 const CAPABILITIES = [
   capabilityRow('memory', MEMORY, '记忆'),
   capabilityRow('workflow', WORKFLOW, '工作流'),
@@ -84,9 +84,9 @@ describe('未生效的命令按提供方归属', () => {
   });
 
   it('提供方在「可配置的插件」组有卡 → 挂进那张卡，且不在能力卡重复出现', () => {
-    renderPane([rejection(WIKI, 'help', 'builtin-conflict')]);
+    renderPane([rejection(NOTES, 'help', 'builtin-conflict')]);
 
-    expect(rejectedIn(`[data-catalog-plugin="${WIKI}"]`)).toEqual(['help']);
+    expect(rejectedIn(`[data-catalog-plugin="${NOTES}"]`)).toEqual(['help']);
     expect(rejectedIn('[data-capability-group]')).toEqual([]);
     expect(rejectedIn('[data-catalog-orphan]')).toEqual([]);
   });
@@ -123,19 +123,21 @@ describe('未生效的命令按提供方归属', () => {
 
   it('两插件撞名：两条记录分别落在两张卡，各自引用对方的显示名称、不出现插件 id', () => {
     renderPane([
-      rejection(WIKI, 'summary', 'plugin-conflict', [AUTOMATION]),
-      rejection(AUTOMATION, 'summary', 'plugin-conflict', [WIKI]),
+      rejection(NOTES, 'summary', 'plugin-conflict', [SCHEDULE]),
+      rejection(SCHEDULE, 'summary', 'plugin-conflict', [NOTES]),
     ]);
 
-    const wiki = document.querySelector(`[data-catalog-plugin="${WIKI}"] [data-command-rejected]`);
-    const automation = document.querySelector(
-      `[data-catalog-plugin="${AUTOMATION}"] [data-command-rejected]`,
+    const notes = document.querySelector(
+      `[data-catalog-plugin="${NOTES}"] [data-command-rejected]`,
     );
-    expect(wiki?.textContent?.includes('定时任务')).toBe(true);
-    expect(automation?.textContent?.includes('知识库')).toBe(true);
-    expect(wiki?.textContent).not.toBe(automation?.textContent);
+    const schedule = document.querySelector(
+      `[data-catalog-plugin="${SCHEDULE}"] [data-command-rejected]`,
+    );
+    expect(notes?.textContent?.includes('定时任务')).toBe(true);
+    expect(schedule?.textContent?.includes('知识库')).toBe(true);
+    expect(notes?.textContent).not.toBe(schedule?.textContent);
     const page = document.querySelector('[data-view="plugins"]')?.textContent ?? '';
-    expect(page.includes(WIKI) || page.includes(AUTOMATION)).toBe(false);
+    expect(page.includes(NOTES) || page.includes(SCHEDULE)).toBe(false);
   });
 });
 

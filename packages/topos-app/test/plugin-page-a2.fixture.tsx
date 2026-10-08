@@ -27,8 +27,8 @@ document.documentElement.dataset['scheme'] = scheme;
 document.body.style.margin = '0';
 document.body.style.background = 'hsl(var(--background))';
 
-const WIKI = '@fixture/plugin-wiki';
-const AUTOMATION = '@fixture/plugin-automation';
+const NOTES = '@fixture/plugin-notes';
+const SCHEDULE = '@fixture/plugin-schedule';
 const CHANNELS = '@fixture/plugin-channels';
 const MEMORY = '@fixture/plugin-memory';
 const WORKFLOW = '@fixture/plugin-workflow';
@@ -63,8 +63,8 @@ function catalogRow(
 }
 
 const catalog: PluginCatalogRow[] = [
-  catalogRow(WIKI, '知识库', '在工作区中维护由模型整理、供您阅读的资料页，并提供检索与摘要命令。'),
-  catalogRow(AUTOMATION, '定时任务', '按计划在指定工作区中自动执行任务，并保留每一次运行的记录。'),
+  catalogRow(NOTES, '知识库', '在工作区中维护由模型整理、供您阅读的资料页，并提供检索与摘要命令。'),
+  catalogRow(SCHEDULE, '定时任务', '按计划在指定工作区中自动执行任务，并保留每一次运行的记录。'),
   catalogRow(CHANNELS, '消息通道', '把企业即时通讯中的对话接入固定任务会话。', 'disabled'),
 ];
 
@@ -83,10 +83,10 @@ function capability(
  * 因此撞名理由能指向「在下方「内置插件」一组中停用」。
  */
 const capabilities: CapabilityRow[] = [
-  capability('wiki', WIKI, '知识库', '在工作区中维护由模型整理、供您阅读的资料页。', {
+  capability('notes', NOTES, '知识库', '在工作区中维护由模型整理、供您阅读的资料页。', {
     icon: { kind: 'symbol', name: 'book-open' },
   }),
-  capability('automation', AUTOMATION, '定时任务', '按计划在指定工作区中自动执行任务。', {
+  capability('schedule', SCHEDULE, '定时任务', '按计划在指定工作区中自动执行任务。', {
     icon: { kind: 'symbol', name: 'clock-countdown' },
   }),
   capability('memory', MEMORY, '记忆', '在会话之间保留您确认过的偏好与事实，供后续任务参考。', {
@@ -120,9 +120,9 @@ const REJECTED: Record<string, readonly RejectedSlashCommand[]> = {
   empty: [],
   error: [],
   rejected: [
-    rejection(WIKI, 'summary', 'plugin-conflict', [AUTOMATION]),
-    rejection(WIKI, 'help', 'builtin-conflict'),
-    rejection(AUTOMATION, 'summary', 'plugin-conflict', [WIKI]),
+    rejection(NOTES, 'summary', 'plugin-conflict', [SCHEDULE]),
+    rejection(NOTES, 'help', 'builtin-conflict'),
+    rejection(SCHEDULE, 'summary', 'plugin-conflict', [NOTES]),
     rejection(
       '@fixture/plugin-unknown',
       'export_report_with_a_deliberately_long_command_name',

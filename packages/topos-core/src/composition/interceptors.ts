@@ -88,7 +88,8 @@ export interface RunInterceptor {
  * 表上每一个键描述的是**这个座位在一步里做什么**（观察输出、改写历史、注入、估算请求、
  * 步后整理），而不是"谁坐在这里"。坐上去的实现全部由各自的插件 owner 注册，core 只自带
  * 与能力无关的那一条（`language-reminder`）。core 因此不认识任何一块能力——加一块、删一块
- * 都不改这张表；`test/composition/interceptor-order.test.ts` 的领域中性门禁钉住这一条。
+ * 都不改这张表；`test/composition/interceptor-seat-neutrality.test.ts`（阶段词白名单）与验收包的同名门禁
+ * （官方领域词黑名单）钉住这一条。
  *
  * ## 为什么表还在 core
  *
