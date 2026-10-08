@@ -1,4 +1,9 @@
-import type { OwnedPluginContribution, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import {
+  type OwnedPluginContribution,
+  PluginInvocationError,
+  pluginInvocationLedgerOf,
+  type PluginRuntimeCatalogEntry,
+} from '@topos/plugin-runtime';
 import type {
   PluginControlContribution,
   PluginDataScopeHandle,
@@ -161,6 +166,43 @@ async function scopedControl(
   return { control: selected.control, record: selected.record, scope };
 }
 
+function invocationFailure(error: unknown): unknown {
+  if (!(error instanceof PluginInvocationError)) {
+    return error;
+  }
+  if (error.code === 'PLUGIN_CONTROL_OUTCOME_UNKNOWN') {
+    return new HostError(
+      'PLUGIN_CONTROL_OUTCOME_UNKNOWN',
+      '插件在操作执行期间被停用，无法确认该操作是否已生效。请重新启用插件并查看当前状态后，再决定是否重试。',
+      { cause: error },
+    );
+  }
+  return new HostError(
+    'PLUGIN_CONTROL_UNAVAILABLE',
+    '此插件操作当前不可用。请重新加载插件后重试。',
+    {
+      cause: error,
+    },
+  );
+}
+
+/** 经在途账本执行一次 control：排空时中止并等待，排空后兑现的结果改报「结果未知」。 */
+async function invokeTracked<T>(
+  host: ToposHost,
+  record: OwnedPluginContribution,
+  call: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const registry = host.pluginContributions;
+  if (registry === undefined) {
+    return unavailableControl();
+  }
+  try {
+    return await pluginInvocationLedgerOf(registry).invoke(record, call);
+  } catch (error) {
+    throw invocationFailure(error);
+  }
+}
+
 /** 固定 wire 方法；插件方法只在自身清单和按归属绑定的运行时注册表中出现。 */
 export async function callPluginControl(
   host: ToposHost,
@@ -183,10 +225,19 @@ export async function callPluginControl(
   if (isPlatformControl(selected.control) && selected.control.dataScope === 'user') {
     const ready = await scopedControl(host, pluginId, method);
     assertScopedControlActive(host, ready.record, ready.scope);
-    return ready.control.handle(createPluginPlatformContext(host, ready.scope), method, input);
+    return invokeTracked(host, ready.record, (signal) =>
+      ready.control.handle(
+        { ...createPluginPlatformContext(host, ready.scope), signal },
+        method,
+        input,
+      ),
+    );
   }
   assertControlActive(host, selected.record);
-  return isPlatformControl(selected.control)
-    ? selected.control.handle(createPluginPlatformContext(host), method, input)
-    : selected.control.handle(host, method, input);
+  const control = selected.control;
+  return invokeTracked(host, selected.record, (signal) =>
+    isPlatformControl(control)
+      ? control.handle({ ...createPluginPlatformContext(host), signal }, method, input)
+      : control.handle(host, method, input),
+  );
 }

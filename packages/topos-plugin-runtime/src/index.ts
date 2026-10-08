@@ -51,6 +51,15 @@ export {
   type PluginGenerationState,
 } from './contribution-registry.js';
 export {
+  createPluginInvocationLedger,
+  PluginGenerationDrainingError,
+  PluginInvocationError,
+  type PluginInvocationErrorCode,
+  type PluginInvocationLedger,
+  type PluginInvocationTicket,
+  pluginInvocationLedgerOf,
+} from './plugin-invocation-ledger.js';
+export {
   capturePluginContributionGenerationSnapshot,
   PluginContributionGenerationDriftError,
   type PluginContributionGenerationSnapshot,

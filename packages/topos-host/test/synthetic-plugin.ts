@@ -15,6 +15,7 @@ interface SyntheticPluginOptions {
   readonly controls?: readonly string[];
   readonly topics?: readonly string[];
   readonly lifecycles?: readonly { readonly id: string }[];
+  readonly backgroundServices?: readonly { readonly id: string }[];
   readonly environmentKey?: string;
   readonly pinnedReason?: string;
 }
@@ -50,7 +51,7 @@ export function syntheticPluginManifest(options: SyntheticPluginOptions): ToposP
           appActions: [],
           events: [],
           interceptors: [],
-          backgroundServices: [],
+          backgroundServices: options.backgroundServices ?? [],
           providedSlots: [],
           consumedSlots: [],
           lifecycles: options.lifecycles ?? [],

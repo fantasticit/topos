@@ -101,4 +101,37 @@ describe('插件顶层命令分派', () => {
     expect(capturedIdentity).toMatchObject({ plugin, kind: 'run' });
     expect(() => capturedScope?.assertActive()).toThrow('已失效');
   });
+  it('所属插件代排空时中止在途命令并等它结束；之后兑现的退出码报告为结果未知', async () => {
+    const registry = createPluginContributionRegistry();
+    let release!: (code: number) => void;
+    let observed: AbortSignal | undefined;
+    registry.register(plugin, 'cli-command', 'example', {
+      execute: (invocation: { readonly signal?: AbortSignal }) => {
+        observed = invocation.signal;
+        return new Promise<number>((resolve) => {
+          release = resolve;
+        });
+      },
+    });
+    const generation = captureCliPluginGeneration(registry);
+    const running = dispatchPluginCliCommand(['example'], generation, context)!.then(
+      () => undefined,
+      (error: unknown) => (error as { readonly code?: string }).code,
+    );
+    await vi.waitFor(() => expect(observed).toBeDefined());
+
+    let drained = false;
+    const draining = registry.drain(plugin).then(() => {
+      drained = true;
+    });
+    expect(observed?.aborted).toBe(true);
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
+    expect(drained).toBe(false);
+
+    release(0);
+    await draining;
+    await expect(running).resolves.toBe('PLUGIN_CONTROL_OUTCOME_UNKNOWN');
+  });
 });
