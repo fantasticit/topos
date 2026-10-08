@@ -11,7 +11,9 @@
       `chrome-alignment.browser.test.ts` 3 条转红（窄屏亮 / 暗、图片主题窄屏），逐字节还原后 12 条全绿；
       `shell-layout-preview.browser.test.ts` 22 条、相关 jsdom 33 条、`@topos/app` typecheck 与 lint 通过。
       实现截图与初稿「修改后」一致，无偏差。
-- 已知口子（v19 不处理）：窄屏覆盖层打开时被覆盖的对话列未设 `inert`，键盘 Tab 仍可进入。
+- [x] v19 补充：窄屏覆盖层打开时对话列挂 `inert`、焦点进入覆盖层，关闭后撤掉并把焦点还给开关；
+      宽屏不挂。变异检验：去掉 `inert` 后「Tab 不落入对话列」1 条转红；把判据改成宽窄都挂后
+      「宽屏对话列仍在键盘序列里」1 条转红；均逐字节还原后通过。
 
 - [x] v18 根因调查：v17 将锚点按钮从 8px 增至 32px 后，按钮盒与 2px `gap` 共同把视觉中心
       间距改为 34px；`justify-content: safe center` 只负责整组居中，并非拉伸来源。

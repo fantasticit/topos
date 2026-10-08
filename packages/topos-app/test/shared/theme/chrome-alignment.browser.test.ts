@@ -118,6 +118,25 @@ async function opacityOf(page: Page, selector: string): Promise<number> {
   });
 }
 
+/** 当前焦点是否落在 `selector` 那棵子树里。 */
+async function focusInside(page: Page, selector: string): Promise<boolean> {
+  return page.evaluate(
+    (sel) => document.querySelector(sel)?.contains(document.activeElement) ?? false,
+    selector,
+  );
+}
+
+/** 子树里的输入框能否真的拿到焦点（被 `inert` 摘出时 `focus()` 不生效）。 */
+async function focusableInside(page: Page, selector: string): Promise<boolean> {
+  return page.evaluate((sel) => {
+    const field = document
+      .querySelector(sel)
+      ?.querySelector<HTMLElement>('textarea, [contenteditable="true"]');
+    field?.focus();
+    return field !== null && field !== undefined && document.activeElement === field;
+  }, selector);
+}
+
 describe('浮层与分栏的几何', () => {
   /*
    * ── 一、图片灯箱里的提示条画在浮层之上 ───────────────────────────────
@@ -297,6 +316,39 @@ describe('浮层与分栏的几何', () => {
     },
     180_000,
   );
+
+  /*
+   * ── 窄屏覆盖层把被遮住的对话摘出键盘序列 ──────────────────────────────
+   *
+   * 覆盖层盖满对话列，用户看不见底下的东西，Tab 却仍能走进去——焦点落在一个看不见的
+   * 输入框上。判据是行为：连按 Tab，焦点一次都不落进对话列；关掉之后对话列重新可聚焦。
+   * 宽屏两列并排时两边都看得见，对话列不得被摘出。
+   */
+  it('窄屏覆盖层打开时 Tab 不落入对话列，关闭后对话列恢复可聚焦', async () => {
+    const page = await openShell();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('[data-inspector-toggle]').click();
+    await page.locator('[data-preview-column]').waitFor();
+
+    expect(await focusInside(page, '[data-preview-column]')).toBe(true);
+    for (let step = 0; step < 24; step += 1) {
+      await page.keyboard.press('Tab');
+      expect(await focusInside(page, '[data-conversation-column]')).toBe(false);
+    }
+
+    await page.locator('[data-inspector-close]').click();
+    await page.locator('[data-preview-column]').waitFor({ state: 'detached', timeout: 3_000 });
+    expect(await focusableInside(page, '[data-conversation-column]')).toBe(true);
+    await page.close();
+  }, 180_000);
+
+  it('宽屏两列并排时对话列仍在键盘序列里', async () => {
+    const page = await openShell();
+    await page.locator('[data-inspector-toggle]').click();
+    await page.locator('[data-preview-column]').waitFor();
+    expect(await focusableInside(page, '[data-conversation-column]')).toBe(true);
+    await page.close();
+  }, 180_000);
 
   it('图片主题下动态本地浏览器及其加载状态沿用透明内容面', async () => {
     const page = await browser.newPage({ viewport: { width: 720, height: 680 } });
