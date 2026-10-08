@@ -2,6 +2,7 @@ import type { PluginIdentity } from './index.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginPeerAccess } from './peer-access.js';
 import type { PluginSessionPresenter } from './session-presenter.js';
+import type { PluginSessionControl } from './session-input.js';
 
 export type PluginDataScopeKind = 'user' | 'workspace' | 'session' | 'run';
 
@@ -40,6 +41,11 @@ export interface PluginScopeContext<K extends PluginDataScopeKind> {
    * （例如命令行），插件必须明确降级。
    */
   readonly presentation?: PluginSessionPresenter | undefined;
+  /**
+   * 按本插件确切 generation 签发的会话控制端口（U19）：认领输入之后经它汇报相位、提问、
+   * 停止与队列。组合根没有会话表时缺省，插件必须明确降级。
+   */
+  readonly sessionControl?: PluginSessionControl | undefined;
 }
 
 export interface PluginScopeResource {

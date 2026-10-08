@@ -34,6 +34,7 @@ export * from './input-outcome.js';
 export * from './extension-slot-access.js';
 export * from './data-scope.js';
 export * from './session-presenter.js';
+export * from './session-input.js';
 export * from './run-contribution.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';

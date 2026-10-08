@@ -61,6 +61,7 @@ const CONTRIBUTION_KEYS = [
   'expertPackageProjections',
   'sessionProjections',
   'sessionPolicies',
+  'sessionInputs',
   'backgroundServices',
   'providedSlots',
   'consumedSlots',
@@ -390,6 +391,9 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
       : {
           sessionPolicies: arrayOf(raw.sessionPolicies, 'toposPlugin.declares.sessionPolicies'),
         }),
+    ...(raw.sessionInputs === undefined
+      ? {}
+      : { sessionInputs: arrayOf(raw.sessionInputs, 'toposPlugin.declares.sessionInputs') }),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),

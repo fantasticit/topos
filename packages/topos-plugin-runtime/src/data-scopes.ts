@@ -21,6 +21,7 @@ import { createPluginExtensionSlotAccess } from './extension-slots.js';
 import {
   scopePeersOf,
   scopePresentationOf,
+  scopeSessionControlOf,
   type PluginDataScopeRuntimeOptions,
 } from './data-scope-peers.js';
 import { pluginsFor } from './data-scope-plugins.js';
@@ -163,6 +164,7 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
         }),
         ...scopePeersOf(registry, coordinator.peerInvoker, record.plugin),
         ...scopePresentationOf(registry, coordinator.sessionPresenter, record.plugin),
+        ...scopeSessionControlOf(registry, coordinator.sessionControl, record.plugin),
       });
       resources.push(manageScopeResource(record.plugin, resource));
       assertOpeningGenerationsActive(registry, handles);
@@ -200,6 +202,7 @@ class ScopeCoordinator {
 
   peerInvoker: PluginPeerControlInvoker | undefined;
   sessionPresenter: PluginDataScopeRuntimeOptions['sessionPresenter'];
+  sessionControl: PluginDataScopeRuntimeOptions['sessionControl'];
   constructor(readonly registry: PluginContributionRegistry) {
     registry.onActivate((plugin) => this.attachGeneration(plugin));
     registry.onDrain((plugin) => this.drainGeneration(plugin));
@@ -390,6 +393,11 @@ class OpenedScope implements PluginOpenedDataScope {
             this.coordinator.sessionPresenter,
             record.plugin,
           ),
+          ...scopeSessionControlOf(
+            this.coordinator.registry,
+            this.coordinator.sessionControl,
+            record.plugin,
+          ),
         });
         opened.push(manageScopeResource(plugin, resource));
         scoped.handle.assertActive();
@@ -520,6 +528,7 @@ export function createPluginDataScopeRuntime(
   const coordinator = new ScopeCoordinator(registry);
   coordinator.peerInvoker = options.peerInvoker;
   coordinator.sessionPresenter = options.sessionPresenter;
+  coordinator.sessionControl = options.sessionControl;
   return Object.freeze({
     async openUser(options: OpenScopeOptions): Promise<PluginUserScope> {
       return userScope(await openScope(coordinator, 'user', options, new Map()));

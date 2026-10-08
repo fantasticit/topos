@@ -208,6 +208,19 @@ describe('统一插件清单', () => {
     expect(parsed.protocol).toEqual({ major: 1, minor: 2 });
   });
 
+  it('会话输入认领只声明稳定标识；不是数组即整份拒收', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.sessionInputs = [{ id: 'mentions' }];
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.sessionInputs).toEqual([
+      { id: 'mentions' },
+    ]);
+    expect(parseToposPluginManifest(manifest()).declares.sessionInputs).toBeUndefined();
+    source.toposPlugin.declares.sessionInputs = { id: 'mentions' };
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+  });
+
   it('专家包兼容迁移声明独立静态入口，投影只声明稳定标识', () => {
     const parsed = parseToposPluginManifest(
       manifest({

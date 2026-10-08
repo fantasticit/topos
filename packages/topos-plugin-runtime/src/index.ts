@@ -23,8 +23,18 @@ export {
 } from './data-scopes.js';
 export {
   PluginPresentationUnavailableError,
+  PluginSessionControlUnavailableError,
   type PluginDataScopeRuntimeOptions,
 } from './data-scope-peers.js';
+export {
+  actOnPluginSessionQueue,
+  claimPluginSessionInput,
+  DuplicateSessionInputClaimError,
+  InvalidSessionInputClaimError,
+  pluginSessionQueueDeclared,
+  type PluginSessionInputClaimResult,
+  type SessionInputClaimRequest,
+} from './session-inputs.js';
 export {
   requiredPluginDependencyClosure,
   resolvePluginGraph,

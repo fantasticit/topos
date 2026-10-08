@@ -204,6 +204,8 @@ export interface PluginContributionDeclarations {
   readonly expertPackageProjections?: readonly unknown[] | undefined;
   readonly sessionProjections?: readonly unknown[] | undefined;
   readonly sessionPolicies?: readonly unknown[] | undefined;
+  /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
+  readonly sessionInputs?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
   readonly consumedSlots: readonly unknown[];
@@ -215,6 +217,15 @@ export interface PluginSessionPresentation {
   readonly icon?: string | undefined;
   readonly pinned?: boolean | undefined;
   readonly notifyNeedsInput?: boolean | undefined;
+  /**
+   * 这条会话不进会话列表（U20）。只收字面量 `true`：「不隐藏」就是不写，平台不接受
+   * `false` 这种需要与另一个提供方比大小的取值。
+   */
+  readonly hidden?: true | undefined;
+  /**
+   * 这条会话不能被当成空白会话复用（U20）。只收字面量 `false`：缺省即可复用。
+   */
+  readonly reusable?: false | undefined;
 }
 
 export interface ToposPluginManifest {
