@@ -196,6 +196,16 @@ export interface PluginToolDeclaration {
     | undefined;
 }
 
+/**
+ * 插件登记的一种派生会话记号（G4 / U11）。派生会话标识由 core `derivedSessionIdOf` 生成，
+ * 宿主按目录把记号归到登记它的插件；两个插件登记同一个记号时两边都不认。
+ */
+export interface PluginDerivedSessionDeclaration {
+  readonly mark: string;
+  /** 该插件为每条派生会话在父会话日志里留作证事件；缺省为假。 */
+  readonly attested: boolean;
+}
+
 export interface PluginContributionDeclarations {
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
@@ -218,6 +228,7 @@ export interface PluginContributionDeclarations {
   readonly expertPackageProjections?: readonly unknown[] | undefined;
   readonly sessionProjections?: readonly unknown[] | undefined;
   readonly sessionPolicies?: readonly unknown[] | undefined;
+  readonly derivedSessions?: readonly PluginDerivedSessionDeclaration[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
   readonly consumedSlots: readonly unknown[];

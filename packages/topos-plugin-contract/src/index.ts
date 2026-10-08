@@ -8,6 +8,7 @@ export {
 } from './event-type.js';
 export { parseToposPluginManifest } from './manifest.js';
 export { TOOL_SUBJECT_MAX_FIELDS } from './tool-declaration.js';
+export { DERIVED_SESSION_MARK_GRAMMAR } from './derived-session-declaration.js';
 export { parseProcessPermissionsV1 } from './process-capability.js';
 export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {
@@ -28,6 +29,7 @@ export {
   type PluginCapabilityDeclaration,
   type PluginCliCommandDeclaration,
   type PluginContributionDeclarations,
+  type PluginDerivedSessionDeclaration,
   type PluginDependencyDeclaration,
   type PluginExpertDeclaration,
   type PluginLegacySourceDeclaration,
