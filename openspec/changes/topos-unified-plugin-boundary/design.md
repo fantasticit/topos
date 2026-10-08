@@ -1921,3 +1921,98 @@ v1 七条未决问题的裁定：理由按显示名称展示、下一步只指�
    `summon-external-runtime.ts`，`plugin-automation` 的 `AutomationPane.tsx`，`plugin-image-understanding`
    的 `describe.ts`，`plugin-image-generation` 的 `generate.ts`）。规则已改，代码文案需在实现切片里同步，
    不在本次只改图与 spec 的范围内。
+
+### 23.7 会话检视分区槽 UX 初稿
+
+前置片 G5（U12，见 `diagnostics/hardcut-g-shared-primitives.md`）把「任务监控」页签里的三个分区
+（任务 / 产出 / 团队，今天由 `ConversationMonitor.tsx` 按 `MonitorModuleId` 写死）改为
+`conversation-inspector` slot 的隔离 surface。**分区主体视觉不变**，由各 owner 在 C3c / C4 / C6-5
+里做前后截图等价；本节只定义平台新增的可见态。屏幕 **S-APP-06**，**UX 初稿 v1，2026-10-07，
+状态：初稿**（未经用户确认，不得写成「已确认」）。设计源 `assets/inspector-slots-v1.html`（直接
+`<link>` 引 `packages/topos-app/src/shared/theme/tokens.css`，零颜色字面量），PNG 由
+`assets/render-inspector-slots.mjs` 经 Playwright 无头 Chromium 真渲染；内容均为示例数据。
+`design §12.2` 的 slot 清单裁决仍由 G5 实现提交补写，本节不代替它。
+
+现状对照（2026-10-07，`gallery/app-preview.tsx` 整壳预览、真实 App 组件、不连宿主，同一脚本
+`BASELINE=1` 截取）：
+
+![S-APP-06 现状：带团队的会话（亮）](assets/ux-inspector-slots-v1-baseline-team-light.png)
+![S-APP-06 现状：带团队的会话（暗）](assets/ux-inspector-slots-v1-baseline-team-dark.png)
+![S-APP-06 现状：任务与产出（亮）](assets/ux-inspector-slots-v1-baseline-tasks-light.png)
+![S-APP-06 现状：任务与产出（暗）](assets/ux-inspector-slots-v1-baseline-tasks-dark.png)
+![S-APP-06 现状：390px 窄窗口](assets/ux-inspector-slots-v1-baseline-narrow-light.png)
+
+设计（全板 + 三个新增态逐张 × 亮/暗 + 窄窗口）：
+
+![S-APP-06a–e 会话检视分区槽（亮）](assets/ux-inspector-slots-v1-light.png)
+![S-APP-06a–e 会话检视分区槽（暗）](assets/ux-inspector-slots-v1-dark.png)
+![S-APP-06b 加载中（亮）](assets/ux-inspector-slots-v1-loading-light.png)
+![S-APP-06b 加载中（暗）](assets/ux-inspector-slots-v1-loading-dark.png)
+![S-APP-06c 加载失败 / 未响应（亮）](assets/ux-inspector-slots-v1-failed-light.png)
+![S-APP-06c 加载失败 / 未响应（暗）](assets/ux-inspector-slots-v1-failed-dark.png)
+![S-APP-06d 插件停用（亮）](assets/ux-inspector-slots-v1-disabled-light.png)
+![S-APP-06d 插件停用（暗）](assets/ux-inspector-slots-v1-disabled-dark.png)
+![S-APP-06 窄窗口 390px](assets/ux-inspector-slots-v1-narrow.png)
+
+屏幕编号：`S-APP-06a` 正常态与结构归属；`S-APP-06b` 加载中；`S-APP-06c` 加载失败 / 未响应
+（含整页签断连）；`S-APP-06d` 插件停用；`S-APP-06e` 三帧运动与减少动态效果；`S-APP-06` 窄窗口。
+
+交互约定：
+
+- **入口**：不新增入口与页签。分区只出现在「任务监控」页签内；侧边栏开合、`Escape` 关闭、关闭后
+  焦点回 `[data-inspector-toggle]` 全部沿用现状。
+- **结构归属**：分区标题行由 App 在 iframe 外绘制，文字取 manifest surface `title`；计数由 surface
+  经受控通道上报，未上报前不显示数字（不显示 0）。主体是 `sandbox="allow-scripts"` iframe，高度经
+  既有 resize 通道上报，iframe 内不出现滚动条，整列仍由页签面板统一纵向滚动。
+- **排序**：manifest `order` 升序，同序按 surface 不透明键字典序；App 不读插件 id 语义。三个现有
+  分区迁移后 order 取 100 / 200 / 300，保持「任务 → 产出 → 团队」。加载中与失败的分区占住原位。
+- **空态**：`when-active` 分区在 surface 报告有内容前不占版面、报告无内容即移除（等价于现状
+  「没有就不画」）；`always` 分区始终占位，其自身空态由插件画。全部分区均已答复且无一可见时沿用现状
+  文案「当前会话尚无可监控内容。」；仍有分区未答复时**不得**提前显示这句话。
+- **加载**：重新加载或新 generation 时保留标题、去掉计数，主体换为三条静态占位条，高度取该分区
+  上次高度（首次 96px）；无旋转图标、无扫光；读屏经 `role=status` 读到「正在载入「<标题>」分区」。
+  首次打开且尚无分区答复时整页签只显示一组占位。超过 10 秒未就绪即转失败态。
+- **错误**：加载失败、超时与运行中未响应只替换出错的那一个分区，三段式：「「<标题>」分区未能加载 /
+  已停止响应」+ 原因（打开时出错 / 运行中出错 / 未在 10 秒内完成加载）且说明其余分区不受影响 +
+  下一步。动作只有两个且都真实存在：「重新加载」（取新 surface session 与 MessagePort，不复用旧句柄）
+  与「前往「插件」页」（打开「插件」页的「插件」页签）。失败态不受 `visibleWhen` 约束——失败必须看得见。
+- **断连**：sidecar 断连是整页签的事，只在页签顶部显示一次现有文案「后台服务连接中断。重新连接后将
+  恢复此界面。」，各分区冻结为不可操作（保留计数），不逐分区重复；重连后全部换新 session 与端口。
+- **停用**：插件停用即撤销其 runtime surface，分区移除、其余分区合拢；页签底部一行低对比脚注
+  「「<标题>」所属插件已停用，此分区暂不显示。」+「管理插件」（打开「插件」页的「插件」页签）。脚注只在
+  确有声明了本 slot 的插件处于停用时出现；此处不提供「重新启用」，不执行插件代码。
+- **键盘焦点**：Tab 顺序为页签栏 → 关闭 → 各分区按 order（分区 iframe 或失败卡动作）。分区是
+  `role=region` 并以标题 `aria-labelledby`；「重新加载」后焦点移到该分区标题（`tabindex=-1`），就绪后
+  不抢焦点。iframe 获焦时 `Escape` 归插件，不被 App 劫持；焦点环落在 iframe 容器外沿，不被裁切。
+- **窄窗口（≤760px）**：检视列占满宽度，分区纵向堆叠不变；失败卡动作折行到文字下方。现状 390px
+  截图显示检视列以透明背景叠在对话之上（`.previewColumn` `background: transparent` 与
+  `position: absolute` 叠加的既有缺陷），本稿按不透明容器绘制，修复归属见未决问题。
+- **长文本**：分区标题单行省略、可访问名称保留全文；失败说明与脚注完整换行、不截断；主体内的
+  长文本由插件处理。
+- **运动**：载入 → 就绪：高度沿下沿生长 200ms `cubic-bezier(.2,0,0,1)`，内容延迟 40ms 淡入
+  120ms；移除：收起 160ms `cubic-bezier(.4,0,1,1)`；失败卡原位替换不做动画；标题行全程钉住。
+  减少动态效果下全部即时切换，状态改由占位条形状与文字表达。
+
+验收映射：
+
+| 场景                   | 屏幕                 | 亮/暗 | 宽/窄    | 键盘与长文本                                           |
+| ---------------------- | -------------------- | ----- | -------- | ------------------------------------------------------ |
+| 正常态排序与主体等价   | S-APP-06a + baseline | 亮/暗 | 1440/390 | 与现状截图逐项对照；标题省略保留可访问名称             |
+| 分区加载与首次打开     | S-APP-06b            | 亮/暗 | 宽/窄    | 无旋转器；`role=status` 可读；未答复前不出现全局空态   |
+| 加载失败、超时与未响应 | S-APP-06c            | 亮/暗 | 宽/窄    | 两个动作可聚焦；重新加载后焦点到分区标题；其余分区可用 |
+| sidecar 断连           | S-APP-06c 下卡       | 亮/暗 | 宽       | 只一处提示；分区不可操作；重连换新端口                 |
+| 插件停用与全部停用     | S-APP-06d            | 亮/暗 | 宽/窄    | 脚注动作可聚焦且指向真实页签；不执行插件代码           |
+| 三帧与减少动态效果     | S-APP-06e            | 亮    | 宽       | 标题行不动；减少动态效果即时切换                       |
+| 窄窗口                 | S-APP-06 窄窗口      | 亮    | 390      | 无横向滚动；失败卡动作折行                             |
+
+未决问题（实现前需裁决）：
+
+1. 计数由谁出：本稿让 surface 上报、App 绘制；若 bridge 不愿新增「摘要上报」，计数只能挪进 iframe，
+   标题行与主体之间的基线对齐要另验。
+2. `when-active` 的判据：本稿假定 surface 上报有无内容；若改由 host topic 判定，首次打开的占位时长不同。
+3. 任务分区与团队分区的互斥（现状 App 在有团队时把任务行交给团队分区，`ConversationMonitor.tsx`
+   `team === undefined ? rows : []`）迁移后归谁裁决——平台不应认识两个插件之间的关系，需在 C4/C6 定。
+4. 停用脚注是否常驻：本稿在有停用插件时常驻；若用户主动停用后觉得是噪音，可改为仅在本次打开期间
+   刚发生停用时显示。
+5. 390px 透明叠层是既有缺陷，是否由 G5 顺带修复（会让「主体等价」的窄窗基线改变）还是另立任务。
+6. 10 秒超时取值暂定，未与 `PluginSurfaceHost` 其它槽统一。

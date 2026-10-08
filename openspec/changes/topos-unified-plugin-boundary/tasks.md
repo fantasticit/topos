@@ -881,6 +881,16 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 10.6 S1 模型绑定密钥隔离：删除共享 legacy `resolve` 与差集判定，image-understanding 改
       owner-bound（0.5–1 亿）。
 - [ ] 10.7 G 共享通用原语前置片（合并设计见 `diagnostics/hardcut-g-shared-primitives.md`，3–5 亿）。
+  - [x] G5 UX 初稿与 spec 已就绪：`S-APP-06` 会话检视分区槽，UX 初稿 v1、2026-10-07、状态「初稿」
+        （未经用户确认）；design §23.7、`specs/plugin-application-surface/spec.md`「会话检视分区的新增可见态」；
+        设计源 `assets/inspector-slots-v1.html`，渲染 `assets/render-inspector-slots.mjs`；现状对照
+        `assets/ux-inspector-slots-v1-baseline-*.png`。
+        未决：①分区计数由 surface 上报还是挪进 iframe；②`when-active` 判据归 surface 上报还是 host topic；
+        ③任务分区与团队分区的互斥（现状 App 在有团队时把任务行交给团队分区）迁移后归 C4/C6 谁裁决；
+        ④停用脚注常驻还是仅在本次打开期间刚停用时显示；⑤390px 下检视列透明叠在对话之上的既有缺陷
+        是否由 G5 顺带修复；⑥10 秒加载超时取值未与其它槽统一；⑦design §12.2 slot 清单裁决仍待 G5 实现提交补写。
+  - [ ] G5 界面实现（Red → Green → Refactor → Wire），在本初稿提交之后进行。
+  - [ ] G5 对照验收：S-APP-06a–e 亮/暗 × 1440/390、键盘焦点与减少动态效果；分区主体前后截图等价由 C3c/C4/C6-5 各自提供。
 - [ ] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
