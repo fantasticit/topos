@@ -137,6 +137,35 @@ async function focusableInside(page: Page, selector: string): Promise<boolean> {
   }, selector);
 }
 
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** 文件条目、首张卡的文案与动作区，**同一帧里一次读完**（理由见用例上方那段）。 */
+async function fileCardFrames(
+  page: Page,
+): Promise<{ cards: Box[]; copy: Box | null; actions: Box | null }> {
+  return page.evaluate(() => {
+    const box = (el: Element | null): Box | null => {
+      if (el === null) {
+        return null;
+      }
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    const list = document.querySelector('[data-artifact-files]');
+    const cards = Array.from(list?.querySelectorAll('[data-inline-file]') ?? []);
+    return {
+      cards: cards.map((card) => box(card) as Box),
+      copy: box(document.querySelector('[data-artifact-file-copy]')),
+      actions: box(document.querySelector('[data-inline-file-actions]')),
+    };
+  });
+}
+
 describe('浮层与分栏的几何', () => {
   /*
    * ── 一、图片灯箱里的提示条画在浮层之上 ───────────────────────────────
@@ -497,16 +526,19 @@ describe('浮层与分栏的几何', () => {
     await page.close();
   }, 180_000);
 
+  /*
+   * **几何一次读完，不分几趟问。** 转录区贴底滚动：容器收窄后条目换成单列、正文变高，
+   * 贴底逻辑在之后几帧里把滚动区往上推。分两次 `boundingBox()` 读两张卡，中间正好隔着
+   * 一次滚动——实测失败样本里第一张读在滚动前（y=554）、第二张读在滚动后（同样 y=554，
+   * 实际已从 636 被推到 554），于是「第二张在第一张下面」假红。这里断言的全是**相对**
+   * 几何（同列、上下、文案不压动作区），在同一帧里读完就与滚动位置无关。
+   */
   it('文件条目在宽容器并排、窄容器单列，长名称不侵占动作区', async () => {
     const page = await openShell();
-    const files = page.locator('[data-artifact-files]');
-    await files.waitFor();
-    const cards = files.locator('[data-inline-file]');
-    const wideFirst = await cards.nth(0).boundingBox();
-    const wideSecond = await cards.nth(1).boundingBox();
-    expect(wideFirst).not.toBeNull();
-    expect(wideSecond).not.toBeNull();
-    expect(Math.abs((wideFirst?.y ?? 0) - (wideSecond?.y ?? 0))).toBeLessThanOrEqual(1);
+    await page.locator('[data-artifact-files]').waitFor();
+    const wide = await fileCardFrames(page);
+    expect(wide.cards.length).toBeGreaterThanOrEqual(2);
+    expect(Math.abs((wide.cards[0]?.y ?? 0) - (wide.cards[1]?.y ?? 0))).toBeLessThanOrEqual(1);
 
     await page.addStyleTag({
       content: '[data-artifact-files] { width: 620px !important; }',
@@ -527,17 +559,13 @@ describe('浮层与分栏的几何', () => {
         second.y > first.y + first.height
       );
     });
-    const narrowFirst = await cards.nth(0).boundingBox();
-    const narrowSecond = await cards.nth(1).boundingBox();
-    const copy = await page.locator('[data-artifact-file-copy]').first().boundingBox();
-    const actions = await page.locator('[data-inline-file-actions]').first().boundingBox();
-    expect(narrowFirst).not.toBeNull();
-    expect(narrowSecond).not.toBeNull();
-    expect(Math.abs((narrowFirst?.x ?? 0) - (narrowSecond?.x ?? 0))).toBeLessThanOrEqual(1);
-    expect(narrowSecond?.y ?? 0).toBeGreaterThan(
-      (narrowFirst?.y ?? 0) + (narrowFirst?.height ?? 0),
+    const narrow = await fileCardFrames(page);
+    const [first, second] = narrow.cards;
+    expect(Math.abs((first?.x ?? 0) - (second?.x ?? 0))).toBeLessThanOrEqual(1);
+    expect(second?.y ?? 0).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0));
+    expect((narrow.copy?.x ?? 0) + (narrow.copy?.width ?? 0)).toBeLessThanOrEqual(
+      narrow.actions?.x ?? 0,
     );
-    expect((copy?.x ?? 0) + (copy?.width ?? 0)).toBeLessThanOrEqual(actions?.x ?? 0);
     await page.close();
   }, 180_000);
 
