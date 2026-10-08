@@ -189,6 +189,9 @@ export interface PluginToolDeclaration {
         readonly kind: 'descriptor';
         readonly version: 1;
         readonly tone: string;
+        /** 工具调用摘要规格：从入参的哪几个顶层键取一行摘要（平台纯函数计算）。 */
+        readonly summary?:
+          { readonly from: 'input'; readonly fields: readonly [string, ...string[]] } | undefined;
       }
     | undefined;
 }
