@@ -29,6 +29,7 @@ const LEGACY_TOKENS = [
   'plugin-asset',
   'pluginTrust',
   'plugin.kernel.',
+  'installedRoot',
   'materializeHostPluginGeneration',
 ] as const;
 

@@ -435,7 +435,6 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     }
     const plugins = await startFilesystemPluginRuntimeHost({
       ...(catalogRoot === undefined ? {} : { bundledRoot: catalogRoot }),
-      installedRoot: path.join(target.home, 'plugins'),
       ...(ownershipContext === undefined
         ? {}
         : {

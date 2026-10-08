@@ -195,7 +195,6 @@ export async function runCli(
     const catalogRoot = resolvedEnv.TOPOS_PLUGIN_CATALOG_ROOT?.trim();
     const plugins = await startFilesystemPluginRuntimeHost({
       ...(catalogRoot === undefined || catalogRoot === '' ? {} : { bundledRoot: catalogRoot }),
-      installedRoot: path.join(home, 'plugins'),
       enabled: (manifest) => cliPluginEnabled(manifest, resolvedEnv),
       beforeActivation: async (catalog) => {
         const migrationContext = createProcessContext({ home });
