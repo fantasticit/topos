@@ -4,6 +4,8 @@
  * 判据落在盘上，而不是「插件列表里没有它」：旧入口（`installedRoot`）一旦接回来，
  * 安装来源的 staging 会先把候选物化进 `<home>/plugins.objects/`，那一步发生在任何
  * 校验之前，与候选包是否合法无关。恢复 `main.ts` 里那一行，这里当场红。
+ * A4 之后 plugin-runtime 已无 installed 管线，那一行连类型检查都过不了；本用例守的是
+ * 「有人另起一条从 `<home>/plugins/` 读候选的路」这一类回归。
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
