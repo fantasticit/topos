@@ -1,10 +1,12 @@
 import {
+  createPluginPeerAccess,
   type OwnedPluginContribution,
   PluginInvocationError,
   pluginInvocationLedgerOf,
   type PluginRuntimeCatalogEntry,
 } from '@topos/plugin-runtime';
 import type {
+  PluginControlContext,
   PluginControlContribution,
   PluginDataScopeHandle,
   PluginIdentity,
@@ -203,6 +205,54 @@ async function invokeTracked<T>(
   }
 }
 
+/** 本次调用的平台上下文：通用端口 + 本代排空信号 + 绑定本代身份的插件间调用端口。 */
+function controlContextOf(
+  host: ToposHost,
+  record: OwnedPluginContribution,
+  signal: AbortSignal,
+  scope?: PluginDataScopeHandle,
+): PluginControlContext {
+  const registry = host.pluginContributions;
+  return Object.freeze({
+    ...createPluginPlatformContext(host, scope),
+    signal,
+    ...(registry === undefined
+      ? {}
+      : {
+          peers: createPluginPeerAccess({
+            registry,
+            caller: record.plugin,
+            invoke: (target, method, params, peerSignal) =>
+              invokePeerControl(host, target, method, params, peerSignal),
+          }),
+        }),
+  });
+}
+
+/** 插件间调用的目标侧执行：只接受标准 control，user 作用域必须与选定目标同代。 */
+async function invokePeerControl(
+  host: ToposHost,
+  record: OwnedPluginContribution,
+  method: string,
+  params: Readonly<Record<string, unknown>>,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const control = controlValue(record);
+  if (control === null || !isPlatformControl(control) || !control.methods.includes(method)) {
+    return unavailableControl();
+  }
+  if (control.dataScope !== 'user') {
+    return control.handle(controlContextOf(host, record, signal), method, { ...params });
+  }
+  const ready = await scopedControl(host, record.plugin.id, method);
+  if (!sameIdentity(ready.record.plugin, record.plugin)) {
+    return unavailableControl();
+  }
+  return ready.control.handle(controlContextOf(host, ready.record, signal, ready.scope), method, {
+    ...params,
+  });
+}
+
 /** 固定 wire 方法；插件方法只在自身清单和按归属绑定的运行时注册表中出现。 */
 export async function callPluginControl(
   host: ToposHost,
@@ -227,17 +277,17 @@ export async function callPluginControl(
     assertScopedControlActive(host, ready.record, ready.scope);
     return invokeTracked(host, ready.record, (signal) =>
       ready.control.handle(
-        { ...createPluginPlatformContext(host, ready.scope), signal },
+        controlContextOf(host, ready.record, signal, ready.scope),
         method,
         input,
       ),
     );
   }
   assertControlActive(host, selected.record);
-  const control = selected.control;
-  return invokeTracked(host, selected.record, (signal) =>
+  const { control, record } = selected;
+  return invokeTracked(host, record, (signal) =>
     isPlatformControl(control)
-      ? control.handle({ ...createPluginPlatformContext(host), signal }, method, input)
+      ? control.handle(controlContextOf(host, record, signal), method, input)
       : control.handle(host, method, input),
   );
 }

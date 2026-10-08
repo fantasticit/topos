@@ -18,6 +18,7 @@ import type { PluginDataScopeHandle } from './data-scope.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginCliSessionHost } from './cli-session.js';
 import type { PluginProcessAccess } from './process-supervisor.js';
+import type { PluginPeerAccess } from './peer-access.js';
 
 export type {
   AgentRequest,
@@ -35,6 +36,7 @@ export * from './data-scope.js';
 export * from './run-contribution.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';
+export * from './peer-access.js';
 export * from './process-capability-provider.js';
 export * from './model-binding-access.js';
 export * from './owner-bound-model-tool.js';
@@ -534,6 +536,8 @@ export interface PluginControlContext {
    * 变更类方法应在提交前检查它。
    */
   readonly signal?: AbortSignal | undefined;
+  /** 按调用方 generation 签发的插件间 control 调用端口；宿主不提供时为缺省。 */
+  readonly peers?: PluginPeerAccess | undefined;
 }
 
 export interface PluginControlContribution {

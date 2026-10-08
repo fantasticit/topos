@@ -60,6 +60,13 @@ export {
   pluginInvocationLedgerOf,
 } from './plugin-invocation-ledger.js';
 export {
+  createPluginPeerAccess,
+  PluginPeerCallError,
+  type PluginPeerAccessOptions,
+  type PluginPeerCallErrorCode,
+  type PluginPeerControlInvoker,
+} from './plugin-peer-access.js';
+export {
   capturePluginContributionGenerationSnapshot,
   PluginContributionGenerationDriftError,
   type PluginContributionGenerationSnapshot,
