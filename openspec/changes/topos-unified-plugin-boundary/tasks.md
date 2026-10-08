@@ -895,6 +895,24 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         插件激活后的 `(id, order)` 展开序列（改名前跑出基线、改名后逐项一致），core 新增座次表领域中性
         门禁；plugin-context 去掉对 plugin-memory 的 devDependency，跨插件用例迁入验收包。
   - [ ] 10.7.2 G1 余项 U3 `dataDir`（含 Memory 四处调用与路径逐字节等价回归）：等 B1 合入后另做。
+  - [x] G2 展示与回放原语（分支 `feat/plugin-hardcut-presentation-primitives`，裁决 design §23.8；C7 整片并入作首个 Wire）：
+        U4 工具摘要声明式规格——manifest `presentation.summary {from:'input', fields}`，contract 严格解析、core
+        `ToolUiPresentation.summary` 随回执与 `descriptorDigest` 封存、runtime 逐字段比对，App 转录与 CLI（富渲染与纯文本）
+        共用 core `toolSubjectOf` 从已记录入参计算，回执先到 / 入参先到两种帧序、持久回放与 owner 撤销后回放均有 Wire
+        （Host + CLI 两个组合根，Workflow 真实工具）；前后截图逐字节一致（`assets/ux-g2-tool-summary-*`）。
+        U5 回放条目 `presented`——来源依次为活动 owner 投影（owner 由 runtime 按注册者填写）、命名空间事件封存描述符、
+        `other`，App 诊断页与 trajectory 通用渲染，acceptance 合成插件穿真实 Host `session.replay`。
+        U6 带键描述符——`key` / `absorbsToolCallId`（实时回执增带 `owner`），App 对命名空间帧做键控整张替换、
+        同 owner 吸收工具卡、无描述只记序号；CLI 只按通用描述符打「标题 · 摘要 · 状态」、命名空间无描述帧静默，
+        生产 Wire 为现网 Memory 带描述扩展帧（不再显示为「不认识的事件」），App 键控以两个合成插件穿真实 Host。
+        **未做**：U6 `DisplayItem.mark` 与 U7 `ExtensionActivity`（新可见态，须先出 UX 初稿，协议未开放、封存即拒收）；
+        Memory 改产 `presented`（C2-2，两页措辞取舍须 UX 定，见 §23.8）。
+        变异（均逐字节还原）：U4 descriptorMatches 去 summary 比对红 1、toolSubjectOf 忽略字段选择红 1/3/4（core/App/CLI）、
+        App 入参先到不重算红 4 + Host Wire 红 1、CLI 纯文本忽略规格红 2 + CLI Wire 红 1、CLI 与 App 表重新点名
+        Workflow 各令两道门禁红、contract 丢弃规格红 10；U6 吸收不看 owner 红 2/2（两种方向）+ Host Wire 红 1、键控标识不含
+        owner 红 1、命名空间无描述帧退回提示行红 1、实时回执不带 owner 令 Host Wire 红 1、CLI 只认 `topos.` 前缀红 2、
+        CLI 命名空间无描述帧不静默红 1、图标名豁免放宽/不看图标名各红 1；U5 放过超长描述红 4、owner 缺席不读封存描述符
+        红 2 + Host Wire 红 1、runtime 不覆盖自报 owner 红 1 + Host Wire 红 1。
   - [x] G3 运行期生命周期与跨插件调用（U8/U9/U10，分支 `feat/plugin-hardcut-control-drain`）：
         plugin-runtime `PluginInvocationLedger` 挂 `registry.onDrain`，Host `plugin.call` 与 CLI 插件顶层命令
         经同一账本（排空先 abort 再等结束、不设第二个定时器、排空后 begin 拒绝、迟到兑现报
@@ -926,6 +944,13 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         不注入分区时与现状基线逐像素一致。断连态与键盘焦点由用例覆盖，无截图；减少动态效果为 CSS 降级未截图。
         分区主体前后截图等价仍由 C3c/C4/C6-5 各自提供。
 - [ ] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
+  - [x] C7 Workflow（并入 G2，2026-10-08）：`load/start` 摘要由 owner manifest 声明，App 摘要表两行与 CLI 零消费者的
+        `TOPOS_WORKFLOW` 映射删除；Host/App/CLI/UI 包内的 Workflow 自检与样本名移入
+        `plugin-acceptance/test/package/workflow-platform-ownership.test.ts` 或换中性名，新增五平台整树不点名 Workflow
+        工具名 / 包名 / 环境门闩的门禁；台账行关闭（图标闭集里的 `workflow` 是图标名，门禁只对两份闭集文件豁免）。
+        删包证据：移走 `packages/topos-plugin-workflow` 并从 `distribution/topos-plugin-bundles.json` 删掉其条目后，
+        除 acceptance 外全仓 typecheck 与 build 均通过（随后原样还原）。
+  - [ ] C1 Context。
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
 - [ ] 10.10 C2 Memory（2.5–4 亿）。
@@ -940,6 +965,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 依赖：A1→{A2,A3,A4,B1}；G 依赖 A1、B1；C 各片依赖 G；D1 最后。合计约 49–80 亿（不含 C9）。
 
 ### 已知口子（§10）
+
+- **G2 的 U6 `mark` 与 U7 `activity` 未开放**（G2 引入，待 UX 初稿）：通用条目行的五态记号与活动坞的通用活动条目
+  都是现有卡片上没有的可见态，按规则须先出初稿；C4/C5/C6 迁移时若需要，先在本 change 补 §23.8 的初稿与裁决。
+- **`presented` 与命名空间键控 / 吸收暂无生产写入者**（G2 引入）：平台原语只有 acceptance 合成插件覆盖；首个
+  生产写入者为 C1/C4/C5（封存描述符）与 C4.4（键控），Memory 改产 `presented` 归 C2。
+- **CLI 终端只追加，键控替换与吸收工具卡不适用**（G2 偏差）：每一帧照实打一行，design §23.8 已记。
 
 - **U1 插件事件命名原语暂无生产调用者**（G1 引入）：`pluginEventType` / `parsePluginEventType` /
   `isPluginEventType` 只有用例与验收一致性断言；首个 Wire 是 C 各片把仍在写入的领域事件迁成扩展事件，
