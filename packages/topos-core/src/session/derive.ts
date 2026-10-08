@@ -40,8 +40,6 @@ export interface DeriveOptions {
   readonly upToSeq?: number;
   /** 当前模型请求的受众属性；用于隔离同一会话内的并发快照。 */
   readonly audience?: Readonly<Record<string, string>>;
-  /** 已由调用方验证归属、因而必须有 model/UI 两类持久判定的旧事件标识。 */
-  readonly legacyOwnedEventTypes?: ReadonlySet<string>;
 }
 
 /** 投影过程中的可变草稿。系统提示词单独放，因为它永远排在最前且会被后来者顶替。 */
@@ -199,11 +197,7 @@ export function deriveMessages(
   };
   let throughSeq = 0;
   const visibleRecords = records.filter((record) => record.seq <= limit);
-  const materialized = inspectProjectionMaterialization(
-    sessionId,
-    visibleRecords,
-    options.legacyOwnedEventTypes,
-  );
+  const materialized = inspectProjectionMaterialization(visibleRecords);
 
   for (const record of visibleRecords) {
     if (record.seq > limit) {
@@ -211,9 +205,6 @@ export function deriveMessages(
     }
     throughSeq = record.seq;
     const key = projectionKeyOf(record.value);
-    if (materialized.receiptSeqs.has(record.seq)) {
-      continue;
-    }
     const persistent = materialized.modelByTarget.get(record.seq);
     /*
      * **两种"这一条不进模型历史"，走同一条出口**：
@@ -259,25 +250,12 @@ export function deriveMessages(
 export function maskBoundaryOf(
   records: readonly StoredRecord<SessionEvent>[],
   audience?: Readonly<Record<string, string>>,
-  materialization?: {
-    readonly sessionId: SessionId;
-    readonly legacyOwnedEventTypes?: ReadonlySet<string>;
-  },
 ): number {
   let boundary = 0;
-  const persistent =
-    materialization === undefined
-      ? undefined
-      : inspectProjectionMaterialization(
-          materialization.sessionId,
-          records,
-          materialization.legacyOwnedEventTypes,
-        );
+  // 与 `deriveMessages` 同一份判定来源：扩展事件写入时内联封存的模型判定优先于在线投影器。
+  const persistent = inspectProjectionMaterialization(records);
   for (const record of records) {
-    if (persistent?.receiptSeqs.has(record.seq) === true) {
-      continue;
-    }
-    const decision = persistent?.modelByTarget.get(record.seq);
+    const decision = persistent.modelByTarget.get(record.seq);
     const projection = projectionFor(record.value, decision);
     const options = audience === undefined ? {} : { audience };
     if (projection?.kind === 'replace' && matchesAudience(projection, options)) {

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  MODEL_PROJECTION_RECEIPT_TYPE,
-  UI_PRESENTATION_RECEIPT_TYPE,
-  type ProjectionReceiptV1,
-} from '@/protocol/projection-materialization';
-import {
   ProjectionMaterializationError,
   canonicalSessionEventDigest,
   inspectProjectionMaterialization,
@@ -15,41 +10,10 @@ import type { StoredRecord } from '@/store/types';
 
 const target: ExtensionEvent = {
   type: 'extension',
-  extType: 'fixture.legacy-message',
+  extType: 'fixture.message',
   payload: { text: 'recorded' },
   at: 10,
 };
-
-const COMPAT_DIGEST = `sha256:${'c'.repeat(64)}` as const;
-
-function receipt(
-  kind: 'model-projection' | 'ui-presentation',
-  overrides: Readonly<Record<string, unknown>> = {},
-): ExtensionEvent {
-  const common = {
-    version: 1,
-    sessionId: 'session-1',
-    targetSeq: 1,
-    targetEventDigest: canonicalSessionEventDigest(target),
-    projectorVersion: '1.0.0',
-    compatDigest: COMPAT_DIGEST,
-  } as const;
-  const value: ProjectionReceiptV1 =
-    kind === 'model-projection'
-      ? {
-          ...common,
-          type: MODEL_PROJECTION_RECEIPT_TYPE,
-          receiptKind: kind,
-          projection: { version: 1, kind: 'none' },
-        }
-      : {
-          ...common,
-          type: UI_PRESENTATION_RECEIPT_TYPE,
-          receiptKind: kind,
-          presentation: { version: 1, kind: 'none' },
-        };
-  return { type: 'extension', extType: value.type, payload: { ...value, ...overrides } };
-}
 
 function records(...events: readonly SessionEvent[]): readonly StoredRecord<SessionEvent>[] {
   return events.map((value, index) => ({ seq: index + 1, value }));
@@ -74,57 +38,38 @@ describe('持久投影索引', () => {
     );
   });
 
-  it('同 identity 的完全相同 receipt 可幂等重复，任一 canonical byte 改变都冲突', () => {
-    expect(
-      inspectProjectionMaterialization(
-        'session-1',
-        records(target, receipt('model-projection'), receipt('model-projection')),
-      ).receiptSeqs,
-    ).toEqual(new Set([2, 3]));
+  it('扩展事件内联封存的模型与展示判定按自身序号建索引', () => {
+    const inline: ExtensionEvent = {
+      ...target,
+      modelProjection: { version: 1, kind: 'none' },
+      uiPresentation: { version: 1, kind: 'none' },
+    };
+
+    const index = inspectProjectionMaterialization(records(target, inline));
+
+    expect([...index.modelByTarget.keys()]).toEqual([2]);
+    expect([...index.uiByTarget.keys()]).toEqual([2]);
+  });
+
+  it('内联判定结构无效即 fail-closed，不退回在线投影器', () => {
+    const malformed = { ...target, modelProjection: { version: 1, kind: 'future' } };
 
     expect(
-      errorCode(() =>
-        inspectProjectionMaterialization(
-          'session-1',
-          records(
-            target,
-            receipt('model-projection'),
-            receipt('model-projection', { projectorVersion: '2.0.0' }),
-          ),
-        ),
-      ),
+      errorCode(() => inspectProjectionMaterialization(records(malformed as ExtensionEvent))),
     ).toBe('PROJECTION_MATERIALIZATION_CONFLICT');
   });
 
-  it('session、target seq、target digest 任一错配均 fail-closed', () => {
-    for (const overrides of [
-      { sessionId: 'other' },
-      { targetSeq: 99 },
-      { targetEventDigest: '0'.repeat(64) },
-    ]) {
-      expect(
-        errorCode(() =>
-          inspectProjectionMaterialization(
-            'session-1',
-            records(target, receipt('model-projection', overrides)),
-          ),
-        ),
-      ).toBe('PROJECTION_MATERIALIZATION_CONFLICT');
-    }
-  });
+  /** v1 的历史投影回执随协议断代删除：同名扩展事件只是普通事实，不再被解释成判定。 */
+  it('v1 投影回执的事件名不再有特殊含义', () => {
+    const formerReceipt: ExtensionEvent = {
+      type: 'extension',
+      extType: 'topos.projection.model-materialized',
+      payload: { targetSeq: 1, projection: { version: 1, kind: 'none' } },
+    };
 
-  it('verified claim 缺任一类 receipt 是 pending，未知未声明事件不猜 owner', () => {
-    expect(
-      errorCode(() =>
-        inspectProjectionMaterialization(
-          'session-1',
-          records(target, receipt('model-projection')),
-          new Set([target.extType]),
-        ),
-      ),
-    ).toBe('PROJECTION_PENDING');
-    expect(() =>
-      inspectProjectionMaterialization('session-1', records(target), new Set()),
-    ).not.toThrow();
+    const index = inspectProjectionMaterialization(records(target, formerReceipt));
+
+    expect(index.modelByTarget.size).toBe(0);
+    expect(index).not.toHaveProperty('receiptSeqs');
   });
 });

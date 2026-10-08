@@ -13,7 +13,6 @@ describe('记忆插件入口', () => {
       ['tool', 'memory_remove'],
       ['prompt', 'memory'],
       ['event', 'topos.memory.context'],
-      ['event', 'memory.injected'],
       ['interceptor', 'memory-injection'],
       ['interceptor', 'memory-organizer'],
       ['run', 'memory-model-context'],
@@ -46,13 +45,5 @@ describe('记忆插件入口', () => {
       extType: 'topos.memory.context',
       extensionPayload: { records: [{ text: '只暴露正文' }], degraded: false },
     });
-    const legacy = register.mock.calls.find(
-      (call) => call[0] === 'event' && call[1] === 'memory.injected',
-    )?.[2] as {
-      replayEntry(value: unknown): unknown;
-    };
-    expect(legacy.replayEntry({ scope: 'workspace', text: '旧记忆', source: 'MEMORY.md' })).toEqual(
-      { kind: 'memory', scope: 'workspace', text: '旧记忆', source: 'MEMORY.md' },
-    );
   });
 });

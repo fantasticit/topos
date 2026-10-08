@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  MODEL_PROJECTION_RECEIPT_TYPE,
-  UI_PRESENTATION_RECEIPT_TYPE,
-  modelProjectionOf,
-  projectionReceiptOf,
-  uiPresentationOf,
-} from '@/protocol/projection-materialization';
+import { modelProjectionOf, uiPresentationOf } from '@/protocol/projection-materialization';
 
 describe('持久投影协议', () => {
   it('闭合解析四种模型操作与明确 none，并忽略同主版本的未知次要字段', () => {
@@ -68,45 +62,6 @@ describe('持久投影协议', () => {
         kind: 'descriptor',
         descriptor: { title: '未知字段', executable: true },
       }),
-    ).toBeUndefined();
-  });
-
-  it('两类 receipt 使用同一身份字段，且拒绝原型链伪造', () => {
-    const identity = {
-      version: 1,
-      sessionId: 'session-1',
-      targetSeq: 4,
-      targetEventDigest: 'e'.repeat(64),
-      projectorVersion: '1.0.0',
-      compatDigest: `sha256:${'c'.repeat(64)}`,
-    } as const;
-    expect(
-      projectionReceiptOf({
-        ...identity,
-        type: MODEL_PROJECTION_RECEIPT_TYPE,
-        receiptKind: 'model-projection',
-        projection: { version: 1, kind: 'none' },
-      })?.receiptKind,
-    ).toBe('model-projection');
-    expect(
-      projectionReceiptOf({
-        ...identity,
-        type: UI_PRESENTATION_RECEIPT_TYPE,
-        receiptKind: 'ui-presentation',
-        presentation: { version: 1, kind: 'none' },
-      })?.receiptKind,
-    ).toBe('ui-presentation');
-    expect(
-      projectionReceiptOf({
-        ...identity,
-        compatDigest: 'c'.repeat(64),
-        type: MODEL_PROJECTION_RECEIPT_TYPE,
-        receiptKind: 'model-projection',
-        projection: { version: 1, kind: 'none' },
-      }),
-    ).toBeUndefined();
-    expect(
-      projectionReceiptOf(Object.create({ ...identity, type: MODEL_PROJECTION_RECEIPT_TYPE })),
     ).toBeUndefined();
   });
 });

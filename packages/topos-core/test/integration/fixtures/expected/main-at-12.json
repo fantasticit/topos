@@ -44,7 +44,7 @@
     },
     {
       "role": "user",
-      "sourceType": "memory.injected",
+      "sourceType": "fixture.memory-note",
       "seq": 8,
       "content": [{ "kind": "text", "text": "已知事实：上一次统计得到 42 条。" }]
     },

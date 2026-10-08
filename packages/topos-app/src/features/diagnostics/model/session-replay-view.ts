@@ -31,14 +31,6 @@ import type {
 import { segmentsOf, serializeMention } from '../../../shared/lib/mention.js';
 import { adviceOf, type FailureAdvice } from './run-inspect-view.js';
 
-/**
- * 记忆的作用域四档。
- *
- * 类型从 `ReplayEntry` 里挖出来而不是另 import 一个 `MemoryScope`：
- * `@topos/core/observability` 没转出它，而界面这一层只许走这个子路径入口。
- * 挖出来的好处还在于它**永远跟着回放条目的定义走**，不会各自漂移。
- */
-type MemoryScope = Extract<ReplayEntry, { kind: 'memory' }>['scope'];
 type SubagentStatus = Extract<ReplayEntry, { kind: 'subagent-report' }>['status'];
 type NoticeLevel = Extract<ReplayEntry, { kind: 'notice' }>['level'];
 type ToolOutcome = NonNullable<ReplayToolCall['outcome']>;
@@ -50,7 +42,6 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   'session-forked': '会话派生',
   'system-prompt': '系统提示词',
   'run-tools': '工具清单',
-  memory: '旧版记忆记录',
   work: '任务清单',
   user: '用户',
   assistant: '助手',
@@ -63,13 +54,6 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   notice: '提示',
   'orphan-tool-result': '无归属的工具结果',
   other: '其他记录',
-};
-
-export const MEMORY_SCOPE_LABELS: Readonly<Record<MemoryScope, string>> = {
-  run: '本次运行',
-  session: '本条会话',
-  workspace: '工作区',
-  user: '用户',
 };
 
 export const SUBAGENT_STATUS_LABELS: Readonly<Record<SubagentStatus, string>> = {
@@ -150,8 +134,6 @@ export interface ReplayEntryView {
   readonly detail: string;
   /** 挂在这条助手消息下面的工具调用。别的档一律是空数组。 */
   readonly toolCalls: readonly ReplayToolCall[];
-  /** 旧 `memory.injected` 只保留审计展示，不再影响新请求的模型上下文。 */
-  readonly contextEffect?: 'historical-only' | undefined;
   readonly at?: number;
 }
 
@@ -208,14 +190,6 @@ function systemPromptDetail(entry: Extract<ReplayEntry, { kind: 'system-prompt' 
 
 function runToolsDetail(entry: Extract<ReplayEntry, { kind: 'run-tools' }>): string {
   return `本轮启用 ${counted(entry.tools.length)} 个工具`;
-}
-
-function memoryDetail(entry: Extract<ReplayEntry, { kind: 'memory' }>): string {
-  return joined(
-    '仅供历史核对，不会用于新的回复',
-    MEMORY_SCOPE_LABELS[entry.scope],
-    clamp(entry.text),
-  );
 }
 
 function workDetail(entry: Extract<ReplayEntry, { kind: 'work' }>): string {
@@ -358,7 +332,6 @@ export function replayEntryViewOf(entry: ReplayEntry): ReplayEntryView {
         : REPLAY_ENTRY_LABELS[entry.kind],
     detail: detailOf(entry),
     toolCalls: entry.kind === 'assistant' ? entry.toolCalls : [],
-    ...(entry.kind === 'memory' ? { contextEffect: 'historical-only' as const } : {}),
     ...(entry.at === undefined ? {} : { at: entry.at }),
   };
 }
@@ -373,8 +346,6 @@ function detailOf(entry: ReplayEntry): string {
       return systemPromptDetail(entry);
     case 'run-tools':
       return runToolsDetail(entry);
-    case 'memory':
-      return memoryDetail(entry);
     case 'work':
       return workDetail(entry);
     case 'user':
@@ -522,7 +493,7 @@ export interface ReplayBodyView {
  * 报的正是下一条：「诊断里无法看记忆压缩的详情」——摘要在列表里只剩开头那 96 字，
  * 而它恰恰是这一页上最需要读全的东西。
  */
-const BODY_KINDS = ['system-prompt', 'compaction-summary', 'memory', 'subagent-report'] as const;
+const BODY_KINDS = ['system-prompt', 'compaction-summary', 'subagent-report'] as const;
 
 type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
 type MemoryContextEntry = Extract<ReplayEntry, { kind: 'other' }> & {

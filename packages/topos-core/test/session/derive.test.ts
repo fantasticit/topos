@@ -4,7 +4,7 @@
  * ## 为什么这里的样本换成了扩展事件
  *
  * `replace` 这一支在 core 里**一个生产者都没有**——唯一发它的是压缩摘要，而那条
- * 投影规则随 `@topos/plugin-context` 搬走了。旧 `memory.injected` 已不再模型可见；可 `replace`
+ * 投影规则随 `@topos/plugin-context` 搬走了。可 `replace`
  * 的**语义**（摘要站在被它顶掉的那段前缀的位置上，而不是按序号追加到末尾）是
  * `derive.ts` 自己的东西，不是任何能力块的，因此必须在 core 里被测到。
  *

@@ -10,12 +10,7 @@
  * 因此这一层里**没有一个字是给人看的文案**：所有失败都以码计数，措辞留给消费者。
  */
 import type { RunStatus } from '../protocol/events.js';
-import type {
-  MemoryScope,
-  RunToolDefinition,
-  SessionEvent,
-  SessionEventType,
-} from '../session/types.js';
+import type { RunToolDefinition, SessionEvent, SessionEventType } from '../session/types.js';
 import type { StoredRecord } from '../store/types.js';
 import type { ToolErrorCode } from '../tools/types.js';
 
@@ -337,7 +332,6 @@ export const REPLAY_ENTRY_KINDS = [
   'system-prompt',
   /** 首个模型请求前冻结的本轮工具清单。 */
   'run-tools',
-  'memory',
   'work',
   'user',
   'assistant',
@@ -435,12 +429,6 @@ export type ReplayEntry =
   | (ReplayEntryBase & {
       readonly kind: 'run-tools';
       readonly tools: readonly RunToolDefinition[];
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'memory';
-      readonly scope: MemoryScope;
-      readonly text: string;
-      readonly source?: string;
     })
   | (ReplayEntryBase & {
       readonly kind: 'work';

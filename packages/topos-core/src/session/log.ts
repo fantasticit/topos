@@ -202,7 +202,7 @@ class DefaultSessionLog implements SessionLog {
 
   private assertProjectionReceipts(records: readonly StoredRecord<SessionEvent>[]): void {
     try {
-      inspectProjectionMaterialization(this.sessionId, records);
+      inspectProjectionMaterialization(records);
     } catch (error) {
       if (!(error instanceof ProjectionMaterializationError)) {
         throw error;
@@ -501,9 +501,7 @@ export async function forkSession(input: ForkSessionInput): Promise<SessionLog> 
   let rebased: readonly SessionEvent[];
   try {
     assertForkPresentationBoundary(parentRecords, atSeq);
-    rebased = rebaseForkRecords(seed, FIRST_FORK_SEED_SEQ, {
-      childSessionId: input.sessionId,
-    });
+    rebased = rebaseForkRecords(seed, FIRST_FORK_SEED_SEQ);
   } catch (error) {
     if (!(error instanceof ForkRebaseError)) {
       throw error;

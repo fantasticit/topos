@@ -239,7 +239,6 @@ export type {
   InvariantReport,
   InvariantViolation,
   InvariantViolationCode,
-  MemoryInjectedEvent,
   MemoryScope,
   MessageAttachment,
   MessageOrigin,

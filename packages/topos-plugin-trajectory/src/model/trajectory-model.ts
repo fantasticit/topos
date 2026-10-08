@@ -175,7 +175,6 @@ type ContextEntry = Extract<
   ReplayEntry,
   {
     kind:
-      | 'memory'
       | 'work'
       | 'compaction-summary'
       | 'session-started'
@@ -212,8 +211,6 @@ function contextEntryRecord(
         approvalDecisionSummary(entry.decision),
         entry,
       );
-    case 'memory':
-      return contextRecord(common, entry.kind, '记忆', entry.text, entry);
     case 'work':
       return contextRecord(common, entry.kind, '工作上下文', entry.text, entry);
     case 'compaction-summary':

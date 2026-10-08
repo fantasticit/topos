@@ -166,7 +166,7 @@ describe('session/types 模型可见事件的登记', () => {
    *
    * `MODEL_VISIBLE_EVENT_TYPES` 现在取自 `CORE_MODEL_VISIBLE_KEYS`——core 注册完
    * 自己的规则之后立刻定下的那一份。`compaction.summary` 等封闭事件的投影规则
-   * 跟着实现搬去了插件；旧 `memory.injected` 则已降为只读记账事件，所以都不在快照里。
+   * 跟着实现搬去了插件，所以都不在快照里（旧 `memory.injected` 已随 v1 断代删除）。
    *
    * 「联合里每一支全仓都有人实现」这条跨包不变量由
    * `test/session/model-visible.test.ts` 那条静态扫描守着，不在这里重复一遍。

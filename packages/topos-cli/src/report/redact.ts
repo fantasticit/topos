@@ -305,7 +305,6 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
       list: { locator: 'scalar', mediaType: 'scalar', bytes: 'scalar', name: 'text' },
     },
   }),
-  'memory.injected': eventMap({ scope: 'scalar', text: 'text', source: 'scalar' }),
   'work.injected': eventMap({ text: 'text', workIds: 'scalar-list' }),
   /*
    * 一次运行怎么收的场、烧了多少（协议次版本 14）。

@@ -264,7 +264,7 @@ describe('session.replay', () => {
     }
   });
 
-  it('Work 的冻结 v1 回放在空 catalog、owner 活动与撤销后保持 canonical', async () => {
+  it('Work 回放只在 owner 活动时按 owner 解释，空 catalog 与撤销后降为通用条目', async () => {
     const workPlugins = await startOfficialPluginRuntimeFixture(new Set(['@topos/plugin-work']));
     const events = [
       { type: 'run.model', runId: 'r1', model: 'demo' },
@@ -278,12 +278,7 @@ describe('session.replay', () => {
           await writeSession(host, 'w1', 'work-empty', events);
           const empty = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-empty' }));
           expect(empty.replay.runs[0]?.entries).toEqual([
-            {
-              kind: 'work',
-              seq: 2,
-              text: '当前工作项',
-              workIds: ['work-1', 'work-2'],
-            },
+            { kind: 'other', seq: 2, eventType: 'work.injected' },
           ]);
         },
         { pluginCatalog: [] },
@@ -306,7 +301,9 @@ describe('session.replay', () => {
 
           await workPlugins.host.revoke();
           const revoked = resultOf<ReplayResult>(await replay(host, { sessionId: 'work-replay' }));
-          expect(revoked.replay.runs[0]?.entries).toEqual(active.replay.runs[0]?.entries);
+          expect(revoked.replay.runs[0]?.entries).toEqual([
+            { kind: 'other', seq: 2, eventType: 'work.injected' },
+          ]);
         },
         {
           pluginCatalog: workPlugins.host.catalog,
