@@ -1,6 +1,6 @@
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
-import type { ExternalTask } from '@topos/plugin-external-agent';
+import type { ExternalTask } from '../task-types.js';
 
 /**
  * 一条候选路径**是怎么来的**。

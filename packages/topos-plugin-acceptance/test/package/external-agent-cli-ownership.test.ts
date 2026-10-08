@@ -10,24 +10,13 @@ const sourceRoot = path.join(cliRoot, 'src');
 const externalDomainToken =
   /@topos\/plugin-external-agent|external[_-]agent|ExternalAgent|externalAgent|closeCliExternalRuntime|createCliExternalRuntime|createStandaloneExternalRuntime|ExternalToolsOptions/u;
 const externalDomainTokens = new RegExp(externalDomainToken.source, 'gu');
-const allowedDomainReferences = ['commands/replay.ts:@topos/plugin-external-agent'].sort();
-const allowedOwnerImports = [
-  'commands/replay.ts -> @topos/plugin-external-agent#projectConversationTextReplay',
-].sort();
-const retainedExports = new Map<string, readonly string[]>([
-  ['commands/replay.ts', ['ReplayDeps', 'replayCommand', 'replayEvents', 'replayViewEvents']],
-]);
-const allowedReachableEdges = [
-  'commands/dispatch.ts -> commands/replay.ts',
-  'commands/index.ts -> commands/replay.ts',
-].sort();
+// C8：重放改为读写入期封存的展示判定，CLI 不再保留任何 owner 投影器边界。
+const allowedDomainReferences: readonly string[] = [];
+const allowedOwnerImports: readonly string[] = [];
+const retainedExports = new Map<string, readonly string[]>();
+const allowedReachableEdges: readonly string[] = [];
 const ordinaryEntryPoints = ['cli.ts', 'index.ts'] as const;
-const allowedReachablePaths = [
-  'cli.ts -> commands/dispatch.ts -> commands/replay.ts',
-  'index.ts -> cli.ts -> commands/dispatch.ts -> commands/replay.ts',
-  'index.ts -> commands/index.ts -> commands/replay.ts',
-  'index.ts -> commands/index.ts -> commands/dispatch.ts -> commands/replay.ts',
-].sort();
+const allowedReachablePaths: readonly string[] = [];
 
 function sourceFilesIn(root: string): readonly string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
@@ -279,7 +268,7 @@ function reachableBoundaryPaths(): readonly string[] {
 }
 
 describe('External Agent 普通 CLI 运行只消费通用 catalog 协议', () => {
-  it('领域 import 只保留 replay 尚未迁出的精确符号', () => {
+  it('CLI 源码零 owner import（重放不再借插件投影器）', () => {
     const found = sourceFilesIn(sourceRoot).flatMap(ownerImportEdges).sort();
 
     expect(found).toEqual(allowedOwnerImports);

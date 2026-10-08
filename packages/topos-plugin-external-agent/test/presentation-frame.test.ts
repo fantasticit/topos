@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentEvent } from '@topos/core/protocol';
-import { externalReplayFrame, presentationRunId } from '@/presentation-frame.js';
+import { presentationRunId } from '@/presentation-frame.js';
 
 /**
  * 运行标识决定「这一帧属于哪一轮回复」。判错了，文件卡片与正文会落到另一条回复下面，
@@ -41,29 +41,5 @@ describe('回放帧的运行标识', () => {
     expect(
       presentationRunId({ type: '$unknown', unknownType: 'x', payload: null } as AgentEvent),
     ).toBe(undefined);
-  });
-});
-
-describe('回放帧包装', () => {
-  it('带轮次时包成回放帧并原样携带被包的事件', () => {
-    const inner: AgentEvent = { type: 'message.end', messageId: 'm1', channel: 'answer' };
-
-    const framed = externalReplayFrame(inner, 'instruction-2');
-
-    expect(framed).toEqual({
-      type: '$unknown',
-      unknownType: 'topos.external-agent.replay-frame',
-      payload: {
-        type: 'topos.external-agent.replay-frame',
-        event: inner,
-        runId: 'instruction-2',
-      },
-    });
-  });
-
-  it('没有轮次时原样放行，不产生一个 runId 为空的壳', () => {
-    const inner: AgentEvent = { type: 'message.end', messageId: 'm1', channel: 'answer' };
-
-    expect(externalReplayFrame(inner)).toBe(inner);
   });
 });

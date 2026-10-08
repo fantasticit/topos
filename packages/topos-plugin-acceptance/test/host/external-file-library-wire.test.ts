@@ -8,8 +8,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 import type { ServerFrame } from '@topos/core/protocol';
-import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import { restoreExternalFileVersions, type ExternalTask } from '@topos/plugin-external-agent';
+import {
+  createNodeProcessSupervisor,
+  EXTERNAL_FILE_NOTICE_CODE,
+  publishExternalFile,
+} from '@topos/plugin-external-agent/node';
+import {
+  EXTERNAL_PRESENTATION_EVENT,
+  EXTERNAL_RESULT_EVENT,
+  restoreExternalFileVersions,
+  type ExternalTask,
+} from '@topos/plugin-external-agent';
 import type { AgentEvent } from '@topos/core/protocol';
 import {
   ARTIFACT_PUBLISHED_EVENT,
@@ -19,11 +28,9 @@ import {
 import { ToposHost } from '@host-test/test-host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
-import { publishExternalFile } from '@/external-output-files.js';
 import { mixedSupervisor } from '@host-test/external-conversation-fixture.js';
 import { pollExternal } from '@host-test/external-poll.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
-import { EXTERNAL_FILE_NOTICE_CODE } from '@/external-file-notice.js';
 import workPlugin from '@test-plugin/work';
 import { externalAgentPlugin } from '@topos/plugin-external-agent';
 
@@ -95,9 +102,7 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     expect(JSON.stringify(replay)).toContain(ARTIFACT_PUBLISHED_EVENT);
     const result = (
       await (await externalRuntimeFor(host).openSession('workspace', 'parent')).log.records()
-    ).find(
-      ({ value }) => value.type === 'extension' && value.extType === 'topos.external-agent.result',
-    )!;
+    ).find(({ value }) => value.type === 'extension' && value.extType === EXTERNAL_RESULT_EVENT)!;
     expect(result.value).toMatchObject({ payload: { presentationRecorded: true } });
   } finally {
     release();
@@ -187,11 +192,14 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
     const recordVersions = async (_task: ExternalTask, events: readonly AgentEvent[]) => {
       persisted.push(...events);
       await owner.log.append(
+        // 与平台呈现端口落盘的形状一致：一帧一条、封存 agent-events。
         events.map((event) => ({
           type: 'extension' as const,
-          extType: 'topos.external-agent.frame',
+          extType: EXTERNAL_PRESENTATION_EVENT,
           at: Date.now(),
-          payload: { event, taskId: task.id },
+          payload: { taskId: task.id },
+          modelProjection: { version: 1 as const, kind: 'none' as const },
+          uiPresentation: { version: 1 as const, kind: 'agent-events' as const, events: [event] },
         })),
       );
     };

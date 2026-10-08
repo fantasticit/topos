@@ -17,7 +17,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openSessionLog, toolPresentationReceiptPayload } from '@topos/core';
 import type { SessionEvent, StoredRecord } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
-import { EXTERNAL_RESULT_EVENT } from '@topos/plugin-external-agent';
 
 import { runCli } from '@/cli.js';
 import { ENV_KEYS, readConfig } from '@/commands/config.js';
@@ -456,25 +455,46 @@ describe('历史里的子代理报告', () => {
     }
   }
 
-  it('当前对话的外部回复经真实 CLI 重放输出完整持久正文', async () => {
+  it('插件封存的展示经真实 CLI 重放：取标准等价呈现输出完整持久正文', async () => {
     const env = home().env();
     await runCli(['ws', 'new', 'default'], capture().io, { env });
-    const displayText = '**Agent A**\n\nEXTERNAL_REPLY_482';
-    await append(env, 'external-parent', {
+    const displayText = '**Agent A**\n\nPORTABLE_REPLY_482';
+    await append(env, 'sealed-parent', {
       type: 'extension',
-      extType: EXTERNAL_RESULT_EVENT,
-      payload: {
-        delivery: 'conversation',
-        agentName: 'Agent A',
-        bodyText: 'EXTERNAL_REPLY_482',
-        displayText,
-        text: 'MODEL_WRAPPER',
+      extType: 'plugin.p_Zml4dHVyZQ.result',
+      payload: { text: 'MODEL_WRAPPER' },
+      modelProjection: {
+        version: 1,
+        kind: 'operation',
+        operation: {
+          kind: 'message',
+          role: 'user',
+          content: [{ kind: 'text', text: 'MODEL_WRAPPER' }],
+        },
+      },
+      uiPresentation: {
+        version: 1,
+        kind: 'agent-events',
+        events: [
+          {
+            type: '$unknown',
+            unknownType: 'plugin.p_Zml4dHVyZQ.private',
+            payload: { text: 'PRIVATE_FRAME' },
+          },
+        ],
+        runId: 'turn-1',
+        portable: [
+          { type: 'message.delta', messageId: 'm', channel: 'answer', text: displayText },
+          { type: 'message.end', messageId: 'm', channel: 'answer' },
+        ],
       },
     });
     const shell = capture();
-    expect(await replayCommand('external-parent', { io: shell.io, env })).toBe(EXIT_CODES.OK);
+    expect(await replayCommand('sealed-parent', { io: shell.io, env })).toBe(EXIT_CODES.OK);
+    // 终端取封存的标准等价呈现：插件私有帧与模型包裹文本都不出现。
     expect(shell.out.join('\n')).toContain(displayText);
     expect(shell.out.join('\n')).not.toContain('MODEL_WRAPPER');
+    expect(shell.out.join('\n')).not.toContain('PRIVATE_FRAME');
   });
 
   it('报告正文进重放的输出——补这条分支之前它整段消失', async () => {

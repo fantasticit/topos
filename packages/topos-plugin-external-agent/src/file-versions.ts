@@ -3,9 +3,7 @@ import type { AgentEvent } from '@topos/core/protocol';
 
 import type { ExternalFileLibrary } from './file-library.js';
 import type { ExternalTask } from './task-types.js';
-
-/** 本插件把展示帧落进会话日志时用的扩展事件类型。 */
-const FRAME_EVENT = 'topos.external-agent.frame';
+import { externalPresentedFrames } from './session-events.js';
 
 /**
  * 恢复期补齐版本链：资料库里本插件产出过、而这条会话日志里还没记过的取代帧。
@@ -18,11 +16,7 @@ export async function restoreExternalFileVersions(
   files: ExternalFileLibrary,
 ): Promise<void> {
   const owner = await openSession(task.workspaceId, task.ownerSessionId);
-  const recorded = (await owner.log.records()).flatMap(({ value }) =>
-    value.type === 'extension' && value.extType === FRAME_EVENT
-      ? [value.payload.event as AgentEvent]
-      : [],
-  );
+  const recorded = externalPresentedFrames(await owner.log.records()).map(({ event }) => event);
   const frames = await files.restoreVersions({
     workspaceId: task.workspaceId,
     sessionId: task.ownerSessionId,

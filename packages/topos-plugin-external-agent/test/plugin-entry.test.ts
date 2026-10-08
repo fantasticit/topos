@@ -1,3 +1,4 @@
+import { EXTERNAL_MESSAGE_EVENT, EXTERNAL_RESULT_EVENT } from '@/session-events.js';
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -16,8 +17,8 @@ describe('外部 Agent 插件入口', () => {
       ['tool', 'external_agent_wait'],
       ['tool', 'external_agent_cancel'],
       ['prompt', 'external-agent'],
-      ['event', 'topos.external-agent.message'],
-      ['event', 'topos.external-agent.result'],
+      ['event', EXTERNAL_MESSAGE_EVENT],
+      ['event', EXTERNAL_RESULT_EVENT],
       ['interceptor', 'topos.external-agent'],
       ['input-transform', 'external-agent-mention'],
       ['lifecycle', 'external-runtime'],
@@ -47,14 +48,15 @@ describe('外部 Agent 插件入口', () => {
       ['cli-command', 'external-agent'],
     ]);
 
-    for (const eventType of ['topos.external-agent.message', 'topos.external-agent.result']) {
+    for (const eventType of [EXTERNAL_MESSAGE_EVENT, EXTERNAL_RESULT_EVENT]) {
       const descriptor = register.mock.calls.find(
         (call) => call[0] === 'event' && call[1] === eventType,
       )?.[2] as {
-        project(value: unknown): unknown;
+        project?: unknown;
         replayEntry(value: unknown): unknown;
       };
-      expect(descriptor.project).toBeTypeOf('function');
+      // 模型判定在写入时封存，事件贡献不再携带在线模型投影器。
+      expect(descriptor.project).toBeUndefined();
       expect(
         descriptor.replayEntry({
           type: 'extension',

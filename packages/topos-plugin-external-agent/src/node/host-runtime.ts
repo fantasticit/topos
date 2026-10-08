@@ -63,9 +63,19 @@ export interface ExternalOwnedRuntimeOptions extends ServicePorts {
   readonly openWorkspace: (workspaceId: string) => Promise<WorkspaceContext>;
   readonly abortConversations: () => void | Promise<void>;
   readonly recoveryFailed: (taskId: string, error: unknown) => void;
-  readonly presentationRecovery: ExternalPresentationRecoveryPort;
+  /** 会话呈现由本插件经平台呈现端口自建（`session-presentation.ts`）；缺席即不恢复过程帧。 */
+  readonly presentationRecovery?: ExternalPresentationRecoveryPort | undefined;
   readonly createConversationChild: (request: ConversationCommand) => Promise<string>;
 }
+
+/**
+ * 组合根交来的那一半：会话与工作区打开、授权、审计、状态推送等宿主 I/O。呈现相关的
+ * 端口（过程帧、结论回显、恢复）由本插件经平台呈现端口自建，不再由宿主实现。
+ */
+export type ExternalRuntimeHostOptions = Omit<
+  ExternalOwnedRuntimeOptions,
+  'publishedMessage' | 'observeExecution' | 'resultReady' | 'presentationRecovery'
+>;
 
 function externalProfileQueries(
   options: ExternalOwnedRuntimeOptions,
@@ -129,10 +139,13 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     audit: options.audit,
   });
   const profiles = async () => (await readExternalConfig(options.context.docs)).profiles;
+  const presentationRecovery = options.presentationRecovery;
   const recovery = createExternalRecovery(() =>
-    recoverExternalPresentation(service.manager, options.presentationRecovery, (task, error) =>
-      options.recoveryFailed(task.id, error),
-    ),
+    presentationRecovery === undefined
+      ? service.manager.recover()
+      : recoverExternalPresentation(service.manager, presentationRecovery, (task, error) =>
+          options.recoveryFailed(task.id, error),
+        ),
   );
   const queries = externalProfileQueries(options, supervisor, environment);
   let quiescing: Promise<void> | undefined;

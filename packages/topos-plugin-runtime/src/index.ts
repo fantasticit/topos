@@ -21,7 +21,10 @@ export {
   type PluginUserScope,
   type PluginWorkspaceScope,
 } from './data-scopes.js';
-export type { PluginDataScopeRuntimeOptions } from './data-scope-peers.js';
+export {
+  PluginPresentationUnavailableError,
+  type PluginDataScopeRuntimeOptions,
+} from './data-scope-peers.js';
 export {
   requiredPluginDependencyClosure,
   resolvePluginGraph,

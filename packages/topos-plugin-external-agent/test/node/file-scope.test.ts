@@ -1,16 +1,12 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import {
-  ExternalFileLibraryUnavailableError,
-  type ExternalTask,
-} from '@topos/plugin-external-agent';
-import { memoryFileLibrary } from './external-file-library-fixture.js';
-import { ToposHost } from '@test/test-host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
-import { publishExternalFile } from '@/external-output-files.js';
-import { ExternalFileOutOfScopeError, externalFileNoticeOf } from '@/external-file-notice.js';
+import { ExternalFileLibraryUnavailableError } from '@/file-library.js';
+import type { ExternalTask } from '@/task-types.js';
+import { publishExternalFile } from '@/node/output-files.js';
+import { ExternalFileOutOfScopeError, externalFileNoticeOf } from '@/node/file-notice.js';
+import { memoryFileLibrary } from './file-library-fixture.js';
+import { ownerSessionFixture } from './owner-session-fixture.js';
 
 /**
  * 授权目录之外的改动**回显不回来**，是这一组用例守的那件事。
@@ -20,22 +16,7 @@ import { ExternalFileOutOfScopeError, externalFileNoticeOf } from '@/external-fi
  * `directory` 两格加上 `access.extraDirs` / `access.level` 共同决定。
  */
 async function fixture(name: string) {
-  const home = await mkdtemp(path.join(os.tmpdir(), `topos-${name}-`));
-  const host = new ToposHost({ home, homedir: home });
-  await host.createWorkspace('workspace');
-  const owner = await externalRuntimeFor(host).openSession('workspace', 'parent');
-  const files = memoryFileLibrary();
-  return {
-    home,
-    owner,
-    files,
-    root: owner.workspace.scope.root,
-    async close() {
-      await host.closePluginDataScopes();
-      host.dispose();
-      await rm(home, { recursive: true, force: true });
-    },
-  };
+  return { ...(await ownerSessionFixture(name)), files: memoryFileLibrary() };
 }
 
 function taskOf(

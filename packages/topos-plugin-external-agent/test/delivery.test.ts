@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { fabricatedStrings } from '@topos/core/extension';
-import { projectExternalResult } from '@/delivery.js';
+import { fabricatedStrings, type ExtensionEvent } from '@topos/core/extension';
+import { externalModelProjection } from '@/session-events.js';
 
-describe('外部结果投影', () => {
+describe('外部结果的模型判定', () => {
   it('模型只看到已落盘的完整包裹文本', () => {
-    const event = {
-      type: 'extension' as const,
-      extType: 'topos.external-agent.result',
+    const event: ExtensionEvent = {
+      type: 'extension',
+      extType: 'fixture',
       payload: { text: '外部执行结果：\n已修改文件', taskId: 'task-1' },
     };
-    const projection = projectExternalResult(event);
+    const projection = externalModelProjection(event.payload.text);
     expect(projection).toEqual({
-      kind: 'message',
-      role: 'user',
-      content: [{ kind: 'text', text: event.payload.text }],
+      version: 1,
+      kind: 'operation',
+      operation: {
+        kind: 'message',
+        role: 'user',
+        content: [{ kind: 'text', text: event.payload.text }],
+      },
     });
-    expect(fabricatedStrings(event, projection)).toEqual([]);
+    if (projection.kind === 'operation') {
+      expect(fabricatedStrings(event, projection.operation as never)).toEqual([]);
+    }
   });
 });

@@ -23,7 +23,7 @@ export * from './session-binding.js';
 export * from './service.js';
 export * from './direct.js';
 export * from './conversation.js';
-export * from './conversation-replay.js';
+export * from './session-events.js';
 export * from './conversation-message.js';
 export * from './member-task-runner.js';
 export * from './profile-queries.js';

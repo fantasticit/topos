@@ -1,7 +1,7 @@
 import type { SessionEvent } from '@topos/core';
 import { expect, it } from 'vitest';
 import { conversationPrompt } from '@/conversation-context.js';
-import { EXTERNAL_RESULT_EVENT } from '@/delivery.js';
+import { EXTERNAL_RESULT_EVENT } from '@/session-events.js';
 
 function packet(events: readonly SessionEvent[], input = 'CURRENT_INPUT') {
   const prompt = conversationPrompt(events, input);

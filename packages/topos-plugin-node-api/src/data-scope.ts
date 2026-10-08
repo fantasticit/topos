@@ -1,6 +1,7 @@
 import type { PluginIdentity } from './index.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginPeerAccess } from './peer-access.js';
+import type { PluginSessionPresenter } from './session-presenter.js';
 
 export type PluginDataScopeKind = 'user' | 'workspace' | 'session' | 'run';
 
@@ -34,6 +35,11 @@ export interface PluginScopeContext<K extends PluginDataScopeKind> {
    * `PluginControlContext.peers` 同一判据；组合根未接目标侧执行体时缺省。
    */
   readonly peers?: PluginPeerAccess | undefined;
+  /**
+   * 按本插件确切 generation 签发的会话呈现端口（U18）。组合根没有会话呈现能力时缺省
+   * （例如命令行），插件必须明确降级。
+   */
+  readonly presentation?: PluginSessionPresenter | undefined;
 }
 
 export interface PluginScopeResource {

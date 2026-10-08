@@ -18,7 +18,11 @@ import {
   rollbackScopeResources,
 } from './data-scope-resources.js';
 import { createPluginExtensionSlotAccess } from './extension-slots.js';
-import { scopePeersOf, type PluginDataScopeRuntimeOptions } from './data-scope-peers.js';
+import {
+  scopePeersOf,
+  scopePresentationOf,
+  type PluginDataScopeRuntimeOptions,
+} from './data-scope-peers.js';
 import { pluginsFor } from './data-scope-plugins.js';
 import type { PluginPeerControlInvoker } from './plugin-peer-access.js';
 
@@ -158,6 +162,7 @@ async function openScopeOnce<K extends PluginDataScopeKind>(
           enabledPluginIds: enabled,
         }),
         ...scopePeersOf(registry, coordinator.peerInvoker, record.plugin),
+        ...scopePresentationOf(registry, coordinator.sessionPresenter, record.plugin),
       });
       resources.push(manageScopeResource(record.plugin, resource));
       assertOpeningGenerationsActive(registry, handles);
@@ -194,6 +199,7 @@ class ScopeCoordinator {
   #operations: Promise<void> | undefined;
 
   peerInvoker: PluginPeerControlInvoker | undefined;
+  sessionPresenter: PluginDataScopeRuntimeOptions['sessionPresenter'];
   constructor(readonly registry: PluginContributionRegistry) {
     registry.onActivate((plugin) => this.attachGeneration(plugin));
     registry.onDrain((plugin) => this.drainGeneration(plugin));
@@ -379,6 +385,11 @@ class OpenedScope implements PluginOpenedDataScope {
           platform: platformAccess(this.kind, scoped.handle, this.options.platform),
           slots: this.extensionSlots,
           ...scopePeersOf(this.coordinator.registry, this.coordinator.peerInvoker, record.plugin),
+          ...scopePresentationOf(
+            this.coordinator.registry,
+            this.coordinator.sessionPresenter,
+            record.plugin,
+          ),
         });
         opened.push(manageScopeResource(plugin, resource));
         scoped.handle.assertActive();
@@ -508,6 +519,7 @@ export function createPluginDataScopeRuntime(
 ): PluginDataScopeRuntime {
   const coordinator = new ScopeCoordinator(registry);
   coordinator.peerInvoker = options.peerInvoker;
+  coordinator.sessionPresenter = options.sessionPresenter;
   return Object.freeze({
     async openUser(options: OpenScopeOptions): Promise<PluginUserScope> {
       return userScope(await openScope(coordinator, 'user', options, new Map()));

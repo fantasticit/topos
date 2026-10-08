@@ -1,3 +1,4 @@
+import { EXTERNAL_MESSAGE_EVENT } from '@topos/plugin-external-agent';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
@@ -72,7 +73,7 @@ it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入�
       entries.some(
         ({ value }) =>
           value.type === 'extension' &&
-          value.extType === 'topos.external-agent.message' &&
+          value.extType === EXTERNAL_MESSAGE_EVENT &&
           value.payload.text === 'PUBLIC_RESULT',
       ),
     ).toBe(true);

@@ -22,6 +22,7 @@ describe('Node 侧入口', () => {
 
   it('入口不多带别的东西，避免组合根越过接缝直接拿内部实现', () => {
     expect(Object.keys(entry).sort()).toEqual([
+      'EXTERNAL_FILE_NOTICE_CODE',
       'createExternalCliSession',
       'createExternalOwnedRuntime',
       'createNodeProcessSupervisor',
@@ -29,6 +30,7 @@ describe('Node 侧入口', () => {
       'createStandaloneExternalRuntime',
       'isExternalProcessAlive',
       'openConfiguredMessageBridge',
+      'publishExternalFile',
       'resolveExternalProgram',
     ]);
   });

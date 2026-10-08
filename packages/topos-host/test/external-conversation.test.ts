@@ -1,3 +1,4 @@
+import { EXTERNAL_RESULT_EVENT } from '@topos/plugin-external-agent';
 import { mixedSupervisor, promptBody } from '@test/external-conversation-fixture.js';
 import { mkdtemp, rm, mkdir, realpath, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -395,8 +396,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     expect(
       records.filter(
         (record) =>
-          record.value.type === 'extension' &&
-          record.value.extType === 'topos.external-agent.result',
+          record.value.type === 'extension' && record.value.extType === EXTERNAL_RESULT_EVENT,
       ),
     ).toHaveLength(3);
     const envelopes: unknown[] = [];

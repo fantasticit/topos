@@ -31,7 +31,7 @@ import {
   ExternalFileOutOfScopeError,
   ExternalFileTooLargeError,
   createFileNoticeGate,
-} from '@/external-file-notice.js';
+} from '@/node/file-notice.js';
 
 const OUT_OF_SCOPE = new ExternalFileOutOfScopeError('/elsewhere/SKILL.md');
 /** 错误带的是 realpath 之后的 target，与 `publishExternalFile` 成功时回的 `source` 同值。 */

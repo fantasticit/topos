@@ -1,4 +1,4 @@
-import type { ExternalFileLibrary, ExternalFilePublishInput } from '@topos/plugin-external-agent';
+import type { ExternalFileLibrary, ExternalFilePublishInput } from '@/file-library.js';
 import type { AgentEvent } from '@topos/core/protocol';
 
 /**

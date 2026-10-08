@@ -10,6 +10,7 @@ import type { RunContext } from '@topos/core';
 import type { ToposHost } from './host.js';
 import { externalRuntimePlatformPort } from './external-agent-runtime.js';
 import { invokePeerControl } from './plugin-call-rpc.js';
+import { createPluginSessionPresenter } from './plugin-session-presenter.js';
 
 interface HostScopes {
   readonly user: Promise<PluginUserScope>;
@@ -61,6 +62,7 @@ function scopesFor(host: ToposHost): HostScopes | undefined {
   const runtime = createPluginDataScopeRuntime(host.pluginContributions, {
     peerInvoker: (target, method, params, signal) =>
       invokePeerControl(host, target, method, params, signal),
+    sessionPresenter: (plugin) => createPluginSessionPresenter(host, plugin),
   });
   const made: HostScopes = {
     user: runtime.openUser({

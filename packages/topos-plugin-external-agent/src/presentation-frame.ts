@@ -1,4 +1,4 @@
-import { unknownAgentEvent, type AgentEvent } from '@topos/core/protocol';
+import type { AgentEvent } from '@topos/core/protocol';
 
 /** 标识由本插件以 instructionId:localId 构造，不解析 Provider 的自由文本。 */
 export function presentationRunId(event: AgentEvent): string | undefined {
@@ -12,15 +12,4 @@ export function presentationRunId(event: AgentEvent): string | undefined {
     }
   }
   return undefined;
-}
-
-/** 网络去重仍用 replay 运行标识；呈现单独保留真实轮次，避免文件落到另一条回复。 */
-export function externalReplayFrame(event: AgentEvent, instructionId?: string): AgentEvent {
-  return instructionId === undefined
-    ? event
-    : unknownAgentEvent('topos.external-agent.replay-frame', {
-        type: 'topos.external-agent.replay-frame',
-        event,
-        runId: instructionId,
-      });
 }

@@ -8,6 +8,13 @@ export {
   createStandaloneExternalRuntime,
   type StandaloneExternalRuntimeOptions,
 } from './standalone-runtime.js';
-export { createExternalOwnedRuntime, type ExternalOwnedRuntimeOptions } from './host-runtime.js';
+export {
+  createExternalOwnedRuntime,
+  type ExternalOwnedRuntimeOptions,
+  type ExternalRuntimeHostOptions,
+} from './host-runtime.js';
 // 验收包的终端会话用例直接驱动会话本体；`run` 子命令的参数解析留在插件内部。
 export { createExternalCliSession, type ExternalCliRunArgs } from './cli-run.js';
+// 任务文件认领（读字节、判授权范围）与预览提示的稳定码：跨插件验收用例要直接驱动它们。
+export { publishExternalFile } from './output-files.js';
+export { EXTERNAL_FILE_NOTICE_CODE } from './file-notice.js';

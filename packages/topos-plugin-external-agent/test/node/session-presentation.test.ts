@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { SessionContext } from '@topos/core';
+import type { AgentEvent } from '@topos/core/protocol';
+import type {
+  PluginPresentOptions,
+  PluginPresentTarget,
+  PluginSessionPresenter,
+} from '@topos/plugin-node-api';
+import type { ExternalTask } from '@/task-types.js';
+import { EXTERNAL_MESSAGE_FRAME } from '@/conversation-message.js';
+import {
+  createExternalSessionPresentation,
+  withSessionPresentation,
+} from '@/node/session-presentation.js';
+import type { ExternalRuntimeHostOptions } from '@/node/host-runtime.js';
+import { memoryFileLibrary } from './file-library-fixture.js';
+
+interface Presented {
+  readonly target: PluginPresentTarget;
+  readonly events: readonly AgentEvent[];
+  readonly options: PluginPresentOptions | undefined;
+}
+
+function recordingPresenter(): PluginSessionPresenter & { readonly calls: Presented[] } {
+  const calls: Presented[] = [];
+  return {
+    calls,
+    async present(target, events, options) {
+      calls.push({ target, events, options });
+    },
+  };
+}
+
+const owner = {
+  log: { append: async () => ({ from: 1, to: 1 }), records: async () => [] },
+} as unknown as SessionContext;
+
+function taskOf(origin?: 'member'): ExternalTask {
+  return {
+    id: 'task',
+    workspaceId: 'workspace',
+    ownerSessionId: 'owner',
+    delivery: 'conversation',
+    profile: { provider: 'claude', name: 'Claude Code' },
+    current: { id: 'turn' },
+    ...(origin === undefined ? {} : { origin }),
+  } as ExternalTask;
+}
+
+describe('过程帧经平台呈现端口落盘并推送', () => {
+  it('一帧一次 present：落盘且推送、归入这一轮、载荷只带任务与轮次', async () => {
+    const presenter = recordingPresenter();
+    const presentation = createExternalSessionPresentation({
+      openSession: async () => owner,
+      presenter,
+      files: memoryFileLibrary(),
+    });
+
+    await presentation.observe(taskOf(), {
+      kind: 'provider',
+      at: 1,
+      instructionId: 'turn',
+      data: { kind: 'text', text: 'PARTIAL' },
+    });
+
+    expect(presenter.calls.length).toBeGreaterThan(0);
+    for (const call of presenter.calls) {
+      expect(call.target).toEqual({ sessionId: 'owner', workspaceId: 'workspace' });
+      expect(call.events).toHaveLength(1);
+      expect(call.options?.runId).toBe('turn');
+      expect(call.options?.payload).toEqual({ taskId: 'task', instructionId: 'turn' });
+    }
+    expect(presenter.calls.map((call) => call.options?.delivery)).toContain('both');
+    expect(JSON.stringify(presenter.calls)).toContain('PARTIAL');
+  });
+
+  it('团队成员派出的任务同样推送：不再有「先在这条会话里 @ 过」的对话状态闸', async () => {
+    const presenter = recordingPresenter();
+    const presentation = createExternalSessionPresentation({
+      openSession: async () => owner,
+      presenter,
+      files: memoryFileLibrary(),
+    });
+
+    await presentation.observe(taskOf('member'), {
+      kind: 'provider',
+      at: 1,
+      instructionId: 'turn',
+      data: { kind: 'text', text: 'MEMBER' },
+    });
+
+    expect(JSON.stringify(presenter.calls)).toContain('MEMBER');
+  });
+});
+
+describe('拼装宿主端口与插件自建呈现', () => {
+  const host = {
+    openSession: async () => owner,
+    notify: vi.fn(),
+  } as unknown as ExternalRuntimeHostOptions;
+
+  it('组合根没签发呈现端口时原样返回：不呈现过程帧，也不声称已呈现', () => {
+    const options = withSessionPresentation(host, undefined, memoryFileLibrary());
+
+    expect(options).toBe(host);
+    expect(options.observeExecution).toBeUndefined();
+    expect(options.presentationRecovery).toBeUndefined();
+  });
+
+  it('签发了就接上过程、结论与恢复；发布的消息只推送不重复落盘', async () => {
+    const presenter = recordingPresenter();
+    const options = withSessionPresentation(host, presenter, memoryFileLibrary());
+
+    expect(options.observeExecution).toBeTypeOf('function');
+    expect(options.resultReady).toBeTypeOf('function');
+    expect(options.presentationRecovery?.restoreFiles).toBeTypeOf('function');
+    options.publishedMessage?.(taskOf(), { id: 'turn:m1', text: '公开消息' });
+    await Promise.resolve();
+
+    expect(presenter.calls).toHaveLength(1);
+    expect(presenter.calls[0]?.options).toMatchObject({ runId: 'turn', delivery: 'live' });
+    expect(presenter.calls[0]?.events[0]).toMatchObject({
+      unknownType: EXTERNAL_MESSAGE_FRAME,
+      payload: { messageId: 'turn:m1', text: '公开消息' },
+    });
+    options.notify(taskOf(), undefined);
+    expect(host.notify).toHaveBeenCalledWith(taskOf(), undefined);
+  });
+});

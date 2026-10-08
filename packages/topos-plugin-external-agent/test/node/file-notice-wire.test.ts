@@ -10,31 +10,24 @@
  * 这正是 `CLAUDE.md` 里 Wire 那一条说的形态：有实现、有用例、也接上了，
  * 唯独「接上了」本身没有任何一处证明得了。
  */
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import type { ExternalTask } from '@topos/plugin-external-agent';
 import type { AgentEvent } from '@topos/core/protocol';
-import { ToposHost } from '@test/test-host.js';
-import { externalRuntimeFor } from '@/external-agent-runtime.js';
-import { createExternalPresentation, presentationIo } from '@/external-presentation.js';
-import { EXTERNAL_FILE_NOTICE_CODE } from '@/external-file-notice.js';
-import { memoryFileLibrary } from './external-file-library-fixture.js';
+import type { PluginSessionPresenter } from '@topos/plugin-node-api';
+import type { ExternalTask } from '@/task-types.js';
+import { createExternalSessionPresentation, presentationIo } from '@/node/session-presentation.js';
+import { EXTERNAL_FILE_NOTICE_CODE } from '@/node/file-notice.js';
+import { memoryFileLibrary } from './file-library-fixture.js';
+import { ownerSessionFixture } from './owner-session-fixture.js';
 
-async function fixture(name: string) {
-  const home = await mkdtemp(path.join(os.tmpdir(), `topos-${name}-`));
-  const host = new ToposHost({ home, homedir: home });
-  await host.createWorkspace('workspace');
-  const owner = await externalRuntimeFor(host).openSession('workspace', 'parent');
+const fixture = ownerSessionFixture;
+
+/** 平台呈现端口的替身：只收下交给它的帧，好让用例数提示。 */
+function presenterInto(seen: AgentEvent[]): PluginSessionPresenter {
   return {
-    home,
-    owner,
-    root: owner.workspace.scope.root,
-    async close() {
-      await host.closePluginDataScopes();
-      host.dispose();
-      await rm(home, { recursive: true, force: true });
+    async present(_target, events) {
+      seen.push(...events);
     },
   };
 }
@@ -74,7 +67,7 @@ it('授权目录之外的同一个文件，跨轮只播报一次', async () => {
     const seen: AgentEvent[] = [];
     const io = presentationIo({
       openSession: async () => box.owner,
-      emit: (_task, event) => seen.push(event),
+      presenter: presenterInto(seen),
       files: memoryFileLibrary(),
     });
     const task = taskOf(box.root);
@@ -103,9 +96,9 @@ it('组合根在轮次完成时回收可重试文件提示状态', async () => {
       profile: { provider: 'claude', name: 'Claude Code' },
       current: { id: 'turn-1' },
     } as ExternalTask;
-    const presentation = createExternalPresentation({
+    const presentation = createExternalSessionPresentation({
       openSession: async () => box.owner,
-      emit: (_task, event) => seen.push(event),
+      presenter: presenterInto(seen),
       files: memoryFileLibrary(),
     });
 
@@ -142,7 +135,7 @@ it('超限的文件被裁小后又写大，重新播报而不是永久沉默', a
     const seen: AgentEvent[] = [];
     const io = presentationIo({
       openSession: async () => box.owner,
-      emit: (_task, event) => seen.push(event),
+      presenter: presenterInto(seen),
       files: memoryFileLibrary(),
     });
     const task = taskOf(box.root);
@@ -186,7 +179,7 @@ it('同一个越界文件先写后提及，跨三轮仍然只说一次', async (
     const seen: AgentEvent[] = [];
     const io = presentationIo({
       openSession: async () => box.owner,
-      emit: (_task, event) => seen.push(event),
+      presenter: presenterInto(seen),
       files: memoryFileLibrary(),
     });
     const task = taskOf(box.root);
@@ -226,7 +219,7 @@ it('同叶子名不同目录的三个文件，三条通知彼此可区分', asyn
     const seen: AgentEvent[] = [];
     const io = presentationIo({
       openSession: async () => box.owner,
-      emit: (_task, event) => seen.push(event),
+      presenter: presenterInto(seen),
       files: memoryFileLibrary(),
     });
 

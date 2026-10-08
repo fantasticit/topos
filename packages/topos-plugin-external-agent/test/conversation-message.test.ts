@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXTERNAL_MESSAGE_EVENT, externalMessageEvent } from '@/conversation-message.js';
+import { EXTERNAL_MESSAGE_FRAME, externalMessageEvent } from '@/conversation-message.js';
 
 /**
  * 这条事件是桌面端那一面唯一的具名消息载体：`external-presentation.ts` 与两条恢复路径
@@ -12,9 +12,9 @@ describe('外部 Agent 消息事件', () => {
 
     expect(event).toEqual({
       type: '$unknown',
-      unknownType: EXTERNAL_MESSAGE_EVENT,
+      unknownType: EXTERNAL_MESSAGE_FRAME,
       payload: {
-        type: EXTERNAL_MESSAGE_EVENT,
+        type: EXTERNAL_MESSAGE_FRAME,
         messageId: 'instruction-1:answer',
         agent: 'Codex',
         text: '已完成',
@@ -38,7 +38,7 @@ describe('外部 Agent 消息事件', () => {
     );
 
     expect(event.payload).toEqual({
-      type: EXTERNAL_MESSAGE_EVENT,
+      type: EXTERNAL_MESSAGE_FRAME,
       messageId: 'instruction-2:think',
       agent: 'Claude Code',
       text: '正在阅读仓库',

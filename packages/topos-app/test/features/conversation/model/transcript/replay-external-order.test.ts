@@ -8,7 +8,7 @@
  * 用户说的每一句话（`REPLAY_NOTICE_CODES.user`）都共享**同一个** `runId`。
  *
  * 外部 Agent 那一侧则相反：`conversation-replay.ts` 把回复包成
- * `topos.external-agent.replay-frame` 并**把 `runId` 换成该轮的 `instructionId`**
+ * core 的中性包裹帧并**把 `runId` 换成该轮的 `instructionId`**
  * （`presentation-frame.ts`：「呈现单独保留真实轮次，避免文件落到另一条回复」）。
  * 那是有理由的——两个外部 Agent 并发时帧会交错落盘，重放必须按轮次分开。
  *
@@ -41,17 +41,20 @@
  *
  * ## 这份用例守不住的两件事
  *
- *  - **跨包那个字面量没有共享常量**：`'topos.external-agent.replay-frame'` 在插件侧
- *    （`presentation-frame.ts`）与这一侧（`transcript-model.ts`）各写一份。`@topos/app`
- *    不依赖那个插件包，所以这里只能手搓信封——插件改一个字符，本文件照绿，而用户的
- *    对话重新乱掉。要堵得把它提到协议层做共享常量，那是跨三个包的另一件事。
+ *  - ~~跨包那个字面量没有共享常量~~：包裹帧已提到协议层（core 的
+ *    `runScopedReplayFrame` / `runScopedReplayFrameOf`），插件封存、core 重放与这一侧共用一份。
  *  - **更靠根的修法没走**：`session-frames.ts` 明写「另造一种形状等于让同一件事在实时
  *    与回放两条路上长得不一样，而那正是这个缺陷当初的来源」——按那句话，真正的修法是
  *    给重放的每一条用户轮也各发一个运行标识，让两条路形状一致。本次选了窄的那条
  *    （改插入规则），风险与变更面都更小，但**根因只是被绕开了，没有被消除**。
  */
 import { describe, expect, it } from 'vitest';
-import { createServerJournal, REPLAY_NOTICE_CODES, unknownAgentEvent } from '@topos/core/protocol';
+import {
+  createServerJournal,
+  REPLAY_NOTICE_CODES,
+  runScopedReplayFrame,
+  unknownAgentEvent,
+} from '@topos/core/protocol';
 
 import {
   applyFrame,
@@ -79,15 +82,15 @@ function askedFrame(log: ReturnType<typeof journal>, text: string) {
  */
 function answeredFrame(log: ReturnType<typeof journal>, instructionId: string, text: string) {
   return log.event(
-    unknownAgentEvent('topos.external-agent.replay-frame', {
-      event: unknownAgentEvent('topos.external-agent.message', {
+    runScopedReplayFrame(
+      unknownAgentEvent('topos.external-agent.message', {
         agent: 'Codex',
         messageId: `${instructionId}:${text}`,
         text,
         done: true,
       }),
-      runId: instructionId,
-    }),
+      instructionId,
+    ),
   );
 }
 

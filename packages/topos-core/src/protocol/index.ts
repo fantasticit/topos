@@ -9,6 +9,7 @@ export * from './events.js';
 export * from './plugin-event.js';
 export * from './presentation.js';
 export * from './projection-materialization.js';
+export * from './agent-events-presentation.js';
 export * from './tool-presentation.js';
 export * from './paths.js';
 export * from './control-limits.js';

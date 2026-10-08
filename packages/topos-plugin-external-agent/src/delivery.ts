@@ -1,12 +1,6 @@
 import { workspacePrefix, scopeKey } from './scope.js';
 import type { SessionLog } from '@topos/core';
-import {
-  modelVisibleKeys,
-  registerModelVisibleEvent,
-  type ExtensionEvent,
-  type Projection,
-} from '@topos/core/extension';
-import { EXTERNAL_MESSAGE_EVENT } from './conversation-message.js';
+import { EXTERNAL_RESULT_EVENT, externalResultSessionEvent } from './session-events.js';
 import type { ExternalManager } from './task-manager.js';
 import type { ExternalTask } from './task-types.js';
 
@@ -22,26 +16,6 @@ import type { ExternalTask } from './task-types.js';
  */
 export function deliversToOwnerInbox(task: Pick<ExternalTask, 'origin'>): boolean {
   return task.origin !== 'member';
-}
-
-export const EXTERNAL_RESULT_EVENT = 'topos.external-agent.result';
-export function projectExternalResult(event: ExtensionEvent): Projection {
-  return {
-    kind: 'message',
-    role: 'user',
-    content: [
-      { kind: 'text', text: typeof event.payload.text === 'string' ? event.payload.text : '' },
-    ],
-  };
-}
-
-export function registerExternalProjection(): void {
-  if (!modelVisibleKeys().includes(EXTERNAL_MESSAGE_EVENT)) {
-    registerModelVisibleEvent(EXTERNAL_MESSAGE_EVENT, projectExternalResult);
-  }
-  if (!modelVisibleKeys().includes(EXTERNAL_RESULT_EVENT)) {
-    registerModelVisibleEvent(EXTERNAL_RESULT_EVENT, projectExternalResult);
-  }
 }
 
 export async function deliverExternalInbox(
@@ -69,9 +43,8 @@ export async function deliverExternalInbox(
       );
       for (const entry of pending) {
         if (!delivered.has(entry.instructionId)) {
-          await log.append([
-            { type: 'extension', extType: EXTERNAL_RESULT_EVENT, at: Date.now(), payload: entry },
-          ]);
+          // 模型判定与展示判定在写入时封存：不再向进程全局登记投影器。
+          await log.append([externalResultSessionEvent(entry, Date.now())]);
         }
         if (typeof entry.key === 'string') {
           await docs.delete(entry.key);

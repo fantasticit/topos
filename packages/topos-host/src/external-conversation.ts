@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createServerJournal, type ServerJournal, type AgentEvent } from '@topos/core/protocol';
+import { createServerJournal } from '@topos/core/protocol';
 import {
   directMessageAuthorizer,
   parseAgentAddress,
@@ -31,7 +31,6 @@ export async function routeExternalUserInput(
 interface ConversationRun {
   readonly abort: AbortController;
   readonly tasks: Map<string, ExternalTask>;
-  readonly journals: Map<string, ServerJournal>;
   readonly jobs: Set<Promise<void>>;
   readonly workspaceId: string;
   stopping?: Promise<void>;
@@ -87,7 +86,6 @@ export async function routeConversationInput(
       : {
           abort: new AbortController(),
           tasks: new Map(),
-          journals: new Map(),
           jobs: new Set(),
           workspaceId: session.workspaceId,
         };
@@ -274,7 +272,6 @@ function observeHandoffConversation(
   const state: ConversationRun = {
     abort: new AbortController(),
     tasks: new Map(),
-    journals: new Map(),
     jobs: new Set(),
     workspaceId: task.workspaceId,
   };
@@ -283,68 +280,6 @@ function observeHandoffConversation(
     stopConversation(host, task.ownerSessionId, state),
   );
   return state;
-}
-
-/**
- * **成员任务的帧账本。** 与 `runs` 分开的理由见 `emitConversationFrame`：那一份挂在
- * 「用户 @ 出来的那一次对话提交」上，成员任务从来不产生那样一次提交，于是借不到它。
- *
- * 键与那一份一样是**本轮指令的标识**：序号由服务端按运行计数，各轮各数各的。
- */
-const memberJournals = new WeakMap<ToposHost, Map<string, ServerJournal>>();
-
-function journalFor(store: Map<string, ServerJournal>, runId: string): ServerJournal {
-  let journal = store.get(runId);
-  if (journal === undefined) {
-    journal = createServerJournal({ runId });
-    store.set(runId, journal);
-  }
-  return journal;
-}
-
-/**
- * **成员派出来的那条任务，它的帧账本挂在宿主上，不挂在某一次对话提交上。**
- *
- * 这是「team 里看不见成员在干什么」的根因所在（实测取证见
- * `openspec/changes/topos-team-external-convergence/design.md` 新增的那一节）：
- * `states(host)` **只有 `routeConversationInput` 一个写入点**，而它要求用户在这条会话里
- * 亲手 `@` 了某位外部 Agent。团队派活从不走那条路，于是那张表上永远没有团长这条会话，
- * 下面那道闸把成员的**每一帧**当场丢掉。
- *
- * 实测字节：团长会话 `47161a2a…/events-00000.jsonl` 共 9839 条，其中 **9195 条**是
- * `topos.external-agent.frame`——成员的思考与命令**已经落盘**（`record()` 先写日志、
- * 后 `emit()`），只是一帧都没上屏。同一条日志里 `work.injected` 走的是
- * `emitWork` 那条**不带这道闸**的出口，30 条全都上了屏——用户看得见「任务列表」、
- * 看不见思考，正是这道闸的形状。
- *
- * **只对成员任务放行，不是把闸拆了。** `@` 出来的那条路照旧要有对话状态：那张表还管着
- * 中止、排队与收场（`settleConversation`），绕过它会让一条已经收场的对话又冒出帧来。
- */
-function memberFrameStore(host: ToposHost): Map<string, ServerJournal> {
-  let value = memberJournals.get(host);
-  if (value === undefined) {
-    value = new Map();
-    memberJournals.set(host, value);
-  }
-  return value;
-}
-
-/** 展示帧由外部呈现器生成，原始工具过程不会被当作主模型工具调用重新执行。 */
-export function emitConversationFrame(
-  host: ToposHost,
-  task: ExternalTask,
-  event: AgentEvent,
-): void {
-  const id = task.current?.id ?? task.id;
-  if (task.origin === 'member') {
-    host.emitFrame(task.ownerSessionId, journalFor(memberFrameStore(host), id).event(event));
-    return;
-  }
-  const state = states(host).get(task.ownerSessionId);
-  if (!state || state.workspaceId !== task.workspaceId) {
-    return;
-  }
-  host.emitFrame(task.ownerSessionId, journalFor(state.journals, id).event(event));
 }
 
 export async function abortConversationSubmissions(host: ToposHost): Promise<void> {

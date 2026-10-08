@@ -20,8 +20,9 @@ import {
   createExternalHostFacade,
   createExternalOwnedRuntime,
   type ExternalHostFacade,
-  type ExternalOwnedRuntimeOptions,
+  type ExternalRuntimeHostOptions,
 } from './node/host-runtime.js';
+import { withSessionPresentation } from './node/session-presentation.js';
 import { createExternalFileLibrary, type ExternalFileLibrary } from './file-library.js';
 import {
   createStandaloneExternalRuntime,
@@ -37,7 +38,7 @@ export interface ExternalRuntimeOpenAccess {
 
 export interface ExternalRuntimePlatformPort {
   /** 返回组合根拥有的原始窄端口；调用本身受 user scope epoch guard。 */
-  open(access: ExternalRuntimeOpenAccess): ExternalOwnedRuntimeOptions;
+  open(access: ExternalRuntimeOpenAccess): ExternalRuntimeHostOptions;
   /** 只发布 Host 真正消费的用例端口；领域对象与关闭权不越过插件边界。 */
   publish(runtime: ExternalHostFacade): () => void;
 }
@@ -218,7 +219,10 @@ function lifecycleContribution(
       if (port !== undefined) {
         // 入库经插件间调用，端口按本插件这一代签发；资料库插件缺席时明确降级。
         const files = createExternalFileLibrary(context.peers);
-        const runtime = createOwnedRuntime(port.open({ files }));
+        // 会话呈现经平台按本插件这一代签发的端口自建；宿主只交 I/O 端口。
+        const runtime = createOwnedRuntime(
+          withSessionPresentation(port.open({ files }), context.presentation, files),
+        );
         const controlRuntime = createHostFacade(runtime, files);
         user.runtime = runtime;
         user.controlRuntime = controlRuntime;

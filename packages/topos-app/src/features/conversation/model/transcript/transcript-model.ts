@@ -8,6 +8,7 @@ import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
 import {
   REPLAY_NOTICE_CODES,
   UNKNOWN_EVENT_TYPE,
+  runScopedReplayFrameOf,
   toolPresentationReceiptOf,
 } from '@topos/core/protocol';
 
@@ -55,6 +56,12 @@ export function emptyTranscript(): TranscriptState {
  * 而 `reduce` 的第三个参数是下标——真给 `applyFrame` 加第三个参数，那些地方会把
  * 一个数字当成上下文喂进来。要带上下文就用 `applyFrameWith`。
  */
+/** 回执载荷里自带的内层轮次（持久回放用它补位）；没有就交回外层。 */
+function receiptRunIdOf(event: unknown): string | undefined {
+  const payload = (event as { readonly payload?: { readonly runId?: unknown } } | null)?.payload;
+  return typeof payload?.runId === 'string' ? payload.runId : undefined;
+}
+
 export function applyFrame(state: TranscriptState, frame: ServerFrame): TranscriptState {
   return applyFrameWith(state, frame, {});
 }
@@ -98,19 +105,9 @@ export function applyFrameWith(
       rows: insertRow(state.rows, requestRowOf(frame), runId),
     };
   }
-  const envelope = frame.event as unknown as {
-    type: string;
-    unknownType?: string;
-    payload?: { runId?: unknown; event?: unknown };
-  };
-  const replay =
-    envelope.type === '$unknown' &&
-    envelope.unknownType === 'topos.external-agent.replay-frame' &&
-    typeof envelope.payload?.runId === 'string' &&
-    typeof envelope.payload.event === 'object' &&
-    envelope.payload.event !== null
-      ? envelope.payload
-      : undefined;
+  // 重放时插件封存的帧可能带着自己那一轮的标识（core 的中性包裹帧），按它归入那一轮。
+  // 回执本身也可在载荷里自带内层轮次（持久回放补位），优先于外层传输轮次。
+  const replay = runScopedReplayFrameOf(frame.event);
   const event = (replay?.event ?? frame.event) as { type: string } & Record<string, unknown>;
   const receipt = toolPresentationReceiptOf(event);
   if (receipt !== undefined) {
@@ -120,23 +117,16 @@ export function applyFrameWith(
       seen,
       receipt.callId,
       receipt.uiPresentation,
-      typeof envelope.payload?.runId === 'string' ? envelope.payload.runId : runId,
+      replay?.runId ?? receiptRunIdOf(frame.event) ?? runId,
       receipt.owner,
     );
   }
-  return applyEvent(
-    state,
-    frame.seq,
-    seen,
-    event,
-    typeof replay?.runId === 'string' ? replay.runId : runId,
-    {
-      ...context,
-      ...(typeof (frame as { ts?: unknown }).ts === 'number'
-        ? { frameAt: (frame as { ts: number }).ts }
-        : {}),
-    },
-  );
+  return applyEvent(state, frame.seq, seen, event, replay?.runId ?? runId, {
+    ...context,
+    ...(typeof (frame as { ts?: unknown }).ts === 'number'
+      ? { frameAt: (frame as { ts: number }).ts }
+      : {}),
+  });
 }
 
 function requestRowOf(frame: RequestFrame): GuiRow {

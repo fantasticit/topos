@@ -9,8 +9,8 @@
  *
  * 这里的每一句都按三段式写：发生了什么 / 为什么 / 接下来做什么。
  */
-import { ExternalFileLibraryUnavailableError } from '@topos/plugin-external-agent';
-import type { ExternalFileProvenance } from './external-file-scope.js';
+import { ExternalFileLibraryUnavailableError } from '../file-library.js';
+import type { ExternalFileProvenance } from './file-scope.js';
 
 /**
  * 这条提示的稳定标识。

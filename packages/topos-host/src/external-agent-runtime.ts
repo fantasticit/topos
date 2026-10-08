@@ -5,23 +5,16 @@ import { openSessionContext, type AgentEvent } from '@topos/core';
 import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
 import {
   externalAuditEvent,
-  externalMessageEvent,
   type ConversationCommand,
   type ExternalHostFacade,
-  type ExternalRuntimeOpenAccess,
   type ExternalRuntimePlatformPort,
   type ExternalTask,
   type ProviderEvent,
 } from '@topos/plugin-external-agent';
-import type { ExternalOwnedRuntimeOptions } from '@topos/plugin-external-agent/node';
+import type { ExternalRuntimeHostOptions } from '@topos/plugin-external-agent/node';
 import type { ToposHost } from './host.js';
 import { setExternalQueue } from './external-agent-queue.js';
-import {
-  emitConversationTask,
-  emitConversationFrame,
-  abortConversationSubmissions,
-} from './external-conversation.js';
-import { createExternalPresentation } from './external-presentation.js';
+import { emitConversationTask, abortConversationSubmissions } from './external-conversation.js';
 import { createLegacyExternalProcessScope } from './legacy-external-process-scope.js';
 
 const runtimes = new WeakMap<ToposHost, ExternalHostFacade>();
@@ -39,7 +32,8 @@ export function externalRuntimeFor(host: ToposHost): ExternalHostFacade {
 }
 export function externalRuntimePlatformPort(host: ToposHost): ExternalRuntimePlatformPort {
   return Object.freeze({
-    open: (access: ExternalRuntimeOpenAccess) => externalRuntimeOptions(host, access),
+    // 呈现（过程帧、文件认领、结论回显）由插件经平台呈现端口自建，这里只给宿主 I/O。
+    open: () => externalRuntimeOptions(host),
     publish(runtime: ExternalHostFacade) {
       runtimes.set(host, runtime);
       return () => {
@@ -51,19 +45,11 @@ export function externalRuntimePlatformPort(host: ToposHost): ExternalRuntimePla
   });
 }
 
-function externalRuntimeOptions(
-  host: ToposHost,
-  access: ExternalRuntimeOpenAccess,
-): ExternalOwnedRuntimeOptions {
+function externalRuntimeOptions(host: ToposHost): ExternalRuntimeHostOptions {
   const workJournals = new Map<string, ServerJournal>();
   const taskJournals = new Map<string, ServerJournal>();
   const openSession = async (workspaceId: string, sessionId: string) =>
     openSessionContext(await host.workspaceOf(workspaceId), { sessionId });
-  const presentation = createExternalPresentation({
-    openSession,
-    emit: (task, event) => emitConversationFrame(host, task, event),
-    files: access.files,
-  });
   const processScope =
     host.processSupervisor === undefined
       ? undefined
@@ -81,20 +67,8 @@ function externalRuntimeOptions(
     openWorkspace: (workspaceId) => host.workspaceOf(workspaceId),
     openSession,
     authorizeHandoff: handoffAuthorizer(host),
-    publishedMessage: publishedMessageEmitter(host),
-    observeExecution: presentation.observe,
-    resultReady: presentation.complete,
-    presentationRecovery: presentation,
     emitWork: (task) => workEventSink(host, workJournals, task),
-    notify: (task, event) => {
-      if (
-        task.delivery === 'conversation' &&
-        (event?.kind === 'error' || event?.kind === 'terminal')
-      ) {
-        presentation.failed(task, event);
-      }
-      emitExternalTask(host, taskJournals, task, event);
-    },
+    notify: (task, event) => emitExternalTask(host, taskJournals, task, event),
     audit: (task, action, outcome) => auditExternalTask(host, task, action, outcome),
     recoveryFailed: (taskId, error) =>
       process.stderr.write(`外部任务 ${taskId} 的文件与过程恢复未完成：${String(error)}\n`),
@@ -115,15 +89,6 @@ function workEventSink(host: ToposHost, journals: Map<string, ServerJournal>, ta
   }
   const target = journal;
   return (event: AgentEvent) => host.emitFrame(task.ownerSessionId, target.event(event));
-}
-
-function publishedMessageEmitter(host: ToposHost) {
-  return (task: ExternalTask, message: { id: string; text: string }) =>
-    emitConversationFrame(
-      host,
-      task,
-      externalMessageEvent(message.id, task.profile.name, message.text, true, true),
-    );
 }
 
 async function createConversationChild(request: ConversationCommand): Promise<string> {

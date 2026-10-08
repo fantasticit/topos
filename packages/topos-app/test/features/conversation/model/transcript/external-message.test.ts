@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createServerJournal, unknownAgentEvent } from '@topos/core/protocol';
+import { createServerJournal, runScopedReplayFrame, unknownAgentEvent } from '@topos/core/protocol';
 import {
   applyFrame,
   emptyTranscript,
@@ -20,9 +20,7 @@ it('同一外部轮次的工具和文件归属具名回复，重放仍按网络�
   ];
   let state = emptyTranscript();
   for (const event of events) {
-    const frame = journal.event(
-      unknownAgentEvent('topos.external-agent.replay-frame', { event, runId: 'turn' }),
-    );
+    const frame = journal.event(runScopedReplayFrame(event, 'turn'));
     state = applyFrame(state, frame);
     expect(applyFrame(state, frame)).toBe(state);
   }
