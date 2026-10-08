@@ -849,7 +849,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [x] 10.0 S0 记录裁决（design §23）、切片表与八份诊断。
 - [x] 10.1 A1 Host 删除旧 kernel 轨，预制专家包改由 Host 专家包来源接手，删除两个 installedRoot
       生产入口，斜杠命令改为 `plugin.commands`（2.5–4.5 亿）。
-- [ ] 10.2 A2 App 删除旧管理面与同 realm loader，斜杠命令切新来源并在目录/开关变更后重拉；先出
+- [x] 10.2 A2 App 删除旧管理面与同 realm loader，斜杠命令切新来源并在目录/开关变更后重拉；先出
       UX 初稿（2–3.3 亿）。与 A1 同日合并。
   - [x] 10.2.1 UX 初稿与 spec 已就绪（2026-10-07，**初稿 v2，未经用户确认**；v2 替代同日 v1）：design §23.6
         `S-PLUGIN-A2-01/02/02N/03/04/05`，图片 `assets/ux-plugin-page-a2-v2-*.png`，设计源
@@ -857,8 +857,22 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   - [x] 10.2.2 v1 七条未决问题已由主会话裁定（design §23.6「已裁定」），`rules/user-facing-copy.md` 的组名说法已改正。
         仍未决（design §23.6「仍未决」）：①保留名的占用方名称来源；②声明类错误无修复动作；③冲突双方都不可停用；
         ④能力卡显示包级标识；⑤宿主与插件代码中五处「在「能力」一组中」文案需在实现时同步。
-  - [ ] 10.2.3 界面实现（Red→Green→Refactor→Wire），在 10.2.1 的提交之后。
-  - [ ] 10.2.4 对照验收：亮/暗、1440px/390px、键盘焦点，截图标「实现验收」并记录与初稿的偏差。
+  - [x] 10.2.3 界面实现（Red→Green→Refactor→Wire），在 10.2.1 的提交之后。KernelPlugin* 一族、同 realm
+        `loadPluginSurfaces()` 与 `kernelPlugins` 状态/动作/Wire 已删；斜杠命令读 `plugin.commands`，在目录变更
+        （`catalog` 信封）、能力启停成功、选中工作区之后重拉；读取失败记为 `failed`/`stale`，不落空表。
+        Host 在 `rejected` 上补 `counterparts`（撞名对方 / 保留名占用方的插件 id），App 按 catalog 解析显示名称自行
+        组句（未决①②③已按主会话裁定落地：解析不到写「未识别的插件」；无可执行动作时写「请将应用更新到最新版本；
+        如仍未生效，请联系管理员」——已核实应用内没有更新入口，桌面壳 `check_update` 恒为假且界面零调用者）。
+        未决⑤五处「在「能力」一组中」已改为「内置插件」；未决④（能力卡显示包级标识）归 D1。源码门禁
+        `topos-app/test/package/kernel-track-removed.test.ts`（变异：注入 `plugin.kernel.commands` 与注释中的
+        `KernelPlugin` 各红一次）。`SummonListing.providerId` 已从 Host 与 `@topos/ui` 删除；插件目录来源只认 `bundled`。
+  - [x] 10.2.4 对照验收：亮/暗、1440px/390px、键盘焦点，截图标「实现验收」并记录与初稿的偏差。
+        图：`assets/ux-plugin-page-a2-impl-{empty,rejected,error}-{light,dark}.png`、`…-builtin-light.png`、
+        `…-{rejected,error}-narrow.png`（`test/plugin-page-a2.fixture.tsx` + `plugin-page-a2.browser.test.ts`，
+        `TOPOS_A2_SHOTS=<目录>` 时出图）。偏差：①声明不合法的理由不带〈问题〉明细（core 只在 `reason` 整句里给出，
+        且明细含 `send / insert` 一类内部字面量），改写为「声明不完整或不符合要求」+ 更新/联系管理员；②Tab 从页签到
+        「重试」之间会先经过 antd tabpanel 容器（自带 tabIndex），「重试」仍先于第一张卡的按钮；③目录组网格改为
+        `align-items: start`，带段落的卡不再把同排卡撑高（与初稿一致）。
 - [ ] 10.3 A3 Core 删除旧 parser/trust/loader/discovery/registrar 与旧导出；`plugin/types.ts` 瘦身，
       `pluginPromptFlag` 与专家贡献类型迁出（1–1.8 亿）。
 - [ ] 10.4 A4 删除 plugin-runtime installed 管线（0.5–1 亿）。
