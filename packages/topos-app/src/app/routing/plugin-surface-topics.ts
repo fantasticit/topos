@@ -1,0 +1,135 @@
+/*
+ * 插件界面的主题订阅桥：iframe 经独占端口请求订阅，App 代它向宿主订阅并把事件推回端口。
+ *
+ * **授权在这里，不在 iframe 里**：订阅身份永远取界面所属插件（签发会话时就定了），
+ * 主题必须出现在该插件清单声明的 `topics` 里；目录没给出清单即一个都不放（fail-closed）。
+ * 宿主还会再核一次「该插件确实拥有这个主题」，但那一层防的是 App，不是 iframe。
+ *
+ * 本文件只用相对导入：验收包要跨包复用它，而那边的 `@/` 指向宿主源码。
+ */
+import type { SurfaceTopicPush } from '@topos/plugin-contract';
+
+import type {
+  OpenPluginTopicRequest,
+  PluginTopicSubscription,
+} from '../../platform/host/plugin-topic-client.js';
+
+/** 每个界面端口同时持有的订阅上限；与端口在途请求上限同一量级。 */
+export const MAX_SURFACE_TOPIC_SUBSCRIPTIONS = 8;
+
+export interface SurfaceTopicSource {
+  openPluginTopic?(request: OpenPluginTopicRequest): Promise<PluginTopicSubscription>;
+}
+
+export interface SurfaceTopicBridge {
+  subscribe(subscriptionId: string, topic: string): Promise<{ readonly accepted: true }>;
+  unsubscribe(subscriptionId: string): { readonly accepted: true };
+  /** 端口关闭、界面卸载或插件停用：关掉全部宿主订阅，此后一条都不再投递。 */
+  dispose(): void;
+}
+
+interface TopicEntry {
+  readonly topic: string;
+  seq: number;
+  subscription?: PluginTopicSubscription;
+  /** 这一轮宿主订阅投递过事件；没投递过就结束的不再续订，免得原地打转。 */
+  delivered: boolean;
+}
+
+export function createSurfaceTopicBridge(input: {
+  readonly pluginId: string;
+  readonly topics: readonly string[] | undefined;
+  /** 取当前的宿主桥；重连之后拿到的是新桥。 */
+  readonly source: () => SurfaceTopicSource | undefined;
+  readonly post: (push: SurfaceTopicPush) => void;
+}): SurfaceTopicBridge {
+  const entries = new Map<string, TopicEntry>();
+  let disposed = false;
+
+  const current = (subscriptionId: string, entry: TopicEntry): boolean =>
+    !disposed && entries.get(subscriptionId) === entry;
+
+  const open = async (subscriptionId: string, entry: TopicEntry): Promise<void> => {
+    const source = input.source();
+    if (source?.openPluginTopic === undefined) {
+      throw new Error('当前后台服务不支持插件更新订阅。');
+    }
+    entry.delivered = false;
+    const subscription = await source.openPluginTopic({
+      pluginId: input.pluginId,
+      topic: entry.topic,
+      listener: ({ payload }) => {
+        if (!current(subscriptionId, entry) || entry.subscription !== subscription) {
+          return;
+        }
+        entry.seq += 1;
+        entry.delivered = true;
+        input.post({
+          kind: 'topos.surface.topic',
+          subscriptionId,
+          event: { type: 'message', seq: entry.seq, payload },
+        });
+      },
+    });
+    if (!current(subscriptionId, entry)) {
+      subscription.close();
+      return;
+    }
+    entry.subscription = subscription;
+    void subscription.closed.then(({ code }) => {
+      if (code !== 'CLIENT_CLOSED' && current(subscriptionId, entry)) {
+        resync(subscriptionId, entry);
+      }
+    });
+  };
+
+  const resync = (subscriptionId: string, entry: TopicEntry): void => {
+    const retry = entry.delivered;
+    delete entry.subscription;
+    input.post({ kind: 'topos.surface.topic', subscriptionId, event: { type: 'resync' } });
+    if (!retry) {
+      entries.delete(subscriptionId);
+      return;
+    }
+    open(subscriptionId, entry).catch(() => {
+      if (entries.get(subscriptionId) === entry) {
+        entries.delete(subscriptionId);
+      }
+    });
+  };
+
+  return {
+    async subscribe(subscriptionId, topic) {
+      if (disposed || input.topics === undefined || !input.topics.includes(topic)) {
+        throw new Error('该界面无权订阅这个主题。');
+      }
+      if (entries.has(subscriptionId) || entries.size >= MAX_SURFACE_TOPIC_SUBSCRIPTIONS) {
+        throw new Error('订阅过多或订阅标识重复。');
+      }
+      // 首轮订阅视为「投递过」：宿主一侧第一次结束时总要续订一次。
+      const entry: TopicEntry = { topic, seq: 0, delivered: true };
+      entries.set(subscriptionId, entry);
+      try {
+        await open(subscriptionId, entry);
+      } catch (error) {
+        entries.delete(subscriptionId);
+        throw error;
+      }
+      entry.delivered = true;
+      return { accepted: true };
+    },
+    unsubscribe(subscriptionId) {
+      const entry = entries.get(subscriptionId);
+      entries.delete(subscriptionId);
+      entry?.subscription?.close();
+      return { accepted: true };
+    },
+    dispose() {
+      disposed = true;
+      for (const entry of entries.values()) {
+        entry.subscription?.close();
+      }
+      entries.clear();
+    },
+  };
+}

@@ -24,6 +24,7 @@ import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
 import { PREVIEW_PETS } from './preview-pets.js';
 import { createPreviewPluginFixture } from './preview-plugin-dispatch.js';
+import { withInspectorSections } from './inspector-section-preview.js';
 
 /**
  * **整壳预览**：用假数据把真实的 `App` 跑起来（侧栏、顶栏、转录、输入区、设置、
@@ -589,7 +590,7 @@ const root = document.getElementById('root');
 if (root !== null) {
   createRoot(root).render(
     <App
-      bridge={previewBridge()}
+      bridge={withInspectorSections(previewBridge())}
       initial={{
         ...stateOf(),
         scheme: new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light',

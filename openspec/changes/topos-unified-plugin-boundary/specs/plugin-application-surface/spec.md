@@ -243,6 +243,17 @@ MCP 服务迁移基线为 `S-MCP-01`（`assets/ux-mcp-surface-parity-v1-light.pn
 
 ![S-PLUGIN-A2-05 亮色：命令列表读取失败](../../assets/ux-plugin-page-a2-v2-error-light.png)
 
+会话检视分区槽基线为 `S-APP-06`（`assets/ux-inspector-slots-v1-light.png`、
+`assets/ux-inspector-slots-v1-dark.png`、三个新增态逐张 `assets/ux-inspector-slots-v1-{loading,failed,disabled}-{light,dark}.png`
+与 `assets/ux-inspector-slots-v1-narrow.png`；现状对照 `assets/ux-inspector-slots-v1-baseline-*.png`），状态为
+“UX 初稿 v1 / 2026-10-07 / 初稿”，可编辑源为 `assets/inspector-slots-v1.html`，交互约定见 design §23.7。
+它 SHALL 约束 `conversation-inspector` 分区的排序、标题行归属、加载、失败、断连、停用与空态；分区主体
+SHALL 与现状截图视觉等价，由各 owner 切片自行对照。
+
+![S-APP-06 会话检视分区槽（亮）](../../assets/ux-inspector-slots-v1-light.png)
+
+![S-APP-06 会话检视分区槽（暗）](../../assets/ux-inspector-slots-v1-dark.png)
+
 #### Scenario: 尚无 UX 初稿
 
 - **GIVEN** 界面实现任务准备开始
@@ -258,6 +269,16 @@ MCP 服务迁移基线为 `S-MCP-01`（`assets/ux-mcp-surface-parity-v1-light.pn
 - **AND** SHALL 覆盖正常、加载、approval-required、disabled、failed、degraded 与断连输入保留
 - **AND** 键盘 SHALL 能从 app 导航进入 surface，并始终经 iframe 外的显式返回控件离开
 - **AND** `prefers-reduced-motion` 下 SHALL 取消位移、淡入与 skeleton 闪动但保留相同状态信息
+
+#### Scenario: 会话检视分区的新增可见态
+
+- **GIVEN** `S-APP-06` 已先于 `conversation-inspector` 界面代码提交
+- **WHEN** 多个插件声明 `conversation-inspector` surface 且其中一个加载失败、一个已停用
+- **THEN** 分区 SHALL 按 manifest `order` 升序排列，失败分区 SHALL 占住原位并只替换自身为三段式失败卡
+- **AND** 失败卡 SHALL 只提供「重新加载」（换新 session 与 MessagePort）与前往「插件」页两个真实动作
+- **AND** 停用插件的分区 SHALL 被移除，页签底部 SHALL 以一行说明并给出「管理插件」，不执行插件代码
+- **AND** 仍有分区未答复时 SHALL NOT 显示「当前会话尚无可监控内容。」
+- **AND** 亮色、暗色、1440px、390px、键盘焦点与减少动态效果 SHALL 分别对照验证
 
 #### Scenario: 消息通道 surface 行为等价迁移
 

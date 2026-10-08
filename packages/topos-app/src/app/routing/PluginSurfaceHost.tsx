@@ -1,5 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import { parseSurfacePlatformRequest, type SurfacePlatformRequest } from '@topos/plugin-contract';
+import { useEffect, useRef, useState } from 'react';
+import {
+  parseSurfacePlatformRequest,
+  type SurfacePlatformRequest,
+  type SurfaceReport,
+} from '@topos/plugin-contract';
 
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import { openExternalLink } from '@/platform/desktop/open-link.js';
@@ -10,6 +14,13 @@ import {
   type InputRequestSurfaceRequest,
 } from './plugin-surface-input-request.js';
 import styles from './plugin-surface-host.module.css';
+import {
+  bindSurfacePort,
+  isChannelRequest,
+  performChannelRequest,
+  type SurfaceChannel,
+} from './plugin-surface-port.js';
+import { createSurfaceTopicBridge, type SurfaceTopicSource } from './plugin-surface-topics.js';
 
 interface SurfaceSession {
   readonly path: string;
@@ -41,6 +52,10 @@ interface PluginSurfaceHostProps {
       }
     | undefined;
   readonly onCompose?: ((text: string) => void) | undefined;
+  /** 会话打不开或地址无效时通知外层；外层可换成自己的失败态（检视分区即如此）。 */
+  readonly onFailure?: (() => void) | undefined;
+  /** 接收界面经 `surface.report` 上报的摘要；不给即拒收。 */
+  readonly onReport?: ((report: SurfaceReport) => void) | undefined;
   readonly onConversation?: ((workspaceId: string, sessionId: string) => void) | undefined;
   readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
   readonly onWorkspace?: ((workspaceId: string) => void) | undefined;
@@ -92,12 +107,10 @@ type SurfacePlatform = Pick<
   | 'workspaces'
 >;
 
-interface PluginSurfaceBridge {
+interface PluginSurfaceBridge extends SurfaceTopicSource {
   readonly previewOrigin?: string | undefined;
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
 }
-
-const MAX_IN_FLIGHT = 8;
 
 function sessionOf(value: unknown): SurfaceSession | null {
   if (typeof value !== 'object' || value === null) {
@@ -128,108 +141,20 @@ function surfaceUrl(bridge: PluginSurfaceBridge, path: string): string | null {
   }
 }
 
-function requestOf(value: unknown): {
-  readonly requestId: string;
-  readonly capability: string;
-  readonly input: Record<string, unknown>;
-} | null {
-  if (typeof value !== 'object' || value === null) {
-    return null;
-  }
-  const row = value as Record<string, unknown>;
-  return row.kind === 'topos.surface.request' &&
-    typeof row.requestId === 'string' &&
-    row.requestId.trim() !== '' &&
-    typeof row.capability === 'string' &&
-    row.capability.trim() !== '' &&
-    typeof row.input === 'object' &&
-    row.input !== null &&
-    !Array.isArray(row.input)
-    ? {
-        requestId: row.requestId,
-        capability: row.capability,
-        input: row.input as Record<string, unknown>,
-      }
-    : null;
-}
-
-function failure(port: MessagePort, requestId: string, code: string, message: string): void {
-  port.postMessage({
-    kind: 'topos.surface.response',
-    requestId,
-    outcome: { ok: false, code, message },
-  });
-}
-
-function bindPort(
-  port: MessagePort,
-  bridge: PluginSurfaceBridge,
-  surface: PluginCatalogSurface,
-  sessionToken: string,
-  platform: RefObject<SurfacePlatform>,
-): () => void {
-  const inFlight = new Set<string>();
-  let closed = false;
-  port.onmessage = (event) => {
-    const request = requestOf(event.data);
-    if (request === null) {
-      return;
-    }
-    if (inFlight.has(request.requestId) || inFlight.size >= MAX_IN_FLIGHT) {
-      failure(
-        port,
-        request.requestId,
-        'PLUGIN_SURFACE_RATE_LIMITED',
-        '请求过于频繁。请等待当前操作完成后重试。',
-      );
-      return;
-    }
-    inFlight.add(request.requestId);
-    void performRequest(bridge, surface, sessionToken, platform.current, request)
-      .then(
-        (value) => {
-          if (!closed) {
-            port.postMessage({
-              kind: 'topos.surface.response',
-              requestId: request.requestId,
-              outcome: { ok: true, value },
-            });
-          }
-        },
-        () => {
-          if (!closed) {
-            failure(
-              port,
-              request.requestId,
-              'PLUGIN_SURFACE_REQUEST_FAILED',
-              '该操作未能完成。请检查插件状态后重试。',
-            );
-          }
-        },
-      )
-      .finally(() => {
-        inFlight.delete(request.requestId);
-      });
-  };
-  port.start();
-  return () => {
-    closed = true;
-    inFlight.clear();
-    port.onmessage = null;
-    port.close();
-  };
-}
-
 function performRequest(
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
   sessionToken: string,
   platform: SurfacePlatform,
   request: { readonly capability: string; readonly input: Record<string, unknown> },
+  channel: SurfaceChannel,
 ): Promise<unknown> {
   const parsed = parseSurfacePlatformRequest(request.capability, request.input);
   if (parsed === null || surface.lifecycle !== 'runtime') {
     return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
+  }
+  if (isChannelRequest(parsed)) {
+    return performChannelRequest(channel, parsed);
   }
   if (parsed.capability.startsWith('workspace.')) {
     return performWorkspaceRequest(platform, parsed as WorkspaceSurfaceRequest);
@@ -376,6 +301,8 @@ function performAppearanceRequest(
 
 export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const report = useRef(props.onReport);
+  report.current = props.onReport;
   const platform = useRef<SurfacePlatform>({});
   platform.current = {
     ...(props.appearance === undefined ? {} : { appearance: props.appearance }),
@@ -396,6 +323,14 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   };
   const [session, setSession] = useState<SurfaceSession | null>(null);
   const [failed, setFailed] = useState(false);
+  const onFailure = useRef(props.onFailure);
+  onFailure.current = props.onFailure;
+
+  useEffect(() => {
+    if (failed) {
+      onFailure.current?.();
+    }
+  }, [failed]);
 
   useEffect(() => {
     setSession(null);
@@ -458,12 +393,29 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       }
       window.removeEventListener('message', connect);
       const channel = new MessageChannel();
-      disposePort = bindPort(
+      const bridge = props.bridge as PluginSurfaceBridge;
+      const topics = createSurfaceTopicBridge({
+        pluginId: props.surface.pluginId,
+        topics: props.surface.topics,
+        source: () => bridge,
+        post: (push) => channel.port1.postMessage(push),
+      });
+      const surfaceChannel: SurfaceChannel = {
+        topics,
+        report: (summary) => report.current?.(summary),
+      };
+      disposePort = bindSurfacePort(
         channel.port1,
-        props.bridge as PluginSurfaceBridge,
-        props.surface,
-        session.sessionToken,
-        platform,
+        (request) =>
+          performRequest(
+            bridge,
+            props.surface,
+            session.sessionToken,
+            platform.current,
+            request,
+            report.current === undefined ? { topics } : surfaceChannel,
+          ),
+        () => topics.dispose(),
       );
       frame.current?.contentWindow?.postMessage(
         {

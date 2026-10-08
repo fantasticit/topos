@@ -1,6 +1,6 @@
 import { FileText } from '@phosphor-icons/react';
 import { Button } from 'antd';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 
 import { ActiveDock } from '@/features/conversation/index.js';
 import {
@@ -14,8 +14,21 @@ import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js'
 import { humanBytes } from '@/shared/lib/human-bytes.js';
 import type { WorkItemView } from '@topos/core/protocol';
 
-import { monitorModelOf } from './conversation-monitor-model.js';
+import { monitorModelOf, type MonitorModuleId } from './conversation-monitor-model.js';
 import styles from './conversation-monitor.module.css';
+import {
+  InspectorSections,
+  type InspectorNativeNode,
+  type InspectorSectionsInput,
+} from './InspectorSections.js';
+
+/** App 自带分区在检视排序轴上的位置；迁移给插件后沿用同一 order（design §23.7）。 */
+const NATIVE_ORDER: Readonly<Record<MonitorModuleId, number>> = {
+  tasks: 100,
+  artifacts: 200,
+  team: 300,
+};
+const NO_SECTIONS: InspectorSectionsInput = { surfaces: [] };
 
 export function ConversationMonitor(props: {
   rows: readonly GuiRow[];
@@ -26,6 +39,8 @@ export function ConversationMonitor(props: {
   board: TeamBoardData;
   background?: BackgroundProcessPort | undefined;
   onOpenArtifact?: ((id: string) => void) | undefined;
+  /** 插件贡献的会话检视分区；与 App 自带分区按同一条 order 轴排列。 */
+  sections?: InspectorSectionsInput | undefined;
 }) {
   const tree = useMemo(
     () => conversationWorkTreeOf(props.rows, props.tree),
@@ -50,67 +65,71 @@ export function ConversationMonitor(props: {
     [processes.length, props.library, props.rows, props.sessionId, team, tree],
   );
 
+  const nodes: Record<MonitorModuleId, ReactNode> = {
+    tasks: (
+      <section className={styles.section} data-monitor-module="tasks">
+        <div className={styles.sectionHeading}>
+          <h2>任务</h2>
+          <span>{model.tasks.items.length + processes.length}</span>
+        </div>
+        <ActiveDock
+          rows={team === undefined ? props.rows : []}
+          tree={team === undefined ? tree : []}
+          background={props.background}
+          embedded
+        />
+      </section>
+    ),
+    artifacts: (
+      <section className={styles.section} data-monitor-module="artifacts">
+        <div className={styles.sectionHeading}>
+          <h2>产出</h2>
+          <span>{model.artifacts.length}</span>
+        </div>
+        <ul className={styles.list}>
+          {model.artifacts.map((item) => (
+            <li key={item.id}>
+              <Button
+                type="text"
+                htmlType="button"
+                className={styles.item ?? ''}
+                data-monitor-artifact={item.id}
+                onClick={() => props.onOpenArtifact?.(item.id)}
+              >
+                <FileText size={16} />
+                <span className={styles.itemTitle}>{item.name}</span>
+                <span className={styles.meta}>{humanBytes(item.bytes)}</span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ),
+    team: (
+      <section className={styles.section} data-monitor-module="team">
+        <div className={styles.sectionHeading}>
+          <h2>团队</h2>
+          <span>{team?.members.length ?? 0}</span>
+        </div>
+        <ActiveDock
+          rows={props.rows}
+          tree={tree}
+          summon={props.summon}
+          board={props.board}
+          embedded
+        />
+      </section>
+    ),
+  };
+  const natives: InspectorNativeNode[] = model.modules.map((key) => ({
+    key,
+    order: NATIVE_ORDER[key],
+    node: nodes[key],
+  }));
+
   return (
     <div className={styles.monitor} data-monitor-pane="true">
-      {model.modules.length === 0 ? (
-        <p className={styles.globalEmpty} data-monitor-empty="true">
-          当前会话尚无可监控内容。
-        </p>
-      ) : null}
-      {model.modules.includes('tasks') ? (
-        <section className={styles.section} data-monitor-module="tasks">
-          <div className={styles.sectionHeading}>
-            <h2>任务</h2>
-            <span>{model.tasks.items.length + processes.length}</span>
-          </div>
-          <ActiveDock
-            rows={team === undefined ? props.rows : []}
-            tree={team === undefined ? tree : []}
-            background={props.background}
-            embedded
-          />
-        </section>
-      ) : null}
-      {model.modules.includes('artifacts') ? (
-        <section className={styles.section} data-monitor-module="artifacts">
-          <div className={styles.sectionHeading}>
-            <h2>产出</h2>
-            <span>{model.artifacts.length}</span>
-          </div>
-          <ul className={styles.list}>
-            {model.artifacts.map((item) => (
-              <li key={item.id}>
-                <Button
-                  type="text"
-                  htmlType="button"
-                  className={styles.item ?? ''}
-                  data-monitor-artifact={item.id}
-                  onClick={() => props.onOpenArtifact?.(item.id)}
-                >
-                  <FileText size={16} />
-                  <span className={styles.itemTitle}>{item.name}</span>
-                  <span className={styles.meta}>{humanBytes(item.bytes)}</span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {model.modules.includes('team') ? (
-        <section className={styles.section} data-monitor-module="team">
-          <div className={styles.sectionHeading}>
-            <h2>团队</h2>
-            <span>{team?.members.length ?? 0}</span>
-          </div>
-          <ActiveDock
-            rows={props.rows}
-            tree={tree}
-            summon={props.summon}
-            board={props.board}
-            embedded
-          />
-        </section>
-      ) : null}
+      <InspectorSections input={props.sections ?? NO_SECTIONS} natives={natives} />
     </div>
   );
 }

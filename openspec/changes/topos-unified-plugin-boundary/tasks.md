@@ -906,6 +906,25 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         变异：U8 删 abort/删 await settled/删 begin 状态检查各红 2/2/1 条；U9 去 revision 比对/改回快照/去三重比对/
         drain 不等待各红 1/1/2/2 条；U10 放过未声明目标/已换代调用方/未声明方法/目标排空不中止各红 2/1/1/1 条；
         清理错误覆盖原错误红 1 条；均逐字节还原。
+  - [x] G5 UX 初稿与 spec 已就绪：`S-APP-06` 会话检视分区槽，UX 初稿 v1、2026-10-07、状态「初稿」
+        （未经用户确认）；design §23.7、`specs/plugin-application-surface/spec.md`「会话检视分区的新增可见态」；
+        设计源 `assets/inspector-slots-v1.html`，渲染 `assets/render-inspector-slots.mjs`；现状对照
+        `assets/ux-inspector-slots-v1-baseline-*.png`。
+        未决：①分区计数由 surface 上报还是挪进 iframe；②`when-active` 判据归 surface 上报还是 host topic；
+        ③任务分区与团队分区的互斥（现状 App 在有团队时把任务行交给团队分区）迁移后归 C4/C6 谁裁决；
+        ④停用脚注常驻还是仅在本次打开期间刚停用时显示；⑤390px 下检视列透明叠在对话之上的既有缺陷
+        是否由 G5 顺带修复；⑥10 秒加载超时取值未与其它槽统一；⑦design §12.2 slot 清单裁决仍待 G5 实现提交补写。
+  - [x] G5 界面实现（Red → Green → Refactor → Wire，2026-10-08）：contract `conversation-inspector`
+        槽（`order` / `visibleWhen`）与 `topic.subscribe|unsubscribe` / `surface.report`；ui-api
+        `subscribe(topic, onMessage, onResync, onError?)` 与 `report()`；App 主题桥（身份取界面所属插件、
+        未声明 fail-closed、撤销即关、断开推一次 resync）、检视编排与 S-APP-06b–d 平台态；启停与目录失效后
+        重读插件目录。Wire：App `test/integration/inspector-section-wire.test.tsx`（目录 → 检视列 → 停用脚注）
+        与 acceptance `test/app/inspector-section-topic-wire.test.ts`（真 Host 主题会话 + App 桥 + ui-api 客户端）。
+        变异：放行未声明主题 App 红 4；停用后仍投递 App 红 4、验收红 1；跨插件串主题 App 红 1、验收红 1；
+        不发 resync App 红 3，均已逐字节还原。主会话对 7 条未决的裁定与实现差异写在 design §23.7。
+  - [x] G5 对照验收（2026-10-08）：`assets/ux-inspector-slots-v1-impl-*.png` 亮/暗 × 1440 与 390；
+        不注入分区时与现状基线逐像素一致。断连态与键盘焦点由用例覆盖，无截图；减少动态效果为 CSS 降级未截图。
+        分区主体前后截图等价仍由 C3c/C4/C6-5 各自提供。
 - [ ] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
@@ -928,6 +947,10 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **运行级拦截器（agent extension 交出的那几条）不在验收包的座次展开快照里**：它们随派生运行装配，
   静态生成拿不到；座位由公示表数字集合断言与各 owner 自己的用例（如 subagent 的
   `agent-extension-wiring.test.ts`）守着。
+- **会话检视分区槽生产零插件贡献**（G5 引入，C4 关闭）：平台原语与合成夹具 Wire 已就绪，但任务 / 产出 /
+  团队三个分区仍由 App 自带绘制（占 order 100/200/300），由 C3c / C4 / C6-5 各自迁移。
+- **surface 槽没有加载超时**（G5 核查）：一个握手后永不上报的分区会一直停在加载占位；需作为全部 surface
+  槽共用的平台常量另行裁决，见 design §23.7 裁定 6。
 - **插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级
   说出来的出口，随 `kernel-plugins.ts` 删除；新轨 `plugin-runtime/src/activation.ts` 的守卫降级是静默的。
   bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。

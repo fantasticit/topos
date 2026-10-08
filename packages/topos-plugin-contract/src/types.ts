@@ -116,7 +116,10 @@ export type PluginSurfaceSlot =
   | 'transcript-card'
   | 'composer-addon'
   | 'conversation-overlay'
-  | 'input-request';
+  | 'input-request'
+  | 'conversation-inspector';
+/** 会话检视分区何时占位：始终占位，或只在界面自报有内容时占位。 */
+export type PluginSurfaceVisibility = 'always' | 'when-active';
 export type PluginSurfaceLayout = 'page' | 'workspace' | 'panel' | 'inline';
 export type PluginSurfaceLifecycle = 'runtime' | 'management';
 export type PluginSettingsPlacement = 'plugin' | 'diagnostics';
@@ -134,6 +137,10 @@ export interface PluginSurfaceDeclaration {
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
   /** 设置界面进入插件详情或平台诊断区；其他槽不得声明。 */
   readonly settingsPlacement?: PluginSettingsPlacement | undefined;
+  /** 会话检视分区的排序键（升序）；仅 conversation-inspector 槽声明且必填。 */
+  readonly order?: number | undefined;
+  /** 会话检视分区何时占位；仅 conversation-inspector 槽声明且必填。 */
+  readonly visibleWhen?: PluginSurfaceVisibility | undefined;
 }
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */

@@ -1,0 +1,201 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import type { PluginCatalogSurface } from '@/features/capabilities/data/plugin-catalog.js';
+import type {
+  OpenPluginTopicRequest,
+  PluginTopicSubscription,
+} from '@/platform/host/plugin-topic-client.js';
+
+const NativeMessageChannel = globalThis.MessageChannel;
+
+class TestPort {
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  peer?: TestPort;
+
+  postMessage(data: unknown): void {
+    queueMicrotask(() => this.peer?.onmessage?.({ data } as MessageEvent));
+  }
+
+  start(): void {}
+
+  close(): void {
+    this.onmessage = null;
+  }
+}
+
+class TestMessageChannel {
+  readonly port1 = new TestPort();
+  readonly port2 = new TestPort();
+
+  constructor() {
+    this.port1.peer = this.port2;
+    this.port2.peer = this.port1;
+  }
+}
+
+afterEach(() => {
+  cleanup();
+  globalThis.MessageChannel = NativeMessageChannel;
+});
+
+const section: PluginCatalogSurface = {
+  pluginId: '@fixture/section-owner',
+  pluginState: 'active',
+  id: 'fixture-section',
+  title: '夹具分区',
+  icon: 'list',
+  slot: 'conversation-inspector',
+  layout: 'inline',
+  lifecycle: 'runtime',
+  order: 150,
+  visibleWhen: 'always',
+  topics: ['fixture.updates'],
+};
+
+function hostWithTopics() {
+  const opened: Array<{ request: OpenPluginTopicRequest; closed: () => boolean }> = [];
+  const bridge = {
+    previewOrigin: 'http://127.0.0.1:43110',
+    call: vi.fn(async (method: string) =>
+      method === 'plugin.surface.open'
+        ? {
+            path: '/plugin-surface/opaque/dist/section.html',
+            nonce: 'section-nonce',
+            sessionToken: 'section-session',
+            generation: 1,
+          }
+        : {},
+    ),
+    openPluginTopic: vi.fn(async (request: OpenPluginTopicRequest) => {
+      let clientClosed = false;
+      opened.push({ request, closed: () => clientClosed });
+      const subscription: PluginTopicSubscription = {
+        subscriptionId: 'host-1',
+        plugin: { id: request.pluginId, version: '1.0.0', generation: 1, topic: request.topic },
+        close: () => {
+          clientClosed = true;
+        },
+        closed: new Promise(() => undefined),
+      };
+      return subscription;
+    }),
+  };
+  return { bridge, opened };
+}
+
+async function connectedPort(): Promise<TestPort> {
+  const frame = (await screen.findByTitle('夹具分区')) as HTMLIFrameElement;
+  const post = vi.spyOn(frame.contentWindow as Window, 'postMessage');
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      source: frame.contentWindow,
+      data: {
+        kind: 'topos.surface.connect',
+        nonce: 'section-nonce',
+        protocol: { major: 1, minor: 0 },
+        surfaceId: 'fixture-section',
+        generation: 1,
+      },
+    }),
+  );
+  const calls = post.mock.calls as unknown as readonly [unknown, unknown, TestPort[]][];
+  const port = calls[0]?.[2]?.[0];
+  if (port === undefined) {
+    throw new Error('握手没有转交 MessagePort。');
+  }
+  return port;
+}
+
+function request(port: TestPort, requestId: string, capability: string, input: unknown): void {
+  port.postMessage({ kind: 'topos.surface.request', requestId, capability, input });
+}
+
+describe('界面容器：主题订阅与摘要上报经独占端口', () => {
+  it('声明过的主题按界面所属插件订阅并把事件推回端口；未声明的被拒', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge, opened } = hostWithTopics();
+    render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const port = await connectedPort();
+    const received: Array<Record<string, unknown>> = [];
+    port.onmessage = (event) => received.push(event.data as Record<string, unknown>);
+
+    request(port, 'r1', 'topic.subscribe', { subscriptionId: 'sub-a', topic: 'fixture.updates' });
+    request(port, 'r2', 'topic.subscribe', { subscriptionId: 'sub-b', topic: 'fixture.other' });
+    await waitFor(() => expect(received).toHaveLength(2));
+    await opened[0]?.request.listener({ cursor: 'c1', payload: { n: 1 } });
+    await waitFor(() => expect(received).toHaveLength(3));
+
+    expect(opened.map((entry) => [entry.request.pluginId, entry.request.topic])).toEqual([
+      ['@fixture/section-owner', 'fixture.updates'],
+    ]);
+    const outcomes = Object.fromEntries(
+      received
+        .filter((data) => data.kind === 'topos.surface.response')
+        .map((data) => [data.requestId, (data.outcome as { ok: boolean }).ok]),
+    );
+    expect(outcomes).toEqual({ r1: true, r2: false });
+    expect(received.find((data) => data.kind === 'topos.surface.topic')).toEqual({
+      kind: 'topos.surface.topic',
+      subscriptionId: 'sub-a',
+      event: { type: 'message', seq: 1, payload: { n: 1 } },
+    });
+  });
+
+  it('界面卸载（插件停用撤销界面）即关闭宿主订阅，迟到事件不再进端口', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge, opened } = hostWithTopics();
+    const view = render(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    const port = await connectedPort();
+    const received: unknown[] = [];
+    port.onmessage = (event) => received.push(event.data);
+    request(port, 'r1', 'topic.subscribe', { subscriptionId: 'sub-a', topic: 'fixture.updates' });
+    await waitFor(() => expect(received).toHaveLength(1));
+
+    view.rerender(<PluginSurfaceHost active={false} bridge={bridge} surface={section} />);
+    await opened[0]?.request.listener({ cursor: 'late', payload: {} });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(opened[0]?.closed()).toBe(true);
+    expect(received).toHaveLength(1);
+  });
+
+  it('摘要只在外层接收时交付，否则拒收', async () => {
+    globalThis.MessageChannel = TestMessageChannel as unknown as typeof MessageChannel;
+    const { bridge } = hostWithTopics();
+    const onReport = vi.fn();
+    const view = render(
+      <PluginSurfaceHost active bridge={bridge} onReport={onReport} surface={section} />,
+    );
+    const port = await connectedPort();
+    const received: Array<Record<string, unknown>> = [];
+    port.onmessage = (event) => received.push(event.data as Record<string, unknown>);
+
+    request(port, 'r1', 'surface.report', { height: 140, count: 2, active: true });
+    await waitFor(() => expect(received).toHaveLength(1));
+    expect(onReport).toHaveBeenCalledWith({ height: 140, count: 2, active: true });
+
+    view.rerender(<PluginSurfaceHost active bridge={bridge} surface={section} />);
+    request(port, 'r2', 'surface.report', { count: 3 });
+    await waitFor(() => expect(received).toHaveLength(2));
+    expect((received[1]?.outcome as { ok: boolean }).ok).toBe(false);
+    expect(onReport).toHaveBeenCalledTimes(1);
+  });
+
+  it('会话打不开时通知外层', async () => {
+    const onFailure = vi.fn();
+    render(
+      <PluginSurfaceHost
+        active
+        bridge={{
+          previewOrigin: 'http://127.0.0.1:43110',
+          call: async () => Promise.reject(new Error('x')),
+        }}
+        onFailure={onFailure}
+        surface={section}
+      />,
+    );
+    await waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1));
+  });
+});

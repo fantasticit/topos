@@ -17,6 +17,7 @@ import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
 
 import { ConversationMonitor } from './ConversationMonitor.js';
+import type { InspectorSectionsInput } from './InspectorSections.js';
 import { useSidebarBrowser, type SidebarBrowserState } from './use-sidebar-browser.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 
@@ -188,6 +189,7 @@ export function ConversationInspector(props: {
   readonly actions?: HostActions | undefined;
   readonly onOpenExternally?: ((url: string) => void) | undefined;
   readonly agentActivity?: ReactNode;
+  readonly sections?: InspectorSectionsInput | undefined;
 }) {
   const tabs: InspectorTab[] = [
     {
@@ -203,6 +205,7 @@ export function ConversationInspector(props: {
           board={props.board}
           background={props.background}
           onOpenArtifact={props.view.openTranscriptArtifact}
+          sections={props.sections}
         />
       ),
     },

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>检视分区夹具</title>
+    <!--
+      会话检视分区槽（S-APP-06）的合成插件界面：只在整壳预览里用，跑在
+      sandbox="allow-scripts" 的 iframe 中。握手协议手写，不依赖任何插件包。
+    -->
+    <link rel="stylesheet" href="/src/shared/theme/tokens.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+        font-size: var(--fs-sm);
+        overflow: hidden;
+      }
+
+      ul {
+        display: grid;
+        gap: 2px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 7px;
+        min-height: 32px;
+        padding: 4px 6px;
+      }
+
+      li span:last-child {
+        color: hsl(var(--foreground) / 0.5);
+        font-size: var(--fs-2xs);
+      }
+    </style>
+  </head>
+  <body>
+    <ul id="rows"></ul>
+    <script>
+      const query = new URLSearchParams(location.search);
+      if (query.get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+      const rows = [
+        ['渲染路径矩阵初稿', '进行中'],
+        ['回放接线核对', '待处理'],
+      ];
+      const list = document.getElementById('rows');
+      for (const [title, meta] of rows) {
+        const item = document.createElement('li');
+        item.innerHTML = '<span></span><span></span>';
+        item.children[0].textContent = title;
+        item.children[1].textContent = meta;
+        list.append(item);
+      }
+      const surfaceId = query.get('surface');
+      window.addEventListener('message', (event) => {
+        const port = event.ports[0];
+        if (event.source !== window.parent || port === undefined) {
+          return;
+        }
+        if (query.get('variant') === 'silent') {
+          return;
+        }
+        port.postMessage({
+          kind: 'topos.surface.request',
+          requestId: 'report-1',
+          capability: 'surface.report',
+          input: { height: document.body.scrollHeight, count: rows.length, active: true },
+        });
+      });
+      window.parent.postMessage(
+        {
+          kind: 'topos.surface.connect',
+          protocol: { major: 1, minor: 0 },
+          nonce: query.get('nonce'),
+          surfaceId,
+          generation: Number(query.get('generation')),
+        },
+        '*',
+      );
+    </script>
+  </body>
+</html>

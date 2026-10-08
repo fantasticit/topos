@@ -33,6 +33,9 @@ describe('插件资产目录失效 Wire', () => {
       if (method === 'plugin.commands') {
         return { commands: [FRESH_COMMAND], rejected: [] };
       }
+      if (method === 'plugin.list') {
+        return [];
+      }
       throw new Error(`不应调用 ${method}`);
     });
     const bridge = bridgeOf(call);
@@ -55,13 +58,20 @@ describe('插件资产目录失效 Wire', () => {
         'fresh',
       ]),
     );
-    expect(call.mock.calls).toEqual([['plugin.commands'], ['expert.list', { workspaceId: 'w1' }]]);
+    expect(call.mock.calls).toEqual([
+      ['plugin.commands'],
+      ['plugin.list'],
+      ['expert.list', { workspaceId: 'w1' }],
+    ]);
   });
 
   it('没有打开工作区时也重读插件命令表——命令表是进程级的', async () => {
     const call = vi.fn(async (method: string) => {
       if (method === 'plugin.commands') {
         return { commands: [FRESH_COMMAND], rejected: [] };
+      }
+      if (method === 'plugin.list') {
+        return [];
       }
       throw new Error(`不应调用 ${method}`);
     });
@@ -81,6 +91,84 @@ describe('插件资产目录失效 Wire', () => {
 
     await waitFor(() => expect(result.current.state.pluginCommandsRead).toBe('ok'));
     expect(result.current.state.pluginCommands.commands.map((one) => one.name)).toEqual(['fresh']);
-    expect(call.mock.calls).toEqual([['plugin.commands']]);
+    expect(call.mock.calls).toEqual([['plugin.commands'], ['plugin.list']]);
+  });
+
+  it('目录变更后重读插件目录：停用插件的界面随之撤下', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.commands') {
+        return { commands: [], rejected: [] };
+      }
+      if (method === 'plugin.list') {
+        return [
+          {
+            id: '@fixture/fresh',
+            version: '1.0.0',
+            digest: 'sha256:fresh',
+            source: 'bundled',
+            state: 'disabled',
+            capability: { title: '夹具', description: '合成插件夹具。', icon: null },
+            surfaces: [],
+          },
+        ];
+      }
+      throw new Error(`不应调用 ${method}`);
+    });
+    const { result } = renderHook(() => {
+      const [state, dispatch] = useReducer(reduceLive, emptyLive());
+      useCatalogInvalidation(bridgeOf(call), '', state.catalogRevision, dispatch);
+      return { state, dispatch };
+    });
+
+    act(() => {
+      result.current.dispatch({
+        type: 'envelope',
+        envelope: { type: 'catalog', change: 'plugins' } as AgentEnvelope,
+      });
+    });
+
+    await waitFor(() =>
+      expect(result.current.state.pluginCatalog.map((row) => [row.id, row.state])).toEqual([
+        ['@fixture/fresh', 'disabled'],
+      ]),
+    );
+  });
+
+  it('插件目录读失败时保留原表，不以空表覆盖', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'plugin.commands') {
+        return { commands: [], rejected: [] };
+      }
+      throw new Error('plugin.list 不可用');
+    });
+    const { result } = renderHook(() => {
+      const [state, dispatch] = useReducer(reduceLive, {
+        ...emptyLive(),
+        pluginCatalog: [
+          {
+            id: '@fixture/kept',
+            version: '1.0.0',
+            digest: 'sha256:kept',
+            source: 'bundled',
+            state: 'active',
+            capability: { title: '夹具', description: '合成插件夹具。', icon: null },
+            surfaces: [],
+          },
+        ],
+      });
+      useCatalogInvalidation(bridgeOf(call), '', state.catalogRevision, dispatch);
+      return { state, dispatch };
+    });
+
+    act(() => {
+      result.current.dispatch({
+        type: 'envelope',
+        envelope: { type: 'catalog', change: 'plugins' } as AgentEnvelope,
+      });
+    });
+
+    await waitFor(() => expect(call).toHaveBeenCalledWith('plugin.list'));
+    await waitFor(() => expect(result.current.state.pluginCommandsRead).toBe('ok'));
+    expect(result.current.state.pluginCatalog.map((row) => row.id)).toEqual(['@fixture/kept']);
   });
 });

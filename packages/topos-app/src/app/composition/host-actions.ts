@@ -2,6 +2,7 @@ import type { SummonRef } from '@topos/core/protocol';
 
 import {
   archiveSession,
+  refreshPluginCatalog,
   refreshPluginCommands,
   unarchiveSession,
 } from '@/app/composition/host-commands.js';
@@ -242,6 +243,8 @@ async function toggleCapability(
    * 消失、也可能让此前与它撞名的另一条命令生效。
    */
   await refreshPluginCommands(bridge, dispatch);
+  // 启停改变哪些插件界面可用：检视分区、路由与转录卡片都按新目录撤下或出现。
+  await refreshPluginCatalog(bridge, dispatch);
 }
 
 async function deleteSummonEntry(

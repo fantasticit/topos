@@ -164,18 +164,27 @@ describe('能力块那两条 RPC', () => {
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
   });
 
-  it('启停成功后重读一次命令表，并把新表灌回界面', async () => {
+  it('启停成功后重读一次命令表与插件目录，并把新表灌回界面', async () => {
     const listing = { commands: [], rejected: [] };
-    const bridge = fakeBridge({ 'capability.set': CAPS, 'plugin.commands': listing });
+    const bridge = fakeBridge({
+      'capability.set': CAPS,
+      'plugin.commands': listing,
+      'plugin.list': [],
+    });
     const dispatch = vi.fn();
     const actions = createHostActions(bridge, 'workspace-1', dispatch);
 
     await actions.setCapabilityEnabled('fixture-foundation', false);
 
-    expect(bridge.calls.map((one) => one.method)).toEqual(['capability.set', 'plugin.commands']);
+    expect(bridge.calls.map((one) => one.method)).toEqual([
+      'capability.set',
+      'plugin.commands',
+      'plugin.list',
+    ]);
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'hydrate', pluginCommandsRead: 'ok' }),
     );
+    expect(dispatch).toHaveBeenCalledWith({ type: 'hydrate', pluginCatalog: [] });
   });
 
   it('宿主拒绝启停时不重读命令表——表没有变', async () => {
@@ -189,5 +198,6 @@ describe('能力块那两条 RPC', () => {
     await actions.setCapabilityEnabled('fixture-pinned', false);
 
     expect(bridge.calls.some((one) => one.method === 'plugin.commands')).toBe(false);
+    expect(bridge.calls.some((one) => one.method === 'plugin.list')).toBe(false);
   });
 });

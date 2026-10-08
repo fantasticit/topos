@@ -131,6 +131,27 @@ export default defineConfig({
           '../topos-plugin-artifact/src/plugin.ts',
         ),
         '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
+        '@topos/app/plugin-catalog': path.resolve(
+          __dirname,
+          '../topos-app/src/features/capabilities/data/plugin-catalog.ts',
+        ),
+        '@topos/app/inspector-sections-model': path.resolve(
+          __dirname,
+          '../topos-app/src/app/composition/inspector-sections-model.ts',
+        ),
+        '@topos/app/surface-port': path.resolve(
+          __dirname,
+          '../topos-app/src/app/routing/plugin-surface-port.ts',
+        ),
+        '@topos/app/surface-topics': path.resolve(
+          __dirname,
+          '../topos-app/src/app/routing/plugin-surface-topics.ts',
+        ),
+        '@topos/app/plugin-topic-client': path.resolve(
+          __dirname,
+          '../topos-app/src/platform/host/plugin-topic-client.ts',
+        ),
+        '@topos/plugin-ui-api': path.resolve(__dirname, '../topos-plugin-ui-api/src/index.ts'),
         '@topos/app/transcript': path.resolve(
           __dirname,
           '../topos-app/src/features/conversation/model/transcript/index.ts',

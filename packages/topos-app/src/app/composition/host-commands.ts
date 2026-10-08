@@ -6,6 +6,7 @@ import {
   loadCapabilities,
   loadPluginCommands,
   loadPluginCatalog,
+  pluginCatalogRowsOf,
 } from '@/features/capabilities/data/index.js';
 import { asSessions } from '@/features/conversation/data/index.js';
 import { asModelDoc } from '@/features/models/data/index.js';
@@ -30,6 +31,26 @@ export async function refreshPluginCommands(
     dispatch({ type: 'hydrate', pluginCommands, pluginCommandsRead: 'ok' });
   } catch {
     dispatch({ type: 'hydrate', pluginCommandsRead: 'failed' });
+  }
+}
+
+/**
+ * 重读插件目录。启停与目录变更都会改变哪些插件界面可用（runtime 界面要求插件 active，
+ * 停用即撤销）；只在首轮读一次的话，停用之后界面还挂着、启用之后界面不出现。
+ *
+ * **失败保留原表**：空表的意思是「一个插件都没有」，那是假话。
+ */
+export async function refreshPluginCatalog(
+  bridge: HostBridge,
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  try {
+    dispatch({
+      type: 'hydrate',
+      pluginCatalog: pluginCatalogRowsOf(await bridge.call('plugin.list')),
+    });
+  } catch {
+    // 下一次失效信封或启停会再读一次。
   }
 }
 
