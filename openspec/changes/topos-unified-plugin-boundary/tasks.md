@@ -981,6 +981,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
 - [ ] 10.10 C2 Memory（2.5–4 亿）。
+  - [x] UX 初稿 S-MEMORY-01 v1 与 design §23.10 就绪（两种放置对比，推荐方案 A）；**待用户裁决**，裁决前不开始
+        设置页界面实现（C2-6 契约 / C2-7 迁 surface）。
 - [ ] 10.11 C4 Work（2.5–4 亿）→ C5 Subagent（2–3.5 亿）；App 层 C4→C5→C6 串行。
 - [ ] 10.12 C6 Team（5–9 亿，含开放召唤；`TOPOS_TEAM` 删除）。
 - [ ] 10.13 C8 External Agent（5–9 亿，含 CLI `run --agent` 兼容轨删除与 owner 子命令）。

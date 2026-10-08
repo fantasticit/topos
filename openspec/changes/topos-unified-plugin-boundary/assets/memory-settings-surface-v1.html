@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>记忆设置页放置初稿 v1</title>
+    <!--
+      S-MEMORY-01 记忆设置页迁入 owner 隔离 surface 的放置方案对比 · UX 初稿 v1 · 2026-10-08 · 状态：初稿，待裁决。
+      配色一律引真实的 tokens.css，零颜色字面量。暗色由 `:root[data-scheme='dark']` 驱动（?scheme=dark）；
+      ?frame= 选帧（a-pane | a-edit | a-disabled | a-failed | b-card | b-modal | b-disabled | motion），
+      ?narrow=1 切 390px。渲染脚本见同目录 render-memory-settings.mjs。所有内容均为示例数据。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      const query = new URLSearchParams(location.search);
+      if (query.get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';
+      if (query.get('narrow') === '1') document.documentElement.dataset.narrow = 'true';
+      document.documentElement.dataset.frame = query.get('frame') ?? 'a-pane';
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 0 0 32px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+        font-size: var(--fs-md);
+        line-height: 1.5;
+      }
+      button { font: inherit; color: inherit; }
+      .banner {
+        display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+        padding: 14px 40px; background: hsl(var(--muted)); border-bottom: 1px solid hsl(var(--border));
+        font-size: var(--fs-xs); color: hsl(var(--subtle));
+      }
+      .banner strong { color: hsl(var(--foreground)); font-size: var(--fs-sm); }
+      .badge {
+        padding: 1px 8px; border-radius: var(--radius-pill);
+        border: 1px solid hsl(var(--tone-amber)); color: hsl(var(--tone-amber));
+      }
+      .stage { padding: 28px 40px 0; }
+      .note { margin: 0 0 16px; max-width: 1100px; font-size: var(--fs-sm); color: hsl(var(--subtle)); }
+      .note b { color: hsl(var(--foreground)); }
+      .frame { display: none; }
+      [data-frame='a-pane'] .frame[data-id='a-pane'],
+      [data-frame='a-edit'] .frame[data-id='a-edit'],
+      [data-frame='a-disabled'] .frame[data-id='a-disabled'],
+      [data-frame='a-failed'] .frame[data-id='a-failed'],
+      [data-frame='b-card'] .frame[data-id='b-card'],
+      [data-frame='b-modal'] .frame[data-id='b-modal'],
+      [data-frame='b-disabled'] .frame[data-id='b-disabled'],
+      [data-frame='motion'] .frame[data-id='motion'] { display: block; }
+
+      /* ── 设置弹窗外框（照现状 app-settings.module.css：左栏 224px，高 700px） ── */
+      .settings {
+        position: relative; display: flex; width: 1040px; height: 640px; overflow: hidden;
+        background: hsl(var(--card)); border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-modal); box-shadow: var(--shadow-lg);
+      }
+      .nav {
+        width: 224px; flex-shrink: 0; padding: 26px 12px 16px; display: flex; flex-direction: column; gap: 2px;
+        background: hsl(var(--foreground) / 0.03); border-right: 1px solid hsl(var(--border));
+      }
+      .group { margin-top: 12px; padding: 8px 10px 4px; color: hsl(var(--foreground) / 0.48); font-size: var(--fs-2xs); font-weight: 600; }
+      .group:first-child { margin-top: 0; }
+      .item { padding: 7px 10px; border-radius: var(--radius-control); font-size: var(--fs-sm); }
+      .item.on { background: var(--active-bg); font-weight: 600; }
+      .item .hint { display: block; font-size: var(--fs-2xs); color: hsl(var(--subtle)); font-weight: 400; }
+      .mark-new { outline: 2px dashed hsl(var(--tone-blue)); outline-offset: 2px; }
+      .pane { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .pane-head { padding: 22px 28px 12px; border-bottom: 1px solid hsl(var(--border)); }
+      .pane-head h2 { margin: 0; font-size: var(--fs-lg); }
+      .pane-head p { margin: 2px 0 0; color: hsl(var(--subtle)); font-size: var(--fs-sm); }
+      .surface { position: relative; flex: 1; overflow: hidden; padding: 18px 28px; }
+      .surface-edge { position: absolute; inset: 8px 12px; border: 1px dashed hsl(var(--tone-blue) / 0.6); border-radius: var(--radius-panel); pointer-events: none; }
+      .surface-edge span { position: absolute; top: -10px; right: 12px; padding: 0 6px; background: hsl(var(--card)); color: hsl(var(--tone-blue)); font-size: var(--fs-2xs); }
+
+      /* ── 记忆页正文（照现状 MemoryCenter：说明、候选开关、候选、全局 / 工作区两段） ── */
+      .intro { margin: 0 0 14px; color: hsl(var(--subtle)); font-size: var(--fs-sm); }
+      .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); margin-bottom: 14px; }
+      .row p { margin: 2px 0 0; color: hsl(var(--subtle)); font-size: var(--fs-xs); }
+      .switch { width: 34px; height: 20px; border-radius: var(--radius-pill); background: hsl(var(--brand)); position: relative; flex: none; }
+      .switch::after { content: ''; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: hsl(var(--card)); }
+      .sec-head { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0 8px; }
+      .sec-head h3 { margin: 0; font-size: var(--fs-md); }
+      .sec-head p { margin: 0; color: hsl(var(--subtle)); font-size: var(--fs-xs); }
+      .btn { padding: 4px 12px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: hsl(var(--card)); font-size: var(--fs-sm); }
+      .btn.primary { background: hsl(var(--brand)); color: hsl(var(--background)); border-color: transparent; }
+      .rec { padding: 10px 14px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); margin-bottom: 8px; font-size: var(--fs-sm); }
+      .rec small { display: block; margin-top: 2px; color: hsl(var(--subtle)); font-size: var(--fs-2xs); }
+
+      /* ── 隔离 surface 内的编辑层：只能盖住 iframe 自己的矩形 ── */
+      .veil { position: absolute; inset: 0; background: var(--modal-mask-background); backdrop-filter: blur(1px); }
+      .dialog {
+        position: absolute; left: 50%; top: 40px; transform: translateX(-50%); width: min(520px, calc(100% - 32px));
+        background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-modal);
+        box-shadow: var(--shadow-lg); padding: 18px 20px;
+      }
+      .dialog h4 { margin: 0 0 12px; font-size: var(--fs-md); }
+      .field { margin-bottom: 10px; font-size: var(--fs-sm); }
+      .field div { margin-top: 4px; padding: 6px 10px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); min-height: 32px; }
+      .field div.tall { min-height: 76px; }
+      .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+      /* ── 状态面板（停用 / 加载失败） ── */
+      .state { margin: 40px auto 0; max-width: 460px; text-align: center; }
+      .state .glyph { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid hsl(var(--danger)); color: hsl(var(--danger)); font-weight: 700; }
+      .state h3 { margin: 10px 0 4px; font-size: var(--fs-md); }
+      .state p { margin: 0 0 12px; color: hsl(var(--subtle)); font-size: var(--fs-sm); }
+      .toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 8px 14px; border-radius: var(--radius-control); background: hsl(var(--foreground)); color: hsl(var(--background)); font-size: var(--fs-sm); white-space: nowrap; }
+
+      /* ── 方案 B：插件页卡片 + 920px 设置弹窗 ── */
+      .plugins { width: 1040px; }
+      .plugins h1 { margin: 0 0 14px; font-size: var(--fs-xl); }
+      .gh { margin: 14px 0 10px; font-size: var(--fs-sm); font-weight: 650; }
+      .gh span { font-weight: 400; color: hsl(var(--subtle)); font-size: var(--fs-xs); margin-left: 8px; }
+      .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .card { border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); padding: 16px; background: hsl(var(--card)); min-height: 146px; display: flex; flex-direction: column; }
+      .card .t { display: flex; justify-content: space-between; font-weight: 650; }
+      .card .t span { font-weight: 400; color: hsl(var(--subtle)); font-size: var(--fs-xs); }
+      .card p { margin: 8px 0 12px; color: hsl(var(--subtle)); font-size: var(--fs-sm); flex: 1; }
+      .card .foot { display: flex; justify-content: flex-end; }
+      .backdrop { position: relative; width: 1040px; height: 640px; border-radius: var(--radius-modal); overflow: hidden; background: hsl(var(--background)); border: 1px solid hsl(var(--border)); }
+      .backdrop .dim { position: absolute; inset: 0; background: hsl(var(--foreground) / 0.32); }
+      .modal { position: absolute; left: 50%; top: 28px; transform: translateX(-50%); width: 920px; height: 584px; display: flex; flex-direction: column; background: hsl(var(--card)); border-radius: var(--radius-modal); box-shadow: var(--shadow-lg); }
+      .modal header { display: flex; justify-content: space-between; padding: 16px 22px; border-bottom: 1px solid hsl(var(--border)); font-weight: 650; }
+
+      /* ── 运动三帧 ── */
+      .strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; width: 1180px; }
+      .mini { position: relative; height: 300px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); overflow: hidden; background: hsl(var(--card)); }
+      .mini { padding: 12px; font-size: var(--fs-xs); }
+      .mini .rec { padding: 6px 10px; }
+      .mini[data-reduced='true'] .rec:nth-of-type(2) { box-shadow: inset 2px 0 0 hsl(var(--tone-blue)); }
+      .mini .veil { opacity: var(--o, 1); }
+      .mini .dialog { top: 30px; width: calc(100% - 32px); padding: 12px; transform: translateX(-50%) translateY(var(--dy, 0)); opacity: var(--o, 1); }
+      .cap { margin-top: 6px; font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+      .cap b { color: hsl(var(--foreground)); }
+
+      /* ── 390px 窄窗口：设置弹窗导航改为顶部横条（照现状 @media max-width:640px） ── */
+      [data-narrow='true'] .banner, [data-narrow='true'] .stage { padding-left: 16px; padding-right: 16px; }
+      [data-narrow='true'] .settings, [data-narrow='true'] .plugins, [data-narrow='true'] .backdrop { width: 358px; }
+      [data-narrow='true'] .settings { flex-direction: column; height: 720px; }
+      [data-narrow='true'] .nav { width: 100%; flex-direction: row; overflow: hidden; padding: 8px; border-right: 0; border-bottom: 1px solid hsl(var(--border)); }
+      [data-narrow='true'] .nav .group, [data-narrow='true'] .nav .hint { display: none; }
+      [data-narrow='true'] .nav .item { white-space: nowrap; }
+      [data-narrow='true'] .pane-head, [data-narrow='true'] .surface { padding-left: 16px; padding-right: 16px; }
+      [data-narrow='true'] .cards { grid-template-columns: 1fr; }
+      [data-narrow='true'] .backdrop { height: 720px; }
+      [data-narrow='true'] .modal { width: 342px; height: 680px; top: 20px; }
+      [data-narrow='true'] .note { font-size: var(--fs-xs); }
+    </style>
+  </head>
+  <body>
+    <div class="banner">
+      <strong>S-MEMORY-01</strong>
+      <span id="frame-name"></span>
+      <span>v1 · 2026-10-08</span>
+      <span class="badge">UX 初稿 · 待裁决</span>
+      <span>设计源 assets/memory-settings-surface-v1.html · 示例数据为虚构</span>
+    </div>
+
+    <template id="memory-body">
+      <p class="intro">正式记忆仅由您或模型的显式操作产生。后台整理只生成待审核候选，接受前不会改变正式记忆。</p>
+      <div class="row">
+        <div><strong>生成待审核候选</strong><p>成功轮次结束后在后台整理候选；必须审核后才会写入正式记忆。</p></div>
+        <div class="switch" role="img" aria-label="已开启"></div>
+      </div>
+      <div class="sec-head"><h3>全局记忆</h3><button class="btn">新建</button></div>
+      <p class="intro" style="margin-top: -4px">适用于全部工作区，适合长期偏好与稳定事实。</p>
+      <div class="rec">回复使用简体中文，结论先行。<small>始终带入 · 修订 2</small></div>
+      <div class="rec">提交前先运行本地验证命令。<small>按相关性带入 · 修订 1</small></div>
+      <div class="sec-head"><h3>当前工作区记忆</h3><button class="btn">新建</button></div>
+      <div class="rec">发布说明使用季度编号命名。<small>按相关性带入 · 修订 1</small></div>
+    </template>
+
+    <template id="edit-dialog">
+      <div class="veil"></div>
+      <div class="dialog" role="dialog" aria-label="修改记忆">
+        <h4>修改记忆</h4>
+        <div class="field">内容<div class="tall">提交前先运行本地验证命令。</div></div>
+        <div class="field">标签<div>流程</div></div>
+        <div class="field">每轮始终带入　<span class="switch" style="display:inline-block;vertical-align:middle"></span></div>
+        <div class="actions"><button class="btn">取消</button><button class="btn primary">保存</button></div>
+      </div>
+    </template>
+
+    <div class="stage">
+      <!-- 方案 A：设置弹窗里的一格（新增 'pane' 放置 + 平台分组） -->
+      <section class="frame" data-id="a-pane" data-name="A-01 方案 A · 设置弹窗一级导航（缺省态）">
+        <p class="note"><b>方案 A</b>：surface 声明 <code>settingsPlacement: 'pane'</code> 与平台分组 <code>settingsGroup: 'model'</code>。
+          左栏由平台用 surface 的标题与说明生成「记忆」一格（虚线框），右栏表头由平台画、正文是 owner 的隔离 surface（蓝色虚线为 iframe 边界）。
+          分组标题由「模型与记忆」改为不含能力名的「模型与能力」。入口位置与现状相同。</p>
+        <div class="settings" data-capture="settings">
+          <nav class="nav">
+            <div class="group">工作方式</div><div class="item">Agent 对话<span class="hint">上下文发送、自动摘要与会话续接</span></div>
+            <div class="group">偏好设置</div><div class="item">通用</div><div class="item">快捷键</div>
+            <div class="group">模型与能力</div><div class="item">模型<span class="hint">模型档案与默认模型</span></div>
+            <div class="item on mark-new">记忆<span class="hint">长期记忆与工作偏好</span></div>
+            <div class="group">数据与安全</div><div class="item">使用概览</div><div class="item">安全中心</div><div class="item">诊断</div>
+            <div class="group">已归档</div><div class="item">已归档任务</div>
+          </nav>
+          <div class="pane">
+            <div class="pane-head"><h2>记忆</h2><p>长期记忆与工作偏好</p></div>
+            <div class="surface" data-body="memory"><div class="surface-edge"><span>owner surface（iframe）</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="frame" data-id="a-edit" data-name="A-02 方案 A · 编辑弹层只盖住 surface 区域">
+        <p class="note"><b>与现状的差异</b>：现状的修改弹窗是全窗 <code>AppModal</code>；迁入隔离 surface 后弹层只能盖住 iframe 自己的矩形（右栏表头与左栏不被遮罩、仍可点击）。
+          打开时焦点进入「内容」输入框，Esc / 取消 / 保存后焦点回到触发它的那条记录的「修改」按钮。表单在 390px 下按 surface 高度内部滚动，不被设置外框裁切。</p>
+        <div class="settings">
+          <nav class="nav">
+            <div class="group">模型与能力</div><div class="item">模型</div><div class="item on">记忆<span class="hint">长期记忆与工作偏好</span></div>
+            <div class="group">数据与安全</div><div class="item">使用概览</div><div class="item">安全中心</div>
+          </nav>
+          <div class="pane">
+            <div class="pane-head"><h2>记忆</h2><p>长期记忆与工作偏好</p></div>
+            <div class="surface" data-body="memory" data-dialog="edit"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="frame" data-id="a-disabled" data-name="A-03 方案 A · 记忆插件停用后">
+        <p class="note"><b>停用语义变化</b>：surface <code>lifecycle: runtime</code>，停用后左栏「记忆」一格整格撤下（不留灰掉的入口，缺省态不摆标记）；
+          正停在这一格的用户回到同组第一格「模型」，底部一次性提示说明原因与去哪恢复。现状是这一格照常显示、操作时才报错。</p>
+        <div class="settings">
+          <nav class="nav">
+            <div class="group">偏好设置</div><div class="item">通用</div><div class="item">快捷键</div>
+            <div class="group">模型与能力</div><div class="item on">模型<span class="hint">模型档案与默认模型</span></div>
+            <div class="group">数据与安全</div><div class="item">使用概览</div><div class="item">安全中心</div><div class="item">诊断</div>
+          </nav>
+          <div class="pane">
+            <div class="pane-head"><h2>模型</h2><p>模型档案与默认模型</p></div>
+            <div class="surface"><div class="rec">默认对话模型 · 示例模型 A</div><div class="rec">示例模型 B</div></div>
+            <div class="toast">记忆插件已停用，记忆设置已收起。可在「插件」页重新启用。</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="frame" data-id="a-failed" data-name="A-04 方案 A · surface 加载失败">
+        <p class="note">右栏正文是平台通用的 surface 失败态（与「插件」页设置弹窗同一套），三段式：发生了什么、为什么、下一步。表头与左栏不变。</p>
+        <div class="settings">
+          <nav class="nav">
+            <div class="group">模型与能力</div><div class="item">模型</div><div class="item on">记忆<span class="hint">长期记忆与工作偏好</span></div>
+          </nav>
+          <div class="pane">
+            <div class="pane-head"><h2>记忆</h2><p>长期记忆与工作偏好</p></div>
+            <div class="surface">
+              <div class="state"><span class="glyph" aria-hidden="true">!</span>
+                <h3>记忆设置未能加载</h3>
+                <p>插件页面没有在规定时间内完成加载，已保存的记忆不受影响。请重试；仍然失败时，在「设置 › 诊断」导出诊断信息。</p>
+                <button class="btn">重试</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 方案 B：零新原语，沿用 'plugin' 放置 -->
+      <section class="frame" data-id="b-card" data-name="B-01 方案 B · 插件页「可配置的插件」组">
+        <p class="note"><b>方案 B</b>：沿用既有 <code>settingsPlacement: 'plugin'</code>（外观页先例），零新原语。设置弹窗左栏不再有「记忆」，
+          「模型与记忆」组只剩「模型」并改名「模型」；记忆卡从「内置插件」组移入「可配置的插件」组，带「打开设置」。代价：最常用的设置之一离开一级导航，
+          从设置弹窗进来的用户找不到它。</p>
+        <div class="plugins">
+          <h1>插件</h1>
+          <div class="gh">可配置的插件<span>以下插件提供单独的设置页面；启用与停用请在下方「内置插件」一组中操作</span></div>
+          <div class="cards">
+            <div class="card mark-new"><div class="t">记忆<span>可用</span></div><p>在会话之间保留您确认过的偏好与事实，供后续任务参考。</p><div class="foot"><button class="btn">打开设置</button></div></div>
+            <div class="card"><div class="t">知识库<span>可用</span></div><p>在工作区中维护由模型整理、供您阅读的资料页。</p><div class="foot"><button class="btn">打开设置</button></div></div>
+            <div class="card"><div class="t">定时任务<span>可用</span></div><p>按计划在指定工作区中自动执行任务。</p><div class="foot"><button class="btn">打开设置</button></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="frame" data-id="b-modal" data-name="B-02 方案 B · 「记忆设置」弹窗（920px）">
+        <p class="note">点「打开设置」弹出 920px 的「记忆设置」弹窗，正文是同一个 owner surface；修改记录的弹层仍只能盖住 iframe 的矩形（弹窗头不被遮罩）。
+          关闭弹窗焦点回到卡片上的「打开设置」。</p>
+        <div class="backdrop">
+          <div class="dim"></div>
+          <div class="modal">
+            <header><span>记忆设置</span><span aria-label="关闭">✕</span></header>
+            <div class="surface" data-body="memory"><div class="surface-edge"><span>owner surface（iframe）</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="frame" data-id="b-disabled" data-name="B-03 方案 B · 记忆插件停用后">
+        <p class="note">停用后记忆卡显示「已停用」且不提供「打开设置」（与 A2 消息通道卡同形）；已打开的「记忆设置」弹窗关闭并给出与 A-03 同一句提示。</p>
+        <div class="plugins">
+          <div class="gh">可配置的插件<span>以下插件提供单独的设置页面；启用与停用请在下方「内置插件」一组中操作</span></div>
+          <div class="cards">
+            <div class="card"><div class="t">记忆<span>已停用</span></div><p>在会话之间保留您确认过的偏好与事实，供后续任务参考。</p></div>
+            <div class="card"><div class="t">知识库<span>可用</span></div><p>在工作区中维护由模型整理、供您阅读的资料页。</p><div class="foot"><button class="btn">打开设置</button></div></div>
+            <div class="card"><div class="t">定时任务<span>可用</span></div><p>按计划在指定工作区中自动执行任务。</p><div class="foot"><button class="btn">打开设置</button></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="frame" data-id="motion" data-name="M-01 编辑弹层三帧与减少动态效果（两方案相同）">
+        <p class="note">触发：点记录行的「修改」。遮罩 140 ms 线性淡入；弹层自上方 8px 处下移到位并淡入，200 ms，<code>cubic-bezier(.2,0,0,1)</code>；
+          内容延迟 50 ms、120 ms 淡入。收起 160 ms，<code>cubic-bezier(.4,0,1,1)</code>，原路收回。被点的记录行全程不动。
+          减少动态效果：撤掉位移与补间，遮罩与弹层直接出现；被编辑那条记录加 2px 左描边，表明弹层属于它。</p>
+        <div class="strip">
+          <div><div class="mini" data-body="memory"></div><div class="cap"><b>帧 1 · 点击前</b>：指针在「修改」上</div></div>
+          <div><div class="mini" data-body="memory" data-dialog="edit" style="--o: 0.45; --dy: -6px"></div><div class="cap"><b>帧 2 · 过渡中</b>：约 100 ms，遮罩半透明，弹层下移</div></div>
+          <div><div class="mini" data-body="memory" data-dialog="edit"></div><div class="cap"><b>帧 3 · 展开</b>：200 ms 到位，焦点在「内容」</div></div>
+          <div><div class="mini" data-body="memory" data-dialog="edit" data-reduced="true"></div><div class="cap"><b>减少动态效果</b>：即时出现，无位移</div></div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const frame = document.documentElement.dataset.frame;
+      const current = document.querySelector(`.frame[data-id='${frame}']`);
+      document.getElementById('frame-name').textContent = current?.dataset.name ?? '';
+      for (const host of document.querySelectorAll('[data-body="memory"]')) {
+        host.prepend(document.getElementById('memory-body').content.cloneNode(true));
+        if (host.dataset.dialog === 'edit') {
+          host.append(document.getElementById('edit-dialog').content.cloneNode(true));
+        }
+      }
+    </script>
+  </body>
+</html>

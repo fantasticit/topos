@@ -2335,3 +2335,66 @@ interface ExtensionActivity {
    到达时消失。按此定稿；C4 实现时若不可行再回改本节。
 
 本节当前无仍未决问题。
+
+### 23.10 记忆设置页放置 UX 初稿（S-MEMORY-01，v1，2026-10-08，初稿 · 待裁决）
+
+C2-7 把 App 的 `features/memory`（记忆设置页）迁入 `@topos/plugin-memory` 的隔离 surface 后，App 不得再
+写「记忆」这一格与「模型与记忆」组名。诊断（`diagnostics/hardcut-c2-memory.md` §4.5）给了两种放置，本节两种
+都画出对比，**推荐方案 A，等待裁决；裁决前不开始设置页的界面实现**。
+
+状态：**UX 初稿 v1 · 2026-10-08 · 未经用户确认**。设计源 `assets/memory-settings-surface-v1.html`（`<link>` 真实
+`tokens.css`，零颜色字面量；`?frame=…&scheme=light|dark[&narrow=1]`），PNG 由 `assets/render-memory-settings.mjs`
+以无头 Chromium 在 1280×800（窄窗口 390×844@2x）下渲染。示例记忆、插件与模型名均为虚构。
+
+| 屏幕编号        | 内容                                                       | 图片（亮 / 暗；窄窗口仅亮）                                    |
+| --------------- | ---------------------------------------------------------- | -------------------------------------------------------------- |
+| S-MEMORY-01-A01 | 方案 A：设置弹窗一级导航「模型与能力 › 记忆」（缺省态）    | `assets/ux-memory-settings-v1-a-pane-{light,dark,narrow}.png`  |
+| S-MEMORY-01-A02 | 方案 A：编辑弹层只盖住 surface 区域，焦点进出路径          | `assets/ux-memory-settings-v1-a-edit-{light,dark,narrow}.png`  |
+| S-MEMORY-01-A03 | 方案 A：记忆插件停用后整格撤下、回落到「模型」并一次性提示 | `assets/ux-memory-settings-v1-a-disabled-{light,dark}.png`     |
+| S-MEMORY-01-A04 | 方案 A：surface 加载失败（平台通用失败态，三段式）         | `assets/ux-memory-settings-v1-a-failed-{light,dark}.png`       |
+| S-MEMORY-01-B01 | 方案 B：插件页「可配置的插件」组里的记忆卡 + 打开设置      | `assets/ux-memory-settings-v1-b-card-{light,dark}.png`         |
+| S-MEMORY-01-B02 | 方案 B：920px「记忆设置」弹窗                              | `assets/ux-memory-settings-v1-b-modal-{light,dark,narrow}.png` |
+| S-MEMORY-01-B03 | 方案 B：停用后卡片「已停用」、无打开设置                   | `assets/ux-memory-settings-v1-b-disabled-{light,dark}.png`     |
+| S-MEMORY-01-M01 | 编辑弹层三帧与减少动态效果（两方案相同）                   | `assets/ux-memory-settings-v1-motion-{light,dark}.png`         |
+
+![S-MEMORY-01-A01 亮色：方案 A](assets/ux-memory-settings-v1-a-pane-light.png)
+
+![S-MEMORY-01-A02 暗色：方案 A 编辑弹层](assets/ux-memory-settings-v1-a-edit-dark.png)
+
+![S-MEMORY-01-B01 亮色：方案 B 插件卡](assets/ux-memory-settings-v1-b-card-light.png)
+
+![S-MEMORY-01-B02 亮色：方案 B 设置弹窗](assets/ux-memory-settings-v1-b-modal-light.png)
+
+**两方案**
+
+- **方案 A（新增 `'pane'` 放置 + 平台分组）**：manifest settings surface 声明 `settingsPlacement: 'pane'` 与
+  `settingsGroup`（平台闭集 `'work-mode' | 'preferences' | 'model' | 'data-security'`）；App 用 surface 的
+  `title/description` 生成左栏一格，右栏表头由平台画、正文是通用 `PluginSurfaceHost`。分组标题「模型与记忆」改为
+  不含能力名的「模型与能力」。代价：契约新增一个放置值与一个分组字段（U16，硬切内唯一消费者）。
+- **方案 B（零新原语，沿用 `'plugin'`）**：照外观页先例，记忆卡移入插件页「可配置的插件」组，点「打开设置」进
+  920px 弹窗；设置弹窗左栏不再有「记忆」，「模型与记忆」组改名「模型」。代价：最常用的设置之一离开一级导航，
+  从设置弹窗进来的用户在原位置找不到它，要先知道它是「插件」。
+
+**推荐 A**，按 `rules/ux-design-principles.md` 的判据：
+
+1. 入口位置不变（§4.2 同一类东西用同一套视觉语言：记忆与「模型」同为「助理凭什么工作」的配置，B 把同组两格拆到
+   两个页面）；B 让一个用户每周都会去的入口多走一跳且换了心智模型（「设置」→「插件」）。
+2. 两方案的编辑弹层都只能盖住 iframe 自己的矩形（A02 / B02），iframe 约束不分高下；B 还多一层模态（插件页 →
+   设置弹窗 → 编辑弹层），关闭与焦点归还路径更长。
+3. 停用语义两方案都正确（缺省态不摆标记：A 整格撤下，B 卡片「已停用」无按钮）；A 的回落规则需平台多实现一条
+   「当前格消失时落到同组第一格」，成本小且通用。
+4. A 的契约成本是一个闭集枚举值 + 一个闭集分组，平台命名不含领域词；若裁 B，契约零改动，只保留本初稿。
+
+**交互约定（两方案共用）**：入口见上；主流程照现状 MemoryCenter（候选开关、待审核候选、全局 / 工作区记忆增改删、
+修订历史）原样搬入 surface，数据经 surface `bridge` 的 control 调用落到 owner `memory.*`；编辑弹层打开时焦点进
+「内容」，Esc / 取消 / 保存后回到触发行的「修改」按钮；加载中沿用通用 surface 加载态；加载失败见 A04（「重试」、
+仍失败去「设置 › 诊断」）；无工作区时「当前工作区记忆」段沿用现状空态文案；390px 下导航为顶部横条（现状
+`@media (max-width:640px)`），表单在 surface 高度内滚动。运动：遮罩 140 ms 线性淡入，弹层 200 ms
+`cubic-bezier(.2,0,0,1)` 自上方 8px 下移、内容延迟 50 ms 淡入；收起 160 ms `cubic-bezier(.4,0,1,1)`；减少动态效果
+下即时出现，被编辑的记录加 2px 左描边表明归属。
+
+**验收映射**：A01/B01–B02 → 「真实 catalog 下设置页（或插件卡）出现记忆入口，list/create/update/remove/
+proposals.*/settings.update 经 surface session 落到 owner control」；A03/B03 → 「停用后入口撤下，已打开的页面关闭并
+提示」；A04 → surface 失败态；M01 → 键盘焦点进出与减少动态效果；亮 / 暗、390px 各帧见上表。
+
+**未决（待裁决）**：①选 A 还是 B；②A 的组名「模型与能力」是否接受（备选「模型与资料」）；③A03 的一次性提示文案。
