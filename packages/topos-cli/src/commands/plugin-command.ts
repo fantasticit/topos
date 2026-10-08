@@ -3,7 +3,11 @@ import type {
   PluginDataScopeIdentity,
   PluginProcessAccessProvider,
 } from '@topos/plugin-node-api';
-import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import {
+  type OwnedPluginContribution,
+  type PluginContributionRegistry,
+  pluginInvocationLedgerOf,
+} from '@topos/plugin-runtime';
 
 import type { CliPluginGeneration } from './plugin-generation.js';
 
@@ -14,12 +18,15 @@ export interface PluginCliCommandDispatchOptions {
   readonly closeProcessScope?: ((scope: PluginDataScopeIdentity) => Promise<void>) | undefined;
 }
 
-function commandOwner(registry: PluginContributionRegistry | undefined, commandId: string) {
+function commandOwner(
+  registry: PluginContributionRegistry | undefined,
+  commandId: string,
+): { readonly registry: PluginContributionRegistry; readonly record: OwnedPluginContribution } {
   const owners = registry?.list('cli-command').filter((record) => record.id === commandId) ?? [];
-  if (owners.length !== 1) {
+  if (registry === undefined || owners.length !== 1) {
     throw new Error(`CLI 命令 ${commandId} 缺少唯一 active owner。`);
   }
-  return owners[0]!.plugin;
+  return { registry, record: owners[0]! };
 }
 
 /** 平台帮助只投影当前可执行的插件命令摘要，不解释插件自己的子命令语法。 */
@@ -47,8 +54,9 @@ export function dispatchPluginCliCommand(
   if (command === undefined) {
     return undefined;
   }
+  const owner = commandOwner(generation.snapshot.registry, name);
   const invocation = openCliPluginProcessInvocation(
-    commandOwner(generation.snapshot.registry, name),
+    owner.record.plugin,
     name,
     options.processAccessProvider,
     {
@@ -56,12 +64,10 @@ export function dispatchPluginCliCommand(
       closeScope: options.closeProcessScope,
     },
   );
-  try {
-    return Promise.resolve(
-      command.execute({ ...context, argv: argv.slice(1), processes: invocation.access }),
-    ).finally(invocation.close);
-  } catch (error) {
-    void invocation.close();
-    throw error;
-  }
+  // 经在途账本执行：所属插件代排空时命令收到 signal，排空后兑现的退出码改报「结果未知」。
+  return pluginInvocationLedgerOf(owner.registry)
+    .invoke(owner.record, (signal) =>
+      command.execute({ ...context, argv: argv.slice(1), processes: invocation.access, signal }),
+    )
+    .finally(invocation.close);
 }

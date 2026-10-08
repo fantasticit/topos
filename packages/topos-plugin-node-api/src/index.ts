@@ -18,6 +18,7 @@ import type { PluginDataScopeHandle } from './data-scope.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginCliSessionHost } from './cli-session.js';
 import type { PluginProcessAccess } from './process-supervisor.js';
+import type { PluginPeerAccess } from './peer-access.js';
 
 export type {
   AgentRequest,
@@ -35,6 +36,7 @@ export * from './data-scope.js';
 export * from './run-contribution.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';
+export * from './peer-access.js';
 export * from './process-capability-provider.js';
 export * from './model-binding-access.js';
 export * from './owner-bound-model-tool.js';
@@ -311,6 +313,8 @@ export interface PluginCliCommandContext {
   readonly readSecret?: ((label: string) => Promise<string>) | undefined;
   /** 由 CLI 组合根提供的通用持续会话呈现器；插件只实现会话，不拥有终端 UI。 */
   readonly sessionHost?: PluginCliSessionHost | undefined;
+  /** 命令所属插件代开始排空时中止；语义同 `PluginControlContext.signal`。 */
+  readonly signal?: AbortSignal | undefined;
 }
 
 export interface PluginCliCommandContribution {
@@ -527,6 +531,13 @@ export interface PluginControlContext {
   readonly htmlPreview?: PluginHtmlPreviewAccess | undefined;
   /** 贡献显式申请后，宿主注入与 owner lifecycle 同代的用户作用域句柄。 */
   readonly userScope?: PluginDataScopeHandle | undefined;
+  /**
+   * 本次调用所属插件代开始排空时中止。中止后才兑现的结果不会回传，宿主改报「结果未知」；
+   * 变更类方法应在提交前检查它。
+   */
+  readonly signal?: AbortSignal | undefined;
+  /** 按调用方 generation 签发的插件间 control 调用端口；宿主不提供时为缺省。 */
+  readonly peers?: PluginPeerAccess | undefined;
 }
 
 export interface PluginControlContribution {

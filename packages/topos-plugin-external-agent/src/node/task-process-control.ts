@@ -106,7 +106,16 @@ export function createExternalTaskProcessSupervisor(options: {
         active.add(handle);
         return handle;
       } catch (error) {
-        await attachment.close();
+        // 清理失败不得吞掉启动失败的根因：两者一并上报，cause 指向原始错误。
+        try {
+          await attachment.close();
+        } catch (cleanupError) {
+          throw new AggregateError(
+            [error, cleanupError],
+            '外部任务进程启动失败，且运行附件释放失败。',
+            { cause: error },
+          );
+        }
         throw error;
       }
     },

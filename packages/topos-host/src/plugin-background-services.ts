@@ -4,7 +4,11 @@ import type {
   PluginBackgroundServiceHandle,
   PluginIdentity,
 } from '@topos/plugin-node-api';
-import { createPluginExtensionSlotAccess } from '@topos/plugin-runtime';
+import {
+  createPluginExtensionSlotAccess,
+  type OwnedPluginContribution,
+  type PluginContributionRegistry,
+} from '@topos/plugin-runtime';
 
 import type { ToposHost } from './host.js';
 import { createPluginAgentAccess } from './plugin-agent-access.js';
@@ -21,9 +25,47 @@ export interface PluginBackgroundServices {
   close(): Promise<void>;
 }
 
-interface ServiceRecord {
+/** 槽键：`id@version#generation/contributionId`。换代或换贡献即换槽，不按对象身份。 */
+type ServiceKey = `${string}@${string}#${number}/${string}`;
+
+interface ServiceSlot {
+  readonly key: ServiceKey;
   readonly plugin: PluginIdentity;
   readonly contribution: PluginBackgroundServiceContribution;
+  /** 期望状态最后一次改写本槽时的全局 revision；启动兑现时必须仍等于发起时的值。 */
+  revision: number;
+  desired: boolean;
+  /** 仍属当前期望的那次启动尝试所在的 revision。 */
+  attempt?: number | undefined;
+  handle?: PluginBackgroundServiceHandle | undefined;
+  scope?: PluginProcessScope | undefined;
+}
+
+/** 入口发起时的期望（启动与否、收场与否、启用集合）；注册表内容则在 reconcile 时现读。 */
+interface Intent {
+  readonly started: boolean;
+  readonly closed: boolean;
+  readonly enabled: ReadonlySet<string> | undefined;
+}
+
+interface PendingStart {
+  readonly plugin: PluginIdentity;
+  readonly settled: Promise<void>;
+}
+
+function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
+  return typeof (value as Promise<T>).then === 'function';
+}
+
+function serviceKeyOf(record: OwnedPluginContribution): ServiceKey {
+  const { id, version, generation } = record.plugin;
+  return `${id}@${version}#${generation}/${record.id}`;
+}
+
+function samePlugin(left: PluginIdentity, right: PluginIdentity): boolean {
+  return (
+    left.id === right.id && left.version === right.version && left.generation === right.generation
+  );
 }
 
 function contributionOf(value: unknown): PluginBackgroundServiceContribution | undefined {
@@ -34,10 +76,6 @@ function contributionOf(value: unknown): PluginBackgroundServiceContribution | u
   return typeof start === 'function'
     ? (value as unknown as PluginBackgroundServiceContribution)
     : undefined;
-}
-
-function isPromiseLike<T>(value: T | Promise<T>): value is Promise<T> {
-  return typeof (value as Promise<T>).then === 'function';
 }
 
 function backgroundContext(
@@ -65,160 +103,301 @@ function backgroundContext(
 
 type Report = (line: string) => void;
 
+/**
+ * 后台服务控制器。所有入口（启动、启停集合、注册表激活/排空、收场）只做一件事：
+ * 把一次 `reconcile(++revision)` 排进串行链；reconcile 每次**现读**注册表。
+ * 启动兑现时三重比对（未收场、槽仍在、revision 未变）才安装，否则迟到实例立即关闭。
+ */
 class BackgroundServiceController implements PluginBackgroundServices {
-  private readonly handles = new Map<ServiceRecord, PluginBackgroundServiceHandle>();
-  private readonly starts = new Map<ServiceRecord, Promise<void>>();
-  private readonly processScopes = new Map<ServiceRecord, PluginProcessScope>();
-  private readonly leases = new Set<Map<ServiceRecord, () => void>>();
-  private enabledPluginIds: Set<string>;
-  private closed = false;
-  private closing: Promise<void> | undefined;
+  readonly #slots = new Map<ServiceKey, ServiceSlot>();
+  readonly #pending = new Set<PendingStart>();
+  readonly #leases = new Set<Map<ServiceKey, () => void>>();
+  readonly #unsubscribe: readonly (() => void)[];
+  #revision = 0;
+  #transition: Promise<void> = Promise.resolve();
+  /** 尚未结束的 transition 数；链空闲时立即执行，同步贡献因此在入口返回前就已安装。 */
+  #queued = 0;
+  /** 未经宿主收窄前，注册表里 active 的贡献都可运行。 */
+  #enabled: ReadonlySet<string> | undefined;
+  #started = false;
+  #closed = false;
+  #closing: Promise<void> | undefined;
 
   constructor(
-    private readonly records: readonly ServiceRecord[],
     private readonly host: ToposHost,
+    private readonly registry: PluginContributionRegistry | undefined,
     private readonly report: Report,
   ) {
-    this.enabledPluginIds = new Set(records.map((record) => record.plugin.id));
+    this.#unsubscribe =
+      registry === undefined
+        ? []
+        : [
+            registry.onActivate(() => {
+              void this.#enqueue();
+            }),
+            registry.onDrain((plugin) => this.#drain(plugin)),
+          ];
   }
 
   start(): void {
-    for (const record of this.records) {
-      this.startOne(record);
-    }
-  }
-
-  private async closeHandle(
-    record: ServiceRecord,
-    handle: PluginBackgroundServiceHandle,
-  ): Promise<void> {
-    try {
-      await handle.close();
-    } catch (error: unknown) {
-      this.report(`[topos-host] 插件 ${record.plugin.id} 后台服务关闭失败：${String(error)}`);
-    }
-  }
-
-  private startOne(record: ServiceRecord): void {
-    if (
-      this.closed ||
-      !this.enabledPluginIds.has(record.plugin.id) ||
-      this.starts.has(record) ||
-      this.handles.has(record)
-    ) {
+    if (this.#started || this.#closed) {
       return;
     }
-    const processScope = createHostPluginProcessScope(this.host, record.plugin);
-    if (processScope !== undefined) {
-      this.processScopes.set(record, processScope);
-    }
-    const context = backgroundContext(this.host, processScope);
-    try {
-      const result = record.contribution.start(context);
-      if (!isPromiseLike(result)) {
-        this.installHandle(record, result);
-        return;
-      }
-      const pending = result
-        .then(async (handle) => {
-          if (this.closed || !this.enabledPluginIds.has(record.plugin.id)) {
-            await this.closeHandle(record, handle);
-            await this.closeProcessScope(record);
-            return;
-          }
-          this.installHandle(record, handle);
-        })
-        .catch(async (error: unknown) => {
-          this.report(`[topos-host] 插件 ${record.plugin.id} 后台服务启动失败：${String(error)}`);
-          await this.closeProcessScope(record);
-        })
-        .finally(() => this.starts.delete(record));
-      this.starts.set(record, pending);
-    } catch (error: unknown) {
-      this.report(`[topos-host] 插件 ${record.plugin.id} 后台服务启动失败：${String(error)}`);
-      const pending = this.closeProcessScope(record).finally(() => this.starts.delete(record));
-      this.starts.set(record, pending);
-    }
+    this.#started = true;
+    void this.#enqueue();
   }
 
-  private installHandle(record: ServiceRecord, handle: PluginBackgroundServiceHandle): void {
-    this.handles.set(record, handle);
-    for (const lease of this.leases) {
-      const release = this.retainOne(record, handle);
-      if (release !== undefined) {
-        lease.set(record, release);
-      }
-    }
-  }
-
-  private async closeProcessScope(record: ServiceRecord): Promise<void> {
-    const scope = this.processScopes.get(record);
-    if (scope === undefined) {
+  async setEnabledPluginIds(ids: ReadonlySet<string>): Promise<void> {
+    if (this.#closed) {
       return;
     }
-    this.processScopes.delete(record);
-    await scope.close();
+    this.#enabled = new Set(ids);
+    await this.#enqueue();
+    await this.#settled();
   }
 
-  private async stop(record: ServiceRecord): Promise<void> {
-    await this.starts.get(record);
-    const handle = this.handles.get(record);
-    if (handle === undefined) {
-      await this.closeProcessScope(record);
-      return;
-    }
-    this.handles.delete(record);
-    for (const lease of this.leases) {
-      const release = lease.get(record);
-      if (release !== undefined) {
-        lease.delete(record);
-        this.releaseAll([release]);
-      }
-    }
-    await this.closeHandle(record, handle);
-    await this.closeProcessScope(record);
+  close(): Promise<void> {
+    this.#closing ??= this.#closeAll();
+    return this.#closing;
   }
 
   retain(): () => void {
-    if (this.closed) {
+    if (this.#closed) {
       return () => undefined;
     }
-    const releases = new Map<ServiceRecord, () => void>();
-    for (const [record, handle] of this.handles) {
-      const release = this.retainOne(record, handle);
+    const releases = new Map<ServiceKey, () => void>();
+    for (const slot of this.#slots.values()) {
+      const release = slot.handle === undefined ? undefined : this.#retainOne(slot, slot.handle);
       if (release !== undefined) {
-        releases.set(record, release);
+        releases.set(slot.key, release);
       }
     }
-    this.leases.add(releases);
+    this.#leases.add(releases);
     let active = true;
     return () => {
       if (!active) {
         return;
       }
       active = false;
-      this.leases.delete(releases);
-      this.releaseAll([...releases.values()]);
+      this.#leases.delete(releases);
+      this.#releaseAll([...releases.values()]);
       releases.clear();
     };
   }
 
-  private retainOne(
-    record: ServiceRecord,
+  #enqueue(): Promise<void> {
+    const revision = ++this.#revision;
+    const intent: Intent = {
+      started: this.#started,
+      closed: this.#closed,
+      enabled: this.#enabled,
+    };
+    const run =
+      this.#queued === 0
+        ? this.#reconcile(revision, intent)
+        : this.#transition.then(() => this.#reconcile(revision, intent));
+    this.#queued += 1;
+    this.#transition = run
+      .catch((error: unknown) => {
+        this.report(`[topos-host] 插件后台服务协调失败：${String(error)}`);
+      })
+      .finally(() => {
+        this.#queued -= 1;
+      });
+    return this.#transition;
+  }
+
+  async #drain(plugin: PluginIdentity): Promise<void> {
+    await this.#enqueue();
+    await this.#settled(plugin);
+  }
+
+  async #closeAll(): Promise<void> {
+    this.#closed = true;
+    for (const unsubscribe of this.#unsubscribe) {
+      unsubscribe();
+    }
+    await this.#enqueue();
+    await this.#settled();
+    this.#leases.clear();
+  }
+
+  async #settled(plugin?: PluginIdentity): Promise<void> {
+    const pending = [...this.#pending].filter(
+      (entry) => plugin === undefined || samePlugin(entry.plugin, plugin),
+    );
+    await Promise.allSettled(pending.map((entry) => entry.settled));
+  }
+
+  /** 从注册表现读期望槽：active generation、合法贡献、被宿主启用。 */
+  #desired(intent: Intent): ReadonlyMap<ServiceKey, OwnedPluginContribution> {
+    const desired = new Map<ServiceKey, OwnedPluginContribution>();
+    if (!intent.started || intent.closed || this.registry === undefined) {
+      return desired;
+    }
+    for (const record of this.registry.list('background-service')) {
+      if (
+        this.registry.generationState(record.plugin) === 'active' &&
+        (intent.enabled === undefined || intent.enabled.has(record.plugin.id)) &&
+        contributionOf(record.value) !== undefined
+      ) {
+        desired.set(serviceKeyOf(record), record);
+      }
+    }
+    return desired;
+  }
+
+  #live(slot: ServiceSlot, intent: Intent): boolean {
+    return (
+      !intent.closed &&
+      this.registry?.generationState(slot.plugin) === 'active' &&
+      this.registry.list('background-service').some((record) => serviceKeyOf(record) === slot.key)
+    );
+  }
+
+  async #reconcile(revision: number, intent: Intent): Promise<void> {
+    const desired = this.#desired(intent);
+    for (const slot of [...this.#slots.values()].reverse()) {
+      if (desired.has(slot.key)) {
+        continue;
+      }
+      if (slot.desired) {
+        slot.desired = false;
+        slot.revision = revision;
+      }
+      if (!this.#live(slot, intent)) {
+        this.#slots.delete(slot.key);
+      }
+      await this.#stop(slot);
+    }
+    for (const [key, record] of desired) {
+      const slot = this.#slots.get(key) ?? this.#createSlot(key, record, revision);
+      if (!slot.desired) {
+        slot.desired = true;
+        slot.revision = revision;
+      }
+      if (slot.handle === undefined && slot.attempt !== slot.revision) {
+        this.#startOne(slot);
+      }
+    }
+  }
+
+  #createSlot(key: ServiceKey, record: OwnedPluginContribution, revision: number): ServiceSlot {
+    const slot: ServiceSlot = {
+      key,
+      plugin: record.plugin,
+      contribution: contributionOf(record.value)!,
+      revision,
+      desired: false,
+    };
+    this.#slots.set(key, slot);
+    return slot;
+  }
+
+  /** 迟到判据：未收场、槽仍是这一个、期望仍为启用、revision 自发起以来未被改写。 */
+  #current(slot: ServiceSlot, revision: number): boolean {
+    return (
+      !this.#closed &&
+      this.#slots.get(slot.key) === slot &&
+      slot.desired &&
+      slot.revision === revision
+    );
+  }
+
+  #startOne(slot: ServiceSlot): void {
+    const revision = slot.revision;
+    slot.attempt = revision;
+    const scope = createHostPluginProcessScope(this.host, slot.plugin);
+    let started: Promise<PluginBackgroundServiceHandle>;
+    try {
+      const result = slot.contribution.start(backgroundContext(this.host, scope));
+      if (!isPromiseLike(result)) {
+        // 同步贡献当场安装，入口返回时已可被占用。
+        this.#install(slot, result, scope);
+        slot.attempt = undefined;
+        return;
+      }
+      started = result;
+    } catch (error: unknown) {
+      started = Promise.reject(error);
+    }
+    const settled = started
+      .then(async (handle) => {
+        if (this.#current(slot, revision)) {
+          this.#install(slot, handle, scope);
+          return;
+        }
+        await this.#closeHandle(slot, handle);
+        await scope?.close();
+      })
+      .catch(async (error: unknown) => {
+        this.report(`[topos-host] 插件 ${slot.plugin.id} 后台服务启动失败：${String(error)}`);
+        await scope?.close();
+      })
+      .finally(() => {
+        this.#pending.delete(entry);
+        if (slot.attempt === revision) {
+          slot.attempt = undefined;
+        }
+      });
+    const entry: PendingStart = { plugin: slot.plugin, settled };
+    this.#pending.add(entry);
+  }
+
+  #install(
+    slot: ServiceSlot,
     handle: PluginBackgroundServiceHandle,
-  ): (() => void) | undefined {
+    scope: PluginProcessScope | undefined,
+  ): void {
+    slot.handle = handle;
+    slot.scope = scope;
+    for (const lease of this.#leases) {
+      const release = this.#retainOne(slot, handle);
+      if (release !== undefined) {
+        lease.set(slot.key, release);
+      }
+    }
+  }
+
+  async #stop(slot: ServiceSlot): Promise<void> {
+    const handle = slot.handle;
+    const scope = slot.scope;
+    slot.handle = undefined;
+    slot.scope = undefined;
+    for (const lease of this.#leases) {
+      const release = lease.get(slot.key);
+      if (release !== undefined) {
+        lease.delete(slot.key);
+        this.#releaseAll([release]);
+      }
+    }
+    if (handle !== undefined) {
+      await this.#closeHandle(slot, handle);
+    }
+    await scope?.close();
+  }
+
+  async #closeHandle(slot: ServiceSlot, handle: PluginBackgroundServiceHandle): Promise<void> {
+    try {
+      await handle.close();
+    } catch (error: unknown) {
+      this.report(`[topos-host] 插件 ${slot.plugin.id} 后台服务关闭失败：${String(error)}`);
+    }
+  }
+
+  #retainOne(slot: ServiceSlot, handle: PluginBackgroundServiceHandle): (() => void) | undefined {
     if (handle.retain === undefined) {
       return undefined;
     }
     try {
       return handle.retain();
     } catch (error: unknown) {
-      this.report(`[topos-host] 插件 ${record.plugin.id} 后台服务占用失败：${String(error)}`);
+      this.report(`[topos-host] 插件 ${slot.plugin.id} 后台服务占用失败：${String(error)}`);
       return undefined;
     }
   }
 
-  private releaseAll(releases: (() => void)[]): void {
+  #releaseAll(releases: (() => void)[]): void {
     for (const release of releases.reverse()) {
       try {
         release();
@@ -227,54 +406,11 @@ class BackgroundServiceController implements PluginBackgroundServices {
       }
     }
   }
-
-  async setEnabledPluginIds(ids: ReadonlySet<string>): Promise<void> {
-    if (this.closed) {
-      return;
-    }
-    this.enabledPluginIds = new Set(ids);
-    for (const record of [...this.records].reverse()) {
-      if (!ids.has(record.plugin.id)) {
-        await this.stop(record);
-      }
-    }
-    for (const record of this.records) {
-      if (ids.has(record.plugin.id) && !this.handles.has(record)) {
-        this.startOne(record);
-        await this.starts.get(record);
-      }
-    }
-  }
-
-  close(): Promise<void> {
-    this.closing ??= this.closeAll();
-    return this.closing;
-  }
-
-  private async closeAll(): Promise<void> {
-    this.closed = true;
-    this.enabledPluginIds.clear();
-    for (const record of [...this.records].reverse()) {
-      await this.stop(record);
-    }
-    this.leases.clear();
-  }
-}
-
-function serviceRecordsOf(host: ToposHost): readonly ServiceRecord[] {
-  const records: ServiceRecord[] = [];
-  for (const record of host.pluginContributions?.list('background-service') ?? []) {
-    const contribution = contributionOf(record.value);
-    if (contribution !== undefined) {
-      records.push({ plugin: record.plugin, contribution });
-    }
-  }
-  return records;
 }
 
 /** 创建尚未启动的后台服务控制器，供 Host 先完成字段初始化再启动贡献。 */
 export function createPluginBackgroundServices(host: ToposHost): PluginBackgroundServices {
   const report =
     host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
-  return new BackgroundServiceController(serviceRecordsOf(host), host, report);
+  return new BackgroundServiceController(host, host.pluginContributions, report);
 }
