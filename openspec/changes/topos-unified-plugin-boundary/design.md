@@ -2141,3 +2141,17 @@ pnpm --filter @topos/app exec vitest run --config vitest.browser.config.ts test/
 现有卡片上**没有的可见态**——`mark` 要在通用条目行里画出 `TaskMark` 的五态（条目行与任务行版式不同，左侧色带、
 内边距都不一致）；`activity` 要让活动坞的身份色与状态徽章改由 owner 给的 tone 决定，并新增逐项进度。没有生产者、
 也没有可对照的现状，按 `rules/ux-design-workflow.md` 须先出初稿，故本片协议里不开放这两格（封存校验拒收）。
+
+**U5 回放条目 `presented`（K3）**。`ReplayEntry` 新增 `{kind:'presented', eventType, extType?, owner, display}`，`display`
+与转录同一闭集（core `extensionDisplayOf`，即封存描述符的同一份严格判据）。校验上限：标签 ≤16、摘要 ≤96、标题 ≤120 字；
+越界降为 `other`。来源优先级：活动 owner 的 `replayEntry` 投影 → 命名空间事件写入期封存的
+`uiPresentation.kind:'descriptor'` → `other`。第二级只读事件自身，不查询在线投影器，也不按类型猜；`owner` 是
+pluginKey——第一级由 plugin-runtime 按投影注册者填写（插件自报一律覆盖），第二级取类型里的 key 段。
+observability 因此多两条指向 `protocol/` 的值引用（白名单与理由在 `no-runtime-dependency.test.ts`）。
+App 诊断页：标签取 `display.tag`（缺席时「能力记录」），说明一行取「标题 · 摘要 · 状态」，展开区只取文本块；
+trajectory 插件同样只读通用字段。Wire：acceptance 合成插件穿真实 Host `session.replay`（owner 在 / 撤销两态）。
+
+**未做：Memory 改产 `presented`（C2-2）**。现状同一条记忆快照在两页上的措辞并不出自同一组字段——诊断页标签「记忆」、
+说明「本轮参考了 N 条记忆」，轨迹页标题「记忆上下文」、摘要是记忆正文。通用 `presented` 只有一份描述：诊断页标签与
+轨迹页标题都取 `tag`，两页必有一页改字（「记忆」或「记忆上下文」）。属于可见文案变化，须先由 UX 定一个说法，
+故 Memory 的投影与 App/轨迹里 `topos.memory.context` 的特判都原样保留，归 C2。

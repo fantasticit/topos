@@ -53,6 +53,7 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   'member-wakeup': '协作通知',
   notice: '提示',
   'orphan-tool-result': '无归属的工具结果',
+  presented: '能力记录',
   other: '其他记录',
 };
 
@@ -326,14 +327,38 @@ export function replayEntryViewOf(entry: ReplayEntry): ReplayEntryView {
   return {
     seq: entry.seq,
     kind: entry.kind,
-    label:
-      entry.kind === 'other' && entry.extType === 'topos.memory.context'
-        ? '记忆'
-        : REPLAY_ENTRY_LABELS[entry.kind],
+    label: labelOf(entry),
     detail: detailOf(entry),
     toolCalls: entry.kind === 'assistant' ? entry.toolCalls : [],
     ...(entry.at === undefined ? {} : { at: entry.at }),
   };
+}
+
+function labelOf(entry: ReplayEntry): string {
+  if (entry.kind === 'presented') {
+    return entry.display.tag ?? REPLAY_ENTRY_LABELS.presented;
+  }
+  return entry.kind === 'other' && entry.extType === 'topos.memory.context'
+    ? '记忆'
+    : REPLAY_ENTRY_LABELS[entry.kind];
+}
+
+/**
+ * owner 解释得出来的扩展事件（G2 / U5）：说明一行取描述的「标题 · 摘要 · 状态」，
+ * 与转录卡片抬头同一套字段；正文只取文本块，展开区里读。
+ */
+function presentedDetail(entry: Extract<ReplayEntry, { kind: 'presented' }>): string {
+  return joined(entry.display.title, entry.display.summary ?? '', entry.display.state ?? '');
+}
+
+function presentedTextOf(entry: ReplayEntry): string | undefined {
+  if (entry.kind !== 'presented') {
+    return undefined;
+  }
+  const texts = (entry.display.blocks ?? []).flatMap((block) =>
+    block.kind === 'text' && block.text.trim() !== '' ? [block.text.trim()] : [],
+  );
+  return texts.join('\n\n');
 }
 
 function detailOf(entry: ReplayEntry): string {
@@ -368,6 +393,8 @@ function detailOf(entry: ReplayEntry): string {
       return noticeDetail(entry);
     case 'orphan-tool-result':
       return orphanDetail(entry);
+    case 'presented':
+      return presentedDetail(entry);
     case 'other':
       return otherDetail(entry);
     default: {
@@ -499,7 +526,8 @@ type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
 type MemoryContextEntry = Extract<ReplayEntry, { kind: 'other' }> & {
   readonly extType: 'topos.memory.context';
 };
-type BodyCapableEntry = BodyEntry | MemoryContextEntry;
+type BodyCapableEntry =
+  BodyEntry | MemoryContextEntry | Extract<ReplayEntry, { kind: 'presented' }>;
 
 /**
  * 一条条目展开之后摆什么。**没有正文时整个缺席**——给一个空折叠区只是碍事。
@@ -517,6 +545,12 @@ type BodyCapableEntry = BodyEntry | MemoryContextEntry;
  * 某一档加回上限时，界面上"共 N 字"那句话不用重写。
  */
 export function replayEntryBodyOf(entry: ReplayEntry): ReplayBodyView | undefined {
+  const presented = presentedTextOf(entry);
+  if (presented !== undefined) {
+    return presented === ''
+      ? undefined
+      : { text: presented, chars: presented.length, truncated: false };
+  }
   const memoryTexts = memoryContextTextsOf(entry);
   if (memoryTexts !== undefined) {
     if (memoryTexts.length === 0) {
@@ -540,6 +574,10 @@ function isBodyEntry(entry: ReplayEntry): entry is BodyEntry {
 }
 
 export function replayEntryHasBody(entry: ReplayEntry): entry is BodyCapableEntry {
+  const presented = presentedTextOf(entry);
+  if (presented !== undefined) {
+    return presented !== '';
+  }
   const memoryTexts = memoryContextTextsOf(entry);
   if (memoryTexts !== undefined) {
     return memoryTexts.length > 0;

@@ -1,3 +1,5 @@
+import { extensionDisplayOf } from '../protocol/projection-materialization.js';
+
 import type { ReplayEntryContent, ReplayEntryKind } from './types.js';
 
 type RecordValue = Readonly<Record<string, unknown>>;
@@ -127,6 +129,21 @@ const isReplayToolCall: Guard = (value) =>
     },
   );
 
+/** presented 的展示上限：这一页是一行标签 + 一行说明，正文另有展开区。 */
+const PRESENTED_LIMITS = { tag: 16, summary: 96, title: 120 } as const;
+
+const isNonEmptyString: Guard = (value) => typeof value === 'string' && value !== '';
+
+const isPresentedDisplay: Guard = (value) => {
+  const display = extensionDisplayOf(value);
+  return (
+    display !== undefined &&
+    display.title.length <= PRESENTED_LIMITS.title &&
+    (display.tag ?? '').length <= PRESENTED_LIMITS.tag &&
+    (display.summary ?? '').length <= PRESENTED_LIMITS.summary
+  );
+};
+
 const entryValidators = {
   'session-started': (record) => hasShape(record, { sessionId: isString }, { cwd: isString }),
   'session-forked': (record) =>
@@ -235,6 +252,12 @@ const entryValidators = {
         outputTruncated: isBoolean,
       },
     ),
+  presented: (record) =>
+    hasShape(
+      record,
+      { eventType: isString, owner: isNonEmptyString, display: isPresentedDisplay },
+      { extType: isString },
+    ),
   other: (record) =>
     hasShape(record, { eventType: isString }, { extType: isString, extensionPayload: isRecord }),
 } satisfies Record<ReplayEntryKind, (record: RecordValue) => boolean>;
@@ -293,6 +316,7 @@ const entryFields = {
     'outputPreview',
     'outputTruncated',
   ],
+  presented: ['eventType', 'extType', 'owner', 'display'],
   other: ['eventType', 'extType', 'extensionPayload'],
 } as const satisfies Record<ReplayEntryKind, readonly string[]>;
 

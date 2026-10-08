@@ -309,6 +309,11 @@ function displayOf(value: unknown): ExtensionDisplay | undefined {
   return raw as unknown as ExtensionDisplay;
 }
 
+/** 严格读取一份呈现描述（封存、回放共用这一份闭集判据）。 */
+export function extensionDisplayOf(value: unknown): ExtensionDisplay | undefined {
+  return displayOf(value);
+}
+
 export function uiPresentationOf(value: unknown): UiPresentationV1 | undefined {
   const raw = ownRecord(value);
   if (raw === undefined || own(raw, 'version') !== 1) {

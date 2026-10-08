@@ -2,6 +2,7 @@ import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { extensionReplayPayloadOf, modelVisibleProjectorOf } from '@topos/core/extension';
 import { foldSessionReplay } from '@topos/core/observability';
+import { pluginKeyOf } from '@topos/plugin-contract';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -171,6 +172,37 @@ describe('插件激活事务', () => {
     await activation.revoke();
     expect(capturePluginEventReplayEntrySnapshot(registry)(event)).toBeUndefined();
     expect(activeSnapshot(event)).toEqual({ kind: 'other', eventType: eventId });
+  });
+
+  it('owner 投影出的 presented 条目由平台填写 owner，插件自报的 owner 不算', async () => {
+    const eventId = 'fixture.card';
+    const eventManifest: ToposPluginManifest = {
+      ...manifest,
+      declares: { ...manifest.declares, tools: [], prompts: [], events: [{ id: eventId }] },
+    };
+    const registry = createPluginContributionRegistry();
+    await activatePlugin({
+      manifest: eventManifest,
+      generation: 1,
+      contributionSink: registry,
+      activate(registrar) {
+        registrar.register('event', eventId, {
+          replayEntry: () => ({
+            kind: 'presented',
+            eventType: 'extension',
+            extType: eventId,
+            owner: 'p_forged',
+            display: { title: '合成卡片' },
+          }),
+        });
+      },
+    });
+    const event = { type: 'extension' as const, extType: eventId, payload: {} };
+
+    expect(capturePluginEventReplayEntrySnapshot(registry)(event)).toMatchObject({
+      kind: 'presented',
+      owner: pluginKeyOf(manifest.id),
+    });
   });
 
   it('回放快照冻结一个 generation，重复活动代际 fail closed', async () => {

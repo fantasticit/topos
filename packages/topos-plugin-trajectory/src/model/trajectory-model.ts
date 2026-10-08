@@ -60,6 +60,39 @@ function toolInventoryText(tools: Extract<ReplayEntry, { kind: 'run-tools' }>['t
   return definitions.length === 0 ? heading : [heading, ...definitions].join('\n\n');
 }
 
+/**
+ * owner 解释得出来的扩展事件（G2 / U5）：只读描述里的通用字段，不认任何 owner。
+ * 标题取标签（「这是哪一类事」），摘要取描述摘要、退回正文或标题，详情取文本块。
+ */
+function presentedRecord(
+  common: { readonly id: string; readonly runKey: string; readonly sourceSeq: number },
+  entry: Extract<ReplayEntry, { kind: 'presented' }>,
+): TrajectoryRecord {
+  const display = entry.display;
+  const text = (display.blocks ?? [])
+    .flatMap((block) =>
+      block.kind === 'text' && block.text.trim() !== '' ? [block.text.trim()] : [],
+    )
+    .join('\n\n');
+  const title = display.tag ?? display.title;
+  const record = contextRecord(
+    common,
+    entry.kind,
+    title,
+    display.summary ?? (text === '' ? display.title : text),
+    entry,
+  );
+  return {
+    ...record,
+    detail: {
+      ...record.detail,
+      text: text === '' ? display.title : text,
+      projectionState: 'projected-extension',
+      sourceMeaning: 'extension-event',
+    },
+  };
+}
+
 function otherRecord(
   common: { readonly id: string; readonly runKey: string; readonly sourceSeq: number },
   entry: Extract<ReplayEntry, { kind: 'other' }>,
@@ -184,6 +217,7 @@ type ContextEntry = Extract<
       | 'member-wakeup'
       | 'notice'
       | 'compaction-lock'
+      | 'presented'
       | 'other';
   }
 >;
@@ -223,6 +257,8 @@ function contextEntryRecord(
       return contextRecord(common, entry.kind, '运行通知', entry.message, entry);
     case 'compaction-lock':
       return compactionRecord(common, entry);
+    case 'presented':
+      return presentedRecord(common, entry);
     case 'other': {
       return otherRecord(common, entry);
     }
