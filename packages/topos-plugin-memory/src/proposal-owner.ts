@@ -13,6 +13,7 @@ import { createFileMemoryMutationCoordinator } from './node/mutation-coordinator
 import { memoryEmbeddingConfigFor } from './embedding-cache-pool.js';
 import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
 import { createMemoryOrganizer, MEMORY_ORGANIZER_PROMPT_FILE } from './organizer-model.js';
+import { memoryProposalsDirOf } from './paths.js';
 import { createMemoryProposalRepository } from './proposals.js';
 import type { MemoryMutationCoordinator } from './repository.js';
 import { MEMORY_MODEL_CONTEXT_KEY } from './run-contribution.js';
@@ -163,13 +164,13 @@ export function createMemoryProposalOwner(): {
         proposals: createMemoryProposalRepository({
           docs: process.docs,
           repository,
-          dir: `${context.run.session.workspace.scope.paths.memory}/proposals`,
+          dir: memoryProposalsDirOf(context.run.session.workspace.scope.paths),
           ...(coordinator === undefined ? {} : { coordinator }),
         }),
         lifecycleId: state?.lifecycleId ?? randomUUID(),
         executions: state?.executions ?? createMemoryProposalExecutionPool(),
         ...(coordinator === undefined ? {} : { coordinator }),
-        coordinationKey: `${context.run.session.workspace.scope.paths.memory}/proposals`,
+        coordinationKey: memoryProposalsDirOf(context.run.session.workspace.scope.paths),
         onProblem: (message) =>
           context.events({ type: 'notice', level: 'warn', code: 'MEMORY_ORGANIZER', message }),
       });

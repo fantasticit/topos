@@ -26,6 +26,7 @@ import {
   type MemoryConfig,
 } from './runtime.js';
 import { MEMORY_TOOL_PROPOSAL_VERSION, createMemoryRepositoryTools } from './repository-tools.js';
+import { memoryProposalsDirOf } from './paths.js';
 import { createMemoryProposalRepository, type MemoryProposalSource } from './proposals.js';
 import { attachMemoryOrganizer } from './organizer.js';
 import { MEMORY_MODEL_CONTEXT_KEY, type MemoryModelContext } from './run-contribution.js';
@@ -127,7 +128,7 @@ export function memoryToolExtension(memory?: MemoryConfig): ToolExtension {
     const proposals = createMemoryProposalRepository({
       docs: run.session.workspace.process.docs,
       repository,
-      dir: `${run.session.workspace.scope.paths.memory}/proposals`,
+      dir: memoryProposalsDirOf(run.session.workspace.scope.paths),
       ...(own.coordinator === undefined ? {} : { coordinator: own.coordinator }),
     });
     return createMemoryRepositoryTools({
