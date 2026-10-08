@@ -106,7 +106,7 @@ describe('子代理面经派生运行的注册点装上', () => {
 
     expect(installed.tools.map((tool) => tool.name)).toContain('subagent_start');
     expect(installed.interceptors.map((one) => ({ id: one.id, order: one.order }))).toEqual([
-      { id: 'subagent-inbox', order: RUN_INTERCEPTOR_ORDERS['subagent-inbox'] },
+      { id: 'subagent-inbox', order: RUN_INTERCEPTOR_ORDERS['inject-late'] },
     ]);
   });
 

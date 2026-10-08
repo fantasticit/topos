@@ -639,7 +639,7 @@ function attachWorkInjection({ run, config }: RunInterceptorContext): Disposer |
 /** 每步注入那一条拦截器，座次仍来自 core 的公示表（跨块约束不许有第二份出处）。 */
 export const workInjectionInterceptor = Object.freeze({
   id: 'work-injection',
-  order: RUN_INTERCEPTOR_ORDERS['work-injection'],
+  order: RUN_INTERCEPTOR_ORDERS['inject-early'],
   attach: attachWorkInjection,
 });
 
