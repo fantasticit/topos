@@ -2,8 +2,10 @@ import type { RunContext } from '@topos/core';
 import type {
   PluginDataScopeHandle,
   PluginDataScopeKind,
+  PluginProcessRunAttachmentProvider,
   PluginScopeContext,
 } from '@topos/plugin-node-api';
+import { PLUGIN_PROCESS_RUN_ATTACHMENTS_CAPABILITY } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createExternalPluginLifecycle } from '@/plugin-lifecycle.js';
@@ -91,13 +93,14 @@ describe('外部 Agent 插件生命周期', () => {
       closeWorkspace,
       close,
     };
-    const lifecycle = createExternalPluginLifecycle({
-      createStandaloneRuntime: () => runtime as never,
-    });
+    const createStandaloneRuntime = vi.fn(() => runtime as never);
+    const lifecycle = createExternalPluginLifecycle({ createStandaloneRuntime });
     const user = scope('user', 'local');
     const workspace = scope('workspace', 'default');
     const session = scope('session', 'owner');
     const currentRun = run('local', 'default', 'owner');
+    const processRuns = { open: vi.fn() } as unknown as PluginProcessRunAttachmentProvider;
+    const forPlugin = vi.fn(() => processRuns);
     const userResource = await lifecycle.contribution.openUser?.(context('user', user));
     const workspaceResource = await lifecycle.contribution.openWorkspace?.(
       context('workspace', workspace, user),
@@ -108,11 +111,18 @@ describe('外部 Agent 插件生命周期', () => {
     const runResource = await lifecycle.contribution.openRun?.(
       context('run', scope('run', 'run'), session, {
         'run.context': { current: () => currentRun },
+        [PLUGIN_PROCESS_RUN_ATTACHMENTS_CAPABILITY]: { forPlugin },
       }),
     );
 
     expect(lifecycle.runtimeFor(currentRun)).toBeUndefined();
     await expect(lifecycle.ensureRuntime(currentRun, {})).resolves.toBe(runtime);
+    expect(forPlugin).toHaveBeenCalledWith({
+      id: '@topos/plugin-external-agent',
+      version: '0.0.1',
+      generation: 1,
+    });
+    expect(createStandaloneRuntime).toHaveBeenCalledWith(expect.objectContaining({ processRuns }));
     expect(lifecycle.runtimeFor(currentRun)).toBe(runtime);
 
     await userResource?.quiesce?.();

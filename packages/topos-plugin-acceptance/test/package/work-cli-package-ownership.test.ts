@@ -54,7 +54,7 @@ describe('Work 的 CLI 包静态所有权', () => {
 
     expect(body).not.toContain('readyWorkRuntime');
     expect(body).toMatch(
-      /const agent = createAgent\(run, attachedConfig\);\s*await pluginRun\.ready\(agent, attachedConfig\);\s*capturedGeneration\.assertCurrent\(\);\s*outcome = await agent\.start/u,
+      /const agent = createAgent\(run, attachedConfig\);\s*await activePluginRun\.ready\(agent, attachedConfig\);\s*generation\.assertCurrent\(\);\s*const input = await materialized\.execution\.transformInput\(options\.session, options\.prompt\);\s*generation\.assertCurrent\(\);\s*outcome = await agent\.start/u,
     );
   });
 

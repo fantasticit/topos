@@ -1,5 +1,9 @@
 import type { ProcessContext, RunContext, SessionContext, WorkspaceContext } from '@topos/core';
 import {
+  PLUGIN_PROCESS_RUN_ATTACHMENTS_CAPABILITY,
+  type PluginProcessRunAttachmentFactory,
+} from '@topos/plugin-node-api';
+import {
   createPluginDataScopeRuntime,
   type PluginContributionRegistry,
   type PluginRunScope,
@@ -75,6 +79,7 @@ export async function openCliPluginRunScope(
   run?: RunContext,
   enabledPluginIds?: ReadonlySet<string>,
   contributions?: PluginContributionRegistry,
+  processRunAttachments?: PluginProcessRunAttachmentFactory,
 ): Promise<PluginRunScope | undefined> {
   if (registry === undefined) {
     return undefined;
@@ -86,7 +91,12 @@ export async function openCliPluginRunScope(
     platform:
       run === undefined
         ? NO_PLATFORM_CAPABILITIES
-        : { 'run.context': Object.freeze({ current: () => run }) },
+        : {
+            'run.context': Object.freeze({ current: () => run }),
+            ...(processRunAttachments === undefined
+              ? {}
+              : { [PLUGIN_PROCESS_RUN_ATTACHMENTS_CAPABILITY]: processRunAttachments }),
+          },
     ...(enabledPluginIds === undefined ? {} : { enabledPluginIds }),
     ...(contributions === undefined ? {} : { contributions }),
   });

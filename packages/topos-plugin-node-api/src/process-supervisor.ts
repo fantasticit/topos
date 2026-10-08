@@ -89,3 +89,11 @@ export interface PluginProcessRunAttachmentProvider {
     close(): void;
   }>;
 }
+
+/** 组合根按当前 data-scope 的 exact owner 绑定运行附件；插件不得自行指定别的 owner。 */
+export interface PluginProcessRunAttachmentFactory {
+  forPlugin(plugin: PluginIdentity): PluginProcessRunAttachmentProvider;
+}
+
+/** run scope 中声明式进程附件的通用平台能力键。 */
+export const PLUGIN_PROCESS_RUN_ATTACHMENTS_CAPABILITY = 'process.run-attachments';

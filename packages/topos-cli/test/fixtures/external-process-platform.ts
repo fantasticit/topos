@@ -11,7 +11,7 @@ import {
   type ProcessExecutableGrantDraftV1,
 } from '@topos/plugin-node-api/node';
 
-import { createCliProcessPlatform } from '@/commands/cli-process-platform.js';
+import { createCliProcessPlatform } from '@cli/commands/cli-process-platform.js';
 
 const plugin: PluginIdentity = {
   id: '@topos/plugin-external-agent',

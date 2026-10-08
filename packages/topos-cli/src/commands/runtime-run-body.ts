@@ -176,6 +176,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         run,
         enabledPluginIds,
         generation.snapshot.registry,
+        options.processRunAttachments,
       );
       const fallbackBoundary = options.boundary;
       const baseConfig: AgentConfig = {

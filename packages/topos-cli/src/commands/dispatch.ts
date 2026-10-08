@@ -7,7 +7,7 @@
  */
 import { EXIT_CODES } from '../exit-codes.js';
 import { CLI_VERSION } from '../version.js';
-import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import type { PluginContributionRegistry, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 import type { CliPluginGeneration } from './plugin-generation.js';
 
 import type { ParsedCommand } from './args.js';
@@ -108,6 +108,8 @@ export interface DispatchDeps {
   readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** 进程入口捕获的一份统一 generation。 */
   readonly pluginGeneration?: CliPluginGeneration | undefined;
+  /** 与贡献表同一激活事务产出的目录快照。 */
+  readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
   /** 平台静态帮助与当前活跃插件命令摘要的组合结果。 */
   readonly usage?: string | undefined;
   /** 持续会话的宿主接线（会话工厂与进程输入输出）。缺省全接真的。 */
@@ -295,6 +297,7 @@ function runRun(command: ParsedCommand & { kind: 'run' }, deps: DispatchDeps): P
           ? {}
           : { pluginContributions: deps.pluginContributions }),
         ...(deps.pluginGeneration === undefined ? {} : { pluginGeneration: deps.pluginGeneration }),
+        ...(deps.pluginCatalog === undefined ? {} : { pluginCatalog: deps.pluginCatalog }),
       }),
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
@@ -305,6 +308,7 @@ function runRun(command: ParsedCommand & { kind: 'run' }, deps: DispatchDeps): P
       ? {}
       : { pluginContributions: deps.pluginContributions }),
     ...(deps.pluginGeneration === undefined ? {} : { pluginGeneration: deps.pluginGeneration }),
+    ...(deps.pluginCatalog === undefined ? {} : { pluginCatalog: deps.pluginCatalog }),
     // 首启触发用的就是 `init` 那一套接线：两处各写一遍，迟早出现
     // 「`init` 写了引导文件而首启没写」这种只在一条路径上成立的行为。
     wizard: wizardDepsOf(deps),

@@ -386,23 +386,30 @@ active handle registry、授权到启动的复验以及 scope/revoke/close 回�
 Host 不再拥有 `host-process-policy.ts`，CLI 的真实顶层插件命令入口会为每次 invocation 具体化并关闭同一平台。
 
 CLI 缺省 deployment ceiling 仍为空，且没有 grant issuance UX，因此任何请求都会在 resolver/backend 前拒绝。
-本片没有修改发行权限。External 顶层 `check` 命令只消费 CLI 签发的声明式 access；owner 内的
+本片尚未修改任务 executable 的发行权限。External 顶层 `check` 命令只消费 CLI 签发的声明式 access；owner 内的
 `createStandaloneExternalRuntime()` 不再自行创建 Node supervisor，组合根未提供能力时改为明确拒绝。Host 的
 External owned runtime 继续消费 Host 注入的 legacy user-task scope，不受 CLI 缺省拒绝影响。
 
-仍未闭合的是普通 run lifecycle 与 legacy `run --agent` 的声明式进程 access 传递：它们当前没有可携带
-`PluginProcessAccess` 的 run attachment/legacy dispatch 端口，因此不会被本片偷偷接回 raw fallback，但外部任务
-启动在 CLI 下会 fail-closed。后续应先把 exact owner/run scope access 加入通用运行附件与 legacy invocation，再为
-任务 executable/cwd 声明单独裁决；不得把 profile-check 的窄授权扩成任意任务启动权限。
+legacy `run --agent` 与普通 run lifecycle 现均通过通用 `PluginProcessRunAttachmentFactory`，按当前 data-scope 的
+exact `{id, version, generation}` 绑定 owner。External user runtime 只从当前 run lease 取得 attachment provider；
+没有平台能力时继续明确拒绝，不恢复 raw fallback。发行清单允许 External 请求 `process` 原生能力，只解决目录
+激活资格，不签发任何 task executable：CLI 生产 deployment ceiling 与 grant 仍为空，外部任务继续在
+resolver/backend 前 fail-closed。后续只能为 task executable/cwd 单独裁决，不得把 profile-check 的窄授权扩成
+任意任务启动权限。
 
-### 9.7 legacy run attachment 的安全边界
+### 9.7 legacy 与普通 run attachment 的安全边界
 
 CLI legacy 分派现在从 active compatibility contribution 取得 exact `PluginIdentity`，只向该 owner 提供
 `PluginProcessRunAttachmentProvider`。External 每次 Git/provider launch 都以实际工作目录打开独立 run scope，
 随后只提交 `external-task-runtime` 的声明式 request；child settle、stop 或 runtime close 会失效该 scope。
 standalone runtime 没有恢复自建 Node supervisor，也没有把 raw executable/cwd/env value 注入命令 context。
 
-本片**没有**向产品 manifest 或 distribution 增加 External task executable 权限。CLI 生产 deployment ceiling 与
-grant 仍为空，因此 legacy `run --agent` 的真实任务启动继续在 resolver/backend 前 fail-closed；3.3a.5 仍未完成。
+普通 agent run 在同一 generation 快照内打开插件 run scope，并把组合根的 attachment factory 作为通用平台能力
+传入；lifecycle 用自己的 scoped identity 取回 provider，再交给 user runtime。一次性运行与 REPL 共用这条接线，
+各自都先关闭插件 data scope、再关闭进程平台，避免长活 child 越过组合根生命周期。
+
+产品 manifest 与 distribution 只声明/允许 `process` 能力类别，**没有**增加 External task executable 权限。CLI
+生产 deployment ceiling 与 grant 仍为空，因此 legacy 与普通 run 的真实任务启动继续在 resolver/backend 前
+fail-closed；3.3a.5 仍未完成。
 四条既有 CLI 生命周期用例使用测试目录内的最小发行 profile：只声明 `git rev-parse` 与 fixture Codex
 `app-server`，并通过真实 ledger、resolver、broker、backend 与 run scope，不能被产品代码或发行资产加载。

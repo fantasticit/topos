@@ -8,7 +8,12 @@ import {
 import type {
   PluginDataScopeHandle,
   PluginLifecycleContribution,
+  PluginProcessRunAttachmentProvider,
   PluginScopeContext,
+} from '@topos/plugin-node-api';
+import {
+  PLUGIN_PROCESS_RUN_ATTACHMENTS_CAPABILITY,
+  type PluginProcessRunAttachmentFactory,
 } from '@topos/plugin-node-api';
 
 import {
@@ -77,6 +82,7 @@ interface SessionRecord {
 
 interface RunRecord {
   readonly session: SessionRecord;
+  readonly processRuns?: PluginProcessRunAttachmentProvider | undefined;
 }
 
 interface ExternalPluginLifecycleDependencies {
@@ -163,6 +169,7 @@ async function ensureRuntime(
             createIfMissing: true,
           }),
         openSession: (opened, sessionId) => openSessionContext(opened, { sessionId }),
+        ...(record.processRuns === undefined ? {} : { processRuns: record.processRuns }),
       });
       try {
         await runtime.ready;
@@ -262,7 +269,11 @@ function lifecycleContribution(
       if (session === undefined || run === undefined || !matchesRun(run, { session })) {
         return { close() {} };
       }
-      runs.set(run, { session });
+      const processFactory = context.platform.capability<PluginProcessRunAttachmentFactory>(
+        PLUGIN_PROCESS_RUN_ATTACHMENTS_CAPABILITY,
+      );
+      const processRuns = processFactory?.forPlugin(context.scope.assertActive().plugin);
+      runs.set(run, { session, ...(processRuns === undefined ? {} : { processRuns }) });
       return {
         close() {
           runs.delete(run);

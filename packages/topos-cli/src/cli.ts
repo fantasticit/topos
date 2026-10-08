@@ -261,6 +261,7 @@ export async function runCli(
         env: runEnv,
         pluginContributions: plugins.registry,
         pluginGeneration,
+        pluginCatalog: plugins.catalog,
         usage: pluginCommandUsage(USAGE, pluginGeneration),
         ...rest,
       });

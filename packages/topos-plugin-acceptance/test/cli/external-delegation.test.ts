@@ -17,6 +17,7 @@ import { createTurnRunBody } from '@cli/commands/runtime-run-body.js';
 import { openProcess, openSession, openWorkspace } from '@cli/commands/runtime-scopes.js';
 import { fakeModel, saysTurn } from '@cli-test/fixtures/agent-home.js';
 import { externalWireFixture } from '@cli-test/fixtures/external-wire.js';
+import { createExternalProcessPlatformFixture } from '@cli-test/fixtures/external-process-platform.js';
 
 let catalogRoot = '';
 let pluginHost: PluginRuntimeHost;
@@ -40,12 +41,20 @@ beforeAll(async () => {
     version: 1,
     profiles: {
       cli: {
-        plugins: ['@topos/plugin-work', '@topos/plugin-external-agent'].map((packageName) => ({
-          package: packageName,
-          trusted: true,
-          removable: false,
-          nativeCapabilities: [],
-        })),
+        plugins: [
+          {
+            package: '@topos/plugin-work',
+            trusted: true,
+            removable: false,
+            nativeCapabilities: [],
+          },
+          {
+            package: '@topos/plugin-external-agent',
+            trusted: true,
+            removable: false,
+            nativeCapabilities: ['process'],
+          },
+        ],
       },
     },
   });
@@ -98,6 +107,7 @@ it('普通 CLI 主运行只经发行 catalog 启动外部进程，下一轮收�
   const fixture = await externalWireFixture(home);
   const env = { ...process.env, TOPOS_HOME: home, TOPOS_API_KEY: 'TOPOS_SECRET_SENTINEL' };
   const context = openProcess({ home, homedir: home, env, modelTransport: fixture.transport });
+  const processPlatform = await createExternalProcessPlatformFixture(context, env, fixture.command);
   const workspace = await openWorkspace(context, {
     userId: 'local',
     workspaceId: 'default',
@@ -123,6 +133,7 @@ it('普通 CLI 主运行只经发行 catalog 启动外部进程，下一轮收�
         requiredEnforcement: 'full',
         env,
         pluginContributions: pluginHost.registry,
+        processRunAttachments: Object.freeze({ forPlugin: () => processPlatform.runs }),
       });
     const channel = {
       signal: new AbortController().signal,
@@ -157,6 +168,7 @@ it('普通 CLI 主运行只经发行 catalog 启动外部进程，下一轮收�
     expect(await persistentText(home)).not.toContain('TOPOS_SECRET_SENTINEL');
   } finally {
     await closeCliPluginDataScopes(context);
+    await processPlatform.close();
     session.dispose();
     workspace.dispose();
     context.dispose();

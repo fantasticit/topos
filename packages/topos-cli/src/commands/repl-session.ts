@@ -22,7 +22,8 @@ import type {
   SessionContext,
   WorkspaceContext,
 } from '@topos/core';
-import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import type { PluginContributionRegistry, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import type { PluginProcessRunAttachmentFactory } from '@topos/plugin-node-api';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 import type { SlashCompositionRequest } from '../repl/commands.js';
@@ -52,6 +53,7 @@ import {
   closeCliPluginSessionScope,
   closeCliPluginWorkspaceScope,
 } from './plugin-data-scopes.js';
+import { createCliProcessPlatform } from './cli-process-platform.js';
 
 async function closeReplContext(
   session: SessionContext,
@@ -94,14 +96,15 @@ function disposeReplRuntime(
   pending: Promise<void>,
   session: SessionContext,
   workspace: WorkspaceContext,
-  runtime: ProcessContext,
+  opened: ReturnType<typeof openReplRuntime>,
 ): Promise<void> {
   return settleAfter(
     pending,
     [
       () => closeReplContext(session, workspace),
-      () => closeCliPluginDataScopes(runtime),
-      () => runtime.dispose(),
+      () => closeCliPluginDataScopes(opened.runtime),
+      opened.closeProcessPlatform,
+      () => opened.runtime.dispose(),
     ],
     'CLI 持续会话运行时收场失败。',
   );
@@ -150,6 +153,8 @@ export interface ReplSessionDeps extends ReplSessionOptions {
   readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** CLI 进程入口已固定的统一 generation。 */
   readonly pluginGeneration?: CliPluginGeneration | undefined;
+  /** 进程入口捕获的同一目录快照；声明式平台缺省仍不签发 grant。 */
+  readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
 }
 
 interface Counters {
@@ -237,6 +242,8 @@ function openReplRuntime(
 ): {
   readonly runtime: ProcessContext;
   readonly pluginGeneration: CliPluginGeneration;
+  readonly processRunAttachments: PluginProcessRunAttachmentFactory;
+  readonly closeProcessPlatform: () => Promise<void>;
 } {
   const runtime = openProcess({
     home: resolveHome(env, { homedir: deps.homedir }),
@@ -250,7 +257,17 @@ function openReplRuntime(
       deps.pluginContributions,
       enabledCliPluginIds(deps.pluginContributions, env),
     );
-  return { runtime, pluginGeneration };
+  const processPlatform = createCliProcessPlatform({
+    runtime,
+    catalog: deps.pluginCatalog ?? [],
+    environment: env,
+  });
+  return {
+    runtime,
+    pluginGeneration,
+    processRunAttachments: Object.freeze({ forPlugin: processPlatform.runs }),
+    closeProcessPlatform: processPlatform.close,
+  };
 }
 
 function replTransportOf(
@@ -297,6 +314,7 @@ function turnRunBodyOf(input: {
   readonly chatModelDefaults: ResolvedSettings['chatModelDefaults'];
   readonly spec: TurnSpec;
   readonly pluginGeneration: CliPluginGeneration;
+  readonly processRunAttachments: PluginProcessRunAttachmentFactory;
 }): ReturnType<typeof createTurnRunBody> {
   const { deps, counters, spec } = input;
   return createTurnRunBody({
@@ -314,6 +332,7 @@ function turnRunBodyOf(input: {
       ? {}
       : { pluginContributions: deps.pluginContributions }),
     pluginGeneration: input.pluginGeneration,
+    processRunAttachments: input.processRunAttachments,
     requiredEnforcement: input.requiredEnforcement,
     maxTurns: spec.maxTurns,
     ...(deps.now === undefined ? {} : { now: deps.now }),
@@ -355,7 +374,8 @@ export async function openReplSession(
   const config = await loadReplSettings(deps, env);
   const now = deps.now ?? Date.now;
   const transport = replTransportOf(deps, config);
-  const { runtime, pluginGeneration } = openReplRuntime(deps, env, transport);
+  const opened = openReplRuntime(deps, env, transport);
+  const { runtime, pluginGeneration, processRunAttachments } = opened;
   const counters = createCounters();
   let workspaceId = config.workspaceId;
   const openWorkspaceAt = workspaceOpenerOf(
@@ -420,6 +440,7 @@ export async function openReplSession(
           chatModelDefaults: model.defaults,
           spec,
           pluginGeneration,
+          processRunAttachments,
         }),
       });
       return Promise.resolve({ client: pair.client, finished });
@@ -447,7 +468,7 @@ export async function openReplSession(
       recoverOpenedSession(session, deps);
     },
     dispose(): Promise<void> {
-      disposing ??= disposeReplRuntime(pendingContextClose, session, workspace, runtime);
+      disposing ??= disposeReplRuntime(pendingContextClose, session, workspace, opened);
       return disposing;
     },
   };

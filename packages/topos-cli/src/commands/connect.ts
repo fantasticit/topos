@@ -8,7 +8,7 @@
  */
 import { settleCleanup } from '@topos/core';
 import type { BoundaryGuard, ModelTransport, ProcessContext } from '@topos/core';
-import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import type { PluginContributionRegistry, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 
@@ -20,6 +20,7 @@ import { assertModelSettings, loadSettings, resolveHome, type BootstrapDeps } fr
 import type { CliPluginGeneration } from './plugin-generation.js';
 import { captureCliPluginGeneration } from './plugin-generation.js';
 import { enabledCliPluginIds } from './plugin-enabled-policy.js';
+import { createCliProcessPlatform } from './cli-process-platform.js';
 
 export interface InProcessConnectorDeps {
   /** 覆盖端点传输层。**测试注入的就是它**。 */
@@ -44,13 +45,20 @@ export interface InProcessConnectorDeps {
   readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** 进程入口已经固定的 generation；生产路径必须优先复用。 */
   readonly pluginGeneration?: CliPluginGeneration | undefined;
+  /** 同一目录快照；只用于组合声明式进程平台，缺省仍是零 grant。 */
+  readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
 }
 
 async function finalizeConnectorRuntime<T>(
   operation: Promise<T>,
   runtime: ProcessContext,
+  closeProcessPlatform: () => Promise<void>,
 ): Promise<T> {
-  const cleanup = [() => closeCliPluginDataScopes(runtime), () => runtime.dispose()];
+  const cleanup = [
+    () => closeCliPluginDataScopes(runtime),
+    closeProcessPlatform,
+    () => runtime.dispose(),
+  ];
   let result: T;
   try {
     result = await operation;
@@ -87,6 +95,12 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         deps.pluginContributions,
         enabledCliPluginIds(deps.pluginContributions, spec.env),
       );
+    const processPlatform = createCliProcessPlatform({
+      runtime,
+      catalog: deps.pluginCatalog ?? [],
+      environment: spec.env,
+    });
+    const processRunAttachments = Object.freeze({ forPlugin: processPlatform.runs });
     const workspaceId = config.workspaceId;
     // 运行索引**不再由本包登记**：`@topos/core` 已经把它接了过去，
     // 由组合根在 `createAgent(...).start()` 的第一行写进 `AGENT_HOME` 的 `runs/`。
@@ -121,11 +135,13 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
             ? {}
             : { pluginContributions: deps.pluginContributions }),
           pluginGeneration,
+          processRunAttachments,
           ...(deps.now === undefined ? {} : { now: deps.now }),
           ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
         }),
       }),
       runtime,
+      processPlatform.close,
     );
 
     return { client: pair.client, finished };

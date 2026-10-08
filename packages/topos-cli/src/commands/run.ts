@@ -47,7 +47,7 @@ import { openReplSession, type ReplSessionDeps } from './repl-session.js';
 import { mountReplUi } from './repl-tui.js';
 import { mountInkTui, type MountTui } from './tui.js';
 import type { CliIo } from '../cli.js';
-import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import type { PluginContributionRegistry, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 import type { CliPluginGeneration } from './plugin-generation.js';
 
 /** 产品名。横幅上那一行，别处不重复写。 */
@@ -96,6 +96,8 @@ export interface RunCommandDeps {
   readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** 进程入口固定的统一插件 generation。 */
   readonly pluginGeneration?: CliPluginGeneration | undefined;
+  /** 进程入口捕获的统一插件目录快照。 */
+  readonly pluginCatalog?: readonly PluginRuntimeCatalogEntry[] | undefined;
   /** 用户主目录。引导文件住在它下面；**测试注入的就是它**。 */
   readonly homedir?: string;
   /**
@@ -253,12 +255,13 @@ function replLoopOptionalDepsOf(
 
 function replPluginDepsOf(
   deps: RunCommandDeps,
-): Pick<ReplSessionDeps, 'pluginContributions' | 'pluginGeneration'> {
+): Pick<ReplSessionDeps, 'pluginCatalog' | 'pluginContributions' | 'pluginGeneration'> {
   return {
     ...(deps.pluginContributions === undefined
       ? {}
       : { pluginContributions: deps.pluginContributions }),
     ...(deps.pluginGeneration === undefined ? {} : { pluginGeneration: deps.pluginGeneration }),
+    ...(deps.pluginCatalog === undefined ? {} : { pluginCatalog: deps.pluginCatalog }),
   };
 }
 

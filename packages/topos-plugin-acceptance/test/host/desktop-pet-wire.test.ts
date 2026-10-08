@@ -121,7 +121,7 @@ describe('桌面宠物插件经通用宿主边界接线', () => {
 
           await lifecycle.host.revoke();
           expect(await preferencesCall(host, 'desktop-pet.preferences.read')).toMatchObject({
-            error: { data: { code: 'PLUGIN_DISABLED' } },
+            error: { data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
           });
         },
         {

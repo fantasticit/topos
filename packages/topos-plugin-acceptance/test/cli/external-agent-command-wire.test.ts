@@ -32,7 +32,7 @@ beforeAll(async () => {
             package: '@topos/plugin-external-agent',
             trusted: true,
             removable: false,
-            nativeCapabilities: [],
+            nativeCapabilities: ['process'],
           },
         ],
       },

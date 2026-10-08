@@ -18,6 +18,7 @@ import type {
   SessionContext,
 } from '@topos/core';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
+import type { PluginProcessRunAttachmentFactory } from '@topos/plugin-node-api';
 
 import type { EnvTable } from './config.js';
 import type { CliPluginGeneration } from './plugin-generation.js';
@@ -72,6 +73,8 @@ export interface TurnRunOptions extends Pick<
   readonly pluginContributions?: PluginContributionRegistry | undefined;
   /** CLI 生命周期边界捕获的唯一插件 generation；存在时禁止从贡献表重新捕获。 */
   readonly pluginGeneration?: CliPluginGeneration | undefined;
+  /** 组合根按 run scope 与 exact owner 签发的声明式进程附件；缺省没有任何 grant。 */
+  readonly processRunAttachments?: PluginProcessRunAttachmentFactory | undefined;
 }
 
 export interface AgentRunOptions extends Omit<TurnRunOptions, 'session'> {
