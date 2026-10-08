@@ -33,6 +33,8 @@ describe('surface 安装主题包', () => {
     const client = {
       call: vi.fn(async () => void order.push('install')),
       callControl: vi.fn(async () => void order.push('save')),
+      subscribe: vi.fn(() => () => undefined),
+      report: vi.fn(async () => undefined),
       close: vi.fn(),
     } satisfies PluginSurfaceClient;
 
@@ -49,6 +51,8 @@ describe('surface 安装主题包', () => {
       callControl: vi.fn(async () => {
         throw new Error('save failed');
       }),
+      subscribe: vi.fn(() => () => undefined),
+      report: vi.fn(async () => undefined),
       close: vi.fn(),
     } satisfies PluginSurfaceClient;
 
@@ -64,6 +68,8 @@ describe('surface 安装主题包', () => {
       callControl: vi.fn(async (_method: string, params = {}) => {
         writeUserSkin(home, params as Parameters<typeof writeUserSkin>[1]);
       }),
+      subscribe: vi.fn(() => () => undefined),
+      report: vi.fn(async () => undefined),
       close: vi.fn(),
     } satisfies PluginSurfaceClient;
 

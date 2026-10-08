@@ -8,7 +8,13 @@ import {
 } from '@/surface/standalone-context.js';
 
 function clientOf(call: PluginSurfaceClient['call']): PluginSurfaceClient {
-  return { call, callControl: vi.fn(), close: vi.fn() };
+  return {
+    call,
+    callControl: vi.fn(),
+    subscribe: vi.fn(() => () => undefined),
+    report: vi.fn(async () => undefined),
+    close: vi.fn(),
+  };
 }
 
 describe('定时任务独立界面上下文', () => {

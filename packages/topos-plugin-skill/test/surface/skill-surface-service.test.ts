@@ -11,7 +11,13 @@ function clientOf(replies: Readonly<Record<string, unknown>> = {}) {
     (method: string, params?: Readonly<Record<string, unknown>>) => Promise<unknown>
   >(async (method) => replies[method]);
   return {
-    client: { call, callControl, close: vi.fn() } satisfies PluginSurfaceClient,
+    client: {
+      call,
+      callControl,
+      subscribe: vi.fn(() => () => undefined),
+      report: vi.fn(async () => undefined),
+      close: vi.fn(),
+    } satisfies PluginSurfaceClient,
     call,
     callControl,
   };

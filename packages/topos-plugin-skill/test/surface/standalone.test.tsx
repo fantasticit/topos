@@ -46,7 +46,13 @@ function fixtureOf(items: readonly Record<string, unknown>[]) {
     },
   );
   return {
-    client: { call, callControl, close: vi.fn() } satisfies PluginSurfaceClient,
+    client: {
+      call,
+      callControl,
+      subscribe: vi.fn(() => () => undefined),
+      report: vi.fn(async () => undefined),
+      close: vi.fn(),
+    } satisfies PluginSurfaceClient,
     call,
     callControl,
   };
