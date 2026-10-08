@@ -1,3 +1,4 @@
+import { isMiniMaxModel, splitInlineReasoning } from './inline-reasoning.js';
 /**
  * 基于 OpenAI 官方 SDK 的传输层（design D1 / D5）。
  *
@@ -162,8 +163,10 @@ interface TransportGates {
 function translatorOptionsOf(
   options: OpenAITransportOptions,
   gates: TransportGates,
+  model: string,
 ): ChunkTranslatorOptions {
   return {
+    inlineReasoning: isMiniMaxModel(model),
     noticeGate: gates.fill,
     cacheScopeGate: gates.cacheScope,
     ...(options.cachedTokensIncludedInPrompt === undefined
@@ -248,11 +251,23 @@ async function completePromptWithClient(
   } catch (error: unknown) {
     throw fail(error);
   }
-  const content = responseOf(completion as unknown as Record<string, unknown>, options, gates).text;
+  const content = responseOf(
+    completion as unknown as Record<string, unknown>,
+    options,
+    gates,
+    request.model,
+  ).text;
   if (typeof content !== 'string' || content.trim() === '') {
     throw new ModelError('MODEL_RESPONSE_INVALID', '文本补全端点没有返回正文。');
   }
   return content;
+}
+
+function requestBuildOptionsOf(options: OpenAITransportOptions): RequestBuildOptions {
+  return {
+    ...(options.maxTokensField === undefined ? {} : { maxTokensField: options.maxTokensField }),
+    ...(options.includeUsage === undefined ? {} : { includeUsage: options.includeUsage }),
+  };
 }
 
 export function createOpenAITransport(options: OpenAITransportOptions): ModelTransport {
@@ -283,10 +298,7 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
           },
         }),
   });
-  const buildOptions: RequestBuildOptions = {
-    ...(options.maxTokensField === undefined ? {} : { maxTokensField: options.maxTokensField }),
-    ...(options.includeUsage === undefined ? {} : { includeUsage: options.includeUsage }),
-  };
+  const buildOptions = requestBuildOptionsOf(options);
   const fail = (error: unknown): unknown => toEndpointError(error, { apiKey: options.apiKey });
 
   return {
@@ -323,7 +335,7 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       context: TransportContext,
     ): AsyncIterable<ModelStreamChunk> {
       const body = buildChatRequest({ ...request, stream: true }, buildOptions);
-      const translator = createChunkTranslator(translatorOptionsOf(options, gates));
+      const translator = createChunkTranslator(translatorOptionsOf(options, gates, request.model));
       let stream;
       try {
         stream = await client.chat.completions.create(
@@ -366,7 +378,8 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       } catch (error: unknown) {
         throw fail(error);
       }
-      return responseOf(completion as unknown as Record<string, unknown>, options, gates);
+      const raw = completion as unknown as Record<string, unknown>;
+      return responseOf(raw, options, gates, request.model);
     },
   };
 }
@@ -375,6 +388,7 @@ function responseOf(
   completion: Record<string, unknown>,
   options: OpenAITransportOptions,
   gates: TransportGates,
+  model: string,
 ): ModelCallResponse {
   const choice = (Array.isArray(completion.choices) ? completion.choices[0] : {}) as {
     message?: Record<string, unknown>;
@@ -396,10 +410,18 @@ function responseOf(
   const reasoning = [message.reasoning_content, message.reasoning].find(
     (value) => typeof value === 'string' && value !== '',
   );
+  const separated = splitInlineReasoning(
+    typeof message.content === 'string' ? message.content : '',
+    model,
+  );
+  const nativeReasoning = typeof reasoning === 'string' ? reasoning : '';
+  const reasoningParts = [
+    ...new Set([nativeReasoning, separated.reasoning].filter((part) => part !== '')),
+  ];
   return {
     ...(typeof completion.id === 'string' ? { messageId: completion.id } : {}),
-    text: typeof message.content === 'string' ? message.content : '',
-    reasoning: typeof reasoning === 'string' ? reasoning : '',
+    text: separated.text,
+    reasoning: reasoningParts.join('\n'),
     toolCalls,
     ...stop,
     usage: observed.usage,

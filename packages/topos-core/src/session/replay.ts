@@ -74,7 +74,7 @@ function projectRecord(
         },
       ];
     case 'assistant.message':
-      return assistantEvents(event.text, event.toolCalls, messageId);
+      return assistantEvents(event.text, event.toolCalls, messageId, event.reasoning);
     case 'tool.result':
       return [
         {
@@ -144,7 +144,15 @@ function assistantEvents(
   text: string | undefined,
   toolCalls: readonly ToolCallRecord[] | undefined,
   messageId: string,
+  reasoning?: string,
 ): readonly AgentEvent[] {
+  const thought: readonly AgentEvent[] =
+    reasoning === undefined || reasoning === ''
+      ? []
+      : [
+          { type: 'message.delta', channel: 'reasoning', text: reasoning, messageId },
+          { type: 'message.end', channel: 'reasoning', messageId },
+        ];
   const said: readonly AgentEvent[] =
     text === undefined || text === ''
       ? []
@@ -161,7 +169,7 @@ function assistantEvents(
     name: call.name,
     ...(call.input === undefined ? {} : { input: call.input }),
   }));
-  return [...said, ...calls];
+  return [...thought, ...said, ...calls];
 }
 
 function materializationState(records: readonly StoredRecord<SessionEvent>[]): {
