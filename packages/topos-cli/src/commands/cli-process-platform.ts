@@ -10,6 +10,7 @@ import {
   type ProcessExecutableResolver,
 } from '@topos/plugin-node-api/node';
 import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import { openCliPluginProcessInvocation } from './plugin-process-access.js';
 
@@ -46,7 +47,10 @@ export function createCliProcessPlatform(options: CliProcessPlatformOptions) {
   });
   return Object.freeze({
     ...platform,
-    runs(plugin: PluginIdentity): PluginProcessRunAttachmentProvider {
+    runs(
+      plugin: PluginIdentity,
+      registry?: PluginContributionRegistry,
+    ): PluginProcessRunAttachmentProvider {
       return Object.freeze({
         async open({
           runId,
@@ -56,19 +60,22 @@ export function createCliProcessPlatform(options: CliProcessPlatformOptions) {
             throw new Error('CLI process run attachment 要求现存绝对目录。');
           }
           const canonical = await realpath(workspaceRoot);
-          const invocation = openCliPluginProcessInvocation(plugin, runId, platform.provider);
+          const invocation = openCliPluginProcessInvocation(plugin, runId, platform.provider, {
+            registry,
+            closeScope: platform.closeScope,
+          });
           const identity = invocation.scope.assertActive();
           workspaceRoots.set(identity.id, canonical);
           let closed = false;
           return Object.freeze({
             processes: invocation.access,
-            close() {
+            async close() {
               if (closed) {
                 return;
               }
               closed = true;
               workspaceRoots.delete(identity.id);
-              invocation.close();
+              await invocation.close();
             },
           });
         },

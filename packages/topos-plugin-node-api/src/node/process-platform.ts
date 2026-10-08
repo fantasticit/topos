@@ -36,6 +36,7 @@ export interface NodeProcessPlatformOptions {
 export interface NodeProcessPlatform {
   readonly provider: PluginProcessAccessProvider;
   readonly policy: ReturnType<typeof createNodeProcessPolicy>;
+  closeScope(scope: PluginDataScopeIdentity): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -78,5 +79,10 @@ export function createNodeProcessPlatform(
       return result.handle;
     },
   });
-  return Object.freeze({ provider, policy, close: () => policy.dispose() });
+  return Object.freeze({
+    provider,
+    policy,
+    closeScope: (scope: PluginDataScopeIdentity) => policy.closeScope(scope),
+    close: () => policy.dispose(),
+  });
 }

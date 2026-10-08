@@ -10,7 +10,17 @@ async function externalOwnerRegistry(
   execute: (context: PluginCliCommandContext) => number | Promise<number> = () => 0,
 ) {
   const registry = createPluginContributionRegistry();
-  const plugin = { id: '@fixture/external-owner', version: '1.0.0', generation: 1 };
+  await activateExternalOwner(registry, '@fixture/external-owner', '--fixture-agent', execute);
+  return registry;
+}
+
+async function activateExternalOwner(
+  registry: ReturnType<typeof createPluginContributionRegistry>,
+  id: string,
+  triggerOption: string,
+  execute: (context: PluginCliCommandContext) => number | Promise<number>,
+) {
+  const plugin = { id, version: '1.0.0', generation: 1 };
   const manifest = {
     id: plugin.id,
     version: plugin.version,
@@ -43,7 +53,7 @@ async function externalOwnerRegistry(
           id: 'external-run-v1',
           version: 1,
           command: 'run',
-          triggerOptions: ['--fixture-agent'],
+          triggerOptions: [triggerOption],
           removeIn: '2.0.0',
         },
       ],
@@ -56,7 +66,7 @@ async function externalOwnerRegistry(
     execute,
   });
   await registry.completeActivation(plugin);
-  return registry;
+  return plugin;
 }
 
 it('owner 未激活时显式旧参数不回退主模型', async () => {
@@ -120,6 +130,33 @@ it('CLI 把旧 argv 只交给精确 active owner，并提供通用会话宿主',
       ),
     ).resolves.toBe(7);
     expect(sawSessionHost).toBe(true);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+it('同一顶层命令有多个 owner 时只给显式命中的 exact owner 签发进程附件', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-exact-owner-'));
+  try {
+    const registry = createPluginContributionRegistry();
+    const first = async (context: PluginCliCommandContext) => {
+      expect(context.processRuns).toBeDefined();
+      return 11;
+    };
+    const second = async () => 12;
+    await activateExternalOwner(registry, '@fixture/first-owner', '--first-agent', first);
+    await activateExternalOwner(registry, '@fixture/second-owner', '--second-agent', second);
+
+    await expect(
+      runLegacyCompatibility(
+        ['run', '--first-agent', 'fixture'],
+        { out() {}, err() {} },
+        { TOPOS_HOME: home },
+        home,
+        registry,
+        { homedir: home },
+      ),
+    ).resolves.toBe(11);
   } finally {
     await rm(home, { recursive: true, force: true });
   }

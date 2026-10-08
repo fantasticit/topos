@@ -5,7 +5,11 @@ import path from 'node:path';
 import { createProcessContext } from '@topos/core';
 import type { ToposPluginManifest } from '@topos/plugin-contract';
 import type { PluginProcessLaunch } from '@topos/plugin-node-api';
-import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
+import { createProcessGrantLedger } from '@topos/plugin-node-api/node';
+import {
+  createPluginContributionRegistry,
+  type PluginRuntimeCatalogEntry,
+} from '@topos/plugin-runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createCliProcessPlatform } from '@/commands/cli-process-platform.js';
@@ -120,5 +124,78 @@ describe('CLI process capability 组合根', () => {
       runtime.dispose();
     }
     expect(backend.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('exact owner generation 排空时先回收 run scope 进程，再拒绝后续启动', async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-process-drain-'));
+    roots.push(home);
+    const runtime = createProcessContext({ home, homedir: home });
+    const executable = {
+      source: 'system' as const,
+      path: '/usr/bin/tool',
+      sha256: `sha256:${'b'.repeat(64)}` as const,
+    };
+    await createProcessGrantLedger(runtime.docs).issue(
+      {
+        version: 1,
+        plugin: {
+          id: plugin.id,
+          packageDigest: catalog.digest as `sha256:${string}`,
+        },
+        capability: 'process',
+        requestId: 'probe',
+        executableId: 'tool',
+        executable,
+        permissions,
+      },
+      0,
+    );
+    const stop = vi.fn(async () => undefined);
+    const backend = {
+      launch: vi.fn(async () => ({
+        exited: new Promise<never>(() => undefined),
+        write: vi.fn(async () => undefined),
+        end: vi.fn(),
+        stop,
+      })),
+      dispose: vi.fn(async () => undefined),
+    };
+    const platform = createCliProcessPlatform({
+      runtime,
+      catalog: [catalog],
+      environment: {},
+      deployment: {
+        version: 1,
+        executables: [
+          {
+            plugin: {
+              id: plugin.id,
+              packageDigest: catalog.digest as `sha256:${string}`,
+            },
+            requestId: 'probe',
+            executableId: 'tool',
+            source: 'system',
+            permissions,
+          },
+        ],
+      },
+      resolver: { resolve: vi.fn(async () => executable) },
+      backend,
+    });
+    const registry = createPluginContributionRegistry();
+    registry.beginActivation(plugin, catalog.manifest);
+    await registry.completeActivation(plugin);
+    const attachment = await platform
+      .runs(plugin, registry)
+      .open({ runId: 'fixture', workspaceRoot: home });
+    await attachment.processes.launch(launch);
+
+    await expect(registry.drain(plugin)).resolves.toMatchObject({ state: 'disabled' });
+    expect(stop).toHaveBeenCalledOnce();
+    await expect(attachment.processes.launch(launch)).rejects.toThrow(/失效|过期/u);
+
+    await attachment.close();
+    await platform.close();
+    runtime.dispose();
   });
 });

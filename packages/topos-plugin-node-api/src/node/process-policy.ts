@@ -1,6 +1,7 @@
 import type {
   DuplexProcess,
   PluginDataScopeHandle,
+  PluginDataScopeIdentity,
   PluginIdentity,
   PluginProcessLaunch,
   ProcessLaunch,
@@ -48,12 +49,19 @@ function identityKey(identity: PluginIdentity): string {
   return `${identity.id}\0${identity.version}\0${String(identity.generation)}`;
 }
 
+function dataScopeKey(identity: PluginDataScopeIdentity): string {
+  return [identityKey(identity.plugin), identity.kind, identity.id, String(identity.epoch)].join(
+    '\0',
+  );
+}
+
 function grantKey(identity: ProcessGrantIdentityV1): string {
   return `${identity.plugin.id}\0${identity.plugin.packageDigest}\0${identity.requestId}\0${identity.executableId}`;
 }
 
 interface ActiveProcessRecord {
   readonly grantKey: string;
+  readonly scopeKey: string;
   invalidated: boolean;
   handle?: NodeProcessHandle;
   release: () => void;
@@ -77,12 +85,14 @@ class ActiveProcessRegistry {
   private readonly records = new Set<ActiveProcessRecord>();
 
   register(scope: PluginDataScopeHandle, key: string): ActiveProcessRecord {
+    const identity = scope.assertActive();
     let resolveLaunch!: (handle: NodeProcessHandle | undefined) => void;
     const launched = new Promise<NodeProcessHandle | undefined>((resolve) => {
       resolveLaunch = resolve;
     });
     const record: ActiveProcessRecord = {
       grantKey: key,
+      scopeKey: dataScopeKey(identity),
       invalidated: false,
       release: () => undefined,
       resolveLaunch,
@@ -139,6 +149,15 @@ class ActiveProcessRegistry {
     );
   }
 
+  async closeScope(scope: PluginDataScopeIdentity): Promise<void> {
+    const key = dataScopeKey(scope);
+    await Promise.allSettled(
+      [...this.records]
+        .filter((record) => record.scopeKey === key)
+        .map((record) => this.stop(record)),
+    );
+  }
+
   async dispose(): Promise<void> {
     await Promise.allSettled([...this.records].map((record) => this.stop(record)));
   }
@@ -147,6 +166,7 @@ class ActiveProcessRegistry {
 export interface NodeProcessPolicy {
   launch(request: NodeProcessLaunchRequestV1): Promise<NodeProcessLaunchResultV1>;
   revoke(identity: ProcessGrantIdentityV1): Promise<void>;
+  closeScope(scope: PluginDataScopeIdentity): Promise<void>;
   dispose(): Promise<void>;
 }
 
@@ -329,6 +349,9 @@ export function createNodeProcessPolicy(options: NodeProcessPolicyDependencies):
       await options.ledger.revoke(identity);
       const key = grantKey(identity);
       await registry.revoke(key);
+    },
+    closeScope(scope) {
+      return registry.closeScope(scope);
     },
     async dispose() {
       await registry.dispose();

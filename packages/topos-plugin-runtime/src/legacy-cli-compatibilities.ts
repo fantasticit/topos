@@ -1,5 +1,6 @@
 import type {
   PluginCliCommandContext,
+  PluginIdentity,
   PluginLegacyCliCompatibilityContribution,
 } from '@topos/plugin-node-api';
 import type {
@@ -155,6 +156,9 @@ export async function dispatchLegacyPluginCliCompatibility(
   registry: PluginContributionRegistry | undefined,
   context: Omit<PluginCliCommandContext, 'argv'> & { readonly argv?: readonly string[] },
   platformVersion = '0.0.0',
+  contextForOwner: (
+    owner: PluginIdentity,
+  ) => Partial<Omit<PluginCliCommandContext, 'argv'>> = () => ({}),
 ): Promise<number | undefined> {
   if (registry === undefined) {
     return undefined;
@@ -170,13 +174,13 @@ export async function dispatchLegacyPluginCliCompatibility(
   if (explicit.length > 1) {
     throw new Error('多个插件同时认领同一个旧 CLI 调用。');
   }
-  const invocation = { ...context, argv: argv.slice(1) };
   if (explicit.length === 1) {
     const record = activeContributionOf(registry, explicit[0]!);
     if (record === undefined) {
       context.io.err('该旧命令入口的所有者当前不可用。请启用对应插件后重试。');
       return 2;
     }
+    const invocation = { ...context, ...contextForOwner(record.plugin), argv: argv.slice(1) };
     return executeCurrent(registry, record, invocation);
   }
   const active = declarations.flatMap((owned) => {
@@ -190,6 +194,7 @@ export async function dispatchLegacyPluginCliCompatibility(
   if (record === undefined) {
     return undefined;
   }
+  const invocation = { ...context, ...contextForOwner(record.plugin), argv: argv.slice(1) };
   assertInvocationCurrent(registry, record);
   const claimed = await contributionOf(record).claim(invocation);
   assertInvocationCurrent(registry, record);

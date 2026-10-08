@@ -1,4 +1,8 @@
-import type { PluginCliCommandContext, PluginProcessAccessProvider } from '@topos/plugin-node-api';
+import type {
+  PluginCliCommandContext,
+  PluginDataScopeIdentity,
+  PluginProcessAccessProvider,
+} from '@topos/plugin-node-api';
 import type { PluginContributionRegistry } from '@topos/plugin-runtime';
 
 import type { CliPluginGeneration } from './plugin-generation.js';
@@ -7,6 +11,7 @@ import { openCliPluginProcessInvocation } from './plugin-process-access.js';
 
 export interface PluginCliCommandDispatchOptions {
   readonly processAccessProvider?: PluginProcessAccessProvider | undefined;
+  readonly closeProcessScope?: ((scope: PluginDataScopeIdentity) => Promise<void>) | undefined;
 }
 
 function commandOwner(registry: PluginContributionRegistry | undefined, commandId: string) {
@@ -46,13 +51,17 @@ export function dispatchPluginCliCommand(
     commandOwner(generation.snapshot.registry, name),
     name,
     options.processAccessProvider,
+    {
+      registry: generation.snapshot.registry,
+      closeScope: options.closeProcessScope,
+    },
   );
   try {
     return Promise.resolve(
       command.execute({ ...context, argv: argv.slice(1), processes: invocation.access }),
     ).finally(invocation.close);
   } catch (error) {
-    invocation.close();
+    void invocation.close();
     throw error;
   }
 }
