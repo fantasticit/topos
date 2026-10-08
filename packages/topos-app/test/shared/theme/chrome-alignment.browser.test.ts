@@ -352,13 +352,15 @@ describe('浮层与分栏的几何', () => {
    * **Playwright 的 Chromium 造不出小数 CSS 视口**（实测 iframe 宽度与 deviceScaleFactor
    * 都会把视口取整），所以这里在 761px 视口上把 `innerWidth` 钉成 760，复现的是同一种
    * 分叉：CSS 侧判宽、React 侧判窄。反方向（760px 视口、`innerWidth` 761）一并量。
-   * 判据：对话列不 `inert`，或者预览列盖满对话列——二者必居其一。
+   * 判据：对话列被摘出键盘序列，当且仅当它被预览列盖满。两个方向都要成立——只写
+   * 「不 inert 或被盖住」的话，反方向上 React 判宽不挂 inert，断言恒真，CSS 改回读
+   * 媒体查询（盖住却不摘出，Tab 走进看不见的输入框）也杀不死。
    */
   it.each([
     { viewport: 761, reported: 760 },
     { viewport: 760, reported: 761 },
   ])(
-    '断点分叉（视口 $viewport、innerWidth $reported）时被摘出的对话列必被盖住',
+    '断点分叉（视口 $viewport、innerWidth $reported）时对话列被摘出当且仅当被盖住',
     async ({ viewport, reported }) => {
       const page = await browser.newPage({ viewport: { width: viewport, height: 844 } });
       page.setDefaultTimeout(20_000);
@@ -376,7 +378,7 @@ describe('浮层与分栏的几何', () => {
       const column = await frameOf(page, '[data-preview-column]');
       const conversation = await frameOf(page, '[data-conversation-column]');
       const covers = column.left <= conversation.left + 1 && column.right >= conversation.right - 1;
-      expect(!inert || covers).toBe(true);
+      expect(inert).toBe(covers);
       await page.close();
     },
     180_000,
