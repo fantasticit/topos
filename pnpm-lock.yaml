@@ -787,6 +787,9 @@ importers:
       '@topos/plugin-automation':
         specifier: workspace:*
         version: link:../topos-plugin-automation
+      '@topos/plugin-context':
+        specifier: workspace:*
+        version: link:../topos-plugin-context
       '@topos/plugin-contract':
         specifier: workspace:*
         version: link:../topos-plugin-contract
@@ -805,6 +808,9 @@ importers:
       '@topos/plugin-mcp':
         specifier: workspace:*
         version: link:../topos-plugin-mcp
+      '@topos/plugin-memory':
+        specifier: workspace:*
+        version: link:../topos-plugin-memory
       '@topos/plugin-node-api':
         specifier: workspace:*
         version: link:../topos-plugin-node-api
