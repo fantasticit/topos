@@ -2111,3 +2111,13 @@ v1 七条未决问题的裁定：理由按显示名称展示、下一步只指�
 `TOPOS_WORKFLOW` 映射删除（门闩由 manifest `environmentKey` 通用读取）；平台各包内的 Workflow 自检与样本名
 移入 Acceptance 或换中性名，台账行关闭。共享 UI 图标闭集的 `workflow` 是图标库自身的图标名（通用视觉词汇，
 C7 诊断已裁定保留），`platform-plugin-ownership` 门禁只在两份闭集文件里对「与图标名同形的 owner 标识」豁免。
+
+**前后截图等价（U4 / C7）**：同一份帧链（装载走流式入参、回执先于入参；启动一次给全、入参先于回执；
+两者都带 owner 回执）分别在切片前的 App 转录代码（靠内置表出摘要）与切片后（只认回执规格）下渲染，
+`test/tool-summary.fixture.tsx` + `tool-summary.browser.test.ts`（`TOPOS_TOOL_SUMMARY_SHOTS=<目录>` 出图）。
+亮/暗两帧 PNG 逐字节相同，无需 UX 初稿。
+
+![U4 切片前（亮）](assets/ux-g2-tool-summary-before-light.png)
+![U4 切片后（亮）](assets/ux-g2-tool-summary-after-light.png)
+![U4 切片前（暗）](assets/ux-g2-tool-summary-before-dark.png)
+![U4 切片后（暗）](assets/ux-g2-tool-summary-after-dark.png)
