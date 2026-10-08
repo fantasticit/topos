@@ -95,6 +95,7 @@ describe('scope/home 目录布局', () => {
       memory: path.join(dir, 'memory'),
       sessions: path.join(dir, 'sessions-v2'),
       security: path.join(dir, 'security'),
+      dataDir: expect.any(Function),
     });
   });
 

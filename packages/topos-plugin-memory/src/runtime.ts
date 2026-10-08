@@ -22,6 +22,7 @@ import {
 } from '@topos/core';
 import { maskBoundaryOf } from '@topos/core/extension';
 
+import { userMemoryDirOf, workspaceMemoryDirOf } from './paths.js';
 import { memoryContextDisplayEvent, memoryContextShouldDisplay } from './display.js';
 import {
   MEMORY_CONTEXT_EVENT,
@@ -180,8 +181,8 @@ export function createMemoryRepositoryPersistenceFor(
   const repository = createMemoryRepository({
     docs: runtime.docs,
     workspaceId: workspace.scope.workspaceId,
-    userMemoryDir: runtime.layout.user(workspace.scope.userId).memoryDir,
-    workspaceMemoryDir: workspace.scope.paths.memory,
+    userMemoryDir: userMemoryDirOf(runtime.layout.user(workspace.scope.userId)),
+    workspaceMemoryDir: workspaceMemoryDirOf(workspace.scope.paths),
     sessionRecords: state.records,
     sessionHistory: state.history,
     runRecords: [],

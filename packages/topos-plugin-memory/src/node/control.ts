@@ -1,6 +1,7 @@
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
+import { memoryProposalsDirOf, userMemoryDirOf, workspaceMemoryDirOf } from '../paths.js';
 import { createMemoryProposalRepository, MEMORY_PROPOSAL_STATUSES } from '../proposals.js';
 import { createMemoryRepository } from '../repository.js';
 import { searchMemory } from '../search.js';
@@ -152,9 +153,11 @@ async function repositoryFor(
   const workspace = await workspaceContextOf(context, target);
   return createMemoryRepository({
     docs: process.docs,
-    userMemoryDir: process.layout.user(userId).memoryDir,
+    userMemoryDir: userMemoryDirOf(process.layout.user(userId)),
     ...(target === undefined ? {} : { workspaceId: target }),
-    ...(workspace === undefined ? {} : { workspaceMemoryDir: workspace.scope.paths.memory }),
+    ...(workspace === undefined
+      ? {}
+      : { workspaceMemoryDir: workspaceMemoryDirOf(workspace.scope.paths) }),
     coordinator: createFileMemoryMutationCoordinator({ root: process.home }),
   });
 }
@@ -172,15 +175,15 @@ async function proposalRepositoryFor(
   const coordinator = createFileMemoryMutationCoordinator({ root: process.home });
   const repository = createMemoryRepository({
     docs: process.docs,
-    userMemoryDir: process.layout.user(userId).memoryDir,
+    userMemoryDir: userMemoryDirOf(process.layout.user(userId)),
     workspaceId: target,
-    workspaceMemoryDir: workspace.scope.paths.memory,
+    workspaceMemoryDir: workspaceMemoryDirOf(workspace.scope.paths),
     coordinator,
   });
   return createMemoryProposalRepository({
     docs: process.docs,
     repository,
-    dir: `${workspace.scope.paths.memory}/proposals`,
+    dir: memoryProposalsDirOf(workspace.scope.paths),
     coordinator,
   });
 }

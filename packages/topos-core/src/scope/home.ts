@@ -54,12 +54,67 @@ export const EVENT_SEGMENT_PREFIX = 'events-';
 export const EVENT_SEGMENT_SUFFIX = '.jsonl';
 const EVENT_SEGMENT_DIGITS = 5;
 
+/**
+ * 平台自用、`dataDir(name)` 不许发出去的目录名（两层作用域共用一张表）。
+ *
+ * **只列平台自己占的名字**：用户层与工作区层布局里 core 构造的每一个子路径、上一代与
+ * 现行的会话日志目录、对象库。插件的目录名（哪怕是 core 布局里仍留着旧字段的那几个）
+ * 一概不进来——把某个插件的名字写进这张表，等于把它的领域词汇写进 core。
+ *
+ * 这是安全判据，不是命名建议：插件拿到 `dataDir(SESSIONS_DIRNAME)` 就能直接改写会话
+ * 日志，而会话日志是整条审计链的根。上一代 `sessions` 目录同样留在盘上，同样拒绝。
+ */
+export const CORE_RESERVED_DATA_DIR_NAMES: readonly string[] = Object.freeze([
+  'profile.json',
+  'security',
+  'workspaces',
+  'workspace.json',
+  'files',
+  'experts',
+  'sessions',
+  SESSIONS_DIRNAME,
+  'blobs',
+]);
+
+const RESERVED_DATA_DIR_NAMES: ReadonlySet<string> = new Set(CORE_RESERVED_DATA_DIR_NAMES);
+
+/**
+ * 数据目录名的形状：小写字母数字与连字符，1–64 位，首尾不是连字符。
+ *
+ * 比 `assertSafePathSegment` 严一档是刻意的：只许小写，是因为 macOS / Windows 的缺省
+ * 文件系统大小写不敏感，`Security` 与 `security` 是同一个目录，大小写放开保留表就漏了；
+ * 不许 `.`，是因为 Windows 会吞掉尾点，`security.` 落到的仍是 `security`。
+ */
+const DATA_DIR_NAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/u;
+
+/** 校验插件申请的数据目录名，不合法或命中平台保留名一律抛 `INVALID_PATH_SEGMENT`。 */
+export function assertDataDirName(name: unknown): string {
+  const segment = assertSafePathSegment(name, 'dataDir');
+  if (!DATA_DIR_NAME_PATTERN.test(segment)) {
+    throw new ScopeError(
+      'INVALID_PATH_SEGMENT',
+      `dataDir 只接受小写字母、数字与连字符组成的单段名字（1–64 位，首尾不是连字符），收到：${segment}`,
+    );
+  }
+  if (RESERVED_DATA_DIR_NAMES.has(segment)) {
+    throw new ScopeError('INVALID_PATH_SEGMENT', `dataDir 不能使用平台保留的目录名：${segment}`);
+  }
+  return segment;
+}
+
+/** 作用域目录下某块插件数据的路径：`<scopeDir>/<name>`，不加任何前缀。 */
+function dataDirOf(scopeDir: string, name: string): string {
+  return path.join(scopeDir, assertDataDirName(name));
+}
+
 export interface UserPaths {
   readonly dir: string;
   readonly profile: string;
   readonly memoryDir: string;
   readonly security: string;
   readonly workspacesDir: string;
+  /** 用户层插件数据目录 `users/<uid>/<name>`；`name` 经 `assertDataDirName`。 */
+  dataDir(name: string): string;
 }
 
 export interface WorkspacePaths {
@@ -74,6 +129,8 @@ export interface WorkspacePaths {
   readonly sessions: string;
   /** 工作区审批模式与一条规则一个文档的治理目录。 */
   readonly security: string;
+  /** 工作区层插件数据目录 `workspaces/<wsid>/<name>`；`name` 经 `assertDataDirName`。 */
+  dataDir(name: string): string;
 }
 
 export interface SessionPaths {
@@ -170,6 +227,7 @@ function buildUserPaths(usersDir: string, userId: string): UserPaths {
     memoryDir: path.join(dir, 'memory'),
     security: path.join(dir, 'security'),
     workspacesDir: path.join(dir, 'workspaces'),
+    dataDir: (name: string) => dataDirOf(dir, name),
   });
 }
 
@@ -184,6 +242,7 @@ function buildWorkspacePaths(user: UserPaths, workspaceId: string): WorkspacePat
     memory: path.join(dir, 'memory'),
     sessions: path.join(dir, SESSIONS_DIRNAME),
     security: path.join(dir, 'security'),
+    dataDir: (name: string) => dataDirOf(dir, name),
   });
 }
 
