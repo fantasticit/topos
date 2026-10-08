@@ -79,6 +79,8 @@ const SURFACE_KEYS = [
   'lifecycle',
   'conversationVisibility',
   'settingsPlacement',
+  'order',
+  'visibleWhen',
 ] as const;
 const SURFACE_SLOTS = [
   'route',
@@ -87,7 +89,9 @@ const SURFACE_SLOTS = [
   'composer-addon',
   'conversation-overlay',
   'input-request',
+  'conversation-inspector',
 ] as const;
+const SURFACE_VISIBILITIES = ['always', 'when-active'] as const;
 const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
@@ -237,9 +241,10 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   if (settingsPlacement !== undefined && slot !== 'settings') {
     return fail(`${name}.settingsPlacement 只允许用于 settings 槽。`);
   }
-  if (slot === 'input-request' && layout !== 'inline') {
-    return fail(`${name} 的 input-request 槽只允许使用 inline 布局。`);
+  if ((slot === 'input-request' || slot === 'conversation-inspector') && layout !== 'inline') {
+    return fail(`${name} 的 ${slot} 槽只允许使用 inline 布局。`);
   }
+  const placement = inspectorPlacementOf(raw, slot, name);
   return Object.freeze({
     id: stringOf(raw.id, `${name}.id`),
     title: stringOf(raw.title, `${name}.title`),
@@ -250,7 +255,30 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
     lifecycle,
     ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
     ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
+    ...placement,
   });
+}
+
+/** 会话检视分区的排序键与占位判据：该槽必填，其它槽一律拒绝。 */
+function inspectorPlacementOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'order' | 'visibleWhen'> {
+  if (slot !== 'conversation-inspector') {
+    for (const key of ['order', 'visibleWhen'] as const) {
+      if (raw[key] !== undefined) {
+        fail(`${name}.${key} 只允许用于 conversation-inspector 槽。`);
+      }
+    }
+    return {};
+  }
+  const order = raw.order;
+  if (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0) {
+    return fail(`${name}.order 必须是非负整数。`);
+  }
+  const visibleWhen = memberOf(raw.visibleWhen, SURFACE_VISIBILITIES, `${name}.visibleWhen`);
+  return { order, visibleWhen };
 }
 
 function surfacesOf(value: unknown): readonly PluginSurfaceDeclaration[] {

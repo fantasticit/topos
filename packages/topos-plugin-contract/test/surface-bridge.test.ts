@@ -26,6 +26,9 @@ describe('插件界面平台能力契约', () => {
       'appearance.previewThemePack',
       'appearance.clearPreview',
       'control.call',
+      'topic.subscribe',
+      'topic.unsubscribe',
+      'surface.report',
     ]);
     expect(parseSurfacePlatformRequest('workspace.current', {})).toEqual({
       capability: 'workspace.current',

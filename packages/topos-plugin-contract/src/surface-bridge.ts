@@ -20,7 +20,31 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'appearance.previewThemePack',
   'appearance.clearPreview',
   'control.call',
+  'topic.subscribe',
+  'topic.unsubscribe',
+  'surface.report',
 ] as const;
+
+/** 订阅标识由界面自带，便于先登记监听再发请求；长度上限防止把它当载荷通道。 */
+export const SURFACE_SUBSCRIPTION_ID_MAX_LENGTH = 128;
+/** 界面上报的主体高度上限（CSS 像素）；超出即视为契约违例而不是截断。 */
+export const SURFACE_REPORT_MAX_HEIGHT = 20_000;
+
+/** 界面上报给 App 的摘要：主体高度、计数与有无内容；App 据此绘制 iframe 之外的标题行。 */
+export interface SurfaceReport {
+  readonly height?: number | undefined;
+  readonly count?: number | undefined;
+  readonly active?: boolean | undefined;
+}
+
+/** App 经独占端口推给界面的主题帧；`resync` 表示中间可能丢了事件，界面应重新取数。 */
+export interface SurfaceTopicPush {
+  readonly kind: 'topos.surface.topic';
+  readonly subscriptionId: string;
+  readonly event:
+    | { readonly type: 'message'; readonly seq: number; readonly payload: unknown }
+    | { readonly type: 'resync' };
+}
 
 export type SurfacePlatformCapability = (typeof SURFACE_PLATFORM_CAPABILITIES)[number];
 
@@ -84,7 +108,16 @@ export type SurfacePlatformRequest =
         readonly method: string;
         readonly params: Readonly<Record<string, unknown>>;
       };
-    };
+    }
+  | {
+      readonly capability: 'topic.subscribe';
+      readonly input: { readonly subscriptionId: string; readonly topic: string };
+    }
+  | {
+      readonly capability: 'topic.unsubscribe';
+      readonly input: { readonly subscriptionId: string };
+    }
+  | { readonly capability: 'surface.report'; readonly input: SurfaceReport };
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -279,6 +312,61 @@ function parseAppearanceRequest(
   return null;
 }
 
+function subscriptionIdOf(value: unknown): string | null {
+  return nonEmptyText(value) && value.length <= SURFACE_SUBSCRIPTION_ID_MAX_LENGTH ? value : null;
+}
+
+function parseTopicRequest(
+  capability: string,
+  input: Readonly<Record<string, unknown>>,
+): SurfacePlatformRequest | null {
+  if (capability === 'topic.subscribe') {
+    const subscriptionId = subscriptionIdOf(input.subscriptionId);
+    return exactKeys(input, ['subscriptionId', 'topic']) &&
+      subscriptionId !== null &&
+      nonEmptyText(input.topic)
+      ? { capability, input: { subscriptionId, topic: input.topic } }
+      : null;
+  }
+  if (capability === 'topic.unsubscribe') {
+    const subscriptionId = subscriptionIdOf(input.subscriptionId);
+    return exactKeys(input, ['subscriptionId']) && subscriptionId !== null
+      ? { capability, input: { subscriptionId } }
+      : null;
+  }
+  return null;
+}
+
+function validReportField(key: string, value: unknown): boolean {
+  if (key === 'height') {
+    return (
+      typeof value === 'number' &&
+      Number.isFinite(value) &&
+      value >= 0 &&
+      value <= SURFACE_REPORT_MAX_HEIGHT
+    );
+  }
+  if (key === 'count') {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  }
+  return key === 'active' && typeof value === 'boolean';
+}
+
+function parseReportRequest(
+  capability: string,
+  input: Readonly<Record<string, unknown>>,
+): SurfacePlatformRequest | null {
+  const keys = Object.keys(input);
+  if (
+    capability !== 'surface.report' ||
+    keys.length === 0 ||
+    !keys.every((key) => validReportField(key, input[key]))
+  ) {
+    return null;
+  }
+  return { capability, input: { ...input } as SurfaceReport };
+}
+
 export function parseSurfacePlatformRequest(
   capability: string,
   value: unknown,
@@ -294,6 +382,8 @@ export function parseSurfacePlatformRequest(
     parseConversationRequest(capability, input) ??
     parseInputRequest(capability, input) ??
     parseExternalRequest(capability, input) ??
-    parseAppearanceRequest(capability, input)
+    parseAppearanceRequest(capability, input) ??
+    parseTopicRequest(capability, input) ??
+    parseReportRequest(capability, input)
   );
 }

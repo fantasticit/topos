@@ -26,7 +26,11 @@ export {
 export {
   parseSurfacePlatformRequest,
   SURFACE_PLATFORM_CAPABILITIES,
+  SURFACE_REPORT_MAX_HEIGHT,
+  SURFACE_SUBSCRIPTION_ID_MAX_LENGTH,
   type SurfacePlatformCapability,
+  type SurfaceReport,
+  type SurfaceTopicPush,
   type SurfaceInputRequestAction,
   type SurfacePlatformRequest,
 } from './surface-bridge.js';
@@ -60,6 +64,7 @@ export {
   type PluginSurfaceLayout,
   type PluginSurfaceLifecycle,
   type PluginSurfaceSlot,
+  type PluginSurfaceVisibility,
   type PluginToolDeclaration,
   type PluginState,
   type ToposPluginManifest,
