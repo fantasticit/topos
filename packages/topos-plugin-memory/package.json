@@ -144,7 +144,13 @@
           "presentation": {
             "kind": "descriptor",
             "version": 1,
-            "tone": "teal"
+            "tone": "teal",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "id"
+              ]
+            }
           }
         },
         {
@@ -157,7 +163,13 @@
           "presentation": {
             "kind": "descriptor",
             "version": 1,
-            "tone": "teal"
+            "tone": "teal",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "id"
+              ]
+            }
           }
         }
       ],
