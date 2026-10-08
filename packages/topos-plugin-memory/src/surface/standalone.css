@@ -1,9 +1,11 @@
 /*
  * 记忆设置页的独立页面基座：这一格跑在隔离 iframe 里，读不到 App 的主题 token，
  * 于是本页用到的那几档在这里自带一份（亮 / 暗两套，取值照 App 的 tokens.css）。
+ * 亮暗由平台说了算（`appearance.tokens` → `data-scheme`），不跟系统媒体查询：用户可以在系统
+ * 亮色下把应用设成暗色。
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font-family:
     Inter,
     ui-sans-serif,
@@ -28,6 +30,7 @@
   --tone-rose: 348 75% 45%;
   --tone-cyan: 199 85% 33%;
   --tone-indigo: 232 62% 48%;
+  --brand: 240 6% 11%;
   --radius-control: 10px;
   --radius-card: 14px;
   --card-padding: 16px;
@@ -42,24 +45,24 @@
   --fs-md: 1rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: 0 0% 0%;
-    --foreground: 240 6% 96%;
-    --muted: 240 6% 15%;
-    --card: 240 6% 11%;
-    --border: 240 6% 20%;
-    --subtle: 240 5% 62%;
-    --tone-slate: 220 10% 65%;
-    --tone-blue: 211 100% 64%;
-    --tone-violet: 265 85% 76%;
-    --tone-teal: 175 60% 55%;
-    --tone-amber: 38 92% 62%;
-    --tone-green: 150 55% 58%;
-    --tone-rose: 348 90% 70%;
-    --tone-cyan: 196 85% 62%;
-    --tone-indigo: 232 90% 76%;
-  }
+:root[data-scheme='dark'] {
+  color-scheme: dark;
+  --background: 0 0% 0%;
+  --foreground: 240 6% 96%;
+  --muted: 240 6% 15%;
+  --card: 240 6% 11%;
+  --border: 240 6% 20%;
+  --subtle: 240 5% 62%;
+  --tone-slate: 220 10% 65%;
+  --tone-blue: 211 100% 64%;
+  --tone-violet: 265 85% 76%;
+  --tone-teal: 175 60% 55%;
+  --tone-amber: 38 92% 62%;
+  --tone-green: 150 55% 58%;
+  --tone-rose: 348 90% 70%;
+  --tone-cyan: 196 85% 62%;
+  --tone-indigo: 232 90% 76%;
+  --brand: 240 6% 96%;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -104,6 +104,26 @@ async function mount(client: MemorySurfaceClient): Promise<HTMLElement> {
   return element;
 }
 
+describe('记忆设置界面跟随平台的配色', () => {
+  it('平台说暗色就按暗色画；问不到外观时退回亮色，不猜系统设置', async () => {
+    const base = fakeClient('ws1');
+    const dark: MemorySurfaceClient = {
+      ...base,
+      call: async (method: string) =>
+        method === 'appearance.tokens'
+          ? { appearance: { scheme: 'dark' } }
+          : { currentWorkspaceId: 'ws1', workspaces: [{ id: 'ws1', name: 'ws1' }] },
+    };
+    await mount(dark);
+    expect(document.documentElement.dataset['scheme']).toBe('dark');
+    act(() => unmount?.());
+    unmount = undefined;
+
+    await mount(fakeClient('ws1'));
+    expect(document.documentElement.dataset['scheme']).toBe('light');
+  });
+});
+
 describe('记忆设置界面', () => {
   it('展示两级长期记忆的详情，并把用户编辑写回原记录', async () => {
     const client = fakeClient('ws1');
