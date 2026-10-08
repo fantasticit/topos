@@ -847,7 +847,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 `diagnostics/hardcut-*.md`。括号内为修正后的预估总 token。
 
 - [x] 10.0 S0 记录裁决（design §23）、切片表与八份诊断。
-- [ ] 10.1 A1 Host 删除旧 kernel 轨，预制专家包改由 Host 专家包来源接手，删除两个 installedRoot
+- [x] 10.1 A1 Host 删除旧 kernel 轨，预制专家包改由 Host 专家包来源接手，删除两个 installedRoot
       生产入口，斜杠命令改为 `plugin.commands`（2.5–4.5 亿）。
 - [ ] 10.2 A2 App 删除旧管理面与同 realm loader，斜杠命令切新来源并在目录/开关变更后重拉；先出
       UX 初稿（2–3.3 亿）。与 A1 同日合并。
@@ -872,3 +872,11 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
       `tools/verify-plugin-removal.mjs` 按依赖闭包逐个删包 + 空 catalog 终验（Desktop Pet 除外，2–4 亿）。
 
 依赖：A1→{A2,A3,A4,B1}；G 依赖 A1、B1；C 各片依赖 G；D1 最后。合计约 49–80 亿（不含 C9）。
+
+### 已知口子（§10）
+
+- **插件伪造投影已无告警出口**（A1 引入）：旧轨 `fabricatedProjectionSink` 是全仓唯一把投影守卫降级
+  说出来的出口，随 `kernel-plugins.ts` 删除；新轨 `plugin-runtime/src/activation.ts` 的守卫降级是静默的。
+  bundled 插件今天本来就走静默那一路，不是退化，但「有告警」的路径一条都不剩，待 D1 决定是否补一条 notice。
+- **plugin-runtime 的 installed 管线无生产调用者**（A1 删掉两个 `installedRoot` 入口之后）：staging /
+  discovery / lifecycle / native policy 的 installed 分支留待 A4 删除。
