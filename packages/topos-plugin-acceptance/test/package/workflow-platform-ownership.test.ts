@@ -27,12 +27,24 @@ interface SourceFile {
 }
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', '.turbo', 'target']);
+/**
+ * 桌面构建写出的 gitignore 产物：plugin-catalog 是官方插件包的逐字节暂存（本来就含
+ * Workflow 包），gen 是 tauri-build 生成的权限 schema。二者都不是平台源码；
+ * `platform-plugin-ownership.test.ts` 对它们同样豁免。
+ */
+const GENERATED_ROOTS = new Set(
+  ['plugin-catalog', 'gen'].map((name) =>
+    path.join(packagesRoot, 'topos-desktop', 'src-tauri', name),
+  ),
+);
 
 function filesUnder(dir: string, pattern: RegExp): readonly string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const target = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      return SKIPPED_DIRECTORIES.has(entry.name) ? [] : filesUnder(target, pattern);
+      return SKIPPED_DIRECTORIES.has(entry.name) || GENERATED_ROOTS.has(target)
+        ? []
+        : filesUnder(target, pattern);
     }
     return entry.isFile() && pattern.test(entry.name) ? [target] : [];
   });

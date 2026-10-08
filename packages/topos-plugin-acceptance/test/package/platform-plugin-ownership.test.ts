@@ -89,6 +89,11 @@ const CORE_IMAGE_MEDIA_HISTORY = [
   { term: 'image-signature-table', pattern: /PNG \/ JPEG \/ GIF \/ BMP \/ WebP/u },
 ] as const;
 const PLUGIN_CATALOG_PAYLOAD_ROOTS = new Set(['packages/topos-desktop/src-tauri/plugin-catalog']);
+/**
+ * tauri-build 在编译期写出的 ACL / 权限 schema（gitignore，内容来自第三方 crate 的权限说明，
+ * 例如 updater 的 “workflow”），与 `target` 一样是构建产物，不是平台源码。
+ */
+const TAURI_GENERATED_ROOTS = new Set(['packages/topos-desktop/src-tauri/gen']);
 const SKILL_OWNER_DIRECTORY = 'topos-plugin-skill';
 const SKILL_IDENTIFIER_HISTORY = [
   'PLUGIN_DEV_SKILL',
@@ -154,6 +159,13 @@ function normalizedRelativePath(root: string, target: string): string {
   return path.relative(root, target).replaceAll('\\', '/');
 }
 
+function isTauriGeneratedPath(file: string): boolean {
+  const relative = normalizedRelativePath(WORKSPACE_ROOT, file);
+  return [...TAURI_GENERATED_ROOTS].some(
+    (root) => relative === root || relative.startsWith(`${root}/`),
+  );
+}
+
 function isPluginCatalogPayloadPath(file: string): boolean {
   const relative = normalizedRelativePath(WORKSPACE_ROOT, file);
   return [...PLUGIN_CATALOG_PAYLOAD_ROOTS].some(
@@ -187,7 +199,8 @@ function textFilesIn(root: string): readonly string[] {
       if (
         entry.isDirectory() &&
         !IGNORED_DIRECTORIES.has(entry.name) &&
-        !isPluginCatalogPayloadPath(target)
+        !isPluginCatalogPayloadPath(target) &&
+        !isTauriGeneratedPath(target)
       ) {
         pending.push(target);
       } else if (entry.isFile() || entry.isSymbolicLink()) {
