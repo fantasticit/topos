@@ -894,7 +894,20 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         （`output-observe` … `post-step`），九个数字一律不动，五个 owner 一次改完，验收包固定全部官方
         插件激活后的 `(id, order)` 展开序列（改名前跑出基线、改名后逐项一致），core 新增座次表领域中性
         门禁；plugin-context 去掉对 plugin-memory 的 devDependency，跨插件用例迁入验收包。
-  - [ ] 10.7.2 G1 余项 U3 `dataDir`（含 Memory 四处调用与路径逐字节等价回归）：等 B1 合入后另做。
+  - [x] 10.7.2 G1 余项 U3 `dataDir`（分支 `feat/plugin-hardcut-data-dir`）：core `scope/home.ts` 的
+        `UserPaths.dataDir(name)` / `WorkspacePaths.dataDir(name)` → `<作用域目录>/<name>`，不加前缀；`name`
+        先过 `assertSafePathSegment`，再限小写字母数字与连字符单段 1–64 位（`assertDataDirName`，防大小写不敏感
+        文件系统与 Windows 尾点绕过保留表），命中 `CORE_RESERVED_DATA_DIR_NAMES`（`profile.json`、`security`、
+        `workspaces`、`workspace.json`、`files`、`experts`、`sessions`、`sessions-v2`、`blobs`；按 K8 裁决不含
+        `teams`）一律 `INVALID_PATH_SEGMENT`；用例断言 core 布局占用的每个名字都在保留表内。两个组合根都经
+        `createProcessContext` 取同一布局。Wire：plugin-memory 新增 `src/paths.ts`，十二处调用改走 `dataDir('memory')`，
+        `test/paths.test.ts` 以字面量基线逐字节核对并经真实写盘验证落点，源码扫描禁止再读旧字段；验收包
+        `test/data-dir-roots.test.ts` 起 CLI 与 Host 真实进程上下文，断言基线快照（用户层 `memory`/`automation`/
+        `integrations`，工作区层 `memory`/`teams`/`agents`/`work`/`workflows`/`library`）两边逐字节相同、拒绝两边一致。
+        变异：放过保留名/放过非法段/拼接加前缀/保留表漏 `sessions-v2`/放开大小写各红 7/14/4/2/1 条；Memory 目录名改坏/
+        候选拼接改坏/用户层取错名各红 5/4/2 条；CLI 另起根红 2 条；均逐字节还原。**未做**（留给 C 各片）：core
+        `memoryDir`/`memory`/`teams` 字段删除（C2/C6）；其余插件（Automation、MCP、Team、Work、Workflow、Artifact）
+        仍自拼路径；`dataDir` 不做插件间归属登记，两个插件申请同名目录不会被拒。
   - [x] G3 运行期生命周期与跨插件调用（U8/U9/U10，分支 `feat/plugin-hardcut-control-drain`）：
         plugin-runtime `PluginInvocationLedger` 挂 `registry.onDrain`，Host `plugin.call` 与 CLI 插件顶层命令
         经同一账本（排空先 abort 再等结束、不设第二个定时器、排空后 begin 拒绝、迟到兑现报
