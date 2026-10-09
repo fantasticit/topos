@@ -12,6 +12,7 @@ import { ARTIFACT_TOOL_NAMES } from './tools/index.js';
 import { ARTIFACT_CONTROL_METHODS, artifactControl } from './node/control.js';
 import { artifactCliCommand, libraryCliCommand } from './node/cli-command.js';
 import { artifactRunContribution } from './run-contribution.js';
+import { LIBRARY_SURFACE_ID } from './surface/surface-id.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -29,6 +30,11 @@ const plugin: ToposPluginModule = Object.freeze({
     }
     registrar.register('cli-command', 'artifact', artifactCliCommand);
     registrar.register('cli-command', 'library', libraryCliCommand);
+    registrar.register(
+      'surface',
+      LIBRARY_SURFACE_ID,
+      Object.freeze({ entry: 'dist/surface-app/index.html' }),
+    );
     registrar.register(
       'interceptor',
       ARTIFACT_RUN_INTERCEPTOR.id,

@@ -4,7 +4,7 @@ import plugin from '@/plugin.js';
 import { ARTIFACT_CONFIG_KEY, ARTIFACT_PROMPT_FLAG } from '@/runtime.js';
 
 describe('产物插件入口', () => {
-  it('显式注册工具、提示词、命令与收录拦截器', async () => {
+  it('显式注册工具、提示词、命令、「我的文件」界面与收录拦截器', async () => {
     const register = vi.fn();
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
@@ -28,6 +28,7 @@ describe('产物插件入口', () => {
       ['control', 'library.fetch-reference'],
       ['cli-command', 'artifact'],
       ['cli-command', 'library'],
+      ['surface', 'library'],
       ['interceptor', 'output-collector'],
       ['run', 'artifact-runtime'],
     ]);
