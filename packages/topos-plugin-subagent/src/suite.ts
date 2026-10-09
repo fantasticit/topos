@@ -15,6 +15,9 @@
  */
 import {
   AGENT_PRE_STEP,
+  TOOLS_PRE_EXECUTE,
+  combineDisposers,
+  parseExpertConfig,
   resolveExpert,
   type AgentConfig,
   type Disposer,
@@ -25,12 +28,6 @@ import {
   type Tool,
 } from '@topos/core';
 import {
-  subagentReportEvent,
-  subagentStartedEvent,
-  subagentStatusEvent,
-  type SubagentEvent,
-} from '@topos/core/protocol';
-import {
   createWorkStoreFor,
   publishingWorkStore,
   workStoreFor,
@@ -38,9 +35,16 @@ import {
 } from '@topos/plugin-work';
 
 import { createChildSessionStarter, type ChildSessionStarterOptions } from './child.js';
-import { createReportInbox, deliverPendingReports, type ReportInbox } from './report.js';
+import { createSubagentPresenter, type SubagentPresenter } from './presenter.js';
+import {
+  createReportInbox,
+  deliverPendingReports,
+  type ReportDeliveryResult,
+  type ReportInbox,
+} from './report.js';
 import { createSubagentRegistry, type SubagentLaunch, type SubagentRegistry } from './registry.js';
-import { closeSubagentContainer, createSubagentTools } from './tools.js';
+import { childSessionIdOf } from './session-id.js';
+import { SUBAGENT_START_TOOL, closeSubagentContainer, createSubagentTools } from './tools.js';
 
 export interface SubagentSuiteConfig {
   /** 专家配置的来源。**必填**：没有专家就没有子代理——它是"以什么身份去干"的答案。 */
@@ -92,6 +96,8 @@ export interface SubagentSuite {
   readonly tools: readonly Tool[];
   readonly registry: SubagentRegistry;
   readonly inbox: ReportInbox;
+  /** 把收件箱里的报告落进父代理日志（步首与运行收场共用这一份装配）。 */
+  deliver(): Promise<ReportDeliveryResult>;
   /** 挂在步首的投递器。跑完一次运行要摘掉。 */
   attach(): Disposer;
 }
@@ -103,7 +109,7 @@ export interface SubagentSuite {
  * 挂到进程上，用户改完专家配置要重启才生效，而专家配置本来就是可热改的数据。
  */
 function expertResolver(
-  config: SubagentSuiteConfig,
+  texts: ExpertSource,
   knownToolNames: readonly string[],
 ): (name: string) => Promise<ResolvedExpert> {
   const cache = new Map<string, Promise<ResolvedExpert>>();
@@ -112,7 +118,49 @@ function expertResolver(
     if (hit !== undefined) {
       return hit;
     }
-    const pending = resolveExpert({ name, source: config.experts, knownToolNames });
+    const pending = resolveExpert({ name, source: texts, knownToolNames });
+    cache.set(name, pending);
+    return pending;
+  };
+}
+
+/**
+ * 按名缓存配置**文本**的来源：解析专家与给卡片取称呼读的是同一份文本，一次运行内同一个专家
+ * 只读一次盘。
+ */
+function cachedTexts(source: ExpertSource): ExpertSource {
+  const cache = new Map<string, Promise<string | null>>();
+  return {
+    ...source,
+    load(name) {
+      const hit = cache.get(name);
+      if (hit !== undefined) {
+        return hit;
+      }
+      const pending = source.load(name);
+      cache.set(name, pending);
+      return pending;
+    },
+    list: () => source.list(),
+  };
+}
+
+/**
+ * 卡片上的**称呼**：专家配置里的职业名（`profession`，内置专家的中文名就是它），缺席即专家标识。
+ * 与 `expertResolver` 同一个缓存作用域（一次运行）；读不出、解析不过都退到标识，不让一张卡片
+ * 的称呼拖垮一次派发。
+ */
+function titleResolver(source: ExpertSource): (name: string) => Promise<string> {
+  const cache = new Map<string, Promise<string>>();
+  return (name) => {
+    const hit = cache.get(name);
+    if (hit !== undefined) {
+      return hit;
+    }
+    const pending = source
+      .load(name)
+      .then((text) => (text === null ? name : (parseExpertConfig(text, name).profession ?? name)))
+      .catch(() => name);
     cache.set(name, pending);
     return pending;
   };
@@ -128,9 +176,10 @@ function launchOne(deps: {
   readonly spec: Parameters<SubagentRegistry['start']>[0];
   readonly resolve: (name: string) => Promise<ResolvedExpert>;
   readonly starter: ReturnType<typeof createChildSessionStarter>;
-  readonly emit: (event: SubagentEvent) => void;
+  readonly titleOf: (name: string) => Promise<string>;
+  readonly presenter: SubagentPresenter;
 }): SubagentLaunch {
-  const { spec, resolve, starter, emit } = deps;
+  const { spec, resolve, starter, titleOf, presenter } = deps;
   let abort: ((reason?: string) => void) | undefined;
   /*
    * **在专家解析完成之前被叫停，也得算数。**
@@ -147,28 +196,17 @@ function launchOne(deps: {
     const expert = await resolve(spec.expert).catch((error: unknown) => {
       throw error instanceof Error ? error : new Error(String(error));
     });
+    const title = await titleOf(spec.expert);
     if (stop.requested) {
       return { ok: false as const, summary: '', reason: stop.reason ?? '被中断' };
     }
     /*
-     * **专家解析成功之后才报"起来了"**：名字拼错时它从来没跑起来过，
-     * 报一条 `started` 再报一条 `failed`，界面上会先闪出一个根本不存在的子代理。
+     * **专家解析成功之后才发开始那张卡**：名字拼错时它从来没跑起来过，先画一张「运行中」再改成
+     * 「失败」，界面上会先闪出一个根本不存在的子代理。
      */
-    emit(
-      subagentStartedEvent({
-        id: spec.id,
-        expert: spec.expert,
-        /*
-         * **恒为一次性**：运行时那一侧的「形态」已经删了（`types.ts` 里那段说明），
-         * 今天派出去的每一个子代理都是干完即止。协议的 `mode` 字段留着不动——
-         * 协议 v1 只增不减，收回它要抬主版本（`protocol/subagent.ts` 的后记）。
-         */
-        mode: 'one-shot',
-        task: spec.task,
-      }),
-    );
+    presenter.started(spec, title);
     /*
-     * 上面那次检查与这里之间**没有 await**（`emit` 与 `starter` 都是同步的），
+     * 上面那次检查与这里之间**没有 await**（`started` 与 `starter` 都是同步的），
      * 所以不需要在这里再补一次判断——补了也永远不会为真，而一段永远不为真的
      * 代码会让上面那条真正的守卫在变异检验里杀不死（实测：删掉它，用例照绿）。
      */
@@ -213,7 +251,8 @@ export function createSubagentSuite(
   knownToolNames: readonly string[],
 ): SubagentSuite {
   const inbox = createReportInbox();
-  const resolve = expertResolver(config, knownToolNames);
+  const texts = cachedTexts(config.experts);
+  const resolve = expertResolver(texts, knownToolNames);
   /*
    * **不把父代理的事件出口交给子代理。**
    *
@@ -226,7 +265,7 @@ export function createSubagentSuite(
    * 思考逐字拼进同一行，读出来是一段乱码。
    *
    * 子代理的中间过程仍然留得住——它落在自己的会话日志里（`childSessionIdOf` 那份，
-   * 排障按标识就找得到）。上线的只有下面那三个事件。
+   * 排障按标识就找得到）。上线的只有本插件自己的那张卡（`presenter.ts`）。
    */
   const starter = createChildSessionStarter(run, base, {
     ...(config.modelOf === undefined ? {} : { modelOf: config.modelOf }),
@@ -246,17 +285,15 @@ export function createSubagentSuite(
   });
 
   /**
-   * 子代理在父流上**唯一**的三条痕迹。
+   * 子代理在父流上**唯一**的痕迹：开始与收尾各一张完整卡（`presenter.ts`）。
    *
-   * 它们此前一条都没人发（三个工厂全仓零调用者），于是父代理这边完全看不出有
-   * 东西在跑——用户问"有什么任务正在进行"，界面答不上来。
-   *
-   * `parentId` 一律不写：本层起的都是根子代理（子代理自己起不了子代理，
-   * `childAgentConfig` 把 `work` 掐了），而协议里「没有父标识」正是根的表达。
+   * 父代理这边要看得出有东西在跑——用户问"有什么任务正在进行"，界面得答得上来。
    */
-  const emit = (event: SubagentEvent): void => {
-    base.events?.(event);
-  };
+  const presenter = createSubagentPresenter({
+    ...(base.events === undefined ? {} : { emit: base.events }),
+    childSessionIdOf: (subagentId) => childSessionIdOf(run.session.sessionId, subagentId),
+  });
+  const titleOf = titleResolver(texts);
 
   /**
    * 账本要的启动函数。
@@ -272,7 +309,7 @@ export function createSubagentSuite(
    * 的第二次 await 与它的兜底——闸放行之后配置才被改掉，仍要有人如实收场。
    */
   const launch = (spec: Parameters<SubagentRegistry['start']>[0]): SubagentLaunch =>
-    launchOne({ spec, resolve, starter, emit });
+    launchOne({ spec, resolve, starter, titleOf, presenter });
 
   /*
    * **优先要本次运行那一份**（`workStoreFor` 按运行记忆一份，包过发布层与派发层）；
@@ -292,39 +329,8 @@ export function createSubagentSuite(
     // 结局进收件箱。**收件箱一律静默**（`report.ts` 第一条纪律：完成时只入队，既不喊人
     // 也不往父代理的流里写）——「投递方式」这个概念已经整个删掉，没有第二种走法可选。
     onSettled: (report) => {
-      /*
-       * 收尾要发**两条**，不是一条。
-       *
-       * `status` 回答"它怎么收的尾"，`report` 回答"它得出了什么"——协议把两者分开
-       * 正是因为中途接入的消费者可能只拿得到后者。合成一条，界面就得从有没有
-       * `summary` 去猜阶段，而 JSON 里"没写"与"被清空"是同一种形态。
-       */
-      emit(
-        subagentStatusEvent({
-          id: report.id,
-          status: report.status,
-          ...(report.reason === undefined ? {} : { reason: report.reason }),
-        }),
-      );
-      emit(
-        subagentReportEvent({
-          id: report.id,
-          status: report.status,
-          /*
-           * **专家名跟着报告一起上线**（协议次版本 24）。账本收尾时把 `SubagentSpec.expert`
-           * 原样带出来，这里只是搬运——不从别处再取一份，两处各取一份迟早漂移。
-           *
-           * 实时这条路上它不是刚需（`subagent.started` 早就带过一次，界面按标识归位到
-           * 同一行）。**它是为回放那条路开的格子**：日志里没有 `subagent.started`，
-           * 报告是唯一的载体。两条路发同一份形状，界面就只有一套合并规则要维护。
-           *
-           * 没点专家（通用子代理）时**不写这个键**，理由与下面的定位符一字不差。
-           */
-          ...(report.expert === undefined ? {} : { expert: report.expert }),
-          summary: report.summary,
-          ...(report.locator === undefined ? {} : { locator: report.locator }),
-        }),
-      );
+      // 收尾那张卡：终态、结论、原因一次给全（本插件是唯一且有序的生产者）。
+      presenter.settled(report);
       inbox.submit(report);
       /*
        * **容器由建它的那一处收尾**（`tools/subagent-tools.ts`）：账本不认识"容器"
@@ -338,15 +344,24 @@ export function createSubagentSuite(
     },
   });
 
+  const deliver = (): Promise<ReportDeliveryResult> =>
+    deliverPendingReports({
+      log: run.session.log,
+      inbox,
+      parentSessionId: run.session.sessionId,
+      titleOf: (report) => presenter.titleOf(report.id),
+    });
+
   return {
     registry,
     inbox,
+    deliver,
     tools: createSubagentTools({
       registry,
       work: workStore,
       newId: config.newId,
       /*
-       * **与 `resolve` 读的是同一个来源对象**（上面 `expertResolver(config, …)` 闭的
+       * **与 `resolve` 读的是同一个来源对象**（上面 `cachedTexts(config.experts)` 包的
        * 就是 `config.experts`）。各给一份的话，`subagent_experts` 会列出一批
        * `subagent_start` 派不出去的名字，而两处都不报错。
        */
@@ -379,16 +394,30 @@ export function createSubagentSuite(
        * 这条链。样板 `install-tool.ts` 是同一形态、同一处境。
        */
       signal: run.signal,
+      /*
+       * **派出它的那次调用**：卡片吸收那张工具卡要它（理由见 `presenter.ts` 的文件头）。
+       */
+      callIdOf: (input) => presenter.callIdOf(input),
+      dispatched: (subagentId, callId) => {
+        presenter.dispatched(subagentId, callId);
+      },
     }),
     attach(): Disposer {
       const bus = run.session.workspace.process.registry.events;
-      return bus.use(AGENT_PRE_STEP, async (payload, next) => {
+      const delivering = bus.use(AGENT_PRE_STEP, async (payload, next) => {
         // 步首排空收件箱：静默入库的报告在这一刻变成父代理看得见的东西。
         // 失败不终止轮次——少看一眼报告，比把一次跑得好好的运行打死便宜得多。
-        await deliverPendingReports({ log: run.session.log, inbox }).catch(() => undefined);
+        await deliver().catch(() => undefined);
         void payload;
         return next();
       });
+      const calls = bus.use(TOOLS_PRE_EXECUTE, async (payload, next) => {
+        if (payload.runId === run.runId && payload.call.name === SUBAGENT_START_TOOL) {
+          presenter.noteCall(payload.input, payload.call.callId);
+        }
+        return next();
+      });
+      return combineDisposers(delivering, calls);
     },
   };
 }

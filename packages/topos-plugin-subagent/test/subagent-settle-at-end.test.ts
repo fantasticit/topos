@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { textStep, toolStep } from './support/loop';
 import { wiring } from './support/wiring';
+import { reportsIn } from './support/cards';
 
 let fixture: AgentFixture | undefined;
 
@@ -65,10 +66,10 @@ describe('运行收尾前把在飞的子代理等回来', () => {
     await agent.start({ input: [{ type: 'user.message', text: '找人查一下甲' }] });
 
     const records = await fixture.records();
-    const reports = records.filter((event) => event.type === 'subagent.report');
+    const reports = reportsIn(records);
 
     expect(reports).toHaveLength(1);
-    expect((reports[0] as { status?: string }).status).toBe('completed');
+    expect(reports[0]?.status).toBe('completed');
   });
 
   it('没有子代理在飞时不多等、也不往日志里写东西', async () => {
@@ -79,6 +80,6 @@ describe('运行收尾前把在飞的子代理等回来', () => {
 
     const records = await fixture.records();
 
-    expect(records.filter((event) => event.type === 'subagent.report')).toEqual([]);
+    expect(reportsIn(records)).toEqual([]);
   });
 });

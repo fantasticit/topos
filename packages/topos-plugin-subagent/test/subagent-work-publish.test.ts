@@ -22,6 +22,7 @@ import type { ModelStreamChunk, ModelTransport } from '@core/model/types';
 import type { SubagentSpec } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { settledCardsOf } from './support/cards';
 
 const isWorkDelta = (event: AgentEvent): boolean =>
   event.type === '$unknown' && event.unknownType === WORK_DELTA_EVENT;
@@ -84,7 +85,7 @@ async function startOne(): Promise<readonly AgentEvent[]> {
     ['Read', 'Glob', 'Grep'],
   );
   await suite.registry.start(SPEC);
-  await waitFor('子代理报告', () => seen.some((event) => event.type === 'subagent.report'));
+  await waitFor('子代理报告', () => settledCardsOf(seen).length > 0);
   return seen;
 }
 

@@ -80,7 +80,7 @@
       "appActions": [],
       "events": [
         {
-          "id": "subagent.report"
+          "id": "plugin.p_QHRvcG9zL3BsdWdpbi1zdWJhZ2VudA.report"
         }
       ],
       "interceptors": [
@@ -92,6 +92,12 @@
         {
           "mark": "sub",
           "attested": true
+        }
+      ],
+      "metrics": [
+        {
+          "key": "expert-dispatch",
+          "title": "Agent · 子代理"
         }
       ],
       "backgroundServices": [],

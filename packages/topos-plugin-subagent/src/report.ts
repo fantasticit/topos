@@ -18,8 +18,8 @@
  *  2. **静默不等于丢弃**。入队的报告在父代理**下一次自然读取**（下一步装配上下文时
  *     调用 `deliverPendingReports`）落进日志，随即被投影看见。
  *  3. **进父代理上下文的全部文本写在事件里**（design §7 推论一）。包裹说明是
- *     `renderSubagentReport` 的产物、连同结论一起原样落进 `work.injected`，
- *     `session/derive.ts` 只做一次搬运。否则那段包裹说明就是"模型看得见却没被记录"
+ *     `renderSubagentReport` 的产物、连同结论一起原样落进报告事件的载荷，并由写入时内联
+ *     封存的模型投影逐字搬运（`events.ts`）。否则那段包裹说明就是"模型看得见却没被记录"
  *     的内容，不变量当场破功。
  *
  * **报告不自己截断**：超阈的结论由 `tools.post-execute` 上的溢出策略处理，本层原样透传
@@ -30,8 +30,9 @@
  * （`SessionLog` 天然满足它），时间戳由调用方给。
  */
 import type { SessionEvent } from '@topos/core';
-import type { SubagentReportEvent } from '@topos/core/extension';
 
+import { subagentReportEvent, type SubagentReportEvent } from './events.js';
+import { childSessionIdOf } from './session-id.js';
 import type { SubagentReport, SubagentStatus } from './types.js';
 
 /**
@@ -110,6 +111,10 @@ export function createReportInbox(): ReportInbox {
 export interface DeliverPendingOptions {
   readonly log: ReportDeliveryPort;
   readonly inbox: ReportInbox;
+  /** 父会话标识：每名子代理的派生会话由它派生（作证与执行记录入口都指向那一条）。 */
+  readonly parentSessionId: string;
+  /** 卡片上的称呼（专家的职业名）。不给或给不出即退到专家标识。 */
+  readonly titleOf?: ((report: SubagentReport) => string | undefined) | undefined;
   /** 事件时间戳。由调用方给——本模块不读时钟，纯函数性质才守得住。 */
   readonly at?: number | undefined;
 }
@@ -120,25 +125,29 @@ export interface ReportDeliveryResult {
 }
 
 /**
- * 报告事件。**专用类型 `subagent.report`，不骑在 `work.injected` 上。**
+ * 报告事件。**本插件命名空间下的专用扩展事件，不骑在工作项的注入事件上。**
  *
  * 骑在别的事件上省下的是一次类型改动，付出的是三样东西：design §7 那条推论
  * （新增一种模型可见输入 = 新增一个会话事件）当场破例；工作项视图的幂等指纹
- * 取自"最近一条仍然可见的 `work.injected` 正文"，报告混进去会顶替它、让下一步的
- * 工作项视图白白重发；溢出的定位符没有结构化落点，枚举时只能解析文案。
+ * 取自"最近一条仍然可见的注入正文"，报告混进去会顶替它、让下一步的工作项视图白白重发；
+ * 溢出的定位符没有结构化落点，枚举时只能解析文案。
  */
-function toEvent(report: SubagentReport, at: number | undefined): SubagentReportEvent {
-  return {
-    type: 'subagent.report',
-    text: renderSubagentReport(report),
-    subagentId: report.id,
-    status: report.status,
-    // **专家名跟着报告落盘**：不带上它，日志里就只剩一个随机标识，
-    // 而"派出去的是谁"只活在跑完就散的 `subagent.started` 里。没有就不写这个键。
-    ...(report.expert === undefined ? {} : { expert: report.expert }),
-    ...(report.locator === undefined ? {} : { locator: report.locator }),
-    ...(at === undefined ? {} : { at }),
-  };
+function toEvent(report: SubagentReport, options: DeliverPendingOptions): SubagentReportEvent {
+  const expert = report.expert === undefined ? undefined : report.expert;
+  const title = options.titleOf?.(report) ?? expert;
+  return subagentReportEvent({
+    payload: {
+      text: renderSubagentReport(report),
+      subagentId: report.id,
+      status: report.status,
+      // **专家名跟着报告落盘**：不带上它，日志里就只剩一个随机标识。没有就不写这个键。
+      ...(expert === undefined ? {} : { expert }),
+      ...(report.locator === undefined ? {} : { locator: report.locator }),
+    },
+    childSessionId: childSessionIdOf(options.parentSessionId, report.id),
+    ...(title === undefined ? {} : { title }),
+    ...(options.at === undefined ? {} : { at: options.at }),
+  });
 }
 
 /**
@@ -157,7 +166,7 @@ export async function deliverPendingReports(
   }
 
   const at = options.at;
-  await options.log.append(pending.map((report) => toEvent(report, at)));
+  await options.log.append(pending.map((report) => toEvent(report, options)));
   // 先落盘、后出队。反过来的话，写失败就等于把报告悄悄扔了——而"静默"从来不包括"丢弃"。
   options.inbox.settle(pending.length);
   return {
