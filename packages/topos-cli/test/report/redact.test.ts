@@ -195,41 +195,6 @@ describe('会话事件的登记表', () => {
     expect(applied.value?.event).toEqual({ type: 'session.started', sessionId: 's1' });
   });
 
-  it('压缩起止事件登记在册，指令正文走文本脱敏', () => {
-    const started = redactSessionEvent(
-      2,
-      {
-        type: 'compaction.started',
-        compactionId: 'cmp-1',
-        lifecycleId: 'life-1',
-        candidateSeq: 10,
-        throughSeq: 12,
-        instruction: `用 ${FAKE_CREDENTIAL} 总结`,
-        audience: { runId: 'run-a' },
-      },
-      redactor,
-    );
-    const finished = redactSessionEvent(
-      3,
-      {
-        type: 'compaction.finished',
-        compactionId: 'cmp-1',
-        outcome: 'completed',
-        summarySeq: 4,
-      },
-      plain,
-    );
-
-    expect(started.value?.event['instruction']).not.toContain(FAKE_CREDENTIAL);
-    expect(String(started.value?.event['audience'])).toContain('run-a');
-    expect(finished.value?.event).toMatchObject({
-      type: 'compaction.finished',
-      compactionId: 'cmp-1',
-      outcome: 'completed',
-      summarySeq: 4,
-    });
-  });
-
   it('工具入参降级成文本；工具结果的正文照样过脱敏', () => {
     const called = redactSessionEvent(
       2,

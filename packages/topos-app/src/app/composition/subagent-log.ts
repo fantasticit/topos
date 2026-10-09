@@ -7,8 +7,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 /**
  * 装配这个入口，**没连上后台服务、或者还没有当前会话时整个不给**。
  *
- * 与 `contextUsageLoader` 同一条形状与同一条理由：给一个点了没反应的入口，比不摆那个
- * 入口糟得多。形状是一个可展开的对象，好让组合根那一侧只占一行。
+ * 给一个点了没反应的入口，比不摆那个入口糟得多。形状是一个可展开的对象，好让组合根那一侧只占一行。
  */
 export function subagentLogPortOf(
   bridge: HostBridge | undefined,

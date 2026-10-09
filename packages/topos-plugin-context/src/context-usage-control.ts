@@ -12,8 +12,10 @@ import { replaysReasoning } from '@topos/core/thinking';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
 import { estimateContextTokens } from './estimate.js';
+import { CONTEXT_USAGE_METHOD } from './usage-method.js';
+import { COMPACTION_SUMMARY_EVENT } from './events.js';
 
-export const CONTEXT_USAGE_METHODS = ['context.usage'] as const;
+export const CONTEXT_USAGE_METHODS = [CONTEXT_USAGE_METHOD] as const;
 export const ASSUMED_CONTEXT_WINDOW = 1_000_000;
 
 export type ContextUsagePart = 'system' | 'conversation' | 'tools' | 'injected';
@@ -32,7 +34,7 @@ function partOf(message: ModelMessage): ContextUsagePart {
       return 'system';
     case 'user.message':
     case 'assistant.message':
-    case 'compaction.summary':
+    case COMPACTION_SUMMARY_EVENT:
       return 'conversation';
     case 'tool.result':
       return 'tools';

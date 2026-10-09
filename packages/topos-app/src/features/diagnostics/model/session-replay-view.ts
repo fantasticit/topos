@@ -47,8 +47,6 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   assistant: '助手',
   'approval-requested': '审批请求',
   'approval-resolved': '审批结果',
-  'compaction-summary': '压缩摘要',
-  'compaction-lock': '压缩过程',
   'subagent-report': '子代理回报',
   'member-wakeup': '协作通知',
   notice: '提示',
@@ -214,39 +212,6 @@ function assistantDetail(entry: Extract<ReplayEntry, { kind: 'assistant' }>): st
     : `（无输出，直接调用 ${counted(entry.toolCalls.length)} 次工具）`;
 }
 
-function compactionDetail(entry: Extract<ReplayEntry, { kind: 'compaction-summary' }>): string {
-  return joined(`取代了第 ${entry.replacesThroughSeq} 条之前的对话`, clamp(entry.text));
-}
-
-const COMPACTION_OUTCOME_LABELS: Readonly<Record<string, string>> = {
-  completed: '完成',
-  failed: '失败',
-  // 上一个运行时实例死在压缩中间，留下一把没人来闭合的锁，本次把它收了。
-  abandoned: '残留的压缩锁已回收',
-};
-
-/**
- * 压缩的开始与收场该怎么说。
- *
- * **候选序号与实际序号不同就摆出来**：那说明遮蔽边界被往回推过（为了不切断一对
- * 工具调用与结果），而"为什么少压了两条"在事后只能从这两个数的差看出来。相同时
- * 不摆——一行摘要里塞两个一样的数字只是噪音。
- */
-function compactionLockDetail(entry: Extract<ReplayEntry, { kind: 'compaction-lock' }>): string {
-  if (entry.phase === 'started') {
-    const moved =
-      entry.candidateSeq !== undefined && entry.candidateSeq !== entry.throughSeq
-        ? `（原定第 ${entry.candidateSeq} 条，为不切断工具调用而回退）`
-        : '';
-    return joined('开始', `折叠第 ${entry.throughSeq ?? '?'} 条及之前的对话${moved}`);
-  }
-  return joined(
-    '结束',
-    COMPACTION_OUTCOME_LABELS[entry.outcome ?? ''] ?? entry.outcome ?? '',
-    entry.reason === undefined ? '' : clamp(entry.reason),
-  );
-}
-
 function subagentDetail(entry: Extract<ReplayEntry, { kind: 'subagent-report' }>): string {
   // 不点专家时是通用子代理。**如实说**，别拿那串标识充数——它是写给模型看的。
   return joined(
@@ -381,10 +346,6 @@ function detailOf(entry: ReplayEntry): string {
       return `${entry.toolName} · ${entry.actionSummary}`;
     case 'approval-resolved':
       return approvalDecisionDetail(entry.decision);
-    case 'compaction-summary':
-      return compactionDetail(entry);
-    case 'compaction-lock':
-      return compactionLockDetail(entry);
     case 'subagent-report':
       return subagentDetail(entry);
     case 'member-wakeup':
@@ -513,14 +474,15 @@ export interface ReplayBodyView {
  * 有正文可展开的那几档。
  *
  * **判据是"这一条自带一段模型真的读到过的长文本"**，不是"这一档看起来重不重要"。
- * 照这条判据，`system-prompt` 之外还有三档：压缩摘要（它取代了一整段被折叠掉的
- * 对话，**那段原文此后再也没有别的地方能读到**）、记忆注入、子代理回报。
+ * 照这条判据，`system-prompt` 之外还有：记忆注入、子代理回报，以及 owner 解释得出来、
+ * 描述里带文本块的 `presented` 条目（例如顶掉一整段对话的历史摘要——**那段原文此后再也
+ * 没有别的地方能读到**，正文由 owner 写进描述的文本块）。
  *
  * 从前只开了 `system-prompt` 一档，理由写的是"这次修的是用户报的那一条"。用户随后
- * 报的正是下一条：「诊断里无法看记忆压缩的详情」——摘要在列表里只剩开头那 96 字，
+ * 报的正是下一条：「诊断里无法看摘要的详情」——摘要在列表里只剩开头那 96 字，
  * 而它恰恰是这一页上最需要读全的东西。
  */
-const BODY_KINDS = ['system-prompt', 'compaction-summary', 'subagent-report'] as const;
+const BODY_KINDS = ['system-prompt', 'subagent-report'] as const;
 
 type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
 type MemoryContextEntry = Extract<ReplayEntry, { kind: 'other' }> & {

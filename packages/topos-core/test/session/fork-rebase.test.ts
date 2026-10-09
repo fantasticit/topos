@@ -28,37 +28,39 @@ describe('session/fork-rebase 序号映射', () => {
     expect(rebased).toEqual([event]);
   });
 
-  it('把压缩摘要的替换边界重基准到子会话序号', () => {
+  it('把内联 replace 判定的替换边界重基准到子会话序号，载荷原样不动', () => {
     const rebased = rebaseForkRecords(
       [
         { seq: 4, value: { type: 'user.message', text: '一' } },
         { seq: 7, value: { type: 'assistant.message', text: '二' } },
-        {
-          seq: 9,
-          value: { type: 'compaction.summary', summary: '摘要', replacesThroughSeq: 7 },
-        },
+        { seq: 9, value: replacing(7) },
       ],
       2,
     );
 
-    expect(rebased[2]).toEqual({
-      type: 'compaction.summary',
-      summary: '摘要',
-      replacesThroughSeq: 3,
-    });
+    expect(rebased[2]).toEqual(replacing(3));
   });
 
-  it('压缩摘要引用未复制的父会话序号时 fail-closed', () => {
-    expect(() =>
-      rebaseForkRecords(
-        [
-          {
-            seq: 9,
-            value: { type: 'compaction.summary', summary: '摘要', replacesThroughSeq: 7 },
-          },
-        ],
-        2,
-      ),
-    ).toThrow(ForkRebaseError);
+  it('内联 replace 引用未复制的父会话序号时 fail-closed', () => {
+    expect(() => rebaseForkRecords([{ seq: 9, value: replacing(7) }], 2)).toThrow(ForkRebaseError);
   });
 });
+
+/** 合成插件的一条替换事件：边界只住在内联判定里，载荷是插件自己的。 */
+function replacing(throughSeq: number): SessionEvent {
+  return {
+    type: 'extension',
+    extType: '@fixture/rewriter.summary',
+    payload: { note: 'owner 私有' },
+    modelProjection: {
+      version: 1,
+      kind: 'operation',
+      operation: {
+        kind: 'replace',
+        role: 'user',
+        replacesThroughSeq: throughSeq,
+        content: [{ kind: 'text', text: '摘要' }],
+      },
+    },
+  };
+}

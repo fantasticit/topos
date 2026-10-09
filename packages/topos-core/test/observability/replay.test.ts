@@ -184,7 +184,7 @@ describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
         kind: 'run-tools',
         tools: [{ name: 'read', description: '读取文件', inputSchema: {} }],
       },
-      { kind: 'compaction-summary', replacesThroughSeq: 1 },
+      { kind: 'presented', eventType: 'extension', owner: 'p_eA', display: {} },
     ]) {
       expect(
         entryAt(

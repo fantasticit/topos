@@ -19,6 +19,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { COMPACTION_SUMMARY_EVENT } from '@/events';
 import { attachAutoCompaction } from '@/auto-compact';
 import {
   LIMIT_CONTRADICTED_CODE,
@@ -210,8 +211,10 @@ describe('上限被证伪时不压缩', () => {
     const codes = events.map((event) => (event.type === 'notice' ? event.code : undefined));
     expect(codes).toContain(LIMIT_CONTRADICTED_CODE);
     // 判据落在**日志内容**上，不落在"发过通知"上：说了却照压才是最坏的那种。
-    expect((await session.log.records()).map((one) => one.value.type)).not.toContain(
-      'compaction.summary',
-    );
+    expect(
+      (await session.log.records()).map((one) =>
+        one.value.type === 'extension' ? one.value.extType : one.value.type,
+      ),
+    ).not.toContain(COMPACTION_SUMMARY_EVENT);
   });
 });

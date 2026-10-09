@@ -38,7 +38,7 @@ import {
   type SessionEvent,
   type TransportRequest,
 } from '@topos/core';
-import { CONTEXT_CONFIG_KEY } from '@topos/plugin-context';
+import { COMPACTION_SUMMARY_EVENT, CONTEXT_CONFIG_KEY } from '@topos/plugin-context';
 import {
   MEMORY_CONFIG_KEY,
   MEMORY_CONTEXT_EVENT,
@@ -188,7 +188,9 @@ describe('跨插件集成：记忆跨压缩存活', () => {
 
     const records = await session.log.records();
     const events = records.map((record) => record.value);
-    expect(events.map((event) => event.type)).toContain('compaction.summary');
+    expect(
+      events.map((event) => (event.type === 'extension' ? event.extType : event.type)),
+    ).toContain(COMPACTION_SUMMARY_EVENT);
     // **重新**注入：被摘要顶掉之后模型确实看不见了，此时不重发等于记忆凭空消失。
     expect(
       contextsOf(events).filter((one) => one.payload.text.includes(WORKSPACE_TEXT)),

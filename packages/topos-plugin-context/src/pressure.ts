@@ -74,6 +74,33 @@ export const PRESSURE_ESTIMATE_FAILED_CODE = 'CONTEXT_PRESSURE_ESTIMATE_FAILED';
  */
 export const CONTEXT_LIMIT_ASSUMED_CODE = 'topos.context.limit-assumed';
 
+/** 临近上限那条提醒的码。它走平台通用的 `notice`，客户端不认识本包也照常显示。 */
+export const CONTEXT_PRESSURE_CODE = 'topos.context.pressure';
+
+/** 千分位，估计值不必精确到个位。 */
+function grouped(value: number): string {
+  return value.toLocaleString('en-US');
+}
+
+/**
+ * 临近上限的提醒：**一条带数的 `notice`**，不是一种只有本包认识的事件。
+ *
+ * **必须带数字**：只说「快满了」而不说用了多少、上限多少，用户没法判断是"马上收尾"还是
+ * "还早"。用量是**估计值**（`estimate.ts` 明说量级正确、方向偏高），所以印的是「约」。
+ * 走 `warn` 而不是 `error`：它是提前预警，这一刻什么都还没坏。
+ *
+ * 它此前是一种平台协议事件，于是每个客户端都得为它写一支专门的分支；改成通用提示之后，
+ * 桌面端与命令行都按 `notice` 的既有规矩显示，平台里不再有这个领域的任何字节。
+ */
+export function pressureNotice(estimatedTokens: number, limitTokens: number): AgentEvent {
+  return {
+    type: 'notice',
+    level: 'warn',
+    code: CONTEXT_PRESSURE_CODE,
+    message: `上下文已使用约 ${grouped(estimatedTokens)} / ${grouped(limitTokens)} token，接近上限。`,
+  };
+}
+
 /**
  * 上限这个数**是谁说的**。
  *
@@ -227,13 +254,7 @@ export function attachContextPressure(options: ContextPressureOptions): Disposer
     if (crossed === undefined || crossed.ratio <= previous) {
       return;
     }
-    options.emit({
-      type: 'context.pressure',
-      estimatedTokens: estimate.estimatedTokens,
-      limitTokens: options.limitTokens,
-      thresholdRatio: crossed.ratio,
-      thresholdTokens: crossed.tokens,
-    });
+    options.emit(pressureNotice(estimate.estimatedTokens, options.limitTokens));
     /*
      * **附注紧跟着那个数**，不是在运行开始时说一次。
      *

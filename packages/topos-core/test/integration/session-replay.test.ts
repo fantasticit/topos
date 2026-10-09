@@ -12,7 +12,6 @@ import {
   deriveMessages,
   openSessionContext,
   openWorkspaceContext,
-  type CompactionSummaryEvent,
   type WorkInjectedEvent,
   type ModelMessage,
   type ProcessContext,
@@ -33,7 +32,7 @@ import { dropHome, makeHome } from '../composition/support';
  *  2. **会话日志**：进程重启后重新读盘（这里就是"从零打开一个从没写过的进程上下文"）
  *     仍能拿到同一段事实；
  *  3. **投影**：多轮对话、工具调用与工具报错、写入时内联封存判定的扩展事件、工作项注入、
- *     系统提示词热替换、压缩摘要"顶掉而非追加"——七种模型可见事件在同一段数据上一起生效；
+ *     系统提示词热替换、替换摘要"顶掉而非追加"——七种模型可见事件在同一段数据上一起生效；
  *  4. **「模型可见即已记录」不变量**：装配器在返回请求前重新读盘复核，真实数据上同样成立。
  *
  * 期望值是**手写的录制**，不是拿投影函数再跑一遍的产物——后者拿自己跟自己比，
@@ -48,21 +47,19 @@ const WORKSPACE_ID = 'w1';
 let installed: Disposer[] = [];
 
 /**
- * **录制里的两种事件，投影规则已经不在 core 了。**
+ * **录制里有一种事件，投影规则已经不在 core 了。**
  *
  * 这份 jsonl 是 v2 的会话日志（v1 录制随协议断代重录，design §23.3），里面有
- * `compaction.summary`（1 条）与 `work.injected`（1 条）。两者的**类型**仍在 core
- * （v2 的当前事件，待 C 阶段迁出），但投影规则随实现搬去了 `@topos/plugin-context` /
- * `-work`——而 core 引不到它们（那是反向依赖）。另有一条 `fixture.memory-note` 扩展事件，
- * 它在写入时就内联封存了模型判定，不需要任何插件在场。
+ * `work.injected`（1 条）：它的**类型**仍在 core（v2 的当前事件，待 C 阶段迁出），但投影
+ * 规则随实现搬去了 `-work`——而 core 引不到它（那是反向依赖）。另有两条扩展事件
+ * （`fixture.memory-note` 追加一条消息、`fixture.history-rewrite` 顶掉一段前缀），它们在写入时
+ * 就内联封存了模型判定，不需要任何插件在场。
  *
- * 于是这里就地装上两条**与那两个包逐字同形**的规则（各是一次纯搬运，见
- * `projectCompactionSummary` / `projectWorkInjected`），
- * 让本文件继续测它该测的东西：
- * 分片读取、跨进程重放、`replace` 的站位、以及不变量复核。
+ * 于是这里就地装上一条**与那个包逐字同形**的规则（一次纯搬运，见 `projectWorkInjected`），
+ * 让本文件继续测它该测的东西：分片读取、跨进程重放、`replace` 的站位、以及不变量复核。
  *
- * **代价如实写在这里，并且下面有一条用例把它钉住**：这两行等于一句假设——
- * "重放这段日志的那个进程装了那两个插件"。装配清单里少一个，那几条模型可见内容
+ * **代价如实写在这里，并且下面有一条用例把它钉住**：这一行等于一句假设——
+ * "重放这段日志的那个进程装了那个插件"。装配清单里少一个，那条模型可见内容
  * 会被**静默跳过**（`derive.ts` 对没有投影器的事件就是跳过），重建出的历史比当时
  * 真正发出去的短，而没有任何一处报错。内联判定的扩展事件没有这笔代价。
  *
@@ -71,12 +68,6 @@ let installed: Disposer[] = [];
  */
 beforeAll(() => {
   installed = [
-    registerModelVisibleEvent<CompactionSummaryEvent>('compaction.summary', (event) => ({
-      kind: 'replace',
-      role: 'user',
-      replacesThroughSeq: event.replacesThroughSeq,
-      content: [{ kind: 'text', text: event.summary }],
-    })),
     registerModelVisibleEvent<WorkInjectedEvent>('work.injected', (event) => ({
       kind: 'message',
       role: 'user',
@@ -86,7 +77,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  // 注册表是**进程级**的：不摘掉，同一次 vitest 里别的用例文件会看见这两条。
+  // 注册表是**进程级**的：不摘掉，同一次 vitest 里别的用例文件会看见这一条。
   for (const off of installed.splice(0)) {
     off();
   }
@@ -185,7 +176,7 @@ describe('集成：重放一份历史会话日志', () => {
     expect(request.throughSeq).toBe(recorded.throughSeq);
   });
 
-  it('压缩摘要是替换而非追加：被它盖住的那一段消息不再出现在请求里', async () => {
+  it('替换摘要是替换而非追加：被它盖住的那一段消息不再出现在请求里', async () => {
     const session = openRecorded('main');
 
     const request = await createModelRequestAssembler({ log: session.log }).assemble();
@@ -197,7 +188,7 @@ describe('集成：重放一份历史会话日志', () => {
     expect(seqs.filter((seq) => seq <= 12)).toEqual([]);
     // **摘要排在幸存者之前，尽管它的序号最大。** 序号是记录时刻，而摘要代表的是
     // 被它顶掉的那段时间；按序号排会让模型先读到第 15～17 条、再读到一句
-    // 「前情提要」——时序当场倒置。P4 压缩落地后这条才真正被走到（P1 只测过
+    // 「前情提要」——时序当场倒置。历史改写落地后这条才真正被走到（P1 只测过
     // 「遮蔽到最后一条」的情形，那时摘要放哪儿都一样，问题被掩盖了）。
     expect(seqs).toEqual([14, 18, 15, 16, 17, 19, 20]);
     expect(request.messages[0]?.role).toBe('system');
@@ -222,11 +213,11 @@ describe('集成：重放一份历史会话日志', () => {
   it('少装一个插件，那种事件的内容会被静默跳过——外置的代价，钉在这里', async () => {
     const session = openRecorded('main');
     const records = await session.log.records();
-    // 工作项注入在第 16 条，压缩摘要（第 18 条）只顶掉第 12 条及之前，走完全程它仍在结果里。
+    // 工作项注入在第 16 条，替换摘要（第 18 条）只顶掉第 12 条及之前，走完全程它仍在结果里。
     const withPlugin = deriveMessages('main', records);
 
-    // 摘掉工作项那一条（`installed[1]`），等价于这个进程没装工作项插件。
-    installed[1]?.();
+    // 摘掉工作项那一条（`installed[0]`），等价于这个进程没装工作项插件。
+    installed[0]?.();
     const without = deriveMessages('main', records);
     const withoutAt12 = deriveMessages('main', records, { upToSeq: 12 });
     // 装回去，别影响本文件其余用例——注册表是进程级的。

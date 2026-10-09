@@ -183,20 +183,6 @@ export interface WorkInjectedEvent extends SessionEventBase {
 }
 
 /**
- * 压缩摘要。它**顶掉** `replacesThroughSeq` 及之前派生出的全部消息，
- * 因此压缩同样只是投影规则的一部分，而不是"另存一份被裁剪的历史"。
- *
- * **发它的代码与投影它的规则都在 `@topos/plugin-context`**：core 只留类型。
- */
-export interface CompactionSummaryEvent extends SessionEventBase {
-  readonly type: 'compaction.summary';
-  readonly summary: string;
-  readonly replacesThroughSeq: number;
-  /** 新日志可限制摘要及其遮蔽只对匹配受众生效；缺省保持旧日志的全局语义。 */
-  readonly audience?: Readonly<Record<string, string>>;
-}
-
-/**
  * 子代理的报告。
  *
  * **专用事件而不是骑在 `work.injected` 上**，三条理由：
@@ -257,7 +243,6 @@ export type ModelVisibleEvent =
   | AssistantMessageEvent
   | ToolResultEvent
   | WorkInjectedEvent
-  | CompactionSummaryEvent
   | SubagentReportEvent
   | MemberWakeupEvent;
 
@@ -405,64 +390,6 @@ export interface ApprovalResolvedEvent extends SessionEventBase {
   readonly ruleActive?: boolean;
 }
 
-/**
- * 压缩的**开始标记**（锁的前半）。
- *
- * 锁以日志记录表达，而不是进程内的一把互斥量：进程内的锁随进程一起消失，
- * 崩在压缩中间的运行事后没有任何痕迹可查——日志里会留下一条摘要，却无从判断
- * 那次压缩到底做完了没有。写进日志之后，「未闭合的开始标记」本身就是证据。
- *
- * `lifecycleId` 是**发起方的运行时生命周期标识**（一次进程/运行时实例一个）。
- * 它回答的是「这把锁还有主吗」：同一生命周期的未闭合锁意味着压缩正在进行（或刚在
- * 本进程内写失败），别人不许插队也不许替它宣布结束；来自别的生命周期的未闭合锁则
- * 永远不会有人来闭合它，那是孤儿锁，须被显式回收（`@topos/plugin-context` 的 `lock.ts`）。
- *
- * `instruction` 是生成摘要时发给模型的那段指令原文。留它是为了让那次调用的输入
- * **可从日志逐字重建**——调用的另一半（被遮蔽区间的投影）本来就在日志里。
- *
- * **发它的代码在 `@topos/plugin-context`**：core 只留类型（它已冻进 v1）。
- */
-export interface CompactionStartedEvent extends SessionEventBase {
-  readonly type: 'compaction.started';
-  readonly compactionId: string;
-  readonly lifecycleId: string;
-  /** 调用方给出的候选遮蔽序号。与 `throughSeq` 不同即说明边界被推移过。 */
-  readonly candidateSeq: number;
-  /** 实际遮蔽到的日志序号（已按工具调用与结果的配对推移）。 */
-  readonly throughSeq: number;
-  readonly instruction: string;
-  /** 生成调用使用的受众；与 instruction 一起保证调用输入可以从日志精确重建。 */
-  readonly audience?: Readonly<Record<string, string>>;
-}
-
-/**
- * 一次压缩的收场。
- *
- * - `completed`：摘要已落盘，遮蔽生效；
- * - `failed`：摘要**没能生成**（模型调用失败或回了空摘要）。这是本进程已知的事实，
- *   因此如实记下来，而不是把锁悬着——悬着的锁与「进程死在压缩中间」无从区分；
- * - `abandoned`：孤儿锁被回收。日志删不掉，所以"处理孤儿锁"只能是补一条写明原因的
- *   结束标记；悄悄当它不存在等于把事故现场抹掉。
- */
-export const COMPACTION_OUTCOMES = ['completed', 'failed', 'abandoned'] as const;
-export type CompactionOutcome = (typeof COMPACTION_OUTCOMES)[number];
-
-/**
- * 压缩的**结束标记**（锁的后半）。
- *
- * **必须最后写入**：先写它再写摘要的实现，会在两次写入之间的崩溃里留下一条
- * 声称压缩已完成、却没有摘要的记录——那是一条谎报，比没有记录更坏。
- */
-export interface CompactionFinishedEvent extends SessionEventBase {
-  readonly type: 'compaction.finished';
-  readonly compactionId: string;
-  readonly outcome: CompactionOutcome;
-  /** 非 `completed` 时的原因原文。 */
-  readonly reason?: string;
-  /** `completed` 时摘要事件所在的序号。 */
-  readonly summarySeq?: number;
-}
-
 // ── 扩展事件的信封 ────────────────────────────────────────────────────────
 
 /**
@@ -504,9 +431,7 @@ export type BookkeepingEvent =
   | SessionForkedEvent
   | SessionNoticeEvent
   | ApprovalRequestedEvent
-  | ApprovalResolvedEvent
-  | CompactionStartedEvent
-  | CompactionFinishedEvent;
+  | ApprovalResolvedEvent;
 
 export type SessionEvent = ModelVisibleEvent | BookkeepingEvent | ExtensionEvent;
 export type ModelVisibleEventType = ModelVisibleEvent['type'];

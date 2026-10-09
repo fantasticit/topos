@@ -86,21 +86,6 @@ const VALID_ENTRY_BY_KIND = {
     ruleScope: 'session',
     ruleActive: true,
   },
-  'compaction-summary': {
-    kind: 'compaction-summary',
-    text: '压缩摘要',
-    replacesThroughSeq: 21,
-    audience: { agent: 'primary' },
-  },
-  'compaction-lock': {
-    kind: 'compaction-lock',
-    phase: 'started',
-    compactionId: 'compaction-1',
-    throughSeq: 21,
-    candidateSeq: 20,
-    instruction: '保留关键事实',
-    audience: { agent: 'primary' },
-  },
   'subagent-report': {
     kind: 'subagent-report',
     text: '子代理已完成',
@@ -143,27 +128,9 @@ const VALID_ENTRY_BY_KIND = {
   readonly [Kind in ReplayEntryKind]: Extract<ReplayEntryContent, { readonly kind: Kind }>;
 };
 
-const COMPACTION_FINISH_VARIANTS = [
-  {
-    kind: 'compaction-lock',
-    phase: 'finished',
-    compactionId: 'compaction-1',
-    outcome: 'failed',
-    reason: '模型调用失败',
-  },
-  {
-    kind: 'compaction-lock',
-    phase: 'finished',
-    compactionId: 'compaction-2',
-    outcome: 'completed',
-    summarySeq: 22,
-  },
-] as const satisfies readonly Extract<ReplayEntryContent, { readonly kind: 'compaction-lock' }>[];
-
 describe('validReplayEntryContent', () => {
-  it('接受公开联合的每一种条目，以及压缩锁的真实收场形态', () => {
-    const entries = [...Object.values(VALID_ENTRY_BY_KIND), ...COMPACTION_FINISH_VARIANTS];
-    for (const entry of entries) {
+  it('接受公开联合的每一种条目', () => {
+    for (const entry of Object.values(VALID_ENTRY_BY_KIND)) {
       expect(validReplayEntryContent(entry)).toEqual(entry);
     }
   });

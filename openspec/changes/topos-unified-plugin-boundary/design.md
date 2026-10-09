@@ -2371,3 +2371,144 @@ uuid 子代理一层即 109 字符、两层 182 字符，子代理派子代理�
 `presentation.ts` 的加块规则要求「先有一张现存的卡需要它」，而唯一的执行记录卡仍是 core 原生子代理行（C5.5 删除）；
 提前落一个没有写入者、没有渲染对象的协议字段只会成为下一处 `orphanJobsOf`。宿主侧的结构校验本片已就绪，C5 的描述符块
 只需把描述符所属插件作为 `ownerPluginId`、当前会话作为 `parentSessionId` 交给同一入口。
+
+### 23.11 输入框工具条浮层扩展 UX 初稿（U13 / 硬切 C1 用量入口）
+
+> 编号说明：§23.1–§23.10 不动，本节在末尾顺延。G 文档 §1.2 把 U13（composer addon `popover` 布局 + 上报）留给 C1。
+
+C1 要把输入框里的上下文用量入口（工具条右侧的圆环 + 点开的用量浮层）从 App 搬给 Context owner。现有通用
+`composer-addon` 槽只有一种画法——输入框**上方独立一行**的 inline iframe（桌面宠物即如此），把圆环挪过去等于改了入口
+位置，而浮层也会被困在一行高的 iframe 里。因此本节新增一种**通用**画法，屏幕 **S-APP-09**，**UX 初稿 v1，2026-10-08，
+状态：初稿（未经用户确认，不得写成「已确认」）**。设计源 `assets/composer-popover-addon-v1.html`（`<link>` 引真实
+`tokens.css`，零颜色字面量），PNG 由 `assets/render-composer-popover-addon.mjs` 经 Playwright 无头 Chromium 真渲染；
+内容均为示例数据。
+
+**通用原语（U13，最小形状）**——平台不认识「上下文」，只认下面两样：
+
+1. manifest：`slot: 'composer-addon'` 的 surface 可声明 `layout: 'popover'`（`popover` 只对这个槽合法，其它槽声明即整份
+   清单拒收）。App 在**工具条右侧、模型选择之前**（即现状圆环的位置）画一枚通用触发钮，标题取 surface `title`；
+   点开后在平台浮层里装这个 surface 的 iframe。同一时刻可有多个插件声明，按插件目录顺序并排。
+2. 上报：沿用 G5 的 `surface.report`（不新立 `surface.badge`），增两个可选字段——`progress`（0–1 的有限数，平台据此把
+   触发钮画成圆环；缺席时画 surface `icon`）与 `label`（≤ 60 字，触发钮的读屏名；缺席时用 `title`）。越界即整条上报拒收。
+   **iframe 常驻**（浮层关着时隐藏而不卸载），否则关着的时候没人上报、圆环恒为 0——这正是现状修过的那个缺陷
+   （`ContextUsagePopover` 注释里「关着也要有数」）。
+3. 会话：iframe 经既有 `conversation.current`（`sessionId` / `phase`）知道当前会话与相位，经既有 `control.call` 调本插件的
+   control；**何时重算由插件决定**（Context 沿用现状判据：只在「忙 / 停」两态翻转与换会话时重算，点开浮层时补一次）。
+   换会话时插件丢弃迟到的旧响应。平台不新增推送通道。
+
+现状基线（2026-10-08，基于 `5026ce78d`；真实 `ContextUsagePopover` 组件经临时夹具点开后截取）：
+
+![S-APP-09 现状：用量浮层（亮）](assets/ux-composer-popover-addon-v1-baseline-wide-light.png)
+![S-APP-09 现状：用量浮层（暗）](assets/ux-composer-popover-addon-v1-baseline-wide-dark.png)
+![S-APP-09 现状：用量浮层 390px（亮）](assets/ux-composer-popover-addon-v1-baseline-narrow-light.png)
+
+设计 v1：
+
+![S-APP-09a 常态触发钮（亮）](assets/ux-composer-popover-addon-v1-closed-light.png)
+![S-APP-09a 常态触发钮（暗）](assets/ux-composer-popover-addon-v1-closed-dark.png)
+![S-APP-09b 点开：平台浮层 + 插件正文（亮）](assets/ux-composer-popover-addon-v1-open-light.png)
+![S-APP-09b 点开：平台浮层 + 插件正文（暗）](assets/ux-composer-popover-addon-v1-open-dark.png)
+![S-APP-09c 四种非常态（亮）](assets/ux-composer-popover-addon-v1-states-light.png)
+![S-APP-09c 四种非常态（暗）](assets/ux-composer-popover-addon-v1-states-dark.png)
+![S-APP-09d 插件停用（亮）](assets/ux-composer-popover-addon-v1-absent-light.png)
+![S-APP-09d 插件停用（暗）](assets/ux-composer-popover-addon-v1-absent-dark.png)
+![S-APP-09e 运动三帧（亮）](assets/ux-composer-popover-addon-v1-motion-light.png)
+![S-APP-09e 运动三帧（暗）](assets/ux-composer-popover-addon-v1-motion-dark.png)
+![S-APP-09b 窄窗口 390px（亮）](assets/ux-composer-popover-addon-v1-narrow-light.png)
+![S-APP-09b 窄窗口 390px（暗）](assets/ux-composer-popover-addon-v1-narrow-dark.png)
+
+交互约定：
+
+- **入口**：触发钮在插件 active、后台已连上、当前有会话时出现；任一条件不满足即整枚不出、不占位（S-APP-09d）。
+  外部会话或已选收件人时与现状一样随原生控件组一起隐藏。
+- **主流程**：点触发钮 → 平台浮层在钮上方右对齐弹出（`topRight`），标题行（surface `title` + 关闭钮）归平台，正文是插件
+  iframe，高度随插件经 `surface.report.height` 上报（G5 既有通道），宽 `min(340px, 100vw - 36px)`（与现状同）。
+- **关闭与返回**：关闭钮、Esc、点浮层外、再点触发钮均关闭；关闭后焦点回到触发钮。插件在浮层打开时被停用：浮层随即关闭、
+  触发钮消失，焦点回到输入框。
+- **状态**（S-APP-09c）：界面未连上 →「正在载入插件界面…」；界面打不开 →「插件界面未能打开。请返回插件页检查状态后
+  重试。」（两句均为平台既有说法）；插件自己的「正在计算上下文用量…」「暂时无法读取上下文用量，请稍后重试。」与现状逐字
+  相同。换会话时圆环先回到未上报态（画图标或空环），新数到达后再画，不拿上一条会话的数冒充。
+- **运动**（S-APP-09e）：圆环进度 180ms 缓出（与现状同）；减少动态效果时直接落到终值。浮层开合沿用平台浮层既有动效。
+- **键盘**：触发钮可 Tab 聚焦、Enter/Space 打开；读屏名取 `label`（Context 上报「查看上下文用量，已使用 62.5%」，与现状同）。
+
+可见变化（相对现状）：关闭钮从插件正文挪到平台标题行（位置重合）；浮层正文改在 iframe 里渲染（像素层面与现状逐项对照，
+差异记入实现验收）；新增两种平台态（载入中 / 打不开）；插件停用时入口消失（现状是入口仍在、点开报错）。
+
+验收映射：
+
+| 场景                       | 屏幕      | 亮/暗 | 宽/窄    | 证据与键盘                                                        |
+| -------------------------- | --------- | ----- | -------- | ----------------------------------------------------------------- |
+| 常态触发钮位置与圆环       | S-APP-09a | 亮/暗 | 1440     | 与现状同位；`progress` 缺席画图标；读屏名取 `label`               |
+| 点开与正文                 | S-APP-09b | 亮/暗 | 1440/390 | 正文与现状基线逐项对照；Esc/点外/再点关闭，焦点回触发钮           |
+| 平台两态与插件两态         | S-APP-09c | 亮/暗 | 宽       | 平台态由用例断言状态属性；插件态文案与现状同                      |
+| 插件停用 / 未连上 / 无会话 | S-APP-09d | 亮/暗 | 宽       | 不出钮、不占位、无 control 调用；打开中被停用即关闭               |
+| 运动与减少动态效果         | S-APP-09e | 亮/暗 | —        | 180ms 缓出；减少动态效果即时                                      |
+| 换会话与迟到响应           | —（行为） | —     | —        | 旧会话响应被丢弃；新会话 control 参数带正确 owner / 工作区 / 会话 |
+
+未决问题（实现时按缺省落地，用户确认前不视为已确认）：
+
+1. 同一工具条上多个插件的 `popover` 触发钮是否需要上限（缺省：不设上限，按目录顺序并排；窄窗口随工具条换行）。
+2. `progress` 圆环是否需要按阈值变色（缺省：不变色，与现状同；状态判据不只靠颜色）。
+3. 平台标题行是否显示插件名（缺省：只显示 surface `title`，与现状同；内部标识不外露）。
+
+### 23.12 硬切 C1 Context 落地记录（2026-10-08）
+
+本节只记落地时的裁决、偏差与证据；UX 初稿见 §23.11。
+
+**事件**（design §23.3）。三条压缩事件改为 `plugin.<pluginKey>.compaction-{started,summary,finished}`（类型只由
+`pluginEventType` 生成，清单 `declares.events` 的字面量由 owner 用例逐字核对）。摘要事件**载荷为空**，替换边界、
+受众与正文只住在内联 `modelProjection` 的 `replace` 里——派生会话时平台只重绑通用 `replace`，载荷里若再抄一份边界
+就会悄悄指向父会话；Core 的 `compaction.summary` 派生重绑特判因此删除，由合成扩展事件的用例守通用路径。三条的
+`uiPresentation` 都封存为 `none`：搬迁前它们在转录里本来不出卡片，这里保持不变（若封存描述符，历史回放会凭空
+多出三张卡）。代价：owner 停用时诊断页只剩通用条目，不像 Memory 那样有封存描述可还原。
+
+**临近提醒**改发平台通用 `notice`（`level: warn`，码 `topos.context.pressure`，正文与搬迁前 App 那一行逐字相同），
+App 与 CLI 删除专用分支后按 `notice` 的既有规矩显示，App 行像素不变（同为 `notice` 行、同一 `status/text/name`）。
+**偏差**：CLI 此前印的是另一句（带阈值比例与折算值），现在与 App 同一句、不再带阈值；提醒本身仍带估算值与上限。
+
+**诊断页**（U5）：owner 把三条事件投影成 `presented`，标签「压缩摘要 / 压缩过程」、说明一行取「标题 · 摘要 · 状态」、
+摘要正文进文本块。同一组事件在切片前（专用条目 + 旧 App 代码）与切片后（owner 投影 + 通用渲染）各截一张，**亮 / 暗
+两帧 PNG 逐字节相同**（全部正文展开；`test/replay-entries.fixture.tsx` + `replay-entries.browser.test.ts`，条目经
+`TOPOS_REPLAY_ENTRIES_FILE` 传入，输入见 `assets/ux-c1-replay-entries-{before,after}.json`）：
+
+![C1 诊断页切片前（亮）](assets/ux-c1-replay-entries-before-light.png)
+![C1 诊断页切片后（亮）](assets/ux-c1-replay-entries-after-light.png)
+![C1 诊断页切片前（暗）](assets/ux-c1-replay-entries-before-dark.png)
+![C1 诊断页切片后（暗）](assets/ux-c1-replay-entries-after-dark.png)
+
+**偏差**：① 一行说明的截断由 owner 做（首行、超 96 字截到 95 字加 `…`），对不含 `@` 提及的正文与 App 旧截断逐字相同；
+含提及时 owner 不认识提及语法，可能切在提及中间（压缩摘要由模型生成，实际极少出现提及）。② 轨迹页随之改字：
+Trajectory 的专用投影删除后，压缩记录的标题取通用描述的标签（「压缩摘要 / 压缩过程」，原为「上下文摘要 / 上下文整理」），
+摘要取描述摘要——**属可见文案变化，待用户确认**（与 C2 Memory「参考记忆」同类）；Trajectory 不再按事件名认识
+Context 的两条锁事件。
+
+**用量入口**（U13，§23.11）落地：契约 `composer-addon` 槽增 `layout: 'popover'`（其它槽声明即拒收）、`surface.report` 增
+`progress`（0–1）与 `label`（≤ 60 字，`SURFACE_REPORT_LABEL_MAX_LENGTH`）；App `PluginComposerToolbar` 在工具条右侧、模型选择
+之前画通用触发钮，浮层 `forceRender` 常驻 iframe，标题行与关闭钮归平台；App 删除 `ContextUsagePopover`、两份
+`context-usage` 模块与重算信号，输入框只留通用 `toolbarAddons` 槽。Context 新增 vite 构建的界面包
+（`surface/composer`、`src/surface/*`）：轮询 `conversation.current`、按「忙 / 停」翻转与换会话重算、点开浮层（iframe 视口
+从 0 变为非 0）时补一次、迟到的旧响应丢弃、只在可见时上报高度。界面不声明 `color-scheme`（App 也没声明，二者不一致
+时浏览器会给 iframe 画不透明底色，实测暗色下即一块色差）。
+
+实现验收（「实现验收」，非设计；真实 Context 界面产物经 `test/composer-popover.fixture.tsx` +
+`composer-popover.browser.test.ts`，以 `TOPOS_COMPOSER_POPOVER_QUERY='surface=/@fs<仓库>/packages/<owner>/dist/surface-app/composer/index.html&surfaceId=context-usage&title=上下文用量&icon=database'`
+与 `TOPOS_COMPOSER_POPOVER_CONTROL=assets/ux-composer-popover-addon-v1-impl-control.json` 出图）：
+
+![S-APP-09 实现验收：点开（亮）](assets/ux-composer-popover-addon-v1-impl-open-light-720.png)
+![S-APP-09 实现验收：点开（暗）](assets/ux-composer-popover-addon-v1-impl-open-dark-720.png)
+![S-APP-09 实现验收：点开 390px（亮）](assets/ux-composer-popover-addon-v1-impl-open-light-390.png)
+![S-APP-09 实现验收：关着（亮）](assets/ux-composer-popover-addon-v1-impl-closed-light-720.png)
+
+与初稿 / 现状基线对照的偏差：正文逐项与现状基线一致（肉眼对照；夹具外框不同，未做逐像素比较）；关闭钮位置与现状重合；
+平台「载入中 / 打不开」两态与插件两态由用例断言，未截图；减少动态效果为 CSS 降级，未截图。
+
+**平台命名中性化**：CLI 状态栏窗口占用计量 `ContextUsage` → `WindowUsage`；Host 帧合并 `pending-compaction` →
+`pending-coalesce`；Core 删除零消费者的 `SessionPaths.spillDir/spillFile`。owner 的三个过于通用的稳定标识改名，
+免得台账关闭后的全仓标识门禁（`platform-plugin-ownership`）把平台里的普通单词当残留：能力键 `context` →
+`context-management`、提示词贡献 `context` → `context-management`、拦截器 `spill` → `tool-output-spill`（座次数字不变，
+验收包展开序列同步）。能力键改名不影响用户数据：该能力 `pinnedReason` 固定启用，持久化的停用集合对它不生效。
+
+**门禁**：`plugin-acceptance/test/package/context-platform-ownership.test.ts` 扩到平台五包整棵目录（豁免桌面构建的
+`plugin-catalog` / `gen` / `target`），按 Context 领域字节不分大小写扫描（包名、目录名、`compaction`、`context.pressure`、
+`context.usage`、`contextUsage`、`contextPressure`、`blob_read`、旧工具名单）；Core 里自带的 Context 归属自检
+（`context-tool-ownership.test.ts`）与 `@topos/ui` 的 `blob_read` 身份用例删除（前者由本门禁覆盖，后者已有合成工具的同款用例）。

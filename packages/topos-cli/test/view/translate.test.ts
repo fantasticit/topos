@@ -278,23 +278,6 @@ describe('前向兼容', () => {
       code: 'c',
     });
   });
-
-  it('上下文压力直译成瞬时区警告，阈值两档都在', () => {
-    expect(
-      translateEvent({
-        type: 'context.pressure',
-        estimatedTokens: 90_000,
-        limitTokens: 100_000,
-        thresholdRatio: 0.8,
-        thresholdTokens: 80_000,
-      }),
-    ).toEqual({
-      kind: 'note',
-      level: 'warn',
-      text: '上下文用量约 90000 token，已达上限 100000 的 80%（阈值 80000）。',
-      code: 'context.pressure',
-    });
-  });
 });
 
 /**
@@ -386,38 +369,6 @@ describe('产物事件', () => {
     });
   });
 });
-
-describe('上下文临近上限（协议次版本 7）', () => {
-  it('给数不给形容词：估算值、上限与阈值一并呈现', () => {
-    const view = translateEvent({
-      type: 'context.pressure',
-      estimatedTokens: 8_200,
-      limitTokens: 10_000,
-      thresholdRatio: 0.8,
-      thresholdTokens: 8_000,
-    });
-
-    // 只说"快满了"，用户没法判断该收尾、该压缩还是该忽略。
-    expect(view?.kind).toBe('note');
-    expect(view?.kind === 'note' ? view.text : '').toContain('8200');
-    expect(view?.kind === 'note' ? view.text : '').toContain('10000');
-    // 要人做决定的事不能混进普通信息流里被划过去。
-    expect(view?.kind === 'note' ? view.level : '').toBe('warn');
-  });
-
-  it('压缩发生时宿主看得到——静默折叠用户的历史是不可接受的', () => {
-    const view = translateEvent({
-      type: 'notice',
-      level: 'info',
-      code: 'topos.context.compacted',
-      message: '已压缩历史：遮蔽到第 12 条，估算用量 9000 → 1200 token。',
-    });
-
-    expect(view?.kind === 'note' ? view.text : '').toContain('已压缩历史');
-    expect(view?.kind === 'note' ? view.code : '').toBe('topos.context.compacted');
-  });
-});
-
 /**
  * **子代理交回的报告（协议次版本 9）。**
  *

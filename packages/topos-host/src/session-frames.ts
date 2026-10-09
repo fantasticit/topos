@@ -58,7 +58,7 @@ import { randomUUID } from 'node:crypto';
 
 import { createServerJournal, REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 
-import { keepLatestPending } from './pending-compaction.js';
+import { keepLatestPending } from './pending-coalesce.js';
 import type { ServerJournal } from '@topos/core/protocol';
 
 /**
@@ -104,7 +104,7 @@ export interface AttachFramesOptions {
 /**
  * 这次 attach 该补发哪些帧。
  *
- * **出口统一过一遍参数接收进度的合并**（`pending-compaction.ts`）：内存帧表按会话留
+ * **出口统一过一遍参数接收进度的合并**（`pending-coalesce.ts`）：内存帧表按会话留
  * 全量，其中每次工具调用的进度帧只有最后一条还有意义。日志回放那条路一直这么做，
  * 这条路此前不做——同一段历史于是两个走法，实测客户端折叠差 31 倍。
  */

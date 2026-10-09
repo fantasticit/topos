@@ -136,11 +136,8 @@ export interface WorkspacePaths {
 export interface SessionPaths {
   readonly dir: string;
   readonly spans: string;
-  readonly spillDir: string;
   /** 第 `index` 个事件分片的路径。 */
   eventsSegment(index: number): string;
-  /** 某次工具调用的溢出文件路径。 */
-  spillFile(callId: string): string;
 }
 
 export interface AgentHomeLayout {
@@ -248,14 +245,10 @@ function buildWorkspacePaths(user: UserPaths, workspaceId: string): WorkspacePat
 
 function buildSessionPaths(workspace: WorkspacePaths, sessionId: string): SessionPaths {
   const dir = path.join(workspace.sessions, assertSafePathSegment(sessionId, 'sessionId'));
-  const spillDir = path.join(dir, 'spill');
   return Object.freeze({
     dir,
     spans: path.join(dir, 'spans.jsonl'),
-    spillDir,
     eventsSegment: (index: number) => path.join(dir, formatEventSegmentName(index)),
-    spillFile: (callId: string) =>
-      path.join(spillDir, `${assertSafePathSegment(callId, 'callId')}.txt`),
   });
 }
 

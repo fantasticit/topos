@@ -8,10 +8,7 @@ export interface OtherEntryProjection {
   readonly text: string;
   readonly status: 'completed' | 'incomplete';
   readonly projectionState:
-    | 'projected-extension'
-    | 'stale-known-event'
-    | 'private-extension'
-    | 'unknown-event';
+    'projected-extension' | 'stale-known-event' | 'private-extension' | 'unknown-event';
   readonly sourceMeaning: string;
   readonly recovery?: 'restart-desktop' | 'update-or-restart-desktop' | 'none';
 }
@@ -27,8 +24,6 @@ const STALE_CORE_EVENTS: Readonly<Record<string, KnownEvent>> = {
   'run.tools': { fact: '工具清单', sourceMeaning: 'tool-inventory' },
   'approval.requested': { fact: '审批请求', sourceMeaning: 'approval-request' },
   'approval.resolved': { fact: '审批结果', sourceMeaning: 'approval-result' },
-  'compaction.started': { fact: '上下文整理开始记录', sourceMeaning: 'compaction-start' },
-  'compaction.finished': { fact: '上下文整理结果', sourceMeaning: 'compaction-result' },
   'member.wakeup': { fact: '协作通知', sourceMeaning: 'collaboration-notice' },
 };
 

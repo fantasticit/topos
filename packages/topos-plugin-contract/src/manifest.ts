@@ -92,7 +92,7 @@ const SURFACE_SLOTS = [
   'conversation-inspector',
 ] as const;
 const SURFACE_VISIBILITIES = ['always', 'when-active'] as const;
-const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
+const SURFACE_LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
 const SURFACE_LIFECYCLES = ['runtime', 'management'] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
 const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
@@ -243,6 +243,9 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
   }
   if ((slot === 'input-request' || slot === 'conversation-inspector') && layout !== 'inline') {
     return fail(`${name} 的 ${slot} 槽只允许使用 inline 布局。`);
+  }
+  if (layout === 'popover' && slot !== 'composer-addon') {
+    return fail(`${name} 的 popover 布局只允许用于 composer-addon 槽。`);
   }
   const placement = inspectorPlacementOf(raw, slot, name);
   return Object.freeze({

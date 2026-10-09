@@ -65,7 +65,7 @@ export interface ConversationWorkspaceProps {
   summon?: SummonPort | undefined;
   actions?: HostActions | undefined;
   readonly route: MainRoute;
-  readonly routeLayout?: 'page' | 'workspace' | 'panel' | 'inline' | undefined;
+  readonly routeLayout?: PluginCatalogSurface['layout'] | undefined;
   readonly sessionId: string | null;
   readonly management: ReactNode;
   readonly header: (controls: {

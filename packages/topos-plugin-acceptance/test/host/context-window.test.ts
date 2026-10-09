@@ -33,7 +33,12 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
-import { ASSUMED_CONTEXT_WINDOW, CONTEXT_LIMIT_ASSUMED_CODE } from '@topos/plugin-context';
+import {
+  ASSUMED_CONTEXT_WINDOW,
+  CONTEXT_LIMIT_ASSUMED_CODE,
+  CONTEXT_PRESSURE_CODE,
+  pressureNotice,
+} from '@topos/plugin-context';
 
 import { dispatchControl } from '@/control.js';
 import { writeDesktopConfig } from '@/desktop-config.js';
@@ -104,8 +109,29 @@ function quietTransport(): ModelTransport {
 interface SeenEvent {
   readonly type?: string;
   readonly code?: string;
-  readonly limitTokens?: number;
-  readonly estimatedTokens?: number;
+  readonly message?: string;
+}
+
+interface Pressure {
+  readonly estimatedTokens: number;
+  readonly limitTokens: number;
+}
+
+/**
+ * 帧流里 owner 发出的临近上限提醒。它是一条通用 `notice`，两个数只在那句话里；
+ * 取出来之后**用 owner 自己的构造函数复算一遍**并要求逐字相同——于是这里不依赖措辞，
+ * 只依赖「这一帧就是 owner 用这两个数造出来的那一条」。
+ */
+function pressuresOf(events: readonly SeenEvent[]): readonly Pressure[] {
+  return events
+    .filter((event) => event.type === 'notice' && event.code === CONTEXT_PRESSURE_CODE)
+    .map((event) => {
+      const [estimatedTokens = NaN, limitTokens = NaN] = (event.message?.match(/[\d,]+/gu) ?? [])
+        .map((digits) => Number(digits.replaceAll(',', '')))
+        .filter((value) => Number.isFinite(value) && value > 0);
+      expect(event).toEqual(pressureNotice(estimatedTokens, limitTokens));
+      return { estimatedTokens, limitTokens };
+    });
 }
 
 /** 帧流里的 agent 事件。**结构化地取**，不对整包 JSON 做子串匹配。 */
@@ -211,7 +237,7 @@ describe('模型档案配了上下文窗口', () => {
     // 不验估算本身准不准（那是 core 的用例）。
     const events = await driveOnce({ contextWindow: 100 });
 
-    const pressure = events.filter((event) => event.type === 'context.pressure');
+    const pressure = pressuresOf(events);
     expect(pressure).toHaveLength(1);
     expect(pressure[0]?.limitTokens).toBe(100);
   });
@@ -219,7 +245,7 @@ describe('模型档案配了上下文窗口', () => {
   it('上限原样透传，不是写死的某个数', async () => {
     const events = await driveOnce({ contextWindow: 4321 });
 
-    expect(events.find((event) => event.type === 'context.pressure')?.limitTokens).toBe(4321);
+    expect(pressuresOf(events)[0]?.limitTokens).toBe(4321);
   });
 });
 
@@ -251,7 +277,7 @@ describe('模型档案没配上下文窗口', () => {
   it('只填了端点、密钥、模型名的档案，聊到逼近上限时真的有信号', async () => {
     const events = await driveOnce({ texts: NEAR_LIMIT });
 
-    const pressure = events.filter((event) => event.type === 'context.pressure');
+    const pressure = pressuresOf(events);
     expect(pressure).toHaveLength(1);
     // 上限是那个假定值本身，不是某个恰好也算得出来的别的数。
     expect(pressure[0]?.limitTokens).toBe(ASSUMED_CONTEXT_WINDOW);
@@ -323,9 +349,7 @@ describe('模型档案没配上下文窗口', () => {
       },
     });
 
-    expect(events.find((event) => event.type === 'context.pressure')?.limitTokens).toBe(
-      ASSUMED_CONTEXT_WINDOW,
-    );
+    expect(pressuresOf(events)[0]?.limitTokens).toBe(ASSUMED_CONTEXT_WINDOW);
     expect(events.filter((event) => event.code?.startsWith('topos.context.auto-compact'))).toEqual(
       [],
     );
@@ -334,7 +358,7 @@ describe('模型档案没配上下文窗口', () => {
   it('离上限还远的时候一声不吭——假定值不是一句每轮都念的免责声明', async () => {
     const events = await driveOnce({});
 
-    expect(events.filter((event) => event.type === 'context.pressure')).toEqual([]);
+    expect(pressuresOf(events)).toEqual([]);
     expect(events.filter((event) => event.code === CONTEXT_LIMIT_ASSUMED_CODE)).toEqual([]);
   });
 
@@ -354,7 +378,7 @@ describe('模型档案没配上下文窗口', () => {
 
     const events = await driveOnce({ texts: [ordinary, '接着说'] });
 
-    expect(events.filter((event) => event.type === 'context.pressure')).toEqual([]);
+    expect(pressuresOf(events)).toEqual([]);
   });
 });
 
@@ -395,7 +419,7 @@ describe('自动压缩', () => {
       },
     });
 
-    expect(events.some((event) => event.type === 'context.pressure')).toBe(true);
+    expect(pressuresOf(events).length).toBeGreaterThan(0);
     expect(events.some((event) => event.code?.startsWith('topos.context.auto-compact'))).toBe(
       false,
     );

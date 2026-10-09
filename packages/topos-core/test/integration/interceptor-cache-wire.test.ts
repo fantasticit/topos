@@ -13,7 +13,7 @@ import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
  * **Wire：本次运行的缓存基线真的递到了拦截器手上。**
  *
  * 这条线断掉不会有任何东西报错，但会以一个非常难查的形态咬人：改写历史前部的那条
- * 拦截器（自动压缩住在 `@topos/plugin-context`）拿不到基线 → 压完没人认账 →
+ * 拦截器（由插件提供）拿不到基线 → 压完没人认账 →
  * **压缩之后的第一次模型调用撞 `MODEL_CACHE_PREFIX_MUTATED` 当场死**，而那个码
  * 归 `fatal`，一次都不重试。现象是"对话一长，自动压缩每触发一次就炸一次"。
  *

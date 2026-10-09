@@ -34,8 +34,6 @@ describe('protocol/events 事件面', () => {
       // 交付面的两个事件（次版本 6）：产出即可见，取代关系显式落到线上。
       'artifact.published',
       'artifact.superseded',
-      // 事前的上下文临近提醒（次版本 7）：请求发出之前给宿主一个决策窗口。
-      'context.pressure',
       // 工作项树的增量同步与焦点（次版本 8）：全量重发是每步都要付的成本。
       'work.delta',
       'work.focus',
@@ -241,8 +239,6 @@ function summarizeRest(event: Exclude<AgentEvent, CrewEvent>): string {
       return `artifact.published:${event.artifact.id}`;
     case 'artifact.superseded':
       return `artifact.superseded:${event.by}`;
-    case 'context.pressure':
-      return `context.pressure:${event.thresholdRatio}`;
     case 'work.delta':
       return `work.delta:${countOf(event.changed)}`;
     case 'work.focus':
@@ -281,7 +277,6 @@ function summarizeStale(event: EventWithNewKind): string {
     case 'tool.finished':
     case 'artifact.published':
     case 'artifact.superseded':
-    case 'context.pressure':
     case 'work.delta':
     case 'work.focus':
     case 'subagent.started':
@@ -331,13 +326,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       { type: 'tool.finished', callId: 'c1', kind: 'exec', name: 'shell', status: 'ok' },
       { type: 'artifact.published', artifact: sampleArtifactView },
       { type: 'artifact.superseded', id: 'art-1', by: 'art-2' },
-      {
-        type: 'context.pressure',
-        estimatedTokens: 168_000,
-        limitTokens: 200_000,
-        thresholdRatio: 0.8,
-        thresholdTokens: 160_000,
-      },
       { type: 'work.delta', changed: [sampleWorkItemView] },
       { type: 'work.focus', id: 'w-1' },
       // 根子代理不带 parentId，子代理带——层级就在帧里，界面不必反推。
@@ -371,7 +359,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.finished:ok',
       'artifact.published:art-2',
       'artifact.superseded:art-2',
-      'context.pressure:0.8',
       'work.delta:1',
       'work.focus:w-1',
       'subagent.started:researcher',
@@ -406,7 +393,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.finished': '工具结束',
       'artifact.published': '产物已发布',
       'artifact.superseded': '产物被取代',
-      'context.pressure': '上下文临近上限',
       'work.delta': '工作项增量',
       'work.focus': '工作项焦点',
       'subagent.started': '子代理开始',

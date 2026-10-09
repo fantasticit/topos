@@ -140,7 +140,7 @@ describe('轨迹投影', () => {
     });
   });
 
-  it('把会话、审批、协作与上下文整理记录投影为可读语义，不暴露内部事件名', () => {
+  it('把会话、审批与协作记录投影为可读语义，不暴露内部事件名', () => {
     const semanticReplay: SessionReplay = {
       events: 6,
       runs: [
@@ -173,23 +173,6 @@ describe('轨迹投影', () => {
               workItemId: 'w1',
               status: 'completed',
             },
-            {
-              kind: 'compaction-lock',
-              seq: 5,
-              phase: 'started',
-              compactionId: 'c1',
-              candidateSeq: 7,
-              throughSeq: 6,
-              instruction: '保留所有未完成事项。',
-            },
-            {
-              kind: 'compaction-lock',
-              seq: 6,
-              phase: 'finished',
-              compactionId: 'c1',
-              outcome: 'completed',
-              summarySeq: 42,
-            },
           ],
         },
       ],
@@ -201,18 +184,13 @@ describe('轨迹投影', () => {
       '会话派生',
       '审批结果',
       '协作通知',
-      '上下文整理',
-      '上下文整理',
     ]);
     expect(records.map((record) => record.summary)).toEqual([
       '会话已开始',
       '从已有会话派生 · 复制 8 条记录',
       '已允许本次操作',
       '资料检索已完成。',
-      '开始整理上下文 · 实际整理至记录 #6',
-      '已完成 · 摘要写入记录 #42',
     ]);
-    expect(records[4]?.detail).toMatchObject({ text: '保留所有未完成事项。' });
   });
 
   it('把审批请求投影为可读操作，并把关联参数放入详情而不暴露内部标识', () => {

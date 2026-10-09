@@ -30,11 +30,20 @@ export const SURFACE_SUBSCRIPTION_ID_MAX_LENGTH = 128;
 /** 界面上报的主体高度上限（CSS 像素）；超出即视为契约违例而不是截断。 */
 export const SURFACE_REPORT_MAX_HEIGHT = 20_000;
 
-/** 界面上报给 App 的摘要：主体高度、计数与有无内容；App 据此绘制 iframe 之外的标题行。 */
+/** 界面上报的读屏名上限（字符数）；它是一句话，不是正文。 */
+export const SURFACE_REPORT_LABEL_MAX_LENGTH = 60;
+
+/**
+ * 界面上报给 App 的摘要：主体高度、计数与有无内容；App 据此绘制 iframe 之外的标题行。
+ * 输入框工具条浮层（design §23.11）另认两格：`progress`（0–1，触发钮画成圆环）与
+ * `label`（触发钮的读屏名）。平台只画，不解释它们说的是什么。
+ */
 export interface SurfaceReport {
   readonly height?: number | undefined;
   readonly count?: number | undefined;
   readonly active?: boolean | undefined;
+  readonly progress?: number | undefined;
+  readonly label?: string | undefined;
 }
 
 /** App 经独占端口推给界面的主题帧；`resync` 表示中间可能丢了事件，界面应重新取数。 */
@@ -348,6 +357,16 @@ function validReportField(key: string, value: unknown): boolean {
   }
   if (key === 'count') {
     return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  }
+  if (key === 'progress') {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+  }
+  if (key === 'label') {
+    return (
+      typeof value === 'string' &&
+      value.trim() !== '' &&
+      value.length <= SURFACE_REPORT_LABEL_MAX_LENGTH
+    );
   }
   return key === 'active' && typeof value === 'boolean';
 }

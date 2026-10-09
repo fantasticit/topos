@@ -176,7 +176,6 @@ describe('包入口', () => {
       'asciiMode',
       'collapseOutput',
       'compactProgress',
-      'contextUsage',
       'createCoalescer',
       'createLedger',
       'draftLine',
@@ -184,8 +183,8 @@ describe('包入口', () => {
       'excerptLineCount',
       'excerptLines',
       'formatBytes',
-      'formatContextUsage',
       'formatElapsed',
+      'formatWindowUsage',
       'groupDigits',
       'noticeLine',
       'orderedActiveTools',
@@ -198,6 +197,7 @@ describe('包入口', () => {
       'supersededText',
       'useReduced',
       'useTranscript',
+      'windowUsage',
       'workingWord',
     ]);
   });

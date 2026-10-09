@@ -596,10 +596,9 @@ function applyArtifact(
 
 /**
  * 这一帧画不画得出来。认不出的落进 `unknown`，随后被 `rowHasSurface` 滤掉。
- * `context.pressure` 单列：它既不叫 `notice` 也不以 `run.` 开头，而它恰恰**最不该
- * 被滤掉**——此前宿主一直在发、屏幕上一个字都没有，且没有一处会报错。
+ * 插件要让人看见的提醒走通用的 `notice`（带码、带一句话），不在这里单列事件类型。
  */
-const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(['notice', 'error', 'context.pressure']);
+const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(['notice', 'error']);
 
 function knownType(type: string): boolean {
   return type.startsWith('run.') || type.startsWith('work.') || KNOWN_EVENT_TYPES.has(type);

@@ -100,56 +100,6 @@ describe('增补三 · 运行开始事件携带运行标识', () => {
   });
 });
 
-describe('增补七 · 上下文临近上限', () => {
-  it('提醒事件同时给出估算值、上限与触发的阈值——只说"快满了"宿主没法做决定', () => {
-    const event = eventOf(
-      line({
-        ...head,
-        kind: 'event',
-        event: {
-          type: 'context.pressure',
-          estimatedTokens: 168_000,
-          limitTokens: 200_000,
-          thresholdRatio: 0.8,
-          thresholdTokens: 160_000,
-        },
-      }),
-    );
-
-    // 三者缺一不可：缺估算值只能显示一句废话；缺上限就无从算余量；
-    // 缺阈值则宿主分不清这是"刚过第一档"还是"已经踩到最后一档"。
-    expect(event).toEqual({
-      type: 'context.pressure',
-      estimatedTokens: 168_000,
-      limitTokens: 200_000,
-      thresholdRatio: 0.8,
-      thresholdTokens: 160_000,
-    });
-    expect(isAgentEventType('context.pressure')).toBe(true);
-  });
-
-  it('旧端把它当未知事件接住并原样转发，不是报错丢帧', () => {
-    const payload = {
-      type: 'context.pressure',
-      estimatedTokens: 168_000,
-      limitTokens: 200_000,
-      thresholdRatio: 0.8,
-      thresholdTokens: 160_000,
-    };
-    const wire = line({ ...head, kind: 'event', event: payload });
-    const asOldEnd: EventFrame = {
-      ...head,
-      kind: 'event',
-      event: unknownAgentEvent('context.pressure', payload),
-    };
-
-    // 这才是"新增事件只算次版本"的全部依据：旧端不认识它，但既不拒帧也不磨掉载荷，
-    // 降级方向是"少显示一条提醒"，而不是"整条连接死掉"。
-    expect(encodeFrame(asOldEnd)).toBe(wire);
-    expect(decodeServerFrame(wire).ok).toBe(true);
-  });
-});
-
 describe('增补的降级方向 · 次版本与旧端', () => {
   it('次版本号是 v2 的累加计数，主版本钉在 2', () => {
     // 写死具体数字是有意的：将来再增补一次而忘了抬次版本号，这里立刻红，

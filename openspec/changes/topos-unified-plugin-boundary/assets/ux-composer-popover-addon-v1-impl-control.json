@@ -1,0 +1,12 @@
+{
+  "estimatedTokens": 81920,
+  "limitTokens": 131072,
+  "limitSource": "configured",
+  "unsizedBlobs": 0,
+  "parts": [
+    { "kind": "system", "estimatedTokens": 6400 },
+    { "kind": "conversation", "estimatedTokens": 52300 },
+    { "kind": "tools", "estimatedTokens": 19800 },
+    { "kind": "injected", "estimatedTokens": 3420 }
+  ]
+}

@@ -151,12 +151,6 @@ function rebaseProjection(
 }
 
 function rebaseEvent(event: SessionEvent, mapping: ReadonlyMap<number, number>): SessionEvent {
-  if (event.type === 'compaction.summary') {
-    return {
-      ...event,
-      replacesThroughSeq: mappedSeq(mapping, event.replacesThroughSeq, '压缩替换边界'),
-    };
-  }
   return event.type === 'extension' ? rebaseExtension(event, mapping) : event;
 }
 

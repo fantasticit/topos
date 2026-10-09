@@ -986,14 +986,29 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         ⑨Memory 回放条目统一为「参考记忆」，诊断页与轨迹页都改，交 C2-2（用户）。当前无仍未决问题。
   - [ ] U6 mark / U7 activity 界面实现与对照验收：待上述未决裁决后，协议开放 `mark` / `activity`（封存校验放行闭集），
         App 通用条目与活动面板投影实现，C4/C5/C6 各自提供前后截图等价。
-- [ ] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
+- [x] 10.8 C7 Workflow（0.5–0.9 亿）→ C1 Context（2.5–4 亿，一次改完全部拦截器座次）。
   - [x] C7 Workflow（并入 G2，2026-10-08）：`load/start` 摘要由 owner manifest 声明，App 摘要表两行与 CLI 零消费者的
         `TOPOS_WORKFLOW` 映射删除；Host/App/CLI/UI 包内的 Workflow 自检与样本名移入
         `plugin-acceptance/test/package/workflow-platform-ownership.test.ts` 或换中性名，新增五平台整树不点名 Workflow
         工具名 / 包名 / 环境门闩的门禁；台账行关闭（图标闭集里的 `workflow` 是图标名，门禁只对两份闭集文件豁免）。
         删包证据：移走 `packages/topos-plugin-workflow` 并从 `distribution/topos-plugin-bundles.json` 删掉其条目后，
         除 acceptance 外全仓 typecheck 与 build 均通过（随后原样还原）。
-  - [ ] C1 Context。
+  - [x] C1 Context（分支 `feat/plugin-hardcut-context`，落地记录 design §23.12，台账行关闭）：三条压缩事件改为
+        `pluginEventType` 生成的扩展事件、写入时内联封存 `modelProjection`（摘要为通用 `replace`、载荷为空）/
+        `uiPresentation: none`，诊断页由 owner 投影成 `presented`（前后截图逐字节一致，`assets/ux-c1-replay-entries-*`）；
+        临近提醒改发通用 `notice`；用量入口迁为 owner popover surface（U13：契约 `layout: 'popover'` +
+        `surface.report.progress/label`，App `PluginComposerToolbar`，实现验收 `assets/ux-composer-popover-addon-v1-impl-*`）；
+        Core 删除 `Compaction*Event` / `ContextPressureEvent` / 两种专用回放条目 / 派生重绑特判，App / CLI / Trajectory 删除
+        专用分支；平台中性改名 `WindowUsage` / `pending-coalesce`、删 `spillDir`；owner 标识改名 `context-management` /
+        `tool-output-spill`；平台历史测试改合成扩展事件或删除（Core 归属自检、`@topos/ui` 的 `blob_read` 身份用例）。
+        关闭四件：五包领域字节扫描为零；删包后除 acceptance 外 build/typecheck 通过；空 catalog 与撤销回放降级、
+        停用 fail-closed；owner 191 条用例通过。
+        变异（均逐字节还原）：契约 popover 槽限制失效 / progress 上界放开 / label 不限长各红 1；owner 判断逻辑忙停不收窄 /
+        不丢迟到响应 / 打开不认上升沿 / 换会话不清空各红 1（最后一项首轮存活，补用例后红 1）；App 换会话不清上报 /
+        无会话出钮 / 浮层进上方一行 / 工具条不看布局各红 1（最后一项首轮存活，补用例后红 1）；门禁 core 注入 / desktop 注入 /
+        正则漏 compaction / 去掉不分大小写各红 1、扫描面退回三包首轮存活、补钉子用例后红 1。
+        **偏差 / 待确认**：CLI 提醒句改与 App 同一句（不再带阈值）；Trajectory 压缩记录标题随通用描述改字；
+        一行说明截断不认 `@` 提及；用量浮层实现截图为肉眼对照、未逐像素。
 - [ ] 10.9 C3 Artifact：C3a Core/Host/CLI/插件间 control → C3b 转录文件块 → C3c 资料库页 owner
       surface（7–12 亿）。
 - [ ] 10.10 C2 Memory（2.5–4 亿）。
@@ -1021,8 +1036,8 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 - **G2 的 U6 `mark` 与 U7 `activity` 未开放**（G2 引入，待 UX 初稿）：通用条目行的五态记号与活动坞的通用活动条目
   都是现有卡片上没有的可见态，按规则须先出初稿；C4/C5/C6 迁移时若需要，先在本 change 补 §23.8 的初稿与裁决。
-- **`presented` 与命名空间键控 / 吸收暂无生产写入者**（G2 引入）：平台原语只有 acceptance 合成插件覆盖；首个
-  生产写入者为 C1/C4/C5（封存描述符）与 C4.4（键控），Memory 改产 `presented` 归 C2。
+- **`presented` 与命名空间键控 / 吸收暂无生产写入者**（G2 引入）：C1 Context 已是 `presented` 的首个生产**投影**者
+  （owner 在线时）；封存描述符的生产写入者仍待 C4/C5（Context 三条事件刻意封存 `none`），键控为 C4.4，Memory 归 C2。
 - **CLI 终端只追加，键控替换与吸收工具卡不适用**（G2 偏差）：每一帧照实打一行，design §23.8 已记。
 - **派生会话隐藏按格式判，范围比此前略宽**（G4 引入）：此前只认 `--sub-` / `--member-`，现在任何
   `<会话>--<3–16 个小写字母>-<…>` 形状的标识都不进任务列表与对话计数，与有无插件登记无关。界面与 CLI 生成的会话

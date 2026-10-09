@@ -14,9 +14,8 @@ import {
 } from '@/protocol/tool-presentation';
 import { deriveMessages, maskBoundaryOf } from '@/session/derive';
 import { SessionError, forkSession, openSessionLog, type SessionLog } from '@/session/log';
-import { registerModelVisibleEvent } from '@/session/model-visible';
 import { inspectPresentationMaterialization } from '@/session/presentation-materialization';
-import type { CompactionSummaryEvent, ModelMessage, SessionEvent } from '@/session/types';
+import type { ModelMessage, SessionEvent } from '@/session/types';
 import { createLocalEventStore } from '@/store/local/event-store';
 import type { EventStore } from '@/store/types';
 import type { Tool } from '@/tools/types';
@@ -248,39 +247,35 @@ describe('session/log 派生序号守卫', () => {
     expect(inspectPresentationMaterialization(records).conflicts).toEqual([]);
   });
 
-  it('包含压缩替换边界的来源在子会话中重绑序号', async () => {
-    const off = registerModelVisibleEvent<CompactionSummaryEvent>(
-      'compaction.summary',
-      (event) => ({
-        kind: 'replace',
-        role: 'user',
-        content: [{ kind: 'text', text: event.summary }],
-        replacesThroughSeq: event.replacesThroughSeq,
-      }),
-    );
-    await parent.append([
-      { type: 'compaction.summary', summary: '压缩摘要', replacesThroughSeq: 3 },
-    ]);
-
-    try {
-      const child = await forkSession({ source: parent, sessionId: 'child' });
-      const parentRecords = await parent.records();
-      const childRecords = await child.records();
-      const summary = childRecords.find((record) => record.value.type === 'compaction.summary');
-
-      expect(summary).toMatchObject({
-        seq: 7,
-        value: {
-          type: 'compaction.summary',
-          summary: '压缩摘要',
-          replacesThroughSeq: 4,
+  it('内联 replace 判定的替换边界在子会话中重绑序号，派生历史逐条一致', async () => {
+    const replacing = (throughSeq: number): SessionEvent => ({
+      type: 'extension',
+      extType: '@fixture/rewriter.summary',
+      payload: {},
+      modelProjection: {
+        version: 1,
+        kind: 'operation',
+        operation: {
+          kind: 'replace',
+          role: 'user',
+          replacesThroughSeq: throughSeq,
+          content: [{ kind: 'text', text: '替换摘要' }],
         },
-      });
-      expect(await historyOf(child)).toEqual(await historyOf(parent));
-      expect(maskBoundaryOf(parentRecords)).toBe(3);
-      expect(maskBoundaryOf(childRecords)).toBe(4);
-    } finally {
-      off();
-    }
+      },
+    });
+    await parent.append([replacing(3)]);
+
+    const child = await forkSession({ source: parent, sessionId: 'child' });
+    const parentRecords = await parent.records();
+    const childRecords = await child.records();
+    const summary = childRecords.find(
+      (record) =>
+        record.value.type === 'extension' && record.value.extType === '@fixture/rewriter.summary',
+    );
+
+    expect(summary).toMatchObject({ seq: 7, value: replacing(4) });
+    expect(await historyOf(child)).toEqual(await historyOf(parent));
+    expect(maskBoundaryOf(parentRecords)).toBe(3);
+    expect(maskBoundaryOf(childRecords)).toBe(4);
   });
 });

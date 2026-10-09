@@ -1,0 +1,56 @@
+[
+  {
+    "seq": 2,
+    "kind": "user",
+    "text": "继续把超时问题处理完",
+    "attachments": 0
+  },
+  {
+    "kind": "compaction-lock",
+    "seq": 3,
+    "phase": "started",
+    "compactionId": "cmp-1",
+    "throughSeq": 5,
+    "candidateSeq": 6,
+    "instruction": "请压缩以上对话。"
+  },
+  {
+    "kind": "compaction-summary",
+    "seq": 4,
+    "text": "[以下是此前对话的摘要。被摘要覆盖的原始消息已从上下文中移除，这段文字即你能看到的全部早期历史。]\n\n用户要求把构建超时从 30 秒调到 120 秒，已修改 ci/build.yml 并通过一次本地构建；待办：在 CI 上复跑一次并确认缓存命中率没有下降。",
+    "replacesThroughSeq": 5
+  },
+  {
+    "kind": "compaction-lock",
+    "seq": 5,
+    "phase": "finished",
+    "compactionId": "cmp-1",
+    "outcome": "completed",
+    "summarySeq": 4
+  },
+  {
+    "kind": "compaction-lock",
+    "seq": 6,
+    "phase": "started",
+    "compactionId": "cmp-2",
+    "throughSeq": 7,
+    "candidateSeq": 7,
+    "instruction": "请压缩以上对话。"
+  },
+  {
+    "kind": "compaction-lock",
+    "seq": 7,
+    "phase": "finished",
+    "compactionId": "cmp-2",
+    "outcome": "failed",
+    "reason": "生成摘要的模型调用失败：Request failed with status 503 Service Unavailable: upstream connect error or disconnect/reset before headers. reset reason: connection termination"
+  },
+  {
+    "kind": "compaction-lock",
+    "seq": 8,
+    "phase": "finished",
+    "compactionId": "cmp-0",
+    "outcome": "abandoned",
+    "reason": "持锁的运行时生命周期已结束，该次压缩被判定为未完成并放弃"
+  }
+]

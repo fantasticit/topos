@@ -8,18 +8,18 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 /*
- * `runtime-setup.ts` 显式装上 `compaction.summary` 的投影规则。漏装时摘要照样落盘，
- * 而"重放出来的历史"会全是空的
- * ——那正是外置之后第一个被逮到的形态。
+ * 摘要事件的模型判定内联封存在事件里（`events.ts`），不再需要在测试宿主上登记投影规则：
+ * 平台派生历史只认那条通用 `replace`。
  */
 
+import { COMPACTION_FINISHED_EVENT, COMPACTION_SUMMARY_EVENT } from '@/events';
 import {
   AUTO_COMPACT_FAILED_CODE,
   AUTO_COMPACT_NOTHING_CODE,
   attachAutoCompaction,
 } from '@/auto-compact';
 import { COMPACTION_SUMMARY_PREFIX } from '@/compact';
-import { attachContextPressure } from '@/pressure';
+import { CONTEXT_PRESSURE_CODE, attachContextPressure } from '@/pressure';
 import { AGENT_PRE_STEP, AGENT_REQUEST, type PreStepPayload } from '@core/loop/events';
 import type { AgentEvent } from '@core/protocol/events';
 import { createRegistry } from '@core/registry/index';
@@ -29,6 +29,7 @@ import type { SessionEvent } from '@core/session/types';
 import {
   createFakeModelClient,
   openTempSession,
+  typeOf,
   seedHistory,
   type TempSession,
 } from './compaction-support';
@@ -56,7 +57,7 @@ async function bloat(log: TempSession['log'], chars = 4_000): Promise<void> {
 }
 
 async function typesOf(target: TempSession): Promise<readonly string[]> {
-  return (await target.log.records()).map((record) => record.value.type);
+  return (await target.log.records()).map((record) => typeOf(record.value));
 }
 
 async function runPreStep(
@@ -139,7 +140,7 @@ describe('自动压缩：越阈就在发请求之前压一段', () => {
     });
 
     expect(await runPreStep(registry)).toBe('proceed');
-    expect(await typesOf(session)).toContain('compaction.summary');
+    expect(await typesOf(session)).toContain(COMPACTION_SUMMARY_EVENT);
   });
 
   it('估算越过阈值时，这一步开始前历史已经被压过', async () => {
@@ -160,10 +161,10 @@ describe('自动压缩：越阈就在发请求之前压一段', () => {
     expect(await runPreStep(registry)).toBe('proceed');
 
     const types = await typesOf(session);
-    expect(types).toContain('compaction.summary');
+    expect(types).toContain(COMPACTION_SUMMARY_EVENT);
     // 结束标记必须在摘要之后——顺序反了就是一条谎报（`compact.ts` 的铁律）。
-    expect(types.lastIndexOf('compaction.finished')).toBeGreaterThan(
-      types.lastIndexOf('compaction.summary'),
+    expect(types.lastIndexOf(COMPACTION_FINISHED_EVENT)).toBeGreaterThan(
+      types.lastIndexOf(COMPACTION_SUMMARY_EVENT),
     );
     // 压缩之后的模型历史里，被遮蔽的那段确实不见了。
     const history = deriveMessages('sess-1', await session.log.records());
@@ -216,7 +217,9 @@ describe('自动压缩：越阈就在发请求之前压一段', () => {
     await runRequest(registry);
 
     // 这就是「等用户确认」那条路：宿主收到提醒，历史原封不动。
-    expect(events.map((event) => event.type)).toContain('context.pressure');
+    expect(events.map((event) => (event.type === 'notice' ? event.code : event.type))).toContain(
+      CONTEXT_PRESSURE_CODE,
+    );
     expect(await typesOf(session)).toEqual(before);
   });
 
@@ -245,8 +248,8 @@ describe('自动压缩：越阈就在发请求之前压一段', () => {
     expect(codes).toContain(AUTO_COMPACT_FAILED_CODE);
     // 失败不得留下摘要，但要留下可检测的收场标记。
     const types = await typesOf(session);
-    expect(types).not.toContain('compaction.summary');
-    expect(types).toContain('compaction.finished');
+    expect(types).not.toContain(COMPACTION_SUMMARY_EVENT);
+    expect(types).toContain(COMPACTION_FINISHED_EVENT);
   });
 
   it('保留窗口自己就超限时如实说出来，而不是假装压过了', async () => {
@@ -281,7 +284,7 @@ describe('自动压缩：越阈就在发请求之前压一段', () => {
     expect(events.map((event) => (event.type === 'notice' ? event.code : undefined))).toContain(
       AUTO_COMPACT_NOTHING_CODE,
     );
-    expect(await typesOf(session)).not.toContain('compaction.summary');
+    expect(await typesOf(session)).not.toContain(COMPACTION_SUMMARY_EVENT);
   });
 
   it('卸载之后不再压缩，且撤销是幂等的', async () => {
@@ -357,8 +360,10 @@ describe('自动压缩与提醒可以同时挂', () => {
     expect(await runPreStep(registry)).toBe('proceed');
     await runRequest(registry);
 
-    expect(events.map((event) => event.type)).toContain('context.pressure');
-    expect(await typesOf(session)).toContain('compaction.summary');
+    expect(events.map((event) => (event.type === 'notice' ? event.code : event.type))).toContain(
+      CONTEXT_PRESSURE_CODE,
+    );
+    expect(await typesOf(session)).toContain(COMPACTION_SUMMARY_EVENT);
   });
 });
 

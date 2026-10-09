@@ -29,7 +29,7 @@ const SLOTS = [
   'conversation-inspector',
 ] as const;
 const VISIBILITIES = ['always', 'when-active'] as const;
-const LAYOUTS = ['page', 'workspace', 'panel', 'inline'] as const;
+const LAYOUTS = ['page', 'workspace', 'panel', 'inline', 'popover'] as const;
 const LIFECYCLES = ['runtime', 'management'] as const;
 
 type PluginCatalogState = (typeof STATES)[number];
@@ -116,7 +116,9 @@ function surfaceOf(
     typeof row.icon !== 'string' ||
     slot === null ||
     layout === null ||
-    lifecycle === null
+    lifecycle === null ||
+    // 浮层布局只对输入框扩展槽成立（与契约同一条），别处出现即视为读不懂的声明。
+    (layout === 'popover' && slot !== 'composer-addon')
   ) {
     return null;
   }

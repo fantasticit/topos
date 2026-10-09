@@ -165,7 +165,7 @@ describe('session/types 模型可见事件的登记', () => {
    * **这份清单是「core 这个进程注册了哪几条投影规则」的快照，不是类型面的全集。**
    *
    * `MODEL_VISIBLE_EVENT_TYPES` 现在取自 `CORE_MODEL_VISIBLE_KEYS`——core 注册完
-   * 自己的规则之后立刻定下的那一份。`compaction.summary` 等封闭事件的投影规则
+   * 自己的规则之后立刻定下的那一份。`work.injected` 等封闭事件的投影规则
    * 跟着实现搬去了插件，所以都不在快照里（旧 `memory.injected` 已随 v1 断代删除）。
    *
    * 「联合里每一支全仓都有人实现」这条跨包不变量由
@@ -175,8 +175,8 @@ describe('session/types 模型可见事件的登记', () => {
     expect([...MODEL_VISIBLE_EVENT_TYPES].sort()).toEqual([
       'assistant.message',
       /*
-       * **只有 core 自己注册的那几条。** 工作项注入、子代理报告、成员唤醒、记忆注入、
-       * 压缩摘要五种的**类型**仍在 `ModelVisibleEvent` 联合里（冻进 v1、已写进历史
+       * **只有 core 自己注册的那几条。** 工作项注入、子代理报告、成员唤醒三种的
+       * **类型**仍在 `ModelVisibleEvent` 联合里（冻进 v1、已写进历史
        * 会话日志），投影规则随实现搬进了各自的插件包。「每一支都有人给它注册过投影器」
        * 由 `test/session/model-visible.test.ts` 的**跨包**静态扫描守着，不在这里重复。
        */

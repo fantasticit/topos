@@ -1,0 +1,88 @@
+[
+  {
+    "seq": 2,
+    "kind": "user",
+    "text": "继续把超时问题处理完",
+    "attachments": 0
+  },
+  {
+    "kind": "presented",
+    "eventType": "extension",
+    "extType": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-started",
+    "owner": "@topos/plugin-context",
+    "display": {
+      "tag": "压缩过程",
+      "title": "开始",
+      "summary": "折叠第 5 条及之前的对话（原定第 6 条，为不切断工具调用而回退）"
+    },
+    "seq": 3
+  },
+  {
+    "kind": "presented",
+    "eventType": "extension",
+    "extType": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-summary",
+    "owner": "@topos/plugin-context",
+    "display": {
+      "tag": "压缩摘要",
+      "title": "取代了第 5 条之前的对话",
+      "summary": "[以下是此前对话的摘要。被摘要覆盖的原始消息已从上下文中移除，这段文字即你能看到的全部早期历史。]",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "[以下是此前对话的摘要。被摘要覆盖的原始消息已从上下文中移除，这段文字即你能看到的全部早期历史。]\n\n用户要求把构建超时从 30 秒调到 120 秒，已修改 ci/build.yml 并通过一次本地构建；待办：在 CI 上复跑一次并确认缓存命中率没有下降。"
+        }
+      ]
+    },
+    "seq": 4
+  },
+  {
+    "kind": "presented",
+    "eventType": "extension",
+    "extType": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-finished",
+    "owner": "@topos/plugin-context",
+    "display": {
+      "tag": "压缩过程",
+      "title": "结束",
+      "summary": "完成"
+    },
+    "seq": 5
+  },
+  {
+    "kind": "presented",
+    "eventType": "extension",
+    "extType": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-started",
+    "owner": "@topos/plugin-context",
+    "display": {
+      "tag": "压缩过程",
+      "title": "开始",
+      "summary": "折叠第 7 条及之前的对话"
+    },
+    "seq": 6
+  },
+  {
+    "kind": "presented",
+    "eventType": "extension",
+    "extType": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-finished",
+    "owner": "@topos/plugin-context",
+    "display": {
+      "tag": "压缩过程",
+      "title": "结束",
+      "summary": "失败",
+      "state": "生成摘要的模型调用失败：Request failed with status 503 Service Unavailable: upstream connect error or disco…"
+    },
+    "seq": 7
+  },
+  {
+    "kind": "presented",
+    "eventType": "extension",
+    "extType": "plugin.p_QHRvcG9zL3BsdWdpbi1jb250ZXh0.compaction-finished",
+    "owner": "@topos/plugin-context",
+    "display": {
+      "tag": "压缩过程",
+      "title": "结束",
+      "summary": "残留的压缩锁已回收",
+      "state": "持锁的运行时生命周期已结束，该次压缩被判定为未完成并放弃"
+    },
+    "seq": 8
+  }
+]

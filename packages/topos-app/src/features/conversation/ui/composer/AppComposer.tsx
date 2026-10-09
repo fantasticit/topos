@@ -18,7 +18,6 @@ import type {
   ComposerAction,
   ComposerState,
 } from '@/features/conversation/model/composer/composer-state.js';
-import type { ContextUsage } from '@/features/conversation/model/composer/context-usage.js';
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
 import { RecipientOptions } from './RecipientOptions.js';
@@ -40,7 +39,6 @@ import { ComposerFooter } from '@/features/conversation/ui/composer/ComposerFoot
 import { ComposerPlus } from '@/features/conversation/ui/composer/ComposerPlus.js';
 import { ComposerSendButton as SendButton } from '@/features/conversation/ui/composer/ComposerSendButton.js';
 import { ComposerShortcutPicker } from '@/features/conversation/ui/composer/ComposerShortcutPicker.js';
-import { ContextUsagePopover } from '@/features/conversation/ui/composer/ContextUsagePopover.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 import { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
@@ -323,9 +321,11 @@ export function AppComposer(props: {
   composerSendShortcut?: ComposerSendShortcut;
   stopShortcut?: string;
   onComposerSendShortcutChange?: ((shortcut: ComposerSendShortcut) => void) | undefined;
-  onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
-  /** 「该重算上下文用量了」的信号，今天是会话相位（理由见 `ContextUsagePopover`）。 */
-  contextUsageRevision?: string | number | undefined;
+  /**
+   * 插件贡献的工具条触发钮（`composer-addon` 槽、`popover` 布局，design §23.11）。
+   * 由组合根按插件目录装配；输入框只负责把它们放在模型选择之前，不认识它们是什么。
+   */
+  toolbarAddons?: import('react').ReactNode;
   assets?: readonly LaunchpadAsset[];
   workspaces?: readonly { id: string; name: string }[];
   /**
@@ -940,13 +940,8 @@ export function AppComposer(props: {
                   <OptionalSummonChip external={externalSession} summon={props.summon} />
                 </div>
                 <div className={styles.toolbarRight}>
-                  {/* `revision` 的类型显式收 `undefined`（缺席即"没有重算信号"），
-                    因此这里直接传——条件展开只会给这个函数再添一分圈复杂度。 */}
                   <NativeControls external={externalSession || recipient !== undefined}>
-                    <ContextUsagePopover
-                      load={props.onLoadContextUsage}
-                      revision={props.contextUsageRevision}
-                    />
+                    {props.toolbarAddons}
                     <ComposerModel
                       models={props.models ?? []}
                       currentModelId={props.currentModelId ?? null}

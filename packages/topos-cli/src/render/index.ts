@@ -84,8 +84,8 @@ export type { ReplEvent, ReplViewState, TurnEvent } from './session-model.js';
 export { NoticePanel, noticeLine } from './notice.js';
 
 /** 上下文用量：口径与窗口都由配置说了算，这里一个都不猜（design D5）。 */
-export { USAGE_SCOPES, contextUsage, formatContextUsage, groupDigits } from './usage.js';
-export type { ContextUsage, UsageScope, UsageSettings } from './usage.js';
+export { USAGE_SCOPES, windowUsage, formatWindowUsage, groupDigits } from './usage.js';
+export type { WindowUsage, UsageScope, UsageSettings } from './usage.js';
 
 export type { Coalescer, CoalescerOptions, TimerHandle } from './frame-batch.js';
 export { FRAME_INTERVAL_MS, createCoalescer } from './frame-batch.js';

@@ -158,6 +158,51 @@ describe('Context 用量控制面只归插件 owner', () => {
     });
   });
 
+  it('输入框浮层界面经真实目录与界面会话读用量：平台只认 popover 布局，不认插件', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await host.createSession('s-surface', 'w1');
+      const listed = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 'list',
+        method: 'plugin.list',
+      });
+      const rows = ('result' in listed ? listed.result : []) as readonly {
+        readonly id: string;
+        readonly surfaces?: readonly { readonly id: string; slot: string; layout: string }[];
+      }[];
+      const owner = rows.find((row) =>
+        row.surfaces?.some((one) => one.slot === 'composer-addon' && one.layout === 'popover'),
+      );
+      const surface = owner?.surfaces?.find((one) => one.layout === 'popover');
+      expect(owner?.id).toBe(await ownerIdOf(host));
+
+      const opened = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 'open',
+        method: 'plugin.surface.open',
+        params: { pluginId: owner?.id, surfaceId: surface?.id },
+      });
+      const session = ('result' in opened ? opened.result : {}) as {
+        readonly sessionToken?: string;
+      };
+      expect(typeof session.sessionToken).toBe('string');
+
+      const response = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 'surface-call',
+        method: 'plugin.call',
+        params: {
+          pluginId: owner?.id,
+          method: METHOD,
+          params: { workspaceId: 'w1', sessionId: 's-surface' },
+          surfaceSession: session.sessionToken,
+        },
+      });
+      expect(response).toMatchObject({ result: { estimatedTokens: 0, limitSource: 'assumed' } });
+    });
+  });
+
   it('owner 停用或撤销后通用路由 fail-closed', async () => {
     const disabledCatalog = plugins.host.catalog.map((entry) =>
       entry.manifest.declares.controls.includes(METHOD)
