@@ -37,3 +37,54 @@ export const TEST_PLUGIN_CATALOG: readonly PluginRuntimeCatalogEntry[] = MANIFES
     state: 'active',
   }),
 );
+
+/**
+ * 一份**合成**的目录条目：只登记一种派生会话记号。宿主对派生会话的归属只来自目录，用例用它
+ * 造一个与真实插件无关的登记者（平台用例不点名任何插件）。
+ */
+export function derivedSessionFixtureEntry(
+  id: string,
+  mark: string,
+  attested = false,
+): PluginRuntimeCatalogEntry {
+  const manifest = parseToposPluginManifest(
+    JSON.stringify({
+      name: id,
+      version: '1.0.0',
+      toposPlugin: {
+        protocol: '1.0',
+        runtime: { entry: 'dist/plugin.js' },
+        capability: {
+          key: id.replaceAll('.', '-'),
+          title: '合成插件',
+          description: '用于验证派生会话归属。',
+          defaultEnabled: true,
+          dependencies: [],
+          requires: [],
+          modelSlots: [],
+        },
+        declares: {
+          tools: [],
+          prompts: [],
+          controls: [],
+          surfaces: [],
+          appActions: [],
+          events: [],
+          interceptors: [],
+          derivedSessions: [{ mark, attested }],
+          backgroundServices: [],
+          providedSlots: [],
+          consumedSlots: [],
+        },
+      },
+    }),
+  );
+  return {
+    manifest,
+    source: 'bundled',
+    nativeCapabilities: [],
+    packageRoot: path.join('/', 'fixture', id),
+    digest: `fixture:${id}`,
+    state: 'active',
+  };
+}

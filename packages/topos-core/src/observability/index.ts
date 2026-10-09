@@ -41,7 +41,6 @@ export type {
   SessionReplay,
   SessionReplayRun,
   SessionStats,
-  SubagentStats,
   TokenStats,
   TokenTotals,
 } from './types.js';

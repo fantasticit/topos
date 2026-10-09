@@ -32,8 +32,8 @@ const WIRE = [
     requires: [],
   },
   {
-    id: 'subagent',
-    packageName: '@topos/plugin-subagent',
+    id: 'fixture-dependent',
+    packageName: '@fixture/plugin-dependent',
     enabled: false,
     selfEnabled: true,
     requires: ['fixture-foundation'],
@@ -106,13 +106,15 @@ describe('宿主发来的能力块清单', () => {
 
     expect(rows.map((one) => one.id)).toEqual([
       'fixture-foundation',
-      'subagent',
+      'fixture-dependent',
       'team',
       'fixture-locked',
       'fixture-pinned',
       'fixture',
     ]);
-    expect(rows.find((one) => one.id === 'subagent')?.blockedBy).toBe('fixture-foundation');
+    expect(rows.find((one) => one.id === 'fixture-dependent')?.blockedBy).toBe(
+      'fixture-foundation',
+    );
     /*
      * **老宿主不回 `selfEnabled` 时按"开着"算。** 反过来（缺省当关）的后果是：
      * 一台一切正常的机器上，八块全被画成"用户自己关掉的"，而开关摆的是「启用」
@@ -166,7 +168,7 @@ describe('能力块列表', () => {
       ),
     ).toEqual([
       '@fixture/plugin-foundation',
-      '@topos/plugin-subagent',
+      '@fixture/plugin-dependent',
       '@topos/plugin-team',
       '@fixture/plugin-locked',
       '@fixture/plugin-pinned',
@@ -218,11 +220,11 @@ describe('能力块列表', () => {
   it('被地基带着关掉的那一块不给开关，并指出是被谁带的', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} onSetEnabled={() => undefined} />);
 
-    expect(document.querySelector('[data-capability-toggle="subagent"]')).toBeNull();
-    expect(rowOf('subagent')?.getAttribute('data-capability-blocked-by')).toBe(
+    expect(document.querySelector('[data-capability-toggle="fixture-dependent"]')).toBeNull();
+    expect(rowOf('fixture-dependent')?.getAttribute('data-capability-blocked-by')).toBe(
       'fixture-foundation',
     );
-    expect(rowOf('subagent')?.querySelector('[data-capability-footer]')).toBeNull();
+    expect(rowOf('fixture-dependent')?.querySelector('[data-capability-footer]')).toBeNull();
   });
 
   it('由环境变量锁住的那一块不给开关，并指出是哪个变量', () => {

@@ -51,14 +51,6 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  *    `register.js` 的注册副作用。webview 里引它的失败形态与 `@topos/doctor/node`
  *    一模一样，是白屏。下面那张表里因此**只有子路径，没有裸包名**。
  *
- * `@topos/plugin-subagent`：**界面只引它的 `./session-id` 一个窄入口，裸包名一个字都不许引**
- * ——挡它的同样是下面那条按说明符比对的用例（那张表里只有窄入口，没有裸包名）。窄入口
- * 那份文件零依赖（`plugin-subagent/test/session-id.test.ts` 守着它一行 import 都没有），
- * 它只回答一件事：**某个子代理的日志叫什么**。界面需要这个答案，才点得开那份日志——
- * 读取本身走的是已有的 `session.replay`，没有新造任何控制面方法。替代方案只有一个，
- * 就是在界面里抄一份 `--sub-` 字面量，而那正是 `session-logs.ts` 与 `child.ts` 各写了
- * 一整段说不能干的事：改格式那天两端悄悄不认，而屏幕上没有任何破绽。
- *
  * `@topos/plugin-desktop-pet`：界面只消费 `./browser` 窄入口中的内置目录与当前动作结构。
  * 该入口不加载 Node 存储或安装工具；宠物身份和媒体资产由插件唯一持有，App 只负责呈现。
  *
@@ -81,7 +73,6 @@ const ALLOW = [
   '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
   '@topos/doctor',
   '@topos/plugin-desktop-pet',
-  '@topos/plugin-subagent',
   '@topos/plugin-team',
   /*
    * 工作项插件：**过渡依赖，C6 删除**（硬切 C4，台账 Work 行）。只引 `./wire` 窄入口
@@ -203,11 +194,6 @@ describe('依赖与层边界', () => {
      * 只有它自己与 `plugin/types.ts`，守在 core 的
      * `test/package/browser-safe-entries.test.ts`。**不许把 `@topos/core/plugin`
      * 或根入口加进来。**
-     *
-     * `@topos/plugin-subagent/session-id` 在表上的是窄入口，裸包名不在。裸包名 `.` 会引入
-     * 运行时依赖与 `register.js` 的注册副作用——它进 webview
-     * 的失败形态与 `@topos/doctor/node` 一模一样，是白屏。窄入口只引浏览器安全的
-     * `@topos/core/protocol`（派生会话格式的唯一定义处），由该包自己的用例守着。
      */
     const allowed = new Set([
       '@topos/core/protocol',
@@ -218,12 +204,10 @@ describe('依赖与层边界', () => {
       '@topos/doctor',
       '@topos/plugin-desktop-pet/browser',
       /*
-       * **两个插件包在这张表上都只有子路径，裸包名一个都不在。** 理由同源：那两份
-       * `index.ts` 各自连着 `node:` 内置与 `register.js` 的注册副作用，webview 引进去
-       * 的失败形态是白屏；而这两个子路径一个是游标模块、一个是会话标识，全部 import
+       * **插件包在这张表上只有子路径，裸包名一个都不在**：`index.ts` 连着 `node:` 内置与
+       * `register.js` 的注册副作用，webview 引进去的失败形态是白屏；而游标模块的全部 import
        * 要么纯类型、要么零依赖。**别把裸包名加进来。**
        */
-      '@topos/plugin-subagent/session-id',
       '@topos/plugin-team/cursor',
       /*
        * 第二个窄子入口。**同样只有子路径在表上**：成员 `ref` 的格式（造 + 解）住在那一个

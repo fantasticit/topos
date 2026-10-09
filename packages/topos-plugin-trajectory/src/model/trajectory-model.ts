@@ -211,7 +211,6 @@ type ContextEntry = Extract<
       | 'session-started'
       | 'session-forked'
       | 'approval-resolved'
-      | 'subagent-report'
       | 'member-wakeup'
       | 'notice'
       | 'presented'
@@ -242,8 +241,6 @@ function contextEntryRecord(
         approvalDecisionSummary(entry.decision),
         entry,
       );
-    case 'subagent-report':
-      return contextRecord(common, entry.kind, '协作结果', entry.text, entry);
     case 'member-wakeup':
       return contextRecord(common, entry.kind, '协作通知', entry.text, entry);
     case 'notice':

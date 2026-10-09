@@ -146,10 +146,10 @@ async function runFailing(
   return seen;
 }
 
-/** 收尾那张卡上的收场原因：折叠区第一段纯文本（正文是 markdown，入口是执行记录块）。 */
+/** 收尾那张卡上的收场原因：折叠区里那段说明块（正文是 markdown，入口是执行记录块）。 */
 function reasonOf(seen: readonly AgentEvent[]): string {
   const card = settledCardsOf(seen).at(-1);
-  const block = card?.blocks?.find((one) => one.kind === 'text' && one.format === 'plain');
+  const block = card?.blocks?.find((one) => one.kind === 'text' && one.format === 'callout');
   return block?.kind === 'text' ? block.text : '';
 }
 

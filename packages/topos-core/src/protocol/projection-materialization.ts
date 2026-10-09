@@ -232,7 +232,11 @@ function displayBlockOf(value: unknown): boolean {
     return (
       onlyKeys(raw, ['kind', 'text', 'format']) &&
       typeof own(raw, 'text') === 'string' &&
-      (format === undefined || format === 'markdown' || format === 'plain' || format === 'prose')
+      (format === undefined ||
+        format === 'markdown' ||
+        format === 'plain' ||
+        format === 'prose' ||
+        format === 'callout')
     );
   }
   if (kind === 'fields' && onlyKeys(raw, ['kind', 'fields']) && Array.isArray(own(raw, 'fields'))) {

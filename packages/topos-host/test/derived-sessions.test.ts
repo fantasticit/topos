@@ -142,7 +142,7 @@ describe('执行记录入口：读派生会话须声明来处，宿主逐项核�
 
   it('无人登记的记号即使声明了来处也拒绝——不按格式或名字猜归属', async () => {
     await withFixtureHost(async (host) => {
-      const forged = derivedSessionIdOf('s1', 'sub', 'x1');
+      const forged = derivedSessionIdOf('s1', 'zeta', 'x1');
       await plant(host, forged, settled('r-forged', 7));
 
       expect(
@@ -150,7 +150,7 @@ describe('执行记录入口：读派生会话须声明来处，宿主逐项核�
           await replay(host, {
             sessionId: forged,
             parentSessionId: 's1',
-            ownerPluginId: '@topos/plugin-subagent',
+            ownerPluginId: 'fixture.plugin.zeta',
           }),
         ),
       ).toBe('DERIVED_SESSION_REJECTED');
@@ -183,18 +183,19 @@ describe('派生会话的用量只归到有登记者的那几条', () => {
     await withFixtureHost(async (host) => {
       await plant(host, 's1', [
         ...settled('r1', 100).slice(0, 1),
+        // 作证型插件在父日志里留一条扩展事件，为它那条派生会话作证（U11）。
         {
-          type: 'subagent.report',
-          text: '完成',
-          subagentId: 'x1',
-          status: 'completed',
-          expert: 'e',
+          type: 'extension',
+          extType: 'plugin.p_Zml4dHVyZQ.attest',
+          payload: {},
+          modelProjection: { version: 1, kind: 'none' },
+          derivedSessionId: derivedSessionIdOf('s1', 'alpha', 'x1'),
         },
         ...settled('r1', 100).slice(1),
       ]);
       await plant(host, derivedSessionIdOf('s1', 'alpha', 'x1'), settled('ra', 10));
       await plant(host, derivedSessionIdOf('s1', 'beta', 'y1'), settled('rb', 20));
-      await plant(host, derivedSessionIdOf('s1', 'sub', 'z1'), settled('rz', 40));
+      await plant(host, derivedSessionIdOf('s1', 'zeta', 'z1'), settled('rz', 40));
 
       const response = await dispatchControl(host, {
         jsonrpc: '2.0',

@@ -42,7 +42,7 @@ function findRowAnchor(rowId: string): Element | null {
  * 卸载（`ProcessShell.tsx` 的 `{open ? content : null}`），但卡片自己的节点不卸载，
  * `PresentationCard` 在它的外层节点上留了一份 `data-dock-card-targets`（这张卡装着哪些
  * 条目锚点，JSON 数组；锚点由平台按 (owner, key) 生成，可能含逗号，故不用分隔串）。
- * `subagent` 的锚点直接挂在卡片自己的节点上，`TeamBoard` 干脆不折叠——都不需要这一档。
+ * 带活动摘要的整张卡把锚点挂在卡片自己的节点上，`TeamBoard` 干脆不折叠——都不需要这一档。
  */
 function targetsOf(card: Element): readonly string[] {
   try {

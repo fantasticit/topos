@@ -29,13 +29,13 @@ import {
 import { SUBAGENT_CONFIG_KEY } from '@topos/plugin-subagent';
 import { TEAM_CONFIG_KEY } from '@topos/plugin-team';
 
-import { pluginWiringOf } from '@/commands/runtime-plugin-wiring.js';
-import { captureCliPluginGeneration } from '@/commands/plugin-generation.js';
-import { openProcess, openWorkspace } from '@/commands/runtime.js';
-import { workspaceCatalogPromptProjection } from '@/commands/runtime-scopes.js';
+import { pluginWiringOf } from '@cli/commands/runtime-plugin-wiring.js';
+import { captureCliPluginGeneration } from '@cli/commands/plugin-generation.js';
+import { openProcess, openWorkspace } from '@cli/commands/runtime.js';
+import { workspaceCatalogPromptProjection } from '@cli/commands/runtime-scopes.js';
 
-import { makeHome } from '../fixtures/agent-home.js';
-import type { TempHome } from '../fixtures/agent-home.js';
+import { makeHome } from '@cli-test/fixtures/agent-home.js';
+import type { TempHome } from '@cli-test/fixtures/agent-home.js';
 
 const homes: TempHome[] = [];
 

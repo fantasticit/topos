@@ -23,6 +23,7 @@ import type {
 } from '@topos/core/observability';
 
 import { assertDerivedSessionClaim, type DerivedSessionClaim } from './derived-sessions.js';
+import { metricPanelsOf, type MetricPanel } from './stats-metrics.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import {
@@ -60,6 +61,8 @@ export interface StatsOverview {
    */
   readonly conversations: number;
   readonly stats: SessionStats;
+  /** 插件登记的排行卡（G5），按目录顺序；次数从 `stats.metrics` 配上。 */
+  readonly metrics: readonly MetricPanel[];
   /**
    * 这一趟没读出来的东西。**空数组才等于"这份统计是完整的"**；非空时上面那几个
    * 数字一律是**下界**，消费者必须说得出这件事。
@@ -113,7 +116,13 @@ export async function statsOverview(
       stats = mergeStats(stats, foldStats(records, options));
     }
   }
-  return { workspaces: groups.length, conversations, stats, unreadable };
+  return {
+    workspaces: groups.length,
+    conversations,
+    stats,
+    metrics: metricPanelsOf(host, stats),
+    unreadable,
+  };
 }
 
 /** 一次「去哪个工作区找哪条会话」。`workspaceId` 缺省即当前选中的那个。 */

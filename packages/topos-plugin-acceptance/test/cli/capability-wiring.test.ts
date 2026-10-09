@@ -305,7 +305,7 @@ describe('每块都关得掉', () => {
   it('关掉子代理，只有子代理消失', async () => {
     const temp = home();
 
-    const { model, env } = await runOnce(temp, { [ENV_KEYS.subagent]: '0' });
+    const { model, env } = await runOnce(temp, { TOPOS_SUBAGENT: '0' });
 
     expect(toolNames(model)).not.toContain('subagent_start');
     expect(toolNames(model)).toContain('work_create');

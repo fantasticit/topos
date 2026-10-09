@@ -44,7 +44,6 @@
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {
-    "@topos/plugin-subagent": "workspace:*",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",

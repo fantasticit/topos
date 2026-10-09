@@ -70,7 +70,7 @@ describe('实时卡', () => {
     const card = liveCardOf({ ...RUNNING, status: 'failed', reason: '超出预算' });
 
     expect(card.blocks).toEqual([
-      { kind: 'text', text: '超出预算', format: 'plain' },
+      { kind: 'text', text: '超出预算', format: 'callout' },
       { kind: 'text', text: '调研竞品定价', format: 'markdown' },
       {
         kind: 'derived-session',

@@ -58,7 +58,7 @@ describe('专家身份', () => {
    * **散文**（全仓没有一行代码从它里面切称呼，也不许有），这张表降级成**镜像**，
    * 由这条用例逐字咬住。
    *
-   * 为什么镜像还留着：这个模块跑在 webview 里，`subagent.started` 只发得出专家标识，
+   * 为什么镜像还留着：这个模块跑在 webview 里，帧上只带得出专家标识（身份章种子），
    * 它读不到资产 JSON。删掉这张表的代价是转录里显示 `fact-checker`。
    * **镜像与抄件的差别就是有没有这条用例**——漂了当场红，而不是等谁哪天看见。
    */
@@ -201,18 +201,6 @@ describe('工具身份', () => {
 });
 
 describe('行身份', () => {
-  it('子代理行的名字与色调跟着专家走，不跟着工具走', () => {
-    const identity = processIdentityOf({ kind: 'subagent', name: 'researcher' });
-    expect(identity.label).toBe(expertIdentityOf('researcher').label);
-    expect(identity.tone).toBe(expertIdentityOf('researcher').tone);
-  });
-
-  it('没拿到专家名的子代理行仍有身份，标题留给调用方回退', () => {
-    const identity = processIdentityOf({ kind: 'subagent' });
-    expect(identity.label).toBe('');
-    expect(AGENT_TONES).toContain(identity.tone);
-  });
-
   it('工具行走工具身份，思考有自己的一档', () => {
     expect(processIdentityOf({ kind: 'tool', name: 'Bash' })).toEqual(toolIdentityOf('Bash'));
     expect(processIdentityOf({ kind: 'think' }).tone).not.toBe(toolIdentityOf('Bash').tone);
@@ -232,9 +220,9 @@ describe('状态色调', () => {
     expect(noticeToneOf(undefined)).toBe('slate');
   });
 
-  it('「谁在干」四类各占一档，认不出的走中性', () => {
-    const tones = ['job', 'subagent', 'member', 'user'].map((who) => assigneeToneOf(who));
-    expect(new Set(tones).size).toBe(4);
+  it('「谁在干」三类各占一档，认不出的走中性', () => {
+    const tones = ['job', 'member', 'user'].map((who) => assigneeToneOf(who));
+    expect(new Set(tones).size).toBe(3);
     expect(assigneeToneOf('auditor')).toBe('slate');
     expect(assigneeToneOf(undefined)).toBe('slate');
   });

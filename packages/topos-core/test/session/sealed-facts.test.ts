@@ -64,7 +64,10 @@ describe('扩展事件的封存事实（作证 U11 / 计量 G5）', () => {
     ];
     for (const metric of bad) {
       expect(
-        sealedFactProblemOf(extension({ metric: metric as ExtensionEvent['metric'] }), 's'),
+        sealedFactProblemOf(
+          extension({ metric: metric as NonNullable<ExtensionEvent['metric']> }),
+          's',
+        ),
       ).toBeDefined();
     }
   });

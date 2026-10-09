@@ -166,7 +166,6 @@ export interface SegmentScan {
   readonly orphanResults: readonly OrphanToolResult[];
   /**
    * 段内作证过的派生会话（U11）：扩展事件的 `derivedSessionId`，按完整会话标识记。
-   * 过渡期另收旧原生报告事件的本地标识（C5 迁完即删）。
    */
   readonly attested: ReadonlySet<string>;
 }
@@ -205,7 +204,7 @@ function callsIn(record: SessionRecords[number]): readonly ScannedToolCall[] {
   }));
 }
 
-/** 扫一段：数轮次、配对工具调用与结果、收集报告过的子代理标识。 */
+/** 扫一段：数轮次、配对工具调用与结果、收集作证过的派生会话。 */
 export function scanSegment(records: SessionRecords, segment: Segment): SegmentScan {
   const calls: ScannedToolCall[] = [];
   const byCallId = new Map<string, number>();
@@ -242,8 +241,6 @@ export function scanSegment(records: SessionRecords, segment: Segment): SegmentS
       }
     } else if (event.type === 'extension' && event.derivedSessionId !== undefined) {
       attested.add(event.derivedSessionId);
-    } else if (event.type === 'subagent.report') {
-      attested.add(event.subagentId);
     }
   }
   return { turns, toolCalls: calls, orphanResults, attested };

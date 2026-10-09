@@ -15,7 +15,12 @@
 import { openSessionLog } from '@topos/core';
 import type { SessionEvent } from '@topos/core';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
-import { childSessionIdOf, SUBAGENT_PLUGIN_ID } from '@topos/plugin-subagent';
+import {
+  childSessionIdOf,
+  renderSubagentReport,
+  SUBAGENT_PLUGIN_ID,
+  subagentReportEvent,
+} from '@topos/plugin-subagent';
 import { memberSessionIdOf } from '@topos/plugin-team';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -111,11 +116,24 @@ const PARENT = 's1';
 const CHILD = childSessionIdOf(PARENT, 'sa-9');
 const MEMBER = memberSessionIdOf(PARENT, '撰稿', 'k1');
 
+/** 子代理插件落进父日志的那条报告事件（真实生产者，内联封存作证 `derivedSessionId`）。 */
+function reportOf(parentSessionId: string, subagentId: string): SessionEvent {
+  return subagentReportEvent({
+    payload: {
+      text: renderSubagentReport({ id: subagentId, status: 'completed', summary: '完成' }),
+      subagentId,
+      status: 'completed',
+      expert: 'e',
+    },
+    childSessionId: childSessionIdOf(parentSessionId, subagentId),
+  });
+}
+
 /** 父会话里那一次运行派出一个子代理（作证）并让一位成员干了一项。 */
 async function plantFamily(host: ToposHost): Promise<void> {
   await plant(host, PARENT, [
     ...okRun('r1', 100).slice(0, 2),
-    { type: 'subagent.report', text: '完成', subagentId: 'sa-9', status: 'completed', expert: 'e' },
+    reportOf(PARENT, 'sa-9'),
     ...okRun('r1', 100).slice(2),
   ]);
   await plant(host, CHILD, okRun('r1-sub-sa-9', 7));
@@ -224,6 +242,56 @@ describe('真实目录下的派生会话', () => {
           [CHILD, 'sa-9', 'attested'],
           [MEMBER, null, 'caller'],
         ].sort(),
+      });
+    });
+  });
+});
+
+describe('真实目录下的派生会话：递归汇总', () => {
+  /**
+   * 子代理自己又派了一个、成员也派了一个：孙子辈挂在各自的父亲底下，不平铺成父会话的孩子——
+   * 平铺会让它被汇总两次。成员那一支父日志里没有作证（按调用方担保），子代理那一支按作证精确归属。
+   * （此前在 Host 的 observability 用例里，硬切 C5 后它依赖真实插件的记号登记，搬来这里。）
+   */
+  it('自己烧的与含派出去的分开给，孙子辈只算一次', async () => {
+    await withHost(full, async (host) => {
+      const child = childSessionIdOf(PARENT, 'a1');
+      const grandchild = childSessionIdOf(child, 'a2');
+      const member = memberSessionIdOf(PARENT, 'writer', 'k1');
+      const memberChild = childSessionIdOf(member, 'a3');
+      await plant(host, PARENT, [
+        ...okRun('r1', 100).slice(0, 2),
+        reportOf(PARENT, 'a1'),
+        ...okRun('r1', 100).slice(2),
+      ]);
+      await plant(host, child, [
+        ...okRun('r2', 200).slice(0, 2),
+        reportOf(child, 'a2'),
+        ...okRun('r2', 200).slice(2),
+      ]);
+      await plant(host, grandchild, okRun('r3', 400));
+      await plant(host, member, okRun('r4', 800));
+      await plant(host, memberChild, okRun('r5', 1_600));
+
+      const detail = resultOf<RunDetail>(
+        await call(host, 'run.inspect', { sessionId: PARENT, runId: 'r1' }),
+      );
+
+      expect({
+        own: detail.ownTokens?.inputTokens,
+        total: detail.totalTokens?.inputTokens,
+        children: detail.children.map((one) => [one.sessionId, one.attribution]).sort(),
+        grandchildren: detail.children
+          .flatMap((one) => one.children.map((g) => g.sessionId))
+          .sort(),
+      }).toEqual({
+        own: 100,
+        total: 3_100,
+        children: [
+          [child, 'attested'],
+          [member, 'caller'],
+        ].sort(),
+        grandchildren: [grandchild, memberChild].sort(),
       });
     });
   });

@@ -14,7 +14,6 @@ import {
 } from '@/protocol/events';
 import type { AgentEvent, AgentEventType, RunStatus, Usage } from '@/protocol/events';
 import type { MemberEvent } from '@/protocol/member';
-import type { SubagentEvent } from '@/protocol/subagent';
 
 describe('protocol/events 事件面', () => {
   it('覆盖运行、消息、工具、通知与错误五类事件', () => {
@@ -30,10 +29,6 @@ describe('protocol/events 事件面', () => {
       // 工具执行进度（次版本 3）：长命令不再是一整段静默。
       'tool.progress',
       'tool.finished',
-      // 子代理的三类事件（次版本 9）：开始 / 状态变更 / 报告，层级由 parentId 表达。
-      'subagent.started',
-      'subagent.status',
-      'subagent.report',
       // 团队成员的三类事件（次版本 12）：成员跑起来了就必须在界面上存在，
       // 定位靠「成员名 + 工作项标识」——它们本身就是这次执行的键。
       'member.started',
@@ -133,39 +128,34 @@ function assertNever(value: never): never {
 }
 
 /**
- * 「起了一个 agent」那两组（子代理、成员）单独一支。
+ * 「起了一个 agent」那一组（成员）单独一支。
  *
  * 抽出去**不是为了好看**：主 switch 的分支数只会随协议增补继续涨，而次版本 12
  * 加进来的三个成员事件当场把它顶穿了圈复杂度上限。**正确反应不是关掉那条规则、
- * 也不是把几支合并成一句糊弄过去的摘要**，而是按"这两组是同一类东西"把它们
+ * 也不是把几支合并成一句糊弄过去的摘要**，而是按"这一组是同一类东西"把它
  * 拆成自己的穷尽判定——两半各留一个 `assertNever`，将来哪一半多出一个类型，
  * 仍然是编译期立刻红，一处都没放松。
  */
-type CrewEvent = SubagentEvent | MemberEvent;
+type CrewEvent = MemberEvent;
 
 /**
  * 判据是判别值的前缀。它是一个**未经编译器验证**的断言，但没有放松任何东西：
- * 将来 `member.*` / `subagent.*` 下多出一个类型，若它进了对应的联合，
+ * 将来 `member.*` 下多出一个类型，若它进了对应的联合，
  * `summarizeCrew` 的 `assertNever` 就不再是 `never`；若它没进，
  * `summarizeRest` 那一半会红。两条路都通向编译错误。
  */
-const isCrewEvent = (event: AgentEvent): event is CrewEvent =>
-  event.type.startsWith('subagent.') || event.type.startsWith('member.');
+const isCrewEvent = (event: AgentEvent): event is CrewEvent => event.type.startsWith('member.');
 
 function summarizeCrew(event: CrewEvent): string {
   switch (event.type) {
-    case 'subagent.started':
-      return `subagent.started:${event.expert}`;
     // 成员的摘要报的是**成员名**而不是专家名：同一个专家可以出现在两个位置上，
-    // 报专家就分不清是哪个成员在干——这正是成员事件比子代理多带一个字段的理由。
+    // 报专家就分不清是哪个成员在干。
     case 'member.started':
       return `member.started:${event.member}`;
     // 进度只答"此刻在做什么"，没有状态可报。
     case 'member.progress':
       return `member.progress:${event.member}`;
-    // 四者都带终态，同一句摘要够用。
-    case 'subagent.status':
-    case 'subagent.report':
+    // 两者都带终态，同一句摘要够用。
     case 'member.status':
     case 'member.report':
       return `${event.type}:${event.status}`;
@@ -227,9 +217,6 @@ function summarizeStale(event: EventWithNewKind): string {
     case 'tool.started':
     case 'tool.progress':
     case 'tool.finished':
-    case 'subagent.started':
-    case 'subagent.status':
-    case 'subagent.report':
     case 'notice':
     case 'error':
     case UNKNOWN_EVENT_TYPE:
@@ -272,10 +259,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       { type: 'tool.pending', callId: 'c1', name: 'Write', bytes: 4096 },
       { type: 'tool.progress', callId: 'c1', text: '› 12 passed' },
       { type: 'tool.finished', callId: 'c1', kind: 'exec', name: 'shell', status: 'ok' },
-      // 根子代理不带 parentId，子代理带——层级就在帧里，界面不必反推。
-      { type: 'subagent.started', id: 'sa-1', expert: 'researcher', mode: 'one-shot', task: 't' },
-      { type: 'subagent.status', id: 'sa-2', parentId: 'sa-1', status: 'running' },
-      { type: 'subagent.report', id: 'sa-2', parentId: 'sa-1', status: 'completed', summary: 's' },
       // 成员不带父标识，带的是它认领的那一项——层级长在工作项树上，帧里不放第二份。
       { type: 'member.started', member: '排版', workItemId: 'w-2', expert: 'writer', task: 't' },
       { type: 'member.status', member: '排版', workItemId: 'w-2', status: 'running' },
@@ -301,9 +284,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.pending:Write',
       'tool.progress:c1',
       'tool.finished:ok',
-      'subagent.started:researcher',
-      'subagent.status:running',
-      'subagent.report:completed',
       'member.started:排版',
       'member.status:running',
       'member.report:completed',
@@ -331,9 +311,6 @@ describe('protocol/events 未知事件逃生舱', () => {
       'tool.pending': '工具入参生成中',
       'tool.progress': '工具进度',
       'tool.finished': '工具结束',
-      'subagent.started': '子代理开始',
-      'subagent.status': '子代理状态变更',
-      'subagent.report': '子代理报告',
       'member.started': '成员开始',
       'member.status': '成员状态变更',
       'member.report': '成员报告',

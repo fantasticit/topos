@@ -5,7 +5,7 @@
  * D-W1）。而 `<ws>/experts/*.json` 是用户自己写的、还会跟着工作区跨机器同步——
  * 让配置里的名字跟着平台走，等于要求用户为每个平台各写一份，而两份必然漂移。
  *
- * 实测撞到的形态：Windows 上 `subagent_start researcher` 报
+ * 实测撞到的形态：Windows 上按名派出 `researcher` 报
  * 「专家 researcher 声明了未注册的工具：Bash」，于是那个专家、用它的团队、
  * 以及流程模板里的 `[专家:researcher]` 一起断。
  *

@@ -268,7 +268,7 @@ async function recordPrompt(
      * **核心闭集只剩 `workspaceRoot` 一个了。**
      *
      * 可复用指令清单随对应能力走了，团章那三样随
-     * `@topos/plugin-team`，专家清单随 `@topos/plugin-subagent`——闭集的判据是
+     * `@topos/plugin-team`，专家清单随派生执行的那个插件——闭集的判据是
      * "core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走，
      * 否则核心那份兜底值会**压掉**插件递进来的真值（那一节照常渲染、事实被掏空）。
      *

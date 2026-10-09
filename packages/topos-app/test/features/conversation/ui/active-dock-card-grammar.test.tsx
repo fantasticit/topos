@@ -1,9 +1,10 @@
 /**
- * **三类共用同一套卡片语法。**
+ * **各来源共用同一套卡片语法。**
  *
- * 面板此前是一个扁平模板：图标、标题、徽章、状态词挤在同一行，三类套同一份。这一轮
- * 改成一条条目一张卡，三类填的是**同一组格子、位置恒定**——「扫一眼就知道去哪儿找
- * 状态」是这次的验收判据之一，而那句话只有在三类的槽位顺序一致时才成立。
+ * 面板此前是一个扁平模板：图标、标题、徽章、状态词挤在同一行，各类套同一份。这一轮
+ * 改成一条条目一张卡，各来源（只喂面板的活动行、带活动摘要的转录卡、过渡期的成员行）填的是
+ * **同一组格子、位置恒定**——「扫一眼就知道去哪儿找状态」是这次的验收判据之一，而那句话
+ * 只有在各张卡的槽位顺序一致时才成立。
  *
  * 判据一律落在 `data-*` 与**结构顺序**上，不断言文案、不断言样式（CLAUDE.md；
  * `topos/no-presentation-assertion` 机检着这条）。措辞改动靠人读，不靠断言。
@@ -18,7 +19,14 @@ import { type GuiRow } from '@/features/conversation/model/transcript/transcript
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { taskToneOf } from '@/shared/lib/agent-identity.js';
 
-import { activityRows, fixtureAnchorOf } from '../../../fixtures/plugin-activity.js';
+import { pluginEventType } from '@topos/plugin-contract';
+
+import {
+  activityRows,
+  fixtureAnchorOf,
+  pluginFrameOf,
+  rowsOfFrames,
+} from '../../../fixtures/plugin-activity.js';
 
 const WIDE_VIEWPORT = 1600;
 
@@ -58,14 +66,15 @@ function cardsOf(): readonly Element[] {
 
 const threeKinds: readonly GuiRow[] = [
   ...activityRows([{ key: 'a', status: 'blocked', detail: '需先完成一项前置' }]),
-  {
-    id: 'subagent-s1',
-    kind: 'subagent',
-    seq: 20,
-    frozen: false,
-    name: 'researcher',
-    status: 'running',
-  },
+  // 转录里那种带活动摘要与身份章种子的插件卡：面板里同样是一条通用行。
+  ...rowsOfFrames([
+    pluginFrameOf(20, pluginEventType('@fixture/plugin-example', 'card'), {
+      title: '合成条目',
+      key: 'seeded',
+      avatar: { seed: 'researcher' },
+      activity: { kindLabel: '合成条目', status: 'running' },
+    }),
+  ]),
   {
     id: 'member::侦查手::m1',
     kind: 'member',
@@ -77,24 +86,23 @@ const threeKinds: readonly GuiRow[] = [
   },
 ];
 
-const subagentRow = threeKinds[1] as GuiRow;
 const memberRow = threeKinds[2] as GuiRow;
 
-describe('活动面板：通用行与过渡期两类共用一套卡片语法', () => {
-  it('三类各占一张卡，卡上标着自己是哪一类', () => {
+describe('活动面板：通用行（含带身份章的转录卡）与过渡期成员共用一套卡片语法', () => {
+  it('三条各占一张卡，卡上标着自己是哪一类', () => {
     render(<ActiveDock rows={threeKinds} />);
     expect(cardsOf().map((card) => card.getAttribute('data-dock-kind'))).toEqual([
       'activity',
-      'subagent',
+      'activity',
       'member',
     ]);
   });
 
   /**
-   * **主断言。** 三类的槽位顺序必须逐字相同——身份章、主标题、类别、状态。任何一类把状态
+   * **主断言。** 三张卡的槽位顺序必须逐字相同——身份章、主标题、类别、状态。任何一类把状态
    * 挪到别处、或漏掉类别那一格，这里当场红。
    */
-  it('三类的槽位顺序完全一致，状态恒在同一处', () => {
+  it('三张卡的槽位顺序完全一致，状态恒在同一处', () => {
     render(<ActiveDock rows={threeKinds} />);
     const orders = cardsOf().map(slotOrderOf);
     expect(orders).toHaveLength(3);
@@ -135,7 +143,7 @@ describe('活动面板：通用行与过渡期两类共用一套卡片语法', (
   });
 });
 
-describe('活动面板：过渡期两类的类别与执行者不说两遍同一句话', () => {
+describe('活动面板：过渡期成员的类别与执行者不说两遍同一句话', () => {
   /**
    * 成员行的执行者恒为「团队成员」，与它的类别词逐字相同。同一张卡上把同一件事说两遍，
    * 读者会去找那个并不存在的差别。**对拍两处渲染出的文本，不断言那个词本身。**
@@ -156,13 +164,6 @@ describe('活动面板：过渡期两类的类别与执行者不说两遍同一�
     expect(kind).not.toBe('');
     expect(badge).not.toBe('');
     expect(badge).not.toBe(kind);
-  });
-
-  it('子代理那一档同样只留一格', () => {
-    render(<ActiveDock rows={[{ ...subagentRow, assignee: 'topos.subagent' }]} />);
-    const card = cardsOf()[0] as Element;
-    expect(card.getAttribute('data-dock-kind')).toBe('subagent');
-    expect(card.querySelector('[data-dock-row-badge]')).toBeNull();
   });
 
   it('通用行没有执行者那一格——描述符里本来就没有这个字段', () => {
@@ -189,7 +190,7 @@ describe('活动面板：抬头与无障碍名', () => {
 
   /** 没有可数的进度时进度那一格不摆，但抬头照样在——那一格答的不是进度。 */
   it('没有进度可报时抬头仍然在', () => {
-    render(<ActiveDock rows={[subagentRow, memberRow]} />);
+    render(<ActiveDock rows={[memberRow]} />);
     expect(document.querySelector('[data-dock-progress]')).toBeNull();
     expect(document.querySelector('[data-dock-heading]')).not.toBeNull();
   });

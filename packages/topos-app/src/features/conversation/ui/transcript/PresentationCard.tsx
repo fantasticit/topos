@@ -1,4 +1,5 @@
 import { Tag } from 'antd';
+import type { ReactNode } from 'react';
 import { CircleNotch } from '@phosphor-icons/react';
 
 import {
@@ -6,13 +7,17 @@ import {
   hasUnsettledMark,
   type ItemsContext,
 } from '@/features/conversation/ui/transcript/PresentationItems.js';
+import { DerivedSessionLogEntry } from '@/features/conversation/ui/transcript/DerivedSessionLogView.js';
 import { ProcessShell } from '@/features/conversation/ui/transcript/ProcessShell.js';
 import processStyles from '@/features/conversation/ui/transcript/process-card.module.css';
+import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
 import type {
   Presentation,
   PresentationBlock,
   PresentationChip,
+  PresentationDerivedSession,
 } from '@/shared/lib/presentation.js';
+import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import { AgentIcon } from '@/shared/ui/AgentIcon.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import styles from '@/shared/ui/presentation.module.css';
@@ -44,10 +49,25 @@ export interface PresentationCardSituation {
   readonly anchorOf?: ((key: string) => string) | undefined;
   /** 整张卡自己的锚点（活动面板里带活动摘要的转录卡，点那一行滚到这张卡）。 */
   readonly cardAnchor?: string | undefined;
+  /** 卡片所属插件（完整标识）：执行记录入口读派生会话时向宿主声明它。缺席即不摆那个入口。 */
+  readonly ownerPluginId?: string | undefined;
 }
 
-/** 卡头那枚图标。`circle-notch` 是「还在跑」，随运动偏好旋转；插件停用后停转。 */
+/**
+ * 卡头那枚图标。带身份章种子（U7 `avatar.seed`）时由平台从种子算头像与图标——与活动面板同一套
+ * 身份算法，种子是不透明串、平台不认 Agent 名；`circle-notch` 是「还在跑」，随运动偏好旋转；
+ * 插件停用后停转。
+ */
 function CardIcon(props: { view: Presentation; stalled: boolean }) {
+  if (props.view.avatarSeed !== undefined) {
+    return (
+      <AgentAvatar
+        fill
+        agent={props.view.avatarSeed}
+        icon={expertIdentityOf(props.view.avatarSeed).icon}
+      />
+    );
+  }
   if (props.view.icon === 'circle-notch') {
     return (
       <CircleNotch
@@ -87,31 +107,42 @@ export function PresentationCard(props: { view: Presentation } & PresentationCar
   const unsettled = view.blocks.some(
     (block) => block.kind === 'items' && hasUnsettledMark(block.items),
   );
+  // 执行记录入口不进折叠区（收起时也在），也不算「有东西可展开」。
+  const logs = view.blocks.filter(
+    (block): block is PresentationDerivedSession => block.kind === 'derived-session',
+  );
+  const body = view.blocks.filter((block) => block.kind !== 'derived-session');
+  const pinned = pinnedLogsOf(logs, props.ownerPluginId);
   return (
     <ProcessShell
       /*
        * 缺省仍让有正文的插件直接展示；需要渐进披露的生产者可以显式要求初始收起。
        * 展开控制继续由 `ProcessShell` 提供统一的按钮语义、键盘操作与焦点样式。
        */
-      defaultOpen={view.initiallyExpanded ?? view.blocks.length > 0}
-      expandable={view.blocks.length > 0}
+      defaultOpen={view.initiallyExpanded ?? body.length > 0}
+      expandable={body.length > 0}
       title={view.title}
       icon={<CardIcon view={view} stalled={stalled} />}
       {...(view.tag === undefined ? {} : { tag: view.tag })}
       {...(view.summary === undefined ? {} : { summary: view.summary })}
       {...(view.state === undefined ? {} : { state: view.state })}
+      {...(pinned === undefined ? {} : { pinned })}
       attrs={{
         'data-row': 'view',
-        'data-tone': view.tone,
+        // 状态字的色调随活动摘要的闭集状态走（与过程卡同一套规则）；插件不能指定颜色。
+        'data-status': view.activity?.status,
+        // 身份章种子在时色调随身份走（与头像同一套算法），否则取描述符的色调。
+        'data-tone':
+          view.avatarSeed === undefined ? view.tone : expertIdentityOf(view.avatarSeed).tone,
         // 降级后落到哪一枚必须看得见：不然"降级了"和"崩了"在外面长得一样。
         'data-presentation-icon': view.icon,
-        'data-presentation-blocks': String(view.blocks.length),
+        'data-presentation-blocks': String(body.length),
         ...(targets === undefined ? {} : { 'data-dock-card-targets': targets }),
         ...(props.cardAnchor === undefined ? {} : { 'data-dock-target': props.cardAnchor }),
       }}
     >
       <div className={styles.blocks}>
-        {view.blocks.map((block, index) => (
+        {body.map((block, index) => (
           <Block key={`${block.kind}-${String(index)}`} block={block} context={context} />
         ))}
         {stalled && unsettled ? (
@@ -122,6 +153,19 @@ export function PresentationCard(props: { view: Presentation } & PresentationCar
       </div>
     </ProcessShell>
   );
+}
+
+/** 折叠区外那几个执行记录入口；不知道卡片归哪个插件时一个都不摆（宿主核对要它）。 */
+function pinnedLogsOf(
+  logs: readonly PresentationDerivedSession[],
+  ownerPluginId: string | undefined,
+): ReactNode | undefined {
+  if (logs.length === 0 || ownerPluginId === undefined) {
+    return undefined;
+  }
+  return logs.map((block) => (
+    <DerivedSessionLogEntry key={block.sessionId} block={block} ownerPluginId={ownerPluginId} />
+  ));
 }
 
 function Block(props: { block: PresentationBlock; context: ItemsContext }) {
@@ -150,7 +194,10 @@ function Block(props: { block: PresentationBlock; context: ItemsContext }) {
       </div>
     );
   }
-  return <ItemsBlock items={block.items} context={props.context} />;
+  if (block.kind === 'items') {
+    return <ItemsBlock items={block.items} context={props.context} />;
+  }
+  return null;
 }
 
 /**
@@ -160,7 +207,20 @@ function Block(props: { block: PresentationBlock; context: ItemsContext }) {
  * 时，它和模型说的话在视觉上没有分界。markdown 那一档走 app 自己那份渲染器
  * （不开原始 HTML），与模型正文同一条路，不新增一个渲染入口。
  */
-function TextBlock(props: { text: string; format: 'markdown' | 'plain' | 'prose' }) {
+function TextBlock(props: { text: string; format: 'markdown' | 'plain' | 'prose' | 'callout' }) {
+  if (props.format === 'callout') {
+    // 一句必须被读到的说明：与过程卡的收场原因同一块样式（底 + 竖线，失败时换失败色）。
+    return (
+      <div
+        className={processStyles.detailBody}
+        data-presentation-block="text"
+        data-process-detail="reason"
+        data-selectable
+      >
+        {props.text}
+      </div>
+    );
+  }
   if (props.format === 'markdown') {
     return (
       // 桌面壳整页禁选，这里是模型写出来的正文，得让用户抄得走。

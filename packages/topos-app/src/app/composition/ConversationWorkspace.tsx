@@ -16,7 +16,7 @@ import {
 import { useBackgroundProcesses } from '@/features/conversation/application/index.js';
 import type {
   ConversationService,
-  SubagentLogPort,
+  DerivedSessionLogPort,
   TeamBoardData,
 } from '@/features/conversation/model/index.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
@@ -40,7 +40,10 @@ import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
 import type { DockPluginInfo } from '@/features/conversation/index.js';
-import { PluginPresenceProvider } from '@/features/conversation/index.js';
+import {
+  DerivedSessionLogProvider,
+  PluginPresenceProvider,
+} from '@/features/conversation/index.js';
 
 const NO_OWNERS: ReadonlySet<string> = new Set();
 
@@ -78,7 +81,8 @@ export interface ConversationWorkspaceProps {
    * 不是一个点了没反应的按钮（`preview.seam` 那条样板）。
    */
   conversationService?: ConversationService | undefined;
-  subagentLog?: SubagentLogPort | undefined;
+  /** 卡片上执行记录入口的回读端口（U11）。没连上后台服务、或没有当前会话时不给。 */
+  derivedSessionLog?: DerivedSessionLogPort | undefined;
   workTree?: readonly WorkItemView[] | undefined;
   summon?: SummonPort | undefined;
   actions?: HostActions | undefined;
@@ -328,38 +332,37 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                     >
                       <ThumbnailSourceProvider source={props.onThumbnail}>
                         <PluginPresenceProvider disabledOwners={disabledOwnersOf(props)}>
-                          <TranscriptPane
-                            key={props.current?.sessionId ?? 'empty-transcript'}
-                            transcript={props.transcript}
-                            {...(props.historicalDurations === undefined
-                              ? {}
-                              : { historicalDurations: props.historicalDurations })}
-                            {...(props.historicalFinishedAts === undefined
-                              ? {}
-                              : { historicalFinishedAts: props.historicalFinishedAts })}
-                            {...(props.historicalRunIds === undefined
-                              ? {}
-                              : { historicalRunIds: props.historicalRunIds })}
-                            session={props.current}
-                            externalTurnActions={props.externalTurnActions}
-                            externalExecution={props.externalExecution}
-                            library={props.library}
-                            libraryOmitted={props.libraryOmitted}
-                            board={props.board}
-                            scrollPaneRef={view.setPane}
-                            onOpenLibrary={openLibrary}
-                            onOpenFile={openTranscriptArtifact}
-                            {...(visiblePreview === null
-                              ? {}
-                              : { sidePreviewId: visiblePreview.id })}
-                            onCloseSidePreview={closeTranscriptPreview}
-                            {...(props.onRetrieve === undefined
-                              ? {}
-                              : { onRetrieve: props.onRetrieve })}
-                            {...(props.subagentLog === undefined
-                              ? {}
-                              : { subagentLog: props.subagentLog })}
-                          />
+                          <DerivedSessionLogProvider port={props.derivedSessionLog}>
+                            <TranscriptPane
+                              key={props.current?.sessionId ?? 'empty-transcript'}
+                              transcript={props.transcript}
+                              {...(props.historicalDurations === undefined
+                                ? {}
+                                : { historicalDurations: props.historicalDurations })}
+                              {...(props.historicalFinishedAts === undefined
+                                ? {}
+                                : { historicalFinishedAts: props.historicalFinishedAts })}
+                              {...(props.historicalRunIds === undefined
+                                ? {}
+                                : { historicalRunIds: props.historicalRunIds })}
+                              session={props.current}
+                              externalTurnActions={props.externalTurnActions}
+                              externalExecution={props.externalExecution}
+                              library={props.library}
+                              libraryOmitted={props.libraryOmitted}
+                              board={props.board}
+                              scrollPaneRef={view.setPane}
+                              onOpenLibrary={openLibrary}
+                              onOpenFile={openTranscriptArtifact}
+                              {...(visiblePreview === null
+                                ? {}
+                                : { sidePreviewId: visiblePreview.id })}
+                              onCloseSidePreview={closeTranscriptPreview}
+                              {...(props.onRetrieve === undefined
+                                ? {}
+                                : { onRetrieve: props.onRetrieve })}
+                            />
+                          </DerivedSessionLogProvider>
                         </PluginPresenceProvider>
                       </ThumbnailSourceProvider>
                     </ConversationOverlays>

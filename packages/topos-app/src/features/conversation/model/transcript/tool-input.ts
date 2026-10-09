@@ -12,10 +12,14 @@
  *  - **有上限。** 入参可以是几万字符的文件正文（`Write` 的 `content`），
  *    整段塞进标题栏或折叠区都会把界面顶垮。
  *
- * 第三条是后来实测逼出来的：**入参里的标识是写给模型看的**。`subagent_wait` 传的是一串
- * uuid，原样摆进标题栏，用户读到的那一行里没有一个字是给他的。名字在转录里（子代理有
- * 专家名），摘要按标识回查即可；**查不到就退回标识**，仍然是"认不出的不硬造"。插件工具的
- * 摘要一律由 owner 在 manifest 里声明规格（G2 U4），不在这张表里。
+ * 第三条是后来实测逼出来的：**入参里的标识是写给模型看的**。一串 uuid 原样摆进标题栏，
+ * 用户读到的那一行里没有一个字是给他的；摘要按标识回查即可，**查不到就退回标识**，仍然是
+ * "认不出的不硬造"。插件工具的摘要一律由 owner 在 manifest 里声明规格（G2 U4），不在这张表里。
+ *
+ * **过渡（硬切 C5 遗留，待裁决）**：派出 / 等待那两件工具的摘要还留在这张表里。它们要「专家标识
+ * → 称呼」的值翻译与「入参标识 → 同 owner 键控卡」的回查，两样都超出 U4 的声明式规格（与 C4 记下
+ * 的同一缺口）；删掉会让等待中的工具卡丢掉摘要，属可见变化，须先有平台原语或 UX 裁决。回查已改成
+ * 按键找同键插件卡的身份章种子，不再认任何插件的行形状。
  */
 import { toolSubjectOf, toolSubjectSpecOf, type ToolSummarySpec } from '@topos/core/protocol';
 
@@ -28,8 +32,7 @@ import { expertIdentityOf } from '../../../../shared/lib/agent-identity.js';
  * 可能先于建出那一行到达。
  */
 export interface ToolNameLookup {
-  /** 工作项标识 → 标题。 */
-  /** 子代理标识 → 专家名。 */
+  /** 入参里的执行标识 → 同键插件卡的身份章种子（专家名）。 */
   readonly expertName?: ((id: string) => string | undefined) | undefined;
 }
 
@@ -160,7 +163,7 @@ export function toolSummaryOf(
 /**
  * 折叠区里的入参正文。
  *
- * **没有输出的工具靠它才有得可展开**：`subagent_start` 这类从头到尾
+ * **没有输出的工具靠它才有得可展开**：派发类工具从头到尾
  * 一个字的输出都没有，此前点开是空的。
  */
 export function toolArgsTextOf(input: unknown): string {

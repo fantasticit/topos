@@ -668,7 +668,7 @@ describe('符号降级', () => {
  * 或"永远不挪"都能蒙混过去。
  */
 describe('多行正文的提示', () => {
-  const CODE = 'subagent.report';
+  const CODE = 'fixture.note';
 
   function note(text: string): ViewEvent {
     return { kind: 'note', level: 'info', text, code: CODE };

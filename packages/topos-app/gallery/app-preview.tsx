@@ -29,6 +29,7 @@ import { withInspectorSections } from './inspector-section-preview.js';
 import {
   PREVIEW_CONVERSATION_ITEMS,
   PREVIEW_TEAM_ITEMS,
+  previewAgentEvent,
   previewCardEvent,
 } from './plugin-cards.js';
 
@@ -82,12 +83,17 @@ function transcript(): TranscriptState {
       text: '```ts\nexport const A = 1;\n```',
     }),
     frame(5, { type: 'tool.finished', callId: 'c1', name: 'Read' }),
-    frame(6, {
-      type: 'subagent.started',
-      id: 'sa1',
-      expert: 'researcher',
-      task: '查清 antd 6 的 Alert 认哪个属性',
-    }),
+    frame(
+      6,
+      previewAgentEvent({
+        key: 'sa1',
+        title: '课题研究员',
+        seed: 'researcher',
+        summary: '查清 antd 6 的 Alert 认哪个属性',
+        status: 'running',
+        statusLabel: '运行中',
+      }),
+    ),
     frame(7, previewCardEvent('run:preview', PREVIEW_CONVERSATION_ITEMS)),
     frame(8, { type: 'message.delta', text: '\n\n结论在上面那张表里。', channel: 'answer' }),
     /*
@@ -358,7 +364,12 @@ const CAPABILITIES: readonly CapabilityRow[] = [
     enabled: true,
     selfEnabled: true,
   },
-  { id: 'subagent', packageName: '@topos/plugin-subagent', enabled: true, selfEnabled: true },
+  {
+    id: 'fixture-delegate',
+    packageName: '@fixture/plugin-delegate',
+    enabled: true,
+    selfEnabled: true,
+  },
   { id: 'team', packageName: '@topos/plugin-team', enabled: true, selfEnabled: true },
   {
     id: 'fixture-planner',

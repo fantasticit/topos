@@ -1,0 +1,126 @@
+/**
+ * **插件卡还在跑的时候，这一轮别说「已完成」。**
+ *
+ * 插件派出去的那段过程常常比父代理那次运行活得久：运行早早收尾、相位落 `idle` 是对的（`submit`
+ * 的门闩挂在相位上），而卡上的活动摘要还写着在跑。所以「这一轮还有没有活儿在走」由界面自己从行里
+ * 看：转录卡（命名空间、非 `placement: 'activity'`）带 `activity.status ∈ {running, pending, blocked}`
+ * 时，这一轮落 `awaiting-activity`；这样的卡也算过程还在走，轮次不收进过程摘要。
+ *
+ * 读的是 `data-turn-state` 闭集里那个值，不是屏幕上那句话（`topos/no-presentation-assertion`）。
+ * 夹具是中性合成 owner，帧走生产里同一条 `applyFrame`。
+ */
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { ServerFrame } from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
+
+import type { UiSession } from '@/features/conversation/model/session.js';
+import type {
+  GuiRow,
+  TranscriptState,
+} from '@/features/conversation/model/transcript/transcript-types.js';
+import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+
+import { FIXTURE_OWNER, pluginFrameOf, rowsOfFrames } from '../../../fixtures/plugin-activity.js';
+
+afterEach(cleanup);
+
+const IDLE: UiSession = { sessionId: 's1', workspaceId: 'w1', phase: 'idle', pendingRequests: [] };
+
+function card(
+  seq: number,
+  key: string,
+  status: string | undefined,
+  extra: Record<string, unknown> = {},
+): ServerFrame {
+  return pluginFrameOf(seq, pluginEventType(FIXTURE_OWNER, 'card'), {
+    title: `合成条目 ${key}`,
+    key,
+    ...(status === undefined ? {} : { activity: { kindLabel: '合成条目', status } }),
+    blocks: [{ kind: 'text', text: '进行中的说明' }],
+    ...extra,
+  });
+}
+
+function stateOf(rows: readonly GuiRow[]): TranscriptState {
+  return { lastSeq: rows.at(-1)?.seq ?? 0, seen: new Set<string>(), rows };
+}
+
+/** 一轮本该能收进摘要的成功轮次：思考、工具、插件卡、带墙钟的最终答复。 */
+function turnWith(frames: readonly ServerFrame[]): TranscriptState {
+  const before: GuiRow[] = [
+    { id: 'think-1', kind: 'think', frozen: true, seq: 1, text: '先检查现有结构' },
+    {
+      id: 'tool-1',
+      kind: 'tool',
+      callId: 'c1',
+      name: 'Read',
+      frozen: true,
+      seq: 2,
+      preview: '读取组件',
+      status: 'completed',
+    },
+  ];
+  const rows = rowsOfFrames(frames, before);
+  return stateOf([
+    ...rows,
+    { id: 'answer-1', kind: 'text', frozen: true, seq: 99, text: '最终答复', durationMs: 8_000 },
+  ]);
+}
+
+function turnStateOf(root: ParentNode): string | null {
+  return (
+    root.querySelector('article[data-role="assistant"]')?.getAttribute('data-turn-state') ?? null
+  );
+}
+
+function paint(transcript: TranscriptState) {
+  return render(<TranscriptPane transcript={transcript} session={IDLE} />).container;
+}
+
+describe('还在跑的插件卡让这一轮保持未收场', () => {
+  it.each(['running', 'pending', 'blocked'])('活动摘要是 %s 时落 awaiting-activity', (status) => {
+    const container = paint(turnWith([card(3, 'a', status)]));
+
+    expect(turnStateOf(container)).toBe('awaiting-activity');
+  });
+
+  it('活动摘要到了终态就照常收口', () => {
+    const container = paint(turnWith([card(3, 'a', 'running'), card(4, 'a', 'done')]));
+
+    expect(turnStateOf(container)).toBe('settled');
+  });
+
+  it('没有活动摘要的卡不影响这一轮', () => {
+    const container = paint(turnWith([card(3, 'a', undefined)]));
+
+    expect(turnStateOf(container)).toBe('settled');
+  });
+
+  it('只喂活动面板的那种（placement: activity）不扣住转录里的这一轮', () => {
+    const container = paint(turnWith([card(3, 'a', 'running', { placement: 'activity' })]));
+
+    expect(turnStateOf(container)).toBe('settled');
+  });
+
+  it('两张卡只收尾了一张，仍然不算完', () => {
+    const container = paint(
+      turnWith([card(3, 'a', 'running'), card(4, 'b', 'running'), card(5, 'a', 'done')]),
+    );
+
+    expect(turnStateOf(container)).toBe('awaiting-activity');
+  });
+});
+
+describe('还在跑的插件卡算过程还在走', () => {
+  it('轮次不收进过程摘要；卡收尾之后才收', () => {
+    const flying = paint(turnWith([card(3, 'a', 'running')]));
+    expect(flying.querySelector('[data-turn-process-summary]')).toBeNull();
+    cleanup();
+
+    // 区分力证明：同一轮、卡收尾之后，摘要确实出现。
+    const settled = paint(turnWith([card(3, 'a', 'running'), card(4, 'a', 'done')]));
+    expect(settled.querySelector('[data-turn-process-summary]')).not.toBeNull();
+  });
+});

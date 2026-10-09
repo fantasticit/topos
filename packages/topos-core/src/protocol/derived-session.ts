@@ -22,8 +22,8 @@
  *
  * ## 为什么生成时要做往返校验
  *
- * 本地标识是插件给的。一个以 `-member-x` 开头的本地标识会让 `p--sub--member-x` 被解析成
- * 「`p--sub` 派生出的另一种会话」——即借格式冒充别的插件的派生会话。{@link derivedSessionIdOf}
+ * 本地标识是插件给的。一个以 `-beta-x` 开头的本地标识会让 `p--alpha--beta-x` 被解析成
+ * 「`p--alpha` 派生出的另一种会话」——即借格式冒充别的插件的派生会话。{@link derivedSessionIdOf}
  * 生成后立刻用 {@link parseDerivedSessionId} 解析回来，三段对不上就抛：**能生成出来的标识，
  * 解析结果必然就是生成它的那三段**。
  *

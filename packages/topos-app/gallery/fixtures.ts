@@ -34,18 +34,18 @@ export const MARKDOWN_BODY = `我把转录渲染层过了一遍，**两处**和�
 
 ## 结论
 
-1. 工具行不带 \`status\`，于是「运行中」只对子代理与任务项生效。
+1. 工具行不带 \`status\`，于是「运行中」只对插件卡与任务项生效。
 2. 提示合并只发生在**连续**的同码行之间，中间夹一段正文就会重新计数。
 
 | 行类型 | 产生点 | 渲染 |
 | --- | --- | --- |
 | \`tool\` | \`upsertTool\` | ProcessCard |
-| \`subagent\` | \`applySubagent\` | ProcessCard |
+| \`view\` | \`applyForeign\` | PresentationCard |
 
 \`\`\`ts
-// 判据是行，不是相位：子代理跑在别处，父运行早早就收尾了。
-export function subagentFlying(rows: readonly GuiRow[]): boolean {
-  return rows.some((row) => row.kind === 'subagent' && row.status === 'running');
+// 判据是行，不是相位：派出去的执行者跑在别处，父运行早早就收尾了。
+export function activityFlying(rows: readonly GuiRow[]): boolean {
+  return rows.some((row) => row.kind === 'view' && row.status === 'running');
 }
 \`\`\`
 
@@ -55,7 +55,7 @@ $ pnpm -C packages/topos-app test --run transcript
 \`\`\`
 
 \`\`\`json
-{ "kind": "subagent", "status": "running", "expert": "researcher" }
+{ "kind": "view", "status": "running", "avatar": { "seed": "researcher" } }
 \`\`\`
 
 一帧从服务端到卡片要过这几跳：
@@ -108,7 +108,7 @@ export const BASH_OUTPUT = `$ pnpm -C packages/topos-app test
       Tests  1 failed | 53 passed (54)`;
 
 export const GREP_OUTPUT = `src/transcript-types.ts:4:export type GuiRowKind =
-src/AppTranscript.tsx:1033:const PROCESS_KINDS = new Set(['think', 'tool', 'subagent']);
+src/AppTranscript.tsx:1033:const PROCESS_KINDS = new Set(['think', 'tool', 'member']);
 src/ProcessCard.tsx:26:export function ProcessCard(props: {`;
 
 export const READ_OUTPUT = `\`\`\`ts
@@ -120,7 +120,7 @@ export function defaultOpenOf(row: {
 }
 \`\`\``;
 
-export const SUBAGENT_REPORT = `审完了。**转录层没有致命缺陷**，但有一笔欠账值得记：
+export const AGENT_REPORT = `审完了。**转录层没有致命缺陷**，但有一笔欠账值得记：
 
 - 产物卡只挂在**最后一个**助手块上，中途产出的文件在历史里看不见。
 

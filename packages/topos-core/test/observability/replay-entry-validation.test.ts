@@ -85,13 +85,6 @@ const VALID_ENTRY_BY_KIND = {
     ruleScope: 'session',
     ruleActive: true,
   },
-  'subagent-report': {
-    kind: 'subagent-report',
-    text: '子代理已完成',
-    subagentId: 'subagent-1',
-    status: 'completed',
-    expert: 'reviewer',
-  },
   'member-wakeup': {
     kind: 'member-wakeup',
     text: '成员已完成',

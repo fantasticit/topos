@@ -5,11 +5,7 @@ export type GuiRowKind =
   | 'text'
   | 'think'
   | 'tool'
-  | 'subagent'
-  /**
-   * 团队成员的一次执行。**与 `subagent` 分开的一类**：子代理是一次性的上下文防火墙，
-   * 成员是团里的长期身份、受编排权约束。并成一类，界面就再也说不出这一行是哪一种。
-   */
+  /** 团队成员的一次执行：团里的长期身份、受编排权约束。 */
   | 'member'
   | 'artifact'
   /**
@@ -36,14 +32,13 @@ export interface GuiRow {
   /**
    * 这一行代表的工作项**领的是什么活**——一句不随进展改写的标题。
    *
-   * **为什么不能复用 `preview`。** 成员 / 子代理卡上的 `preview` 是双职的：起手时是任务，
+   * **为什么不能复用 `preview`。** 成员卡上的 `preview` 是双职的：起手时是任务，
    * 收到报告之后换成结论——那是卡片正确的行为（用户此刻要看的是"它得出了什么"）。
    * 但 `workTitleOf` 要的是标题，拿 `preview` 去回查，一条已报告的成员项会把整段结论
    * 当标题交出去（实测取到的是 `"结论：三条，其一……其二……其三……"`），随后被印在
    * 工具卡摘要与受阻标签上。
    *
-   * 所以起手那一帧把任务另存一份在这里，**后续任何一帧都不覆盖它**。只有那两支执行者
-   * 的行需要它：任务行的 `preview` 本来就是标题，回查时落回去即可。
+   * 所以起手那一帧把任务另存一份在这里，**后续任何一帧都不覆盖它**。只有成员行需要它：任务行的 `preview` 本来就是标题，回查时落回去即可。
    */
   readonly workTitle?: string | undefined;
   readonly text?: string | undefined;
@@ -120,8 +115,7 @@ export interface GuiRow {
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
   /**
-   * **非正常收尾的原因**：一句给人读的话（协议的 `subagent.status.reason` /
-   * `member.status.reason`）。
+   * **非正常收尾的原因**：一句给人读的话（协议的 `member.status.reason`）。
    *
    * 与 `status` 分开、也与 `preview` 分开：`status` 回答"它怎么收的尾"（闭集，程序据此
    * 分支），这一句回答"为什么"（开集，只有人读得懂），而 `preview` 是它得出了什么——
@@ -177,7 +171,7 @@ export interface GuiRow {
    */
   readonly supersedes?: string | undefined;
   /**
-   * 这件事**谁在干**：执行者的不透明分类（过渡期子代理 / 成员行从工作项树上取）。
+   * 这件事**谁在干**：执行者的不透明分类（过渡期成员行从工作项树上取）。
    *
    * 它必须一路带到界面：少了它，一条正在后台跑的作业和一条 agent 自己顺手记下的
    * 清单项在屏幕上长得一模一样——用户没有任何办法看出"有东西在背后跑着"。

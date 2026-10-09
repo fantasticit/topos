@@ -137,7 +137,7 @@ export function liveCardOf(facts: LiveCardFacts): ExtensionDisplay {
   const blocks: DisplayBlock[] = [
     ...(reason === undefined
       ? []
-      : [{ kind: 'text' as const, text: reason, format: 'plain' as const }]),
+      : [{ kind: 'text' as const, text: reason, format: 'callout' as const }]),
     ...(showBody ? [{ kind: 'text' as const, text: body, format: 'markdown' as const }] : []),
     ...logEntryOf(facts),
   ];

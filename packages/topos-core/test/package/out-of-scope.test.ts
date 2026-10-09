@@ -42,9 +42,10 @@ async function listSourceFiles(dir: string): Promise<string[]> {
 
 describe('本 change 未实现的五件事', () => {
   it('默认工具表不含子代理类入口：多一个执行面就要多一整套语义', () => {
-    const subagentish = ['Task', 'Agent', 'Subagent', 'SubAgent', 'Delegate', 'Spawn'];
+    // 不区分大小写、`sub` 与 `agent` 之间允许分隔符：逐字名单漏掉的拼法这里一样逮得住。
+    const delegating = /^(?:task|(?:sub[-_ ]?)?agent|delegate|spawn)$/i;
 
-    expect(DEFAULT_TOOL_NAMES.filter((name) => subagentish.includes(name))).toEqual([]);
+    expect(DEFAULT_TOOL_NAMES.filter((name) => delegating.test(name))).toEqual([]);
   });
 
   /**
@@ -115,13 +116,12 @@ describe('本 change 未实现的五件事', () => {
 
   it('起一个 agent 的入口仍然只有 `createAgent`——子代理走的是它，不是第二条装配路径', () => {
     // 逐字排除而不是放松正则：放松之后 `createAgentPool` 这种名字就能混进来。
-    //  - `createAgentHomeLayout` 算的是 AGENT_HOME 的目录路径，与"起一个 agent"无关；
-    //  - `createSubagentRegistry` 是**账本**，它接一个注入的启动函数，自己不认识
-    //    执行世界；真正起子会话的 `createChildSessionStarter` 在组合根内部，
-    //    走的正是 `createAgent`——**没有第二条装配路径**，这才是本条要守的东西。
+    //  - `createAgentHomeLayout` 算的是 AGENT_HOME 的目录路径，与"起一个 agent"无关。
+    // 派生会话的启动在能力包与组合根里，走的正是 `createAgent`——**没有第二条装配路径**，
+    // 这才是本条要守的东西。
     const entries = Object.keys(runtimeEntry)
       .filter((name) => /^create.*Agent/i.test(name))
-      .filter((name) => name !== 'createAgentHomeLayout' && name !== 'createSubagentRegistry');
+      .filter((name) => name !== 'createAgentHomeLayout');
 
     expect(entries).toEqual(['createAgent']);
   });

@@ -162,3 +162,60 @@ export const PREVIEW_TEAM_ITEMS: readonly PreviewItem[] = [
   { id: 't2', label: '解读今日盘面', mark: 'running', state: '运行中' },
   { id: 't3', label: '筛选重点个股', mark: 'pending', state: '待办' },
 ];
+
+/**
+ * 一张**带身份章的执行者卡**（U7 `avatar.seed` + 活动摘要 + 关联键）：合成插件派出去的那位
+ * 执行者。形状与真实 owner 交出的同构，平台只认通用字段。
+ */
+export interface PreviewAgent {
+  readonly key: string;
+  readonly title: string;
+  readonly seed: string;
+  readonly summary: string;
+  readonly status: PreviewItem['mark'];
+  readonly statusLabel: string;
+  readonly body?: string;
+  readonly reason?: string;
+}
+
+/** 合成执行者那一类的类别词（卡上标签与活动行类别同一个词）。 */
+export const PREVIEW_AGENT_KIND = '执行者';
+
+export function previewAgentDisplay(agent: PreviewAgent) {
+  return {
+    title: agent.title,
+    avatar: { seed: agent.seed },
+    tag: PREVIEW_AGENT_KIND,
+    state: agent.statusLabel,
+    key: agent.key,
+    summary: agent.summary,
+    initiallyExpanded: agent.status === 'running',
+    blocks: [
+      ...(agent.reason === undefined
+        ? []
+        : [{ kind: 'text', text: agent.reason, format: 'callout' }]),
+      ...(agent.body === undefined ? [] : [{ kind: 'text', text: agent.body, format: 'markdown' }]),
+    ],
+    correlation: { key: agent.key },
+    activity: {
+      kindLabel: PREVIEW_AGENT_KIND,
+      status: agent.status,
+      statusLabel: agent.statusLabel,
+    },
+  };
+}
+
+/** 执行者卡折进一段转录（同一个合成 owner 的 `card` 事件，帧序即数组顺序）。 */
+export function previewAgentRows(
+  agents: readonly PreviewAgent[],
+  runId = 'run-preview',
+): readonly GuiRow[] {
+  return agents
+    .map((agent, index) => frameOf(200 + index, CARD, previewAgentDisplay(agent), runId))
+    .reduce(applyFrame, emptyTranscript()).rows;
+}
+
+/** 一帧执行者卡事件（逃生舱形态，直接喂 `applyFrame`）。 */
+export function previewAgentEvent(agent: PreviewAgent) {
+  return unknownAgentEvent(CARD, { type: CARD, display: previewAgentDisplay(agent) });
+}

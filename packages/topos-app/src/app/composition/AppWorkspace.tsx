@@ -56,7 +56,7 @@ import {
   useLocalPagePreview,
   useRetrievalPorts,
   useRootVisuals,
-  useSubagentLogPort,
+  useDerivedLogPort,
   useWorkspaceDiagnostics,
 } from '@/app/composition/use-root-derivations.js';
 import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
@@ -374,7 +374,7 @@ export function AppWorkspace(props: AppProps) {
   // 身份稳定的那几样派生值，理由在 `use-root-derivations.ts`。
   const { handleRetrieve, handleThumbnail } = useRetrievalPorts(bridge, props.onRetrieve);
   const historicalColumns = useHistoricalColumns(historicalRuns);
-  const subagentLog = useSubagentLogPort(bridge, state.workspaceId, state.currentSessionId);
+  const derivedLogs = useDerivedLogPort(bridge, state.workspaceId, state.currentSessionId);
   const onOpenLocalPage = useLocalPagePreview(state.currentSessionId, liveDispatch);
   const inputHistory = useInputHistory((transcript ?? emptyTranscript()).rows);
   const composeHandlers = useComposeHandlers(
@@ -533,7 +533,7 @@ export function AppWorkspace(props: AppProps) {
             overlays={{ appearance, bridge, ...conversationOverlays }}
             onRetrieve={handleRetrieve}
             onThumbnail={handleThumbnail}
-            {...subagentLog}
+            derivedSessionLog={derivedLogs}
             workTree={workTree}
             summon={summon}
             actions={actions}

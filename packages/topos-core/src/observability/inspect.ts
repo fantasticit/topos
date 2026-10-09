@@ -64,8 +64,6 @@ function reportedIdsOf(records: SessionRecords): ReadonlySet<string> {
   for (const { value } of records) {
     if (value.type === 'extension' && value.derivedSessionId !== undefined) {
       ids.add(value.derivedSessionId);
-    } else if (value.type === 'subagent.report') {
-      ids.add(value.subagentId);
     }
   }
   return ids;
@@ -73,12 +71,10 @@ function reportedIdsOf(records: SessionRecords): ReadonlySet<string> {
 
 /**
  * 这条子会话在父日志里被作证过。作证按**完整派生会话标识**对（`derivedSessionId`，写入时已
- * 校验父会话就是写它的那条）；过渡期也认旧原生报告的本地标识。
+ * 校验父会话就是写它的那条）——本地标识相同的别家派生会话不算。
  */
 function attestedIn(child: ChildSessionLog, reported: ReadonlySet<string>): boolean {
-  return (
-    reported.has(child.sessionId) || (child.localId !== undefined && reported.has(child.localId))
-  );
+  return reported.has(child.sessionId);
 }
 
 /**

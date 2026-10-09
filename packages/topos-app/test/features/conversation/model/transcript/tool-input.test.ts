@@ -11,15 +11,32 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { pluginEventType } from '@topos/plugin-contract';
+import type { ServerFrame } from '@topos/core/protocol';
+
 import {
   toolArgsTextOf,
   toolSummaryOf,
 } from '@/features/conversation/model/transcript/tool-input.js';
+import {
+  applyFrame,
+  emptyTranscript,
+} from '@/features/conversation/model/transcript/transcript-model.js';
+import type { TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+
+import { FIXTURE_OWNER, pluginFrameOf } from '../../../../fixtures/plugin-activity.js';
 import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
+
+/**
+ * 派出 / 等待那两件工具的摘要是硬切遗留的**过渡项**（见 `tool-input.ts` 文件头，待裁决），
+ * 名字只在这里出现一次；裁决落地、摘要搬进 owner 的声明式规格时，连同这两个常量一起删掉。
+ */
+const DISPATCH_TOOL = 'subagent_start';
+const AWAIT_TOOL = 'subagent_wait';
 
 describe('工具入参摘要', () => {
   it('派出专家报出专家名与任务', () => {
-    expect(toolSummaryOf('subagent_start', { expert: '审查员', task: '核对协议版本闸门' })).toBe(
+    expect(toolSummaryOf(DISPATCH_TOOL, { expert: '审查员', task: '核对协议版本闸门' })).toBe(
       '审查员 · 核对协议版本闸门',
     );
   });
@@ -67,24 +84,65 @@ describe('摘要把标识换成名字', () => {
 
   /*
    * 原先只断言到「uuid → `researcher`」就收手了，而 `researcher` **仍然是标识**：
-   * 同一屏上子代理那张卡显示「调研员」（`processIdentityOf` 早就翻了），这张工具卡
+   * 同一屏上同键那张插件卡按身份章显示「调研员」，这张工具卡
    * 显示 `researcher`——同一位专家两个名字，后一个还是写给模型看的。回查之后再翻一次。
    */
   it('等待报出专家的称呼，既不是 uuid 也不是标识', () => {
     const label = expertIdentityOf('researcher').label;
 
     expect(label).not.toBe('researcher');
-    expect(toolSummaryOf('subagent_wait', { id: '1391874d' }, lookup)).toBe(label);
+    expect(toolSummaryOf(AWAIT_TOOL, { id: '1391874d' }, lookup)).toBe(label);
   });
 
   it('查不到名字就退回标识，不硬造', () => {
-    expect(toolSummaryOf('subagent_wait', { id: '查无此人' }, lookup)).toBe('查无此人');
+    expect(toolSummaryOf(AWAIT_TOOL, { id: '查无此人' }, lookup)).toBe('查无此人');
+  });
+});
+
+/**
+ * 摘要必须**接到转录上**，否则名字查了等于没查：单测只能证明「给了查询函数它会用」。回查找的是
+ * `viewKey` 与入参标识相同的那张插件卡，取它的身份章种子；夹具是中性合成 owner。
+ */
+describe('工具行摘要接到转录', () => {
+  const ID = '1391874d-6d2c-492a-b09e-f47ecf18f77a';
+
+  function frame(seq: number, event: object): ServerFrame {
+    return { v: 2, runId: 'r', seq, ts: seq, kind: 'event', event } as unknown as ServerFrame;
+  }
+
+  function cardFrame(seq: number): ServerFrame {
+    return pluginFrameOf(seq, pluginEventType(FIXTURE_OWNER, 'card'), {
+      title: '合成卡片',
+      key: ID,
+      avatar: { seed: 'researcher' },
+    });
+  }
+
+  function awaitFrame(seq: number, callId: string, id: string): ServerFrame {
+    return frame(seq, { type: 'tool.started', callId, name: AWAIT_TOOL, input: { id } });
+  }
+
+  function summaryOf(state: TranscriptState, callId: string): string | undefined {
+    return state.rows.find((row) => row.kind === 'tool' && row.callId === callId)?.summary;
+  }
+
+  it('同键插件卡在：摘要是种子的称呼，既不是 uuid 也不是标识', () => {
+    const state = [cardFrame(1), awaitFrame(2, 'c2', ID)].reduce(applyFrame, emptyTranscript());
+
+    expect(expertIdentityOf('researcher').label).not.toBe('researcher');
+    expect(summaryOf(state, 'c2')).toBe(expertIdentityOf('researcher').label);
+  });
+
+  it('那张卡还没到就退回标识，不空着也不硬造', () => {
+    const state = applyFrame(emptyTranscript(), awaitFrame(1, 'c3', '还没建出来'));
+
+    expect(summaryOf(state, 'c3')).toBe('还没建出来');
   });
 });
 
 describe('入参正文', () => {
   it('摘要不铺满标题栏：超长的截断', () => {
-    const summary = toolSummaryOf('subagent_start', { expert: 'e', task: '甲'.repeat(200) });
+    const summary = toolSummaryOf(DISPATCH_TOOL, { expert: 'e', task: '甲'.repeat(200) });
 
     expect((summary ?? '').length).toBeLessThanOrEqual(80);
   });

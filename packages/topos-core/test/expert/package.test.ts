@@ -6,7 +6,7 @@
  * > `agentName` / `teamInfo.leadAgent` / `teamInfo.memberAgents[]` 三处点到的名字
  * > 就是全集；`agents` 字段只用来定位文件，**不参与「装不装」**。
  *
- * 因此这里的用例分两组：**名册那一组**（谁是主 agent、谁是 subagent、没点到的怎么办）
+ * 因此这里的用例分两组：**名册那一组**（谁是主 agent、谁是成员、没点到的怎么办）
  * 与**定位那一组**（`agents` 的三种实物形态各自怎么算出目录）。两组不能合成一组——
  * 合起来测就看不出"目录里有一份草稿"和"清单点了名"哪一个才是判据。
  */
@@ -48,7 +48,7 @@ function teamPackage(extra: Readonly<Record<string, unknown>> = {}): string {
 }
 
 describe('专家包的名册：三处点名就是全集', () => {
-  it('单专家包把 agentName 认成主 agent，且一个 subagent 都没有', () => {
+  it('单专家包把 agentName 认成主 agent，且一个成员都没有', () => {
     const manifest = parseExpertPackage(SOURCE, agentPackage());
 
     expect(manifest.kind).toBe('agent');
@@ -56,7 +56,7 @@ describe('专家包的名册：三处点名就是全集', () => {
     expect(manifest.members).toEqual([]);
   });
 
-  it('专家团把 leadAgent 认成主 agent、memberAgents 认成 subagent', () => {
+  it('专家团把 leadAgent 认成主 agent、memberAgents 认成成员', () => {
     const manifest = parseExpertPackage(SOURCE, teamPackage());
 
     expect(manifest.lead).toBe('product-director');

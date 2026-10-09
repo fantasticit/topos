@@ -1,7 +1,7 @@
 /**
  * **成员跑砸了，屏幕上要看得出为什么。**
  *
- * 这是子代理那一路（`subagent-failure-reason.test.tsx`）**一模一样的两个洞的另一半**，
+ * 这与派生过程那一路（规则已搬进 owner 的用例）**一模一样的两个洞的另一半**，
  * 而且很可能才是用户截图上那张卡：名字 `data-analyst`、状态红着「失败」、正文一个字
  * 都没有。`data-analyst` 既是团队里的成员名也是专家标识——`TeamBoard.tsx` 的
  * `roleAsideOf` 正是为这张截图加的去重。
@@ -17,17 +17,16 @@
  * { type:'member.report',  member:'撰稿', workItemId, status:'failed', summary:'' }
  * ```
  *
- * 原因**早就在事件里**（协议 `member.status.reason`，`protocol/member.ts` 写着理由与
- * `SubagentStatusEvent.reason` 一字不差），线上编解码原样透传。丢它的是**投影**——
+ * 原因**早就在事件里**（协议 `member.status.reason`，`protocol/member.ts` 写着理由），线上编解码原样透传。丢它的是**投影**——
  * `transcript-member.ts` 从头到尾没读过 `event.reason`。修在 app，不在 core、不在插件。
  *
  * 第二个洞同样照搬：`report` 帧的 `summary` 必填，跑砸时就是空串，而投影原来写的是
  * `stringOf(event.summary) ?? base.preview`——空串也是字符串，于是 `started` 帧带来的
  * 任务正文当场被抹平，那张卡就此整个空掉。**两个洞各修各的**，只修一个仍然是空卡。
  *
- * ## 成员这一路与子代理不同的那一条
+ * ## 成员这一路与过程卡不同的那一条
  *
- * 子代理卡要额外改 `defaultOpenOf`（有原因必然 `frozen`，会被折叠藏起来）。**成员卡
+ * 过程卡要额外改 `defaultOpenOf`（有原因必然 `frozen`，会被折叠藏起来）。**成员卡
  * 不需要**：黑板卡按设计根本不折叠（`TeamBoard.tsx`「## 不折叠」——名册就是"谁在替我
  * 干活"，收起来等于把这张卡唯一的用处收掉）。下面那条"不点任何东西就看得见"因此是
  * 直接断言，不是断言展开状态。

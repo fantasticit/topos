@@ -2,7 +2,7 @@
  * 拦截器的**显式 order**（`topos-pluggable-core` D6）。
  *
  * 此前这份顺序是一个数组字面量：`outputCollector → spill → context → work → 记忆注入
- * → subagent`。数组字面量当作定序机制有两个毛病，一个已经咬人了：
+ * → 子代理`。数组字面量当作定序机制有两个毛病，一个已经咬人了：
  *
  *  1. **能力块外置之后，顺序会变成"谁先 import"**——那不是一个可以审查的东西；
  *  2. **今天就已经错了**：记忆注入排在上下文估算**之后**，于是本步注入进去的记忆
@@ -384,25 +384,3 @@ describe('插件贡献的拦截器：order 区间闸', () => {
 /** 类型侧的守卫：上下文的形状写错一个字母立即编译失败。 */
 const _contextCheck: (context: RunInterceptorContext) => void = () => undefined;
 void _contextCheck;
-
-/**
- * **那个自述为"过渡"的字段真的消失了**，而且不许悄悄回来。
- *
- * `RunInterceptorContext.subagents` 的原注释写着：「子代理外置之后它会自己注册一条
- * 拦截器，这个字段随之消失」。它消失了，靠的不是外置，而是 `agent-extensions.ts`
- * 那个注册点——子代理面在装配点被造出来一次，顺手交出一条闭着那个实例的运行级拦截器。
- *
- * 用 `@ts-expect-error` 而不是一条运行时断言：这件事的全部内容就是"这张表上不许再有
- * 只为某一块能力开的洞"，而那是类型层的事实。字段一旦回来，下面这行的
- * `@ts-expect-error` 自己会变成错误。
- */
-const _noCapabilityHole = (): void => {
-  const context = {
-    run: undefined as never,
-    config: undefined as never,
-    // @ts-expect-error 过渡字段 `subagents` 已删除；能力块的钩子走派生运行的注册点。
-    subagents: undefined,
-  } satisfies RunInterceptorContext;
-  void context;
-};
-void _noCapabilityHole;

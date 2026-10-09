@@ -111,15 +111,6 @@ export function runSettled(options: {
   return { type: 'run.settled', status, steps, usage: usage(), ...rest };
 }
 
-export function subagentReport(options: {
-  readonly subagentId: string;
-  readonly expert?: string;
-  readonly status?: 'completed' | 'failed' | 'interrupted';
-}): SessionEvent {
-  const { status = 'completed', ...rest } = options;
-  return { type: 'subagent.report', text: '', status, ...rest };
-}
-
 /** 一条为派生会话作证的扩展事件（U11）：中性合成 owner，不进模型。 */
 export function attestation(derivedSessionId: string): SessionEvent {
   return {

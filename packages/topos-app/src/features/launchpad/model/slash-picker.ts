@@ -17,7 +17,7 @@
  * 本仓有两种叫专家的东西，`summon.ts` 的头注释列了一张表：
  *
  *  - **专家配置卡**（`<ws>/experts/*.json`）：有工具白名单 / 模式 / 档位，**没有正文**，
- *    `subagent_start` 按名派它。`kind: 'expert'`，选中插 mention。
+ *    派发工具按名派它。`kind: 'expert'`，选中插 mention。
  *  - **专家包**（`expert.json` + `agents/*.md`）：有正文、成员表与随包扩展，**没有
  *    工具面**，召唤认的就是它。`kind: 'summon-expert'`，选中即真召唤。
  *

@@ -194,16 +194,6 @@ const entryValidators = {
         ruleActive: isBoolean,
       },
     ),
-  'subagent-report': (record) =>
-    hasShape(
-      record,
-      {
-        text: isString,
-        subagentId: isString,
-        status: oneOf(['completed', 'failed', 'interrupted']),
-      },
-      { expert: isString },
-    ),
   'member-wakeup': (record) =>
     hasShape(record, {
       text: isString,
@@ -267,7 +257,6 @@ const entryFields = {
     'ruleScope',
     'ruleActive',
   ],
-  'subagent-report': ['text', 'subagentId', 'status', 'expert'],
   'member-wakeup': ['text', 'member', 'workItemId', 'status'],
   notice: ['level', 'message', 'code'],
   'orphan-tool-result': [

@@ -4,6 +4,8 @@ import { monitorModelOf } from '@/app/composition/conversation-monitor-model.js'
 import type { GuiRow } from '@/features/conversation/model/index.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 
+import { activityRows } from '../../fixtures/plugin-activity.js';
+
 function row(overrides: Partial<GuiRow> & Pick<GuiRow, 'id' | 'kind'>): GuiRow {
   return { frozen: false, seq: 1, ...overrides };
 }
@@ -38,7 +40,7 @@ describe('任务监控按当前会话事实组配模块', () => {
   it('只注册有内容的模块，并按任务、产出、团队排序', () => {
     const model = monitorModelOf({
       rows: [
-        row({ id: 'subagent-s1', kind: 'subagent', name: 'researcher', status: 'running' }),
+        ...activityRows([{ key: 'a1', status: 'running', statusLabel: '运行中' }]),
         row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' }),
       ],
       tree: [],

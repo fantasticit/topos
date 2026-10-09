@@ -8,7 +8,7 @@ export interface LaunchpadAsset {
    * 给人看的称呼与职业，由后台报上来（见 `ListedAsset` 上的说明）。
    *
    * **`id` 仍是那份资产的标识**，选中时原样回传给后台——两者不可互换：
-   * 拿人名去 `subagent_start` 派活，得到的是一句"没有这位专家"。
+   * 拿人名去派发工具派活，得到的是一句"没有这位专家"。
    */
   readonly displayName?: string | undefined;
   readonly profession?: string | undefined;

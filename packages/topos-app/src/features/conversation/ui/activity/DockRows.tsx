@@ -146,8 +146,8 @@ function GenericHead(props: { item: GenericDockItem; identity: Identity }) {
 }
 
 /**
- * 过渡期那两类（子代理、团队成员）的元信息：类别在左、执行者紧随其后，两格说同一句话时
- * 只留类别。C5 / C6 迁成描述符后删。
+ * 过渡期那一类（团队成员）的元信息：类别在左、执行者紧随其后，两格说同一句话时
+ * 只留类别。C6 迁成描述符后删。
  */
 function LegacyHead(props: { item: LegacyDockItem; identity: Identity }) {
   const { item, identity } = props;

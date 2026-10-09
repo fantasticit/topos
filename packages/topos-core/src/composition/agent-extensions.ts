@@ -3,7 +3,7 @@
  *
  * ## 那个"环"是什么，以及它其实不是环
  *
- * `RunInterceptorContext.subagents` 从落地那天起就写着自己是过渡字段：「子代理外置
+ * `RunInterceptorContext` 上那个派生执行专用字段 从落地那天起就写着自己是过渡字段：「子代理外置
  * 之后它会自己注册一条拦截器，这个字段随之消失」。**而子代理注册不了那条拦截器**：
  * 它的收件箱钩子要一个只有 `createAgent` 里才造得出来的 suite；那个 suite 的**工具**
  * 又必须并回 `createAgent` 的工具表；工具表要在 `expertScoped` 之前定型。看上去像是
@@ -11,9 +11,9 @@
  *
  * 把值的依赖画出来就知道不是：
  *
- *     createToolSuite ─→ subagentSuite ─┬─→ tools（并回工具表，在 expertScoped 之前）
- *                                       ├─→ attach()（收件箱钩子）
- *                                       └─→ registry.waitFor()（收场时等）
+ *     createToolSuite ─→ 派生执行 suite ─┬─→ tools（并回工具表，在 expertScoped 之前）
+ *                                        ├─→ attach()（收件箱钩子）
+ *                                        └─→ registry.waitFor()（收场时等）
  *
  * **一条边都没有指回去，是一条直线。** 成员那一路（认领源 + `settleMembers`）与
  * 工作项那一路（起跑前收孤儿）同理。真正的约束是**求值时机**：一个扩展要在这条直线
@@ -28,7 +28,7 @@
  * 所以**把 `toolExtensions` 的返回类型改宽解不开这个环**——它不是不够宽，是站错了
  * 位置。解法是**两阶段装配**：第一阶段在 `createAgent` 里、`expertScoped` 之前把
  * 扩展求值一次，拿回一份"安装结果"；第二阶段各条钩子在自己该响的时候响。
- * 站到那个点上之后，"环"自己就没了——`RunInterceptorContext.subagents` 随之删除，
+ * 站到那个点上之后，"环"自己就没了——`RunInterceptorContext` 上那个派生执行专用字段 随之删除，
  * 与它自己的注释预言的一字不差。
  *
  * ## 一次安装能交出五样东西，判据都是同一条
@@ -38,7 +38,7 @@
  *
  * | 交出什么 | 今天谁在用 | 重新造一份会怎样 |
  * |---|---|---|
- * | `tools` | `@topos/plugin-subagent` 的三个工具 | 另造一个 suite 就是另一本账本、另一个收件箱 |
+ * | `tools` | 派生执行插件的三个工具 | 另造一个 suite 就是另一本账本、另一个收件箱 |
  * | `interceptors` | 子代理的收件箱钩子 | 排空的必须是**报告落进去的那一个**收件箱 |
  * | `settle` | 子代理账本、`@topos/plugin-team` 的成员名册 | 等的必须是**派出去的那一份**名册 |
  * | `claim` | 成员唤醒 | 认领源读的必须是执行体登记的那一份名册 |

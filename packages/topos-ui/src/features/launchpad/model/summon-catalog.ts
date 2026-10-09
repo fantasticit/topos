@@ -494,7 +494,7 @@ export function cardAvatarOf(card: SummonCard): AvatarRef | undefined {
  * 它来自事件（`GuiRow.expert`），既没有包 id 也没有路径。这张表是那三处唯一的落点。
  *
  * **专家名在整份目录里当作全局唯一**，这与运行时的事实一致：`expertDefinitionsOf`
- * 把所有包的 agent 并进同一个命名空间，`subagent_start` 的 `expert` 认的就是那个名字。
+ * 把所有包的 agent 并进同一个命名空间，派发工具的 `expert` 认的就是那个名字。
  * 撞名时先出现的赢——与那一侧的行为对齐，而不是在这里另发明一条规则。
  */
 export function avatarsByAgentOf(catalog: SummonCatalog): ReadonlyMap<string, AvatarRef> {

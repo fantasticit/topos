@@ -197,7 +197,7 @@ describe('工具贡献的装配', () => {
  * 它定得下来，判据写在 `ToolExtensionContext` 的注释里——**重新造一份就会错的
  * 东西才进来**。产物那一组要的 `ArtifactLibrary` 是个无状态装饰器（造两份行为
  * 逐字相同），`expert_create` 要的 `knownToolNames` 是时序问题且今天零消费者，
- * work/subagent/team 要的三样根本活在另一个接缝上。
+ * 工作项、子代理、团队要的三样根本活在另一个接缝上。
  *
  * 这条用例本身不判对错，它只保证**下一个想加字段的人必须先来那张表里写理由**。
  * 与 `test/loop/scope.test.ts` 的逐项白名单同一手法、同一条理由：放松一次没人会

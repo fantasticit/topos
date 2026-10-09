@@ -57,7 +57,7 @@ import {
  * "做完了，且做在别处"。往里加一条等于宣告又外置了一块能力——那必须是一次
  * 显式的设计决定，而不是某次搬家里多写的一行。
  */
-const MOVED_TO_PLUGINS = ['subagent.report', 'member.wakeup'] as const;
+const MOVED_TO_PLUGINS = ['member.wakeup'] as const;
 
 /**
  * P4 之后落地、因而从"没有产生机制"名单里摘掉的那些。
@@ -67,8 +67,8 @@ const MOVED_TO_PLUGINS = ['subagent.report', 'member.wakeup'] as const;
  * 自己写的，也没有外置——正是下面那段说的"由 core 的别的层生产"那一档，这个常量留着
  * 就是为了它。
  *
- * **其余几条仍然是空的，且这不是退化。** `subagent.report` / `member.wakeup` 两条确实落地了，
- * 但由各自的能力 owner 注册，因此它们都挪进了
+ * **其余几条仍然是空的，且这不是退化。** `member.wakeup` 确实落地了，
+ * 但由它的能力 owner 注册，因此它挪进了
  * `MOVED_TO_PLUGINS`。core 的注册快照里于是只剩循环自己会写的那四种。
  *
  * 留着这个常量是为了让下面那条"注册快照的全集"断言的形状不变：**core 自己生产、
@@ -96,13 +96,13 @@ const MODEL_VISIBLE_NAMES: readonly string[] = MODEL_VISIBLE_EVENT_TYPES;
  * 单独的 `fork`（`forkSession`）、裸 `TODO` 注释——它们与这五项无关。
  */
 const CAPABILITY_FINGERPRINT =
-  /compact|summariz|summary|memor|work[-_ ]?item|workitem|todo[-_ ]?(?:list|item|read|write)|todos|sub[-_ ]?agent|subagent|spawn|delegat|plugin/i;
+  /compact|summariz|summary|memor|work[-_ ]?item|workitem|todo[-_ ]?(?:list|item|read|write)|todos|sub[-_ ]?agent|spawn|delegat|plugin/i;
 
 /**
  * 历史摘要那一份指纹，**单独拎出来**。
  *
  * 历史摘要已于 P4 落地，处理方式是把它从「一个都不许有」挪进一份**逐项列举的名单**，
- * 而不是把上面那条正则改松——放松过的正则会连带放行 `createSubagentPool` 这类真越界，
+ * 而不是把上面那条正则改松——放松过的正则会连带放行别的能力机器这类真越界，
  * 且没有任何东西会报错。新增一个摘要导出仍然会让用例变红，逼作者来这里承认它。
  */
 const SUMMARY_FINGERPRINT = /compact|summariz|summary/i;
@@ -124,33 +124,7 @@ const WORK_FINGERPRINT = /work[-_ ]?item|workitem/i;
 const WORK_ENTRY_EXPORTS: readonly string[] = [];
 
 /**
- * 子代理那一份指纹，理由与压缩、工作项同：**P6 落地之后它在包入口里出现是合法的**。
- * 处理方式仍是挪进一份逐项列举的名单，而不是把上面那条正则改松。
- */
-const SUBAGENT_FINGERPRINT = /sub[-_ ]?agent|subagent/i;
-
-/**
- * 子代理外置之后，包入口里**还剩**的那些——**一个都不是机器，全是协议层的形状**。
- *
- * 账本、投递、驱动、工具面（`createSubagentRegistry` / `renderSubagentReport` /
- * `SubagentError` …）一次性离开了 core 的公开面，去了
- * `@topos/plugin-subagent`。留下的五个来自 `@topos/core/protocol`：三个 agent 事件的
- * 构造器与它们的视图枚举，webview 引的正是它们，而 `protocol/` 按定义不外置。
- *
- * 这份名单**只缩不增**：往里加一个等于把子代理的机器又请回 core，那必须是一次显式的
- * 设计决定，而不是某次搬家里多写的一行。
- */
-const SUBAGENT_ENTRY_EXPORTS = [
-  'SUBAGENT_VIEW_MODES',
-  'SUBAGENT_VIEW_STATUSES',
-  'isRootSubagent',
-  'subagentReportEvent',
-  'subagentStartedEvent',
-  'subagentStatusEvent',
-];
-
-/**
- * 插件那一份指纹，理由与工作项 / 子代理同：**它落地之后出现在包入口里是合法的**。
+ * 插件那一份指纹，理由与工作项同：**它落地之后出现在包入口里是合法的**。
  * 处置方式仍是逐项列举，而不是把上面那条指纹正则改松——名单一旦写下来，
  * 多出一个没报备的导出照样会红。
  *
@@ -429,7 +403,6 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
     const landed = (name: string): boolean =>
       SUMMARY_FINGERPRINT.test(name) ||
       WORK_FINGERPRINT.test(name) ||
-      SUBAGENT_FINGERPRINT.test(name) ||
       PLUGIN_ENTRY_EXPORTS.includes(name);
     const others = fingerprintedExports(entry).filter((name) => !landed(name));
 
@@ -445,9 +418,6 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
         (name) => /plugin/i.test(name) && !NOT_MACHINERY_EXPORTS.includes(name),
       ),
     ).toEqual([...PLUGIN_ENTRY_EXPORTS].sort());
-    expect(fingerprintedExports(entry).filter((name) => SUBAGENT_FINGERPRINT.test(name))).toEqual(
-      [...SUBAGENT_ENTRY_EXPORTS].sort(),
-    );
     expect(fingerprintedExports(entry).filter((name) => WORK_FINGERPRINT.test(name))).toEqual(
       [...WORK_ENTRY_EXPORTS].sort(),
     );

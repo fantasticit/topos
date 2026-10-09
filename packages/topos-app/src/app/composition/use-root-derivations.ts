@@ -4,7 +4,7 @@ import { retrieveArtifact, retrieveThumbnail } from '@/app/composition/app-flows
 import { composeTask } from '@/app/composition/compose-task.js';
 import type { HistoricalRun } from '@/app/composition/use-history-durations.js';
 import { localPagePreviewOf, type LiveAction } from '@/app/composition/live-state.js';
-import { subagentLogPortOf } from '@/app/composition/subagent-log.js';
+import { derivedSessionLogPortOf } from '@/app/composition/derived-session-log.js';
 import { diagnosticsWithRuns } from '@/features/diagnostics/application/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import type { DiagnosticsPort, RunLedger } from '@/features/diagnostics/model/index.js';
@@ -123,13 +123,13 @@ export function useHistoricalColumns(runs: readonly HistoricalRun[]) {
   );
 }
 
-export function useSubagentLogPort(
+export function useDerivedLogPort(
   bridge: HostBridge | undefined,
   workspaceId: string,
   sessionId: string | null,
 ) {
   return useMemo(
-    () => subagentLogPortOf(bridge, workspaceId, sessionId),
+    () => derivedSessionLogPortOf(bridge, workspaceId, sessionId),
     [bridge, workspaceId, sessionId],
   );
 }
