@@ -1067,6 +1067,18 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         追加（2026-10-08，用户裁决）：`work_update` / `work_waive` / `work_query` 摘要由 owner 同键吸收卡恢复（design §23.9「工具卡
         吸收」），回放回执补带 `owner`；Wire：验收包 `work-tool-absorb-wire`（实时与撤销后回放）。变异：跨 owner 吸收放行 1、回查失败
         仍吸收 2+1（验收）、回放不读封存描述符 2+1（验收）、回放回执丢 owner 1+1（验收），均逐字节还原。
+  - [ ] C5 Subagent（分支 `feat/plugin-hardcut-subagent`，2026-10-09，落地记录 design §23.15；**台账行未关闭**）：
+        ①报告改 `plugin.<key>.report` 扩展事件，内联封存模型投影 / 历史卡描述符 / 作证 `derivedSessionId` / 计量 `metric`，
+        回放产通用 `presented`；线上只发 owner 键控卡（开始 / 收尾，`correlation.key` = 工作项标识，吸收派发工具卡）；
+        ②U11 三件零生产者原语随本片落地（`ExtensionEvent.derivedSessionId`、`derived-session` 块、App `DerivedSessionLogView`），
+        另增文本块 `callout`；G5 计量（`SessionStats.metrics`、Host 计量卡配装、资料页排行卡）替代 `SubagentStats`；
+        ③删 core `protocol/subagent.ts`（含 `continuable`）、`SubagentReportEvent`、会话→AgentEvent 重放投影、`'subagent-report'`
+        回放档，CLI 专用翻译 / 脱敏 / 死环境键，Host / CLI / App 依赖与别名，App `'subagent'` 行种类与过渡代码、活动面板子代理
+        分支与门禁允许项，UI 措辞表两键；④Wire：验收包 `host/subagent-cards-wire`（真派出 → 卡 → App 转录 → 作证计量 → 计量卡 →
+        撤销后回放）、`cli/subagent-cards-cli-wire`（打行 + 撤销后 `topos replay`）；补修 App 统计总览解码丢 `metrics`。
+        截图：活动面板 0 差异，实时卡与执行记录弹窗等价；**历史卡状态字色调有差异，待裁决**（§23.15）。关闭判据：①平台领域字节
+        余 App 4 处（派出 / 等待两条工具摘要，待裁决）②删包闭包被 Team 挡住（去掉 Team 依赖后错误全部是 Team 模块）③空 catalog
+        通过④owner 用例通过。变异见 §23.15（10 组，均逐字节还原）。
   - 接口变化（G4 已落地）：C5.4 整体由 G4 完成。`childSessionIdOf` / `isChildSessionId` 已委托 core
     `derivedSessionIdOf` / `parseDerivedSessionId`，`session-id.ts` 新增 `SUBAGENT_PLUGIN_ID` / `SUBAGENT_SESSION_MARK`，
     manifest 登记 `derivedSessions: [{ mark: 'sub', attested: true }]`；`ChildSessionLog` / `ChildRunUsage` 的 `subagentId`
@@ -1126,8 +1138,12 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
   `sessionControl.adopt` 只受内存认领表约束；提交判据与「只问归属者」始终以日志为准。会话一旦绑定但从未提交过
   （`session.create.engine` 之后停用插件），日志里还没有归属，首句会落主模型——归属随 C8-6 改由绑定动作写入。
 - **App 仍经 `@topos/plugin-work/wire` 过渡窄入口取工作项类型**（C4 引入，C6 / C8 删除）：团队活动面板与名册（C6）、
-  活动面板过渡期子代理 / 成员行（`active-dock-legacy.ts`，C5 / C6）、外部 Agent 任务列表刷新判据（C8）、`live-state` 的工作项树
+  活动面板过渡期成员行（`active-dock-legacy.ts`，C6；子代理那一支已随 C5 删除）、外部 Agent 任务列表刷新判据（C8）、`live-state` 的工作项树
   折叠只剩这几个消费者。Work 归属门禁对这一个窄入口登记了允许项，依赖门禁同。Work 台账行因此未关闭。
+- **子代理历史卡状态字色调与派出 / 等待两条工具摘要待裁决**（C5，design §23.15）：前者平台状态字色调只随 `activity.status`，
+  历史卡不带活动摘要即落缺省色；后者需值翻译与同 owner 回查，超出 U4。两者裁决前台账 Subagent 行不关闭。
+- **命令行子代理行改按 G2 通用规则**（C5）：开始帧也打一行、收尾只摆结论首行、`topos replay` 历史行只有「称呼 · 终态」，
+  不再逐字重放报告全文。
 - **会话检视列「任务」分区保留为 App 原生的通用活动分区**（C4，偏离 G 文档 K9，主会话 2026-10-08 已接受）。
 - **清单卡归属只活在进程内存**（C4）：进程重启后再动的旧项落进新一轮的卡；转录卡本就不进会话日志。
 - ~~`work_update` / `work_waive` / `work_query` 无工具卡摘要~~（C4）：已关闭（2026-10-08，用户裁决），由 owner 发同键吸收卡恢复，
@@ -1135,7 +1151,7 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 - **轨迹页工作项注入条目标题由「工作上下文」改为「任务清单」**（C4，主会话 2026-10-08 已接受）。
 - **封存描述符型 `presented` 暂无生产写入者**（G2 引入）：键控已由 C4 清单卡、`presented` 的 owner 投影一级来源已由
   C1 Context / C2 Memory / C4 注入事件、命名空间吸收（`absorbsToolCallId`）已由 C4 工具吸收卡首次生产（回放回执随之补带
-  `owner`）；封存描述符二级来源仍只有 acceptance 合成插件覆盖（Context 三条事件刻意封存 `none`），归 C5。
+  `owner`）；封存描述符二级来源已由 C5 子代理报告事件首次生产（撤销后回放由封存历史卡还原，验收包 `subagent-cards-wire` / `subagent-cards-cli-wire`）。
 - **CLI 终端只追加，键控替换与吸收工具卡不适用**（G2 偏差）：每一帧照实打一行，design §23.8 已记。
 - **派生会话隐藏按格式判，范围比此前略宽**（G4 引入）：此前只认 `--sub-` / `--member-`，现在任何
   `<会话>--<3–16 个小写字母>-<…>` 形状的标识都不进任务列表与对话计数，与有无插件登记无关。界面与 CLI 生成的会话

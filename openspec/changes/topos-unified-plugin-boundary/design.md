@@ -2764,3 +2764,77 @@ Host：直接提交在 `submitUserInput`（`requireModel` 之前）认领，队�
 **U20**。`PluginSessionPresentation` 增 `hidden?: true` / `reusable?: false`（其它值整份投影拒收），Host 列表按 `hidden`
 过滤；`session.submit.annotations`（键为插件 id、≤8 项、≤16 KiB）只交给对应认领者，公开队列项原样回显。App 不写死
 插件包名：附注键经 `pluginOwnerOf` 动态发现。
+
+### 23.15 硬切 C5 Subagent 落地记录（2026-10-09）
+
+分支 `feat/plugin-hardcut-subagent`。合并设计见 `diagnostics/hardcut-c4-c5-work-subagent.md` §5；本节记落地结果、
+截图对照与未关闭的原因。
+
+**落地**：
+
+- **owner**：报告改为 `plugin.<pluginKey>.report` 扩展事件，写入时内联封存模型投影（包裹全文逐字）、历史卡描述符、
+  作证 `derivedSessionId` 与计量 `metric: {key: 'expert-dispatch', label: 专家}`；线上只有 owner 的键控卡（开始 / 收尾各
+  一张，键 = 子代理标识 = 工作项标识，`correlation.key` 同值、带 U7 活动摘要与 U11 执行记录入口块，`absorbsToolCallId`
+  吸收派出它的那张工具卡）；manifest 登记 `declares.metrics`（标题「Agent · 子代理」）。
+- **U11 三件零生产者原语随首个生产者落地**：`ExtensionEvent.derivedSessionId`（写入期只许指向本会话派生的会话）、
+  `DisplayBlock` `{kind:'derived-session', sessionId, label, title, subject, settled?}`（封存校验要求派生格式与三段称呼）、
+  App 通用 `DerivedSessionLogView`（`DerivedSessionLogProvider port` / `DerivedSessionLogEntry`；端口缺席或父会话 ≠ 当前
+  会话即不摆入口；读时以卡片 owner 为 `ownerPluginId`、当前会话为 `parentSessionId` 经 `session.replay` 由宿主核对）。
+  另增 `text` 块 `format: 'callout'`（一句必须被读到的说明，App 与过程卡收场原因同一块样式，CLI 接到同一行末尾并升 warn）。
+- **G5 计量**：`SessionStats.metrics`（按插件键 + 计量键）替代 `SubagentStats`；Host `stats.overview` 按目录配上 owner 登记
+  的标题（`stats-metrics.ts`，登记了没计过的给零次卡），App 资料页每张画一张排行卡，文案逐字为「Agent · 子代理共 N 次」。
+- **平台删除**：core `protocol/subagent.ts`（含 `continuable`）与三个已知事件、`SubagentReportEvent`、会话→AgentEvent 重放投影、
+  `'subagent-report'` 回放档；CLI 专用翻译行、脱敏条目、死环境键；Host / CLI / App 的依赖与别名；App `'subagent'` 行种类、
+  `transcript-subagent.ts`、派发让位闸、活动面板子代理分支、`SubagentLogView`；UI 执行者措辞表两键。gallery 改用中性合成
+  执行者卡。
+- **Wire**：验收包 `host/subagent-cards-wire`（真 catalog → 真 Host 真派出 → 两张键控卡 → App 转录吸收派发卡 → 报告作证与
+  计量落盘 → `statsOverview` 计量卡 → 撤销插件后回放封存历史卡）、`cli/subagent-cards-cli-wire`（`topos run` 打行、撤销后
+  `topos replay` 由封存历史卡打行）、`host/subagent-event-replay-wire`（诊断页 owner 投影 / 空目录 / 撤销）。
+- **补修**：App `asStatsOverview` 此前丢掉 `metrics`，资料页那张排行卡在真实应用里不出现（单测直接吃 `ProfileView` 看不出）；
+  已改为逐张防御性解码并补 RPC → 设置页用例。
+
+**截图对照**（`assets/ux-c5-parity-*`；同一份示例数据，左为切片前 `bba5d974c` 的旧组件吃旧帧，右为 owner 真实生产函数算出的
+描述符经命名空间帧进新 App；临时夹具不入库）：
+
+![C5 切片前：子代理卡（亮）](assets/ux-c5-parity-before-cards-light.png)
+![C5 切片后：子代理卡（亮）](assets/ux-c5-parity-after-cards-light.png)
+![C5 切片前：子代理卡（暗）](assets/ux-c5-parity-before-cards-dark.png)
+![C5 切片后：子代理卡（暗）](assets/ux-c5-parity-after-cards-dark.png)
+![C5 切片前：活动面板（亮）](assets/ux-c5-parity-before-dock-light.png)
+![C5 切片后：活动面板（亮）](assets/ux-c5-parity-after-dock-light.png)
+![C5 切片前：执行记录读取失败（亮）](assets/ux-c5-parity-before-log-fail-0-light.png)
+![C5 切片后：执行记录读取失败（亮）](assets/ux-c5-parity-after-log-fail-0-light.png)
+
+- 活动面板亮 / 暗逐像素一致（差异像素 0；两侧都带四项工作项活动行，依赖方去重后留子代理行，总进度同为 1/4）；
+- 实时四张卡（运行中 / 已完成 / 失败带原因 / 已中断）、段头「子代理运行中」、执行记录入口位置逐像素一致；
+- 执行记录弹窗四态（加载 / 有记录 / 空且未收尾 / 读取失败）文字与结构逐字相同，像素差只在个别字形的抗锯齿（同侧连拍差异 0，
+  但两侧 DOM 文本与标记长度相同，未定位到布局差）；
+- **差异（未关闭原因之一）**：**历史卡的状态字色调**。切片前历史子代理卡按终态着色（已完成 = 次要文字色、失败 = 失败色、
+  已中断 = 半透明前景）；切片后历史卡刻意不带活动摘要（否则会进活动面板、把总进度凭空抬高），而平台状态字色调只随
+  `activity.status` 走，于是历史卡的状态字落到缺省色——已完成那一档差 40–47 级灰度，失败那一档会丢掉失败色。
+  修法需要裁决（二选一）：①给 `ExtensionDisplay` 增卡级 `status`（同一个六值闭集，只管卡头状态字色调，不进活动面板）；
+  ②历史卡带活动摘要，同时让活动面板与总进度只数实时帧（回放行不计）。两者都是平台规则变化，按 `rules/ux-design-workflow.md`
+  先出 UX 初稿再实现。
+
+**未关闭**（台账 Subagent 行仍为「待迁出」）：
+
+1. **平台领域字节 4 处**：App `tool-input.ts` 的派出 / 等待两条工具摘要（「专家称呼 · 任务首行」「等待 <称呼>」）及其用例里的
+   两个工具名常量。它们要「专家标识 → 称呼」的值翻译与「入参标识 → 同 owner 键控卡」的回查，超出 U4 的声明式规格；按
+   C4 的先例（§23.9「工具卡吸收」）可由 owner 发同键吸收卡恢复，但等待卡与历史回放里的派出卡都会变成另一种卡（展开后只剩结果、
+   不再显示入参），属可见变化，须先裁决。
+2. **删包闭包被 Team 挡住**：删 `{subagent, team, workflow}` 与验收包后，`pnpm install` 先因 App / CLI / Host 的
+   `@topos/plugin-team` 依赖失败；再把这三条依赖一并去掉后，全仓 build / typecheck 只剩 App 9、CLI 4、Host 30 条错误，**全部**
+   是 `@topos/plugin-team*` 模块缺失及其连带的隐式 any（Host 的 `agent-delegate` / `member-external-delegate` /
+   `run-wiring-team` / `summon*`），没有一条指向子代理或 Workflow；core、desktop 与其余插件通过。待 C6 后重验。
+3. 上面的历史卡状态字色调差异。
+
+空 catalog（`test/empty-catalog.test.ts` 4 条）与 owner 行为用例（`@topos/plugin-subagent` 全量）通过。
+
+**CLI 可见变化（接受 G2 规则）**：终端改按通用规则每帧一行「称呼 · 摘要 · 状态[ · 原因]」，开始帧也打一行（此前开始帧不打、
+由工具行代说）；收尾行只摆结论首行（此前逐字打整段结论）；`topos replay` 的历史卡行只有「称呼 · 终态」，不再逐字重放报告
+全文（全文仍在 `topos replay` 之外的诊断页 / 桌面端历史卡里）。
+
+**变异**（均逐字节还原）：卡片把别家插件当来处 App 红 2；父会话不符仍摆入口 App 红 1；解码放过非派生格式 App 红 2；
+作证不校验父会话 core 红 2；作证回落按本地标识认 core 红 1；回放有封存描述符仍先问在线插件 core 红 1（验收包只覆盖撤销后，
+0 红）；回放不读封存描述符 core 红 1 + 验收 Host 红 1 + CLI 红 1；活动面板去重方向反转 App 红 2；CLI 说明块不进行 红 1；
+计量卡按计量键后缀认领 Host 红 1（验收包真实目录只有一个登记者，0 红，故补合成双插件用例）。
