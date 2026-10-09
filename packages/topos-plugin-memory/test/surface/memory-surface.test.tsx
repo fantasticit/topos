@@ -212,4 +212,48 @@ describe('记忆设置界面', () => {
 
     expect(client.close).toHaveBeenCalledTimes(1);
   });
+
+  /*
+   * 承载这张界面的设置弹窗由 ui-api 客户端收起：它排在界面所有 `window` 监听之后，
+   * 把没被 `preventDefault` / `stopPropagation` 认领的 Esc 转成 `surface.dismiss`。
+   * 这里用同一判据、同一位置（打开气泡之后才挂、排在队尾）的监听代表那一路。
+   */
+  it('删除确认气泡开着时 Esc 只收起气泡并认领；再按 Esc 才轮到设置弹窗', async () => {
+    await mount(fakeClient('ws1'));
+    const user = userEvent.setup();
+    const remove = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(
+        '[data-memory-record="user-1"] [aria-label="删除记忆"]',
+      );
+      if (found === null) {
+        throw new Error('删除按钮尚未出现');
+      }
+      return found;
+    });
+    await user.click(remove);
+    const confirmOpen = () =>
+      [...document.querySelectorAll('.ant-popconfirm')].some(
+        (node) => !node.classList.contains('ant-popover-hidden'),
+      );
+    await waitFor(() => expect(confirmOpen()).toBe(true));
+
+    const dismissed: string[] = [];
+    const platformDismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.cancelBubble) {
+        dismissed.push('settings');
+      }
+    };
+    window.addEventListener('keydown', platformDismiss);
+    try {
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(confirmOpen()).toBe(false));
+      expect(dismissed).toEqual([]);
+      expect(document.activeElement).toBe(remove);
+
+      await user.keyboard('{Escape}');
+      expect(dismissed).toEqual(['settings']);
+    } finally {
+      window.removeEventListener('keydown', platformDismiss);
+    }
+  });
 });

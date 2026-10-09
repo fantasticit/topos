@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- 记忆编辑、提案与历史记录共享同一快照事务。 */
-import { Alert, Button, Input, Popconfirm, Spin, Switch, Tag } from 'antd';
+import { Alert, Button, Input, Spin, Switch, Tag } from 'antd';
 import {
   ArrowsClockwise,
   CaretDown,
@@ -30,6 +30,7 @@ import {
   memoryTagsOf,
 } from '../model/memory-center-view.js';
 import { MemoryProblemsAlert } from './MemoryProblemsAlert.js';
+import { OwnedPopconfirm } from './OwnedPopconfirm.js';
 import styles from './memory-center.module.css';
 
 const EMPTY: MemorySnapshot = {
@@ -299,13 +300,13 @@ function MemoryCard(props: {
             icon={<Pencil size={15} />}
             onClick={() => props.onEdit(record)}
           />
-          <Popconfirm
+          <OwnedPopconfirm
             title="删除这条记忆？"
             description="删除会生成一份可审计修订，但该记录将不再参与召回。"
             onConfirm={() => props.onRemove(record)}
           >
             <Button type="text" size="small" aria-label="删除记忆" icon={<Trash size={15} />} />
-          </Popconfirm>
+          </OwnedPopconfirm>
         </div>
       </div>
       <p
