@@ -49,6 +49,7 @@ import { mountInkTui, type MountTui } from './tui.js';
 import type { CliIo } from '../cli.js';
 import type { PluginContributionRegistry, PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
 import type { CliPluginGeneration } from './plugin-generation.js';
+import { heldSessionRefusal } from './session-holder.js';
 
 /** 产品名。横幅上那一行，别处不重复写。 */
 export const PRODUCT_NAME = 'Topos';
@@ -374,6 +375,14 @@ async function configureIfNeeded(
 }
 
 export async function runCommand(args: RunArgs, deps: RunCommandDeps): Promise<number> {
+  // 已归属插件的会话不交主模型续用（与桌面宿主同一判据）：先于配置向导与模型连接。
+  if (args.sessionId !== undefined) {
+    const refusal = await heldSessionRefusal(args.sessionId, deps);
+    if (refusal !== undefined) {
+      deps.io.err(refusal);
+      return EXIT_CODES.USAGE;
+    }
+  }
   // **落盘设置也算数**：只认环境变量的话，一个刚跑完向导的用户第一条命令仍会
   // 撞上"缺少模型端点配置"，而他确实配过了。
   const first = await loadSettings(deps.env, { homedir: deps.homedir });

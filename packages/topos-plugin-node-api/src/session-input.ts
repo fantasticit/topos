@@ -55,6 +55,11 @@ export type PluginSessionInputClaim =
       readonly kind: 'claimed';
       readonly start: () => void;
       readonly abandon?: ((reason: Error) => void) | undefined;
+      /**
+       * 这一认领接管的是**整条会话**（例如固定执行引擎的会话），不只是这一句。平台把认领者
+       * 写进会话日志作为归属事实；此后认领者缺席时，平台对这条会话的提交一律拒绝，不交主模型。
+       */
+      readonly holdSession?: true | undefined;
     }
   /** 交平台会话队列排队；放行时 fromQueue=true 再问一次，并带回 state。 */
   | { readonly kind: 'queued'; readonly state: Readonly<Record<string, unknown>> };

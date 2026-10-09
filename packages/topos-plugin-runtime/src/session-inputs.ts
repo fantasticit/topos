@@ -54,6 +54,11 @@ export interface SessionInputClaimRequest {
   readonly phase: PluginSessionInputContext['phase'];
   readonly backlog: boolean;
   transformInput(text: string): Promise<string>;
+  /**
+   * 会话日志里的归属事实（认领者插件标识）。给了就只问它一个：别的插件不能借认领
+   * 截走一条已归属的会话。
+   */
+  readonly heldBy?: string | undefined;
 }
 
 export type PluginSessionInputClaimResult =
@@ -62,6 +67,7 @@ export type PluginSessionInputClaimResult =
       readonly kind: 'claimed';
       readonly plugin: PluginIdentity;
       readonly start: () => void;
+      readonly holdSession: boolean;
     }
   | { readonly kind: 'queued'; readonly plugin: PluginIdentity; readonly state: JsonRecord };
 
@@ -95,7 +101,11 @@ function validClaim(pluginId: string, claim: unknown): PluginSessionInputClaim {
     if (claim.kind === 'unclaimed') {
       return claim as PluginSessionInputClaim;
     }
-    if (claim.kind === 'claimed' && typeof claim.start === 'function') {
+    if (
+      claim.kind === 'claimed' &&
+      typeof claim.start === 'function' &&
+      (claim.holdSession === undefined || claim.holdSession === true)
+    ) {
       return claim as PluginSessionInputClaim;
     }
     if (claim.kind === 'queued' && isRecord(claim.state)) {
@@ -151,6 +161,9 @@ export async function claimPluginSessionInput(
 ): Promise<PluginSessionInputClaimResult> {
   const taken: Taken[] = [];
   for (const { record, contribution } of enabledRecords(registry, enabledPluginIds)) {
+    if (request.heldBy !== undefined && record.plugin.id !== request.heldBy) {
+      continue;
+    }
     let claim: PluginSessionInputClaim;
     try {
       claim = validClaim(
@@ -186,7 +199,12 @@ export async function claimPluginSessionInput(
     return Object.freeze({ kind: 'unclaimed' });
   }
   return only.claim.kind === 'claimed'
-    ? Object.freeze({ kind: 'claimed', plugin: only.plugin, start: only.claim.start })
+    ? Object.freeze({
+        kind: 'claimed',
+        plugin: only.plugin,
+        start: only.claim.start,
+        holdSession: only.claim.holdSession === true,
+      })
     : Object.freeze({
         kind: 'queued',
         plugin: only.plugin,

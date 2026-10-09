@@ -1024,6 +1024,11 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
         portable 红 1、结论不封存模型判定红 3；U19/U20 双认领 红 runtime 2 / Host 1、附注广播 红 1/1、control 不校验认领者
         红 Host 1 + 验收 1、队列转给非认领者 红 1、claim 抛错回落主模型 红 2、hidden 不过滤 红 Host 1 + 验收 1、排空不交还
         红 1、owner 丢 hidden 投影 红 1/1；`forwardSessionQueue` 的 `claimant === undefined` 判据杀不死（与快照判据冗余）。
+        补（主会话裁定，fail-closed）：整条归属的会话认领时写归属事实 `topos.session.holder`（core
+        `sessionHolderEvent/Of`，随日志重建），之后只问归属者；归属者缺席（停用/撤销/不在目录）Host 提交与 CLI
+        `topos run --session` 一律拒绝（`SESSION_HOLDER_UNAVAILABLE`，CLI 退出码 2），CLI 插件命令的会话也记归属。
+        变异：不持久归属 红 2、缺席放行 红 2、按内存认领代替日志事实 红 3、不限只问归属者 红 1、CLI 不拦 红 1、
+        CLI 不记归属 红 1。
   - [ ] 10.13.2 C8-4 Team 成员委托与召唤（等 C6 slot）：`member-external-delegate.ts`、`summon-external-runtime.ts`、
         `run-wiring-team.ts`、`agent-delegate.ts` 的 external 分支、`external-agent-scope.ts`，及 Host 侧对应用例与
         `external-conversation-fixture.ts` / `external-poll.ts` / `external-wire-fixture.ts`。
@@ -1043,6 +1048,14 @@ targetEventDigest}` 身份，`compatDigest` 与发行链统一为 `sha256:<64hex
 
 ### 已知口子（§10）
 
+- **普通会话里的 `@` 提及在 External 停用后按普通文本交给主模型**（C8-3，主会话裁定可接受）：只有整条归属的
+  会话（固定执行引擎，认领时 `holdSession`）写入归属事实 `topos.session.holder` 并在认领者缺席时 fail-closed；
+  逐句认领的 `@` 直接指挥不写归属。
+- **宿主重启后外部任务队列要等 owner 再发布才显示**（C8-3，接受）：attach 不再向运行时拉队列，认领者经
+  `publishQueue` 推送快照；重启后首个快照出现在 owner 下次汇报时。
+- **归属事实只拦提交，不拦已在内存里接管**（C8-3 补）：宿主重启后、该会话下一次提交读到归属之前，别的插件的
+  `sessionControl.adopt` 只受内存认领表约束；提交判据与「只问归属者」始终以日志为准。会话一旦绑定但从未提交过
+  （`session.create.engine` 之后停用插件），日志里还没有归属，首句会落主模型——归属随 C8-6 改由绑定动作写入。
 - **G2 的 U6 `mark` 与 U7 `activity` 未开放**（G2 引入，待 UX 初稿）：通用条目行的五态记号与活动坞的通用活动条目
   都是现有卡片上没有的可见态，按规则须先出初稿；C4/C5/C6 迁移时若需要，先在本 change 补 §23.8 的初稿与裁决。
 - **`presented` 与命名空间键控 / 吸收暂无生产写入者**（G2 引入）：平台原语只有 acceptance 合成插件覆盖；首个

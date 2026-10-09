@@ -12,7 +12,13 @@ import { serveRun } from './serve.js';
 
 type HostDeps = Pick<RunCommandDeps, 'io' | 'env' | 'homedir' | 'isTty' | 'mount' | 'now' | 'repl'>;
 
-function adaptSession(session: PluginCliSession): ReplSession {
+/** 每一轮开跑前的平台记账（例如写下会话归属）；失败即这一轮不开跑。 */
+type BeforeTurn = (session: {
+  readonly sessionId: string;
+  readonly workspaceId: string;
+}) => Promise<void>;
+
+function adaptSession(session: PluginCliSession, beforeTurn?: BeforeTurn): ReplSession {
   return {
     get sessionId() {
       return session.sessionId;
@@ -28,6 +34,7 @@ function adaptSession(session: PluginCliSession): ReplSession {
     },
     ...(session.enqueue === undefined ? {} : { enqueue: (text: string) => session.enqueue!(text) }),
     async beginTurn(spec) {
+      await beforeTurn?.({ sessionId: session.sessionId, workspaceId: session.workspaceId });
       const pair = createInProcessTransportPair();
       const finished = serveRun({
         server: pair.server,
@@ -47,8 +54,9 @@ function adaptSession(session: PluginCliSession): ReplSession {
 async function executeInvocation(
   invocation: PluginCliSessionInvocation,
   deps: HostDeps,
+  beforeTurn?: BeforeTurn,
 ): Promise<number> {
-  const session = adaptSession(await invocation.openSession());
+  const session = adaptSession(await invocation.openSession(), beforeTurn);
   const args = {
     kind: 'run' as const,
     prompt: invocation.prompt,
@@ -94,8 +102,12 @@ async function executeInvocation(
  * 通用持续会话呈现器：插件只实现会话（`PluginCliSession`），终端 REPL、单轮驱动与
  * 帧渲染都在 CLI 这一侧。插件命令经 `PluginCliCommandContext.sessionHost` 拿到它。
  */
-export function createPluginSessionHost(deps: HostDeps): PluginCliSessionHost {
+export function createPluginSessionHost(
+  deps: HostDeps,
+  beforeTurn?: BeforeTurn,
+): PluginCliSessionHost {
   return Object.freeze({
-    execute: (invocation: PluginCliSessionInvocation) => executeInvocation(invocation, deps),
+    execute: (invocation: PluginCliSessionInvocation) =>
+      executeInvocation(invocation, deps, beforeTurn),
   });
 }

@@ -79,6 +79,23 @@ export function publishedQueueOf(
 }
 
 /** 平台在一句输入被认领时记下认领者；不经插件端口，插件无从自报。 */
+/** 日志里读到或刚写下的会话归属；只用来拦住别的插件接管，判据的权威仍是日志。 */
+const holders = new WeakMap<ToposHost, Map<string, string>>();
+
+export function rememberSessionHolder(host: ToposHost, sessionId: string, pluginId: string): void {
+  let table = holders.get(host);
+  if (table === undefined) {
+    table = new Map();
+    holders.set(host, table);
+  }
+  table.set(sessionId, pluginId);
+}
+
+function heldByOther(host: ToposHost, sessionId: string, pluginId: string): boolean {
+  const holder = holders.get(host)?.get(sessionId);
+  return holder !== undefined && holder !== pluginId;
+}
+
 export function recordSessionClaim(host: ToposHost, sessionId: string, pluginId: string): void {
   const table = tableOf(host);
   const current = table.sessions.get(sessionId);
@@ -151,7 +168,7 @@ function adopt(host: ToposHost, pluginId: string, session: PluginSessionRef): vo
     throw new PluginSessionUnavailableError(session.sessionId, '会话不在这台宿主上。');
   }
   const claimant = sessionClaimantOf(host, session.sessionId);
-  if (claimant !== undefined) {
+  if (claimant !== undefined || heldByOther(host, session.sessionId, pluginId)) {
     throw new PluginSessionNotOwnedError(pluginId, session.sessionId);
   }
   if (record.phase !== 'idle' && record.phase !== 'error') {

@@ -194,6 +194,8 @@ async function claimBound(
   );
   return {
     kind: 'claimed',
+    // 固定执行引擎的会话整条归本插件：平台写下归属事实，本插件缺席时拒绝提交而不交主模型。
+    holdSession: true,
     abandon: (reason) => submission.reject(reason),
     start() {
       listenForStop(scope, session);

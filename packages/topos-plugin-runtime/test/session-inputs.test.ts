@@ -87,6 +87,27 @@ describe('会话输入认领', () => {
     expect(abandons.every((abandon) => abandon.mock.calls.length === 1)).toBe(true);
   });
 
+  it('会话已归属某插件时只问它：别的插件问都不问，截不走这条会话', async () => {
+    const other = vi.fn(() => ({ kind: 'claimed', start: () => {} }));
+    const registry = registryWith(
+      [ONE, other],
+      [TWO, () => ({ kind: 'claimed', start: () => {}, holdSession: true })],
+    );
+    const result = await claimPluginSessionInput(registry, { ...request(), heldBy: TWO.id });
+    expect(result).toMatchObject({ kind: 'claimed', plugin: TWO, holdSession: true });
+    expect(other).not.toHaveBeenCalled();
+  });
+
+  it('holdSession 只接受 true；别的值按提供方错误拒收', async () => {
+    const registry = registryWith([
+      ONE,
+      () => ({ kind: 'claimed', start: () => {}, holdSession: 'yes' }),
+    ]);
+    await expect(claimPluginSessionInput(registry, request())).rejects.toMatchObject({
+      code: 'INVALID_SESSION_INPUT_CLAIM',
+    });
+  });
+
   it('排队与认领撞在一起同样是重复认领', async () => {
     const registry = registryWith(
       [ONE, () => ({ kind: 'queued', state: {} })],

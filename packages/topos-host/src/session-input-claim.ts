@@ -5,7 +5,14 @@
  * 宿主不认识任何认领者，也不读附注内容：附注按插件标识原样分发（只交给键名对应的那个
  * 插件），排队私有状态只交回排队的那个插件。认领失败原样抛给提交方——**绝不静默回落主模型**。
  */
-import { openSessionContext } from '@topos/core';
+import {
+  openSessionContext,
+  openSessionLog,
+  SESSION_HOLDER_UNAVAILABLE_CODE,
+  SESSION_HOLDER_UNAVAILABLE_MESSAGE,
+  sessionHolderEvent,
+  sessionHolderOf,
+} from '@topos/core';
 import {
   PLUGIN_SESSION_QUEUE_ACTIONS,
   type PluginSessionQueueAction,
@@ -19,11 +26,13 @@ import {
 } from '@topos/plugin-runtime';
 
 import { enabledPluginIdsOf } from './enabled-plugin-set.js';
+import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, optionalStringArray, requiredString } from './json-rpc.js';
 import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import {
   publishedQueueOf,
+  rememberSessionHolder,
   recordSessionClaim,
   releaseSessionClaim,
   sessionClaimantOf,
@@ -44,6 +53,30 @@ function transformFor(host: ToposHost, session: PluginSessionRef) {
     );
 }
 
+const SESSION_HOLDER_DECLINED_MESSAGE =
+  '此会话由插件处理，但插件这次没有接手这条输入。请稍后重试；如仍无法继续，请在「插件」页停用后重新启用该插件。';
+
+function holderUnavailable(): HostError {
+  return new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_UNAVAILABLE_MESSAGE, {
+    rpcCode: -32010,
+    httpStatus: 409,
+  });
+}
+
+/** 归属插件此刻是否在场：已启用、且有一代 active 的会话输入认领。按归属事实判断，不按名字猜。 */
+async function holderPresent(host: ToposHost, pluginId: string): Promise<boolean> {
+  const registry = host.pluginContributions;
+  if (registry === undefined || !(await enabledPluginIdsOf(host)).has(pluginId)) {
+    return false;
+  }
+  return registry
+    .list('session-input')
+    .some(
+      (record) =>
+        record.plugin.id === pluginId && registry.generationState(record.plugin) === 'active',
+    );
+}
+
 /**
  * 问一遍。认领了返回 `true`（这一句已经交出去或排进平台队列），没人认领返回 `false`，
  * 由调用方交主模型。
@@ -54,13 +87,25 @@ export async function claimSessionInput(
   input: QueuedInput,
   fromQueue: boolean,
 ): Promise<boolean> {
+  const record = host.sessions.require(sessionId);
+  const session = { sessionId, workspaceId: record.workspaceId };
+  // 会话归属事实只从日志读：宿主重启、换宿主打开都是同一个判据，不依赖内存认领表。
+  const log = openSessionLog({
+    store: (await host.workspaceOf(record.workspaceId)).events,
+    sessionId,
+  });
+  const holder = sessionHolderOf(await log.records());
+  if (holder !== undefined) {
+    rememberSessionHolder(host, sessionId, holder);
+    if (!(await holderPresent(host, holder))) {
+      throw holderUnavailable();
+    }
+  }
   if (host.pluginContributions === undefined) {
     return false;
   }
   // 认领者的会话状态挂在它的生命周期上；先确保用户作用域已经打开。
   await openHostPluginUserScope(host);
-  const record = host.sessions.require(sessionId);
-  const session = { sessionId, workspaceId: record.workspaceId };
   const result = await claimPluginSessionInput(
     host.pluginContributions,
     {
@@ -78,10 +123,18 @@ export async function claimSessionInput(
       phase: record.phase,
       backlog: host.sessions.hasBacklog(sessionId),
       transformInput: transformFor(host, session),
+      ...(holder === undefined ? {} : { heldBy: holder }),
     },
     await enabledPluginIdsOf(host),
   );
   if (result.kind === 'unclaimed') {
+    if (holder !== undefined) {
+      // 已归属的会话不交主模型：认领者在场却没接手，同样 fail-closed。
+      throw new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_DECLINED_MESSAGE, {
+        rpcCode: -32010,
+        httpStatus: 409,
+      });
+    }
     return false;
   }
   if (result.kind === 'queued') {
@@ -91,6 +144,11 @@ export async function claimSessionInput(
     });
     host.emitQueue(sessionId);
     return true;
+  }
+  if (result.holdSession && holder === undefined) {
+    // 先写归属事实再启动：认领者此后缺席，这条会话不会落到主模型上。
+    await log.append([sessionHolderEvent(result.plugin.id, Date.now())]);
+    rememberSessionHolder(host, sessionId, result.plugin.id);
   }
   recordSessionClaim(host, sessionId, result.plugin.id);
   host.emitFrame(sessionId, userTurnFrame(input.text, input.at));

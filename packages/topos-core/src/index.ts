@@ -296,6 +296,11 @@ export {
   isModelVisible,
   openSessionLog,
   replayEvents,
+  SESSION_HOLDER_EVENT,
+  SESSION_HOLDER_UNAVAILABLE_CODE,
+  SESSION_HOLDER_UNAVAILABLE_MESSAGE,
+  sessionHolderEvent,
+  sessionHolderOf,
   streamIdForSession,
 } from './session/index.js';
 

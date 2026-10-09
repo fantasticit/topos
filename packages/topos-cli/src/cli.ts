@@ -31,6 +31,7 @@ import {
   type CliPluginGeneration,
 } from './commands/plugin-generation.js';
 import { createPluginSessionHost } from './commands/plugin-session-host.js';
+import { recordSessionHolder } from './commands/session-holder.js';
 import type { EnvTable } from './commands/config.js';
 import { createCliProcessPlatform } from './commands/cli-process-platform.js';
 
@@ -106,16 +107,6 @@ async function runPluginCommand(
         workspaceId: settings.workspaceId,
         now: deps.now ?? Date.now,
         isProcessAlive: processAlive,
-        // 通用持续会话呈现器：插件只实现会话，终端交互与帧渲染留在 CLI。
-        sessionHost: createPluginSessionHost({
-          io,
-          env,
-          ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
-          ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
-          ...(deps.mount === undefined ? {} : { mount: deps.mount }),
-          ...(deps.now === undefined ? {} : { now: deps.now }),
-          ...(deps.repl === undefined ? {} : { repl: deps.repl }),
-        }),
         ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
         ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
         ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
@@ -125,6 +116,22 @@ async function runPluginCommand(
         closeProcessScope: processPlatform.closeScope,
         // 每轮工作目录的进程附件按命令所属插件这一代签发，授权仍走 catalog 与 grant。
         processRunsFor: (plugin) => processPlatform.runs(plugin, generation.snapshot.registry),
+        // 通用持续会话呈现器：插件只实现会话，终端交互与帧渲染留在 CLI；每一轮开跑前把
+        // 会话归属记在命令所属插件名下（与桌面宿主同一份事实）。
+        sessionHostFor: (plugin) =>
+          createPluginSessionHost(
+            {
+              io,
+              env,
+              ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+              ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
+              ...(deps.mount === undefined ? {} : { mount: deps.mount }),
+              ...(deps.now === undefined ? {} : { now: deps.now }),
+              ...(deps.repl === undefined ? {} : { repl: deps.repl }),
+            },
+            (session) =>
+              recordSessionHolder(runtime, { userId: settings.userId, ...session }, plugin.id),
+          ),
       },
     );
   } finally {

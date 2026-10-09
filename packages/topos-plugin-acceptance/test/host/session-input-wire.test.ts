@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import { openSessionLog, SESSION_HOLDER_UNAVAILABLE_MESSAGE, sessionHolderOf } from '@topos/core';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
 import {
   sessionInputContribution,
@@ -139,6 +140,78 @@ describe('会话输入认领穿过真实激活', () => {
           expect(() => claimer.owns(SESSION)).toThrow(
             expect.objectContaining({ code: 'PLUGIN_SESSION_CONTROL_UNAVAILABLE' }),
           );
+        },
+        { pluginCatalog: fixture.runtime.catalog, pluginContributions: fixture.runtime.registry },
+      );
+    } finally {
+      await fixture.dispose();
+    }
+  });
+
+  it('整条归属的会话：归属事实写进日志；认领者缺席即拒绝提交，别的插件截不走，主模型不接', async () => {
+    const asked: string[] = [];
+    const holderStart = vi.fn();
+    const fixture = await startRuntimePlugins(
+      [
+        { id: '@fixture/holder', key: 'holder', claims: '固定会话' },
+        { id: '@fixture/greedy', key: 'greedy', claims: '截走' },
+      ].map(({ id, key, claims }) => ({
+        manifest: manifestOf(id, key),
+        activate(registrar: PluginRegistrar) {
+          registrar.register(
+            'session-input',
+            'main',
+            sessionInputContribution({
+              async claim(context) {
+                asked.push(`${id}:${context.input.text}`);
+                if (!context.input.text.startsWith(claims)) {
+                  return { kind: 'unclaimed' };
+                }
+                return id === '@fixture/holder'
+                  ? { kind: 'claimed', start: holderStart, holdSession: true }
+                  : { kind: 'claimed', start: () => {} };
+              },
+            }),
+          );
+        },
+      })),
+    );
+    try {
+      await withHost(
+        async (host) => {
+          await openWorkspace(host);
+          await provisionModel(host);
+          await host.createSession(SESSION.sessionId, 'w1');
+          await host.submit(SESSION.sessionId, '固定会话 第一句', 'read-only');
+          expect(holderStart).toHaveBeenCalledTimes(1);
+          const workspace = await host.workspaceOf('w1');
+          const log = openSessionLog({ store: workspace.events, sessionId: SESSION.sessionId });
+          expect(sessionHolderOf(await log.records())).toBe('@fixture/holder');
+          host.emitStatus(SESSION.sessionId, 'idle');
+
+          // 已归属：只问归属者，别的插件连被问的机会都没有；归属者不接手也不交主模型。
+          asked.length = 0;
+          await expect(
+            host.submit(SESSION.sessionId, '截走 这一句', 'read-only'),
+          ).rejects.toMatchObject({ code: 'SESSION_HOLDER_UNAVAILABLE' });
+          expect(asked).toEqual(['@fixture/holder:截走 这一句']);
+
+          // 归属者这一代排空（停用/撤销）：提交一律拒绝并给出通用提示。
+          const holder = fixture.runtime.registry
+            .list('session-input')
+            .find((record) => record.plugin.id === '@fixture/holder')!.plugin;
+          await fixture.runtime.registry.drain(holder);
+          asked.length = 0;
+          await expect(
+            host.submit(SESSION.sessionId, '截走 第三句', 'read-only'),
+          ).rejects.toMatchObject({
+            code: 'SESSION_HOLDER_UNAVAILABLE',
+            message: SESSION_HOLDER_UNAVAILABLE_MESSAGE,
+          });
+          expect(asked).toEqual([]);
+          expect(
+            (await log.records()).filter((record) => record.value.type === 'user.message'),
+          ).toEqual([]);
         },
         { pluginCatalog: fixture.runtime.catalog, pluginContributions: fixture.runtime.registry },
       );

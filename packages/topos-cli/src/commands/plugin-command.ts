@@ -4,6 +4,7 @@ import type {
   PluginIdentity,
   PluginProcessAccessProvider,
   PluginProcessRunAttachmentProvider,
+  PluginCliSessionHost,
 } from '@topos/plugin-node-api';
 import {
   type OwnedPluginContribution,
@@ -22,6 +23,8 @@ export interface PluginCliCommandDispatchOptions {
   /** 按命令所属插件签发每轮工作目录的进程附件；缺省不签发（插件拿不到 `processRuns`）。 */
   readonly processRunsFor?:
     ((plugin: PluginIdentity) => PluginProcessRunAttachmentProvider) | undefined;
+  /** 按命令所属插件签发通用持续会话宿主（会话归属记在这个插件名下）；缺省用上下文里那一份。 */
+  readonly sessionHostFor?: ((plugin: PluginIdentity) => PluginCliSessionHost) | undefined;
 }
 
 function commandOwner(
@@ -83,6 +86,7 @@ export function dispatchPluginCliCommand(
   );
   // 进程附件只按命令的 exact owner 签发：调用方无法替别的插件申请工作目录 scope。
   const processRuns = options.processRunsFor?.(owner.record.plugin);
+  const sessionHost = options.sessionHostFor?.(owner.record.plugin) ?? context.sessionHost;
   // 经在途账本执行：所属插件代排空时命令收到 signal，排空后兑现的退出码改报「结果未知」。
   return pluginInvocationLedgerOf(owner.registry)
     .invoke(owner.record, (signal) =>
@@ -91,6 +95,7 @@ export function dispatchPluginCliCommand(
         argv: argv.slice(1),
         processes: invocation.access,
         ...(processRuns === undefined ? {} : { processRuns }),
+        ...(sessionHost === undefined ? {} : { sessionHost }),
         peers,
         signal,
       }),
