@@ -21,6 +21,7 @@ import '@/shared/theme/native-chrome.css';
 import '@/shared/ui/markdown.css';
 import type { ServerFrame } from '@topos/core/protocol';
 import 'antd/dist/reset.css';
+import { withComposerAddon } from './composer-addon-preview.js';
 import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
 import { PREVIEW_PETS } from './preview-pets.js';
@@ -563,7 +564,7 @@ const root = document.getElementById('root');
 if (root !== null) {
   createRoot(root).render(
     <App
-      bridge={withInspectorSections(previewBridge())}
+      bridge={withInspectorSections(withComposerAddon(previewBridge()))}
       initial={{
         ...stateOf(),
         scheme: new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light',

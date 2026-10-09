@@ -66,10 +66,10 @@ afterAll(async () => {
 });
 
 /** 整壳验收台。等到输入坞出现为止——那是"这一页真的装配完了"的第一个可见事实。 */
-async function openShell(): Promise<Page> {
+async function openShell(query = ''): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(20_000);
-  await page.goto(`${baseUrl}app.html`);
+  await page.goto(`${baseUrl}app.html${query}`);
   await page.locator('[data-composer-dock]').waitFor();
   return page;
 }
@@ -429,8 +429,13 @@ describe('浮层与分栏的几何', () => {
    * 那一格是 `antd-theme.ts` 里按组件族各自定的（下拉与气泡同为一档，模型面板走
    * `--radius-panel`），属于已归档的取舍，不是这次要治的不一致。
    */
-  it('上下文用量与发送方式两个气泡，边与影跟模型面板同一档', async () => {
-    const page = await openShell();
+  /*
+   * 第一个气泡是**插件的输入框工具条浮层**（`composer-addon` 槽、`popover` 布局）。平台包里
+   * 不认任何官方插件，所以这一页挂的是 `?composerAddon=1` 那个合成插件
+   * （`gallery/composer-addon-preview.ts`），入口走通用的 `[data-composer-addon-trigger]`。
+   */
+  it('插件工具条浮层与发送方式两个气泡，边与影跟模型面板同一档', async () => {
+    const page = await openShell('?composerAddon=1');
     await page.locator('[data-composer-model]').click();
     await page.locator('[data-model-menu]').waitFor();
     const reference = await surfaceOf(page, '[data-model-menu]');
@@ -440,9 +445,10 @@ describe('浮层与分栏的几何', () => {
     /*
      * **只量此刻露着的那一个。** antd 关掉气泡只是给根节点加一格 `-hidden` 并不卸载，
      * 于是第二轮时页面上有两张面——不筛掉上一张，量到的是一个已经不在屏幕上的东西。
+     * 插件浮层更甚：它 `forceRender`，打开之前就常驻一张藏着的面。
      */
     const shown = '.ant-popover:not(.ant-popover-hidden)';
-    for (const trigger of ['[data-context-usage-trigger]', '[data-composer-shortcut]']) {
+    for (const trigger of ['[data-composer-addon-trigger]', '[data-composer-shortcut]']) {
       await page.locator(trigger).click();
       await page.locator(`${shown} .ant-popover-container`).waitFor();
       const surface = await surfaceOf(page, `${shown} .ant-popover-container`);
@@ -457,7 +463,8 @@ describe('浮层与分栏的几何', () => {
        */
       const rootFilter = await page.$eval(shown, (el) => getComputedStyle(el).filter);
       expect(rootFilter).toBe('none');
-      await page.keyboard.press('Escape');
+      // 再点一次入口收起：插件浮层不收 Esc，两格同一种收法。
+      await page.locator(trigger).click();
       await page.waitForFunction(
         (selector: string) => document.querySelector(selector) === null,
         shown,
