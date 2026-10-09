@@ -1567,6 +1567,14 @@ activation；它不改变用户保存的 enabled/disabled 偏好。每个非 act
 | app capability/connector command maps、tool label/icon maps、host DTO 中的插件字段 | 插件名称、图标、工具参数与控制方法解释                                           | manifest metadata、闭合 presentation atoms 与不透明 control handle                                            |
 | `@topos/ui/process-names.ts`、`surface.ts` 等 manifest-free shared 代码            | tool 名称/文案表、team/external-agent 等插件 DTO 与 slot                         | tool display/presentation descriptor 回插件；领域 surface API 回所属插件                                      |
 
+**专家包资产格式的例外（§23.4 裁决，硬切 C6 补记）**：专家包清单的 `expertType: team` / `teamInfo`
+是随仓分发的第三方资产格式（workbuddy 清单），不是 Team 插件的领域状态。core 的清单解析与它的用例
+（`expert/package.ts` 及 `test/expert/{package,roster,package-avatar}.test.ts`、`test/node/expert-package.test.ts`、
+`test/composition/expert-package-definitions.test.ts`、`test/protocol/summon.test.ts`）保留这个词，进 Team
+领域字节门禁的白名单；平台只经 `expertPackageShapeOf` 把它映射为召唤目录里中性的「一组」（`group`），
+带名单的包如何协同由声明 `packageGroups` 的召唤提供方解释。若将来需要把这一格式也迁出，需要
+「专家包格式扩展」原语，另立裁决。
+
 文件名改变不等于完成。若搬迁后 app/core/host 中仍保存相同领域状态机、字段解释或用户文案，ledger
 行不得关闭。反过来，工作区、会话、通用 composer、主题引擎、窗口管理等平台本身的容器继续留在
 平台包，但它们只能处理 capability schema 与不透明句柄，不能理解是谁在调用。
@@ -3123,3 +3131,100 @@ stopped`），封存校验与活动摘要同严；平台按它给卡头状态字
   owner 红 1；吸收键忽略 owner（跨 owner 吸收）App 红 1；回放不读封存描述、改问在线插件 验收 Host 红 1 + CLI 红 1；吸收卡不封存
   描述符 验收 Host 红 1。
 - **台账**：Subagent 行平台领域字节清零、两处可见差异关闭；仅剩删包闭包被 Team（C6）挡住一项，保持「待迁出」，待 C6 后重验。
+
+### 23.18 App 团队界面迁移的呈现决策备忘（S-APP-19 … S-APP-21，2026-10-09，待裁决）
+
+硬切 C6 第一阶段（§23.19）已把 Team 的事件、召唤、装配从 core / Host / CLI 迁回 owner；**App 侧仍有 160 个
+文件带团队字节**（验收门禁 `team-platform-domain-bytes` 的待迁出名单），集中在三块。其中两块的目标外观
+不能由 `rules/` 判定，需要用户裁决后再出初稿图、再实现；本节只列选项与推荐，**不含初稿图**（画哪一种
+取决于裁决），故状态为「待裁决」，不是初稿。
+
+**S-APP-19 成员转录卡（C6-6）**。现状：团长转录里连续的成员行被收成一块 `TeamBoard`，每位成员一张
+`TeamMemberCard`（身份行带头像 / 产品标志 / 运行方式 / 工作目录、领的活、执行导轨、结论正文、收场原因），
+帧来自本插件命名空间下的成员帧（过渡期 App 经 `@topos/plugin-team/browser` 读帧）。
+
+| 选项      | 做法                                                                                                                                                                                                                          | 外观                                                                                                                                                                         | 代价 / 风险                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| A（推荐） | Team 发**键控描述符卡**（键 = 工作项标识，`correlation.key` 同值；头像种子、两枚标签放运行方式与专家、状态、正文块放任务 / 进度 / 结论 / 收场原因，`derived-session` 块放成员执行记录入口），App 用通用 `PresentationCard` 画 | 信息不丢，版式变成与子代理卡同一套；**不再成组**（R2：成员与助手行交错时位置随帧序）、执行导轨与流光不再画在成员卡里（外部运行时的过程帧仍由 External 的呈现原语画在转录里） | 小；零新平台原语；平台领域字节清零最快                                                |
+| B         | 实现 G1「转录卡片实时实例」：Host 为实时帧签发 surface handle，App 在转录里嵌 Team 的隔离 surface 画原 `TeamBoard`                                                                                                            | 可做到截图等价                                                                                                                                                               | 大：新平台原语（handle 签发、iframe 高度、转录虚拟化下的生命周期、回放语义）+ R3 风险 |
+| C         | A 的变体：只给通用描述符加一格「按 `correlation` 连续成组」的容器                                                                                                                                                             | 成组保留、卡片内版式仍变                                                                                                                                                     | 中：一个新平台展示规则，需另立 UX 初稿                                                |
+
+推荐 A：成员卡要回答的「谁、在干什么、回来没有、为什么没成、去哪看过程」五件事都有通用块承载，与 C5 的
+子代理卡同一种呈现，用户在两类派生执行之间不必学两套卡片；B 的投入只换来版式等价。
+
+**S-APP-20 团队活动分区（C6-5）**。迁成 Team 自己的 `conversation-inspector` 分区 surface，主体照搬现有
+`TeamActivityPanel` 一族组件，按 §23.7 的通用约定做前后截图等价——**不需要裁决**，但数据要改由 Team 侧
+物化（名册、成员状态、工作项、黑板），经 topic 推送；`active-dock-legacy` 的成员行改为成员描述符的活动摘要
+（`correlation.key` = 工作项标识，与 Work 的工作项行按依赖方去重）。
+
+**S-APP-21 启动台 / 输入区的团队入口（C6-7）**。现状有三处团队专属入口：`/` 里由 `team.list` 派生的「团队」
+分区（与召唤目录的「Agent 小队」分区是同一批东西，靠去重避免两行）、输入框里对当前小队成员的 `@` 点名、
+文件选择器里的团队成员选项。
+
+| 选项      | 做法                                                                                                                                                                                        | 外观                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| A（推荐） | 删除 `/` 的「团队」分区（召唤目录的「Agent 小队」分区已覆盖同一批条目、同一动作）；成员 `@` 点名与文件选择器里的成员项改由 Team 经 `@` 候选提供方贡献（与 C3c 正在做的 `@` 候选同一个原语） | `/` 少一个重复分区；`@` 列表外观不变 |
+| B         | 保留「团队」分区，改由 Team 经 `appActions: composer-slash` 贡献                                                                                                                            | 不变                                 |
+
+推荐 A：「团队」分区与「Agent 小队」分区选中后做的是同一件事（都落同一个会话召唤字段），保留两个入口只会
+继续需要去重规则。`@` 点名一项须与 C3c 协调，避免两片同时改 `@` 候选来源。
+
+裁决之后：S-APP-19 / S-APP-21 先出初稿图（亮 / 暗 × 1440 / 390，现状基线同脚本截取），再实现；S-APP-20
+直接实现并补前后截图。
+
+### 23.19 硬切 C6 Team 第一阶段落地记录（2026-10-09）
+
+分支 `feat/plugin-hardcut-team`。诊断 `diagnostics/hardcut-c6-team.md`（C6-1 … C6-4 与 C6-8 前半）。
+
+**C6-2 团队目录**：`@topos/plugin-team/node` 的 `teamsDirOf(paths) = paths.dataDir('teams')`，物理位置
+`<ws>/teams` 不变；core `WorkspacePaths.teams` 删除；CLI `init` 不再替插件铺演示 `TEAM.md`。
+
+**C6-1 成员事件迁出 core**：成员四帧改为 `plugin.<key>.member-started / -status / -report / -progress`
+（`@topos/plugin-team` 的 `protocol/member-frames.ts`，浏览器安全，经 `./browser` 出口），按逃生舱发出；
+唤醒改为 `plugin.<key>.member-wakeup` 扩展事件，写入时内联封存模型投影（`operation`，投影只搬运 `text`）、
+`uiPresentation: none`，回放由 owner `replayEntry` 产通用 `presented`（标签「协作通知」、标题为终态词、摘要为
+正文首行）。core 删 `protocol/member.ts`、四个已知帧类型、`MemberWakeupEvent` 与 observability 的
+`member-wakeup` 档；认领源放宽为 `ClaimedEvent = ModelVisibleEvent | ExtensionEvent`。偏差：轨迹页「协作通知」
+条目的摘要由全文变为首行（全文仍在详情里）。
+
+**C6-3 开放召唤引用（G4）**：
+
+- core：`SummonRef = { provider, id }`，`EXPERT_PACKAGE_SUMMON_PROVIDER = 'expert-package'` 是平台唯一认识的
+  来源；`SummonShape = 'agent' | 'group'`；`summonRefOf` / `sameSummonRef`；`expertPackageShapeOf`（§18 资产格式例外）。
+- contract：`declares.summonProviders: [{ id }]`；node-api：`summonProviderContribution({ list(ctx), resolve(ctx, id),
+remove?(ctx, id), packageGroups? })`，条目 `{ id, shape, lead, ...插件字段 }`；解释结果 `{ persona?, runtimeBinding? }`；
+  `PluginRunContext` 增 `sessionId` / `environment` / `summon: { current?, select(ref) }`。
+- runtime：`listPluginSummonables`（`provider` 由平台填、插件自报覆盖；形状不合或同目录重复标识整份拒收）、
+  `resolvePluginSummon`（只问 `provider` 指名且当前代 active、在启用集合里的那一个；否则 `unavailable`）、
+  `removePluginSummonable`、`pluginPackageGroupsAvailable`。
+- Host：会话文档改名 `summon.json`，旧形状 / 旧文件名 / `TOPOS_TEAM` 初值一律按「未召唤」；`summon.list` 回
+  `{ experts, groups }`（按形状分栏，插件条目与专家包同形状同标识时包赢）；`summon.select/remove` 收 `{ provider, id }`；
+  召唤闸每一轮装配再过一次：提供方不在运行 `SUMMON_PROVIDER_UNAVAILABLE`（文案取目录标题，不吐插件 id），带名单的
+  专家包没有 `packageGroups` 提供方 `SUMMON_NEEDS_PROVIDER`（取代原 `assertSummonCapable`）。专家包的插件投影仍不按
+  启用集合裁（与迁移前同一行为）。外部运行时接管改读提供方的 `runtimeBinding`（**过渡**，C8-4 移入 External）。
+- Team：`summon-provider: workspace-roster`（工作区小队 + 自建 Agent，同名小队赢；外部运行方式的档案交接管请求而
+  非人格）、`expert-package-projection: package-members`（带名单专家包的名单）。
+- App / ui / automation：召唤卡带 `provider`，`kind` 的取值改为 `expert | group`，目录栏 `teams` → `groups`；
+  自动化任务里的召唤改存 `{ provider, id }`（旧形状拒收）。启动台 / 输入区外观不变。
+
+**C6-4 装配归零（G7）**：Host 删 `run-wiring-team` / `team-source` / `agent-delegate` / `member-external-delegate`，
+`run-wiring` 不再认识任何团队配置键；Team 的 run contribution 从 `PluginRunContext` 自物化团队与管理面配置
+（`node/runtime-facts.ts`；组合根没有召唤入口时不交管理面）；成员执行体迁入 `node/member-delegates.ts`。
+**成员运行时槽** `@topos/plugin-team.member-runtimes`（`cardinality: many`、进程级）：贡献
+`memberRuntimeContribution({ kind, run(task) })`，`task = { profile{id,displayName,provider,command?,model?,effort?}, text,
+project, access{level,extraDirs?}, member, sessionId, workspaceId, signal, onProgress? }`，回 `{ status, text, error? }`；
+同一 `kind` 两个贡献者一律不选。External 已贡献 `local-cli`（`member-runtime.ts`，按对话交付），并在 manifest 声明对 Team
+的可选依赖与 `consumedSlots`——因此 **Team 停用时 External 的状态是 degraded**（可选依赖缺失，平台既有规则）。CLI 删
+`TOPOS_TEAM` 与团队装配：命令行不再带队（§23.4）。Host 与 CLI 对 `@topos/plugin-team` 的依赖与别名删除。
+
+**门禁**：验收包 `team-platform-domain-bytes`（词表同诊断 §7，资产格式白名单 7 个文件，App 待迁出名单 160 个文件，
+只许缩）。core / Host / CLI / desktop 的团队字节清零。
+
+**变异**（均逐字节还原）：唤醒不封存模型投影 Team 红 3；成员帧读端不校验类型 Team 红 1；召唤条目 provider 不覆盖插件
+自报 runtime 红 1；按 id 查提供方时忽略指名 runtime 红 3；提供方查找不按启用集合 runtime 红 3（Host 层同一判据与代状态
+冗余，删掉 0 红，如实记录）；带名单专家包不查 `packageGroups` Host 红 1；成员运行时槽有歧义仍选第一个 Team 红 1；回放快照
+缓存在撤销前（回落到已撤销 owner）验收红 1；门禁注入一个团队标识 验收红 1。
+
+**未完成（台账 Team 行保持「待迁出」）**：App 的 C6-5 / C6-6 / C6-7（§23.18，两项待裁决）与 App 对 `@topos/plugin-team`
+的依赖；因此 Work（App 的 `@topos/plugin-work/wire` 过渡入口仍被团队活动面板等使用）与 Subagent（删包闭包仍被 App 的 Team
+依赖挡住，Host / CLI 已不挡）两行也不满足关闭判据。
