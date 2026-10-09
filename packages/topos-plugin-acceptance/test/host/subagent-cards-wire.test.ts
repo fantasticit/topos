@@ -21,6 +21,7 @@ import {
 
 import { deliverEnvelope } from '@/envelope.js';
 import { replayHistoryInto } from '@/history-replay.js';
+import { statsOverview } from '@/observability-rpc.js';
 import type { ToposHost } from '@/host.js';
 import type { AgentEnvelope } from '@/types.js';
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
@@ -187,6 +188,20 @@ describe('子代理卡的生产 Wire', () => {
             SESSION_ID,
           );
           expect(reports[0]?.metric).toEqual({ key: 'expert-dispatch', label: EXPERT });
+
+          // 资料页计量卡：宿主按目录配上 owner 登记的标题，次数与标签从日志折出。
+          const overview = await statsOverview(host);
+          expect(overview.metrics.filter((panel) => panel.pluginId === SUBAGENT_PLUGIN_ID)).toEqual(
+            [
+              {
+                pluginId: SUBAGENT_PLUGIN_ID,
+                key: 'expert-dispatch',
+                title: expect.any(String),
+                count: 1,
+                labels: { [EXPERT]: 1 },
+              },
+            ],
+          );
 
           // 撤销插件后回放：历史卡由封存描述符还原，不问在线插件。
           await plugins.host.revoke();

@@ -228,6 +228,42 @@ describe('设置里的个人资料页', () => {
   });
 
   /**
+   * 插件登记的计量卡（G5）：宿主按目录配好标题、次数与标签，界面每一张画一张排行卡，组号取
+   * 「插件:计量键」；标签按次数降序。界面不认识任何一个插件的键。
+   */
+  it('插件登记的计量卡按宿主给的顺序各画一张，标签按次数降序', async () => {
+    renderApp({
+      ...READY,
+      'stats.overview': {
+        ...overviewOf({}),
+        metrics: [
+          {
+            pluginId: '@fixture/alpha',
+            key: 'dispatch',
+            title: '合成计量 A',
+            count: 3,
+            labels: { lo: 1, hi: 2 },
+          },
+          { pluginId: '@fixture/beta', key: 'calls', title: '合成计量 B', count: 0, labels: {} },
+        ],
+      },
+    });
+
+    await openProfile();
+
+    await waitFor(() => {
+      const groups = [...document.querySelectorAll('[data-rank-group]')]
+        .map((node) => node.getAttribute('data-rank-group'))
+        .filter((group) => group?.startsWith('@fixture/'));
+      expect(groups).toEqual(['@fixture/alpha:dispatch', '@fixture/beta:calls']);
+    });
+    const names = [
+      ...document.querySelectorAll('[data-rank-group="@fixture/alpha:dispatch"] [data-rank-item]'),
+    ].map((node) => node.getAttribute('data-name'));
+    expect(names).toEqual(['hi', 'lo']);
+  });
+
+  /**
    * 拉取失败要**说出来**，不能停在一个空白面板上：那与"这台机器上什么都没发生过"
    * 在屏幕上一模一样，而两者的下一步完全不同。
    */
