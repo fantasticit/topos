@@ -3306,3 +3306,17 @@ workspaceId?, updatedAt, removed? }`——`id` 不透明、`removed` 表示内�
 **变异**（均逐字节还原）：manifest 不校验 `navPlacement` 闭集 contract 红 1；`navPlacement` 不限 route 槽 contract 红 1；`fileSources[].surface`
 不校验本插件 route 槽 contract 红 2；App 目录解码放过闭集外 `navPlacement` 红 1；「在……中查看」不核对界面属于来源插件（surface 导航打开未声明的
 路由）App 红 1；目录解码放过非本插件 route 的来源界面 App 红 1。
+
+**关闭后的平台清零与两处补漏**（台账 Artifact 行关闭即让 `platform-plugin-ownership` 对十个受保护包生效）：
+
+- 平台十包里与 owner 稳定标识同形的字节清零：核心 / 命令行 README 里交付物、资料库与命令行的段落迁入
+  `packages/topos-plugin-artifact/README.md`；预览接缝参数改名 `subject`；App 检视页签、监视模块、产物卡样式与夹具改用中性名；
+  截断提示的页面变体改名 `page`。被门禁覆盖的旧所有权断言删除。host 委派读 A2A Task 的 `artifacts` 字段是协议字段名，进通用词豁免表并举证。
+- **surface 贡献漏注册**：清单声明了 `runtime` 生命周期的 route 槽，激活时却没注册同 id 的 surface 贡献，运行时按「声明未兑现」把插件
+  降级（`full-activation` 与 `artifact-control-wire` 实测红）。补注册，入口用例钉住。
+- **共享 UI 的运行时依赖闭包膨胀**：通用文件预览迁入 `@topos/ui` 时把 monaco / mermaid / shiki / streamdown / nslide 记成了
+  `dependencies`，而插件目录 staging 按 `dependencies` 闭包复制并摘要——所有依赖 `@topos/ui` 的插件（记忆、知识库、本插件）
+  都拖上这批只在 vite 打包期才用的库，真实宿主纵切从约 20 秒涨到 37–58 秒、越过 30 秒超时。改为 `@topos/ui` 的
+  `devDependencies`（打包期从它自己的位置解析，节点运行时从不引用），同一用例回到约 20 秒。
+- 变异（均逐字节还原）：激活不注册 surface 贡献——入口用例红 1、验收 `full-activation` 红 1、`artifact-control-wire` 红 1；
+  往核心源码塞一个 owner 同形词——`platform-plugin-ownership` 红 1。
