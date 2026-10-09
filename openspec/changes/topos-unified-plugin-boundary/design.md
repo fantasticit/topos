@@ -2764,3 +2764,166 @@ Host：直接提交在 `submitUserInput`（`requireModel` 之前）认领，队�
 **U20**。`PluginSessionPresentation` 增 `hidden?: true` / `reusable?: false`（其它值整份投影拒收），Host 列表按 `hidden`
 过滤；`session.submit.annotations`（键为插件 id、≤8 项、≤16 KiB）只交给对应认领者，公开队列项原样回显。App 不写死
 插件包名：附注键经 `pluginOwnerOf` 动态发现。
+
+### 23.15 External Agent 界面迁移 UX 初稿（S-APP-11 … S-APP-17，v2，2026-10-08，初稿）
+
+C8-6（`tasks.md` §10.13.3，诊断 `diagnostics/hardcut-c8-external-agent.md` §8）把 App 的 `features/external-agent/**`
+（46 个文件）与组合层里的外部 Agent 读取改成 owner 的隔离 surface。**迁移目标是视觉等价**：现状截图为基线，迁移后
+逐项对照；本节只为迁移**新增的可见态**做事前设计。状态：**UX 初稿 v2 · 2026-10-08 · 初稿**（v2 吸收了下文「裁决记录」
+里的用户裁决与主会话裁定，但图本身仍未经用户确认，不得写成「已确认」）。设计源 `assets/external-agent-surfaces-v2.html`
+（`<link>` 真实 `tokens.css`，零颜色字面量；`?frame=…&scheme=light|dark[&narrow=1]`），PNG 由
+`assets/render-external-agent-surfaces.mjs`（缺省 `VERSION=v2`）以无头 Chromium 在 1280 宽（窄窗口 390@2x）下渲染。
+现状基线由 `assets/render-external-agent-surfaces-baseline.mjs` 截取真实 App 组件（`gallery/external-{agent,mentions,monitor}-preview.tsx`，
+离线夹具、模拟数据，代码基线 `bba5d974c`）。设计稿中的蓝色虚线框与角标是**标注层**（标出 iframe 归属），不是界面元素；
+示例内容均为虚构。**v1**（`assets/external-agent-surfaces-v1.html` 与 `ux-external-agent-surfaces-v1-s*.png`）状态改为
+**被替代**，保留作历史；基线图沿用 `-v1-baseline-*` 文件名，内容不变。
+
+**现状基线**（亮 / 暗；`mention`、`monitor` 另有 390px）：
+
+| 基线                   | 内容                                            | 图片                                                                            |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| baseline-mention       | 普通会话里 `@Codex` 委派与具名回复卡            | `assets/ux-external-agent-surfaces-v1-baseline-mention-{light,dark,narrow}.png` |
+| baseline-composer      | 输入框里的收件人芯片、项目目录与授权行          | `assets/ux-external-agent-surfaces-v1-baseline-composer-{light,dark}.png`       |
+| baseline-bound         | 固定执行引擎会话的专用输入区（含待授权）        | `assets/ux-external-agent-surfaces-v1-baseline-bound-{light,dark}.png`          |
+| baseline-monitor       | 「Agent 运行」面板（有记录）                    | `assets/ux-external-agent-surfaces-v1-baseline-monitor-{light,dark,narrow}.png` |
+| baseline-monitor-empty | 「Agent 运行」面板空态「还没有 Agent 运行记录」 | `assets/ux-external-agent-surfaces-v1-baseline-monitor-empty-{light,dark}.png`  |
+| baseline-center        | Agent 运行时档案页（`ExternalAgentCenter`）     | `assets/ux-external-agent-surfaces-v1-baseline-center-{light,dark}.png`         |
+
+![基线：@ 委派与具名回复（亮）](assets/ux-external-agent-surfaces-v1-baseline-mention-light.png)
+
+![基线：「Agent 运行」空态（亮）](assets/ux-external-agent-surfaces-v1-baseline-monitor-empty-light.png)
+
+**设计 v2**（亮 / 暗；窄窗口仅亮）：
+
+| 屏幕编号  | 内容                                                                          | 性质     | 裁决来源 | 图片                                                                |
+| --------- | ----------------------------------------------------------------------------- | -------- | -------- | ------------------------------------------------------------------- |
+| S-APP-11  | 目标态：会话页各块的绘制归属（转录卡、输入框扩展、检视分区）                  | 等价     | —        | `assets/ux-external-agent-surfaces-v2-s11-{light,dark,narrow}.png`  |
+| S-APP-11b | 运行记录并入「任务监控」页签的分区（取消「Agent 活动」页签），前后对照        | 位置变化 | 用户 ②   | `assets/ux-external-agent-surfaces-v2-s11b-{light,dark,narrow}.png` |
+| S-APP-12  | 固定执行引擎会话：绑定前（专用输入区）/ 绑定后（通用输入框 + 扩展身份行）     | 交互变化 | —        | `assets/ux-external-agent-surfaces-v2-s12-{light,dark,narrow}.png`  |
+| S-APP-13a | 归属插件已停用：输入区先于发送禁用 + 三段式提示                               | 新增     | 主会话 ① | `assets/ux-external-agent-surfaces-v2-s13a-{light,dark,narrow}.png` |
+| S-APP-13b | 归属插件已不在目录；三档文案来源（宿主只回错误码 + 插件标识）                 | 新增     | 主会话 ① | `assets/ux-external-agent-surfaces-v2-s13b-{light,dark}.png`        |
+| S-APP-13c | 归属插件在场但尚未就绪（禁用发送）与启动失败                                  | 新增     | 主会话 ⑥ | `assets/ux-external-agent-surfaces-v2-s13c-{light,dark,narrow}.png` |
+| S-APP-14  | 宿主重启后、owner 尚未重新发布：队列与运行记录的恢复占位（平台推断）          | 新增     | 主会话 ④ | `assets/ux-external-agent-surfaces-v2-s14-{light,dark,narrow}.png`  |
+| S-APP-15  | owner surface 加载中 / 失败 / 停用（External 自有 route、输入框扩展、转录卡） | 复用 G5  | 主会话 ③ | `assets/ux-external-agent-surfaces-v2-s15-{light,dark}.png`         |
+| S-APP-16  | 新建任务不复用已绑定会话（`reusable:false`）                                  | 等价     | —        | `assets/ux-external-agent-surfaces-v2-s16-{light,dark}.png`         |
+| S-APP-17  | 插件停用后 `@` 候选列表底部一行提示（含显示名、说明按普通文字发送）           | 新增     | 用户 ⑤   | `assets/ux-external-agent-surfaces-v2-s17-{light,dark,narrow}.png`  |
+
+![S-APP-11 目标态归属（亮）](assets/ux-external-agent-surfaces-v2-s11-light.png)
+
+![S-APP-11b 运行记录并入「任务监控」（亮）](assets/ux-external-agent-surfaces-v2-s11b-light.png)
+
+![S-APP-11b 运行记录并入「任务监控」（390px）](assets/ux-external-agent-surfaces-v2-s11b-narrow.png)
+
+![S-APP-12 绑定前后（暗）](assets/ux-external-agent-surfaces-v2-s12-dark.png)
+
+![S-APP-13a 归属插件已停用（亮）](assets/ux-external-agent-surfaces-v2-s13a-light.png)
+
+![S-APP-13a 归属插件已停用（390px）](assets/ux-external-agent-surfaces-v2-s13a-narrow.png)
+
+![S-APP-14 宿主重启后的恢复占位（亮）](assets/ux-external-agent-surfaces-v2-s14-light.png)
+
+![S-APP-15 插件界面三态（暗）](assets/ux-external-agent-surfaces-v2-s15-dark.png)
+
+![S-APP-17 @ 候选列表底部提示（暗）](assets/ux-external-agent-surfaces-v2-s17-dark.png)
+
+![S-APP-17 @ 候选列表底部提示（390px）](assets/ux-external-agent-surfaces-v2-s17-narrow.png)
+
+**调查发现（现状，影响基线）**：
+
+1. **「智能体 → Agent 运行时」那一档今天正文为空**。档案页 `ExternalAgentCenter` 由 App 作为 `externalAgentsSlot` 递给 Team
+   的界面，`e584410b2`（团队界面改走独立插件边界）删掉了这一递送，Team 侧 `CollaborationPane` 照旧画页签、正文
+   `{props.externalAgents}` 恒为空。`baseline-center` 因此只能从离线夹具截取，它是「应当恢复到的样子」而不是线上现状。
+2. `NewEngineSession`（「开始新的会话 · 执行引擎」弹窗）与 `use-external-workflow` 的 `taskCards`（浮动「Agent 运行」钮）
+   **在 App 里零调用者**；线上的运行记录只经检视列「Agent 活动」页签（`agentActivity`，嵌入式 `WorkspaceMonitor`）出现。
+   App 内**没有**创建固定执行引擎会话的入口，绑定会话只来自命令行 `topos external-agent run --session` 与旧 `session.create.engine`。
+
+**交互约定**：
+
+- **归属与入口（S-APP-11 / 11b）**：转录里的具名回复、轮次信息、失败卡、执行日志由 `transcript-card` 绘制；输入框里的收件人
+  芯片、项目目录、授权行与轮次动作由 `composer-addon` 绘制；运行记录是「任务监控」页签里标题为「Agent 运行」的
+  `conversation-inspector` 分区（§23.7 通用标题行、计数 = 未完成项、order 排在「任务」之后；「当前任务 / 整个工作区」切换与状态
+  筛选在分区内；本会话有外部任务时自报 `active`，等价于现状「有任务才出现页签」）——**检视列不再有「Agent 活动」页签**
+  （用户裁决 ②）；档案页为 External 自己的 `route` 页面「Agent 运行时」（主会话裁定 ③），上下文设置为 `settings`（`'pane'`，
+  §23.13 U16）。平台不读任何外部 Agent DTO；实时帧 `topos.external-agent.message` 改由 U18 `agent-events` 通用呈现。
+- **绑定（S-APP-12）**：输入框保持通用件，插件在顶部贡献身份行（运行时名 +「继续外部会话 / 执行中，可追加指令」）与工具条
+  上的目录；不显示主模型选择（同现状 `ComposerFooter`）。停止沿用平台通用停止钮；待授权沿用平台待答卡。**绑定动作本身写入
+  归属事实 `topos.session.holder`**（owner 绑定 control 内完成，先写后回执），关闭 §10 已知口子「绑定后从未提交即停用，
+  首句落主模型」。
+- **归属插件缺席（S-APP-13a/b，主会话裁定 ①）**：宿主拒收时**只返回错误码 `SESSION_HOLDER_UNAVAILABLE` 与归属插件标识**，不拼
+  用户文字；App 与 CLI 各自按插件目录解析**界面上显示的名称**拼三段式。判据只有一处——会话日志里的归属事实对上插件目录当前
+  状态，打开会话即判，不等提交。三档文字：
+  1. 解析到显示名（13a）：「此会话暂时无法继续」+「此会话由「{显示名}」插件处理，该插件已停用。请打开「插件」页的「插件」页签，
+     在「内置插件」一组中启用「{显示名}」后重试。」，动作「前往「插件」页」；
+  2. 在目录但解析不到显示名：「此会话由一个已停用的插件处理，暂时无法继续。请打开「插件」页的「插件」页签，启用处理此会话的插件
+     后重试。」，动作同上；
+  3. 不在目录（13b）：「此会话无法继续」+「处理它的插件不在当前版本的插件目录中，已有记录仍可查看。如需继续这项工作，请新建
+     任务。」，动作「新建任务」。
+
+  任何一档**不得**回落到包名或插件标识。缺席时输入区整块 `aria-disabled`（草稿保留、不可发送、附件与 `@` 不可用），上方一张
+  不可关闭的提示卡（`role=status`，图形 + 文字，不只靠颜色）。插件重新启用后提示卡即刻撤下、输入区恢复，焦点不跳。转录照常
+  可读，转录卡底按 S-APP-07 脚注「所属插件已停用，以上为停用前的最后状态。」，插件动作撤下。
+
+- **在场未就绪（S-APP-13c，主会话裁定 ⑥）**：归属插件已启用但尚未 active 或其输入框扩展尚未就绪：中性提示（`role=status`）、
+  可编辑草稿、**禁用发送**；就绪即撤下。按 §23.7 裁定 6 不设超时；启动失败转为三段式（「重试」「前往「插件」页」，`role=alert`）。
+- **宿主重启空窗（S-APP-14，主会话裁定 ④）**：「尚未发布」由**平台推断**——本代认领者尚未发布过队列快照即为尚未发布，零契约
+  改动。尚未发布时在排队条位置画一行「正在恢复排队的指令…」、在「Agent 运行」分区画三条静态占位条 +「正在恢复运行状态，后台
+  服务刚刚重新启动。」；**不得**画「还没有 Agent 运行记录」或让排队条消失。首个快照到达后原位替换；期间新发出的指令照常交认领者。
+- **三态（S-APP-15）**：复用 §23.7 与 §23.13，不另造：加载中 = 平台标题行 + 三条静态占位条（无旋转器）；失败 = 三段式 +
+  「重新加载」「前往「插件」页」，只替换出错的那一块；停用 = 入口撤下，「Agent 运行时」页面打开中被停用即离开并一次性说明
+  「「Agent 运行时」已停用，相关页面已从此处移除。如需重新使用，请打开「插件」页的「插件」页签，在「内置插件」一组中启用。」；
+  输入框扩展静默撤下（普通会话转 S-APP-17）；转录卡按 S-APP-07 脚注。
+- **新建任务（S-APP-16）**：**等价**。现状 `new-task.ts` 以 `engine` / `hasExternalTasks` 排除复用，迁移后由 owner 投影
+  `presentation.reusable:false` 给出，可见行为不变。
+- **停用后普通 `@`（S-APP-17，用户裁决 ⑤）**：插件目录里有一个**已停用**、且 manifest 声明了 `@` 收件人扩展的插件时，`@`
+  候选列表底部常驻一行提示（判据来自 catalog，不写死插件标识）：「「{显示名}」插件已停用，暂时无法通过 @ 选择本机 Agent 运行时，
+  输入的 @ 将作为普通文字发送给当前模型。如需使用，请打开「插件」页的「插件」页签，在「内置插件」一组中启用「{显示名}」。」+
+  「前往「插件」页」。解析不到显示名时：「一个提供 @ 选项的插件已停用，输入的 @ 将作为普通文字发送给当前模型。」。提示行不可
+  选中（方向键跳过），按钮可 Tab 到达，候选列表以 `aria-describedby` 指向它；不弹窗、不拦发送、不进转录；手打的「@Codex」保持
+  普通文字。「本机 Agent 运行时」一语属该插件的贡献描述，实现时由 manifest 提供，平台不写。
+- **键盘与焦点**：提示卡动作按 DOM 顺序在输入区之前可聚焦；禁用输入区不可聚焦（`aria-disabled` + `aria-describedby` 指向提示卡
+  正文）；iframe 获焦时 `Escape` 归插件。
+- **窄窗口（390px）**：提示卡与 `@` 提示行的动作折行到文字下方；检视列按现状收起，「Agent 运行」分区随「任务监控」页签走。
+- **长文本**：插件名过长时提示卡标题完整换行，不截断；运行时名在身份行单行省略、可访问名称保留全文。
+- **运动**：提示卡出现 / 撤下 120ms 淡入淡出，不位移；占位 → 内容沿用 §23.7 的 200ms 高度生长；减少动态效果下全部即时切换。
+
+**C8-6 实现项（由裁决与调查发现转来）**：
+
+1. 宿主 `SESSION_HOLDER_UNAVAILABLE` 拒收改为只带错误码 + 归属插件标识，删除 `SESSION_HOLDER_UNAVAILABLE_MESSAGE` 作为用户文字的
+   用途；App / CLI 按上文三档拼文字（主会话裁定 ①）。
+2. 插件目录标题按术语表统一为「Agent 运行时」（现 `capability.title` / `cliCommands[].title` 为「外部 Agent」），本节全部图与文字
+   已按新名称绘制（主会话裁定 ①）。
+3. 「Agent 运行时」档案页由 External 提供自有 `route` 页面，Team 的「Agent 运行时」页签撤掉（C6 照此，主会话裁定 ③）。
+4. **回归修复**：「智能体 → Agent 运行时」页签自 `e584410b2` 起正文为空（调查发现 1）。随第 3 项修复，并补用例：External 启用时
+   档案页正文非空、停用时入口撤下；在第 3 项落地前若需先止血，恢复为平台 route 承载同一页面。
+5. **`NewEngineSession` 零调用者**（调查发现 2）。**建议确认删除**，不接回：①它是「先选执行引擎、再建会话」的独立弹窗，与
+   S-APP-12 的通用输入框 + 扩展身份行是两套入口；②固定执行引擎会话今天只来自命令行，App 内的委派已由普通会话 `@` 覆盖；③接回需要
+   另一轮 UX（入口位置、与「新建任务」的关系），不应夹带在迁移里。若产品要在 App 内建这类会话，另起 change 设计 owner 自有入口。
+   浮动 `taskCards` 同理随迁移删除。
+6. 绑定动作即写入归属事实（S-APP-12），是本片第一项实现。
+
+**验收映射**：
+
+| 场景                               | 屏幕                         | 亮/暗 | 宽/窄    | 键盘、长文本与其它                                                 |
+| ---------------------------------- | ---------------------------- | ----- | -------- | ------------------------------------------------------------------ |
+| 迁移后会话页与现状等价             | S-APP-11 + baseline-*        | 亮/暗 | 1280/390 | 逐项对照基线；App 不 import 任何外部 Agent 组件或 DTO              |
+| 运行记录并入「任务监控」           | S-APP-11b + baseline-monitor | 亮/暗 | 宽/窄    | 「Agent 活动」页签不再出现；分区卡片与基线等价；排序在「任务」之后 |
+| 绑定会话输入框改为通用件 + 扩展    | S-APP-12 + baseline-bound    | 亮/暗 | 宽/窄    | 停止、待答卡位置同普通会话；绑定即写归属（停用后首句不落主模型）   |
+| 归属插件停用 / 不在目录            | S-APP-13a / 13b              | 亮/暗 | 宽/窄    | 打开会话即禁用；三档文字不出现包名或插件标识；重新启用即恢复       |
+| 归属插件启动中 / 启动失败          | S-APP-13c                    | 亮/暗 | 宽/窄    | 发送禁用、草稿保留；`role=status` / `role=alert`；无旋转器         |
+| 宿主重启后队列与运行记录空窗       | S-APP-14                     | 亮/暗 | 宽/窄    | 本代未发布即占位，不得出现空态文案；首个快照原位替换               |
+| owner surface 加载中 / 失败 / 停用 | S-APP-15                     | 亮/暗 | 宽       | 与 §23.7 / §23.13 同一实现；档案页为 External 自有 route           |
+| 新建任务不复用已绑定会话           | S-APP-16                     | 亮/暗 | 宽       | 行为等价，由现有 `new-task` 用例改判据来源                         |
+| 停用后 `@` 候选列表底部提示        | S-APP-17                     | 亮/暗 | 宽/窄    | 提示行不可选中、按钮可 Tab；不拦发送；解析不到显示名走降级文字     |
+
+**裁决记录**：
+
+- **用户裁决（2026-10-08）**：② 运行记录并入「任务监控」页签作为一个分区，不保留独立「Agent 活动」页签（→ S-APP-11b）；⑤ 插件
+  停用后在 `@` 候选列表底部加一行提示，含插件显示名，说明 `@` 将作为普通文字发送（→ S-APP-17，文案按 `rules/user-facing-copy.md`
+  定稿如上）。
+- **主会话裁定（2026-10-08）**：① 宿主只返回错误码 + 归属插件标识，提示文字由 App / CLI 按 catalog 解析显示名拼出，解析不到用
+  通用降级文字、不回落包级标识；三段式第三段按 v1 的修正；插件目录标题统一为「Agent 运行时」（→ S-APP-13a/b、实现项 1–2）；
+  ③ 档案页由 External 自出 owner 页面，不放在 Team 的页签里（→ S-APP-15、实现项 3）；④ 「尚未发布」由平台推断，本代 owner 尚未
+  发布过即为尚未发布（→ S-APP-14）；⑥ 插件启用但未就绪时禁用发送（→ S-APP-13c）。
+- 调查发现的两项现状缺陷记为实现项 4、5（主会话 2026-10-08 指示）。
+
+**仍未决**：无设计层未决项。实现项 5 的「确认删除 `NewEngineSession`」是本稿建议，待主会话确认。
