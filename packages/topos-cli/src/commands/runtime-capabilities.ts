@@ -41,7 +41,7 @@ import {
 
 import { ENV_KEYS } from './config.js';
 import { workspaceCatalogPromptProjection } from './runtime-scopes.js';
-import { expertSuiteOf } from './expert-team.js';
+import { expertSuiteOf } from './expert-suite.js';
 import type { TurnRunOptions } from './runtime-options.js';
 import { pluginWiringOf, type CapabilityModelPorts } from './runtime-plugin-wiring.js';
 import { captureCliPluginGeneration, type CliPluginGeneration } from './plugin-generation.js';

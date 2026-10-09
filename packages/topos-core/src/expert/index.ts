@@ -74,8 +74,7 @@ export { expertDisplayOf, type ExpertDisplay } from './display.js';
 export { localizedListOf, localizedTextOf } from './localized.js';
 
 /*
- * **`serialize.ts` 刻意不在这里转出**，与 `team/index.ts` 不转出 `serializeTeamConfig`
- * 是同一条：写配置这件事只有 `expert_create` / `team_create` 一个消费者，而它在包内。
+ * **`serialize.ts` 刻意不在这里转出**：写配置这件事只有插件里那件新建专家的工具一个消费者。
  * 转出去等于多一条"绕过工具直接写配置"的公开路径，而那条路上没有任何一道闸
  * （不覆盖已有专家、白名单只能收窄，都在工具那一侧）。
  */

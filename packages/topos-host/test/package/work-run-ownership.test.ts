@@ -54,7 +54,6 @@ describe('工作项运行就绪归通用插件附件协议', () => {
     expect(tree).not.toContain('createJobManager');
     expect(tree).not.toContain('WORK_CONFIG_KEY');
     expect(tree).not.toContain('mergeWorkCoordinationContribution');
-    expect(tree).not.toContain('teamWorkContribution');
     expect(() =>
       readFileSync(path.join(packageRoot, 'src', 'run-agent-extensions.ts'), 'utf8'),
     ).toThrow();

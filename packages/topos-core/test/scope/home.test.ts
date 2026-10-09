@@ -87,7 +87,6 @@ describe('scope/home 目录布局', () => {
 
     expect(workspace).not.toHaveProperty('workflows');
     expect(workspace).not.toHaveProperty('work');
-    expect(workspace).not.toHaveProperty('teams');
     expect(workspace).toEqual({
       dir,
       manifest: path.join(dir, 'workspace.json'),

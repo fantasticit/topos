@@ -40,15 +40,15 @@ describe('session.list 里的每一条', () => {
   it('带着会话实际召唤的那一位，协作目录才能按它归档原任务', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
-      await seed(host, 'team-task', ['制作产品发布演示']);
-      await writeSessionSummon(await host.workspaceOf('w1'), 'team-task', {
+      await seed(host, 'crew-task', ['制作产品发布演示']);
+      await writeSessionSummon(await host.workspaceOf('w1'), 'crew-task', {
         provider: '@fixture/roster',
         id: 'ppt-delivery',
       });
 
       const listed = await host.listSessions('w1');
 
-      expect(listed.find((one) => one.sessionId === 'team-task')?.summon).toEqual({
+      expect(listed.find((one) => one.sessionId === 'crew-task')?.summon).toEqual({
         provider: '@fixture/roster',
         id: 'ppt-delivery',
       });

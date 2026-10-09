@@ -138,12 +138,12 @@ describe('Host 插件四层生命周期', () => {
   it('同一产品会话复用 session 层，run 独立；关闭会话会排空仍打开的 run', async () => {
     const registry = createPluginContributionRegistry();
     const provider = { id: '@fixture/provider', version: '0.0.1', generation: 1 };
-    const team = { id: '@fixture/consumer', version: '0.0.1', generation: 1 };
+    const consumer = { id: '@fixture/consumer', version: '0.0.1', generation: 1 };
     registry.register(provider, 'provided-slot', '@fixture/provider.executors', {
       cardinality: 'many',
       scope: 'run',
     });
-    registry.register(team, 'consumed-slot', '@fixture/provider.executors', { provider: true });
+    registry.register(consumer, 'consumed-slot', '@fixture/provider.executors', { provider: true });
     const host = {
       pluginContributions: registry,
       userId: 'u1',
@@ -190,12 +190,12 @@ describe('Host 插件四层生命周期', () => {
   it('run scope 只签发本轮启用插件的执行槽，停用者下一轮立即消失', async () => {
     const registry = createPluginContributionRegistry();
     const provider = { id: '@fixture/provider', version: '0.0.1', generation: 1 };
-    const team = { id: '@fixture/consumer', version: '0.0.1', generation: 1 };
+    const consumer = { id: '@fixture/consumer', version: '0.0.1', generation: 1 };
     registry.register(provider, 'provided-slot', '@fixture/provider.executors', {
       cardinality: 'many',
       scope: 'run',
     });
-    registry.register(team, 'consumed-slot', '@fixture/provider.executors', { provider: true });
+    registry.register(consumer, 'consumed-slot', '@fixture/provider.executors', { provider: true });
     const host = { pluginContributions: registry, userId: 'u1', process: {} } as ToposHost;
 
     const enabled = await openHostPluginRunScope(
@@ -204,7 +204,7 @@ describe('Host 插件四层生命周期', () => {
       's1',
       'r1',
       undefined,
-      new Set([provider.id, team.id]),
+      new Set([provider.id, consumer.id]),
     );
     expect(enabled?.extensionSlots.consumers('@fixture/provider.executors')).toHaveLength(1);
     await enabled?.close();

@@ -100,8 +100,8 @@ describe('宿主把后台进程接到会话上', () => {
         host.interruptSession('bg');
 
         /*
-         * 与成员那条**刻意相反**（Host 的 `plugin-lifecycle-interrupt-wire.test.ts` 与
-         * Team 的 `plugin-lifecycle.test.ts` 共同证明：按停要连带掐成员）。
+         * 与派生执行那条**刻意相反**（Host 的 `plugin-lifecycle-interrupt-wire.test.ts` 与
+         * 派生执行插件自己的生命周期用例共同证明：按停要连带掐派出去的那几位）。
          * 成员执行的是这次任务的一部分，后台进程的全部意义是活过这一轮——把它一并
          * 掐掉，用户每按一次停就顺手关掉自己的开发服务器，而屏幕上没有一处说得出为什么。
          */

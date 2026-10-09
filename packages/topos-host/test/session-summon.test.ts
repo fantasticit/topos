@@ -56,7 +56,7 @@ const PLUGIN = { provider: '@fixture/roster', id: 'review' } as const;
 
 describe('会话级的「这一段带着谁」', () => {
   it('没选过即不带，环境变量不再给初值', async () => {
-    await withHost({ TOPOS_TEAM: 'review' }, async (_host, workspace) => {
+    await withHost({ TOPOS_FIXTURE_SUMMON: 'review' }, async (_host, workspace) => {
       expect(await readSessionSummon(workspace, 's1')).toBeUndefined();
     });
   });
@@ -99,7 +99,6 @@ describe('会话级的「这一段带着谁」', () => {
     ],
     ['坏掉的文档', 'summon.json', '{ not json'],
     ['缺提供方', 'summon.json', JSON.stringify({ summoned: { id: 'x' } })],
-    ['旧文件名里的旧格式', 'team.json', JSON.stringify({ team: 'x' })],
   ])('%s 一律按"不带"处理，不猜一个', async (_label, name, raw) => {
     await withHost({}, async (_host, workspace) => {
       await writeDoc(workspace, 's1', name, raw);

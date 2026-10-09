@@ -41,8 +41,6 @@ describe('一个全新的工作区', () => {
    * 为一个插件的资产去认识它的类型），三层叠加的来源改由能力所有者的
    * 对应能力所有者给。判据（清单不空、工作区盖过内置、显式注入不被污染）
    * 逐条搬进所有者的用例，一个字没改。
-   *
-   * **团队那一半更早搬走**，判据在 `@topos/plugin-team` 的 `builtin-teams.test.ts`。
    */
   it('专家开箱就有', async () => {
     const { workspace, process } = await openFresh();

@@ -135,10 +135,10 @@ describe('控制面：召唤目录', () => {
         expect.arrayContaining(['expert-package:ui-designer', `${ROSTER}:scribe`]),
       );
       expect(idsOf(listed, 'groups')).toEqual(
-        expect.arrayContaining(['expert-package:product-strategy-team', `${ROSTER}:review`]),
+        expect.arrayContaining(['expert-package:software-company', `${ROSTER}:review`]),
       );
       // 一个包只出现在它自己那一栏；插件自报的 provider 被平台覆盖。
-      expect(idsOf(listed, 'experts')).not.toContain('expert-package:product-strategy-team');
+      expect(idsOf(listed, 'experts')).not.toContain('expert-package:software-company');
       expect(idsOf(listed, 'experts')).not.toContain('@forged/other:scribe');
     });
   });
@@ -272,7 +272,7 @@ describe('控制面：召唤与取消', () => {
           workspaceId: 'w1',
           sessionId: 's1',
           provider: 'expert-package',
-          id: 'product-strategy-team',
+          id: 'software-company',
         });
 
         expect(codeOf(reply)).toBe('SUMMON_NEEDS_PROVIDER');
@@ -288,13 +288,13 @@ describe('控制面：召唤与取消', () => {
         workspaceId: 'w1',
         sessionId: 's1',
         provider: 'expert-package',
-        id: 'product-strategy-team',
+        id: 'software-company',
       });
 
       expect(codeOf(reply)).toBeUndefined();
       expect(await readSessionSummon(workspace, 's1')).toEqual({
         provider: 'expert-package',
-        id: 'product-strategy-team',
+        id: 'software-company',
       });
     });
   });

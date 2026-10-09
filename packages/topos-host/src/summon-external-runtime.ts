@@ -233,8 +233,8 @@ async function resolveRuntime(
 /**
  * **这次召唤落定之后，这条会话该绑给谁。**
  *
- * 由 `applySummon` 调，因此四个写入点（`summon.select` / `summon.clear` /
- * `team.select` / 连接器那条 `selectSessionSummon`）自动都覆盖到了。写在调用点上的话，
+ * 由 `applySummon` 调，因此每个写入点（`summon.select` / `summon.clear` /
+ * 插件经平台那条 `selectSessionSummon`）自动都覆盖到了。写在调用点上的话，
  * 漏掉一个的现象是"从外部 Agent 换成小队之后，每一句仍旧发给上一位"——而它不报错。
  *
  * ## 同一位重复召唤时不动它

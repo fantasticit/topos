@@ -133,8 +133,8 @@ async function collectKeys(dir: string, prefix: readonly string[], out: DocKey[]
 }
 
 /*
- * 原子替换与那个权限位的正文都搬去了 `atomic-write.ts`：团队配置的写入
- * （`node/team-source.ts`）要的是一模一样的东西，而抄一份过去的下场很具体——
+ * 原子替换与那个权限位的正文都搬去了 `atomic-write.ts`：插件落盘的配置写入
+ * （`writeFileAtomic`）要的是一模一样的东西，而抄一份过去的下场很具体——
  * 两份里迟早有一份漏掉 `fsync`，掉电时留下一个名字换好了、内容还在页缓存里的空文件。
  */
 
