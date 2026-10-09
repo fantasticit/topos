@@ -6,7 +6,7 @@ import {
   type FirstPaintPetHint,
 } from '@/app/bootstrap/first-paint.js';
 import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
-import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
@@ -16,6 +16,8 @@ export interface PluginNavItem {
   readonly id: MainRoute;
   readonly title: string;
   readonly icon: ReactNode;
+  /** manifest 给的语义图标名（命令面板「前往」那一行按同一张图标表画）。 */
+  readonly iconName: string;
   /** 入口进侧栏一级（「新建任务」之后、「插件」之前），否则进插件扩展组。 */
   readonly primary: boolean;
 }
@@ -101,6 +103,7 @@ export function usePluginNav(
         id,
         title,
         icon: <PluginSurfaceIcon name={icon} />,
+        iconName: icon,
         primary: navPlacement === 'primary',
       })),
     [surfaces],

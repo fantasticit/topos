@@ -92,6 +92,8 @@ export interface PaletteItem {
   /** 破坏性动作：告警色，且回车之后先进确认（design.md D9）。 */
   readonly danger?: boolean | undefined;
   readonly action: PaletteAction;
+  /** 插件声明进一级的去处：manifest 给的语义图标名（平台按同一张图标表映射）。 */
+  readonly pluginIcon?: string | undefined;
 }
 
 /** 命令的三个子分组，顺序即显示顺序。 */

@@ -111,7 +111,7 @@
       ],
       "fileSources": [
         {
-          "id": "files",
+          "id": "library-files",
           "title": "我的文件",
           "list": "library.file-list",
           "read": "library.retrieve",

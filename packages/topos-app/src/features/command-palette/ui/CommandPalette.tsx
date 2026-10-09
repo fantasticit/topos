@@ -46,7 +46,9 @@ export interface CommandPaletteProps {
   /** 文件那一档的标题；不给即没有文件来源，那一组与胶囊都不出现。 */
   readonly filesTitle?: string | undefined;
   /** 插件声明进侧栏一级的界面，「前往」组按侧栏顺序列出。 */
-  readonly primaryRoutes?: readonly { readonly id: string; readonly title: string }[] | undefined;
+  readonly primaryRoutes?:
+    | readonly { readonly id: string; readonly title: string; readonly icon?: string | undefined }[]
+    | undefined;
   readonly busy: boolean;
   readonly currentSessionId?: string | undefined;
   readonly scheme: 'light' | 'dark';

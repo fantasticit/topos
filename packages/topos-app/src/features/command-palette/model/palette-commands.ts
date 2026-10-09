@@ -27,7 +27,9 @@ export interface CommandContext {
   readonly currentSessionId?: string | undefined;
   readonly scheme: 'light' | 'dark';
   /** 插件声明进侧栏一级的界面（顺序同侧栏）：「前往」组排在「工作区」与「插件」之间。 */
-  readonly primaryRoutes?: readonly { readonly id: string; readonly title: string }[] | undefined;
+  readonly primaryRoutes?:
+    | readonly { readonly id: string; readonly title: string; readonly icon?: string | undefined }[]
+    | undefined;
 }
 
 /**
@@ -47,8 +49,18 @@ const DESTINATIONS: readonly { readonly route: PaletteDestination; readonly labe
   { route: 'workspaces', label: '工作区' },
   { route: 'plugins', label: '插件' },
 ];
-function destinationsOf(context: CommandContext) {
-  const plugins = (context.primaryRoutes ?? []).map((one) => ({ route: one.id, label: one.title }));
+interface Destination {
+  readonly route: PaletteDestination;
+  readonly label: string;
+  readonly pluginIcon?: string;
+}
+
+function destinationsOf(context: CommandContext): readonly Destination[] {
+  const plugins: Destination[] = (context.primaryRoutes ?? []).map((one) => ({
+    route: one.id,
+    label: one.title,
+    ...(one.icon === undefined ? {} : { pluginIcon: one.icon }),
+  }));
   return [DESTINATIONS[0], ...plugins, ...DESTINATIONS.slice(1)].flatMap((one) =>
     one === undefined ? [] : [one],
   );
@@ -93,12 +105,15 @@ export function paletteCommands(context: CommandContext): readonly PaletteItem[]
       subtitle: '执行前需要确认',
       ...(session === undefined ? { disabledReason: '当前没有打开任何任务' } : {}),
     },
-    ...destinationsOf(context).map((one) =>
-      command(`route-${one.route}`, 'navigate', `前往「${one.label}」`, {
+    ...destinationsOf(context).map((one) => ({
+      ...command(`route-${one.route}`, 'navigate', `前往「${one.label}」`, {
         type: 'route',
         route: one.route,
       }),
-    ),
+      ...('pluginIcon' in one && one.pluginIcon !== undefined
+        ? { pluginIcon: one.pluginIcon }
+        : {}),
+    })),
     command(
       'toggle-sidebar',
       'interface',

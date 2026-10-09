@@ -41,7 +41,7 @@ describe('产物插件的通用文件来源登记（U15）', () => {
 
     expect(parseToposPluginManifest(text).declares.fileSources).toEqual([
       {
-        id: 'files',
+        id: 'library-files',
         title: '我的文件',
         list: 'library.file-list',
         read: 'library.retrieve',

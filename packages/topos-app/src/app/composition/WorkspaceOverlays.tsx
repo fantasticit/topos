@@ -27,6 +27,7 @@ export function WorkspaceOverlays(props: {
   readonly pluginNav?: readonly {
     readonly id: string;
     readonly title: string;
+    readonly iconName?: string;
     readonly primary: boolean;
   }[];
   readonly bridge?: HostBridge | undefined;
@@ -54,7 +55,9 @@ export function WorkspaceOverlays(props: {
         files={props.fileState.files}
         fileSources={props.fileState.actions.sources}
         onRevealFile={props.fileState.actions.reveal}
-        primaryRoutes={(props.pluginNav ?? []).filter((one) => one.primary)}
+        primaryRoutes={(props.pluginNav ?? [])
+          .filter((one) => one.primary)
+          .map((one) => ({ id: one.id, title: one.title, icon: one.iconName }))}
         bridge={props.bridge}
         actions={props.actions}
         busy={navigation.busy}

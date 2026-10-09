@@ -50,7 +50,9 @@ export function WorkspacePalette(props: {
   /** 在文件管理器里定位一份文件（来源登记了定位方法才有效）。 */
   readonly onRevealFile?: ((entry: FileEntry) => Promise<void>) | undefined;
   /** 插件声明进侧栏一级的界面（与侧栏同一份、同一顺序）。 */
-  readonly primaryRoutes?: readonly { readonly id: string; readonly title: string }[] | undefined;
+  readonly primaryRoutes?:
+    | readonly { readonly id: string; readonly title: string; readonly icon?: string | undefined }[]
+    | undefined;
   readonly onNew: () => void;
   readonly onStop: () => void;
   readonly onToggleSidebar: () => void;
@@ -71,7 +73,7 @@ export function WorkspacePalette(props: {
   /**
    * 当前工作区里的产物。
    *
-   * **不能只吃 `props.library`**：那一份是"当前这条任务产出的那几件"
+   * **不能只吃当前会话那份文件清单**：那一份是"当前这条任务产出的那几件"
    * （`use-session-library.ts` 按 `sessionId` 拉的），而面板明说它在按文件名搜这个
    * 工作区——用两份不同量级的数据说同一句话，用户搜上周那个文件会被告知"未找到"。
    *

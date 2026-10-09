@@ -17,7 +17,7 @@ interface FixturePage {
 }
 
 const pages: readonly FixturePage[] = [
-  { id: 'library', route: 'library' },
+  { id: 'workspaces', route: 'workspaces' },
   { id: 'plugins', route: 'plugins' },
   { id: 'extension', route: 'fixture-route', title: '扩展页面' },
 ];
