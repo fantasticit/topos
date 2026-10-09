@@ -107,41 +107,6 @@ function projectRecord(
           ...(event.code === undefined ? {} : { code: event.code }),
         },
       ];
-    case 'subagent.report':
-      /*
-       * **子代理在历史里唯一的痕迹。**
-       *
-       * 三个 `subagent.*` 是 agent 事件，跑完就散；日志里只剩这一条会话事件。
-       * 不投影它的后果是"重开应用就没有子代理了"——而"报告可疑时回头查它是怎么
-       * 得出来的"这件事**最常发生在事后**：用户看完结论、过一会儿觉得不对，
-       * 重开应用去查。缺了这条规则，那个入口只在窗口还没关时存在。
-       *
-       * **只搬运日志里真有的那几样**，缺的一律不补：
-       *
-       *  - `expert` **现在两头都有了**：日志里是次版本 14 补的，线上是次版本 24 补的
-       *    （`protocol/subagent.ts`）。于是这里从"搬不了"变成"照搬"——历史那张卡因此
-       *    说得出派的是谁。**但老日志里没有它**（次版本 14 之前落的，以及压根没点专家
-       *    的那些），那时**一个字都不补**：编出来的名字会被用户读成事实，而缺席该退到
-       *    类别词，那是界面既有的降级路径（`agent-identity.ts` 的 `processTitle`）。
-       *  - **没有 `parentId`**：层级只活在 agent 事件里。补一个"根子代理"等于断言
-       *    它不是别人派的，而日志答不出这句话。
-       *  - **没有任务说明、没有开始时刻**：那两样只在 `subagent.started` 上。
-       *
-       * `summary` 取的是 `text`——落盘的是**进模型上下文的全文**（含
-       * `renderSubagentReport` 那段包裹说明），日志里没有第二份"只有结论"的正文。
-       * 去解析包裹、把结论摘出来是在猜格式，那正是「投影不得凭空拼接」的另一面：
-       * 摘错一次，屏幕上那句话就不再是当初模型读到的那句。
-       */
-      return [
-        {
-          type: 'subagent.report',
-          id: event.subagentId,
-          status: event.status,
-          ...(event.expert === undefined ? {} : { expert: event.expert }),
-          summary: event.text,
-          ...(event.locator === undefined ? {} : { locator: event.locator }),
-        },
-      ];
     case 'session.forked':
       return [
         {

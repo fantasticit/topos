@@ -64,7 +64,7 @@ export interface RateLimitAcquireOptions {
    * 一次 `acquire` 至多一次。
    *
    * **判重刻意不做在闸里**，尽管闸是共享的：事件出口是每个客户端各自的，且子代理
-   * 那一份被刻意掐掉了（`composition/subagent.ts`）。判重挂在共享的闸上，就会出现
+   * 那一份被刻意掐掉了（派生运行不继承父运行的事件出口）。判重挂在共享的闸上，就会出现
    * "拥塞的第一个恰好是子代理 → 用户什么也看不到"的形态。
    */
   readonly onQueued?: ((info: RateLimitQueueInfo) => void) | undefined;

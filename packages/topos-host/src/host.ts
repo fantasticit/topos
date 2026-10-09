@@ -284,7 +284,7 @@ export class ToposHost {
    * 报告那一帧丢了），压住的是一个没有兜底的等待——会话就此卡死，此后每一句话都
    * 只是入队，永远没人来跑它。用户看到的是发出去没有任何反应。
    *
-   * 「还有没有活儿在跑」交给界面自己看：`subagent.started` 之后没有报告就是在跑，
+   * 「还有没有活儿在跑」交给界面自己看：插件卡的活动摘要还是「运行中」就是在跑，
    * 那张卡片本来就在转。用相位去表达它，等于让一个显示需求去动门闩。
    */
   emitStatus(sessionId: string, phase: SessionPhase, reason?: string, stopped?: boolean): void {
@@ -541,8 +541,8 @@ export class ToposHost {
    * **两路都要挡**：盘上恢复的那一路，和内存里正跑着的那一路。只挡前者的话，
    * 正在动的那个派生会话照样冒出来，而它恰恰是用户最可能看见的那一个。
    *
-   * 藏起来不等于丢掉：子代理的进展以 `subagent.*` 事件回到**父会话的转录**里，
-   * 成员走 `member.*`，那才是它们该出现的地方；结论还带着 `locator` 进资料库。
+   * 藏起来不等于丢掉：派生执行的进展以 owner 的键控卡回到**父会话的转录**里，
+   * 成员走 `member.*`，那才是它们该出现的地方。
    */
   async listSessions(workspaceId?: string): Promise<readonly HostSession[]> {
     return listHostSessions(this, workspaceId);

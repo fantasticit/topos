@@ -1,9 +1,9 @@
 /**
- * 活动面板里**过渡期的那两类行**（子代理 / 团队成员，`active-dock-legacy.ts`，C5 / C6 删除）：
+ * 活动面板里**过渡期的那一类行**（团队成员，`active-dock-legacy.ts`，C6 删除）：
  * 身份从转录行来，状态、执行者与依赖从工作项树来。
  *
  * 工作项自己那一档已经迁成 owner 的活动描述符（硬切 C4），它的规则由工作项插件
- * 的用例钉住；通用投影的契约见 `activity/active-dock.test.ts`。这里只留过渡期两类仍由平台
+ * 的用例钉住；通用投影的契约见 `activity/active-dock.test.ts`。这里只留过渡期那一类仍由平台
  * 从树上算的那部分。
  */
 import { describe, expect, it } from 'vitest';
@@ -42,22 +42,12 @@ function legacyOf(items: readonly DockItem[], rowId: string): LegacyDockItem | u
 }
 
 describe('过渡期行：转录行与树上同一项对齐，一项只出一行', () => {
-  it('成员行、子代理行各自与树上同一项合并，不重复；身份仍从转录行来', () => {
-    const tree = [
-      itemOf({ id: 'm1', status: 'in_progress' }),
-      itemOf({ id: 's1', status: 'in_progress', assignee: 'topos.subagent' }),
-    ];
-    const rows = [
-      memberRowOf('m1'),
-      rowOf({ id: 'subagent-s1', kind: 'subagent', name: 'researcher', status: 'running' }),
-    ];
-    const items = activeDockViewOf(rows, tree).items;
+  it('成员行与树上同一项合并，不重复；身份仍从转录行来', () => {
+    const tree = [itemOf({ id: 'm1', status: 'in_progress' })];
+    const items = activeDockViewOf([memberRowOf('m1')], tree).items;
     expect(
       items.map((item) => (item.kind === 'activity' ? [] : [item.kind, item.name, item.workId])),
-    ).toEqual([
-      ['member', '侦查手', 'm1'],
-      ['subagent', 'researcher', 's1'],
-    ]);
+    ).toEqual([['member', '侦查手', 'm1']]);
   });
 
   it('转录行还写着进行中、树上已经收尾：这一行整个不出现', () => {
@@ -81,15 +71,14 @@ describe('过渡期行：转录行与树上同一项对齐，一项只出一行'
   });
 
   it.each(['failed', 'interrupted'])('没有树时按转录行的状态判收尾：%s 移出面板', (status) => {
-    const rows = [rowOf({ id: 'subagent-a', kind: 'subagent', name: 'researcher', status })];
-    expect(activeDockViewOf(rows, []).items).toEqual([]);
+    expect(activeDockViewOf([memberRowOf('a', status)], []).items).toEqual([]);
   });
 
   it('status 缺席照样进面板，且不摆状态徽章', () => {
-    const rows = [rowOf({ id: 'subagent-a', kind: 'subagent', name: 'researcher' })];
+    const rows = [rowOf({ id: 'member::侦查手::a', kind: 'member', name: '侦查手' })];
     const items = activeDockViewOf(rows, []).items;
-    expect(items.map((item) => item.rowId)).toEqual(['subagent-a']);
-    expect(legacyOf(items, 'subagent-a')?.statusLabel).toBeUndefined();
+    expect(items.map((item) => item.rowId)).toEqual(['member::侦查手::a']);
+    expect(legacyOf(items, 'member::侦查手::a')?.statusLabel).toBeUndefined();
   });
 });
 

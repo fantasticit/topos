@@ -6,10 +6,10 @@ import type { ChildSessionLog } from '@/observability/types';
 import {
   assistantMessage,
   at,
+  attestation,
   log,
   runModel,
   runSettled,
-  subagentReport,
   toolCall,
   toolResult,
   turnEnded,
@@ -184,24 +184,22 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
   const parent = log(
     runModel('r1', 'gpt-5'),
     turnStarted(at('2026-03-01T10:00:00Z')),
-    assistantMessage({ toolCalls: [toolCall('c1', 'subagent_start')] }),
-    toolResult({ callId: 'c1', name: 'subagent_start' }),
-    subagentReport({ subagentId: 'sub-a', expert: 'researcher' }),
-    subagentReport({ subagentId: 'sub-b', expert: 'reviewer' }),
+    assistantMessage({ toolCalls: [toolCall('c1', 'fixture_start')] }),
+    toolResult({ callId: 'c1', name: 'fixture_start' }),
+    attestation('s--fix-a'),
+    attestation('s--fix-b'),
     turnEnded(at('2026-03-01T10:10:00Z')),
     runSettled({ runId: 'r1', usage: usage({ inputTokens: 100, outputTokens: 20 }) }),
   );
 
   const children: readonly ChildSessionLog[] = [
-    { sessionId: 's--sub-sub-a', localId: 'sub-a', records: childLog('cr1', 700, 60) },
+    { sessionId: 's--fix-a', localId: 'a', records: childLog('cr1', 700, 60) },
     {
-      sessionId: 's--sub-sub-b',
-      localId: 'sub-b',
+      sessionId: 's--fix-b',
+      localId: 'b',
       records: childLog('cr2', 300, 40),
       // 子代理自己又派了一个出去：递归，层数不限。
-      children: [
-        { sessionId: 's--sub-sub-b--sub-c', localId: 'sub-c', records: childLog('cr3', 50, 5) },
-      ],
+      children: [{ sessionId: 's--fix-b--fix-c', localId: 'c', records: childLog('cr3', 50, 5) }],
     },
   ];
 
@@ -230,29 +228,29 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
     const detail = inspectRun({ records: parent, children }, 'r1');
 
     expect(detail?.children.map((child) => [child.sessionId, child.attribution])).toEqual([
-      ['s--sub-sub-a', 'attested'],
-      ['s--sub-sub-b', 'attested'],
+      ['s--fix-a', 'attested'],
+      ['s--fix-b', 'attested'],
     ]);
     // 「自己烧的」与「含派出去的」在每一层都分开给：子代理 b 自己烧 300，孙子又烧了 50。
     expect(detail?.children[1]?.ownTokens?.inputTokens).toBe(300);
     expect(detail?.children[1]?.totalTokens?.inputTokens).toBe(350);
     expect(detail?.children[1]?.children.map((child) => child.sessionId)).toEqual([
-      's--sub-sub-b--sub-c',
+      's--fix-b--fix-c',
     ]);
   });
 
   it('别的运行派出去的子会话不算在这次头上', () => {
     const twoRuns = log(
       runModel('r1', 'gpt-5'),
-      subagentReport({ subagentId: 'sub-a' }),
+      attestation('s--fix-a'),
       runSettled({ runId: 'r1', usage: usage({ inputTokens: 100 }) }),
       runModel('r2', 'gpt-5'),
-      subagentReport({ subagentId: 'sub-b' }),
+      attestation('s--fix-b'),
       runSettled({ runId: 'r2', usage: usage({ inputTokens: 100 }) }),
     );
     const both: readonly ChildSessionLog[] = [
-      { sessionId: 's--sub-sub-a', localId: 'sub-a', records: childLog('cr1', 700, 0) },
-      { sessionId: 's--sub-sub-b', localId: 'sub-b', records: childLog('cr2', 9, 0) },
+      { sessionId: 's--fix-a', localId: 'a', records: childLog('cr1', 700, 0) },
+      { sessionId: 's--fix-b', localId: 'b', records: childLog('cr2', 9, 0) },
     ];
 
     expect(inspectRun({ records: twoRuns, children: both }, 'r1')?.totalTokens?.inputTokens).toBe(
@@ -277,13 +275,11 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
   });
 
   it('父运行没记账但子会话记了账时，「含派出去的」照给，「自己烧的」仍然缺席', () => {
-    const oldParent = log(runModel('r1', 'gpt-5'), subagentReport({ subagentId: 'sub-a' }));
+    const oldParent = log(runModel('r1', 'gpt-5'), attestation('s--fix-a'));
     const detail = inspectRun(
       {
         records: oldParent,
-        children: [
-          { sessionId: 's--sub-sub-a', localId: 'sub-a', records: childLog('cr1', 700, 60) },
-        ],
+        children: [{ sessionId: 's--fix-a', localId: 'a', records: childLog('cr1', 700, 60) }],
       },
       'r1',
     );
@@ -309,8 +305,8 @@ describe('inspectRun：token 递归汇总子会话（design D4）', () => {
 describe('inspectRun：子会话缺记账（design D8）', () => {
   const parent = log(
     runModel('r1', 'gpt-5'),
-    subagentReport({ subagentId: 'sub-a' }),
-    subagentReport({ subagentId: 'sub-b' }),
+    attestation('s--fix-a'),
+    attestation('s--fix-b'),
     runSettled({ runId: 'r1', usage: usage({ inputTokens: 100 }) }),
   );
 
@@ -320,7 +316,7 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
 
   it('缺记账的孩子两个数字都缺席——「没有数据」不是 0', () => {
     const detail = detailWith([
-      { sessionId: 's--sub-sub-a', localId: 'sub-a', records: unsettledChildLog('cr1') },
+      { sessionId: 's--fix-a', localId: 'a', records: unsettledChildLog('cr1') },
     ]);
 
     expect(detail?.children[0]?.ownTokens).toBeUndefined();
@@ -329,34 +325,32 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
 
   it('把缺记账的孩子按零算进合计时，必须把这件事报出来', () => {
     const detail = detailWith([
-      { sessionId: 's--sub-sub-a', localId: 'sub-a', records: unsettledChildLog('cr1') },
-      { sessionId: 's--sub-sub-b', localId: 'sub-b', records: childLog('cr2', 300, 40) },
+      { sessionId: 's--fix-a', localId: 'a', records: unsettledChildLog('cr1') },
+      { sessionId: 's--fix-b', localId: 'b', records: childLog('cr2', 300, 40) },
     ]);
 
     // 合计照给（一个孩子出问题不该把整个数字弄没），但它是有标注的。
     expect(detail?.totalTokens?.inputTokens).toBe(400);
-    expect(detail?.warnings).toEqual([
-      { issue: 'child-unsettled', seq: 1, sessionId: 's--sub-sub-a' },
-    ]);
+    expect(detail?.warnings).toEqual([{ issue: 'child-unsettled', seq: 1, sessionId: 's--fix-a' }]);
   });
 
   it('孙子辈缺记账一样要报——它同样被按零算进了合计', () => {
     const detail = detailWith([
       {
-        sessionId: 's--sub-sub-b',
-        localId: 'sub-b',
+        sessionId: 's--fix-b',
+        localId: 'b',
         records: childLog('cr2', 300, 40),
         children: [
           {
-            sessionId: 's--sub-sub-b--sub-c',
-            localId: 'sub-c',
+            sessionId: 's--fix-b--fix-c',
+            localId: 'c',
             records: unsettledChildLog('cr3'),
           },
         ],
       },
     ]);
 
-    expect(detail?.warnings.map((warning) => warning.sessionId)).toEqual(['s--sub-sub-b--sub-c']);
+    expect(detail?.warnings.map((warning) => warning.sessionId)).toEqual(['s--fix-b--fix-c']);
   });
 
   /*
@@ -368,13 +362,13 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
   it('孩子自己缺记账、孙子记上了，照样要报', () => {
     const detail = detailWith([
       {
-        sessionId: 's--sub-sub-a',
-        localId: 'sub-a',
+        sessionId: 's--fix-a',
+        localId: 'a',
         records: unsettledChildLog('cr1'),
         children: [
           {
-            sessionId: 's--sub-sub-a--sub-d',
-            localId: 'sub-d',
+            sessionId: 's--fix-a--fix-d',
+            localId: 'd',
             records: childLog('cr4', 20, 5),
           },
         ],
@@ -383,15 +377,13 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
 
     expect(detail?.children[0]?.ownTokens).toBeUndefined();
     expect(detail?.children[0]?.totalTokens?.inputTokens).toBe(20);
-    expect(detail?.warnings).toEqual([
-      { issue: 'child-unsettled', seq: 1, sessionId: 's--sub-sub-a' },
-    ]);
+    expect(detail?.warnings).toEqual([{ issue: 'child-unsettled', seq: 1, sessionId: 's--fix-a' }]);
   });
 
   it('整棵子树都记上了账时一条都不报——否则这条告警常亮，等于没有', () => {
     const detail = detailWith([
-      { sessionId: 's--sub-sub-a', localId: 'sub-a', records: childLog('cr1', 700, 60) },
-      { sessionId: 's--sub-sub-b', localId: 'sub-b', records: childLog('cr2', 300, 40) },
+      { sessionId: 's--fix-a', localId: 'a', records: childLog('cr1', 700, 60) },
+      { sessionId: 's--fix-b', localId: 'b', records: childLog('cr2', 300, 40) },
     ]);
 
     expect(detail?.warnings).toEqual([]);
@@ -399,10 +391,45 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
 
   it('不算在这次运行头上的子会话缺记账也不报——它本来就不在这个合计里', () => {
     const detail = detailWith([
-      { sessionId: 's--sub-sub-z', localId: 'sub-z', records: unsettledChildLog('cr9') },
+      { sessionId: 's--fix-z', localId: 'z', records: unsettledChildLog('cr9') },
     ]);
 
     expect(detail?.children).toEqual([]);
     expect(detail?.warnings).toEqual([]);
+  });
+});
+
+describe('inspectRun：作证按完整派生会话标识对（U11）', () => {
+  const children: readonly ChildSessionLog[] = [
+    { sessionId: 's--fix-a', localId: 'a', records: childLog('cr1', 700, 0) },
+    { sessionId: 's--fix-b', localId: 'b', records: childLog('cr2', 9, 0) },
+  ];
+
+  it('扩展事件的作证把那条派生会话算进写它的那一段运行', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      attestation('s--fix-a'),
+      runSettled({ runId: 'r1', usage: usage({ inputTokens: 100 }) }),
+      runModel('r2', 'gpt-5'),
+      attestation('s--fix-b'),
+      runSettled({ runId: 'r2', usage: usage({ inputTokens: 100 }) }),
+    );
+
+    const first = inspectRun({ records, children }, 'r1');
+    expect(first?.children.map((child) => [child.sessionId, child.attribution])).toEqual([
+      ['s--fix-a', 'attested'],
+    ]);
+    expect(first?.totalTokens?.inputTokens).toBe(800);
+    expect(inspectRun({ records, children }, 'r2')?.totalTokens?.inputTokens).toBe(109);
+  });
+
+  it('本地标识相同但不是这条会话的作证不算——按整条标识对，不按本地标识', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      attestation('s--other-a'),
+      runSettled({ runId: 'r1', usage: usage({ inputTokens: 100 }) }),
+    );
+
+    expect(inspectRun({ records, children }, 'r1')?.children).toEqual([]);
   });
 });

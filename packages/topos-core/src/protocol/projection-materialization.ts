@@ -2,6 +2,7 @@ import {
   agentEventsPresentationOf,
   type AgentEventsPresentationV1,
 } from './agent-events-presentation.js';
+import { isDerivedSessionId } from './derived-session.js';
 import {
   DISPLAY_FILE_STATUSES,
   DISPLAY_MARKS,
@@ -236,7 +237,11 @@ function displayBlockOf(value: unknown): boolean {
     return (
       onlyKeys(raw, ['kind', 'text', 'format']) &&
       typeof own(raw, 'text') === 'string' &&
-      (format === undefined || format === 'markdown' || format === 'plain' || format === 'prose')
+      (format === undefined ||
+        format === 'markdown' ||
+        format === 'plain' ||
+        format === 'prose' ||
+        format === 'callout')
     );
   }
   if (kind === 'fields' && onlyKeys(raw, ['kind', 'fields']) && Array.isArray(own(raw, 'fields'))) {
@@ -263,6 +268,9 @@ function displayBlockOf(value: unknown): boolean {
         (own(item, 'tone') === undefined || typeof own(item, 'tone') === 'string')
       );
     });
+  }
+  if (kind === 'derived-session') {
+    return derivedSessionBlockOf(raw);
   }
   return listBlockOf(raw, kind);
 }
@@ -298,6 +306,18 @@ function displayFileOf(entry: unknown): boolean {
     ['mediaType', 'locator'].every((key) => optional(file, key, isString)) &&
     optional(file, 'status', inSet(DISPLAY_FILE_STATUSES)) &&
     optional(file, 'replaces', nonEmpty)
+  );
+}
+
+/** 执行记录入口（U11）：标识必须是派生会话格式，三段称呼非空，`settled` 只许布尔。 */
+function derivedSessionBlockOf(raw: Raw): boolean {
+  const sessionId = own(raw, 'sessionId');
+  return (
+    onlyKeys(raw, ['kind', 'sessionId', 'label', 'title', 'subject', 'settled']) &&
+    typeof sessionId === 'string' &&
+    isDerivedSessionId(sessionId) &&
+    ['label', 'title', 'subject'].every((key) => nonEmpty(own(raw, key))) &&
+    optional(raw, 'settled', (value) => typeof value === 'boolean')
   );
 }
 
@@ -386,6 +406,7 @@ function singleKeyOf(field: string): (value: unknown) => boolean {
 function activityFieldsValid(raw: Raw): boolean {
   return (
     optional(raw, 'activity', activityOf) &&
+    optional(raw, 'status', inSet(DISPLAY_MARKS)) &&
     optional(raw, 'avatar', singleKeyOf('seed')) &&
     optional(raw, 'correlation', singleKeyOf('key')) &&
     optional(raw, 'placement', inSet(DISPLAY_PLACEMENTS))
@@ -417,6 +438,7 @@ function displayOf(value: unknown): ExtensionDisplay | undefined {
       'avatar',
       'correlation',
       'activity',
+      'status',
       'placement',
     ]) ||
     !nonEmpty(own(raw, 'title')) ||

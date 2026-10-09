@@ -98,12 +98,6 @@ export interface MessageStats {
   readonly assistant: number;
 }
 
-export interface SubagentStats {
-  readonly reports: number;
-  /** 专家名 → 次数。**不点专家时是通用子代理**，那些不进这张表，只计进 `reports`。 */
-  readonly experts: CountMap;
-}
-
 /**
  * 一份（或多份合并后的）会话日志折出来的使用统计。
  *
@@ -155,8 +149,18 @@ export interface SessionStats {
   readonly longestSessionMs: number;
   /** 工具名 → 调用次数，取自 `assistant.message.toolCalls[].name`。 */
   readonly tools: CountMap;
-  readonly subagents: SubagentStats;
+  /**
+   * 扩展事件计量（G5）：`<插件键>.<计量键>` → 次数与标签分组。键由 `metricStatsKeyOf` 拼，
+   * 标题由 owner 在 manifest `declares.metrics` 登记，界面按目录配。
+   */
+  readonly metrics: Readonly<Record<string, MetricStats>>;
   readonly failures: FailureStats;
+}
+
+/** 一种计量的账：总次数，以及按标签分组的次数（没带标签的只计进总数）。 */
+export interface MetricStats {
+  readonly count: number;
+  readonly labels: CountMap;
 }
 
 export interface FoldStatsOptions {
@@ -236,7 +240,7 @@ export interface RunToolCall {
 
 /** 归属的依据。用于说清「这份子会话为什么算在这次运行头上」。 */
 export const CHILD_ATTRIBUTIONS = [
-  /** 段内有一条作证事件与它的 `localId` 对得上（今天是 `subagent.report`）。**精确**。 */
+  /** 段内有一条扩展事件为这条派生会话作证（`derivedSessionId` 与它的标识相同）。**精确**。 */
   'attested',
   /** 调用方直说它属于这次运行。不在父日志里作证的插件只能这样。 */
   'caller',
@@ -340,7 +344,6 @@ export const REPLAY_ENTRY_KINDS = [
   /** 一次等待裁决的审批请求；参数从同一日志内具有相同 callId 的工具调用关联。 */
   'approval-requested',
   'approval-resolved',
-  'subagent-report',
   'member-wakeup',
   'notice',
   /** 配不上任何调用的工具结果。**它必须看得见**，见 `OrphanToolResult`。 */
@@ -459,13 +462,6 @@ export type ReplayEntry =
       readonly actualScope?: Extract<SessionEvent, { type: 'approval.resolved' }>['actualScope'];
       readonly ruleScope?: 'user' | 'workspace' | 'session';
       readonly ruleActive?: boolean;
-    })
-  | (ReplayEntryBase & {
-      readonly kind: 'subagent-report';
-      readonly text: string;
-      readonly subagentId: string;
-      readonly status: 'completed' | 'failed' | 'interrupted';
-      readonly expert?: string;
     })
   | (ReplayEntryBase & {
       readonly kind: 'member-wakeup';

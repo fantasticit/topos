@@ -78,6 +78,7 @@ describe('observability 零运行时依赖', () => {
      * G2 / U5 再开两条，都指向 `protocol/`（自身零运行时依赖、浏览器可引）：`presented`
      * 的描述符校验必须与封存/转录同一份闭集判据（`extensionDisplayOf`），命名空间判据
      * 必须与平台同一份（`isPluginEventType`）——抄一份字面量过去，改一处另一处悄悄不认。
+     * G5 的计量归属同样只认插件命名空间（`metrics.ts` 引同一份判据与前缀），第二条指向它。
      */
     expect(
       outward
@@ -87,6 +88,7 @@ describe('observability 零运行时依赖', () => {
     ).toEqual([
       '../loop/types.js',
       '../loop/types.js',
+      '../protocol/plugin-event.js',
       '../protocol/plugin-event.js',
       '../protocol/projection-materialization.js',
     ]);

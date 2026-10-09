@@ -19,6 +19,7 @@ import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/m
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { userInput } from './support/loop';
+import { reportsIn } from './support/cards';
 
 let fixture: AgentFixture | undefined;
 
@@ -168,10 +169,10 @@ describe('集成：子代理面接在一次运行上', () => {
     await agent.start({ input: userInput('它说什么了') });
 
     const records = await fixture.records();
-    const reports = records.filter((event) => event.type === 'subagent.report');
+    const reports = reportsIn(records);
     expect(reports).toHaveLength(1);
     // **上下文防火墙**：父代理的历史里只有结论那一段，没有子代理的中间过程。
-    const reportText = reports[0]?.type === 'subagent.report' ? reports[0].text : '';
+    const reportText = reports[0]?.text ?? '';
     expect(reportText).toContain('结论');
   }, 20_000);
 

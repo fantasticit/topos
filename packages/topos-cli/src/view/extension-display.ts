@@ -7,6 +7,9 @@
  *    否则静默——那是 owner 的私有通道；
  *  - 其余未知事件维持「收到本端不认识的事件」那一行（由调用方给）。
  *
+ *  - 描述里的**说明块**（`text` 块、`format: 'callout'`，一句必须被读到的说明，例如非正常收尾的
+ *    原因）接在同一行末尾，并升为 warn 级；文件块见下，其余正文块不进终端（终端只打一行）。
+ *
  * 描述带 `files` 文件块（U14）时，每份未被取代的文件以 `名称 · 大小` 接在那一行后面——
  * 终端只追加，取代关系改不了已经打出去的行，被取代的那份因此直接不打。
  *
@@ -36,6 +39,17 @@ function lineOf(value: unknown): string | undefined {
   }
   const line = value.replace(/\s+/gu, ' ').trim();
   return line === '' ? undefined : line;
+}
+
+/** 描述里的说明块正文，按出现顺序。 */
+function calloutsOf(display: Readonly<Record<string, unknown>>): readonly string[] {
+  const blocks = Array.isArray(display.blocks) ? (display.blocks as readonly unknown[]) : [];
+  return blocks.flatMap((raw) => {
+    const block = recordOf(raw);
+    const text =
+      block?.kind === 'text' && block.format === 'callout' ? lineOf(block.text) : undefined;
+    return text === undefined ? [] : [text];
+  });
 }
 
 function levelOf(value: unknown): NoteLevel {
@@ -77,15 +91,17 @@ export function extensionNoteOf(
   }
   const title = lineOf(display?.title);
   if (display !== undefined && title !== undefined) {
+    const callouts = calloutsOf(display);
     const text = [
       title,
       lineOf(display.summary),
       lineOf(display.state),
       ...filesTextOf(display.blocks),
+      ...callouts,
     ]
       .filter((part): part is string => part !== undefined)
       .join(' · ');
-    return { level: display.tone === 'warn' ? 'warn' : 'info', text };
+    return { level: display.tone === 'warn' || callouts.length > 0 ? 'warn' : 'info', text };
   }
   if (parsePluginEventType(type) === undefined) {
     return null;

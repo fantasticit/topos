@@ -132,7 +132,7 @@ export interface AgentIdentity {
  * 事又绑回一起。全仓没有一行代码从它里面切称呼，也不许有。
  *
  * **这张表因此是镜像，不是第二个真相源。** 它还留着是因为这个模块跑在 webview 里，
- * `subagent.started` 只发得出 `expert` 标识，它读不到那份 JSON；删掉它的代价是转录里
+ * 帧上只带得出专家标识（身份章种子），它读不到那份 JSON；删掉它的代价是转录里
  * 显示 `chief-editor`。镜像与抄件的差别就是有没有那条跨包用例——
  * `test/agent-identity.test.ts` 逐字比对 `label` 与资产的 `profession`，漂了当场红。
  *
@@ -222,8 +222,8 @@ export function toolIdentityOf(name: string | undefined, presentation?: unknown)
 }
 
 /**
- * 一行过程的身份。**子代理跟着专家走**——它显示的是"派出去的那个人"，
- * 而不是"调用了 subagent_start 这个工具"。
+ * 一行过程的身份。**派出去的人跟着名字走**——它显示的是"派出去的那个人"，
+ * 而不是"调用了某个派发工具"。
  */
 export function processIdentityOf(row: {
   readonly kind: string;
@@ -231,9 +231,6 @@ export function processIdentityOf(row: {
   readonly expert?: string | undefined;
   readonly uiPresentation?: unknown;
 }): AgentIdentity {
-  if (row.kind === 'subagent') {
-    return expertIdentityOf(row.name ?? '');
-  }
   // 成员跟着**成员名**走（`name` 是成员名，`expert` 只决定图标）：跟着专家走的话，
   // 同专家的两位在屏幕上撞成同一种颜色，色调就不再是认人的索引。
   if (row.kind === 'member') {
@@ -265,7 +262,7 @@ export function firstNonEmpty(...parts: Array<string | undefined>): string {
  * "什么色调、什么图标"，这里回答"叫什么"，两者共用同一份回退顺序，因此放在同一个
  * 文件里：拆成两处，"专家名编不出来就退到类别词"这条判断迟早会在其中一处漂移。
  *
- * `ProcessCard.tsx`（转录里 `subagent` / `tool` / `think` 三类的渲染）
+ * `ProcessCard.tsx`（转录里 `tool` / `think` / `member` 几类的渲染）
  * 与 `active-dock.ts`（活跃条目浮坞的纯派生）都从这里取——面板与卡片必须说同一个
  * 标题，用词不一样会让用户以为是两件事。
  */
@@ -275,39 +272,9 @@ export function processTitle(row: {
   readonly preview?: string | undefined;
   readonly uiPresentation?: unknown;
 }): string {
-  if (row.kind === 'subagent') {
-    /*
-     * 内置专家显示中文名（「调研员」而不是 `researcher`）——那个称呼来自资产自己的
-     * 描述，不是这里编的。用户自己写的专家原样显示标识，见上面 `EXPERTS` 的说明。
-     */
-    /*
-     * **退路里没有行标识**。子代理标识按协议是不透明串（`protocol/subagent.ts` 明说
-     * 不得从中解析出名称），摆上去用户读到的是「1391874d-6d2c-…」——一行里没有一个字
-     * 是给他的。续传时可能只收到状态帧（那一帧不带名字也不带任务），最后退到类别词。
-     *
-     * **历史那条链上现在通常有名字**：协议次版本 24 给 `subagent.report` 开了 `expert`
-     * 的格子，投影照搬（`core/session/replay.ts`），于是历史卡上写的是「课题研究员」
-     * 而不是类别词。退到类别词仍是真实的一档——次版本 24 之前落盘的老日志、以及派子
-     * 代理时压根没点专家的那些，`expert` 缺席。**那时一个字都不编**：编出来的名字会被
-     * 用户读成事实，说类别至少是真的。
-     *
-     * **退路里也没有 `preview`**。它曾经排在类别词前面，理由是"续传时先看到报告，
-     * 拿那句短结论当标题勉强说得过去"。历史回放把这条退路的真面目露了出来：日志里
-     * 那条 `subagent.report` 的正文是**进模型上下文的全文**（含包裹说明，见
-     * `session/types.ts`），而收到报告就写进 `preview`（`transcript-subagent.ts`）
-     * ——于是历史里每张子代理卡的标题都会是一整段报告，卡头成了一堵墙。
-     *
-     * 更根本的一条：标题回答的是"叫什么"，而一份报告不是一个名字。历史那条链上它
-     * 已经由折叠区（全文）摆过一次，再摆进标题只有坏处——**摘要行不在这个清单里了**：
-     * 同一次裁决把它也撤掉了（`ProcessCard.tsx` 的 `processSummary` 对没有 `workTitle`
-     * 的子代理行不摆摘要行，判据同那道让位闸）。少了那一半前提，结论不变。名字编不
-     * 出来就说类别——那句话至少是真的。
-     */
-    return firstNonEmpty(processIdentityOf(row).label, PROCESS_KIND_LABELS.subagent);
-  }
   /*
    * 成员的标题是**成员名**，不是任务、更不是行标识（那里面裹着不透明的工作项标识）。
-   * 同上，编不出名字时退到类别词，不把标识摆给用户看。
+   * 编不出名字时退到类别词，不把标识摆给用户看——一个说得清类别的词至少是真的。
    */
   if (row.kind === 'member') {
     return firstNonEmpty(row.name, PROCESS_KIND_LABELS.member);
@@ -372,9 +339,6 @@ export function assigneeToneOf(assignee: string | undefined): AgentTone {
    * 执行者改成了带命名空间的信封（D5），线上取的是派发键；而改造之前落盘的项
    * 重放出来仍是裸值。少了裸值那一半，老项的标签会掉回中性色。
    */
-  if (assignee === 'topos.subagent' || assignee === 'subagent') {
-    return 'violet';
-  }
   if (assignee === 'topos.team.member' || assignee === 'member') {
     return 'cyan';
   }

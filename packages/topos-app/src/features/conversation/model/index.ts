@@ -37,7 +37,10 @@ export {
   sessionMaterializationPending,
 } from '@/features/conversation/model/session-materialization.js';
 export { isMutedNotice } from '@/features/conversation/model/transcript/notice-fields.js';
-export { type SubagentLogPort } from '@/features/conversation/model/transcript/subagent-log.js';
+export {
+  derivedSessionReadable,
+  type DerivedSessionLogPort,
+} from '@/features/conversation/model/transcript/derived-session-log.js';
 export {
   applyFrame,
   applyFrameWith,

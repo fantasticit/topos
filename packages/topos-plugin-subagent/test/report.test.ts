@@ -15,10 +15,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /*
- * `runtime-setup.ts` 显式装上 `subagent.report` 的投影规则，而下面那些
- * `deriveMessages` 断言正要用它。漏装的话，
- * 投影表里没有这个键，那条事件会被当成记账事实**静默跳过**——用例红在一个与被测行为
- * 毫不相干的地方。
+ * 报告事件写入时内联封存模型投影，下面那些 `deriveMessages` 断言**不装任何投影器**照样成立
+ * ——「owner 不在也进模型」本身就是被测行为的一部分。
  */
 
 import { deriveMessages } from '@core/session/derive';
@@ -32,6 +30,8 @@ import {
   type ReportDeliveryPort,
 } from '@/report';
 import type { SubagentReport } from '@/types';
+
+import { reportsIn } from './support/cards';
 
 const roots: string[] = [];
 
@@ -73,8 +73,8 @@ function allText(history: ReturnType<typeof deriveMessages>): string {
     .join('\n');
 }
 
-function injectedEvents(records: readonly { value: SessionEvent }[]): SessionEvent[] {
-  return records.map((record) => record.value).filter((one) => one.type === 'subagent.report');
+function injectedEvents(records: readonly { value: SessionEvent }[]) {
+  return reportsIn(records.map((record) => record.value));
 }
 
 describe('subagent/report 一律静默', () => {
@@ -111,7 +111,7 @@ describe('subagent/report 静默不等于丢弃', () => {
     inbox.submit(report('sub-1', { summary: '构建用 pnpm + turbo，入口在 packages/*。' }));
 
     // 父代理的下一步：投递挂起的报告，然后照常读自己的历史。
-    const result = await deliverPendingReports({ log, inbox });
+    const result = await deliverPendingReports({ log, inbox, parentSessionId: log.sessionId });
     const history = await parentHistory(log);
 
     expect(result.delivered.map((one) => one.id)).toEqual(['sub-1']);
@@ -125,9 +125,9 @@ describe('subagent/report 静默不等于丢弃', () => {
     const inbox = createReportInbox();
     inbox.submit(report('sub-1'));
 
-    await deliverPendingReports({ log, inbox });
+    await deliverPendingReports({ log, inbox, parentSessionId: log.sessionId });
     const afterFirst = await log.lastSeq();
-    const second = await deliverPendingReports({ log, inbox });
+    const second = await deliverPendingReports({ log, inbox, parentSessionId: log.sessionId });
 
     expect(second.delivered).toEqual([]);
     // 没有新记录，也没有一条"当前没有报告"的空事件。
@@ -143,7 +143,9 @@ describe('subagent/report 静默不等于丢弃', () => {
       },
     };
 
-    await expect(deliverPendingReports({ log: broken, inbox })).rejects.toThrow('模拟写入故障');
+    await expect(
+      deliverPendingReports({ log: broken, inbox, parentSessionId: 'parent-x' }),
+    ).rejects.toThrow('模拟写入故障');
 
     expect(inbox.pending().map((one) => one.id)).toEqual(['sub-1']);
   });
@@ -163,11 +165,9 @@ describe('subagent/report 静默不等于丢弃', () => {
       inbox.submit(report(id));
     }
 
-    await deliverPendingReports({ log: counting, inbox });
+    await deliverPendingReports({ log: counting, inbox, parentSessionId: log.sessionId });
 
-    const texts = injectedEvents(await log.records()).map((one) =>
-      one.type === 'subagent.report' ? one.text : '',
-    );
+    const texts = injectedEvents(await log.records()).map((one) => one.text);
     expect(texts.map((one) => one.split('\n')[1])).toEqual([
       '结论 first',
       '结论 second',
@@ -186,7 +186,7 @@ describe('subagent/report 静默不等于丢弃', () => {
       report('sub-y', { status: 'interrupted', summary: '查到一半', reason: '用户叫停' }),
     );
 
-    await deliverPendingReports({ log, inbox });
+    await deliverPendingReports({ log, inbox, parentSessionId: log.sessionId });
 
     const text = allText(await parentHistory(log));
     expect(text).toContain('超出预算');
@@ -224,7 +224,7 @@ describe('subagent/report 上下文防火墙', () => {
     const before = await parentHistory(parent);
     const inbox = createReportInbox();
     inbox.submit(report('sub-7', { summary: '构建入口是 packages/topos-core/build.ts。' }));
-    await deliverPendingReports({ log: parent, inbox });
+    await deliverPendingReports({ log: parent, inbox, parentSessionId: parent.sessionId });
     const after = await parentHistory(parent);
 
     const text = allText(after);
@@ -247,14 +247,14 @@ describe('subagent/report 全部文本写在事件里', () => {
     const inbox = createReportInbox();
     inbox.submit(one);
 
-    await deliverPendingReports({ log, inbox });
+    await deliverPendingReports({ log, inbox, parentSessionId: log.sessionId });
 
     const records = await log.records();
     const events = injectedEvents(records);
     expect(events).toHaveLength(1);
     const event = events[0];
-    if (event?.type !== 'subagent.report') {
-      throw new Error('报告应当落成一条 subagent.report 事件');
+    if (event === undefined) {
+      throw new Error('报告应当落成一条本插件的报告事件');
     }
     const rendered = renderSubagentReport(one);
     // 事件正文 === 渲染结果，且渲染结果**不等于**结论本身：包裹说明确实在事件里，
@@ -274,11 +274,11 @@ describe('subagent/report 全部文本写在事件里', () => {
     const inbox = createReportInbox();
     inbox.submit(report('sub-9'));
 
-    await deliverPendingReports({ log, inbox });
+    await deliverPendingReports({ log, inbox, parentSessionId: log.sessionId });
 
     const event = injectedEvents(await log.records())[0];
-    if (event?.type !== 'subagent.report') {
-      throw new Error('报告应当落成一条 subagent.report 事件');
+    if (event === undefined) {
+      throw new Error('报告应当落成一条本插件的报告事件');
     }
     expect(event.subagentId).toBe('sub-9');
     // 状态也落在结构化字段上：宿主与父代理据它分流，不必去正文里找那几个字。
@@ -300,11 +300,11 @@ describe('subagent/report 不自己截断', () => {
     const inbox = createReportInbox();
     inbox.submit(report('sub-11', { summary }));
 
-    await deliverPendingReports({ log, inbox });
+    await deliverPendingReports({ log, inbox, parentSessionId: log.sessionId });
 
     const event = injectedEvents(await log.records())[0];
-    if (event?.type !== 'subagent.report') {
-      throw new Error('报告应当落成一条 subagent.report 事件');
+    if (event === undefined) {
+      throw new Error('报告应当落成一条本插件的报告事件');
     }
     expect(event.text).toContain(summary);
     expect(event.text).not.toContain('…');

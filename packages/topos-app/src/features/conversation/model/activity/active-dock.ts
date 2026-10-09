@@ -1,6 +1,6 @@
 /**
  * 活动面板的数据层：对「带 `activity` 的最新键控描述符」做**通用投影**（U7，design §23.9
- * S-APP-08）。平台不认识工作项、子代理、团队成员三类——行的标题、类别词、状态、进度与说明
+ * S-APP-08）。平台不认识任何一个插件——行的标题、类别词、状态、进度与说明
  * 全部来自插件交出的描述符，平台只做五件事：
  *
  *  1. **排序**：一张平铺列表，按每个 (owner, key) 首帧先后排（转录里那一行的位置），后续帧
@@ -14,8 +14,8 @@
  *     总数（去重后计；已因终态离开面板的仍计入；停用插件的移出），不归任何插件；
  *  5. **上限**：每个插件最多 12 行（按首帧先后），超出的不画、只报数。
  *
- * 子代理与团队成员两类在迁成描述符之前仍由 `active-dock-legacy.ts` 从转录行与工作项树算出
- * （C5 / C6 删除），并入同一张列表。
+ * 团队成员那一类在迁成描述符之前仍由 `active-dock-legacy.ts` 从转录行与工作项树算出
+ * （C6 删除），并入同一张列表。
  */
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { activityAnchorOf } from '@/features/conversation/model/activity/activity-anchor.js';
@@ -166,7 +166,7 @@ function legacyCandidates(
 }
 
 /**
- * 同一个关联键下留谁。过渡期的子代理 / 成员行（`owner` 缺席）一律留下；通用行之间只在依赖图上
+ * 同一个关联键下留谁。过渡期的成员行（`owner` 缺席）一律留下；通用行之间只在依赖图上
  * 有向可达时合并、留依赖方；互不依赖的两行都保留。
  */
 function survivorsOf(group: readonly Candidate[], plugins: DockPlugins): readonly Candidate[] {

@@ -3,14 +3,14 @@
  *
  * ## 它解开的那个"环"
  *
- * `RunInterceptorContext.subagents` 从落地那天起就写着自己是过渡字段：「子代理外置
+ * 运行拦截器上下文里那个子代理字段从落地那天起就写着自己是过渡字段：「子代理外置
  * 之后它会自己注册一条拦截器，这个字段随之消失」。而子代理注册不了那条拦截器——
  * 它的收件箱钩子要一个只有 `createAgent` 里才造得出来的 suite，那个 suite 的**工具**
  * 又必须并回 `createAgent` 的工具表，而工具表要在 `expertScoped` 之前定型。
  *
  * **这不是循环依赖，是求值时机。** 数据上它是一条直线：
  *
- *     createToolSuite ─→ subagentSuite ─┬─→ tools（并回工具表，在 expertScoped 之前）
+ *     createToolSuite ─→ 子代理工具面  ─┬─→ tools（并回工具表，在 expertScoped 之前）
  *                                       ├─→ 收件箱钩子（拦截器）
  *                                       └─→ registry.waitFor（收场时等）
  *

@@ -424,37 +424,17 @@ describe('转录', () => {
     ]);
   });
 
-  it('插件清单卡帧画成 view 行（owner 由事件类型解析），子代理开始画成 subagent 行', () => {
-    let state = emptyTranscript();
-    state = applyFrame(
-      state,
+  it('插件清单卡帧画成 view 行（owner 由事件类型解析）', () => {
+    const state = applyFrame(
+      emptyTranscript(),
       cardFrameOf(1, {
         key: 'run:r1',
         items: [{ key: 'item:t1', label: '注册插件', mark: 'running' }],
       }),
     );
-    state = applyFrame(
-      state,
-      frame({
-        kind: 'event',
-        seq: 2,
-        event: {
-          type: 'subagent.started',
-          id: 'sa-1',
-          expert: 'researcher',
-          mode: 'one-shot',
-          task: 'inspect',
-        },
-      }),
-    );
     expect(state.rows.map((row) => [row.kind, row.pluginOwner, row.viewKey])).toEqual([
       ['view', FIXTURE_OWNER, 'run:r1'],
-      ['subagent', undefined, undefined],
     ]);
-    expect(
-      state.rows.map((row) => (row.kind === 'subagent' ? [row.id, row.preview, row.status] : [])),
-    ).toEqual([[], ['subagent-sa-1', 'inspect', 'running']]);
-    expect(state.rows.find((row) => row.id === 'subagent-sa-1')?.name).toBe('researcher');
   });
 
   it('重复 seq 不第二次呈现', () => {
@@ -651,7 +631,7 @@ describe('转录呈现', () => {
       <App
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
-          lastSeq: 4,
+          lastSeq: 3,
           seen: new Set<string>(),
           rows: [
             { id: 'th', kind: 'think', frozen: true, seq: 1, text: 'plan first' },
@@ -670,15 +650,6 @@ describe('转录呈现', () => {
                 items: [{ key: 'item:t1', label: '注册插件', mark: 'running', focused: true }],
               }),
             ]),
-            {
-              id: 'sa',
-              kind: 'subagent',
-              frozen: false,
-              seq: 4,
-              name: 'researcher',
-              preview: 'inspect',
-              status: 'running',
-            },
           ],
         }}
       />,
@@ -686,7 +657,6 @@ describe('转录呈现', () => {
     expect(document.querySelector('[data-assistant-body] [data-row="think"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="tool"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="view"]')).not.toBeNull();
-    expect(document.querySelector('[data-assistant-body] [data-row="subagent"]')).not.toBeNull();
     expect(
       document.querySelector('[data-assistant-body] [data-row="view"] [data-item-focus="true"]'),
     ).not.toBeNull();
@@ -704,7 +674,6 @@ describe('转录呈现', () => {
     expect(document.querySelector('[data-row="think"]')).toBeNull();
     expect(document.querySelector('[data-row="tool"]')).toBeNull();
     expect(document.querySelector('[data-row="view"]')).toBeNull();
-    expect(document.querySelector('[data-row="subagent"]')).toBeNull();
     expect(document.querySelector('[data-item-focus="true"]')).toBeNull();
   });
 });

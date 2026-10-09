@@ -1,36 +1,24 @@
 /**
- * **派出去的是哪个专家，必须跟着报告一起落盘。**
+ * **派出去的是哪个专家，必须跟着报告一起落盘，并与线上那张卡同源。**
  *
- * 专家名此前只活在 `subagent.started` 这条 **agent 事件**里，跑完就散了；落进会话
- * 日志的 `subagent.report` 只剩一个 `subagentId`，而那是个随机标识。于是"哪个专家
- * 用得最多"这种再自然不过的问题，从日志里根本答不出来
- * （`topos-observability` D0 那张表里的第二个 ❌）。
+ * 判据有三条，缺一条都不够：
  *
- * 判据有两条，缺一条都不够：
+ *  1. 日志里那条报告**带得上专家名**（资料页「各派了谁」从它计，派出去的是谁从此答得出）；
+ *  2. 它与线上开始那张卡的身份章种子**是同一个值**——两处各写一遍，迟早有一处漂移；
+ *  3. 卡片上的称呼取专家配置的职业名（内置专家的中文名就是它），没有就是专家标识——
+ *     报告事件封存的历史卡与实时卡说同一个名字。
  *
- *  1. 日志里那条报告**带得上专家名**；
- *  2. 它与 `subagent.started` 那条 agent 事件里的**是同一个值**——两处各写一遍，
- *     迟早有一处漂移，而漂移了没有任何东西会报错。
- *
- * ## 后来多守的一半：线上那条报告帧也要带
- *
- * 协议次版本 24 给**线上的** `SubagentReportEvent`（`protocol/subagent.ts`，与上面那个
- * 会话事件同名但不是一个东西）也开了 `expert` 的格子。它是为回放开的——日志里没有
- * `subagent.started`，报告是唯一的载体——但**生产者在实时这条路上**：`suite.ts` 的
- * `onSettled` 不把 `SubagentReport.expert` 搬进那一帧，两条路的形状就分了叉，
- * 而"Wire 没做完"这种毛病不会有任何一处报错。
+ * 另守一条 Wire：开始那张卡**吸收派出它的那次工具调用**（执行前拦截点记下调用标识，执行体按
+ * 入参取回）——这条链断了的现象是转录里同一件事画两遍。
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type {
-  SubagentReportEvent as SubagentReportFrame,
-  SubagentStartedEvent,
-} from '@core/protocol/subagent';
-import type { SubagentReportEvent } from '@core/session/types';
+import { SUBAGENT_REPORT_EVENT } from '@/events';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { textStep, toolStep } from './support/loop';
 import { wiring } from './support/wiring';
+import { cardsOf, reportsIn } from './support/cards';
 
 let fixture: AgentFixture | undefined;
 
@@ -39,22 +27,25 @@ afterEach(async () => {
   fixture = undefined;
 });
 
-const EXPERTS = {
-  load: async (name: string) =>
-    JSON.stringify({
-      name,
-      description: '一个只读的调研专家',
-      mode: 'read-only',
-      tools: ['Read'],
-    }),
-  list: async () => ['scout'],
-};
-
-function subagentConfig() {
-  return { experts: EXPERTS, lifecycleId: 'life-1', newId: () => 'sub-1' };
+function expertsWith(profession?: string) {
+  return {
+    load: async (name: string) =>
+      JSON.stringify({
+        name,
+        description: '一个只读的调研专家',
+        mode: 'read-only',
+        tools: ['Read'],
+        ...(profession === undefined ? {} : { profession }),
+      }),
+    list: async () => ['scout'],
+  };
 }
 
-async function runWithSubagent(expert: string): Promise<AgentFixture> {
+function subagentConfig(profession?: string) {
+  return { experts: expertsWith(profession), lifecycleId: 'life-1', newId: () => 'sub-1' };
+}
+
+async function runWithSubagent(expert: string, profession?: string): Promise<AgentFixture> {
   const one = await makeAgentFixture({
     attempts: [
       toolStep([
@@ -64,7 +55,7 @@ async function runWithSubagent(expert: string): Promise<AgentFixture> {
     ],
   });
   await one
-    .agent(wiring({ subagent: subagentConfig() as never }))
+    .agent(wiring({ subagent: subagentConfig(profession) as never }))
     .start({ input: [{ type: 'user.message', text: '找人查一下甲' }] });
   return one;
 }
@@ -73,50 +64,47 @@ describe('子代理报告里的专家名', () => {
   it('日志里那条报告带得上专家名', async () => {
     fixture = await runWithSubagent('scout');
 
-    const reports = (await fixture.records()).filter(
-      (event): event is SubagentReportEvent => event.type === 'subagent.report',
-    );
+    const reports = reportsIn(await fixture.records());
 
     expect(reports).toHaveLength(1);
     expect(reports[0]?.expert).toBe('scout');
   });
 
-  it('与 subagent.started 那条 agent 事件同源，不是第二处记录', async () => {
+  it('与线上开始那张卡同源，不是第二处记录', async () => {
     fixture = await runWithSubagent('scout');
 
-    const started = fixture.events.filter(
-      (event): event is SubagentStartedEvent => event.type === 'subagent.started',
-    );
-    const reports = (await fixture.records()).filter(
-      (event): event is SubagentReportEvent => event.type === 'subagent.report',
-    );
+    const started = cardsOf(fixture.events)[0];
+    const reports = reportsIn(await fixture.records());
 
-    expect(started).toHaveLength(1);
-    expect(reports[0]?.expert).toBe(started[0]?.expert);
+    expect(started?.avatar?.seed).toBe('scout');
+    expect(reports[0]?.expert).toBe(started?.avatar?.seed);
   });
 
-  /**
-   * **实时那条帧流上的报告帧也带着它**（协议次版本 24）。
-   *
-   * 这一条守的是 Wire：格子开在 core 的协议里、投影那一侧照搬了，而**产线上真正
-   * 发出这一帧的地方是 `suite.ts` 的 `onSettled`**。它不搬，两条路（实时 / 回放）
-   * 发出来的同一种事件形状就分了叉，而没有任何一处会报错——界面上的表现是"昨天那张
-   * 卡有名字，刚跑完这张反而没有"。
-   *
-   * 断的是**帧上那个值等于起手帧上的那个**，不是等于一个写死的字符串：写死的话，
-   * 一个 `expert: 'scout'` 的硬编码实现照样绿。
-   */
-  it('线上那条报告帧也带着专家名，且与起手帧同源', async () => {
+  it('卡片称呼取职业名；历史卡与实时卡说同一个名字', async () => {
+    fixture = await runWithSubagent('scout', '侦察员');
+
+    const live = cardsOf(fixture.events);
+    const sealed = (await fixture.records()).flatMap((event) =>
+      event.type === 'extension' &&
+      event.extType === SUBAGENT_REPORT_EVENT &&
+      event.uiPresentation?.kind === 'descriptor'
+        ? [event.uiPresentation.descriptor]
+        : [],
+    );
+
+    expect(live.map((card) => card.title)).toEqual(['侦察员', '侦察员']);
+    expect(sealed.map((card) => card.title)).toEqual(['侦察员']);
+  });
+
+  it('没有职业名时称呼就是专家标识', async () => {
     fixture = await runWithSubagent('scout');
 
-    const started = fixture.events.filter(
-      (event): event is SubagentStartedEvent => event.type === 'subagent.started',
-    );
-    const frames = fixture.events.filter(
-      (event): event is SubagentReportFrame => event.type === 'subagent.report',
-    );
+    expect(cardsOf(fixture.events)[0]?.title).toBe('scout');
+  });
 
-    expect(frames).toHaveLength(1);
-    expect(frames[0]?.expert).toBe(started[0]?.expert);
+  it('开始那张卡吸收派出它的那次工具调用', async () => {
+    fixture = await runWithSubagent('scout');
+
+    expect(cardsOf(fixture.events).map((card) => card.absorbsToolCallId)).toEqual(['c1', 'c1']);
   });
 });

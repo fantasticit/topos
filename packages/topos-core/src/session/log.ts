@@ -28,6 +28,7 @@ import {
 } from './fork-rebase.js';
 import { inspectPresentationMaterialization } from './presentation-materialization.js';
 import { digestOf } from './provenance.js';
+import { sealedFactProblemOf } from './sealed-facts.js';
 import {
   ProjectionMaterializationError,
   canonicalSessionEventDigest,
@@ -295,7 +296,18 @@ class DefaultSessionLog implements SessionLog {
     }
   }
 
+  /** 封存事实（作证、计量）不合规即整批拒写（`sealed-facts.ts`）。 */
+  private assertSealedFacts(batch: readonly SessionEvent[]): void {
+    for (const event of batch) {
+      const problem = sealedFactProblemOf(event, this.sessionId);
+      if (problem !== undefined) {
+        throw new SessionError('PROJECTION_MATERIALIZATION_CONFLICT', problem);
+      }
+    }
+  }
+
   async append(batch: readonly SessionEvent[]): Promise<{ from: number; to: number }> {
+    this.assertSealedFacts(batch);
     const persisted = this.timedBatch(batch);
     return this.withPublicationLease(async () => {
       const range = await this.appendAtomically(persisted);
@@ -308,6 +320,7 @@ class DefaultSessionLog implements SessionLog {
     initial: readonly SessionEvent[],
     completionOf: (range: { from: number; to: number }) => readonly SessionEvent[],
   ): Promise<{ from: number; to: number }> {
+    this.assertSealedFacts(initial);
     const persisted = this.timedBatch(initial);
     return this.withPublicationLease(async () => {
       const initialRange = await this.appendAtomically(persisted);

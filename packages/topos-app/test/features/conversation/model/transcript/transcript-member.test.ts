@@ -1,10 +1,10 @@
 /**
  * **团队成员跑起来了，转录里就得有它自己的一行。**
  *
- * 成员与子代理是两回事：子代理是一次性的上下文防火墙，成员是团里的长期身份、
- * 受编排权约束。投影把两者合成同一种行的话，看板就再也分不出"这是子代理还是成员"
- * ——而那正是这次要修的毛病，因此下面每条用例的帧流里**两种都有**：只有一种时，
- * "成员行不是子代理行"这句话在"压根没有子代理"的情况下也成立，那是一条假绿。
+ * 成员与插件派出去的那段过程是两回事：后者是一次性的隔离过程（转录里一张通用插件卡），成员是
+ * 团里的长期身份、受编排权约束。投影把两者合成同一种行的话，看板就再也分不出"这是谁"——因此
+ * 下面每条用例的帧流里**两种都有**：只有一种时，"成员行不是插件卡"这句话在"压根没有插件卡"的
+ * 情况下也成立，那是一条假绿。插件卡用中性合成 owner。
  *
  * 判据是行的结构（kind / 成员名 / 专家 / 状态），不是文案。
  */
@@ -16,9 +16,21 @@ import {
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
+
+import { FIXTURE_OWNER, pluginFrameOf } from '../../../../fixtures/plugin-activity.js';
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
   return { v: 2, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+}
+
+/** 一张还在跑的中性插件卡。 */
+function pluginCard(seq: number): ServerFrame {
+  return pluginFrameOf(seq, pluginEventType(FIXTURE_OWNER, 'card'), {
+    title: '合成条目',
+    key: 'k1',
+    activity: { kindLabel: '合成条目', status: 'running' },
+  });
 }
 
 function feed(frames: readonly ServerFrame[]): readonly GuiRow[] {
@@ -27,7 +39,7 @@ function feed(frames: readonly ServerFrame[]): readonly GuiRow[] {
 
 /** 同一批帧里两种执行体都有：少了任何一种，下面的"分得开"就退化成空转。 */
 const MIXED: readonly ServerFrame[] = [
-  event(1, { type: 'subagent.started', id: 'sa1', expert: 'researcher', task: '查端点定价' }),
+  pluginCard(1),
   event(2, {
     type: 'member.started',
     member: '阿岚',
@@ -38,10 +50,10 @@ const MIXED: readonly ServerFrame[] = [
 ];
 
 describe('成员事件的投影', () => {
-  it('成员与子代理各成一类行，不并成同一种', () => {
+  it('成员与插件卡各成一类行，不并成同一种', () => {
     const rows = feed(MIXED);
 
-    expect(rows.map((row) => row.kind)).toEqual(['subagent', 'member']);
+    expect(rows.map((row) => row.kind)).toEqual(['view', 'member']);
   });
 
   it('成员行同时带成员名与专家——同专家的两个成员靠成员名才分得开', () => {
@@ -151,7 +163,7 @@ describe('成员事件的投影', () => {
    */
   it('先收到终态、后收到开始（断线续传）时，状态与专家名都不被反向抹掉', () => {
     const rows = feed([
-      event(1, { type: 'subagent.started', id: 'sa1', expert: 'writer', task: '写' }),
+      pluginCard(1),
       event(2, {
         type: 'member.status',
         member: '阿岚',
@@ -185,7 +197,7 @@ describe('成员事件的投影', () => {
    */
   it('结论先到、开始帧后到时，终态与结论都留着——不被打回运行中', () => {
     const rows = feed([
-      event(1, { type: 'subagent.started', id: 'sa1', expert: 'writer', task: '写' }),
+      pluginCard(1),
       event(2, {
         type: 'member.report',
         member: '阿岚',

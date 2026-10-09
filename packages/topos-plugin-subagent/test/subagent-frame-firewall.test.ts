@@ -13,9 +13,8 @@
  * 思考于是逐字拼进同一行——用户看到的是一段读不通的乱码。裁决里那半句
  * 「同一通道至多一个未结束文本段当场破掉」，说的就是它。
  *
- * 反过来，协议**为子代理留的唯一上线面**——那三个 `subagent.*` 事件——一条都没人发
- * （`subagentStartedEvent` 等三个工厂全仓零调用者）。于是父转录里既没有它该有的
- * 东西，又塞满了它不该有的东西。
+ * 反过来，为子代理留的**唯一上线面**——本插件自己那张键控卡（开始与收尾各一张）——
+ * 必须真的发出来。否则父转录里既没有它该有的东西，又塞满了它不该有的东西。
  *
  * 既有的 `subagent-driver.test.ts` 钉住的是**会话日志**那一面（中间过程落在子代理
  * 自己的日志里）。本文件钉的是**帧流**那一面——两者是两道独立的墙，那一道立着，
@@ -31,6 +30,7 @@ import type { ResolvedExpert } from '@core/expert/types';
 import type { SubagentSpec } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { cardsOf, settledCardsOf } from './support/cards';
 
 let fixture: AgentFixture | undefined;
 
@@ -143,7 +143,7 @@ describe('子代理的中间过程不上父流', () => {
   });
 });
 
-describe('该上线的那三个事件', () => {
+describe('该上线的那张卡', () => {
   async function runOne(): Promise<readonly AgentEvent[]> {
     fixture = await makeAgentFixture({ attempts: [] });
     const seen: AgentEvent[] = [];
@@ -172,39 +172,35 @@ describe('该上线的那三个事件', () => {
     );
     const running = await suite.registry.start(SPEC);
     void running;
-    await waitFor('子代理报告', () => seen.some((event) => event.type === 'subagent.report'));
+    await waitFor('子代理报告', () => settledCardsOf(seen).length > 0);
     return seen;
   }
 
-  it('起来那一帧说得清是谁、在干什么——界面只有这一句可依据', async () => {
+  it('开始那张卡说得清是谁、在干什么——界面只有这一句可依据', async () => {
     const seen = await runOne();
 
-    const started = seen.find((event) => event.type === 'subagent.started') as
-      { id: string; expert: string; task: string; mode: string } | undefined;
+    const started = cardsOf(seen)[0];
     expect(started).toBeDefined();
-    expect([started?.id, started?.expert, started?.task]).toEqual([
+    expect([started?.key, started?.avatar?.seed, started?.summary]).toEqual([
       'sub-1',
       'scout',
       '去看看配置里超时是多少',
     ]);
-    /*
-     * **`mode` 恒为 `one-shot`。**
-     *
-     * 运行时那一侧的形态已经删了，而协议的这个字段留着不动（v1 只增不减，盘上存在
-     * 带 `continuable` 的历史帧）。留字段就得有人钉住它的取值：不钉的话，这一格
-     * 可以被改成任何一个闭集里的值而整包用例全绿——实测过，`continuable` 一条不红。
-     * 而它一旦发出去就是**对界面的一句假话**：可续形态要摆的是「追问」入口，
-     * 而今天没有任何东西答得了追问。
-     */
-    expect(started?.mode).toBe('one-shot');
+    expect(started?.activity).toEqual({
+      kindLabel: '子代理',
+      status: 'running',
+      statusLabel: '运行中',
+    });
+    // 关联键就是它那条工作项：同一件事工作项插件也报一行，平台只留依赖方（本插件）这一行。
+    expect(started?.correlation).toEqual({ key: 'sub-1' });
   });
 
-  it('报告带终态与结论——半成品必须显示得和完成不一样', async () => {
+  it('收尾那张卡带终态与结论——半成品必须显示得和完成不一样', async () => {
     const seen = await runOne();
 
-    const report = seen.find((event) => event.type === 'subagent.report') as
-      { status: string; summary: string } | undefined;
-    expect(report?.status).toBe('completed');
-    expect(report?.summary).toContain('结论');
+    const settled = settledCardsOf(seen).at(-1);
+    expect(settled?.activity?.status).toBe('done');
+    expect(settled?.state).toBe('已完成');
+    expect(settled?.summary).toContain('结论');
   });
 });

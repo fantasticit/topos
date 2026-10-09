@@ -24,7 +24,7 @@ import '@/shared/ui/markdown.css';
 
 import { row } from './fixtures.js';
 import { Pane } from './pane.js';
-import { previewRows, type PreviewItem } from './plugin-cards.js';
+import { previewAgentRows, previewRows, type PreviewItem } from './plugin-cards.js';
 
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset['scheme'] = scheme;
@@ -49,15 +49,17 @@ const ITEMS: readonly PreviewItem[] = [
   { id: '6', label: '归档上一版的评审记录', mark: 'stopped', state: '已取消' },
 ];
 
-const SUBAGENT: readonly GuiRow[] = [
-  row('subagent', {
-    id: 'subagent-sa-1',
-    name: 'researcher',
-    preview: '调研三家供应商的发布节奏',
+/** 合成插件派出去的一位执行者（带身份章与活动摘要的键控卡），关联键与工作项活动行相同。 */
+const AGENT: readonly GuiRow[] = previewAgentRows([
+  {
+    key: 'sa-1',
+    title: '课题研究员',
+    seed: 'researcher',
+    summary: '调研三家供应商的发布节奏',
     status: 'running',
-    frozen: false,
-  }),
-];
+    statusLabel: '运行中',
+  },
+]);
 
 const GENERIC = presentationOf({
   title: '同步记录',
@@ -83,13 +85,13 @@ const GENERIC = presentationOf({
   ],
 });
 
-/** 过渡期的子代理 / 成员行仍读工作项树（C5 / C6 迁走）。 */
+/** 过渡期的成员行仍读工作项树（C6 迁走）。 */
 const TREE: readonly WorkItemView[] = [
   {
-    id: 'sa-1',
-    title: '调研三家供应商的发布节奏',
+    id: 'wi-a1',
+    title: '查清渠道包的签名要求',
     status: 'in_progress',
-    assignee: 'topos.subagent',
+    assignee: 'topos.team.member',
   },
 ] as unknown as readonly WorkItemView[];
 
@@ -127,7 +129,7 @@ const DOCK_ROWS: readonly GuiRow[] = [
       },
     ],
   }),
-  ...SUBAGENT,
+  ...AGENT,
   row('member', {
     id: 'member::阿岚::wi-a1',
     name: '阿岚',
@@ -140,7 +142,7 @@ const DOCK_ROWS: readonly GuiRow[] = [
 
 const CARD_ROWS: readonly GuiRow[] = [
   ...previewRows({ cards: [{ key: 'run:preview', items: ITEMS }] }),
-  ...SUBAGENT,
+  ...AGENT,
 ];
 
 function Migrated() {

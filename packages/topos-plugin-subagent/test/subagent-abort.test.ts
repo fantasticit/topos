@@ -22,6 +22,7 @@ import type { ResolvedExpert } from '@core/expert/types';
 import type { SubagentSpec } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { settledCardsOf } from './support/cards';
 
 let fixture: AgentFixture | undefined;
 
@@ -123,7 +124,7 @@ describe('专家还在解析时按下停止', () => {
   /*
    * **判据是"模型有没有被调用过"，不是账本记成了什么状态。**
    *
-   * 一开始我断的是 `subagent.report` 的 status 不为 completed——变异检验当场
+   * 一开始我断的是收尾报告的 status 不为 completed——变异检验当场
    * 证明那条杀不死：`registry.interrupt` 自己就会把账本记成非完成态，无论
    * 这一路的 abort 有没有真的接住。而这个缺陷的实质是**子代理照样跑了一趟**
    * （花了钱、动了工具），那件事只有在模型这一端才看得见。
@@ -146,7 +147,7 @@ describe('专家还在解析时按下停止', () => {
     await suite.registry.start(SPEC);
     // 解析还没回来就叫停——`abort` 此刻还是 undefined，那正是这条要守的窗口。
     await suite.registry.interrupt('sub-1', 'user', '不用查了');
-    await waitFor('子代理报告', () => seen.some((event) => event.type === 'subagent.report'));
+    await waitFor('子代理报告', () => settledCardsOf(seen).length > 0);
 
     expect(calls.n).toBe(0);
   });
@@ -167,7 +168,7 @@ describe('专家还在解析时按下停止', () => {
     );
 
     await suite.registry.start(SPEC);
-    await waitFor('子代理报告', () => seen.some((event) => event.type === 'subagent.report'));
+    await waitFor('子代理报告', () => settledCardsOf(seen).length > 0);
 
     expect(calls.n).toBeGreaterThan(0);
   });

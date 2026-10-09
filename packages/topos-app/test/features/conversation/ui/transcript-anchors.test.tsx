@@ -16,7 +16,16 @@ import { TeamBoard } from '@/features/conversation/ui/activity/TeamBoard.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
 import { PresentationCard } from '@/features/conversation/ui/transcript/PresentationCard.js';
 import { activityAnchorOf } from '@/features/conversation/ui/transcript/plugin-card-context.js';
+import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { presentationOf, type Presentation } from '@/shared/lib/presentation.js';
+import { pluginEventType } from '@topos/plugin-contract';
+
+import {
+  FIXTURE_OWNER,
+  fixtureAnchorOf,
+  pluginFrameOf,
+  rowsOfFrames,
+} from '../../../fixtures/plugin-activity.js';
 
 afterEach(cleanup);
 
@@ -95,22 +104,24 @@ describe('团队卡内的 member 行按标识查得到', () => {
   });
 });
 
-describe('subagent 行走 ProcessCard，带着自己的锚点', () => {
-  it('子代理行带 data-dock-target', () => {
+describe('带活动摘要的插件卡带着自己的锚点', () => {
+  it('转录里那张卡带 data-dock-target，与面板那一行同一条锚点', () => {
+    const rows = rowsOfFrames([
+      pluginFrameOf(1, pluginEventType(FIXTURE_OWNER, 'card'), {
+        title: '合成条目',
+        key: 'k1',
+        activity: { kindLabel: '合成条目', status: 'running' },
+      }),
+    ]);
     render(
-      <ProcessCard
-        row={{
-          id: 'subagent-child',
-          kind: 'subagent',
-          seq: 1,
-          frozen: false,
-          name: 'researcher',
-          preview: '查端点',
-          status: 'running',
-        }}
+      <TranscriptPane
+        transcript={{ rows, lastSeq: 1, seen: new Set<string>() }}
+        session={undefined}
       />,
     );
-    expect(document.querySelector('[data-dock-target="subagent-child"]')).not.toBeNull();
+    expect(
+      document.querySelector(`[data-row="view"][data-dock-target="${fixtureAnchorOf('k1')}"]`),
+    ).not.toBeNull();
   });
 
   it('不属于活跃三类的行（如 tool）不带这个属性——面板本来就不会导航到它', () => {

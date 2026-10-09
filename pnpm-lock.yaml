@@ -83,9 +83,6 @@ importers:
       '@topos/plugin-desktop-pet':
         specifier: workspace:*
         version: link:../topos-plugin-desktop-pet
-      '@topos/plugin-subagent':
-        specifier: workspace:*
-        version: link:../topos-plugin-subagent
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
@@ -272,9 +269,6 @@ importers:
       '@topos/plugin-runtime':
         specifier: workspace:*
         version: link:../topos-plugin-runtime
-      '@topos/plugin-subagent':
-        specifier: workspace:*
-        version: link:../topos-plugin-subagent
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
@@ -725,9 +719,6 @@ importers:
         specifier: workspace:*
         version: link:../topos-plugin-team
     devDependencies:
-      '@topos/plugin-subagent':
-        specifier: workspace:*
-        version: link:../topos-plugin-subagent
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1

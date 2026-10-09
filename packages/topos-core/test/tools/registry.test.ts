@@ -36,11 +36,9 @@ describe('默认工具列表', () => {
 
   it('不含任何子代理类入口', () => {
     const names = tools().map((tool) => tool.name.toLowerCase());
-    const subagentish = names.filter((name) =>
-      /task|agent|subagent|dispatch|spawn|delegate/.test(name),
-    );
+    const delegating = names.filter((name) => /task|agent|dispatch|spawn|delegate/.test(name));
 
-    expect(subagentish).toEqual([]);
+    expect(delegating).toEqual([]);
   });
 
   it('本阶段也不含提问工具——它只在宿主提供应答通道时注册', () => {

@@ -38,7 +38,7 @@
  *  3. **认不出的不硬造**。给不出标题的描述就不是描述：那时退回通用提示行
  *     （`AppTranscript` 的兜底），而不是画一张无名卡。
  */
-import { PRESENTATION_FIELD } from '@topos/core/protocol';
+import { PRESENTATION_FIELD, isDerivedSessionId } from '@topos/core/protocol';
 
 import { iconKeyOf, toneOf, type AgentIconKey, type AgentTone } from './agent-identity.js';
 import {
@@ -111,11 +111,25 @@ export type PresentationBlock =
   | {
       readonly kind: 'text';
       readonly text: string;
-      readonly format: 'markdown' | 'plain' | 'prose';
+      readonly format: 'markdown' | 'plain' | 'prose' | 'callout';
     }
   | { readonly kind: 'fields'; readonly fields: readonly PresentationField[] }
   | { readonly kind: 'chips'; readonly chips: readonly PresentationChip[] }
-  | { readonly kind: 'items'; readonly items: readonly PresentationItem[] };
+  | { readonly kind: 'items'; readonly items: readonly PresentationItem[] }
+  | PresentationDerivedSession;
+
+/**
+ * 派生会话的执行记录入口（U11）。平台把它画在卡片折叠区之外，点开只读回放那条派生会话，并向宿主
+ * 声明来处（父会话 = 当前会话、所属插件 = 卡片 owner）；读不读得到由宿主按登记核对。
+ */
+export interface PresentationDerivedSession {
+  readonly kind: 'derived-session';
+  readonly sessionId: string;
+  readonly label: string;
+  readonly title: string;
+  readonly subject: string;
+  readonly settled: boolean;
+}
 
 export interface Presentation {
   /** 必填。给不出标题的描述不成立——见本文件开头第 3 条。 */
@@ -135,6 +149,8 @@ export interface Presentation {
   /** 跨插件去重键（U7）。 */
   readonly correlationKey?: string | undefined;
   readonly activity?: PresentationActivity | undefined;
+  /** 卡级状态（S-APP-18）：只管卡头状态字的色调档，不进活动面板；缺席时回落到活动摘要的状态。 */
+  readonly status?: DisplayMark | undefined;
   /** `activity` 即只喂活动面板、不在转录里画卡。 */
   readonly placement?: 'activity' | undefined;
   /**
@@ -266,11 +282,36 @@ function blockOf(raw: unknown): PresentationBlock | undefined {
     const items = kept(record.items, itemOf);
     return items.length === 0 ? undefined : { kind: 'items', items };
   }
-  return undefined;
+  return record.kind === 'derived-session' ? derivedSessionOf(record) : undefined;
 }
 
-function formatOf(value: unknown): 'markdown' | 'plain' | 'prose' {
-  if (value === 'markdown' || value === 'prose') {
+/** 执行记录入口：标识必须是派生会话格式，三段称呼缺一即整块丢掉（不摆一个点了读不到的入口）。 */
+function derivedSessionOf(record: Record<string, unknown>): PresentationBlock | undefined {
+  const sessionId = record.sessionId;
+  const label = lineOf(record.label);
+  const title = lineOf(record.title);
+  const subject = lineOf(record.subject);
+  if (
+    typeof sessionId !== 'string' ||
+    !isDerivedSessionId(sessionId) ||
+    label === undefined ||
+    title === undefined ||
+    subject === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    kind: 'derived-session',
+    sessionId,
+    label,
+    title,
+    subject,
+    settled: record.settled === true,
+  };
+}
+
+function formatOf(value: unknown): 'markdown' | 'plain' | 'prose' | 'callout' {
+  if (value === 'markdown' || value === 'prose' || value === 'callout') {
     return value;
   }
   return 'plain';
@@ -349,7 +390,9 @@ function activityFieldsOf(record: Record<string, unknown>): Partial<Presentation
   const correlationKey = correlationKeyOf(record.correlation);
   const activity = activityOf(record.activity);
   const placement = placementOf(record.placement);
+  const status = markOf(record.status);
   return {
+    ...(status === undefined ? {} : { status }),
     ...(avatarSeed === undefined ? {} : { avatarSeed }),
     ...(correlationKey === undefined ? {} : { correlationKey }),
     ...(activity === undefined ? {} : { activity }),

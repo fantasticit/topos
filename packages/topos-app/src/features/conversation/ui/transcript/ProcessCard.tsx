@@ -1,12 +1,9 @@
 import { Button } from 'antd';
 import type { ReactNode } from 'react';
 
-import type { SubagentLogPort } from '@/features/conversation/model/transcript/subagent-log.js';
-import { summaryLineOf } from '@/features/conversation/model/transcript/tool-input.js';
 import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { ProcessShell } from '@/features/conversation/ui/transcript/ProcessShell.js';
-import { SubagentLogEntry } from '@/features/conversation/ui/transcript/SubagentLogView.js';
 import styles from '@/features/conversation/ui/transcript/process-card.module.css';
 import {
   expertIdentityOf,
@@ -27,11 +24,6 @@ export function ProcessCard(props: {
   row: GuiRow;
   children?: ReactNode;
   onOpenLibrary?: (() => void) | undefined;
-  /**
-   * 回读子代理执行记录的口子。**不给即那个入口不出现**（没连上后台服务、还没有当前
-   * 会话，或者这一行根本不是子代理）——摆一个点了只会说"读不到"的按钮，比不摆糟。
-   */
-  subagentLog?: SubagentLogPort | undefined;
 }) {
   const row = props.row;
   const title = processTitle(row);
@@ -50,21 +42,7 @@ export function ProcessCard(props: {
       {...(tag === undefined ? {} : { tag })}
       {...(summary === undefined ? {} : { summary })}
       {...(row.status === undefined ? {} : { state: processState(row.status) })}
-      /*
-       * **回读入口跟着 `pinned` 走，不进折叠区。**
-       *
-       * `defaultOpenOf` 让跑着的卡展开、干完的卡收起，而这个入口最有用的时刻恰恰是
-       * 后者——一份报告读着可疑，回头查它是怎么得出来的。放进折叠区的话，「已收尾」
-       * 那一半等于不存在，且没有任何一处会报错。
-       */
-      pinned={
-        <>
-          {props.children}
-          {row.kind === 'subagent' && props.subagentLog !== undefined ? (
-            <SubagentLogEntry row={row} port={props.subagentLog} />
-          ) : null}
-        </>
-      }
+      pinned={props.children}
       expandable={hasDetail(row)}
       attrs={{
         'data-row': row.kind,
@@ -83,12 +61,6 @@ export function ProcessCard(props: {
          * 「原因被谁悄悄丢了」这个问题唯一还答得出的地方。
          */
         'data-fail-reason': row.reason,
-        /*
-         * 活跃条目浮坞的锚点只给走这条渲染路径的 `subagent`。`task` 走
-         * `TaskListCard`、`member` 走 `TeamBoard`，各自在自己的节点上挂；`think` /
-         * `tool` 也走这张卡，但它们从不进面板，不必带这个属性。
-         */
-        'data-dock-target': dockTargetOf(row),
       }}
     >
       <FailureReason row={row} />
@@ -125,9 +97,9 @@ export function ProcessCard(props: {
  */
 function processIcon(row: GuiRow): ReactNode {
   /*
-   * **派出去的那两类画脸，其余画图标。** 子代理行与团队成员行手里有 `expert`
-   * （事件带来的专家名），按它去查那张表；查不到就是这一位没有头像，退回身份图标
-   * ——与「这个包没有声明 avatar」走同一条降级，屏幕上不会多出一个破图。
+   * **派出去的那一类画脸，其余画图标。** 团队成员行手里有 `expert`（事件带来的专家名），
+   * 按它去查那张表；查不到就是这一位没有头像，退回身份图标——与「这个包没有声明 avatar」
+   * 走同一条降级，屏幕上不会多出一个破图。
    */
   return (
     <AgentAvatar
@@ -138,31 +110,9 @@ function processIcon(row: GuiRow): ReactNode {
   );
 }
 
-/**
- * 这一行**是哪一类事**。工具调用不标——那是转录里的缺省形态。
- *
- * 子代理必须标：它此前和一次普通工具调用长得完全一样，而两者根本不是一回事——
- * 子代理跑在别处、有自己的轮数预算、拿回来的是一份结论而不是中间过程。用户看着
- * 一屏灰字，没有任何东西告诉他"这里派出去了一个 agent"。
- */
+/** 这一行**是哪一类事**。工具调用不标——那是转录里的缺省形态；词从 `process-names.ts` 取。 */
 function processTag(row: GuiRow): string | undefined {
-  /*
-   * 成员**必须与子代理标成两类**：两者跑起来长得像，但一个是一次性的上下文防火墙、
-   * 结论直接回给父代理，另一个是团里的长期身份、受编排权约束、结论走黑板。用同一枚
-   * 标签，用户就再也分不出屏幕上这一位是哪一种。
-   *
-   * 词从 `process-names.ts` 取：标题的退路用的是同一份，两处各写一遍必然漂移。
-   */
   return PROCESS_KIND_LABELS[row.kind];
-}
-
-/**
- * 这一行该不该带活跃条目浮坞的锚点。只有 `subagent` 经过这张卡；`task` 走
- * `TaskListCard`、`member` 走 `TeamBoard`，各自在自己的行节点上挂。`think` / `tool`
- * 不属于活跃条目，面板永远不会导航到它们。
- */
-function dockTargetOf(row: GuiRow): string | undefined {
-  return row.kind === 'subagent' ? row.id : undefined;
 }
 
 /**
@@ -173,40 +123,6 @@ function dockTargetOf(row: GuiRow): string | undefined {
  * 各自的能力，而同一个专家本来就可以出现在两个位置上。
  */
 function processSummary(row: GuiRow): string | undefined {
-  /*
-   * **子代理这一格此前恒为空**：`summary` 是工具行才有的字段（`tool-input.ts` 从入参
-   * 里编出来的），子代理行从来不写它。于是那张卡收起之后只剩专家名两个字，夹在助手
-   * 正文之间读起来像模型突然蹦出一个词——而紧挨着的那张「派出专家」工具卡上，专家名
-   * 与任务正文一样不落地摆着。同一件事，画两遍，说得全的那一遍还要被撤掉。
-   *
-   * 摆的是 `preview`，也就是**这一刻它那一栏里的东西**：跑着的时候是它领的任务
-   * （`subagent.started` 的 `task`），收场之后是它给出的结论（`subagent.report` 的
-   * `summary`，见 `transcript-subagent.ts` 的字段合并）。两者都是"这张卡此刻唯一
-   * 值得先读的一行"，不必分两个字段。
-   */
-  /*
-   * **但历史那条链上一个字都不摆。**
-   *
-   * 判据与折叠规则那道让位闸同一个（`transcript-groups.ts` 的 `dispatchToolIds`）：
-   * `workTitle` 只由 `subagent.started` 写下（`transcript-subagent.ts`），它不在，
-   * 这一行就是从日志里那条 `subagent.report` 投影出来的（`core/session/replay.ts`）。
-   * 那时 `preview` 是**进模型上下文的全文**，首行正是那句包裹说明——里面裹着一个
-   * 不透明的子代理标识，而那一行 71 个字符、`SUMMARY_LIMIT` 是 80，一个字都截不掉。
-   * 于是屏幕上常驻一串标识，正是 `process-names.ts` 那条裁决禁的事；更糟的是标题
-   * 此时已退到类别词、标签被 `tag === title` 吞掉，那张卡上就只剩「子代理」和一串标识。
-   *
-   * **正文一个字不丢**：`detailBody` 照旧返回 `preview`，而摘要行一撤，下面
-   * `hasDetail` 那条"正文与摘要逐字相同就不给箭头"反而更容易判成可展开——标识从
-   * "常驻可见"降到"用户主动点开、且读到的是模型当初看到的那段原文"。
-   *
-   * 判据为什么不是"这一帧是不是回放"：转录行上没有这个标记，理由与那道让位闸一字
-   * 不差。**代价如实记**：断线续传时只收到报告帧的那一行同样没有 `workTitle`，而它的
-   * `preview` 其实是裸结论、本来摆得出来——这里分辨不了两者（`summary` 这个字段两种
-   * 来路两种含义，见 `protocol/subagent.ts` 上的说明），宁可少摆一行。
-   */
-  if (row.kind === 'subagent') {
-    return row.workTitle === undefined ? undefined : summaryLineOf(row.preview);
-  }
   if (row.kind !== 'member') {
     return row.summary;
   }
@@ -236,11 +152,9 @@ function hasDetail(row: GuiRow): boolean {
     return true;
   }
   /*
-   * **「在我的文件打开」也住在折叠区里**，因此它一样算内容。
-   *
-   * 这一条是补的：`hasDetail` 从前只看正文与原因，而带 `locator` 的行（子代理的
-   * 完整产出溢出到了我的文件）若正文恰好没有可展开的东西，整个折叠区连同那个入口
-   * 一起不渲染——回读那份产出的唯一路径就此从屏幕上消失，且没有一处会报错。
+   * **「在我的文件打开」也住在折叠区里**，因此它一样算内容：带 `locator` 的行（完整产出
+   * 溢出到了我的文件）若正文恰好没有可展开的东西，整个折叠区连同那个入口一起不渲染——
+   * 回读那份产出的唯一路径就此从屏幕上消失，且没有一处会报错。
    */
   if (row.locator !== undefined) {
     return true;
@@ -252,9 +166,8 @@ function hasDetail(row: GuiRow): boolean {
   /*
    * **正文与标题栏上已经摆出来的那一行逐字相同时，不给箭头。**
    *
-   * 子代理领的任务多数只有一句，它现在同时是摘要与折叠区的全部内容——留着箭头，
-   * 用户点开看到的是刚刚读过的那一行。`ProcessShell` 早就立过这条规矩：一个骗人的
-   * 交互比没有交互糟。结论有第二行时 `summaryLineOf` 只截首行，两者不等，箭头照给。
+   * 留着箭头，用户点开看到的是刚刚读过的那一行。`ProcessShell` 早就立过这条规矩：
+   * 一个骗人的交互比没有交互糟。
    */
   return body !== '' && body !== processTitle(row) && body !== processSummary(row);
 }
@@ -372,9 +285,9 @@ function RawOutputNote(props: { row: GuiRow }) {
 }
 
 function detailBody(row: GuiRow): string {
-  if (row.kind === 'subagent' || row.kind === 'member' || row.kind === 'tool') {
+  if (row.kind === 'member' || row.kind === 'tool') {
     /*
-     * 没有输出的工具（`subagent_start` 一类）此前点开是空的——它们
+     * 没有输出的工具此前点开是空的——它们
      * 从头到尾一个字都不吐。入参正文因此是那一刻**唯一可看的东西**：
      * 派了什么任务、改的是哪一项。有输出之后就让位给输出。
      */

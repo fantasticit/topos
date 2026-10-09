@@ -65,16 +65,14 @@ export const TASK_LIST_LABEL = '任务列表';
  * 一行过程**是哪一类事**。
  *
  * 一处定义，两个用途：卡片上那枚标签，以及**名字实在编不出来时的退路**。
- * 两者必须是同一个词——不是同一个词的话，同一行会同时出现「子代理」和另一个
+ * 两者必须是同一个词——不是同一个词的话，同一行会同时出现「成员」和另一个
  * 说法，用户读到的是两件事。
  *
- * 退路为什么不是行标识：子代理标识按协议是不透明串（`protocol/subagent.ts`
- * 明说不得从中解析出名称），成员的行标识里还裹着工作项标识。把它们摆到屏幕上
+ * 退路为什么不是行标识：成员的行标识里裹着工作项标识（给模型看的不透明串）。把它们摆到屏幕上
  * 就是这次要修的那个毛病本身（同款实测过两次：「等待专家 1391874d-…」）。
  * 一个说得清类别的词，比一串给模型看的字符强。
  */
 export const PROCESS_KIND_LABELS: Readonly<Record<string, string>> = {
-  subagent: '子代理',
   member: '成员',
 };
 
@@ -90,14 +88,10 @@ export const PROCESS_KIND_LABELS: Readonly<Record<string, string>> = {
  *
  * ## 为什么这里有**两套**键
  *
- * 运行时把 `subagent` / `member` 两支执行者改成了**带命名空间的信封**
- * （`topos-pluggable-core` D5：它们的实现搬去了 `@topos/plugin-subagent` /
- * `-team`，工作项那一块不再认识它们）。线上那个字段现在取的是**派发键**，
- * 于是新写入的项报 `topos.subagent` / `topos.team.member`。
- *
- * 裸的 `subagent` / `member` **必须留着**：`<ws>/work/` 里那些改造之前落盘的项
- * 仍然带着旧形状，重放它们时报出来的就是旧值。少了这两行的现象不是崩，是那些项的
- * 标签从"子代理"退回一个英文枚举——而那正是这张表存在的理由。
+ * 运行时把成员这一支执行者改成了**带命名空间的信封**（`topos-pluggable-core` D5），线上那个
+ * 字段取的是**派发键** `topos.team.member`；裸的 `member` 是改造之前落盘的旧形状（C6 随团队
+ * 迁出时一并处理，design §23.4：旧工作项的裸执行者读到即报错）。子代理那一支已由其插件在
+ * 自己的描述符里给出执行者标签（硬切 C5），这张表不再认它。
  *
  * ## 为什么住在这里，而不是 `TaskListCard.tsx`
  *
@@ -112,10 +106,8 @@ export const PROCESS_KIND_LABELS: Readonly<Record<string, string>> = {
 export const ASSIGNEE_LABELS: Readonly<Record<string, string>> = {
   job: '后台作业',
   'topos.external-agent': 'Agent 运行时',
-  'topos.subagent': '子代理',
   'topos.team.member': '团队成员',
   // 改造之前落盘的那些项报的是裸值，见上。
-  subagent: '子代理',
   member: '团队成员',
   user: '待处理',
 };

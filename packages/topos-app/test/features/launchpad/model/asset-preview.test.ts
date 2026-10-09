@@ -35,14 +35,14 @@ describe('专家 JSON 预览', () => {
         tools: ['Read'],
         tier: 'deep',
         mode: 'read-only',
-        promptSections: ['34-subagent'],
+        promptSections: ['34-fixture'],
       }),
     );
     expect(preview?.description).toBe('排障员');
     expect(preview?.tools).toEqual(['Read']);
     expect(preview?.tier).toBe('deep');
     expect(preview?.mode).toBe('read-only');
-    expect(preview?.extras).toEqual([{ key: 'promptSections', value: '["34-subagent"]' }]);
+    expect(preview?.extras).toEqual([{ key: 'promptSections', value: '["34-fixture"]' }]);
   });
 
   it('不是对象 JSON 给不出预览', () => {

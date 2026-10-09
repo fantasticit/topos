@@ -1,7 +1,7 @@
 import type { PluginRegistrar } from '@topos/plugin-node-api';
 import { describe, expect, it, vi } from 'vitest';
 
-import { projectSubagentReport, subagentReportReplayEntry } from '@/events.js';
+import { SUBAGENT_REPORT_EVENT, subagentReportReplayEntry } from '@/events.js';
 import plugin from '@/plugin.js';
 
 describe('子代理插件入口', () => {
@@ -20,7 +20,7 @@ describe('子代理插件入口', () => {
 
     expect(registered.sort()).toEqual([
       'consumed-slot:@topos/plugin-work.executors',
-      'event:subagent.report',
+      `event:${SUBAGENT_REPORT_EVENT}`,
       'interceptor:subagent-agent-extension',
       'prompt:subagent',
       'run:subagent-runtime',
@@ -28,8 +28,8 @@ describe('子代理插件入口', () => {
       'tool:subagent_start',
       'tool:subagent_wait',
     ]);
-    expect(contributions.get('event:subagent.report')).toEqual({
-      project: projectSubagentReport,
+    // 模型投影已内联封存进事件，入口只登记观察面那一条。
+    expect(contributions.get(`event:${SUBAGENT_REPORT_EVENT}`)).toEqual({
       replayEntry: subagentReportReplayEntry,
     });
   });

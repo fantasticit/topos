@@ -55,7 +55,7 @@ function builtinExpertsOf(): Promise<ExpertPackageCollection> {
  * 这一次装配面对的那批专家：**一个来源，一份由它算出来的清单**。
  *
  * 两样绑在一个对象里而不是各传各的，是因为它们必须来自**同一个来源对象**。
- * 分头算的失败形态不响：清单里列着一个名字，`subagent_start` 却取不到它，
+ * 分头算的失败形态不响：清单里列着一个名字，派发工具却取不到它，
  * 模型于是照着一份不作数的清单派人。
  */
 export interface ExpertSuite {
@@ -66,7 +66,7 @@ export interface ExpertSuite {
    * 这一次有多少位专家。**是一个数，不是那份名单。**
    *
    * 名单从前整份进系统提示词（实测 7,762 字符 / 每轮必发），现在改由
-   * `subagent_experts` 按需取；提示词那一节只留一句带数量与入口的指针。
+   * 列出可派专家的那件工具按需取；提示词那一节只留一句带数量与入口的指针。
    * 数从 `source` 自己数——与那份名单同一个来源，不会出现"报了 35 位、派得动的只有 8 位"。
    */
   readonly count: number;

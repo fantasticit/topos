@@ -25,6 +25,7 @@ export function PluginViewCard(props: { row: GuiRow; view: Presentation }) {
       focusHonored={newest === undefined || props.row.viewArrival === newest}
       ownerDisabled={disabled.has(owner)}
       anchorOf={(key) => activityAnchorOf(owner, key)}
+      ownerPluginId={owner}
       {...(props.row.viewKey === undefined
         ? {}
         : { cardAnchor: activityAnchorOf(owner, props.row.viewKey) })}

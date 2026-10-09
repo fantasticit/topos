@@ -15,15 +15,8 @@ import {
   toolArgsTextOf,
   toolSummaryOf,
 } from '@/features/conversation/model/transcript/tool-input.js';
-import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
 
 describe('工具入参摘要', () => {
-  it('派出专家报出专家名与任务', () => {
-    expect(toolSummaryOf('subagent_start', { expert: '审查员', task: '核对协议版本闸门' })).toBe(
-      '审查员 · 核对协议版本闸门',
-    );
-  });
-
   it('按名字找文件报出模式，带目录时一并报', () => {
     expect(toolSummaryOf('Glob', { pattern: '**/*.ts' })).toBe('**/*.ts');
     expect(toolSummaryOf('Glob', { pattern: '*.md', path: 'docs' })).toBe('docs · *.md');
@@ -39,7 +32,10 @@ describe('工具入参摘要', () => {
     expect(toolSummaryOf('ask_user', { prompt: '旧版问题' })).toBe('旧版问题');
   });
 
-  /** 插件工具的摘要由 owner 在 manifest 里声明规格（G2 U4），平台这张表不认识它们。 */
+  /**
+   * 插件工具的摘要由 owner 在 manifest 里声明规格（G2 U4），或由 owner 发同键吸收卡给出（design
+   * §23.9 / §23.17）；平台这张表不认识它们。
+   */
   it('插件自带的工具不在平台的摘要表里', () => {
     expect(
       toolSummaryOf('work_create', { items: [{ title: 'a' }, { title: 'b' }] }),
@@ -54,37 +50,9 @@ describe('工具入参摘要', () => {
   });
 });
 
-/**
- * 标识是**写给模型看的**，摆在标题栏里等于让用户读接口。
- *
- * 实测原话：「界面渲染的是 id，不是名称」——屏幕上是「等待专家
- * 1391874d-6d2c-492a-b09e-f47ecf18f77a」。专家名在派出那一刻就有，转录里在，只是摘要没去查。
- */
-describe('摘要把标识换成名字', () => {
-  const lookup = {
-    expertName: (id: string) => (id === '1391874d' ? 'researcher' : undefined),
-  };
-
-  /*
-   * 原先只断言到「uuid → `researcher`」就收手了，而 `researcher` **仍然是标识**：
-   * 同一屏上子代理那张卡显示「调研员」（`processIdentityOf` 早就翻了），这张工具卡
-   * 显示 `researcher`——同一位专家两个名字，后一个还是写给模型看的。回查之后再翻一次。
-   */
-  it('等待报出专家的称呼，既不是 uuid 也不是标识', () => {
-    const label = expertIdentityOf('researcher').label;
-
-    expect(label).not.toBe('researcher');
-    expect(toolSummaryOf('subagent_wait', { id: '1391874d' }, lookup)).toBe(label);
-  });
-
-  it('查不到名字就退回标识，不硬造', () => {
-    expect(toolSummaryOf('subagent_wait', { id: '查无此人' }, lookup)).toBe('查无此人');
-  });
-});
-
 describe('入参正文', () => {
   it('摘要不铺满标题栏：超长的截断', () => {
-    const summary = toolSummaryOf('subagent_start', { expert: 'e', task: '甲'.repeat(200) });
+    const summary = toolSummaryOf('Bash', { command: '甲'.repeat(200) });
 
     expect((summary ?? '').length).toBeLessThanOrEqual(80);
   });

@@ -32,7 +32,7 @@
  * 「模型可见即已记录」是**单向**的（模型可见 ⇒ 已记录），因此它对 `display` 一无要求。
  * 反过来也不该把它写进会话日志：那会把一堆渲染细节变成不可变的已录事实，而它描述的
  * 那个事实本身另有落点（工具结果、能力块自己的会话事件）。**代价是重放一条历史会话
- * 时看不见这些卡片**——与能力块的增量帧 / `subagent.*` 今天的处境逐字相同，那些也都是
+ * 时看不见这些卡片**——与能力块的增量帧今天的处境逐字相同，那些也都是
  * 跑完就散的 agent 事件。
  */
 import { extensionEventType, unknownAgentEvent, type UnknownAgentEvent } from './events.js';
@@ -150,7 +150,7 @@ export const DISPLAY_FILE_STATUSES = ['current', 'superseded'] as const;
 export type DisplayFileStatus = (typeof DISPLAY_FILE_STATUSES)[number];
 
 /**
- * 正文块。**五种，不许递归**——块里不能再套块。
+ * 正文块。**六种，不许递归**——块里不能再套块（`files` 由 U14、`derived-session` 由 U11 加入）。
  *
  * 这个闭集是从界面上已经存在的五张卡倒推出来的（论证在 `topos-app/src/presentation.ts`
  * 的文件头），不是设计出来的。**要加第五种必须先有一张现存的卡需要它**，且渲染器那边
@@ -160,7 +160,11 @@ export type DisplayBlock =
   | {
       readonly kind: 'text';
       readonly text: string;
-      readonly format?: 'markdown' | 'plain' | 'prose';
+      /**
+       * `callout` 是**一句必须被读到的说明**（例如非正常收尾的原因）：平台给它一块底与一条竖线，
+       * 卡片活动状态为 `failed` 时换成失败色。不是输出，是事故说明。
+       */
+      readonly format?: 'markdown' | 'plain' | 'prose' | 'callout';
     }
   | { readonly kind: 'fields'; readonly fields: readonly DisplayField[] }
   | { readonly kind: 'chips'; readonly chips: readonly (string | DisplayChip)[] }
@@ -169,7 +173,32 @@ export type DisplayBlock =
    * 文件块（U14）：一轮产出的文件。界面把它们收进那一轮的文件区，不画成一张卡；
    * 命令行逐份打 `名称 · 大小`。
    */
-  | { readonly kind: 'files'; readonly files: readonly DisplayFile[] };
+  | { readonly kind: 'files'; readonly files: readonly DisplayFile[] }
+  | DerivedSessionBlock;
+
+/**
+ * 派生会话的执行记录入口（U11 第五种块，design §23.10）。
+ *
+ * 加块条件满足：现存的那张需要它的卡就是「派生出去的那段隔离过程」的卡，卡上一直有一个只读的
+ * 「查看执行记录」入口。块只交**数据**：读哪条会话、入口与弹窗怎么称呼。读的那一下由平台发起，
+ * 并声明来处（父会话 = 当前会话、所属插件 = 描述符的 owner），宿主按派生会话登记逐项核对——
+ * 插件拼不出别人的派生会话，也读不到不属于当前会话的那一条。
+ *
+ * 入口画在卡片折叠区之外（收起时仍在），弹窗只读，不提供回复或干预。
+ */
+export interface DerivedSessionBlock {
+  readonly kind: 'derived-session';
+  /** 派生会话标识（`derivedSessionIdOf` 生成的格式）。 */
+  readonly sessionId: string;
+  /** 入口按钮上的字。 */
+  readonly label: string;
+  /** 弹窗标题。 */
+  readonly title: string;
+  /** 弹窗说明里指代这段过程的主语（「该……」），平台把它嵌进固定句式。 */
+  readonly subject: string;
+  /** 这段过程已经收尾：空记录时说「不会再产生」，否则说「请稍后重新打开」。 */
+  readonly settled?: boolean | undefined;
+}
 
 /**
  * 一份呈现描述。
@@ -209,6 +238,12 @@ export interface ExtensionDisplay {
    */
   readonly correlation?: { readonly key: string } | undefined;
   readonly activity?: ExtensionActivity | undefined;
+  /**
+   * **卡级状态**（S-APP-18，design §23.17）：同一个六值闭集，平台只按它给卡头状态字着色。与
+   * `activity.status` 互不替代——它不进活动面板与总进度；缺席时卡头色调回落到 `activity.status`。
+   * 用于不该进活动面板、却有终态的卡（例如回放里的历史卡）。
+   */
+  readonly status?: DisplayMark | undefined;
   readonly placement?: DisplayPlacement | undefined;
 }
 

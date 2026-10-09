@@ -89,10 +89,13 @@ const EXPECTED: Readonly<Record<string, number>> = {
    * 不给选中等于逼他照着屏幕手敲一串 URL。
    */
   'features/conversation/ui/requests/RequestCard.tsx': 4,
-  /** 工具/子代理详情三档：失败原因、纯文本输出、markdown 正文。 */
+  /** 工具与成员详情三档：失败原因、纯文本输出、markdown 正文。 */
   'features/conversation/ui/transcript/ProcessCard.tsx': 3,
-  /** 演示文稿的正文块，markdown、散文与纯文本三档都算——都是模型写出来的内容。 */
-  'features/conversation/ui/transcript/PresentationCard.tsx': 3,
+  /**
+   * 演示文稿的正文块，markdown、散文与纯文本三档都算——都是模型写出来的内容；外加**说明块**
+   * （`callout`，非正常收尾的原因），用户要抄它去搜、去贴 issue。
+   */
+  'features/conversation/ui/transcript/PresentationCard.tsx': 4,
   /** 团队黑板留言一处：成员那几处搬去了 `TeamMemberCard.tsx`（D10 拆卡）。 */
   'features/conversation/ui/activity/TeamBoard.tsx': 1,
   /**

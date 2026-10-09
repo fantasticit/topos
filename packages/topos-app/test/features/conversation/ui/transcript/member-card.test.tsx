@@ -7,11 +7,11 @@
  *
  * 成员现在归进那一次派活的**团队黑板卡**（`TeamBoard.tsx`）：一轮派出去的几个人
  * 是一次派活，一人一张孤卡摆在转录里只是把这队人拆碎。这条用例守的是**它没被拆碎、
- * 也没跟子代理混成一类**，以及三件老规矩——名字是成员名、专家摆在旁边、
+ * 也没跟插件卡混成一类**，以及三件老规矩——名字是成员名、专家摆在旁边、
  * 不透明的工作项标识一个字符都不上屏。
  *
- * 帧流里**两种执行体都有**：只有成员时，"成员那张卡不是子代理那张"在"压根没有
- * 子代理"的情况下也成立，是一条假绿。
+ * 帧流里**两种都有**：只有成员时，"成员那张卡不是插件卡"在"压根没有插件卡"的情况下
+ * 也成立，是一条假绿。插件卡用中性合成 owner。
  */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -25,6 +25,9 @@ import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscr
 import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
 import { processState } from '@/shared/lib/process-names.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { pluginEventType } from '@topos/plugin-contract';
+
+import { FIXTURE_OWNER, pluginFrameOf } from '../../../../fixtures/plugin-activity.js';
 
 afterEach(cleanup);
 
@@ -39,7 +42,11 @@ function event(seq: number, body: Record<string, unknown>): ServerFrame {
 
 function transcript(): TranscriptState {
   return [
-    event(1, { type: 'subagent.started', id: 'sa1', expert: 'writer', task: '写结论' }),
+    pluginFrameOf(1, pluginEventType(FIXTURE_OWNER, 'card'), {
+      title: '合成条目',
+      key: 'k1',
+      activity: { kindLabel: '合成条目', status: 'running' },
+    }),
     event(2, {
       type: 'member.started',
       member: '阿岚',
@@ -52,13 +59,13 @@ function transcript(): TranscriptState {
 }
 
 describe('转录里的成员', () => {
-  it('成员归黑板卡的名册，子代理仍是过程卡——两者认得出不是同一类', () => {
+  it('成员归黑板卡的名册，插件卡仍是自己那张卡——两者认得出不是同一类', () => {
     const { container } = render(<TranscriptPane transcript={transcript()} session={IDLE} />);
 
     expect(container.querySelector('[data-team-board] [data-member-name="阿岚"]')).not.toBeNull();
-    expect(container.querySelector('[data-row="subagent"]')).not.toBeNull();
-    // 子代理不许被顺手卷进黑板卡：它不在名单上、也不往黑板写一个字。
-    expect(container.querySelector('[data-team-board] [data-row="subagent"]')).toBeNull();
+    expect(container.querySelector('[data-row="view"]')).not.toBeNull();
+    // 插件卡不许被顺手卷进黑板卡：它不在名单上、也不往黑板写一个字。
+    expect(container.querySelector('[data-team-board] [data-row="view"]')).toBeNull();
   });
 
   it('名字是成员名，专家摆在旁边——两个字段都说得出来', () => {

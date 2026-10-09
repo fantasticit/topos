@@ -401,7 +401,7 @@ async function commitSettlement(
     ]);
     await ctx.onSettled?.({
       id: entry.running.id,
-      // 专家名跟着结局一起交出去：它与 `subagent.started` 报的是**同一个值**
+      // 专家名跟着结局一起交出去：它与开始那张卡上的身份章是**同一个值**
       // （都来自 `spec.expert`），落盘那一侧因此不必再去别处查一遍。
       expert: entry.running.expert,
       status,

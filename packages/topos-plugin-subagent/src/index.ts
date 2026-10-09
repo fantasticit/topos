@@ -3,9 +3,9 @@
  *
  * 它此前是 `@topos/core` 的 `src/subagent/` + `src/tools/subagent-tools.ts` +
  * `src/composition/subagent.ts` + `src/composition/subagent-suite.ts` +
- * `prompts/34-subagent.md`，一共五处。外置之后 core 那边留下的只有**词汇表**：
- * `SubagentReportEvent`（会话事件）已经冻进 v1、已经写进历史会话日志，
- * 搬走它等于改一次线上契约；协议层那三条 agent 事件同理留在 `@topos/core/protocol`。
+ * `prompts/34-subagent.md`，一共五处。硬切 C5 之后 core 那边连**词汇表**也不留了：报告是本插件
+ * 命名空间下的扩展会话事件（`events.ts`，内联封存模型投影与历史卡），线上只有本插件那张键控卡
+ * （`presenter.ts`），平台通用渲染。
  *
  * **一条实现、一条投影规则、一个装配字段都没留下**：`AgentConfig.subagent`、
  * `prompt-flags.ts` 里那一行、`BUILTIN_AGENT_EXTENSIONS` 里那一条、
@@ -113,7 +113,14 @@ export {
 
 export { createSubagentSuite, type SubagentSuite, type SubagentSuiteConfig } from './suite.js';
 
-export { SUBAGENT_REPORT_EVENT, projectSubagentReport } from './events.js';
+export {
+  SUBAGENT_REPORT_EVENT,
+  subagentReportEvent,
+  subagentReportPayloadOf,
+  type SubagentReportEvent,
+  type SubagentReportPayload,
+} from './events.js';
+export { SUBAGENT_CARD_EVENT, SUBAGENT_DISPATCH_METRIC, SUBAGENT_TOOL_CARD_EVENT } from './wire.js';
 
 export {
   SUBAGENT_CONFIG_KEY,

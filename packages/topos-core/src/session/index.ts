@@ -18,6 +18,7 @@ export type {
   BlobBlock,
   BookkeepingEvent,
   ExtensionEvent,
+  ExtensionMetric,
   InvariantMode,
   InvariantReport,
   InvariantViolation,

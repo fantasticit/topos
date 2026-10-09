@@ -53,13 +53,11 @@ import {
   shelfFiles,
   type TranscriptFileRecord,
 } from '@/features/conversation/model/transcript/transcript-files.js';
-import type { SubagentLogPort } from '@/features/conversation/model/transcript/subagent-log.js';
 import {
   splitMemberTurns,
   type MemberTurn,
 } from '@/features/conversation/model/transcript/member-turns.js';
 import {
-  dispatchToolIds,
   groupMembers,
   isDurationOnly,
   mergeNotices,
@@ -196,13 +194,6 @@ function TranscriptPaneView(props: {
    * 与诊断页的失败清单同一条（`FailureGroupList`）。传进来是为了测得出跨天那一档。
    */
   today?: number;
-  /**
-   * 回读子代理执行记录的口子。**只读**（见 `SubagentLogView.tsx` 的文件头）。
-   *
-   * **不给即那个入口整个不出现**：没连上后台服务、还没有当前会话时就是这一档，
-   * 摆一个点了只会说"读不到"的按钮，比不摆糟。
-   */
-  subagentLog?: SubagentLogPort | undefined;
 }) {
   const [mountedAt] = useState(() => Date.now());
   const today = props.today ?? mountedAt;
@@ -349,9 +340,6 @@ function TranscriptPaneView(props: {
                         {...(onRetrieve === undefined ? {} : { onRetrieve })}
                         {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
                         onCloseSidePreview={closeSidePreview}
-                        {...(props.subagentLog === undefined
-                          ? {}
-                          : { subagentLog: props.subagentLog })}
                       />
                     )}
                   </VirtualTurn>
@@ -638,6 +626,8 @@ function TurnFace(props: {
 function TurnHead(props: {
   owner: TurnOwner;
   state: TurnState;
+  /** 胶囊上那句话（等插件卡时随类别词走）；缺席即按状态查表。 */
+  label?: string | undefined;
   showState?: boolean;
   speaker: string | undefined;
   member: string | undefined;
@@ -686,7 +676,7 @@ function TurnHead(props: {
           {state === 'settled' || props.showState === false ? null : (
             <span className={styles.turnState} data-turn-state={state}>
               <i aria-hidden="true" />
-              {TURN_LABELS[state]}
+              {props.label ?? TURN_LABELS[state]}
             </span>
           )}
         </div>
@@ -726,7 +716,6 @@ function AssistantTurn(props: {
   historicalDurationMs?: number | undefined;
   historicalFinishedAt?: number | undefined;
   historicalFiles?: readonly GuiRow[] | undefined;
-  subagentLog?: SubagentLogPort | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = () => textRows.map((row) => row.text ?? '').join('\n');
@@ -775,7 +764,6 @@ function AssistantTurn(props: {
     ownedWorkItems: props.ownedWorkItems ?? new Set<string>(),
     ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
     ...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile }),
-    ...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog }),
   };
   return (
     <article
@@ -795,6 +783,7 @@ function AssistantTurn(props: {
         member={meta?.member}
         provider={meta?.provider}
         project={meta?.project}
+        {...(state === 'settled' ? {} : { label: turnLabelOf(state, props.rows) })}
         showState={!summarized}
       />
       <div className={styles.body} data-assistant-body="true">
@@ -894,21 +883,12 @@ interface SurfaceView {
   shelfless?: boolean | undefined;
   onOpenLibrary?: (() => void) | undefined;
   onOpenFile?: ((id: string) => void) | undefined;
-  subagentLog?: SubagentLogPort | undefined;
 }
 
 function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly ReactNode[] {
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
-  /*
-   * **派出成功的那张工具卡先撤下来**，子代理卡接手说这件事（`dispatchToolIds`）。
-   *
-   * 撤在算 `nested` 之前：那一步要的是"宿主行真的在屏幕上"，拿撤掉之前的行去算，
-   * 挂在它上面的审批会被判成有落点、随后连同宿主一起消失。
-   */
-  const dispatched = dispatchToolIds(rows);
-  const kept = rows.filter((row) => !dispatched.has(row.id));
   const nodes: ReactNode[] = [];
-  const shown = kept.filter((row) => !isDurationOnly(row));
+  const shown = rows.filter((row) => !isDurationOnly(row));
   for (const entry of groupMembers(mergeNotices(shown))) {
     if (Array.isArray(entry)) {
       nodes.push(groupNode(entry as readonly GuiRow[], view));
@@ -941,7 +921,6 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
         row={row}
         replying={view.replying}
         onOpenLibrary={view.onOpenLibrary}
-        subagentLog={view.subagentLog}
       ></AssistantBodyRow>,
     );
   }
@@ -975,8 +954,8 @@ function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
  * `member` 不在里面：成员行走 `TeamBoard`（一次派活一张卡，名册 + 黑板）。走到这里的
  * 成员行是漏网的，画成一张孤零零的过程卡只会让同一队人在屏幕上出现两次。
  */
-const PROCESS_KINDS = new Set(['think', 'tool', 'subagent']);
-const TURN_PROCESS_KINDS = new Set(['think', 'tool', 'subagent', 'member']);
+const PROCESS_KINDS = new Set(['think', 'tool']);
+const TURN_PROCESS_KINDS = new Set(['think', 'tool', 'member']);
 
 /**
  * 这一行算不算「过程」（轮次收场后收进过程摘要）。命名空间插件的转录卡（键控清单卡一类）
@@ -989,11 +968,15 @@ function isProcessRow(row: GuiRow): boolean {
   );
 }
 
-/** 过程还在走：未冻结的过程行，或插件卡上仍有未终结的条目标记。 */
+/** 过程还在走：未冻结的过程行，或插件卡的活动摘要 / 条目标记仍未终结。 */
 function isActiveProcess(row: GuiRow): boolean {
   if (row.kind === 'view') {
-    return (row.view?.blocks ?? []).some(
-      (block) => block.kind === 'items' && hasUnsettledMark(block.items),
+    const status = row.view?.activity?.status;
+    return (
+      (status !== undefined && UNSETTLED_ACTIVITY.has(status)) ||
+      (row.view?.blocks ?? []).some(
+        (block) => block.kind === 'items' && hasUnsettledMark(block.items),
+      )
     );
   }
   return row.frozen === false;
@@ -1031,13 +1014,13 @@ function completedProcessRowsOf(
 /**
  * **这一轮还没收场**的那几种状态。
  *
- * 等人确认、等子代理、等成员回来都算：它们回来之后模型还要接着说。在这几档之间来回
+ * 等人确认、等插件派出去的那段过程、等成员回来都算：它们回来之后模型还要接着说。在这几档之间来回
  * 切的时候，这个判断保持不变——判据要是在它们之间翻转，已定稿的那几段就会在「上色」与
  * 「不上色」之间来回跳，那正是要修的闪烁。
  */
 const REPLYING_STATES: ReadonlySet<TurnState> = new Set([
   'thinking',
-  'awaiting-subagent',
+  'awaiting-activity',
   'awaiting-member',
   'needs-input',
   'running',
@@ -1052,18 +1035,13 @@ const AssistantBodyRow = memo(function AssistantBodyRow(props: {
   replying?: boolean | undefined;
   children?: ReactNode;
   onOpenLibrary?: (() => void) | undefined;
-  subagentLog?: SubagentLogPort | undefined;
 }) {
   if (props.row.kind === 'text') {
     return <AssistantText row={props.row} replying={props.replying === true} />;
   }
   if (PROCESS_KINDS.has(props.row.kind)) {
     return (
-      <ProcessCard
-        row={props.row}
-        onOpenLibrary={props.onOpenLibrary}
-        subagentLog={props.subagentLog}
-      >
+      <ProcessCard row={props.row} onOpenLibrary={props.onOpenLibrary}>
         {props.children}
       </ProcessCard>
     );
@@ -1195,18 +1173,26 @@ function AssistantText(props: { row: GuiRow; replying: boolean }) {
 }
 
 /**
- * 还有没有子代理在飞。
+ * 这一轮里还在跑的那张插件卡（转录卡带活动摘要且状态未终结），没有即 `undefined`。
  *
- * 判据是**行**，不是相位：相位说的是"那次运行"，而子代理跑在别处，父运行早早
- * 就收尾了。拿相位去表达它试过一次，代价是会话被卡死——`submit` 的门闩就挂在
- * 相位上（见 `topos-host` 的 `session-not-stranded.test.ts`）。
- *
- * `applySubagent` 在 `subagent.started` 时把行标成 `running`，收到报告才改终态；
- * 所以"有没有还在转的子代理行"就是这个问题的完整答案。
+ * 判据是**卡**，不是相位：相位说的是"那次运行"，而插件派出去的那段过程跑在别处，父运行早早
+ * 就收尾了。拿相位去表达它试过一次，代价是会话被卡死——`submit` 的门闩就挂在相位上（见
+ * `topos-host` 的 `session-not-stranded.test.ts`）。owner 在开始时发「运行中」、收尾时改终态，
+ * 所以"有没有还在转的卡"就是这个问题的完整答案；状态词由类别词说（「<类别>运行中」）。
  */
-function subagentFlying(rows: readonly GuiRow[]): boolean {
-  return rows.some((row) => row.kind === 'subagent' && row.status === 'running');
+function flyingCardOf(rows: readonly GuiRow[]): GuiRow | undefined {
+  return rows.find(
+    (row) =>
+      row.kind === 'view' &&
+      row.pluginOwner !== undefined &&
+      row.view?.placement !== 'activity' &&
+      row.view?.activity?.status !== undefined &&
+      UNSETTLED_ACTIVITY.has(row.view.activity.status),
+  );
 }
+
+/** 活动摘要里「还没完」的那几档（与条目标记同一闭集）。 */
+const UNSETTLED_ACTIVITY: ReadonlySet<string> = new Set(['running', 'pending', 'blocked']);
 
 /**
  * 这一段的**主人**：`host`（本产品自己的 agent）/ `member`（团队里那位成员）/
@@ -1226,8 +1212,8 @@ function ownerOf(speaker: string | undefined, member: string | undefined): TurnO
 type TurnOwner = 'host' | 'member' | 'external';
 
 /**
- * 一位成员**还在跑**。与 {@link subagentFlying} 分开：成员是团里的长期身份，子代理是
- * 一次性的上下文防火墙——把两者并成"派出去的人"，屏幕上就再也说不出团长在等的是哪一种。
+ * 一位成员**还在跑**。与 {@link flyingCardOf} 分开：成员是团里的长期身份，插件卡是 owner 派出去
+ * 的一段隔离过程——把两者并成"派出去的人"，屏幕上就再也说不出团长在等的是哪一种。
  */
 function memberFlying(rows: readonly GuiRow[]): boolean {
   return rows.some((row) => row.kind === 'member' && row.status === 'running');
@@ -1247,14 +1233,14 @@ function memberFlying(rows: readonly GuiRow[]): boolean {
  * `speaker` 有值即"这一段是另一个进程跑出来的"，那时会话相位说的是**团长**到哪一步了，
  * 与这一段无关。先判它，才不会让团长的相位去盖一位成员的终态。
  *
- * ## 为什么成员排在子代理前面
+ * ## 为什么成员排在插件卡前面
  *
- * 两者都在跑时哪一句都成立，取成员：它是团里的具名身份、活得比这一轮长，而子代理匿名、
- * 随轮次散。让更耐久的那件事说话。
+ * 两者都在跑时哪一句都成立，取成员：它是团里的具名身份、活得比这一轮长，而插件派出去的那段
+ * 过程随轮次散。让更耐久的那件事说话。
  */
 type TurnState =
   | 'thinking'
-  | 'awaiting-subagent'
+  | 'awaiting-activity'
   | 'awaiting-member'
   | 'needs-input'
   | 'running'
@@ -1279,8 +1265,8 @@ function turnStateOf(rows: readonly GuiRow[], phase: UiSession['phase']): TurnSt
   if (idleOrBusy && memberFlying(rows)) {
     return 'awaiting-member';
   }
-  if (idleOrBusy && subagentFlying(rows)) {
-    return 'awaiting-subagent';
+  if (idleOrBusy && flyingCardOf(rows) !== undefined) {
+    return 'awaiting-activity';
   }
   if (phase === 'running' || phase === 'queued') {
     return 'thinking';
@@ -1307,7 +1293,8 @@ function turnStateOf(rows: readonly GuiRow[], phase: UiSession['phase']): TurnSt
  */
 export const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>> = {
   thinking: '思考中',
-  'awaiting-subagent': '子代理运行中',
+  // 这一档的字随卡片的类别词走（`turnLabelOf`），这里是类别词缺席时的退路。
+  'awaiting-activity': '运行中',
   'awaiting-member': '等待成员',
   'needs-input': '待确认',
   running: '执行中',
@@ -1315,3 +1302,10 @@ export const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>
   failed: '执行失败',
   cancelled: '已停止',
 };
+
+/** 胶囊上那句话：等插件卡时说「<类别词>运行中」（类别词由 owner 写），其余查表。 */
+function turnLabelOf(state: Exclude<TurnState, 'settled'>, rows: readonly GuiRow[]): string {
+  const kind =
+    state === 'awaiting-activity' ? flyingCardOf(rows)?.view?.activity?.kindLabel : undefined;
+  return kind === undefined ? TURN_LABELS[state] : `${kind.text}${TURN_LABELS[state]}`;
+}

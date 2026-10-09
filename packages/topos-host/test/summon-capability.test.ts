@@ -3,7 +3,7 @@
  *
  * 用户实测到的原话是模型自己说的：
  *
- * > 本运行时我的工具表里没有派活通道（无派发类工具 / `subagent_start`），
+ * > 本运行时我的工具表里没有派活通道（无派发类工具），
  * > 按团章本应由成员瑞思（user-researcher）产出的这份研究，这次只能由我直接完成。
  *
  * 复现出来的链条是（`TOPOS_WORK=0`，实测）：`work` 关掉 → `requires` 把 `team`
@@ -92,7 +92,7 @@ describe('协同所需的能力未启用时不许把专家团召唤下去', () =
      */
     const message = reply.error?.message ?? '';
     expect(message).not.toBe('');
-    for (const id of ['team', 'work', 'subagent']) {
+    for (const id of ['team', 'work']) {
       expect(message).not.toContain(id);
     }
   });

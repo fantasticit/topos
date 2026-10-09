@@ -9,6 +9,8 @@ import type { GuiRow, TeamBoardData } from '@/features/conversation/model/index.
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 
+import { activityRows } from '../../fixtures/plugin-activity.js';
+
 vi.mock('@/features/conversation/index.js', () => ({
   ActiveDock: () => <div data-active-dock-stub="true" />,
 }));
@@ -96,16 +98,11 @@ describe('ConversationMonitor', () => {
   });
 
   it('按稳定顺序平铺任务、产出、团队', () => {
-    const activity = row({
-      id: 'agent-1',
-      kind: 'subagent',
-      expert: 'researcher',
-      status: 'running',
-    });
+    const activity = activityRows([{ key: 'a1', status: 'running', statusLabel: '运行中' }]);
     const { container } = render(
       <ConversationMonitor
         rows={[
-          activity,
+          ...activity,
           row({ id: 'tool-1', kind: 'tool', name: 'external__workspace__read_file' }),
         ]}
         tree={[]}

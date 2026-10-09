@@ -421,22 +421,12 @@ describe('投影表：每一种会话事实都留下痕迹', () => {
 });
 
 /**
- * **历史里的子代理报告，命令行这一路也得打得出来。**
+ * **历史里插件封存的展示，命令行这一路也得打得出来。**
  *
- * `core/session/replay.ts` 从前把这条会话事件扔进 `default` 分支、降级成一条通用
- * notice，于是 `topos replay` 至少还打得出一行；投影规则落地之后它成了一条真的
- * `subagent.report` 协议事件，而 `view/translate.ts` 一个子代理分支都没有——翻译返回
- * `undefined`，上面那个循环跳过，**一个字都不打**。桌面端点开同一段历史看得见那张卡。
- *
- * 那正是 `replay.ts` 文件头警告过的那种分歧：两个宿主对同一段历史给出不同的呈现，
- * 而分歧只在有人同时用了两个宿主时才暴露。
- *
- * 这一份走的是**真链路**：真工作区、真会话日志、真的 `replayCommand`，中间一个替身
- * 都没有。只断翻译函数的话，"分支写了但没接上"这种形态照样绿。
+ * 这一份走的是**真链路**：真工作区、真会话日志、真的 `replayCommand`，中间一个替身都没有。
+ * 只断翻译函数的话，"分支写了但没接上"这种形态照样绿。
  */
-describe('历史里的子代理报告', () => {
-  const CONCLUSION = '三家里最便宜的是甲。';
-
+describe('历史里插件封存的展示', () => {
   /** 往一条真会话日志上追加一条记录——形状与插件那侧落盘的一字不差。 */
   async function append(
     env: Readonly<Record<string, string>>,
@@ -500,22 +490,5 @@ describe('历史里的子代理报告', () => {
     expect(shell.out.join('\n')).toContain(displayText);
     expect(shell.out.join('\n')).not.toContain('MODEL_WRAPPER');
     expect(shell.out.join('\n')).not.toContain('PRIVATE_FRAME');
-  });
-
-  it('报告正文进重放的输出——补这条分支之前它整段消失', async () => {
-    const env = home().env();
-    await recordSession(env, 'sess-sub');
-    await append(env, 'sess-sub', {
-      type: 'subagent.report',
-      text: CONCLUSION,
-      subagentId: 'e3c80b25-52c0-49c6-a55b-45bd7c0750b9',
-      status: 'completed',
-    });
-
-    const shell = capture();
-    const code = await replayCommand('sess-sub', { io: shell.io, env });
-
-    expect(code).toBe(EXIT_CODES.OK);
-    expect(shell.out.join('\n')).toContain(CONCLUSION);
   });
 });

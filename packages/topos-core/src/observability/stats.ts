@@ -14,6 +14,7 @@ import { TURN_NOTICE_CODES } from '../loop/types.js';
 import type { SessionEvent, ToolCallRecord } from '../session/types.js';
 
 import { dayKeyOf, longestStreakOf } from './calendar.js';
+import { absorbMetric, freezeMetrics, mergeMetrics, type MetricAccumulator } from './metrics.js';
 import type {
   CountMap,
   DayKey,
@@ -85,17 +86,16 @@ interface Accumulator {
   since: number | undefined;
   firstTurnAt: number | undefined;
   lastTurnAt: number | undefined;
-  reports: number;
   failedToolCalls: number;
   readonly models: Map<string, ModelStat>;
   readonly calendar: Map<DayKey, number>;
   /** 日键 → 那天烧掉多少 token。只由 `run.settled` 填，见 `SessionStats.tokenCalendar`。 */
   readonly tokenCalendar: Map<DayKey, number>;
   readonly tools: Map<string, number>;
-  readonly experts: Map<string, number>;
   readonly runStatuses: Map<string, number>;
   readonly runErrorCodes: Map<string, number>;
   readonly toolErrorCodes: Map<string, number>;
+  readonly metrics: MetricAccumulator;
 }
 
 function createAccumulator(): Accumulator {
@@ -111,16 +111,15 @@ function createAccumulator(): Accumulator {
     since: undefined,
     firstTurnAt: undefined,
     lastTurnAt: undefined,
-    reports: 0,
     failedToolCalls: 0,
     models: new Map(),
     calendar: new Map(),
     tokenCalendar: new Map(),
     tools: new Map(),
-    experts: new Map(),
     runStatuses: new Map(),
     runErrorCodes: new Map(),
     toolErrorCodes: new Map(),
+    metrics: new Map(),
   };
 }
 
@@ -295,11 +294,8 @@ function absorb(acc: Accumulator, event: SessionEvent, ctx: FoldContext): void {
     case 'run.settled':
       absorbSettled(acc, event, ctx.modelByRun, ctx.offset);
       break;
-    case 'subagent.report':
-      acc.reports += 1;
-      if (event.expert !== undefined) {
-        bump(acc.experts, event.expert);
-      }
+    case 'extension':
+      absorbMetric(acc.metrics, event);
       break;
     default:
       break;
@@ -335,7 +331,7 @@ function finalize(acc: Accumulator, sessions: number): SessionStats {
     longestStreakDays: longestStreakOf(Object.keys(calendar)),
     longestSessionMs: span,
     tools: freeze(acc.tools),
-    subagents: { reports: acc.reports, experts: freeze(acc.experts) },
+    metrics: freezeMetrics(acc.metrics),
     failures: {
       runStatuses: freeze(acc.runStatuses),
       runErrorCodes: freeze(acc.runErrorCodes),
@@ -358,7 +354,7 @@ export function emptyStats(): SessionStats {
  * 那个数字看着完全正常。
  *
  * 子代理与成员的日志要不要算进「会话数」，由调用方决定传不传（它们与用户开的对话
- * 住在同一个目录里，见 `composition/subagent.ts` 的 `isChildSessionId`）。
+ * 住在同一个目录里，派生会话按格式判，见 `protocol/derived-session.ts`）。
  */
 export function foldStats(records: SessionRecords, options: FoldStatsOptions = {}): SessionStats {
   const acc = createAccumulator();
@@ -435,10 +431,7 @@ export function mergeStats(left: SessionStats, right: SessionStats): SessionStat
     longestStreakDays: longestStreakOf(Object.keys(calendar)),
     longestSessionMs: Math.max(left.longestSessionMs, right.longestSessionMs),
     tools: mergeCounts(left.tools, right.tools),
-    subagents: {
-      reports: left.subagents.reports + right.subagents.reports,
-      experts: mergeCounts(left.subagents.experts, right.subagents.experts),
-    },
+    metrics: mergeMetrics(left.metrics, right.metrics),
     failures: {
       runStatuses: mergeCounts(left.failures.runStatuses, right.failures.runStatuses),
       runErrorCodes: mergeCounts(left.failures.runErrorCodes, right.failures.runErrorCodes),

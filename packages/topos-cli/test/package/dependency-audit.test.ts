@@ -106,7 +106,6 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-runtime',
   // 所有受信插件共用的平台运行资源协议；不是某个插件的实现。
   '@topos/plugin-node-api',
-  '@topos/plugin-subagent',
   '@topos/plugin-team',
   '@topos/plugin-external-agent',
   'ink',

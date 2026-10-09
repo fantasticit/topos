@@ -97,8 +97,8 @@ export { BACKGROUND_TOOL_NAMES, createBackgroundTools } from './background-tools
 
 /*
  * 团队两套（黑板 / 管理面）、子代理三件套、工作项四件套**分别搬去了
- * `@topos/plugin-team` / `-subagent` / `-work`**，装配一律走 `toolExtensions`。
- * core 因此不再认识 `WorkStore`、`Blackboard`、`SubagentRegistry` 这几个类型。
+ * 团队、派生执行与工作项各自的插件**，装配一律走 `toolExtensions`。
+ * core 因此不再认识 各能力块自己的存储与账本类型。
  */
 
 /*

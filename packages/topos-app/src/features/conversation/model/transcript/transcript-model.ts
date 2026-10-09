@@ -24,7 +24,6 @@ import { applyForeign } from './transcript-foreign.js';
 import { absorbedToolOf } from './transcript-namespaced.js';
 import { applyMember } from './transcript-member.js';
 import { insertRow } from './transcript-rows.js';
-import { applySubagent } from './transcript-subagent.js';
 import { seenWith } from './fold-batch.js';
 import { toolDetailKindOf } from '../../../../shared/lib/process-names.js';
 import { toolOutcomeFields } from './transcript-tool-outcome.js';
@@ -192,12 +191,6 @@ const TOOL_EVENTS: ReadonlySet<string> = new Set([
   'tool.finished',
 ]);
 
-const SUBAGENT_EVENTS: ReadonlySet<string> = new Set([
-  'subagent.started',
-  'subagent.status',
-  'subagent.report',
-]);
-
 const MEMBER_EVENTS: ReadonlySet<string> = new Set([
   'member.started',
   'member.status',
@@ -246,11 +239,7 @@ function applyEvent(
    * 「一件事一张卡」的另一半由工作项 owner 自己守：派给能力块执行者的项开工即从清单卡上
    * 撤下（硬切 C4，工作项插件的展示生产者），转录这一侧不再替两个插件对账。
    */
-  if (SUBAGENT_EVENTS.has(event.type)) {
-    return applySubagent(state, seq, seen, event, runId);
-  }
-  // **成员走自己的一支**：两者的帧形状像，但子代理是一次性的上下文防火墙，
-  // 成员是团里的长期身份——并进上面那一支，界面就再也分不出这一行是哪一种。
+  // **成员走自己的一支**：成员是团里的长期身份，与插件交出的通用卡不是一回事。
   if (MEMBER_EVENTS.has(event.type)) {
     return applyMember(state, seq, seen, event, runId);
   }
@@ -449,17 +438,14 @@ function upsertTool(
    * **入参字节数不进正文。**
    *
    * 它是一行状态；`preview` 是后续真实输出的累加器。混在一起的后果实测都见到了：
-   * 没有输出的工具（`work_update`、`subagent_start`）从头到尾显示「接收入参 0 B」，
+   * 没有输出的工具从头到尾显示「接收入参 0 B」，
    * 有输出的把真输出粘在占位后面。字节数因此进自己的字段，且**只在真的有字节时**
    * 才有值——入参一次给全的工具，`bytes` 恒为 0（帧埋点实测）。
    */
   const pending = event.type === 'tool.pending';
   const priorOmitted = index === -1 ? 0 : (rows[index]?.previewOmitted ?? 0);
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
-  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index], {
-    expertName: (id) =>
-      rows.find((row) => row.kind === 'subagent' && row.id === `subagent-${id}`)?.name,
-  });
+  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index]);
   const next: GuiRow = {
     id: rowId,
     kind: 'tool',
@@ -479,9 +465,6 @@ function upsertTool(
      * **只记失败那一档。** `ok` 也写进去的话，`processState` 认不出这个枚举、原样
      * 吐回，于是每一张工具卡的标题栏后面都跟一个英文 `ok`——一屏噪音，还恰好把
      * 真正该扎眼的那一档淹掉。
-     *
-     * 它同时是「派出专家那张卡该不该让位」的判据（`transcript-groups.ts` 的
-     * `dispatchToolIds`）：没派成的那一次没有子代理行接手，工具行是它唯一的痕迹。
      */
     ...toolOutcomeFields(event),
     ...(pending && bytes > 0 ? { argBytes: bytes } : {}),
@@ -611,13 +594,13 @@ function rowHasSurface(row: GuiRow): boolean {
   /*
    * **派出去的人只要存在就看得见**，哪怕这一刻还不知道它领了什么活。
    *
-   * 协议里子代理与成员的三帧**都带定位信息**，理由写得一字不差：断线续传后才接上来的
-   * 消费者**可能从未见过开始帧**（`protocol/subagent.ts`、`protocol/member.ts`）。
+   * 协议里成员的三帧**都带定位信息**，理由写得一字不差：断线续传后才接上来的
+   * 消费者**可能从未见过开始帧**（`protocol/member.ts`）。
    * 而开始帧是唯一带任务与名字的那一帧——按"有没有正文"过滤的话，那种情况下整行连同
    * 它的转圈一起从屏幕上消失，用户看到的是「没有人在跑」。这与工具行那一条同一个判断：
    * 标题与状态本身就是这张卡要说的全部，不需要正文来证明自己发生过。
    */
-  if (row.kind === 'subagent' || row.kind === 'member') {
+  if (row.kind === 'member') {
     return true;
   }
   /*

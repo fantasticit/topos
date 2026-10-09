@@ -31,7 +31,7 @@ import type {
 import { segmentsOf, serializeMention } from '../../../shared/lib/mention.js';
 import { adviceOf, type FailureAdvice } from './run-inspect-view.js';
 
-type SubagentStatus = Extract<ReplayEntry, { kind: 'subagent-report' }>['status'];
+type WakeupStatus = Extract<ReplayEntry, { kind: 'member-wakeup' }>['status'];
 type NoticeLevel = Extract<ReplayEntry, { kind: 'notice' }>['level'];
 type ToolOutcome = NonNullable<ReplayToolCall['outcome']>;
 type ToolErrorCode = NonNullable<ReplayToolCall['code']>;
@@ -46,7 +46,6 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   assistant: '助手',
   'approval-requested': '审批请求',
   'approval-resolved': '审批结果',
-  'subagent-report': '子代理回报',
   'member-wakeup': '协作通知',
   notice: '提示',
   'orphan-tool-result': '无归属的工具结果',
@@ -54,7 +53,7 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   other: '其他记录',
 };
 
-export const SUBAGENT_STATUS_LABELS: Readonly<Record<SubagentStatus, string>> = {
+export const WAKEUP_STATUS_LABELS: Readonly<Record<WakeupStatus, string>> = {
   completed: '已交付',
   failed: '未完成',
   interrupted: '已中止',
@@ -205,15 +204,6 @@ function assistantDetail(entry: Extract<ReplayEntry, { kind: 'assistant' }>): st
     : `（无输出，直接调用 ${counted(entry.toolCalls.length)} 次工具）`;
 }
 
-function subagentDetail(entry: Extract<ReplayEntry, { kind: 'subagent-report' }>): string {
-  // 不点专家时是通用子代理。**如实说**，别拿那串标识充数——它是写给模型看的。
-  return joined(
-    entry.expert ?? '通用子代理',
-    SUBAGENT_STATUS_LABELS[entry.status],
-    clamp(entry.text),
-  );
-}
-
 function noticeDetail(entry: Extract<ReplayEntry, { kind: 'notice' }>): string {
   // `code` 刻意不进正文：它是机器读的，摆在 `data-*` 上。
   return joined(NOTICE_LEVEL_LABELS[entry.level], clamp(entry.message));
@@ -308,10 +298,8 @@ function detailOf(entry: ReplayEntry): string {
       return `${entry.toolName} · ${entry.actionSummary}`;
     case 'approval-resolved':
       return approvalDecisionDetail(entry.decision);
-    case 'subagent-report':
-      return subagentDetail(entry);
     case 'member-wakeup':
-      return joined(SUBAGENT_STATUS_LABELS[entry.status], clamp(entry.text));
+      return joined(WAKEUP_STATUS_LABELS[entry.status], clamp(entry.text));
     case 'notice':
       return noticeDetail(entry);
     case 'orphan-tool-result':
@@ -436,7 +424,7 @@ export interface ReplayBodyView {
  * 有正文可展开的那几档。
  *
  * **判据是"这一条自带一段模型真的读到过的长文本"**，不是"这一档看起来重不重要"。
- * 照这条判据，`system-prompt` 之外还有：子代理回报，以及 owner 解释得出来、描述里带文本块的
+ * 照这条判据，`system-prompt` 之外还有 owner 解释得出来、描述里带文本块的
  * `presented` 条目（例如顶掉一整段对话的历史摘要——**那段原文此后再也没有别的地方能读到**，
  * 正文由 owner 写进描述的文本块）。
  *
@@ -444,7 +432,7 @@ export interface ReplayBodyView {
  * 报的正是下一条：「诊断里无法看摘要的详情」——摘要在列表里只剩开头那 96 字，
  * 而它恰恰是这一页上最需要读全的东西。
  */
-const BODY_KINDS = ['system-prompt', 'subagent-report'] as const;
+const BODY_KINDS = ['system-prompt'] as const;
 
 type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
 type BodyCapableEntry = BodyEntry | Extract<ReplayEntry, { kind: 'presented' }>;

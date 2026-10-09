@@ -20,7 +20,6 @@ import { RUN_INTERCEPTOR_ORDERS, type AgentExtension } from '@topos/core/extensi
 import { runContribution, type PluginRunContribution } from '@topos/plugin-node-api';
 import { workConfigOf } from '@topos/plugin-work';
 
-import { deliverPendingReports, type ReportInbox } from './report.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './suite.js';
 import type { SubagentRegistry } from './registry.js';
 
@@ -87,13 +86,13 @@ export function subagentConfigOf(config: SubagentHostConfig): SubagentConfig | u
  *
  * **收尾不许把运行拖下水**：等待或投递出问题，最多是少看一眼报告。
  */
-async function settleSubagents(
-  run: RunContext,
-  subagents: { registry: SubagentRegistry; inbox: ReportInbox },
-): Promise<void> {
+async function settleSubagents(subagents: {
+  registry: SubagentRegistry;
+  deliver(): Promise<unknown>;
+}): Promise<void> {
   try {
     await subagents.registry.waitFor();
-    await deliverPendingReports({ log: run.session.log, inbox: subagents.inbox });
+    await subagents.deliver();
   } catch {
     // 见上：少一份报告，比把一次跑完了的运行拖成失败便宜得多。
   }
@@ -138,7 +137,7 @@ export function subagentAgentExtension(): AgentExtension {
       ],
       settle: async () => {
         try {
-          await settleSubagents(run, subagents);
+          await settleSubagents(subagents);
         } finally {
           activeRegistries.delete(run);
         }

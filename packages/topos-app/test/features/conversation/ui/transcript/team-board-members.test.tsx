@@ -1,13 +1,13 @@
 /**
- * **名册上的「成员」不是「子代理」。**
+ * **名册上的「成员」不是插件派出去的那段过程。**
  *
- * 两者不是同一种东西：子代理是一次性的上下文防火墙（匿名、结论直接回给父代理），
+ * 两者不是同一种东西：插件派出去的是一段一次性的隔离过程（转录里一张通用插件卡），
  * 成员是团里的长期身份（具名、受编排权约束、结论走黑板）。混成一堆，用户就再也
  * 分不出屏幕上这一位是哪一种。
  *
- * 转录里两者**各画各的**：成员归进那一次派活的黑板卡（名册 + 留言），子代理仍是
- * 它自己那张过程卡。每条用例的行里两种都有：只有成员时，"成员没混进子代理那段"
- * 在"压根没有子代理"的情况下也成立，那是一条假绿。
+ * 转录里两者**各画各的**：成员归进那一次派活的黑板卡（名册 + 留言），插件卡仍是
+ * 它自己那张卡。每条用例的行里两种都有：只有成员时，"成员没混进插件卡那段"
+ * 在"压根没有插件卡"的情况下也成立，那是一条假绿。插件卡用中性合成 owner。
  *
  * 判据是结构（名册段、成员名 / 专家两个字段都在）与"没有裸标识上屏"，不断言静态文案。
  */
@@ -26,6 +26,13 @@ import {
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { expertIdentityOf, memberIdentityOf, toneOfName } from '@/shared/lib/agent-identity.js';
 import { processState } from '@/shared/lib/process-names.js';
+import { pluginEventType } from '@topos/plugin-contract';
+
+import {
+  FIXTURE_OWNER,
+  pluginFrameOf,
+  rowsOfFrames,
+} from '../../../../fixtures/plugin-activity.js';
 
 afterEach(() => {
   cleanup();
@@ -37,15 +44,13 @@ const WORK_ITEM_ID = 'wi-1391874d-6d2c';
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 const ROWS: readonly GuiRow[] = [
-  {
-    id: 'subagent-sa-1',
-    kind: 'subagent',
-    seq: 1,
-    frozen: false,
-    name: 'researcher',
-    preview: '查端点定价',
-    status: 'running',
-  },
+  ...rowsOfFrames([
+    pluginFrameOf(1, pluginEventType(FIXTURE_OWNER, 'card'), {
+      title: '合成条目',
+      key: 'k1',
+      activity: { kindLabel: '合成条目', status: 'running' },
+    }),
+  ]),
   {
     id: `member::阿岚::${WORK_ITEM_ID}`,
     kind: 'member',
@@ -67,7 +72,7 @@ const ROWS: readonly GuiRow[] = [
     preview: '数据来源都对得上',
     status: 'completed',
   },
-  { id: 'text-1', kind: 'text', seq: 4, frozen: true, text: '既不是成员也不是子代理' },
+  { id: 'text-1', kind: 'text', seq: 4, frozen: true, text: '既不是成员也不是插件卡' },
 ];
 
 function transcript(): TranscriptState {
@@ -78,18 +83,18 @@ function paint(): void {
   render(<TranscriptPane transcript={transcript()} session={IDLE} />);
 }
 
-describe('成员与子代理在转录里分开', () => {
-  it('取成员的那支不把子代理算进来，工作项标识也认得回来', () => {
+describe('成员与插件卡在转录里分开', () => {
+  it('取成员的那支不把插件卡算进来，工作项标识也认得回来', () => {
     expect(membersOf(ROWS).map((one) => one.member)).toEqual(['阿岚', '小满']);
     expect(membersOf(ROWS).map((one) => one.workItemId)).toEqual([WORK_ITEM_ID, 'wi-77ab04']);
   });
 
-  it('成员进黑板卡的名册，子代理仍是自己那张过程卡，谁也不在对方那一段里', () => {
+  it('成员进黑板卡的名册，插件卡仍是自己那张卡，谁也不在对方那一段里', () => {
     paint();
 
     expect(document.querySelectorAll('[data-member-roster] [data-member-name]')).toHaveLength(2);
-    expect(document.querySelectorAll('[data-row="subagent"]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-team-board] [data-row="subagent"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-row="view"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-team-board] [data-row="view"]')).toHaveLength(0);
     expect(document.querySelectorAll('[data-row="member"]')).toHaveLength(0);
   });
 

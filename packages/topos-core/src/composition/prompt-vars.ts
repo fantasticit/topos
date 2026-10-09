@@ -27,7 +27,7 @@
  * 当场编译不过。这正是标志那边 `PromptFlags` 给的那个编译期穷举，一字不差地照搬。
  *
  * **团队三样与扩展清单都已经走了这条路**：`teamName` / `teamCharter` /
- * `teamMembers` 随 `@topos/plugin-team` 外置，`expertCatalog` 随 `@topos/plugin-subagent`
+ * `teamMembers` 随 `@topos/plugin-team` 外置，`expertCatalog` 随派生执行的那个插件
  * 外置，可复用指令目录变量也随所有者外置（各自那一节是它唯一的插值处——
  * 闭集的判据是"core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走）。
  * 三处都用 `promptContext.vars` 递真值，闸二保证核心不会拿一个兜底值把它压掉。

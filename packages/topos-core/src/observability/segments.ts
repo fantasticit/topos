@@ -164,8 +164,10 @@ export interface SegmentScan {
   /** 工具调用**按发起顺序**排；结果按 `callId` 回填。 */
   readonly toolCalls: readonly ScannedToolCall[];
   readonly orphanResults: readonly OrphanToolResult[];
-  /** 段内作证过的派生会话本地标识（今天的作证事件是 `subagent.report`）。 */
-  readonly attestedLocalIds: ReadonlySet<string>;
+  /**
+   * 段内作证过的派生会话（U11）：扩展事件的 `derivedSessionId`，按完整会话标识记。
+   */
+  readonly attested: ReadonlySet<string>;
 }
 
 const TOOL_OUTPUT_PREVIEW_CHARS = 20_000;
@@ -202,12 +204,12 @@ function callsIn(record: SessionRecords[number]): readonly ScannedToolCall[] {
   }));
 }
 
-/** 扫一段：数轮次、配对工具调用与结果、收集报告过的子代理标识。 */
+/** 扫一段：数轮次、配对工具调用与结果、收集作证过的派生会话。 */
 export function scanSegment(records: SessionRecords, segment: Segment): SegmentScan {
   const calls: ScannedToolCall[] = [];
   const byCallId = new Map<string, number>();
   const orphanResults: OrphanToolResult[] = [];
-  const attestedLocalIds = new Set<string>();
+  const attested = new Set<string>();
   let turns = 0;
 
   for (let index = segment.startIndex; index <= segment.endIndex; index += 1) {
@@ -237,9 +239,9 @@ export function scanSegment(records: SessionRecords, segment: Segment): SegmentS
       } else {
         calls[at] = { ...call, ...outcomeOf(event), resultSeq: record.seq };
       }
-    } else if (event.type === 'subagent.report') {
-      attestedLocalIds.add(event.subagentId);
+    } else if (event.type === 'extension' && event.derivedSessionId !== undefined) {
+      attested.add(event.derivedSessionId);
     }
   }
-  return { turns, toolCalls: calls, orphanResults, attestedLocalIds };
+  return { turns, toolCalls: calls, orphanResults, attested };
 }

@@ -70,8 +70,8 @@ describe('闸一（静态）：core 的变量闭集与 core 的提示词节逐�
      * 扫描确实认出了东西：塌成空表会让下面那条断言变成空头支票。
      *
      * **门槛跟着闭集缩到 1**：团队三样（`teamName` / `teamCharter` / `teamMembers`）
-     * 随 `@topos/plugin-team` 走了，`expertCatalog` 随 `@topos/plugin-subagent` 走了
-     * （`66-subagent.md` 是它唯一的插值处），可复用指令目录变量随能力所有者
+     * 随 `@topos/plugin-team` 走了，`expertCatalog` 随子代理能力包走了
+     * （那个包的提示词节是它唯一的插值处），可复用指令目录变量随能力所有者
      * 走了。**core 自己只剩工作区根这一个。**
      *
      * 降到 1 不是放宽——这条断言从来只负责一件事：**扫描没有塌成空表**。

@@ -319,7 +319,7 @@ describe('工作区目录', () => {
     runtime.dispose();
 
     expect(fs.existsSync(filesRoot)).toBe(true);
-    // Subagent 只请求“需要派生根”；具体工作区落点必须由另一个启用 owner 声明。
+    // 派生执行插件只请求“需要派生根”；具体工作区落点必须由另一个启用 owner 声明。
     expect(fs.readdirSync(filesRoot)).toEqual([]);
   });
 

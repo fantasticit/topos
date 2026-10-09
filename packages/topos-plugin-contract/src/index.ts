@@ -9,6 +9,7 @@ export {
 export { parseToposPluginManifest } from './manifest.js';
 export { TOOL_SUBJECT_MAX_FIELDS } from './tool-declaration.js';
 export { DERIVED_SESSION_MARK_GRAMMAR } from './derived-session-declaration.js';
+export { METRIC_KEY_GRAMMAR, METRIC_TITLE_LIMIT } from './metric-declaration.js';
 export { parseProcessPermissionsV1 } from './process-capability.js';
 export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {
@@ -35,6 +36,7 @@ export {
   type PluginDependencyDeclaration,
   type PluginExpertDeclaration,
   type PluginLegacySourceDeclaration,
+  type PluginMetricDeclaration,
   type PluginMigrationDeclaration,
   type PluginMigrationTargetDeclaration,
   type PluginProtocolNegotiation,

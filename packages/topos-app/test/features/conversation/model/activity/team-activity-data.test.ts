@@ -994,7 +994,7 @@ describe('解不开的 assigneeRef：那一项照常显示，那把键不上屏'
    * 得与原串逐字相等。松一格的后果是把一位成员的活挂到另一位名下，而两边都不报错。
    */
   it.each([
-    ['别的键空间', 'subagent:research-team:researcher'],
+    ['别的键空间', 'reviewer:research-team:researcher'],
     ['段数不够', 'member:researcher'],
     ['段数过多', 'member:research-team:sub:researcher'],
     ['悬空反斜杠', 'member:research-team:researcher\\'],

@@ -29,13 +29,14 @@ afterEach(() => {
   cleanup();
 });
 
-const runningSubagent: GuiRow = {
-  id: 'subagent-s1',
-  kind: 'subagent',
+/** 一位还在跑的团队成员：过渡期那一类行。 */
+const runningMember: GuiRow = {
+  id: 'member::侦查手::m1',
+  kind: 'member',
   seq: 40,
   frozen: false,
-  name: 'researcher',
-  preview: '查端点',
+  name: '侦查手',
+  expert: 'researcher',
   status: 'running',
 };
 
@@ -109,7 +110,7 @@ describe('活动面板：点击导航', () => {
   });
 
   it('面板内不出现卡片正文——没有清单、团队名册、黑板的标记', () => {
-    render(<ActiveDock rows={[...running, runningSubagent]} />);
+    render(<ActiveDock rows={[...running, runningMember]} />);
     const panel = document.querySelector('[data-active-dock]');
     expect(panel).not.toBeNull();
     expect(panel?.querySelector('[data-presentation-item]')).toBeNull();
@@ -128,7 +129,7 @@ describe('活动面板：布局与折叠', () => {
 
   it('窄于断点时折叠成徽章，且徽章上是活跃条目数', () => {
     setViewportWidth(NARROW_VIEWPORT);
-    render(<ActiveDock rows={[...runningAndBlocked, runningSubagent]} />);
+    render(<ActiveDock rows={[...runningAndBlocked, runningMember]} />);
     const badge = document.querySelector('[data-active-dock-badge]');
     expect(badge).not.toBeNull();
     expect(badge?.querySelector('[data-active-dock-count]')?.textContent).toBe('3');

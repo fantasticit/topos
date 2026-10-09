@@ -18,7 +18,6 @@ import {
   log,
   runModel,
   runSettled,
-  subagentReport,
   toolCall,
   toolResult,
   turnEnded,
@@ -62,7 +61,6 @@ describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
       { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: '待办' } },
-      subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
       {
         type: 'member.wakeup',
         text: '成员已收场',
@@ -83,8 +81,7 @@ describe('foldSessionReplay · 原生事件回放归声明 owner', () => {
 
     expect(runAt(records, 0, undefined, owner).entries).toEqual([
       { kind: 'notice', seq: 2, level: 'info', message: 'owner：待办' },
-      { kind: 'other', seq: 3, eventType: 'subagent.report' },
-      { kind: 'other', seq: 4, eventType: 'member.wakeup' },
+      { kind: 'other', seq: 3, eventType: 'member.wakeup' },
     ]);
   });
 
@@ -812,7 +809,13 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       { type: 'extension', extType: 'plugin.p_Zml4dHVyZQ.injected', payload: { text: 'w' } },
       assistantMessage({ text: '在', toolCalls: [toolCall('c1', 'Read')] }),
       toolResult({ callId: 'c1', name: 'Read' }),
-      subagentReport({ subagentId: 'a1', expert: 'research' }),
+      {
+        type: 'member.wakeup',
+        text: '成员已收场',
+        member: '撰稿',
+        workItemId: 'w1',
+        status: 'failed',
+      },
       {
         type: 'session.notice',
         level: 'warn',
@@ -983,7 +986,13 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         text: '看这张图',
         attachments: [{ locator: { kind: 'blob', id: 'b1' } as never }],
       },
-      subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
+      {
+        type: 'member.wakeup',
+        text: '成员已收场',
+        member: '撰稿',
+        workItemId: 'w1',
+        status: 'failed',
+      },
       runSettled({ runId: 'r1' }),
     );
 
@@ -996,7 +1005,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         extType: 'plugin.p_Zml4dHVyZQ.injected',
       },
       { kind: 'user', seq: 3, text: '看这张图', attachments: 1 },
-      { kind: 'other', seq: 4, eventType: 'subagent.report' },
+      { kind: 'other', seq: 4, eventType: 'member.wakeup' },
     ]);
   });
 });

@@ -43,21 +43,14 @@
  * **`PROVENANCE` 不在这里，也不在任何地方**：投影器交出的是纯数据 `Projection`，
  * 印章由 core 在调用之后盖。扩展因此永远造不出一条合法的 `ModelMessage`。
  */
-export type { ExtensionEvent } from '../session/types.js';
+export type { ExtensionEvent, ExtensionMetric } from '../session/types.js';
+export { EXTENSION_METRIC_KEY_PATTERN } from '../session/sealed-facts.js';
 /**
- * **仍有当前写入方的两条会话事件的类型**，给搬走了实现的那两个包用（工作项的注入事件已在 C4
- * 迁成插件命名空间下的扩展事件）。
- *
- * 它们暂留在 core 的理由：v2 的当前事件仍由 core 承载，待 C 阶段各 owner 迁成
- * `plugin.<pluginKey>.*` 扩展事件后再删（design §23.3）。
- * 发它们的代码与投影它们的规则都由各自的能力 owner 提供。
- *
- * **转出在扩展面而不是主入口**，且这一条是被逼的而不是审美：`protocol/subagent.ts`
- * 里有一个同名的 `SubagentReportEvent`（那是 **agent 事件**，跑完就散了），
- * 而主入口 `export * from './protocol/index.js'`。两者同名不同物，摆在同一个入口上
- * 就是一次重名冲突；分在两个入口，引的人也被逼着说清自己要的是哪一个。
+ * **仍有当前写入方的那条会话事件的类型**（团队成员唤醒），给搬走了实现的那个包用。工作项注入与
+ * 子代理报告已在 C4 / C5 迁成插件命名空间下的扩展事件。它暂留在 core 的理由：v2 的当前事件仍由
+ * core 承载，待 C6 迁成 `plugin.<pluginKey>.*` 扩展事件后再删（design §23.3）。
  */
-export type { MemberWakeupEvent, SubagentReportEvent } from '../session/types.js';
+export type { MemberWakeupEvent } from '../session/types.js';
 
 /**
  * 从一次派生运行自己的日志里取**最后一段助手文本**当作它的结论。
@@ -166,6 +159,7 @@ export { extensionReplayPayloadOf, registerExtensionReplayPayload } from './repl
  *     这是明确的降级；不给的话它退到摆出你的线上类型名。
  */
 export type {
+  DerivedSessionBlock,
   DisplayBlock,
   DisplayChip,
   DisplayField,

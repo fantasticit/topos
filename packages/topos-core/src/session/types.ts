@@ -163,38 +163,6 @@ export interface ToolResultEvent extends SessionEventBase {
 }
 
 /**
- * 子代理的报告。
- *
- * **专用事件而不是骑在别的能力块的注入事件上**，三条理由：
- *
- *  1. design §7 的推论就是「新增一种模型可见输入 = 新增一个会话事件」——骑在别的
- *     事件上省下的是一次类型改动，付出的是"这条记录到底是什么"从此要靠猜；
- *  2. 注入类能力块的幂等指纹取自"最近一条仍然可见的那类注入正文"，报告混进去
- *     会顶替它，让下一步的注入白白重发一遍；
- *  3. 溢出的定位符需要**结构化落点**（与 `ToolResultEvent` 同一条规矩）——写在正文里
- *     的定位符，枚举时只能靠解析文案。
- *
- * `text` 是进模型上下文的**全文**（含包裹说明）：投影只做搬运，不拼任何东西。
- */
-export interface SubagentReportEvent extends SessionEventBase {
-  readonly type: 'subagent.report';
-  readonly text: string;
-  readonly subagentId: string;
-  readonly status: 'completed' | 'failed' | 'interrupted';
-  /**
-   * 派它出去时点的那个专家。**不透明字符串**，与 `SubagentStartedEvent.expert` 同源。
-   *
-   * 那一条是 agent 事件，跑完就散了；于是"哪个专家用得最多"这种再自然不过的问题
-   * 从日志里答不出来——日志里只剩一个 `subagentId`，而那是个随机标识。
-   *
-   * **缺省是允许的**：老日志没有它，且专家本来就可以不点（那时是通用子代理）。
-   */
-  readonly expert?: string;
-  /** 完整产出的定位符（发生过溢出时）。 */
-  readonly locator?: BlobLocator;
-}
-
-/**
  * 团队成员落终态之后，把团长**叫醒**的那一条。
  *
  * **是通知，不是结论**：正文说的是"哪条工作项进了什么终态、去黑板按什么主题取"，
@@ -203,8 +171,7 @@ export interface SubagentReportEvent extends SessionEventBase {
  *
  * **专用事件而不是骑在 `user.message` 上**：那会让一条运行时通知在转录里长得像
  * 用户说的话，而按 `role === 'user'` 分块的界面会据此另起一块。也不骑在别的能力块的
- * 注入事件上——注入的幂等指纹取自"最近一条仍然可见的那类注入正文"，混进去会顶替它
- * （`subagent.report` 为同一条理由也开了自己的事件）。
+ * 注入事件上——注入的幂等指纹取自"最近一条仍然可见的那类注入正文"，混进去会顶替它。
  *
  * `text` 是进模型上下文的**全文**：投影只做搬运，不拼任何东西（design §7）。
  */
@@ -221,7 +188,6 @@ export type ModelVisibleEvent =
   | UserMessageEvent
   | AssistantMessageEvent
   | ToolResultEvent
-  | SubagentReportEvent
   | MemberWakeupEvent;
 
 // ── 记账事件 ──────────────────────────────────────────────────────────────
@@ -399,6 +365,24 @@ export interface ExtensionEvent extends SessionEventBase {
   /** 新事件可内联封存判定；冻结旧事件由独立 receipt 绑定。 */
   readonly modelProjection?: ModelProjectionV1;
   readonly uiPresentation?: UiPresentationV1;
+  /**
+   * 作证（U11，design §23.10）：本事件为这条**由本会话派生**的会话作证——那条派生会话的
+   * 用量算进本会话这一段运行。写入时校验：必须是派生会话格式，且父会话就是本会话。
+   */
+  readonly derivedSessionId?: SessionId;
+  /**
+   * 计量（G5）：本事件计一次 `key`，可带一个分组标签（例如「派了哪位」）。键由 owner 在
+   * manifest `declares.metrics` 里登记标题；平台只计数，不解释键与标签。写入时校验形状。
+   */
+  readonly metric?: ExtensionMetric;
+}
+
+/** 扩展事件携带的一次计量。 */
+export interface ExtensionMetric {
+  /** `[a-z][a-z0-9-]{0,31}`，在 owner 内唯一。 */
+  readonly key: string;
+  /** 分组标签：非空、至多 120 字。 */
+  readonly label?: string;
 }
 
 export type BookkeepingEvent =

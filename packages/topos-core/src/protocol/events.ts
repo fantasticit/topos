@@ -10,7 +10,6 @@ import type {
   MemberStartedEvent,
   MemberStatusEvent,
 } from './member.js';
-import type { SubagentReportEvent, SubagentStartedEvent, SubagentStatusEvent } from './subagent.js';
 
 /** 工具的粗粒度类别：宿主据此决定图标、危险度与折叠策略，无需认识具体工具名。 */
 export const TOOL_KINDS = ['read', 'write', 'exec', 'search', 'ask', 'other'] as const;
@@ -302,17 +301,8 @@ export type KnownAgentEvent =
   | ToolPendingEvent
   | ToolProgressEvent
   | ToolFinishedEvent
-  // 子代理的三个事件定义在 `./subagent.js`：
-  // 协议层要**自己声明**一份子代理的线上形状（不引运行时的 `SubagentSpec` /
-  // `SubagentReport`），那份形状连同"为什么中间过程一条都不上线"的理由塞进本文件
-  // 会撑破行数上限，且它本就是一个独立的契约单元。
-  | SubagentStartedEvent
-  | SubagentStatusEvent
-  | SubagentReportEvent
-  // 团队成员的三个事件定义在 `./member.js`，分文件的理由与上面两组一字不差。
-  // 它们与子代理那三个**不是同一组**：成员是配置里的具名条目、由一项工作指派而起，
-  // 因此定位靠「成员名 + 工作项标识」而不是一个不透明标识加父子链。合并成一组
-  // 就要在字段上再分一次流，而那正是"三类而不是一类"要防的猜谜。
+  // 团队成员的三个事件定义在 `./member.js`：它们自成一个契约单元，塞进本文件会撑破行数上限。
+  // 成员是配置里的具名条目、由一项工作指派而起，定位靠「成员名 + 工作项标识」。
   | MemberStartedEvent
   | MemberStatusEvent
   | MemberReportEvent
@@ -360,9 +350,6 @@ const KNOWN_EVENT_TYPES: Readonly<Record<KnownAgentEventType, true>> = {
   'tool.pending': true,
   'tool.progress': true,
   'tool.finished': true,
-  'subagent.started': true,
-  'subagent.status': true,
-  'subagent.report': true,
   'member.started': true,
   'member.status': true,
   'member.report': true,

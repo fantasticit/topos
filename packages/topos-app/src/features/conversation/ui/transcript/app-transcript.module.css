@@ -746,7 +746,7 @@
  * 用例：`test/features/conversation/ui/transcript/turn-state-style.test.ts`。
  */
 .turnState[data-turn-state='thinking'],
-.turnState[data-turn-state='awaiting-subagent'],
+.turnState[data-turn-state='awaiting-activity'],
 .turnState[data-turn-state='awaiting-member'],
 .turnState[data-turn-state='running'] {
   --tone: var(--tone-blue);

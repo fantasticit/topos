@@ -112,7 +112,8 @@
   color: var(--conversation-secondary);
 }
 
-.card[data-status='interrupted'] .state {
+.card[data-status='interrupted'] .state,
+.card[data-status='stopped'] .state {
   color: hsl(var(--foreground) / 0.5);
 }
 

@@ -130,7 +130,22 @@ describe('条目标记与活动摘要（U6 mark / U7 activity，design §23.9）
     expect(sealed(descriptor)).toEqual({ version: 1, kind: 'descriptor', descriptor });
   });
 
+  it('卡级状态取同一个六值闭集，与活动摘要各自封存、互不替代', () => {
+    for (const status of DISPLAY_MARKS) {
+      const descriptor = { title: '历史卡', status, state: '终态' };
+      expect(sealed(descriptor)).toEqual({ version: 1, kind: 'descriptor', descriptor });
+    }
+    const both = {
+      title: '实时卡',
+      status: 'done',
+      activity: { kindLabel: '合成', status: 'running' },
+    };
+    expect(sealed(both)).toEqual({ version: 1, kind: 'descriptor', descriptor: both });
+  });
+
   it.each([
+    ['卡级状态在闭集外', { status: 'verifying' }],
+    ['卡级状态不是字符串', { status: 1 }],
     ['闭集外的标记', items({ label: '一', mark: 'verifying' })],
     ['三枚标签', items({ label: '一', tags: ['a', 'b', 'c'] })],
     ['焦点不是布尔', items({ label: '一', focused: 'yes' })],

@@ -4,7 +4,7 @@
  * `tool.pending` 说的是"模型正在生成这次调用的入参"。此前它被写进 `preview`——
  * 而 `preview` 同时是**后续真实输出的累加器**。两个后果，用户都看见了：
  *
- *  1. **占位赖着不走。** `work_update` / `subagent_start` 这类没有输出的工具，
+ *  1. **占位赖着不走。** `work_update` / 派发类这些没有输出的工具，
  *     从头到尾就显示「接收入参 0 B」，一整屏都是它；
  *  2. **真输出被粘在占位后面。** 实测截图里是
  *     `接收入参 0 B/Users/zhaoxu/.bashrc: line 8: ...`——两段毫不相干的文字连在一起。
@@ -89,8 +89,8 @@ describe('入参那一行不混进正文', () => {
    */
   it('没有输出的工具行照样出现在转录里', () => {
     const state = feed([
-      event(1, { type: 'tool.started', callId: 'c1', name: 'subagent_start' }),
-      event(2, { type: 'tool.finished', callId: 'c1', name: 'subagent_start' }),
+      event(1, { type: 'tool.started', callId: 'c1', name: 'work_update' }),
+      event(2, { type: 'tool.finished', callId: 'c1', name: 'work_update' }),
     ]);
 
     expect(surfaceRows(state.rows).map((row) => row.callId)).toEqual(['c1']);
