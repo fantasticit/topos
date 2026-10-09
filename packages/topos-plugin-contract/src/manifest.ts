@@ -10,6 +10,7 @@ import {
   type ToposPluginManifest,
 } from './types.js';
 import { parseDerivedSessionDeclarations } from './derived-session-declaration.js';
+import { parseMetricDeclarations } from './metric-declaration.js';
 import {
   arrayOf,
   fail,
@@ -68,6 +69,7 @@ const CONTRIBUTION_KEYS = [
   'sessionProjections',
   'sessionPolicies',
   'derivedSessions',
+  'metrics',
   'sessionInputs',
   'backgroundServices',
   'providedSlots',
@@ -233,6 +235,7 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     ...(raw.derivedSessions === undefined
       ? {}
       : { derivedSessions: parseDerivedSessionDeclarations(raw.derivedSessions) }),
+    ...(raw.metrics === undefined ? {} : { metrics: parseMetricDeclarations(raw.metrics) }),
     ...(raw.sessionInputs === undefined
       ? {}
       : { sessionInputs: arrayOf(raw.sessionInputs, 'toposPlugin.declares.sessionInputs') }),

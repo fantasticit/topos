@@ -119,3 +119,14 @@ export function subagentReport(options: {
   const { status = 'completed', ...rest } = options;
   return { type: 'subagent.report', text: '', status, ...rest };
 }
+
+/** 一条为派生会话作证的扩展事件（U11）：中性合成 owner，不进模型。 */
+export function attestation(derivedSessionId: string): SessionEvent {
+  return {
+    type: 'extension',
+    extType: 'plugin.p_Zml4dHVyZQ.attest',
+    payload: {},
+    modelProjection: { version: 1, kind: 'none' },
+    derivedSessionId,
+  };
+}

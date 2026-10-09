@@ -14,6 +14,7 @@ import { TURN_NOTICE_CODES } from '../loop/types.js';
 import type { SessionEvent, ToolCallRecord } from '../session/types.js';
 
 import { dayKeyOf, longestStreakOf } from './calendar.js';
+import { absorbMetric, freezeMetrics, mergeMetrics, type MetricAccumulator } from './metrics.js';
 import type {
   CountMap,
   DayKey,
@@ -96,6 +97,7 @@ interface Accumulator {
   readonly runStatuses: Map<string, number>;
   readonly runErrorCodes: Map<string, number>;
   readonly toolErrorCodes: Map<string, number>;
+  readonly metrics: MetricAccumulator;
 }
 
 function createAccumulator(): Accumulator {
@@ -121,6 +123,7 @@ function createAccumulator(): Accumulator {
     runStatuses: new Map(),
     runErrorCodes: new Map(),
     toolErrorCodes: new Map(),
+    metrics: new Map(),
   };
 }
 
@@ -301,6 +304,9 @@ function absorb(acc: Accumulator, event: SessionEvent, ctx: FoldContext): void {
         bump(acc.experts, event.expert);
       }
       break;
+    case 'extension':
+      absorbMetric(acc.metrics, event);
+      break;
     default:
       break;
   }
@@ -336,6 +342,7 @@ function finalize(acc: Accumulator, sessions: number): SessionStats {
     longestSessionMs: span,
     tools: freeze(acc.tools),
     subagents: { reports: acc.reports, experts: freeze(acc.experts) },
+    metrics: freezeMetrics(acc.metrics),
     failures: {
       runStatuses: freeze(acc.runStatuses),
       runErrorCodes: freeze(acc.runErrorCodes),
@@ -439,6 +446,7 @@ export function mergeStats(left: SessionStats, right: SessionStats): SessionStat
       reports: left.subagents.reports + right.subagents.reports,
       experts: mergeCounts(left.subagents.experts, right.subagents.experts),
     },
+    metrics: mergeMetrics(left.metrics, right.metrics),
     failures: {
       runStatuses: mergeCounts(left.failures.runStatuses, right.failures.runStatuses),
       runErrorCodes: mergeCounts(left.failures.runErrorCodes, right.failures.runErrorCodes),

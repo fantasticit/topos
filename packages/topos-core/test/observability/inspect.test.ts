@@ -6,6 +6,7 @@ import type { ChildSessionLog } from '@/observability/types';
 import {
   assistantMessage,
   at,
+  attestation,
   log,
   runModel,
   runSettled,
@@ -404,5 +405,40 @@ describe('inspectRun：子会话缺记账（design D8）', () => {
 
     expect(detail?.children).toEqual([]);
     expect(detail?.warnings).toEqual([]);
+  });
+});
+
+describe('inspectRun：作证按完整派生会话标识对（U11）', () => {
+  const children: readonly ChildSessionLog[] = [
+    { sessionId: 's--fix-a', localId: 'a', records: childLog('cr1', 700, 0) },
+    { sessionId: 's--fix-b', localId: 'b', records: childLog('cr2', 9, 0) },
+  ];
+
+  it('扩展事件的作证把那条派生会话算进写它的那一段运行', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      attestation('s--fix-a'),
+      runSettled({ runId: 'r1', usage: usage({ inputTokens: 100 }) }),
+      runModel('r2', 'gpt-5'),
+      attestation('s--fix-b'),
+      runSettled({ runId: 'r2', usage: usage({ inputTokens: 100 }) }),
+    );
+
+    const first = inspectRun({ records, children }, 'r1');
+    expect(first?.children.map((child) => [child.sessionId, child.attribution])).toEqual([
+      ['s--fix-a', 'attested'],
+    ]);
+    expect(first?.totalTokens?.inputTokens).toBe(800);
+    expect(inspectRun({ records, children }, 'r2')?.totalTokens?.inputTokens).toBe(109);
+  });
+
+  it('本地标识相同但不是这条会话的作证不算——按整条标识对，不按本地标识', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      attestation('s--other-a'),
+      runSettled({ runId: 'r1', usage: usage({ inputTokens: 100 }) }),
+    );
+
+    expect(inspectRun({ records, children }, 'r1')?.children).toEqual([]);
   });
 });

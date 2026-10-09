@@ -58,15 +58,27 @@ function sumSessionTokens(records: SessionRecords): TokenTotals {
   return totals;
 }
 
-/** 一份子会话自己作证过的派生会话本地标识，用于给孙子辈标注归属依据。 */
+/** 一份子会话自己作证过的派生会话，用于给孙子辈标注归属依据。 */
 function reportedIdsOf(records: SessionRecords): ReadonlySet<string> {
   const ids = new Set<string>();
   for (const { value } of records) {
-    if (value.type === 'subagent.report') {
+    if (value.type === 'extension' && value.derivedSessionId !== undefined) {
+      ids.add(value.derivedSessionId);
+    } else if (value.type === 'subagent.report') {
       ids.add(value.subagentId);
     }
   }
   return ids;
+}
+
+/**
+ * 这条子会话在父日志里被作证过。作证按**完整派生会话标识**对（`derivedSessionId`，写入时已
+ * 校验父会话就是写它的那条）；过渡期也认旧原生报告的本地标识。
+ */
+function attestedIn(child: ChildSessionLog, reported: ReadonlySet<string>): boolean {
+  return (
+    reported.has(child.sessionId) || (child.localId !== undefined && reported.has(child.localId))
+  );
 }
 
 /**
@@ -81,7 +93,7 @@ function collectChild(child: ChildSessionLog, reported: ReadonlySet<string>): Ch
   const children = (child.children ?? []).map((grand) => collectChild(grand, grandReported));
   const own = sumSessionTokens(child.records);
   const total = sumSubtreeTokens(own, children);
-  const matched = child.localId !== undefined && reported.has(child.localId);
+  const matched = child.localId !== undefined && attestedIn(child, reported);
   return {
     sessionId: child.sessionId,
     ...(child.localId === undefined ? {} : { localId: child.localId }),
@@ -139,7 +151,7 @@ function childrenOf(
   reported: ReadonlySet<string>,
 ): readonly ChildRunUsage[] {
   return children
-    .filter((child) => child.localId === undefined || reported.has(child.localId))
+    .filter((child) => child.localId === undefined || attestedIn(child, reported))
     .map((child) => collectChild(child, reported));
 }
 
@@ -197,7 +209,7 @@ export function inspectRun(input: InspectRunInput, runId: string): RunDetail | u
 
   const scan = scanSegment(records, segment);
   const settled = tailOf(records, segment);
-  const children = childrenOf(input.children ?? [], scan.attestedLocalIds);
+  const children = childrenOf(input.children ?? [], scan.attested);
   const ownTokens = settled === undefined ? undefined : addUsage(ZERO_TOKENS, settled.usage);
   const total = sumSubtreeTokens(ownTokens ?? ZERO_TOKENS, children);
 

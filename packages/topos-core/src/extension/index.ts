@@ -43,7 +43,8 @@
  * **`PROVENANCE` 不在这里，也不在任何地方**：投影器交出的是纯数据 `Projection`，
  * 印章由 core 在调用之后盖。扩展因此永远造不出一条合法的 `ModelMessage`。
  */
-export type { ExtensionEvent } from '../session/types.js';
+export type { ExtensionEvent, ExtensionMetric } from '../session/types.js';
+export { EXTENSION_METRIC_KEY_PATTERN } from '../session/sealed-facts.js';
 /**
  * **仍有当前写入方的两条会话事件的类型**，给搬走了实现的那两个包用（工作项的注入事件已在 C4
  * 迁成插件命名空间下的扩展事件）。
@@ -166,6 +167,7 @@ export { extensionReplayPayloadOf, registerExtensionReplayPayload } from './repl
  *     这是明确的降级；不给的话它退到摆出你的线上类型名。
  */
 export type {
+  DerivedSessionBlock,
   DisplayBlock,
   DisplayChip,
   DisplayField,

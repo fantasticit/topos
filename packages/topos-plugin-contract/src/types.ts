@@ -210,6 +210,15 @@ export interface PluginDerivedSessionDeclaration {
   readonly attested: boolean;
 }
 
+/**
+ * 插件登记的一种计量（G5）：资料页「用得最多的」那一栏里一张排行卡。平台按 (插件, 键) 计次数、
+ * 按标签分组，标题原样显示为「<标题>共 N 次」。
+ */
+export interface PluginMetricDeclaration {
+  readonly key: string;
+  readonly title: string;
+}
+
 export interface PluginContributionDeclarations {
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
@@ -231,6 +240,7 @@ export interface PluginContributionDeclarations {
   readonly sessionProjections?: readonly unknown[] | undefined;
   readonly sessionPolicies?: readonly unknown[] | undefined;
   readonly derivedSessions?: readonly PluginDerivedSessionDeclaration[] | undefined;
+  readonly metrics?: readonly PluginMetricDeclaration[] | undefined;
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];

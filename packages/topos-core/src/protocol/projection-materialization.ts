@@ -2,6 +2,7 @@ import {
   agentEventsPresentationOf,
   type AgentEventsPresentationV1,
 } from './agent-events-presentation.js';
+import { isDerivedSessionId } from './derived-session.js';
 import { DISPLAY_MARKS, DISPLAY_PLACEMENTS, type ExtensionDisplay } from './presentation.js';
 
 export type ProjectionContentBlock =
@@ -262,7 +263,19 @@ function displayBlockOf(value: unknown): boolean {
   if (kind === 'items' && onlyKeys(raw, ['kind', 'items']) && Array.isArray(own(raw, 'items'))) {
     return (own(raw, 'items') as unknown[]).every(displayItemOf);
   }
-  return false;
+  return kind === 'derived-session' && derivedSessionBlockOf(raw);
+}
+
+/** 执行记录入口（U11）：标识必须是派生会话格式，三段称呼非空，`settled` 只许布尔。 */
+function derivedSessionBlockOf(raw: Raw): boolean {
+  const sessionId = own(raw, 'sessionId');
+  return (
+    onlyKeys(raw, ['kind', 'sessionId', 'label', 'title', 'subject', 'settled']) &&
+    typeof sessionId === 'string' &&
+    isDerivedSessionId(sessionId) &&
+    ['label', 'title', 'subject'].every((key) => nonEmpty(own(raw, key))) &&
+    optional(raw, 'settled', (value) => typeof value === 'boolean')
+  );
 }
 
 function optional(raw: Raw, key: string, valid: (value: unknown) => boolean): boolean {

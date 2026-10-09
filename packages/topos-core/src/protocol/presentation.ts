@@ -125,7 +125,7 @@ export const DISPLAY_PLACEMENTS = ['activity'] as const;
 export type DisplayPlacement = (typeof DISPLAY_PLACEMENTS)[number];
 
 /**
- * 正文块。**四种，不许递归**——块里不能再套块。
+ * 正文块。**五种，不许递归**——块里不能再套块（第五种 `derived-session` 由 U11 加入）。
  *
  * 这个闭集是从界面上已经存在的五张卡倒推出来的（论证在 `topos-app/src/presentation.ts`
  * 的文件头），不是设计出来的。**要加第五种必须先有一张现存的卡需要它**，且渲染器那边
@@ -139,7 +139,32 @@ export type DisplayBlock =
     }
   | { readonly kind: 'fields'; readonly fields: readonly DisplayField[] }
   | { readonly kind: 'chips'; readonly chips: readonly (string | DisplayChip)[] }
-  | { readonly kind: 'items'; readonly items: readonly DisplayItem[] };
+  | { readonly kind: 'items'; readonly items: readonly DisplayItem[] }
+  | DerivedSessionBlock;
+
+/**
+ * 派生会话的执行记录入口（U11 第五种块，design §23.10）。
+ *
+ * 加块条件满足：现存的那张需要它的卡就是「派生出去的那段隔离过程」的卡，卡上一直有一个只读的
+ * 「查看执行记录」入口。块只交**数据**：读哪条会话、入口与弹窗怎么称呼。读的那一下由平台发起，
+ * 并声明来处（父会话 = 当前会话、所属插件 = 描述符的 owner），宿主按派生会话登记逐项核对——
+ * 插件拼不出别人的派生会话，也读不到不属于当前会话的那一条。
+ *
+ * 入口画在卡片折叠区之外（收起时仍在），弹窗只读，不提供回复或干预。
+ */
+export interface DerivedSessionBlock {
+  readonly kind: 'derived-session';
+  /** 派生会话标识（`derivedSessionIdOf` 生成的格式）。 */
+  readonly sessionId: string;
+  /** 入口按钮上的字。 */
+  readonly label: string;
+  /** 弹窗标题。 */
+  readonly title: string;
+  /** 弹窗说明里指代这段过程的主语（「该……」），平台把它嵌进固定句式。 */
+  readonly subject: string;
+  /** 这段过程已经收尾：空记录时说「不会再产生」，否则说「请稍后重新打开」。 */
+  readonly settled?: boolean | undefined;
+}
 
 /**
  * 一份呈现描述。

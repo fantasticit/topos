@@ -399,6 +399,24 @@ export interface ExtensionEvent extends SessionEventBase {
   /** 新事件可内联封存判定；冻结旧事件由独立 receipt 绑定。 */
   readonly modelProjection?: ModelProjectionV1;
   readonly uiPresentation?: UiPresentationV1;
+  /**
+   * 作证（U11，design §23.10）：本事件为这条**由本会话派生**的会话作证——那条派生会话的
+   * 用量算进本会话这一段运行。写入时校验：必须是派生会话格式，且父会话就是本会话。
+   */
+  readonly derivedSessionId?: SessionId;
+  /**
+   * 计量（G5）：本事件计一次 `key`，可带一个分组标签（例如「派了哪位」）。键由 owner 在
+   * manifest `declares.metrics` 里登记标题；平台只计数，不解释键与标签。写入时校验形状。
+   */
+  readonly metric?: ExtensionMetric;
+}
+
+/** 扩展事件携带的一次计量。 */
+export interface ExtensionMetric {
+  /** `[a-z][a-z0-9-]{0,31}`，在 owner 内唯一。 */
+  readonly key: string;
+  /** 分组标签：非空、至多 120 字。 */
+  readonly label?: string;
 }
 
 export type BookkeepingEvent =

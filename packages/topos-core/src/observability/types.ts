@@ -156,7 +156,18 @@ export interface SessionStats {
   /** 工具名 → 调用次数，取自 `assistant.message.toolCalls[].name`。 */
   readonly tools: CountMap;
   readonly subagents: SubagentStats;
+  /**
+   * 扩展事件计量（G5）：`<插件键>.<计量键>` → 次数与标签分组。键由 `metricStatsKeyOf` 拼，
+   * 标题由 owner 在 manifest `declares.metrics` 登记，界面按目录配。
+   */
+  readonly metrics: Readonly<Record<string, MetricStats>>;
   readonly failures: FailureStats;
+}
+
+/** 一种计量的账：总次数，以及按标签分组的次数（没带标签的只计进总数）。 */
+export interface MetricStats {
+  readonly count: number;
+  readonly labels: CountMap;
 }
 
 export interface FoldStatsOptions {
