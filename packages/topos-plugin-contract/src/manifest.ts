@@ -71,6 +71,7 @@ const CONTRIBUTION_KEYS = [
   'derivedSessions',
   'metrics',
   'sessionInputs',
+  'summonProviders',
   'backgroundServices',
   'providedSlots',
   'consumedSlots',
@@ -239,6 +240,11 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     ...(raw.sessionInputs === undefined
       ? {}
       : { sessionInputs: arrayOf(raw.sessionInputs, 'toposPlugin.declares.sessionInputs') }),
+    ...(raw.summonProviders === undefined
+      ? {}
+      : {
+          summonProviders: arrayOf(raw.summonProviders, 'toposPlugin.declares.summonProviders'),
+        }),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),

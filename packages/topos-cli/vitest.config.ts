@@ -64,8 +64,6 @@ export default defineConfig({
       // 随仓预制的专家包：资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
       '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
       // 插件同理。
-      '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
-      '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
       // 通用贡献物化是 CLI 的生产 Wire；测试不得悄悄读取过期 dist。
       '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),

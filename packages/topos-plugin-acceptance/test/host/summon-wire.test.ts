@@ -180,7 +180,7 @@ async function idle(host: ToposHost): Promise<void> {
 
 /** 跑一轮，回这一轮发给模型的那些请求。`summon` 为 `undefined` 即不召唤。 */
 async function runAll(
-  summon?: { kind: string; id: string },
+  summon?: { provider: string; id: string },
   scripted?: ModelTransport & { readonly requests: TransportRequest[] },
 ): Promise<readonly TransportRequest[]> {
   const transport = scripted ?? saysOneWord();
@@ -209,7 +209,7 @@ async function runAll(
 }
 
 /** 只要第一次那份（大多数用例问的是"这一轮的系统提示词"）。 */
-async function runOnce(summon?: { kind: string; id: string }): Promise<TransportRequest> {
+async function runOnce(summon?: { provider: string; id: string }): Promise<TransportRequest> {
   return (await runAll(summon))[0] as TransportRequest;
 }
 
@@ -233,7 +233,7 @@ describe('召唤一个专家', () => {
   });
 
   it('这一轮的系统提示词里是它自己的正文，宿主那句人格已经不在', async () => {
-    const system = systemTextOf(await runOnce({ kind: 'expert', id: PACKAGE }));
+    const system = systemTextOf(await runOnce({ provider: 'expert-package', id: PACKAGE }));
 
     expect(system).toContain(OWN_PERSONA);
     // **替换而不是追加**：宿主那一节被剔出装配面，不是躺在它旁边。
@@ -253,7 +253,7 @@ describe('召唤一个专家', () => {
    */
   it('自带技能的名称与完整清单都跟着主人走，未召唤时一份都不进', async () => {
     const [summoned, plain] = await Promise.all([
-      runAll({ kind: 'expert', id: PACKAGE }, asksForSkills()),
+      runAll({ provider: 'expert-package', id: PACKAGE }, asksForSkills()),
       runAll(undefined, asksForSkills()),
     ]);
     const fetched = (requests: readonly TransportRequest[]): string =>
@@ -278,7 +278,7 @@ describe('召唤一个专家', () => {
    * 任何名单上，把那条规矩套到他头上等于凭空多一道没人裁决过的闸。
    */
   it('召唤之后仍然派得动子代理——那条禁令的对象是团队成员，不是被召唤的人', async () => {
-    const request = await runOnce({ kind: 'expert', id: PACKAGE });
+    const request = await runOnce({ provider: 'expert-package', id: PACKAGE });
 
     expect((request.tools ?? []).map((one) => one.name)).toContain('subagent_start');
   });
@@ -295,7 +295,7 @@ describe('召唤一个专家', () => {
    */
   it('召唤不改这一轮的工具面——用户选的沙箱档位说了算', async () => {
     const [summoned, plain] = await Promise.all([
-      runOnce({ kind: 'expert', id: PACKAGE }),
+      runOnce({ provider: 'expert-package', id: PACKAGE }),
       runOnce(),
     ]);
 
@@ -312,7 +312,7 @@ describe('召唤一个专家团', () => {
    * 这一轮照样跑完，什么都不响。
    */
   it('工作区里手写的团队仍然带得起来，团章进了系统提示词', async () => {
-    const system = systemTextOf(await runOnce({ kind: 'team', id: TEAM_NAME }));
+    const system = systemTextOf(await runOnce({ provider: '@topos/plugin-team', id: TEAM_NAME }));
 
     expect(system).toContain('把变更评审到可以合并');
     expect(system).toContain(HOST_PERSONA);
@@ -323,7 +323,9 @@ describe('召唤一个专家团', () => {
    * （`topos-expert-market` 已知口子 ⑭ 记的正是这两份并行表示）。召唤它时换的是人格。
    */
   it('专家包里的团队，被召唤的是它的主理人正文', async () => {
-    const system = systemTextOf(await runOnce({ kind: 'team', id: 'product-strategy-team' }));
+    const system = systemTextOf(
+      await runOnce({ provider: 'expert-package', id: 'product-strategy-team' }),
+    );
 
     expect(system).not.toContain(HOST_PERSONA);
     expect(system).toContain('产品战略团队');

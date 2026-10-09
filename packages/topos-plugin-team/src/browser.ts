@@ -1,3 +1,6 @@
+/** 本插件在召唤目录里的提供方标识（= 包名；与 `runtime.ts` 的 `TEAM_PLUGIN_ID` 同值）。 */
+export const TEAM_SUMMON_PROVIDER = '@topos/plugin-team';
+
 export const AGENT_COLLABORATION_SURFACE = {
   id: 'agent-collaboration',
   capabilityId: 'team',

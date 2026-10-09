@@ -181,10 +181,11 @@ export interface MemberStarterOptions {
    */
   readonly experts: ExpertSource;
   /**
-   * 由宿主提供的外部 Agent 执行入口。返回 `undefined` 即使用 Topos 内部运行时。
-   * 外部进程与协议属于组合根的环境事实，本包只负责成员生命周期与审计。
+   * 外部运行方式的执行入口（本插件的 `node/member-delegates.ts`）。返回 `undefined` 即在本进程里
+   * 按专家跑。第二个参数是团长这一轮的装配（执行入口据它取成员运行时槽）。
    */
-  readonly delegate?: ((member: TeamMember) => Promise<MemberDelegate | undefined>) | undefined;
+  readonly delegate?:
+    ((member: TeamMember, parent: AgentConfig) => Promise<MemberDelegate | undefined>) | undefined;
   /**
    * 这位成员实际采用的执行环境。外部 delegate 自带的身份优先；这一口用于没有
    * delegate 对象元数据的宿主，并让启动事件仍能留下可审计事实。
@@ -316,7 +317,7 @@ async function entryOf(
   member: TeamMember,
   options: MemberStarterOptions,
 ): Promise<{ delegate: MemberDelegate | undefined; expert: ResolvedExpert }> {
-  const delegate = await options.delegate?.(member);
+  const delegate = await options.delegate?.(member, base);
   if (delegate !== undefined) {
     return { delegate, expert: externalExpertOf(member) };
   }

@@ -20,6 +20,10 @@ import {
   openBlackboard,
 } from '@topos/plugin-team';
 import { teamsDirOf } from '@topos/plugin-team/node';
+import { writeSessionSummon } from '@/session-summon.js';
+
+/** 会话召唤工作区里写的那支小队（开放召唤引用，提供方是团队插件）。 */
+const SOLO = { provider: '@topos/plugin-team', id: 'solo' } as const;
 
 import type { ToposHost } from '@/host.js';
 
@@ -247,6 +251,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
           TEAM_MD,
         );
         await host.createSession('s1', 'w1');
+        await writeSessionSummon(await host.workspaceOf('w1'), 's1', SOLO);
         // **订阅排在提交之前**：顺序判据要的是完整的一条流，漏掉开头就无从比较。
         const marks: string[] = [];
         const listener = (envelope: unknown): void => {
@@ -321,7 +326,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
           { by: '撰稿', topic: 'w1' },
         ]);
       },
-      { transport: dispatchesToMember(), env: { TOPOS_TEAM: 'solo' } },
+      { transport: dispatchesToMember() },
     );
   }, 60_000);
 
@@ -356,6 +361,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
           LOCAL_AGENT,
         );
         await host.createSession('s1', 'w1');
+        await writeSessionSummon(await host.workspaceOf('w1'), 's1', SOLO);
         await host.submit('s1', '先看看名单', 'workspace-write');
         await waitIdle(host);
 
@@ -375,7 +381,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
          */
         expect(sent).toContain('local-claude-code（可写）［本机 Claude Code · /opt/code/project］');
       },
-      { transport, env: { TOPOS_TEAM: 'solo' } },
+      { transport },
     );
   }, 60_000);
 
@@ -403,6 +409,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
           BROKEN_EXPERT,
         );
         await host.createSession('s1', 'w1');
+        await writeSessionSummon(await host.workspaceOf('w1'), 's1', SOLO);
         const frames: Record<string, unknown>[] = [];
         const listener = (envelope: unknown): void => {
           const frame = memberFrameOf(envelope);
@@ -423,7 +430,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         // 成因必须在那一帧上：只说"失败了"与什么都不说，对用户是同一件事。
         expect(String(failure.reason ?? '')).toContain('apply_patch');
       },
-      { transport: dispatchesToMember(), env: { TOPOS_TEAM: 'solo' } },
+      { transport: dispatchesToMember() },
     );
   }, 60_000);
 
@@ -457,6 +464,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
           JSON.stringify({ ...JSON.parse(LOCAL_AGENT), id: 'agent-7f3a' }),
         );
         await host.createSession('s1', 'w1');
+        await writeSessionSummon(await host.workspaceOf('w1'), 's1', SOLO);
         await host.submit('s1', '先看看名单', 'workspace-write');
         await waitIdle(host);
 
@@ -464,7 +472,7 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
 
         expect(sent).toContain('local-claude-code（可写）［本机 Claude Code · /opt/code/project］');
       },
-      { transport, env: { TOPOS_TEAM: 'solo' } },
+      { transport },
     );
   }, 60_000);
 });

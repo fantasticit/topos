@@ -38,10 +38,11 @@ export async function listTeamOptions(
    * `onError`，让它说出去。
    */
   const catalog = asSummonCatalog(await bridge.call('summon.list', scope));
-  return catalog.teams.map((team): TeamOption => {
+  return catalog.groups.map((team): TeamOption => {
     const description = team.displayDescription ?? team.description;
     return {
       id: team.id,
+      provider: team.provider,
       builtin: team.removable !== true,
       ...(team.displayName === undefined ? {} : { displayName: team.displayName }),
       ...(description === undefined ? {} : { description }),

@@ -221,6 +221,19 @@ describe('统一插件清单', () => {
     expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
   });
 
+  it('召唤目录只声明稳定标识；不是数组即整份拒收', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.summonProviders = [{ id: 'roster' }];
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.summonProviders).toEqual([
+      { id: 'roster' },
+    ]);
+    expect(parseToposPluginManifest(manifest()).declares.summonProviders).toBeUndefined();
+    source.toposPlugin.declares.summonProviders = { id: 'roster' };
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+  });
+
   it('专家包兼容迁移声明独立静态入口，投影只声明稳定标识', () => {
     const parsed = parseToposPluginManifest(
       manifest({

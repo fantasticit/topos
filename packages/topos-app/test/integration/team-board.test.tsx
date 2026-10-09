@@ -517,9 +517,9 @@ describe('什么时候再读一次', () => {
 /**
  * **开场那一次 `team.list` 撤了**（`topos-agent-ia` 第 3 步）。
  *
- * 它灌的是 `live.teams`——「这个工作区登记了哪些团队」的一份名字表，唯一的消费者是
+ * 它灌的是 `live.groups`——「这个工作区登记了哪些团队」的一份名字表，唯一的消费者是
  * 「插件」页那个「团队」页签，而那一档从没画出过内容。合并之后同一批东西由
- * `summon.list` 的 `source: 'team-md'` 那一支报，且带着成员、介绍与编辑入口；
+ * `summon.list` 的 `provider: '@fixture/roster'` 那一支报，且带着成员、介绍与编辑入口；
  * `team.list` 的 `names` 是它的真子集（宿主 `summon.ts` 第 375 行：`removable` 正是
  * 按这份名单算的）。
  *
@@ -554,7 +554,13 @@ function hostWithTeam(current: string): ReturnType<typeof createFakeHost> {
     }
     /* 看板只认统一召唤状态，不再维持第二份团队状态。 */
     if (method === 'summon.current') {
-      return { summoned: { kind: 'team', id: current } };
+      return { summoned: { provider: '@fixture/roster', id: current } };
+    }
+    if (method === 'summon.list') {
+      return {
+        experts: [],
+        groups: [{ provider: '@fixture/roster', id: current, lead: 'lead', members: [] }],
+      };
     }
     if (boardParams(method, params) !== undefined) {
       return { topics: [], entries: [] };

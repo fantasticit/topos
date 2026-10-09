@@ -28,7 +28,8 @@ export interface SurfaceSession {
  */
 export interface TeamCatalogEntry {
   readonly id: string;
-  readonly source: 'package' | 'team-md';
+  /** 谁能解释这个 id（召唤目录的 `provider`）。 */
+  readonly provider: string;
   readonly removable?: true | undefined;
 }
 

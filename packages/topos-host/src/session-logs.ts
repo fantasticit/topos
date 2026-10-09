@@ -14,7 +14,7 @@ import type { DerivedSessionOwners } from '@topos/core/protocol';
 
 import { derivedSessionOwnersOfHost } from './derived-sessions.js';
 import type { ToposHost } from './host.js';
-import { readSessionSummon } from './session-team.js';
+import { readSessionSummon } from './session-summon.js';
 import type { HostSession } from './types.js';
 import { withPluginSessionPresentation } from './plugin-session-presentation.js';
 
@@ -189,7 +189,7 @@ export async function titledSessions(
   const out: HostSession[] = [];
   const workspace = await host.workspaceOf(workspaceId);
   for (const session of sessions) {
-    const summon = await readSessionSummon(workspace, session.sessionId, host.env);
+    const summon = await readSessionSummon(workspace, session.sessionId);
     const withSummon = summon === undefined ? session : { ...session, summon };
     const presented = await withPluginSessionPresentation(host, withSummon);
     if (presented.presentation?.title !== undefined) {

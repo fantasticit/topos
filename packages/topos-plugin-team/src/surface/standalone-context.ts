@@ -6,11 +6,11 @@ export interface WorkspaceListing {
 }
 
 export interface SummonCard {
-  readonly kind: 'expert' | 'team';
+  readonly kind: 'expert' | 'group';
+  readonly provider: string;
   readonly id: string;
   readonly lead: string;
   readonly members: readonly string[];
-  readonly source: 'package' | 'team-md';
   readonly displayName?: string;
   readonly displayDescription?: string;
   readonly description?: string;
@@ -61,11 +61,11 @@ function summonsOf(value: unknown): readonly SummonCard[] {
     const row = recordOf(item);
     return (
       row !== null &&
-      (row.kind === 'expert' || row.kind === 'team') &&
+      (row.kind === 'expert' || row.kind === 'group') &&
+      typeof row.provider === 'string' &&
       typeof row.id === 'string' &&
       typeof row.lead === 'string' &&
-      Array.isArray(row.members) &&
-      (row.source === 'package' || row.source === 'team-md')
+      Array.isArray(row.members)
     );
   });
 }

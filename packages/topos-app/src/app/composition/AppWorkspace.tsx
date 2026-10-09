@@ -78,7 +78,7 @@ import {
 } from '@/features/conversation/model/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
 import { useSummon, useTeamPicker } from '@/features/launchpad/application/index.js';
-import { avatarsByAgentOf } from '@/features/launchpad/model/index.js';
+import { avatarsByAgentOf, summonedGroupOf } from '@/features/launchpad/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
 import { reportTo } from '@/shared/lib/report-error.js';
@@ -250,8 +250,8 @@ export function AppWorkspace(props: AppProps) {
    * 而漂移的现象是"目录页上这位有脸，跑起来没有"。
    */
   const agentAvatars = useMemo(
-    () => avatarsByAgentOf({ experts: summon.experts, teams: summon.teams }),
-    [summon.experts, summon.teams],
+    () => avatarsByAgentOf({ experts: summon.experts, groups: summon.groups }),
+    [summon.experts, summon.groups],
   );
   const teamPicker = useTeamPicker({
     service: catalogService,
@@ -339,7 +339,7 @@ export function AppWorkspace(props: AppProps) {
    * （`run-wiring.ts` 的 `actor: { team: teamName }`），两处因此不可能指向两块板。
    * 召唤的是一位专家时给 `null`——那时确实没有团队，看板该清空。
    */
-  const summonedTeam = summon.summoned?.kind === 'team' ? summon.summoned.id : null;
+  const summonedTeam = summonedGroupOf(summon, summon.summoned)?.id ?? null;
   useTeamBoardRefresh(
     conversationService,
     state.currentSessionId,

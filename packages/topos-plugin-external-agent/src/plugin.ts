@@ -19,6 +19,7 @@ import {
 } from './node/session-input/index.js';
 import { externalAgentRunContribution } from './run-contribution.js';
 import { createExternalAgentWorkExecutorProvider } from './work-executor.js';
+import { externalMemberRuntime, TEAM_MEMBER_RUNTIMES_SLOT } from './member-runtime.js';
 import { externalAgentCliCommand } from './node/cli-command.js';
 import {
   createExternalProfileCheckContributions,
@@ -86,6 +87,12 @@ const plugin: ToposPluginModule = Object.freeze({
       'consumed-slot',
       WORK_EXECUTOR_SLOT,
       createExternalAgentWorkExecutorProvider(lifecycle.runtimeFor),
+    );
+    // 团队成员里由本机命令行执行的那几位（G7 成员运行时槽）。
+    registrar.register(
+      'consumed-slot',
+      TEAM_MEMBER_RUNTIMES_SLOT,
+      externalMemberRuntime(lifecycle.currentControlRuntime),
     );
     registrar.register(
       'background-service',

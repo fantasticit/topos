@@ -44,7 +44,7 @@ export interface SummonPortInput {
  */
 export interface SummonPort {
   readonly experts: readonly SummonCard[];
-  readonly teams: readonly SummonCard[];
+  readonly groups: readonly SummonCard[];
   /** 屏幕上标成「当前」的那位：还没落盘的选择优先，否则跟宿主报的走。 */
   readonly summoned: SummonRef | null;
   /** 选择器要露面了，重新取一次目录。**不给即不刷新**，不是"点了没反应"。 */
@@ -116,7 +116,7 @@ export function useSummon(input: SummonPortInput): SummonPort {
   const ready = service !== undefined;
   return {
     experts: catalog.experts,
-    teams: catalog.teams,
+    groups: catalog.groups,
     /*
      * **`undefined` 才叫「没选过」**，`null` 是一个真的选择（显式取消）。写成
      * `pending ?? hostSummon` 的话这两者被 `??` 合成一类，于是用户点「取消召唤」

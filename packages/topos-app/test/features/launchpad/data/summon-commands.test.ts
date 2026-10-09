@@ -43,8 +43,15 @@ function summonBridge(reply: Partial<Record<string, unknown>> = {}, fail?: strin
 
 const CATALOG = {
   'summon.list': {
-    experts: [{ kind: 'expert', id: 'ui-designer', lead: 'UI Designer', members: [] }],
-    teams: [{ kind: 'team', id: 'software-company', lead: 'tech-lead', members: ['engineer'] }],
+    experts: [{ provider: 'expert-package', id: 'ui-designer', lead: 'UI Designer', members: [] }],
+    groups: [
+      {
+        provider: '@fixture/roster',
+        id: 'software-company',
+        lead: 'tech-lead',
+        members: ['engineer'],
+      },
+    ],
   },
 };
 
@@ -65,7 +72,7 @@ describe('列出召唤得动的', () => {
     const catalog = await listSummonable(host, { workspaceId: 'w1' });
 
     expect(catalog.experts.map((one) => one.id)).toEqual(['ui-designer']);
-    expect(catalog.teams.map((one) => one.id)).toEqual(['software-company']);
+    expect(catalog.groups.map((one) => one.id)).toEqual(['software-company']);
   });
 
   it('失败往上抛，不吞成一份空目录——两者在屏幕上同形，而下一步完全不同', async () => {
@@ -84,11 +91,11 @@ describe('这一段带着谁', () => {
 
   it('读得出 kind 与 id 两栏——只读 id 的话，同名的专家与团分不开', async () => {
     const host = summonBridge({
-      'summon.current': { summoned: { kind: 'team', id: 'software-company' } },
+      'summon.current': { summoned: { provider: '@fixture/roster', id: 'software-company' } },
     });
 
     expect(await currentSummon(host, { sessionId: 's1', workspaceId: 'w1' })).toEqual({
-      kind: 'team',
+      provider: '@fixture/roster',
       id: 'software-company',
     });
   });
@@ -107,13 +114,13 @@ describe('召唤与取消', () => {
     await selectSummon(host, {
       sessionId: 's1',
       workspaceId: 'w1',
-      ref: { kind: 'team', id: 'software-company' },
+      ref: { provider: '@fixture/roster', id: 'software-company' },
     });
 
     expect(host.calls.find((one) => one.method === 'summon.select')?.params).toMatchObject({
       sessionId: 's1',
       workspaceId: 'w1',
-      kind: 'team',
+      provider: '@fixture/roster',
       id: 'software-company',
     });
   });
@@ -136,7 +143,7 @@ describe('会话建出来之前选的那一次', () => {
       service: createLaunchpadService(host),
       workspaceId: 'w1',
       sessionId: 's1',
-      chosen: { kind: 'expert', id: 'ui-designer' },
+      chosen: { provider: 'expert-package', id: 'ui-designer' },
     });
 
     expect(host.calls.find((one) => one.method === 'summon.select')?.params).toMatchObject({
@@ -178,7 +185,7 @@ describe('会话建出来之前选的那一次', () => {
       service: createLaunchpadService(host),
       workspaceId: 'w1',
       sessionId: null,
-      chosen: { kind: 'expert', id: 'ui-designer' },
+      chosen: { provider: 'expert-package', id: 'ui-designer' },
     });
 
     expect(host.calls.some((one) => one.method.startsWith('summon.'))).toBe(false);
@@ -190,7 +197,7 @@ describe('会话建出来之前选的那一次', () => {
         service: createLaunchpadService(undefined),
         workspaceId: 'w1',
         sessionId: 's1',
-        chosen: { kind: 'expert', id: 'ui-designer' },
+        chosen: { provider: 'expert-package', id: 'ui-designer' },
       }),
     ).resolves.toBeUndefined();
   });

@@ -23,15 +23,15 @@ const AGENT_NAME = '接口契约审阅者';
 
 const card: SummonCard = {
   kind: 'expert',
+  provider: 'expert-package',
   id: AGENT_ID,
   lead: AGENT_ID,
   members: [],
-  source: 'package',
   displayName: AGENT_NAME,
 };
 
 function summonPort(summoned: SummonPort['summoned']): SummonPort {
-  return { experts: [card], teams: [], summoned };
+  return { experts: [card], groups: [], summoned };
 }
 
 function dockProps(extra: Record<string, unknown>) {
@@ -84,7 +84,7 @@ function dockProps(extra: Record<string, unknown>) {
 }
 
 it('召唤芯片留在外部输入区上，显示名来自召唤目录、运行时名来自档案表', () => {
-  const props = dockProps({ summon: summonPort({ kind: 'expert', id: AGENT_ID }) });
+  const props = dockProps({ summon: summonPort({ provider: 'expert-package', id: AGENT_ID }) });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 这一坞的入参有十几个，夹具只造被测那几格。
   const { container } = render(<AppComposerDock {...(props as any)} />);
   const chip = container.querySelector('[data-summon-chip]');
@@ -131,7 +131,7 @@ it('档案表里查不到这条绑定时整格不摆，而不是退回内部标�
 });
 
 it('工作目录摆短形式，完整路径留在 title 里', () => {
-  const props = dockProps({ summon: summonPort({ kind: 'expert', id: AGENT_ID }) });
+  const props = dockProps({ summon: summonPort({ provider: 'expert-package', id: AGENT_ID }) });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 同上。
   const { container } = render(<AppComposerDock {...(props as any)} />);
   const workdir = container.querySelector('[data-external-workdir]') as HTMLElement;
@@ -140,7 +140,7 @@ it('工作目录摆短形式，完整路径留在 title 里', () => {
 });
 
 it('模型、沙箱档位与工作区这三格在这一档上一个都不摆', () => {
-  const props = dockProps({ summon: summonPort({ kind: 'expert', id: AGENT_ID }) });
+  const props = dockProps({ summon: summonPort({ provider: 'expert-package', id: AGENT_ID }) });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 同上。
   const { container } = render(<AppComposerDock {...(props as any)} />);
   expect(container.querySelector('[data-composer-footer]')).toBeNull();
@@ -148,7 +148,7 @@ it('模型、沙箱档位与工作区这三格在这一档上一个都不摆', (
 });
 
 it('绑定会话保留附件与文件引用输入能力', () => {
-  const props = dockProps({ summon: summonPort({ kind: 'expert', id: AGENT_ID }) });
+  const props = dockProps({ summon: summonPort({ provider: 'expert-package', id: AGENT_ID }) });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 同上。
   const { container } = render(<AppComposerDock {...(props as any)} />);
 
@@ -158,7 +158,7 @@ it('绑定会话保留附件与文件引用输入能力', () => {
 
 it('切换绑定会话会销毁上一条会话的草稿与文件芯片', async () => {
   const user = userEvent.setup();
-  const first = dockProps({ summon: summonPort({ kind: 'expert', id: AGENT_ID }) });
+  const first = dockProps({ summon: summonPort({ provider: 'expert-package', id: AGENT_ID }) });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 同上。
   const view = render(<AppComposerDock {...(first as any)} />);
   await user.click(within(view.container).getByLabelText('外部任务指令'));
@@ -168,7 +168,7 @@ it('切换绑定会话会销毁上一条会话的草稿与文件芯片', async (
   );
 
   const second = dockProps({
-    summon: summonPort({ kind: 'expert', id: AGENT_ID }),
+    summon: summonPort({ provider: 'expert-package', id: AGENT_ID }),
     externalBinding: {
       agent: RUNTIME_ID,
       project: '/Users/tester/Documents/code/topos-worktrees/batch',

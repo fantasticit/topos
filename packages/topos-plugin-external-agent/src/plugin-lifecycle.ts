@@ -117,6 +117,8 @@ export interface ExternalPluginLifecycle {
   runtimeFor(run: RunContext): ExternalRunRuntime | undefined;
   /** 当前唯一打开的用户作用域的会话输入；认领上下文不带用户，宿主同一时刻只开一个。 */
   currentSessionInputs(): ExternalSessionInputs | undefined;
+  /** 当前唯一打开的用户作用域的运行时门面（成员运行时槽用；同一时刻只开一个）。 */
+  currentControlRuntime(): ExternalHostFacade | undefined;
   sessionInputsFor(userId: string): ExternalSessionInputs | undefined;
 }
 
@@ -368,6 +370,7 @@ export function createExternalPluginLifecycle(
       ensureRuntime(records, createStandaloneRuntime, run, environment),
     runtimeFor: (run: RunContext) => runtimeFor(records, run),
     currentSessionInputs: () => [...records.open].find((user) => !user.closed)?.sessionInputs,
+    currentControlRuntime: () => [...records.open].find((user) => !user.closed)?.controlRuntime,
     sessionInputsFor: (userId: string) =>
       [...records.open].find((user) => !user.closed && user.id === userId)?.sessionInputs,
   });

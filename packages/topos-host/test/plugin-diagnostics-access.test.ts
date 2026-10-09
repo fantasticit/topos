@@ -4,7 +4,7 @@ import path from 'node:path';
 import { openSessionLog, type SessionEvent } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
-import { readSessionSummon } from '@/session-team.js';
+import { readSessionSummon } from '@/session-summon.js';
 
 import { TEST_PLUGIN_CATALOG, derivedSessionFixtureEntry } from './capability-fixture.js';
 import { openWorkspace, withHost } from './support.js';
@@ -79,12 +79,12 @@ describe('插件诊断端口', () => {
         await expect(host.platform.isCapabilityEnabled(capabilityKey)).resolves.toBe(true);
         await expect(
           host.platform.selectSummon('w1', 'selected', {
-            kind: 'expert',
+            provider: 'expert-package',
             id: 'engineering-workflow-skills',
           }),
         ).resolves.toBeUndefined();
-        await expect(readSessionSummon(first, 'selected', host.env)).resolves.toEqual({
-          kind: 'expert',
+        await expect(readSessionSummon(first, 'selected')).resolves.toEqual({
+          provider: 'expert-package',
           id: 'engineering-workflow-skills',
         });
       },

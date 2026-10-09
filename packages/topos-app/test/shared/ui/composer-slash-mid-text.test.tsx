@@ -110,14 +110,14 @@ describe('/ 面板上的头像', () => {
             experts: [
               {
                 kind: 'expert',
+                provider: 'expert-package',
                 id: 'ui-designer',
                 lead: 'ui-designer',
                 members: [],
-                source: 'package',
                 avatar: 'avatars/expert.png',
               } as unknown as SummonCard,
             ],
-            teams: [],
+            groups: [],
             summoned: null,
           }}
           onSend={() => undefined}

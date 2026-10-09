@@ -10,7 +10,7 @@ import {
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
-import { writeSessionSummon } from '@/session-team.js';
+import { writeSessionSummon } from '@/session-summon.js';
 import { openWorkspace, provisionModel, withHost as platformWithHost } from '@host-test/support.js';
 
 import {
@@ -64,7 +64,7 @@ async function prepare(host: ToposHost, sessionId = 'setup') {
   await openWorkspace(host);
   await host.createSession(sessionId, 'w1');
   await writeSessionSummon(await host.workspaceOf('w1'), sessionId, {
-    kind: 'expert',
+    provider: 'expert-package',
     id: 'engineering-workflow-skills',
   });
 }

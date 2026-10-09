@@ -39,12 +39,6 @@ export const ENV_KEYS = {
   fillUsage: 'TOPOS_MODEL_FILL_USAGE',
   contextWindow: 'TOPOS_MODEL_CONTEXT_WINDOW',
   usageScope: 'TOPOS_MODEL_USAGE_SCOPE',
-  /* 以下能力环境门闩都走 `capabilityEnabled`：`0`/`false`/`off`/空串算关。 */
-  /**
-   * `TOPOS_TEAM` 同时承载部署门闩与缺省团队名：false-like 值关闭插件，其他非空值是团队名；
-   * 未设置时插件仍按 manifest 缺省启用，但当前会话不自动选择团队。
-   */
-  team: 'TOPOS_TEAM',
   /**
    * agent 跑命令用哪个壳（**绝对路径**；调用形态跟着方言走）。
    *

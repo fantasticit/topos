@@ -26,6 +26,7 @@ describe('外部 Agent 插件入口', () => {
       ['session-projection', 'external-session'],
       ['run', 'external-runtime'],
       ['consumed-slot', '@topos/plugin-work.executors'],
+      ['consumed-slot', '@topos/plugin-team.member-runtimes'],
       ['background-service', 'external-agent.profile-check'],
       ['control', 'external-agent.list'],
       ['control', 'external-agent.upsert'],

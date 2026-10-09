@@ -27,7 +27,7 @@ const REPLY = {
       id: 'ui-designer',
       lead: 'ui-designer',
       members: [],
-      source: 'package',
+      provider: 'expert-package',
       avatar: 'avatars/expert.png',
     },
     {
@@ -39,12 +39,12 @@ const REPLY = {
       tags: ['后端架构', '微服务'],
       quickPrompts: ['优化数据库架构和查询性能'],
       members: [],
-      source: 'package',
+      provider: 'expert-package',
       avatar: 'agents/avatars/ws-backend-architect.png',
       workspaceId: 'w1',
     },
   ],
-  teams: [],
+  groups: [],
 };
 
 function cardOf(id: string) {

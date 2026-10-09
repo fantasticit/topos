@@ -40,7 +40,6 @@
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-team": "workspace:*",
     "ink": "^7.1.1",
     "react": "19.2.8",
     "@topos/plugin-external-agent": "workspace:*"

@@ -30,6 +30,7 @@ afterEach(cleanup);
 
 const DESIGNER: SummonCard = {
   kind: 'expert',
+  provider: 'expert-package',
   id: 'ui-designer',
   lead: 'UI Designer',
   profession: '界面设计师',
@@ -39,11 +40,11 @@ const DESIGNER: SummonCard = {
   quickPrompts: ['帮我画一个登录页'],
   category: '设计',
   members: [],
-  source: 'package',
 };
 
 const COMPANY: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'software-company',
   lead: 'tech-lead',
   profession: '软件公司',
@@ -55,13 +56,12 @@ const COMPANY: SummonCard = {
     'tech-lead': { displayName: '晓航', profession: '技术负责人', role: 'leader' },
     engineer: { displayName: '阿远', profession: '开发工程师', role: 'member' },
   },
-  source: 'package',
 };
 
 function portOf(patch: Partial<SummonPort> = {}): SummonPort {
   return {
     experts: [DESIGNER],
-    teams: [COMPANY],
+    groups: [COMPANY],
     summoned: null,
     onOpen: () => undefined,
     onSummon: () => undefined,
@@ -87,7 +87,7 @@ function renderCatalog(
 ) {
   return render(
     <SummonCatalogPane
-      cards={kind === 'expert' ? port.experts : port.teams}
+      cards={kind === 'expert' ? port.experts : port.groups}
       query=""
       {...(handlers.onSummon === undefined ? {} : { onSummon: handlers.onSummon })}
       {...(handlers.onRemove === undefined ? {} : { onRemove: handlers.onRemove })}
@@ -118,7 +118,7 @@ describe('卡片', () => {
       document.querySelector('[data-summon-remove-confirm="ui-designer"]') as HTMLElement,
     );
 
-    expect(onRemoveSummon).toHaveBeenCalledWith({ kind: 'expert', id: 'ui-designer' });
+    expect(onRemoveSummon).toHaveBeenCalledWith({ provider: 'expert-package', id: 'ui-designer' });
   });
 
   /**
@@ -202,11 +202,11 @@ describe('卡片', () => {
   it('只有 name / description 的包：卡上只有一行身份，不把同一个标识印两遍', async () => {
     const bare: SummonCard = {
       kind: 'expert',
+      provider: 'expert-package',
       id: 'data-analyst',
       lead: 'data-analyst',
       description: '做数据分析。',
       members: [],
-      source: 'package',
     };
     const { view } = await openExperts(portOf({ experts: [bare] }));
 
@@ -317,7 +317,7 @@ describe('详情弹窗', () => {
     await user.click(document.querySelector('[data-summon-do]') as HTMLElement);
 
     expect(onSummonTask).toHaveBeenCalledWith(
-      { kind: 'expert', id: 'ui-designer' },
+      { provider: 'expert-package', id: 'ui-designer' },
       '帮我画一个登录页',
     );
     await waitFor(() => {
@@ -341,7 +341,10 @@ describe('详情弹窗', () => {
 
     await user.click(document.querySelector('[data-summon-do]') as HTMLElement);
 
-    expect(onSummonTask).toHaveBeenCalledWith({ kind: 'expert', id: 'ui-designer' }, '');
+    expect(onSummonTask).toHaveBeenCalledWith(
+      { provider: 'expert-package', id: 'ui-designer' },
+      '',
+    );
   });
 
   it('「试试这样问我」点一下：同一次动作，只是换了这一句开场白', async () => {
@@ -359,7 +362,7 @@ describe('详情弹窗', () => {
     );
 
     expect(onSummonTask).toHaveBeenCalledWith(
-      { kind: 'expert', id: 'ui-designer' },
+      { provider: 'expert-package', id: 'ui-designer' },
       '帮我画一个登录页',
     );
   });
@@ -417,7 +420,7 @@ describe('详情弹窗', () => {
         'data-analyst': { displayName: 'data-analyst', profession: 'data-analyst', role: 'leader' },
       },
     };
-    await openDetail(portOf({ teams: [flat] }), 'Agent 小队', 'software-company');
+    await openDetail(portOf({ groups: [flat] }), 'Agent 小队', 'software-company');
 
     const row = document.querySelector('[data-summon-member="data-analyst"]');
     expect(row).not.toBeNull();

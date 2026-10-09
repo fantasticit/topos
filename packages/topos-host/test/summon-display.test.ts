@@ -70,12 +70,12 @@ function plantPlainExpert(home: string): void {
 
 interface Catalog {
   readonly experts: readonly SummonListing[];
-  readonly teams: readonly SummonListing[];
+  readonly groups: readonly SummonListing[];
 }
 
 /** 起一台装着预制专家包的宿主，问一遍 `summon.list`。 */
 async function catalogOf(seed?: (home: string) => void): Promise<Catalog> {
-  let listed: Catalog = { experts: [], teams: [] };
+  let listed: Catalog = { experts: [], groups: [] };
   let planted = '';
   await withHost(
     async (host: ToposHost) => {
@@ -129,7 +129,7 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
           jsonrpc: '2.0',
           id: 2,
           method: 'summon.remove',
-          params: { workspaceId: 'w1', kind: 'expert', id: PLAIN_ID },
+          params: { workspaceId: 'w1', provider: 'expert-package', id: PLAIN_ID },
         })) as { error?: { data?: { code?: string } } };
 
         expect(removed.error?.data?.code).toBe('SUMMON_NOT_REMOVABLE');
@@ -189,47 +189,10 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
     expect(entry.category).toBeUndefined();
   });
 
-  it('{ en, zh } 的字段读出中文，整条里一个 [object Object] 都没有', async () => {
-    const listed = await catalogOf();
-    const entry = entryOf(listed.teams, 'product-strategy-team');
-
-    expect(entry.displayName).toBe('产品战略团队');
-    expect(entry.profession).toBe('产品战略与管理');
-    /*
-     * 「schema 只收 string」若落成 `String(value)`，卡片上会是 `[object Object]`——
-     * 不抛异常、只在屏幕上现形。整条一起扫，因为漏的是哪一栏事先并不知道。
-     */
-    expect(JSON.stringify(entry)).not.toContain('object Object');
-  });
-
-  it('团队的名单带得出人名与职业，主理人排在第一位且认得出来', async () => {
-    const listed = await catalogOf();
-    const entry = entryOf(listed.teams, 'product-strategy-team');
-
-    expect(entry.members[0]).toEqual({
-      id: 'product-director',
-      expert: 'product-director',
-      displayName: '方向明',
-      profession: '产品舵手',
-      role: 'leader',
-      avatar: 'avatars/team-lead.png',
-    });
-    expect(entry.members).toContainEqual({
-      id: 'requirement-analyst',
-      expert: 'requirement-analyst',
-      displayName: '析客',
-      profession: '需求分析师',
-      role: 'member',
-      avatar: 'avatars/requirement-analyst.png',
-    });
-    // 主理人在名单里，而 `lead` 那一栏仍然指得到他——星标不必靠位置猜。
-    expect(entry.lead).toBe('product-director');
-  });
-
   it('单专家包的名单是空的——一位专家没有成员', async () => {
     const listed = await catalogOf();
 
-    expect(entryOf(listed.experts, 'ui-designer').members).toEqual([]);
+    expect(entryOf(listed.experts, 'ui-designer').members ?? []).toEqual([]);
   });
 });
 
@@ -247,7 +210,7 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
 describe('随仓预制那批的分类名不许各写各的', () => {
   it('分类取值来自一个小的闭集——多出一个拼法就红', async () => {
     const listed = await catalogOf();
-    const all = [...listed.experts, ...listed.teams];
+    const all = [...listed.experts, ...listed.groups];
     const categories = new Set(
       all.map((one) => one.category).filter((one): one is string => one !== undefined),
     );

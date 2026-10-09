@@ -79,7 +79,7 @@ describe('通用插件 agent 端口', () => {
       await host.createSession('result', 'w1');
       const access = createPluginAgentAccess(host);
       await access.selectSummon('w1', 'result', {
-        kind: 'expert',
+        provider: 'expert-package',
         id: 'engineering-workflow-skills',
       });
       const workspace = await host.workspaceOf('w1');

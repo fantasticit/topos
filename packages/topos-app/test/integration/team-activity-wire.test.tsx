@@ -39,7 +39,7 @@ const TEAM_LISTING = {
     { id: 'chief-editor', name: '沈砚', profession: '研究主编', role: 'leader' },
     { id: 'researcher', name: '林澈', profession: '课题研究员', role: 'member' },
   ],
-  source: 'team-md',
+  provider: '@fixture/roster',
 };
 
 function baselineFrame(items: readonly WorkItemView[]): ServerFrame {
@@ -72,10 +72,10 @@ function teamHost(): ReturnType<typeof createFakeHost> {
       return { nameSkipped: true, workspaceId: 'main' };
     }
     if (method === 'summon.list') {
-      return { experts: [], teams: [TEAM_LISTING] };
+      return { experts: [], groups: [TEAM_LISTING] };
     }
     if (method === 'summon.current') {
-      return { summoned: { kind: 'team', id: 'research-team' } };
+      return { summoned: { provider: '@fixture/roster', id: 'research-team' } };
     }
     /*
      * 黑板那一路：两条记录、游标空着（一条都没读过）——未读因此是 2。

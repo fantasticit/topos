@@ -43,10 +43,10 @@ function refOf(card: Parameters<typeof cardAvatarOf>[0]) {
 
 const PACKAGED = {
   kind: 'expert',
+  provider: 'expert-package',
   id: 'ui-designer',
   lead: 'ui-designer',
   members: [],
-  source: 'package',
   avatar: 'avatars/expert.png',
 } as const;
 

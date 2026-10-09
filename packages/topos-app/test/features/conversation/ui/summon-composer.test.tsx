@@ -32,22 +32,22 @@ afterEach(cleanup);
 
 const DESIGNER: SummonCard = {
   kind: 'expert',
+  provider: 'expert-package',
   id: 'ui-designer',
   lead: 'UI Designer',
   profession: '界面设计师',
   displayName: '像素君',
   displayDescription: '帮你把想法画成界面',
   members: [],
-  source: 'package',
 };
 
 const COMPANY: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'software-company',
   lead: 'tech-lead',
   profession: '软件公司',
   members: ['tech-lead', 'engineer'],
-  source: 'package',
 };
 
 /** 一份专家**配置卡**（`<ws>/experts/*.json`）——它与召唤目录不是同一个 id 空间。 */
@@ -58,7 +58,7 @@ const EXPERT_ASSETS = [
 function portOf(patch: Partial<SummonPort> = {}): SummonPort {
   return {
     experts: [DESIGNER],
-    teams: [COMPANY],
+    groups: [COMPANY],
     summoned: null,
     onOpen: () => undefined,
     onSummon: () => undefined,
@@ -164,7 +164,7 @@ describe('/ 里的召唤两档', () => {
     await user.click(row);
 
     expect(onSummon).toHaveBeenCalledWith({
-      kind: 'expert',
+      provider: 'expert-package',
       id: 'ui-designer',
     } satisfies SummonRef);
     // 走 mention 的那一版会在这里留下 `@expert{ui-designer}`；不收草稿的会留下 `/`。
@@ -189,7 +189,7 @@ describe('/ 里的召唤两档', () => {
 
     await user.click(row);
 
-    expect(onSummon).toHaveBeenCalledWith({ kind: 'team', id: 'software-company' });
+    expect(onSummon).toHaveBeenCalledWith({ provider: '@fixture/roster', id: 'software-company' });
   });
 
   /**
@@ -279,7 +279,7 @@ describe('+ 号里的召唤两档', () => {
       })) as HTMLElement,
     );
 
-    expect(onSummon).toHaveBeenCalledWith({ kind: 'expert', id: 'ui-designer' });
+    expect(onSummon).toHaveBeenCalledWith({ provider: 'expert-package', id: 'ui-designer' });
     expect(composerText()).toBe('');
   });
 });
@@ -295,7 +295,9 @@ describe('工具条上那枚召唤芯片', () => {
    * 钉成了规格）。那个理由**只否掉了页脚**，没说它不能进工具条。
    */
   it('挂在工具条左侧那一格里，和「+」同排', () => {
-    const view = composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
+    const view = composer(
+      portOf({ summoned: { provider: '@fixture/roster', id: 'software-team-lead' } }),
+    );
     const left = view.baseElement.querySelector('[data-composer-tools="left"]');
 
     // 先钉容器本身：少了这一句，选不中时 `left?.…` 是 undefined，而
@@ -306,7 +308,9 @@ describe('工具条上那枚召唤芯片', () => {
 
   /** 页脚那一排仍然只有常驻的两格——上面那条不许把它挤歪。 */
   it('没有顺手挪进页脚', () => {
-    const view = composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
+    const view = composer(
+      portOf({ summoned: { provider: '@fixture/roster', id: 'software-team-lead' } }),
+    );
     const footer = view.baseElement.querySelector('[data-composer-footer]');
 
     expect(footer).not.toBeNull();
@@ -320,7 +324,7 @@ describe('工具条上那枚召唤芯片', () => {
   });
 
   it('召唤了就挂上，且认得出它指的是谁', () => {
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: 'ui-designer' } }));
 
     expect(
       view.baseElement.querySelector('[data-summon-chip]')?.getAttribute('data-summon-id'),
@@ -328,7 +332,7 @@ describe('工具条上那枚召唤芯片', () => {
   });
 
   it('目录里没有这一位时也照样挂着——那说明这台机器上的包变了，不是「没召唤」', () => {
-    const view = composer(portOf({ summoned: { kind: 'expert', id: '早就卸掉的' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: '早就卸掉的' } }));
 
     expect(view.baseElement.querySelector('[data-summon-chip]')).not.toBeNull();
   });
@@ -344,7 +348,7 @@ describe('工具条上那枚召唤芯片', () => {
    */
   it('点面板外面就关掉', async () => {
     const user = userEvent.setup();
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: 'ui-designer' } }));
 
     await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
     expect(view.baseElement.querySelector('[data-summon-panel]')).not.toBeNull();
@@ -364,7 +368,7 @@ describe('工具条上那枚召唤芯片', () => {
   /** 点面板**里面**不许关——那会让用户挑不中任何一位。 */
   it('点面板里面不关', async () => {
     const user = userEvent.setup();
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: 'ui-designer' } }));
 
     await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
     const panel = view.baseElement.querySelector('[data-summon-panel]');
@@ -377,7 +381,9 @@ describe('工具条上那枚召唤芯片', () => {
   it('点得开，点开能换一位', async () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
-    const view = composer(portOf({ onSummon, summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(
+      portOf({ onSummon, summoned: { provider: 'expert-package', id: 'ui-designer' } }),
+    );
 
     await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
     await user.click(
@@ -386,7 +392,7 @@ describe('工具条上那枚召唤芯片', () => {
       ) as HTMLElement,
     );
 
-    expect(onSummon).toHaveBeenCalledWith({ kind: 'team', id: 'software-company' });
+    expect(onSummon).toHaveBeenCalledWith({ provider: '@fixture/roster', id: 'software-company' });
   });
 
   it('点得开，点开能取消——取消走 summon.clear 那条路，不是召唤一个空的', async () => {
@@ -394,7 +400,7 @@ describe('工具条上那枚召唤芯片', () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
     const view = composer(
-      portOf({ onClear, onSummon, summoned: { kind: 'expert', id: 'ui-designer' } }),
+      portOf({ onClear, onSummon, summoned: { provider: 'expert-package', id: 'ui-designer' } }),
     );
 
     await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
@@ -410,7 +416,7 @@ describe('工具条上那枚召唤芯片', () => {
    * 「恰好两格」钉成了规格——这一条与那一条互为对照。
    */
   it('芯片不塞进页脚那一排，那一排仍恰好两格', () => {
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = composer(portOf({ summoned: { provider: 'expert-package', id: 'ui-designer' } }));
 
     expect(view.baseElement.querySelector('[data-composer-footer]')?.children.length).toBe(2);
     expect(view.baseElement.querySelector('[data-summon-chip]')).not.toBeNull();

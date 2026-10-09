@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { EXPERT_PACKAGE_SUMMON_PROVIDER } from '@topos/core/protocol';
 import { currentModelProfile, expertsWithPlugins, type InputResponder } from '@topos/core';
 import { createPluginExtensionSlotAccess, planPluginRunPreparations } from '@topos/plugin-runtime';
 
@@ -9,7 +10,7 @@ import type { ToposHost } from './host.js';
 import { hostExpertPackagesOf, hostPackagedExpertsOf } from './host-expert-packages.js';
 import { readModelDoc } from './model-doc.js';
 import { drainAfterRun } from './run-queue.js';
-import { readSessionSummon } from './session-team.js';
+import { readSessionSummon } from './session-summon.js';
 import type { RunSubmit } from './types.js';
 
 const activePreparations = new WeakMap<ToposHost, Set<() => void>>();
@@ -33,7 +34,7 @@ export async function deferPluginRunPreparation(
   const workspace = await host.workspaceOf(host.sessions.require(submit.sessionId).workspaceId);
   const controller = new AbortController();
   const ask = preparationResponder(host, submit.sessionId);
-  const selected = await readSessionSummon(workspace, submit.sessionId, host.env);
+  const selected = await readSessionSummon(workspace, submit.sessionId);
   const modelDoc = await readModelDoc(host.process.docs);
   const profile = currentModelProfile({
     ...modelDoc,
@@ -58,7 +59,9 @@ export async function deferPluginRunPreparation(
       },
       experts,
       expertPackages: await hostExpertPackagesOf(host),
-      ...(selected === undefined ? {} : { selectedExpertPackageId: selected.id }),
+      ...(selected?.provider === EXPERT_PACKAGE_SUMMON_PROVIDER
+        ? { selectedExpertPackageId: selected.id }
+        : {}),
       sessionId: submit.sessionId,
       environment: host.env,
       input: ask,

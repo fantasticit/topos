@@ -32,10 +32,9 @@
  * 而屏幕上没有一处说得出哪份作数。**那一档是唯一真相**，因此这里按 `provider` 回到
  * 那一档上取当下那一份；命令完全相同的那一条优先，好让同一家配了两条时不乱挑。
  */
-import path from 'node:path';
 
 import type { WorkspaceContext } from '@topos/core';
-import type { SummonRef } from '@topos/core/protocol';
+import type { PluginSummonRuntimeBinding } from '@topos/plugin-node-api';
 import {
   bindExternalSession,
   clearExternalBinding,
@@ -44,17 +43,13 @@ import {
   runExternalSubmissionExclusive,
   type AgentProfile as ExternalRuntimeProfile,
 } from '@topos/plugin-external-agent';
-import type { AgentProfile, AgentRuntime } from '@topos/plugin-team';
-import { createNodeAgentProfileSource } from '@topos/plugin-team/node';
 
-import { LOCAL_AGENT_LABELS } from './agent-delegate.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { HostError } from './errors.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
 import { externalScopeFor } from './external-agent-scope.js';
 import type { ToposHost } from './host.js';
 import { capabilityBlocksOf, capabilityEnabledSet } from './host-capabilities.js';
-import { hostExpertPackagesOf } from './host-expert-packages.js';
 
 /** 「Agent 运行时」那一块在能力清单上的键。界面上它叫「Agent 运行时」。 */
 const RUNTIME_CAPABILITY = 'external-agent';
@@ -84,7 +79,17 @@ export function summonRuntimeMessage(copy: SummonRuntimeCopy): string {
  * `brand-name.test.ts` 拦下（宿主的品牌名只许有一处出处）。那条用例拦对了：一个
  * 走不到的分支返回一句看着合理的话，正是最难查的那种错。
  */
-type ExternalRuntime = Exclude<AgentRuntime, { kind: 'topos' }>;
+type ExternalRuntime =
+  | { readonly kind: 'local-cli'; readonly provider: string; readonly command?: string | undefined }
+  | { readonly kind: 'a2a' };
+
+/** 本机运行时的产品名（「Agent 运行时」那一档的四家）。认不出的退回原样。 */
+const LOCAL_AGENT_LABELS: Readonly<Record<string, string>> = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  gemini: 'Gemini CLI',
+  antigravity: 'Antigravity CLI',
+};
 
 /** 拒绝那几句话用得到的全部事实。**不是整份档案**：多交的每一格都是多出来的耦合。 */
 export interface ExternalSummonProfile {
@@ -96,14 +101,28 @@ export interface ExternalSummonProfile {
 }
 
 /**
- * 一份档案 → 它的外部运行方式那一面；内置那一档回 `undefined`。
- *
- * **这是本模块唯一的收窄点**，装配那一侧（`summonOf`）也走它：两处各判一次
- * `runtime.kind !== 'topos'` 的话，"哪些算外部"迟早有两个答案。
+ * 提供方交回的外部运行时接管请求 → 拒绝那几句话与绑定用得到的事实。内置运行方式不会走到这里
+ * （提供方只对外部运行方式给出接管请求）；认不得的运行方式按远程处理（当场拒）。
  */
-export function externalRuntimeProfileOf(profile: AgentProfile): ExternalSummonProfile | undefined {
-  const runtime = profile.runtime;
-  return runtime.kind === 'topos' ? undefined : { ...profile, runtime };
+export function externalRuntimeProfileOf(
+  id: string,
+  binding: PluginSummonRuntimeBinding,
+): ExternalSummonProfile {
+  const runtime: ExternalRuntime =
+    binding.kind === 'local-cli' && binding.provider !== undefined
+      ? {
+          kind: 'local-cli',
+          provider: binding.provider,
+          ...(binding.command === undefined ? {} : { command: binding.command }),
+        }
+      : { kind: 'a2a' };
+  return {
+    id,
+    displayName: binding.displayName,
+    instructions: binding.instructions,
+    ...(binding.workdir === undefined ? {} : { workdir: binding.workdir }),
+    runtime,
+  };
 }
 
 /**
@@ -112,7 +131,9 @@ export function externalRuntimeProfileOf(profile: AgentProfile): ExternalSummonP
  * 命令路径不进这句话：那是敏感部署细节，与 `memberExecutionOf` 同一条界线。
  */
 function runtimeLabelOf(runtime: ExternalRuntime): string {
-  return runtime.kind === 'a2a' ? '远程 Agent 服务' : LOCAL_AGENT_LABELS[runtime.provider];
+  return runtime.kind === 'a2a'
+    ? '远程 Agent 服务'
+    : (LOCAL_AGENT_LABELS[runtime.provider] ?? runtime.provider);
 }
 
 /**
@@ -146,7 +167,7 @@ export function runtimeCapabilityCopy(profile: ExternalSummonProfile): SummonRun
  *
  * 如实说，不糊弄：会话绑定那条路由走的是外部 Agent 插件的执行体池，而那池子里只有
  * 四家本机命令行（`external-agent-runtime.ts` 的 `adaptersOf`），没有 A2A。远程那一位
- * 今天唯一跑得起来的入口是团队成员（`agent-delegate.ts` 的 `a2aDelegate`）。
+ * 今天唯一跑得起来的入口是 Agent 小队成员（由提供小队的插件自己发远程请求）。
  *
  * **不退回主模型**：退回的话用户以为任务发给了那个远程服务，而实际是主模型在演它。
  */
@@ -156,39 +177,6 @@ export function remoteRuntimeCopy(profile: ExternalSummonProfile): SummonRuntime
     why: '对话中的每一句都必须交给它指定的运行时执行，而远程 Agent 服务目前只能作为 Agent 小队的成员承接任务。',
     next: '请打开「智能体」页的「Agent 小队」，把它加入一个小队后召唤该小队；若要在对话中直接使用，请改选一位由本机 Agent 运行时执行的 Agent。',
   };
-}
-
-function profileDirOf(workspace: WorkspaceContext): string {
-  return path.join(workspace.scope.paths.dir, 'agents');
-}
-
-/**
- * 这个引用指到的**自建档案**，且它是外部运行方式的那一份；其余一律 `undefined`。
- *
- * **包查不到才问自建这一侧，于是同名时包赢**——与 `summonOf` 和目录那一侧逐字同一条
- * 裁决。不一致的现象是「卡片上写着包里那一位，绑定却绑到自建那一位的运行时上」。
- *
- * 走 `listProfiles()` 而不是点名 `load(id)`：后者对一份写坏的档案抛解析错，用户会在
- * 召唤这条路上撞见一句内部话术。列读得动的那些、其余当它不在——那种情形由
- * `assertSummonable` 那句三段式接住。
- */
-export async function externalSummonProfileOf(
-  host: ToposHost,
-  workspace: WorkspaceContext,
-  ref: SummonRef | undefined,
-): Promise<ExternalSummonProfile | undefined> {
-  if (ref?.kind !== 'expert') {
-    return undefined;
-  }
-  const packages = await hostExpertPackagesOf(host);
-  if (packages.some((one) => one.manifest.id === ref.id)) {
-    return undefined;
-  }
-  const profiles = await createNodeAgentProfileSource({
-    dir: profileDirOf(workspace),
-  }).listProfiles();
-  const profile = profiles.find((one) => one.id === ref.id);
-  return profile === undefined ? undefined : externalRuntimeProfileOf(profile);
 }
 
 /**
@@ -258,7 +246,8 @@ export async function syncSummonBinding(
   host: ToposHost,
   workspace: WorkspaceContext,
   sessionId: string,
-  ref: SummonRef | undefined,
+  /** 本次召唤的外部运行时接管请求（提供方给的）；不需要接管即 `undefined`（解绑）。 */
+  target: { readonly id: string; readonly binding: PluginSummonRuntimeBinding } | undefined,
   commit: (
     binding:
       | {
@@ -281,7 +270,8 @@ export async function syncSummonBinding(
     sessionId,
     scope.workspaceId,
     async () => {
-      const profile = await externalSummonProfileOf(host, workspace, ref);
+      const profile =
+        target === undefined ? undefined : externalRuntimeProfileOf(target.id, target.binding);
       const existing = await readExternalBinding(host.process.docs, sessionId, scope);
       if (profile === undefined) {
         /*

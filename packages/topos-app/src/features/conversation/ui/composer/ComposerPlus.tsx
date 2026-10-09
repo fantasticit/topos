@@ -69,7 +69,7 @@ export function ComposerPlus(props: {
     setOpen(null);
   });
   const cardsOf = (which: PlusPane): readonly SummonCard[] =>
-    which === 'summon-team' ? (props.summon?.teams ?? []) : (props.summon?.experts ?? []);
+    which === 'summon-team' ? (props.summon?.groups ?? []) : (props.summon?.experts ?? []);
   const takeSummon = (ref: SummonRef): void => {
     props.summon?.onSummon?.(ref);
     setOpen(null);

@@ -15,7 +15,10 @@ export {
 } from '@/features/launchpad/model/slash-picker.js';
 export {
   avatarsByAgentOf,
+  cardOfRef,
   rosterOf,
+  summonRefOfCard,
+  summonedGroupOf,
   type SummonCard,
   type SummonPerson,
 } from '@/features/launchpad/model/summon-catalog.js';

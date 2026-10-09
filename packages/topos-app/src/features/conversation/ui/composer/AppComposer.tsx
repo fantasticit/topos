@@ -3,6 +3,7 @@ import {
   useRequestInteraction,
 } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 /* eslint-disable max-lines -- 输入、待答与装配状态需保持同一组件文件，后续单独拆分。 */
+import { EXPERT_PACKAGE_SUMMON_PROVIDER } from '@topos/core/protocol';
 import { DEFAULT_APP_SHORTCUTS, shortcutMatches } from '@/features/preferences/model/index.js';
 import { Alert } from 'antd';
 import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
@@ -51,6 +52,7 @@ import type { SummonPort, TeamPicker } from '@/features/launchpad/application/in
 import { SummonChip, handleSlashKey } from '@/features/launchpad/index.js';
 import {
   listedExperts,
+  cardOfRef,
   rosterOf,
   slashAtLineStart,
   slashEffectOf,
@@ -221,11 +223,8 @@ function teamAgentsOf(
   summon: SummonPort | undefined,
   needle: string | undefined,
 ): readonly TeamAgentChoice[] {
-  if (summon?.summoned?.kind !== 'team') {
-    return [];
-  }
-  const team = summon.teams.find((one) => one.id === summon.summoned?.id);
-  if (team === undefined) {
+  const team = summon === undefined ? undefined : cardOfRef(summon, summon.summoned ?? null);
+  if (team?.kind !== 'group') {
     return [];
   }
   const query = (needle ?? '').trim().toLocaleLowerCase();
@@ -617,7 +616,10 @@ export function AppComposer(props: {
     if (effect.on === 'team') {
       pickTeam?.(item.id);
     } else {
-      props.summon?.onSummon?.({ kind: effect.kind, id: item.id });
+      props.summon?.onSummon?.({
+        provider: item.provider ?? EXPERT_PACKAGE_SUMMON_PROVIDER,
+        id: item.id,
+      });
     }
     /*
      * **只吃掉那根针，不清空草稿。**
@@ -674,7 +676,7 @@ export function AppComposer(props: {
           // **选不动就不列**：`onPickTeam` 缺席时那几行点下去什么都不会发生。
           teams: pickTeam === undefined ? [] : (props.teamPicker?.teamChoices ?? []),
           summonExperts: props.summon?.experts ?? [],
-          summonTeams: props.summon?.teams ?? [],
+          summonTeams: props.summon?.groups ?? [],
           needle,
         });
   const pickFile = (file: ComposerFile) => {

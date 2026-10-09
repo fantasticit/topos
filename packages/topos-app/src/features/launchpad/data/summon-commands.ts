@@ -15,12 +15,10 @@ import { type SessionScope } from '@/features/launchpad/model/summon-scope.js';
  * 一次失败与「这台机器上一个都没装」在屏幕上完全同形，而两者的下一步毫无关系。
  * 该怎么收场是调用方的事（`use-summon.ts` 接了 `onError`），这一层只负责说实话。
  */
-import type { SummonKind, SummonRef } from '@topos/core/protocol';
+import { summonRefOf, type SummonRef } from '@topos/core/protocol';
 
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 import { asSummonCatalog, type SummonCatalog } from '../model/summon-catalog.js';
-
-const KINDS: readonly SummonKind[] = ['expert', 'team'];
 
 function scopeParams(scope: SessionScope): Record<string, unknown> {
   return {
@@ -57,14 +55,7 @@ export async function currentSummon(
 ): Promise<SummonRef | null> {
   const reply = await bridge.call('summon.current', scopeParams(scope));
   const summoned = (reply as { summoned?: unknown } | null)?.summoned;
-  if (typeof summoned !== 'object' || summoned === null) {
-    return null;
-  }
-  const { kind, id } = summoned as { kind?: unknown; id?: unknown };
-  if (typeof id !== 'string' || id === '' || !KINDS.includes(kind as SummonKind)) {
-    return null;
-  }
-  return { kind: kind as SummonKind, id };
+  return summonRefOf(summoned) ?? null;
 }
 
 /**
@@ -77,7 +68,7 @@ export async function selectSummon(
 ): Promise<void> {
   await bridge.call('summon.select', {
     ...scopeParams(input),
-    kind: input.ref.kind,
+    provider: input.ref.provider,
     id: input.ref.id,
   });
 }
@@ -97,7 +88,7 @@ export async function removeSummon(
   ref: SummonRef,
 ): Promise<void> {
   await bridge.call('summon.remove', {
-    kind: ref.kind,
+    provider: ref.provider,
     id: ref.id,
     ...(workspaceId === '' ? {} : { workspaceId }),
   });

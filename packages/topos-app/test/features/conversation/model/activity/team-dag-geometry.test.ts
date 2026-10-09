@@ -41,11 +41,11 @@ import type { SummonCard } from '@/features/launchpad/model/summon-catalog.js';
 import type { WorkItemView } from '@topos/plugin-work/wire';
 
 const CARD: SummonCard = {
-  kind: 'team',
+  kind: 'group',
+  provider: '@fixture/roster',
   id: 'research-team',
   lead: 'chief-editor',
   members: ['chief-editor', 'researcher'],
-  source: 'package',
 };
 
 function item(overrides: Partial<WorkItemView> & { id: string }): WorkItemView {

@@ -269,9 +269,6 @@ importers:
       '@topos/plugin-runtime':
         specifier: workspace:*
         version: link:../topos-plugin-runtime
-      '@topos/plugin-team':
-        specifier: workspace:*
-        version: link:../topos-plugin-team
       ink:
         specifier: ^7.1.1
         version: 7.1.1(@types/react@19.2.18)(react@19.2.8)
@@ -715,9 +712,6 @@ importers:
       '@topos/plugin-runtime':
         specifier: workspace:*
         version: link:../topos-plugin-runtime
-      '@topos/plugin-team':
-        specifier: workspace:*
-        version: link:../topos-plugin-team
     devDependencies:
       '@types/node':
         specifier: ^22.7.4

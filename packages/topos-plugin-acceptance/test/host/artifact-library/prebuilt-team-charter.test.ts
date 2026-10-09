@@ -18,7 +18,7 @@
  *  1. `builtinExpertPackages` 读出这个包；
  *  2. `expertPackageTeams` 只收 `expertType: team` 的那些，翻成 `TeamConfig`；
  *  3. `teamSourceOf` 把它叠在 `<ws>/teams/` 下面；
- *  4. `run-wiring.ts` 的 `teamRuntimeOf` 按会话上那个 `{ kind: 'team', id }` 取出来；
+ *  4. 团队插件的运行贡献按会话上那个召唤引用（`{ provider: 'expert-package', id }`）取出来；
  *  5. Team 运行附件投影 `{{teamCharter}}` → `68-team.md` → 渲染进系统提示词；
  *  6. Team 经 Work 执行槽原子贡献成员分支与执行体，`createMemberStarter` 真的起一次运行。
  *
@@ -37,6 +37,7 @@ import { applyWorkOperation, createWorkStore, workRootOf } from '@topos/plugin-w
 import workPlugin from '@test-plugin/work';
 import teamPlugin from '@test-plugin/team';
 import { MEMBER_STARTED_FRAME } from '@topos/plugin-team';
+import { writeSessionSummon } from '@/session-summon.js';
 
 import { openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
@@ -223,6 +224,7 @@ async function runWithTeam(): Promise<Outcome> {
       };
       host.onEnvelope(listener);
       await host.createSession('s-team', 'w1');
+      await writeSessionSummon(workspace, 's-team', { provider: 'expert-package', id: TEAM });
       // 帧只发给**订阅了这条会话**的监听器；只 `onEnvelope` 拿得到状态、拿不到帧。
       host.attach(listener, 's-team', 0);
       await host.submit('s-team', '给这个功能写一份 PRD', 'workspace-write');
@@ -258,7 +260,7 @@ async function runWithTeam(): Promise<Outcome> {
       published = existsSync(at) ? readFileSync(at, 'utf8') : '';
       escaped = existsSync(path.join(workspaceRoot, FORBIDDEN_SIBLING));
     },
-    { transport, env: { TOPOS_TEAM: TEAM }, pluginContributions },
+    { transport, pluginContributions },
   );
   return { requests: transport.requests, members: started, status, published, escaped };
 }

@@ -37,7 +37,6 @@ import {
   type PluginModelBindingAccess,
   type PluginModelBindingStatus,
 } from '@topos/plugin-node-api';
-import { TEAM_ADMIN_CONFIG_KEY, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from '@topos/plugin-team';
 import { withExternalAgent } from './external-agent-wiring.js';
 import { catalogPluginPromptsOf } from './catalog-plugin-prompts.js';
 
@@ -61,10 +60,7 @@ import { readModelDoc } from './model-doc.js';
 import { hostExpertPackagesOf, hostPackagedExpertsOf } from './host-expert-packages.js';
 import { capabilityBlocksOf, capabilityEnabledSet } from './host.js';
 import type { ToposHost } from './host.js';
-import { summonOf, teamRuntimeOf } from './run-wiring-team.js';
-import { writeSessionSummon } from './session-team.js';
-import { assertSummonCapable } from './summon.js';
-import { teamSourceOf } from './team-source.js';
+import { runSummonOf, summonFactsOf, type SummonFacts } from './run-wiring-summon.js';
 import type { ModelProfile } from './types.js';
 import type { WiringInput } from './run-wiring-types.js';
 
@@ -151,14 +147,10 @@ export const DEFAULT_RETRYABLE_FAILURE_BUDGET = 24;
  *  3. **标志条件与工具那一侧逐字同义**：一个"提示词说你有流程、工具表里却没有"
  *     的组合，模型会照着说明去调一个不存在的工具。
  */
-/** 这一轮开了哪几块，以及带着哪个团队。**判据只此一处**，三个产出都读它。 */
+/** 这一轮开了哪几块，以及带着谁。**判据只此一处**，三个产出都读它。 */
 interface WiringFacts {
-  readonly team: TeamRuntimeConfig | undefined;
-  /**
-   * 团队这一块装不装。**与 `team` 分开是必需的**：管理面要在"还没有团队"的时候
-   * 就在，因此它不能拿 `team === undefined` 当判据——那样模型永远召集不了第一个团队。
-   */
-  readonly teamAdmin: boolean;
+  /** 这段对话带着谁（开放召唤引用）；协作物化归提供方自己的运行贡献。 */
+  readonly summon: SummonFacts;
   /** 共享 AgentConfig 里只有这一份：owner-bound 槽绑没绑，布尔，不含任何凭据。 */
   readonly modelBindingStatus: PluginModelBindingStatus;
   /** 仅交给 owner-bound 物化器，不进入共享 AgentConfig。 */
@@ -238,19 +230,11 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
   );
   // 专家包与它们的正文只取一次：两问共用 `host-expert-packages.ts` 里同一个承诺。
   const packages = await hostExpertPackagesOf(input.host);
-  const summon = await summonOf(input, packages);
   /*
-   * **带着一个专家团、而派活那一块关着时，这一轮不跑。**
-   *
-   * 闸在 `summon.select` 上已经有一道，但那道只管「召唤那一刻」——先召唤、后去插件页
-   * 关掉，同一个洞换个时序又开：会话里躺着团队引用，下面这行 `enabled.has('team')`
-   * 判否，于是**主理人正文照样装进提示词、团队运行时却是 `undefined`**，模型读着
-   * 一份派不动人的团章跑完一整轮，只在正文里道个歉（用户实测到的正是这一句）。
-   *
-   * 放在这里而不是 `teamRuntimeOf` 里面：那个函数只在这一块**开着**时才被调，
-   * 闸放进去永远不会响——这一行就是第一版写错的地方。
+   * **召唤闸在每一轮装配都再过一次**（`summon.ts` 的 `resolveSummon`）：先召唤、后去插件页
+   * 停用提供方，同一个洞换个时序又开——会话里躺着引用，提供方却不在运行。
    */
-  await assertSummonCapable(input.host, summon.ref);
+  const summon = await summonFactsOf(input, packages);
   /*
    * **模型文档只读一次**：同一轮装配里所有模型绑定共用同一快照。
    * 分开读取会让同一轮装配落在不同快照上。
@@ -289,25 +273,13 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
         platformNeeds.landingDirnames,
       )
     : undefined;
-  const team = enabled.has('team')
-    ? await teamRuntimeOf(input, summon, experts, derivedWritableRoots)
-    : undefined;
   return {
     experts,
     derivedWritableRoots,
     expertPackages: packages,
-    ...(summon.ref === undefined ? {} : { selectedExpertPackageId: summon.ref.id }),
+    ...(summon.packageId === undefined ? {} : { selectedExpertPackageId: summon.packageId }),
     ...(summon.persona === undefined ? {} : { persona: summon.persona }),
-    /*
-     * 团队还多三层：块开着、这次会话真的点了名、**且点的是一个团队**。关掉这一块时
-     * 连管理面（`team_create` / `expert_create`）也不装——只关黑板、留着管理面的话，
-     * 用户会得到一个"召集得出团队、但它一个字都写不进黑板"的组合。
-     *
-     * **召唤了一位专家时这里必然是 `undefined`**，而那不是一次判断：那个会话字段
-     * 只有一个位置（`session-team.ts`），`teamRefOf` 拿不到团队引用就没有团队。
-     */
-    team,
-    teamAdmin: enabled.has('team'),
+    summon,
     /*
      * 模型文档的一次快照：legacy resolve facade 只包尚未迁移的通用消费者；owner-bound
      * facade 只交给运行时物化器，不进共享 AgentConfig。
@@ -359,35 +331,11 @@ async function modelResourcesOf(
 
 /** 配置口袋：**每个能力块一个键**，键名一律由各包导出，这里不抄字面量。 */
 function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, unknown> {
-  const { workspace, sessionId } = input;
   return {
     [PLUGIN_EXTENSION_SLOTS_CONFIG_KEY]: createPluginExtensionSlotAccess(
       input.host.pluginContributions,
     ),
     [PLUGIN_MODEL_BINDING_STATUS_CONFIG_KEY]: facts.modelBindingStatus,
-    ...(facts.team === undefined ? {} : { [TEAM_CONFIG_KEY]: facts.team }),
-    /*
-     * **管理面与团队身份分开给**：它要在"还没有团队"的时候就在，否则模型永远召集
-     * 不了第一个团队——那正是用户实测撞上的那句「llm 说没有 team 这个专家」。
-     *
-     * `select` 只落会话状态，**下一轮生效**：本轮的工具表与团章在 `createAgent`
-     * 那一刻就定死了，中途热插会让「模型可见即已记录」当场断掉。
-     */
-    ...(facts.teamAdmin
-      ? {
-          [TEAM_ADMIN_CONFIG_KEY]: {
-            teams: teamSourceOf(workspace),
-            /*
-             * **这里只落状态，不另记一条留痕**（`summon-log.ts` 那条裁决）：
-             * 那条 `extension` 事件回答的是「**用户**召唤了谁」，而 `team_start` 是
-             * 模型自己的一次工具调用——它本来就以 `assistant.message` 的 `toolCalls`
-             * 加 `tool.result` 落在同一条日志里，再记一条只会让同一件事有两处记载。
-             */
-            select: (name: string) =>
-              writeSessionSummon(workspace, sessionId, { kind: 'team', id: name }),
-          },
-        }
-      : {}),
     // 客户端外观是宿主平台资源；是否有插件消费由目录激活结果决定，宿主不识别消费者。
     ...pluginClientAppearanceExtension(input.host),
     [PLUGIN_CATALOG_CHANGE_CONFIG_KEY]: { emit: (topic?: string) => input.host.emitCatalog(topic) },
@@ -465,6 +413,9 @@ async function pluginWiringOf(
       experts: facts.experts,
       expertPackages: facts.expertPackages,
       delegatedWritableRootsByMode: facts.derivedWritableRoots,
+      sessionId: input.sessionId,
+      environment: input.env,
+      summon: runSummonOf(input, facts.summon),
       ...(facts.selectedExpertPackageId === undefined
         ? {}
         : { selectedExpertPackageId: facts.selectedExpertPackageId }),
@@ -531,15 +482,3 @@ async function pluginWiringOf(
     },
   };
 }
-
-/**
- * 这一轮带着谁，以及那个人的正文。
- *
- * 两件事一次答完（见 {@link SummonFacts}）。`persona` 只有召唤到一个**专家包**时才有
- * ——`TEAM.md` 那一路今天没有主理人正文（`topos-expert-market` 已知口子 ⑭：同一个
- * 团队在本仓有两份并行表示，各有对方没有的一半）。
- *
- * **召唤了一个包却对不上号时不静默**：`summon.select` 已经拒过一次不存在的 id，
- * 走到这里还对不上只可能是那个包在两次之间被卸了。安静地退回宿主人格的现象是
- * 「界面上挂着那枚芯片，模型收到的却是 Topos」——正是这条链最要防的那一类。
- */

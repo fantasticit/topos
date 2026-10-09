@@ -40,7 +40,6 @@
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-team": "workspace:*",
     "@topos/plugin-external-agent": "workspace:*"
   },
   "devDependencies": {

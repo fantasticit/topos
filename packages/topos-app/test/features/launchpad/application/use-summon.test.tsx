@@ -24,8 +24,15 @@ afterEach(() => {
 });
 
 const CATALOG = {
-  experts: [{ kind: 'expert', id: 'ui-designer', lead: 'UI Designer', members: [] }],
-  teams: [{ kind: 'team', id: 'software-company', lead: 'tech-lead', members: ['engineer'] }],
+  experts: [{ provider: 'expert-package', id: 'ui-designer', lead: 'UI Designer', members: [] }],
+  groups: [
+    {
+      provider: '@fixture/roster',
+      id: 'software-company',
+      lead: 'tech-lead',
+      members: ['engineer'],
+    },
+  ],
 };
 
 interface Recorded {
@@ -37,7 +44,7 @@ interface Recorded {
 function summonHost(): { readonly bridge: HostBridge; readonly seen: Recorded[] } {
   const inner = createFakeHost();
   const seen: Recorded[] = [];
-  let summoned: { kind: string; id: string } | null = null;
+  let summoned: { provider: string; id: string } | null = null;
   const bridge: HostBridge = {
     ...inner,
     async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
@@ -52,7 +59,7 @@ function summonHost(): { readonly bridge: HostBridge; readonly seen: Recorded[] 
         return { summoned };
       }
       if (method === 'summon.select') {
-        summoned = { kind: String(params?.kind), id: String(params?.id) };
+        summoned = { provider: String(params?.provider), id: String(params?.id) };
         return { summoned };
       }
       summoned = null;
@@ -73,7 +80,7 @@ function stalingHost(): {
 } {
   const inner = createFakeHost();
   const seen: Recorded[] = [];
-  let summoned: { kind: string; id: string } | null = null;
+  let summoned: { provider: string; id: string } | null = null;
   let open = (): void => undefined;
   const gate = new Promise<void>((resolve) => {
     open = resolve;
@@ -93,7 +100,7 @@ function stalingHost(): {
         await gate;
         return { summoned: answer };
       }
-      summoned = { kind: String(params?.kind), id: String(params?.id) };
+      summoned = { provider: String(params?.provider), id: String(params?.id) };
       return { summoned };
     },
   };
@@ -127,7 +134,7 @@ describe('目录', () => {
     await waitFor(() => {
       expect(result.current.experts.map((one) => one.id)).toEqual(['ui-designer']);
     });
-    expect(result.current.teams.map((one) => one.id)).toEqual(['software-company']);
+    expect(result.current.groups.map((one) => one.id)).toEqual(['software-company']);
   });
 
   /**
@@ -196,13 +203,13 @@ describe('召唤', () => {
     });
 
     act(() => {
-      result.current.onSummon?.({ kind: 'expert', id: 'ui-designer' });
+      result.current.onSummon?.({ provider: 'expert-package', id: 'ui-designer' });
     });
 
     await waitFor(() => {
       expect(host.seen.find((one) => one.method === 'summon.select')?.params).toMatchObject({
         sessionId: 's1',
-        kind: 'expert',
+        provider: 'expert-package',
         id: 'ui-designer',
       });
     });
@@ -213,11 +220,14 @@ describe('召唤', () => {
     const { result } = mount(host.bridge, 's1');
 
     act(() => {
-      result.current.onSummon?.({ kind: 'team', id: 'software-company' });
+      result.current.onSummon?.({ provider: '@fixture/roster', id: 'software-company' });
     });
 
     await waitFor(() => {
-      expect(result.current.summoned).toEqual({ kind: 'team', id: 'software-company' });
+      expect(result.current.summoned).toEqual({
+        provider: '@fixture/roster',
+        id: 'software-company',
+      });
     });
   });
 
@@ -225,7 +235,7 @@ describe('召唤', () => {
     const host = summonHost();
     const { result } = mount(host.bridge, 's1');
     act(() => {
-      result.current.onSummon?.({ kind: 'expert', id: 'ui-designer' });
+      result.current.onSummon?.({ provider: 'expert-package', id: 'ui-designer' });
     });
     await waitFor(() => {
       expect(result.current.summoned).not.toBeNull();
@@ -248,7 +258,7 @@ describe('会话建出来之前选的那一位', () => {
     const { result, rerender } = mount(host.bridge, null);
 
     act(() => {
-      result.current.onSummon?.({ kind: 'expert', id: 'ui-designer' });
+      result.current.onSummon?.({ provider: 'expert-package', id: 'ui-designer' });
     });
     // 会话还没建出来，这时一个字都不该发。
     expect(host.seen.some((one) => one.method === 'summon.select')).toBe(false);
@@ -268,7 +278,7 @@ describe('会话建出来之前选的那一位', () => {
     const { result, rerender } = mount(host.bridge, null);
 
     act(() => {
-      result.current.onSummon?.({ kind: 'expert', id: 'ui-designer' });
+      result.current.onSummon?.({ provider: 'expert-package', id: 'ui-designer' });
     });
     rerender({ sessionId: 's1' });
     await waitFor(() => {
@@ -281,11 +291,11 @@ describe('会话建出来之前选的那一位', () => {
     });
 
     await waitFor(() => {
-      expect(result.current.summoned).toEqual({ kind: 'expert', id: 'ui-designer' });
+      expect(result.current.summoned).toEqual({ provider: 'expert-package', id: 'ui-designer' });
     });
     rerender({ sessionId: 's1' });
     await waitFor(() => {
-      expect(result.current.summoned).toEqual({ kind: 'expert', id: 'ui-designer' });
+      expect(result.current.summoned).toEqual({ provider: 'expert-package', id: 'ui-designer' });
     });
   });
 });
@@ -323,7 +333,7 @@ describe('落不下去的时候', () => {
     );
 
     act(() => {
-      result.current.onSummon?.({ kind: 'expert', id: 'ui-designer' });
+      result.current.onSummon?.({ provider: 'expert-package', id: 'ui-designer' });
     });
 
     await waitFor(() => {

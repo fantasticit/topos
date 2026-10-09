@@ -1,4 +1,5 @@
 import { connectPluginSurface, type PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { TEAM_SUMMON_PROVIDER } from '../browser.js';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, useState } from 'react';
@@ -53,11 +54,11 @@ function TeamSurfaceApp(props: {
         })),
       ])}
       teams={props.context.summons
-        .filter((item) => item.kind === 'team')
+        .filter((item) => item.kind === 'group')
         .map((item) => ({
           id: item.id,
           members: item.members.map((member) => item.people?.[member]?.expert ?? member),
-          source: item.source,
+          source: item.provider === TEAM_SUMMON_PROVIDER ? 'team-md' : 'package',
           ...(item.removable === true ? { removable: true as const } : {}),
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),

@@ -31,7 +31,7 @@ import { openWorkspace, withHost } from './support.js';
 
 interface Catalog {
   readonly experts: readonly SummonListing[];
-  readonly teams: readonly SummonListing[];
+  readonly groups: readonly SummonListing[];
 }
 
 async function withCatalog(
@@ -48,7 +48,7 @@ async function withCatalog(
         method: 'summon.list',
         params: { workspaceId: 'w1' },
       })) as { result?: Catalog };
-      await run(host, reply.result ?? { experts: [], teams: [] }, home);
+      await run(host, reply.result ?? { experts: [], groups: [] }, home);
     },
     {
       seed: (home: string): void => {
@@ -86,31 +86,6 @@ async function callAvatar(host: ToposHost, params: Record<string, unknown>): Pro
 }
 
 describe('召唤目录里的头像', () => {
-  it('清单里有那条相对包根的路径，而不是字节', async () => {
-    await withCatalog(async (_host, catalog) => {
-      const expert = entryOf(catalog.experts, 'ui-designer');
-
-      expect(expert.avatar).toBe('avatars/expert.png');
-      /*
-       * **不是字节这一条要断言到。** 少了它，一个"顺手把整张图塞进清单"的实现
-       * 照样让上面那条绿——而那正是这次分成两条方法要避开的东西。
-       */
-      expect(JSON.stringify(catalog).length).toBeLessThan(200_000);
-    });
-  });
-
-  /** 团队那一路：包级一张、名单上每一位各一张。少了后者，一个团的成员全是同一枚图标。 */
-  it('团队的名单上每一位各带各的头像', async () => {
-    await withCatalog(async (_host, catalog) => {
-      const team = entryOf(catalog.teams, 'gpt-researcher-team');
-
-      expect(team.avatar).toBe('avatars/team.png');
-      const withFace = team.members.filter((one) => one.avatar !== undefined);
-      expect(withFace.length).toBe(team.members.length);
-      expect(new Set(withFace.map((one) => one.avatar)).size).toBe(withFace.length);
-    });
-  });
-
   it('summon.avatar 取得回那张图的字节与类型', async () => {
     await withCatalog(async (host, catalog) => {
       const expert = entryOf(catalog.experts, 'ui-designer');

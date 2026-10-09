@@ -22,17 +22,17 @@ const monitorCss = readFileSync(
 );
 const teamSummon: SummonPort = {
   experts: [],
-  teams: [
+  groups: [
     {
-      kind: 'team',
+      kind: 'group',
+      provider: '@fixture/roster',
       id: 'research',
       lead: 'lead',
       members: ['lead', 'macro', 'market'],
-      source: 'team-md',
       displayName: '研究团队',
     },
   ],
-  summoned: { kind: 'team', id: 'research' },
+  summoned: { provider: '@fixture/roster', id: 'research' },
 };
 
 function artifact(id: string, sessionId = 's1'): LibraryRow {

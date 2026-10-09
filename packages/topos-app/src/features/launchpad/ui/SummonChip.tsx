@@ -11,6 +11,7 @@ import type { SummonPort } from '../application/use-summon.js';
 import {
   cardAvatarOf,
   sameSummon,
+  summonRefOfCard,
   summonLinesOf,
   type SummonCard,
 } from '../model/summon-catalog.js';
@@ -69,8 +70,8 @@ export function SummonChip(props: { summon: SummonPort; runtime?: string | undef
   if (summoned === null) {
     return null;
   }
-  const cards = [...props.summon.experts, ...props.summon.teams];
-  const card = cards.find((one) => sameSummon({ kind: one.kind, id: one.id }, summoned));
+  const cards = [...props.summon.experts, ...props.summon.groups];
+  const card = cards.find((one) => sameSummon(summonRefOfCard(one), summoned));
   return (
     <div className={styles.chipBar} data-summon-bar="true">
       {/* ref 挂在**包着按钮与面板的那一层**：只挂面板的话，点芯片本身会先被判成
@@ -82,7 +83,7 @@ export function SummonChip(props: { summon: SummonPort; runtime?: string | undef
           className={styles.chip ?? ''}
           data-summon-chip="true"
           data-summon-id={summoned.id}
-          data-summon-kind={summoned.kind}
+          data-summon-kind={card?.kind}
           data-tone={toneOfName(summoned.id)}
           {...(props.runtime === undefined ? {} : { 'data-summon-runtime': props.runtime })}
           aria-expanded={open}
@@ -97,7 +98,7 @@ export function SummonChip(props: { summon: SummonPort; runtime?: string | undef
             {...(card === undefined || cardAvatarOf(card) === undefined
               ? {}
               : { avatar: cardAvatarOf(card) })}
-            icon={summoned.kind === 'team' ? 'users-round' : 'bot'}
+            icon={card?.kind === 'group' ? 'users-round' : 'bot'}
             size={13}
           />
           <span className={styles.chipLabel}>

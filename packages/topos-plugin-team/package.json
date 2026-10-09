@@ -150,6 +150,16 @@
           "attested": false
         }
       ],
+      "expertPackageProjections": [
+        {
+          "id": "package-members"
+        }
+      ],
+      "summonProviders": [
+        {
+          "id": "workspace-roster"
+        }
+      ],
       "backgroundServices": [],
       "lifecycles": [
         {
@@ -161,7 +171,11 @@
           "id": "team-runtime"
         }
       ],
-      "providedSlots": [],
+      "providedSlots": [
+        {
+          "id": "@topos/plugin-team.member-runtimes"
+        }
+      ],
       "consumedSlots": [
         {
           "id": "@topos/plugin-work.executors"

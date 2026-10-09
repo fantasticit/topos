@@ -37,20 +37,20 @@ const TODAY = {
   experts: [
     {
       kind: 'expert',
+      provider: 'expert-package',
       id: 'ui-designer',
       lead: 'UI Designer',
       description: '把一个想法画成界面。只出稿，不写实现。',
       members: [],
-      source: 'package',
     },
   ],
-  teams: [
+  groups: [
     {
-      kind: 'team',
+      kind: 'group',
+      provider: '@fixture/roster',
       id: 'software-company',
       lead: 'tech-lead',
       members: ['product-manager', 'engineer'],
-      source: 'package',
     },
   ],
 };
@@ -58,10 +58,10 @@ const TODAY = {
 function cardOf(patch: Partial<SummonCard>): SummonCard {
   return {
     kind: 'expert',
+    provider: 'expert-package',
     id: 'x',
     lead: 'x-agent',
     members: [],
-    source: 'package',
     ...patch,
   };
 }
@@ -71,20 +71,23 @@ describe('后端今天那份最小形状', () => {
     const catalog = asSummonCatalog(TODAY);
 
     expect(catalog.experts.map((one) => one.id)).toEqual(['ui-designer']);
-    expect(catalog.teams.map((one) => one.id)).toEqual(['software-company']);
+    expect(catalog.groups.map((one) => one.id)).toEqual(['software-company']);
   });
 
   it('缺 id 的那一条丢掉，其余照常读出来——一条坏数据不该带走整份目录', () => {
     const catalog = asSummonCatalog({
       experts: [{ kind: 'expert', lead: 'a' }, ...TODAY.experts],
-      teams: [],
+      groups: [],
     });
 
     expect(catalog.experts.map((one) => one.id)).toEqual(['ui-designer']);
   });
 
   it('缺 members 的那一条读成空表，而不是丢掉它', () => {
-    const catalog = asSummonCatalog({ experts: [{ kind: 'expert', id: 'bare' }], teams: [] });
+    const catalog = asSummonCatalog({
+      experts: [{ provider: 'expert-package', id: 'bare' }],
+      groups: [],
+    });
 
     expect(catalog.experts[0]?.members).toEqual([]);
   });
@@ -100,25 +103,34 @@ describe('后端今天那份最小形状', () => {
   it('teams 那一栏里的 quickPrompts 照样读得到卡片上', () => {
     const catalog = asSummonCatalog({
       experts: [],
-      teams: [
+      groups: [
         {
-          kind: 'team',
+          kind: 'group',
+          provider: '@fixture/roster',
           id: 'guided',
           lead: 'planner',
           members: [],
-          source: 'team-md',
           quickPrompts: ['帮我评审这次变更', '看看有没有阻断项'],
         },
       ],
     });
 
-    expect(catalog.teams[0]?.quickPrompts).toEqual(['帮我评审这次变更', '看看有没有阻断项']);
+    expect(catalog.groups[0]?.quickPrompts).toEqual(['帮我评审这次变更', '看看有没有阻断项']);
   });
 
-  it('`kind` 以外层那一栏为准——一条声明成 team 的数据摆在 experts 里会让召唤发错 kind', () => {
-    const catalog = asSummonCatalog({ experts: [], teams: [{ kind: 'expert', id: 'mislabeled' }] });
+  it('`kind` 以外层那一栏为准——数据自己声明的形状不算', () => {
+    const catalog = asSummonCatalog({
+      experts: [],
+      groups: [{ provider: 'expert-package', id: 'mislabeled', kind: 'expert' }],
+    });
 
-    expect(catalog.teams[0]?.kind).toBe('team');
+    expect(catalog.groups[0]?.kind).toBe('group');
+  });
+
+  it('缺召唤来源的条目召唤不了，整张不画', () => {
+    const catalog = asSummonCatalog({ experts: [{ id: 'orphan', lead: 'orphan' }], groups: [] });
+
+    expect(catalog.experts).toEqual([]);
   });
 });
 
@@ -235,7 +247,7 @@ describe('分类从数据派生', () => {
 describe('团队成员名单', () => {
   it('主理人排在最前并被标出来——名单上分不出谁是主理人的话，那份名单只是一串名字', () => {
     const roster = rosterOf(
-      cardOf({ kind: 'team', lead: 'tech-lead', members: ['engineer', 'tech-lead'] }),
+      cardOf({ kind: 'group', lead: 'tech-lead', members: ['engineer', 'tech-lead'] }),
     );
 
     expect(roster.map((one) => one.id)).toEqual(['tech-lead', 'engineer']);
@@ -245,7 +257,8 @@ describe('团队成员名单', () => {
   it('成员的人名与职业从清单里取；清单没提的那一位仍在名单上，只是少两栏', () => {
     const roster = rosterOf(
       cardOf({
-        kind: 'team',
+        kind: 'group',
+        provider: '@fixture/roster',
         lead: 'tech-lead',
         members: ['tech-lead', 'engineer'],
         people: { 'tech-lead': { displayName: '晓航', profession: '技术负责人' } },
@@ -264,9 +277,10 @@ describe('团队成员名单', () => {
   it('成员写成对象那一路（后端把人名职业塞进 members）读得出同样的名单', () => {
     const catalog = asSummonCatalog({
       experts: [],
-      teams: [
+      groups: [
         {
-          kind: 'team',
+          kind: 'group',
+          provider: '@fixture/roster',
           id: 't',
           lead: 'tech-lead',
           members: [
@@ -276,7 +290,7 @@ describe('团队成员名单', () => {
         },
       ],
     });
-    const roster = rosterOf(catalog.teams[0] as SummonCard);
+    const roster = rosterOf(catalog.groups[0] as SummonCard);
 
     expect(roster.map((one) => one.id)).toEqual(['tech-lead', 'engineer']);
     expect(roster[0]?.profession).toBe('技术负责人');
@@ -285,8 +299,9 @@ describe('团队成员名单', () => {
   it('成员对象里的运行环境经过宽解析后仍能到达任务输入框', () => {
     const catalog = asSummonCatalog({
       experts: [],
-      teams: [
+      groups: [
         {
+          provider: '@fixture/roster',
           id: 't',
           lead: 'lead',
           members: [
@@ -302,7 +317,7 @@ describe('团队成员名单', () => {
       ],
     });
 
-    const developer = rosterOf(catalog.teams[0] as SummonCard)[1];
+    const developer = rosterOf(catalog.groups[0] as SummonCard)[1];
     expect(developer?.expert).toBe('slide-developer');
     expect(developer?.execution).toEqual({
       kind: 'local-cli',
@@ -311,7 +326,7 @@ describe('团队成员名单', () => {
   });
 
   it('主理人不在成员表里时也要出现在名单上——他是被召唤之后说话的那一位', () => {
-    const roster = rosterOf(cardOf({ kind: 'team', lead: 'tech-lead', members: ['engineer'] }));
+    const roster = rosterOf(cardOf({ kind: 'group', lead: 'tech-lead', members: ['engineer'] }));
 
     expect(roster.map((one) => one.id)).toEqual(['tech-lead', 'engineer']);
   });
@@ -324,9 +339,10 @@ describe('团队成员名单', () => {
   it('宿主给了 role 就以它为准，不拿 lead 再判一次', () => {
     const catalog = asSummonCatalog({
       experts: [],
-      teams: [
+      groups: [
         {
-          kind: 'team',
+          kind: 'group',
+          provider: '@fixture/roster',
           id: 't',
           lead: 'engineer',
           members: [
@@ -337,7 +353,7 @@ describe('团队成员名单', () => {
       ],
     });
 
-    const roster = rosterOf(catalog.teams[0] as SummonCard);
+    const roster = rosterOf(catalog.groups[0] as SummonCard);
 
     expect(roster.filter((one) => one.lead).map((one) => one.id)).toEqual(['tech-lead']);
   });
@@ -368,10 +384,18 @@ describe('搜索', () => {
 describe('agent 名 → 头像', () => {
   it('团队成员与单专家都进得了表，且带着自己那个包的 id', () => {
     const catalog = asSummonCatalog({
-      experts: [{ id: 'ui-designer', lead: 'ui-designer', avatar: 'avatars/expert.png' }],
-      teams: [
+      experts: [
         {
-          kind: 'team',
+          provider: 'expert-package',
+          id: 'ui-designer',
+          lead: 'ui-designer',
+          avatar: 'avatars/expert.png',
+        },
+      ],
+      groups: [
+        {
+          kind: 'group',
+          provider: '@fixture/roster',
           id: 'research',
           lead: 'chief',
           avatar: 'avatars/team.png',
@@ -396,7 +420,7 @@ describe('agent 名 → 头像', () => {
   it('没有任何头像时是一张空表，不是一堆猜出来的路径', () => {
     const catalog = asSummonCatalog({
       experts: [{ id: 'plain', lead: 'plain' }],
-      teams: [],
+      groups: [],
     });
 
     expect(avatarsByAgentOf(catalog).size).toBe(0);

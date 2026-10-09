@@ -59,8 +59,8 @@ describe('斜杠清单', () => {
     const picks = slashPicks({
       experts,
       teams: [
-        { id: 'review', builtin: false },
-        { id: 'research-brief', builtin: true },
+        { id: 'review', provider: '@fixture/roster', builtin: false },
+        { id: 'research-brief', provider: 'expert-package', builtin: true },
       ],
       needle: '',
     });
@@ -78,6 +78,7 @@ describe('斜杠清单', () => {
       teams: [
         {
           id: 'review',
+          provider: '@fixture/roster',
           builtin: false,
           displayName: '评审团',
           description: '把变更评审到可以合并',

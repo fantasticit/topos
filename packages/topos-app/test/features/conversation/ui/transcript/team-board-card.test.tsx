@@ -406,7 +406,13 @@ describe('接线：App 把黑板喂进转录', () => {
         return [{ sessionId: 's1', workspaceId: 'w1', phase: 'idle' }];
       }
       if (method === 'summon.current') {
-        return { summoned: { kind: 'team', id: 'review' } };
+        return { summoned: { provider: '@fixture/roster', id: 'review' } };
+      }
+      if (method === 'summon.list') {
+        return {
+          experts: [],
+          groups: [{ provider: '@fixture/roster', id: 'review', lead: 'lead', members: [] }],
+        };
       }
       if (method === 'plugin.call' && params?.method === 'team.blackboard.read') {
         return {
