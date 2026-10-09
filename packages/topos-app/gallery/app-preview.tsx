@@ -272,7 +272,15 @@ function previewBridge() {
     },
     // 引导页的第三步判的是「怎么称呼你」，答不上来它就还会拦在预览前面。
     'desktop.settings': { displayName: '赵旭', rememberedWorkspaceId: WORKSPACE },
-    'plugin.list': plugins.catalog,
+    /*
+     * `?filesPlugin=disabled` 把那个合成文件插件演成停用（路由停在它的一级页上时的原位说明）。
+     */
+    'plugin.list':
+      new URLSearchParams(location.search).get('filesPlugin') === 'disabled'
+        ? plugins.catalog.map((row) =>
+            row.id === PREVIEW_FILE_OWNER ? { ...row, state: 'disabled' } : row,
+          )
+        : plugins.catalog,
     /*
      * **任务与产物也要答。** 连上之后界面用的是 live 那一份，答不上来它就是空表——
      * 侧栏写着「任务 (0)」、命令面板搜什么都搜不到，而这一页要看的恰恰是**有东西**
@@ -319,6 +327,13 @@ function previewBridge() {
   };
   return {
     call: async (method: string, params?: unknown) => {
+      // `?surface=pending`：界面会话一直不回，演 route 槽的「正在载入」态。
+      if (
+        method === 'plugin.surface.open' &&
+        new URLSearchParams(location.search).get('surface') === 'pending'
+      ) {
+        return new Promise<never>(() => undefined);
+      }
       if (method === 'plugin.call') {
         return plugins.call(params);
       }

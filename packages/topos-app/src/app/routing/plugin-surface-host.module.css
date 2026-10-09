@@ -23,6 +23,11 @@
   text-align: center;
 }
 
+.state > div {
+  display: grid;
+  justify-items: center;
+}
+
 .stateAction {
   margin-top: 12px;
 }

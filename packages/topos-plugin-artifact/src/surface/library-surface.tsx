@@ -125,20 +125,43 @@ export function LibrarySurfaceApp(props: {
 }
 
 /** 平台当前的外观（`appearance.tokens`）：亮暗与字号以平台说的为准，问不到就退回缺省。 */
+export interface LibrarySurfaceAppearance {
+  readonly scheme: LibrarySurfaceScheme;
+  readonly typeSize?: number;
+  /** 字体平滑（与 App 根元素同一个开关，缺省开）。 */
+  readonly fontSmoothing?: boolean;
+}
+
 export async function surfaceAppearanceOf(
   client: Pick<LibrarySurfaceCalls, 'call'>,
-): Promise<{ readonly scheme: LibrarySurfaceScheme; readonly typeSize?: number }> {
+): Promise<LibrarySurfaceAppearance> {
   try {
     const tokens = (await client.call('appearance.tokens')) as {
-      readonly appearance?: { readonly scheme?: unknown; readonly typeSize?: unknown };
+      readonly appearance?: {
+        readonly scheme?: unknown;
+        readonly typeSize?: unknown;
+        readonly fontSmoothing?: unknown;
+      };
     } | null;
-    const typeSize = tokens?.appearance?.typeSize;
+    const appearance = tokens?.appearance;
     return {
-      scheme: tokens?.appearance?.scheme === 'dark' ? 'dark' : 'light',
-      ...(typeof typeSize === 'number' ? { typeSize } : {}),
+      scheme: appearance?.scheme === 'dark' ? 'dark' : 'light',
+      ...(typeof appearance?.typeSize === 'number' ? { typeSize: appearance.typeSize } : {}),
+      ...(typeof appearance?.fontSmoothing === 'boolean'
+        ? { fontSmoothing: appearance.fontSmoothing }
+        : {}),
     };
   } catch {
     return { scheme: 'light' };
+  }
+}
+
+/** 把平台外观落到界面文档根上：与 App 根元素同一组属性与变量，`tokens.css` 按它们接住。 */
+export function paintSurfaceRoot(root: HTMLElement, appearance: LibrarySurfaceAppearance): void {
+  root.dataset['scheme'] = appearance.scheme;
+  root.dataset['fontSmoothing'] = appearance.fontSmoothing === false ? 'off' : 'on';
+  if (appearance.typeSize !== undefined) {
+    root.style.setProperty('--type-size', `${String(appearance.typeSize)}px`);
   }
 }
 
@@ -149,10 +172,7 @@ export async function mountLibrarySurface(
 ): Promise<() => void> {
   const client = await connect();
   const appearance = await surfaceAppearanceOf(client);
-  document.documentElement.dataset['scheme'] = appearance.scheme;
-  if (appearance.typeSize !== undefined) {
-    document.documentElement.style.setProperty('--type-size', `${String(appearance.typeSize)}px`);
-  }
+  paintSurfaceRoot(document.documentElement, appearance);
   const root = createRoot(element);
   root.render(
     <LibrarySurfaceApp
