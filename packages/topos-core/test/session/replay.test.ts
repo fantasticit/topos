@@ -363,6 +363,7 @@ describe('工具展示描述的历史重放', () => {
     expect(events.map(toolPresentationReceiptOf).filter(Boolean)).toContainEqual({
       callId: 'c-presented',
       uiPresentation,
+      owner,
     });
 
     const mismatched = replayEvents(
